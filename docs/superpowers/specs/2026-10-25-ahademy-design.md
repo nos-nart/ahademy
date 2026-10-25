@@ -6,13 +6,17 @@ To keep server operating costs at zero for a solo maintainer, Ahademy never runs
 
 ## Workspace layout and toolchain
 
-The monorepo uses `pnpm` workspaces and `vite-plus` task orchestration across five packages:
+The monorepo uses `pnpm` workspaces and `vite-plus` task orchestration across nine packages:
 
 * `packages/domain`: Pure Effect v4 schemas, branded identifiers, `RpcGroup` contracts, Vietnamese exam scoring functions, and `@typeonce/effect-machine` statecharts.
+* `packages/env`: Shared environment schemas and Effect `Context.Service` layers backed by Varlock `.env.schema` files and `@varlock/vite-integration`.
+* `packages/auth`: Reusable authentication module wrapping `better-auth` and `better-auth-harmony` for email normalization and disposable email blocking.
+* `packages/tailwind`: Shared Tailwind CSS v4 theme tokens, OKLCH light and dark variables, and `shadcn` stylesheet imports.
+* `packages/ui`: Shared `@base-ui/react` and `shadcn` UI primitives (`Button`, `Card`, `Badge`) consumed by `apps/web`.
 * `packages/database`: PlanetScale SQL schema, migrations, and Effect SQL repositories connected through Cloudflare Hyperdrive.
-* `apps/server`: Cloudflare Worker hosting `better-auth` with `better-auth-harmony`, the Effect v4 `RpcServer` endpoint, and R2 content pack readers.
-* `apps/web`: TanStack Router and React 19 single-page application styled with Tailwind CSS v4 and `@base-ui/react` shadcn components, driven by `@effect/atom-react` and `@typeonce/effect-machine-react`.
 * `packages/content-cli`: Local developer CLI that generates, validates, and publishes `ConceptPack` and `MockExam` JSON files to R2 and indexes their metadata in PlanetScale.
+* `apps/server`: Cloudflare Worker hosting `@ahademy/auth`, `@ahademy/env`, the Effect v4 `RpcServer` endpoint, and R2 content pack readers.
+* `apps/web`: TanStack Router and React 19 single-page application consuming `@ahademy/ui`, `@ahademy/tailwind`, `@ahademy/env`, `@effect/atom-react`, and `@typeonce/effect-machine-react`.
 
 All packages share one compiler and linter configuration:
 

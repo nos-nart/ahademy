@@ -1,0 +1,14 @@
+{
+	"name": "@ahademy/tailwind",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./theme.css": "./src/theme.css"
+	},
+	"dependencies": {
+		"shadcn": "catalog:",
+		"tailwindcss": "catalog:",
+		"tw-animate-css": "catalog:"
+	}
+}

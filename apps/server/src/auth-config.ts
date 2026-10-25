@@ -1,7 +1,11 @@
-import { emailHarmony } from "better-auth-harmony"
-
-export const createAhademyAuthPlugins = () => [
-	emailHarmony({
-		allowNormalizedSignin: true
-	})
-]
+export {
+	type Auth,
+	type AuthConfig,
+	AuthService,
+	AuthServiceLive,
+	type AuthSessionRecord,
+	createAhademyAuthPlugins,
+	makeAuth,
+	makeAuthOptions,
+	parseTrustedOrigins
+} from "@ahademy/auth"

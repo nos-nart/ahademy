@@ -11,15 +11,20 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
+		"@ahademy/auth": "workspace:*",
 		"@ahademy/content-cli": "workspace:*",
 		"@ahademy/domain": "workspace:*",
+		"@ahademy/env": "workspace:*",
 		"better-auth": "catalog:",
 		"better-auth-harmony": "catalog:",
-		"effect": "catalog:"
+		"effect": "catalog:",
+		"varlock": "catalog:"
 	},
 	"devDependencies": {
 		"@effect/vitest": "catalog:",
+		"@varlock/vite-integration": "catalog:",
 		"typescript": "catalog:",
+		"vite": "catalog:",
 		"vitest": "catalog:"
 	}
 }
