@@ -1,0 +1,57 @@
+import { Schema, type SchemaAST } from "effect"
+
+declare module "effect/Schema" {
+	interface BottomWithoutNew<
+		out T,
+		out E,
+		out RD,
+		out RE,
+		out Ast extends SchemaAST.AST,
+		out Rebuild extends Top,
+		out TypeMakeIn = T,
+		out Iso = T,
+		in out TypeParameters extends ReadonlyArray<Constraint> = readonly [],
+		out TypeMake = TypeMakeIn,
+		out TypeMutability extends Mutability = "readonly",
+		out TypeOptionality extends Optionality = "required",
+		out TypeConstructorDefault extends ConstructorDefault = "no-default",
+		out EncodedMutability extends Mutability = "readonly",
+		out EncodedOptionality extends Optionality = "required"
+	> {
+		makeUnsafe(input: this["~type.make.in"], options?: MakeOptions): this["Type"]
+	}
+}
+
+const schemaProto = Object.getPrototypeOf(Schema.String) as {
+	readonly make: unknown
+	makeUnsafe?: unknown
+}
+if (!("makeUnsafe" in schemaProto)) {
+	Object.defineProperty(schemaProto, "makeUnsafe", {
+		get(this: { readonly make: unknown }) {
+			return this.make
+		},
+		configurable: true
+	})
+}
+
+export const ConceptId = Schema.String.pipe(Schema.brand("ConceptId"))
+export type ConceptId = typeof ConceptId.Type
+
+export const QuestionId = Schema.String.pipe(Schema.brand("QuestionId"))
+export type QuestionId = typeof QuestionId.Type
+
+export const ExamId = Schema.String.pipe(Schema.brand("ExamId"))
+export type ExamId = typeof ExamId.Type
+
+export const ExamAttemptId = Schema.String.pipe(Schema.brand("ExamAttemptId"))
+export type ExamAttemptId = typeof ExamAttemptId.Type
+
+export const ThreadId = Schema.String.pipe(Schema.brand("ThreadId"))
+export type ThreadId = typeof ThreadId.Type
+
+export const UserId = Schema.String.pipe(Schema.brand("UserId"))
+export type UserId = typeof UserId.Type
+
+export const BackwardNodeId = Schema.String.pipe(Schema.brand("BackwardNodeId"))
+export type BackwardNodeId = typeof BackwardNodeId.Type
