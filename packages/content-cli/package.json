@@ -1,0 +1,22 @@
+{
+	"name": "@ahademy/content-cli",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@ahademy/domain": "workspace:*",
+		"effect": "catalog:"
+	},
+	"devDependencies": {
+		"@effect/vitest": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}
