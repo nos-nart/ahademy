@@ -1,8 +1,8 @@
-# About the Tracebook architecture and product design
+# About the Ahademy architecture and product design
 
-Tracebook is a free web platform for Vietnamese students from primary school to university, launching first with High School Math, Physics, and Chemistry content. The platform solves three problems in Vietnamese STEM education: students memorize formulas without knowing their real-world purpose, classroom explanations lack everyday analogies, and teachers write forward calculations on the board without showing the backward reasoning that discovered those steps.
+Ahademy is a free web platform for Vietnamese students from primary school to university, launching first with High School Math, Physics, and Chemistry content. The platform solves three problems in Vietnamese STEM education: students memorize formulas without knowing their real-world purpose, classroom explanations lack everyday analogies, and teachers write forward calculations on the board without showing the backward reasoning that discovered those steps.
 
-To keep server operating costs at zero for a solo maintainer, Tracebook never runs paid server-side AI inference on user requests. All core lessons, analogies, real-world phenomena, and backward decision trees are generated offline through a developer CLI, validated with Effect v4 Schemas, and served from Cloudflare R2 edge cache. Dynamic relational state such as user accounts, exam attempts, concept mastery history, leaderboards, and forum threads lives in PlanetScale accessed through Cloudflare Hyperdrive.
+To keep server operating costs at zero for a solo maintainer, Ahademy never runs paid server-side AI inference on user requests. All core lessons, analogies, real-world phenomena, and backward decision trees are generated offline through a developer CLI, validated with Effect v4 Schemas, and served from Cloudflare R2 edge cache. Dynamic relational state such as user accounts, exam attempts, concept mastery history, leaderboards, and forum threads lives in PlanetScale accessed through Cloudflare Hyperdrive.
 
 ## Workspace layout and toolchain
 
@@ -171,7 +171,7 @@ To seed High School Math, Physics, and Chemistry content without runtime AI cost
 
 When a student wants a backward breakdown for a custom homework question that is not in the library, the browser offers an optional Bring-Your-Own-Key drawer:
 
-1. The student pastes their own free Google AI Studio Gemini API key, which stays in browser `localStorage` and is never sent to the Tracebook Worker.
+1. The student pastes their own free Google AI Studio Gemini API key, which stays in browser `localStorage` and is never sent to the Ahademy Worker.
 2. The browser sends the homework prompt directly to the Gemini API with a structured JSON schema prompt requesting a `RealWorldHook`, an `AnalogyBlock`, and a `BackwardTree`.
 3. The browser parses the response using `Schema.decodeUnknownEffect(ConceptPack)` at the client boundary and mounts `BackwardStepperMachine` directly in memory.
 4. If the student clicks **Share with community**, the validated explanation is submitted through `SubmitCommunityAnalogy` RPC so future students can read it for free.

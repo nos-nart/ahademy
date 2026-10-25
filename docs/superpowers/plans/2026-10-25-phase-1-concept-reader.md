@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build the Tracebook monorepo foundation, domain schemas, `BackwardStepperMachine` statechart, `CurriculumRpcs` over Cloudflare Workers with R2 and PlanetScale Hyperdrive, `better-auth` with `better-auth-harmony`, the offline `content-cli` validator, and the four-stage Concept Reader web UI.
+**Goal:** Build the Ahademy monorepo foundation, domain schemas, `BackwardStepperMachine` statechart, `CurriculumRpcs` over Cloudflare Workers with R2 and PlanetScale Hyperdrive, `better-auth` with `better-auth-harmony`, the offline `content-cli` validator, and the four-stage Concept Reader web UI.
 
 **Architecture:** `packages/domain` defines shared Effect v4 schemas, branded IDs, `RpcGroup` contracts, and `@typeonce/effect-machine` statecharts with zero framework dependencies. `apps/server` runs on Cloudflare Workers, authenticating users via `better-auth` plus `better-auth-harmony`, serving `CurriculumRpcs` backed by PlanetScale index queries over Hyperdrive and immutable `ConceptPack` JSON files from Cloudflare R2. `apps/web` renders the four-stage learning flow using React 19, TanStack Router, `@effect/atom-react`, and `@typeonce/effect-machine-react`.
 
@@ -80,7 +80,7 @@ Create `package.json`:
 
 ```json
 {
-	"name": "@tracebook/monorepo",
+	"name": "@ahademy/monorepo",
 	"private": true,
 	"type": "module",
 	"packageManager": "pnpm@10.17.1",
@@ -125,7 +125,7 @@ Create `packages/domain/package.json`:
 
 ```json
 {
-	"name": "@tracebook/domain",
+	"name": "@ahademy/domain",
 	"version": "0.1.0",
 	"private": true,
 	"type": "module",
@@ -291,7 +291,7 @@ describe("Curriculum domain schemas and BackwardTree validation", () => {
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `pnpm install && pnpm --filter @tracebook/domain test`
+Run: `pnpm install && pnpm --filter @ahademy/domain test`
 Expected: FAIL with `Cannot find module '../src/index.js'`
 
 - [ ] **Step 4: Implement `ids.ts`, `errors.ts`, `curriculum.ts`, and `index.ts`**
@@ -544,7 +544,7 @@ export * from "./curriculum.js"
 
 - [ ] **Step 5: Run test to verify it passes and commit**
 
-Run: `pnpm --filter @tracebook/domain test && pnpm --filter @tracebook/domain typecheck`
+Run: `pnpm --filter @ahademy/domain test && pnpm --filter @ahademy/domain typecheck`
 Expected: PASS (2 tests passing, 0 type errors)
 
 ```bash
@@ -658,7 +658,7 @@ describe("BackwardStepperMachine", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `pnpm --filter @tracebook/domain test`
+Run: `pnpm --filter @ahademy/domain test`
 Expected: FAIL with `BackwardStepperMachine is not exported`
 
 - [ ] **Step 3: Implement `packages/domain/src/machines/backward-stepper.ts` and export it**
@@ -891,7 +891,7 @@ export * from "./machines/backward-stepper.js"
 
 - [ ] **Step 4: Run test to verify it passes and commit**
 
-Run: `pnpm --filter @tracebook/domain test && pnpm --filter @tracebook/domain typecheck`
+Run: `pnpm --filter @ahademy/domain test && pnpm --filter @ahademy/domain typecheck`
 Expected: PASS (3 tests passing, 0 type errors)
 
 ```bash
@@ -941,7 +941,7 @@ describe("CurriculumRpcs group definition", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `pnpm --filter @tracebook/domain test`
+Run: `pnpm --filter @ahademy/domain test`
 Expected: FAIL with `CurriculumRpcs is not exported`
 
 - [ ] **Step 3: Implement `packages/domain/src/rpc/curriculum-rpcs.ts` and export it**
@@ -1004,7 +1004,7 @@ export * from "./rpc/curriculum-rpcs.js"
 
 - [ ] **Step 4: Run test to verify it passes and commit**
 
-Run: `pnpm --filter @tracebook/domain test && pnpm --filter @tracebook/domain typecheck`
+Run: `pnpm --filter @ahademy/domain test && pnpm --filter @ahademy/domain typecheck`
 Expected: PASS (4 tests passing, 0 type errors)
 
 ```bash
@@ -1025,8 +1025,8 @@ git commit -m "Add CurriculumRpcs Effect v4 RPC group contract"
 - Test: `packages/content-cli/test/validate-packs.test.ts`
 
 **Interfaces:**
-- Consumes: `ConceptPack`, `validateBackwardTree`, `InvalidBackwardGraphError` from `@tracebook/domain`
-- Produces: `HIGH_SCHOOL_SEED_PACKS`, `validateAllConceptPacks` in `@tracebook/content-cli`
+- Consumes: `ConceptPack`, `validateBackwardTree`, `InvalidBackwardGraphError` from `@ahademy/domain`
+- Produces: `HIGH_SCHOOL_SEED_PACKS`, `validateAllConceptPacks` in `@ahademy/content-cli`
 
 - [ ] **Step 1: Create `packages/content-cli` manifest and tsconfig**
 
@@ -1034,7 +1034,7 @@ Create `packages/content-cli/package.json`:
 
 ```json
 {
-	"name": "@tracebook/content-cli",
+	"name": "@ahademy/content-cli",
 	"version": "0.1.0",
 	"private": true,
 	"type": "module",
@@ -1046,7 +1046,7 @@ Create `packages/content-cli/package.json`:
 		"test": "vitest run"
 	},
 	"dependencies": {
-		"@tracebook/domain": "workspace:*",
+		"@ahademy/domain": "workspace:*",
 		"effect": "catalog:"
 	},
 	"devDependencies": {
@@ -1093,7 +1093,7 @@ describe("Offline content-cli seed pack validator", () => {
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `pnpm install && pnpm --filter @tracebook/content-cli test`
+Run: `pnpm install && pnpm --filter @ahademy/content-cli test`
 Expected: FAIL with `Cannot find module '../src/index.js'`
 
 - [ ] **Step 4: Implement `seed-packs.ts`, `validate-packs.ts`, and `index.ts`**
@@ -1105,7 +1105,7 @@ import {
 	BackwardNodeId,
 	ConceptId,
 	ConceptPack
-} from "@tracebook/domain"
+} from "@ahademy/domain"
 
 export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
@@ -1270,7 +1270,7 @@ import {
 	ConceptPack,
 	InvalidBackwardGraphError,
 	validateBackwardTree
-} from "@tracebook/domain"
+} from "@ahademy/domain"
 import { Effect, Schema } from "effect"
 
 export const validateAllConceptPacks = (
@@ -1306,7 +1306,7 @@ export * from "./validate-packs.js"
 
 - [ ] **Step 5: Run test to verify it passes and commit**
 
-Run: `pnpm --filter @tracebook/content-cli test && pnpm --filter @tracebook/content-cli typecheck`
+Run: `pnpm --filter @ahademy/content-cli test && pnpm --filter @ahademy/content-cli typecheck`
 Expected: PASS (1 test passing, 0 type errors)
 
 ```bash
@@ -1327,7 +1327,7 @@ git commit -m "Add offline content-cli seed library and DAG validator"
 - Test: `apps/server/test/curriculum-service.test.ts`
 
 **Interfaces:**
-- Consumes: `CurriculumRpcs`, `ConceptId`, `ConceptPack`, `ConceptSummary`, `ConceptNotFoundError` from `@tracebook/domain`; `HIGH_SCHOOL_SEED_PACKS` from `@tracebook/content-cli`; `better-auth` and `better-auth-harmony`
+- Consumes: `CurriculumRpcs`, `ConceptId`, `ConceptPack`, `ConceptSummary`, `ConceptNotFoundError` from `@ahademy/domain`; `HIGH_SCHOOL_SEED_PACKS` from `@ahademy/content-cli`; `better-auth` and `better-auth-harmony`
 - Produces: `CurriculumStore`, `makeInMemoryCurriculumStoreLayer`, `CurriculumRpcHandlersLive`, `authPlugins` in `apps/server`
 
 - [ ] **Step 1: Create `apps/server` manifest and tsconfig**
@@ -1336,7 +1336,7 @@ Create `apps/server/package.json`:
 
 ```json
 {
-	"name": "@tracebook/server",
+	"name": "@ahademy/server",
 	"version": "0.1.0",
 	"private": true,
 	"type": "module",
@@ -1348,8 +1348,8 @@ Create `apps/server/package.json`:
 		"test": "vitest run"
 	},
 	"dependencies": {
-		"@tracebook/content-cli": "workspace:*",
-		"@tracebook/domain": "workspace:*",
+		"@ahademy/content-cli": "workspace:*",
+		"@ahademy/domain": "workspace:*",
 		"better-auth": "catalog:",
 		"better-auth-harmony": "catalog:",
 		"effect": "catalog:"
@@ -1382,7 +1382,7 @@ import { describe, expect, it } from "@effect/vitest"
 import {
 	ConceptId,
 	ConceptNotFoundError
-} from "@tracebook/domain"
+} from "@ahademy/domain"
 import { Effect, Exit } from "effect"
 import {
 	CurriculumStore,
@@ -1419,7 +1419,7 @@ describe("CurriculumStore service and RPC backing store", () => {
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `pnpm install && pnpm --filter @tracebook/server test`
+Run: `pnpm install && pnpm --filter @ahademy/server test`
 Expected: FAIL with `Cannot find module '../src/index.js'`
 
 - [ ] **Step 4: Implement `curriculum-service.ts`, `auth-config.ts`, and `index.ts`**
@@ -1427,7 +1427,7 @@ Expected: FAIL with `Cannot find module '../src/index.js'`
 Create `apps/server/src/curriculum-service.ts`:
 
 ```ts
-import { HIGH_SCHOOL_SEED_PACKS } from "@tracebook/content-cli"
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import {
 	type ConceptId,
 	ConceptNotFoundError,
@@ -1436,7 +1436,7 @@ import {
 	CurriculumRpcs,
 	type EducationStage,
 	type Subject
-} from "@tracebook/domain"
+} from "@ahademy/domain"
 import { Context, Effect, Layer } from "effect"
 
 export interface CurriculumFilter {
@@ -1458,7 +1458,7 @@ export class CurriculumStore extends Context.Service<
 			query: string
 		) => Effect.Effect<ReadonlyArray<ConceptSummary>>
 	}
->()("@tracebook/server/CurriculumStore") {}
+>()("@ahademy/server/CurriculumStore") {}
 
 const toSummary = (pack: ConceptPack): ConceptSummary => ({
 	conceptId: pack.conceptId,
@@ -1543,7 +1543,7 @@ Create `apps/server/src/auth-config.ts`:
 ```ts
 import { emailHarmony } from "better-auth-harmony"
 
-export const createTracebookAuthPlugins = () => [
+export const createAhademyAuthPlugins = () => [
 	emailHarmony({
 		allowNormalizedSignin: true
 	})
@@ -1559,7 +1559,7 @@ export * from "./auth-config.js"
 
 - [ ] **Step 5: Run test to verify it passes and commit**
 
-Run: `pnpm --filter @tracebook/server test && pnpm --filter @tracebook/server typecheck`
+Run: `pnpm --filter @ahademy/server test && pnpm --filter @ahademy/server typecheck`
 Expected: PASS (1 test passing, 0 type errors)
 
 ```bash
@@ -1579,7 +1579,7 @@ git commit -m "Add CurriculumStore service, RPC handler layer, and Better Auth H
 - Test: `apps/web/test/ConceptReader.test.tsx`
 
 **Interfaces:**
-- Consumes: `ConceptPack`, `BackwardStepperMachine`, `BackwardStepperEvents`, `BackwardNodeId` from `@tracebook/domain`; `createMachineContext`, `MachineState` from `@typeonce/effect-machine-react`; `AtomMachine` from `@typeonce/effect-machine/reactivity`
+- Consumes: `ConceptPack`, `BackwardStepperMachine`, `BackwardStepperEvents`, `BackwardNodeId` from `@ahademy/domain`; `createMachineContext`, `MachineState` from `@typeonce/effect-machine-react`; `AtomMachine` from `@typeonce/effect-machine/reactivity`
 - Produces: `ConceptReader` React component in `apps/web/src/ConceptReader.tsx`
 
 - [ ] **Step 1: Create `apps/web` manifest and tsconfig**
@@ -1588,7 +1588,7 @@ Create `apps/web/package.json`:
 
 ```json
 {
-	"name": "@tracebook/web",
+	"name": "@ahademy/web",
 	"version": "0.1.0",
 	"private": true,
 	"type": "module",
@@ -1601,8 +1601,8 @@ Create `apps/web/package.json`:
 	},
 	"dependencies": {
 		"@effect/atom-react": "catalog:",
-		"@tracebook/content-cli": "workspace:*",
-		"@tracebook/domain": "workspace:*",
+		"@ahademy/content-cli": "workspace:*",
+		"@ahademy/domain": "workspace:*",
 		"@typeonce/effect-machine": "catalog:",
 		"@typeonce/effect-machine-react": "catalog:",
 		"effect": "catalog:",
@@ -1637,7 +1637,7 @@ Create `apps/web/tsconfig.json`:
 
 ```tsx
 import { describe, expect, it } from "@effect/vitest"
-import { HIGH_SCHOOL_SEED_PACKS } from "@tracebook/content-cli"
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import { renderToString } from "react-dom/server"
 import { ConceptReader } from "../src/index.js"
 
@@ -1656,7 +1656,7 @@ describe("ConceptReader SSR and initial statechart rendering", () => {
 
 - [ ] **Step 3: Run test to verify it fails**
 
-Run: `pnpm install && pnpm --filter @tracebook/web test`
+Run: `pnpm install && pnpm --filter @ahademy/web test`
 Expected: FAIL with `Cannot find module '../src/index.js'`
 
 - [ ] **Step 4: Implement `apps/web/src/ConceptReader.tsx` and `apps/web/src/index.ts`**
@@ -1671,7 +1671,7 @@ import {
 	type BackwardTree,
 	type ConceptPack,
 	type FormulaOrRuleNode
-} from "@tracebook/domain"
+} from "@ahademy/domain"
 import {
 	createMachineContext,
 	MachineState
@@ -1832,7 +1832,7 @@ export * from "./ConceptReader.js"
 
 - [ ] **Step 5: Run test to verify it passes and commit**
 
-Run: `pnpm --filter @tracebook/web test && pnpm --filter @tracebook/web typecheck && pnpm test && pnpm typecheck`
+Run: `pnpm --filter @ahademy/web test && pnpm --filter @ahademy/web typecheck && pnpm test && pnpm typecheck`
 Expected: PASS (All workspace tests passing, 0 type errors)
 
 ```bash

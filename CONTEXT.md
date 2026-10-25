@@ -1,6 +1,6 @@
-# Tracebook
+# Ahademy
 
-Tracebook is an educational platform for Vietnamese students from primary school to university. It teaches STEM subjects through real-world phenomena, plain analogies, backward problem-solving trees, and timed mock exams.
+Ahademy is an educational platform for Vietnamese students from primary school to university. It teaches STEM subjects through real-world phenomena, plain analogies, backward problem-solving trees, and timed mock exams.
 
 ## Language
 
