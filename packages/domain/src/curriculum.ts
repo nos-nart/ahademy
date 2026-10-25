@@ -150,6 +150,12 @@ export const validateBackwardTree = (
 
 				visiting.add(nodeId)
 				if (node._tag === "GoalNode") {
+					const correctRule = byId.get(node.correctRuleNodeId)
+					if (!correctRule || correctRule._tag !== "FormulaOrRuleNode") {
+						return yield* new InvalidBackwardGraphError({
+							reason: `GoalNode ${node.nodeId} correctRuleNodeId ${node.correctRuleNodeId} must reference a FormulaOrRuleNode`
+						})
+					}
 					for (const distractorId of node.distractorRuleNodeIds) {
 						const distractor = byId.get(distractorId)
 						if (!distractor || distractor._tag !== "FormulaOrRuleNode") {
@@ -166,6 +172,16 @@ export const validateBackwardTree = (
 						})
 					}
 					for (const childId of node.requiredNodeIds) {
+						const childNode = byId.get(childId)
+						if (
+							!childNode ||
+							(childNode._tag !== "GoalNode" &&
+								childNode._tag !== "GivenFactNode")
+						) {
+							return yield* new InvalidBackwardGraphError({
+								reason: `FormulaOrRuleNode ${node.nodeId} requiredNodeId ${childId} must reference a GoalNode or GivenFactNode`
+							})
+						}
 						yield* walkActiveChain(childId)
 					}
 				}

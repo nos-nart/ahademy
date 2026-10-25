@@ -120,4 +120,74 @@ describe("Curriculum domain schemas and BackwardTree validation", () => {
 			expect(Exit.isFailure(exit)).toBe(true)
 		})
 	)
+
+	it.effect("rejects a BackwardTree when a FormulaOrRuleNode points directly to another FormulaOrRuleNode", () =>
+		Effect.gen(function*() {
+			const brokenTree = {
+				goalNodeId: BackwardNodeId.makeUnsafe("goal-1"),
+				nodes: [
+					{
+						_tag: "GoalNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("goal-1"),
+						targetSymbol: "x",
+						promptQuestion: "Find x",
+						correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-1"),
+						distractorRuleNodeIds: []
+					},
+					{
+						_tag: "FormulaOrRuleNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("rule-1"),
+						formulaLatex: "x = y",
+						explanation: "Direct rule-to-rule edge",
+						requiredNodeIds: [BackwardNodeId.makeUnsafe("rule-2")],
+						distractorHint: undefined
+					},
+					{
+						_tag: "FormulaOrRuleNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("rule-2"),
+						formulaLatex: "y = z",
+						explanation: "Nested rule",
+						requiredNodeIds: [BackwardNodeId.makeUnsafe("given-z")],
+						distractorHint: undefined
+					},
+					{
+						_tag: "GivenFactNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("given-z"),
+						factLabel: "z = 1",
+						valueText: "1"
+					}
+				]
+			}
+
+			const exit = yield* Effect.exit(validateBackwardTree(brokenTree))
+			expect(Exit.isFailure(exit)).toBe(true)
+		})
+	)
+
+	it.effect("rejects a BackwardTree when GoalNode.correctRuleNodeId points to a GivenFactNode", () =>
+		Effect.gen(function*() {
+			const brokenTree = {
+				goalNodeId: BackwardNodeId.makeUnsafe("goal-1"),
+				nodes: [
+					{
+						_tag: "GoalNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("goal-1"),
+						targetSymbol: "x",
+						promptQuestion: "Find x",
+						correctRuleNodeId: BackwardNodeId.makeUnsafe("given-x"),
+						distractorRuleNodeIds: []
+					},
+					{
+						_tag: "GivenFactNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("given-x"),
+						factLabel: "x = 5",
+						valueText: "5"
+					}
+				]
+			}
+
+			const exit = yield* Effect.exit(validateBackwardTree(brokenTree))
+			expect(Exit.isFailure(exit)).toBe(true)
+		})
+	)
 })

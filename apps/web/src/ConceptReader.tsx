@@ -4,7 +4,8 @@ import {
 	BackwardStepperMachine,
 	type BackwardTree,
 	type ConceptPack,
-	type FormulaOrRuleNode
+	type FormulaOrRuleNode,
+	type GoalNode
 } from "@ahademy/domain"
 import {
 	createMachineContext,
@@ -27,6 +28,12 @@ function BackwardStepperInteractive({
 	const ruleNodes = pack.backwardTree.nodes.filter(
 		(node): node is FormulaOrRuleNode => node._tag === "FormulaOrRuleNode"
 	)
+	const goalNodesById = new Map(
+		pack.backwardTree.nodes
+			.filter((node): node is GoalNode => node._tag === "GoalNode")
+			.map((node) => [node.nodeId, node])
+	)
+	const rootGoal = goalNodesById.get(pack.backwardTree.goalNodeId)
 
 	return (
 		<section aria-label="Suy luan nguoc">
@@ -34,7 +41,12 @@ function BackwardStepperInteractive({
 			<MachineState machine={machine} path="ViewingGoal" inactive={null}>
 				{() => (
 					<div>
-						<p>Muc tieu can tim: {pack.backwardTree.goalNodeId}</p>
+						<p>
+							Muc tieu can tim:{" "}
+							{rootGoal
+								? `${rootGoal.targetSymbol} — ${rootGoal.promptQuestion}`
+								: pack.backwardTree.goalNodeId}
+						</p>
 						<button
 							type="button"
 							onClick={() => send(BackwardStepperEvents.StartStepping())}
@@ -50,29 +62,37 @@ function BackwardStepperInteractive({
 				path="SelectingPrerequisite"
 				inactive={null}
 			>
-				{({ value }) => (
-					<div>
-						<p>Dang tim cong thuc cho: {value.activeTargetId}</p>
-						<ul>
-							{ruleNodes.map((rule) => (
-								<li key={rule.nodeId}>
-									<button
-										type="button"
-										onClick={() =>
-											send(
-												BackwardStepperEvents.SelectCandidateRule({
-													ruleNodeId: rule.nodeId
-												})
-											)
-										}
-									>
-										{rule.formulaLatex} ({rule.explanation})
-									</button>
-								</li>
-							))}
-						</ul>
-					</div>
-				)}
+				{({ value }) => {
+					const activeGoal = goalNodesById.get(value.activeTargetId)
+					return (
+						<div>
+							<p>
+								Dang tim cong thuc cho:{" "}
+								{activeGoal
+									? `${activeGoal.targetSymbol} — ${activeGoal.promptQuestion}`
+									: value.activeTargetId}
+							</p>
+							<ul>
+								{ruleNodes.map((rule) => (
+									<li key={rule.nodeId}>
+										<button
+											type="button"
+											onClick={() =>
+												send(
+													BackwardStepperEvents.SelectCandidateRule({
+														ruleNodeId: rule.nodeId
+													})
+												)
+											}
+										>
+											{rule.formulaLatex} ({rule.explanation})
+										</button>
+									</li>
+								))}
+							</ul>
+						</div>
+					)
+				}}
 			</MachineState>
 
 			<MachineState machine={machine} path="RevealingHint" inactive={null}>
@@ -150,7 +170,10 @@ export function ConceptReader({
 				<p>{pack.analogyBlock.bodyMarkdown}</p>
 			</section>
 
-			<StepperContext.Provider input={pack.backwardTree}>
+			<StepperContext.Provider
+				key={`${pack.conceptId}:${pack.version}`}
+				input={pack.backwardTree}
+			>
 				<BackwardStepperInteractive pack={pack} />
 			</StepperContext.Provider>
 		</article>

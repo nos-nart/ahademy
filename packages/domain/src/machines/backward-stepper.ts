@@ -74,7 +74,11 @@ const stepRuleSelection = (
 		const reqNode = byId.get(reqId)
 		if (reqNode?._tag === "GivenFactNode") {
 			nextResolved.add(reqId)
-		} else if (reqNode) {
+		} else if (
+			reqNode &&
+			!nextResolved.has(reqId) &&
+			!nextPending.includes(reqId)
+		) {
 			nextPending.push(reqId)
 		}
 	}

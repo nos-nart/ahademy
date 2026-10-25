@@ -83,4 +83,112 @@ describe("BackwardStepperMachine", () => {
 			])
 		})
 	)
+
+	it.effect("steps through a multi-hop BackwardTree with shared prerequisite deduplication and supports ResetTree", () =>
+		Effect.gen(function*() {
+			const multiHopTree: BackwardTree = {
+				goalNodeId: BackwardNodeId.makeUnsafe("goal-root"),
+				nodes: [
+					{
+						_tag: "GoalNode",
+						nodeId: BackwardNodeId.makeUnsafe("goal-root"),
+						targetSymbol: "F",
+						promptQuestion: "Tinh luc F?",
+						correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-root"),
+						distractorRuleNodeIds: []
+					},
+					{
+						_tag: "FormulaOrRuleNode",
+						nodeId: BackwardNodeId.makeUnsafe("rule-root"),
+						formulaLatex: "F = m \\times a",
+						explanation: "Dinh luat II Newton.",
+						requiredNodeIds: [
+							BackwardNodeId.makeUnsafe("goal-sub-a"),
+							BackwardNodeId.makeUnsafe("goal-sub-shared")
+						],
+						distractorHint: undefined
+					},
+					{
+						_tag: "GoalNode",
+						nodeId: BackwardNodeId.makeUnsafe("goal-sub-a"),
+						targetSymbol: "a",
+						promptQuestion: "Tinh gia toc a?",
+						correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-sub-a"),
+						distractorRuleNodeIds: []
+					},
+					{
+						_tag: "FormulaOrRuleNode",
+						nodeId: BackwardNodeId.makeUnsafe("rule-sub-a"),
+						formulaLatex: "a = \\frac{\\Delta v}{t}",
+						explanation: "Cong thuc gia toc.",
+						requiredNodeIds: [
+							BackwardNodeId.makeUnsafe("goal-sub-shared"),
+							BackwardNodeId.makeUnsafe("given-dv")
+						],
+						distractorHint: undefined
+					},
+					{
+						_tag: "GoalNode",
+						nodeId: BackwardNodeId.makeUnsafe("goal-sub-shared"),
+						targetSymbol: "t",
+						promptQuestion: "Tinh thoi gian t?",
+						correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-sub-shared"),
+						distractorRuleNodeIds: []
+					},
+					{
+						_tag: "FormulaOrRuleNode",
+						nodeId: BackwardNodeId.makeUnsafe("rule-sub-shared"),
+						formulaLatex: "t = \\frac{s}{v}",
+						explanation: "Thoi gian chuyen dong.",
+						requiredNodeIds: [BackwardNodeId.makeUnsafe("given-sv")],
+						distractorHint: undefined
+					},
+					{
+						_tag: "GivenFactNode",
+						nodeId: BackwardNodeId.makeUnsafe("given-dv"),
+						factLabel: "dv = 10 m/s",
+						valueText: "10 m/s"
+					},
+					{
+						_tag: "GivenFactNode",
+						nodeId: BackwardNodeId.makeUnsafe("given-sv"),
+						factLabel: "s/v = 2 s",
+						valueText: "2 s"
+					}
+				]
+			}
+
+			const trace = yield* MachineTest.run(BackwardStepperMachine, {
+				input: multiHopTree,
+				events: [
+					{ _tag: "StartStepping" },
+					{
+						_tag: "SelectCandidateRule",
+						ruleNodeId: BackwardNodeId.makeUnsafe("rule-root")
+					},
+					{
+						_tag: "SelectCandidateRule",
+						ruleNodeId: BackwardNodeId.makeUnsafe("rule-sub-a")
+					},
+					{
+						_tag: "SelectCandidateRule",
+						ruleNodeId: BackwardNodeId.makeUnsafe("rule-sub-shared")
+					},
+					{ _tag: "ResetTree" }
+				]
+			})
+
+			yield* MachineTest.verify(BackwardStepperMachine, trace)
+			const completeStep = trace.steps[3]
+			expect(completeStep?.afterConfiguration).toContain("BackwardComplete")
+			expect(completeStep?.after.value.pendingTargetIds).toEqual([])
+
+			const resetStep = trace.steps[4]
+			expect(resetStep?.afterConfiguration).toContain("ViewingGoal")
+			expect(resetStep?.after.value.resolvedNodeIds).toEqual([])
+			expect(resetStep?.after.value.pendingTargetIds).toEqual([
+				BackwardNodeId.makeUnsafe("goal-root")
+			])
+		})
+	)
 })
