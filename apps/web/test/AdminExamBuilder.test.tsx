@@ -52,5 +52,6 @@ describe("AdminExamBuilder single-active-editor performance boundary", () => {
 		expect(readOnlyCards).toHaveLength(2)
 		expect(html).toContain("Chen khoi chop S.ABCD")
 		expect(html).toContain("Chen so do pha he Sinh hoc")
+		expect(html).toContain('data-slot="textarea"')
 	})
 })

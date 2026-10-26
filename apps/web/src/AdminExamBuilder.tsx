@@ -10,7 +10,8 @@ import {
 	CardContent,
 	CardHeader,
 	CardTitle,
-	StemMarkdownRenderer
+	StemMarkdownRenderer,
+	Textarea
 } from "@ahademy/ui"
 import { useEffect, useRef, useState } from "react"
 
@@ -173,11 +174,11 @@ export function AdminExamBuilder({
 							</CardHeader>
 							<CardContent className="grid gap-4 md:grid-cols-2">
 								<div>
-									<textarea
+									<Textarea
 										ref={activeTextareaRef}
 										defaultValue={currentPrompt}
 										aria-label={`Noi dung Markdown Cau ${index + 1}`}
-										className="min-h-40 w-full rounded-lg border bg-background p-3 font-mono text-sm"
+										className="min-h-40 font-mono text-sm"
 										onChange={(event) => {
 											const nextMarkdown = event.currentTarget.value
 											if (debounceTimerRef.current !== null) {

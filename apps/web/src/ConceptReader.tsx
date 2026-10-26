@@ -173,7 +173,10 @@ export function ConceptReader({
 	return (
 		<article className="space-y-6">
 			<header className="space-y-2">
-				<Badge variant="secondary">{pack.gradeOrTrack}</Badge>
+				<div className="flex items-center gap-2">
+					<Badge variant="secondary">{pack.gradeOrTrack}</Badge>
+					<Badge variant="outline">{pack.subject}</Badge>
+				</div>
 				<h1>{pack.title}</h1>
 			</header>
 
