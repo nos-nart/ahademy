@@ -1,7 +1,7 @@
 import { ExamId, QuestionId } from "@ahademy/domain"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import { AdminExamBuilder } from "../src/index.js"
+import { AdminExamBuilder } from "../src/index"
 
 describe("AdminExamBuilder single-active-editor performance boundary", () => {
 	it("mounts only one active question editor while rendering all other questions as read-only preview cards", () => {

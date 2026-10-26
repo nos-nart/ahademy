@@ -5,7 +5,7 @@ import {
 	projectMath3DToSvg,
 	StemMarkdownRenderer,
 	StemRenderCache
-} from "../src/index.js"
+} from "../src/index"
 
 describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", () => {
 	it("projects pyramid_sabcd to 2D SVG with dashed hidden edges in under 5ms", () => {

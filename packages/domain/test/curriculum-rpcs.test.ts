@@ -5,7 +5,7 @@ import {
 	ConceptNotFoundError,
 	CurriculumRpcs,
 	GetConceptPackRpc
-} from "../src/index.js"
+} from "../src/index"
 
 describe("CurriculumRpcs group definition", () => {
 	it.effect("registers ListConcepts, GetConceptPack, and SearchConcepts procedures with typed schemas", () =>

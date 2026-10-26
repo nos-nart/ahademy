@@ -5,7 +5,7 @@ import {
 	BackwardNodeId,
 	BackwardStepperMachine,
 	type BackwardTree
-} from "../src/index.js"
+} from "../src/index"
 
 const sampleTree: BackwardTree = {
 	goalNodeId: BackwardNodeId.makeUnsafe("goal-mass"),

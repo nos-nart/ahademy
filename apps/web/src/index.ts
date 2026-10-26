@@ -1,2 +1,2 @@
-export * from "./AdminExamBuilder.js"
-export * from "./ConceptReader.js"
+export * from "./AdminExamBuilder"
+export * from "./ConceptReader"

@@ -5,7 +5,7 @@ import {
 	ConceptId,
 	ConceptPack,
 	validateBackwardTree
-} from "../src/index.js"
+} from "../src/index"
 
 describe("Curriculum domain schemas and BackwardTree validation", () => {
 	it.effect("accepts a valid BackwardTree where all leaves are GivenFactNodes", () =>

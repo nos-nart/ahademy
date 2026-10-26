@@ -5,7 +5,7 @@ import {
 	makeMath3DPreset,
 	Subject,
 	validateMarkdownStemBlocks
-} from "../src/index.js"
+} from "../src/index"
 
 describe("Multi-subject taxonomy and STEM block schemas", () => {
 	it.effect("accepts all seven Vietnamese STEM and IT subjects", () =>

@@ -8,7 +8,7 @@ import {
 	ServerEnvLive,
 	WebEnv,
 	WebEnvLive
-} from "../src/index.js"
+} from "../src/index"
 
 describe("@ahademy/env with Varlock", () => {
 	it.effect("hydrates ServerEnvLive and WebEnvLive from varlock/env defaults", () =>

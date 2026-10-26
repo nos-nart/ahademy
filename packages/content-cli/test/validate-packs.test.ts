@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import {
 	HIGH_SCHOOL_SEED_PACKS,
 	validateAllConceptPacks
-} from "../src/index.js"
+} from "../src/index"
 
 describe("Offline content-cli seed pack validator", () => {
 	it.effect("validates all High School Chemistry, Physics, and Math seed ConceptPacks", () =>

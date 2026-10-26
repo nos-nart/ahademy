@@ -5,9 +5,9 @@ import {
 	ConceptSummary,
 	EducationStage,
 	Subject
-} from "../curriculum.js"
-import { ConceptNotFoundError } from "../errors.js"
-import { ConceptId } from "../ids.js"
+} from "../curriculum"
+import { ConceptNotFoundError } from "../errors"
+import { ConceptId } from "../ids"
 
 export const ListConceptsRpc = Rpc.make("ListConcepts", {
 	payload: {

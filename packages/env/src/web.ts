@@ -4,7 +4,7 @@ import {
 	AppEnvSchema,
 	InvalidEnvConfigError,
 	NodeEnvSchema
-} from "./server.js"
+} from "./server"
 
 export const WebEnvSchema = Schema.Struct({
 	APP_ENV: AppEnvSchema,

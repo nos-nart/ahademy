@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect"
-import { InvalidStemBlockError } from "./errors.js"
+import { InvalidStemBlockError } from "./errors"
 
 export const STEM_FENCE_LANGUAGES = [
 	"math-2d",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import { renderToString } from "react-dom/server"
-import { ConceptReader } from "../src/index.js"
+import { ConceptReader } from "../src/index"
 
 describe("ConceptReader SSR and initial statechart rendering", () => {
 	it("renders all four stages including RealWorldHook, AnalogyBlock, and BackwardStepperMachine initial state", () => {

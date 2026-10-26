@@ -5,14 +5,14 @@ import {
 	ConceptSummary,
 	EducationStage,
 	Subject
-} from "../curriculum.js"
+} from "../curriculum"
 import {
 	ForbiddenAdminError,
 	InvalidBackwardGraphError,
 	InvalidStemBlockError,
 	UserBannedError
-} from "../errors.js"
-import { ExamId, QuestionId, ThreadId, UserId } from "../ids.js"
+} from "../errors"
+import { ExamId, QuestionId, ThreadId, UserId } from "../ids"
 
 export const MultipleChoiceQuestion = Schema.Struct({
 	_tag: Schema.Literal("MultipleChoiceQuestion"),

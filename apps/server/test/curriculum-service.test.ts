@@ -4,7 +4,7 @@ import { Effect, Exit } from "effect"
 import {
 	CurriculumStore,
 	makeSeedCurriculumStoreLayer
-} from "../src/index.js"
+} from "../src/index"
 
 describe("CurriculumStore service and RPC backing store", () => {
 	it.effect("lists concepts by subject, fetches a ConceptPack, and returns ConceptNotFoundError for unknown IDs", () =>

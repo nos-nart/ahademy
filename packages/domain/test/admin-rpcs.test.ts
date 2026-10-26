@@ -5,7 +5,7 @@ import {
 	ExamId,
 	MockExam,
 	QuestionId
-} from "../src/index.js"
+} from "../src/index"
 
 describe("AdminRpcs and MockExam schemas", () => {
 	it.effect("validates a three-part THPT Quoc Gia MockExam and exposes AdminRpcs", () =>

@@ -9,7 +9,7 @@ import {
 	makeAuthOptions,
 	parseTrustedOrigins,
 	requireAdminActor
-} from "../src/index.js"
+} from "../src/index"
 
 describe("@ahademy/auth", () => {
 	it("registers better-auth-harmony plugin and parses trusted origins", () => {

@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { ConceptId, UserId } from "./ids.js"
+import { ConceptId, UserId } from "./ids"
 
 export class ConceptNotFoundError extends Schema.TaggedError<ConceptNotFoundError>()(
 	"ConceptNotFoundError",

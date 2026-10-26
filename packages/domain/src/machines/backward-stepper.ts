@@ -1,7 +1,7 @@
 import { Machine } from "@typeonce/effect-machine"
 import { Schema } from "effect"
-import { BackwardTree } from "../curriculum.js"
-import { BackwardNodeId } from "../ids.js"
+import { BackwardTree } from "../curriculum"
+import { BackwardNodeId } from "../ids"
 
 export const BackwardStepperRoot = Machine.state({
 	fields: {

@@ -1,2 +1,2 @@
-export * from "./server.js"
-export * from "./web.js"
+export * from "./server"
+export * from "./web"

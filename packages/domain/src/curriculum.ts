@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect"
-import { InvalidBackwardGraphError } from "./errors.js"
-import { BackwardNodeId, ConceptId } from "./ids.js"
+import { InvalidBackwardGraphError } from "./errors"
+import { BackwardNodeId, ConceptId } from "./ids"
 
 export const EducationStage = Schema.Literals([
 	"primary",

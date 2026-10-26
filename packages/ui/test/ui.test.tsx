@@ -8,7 +8,7 @@ import {
 	CardDescription,
 	CardHeader,
 	CardTitle
-} from "../src/index.js"
+} from "../src/index"
 
 describe("@ahademy/ui primitives", () => {
 	it("renders Card, Badge, and Button slots cleanly", () => {

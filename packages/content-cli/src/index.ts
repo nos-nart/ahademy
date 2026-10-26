@@ -1,2 +1,2 @@
-export * from "./seed-packs.js"
-export * from "./validate-packs.js"
+export * from "./seed-packs"
+export * from "./validate-packs"

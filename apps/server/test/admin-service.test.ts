@@ -10,7 +10,7 @@ import { Effect } from "effect"
 import {
 	AdminStore,
 	makeInMemoryAdminStoreLayer
-} from "../src/index.js"
+} from "../src/index"
 
 describe("AdminStore and moderation workflow", () => {
 	const adminUserId = UserId.make("user-admin-1")

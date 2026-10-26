@@ -4,16 +4,16 @@ import {
 } from "@ahademy/domain"
 import { Effect } from "effect"
 import { memo, type ReactNode, useState } from "react"
-import { Badge } from "../ui/badge.js"
-import { Button } from "../ui/button.js"
+import { Badge } from "../ui/badge"
+import { Button } from "../ui/button"
 import {
 	type Math3DProjectionResult,
 	projectMath3DToSvg
-} from "./math-3d-projector.js"
+} from "./math-3d-projector"
 import {
 	defaultStemRenderCache,
 	type StemRenderCache
-} from "./stem-lru-cache.js"
+} from "./stem-lru-cache"
 
 const FENCE_SPLIT_REGEX =
 	/```(math-2d|math-3d|chem-2d|bio-diagram|cs-graph)\s*\n([\s\S]*?)```/g
