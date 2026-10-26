@@ -29,7 +29,7 @@ export function AdminExamBuilder({
 		initialActiveQuestionId ?? exam.questions[0]?.questionId
 	)
 	const [draftPrompts, setDraftPrompts] = useState<Record<string, string>>({})
-	const unassignedRef = useRef<HTMLTextAreaElement | null>(null)
+	const activeTextareaRef = useRef<HTMLTextAreaElement | null>(null)
 
 	const appendStemFenceToActive = (
 		questionId: QuestionId,
@@ -39,14 +39,15 @@ export function AdminExamBuilder({
 	) => {
 		const fenceBlock = `\n\`\`\`${language}\n${JSON.stringify(payload, null, 2)}\n\`\`\``
 		const currentDraft =
-			unassignedRef.current?.value ??
+			activeTextareaRef.current?.value ??
 			draftPrompts[questionId] ??
 			currentMarkdown
 		const updated = `${currentDraft}${fenceBlock}`
-		if (unassignedRef.current) {
-			unassignedRef.current.value = updated
+		if (activeTextareaRef.current) {
+			activeTextareaRef.current.value = updated
 		}
 		setDraftPrompts((prev) => ({ ...prev, [questionId]: updated }))
+		onSaveQuestionMarkdown?.(questionId, updated)
 	}
 
 	return (
@@ -154,7 +155,7 @@ export function AdminExamBuilder({
 							<CardContent className="grid gap-4 md:grid-cols-2">
 								<div>
 									<textarea
-										ref={unassignedRef}
+										ref={activeTextareaRef}
 										defaultValue={currentPrompt}
 										aria-label={`Noi dung Markdown Cau ${index + 1}`}
 										className="min-h-40 w-full rounded-lg border bg-background p-3 font-mono text-sm"
