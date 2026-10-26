@@ -54,10 +54,14 @@ export function CommunityForum({
 	communityAnalogies,
 	topExplainers,
 	onCastHelpfulVote,
-	onCreateThread
+	onCreateThread,
+	onReplyToThread
 }: CommunityForumProps) {
 	const [draftTitle, setDraftTitle] = useState("")
 	const [draftBody, setDraftBody] = useState("")
+	const [replyDrafts, setReplyDrafts] = useState<
+		Record<string, { analogyMarkdown: string; backwardHintMarkdown: string }>
+	>({})
 
 	return (
 		<section aria-label="Thao luan cong dong" className="space-y-6">
@@ -92,8 +96,12 @@ export function CommunityForum({
 						type="button"
 						size="sm"
 						onClick={() => {
-							if (draftTitle.trim().length > 0 && draftBody.trim().length > 0) {
-								onCreateThread?.({
+							if (
+								onCreateThread !== undefined &&
+								draftTitle.trim().length > 0 &&
+								draftBody.trim().length > 0
+							) {
+								onCreateThread({
 									category: "concept_question",
 									title: draftTitle.trim(),
 									bodyMarkdown: draftBody.trim()
@@ -191,6 +199,77 @@ export function CommunityForum({
 									</div>
 								))}
 							</div>
+
+							{onReplyToThread !== undefined && (
+								<div className="space-y-2 border-t pt-3">
+									<p className="text-xs font-medium">
+										Gui giai thich (An du + Goi y suy luan nguoc)
+									</p>
+									<Textarea
+										aria-label={`An du cho ${thread.threadId}`}
+										placeholder="An du doi thuong..."
+										value={replyDrafts[thread.threadId]?.analogyMarkdown ?? ""}
+										onChange={(e) => {
+											const value = e.currentTarget.value
+											setReplyDrafts((prev) => ({
+												...prev,
+												[thread.threadId]: {
+													analogyMarkdown: value,
+													backwardHintMarkdown:
+														prev[thread.threadId]?.backwardHintMarkdown ?? ""
+												}
+											}))
+										}}
+									/>
+									<Textarea
+										aria-label={`Goi y suy luan nguoc cho ${thread.threadId}`}
+										placeholder="Goi y suy luan nguoc..."
+										value={
+											replyDrafts[thread.threadId]?.backwardHintMarkdown ?? ""
+										}
+										onChange={(e) => {
+											const value = e.currentTarget.value
+											setReplyDrafts((prev) => ({
+												...prev,
+												[thread.threadId]: {
+													analogyMarkdown:
+														prev[thread.threadId]?.analogyMarkdown ?? "",
+													backwardHintMarkdown: value
+												}
+											}))
+										}}
+									/>
+									<Button
+										type="button"
+										size="xs"
+										variant="secondary"
+										onClick={() => {
+											const current = replyDrafts[thread.threadId]
+											if (
+												current !== undefined &&
+												current.analogyMarkdown.trim().length > 0 &&
+												current.backwardHintMarkdown.trim().length > 0
+											) {
+												onReplyToThread({
+													threadId: thread.threadId,
+													analogyMarkdown: current.analogyMarkdown.trim(),
+													backwardHintMarkdown:
+														current.backwardHintMarkdown.trim()
+												})
+												setReplyDrafts((prev) => ({
+													...prev,
+													[thread.threadId]: {
+														analogyMarkdown: "",
+														backwardHintMarkdown: ""
+													}
+												}))
+											}
+										}}
+									>
+										Gui giai thich
+									</Button>
+								</div>
+							)}
 						</CardContent>
 					</Card>
 				))}

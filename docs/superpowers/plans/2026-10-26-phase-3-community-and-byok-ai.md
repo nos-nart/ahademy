@@ -36,7 +36,7 @@
   - `DuplicateVoteError`, `ThreadNotFoundError`, `CommunityAnalogyNotFoundError`, `MissingByokApiKeyError` in `packages/domain/src/errors.ts`
   - `ThreadCategory`, `ForumThread`, `ThreadReply`, `ThreadWithReplies`, `CommunityAnalogyStatus`, `CommunityAnalogyRecord`, `HelpfulVoteTargetType`, `HelpfulVoteResult`, `TopExplainerEntry`, `ListThreadsRpc`, `CreateThreadRpc`, `ReplyToThreadRpc`, `ListCommunityAnalogiesRpc`, `SubmitCommunityAnalogyRpc`, `CastHelpfulVoteRpc`, `GetTopExplainersLeaderboardRpc`, `CommunityRpcs` in `packages/domain/src/rpc/community-rpcs.ts`
 
-- [ ] **Step 1: Write the failing test in `packages/domain/test/community-rpcs.test.ts`**
+- [x] **Step 1: Write the failing test in `packages/domain/test/community-rpcs.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -143,12 +143,12 @@ describe("CommunityRpcs and Phase 3 domain schemas", () => {
 })
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: `pnpm --filter @ahademy/domain test test/community-rpcs.test.ts`
 Expected: FAIL because `CommunityRpcs`, `ReplyId`, `CommunityAnalogyId`, `DuplicateVoteError`, and `MissingByokApiKeyError` are not exported yet.
 
-- [ ] **Step 3: Add `ReplyId` and `CommunityAnalogyId` to `packages/domain/src/ids.ts` and new errors to `packages/domain/src/errors.ts`**
+- [x] **Step 3: Add `ReplyId` and `CommunityAnalogyId` to `packages/domain/src/ids.ts` and new errors to `packages/domain/src/errors.ts`**
 
 Append to `packages/domain/src/ids.ts`:
 
@@ -196,7 +196,7 @@ export class MissingByokApiKeyError extends Schema.TaggedError<MissingByokApiKey
 ) {}
 ```
 
-- [ ] **Step 4: Create `packages/domain/src/rpc/community-rpcs.ts` and export it in `packages/domain/src/index.ts` and `packages/domain/package.json`**
+- [x] **Step 4: Create `packages/domain/src/rpc/community-rpcs.ts` and export it in `packages/domain/src/index.ts` and `packages/domain/package.json`**
 
 Create `packages/domain/src/rpc/community-rpcs.ts`:
 
@@ -406,7 +406,7 @@ export const CommunityRpcs = RpcGroup.make(
 
 Export `./rpc/community-rpcs` in `packages/domain/src/index.ts` and `packages/domain/package.json`.
 
-- [ ] **Step 5: Run tests, typecheck, and lint, then commit**
+- [x] **Step 5: Run tests, typecheck, and lint, then commit**
 
 Run: `pnpm --filter @ahademy/domain test && pnpm typecheck && pnpm lint`
 Expected: PASS with 0 errors.
@@ -431,7 +431,7 @@ git commit -m "Add CommunityRpcs contracts, branded IDs, and community domain er
 - Produces:
   - `StudentTutorContext`, `ByokHomeworkBreakdown`, `STUDENT_TUTOR_BASE_SYSTEM_PROMPT`, `formatCopyableStudentPrompt`, `makeStudentTutorPrompt`, `generateByokHomeworkBreakdown`, `askByokFollowUpQuestion`, `GeminiByokConfig`, `makeGeminiByokLanguageModelLayer` in `packages/domain/src/ai/byok-tutor.ts`
 
-- [ ] **Step 1: Write the failing test in `packages/domain/test/byok-tutor.test.ts`**
+- [x] **Step 1: Write the failing test in `packages/domain/test/byok-tutor.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -623,12 +623,12 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 })
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: `pnpm --filter @ahademy/domain test test/byok-tutor.test.ts`
 Expected: FAIL because `packages/domain/src/ai/byok-tutor.ts` does not exist yet.
 
-- [ ] **Step 3: Create `packages/domain/src/ai/byok-tutor.ts` and export it in `packages/domain/src/index.ts` and `packages/domain/package.json`**
+- [x] **Step 3: Create `packages/domain/src/ai/byok-tutor.ts` and export it in `packages/domain/src/index.ts` and `packages/domain/package.json`**
 
 Create `packages/domain/src/ai/byok-tutor.ts`:
 
@@ -970,7 +970,7 @@ export const makeGeminiByokLanguageModelLayer = (
 
 Export `./ai/byok-tutor` in `packages/domain/src/index.ts` and `packages/domain/package.json`.
 
-- [ ] **Step 4: Run tests, typecheck, and lint, then commit**
+- [x] **Step 4: Run tests, typecheck, and lint, then commit**
 
 Run: `pnpm --filter @ahademy/domain test && pnpm typecheck && pnpm lint`
 Expected: PASS with 0 errors.
@@ -993,7 +993,7 @@ git commit -m "Add effect/ai student base prompt and BYOK homework tutor in @aha
 - Consumes: `CommunityRpcs`, `ForumThread`, `ThreadReply`, `ThreadWithReplies`, `CommunityAnalogyRecord`, `HelpfulVoteResult`, `TopExplainerEntry`, `DuplicateVoteError`, `ThreadNotFoundError`, `CommunityAnalogyNotFoundError`, `UserBannedError`, `validateMarkdownStemBlocks` from `@ahademy/domain`; `AuthUserActor` from `@ahademy/auth`
 - Produces: `CommunitySeedState`, `CommunityStore`, `makeInMemoryCommunityStoreLayer`, `CommunityRpcHandlersLive` in `apps/server/src/community-service.ts`
 
-- [ ] **Step 1: Write the failing test in `apps/server/test/community-service.test.ts`**
+- [x] **Step 1: Write the failing test in `apps/server/test/community-service.test.ts`**
 
 ```ts
 import {
@@ -1118,12 +1118,12 @@ describe("CommunityStore and CommunityRpcHandlersLive", () => {
 })
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: `pnpm --filter @ahademy/server test test/community-service.test.ts`
 Expected: FAIL because `CommunityStore`, `makeInMemoryCommunityStoreLayer`, and `CommunityRpcHandlersLive` do not exist yet.
 
-- [ ] **Step 3: Create `apps/server/src/community-service.ts` and export it in `apps/server/src/index.ts`**
+- [x] **Step 3: Create `apps/server/src/community-service.ts` and export it in `apps/server/src/index.ts`**
 
 Create `apps/server/src/community-service.ts`:
 
@@ -1478,7 +1478,7 @@ export const CommunityRpcHandlersLive = CommunityRpcs.toLayer(
 
 Export `./community-service` in `apps/server/src/index.ts`.
 
-- [ ] **Step 4: Run tests, typecheck, and lint, then commit**
+- [x] **Step 4: Run tests, typecheck, and lint, then commit**
 
 Run: `pnpm --filter @ahademy/server test && pnpm typecheck && pnpm lint`
 Expected: PASS with 0 errors.
@@ -1502,7 +1502,7 @@ git commit -m "Add CommunityStore and CommunityRpcHandlersLive in @ahademy/serve
 - Consumes: `ThreadWithReplies`, `CommunityAnalogyRecord`, `TopExplainerEntry`, `ByokHomeworkBreakdown`, `StudentTutorContext`, `formatCopyableStudentPrompt`, `STUDENT_TUTOR_BASE_SYSTEM_PROMPT` from `@ahademy/domain`; `Card`, `Badge`, `Button`, `Input`, `Textarea`, `Table`, `StemMarkdownRenderer` from `@ahademy/ui`; `BackwardStepperDrill` from `apps/web/src/BackwardStepperDrill.tsx`
 - Produces: `CommunityForum` in `apps/web/src/CommunityForum.tsx` and `ByokHomeworkSolverDrawer`, `BYOK_GEMINI_KEY_STORAGE_KEY` in `apps/web/src/ByokHomeworkSolverDrawer.tsx`
 
-- [ ] **Step 1: Write the failing test in `apps/web/test/CommunityAndByok.test.tsx`**
+- [x] **Step 1: Write the failing test in `apps/web/test/CommunityAndByok.test.tsx`**
 
 ```tsx
 import {
@@ -1656,12 +1656,12 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 })
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: `pnpm --filter @ahademy/web test test/CommunityAndByok.test.tsx`
 Expected: FAIL because `CommunityForum` and `ByokHomeworkSolverDrawer` are not exported yet.
 
-- [ ] **Step 3: Create `apps/web/src/CommunityForum.tsx` and `apps/web/src/ByokHomeworkSolverDrawer.tsx`, and export them in `apps/web/src/index.ts`**
+- [x] **Step 3: Create `apps/web/src/CommunityForum.tsx` and `apps/web/src/ByokHomeworkSolverDrawer.tsx`, and export them in `apps/web/src/index.ts`**
 
 Create `apps/web/src/CommunityForum.tsx`:
 
@@ -2167,7 +2167,7 @@ export function ByokHomeworkSolverDrawer({
 
 Update `apps/web/src/index.ts` to export `./CommunityForum` and `./ByokHomeworkSolverDrawer`.
 
-- [ ] **Step 4: Run tests, typecheck, and lint, then commit**
+- [x] **Step 4: Run tests, typecheck, and lint, then commit**
 
 Run: `pnpm --filter @ahademy/web test && pnpm test && pnpm typecheck && pnpm lint`
 Expected: PASS with 0 errors.
