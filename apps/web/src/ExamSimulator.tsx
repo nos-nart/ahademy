@@ -1,10 +1,6 @@
 import {
-	BackwardStepperEvents,
-	BackwardStepperMachine,
-	type BackwardTree,
 	ExamSimulatorEvents,
 	ExamSimulatorMachine,
-	type FormulaOrRuleNode,
 	type MockExam,
 	QuestionId,
 	type ShortResponseAnswer,
@@ -29,100 +25,12 @@ import {
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect } from "react"
+import { BackwardStepperDrill } from "./BackwardStepperDrill"
 
 const ExamMachineContext = createMachineContext(
 	({ input }: { readonly input: MockExam }) =>
 		AtomMachine.make(ExamSimulatorMachine, input)
 )
-
-const ReviewStepperContext = createMachineContext(
-	({ input }: { readonly input: BackwardTree }) =>
-		AtomMachine.make(BackwardStepperMachine, input)
-)
-
-function MissedQuestionBackwardReview({
-	tree
-}: {
-	readonly tree: BackwardTree
-}) {
-	const machine = ReviewStepperContext.useMachine()
-	const send = useAtomSet(machine.send)
-	const ruleNodes = tree.nodes.filter(
-		(node): node is FormulaOrRuleNode => node._tag === "FormulaOrRuleNode"
-	)
-
-	return (
-		<Card size="sm">
-			<CardHeader>
-				<CardTitle>On tap suy luan nguoc cho cau sai</CardTitle>
-			</CardHeader>
-			<CardContent className="space-y-3">
-				<MachineState machine={machine} path="ViewingGoal" inactive={null}>
-					{() => (
-						<div className="space-y-2">
-							<p>Muc tieu can tim: {tree.goalNodeId}</p>
-							<Button
-								type="button"
-								size="sm"
-								onClick={() => send(BackwardStepperEvents.StartStepping())}
-							>
-								Bat dau suy luan nguoc
-							</Button>
-						</div>
-					)}
-				</MachineState>
-				<MachineState
-					machine={machine}
-					path="SelectingPrerequisite"
-					inactive={null}
-				>
-					{({ value }) => (
-						<div className="space-y-2">
-							<p>Chon cong thuc cho: {value.activeTargetId}</p>
-							<div className="flex flex-wrap gap-2">
-								{ruleNodes.map((rule) => (
-									<Button
-										key={rule.nodeId}
-										type="button"
-										variant="secondary"
-										size="sm"
-										onClick={() =>
-											send(
-												BackwardStepperEvents.SelectCandidateRule({
-													ruleNodeId: rule.nodeId
-												})
-											)
-										}
-									>
-										{rule.formulaLatex}
-									</Button>
-								))}
-							</div>
-						</div>
-					)}
-				</MachineState>
-				<MachineState machine={machine} path="RevealingHint" inactive={null}>
-					{({ value }) => (
-						<div role="alert" className="space-y-2">
-							<p>{value.hintMessage}</p>
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								onClick={() => send(BackwardStepperEvents.DismissHint())}
-							>
-								Chon lai cong thuc
-							</Button>
-						</div>
-					)}
-				</MachineState>
-				<MachineState machine={machine} path="BackwardComplete" inactive={null}>
-					{() => <p>Da hoan thanh cay suy luan nguoc cho cau hoi nay.</p>}
-				</MachineState>
-			</CardContent>
-		</Card>
-	)
-}
 
 function InProgressView({
 	exam,
@@ -578,13 +486,11 @@ function ExamSimulatorInteractive({
 											markdown={inspected.explanationMarkdown}
 										/>
 										{inspected.backwardTree ? (
-											<ReviewStepperContext.Provider
-												input={inspected.backwardTree}
-											>
-												<MissedQuestionBackwardReview
-													tree={inspected.backwardTree}
-												/>
-											</ReviewStepperContext.Provider>
+											<BackwardStepperDrill
+												resetKey={`${exam.examId}:${inspected.questionId}`}
+												tree={inspected.backwardTree}
+												title="On tap suy luan nguoc cho cau sai"
+											/>
 										) : null}
 									</CardContent>
 								</Card>

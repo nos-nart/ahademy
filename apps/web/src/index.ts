@@ -1,4 +1,5 @@
 export * from "./AdminExamBuilder"
+export * from "./BackwardStepperDrill"
 export * from "./ConceptReader"
 export * from "./ExamSimulator"
 export * from "./StudentProgressDashboard"
