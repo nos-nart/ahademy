@@ -28,13 +28,50 @@ describe("Multi-subject taxonomy and STEM block schemas", () => {
 
 	it.effect("decodes all five STEM fenced block variants and presets", () =>
 		Effect.gen(function*() {
-			const pyramid = makeMath3DPreset("pyramid_sabcd")
-			const decoded3D = yield* decodeStemBlockFence(
-				"math-3d",
-				JSON.stringify(pyramid)
-			)
-			expect(decoded3D._tag).toBe("math-3d")
+			// All 4 math-3d presets
+			const presets = [
+				"pyramid_sabcd",
+				"tetrahedron_sabc",
+				"prism_abca1b1c1",
+				"axes_oxyz"
+			] as const
+			for (const preset of presets) {
+				const spec = makeMath3DPreset(preset)
+				const decoded = yield* decodeStemBlockFence(
+					"math-3d",
+					JSON.stringify(spec)
+				)
+				expect(decoded._tag).toBe("math-3d")
+				if (decoded._tag === "math-3d") {
+					expect(decoded.preset).toBe(preset)
+				}
+			}
 
+			// math-2d variant
+			const math2dJson = JSON.stringify({
+				_tag: "math-2d",
+				xDomain: [-5, 5],
+				yDomain: [-5, 5],
+				functions: [
+					{ id: "f1", expression: "x^2", labelLatex: "y=x^2" }
+				],
+				vectors: [
+					{ id: "v1", tail: [0, 0], tip: [1, 2], labelLatex: "\\vec{u}" }
+				]
+			})
+			const decodedMath2D = yield* decodeStemBlockFence("math-2d", math2dJson)
+			expect(decodedMath2D._tag).toBe("math-2d")
+
+			// chem-2d variant
+			const chem2dJson = JSON.stringify({
+				_tag: "chem-2d",
+				smiles: "CCO",
+				caption: "Ethanol molecule"
+			})
+			const decodedChem = yield* decodeStemBlockFence("chem-2d", chem2dJson)
+			expect(decodedChem._tag).toBe("chem-2d")
+
+			// bio-diagram variant
 			const bioJson = JSON.stringify({
 				_tag: "bio-diagram",
 				diagramKind: "pedigree",
@@ -50,6 +87,21 @@ describe("Multi-subject taxonomy and STEM block schemas", () => {
 			})
 			const decodedBio = yield* decodeStemBlockFence("bio-diagram", bioJson)
 			expect(decodedBio._tag).toBe("bio-diagram")
+
+			// cs-graph variant
+			const csGraphJson = JSON.stringify({
+				_tag: "cs-graph",
+				directed: true,
+				nodes: [
+					{ id: "n1", label: "A", x: 10, y: 20 },
+					{ id: "n2", label: "B", x: 50, y: 60 }
+				],
+				edges: [
+					{ from: "n1", to: "n2", weight: 3.5 }
+				]
+			})
+			const decodedCsGraph = yield* decodeStemBlockFence("cs-graph", csGraphJson)
+			expect(decodedCsGraph._tag).toBe("cs-graph")
 		})
 	)
 

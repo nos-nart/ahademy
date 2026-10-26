@@ -73,6 +73,9 @@ export class AdminStore extends Context.Service<
 		readonly listCommunityPosts: () => Effect.Effect<
 			ReadonlyArray<CommunityPostRecord>
 		>
+		readonly getUser: (
+			userId: UserId
+		) => Effect.Effect<AuthUserActor | undefined>
 	}
 >()("@ahademy/server/AdminStore") {}
 
@@ -119,6 +122,11 @@ export const makeInMemoryAdminStoreLayer = (
 				for (const question of exam.questions) {
 					yield* validateMarkdownStemBlocks(question.promptMarkdown)
 					yield* validateMarkdownStemBlocks(question.explanationMarkdown)
+					if (question._tag === "TrueFalseClusterQuestion") {
+						for (const statement of question.statements) {
+							yield* validateMarkdownStemBlocks(statement.textMarkdown)
+						}
+					}
 				}
 				examsById.set(exam.examId, exam)
 				return {
@@ -152,6 +160,7 @@ export const makeInMemoryAdminStoreLayer = (
 				yield* verifyAdmin(input.actorUserId)
 				const target = usersById.get(input.targetUserId)
 				usersById.set(input.targetUserId, {
+					...target,
 					id: input.targetUserId,
 					email: target?.email ?? `${input.targetUserId}@ahademy.local`,
 					role: target?.role ?? "user",
@@ -178,12 +187,13 @@ export const makeInMemoryAdminStoreLayer = (
 			Effect.gen(function*() {
 				yield* verifyAdmin(input.actorUserId)
 				const target = usersById.get(input.targetUserId)
+				const { banReason: _omittedBanReason, ...restTarget } = target ?? {}
 				usersById.set(input.targetUserId, {
+					...restTarget,
 					id: input.targetUserId,
 					email: target?.email ?? `${input.targetUserId}@ahademy.local`,
 					role: target?.role ?? "user",
-					banned: false,
-					banReason: null
+					banned: false
 				})
 				return {
 					userId: input.targetUserId,
@@ -193,7 +203,9 @@ export const makeInMemoryAdminStoreLayer = (
 				}
 			}),
 		listCommunityPosts: () =>
-			Effect.sync(() => Array.from(postsById.values()))
+			Effect.sync(() => Array.from(postsById.values())),
+		getUser: (userId) =>
+			Effect.sync(() => usersById.get(userId))
 	})
 }
 

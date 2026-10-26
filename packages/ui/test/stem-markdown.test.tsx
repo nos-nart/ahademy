@@ -52,6 +52,18 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 					}
 				]
 			}),
+			"```",
+			"Do thi mang luoi may tinh:",
+			"```cs-graph",
+			JSON.stringify({
+				_tag: "cs-graph",
+				directed: true,
+				nodes: [
+					{ id: "A", label: "Router-A", x: 40, y: 50 },
+					{ id: "B", label: "Router-B", x: 120, y: 50 }
+				],
+				edges: [{ from: "A", to: "B", weight: 1 }]
+			}),
 			"```"
 		].join("\n")
 
@@ -63,6 +75,8 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(html).toContain('stroke-dasharray="5,5"')
 		expect(html).toContain("Xoay 3D")
 		expect(html).toContain('data-stem-block="bio-diagram"')
+		expect(html).toContain('data-stem-block="cs-graph"')
+		expect(html).toContain('data-math-inline="S.ABCD"')
 		expect(cache.size()).toBeGreaterThan(0)
 	})
 })

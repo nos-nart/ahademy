@@ -12,7 +12,7 @@ import {
 	CardTitle,
 	StemMarkdownRenderer
 } from "@ahademy/ui"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 export function AdminExamBuilder({
 	exam,
@@ -30,6 +30,15 @@ export function AdminExamBuilder({
 	)
 	const [draftPrompts, setDraftPrompts] = useState<Record<string, string>>({})
 	const activeTextareaRef = useRef<HTMLTextAreaElement | null>(null)
+	const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+	useEffect(() => {
+		return () => {
+			if (debounceTimerRef.current !== null) {
+				clearTimeout(debounceTimerRef.current)
+			}
+		}
+	}, [])
 
 	const appendStemFenceToActive = (
 		questionId: QuestionId,
@@ -37,6 +46,10 @@ export function AdminExamBuilder({
 		language: string,
 		payload: unknown
 	) => {
+		if (debounceTimerRef.current !== null) {
+			clearTimeout(debounceTimerRef.current)
+			debounceTimerRef.current = null
+		}
 		const fenceBlock = `\n\`\`\`${language}\n${JSON.stringify(payload, null, 2)}\n\`\`\``
 		const currentDraft =
 			activeTextareaRef.current?.value ??
@@ -79,7 +92,13 @@ export function AdminExamBuilder({
 										type="button"
 										size="xs"
 										variant="outline"
-										onClick={() => setActiveQuestionId(question.questionId)}
+										onClick={() => {
+											if (debounceTimerRef.current !== null) {
+												clearTimeout(debounceTimerRef.current)
+												debounceTimerRef.current = null
+											}
+											setActiveQuestionId(question.questionId)
+										}}
 									>
 										Chinh sua cau nay
 									</Button>
@@ -159,7 +178,23 @@ export function AdminExamBuilder({
 										defaultValue={currentPrompt}
 										aria-label={`Noi dung Markdown Cau ${index + 1}`}
 										className="min-h-40 w-full rounded-lg border bg-background p-3 font-mono text-sm"
+										onChange={(event) => {
+											const nextMarkdown = event.currentTarget.value
+											if (debounceTimerRef.current !== null) {
+												clearTimeout(debounceTimerRef.current)
+											}
+											debounceTimerRef.current = setTimeout(() => {
+												setDraftPrompts((prev) => ({
+													...prev,
+													[question.questionId]: nextMarkdown
+												}))
+											}, 250)
+										}}
 										onBlur={(event) => {
+											if (debounceTimerRef.current !== null) {
+												clearTimeout(debounceTimerRef.current)
+												debounceTimerRef.current = null
+											}
 											const nextMarkdown = event.currentTarget.value
 											setDraftPrompts((prev) => ({
 												...prev,

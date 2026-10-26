@@ -23,12 +23,14 @@ describe("AdminStore and moderation workflow", () => {
 				{
 					id: adminUserId,
 					email: "admin@ahademy.vn",
+					name: "Ahademy Admin",
 					role: "admin",
 					banned: false
 				},
 				{
 					id: studentUserId,
 					email: "spammer@ahademy.vn",
+					name: "Hoc sinh Spammer",
 					role: "user",
 					banned: false
 				}
@@ -77,7 +79,7 @@ describe("AdminStore and moderation workflow", () => {
 		}).pipe(Effect.provide(makeTestLayer()))
 	)
 
-	it.effect("bans a misbehaving user and soft-hides their posts when requested", () =>
+	it.effect("bans a misbehaving user, preserves name, soft-hides posts, and unbans cleanly", () =>
 		Effect.gen(function*() {
 			const store = yield* AdminStore
 			const banResult = yield* store.banUserAccount({
@@ -90,8 +92,80 @@ describe("AdminStore and moderation workflow", () => {
 			expect(banResult.banned).toBe(true)
 			expect(banResult.hiddenPostCount).toBe(1)
 
+			const userAfterBan = yield* store.getUser(studentUserId)
+			expect(userAfterBan?.name).toBe("Hoc sinh Spammer")
+			expect(userAfterBan?.banned).toBe(true)
+			expect(userAfterBan?.banReason).toBe("Dang bai spam quang cao")
+
 			const posts = yield* store.listCommunityPosts()
 			expect(posts[0]?.isHidden).toBe(true)
+
+			const unbanResult = yield* store.unbanUserAccount({
+				actorUserId: adminUserId,
+				targetUserId: studentUserId
+			})
+			expect(unbanResult.banned).toBe(false)
+
+			const userAfterUnban = yield* store.getUser(studentUserId)
+			expect(userAfterUnban?.name).toBe("Hoc sinh Spammer")
+			expect(userAfterUnban?.banned).toBe(false)
+			expect(userAfterUnban?.banReason).toBeUndefined()
 		}).pipe(Effect.provide(makeTestLayer()))
+	)
+
+	it.effect(
+		"fails with ForbiddenAdminError when a non-admin attempts to ban an account",
+		() =>
+			Effect.gen(function*() {
+				const store = yield* AdminStore
+				const error = yield* store
+					.banUserAccount({
+						actorUserId: studentUserId,
+						targetUserId: studentUserId,
+						banReason: "Attempted self-ban",
+						hideUserContributions: false
+					})
+					.pipe(Effect.flip)
+
+				expect(error._tag).toBe("ForbiddenAdminError")
+			}).pipe(Effect.provide(makeTestLayer()))
+	)
+
+	it.effect(
+		"validates stem blocks in TrueFalseClusterQuestion statements on upsertMockExam",
+		() =>
+			Effect.gen(function*() {
+				const store = yield* AdminStore
+				const error = yield* store
+					.upsertMockExam(adminUserId, {
+						examId: ExamId.make("uni-tf-2026"),
+						title: "De thi Dung Sai",
+						stage: "high_school",
+						gradeOrTrack: "12",
+						subject: "math",
+						durationSeconds: 5400,
+						questions: [
+							{
+								_tag: "TrueFalseClusterQuestion",
+								questionId: QuestionId.make("q-tf-1"),
+								promptMarkdown: "Xet tinh dung sai:",
+								statements: [
+									{
+										textMarkdown: "```math-3d\n{invalid json}\n```",
+										isTrue: true
+									},
+									{ textMarkdown: "b) Menh de b", isTrue: false },
+									{ textMarkdown: "c) Menh de c", isTrue: true },
+									{ textMarkdown: "d) Menh de d", isTrue: false }
+								],
+								explanationMarkdown: "Loi giai chi tiet."
+							}
+						],
+						version: 1
+					})
+					.pipe(Effect.flip)
+
+				expect(error._tag).toBe("InvalidStemBlockError")
+			}).pipe(Effect.provide(makeTestLayer()))
 	)
 })

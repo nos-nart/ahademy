@@ -3,7 +3,7 @@ import {
 	type StemBlockSpec
 } from "@ahademy/domain"
 import { Effect } from "effect"
-import { memo, useState } from "react"
+import { memo, type ReactNode, useState } from "react"
 import { Badge } from "../ui/badge.js"
 import { Button } from "../ui/button.js"
 import {
@@ -17,6 +17,52 @@ import {
 
 const FENCE_SPLIT_REGEX =
 	/```(math-2d|math-3d|chem-2d|bio-diagram|cs-graph)\s*\n([\s\S]*?)```/g
+
+const MATH_TOKEN_REGEX = /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g
+
+function renderProseWithMath(text: string, prefix: string): Array<ReactNode> {
+	const elements: Array<ReactNode> = []
+	let lastIndex = 0
+	let count = 0
+
+	for (const match of text.matchAll(MATH_TOKEN_REGEX)) {
+		const matchIndex = match.index ?? 0
+		if (matchIndex > lastIndex) {
+			elements.push(text.slice(lastIndex, matchIndex))
+		}
+		const token = match[0]
+		if (token.startsWith("$$") && token.endsWith("$$")) {
+			const formula = token.slice(2, -2).trim()
+			elements.push(
+				<div
+					key={`${prefix}-disp-${count++}`}
+					className="my-2 font-serif italic text-slate-900"
+					data-math-display={formula}
+				>
+					{formula}
+				</div>
+			)
+		} else if (token.startsWith("$") && token.endsWith("$")) {
+			const formula = token.slice(1, -1).trim()
+			elements.push(
+				<span
+					key={`${prefix}-inl-${count++}`}
+					className="font-serif italic text-slate-900"
+					data-math-inline={formula}
+				>
+					{formula}
+				</span>
+			)
+		}
+		lastIndex = matchIndex + token.length
+	}
+
+	if (lastIndex < text.length) {
+		elements.push(text.slice(lastIndex))
+	}
+
+	return elements
+}
 
 export const MemoizedStemFenceBlock = memo(
 	function StemFenceBlock({
@@ -274,7 +320,9 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 		<div className="space-y-2" data-slot="stem-markdown">
 			{segments.map((segment, idx) =>
 				segment.kind === "prose" ? (
-					<p key={`prose-${idx}`}>{segment.text}</p>
+					<div key={`prose-${idx}`} className="leading-relaxed">
+						{renderProseWithMath(segment.text, `prose-${idx}`)}
+					</div>
 				) : (
 					<MemoizedStemFenceBlock
 						key={`fence-${idx}-${segment.language}`}
