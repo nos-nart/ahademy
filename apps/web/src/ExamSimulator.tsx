@@ -1,6 +1,7 @@
 import {
 	ExamSimulatorEvents,
 	ExamSimulatorMachine,
+	matchExamQuestion,
 	type MockExam,
 	QuestionId,
 	type ShortResponseAnswer,
@@ -167,131 +168,128 @@ function InProgressView({
 				<CardContent className="space-y-4">
 					<StemMarkdownRenderer markdown={activeQuestion.promptMarkdown} />
 
-					{/* Multiple Choice Question */}
-					{activeQuestion._tag === "MultipleChoiceQuestion" ? (
-						<div className="grid gap-2">
-							{activeQuestion.options.map((optionText, idx) => {
-								const mcAnswer = answers.find(
-									(a) => a.questionId === activeQuestion.questionId
-								)
-								const isSelected =
-									mcAnswer?._tag === "MultipleChoiceAnswer" &&
-									mcAnswer.selectedOptionIndex === idx
+					{matchExamQuestion(activeQuestion, {
+						MultipleChoiceQuestion: (mc) => (
+							<div className="grid gap-2">
+								{mc.options.map((optionText, idx) => {
+									const mcAnswer = answers.find(
+										(a) => a.questionId === mc.questionId
+									)
+									const isSelected =
+										mcAnswer?._tag === "MultipleChoiceAnswer" &&
+										mcAnswer.selectedOptionIndex === idx
 
-								return (
-									<Button
-										key={`${activeQuestion.questionId}-opt-${idx}`}
-										type="button"
-										variant={isSelected ? "default" : "secondary"}
-										size="sm"
-										className="justify-start text-left"
-										onClick={() =>
-											send(
-												ExamSimulatorEvents.AnswerQuestion({
-													answer: {
-														_tag: "MultipleChoiceAnswer",
-														questionId: activeQuestion.questionId,
-														selectedOptionIndex: idx as 0 | 1 | 2 | 3
+									return (
+										<Button
+											key={`${mc.questionId}-opt-${idx}`}
+											type="button"
+											variant={isSelected ? "default" : "secondary"}
+											size="sm"
+											className="justify-start text-left"
+											onClick={() =>
+												send(
+													ExamSimulatorEvents.AnswerQuestion({
+														answer: {
+															_tag: "MultipleChoiceAnswer",
+															questionId: mc.questionId,
+															selectedOptionIndex: idx as 0 | 1 | 2 | 3
+														}
+													})
+												)
+											}
+										>
+											<StemMarkdownRenderer markdown={optionText} />
+										</Button>
+									)
+								})}
+							</div>
+						),
+						TrueFalseClusterQuestion: (tf) => (
+							<div className="space-y-3">
+								{tf.statements.map((stmt, stmtIdx) => {
+									const currentChoice = tfChoices[stmtIdx]
+
+									const handleChoice = (choiceValue: boolean) => {
+										const newChoices: [
+											boolean | null,
+											boolean | null,
+											boolean | null,
+											boolean | null
+										] = [
+											tfChoices[0] ?? null,
+											tfChoices[1] ?? null,
+											tfChoices[2] ?? null,
+											tfChoices[3] ?? null
+										]
+										newChoices[stmtIdx] =
+											currentChoice === choiceValue ? null : choiceValue
+
+										send(
+											ExamSimulatorEvents.AnswerQuestion({
+												answer: {
+													_tag: "TrueFalseClusterAnswer",
+													questionId: tf.questionId,
+													choices: newChoices
+												}
+											})
+										)
+									}
+
+									return (
+										<div
+											key={`stmt-${stmtIdx}`}
+											className="flex items-center justify-between gap-4 rounded border-2 border-border p-3"
+										>
+											<div className="flex-1">
+												<StemMarkdownRenderer markdown={stmt.textMarkdown} />
+											</div>
+											<div className="flex gap-2">
+												<Button
+													type="button"
+													size="sm"
+													variant={
+														currentChoice === true ? "default" : "outline"
 													}
-												})
-											)
-										}
-									>
-										<StemMarkdownRenderer markdown={optionText} />
-									</Button>
-								)
-							})}
-						</div>
-					) : null}
-
-					{/* True / False Cluster Question */}
-					{activeQuestion._tag === "TrueFalseClusterQuestion" ? (
-						<div className="space-y-3">
-							{activeQuestion.statements.map((stmt, stmtIdx) => {
-								const currentChoice = tfChoices[stmtIdx]
-
-								const handleChoice = (choiceValue: boolean) => {
-									const newChoices: [
-										boolean | null,
-										boolean | null,
-										boolean | null,
-										boolean | null
-									] = [
-										tfChoices[0] ?? null,
-										tfChoices[1] ?? null,
-										tfChoices[2] ?? null,
-										tfChoices[3] ?? null
-									]
-									newChoices[stmtIdx] =
-										currentChoice === choiceValue ? null : choiceValue
-
+													onClick={() => handleChoice(true)}
+												>
+													Dung
+												</Button>
+												<Button
+													type="button"
+													size="sm"
+													variant={
+														currentChoice === false ? "default" : "outline"
+													}
+													onClick={() => handleChoice(false)}
+												>
+													Sai
+												</Button>
+											</div>
+										</div>
+									)
+								})}
+							</div>
+						),
+						ShortResponseQuestion: (sr) => (
+							<Input
+								key={sr.questionId}
+								aria-label="Dap an tra loi ngan"
+								placeholder="Nhap so thap phan"
+								defaultValue={shortAnswer?.rawText ?? ""}
+								onBlur={(event) =>
 									send(
 										ExamSimulatorEvents.AnswerQuestion({
 											answer: {
-												_tag: "TrueFalseClusterAnswer",
-												questionId: activeQuestion.questionId,
-												choices: newChoices
+												_tag: "ShortResponseAnswer",
+												questionId: sr.questionId,
+												rawText: event.currentTarget.value
 											}
 										})
 									)
 								}
-
-								return (
-									<div
-										key={`stmt-${stmtIdx}`}
-										className="flex items-center justify-between gap-4 rounded border-2 border-border p-3"
-									>
-										<div className="flex-1">
-											<StemMarkdownRenderer markdown={stmt.textMarkdown} />
-										</div>
-										<div className="flex gap-2">
-											<Button
-												type="button"
-												size="sm"
-												variant={
-													currentChoice === true ? "default" : "outline"
-												}
-												onClick={() => handleChoice(true)}
-											>
-												Dung
-											</Button>
-											<Button
-												type="button"
-												size="sm"
-												variant={
-													currentChoice === false ? "default" : "outline"
-												}
-												onClick={() => handleChoice(false)}
-											>
-												Sai
-											</Button>
-										</div>
-									</div>
-								)
-							})}
-						</div>
-					) : null}
-
-					{/* Short Response Question */}
-					{activeQuestion._tag === "ShortResponseQuestion" ? (
-						<Input
-							key={activeQuestion.questionId}
-							aria-label="Dap an tra loi ngan"
-							placeholder="Nhap so thap phan"
-							defaultValue={shortAnswer?.rawText ?? ""}
-							onBlur={(event) =>
-								send(
-									ExamSimulatorEvents.AnswerQuestion({
-										answer: {
-											_tag: "ShortResponseAnswer",
-											questionId: activeQuestion.questionId,
-											rawText: event.currentTarget.value
-										}
-									})
-								)
-							}
-						/>
-					) : null}
+							/>
+						)
+					})}
 				</CardContent>
 			</Card>
 		</div>

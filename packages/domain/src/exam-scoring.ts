@@ -1,6 +1,32 @@
 import { Schema } from "effect"
 import { ConceptId, QuestionId } from "./ids"
-import type { ExamQuestion, MockExam } from "./rpc/admin-rpcs"
+import type {
+	ExamQuestion,
+	MockExam,
+	MultipleChoiceQuestion,
+	ShortResponseQuestion,
+	TrueFalseClusterQuestion
+} from "./rpc/admin-rpcs"
+
+export interface ExamQuestionMatcher<R> {
+	readonly MultipleChoiceQuestion: (question: MultipleChoiceQuestion) => R
+	readonly TrueFalseClusterQuestion: (question: TrueFalseClusterQuestion) => R
+	readonly ShortResponseQuestion: (question: ShortResponseQuestion) => R
+}
+
+export const matchExamQuestion = <R>(
+	question: ExamQuestion,
+	matcher: ExamQuestionMatcher<R>
+): R => {
+	switch (question._tag) {
+		case "MultipleChoiceQuestion":
+			return matcher.MultipleChoiceQuestion(question)
+		case "TrueFalseClusterQuestion":
+			return matcher.TrueFalseClusterQuestion(question)
+		case "ShortResponseQuestion":
+			return matcher.ShortResponseQuestion(question)
+	}
+}
 
 export const MultipleChoiceAnswer = Schema.Struct({
 	_tag: Schema.Literal("MultipleChoiceAnswer"),
@@ -100,57 +126,59 @@ export const scoreExamQuestion = (
 	const baseConcept =
 		question.conceptId !== undefined ? { conceptId: question.conceptId } : {}
 
-	if (question._tag === "MultipleChoiceQuestion") {
-		const maxPoints = 0.25
-		const isCorrect =
-			answer?._tag === "MultipleChoiceAnswer" &&
-			answer.selectedOptionIndex === question.correctOptionIndex
-		return {
-			questionId: question.questionId,
-			pointsEarned: isCorrect ? maxPoints : 0,
-			maxPoints,
-			isFullyCorrect: isCorrect,
-			...baseConcept
+	return matchExamQuestion(question, {
+		MultipleChoiceQuestion: (mc) => {
+			const maxPoints = 0.25
+			const isCorrect =
+				answer?._tag === "MultipleChoiceAnswer" &&
+				answer.selectedOptionIndex === mc.correctOptionIndex
+			return {
+				questionId: mc.questionId,
+				pointsEarned: isCorrect ? maxPoints : 0,
+				maxPoints,
+				isFullyCorrect: isCorrect,
+				...baseConcept
+			}
+		},
+		TrueFalseClusterQuestion: (tf) => {
+			const maxPoints = 1.0
+			const expected: readonly [boolean, boolean, boolean, boolean] = [
+				tf.statements[0].isTrue,
+				tf.statements[1].isTrue,
+				tf.statements[2].isTrue,
+				tf.statements[3].isTrue
+			]
+			const pointsEarned =
+				answer?._tag === "TrueFalseClusterAnswer"
+					? scoreTrueFalseCluster(expected, answer.choices)
+					: 0
+			return {
+				questionId: tf.questionId,
+				pointsEarned,
+				maxPoints,
+				isFullyCorrect: pointsEarned === maxPoints,
+				...baseConcept
+			}
+		},
+		ShortResponseQuestion: (sr) => {
+			const maxPoints = 0.5
+			const parsed =
+				answer?._tag === "ShortResponseAnswer"
+					? normalizeShortResponseNumber(answer.rawText)
+					: null
+			const isCorrect =
+				parsed !== null &&
+				Math.abs(parsed - sr.expectedNumericAnswer) <= sr.tolerance
+
+			return {
+				questionId: sr.questionId,
+				pointsEarned: isCorrect ? maxPoints : 0,
+				maxPoints,
+				isFullyCorrect: isCorrect,
+				...baseConcept
+			}
 		}
-	}
-
-	if (question._tag === "TrueFalseClusterQuestion") {
-		const maxPoints = 1.0
-		const expected: readonly [boolean, boolean, boolean, boolean] = [
-			question.statements[0].isTrue,
-			question.statements[1].isTrue,
-			question.statements[2].isTrue,
-			question.statements[3].isTrue
-		]
-		const pointsEarned =
-			answer?._tag === "TrueFalseClusterAnswer"
-				? scoreTrueFalseCluster(expected, answer.choices)
-				: 0
-		return {
-			questionId: question.questionId,
-			pointsEarned,
-			maxPoints,
-			isFullyCorrect: pointsEarned === maxPoints,
-			...baseConcept
-		}
-	}
-
-	const maxPoints = 0.5
-	const parsed =
-		answer?._tag === "ShortResponseAnswer"
-			? normalizeShortResponseNumber(answer.rawText)
-			: null
-	const isCorrect =
-		parsed !== null &&
-		Math.abs(parsed - question.expectedNumericAnswer) <= question.tolerance
-
-	return {
-		questionId: question.questionId,
-		pointsEarned: isCorrect ? maxPoints : 0,
-		maxPoints,
-		isFullyCorrect: isCorrect,
-		...baseConcept
-	}
+	})
 }
 
 export const scoreMockExam = (

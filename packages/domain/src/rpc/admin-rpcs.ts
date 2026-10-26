@@ -30,6 +30,7 @@ export const MultipleChoiceQuestion = Schema.Struct({
 	conceptId: Schema.optional(ConceptId),
 	backwardTree: Schema.optional(BackwardTree)
 })
+export type MultipleChoiceQuestion = typeof MultipleChoiceQuestion.Type
 
 export const TrueFalseClusterQuestion = Schema.Struct({
 	_tag: Schema.Literal("TrueFalseClusterQuestion"),
@@ -45,6 +46,7 @@ export const TrueFalseClusterQuestion = Schema.Struct({
 	conceptId: Schema.optional(ConceptId),
 	backwardTree: Schema.optional(BackwardTree)
 })
+export type TrueFalseClusterQuestion = typeof TrueFalseClusterQuestion.Type
 
 export const ShortResponseQuestion = Schema.Struct({
 	_tag: Schema.Literal("ShortResponseQuestion"),
@@ -56,6 +58,7 @@ export const ShortResponseQuestion = Schema.Struct({
 	conceptId: Schema.optional(ConceptId),
 	backwardTree: Schema.optional(BackwardTree)
 })
+export type ShortResponseQuestion = typeof ShortResponseQuestion.Type
 
 export const ExamQuestion = Schema.Union([
 	MultipleChoiceQuestion,
