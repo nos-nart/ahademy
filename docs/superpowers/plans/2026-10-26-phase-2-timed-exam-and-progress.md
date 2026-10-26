@@ -36,7 +36,7 @@
   - Optional `conceptId` and `backwardTree` fields on `MultipleChoiceQuestion`, `TrueFalseClusterQuestion`, and `ShortResponseQuestion` in `packages/domain/src/rpc/admin-rpcs.ts`
   - `MultipleChoiceAnswer`, `TrueFalseClusterAnswer`, `ShortResponseAnswer`, `ExamQuestionAnswer`, `QuestionScoreDetail`, `ExamScoreSummary`, `normalizeShortResponseNumber`, `scoreTrueFalseCluster`, `scoreExamQuestion`, `scoreMockExam` in `packages/domain/src/exam-scoring.ts`
 
-- [ ] **Step 1: Write the failing test in `packages/domain/test/exam-scoring.test.ts`**
+- [x] **Step 1: Write the failing test in `packages/domain/test/exam-scoring.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -145,12 +145,12 @@ describe("THPT Quoc Gia three-part exam scoring engine", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/domain test test/exam-scoring.test.ts`
 Expected: FAIL with missing exports `normalizeShortResponseNumber`, `scoreMockExam`, `scoreTrueFalseCluster`.
 
-- [ ] **Step 3: Implement `errors.ts` additions, `admin-rpcs.ts` optional question concept fields, and `exam-scoring.ts`**
+- [x] **Step 3: Implement `errors.ts` additions, `admin-rpcs.ts` optional question concept fields, and `exam-scoring.ts`**
 
 Add to `packages/domain/src/errors.ts`:
 
@@ -439,12 +439,12 @@ export const scoreMockExam = (
 
 Export `./exam-scoring` from `packages/domain/src/index.ts` and add `"./exam-scoring"` to `packages/domain/package.json`.
 
-- [ ] **Step 4: Run tests, typecheck, and lint to verify they pass**
+- [x] **Step 4: Run tests, typecheck, and lint to verify they pass**
 
 Run: `pnpm --filter @ahademy/domain test && pnpm --filter @ahademy/domain typecheck && pnpm lint`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/domain
@@ -465,7 +465,7 @@ git commit -m "Add THPT Quoc Gia three-part exam answer schemas and pure scoring
 - Consumes: `ExamQuestionAnswer`, `ExamScoreSummary`, `scoreMockExam` from `packages/domain/src/exam-scoring.ts`; `QuestionId` from `packages/domain/src/ids.ts`; `MockExam` from `packages/domain/src/rpc/admin-rpcs.ts`; `Machine` from `@typeonce/effect-machine`
 - Produces: `ExamSimulatorRoot`, `ExamSimulatorEvents`, `ExamSimulatorMachine` in `packages/domain/src/machines/exam-simulator.ts`
 
-- [ ] **Step 1: Write the failing statechart test in `packages/domain/test/exam-simulator.test.ts`**
+- [x] **Step 1: Write the failing statechart test in `packages/domain/test/exam-simulator.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -553,12 +553,12 @@ describe("ExamSimulatorMachine", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/domain test test/exam-simulator.test.ts`
 Expected: FAIL with missing `ExamSimulatorMachine`.
 
-- [ ] **Step 3: Implement `packages/domain/src/machines/exam-simulator.ts` and export it**
+- [x] **Step 3: Implement `packages/domain/src/machines/exam-simulator.ts` and export it**
 
 Create `packages/domain/src/machines/exam-simulator.ts`:
 
@@ -850,12 +850,12 @@ export const ExamSimulatorMachine = Machine.make({
 
 Export `./machines/exam-simulator` from `packages/domain/src/index.ts` and add `"./machines/exam-simulator"` to `packages/domain/package.json`.
 
-- [ ] **Step 4: Run test, typecheck, and lint to verify they pass**
+- [x] **Step 4: Run test, typecheck, and lint to verify they pass**
 
 Run: `pnpm --filter @ahademy/domain test && pnpm --filter @ahademy/domain typecheck && pnpm lint`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/domain
@@ -879,7 +879,7 @@ git commit -m "Add ExamSimulatorMachine statechart and verification test"
   - `ExamAttemptRecord`, `ExamAttemptReview`, `ExamRpcs` in `packages/domain/src/rpc/exam-rpcs.ts`
   - `ConceptMasteryRecord`, `StudentProgressSummary`, `LeaderboardEntry`, `ProgressRpcs` in `packages/domain/src/rpc/progress-rpcs.ts`
 
-- [ ] **Step 1: Write the failing test in `packages/domain/test/exam-and-progress-rpcs.test.ts`**
+- [x] **Step 1: Write the failing test in `packages/domain/test/exam-and-progress-rpcs.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -906,12 +906,12 @@ describe("ExamRpcs and ProgressRpcs contracts", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/domain test test/exam-and-progress-rpcs.test.ts`
 Expected: FAIL with missing `ExamRpcs` and `ProgressRpcs`.
 
-- [ ] **Step 3: Implement `exam-rpcs.ts` and `progress-rpcs.ts` and export them**
+- [x] **Step 3: Implement `exam-rpcs.ts` and `progress-rpcs.ts` and export them**
 
 Create `packages/domain/src/rpc/exam-rpcs.ts`:
 
@@ -1078,12 +1078,12 @@ export type ProgressRpcs = typeof ProgressRpcs
 
 Export `./rpc/exam-rpcs` and `./rpc/progress-rpcs` from `packages/domain/src/index.ts` and add `"./rpc/exam-rpcs"` and `"./rpc/progress-rpcs"` to `packages/domain/package.json`.
 
-- [ ] **Step 4: Run tests, typecheck, and lint to verify they pass**
+- [x] **Step 4: Run tests, typecheck, and lint to verify they pass**
 
 Run: `pnpm --filter @ahademy/domain test && pnpm --filter @ahademy/domain typecheck && pnpm lint`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/domain
@@ -1103,7 +1103,7 @@ git commit -m "Add ExamRpcs and ProgressRpcs contracts in @ahademy/domain"
 - Consumes: `ExamRpcs`, `ProgressRpcs`, `scoreMockExam`, `ExamNotFoundError`, `ExamAttemptNotFoundError`, `ExamTimeExpiredError` from `@ahademy/domain`
 - Produces: `ExamStore`, `ProgressStore`, `makeInMemoryExamAndProgressLayer`, `ExamRpcHandlersLive`, `ProgressRpcHandlersLive` in `apps/server/src/exam-service.ts`
 
-- [ ] **Step 1: Write the failing server test in `apps/server/test/exam-service.test.ts`**
+- [x] **Step 1: Write the failing server test in `apps/server/test/exam-service.test.ts`**
 
 ```ts
 import {
@@ -1230,12 +1230,12 @@ describe("ExamStore and ProgressStore", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/server test test/exam-service.test.ts`
 Expected: FAIL with missing `ExamStore`, `ProgressStore`, and `makeInMemoryExamAndProgressLayer`.
 
-- [ ] **Step 3: Implement `apps/server/src/exam-service.ts` and export it from `apps/server/src/index.ts`**
+- [x] **Step 3: Implement `apps/server/src/exam-service.ts` and export it from `apps/server/src/index.ts`**
 
 Create `apps/server/src/exam-service.ts`:
 
@@ -1621,12 +1621,12 @@ export const ProgressRpcHandlersLive = ProgressRpcs.toLayer(
 
 Export `./exam-service` from `apps/server/src/index.ts`.
 
-- [ ] **Step 4: Run tests, typecheck, and lint to verify they pass**
+- [x] **Step 4: Run tests, typecheck, and lint to verify they pass**
 
 Run: `pnpm --filter @ahademy/server test && pnpm typecheck && pnpm lint`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/server
@@ -1647,7 +1647,7 @@ git commit -m "Add ExamStore, ProgressStore, and Phase 2 RPC handlers in @ahadem
 - Consumes: `ExamSimulatorMachine`, `ExamSimulatorEvents`, `BackwardStepperMachine`, `MockExam`, `StudentProgressSummary`, `ConceptMasteryRecord`, `LeaderboardEntry` from `@ahademy/domain`; `Badge`, `Button`, `Card`, `CardContent`, `CardHeader`, `CardTitle`, `Input`, `StemMarkdownRenderer`, `Table`, `TableBody`, `TableCell`, `TableHead`, `TableHeader`, `TableRow` from `@ahademy/ui`
 - Produces: `ExamSimulator` and `StudentProgressDashboard` in `apps/web/src/`
 
-- [ ] **Step 1: Write the failing UI test in `apps/web/test/ExamSimulator.test.tsx`**
+- [x] **Step 1: Write the failing UI test in `apps/web/test/ExamSimulator.test.tsx`**
 
 ```tsx
 import {
@@ -1737,12 +1737,12 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/web test test/ExamSimulator.test.tsx`
 Expected: FAIL with missing `ExamSimulator` and `StudentProgressDashboard`.
 
-- [ ] **Step 3: Implement `ExamSimulator.tsx`, `StudentProgressDashboard.tsx`, and export them from `apps/web/src/index.ts`**
+- [x] **Step 3: Implement `ExamSimulator.tsx`, `StudentProgressDashboard.tsx`, and export them from `apps/web/src/index.ts`**
 
 Create `apps/web/src/ExamSimulator.tsx`:
 
@@ -2190,12 +2190,12 @@ export function StudentProgressDashboard({
 
 Export `./ExamSimulator` and `./StudentProgressDashboard` from `apps/web/src/index.ts`.
 
-- [ ] **Step 4: Run full workspace tests, typecheck, and lint**
+- [x] **Step 4: Run full workspace tests, typecheck, and lint**
 
 Run: `pnpm test && pnpm typecheck && pnpm lint`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/web
