@@ -161,6 +161,9 @@ importers:
       '@ahademy/content-cli':
         specifier: workspace:*
         version: link:../../packages/content-cli
+      '@ahademy/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@ahademy/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -265,6 +268,9 @@ importers:
 
   packages/auth:
     dependencies:
+      '@ahademy/database':
+        specifier: workspace:*
+        version: link:../database
       '@ahademy/domain':
         specifier: workspace:*
         version: link:../domain

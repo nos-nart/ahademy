@@ -1,3 +1,4 @@
+import { authTables } from "@ahademy/database"
 import {
 	ForbiddenAdminError,
 	UserBannedError,
@@ -9,6 +10,7 @@ import {
 	type BetterAuthOptions,
 	type BetterAuthPlugin
 } from "better-auth"
+import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { admin } from "better-auth/plugins/admin"
 import { emailHarmony } from "better-auth-harmony"
 import { Context, Effect, Layer } from "effect"
@@ -18,6 +20,7 @@ export interface AuthConfig {
 	readonly BETTER_AUTH_SECRET: string
 	readonly CORS_ORIGIN: string
 	readonly NODE_ENV: "development" | "production" | "test"
+	readonly drizzleDb?: Record<string, unknown> | undefined
 }
 
 export interface AuthUserActor {
@@ -86,6 +89,15 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => ({
 	appName: "Ahademy",
 	baseURL: config.BETTER_AUTH_URL,
 	secret: config.BETTER_AUTH_SECRET,
+	...(config.drizzleDb !== undefined
+		? {
+				database: drizzleAdapter(config.drizzleDb, {
+					provider: "pg",
+					usePlural: true,
+					schema: authTables
+				})
+		  }
+		: {}),
 	trustedOrigins: [...parseTrustedOrigins(config.CORS_ORIGIN)],
 	advanced: {
 		useSecureCookies: config.NODE_ENV === "production"

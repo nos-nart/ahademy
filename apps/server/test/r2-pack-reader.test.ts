@@ -1,0 +1,101 @@
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
+import {
+	ConceptId,
+	ConceptNotFoundError,
+	ExamId,
+	ExamNotFoundError,
+	type MockExam,
+	QuestionId
+} from "@ahademy/domain"
+import { describe, expect, it } from "@effect/vitest"
+import { Effect, Schema } from "effect"
+import {
+	makeInMemoryR2Bucket,
+	makeR2ContentPackReader
+} from "../src/r2-pack-reader"
+
+const sampleExam: MockExam = {
+	examId: ExamId.makeUnsafe("exam-chem-10"),
+	title: "De kiem tra Hoa 10",
+	stage: "high_school",
+	gradeOrTrack: "10",
+	subject: "chemistry",
+	durationSeconds: 600,
+	version: 1,
+	questions: [
+		{
+			_tag: "MultipleChoiceQuestion",
+			questionId: QuestionId.makeUnsafe("q-1"),
+			promptMarkdown: "Khoi luong mol cua Fe2O3 la:",
+			options: ["160 g/mol", "100 g/mol", "56 g/mol", "80 g/mol"],
+			correctOptionIndex: 0,
+			explanationMarkdown: "2*56 + 3*16 = 160",
+			conceptId: ConceptId.makeUnsafe("chem-10-mol-mass")
+		}
+	]
+}
+
+describe("R2ContentPackReader", () => {
+	it.effect("reads and validates a ConceptPack from R2 bucket storage", () =>
+		Effect.gen(function*() {
+			const pack = HIGH_SCHOOL_SEED_PACKS[0]!
+			const bucket = makeInMemoryR2Bucket({
+				"concepts/chem-10-mol-mass/v1.json": JSON.stringify(
+					Schema.encodeSync(
+						Schema.fromJsonString(Schema.Unknown)
+					)
+						? pack
+						: pack
+				)
+			})
+			const reader = makeR2ContentPackReader(bucket)
+
+			const loaded = yield* reader.readConceptPack(
+				ConceptId.makeUnsafe("chem-10-mol-mass"),
+				1
+			)
+			expect(loaded.conceptId).toBe(pack.conceptId)
+			expect(loaded.title).toBe(pack.title)
+		})
+	)
+
+	it.effect("returns ConceptNotFoundError when R2 object is missing", () =>
+		Effect.gen(function*() {
+			const bucket = makeInMemoryR2Bucket({})
+			const reader = makeR2ContentPackReader(bucket)
+
+			const error = yield* Effect.flip(
+				reader.readConceptPack(ConceptId.makeUnsafe("missing-pack"), 1)
+			)
+			expect(error).toBeInstanceOf(ConceptNotFoundError)
+		})
+	)
+
+	it.effect("reads and validates a MockExam from R2 bucket storage", () =>
+		Effect.gen(function*() {
+			const bucket = makeInMemoryR2Bucket({
+				"exams/exam-chem-10/v1.json": JSON.stringify(sampleExam)
+			})
+			const reader = makeR2ContentPackReader(bucket)
+
+			const loaded = yield* reader.readExamPack(
+				ExamId.makeUnsafe("exam-chem-10"),
+				1
+			)
+			expect(loaded.examId).toBe(sampleExam.examId)
+			expect(loaded.title).toBe(sampleExam.title)
+		})
+	)
+
+	it.effect("returns ExamNotFoundError when exam R2 object is missing", () =>
+		Effect.gen(function*() {
+			const bucket = makeInMemoryR2Bucket({})
+			const reader = makeR2ContentPackReader(bucket)
+
+			const error = yield* Effect.flip(
+				reader.readExamPack(ExamId.makeUnsafe("missing-exam"), 1)
+			)
+			expect(error).toBeInstanceOf(ExamNotFoundError)
+		})
+	)
+})

@@ -13,6 +13,7 @@
 	"dependencies": {
 		"@ahademy/auth": "workspace:*",
 		"@ahademy/content-cli": "workspace:*",
+		"@ahademy/database": "workspace:*",
 		"@ahademy/domain": "workspace:*",
 		"@ahademy/env": "workspace:*",
 		"better-auth": "catalog:",

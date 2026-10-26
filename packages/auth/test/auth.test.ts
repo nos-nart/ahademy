@@ -1,3 +1,4 @@
+import { authTables } from "@ahademy/database"
 import { UserId } from "@ahademy/domain"
 import { makeServerEnvLayer } from "@ahademy/env/server"
 import { describe, expect, it } from "@effect/vitest"
@@ -79,4 +80,26 @@ describe("@ahademy/auth", () => {
 			)
 		)
 	)
+
+	it("wires drizzleAdapter with authTables when drizzleDb is provided", () => {
+		const fakeDb = { dummy: true }
+		const options = makeAuthOptions({
+			BETTER_AUTH_URL: "https://api.ahademy.vn",
+			BETTER_AUTH_SECRET: "production-secret-at-least-32-characters-long",
+			CORS_ORIGIN: "https://ahademy.vn",
+			NODE_ENV: "production",
+			drizzleDb: fakeDb
+		})
+		expect(options.database).toBeDefined()
+		if (typeof options.database === "function") {
+			const adapter = (options.database as (ctx: { options: unknown }) => {
+				id: string
+				options: { schema: unknown; provider: string; usePlural: boolean }
+			})({ options: {} })
+			expect(adapter.id).toBe("drizzle")
+			expect(adapter.options.schema).toBe(authTables)
+			expect(adapter.options.provider).toBe("pg")
+			expect(adapter.options.usePlural).toBe(true)
+		}
+	})
 })
