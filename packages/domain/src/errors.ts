@@ -1,5 +1,12 @@
 import { Schema } from "effect"
-import { ConceptId, ExamAttemptId, ExamId, UserId } from "./ids"
+import {
+	CommunityAnalogyId,
+	ConceptId,
+	ExamAttemptId,
+	ExamId,
+	ThreadId,
+	UserId
+} from "./ids"
 
 export class ConceptNotFoundError extends Schema.TaggedError<ConceptNotFoundError>()(
 	"ConceptNotFoundError",
@@ -66,6 +73,36 @@ export class ExamTimeExpiredError extends Schema.TaggedError<ExamTimeExpiredErro
 		attemptId: ExamAttemptId,
 		allowedSecondsWithGrace: Schema.Number,
 		elapsedSeconds: Schema.Number
+	}
+) {}
+
+export class DuplicateVoteError extends Schema.TaggedError<DuplicateVoteError>()(
+	"DuplicateVoteError",
+	{
+		voterId: UserId,
+		targetType: Schema.Literals(["thread_reply", "community_analogy"]),
+		targetId: Schema.String
+	}
+) {}
+
+export class ThreadNotFoundError extends Schema.TaggedError<ThreadNotFoundError>()(
+	"ThreadNotFoundError",
+	{
+		threadId: ThreadId
+	}
+) {}
+
+export class CommunityAnalogyNotFoundError extends Schema.TaggedError<CommunityAnalogyNotFoundError>()(
+	"CommunityAnalogyNotFoundError",
+	{
+		analogyId: CommunityAnalogyId
+	}
+) {}
+
+export class MissingByokApiKeyError extends Schema.TaggedError<MissingByokApiKeyError>()(
+	"MissingByokApiKeyError",
+	{
+		message: Schema.String
 	}
 ) {}
 

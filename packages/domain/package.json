@@ -48,6 +48,10 @@
 			"types": "./src/rpc/progress-rpcs.ts",
 			"import": "./src/rpc/progress-rpcs.ts"
 		},
+		"./rpc/community-rpcs": {
+			"types": "./src/rpc/community-rpcs.ts",
+			"import": "./src/rpc/community-rpcs.ts"
+		},
 		"./exam-scoring": {
 			"types": "./src/exam-scoring.ts",
 			"import": "./src/exam-scoring.ts"

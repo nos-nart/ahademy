@@ -55,3 +55,11 @@ export type UserId = typeof UserId.Type
 
 export const BackwardNodeId = Schema.String.pipe(Schema.brand("BackwardNodeId"))
 export type BackwardNodeId = typeof BackwardNodeId.Type
+
+export const ReplyId = Schema.String.pipe(Schema.brand("ReplyId"))
+export type ReplyId = typeof ReplyId.Type
+
+export const CommunityAnalogyId = Schema.String.pipe(
+	Schema.brand("CommunityAnalogyId")
+)
+export type CommunityAnalogyId = typeof CommunityAnalogyId.Type
