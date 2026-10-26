@@ -4,8 +4,10 @@ export {
 	AuthService,
 	AuthServiceLive,
 	type AuthSessionRecord,
+	type AuthUserActor,
 	createAhademyAuthPlugins,
 	makeAuth,
 	makeAuthOptions,
-	parseTrustedOrigins
+	parseTrustedOrigins,
+	requireAdminActor
 } from "@ahademy/auth"

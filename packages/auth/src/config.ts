@@ -1,5 +1,15 @@
+import {
+	ForbiddenAdminError,
+	UserBannedError,
+	type UserId
+} from "@ahademy/domain"
 import { ServerEnv } from "@ahademy/env/server"
-import { betterAuth, type BetterAuthOptions } from "better-auth"
+import {
+	betterAuth,
+	type BetterAuthOptions,
+	type BetterAuthPlugin
+} from "better-auth"
+import { admin } from "better-auth/plugins/admin"
 import { emailHarmony } from "better-auth-harmony"
 import { Context, Effect, Layer } from "effect"
 
@@ -10,18 +20,24 @@ export interface AuthConfig {
 	readonly NODE_ENV: "development" | "production" | "test"
 }
 
+export interface AuthUserActor {
+	readonly id: UserId
+	readonly email: string
+	readonly name?: string | null | undefined
+	readonly image?: string | null | undefined
+	readonly role?: "admin" | "user" | null | undefined
+	readonly banned?: boolean | null | undefined
+	readonly banReason?: string | null | undefined
+	readonly banExpires?: Date | null | undefined
+}
+
 export interface AuthSessionRecord {
 	readonly session: {
 		readonly id: string
 		readonly userId: string
 		readonly expiresAt: Date
 	}
-	readonly user: {
-		readonly id: string
-		readonly email: string
-		readonly name?: string | null | undefined
-		readonly image?: string | null | undefined
-	}
+	readonly user: AuthUserActor
 }
 
 export interface Auth {
@@ -29,11 +45,36 @@ export interface Auth {
 	readonly options: BetterAuthOptions
 }
 
-export const createAhademyAuthPlugins = () => [
+export const createAhademyAuthPlugins = (): Array<BetterAuthPlugin> => [
+	admin(),
 	emailHarmony({
 		allowNormalizedSignin: true
 	})
 ]
+
+export const requireAdminActor = (
+	actor: AuthUserActor | undefined
+): Effect.Effect<AuthUserActor, ForbiddenAdminError | UserBannedError> =>
+	Effect.gen(function*() {
+		if (!actor) {
+			return yield* new ForbiddenAdminError({
+				message: "Authentication required for admin operation"
+			})
+		}
+		if (actor.banned === true) {
+			return yield* new UserBannedError({
+				userId: actor.id,
+				banReason: actor.banReason ?? "Account is banned"
+			})
+		}
+		if (actor.role !== "admin") {
+			return yield* new ForbiddenAdminError({
+				userId: actor.id,
+				message: "Admin role required"
+			})
+		}
+		return actor
+	})
 
 export const parseTrustedOrigins = (corsOrigin: string): ReadonlyArray<string> =>
 	corsOrigin

@@ -18,6 +18,7 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
+		"@ahademy/domain": "workspace:*",
 		"@ahademy/env": "workspace:*",
 		"better-auth": "catalog:",
 		"better-auth-harmony": "catalog:",

@@ -1,3 +1,4 @@
+import { UserId } from "@ahademy/domain"
 import { makeServerEnvLayer } from "@ahademy/env/server"
 import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
@@ -6,20 +7,47 @@ import {
 	AuthServiceLive,
 	createAhademyAuthPlugins,
 	makeAuthOptions,
-	parseTrustedOrigins
+	parseTrustedOrigins,
+	requireAdminActor
 } from "../src/index.js"
 
 describe("@ahademy/auth", () => {
 	it("registers better-auth-harmony plugin and parses trusted origins", () => {
 		const plugins = createAhademyAuthPlugins()
-		expect(plugins).toHaveLength(1)
-		expect(plugins[0]?.id).toBe("harmony-email")
+		expect(plugins).toHaveLength(2)
+		expect(plugins[0]?.id).toBe("admin")
+		expect(plugins[1]?.id).toBe("harmony-email")
 
 		const origins = parseTrustedOrigins(
 			"http://localhost:3001, https://ahademy.vn "
 		)
 		expect(origins).toEqual(["http://localhost:3001", "https://ahademy.vn"])
 	})
+
+	it.effect("enforces admin role and rejects banned actors in requireAdminActor", () =>
+		Effect.gen(function*() {
+			const forbidden = yield* Effect.flip(
+				requireAdminActor({
+					id: UserId.make("u-student"),
+					email: "student@ahademy.vn",
+					role: "user",
+					banned: false
+				})
+			)
+			expect(forbidden._tag).toBe("ForbiddenAdminError")
+
+			const banned = yield* Effect.flip(
+				requireAdminActor({
+					id: UserId.make("u-banned-admin"),
+					email: "banned@ahademy.vn",
+					role: "admin",
+					banned: true,
+					banReason: "Account compromised"
+				})
+			)
+			expect(banned._tag).toBe("UserBannedError")
+		})
+	)
 
 	it.effect("constructs AuthService from ServerEnv layer", () =>
 		Effect.gen(function*() {

@@ -1,0 +1,213 @@
+import {
+	type AuthUserActor,
+	requireAdminActor
+} from "@ahademy/auth"
+import {
+	AdminRpcs,
+	type BanUserResult,
+	type CommunityPostRecord,
+	type ConceptId,
+	type ConceptPack,
+	type ConceptSummary,
+	type ExamId,
+	type ForbiddenAdminError,
+	type InvalidBackwardGraphError,
+	type InvalidStemBlockError,
+	type MockExam,
+	type MockExamSummary,
+	type ThreadId,
+	type UserBannedError,
+	type UserId,
+	validateBackwardTree,
+	validateMarkdownStemBlocks
+} from "@ahademy/domain"
+import { Context, Effect, Layer } from "effect"
+
+export interface AdminSeedState {
+	readonly users?: ReadonlyArray<AuthUserActor> | undefined
+	readonly packs?: ReadonlyArray<ConceptPack> | undefined
+	readonly exams?: ReadonlyArray<MockExam> | undefined
+	readonly posts?: ReadonlyArray<CommunityPostRecord> | undefined
+}
+
+export class AdminStore extends Context.Service<
+	AdminStore,
+	{
+		readonly upsertConceptPack: (
+			actorUserId: UserId,
+			pack: ConceptPack
+		) => Effect.Effect<
+			ConceptSummary,
+			| ForbiddenAdminError
+			| UserBannedError
+			| InvalidBackwardGraphError
+			| InvalidStemBlockError
+		>
+		readonly upsertMockExam: (
+			actorUserId: UserId,
+			exam: MockExam
+		) => Effect.Effect<
+			MockExamSummary,
+			ForbiddenAdminError | UserBannedError | InvalidStemBlockError
+		>
+		readonly updateCommunityPost: (input: {
+			readonly actorUserId: UserId
+			readonly threadId: ThreadId
+			readonly title: string
+			readonly bodyMarkdown: string
+			readonly isHidden: boolean
+		}) => Effect.Effect<
+			CommunityPostRecord,
+			ForbiddenAdminError | UserBannedError | InvalidStemBlockError
+		>
+		readonly banUserAccount: (input: {
+			readonly actorUserId: UserId
+			readonly targetUserId: UserId
+			readonly banReason: string
+			readonly hideUserContributions: boolean
+		}) => Effect.Effect<BanUserResult, ForbiddenAdminError | UserBannedError>
+		readonly unbanUserAccount: (input: {
+			readonly actorUserId: UserId
+			readonly targetUserId: UserId
+		}) => Effect.Effect<BanUserResult, ForbiddenAdminError | UserBannedError>
+		readonly listCommunityPosts: () => Effect.Effect<
+			ReadonlyArray<CommunityPostRecord>
+		>
+	}
+>()("@ahademy/server/AdminStore") {}
+
+export const makeInMemoryAdminStoreLayer = (
+	seed: AdminSeedState = {}
+): Layer.Layer<AdminStore> => {
+	const usersById = new Map<UserId, AuthUserActor>(
+		(seed.users ?? []).map((user) => [user.id, user])
+	)
+	const packsById = new Map<ConceptId, ConceptPack>(
+		(seed.packs ?? []).map((pack) => [pack.conceptId, pack])
+	)
+	const examsById = new Map<ExamId, MockExam>(
+		(seed.exams ?? []).map((exam) => [exam.examId, exam])
+	)
+	const postsById = new Map<ThreadId, CommunityPostRecord>(
+		(seed.posts ?? []).map((post) => [post.threadId, post])
+	)
+
+	const verifyAdmin = (actorUserId: UserId) =>
+		requireAdminActor(usersById.get(actorUserId))
+
+	return Layer.succeed(AdminStore, {
+		upsertConceptPack: (actorUserId, pack) =>
+			Effect.gen(function*() {
+				yield* verifyAdmin(actorUserId)
+				yield* validateBackwardTree(pack.backwardTree)
+				yield* validateMarkdownStemBlocks(pack.realWorldHook.explanationMarkdown)
+				yield* validateMarkdownStemBlocks(pack.analogyBlock.bodyMarkdown)
+				packsById.set(pack.conceptId, pack)
+				return {
+					conceptId: pack.conceptId,
+					stage: pack.stage,
+					gradeOrTrack: pack.gradeOrTrack,
+					subject: pack.subject,
+					topicSlug: pack.topicSlug,
+					title: pack.title,
+					version: pack.version
+				}
+			}),
+		upsertMockExam: (actorUserId, exam) =>
+			Effect.gen(function*() {
+				yield* verifyAdmin(actorUserId)
+				for (const question of exam.questions) {
+					yield* validateMarkdownStemBlocks(question.promptMarkdown)
+					yield* validateMarkdownStemBlocks(question.explanationMarkdown)
+				}
+				examsById.set(exam.examId, exam)
+				return {
+					examId: exam.examId,
+					title: exam.title,
+					stage: exam.stage,
+					gradeOrTrack: exam.gradeOrTrack,
+					subject: exam.subject,
+					durationSeconds: exam.durationSeconds,
+					questionCount: exam.questions.length,
+					version: exam.version
+				}
+			}),
+		updateCommunityPost: (input) =>
+			Effect.gen(function*() {
+				yield* verifyAdmin(input.actorUserId)
+				yield* validateMarkdownStemBlocks(input.bodyMarkdown)
+				const existing = postsById.get(input.threadId)
+				const updated: CommunityPostRecord = {
+					threadId: input.threadId,
+					authorId: existing?.authorId ?? input.actorUserId,
+					title: input.title,
+					bodyMarkdown: input.bodyMarkdown,
+					isHidden: input.isHidden
+				}
+				postsById.set(input.threadId, updated)
+				return updated
+			}),
+		banUserAccount: (input) =>
+			Effect.gen(function*() {
+				yield* verifyAdmin(input.actorUserId)
+				const target = usersById.get(input.targetUserId)
+				usersById.set(input.targetUserId, {
+					id: input.targetUserId,
+					email: target?.email ?? `${input.targetUserId}@ahademy.local`,
+					role: target?.role ?? "user",
+					banned: true,
+					banReason: input.banReason
+				})
+				let hiddenPostCount = 0
+				if (input.hideUserContributions) {
+					for (const [id, post] of postsById.entries()) {
+						if (post.authorId === input.targetUserId && !post.isHidden) {
+							postsById.set(id, { ...post, isHidden: true })
+							hiddenPostCount += 1
+						}
+					}
+				}
+				return {
+					userId: input.targetUserId,
+					banned: true,
+					banReason: input.banReason,
+					hiddenPostCount
+				}
+			}),
+		unbanUserAccount: (input) =>
+			Effect.gen(function*() {
+				yield* verifyAdmin(input.actorUserId)
+				const target = usersById.get(input.targetUserId)
+				usersById.set(input.targetUserId, {
+					id: input.targetUserId,
+					email: target?.email ?? `${input.targetUserId}@ahademy.local`,
+					role: target?.role ?? "user",
+					banned: false,
+					banReason: null
+				})
+				return {
+					userId: input.targetUserId,
+					banned: false,
+					banReason: "",
+					hiddenPostCount: 0
+				}
+			}),
+		listCommunityPosts: () =>
+			Effect.sync(() => Array.from(postsById.values()))
+	})
+}
+
+export const AdminRpcHandlersLive = AdminRpcs.toLayer(
+	Effect.gen(function*() {
+		const store = yield* AdminStore
+		return {
+			UpsertConceptPack: ({ actorUserId, pack }) =>
+				store.upsertConceptPack(actorUserId, pack),
+			UpsertMockExam: ({ actorUserId, exam }) =>
+				store.upsertMockExam(actorUserId, exam),
+			UpdateCommunityPost: (payload) => store.updateCommunityPost(payload),
+			BanUserAccount: (payload) => store.banUserAccount(payload),
+			UnbanUserAccount: (payload) => store.unbanUserAccount(payload)
+		}
+	})
+)
