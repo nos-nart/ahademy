@@ -1,0 +1,237 @@
+import {
+	ConceptId,
+	ExamAttemptId,
+	ExamId,
+	type MockExam,
+	QuestionId,
+	UserId
+} from "@ahademy/domain"
+import { describe, expect, it } from "@effect/vitest"
+import { Effect, Layer } from "effect"
+import {
+	ExamRpcHandlersLive,
+	ExamRpcLive,
+	ExamStore,
+	makeInMemoryExamAndProgressLayer,
+	ProgressRpcHandlersLive,
+	ProgressRpcLive,
+	ProgressStore
+} from "../src/index"
+
+const seedExam: MockExam = {
+	examId: ExamId.makeUnsafe("exam-chem-10"),
+	title: "De kiem tra Hoa 10",
+	stage: "high_school",
+	gradeOrTrack: "10",
+	subject: "chemistry",
+	durationSeconds: 600,
+	version: 1,
+	questions: [
+		{
+			_tag: "MultipleChoiceQuestion",
+			questionId: QuestionId.makeUnsafe("q-1"),
+			promptMarkdown: "Khoi luong mol cua Fe2O3 la:",
+			options: ["160 g/mol", "100 g/mol", "56 g/mol", "80 g/mol"],
+			correctOptionIndex: 0,
+			explanationMarkdown: "2*56 + 3*16 = 160",
+			conceptId: ConceptId.makeUnsafe("chem-10-mol-mass")
+		},
+		{
+			_tag: "ShortResponseQuestion",
+			questionId: QuestionId.makeUnsafe("q-2"),
+			promptMarkdown: "So mol cua 32g Fe2O3 la:",
+			expectedNumericAnswer: 0.2,
+			tolerance: 0.01,
+			explanationMarkdown: "n = 32 / 160 = 0.2",
+			conceptId: ConceptId.makeUnsafe("chem-10-stoichiometry")
+		}
+	]
+}
+
+describe("ExamStore and ProgressStore", () => {
+	const studentId = UserId.makeUnsafe("student-1")
+
+	it.effect(
+		"scores valid exam submissions within grace window, records ConceptMastery, and computes leaderboard",
+		() =>
+			Effect.gen(function*() {
+				const examStore = yield* ExamStore
+				const progressStore = yield* ProgressStore
+
+				const started = yield* examStore.startExamAttempt({
+					userId: studentId,
+					examId: seedExam.examId,
+					startedAtEpochMs: 1_000_000
+				})
+
+				const review = yield* examStore.submitExamAttempt({
+					attemptId: started.attempt.attemptId,
+					submittedAtEpochMs: 1_000_000 + 620 * 1000,
+					answers: [
+						{
+							_tag: "MultipleChoiceAnswer",
+							questionId: QuestionId.makeUnsafe("q-1"),
+							selectedOptionIndex: 0
+						},
+						{
+							_tag: "ShortResponseAnswer",
+							questionId: QuestionId.makeUnsafe("q-2"),
+							rawText: "0,5"
+						}
+					]
+				})
+
+				expect(review.scoreSummary.totalScore).toBe(0.25)
+				expect(review.scoreSummary.missedConceptIds).toEqual([
+					ConceptId.makeUnsafe("chem-10-stoichiometry")
+				])
+
+				const mastery = yield* progressStore.listConceptMastery(studentId)
+				expect(mastery).toHaveLength(2)
+
+				const summary = yield* progressStore.getStudentProgressSummary(studentId)
+				expect(summary.completedExamCount).toBe(1)
+				expect(summary.masteredConceptCount).toBe(1)
+				expect(summary.needsReviewConceptIds).toEqual([
+					ConceptId.makeUnsafe("chem-10-stoichiometry")
+				])
+
+				const leaderboard = yield* progressStore.getLeaderboard(seedExam.examId)
+				expect(leaderboard).toHaveLength(1)
+				expect(leaderboard[0]?.bestScore).toBe(0.25)
+			}).pipe(
+				Effect.provide(makeInMemoryExamAndProgressLayer({ exams: [seedExam] }))
+			)
+	)
+
+	it.effect(
+		"rejects submissions past durationSeconds + 30s grace window with ExamTimeExpiredError",
+		() =>
+			Effect.gen(function*() {
+				const examStore = yield* ExamStore
+				const started = yield* examStore.startExamAttempt({
+					userId: studentId,
+					examId: seedExam.examId,
+					startedAtEpochMs: 1_000_000
+				})
+
+				const error = yield* Effect.flip(
+					examStore.submitExamAttempt({
+						attemptId: started.attempt.attemptId,
+						submittedAtEpochMs: 1_000_000 + 631 * 1000,
+						answers: []
+					})
+				)
+
+				expect(error._tag).toBe("ExamTimeExpiredError")
+			}).pipe(
+				Effect.provide(makeInMemoryExamAndProgressLayer({ exams: [seedExam] }))
+			)
+	)
+
+	it.effect(
+		"supports listMockExams filtering, saveExamCheckpoint, and getExamAttemptReview",
+		() =>
+			Effect.gen(function*() {
+				const examStore = yield* ExamStore
+
+				const allSummaries = yield* examStore.listMockExams({})
+				expect(allSummaries).toHaveLength(1)
+				expect(allSummaries[0]?.examId).toBe(seedExam.examId)
+
+				const matched = yield* examStore.listMockExams({
+					stage: "high_school",
+					subject: "chemistry",
+					gradeOrTrack: "10"
+				})
+				expect(matched).toHaveLength(1)
+
+				const unmatched = yield* examStore.listMockExams({
+					subject: "math"
+				})
+				expect(unmatched).toHaveLength(0)
+
+				const started = yield* examStore.startExamAttempt({
+					userId: studentId,
+					examId: seedExam.examId,
+					startedAtEpochMs: 1_000_000
+				})
+
+				const checkpoint = yield* examStore.saveExamCheckpoint({
+					attemptId: started.attempt.attemptId,
+					answers: [
+						{
+							_tag: "MultipleChoiceAnswer",
+							questionId: QuestionId.makeUnsafe("q-1"),
+							selectedOptionIndex: 0
+						}
+					]
+				})
+				expect(checkpoint.answers).toHaveLength(1)
+
+				const review = yield* examStore.getExamAttemptReview(
+					started.attempt.attemptId
+				)
+				expect(review.attempt.answers).toHaveLength(1)
+				expect(review.scoreSummary.totalScore).toBe(0.25)
+			}).pipe(
+				Effect.provide(makeInMemoryExamAndProgressLayer({ exams: [seedExam] }))
+			)
+	)
+
+	it.effect(
+		"returns ExamNotFoundError and ExamAttemptNotFoundError for missing entities",
+		() =>
+			Effect.gen(function*() {
+				const examStore = yield* ExamStore
+				const missingExamId = ExamId.makeUnsafe("unknown-exam")
+				const missingAttemptId = ExamAttemptId.makeUnsafe("unknown-attempt")
+
+				const startErr = yield* Effect.flip(
+					examStore.startExamAttempt({
+						userId: studentId,
+						examId: missingExamId,
+						startedAtEpochMs: 1_000_000
+					})
+				)
+				expect(startErr._tag).toBe("ExamNotFoundError")
+
+				const checkpointErr = yield* Effect.flip(
+					examStore.saveExamCheckpoint({
+						attemptId: missingAttemptId,
+						answers: []
+					})
+				)
+				expect(checkpointErr._tag).toBe("ExamAttemptNotFoundError")
+
+				const submitErr = yield* Effect.flip(
+					examStore.submitExamAttempt({
+						attemptId: missingAttemptId,
+						submittedAtEpochMs: 1_000_000,
+						answers: []
+					})
+				)
+				expect(submitErr._tag).toBe("ExamAttemptNotFoundError")
+
+				const reviewErr = yield* Effect.flip(
+					examStore.getExamAttemptReview(missingAttemptId)
+				)
+				expect(reviewErr._tag).toBe("ExamAttemptNotFoundError")
+			}).pipe(
+				Effect.provide(makeInMemoryExamAndProgressLayer({ exams: [seedExam] }))
+			)
+	)
+
+	it.effect("provides ExamRpcLive and ProgressRpcLive layer definitions", () =>
+		Effect.sync(() => {
+			expect(ExamRpcLive).toBe(ExamRpcHandlersLive)
+			expect(ProgressRpcLive).toBe(ProgressRpcHandlersLive)
+		}).pipe(
+			Effect.provide(
+				Layer.mergeAll(ExamRpcHandlersLive, ProgressRpcHandlersLive).pipe(
+					Layer.provide(makeInMemoryExamAndProgressLayer({ exams: [seedExam] }))
+				)
+			)
+		)
+	)
+})
