@@ -10,7 +10,15 @@ export const EducationStage = Schema.Literals([
 ])
 export type EducationStage = typeof EducationStage.Type
 
-export const Subject = Schema.Literals(["math", "physics", "chemistry"])
+export const Subject = Schema.Literals([
+	"math",
+	"physics",
+	"chemistry",
+	"biology",
+	"natural_science",
+	"informatics",
+	"technology"
+])
 export type Subject = typeof Subject.Type
 
 export const RealWorldHook = Schema.Struct({

@@ -1,0 +1,288 @@
+import { Effect, Schema } from "effect"
+import { InvalidStemBlockError } from "./errors.js"
+
+export const STEM_FENCE_LANGUAGES = [
+	"math-2d",
+	"math-3d",
+	"chem-2d",
+	"bio-diagram",
+	"cs-graph"
+] as const
+
+export type StemFenceLanguage = (typeof STEM_FENCE_LANGUAGES)[number]
+
+export const Math2DBlockSpec = Schema.Struct({
+	_tag: Schema.Literal("math-2d"),
+	xDomain: Schema.Tuple([Schema.Number, Schema.Number]),
+	yDomain: Schema.Tuple([Schema.Number, Schema.Number]),
+	functions: Schema.Array(
+		Schema.Struct({
+			id: Schema.NonEmptyString,
+			expression: Schema.NonEmptyString,
+			labelLatex: Schema.optional(Schema.String)
+		})
+	),
+	vectors: Schema.Array(
+		Schema.Struct({
+			id: Schema.NonEmptyString,
+			tail: Schema.Tuple([Schema.Number, Schema.Number]),
+			tip: Schema.Tuple([Schema.Number, Schema.Number]),
+			labelLatex: Schema.optional(Schema.String)
+		})
+	)
+})
+export type Math2DBlockSpec = typeof Math2DBlockSpec.Type
+
+export const Math3DVertex = Schema.Struct({
+	id: Schema.NonEmptyString,
+	position: Schema.Tuple([Schema.Number, Schema.Number, Schema.Number]),
+	labelLatex: Schema.NonEmptyString
+})
+export type Math3DVertex = typeof Math3DVertex.Type
+
+export const Math3DEdge = Schema.Struct({
+	from: Schema.NonEmptyString,
+	to: Schema.NonEmptyString,
+	style: Schema.Literals(["solid", "dashed", "auto"])
+})
+export type Math3DEdge = typeof Math3DEdge.Type
+
+export const Math3DPresetKind = Schema.Literals([
+	"pyramid_sabcd",
+	"tetrahedron_sabc",
+	"prism_abca1b1c1",
+	"axes_oxyz",
+	"custom"
+])
+export type Math3DPresetKind = typeof Math3DPresetKind.Type
+
+export const Math3DBlockSpec = Schema.Struct({
+	_tag: Schema.Literal("math-3d"),
+	preset: Math3DPresetKind,
+	vertices: Schema.Array(Math3DVertex),
+	edges: Schema.Array(Math3DEdge),
+	cameraAzimuthDeg: Schema.Number,
+	cameraElevationDeg: Schema.Number
+})
+export type Math3DBlockSpec = typeof Math3DBlockSpec.Type
+
+export const Chem2DBlockSpec = Schema.Struct({
+	_tag: Schema.Literal("chem-2d"),
+	smiles: Schema.NonEmptyString,
+	caption: Schema.optional(Schema.String)
+})
+export type Chem2DBlockSpec = typeof Chem2DBlockSpec.Type
+
+export const BioDiagramBlockSpec = Schema.Struct({
+	_tag: Schema.Literal("bio-diagram"),
+	diagramKind: Schema.Literals(["pedigree", "dna_strand", "punnett_square"]),
+	nodes: Schema.Array(
+		Schema.Struct({
+			id: Schema.NonEmptyString,
+			generation: Schema.Int,
+			sex: Schema.Literals(["male", "female"]),
+			phenotype: Schema.Literals(["unaffected", "affected", "carrier"]),
+			label: Schema.String
+		})
+	),
+	sequenceTemplate: Schema.optional(Schema.String)
+})
+export type BioDiagramBlockSpec = typeof BioDiagramBlockSpec.Type
+
+export const CsGraphBlockSpec = Schema.Struct({
+	_tag: Schema.Literal("cs-graph"),
+	directed: Schema.Boolean,
+	nodes: Schema.Array(
+		Schema.Struct({
+			id: Schema.NonEmptyString,
+			label: Schema.NonEmptyString,
+			x: Schema.Number,
+			y: Schema.Number
+		})
+	),
+	edges: Schema.Array(
+		Schema.Struct({
+			from: Schema.NonEmptyString,
+			to: Schema.NonEmptyString,
+			weight: Schema.optional(Schema.Number)
+		})
+	)
+})
+export type CsGraphBlockSpec = typeof CsGraphBlockSpec.Type
+
+export const StemBlockSpec = Schema.Union([
+	Math2DBlockSpec,
+	Math3DBlockSpec,
+	Chem2DBlockSpec,
+	BioDiagramBlockSpec,
+	CsGraphBlockSpec
+])
+export type StemBlockSpec = typeof StemBlockSpec.Type
+
+export const makeMath3DPreset = (
+	preset: Exclude<Math3DPresetKind, "custom">
+): Math3DBlockSpec => {
+	switch (preset) {
+		case "pyramid_sabcd":
+			return {
+				_tag: "math-3d",
+				preset: "pyramid_sabcd",
+				vertices: [
+					{ id: "S", position: [0, 0, 3], labelLatex: "S" },
+					{ id: "A", position: [-1.5, -1.2, 0], labelLatex: "A" },
+					{ id: "B", position: [1.5, -1.2, 0], labelLatex: "B" },
+					{ id: "C", position: [1.2, 1.2, 0], labelLatex: "C" },
+					{ id: "D", position: [-1.8, 1.2, 0], labelLatex: "D" }
+				],
+				edges: [
+					{ from: "S", to: "A", style: "dashed" },
+					{ from: "S", to: "B", style: "solid" },
+					{ from: "S", to: "C", style: "solid" },
+					{ from: "S", to: "D", style: "solid" },
+					{ from: "A", to: "B", style: "dashed" },
+					{ from: "B", to: "C", style: "solid" },
+					{ from: "C", to: "D", style: "solid" },
+					{ from: "D", to: "A", style: "dashed" }
+				],
+				cameraAzimuthDeg: 35,
+				cameraElevationDeg: 25
+			}
+		case "tetrahedron_sabc":
+			return {
+				_tag: "math-3d",
+				preset: "tetrahedron_sabc",
+				vertices: [
+					{ id: "S", position: [0, 0, 2.8], labelLatex: "S" },
+					{ id: "A", position: [-1.6, -1, 0], labelLatex: "A" },
+					{ id: "B", position: [1.6, -0.8, 0], labelLatex: "B" },
+					{ id: "C", position: [0.1, 1.5, 0], labelLatex: "C" }
+				],
+				edges: [
+					{ from: "S", to: "A", style: "solid" },
+					{ from: "S", to: "B", style: "solid" },
+					{ from: "S", to: "C", style: "solid" },
+					{ from: "A", to: "B", style: "dashed" },
+					{ from: "B", to: "C", style: "solid" },
+					{ from: "C", to: "A", style: "solid" }
+				],
+				cameraAzimuthDeg: 30,
+				cameraElevationDeg: 22
+			}
+		case "prism_abca1b1c1":
+			return {
+				_tag: "math-3d",
+				preset: "prism_abca1b1c1",
+				vertices: [
+					{ id: "A", position: [-1.4, -0.9, 0], labelLatex: "A" },
+					{ id: "B", position: [1.4, -0.9, 0], labelLatex: "B" },
+					{ id: "C", position: [0.2, 1.3, 0], labelLatex: "C" },
+					{ id: "A1", position: [-1.4, -0.9, 2.6], labelLatex: "A'" },
+					{ id: "B1", position: [1.4, -0.9, 2.6], labelLatex: "B'" },
+					{ id: "C1", position: [0.2, 1.3, 2.6], labelLatex: "C'" }
+				],
+				edges: [
+					{ from: "A", to: "B", style: "dashed" },
+					{ from: "B", to: "C", style: "solid" },
+					{ from: "C", to: "A", style: "solid" },
+					{ from: "A1", to: "B1", style: "solid" },
+					{ from: "B1", to: "C1", style: "solid" },
+					{ from: "C1", to: "A1", style: "solid" },
+					{ from: "A", to: "A1", style: "solid" },
+					{ from: "B", to: "B1", style: "solid" },
+					{ from: "C", to: "C1", style: "solid" }
+				],
+				cameraAzimuthDeg: 32,
+				cameraElevationDeg: 24
+			}
+		case "axes_oxyz":
+			return {
+				_tag: "math-3d",
+				preset: "axes_oxyz",
+				vertices: [
+					{ id: "O", position: [0, 0, 0], labelLatex: "O" },
+					{ id: "X", position: [2.5, 0, 0], labelLatex: "x" },
+					{ id: "Y", position: [0, 2.5, 0], labelLatex: "y" },
+					{ id: "Z", position: [0, 0, 2.5], labelLatex: "z" }
+				],
+				edges: [
+					{ from: "O", to: "X", style: "solid" },
+					{ from: "O", to: "Y", style: "solid" },
+					{ from: "O", to: "Z", style: "solid" }
+				],
+				cameraAzimuthDeg: 40,
+				cameraElevationDeg: 25
+			}
+	}
+}
+
+export const decodeStemBlockFence = (
+	language: string,
+	rawJson: string
+): Effect.Effect<StemBlockSpec, InvalidStemBlockError> =>
+	Effect.gen(function*() {
+		let parsed: unknown
+		try {
+			parsed = JSON.parse(rawJson)
+		} catch (error) {
+			return yield* new InvalidStemBlockError({
+				language,
+				reason: `Invalid JSON in ${language} fence, ${String(error)}`
+			})
+		}
+
+		const decoded = yield* Schema.decodeUnknownEffect(StemBlockSpec)(
+			parsed
+		).pipe(
+			Effect.mapError(
+				(error) =>
+					new InvalidStemBlockError({
+						language,
+						reason: String(error)
+					})
+			)
+		)
+
+		if (decoded._tag !== language) {
+			return yield* new InvalidStemBlockError({
+				language,
+				reason: `Fence language ${language} does not match payload _tag ${decoded._tag}`
+			})
+		}
+
+		return decoded
+	})
+
+const FENCE_REGEX = /```(math-2d|math-3d|chem-2d|bio-diagram|cs-graph)\s*\n([\s\S]*?)```/g
+
+export const extractStemFencesFromMarkdown = (
+	markdown: string
+): ReadonlyArray<{
+	readonly language: StemFenceLanguage
+	readonly code: string
+}> => {
+	const matches: Array<{
+		readonly language: StemFenceLanguage
+		readonly code: string
+	}> = []
+	for (const match of markdown.matchAll(FENCE_REGEX)) {
+		const language = match[1] as StemFenceLanguage | undefined
+		const code = match[2]
+		if (language !== undefined && code !== undefined) {
+			matches.push({ language, code: code.trim() })
+		}
+	}
+	return matches
+}
+
+export const validateMarkdownStemBlocks = (
+	markdown: string
+): Effect.Effect<ReadonlyArray<StemBlockSpec>, InvalidStemBlockError> =>
+	Effect.gen(function*() {
+		const fences = extractStemFencesFromMarkdown(markdown)
+		const results: Array<StemBlockSpec> = []
+		for (const fence of fences) {
+			const spec = yield* decodeStemBlockFence(fence.language, fence.code)
+			results.push(spec)
+		}
+		return results
+	})

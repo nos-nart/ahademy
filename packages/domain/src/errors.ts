@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { ConceptId } from "./ids.js"
+import { ConceptId, UserId } from "./ids.js"
 
 export class ConceptNotFoundError extends Schema.TaggedError<ConceptNotFoundError>()(
 	"ConceptNotFoundError",
@@ -19,5 +19,29 @@ export class UnauthorizedError extends Schema.TaggedError<UnauthorizedError>()(
 	"UnauthorizedError",
 	{
 		message: Schema.String
+	}
+) {}
+
+export class ForbiddenAdminError extends Schema.TaggedError<ForbiddenAdminError>()(
+	"ForbiddenAdminError",
+	{
+		userId: Schema.optional(UserId),
+		message: Schema.String
+	}
+) {}
+
+export class UserBannedError extends Schema.TaggedError<UserBannedError>()(
+	"UserBannedError",
+	{
+		userId: UserId,
+		banReason: Schema.String
+	}
+) {}
+
+export class InvalidStemBlockError extends Schema.TaggedError<InvalidStemBlockError>()(
+	"InvalidStemBlockError",
+	{
+		language: Schema.String,
+		reason: Schema.String
 	}
 ) {}

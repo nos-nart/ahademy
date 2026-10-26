@@ -20,6 +20,10 @@
 			"types": "./src/curriculum.ts",
 			"import": "./src/curriculum.ts"
 		},
+		"./stem-blocks": {
+			"types": "./src/stem-blocks.ts",
+			"import": "./src/stem-blocks.ts"
+		},
 		"./machines/backward-stepper": {
 			"types": "./src/machines/backward-stepper.ts",
 			"import": "./src/machines/backward-stepper.ts"
