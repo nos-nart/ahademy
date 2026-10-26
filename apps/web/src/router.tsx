@@ -3,9 +3,30 @@ import {
 	createRootRoute,
 	createRoute,
 	createRouter,
-	Outlet
+	Outlet,
+	useNavigate
 } from "@tanstack/react-router"
-import { AhademyAppShell } from "./AhademyAppShell"
+import { AhademyAppShell, type AhademyNavTab } from "./AhademyAppShell"
+
+const TAB_TO_PATH: Record<AhademyNavTab, "/" | "/exam" | "/progress" | "/community" | "/admin"> = {
+	learn: "/",
+	exam: "/exam",
+	progress: "/progress",
+	community: "/community",
+	admin: "/admin"
+}
+
+function RoutedAhademyShell({ initialTab }: { readonly initialTab: AhademyNavTab }) {
+	const navigate = useNavigate()
+	return (
+		<AhademyAppShell
+			initialTab={initialTab}
+			onNavigateTab={(tab) => {
+				void navigate({ to: TAB_TO_PATH[tab] })
+			}}
+		/>
+	)
+}
 
 const rootRoute = createRootRoute({
 	component: () => <Outlet />
@@ -14,31 +35,31 @@ const rootRoute = createRootRoute({
 const learnRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/",
-	component: () => <AhademyAppShell initialTab="learn" />
+	component: () => <RoutedAhademyShell initialTab="learn" />
 })
 
 const examRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/exam",
-	component: () => <AhademyAppShell initialTab="exam" />
+	component: () => <RoutedAhademyShell initialTab="exam" />
 })
 
 const progressRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/progress",
-	component: () => <AhademyAppShell initialTab="progress" />
+	component: () => <RoutedAhademyShell initialTab="progress" />
 })
 
 const communityRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/community",
-	component: () => <AhademyAppShell initialTab="community" />
+	component: () => <RoutedAhademyShell initialTab="community" />
 })
 
 const adminRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/admin",
-	component: () => <AhademyAppShell initialTab="admin" />
+	component: () => <RoutedAhademyShell initialTab="admin" />
 })
 
 export const ahademyRouteTree = rootRoute.addChildren([

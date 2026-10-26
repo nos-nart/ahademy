@@ -22,7 +22,7 @@
 - Create: `packages/database/src/index.ts`
 - Create: `packages/database/test/schema.test.ts`
 
-- [ ] **Step 1: Add `drizzle-orm@1.0.0-rc.5`, `drizzle-kit@1.0.0-rc.5`, `pg`, and `@types/pg` to `pnpm-workspace.yaml` and create `packages/database` config files**
+- [x] **Step 1: Add `drizzle-orm@1.0.0-rc.5`, `drizzle-kit@1.0.0-rc.5`, `pg`, and `@types/pg` to `pnpm-workspace.yaml` and create `packages/database` config files**
 
 Update `pnpm-workspace.yaml` catalog to include:
 ```yaml
@@ -102,7 +102,7 @@ export default defineConfig({
 
 Run `pnpm install` to install `drizzle-orm@1.0.0-rc.5`, `drizzle-kit@1.0.0-rc.5`, and `@effect/sql-pg@4.0.5`.
 
-- [ ] **Step 2: Write the failing test in `packages/database/test/schema.test.ts`**
+- [x] **Step 2: Write the failing test in `packages/database/test/schema.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -183,12 +183,12 @@ describe("@ahademy/database schema and R2 key builders", () => {
 })
 ```
 
-- [ ] **Step 3: Run test to verify it fails**
+- [x] **Step 3: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/database test`
 Expected: FAIL because `../src/index` does not exist yet.
 
-- [ ] **Step 4: Implement `packages/database/src/schema.ts`, `packages/database/src/client.ts`, and `packages/database/src/index.ts`**
+- [x] **Step 4: Implement `packages/database/src/schema.ts`, `packages/database/src/client.ts`, and `packages/database/src/index.ts`**
 
 Create `packages/database/src/schema.ts`:
 ```ts
@@ -525,12 +525,12 @@ export * from "./schema"
 export * from "./client"
 ```
 
-- [ ] **Step 5: Run tests, typecheck, and lint**
+- [x] **Step 5: Run tests, typecheck, and lint**
 
 Run: `pnpm --filter @ahademy/database test && pnpm typecheck && pnpm lint`
 Expected: PASS with 0 errors.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add pnpm-workspace.yaml pnpm-lock.yaml packages/database
@@ -549,7 +549,7 @@ git commit -m "Add @ahademy/database with drizzle-orm 1.0.0-rc.5 and @effect/sql
 - Modify: `apps/server/src/index.ts`
 - Create: `apps/server/test/r2-pack-reader.test.ts`
 
-- [ ] **Step 1: Write failing tests in `packages/auth/test/auth.test.ts` and `apps/server/test/r2-pack-reader.test.ts`**
+- [x] **Step 1: Write failing tests in `packages/auth/test/auth.test.ts` and `apps/server/test/r2-pack-reader.test.ts`**
 
 Read `packages/auth/test/auth.test.ts` and add a test verifying `makeAuthOptions` wires `drizzleAdapter` with `authTables` when `drizzleDb` is provided.
 Create `apps/server/test/r2-pack-reader.test.ts`:
@@ -601,12 +601,12 @@ describe("R2ContentPackReader", () => {
 })
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @ahademy/server test test/r2-pack-reader.test.ts`
 Expected: FAIL because `../src/r2-pack-reader` does not exist yet.
 
-- [ ] **Step 3: Update `packages/auth` and implement `apps/server/src/r2-pack-reader.ts`**
+- [x] **Step 3: Update `packages/auth` and implement `apps/server/src/r2-pack-reader.ts`**
 
 Add `"@ahademy/database": "workspace:*"` to `packages/auth/package.json` and `apps/server/package.json` dependencies.
 In `packages/auth/src/config.ts`, import `authTables` from `@ahademy/database` and `drizzleAdapter` from `better-auth/adapters/drizzle`. Extend `AuthConfig` with optional `readonly drizzleDb?: Record<string, unknown> | undefined` and wire:
@@ -736,12 +736,12 @@ export const makeR2ContentPackReader = (
 
 Export `./r2-pack-reader` in `apps/server/src/index.ts`.
 
-- [ ] **Step 4: Run tests, typecheck, and lint**
+- [x] **Step 4: Run tests, typecheck, and lint**
 
 Run: `pnpm --filter @ahademy/auth test && pnpm --filter @ahademy/server test && pnpm typecheck && pnpm lint`
 Expected: PASS with 0 errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add pnpm-lock.yaml packages/auth apps/server
@@ -760,7 +760,7 @@ git commit -m "Wire better-auth Drizzle adapter and Cloudflare R2 content pack r
 - Create: `apps/server/wrangler.jsonc`
 - Create: `apps/server/test/worker.test.ts`
 
-- [ ] **Step 1: Write the failing test in `apps/server/test/worker.test.ts`**
+- [x] **Step 1: Write the failing test in `apps/server/test/worker.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -800,12 +800,12 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/server test test/worker.test.ts`
 Expected: FAIL because `../src/worker` does not exist yet.
 
-- [ ] **Step 3: Create `packages/domain/src/rpc/ahademy-rpcs.ts`, `apps/server/src/worker.ts`, and `apps/server/wrangler.jsonc`**
+- [x] **Step 3: Create `packages/domain/src/rpc/ahademy-rpcs.ts`, `apps/server/src/worker.ts`, and `apps/server/wrangler.jsonc`**
 
 Create `packages/domain/src/rpc/ahademy-rpcs.ts`:
 ```ts
@@ -979,12 +979,12 @@ Create `apps/server/wrangler.jsonc`:
 }
 ```
 
-- [ ] **Step 4: Run tests, typecheck, and lint**
+- [x] **Step 4: Run tests, typecheck, and lint**
 
 Run: `pnpm --filter @ahademy/domain test && pnpm --filter @ahademy/server test && pnpm typecheck && pnpm lint`
 Expected: PASS with 0 errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/domain apps/server
@@ -1002,7 +1002,7 @@ git commit -m "Add merged AhademyRpcs, Cloudflare Worker HTTP entrypoint, and wr
 - Modify: `apps/web/src/index.ts`
 - Create: `apps/web/test/AhademyAppShell.test.tsx`
 
-- [ ] **Step 1: Add `@tanstack/react-router` to `apps/web/package.json` and write the failing test in `apps/web/test/AhademyAppShell.test.tsx`**
+- [x] **Step 1: Add `@tanstack/react-router` to `apps/web/package.json` and write the failing test in `apps/web/test/AhademyAppShell.test.tsx`**
 
 Add `"@tanstack/react-router": "catalog:"` to `apps/web/package.json` dependencies and run `pnpm install`.
 
@@ -1048,12 +1048,12 @@ describe("AhademyAppShell and TanStack Router setup", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/web test test/AhademyAppShell.test.tsx`
 Expected: FAIL because `AhademyAppShell` and `createAhademyMemoryRouter` are not exported yet.
 
-- [ ] **Step 3: Implement `apps/web/src/AhademyAppShell.tsx` and `apps/web/src/router.tsx`, and export in `apps/web/src/index.ts`**
+- [x] **Step 3: Implement `apps/web/src/AhademyAppShell.tsx` and `apps/web/src/router.tsx`, and export in `apps/web/src/index.ts`**
 
 Create `apps/web/src/AhademyAppShell.tsx`:
 ```tsx
@@ -1402,12 +1402,12 @@ export const createAhademyMemoryRouter = (initialPath = "/") =>
 
 Export `./AhademyAppShell` and `./router` in `apps/web/src/index.ts`.
 
-- [ ] **Step 4: Run tests, typecheck, and lint**
+- [x] **Step 4: Run tests, typecheck, and lint**
 
 Run: `pnpm --filter @ahademy/web test && pnpm typecheck && pnpm lint`
 Expected: PASS with 0 errors.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add pnpm-lock.yaml apps/web

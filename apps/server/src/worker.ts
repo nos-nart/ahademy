@@ -113,7 +113,11 @@ export const makeAhademyWorkerHandler = (
 	}
 }
 
+let defaultWorkerHandler: AhademyWorkerHandler | undefined
+
 export default {
-	fetch: (request: Request): Promise<Response> =>
-		makeAhademyWorkerHandler().fetch(request)
+	fetch: (request: Request): Promise<Response> => {
+		defaultWorkerHandler ??= makeAhademyWorkerHandler()
+		return defaultWorkerHandler.fetch(request)
+	}
 }
