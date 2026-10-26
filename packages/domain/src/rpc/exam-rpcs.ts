@@ -1,0 +1,91 @@
+import { Schema } from "effect"
+import { Rpc, RpcGroup } from "effect/rpc"
+import { EducationStage, Subject } from "../curriculum"
+import {
+	ExamAttemptNotFoundError,
+	ExamNotFoundError,
+	ExamTimeExpiredError
+} from "../errors"
+import { ExamQuestionAnswer, ExamScoreSummary } from "../exam-scoring"
+import { ExamAttemptId, ExamId, UserId } from "../ids"
+import { MockExam, MockExamSummary } from "./admin-rpcs"
+
+export const ExamAttemptRecord = Schema.Struct({
+	attemptId: ExamAttemptId,
+	userId: UserId,
+	examId: ExamId,
+	startedAtEpochMs: Schema.Int,
+	submittedAtEpochMs: Schema.UndefinedOr(Schema.Int),
+	answers: Schema.Array(ExamQuestionAnswer),
+	scoreSummary: Schema.UndefinedOr(ExamScoreSummary)
+})
+export type ExamAttemptRecord = typeof ExamAttemptRecord.Type
+
+export const ExamAttemptReview = Schema.Struct({
+	attempt: ExamAttemptRecord,
+	exam: MockExam,
+	scoreSummary: ExamScoreSummary
+})
+export type ExamAttemptReview = typeof ExamAttemptReview.Type
+
+export const ListMockExamsRpc = Rpc.make("ListMockExams", {
+	payload: {
+		stage: Schema.UndefinedOr(EducationStage),
+		gradeOrTrack: Schema.UndefinedOr(Schema.String),
+		subject: Schema.UndefinedOr(Subject)
+	},
+	success: Schema.Array(MockExamSummary)
+})
+
+export const StartExamAttemptRpc = Rpc.make("StartExamAttempt", {
+	payload: {
+		userId: UserId,
+		examId: ExamId,
+		startedAtEpochMs: Schema.Int
+	},
+	success: Schema.Struct({
+		attempt: ExamAttemptRecord,
+		exam: MockExam
+	}),
+	error: ExamNotFoundError
+})
+
+export const SaveExamCheckpointRpc = Rpc.make("SaveExamCheckpoint", {
+	payload: {
+		attemptId: ExamAttemptId,
+		answers: Schema.Array(ExamQuestionAnswer)
+	},
+	success: ExamAttemptRecord,
+	error: ExamAttemptNotFoundError
+})
+
+export const SubmitExamAttemptRpc = Rpc.make("SubmitExamAttempt", {
+	payload: {
+		attemptId: ExamAttemptId,
+		submittedAtEpochMs: Schema.Int,
+		answers: Schema.Array(ExamQuestionAnswer)
+	},
+	success: ExamAttemptReview,
+	error: Schema.Union([
+		ExamAttemptNotFoundError,
+		ExamNotFoundError,
+		ExamTimeExpiredError
+	])
+})
+
+export const GetExamAttemptReviewRpc = Rpc.make("GetExamAttemptReview", {
+	payload: {
+		attemptId: ExamAttemptId
+	},
+	success: ExamAttemptReview,
+	error: Schema.Union([ExamAttemptNotFoundError, ExamNotFoundError])
+})
+
+export const ExamRpcs = RpcGroup.make(
+	ListMockExamsRpc,
+	StartExamAttemptRpc,
+	SaveExamCheckpointRpc,
+	SubmitExamAttemptRpc,
+	GetExamAttemptReviewRpc
+)
+export type ExamRpcs = typeof ExamRpcs

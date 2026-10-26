@@ -40,6 +40,14 @@
 			"types": "./src/rpc/admin-rpcs.ts",
 			"import": "./src/rpc/admin-rpcs.ts"
 		},
+		"./rpc/exam-rpcs": {
+			"types": "./src/rpc/exam-rpcs.ts",
+			"import": "./src/rpc/exam-rpcs.ts"
+		},
+		"./rpc/progress-rpcs": {
+			"types": "./src/rpc/progress-rpcs.ts",
+			"import": "./src/rpc/progress-rpcs.ts"
+		},
 		"./exam-scoring": {
 			"types": "./src/exam-scoring.ts",
 			"import": "./src/exam-scoring.ts"

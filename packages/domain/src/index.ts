@@ -6,5 +6,7 @@ export * from "./machines/backward-stepper"
 export * from "./machines/exam-simulator"
 export * from "./rpc/curriculum-rpcs"
 export * from "./rpc/admin-rpcs"
+export * from "./rpc/exam-rpcs"
+export * from "./rpc/progress-rpcs"
 export * from "./exam-scoring"
 
