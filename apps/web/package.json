@@ -17,6 +17,7 @@
 		"@ahademy/env": "workspace:*",
 		"@ahademy/tailwind": "workspace:*",
 		"@ahademy/ui": "workspace:*",
+		"@tanstack/react-router": "catalog:",
 		"@typeonce/effect-machine": "catalog:",
 		"@typeonce/effect-machine-react": "catalog:",
 		"effect": "catalog:",
