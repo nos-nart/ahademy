@@ -8,7 +8,7 @@
  *
  * @example
  * ```tsx
- * import { Popover, Slider, Tooltip } from '@nosnart/react/primitives';
+ * import { Popover, Slider, Tooltip } from '@ahademy/ui/primitives';
  * ```
  */
 

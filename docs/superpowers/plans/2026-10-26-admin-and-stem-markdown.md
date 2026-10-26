@@ -34,7 +34,7 @@
   - `ForbiddenAdminError`, `UserBannedError`, `InvalidStemBlockError` in `packages/domain/src/errors.ts`
   - `Math2DBlockSpec`, `Math3DBlockSpec`, `Chem2DBlockSpec`, `BioDiagramBlockSpec`, `CsGraphBlockSpec`, `StemBlockSpec`, `STEM_FENCE_LANGUAGES`, `decodeStemBlockFence`, `validateMarkdownStemBlocks`, `makeMath3DPreset` in `packages/domain/src/stem-blocks.ts`
 
-- [ ] **Step 1: Write the failing test in `packages/domain/test/stem-blocks.test.ts`**
+- [x] **Step 1: Write the failing test in `packages/domain/test/stem-blocks.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -108,12 +108,12 @@ describe("Multi-subject taxonomy and STEM block schemas", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/domain test`
 Expected: FAIL with missing exports `decodeStemBlockFence`, `makeMath3DPreset`, `validateMarkdownStemBlocks`.
 
-- [ ] **Step 3: Implement `Subject` expansion, errors, and `packages/domain/src/stem-blocks.ts`**
+- [x] **Step 3: Implement `Subject` expansion, errors, and `packages/domain/src/stem-blocks.ts`**
 
 Update `packages/domain/src/curriculum.ts` lines 13-14:
 
@@ -477,12 +477,12 @@ export const validateMarkdownStemBlocks = (
 
 Export `./stem-blocks.js` from `packages/domain/src/index.ts` and add `"./stem-blocks"` to `packages/domain/package.json`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pnpm --filter @ahademy/domain test && pnpm --filter @ahademy/domain typecheck`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/domain
@@ -503,7 +503,7 @@ git commit -m "Expand Subject union to seven STEM disciplines and add StemBlockS
 - Consumes: `ConceptPack`, `ConceptSummary`, `EducationStage`, `Subject` from `packages/domain/src/curriculum.ts`; `ExamId`, `QuestionId`, `ThreadId`, `UserId` from `packages/domain/src/ids.ts`; `ForbiddenAdminError`, `InvalidBackwardGraphError`, `InvalidStemBlockError`, `UserBannedError` from `packages/domain/src/errors.ts`
 - Produces: `ExamQuestion`, `MockExam`, `MockExamSummary`, `CommunityPostEditPayload`, `BanUserPayload`, `BanUserResult`, `AdminRpcs` in `packages/domain/src/rpc/admin-rpcs.ts`
 
-- [ ] **Step 1: Write the failing test in `packages/domain/test/admin-rpcs.test.ts`**
+- [x] **Step 1: Write the failing test in `packages/domain/test/admin-rpcs.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -550,12 +550,12 @@ describe("AdminRpcs and MockExam schemas", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/domain test`
 Expected: FAIL with missing `AdminRpcs` and `MockExam`.
 
-- [ ] **Step 3: Implement `packages/domain/src/rpc/admin-rpcs.ts`**
+- [x] **Step 3: Implement `packages/domain/src/rpc/admin-rpcs.ts`**
 
 ```ts
 import { Schema } from "effect"
@@ -738,12 +738,12 @@ export type AdminRpcs = typeof AdminRpcs
 
 Export `./rpc/admin-rpcs.js` from `packages/domain/src/index.ts` and add `"./rpc/admin-rpcs"` to `packages/domain/package.json`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pnpm --filter @ahademy/domain test && pnpm --filter @ahademy/domain typecheck`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/domain
@@ -769,7 +769,7 @@ git commit -m "Add MockExam schemas and AdminRpcs contract in @ahademy/domain"
   - `requireAdminActor` and updated `createAhademyAuthPlugins` (with `admin()` and `emailHarmony()`) in `@ahademy/auth`
   - `AdminStore`, `makeInMemoryAdminStoreLayer`, `AdminRpcHandlersLive` in `apps/server/src/admin-service.ts`
 
-- [ ] **Step 1: Write the failing tests in `packages/auth/test/auth.test.ts` and `apps/server/test/admin-service.test.ts`**
+- [x] **Step 1: Write the failing tests in `packages/auth/test/auth.test.ts` and `apps/server/test/admin-service.test.ts`**
 
 Add to `packages/auth/test/auth.test.ts`:
 
@@ -906,12 +906,12 @@ describe("AdminStore and moderation workflow", () => {
 })
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pnpm --filter @ahademy/auth test`
 Expected: FAIL with missing `requireAdminActor`.
 
-- [ ] **Step 3: Implement `admin()` plugin and `requireAdminActor` in `packages/auth` and `AdminStore` in `apps/server`**
+- [x] **Step 3: Implement `admin()` plugin and `requireAdminActor` in `packages/auth` and `AdminStore` in `apps/server`**
 
 Add `"@ahademy/domain": "workspace:*"` to `packages/auth/package.json` dependencies.
 
@@ -1252,12 +1252,12 @@ export const AdminRpcHandlersLive = AdminRpcs.toLayer(
 
 Export `requireAdminActor` and `AuthUserActor` from `apps/server/src/auth-config.ts`, and export `./admin-service.js` from `apps/server/src/index.ts`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pnpm --filter @ahademy/auth test && pnpm --filter @ahademy/server test && pnpm typecheck`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/auth apps/server pnpm-lock.yaml
@@ -1280,7 +1280,7 @@ git commit -m "Add better-auth admin plugin, requireAdminActor guard, and AdminS
 - Consumes: `StemBlockSpec`, `Math3DBlockSpec`, `decodeStemBlockFence`, `makeMath3DPreset` from `@ahademy/domain`
 - Produces: `StemRenderCache`, `projectMath3DToSvg`, `StemMarkdownRenderer` in `@ahademy/ui`
 
-- [ ] **Step 1: Write the failing test in `packages/ui/test/stem-markdown.test.tsx`**
+- [x] **Step 1: Write the failing test in `packages/ui/test/stem-markdown.test.tsx`**
 
 ```tsx
 import { makeMath3DPreset } from "@ahademy/domain"
@@ -1353,12 +1353,12 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/ui test`
 Expected: FAIL with missing `projectMath3DToSvg`, `StemMarkdownRenderer`, `StemRenderCache`.
 
-- [ ] **Step 3: Implement `stem-lru-cache.ts`, `math-3d-projector.ts`, and `StemMarkdownRenderer.tsx`**
+- [x] **Step 3: Implement `stem-lru-cache.ts`, `math-3d-projector.ts`, and `StemMarkdownRenderer.tsx`**
 
 Add `"@ahademy/domain": "workspace:*"` and `"effect": "catalog:"` to `packages/ui/package.json` dependencies.
 
@@ -1780,12 +1780,12 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 
 Export `./stem/stem-lru-cache.js`, `./stem/math-3d-projector.js`, and `./stem/StemMarkdownRenderer.js` from `packages/ui/src/index.ts`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pnpm --filter @ahademy/ui test && pnpm --filter @ahademy/ui typecheck`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/ui pnpm-lock.yaml
@@ -1806,7 +1806,7 @@ git commit -m "Add 3D-to-2D axonometric SVG projector, LRU cache, and StemMarkdo
 - Consumes: `MockExam`, `makeMath3DPreset` from `@ahademy/domain`; `StemMarkdownRenderer`, `Button`, `Card`, `Badge` from `@ahademy/ui`
 - Produces: `AdminExamBuilder` in `apps/web/src/AdminExamBuilder.tsx`
 
-- [ ] **Step 1: Write the failing test in `apps/web/test/AdminExamBuilder.test.tsx`**
+- [x] **Step 1: Write the failing test in `apps/web/test/AdminExamBuilder.test.tsx`**
 
 ```tsx
 import { ExamId, QuestionId } from "@ahademy/domain"
@@ -1867,12 +1867,12 @@ describe("AdminExamBuilder single-active-editor performance boundary", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/web test`
 Expected: FAIL with missing `AdminExamBuilder`.
 
-- [ ] **Step 3: Implement `apps/web/src/AdminExamBuilder.tsx` and update `ConceptReader.tsx`**
+- [x] **Step 3: Implement `apps/web/src/AdminExamBuilder.tsx` and update `ConceptReader.tsx`**
 
 Create `apps/web/src/AdminExamBuilder.tsx`:
 
@@ -2065,12 +2065,12 @@ export function AdminExamBuilder({
 
 Update `apps/web/src/ConceptReader.tsx` to render `pack.realWorldHook.explanationMarkdown` and `pack.analogyBlock.bodyMarkdown` through `<StemMarkdownRenderer>` from `@ahademy/ui`, and export `AdminExamBuilder` from `apps/web/src/index.ts`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pnpm --filter @ahademy/web test && pnpm typecheck && pnpm lint`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/web

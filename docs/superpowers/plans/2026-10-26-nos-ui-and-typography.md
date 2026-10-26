@@ -32,7 +32,7 @@
   - Updated `pnpm-workspace.yaml` catalog with `@base-ui/react: ^1.9.0`, `@fontsource-variable/playfair-display: ^5.2.6`, `@fontsource-variable/space-grotesk: ^5.2.6`, `tailwind-variants: ^1.0.0`, `clsx: ^2.1.1`, `tailwind-merge: ^3.3.0`, `lucide-react: ^0.563.0`, `cmdk: 1.0.0`, `embla-carousel-react: ^8.5.1`, `react-day-picker: ^9.13.0`, `react-hook-form: ^7.54.2`, `@hookform/resolvers: ^3.9.1`
   - `packages/tailwind/src/theme.css` with `nos-ui` OKLCH tokens, `@utility elevate` utilities, and `Playfair Display` plus `Space Grotesk` font variables
 
-- [ ] **Step 1: Write the failing theme test in `packages/ui/test/theme.test.ts`**
+- [x] **Step 1: Write the failing theme test in `packages/ui/test/theme.test.ts`**
 
 ```ts
 import { readFileSync } from "node:fs"
@@ -57,12 +57,12 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/ui test`
 Expected: FAIL because `packages/tailwind/src/theme.css` still contains `shadcn/tailwind.css` and lacks `@utility elevate`.
 
-- [ ] **Step 3: Update `pnpm-workspace.yaml`, `packages/tailwind/package.json`, and `packages/tailwind/src/theme.css`**
+- [x] **Step 3: Update `pnpm-workspace.yaml`, `packages/tailwind/package.json`, and `packages/tailwind/src/theme.css`**
 
 Update `pnpm-workspace.yaml`:
 
@@ -293,12 +293,12 @@ Replace `packages/tailwind/src/theme.css` with:
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pnpm --filter @ahademy/ui test test/theme.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add pnpm-workspace.yaml packages/tailwind packages/ui/test/theme.test.ts
@@ -329,7 +329,7 @@ git commit -m "Port nos-ui theme tokens and Playfair Display plus Space Grotesk 
   - `Button` supporting sizes `"xs" | "sm" | "md" | "lg" | "icon"`
   - `StemRenderCache`, `projectMath3DToSvg`, and `StemMarkdownRenderer` re-exported from `@ahademy/ui`
 
-- [ ] **Step 1: Update `packages/ui/test/ui.test.tsx` with failing assertions for `nos-ui` styling and exports**
+- [x] **Step 1: Update `packages/ui/test/ui.test.tsx` with failing assertions for `nos-ui` styling and exports**
 
 ```tsx
 import { renderToStaticMarkup } from "react-dom/server"
@@ -391,12 +391,12 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/ui test test/ui.test.tsx`
 Expected: FAIL with missing exports `ButtonGroup`, `Input`, `Stack`, `Text`, `Textarea`, and `../src/primitives/index`.
 
-- [ ] **Step 3: Copy `src/primitives`, `src/lib`, and `src/components` from `nos-ui` (`5dec116`), update `packages/ui/package.json`, and normalize types**
+- [x] **Step 3: Copy `src/primitives`, `src/lib`, and `src/components` from `nos-ui` (`5dec116`), update `packages/ui/package.json`, and normalize types**
 
 1. Remove `packages/ui/components.json` and `packages/ui/src/ui/`.
 2. Update `packages/ui/package.json` dependencies to:
@@ -430,12 +430,12 @@ Expected: FAIL with missing exports `ButtonGroup`, `Input`, `Stack`, `Text`, `Te
    ```
 7. Run `pnpm install && pnpm --filter @ahademy/ui typecheck && pnpm lint` and resolve any `exactOptionalPropertyTypes` or `noUncheckedIndexedAccess` diagnostics in `packages/ui/src/components/`.
 
-- [ ] **Step 4: Run tests, typecheck, and lint to verify they pass**
+- [x] **Step 4: Run tests, typecheck, and lint to verify they pass**
 
 Run: `pnpm --filter @ahademy/ui test && pnpm --filter @ahademy/ui typecheck && pnpm lint`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add pnpm-lock.yaml packages/ui
@@ -456,7 +456,7 @@ git commit -m "Migrate @ahademy/ui to nos-ui components and @base-ui/react 1.9.0
 - Consumes: `Badge`, `Button`, `Card`, `CardContent`, `CardHeader`, `CardTitle`, `StemMarkdownRenderer`, `Textarea` from `@ahademy/ui`
 - Produces: Updated `ConceptReader` and `AdminExamBuilder` using `nos-ui` components
 
-- [ ] **Step 1: Update `apps/web/test/ConceptReader.test.tsx` and `apps/web/test/AdminExamBuilder.test.tsx` to assert `nos-ui` slots**
+- [x] **Step 1: Update `apps/web/test/ConceptReader.test.tsx` and `apps/web/test/AdminExamBuilder.test.tsx` to assert `nos-ui` slots**
 
 Update `apps/web/test/ConceptReader.test.tsx`:
 
@@ -483,23 +483,23 @@ describe("ConceptReader SSR and initial statechart rendering", () => {
 
 Update `apps/web/test/AdminExamBuilder.test.tsx` to also assert `expect(html).toContain('data-slot="textarea"')`.
 
-- [ ] **Step 2: Run `@ahademy/web` tests to verify they fail**
+- [x] **Step 2: Run `@ahademy/web` tests to verify they fail**
 
 Run: `pnpm --filter @ahademy/web test`
 Expected: FAIL because `ConceptReader` uses raw `<section>` and `<button>` tags without `nos-ui` `Card` and `Button`, and `AdminExamBuilder` uses a raw `<textarea>` without `data-slot="textarea"`.
 
-- [ ] **Step 3: Update `apps/web/src/ConceptReader.tsx` and `apps/web/src/AdminExamBuilder.tsx`**
+- [x] **Step 3: Update `apps/web/src/ConceptReader.tsx` and `apps/web/src/AdminExamBuilder.tsx`**
 
 Update `apps/web/src/ConceptReader.tsx` to wrap stages in `Card`, `CardHeader`, `CardTitle`, `CardContent`, `Badge`, and `Button` from `@ahademy/ui`.
 
 Update `apps/web/src/AdminExamBuilder.tsx` to import `Textarea` from `@ahademy/ui` and replace the raw `<textarea>` with `<Textarea ref={activeTextareaRef} ... />`.
 
-- [ ] **Step 4: Run full workspace tests, typecheck, and lint**
+- [x] **Step 4: Run full workspace tests, typecheck, and lint**
 
 Run: `pnpm test && pnpm typecheck && pnpm lint`
 Expected: PASS across all workspace packages.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/web

@@ -39,7 +39,7 @@
 	- `ConceptNotFoundError`, `InvalidBackwardGraphError`, `UnauthorizedError` in `packages/domain/src/errors.ts`
 	- `EducationStage`, `Subject`, `RealWorldHook`, `AnalogyBlock`, `GoalNode`, `FormulaOrRuleNode`, `GivenFactNode`, `BackwardNode`, `BackwardTree`, `ForwardStep`, `ForwardExecution`, `ConceptSummary`, `ConceptPack`, `validateBackwardTree` in `packages/domain/src/curriculum.ts`
 
-- [ ] **Step 1: Create root workspace configuration and `packages/domain` manifest**
+- [x] **Step 1: Create root workspace configuration and `packages/domain` manifest**
 
 Create `pnpm-workspace.yaml`:
 
@@ -161,7 +161,7 @@ Create `packages/domain/tsconfig.json`:
 }
 ```
 
-- [ ] **Step 2: Write the failing test in `packages/domain/test/curriculum.test.ts`**
+- [x] **Step 2: Write the failing test in `packages/domain/test/curriculum.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -289,12 +289,12 @@ describe("Curriculum domain schemas and BackwardTree validation", () => {
 })
 ```
 
-- [ ] **Step 3: Run test to verify it fails**
+- [x] **Step 3: Run test to verify it fails**
 
 Run: `pnpm install && pnpm --filter @ahademy/domain test`
 Expected: FAIL with `Cannot find module '../src/index.js'`
 
-- [ ] **Step 4: Implement `ids.ts`, `errors.ts`, `curriculum.ts`, and `index.ts`**
+- [x] **Step 4: Implement `ids.ts`, `errors.ts`, `curriculum.ts`, and `index.ts`**
 
 Create `packages/domain/src/ids.ts`:
 
@@ -542,7 +542,7 @@ export * from "./errors.js"
 export * from "./curriculum.js"
 ```
 
-- [ ] **Step 5: Run test to verify it passes and commit**
+- [x] **Step 5: Run test to verify it passes and commit**
 
 Run: `pnpm --filter @ahademy/domain test && pnpm --filter @ahademy/domain typecheck`
 Expected: PASS (2 tests passing, 0 type errors)
@@ -565,7 +565,7 @@ git commit -m "Add workspace catalog and curriculum domain schemas"
 - Consumes: `BackwardNodeId`, `BackwardTree` from `packages/domain/src/curriculum.ts`; `Machine` from `@typeonce/effect-machine`
 - Produces: `BackwardStepperRoot`, `BackwardStepperEvents`, `BackwardStepperMachine` in `packages/domain/src/machines/backward-stepper.ts`
 
-- [ ] **Step 1: Write the failing statechart test in `packages/domain/test/backward-stepper.test.ts`**
+- [x] **Step 1: Write the failing statechart test in `packages/domain/test/backward-stepper.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -656,12 +656,12 @@ describe("BackwardStepperMachine", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/domain test`
 Expected: FAIL with `BackwardStepperMachine is not exported`
 
-- [ ] **Step 3: Implement `packages/domain/src/machines/backward-stepper.ts` and export it**
+- [x] **Step 3: Implement `packages/domain/src/machines/backward-stepper.ts` and export it**
 
 Create `packages/domain/src/machines/backward-stepper.ts`:
 
@@ -889,7 +889,7 @@ export * from "./curriculum.js"
 export * from "./machines/backward-stepper.js"
 ```
 
-- [ ] **Step 4: Run test to verify it passes and commit**
+- [x] **Step 4: Run test to verify it passes and commit**
 
 Run: `pnpm --filter @ahademy/domain test && pnpm --filter @ahademy/domain typecheck`
 Expected: PASS (3 tests passing, 0 type errors)
@@ -912,7 +912,7 @@ git commit -m "Add BackwardStepperMachine statechart and planner verification te
 - Consumes: `ConceptId`, `ConceptPack`, `ConceptSummary`, `EducationStage`, `Subject`, `ConceptNotFoundError` from `packages/domain`; `Rpc`, `RpcGroup` from `effect/unstable/rpc`
 - Produces: `ListConceptsRpc`, `GetConceptPackRpc`, `SearchConceptsRpc`, `CurriculumRpcs` in `packages/domain/src/rpc/curriculum-rpcs.ts`
 
-- [ ] **Step 1: Write the failing RPC contract test in `packages/domain/test/curriculum-rpcs.test.ts`**
+- [x] **Step 1: Write the failing RPC contract test in `packages/domain/test/curriculum-rpcs.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -939,12 +939,12 @@ describe("CurriculumRpcs group definition", () => {
 })
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/domain test`
 Expected: FAIL with `CurriculumRpcs is not exported`
 
-- [ ] **Step 3: Implement `packages/domain/src/rpc/curriculum-rpcs.ts` and export it**
+- [x] **Step 3: Implement `packages/domain/src/rpc/curriculum-rpcs.ts` and export it**
 
 Create `packages/domain/src/rpc/curriculum-rpcs.ts`:
 
@@ -1002,7 +1002,7 @@ export * from "./machines/backward-stepper.js"
 export * from "./rpc/curriculum-rpcs.js"
 ```
 
-- [ ] **Step 4: Run test to verify it passes and commit**
+- [x] **Step 4: Run test to verify it passes and commit**
 
 Run: `pnpm --filter @ahademy/domain test && pnpm --filter @ahademy/domain typecheck`
 Expected: PASS (4 tests passing, 0 type errors)
@@ -1028,7 +1028,7 @@ git commit -m "Add CurriculumRpcs Effect v4 RPC group contract"
 - Consumes: `ConceptPack`, `validateBackwardTree`, `InvalidBackwardGraphError` from `@ahademy/domain`
 - Produces: `HIGH_SCHOOL_SEED_PACKS`, `validateAllConceptPacks` in `@ahademy/content-cli`
 
-- [ ] **Step 1: Create `packages/content-cli` manifest and tsconfig**
+- [x] **Step 1: Create `packages/content-cli` manifest and tsconfig**
 
 Create `packages/content-cli/package.json`:
 
@@ -1070,7 +1070,7 @@ Create `packages/content-cli/tsconfig.json`:
 }
 ```
 
-- [ ] **Step 2: Write the failing test in `packages/content-cli/test/validate-packs.test.ts`**
+- [x] **Step 2: Write the failing test in `packages/content-cli/test/validate-packs.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -1091,12 +1091,12 @@ describe("Offline content-cli seed pack validator", () => {
 })
 ```
 
-- [ ] **Step 3: Run test to verify it fails**
+- [x] **Step 3: Run test to verify it fails**
 
 Run: `pnpm install && pnpm --filter @ahademy/content-cli test`
 Expected: FAIL with `Cannot find module '../src/index.js'`
 
-- [ ] **Step 4: Implement `seed-packs.ts`, `validate-packs.ts`, and `index.ts`**
+- [x] **Step 4: Implement `seed-packs.ts`, `validate-packs.ts`, and `index.ts`**
 
 Create `packages/content-cli/src/seed-packs.ts`:
 
@@ -1304,7 +1304,7 @@ export * from "./seed-packs.js"
 export * from "./validate-packs.js"
 ```
 
-- [ ] **Step 5: Run test to verify it passes and commit**
+- [x] **Step 5: Run test to verify it passes and commit**
 
 Run: `pnpm --filter @ahademy/content-cli test && pnpm --filter @ahademy/content-cli typecheck`
 Expected: PASS (1 test passing, 0 type errors)
@@ -1330,7 +1330,7 @@ git commit -m "Add offline content-cli seed library and DAG validator"
 - Consumes: `CurriculumRpcs`, `ConceptId`, `ConceptPack`, `ConceptSummary`, `ConceptNotFoundError` from `@ahademy/domain`; `HIGH_SCHOOL_SEED_PACKS` from `@ahademy/content-cli`; `better-auth` and `better-auth-harmony`
 - Produces: `CurriculumStore`, `makeInMemoryCurriculumStoreLayer`, `CurriculumRpcHandlersLive`, `authPlugins` in `apps/server`
 
-- [ ] **Step 1: Create `apps/server` manifest and tsconfig**
+- [x] **Step 1: Create `apps/server` manifest and tsconfig**
 
 Create `apps/server/package.json`:
 
@@ -1375,7 +1375,7 @@ Create `apps/server/tsconfig.json`:
 }
 ```
 
-- [ ] **Step 2: Write the failing server test in `apps/server/test/curriculum-service.test.ts`**
+- [x] **Step 2: Write the failing server test in `apps/server/test/curriculum-service.test.ts`**
 
 ```ts
 import { describe, expect, it } from "@effect/vitest"
@@ -1417,12 +1417,12 @@ describe("CurriculumStore service and RPC backing store", () => {
 })
 ```
 
-- [ ] **Step 3: Run test to verify it fails**
+- [x] **Step 3: Run test to verify it fails**
 
 Run: `pnpm install && pnpm --filter @ahademy/server test`
 Expected: FAIL with `Cannot find module '../src/index.js'`
 
-- [ ] **Step 4: Implement `curriculum-service.ts`, `auth-config.ts`, and `index.ts`**
+- [x] **Step 4: Implement `curriculum-service.ts`, `auth-config.ts`, and `index.ts`**
 
 Create `apps/server/src/curriculum-service.ts`:
 
@@ -1557,7 +1557,7 @@ export * from "./curriculum-service.js"
 export * from "./auth-config.js"
 ```
 
-- [ ] **Step 5: Run test to verify it passes and commit**
+- [x] **Step 5: Run test to verify it passes and commit**
 
 Run: `pnpm --filter @ahademy/server test && pnpm --filter @ahademy/server typecheck`
 Expected: PASS (1 test passing, 0 type errors)
@@ -1582,7 +1582,7 @@ git commit -m "Add CurriculumStore service, RPC handler layer, and Better Auth H
 - Consumes: `ConceptPack`, `BackwardStepperMachine`, `BackwardStepperEvents`, `BackwardNodeId` from `@ahademy/domain`; `createMachineContext`, `MachineState` from `@typeonce/effect-machine-react`; `AtomMachine` from `@typeonce/effect-machine/reactivity`
 - Produces: `ConceptReader` React component in `apps/web/src/ConceptReader.tsx`
 
-- [ ] **Step 1: Create `apps/web` manifest and tsconfig**
+- [x] **Step 1: Create `apps/web` manifest and tsconfig**
 
 Create `apps/web/package.json`:
 
@@ -1633,7 +1633,7 @@ Create `apps/web/tsconfig.json`:
 }
 ```
 
-- [ ] **Step 2: Write the failing UI test in `apps/web/test/ConceptReader.test.tsx`**
+- [x] **Step 2: Write the failing UI test in `apps/web/test/ConceptReader.test.tsx`**
 
 ```tsx
 import { describe, expect, it } from "@effect/vitest"
@@ -1654,12 +1654,12 @@ describe("ConceptReader SSR and initial statechart rendering", () => {
 })
 ```
 
-- [ ] **Step 3: Run test to verify it fails**
+- [x] **Step 3: Run test to verify it fails**
 
 Run: `pnpm install && pnpm --filter @ahademy/web test`
 Expected: FAIL with `Cannot find module '../src/index.js'`
 
-- [ ] **Step 4: Implement `apps/web/src/ConceptReader.tsx` and `apps/web/src/index.ts`**
+- [x] **Step 4: Implement `apps/web/src/ConceptReader.tsx` and `apps/web/src/index.ts`**
 
 Create `apps/web/src/ConceptReader.tsx`:
 
@@ -1830,7 +1830,7 @@ Create `apps/web/src/index.ts`:
 export * from "./ConceptReader.js"
 ```
 
-- [ ] **Step 5: Run test to verify it passes and commit**
+- [x] **Step 5: Run test to verify it passes and commit**
 
 Run: `pnpm --filter @ahademy/web test && pnpm --filter @ahademy/web typecheck && pnpm test && pnpm typecheck`
 Expected: PASS (All workspace tests passing, 0 type errors)
