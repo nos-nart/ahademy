@@ -1,0 +1,124 @@
+import { Popover as BasePopover } from "@base-ui/react/popover";
+import { cn } from "../lib/utils";
+import { usePortalContainer, type PortalContainer } from "../lib/portal-provider";
+
+function Popover(props: BasePopover.Root.Props) {
+	return <BasePopover.Root data-slot="popover" {...props} />;
+}
+
+function PopoverTrigger({ className, ...props }: BasePopover.Trigger.Props) {
+	return <BasePopover.Trigger data-slot="popover-trigger" className={cn(className)} {...props} />;
+}
+
+function PopoverPortal({ ...props }: BasePopover.Portal.Props) {
+	return <BasePopover.Portal data-slot="popover-portal" {...props} />;
+}
+
+function PopoverPositioner({ className, ...props }: BasePopover.Positioner.Props) {
+	return (
+		<BasePopover.Positioner data-slot="popover-positioner" className={cn(className)} {...props} />
+	);
+}
+
+function PopoverPopup({ className, ...props }: BasePopover.Popup.Props) {
+	return (
+		<BasePopover.Popup
+			data-slot="popover-popup"
+			className={cn(
+				"z-50 w-72 rounded-md border-2 border-border bg-background p-4 text-foreground outline-none",
+				"elevate elevate-muted",
+				"origin-[var(--transform-origin)] transition-[scale,opacity] duration-150 ease-out",
+				"data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
+				className,
+			)}
+			{...props}
+		/>
+	);
+}
+
+function PopoverContent({
+	className,
+	align = "center",
+	alignOffset = 0,
+	side = "bottom",
+	sideOffset = 4,
+	container: containerProp,
+	...props
+}: BasePopover.Popup.Props &
+	Pick<BasePopover.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset"> & {
+		container?: PortalContainer;
+	}) {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
+
+	return (
+		<BasePopover.Portal container={container} data-slot="popover-portal">
+			<BasePopover.Positioner
+				align={align}
+				alignOffset={alignOffset}
+				side={side}
+				sideOffset={sideOffset}
+				className="isolate z-50 outline-none"
+			>
+				<PopoverPopup className={className} {...props} />
+			</BasePopover.Positioner>
+		</BasePopover.Portal>
+	);
+}
+
+function PopoverArrow({ className, ...props }: BasePopover.Arrow.Props) {
+	return <BasePopover.Arrow data-slot="popover-arrow" className={cn(className)} {...props} />;
+}
+
+function PopoverTitle({ className, ...props }: BasePopover.Title.Props) {
+	return (
+		<BasePopover.Title
+			data-slot="popover-title"
+			className={cn("font-medium leading-none tracking-tight", className)}
+			{...props}
+		/>
+	);
+}
+
+function PopoverDescription({ className, ...props }: BasePopover.Description.Props) {
+	return (
+		<BasePopover.Description
+			data-slot="popover-description"
+			className={cn("text-sm text-muted-foreground", className)}
+			{...props}
+		/>
+	);
+}
+
+function PopoverClose({ className, ...props }: BasePopover.Close.Props) {
+	return <BasePopover.Close data-slot="popover-close" className={cn(className)} {...props} />;
+}
+
+const PopoverRoot = Popover;
+
+const PopoverCompound = Object.assign(Popover, {
+	Root: PopoverRoot,
+	Trigger: PopoverTrigger,
+	Portal: PopoverPortal,
+	Positioner: PopoverPositioner,
+	Popup: PopoverPopup,
+	Content: PopoverContent,
+	Arrow: PopoverArrow,
+	Title: PopoverTitle,
+	Description: PopoverDescription,
+	Close: PopoverClose,
+});
+
+export {
+	PopoverCompound as Popover,
+	PopoverRoot,
+	PopoverTrigger,
+	PopoverPortal,
+	PopoverPositioner,
+	PopoverPopup,
+	PopoverContent,
+	PopoverArrow,
+	PopoverTitle,
+	PopoverDescription,
+	PopoverClose,
+};

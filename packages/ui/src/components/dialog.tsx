@@ -1,0 +1,289 @@
+"use client";
+
+import * as React from "react";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
+import { cn } from "../lib/utils";
+import { usePortalContainer, type PortalContainer } from "../lib/portal-provider";
+
+type DialogRole = "dialog" | "alertdialog";
+
+const DialogRoleContext = React.createContext<DialogRole>("dialog");
+
+function useDialogRole() {
+	return React.useContext(DialogRoleContext);
+}
+
+type StandardDialogRootProps = React.ComponentProps<typeof DialogPrimitive.Root> & {
+	/**
+	 * The ARIA role for the dialog.
+	 * - `"dialog"` — Standard dialog for general-purpose modals (dismissible via outside click).
+	 * - `"alertdialog"` — Alert dialog for destructive/confirmation flows (not dismissible via outside click).
+	 * @default "dialog"
+	 */
+	role?: "dialog";
+};
+
+type AlertDialogRootProps = React.ComponentProps<typeof AlertDialogPrimitive.Root> & {
+	role: "alertdialog";
+};
+
+export type DialogRootProps = StandardDialogRootProps | AlertDialogRootProps;
+
+function Root(props: DialogRootProps) {
+	const role = props.role ?? "dialog";
+
+	if (role === "alertdialog") {
+		const { role: _, children, ...rest } = props as AlertDialogRootProps;
+		return (
+			<DialogRoleContext.Provider value="alertdialog">
+				<AlertDialogPrimitive.Root {...rest}>{children}</AlertDialogPrimitive.Root>
+			</DialogRoleContext.Provider>
+		);
+	}
+
+	const { role: _, children, ...rest } = props as StandardDialogRootProps;
+	return (
+		<DialogRoleContext.Provider value="dialog">
+			<DialogPrimitive.Root {...rest}>{children}</DialogPrimitive.Root>
+		</DialogRoleContext.Provider>
+	);
+}
+
+function Trigger({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
+	const role = useDialogRole();
+	if (role === "alertdialog") {
+		return (
+			<AlertDialogPrimitive.Trigger
+				className={cn(className)}
+				{...(props as React.ComponentProps<typeof AlertDialogPrimitive.Trigger>)}
+			/>
+		);
+	}
+	return <DialogPrimitive.Trigger className={cn(className)} {...props} />;
+}
+
+function Portal({
+	className,
+	container: containerProp,
+	children,
+	...props
+}: React.ComponentProps<typeof DialogPrimitive.Portal> & {
+	container?: PortalContainer;
+}) {
+	const role = useDialogRole();
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
+
+	if (role === "alertdialog") {
+		return (
+			<AlertDialogPrimitive.Portal
+				container={container}
+				className={cn(className)}
+				{...(props as React.ComponentProps<typeof AlertDialogPrimitive.Portal>)}
+			>
+				{children}
+			</AlertDialogPrimitive.Portal>
+		);
+	}
+
+	return (
+		<DialogPrimitive.Portal container={container} className={cn(className)} {...props}>
+			{children}
+		</DialogPrimitive.Portal>
+	);
+}
+
+function Overlay({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Backdrop>) {
+	const role = useDialogRole();
+	const baseClasses = cn(
+		"fixed inset-0 isolate z-50 bg-black/40",
+		"transition-opacity duration-150 ease-out",
+		"data-ending-style:opacity-0 data-starting-style:opacity-0",
+		className,
+	);
+
+	if (role === "alertdialog") {
+		return (
+			<AlertDialogPrimitive.Backdrop
+				className={baseClasses}
+				{...(props as React.ComponentProps<typeof AlertDialogPrimitive.Backdrop>)}
+			/>
+		);
+	}
+
+	return <DialogPrimitive.Backdrop className={baseClasses} {...props} />;
+}
+
+function Content({
+	className,
+	children,
+	showCloseButton = true,
+	container: containerProp,
+	...props
+}: React.ComponentProps<typeof DialogPrimitive.Popup> & {
+	showCloseButton?: boolean;
+	container?: PortalContainer;
+}) {
+	const role = useDialogRole();
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
+
+	const contentClasses = cn(
+		"fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50",
+		"w-full max-w-lg",
+		"rounded border-2 border-border",
+		"elevate-muted",
+		"bg-background text-foreground",
+		"p-6",
+		"focus:outline-none",
+		"transition-[scale,opacity] duration-150 ease-out",
+		"data-ending-style:opacity-0 data-ending-style:scale-95",
+		"data-starting-style:opacity-0 data-starting-style:scale-95",
+		className,
+	);
+
+	const closeButton = showCloseButton && (
+		<Close
+			className={cn(
+				"absolute top-3 right-3 size-6 inline-flex items-center justify-center",
+				"rounded border-2 border-border",
+				"bg-secondary text-secondary-foreground",
+				"elevate",
+				"hover:not-disabled:border-primary-border hover:not-disabled:elevate-primary",
+				"active:not-disabled:translate-y-0.5 active:not-disabled:scale-[0.98]",
+				"focus:outline-none",
+				"transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out",
+			)}
+		>
+			<svg viewBox="0 0 24 24" fill="none" className="size-4">
+				<path
+					d="M18 6L6 18M6 6l12 12"
+					stroke="currentColor"
+					strokeWidth="2"
+					strokeLinecap="round"
+				/>
+			</svg>
+			<span className="sr-only">Close</span>
+		</Close>
+	);
+
+	if (role === "alertdialog") {
+		return (
+			<AlertDialogPrimitive.Portal container={container}>
+				<Overlay />
+				<AlertDialogPrimitive.Popup
+					className={contentClasses}
+					{...(props as React.ComponentProps<typeof AlertDialogPrimitive.Popup>)}
+				>
+					{children}
+					{closeButton}
+				</AlertDialogPrimitive.Popup>
+			</AlertDialogPrimitive.Portal>
+		);
+	}
+
+	return (
+		<DialogPrimitive.Portal container={container}>
+			<Overlay />
+			<DialogPrimitive.Popup className={contentClasses} {...props}>
+				{children}
+				{closeButton}
+			</DialogPrimitive.Popup>
+		</DialogPrimitive.Portal>
+	);
+}
+
+function Header({ className, ...props }: React.ComponentProps<"div">) {
+	return <div className={cn("flex flex-col gap-1", className)} {...props} />;
+}
+
+function Footer({ className, ...props }: React.ComponentProps<"div">) {
+	return (
+		<div
+			className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end mt-6", className)}
+			{...props}
+		/>
+	);
+}
+
+function Title({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
+	const role = useDialogRole();
+	if (role === "alertdialog") {
+		return (
+			<AlertDialogPrimitive.Title
+				className={cn("text-lg font-semibold", className)}
+				{...(props as React.ComponentProps<typeof AlertDialogPrimitive.Title>)}
+			/>
+		);
+	}
+	return <DialogPrimitive.Title className={cn("text-lg font-semibold", className)} {...props} />;
+}
+
+function Description({
+	className,
+	...props
+}: React.ComponentProps<typeof DialogPrimitive.Description>) {
+	const role = useDialogRole();
+	if (role === "alertdialog") {
+		return (
+			<AlertDialogPrimitive.Description
+				className={cn("text-sm text-muted-foreground", className)}
+				{...(props as React.ComponentProps<typeof AlertDialogPrimitive.Description>)}
+			/>
+		);
+	}
+	return (
+		<DialogPrimitive.Description
+			className={cn("text-sm text-muted-foreground", className)}
+			{...props}
+		/>
+	);
+}
+
+function Close({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Close>) {
+	const role = useDialogRole();
+	if (role === "alertdialog") {
+		return (
+			<AlertDialogPrimitive.Close
+				className={cn(className)}
+				{...(props as React.ComponentProps<typeof AlertDialogPrimitive.Close>)}
+			/>
+		);
+	}
+	return <DialogPrimitive.Close className={cn(className)} {...props} />;
+}
+
+function Viewport({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Viewport>) {
+	return (
+		<DialogPrimitive.Viewport className={cn("max-h-[60vh] overflow-auto", className)} {...props} />
+	);
+}
+
+export const Dialog = Object.assign(Root, {
+	Root,
+	Trigger,
+	Portal,
+	Overlay,
+	Content,
+	Header,
+	Footer,
+	Title,
+	Description,
+	Close,
+	Viewport,
+});
+
+export {
+	Root as DialogRoot,
+	Trigger as DialogTrigger,
+	Portal as DialogPortal,
+	Overlay as DialogOverlay,
+	Content as DialogContent,
+	Header as DialogHeader,
+	Footer as DialogFooter,
+	Title as DialogTitle,
+	Description as DialogDescription,
+	Close as DialogClose,
+	Viewport as DialogViewport,
+};

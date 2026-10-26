@@ -4,8 +4,8 @@ import {
 } from "@ahademy/domain"
 import { Effect } from "effect"
 import { memo, type ReactNode, useState } from "react"
-import { Badge } from "../ui/badge"
-import { Button } from "../ui/button"
+import { Badge } from "../components/badge"
+import { Button } from "../components/button"
 import {
 	type Math3DProjectionResult,
 	projectMath3DToSvg

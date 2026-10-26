@@ -3,15 +3,21 @@ import { describe, expect, it } from "vitest"
 import {
 	Badge,
 	Button,
+	ButtonGroup,
 	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
-	CardTitle
+	CardTitle,
+	Input,
+	Stack,
+	Text,
+	Textarea
 } from "../src/index"
+import * as Primitives from "../src/primitives/index"
 
-describe("@ahademy/ui primitives", () => {
-	it("renders Card, Badge, and Button slots cleanly", () => {
+describe("@ahademy/ui nos-ui components and primitives", () => {
+	it("renders Card, Badge, Button, ButtonGroup, Input, Textarea, Stack, and Text with nos-ui elevate and 2px border classes", () => {
 		const html = renderToStaticMarkup(
 			<Card>
 				<CardHeader>
@@ -20,14 +26,32 @@ describe("@ahademy/ui primitives", () => {
 					<CardDescription>Phuong phap di tu ket qua ve gia thiet</CardDescription>
 				</CardHeader>
 				<CardContent>
-					<Button variant="outline">Bat dau</Button>
+					<Stack gap="md">
+						<Text as="p">Nhap dap an</Text>
+						<Input defaultValue="9.8" aria-label="Gia toc" />
+						<Textarea defaultValue="Ghi chu" aria-label="Ghi chu" />
+						<ButtonGroup>
+							<Button variant="default" size="sm">
+								Bat dau
+							</Button>
+							<Button variant="outline" size="xs">
+								Thu lai
+							</Button>
+						</ButtonGroup>
+					</Stack>
 				</CardContent>
 			</Card>
 		)
 
 		expect(html).toContain('data-slot="card"')
+		expect(html).toContain("elevate elevate-muted")
 		expect(html).toContain('data-slot="badge"')
 		expect(html).toContain('data-slot="button"')
-		expect(html).toContain("Suy luan nguoc")
+		expect(html).toContain("elevate elevate-primary")
+		expect(html).toContain('data-slot="button-group"')
+		expect(html).toContain('data-slot="input"')
+		expect(html).toContain('data-slot="textarea"')
+		expect(Primitives.Button).toBeDefined()
+		expect(Primitives.Dialog).toBeDefined()
 	})
 })

@@ -9,21 +9,17 @@
 			"types": "./src/index.ts",
 			"import": "./src/index.ts"
 		},
-		"./ui/button": {
-			"types": "./src/ui/button.tsx",
-			"import": "./src/ui/button.tsx"
+		"./primitives": {
+			"types": "./src/primitives/index.ts",
+			"import": "./src/primitives/index.ts"
 		},
-		"./ui/card": {
-			"types": "./src/ui/card.tsx",
-			"import": "./src/ui/card.tsx"
+		"./primitives/*": {
+			"types": "./src/primitives/*.ts",
+			"import": "./src/primitives/*.ts"
 		},
-		"./ui/badge": {
-			"types": "./src/ui/badge.tsx",
-			"import": "./src/ui/badge.tsx"
-		},
-		"./ui/*": {
-			"types": "./src/ui/*.tsx",
-			"import": "./src/ui/*.tsx"
+		"./components/*": {
+			"types": "./src/components/*.tsx",
+			"import": "./src/components/*.tsx"
 		},
 		"./stem/*": {
 			"types": "./src/stem/*",
@@ -37,11 +33,18 @@
 	"dependencies": {
 		"@ahademy/domain": "workspace:*",
 		"@base-ui/react": "catalog:",
-		"class-variance-authority": "catalog:",
-		"cn": "catalog:",
+		"@hookform/resolvers": "catalog:",
+		"clsx": "catalog:",
+		"cmdk": "catalog:",
 		"effect": "catalog:",
+		"embla-carousel-react": "catalog:",
+		"lucide-react": "catalog:",
 		"react": "catalog:",
-		"react-dom": "catalog:"
+		"react-day-picker": "catalog:",
+		"react-dom": "catalog:",
+		"react-hook-form": "catalog:",
+		"tailwind-merge": "catalog:",
+		"tailwind-variants": "catalog:"
 	},
 	"devDependencies": {
 		"@ahademy/config": "workspace:*",
