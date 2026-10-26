@@ -24,6 +24,10 @@
 		"./ui/*": {
 			"types": "./src/ui/*.tsx",
 			"import": "./src/ui/*.tsx"
+		},
+		"./stem/*": {
+			"types": "./src/stem/*",
+			"import": "./src/stem/*"
 		}
 	},
 	"scripts": {
@@ -31,9 +35,11 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
+		"@ahademy/domain": "workspace:*",
 		"@base-ui/react": "catalog:",
 		"class-variance-authority": "catalog:",
 		"cn": "catalog:",
+		"effect": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:"
 	},
