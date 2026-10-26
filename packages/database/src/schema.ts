@@ -1,0 +1,264 @@
+import { createInsertSchema, createSelectSchema } from "drizzle-orm/effect-schema"
+import {
+	boolean,
+	doublePrecision,
+	index,
+	integer,
+	jsonb,
+	pgTable,
+	primaryKey,
+	text,
+	timestamp
+} from "drizzle-orm/pg-core"
+
+export const users = pgTable("users", {
+	id: text("id").primaryKey(),
+	name: text("name").notNull(),
+	email: text("email").notNull().unique(),
+	normalizedEmail: text("normalized_email").unique(),
+	emailVerified: boolean("email_verified").notNull().default(false),
+	image: text("image"),
+	role: text("role").notNull().default("user"),
+	banned: boolean("banned").notNull().default(false),
+	banReason: text("ban_reason"),
+	banExpires: timestamp("ban_expires", { withTimezone: true }),
+	createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+	updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+})
+
+export const sessions = pgTable(
+	"sessions",
+	{
+		id: text("id").primaryKey(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		token: text("token").notNull().unique(),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+		ipAddress: text("ip_address"),
+		userAgent: text("user_agent"),
+		impersonatedBy: text("impersonated_by"),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [index("sessions_user_id_idx").on(table.userId)]
+)
+
+export const accounts = pgTable(
+	"accounts",
+	{
+		id: text("id").primaryKey(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		accountId: text("account_id").notNull(),
+		providerId: text("provider_id").notNull(),
+		accessToken: text("access_token"),
+		refreshToken: text("refresh_token"),
+		accessTokenExpiresAt: timestamp("access_token_expires_at", {
+			withTimezone: true
+		}),
+		refreshTokenExpiresAt: timestamp("refresh_token_expires_at", {
+			withTimezone: true
+		}),
+		scope: text("scope"),
+		idToken: text("id_token"),
+		password: text("password"),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [index("accounts_user_id_idx").on(table.userId)]
+)
+
+export const verifications = pgTable("verifications", {
+	id: text("id").primaryKey(),
+	identifier: text("identifier").notNull(),
+	value: text("value").notNull(),
+	expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+	updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+})
+
+export const conceptsIndex = pgTable(
+	"concepts_index",
+	{
+		conceptId: text("concept_id").primaryKey(),
+		stage: text("stage").notNull(),
+		gradeOrTrack: text("grade_or_track").notNull(),
+		subject: text("subject").notNull(),
+		topicSlug: text("topic_slug").notNull(),
+		title: text("title").notNull(),
+		r2Key: text("r2_key").notNull(),
+		version: integer("version").notNull().default(1),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		index("concepts_index_curriculum_idx").on(
+			table.stage,
+			table.gradeOrTrack,
+			table.subject
+		)
+	]
+)
+
+export const examsIndex = pgTable(
+	"exams_index",
+	{
+		examId: text("exam_id").primaryKey(),
+		stage: text("stage").notNull(),
+		gradeOrTrack: text("grade_or_track").notNull(),
+		subject: text("subject").notNull(),
+		examCategory: text("exam_category").notNull(),
+		title: text("title").notNull(),
+		durationSeconds: integer("duration_seconds").notNull(),
+		r2Key: text("r2_key").notNull(),
+		version: integer("version").notNull().default(1),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		index("exams_index_curriculum_idx").on(
+			table.stage,
+			table.gradeOrTrack,
+			table.subject
+		)
+	]
+)
+
+export const examAttempts = pgTable(
+	"exam_attempts",
+	{
+		attemptId: text("attempt_id").primaryKey(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		examId: text("exam_id")
+			.notNull()
+			.references(() => examsIndex.examId, { onDelete: "cascade" }),
+		startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+		submittedAt: timestamp("submitted_at", { withTimezone: true }),
+		scoreTotal: doublePrecision("score_total"),
+		maxScoreTotal: doublePrecision("max_score_total"),
+		answersJson: jsonb("answers_json").notNull().default({})
+	},
+	(table) => [
+		index("exam_attempts_user_id_idx").on(table.userId),
+		index("exam_attempts_exam_id_idx").on(table.examId)
+	]
+)
+
+export const conceptMastery = pgTable(
+	"concept_mastery",
+	{
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		conceptId: text("concept_id")
+			.notNull()
+			.references(() => conceptsIndex.conceptId, { onDelete: "cascade" }),
+		attemptsCount: integer("attempts_count").notNull().default(0),
+		correctCount: integer("correct_count").notNull().default(0),
+		lastFailedNodeId: text("last_failed_node_id"),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		primaryKey({ columns: [table.userId, table.conceptId] }),
+		index("concept_mastery_user_id_idx").on(table.userId)
+	]
+)
+
+export const threads = pgTable(
+	"threads",
+	{
+		threadId: text("thread_id").primaryKey(),
+		authorId: text("author_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		category: text("category").notNull(),
+		conceptId: text("concept_id"),
+		questionId: text("question_id"),
+		title: text("title").notNull(),
+		bodyMarkdown: text("body_markdown").notNull(),
+		isHidden: boolean("is_hidden").notNull().default(false),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		index("threads_concept_id_idx").on(table.conceptId),
+		index("threads_question_id_idx").on(table.questionId)
+	]
+)
+
+export const threadReplies = pgTable(
+	"thread_replies",
+	{
+		replyId: text("reply_id").primaryKey(),
+		threadId: text("thread_id")
+			.notNull()
+			.references(() => threads.threadId, { onDelete: "cascade" }),
+		authorId: text("author_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		analogyMarkdown: text("analogy_markdown").notNull(),
+		backwardHintMarkdown: text("backward_hint_markdown").notNull(),
+		helpfulCount: integer("helpful_count").notNull().default(0),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [index("thread_replies_thread_id_idx").on(table.threadId)]
+)
+
+export const communityAnalogies = pgTable(
+	"community_analogies",
+	{
+		analogyId: text("analogy_id").primaryKey(),
+		conceptId: text("concept_id")
+			.notNull()
+			.references(() => conceptsIndex.conceptId, { onDelete: "cascade" }),
+		authorId: text("author_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		title: text("title").notNull(),
+		bodyMarkdown: text("body_markdown").notNull(),
+		helpfulCount: integer("helpful_count").notNull().default(0),
+		status: text("status").notNull().default("pending"),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [index("community_analogies_concept_id_idx").on(table.conceptId)]
+)
+
+export const helpfulVotes = pgTable(
+	"helpful_votes",
+	{
+		voterId: text("voter_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		targetType: text("target_type").notNull(),
+		targetId: text("target_id").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		primaryKey({ columns: [table.voterId, table.targetType, table.targetId] })
+	]
+)
+
+export const authTables = {
+	users,
+	sessions,
+	accounts,
+	verifications
+} as const
+
+export const ahademySchema = {
+	...authTables,
+	conceptsIndex,
+	examsIndex,
+	examAttempts,
+	conceptMastery,
+	threads,
+	threadReplies,
+	communityAnalogies,
+	helpfulVotes
+} as const
+
+export const ConceptIndexSelectSchema = createSelectSchema(conceptsIndex)
+export const ConceptIndexInsertSchema = createInsertSchema(conceptsIndex)
+export const ExamIndexSelectSchema = createSelectSchema(examsIndex)
+export const ExamIndexInsertSchema = createInsertSchema(examsIndex)
