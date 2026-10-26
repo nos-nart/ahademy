@@ -1,8 +1,7 @@
 {
-	"extends": "../../tsconfig.base.json",
+	"extends": "@ahademy/config/tsconfig.base.json",
 	"compilerOptions": {
-		"rootDir": ".",
-		"noEmit": true
+		"rootDir": "."
 	},
 	"include": ["src/**/*", "test/**/*"]
 }

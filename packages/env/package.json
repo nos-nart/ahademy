@@ -26,6 +26,7 @@
 		"varlock": "catalog:"
 	},
 	"devDependencies": {
+		"@ahademy/config": "workspace:*",
 		"@effect/vitest": "catalog:",
 		"@types/node": "catalog:",
 		"@varlock/vite-integration": "catalog:",

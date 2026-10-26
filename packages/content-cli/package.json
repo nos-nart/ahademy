@@ -15,6 +15,7 @@
 		"effect": "catalog:"
 	},
 	"devDependencies": {
+		"@ahademy/config": "workspace:*",
 		"@effect/vitest": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"

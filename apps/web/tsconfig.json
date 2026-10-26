@@ -1,9 +1,7 @@
 {
-	"extends": "../../tsconfig.base.json",
+	"extends": "@ahademy/config/tsconfig.react.json",
 	"compilerOptions": {
-		"jsx": "react-jsx",
-		"rootDir": ".",
-		"noEmit": true
+		"rootDir": "."
 	},
-	"include": ["src/**/*", "test/**/*"]
+	"include": ["src/**/*", "test/**/*", "env.d.ts"]
 }

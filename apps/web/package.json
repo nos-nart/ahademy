@@ -25,6 +25,7 @@
 		"varlock": "catalog:"
 	},
 	"devDependencies": {
+		"@ahademy/config": "workspace:*",
 		"@effect/vitest": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
