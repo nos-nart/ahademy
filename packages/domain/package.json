@@ -31,6 +31,10 @@
 		"./rpc/curriculum-rpcs": {
 			"types": "./src/rpc/curriculum-rpcs.ts",
 			"import": "./src/rpc/curriculum-rpcs.ts"
+		},
+		"./rpc/admin-rpcs": {
+			"types": "./src/rpc/admin-rpcs.ts",
+			"import": "./src/rpc/admin-rpcs.ts"
 		}
 	},
 	"scripts": {
