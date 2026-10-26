@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { ConceptId, UserId } from "./ids"
+import { ConceptId, ExamAttemptId, ExamId, UserId } from "./ids"
 
 export class ConceptNotFoundError extends Schema.TaggedError<ConceptNotFoundError>()(
 	"ConceptNotFoundError",
@@ -45,3 +45,27 @@ export class InvalidStemBlockError extends Schema.TaggedError<InvalidStemBlockEr
 		reason: Schema.String
 	}
 ) {}
+
+export class ExamNotFoundError extends Schema.TaggedError<ExamNotFoundError>()(
+	"ExamNotFoundError",
+	{
+		examId: ExamId
+	}
+) {}
+
+export class ExamAttemptNotFoundError extends Schema.TaggedError<ExamAttemptNotFoundError>()(
+	"ExamAttemptNotFoundError",
+	{
+		attemptId: ExamAttemptId
+	}
+) {}
+
+export class ExamTimeExpiredError extends Schema.TaggedError<ExamTimeExpiredError>()(
+	"ExamTimeExpiredError",
+	{
+		attemptId: ExamAttemptId,
+		allowedSecondsWithGrace: Schema.Number,
+		elapsedSeconds: Schema.Number
+	}
+) {}
+

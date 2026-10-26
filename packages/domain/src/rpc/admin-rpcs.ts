@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import {
+	BackwardTree,
 	ConceptPack,
 	ConceptSummary,
 	EducationStage,
@@ -12,7 +13,7 @@ import {
 	InvalidStemBlockError,
 	UserBannedError
 } from "../errors"
-import { ExamId, QuestionId, ThreadId, UserId } from "../ids"
+import { ConceptId, ExamId, QuestionId, ThreadId, UserId } from "../ids"
 
 export const MultipleChoiceQuestion = Schema.Struct({
 	_tag: Schema.Literal("MultipleChoiceQuestion"),
@@ -25,7 +26,9 @@ export const MultipleChoiceQuestion = Schema.Struct({
 		Schema.NonEmptyString
 	]),
 	correctOptionIndex: Schema.Literals([0, 1, 2, 3]),
-	explanationMarkdown: Schema.NonEmptyString
+	explanationMarkdown: Schema.NonEmptyString,
+	conceptId: Schema.optional(ConceptId),
+	backwardTree: Schema.optional(BackwardTree)
 })
 
 export const TrueFalseClusterQuestion = Schema.Struct({
@@ -38,7 +41,9 @@ export const TrueFalseClusterQuestion = Schema.Struct({
 		Schema.Struct({ textMarkdown: Schema.NonEmptyString, isTrue: Schema.Boolean }),
 		Schema.Struct({ textMarkdown: Schema.NonEmptyString, isTrue: Schema.Boolean })
 	]),
-	explanationMarkdown: Schema.NonEmptyString
+	explanationMarkdown: Schema.NonEmptyString,
+	conceptId: Schema.optional(ConceptId),
+	backwardTree: Schema.optional(BackwardTree)
 })
 
 export const ShortResponseQuestion = Schema.Struct({
@@ -47,7 +52,9 @@ export const ShortResponseQuestion = Schema.Struct({
 	promptMarkdown: Schema.NonEmptyString,
 	expectedNumericAnswer: Schema.Number,
 	tolerance: Schema.Number,
-	explanationMarkdown: Schema.NonEmptyString
+	explanationMarkdown: Schema.NonEmptyString,
+	conceptId: Schema.optional(ConceptId),
+	backwardTree: Schema.optional(BackwardTree)
 })
 
 export const ExamQuestion = Schema.Union([

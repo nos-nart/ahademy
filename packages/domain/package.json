@@ -35,6 +35,10 @@
 		"./rpc/admin-rpcs": {
 			"types": "./src/rpc/admin-rpcs.ts",
 			"import": "./src/rpc/admin-rpcs.ts"
+		},
+		"./exam-scoring": {
+			"types": "./src/exam-scoring.ts",
+			"import": "./src/exam-scoring.ts"
 		}
 	},
 	"scripts": {
