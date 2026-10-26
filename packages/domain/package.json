@@ -28,6 +28,10 @@
 			"types": "./src/machines/backward-stepper.ts",
 			"import": "./src/machines/backward-stepper.ts"
 		},
+		"./machines/exam-simulator": {
+			"types": "./src/machines/exam-simulator.ts",
+			"import": "./src/machines/exam-simulator.ts"
+		},
 		"./rpc/curriculum-rpcs": {
 			"types": "./src/rpc/curriculum-rpcs.ts",
 			"import": "./src/rpc/curriculum-rpcs.ts"
