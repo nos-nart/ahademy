@@ -14,7 +14,8 @@ import {
 	CardContent,
 	CardDescription,
 	CardHeader,
-	CardTitle
+	CardTitle,
+	StemMarkdownRenderer
 } from "@ahademy/ui"
 import {
 	createMachineContext,
@@ -185,7 +186,9 @@ export function ConceptReader({
 						</CardDescription>
 					</CardHeader>
 					<CardContent>
-						<p>{pack.realWorldHook.explanationMarkdown}</p>
+						<StemMarkdownRenderer
+							markdown={pack.realWorldHook.explanationMarkdown}
+						/>
 					</CardContent>
 				</Card>
 			</section>
@@ -197,7 +200,7 @@ export function ConceptReader({
 						<CardDescription>{pack.analogyBlock.title}</CardDescription>
 					</CardHeader>
 					<CardContent>
-						<p>{pack.analogyBlock.bodyMarkdown}</p>
+						<StemMarkdownRenderer markdown={pack.analogyBlock.bodyMarkdown} />
 					</CardContent>
 				</Card>
 			</section>
