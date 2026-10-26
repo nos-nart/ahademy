@@ -55,6 +55,10 @@
 		"./exam-scoring": {
 			"types": "./src/exam-scoring.ts",
 			"import": "./src/exam-scoring.ts"
+		},
+		"./ai/byok-tutor": {
+			"types": "./src/ai/byok-tutor.ts",
+			"import": "./src/ai/byok-tutor.ts"
 		}
 	},
 	"scripts": {

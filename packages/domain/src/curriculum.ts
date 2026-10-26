@@ -49,7 +49,7 @@ export const FormulaOrRuleNode = Schema.Struct({
 	formulaLatex: Schema.String,
 	explanation: Schema.String,
 	requiredNodeIds: Schema.Array(BackwardNodeId),
-	distractorHint: Schema.UndefinedOr(Schema.String)
+	distractorHint: Schema.optional(Schema.String)
 })
 export type FormulaOrRuleNode = typeof FormulaOrRuleNode.Type
 
@@ -57,7 +57,8 @@ export const GivenFactNode = Schema.Struct({
 	_tag: Schema.Literal("GivenFactNode"),
 	nodeId: BackwardNodeId,
 	factLabel: Schema.String,
-	valueText: Schema.String
+	valueText: Schema.optional(Schema.String),
+	valueOrExpression: Schema.optional(Schema.String)
 })
 export type GivenFactNode = typeof GivenFactNode.Type
 
