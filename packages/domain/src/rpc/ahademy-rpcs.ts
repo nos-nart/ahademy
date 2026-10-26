@@ -1,0 +1,13 @@
+import { AdminRpcs } from "./admin-rpcs"
+import { CommunityRpcs } from "./community-rpcs"
+import { CurriculumRpcs } from "./curriculum-rpcs"
+import { ExamRpcs } from "./exam-rpcs"
+import { ProgressRpcs } from "./progress-rpcs"
+
+export const AhademyRpcs = CurriculumRpcs.merge(
+	ExamRpcs,
+	ProgressRpcs,
+	CommunityRpcs,
+	AdminRpcs
+)
+export type AhademyRpcs = typeof AhademyRpcs
