@@ -10,6 +10,7 @@
 		"test": "pnpm --recursive run test"
 	},
 	"devDependencies": {
+		"@ahademy/config": "workspace:*",
 		"@effect/tsgo": "catalog:",
 		"@effect/vitest": "catalog:",
 		"@typeonce/oxlint-plugin-effect-machine": "catalog:",

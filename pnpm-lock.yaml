@@ -89,6 +89,9 @@ importers:
 
   .:
     devDependencies:
+      '@ahademy/config':
+        specifier: workspace:*
+        version: link:packages/config
       '@effect/tsgo':
         specifier: 'catalog:'
         version: 0.16.3
