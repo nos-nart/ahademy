@@ -56,6 +56,14 @@
 			"types": "./src/exam-scoring.ts",
 			"import": "./src/exam-scoring.ts"
 		},
+		"./docx-exam-parser": {
+			"types": "./src/docx-exam-parser.ts",
+			"import": "./src/docx-exam-parser.ts"
+		},
+		"./pdf-exam-parser": {
+			"types": "./src/pdf-exam-parser.ts",
+			"import": "./src/pdf-exam-parser.ts"
+		},
 		"./ai/byok-tutor": {
 			"types": "./src/ai/byok-tutor.ts",
 			"import": "./src/ai/byok-tutor.ts"

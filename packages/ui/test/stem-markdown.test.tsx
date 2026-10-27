@@ -79,4 +79,38 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(html).toContain('data-math-inline="S.ABCD"')
 		expect(cache.size()).toBeGreaterThan(0)
 	})
+
+	it("renders Markdown images as <img> tags instead of raw base64 strings and formats LaTeX symbols, nuclides, and fractions", () => {
+		const markdown = [
+			"Đồ thị từ thông $\\Phi$ của hạt nhân ${}_{26}^{56}\\mathrm{Fe}$ với $U_1 = \\dfrac{U_{0}}{\\sqrt{2}}$:",
+			"",
+			"![Hình minh họa (image9.png)](data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==)"
+		].join("\n")
+
+		const html = renderToStaticMarkup(
+			<StemMarkdownRenderer markdown={markdown} />
+		)
+
+		expect(html).toContain('<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=="')
+		expect(html).toContain('alt="Hình minh họa (image9.png)"')
+		expect(html).not.toContain("![Hình minh họa")
+		expect(html).toContain("Φ")
+		expect(html).toContain('class="font-sans font-bold not-italic text-foreground"')
+		expect(html).toContain(
+			'<span class="mx-[0.05em] inline-flex flex-col items-end justify-center align-middle text-[0.72em] leading-[1.05] not-italic"><span><span class="not-italic">56</span></span><span><span class="not-italic">26</span></span></span><span class="not-italic font-bold">Fe</span>'
+		)
+	})
+
+	it("renders \\overrightarrow{...} and \\widehat{...} with inline SVG overlays instead of missing-glyph combining characters", () => {
+		const html = renderToStaticMarkup(
+			<StemMarkdownRenderer markdown="Phát biểu $\\overrightarrow{AC} + \\overrightarrow{C'B'} = \\overrightarrow{C'C}$ với góc $\\widehat{BAD} = 120^\\circ$ trên tập $S = \\{\\pi + k2\\pi \\mid k \\in \\mathbb{Z}\\}$." />
+		)
+
+		expect(html).toContain('data-math-vec="AC"')
+		expect(html).toContain('data-math-vec="C&#x27;B&#x27;"')
+		expect(html).toContain('data-math-hat="BAD"')
+		expect(html).not.toContain("\u20D7")
+		expect(html).toContain("ℤ")
+		expect(html).toContain("∈")
+	})
 })

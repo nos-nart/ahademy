@@ -19,7 +19,7 @@ describe("CurriculumStore service and RPC backing store", () => {
 			expect(chemistryList[0]?.conceptId).toBe(ConceptId.makeUnsafe("chem-10-mol-mass"))
 
 			const pack = yield* store.getConceptPack(ConceptId.makeUnsafe("chem-10-mol-mass"))
-			expect(pack.analogyBlock.title).toContain("So mol")
+			expect(pack.analogyBlock.title).toContain("Số mol")
 
 			const missingExit = yield* Effect.exit(
 				store.getConceptPack(ConceptId.makeUnsafe("unknown-id"))

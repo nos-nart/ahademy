@@ -8,6 +8,14 @@
 @custom-variant not-disabled (&:not(:disabled));
 
 @layer base {
+	*,
+	::after,
+	::before,
+	::backdrop,
+	::file-selector-button {
+		border-color: var(--color-border);
+	}
+
 	body {
 		background-color: var(--color-background);
 		color: var(--color-foreground);
@@ -27,10 +35,59 @@
 		cursor: pointer;
 	}
 
+	[data-slot="button"]:not(:disabled) {
+		transition:
+			transform 160ms var(--ease-out),
+			background-color 150ms var(--ease-out),
+			border-color 150ms var(--ease-out),
+			color 150ms var(--ease-out),
+			box-shadow 150ms var(--ease-out);
+	}
+
+	[data-slot="button"]:not(:disabled):active {
+		transform: scale(0.97);
+	}
+
+	@keyframes ahademy-route-fade-out {
+		from {
+			opacity: 1;
+		}
+		to {
+			opacity: 0;
+		}
+	}
+
+	@keyframes ahademy-route-fade-in {
+		from {
+			opacity: 0;
+			transform: translateY(4px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+
+	[data-slot="route-transition-stage"],
+	[data-slot="admin-content"] {
+		animation: 180ms var(--ease-out) both ahademy-route-fade-in;
+	}
+
+	::view-transition-old(root) {
+		animation: 120ms var(--ease-out) both ahademy-route-fade-out;
+	}
+
+	::view-transition-new(root) {
+		animation: 180ms var(--ease-out) both ahademy-route-fade-in;
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		*,
 		::before,
-		::after {
+		::after,
+		::view-transition-group(*),
+		::view-transition-old(*),
+		::view-transition-new(*) {
 			animation-duration: 0.01ms !important;
 			animation-iteration-count: 1 !important;
 			transition-duration: 0.01ms !important;
@@ -48,9 +105,10 @@
 	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 	--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-	--color-background: oklch(1 0 0);
-	--color-foreground: oklch(0.205 0 0);
-	--color-border: oklch(0.9 0 0);
+	--color-background: oklch(0.985 0.002 247.839);
+	--color-foreground: oklch(0.205 0.015 255);
+	--color-border: oklch(0.895 0.006 247.839);
+	--color-grid-line: oklch(0.915 0.005 247.839);
 
 	--color-card: oklch(1 0 0);
 	--color-card-foreground: oklch(0.205 0 0);
@@ -92,7 +150,8 @@
 .dark {
 	--color-background: oklch(0.145 0 0);
 	--color-foreground: oklch(0.985 0 0);
-	--color-border: oklch(0.4 0 0);
+	--color-border: oklch(0.32 0.006 247.839);
+	--color-grid-line: oklch(0.23 0.005 247.839);
 
 	--color-card: oklch(0.145 0 0);
 	--color-card-foreground: oklch(0.985 0 0);
@@ -154,4 +213,15 @@
 
 @utility gradient-hover-destructive {
 	background-image: linear-gradient(to right, rgb(255 255 255 / 0.5), transparent);
+}
+
+@utility bg-grid-pattern {
+	background-color: var(--color-background);
+	background-image:
+		linear-gradient(var(--color-grid-line) 1px, transparent 1px),
+		linear-gradient(90deg, var(--color-grid-line) 1px, transparent 1px),
+		linear-gradient(var(--color-grid-line) 0.5px, transparent 0.5px),
+		linear-gradient(90deg, var(--color-grid-line) 0.5px, var(--color-background) 0.5px);
+	background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;
+	background-position: -1px -1px, -1px -1px, -0.5px -0.5px, -0.5px -0.5px;
 }

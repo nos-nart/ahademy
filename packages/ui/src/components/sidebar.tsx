@@ -221,7 +221,7 @@ export const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
 					<div
 						data-sidebar="sidebar"
 						className={cn(
-							"flex h-full w-full flex-col bg-card text-card-foreground",
+							"flex h-full w-full flex-col overflow-hidden bg-card text-card-foreground",
 							variant === "floating" && "rounded-lg border-2 border-border elevate",
 							variant === "inset" && "rounded-lg border-2 border-border",
 						)}
@@ -279,7 +279,10 @@ export const SidebarHeader = React.forwardRef<HTMLDivElement, React.ComponentPro
 			<div
 				ref={ref}
 				data-sidebar="header"
-				className={cn("flex flex-col gap-2 p-3 border-b border-border", className)}
+				className={cn(
+					"flex h-14 shrink-0 flex-col justify-center gap-2 border-b border-border px-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-2",
+					className,
+				)}
 				{...props}
 			/>
 		);
@@ -293,7 +296,10 @@ export const SidebarFooter = React.forwardRef<HTMLDivElement, React.ComponentPro
 			<div
 				ref={ref}
 				data-sidebar="footer"
-				className={cn("flex flex-col gap-2 p-3 border-t border-border mt-auto", className)}
+				className={cn(
+					"mt-auto flex flex-col gap-2 border-t border-border p-3 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:p-2",
+					className,
+				)}
 				{...props}
 			/>
 		);
@@ -308,7 +314,7 @@ export const SidebarContent = React.forwardRef<HTMLDivElement, React.ComponentPr
 				ref={ref}
 				data-sidebar="content"
 				className={cn(
-					"flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2 group-data-[collapsible=icon]:overflow-hidden",
+					"flex min-h-0 flex-1 flex-col gap-2 overflow-auto py-2 px-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:overflow-hidden",
 					className,
 				)}
 				{...props}
@@ -324,7 +330,10 @@ export const SidebarGroup = React.forwardRef<HTMLDivElement, React.ComponentProp
 			<div
 				ref={ref}
 				data-sidebar="group"
-				className={cn("relative flex w-full min-w-0 flex-col p-2", className)}
+				className={cn(
+					"relative flex w-full min-w-0 flex-col py-1 px-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0",
+					className,
+				)}
 				{...props}
 			/>
 		);
@@ -341,8 +350,8 @@ export const SidebarGroupLabel = React.forwardRef<
 			ref={ref}
 			data-sidebar="group-label"
 			className={cn(
-				"duration-200 flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider outline-none transition-[margin,opacity] ease-linear",
-				"group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
+				"duration-200 flex h-8 shrink-0 items-center truncate px-4 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider outline-none transition-[margin,opacity] ease-linear",
+				"group-data-[collapsible=icon]:hidden",
 				className,
 			)}
 			{...props}
@@ -368,7 +377,10 @@ export const SidebarMenu = React.forwardRef<HTMLUListElement, React.ComponentPro
 		<ul
 			ref={ref}
 			data-sidebar="menu"
-			className={cn("flex w-full min-w-0 flex-col gap-1 list-none p-0 m-0", className)}
+			className={cn(
+				"m-0 flex w-full min-w-0 list-none flex-col gap-0.5 p-0 group-data-[collapsible=icon]:items-center",
+				className,
+			)}
 			{...props}
 		/>
 	),
@@ -380,7 +392,7 @@ export const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentPr
 		<li
 			ref={ref}
 			data-sidebar="menu-item"
-			className={cn("group/menu-item relative list-none", className)}
+			className={cn("group/menu-item relative w-full list-none", className)}
 			{...props}
 		/>
 	),
@@ -405,13 +417,13 @@ export const SidebarMenuButton = React.forwardRef<HTMLButtonElement, SidebarMenu
 				data-size={size}
 				data-active={isActive}
 				className={cn(
-					"peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded px-2.5 py-1.5 text-left text-sm font-medium outline-none transition-colors",
-					"hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring",
+					"peer/menu-button flex w-full items-center gap-2.5 overflow-hidden rounded-none px-4 py-2.5 text-left text-sm font-medium text-muted-foreground outline-none transition-colors [&>svg]:size-4 [&>svg]:shrink-0 [&>span]:truncate",
+					"hover:bg-accent/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 					"disabled:pointer-events-none disabled:opacity-50",
-					"data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-semibold data-[active=true]:border-l-2 data-[active=true]:border-primary",
-					size === "sm" && "text-xs py-1 px-2",
-					size === "lg" && "text-base py-2 px-3",
-					"group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2",
+					"data-[active=true]:bg-primary/12 data-[active=true]:text-primary data-[active=true]:font-semibold data-[active=true]:border-r-2 data-[active=true]:border-primary",
+					size === "sm" && "text-xs py-1.5 px-3",
+					size === "lg" && "text-base py-3 px-4",
+					"group-data-[collapsible=icon]:h-10 group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:[&>span]:hidden",
 					className,
 				)}
 				{...props}
@@ -479,7 +491,7 @@ export const SidebarInset = React.forwardRef<HTMLDivElement, React.ComponentProp
 			<main
 				ref={ref}
 				className={cn(
-					"relative flex min-h-svh flex-1 flex-col bg-background",
+					"relative flex min-h-svh min-w-0 flex-1 flex-col overflow-x-hidden bg-background",
 					"peer-data-[variant=inset]:min-h-[calc(100svh-theme(spacing.4))] md:peer-data-[variant=inset]:m-2 md:peer-data-[state=collapsed]:peer-data-[variant=inset]:ml-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-lg md:peer-data-[variant=inset]:border-2 md:peer-data-[variant=inset]:border-border",
 					className,
 				)}

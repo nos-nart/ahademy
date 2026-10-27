@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
-import { makeAhademyWorkerHandler } from "../src/worker"
+import workerDefault, { makeAhademyWorkerHandler } from "../src/worker"
 
 describe("Cloudflare Worker HTTP entrypoint", () => {
 	it.effect("responds to GET /health with service status", () =>
@@ -58,6 +58,15 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 			const text = yield* Effect.promise(() => response.text())
 			expect(text).toContain("chem-10-mol-mass")
 			yield* Effect.promise(() => worker.dispose())
+		})
+	)
+
+	it.effect("runs default worker fetch through paraglideMiddleware", () =>
+		Effect.gen(function*() {
+			const response = yield* Effect.promise(() =>
+				workerDefault.fetch(new Request("http://localhost:3000/health"))
+			)
+			expect(response.status).toBe(200)
 		})
 	)
 })

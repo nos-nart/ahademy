@@ -6,7 +6,8 @@ import {
 	formatCopyableStudentPrompt,
 	generateByokHomeworkBreakdown,
 	makeGeminiByokLanguageModelLayer,
-	STUDENT_TUTOR_BASE_SYSTEM_PROMPT
+	STUDENT_TUTOR_BASE_SYSTEM_PROMPT,
+	type TutorCoachingStyle
 } from "@ahademy/domain"
 import {
 	Badge,
@@ -21,8 +22,9 @@ import {
 	Textarea
 } from "@ahademy/ui"
 import { Effect } from "effect"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
+import { useI18n } from "./i18n"
 
 export const BYOK_GEMINI_KEY_STORAGE_KEY = "ahademy.byok.geminiApiKey"
 
@@ -30,6 +32,8 @@ export interface ByokHomeworkSolverDrawerProps {
 	readonly conceptId?: ConceptId | undefined
 	readonly conceptPack?: ConceptPack | undefined
 	readonly examQuestion?: ExamQuestion | undefined
+	readonly referenceSolutionMarkdown?: string | undefined
+	readonly coachingStyle?: TutorCoachingStyle | undefined
 	readonly initialQuestion?: string | undefined
 	readonly initialBreakdown?: ByokHomeworkBreakdown | undefined
 	readonly onShareWithCommunity?:
@@ -44,10 +48,13 @@ export function ByokHomeworkSolverDrawer({
 	conceptId,
 	conceptPack,
 	examQuestion,
+	referenceSolutionMarkdown,
+	coachingStyle,
 	initialQuestion = "",
 	initialBreakdown,
 	onShareWithCommunity
 }: ByokHomeworkSolverDrawerProps) {
+	const { t } = useI18n()
 	const [apiKey, setApiKey] = useState<string>(() => {
 		if (
 			typeof window !== "undefined" &&
@@ -71,14 +78,24 @@ export function ByokHomeworkSolverDrawer({
 	const [showBasePromptPreview, setShowBasePromptPreview] =
 		useState<boolean>(false)
 
+	useEffect(() => {
+		if (initialQuestion.trim().length > 0) {
+			setStudentQuestion(initialQuestion)
+		}
+	}, [initialQuestion])
+
 	const copyablePrompt = formatCopyableStudentPrompt({
 		studentQuestion:
 			studentQuestion.trim().length > 0
 				? studentQuestion
-				: "Dan de bai tap cua ban vao day...",
+				: t.byok.defaultPromptPlaceholder,
 		...(conceptId !== undefined ? { conceptId } : {}),
 		...(conceptPack !== undefined ? { conceptPack } : {}),
-		...(examQuestion !== undefined ? { examQuestion } : {})
+		...(examQuestion !== undefined ? { examQuestion } : {}),
+		...(referenceSolutionMarkdown !== undefined
+			? { referenceSolutionMarkdown }
+			: {}),
+		...(coachingStyle !== undefined ? { coachingStyle } : {})
 	})
 
 	const handleSaveApiKey = (nextKey: string) => {
@@ -104,13 +121,11 @@ export function ByokHomeworkSolverDrawer({
 
 	const handleGenerateBreakdown = async () => {
 		if (apiKey.trim().length === 0) {
-			setErrorMessage(
-				"Vui long nhap Google AI Studio Gemini API Key (luu cuc bo tren trinh duyet cua ban)."
-			)
+			setErrorMessage(t.byok.missingKeyError)
 			return
 		}
 		if (studentQuestion.trim().length === 0) {
-			setErrorMessage("Vui long nhap de bai hoac cau hoi can giai thich.")
+			setErrorMessage(t.byok.missingQuestionError)
 			return
 		}
 
@@ -126,7 +141,11 @@ export function ByokHomeworkSolverDrawer({
 					studentQuestion: studentQuestion.trim(),
 					...(conceptId !== undefined ? { conceptId } : {}),
 					...(conceptPack !== undefined ? { conceptPack } : {}),
-					...(examQuestion !== undefined ? { examQuestion } : {})
+					...(examQuestion !== undefined ? { examQuestion } : {}),
+					...(referenceSolutionMarkdown !== undefined
+						? { referenceSolutionMarkdown }
+						: {}),
+					...(coachingStyle !== undefined ? { coachingStyle } : {})
 				}).pipe(Effect.provide(layer))
 			)
 			setBreakdown(result)
@@ -138,27 +157,25 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	return (
-		<aside
-			aria-label="Gia su AI Suy luan nguoc (BYOK)"
-			className="space-y-4"
-		>
+		<aside aria-label={t.byok.asideAria} className="space-y-4">
 			<Card>
 				<CardHeader>
-					<div className="flex items-center justify-between gap-2">
-						<CardTitle>Gia su AI Suy luan nguoc (BYOK)</CardTitle>
-						<Badge variant="secondary">Prompt mau da tich hop san</Badge>
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<CardTitle>{t.byok.title}</CardTitle>
+						<div className="flex flex-wrap items-center gap-1.5">
+							{examQuestion !== undefined ? (
+								<Badge variant="outline" data-slot="byok-grounded-question-badge">
+									Câu {examQuestion.questionId} • Đã nạp lời giải chuẩn
+								</Badge>
+							) : null}
+							<Badge variant="secondary">{t.byok.badge}</Badge>
+						</div>
 					</div>
-					<CardDescription>
-						Ban chi can nhap de bai. He thong tu dong dinh kem khung suy luan
-						nguoc 4 buoc va ngu canh bai hoc hien tai.
-					</CardDescription>
+					<CardDescription>{t.byok.description}</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
 					<div className="space-y-1.5">
-						<label className="text-xs font-medium">
-							Google AI Studio Gemini API Key (chi luu trong localStorage trinh
-							duyet)
-						</label>
+						<label className="text-xs font-medium">{t.byok.apiKeyLabel}</label>
 						<Input
 							type="password"
 							aria-label="Google AI Studio Gemini API Key"
@@ -170,11 +187,11 @@ export function ByokHomeworkSolverDrawer({
 
 					<div className="space-y-1.5">
 						<label className="text-xs font-medium">
-							Cau hoi hoac bai tap cua ban
+							{t.byok.questionLabel}
 						</label>
 						<Textarea
-							aria-label="Cau hoi hoac bai tap cua ban"
-							placeholder="Nhap de bai Toan, Ly, Hoa hoac cho ban dang thac mac..."
+							aria-label={t.byok.questionLabel}
+							placeholder={t.byok.questionPlaceholder}
 							value={studentQuestion}
 							onChange={(e) => setStudentQuestion(e.currentTarget.value)}
 						/>
@@ -186,9 +203,7 @@ export function ByokHomeworkSolverDrawer({
 							disabled={isGenerating}
 							onClick={() => void handleGenerateBreakdown()}
 						>
-							{isGenerating
-								? "Dang phan tich suy luan nguoc..."
-								: "Phan tich suy luan nguoc voi AI"}
+							{isGenerating ? t.byok.generatingButton : t.byok.generateButton}
 						</Button>
 						<Button
 							type="button"
@@ -197,16 +212,14 @@ export function ByokHomeworkSolverDrawer({
 							onClick={() => setShowBasePromptPreview((prev) => !prev)}
 						>
 							{showBasePromptPreview
-								? "An prompt goc"
-								: "Xem / Copy prompt mau"}
+								? t.byok.hidePromptButton
+								: t.byok.showPromptButton}
 						</Button>
 					</div>
 
 					{showBasePromptPreview ? (
-						<div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-xs">
-							<p className="font-semibold">
-								Prompt he thong (`effect/ai` Prompt):
-							</p>
+						<div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3 text-xs">
+							<p className="font-semibold">{t.byok.systemPromptHeading}</p>
 							<pre className="whitespace-pre-wrap font-mono">
 								{copyablePrompt || STUDENT_TUTOR_BASE_SYSTEM_PROMPT}
 							</pre>
@@ -242,14 +255,14 @@ export function ByokHomeworkSolverDrawer({
 									})
 								}
 							>
-								Chia se voi cong dong
+								{t.byok.shareWithCommunityButton}
 							</Button>
 						</CardHeader>
 						<CardContent className="space-y-3">
 							<StemMarkdownRenderer
 								markdown={breakdown.realWorldHook.explanationMarkdown}
 							/>
-							<div className="rounded-lg border p-3">
+							<div className="rounded-lg border border-border p-3">
 								<p className="text-sm font-semibold">
 									{breakdown.analogyBlock.title}
 								</p>
@@ -263,7 +276,7 @@ export function ByokHomeworkSolverDrawer({
 					<BackwardStepperDrill
 						resetKey={`byok:${breakdown.title}:${breakdown.backwardTree.goalNodeId}`}
 						tree={breakdown.backwardTree}
-						title="3. Thuc hanh suy luan nguoc cho bai tap nay"
+						title={t.byok.practiceStepperTitle}
 						forwardExecution={breakdown.forwardExecution}
 					/>
 				</div>

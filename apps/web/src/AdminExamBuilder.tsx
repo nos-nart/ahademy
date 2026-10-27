@@ -1,221 +1,1544 @@
 import {
-	makeMath3DPreset,
+	computeDeterministicExamId,
+	type DocxParsedExamResult,
+	type ExamQuestion,
+	formatSubjectPaperHeader,
+	matchExamQuestion,
 	type MockExam,
-	type QuestionId
+	parseDocxMockExam,
+	parsePdfExamArchive,
+	resizeExamQuestionSections,
+	type Subject,
+	SUBJECT_VI_LABELS
 } from "@ahademy/domain"
 import {
 	Badge,
 	Button,
+	ButtonGroup,
 	Card,
 	CardContent,
+	CardDescription,
 	CardHeader,
 	CardTitle,
-	StemMarkdownRenderer,
-	Textarea
+	Dialog,
+	Empty,
+	FileUpload,
+	FileUploadDropzone,
+	FileUploadErrors,
+	FileUploadList,
+	type FileWithPreview,
+	Input,
+	Select,
+	Skeleton,
+	StemMarkdownRenderer
 } from "@ahademy/ui"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
+import { useI18n } from "./i18n"
+import {
+	deletePublishedExamFromCatalog,
+	loadPublishedExamCatalogFromStorage,
+	loadPublishedExamFromStorage,
+	PUBLISHED_EXAM_CATALOG_STORAGE_KEY,
+	PUBLISHED_EXAM_STORAGE_KEY,
+	savePublishedExamToStorage,
+	type StoredExamCatalogEntry
+} from "./state/ahademy-atoms"
 
-export function AdminExamBuilder({
-	exam,
-	initialActiveQuestionId,
-	onSaveQuestionMarkdown
-}: {
-	readonly exam: MockExam
-	readonly initialActiveQuestionId?: QuestionId | undefined
-	readonly onSaveQuestionMarkdown?:
-		| ((questionId: QuestionId, promptMarkdown: string) => void)
-		| undefined
-}) {
-	const [activeQuestionId, setActiveQuestionId] = useState<QuestionId | undefined>(
-		initialActiveQuestionId ?? exam.questions[0]?.questionId
-	)
-	const [draftPrompts, setDraftPrompts] = useState<Record<string, string>>({})
-	const activeTextareaRef = useRef<HTMLTextAreaElement | null>(null)
-	const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+export {
+	deletePublishedExamFromCatalog,
+	loadPublishedExamCatalogFromStorage,
+	loadPublishedExamFromStorage,
+	PUBLISHED_EXAM_CATALOG_STORAGE_KEY,
+	PUBLISHED_EXAM_STORAGE_KEY,
+	savePublishedExamToStorage,
+	type StoredExamCatalogEntry
+}
 
-	useEffect(() => {
-		return () => {
-			if (debounceTimerRef.current !== null) {
-				clearTimeout(debounceTimerRef.current)
+const OPTION_LETTERS = ["A", "B", "C", "D"] as const
+const STATEMENT_KEYS = ["a", "b", "c", "d"] as const
+const ALL_SUBJECTS: ReadonlyArray<Subject> = [
+	"math",
+	"physics",
+	"chemistry",
+	"biology",
+	"informatics",
+	"technology",
+	"natural_science"
+]
+
+function estimateBase64Bytes(dataUrl: string): number {
+	const commaIdx = dataUrl.indexOf(",")
+	const base64Part = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl
+	return Math.floor((base64Part.length * 3) / 4)
+}
+
+async function compressDataUrlToWebp(
+	dataUrl: string,
+	maxDimension = 1200,
+	quality = 0.78
+): Promise<string> {
+	if (
+		typeof document === "undefined" ||
+		typeof Image === "undefined" ||
+		!dataUrl.startsWith("data:image/")
+	) {
+		return dataUrl
+	}
+
+	return new Promise((resolve) => {
+		const img = new Image()
+		img.onload = () => {
+			try {
+				const width = img.naturalWidth || img.width
+				const height = img.naturalHeight || img.height
+				if (width <= 0 || height <= 0) {
+					resolve(dataUrl)
+					return
+				}
+				const scale = Math.min(1, maxDimension / Math.max(width, height))
+				const targetW = Math.max(1, Math.round(width * scale))
+				const targetH = Math.max(1, Math.round(height * scale))
+				const canvas = document.createElement("canvas")
+				canvas.width = targetW
+				canvas.height = targetH
+				const ctx = canvas.getContext("2d")
+				if (ctx === null) {
+					resolve(dataUrl)
+					return
+				}
+				ctx.fillStyle = "#ffffff"
+				ctx.fillRect(0, 0, targetW, targetH)
+				ctx.drawImage(img, 0, 0, targetW, targetH)
+				const webpUrl = canvas.toDataURL("image/webp", quality)
+				if (
+					webpUrl.startsWith("data:image/webp") &&
+					webpUrl.length < dataUrl.length
+				) {
+					resolve(webpUrl)
+				} else {
+					resolve(dataUrl)
+				}
+			} catch {
+				resolve(dataUrl)
 			}
 		}
-	}, [])
+		img.onerror = () => resolve(dataUrl)
+		img.src = dataUrl
+	})
+}
 
-	const appendStemFenceToActive = (
-		questionId: QuestionId,
-		currentMarkdown: string,
-		language: string,
-		payload: unknown
+export interface CompressedDocxImportResult {
+	readonly parsed: DocxParsedExamResult
+	readonly originalImageBytes: number
+	readonly compressedImageBytes: number
+}
+
+async function cropDataUrlRegionToWebp(
+	pageDataUrl: string,
+	normX: number,
+	normY: number,
+	normW: number,
+	normH: number,
+	maxDimension = 960,
+	quality = 0.82
+): Promise<string> {
+	if (
+		typeof document === "undefined" ||
+		typeof Image === "undefined" ||
+		!pageDataUrl.startsWith("data:image/")
+	) {
+		const svgW = Math.max(1, Math.round(normW * 1000))
+		const svgH = Math.max(1, Math.round(normH * 1414))
+		const svgX = Math.round(normX * 1000)
+		const svgY = Math.round(normY * 1414)
+		const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${String(svgX)} ${String(svgY)} ${String(svgW)} ${String(svgH)}"><image href="${pageDataUrl}" width="1000" height="1414"/></svg>`
+		const encoded =
+			typeof Buffer !== "undefined"
+				? Buffer.from(svg, "utf8").toString("base64")
+				: btoa(svg)
+		return `data:image/svg+xml;base64,${encoded}`
+	}
+
+	return new Promise((resolve) => {
+		const img = new Image()
+		img.onload = () => {
+			try {
+				const fullW = img.naturalWidth || img.width
+				const fullH = img.naturalHeight || img.height
+				if (fullW <= 0 || fullH <= 0) {
+					resolve(pageDataUrl)
+					return
+				}
+				const sx = Math.max(0, Math.round(normX * fullW))
+				const sy = Math.max(0, Math.round(normY * fullH))
+				const sw = Math.max(1, Math.min(fullW - sx, Math.round(normW * fullW)))
+				const sh = Math.max(1, Math.min(fullH - sy, Math.round(normH * fullH)))
+				const scale = Math.min(1, maxDimension / Math.max(sw, sh))
+				const targetW = Math.max(1, Math.round(sw * scale))
+				const targetH = Math.max(1, Math.round(sh * scale))
+				const canvas = document.createElement("canvas")
+				canvas.width = targetW
+				canvas.height = targetH
+				const ctx = canvas.getContext("2d")
+				if (ctx === null) {
+					resolve(pageDataUrl)
+					return
+				}
+				ctx.fillStyle = "#ffffff"
+				ctx.fillRect(0, 0, targetW, targetH)
+				ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH)
+				const webpUrl = canvas.toDataURL("image/webp", quality)
+				resolve(
+					webpUrl.startsWith("data:image/webp")
+						? webpUrl
+						: canvas.toDataURL("image/jpeg", quality)
+				)
+			} catch {
+				resolve(pageDataUrl)
+			}
+		}
+		img.onerror = () => resolve(pageDataUrl)
+		img.src = pageDataUrl
+	})
+}
+
+export async function resolvePdfCropPlaceholdersInExam(
+	pdfExam: MockExam
+): Promise<{
+	readonly exam: MockExam
+	readonly croppedFigureCount: number
+	readonly compressedImageBytes: number
+}> {
+	const rawPages = pdfExam.pageImages ?? []
+	const compressedPages: Array<string> = []
+	let totalCompressedBytes = 0
+
+	for (const pageUrl of rawPages) {
+		const compressed = await compressDataUrlToWebp(pageUrl, 1300, 0.8)
+		compressedPages.push(compressed)
+		totalCompressedBytes += estimateBase64Bytes(compressed)
+	}
+
+	const cropRegex =
+		/\{\{PDF_CROP:(\d+):([0-9.]+):([0-9.]+):([0-9.]+):([0-9.]+)\}\}/g
+	let croppedFigureCount = 0
+
+	const resolveMarkdown = async (markdown: string): Promise<string> => {
+		const matches = Array.from(markdown.matchAll(cropRegex))
+		if (matches.length === 0) {
+			return markdown
+		}
+		let updated = markdown
+		for (const match of matches) {
+			const fullToken = match[0]
+			const pageIdx = Number(match[1])
+			const normX = Number(match[2])
+			const normY = Number(match[3])
+			const normW = Number(match[4])
+			const normH = Number(match[5])
+			const pageUrl = rawPages[pageIdx] ?? compressedPages[pageIdx]
+			if (pageUrl !== undefined) {
+				const croppedDataUrl = await cropDataUrlRegionToWebp(
+					pageUrl,
+					normX,
+					normY,
+					normW,
+					normH
+				)
+				croppedFigureCount += 1
+				totalCompressedBytes += estimateBase64Bytes(croppedDataUrl)
+				updated = updated
+					.split(fullToken)
+					.join(`![Hình minh họa câu hỏi](${croppedDataUrl})`)
+			} else {
+				updated = updated.split(fullToken).join("")
+			}
+		}
+		return updated
+	}
+
+	const resolvedQuestions: Array<ExamQuestion> = []
+	for (const q of pdfExam.questions) {
+		const nextPrompt = await resolveMarkdown(q.promptMarkdown)
+		resolvedQuestions.push(
+			matchExamQuestion<ExamQuestion>(q, {
+				MultipleChoiceQuestion: (mc) => ({
+					...mc,
+					promptMarkdown: nextPrompt
+				}),
+				TrueFalseClusterQuestion: (tf) => ({
+					...tf,
+					promptMarkdown: nextPrompt
+				}),
+				ShortResponseQuestion: (sr) => ({
+					...sr,
+					promptMarkdown: nextPrompt
+				})
+			})
+		)
+	}
+
+	return {
+		exam: {
+			...pdfExam,
+			questions: resolvedQuestions,
+			...(compressedPages.length > 0 ? { pageImages: compressedPages } : {})
+		},
+		croppedFigureCount,
+		compressedImageBytes: totalCompressedBytes
+	}
+}
+
+export async function compressDocxExamImages(
+	parsed: DocxParsedExamResult
+): Promise<CompressedDocxImportResult> {
+	let originalImageBytes = 0
+	let compressedImageBytes = 0
+	const replacementMap = new Map<string, string>()
+
+	for (const img of parsed.images) {
+		const origBytes = img.bytes.byteLength || estimateBase64Bytes(img.dataUrl)
+		originalImageBytes += origBytes
+		const compressedUrl = await compressDataUrlToWebp(img.dataUrl)
+		const compBytes = estimateBase64Bytes(compressedUrl)
+		compressedImageBytes += compBytes
+		if (compressedUrl !== img.dataUrl) {
+			replacementMap.set(img.dataUrl, compressedUrl)
+		}
+	}
+
+	if (replacementMap.size === 0) {
+		return {
+			parsed,
+			originalImageBytes,
+			compressedImageBytes
+		}
+	}
+
+	const replaceUrls = (markdown: string): string => {
+		let out = markdown
+		for (const [oldUrl, newUrl] of replacementMap.entries()) {
+			out = out.split(oldUrl).join(newUrl)
+		}
+		return out
+	}
+
+	const updatedQuestions: Array<ExamQuestion> = parsed.exam.questions.map(
+		(q) =>
+			matchExamQuestion<ExamQuestion>(q, {
+				MultipleChoiceQuestion: (mc) => ({
+					...mc,
+					promptMarkdown: replaceUrls(mc.promptMarkdown),
+					explanationMarkdown: replaceUrls(mc.explanationMarkdown)
+				}),
+				TrueFalseClusterQuestion: (tf) => ({
+					...tf,
+					promptMarkdown: replaceUrls(tf.promptMarkdown),
+					explanationMarkdown: replaceUrls(tf.explanationMarkdown)
+				}),
+				ShortResponseQuestion: (sr) => ({
+					...sr,
+					promptMarkdown: replaceUrls(sr.promptMarkdown),
+					explanationMarkdown: replaceUrls(sr.explanationMarkdown)
+				})
+			})
+	)
+
+	return {
+		parsed: {
+			...parsed,
+			exam: {
+				...parsed.exam,
+				questions: updatedQuestions
+			}
+		},
+		originalImageBytes,
+		compressedImageBytes
+	}
+}
+
+function getSectionHeading(question: ExamQuestion): string {
+	return matchExamQuestion(question, {
+		MultipleChoiceQuestion: () =>
+			"PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn",
+		TrueFalseClusterQuestion: () => "PHẦN II. Câu trắc nghiệm đúng sai",
+		ShortResponseQuestion: () => "PHẦN III. Câu trắc nghiệm trả lời ngắn"
+	})
+}
+
+export function AdminExamPaperSkeleton() {
+	return (
+		<div
+			data-slot="admin-exam-loading-skeleton"
+			className="space-y-4 rounded-lg border-2 border-border bg-card p-6 sm:p-10"
+		>
+			<div className="mx-auto flex max-w-md flex-col items-center gap-2 border-b border-border pb-4">
+				<Skeleton className="h-4 w-48" />
+				<Skeleton className="h-6 w-72" />
+				<Skeleton className="h-3 w-56" />
+			</div>
+			<div className="space-y-6 pt-2">
+				<Skeleton className="h-8 w-full" />
+				<div className="space-y-2">
+					<Skeleton className="h-5 w-3/4" />
+					<div className="grid gap-3 sm:grid-cols-2">
+						<Skeleton className="h-6 w-full" />
+						<Skeleton className="h-6 w-full" />
+						<Skeleton className="h-6 w-full" />
+						<Skeleton className="h-6 w-full" />
+					</div>
+				</div>
+				<div className="space-y-2">
+					<Skeleton className="h-5 w-2/3" />
+					<div className="grid gap-3 sm:grid-cols-2">
+						<Skeleton className="h-6 w-full" />
+						<Skeleton className="h-6 w-full" />
+						<Skeleton className="h-6 w-full" />
+						<Skeleton className="h-6 w-full" />
+					</div>
+				</div>
+			</div>
+		</div>
+	)
+}
+
+export function AdminExamBuilder({
+	exam = null,
+	catalogEntries,
+	isLoading = false,
+	isPublished: initialIsPublished = false,
+	defaultAnswerKeyDialogOpen = false,
+	onImportDocxExam,
+	onPublishExam,
+	onOpenPublicExam
+}: {
+	readonly exam?: MockExam | null | undefined
+	readonly catalogEntries?: ReadonlyArray<StoredExamCatalogEntry> | undefined
+	readonly isLoading?: boolean | undefined
+	readonly isPublished?: boolean | undefined
+	readonly defaultAnswerKeyDialogOpen?: boolean | undefined
+	readonly onImportDocxExam?: ((importedExam: MockExam) => void) | undefined
+	readonly onPublishExam?:
+		| ((publishedExam: MockExam, compressedImageBytes: number) => void)
+		| undefined
+	readonly onOpenPublicExam?: (() => void) | undefined
+}) {
+	const { t } = useI18n()
+	const [importedState, setImportedState] =
+		useState<CompressedDocxImportResult | null>(null)
+	const [editedExamOverride, setEditedExamOverride] = useState<MockExam | null>(
+		null
+	)
+	const [isImportingDocx, setIsImportingDocx] = useState(false)
+	const [isDropzoneExpanded, setIsDropzoneExpanded] = useState(true)
+	const [isAnswerKeyDialogOpen, setIsAnswerKeyDialogOpen] = useState(
+		defaultAnswerKeyDialogOpen
+	)
+	const [answerKeySavedMessage, setAnswerKeySavedMessage] = useState<
+		string | null
+	>(null)
+	const [isPublished, setIsPublished] = useState(initialIsPublished)
+	const [docxError, setDocxError] = useState<string | null>(null)
+	const [showPdfPagesPreview, setShowPdfPagesPreview] = useState(false)
+	const [uploadedFiles, setUploadedFiles] = useState<
+		ReadonlyArray<FileWithPreview>
+	>([])
+
+	const activeExam: MockExam | null =
+		editedExamOverride ?? importedState?.parsed.exam ?? exam ?? null
+	const knownCatalog = catalogEntries ?? loadPublishedExamCatalogFromStorage()
+	const duplicateCatalogEntry =
+		activeExam !== null
+			? knownCatalog.find((entry) => entry.exam.examId === activeExam.examId)
+			: undefined
+
+	const handleFilesSelected = (files: ReadonlyArray<FileWithPreview>) => {
+		setUploadedFiles(files)
+		const docxItem = files.find((item) =>
+			item.file.name.toLowerCase().endsWith(".docx")
+		)
+		const pdfItem = files.find((item) =>
+			item.file.name.toLowerCase().endsWith(".pdf")
+		)
+
+		if (docxItem !== undefined && docxItem.file instanceof File) {
+			setDocxError(null)
+			setAnswerKeySavedMessage(null)
+			setIsImportingDocx(true)
+			void docxItem.file
+				.arrayBuffer()
+				.then((buffer: ArrayBuffer) =>
+					parseDocxMockExam(new Uint8Array(buffer), {
+						stage: exam?.stage ?? "high_school",
+						gradeOrTrack: exam?.gradeOrTrack ?? "12"
+					})
+				)
+				.then((parsed: DocxParsedExamResult) => compressDocxExamImages(parsed))
+				.then((compressed: CompressedDocxImportResult) => {
+					setImportedState(compressed)
+					setEditedExamOverride(null)
+					setIsAnswerKeyDialogOpen(!compressed.parsed.hasCompleteAnswerKey)
+					setIsPublished(false)
+					setIsDropzoneExpanded(false)
+					setIsImportingDocx(false)
+					onImportDocxExam?.(compressed.parsed.exam)
+				})
+				.catch((err: unknown) => {
+					setIsImportingDocx(false)
+					setDocxError(
+						err instanceof Error
+							? err.message
+							: "Không thể đọc tệp .docx vừa tải lên."
+					)
+				})
+			return
+		}
+
+		if (pdfItem !== undefined && pdfItem.file instanceof File) {
+			setDocxError(null)
+			setAnswerKeySavedMessage(null)
+			setIsImportingDocx(true)
+			void pdfItem.file
+				.arrayBuffer()
+				.then((buffer: ArrayBuffer) =>
+					parsePdfExamArchive(new Uint8Array(buffer), {
+						stage: exam?.stage ?? "high_school",
+						gradeOrTrack: exam?.gradeOrTrack ?? "12"
+					})
+				)
+				.then((pdfExam: MockExam) => resolvePdfCropPlaceholdersInExam(pdfExam))
+				.then((resolved) => {
+					const hasCompleteKey = resolved.exam.hasOfficialAnswerKey !== false
+					const syntheticResult: CompressedDocxImportResult = {
+						parsed: {
+							exam: resolved.exam,
+							images: [],
+							equationCount: resolved.exam.questions.length * 3,
+							hasCompleteAnswerKey: hasCompleteKey
+						},
+						originalImageBytes: resolved.compressedImageBytes,
+						compressedImageBytes: resolved.compressedImageBytes
+					}
+					setImportedState(syntheticResult)
+					setEditedExamOverride(null)
+					setIsAnswerKeyDialogOpen(!hasCompleteKey)
+					setIsPublished(false)
+					setIsDropzoneExpanded(false)
+					setIsImportingDocx(false)
+					onImportDocxExam?.(resolved.exam)
+				})
+				.catch((err: unknown) => {
+					setIsImportingDocx(false)
+					setDocxError(
+						err instanceof Error
+							? err.message
+							: "Không thể đọc tệp .pdf vừa tải lên."
+					)
+				})
+		}
+	}
+
+	const handleToggleOfficialAnswerKeyMode = () => {
+		if (activeExam === null) {
+			return
+		}
+		const currentHasKey = activeExam.hasOfficialAnswerKey !== false
+		const nextExam: MockExam = {
+			...activeExam,
+			hasOfficialAnswerKey: !currentHasKey
+		}
+		setEditedExamOverride(nextExam)
+		setIsPublished(false)
+		onImportDocxExam?.(nextExam)
+	}
+
+	const handleResizeSectionCounts = (
+		part1Count: number,
+		part2Count: number,
+		part3Count: number
 	) => {
-		if (debounceTimerRef.current !== null) {
-			clearTimeout(debounceTimerRef.current)
-			debounceTimerRef.current = null
+		if (activeExam === null) {
+			return
 		}
-		const fenceBlock = `\n\`\`\`${language}\n${JSON.stringify(payload, null, 2)}\n\`\`\``
-		const currentDraft =
-			activeTextareaRef.current?.value ??
-			draftPrompts[questionId] ??
-			currentMarkdown
-		const updated = `${currentDraft}${fenceBlock}`
-		if (activeTextareaRef.current) {
-			activeTextareaRef.current.value = updated
+		const resized = resizeExamQuestionSections(activeExam, {
+			part1Count: Math.max(0, Math.min(50, part1Count)),
+			part2Count: Math.max(0, Math.min(20, part2Count)),
+			part3Count: Math.max(0, Math.min(20, part3Count))
+		})
+		setEditedExamOverride(resized)
+		setIsPublished(false)
+		onImportDocxExam?.(resized)
+	}
+
+	const handleTitleOrSubjectChange = (
+		nextTitle: string,
+		nextSubject: Subject
+	) => {
+		if (activeExam === null) {
+			return
 		}
-		setDraftPrompts((prev) => ({ ...prev, [questionId]: updated }))
-		onSaveQuestionMarkdown?.(questionId, updated)
+		const nextExamId = computeDeterministicExamId({
+			subject: nextSubject,
+			title: nextTitle,
+			questions: activeExam.questions
+		})
+		const nextExam: MockExam = {
+			...activeExam,
+			examId: nextExamId,
+			title: nextTitle,
+			subject: nextSubject
+		}
+		setEditedExamOverride(nextExam)
+		setIsPublished(false)
+		onImportDocxExam?.(nextExam)
+	}
+
+	const handleUpdateQuestionInExam = (
+		questionId: string,
+		updater: (question: ExamQuestion) => ExamQuestion
+	) => {
+		if (activeExam === null) {
+			return
+		}
+		const nextQuestions = activeExam.questions.map((q) =>
+			q.questionId === questionId ? updater(q) : q
+		)
+		const nextExam: MockExam = {
+			...activeExam,
+			hasOfficialAnswerKey: true,
+			questions: nextQuestions
+		}
+		setEditedExamOverride(nextExam)
+		setIsPublished(false)
+		onImportDocxExam?.(nextExam)
+	}
+
+	const handleSaveAnswerKeyDialog = () => {
+		if (activeExam === null) {
+			return
+		}
+		const updatedExam: MockExam = {
+			...activeExam,
+			hasOfficialAnswerKey: true
+		}
+		setEditedExamOverride(updatedExam)
+		setAnswerKeySavedMessage(
+			"Đã cập nhật bảng đáp án chuẩn để chấm điểm khi học sinh nộp bài."
+		)
+		setIsAnswerKeyDialogOpen(false)
+		setIsPublished(false)
+		onImportDocxExam?.(updatedExam)
+	}
+
+	const handlePublish = () => {
+		if (activeExam === null) {
+			return
+		}
+		const nextVersion =
+			duplicateCatalogEntry !== undefined
+				? duplicateCatalogEntry.exam.version + 1
+				: activeExam.version
+		const publishedExam: MockExam = {
+			...activeExam,
+			version: nextVersion
+		}
+		const imageBytes = importedState?.compressedImageBytes ?? 0
+		savePublishedExamToStorage(publishedExam, imageBytes)
+		setEditedExamOverride(publishedExam)
+		setIsPublished(true)
+		onPublishExam?.(publishedExam, imageBytes)
+		onImportDocxExam?.(publishedExam)
 	}
 
 	return (
-		<section aria-label="Trinh soan thao de thi Admin" className="space-y-4">
-			<header className="flex items-center justify-between">
-				<div>
-					<Badge variant="secondary">{exam.subject}</Badge>
-					<h1 className="text-xl font-semibold">{exam.title}</h1>
+		<section
+			aria-label={t.admin.sectionAria}
+			className="min-w-0 max-w-full w-full space-y-6"
+		>
+			<header className="flex flex-wrap items-center justify-between gap-3">
+				<div className="min-w-0 space-y-1">
+					<div className="flex flex-wrap items-center gap-2">
+						{activeExam !== null ? (
+							<>
+								<Badge variant="secondary">
+									{SUBJECT_VI_LABELS[activeExam.subject]}
+								</Badge>
+								<Badge variant="outline" data-slot="deterministic-exam-id">
+									ID: {activeExam.examId}
+								</Badge>
+							</>
+						) : null}
+						<Badge variant="outline">{t.admin.routeBadge}</Badge>
+						{isPublished && activeExam !== null ? (
+							<Badge variant="default" data-slot="published-status-badge">
+								Đã xuất bản công khai (v{activeExam.version})
+							</Badge>
+						) : null}
+					</div>
+					<h1 className="text-2xl font-bold tracking-tight break-words">
+						{activeExam !== null
+							? activeExam.title
+							: "Nhập & Xuất bản đề thi THPT (.docx)"}
+					</h1>
 				</div>
-				<Badge variant="outline">{exam.questions.length} cau hoi</Badge>
+				{activeExam !== null ? (
+					<div className="flex flex-wrap items-center gap-2">
+						<Badge variant="outline">
+							{activeExam.questions.length} {t.admin.questionCountSuffix}
+						</Badge>
+						<Button
+							type="button"
+							size="sm"
+							variant="default"
+							data-slot="publish-exam-button"
+							onClick={handlePublish}
+						>
+							{isPublished ? "Cập nhật bản xuất bản" : "Xuất bản đề thi"}
+						</Button>
+						{isPublished && onOpenPublicExam !== undefined ? (
+							<Button
+								type="button"
+								size="sm"
+								variant="secondary"
+								data-slot="open-public-exam-button"
+								onClick={onOpenPublicExam}
+							>
+								Xem trên màn hình học sinh
+							</Button>
+						) : null}
+					</div>
+				) : null}
 			</header>
 
-			<div className="space-y-3">
-				{exam.questions.map((question, index) => {
-					const isActive = question.questionId === activeQuestionId
-					const currentPrompt =
-						draftPrompts[question.questionId] ?? question.promptMarkdown
+			{importedState !== null &&
+			activeExam !== null &&
+			duplicateCatalogEntry !== undefined &&
+			!isPublished ? (
+				<div
+					role="status"
+					data-slot="duplicate-exam-warning"
+					className="flex flex-wrap items-center justify-between gap-2 rounded-md border-2 border-amber-500/60 bg-amber-500/10 px-4 py-3 text-xs font-medium text-foreground"
+				>
+					<div className="space-y-0.5">
+						<p className="font-bold">
+							Phát hiện đề thi đã tồn tại trong CSDL / R2 (
+							{activeExam.examId})
+						</p>
+						<p className="text-muted-foreground">
+							Đề thi &ldquo;{duplicateCatalogEntry.exam.title}&rdquo; đã được lưu
+							tại{" "}
+							<code className="font-mono">{duplicateCatalogEntry.r2Key}</code>{" "}
+							(phiên bản v{duplicateCatalogEntry.exam.version}). Nhấn &ldquo;Xuất
+							bản đề thi&rdquo; sẽ cập nhật lên phiên bản v
+							{duplicateCatalogEntry.exam.version + 1}.
+						</p>
+					</div>
+					<Badge variant="outline">Trùng mã định danh</Badge>
+				</div>
+			) : null}
 
-					if (!isActive) {
-						return (
-							<Card
-								key={question.questionId}
-								data-slot="readonly-question-card"
-								size="sm"
+			<Card
+				size="sm"
+				data-slot="admin-pack-upload-card"
+				className="border-2 border-border"
+			>
+				<CardHeader className="flex flex-wrap items-center justify-between gap-2">
+					<div className="space-y-1">
+						<CardTitle>
+							Nhập đề thi chuẩn Bộ GD&ĐT từ tệp Word (.docx) hoặc PDF (.pdf)
+						</CardTitle>
+						<CardDescription>
+							Tự động bóc tách Phần I, Phần II, Phần III, giải mã công thức
+							MathType/OMML/PDF, cắt và nén hình vẽ sang WebP, tạo mã định danh
+							duy nhất cho đề thi.
+						</CardDescription>
+					</div>
+					{importedState !== null && !isDropzoneExpanded ? (
+						<Button
+							type="button"
+							size="xs"
+							variant="secondary"
+							onClick={() => setIsDropzoneExpanded(true)}
+						>
+							Đổi tệp đề thi khác
+						</Button>
+					) : null}
+				</CardHeader>
+				<CardContent data-slot="docx-exam-dropzone" className="space-y-3">
+					{importedState !== null && activeExam !== null ? (
+						<div
+							data-slot="docx-import-summary"
+							className="flex flex-wrap items-center justify-between gap-2 rounded-md border-2 border-primary/40 bg-primary/10 px-3 py-2 text-xs font-medium text-foreground"
+						>
+							<div className="flex flex-wrap items-center gap-2">
+								<Badge variant="default">Đã đọc tệp đề thi thành công</Badge>
+								<span>
+									{activeExam.questions.length} câu hỏi •{" "}
+									{activeExam.pageImages !== undefined
+										? `${String(activeExam.pageImages.length)} trang PDF`
+										: `${String(importedState.parsed.images.length)} hình minh họa`}{" "}
+									({Math.round(importedState.compressedImageBytes / 1024)} KB) •{" "}
+									{importedState.parsed.equationCount} công thức
+								</span>
+							</div>
+							{uploadedFiles[0] !== undefined ? (
+								<span className="text-muted-foreground">
+									{uploadedFiles[0].file.name}
+								</span>
+							) : null}
+						</div>
+					) : null}
+
+					{isDropzoneExpanded ? (
+						<FileUpload
+							multiple
+							maxFiles={5}
+							maxSize={15 * 1024 * 1024}
+							accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+							onFilesChange={handleFilesSelected}
+						>
+							<FileUploadDropzone
+								title="Kéo thả đề thi .docx (Word + MathType) hoặc .pdf vào đây"
+								description="Hỗ trợ tệp .docx và .pdf đề thi THPT 2026 (tối đa 15MB), tự động cắt & nén ảnh WebP và bóc tách câu hỏi"
+							/>
+							<FileUploadErrors />
+							<FileUploadList />
+						</FileUpload>
+					) : null}
+
+					{docxError !== null ? (
+						<p className="text-xs font-semibold text-destructive">
+							{docxError}
+						</p>
+					) : null}
+				</CardContent>
+			</Card>
+
+			{isLoading || isImportingDocx ? (
+				<AdminExamPaperSkeleton />
+			) : activeExam === null ? (
+				<Empty
+					data-slot="admin-exam-empty"
+					title="Chưa có đề thi nào được nạp"
+					description="Kéo thả tệp đề thi Word (.docx) hoặc PDF (.pdf) chuẩn cấu trúc THPT 2026 vào khung phía trên để hệ thống tự động bóc tách câu hỏi, giải mã công thức và nén hình vẽ sang WebP."
+				/>
+			) : (
+				<>
+					<Card
+						size="sm"
+						data-slot="admin-answer-key-panel"
+						className="border-2 border-border"
+					>
+						<CardHeader className="flex flex-wrap items-center justify-between gap-2">
+							<div className="space-y-1">
+								<div className="flex flex-wrap items-center gap-2">
+									<CardTitle>Thông tin đề thi & Bảng đáp án chuẩn</CardTitle>
+									<Badge
+										data-slot="answer-key-mode-badge"
+										variant={
+											activeExam.hasOfficialAnswerKey !== false
+												? "default"
+												: "secondary"
+										}
+									>
+										{activeExam.hasOfficialAnswerKey !== false
+											? "Có đáp án chuẩn"
+											: "Chưa có đáp án (Học sinh đóng góp & bình chọn)"}
+									</Badge>
+								</div>
+								<CardDescription>
+									Đáp án chuẩn được lưu ngầm cùng đề thi để hệ thống tự động chấm
+									điểm khi học sinh nộp bài, hoặc bật chế độ Cộng đồng để học sinh
+									đóng góp và bình chọn đáp án.
+								</CardDescription>
+							</div>
+							<div className="flex flex-wrap items-center gap-2">
+								<Button
+									type="button"
+									size="xs"
+									variant={
+										activeExam.hasOfficialAnswerKey === false
+											? "default"
+											: "secondary"
+									}
+									data-slot="toggle-official-answer-key-btn"
+									onClick={handleToggleOfficialAnswerKeyMode}
+								>
+									{activeExam.hasOfficialAnswerKey === false
+										? "Đang bật: Học sinh đóng góp & bình chọn đáp án"
+										: "Chuyển sang: Chưa có đáp án (Học sinh bình chọn)"}
+								</Button>
+								<Dialog
+									open={isAnswerKeyDialogOpen}
+									onOpenChange={setIsAnswerKeyDialogOpen}
+								>
+									<Dialog.Trigger
+										render={
+											<Button
+												type="button"
+												size="xs"
+												variant="outline"
+												data-slot="open-answer-key-dialog"
+											/>
+										}
+									>
+										Điền / Chỉnh sửa bảng đáp án chuẩn
+									</Dialog.Trigger>
+									<Dialog.Content
+										data-slot="answer-key-dialog"
+										className="max-h-[85vh] max-w-3xl space-y-5 overflow-y-auto"
+									>
+										<Dialog.Header>
+											<Dialog.Title>
+												Bảng đáp án chuẩn ({activeExam.questions.length} câu)
+											</Dialog.Title>
+											<Dialog.Description>
+												Chọn đáp án đúng trực tiếp cho từng câu hỏi theo cấu trúc
+												Phần I (A, B, C, D), Phần II (✓ Đúng / ✕ Sai) và Phần III
+												(Trả lời ngắn).
+											</Dialog.Description>
+										</Dialog.Header>
+
+										<div className="space-y-5">
+											{activeExam.questions.some(
+												(q) => q._tag === "MultipleChoiceQuestion"
+											) ? (
+												<div className="space-y-2.5">
+													<h4 className="text-xs font-bold uppercase tracking-wide text-foreground">
+														PHẦN I. Trắc nghiệm nhiều lựa chọn (A, B, C, D)
+													</h4>
+													<div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+														{activeExam.questions
+															.filter(
+																(
+																	q
+																): q is Extract<
+																	ExamQuestion,
+																	{ _tag: "MultipleChoiceQuestion" }
+																> => q._tag === "MultipleChoiceQuestion"
+															)
+															.map((mc, mcIdx) => (
+																<div
+																	key={mc.questionId}
+																	data-slot="answer-key-mcq-row"
+																	className="flex items-center justify-between gap-2 rounded border border-border bg-muted/20 px-2.5 py-1.5 text-xs"
+																>
+																	<span className="font-semibold text-foreground">
+																		Câu {mcIdx + 1}
+																	</span>
+																	<ButtonGroup
+																		aria-label={`Đáp án Phần I Câu ${String(mcIdx + 1)}`}
+																	>
+																		{OPTION_LETTERS.map((letter, optIdx) => {
+																			const typedIdx = optIdx as 0 | 1 | 2 | 3
+																			const isSelected =
+																				mc.correctOptionIndex === typedIdx
+																			return (
+																				<Button
+																					key={letter}
+																					type="button"
+																					size="xs"
+																					variant={
+																						isSelected ? "default" : "secondary"
+																					}
+																					onClick={() =>
+																						handleUpdateQuestionInExam(
+																							mc.questionId,
+																							() => ({
+																								...mc,
+																								correctOptionIndex: typedIdx
+																							})
+																						)
+																					}
+																				>
+																					{letter}
+																				</Button>
+																			)
+																		})}
+																	</ButtonGroup>
+																</div>
+															))}
+													</div>
+												</div>
+											) : null}
+
+											{activeExam.questions.some(
+												(q) => q._tag === "TrueFalseClusterQuestion"
+											) ? (
+												<div className="space-y-2.5">
+													<h4 className="text-xs font-bold uppercase tracking-wide text-foreground">
+														PHẦN II. Trắc nghiệm Đúng (✓) / Sai (✕)
+													</h4>
+													<div className="space-y-2">
+														{activeExam.questions
+															.filter(
+																(
+																	q
+																): q is Extract<
+																	ExamQuestion,
+																	{ _tag: "TrueFalseClusterQuestion" }
+																> => q._tag === "TrueFalseClusterQuestion"
+															)
+															.map((tf, tfIdx) => (
+																<div
+																	key={tf.questionId}
+																	data-slot="answer-key-tf-row"
+																	className="flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-muted/20 px-3 py-2 text-xs"
+																>
+																	<span className="font-semibold text-foreground">
+																		Câu {tfIdx + 1}
+																	</span>
+																	<div className="flex flex-wrap items-center gap-3">
+																		{STATEMENT_KEYS.map((stmtKey, stmtIdx) => {
+																			const currentStmt =
+																				tf.statements[stmtIdx] ??
+																				tf.statements[0]
+																			const isTrue = currentStmt.isTrue
+																			return (
+																				<div
+																					key={`${tf.questionId}-${stmtKey}`}
+																					className="flex items-center gap-1"
+																				>
+																					<span className="font-semibold text-muted-foreground">
+																						{stmtKey})
+																					</span>
+																					<ButtonGroup
+																						aria-label={`Phần II Câu ${String(tfIdx + 1)} ý ${stmtKey}`}
+																					>
+																						<Button
+																							type="button"
+																							size="xs"
+																							variant={
+																								isTrue ? "default" : "secondary"
+																							}
+																							onClick={() =>
+																								handleUpdateQuestionInExam(
+																									tf.questionId,
+																									() => {
+																										const s0 =
+																											stmtIdx === 0
+																												? {
+																														...tf.statements[0],
+																														isTrue: true
+																													}
+																												: tf.statements[0]
+																										const s1 =
+																											stmtIdx === 1
+																												? {
+																														...tf.statements[1],
+																														isTrue: true
+																													}
+																												: tf.statements[1]
+																										const s2 =
+																											stmtIdx === 2
+																												? {
+																														...tf.statements[2],
+																														isTrue: true
+																													}
+																												: tf.statements[2]
+																										const s3 =
+																											stmtIdx === 3
+																												? {
+																														...tf.statements[3],
+																														isTrue: true
+																													}
+																												: tf.statements[3]
+																										return {
+																											...tf,
+																											statements: [
+																												s0,
+																												s1,
+																												s2,
+																												s3
+																											]
+																										}
+																									}
+																								)
+																							}
+																						>
+																							✓
+																						</Button>
+																						<Button
+																							type="button"
+																							size="xs"
+																							variant={
+																								!isTrue
+																									? "default"
+																									: "secondary"
+																							}
+																							onClick={() =>
+																								handleUpdateQuestionInExam(
+																									tf.questionId,
+																									() => {
+																										const s0 =
+																											stmtIdx === 0
+																												? {
+																														...tf.statements[0],
+																														isTrue: false
+																													}
+																												: tf.statements[0]
+																										const s1 =
+																											stmtIdx === 1
+																												? {
+																														...tf.statements[1],
+																														isTrue: false
+																													}
+																												: tf.statements[1]
+																										const s2 =
+																											stmtIdx === 2
+																												? {
+																														...tf.statements[2],
+																														isTrue: false
+																													}
+																												: tf.statements[2]
+																										const s3 =
+																											stmtIdx === 3
+																												? {
+																														...tf.statements[3],
+																														isTrue: false
+																													}
+																												: tf.statements[3]
+																										return {
+																											...tf,
+																											statements: [
+																												s0,
+																												s1,
+																												s2,
+																												s3
+																											]
+																										}
+																									}
+																								)
+																							}
+																						>
+																							✕
+																						</Button>
+																					</ButtonGroup>
+																				</div>
+																			)
+																		})}
+																	</div>
+																</div>
+															))}
+													</div>
+												</div>
+											) : null}
+
+											{activeExam.questions.some(
+												(q) => q._tag === "ShortResponseQuestion"
+											) ? (
+												<div className="space-y-2.5">
+													<h4 className="text-xs font-bold uppercase tracking-wide text-foreground">
+														PHẦN III. Trắc nghiệm trả lời ngắn
+													</h4>
+													<div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+														{activeExam.questions
+															.filter(
+																(
+																	q
+																): q is Extract<
+																	ExamQuestion,
+																	{ _tag: "ShortResponseQuestion" }
+																> => q._tag === "ShortResponseQuestion"
+															)
+															.map((sr, srIdx) => (
+																<div
+																	key={sr.questionId}
+																	data-slot="answer-key-short-row"
+																	className="flex items-center justify-between gap-2 rounded border border-border bg-muted/20 px-2.5 py-1.5 text-xs"
+																>
+																	<span className="shrink-0 font-semibold text-foreground">
+																		Câu {srIdx + 1}
+																	</span>
+																	<Input
+																		type="number"
+																		step="any"
+																		data-slot="answer-key-short-input"
+																		aria-label={`Đáp số Phần III Câu ${String(srIdx + 1)}`}
+																		className="h-7 w-24 px-2 text-xs font-mono"
+																		value={sr.expectedNumericAnswer}
+																		onChange={(e) => {
+																			const parsedVal = Number(
+																				e.target.value.replace(",", ".")
+																			)
+																			handleUpdateQuestionInExam(
+																				sr.questionId,
+																				() => ({
+																					...sr,
+																					expectedNumericAnswer: Number.isFinite(
+																						parsedVal
+																					)
+																						? parsedVal
+																						: 0
+																				})
+																			)
+																		}}
+																	/>
+																</div>
+															))}
+													</div>
+												</div>
+											) : null}
+										</div>
+
+										<Dialog.Footer>
+											<Dialog.Close
+												render={
+													<Button type="button" size="xs" variant="secondary" />
+												}
+											>
+												Đóng
+											</Dialog.Close>
+											<Button
+												type="button"
+												size="xs"
+												variant="default"
+												data-slot="save-answer-key-dialog-button"
+												onClick={handleSaveAnswerKeyDialog}
+											>
+												Lưu bảng đáp án chuẩn
+											</Button>
+										</Dialog.Footer>
+									</Dialog.Content>
+								</Dialog>
+							</div>
+						</CardHeader>
+						<CardContent className="space-y-4">
+							<div className="grid gap-3 sm:grid-cols-3">
+								<div className="space-y-1 sm:col-span-2">
+									<label
+										htmlFor="admin-exam-title-input"
+										className="text-xs font-semibold text-muted-foreground"
+									>
+										Tiêu đề đề thi hiển thị ở đầu trang
+									</label>
+									<Input
+										id="admin-exam-title-input"
+										data-slot="exam-title-input"
+										value={activeExam.title}
+										onChange={(e) =>
+											handleTitleOrSubjectChange(
+												e.target.value,
+												activeExam.subject
+											)
+										}
+									/>
+								</div>
+								<div className="space-y-1">
+									<label
+										htmlFor="admin-exam-subject-select"
+										className="text-xs font-semibold text-muted-foreground"
+									>
+										Môn thi
+									</label>
+									<Select.Root
+										value={activeExam.subject}
+										onValueChange={(nextSubject) => {
+											if (nextSubject !== null) {
+												handleTitleOrSubjectChange(
+													activeExam.title,
+													nextSubject
+												)
+											}
+										}}
+									>
+										<Select.Trigger
+											id="admin-exam-subject-select"
+											data-slot="exam-subject-select"
+											aria-label="Chọn môn thi"
+											className="h-9 w-full"
+										>
+											<Select.Value>
+												{SUBJECT_VI_LABELS[activeExam.subject]}
+											</Select.Value>
+											<Select.Icon />
+										</Select.Trigger>
+										<Select.Portal>
+											<Select.Positioner>
+												<Select.Popup>
+													<Select.List>
+														{ALL_SUBJECTS.map((subj) => (
+															<Select.Item key={subj} value={subj}>
+																<Select.ItemText>
+																	{SUBJECT_VI_LABELS[subj]}
+																</Select.ItemText>
+																<Select.ItemIndicator>✓</Select.ItemIndicator>
+															</Select.Item>
+														))}
+													</Select.List>
+												</Select.Popup>
+											</Select.Positioner>
+										</Select.Portal>
+									</Select.Root>
+								</div>
+							</div>
+
+							<div
+								data-slot="admin-section-counts"
+								className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/15 px-3 py-2 text-xs"
 							>
-								<CardHeader className="flex flex-row items-center justify-between">
-									<CardTitle>Cau {index + 1}</CardTitle>
+								<span className="font-semibold text-foreground">
+									Cấu trúc số câu hỏi theo phần (tổng{" "}
+									{activeExam.questions.length} câu):
+								</span>
+								<div className="flex flex-wrap items-center gap-3">
+									<label className="flex items-center gap-1.5">
+										<span className="text-muted-foreground">Phần I (ABCD):</span>
+										<Input
+											type="number"
+											min={0}
+											max={50}
+											className="h-7 w-16 px-2 text-xs"
+											value={
+												activeExam.questions.filter(
+													(q) => q._tag === "MultipleChoiceQuestion"
+												).length
+											}
+											onChange={(e) =>
+												handleResizeSectionCounts(
+													Number(e.target.value) || 0,
+													activeExam.questions.filter(
+														(q) => q._tag === "TrueFalseClusterQuestion"
+													).length,
+													activeExam.questions.filter(
+														(q) => q._tag === "ShortResponseQuestion"
+													).length
+												)
+											}
+										/>
+									</label>
+									<label className="flex items-center gap-1.5">
+										<span className="text-muted-foreground">
+											Phần II (Đúng/Sai):
+										</span>
+										<Input
+											type="number"
+											min={0}
+											max={20}
+											className="h-7 w-16 px-2 text-xs"
+											value={
+												activeExam.questions.filter(
+													(q) => q._tag === "TrueFalseClusterQuestion"
+												).length
+											}
+											onChange={(e) =>
+												handleResizeSectionCounts(
+													activeExam.questions.filter(
+														(q) => q._tag === "MultipleChoiceQuestion"
+													).length,
+													Number(e.target.value) || 0,
+													activeExam.questions.filter(
+														(q) => q._tag === "ShortResponseQuestion"
+													).length
+												)
+											}
+										/>
+									</label>
+									<label className="flex items-center gap-1.5">
+										<span className="text-muted-foreground">
+											Phần III (Trả lời ngắn):
+										</span>
+										<Input
+											type="number"
+											min={0}
+											max={20}
+											className="h-7 w-16 px-2 text-xs"
+											value={
+												activeExam.questions.filter(
+													(q) => q._tag === "ShortResponseQuestion"
+												).length
+											}
+											onChange={(e) =>
+												handleResizeSectionCounts(
+													activeExam.questions.filter(
+														(q) => q._tag === "MultipleChoiceQuestion"
+													).length,
+													activeExam.questions.filter(
+														(q) => q._tag === "TrueFalseClusterQuestion"
+													).length,
+													Number(e.target.value) || 0
+												)
+											}
+										/>
+									</label>
+								</div>
+							</div>
+
+							{answerKeySavedMessage !== null ? (
+								<p
+									data-slot="answer-key-saved-message"
+									className="text-xs font-semibold text-primary"
+								>
+									{answerKeySavedMessage}
+								</p>
+							) : null}
+						</CardContent>
+					</Card>
+
+					<article
+						data-slot="exam-paper-sheet"
+						className="min-w-0 max-w-full rounded-lg border-2 border-border bg-card p-6 shadow-xs sm:p-10"
+					>
+						<div className="mb-6 border-b-2 border-border pb-4 text-center">
+							<p
+								data-slot="paper-subject-header"
+								className="text-xs font-bold uppercase tracking-widest text-muted-foreground"
+							>
+								ĐỀ THI THỬ TỐT NGHIỆP THPT •{" "}
+								{formatSubjectPaperHeader(activeExam.subject)}
+							</p>
+							<h2
+								data-slot="paper-exam-title"
+								className="mt-1 text-xl font-bold tracking-tight text-foreground"
+							>
+								{activeExam.title}
+							</h2>
+							<p className="mt-1 text-xs text-muted-foreground">
+								Thời gian làm bài: {Math.round(activeExam.durationSeconds / 60)}{" "}
+								phút, không kể thời gian phát đề
+							</p>
+							{activeExam.pageImages !== undefined &&
+							activeExam.pageImages.length > 0 ? (
+								<div className="mt-3 flex justify-center">
 									<Button
 										type="button"
 										size="xs"
 										variant="outline"
-										onClick={() => {
-											if (debounceTimerRef.current !== null) {
-												clearTimeout(debounceTimerRef.current)
-												debounceTimerRef.current = null
-											}
-											setActiveQuestionId(question.questionId)
-										}}
+										data-slot="toggle-pdf-pages-preview"
+										onClick={() => setShowPdfPagesPreview((prev) => !prev)}
 									>
-										Chinh sua cau nay
+										{showPdfPagesPreview
+											? "Ẩn trang đề gốc PDF"
+											: `Xem trang đề gốc PDF (${String(activeExam.pageImages.length)} trang)`}
 									</Button>
-								</CardHeader>
-								<CardContent>
-									<StemMarkdownRenderer markdown={currentPrompt} />
-								</CardContent>
-							</Card>
-						)
-					}
+								</div>
+							) : null}
+						</div>
 
-					return (
-						<Card
-							key={question.questionId}
-							data-slot="active-question-editor"
-						>
-							<CardHeader>
-								<div className="flex flex-wrap items-center justify-between gap-2">
-									<CardTitle>Dang soan thao Cau {index + 1}</CardTitle>
-									<div className="flex flex-wrap gap-1.5">
-										<Button
-											type="button"
-											size="xs"
-											variant="secondary"
-											onClick={() =>
-												appendStemFenceToActive(
-													question.questionId,
-													currentPrompt,
-													"math-3d",
-													makeMath3DPreset("pyramid_sabcd")
-												)
-											}
-										>
-											Chen khoi chop S.ABCD
-										</Button>
-										<Button
-											type="button"
-											size="xs"
-											variant="secondary"
-											onClick={() =>
-												appendStemFenceToActive(
-													question.questionId,
-													currentPrompt,
-													"bio-diagram",
-													{
-														_tag: "bio-diagram",
-														diagramKind: "pedigree",
-														nodes: [
-															{
-																id: "I-1",
-																generation: 1,
-																sex: "male",
-																phenotype: "affected",
-																label: "I.1"
-															},
-															{
-																id: "I-2",
-																generation: 1,
-																sex: "female",
-																phenotype: "unaffected",
-																label: "I.2"
-															}
-														]
-													}
-												)
-											}
-										>
-											Chen so do pha he Sinh hoc
-										</Button>
-									</div>
-								</div>
-							</CardHeader>
-							<CardContent className="grid gap-4 md:grid-cols-2">
-								<div>
-									<Textarea
-										ref={activeTextareaRef}
-										defaultValue={currentPrompt}
-										aria-label={`Noi dung Markdown Cau ${index + 1}`}
-										className="min-h-40 font-mono text-sm"
-										onChange={(event) => {
-											const nextMarkdown = event.currentTarget.value
-											if (debounceTimerRef.current !== null) {
-												clearTimeout(debounceTimerRef.current)
-											}
-											debounceTimerRef.current = setTimeout(() => {
-												setDraftPrompts((prev) => ({
-													...prev,
-													[question.questionId]: nextMarkdown
-												}))
-											}, 250)
-										}}
-										onBlur={(event) => {
-											if (debounceTimerRef.current !== null) {
-												clearTimeout(debounceTimerRef.current)
-												debounceTimerRef.current = null
-											}
-											const nextMarkdown = event.currentTarget.value
-											setDraftPrompts((prev) => ({
-												...prev,
-												[question.questionId]: nextMarkdown
-											}))
-											onSaveQuestionMarkdown?.(
-												question.questionId,
-												nextMarkdown
-											)
-										}}
+						{activeExam.pageImages !== undefined &&
+						activeExam.pageImages.length > 0 &&
+						showPdfPagesPreview ? (
+							<div
+								data-slot="pdf-exam-pages"
+								className="mb-6 space-y-4 border-b-2 border-border pb-6"
+							>
+								{activeExam.pageImages.map((pageUrl, pageIdx) => (
+									<img
+										key={`pdf-page-${String(pageIdx + 1)}`}
+										src={pageUrl}
+										alt={`Trang đề thi PDF ${String(pageIdx + 1)}`}
+										className="mx-auto max-w-full rounded border border-border"
 									/>
-								</div>
-								<div>
-									<StemMarkdownRenderer markdown={currentPrompt} />
-								</div>
-							</CardContent>
-						</Card>
-					)
-				})}
-			</div>
+								))}
+							</div>
+						) : null}
+
+						<div className="divide-y divide-border/60">
+							{activeExam.questions.map((question, index) => {
+								const prevQuestion =
+									index > 0 ? activeExam.questions[index - 1] : undefined
+								const showSectionHeader =
+									prevQuestion === undefined ||
+									prevQuestion._tag !== question._tag
+								const sectionNumber =
+									question._tag === "MultipleChoiceQuestion"
+										? index + 1
+										: question._tag === "TrueFalseClusterQuestion"
+											? activeExam.questions
+													.slice(0, index + 1)
+													.filter((q) => q._tag === "TrueFalseClusterQuestion")
+													.length
+											: activeExam.questions
+													.slice(0, index + 1)
+													.filter((q) => q._tag === "ShortResponseQuestion")
+													.length
+
+								return (
+									<div
+										key={question.questionId}
+										data-slot="paper-question-item"
+										className="min-w-0 py-5 first:pt-0 last:pb-0"
+									>
+										{showSectionHeader ? (
+											<div
+												data-slot="paper-section-header"
+												className="mb-4 rounded bg-muted/40 px-3 py-2 text-xs font-bold uppercase tracking-wide text-foreground"
+											>
+												{getSectionHeading(question)}
+											</div>
+										) : null}
+
+										<div className="space-y-3">
+											<div className="flex flex-wrap items-baseline gap-2">
+												<span className="font-bold text-foreground">
+													{t.admin.questionPrefix} {sectionNumber}.
+												</span>
+												<div className="min-w-0 flex-1">
+													<StemMarkdownRenderer
+														markdown={question.promptMarkdown}
+													/>
+												</div>
+											</div>
+
+											{matchExamQuestion(question, {
+												MultipleChoiceQuestion: (mc) => (
+													<div className="grid gap-x-6 gap-y-2 pt-1 sm:grid-cols-2">
+														{mc.options.map((optText, optIdx) => {
+															const letter = OPTION_LETTERS[optIdx] ?? "A"
+															return (
+																<div
+																	key={`${mc.questionId}-opt-${optIdx}`}
+																	data-slot="paper-mcq-option"
+																	className="flex items-baseline gap-2 py-1 text-sm"
+																>
+																	<span className="shrink-0 font-bold text-foreground">
+																		{letter}.
+																	</span>
+																	<div className="min-w-0 flex-1">
+																		<StemMarkdownRenderer markdown={optText} />
+																	</div>
+																</div>
+															)
+														})}
+													</div>
+												),
+												TrueFalseClusterQuestion: (tf) => (
+													<div className="space-y-1.5 pl-2 pt-1">
+														{tf.statements.map((stmt, stmtIdx) => {
+															const key = STATEMENT_KEYS[stmtIdx] ?? "a"
+															return (
+																<div
+																	key={`${tf.questionId}-stmt-${stmtIdx}`}
+																	className="flex min-w-0 items-baseline gap-2 py-1 text-sm"
+																>
+																	<span className="shrink-0 font-bold text-foreground">
+																		{key})
+																	</span>
+																	<div className="min-w-0 flex-1">
+																		<StemMarkdownRenderer
+																			markdown={stmt.textMarkdown}
+																		/>
+																	</div>
+																</div>
+															)
+														})}
+													</div>
+												),
+												ShortResponseQuestion: () => (
+													<div className="inline-flex items-center gap-2 rounded border border-dashed border-border bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground">
+														<span>Điền đáp số:</span>
+														<span className="inline-block w-20 border-b border-border" />
+													</div>
+												)
+											})}
+										</div>
+									</div>
+								)
+							})}
+						</div>
+					</article>
+				</>
+			)}
 		</section>
 	)
 }

@@ -75,7 +75,9 @@ export const MockExam = Schema.Struct({
 	subject: Subject,
 	durationSeconds: Schema.Int,
 	questions: Schema.Array(ExamQuestion),
-	version: Schema.Int
+	version: Schema.Int,
+	hasOfficialAnswerKey: Schema.optional(Schema.Boolean),
+	pageImages: Schema.optional(Schema.Array(Schema.String))
 })
 export type MockExam = typeof MockExam.Type
 

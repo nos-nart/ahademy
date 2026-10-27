@@ -9,6 +9,7 @@ const buttonGroupVariants = tv({
 		"flex w-fit items-stretch",
 		"[&>[data-slot=button]]:rounded-none",
 		"[&>[data-slot=button]]:relative",
+		"[&>[data-slot=button]:hover]:z-10",
 		"[&>[data-slot=button]:focus-visible]:z-20",
 	],
 	variants: {

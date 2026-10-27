@@ -1,0 +1,96 @@
+import * as fs from "node:fs"
+import * as path from "node:path"
+import { describe, expect, it } from "vitest"
+import {
+	extractPdfDecodedText,
+	extractPdfEmbeddedImages,
+	parsePdfExamArchive,
+	resizeExamQuestionSections
+} from "../src/pdf-exam-parser"
+
+const PDF_FIXTURE_PATH = path.resolve(
+	import.meta.dirname,
+	"fixtures/de-toan-bac-ninh-1002.pdf"
+)
+
+describe("parsePdfExamArchive", () => {
+	it("extracts 4 JPEG page streams, decodes ToUnicode solution streams, and parses 22 questions (12 MCQ + 4 TF + 6 ShortResponse) with figure crop boxes from the Bac Ninh Math 1002 PDF fixture", async () => {
+		const bytes = new Uint8Array(fs.readFileSync(PDF_FIXTURE_PATH))
+
+		const images = extractPdfEmbeddedImages(bytes)
+		expect(images).toHaveLength(4)
+		expect(images[0]?.width).toBe(1644)
+		expect(images[0]?.height).toBe(2336)
+		expect(images[0]?.dataUrl.startsWith("data:image/jpeg;base64,")).toBe(true)
+
+		const decodedText = await extractPdfDecodedText(bytes)
+		expect(decodedText).toContain("ĐÁP ÁN VÀ LỜI GIẢI THAM KHẢO")
+		expect(decodedText).toContain("PHẦN I.")
+		expect(decodedText).toContain("PHẦN II.")
+		expect(decodedText).toContain("PHẦN III.")
+		expect(decodedText).toContain("1943")
+		expect(decodedText).toContain("3773")
+
+		const exam = await parsePdfExamArchive(bytes)
+		expect(exam.subject).toBe("math")
+		expect(exam.durationSeconds).toBe(5400)
+		expect(exam.hasOfficialAnswerKey).toBe(true)
+		expect(exam.pageImages).toHaveLength(4)
+		expect(exam.questions).toHaveLength(22)
+
+		const mcqs = exam.questions.filter(
+			(q) => q._tag === "MultipleChoiceQuestion"
+		)
+		const tfClusters = exam.questions.filter(
+			(q) => q._tag === "TrueFalseClusterQuestion"
+		)
+		const shortResponses = exam.questions.filter(
+			(q) => q._tag === "ShortResponseQuestion"
+		)
+
+		expect(mcqs).toHaveLength(12)
+		expect(tfClusters).toHaveLength(4)
+		expect(shortResponses).toHaveLength(6)
+
+		expect(mcqs.map((q) => q.correctOptionIndex)).toEqual([
+			3, 3, 0, 2, 3, 3, 3, 1, 3, 0, 2, 1
+		])
+		expect(mcqs[0]?.promptMarkdown).toContain("u_1 = -2")
+		expect(mcqs[1]?.promptMarkdown).toContain("{{PDF_CROP:0:0.225:0.305:0.545:0.145}}")
+		expect(mcqs[6]?.promptMarkdown).toContain("{{PDF_CROP:1:0.715:0:0.215:0.142}}")
+		expect(mcqs[7]?.promptMarkdown).toContain("{{PDF_CROP:1:0.665:0.143:0.27:0.18}}")
+
+		expect(tfClusters[0]?.statements.map((s) => s.isTrue)).toEqual([
+			false,
+			true,
+			false,
+			true
+		])
+		expect(tfClusters[2]?.promptMarkdown).toContain(
+			"{{PDF_CROP:2:0.595:0.18:0.355:0.145}}"
+		)
+
+		expect(shortResponses.map((q) => q.expectedNumericAnswer)).toEqual([
+			1943, 3773, 463, 3.7, 859, 41.2
+		])
+	})
+
+	it("supports PDFs without an answer key (hasOfficialAnswerKey: false) and dynamic section resizing", async () => {
+		const minimalPdfBytes = new TextEncoder().encode("%PDF-1.7\n%%EOF")
+		const exam = await parsePdfExamArchive(minimalPdfBytes, {
+			title: "Đề khảo sát chưa có đáp án",
+			subject: "math",
+			sectionCounts: { part1Count: 10, part2Count: 2, part3Count: 4 }
+		})
+
+		expect(exam.hasOfficialAnswerKey).toBe(false)
+		expect(exam.questions).toHaveLength(16)
+
+		const resized = resizeExamQuestionSections(exam, {
+			part1Count: 12,
+			part2Count: 4,
+			part3Count: 6
+		})
+		expect(resized.questions).toHaveLength(22)
+	})
+})

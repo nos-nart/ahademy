@@ -1,13 +1,20 @@
-import { ExamId, QuestionId } from "@ahademy/domain"
+import {
+	ExamId,
+	parsePdfExamArchive,
+	QuestionId
+} from "@ahademy/domain"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import { AdminExamBuilder } from "../src/index"
+import {
+	AdminExamBuilder,
+	resolvePdfCropPlaceholdersInExam
+} from "../src/index"
 
-describe("AdminExamBuilder single-active-editor performance boundary", () => {
-	it("mounts only one active question editor while rendering all other questions as read-only preview cards", () => {
+describe("AdminExamBuilder .docx ingestion, publish action, and seamless paper sheet", () => {
+	it("renders .docx exam dropzone, publish button, seamless paper sheet with all questions, and omits teacher explanations and manual editors", () => {
 		const exam = {
 			examId: ExamId.make("exam-uni-2026"),
-			title: "De thi thu THPT Quoc Gia 2026",
+			title: "Đề thi thử THPT Quốc gia 2026",
 			stage: "high_school" as const,
 			gradeOrTrack: "12",
 			subject: "math" as const,
@@ -16,42 +23,130 @@ describe("AdminExamBuilder single-active-editor performance boundary", () => {
 				{
 					_tag: "MultipleChoiceQuestion" as const,
 					questionId: QuestionId.make("q-1"),
-					promptMarkdown: "Cau 1: Tinh the tich khoi chop $S.ABCD$.",
+					promptMarkdown: "Tính thể tích khối chóp $S.ABCD$.",
 					options: ["$a^3$", "$2a^3$", "$3a^3$", "$4a^3$"] as const,
 					correctOptionIndex: 0 as const,
-					explanationMarkdown: "Loi giai cau 1."
+					explanationMarkdown: "Lời giải câu 1 chỉ dành cho AI."
 				},
 				{
 					_tag: "MultipleChoiceQuestion" as const,
 					questionId: QuestionId.make("q-2"),
-					promptMarkdown: "Cau 2: Tim cuc tri ham so.",
+					promptMarkdown: "Tìm cực trị hàm số $f(x)=2x^{3}-18x^{2}+48x+3$.",
 					options: ["1", "2", "3", "4"] as const,
 					correctOptionIndex: 1 as const,
-					explanationMarkdown: "Loi giai cau 2."
+					explanationMarkdown: "Lời giải câu 2 chỉ dành cho AI."
 				},
 				{
-					_tag: "MultipleChoiceQuestion" as const,
+					_tag: "ShortResponseQuestion" as const,
 					questionId: QuestionId.make("q-3"),
-					promptMarkdown: "Cau 3: Tich phan xac dinh.",
-					options: ["0", "1", "2", "3"] as const,
-					correctOptionIndex: 2 as const,
-					explanationMarkdown: "Loi giai cau 3."
+					promptMarkdown: "Tích phân xác định.",
+					expectedNumericAnswer: 42,
+					tolerance: 0.05,
+					explanationMarkdown: "Lời giải câu 3 chỉ dành cho AI."
+				}
+			],
+			version: 1
+		}
+
+		const html = renderToStaticMarkup(<AdminExamBuilder exam={exam} />)
+
+		const paperSheets = html.match(/data-slot="exam-paper-sheet"/g) ?? []
+		const paperQuestions = html.match(/data-slot="paper-question-item"/g) ?? []
+
+		expect(paperSheets).toHaveLength(1)
+		expect(paperQuestions).toHaveLength(3)
+		expect(html).toContain('data-slot="docx-exam-dropzone"')
+		expect(html).toContain('data-slot="file-upload-dropzone"')
+		expect(html).toContain('data-slot="exam-subject-select"')
+		expect(html).toContain('data-slot="publish-exam-button"')
+		expect(html).toContain("Xuất bản đề thi")
+		expect(html).toContain("PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn")
+		expect(html).toContain("PHẦN III. Câu trắc nghiệm trả lời ngắn")
+		expect(html).not.toContain('data-slot="active-question-editor"')
+		expect(html).not.toContain("Xem lời giải tham khảo của giáo viên")
+		expect(html).not.toContain("Lời giải câu 1 chỉ dành cho AI.")
+		expect(html).not.toContain("mdxeditor")
+	})
+
+	it("renders published badge and open public exam button when isPublished is true", () => {
+		const exam = {
+			examId: ExamId.make("exam-published-2026"),
+			title: "Đề Vật lí Bắc Ninh",
+			stage: "high_school" as const,
+			gradeOrTrack: "12",
+			subject: "physics" as const,
+			durationSeconds: 3000,
+			questions: [
+				{
+					_tag: "MultipleChoiceQuestion" as const,
+					questionId: QuestionId.make("q-1"),
+					promptMarkdown: "Câu hỏi 1",
+					options: ["A", "B", "C", "D"] as const,
+					correctOptionIndex: 0 as const,
+					explanationMarkdown: "Giải thích 1"
 				}
 			],
 			version: 1
 		}
 
 		const html = renderToStaticMarkup(
-			<AdminExamBuilder exam={exam} initialActiveQuestionId={QuestionId.make("q-2")} />
+			<AdminExamBuilder
+				exam={exam}
+				isPublished
+				onOpenPublicExam={() => {}}
+			/>
 		)
 
-		const activeEditors = html.match(/data-slot="active-question-editor"/g) ?? []
-		const readOnlyCards = html.match(/data-slot="readonly-question-card"/g) ?? []
+		expect(html).toContain('data-slot="published-status-badge"')
+		expect(html).toContain("Đã xuất bản công khai")
+		expect(html).toContain('data-slot="open-public-exam-button"')
+		expect(html).toContain("Xem trên màn hình học sinh")
+	})
 
-		expect(activeEditors).toHaveLength(1)
-		expect(readOnlyCards).toHaveLength(2)
-		expect(html).toContain("Chen khoi chop S.ABCD")
-		expect(html).toContain("Chen so do pha he Sinh hoc")
-		expect(html).toContain('data-slot="textarea"')
+	it("renders Empty state when no exam is loaded and Skeleton state when isLoading is true", () => {
+		const emptyHtml = renderToStaticMarkup(<AdminExamBuilder exam={null} />)
+		expect(emptyHtml).toContain('data-slot="docx-exam-dropzone"')
+		expect(emptyHtml).toContain('data-slot="admin-exam-empty"')
+		expect(emptyHtml).toContain("Chưa có đề thi nào được nạp")
+		expect(emptyHtml).not.toContain('data-slot="exam-paper-sheet"')
+		expect(emptyHtml).not.toContain("Đề thi thử Hóa học 10 THPT Quốc gia")
+
+		const loadingHtml = renderToStaticMarkup(
+			<AdminExamBuilder exam={null} isLoading />
+		)
+		expect(loadingHtml).toContain('data-slot="admin-exam-loading-skeleton"')
+		expect(loadingHtml).toContain('data-slot="skeleton"')
+	})
+
+	it("renders PDF-imported exams with dynamic section counts, official answer key toggle, and cropped inline figures", async () => {
+		const rawPdfExam = await parsePdfExamArchive(
+			new TextEncoder().encode("%PDF-1.7\n%%EOF"),
+			{
+				title: "Đề khảo sát Toán 12 Bắc Ninh",
+				subject: "math",
+				sectionCounts: { part1Count: 12, part2Count: 4, part3Count: 6 }
+			}
+		)
+		const resolved = await resolvePdfCropPlaceholdersInExam({
+			...rawPdfExam,
+			pageImages: ["data:image/jpeg;base64,/9j/4AAQSkZJRg=="]
+		})
+
+		const html = renderToStaticMarkup(
+			<AdminExamBuilder exam={resolved.exam} defaultAnswerKeyDialogOpen />
+		)
+		expect(html).toContain('data-slot="toggle-official-answer-key-btn"')
+		expect(html).toContain('data-slot="admin-section-counts"')
+		expect(html).toContain('data-slot="open-answer-key-dialog"')
+		expect(html).toContain('data-slot="answer-key-dialog"')
+		expect(html).toContain('data-slot="answer-key-mcq-row"')
+		expect(html).toContain('data-slot="answer-key-tf-row"')
+		expect(html).toContain('data-slot="answer-key-short-row"')
+		expect(html).toContain('data-slot="save-answer-key-dialog-button"')
+		expect(html).not.toContain('data-slot="answer-key-textarea"')
+		expect(html).toContain('data-slot="toggle-pdf-pages-preview"')
+		expect(
+			html.match(/data-slot="paper-question-item"/g) ?? []
+		).toHaveLength(22)
 	})
 })

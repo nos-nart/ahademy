@@ -155,6 +155,19 @@ export {
 	MenubarShortcut,
 } from "./components/menubar";
 
+export {
+	NavigationMenu,
+	NavigationMenuList,
+	NavigationMenuItem,
+	NavigationMenuContent,
+	NavigationMenuTrigger,
+	NavigationMenuLink,
+	NavigationMenuIndicator,
+	NavigationMenuPositioner,
+	NavigationMenuViewport,
+	navigationMenuTriggerStyle,
+} from "./components/navigation-menu";
+
 export { HoverCard, HoverCardTrigger, HoverCardContent } from "./components/hover-card";
 
 export {

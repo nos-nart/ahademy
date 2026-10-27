@@ -5,13 +5,21 @@ import {
 	QuestionId,
 	UserId
 } from "@ahademy/domain"
+import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
-import { ExamSimulator, StudentProgressDashboard } from "../src/index"
+import {
+	AhademyAtomRegistryProvider,
+	examAnswerProposalsAtom,
+	ExamSimulator,
+	StudentProgressDashboard,
+	submitCommunityAnswerProposalInAtoms,
+	upvoteCommunityAnswerProposalInAtoms
+} from "../src/index"
 
 const sampleExam: MockExam = {
 	examId: ExamId.makeUnsafe("exam-thpt-2026"),
-	title: "De thi thu THPT Quoc Gia Mon Vat Ly",
+	title: "Đề thi thử THPT Quốc gia Môn Vật Lý",
 	stage: "high_school",
 	gradeOrTrack: "12",
 	subject: "physics",
@@ -21,7 +29,7 @@ const sampleExam: MockExam = {
 		{
 			_tag: "MultipleChoiceQuestion",
 			questionId: QuestionId.makeUnsafe("q-1"),
-			promptMarkdown: "Cong thuc tinh chu ky con lac don:",
+			promptMarkdown: "Công thức tính chu kỳ con lắc đơn:",
 			options: [
 				"$T = 2\\pi\\sqrt{l/g}$",
 				"$T = 2\\pi\\sqrt{g/l}$",
@@ -29,7 +37,7 @@ const sampleExam: MockExam = {
 				"$T = 2\\pi l/g$"
 			],
 			correctOptionIndex: 0,
-			explanationMarkdown: "Chu ky con lac don phu thuoc chieu dai l va gia toc g.",
+			explanationMarkdown: "Chu kỳ con lắc đơn phụ thuộc chiều dài l và gia tốc g.",
 			conceptId: ConceptId.makeUnsafe("phys-12-pendulum")
 		}
 	]
@@ -37,7 +45,7 @@ const sampleExam: MockExam = {
 
 const multiQuestionExam: MockExam = {
 	examId: ExamId.makeUnsafe("exam-thpt-multi"),
-	title: "De thi thu THPT Quoc Gia Tong Hop",
+	title: "Đề thi thử THPT Quốc gia Tổng Hợp",
 	stage: "high_school",
 	gradeOrTrack: "12",
 	subject: "physics",
@@ -47,7 +55,7 @@ const multiQuestionExam: MockExam = {
 		{
 			_tag: "MultipleChoiceQuestion",
 			questionId: QuestionId.makeUnsafe("q-1"),
-			promptMarkdown: "Cau 1: Cong thuc chu ky con lac don:",
+			promptMarkdown: "Câu 1: Công thức chu kỳ con lắc đơn:",
 			options: [
 				"$T = 2\\pi\\sqrt{l/g}$",
 				"$T = 2\\pi\\sqrt{g/l}$",
@@ -55,41 +63,41 @@ const multiQuestionExam: MockExam = {
 				"$T = 2\\pi l/g$"
 			],
 			correctOptionIndex: 0,
-			explanationMarkdown: "Loi giai cau 1.",
+			explanationMarkdown: "Lời giải câu 1.",
 			conceptId: ConceptId.makeUnsafe("phys-12-pendulum")
 		},
 		{
 			_tag: "TrueFalseClusterQuestion",
 			questionId: QuestionId.makeUnsafe("q-2"),
-			promptMarkdown: "Cau 2: Xet con lac lo xo dao dong dieu hoa:",
+			promptMarkdown: "Câu 2: Xét con lắc lò xo dao động điều hòa:",
 			statements: [
 				{
-					textMarkdown: "Dong nang bien thien tuan hoan voi chu ky $T/2$.",
+					textMarkdown: "Động năng biến thiên tuần hoàn với chu kỳ $T/2$.",
 					isTrue: true
 				},
 				{
-					textMarkdown: "The nang bien thien voi chu ky $2T$.",
+					textMarkdown: "Thế năng biến thiên với chu kỳ $2T$.",
 					isTrue: false
 				},
 				{
-					textMarkdown: "Co nang duoc bao toan.",
+					textMarkdown: "Cơ năng được bảo toàn.",
 					isTrue: true
 				},
 				{
-					textMarkdown: "Van toc cuc dai tai vi tri can bang.",
+					textMarkdown: "Vận tốc cực đại tại vị trí cân bằng.",
 					isTrue: true
 				}
 			],
-			explanationMarkdown: "Loi giai cau 2.",
+			explanationMarkdown: "Lời giải câu 2.",
 			conceptId: ConceptId.makeUnsafe("phys-12-spring")
 		},
 		{
 			_tag: "ShortResponseQuestion",
 			questionId: QuestionId.makeUnsafe("q-3"),
-			promptMarkdown: "Cau 3: Tinh chu ky con lac khi $l = 1m$, lay $g = \\pi^2$.",
+			promptMarkdown: "Câu 3: Tính chu kỳ con lắc khi $l = 1m$, lấy $g = \\pi^2$.",
 			expectedNumericAnswer: 2,
 			tolerance: 0.01,
-			explanationMarkdown: "Loi giai cau 3.",
+			explanationMarkdown: "Lời giải câu 3.",
 			conceptId: ConceptId.makeUnsafe("phys-12-pendulum")
 		}
 	]
@@ -100,7 +108,7 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 		const html = renderToStaticMarkup(<ExamSimulator exam={sampleExam} />)
 
 		expect(html).toContain(sampleExam.title)
-		expect(html).toContain("Bat dau lam bai")
+		expect(html).toContain("Bắt đầu làm bài")
 		expect(html).toContain('data-slot="card"')
 		expect(html).toContain('data-slot="button"')
 	})
@@ -152,28 +160,105 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 			/>
 		)
 
-		// Palette contains all question navigation buttons
-		expect(html).toContain("Bang cau hoi")
-		expect(html).toContain("Cau 1")
-		expect(html).toContain("Cau 2")
-		expect(html).toContain("Cau 3")
+		expect(html).toContain("Bảng câu hỏi")
+		expect(html).toContain("Câu 1")
+		expect(html).toContain("Câu 2")
+		expect(html).toContain("Câu 3")
 
-		// Active question is q-2 (TrueFalseClusterQuestion)
-		expect(html).toContain("Cau hoi q-2")
-		expect(html).toContain("Cau 2: Xet con lac lo xo dao dong dieu hoa:")
-		expect(html).toContain("Dong nang bien thien tuan hoan voi chu ky")
-		expect(html).toContain("The nang bien thien voi chu ky")
-		expect(html).toContain("Co nang duoc bao toan.")
-		expect(html).toContain("Van toc cuc dai tai vi tri can bang.")
+		expect(html).toContain('data-slot="exam-paper-sheet"')
+		expect(html.match(/data-slot="paper-question-item"/g) ?? []).toHaveLength(3)
+		expect(html).toContain("Câu q-2")
+		expect(html).toContain("Câu 2: Xét con lắc lò xo dao động điều hòa:")
+		expect(html).toContain("Động năng biến thiên tuần hoàn với chu kỳ")
+		expect(html).toContain("Thế năng biến thiên với chu kỳ")
+		expect(html).toContain("Cơ năng được bảo toàn.")
+		expect(html).toContain("Vận tốc cực đại tại vị trí cân bằng.")
 		expect(html).toContain('data-slot="stem-markdown"')
 		expect(html).toContain('data-math-inline="T/2"')
 
-		// Toggle buttons for True / False
-		expect(html).toContain("Dung")
+		expect(html).toContain("Đúng")
 		expect(html).toContain("Sai")
 
-		// Action buttons
-		expect(html).toContain("Danh dau xem lai")
-		expect(html).toContain("Nop bai")
+		expect(html).toContain("Đánh dấu xem lại")
+		expect(html).toContain("Nộp bài")
+	})
+
+	it("shows clickable per-question AI coaching actions (ELI5, step-by-step hint, formula deep dive) in practice mode and hides them in challenge mode", () => {
+		const practiceHtml = renderToStaticMarkup(
+			<ExamSimulator
+				exam={multiQuestionExam}
+				initialState="InProgress"
+				initialMode="practice"
+				initialActiveQuestionId={QuestionId.makeUnsafe("q-1")}
+			/>
+		)
+
+		expect(practiceHtml).toContain('data-slot="exam-mode-switcher"')
+		expect(practiceHtml).toContain('data-slot="question-ai-actions"')
+		expect(practiceHtml).toContain('data-slot="ask-ai-eli5"')
+		expect(practiceHtml).toContain('data-slot="ask-ai-step-hint"')
+		expect(practiceHtml).toContain('data-slot="ask-ai-formula"')
+		expect(practiceHtml).toContain("Giải thích dễ hiểu (ELI5)")
+		expect(practiceHtml).toContain("Gợi ý từng bước (không lộ đáp án)")
+		expect(practiceHtml).toContain("Giải thích chi tiết công thức")
+
+		const challengeHtml = renderToStaticMarkup(
+			<ExamSimulator
+				exam={multiQuestionExam}
+				initialState="InProgress"
+				initialMode="challenge"
+				initialActiveQuestionId={QuestionId.makeUnsafe("q-1")}
+			/>
+		)
+
+		expect(challengeHtml).toContain('data-slot="exam-mode-switcher"')
+		expect(challengeHtml).toContain('data-slot="challenge-mode-notice"')
+		expect(challengeHtml).not.toContain('data-slot="question-ai-actions"')
+		expect(challengeHtml).not.toContain('data-slot="ask-ai-eli5"')
+		expect(challengeHtml).not.toContain("Giải thích dễ hiểu (ELI5)")
+	})
+
+	it("renders student community answer proposals and voting when an exam has no official answer key (hasOfficialAnswerKey: false)", () => {
+		const registry = AtomRegistry.make()
+		const noKeyExam: MockExam = {
+			...multiQuestionExam,
+			hasOfficialAnswerKey: false
+		}
+
+		submitCommunityAnswerProposalInAtoms(registry, {
+			examId: noKeyExam.examId,
+			questionId: QuestionId.makeUnsafe("q-1"),
+			answerLabel: "A",
+			explanationMarkdown: "Áp dụng công thức T = 2π√(l/g)",
+			authorDisplayName: "Nguyễn Minh Khôi"
+		})
+		const proposalsBefore = AsyncResult.getOrElse(
+			registry.get(examAnswerProposalsAtom),
+			() => []
+		)
+		const firstId = proposalsBefore[0]?.proposalId ?? ""
+		upvoteCommunityAnswerProposalInAtoms(registry, firstId)
+		upvoteCommunityAnswerProposalInAtoms(registry, firstId)
+
+		const html = renderToStaticMarkup(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<ExamSimulator
+					exam={noKeyExam}
+					initialState="InProgress"
+					initialActiveQuestionId={QuestionId.makeUnsafe("q-1")}
+				/>
+			</AhademyAtomRegistryProvider>
+		)
+
+		expect(html).toContain('data-slot="no-official-answer-key-badge"')
+		expect(html).toContain('data-slot="toggle-community-voting-mode-btn"')
+		expect(html).toContain('data-slot="question-community-votes"')
+		expect(html).toContain('data-slot="community-leading-answer"')
+		expect(html).toContain("Dẫn đầu: A (100%)")
+		expect(html).toContain('data-slot="answer-proposal-row"')
+		expect(html).toContain("Áp dụng công thức T = 2π√(l/g)")
+		expect(html).toContain('data-slot="vote-answer-proposal-btn"')
+		expect(html).toContain('data-slot="submit-answer-proposal-form"')
+		expect(html).toContain('data-slot="submit-answer-proposal-btn"')
 	})
 })

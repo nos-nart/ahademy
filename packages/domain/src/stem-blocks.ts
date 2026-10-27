@@ -215,6 +215,86 @@ export const makeMath3DPreset = (
 	}
 }
 
+export const makeDefaultStemBlock = (
+	language: StemFenceLanguage
+): StemBlockSpec => {
+	switch (language) {
+		case "math-2d":
+			return {
+				_tag: "math-2d",
+				xDomain: [-5, 5],
+				yDomain: [-5, 5],
+				functions: [
+					{
+						id: "f1",
+						expression: "x^3 - 3*x",
+						labelLatex: "y = x^3 - 3x"
+					}
+				],
+				vectors: [
+					{
+						id: "v1",
+						tail: [0, 0],
+						tip: [2, 3],
+						labelLatex: "\\vec{u}"
+					}
+				]
+			}
+		case "math-3d":
+			return makeMath3DPreset("pyramid_sabcd")
+		case "chem-2d":
+			return {
+				_tag: "chem-2d",
+				smiles: "CC(=O)OC1=CC=CC=C1C(=O)O",
+				caption: "Axit axetylsalixylic (Aspirin)"
+			}
+		case "bio-diagram":
+			return {
+				_tag: "bio-diagram",
+				diagramKind: "pedigree",
+				nodes: [
+					{
+						id: "I-1",
+						generation: 1,
+						sex: "male",
+						phenotype: "affected",
+						label: "I.1"
+					},
+					{
+						id: "I-2",
+						generation: 1,
+						sex: "female",
+						phenotype: "carrier",
+						label: "I.2"
+					},
+					{
+						id: "II-1",
+						generation: 2,
+						sex: "male",
+						phenotype: "unaffected",
+						label: "II.1"
+					}
+				],
+				sequenceTemplate: "5'-ATG CGA TAC TAA-3'"
+			}
+		case "cs-graph":
+			return {
+				_tag: "cs-graph",
+				directed: true,
+				nodes: [
+					{ id: "A", label: "A", x: 60, y: 60 },
+					{ id: "B", label: "B", x: 160, y: 40 },
+					{ id: "C", label: "C", x: 240, y: 100 }
+				],
+				edges: [
+					{ from: "A", to: "B", weight: 4 },
+					{ from: "B", to: "C", weight: 2 },
+					{ from: "A", to: "C", weight: 7 }
+				]
+			}
+	}
+}
+
 export const decodeStemBlockFence = (
 	language: string,
 	rawJson: string

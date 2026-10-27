@@ -3,7 +3,7 @@ import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
 describe("@ahademy/tailwind nos-ui theme and typography", () => {
-	it("defines Space Grotesk, Playfair Display, and nos-ui elevate utilities without shadcn", () => {
+	it("defines Space Grotesk, Playfair Display, base border-color reset, bg-grid-pattern, and nos-ui elevate utilities", () => {
 		const themePath = resolve(
 			import.meta.dirname,
 			"../../tailwind/src/theme.css"
@@ -14,7 +14,12 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 		expect(css).not.toContain("tw-animate-css")
 		expect(css).toContain("Space Grotesk")
 		expect(css).toContain("Playfair Display")
+		expect(css).toContain("border-color: var(--color-border);")
+		expect(css).toContain("@utility bg-grid-pattern")
+		expect(css).toContain("background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;")
 		expect(css).toContain("@utility elevate")
 		expect(css).toContain("@custom-variant not-disabled")
+		expect(css).toContain("@keyframes ahademy-route-fade-in")
+		expect(css).toContain("::view-transition-new(root)")
 	})
 })

@@ -4,10 +4,16 @@
 	"type": "module",
 	"packageManager": "pnpm@10.17.1",
 	"scripts": {
+		"dev": "pnpm --parallel --filter @ahademy/server --filter @ahademy/web run dev",
+		"dev:web": "pnpm --filter @ahademy/web run dev",
+		"dev:server": "pnpm --filter @ahademy/server run dev",
+		"db:push": "pnpm --filter @ahademy/database run db:push",
 		"build": "pnpm --recursive run build",
 		"typecheck": "pnpm --recursive run typecheck",
 		"lint": "oxlint",
-		"test": "pnpm --recursive run test"
+		"test": "pnpm --recursive run test",
+		"docker:up": "docker compose up -d",
+		"docker:down": "docker compose down"
 	},
 	"devDependencies": {
 		"@ahademy/config": "workspace:*",

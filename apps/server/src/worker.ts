@@ -20,6 +20,7 @@ import {
 	makeInMemoryExamAndProgressLayer,
 	ProgressRpcHandlersLive
 } from "./exam-service"
+import { paraglideMiddleware } from "./paraglide/server"
 
 export interface AhademyWorkerOptions {
 	readonly authConfig?: AuthConfig | undefined
@@ -116,8 +117,8 @@ export const makeAhademyWorkerHandler = (
 let defaultWorkerHandler: AhademyWorkerHandler | undefined
 
 export default {
-	fetch: (request: Request): Promise<Response> => {
-		defaultWorkerHandler ??= makeAhademyWorkerHandler()
-		return defaultWorkerHandler.fetch(request)
+	fetch(req: Request): Promise<Response> {
+		const handler = (defaultWorkerHandler ??= makeAhademyWorkerHandler())
+		return paraglideMiddleware(req, () => handler.fetch(req))
 	}
 }

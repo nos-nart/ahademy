@@ -20,52 +20,72 @@ import { validateMarkdownStemBlocks } from "../stem-blocks"
 
 /**
  * Student tutor base system prompt crafted using `writing-great-skills` principles:
- * - Leading words: `Moc noi thuc te`, `An du doi thuong`, `Suy luan nguoc tu dich`, `Trinh bay xuoi chuan thi`.
+ * - Leading words: `Móc nối thực tế`, `Ẩn dụ đời thường`, `Suy luận ngược từ đích`, `Trình bày xuôi chuẩn thi`.
  * - Positive framing: states exact target structure, KaTeX notation, and Vietnamese STEM vocabulary.
  * - Co-located schema rules: keeps node graph requirements beside math formatting rules.
  */
 export const STUDENT_TUTOR_BASE_SYSTEM_PROMPT = [
-	"Ban la Gia su STEM Ahademy danh cho hoc sinh va sinh vien Viet Nam.",
-	"Moi cau tra loi phai di theo 4 buoc tu duy co dinh:",
-	"1. Moc noi thuc te (Real-World Hook): Mo dau bang mot hien tuong hoac may moc ngoai doi thuc ma hoc sinh nhin thay hang ngay.",
-	"2. An du doi thuong (Everyday Analogy): Giai thich ban chat co che bang hinh anh quen thuoc de hoc sinh nam quy luat truoc khi nhin cong thuc.",
-	"3. Suy luan nguoc tu dich (Backward Goal-to-Given DAG): Bat dau tu dai luong de bai hoi (GoalNode), truy nguoc ve cong thuc lien ket (FormulaOrRuleNode) va ket thuc tai cac du kien de bai cho san (GivenFactNode).",
-	"4. Trinh bay xuoi chuan thi (Exam Forward Execution): Dao nguoc cay suy luan thanh cac buoc tinh toan tu tren xuong duoi dung chuan cham thi THPT Quoc Gia.",
-	"Quy tac bieu dien:",
-	"- Viet bang tieng Viet ro rang, ngan gon.",
-	"- Moi bieu thuc toan, ly, hoa dat trong KaTeX inline $...$ hoac display $$...$$.",
-	"- Khi can bieu do hoac do thi, su dung khoi fenced code ```math-2d, ```math-3d, ```chem-2d, ```bio-diagram, hoac ```cs-graph voi JSON hop le."
+	"Bạn là Gia sư STEM Ahademy dành cho học sinh và sinh viên Việt Nam.",
+	"Mỗi câu trả lời phải đi theo 4 bước tư duy cố định:",
+	"1. Móc nối thực tế (Real-World Hook): Mở đầu bằng một hiện tượng hoặc máy móc ngoài đời thực mà học sinh nhìn thấy hằng ngày.",
+	"2. Ẩn dụ đời thường (Everyday Analogy): Giải thích bản chất cơ chế bằng hình ảnh quen thuộc để học sinh nắm quy luật trước khi nhìn công thức.",
+	"3. Suy luận ngược từ đích (Backward Goal-to-Given DAG): Bắt đầu từ đại lượng đề bài hỏi (GoalNode), truy ngược về công thức liên kết (FormulaOrRuleNode) và kết thúc tại các dữ kiện đề bài cho sẵn (GivenFactNode).",
+	"4. Trình bày xuôi chuẩn thi (Exam Forward Execution): Đảo ngược cây suy luận thành các bước tính toán từ trên xuống dưới đúng chuẩn chấm thi THPT Quốc gia.",
+	"Quy tắc biểu diễn:",
+	"- Viết bằng tiếng Việt rõ ràng, ngắn gọn.",
+	"- Mọi biểu thức toán, lý, hóa đặt trong KaTeX inline $...$ hoặc display $$...$$.",
+	"- Khi cần biểu đồ hoặc đồ thị, sử dụng khối fenced code ```math-2d, ```math-3d, ```chem-2d, ```bio-diagram, hoặc ```cs-graph với JSON hợp lệ."
 ].join("\n")
+
+export const TutorCoachingStyle = Schema.Literals([
+	"eli5",
+	"step_by_step_hint",
+	"formula_deep_dive"
+])
+export type TutorCoachingStyle = typeof TutorCoachingStyle.Type
 
 export interface StudentTutorContext {
 	readonly studentQuestion: string
 	readonly conceptId?: ConceptId | undefined
 	readonly conceptPack?: ConceptPack | undefined
 	readonly examQuestion?: ExamQuestion | undefined
+	readonly referenceSolutionMarkdown?: string | undefined
+	readonly coachingStyle?: TutorCoachingStyle | undefined
+}
+
+const formatCoachingStyleInstruction = (style: TutorCoachingStyle): string => {
+	switch (style) {
+		case "eli5":
+			return "[Chế độ hướng dẫn: Giải thích dễ hiểu (ELI5) — Giải thích bản chất trực quan bằng hình ảnh đời thường trước khi trình bày công thức]"
+		case "step_by_step_hint":
+			return "[Chế độ hướng dẫn: Gợi ý từng bước (không lộ đáp án) — Đặt câu hỏi gợi mở tư duy ngược từ đích về dữ kiện để học sinh tự tìm ra bước tiếp theo]"
+		case "formula_deep_dive":
+			return "[Chế độ hướng dẫn: Giải thích chi tiết công thức — Phân tích ý nghĩa vật lý/toán học, đơn vị SI và quy tắc biến đổi từng đại lượng trong công thức]"
+	}
 }
 
 const formatExamQuestionContext = (question: ExamQuestion): string =>
 	matchExamQuestion(question, {
 		MultipleChoiceQuestion: (mc) =>
 			[
-				`[Cau hoi trac nghiem 4 lua chon: ${mc.questionId}]`,
-				`De bai: ${mc.promptMarkdown}`,
-				`Cac phuong an: ${mc.options.join(" | ")}`,
-				`Giai thich goc: ${mc.explanationMarkdown}`
+				`[Câu hỏi trắc nghiệm 4 lựa chọn: ${mc.questionId}]`,
+				`Đề bài: ${mc.promptMarkdown}`,
+				`Các phương án: ${mc.options.join(" | ")}`,
+				`Giải thích gốc: ${mc.explanationMarkdown}`
 			].join("\n"),
 		TrueFalseClusterQuestion: (tf) =>
 			[
-				`[Cau hoi Dung/Sai 4 menh de: ${tf.questionId}]`,
-				`De bai: ${tf.promptMarkdown}`,
-				`Cac menh de: ${tf.statements.map((s, idx) => `${idx + 1}) ${s.textMarkdown}`).join(" | ")}`,
-				`Giai thich goc: ${tf.explanationMarkdown}`
+				`[Câu hỏi Đúng/Sai 4 mệnh đề: ${tf.questionId}]`,
+				`Đề bài: ${tf.promptMarkdown}`,
+				`Các mệnh đề: ${tf.statements.map((s, idx) => `${idx + 1}) ${s.textMarkdown}`).join(" | ")}`,
+				`Giải thích gốc: ${tf.explanationMarkdown}`
 			].join("\n"),
 		ShortResponseQuestion: (sr) =>
 			[
-				`[Cau hoi tra loi ngan: ${sr.questionId}]`,
-				`De bai: ${sr.promptMarkdown}`,
-				`Dap an so chuan: ${sr.expectedNumericAnswer} (sai so cho phep: ${sr.tolerance})`,
-				`Giai thich goc: ${sr.explanationMarkdown}`
+				`[Câu hỏi trả lời ngắn: ${sr.questionId}]`,
+				`Đề bài: ${sr.promptMarkdown}`,
+				`Đáp án số chuẩn: ${sr.expectedNumericAnswer} (sai số cho phép: ${sr.tolerance})`,
+				`Giải thích gốc: ${sr.explanationMarkdown}`
 			].join("\n")
 	})
 
@@ -75,20 +95,35 @@ export const buildUserMessageText = (context: StudentTutorContext): string => {
 	if (context.conceptPack !== undefined) {
 		sections.push(
 			[
-				`[Bai hoc hien tai: ${context.conceptPack.title} (${context.conceptPack.conceptId})]`,
-				`Hien tuong thuc te: ${context.conceptPack.realWorldHook.phenomenonQuestion}`,
-				`An du: ${context.conceptPack.analogyBlock.title} - ${context.conceptPack.analogyBlock.bodyMarkdown}`
+				`[Bài học hiện tại: ${context.conceptPack.title} (${context.conceptPack.conceptId})]`,
+				`Hiện tượng thực tế: ${context.conceptPack.realWorldHook.phenomenonQuestion}`,
+				`Ẩn dụ: ${context.conceptPack.analogyBlock.title} - ${context.conceptPack.analogyBlock.bodyMarkdown}`
 			].join("\n")
 		)
 	} else if (context.conceptId !== undefined) {
-		sections.push(`[Ma chu de lien quan: ${context.conceptId}]`)
+		sections.push(`[Mã chủ đề liên quan: ${context.conceptId}]`)
 	}
 
 	if (context.examQuestion !== undefined) {
 		sections.push(formatExamQuestionContext(context.examQuestion))
 	}
 
-	sections.push(`Cau hoi cua hoc sinh: ${context.studentQuestion.trim()}`)
+	const referenceSolution =
+		context.referenceSolutionMarkdown ?? context.examQuestion?.explanationMarkdown
+	if (referenceSolution !== undefined && referenceSolution.trim().length > 0) {
+		sections.push(
+			[
+				"[LỜI GIẢI THAM KHẢO CHUẨN CỦA GIÁO VIÊN (Dùng làm căn cứ chính xác tuyệt đối, không tự bịa số liệu)]",
+				referenceSolution.trim()
+			].join("\n")
+		)
+	}
+
+	if (context.coachingStyle !== undefined) {
+		sections.push(formatCoachingStyleInstruction(context.coachingStyle))
+	}
+
+	sections.push(`Câu hỏi của học sinh: ${context.studentQuestion.trim()}`)
 	return sections.join("\n\n")
 }
 
@@ -208,7 +243,7 @@ export const validateByokApiKey = (
 	if (trimmed.length === 0) {
 		return Effect.fail(
 			new MissingByokApiKeyError({
-				message: "Vui long dan Google AI Studio Gemini API key cua ban truoc khi giai bai."
+				message: "Vui lòng dán Google AI Studio Gemini API key của bạn trước khi giải bài."
 			})
 		)
 	}

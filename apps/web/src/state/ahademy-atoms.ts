@@ -1,0 +1,717 @@
+import {
+	type CommunityAnalogyRecord,
+	type ConceptMasteryRecord,
+	type ExamId,
+	type ExamQuestionAnswer,
+	ExamQuestionAnswerProposal,
+	type LeaderboardEntry,
+	MockExam,
+	type QuestionId,
+	type StudentProgressSummary,
+	type ThreadCategory,
+	ThreadId,
+	type ThreadWithReplies,
+	type TopExplainerEntry,
+	UserId
+} from "@ahademy/domain"
+import { RegistryContext, useAtomValue } from "@effect/atom-react"
+import { Schema } from "effect"
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity"
+import { createElement, type ReactNode, useContext } from "react"
+
+export const PUBLISHED_EXAM_STORAGE_KEY = "ahademy:published-exam:v1"
+export const PUBLISHED_EXAM_CATALOG_STORAGE_KEY =
+	"ahademy:published-exam-catalog:v1"
+
+export interface StoredExamCatalogEntry {
+	readonly exam: MockExam
+	readonly r2Key: string
+	readonly publishedAtIso: string
+	readonly compressedImageBytes: number
+}
+
+export interface ModerationUserAccountEntry {
+	readonly userId: string
+	readonly displayName: string
+	readonly email: string
+	readonly isBanned: boolean
+	readonly banReason?: string | undefined
+	readonly bannedAtIso?: string | undefined
+}
+
+export interface StudentProgressViewData {
+	readonly summary: StudentProgressSummary
+	readonly mastery: ReadonlyArray<ConceptMasteryRecord>
+	readonly leaderboard: ReadonlyArray<LeaderboardEntry>
+}
+
+export interface CommunityViewData {
+	readonly threads: ReadonlyArray<ThreadWithReplies>
+	readonly communityAnalogies: ReadonlyArray<CommunityAnalogyRecord>
+	readonly topExplainers: ReadonlyArray<TopExplainerEntry>
+	readonly moderationUsers: ReadonlyArray<ModerationUserAccountEntry>
+}
+
+export const EMPTY_PROGRESS_VIEW_DATA: StudentProgressViewData = {
+	summary: {
+		userId: UserId.makeUnsafe("guest"),
+		completedExamCount: 0,
+		averageScore: 0,
+		masteredConceptCount: 0,
+		needsReviewConceptIds: []
+	},
+	mastery: [],
+	leaderboard: []
+}
+
+export const EMPTY_COMMUNITY_VIEW_DATA: CommunityViewData = {
+	threads: [],
+	communityAnalogies: [],
+	topExplainers: [],
+	moderationUsers: []
+}
+
+const StoredExamCatalogEntrySchema = Schema.Struct({
+	exam: MockExam,
+	r2Key: Schema.String,
+	publishedAtIso: Schema.String,
+	compressedImageBytes: Schema.Number
+})
+
+const decodeMockExamJson = Schema.decodeUnknownOption(
+	Schema.fromJsonString(MockExam)
+)
+const encodeMockExamJson = Schema.encodeSync(Schema.fromJsonString(MockExam))
+
+const decodeCatalogJson = Schema.decodeUnknownOption(
+	Schema.fromJsonString(Schema.Array(StoredExamCatalogEntrySchema))
+)
+const encodeCatalogJson = Schema.encodeSync(
+	Schema.fromJsonString(Schema.Array(StoredExamCatalogEntrySchema))
+)
+
+export function loadPublishedExamFromStorage(): MockExam | null {
+	if (
+		typeof window === "undefined" ||
+		typeof window.localStorage === "undefined"
+	) {
+		return null
+	}
+	try {
+		const raw = window.localStorage.getItem(PUBLISHED_EXAM_STORAGE_KEY)
+		if (raw === null || raw.length === 0) {
+			return null
+		}
+		const decoded = decodeMockExamJson(raw)
+		return decoded._tag === "Some" ? decoded.value : null
+	} catch {
+		return null
+	}
+}
+
+export function loadPublishedExamCatalogFromStorage(
+	seedExam?: MockExam
+): ReadonlyArray<StoredExamCatalogEntry> {
+	const entries: Array<StoredExamCatalogEntry> = []
+	if (
+		typeof window !== "undefined" &&
+		typeof window.localStorage !== "undefined"
+	) {
+		try {
+			const raw = window.localStorage.getItem(
+				PUBLISHED_EXAM_CATALOG_STORAGE_KEY
+			)
+			if (raw !== null && raw.length > 0) {
+				const decoded = decodeCatalogJson(raw)
+				if (decoded._tag === "Some") {
+					entries.push(...decoded.value)
+				}
+			}
+		} catch {
+			// Ignore malformed storage entries
+		}
+	}
+
+	const activeStored = loadPublishedExamFromStorage()
+	if (
+		activeStored !== null &&
+		!entries.some((item) => item.exam.examId === activeStored.examId)
+	) {
+		entries.unshift({
+			exam: activeStored,
+			r2Key: `packs/exams/${activeStored.examId}/v${activeStored.version}.json`,
+			publishedAtIso: "2026-10-27T08:00:00.000Z",
+			compressedImageBytes: 0
+		})
+	}
+
+	if (
+		seedExam !== undefined &&
+		!entries.some((item) => item.exam.examId === seedExam.examId)
+	) {
+		entries.push({
+			exam: seedExam,
+			r2Key: `packs/exams/${seedExam.examId}/v${seedExam.version}.json`,
+			publishedAtIso: "2026-10-26T00:00:00.000Z",
+			compressedImageBytes: 0
+		})
+	}
+
+	return entries
+}
+
+export function savePublishedExamToStorage(
+	exam: MockExam,
+	compressedImageBytes = 0
+): StoredExamCatalogEntry {
+	const r2Key = `packs/exams/${exam.examId}/v${exam.version}.json`
+	const entry: StoredExamCatalogEntry = {
+		exam,
+		r2Key,
+		publishedAtIso: new Date().toISOString(),
+		compressedImageBytes
+	}
+
+	if (
+		typeof window !== "undefined" &&
+		typeof window.localStorage !== "undefined"
+	) {
+		try {
+			window.localStorage.setItem(
+				PUBLISHED_EXAM_STORAGE_KEY,
+				encodeMockExamJson(exam)
+			)
+			const currentCatalog = loadPublishedExamCatalogFromStorage()
+			const filtered = currentCatalog.filter(
+				(item) => item.exam.examId !== exam.examId
+			)
+			const updated = [entry, ...filtered]
+			window.localStorage.setItem(
+				PUBLISHED_EXAM_CATALOG_STORAGE_KEY,
+				encodeCatalogJson(updated)
+			)
+		} catch {
+			// Ignore quota errors in restricted storage environments
+		}
+	}
+
+	if (typeof fetch !== "undefined") {
+		void fetch("/rpc", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				_tag: "UpsertMockExam",
+				exam
+			})
+		}).catch(() => undefined)
+	}
+
+	return entry
+}
+
+export function deletePublishedExamFromCatalog(
+	examId: string
+): ReadonlyArray<StoredExamCatalogEntry> {
+	const current = loadPublishedExamCatalogFromStorage()
+	const updated = current.filter((item) => item.exam.examId !== examId)
+	if (
+		typeof window !== "undefined" &&
+		typeof window.localStorage !== "undefined"
+	) {
+		try {
+			window.localStorage.setItem(
+				PUBLISHED_EXAM_CATALOG_STORAGE_KEY,
+				encodeCatalogJson(updated)
+			)
+			const active = loadPublishedExamFromStorage()
+			if (active?.examId === examId) {
+				window.localStorage.removeItem(PUBLISHED_EXAM_STORAGE_KEY)
+			}
+		} catch {
+			// Ignore storage errors
+		}
+	}
+	return updated
+}
+
+export function dispatchAhademyRpc(
+	tag:
+		| "UpdateCommunityPost"
+		| "BanUserAccount"
+		| "UnbanUserAccount"
+		| "CreateThread",
+	payload: Record<string, unknown>
+): void {
+	if (typeof fetch !== "undefined") {
+		void fetch("/rpc", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				_tag: tag,
+				...payload
+			})
+		}).catch(() => undefined)
+	}
+}
+
+export const publishedExamAtom = Atom.make<
+	AsyncResult.AsyncResult<MockExam | null>
+>(AsyncResult.success(loadPublishedExamFromStorage())).pipe(
+	Atom.keepAlive,
+	Atom.withLabel("ahademy:published-exam")
+)
+
+export const draftAdminExamAtom = Atom.make<
+	AsyncResult.AsyncResult<MockExam | null>
+>(AsyncResult.success(loadPublishedExamFromStorage())).pipe(
+	Atom.keepAlive,
+	Atom.withLabel("ahademy:draft-admin-exam")
+)
+
+export const examCatalogAtom = Atom.make<
+	AsyncResult.AsyncResult<ReadonlyArray<StoredExamCatalogEntry>>
+>(AsyncResult.success(loadPublishedExamCatalogFromStorage())).pipe(
+	Atom.keepAlive,
+	Atom.withLabel("ahademy:exam-catalog")
+)
+
+export const studentProgressAtom = Atom.make<
+	AsyncResult.AsyncResult<StudentProgressViewData>
+>(AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA)).pipe(
+	Atom.keepAlive,
+	Atom.withLabel("ahademy:student-progress")
+)
+
+export const communityStateAtom = Atom.make<
+	AsyncResult.AsyncResult<CommunityViewData>
+>(AsyncResult.success(EMPTY_COMMUNITY_VIEW_DATA)).pipe(
+	Atom.keepAlive,
+	Atom.withLabel("ahademy:community-state")
+)
+
+export const visibleCommunityThreadsAtom = Atom.make(
+	(get): AsyncResult.AsyncResult<ReadonlyArray<ThreadWithReplies>> =>
+		AsyncResult.map(get(communityStateAtom), (state) =>
+			state.threads.filter((item) => !item.thread.isHidden)
+		)
+).pipe(Atom.keepAlive, Atom.withLabel("ahademy:visible-community-threads"))
+
+export const appAtomRegistry = AtomRegistry.make()
+
+export function AhademyAtomRegistryProvider({
+	registry = appAtomRegistry,
+	children
+}: {
+	readonly registry?: AtomRegistry.AtomRegistry | undefined
+	readonly children: ReactNode
+}) {
+	return createElement(RegistryContext.Provider, { value: registry }, children)
+}
+
+export function useAhademyAtomRegistry(): AtomRegistry.AtomRegistry {
+	return useContext(RegistryContext)
+}
+
+export function isAsyncResultLoading<A, E>(
+	result: AsyncResult.AsyncResult<A, E>
+): boolean {
+	return AsyncResult.isInitial(result) || result.waiting
+}
+
+export function usePublishedExamResult(): AsyncResult.AsyncResult<MockExam | null> {
+	return useAtomValue(publishedExamAtom)
+}
+
+export function useDraftAdminExamResult(): AsyncResult.AsyncResult<MockExam | null> {
+	return useAtomValue(draftAdminExamAtom)
+}
+
+export function useExamCatalogResult(): AsyncResult.AsyncResult<
+	ReadonlyArray<StoredExamCatalogEntry>
+> {
+	return useAtomValue(examCatalogAtom)
+}
+
+export function useStudentProgressResult(): AsyncResult.AsyncResult<StudentProgressViewData> {
+	return useAtomValue(studentProgressAtom)
+}
+
+export function useCommunityStateResult(): AsyncResult.AsyncResult<CommunityViewData> {
+	return useAtomValue(communityStateAtom)
+}
+
+export function publishExamToAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	exam: MockExam,
+	compressedImageBytes = 0
+): void {
+	const entry = savePublishedExamToStorage(exam, compressedImageBytes)
+	const currentCatalog = AsyncResult.getOrElse(
+		registry.get(examCatalogAtom),
+		() => loadPublishedExamCatalogFromStorage()
+	)
+	const nextCatalog = [
+		entry,
+		...currentCatalog.filter((item) => item.exam.examId !== exam.examId)
+	]
+	registry.set(publishedExamAtom, AsyncResult.success(exam))
+	registry.set(draftAdminExamAtom, AsyncResult.success(exam))
+	registry.set(examCatalogAtom, AsyncResult.success(nextCatalog))
+}
+
+export function removeExamFromAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	examId: string
+): void {
+	deletePublishedExamFromCatalog(examId)
+	const currentCatalog = AsyncResult.getOrElse(
+		registry.get(examCatalogAtom),
+		() => loadPublishedExamCatalogFromStorage()
+	)
+	const nextCatalog = currentCatalog.filter(
+		(item) => item.exam.examId !== examId
+	)
+	registry.set(examCatalogAtom, AsyncResult.success(nextCatalog))
+	const currentPublished = AsyncResult.getOrElse(
+		registry.get(publishedExamAtom),
+		() => loadPublishedExamFromStorage()
+	)
+	if (currentPublished?.examId === examId) {
+		registry.set(publishedExamAtom, AsyncResult.success(null))
+	}
+}
+
+export function createCommunityThreadInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	input: {
+		readonly category: ThreadCategory
+		readonly title: string
+		readonly bodyMarkdown: string
+	}
+): void {
+	const currentResult = registry.get(communityStateAtom)
+	const current = AsyncResult.getOrElse(
+		currentResult,
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	const newThread: ThreadWithReplies = {
+		thread: {
+			threadId: ThreadId.makeUnsafe(`thread-${Date.now()}`),
+			authorId: UserId.makeUnsafe("guest-student"),
+			category: input.category,
+			title: input.title,
+			bodyMarkdown: input.bodyMarkdown,
+			replyCount: 0,
+			isHidden: true,
+			createdAtEpochMs: Date.now()
+		},
+		replies: []
+	}
+	dispatchAhademyRpc("CreateThread", {
+		category: input.category,
+		title: input.title,
+		bodyMarkdown: input.bodyMarkdown
+	})
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success({
+			...current,
+			threads: [newThread, ...current.threads]
+		})
+	)
+}
+
+export function toggleCommunityThreadHiddenInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	threadId: ThreadId,
+	nextHidden: boolean
+): void {
+	dispatchAhademyRpc("UpdateCommunityPost", {
+		targetType: "thread",
+		targetId: threadId,
+		isHidden: nextHidden
+	})
+	const current = AsyncResult.getOrElse(
+		registry.get(communityStateAtom),
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success({
+			...current,
+			threads: current.threads.map((item) =>
+				item.thread.threadId === threadId
+					? { ...item, thread: { ...item.thread, isHidden: nextHidden } }
+					: item
+			)
+		})
+	)
+}
+
+export function banUserAccountInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	input: {
+		readonly userId: string
+		readonly banReason: string
+		readonly hideUserContributions: boolean
+	}
+): void {
+	dispatchAhademyRpc("BanUserAccount", {
+		userId: input.userId,
+		banReason: input.banReason,
+		hideUserContributions: input.hideUserContributions
+	})
+	const current = AsyncResult.getOrElse(
+		registry.get(communityStateAtom),
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	const exists = current.moderationUsers.some((u) => u.userId === input.userId)
+	const nextUsers: ReadonlyArray<ModerationUserAccountEntry> = exists
+		? current.moderationUsers.map((u) =>
+				u.userId === input.userId
+					? {
+							...u,
+							isBanned: true,
+							banReason: input.banReason,
+							bannedAtIso: new Date().toISOString()
+						}
+					: u
+			)
+		: [
+				{
+					userId: input.userId,
+					displayName: input.userId,
+					email: `${input.userId}@student.ahademy.vn`,
+					isBanned: true,
+					banReason: input.banReason,
+					bannedAtIso: new Date().toISOString()
+				},
+				...current.moderationUsers
+			]
+
+	const nextThreads = input.hideUserContributions
+		? current.threads.map((item) =>
+				item.thread.authorId === input.userId
+					? { ...item, thread: { ...item.thread, isHidden: true } }
+					: item
+			)
+		: current.threads
+
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success({
+			...current,
+			threads: nextThreads,
+			moderationUsers: nextUsers
+		})
+	)
+}
+
+export function unbanUserAccountInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	userId: string
+): void {
+	dispatchAhademyRpc("UnbanUserAccount", { userId })
+	const current = AsyncResult.getOrElse(
+		registry.get(communityStateAtom),
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success({
+			...current,
+			moderationUsers: current.moderationUsers.map((u) =>
+				u.userId === userId
+					? {
+							userId: u.userId,
+							displayName: u.displayName,
+							email: u.email,
+							isBanned: false
+						}
+					: u
+			)
+		})
+	)
+}
+
+export const EXAM_ANSWER_PROPOSALS_STORAGE_KEY =
+	"ahademy:exam-answer-proposals:v1"
+
+const AnswerProposalListSchema = Schema.Array(ExamQuestionAnswerProposal)
+const decodeAnswerProposalsJson = Schema.decodeUnknownSync(
+	Schema.fromJsonString(AnswerProposalListSchema)
+)
+const encodeAnswerProposalsJson = Schema.encodeSync(
+	Schema.fromJsonString(AnswerProposalListSchema)
+)
+
+export function loadAnswerProposalsFromStorage(): ReadonlyArray<ExamQuestionAnswerProposal> {
+	if (
+		typeof window === "undefined" ||
+		typeof window.localStorage === "undefined"
+	) {
+		return []
+	}
+	try {
+		const raw = window.localStorage.getItem(EXAM_ANSWER_PROPOSALS_STORAGE_KEY)
+		if (raw === null || raw.trim() === "") {
+			return []
+		}
+		return decodeAnswerProposalsJson(raw)
+	} catch {
+		return []
+	}
+}
+
+function saveAnswerProposalsToStorage(
+	proposals: ReadonlyArray<ExamQuestionAnswerProposal>
+): void {
+	if (
+		typeof window !== "undefined" &&
+		typeof window.localStorage !== "undefined"
+	) {
+		try {
+			window.localStorage.setItem(
+				EXAM_ANSWER_PROPOSALS_STORAGE_KEY,
+				encodeAnswerProposalsJson(proposals)
+			)
+		} catch {
+			// Ignore quota errors
+		}
+	}
+}
+
+export const examAnswerProposalsAtom = Atom.make<
+	AsyncResult.AsyncResult<ReadonlyArray<ExamQuestionAnswerProposal>>
+>(AsyncResult.success(loadAnswerProposalsFromStorage())).pipe(
+	Atom.keepAlive,
+	Atom.withLabel("ahademy:exam-answer-proposals")
+)
+
+export function useExamAnswerProposalsResult(): AsyncResult.AsyncResult<
+	ReadonlyArray<ExamQuestionAnswerProposal>
+> {
+	return useAtomValue(examAnswerProposalsAtom)
+}
+
+export function submitCommunityAnswerProposalInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	input: {
+		readonly examId: ExamId
+		readonly questionId: QuestionId
+		readonly answerLabel: string
+		readonly explanationMarkdown: string
+		readonly authorDisplayName?: string | undefined
+	}
+): void {
+	const normalizedLabel = input.answerLabel.trim()
+	if (normalizedLabel.length === 0) {
+		return
+	}
+	const current = AsyncResult.getOrElse(
+		registry.get(examAnswerProposalsAtom),
+		() => loadAnswerProposalsFromStorage()
+	)
+	const existing = current.find(
+		(item) =>
+			item.examId === input.examId &&
+			item.questionId === input.questionId &&
+			item.answerLabel.toLowerCase() === normalizedLabel.toLowerCase()
+	)
+
+	let next: ReadonlyArray<ExamQuestionAnswerProposal>
+	if (existing !== undefined) {
+		next = current.map((item) =>
+			item.proposalId === existing.proposalId
+				? {
+						...item,
+						voteCount: item.hasVoted ? item.voteCount : item.voteCount + 1,
+						hasVoted: true,
+						explanationMarkdown:
+							input.explanationMarkdown.trim().length > 0
+								? input.explanationMarkdown.trim()
+								: item.explanationMarkdown
+					}
+				: item
+		)
+	} else {
+		const newProposal: ExamQuestionAnswerProposal = {
+			proposalId: `prop-${input.examId}-${input.questionId}-${String(Date.now())}-${String(current.length + 1)}`,
+			examId: input.examId,
+			questionId: input.questionId,
+			authorDisplayName: input.authorDisplayName ?? "Học sinh THPT",
+			answerLabel: normalizedLabel,
+			explanationMarkdown: input.explanationMarkdown.trim(),
+			voteCount: 1,
+			hasVoted: true,
+			createdAtEpochMs: Date.now()
+		}
+		next = [newProposal, ...current]
+	}
+
+	saveAnswerProposalsToStorage(next)
+	registry.set(examAnswerProposalsAtom, AsyncResult.success(next))
+}
+
+export function upvoteCommunityAnswerProposalInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	proposalId: string
+): void {
+	const current = AsyncResult.getOrElse(
+		registry.get(examAnswerProposalsAtom),
+		() => loadAnswerProposalsFromStorage()
+	)
+	const next = current.map((item) => {
+		if (item.proposalId !== proposalId) {
+			return item
+		}
+		const nextVoted = !item.hasVoted
+		const nextCount = nextVoted
+			? item.voteCount + 1
+			: Math.max(0, item.voteCount - 1)
+		return {
+			...item,
+			hasVoted: nextVoted,
+			voteCount: nextCount
+		}
+	})
+	saveAnswerProposalsToStorage(next)
+	registry.set(examAnswerProposalsAtom, AsyncResult.success(next))
+}
+
+export function formatSubmittedAnswerLabel(
+	answer: ExamQuestionAnswer
+): string {
+	switch (answer._tag) {
+		case "MultipleChoiceAnswer": {
+			const letters = ["A", "B", "C", "D"] as const
+			return letters[answer.selectedOptionIndex] ?? "A"
+		}
+		case "TrueFalseClusterAnswer": {
+			const labels = ["a", "b", "c", "d"] as const
+			return answer.choices
+				.map(
+					(val, idx) =>
+						`${labels[idx] ?? "a"}:${val === true ? "Đúng" : val === false ? "Sai" : "?"}`
+				)
+				.join(", ")
+		}
+		case "ShortResponseAnswer":
+			return answer.rawText.trim()
+	}
+}
+
+export function recordSubmittedExamAsCommunityVotesInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	exam: MockExam,
+	answers: ReadonlyArray<ExamQuestionAnswer>
+): void {
+	for (const ans of answers) {
+		submitCommunityAnswerProposalInAtoms(registry, {
+			examId: exam.examId,
+			questionId: ans.questionId,
+			answerLabel: formatSubmittedAnswerLabel(ans),
+			explanationMarkdown: ""
+		})
+	}
+}

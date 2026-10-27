@@ -7,6 +7,7 @@
 		".": "./src/index.ts"
 	},
 	"scripts": {
+		"dev": "vite --port 3000",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run"
 	},
@@ -16,6 +17,7 @@
 		"@ahademy/database": "workspace:*",
 		"@ahademy/domain": "workspace:*",
 		"@ahademy/env": "workspace:*",
+		"@inlang/paraglide-js": "catalog:",
 		"better-auth": "catalog:",
 		"better-auth-harmony": "catalog:",
 		"effect": "catalog:",
@@ -24,6 +26,7 @@
 	"devDependencies": {
 		"@ahademy/config": "workspace:*",
 		"@effect/vitest": "catalog:",
+		"@types/node": "catalog:",
 		"@varlock/vite-integration": "catalog:",
 		"typescript": "catalog:",
 		"vite": "catalog:",

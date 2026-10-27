@@ -12,6 +12,7 @@ catalog:
   "@fontsource-variable/playfair-display": ^5.2.6
   "@fontsource-variable/space-grotesk": ^5.2.6
   "@hookform/resolvers": ^3.9.1
+  "@inlang/paraglide-js": ^2.0.0
   "@tailwindcss/vite": 4.3.3
   "@tanstack/react-router": ^1.114.0
   "@typeonce/effect-machine": ^0.46.0

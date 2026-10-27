@@ -11,5 +11,7 @@ export * from "./rpc/progress-rpcs"
 export * from "./rpc/community-rpcs"
 export * from "./rpc/ahademy-rpcs"
 export * from "./exam-scoring"
+export * from "./docx-exam-parser"
+export * from "./pdf-exam-parser"
 export * from "./ai/byok-tutor"
 

@@ -7,8 +7,21 @@ import {
 	ExamTimeExpiredError
 } from "../errors"
 import { ExamQuestionAnswer, ExamScoreSummary } from "../exam-scoring"
-import { ExamAttemptId, ExamId, UserId } from "../ids"
+import { ExamAttemptId, ExamId, QuestionId, UserId } from "../ids"
 import { MockExam, MockExamSummary } from "./admin-rpcs"
+
+export const ExamQuestionAnswerProposal = Schema.Struct({
+	proposalId: Schema.NonEmptyString,
+	examId: ExamId,
+	questionId: QuestionId,
+	authorDisplayName: Schema.NonEmptyString,
+	answerLabel: Schema.NonEmptyString,
+	explanationMarkdown: Schema.String,
+	voteCount: Schema.Int,
+	hasVoted: Schema.Boolean,
+	createdAtEpochMs: Schema.Int
+})
+export type ExamQuestionAnswerProposal = typeof ExamQuestionAnswerProposal.Type
 
 export const ExamAttemptRecord = Schema.Struct({
 	attemptId: ExamAttemptId,

@@ -9,9 +9,14 @@ import { usePortalContainer, type PortalContainer } from "../lib/portal-provider
 type DialogRole = "dialog" | "alertdialog";
 
 const DialogRoleContext = React.createContext<DialogRole>("dialog");
+const DialogOpenContext = React.createContext<boolean>(false);
 
 function useDialogRole() {
 	return React.useContext(DialogRoleContext);
+}
+
+function useDialogOpen() {
+	return React.useContext(DialogOpenContext);
 }
 
 type StandardDialogRootProps = React.ComponentProps<typeof DialogPrimitive.Root> & {
@@ -32,12 +37,15 @@ export type DialogRootProps = StandardDialogRootProps | AlertDialogRootProps;
 
 function Root(props: DialogRootProps) {
 	const role = props.role ?? "dialog";
+	const isOpen = Boolean(props.open ?? props.defaultOpen);
 
 	if (role === "alertdialog") {
 		const { role: _, children, ...rest } = props as AlertDialogRootProps;
 		return (
 			<DialogRoleContext.Provider value="alertdialog">
-				<AlertDialogPrimitive.Root {...rest}>{children}</AlertDialogPrimitive.Root>
+				<DialogOpenContext.Provider value={isOpen}>
+					<AlertDialogPrimitive.Root {...rest}>{children}</AlertDialogPrimitive.Root>
+				</DialogOpenContext.Provider>
 			</DialogRoleContext.Provider>
 		);
 	}
@@ -45,7 +53,9 @@ function Root(props: DialogRootProps) {
 	const { role: _, children, ...rest } = props as StandardDialogRootProps;
 	return (
 		<DialogRoleContext.Provider value="dialog">
-			<DialogPrimitive.Root {...rest}>{children}</DialogPrimitive.Root>
+			<DialogOpenContext.Provider value={isOpen}>
+				<DialogPrimitive.Root {...rest}>{children}</DialogPrimitive.Root>
+			</DialogOpenContext.Provider>
 		</DialogRoleContext.Provider>
 	);
 }
@@ -126,6 +136,7 @@ function Content({
 	container?: PortalContainer;
 }) {
 	const role = useDialogRole();
+	const isOpen = useDialogOpen();
 	const contextContainer = usePortalContainer();
 	const container = containerProp ?? contextContainer ?? undefined;
 
@@ -167,6 +178,22 @@ function Content({
 			<span className="sr-only">Close</span>
 		</Close>
 	);
+
+	if (typeof document === "undefined") {
+		if (!isOpen) {
+			return null;
+		}
+		return (
+			<div
+				role={role}
+				className={contentClasses}
+				{...(props as React.ComponentProps<"div">)}
+			>
+				{children}
+				{closeButton}
+			</div>
+		);
+	}
 
 	if (role === "alertdialog") {
 		return (

@@ -1,7 +1,11 @@
 .repos/
 .superpowers/
 .varlock/
+.wrangler/
+dist/
 node_modules/
+project.inlang/cache/
+src/paraglide/
 .env
 .env*.local
 *.env.local

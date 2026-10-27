@@ -21,6 +21,46 @@ export const Subject = Schema.Literals([
 ])
 export type Subject = typeof Subject.Type
 
+export const SUBJECT_VI_LABELS: Readonly<Record<Subject, string>> = {
+	math: "Toán",
+	physics: "Vật lí",
+	chemistry: "Hóa học",
+	biology: "Sinh học",
+	natural_science: "Khoa học tự nhiên",
+	informatics: "Tin học",
+	technology: "Công nghệ"
+}
+
+export const SUBJECT_METHODOLOGY_LABELS: Readonly<Record<Subject, string>> = {
+	math: "Phân dạng bài toán & Đa hướng giải (Đại số, Bảng biến thiên, Ghép trục / Đổi biến)",
+	physics:
+		"Phân tích hiện tượng, Chọn hệ quy chiếu & Đa phương pháp (Động lực học vs Bảo toàn năng lượng)",
+	chemistry:
+		"Nhận diện bản chất phản ứng & Giải nhanh bằng Định luật bảo toàn (Bảo toàn mol, nguyên tố, electron)",
+	biology: "Cơ chế sinh học & Quy luật xác suất bài toán di truyền / phả hệ",
+	natural_science: "Quan sát hiện tượng tự nhiên & Suy luận định lượng từ thực nghiệm",
+	informatics:
+		"Thiết kế ý tưởng thuật toán (Vét cạn, Tham lam, Quy hoạch động, Đồ thị) & Đánh giá độ phức tạp",
+	technology: "Nguyên lý kỹ thuật & Thiết kế hệ thống thực tiễn"
+}
+
+export const SUBJECT_METHODOLOGY_LABELS_EN: Readonly<Record<Subject, string>> = {
+	math: "Problem Archetypes & Multi-Method Solving (Algebraic, Variation Table, Substitution)",
+	physics:
+		"Phenomenon Analysis, Reference Frame & Dual Methods (Kinematics vs Conservation of Energy)",
+	chemistry:
+		"Reaction Mechanism & Rapid Conservation Laws (Mole, Element, Electron Conservation)",
+	biology: "Biological Mechanism & Genetic Probability / Pedigree Reasoning",
+	natural_science: "Natural Phenomenon Observation & Quantitative Experimental Deduction",
+	informatics:
+		"Algorithm Design (Brute Force, Greedy, Dynamic Programming, Graphs) & Complexity Analysis",
+	technology: "Engineering Principles & Practical System Design"
+}
+
+export function formatSubjectPaperHeader(subject: Subject): string {
+	return `MÔN: ${SUBJECT_VI_LABELS[subject].toUpperCase()}`
+}
+
 export const RealWorldHook = Schema.Struct({
 	phenomenonQuestion: Schema.String,
 	explanationMarkdown: Schema.String
@@ -88,6 +128,25 @@ export const ForwardExecution = Schema.Struct({
 })
 export type ForwardExecution = typeof ForwardExecution.Type
 
+export const SolutionMethod = Schema.Struct({
+	methodId: Schema.String,
+	label: Schema.String,
+	whenToUse: Schema.String,
+	comparisonNote: Schema.String,
+	backwardTree: BackwardTree,
+	forwardExecution: ForwardExecution
+})
+export type SolutionMethod = typeof SolutionMethod.Type
+
+export const ProblemType = Schema.Struct({
+	typeId: Schema.String,
+	title: Schema.String,
+	recognitionSignals: Schema.String,
+	problemStatementMarkdown: Schema.String,
+	methods: Schema.Array(SolutionMethod)
+})
+export type ProblemType = typeof ProblemType.Type
+
 export const ConceptSummary = Schema.Struct({
 	conceptId: ConceptId,
 	stage: EducationStage,
@@ -110,7 +169,8 @@ export const ConceptPack = Schema.Struct({
 	realWorldHook: RealWorldHook,
 	analogyBlock: AnalogyBlock,
 	backwardTree: BackwardTree,
-	forwardExecution: ForwardExecution
+	forwardExecution: ForwardExecution,
+	problemTypes: Schema.optional(Schema.Array(ProblemType))
 })
 export type ConceptPack = typeof ConceptPack.Type
 

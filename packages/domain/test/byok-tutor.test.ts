@@ -76,30 +76,40 @@ const sampleBreakdownJson = JSON.stringify({
 describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 	it("builds a structured student prompt with leading words and active question context", () => {
 		const copyable = formatCopyableStudentPrompt({
-			studentQuestion: "May bay bay ngang o do cao 45m voi v0 = 20m/s, tinh tam xa L?",
+			studentQuestion: "Máy bay bay ngang ở độ cao 45m với v0 = 20m/s, tính tầm xa L?",
 			examQuestion: {
 				_tag: "ShortResponseQuestion",
 				questionId: QuestionId.makeUnsafe("q-nem-ngang"),
-				promptMarkdown: "Tinh tam bay xa $L$ khi $h = 45\\text{ m}, v_0 = 20\\text{ m/s}$.",
+				promptMarkdown: "Tính tầm bay xa $L$ khi $h = 45\\text{ m}, v_0 = 20\\text{ m/s}$.",
 				expectedNumericAnswer: 60,
 				tolerance: 0.5,
-				explanationMarkdown: "Ap dung $L = v_0 \\sqrt{2h/g}$."
+				explanationMarkdown: "Áp dụng $L = v_0 \\sqrt{2h/g}$."
 			}
 		})
 
-		expect(copyable).toContain("Moc noi thuc te")
-		expect(copyable).toContain("An du doi thuong")
-		expect(copyable).toContain("Suy luan nguoc tu dich")
-		expect(copyable).toContain("Trinh bay xuoi chuan thi")
+		expect(copyable).toContain("Móc nối thực tế")
+		expect(copyable).toContain("Ẩn dụ đời thường")
+		expect(copyable).toContain("Suy luận ngược từ đích")
+		expect(copyable).toContain("Trình bày xuôi chuẩn thi")
 		expect(copyable).toContain("q-nem-ngang")
 		expect(STUDENT_TUTOR_BASE_SYSTEM_PROMPT).toContain("KaTeX")
 
 		const prompt = makeStudentTutorPrompt({
-			studentQuestion: "Giai thich vi sao t = sqrt(2h/g)?"
+			studentQuestion: "Giải thích vì sao t = sqrt(2h/g)?"
 		})
 		expect(prompt.content.length).toBe(2)
 		expect(prompt.content[0]?.role).toBe("system")
 		expect(prompt.content[1]?.role).toBe("user")
+
+		const groundedEli5 = formatCopyableStudentPrompt({
+			studentQuestion: "Tính hiệu điện thế hiệu dụng ở cuộn thứ cấp.",
+			referenceSolutionMarkdown:
+				"Áp dụng công thức $\\dfrac{U_2}{U_1}=\\dfrac{N_2}{N_1} \\Rightarrow U_2 \\approx 30,2\\text{ V}$.",
+			coachingStyle: "eli5"
+		})
+		expect(groundedEli5).toContain("LỜI GIẢI THAM KHẢO CHUẨN CỦA GIÁO VIÊN")
+		expect(groundedEli5).toContain("30,2\\text{ V}")
+		expect(groundedEli5).toContain("Giải thích dễ hiểu (ELI5)")
 	})
 
 	it.effect("generates and validates a ByokHomeworkBreakdown via effect/ai LanguageModel.generateObject", () =>

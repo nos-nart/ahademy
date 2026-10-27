@@ -22,6 +22,11 @@ export const validateAllConceptPacks = (
 				)
 			)
 			yield* validateBackwardTree(decoded.backwardTree)
+			for (const problemType of decoded.problemTypes ?? []) {
+				for (const method of problemType.methods) {
+					yield* validateBackwardTree(method.backwardTree)
+				}
+			}
 			results.push(decoded)
 		}
 

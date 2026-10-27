@@ -1,20 +1,29 @@
 import {
+	type ExamId,
+	type ExamQuestion,
+	type ExamQuestionAnswerProposal,
 	ExamSimulatorEvents,
 	ExamSimulatorMachine,
+	formatSubjectPaperHeader,
 	matchExamQuestion,
 	type MockExam,
 	QuestionId,
 	type ShortResponseAnswer,
-	type TrueFalseClusterAnswer
+	SUBJECT_VI_LABELS,
+	type TrueFalseClusterAnswer,
+	type TutorCoachingStyle
 } from "@ahademy/domain"
 import {
 	Badge,
 	Button,
+	ButtonGroup,
 	Card,
 	CardContent,
 	CardHeader,
 	CardTitle,
+	Empty,
 	Input,
+	Skeleton,
 	StemMarkdownRenderer
 } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
@@ -25,29 +34,325 @@ import {
 } from "@typeonce/effect-machine-react"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
+import { useI18n } from "./i18n"
+import {
+	recordSubmittedExamAsCommunityVotesInAtoms,
+	submitCommunityAnswerProposalInAtoms,
+	upvoteCommunityAnswerProposalInAtoms,
+	useAhademyAtomRegistry,
+	useExamAnswerProposalsResult
+} from "./state/ahademy-atoms"
+
+export type ExamAttemptMode = "practice" | "challenge" | "community_voting"
+
+export interface ExamQuestionAiRequest {
+	readonly question: ExamQuestion
+	readonly referenceSolutionMarkdown: string
+	readonly coachingStyle: TutorCoachingStyle
+}
 
 const ExamMachineContext = createMachineContext(
 	({ input }: { readonly input: MockExam }) =>
 		AtomMachine.make(ExamSimulatorMachine, input)
 )
 
+function QuestionAiCoachingBar({
+	question,
+	onAskAiAboutQuestion
+}: {
+	readonly question: ExamQuestion
+	readonly onAskAiAboutQuestion?:
+		| ((request: ExamQuestionAiRequest) => void)
+		| undefined
+}) {
+	const [showReferenceSolution, setShowReferenceSolution] = useState(false)
+
+	const triggerAi = (coachingStyle: TutorCoachingStyle) => {
+		onAskAiAboutQuestion?.({
+			question,
+			referenceSolutionMarkdown: question.explanationMarkdown,
+			coachingStyle
+		})
+	}
+
+	return (
+		<div
+			data-slot="question-ai-actions"
+			className="space-y-3 rounded-md border-2 border-primary/30 bg-primary/5 p-3.5"
+		>
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div className="flex items-center gap-2">
+					<Badge variant="default">Hỏi AI về câu này</Badge>
+					<span className="text-xs font-medium text-muted-foreground">
+						Bám sát lời giải tham khảo của giáo viên
+					</span>
+				</div>
+				<Button
+					type="button"
+					size="xs"
+					variant="outline"
+					data-slot="toggle-reference-solution"
+					onClick={() => setShowReferenceSolution((prev) => !prev)}
+				>
+					{showReferenceSolution
+						? "Ẩn lời giải tham khảo"
+						: "Xem lời giải tham khảo"}
+				</Button>
+			</div>
+
+			<div className="flex flex-wrap gap-2">
+				<Button
+					type="button"
+					size="xs"
+					variant="secondary"
+					data-slot="ask-ai-eli5"
+					onClick={() => triggerAi("eli5")}
+				>
+					Giải thích dễ hiểu (ELI5)
+				</Button>
+				<Button
+					type="button"
+					size="xs"
+					variant="secondary"
+					data-slot="ask-ai-step-hint"
+					onClick={() => triggerAi("step_by_step_hint")}
+				>
+					Gợi ý từng bước (không lộ đáp án)
+				</Button>
+				<Button
+					type="button"
+					size="xs"
+					variant="secondary"
+					data-slot="ask-ai-formula"
+					onClick={() => triggerAi("formula_deep_dive")}
+				>
+					Giải thích chi tiết công thức
+				</Button>
+			</div>
+
+			{showReferenceSolution ? (
+				<div
+					data-slot="question-reference-solution"
+					className="space-y-1.5 rounded border border-border bg-card p-3 text-sm"
+				>
+					<p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+						Lời giải tham khảo của giáo viên
+					</p>
+					<StemMarkdownRenderer markdown={question.explanationMarkdown} />
+				</div>
+			) : null}
+		</div>
+	)
+}
+
+const OPTION_LETTERS = ["A", "B", "C", "D"] as const
+const STATEMENT_KEYS = ["a", "b", "c", "d"] as const
+
+function QuestionCommunityAnswerVotingBox({
+	examId,
+	question,
+	proposals
+}: {
+	readonly examId: ExamId
+	readonly question: ExamQuestion
+	readonly proposals: ReadonlyArray<ExamQuestionAnswerProposal>
+}) {
+	const registry = useAhademyAtomRegistry()
+	const [answerInput, setAnswerInput] = useState(() =>
+		matchExamQuestion(question, {
+			MultipleChoiceQuestion: () => "A",
+			TrueFalseClusterQuestion: () => "a:Đúng, b:Đúng, c:Sai, d:Sai",
+			ShortResponseQuestion: () => ""
+		})
+	)
+	const [explanationInput, setExplanationInput] = useState("")
+
+	const sortedProposals = [...proposals].sort(
+		(a, b) => b.voteCount - a.voteCount
+	)
+	const totalVotes = sortedProposals.reduce(
+		(sum, item) => sum + item.voteCount,
+		0
+	)
+	const topProposal = sortedProposals[0]
+
+	const handleSubmitProposal = () => {
+		const trimmed = answerInput.trim()
+		if (trimmed.length === 0) {
+			return
+		}
+		submitCommunityAnswerProposalInAtoms(registry, {
+			examId,
+			questionId: question.questionId,
+			answerLabel: trimmed,
+			explanationMarkdown: explanationInput.trim()
+		})
+		setExplanationInput("")
+	}
+
+	return (
+		<div
+			data-slot="question-community-votes"
+			className="space-y-3 rounded-md border-2 border-border bg-muted/20 p-3.5"
+		>
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div className="flex flex-wrap items-center gap-2">
+					<Badge variant="secondary">
+						Đáp án cộng đồng ({totalVotes} lượt bình chọn)
+					</Badge>
+					{topProposal !== undefined && totalVotes > 0 ? (
+						<Badge variant="default" data-slot="community-leading-answer">
+							Dẫn đầu: {topProposal.answerLabel} (
+							{Math.round((topProposal.voteCount / totalVotes) * 100)}%)
+						</Badge>
+					) : (
+						<span className="text-xs text-muted-foreground">
+							Chưa có học sinh nào đề xuất đáp án cho câu này. Hãy là người đầu
+							tiên!
+						</span>
+					)}
+				</div>
+			</div>
+
+			{sortedProposals.length > 0 ? (
+				<div className="space-y-2">
+					{sortedProposals.map((prop) => {
+						const pct =
+							totalVotes > 0
+								? Math.round((prop.voteCount / totalVotes) * 100)
+								: 0
+						return (
+							<div
+								key={prop.proposalId}
+								data-slot="answer-proposal-row"
+								className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-card px-3 py-2 text-xs"
+							>
+								<div className="min-w-0 flex-1 space-y-1">
+									<div className="flex flex-wrap items-center gap-2">
+										<span className="font-bold text-foreground">
+											Đáp án: {prop.answerLabel}
+										</span>
+										<Badge variant="outline">{pct}%</Badge>
+										<span className="text-muted-foreground">
+											bởi {prop.authorDisplayName}
+										</span>
+									</div>
+									{prop.explanationMarkdown.trim().length > 0 ? (
+										<p className="text-muted-foreground">
+											{prop.explanationMarkdown}
+										</p>
+									) : null}
+								</div>
+								<Button
+									type="button"
+									size="xs"
+									variant={prop.hasVoted ? "default" : "outline"}
+									data-slot="vote-answer-proposal-btn"
+									onClick={() =>
+										upvoteCommunityAnswerProposalInAtoms(
+											registry,
+											prop.proposalId
+										)
+									}
+								>
+									{prop.hasVoted
+										? `✓ Đã bình chọn (${String(prop.voteCount)})`
+										: `👍 Bình chọn (${String(prop.voteCount)})`}
+								</Button>
+							</div>
+						)
+					})}
+				</div>
+			) : null}
+
+			<div
+				data-slot="submit-answer-proposal-form"
+				className="flex flex-wrap items-center gap-2 pt-1"
+			>
+				{question._tag === "MultipleChoiceQuestion" ? (
+					<div className="flex items-center gap-1" role="group">
+						{OPTION_LETTERS.map((letter) => (
+							<Button
+								key={letter}
+								type="button"
+								size="xs"
+								variant={answerInput === letter ? "default" : "outline"}
+								onClick={() => setAnswerInput(letter)}
+							>
+								{letter}
+							</Button>
+						))}
+					</div>
+				) : (
+					<Input
+						className="h-8 w-44 text-xs"
+						placeholder={
+							question._tag === "TrueFalseClusterQuestion"
+								? "a:Đ, b:S, c:Đ, d:S"
+								: "Nhập đáp số (VD: 1943)"
+						}
+						value={answerInput}
+						onChange={(e) => setAnswerInput(e.target.value)}
+					/>
+				)}
+				<Input
+					className="h-8 min-w-48 flex-1 text-xs"
+					placeholder="Giải thích ngắn / cách bấm máy (tùy chọn)..."
+					value={explanationInput}
+					onChange={(e) => setExplanationInput(e.target.value)}
+				/>
+				<Button
+					type="button"
+					size="xs"
+					variant="default"
+					data-slot="submit-answer-proposal-btn"
+					onClick={handleSubmitProposal}
+				>
+					Đóng góp đáp án
+				</Button>
+			</div>
+		</div>
+	)
+}
+
+function getPaperSectionHeading(question: ExamQuestion): string {
+	return matchExamQuestion(question, {
+		MultipleChoiceQuestion: () =>
+			"PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn",
+		TrueFalseClusterQuestion: () => "PHẦN II. Câu trắc nghiệm đúng sai",
+		ShortResponseQuestion: () => "PHẦN III. Câu trắc nghiệm trả lời ngắn"
+	})
+}
+
 function InProgressView({
 	exam,
+	mode,
 	activeQuestionId,
 	answers,
 	flaggedQuestionIds,
-	remainingSeconds
+	remainingSeconds,
+	onAskAiAboutQuestion
 }: {
 	readonly exam: MockExam
+	readonly mode: ExamAttemptMode
 	readonly activeQuestionId: QuestionId
 	readonly answers: ReadonlyArray<import("@ahademy/domain").ExamQuestionAnswer>
 	readonly flaggedQuestionIds: ReadonlyArray<QuestionId>
 	readonly remainingSeconds: number
+	readonly onAskAiAboutQuestion?:
+		| ((request: ExamQuestionAiRequest) => void)
+		| undefined
 }) {
+	const { t } = useI18n()
 	const machine = ExamMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
+	const [showPdfPages, setShowPdfPages] = useState(false)
+	const proposalsResult = useExamAnswerProposalsResult()
+	const allProposals = AsyncResult.getOrElse(proposalsResult, () => [])
+	const showCommunityVotingOnQuestions =
+		mode === "community_voting" || exam.hasOfficialAnswerKey === false
 
 	useEffect(() => {
 		const interval = setInterval(() => {
@@ -64,38 +369,26 @@ function InProgressView({
 		return null
 	}
 
-	const isFlagged = flaggedQuestionIds.includes(activeQuestion.questionId)
 	const minutes = Math.floor(remainingSeconds / 60)
 	const seconds = remainingSeconds % 60
 
-	const tfAnswer = answers.find(
-		(a): a is TrueFalseClusterAnswer =>
-			a.questionId === activeQuestion.questionId &&
-			a._tag === "TrueFalseClusterAnswer"
-	)
-	const tfChoices: readonly [
-		boolean | null,
-		boolean | null,
-		boolean | null,
-		boolean | null
-	] = tfAnswer?.choices ?? [null, null, null, null]
-
-	const shortAnswer = answers.find(
-		(a): a is ShortResponseAnswer =>
-			a.questionId === activeQuestion.questionId &&
-			a._tag === "ShortResponseAnswer"
-	)
-
 	return (
 		<div className="space-y-4">
-			{/* Question Navigation Palette */}
 			<Card size="sm">
-				<CardHeader className="flex flex-row items-center justify-between pb-2">
-					<div className="flex items-center gap-2">
-						<CardTitle className="text-sm font-medium">Bang cau hoi</CardTitle>
+				<CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-2">
+					<div className="flex flex-wrap items-center gap-2">
+						<CardTitle className="text-sm font-medium">
+							{t.exam.paletteTitle}
+						</CardTitle>
 						<Badge variant="outline">
-							Thoi gian: {minutes}:{seconds < 10 ? `0${seconds}` : seconds}
+							{t.exam.timeLabel}: {minutes}:
+							{seconds < 10 ? `0${seconds}` : seconds}
 						</Badge>
+						{mode === "challenge" ? (
+							<Badge variant="secondary" data-slot="challenge-mode-notice">
+								Chế độ Thi thử: Tắt trợ giúp AI
+							</Badge>
+						) : null}
 					</div>
 					<Button
 						type="button"
@@ -103,11 +396,11 @@ function InProgressView({
 						size="sm"
 						onClick={() => send(ExamSimulatorEvents.SubmitExam())}
 					>
-						Nop bai
+						{t.exam.submitButton}
 					</Button>
 				</CardHeader>
 				<CardContent>
-					<div className="flex flex-wrap gap-2" aria-label="Bang cau hoi">
+					<div className="flex flex-wrap gap-2" aria-label={t.exam.paletteTitle}>
 						{exam.questions.map((q, idx) => {
 							const isCurrent = q.questionId === activeQuestion.questionId
 							const isQuestionFlagged = flaggedQuestionIds.includes(
@@ -129,15 +422,20 @@ function InProgressView({
 												: "outline"
 									}
 									size="sm"
-									onClick={() =>
+									onClick={() => {
 										send(
 											ExamSimulatorEvents.SelectQuestion({
 												questionId: q.questionId
 											})
 										)
-									}
+										if (typeof document !== "undefined") {
+											document
+												.getElementById(`exam-question-${q.questionId}`)
+												?.scrollIntoView({ behavior: "smooth", block: "start" })
+										}
+									}}
 								>
-									Cau {idx + 1}
+									{t.exam.questionPrefix} {idx + 1}
 									{isQuestionFlagged ? " ⚑" : ""}
 								</Button>
 							)
@@ -146,152 +444,304 @@ function InProgressView({
 				</CardContent>
 			</Card>
 
-			{/* Active Question Card */}
-			<Card>
-				<CardHeader className="flex flex-row items-center justify-between">
-					<CardTitle>Cau hoi {activeQuestion.questionId}</CardTitle>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={() =>
-							send(
-								ExamSimulatorEvents.FlagQuestion({
-									questionId: activeQuestion.questionId
-								})
-							)
-						}
+			<article
+				data-slot="exam-paper-sheet"
+				className="min-w-0 max-w-full rounded-lg border-2 border-border bg-card p-6 shadow-xs sm:p-10"
+			>
+				<div className="mb-6 border-b-2 border-border pb-4 text-center">
+					<p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+						ĐỀ THI THỬ TỐT NGHIỆP THPT • {formatSubjectPaperHeader(exam.subject)}
+					</p>
+					<h2 className="mt-1 text-xl font-bold tracking-tight text-foreground">
+						{exam.title}
+					</h2>
+					<p className="mt-1 text-xs text-muted-foreground">
+						Thời gian làm bài: {Math.round(exam.durationSeconds / 60)} phút
+					</p>
+					{exam.pageImages !== undefined && exam.pageImages.length > 0 ? (
+						<div className="mt-3 flex justify-center">
+							<Button
+								type="button"
+								size="xs"
+								variant="outline"
+								data-slot="toggle-pdf-pages-preview"
+								onClick={() => setShowPdfPages((prev) => !prev)}
+							>
+								{showPdfPages
+									? "Ẩn trang đề gốc PDF"
+									: `Xem trang đề gốc PDF (${String(exam.pageImages.length)} trang)`}
+							</Button>
+						</div>
+					) : null}
+				</div>
+
+				{exam.pageImages !== undefined &&
+				exam.pageImages.length > 0 &&
+				showPdfPages ? (
+					<div
+						data-slot="pdf-exam-pages"
+						className="mb-6 space-y-4 border-b-2 border-border pb-6"
 					>
-						{isFlagged ? "Bo danh dau" : "Danh dau xem lai"}
-					</Button>
-				</CardHeader>
-				<CardContent className="space-y-4">
-					<StemMarkdownRenderer markdown={activeQuestion.promptMarkdown} />
+						{exam.pageImages.map((pageUrl, pageIdx) => (
+							<img
+								key={`student-pdf-page-${String(pageIdx + 1)}`}
+								src={pageUrl}
+								alt={`Trang đề thi PDF ${String(pageIdx + 1)}`}
+								className="mx-auto max-w-full rounded border border-border"
+							/>
+						))}
+					</div>
+				) : null}
 
-					{matchExamQuestion(activeQuestion, {
-						MultipleChoiceQuestion: (mc) => (
-							<div className="grid gap-2">
-								{mc.options.map((optionText, idx) => {
-									const mcAnswer = answers.find(
-										(a) => a.questionId === mc.questionId
-									)
-									const isSelected =
-										mcAnswer?._tag === "MultipleChoiceAnswer" &&
-										mcAnswer.selectedOptionIndex === idx
+				<div className="divide-y divide-border/60">
+					{exam.questions.map((question, index) => {
+						const prevQuestion =
+							index > 0 ? exam.questions[index - 1] : undefined
+						const showSectionHeader =
+							prevQuestion === undefined || prevQuestion._tag !== question._tag
+						const sectionNumber =
+							question._tag === "MultipleChoiceQuestion"
+								? index + 1
+								: question._tag === "TrueFalseClusterQuestion"
+									? exam.questions
+											.slice(0, index + 1)
+											.filter((q) => q._tag === "TrueFalseClusterQuestion")
+											.length
+									: exam.questions
+											.slice(0, index + 1)
+											.filter((q) => q._tag === "ShortResponseQuestion").length
 
-									return (
+						const isFlagged = flaggedQuestionIds.includes(question.questionId)
+						const tfAnswer = answers.find(
+							(a): a is TrueFalseClusterAnswer =>
+								a.questionId === question.questionId &&
+								a._tag === "TrueFalseClusterAnswer"
+						)
+						const tfChoices: readonly [
+							boolean | null,
+							boolean | null,
+							boolean | null,
+							boolean | null
+						] = tfAnswer?.choices ?? [null, null, null, null]
+
+						const shortAnswer = answers.find(
+							(a): a is ShortResponseAnswer =>
+								a.questionId === question.questionId &&
+								a._tag === "ShortResponseAnswer"
+						)
+
+						return (
+							<div
+								key={question.questionId}
+								id={`exam-question-${question.questionId}`}
+								data-slot="paper-question-item"
+								className="min-w-0 py-6 first:pt-0 last:pb-0"
+							>
+								{showSectionHeader ? (
+									<div
+										data-slot="paper-section-header"
+										className="mb-4 rounded bg-muted/40 px-3 py-2 text-xs font-bold uppercase tracking-wide text-foreground"
+									>
+										{getPaperSectionHeading(question)}
+									</div>
+								) : null}
+
+								<div className="space-y-4">
+									<div className="flex flex-wrap items-start justify-between gap-3">
+										<div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-2">
+											<span className="font-bold text-foreground">
+												{t.exam.questionPrefix} {sectionNumber}.
+											</span>
+											<span className="sr-only">
+												{t.exam.questionPrefix} {question.questionId}
+											</span>
+											<div className="min-w-0 flex-1">
+												<StemMarkdownRenderer
+													markdown={question.promptMarkdown}
+												/>
+											</div>
+										</div>
 										<Button
-											key={`${mc.questionId}-opt-${idx}`}
 											type="button"
-											variant={isSelected ? "default" : "secondary"}
-											size="sm"
-											className="justify-start text-left"
+											variant="outline"
+											size="xs"
 											onClick={() =>
 												send(
-													ExamSimulatorEvents.AnswerQuestion({
-														answer: {
-															_tag: "MultipleChoiceAnswer",
-															questionId: mc.questionId,
-															selectedOptionIndex: idx as 0 | 1 | 2 | 3
-														}
+													ExamSimulatorEvents.FlagQuestion({
+														questionId: question.questionId
 													})
 												)
 											}
 										>
-											<StemMarkdownRenderer markdown={optionText} />
+											{isFlagged ? t.exam.flagActive : t.exam.flagInactive}
 										</Button>
-									)
-								})}
-							</div>
-						),
-						TrueFalseClusterQuestion: (tf) => (
-							<div className="space-y-3">
-								{tf.statements.map((stmt, stmtIdx) => {
-									const currentChoice = tfChoices[stmtIdx]
+									</div>
 
-									const handleChoice = (choiceValue: boolean) => {
-										const newChoices: [
-											boolean | null,
-											boolean | null,
-											boolean | null,
-											boolean | null
-										] = [
-											tfChoices[0] ?? null,
-											tfChoices[1] ?? null,
-											tfChoices[2] ?? null,
-											tfChoices[3] ?? null
-										]
-										newChoices[stmtIdx] =
-											currentChoice === choiceValue ? null : choiceValue
+									{matchExamQuestion(question, {
+										MultipleChoiceQuestion: (mc) => (
+											<div className="grid gap-2 sm:grid-cols-2">
+												{mc.options.map((optionText, idx) => {
+													const mcAnswer = answers.find(
+														(a) => a.questionId === mc.questionId
+													)
+													const isSelected =
+														mcAnswer?._tag === "MultipleChoiceAnswer" &&
+														mcAnswer.selectedOptionIndex === idx
+													const letter = OPTION_LETTERS[idx] ?? "A"
 
-										send(
-											ExamSimulatorEvents.AnswerQuestion({
-												answer: {
-													_tag: "TrueFalseClusterAnswer",
-													questionId: tf.questionId,
-													choices: newChoices
-												}
-											})
+													return (
+														<Button
+															key={`${mc.questionId}-opt-${idx}`}
+															type="button"
+															variant={isSelected ? "default" : "secondary"}
+															size="sm"
+															className="h-auto min-h-9 justify-start py-2 text-left whitespace-normal"
+															onClick={() =>
+																send(
+																	ExamSimulatorEvents.AnswerQuestion({
+																		answer: {
+																			_tag: "MultipleChoiceAnswer",
+																			questionId: mc.questionId,
+																			selectedOptionIndex: idx as 0 | 1 | 2 | 3
+																		}
+																	})
+																)
+															}
+														>
+															<span className="mr-2 font-bold">{letter}.</span>
+															<div className="min-w-0 flex-1">
+																<StemMarkdownRenderer markdown={optionText} />
+															</div>
+														</Button>
+													)
+												})}
+											</div>
+										),
+										TrueFalseClusterQuestion: (tf) => (
+											<div className="space-y-2">
+												{tf.statements.map((stmt, stmtIdx) => {
+													const currentChoice = tfChoices[stmtIdx]
+													const stmtKey = STATEMENT_KEYS[stmtIdx] ?? "a"
+
+													const handleChoice = (choiceValue: boolean) => {
+														const newChoices: [
+															boolean | null,
+															boolean | null,
+															boolean | null,
+															boolean | null
+														] = [
+															tfChoices[0] ?? null,
+															tfChoices[1] ?? null,
+															tfChoices[2] ?? null,
+															tfChoices[3] ?? null
+														]
+														newChoices[stmtIdx] =
+															currentChoice === choiceValue ? null : choiceValue
+
+														send(
+															ExamSimulatorEvents.AnswerQuestion({
+																answer: {
+																	_tag: "TrueFalseClusterAnswer",
+																	questionId: tf.questionId,
+																	choices: newChoices
+																}
+															})
+														)
+													}
+
+													return (
+														<div
+															key={`${tf.questionId}-stmt-${stmtIdx}`}
+															className="flex flex-wrap items-center justify-between gap-4 py-1.5"
+														>
+															<div className="flex min-w-0 flex-1 items-baseline gap-2">
+																<span className="font-bold text-foreground">
+																	{stmtKey})
+																</span>
+																<div className="min-w-0 flex-1">
+																	<StemMarkdownRenderer
+																		markdown={stmt.textMarkdown}
+																	/>
+																</div>
+															</div>
+															<div className="flex shrink-0 gap-2">
+																<Button
+																	type="button"
+																	size="xs"
+																	variant={
+																		currentChoice === true
+																			? "default"
+																			: "outline"
+																	}
+																	onClick={() => handleChoice(true)}
+																>
+																	{t.exam.trueButton}
+																</Button>
+																<Button
+																	type="button"
+																	size="xs"
+																	variant={
+																		currentChoice === false
+																			? "default"
+																			: "outline"
+																	}
+																	onClick={() => handleChoice(false)}
+																>
+																	{t.exam.falseButton}
+																</Button>
+															</div>
+														</div>
+													)
+												})}
+											</div>
+										),
+										ShortResponseQuestion: (sr) => (
+											<div className="max-w-xs">
+												<Input
+													key={sr.questionId}
+													aria-label={t.exam.shortAnswerAria}
+													placeholder={t.exam.shortAnswerPlaceholder}
+													defaultValue={shortAnswer?.rawText ?? ""}
+													onBlur={(event) =>
+														send(
+															ExamSimulatorEvents.AnswerQuestion({
+																answer: {
+																	_tag: "ShortResponseAnswer",
+																	questionId: sr.questionId,
+																	rawText: event.currentTarget.value
+																}
+															})
+														)
+													}
+												/>
+											</div>
 										)
-									}
+									})}
 
-									return (
-										<div
-											key={`stmt-${stmtIdx}`}
-											className="flex items-center justify-between gap-4 rounded border-2 border-border p-3"
-										>
-											<div className="flex-1">
-												<StemMarkdownRenderer markdown={stmt.textMarkdown} />
-											</div>
-											<div className="flex gap-2">
-												<Button
-													type="button"
-													size="sm"
-													variant={
-														currentChoice === true ? "default" : "outline"
-													}
-													onClick={() => handleChoice(true)}
-												>
-													Dung
-												</Button>
-												<Button
-													type="button"
-													size="sm"
-													variant={
-														currentChoice === false ? "default" : "outline"
-													}
-													onClick={() => handleChoice(false)}
-												>
-													Sai
-												</Button>
-											</div>
-										</div>
-									)
-								})}
+									{mode === "practice" ? (
+										<QuestionAiCoachingBar
+											question={question}
+											onAskAiAboutQuestion={onAskAiAboutQuestion}
+										/>
+									) : null}
+
+									{showCommunityVotingOnQuestions ? (
+										<QuestionCommunityAnswerVotingBox
+											examId={exam.examId}
+											question={question}
+											proposals={allProposals.filter(
+												(p) =>
+													p.examId === exam.examId &&
+													p.questionId === question.questionId
+											)}
+										/>
+									) : null}
+								</div>
 							</div>
-						),
-						ShortResponseQuestion: (sr) => (
-							<Input
-								key={sr.questionId}
-								aria-label="Dap an tra loi ngan"
-								placeholder="Nhap so thap phan"
-								defaultValue={shortAnswer?.rawText ?? ""}
-								onBlur={(event) =>
-									send(
-										ExamSimulatorEvents.AnswerQuestion({
-											answer: {
-												_tag: "ShortResponseAnswer",
-												questionId: sr.questionId,
-												rawText: event.currentTarget.value
-											}
-										})
-									)
-								}
-							/>
 						)
 					})}
-				</CardContent>
-			</Card>
+				</div>
+			</article>
 		</div>
 	)
 }
@@ -299,12 +749,21 @@ function InProgressView({
 function ExamSimulatorInteractive({
 	exam,
 	initialState,
-	initialActiveQuestionId
+	initialMode = "practice",
+	initialActiveQuestionId,
+	onAskAiAboutQuestion
 }: {
 	readonly exam: MockExam
 	readonly initialState?: "Lobby" | "InProgress" | undefined
+	readonly initialMode?: ExamAttemptMode | undefined
 	readonly initialActiveQuestionId?: QuestionId | undefined
+	readonly onAskAiAboutQuestion?:
+		| ((request: ExamQuestionAiRequest) => void)
+		| undefined
 }) {
+	const { t } = useI18n()
+	const registry = useAhademyAtomRegistry()
+	const [mode, setMode] = useState<ExamAttemptMode>(initialMode)
 	const machine = ExamMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
 	const machineResult = useMachineResult(machine.result)
@@ -316,10 +775,57 @@ function ExamSimulatorInteractive({
 	const remainingSeconds = rootSnapshot?.remainingSeconds ?? exam.durationSeconds
 
 	return (
-		<section aria-label="Phong thi thu THPT Quoc Gia" className="space-y-4">
+		<section aria-label={t.exam.sectionAria} className="space-y-4">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div className="flex flex-wrap items-center gap-2">
+					<span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+						Chế độ làm bài:
+					</span>
+					<ButtonGroup
+						aria-label="Chọn chế độ làm đề"
+						data-slot="exam-mode-switcher"
+					>
+						<Button
+							type="button"
+							size="xs"
+							variant={mode === "practice" ? "default" : "secondary"}
+							aria-pressed={mode === "practice"}
+							onClick={() => setMode("practice")}
+						>
+							Luyện tập (Có AI hỗ trợ)
+						</Button>
+						<Button
+							type="button"
+							size="xs"
+							variant={mode === "challenge" ? "default" : "secondary"}
+							aria-pressed={mode === "challenge"}
+							onClick={() => setMode("challenge")}
+						>
+							Thi thử (Tự thử thách)
+						</Button>
+						<Button
+							type="button"
+							size="xs"
+							data-slot="toggle-community-voting-mode-btn"
+							variant={mode === "community_voting" ? "default" : "secondary"}
+							aria-pressed={mode === "community_voting"}
+							onClick={() => setMode("community_voting")}
+						>
+							Đóng góp & Bình chọn đáp án
+						</Button>
+					</ButtonGroup>
+				</div>
+				{exam.hasOfficialAnswerKey === false ? (
+					<Badge variant="secondary" data-slot="no-official-answer-key-badge">
+						Chưa có đáp án chính thức • Cộng đồng đóng góp & bình chọn
+					</Badge>
+				) : null}
+			</div>
+
 			{initialState === "InProgress" ? (
 				<InProgressView
 					exam={exam}
+					mode={mode}
 					activeQuestionId={
 						initialActiveQuestionId ??
 						exam.questions[0]?.questionId ??
@@ -328,6 +834,7 @@ function ExamSimulatorInteractive({
 					answers={answers}
 					flaggedQuestionIds={flaggedQuestionIds}
 					remainingSeconds={remainingSeconds}
+					onAskAiAboutQuestion={onAskAiAboutQuestion}
 				/>
 			) : (
 				<>
@@ -335,22 +842,48 @@ function ExamSimulatorInteractive({
 						{() => (
 							<Card>
 								<CardHeader>
-									<div className="flex items-center gap-2">
-										<Badge variant="secondary">{exam.subject}</Badge>
-										<Badge variant="outline">
-											{Math.round(exam.durationSeconds / 60)} phut
+									<div className="flex flex-wrap items-center gap-2">
+										<Badge variant="secondary">
+											{SUBJECT_VI_LABELS[exam.subject]}
 										</Badge>
+										<Badge variant="outline">
+											{Math.round(exam.durationSeconds / 60)}{" "}
+											{t.exam.minutesSuffix}
+										</Badge>
+										{exam.hasOfficialAnswerKey === false ? (
+											<Badge variant="outline">
+												Chưa có đáp án chuẩn • Bình chọn cộng đồng
+											</Badge>
+										) : null}
 									</div>
 									<CardTitle>{exam.title}</CardTitle>
 								</CardHeader>
 								<CardContent className="space-y-3">
-									<p>So luong cau hoi: {exam.questions.length} cau</p>
-									<Button
-										type="button"
-										onClick={() => send(ExamSimulatorEvents.StartExam())}
-									>
-										Bat dau lam bai
-									</Button>
+									<p>
+										{t.exam.questionCountPrefix} {exam.questions.length}{" "}
+										{t.exam.questionCountSuffix}
+									</p>
+									<div className="flex flex-wrap items-center gap-2">
+										<Button
+											type="button"
+											onClick={() => send(ExamSimulatorEvents.StartExam())}
+										>
+											{t.exam.startExamButton}
+										</Button>
+										{exam.hasOfficialAnswerKey === false ? (
+											<Button
+												type="button"
+												variant="secondary"
+												data-slot="start-community-voting-btn"
+												onClick={() => {
+													setMode("community_voting")
+													send(ExamSimulatorEvents.StartExam())
+												}}
+											>
+												Đóng góp & Bình chọn đáp án
+											</Button>
+										) : null}
+									</div>
 								</CardContent>
 							</Card>
 						)}
@@ -360,10 +893,12 @@ function ExamSimulatorInteractive({
 						{({ value }) => (
 							<InProgressView
 								exam={exam}
+								mode={mode}
 								activeQuestionId={value.activeQuestionId}
 								answers={answers}
 								flaggedQuestionIds={flaggedQuestionIds}
 								remainingSeconds={remainingSeconds}
+								onAskAiAboutQuestion={onAskAiAboutQuestion}
 							/>
 						)}
 					</MachineState>
@@ -376,17 +911,17 @@ function ExamSimulatorInteractive({
 						{() => (
 							<Card>
 								<CardHeader>
-									<CardTitle>Dang dong bo bai thi</CardTitle>
+									<CardTitle>{t.exam.syncingTitle}</CardTitle>
 								</CardHeader>
 								<CardContent className="space-y-4">
-									<p>Tien do lam bai dang duoc sao luu ve may chu...</p>
+									<p>{t.exam.syncingBody}</p>
 									<Button
 										type="button"
 										variant="secondary"
 										size="sm"
 										onClick={() => send(ExamSimulatorEvents.CheckpointSynced())}
 									>
-										Tiep tuc lam bai
+										{t.exam.continueExamButton}
 									</Button>
 								</CardContent>
 							</Card>
@@ -397,19 +932,23 @@ function ExamSimulatorInteractive({
 						{() => (
 							<Card>
 								<CardHeader>
-									<CardTitle>Xac nhan nop bai thi</CardTitle>
+									<CardTitle>{t.exam.confirmSubmitTitle}</CardTitle>
 								</CardHeader>
 								<CardContent className="space-y-4">
-									<p>
-										Ban co chac chan muon nop bai thi khong? Ket qua se duoc
-										cham diem ngay lap tuc.
-									</p>
+									<p>{t.exam.confirmSubmitBody}</p>
 									<Button
 										type="button"
 										variant="default"
-										onClick={() => send(ExamSimulatorEvents.FinalizeSubmission())}
+										onClick={() => {
+											recordSubmittedExamAsCommunityVotesInAtoms(
+												registry,
+												exam,
+												answers
+											)
+											send(ExamSimulatorEvents.FinalizeSubmission())
+										}}
 									>
-										Xac nhan nop bai
+										{t.exam.confirmSubmitButton}
 									</Button>
 								</CardContent>
 							</Card>
@@ -421,13 +960,13 @@ function ExamSimulatorInteractive({
 							<Card>
 								<CardHeader>
 									<CardTitle>
-										Ket qua: {value.scoreSummary.totalScore} /{" "}
-										{value.scoreSummary.maxScore} diem
+										{t.exam.scoreResultPrefix} {value.scoreSummary.totalScore} /{" "}
+										{value.scoreSummary.maxScore} {t.exam.scorePointsSuffix}
 									</CardTitle>
 								</CardHeader>
 								<CardContent className="space-y-3">
 									<p>
-										So cau dung hoan toan:{" "}
+										{t.exam.fullyCorrectPrefix}{" "}
 										{value.scoreSummary.correctQuestionCount}
 									</p>
 									<div className="flex flex-wrap gap-2">
@@ -445,7 +984,7 @@ function ExamSimulatorInteractive({
 													)
 												}
 											>
-												Xem lai {questionId}
+												{t.exam.inspectQuestionPrefix} {questionId}
 											</Button>
 										))}
 									</div>
@@ -469,25 +1008,32 @@ function ExamSimulatorInteractive({
 							return (
 								<Card>
 									<CardHeader className="flex flex-row items-center justify-between">
-										<CardTitle>Chua chi tiet cau {inspected.questionId}</CardTitle>
+										<CardTitle>
+											{t.exam.reviewDetailPrefix} {inspected.questionId}
+										</CardTitle>
 										<Button
 											type="button"
 											variant="outline"
 											size="sm"
 											onClick={() => send(ExamSimulatorEvents.BackToSummary())}
 										>
-											Quay lai bang diem
+											{t.exam.backToSummaryButton}
 										</Button>
 									</CardHeader>
 									<CardContent className="space-y-4">
 										<StemMarkdownRenderer
 											markdown={inspected.explanationMarkdown}
 										/>
+										<QuestionAiCoachingBar
+											key={inspected.questionId}
+											question={inspected}
+											onAskAiAboutQuestion={onAskAiAboutQuestion}
+										/>
 										{inspected.backwardTree ? (
 											<BackwardStepperDrill
 												resetKey={`${exam.examId}:${inspected.questionId}`}
 												tree={inspected.backwardTree}
-												title="On tap suy luan nguoc cho cau sai"
+												title={t.exam.reviewBackwardTitle}
 											/>
 										) : null}
 									</CardContent>
@@ -501,21 +1047,86 @@ function ExamSimulatorInteractive({
 	)
 }
 
+export function ExamSimulatorSkeleton() {
+	return (
+		<div data-slot="exam-loading-skeleton" className="space-y-4">
+			<div className="flex items-center gap-2">
+				<Skeleton className="h-4 w-28" />
+				<Skeleton className="h-7 w-44" />
+			</div>
+			<Card>
+				<CardHeader className="space-y-2">
+					<div className="flex items-center gap-2">
+						<Skeleton className="h-5 w-20" />
+						<Skeleton className="h-5 w-16" />
+					</div>
+					<Skeleton className="h-6 w-72" />
+				</CardHeader>
+				<CardContent className="space-y-3">
+					<Skeleton className="h-4 w-40" />
+					<Skeleton className="h-9 w-36" />
+				</CardContent>
+			</Card>
+		</div>
+	)
+}
+
 export function ExamSimulator({
-	exam,
+	exam = null,
+	isLoading = false,
 	initialState,
-	initialActiveQuestionId
+	initialMode = "practice",
+	initialActiveQuestionId,
+	onAskAiAboutQuestion,
+	onOpenAdmin
 }: {
-	readonly exam: MockExam
+	readonly exam?: MockExam | null | undefined
+	readonly isLoading?: boolean | undefined
 	readonly initialState?: "Lobby" | "InProgress" | undefined
+	readonly initialMode?: ExamAttemptMode | undefined
 	readonly initialActiveQuestionId?: QuestionId | undefined
+	readonly onAskAiAboutQuestion?:
+		| ((request: ExamQuestionAiRequest) => void)
+		| undefined
+	readonly onOpenAdmin?: (() => void) | undefined
 }) {
+	const { t } = useI18n()
+
+	if (isLoading) {
+		return (
+			<section aria-label={t.exam.sectionAria} className="space-y-4">
+				<ExamSimulatorSkeleton />
+			</section>
+		)
+	}
+
+	if (exam === null || exam === undefined) {
+		return (
+			<section aria-label={t.exam.sectionAria} className="space-y-4">
+				<Empty
+					data-slot="public-exam-empty"
+					title="Chưa có đề thi nào được xuất bản"
+					description="Quản trị viên chưa xuất bản đề thi lên hệ thống. Vui lòng vào trang Quản trị đề thi (/admin) để tải lên tệp .docx và nhấn Xuất bản đề thi."
+					actions={
+						onOpenAdmin !== undefined ? (
+							<Button type="button" size="sm" onClick={onOpenAdmin}>
+								Mở trang Quản trị đề thi (/admin)
+							</Button>
+						) : undefined
+					}
+				/>
+			</section>
+		)
+	}
+
 	return (
 		<ExamMachineContext.Provider key={exam.examId} input={exam}>
 			<ExamSimulatorInteractive
 				exam={exam}
 				initialState={initialState}
+				initialMode={initialMode}
 				initialActiveQuestionId={initialActiveQuestionId}
+				onAskAiAboutQuestion={onAskAiAboutQuestion}
 			/>
 		</ExamMachineContext.Provider>
 	)

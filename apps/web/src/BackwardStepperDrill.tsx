@@ -19,6 +19,7 @@ import {
 	MachineState
 } from "@typeonce/effect-machine-react"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
+import { useI18n } from "./i18n"
 
 const StepperContext = createMachineContext(
 	({ input }: { readonly input: BackwardTree }) =>
@@ -34,6 +35,7 @@ function BackwardStepperDrillBody({
 	readonly title: string
 	readonly forwardExecution?: ForwardExecution | undefined
 }) {
+	const { t } = useI18n()
 	const machine = StepperContext.useMachine()
 	const send = useAtomSet(machine.send)
 	const ruleNodes = tree.nodes.filter(
@@ -47,7 +49,7 @@ function BackwardStepperDrillBody({
 	const rootGoal = goalNodesById.get(tree.goalNodeId)
 
 	return (
-		<section aria-label="Suy luan nguoc">
+		<section aria-label={t.stepper.sectionAria}>
 			<Card>
 				<CardHeader>
 					<CardTitle>{title}</CardTitle>
@@ -57,7 +59,7 @@ function BackwardStepperDrillBody({
 						{() => (
 							<div className="space-y-3">
 								<p>
-									Muc tieu can tim:{" "}
+									{t.stepper.goalPrefix}{" "}
 									{rootGoal
 										? `${rootGoal.targetSymbol} — ${rootGoal.promptQuestion}`
 										: tree.goalNodeId}
@@ -66,7 +68,7 @@ function BackwardStepperDrillBody({
 									type="button"
 									onClick={() => send(BackwardStepperEvents.StartStepping())}
 								>
-									Bat dau suy luan nguoc
+									{t.stepper.startButton}
 								</Button>
 							</div>
 						)}
@@ -82,7 +84,7 @@ function BackwardStepperDrillBody({
 							return (
 								<div className="space-y-3">
 									<p>
-										Dang tim cong thuc cho:{" "}
+										{t.stepper.findingFormulaPrefix}{" "}
 										{activeGoal
 											? `${activeGoal.targetSymbol} — ${activeGoal.promptQuestion}`
 											: value.activeTargetId}
@@ -120,7 +122,7 @@ function BackwardStepperDrillBody({
 									variant="secondary"
 									onClick={() => send(BackwardStepperEvents.DismissHint())}
 								>
-									Thu chon lai cong thuc khac
+									{t.stepper.retryButton}
 								</Button>
 							</div>
 						)}
@@ -129,13 +131,13 @@ function BackwardStepperDrillBody({
 					<MachineState machine={machine} path="BackwardComplete" inactive={null}>
 						{() => (
 							<div className="space-y-3">
-								<p>Da ket noi tat ca nhanh ve du kien de bai cho!</p>
+								<p>{t.stepper.completedMessage}</p>
 								{forwardExecution ? (
 									<Button
 										type="button"
 										onClick={() => send(BackwardStepperEvents.FlipToForward())}
 									>
-										Xem cach trinh bay bai giai xuoi
+										{t.stepper.flipToForwardButton}
 									</Button>
 								) : null}
 							</div>
@@ -150,7 +152,7 @@ function BackwardStepperDrillBody({
 						>
 							{() => (
 								<div className="space-y-3">
-									<h3>4. Trinh bay bai giai tren giay thi</h3>
+									<h3>{t.stepper.step4Title}</h3>
 									<ol className="space-y-2">
 										{forwardExecution.steps.map((step) => (
 											<li key={step.stepNumber}>
@@ -159,7 +161,10 @@ function BackwardStepperDrillBody({
 											</li>
 										))}
 									</ol>
-									<p>Dap so: {forwardExecution.finalAnswerText}</p>
+									<p>
+										{t.stepper.finalAnswerPrefix}{" "}
+										{forwardExecution.finalAnswerText}
+									</p>
 								</div>
 							)}
 						</MachineState>
@@ -180,14 +185,15 @@ export interface BackwardStepperDrillProps {
 export function BackwardStepperDrill({
 	resetKey,
 	tree,
-	title = "3. Suy luan nguoc tu ket qua ve gia thiet",
+	title,
 	forwardExecution
 }: BackwardStepperDrillProps) {
+	const { t } = useI18n()
 	return (
 		<StepperContext.Provider key={resetKey} input={tree}>
 			<BackwardStepperDrillBody
 				tree={tree}
-				title={title}
+				title={title ?? t.stepper.defaultTitle}
 				forwardExecution={forwardExecution}
 			/>
 		</StepperContext.Provider>
