@@ -1,6 +1,8 @@
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import {
 	type CommunityAnalogyRecord,
 	type ConceptMasteryRecord,
+	ConceptPack,
 	type ExamId,
 	type ExamQuestionAnswer,
 	ExamQuestionAnswerProposal,
@@ -22,6 +24,7 @@ import { createElement, type ReactNode, useContext } from "react"
 export const PUBLISHED_EXAM_STORAGE_KEY = "ahademy:published-exam:v1"
 export const PUBLISHED_EXAM_CATALOG_STORAGE_KEY =
 	"ahademy:published-exam-catalog:v1"
+export const PUBLISHED_CONCEPTS_STORAGE_KEY = "ahademy:published-concepts:v1"
 
 export interface StoredExamCatalogEntry {
 	readonly exam: MockExam
@@ -89,6 +92,75 @@ const decodeCatalogJson = Schema.decodeUnknownOption(
 const encodeCatalogJson = Schema.encodeSync(
 	Schema.fromJsonString(Schema.Array(StoredExamCatalogEntrySchema))
 )
+
+const decodeConceptPackListJson = Schema.decodeUnknownOption(
+	Schema.fromJsonString(Schema.Array(ConceptPack))
+)
+const encodeConceptPackListJson = Schema.encodeSync(
+	Schema.fromJsonString(Schema.Array(ConceptPack))
+)
+
+export function loadStoredCustomConceptPacks(): ReadonlyArray<ConceptPack> {
+	if (
+		typeof window === "undefined" ||
+		typeof window.localStorage === "undefined"
+	) {
+		return []
+	}
+	try {
+		const raw = window.localStorage.getItem(PUBLISHED_CONCEPTS_STORAGE_KEY)
+		if (raw === null || raw.length === 0) {
+			return []
+		}
+		const decoded = decodeConceptPackListJson(raw)
+		return decoded._tag === "Some" ? decoded.value : []
+	} catch {
+		return []
+	}
+}
+
+export function mergeConceptCatalogWithSeeds(
+	customPacks: ReadonlyArray<ConceptPack>,
+	seedPacks: ReadonlyArray<ConceptPack> = HIGH_SCHOOL_SEED_PACKS
+): ReadonlyArray<ConceptPack> {
+	const customById = new Map<string, ConceptPack>(
+		customPacks.map((pack) => [pack.conceptId, pack])
+	)
+	const merged: Array<ConceptPack> = seedPacks.map(
+		(seed) => customById.get(seed.conceptId) ?? seed
+	)
+	const seedIds = new Set<string>(seedPacks.map((s) => s.conceptId))
+	for (const custom of customPacks) {
+		if (!seedIds.has(custom.conceptId)) {
+			merged.push(custom)
+		}
+	}
+	return merged
+}
+
+export function loadConceptCatalogFromStorage(
+	seedPacks: ReadonlyArray<ConceptPack> = HIGH_SCHOOL_SEED_PACKS
+): ReadonlyArray<ConceptPack> {
+	return mergeConceptCatalogWithSeeds(loadStoredCustomConceptPacks(), seedPacks)
+}
+
+function saveCustomConceptPacksToStorage(
+	packs: ReadonlyArray<ConceptPack>
+): void {
+	if (
+		typeof window !== "undefined" &&
+		typeof window.localStorage !== "undefined"
+	) {
+		try {
+			window.localStorage.setItem(
+				PUBLISHED_CONCEPTS_STORAGE_KEY,
+				encodeConceptPackListJson(packs)
+			)
+		} catch {
+			// Ignore quota errors
+		}
+	}
+}
 
 export function loadPublishedExamFromStorage(): MockExam | null {
 	if (
@@ -236,6 +308,7 @@ export function deletePublishedExamFromCatalog(
 
 export function dispatchAhademyRpc(
 	tag:
+		| "UpsertConceptPack"
 		| "UpdateCommunityPost"
 		| "BanUserAccount"
 		| "UnbanUserAccount"
@@ -273,6 +346,13 @@ export const examCatalogAtom = Atom.make<
 >(AsyncResult.success(loadPublishedExamCatalogFromStorage())).pipe(
 	Atom.keepAlive,
 	Atom.withLabel("ahademy:exam-catalog")
+)
+
+export const conceptCatalogAtom = Atom.make<
+	AsyncResult.AsyncResult<ReadonlyArray<ConceptPack>>
+>(AsyncResult.success(loadConceptCatalogFromStorage())).pipe(
+	Atom.keepAlive,
+	Atom.withLabel("ahademy:concept-catalog")
 )
 
 export const studentProgressAtom = Atom.make<
@@ -330,6 +410,70 @@ export function useExamCatalogResult(): AsyncResult.AsyncResult<
 	ReadonlyArray<StoredExamCatalogEntry>
 > {
 	return useAtomValue(examCatalogAtom)
+}
+
+export function useConceptCatalogResult(): AsyncResult.AsyncResult<
+	ReadonlyArray<ConceptPack>
+> {
+	return useAtomValue(conceptCatalogAtom)
+}
+
+export function upsertConceptPackInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	pack: ConceptPack
+): void {
+	const currentStored = loadStoredCustomConceptPacks()
+	const nextStored = [
+		pack,
+		...currentStored.filter((item) => item.conceptId !== pack.conceptId)
+	]
+	saveCustomConceptPacksToStorage(nextStored)
+
+	const currentCatalog = AsyncResult.getOrElse(
+		registry.get(conceptCatalogAtom),
+		() => loadConceptCatalogFromStorage()
+	)
+	const exists = currentCatalog.some(
+		(item) => item.conceptId === pack.conceptId
+	)
+	const nextCatalog = exists
+		? currentCatalog.map((item) =>
+				item.conceptId === pack.conceptId ? pack : item
+			)
+		: [...currentCatalog, pack]
+
+	registry.set(conceptCatalogAtom, AsyncResult.success(nextCatalog))
+	dispatchAhademyRpc("UpsertConceptPack", {
+		actorUserId: "user-admin-1",
+		pack
+	})
+}
+
+export function deleteConceptPackFromAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	conceptId: string
+): void {
+	const currentStored = loadStoredCustomConceptPacks()
+	const nextStored = currentStored.filter(
+		(item) => item.conceptId !== conceptId
+	)
+	saveCustomConceptPacksToStorage(nextStored)
+
+	const seedMatch = HIGH_SCHOOL_SEED_PACKS.find(
+		(seed) => seed.conceptId === conceptId
+	)
+	const currentCatalog = AsyncResult.getOrElse(
+		registry.get(conceptCatalogAtom),
+		() => loadConceptCatalogFromStorage()
+	)
+	const nextCatalog =
+		seedMatch !== undefined
+			? currentCatalog.map((item) =>
+					item.conceptId === conceptId ? seedMatch : item
+				)
+			: currentCatalog.filter((item) => item.conceptId !== conceptId)
+
+	registry.set(conceptCatalogAtom, AsyncResult.success(nextCatalog))
 }
 
 export function useStudentProgressResult(): AsyncResult.AsyncResult<StudentProgressViewData> {

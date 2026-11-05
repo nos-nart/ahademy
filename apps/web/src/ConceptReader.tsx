@@ -1,10 +1,19 @@
 import {
 	type ConceptPack,
+	type ExamQuestion,
+	type ExamQuestionAnswer,
+	matchExamQuestion,
+	MultipleChoiceAnswer,
+	type PracticeDifficulty,
+	type PracticeExercise,
 	type ProblemType,
+	ShortResponseAnswer,
 	type SolutionMethod,
 	SUBJECT_METHODOLOGY_LABELS,
 	SUBJECT_METHODOLOGY_LABELS_EN,
-	SUBJECT_VI_LABELS
+	SUBJECT_VI_LABELS,
+	scoreExamQuestion,
+	TrueFalseClusterAnswer
 } from "@ahademy/domain"
 import {
 	Badge,
@@ -31,22 +40,75 @@ export interface LessonMethodContributionInput {
 	readonly solutionStepsMarkdown: string
 }
 
+export interface PracticeExerciseAiRequest {
+	readonly question: ExamQuestion
+	readonly referenceSolutionMarkdown: string
+	readonly coachingStyle: "eli5" | "step_by_step_hint" | "deep_dive"
+}
+
+const OPTION_LETTERS = ["A", "B", "C", "D"] as const
+const STATEMENT_LETTERS = ["a", "b", "c", "d"] as const
+
+const DIFFICULTY_LABELS_VI: Readonly<Record<PracticeDifficulty, string>> = {
+	basic: "Cơ bản",
+	intermediate: "Vận dụng",
+	advanced: "Nâng cao"
+}
+
+const DIFFICULTY_LABELS_EN: Readonly<Record<PracticeDifficulty, string>> = {
+	basic: "Basic",
+	intermediate: "Intermediate",
+	advanced: "Advanced"
+}
+
 export function ConceptReader({
 	pack,
 	defaultContributeModalOpen = false,
+	defaultOpenCheckpoints = false,
+	defaultRevealedSolutions = false,
 	onOpenApplications,
-	onContributeLessonMethod
+	onContributeLessonMethod,
+	onAskAiAboutExercise
 }: {
 	readonly pack: ConceptPack
 	readonly defaultContributeModalOpen?: boolean | undefined
+	readonly defaultOpenCheckpoints?: boolean | undefined
+	readonly defaultRevealedSolutions?: boolean | undefined
 	readonly onOpenApplications?: (() => void) | undefined
 	readonly onContributeLessonMethod?:
 		| ((input: LessonMethodContributionInput) => void)
+		| undefined
+	readonly onAskAiAboutExercise?:
+		| ((request: PracticeExerciseAiRequest) => void)
 		| undefined
 }) {
 	const { locale, t } = useI18n()
 	const [selectedTypeIndex, setSelectedTypeIndex] = useState(0)
 	const [selectedMethodIndex, setSelectedMethodIndex] = useState(0)
+	const [selectedDifficultyFilter, setSelectedDifficultyFilter] = useState<
+		"all" | PracticeDifficulty
+	>("all")
+	const [openCheckpointExerciseIds, setOpenCheckpointExerciseIds] = useState<
+		Record<string, boolean>
+	>({})
+	const [checkpointSelections, setCheckpointSelections] = useState<
+		Record<string, 0 | 1 | 2 | 3>
+	>({})
+	const [exerciseAnswers, setExerciseAnswers] = useState<
+		Record<string, ExamQuestionAnswer>
+	>({})
+	const [exerciseShortInputs, setExerciseShortInputs] = useState<
+		Record<string, string>
+	>({})
+	const [checkedExercises, setCheckedExercises] = useState<
+		Record<string, { isCorrect: boolean; pointsEarned: number; maxPoints: number }>
+	>({})
+	const [revealedMethodExerciseIds, setRevealedMethodExerciseIds] = useState<
+		Record<string, boolean>
+	>({})
+	const [activeExerciseMethodIdx, setActiveExerciseMethodIdx] = useState<
+		Record<string, number>
+	>({})
 	const [isContributeModalOpen, setIsContributeModalOpen] = useState(
 		defaultContributeModalOpen
 	)
@@ -66,6 +128,15 @@ export function ConceptReader({
 	const activeMethod: SolutionMethod | undefined =
 		methods[selectedMethodIndex] ?? methods[0]
 
+	const allPracticeExercises: ReadonlyArray<PracticeExercise> =
+		activeProblemType?.practiceExercises ?? []
+	const filteredExercises: ReadonlyArray<PracticeExercise> =
+		selectedDifficultyFilter === "all"
+			? allPracticeExercises
+			: allPracticeExercises.filter(
+					(ex) => ex.difficulty === selectedDifficultyFilter
+				)
+
 	const activeTree = activeMethod?.backwardTree ?? pack.backwardTree
 	const activeForwardExecution =
 		activeMethod?.forwardExecution ?? pack.forwardExecution
@@ -75,6 +146,10 @@ export function ConceptReader({
 		locale === "en"
 			? SUBJECT_METHODOLOGY_LABELS_EN[pack.subject]
 			: SUBJECT_METHODOLOGY_LABELS[pack.subject]
+
+	const solvedCount = allPracticeExercises.filter(
+		(ex) => checkedExercises[ex.exerciseId]?.isCorrect === true
+	).length
 
 	return (
 		<article className="space-y-6">
@@ -235,6 +310,64 @@ export function ConceptReader({
 				</div>
 			) : null}
 
+			<section
+				aria-label={t.conceptReader.realWorldAria}
+				data-slot="concept-intuition-section"
+				className="space-y-4"
+			>
+				{pack.eli5Block !== undefined ? (
+					<Card size="sm" data-slot="concept-eli5-card">
+						<CardHeader>
+							<div className="flex flex-wrap items-center gap-2">
+								<Badge variant="default">ELI5</Badge>
+								<CardTitle>
+									{locale === "en"
+										? "0. Simple Intuition (Explain Like I'm 5)"
+										: "0. Hiểu bản chất cực dễ (Giải thích ELI5)"}
+								</CardTitle>
+							</div>
+							<CardDescription>{pack.eli5Block.summaryQuestion}</CardDescription>
+						</CardHeader>
+						<CardContent>
+							<StemMarkdownRenderer markdown={pack.eli5Block.bodyMarkdown} />
+						</CardContent>
+					</Card>
+				) : null}
+
+				<div
+					data-slot="concept-real-world-preview"
+					className="grid gap-4 md:grid-cols-2"
+				>
+					<Card size="sm" data-slot="concept-real-world-card">
+						<CardHeader>
+							<CardTitle>{t.conceptReader.step1Title}</CardTitle>
+							<CardDescription>
+								{pack.realWorldHook.phenomenonQuestion}
+							</CardDescription>
+						</CardHeader>
+						<CardContent>
+							<StemMarkdownRenderer
+								markdown={pack.realWorldHook.explanationMarkdown}
+							/>
+						</CardContent>
+					</Card>
+
+					<Card
+						size="sm"
+						data-slot="concept-analogy-card"
+						aria-label={t.conceptReader.analogyAria}
+					>
+						<CardHeader>
+							<CardTitle>{t.conceptReader.step2Title}</CardTitle>
+							<CardDescription>{pack.analogyBlock.title}</CardDescription>
+						</CardHeader>
+						<CardContent>
+							<StemMarkdownRenderer markdown={pack.analogyBlock.bodyMarkdown} />
+						</CardContent>
+					</Card>
+				</div>
+			</section>
+
 			{activeProblemType !== undefined ? (
 				<section
 					aria-label="Phân dạng bài tập và đa phương pháp giải"
@@ -354,35 +487,580 @@ export function ConceptReader({
 				forwardExecution={activeForwardExecution}
 			/>
 
-			<section
-				aria-label={t.conceptReader.realWorldAria}
-				data-slot="concept-real-world-preview"
-				className="grid gap-4 md:grid-cols-2"
-			>
-				<Card size="sm">
-					<CardHeader>
-						<CardTitle>{t.conceptReader.step1Title}</CardTitle>
-						<CardDescription>
-							{pack.realWorldHook.phenomenonQuestion}
-						</CardDescription>
-					</CardHeader>
-					<CardContent>
-						<StemMarkdownRenderer
-							markdown={pack.realWorldHook.explanationMarkdown}
-						/>
-					</CardContent>
-				</Card>
+			{allPracticeExercises.length > 0 ? (
+				<section
+					aria-label={
+						locale === "en"
+							? "Progressive Practice Exercises"
+							: "Thang bài tập thực hành từ Đơn giản đến Nâng cao"
+					}
+					data-slot="practice-ladder-section"
+					className="space-y-4"
+				>
+					<Card size="sm">
+						<CardHeader className="space-y-3">
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<div className="space-y-1">
+									<CardTitle>
+										{locale === "en"
+											? "Progressive Practice Ladder (Basic → Intermediate → Advanced)"
+											: "Hệ thống Bài tập từ Đơn giản đến Nâng cao"}
+									</CardTitle>
+									<CardDescription>
+										{locale === "en"
+											? `Check each step, verify your final answer instantly, and compare multiple solution methods (${solvedCount}/${allPracticeExercises.length} solved).`
+											: `Làm bài theo từng cấp độ, kiểm tra từng bước suy luận, chấm đáp án tức thì và đối chiếu nhiều cách giải (${solvedCount}/${allPracticeExercises.length} câu đã hoàn thành).`}
+									</CardDescription>
+								</div>
 
-				<Card size="sm" aria-label={t.conceptReader.analogyAria}>
-					<CardHeader>
-						<CardTitle>{t.conceptReader.step2Title}</CardTitle>
-						<CardDescription>{pack.analogyBlock.title}</CardDescription>
-					</CardHeader>
-					<CardContent>
-						<StemMarkdownRenderer markdown={pack.analogyBlock.bodyMarkdown} />
-					</CardContent>
-				</Card>
-			</section>
+								<div
+									data-slot="practice-difficulty-tabs"
+									className="flex flex-wrap items-center gap-1.5"
+								>
+									<Button
+										type="button"
+										size="xs"
+										variant={
+											selectedDifficultyFilter === "all"
+												? "default"
+												: "secondary"
+										}
+										onClick={() => setSelectedDifficultyFilter("all")}
+									>
+										{locale === "en"
+											? `All (${allPracticeExercises.length})`
+											: `Tất cả (${allPracticeExercises.length})`}
+									</Button>
+									{(["basic", "intermediate", "advanced"] as const).map(
+										(diff) => {
+											const count = allPracticeExercises.filter(
+												(ex) => ex.difficulty === diff
+											).length
+											const label =
+												locale === "en"
+													? DIFFICULTY_LABELS_EN[diff]
+													: DIFFICULTY_LABELS_VI[diff]
+											return (
+												<Button
+													key={diff}
+													type="button"
+													size="xs"
+													variant={
+														selectedDifficultyFilter === diff
+															? "default"
+															: "secondary"
+													}
+													onClick={() => setSelectedDifficultyFilter(diff)}
+												>
+													{label} ({count})
+												</Button>
+											)
+										}
+									)}
+								</div>
+							</div>
+						</CardHeader>
+
+						<CardContent className="space-y-4">
+							{filteredExercises.map((exercise) => {
+								const diffLabel =
+									locale === "en"
+										? DIFFICULTY_LABELS_EN[exercise.difficulty]
+										: DIFFICULTY_LABELS_VI[exercise.difficulty]
+								const isCheckpointOpen =
+									openCheckpointExerciseIds[exercise.exerciseId] ??
+									defaultOpenCheckpoints
+								const isSolutionsRevealed =
+									revealedMethodExerciseIds[exercise.exerciseId] ??
+									defaultRevealedSolutions
+								const checkResult = checkedExercises[exercise.exerciseId]
+								const currentAnswer = exerciseAnswers[exercise.exerciseId]
+								const selectedSolMethodIdx =
+									activeExerciseMethodIdx[exercise.exerciseId] ?? 0
+								const activeSolMethod =
+									exercise.solutionMethods[selectedSolMethodIdx] ??
+									exercise.solutionMethods[0]
+
+								return (
+									<div
+										key={exercise.exerciseId}
+										data-slot="practice-exercise-card"
+										data-difficulty={exercise.difficulty}
+										className="space-y-3 rounded-md border-2 border-border bg-card p-4"
+									>
+										<div className="flex flex-wrap items-center justify-between gap-2">
+											<div className="flex flex-wrap items-center gap-2">
+												<Badge
+													variant={
+														exercise.difficulty === "basic"
+															? "secondary"
+															: exercise.difficulty === "intermediate"
+																? "default"
+																: "outline"
+													}
+												>
+													{diffLabel}
+												</Badge>
+												<h3 className="text-sm font-bold text-foreground">
+													{exercise.title}
+												</h3>
+											</div>
+											{checkResult !== undefined ? (
+												<Badge
+													variant={
+														checkResult.isCorrect ? "default" : "outline"
+													}
+													data-slot="practice-score-badge"
+												>
+													{checkResult.isCorrect
+														? locale === "en"
+															? "Correct ✓"
+															: "Chính xác ✓"
+														: locale === "en"
+															? "Try again"
+															: "Chưa đúng • Hãy thử lại"}
+												</Badge>
+											) : null}
+										</div>
+
+										<div className="rounded border border-border bg-muted/15 p-3 text-sm">
+											<StemMarkdownRenderer
+												markdown={exercise.question.promptMarkdown}
+											/>
+										</div>
+
+										{exercise.checkpointSteps !== undefined &&
+										exercise.checkpointSteps.length > 0 ? (
+											<div className="space-y-2">
+												<Button
+													type="button"
+													size="xs"
+													variant="secondary"
+													data-slot="toggle-checkpoint-steps-btn"
+													onClick={() =>
+														setOpenCheckpointExerciseIds((prev) => ({
+															...prev,
+															[exercise.exerciseId]: !isCheckpointOpen
+														}))
+													}
+												>
+													{isCheckpointOpen
+														? locale === "en"
+															? "Hide Step-by-Step Checkpoints"
+															: "Ẩn kiểm tra từng bước suy luận"
+														: locale === "en"
+															? "Check Step-by-Step Formula / Intermediate Value"
+															: "Kiểm tra từng bước suy luận trung gian"}
+												</Button>
+
+												{isCheckpointOpen ? (
+													<div
+														data-slot="practice-checkpoint-panel"
+														className="space-y-3 rounded border border-border bg-muted/20 p-3"
+													>
+														{exercise.checkpointSteps.map((chk) => {
+															const chosenIdx = checkpointSelections[chk.stepId]
+															const isStepCorrect =
+																chosenIdx === chk.correctOptionIndex
+															return (
+																<div key={chk.stepId} className="space-y-2">
+																	<div className="text-xs font-semibold text-foreground">
+																		<StemMarkdownRenderer
+																			markdown={chk.promptMarkdown}
+																		/>
+																	</div>
+																	<div className="grid gap-1.5 sm:grid-cols-2">
+																		{chk.options.map((opt, optIdx) => {
+																			const typedIdx = optIdx as 0 | 1 | 2 | 3
+																			return (
+																				<Button
+																					key={opt}
+																					type="button"
+																					size="xs"
+																					variant={
+																						chosenIdx === typedIdx
+																							? "default"
+																							: "secondary"
+																					}
+																					onClick={() =>
+																						setCheckpointSelections((prev) => ({
+																							...prev,
+																							[chk.stepId]: typedIdx
+																						}))
+																					}
+																				>
+																					<StemMarkdownRenderer markdown={opt} />
+																				</Button>
+																			)
+																		})}
+																	</div>
+																	{chosenIdx !== undefined ? (
+																		<div
+																			data-slot="checkpoint-step-feedback"
+																			className="rounded border border-border bg-background p-2 text-xs"
+																		>
+																			<span className="font-bold">
+																				{isStepCorrect
+																					? "Bước trung gian Đúng: "
+																					: "Gợi ý sửa bước này: "}
+																			</span>
+																			<StemMarkdownRenderer
+																				markdown={chk.explanationMarkdown}
+																			/>
+																		</div>
+																	) : null}
+																</div>
+															)
+														})}
+													</div>
+												) : null}
+											</div>
+										) : null}
+
+										{matchExamQuestion(exercise.question, {
+											MultipleChoiceQuestion: (mc) => {
+												const selectedIdx =
+													currentAnswer?._tag === "MultipleChoiceAnswer"
+														? currentAnswer.selectedOptionIndex
+														: undefined
+												return (
+													<div
+														data-slot="practice-mcq-options"
+														className="grid gap-2 sm:grid-cols-2"
+													>
+														{mc.options.map((optionText, optIdx) => {
+															const typedIdx = optIdx as 0 | 1 | 2 | 3
+															const letter = OPTION_LETTERS[typedIdx]
+															return (
+																<Button
+																	key={`${mc.questionId}-${letter}`}
+																	type="button"
+																	size="xs"
+																	variant={
+																		selectedIdx === typedIdx
+																			? "default"
+																			: "secondary"
+																	}
+																	data-slot="practice-mcq-option-btn"
+																	onClick={() =>
+																		setExerciseAnswers((prev) => ({
+																			...prev,
+																			[exercise.exerciseId]:
+																				MultipleChoiceAnswer.makeUnsafe({
+																					_tag: "MultipleChoiceAnswer",
+																					questionId: mc.questionId,
+																					selectedOptionIndex: typedIdx
+																				})
+																		}))
+																	}
+																>
+																	<span className="font-bold">{letter}.</span>
+																	<StemMarkdownRenderer markdown={optionText} />
+																</Button>
+															)
+														})}
+													</div>
+												)
+											},
+											TrueFalseClusterQuestion: (tf) => {
+												const currentChoices: readonly [
+													boolean | null,
+													boolean | null,
+													boolean | null,
+													boolean | null
+												] =
+													currentAnswer?._tag === "TrueFalseClusterAnswer"
+														? currentAnswer.choices
+														: [null, null, null, null]
+												return (
+													<div
+														data-slot="practice-tf-statements"
+														className="space-y-2"
+													>
+														{tf.statements.map((stmt, sIdx) => {
+															const keyLetter =
+																STATEMENT_LETTERS[sIdx as 0 | 1 | 2 | 3]
+															const selectedVal =
+																currentChoices[sIdx as 0 | 1 | 2 | 3]
+															const updateTf = (val: boolean) => {
+																const nextTuple: [
+																	boolean | null,
+																	boolean | null,
+																	boolean | null,
+																	boolean | null
+																] = [
+																	currentChoices[0],
+																	currentChoices[1],
+																	currentChoices[2],
+																	currentChoices[3]
+																]
+																nextTuple[sIdx as 0 | 1 | 2 | 3] = val
+																setExerciseAnswers((prev) => ({
+																	...prev,
+																	[exercise.exerciseId]:
+																		TrueFalseClusterAnswer.makeUnsafe({
+																			_tag: "TrueFalseClusterAnswer",
+																			questionId: tf.questionId,
+																			choices: nextTuple
+																		})
+																}))
+															}
+															return (
+																<div
+																	key={`${tf.questionId}-${keyLetter}`}
+																	className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-muted/10 p-2 text-xs"
+																>
+																	<div className="flex-1">
+																		<StemMarkdownRenderer
+																			markdown={stmt.textMarkdown}
+																		/>
+																	</div>
+																	<div className="flex items-center gap-1.5">
+																		<Button
+																			type="button"
+																			size="xs"
+																			variant={
+																				selectedVal === true
+																					? "default"
+																					: "secondary"
+																			}
+																			onClick={() => updateTf(true)}
+																		>
+																			Đúng
+																		</Button>
+																		<Button
+																			type="button"
+																			size="xs"
+																			variant={
+																				selectedVal === false
+																					? "default"
+																					: "secondary"
+																			}
+																			onClick={() => updateTf(false)}
+																		>
+																			Sai
+																		</Button>
+																	</div>
+																</div>
+															)
+														})}
+													</div>
+												)
+											},
+											ShortResponseQuestion: (sr) => {
+												const rawVal =
+													exerciseShortInputs[exercise.exerciseId] ?? ""
+												return (
+													<div
+														data-slot="practice-short-response"
+														className="flex flex-wrap items-center gap-2"
+													>
+														<Input
+															data-slot="practice-short-answer-input"
+															aria-label={`Nhập đáp số cho ${exercise.title}`}
+															placeholder={
+																locale === "en"
+																	? "Enter numeric answer (e.g. 64 or 0.5)..."
+																	: "Nhập đáp số (ví dụ: 64 hoặc 0,5)..."
+															}
+															className="max-w-xs"
+															value={rawVal}
+															onChange={(e) => {
+																const text = e.currentTarget.value
+																setExerciseShortInputs((prev) => ({
+																	...prev,
+																	[exercise.exerciseId]: text
+																}))
+																setExerciseAnswers((prev) => ({
+																	...prev,
+																	[exercise.exerciseId]:
+																		ShortResponseAnswer.makeUnsafe({
+																			_tag: "ShortResponseAnswer",
+																			questionId: sr.questionId,
+																			rawText: text
+																		})
+																}))
+															}}
+														/>
+													</div>
+												)
+											}
+										})}
+
+										<div className="flex flex-wrap items-center gap-2 pt-1">
+											<Button
+												type="button"
+												size="xs"
+												variant="default"
+												data-slot="check-practice-answer-btn"
+												onClick={() => {
+													const detail = scoreExamQuestion(
+														exercise.question,
+														currentAnswer
+													)
+													setCheckedExercises((prev) => ({
+														...prev,
+														[exercise.exerciseId]: {
+															isCorrect: detail.isFullyCorrect,
+															pointsEarned: detail.pointsEarned,
+															maxPoints: detail.maxPoints
+														}
+													}))
+													if (detail.isFullyCorrect) {
+														setRevealedMethodExerciseIds((prev) => ({
+															...prev,
+															[exercise.exerciseId]: true
+														}))
+													}
+												}}
+											>
+												{locale === "en" ? "Check Answer" : "Kiểm tra đáp án"}
+											</Button>
+
+											<Button
+												type="button"
+												size="xs"
+												variant="secondary"
+												data-slot="reveal-practice-methods-btn"
+												onClick={() =>
+													setRevealedMethodExerciseIds((prev) => ({
+														...prev,
+														[exercise.exerciseId]: !isSolutionsRevealed
+													}))
+												}
+											>
+												{isSolutionsRevealed
+													? locale === "en"
+														? "Hide Multi-Method Solutions"
+														: "Ẩn lời giải đa phương pháp"
+													: locale === "en"
+														? `Compare ${exercise.solutionMethods.length} Solution Methods`
+														: `Xem lời giải đa phương pháp (${exercise.solutionMethods.length} cách)`}
+											</Button>
+
+											{onAskAiAboutExercise !== undefined ? (
+												<Button
+													type="button"
+													size="xs"
+													variant="secondary"
+													data-slot="practice-ask-ai-btn"
+													onClick={() =>
+														onAskAiAboutExercise({
+															question: exercise.question,
+															referenceSolutionMarkdown:
+																exercise.question.explanationMarkdown,
+															coachingStyle: "step_by_step_hint"
+														})
+													}
+												>
+													{locale === "en"
+														? "Ask AI Tutor (BYOK) to Review My Approach"
+														: "Nhờ Gia sư AI (BYOK) nhận xét cách giải của em"}
+												</Button>
+											) : null}
+										</div>
+
+										{checkResult !== undefined ? (
+											<div
+												role="status"
+												data-slot="practice-verification-feedback"
+												className="rounded border-2 border-primary/40 bg-primary/10 p-3 text-xs"
+											>
+												<p className="font-bold text-foreground">
+													{checkResult.isCorrect
+														? locale === "en"
+															? "Correct answer! Compare the solution methods below."
+															: "Đáp án chính xác! Hãy đối chiếu các hướng giải khác nhau bên dưới để hiểu sâu hơn."
+														: locale === "en"
+															? `Not quite (${checkResult.pointsEarned}/${checkResult.maxPoints} pts). Check the intermediate steps or explanation below.`
+															: `Chưa chính xác (${checkResult.pointsEarned}/${checkResult.maxPoints} điểm). Hãy bật kiểm tra từng bước trung gian hoặc xem phân tích bên dưới.`}
+												</p>
+												<div className="mt-1 text-muted-foreground">
+													<StemMarkdownRenderer
+														markdown={exercise.question.explanationMarkdown}
+													/>
+												</div>
+											</div>
+										) : null}
+
+										{isSolutionsRevealed && activeSolMethod !== undefined ? (
+											<div
+												data-slot="practice-solution-methods-panel"
+												className="space-y-3 rounded border border-border bg-muted/15 p-3"
+											>
+												<div className="flex flex-wrap items-center justify-between gap-2">
+													<span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+														{locale === "en"
+															? "Multi-Method Solution Comparison"
+															: "Đối chiếu Nhiều cách giải cho bài tập này"}
+													</span>
+													<div className="flex flex-wrap gap-1.5">
+														{exercise.solutionMethods.map((solM, sIdx) => (
+															<Button
+																key={solM.methodId}
+																type="button"
+																size="xs"
+																variant={
+																	sIdx === selectedSolMethodIdx
+																		? "default"
+																		: "secondary"
+																}
+																onClick={() =>
+																	setActiveExerciseMethodIdx((prev) => ({
+																		...prev,
+																		[exercise.exerciseId]: sIdx
+																	}))
+																}
+															>
+																{solM.label}
+															</Button>
+														))}
+													</div>
+												</div>
+
+												<div className="grid gap-2 text-xs sm:grid-cols-2">
+													<div>
+														<span className="font-semibold text-foreground">
+															Khi nào nên dùng:{" "}
+														</span>
+														<span className="text-muted-foreground">
+															{activeSolMethod.whenToUse}
+														</span>
+													</div>
+													<div>
+														<span className="font-semibold text-foreground">
+															Đánh giá phương pháp:{" "}
+														</span>
+														<span className="text-muted-foreground">
+															{activeSolMethod.comparisonNote}
+														</span>
+													</div>
+												</div>
+
+												<ol className="space-y-2 border-t border-border pt-2 text-xs">
+													{activeSolMethod.steps.map((step) => (
+														<li
+															key={step.stepNumber}
+															className="space-y-1 rounded bg-background p-2"
+														>
+															<p className="font-semibold text-foreground">
+																Bước {step.stepNumber}: {step.description}
+															</p>
+															<StemMarkdownRenderer
+																markdown={`$$${step.latexExpression}$$`}
+															/>
+														</li>
+													))}
+												</ol>
+											</div>
+										) : null}
+									</div>
+								)
+							})}
+						</CardContent>
+					</Card>
+				</section>
+			) : null}
 		</article>
 	)
 }

@@ -1,7 +1,14 @@
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
+import { ConceptId } from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
+import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { renderToString } from "react-dom/server"
-import { ConceptReader } from "../src/index"
+import {
+	ConceptReader,
+	conceptCatalogAtom,
+	deleteConceptPackFromAtoms,
+	upsertConceptPackInAtoms
+} from "../src/index"
 
 describe("ConceptReader SSR and multi-method problem-solving rendering", () => {
 	it("renders problem-solving workspace with multiple problem types, solution methods, BackwardStepperDrill, and contribution modal", () => {
@@ -22,5 +29,76 @@ describe("ConceptReader SSR and multi-method problem-solving rendering", () => {
 		expect(html).toContain("Bắt đầu suy luận ngược")
 		expect(html).toContain('data-slot="card"')
 		expect(html).toContain('data-slot="button"')
+	})
+
+	it("renders top-first ELI5 intuition, 3-tier practice exercises, step-by-step checkpoints, and multi-method solutions for Cân bằng hóa học", () => {
+		const chemEqPack = HIGH_SCHOOL_SEED_PACKS.find(
+			(p) => p.conceptId === "chem-11-chemical-equilibrium"
+		)
+		expect(chemEqPack).toBeDefined()
+		if (chemEqPack === undefined) {
+			return
+		}
+
+		const html = renderToString(
+			<ConceptReader
+				pack={chemEqPack}
+				defaultOpenCheckpoints
+				defaultRevealedSolutions
+				onAskAiAboutExercise={() => undefined}
+			/>
+		)
+
+		expect(html).toContain('data-slot="concept-intuition-section"')
+		expect(html).toContain('data-slot="concept-eli5-card"')
+		expect(html).toContain('data-slot="concept-analogy-card"')
+		expect(html).toContain('data-slot="concept-real-world-card"')
+		expect(html).toContain("cân bằng động")
+		expect(html).toContain('data-slot="practice-ladder-section"')
+		expect(html).toContain('data-slot="practice-difficulty-tabs"')
+		expect(html).toContain("Cơ bản")
+		expect(html).toContain("Vận dụng")
+		expect(html).toContain("Nâng cao")
+		expect(html).toContain('data-slot="practice-exercise-card"')
+		expect(html).toContain('data-slot="toggle-checkpoint-steps-btn"')
+		expect(html).toContain('data-slot="practice-checkpoint-panel"')
+		expect(html).toContain('data-slot="check-practice-answer-btn"')
+		expect(html).toContain('data-slot="reveal-practice-methods-btn"')
+		expect(html).toContain('data-slot="practice-solution-methods-panel"')
+		expect(html).toContain("Cách 1: Quy tắc Tăng thu — Giảm tỏa")
+		expect(html).toContain(
+			"Cách 2: Coi Nhiệt lượng (Q) như một sản phẩm ở vế phải"
+		)
+		expect(html).toContain('data-slot="practice-ask-ai-btn"')
+		expect(html).not.toContain('data-slot="button" data-variant="outline"')
+	})
+
+	it("manages conceptCatalogAtom with upsertConceptPackInAtoms and deleteConceptPackFromAtoms", () => {
+		const registry = AtomRegistry.make()
+		const basePack = HIGH_SCHOOL_SEED_PACKS[0]!
+		const customPack = {
+			...basePack,
+			conceptId: ConceptId.makeUnsafe("chem-12-ester-lipit"),
+			topicSlug: "ester-lipit",
+			title: "Ester - Lipit và Phản ứng xà phòng hóa"
+		}
+
+		upsertConceptPackInAtoms(registry, customPack)
+		const afterUpsert = AsyncResult.getOrElse(
+			registry.get(conceptCatalogAtom),
+			() => []
+		)
+		expect(
+			afterUpsert.some((p) => p.conceptId === "chem-12-ester-lipit")
+		).toBe(true)
+
+		deleteConceptPackFromAtoms(registry, "chem-12-ester-lipit")
+		const afterDelete = AsyncResult.getOrElse(
+			registry.get(conceptCatalogAtom),
+			() => []
+		)
+		expect(
+			afterDelete.some((p) => p.conceptId === "chem-12-ester-lipit")
+		).toBe(false)
 	})
 })
