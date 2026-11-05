@@ -5,6 +5,7 @@ import {
 import {
 	type ConceptPack,
 	type MockExam,
+	type QuestionAiCoachingRequest,
 	type Subject,
 	SUBJECT_METHODOLOGY_LABELS,
 	SUBJECT_METHODOLOGY_LABELS_EN,
@@ -67,7 +68,7 @@ import { AdminLessonBuilder } from "./AdminLessonBuilder"
 import { ByokHomeworkSolverDrawer } from "./ByokHomeworkSolverDrawer"
 import { CommunityForum } from "./CommunityForum"
 import { ConceptReader } from "./ConceptReader"
-import { type ExamQuestionAiRequest, ExamSimulator } from "./ExamSimulator"
+import { ExamSimulator } from "./ExamSimulator"
 import {
 	type AhademyLocale,
 	AhademyI18nProvider,
@@ -1372,7 +1373,7 @@ function AhademyAppShellBody({
 	const [selectedConceptIndex, setSelectedConceptIndex] = useState(0)
 	const [isByokDrawerOpen, setIsByokDrawerOpen] = useState(false)
 	const [activeAiRequest, setActiveAiRequest] =
-		useState<ExamQuestionAiRequest | null>(null)
+		useState<QuestionAiCoachingRequest | null>(null)
 
 	const conceptCatalogResult = useConceptCatalogResult()
 	const publishedExamResult = usePublishedExamResult()

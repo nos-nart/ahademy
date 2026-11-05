@@ -44,6 +44,12 @@ export const TutorCoachingStyle = Schema.Literals([
 ])
 export type TutorCoachingStyle = typeof TutorCoachingStyle.Type
 
+export interface QuestionAiCoachingRequest {
+	readonly question: ExamQuestion
+	readonly referenceSolutionMarkdown: string
+	readonly coachingStyle: TutorCoachingStyle
+}
+
 export interface StudentTutorContext {
 	readonly studentQuestion: string
 	readonly conceptId?: ConceptId | undefined

@@ -7,6 +7,7 @@ import {
 	formatSubjectPaperHeader,
 	matchExamQuestion,
 	type MockExam,
+	type QuestionAiCoachingRequest,
 	QuestionId,
 	type ShortResponseAnswer,
 	SUBJECT_VI_LABELS,
@@ -47,11 +48,7 @@ import {
 
 export type ExamAttemptMode = "practice" | "challenge" | "community_voting"
 
-export interface ExamQuestionAiRequest {
-	readonly question: ExamQuestion
-	readonly referenceSolutionMarkdown: string
-	readonly coachingStyle: TutorCoachingStyle
-}
+export type ExamQuestionAiRequest = QuestionAiCoachingRequest
 
 const ExamMachineContext = createMachineContext(
 	({ input }: { readonly input: MockExam }) =>

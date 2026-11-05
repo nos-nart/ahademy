@@ -1,20 +1,19 @@
 import {
 	type ConceptPack,
-	type ExamQuestion,
 	type ExamQuestionAnswer,
 	matchExamQuestion,
 	MultipleChoiceAnswer,
 	type PracticeDifficulty,
 	type PracticeExercise,
 	type ProblemType,
+	type QuestionAiCoachingRequest,
 	ShortResponseAnswer,
 	type SolutionMethod,
 	SUBJECT_METHODOLOGY_LABELS,
 	SUBJECT_METHODOLOGY_LABELS_EN,
 	SUBJECT_VI_LABELS,
 	scoreExamQuestion,
-	TrueFalseClusterAnswer,
-	type TutorCoachingStyle
+	TrueFalseClusterAnswer
 } from "@ahademy/domain"
 import {
 	Badge,
@@ -41,11 +40,7 @@ export interface LessonMethodContributionInput {
 	readonly solutionStepsMarkdown: string
 }
 
-export interface PracticeExerciseAiRequest {
-	readonly question: ExamQuestion
-	readonly referenceSolutionMarkdown: string
-	readonly coachingStyle: TutorCoachingStyle
-}
+export type PracticeExerciseAiRequest = QuestionAiCoachingRequest
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const
 const STATEMENT_LETTERS = ["a", "b", "c", "d"] as const
