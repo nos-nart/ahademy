@@ -3,13 +3,18 @@ import { Effect } from "effect"
 import {
 	HIGH_SCHOOL_SEED_PACKS,
 	HIGH_SCHOOL_SEED_PACKS_EN,
-	validateAllConceptPacks
+	validateAllConceptPacks,
+	validateBilingualSeedPacks
 } from "../src/index"
 
 describe("Offline content-cli seed pack validator", () => {
-	it.effect("validates all High School Chemistry, Physics, Math, Biology, and Informatics seed ConceptPacks in Vietnamese and English", () =>
+	it.effect("validates all High School Chemistry, Physics, Math, Biology, and Informatics seed ConceptPacks in Vietnamese and English with full structural parity", () =>
 		Effect.gen(function*() {
-			const validatedVi = yield* validateAllConceptPacks(HIGH_SCHOOL_SEED_PACKS)
+			const { vi: validatedVi, en: validatedEn } =
+				yield* validateBilingualSeedPacks(
+					HIGH_SCHOOL_SEED_PACKS,
+					HIGH_SCHOOL_SEED_PACKS_EN
+				)
 			expect(validatedVi.length).toBe(6)
 			expect(validatedVi[0]?.title).toContain("Tính khối lượng chất")
 			expect(validatedVi[0]?.problemTypes?.length).toBe(2)
@@ -30,9 +35,6 @@ describe("Offline content-cli seed pack validator", () => {
 				chemEqVi?.problemTypes?.[1]?.practiceExercises?.map((e) => e.difficulty)
 			).toEqual(["basic", "intermediate", "advanced"])
 
-			const validatedEn = yield* validateAllConceptPacks(
-				HIGH_SCHOOL_SEED_PACKS_EN
-			)
 			expect(validatedEn.length).toBe(6)
 			expect(validatedEn[0]?.title).toContain("Calculating Substance Mass")
 			const chemEqEn = validatedEn.find(
@@ -40,6 +42,24 @@ describe("Offline content-cli seed pack validator", () => {
 			)
 			expect(chemEqEn?.title).toContain("Chemical Equilibrium")
 			expect(chemEqEn?.eli5Block?.summaryQuestion.length).toBeGreaterThan(10)
+		})
+	)
+
+	it.effect("rejects asymmetric VI/EN seed packs missing eli5Block or 3-tier practiceExercises", () =>
+		Effect.gen(function*() {
+			const incompleteEn = HIGH_SCHOOL_SEED_PACKS_EN.map((pack, idx) =>
+				idx === 0 ? { ...pack, eli5Block: undefined } : pack
+			)
+			const reason = yield* validateBilingualSeedPacks(
+				HIGH_SCHOOL_SEED_PACKS,
+				incompleteEn
+			).pipe(
+				Effect.map(() => "ok"),
+				Effect.catchTag("InvalidBackwardGraphError", (err) =>
+					Effect.succeed(err.reason)
+				)
+			)
+			expect(reason).toContain("missing required eli5Block")
 		})
 	)
 })

@@ -445,6 +445,98 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 							finalAnswerText: "11.2 g"
 						}
 					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "chem-redox-ex-basic",
+						difficulty: "basic",
+						title: "Bài 1 (Cơ bản): Khử CuO bằng khí CO dư",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-redox-basic"),
+							promptMarkdown:
+								"Khử hoàn toàn $8\\text{ g}$ $\\text{CuO}$ ($\\text{Cu}=64, \\text{O}=16$) bằng khí $\\text{CO}$ dư ở nhiệt độ cao. Tính khối lượng kim loại $\\text{Cu}$ (gam) thu được.",
+							expectedNumericAnswer: 6.4,
+							tolerance: 0.05,
+							explanationMarkdown:
+								"$n_{\\text{CuO}} = \\frac{8}{80} = 0.1\\text{ mol} \\Rightarrow m_{\\text{Cu}} = 0.1 \\times 64 = 6.4\\text{ g}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-cuo-co",
+								label: "Cách 1: Bảo toàn nguyên tố Cu",
+								whenToUse: "Khi khử hoàn toàn 1 oxit kim loại thành kim loại.",
+								comparisonNote: "Nhẩm 1 bước n(Cu) = n(CuO).",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Tính số mol CuO và suy ra khối lượng Cu.",
+										latexExpression: "m_{\\text{Cu}} = \\frac{8}{80} \\times 64 = 6.4\\text{ (g)}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-redox-ex-inter",
+						difficulty: "intermediate",
+						title: "Bài 2 (Vận dụng): Tính khối lượng kim loại bằng định luật tách nguyên tử Oxi",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-redox-inter"),
+							promptMarkdown:
+								"Dẫn khí $\\text{CO}$ dư qua $24\\text{ g}$ hỗn hợp $\\text{Fe}_2\\text{O}_3$ và $\\text{CuO}$ nung nóng, sau phản ứng hoàn toàn thu được $0.4\\text{ mol}$ khí $\\text{CO}_2$. Tính khối lượng hỗn hợp kim loại (gam) thu được.",
+							expectedNumericAnswer: 17.6,
+							tolerance: 0.05,
+							explanationMarkdown:
+								"Bản chất $\\text{CO} + [\\text{O}] \\rightarrow \\text{CO}_2 \\Rightarrow n_{\\text{O (trong oxit)}} = n_{\\text{CO}_2} = 0.4\\text{ mol} \\Rightarrow m_{\\text{kim loại}} = m_{\\text{oxit}} - m_{\\text{O}} = 24 - 16 \\times 0.4 = 17.6\\text{ g}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-oxygen-transfer",
+								label: "Cách 1: Bản chất CO lấy O trong oxit (n_O = n_CO2)",
+								whenToUse: "Bài toán hỗn hợp nhiều oxit bị khử bởi CO/H2.",
+								comparisonNote: "Không cần viết bất kỳ phương trình phản ứng nào.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Trừ khối lượng nguyên tử O đã chuyển sang CO2.",
+										latexExpression: "m_{\\text{KL}} = 24 - 16 \\times 0.4 = 17.6\\text{ (g)}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-redox-ex-adv",
+						difficulty: "advanced",
+						title: "Bài 3 (Nâng cao): Bảo toàn khối lượng kết hợp kết tủa CaCO3",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-redox-adv"),
+							promptMarkdown:
+								"Khử hoàn toàn $32\\text{ g}$ hỗn hợp gồm $\\text{FeO}, \\text{Fe}_2\\text{O}_3, \\text{Fe}_3\\text{O}_4$ bằng $\\text{CO}$ dư, toàn bộ khí $\\text{CO}_2$ sinh ra dẫn vào dung dịch $\\text{Ca(OH)}_2$ dư thu được $50\\text{ g}$ kết tủa $\\text{CaCO}_3$. Tính khối lượng sắt $m_{\\text{Fe}}$ (gam) thu được.",
+							expectedNumericAnswer: 24,
+							tolerance: 0.05,
+							explanationMarkdown:
+								"$n_{\\text{O}} = n_{\\text{CO}_2} = n_{\\text{CaCO}_3} = \\frac{50}{100} = 0.5\\text{ mol} \\Rightarrow m_{\\text{Fe}} = 32 - 16 \\times 0.5 = 24\\text{ g}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-chain-conservation",
+								label: "Cách 1: Chuỗi bảo toàn n(O) = n(CO2) = n(CaCO3)",
+								whenToUse: "Khi đề bài nối bài toán khử oxit với bài toán hấp thụ CO2 vào kiềm dư.",
+								comparisonNote: "Giải quyết trong 10 giây bằng 1 phép trừ.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Suy ra số mol O trong oxit từ số mol CaCO3 và trừ khối lượng O.",
+										latexExpression: "m_{\\text{Fe}} = 32 - 16 \\times \\frac{50}{100} = 24\\text{ (g)}"
+									}
+								]
+							}
+						]
+					}
 				]
 			}
 		]
@@ -457,6 +549,12 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 		subject: "physics",
 		topicSlug: "dong-hoc",
 		title: "Sự rơi tự do và cách đo độ sâu giếng bằng đồng hồ bấm giây",
+		eli5Block: {
+			summaryQuestion:
+				"Giải thích cực dễ hiểu (ELI5): Vì sao trong chân không chiếc lông vũ và quả tạ sắt lại chạm đất cùng một lúc?",
+			bodyMarkdown:
+				"Khi không có sức cản không khí làm 'phanh', Trái Đất tăng tốc cho **mọi vật** với cùng một nhịp gia tốc $g \\approx 9.8\\text{ m/s}^2$ bất kể vật nặng hay nhẹ. Vì cùng xuất phát từ đứng yên và cùng tăng tốc như nhau mỗi giây, cả hai luôn rơi song song và chạm đất cùng lúc."
+		},
 		realWorldHook: {
 			phenomenonQuestion:
 				"Làm sao đo độ sâu của một hang động hay giếng sâu khi bạn chỉ có một viên đá và điện thoại bấm giờ?",
@@ -671,6 +769,98 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 							finalAnswerText: "44.1 m"
 						}
 					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "phys-fall-ex-basic",
+						difficulty: "basic",
+						title: "Bài 1 (Cơ bản): Tính quãng đường rơi tự do trong 2 giây",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-phys-fall-basic"),
+							promptMarkdown:
+								"Một vật rơi tự do không vận tốc đầu tại nơi có $g = 10\\text{ m/s}^2$. Tính quãng đường $h$ (mét) vật rơi được trong $t = 2\\text{ s}$ đầu tiên.",
+							expectedNumericAnswer: 20,
+							tolerance: 0.1,
+							explanationMarkdown:
+								"$h = \\frac{1}{2} g t^2 = \\frac{1}{2} \\times 10 \\times 2^2 = 20\\text{ m}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-phys-basic",
+								label: "Cách 1: Công thức động học h = 1/2 g·t²",
+								whenToUse: "Khi đã biết gia tốc g và thời gian rơi t.",
+								comparisonNote: "Thay số trực tiếp 1 dòng.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Thay g = 10 và t = 2 vào công thức.",
+										latexExpression: "h = \\frac{1}{2} \\times 10 \\times 2^2 = 20\\text{ (m)}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "phys-fall-ex-inter",
+						difficulty: "intermediate",
+						title: "Bài 2 (Vận dụng): Tính vận tốc chạm đất từ độ cao h",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-phys-fall-inter"),
+							promptMarkdown:
+								"Thả một vật rơi tự do từ độ cao $h = 45\\text{ m}$ xuống đất tại nơi có $g = 10\\text{ m/s}^2$. Tính vận tốc $v$ ($\\text{m/s}$) của vật ngay trước khi chạm đất.",
+							expectedNumericAnswer: 30,
+							tolerance: 0.1,
+							explanationMarkdown:
+								"$v = \\sqrt{2gh} = \\sqrt{2 \\times 10 \\times 45} = \\sqrt{900} = 30\\text{ m/s}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-phys-inter",
+								label: "Cách 1: Hệ thức độc lập thời gian v = √(2gh)",
+								whenToUse: "Khi đề bài cho độ cao h và hỏi vận tốc v mà không cho thời gian t.",
+								comparisonNote: "Bỏ qua bước tìm thời gian trung gian t.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Áp dụng công thức v² = 2gh.",
+										latexExpression: "v = \\sqrt{2 \\times 10 \\times 45} = 30\\text{ (m/s)}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "phys-fall-ex-adv",
+						difficulty: "advanced",
+						title: "Bài 3 (Nâng cao): Quãng đường rơi trong giây cuối cùng",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-phys-fall-adv"),
+							promptMarkdown:
+								"Một vật rơi tự do từ độ cao $h$ trong tổng thời gian $t = 4\\text{ s}$ ($g = 10\\text{ m/s}^2$). Tính quãng đường $\\Delta h$ (mét) vật rơi được chỉ tính riêng trong **giây cuối cùng** (giây thứ 4).",
+							expectedNumericAnswer: 35,
+							tolerance: 0.1,
+							explanationMarkdown:
+								"Quãng đường trong $4\\text{ s}$ là $h_4 = \\frac{1}{2} \\cdot 10 \\cdot 4^2 = 80\\text{ m}$. Quãng đường trong $3\\text{ s}$ đầu là $h_3 = \\frac{1}{2} \\cdot 10 \\cdot 3^2 = 45\\text{ m}$. Vậy $\\Delta h = 80 - 45 = 35\\text{ m}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-phys-adv-diff",
+								label: "Cách 1: Hiệu quãng đường Δh = h(t) - h(t-1)",
+								whenToUse: "Khi bài toán hỏi quãng đường trong giây thứ n hoặc giây cuối cùng.",
+								comparisonNote: "Trực quan, áp dụng công thức rút gọn Δh = g(t - 0.5).",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Lấy quãng đường 4 giây trừ quãng đường 3 giây đầu.",
+										latexExpression: "\\Delta h = \\frac{1}{2}g(4^2 - 3^2) = 5 \\times 7 = 35\\text{ (m)}"
+									}
+								]
+							}
+						]
+					}
 				]
 			}
 		]
@@ -683,6 +873,12 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 		subject: "math",
 		topicSlug: "cuc-tri-ham-so",
 		title: "Cực trị của hàm số bậc ba và bài toán hàm hợp",
+		eli5Block: {
+			summaryQuestion:
+				"Giải thích cực dễ hiểu (ELI5): Vì sao tại điểm cực đại hay cực tiểu của đồ thị, đạo hàm f'(x) lại bằng 0?",
+			bodyMarkdown:
+				"Đạo hàm $f'(x)$ chính là **độ dốc** của con đường. Khi đang leo lên dốc thì độ dốc dương ($f'(x) > 0$), khi xuống dốc thì độ dốc âm ($f'(x) < 0$). Ngay tại khoảnh khắc chuyển từ lên dốc sang xuống dốc ở đỉnh đồi (hoặc từ xuống dốc sang lên dốc ở đáy thung lũng), mặt đất phải nằm ngang tức thời — tức là độ dốc bằng $0$ ($f'(x) = 0$)."
+		},
 		realWorldHook: {
 			phenomenonQuestion:
 				"Làm sao nhà máy đóng gói tìm kích thước vỏ hộp tốn ít bìa carton nhất nhưng chứa được đúng 1 lít sữa?",
@@ -894,6 +1090,98 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 							finalAnswerText: "x = 1"
 						}
 					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "math-extrema-ex-basic",
+						difficulty: "basic",
+						title: "Bài 1 (Cơ bản): Tìm hoành độ điểm cực đại của hàm bậc ba",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-math-ext-basic"),
+							promptMarkdown:
+								"Cho hàm số $f(x) = x^3 - 3x + 2$. Tìm hoành độ điểm **cực đại** $x_{\\text{CĐ}}$ của hàm số.",
+							expectedNumericAnswer: -1,
+							tolerance: 0.01,
+							explanationMarkdown:
+								"$f'(x) = 3x^2 - 3 = 0 \\iff x = \\pm 1$. Vì $f''(-1) = -6 < 0$ nên $x_{\\text{CĐ}} = -1$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-math-basic",
+								label: "Cách 1: Dùng dấu của đạo hàm bậc hai f''(x)",
+								whenToUse: "Khi hàm số là đa thức bậc 3 tường minh.",
+								comparisonNote: "Ngắn gọn, không cần lập bảng biến thiên.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Giải f'(x) = 0 và kiểm tra f''(-1) = -6 < 0.",
+										latexExpression: "x_{\\text{CĐ}} = -1"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "math-extrema-ex-inter",
+						difficulty: "intermediate",
+						title: "Bài 2 (Vận dụng): Tính giá trị cực tiểu y_CT của hàm số bậc ba",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-math-ext-inter"),
+							promptMarkdown:
+								"Cho hàm số $y = x^3 - 3x^2 + 4$. Giá trị cực tiểu $y_{\\text{CT}}$ của hàm số bằng bao nhiêu?",
+							expectedNumericAnswer: 0,
+							tolerance: 0.01,
+							explanationMarkdown:
+								"$y' = 3x^2 - 6x = 0 \\iff x = 0$ hoặc $x = 2$. Tại $x = 2$ có $y''(2) = 12 - 6 = 6 > 0$ nên $y_{\\text{CT}} = y(2) = 8 - 12 + 4 = 0$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-math-inter",
+								label: "Cách 1: Tìm nghiệm đạo hàm và thay vào hàm số y(x)",
+								whenToUse: "Khi đề bài hỏi giá trị cực trị (tung độ y) thay vì điểm cực trị x.",
+								comparisonNote: "Chú ý phân biệt rõ điểm cực tiểu x = 2 và giá trị cực tiểu y = 0.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Tìm điểm cực tiểu x = 2 và tính y(2).",
+										latexExpression: "y_{\\text{CT}} = 2^3 - 3(2^2) + 4 = 0"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "math-extrema-ex-adv",
+						difficulty: "advanced",
+						title: "Bài 3 (Nâng cao): Đếm số điểm cực trị của hàm hợp g(x) = f(x² - 2x)",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-math-ext-adv"),
+							promptMarkdown:
+								"Cho hàm số bậc ba $y = f(x)$ có đạo hàm $f'(x) = x^2 - 1$. Hàm số hợp $g(x) = f(x^2 - 2x)$ có bao nhiêu điểm cực trị?",
+							expectedNumericAnswer: 3,
+							tolerance: 0,
+							explanationMarkdown:
+								"$g'(x) = (2x - 2)f'(x^2 - 2x) = 0 \\iff x = 1$, hoặc $x^2 - 2x = 1$ (2 nghiệm phân biệt), hoặc $x^2 - 2x = -1 \\iff (x - 1)^2 = 0$ (nghiệm kép $x = 1$). Tổng hợp lại $x = 1$ là nghiệm bội 3 (bội lẻ nên đổi dấu) cùng 2 nghiệm đơn của $x^2 - 2x = 1$, vậy có **3** điểm cực trị."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-math-adv",
+								label: "Cách 1: Đếm số nghiệm bội lẻ của phương trình g'(x) = 0",
+								whenToUse: "Bài toán đếm số điểm cực trị của hàm hợp g(x) = f(u(x)).",
+								comparisonNote: "Chỉ giữ lại nghiệm đơn và nghiệm bội lẻ.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Giải u'(x) = 0 và f'(u(x)) = 0, gộp bội của nghiệm trùng x = 1.",
+										latexExpression: "g'(x) = 2(x - 1)^3(x^2 - 2x - 1) \\Rightarrow 3\\text{ nghiệm bội lẻ}"
+									}
+								]
+							}
+						]
+					}
 				]
 			}
 		]
@@ -906,6 +1194,12 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 		subject: "biology",
 		topicSlug: "quy-luat-di-truyen",
 		title: "Quy luật phân li Mendel và bài toán xác suất phả hệ",
+		eli5Block: {
+			summaryQuestion:
+				"Giải thích cực dễ hiểu (ELI5): Vì sao bố mẹ không mắc bệnh di truyền mà con sinh ra vẫn có 25% nguy cơ mắc bệnh?",
+			bodyMarkdown:
+				"Mỗi người nhận 1 bản sao gen từ bố và 1 bản sao từ mẹ. Alen lành $A$ giống như người bảo vệ khỏe mạnh, còn alen bệnh $a$ là bản sao lỗi. Khi bố mẹ đều mang $Aa$, cả hai vẫn khỏe mạnh nhưng mỗi người có xác suất $50\\%$ trao bản sao $a$ cho con; xác suất cả bố và mẹ cùng trao $a$ là $50\\% \\times 50\\% = 25\\%$."
+		},
 		realWorldHook: {
 			phenomenonQuestion:
 				"Vì sao bố mẹ đều bình thường nhưng con sinh ra vẫn có thể mắc bệnh bạch tạng hoặc tan máu bẩm sinh (Thalassemia)?",
@@ -1027,6 +1321,98 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 							finalAnswerText: "25%"
 						}
 					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "bio-mendel-ex-basic",
+						difficulty: "basic",
+						title: "Bài 1 (Cơ bản): Xác suất sinh con kiểu hình lặn từ phép lai Aa × Aa",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-bio-mendel-basic"),
+							promptMarkdown:
+								"Cho phép lai $P: Aa \\times Aa$ (alen $A$ trội hoàn toàn so với $a$). Tính tỉ lệ phần trăm ($\\%$) đời con $F_1$ có kiểu gen đồng hợp lặn $aa$.",
+							expectedNumericAnswer: 25,
+							tolerance: 0.1,
+							explanationMarkdown:
+								"$P(aa) = \\frac{1}{2} \\times \\frac{1}{2} = \\frac{1}{4} = 25\\%$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-bio-basic",
+								label: "Cách 1: Tích xác suất giao tử a từ hai bên bố mẹ",
+								whenToUse: "Khi đã biết kiểu gen dị hợp Aa của cả bố và mẹ.",
+								comparisonNote: "Nhẩm nhanh 1/2 × 1/2 = 25%.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Nhân xác suất giao tử a của bố (1/2) với mẹ (1/2).",
+										latexExpression: "P(aa) = 25\\%"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "bio-mendel-ex-inter",
+						difficulty: "intermediate",
+						title: "Bài 2 (Vận dụng): Xác suất sinh con bình thường mang alen bệnh (Aa)",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-bio-mendel-inter"),
+							promptMarkdown:
+								"Một cặp vợ chồng đều dị hợp $Aa$ sinh được một người con có kiểu hình **bình thường** ($A-$). Xác suất để người con bình thường này mang alen bệnh (kiểu gen $Aa$, làm tròn đến hàng phần trăm theo $\\%$ như $66.67$) là bao nhiêu $\\%$?",
+							expectedNumericAnswer: 66.67,
+							tolerance: 0.1,
+							explanationMarkdown:
+								"Trong số các cá thể bình thường ($\\frac{1}{4}AA : \\frac{2}{4}Aa$), tỉ lệ kiểu gen dị hợp $Aa$ là $\\frac{2}{3} \\approx 66.67\\%$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-bio-inter",
+								label: "Cách 1: Xác suất có điều kiện trên tập kiểu hình trội (1/3 AA : 2/3 Aa)",
+								whenToUse: "Khi đề bài khẳng định cá thể có kiểu hình bình thường và hỏi xác suất mang gen dị hợp.",
+								comparisonNote: "Nhớ tỉ lệ vàng: trong nhóm A- của phép lai Aa × Aa luôn có 1/3 AA và 2/3 Aa.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Loại bỏ tổ hợp aa vì cá thể đã biết là bình thường.",
+										latexExpression: "P(Aa \\mid A-) = \\frac{2}{3} \\approx 66.67\\%"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "bio-mendel-ex-adv",
+						difficulty: "advanced",
+						title: "Bài 3 (Nâng cao): Xác suất phả hệ kết hợp giới tính",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-bio-mendel-adv"),
+							promptMarkdown:
+								"Bố mẹ đều dị hợp $Aa$ về bệnh bạch tạng (nằm trên NST thường). Tính xác suất (theo $\\%$) để họ sinh được một người **con gái không mắc bệnh**.",
+							expectedNumericAnswer: 37.5,
+							tolerance: 0.1,
+							explanationMarkdown:
+								"Xác suất sinh con gái là $\\frac{1}{2}$, xác suất không mắc bệnh ($A-$) là $\\frac{3}{4} \\Rightarrow P = \\frac{1}{2} \\times \\frac{3}{4} = \\frac{3}{8} = 37.5\\%$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-bio-adv",
+								label: "Cách 1: Nhân xác suất giới tính (1/2) với xác suất kiểu hình trội (3/4)",
+								whenToUse: "Khi gen nằm trên NST thường và câu hỏi kèm điều kiện con trai/con gái.",
+								comparisonNote: "Hai biến cố giới tính và kiểu hình NST thường độc lập với nhau.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Nhân P(con gái) = 1/2 với P(A-) = 3/4.",
+										latexExpression: "P = \\frac{1}{2} \\times \\frac{3}{4} = 37.5\\%"
+									}
+								]
+							}
+						]
+					}
 				]
 			}
 		]
@@ -1039,6 +1425,12 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 		subject: "informatics",
 		topicSlug: "quy-hoach-dong",
 		title: "Quy hoạch động và bài toán tối ưu chi phí bước nhảy",
+		eli5Block: {
+			summaryQuestion:
+				"Giải thích cực dễ hiểu (ELI5): Quy hoạch động khác gì với việc thử từng cách từ đầu?",
+			bodyMarkdown:
+				"Thử lại từ đầu giống như mỗi lần muốn biết bậc thang thứ 5 có mấy cách leo thì bạn lại chạy xuống tầng trệt đếm lại bậc 1, 2, 3, 4. **Quy hoạch động** là cầm tờ giấy ghi kết quả của bậc 3 và bậc 4 lại; khi lên bậc 5 chỉ cần cộng hai số đã ghi sẵn trong 1 giây."
+		},
 		realWorldHook: {
 			phenomenonQuestion:
 				"Làm sao ứng dụng bản đồ GPS hay phần mềm so sánh mã nguồn Git tìm ra chuỗi thao tác ngắn nhất trong hàng triệu khả năng chỉ trong vài mili-giây?",
@@ -1157,6 +1549,98 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 							],
 							finalAnswerText: "5 cách"
 						}
+					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "info-dp-ex-basic",
+						difficulty: "basic",
+						title: "Bài 1 (Cơ bản): Tính số cách bước lên bậc thang thứ 5",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-info-dp-basic"),
+							promptMarkdown:
+								"Một cầu thang có $n = 5$ bậc, mỗi bước đi $1$ hoặc $2$ bậc ($dp[1] = 1, dp[2] = 2$). Có bao nhiêu cách khác nhau để bước lên tới bậc thứ $5$?",
+							expectedNumericAnswer: 8,
+							tolerance: 0,
+							explanationMarkdown:
+								"$dp[3] = 3, dp[4] = 5, dp[5] = dp[4] + dp[3] = 5 + 3 = 8$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-info-basic",
+								label: "Cách 1: Truy hồi tuyến tính dp[i] = dp[i-1] + dp[i-2]",
+								whenToUse: "Khi mỗi bước được phép tiến 1 hoặc 2 bậc.",
+								comparisonNote: "Chính là dãy số Fibonacci.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Tính dp[5] = dp[4] + dp[3].",
+										latexExpression: "dp[5] = 5 + 3 = 8"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "info-dp-ex-inter",
+						difficulty: "intermediate",
+						title: "Bài 2 (Vận dụng): Cầu thang có bậc bị hỏng",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-info-dp-inter"),
+							promptMarkdown:
+								"Một cầu thang có $n = 4$ bậc, mỗi lần bước $1$ hoặc $2$ bậc, nhưng **bậc thứ 2 bị hỏng** không được dẫm lên ($dp[2] = 0$). Hỏi có bao nhiêu cách bước từ chân cầu thang ($dp[0] = 1$) lên bậc thứ $4$?",
+							expectedNumericAnswer: 1,
+							tolerance: 0,
+							explanationMarkdown:
+								"$dp[0] = 1, dp[1] = 1, dp[2] = 0$ (bị hỏng) $\\Rightarrow dp[3] = dp[2] + dp[1] = 1 \\Rightarrow dp[4] = dp[3] + dp[2] = 1 + 0 = 1$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-info-inter",
+								label: "Cách 1: Gán dp[k] = 0 tại các bậc bị cấm",
+								whenToUse: "Khi có các trạng thái chướng ngại vật không được phép đi vào.",
+								comparisonNote: "Giữ nguyên công thức truy hồi, chỉ ép dp[bậc hỏng] = 0.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Đặt dp[2] = 0 rồi tính dp[3] = 1 và dp[4] = 1.",
+										latexExpression: "dp[4] = dp[3] + dp[2] = 1 + 0 = 1"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "info-dp-ex-adv",
+						difficulty: "advanced",
+						title: "Bài 3 (Nâng cao): Chi phí tối thiểu leo cầu thang (Frog Jump)",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-info-dp-adv"),
+							promptMarkdown:
+								"Cho 4 hòn đá có độ cao $h = [10, 30, 40, 20]$. Từ đá $i$ nhảy sang $j$ ($j \\in \\{i+1, i+2\\}$) tốn chi phí $|h_i - h_j|$. Tính tổng chi phí nhỏ nhất để nhảy từ đá 1 đến đá 4.",
+							expectedNumericAnswer: 30,
+							tolerance: 0,
+							explanationMarkdown:
+								"$dp[1] = 0$, $dp[2] = |30 - 10| = 20$, $dp[3] = \\min(dp[2] + |40 - 30|, dp[1] + |40 - 10|) = 30$, $dp[4] = \\min(dp[3] + |20 - 40|, dp[2] + |20 - 30|) = \\min(50, 20 + 10) = 30$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-info-adv",
+								label: "Cách 1: Quy hoạch động cực tiểu dp[i] = min(dp[i-1] + cost, dp[i-2] + cost)",
+								whenToUse: "Bài toán tối ưu hóa chi phí đường đi trên DAG hoặc mảng 1 chiều.",
+								comparisonNote: "Thời gian O(N), chọn phương án nhảy từ đá 1 -> đá 2 -> đá 4.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Tính lần lượt dp[2] = 20, dp[3] = 30, dp[4] = min(50, 30) = 30.",
+										latexExpression: "dp[4] = \\min(30 + 20, 20 + 10) = 30"
+									}
+								]
+							}
+						]
 					}
 				]
 			}
@@ -1796,6 +2280,12 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 		subject: "chemistry",
 		topicSlug: "luong-chat",
 		title: "Calculating Substance Mass from Moles and Stoichiometry",
+		eli5Block: {
+			summaryQuestion:
+				"ELI5: What is a mole and why does every chemistry problem convert grams into moles?",
+			bodyMarkdown:
+				"Atoms are too tiny to weigh one by one, so chemists bundle $6.022 \\times 10^{23}$ particles into one standard packet called **1 mole** (just like 1 dozen always equals 12 eggs). Chemical reactions combine packets by mole ratio, not gram ratio."
+		},
 		realWorldHook: {
 			phenomenonQuestion:
 				"Why must a car airbag contain an exact gram amount of NaN3 down to the milligram?",
@@ -1871,7 +2361,334 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 				}
 			],
 			finalAnswerText: "40 g"
-		}
+		},
+		problemTypes: [
+			{
+				typeId: "chem-type-1-mol-to-mass",
+				title: "Type 1: Calculating Mass or Moles of a Single Compound",
+				recognitionSignals:
+					"The prompt gives moles n, gas volume V, or mass m of a known formula.",
+				problemStatementMarkdown:
+					"Given $0.25\\text{ mol}$ of iron(III) oxide ($Fe_2O_3$), compute its mass $m$ in grams.",
+				methods: [
+					{
+						methodId: "chem-m1-direct-formula",
+						label: "Method 1: Direct Formula m = n × M",
+						whenToUse: "When the compound formula and mole amount are known.",
+						comparisonNote: "Clear and standard for written exams.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-mass"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-mass"),
+									targetSymbol: "m(Fe2O3)",
+									promptQuestion:
+										"Which equation directly computes the mass m of Fe2O3?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-mass-mol"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-mass-mol"),
+									formulaLatex: "m = n \\times M",
+									explanation: "Multiply moles n by molar mass M.",
+									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-mol")]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-mol"),
+									factLabel: "n = 0.25 mol, M = 160 g/mol",
+									valueText: "40 g"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Multiply moles by molar mass M = 160 g/mol.",
+									latexExpression: "m = 0.25 \\times 160 = 40\\text{ (g)}"
+								}
+							],
+							finalAnswerText: "40 g"
+						}
+					},
+					{
+						methodId: "chem-m2-element-conservation",
+						label: "Method 2: Element Conservation (Split Fe and O)",
+						whenToUse: "Ideal for multi-oxide mixtures of Fe and O.",
+						comparisonNote: "Fastest for mixture problems without reaction equations.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-mass-elem"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-mass-elem"),
+									targetSymbol: "m(Fe2O3)",
+									promptQuestion: "How is total mass expressed via element conservation?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-sum-fe-o"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-sum-fe-o"),
+									formulaLatex: "m = 56 \\cdot n_{Fe} + 16 \\cdot n_O",
+									explanation: "Sum the masses of Fe and O atoms.",
+									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-n-fe")]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-n-fe"),
+									factLabel: "n(Fe) = 0.5 mol, n(O) = 0.75 mol",
+									valueText: "40 g"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Sum the masses of Fe and O.",
+									latexExpression: "m = 56 \\times 0.5 + 16 \\times 0.75 = 40\\text{ (g)}"
+								}
+							],
+							finalAnswerText: "40 g"
+						}
+					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "chem-mol-ex-1-basic",
+						difficulty: "basic",
+						title: "Exercise 1 (Basic): Mass of Al2O3 from Moles",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-mol-basic-1"),
+							promptMarkdown:
+								"Given $0.2\\text{ mol}$ of $\\text{Al}_2\\text{O}_3$ ($\\text{Al}=27, \\text{O}=16$), calculate its mass $m$ in grams.",
+							expectedNumericAnswer: 20.4,
+							tolerance: 0.05,
+							explanationMarkdown:
+								"$M_{\\text{Al}_2\\text{O}_3} = 102\\text{ g/mol} \\Rightarrow m = 0.2 \\times 102 = 20.4\\text{ g}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "sol-mol-m1",
+								label: "Method 1: Direct Formula m = n × M",
+								whenToUse: "For a single pure compound.",
+								comparisonNote: "Standard two-step calculation.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Multiply 0.2 mol by 102 g/mol.",
+										latexExpression: "m = 0.2 \\times 102 = 20.4\\text{ (g)}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-mol-ex-2-inter",
+						difficulty: "intermediate",
+						title: "Exercise 2 (Intermediate): Precipitate Mass from CO2",
+						question: {
+							_tag: "MultipleChoiceQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-mol-inter-1"),
+							promptMarkdown:
+								"Passing $0.15\\text{ mol}$ of $\\text{CO}_2$ into excess $\\text{Ca(OH)}_2$ yields how many grams of $\\text{CaCO}_3$ precipitate?",
+							options: ["$15\\text{ g}$", "$10\\text{ g}$", "$20\\text{ g}$", "$12.5\\text{ g}$"],
+							correctOptionIndex: 0,
+							explanationMarkdown: "$n_{\\text{CaCO}_3} = n_{\\text{CO}_2} = 0.15\\text{ mol} \\Rightarrow m = 15\\text{ g}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "sol-mol-inter-m1",
+								label: "Method 1: Carbon Conservation",
+								whenToUse: "When alkali is in excess.",
+								comparisonNote: "No reaction equation needed.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Conserve C moles and multiply by 100.",
+										latexExpression: "m = 0.15 \\times 100 = 15\\text{ (g)}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-mol-ex-3-adv",
+						difficulty: "advanced",
+						title: "Exercise 3 (Advanced): Iron Oxide Mixture Mass",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-mol-adv-1"),
+							promptMarkdown:
+								"A mixture of iron oxides contains $0.6\\text{ mol}$ Fe atoms and $0.8\\text{ mol}$ O atoms. Find the total mass $m$ in grams.",
+							expectedNumericAnswer: 46.4,
+							tolerance: 0.05,
+							explanationMarkdown: "$m = 56 \\times 0.6 + 16 \\times 0.8 = 46.4\\text{ g}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "sol-mol-adv-m1",
+								label: "Method 1: Element Conservation",
+								whenToUse: "Multi-oxide mixtures.",
+								comparisonNote: "Single-line addition.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Add Fe mass and O mass.",
+										latexExpression: "m = 56 \\times 0.6 + 16 \\times 0.8 = 46.4\\text{ (g)}"
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			{
+				typeId: "chem-type-2-redox-co",
+				title: "Type 2: Reducing Metal Oxides with CO Gas",
+				recognitionSignals: "Passing excess CO over heated metal oxides producing CO2.",
+				problemStatementMarkdown:
+					"Complete reduction of $16\\text{ g}$ of $Fe_2O_3$ by excess $CO$ yields what mass of iron $m_{Fe}$?",
+				methods: [
+					{
+						methodId: "chem-type2-m1-stoichiometry",
+						label: "Method 1: Stoichiometric Ratio",
+						whenToUse: "Single oxide reduced completely.",
+						comparisonNote: "Direct mole ratio.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-fe-mass"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-fe-mass"),
+									targetSymbol: "m(Fe)",
+									promptQuestion: "How do we compute m(Fe) from n(Fe2O3)?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-fe-mol"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-fe-mol"),
+									formulaLatex: "m_{Fe} = 56 \\times 2 \\cdot n_{Fe_2O_3}",
+									explanation: "1 mol Fe2O3 gives 2 mol Fe.",
+									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-fe2o3-mol")]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-fe2o3-mol"),
+									factLabel: "n(Fe2O3) = 0.1 mol",
+									valueText: "11.2 g"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Compute moles of Fe and multiply by 56.",
+									latexExpression: "m_{Fe} = 2 \\times 0.1 \\times 56 = 11.2\\text{ (g)}"
+								}
+							],
+							finalAnswerText: "11.2 g"
+						}
+					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "chem-redox-ex-basic",
+						difficulty: "basic",
+						title: "Exercise 1 (Basic): Reducing CuO with CO",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-redox-basic"),
+							promptMarkdown:
+								"Reducing $8\\text{ g}$ of $\\text{CuO}$ ($\\text{Cu}=64, \\text{O}=16$) with excess CO yields how many grams of Cu?",
+							expectedNumericAnswer: 6.4,
+							tolerance: 0.05,
+							explanationMarkdown: "$n_{\\text{CuO}} = 0.1\\text{ mol} \\Rightarrow m_{\\text{Cu}} = 6.4\\text{ g}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-cuo-co",
+								label: "Method 1: Copper Conservation",
+								whenToUse: "Single oxide reduction.",
+								comparisonNote: "1-step mole calculation.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Compute Cu mass from 0.1 mol CuO.",
+										latexExpression: "m_{\\text{Cu}} = 0.1 \\times 64 = 6.4\\text{ (g)}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-redox-ex-inter",
+						difficulty: "intermediate",
+						title: "Exercise 2 (Intermediate): Oxygen Removal Shortcut",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-redox-inter"),
+							promptMarkdown:
+								"Reducing $24\\text{ g}$ of mixed oxides with CO produces $0.4\\text{ mol}$ of $\\text{CO}_2$. Find the metal mass in grams.",
+							expectedNumericAnswer: 17.6,
+							tolerance: 0.05,
+							explanationMarkdown: "$m_{\\text{metal}} = 24 - 16 \\times 0.4 = 17.6\\text{ g}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-oxygen-transfer",
+								label: "Method 1: Oxygen Atom Subtraction",
+								whenToUse: "Mixed oxide reduction.",
+								comparisonNote: "n(O removed) = n(CO2).",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Subtract removed oxygen mass.",
+										latexExpression: "m = 24 - 16 \\times 0.4 = 17.6\\text{ (g)}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-redox-ex-adv",
+						difficulty: "advanced",
+						title: "Exercise 3 (Advanced): Oxide Reduction Coupled with CaCO3",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-redox-adv"),
+							promptMarkdown:
+								"Reducing $32\\text{ g}$ of iron oxides with CO and passing the $\\text{CO}_2$ into excess $\\text{Ca(OH)}_2$ yields $50\\text{ g}$ of $\\text{CaCO}_3$. Find the iron mass in grams.",
+							expectedNumericAnswer: 24,
+							tolerance: 0.05,
+							explanationMarkdown: "$n_O = 0.5\\text{ mol} \\Rightarrow m_{Fe} = 32 - 16 \\times 0.5 = 24\\text{ g}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-chain-conservation",
+								label: "Method 1: Conservation Chain n(O) = n(CaCO3)",
+								whenToUse: "Coupled CO reduction and limewater absorption.",
+								comparisonNote: "Fast 1-step subtraction.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Subtract 0.5 mol of O from 32 g.",
+										latexExpression: "m_{Fe} = 32 - 8 = 24\\text{ (g)}"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
 	}),
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("phys-10-free-fall"),
@@ -1881,6 +2698,12 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 		subject: "physics",
 		topicSlug: "dong-hoc",
 		title: "Free Fall and Measuring Well Depth with a Stopwatch",
+		eli5Block: {
+			summaryQuestion:
+				"ELI5: Why do a feather and a bowling ball hit the ground at the same time in a vacuum?",
+			bodyMarkdown:
+				"Without air resistance acting like a parachute, Earth accelerates every object downward at the exact same rate $g \\approx 9.8\\text{ m/s}^2$ regardless of mass."
+		},
 		realWorldHook: {
 			phenomenonQuestion:
 				"How can you measure the depth of a cave shaft or deep well using only a stone and a phone stopwatch?",
@@ -1956,7 +2779,191 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 				}
 			],
 			finalAnswerText: "44.1 m"
-		}
+		},
+		problemTypes: [
+			{
+				typeId: "phys-type-1-fall-depth",
+				title: "Type 1: Calculating Fall Distance h and Impact Velocity v",
+				recognitionSignals: "Object dropped from rest (v0 = 0) with fall time t.",
+				problemStatementMarkdown:
+					"A stone dropped into a well hits the bottom in $t = 3\\text{ s}$ with $g = 9.8\\text{ m/s}^2$. Find the depth $h$.",
+				methods: [
+					{
+						methodId: "phys-m1-kinematics",
+						label: "Method 1: Kinematic Formula h = 1/2 g·t²",
+						whenToUse: "When g and t are given directly.",
+						comparisonNote: "Single-step substitution.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-depth"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-depth"),
+									targetSymbol: "h",
+									promptQuestion: "Which formula gives h from g and t?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-free-fall-height"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-free-fall-height"),
+									formulaLatex: "h = \\frac{1}{2} g t^2",
+									explanation: "Free-fall distance formula.",
+									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-g")]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-g"),
+									factLabel: "g = 9.8 m/s², t = 3 s",
+									valueText: "44.1 m"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Substitute g = 9.8 and t = 3.",
+									latexExpression: "h = 44.1\\text{ (m)}"
+								}
+							],
+							finalAnswerText: "44.1 m"
+						}
+					},
+					{
+						methodId: "phys-m2-average-velocity",
+						label: "Method 2: Average Velocity h = (v/2)·t",
+						whenToUse: "When impact velocity v is known or for mental math.",
+						comparisonNote: "Avoids squaring time.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-depth-vtb"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-depth-vtb"),
+									targetSymbol: "h",
+									promptQuestion: "How is h computed from average velocity?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-vtb-height"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-vtb-height"),
+									formulaLatex: "h = \\frac{v}{2} \\cdot t",
+									explanation: "Average velocity is half of final velocity.",
+									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-v-final")]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-v-final"),
+									factLabel: "v = 29.4 m/s, t = 3 s",
+									valueText: "44.1 m"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Multiply average speed 14.7 m/s by 3 s.",
+									latexExpression: "h = 44.1\\text{ (m)}"
+								}
+							],
+							finalAnswerText: "44.1 m"
+						}
+					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "phys-fall-ex-basic",
+						difficulty: "basic",
+						title: "Exercise 1 (Basic): Distance Fallen in 2 Seconds",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-phys-fall-basic"),
+							promptMarkdown:
+								"An object falls from rest where $g = 10\\text{ m/s}^2$. Find the distance $h$ (in meters) fallen in $t = 2\\text{ s}$.",
+							expectedNumericAnswer: 20,
+							tolerance: 0.1,
+							explanationMarkdown: "$h = \\frac{1}{2} \\times 10 \\times 2^2 = 20\\text{ m}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-phys-basic",
+								label: "Method 1: Kinematic Formula h = 1/2 g·t²",
+								whenToUse: "When g and t are known.",
+								comparisonNote: "Direct substitution.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Substitute g = 10 and t = 2.",
+										latexExpression: "h = 20\\text{ (m)}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "phys-fall-ex-inter",
+						difficulty: "intermediate",
+						title: "Exercise 2 (Intermediate): Impact Velocity from Height h",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-phys-fall-inter"),
+							promptMarkdown:
+								"Dropped from $h = 45\\text{ m}$ with $g = 10\\text{ m/s}^2$, what is the impact speed $v$ in m/s?",
+							expectedNumericAnswer: 30,
+							tolerance: 0.1,
+							explanationMarkdown: "$v = \\sqrt{2gh} = 30\\text{ m/s}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-phys-inter",
+								label: "Method 1: Time-Independent Relation v = √(2gh)",
+								whenToUse: "When height h is given without time t.",
+								comparisonNote: "Skips solving for t.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Compute √(2 × 10 × 45).",
+										latexExpression: "v = 30\\text{ (m/s)}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "phys-fall-ex-adv",
+						difficulty: "advanced",
+						title: "Exercise 3 (Advanced): Distance Fallen in the Last Second",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-phys-fall-adv"),
+							promptMarkdown:
+								"An object falls for $t = 4\\text{ s}$ ($g = 10\\text{ m/s}^2$). How many meters $\\Delta h$ does it fall during the **4th second** alone?",
+							expectedNumericAnswer: 35,
+							tolerance: 0.1,
+							explanationMarkdown: "$\\Delta h = h(4) - h(3) = 80 - 45 = 35\\text{ m}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-phys-adv-diff",
+								label: "Method 1: Displacement Difference h(t) - h(t-1)",
+								whenToUse: "Distance during the n-th second.",
+								comparisonNote: "Fast subtraction.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Subtract 3-second distance from 4-second distance.",
+										latexExpression: "\\Delta h = 80 - 45 = 35\\text{ (m)}"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
 	}),
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("math-12-cubic-extrema"),
@@ -1966,6 +2973,12 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 		subject: "math",
 		topicSlug: "cuc-tri-ham-so",
 		title: "Cubic Function Extrema and Composite Functions",
+		eli5Block: {
+			summaryQuestion:
+				"ELI5: Why must the derivative f'(x) equal 0 at a smooth peak or valley?",
+			bodyMarkdown:
+				"The derivative $f'(x)$ is the slope of the road. Climbing uphill means positive slope ($f'(x) > 0$) and walking downhill means negative slope ($f'(x) < 0$). At the exact crest or valley floor where uphill turns into downhill, the ground is momentarily flat ($f'(x) = 0$)."
+		},
 		realWorldHook: {
 			phenomenonQuestion:
 				"How does a packaging plant find the carton dimensions that use the least cardboard while holding exactly 1 liter of milk?",
@@ -2013,7 +3026,191 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 				}
 			],
 			finalAnswerText: "x = 1"
-		}
+		},
+		problemTypes: [
+			{
+				typeId: "math-type-1-cubic-extrema",
+				title: "Type 1: Finding Local Maxima and Minima of Explicit Functions",
+				recognitionSignals: "Given an explicit cubic formula f(x) asking for extremum points or values.",
+				problemStatementMarkdown:
+					"Given $f(x) = x^3 - 3x + 2$, find the local minimum point $x_{CT}$.",
+				methods: [
+					{
+						methodId: "math-m1-second-derivative",
+						label: "Method 1: Second Derivative Test f''(x)",
+						whenToUse: "Polynomial functions with easy second derivatives.",
+						comparisonNote: "No sign chart needed.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-extrema-count"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-extrema-count"),
+									targetSymbol: "x_{CT}",
+									promptQuestion: "Which condition confirms a local minimum?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-deriv-sign"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-deriv-sign"),
+									formulaLatex: "f'(x) = 0 \\text{ and } f''(x) > 0",
+									explanation: "Positive second derivative at a stationary point.",
+									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-f-prime")]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-f-prime"),
+									factLabel: "f'(1) = 0, f''(1) = 6 > 0",
+									valueText: "x = 1"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Check f''(1) = 6 > 0.",
+									latexExpression: "x_{CT} = 1"
+								}
+							],
+							finalAnswerText: "x = 1"
+						}
+					},
+					{
+						methodId: "math-m2-sign-chart",
+						label: "Method 2: First Derivative Sign Change",
+						whenToUse: "General functions and composite functions.",
+						comparisonNote: "Works even when f''(x0) = 0.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-sign-change"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-sign-change"),
+									targetSymbol: "x_{CT}",
+									promptQuestion: "How does f'(x) change sign across a local minimum?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-neg-to-pos"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-neg-to-pos"),
+									formulaLatex: "f'(x): (-) \\rightarrow 0 \\rightarrow (+)",
+									explanation: "Changes from negative to positive.",
+									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-roots-sign")]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-roots-sign"),
+									factLabel: "Sign changes from - to + at x = 1",
+									valueText: "x = 1"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Identify sign change from - to + at x = 1.",
+									latexExpression: "x_{CT} = 1"
+								}
+							],
+							finalAnswerText: "x = 1"
+						}
+					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "math-extrema-ex-basic",
+						difficulty: "basic",
+						title: "Exercise 1 (Basic): Local Maximum Point of a Cubic",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-math-ext-basic"),
+							promptMarkdown:
+								"For $f(x) = x^3 - 3x + 2$, find the x-coordinate of its **local maximum**.",
+							expectedNumericAnswer: -1,
+							tolerance: 0.01,
+							explanationMarkdown: "$f'(-1) = 0$ and $f''(-1) = -6 < 0 \\Rightarrow x = -1$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-math-basic",
+								label: "Method 1: Second Derivative Test",
+								whenToUse: "Explicit cubic polynomial.",
+								comparisonNote: "Fast check.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Solve f'(x) = 0 and check f''(-1) < 0.",
+										latexExpression: "x = -1"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "math-extrema-ex-inter",
+						difficulty: "intermediate",
+						title: "Exercise 2 (Intermediate): Local Minimum Value y",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-math-ext-inter"),
+							promptMarkdown:
+								"Find the local minimum value $y_{\\min}$ of $y = x^3 - 3x^2 + 4$.",
+							expectedNumericAnswer: 0,
+							tolerance: 0.01,
+							explanationMarkdown: "Local minimum occurs at $x = 2$ with $y(2) = 0$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-math-inter",
+								label: "Method 1: Evaluate y at x = 2",
+								whenToUse: "When asked for extremum value y.",
+								comparisonNote: "Substitute x = 2 back into y(x).",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Compute y(2) = 8 - 12 + 4 = 0.",
+										latexExpression: "y_{\\min} = 0"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "math-extrema-ex-adv",
+						difficulty: "advanced",
+						title: "Exercise 3 (Advanced): Extrema Count of Composite Function",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-math-ext-adv"),
+							promptMarkdown:
+								"Given $f'(x) = x^2 - 1$, how many extremum points does $g(x) = f(x^2 - 2x)$ have?",
+							expectedNumericAnswer: 3,
+							tolerance: 0,
+							explanationMarkdown: "$g'(x)$ has 3 odd-multiplicity roots, giving 3 extrema."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-math-adv",
+								label: "Method 1: Count Odd-Multiplicity Roots of g'(x) = 0",
+								whenToUse: "Composite functions.",
+								comparisonNote: "Combine root multiplicities.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Factor g'(x) and count odd-multiplicity roots.",
+										latexExpression: "3\\text{ extrema}"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
 	}),
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("bio-12-mendel-pedigree"),
@@ -2023,6 +3220,12 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 		subject: "biology",
 		topicSlug: "quy-luat-di-truyen",
 		title: "Mendelian Segregation and Pedigree Probability",
+		eli5Block: {
+			summaryQuestion:
+				"ELI5: How can two healthy parents have a 25% chance of having a child with a recessive genetic condition?",
+			bodyMarkdown:
+				"Each parent carries two gene copies. Carrier parents ($Aa$) are healthy because the dominant $A$ copy works, but each parent has a $50\\%$ chance of passing on the recessive $a$ copy, giving $50\\% \\times 50\\% = 25\\%$ for $aa$."
+		},
 		realWorldHook: {
 			phenomenonQuestion:
 				"Why can two healthy parents have a child affected by a recessive genetic condition?",
@@ -2072,7 +3275,149 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 				}
 			],
 			finalAnswerText: "25%"
-		}
+		},
+		problemTypes: [
+			{
+				typeId: "bio-type-1-pedigree",
+				title: "Type 1: Recessive Inheritance Probability in Pedigrees",
+				recognitionSignals: "Healthy parents with an affected relative or child.",
+				problemStatementMarkdown:
+					"Two heterozygous carriers ($Aa$) have a child. Find the probability $P(aa)$.",
+				methods: [
+					{
+						methodId: "bio-m1-gamete-product",
+						label: "Method 1: Direct Gamete Probability Product",
+						whenToUse: "Any pedigree probability question for a single genotype.",
+						comparisonNote: "Avoids drawing full Punnett squares.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-bio-prob"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-bio-prob"),
+									targetSymbol: "P(aa)",
+									promptQuestion: "How is P(aa) computed from gamete probabilities?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-mendel-cross"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-mendel-cross"),
+									formulaLatex: "P(aa) = \\frac{1}{2} \\times \\frac{1}{2}",
+									explanation: "Product of gamete probabilities.",
+									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-parents-hetero")]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-parents-hetero"),
+									factLabel: "P(a) = 1/2 from each parent",
+									valueText: "25%"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Multiply 1/2 by 1/2.",
+									latexExpression: "P(aa) = 25\\%"
+								}
+							],
+							finalAnswerText: "25%"
+						}
+					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "bio-mendel-ex-basic",
+						difficulty: "basic",
+						title: "Exercise 1 (Basic): Recessive Offspring Percentage from Aa × Aa",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-bio-mendel-basic"),
+							promptMarkdown:
+								"In the cross $Aa \\times Aa$, what percentage ($\\%$) of offspring have genotype $aa$?",
+							expectedNumericAnswer: 25,
+							tolerance: 0.1,
+							explanationMarkdown: "$P(aa) = 25\\%$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-bio-basic",
+								label: "Method 1: Gamete Product",
+								whenToUse: "Known parent genotypes.",
+								comparisonNote: "1/2 × 1/2 = 25%.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Multiply gamete probabilities.",
+										latexExpression: "P(aa) = 25\\%"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "bio-mendel-ex-inter",
+						difficulty: "intermediate",
+						title: "Exercise 2 (Intermediate): Carrier Probability Among Healthy Offspring",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-bio-mendel-inter"),
+							promptMarkdown:
+								"Two $Aa$ parents have a healthy child ($A-$). What is the percentage probability (rounded to 2 decimals, e.g. $66.67$) that this child is a carrier ($Aa$)?",
+							expectedNumericAnswer: 66.67,
+							tolerance: 0.1,
+							explanationMarkdown: "Among $A-$ ($1/3 AA : 2/3 Aa$), $P(Aa \\mid A-) = 66.67\\%$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-bio-inter",
+								label: "Method 1: Conditional Ratio 2/3",
+								whenToUse: "Healthy individual from Aa × Aa.",
+								comparisonNote: "2/3 ≈ 66.67%.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Exclude aa and take 2/3.",
+										latexExpression: "P = 66.67\\%"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "bio-mendel-ex-adv",
+						difficulty: "advanced",
+						title: "Exercise 3 (Advanced): Healthy Daughter Probability",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-bio-mendel-adv"),
+							promptMarkdown:
+								"Two $Aa$ parents have a child. What is the percentage probability ($\\%$) of having a **healthy daughter**?",
+							expectedNumericAnswer: 37.5,
+							tolerance: 0.1,
+							explanationMarkdown: "$P = \\frac{1}{2} \\times \\frac{3}{4} = 37.5\\%$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-bio-adv",
+								label: "Method 1: Multiply Sex Probability by Phenotype Probability",
+								whenToUse: "Autosomal trait combined with sex.",
+								comparisonNote: "1/2 × 3/4 = 37.5%.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Multiply 0.5 by 0.75.",
+										latexExpression: "P = 37.5\\%"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
 	}),
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("info-11-shortest-path-dp"),
@@ -2082,6 +3427,12 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 		subject: "informatics",
 		topicSlug: "quy-hoach-dong",
 		title: "Dynamic Programming and Optimal Step Cost",
+		eli5Block: {
+			summaryQuestion:
+				"ELI5: How is Dynamic Programming different from brute-force recursion?",
+			bodyMarkdown:
+				"Brute force is like walking back to the ground floor to recount steps 1, 2, 3, and 4 every time you want step 5. **Dynamic Programming** writes down the answers for steps 3 and 4 on a notepad so step 5 takes one addition."
+		},
 		realWorldHook: {
 			phenomenonQuestion:
 				"How do GPS routing engines and Git diff find the shortest path in milliseconds?",
@@ -2128,7 +3479,149 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 				}
 			],
 			finalAnswerText: "5 ways"
-		}
+		},
+		problemTypes: [
+			{
+				typeId: "info-type-1-stairs-dp",
+				title: "Type 1: Counting Ways or Minimum Cost on a 1D Sequence",
+				recognitionSignals: "Transitions from i-1 and i-2 with optimal substructure.",
+				problemStatementMarkdown:
+					"A staircase has $n = 4$ steps. You can climb 1 or 2 steps at a time. How many ways reach step 4?",
+				methods: [
+					{
+						methodId: "info-m1-bottom-up-dp",
+						label: "Method 1: Bottom-Up DP (O(N) Time)",
+						whenToUse: "For large N to avoid recursion stack overflow.",
+						comparisonNote: "Linear time and constant space.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-dp-n"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-dp-n"),
+									targetSymbol: "dp[i]",
+									promptQuestion: "Which recurrence counts ways to reach step i?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-dp-transition"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-dp-transition"),
+									formulaLatex: "dp[i] = dp[i-1] + dp[i-2]",
+									explanation: "Sum ways from i-1 and i-2.",
+									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-dp-base")]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-dp-base"),
+									factLabel: "dp[1] = 1, dp[2] = 2",
+									valueText: "dp[4] = 5"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Compute dp[3] = 3 and dp[4] = 5.",
+									latexExpression: "dp[4] = 5"
+								}
+							],
+							finalAnswerText: "5 ways"
+						}
+					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "info-dp-ex-basic",
+						difficulty: "basic",
+						title: "Exercise 1 (Basic): Ways to Climb 5 Steps",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-info-dp-basic"),
+							promptMarkdown:
+								"How many ways can you climb $n = 5$ steps taking 1 or 2 steps at a time?",
+							expectedNumericAnswer: 8,
+							tolerance: 0,
+							explanationMarkdown: "$dp[5] = dp[4] + dp[3] = 5 + 3 = 8$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-info-basic",
+								label: "Method 1: Fibonacci Recurrence",
+								whenToUse: "1 or 2 steps per move.",
+								comparisonNote: "dp[5] = 8.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Add dp[4] = 5 and dp[3] = 3.",
+										latexExpression: "dp[5] = 8"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "info-dp-ex-inter",
+						difficulty: "intermediate",
+						title: "Exercise 2 (Intermediate): Staircase with a Broken Step",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-info-dp-inter"),
+							promptMarkdown:
+								"A 4-step staircase has step 2 broken ($dp[2] = 0$). Starting from $dp[0] = 1$, how many ways reach step 4?",
+							expectedNumericAnswer: 1,
+							tolerance: 0,
+							explanationMarkdown: "$dp[1] = 1, dp[2] = 0, dp[3] = 1, dp[4] = 1$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-info-inter",
+								label: "Method 1: Zero Out Forbidden States",
+								whenToUse: "Obstacles on grid or sequence.",
+								comparisonNote: "Set dp[2] = 0.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Compute dp[3] = 1 and dp[4] = 1.",
+										latexExpression: "dp[4] = 1"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "info-dp-ex-adv",
+						difficulty: "advanced",
+						title: "Exercise 3 (Advanced): Minimum Frog Jump Cost",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-info-dp-adv"),
+							promptMarkdown:
+								"Given stone heights $h = [10, 30, 40, 20]$ with jump cost $|h_i - h_j|$ for 1 or 2 steps, find the minimum cost from stone 1 to stone 4.",
+							expectedNumericAnswer: 30,
+							tolerance: 0,
+							explanationMarkdown: "Jump $1 \\rightarrow 2 \\rightarrow 4$ costs $|30-10| + |20-30| = 30$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-info-adv",
+								label: "Method 1: Min-Cost DP Recurrence",
+								whenToUse: "Minimum cost path on 1D array.",
+								comparisonNote: "O(N) time.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "dp[4] = min(dp[3] + 20, dp[2] + 10) = 30.",
+										latexExpression: "dp[4] = 30"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
 	}),
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("chem-11-chemical-equilibrium"),
@@ -2191,6 +3684,394 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 				}
 			],
 			finalAnswerText: "Kc = 64"
-		}
+		},
+		problemTypes: [
+			{
+				typeId: "chem-eq-type-1-le-chatelier",
+				title: "Type 1: Predicting Equilibrium Shift via Le Chatelier's Principle",
+				recognitionSignals:
+					"Given a reversible reaction with ΔrH°298 and a change in temperature, pressure, or concentration.",
+				problemStatementMarkdown:
+					"For $\\text{N}_2(g) + 3\\text{H}_2(g) \\rightleftharpoons 2\\text{NH}_3(g)$ ($\\Delta_r H^\\circ_{298} = -92\\text{ kJ} < 0$), which direction does equilibrium shift when **total pressure increases**?",
+				methods: [
+					{
+						methodId: "chem-eq-t1-m1-le-chatelier-rule",
+						label: "Method 1: Oppose the Disturbance (Gas Mole Count)",
+						whenToUse: "Qualitative shift questions on pressure, temperature, or concentration.",
+						comparisonNote: "Fast 5-second gas mole comparison.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-shift-dir"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-shift-dir"),
+									targetSymbol: "\\text{Shift}",
+									promptQuestion: "Which side has fewer moles of gas when pressure increases?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-shift-mol-gas"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-shift-mol-gas"),
+									formulaLatex: "P \\uparrow \\Rightarrow \\text{Shift toward fewer gas moles}",
+									explanation: "4 mol gas on left vs 2 mol gas on right.",
+									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-gas-moles")]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-gas-moles"),
+									factLabel: "4 mol gas -> 2 mol gas",
+									valueText: "Forward direction"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Compare gas moles (4 on left > 2 on right) and shift forward.",
+									latexExpression: "P \\uparrow \\Rightarrow \\text{Forward}"
+								}
+							],
+							finalAnswerText: "Forward"
+						}
+					},
+					{
+						methodId: "chem-eq-t1-m2-reaction-quotient",
+						label: "Method 2: Reaction Quotient Qc vs Kc Comparison",
+						whenToUse: "When volume or multiple concentrations change simultaneously.",
+						comparisonNote: "Rigorous quantitative proof.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-qc-kc"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-qc-kc"),
+									targetSymbol: "Q_c \\text{ vs } K_c",
+									promptQuestion: "How does halving vessel volume affect Qc relative to Kc?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-qc-compare"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-qc-compare"),
+									formulaLatex: "Q_c = \\frac{K_c}{4} < K_c",
+									explanation: "Qc < Kc drives the forward reaction.",
+									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-qc-lt-kc")]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-qc-lt-kc"),
+									factLabel: "Qc < Kc",
+									valueText: "Forward"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Since Qc < Kc, the reaction shifts forward.",
+									latexExpression: "Q_c < K_c \\Rightarrow \\text{Forward}"
+								}
+							],
+							finalAnswerText: "Forward"
+						}
+					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "chem-eq-t1-ex-basic",
+						difficulty: "basic",
+						title: "Exercise 1 (Basic): Temperature Effect on Exothermic Equilibrium",
+						question: {
+							_tag: "MultipleChoiceQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-eq-t1-basic"),
+							promptMarkdown:
+								"For $2\\text{SO}_2(g) + \\text{O}_2(g) \\rightleftharpoons 2\\text{SO}_3(g)$ ($\\Delta_r H^\\circ_{298} = -198\\text{ kJ} < 0$), which change shifts equilibrium **forward**?",
+							options: [
+								"Decrease the reaction temperature",
+								"Increase the reaction temperature",
+								"Add V2O5 catalyst",
+								"Decrease total pressure"
+							],
+							correctOptionIndex: 0,
+							explanationMarkdown: "Lowering temperature favors the exothermic forward reaction."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-thermo-rule",
+								label: "Method 1: Cooling Favors Exothermic Direction",
+								whenToUse: "Temperature change with known ΔrH sign.",
+								comparisonNote: "Instant rule.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Since ΔrH < 0, cooling shifts equilibrium forward.",
+										latexExpression: "T \\downarrow \\Rightarrow \\text{Forward}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-eq-t1-ex-inter",
+						difficulty: "intermediate",
+						title: "Exercise 2 (Intermediate): Esterification Equilibrium Factors",
+						question: {
+							_tag: "TrueFalseClusterQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-eq-t1-inter"),
+							promptMarkdown:
+								"Consider liquid-phase esterification: $\\text{CH}_3\\text{COOH}(l) + \\text{C}_2\\text{H}_5\\text{OH}(l) \\rightleftharpoons \\text{CH}_3\\text{COOC}_2\\text{H}_5(l) + \\text{H}_2\\text{O}(l)$.",
+							statements: [
+								{
+									textMarkdown: "a) Using excess ethanol shifts equilibrium forward.",
+									isTrue: true
+								},
+								{
+									textMarkdown: "b) Distilling off the ester product increases yield.",
+									isTrue: true
+								},
+								{
+									textMarkdown: "c) Concentrated H2SO4 only acts as a catalyst and does not absorb water.",
+									isTrue: false
+								},
+								{
+									textMarkdown: "d) Increasing total pressure strongly shifts this liquid equilibrium forward.",
+									isTrue: false
+								}
+							],
+							explanationMarkdown: "a and b are True; c and d are False."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-ester-analysis",
+								label: "Method 1: Concentration & Phase Analysis",
+								whenToUse: "True/False cluster on equilibrium factors.",
+								comparisonNote: "Check Δn(gas) = 0 for pressure.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Reactant excess and water removal shift forward; pressure has negligible effect on liquids.",
+										latexExpression: "\\Delta n_{\\text{gas}} = 0"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-eq-t1-ex-adv",
+						difficulty: "advanced",
+						title: "Exercise 3 (Advanced): Counting Equilibria Shifting Forward Under Compression",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-eq-t1-adv"),
+							promptMarkdown:
+								"Among (1) $\\text{N}_2(g)+3\\text{H}_2(g)\\rightleftharpoons 2\\text{NH}_3(g)$, (2) $\\text{H}_2(g)+\\text{I}_2(g)\\rightleftharpoons 2\\text{HI}(g)$, (3) $2\\text{SO}_2(g)+\\text{O}_2(g)\\rightleftharpoons 2\\text{SO}_3(g)$, and (4) $\\text{CaCO}_3(s)\\rightleftharpoons \\text{CaO}(s)+\\text{CO}_2(g)$, how many shift **forward** when pressure increases?",
+							expectedNumericAnswer: 2,
+							tolerance: 0,
+							explanationMarkdown: "Systems (1) and (3) have $\\Delta n_{\\text{gas}} < 0$, so 2 systems shift forward."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-delta-n-gas",
+								label: "Method 1: Count Reactions with Δn(gas) < 0",
+								whenToUse: "Pressure shift counting problems.",
+								comparisonNote: "Ignore solid phases.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Only (1) and (3) reduce gas moles.",
+										latexExpression: "\\text{Count} = 2"
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			{
+				typeId: "chem-eq-type-2-kc-yield",
+				title: "Type 2: Calculating Equilibrium Constant Kc and Reaction Yield H%",
+				recognitionSignals: "Given initial and equilibrium concentrations or percent yield asking for Kc.",
+				problemStatementMarkdown:
+					"Starting with $1\\text{ M } \\text{H}_2$ and $1\\text{ M } \\text{I}_2$, equilibrium of $\\text{H}_2(g)+\\text{I}_2(g)\\rightleftharpoons 2\\text{HI}(g)$ reaches $[\\text{HI}] = 1.6\\text{ M}$. Find $K_c$.",
+				methods: [
+					{
+						methodId: "chem-eq-t2-m1-ice-table",
+						label: "Method 1: 3-Row ICE Table (Initial — Change — Equilibrium)",
+						whenToUse: "Standard method for all equilibrium calculations.",
+						comparisonNote: "Prevents stoichiometric coefficient mistakes.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-kc-ice"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-kc-ice"),
+									targetSymbol: "K_c",
+									promptQuestion: "How are equilibrium [H2] and [I2] found from [HI] = 1.6 M?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-ice-balance"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-ice-balance"),
+									formulaLatex: "[\\text{H}_2] = [\\text{I}_2] = 1 - \\frac{1.6}{2} = 0.2\\text{ M}",
+									explanation: "1.6 M HI consumes 0.8 M of H2 and I2.",
+									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-hi-eq")]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-hi-eq"),
+									factLabel: "Kc = 1.6² / (0.2 × 0.2)",
+									valueText: "64"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Compute [H2] = [I2] = 0.2 M and substitute into Kc.",
+									latexExpression: "K_c = \\frac{1.6^2}{0.2^2} = 64"
+								}
+							],
+							finalAnswerText: "Kc = 64"
+						}
+					},
+					{
+						methodId: "chem-eq-t2-m2-element-conservation",
+						label: "Method 2: Element Conservation Shortcut",
+						whenToUse: "Fast calculator solution in multiple-choice exams.",
+						comparisonNote: "Skips writing the full ICE table.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-kc-elem"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-kc-elem"),
+									targetSymbol: "K_c",
+									promptQuestion: "How does H-atom conservation give [H2] at equilibrium?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-h-conserv"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-h-conserv"),
+									formulaLatex: "2[\\text{H}_2]_{\\text{eq}} + [\\text{HI}]_{\\text{eq}} = 2[\\text{H}_2]_0",
+									explanation: "Total H atoms remain constant.",
+									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-h-total")]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-h-total"),
+									factLabel: "[H2] = 0.2 M",
+									valueText: "Kc = 64"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Compute Kc = 1.6² / 0.2² = 64.",
+									latexExpression: "K_c = 64"
+								}
+							],
+							finalAnswerText: "Kc = 64"
+						}
+					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "chem-eq-t2-ex-basic",
+						difficulty: "basic",
+						title: "Exercise 1 (Basic): Computing Kc from Equilibrium Concentrations",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-eq-t2-basic"),
+							promptMarkdown:
+								"At equilibrium for $\\text{N}_2(g)+3\\text{H}_2(g)\\rightleftharpoons 2\\text{NH}_3(g)$, $[\\text{N}_2]=0.5\\text{ M}$, $[\\text{H}_2]=1.0\\text{ M}$, and $[\\text{NH}_3]=2.0\\text{ M}$. Calculate $K_c$.",
+							expectedNumericAnswer: 8,
+							tolerance: 0.01,
+							explanationMarkdown: "$K_c = \\frac{2.0^2}{0.5 \\times 1.0^3} = 8$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-direct-sub",
+								label: "Method 1: Direct Substitution into Kc",
+								whenToUse: "Equilibrium concentrations given.",
+								comparisonNote: "Raise NH3 to power 2 and H2 to power 3.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Substitute values into Kc.",
+										latexExpression: "K_c = 8"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-eq-t2-ex-inter",
+						difficulty: "intermediate",
+						title: "Exercise 2 (Intermediate): Kc from Initial Concentration and 50% Yield",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-eq-t2-inter"),
+							promptMarkdown:
+								"Heating $1.0\\text{ M } \\text{PCl}_5(g)$ reaches $\\text{PCl}_5(g)\\rightleftharpoons \\text{PCl}_3(g)+\\text{Cl}_2(g)$ equilibrium at $50\\%$ dissociation. Find $K_c$.",
+							expectedNumericAnswer: 0.5,
+							tolerance: 0.01,
+							explanationMarkdown: "$K_c = \\frac{0.5 \\times 0.5}{0.5} = 0.5$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-pcl5-ice",
+								label: "Method 1: ICE Table",
+								whenToUse: "Percent yield problems.",
+								comparisonNote: "All three equilibrium concentrations equal 0.5 M.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Compute Kc = (0.5 × 0.5) / 0.5 = 0.5.",
+										latexExpression: "K_c = 0.5"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-eq-t2-ex-adv",
+						difficulty: "advanced",
+						title: "Exercise 3 (Advanced): Reaction Yield H% from Total Gas Moles",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-eq-t2-adv"),
+							promptMarkdown:
+								"Starting with $1\\text{ mol } \\text{N}_2$ and $3\\text{ mol } \\text{H}_2$ ($4\\text{ mol}$ total), equilibrium of $\\text{N}_2(g)+3\\text{H}_2(g)\\rightleftharpoons 2\\text{NH}_3(g)$ leaves $3.2\\text{ mol}$ total gas. Find the percent yield $H\\%$.",
+							expectedNumericAnswer: 40,
+							tolerance: 0.1,
+							explanationMarkdown: "$n_{\\text{N}_2\\text{ reacted}} = \\frac{4 - 3.2}{2} = 0.4\\text{ mol} \\Rightarrow H = 40\\%$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m2-adv-delta-n-shortcut",
+								label: "Method 1: Gas Mole Reduction Shortcut",
+								whenToUse: "Total gas moles before and after equilibrium.",
+								comparisonNote: "Δn = 2 × n(N2 reacted).",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Compute (4 - 3.2) / 2 = 0.4 mol, giving H = 40%.",
+										latexExpression: "H = 40\\%"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
 	})
 ]
