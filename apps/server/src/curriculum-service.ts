@@ -41,17 +41,13 @@ const toSummary = (pack: ConceptPack): ConceptSummary => ({
 	version: pack.version
 })
 
-export const makeInMemoryCurriculumStoreLayer = (
-	packs: ReadonlyArray<ConceptPack>
-): Layer.Layer<CurriculumStore> => {
-	const byId = new Map<ConceptId, ConceptPack>(
-		packs.map((pack) => [pack.conceptId, pack])
-	)
-
-	return Layer.succeed(CurriculumStore, {
+export const makeCurriculumStoreFromMapLayer = (
+	byId: Map<ConceptId, ConceptPack>
+): Layer.Layer<CurriculumStore> =>
+	Layer.succeed(CurriculumStore, {
 		listConcepts: (filter) =>
 			Effect.sync(() =>
-				packs
+				Array.from(byId.values())
 					.filter((pack) => {
 						if (filter.stage !== undefined && pack.stage !== filter.stage) {
 							return false
@@ -79,11 +75,12 @@ export const makeInMemoryCurriculumStoreLayer = (
 			}),
 		searchConcepts: (query) =>
 			Effect.sync(() => {
+				const allPacks = Array.from(byId.values())
 				const normalized = query.trim().toLowerCase()
 				if (normalized.length === 0) {
-					return packs.map(toSummary)
+					return allPacks.map(toSummary)
 				}
-				return packs
+				return allPacks
 					.filter(
 						(pack) =>
 							pack.title.toLowerCase().includes(normalized) ||
@@ -92,6 +89,14 @@ export const makeInMemoryCurriculumStoreLayer = (
 					.map(toSummary)
 			})
 	})
+
+export const makeInMemoryCurriculumStoreLayer = (
+	packs: ReadonlyArray<ConceptPack>
+): Layer.Layer<CurriculumStore> => {
+	const byId = new Map<ConceptId, ConceptPack>(
+		packs.map((pack) => [pack.conceptId, pack])
+	)
+	return makeCurriculumStoreFromMapLayer(byId)
 }
 
 export const makeSeedCurriculumStoreLayer = (): Layer.Layer<CurriculumStore> =>

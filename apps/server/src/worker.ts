@@ -5,16 +5,13 @@ import { HttpRouter, HttpServer } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import {
 	AdminRpcHandlersLive,
-	makeInMemoryAdminStoreLayer
+	makeSharedCurriculumAndAdminStoreLayers
 } from "./admin-service"
 import {
 	CommunityRpcHandlersLive,
 	makeInMemoryCommunityStoreLayer
 } from "./community-service"
-import {
-	CurriculumRpcHandlersLive,
-	makeSeedCurriculumStoreLayer
-} from "./curriculum-service"
+import { CurriculumRpcHandlersLive } from "./curriculum-service"
 import {
 	ExamRpcHandlersLive,
 	makeInMemoryExamAndProgressLayer,
@@ -34,8 +31,10 @@ const DEFAULT_WORKER_AUTH_CONFIG: AuthConfig = {
 }
 
 export const makeDefaultRpcHandlersLayer = () => {
+	const sharedCurriculumAdminStoreLayer =
+		makeSharedCurriculumAndAdminStoreLayers()
 	const curriculumLayer = CurriculumRpcHandlersLive.pipe(
-		Layer.provide(makeSeedCurriculumStoreLayer())
+		Layer.provide(sharedCurriculumAdminStoreLayer)
 	)
 	const examAndProgressStoreLayer = makeInMemoryExamAndProgressLayer()
 	const examLayer = ExamRpcHandlersLive.pipe(
@@ -48,7 +47,7 @@ export const makeDefaultRpcHandlersLayer = () => {
 		Layer.provide(makeInMemoryCommunityStoreLayer())
 	)
 	const adminLayer = AdminRpcHandlersLive.pipe(
-		Layer.provide(makeInMemoryAdminStoreLayer())
+		Layer.provide(sharedCurriculumAdminStoreLayer)
 	)
 
 	return Layer.mergeAll(

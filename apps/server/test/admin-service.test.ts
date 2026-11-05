@@ -1,4 +1,6 @@
 import {
+	BackwardNodeId,
+	ConceptId,
 	ExamId,
 	makeMath3DPreset,
 	QuestionId,
@@ -9,7 +11,9 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import {
 	AdminStore,
-	makeInMemoryAdminStoreLayer
+	CurriculumStore,
+	makeInMemoryAdminStoreLayer,
+	makeSharedCurriculumAndAdminStoreLayers
 } from "../src/index"
 
 describe("AdminStore and moderation workflow", () => {
@@ -167,5 +171,91 @@ describe("AdminStore and moderation workflow", () => {
 
 				expect(error._tag).toBe("InvalidStemBlockError")
 			}).pipe(Effect.provide(makeTestLayer()))
+	)
+
+	it.effect(
+		"syncs admin upserted ConceptPack with eli5Block and practiceExercises into CurriculumStore",
+		() =>
+			Effect.gen(function*() {
+				const admin = yield* AdminStore
+				const curriculum = yield* CurriculumStore
+				const newConceptId = ConceptId.makeUnsafe("chem-11-new-admin-topic")
+
+				yield* admin.upsertConceptPack(adminUserId, {
+					conceptId: newConceptId,
+					version: 1,
+					stage: "high_school",
+					gradeOrTrack: "grade_11",
+					subject: "chemistry",
+					topicSlug: "dien-li-ph",
+					title: "Sự điện li và pH của dung dịch",
+					eli5Block: {
+						summaryQuestion: "Sự điện li hiểu đơn giản là gì?",
+						bodyMarkdown: "Muối ăn khi thả vào nước tách thành các hạt mang điện tự do."
+					},
+					realWorldHook: {
+						phenomenonQuestion: "Vì sao nước muối dẫn điện?",
+						explanationMarkdown: "Do các ion $Na^+$ và $Cl^-$ di chuyển tự do."
+					},
+					analogyBlock: {
+						title: "Ion giống như xe cứu thương có còi ưu tiên",
+						bodyMarkdown: "Các ion mang điện tích dịch chuyển có hướng khi đặt vào điện trường."
+					},
+					backwardTree: {
+						goalNodeId: BackwardNodeId.makeUnsafe("goal-ph"),
+						nodes: [
+							{
+								_tag: "GoalNode",
+								nodeId: BackwardNodeId.makeUnsafe("goal-ph"),
+								targetSymbol: "pH",
+								promptQuestion: "Công thức tính pH từ nồng độ H+ là gì?",
+								correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-ph"),
+								distractorRuleNodeIds: []
+							},
+							{
+								_tag: "FormulaOrRuleNode",
+								nodeId: BackwardNodeId.makeUnsafe("rule-ph"),
+								formulaLatex: "pH = -\\log[H^+]",
+								explanation: "Định nghĩa độ pH.",
+								requiredNodeIds: [BackwardNodeId.makeUnsafe("given-h")]
+							},
+							{
+								_tag: "GivenFactNode",
+								nodeId: BackwardNodeId.makeUnsafe("given-h"),
+								factLabel: "[H+] = 0.01 M",
+								valueText: "pH = 2"
+							}
+						]
+					},
+					forwardExecution: {
+						steps: [
+							{
+								stepNumber: 1,
+								description: "Tính pH từ [H+].",
+								latexExpression: "pH = -\\log(10^{-2}) = 2"
+							}
+						],
+						finalAnswerText: "2"
+					}
+				})
+
+				const fetched = yield* curriculum.getConceptPack(newConceptId)
+				expect(fetched.title).toBe("Sự điện li và pH của dung dịch")
+				expect(fetched.eli5Block?.summaryQuestion).toContain("Sự điện li")
+			}).pipe(
+				Effect.provide(
+					makeSharedCurriculumAndAdminStoreLayers({
+						users: [
+							{
+								id: adminUserId,
+								email: "admin@ahademy.vn",
+								name: "Ahademy Admin",
+								role: "admin",
+								banned: false
+							}
+						]
+					})
+				)
+			)
 	)
 })

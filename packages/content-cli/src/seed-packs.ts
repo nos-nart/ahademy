@@ -1,7 +1,8 @@
 import {
 	BackwardNodeId,
 	ConceptId,
-	ConceptPack
+	ConceptPack,
+	QuestionId
 } from "@ahademy/domain"
 
 export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
@@ -13,6 +14,11 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 		subject: "chemistry",
 		topicSlug: "luong-chat",
 		title: "Tính khối lượng chất từ số mol và phản ứng",
+		eli5Block: {
+			summaryQuestion: "Giải thích cực dễ hiểu (ELI5): Số mol là gì mà bài Hóa nào cũng phải đổi ra mol?",
+			bodyMarkdown:
+				"Nguyên tử quá nhỏ nên ta không thể cân từng hạt. Các nhà hóa học gom đúng $6.022 \\times 10^{23}$ hạt vào một túi gọi là **1 mol** (giống như 1 tá trứng luôn có 12 quả). Khi phản ứng, các chất kết hợp theo tỉ lệ số túi (số mol) chứ không theo số gam."
+		},
 		realWorldHook: {
 			phenomenonQuestion:
 				"Vì sao túi khí ô tô phải chứa đúng một lượng gram NaN3 chính xác đến từng miligam?",
@@ -246,6 +252,137 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 							],
 							finalAnswerText: "40 g"
 						}
+					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "chem-mol-ex-1-basic",
+						difficulty: "basic",
+						title: "Bài 1 (Cơ bản): Tính khối lượng Al2O3 từ số mol",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-mol-basic-1"),
+							promptMarkdown:
+								"Cho $0.2\\text{ mol}$ nhôm oxit ($\\text{Al}_2\\text{O}_3$, biết $\\text{Al}=27, \\text{O}=16$). Tính khối lượng $m$ (gam) của lượng $\\text{Al}_2\\text{O}_3$ trên.",
+							expectedNumericAnswer: 20.4,
+							tolerance: 0.05,
+							explanationMarkdown: "$M_{\\text{Al}_2\\text{O}_3} = 2 \\times 27 + 3 \\times 16 = 102\\text{ g/mol} \\Rightarrow m = 0.2 \\times 102 = 20.4\\text{ g}$."
+						},
+						checkpointSteps: [
+							{
+								stepId: "mol-step-1",
+								promptMarkdown: "Khối lượng mol phân tử $M$ của $\\text{Al}_2\\text{O}_3$ bằng bao nhiêu?",
+								options: [
+									"$102\\text{ g/mol}$",
+									"$43\\text{ g/mol}$",
+									"$86\\text{ g/mol}$",
+									"$150\\text{ g/mol}$"
+								],
+								correctOptionIndex: 0,
+								explanationMarkdown: "Trong $\\text{Al}_2\\text{O}_3$ có 2 nguyên tử Al ($2 \\times 27 = 54$) và 3 nguyên tử O ($3 \\times 16 = 48$), tổng là $102\\text{ g/mol}$."
+							}
+						],
+						solutionMethods: [
+							{
+								methodId: "sol-mol-m1",
+								label: "Cách 1: Dùng công thức trực tiếp m = n × M",
+								whenToUse: "Khi chỉ có một hợp chất tinh khiết đã biết công thức phân tử.",
+								comparisonNote: "Ngắn gọn, chuẩn trình bày tự luận.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Tính khối lượng mol của Al2O3.",
+										latexExpression: "M_{\\text{Al}_2\\text{O}_3} = 2 \\times 27 + 3 \\times 16 = 102\\text{ (g/mol)}"
+									},
+									{
+										stepNumber: 2,
+										description: "Nhân số mol với khối lượng mol.",
+										latexExpression: "m = 0.2 \\times 102 = 20.4\\text{ (g)}"
+									}
+								]
+							},
+							{
+								methodId: "sol-mol-m2",
+								label: "Cách 2: Bảo toàn nguyên tố Al và O",
+								whenToUse: "Khi muốn luyện phản xạ tách nguyên tố cho bài toán hỗn hợp oxit.",
+								comparisonNote: "Không cần nhớ M của cả phân tử, cộng trực tiếp m(Al) + m(O).",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Xác định số mol từng nguyên tố Al và O.",
+										latexExpression: "n_{\\text{Al}} = 2 \\times 0.2 = 0.4\\text{ mol}, \\quad n_{\\text{O}} = 3 \\times 0.2 = 0.6\\text{ mol}"
+									},
+									{
+										stepNumber: 2,
+										description: "Cộng khối lượng hai nguyên tố.",
+										latexExpression: "m = 27 \\times 0.4 + 16 \\times 0.6 = 10.8 + 9.6 = 20.4\\text{ (g)}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-mol-ex-2-inter",
+						difficulty: "intermediate",
+						title: "Bài 2 (Vận dụng): Tính khối lượng kết tủa thu được từ phản ứng",
+						question: {
+							_tag: "MultipleChoiceQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-mol-inter-1"),
+							promptMarkdown:
+								"Dẫn hoàn toàn $0.15\\text{ mol}$ khí $\\text{CO}_2$ vào dung dịch $\\text{Ca(OH)}_2$ dư. Khối lượng kết tủa $\\text{CaCO}_3$ ($\\text{Ca}=40, \\text{C}=12, \\text{O}=16$) thu được là bao nhiêu?",
+							options: ["$15\\text{ g}$", "$10\\text{ g}$", "$20\\text{ g}$", "$12.5\\text{ g}$"],
+							correctOptionIndex: 0,
+							explanationMarkdown: "Bảo toàn nguyên tố C: $n_{\\text{CaCO}_3} = n_{\\text{CO}_2} = 0.15\\text{ mol} \\Rightarrow m = 0.15 \\times 100 = 15\\text{ g}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "sol-mol-inter-m1",
+								label: "Cách 1: Bảo toàn nguyên tố Cacbon (Nhẩm 5 giây)",
+								whenToUse: "Khi kiềm dư, toàn bộ C trong CO2 chuyển hết vào kết tủa CaCO3.",
+								comparisonNote: "Nhanh nhất cho trắc nghiệm, không cần viết phương trình.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Bảo toàn nguyên tố C.",
+										latexExpression: "n_{\\text{CaCO}_3} = n_{\\text{CO}_2} = 0.15\\text{ mol}"
+									},
+									{
+										stepNumber: 2,
+										description: "Nhân với M(CaCO3) = 100.",
+										latexExpression: "m_{\\text{CaCO}_3} = 0.15 \\times 100 = 15\\text{ (g)}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-mol-ex-3-adv",
+						difficulty: "advanced",
+						title: "Bài 3 (Nâng cao): Quy đổi hỗn hợp oxit sắt FeO, Fe2O3, Fe3O4",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-mol-adv-1"),
+							promptMarkdown:
+								"Một hỗn hợp $X$ gồm $\\text{FeO}$, $\\text{Fe}_2\\text{O}_3$ và $\\text{Fe}_3\\text{O}_4$ trong đó tổng số mol nguyên tử $\\text{Fe}$ là $0.6\\text{ mol}$ và số mol nguyên tử $\\text{O}$ là $0.8\\text{ mol}$. Tính tổng khối lượng $m$ (gam) của hỗn hợp $X$.",
+							expectedNumericAnswer: 46.4,
+							tolerance: 0.05,
+							explanationMarkdown: "Quy đổi hỗn hợp về hai nguyên tố $\\text{Fe}$ và $\\text{O}$: $m_X = m_{\\text{Fe}} + m_{\\text{O}} = 56 \\times 0.6 + 16 \\times 0.8 = 33.6 + 12.8 = 46.4\\text{ g}$."
+						},
+						solutionMethods: [
+							{
+								methodId: "sol-mol-adv-m1",
+								label: "Cách 1: Quy đổi nguyên tố kết hợp Bảo toàn khối lượng",
+								whenToUse: "Bài toán hỗn hợp nhiều oxit của cùng một kim loại nhiều hóa trị.",
+								comparisonNote: "Giải quyết bài toán chỉ bằng 1 dòng mà không cần tìm số mol từng oxit.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Áp dụng định luật bảo toàn khối lượng theo nguyên tố.",
+										latexExpression: "m_X = m_{\\text{Fe}} + m_{\\text{O}} = 56 \\times 0.6 + 16 \\times 0.8 = 46.4\\text{ (g)}"
+									}
+								]
+							}
+						]
 					}
 				]
 			},
@@ -1024,6 +1161,629 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 				]
 			}
 		]
+	}),
+	ConceptPack.makeUnsafe({
+		conceptId: ConceptId.makeUnsafe("chem-11-chemical-equilibrium"),
+		version: 1,
+		stage: "high_school",
+		gradeOrTrack: "grade_11",
+		subject: "chemistry",
+		topicSlug: "can-bang-hoa-hoc",
+		title: "Cân bằng hóa học và Nguyên lý chuyển dịch Le Chatelier",
+		eli5Block: {
+			summaryQuestion:
+				"Giải thích cực dễ hiểu (ELI5): Vì sao phản ứng hóa học lại 'đứng yên' ở trạng thái cân bằng dù các chất vẫn chưa hết?",
+			bodyMarkdown:
+				"Hãy tưởng tượng hai đội học sinh đứng ở hai bên sân và ném bóng qua lại cho nhau. Lúc đầu đội A có rất nhiều bóng nên ném sang đội B rất nhanh. Khi đội B cũng có nhiều bóng và ném trả lại với tốc độ **bằng hệt** tốc độ đội A ném sang ($v_t = v_n$), số bóng ở mỗi bên sân không thay đổi nữa dù bóng vẫn bay vèo vèo trên không. Đó chính là **cân bằng động** trong hóa học."
+		},
+		realWorldHook: {
+			phenomenonQuestion:
+				"Làm sao các nhà máy sản xuất phân đạm tổng hợp được hàng trăm triệu tấn NH3 từ khí N2 và H2 vốn rất lì lợm và luôn muốn phân hủy ngược lại?",
+			explanationMarkdown:
+				"Phản ứng Haber-Bosch $\\text{N}_2(g) + 3\\text{H}_2(g) \\rightleftharpoons 2\\text{NH}_3(g)$ ($\\Delta_r H^\\circ_{298} = -92\\text{ kJ}$) là phản ứng thuận nghịch tỏa nhiệt và giảm số mol khí từ $4\\text{ mol}$ xuống $2\\text{ mol}$. Nhờ nguyên lý Le Chatelier, kỹ sư nén áp suất lên khoảng $200\\text{ atm}$ và hóa lỏng tách $\\text{NH}_3$ liên tục để ép cân bằng luôn chuyển dịch theo chiều thuận tạo thêm phân đạm."
+		},
+		analogyBlock: {
+			title: "Cân bằng hóa học giống như bạn bước đi bộ ngược chiều trên thang cuốn",
+			bodyMarkdown:
+				"Thang cuốn chạy xuống với vận tốc $v_n$, còn bạn bước lên với vận tốc $v_t$. Khi $v_t = v_n$, người đứng ngoài nhìn vào thấy bạn đứng yên tại một tầng không đổi (nồng độ các chất giữ nguyên). Nếu thang cuốn bỗng tăng tốc (tác động từ bên ngoài như thay đổi áp suất, nhiệt độ), bạn phải bước nhanh hơn để lập lại vị trí cân bằng mới — đó là nguyên lý Le Chatelier."
+		},
+		backwardTree: {
+			goalNodeId: BackwardNodeId.makeUnsafe("goal-chem-kc"),
+			nodes: [
+				{
+					_tag: "GoalNode",
+					nodeId: BackwardNodeId.makeUnsafe("goal-chem-kc"),
+					targetSymbol: "K_c",
+					promptQuestion:
+						"Để tính hằng số cân bằng Kc của phản ứng H2(g) + I2(g) ⇌ 2HI(g), ta dùng biểu thức nào?",
+					correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-chem-kc-law"),
+					distractorRuleNodeIds: [
+						BackwardNodeId.makeUnsafe("rule-chem-kc-wrong")
+					]
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("rule-chem-kc-law"),
+					formulaLatex: "K_c = \\frac{[\\text{HI}]^2}{[\\text{H}_2] \\cdot [\\text{I}_2]}",
+					explanation:
+						"Hằng số cân bằng Kc bằng tích nồng độ cân bằng của sản phẩm chia tích nồng độ chất tham gia, với số mũ bằng hệ số tỉ lượng.",
+					requiredNodeIds: [
+						BackwardNodeId.makeUnsafe("given-chem-eq-conc")
+					]
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("rule-chem-kc-wrong"),
+					formulaLatex: "K_c = \\frac{2[\\text{HI}]}{[\\text{H}_2] + [\\text{I}_2]}",
+					explanation: "Nhầm hệ số tỉ lượng thành phép nhân và phép cộng.",
+					requiredNodeIds: [],
+					distractorHint:
+						"Trong biểu thức Kc, hệ số cân bằng là số mũ lũy thừa và nồng độ các chất được nhân với nhau."
+				},
+				{
+					_tag: "GivenFactNode",
+					nodeId: BackwardNodeId.makeUnsafe("given-chem-eq-conc"),
+					factLabel: "Tại cân bằng: [H2] = 0.1 M, [I2] = 0.1 M, [HI] = 0.8 M",
+					valueText: "Kc = 64"
+				}
+			]
+		},
+		forwardExecution: {
+			steps: [
+				{
+					stepNumber: 1,
+					description: "Viết biểu thức hằng số cân bằng Kc theo định luật tác dụng khối lượng.",
+					latexExpression: "K_c = \\frac{[\\text{HI}]^2}{[\\text{H}_2][\\text{I}_2]}"
+				},
+				{
+					stepNumber: 2,
+					description: "Thay các giá trị nồng độ ở trạng thái cân bằng vào biểu thức.",
+					latexExpression: "K_c = \\frac{0.8^2}{0.1 \\times 0.1} = 64"
+				}
+			],
+			finalAnswerText: "Kc = 64"
+		},
+		problemTypes: [
+			{
+				typeId: "chem-eq-type-1-le-chatelier",
+				title: "Dạng 1: Dự đoán chiều chuyển dịch cân bằng theo nguyên lý Le Chatelier",
+				recognitionSignals:
+					"Đề bài cho phương trình phản ứng thuận nghịch kèm dấu của ΔrH°298 và hỏi chiều chuyển dịch khi thay đổi nhiệt độ, áp suất hoặc nồng độ.",
+				problemStatementMarkdown:
+					"Xét cân bằng tổng hợp amoniac: $\\text{N}_2(g) + 3\\text{H}_2(g) \\rightleftharpoons 2\\text{NH}_3(g)$ có $\\Delta_r H^\\circ_{298} = -92\\text{ kJ} < 0$. Cân bằng chuyển dịch theo chiều nào khi **tăng áp suất chung** của hệ ở nhiệt độ không đổi?",
+				methods: [
+					{
+						methodId: "chem-eq-t1-m1-le-chatelier-rule",
+						label: "Cách 1: Suy luận theo nguyên lý chống lại tác động (Tăng giảm — Giảm tăng)",
+						whenToUse:
+							"Dùng cho mọi câu hỏi định tính về ảnh hưởng của nhiệt độ, áp suất, nồng độ trong đề thi THPT.",
+						comparisonNote:
+							"Ưu điểm: Nhẩm ra đáp án trong 5 giây bằng cách đếm tổng số mol khí hai vế.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-shift-dir"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-shift-dir"),
+									targetSymbol: "\\text{Chiều chuyển dịch}",
+									promptQuestion:
+										"Khi tăng áp suất chung của hệ khí, cân bằng chuyển dịch theo chiều nào để chống lại sự tăng áp suất đó?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-shift-mol-gas"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-shift-mol-gas"),
+									formulaLatex: "P \\uparrow \\Rightarrow \\text{Chuyển dịch về phía } n_{\\text{khí}} \\text{ nhỏ hơn}",
+									explanation:
+										"Tăng áp suất thì hệ tự làm giảm áp suất bằng cách chuyển dịch theo chiều làm giảm số mol khí.",
+									requiredNodeIds: [
+										BackwardNodeId.makeUnsafe("given-gas-moles")
+									]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-gas-moles"),
+									factLabel: "Vế trái có 1 + 3 = 4 mol khí; vế phải có 2 mol khí NH3",
+									valueText: "Chiều thuận (4 mol khí → 2 mol khí)"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Đếm tổng hệ số tỉ lượng của các chất khí ở hai vế.",
+									latexExpression: "n_{\\text{khí (trái)}} = 1 + 3 = 4\\text{ mol} > n_{\\text{khí (phải)}} = 2\\text{ mol}"
+								},
+								{
+									stepNumber: 2,
+									description: "Áp dụng nguyên lý Le Chatelier khi tăng áp suất.",
+									latexExpression: "P \\uparrow \\Rightarrow \\text{Cân bằng chuyển dịch theo chiều giảm số mol khí (chiều thuận)}"
+								}
+							],
+							finalAnswerText: "Chiều thuận"
+						}
+					},
+					{
+						methodId: "chem-eq-t1-m2-reaction-quotient",
+						label: "Cách 2: So sánh thương số phản ứng Qc với hằng số cân bằng Kc",
+						whenToUse:
+							"Dùng khi đề bài thay đổi đồng thời nồng độ nhiều chất hoặc giảm thể tích bình đi k lần.",
+						comparisonNote:
+							"Ưu điểm: Chính xác tuyệt đối cả về mặt định lượng khi nhiều yếu tố nồng độ biến đổi cùng lúc.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-qc-kc"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-qc-kc"),
+									targetSymbol: "Q_c \\text{ vs } K_c",
+									promptQuestion:
+										"Khi nén giảm thể tích bình đi 2 lần (nồng độ mọi khí tăng gấp đôi), thương số phản ứng Qc thay đổi như thế nào so với Kc?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-qc-compare"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-qc-compare"),
+									formulaLatex: "Q_c = \\frac{(2[\\text{NH}_3])^2}{(2[\\text{N}_2])(2[\\text{H}_2])^3} = \\frac{1}{4} K_c < K_c",
+									explanation:
+										"Vì Qc < Kc nên hệ phải tăng nồng độ sản phẩm và giảm chất tham gia, tức là chuyển dịch theo chiều thuận.",
+									requiredNodeIds: [
+										BackwardNodeId.makeUnsafe("given-qc-lt-kc")
+									]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-qc-lt-kc"),
+									factLabel: "Qc = K_c / 4 < K_c",
+									valueText: "Chiều thuận để Qc tiến về Kc"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Tăng áp suất bằng cách giảm thể tích bình k lần (k > 1) làm nồng độ mọi khí nhân với k.",
+									latexExpression: "Q_c = \\frac{(k[\\text{NH}_3])^2}{(k[\\text{N}_2])(k[\\text{H}_2])^3} = \\frac{K_c}{k^2} < K_c"
+								},
+								{
+									stepNumber: 2,
+									description: "Do Qc < Kc nên phản ứng diễn ra theo chiều thuận để tăng tử số.",
+									latexExpression: "Q_c < K_c \\Rightarrow \\text{Chiều thuận}"
+								}
+							],
+							finalAnswerText: "Chiều thuận"
+						}
+					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "chem-eq-t1-ex-basic",
+						difficulty: "basic",
+						title: "Bài 1 (Cơ bản): Ảnh hưởng của nhiệt độ đến cân bằng tỏa nhiệt",
+						question: {
+							_tag: "MultipleChoiceQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-eq-t1-basic"),
+							promptMarkdown:
+								"Cho cân bằng hóa học: $2\\text{SO}_2(g) + \\text{O}_2(g) \\rightleftharpoons 2\\text{SO}_3(g)$ có $\\Delta_r H^\\circ_{298} = -198\\text{ kJ} < 0$. Để cân bằng chuyển dịch theo **chiều thuận**, ta nên tác động như thế nào vào nhiệt độ?",
+							options: [
+								"Hạ nhiệt độ của hệ phản ứng",
+								"Tăng nhiệt độ của hệ phản ứng",
+								"Thêm chất xúc tác V2O5",
+								"Giảm áp suất chung của hệ"
+							],
+							correctOptionIndex: 0,
+							explanationMarkdown:
+								"Vì $\\Delta_r H^\\circ_{298} < 0$ nên chiều thuận là chiều tỏa nhiệt. Khi hạ nhiệt độ, cân bằng chuyển dịch theo chiều tỏa nhiệt (chiều thuận)."
+						},
+						checkpointSteps: [
+							{
+								stepId: "chk-le-chat-1",
+								promptMarkdown: "Phản ứng có $\\Delta_r H^\\circ_{298} = -198\\text{ kJ} < 0$ nghĩa là chiều thuận thuộc loại phản ứng nào?",
+								options: [
+									"Phản ứng tỏa nhiệt",
+									"Phản ứng thu nhiệt",
+									"Phản ứng không trao đổi nhiệt",
+									"Phản ứng phân hủy"
+								],
+								correctOptionIndex: 0,
+								explanationMarkdown: "Dấu âm của biến thiên enthalpy ($\\Delta_r H^\\circ_{298} < 0$) cho biết phản ứng thuận giải phóng nhiệt lượng ra môi trường (tỏa nhiệt)."
+							}
+						],
+						solutionMethods: [
+							{
+								methodId: "m1-thermo-rule",
+								label: "Cách 1: Quy tắc Tăng thu — Giảm tỏa",
+								whenToUse: "Khi bài toán hỏi tác động của nhiệt độ lên cân bằng biết dấu ΔrH.",
+								comparisonNote: "Nhẩm nhanh nhất không cần tính toán.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Xác định bản chất nhiệt của chiều thuận: ΔrH < 0 nên chiều thuận tỏa nhiệt.",
+										latexExpression: "\\Delta_r H^\\circ_{298} = -198\\text{ kJ} < 0 \\Rightarrow \\text{Thuận tỏa nhiệt}"
+									},
+									{
+										stepNumber: 2,
+										description: "Áp dụng quy tắc Giảm tỏa: hạ nhiệt độ làm cân bằng chuyển dịch theo chiều tỏa nhiệt.",
+										latexExpression: "T \\downarrow \\Rightarrow \\text{Chiều thuận}"
+									}
+								]
+							},
+							{
+								methodId: "m2-heat-as-product",
+								label: "Cách 2: Coi Nhiệt lượng (Q) như một sản phẩm ở vế phải",
+								whenToUse: "Dành cho học sinh hay quên khẩu quyết Tăng thu — Giảm tỏa.",
+								comparisonNote: "Biến bài toán nhiệt độ về bài toán tăng/giảm nồng độ sản phẩm cực trực quan.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Viết nhiệt lượng +Q vào vế sản phẩm vì phản ứng tỏa nhiệt.",
+										latexExpression: "2\\text{SO}_2(g) + \\text{O}_2(g) \\rightleftharpoons 2\\text{SO}_3(g) + Q_{\\text{nhiệt}}"
+									},
+									{
+										stepNumber: 2,
+										description: "Hạ nhiệt độ tức là lấy bớt Q ở vế phải, hệ phải chuyển dịch sang phải (chiều thuận) để bù lại Q.",
+										latexExpression: "Q_{\\text{nhiệt}} \\downarrow \\Rightarrow \\text{Chuyển dịch sang phải (Chiều thuận)}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-eq-t1-ex-inter",
+						difficulty: "intermediate",
+						title: "Bài 2 (Vận dụng): Phân tích tổng hợp các yếu tố tác động lên cân bằng Ester hóa",
+						question: {
+							_tag: "TrueFalseClusterQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-eq-t1-inter"),
+							promptMarkdown:
+								"Xét phản ứng ester hóa trong bình kín: $\\text{CH}_3\\text{COOH}(l) + \\text{C}_2\\text{H}_5\\text{OH}(l) \\rightleftharpoons \\text{CH}_3\\text{COOC}_2\\text{H}_5(l) + \\text{H}_2\\text{O}(l)$. Xét tính đúng/sai của các nhận định sau:",
+							statements: [
+								{
+									textMarkdown: "a) Dùng dư ancol etylic hoặc axit axetic sẽ làm cân bằng chuyển dịch theo chiều thuận.",
+									isTrue: true
+								},
+								{
+									textMarkdown: "b) Chưng cất tách ester ngay khi tạo thành giúp tăng hiệu suất phản ứng.",
+									isTrue: true
+								},
+								{
+									textMarkdown: "c) Thêm axit $\\text{H}_2\\text{SO}_4$ đặc chỉ đóng vai trò xúc tác chứ không hút nước nên không làm dịch chuyển cân bằng.",
+									isTrue: false
+								},
+								{
+									textMarkdown: "d) Tăng áp suất chung của bình phản ứng làm cân bằng chuyển dịch mạnh theo chiều thuận.",
+									isTrue: false
+								}
+							],
+							explanationMarkdown:
+								"Ý a, b Đúng theo nguyên lý Le Chatelier. Ý c Sai vì $\\text{H}_2\\text{SO}_4$ đặc vừa là xúc tác vừa hút nước làm giảm $[\\text{H}_2\\text{O}]$ nên kéo cân bằng theo chiều thuận. Ý d Sai vì hệ không có chất khí nên áp suất hầu như không ảnh hưởng."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-ester-analysis",
+								label: "Cách 1: Phân tích từng tác động theo nồng độ và trạng thái pha",
+								whenToUse: "Dùng cho câu hỏi Đúng/Sai 4 mệnh đề phần Cân bằng hóa học.",
+								comparisonNote: "Kiểm tra lần lượt chất tham gia, sản phẩm, chất hút nước và số mol khí.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Tăng chất tham gia (a) hoặc giảm sản phẩm ester/nước (b, c) đều đẩy cân bằng sang chiều thuận.",
+										latexExpression: "[\\text{Chất đầu}] \\uparrow \\text{ hoặc } [\\text{Sản phẩm}] \\downarrow \\Rightarrow \\text{Chiều thuận}"
+									},
+									{
+										stepNumber: 2,
+										description: "Phản ứng hoàn toàn ở pha lỏng (Δn khí = 0) nên áp suất không làm dịch chuyển cân bằng (d Sai).",
+										latexExpression: "\\Delta n_{\\text{khí}} = 0 \\Rightarrow P \\text{ không ảnh hưởng}"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-eq-t1-ex-adv",
+						difficulty: "advanced",
+						title: "Bài 3 (Nâng cao): Đếm số cân bằng chuyển dịch theo chiều thuận khi giảm thể tích bình",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-eq-t1-adv"),
+							promptMarkdown:
+								"Cho 4 hệ cân bằng sau trong bình kín:\n(1) $\\text{N}_2(g) + 3\\text{H}_2(g) \\rightleftharpoons 2\\text{NH}_3(g)$\n(2) $\\text{H}_2(g) + \\text{I}_2(g) \\rightleftharpoons 2\\text{HI}(g)$\n(3) $2\\text{SO}_2(g) + \\text{O}_2(g) \\rightleftharpoons 2\\text{SO}_3(g)$\n(4) $\\text{CaCO}_3(s) \\rightleftharpoons \\text{CaO}(s) + \\text{CO}_2(g)$\nKhi nén giảm thể tích bình (tăng áp suất chung), có bao nhiêu cân bằng chuyển dịch theo **chiều thuận**?",
+							expectedNumericAnswer: 2,
+							tolerance: 0,
+							explanationMarkdown:
+								"Tăng áp suất làm cân bằng chuyển dịch theo chiều giảm số mol khí ($\\Delta n_{\\text{khí}} < 0$). Hệ (1) giảm từ 4 xuống 2 mol khí, hệ (3) giảm từ 3 xuống 2 mol khí nên có **2** hệ chuyển dịch theo chiều thuận."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-delta-n-gas",
+								label: "Cách 1: Tính nhanh Δn(khí) = n(khí phải) - n(khí trái)",
+								whenToUse: "Bài toán đếm số phản ứng dịch chuyển khi thay đổi áp suất/thể tích.",
+								comparisonNote: "Chỉ xét hệ số của chất ở trạng thái khí (g), bỏ qua chất rắn (s).",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Tính Δn(khí) cho từng phản ứng (chú ý CaCO3 và CaO là chất rắn).",
+										latexExpression: "\\Delta n_{(1)} = 2 - 4 = -2; \\quad \\Delta n_{(2)} = 2 - 2 = 0; \\quad \\Delta n_{(3)} = 2 - 3 = -1; \\quad \\Delta n_{(4)} = 1 - 0 = +1"
+									},
+									{
+										stepNumber: 2,
+										description: "Tăng áp suất chọn các hệ có Δn(khí) < 0 gồm hệ (1) và (3).",
+										latexExpression: "\\text{Số hệ thỏa mãn} = 2"
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			{
+				typeId: "chem-eq-type-2-kc-yield",
+				title: "Dạng 2: Bài toán tính hằng số cân bằng Kc và hiệu suất phản ứng H%",
+				recognitionSignals:
+					"Đề bài cho số mol hoặc nồng độ ban đầu, nồng độ lúc cân bằng hoặc hiệu suất phản ứng và yêu cầu tính Kc.",
+				problemStatementMarkdown:
+					"Cho $1\\text{ mol } \\text{H}_2$ và $1\\text{ mol } \\text{I}_2$ vào bình kín dung tích $1\\text{ L}$ ở $430^\\circ\\text{C}$. Khi phản ứng $\\text{H}_2(g) + \\text{I}_2(g) \\rightleftharpoons 2\\text{HI}(g)$ đạt trạng thái cân bằng, nồng độ $\\text{HI}$ là $1.6\\text{ M}$. Tính hằng số cân bằng $K_c$.",
+				methods: [
+					{
+						methodId: "chem-eq-t2-m1-ice-table",
+						label: "Cách 1: Lập bảng 3 dòng Ban đầu — Phản ứng — Cân bằng (ICE)",
+						whenToUse:
+							"Phương pháp chuẩn mực cho mọi bài toán cân bằng hóa học từ cơ bản đến tự luận.",
+						comparisonNote:
+							"Ưu điểm: Rõ ràng, không bao giờ nhầm hệ số tỉ lượng.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-kc-ice"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-kc-ice"),
+									targetSymbol: "K_c",
+									promptQuestion:
+										"Để tính Kc từ bảng 3 dòng, nồng độ [H2] và [I2] còn lại lúc cân bằng được tính từ [HI] = 1.6 M như thế nào?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-ice-balance"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-ice-balance"),
+									formulaLatex: "[\\text{H}_2]_{\\text{cb}} = [\\text{I}_2]_{\\text{cb}} = 1 - \\frac{1.6}{2} = 0.2\\text{ M}",
+									explanation:
+										"Tạo ra 1.6 M HI thì lượng H2 và I2 đã phản ứng mỗi chất là 1.6 / 2 = 0.8 M.",
+									requiredNodeIds: [
+										BackwardNodeId.makeUnsafe("given-hi-eq")
+									]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-hi-eq"),
+									factLabel: "Ban đầu [H2] = [I2] = 1 M; cân bằng [HI] = 1.6 M",
+									valueText: "Kc = 1.6² / (0.2 × 0.2) = 64"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Lập dòng Phản ứng: để tạo ra 1.6 M HI thì H2 và I2 đã phản ứng 0.8 M.",
+									latexExpression: "[\\text{H}_2]_{\\text{pư}} = [\\text{I}_2]_{\\text{pư}} = \\frac{1.6}{2} = 0.8\\text{ M}"
+								},
+								{
+									stepNumber: 2,
+									description: "Tính nồng độ lúc cân bằng và thay vào biểu thức Kc.",
+									latexExpression: "[\\text{H}_2]_{\\text{cb}} = [\\text{I}_2]_{\\text{cb}} = 1 - 0.8 = 0.2\\text{ M} \\Rightarrow K_c = \\frac{1.6^2}{0.2 \\times 0.2} = 64"
+								}
+							],
+							finalAnswerText: "Kc = 64"
+						}
+					},
+					{
+						methodId: "chem-eq-t2-m2-element-conservation",
+						label: "Cách 2: Bảo toàn nguyên tố H và I (Không cần viết bảng 3 dòng)",
+						whenToUse:
+							"Dùng khi muốn bấm máy tính 1 dòng trong phòng thi trắc nghiệm.",
+						comparisonNote:
+							"Ưu điểm: Rút ngắn bước lập bảng, đặc biệt nhanh khi V = 1 L hoặc Δn = 0.",
+						backwardTree: {
+							goalNodeId: BackwardNodeId.makeUnsafe("goal-kc-elem"),
+							nodes: [
+								{
+									_tag: "GoalNode",
+									nodeId: BackwardNodeId.makeUnsafe("goal-kc-elem"),
+									targetSymbol: "K_c",
+									promptQuestion:
+										"Theo bảo toàn nguyên tố H, tổng số mol nguyên tử H trong H2 và HI lúc cân bằng bằng bao nhiêu?",
+									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-h-conserv"),
+									distractorRuleNodeIds: []
+								},
+								{
+									_tag: "FormulaOrRuleNode",
+									nodeId: BackwardNodeId.makeUnsafe("rule-h-conserv"),
+									formulaLatex: "2[\\text{H}_2]_{\\text{cb}} + [\\text{HI}]_{\\text{cb}} = 2[\\text{H}_2]_{\\text{đầu}}",
+									explanation:
+										"Tổng nguyên tử H không đổi trước và sau phản ứng.",
+									requiredNodeIds: [
+										BackwardNodeId.makeUnsafe("given-h-total")
+									]
+								},
+								{
+									_tag: "GivenFactNode",
+									nodeId: BackwardNodeId.makeUnsafe("given-h-total"),
+									factLabel: "2[H2]cb + 1.6 = 2 × 1 => [H2]cb = 0.2 M",
+									valueText: "Kc = 64"
+								}
+							]
+						},
+						forwardExecution: {
+							steps: [
+								{
+									stepNumber: 1,
+									description: "Bảo toàn nguyên tố H và I trực tiếp trên nồng độ.",
+									latexExpression: "[\\text{H}_2]_{\\text{cb}} = 1 - \\frac{1.6}{2} = 0.2\\text{ M}, \\quad [\\text{I}_2]_{\\text{cb}} = 0.2\\text{ M}"
+								},
+								{
+									stepNumber: 2,
+									description: "Bấm máy tính trực tiếp biểu thức Kc (triệt tiêu thể tích V vì Δn = 0).",
+									latexExpression: "K_c = \\frac{1.6^2}{0.2^2} = 64"
+								}
+							],
+							finalAnswerText: "Kc = 64"
+						}
+					}
+				],
+				practiceExercises: [
+					{
+						exerciseId: "chem-eq-t2-ex-basic",
+						difficulty: "basic",
+						title: "Bài 1 (Cơ bản): Tính Kc trực tiếp từ nồng độ cân bằng",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-eq-t2-basic"),
+							promptMarkdown:
+								"Ở một nhiệt độ nhất định, cân bằng $\\text{N}_2(g) + 3\\text{H}_2(g) \\rightleftharpoons 2\\text{NH}_3(g)$ có nồng độ lúc cân bằng là $[\\text{N}_2] = 0.5\\text{ M}$, $[\\text{H}_2] = 1.0\\text{ M}$ và $[\\text{NH}_3] = 2.0\\text{ M}$. Tính hằng số cân bằng $K_c$ của phản ứng.",
+							expectedNumericAnswer: 8,
+							tolerance: 0.01,
+							explanationMarkdown:
+								"$K_c = \\frac{[\\text{NH}_3]^2}{[\\text{N}_2][\\text{H}_2]^3} = \\frac{2.0^2}{0.5 \\times 1.0^3} = \\frac{4}{0.5} = 8$."
+						},
+						checkpointSteps: [
+							{
+								stepId: "chk-kc-nh3",
+								promptMarkdown: "Biểu thức đúng của hằng số cân bằng $K_c$ cho phản ứng tổng hợp $\\text{NH}_3$ là gì?",
+								options: [
+									"$K_c = \\frac{[\\text{NH}_3]^2}{[\\text{N}_2][\\text{H}_2]^3}$",
+									"$K_c = \\frac{[\\text{NH}_3]}{[\\text{N}_2][\\text{H}_2]}$",
+									"$K_c = \\frac{[\\text{N}_2][\\text{H}_2]^3}{[\\text{NH}_3]^2}$",
+									"$K_c = \\frac{2[\\text{NH}_3]}{[\\text{N}_2] + 3[\\text{H}_2]}$"
+								],
+								correctOptionIndex: 0,
+								explanationMarkdown: "Nồng độ sản phẩm $\\text{NH}_3$ mũ 2 ở tử số; nồng độ $\\text{N}_2$ mũ 1 và $\\text{H}_2$ mũ 3 ở mẫu số."
+							}
+						],
+						solutionMethods: [
+							{
+								methodId: "m1-direct-sub",
+								label: "Cách 1: Thay trực tiếp nồng độ cân bằng vào công thức định nghĩa Kc",
+								whenToUse: "Khi đề bài đã cho sẵn nồng độ các chất ở trạng thái cân bằng.",
+								comparisonNote: "Chỉ cần chú ý đúng số mũ 2 của NH3 và số mũ 3 của H2.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Thay [NH3] = 2.0, [N2] = 0.5, [H2] = 1.0 vào biểu thức Kc.",
+										latexExpression: "K_c = \\frac{2.0^2}{0.5 \\times 1.0^3} = 8"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-eq-t2-ex-inter",
+						difficulty: "intermediate",
+						title: "Bài 2 (Vận dụng): Tính Kc khi biết nồng độ ban đầu và hiệu suất phản ứng",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-eq-t2-inter"),
+							promptMarkdown:
+								"Nung nóng $\\text{PCl}_5(g)$ trong bình kín với nồng độ ban đầu là $1.0\\text{ M}$. Xảy ra phản ứng thuận nghịch: $\\text{PCl}_5(g) \\rightleftharpoons \\text{PCl}_3(g) + \\text{Cl}_2(g)$. Khi đạt cân bằng, hiệu suất phân hủy $\\text{PCl}_5$ là $H = 50\\%$. Tính hằng số cân bằng $K_c$.",
+							expectedNumericAnswer: 0.5,
+							tolerance: 0.01,
+							explanationMarkdown:
+								"Lượng $\\text{PCl}_5$ phản ứng là $1.0 \\times 50\\% = 0.5\\text{ M}$. Lúc cân bằng: $[\\text{PCl}_5] = 0.5\\text{ M}$, $[\\text{PCl}_3] = [\\text{Cl}_2] = 0.5\\text{ M} \\Rightarrow K_c = \\frac{0.5 \\times 0.5}{0.5} = 0.5$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-pcl5-ice",
+								label: "Cách 1: Bảng 3 dòng theo nồng độ mol/L",
+								whenToUse: "Dùng tổng quát cho mọi bài toán cho hiệu suất H%.",
+								comparisonNote: "Trực quan, dễ kiểm tra từng chất.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Tính nồng độ PCl5 đã phân hủy từ hiệu suất 50%.",
+										latexExpression: "[\\text{PCl}_5]_{\\text{pư}} = 1.0 \\times 0.5 = 0.5\\text{ M}"
+									},
+									{
+										stepNumber: 2,
+										description: "Suy ra nồng độ cân bằng của 3 chất đều bằng 0.5 M và tính Kc.",
+										latexExpression: "K_c = \\frac{[\\text{PCl}_3][\\text{Cl}_2]}{[\\text{PCl}_5]} = \\frac{0.5 \\times 0.5}{0.5} = 0.5"
+									}
+								]
+							},
+							{
+								methodId: "m2-pcl5-alpha",
+								label: "Cách 2: Công thức giải nhanh theo độ phân li α (H = α = 0.5)",
+								whenToUse: "Dùng cho phản ứng phân hủy dạng A(g) ⇌ B(g) + C(g) với nồng độ đầu C0.",
+								comparisonNote: "Công thức rút gọn Kc = C0 · α² / (1 - α) giúp bấm máy trong 3 giây.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Áp dụng công thức độ phân li α = 0.5 và C0 = 1.0 M.",
+										latexExpression: "K_c = C_0 \\cdot \\frac{\\alpha^2}{1 - \\alpha} = 1.0 \\times \\frac{0.5^2}{1 - 0.5} = 0.5"
+									}
+								]
+							}
+						]
+					},
+					{
+						exerciseId: "chem-eq-t2-ex-adv",
+						difficulty: "advanced",
+						title: "Bài 3 (Nâng cao): Tính hiệu suất tổng hợp NH3 từ áp suất hoặc tổng số mol khí",
+						question: {
+							_tag: "ShortResponseQuestion",
+							questionId: QuestionId.makeUnsafe("q-chem-eq-t2-adv"),
+							promptMarkdown:
+								"Hỗn hợp khí $X$ gồm $1\\text{ mol } \\text{N}_2$ và $3\\text{ mol } \\text{H}_2$ (tổng $n_1 = 4\\text{ mol}$) được đưa vào bình kín có xúc tác. Sau khi phản ứng $\\text{N}_2(g) + 3\\text{H}_2(g) \\rightleftharpoons 2\\text{NH}_3(g)$ đạt cân bằng, tổng số mol khí trong bình là $n_2 = 3.2\\text{ mol}$. Tính hiệu suất phản ứng $H$ (theo đơn vị $\\%$).",
+							expectedNumericAnswer: 40,
+							tolerance: 0.1,
+							explanationMarkdown:
+								"Độ giảm số mol khí bằng đúng $2 \\times n_{\\text{N}_2\\text{ pư}} \\Rightarrow n_{\\text{N}_2\\text{ pư}} = \\frac{4 - 3.2}{2} = 0.4\\text{ mol} \\Rightarrow H = \\frac{0.4}{1} \\times 100\\% = 40\\%$."
+						},
+						solutionMethods: [
+							{
+								methodId: "m1-adv-ice-algebra",
+								label: "Cách 1: Đặt ẩn x là số mol N2 phản ứng và lập bảng 3 dòng",
+								whenToUse: "Chuẩn trình bày tự luận học sinh giỏi.",
+								comparisonNote: "Cần viết biểu thức tổng số mol sau phản ứng theo x.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Gọi x là số mol N2 phản ứng. Lúc cân bằng có (1-x) mol N2, (3-3x) mol H2 và 2x mol NH3.",
+										latexExpression: "n_{\\text{sau}} = (1 - x) + (3 - 3x) + 2x = 4 - 2x = 3.2 \\Rightarrow x = 0.4\\text{ mol}"
+									},
+									{
+										stepNumber: 2,
+										description: "Tính hiệu suất phản ứng theo N2 (vì tỉ lệ đầu 1:3 vừa đủ).",
+										latexExpression: "H = \\frac{0.4}{1} \\times 100\\% = 40\\%"
+									}
+								]
+							},
+							{
+								methodId: "m2-adv-delta-n-shortcut",
+								label: "Cách 2: Phương pháp Độ giảm số mol khí (Giải nhanh trong 5 giây)",
+								whenToUse: "Dùng cho mọi bài toán tổng hợp NH3 hoặc SO3 biết số mol hoặc áp suất trước và sau.",
+								comparisonNote: "Nhìn phương trình: cứ 1 mol N2 phản ứng thì tổng số mol khí giảm đi 2 mol.",
+								steps: [
+									{
+										stepNumber: 1,
+										description: "Áp dụng hệ thức độ giảm số mol khí Δn = n(đầu) - n(sau) = 2 · n(N2 phản ứng).",
+										latexExpression: "n_{\\text{N}_2\\text{ pư}} = \\frac{n_{\\text{đầu}} - n_{\\text{sau}}}{2} = \\frac{4 - 3.2}{2} = 0.4\\text{ mol}"
+									},
+									{
+										stepNumber: 2,
+										description: "Suy ra ngay hiệu suất H = 40%.",
+										latexExpression: "H = \\frac{0.4}{1} \\times 100\\% = 40\\%"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
 	})
 ]
 
@@ -1368,6 +2128,69 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 				}
 			],
 			finalAnswerText: "5 ways"
+		}
+	}),
+	ConceptPack.makeUnsafe({
+		conceptId: ConceptId.makeUnsafe("chem-11-chemical-equilibrium"),
+		version: 1,
+		stage: "high_school",
+		gradeOrTrack: "grade_11",
+		subject: "chemistry",
+		topicSlug: "can-bang-hoa-hoc",
+		title: "Chemical Equilibrium and Le Chatelier's Principle",
+		eli5Block: {
+			summaryQuestion:
+				"ELI5: Why does a reversible reaction look 'stopped' at equilibrium even though reactants remain?",
+			bodyMarkdown:
+				"Imagine two teams throwing balls across a court. Once both sides throw balls back and forth at the **exact same speed** ($v_f = v_r$), the count of balls on each side stays constant even though balls never stop flying."
+		},
+		realWorldHook: {
+			phenomenonQuestion:
+				"How do fertilizer plants synthesize millions of tons of NH3 from N2 and H2 when the reaction wants to reverse?",
+			explanationMarkdown:
+				"In the Haber-Bosch process $\\text{N}_2(g) + 3\\text{H}_2(g) \\rightleftharpoons 2\\text{NH}_3(g)$, compressing the mixture to $200\\text{ atm}$ shifts equilibrium toward fewer gas moles ($4 \\rightarrow 2$)."
+		},
+		analogyBlock: {
+			title: "Chemical equilibrium is like walking up a downward escalator at matching speed",
+			bodyMarkdown:
+				"When your upward walking speed equals the escalator's downward speed, you remain at the same floor dynamically."
+		},
+		backwardTree: {
+			goalNodeId: BackwardNodeId.makeUnsafe("goal-chem-kc"),
+			nodes: [
+				{
+					_tag: "GoalNode",
+					nodeId: BackwardNodeId.makeUnsafe("goal-chem-kc"),
+					targetSymbol: "K_c",
+					promptQuestion:
+						"Which expression computes the equilibrium constant Kc for H2(g) + I2(g) ⇌ 2HI(g)?",
+					correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-chem-kc-law"),
+					distractorRuleNodeIds: []
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("rule-chem-kc-law"),
+					formulaLatex: "K_c = \\frac{[\\text{HI}]^2}{[\\text{H}_2] \\cdot [\\text{I}_2]}",
+					explanation: "Products raised to stoichiometric coefficients divided by reactants.",
+					requiredNodeIds: [BackwardNodeId.makeUnsafe("given-chem-eq-conc")]
+				},
+				{
+					_tag: "GivenFactNode",
+					nodeId: BackwardNodeId.makeUnsafe("given-chem-eq-conc"),
+					factLabel: "[H2] = 0.1 M, [I2] = 0.1 M, [HI] = 0.8 M",
+					valueText: "Kc = 64"
+				}
+			]
+		},
+		forwardExecution: {
+			steps: [
+				{
+					stepNumber: 1,
+					description: "Substitute equilibrium concentrations into Kc.",
+					latexExpression: "K_c = \\frac{0.8^2}{0.1 \\times 0.1} = 64"
+				}
+			],
+			finalAnswerText: "Kc = 64"
 		}
 	})
 ]

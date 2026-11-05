@@ -2,6 +2,7 @@ import {
 	type AuthUserActor,
 	requireAdminActor
 } from "@ahademy/auth"
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import {
 	AdminRpcs,
 	type BanUserResult,
@@ -22,10 +23,15 @@ import {
 	validateMarkdownStemBlocks
 } from "@ahademy/domain"
 import { Context, Effect, Layer } from "effect"
+import {
+	type CurriculumStore,
+	makeCurriculumStoreFromMapLayer
+} from "./curriculum-service"
 
 export interface AdminSeedState {
 	readonly users?: ReadonlyArray<AuthUserActor> | undefined
 	readonly packs?: ReadonlyArray<ConceptPack> | undefined
+	readonly sharedPacksMap?: Map<ConceptId, ConceptPack> | undefined
 	readonly exams?: ReadonlyArray<MockExam> | undefined
 	readonly posts?: ReadonlyArray<CommunityPostRecord> | undefined
 }
@@ -85,9 +91,14 @@ export const makeInMemoryAdminStoreLayer = (
 	const usersById = new Map<UserId, AuthUserActor>(
 		(seed.users ?? []).map((user) => [user.id, user])
 	)
-	const packsById = new Map<ConceptId, ConceptPack>(
-		(seed.packs ?? []).map((pack) => [pack.conceptId, pack])
-	)
+	const packsById =
+		seed.sharedPacksMap ??
+		new Map<ConceptId, ConceptPack>(
+			(seed.packs ?? []).map((pack) => [pack.conceptId, pack])
+		)
+	for (const pack of seed.packs ?? []) {
+		packsById.set(pack.conceptId, pack)
+	}
 	const examsById = new Map<ExamId, MockExam>(
 		(seed.exams ?? []).map((exam) => [exam.examId, exam])
 	)
@@ -105,6 +116,9 @@ export const makeInMemoryAdminStoreLayer = (
 				yield* validateBackwardTree(pack.backwardTree)
 				yield* validateMarkdownStemBlocks(pack.realWorldHook.explanationMarkdown)
 				yield* validateMarkdownStemBlocks(pack.analogyBlock.bodyMarkdown)
+				if (pack.eli5Block !== undefined) {
+					yield* validateMarkdownStemBlocks(pack.eli5Block.bodyMarkdown)
+				}
 				packsById.set(pack.conceptId, pack)
 				return {
 					conceptId: pack.conceptId,
@@ -223,3 +237,21 @@ export const AdminRpcHandlersLive = AdminRpcs.toLayer(
 		}
 	})
 )
+
+export const makeSharedCurriculumAndAdminStoreLayers = (
+	seed: AdminSeedState = {}
+): Layer.Layer<AdminStore | CurriculumStore> => {
+	const initialPacks = seed.packs ?? HIGH_SCHOOL_SEED_PACKS
+	const sharedPacksMap =
+		seed.sharedPacksMap ??
+		new Map<ConceptId, ConceptPack>(
+			initialPacks.map((pack) => [pack.conceptId, pack])
+		)
+	return Layer.merge(
+		makeInMemoryAdminStoreLayer({
+			...seed,
+			sharedPacksMap
+		}),
+		makeCurriculumStoreFromMapLayer(sharedPacksMap)
+	)
+}
