@@ -49,8 +49,38 @@ const decodeConceptPackJson = Schema.decodeUnknownOption(
 const encodeConceptPackJson = (pack: ConceptPack): string =>
 	JSON.stringify(pack, null, 2)
 
+function makeDefaultBackwardTree() {
+	return {
+		goalNodeId: BackwardNodeId.makeUnsafe("goal-default"),
+		nodes: [
+			{
+				_tag: "GoalNode" as const,
+				nodeId: BackwardNodeId.makeUnsafe("goal-default"),
+				targetSymbol: "X",
+				promptQuestion: "Công thức nào dùng để tìm đại lượng mục tiêu X?",
+				correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-default"),
+				distractorRuleNodeIds: []
+			},
+			{
+				_tag: "FormulaOrRuleNode" as const,
+				nodeId: BackwardNodeId.makeUnsafe("rule-default"),
+				formulaLatex: "X = a \\times b",
+				explanation: "Áp dụng công thức cơ bản.",
+				requiredNodeIds: [BackwardNodeId.makeUnsafe("given-default")]
+			},
+			{
+				_tag: "GivenFactNode" as const,
+				nodeId: BackwardNodeId.makeUnsafe("given-default"),
+				factLabel: "Đề bài cho a = 2, b = 5",
+				valueText: "X = 10"
+			}
+		]
+	}
+}
+
 function makeDefaultNewConceptPack(subject: Subject = "chemistry"): ConceptPack {
 	const slug = `chuyen-de-moi-${String(Date.now()).slice(-4)}`
+	const defaultTree = makeDefaultBackwardTree()
 	return ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe(`${subject}-11-${slug}`),
 		version: 1,
@@ -73,32 +103,7 @@ function makeDefaultNewConceptPack(subject: Subject = "chemistry"): ConceptPack 
 			title: "Ví dụ liên tưởng đời thường",
 			bodyMarkdown: "So sánh quy luật khoa học với một tình huống hàng ngày."
 		},
-		backwardTree: {
-			goalNodeId: BackwardNodeId.makeUnsafe("goal-default"),
-			nodes: [
-				{
-					_tag: "GoalNode",
-					nodeId: BackwardNodeId.makeUnsafe("goal-default"),
-					targetSymbol: "X",
-					promptQuestion: "Công thức nào dùng để tìm đại lượng mục tiêu X?",
-					correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-default"),
-					distractorRuleNodeIds: []
-				},
-				{
-					_tag: "FormulaOrRuleNode",
-					nodeId: BackwardNodeId.makeUnsafe("rule-default"),
-					formulaLatex: "X = a \\times b",
-					explanation: "Áp dụng công thức cơ bản.",
-					requiredNodeIds: [BackwardNodeId.makeUnsafe("given-default")]
-				},
-				{
-					_tag: "GivenFactNode",
-					nodeId: BackwardNodeId.makeUnsafe("given-default"),
-					factLabel: "Đề bài cho a = 2, b = 5",
-					valueText: "X = 10"
-				}
-			]
-		},
+		backwardTree: defaultTree,
 		forwardExecution: {
 			steps: [
 				{
@@ -121,32 +126,7 @@ function makeDefaultNewConceptPack(subject: Subject = "chemistry"): ConceptPack 
 						label: "Cách 1: Suy luận ngược từ công thức định nghĩa",
 						whenToUse: "Dùng khi đề bài cho đầy đủ dữ kiện cơ bản.",
 						comparisonNote: "Ưu điểm: Trực quan, chuẩn trình bày tự luận.",
-						backwardTree: {
-							goalNodeId: BackwardNodeId.makeUnsafe("goal-default"),
-							nodes: [
-								{
-									_tag: "GoalNode",
-									nodeId: BackwardNodeId.makeUnsafe("goal-default"),
-									targetSymbol: "X",
-									promptQuestion: "Công thức nào dùng để tìm đại lượng mục tiêu X?",
-									correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-default"),
-									distractorRuleNodeIds: []
-								},
-								{
-									_tag: "FormulaOrRuleNode",
-									nodeId: BackwardNodeId.makeUnsafe("rule-default"),
-									formulaLatex: "X = a \\times b",
-									explanation: "Áp dụng công thức cơ bản.",
-									requiredNodeIds: [BackwardNodeId.makeUnsafe("given-default")]
-								},
-								{
-									_tag: "GivenFactNode",
-									nodeId: BackwardNodeId.makeUnsafe("given-default"),
-									factLabel: "Đề bài cho a = 2, b = 5",
-									valueText: "X = 10"
-								}
-							]
-						},
+						backwardTree: defaultTree,
 						forwardExecution: {
 							steps: [
 								{
@@ -194,6 +174,37 @@ function makeDefaultNewConceptPack(subject: Subject = "chemistry"): ConceptPack 
 	})
 }
 
+type DraftExerciseQuestionType =
+	| "short_response"
+	| "multiple_choice"
+	| "true_false_cluster"
+
+interface DraftExerciseFormState {
+	readonly title: string
+	readonly difficulty: PracticeDifficulty
+	readonly questionType: DraftExerciseQuestionType
+	readonly prompt: string
+	readonly answer: string
+	readonly explanation: string
+	readonly method1Label: string
+	readonly method1Latex: string
+	readonly method2Label: string
+	readonly method2Latex: string
+}
+
+const INITIAL_DRAFT_EXERCISE_FORM: DraftExerciseFormState = {
+	title: "",
+	difficulty: "basic",
+	questionType: "short_response",
+	prompt: "",
+	answer: "10",
+	explanation: "",
+	method1Label: "Cách 1: Giải theo phương pháp chuẩn",
+	method1Latex: "",
+	method2Label: "Cách 2: Giải nhanh bằng bảo toàn / nhận xét",
+	method2Latex: ""
+}
+
 export interface AdminLessonBuilderProps {
 	readonly packs: ReadonlyArray<ConceptPack>
 	readonly isLoading?: boolean | undefined
@@ -221,21 +232,9 @@ export function AdminLessonBuilder({
 		readonly message: string
 	} | null>(null)
 
-	// New exercise quick-add state
-	const [newExTitle, setNewExTitle] = useState("")
-	const [newExDifficulty, setNewExDifficulty] =
-		useState<PracticeDifficulty>("basic")
-	const [newExPrompt, setNewExPrompt] = useState("")
-	const [newExAnswer, setNewExAnswer] = useState("10")
-	const [newExExplanation, setNewExExplanation] = useState("")
-	const [newExMethod1Label, setNewExMethod1Label] = useState(
-		"Cách 1: Giải theo phương pháp chuẩn"
+	const [draftExercise, setDraftExercise] = useState<DraftExerciseFormState>(
+		INITIAL_DRAFT_EXERCISE_FORM
 	)
-	const [newExMethod1Latex, setNewExMethod1Latex] = useState("")
-	const [newExMethod2Label, setNewExMethod2Label] = useState(
-		"Cách 2: Giải nhanh bằng bảo toàn / nhận xét"
-	)
-	const [newExMethod2Latex, setNewExMethod2Latex] = useState("")
 
 	if (isLoading) {
 		return (
@@ -369,19 +368,22 @@ export function AdminLessonBuilder({
 	}
 
 	const handleAddExerciseToActiveType = () => {
-		if (activeProblemType === undefined || newExTitle.trim().length === 0) {
+		if (
+			activeProblemType === undefined ||
+			draftExercise.title.trim().length === 0
+		) {
 			return
 		}
 		const existingExercises = activeProblemType.practiceExercises ?? []
 		const exNum = existingExercises.length + 1
 		const exId = `${activeProblemType.typeId}-ex-${String(exNum)}-${String(Date.now()).slice(-3)}`
-		const numericAns = Number(newExAnswer.replaceAll(",", "."))
+		const numericAns = Number(draftExercise.answer.replaceAll(",", "."))
 		const validNumeric = Number.isFinite(numericAns) ? numericAns : 0
 
 		const methods: Array<PracticeExercise["solutionMethods"][number]> = [
 			{
 				methodId: `${exId}-m1`,
-				label: newExMethod1Label.trim() || "Cách 1: Phương pháp chuẩn",
+				label: draftExercise.method1Label.trim() || "Cách 1: Phương pháp chuẩn",
 				whenToUse: "Áp dụng trực tiếp theo công thức của dạng bài.",
 				comparisonNote: "Chuẩn trình bày tự luận.",
 				steps: [
@@ -389,43 +391,90 @@ export function AdminLessonBuilder({
 						stepNumber: 1,
 						description: "Thực hiện phép tính theo Cách 1.",
 						latexExpression:
-							newExMethod1Latex.trim() ||
+							draftExercise.method1Latex.trim() ||
 							`\\text{Đáp số} = ${String(validNumeric)}`
 					}
 				]
 			}
 		]
-		if (newExMethod2Latex.trim().length > 0) {
+		if (draftExercise.method2Latex.trim().length > 0) {
 			methods.push({
 				methodId: `${exId}-m2`,
-				label: newExMethod2Label.trim() || "Cách 2: Giải nhanh",
+				label: draftExercise.method2Label.trim() || "Cách 2: Giải nhanh",
 				whenToUse: "Dùng khi làm trắc nghiệm tốc độ cao.",
 				comparisonNote: "Rút gọn bước trung gian.",
 				steps: [
 					{
 						stepNumber: 1,
 						description: "Thực hiện giải nhanh theo Cách 2.",
-						latexExpression: newExMethod2Latex.trim()
+						latexExpression: draftExercise.method2Latex.trim()
 					}
 				]
 			})
 		}
 
+		const promptText =
+			draftExercise.prompt.trim() ||
+			"Tính giá trị đại lượng cần tìm trong bài toán."
+		const explanationText =
+			draftExercise.explanation.trim() ||
+			`Đáp số đúng là $${String(validNumeric)}$.`
+		const questionId = QuestionId.makeUnsafe(`q-${exId}`)
+
+		const question: PracticeExercise["question"] =
+			draftExercise.questionType === "multiple_choice"
+				? {
+						_tag: "MultipleChoiceQuestion",
+						questionId,
+						promptMarkdown: promptText,
+						options: [
+							`$${String(validNumeric)}$`,
+							`$${String(validNumeric + 1)}$`,
+							`$${String(validNumeric + 2)}$`,
+							`$${String(validNumeric + 3)}$`
+						],
+						correctOptionIndex: 0,
+						explanationMarkdown: explanationText
+					}
+				: draftExercise.questionType === "true_false_cluster"
+					? {
+							_tag: "TrueFalseClusterQuestion",
+							questionId,
+							promptMarkdown: promptText,
+							statements: [
+								{
+									textMarkdown: `a) Giá trị cần tìm bằng $${String(validNumeric)}$.`,
+									isTrue: true
+								},
+								{
+									textMarkdown: "b) Công thức áp dụng bảo toàn đại lượng cơ bản.",
+									isTrue: true
+								},
+								{
+									textMarkdown: `c) Giá trị gấp đôi kết quả là $${String(validNumeric * 3)}$.`,
+									isTrue: false
+								},
+								{
+									textMarkdown: "d) Kết quả không phụ thuộc vào đơn vị đo.",
+									isTrue: false
+								}
+							],
+							explanationMarkdown: explanationText
+						}
+					: {
+							_tag: "ShortResponseQuestion",
+							questionId,
+							promptMarkdown: promptText,
+							expectedNumericAnswer: validNumeric,
+							tolerance: 0.05,
+							explanationMarkdown: explanationText
+						}
+
 		const newExercise: PracticeExercise = {
 			exerciseId: exId,
-			difficulty: newExDifficulty,
-			title: newExTitle.trim(),
-			question: {
-				_tag: "ShortResponseQuestion",
-				questionId: QuestionId.makeUnsafe(`q-${exId}`),
-				promptMarkdown:
-					newExPrompt.trim() || "Tính giá trị đại lượng cần tìm trong bài toán.",
-				expectedNumericAnswer: validNumeric,
-				tolerance: 0.05,
-				explanationMarkdown:
-					newExExplanation.trim() ||
-					`Đáp số đúng là $${String(validNumeric)}$.`
-			},
+			difficulty: draftExercise.difficulty,
+			title: draftExercise.title.trim(),
+			question,
 			solutionMethods: methods
 		}
 
@@ -441,11 +490,65 @@ export function AdminLessonBuilder({
 			...draftPack,
 			problemTypes: nextTypes
 		})
-		setNewExTitle("")
-		setNewExPrompt("")
-		setNewExExplanation("")
-		setNewExMethod1Latex("")
-		setNewExMethod2Latex("")
+		setDraftExercise((prev) => ({
+			...INITIAL_DRAFT_EXERCISE_FORM,
+			difficulty: prev.difficulty,
+			questionType: prev.questionType
+		}))
+	}
+
+	const handleRemoveProblemType = (idxToRemove: number) => {
+		if (problemTypes.length <= 1) {
+			return
+		}
+		const nextTypes = problemTypes.filter((_, idx) => idx !== idxToRemove)
+		updateDraft({
+			...draftPack,
+			problemTypes: nextTypes
+		})
+		setSelectedTypeIdx(0)
+	}
+
+	const handleRemoveMethodFromActiveType = (methodIdToRemove: string) => {
+		if (
+			activeProblemType === undefined ||
+			activeProblemType.methods.length <= 1
+		) {
+			return
+		}
+		const nextTypes = problemTypes.map((pt, idx) =>
+			idx === selectedTypeIdx
+				? {
+						...pt,
+						methods: pt.methods.filter((m) => m.methodId !== methodIdToRemove)
+					}
+				: pt
+		)
+		updateDraft({
+			...draftPack,
+			problemTypes: nextTypes
+		})
+	}
+
+	const handleRemoveExerciseFromActiveType = (exerciseIdToRemove: string) => {
+		if (activeProblemType === undefined) {
+			return
+		}
+		const existingExercises = activeProblemType.practiceExercises ?? []
+		const nextTypes = problemTypes.map((pt, idx) =>
+			idx === selectedTypeIdx
+				? {
+						...pt,
+						practiceExercises: existingExercises.filter(
+							(ex) => ex.exerciseId !== exerciseIdToRemove
+						)
+					}
+				: pt
+		)
+		updateDraft({
+			...draftPack,
+			problemTypes: nextTypes
+		})
 	}
 
 	return (
@@ -822,6 +925,43 @@ export function AdminLessonBuilder({
 							/>
 						</div>
 
+						<div className="space-y-1 border-t border-border pt-2">
+							<label
+								htmlFor="admin-lesson-realworld-question"
+								className="text-xs font-semibold"
+							>
+								Câu hỏi Ứng dụng thực tế (Real-World Hook)
+							</label>
+							<Input
+								id="admin-lesson-realworld-question"
+								data-slot="admin-lesson-realworld-question-input"
+								value={draftPack.realWorldHook.phenomenonQuestion}
+								onChange={(e) =>
+									updateDraft({
+										...draftPack,
+										realWorldHook: {
+											...draftPack.realWorldHook,
+											phenomenonQuestion: e.currentTarget.value
+										}
+									})
+								}
+							/>
+							<Textarea
+								aria-label="Giải thích ứng dụng thực tế"
+								data-slot="admin-lesson-realworld-body-input"
+								value={draftPack.realWorldHook.explanationMarkdown}
+								onChange={(e) =>
+									updateDraft({
+										...draftPack,
+										realWorldHook: {
+											...draftPack.realWorldHook,
+											explanationMarkdown: e.currentTarget.value
+										}
+									})
+								}
+							/>
+						</div>
+
 						<div className="pt-2">
 							<Button
 								type="button"
@@ -924,64 +1064,167 @@ export function AdminLessonBuilder({
 									<span className="text-xs font-bold">
 										Các hướng tiếp cận ({activeProblemType.methods.length} cách)
 									</span>
-									<Button
-										type="button"
-										size="xs"
-										variant="secondary"
-										data-slot="admin-add-method-btn"
-										onClick={handleAddMethodToActiveType}
-									>
-										+ Thêm Cách giải cho Dạng này
-									</Button>
+									<div className="flex flex-wrap items-center gap-1.5">
+										{problemTypes.length > 1 ? (
+											<Button
+												type="button"
+												size="xs"
+												variant="secondary"
+												data-slot="admin-delete-problem-type-btn"
+												onClick={() => handleRemoveProblemType(selectedTypeIdx)}
+											>
+												Xóa Dạng bài này
+											</Button>
+										) : null}
+										<Button
+											type="button"
+											size="xs"
+											variant="secondary"
+											data-slot="admin-add-method-btn"
+											onClick={handleAddMethodToActiveType}
+										>
+											+ Thêm Cách giải cho Dạng này
+										</Button>
+									</div>
 								</div>
+
+								{activeProblemType.methods.length > 0 ? (
+									<div className="flex flex-wrap gap-1.5">
+										{activeProblemType.methods.map((method) => (
+											<div
+												key={method.methodId}
+												className="inline-flex items-center gap-1 rounded border border-border bg-background px-2 py-1 text-xs"
+											>
+												<span>{method.label}</span>
+												{activeProblemType.methods.length > 1 ? (
+													<Button
+														type="button"
+														size="xs"
+														variant="secondary"
+														data-slot="admin-delete-method-btn"
+														onClick={() =>
+															handleRemoveMethodFromActiveType(method.methodId)
+														}
+													>
+														×
+													</Button>
+												) : null}
+											</div>
+										))}
+									</div>
+								) : null}
 
 								<div className="space-y-2 border-t border-border pt-3">
 									<p className="text-xs font-bold text-foreground">
 										Thêm Bài tập tự luyện vào Dạng bài này (Hiện có{" "}
 										{activeProblemType.practiceExercises?.length ?? 0} bài)
 									</p>
+									{(activeProblemType.practiceExercises ?? []).length > 0 ? (
+										<div className="flex flex-wrap gap-1.5 pb-1">
+											{(activeProblemType.practiceExercises ?? []).map((ex) => (
+												<div
+													key={ex.exerciseId}
+													className="inline-flex items-center gap-1 rounded border border-border bg-background px-2 py-1 text-xs"
+												>
+													<span>{ex.title}</span>
+													<Button
+														type="button"
+														size="xs"
+														variant="secondary"
+														data-slot="admin-delete-exercise-btn"
+														onClick={() =>
+															handleRemoveExerciseFromActiveType(ex.exerciseId)
+														}
+													>
+														×
+													</Button>
+												</div>
+											))}
+										</div>
+									) : null}
 									<div className="grid gap-2 sm:grid-cols-3">
 										<Input
 											aria-label="Tiêu đề bài tập mới"
 											placeholder="Ví dụ: Bài 4: Tính hiệu suất..."
-											className="sm:col-span-2"
-											value={newExTitle}
-											onChange={(e) => setNewExTitle(e.currentTarget.value)}
+											value={draftExercise.title}
+											onChange={(e) =>
+												setDraftExercise((prev) => ({
+													...prev,
+													title: e.currentTarget.value
+												}))
+											}
 										/>
 										<select
 											aria-label="Cấp độ bài tập"
 											className="flex h-9 w-full rounded border-2 border-border bg-background px-2 py-1 text-xs font-semibold"
-											value={newExDifficulty}
+											value={draftExercise.difficulty}
 											onChange={(e) =>
-												setNewExDifficulty(
-													e.currentTarget.value as PracticeDifficulty
-												)
+												setDraftExercise((prev) => ({
+													...prev,
+													difficulty: e.currentTarget.value as PracticeDifficulty
+												}))
 											}
 										>
 											<option value="basic">Cơ bản</option>
 											<option value="intermediate">Vận dụng</option>
 											<option value="advanced">Nâng cao</option>
 										</select>
+										<select
+											aria-label="Loại câu hỏi bài tập"
+											data-slot="admin-exercise-question-type-select"
+											className="flex h-9 w-full rounded border-2 border-border bg-background px-2 py-1 text-xs font-semibold"
+											value={draftExercise.questionType}
+											onChange={(e) =>
+												setDraftExercise((prev) => ({
+													...prev,
+													questionType:
+														e.currentTarget.value as DraftExerciseQuestionType
+												}))
+											}
+										>
+											<option value="short_response">
+												Trả lời ngắn (Short Response)
+											</option>
+											<option value="multiple_choice">
+												Trắc nghiệm 4 lựa chọn (MCQ)
+											</option>
+											<option value="true_false_cluster">
+												Đúng / Sai 4 mệnh đề (True/False)
+											</option>
+										</select>
 									</div>
 									<Textarea
 										aria-label="Đề bài tập tự luyện (hỗ trợ KaTeX)"
 										placeholder="Nhập đề bài tập (hỗ trợ công thức $...$)..."
-										value={newExPrompt}
-										onChange={(e) => setNewExPrompt(e.currentTarget.value)}
+										value={draftExercise.prompt}
+										onChange={(e) =>
+											setDraftExercise((prev) => ({
+												...prev,
+												prompt: e.currentTarget.value
+											}))
+										}
 									/>
 									<div className="grid gap-2 sm:grid-cols-2">
 										<Input
 											aria-label="Đáp số chuẩn (số)"
 											placeholder="Đáp số chuẩn (ví dụ: 64)"
-											value={newExAnswer}
-											onChange={(e) => setNewExAnswer(e.currentTarget.value)}
+											value={draftExercise.answer}
+											onChange={(e) =>
+												setDraftExercise((prev) => ({
+													...prev,
+													answer: e.currentTarget.value
+												}))
+											}
 										/>
 										<Input
 											aria-label="Giải thích đáp án ngắn"
 											placeholder="Giải thích tóm tắt..."
-											value={newExExplanation}
+											value={draftExercise.explanation}
 											onChange={(e) =>
-												setNewExExplanation(e.currentTarget.value)
+												setDraftExercise((prev) => ({
+													...prev,
+													explanation: e.currentTarget.value
+												}))
 											}
 										/>
 									</div>
@@ -989,17 +1232,23 @@ export function AdminLessonBuilder({
 										<Input
 											aria-label="Tên Cách 1 của bài tập"
 											placeholder="Tên Cách 1..."
-											value={newExMethod1Label}
+											value={draftExercise.method1Label}
 											onChange={(e) =>
-												setNewExMethod1Label(e.currentTarget.value)
+												setDraftExercise((prev) => ({
+													...prev,
+													method1Label: e.currentTarget.value
+												}))
 											}
 										/>
 										<Input
 											aria-label="Biểu thức LaTeX Cách 1"
 											placeholder="Biểu thức LaTeX Cách 1..."
-											value={newExMethod1Latex}
+											value={draftExercise.method1Latex}
 											onChange={(e) =>
-												setNewExMethod1Latex(e.currentTarget.value)
+												setDraftExercise((prev) => ({
+													...prev,
+													method1Latex: e.currentTarget.value
+												}))
 											}
 										/>
 									</div>
@@ -1007,17 +1256,23 @@ export function AdminLessonBuilder({
 										<Input
 											aria-label="Tên Cách 2 của bài tập"
 											placeholder="Tên Cách 2 (tùy chọn)..."
-											value={newExMethod2Label}
+											value={draftExercise.method2Label}
 											onChange={(e) =>
-												setNewExMethod2Label(e.currentTarget.value)
+												setDraftExercise((prev) => ({
+													...prev,
+													method2Label: e.currentTarget.value
+												}))
 											}
 										/>
 										<Input
 											aria-label="Biểu thức LaTeX Cách 2"
 											placeholder="Biểu thức LaTeX Cách 2 (tùy chọn)..."
-											value={newExMethod2Latex}
+											value={draftExercise.method2Latex}
 											onChange={(e) =>
-												setNewExMethod2Latex(e.currentTarget.value)
+												setDraftExercise((prev) => ({
+													...prev,
+													method2Latex: e.currentTarget.value
+												}))
 											}
 										/>
 									</div>

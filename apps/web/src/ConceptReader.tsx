@@ -57,15 +57,8 @@ const DIFFICULTY_LABELS_EN: Readonly<Record<PracticeDifficulty, string>> = {
 	advanced: "Advanced"
 }
 
-export function ConceptReader({
-	pack,
-	defaultContributeModalOpen = false,
-	defaultOpenCheckpoints = false,
-	defaultRevealedSolutions = false,
-	onOpenApplications,
-	onContributeLessonMethod,
-	onAskAiAboutExercise
-}: {
+export interface ConceptReaderProps {
+	readonly resetKey: string
 	readonly pack: ConceptPack
 	readonly defaultContributeModalOpen?: boolean | undefined
 	readonly defaultOpenCheckpoints?: boolean | undefined
@@ -77,13 +70,31 @@ export function ConceptReader({
 	readonly onAskAiAboutExercise?:
 		| ((request: PracticeExerciseAiRequest) => void)
 		| undefined
-}) {
+}
+
+function ConceptReaderBody({
+	resetKey,
+	pack,
+	defaultContributeModalOpen = false,
+	defaultOpenCheckpoints = false,
+	defaultRevealedSolutions = false,
+	onOpenApplications,
+	onContributeLessonMethod,
+	onAskAiAboutExercise
+}: ConceptReaderProps) {
 	const { locale, t } = useI18n()
+	const [prevResetKey, setPrevResetKey] = useState(resetKey)
 	const [selectedTypeIndex, setSelectedTypeIndex] = useState(0)
 	const [selectedMethodIndex, setSelectedMethodIndex] = useState(0)
 	const [selectedDifficultyFilter, setSelectedDifficultyFilter] = useState<
 		"all" | PracticeDifficulty
 	>("all")
+	if (prevResetKey !== resetKey) {
+		setPrevResetKey(resetKey)
+		setSelectedTypeIndex(0)
+		setSelectedMethodIndex(0)
+		setSelectedDifficultyFilter("all")
+	}
 	const [openCheckpointExerciseIds, setOpenCheckpointExerciseIds] = useState<
 		Record<string, boolean>
 	>({})
@@ -146,6 +157,50 @@ export function ConceptReader({
 	const solvedCount = allPracticeExercises.filter(
 		(ex) => checkedExercises[ex.exerciseId]?.isCorrect === true
 	).length
+
+	const clearCheckedExercise = (exerciseId: string) => {
+		setCheckedExercises((prev) => {
+			if (prev[exerciseId] === undefined) {
+				return prev
+			}
+			const next = { ...prev }
+			delete next[exerciseId]
+			return next
+		})
+	}
+
+	const checkExerciseAnswer = (exercise: PracticeExercise) => {
+		const currentAnswer = exerciseAnswers[exercise.exerciseId]
+		const detail = scoreExamQuestion(exercise.question, currentAnswer)
+		setCheckedExercises((prev) => ({
+			...prev,
+			[exercise.exerciseId]: {
+				isCorrect: detail.isFullyCorrect,
+				pointsEarned: detail.pointsEarned,
+				maxPoints: detail.maxPoints
+			}
+		}))
+		if (detail.isFullyCorrect) {
+			setRevealedMethodExerciseIds((prev) => ({
+				...prev,
+				[exercise.exerciseId]: true
+			}))
+		}
+	}
+
+	const retryExercise = (exerciseId: string) => {
+		clearCheckedExercise(exerciseId)
+		setExerciseAnswers((prev) => {
+			const next = { ...prev }
+			delete next[exerciseId]
+			return next
+		})
+		setExerciseShortInputs((prev) => {
+			const next = { ...prev }
+			delete next[exerciseId]
+			return next
+		})
+	}
 
 	return (
 		<article className="space-y-6">
@@ -306,6 +361,49 @@ export function ConceptReader({
 				</div>
 			) : null}
 
+			<div
+				data-slot="student-lesson-flow-bar"
+				className="flex flex-wrap items-center justify-between gap-2 rounded-md border-2 border-border bg-muted/20 px-3.5 py-2.5 text-xs"
+			>
+				<div className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
+					<Badge variant="secondary">
+						{locale === "en"
+							? "1. Intuition (ELI5 & Analogy)"
+							: "1. Trực giác ELI5 & Ẩn dụ"}
+					</Badge>
+					<span aria-hidden="true" className="text-muted-foreground">
+						→
+					</span>
+					<Badge variant="secondary">
+						{locale === "en"
+							? "2. Multi-Method Reasoning"
+							: "2. Đa hướng giải mẫu"}
+					</Badge>
+					<span aria-hidden="true" className="text-muted-foreground">
+						→
+					</span>
+					<Badge variant="secondary">
+						{locale === "en"
+							? "3. 3-Tier Practice"
+							: "3. Luyện tập 3 cấp độ"}
+					</Badge>
+				</div>
+				{allPracticeExercises.length > 0 ? (
+					<Badge
+						variant={
+							solvedCount === allPracticeExercises.length
+								? "default"
+								: "outline"
+						}
+						data-slot="practice-progress-badge"
+					>
+						{locale === "en"
+							? `Solved ${solvedCount}/${allPracticeExercises.length}`
+							: `Đã giải đúng ${solvedCount}/${allPracticeExercises.length} bài`}
+					</Badge>
+				) : null}
+			</div>
+
 			<section
 				aria-label={t.conceptReader.realWorldAria}
 				data-slot="concept-intuition-section"
@@ -334,20 +432,6 @@ export function ConceptReader({
 					data-slot="concept-real-world-preview"
 					className="grid gap-4 md:grid-cols-2"
 				>
-					<Card size="sm" data-slot="concept-real-world-card">
-						<CardHeader>
-							<CardTitle>{t.conceptReader.step1Title}</CardTitle>
-							<CardDescription>
-								{pack.realWorldHook.phenomenonQuestion}
-							</CardDescription>
-						</CardHeader>
-						<CardContent>
-							<StemMarkdownRenderer
-								markdown={pack.realWorldHook.explanationMarkdown}
-							/>
-						</CardContent>
-					</Card>
-
 					<Card
 						size="sm"
 						data-slot="concept-analogy-card"
@@ -359,6 +443,20 @@ export function ConceptReader({
 						</CardHeader>
 						<CardContent>
 							<StemMarkdownRenderer markdown={pack.analogyBlock.bodyMarkdown} />
+						</CardContent>
+					</Card>
+
+					<Card size="sm" data-slot="concept-real-world-card">
+						<CardHeader>
+							<CardTitle>{t.conceptReader.step1Title}</CardTitle>
+							<CardDescription>
+								{pack.realWorldHook.phenomenonQuestion}
+							</CardDescription>
+						</CardHeader>
+						<CardContent>
+							<StemMarkdownRenderer
+								markdown={pack.realWorldHook.explanationMarkdown}
+							/>
 						</CardContent>
 					</Card>
 				</div>
@@ -393,6 +491,7 @@ export function ConceptReader({
 											onClick={() => {
 												setSelectedTypeIndex(idx)
 												setSelectedMethodIndex(0)
+												setSelectedDifficultyFilter("all")
 											}}
 										>
 											{pt.title}
@@ -474,14 +573,20 @@ export function ConceptReader({
 							) : null}
 						</CardContent>
 					</Card>
-				</section>
-			) : null}
 
-			<BackwardStepperDrill
-				resetKey={activeResetKey}
-				tree={activeTree}
-				forwardExecution={activeForwardExecution}
-			/>
+					<BackwardStepperDrill
+						resetKey={activeResetKey}
+						tree={activeTree}
+						forwardExecution={activeForwardExecution}
+					/>
+				</section>
+			) : (
+				<BackwardStepperDrill
+					resetKey={activeResetKey}
+					tree={activeTree}
+					forwardExecution={activeForwardExecution}
+				/>
+			)}
 
 			{allPracticeExercises.length > 0 ? (
 				<section
@@ -697,8 +802,12 @@ export function ConceptReader({
 																		>
 																			<span className="font-bold">
 																				{isStepCorrect
-																					? "Bước trung gian Đúng: "
-																					: "Gợi ý sửa bước này: "}
+																					? locale === "en"
+																						? "Intermediate step correct: "
+																						: "Bước trung gian Đúng: "
+																					: locale === "en"
+																						? "Hint for this step: "
+																						: "Gợi ý sửa bước này: "}
 																			</span>
 																			<StemMarkdownRenderer
 																				markdown={chk.explanationMarkdown}
@@ -738,7 +847,8 @@ export function ConceptReader({
 																			: "secondary"
 																	}
 																	data-slot="practice-mcq-option-btn"
-																	onClick={() =>
+																	onClick={() => {
+																		clearCheckedExercise(exercise.exerciseId)
 																		setExerciseAnswers((prev) => ({
 																			...prev,
 																			[exercise.exerciseId]:
@@ -748,7 +858,7 @@ export function ConceptReader({
 																					selectedOptionIndex: typedIdx
 																				})
 																		}))
-																	}
+																	}}
 																>
 																	<span className="font-bold">{letter}.</span>
 																	<StemMarkdownRenderer markdown={optionText} />
@@ -779,6 +889,7 @@ export function ConceptReader({
 															const selectedVal =
 																currentChoices[sIdx as 0 | 1 | 2 | 3]
 															const updateTf = (val: boolean) => {
+																clearCheckedExercise(exercise.exerciseId)
 																const nextTuple: [
 																	boolean | null,
 																	boolean | null,
@@ -822,7 +933,7 @@ export function ConceptReader({
 																			}
 																			onClick={() => updateTf(true)}
 																		>
-																			Đúng
+																			{locale === "en" ? "True" : "Đúng"}
 																		</Button>
 																		<Button
 																			type="button"
@@ -834,7 +945,7 @@ export function ConceptReader({
 																			}
 																			onClick={() => updateTf(false)}
 																		>
-																			Sai
+																			{locale === "en" ? "False" : "Sai"}
 																		</Button>
 																	</div>
 																</div>
@@ -861,8 +972,15 @@ export function ConceptReader({
 															}
 															className="max-w-xs"
 															value={rawVal}
+															onKeyDown={(e) => {
+																if (e.key === "Enter") {
+																	e.preventDefault()
+																	checkExerciseAnswer(exercise)
+																}
+															}}
 															onChange={(e) => {
 																const text = e.currentTarget.value
+																clearCheckedExercise(exercise.exerciseId)
 																setExerciseShortInputs((prev) => ({
 																	...prev,
 																	[exercise.exerciseId]: text
@@ -889,29 +1007,23 @@ export function ConceptReader({
 												size="xs"
 												variant="default"
 												data-slot="check-practice-answer-btn"
-												onClick={() => {
-													const detail = scoreExamQuestion(
-														exercise.question,
-														currentAnswer
-													)
-													setCheckedExercises((prev) => ({
-														...prev,
-														[exercise.exerciseId]: {
-															isCorrect: detail.isFullyCorrect,
-															pointsEarned: detail.pointsEarned,
-															maxPoints: detail.maxPoints
-														}
-													}))
-													if (detail.isFullyCorrect) {
-														setRevealedMethodExerciseIds((prev) => ({
-															...prev,
-															[exercise.exerciseId]: true
-														}))
-													}
-												}}
+												onClick={() => checkExerciseAnswer(exercise)}
 											>
 												{locale === "en" ? "Check Answer" : "Kiểm tra đáp án"}
 											</Button>
+
+											{currentAnswer !== undefined ||
+											checkResult !== undefined ? (
+												<Button
+													type="button"
+													size="xs"
+													variant="secondary"
+													data-slot="retry-practice-exercise-btn"
+													onClick={() => retryExercise(exercise.exerciseId)}
+												>
+													{locale === "en" ? "Retry" : "Làm lại"}
+												</Button>
+											) : null}
 
 											<Button
 												type="button"
@@ -1017,7 +1129,9 @@ export function ConceptReader({
 												<div className="grid gap-2 text-xs sm:grid-cols-2">
 													<div>
 														<span className="font-semibold text-foreground">
-															Khi nào nên dùng:{" "}
+															{locale === "en"
+																? "When to use: "
+																: "Khi nào nên dùng: "}
 														</span>
 														<span className="text-muted-foreground">
 															{activeSolMethod.whenToUse}
@@ -1025,7 +1139,9 @@ export function ConceptReader({
 													</div>
 													<div>
 														<span className="font-semibold text-foreground">
-															Đánh giá phương pháp:{" "}
+															{locale === "en"
+																? "Method notes: "
+																: "Đánh giá phương pháp: "}
 														</span>
 														<span className="text-muted-foreground">
 															{activeSolMethod.comparisonNote}
@@ -1040,7 +1156,9 @@ export function ConceptReader({
 															className="space-y-1 rounded bg-background p-2"
 														>
 															<p className="font-semibold text-foreground">
-																Bước {step.stepNumber}: {step.description}
+																{locale === "en"
+																	? `Step ${step.stepNumber}: ${step.description}`
+																	: `Bước ${step.stepNumber}: ${step.description}`}
 															</p>
 															<StemMarkdownRenderer
 																markdown={`$$${step.latexExpression}$$`}
@@ -1059,4 +1177,8 @@ export function ConceptReader({
 			) : null}
 		</article>
 	)
+}
+
+export function ConceptReader(props: ConceptReaderProps) {
+	return <ConceptReaderBody key={props.resetKey} {...props} />
 }

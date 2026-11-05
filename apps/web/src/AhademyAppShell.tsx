@@ -521,6 +521,16 @@ const APPLICATION_FILTER_SUBJECTS: ReadonlyArray<Subject> = [
 	"informatics"
 ]
 
+const LEARN_FILTER_SUBJECTS: ReadonlyArray<Subject> = [
+	"chemistry",
+	"math",
+	"physics",
+	"biology",
+	"informatics",
+	"natural_science",
+	"technology"
+]
+
 function RealWorldApplicationsView({
 	packs,
 	locale,
@@ -1370,7 +1380,6 @@ function AhademyAppShellBody({
 	const [selectedConceptId, setSelectedConceptId] = useState<
 		string | undefined
 	>(initialSelectedConceptId)
-	const [selectedConceptIndex, setSelectedConceptIndex] = useState(0)
 	const [isByokDrawerOpen, setIsByokDrawerOpen] = useState(false)
 	const [activeAiRequest, setActiveAiRequest] =
 		useState<QuestionAiCoachingRequest | null>(null)
@@ -1441,7 +1450,6 @@ function AhademyAppShellBody({
 					(pack) => pack.conceptId === selectedConceptId
 				) ?? seedPacks.find((pack) => pack.conceptId === selectedConceptId))
 			: undefined) ??
-		filteredLearnPacks[selectedConceptIndex] ??
 		filteredLearnPacks[0] ??
 		seedPacks[0]!
 	const adminPreviewExam = draftAdminExam ?? publishedExam
@@ -1675,7 +1683,7 @@ function AhademyAppShellBody({
 												</NavigationMenuTrigger>
 												<NavigationMenuContent>
 													<ul className="grid w-72 gap-1 p-1">
-														{seedPacks.map((pack, index) => (
+														{seedPacks.map((pack) => (
 															<li key={pack.conceptId}>
 																<NavigationMenuLink
 																	href="/"
@@ -1685,7 +1693,6 @@ function AhademyAppShellBody({
 																	}
 																	onClick={(event) => {
 																		event.preventDefault()
-																		setSelectedConceptIndex(index)
 																		setSelectedConceptId(pack.conceptId)
 																		selectTab("learn")
 																	}}
@@ -1829,17 +1836,16 @@ function AhademyAppShellBody({
 												onChange={(e) => {
 													const nextSubj = e.target.value as "all" | Subject
 													setSelectedSubject(nextSubj)
-													setSelectedConceptIndex(0)
 													setSelectedConceptId(undefined)
 												}}
 												className="h-8 rounded border-2 border-border bg-background px-2.5 text-xs font-semibold text-foreground"
 											>
 												<option value="all">
 													{locale === "en"
-														? "All Subjects (5 STEM)"
-														: "Tất cả môn học (5 môn STEM)"}
+														? "All Subjects (7 STEM)"
+														: "Tất cả môn học (7 môn STEM)"}
 												</option>
-												{APPLICATION_FILTER_SUBJECTS.map((subj) => (
+												{LEARN_FILTER_SUBJECTS.map((subj) => (
 													<option key={subj} value={subj}>
 														{locale === "en" ? subj : SUBJECT_VI_LABELS[subj]}
 													</option>
@@ -1871,7 +1877,7 @@ function AhademyAppShellBody({
 										data-slot="learn-topic-selector"
 										className="flex flex-wrap gap-2"
 									>
-										{filteredLearnPacks.map((pack, index) => (
+										{filteredLearnPacks.map((pack) => (
 											<Button
 												key={pack.conceptId}
 												type="button"
@@ -1883,7 +1889,6 @@ function AhademyAppShellBody({
 														: "secondary"
 												}
 												onClick={() => {
-													setSelectedConceptIndex(index)
 													setSelectedConceptId(pack.conceptId)
 												}}
 											>
@@ -1895,6 +1900,7 @@ function AhademyAppShellBody({
 							</Card>
 
 							<ConceptReader
+								resetKey={activeConcept.conceptId}
 								pack={activeConcept}
 								onOpenApplications={() => selectTab("applications")}
 								onAskAiAboutExercise={(request) => {
@@ -1918,7 +1924,6 @@ function AhademyAppShellBody({
 							locale={locale}
 							onOpenConceptLesson={(conceptIndex) => {
 								const chosen = seedPacks[conceptIndex]
-								setSelectedConceptIndex(conceptIndex)
 								if (chosen !== undefined) {
 									setSelectedConceptId(chosen.conceptId)
 								}

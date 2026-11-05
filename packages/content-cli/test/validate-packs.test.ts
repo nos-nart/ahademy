@@ -3,7 +3,6 @@ import { Effect } from "effect"
 import {
 	HIGH_SCHOOL_SEED_PACKS,
 	HIGH_SCHOOL_SEED_PACKS_EN,
-	validateAllConceptPacks,
 	validateBilingualSeedPacks
 } from "../src/index"
 

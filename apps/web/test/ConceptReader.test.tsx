@@ -14,10 +14,16 @@ describe("ConceptReader SSR and multi-method problem-solving rendering", () => {
 	it("renders problem-solving workspace with multiple problem types, solution methods, BackwardStepperDrill, and contribution modal", () => {
 		const pack = HIGH_SCHOOL_SEED_PACKS[0]!
 		const html = renderToString(
-			<ConceptReader pack={pack} defaultContributeModalOpen />
+			<ConceptReader
+				resetKey={pack.conceptId}
+				pack={pack}
+				defaultContributeModalOpen
+			/>
 		)
 
 		expect(html).toContain(pack.title)
+		expect(html).toContain('data-slot="student-lesson-flow-bar"')
+		expect(html).toContain('data-slot="practice-progress-badge"')
 		expect(html).toContain('data-slot="subject-methodology-banner"')
 		expect(html).toContain('data-slot="problem-solving-workspace"')
 		expect(html).toContain('data-slot="problem-type-selector"')
@@ -42,6 +48,7 @@ describe("ConceptReader SSR and multi-method problem-solving rendering", () => {
 
 		const html = renderToString(
 			<ConceptReader
+				resetKey={chemEqPack.conceptId}
 				pack={chemEqPack}
 				defaultOpenCheckpoints
 				defaultRevealedSolutions
@@ -53,6 +60,12 @@ describe("ConceptReader SSR and multi-method problem-solving rendering", () => {
 		expect(html).toContain('data-slot="concept-eli5-card"')
 		expect(html).toContain('data-slot="concept-analogy-card"')
 		expect(html).toContain('data-slot="concept-real-world-card"')
+		expect(html.indexOf('data-slot="concept-eli5-card"')).toBeLessThan(
+			html.indexOf('data-slot="concept-analogy-card"')
+		)
+		expect(html.indexOf('data-slot="concept-analogy-card"')).toBeLessThan(
+			html.indexOf('data-slot="concept-real-world-card"')
+		)
 		expect(html).toContain("cân bằng động")
 		expect(html).toContain('data-slot="practice-ladder-section"')
 		expect(html).toContain('data-slot="practice-difficulty-tabs"')

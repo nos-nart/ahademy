@@ -391,7 +391,11 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 
 		expect(chemEqHomeHtml).toContain('data-slot="learn-subject-select"')
+		expect(chemEqHomeHtml).toContain('value="natural_science"')
+		expect(chemEqHomeHtml).toContain('value="technology"')
 		expect(chemEqHomeHtml).toContain('data-slot="learn-topic-selector"')
+		expect(chemEqHomeHtml).toContain('data-slot="student-lesson-flow-bar"')
+		expect(chemEqHomeHtml).toContain('data-slot="practice-progress-badge"')
 		expect(chemEqHomeHtml).toContain(
 			"Cân bằng hóa học và Nguyên lý chuyển dịch Le Chatelier"
 		)
@@ -414,6 +418,12 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(adminLessonsHtml).toContain('data-slot="admin-lesson-catalog-list"')
 		expect(adminLessonsHtml).toContain('data-slot="admin-create-lesson-btn"')
 		expect(adminLessonsHtml).toContain('data-slot="admin-save-lesson-btn"')
+		expect(adminLessonsHtml).toContain(
+			'data-slot="admin-lesson-realworld-question-input"'
+		)
+		expect(adminLessonsHtml).toContain(
+			'data-slot="admin-exercise-question-type-select"'
+		)
 		expect(adminLessonsHtml).toContain('data-slot="admin-lesson-json-panel"')
 
 		// Simulate Admin publishing a new topic via upsertConceptPackInAtoms
