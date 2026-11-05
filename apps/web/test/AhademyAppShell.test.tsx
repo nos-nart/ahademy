@@ -1,4 +1,5 @@
-import { ExamId, type MockExam, QuestionId } from "@ahademy/domain"
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
+import { ConceptId, ExamId, type MockExam, QuestionId } from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -6,6 +7,7 @@ import {
 	AhademyAppShell,
 	banUserAccountInAtoms,
 	communityStateAtom,
+	conceptCatalogAtom,
 	createAhademyMemoryRouter,
 	createCommunityThreadInAtoms,
 	deLocalizeUrl,
@@ -17,7 +19,8 @@ import {
 	publishedExamAtom,
 	publishExamToAtoms,
 	SHELL_CONTAINER_CLASS,
-	studentProgressAtom
+	studentProgressAtom,
+	upsertConceptPackInAtoms
 } from "../src/index"
 
 const UNACCENTED_VI_PHRASES = [
@@ -373,5 +376,79 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(MESSAGES.en.nav.learn).toBe("Lessons")
 		expect(m.nav_learn({}, { locale: "vi" })).toBe("Bài học")
 		expect(m.nav_learn({}, { locale: "en" })).toBe("Lessons")
+	})
+
+	it("renders Subject dropdown, Topic explorer with Cân bằng hóa học, and AdminLessonBuilder CMS synced via conceptCatalogAtom", () => {
+		const registry = AtomRegistry.make()
+
+		const chemEqHomeHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="learn"
+				initialSelectedSubject="chemistry"
+				initialSelectedConceptId="chem-11-chemical-equilibrium"
+				atomRegistry={registry}
+			/>
+		)
+
+		expect(chemEqHomeHtml).toContain('data-slot="learn-subject-select"')
+		expect(chemEqHomeHtml).toContain('data-slot="learn-topic-selector"')
+		expect(chemEqHomeHtml).toContain(
+			"Cân bằng hóa học và Nguyên lý chuyển dịch Le Chatelier"
+		)
+		expect(chemEqHomeHtml).toContain('data-slot="concept-eli5-card"')
+		expect(chemEqHomeHtml).toContain('data-slot="practice-ladder-section"')
+		expect(chemEqHomeHtml).toContain('data-slot="check-practice-answer-btn"')
+		expect(chemEqHomeHtml).not.toContain(
+			'data-slot="button" data-variant="outline"'
+		)
+
+		const adminLessonsHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="admin"
+				initialAdminSection="lessons"
+				atomRegistry={registry}
+			/>
+		)
+		expect(adminLessonsHtml).toContain('data-slot="admin-nav-lessons"')
+		expect(adminLessonsHtml).toContain('data-slot="admin-lesson-builder"')
+		expect(adminLessonsHtml).toContain('data-slot="admin-lesson-catalog-list"')
+		expect(adminLessonsHtml).toContain('data-slot="admin-create-lesson-btn"')
+		expect(adminLessonsHtml).toContain('data-slot="admin-save-lesson-btn"')
+		expect(adminLessonsHtml).toContain('data-slot="admin-lesson-json-panel"')
+
+		// Simulate Admin publishing a new topic via upsertConceptPackInAtoms
+		const basePack = HIGH_SCHOOL_SEED_PACKS[0]!
+		upsertConceptPackInAtoms(registry, {
+			...basePack,
+			conceptId: ConceptId.makeUnsafe("chem-11-rate-of-reaction"),
+			gradeOrTrack: "grade_11",
+			subject: "chemistry",
+			topicSlug: "toc-do-phan-ung",
+			title: "Tốc độ phản ứng và Hệ số nhiệt độ Van't Hoff"
+		})
+
+		const updatedHomeHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="learn"
+				initialSelectedSubject="chemistry"
+				initialSelectedConceptId="chem-11-rate-of-reaction"
+				atomRegistry={registry}
+			/>
+		)
+		expect(updatedHomeHtml).toContain(
+			"Tốc độ phản ứng và Hệ số nhiệt độ Van&#x27;t Hoff"
+		)
+
+		const waitingRegistry = AtomRegistry.make()
+		waitingRegistry.set(conceptCatalogAtom, AsyncResult.initial(true))
+		expect(
+			renderToStaticMarkup(
+				<AhademyAppShell
+					initialTab="admin"
+					initialAdminSection="lessons"
+					atomRegistry={waitingRegistry}
+				/>
+			)
+		).toContain('data-slot="admin-lessons-loading-skeleton"')
 	})
 })

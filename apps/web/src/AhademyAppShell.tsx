@@ -63,6 +63,7 @@ import {
 	savePublishedExamToStorage,
 	type StoredExamCatalogEntry
 } from "./AdminExamBuilder"
+import { AdminLessonBuilder } from "./AdminLessonBuilder"
 import { ByokHomeworkSolverDrawer } from "./ByokHomeworkSolverDrawer"
 import { CommunityForum } from "./CommunityForum"
 import { ConceptReader } from "./ConceptReader"
@@ -78,17 +79,22 @@ import {
 	AhademyAtomRegistryProvider,
 	banUserAccountInAtoms,
 	createCommunityThreadInAtoms,
+	deleteConceptPackFromAtoms,
 	draftAdminExamAtom,
 	EMPTY_COMMUNITY_VIEW_DATA,
 	EMPTY_PROGRESS_VIEW_DATA,
 	isAsyncResultLoading,
+	loadStoredCustomConceptPacks,
+	mergeConceptCatalogWithSeeds,
 	type ModerationUserAccountEntry,
 	publishExamToAtoms,
 	removeExamFromAtoms,
 	toggleCommunityThreadHiddenInAtoms,
 	unbanUserAccountInAtoms,
+	upsertConceptPackInAtoms,
 	useAhademyAtomRegistry,
 	useCommunityStateResult,
+	useConceptCatalogResult,
 	useDraftAdminExamResult,
 	useExamCatalogResult,
 	usePublishedExamResult,
@@ -105,11 +111,17 @@ export type AhademyNavTab =
 	| "settings"
 
 export type AhademyTheme = "light" | "dark" | "system"
-export type AdminWorkspaceSection = "exams" | "storage" | "moderation"
+export type AdminWorkspaceSection =
+	| "lessons"
+	| "exams"
+	| "storage"
+	| "moderation"
 
 export interface AhademyAppShellProps {
 	readonly initialTab?: AhademyNavTab | undefined
 	readonly initialAdminSection?: AdminWorkspaceSection | undefined
+	readonly initialSelectedSubject?: "all" | Subject | undefined
+	readonly initialSelectedConceptId?: string | undefined
 	readonly initialLocale?: AhademyLocale | undefined
 	readonly initialTheme?: AhademyTheme | undefined
 	readonly defaultSidebarOpen?: boolean | undefined
@@ -284,11 +296,13 @@ export function AhademyFooter({
 
 function AdminSidebar({
 	adminSection,
+	lessonCount,
 	questionCount,
 	onSelectSection,
 	onBackToStudent
 }: {
 	readonly adminSection: AdminWorkspaceSection
+	readonly lessonCount: number
 	readonly questionCount: number
 	readonly onSelectSection: (section: AdminWorkspaceSection) => void
 	readonly onBackToStudent: () => void
@@ -335,6 +349,35 @@ function AdminSidebar({
 					) : null}
 					<SidebarGroupContent>
 						<SidebarMenu>
+							<SidebarMenuItem>
+								<SidebarMenuButton
+									data-slot="admin-nav-lessons"
+									isActive={adminSection === "lessons"}
+									tooltip="Soạn & Quản lý Bài học"
+									onClick={() => onSelectSection("lessons")}
+								>
+									<svg
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										strokeWidth="2"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+										className="size-4 shrink-0"
+										aria-hidden="true"
+									>
+										<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+									</svg>
+									{!isCollapsed ? (
+										<>
+											<span className="truncate">
+												Soạn & Quản lý Bài học
+											</span>
+											<SidebarMenuBadge>{lessonCount}</SidebarMenuBadge>
+										</>
+									) : null}
+								</SidebarMenuButton>
+							</SidebarMenuItem>
 							<SidebarMenuItem>
 								<SidebarMenuButton
 									isActive={adminSection === "exams"}
@@ -1289,12 +1332,16 @@ function UserSettingsScreen({
 function AhademyAppShellBody({
 	initialTab = "learn",
 	initialAdminSection = "exams",
+	initialSelectedSubject = "all",
+	initialSelectedConceptId,
 	initialTheme = "light",
 	defaultSidebarOpen = true,
 	onNavigateTab
 }: {
 	readonly initialTab?: AhademyNavTab | undefined
 	readonly initialAdminSection?: AdminWorkspaceSection | undefined
+	readonly initialSelectedSubject?: "all" | Subject | undefined
+	readonly initialSelectedConceptId?: string | undefined
 	readonly initialTheme?: AhademyTheme | undefined
 	readonly defaultSidebarOpen?: boolean | undefined
 	readonly onNavigateTab?: ((tab: AhademyNavTab) => void) | undefined
@@ -1316,11 +1363,18 @@ function AhademyAppShellBody({
 	)
 	const [adminSection, setAdminSection] =
 		useState<AdminWorkspaceSection>(initialAdminSection)
+	const [selectedSubject, setSelectedSubject] = useState<"all" | Subject>(
+		initialSelectedSubject
+	)
+	const [selectedConceptId, setSelectedConceptId] = useState<
+		string | undefined
+	>(initialSelectedConceptId)
 	const [selectedConceptIndex, setSelectedConceptIndex] = useState(0)
 	const [isByokDrawerOpen, setIsByokDrawerOpen] = useState(false)
 	const [activeAiRequest, setActiveAiRequest] =
 		useState<ExamQuestionAiRequest | null>(null)
 
+	const conceptCatalogResult = useConceptCatalogResult()
 	const publishedExamResult = usePublishedExamResult()
 	const draftAdminExamResult = useDraftAdminExamResult()
 	const examCatalogResult = useExamCatalogResult()
@@ -1365,9 +1419,30 @@ function AhademyAppShellBody({
 		return undefined
 	}, [theme])
 
+	const viCatalogPacks = AsyncResult.getOrElse(
+		conceptCatalogResult,
+		() => HIGH_SCHOOL_SEED_PACKS
+	)
 	const seedPacks =
-		locale === "en" ? HIGH_SCHOOL_SEED_PACKS_EN : HIGH_SCHOOL_SEED_PACKS
-	const activeConcept = seedPacks[selectedConceptIndex] ?? seedPacks[0]!
+		locale === "en"
+			? mergeConceptCatalogWithSeeds(
+					loadStoredCustomConceptPacks(),
+					HIGH_SCHOOL_SEED_PACKS_EN
+				)
+			: viCatalogPacks
+	const filteredLearnPacks =
+		selectedSubject === "all"
+			? seedPacks
+			: seedPacks.filter((pack) => pack.subject === selectedSubject)
+	const activeConcept =
+		(selectedConceptId !== undefined
+			? (filteredLearnPacks.find(
+					(pack) => pack.conceptId === selectedConceptId
+				) ?? seedPacks.find((pack) => pack.conceptId === selectedConceptId))
+			: undefined) ??
+		filteredLearnPacks[selectedConceptIndex] ??
+		filteredLearnPacks[0] ??
+		seedPacks[0]!
 	const adminPreviewExam = draftAdminExam ?? publishedExam
 
 	const selectTab = (tab: AhademyNavTab) => {
@@ -1383,11 +1458,13 @@ function AhademyAppShellBody({
 	)
 
 	const adminSectionTitle =
-		adminSection === "exams"
-			? t.admin.sidebarNavExams
-			: adminSection === "storage"
-				? t.admin.sidebarNavStorage
-				: t.admin.sidebarNavModeration
+		adminSection === "lessons"
+			? "Soạn & Quản lý Bài học"
+			: adminSection === "exams"
+				? t.admin.sidebarNavExams
+				: adminSection === "storage"
+					? t.admin.sidebarNavStorage
+					: t.admin.sidebarNavModeration
 
 	if (activeTab === "admin") {
 		return (
@@ -1399,6 +1476,7 @@ function AhademyAppShellBody({
 				<SidebarProvider defaultOpen={defaultSidebarOpen}>
 					<AdminSidebar
 						adminSection={adminSection}
+						lessonCount={seedPacks.length}
 						questionCount={adminPreviewExam?.questions.length ?? 0}
 						onSelectSection={setAdminSection}
 						onBackToStudent={() => selectTab("learn")}
@@ -1474,7 +1552,22 @@ function AhademyAppShellBody({
 							data-slot="admin-content"
 							className="w-full flex-1 px-6 py-6"
 						>
-							{adminSection === "exams" ? (
+							{adminSection === "lessons" ? (
+								<AdminLessonBuilder
+									packs={seedPacks}
+									isLoading={isAsyncResultLoading(conceptCatalogResult)}
+									onSaveConceptPack={(nextPack) =>
+										upsertConceptPackInAtoms(registry, nextPack)
+									}
+									onDeleteConceptPack={(conceptIdToRemove) =>
+										deleteConceptPackFromAtoms(registry, conceptIdToRemove)
+									}
+									onOpenStudentLesson={(conceptIdToOpen) => {
+										setSelectedConceptId(conceptIdToOpen)
+										selectTab("learn")
+									}}
+								/>
+							) : adminSection === "exams" ? (
 								<AdminExamBuilder
 									exam={adminPreviewExam}
 									catalogEntries={catalogEntries}
@@ -1586,11 +1679,13 @@ function AhademyAppShellBody({
 																<NavigationMenuLink
 																	href="/"
 																	active={
-																		isCurrent && index === selectedConceptIndex
+																		isCurrent &&
+																		pack.conceptId === activeConcept.conceptId
 																	}
 																	onClick={(event) => {
 																		event.preventDefault()
 																		setSelectedConceptIndex(index)
+																		setSelectedConceptId(pack.conceptId)
 																		selectTab("learn")
 																	}}
 																>
@@ -1712,24 +1807,99 @@ function AhademyAppShellBody({
 				>
 					{activeTab === "learn" && (
 						<div className="space-y-6">
-							<div className="flex flex-wrap gap-2">
-								{seedPacks.map((pack, index) => (
-									<Button
-										key={pack.conceptId}
-										type="button"
-										size="xs"
-										variant={
-											index === selectedConceptIndex ? "default" : "secondary"
-										}
-										onClick={() => setSelectedConceptIndex(index)}
+							<Card
+								size="sm"
+								data-slot="learn-explorer-bar"
+								className="border-2 border-border bg-card/85"
+							>
+								<CardContent className="space-y-3 py-3">
+									<div className="flex flex-wrap items-center justify-between gap-3">
+										<div className="flex flex-wrap items-center gap-2">
+											<label
+												htmlFor="learn-subject-select"
+												className="text-xs font-bold uppercase tracking-wide text-foreground"
+											>
+												{locale === "en" ? "Subject:" : "Chọn môn học:"}
+											</label>
+											<select
+												id="learn-subject-select"
+												data-slot="learn-subject-select"
+												value={selectedSubject}
+												onChange={(e) => {
+													const nextSubj = e.target.value as "all" | Subject
+													setSelectedSubject(nextSubj)
+													setSelectedConceptIndex(0)
+													setSelectedConceptId(undefined)
+												}}
+												className="h-8 rounded border-2 border-border bg-background px-2.5 text-xs font-semibold text-foreground"
+											>
+												<option value="all">
+													{locale === "en"
+														? "All Subjects (5 STEM)"
+														: "Tất cả môn học (5 môn STEM)"}
+												</option>
+												{APPLICATION_FILTER_SUBJECTS.map((subj) => (
+													<option key={subj} value={subj}>
+														{locale === "en" ? subj : SUBJECT_VI_LABELS[subj]}
+													</option>
+												))}
+											</select>
+											<Badge variant="secondary">
+												{filteredLearnPacks.length}{" "}
+												{locale === "en" ? "topics" : "chủ đề"}
+											</Badge>
+										</div>
+
+										<Button
+											type="button"
+											size="xs"
+											variant="secondary"
+											data-slot="open-admin-lesson-builder-btn"
+											onClick={() => {
+												setAdminSection("lessons")
+												selectTab("admin")
+											}}
+										>
+											{locale === "en"
+												? "+ Add / Edit Topics (Admin)"
+												: "+ Soạn / Sửa Chủ đề (Admin)"}
+										</Button>
+									</div>
+
+									<div
+										data-slot="learn-topic-selector"
+										className="flex flex-wrap gap-2"
 									>
-										{pack.title}
-									</Button>
-								))}
-							</div>
+										{filteredLearnPacks.map((pack, index) => (
+											<Button
+												key={pack.conceptId}
+												type="button"
+												size="xs"
+												data-slot="learn-topic-pill"
+												variant={
+													pack.conceptId === activeConcept.conceptId
+														? "default"
+														: "secondary"
+												}
+												onClick={() => {
+													setSelectedConceptIndex(index)
+													setSelectedConceptId(pack.conceptId)
+												}}
+											>
+												{pack.title}
+											</Button>
+										))}
+									</div>
+								</CardContent>
+							</Card>
+
 							<ConceptReader
 								pack={activeConcept}
 								onOpenApplications={() => selectTab("applications")}
+								onAskAiAboutExercise={(request) => {
+									setActiveAiRequest(request)
+									setIsByokDrawerOpen(true)
+								}}
 								onContributeLessonMethod={(contribution) =>
 									createCommunityThreadInAtoms(registry, {
 										category: "concept_question",
@@ -1746,7 +1916,11 @@ function AhademyAppShellBody({
 							packs={seedPacks}
 							locale={locale}
 							onOpenConceptLesson={(conceptIndex) => {
+								const chosen = seedPacks[conceptIndex]
 								setSelectedConceptIndex(conceptIndex)
+								if (chosen !== undefined) {
+									setSelectedConceptId(chosen.conceptId)
+								}
 								selectTab("learn")
 							}}
 						/>
@@ -1810,6 +1984,8 @@ function AhademyAppShellBody({
 export function AhademyAppShell({
 	initialTab = "learn",
 	initialAdminSection = "exams",
+	initialSelectedSubject = "all",
+	initialSelectedConceptId,
 	initialLocale = DEFAULT_LOCALE,
 	initialTheme = "light",
 	defaultSidebarOpen = true,
@@ -1826,6 +2002,8 @@ export function AhademyAppShell({
 				<AhademyAppShellBody
 					initialTab={initialTab}
 					initialAdminSection={initialAdminSection}
+					initialSelectedSubject={initialSelectedSubject}
+					initialSelectedConceptId={initialSelectedConceptId}
 					initialTheme={initialTheme}
 					defaultSidebarOpen={defaultSidebarOpen}
 					onNavigateTab={onNavigateTab}

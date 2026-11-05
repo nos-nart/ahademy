@@ -13,7 +13,8 @@ import {
 	SUBJECT_METHODOLOGY_LABELS_EN,
 	SUBJECT_VI_LABELS,
 	scoreExamQuestion,
-	TrueFalseClusterAnswer
+	TrueFalseClusterAnswer,
+	type TutorCoachingStyle
 } from "@ahademy/domain"
 import {
 	Badge,
@@ -43,7 +44,7 @@ export interface LessonMethodContributionInput {
 export interface PracticeExerciseAiRequest {
 	readonly question: ExamQuestion
 	readonly referenceSolutionMarkdown: string
-	readonly coachingStyle: "eli5" | "step_by_step_hint" | "deep_dive"
+	readonly coachingStyle: TutorCoachingStyle
 }
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const

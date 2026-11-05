@@ -1,4 +1,5 @@
 export * from "./AdminExamBuilder"
+export * from "./AdminLessonBuilder"
 export * from "./AhademyAppShell"
 export * from "./BackwardStepperDrill"
 export * from "./ByokHomeworkSolverDrawer"
