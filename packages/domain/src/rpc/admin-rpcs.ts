@@ -1,11 +1,14 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import {
-	BackwardTree,
 	ConceptPack,
 	ConceptSummary,
 	EducationStage,
-	Subject
+	ExamQuestion,
+	MultipleChoiceQuestion,
+	ShortResponseQuestion,
+	Subject,
+	TrueFalseClusterQuestion
 } from "../curriculum"
 import {
 	ForbiddenAdminError,
@@ -13,59 +16,14 @@ import {
 	InvalidStemBlockError,
 	UserBannedError
 } from "../errors"
-import { ConceptId, ExamId, QuestionId, ThreadId, UserId } from "../ids"
+import { ExamId, ThreadId, UserId } from "../ids"
 
-export const MultipleChoiceQuestion = Schema.Struct({
-	_tag: Schema.Literal("MultipleChoiceQuestion"),
-	questionId: QuestionId,
-	promptMarkdown: Schema.NonEmptyString,
-	options: Schema.Tuple([
-		Schema.NonEmptyString,
-		Schema.NonEmptyString,
-		Schema.NonEmptyString,
-		Schema.NonEmptyString
-	]),
-	correctOptionIndex: Schema.Literals([0, 1, 2, 3]),
-	explanationMarkdown: Schema.NonEmptyString,
-	conceptId: Schema.optional(ConceptId),
-	backwardTree: Schema.optional(BackwardTree)
-})
-export type MultipleChoiceQuestion = typeof MultipleChoiceQuestion.Type
-
-export const TrueFalseClusterQuestion = Schema.Struct({
-	_tag: Schema.Literal("TrueFalseClusterQuestion"),
-	questionId: QuestionId,
-	promptMarkdown: Schema.NonEmptyString,
-	statements: Schema.Tuple([
-		Schema.Struct({ textMarkdown: Schema.NonEmptyString, isTrue: Schema.Boolean }),
-		Schema.Struct({ textMarkdown: Schema.NonEmptyString, isTrue: Schema.Boolean }),
-		Schema.Struct({ textMarkdown: Schema.NonEmptyString, isTrue: Schema.Boolean }),
-		Schema.Struct({ textMarkdown: Schema.NonEmptyString, isTrue: Schema.Boolean })
-	]),
-	explanationMarkdown: Schema.NonEmptyString,
-	conceptId: Schema.optional(ConceptId),
-	backwardTree: Schema.optional(BackwardTree)
-})
-export type TrueFalseClusterQuestion = typeof TrueFalseClusterQuestion.Type
-
-export const ShortResponseQuestion = Schema.Struct({
-	_tag: Schema.Literal("ShortResponseQuestion"),
-	questionId: QuestionId,
-	promptMarkdown: Schema.NonEmptyString,
-	expectedNumericAnswer: Schema.Number,
-	tolerance: Schema.Number,
-	explanationMarkdown: Schema.NonEmptyString,
-	conceptId: Schema.optional(ConceptId),
-	backwardTree: Schema.optional(BackwardTree)
-})
-export type ShortResponseQuestion = typeof ShortResponseQuestion.Type
-
-export const ExamQuestion = Schema.Union([
+export {
+	ExamQuestion,
 	MultipleChoiceQuestion,
-	TrueFalseClusterQuestion,
-	ShortResponseQuestion
-])
-export type ExamQuestion = typeof ExamQuestion.Type
+	ShortResponseQuestion,
+	TrueFalseClusterQuestion
+}
 
 export const MockExam = Schema.Struct({
 	examId: ExamId,

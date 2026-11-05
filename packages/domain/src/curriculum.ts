@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect"
 import { InvalidBackwardGraphError } from "./errors"
-import { BackwardNodeId, ConceptId } from "./ids"
+import { BackwardNodeId, ConceptId, QuestionId } from "./ids"
 
 export const EducationStage = Schema.Literals([
 	"primary",
@@ -73,6 +73,12 @@ export const AnalogyBlock = Schema.Struct({
 })
 export type AnalogyBlock = typeof AnalogyBlock.Type
 
+export const Eli5Block = Schema.Struct({
+	summaryQuestion: Schema.String,
+	bodyMarkdown: Schema.String
+})
+export type Eli5Block = typeof Eli5Block.Type
+
 export const GoalNode = Schema.Struct({
 	_tag: Schema.Literal("GoalNode"),
 	nodeId: BackwardNodeId,
@@ -138,12 +144,117 @@ export const SolutionMethod = Schema.Struct({
 })
 export type SolutionMethod = typeof SolutionMethod.Type
 
+export const MultipleChoiceQuestion = Schema.Struct({
+	_tag: Schema.Literal("MultipleChoiceQuestion"),
+	questionId: QuestionId,
+	promptMarkdown: Schema.NonEmptyString,
+	options: Schema.Tuple([
+		Schema.NonEmptyString,
+		Schema.NonEmptyString,
+		Schema.NonEmptyString,
+		Schema.NonEmptyString
+	]),
+	correctOptionIndex: Schema.Literals([0, 1, 2, 3]),
+	explanationMarkdown: Schema.NonEmptyString,
+	conceptId: Schema.optional(ConceptId),
+	backwardTree: Schema.optional(BackwardTree)
+})
+export type MultipleChoiceQuestion = typeof MultipleChoiceQuestion.Type
+
+export const TrueFalseClusterQuestion = Schema.Struct({
+	_tag: Schema.Literal("TrueFalseClusterQuestion"),
+	questionId: QuestionId,
+	promptMarkdown: Schema.NonEmptyString,
+	statements: Schema.Tuple([
+		Schema.Struct({
+			textMarkdown: Schema.NonEmptyString,
+			isTrue: Schema.Boolean
+		}),
+		Schema.Struct({
+			textMarkdown: Schema.NonEmptyString,
+			isTrue: Schema.Boolean
+		}),
+		Schema.Struct({
+			textMarkdown: Schema.NonEmptyString,
+			isTrue: Schema.Boolean
+		}),
+		Schema.Struct({
+			textMarkdown: Schema.NonEmptyString,
+			isTrue: Schema.Boolean
+		})
+	]),
+	explanationMarkdown: Schema.NonEmptyString,
+	conceptId: Schema.optional(ConceptId),
+	backwardTree: Schema.optional(BackwardTree)
+})
+export type TrueFalseClusterQuestion = typeof TrueFalseClusterQuestion.Type
+
+export const ShortResponseQuestion = Schema.Struct({
+	_tag: Schema.Literal("ShortResponseQuestion"),
+	questionId: QuestionId,
+	promptMarkdown: Schema.NonEmptyString,
+	expectedNumericAnswer: Schema.Number,
+	tolerance: Schema.Number,
+	explanationMarkdown: Schema.NonEmptyString,
+	conceptId: Schema.optional(ConceptId),
+	backwardTree: Schema.optional(BackwardTree)
+})
+export type ShortResponseQuestion = typeof ShortResponseQuestion.Type
+
+export const ExamQuestion = Schema.Union([
+	MultipleChoiceQuestion,
+	TrueFalseClusterQuestion,
+	ShortResponseQuestion
+])
+export type ExamQuestion = typeof ExamQuestion.Type
+
+export const PracticeDifficulty = Schema.Literals([
+	"basic",
+	"intermediate",
+	"advanced"
+])
+export type PracticeDifficulty = typeof PracticeDifficulty.Type
+
+export const PracticeCheckpointStep = Schema.Struct({
+	stepId: Schema.String,
+	promptMarkdown: Schema.String,
+	options: Schema.Tuple([
+		Schema.String,
+		Schema.String,
+		Schema.String,
+		Schema.String
+	]),
+	correctOptionIndex: Schema.Literals([0, 1, 2, 3]),
+	explanationMarkdown: Schema.String
+})
+export type PracticeCheckpointStep = typeof PracticeCheckpointStep.Type
+
+export const PracticeSolutionMethod = Schema.Struct({
+	methodId: Schema.String,
+	label: Schema.String,
+	whenToUse: Schema.String,
+	comparisonNote: Schema.String,
+	steps: Schema.Array(ForwardStep)
+})
+export type PracticeSolutionMethod = typeof PracticeSolutionMethod.Type
+
+export const PracticeExercise = Schema.Struct({
+	exerciseId: Schema.String,
+	difficulty: PracticeDifficulty,
+	title: Schema.String,
+	question: ExamQuestion,
+	checkpointSteps: Schema.optional(Schema.Array(PracticeCheckpointStep)),
+	solutionMethods: Schema.Array(PracticeSolutionMethod)
+})
+export type PracticeExercise = typeof PracticeExercise.Type
+
 export const ProblemType = Schema.Struct({
 	typeId: Schema.String,
 	title: Schema.String,
 	recognitionSignals: Schema.String,
 	problemStatementMarkdown: Schema.String,
-	methods: Schema.Array(SolutionMethod)
+	methods: Schema.Array(SolutionMethod),
+	practiceExercises: Schema.optional(Schema.Array(PracticeExercise))
 })
 export type ProblemType = typeof ProblemType.Type
 
@@ -166,6 +277,7 @@ export const ConceptPack = Schema.Struct({
 	subject: Subject,
 	topicSlug: Schema.String,
 	title: Schema.String,
+	eli5Block: Schema.optional(Eli5Block),
 	realWorldHook: RealWorldHook,
 	analogyBlock: AnalogyBlock,
 	backwardTree: BackwardTree,
