@@ -267,16 +267,10 @@ export function savePublishedExamToStorage(
 		}
 	}
 
-	if (typeof fetch !== "undefined") {
-		void fetch("/rpc", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({
-				_tag: "UpsertMockExam",
-				exam
-			})
-		}).catch(() => undefined)
-	}
+	dispatchAhademyRpc("UpsertMockExam", {
+		actorUserId: "user-admin-1",
+		exam
+	})
 
 	return entry
 }
@@ -306,25 +300,86 @@ export function deletePublishedExamFromCatalog(
 	return updated
 }
 
-export function dispatchAhademyRpc(
-	tag:
-		| "UpsertConceptPack"
-		| "UpdateCommunityPost"
-		| "BanUserAccount"
-		| "UnbanUserAccount"
-		| "CreateThread",
-	payload: Record<string, unknown>
-): void {
-	if (typeof fetch !== "undefined") {
-		void fetch("/rpc", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({
-				_tag: tag,
-				...payload
-			})
-		}).catch(() => undefined)
+export type AhademyRpcTag =
+	| "ListConcepts"
+	| "ListConceptPacks"
+	| "GetConceptPack"
+	| "SearchConcepts"
+	| "UpsertConceptPack"
+	| "DeleteConceptPack"
+	| "UpsertMockExam"
+	| "UpdateCommunityPost"
+	| "BanUserAccount"
+	| "UnbanUserAccount"
+	| "CreateThread"
+	| "ListThreads"
+
+export interface AhademyRpcCallOptions {
+	readonly endpoint?: string | undefined
+	readonly fetchImpl?: typeof fetch | undefined
+}
+
+let rpcRequestCounter = 0
+
+export async function callAhademyRpc<R = unknown>(
+	tag: AhademyRpcTag,
+	payload: Record<string, unknown>,
+	options?: AhademyRpcCallOptions | undefined
+): Promise<R | null> {
+	const fetchFn =
+		options?.fetchImpl ?? (typeof fetch !== "undefined" ? fetch : undefined)
+	if (fetchFn === undefined) {
+		return null
 	}
+	const endpoint = options?.endpoint ?? "/rpc"
+	const requestId = String(++rpcRequestCounter)
+	const body = `${JSON.stringify({
+		_tag: "Request",
+		id: requestId,
+		tag,
+		payload,
+		headers: []
+	})}\n`
+	try {
+		const response = await fetchFn(endpoint, {
+			method: "POST",
+			headers: {
+				"content-type": "application/ndjson"
+			},
+			body
+		})
+		if (!response.ok) {
+			return null
+		}
+		const text = await response.text()
+		for (const rawLine of text.split("\n")) {
+			const trimmed = rawLine.trim()
+			if (trimmed.length === 0) {
+				continue
+			}
+			const parsed = JSON.parse(trimmed) as {
+				readonly _tag?: string
+				readonly exit?: {
+					readonly _tag?: string
+					readonly value?: R
+				}
+			}
+			if (parsed._tag === "Exit" && parsed.exit?._tag === "Success") {
+				return (parsed.exit.value ?? null) as R | null
+			}
+		}
+		return null
+	} catch {
+		return null
+	}
+}
+
+export function dispatchAhademyRpc(
+	tag: AhademyRpcTag,
+	payload: Record<string, unknown>,
+	options?: AhademyRpcCallOptions | undefined
+): void {
+	void callAhademyRpc(tag, payload, options)
 }
 
 export const publishedExamAtom = Atom.make<
@@ -418,9 +473,39 @@ export function useConceptCatalogResult(): AsyncResult.AsyncResult<
 	return useAtomValue(conceptCatalogAtom)
 }
 
+const decodeConceptPackArray = Schema.decodeUnknownOption(
+	Schema.Array(ConceptPack)
+)
+
+export async function hydrateConceptCatalogFromRpc(
+	registry: AtomRegistry.AtomRegistry,
+	options?: AhademyRpcCallOptions | undefined
+): Promise<ReadonlyArray<ConceptPack>> {
+	const remoteRaw = await callAhademyRpc<ReadonlyArray<unknown>>(
+		"ListConceptPacks",
+		{},
+		options
+	)
+	if (remoteRaw !== null) {
+		const decoded = decodeConceptPackArray(remoteRaw)
+		if (decoded._tag === "Some" && decoded.value.length > 0) {
+			const merged = mergeConceptCatalogWithSeeds(
+				loadStoredCustomConceptPacks(),
+				decoded.value
+			)
+			registry.set(conceptCatalogAtom, AsyncResult.success(merged))
+			return merged
+		}
+	}
+	return AsyncResult.getOrElse(registry.get(conceptCatalogAtom), () =>
+		loadConceptCatalogFromStorage()
+	)
+}
+
 export function upsertConceptPackInAtoms(
 	registry: AtomRegistry.AtomRegistry,
-	pack: ConceptPack
+	pack: ConceptPack,
+	options?: AhademyRpcCallOptions | undefined
 ): void {
 	const currentStored = loadStoredCustomConceptPacks()
 	const nextStored = [
@@ -443,15 +528,20 @@ export function upsertConceptPackInAtoms(
 		: [...currentCatalog, pack]
 
 	registry.set(conceptCatalogAtom, AsyncResult.success(nextCatalog))
-	dispatchAhademyRpc("UpsertConceptPack", {
-		actorUserId: "user-admin-1",
-		pack
-	})
+	dispatchAhademyRpc(
+		"UpsertConceptPack",
+		{
+			actorUserId: "user-admin-1",
+			pack
+		},
+		options
+	)
 }
 
 export function deleteConceptPackFromAtoms(
 	registry: AtomRegistry.AtomRegistry,
-	conceptId: string
+	conceptId: string,
+	options?: AhademyRpcCallOptions | undefined
 ): void {
 	const currentStored = loadStoredCustomConceptPacks()
 	const nextStored = currentStored.filter(
@@ -474,6 +564,14 @@ export function deleteConceptPackFromAtoms(
 			: currentCatalog.filter((item) => item.conceptId !== conceptId)
 
 	registry.set(conceptCatalogAtom, AsyncResult.success(nextCatalog))
+	dispatchAhademyRpc(
+		"DeleteConceptPack",
+		{
+			actorUserId: "user-admin-1",
+			conceptId
+		},
+		options
+	)
 }
 
 export function useStudentProgressResult(): AsyncResult.AsyncResult<StudentProgressViewData> {
@@ -538,23 +636,26 @@ export function createCommunityThreadInAtoms(
 		currentResult,
 		() => EMPTY_COMMUNITY_VIEW_DATA
 	)
+	const createdAtEpochMs = Date.now()
 	const newThread: ThreadWithReplies = {
 		thread: {
-			threadId: ThreadId.makeUnsafe(`thread-${Date.now()}`),
+			threadId: ThreadId.makeUnsafe(`thread-${createdAtEpochMs}`),
 			authorId: UserId.makeUnsafe("guest-student"),
 			category: input.category,
 			title: input.title,
 			bodyMarkdown: input.bodyMarkdown,
 			replyCount: 0,
 			isHidden: true,
-			createdAtEpochMs: Date.now()
+			createdAtEpochMs
 		},
 		replies: []
 	}
 	dispatchAhademyRpc("CreateThread", {
+		authorId: "guest-student",
 		category: input.category,
 		title: input.title,
-		bodyMarkdown: input.bodyMarkdown
+		bodyMarkdown: input.bodyMarkdown,
+		createdAtEpochMs
 	})
 	registry.set(
 		communityStateAtom,
@@ -570,15 +671,20 @@ export function toggleCommunityThreadHiddenInAtoms(
 	threadId: ThreadId,
 	nextHidden: boolean
 ): void {
-	dispatchAhademyRpc("UpdateCommunityPost", {
-		targetType: "thread",
-		targetId: threadId,
-		isHidden: nextHidden
-	})
 	const current = AsyncResult.getOrElse(
 		registry.get(communityStateAtom),
 		() => EMPTY_COMMUNITY_VIEW_DATA
 	)
+	const existingThread = current.threads.find(
+		(item) => item.thread.threadId === threadId
+	)?.thread
+	dispatchAhademyRpc("UpdateCommunityPost", {
+		actorUserId: "user-admin-1",
+		threadId,
+		title: existingThread?.title ?? "Chủ đề thảo luận",
+		bodyMarkdown: existingThread?.bodyMarkdown ?? "Nội dung thảo luận.",
+		isHidden: nextHidden
+	})
 	registry.set(
 		communityStateAtom,
 		AsyncResult.success({
@@ -601,7 +707,8 @@ export function banUserAccountInAtoms(
 	}
 ): void {
 	dispatchAhademyRpc("BanUserAccount", {
-		userId: input.userId,
+		actorUserId: "user-admin-1",
+		targetUserId: input.userId,
 		banReason: input.banReason,
 		hideUserContributions: input.hideUserContributions
 	})
@@ -655,7 +762,10 @@ export function unbanUserAccountInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	userId: string
 ): void {
-	dispatchAhademyRpc("UnbanUserAccount", { userId })
+	dispatchAhademyRpc("UnbanUserAccount", {
+		actorUserId: "user-admin-1",
+		targetUserId: userId
+	})
 	const current = AsyncResult.getOrElse(
 		registry.get(communityStateAtom),
 		() => EMPTY_COMMUNITY_VIEW_DATA

@@ -4,9 +4,11 @@ import { describe, expect, it } from "@effect/vitest"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { renderToString } from "react-dom/server"
 import {
+	callAhademyRpc,
 	ConceptReader,
 	conceptCatalogAtom,
 	deleteConceptPackFromAtoms,
+	hydrateConceptCatalogFromRpc,
 	upsertConceptPackInAtoms
 } from "../src/index"
 
@@ -113,5 +115,77 @@ describe("ConceptReader SSR and multi-method problem-solving rendering", () => {
 		expect(
 			afterDelete.some((p) => p.conceptId === "chem-12-ester-lipit")
 		).toBe(false)
+	})
+
+	it("hydrates conceptCatalogAtom and dispatches UpsertConceptPack / DeleteConceptPack over NDJSON /rpc protocol", async () => {
+		const registry = AtomRegistry.make()
+		const basePack = HIGH_SCHOOL_SEED_PACKS[0]!
+		const remoteCustomPack = {
+			...basePack,
+			conceptId: ConceptId.makeUnsafe("chem-12-polime"),
+			topicSlug: "polime",
+			title: "Polime và Vật liệu Polime"
+		}
+		const recordedRequests: Array<{
+			readonly tag: string
+			readonly contentType: string | null
+		}> = []
+
+		const mockFetch: typeof fetch = async (_input, init) => {
+			const headers = new Headers(init?.headers)
+			const bodyText = String(init?.body ?? "").trim()
+			const parsedReq = JSON.parse(bodyText) as {
+				readonly id: string
+				readonly tag: string
+			}
+			recordedRequests.push({
+				tag: parsedReq.tag,
+				contentType: headers.get("content-type")
+			})
+
+			const value =
+				parsedReq.tag === "ListConceptPacks"
+					? [...HIGH_SCHOOL_SEED_PACKS, remoteCustomPack]
+					: { conceptId: remoteCustomPack.conceptId, deleted: true }
+
+			const ndjsonExit = `${JSON.stringify({
+				_tag: "Exit",
+				requestId: parsedReq.id,
+				exit: {
+					_tag: "Success",
+					value
+				}
+			})}\n`
+			return new Response(ndjsonExit, {
+				status: 200,
+				headers: { "content-type": "application/ndjson" }
+			})
+		}
+
+		const hydrated = await hydrateConceptCatalogFromRpc(registry, {
+			endpoint: "http://localhost:3000/rpc",
+			fetchImpl: mockFetch
+		})
+		expect(hydrated.some((p) => p.conceptId === "chem-12-polime")).toBe(true)
+
+		const deleteResult = await callAhademyRpc<{
+			readonly conceptId: string
+			readonly deleted: boolean
+		}>(
+			"DeleteConceptPack",
+			{
+				actorUserId: "user-admin-1",
+				conceptId: "chem-12-polime"
+			},
+			{
+				endpoint: "http://localhost:3000/rpc",
+				fetchImpl: mockFetch
+			}
+		)
+		expect(deleteResult?.deleted).toBe(true)
+		expect(recordedRequests).toEqual([
+			{ tag: "ListConceptPacks", contentType: "application/ndjson" },
+			{ tag: "DeleteConceptPack", contentType: "application/ndjson" }
+		])
 	})
 })

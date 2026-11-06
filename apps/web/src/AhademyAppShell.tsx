@@ -84,6 +84,7 @@ import {
 	draftAdminExamAtom,
 	EMPTY_COMMUNITY_VIEW_DATA,
 	EMPTY_PROGRESS_VIEW_DATA,
+	hydrateConceptCatalogFromRpc,
 	isAsyncResultLoading,
 	loadStoredCustomConceptPacks,
 	mergeConceptCatalogWithSeeds,
@@ -1428,6 +1429,13 @@ function AhademyAppShellBody({
 		}
 		return undefined
 	}, [theme])
+
+	useEffect(() => {
+		if (typeof window === "undefined") {
+			return
+		}
+		void hydrateConceptCatalogFromRpc(registry)
+	}, [registry])
 
 	const viCatalogPacks = AsyncResult.getOrElse(
 		conceptCatalogResult,
