@@ -18,6 +18,15 @@ export const ListConceptsRpc = Rpc.make("ListConcepts", {
 	success: Schema.Array(ConceptSummary)
 })
 
+export const ListConceptPacksRpc = Rpc.make("ListConceptPacks", {
+	payload: {
+		stage: Schema.UndefinedOr(EducationStage),
+		gradeOrTrack: Schema.UndefinedOr(Schema.String),
+		subject: Schema.UndefinedOr(Subject)
+	},
+	success: Schema.Array(ConceptPack)
+})
+
 export const GetConceptPackRpc = Rpc.make("GetConceptPack", {
 	payload: {
 		conceptId: ConceptId
@@ -35,6 +44,7 @@ export const SearchConceptsRpc = Rpc.make("SearchConcepts", {
 
 export const CurriculumRpcs = RpcGroup.make(
 	ListConceptsRpc,
+	ListConceptPacksRpc,
 	GetConceptPackRpc,
 	SearchConceptsRpc
 )

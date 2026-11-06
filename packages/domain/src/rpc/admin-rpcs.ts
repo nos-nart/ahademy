@@ -16,7 +16,7 @@ import {
 	InvalidStemBlockError,
 	UserBannedError
 } from "../errors"
-import { ExamId, ThreadId, UserId } from "../ids"
+import { ConceptId, ExamId, ThreadId, UserId } from "../ids"
 
 export {
 	ExamQuestion,
@@ -68,6 +68,12 @@ export const BanUserResult = Schema.Struct({
 })
 export type BanUserResult = typeof BanUserResult.Type
 
+export const DeleteConceptPackResult = Schema.Struct({
+	conceptId: ConceptId,
+	deleted: Schema.Boolean
+})
+export type DeleteConceptPackResult = typeof DeleteConceptPackResult.Type
+
 export const AdminAuthError = Schema.Union([
 	ForbiddenAdminError,
 	UserBannedError
@@ -85,6 +91,15 @@ export const UpsertConceptPackRpc = Rpc.make("UpsertConceptPack", {
 		InvalidBackwardGraphError,
 		InvalidStemBlockError
 	])
+})
+
+export const DeleteConceptPackRpc = Rpc.make("DeleteConceptPack", {
+	payload: {
+		actorUserId: UserId,
+		conceptId: ConceptId
+	},
+	success: DeleteConceptPackResult,
+	error: AdminAuthError
 })
 
 export const UpsertMockExamRpc = Rpc.make("UpsertMockExam", {
@@ -138,6 +153,7 @@ export const UnbanUserAccountRpc = Rpc.make("UnbanUserAccount", {
 
 export const AdminRpcs = RpcGroup.make(
 	UpsertConceptPackRpc,
+	DeleteConceptPackRpc,
 	UpsertMockExamRpc,
 	UpdateCommunityPostRpc,
 	BanUserAccountRpc,

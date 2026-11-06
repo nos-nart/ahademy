@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { ConceptId, ExamId } from "@ahademy/domain"
 import { getTableName } from "drizzle-orm"
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 import {
 	accounts,
 	ahademySchema,
@@ -13,6 +13,7 @@ import {
 	examAttempts,
 	examsIndex,
 	helpfulVotes,
+	makeInMemoryCurriculumIndexRepository,
 	r2KeyForAsset,
 	r2KeyForConceptPack,
 	r2KeyForExamPack,
@@ -73,4 +74,32 @@ describe("@ahademy/database schema and R2 key builders", () => {
 			"assets/9f86d081884c.svg"
 		)
 	})
+
+	it.effect("upserts, filters, and deletes concept and exam index rows via CurriculumIndexRepository", () =>
+		Effect.gen(function*() {
+			const repo = makeInMemoryCurriculumIndexRepository()
+			const conceptId = ConceptId.makeUnsafe("chem-11-chemical-equilibrium")
+			yield* repo.upsertConceptIndexRow({
+				conceptId,
+				stage: "high_school",
+				gradeOrTrack: "grade_11",
+				subject: "chemistry",
+				topicSlug: "can-bang-hoa-hoc",
+				title: "Cân bằng hóa học và Nguyên lý chuyển dịch Le Chatelier",
+				r2Key: r2KeyForConceptPack(conceptId, 1),
+				version: 1
+			})
+
+			const chemRows = yield* repo.listConceptIndexRows({
+				subject: "chemistry"
+			})
+			expect(chemRows.length).toBe(1)
+			expect(chemRows[0]?.conceptId).toBe(conceptId)
+
+			const deleted = yield* repo.deleteConceptIndexRow(conceptId)
+			expect(deleted).toBe(true)
+			const afterDelete = yield* repo.listConceptIndexRows()
+			expect(afterDelete.length).toBe(0)
+		})
+	)
 })
