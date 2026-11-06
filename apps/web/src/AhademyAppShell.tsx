@@ -87,6 +87,7 @@ import {
 	hydrateConceptCatalogFromRpc,
 	isAsyncResultLoading,
 	loadStoredCustomConceptPacks,
+	markMistakeRepairedInAtoms,
 	mergeConceptCatalogWithSeeds,
 	type ModerationUserAccountEntry,
 	publishExamToAtoms,
@@ -1957,7 +1958,15 @@ function AhademyAppShellBody({
 							summary={studentProgress.summary}
 							mastery={studentProgress.mastery}
 							leaderboard={studentProgress.leaderboard}
+							mistakeQueue={studentProgress.mistakeQueue}
 							isLoading={isAsyncResultLoading(studentProgressResult)}
+							onOpenConceptRepair={(conceptId) => {
+								setSelectedConceptId(conceptId)
+								selectTab("learn")
+							}}
+							onMarkMistakeRepaired={(mistakeId) => {
+								markMistakeRepairedInAtoms(registry, mistakeId)
+							}}
 						/>
 					)}
 

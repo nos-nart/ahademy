@@ -18,6 +18,7 @@ import {
 	m,
 	publishedExamAtom,
 	publishExamToAtoms,
+	recordLearningAttemptInAtoms,
 	SHELL_CONTAINER_CLASS,
 	studentProgressAtom,
 	upsertConceptPackInAtoms
@@ -460,5 +461,43 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 				/>
 			)
 		).toContain('data-slot="admin-lessons-loading-skeleton"')
+	})
+
+	it("surfaces the unified Mistake Repair Brief across /learn and /progress when a student misses a step", () => {
+		const registry = AtomRegistry.make()
+		recordLearningAttemptInAtoms(registry, {
+			conceptId: ConceptId.makeUnsafe("chem-11-chemical-equilibrium"),
+			conceptTitle: "Cân bằng hóa học và Nguyên lý chuyển dịch Le Chatelier",
+			subject: "chemistry",
+			problemTypeId: "chem-eq-type-1",
+			problemTypeTitle: "Dạng 1: Xác định chiều chuyển dịch cân bằng",
+			exerciseId: "chem-eq-ex-basic",
+			source: "practice_exercise",
+			isCorrect: false,
+			promptSummary: "Bài 1 (Cơ bản): Nhận diện trạng thái cân bằng động",
+			repairHintMarkdown:
+				"Lưu ý: Chất rắn nguyên chất không làm chuyển dịch cân bằng và không có mặt trong biểu thức K_c."
+		})
+
+		const learnHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="learn"
+				initialSelectedSubject="chemistry"
+				initialSelectedConceptId="chem-11-chemical-equilibrium"
+				atomRegistry={registry}
+			/>
+		)
+		expect(learnHtml).toContain('data-slot="topic-mistake-repair-banner"')
+		expect(learnHtml).toContain(
+			"Lưu ý: Chất rắn nguyên chất không làm chuyển dịch cân bằng"
+		)
+
+		const progressHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="progress" atomRegistry={registry} />
+		)
+		expect(progressHtml).toContain('data-slot="mistake-repair-brief-card"')
+		expect(progressHtml).toContain('data-slot="mistake-repair-item"')
+		expect(progressHtml).toContain('data-slot="open-mistake-repair-lesson-btn"')
+		expect(progressHtml).toContain('data-slot="mark-mistake-repaired-btn"')
 	})
 })

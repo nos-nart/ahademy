@@ -1,5 +1,6 @@
 import {
 	type ConceptPack,
+	deriveMethodRecognitionAndTrapCheck,
 	type ExamQuestionAnswer,
 	matchExamQuestion,
 	MultipleChoiceAnswer,
@@ -7,6 +8,7 @@ import {
 	type PracticeExercise,
 	type ProblemType,
 	type QuestionAiCoachingRequest,
+	resolveExerciseCounterfactualTwist,
 	ShortResponseAnswer,
 	type SolutionMethod,
 	SUBJECT_METHODOLOGY_LABELS,
@@ -28,9 +30,17 @@ import {
 	StemMarkdownRenderer,
 	Textarea
 } from "@ahademy/ui"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { useI18n } from "./i18n"
+import {
+	EMPTY_PROGRESS_VIEW_DATA,
+	markMistakeRepairedInAtoms,
+	recordLearningAttemptInAtoms,
+	useAhademyAtomRegistry,
+	useStudentProgressResult
+} from "./state/ahademy-atoms"
 
 export interface LessonMethodContributionInput {
 	readonly conceptId: string
@@ -83,17 +93,38 @@ function ConceptReaderBody({
 	onAskAiAboutExercise
 }: ConceptReaderProps) {
 	const { locale, t } = useI18n()
+	const registry = useAhademyAtomRegistry()
+	const studentProgressResult = useStudentProgressResult()
+	const studentProgress = AsyncResult.getOrElse(
+		studentProgressResult,
+		() => EMPTY_PROGRESS_VIEW_DATA
+	)
+	const pendingTopicMistakes = (studentProgress.mistakeQueue ?? []).filter(
+		(m) => m.conceptId === pack.conceptId && m.status === "needs_repair"
+	)
+
 	const [prevResetKey, setPrevResetKey] = useState(resetKey)
 	const [selectedTypeIndex, setSelectedTypeIndex] = useState(0)
 	const [selectedMethodIndex, setSelectedMethodIndex] = useState(0)
 	const [selectedDifficultyFilter, setSelectedDifficultyFilter] = useState<
 		"all" | PracticeDifficulty
 	>("all")
+	const [selectedMethodRecognitionId, setSelectedMethodRecognitionId] =
+		useState<string | null>(null)
+	const [selectedTrapRuleId, setSelectedTrapRuleId] = useState<string | null>(
+		null
+	)
+	const [whatIfTwistSelections, setWhatIfTwistSelections] = useState<
+		Record<string, 0 | 1 | 2>
+	>({})
 	if (prevResetKey !== resetKey) {
 		setPrevResetKey(resetKey)
 		setSelectedTypeIndex(0)
 		setSelectedMethodIndex(0)
 		setSelectedDifficultyFilter("all")
+		setSelectedMethodRecognitionId(null)
+		setSelectedTrapRuleId(null)
+		setWhatIfTwistSelections({})
 	}
 	const [openCheckpointExerciseIds, setOpenCheckpointExerciseIds] = useState<
 		Record<string, boolean>
@@ -148,6 +179,11 @@ function ConceptReaderBody({
 	const activeForwardExecution =
 		activeMethod?.forwardExecution ?? pack.forwardExecution
 	const activeResetKey = `${pack.conceptId}:${pack.version}:${activeProblemType?.typeId ?? "default"}:${activeMethod?.methodId ?? "default"}`
+	const intuitionCheck = deriveMethodRecognitionAndTrapCheck(
+		pack,
+		activeProblemType,
+		selectedMethodIndex
+	)
 
 	const methodologyLabel =
 		locale === "en"
@@ -180,6 +216,22 @@ function ConceptReaderBody({
 				maxPoints: detail.maxPoints
 			}
 		}))
+		recordLearningAttemptInAtoms(registry, {
+			conceptId: pack.conceptId,
+			conceptTitle: pack.title,
+			subject: pack.subject,
+			...(activeProblemType !== undefined
+				? {
+						problemTypeId: activeProblemType.typeId,
+						problemTypeTitle: activeProblemType.title
+					}
+				: {}),
+			exerciseId: exercise.exerciseId,
+			source: "practice_exercise",
+			isCorrect: detail.isFullyCorrect,
+			promptSummary: exercise.title,
+			repairHintMarkdown: exercise.question.explanationMarkdown
+		})
 		if (detail.isFullyCorrect) {
 			setRevealedMethodExerciseIds((prev) => ({
 				...prev,
@@ -359,6 +411,64 @@ function ConceptReaderBody({
 					Đã gửi đóng góp &ldquo;{submittedContributionLabel}&rdquo; vào hàng
 					đợi kiểm duyệt của Quản trị viên.
 				</div>
+			) : null}
+
+			{pendingTopicMistakes.length > 0 ? (
+				<Card
+					size="sm"
+					data-slot="topic-mistake-repair-banner"
+					className="border-2 border-primary/50 bg-primary/10"
+				>
+					<CardHeader className="space-y-1">
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<div className="flex flex-wrap items-center gap-2">
+								<Badge variant="default">
+									{locale === "en"
+										? `Mistake Repair Queue (${pendingTopicMistakes.length})`
+										: `Hàng đợi Sửa lỗi Chuyên đề (${pendingTopicMistakes.length})`}
+								</Badge>
+								<CardTitle className="text-sm">
+									{locale === "en"
+										? "Fix your weak steps before moving on"
+										: "Ôn lại các bước em từng nhầm ở chuyên đề này"}
+								</CardTitle>
+							</div>
+						</div>
+					</CardHeader>
+					<CardContent className="space-y-2 text-xs">
+						{pendingTopicMistakes.map((mistake) => (
+							<div
+								key={mistake.mistakeId}
+								data-slot="topic-mistake-repair-row"
+								className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-card p-2.5"
+							>
+								<div className="space-y-1">
+									<p className="font-bold text-foreground">
+										{mistake.promptSummary}
+									</p>
+									<div className="text-muted-foreground">
+										<StemMarkdownRenderer
+											markdown={mistake.repairHintMarkdown}
+										/>
+									</div>
+								</div>
+								<Button
+									type="button"
+									size="xs"
+									variant="secondary"
+									data-slot="mark-topic-mistake-repaired-btn"
+									onClick={() =>
+										markMistakeRepairedInAtoms(registry, mistake.mistakeId)
+									}
+								>
+									{locale === "en"
+										? "Got it • Mark Repaired"
+										: "Đã hiểu • Đánh dấu đã sửa lỗi"}
+								</Button>
+							</div>
+						))}
+					</CardContent>
+				</Card>
 			) : null}
 
 			<div
@@ -569,6 +679,156 @@ function ConceptReaderBody({
 											</span>
 										</div>
 									</div>
+								</div>
+							) : null}
+
+							{intuitionCheck.methodRecognition !== undefined ||
+							intuitionCheck.misconceptionTrap !== undefined ? (
+								<div
+									data-slot="active-intuition-check-card"
+									className="space-y-3 rounded-md border-2 border-border bg-muted/20 p-3.5 text-xs"
+								>
+									<div className="flex flex-wrap items-center justify-between gap-2">
+										<span className="font-bold uppercase tracking-wide text-foreground">
+											{locale === "en"
+												? "Active Intuition Check: Method Signal & Common Trap"
+												: "Kiểm tra nhanh Bản chất: Nhận diện Phương pháp & Tránh Bẫy Sai Lầm"}
+										</span>
+										<Badge variant="secondary">
+											{locale === "en" ? "30s Micro-Drill" : "Phản xạ 30 giây"}
+										</Badge>
+									</div>
+
+									{intuitionCheck.methodRecognition !== undefined ? (
+										<div
+											data-slot="method-recognition-drill"
+											className="space-y-2 rounded border border-border bg-card p-3"
+										>
+											<p className="font-semibold text-foreground">
+												{locale === "en"
+													? `1. Method Signal Match — Which approach fits best when: "${intuitionCheck.methodRecognition.scenarioSignal}"?`
+													: `1. Nhận diện nhanh hướng giải — Khi đề bài có dấu hiệu: "${intuitionCheck.methodRecognition.scenarioSignal}", em nên ưu tiên cách nào?`}
+											</p>
+											<div className="flex flex-wrap gap-2">
+												{intuitionCheck.methodRecognition.options.map((opt) => (
+													<Button
+														key={opt.methodId}
+														type="button"
+														size="xs"
+														variant={
+															selectedMethodRecognitionId === opt.methodId
+																? "default"
+																: "secondary"
+														}
+														data-slot="method-recognition-option-btn"
+														onClick={() =>
+															setSelectedMethodRecognitionId(opt.methodId)
+														}
+													>
+														{opt.label}
+													</Button>
+												))}
+											</div>
+											{selectedMethodRecognitionId !== null ? (
+												<p
+													role="status"
+													data-slot="method-recognition-feedback"
+													className="font-medium text-muted-foreground"
+												>
+													{selectedMethodRecognitionId ===
+													intuitionCheck.methodRecognition.correctMethodId
+														? locale === "en"
+															? "✓ Spot on! Matching the problem signal first saves calculation time."
+															: "✓ Chính xác! Nhận diện đúng dấu hiệu bài toán giúp em chọn ngay hướng giải tối ưu."
+														: locale === "en"
+															? "Not the fastest match — re-check the 'When to use' signal above."
+															: "Chưa phải hướng tối ưu nhất cho dấu hiệu này — hãy đối chiếu lại mục 'Khi nào nên dùng' phía trên."}
+												</p>
+											) : null}
+										</div>
+									) : null}
+
+									{intuitionCheck.misconceptionTrap !== undefined ? (
+										<div
+											data-slot="misconception-trap-drill"
+											className="space-y-2 rounded border border-border bg-card p-3"
+										>
+											<p className="font-semibold text-foreground">
+												{locale === "en"
+													? `2. Common Misconception Trap — For "${intuitionCheck.misconceptionTrap.promptQuestion}", which formula is valid?`
+													: `2. Cảnh giác Bẫy sai lầm thường gặp — Để "${intuitionCheck.misconceptionTrap.promptQuestion}", biểu thức nào dưới đây ĐÚNG bản chất?`}
+											</p>
+											<div className="grid gap-2 sm:grid-cols-2">
+												{[
+													intuitionCheck.misconceptionTrap.correctRule,
+													intuitionCheck.misconceptionTrap.trapRule
+												].map((rule) => (
+													<Button
+														key={rule.nodeId}
+														type="button"
+														size="xs"
+														variant={
+															selectedTrapRuleId === rule.nodeId
+																? "default"
+																: "secondary"
+														}
+														data-slot="misconception-trap-option-btn"
+														onClick={() => {
+															setSelectedTrapRuleId(rule.nodeId)
+															const trap = intuitionCheck.misconceptionTrap
+															if (trap === undefined) {
+																return
+															}
+															const isCorrectRule =
+																rule.nodeId === trap.correctRule.nodeId
+															recordLearningAttemptInAtoms(registry, {
+																conceptId: pack.conceptId,
+																conceptTitle: pack.title,
+																subject: pack.subject,
+																...(activeProblemType !== undefined
+																	? {
+																			problemTypeId: activeProblemType.typeId,
+																			problemTypeTitle: activeProblemType.title
+																		}
+																	: {}),
+																failedNodeId: trap.trapRule.nodeId,
+																source: "misconception_trap",
+																isCorrect: isCorrectRule,
+																promptSummary: `Bẫy công thức: ${trap.promptQuestion}`,
+																repairHintMarkdown: trap.trapRule.distractorHint
+															})
+														}}
+													>
+														<StemMarkdownRenderer
+															markdown={`$${rule.formulaLatex}$ — ${rule.explanation}`}
+														/>
+													</Button>
+												))}
+											</div>
+											{selectedTrapRuleId !== null ? (
+												<div
+													role="status"
+													data-slot="misconception-trap-feedback"
+													className="rounded border border-border bg-muted/20 p-2 text-muted-foreground"
+												>
+													{selectedTrapRuleId ===
+													intuitionCheck.misconceptionTrap.correctRule.nodeId ? (
+														<span className="font-semibold text-foreground">
+															{locale === "en"
+																? `✓ Correct principle! You avoided the trap: ${intuitionCheck.misconceptionTrap.trapRule.distractorHint}`
+																: `✓ Chuẩn xác! Em đã tránh được bẫy: ${intuitionCheck.misconceptionTrap.trapRule.distractorHint}`}
+														</span>
+													) : (
+														<span className="font-semibold text-foreground">
+															{locale === "en"
+																? `⚠️ Trap Alert: ${intuitionCheck.misconceptionTrap.trapRule.distractorHint}`
+																: `⚠️ Sập bẫy thường gặp: ${intuitionCheck.misconceptionTrap.trapRule.distractorHint}`}
+														</span>
+													)}
+												</div>
+											) : null}
+										</div>
+									) : null}
 								</div>
 							) : null}
 						</CardContent>
@@ -1089,6 +1349,76 @@ function ConceptReaderBody({
 													/>
 												</div>
 											</div>
+										) : null}
+
+										{checkResult?.isCorrect === true || isSolutionsRevealed ? (
+											(() => {
+												const twist = resolveExerciseCounterfactualTwist(
+													exercise,
+													activeProblemType,
+													locale
+												)
+												const chosenTwistIdx =
+													whatIfTwistSelections[exercise.exerciseId]
+												return (
+													<div
+														data-slot="practice-what-if-twist-card"
+														className="space-y-2 rounded border-2 border-border bg-muted/20 p-3 text-xs"
+													>
+														<div className="text-foreground">
+															<StemMarkdownRenderer
+																markdown={twist.promptMarkdown}
+															/>
+														</div>
+														<div className="flex flex-wrap gap-1.5">
+															{twist.options.map((optText, tIdx) => {
+																const typedIdx = tIdx as 0 | 1 | 2
+																return (
+																	<Button
+																		key={`${exercise.exerciseId}-twist-${typedIdx}`}
+																		type="button"
+																		size="xs"
+																		variant={
+																			chosenTwistIdx === typedIdx
+																				? "default"
+																				: "secondary"
+																		}
+																		data-slot="what-if-twist-option-btn"
+																		onClick={() =>
+																			setWhatIfTwistSelections((prev) => ({
+																				...prev,
+																				[exercise.exerciseId]: typedIdx
+																			}))
+																		}
+																	>
+																		<StemMarkdownRenderer markdown={optText} />
+																	</Button>
+																)
+															})}
+														</div>
+														{chosenTwistIdx !== undefined ? (
+															<div
+																role="status"
+																data-slot="what-if-twist-feedback"
+																className="rounded border border-border bg-background p-2 text-muted-foreground"
+															>
+																<p className="font-bold text-foreground">
+																	{chosenTwistIdx === twist.correctOptionIndex
+																		? locale === "en"
+																			? "✓ Deep understanding verified!"
+																			: "✓ Tuyệt vời! Em đã nắm vững bản chất khi đổi giả thiết."
+																		: locale === "en"
+																			? "Review how the changed condition affects the method choice:"
+																			: "Hãy xem kỹ vì sao đổi giả thiết lại làm thay đổi hướng xử lý:"}
+																</p>
+																<StemMarkdownRenderer
+																	markdown={twist.explanationMarkdown}
+																/>
+															</div>
+														) : null}
+													</div>
+												)
+											})()
 										) : null}
 
 										{isSolutionsRevealed && activeSolMethod !== undefined ? (

@@ -14,4 +14,5 @@ export * from "./exam-scoring"
 export * from "./docx-exam-parser"
 export * from "./pdf-exam-parser"
 export * from "./ai/byok-tutor"
+export * from "./learning-loop"
 

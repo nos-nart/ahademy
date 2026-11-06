@@ -7,8 +7,14 @@ import {
 	type ExamQuestionAnswer,
 	ExamQuestionAnswerProposal,
 	type LeaderboardEntry,
+	type LearningAttemptEvent,
 	MockExam,
+	markMistakeRepaired,
 	type QuestionId,
+	recordConceptAttemptOutcome,
+	recordMockExamAttemptOutcome,
+	StudentLearningLoopState,
+	type StudentMistakeItem,
 	type StudentProgressSummary,
 	type ThreadCategory,
 	ThreadId,
@@ -25,6 +31,7 @@ export const PUBLISHED_EXAM_STORAGE_KEY = "ahademy:published-exam:v1"
 export const PUBLISHED_EXAM_CATALOG_STORAGE_KEY =
 	"ahademy:published-exam-catalog:v1"
 export const PUBLISHED_CONCEPTS_STORAGE_KEY = "ahademy:published-concepts:v1"
+export const STUDENT_PROGRESS_STORAGE_KEY = "ahademy:student-progress:v1"
 
 export interface StoredExamCatalogEntry {
 	readonly exam: MockExam
@@ -46,6 +53,7 @@ export interface StudentProgressViewData {
 	readonly summary: StudentProgressSummary
 	readonly mastery: ReadonlyArray<ConceptMasteryRecord>
 	readonly leaderboard: ReadonlyArray<LeaderboardEntry>
+	readonly mistakeQueue?: ReadonlyArray<StudentMistakeItem> | undefined
 }
 
 export interface CommunityViewData {
@@ -55,7 +63,9 @@ export interface CommunityViewData {
 	readonly moderationUsers: ReadonlyArray<ModerationUserAccountEntry>
 }
 
-export const EMPTY_PROGRESS_VIEW_DATA: StudentProgressViewData = {
+export const EMPTY_PROGRESS_VIEW_DATA: StudentProgressViewData & {
+	readonly mistakeQueue: ReadonlyArray<StudentMistakeItem>
+} = {
 	summary: {
 		userId: UserId.makeUnsafe("guest"),
 		completedExamCount: 0,
@@ -64,7 +74,8 @@ export const EMPTY_PROGRESS_VIEW_DATA: StudentProgressViewData = {
 		needsReviewConceptIds: []
 	},
 	mastery: [],
-	leaderboard: []
+	leaderboard: [],
+	mistakeQueue: []
 }
 
 export const EMPTY_COMMUNITY_VIEW_DATA: CommunityViewData = {
@@ -410,9 +421,62 @@ export const conceptCatalogAtom = Atom.make<
 	Atom.withLabel("ahademy:concept-catalog")
 )
 
+const decodeStudentLearningLoopJson = Schema.decodeUnknownOption(
+	Schema.fromJsonString(StudentLearningLoopState)
+)
+const encodeStudentLearningLoopJson = Schema.encodeSync(
+	Schema.fromJsonString(StudentLearningLoopState)
+)
+
+export function loadStudentProgressFromStorage(): StudentLearningLoopState {
+	if (
+		typeof window === "undefined" ||
+		typeof window.localStorage === "undefined"
+	) {
+		return EMPTY_PROGRESS_VIEW_DATA
+	}
+	try {
+		const raw = window.localStorage.getItem(STUDENT_PROGRESS_STORAGE_KEY)
+		if (raw === null || raw.trim() === "") {
+			return EMPTY_PROGRESS_VIEW_DATA
+		}
+		const decoded = decodeStudentLearningLoopJson(raw)
+		return decoded._tag === "Some" ? decoded.value : EMPTY_PROGRESS_VIEW_DATA
+	} catch {
+		return EMPTY_PROGRESS_VIEW_DATA
+	}
+}
+
+function saveStudentProgressToStorage(state: StudentLearningLoopState): void {
+	if (
+		typeof window !== "undefined" &&
+		typeof window.localStorage !== "undefined"
+	) {
+		try {
+			window.localStorage.setItem(
+				STUDENT_PROGRESS_STORAGE_KEY,
+				encodeStudentLearningLoopJson(state)
+			)
+		} catch {
+			// Ignore quota errors
+		}
+	}
+}
+
+function toLearningLoopState(
+	viewData: StudentProgressViewData
+): StudentLearningLoopState {
+	return {
+		summary: viewData.summary,
+		mastery: viewData.mastery,
+		leaderboard: viewData.leaderboard,
+		mistakeQueue: viewData.mistakeQueue ?? []
+	}
+}
+
 export const studentProgressAtom = Atom.make<
 	AsyncResult.AsyncResult<StudentProgressViewData>
->(AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA)).pipe(
+>(AsyncResult.success(loadStudentProgressFromStorage())).pipe(
 	Atom.keepAlive,
 	Atom.withLabel("ahademy:student-progress")
 )
@@ -968,4 +1032,62 @@ export function recordSubmittedExamAsCommunityVotesInAtoms(
 			explanationMarkdown: ""
 		})
 	}
+}
+
+export function recordLearningAttemptInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	event: LearningAttemptEvent
+): StudentLearningLoopState {
+	const currentView = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => loadStudentProgressFromStorage()
+	)
+	const nextState = recordConceptAttemptOutcome(
+		toLearningLoopState(currentView),
+		event
+	)
+	saveStudentProgressToStorage(nextState)
+	registry.set(studentProgressAtom, AsyncResult.success(nextState))
+	return nextState
+}
+
+export function recordSubmittedExamInProgressAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	exam: MockExam,
+	answers: ReadonlyArray<ExamQuestionAnswer>
+): StudentLearningLoopState {
+	const currentView = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => loadStudentProgressFromStorage()
+	)
+	const catalog = AsyncResult.getOrElse(
+		registry.get(conceptCatalogAtom),
+		() => loadConceptCatalogFromStorage()
+	)
+	const nextState = recordMockExamAttemptOutcome(
+		toLearningLoopState(currentView),
+		exam,
+		answers,
+		catalog
+	)
+	saveStudentProgressToStorage(nextState)
+	registry.set(studentProgressAtom, AsyncResult.success(nextState))
+	return nextState
+}
+
+export function markMistakeRepairedInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	mistakeId: string
+): StudentLearningLoopState {
+	const currentView = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => loadStudentProgressFromStorage()
+	)
+	const nextState = markMistakeRepaired(
+		toLearningLoopState(currentView),
+		mistakeId
+	)
+	saveStudentProgressToStorage(nextState)
+	registry.set(studentProgressAtom, AsyncResult.success(nextState))
+	return nextState
 }

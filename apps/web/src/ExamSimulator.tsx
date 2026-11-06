@@ -40,6 +40,7 @@ import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { useI18n } from "./i18n"
 import {
 	recordSubmittedExamAsCommunityVotesInAtoms,
+	recordSubmittedExamInProgressAtoms,
 	submitCommunityAnswerProposalInAtoms,
 	upvoteCommunityAnswerProposalInAtoms,
 	useAhademyAtomRegistry,
@@ -938,6 +939,11 @@ function ExamSimulatorInteractive({
 										variant="default"
 										onClick={() => {
 											recordSubmittedExamAsCommunityVotesInAtoms(
+												registry,
+												exam,
+												answers
+											)
+											recordSubmittedExamInProgressAtoms(
 												registry,
 												exam,
 												answers

@@ -188,4 +188,23 @@ describe("ConceptReader SSR and multi-method problem-solving rendering", () => {
 			{ tag: "DeleteConceptPack", contentType: "application/ndjson" }
 		])
 	})
+
+	it("renders active method-recognition drill, misconception-trap spotter, and counterfactual What-If Twist checks", () => {
+		const chemEqPack = HIGH_SCHOOL_SEED_PACKS.find(
+			(p) => p.conceptId === "chem-11-chemical-equilibrium"
+		)!
+		const html = renderToString(
+			<ConceptReader
+				resetKey={chemEqPack.conceptId}
+				pack={chemEqPack}
+				defaultRevealedSolutions
+			/>
+		)
+
+		expect(html).toContain('data-slot="active-intuition-check-card"')
+		expect(html).toContain('data-slot="method-recognition-drill"')
+		expect(html).toContain('data-slot="misconception-trap-drill"')
+		expect(html).toContain('data-slot="practice-what-if-twist-card"')
+		expect(html).toContain("Thử thách Đổi giả thiết (What-If)")
+	})
 })

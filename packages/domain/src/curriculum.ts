@@ -238,13 +238,22 @@ export const PracticeSolutionMethod = Schema.Struct({
 })
 export type PracticeSolutionMethod = typeof PracticeSolutionMethod.Type
 
+export const CounterfactualTwist = Schema.Struct({
+	promptMarkdown: Schema.String,
+	options: Schema.Tuple([Schema.String, Schema.String, Schema.String]),
+	correctOptionIndex: Schema.Literals([0, 1, 2]),
+	explanationMarkdown: Schema.String
+})
+export type CounterfactualTwist = typeof CounterfactualTwist.Type
+
 export const PracticeExercise = Schema.Struct({
 	exerciseId: Schema.String,
 	difficulty: PracticeDifficulty,
 	title: Schema.String,
 	question: ExamQuestion,
 	checkpointSteps: Schema.optional(Schema.Array(PracticeCheckpointStep)),
-	solutionMethods: Schema.Array(PracticeSolutionMethod)
+	solutionMethods: Schema.Array(PracticeSolutionMethod),
+	whatIfTwist: Schema.optional(CounterfactualTwist)
 })
 export type PracticeExercise = typeof PracticeExercise.Type
 
