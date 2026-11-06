@@ -3,6 +3,7 @@ import {
 	type CommunityAnalogyRecord,
 	type ConceptMasteryRecord,
 	ConceptPack,
+	createEmptyLearningLoopState,
 	type ExamId,
 	type ExamQuestionAnswer,
 	ExamQuestionAnswerProposal,
@@ -63,20 +64,8 @@ export interface CommunityViewData {
 	readonly moderationUsers: ReadonlyArray<ModerationUserAccountEntry>
 }
 
-export const EMPTY_PROGRESS_VIEW_DATA: StudentProgressViewData & {
-	readonly mistakeQueue: ReadonlyArray<StudentMistakeItem>
-} = {
-	summary: {
-		userId: UserId.makeUnsafe("guest"),
-		completedExamCount: 0,
-		averageScore: 0,
-		masteredConceptCount: 0,
-		needsReviewConceptIds: []
-	},
-	mastery: [],
-	leaderboard: [],
-	mistakeQueue: []
-}
+export const EMPTY_PROGRESS_VIEW_DATA: StudentLearningLoopState =
+	createEmptyLearningLoopState(UserId.makeUnsafe("guest"))
 
 export const EMPTY_COMMUNITY_VIEW_DATA: CommunityViewData = {
 	threads: [],
@@ -1034,21 +1023,27 @@ export function recordSubmittedExamAsCommunityVotesInAtoms(
 	}
 }
 
-export function recordLearningAttemptInAtoms(
+function updateStudentLearningLoopAtom(
 	registry: AtomRegistry.AtomRegistry,
-	event: LearningAttemptEvent
+	updater: (current: StudentLearningLoopState) => StudentLearningLoopState
 ): StudentLearningLoopState {
 	const currentView = AsyncResult.getOrElse(
 		registry.get(studentProgressAtom),
 		() => loadStudentProgressFromStorage()
 	)
-	const nextState = recordConceptAttemptOutcome(
-		toLearningLoopState(currentView),
-		event
-	)
+	const nextState = updater(toLearningLoopState(currentView))
 	saveStudentProgressToStorage(nextState)
 	registry.set(studentProgressAtom, AsyncResult.success(nextState))
 	return nextState
+}
+
+export function recordLearningAttemptInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	event: LearningAttemptEvent
+): StudentLearningLoopState {
+	return updateStudentLearningLoopAtom(registry, (current) =>
+		recordConceptAttemptOutcome(current, event)
+	)
 }
 
 export function recordSubmittedExamInProgressAtoms(
@@ -1056,38 +1051,20 @@ export function recordSubmittedExamInProgressAtoms(
 	exam: MockExam,
 	answers: ReadonlyArray<ExamQuestionAnswer>
 ): StudentLearningLoopState {
-	const currentView = AsyncResult.getOrElse(
-		registry.get(studentProgressAtom),
-		() => loadStudentProgressFromStorage()
-	)
 	const catalog = AsyncResult.getOrElse(
 		registry.get(conceptCatalogAtom),
 		() => loadConceptCatalogFromStorage()
 	)
-	const nextState = recordMockExamAttemptOutcome(
-		toLearningLoopState(currentView),
-		exam,
-		answers,
-		catalog
+	return updateStudentLearningLoopAtom(registry, (current) =>
+		recordMockExamAttemptOutcome(current, exam, answers, catalog)
 	)
-	saveStudentProgressToStorage(nextState)
-	registry.set(studentProgressAtom, AsyncResult.success(nextState))
-	return nextState
 }
 
 export function markMistakeRepairedInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	mistakeId: string
 ): StudentLearningLoopState {
-	const currentView = AsyncResult.getOrElse(
-		registry.get(studentProgressAtom),
-		() => loadStudentProgressFromStorage()
+	return updateStudentLearningLoopAtom(registry, (current) =>
+		markMistakeRepaired(current, mistakeId)
 	)
-	const nextState = markMistakeRepaired(
-		toLearningLoopState(currentView),
-		mistakeId
-	)
-	saveStudentProgressToStorage(nextState)
-	registry.set(studentProgressAtom, AsyncResult.success(nextState))
-	return nextState
 }

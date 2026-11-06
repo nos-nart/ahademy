@@ -496,7 +496,9 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			<AhademyAppShell initialTab="progress" atomRegistry={registry} />
 		)
 		expect(progressHtml).toContain('data-slot="mistake-repair-brief-card"')
+		expect(progressHtml).toContain('data-slot="recommended-next-repair-action"')
 		expect(progressHtml).toContain('data-slot="mistake-repair-item"')
+		expect(progressHtml).toContain('data-slot="mistake-source-badge"')
 		expect(progressHtml).toContain('data-slot="open-mistake-repair-lesson-btn"')
 		expect(progressHtml).toContain('data-slot="mark-mistake-repaired-btn"')
 	})

@@ -1,4 +1,5 @@
 import {
+	type BackwardNodeId,
 	type ConceptPack,
 	deriveMethodRecognitionAndTrapCheck,
 	type ExamQuestionAnswer,
@@ -11,6 +12,7 @@ import {
 	resolveExerciseCounterfactualTwist,
 	ShortResponseAnswer,
 	type SolutionMethod,
+	type StudentMistakeSource,
 	SUBJECT_METHODOLOGY_LABELS,
 	SUBJECT_METHODOLOGY_LABELS_EN,
 	SUBJECT_VI_LABELS,
@@ -205,6 +207,37 @@ function ConceptReaderBody({
 		})
 	}
 
+	const recordTopicAttempt = (input: {
+		readonly source: StudentMistakeSource
+		readonly isCorrect: boolean
+		readonly promptSummary: string
+		readonly repairHintMarkdown: string
+		readonly exerciseId?: string | undefined
+		readonly failedNodeId?: BackwardNodeId | undefined
+	}) => {
+		recordLearningAttemptInAtoms(registry, {
+			conceptId: pack.conceptId,
+			conceptTitle: pack.title,
+			subject: pack.subject,
+			...(activeProblemType !== undefined
+				? {
+						problemTypeId: activeProblemType.typeId,
+						problemTypeTitle: activeProblemType.title
+					}
+				: {}),
+			...(input.exerciseId !== undefined
+				? { exerciseId: input.exerciseId }
+				: {}),
+			...(input.failedNodeId !== undefined
+				? { failedNodeId: input.failedNodeId }
+				: {}),
+			source: input.source,
+			isCorrect: input.isCorrect,
+			promptSummary: input.promptSummary,
+			repairHintMarkdown: input.repairHintMarkdown
+		})
+	}
+
 	const checkExerciseAnswer = (exercise: PracticeExercise) => {
 		const currentAnswer = exerciseAnswers[exercise.exerciseId]
 		const detail = scoreExamQuestion(exercise.question, currentAnswer)
@@ -216,16 +249,7 @@ function ConceptReaderBody({
 				maxPoints: detail.maxPoints
 			}
 		}))
-		recordLearningAttemptInAtoms(registry, {
-			conceptId: pack.conceptId,
-			conceptTitle: pack.title,
-			subject: pack.subject,
-			...(activeProblemType !== undefined
-				? {
-						problemTypeId: activeProblemType.typeId,
-						problemTypeTitle: activeProblemType.title
-					}
-				: {}),
+		recordTopicAttempt({
 			exerciseId: exercise.exerciseId,
 			source: "practice_exercise",
 			isCorrect: detail.isFullyCorrect,
@@ -248,6 +272,16 @@ function ConceptReaderBody({
 			return next
 		})
 		setExerciseShortInputs((prev) => {
+			const next = { ...prev }
+			delete next[exerciseId]
+			return next
+		})
+		setRevealedMethodExerciseIds((prev) => {
+			const next = { ...prev }
+			delete next[exerciseId]
+			return next
+		})
+		setWhatIfTwistSelections((prev) => {
 			const next = { ...prev }
 			delete next[exerciseId]
 			return next
@@ -602,6 +636,8 @@ function ConceptReaderBody({
 												setSelectedTypeIndex(idx)
 												setSelectedMethodIndex(0)
 												setSelectedDifficultyFilter("all")
+												setSelectedMethodRecognitionId(null)
+												setSelectedTrapRuleId(null)
 											}}
 										>
 											{pt.title}
@@ -647,7 +683,11 @@ function ConceptReaderBody({
 												variant={
 													mIdx === selectedMethodIndex ? "default" : "secondary"
 												}
-												onClick={() => setSelectedMethodIndex(mIdx)}
+												onClick={() => {
+													setSelectedMethodIndex(mIdx)
+													setSelectedMethodRecognitionId(null)
+													setSelectedTrapRuleId(null)
+												}}
 											>
 												{method.label}
 											</Button>
@@ -781,20 +821,14 @@ function ConceptReaderBody({
 															}
 															const isCorrectRule =
 																rule.nodeId === trap.correctRule.nodeId
-															recordLearningAttemptInAtoms(registry, {
-																conceptId: pack.conceptId,
-																conceptTitle: pack.title,
-																subject: pack.subject,
-																...(activeProblemType !== undefined
-																	? {
-																			problemTypeId: activeProblemType.typeId,
-																			problemTypeTitle: activeProblemType.title
-																		}
-																	: {}),
+															recordTopicAttempt({
 																failedNodeId: trap.trapRule.nodeId,
 																source: "misconception_trap",
 																isCorrect: isCorrectRule,
-																promptSummary: `Bẫy công thức: ${trap.promptQuestion}`,
+																promptSummary:
+																	locale === "en"
+																		? `Formula Trap: ${trap.promptQuestion}`
+																		: `Bẫy công thức: ${trap.promptQuestion}`,
 																repairHintMarkdown: trap.trapRule.distractorHint
 															})
 														}}
@@ -838,6 +872,15 @@ function ConceptReaderBody({
 						resetKey={activeResetKey}
 						tree={activeTree}
 						forwardExecution={activeForwardExecution}
+						onSelectRuleOutcome={(outcome) =>
+							recordTopicAttempt({
+								failedNodeId: outcome.ruleNodeId,
+								source: "backward_stepper",
+								isCorrect: outcome.isCorrect,
+								promptSummary: outcome.promptSummary,
+								repairHintMarkdown: outcome.hintMessage
+							})
+						}
 					/>
 				</section>
 			) : (
@@ -845,6 +888,15 @@ function ConceptReaderBody({
 					resetKey={activeResetKey}
 					tree={activeTree}
 					forwardExecution={activeForwardExecution}
+					onSelectRuleOutcome={(outcome) =>
+						recordTopicAttempt({
+							failedNodeId: outcome.ruleNodeId,
+							source: "backward_stepper",
+							isCorrect: outcome.isCorrect,
+							promptSummary: outcome.promptSummary,
+							repairHintMarkdown: outcome.hintMessage
+						})
+					}
 				/>
 			)}
 
@@ -1043,12 +1095,22 @@ function ConceptReaderBody({
 																							? "default"
 																							: "secondary"
 																					}
-																					onClick={() =>
+																					onClick={() => {
 																						setCheckpointSelections((prev) => ({
 																							...prev,
 																							[chk.stepId]: typedIdx
 																						}))
-																					}
+																						recordTopicAttempt({
+																							exerciseId: `${exercise.exerciseId}:${chk.stepId}`,
+																							source: "checkpoint_step",
+																							isCorrect:
+																								typedIdx ===
+																								chk.correctOptionIndex,
+																							promptSummary: `${exercise.title} • ${chk.promptMarkdown}`,
+																							repairHintMarkdown:
+																								chk.explanationMarkdown
+																						})
+																					}}
 																				>
 																					<StemMarkdownRenderer markdown={opt} />
 																				</Button>
@@ -1351,7 +1413,8 @@ function ConceptReaderBody({
 											</div>
 										) : null}
 
-										{checkResult?.isCorrect === true || isSolutionsRevealed ? (
+										{checkResult?.isCorrect === true ||
+										defaultRevealedSolutions ? (
 											(() => {
 												const twist = resolveExerciseCounterfactualTwist(
 													exercise,

@@ -462,20 +462,18 @@ export function recordMockExamAttemptOutcome(
 	const answersById = new Map(answers.map((a) => [a.questionId, a]))
 
 	for (const question of exam.questions) {
-		const fallbackConceptId =
-			question.conceptId ??
-			catalog.find((p) => p.subject === exam.subject)?.conceptId
-		if (fallbackConceptId === undefined) {
+		const conceptId = question.conceptId
+		if (conceptId === undefined) {
 			continue
 		}
-		const pack = catalogById.get(fallbackConceptId)
+		const pack = catalogById.get(conceptId)
 		const detail = scoreExamQuestion(
 			question,
 			answersById.get(question.questionId)
 		)
 		nextState = recordConceptAttemptOutcome(nextState, {
-			conceptId: fallbackConceptId,
-			conceptTitle: pack?.title ?? String(fallbackConceptId),
+			conceptId,
+			conceptTitle: pack?.title ?? String(conceptId),
 			subject: pack?.subject ?? exam.subject,
 			exerciseId: question.questionId,
 			...(question.backwardTree !== undefined
@@ -483,7 +481,7 @@ export function recordMockExamAttemptOutcome(
 				: {}),
 			source: "mock_exam",
 			isCorrect: detail.isFullyCorrect,
-			promptSummary: `${exam.title} • Câu ${question.questionId}`,
+			promptSummary: `${exam.title} • ${question.questionId}`,
 			repairHintMarkdown: question.explanationMarkdown,
 			timestampEpochMs: submittedAtEpochMs
 		})

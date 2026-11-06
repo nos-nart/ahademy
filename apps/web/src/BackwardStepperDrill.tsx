@@ -1,4 +1,5 @@
 import {
+	type BackwardNodeId,
 	BackwardStepperEvents,
 	BackwardStepperMachine,
 	type BackwardTree,
@@ -26,14 +27,25 @@ const StepperContext = createMachineContext(
 		AtomMachine.make(BackwardStepperMachine, input)
 )
 
+export interface BackwardRuleSelectionOutcome {
+	readonly ruleNodeId: BackwardNodeId
+	readonly isCorrect: boolean
+	readonly promptSummary: string
+	readonly hintMessage: string
+}
+
 function BackwardStepperDrillBody({
 	tree,
 	title,
-	forwardExecution
+	forwardExecution,
+	onSelectRuleOutcome
 }: {
 	readonly tree: BackwardTree
 	readonly title: string
 	readonly forwardExecution?: ForwardExecution | undefined
+	readonly onSelectRuleOutcome?:
+		| ((outcome: BackwardRuleSelectionOutcome) => void)
+		| undefined
 }) {
 	const { t } = useI18n()
 	const machine = StepperContext.useMachine()
@@ -95,13 +107,24 @@ function BackwardStepperDrillBody({
 												<Button
 													type="button"
 													variant="outline"
-													onClick={() =>
+													onClick={() => {
+														if (activeGoal !== undefined) {
+															const isCorrect =
+																rule.nodeId === activeGoal.correctRuleNodeId
+															onSelectRuleOutcome?.({
+																ruleNodeId: rule.nodeId,
+																isCorrect,
+																promptSummary: `${activeGoal.targetSymbol} — ${activeGoal.promptQuestion}`,
+																hintMessage:
+																	rule.distractorHint ?? rule.explanation
+															})
+														}
 														send(
 															BackwardStepperEvents.SelectCandidateRule({
 																ruleNodeId: rule.nodeId
 															})
 														)
-													}
+													}}
 												>
 													{rule.formulaLatex} ({rule.explanation})
 												</Button>
@@ -180,13 +203,17 @@ export interface BackwardStepperDrillProps {
 	readonly tree: BackwardTree
 	readonly title?: string | undefined
 	readonly forwardExecution?: ForwardExecution | undefined
+	readonly onSelectRuleOutcome?:
+		| ((outcome: BackwardRuleSelectionOutcome) => void)
+		| undefined
 }
 
 export function BackwardStepperDrill({
 	resetKey,
 	tree,
 	title,
-	forwardExecution
+	forwardExecution,
+	onSelectRuleOutcome
 }: BackwardStepperDrillProps) {
 	const { t } = useI18n()
 	return (
@@ -195,6 +222,7 @@ export function BackwardStepperDrill({
 				tree={tree}
 				title={title ?? t.stepper.defaultTitle}
 				forwardExecution={forwardExecution}
+				onSelectRuleOutcome={onSelectRuleOutcome}
 			/>
 		</StepperContext.Provider>
 	)

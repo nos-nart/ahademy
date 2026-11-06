@@ -4,6 +4,7 @@ import {
 	type ConceptMasteryRecord,
 	type LeaderboardEntry,
 	type StudentMistakeItem,
+	type StudentMistakeSource,
 	type StudentProgressSummary,
 	SUBJECT_VI_LABELS
 } from "@ahademy/domain"
@@ -26,6 +27,24 @@ import {
 	TableRow
 } from "@ahademy/ui"
 import { useI18n } from "./i18n"
+
+const MISTAKE_SOURCE_LABELS_VI: Readonly<Record<StudentMistakeSource, string>> =
+	{
+		practice_exercise: "Bài tập thực hành",
+		checkpoint_step: "Bước trung gian",
+		misconception_trap: "Bẫy công thức",
+		backward_stepper: "Suy luận ngược",
+		mock_exam: "Đề thi thử"
+	}
+
+const MISTAKE_SOURCE_LABELS_EN: Readonly<Record<StudentMistakeSource, string>> =
+	{
+		practice_exercise: "Practice Exercise",
+		checkpoint_step: "Checkpoint Step",
+		misconception_trap: "Formula Trap",
+		backward_stepper: "Backward Stepper",
+		mock_exam: "Mock Exam"
+	}
 
 export function StudentProgressDashboard({
 	summary,
@@ -133,6 +152,41 @@ export function StudentProgressDashboard({
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-3">
+					{repairBrief.recommendedNextAction !== undefined ? (
+						<div
+							data-slot="recommended-next-repair-action"
+							className="flex flex-wrap items-center justify-between gap-2 rounded border-2 border-primary/50 bg-primary/10 p-3 text-xs"
+						>
+							<div className="space-y-1">
+								<p className="font-bold text-foreground">
+									{locale === "en"
+										? `Recommended Next Step: ${repairBrief.recommendedNextAction.conceptTitle}`
+										: `Hành động ưu tiên tiếp theo: ${repairBrief.recommendedNextAction.conceptTitle}`}
+								</p>
+								<div className="text-muted-foreground">
+									<StemMarkdownRenderer
+										markdown={repairBrief.recommendedNextAction.reasonMarkdown}
+									/>
+								</div>
+							</div>
+							<Button
+								type="button"
+								size="xs"
+								variant="default"
+								onClick={() =>
+									repairBrief.recommendedNextAction !== undefined &&
+									onOpenConceptRepair?.(
+										repairBrief.recommendedNextAction.conceptId
+									)
+								}
+							>
+								{locale === "en"
+									? "Start Priority Repair"
+									: "Bắt đầu sửa lỗi ưu tiên"}
+							</Button>
+						</div>
+					) : null}
+
 					{repairBrief.priorityMistakes.length === 0 ? (
 						<p
 							data-slot="mistake-repair-empty-note"
@@ -155,6 +209,14 @@ export function StudentProgressDashboard({
 											{locale === "en"
 												? mistake.subject
 												: SUBJECT_VI_LABELS[mistake.subject]}
+										</Badge>
+										<Badge
+											variant="outline"
+											data-slot="mistake-source-badge"
+										>
+											{locale === "en"
+												? MISTAKE_SOURCE_LABELS_EN[mistake.source]
+												: MISTAKE_SOURCE_LABELS_VI[mistake.source]}
 										</Badge>
 										<span className="font-bold text-foreground">
 											{mistake.conceptTitle}
