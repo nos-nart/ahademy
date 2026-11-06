@@ -267,13 +267,6 @@ export const makeGeminiByokLanguageModelLayer = (
 					const trimmedKey = config.apiKey.trim()
 					const modelName = config.model ?? "gemini-2.5-flash"
 					const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`
-					const requestDetails = {
-						method: "POST" as const,
-						url: endpoint,
-						urlParams: [] as Array<[string, string]>,
-						hash: undefined,
-						headers: { "Content-Type": "application/json" }
-					}
 
 					if (trimmedKey.length === 0) {
 						return yield* new AiError.AiError({
@@ -324,7 +317,8 @@ export const makeGeminiByokLanguageModelLayer = (
 								method: "generateText",
 								reason: new AiError.NetworkError({
 									reason: "TransportError",
-									request: requestDetails,
+									method: "POST",
+									url: endpoint,
 									description: String(cause)
 								})
 							})

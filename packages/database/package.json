@@ -21,7 +21,7 @@
 		"db:generate": "drizzle-kit generate",
 		"db:push": "drizzle-kit push",
 		"typecheck": "tsc --noEmit",
-		"test": "vitest run"
+		"test": "vp test run"
 	},
 	"dependencies": {
 		"@ahademy/domain": "workspace:*",
@@ -38,6 +38,7 @@
 		"@types/pg": "catalog:",
 		"drizzle-kit": "catalog:",
 		"typescript": "catalog:",
-		"vitest": "catalog:"
+		"vitest": "catalog:",
+		"vite-plus": "catalog:"
 	}
 }

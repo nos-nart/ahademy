@@ -71,7 +71,7 @@
 	},
 	"scripts": {
 		"typecheck": "tsc --noEmit",
-		"test": "vitest run"
+		"test": "vp test run"
 	},
 	"dependencies": {
 		"@typeonce/effect-machine": "catalog:",
@@ -81,6 +81,7 @@
 		"@ahademy/config": "workspace:*",
 		"@effect/vitest": "catalog:",
 		"typescript": "catalog:",
-		"vitest": "catalog:"
+		"vitest": "catalog:",
+		"vite-plus": "catalog:"
 	}
 }

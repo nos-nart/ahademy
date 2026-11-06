@@ -7,10 +7,10 @@
 		".": "./src/index.ts"
 	},
 	"scripts": {
-		"dev": "vite --port 3001",
-		"build": "vite build",
+		"dev": "vp dev --port 3001",
+		"build": "vp build",
 		"typecheck": "tsc --noEmit",
-		"test": "vitest run"
+		"test": "vp test run"
 	},
 	"dependencies": {
 		"@effect/atom-react": "catalog:",
@@ -37,6 +37,7 @@
 		"@varlock/vite-integration": "catalog:",
 		"typescript": "catalog:",
 		"vite": "catalog:",
-		"vitest": "catalog:"
+		"vitest": "catalog:",
+		"vite-plus": "catalog:"
 	}
 }

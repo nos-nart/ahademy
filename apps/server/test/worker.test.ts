@@ -1,5 +1,8 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { UserId } from "@ahademy/domain"
+import { Effect, Layer } from "effect"
+import { CommunityStore } from "../src/domains/community/community-store"
+import { makeInMemoryCommunityStoreLayer } from "../src/domains/community/in-memory-community-store"
 import workerDefault, { makeAhademyWorkerHandler } from "../src/worker"
 
 describe("Cloudflare Worker HTTP entrypoint", () => {
@@ -95,6 +98,31 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 				workerDefault.fetch(new Request("http://localhost:3000/health"))
 			)
 			expect(response.status).toBe(200)
+		})
+	)
+
+	it.effect("allocates fresh state per layer acquisition with Layer.fresh", () =>
+		Effect.gen(function*() {
+			const sharedLayerDef = makeInMemoryCommunityStoreLayer()
+
+			yield* Effect.gen(function*() {
+				const store = yield* CommunityStore
+				yield* store.createThread({
+					authorId: UserId.makeUnsafe("user-1"),
+					category: "concept_question",
+					title: "First run thread",
+					bodyMarkdown: "Is this isolated?",
+					createdAtEpochMs: 1000
+				})
+				const threads = yield* store.listThreads()
+				expect(threads).toHaveLength(1)
+			}).pipe(Effect.provide(Layer.fresh(sharedLayerDef)))
+
+			yield* Effect.gen(function*() {
+				const store = yield* CommunityStore
+				const threads = yield* store.listThreads()
+				expect(threads).toHaveLength(0)
+			}).pipe(Effect.provide(Layer.fresh(sharedLayerDef)))
 		})
 	)
 })

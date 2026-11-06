@@ -4,7 +4,7 @@ import {
 	QuestionId
 } from "@ahademy/domain"
 import { renderToStaticMarkup } from "react-dom/server"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "vite-plus/test"
 import {
 	AdminExamBuilder,
 	resolvePdfCropPlaceholdersInExam

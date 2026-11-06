@@ -15,7 +15,7 @@
 	},
 	"scripts": {
 		"typecheck": "tsc --noEmit",
-		"test": "vitest run"
+		"test": "vp test run"
 	},
 	"dependencies": {
 		"@ahademy/database": "workspace:*",
@@ -29,6 +29,7 @@
 		"@ahademy/config": "workspace:*",
 		"@effect/vitest": "catalog:",
 		"typescript": "catalog:",
-		"vitest": "catalog:"
+		"vitest": "catalog:",
+		"vite-plus": "catalog:"
 	}
 }

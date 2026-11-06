@@ -1,0 +1,552 @@
+import type { ConceptPack } from "../../curriculum"
+import {
+	type ExamQuestionAnswer,
+	scoreExamQuestion,
+	scoreMockExam
+} from "../../exam-scoring"
+import type { BackwardNodeId, ConceptId } from "../../ids"
+import type { MockExam } from "../../rpc/admin-rpcs"
+import type {
+	ConceptMasteryRecord,
+	StudentProgressSummary
+} from "../../rpc/progress-rpcs"
+import {
+	ensureXpCounters,
+	type LearningAttemptEvent,
+	type StudentLearningLoopState,
+	type StudentMistakeItem,
+	type StudentMistakeSource,
+	type XpActivityCounterState
+} from "./learning-loop-schemas"
+
+function addUniqueString(
+	list: ReadonlyArray<string>,
+	value: string
+): ReadonlyArray<string> {
+	return list.includes(value) ? list : [...list, value]
+}
+
+function buildMistakeId(event: {
+	readonly conceptId: ConceptId
+	readonly source: StudentMistakeSource
+	readonly exerciseId?: string | undefined
+	readonly failedNodeId?: BackwardNodeId | undefined
+	readonly problemTypeId?: string | undefined
+}): string {
+	const targetKey =
+		event.exerciseId ??
+		event.failedNodeId ??
+		event.problemTypeId ??
+		"concept-root"
+	return `mistake:${event.conceptId}:${event.source}:${targetKey}`
+}
+
+function recomputeSummary(
+	prevSummary: StudentProgressSummary,
+	mastery: ReadonlyArray<ConceptMasteryRecord>,
+	mistakeQueue: ReadonlyArray<StudentMistakeItem>
+): StudentProgressSummary {
+	const pendingConceptIds = new Set<ConceptId>(
+		mistakeQueue
+			.filter((m) => m.status === "needs_repair")
+			.map((m) => m.conceptId)
+	)
+
+	let masteredConceptCount = 0
+	for (const record of mastery) {
+		const hasPendingMistake = pendingConceptIds.has(record.conceptId)
+		if (!hasPendingMistake && record.correctCount > 0) {
+			masteredConceptCount += 1
+		} else if (record.attemptsCount > record.correctCount) {
+			pendingConceptIds.add(record.conceptId)
+		}
+	}
+
+	return {
+		...prevSummary,
+		masteredConceptCount,
+		needsReviewConceptIds: Array.from(pendingConceptIds)
+	}
+}
+
+export function recordConceptAttemptOutcome(
+	state: StudentLearningLoopState,
+	event: LearningAttemptEvent
+): StudentLearningLoopState {
+	const now = event.timestampEpochMs ?? Date.now()
+	const isFullAssessmentAttempt =
+		event.source === "practice_exercise" || event.source === "mock_exam"
+	const existingMastery = state.mastery.find(
+		(m) => m.conceptId === event.conceptId
+	)
+	const shouldUpdateMastery = isFullAssessmentAttempt || !event.isCorrect
+	const updatedMasteryRecord: ConceptMasteryRecord | undefined =
+		shouldUpdateMastery
+			? {
+					userId: state.summary.userId,
+					conceptId: event.conceptId,
+					attemptsCount: (existingMastery?.attemptsCount ?? 0) + 1,
+					correctCount:
+						(existingMastery?.correctCount ?? 0) +
+						(isFullAssessmentAttempt && event.isCorrect ? 1 : 0),
+					lastFailedNodeId: event.isCorrect
+						? undefined
+						: (event.failedNodeId ?? existingMastery?.lastFailedNodeId),
+					updatedAtEpochMs: now
+				}
+			: existingMastery
+
+	const nextMastery =
+		updatedMasteryRecord === undefined
+			? state.mastery
+			: existingMastery !== undefined
+				? state.mastery.map((m) =>
+						m.conceptId === event.conceptId ? updatedMasteryRecord : m
+					)
+				: [...state.mastery, updatedMasteryRecord]
+
+	const mistakeId = buildMistakeId(event)
+	let nextMistakeQueue: ReadonlyArray<StudentMistakeItem>
+	let newlyRepairedIds: ReadonlyArray<string> = []
+
+	if (!event.isCorrect) {
+		const existingMistake = state.mistakeQueue.find(
+			(item) => item.mistakeId === mistakeId
+		)
+		const upserted: StudentMistakeItem = {
+			mistakeId,
+			conceptId: event.conceptId,
+			conceptTitle: event.conceptTitle,
+			subject: event.subject,
+			...(event.problemTypeId !== undefined
+				? { problemTypeId: event.problemTypeId }
+				: {}),
+			...(event.problemTypeTitle !== undefined
+				? { problemTypeTitle: event.problemTypeTitle }
+				: {}),
+			...(event.exerciseId !== undefined
+				? { exerciseId: event.exerciseId }
+				: {}),
+			...(event.failedNodeId !== undefined
+				? { failedNodeId: event.failedNodeId }
+				: {}),
+			source: event.source,
+			promptSummary: event.promptSummary,
+			repairHintMarkdown: event.repairHintMarkdown,
+			failureCount: (existingMistake?.failureCount ?? 0) + 1,
+			status: "needs_repair",
+			lastFailedAtEpochMs: now
+		}
+
+		nextMistakeQueue =
+			existingMistake !== undefined
+				? state.mistakeQueue.map((item) =>
+						item.mistakeId === mistakeId ? upserted : item
+					)
+				: [upserted, ...state.mistakeQueue]
+	} else {
+		nextMistakeQueue = state.mistakeQueue.map((item) => {
+			const matchesExactId = item.mistakeId === mistakeId
+			const matchesExercise =
+				event.exerciseId !== undefined &&
+				item.conceptId === event.conceptId &&
+				item.exerciseId === event.exerciseId
+			if (
+				(matchesExactId || matchesExercise) &&
+				item.status === "needs_repair"
+			) {
+				newlyRepairedIds = addUniqueString(newlyRepairedIds, item.mistakeId)
+				return {
+					...item,
+					status: "repaired" as const,
+					repairedAtEpochMs: now
+				}
+			}
+			return item
+		})
+	}
+
+	const prevCounters = ensureXpCounters(state)
+	let nextCounters: XpActivityCounterState = {
+		...prevCounters,
+		repairedMistakeIds: newlyRepairedIds.reduce(
+			(acc, id) => addUniqueString(acc, id),
+			prevCounters.repairedMistakeIds
+		)
+	}
+
+	if (event.isCorrect) {
+		if (event.source === "backward_stepper") {
+			nextCounters = {
+				...nextCounters,
+				completedBackwardTreeConceptIds: addUniqueString(
+					nextCounters.completedBackwardTreeConceptIds,
+					event.conceptId
+				)
+			}
+		}
+		if (event.isMethodRecognitionPass === true) {
+			nextCounters = {
+				...nextCounters,
+				passedMethodRecognitionConceptIds: addUniqueString(
+					nextCounters.passedMethodRecognitionConceptIds,
+					`${event.conceptId}:${event.problemTypeId ?? "default"}`
+				)
+			}
+		}
+		if (
+			event.source === "practice_exercise" &&
+			event.exerciseId !== undefined
+		) {
+			const tier = event.exerciseDifficulty ?? "basic"
+			if (tier === "basic") {
+				nextCounters = {
+					...nextCounters,
+					solvedBasicExerciseIds: addUniqueString(
+						nextCounters.solvedBasicExerciseIds,
+						event.exerciseId
+					)
+				}
+			} else if (tier === "intermediate") {
+				nextCounters = {
+					...nextCounters,
+					solvedIntermediateExerciseIds: addUniqueString(
+						nextCounters.solvedIntermediateExerciseIds,
+						event.exerciseId
+					)
+				}
+			} else {
+				nextCounters = {
+					...nextCounters,
+					solvedAdvancedExerciseIds: addUniqueString(
+						nextCounters.solvedAdvancedExerciseIds,
+						event.exerciseId
+					)
+				}
+			}
+		}
+	}
+
+	return {
+		...state,
+		summary: recomputeSummary(state.summary, nextMastery, nextMistakeQueue),
+		mastery: nextMastery,
+		mistakeQueue: nextMistakeQueue,
+		xpCounters: nextCounters
+	}
+}
+
+export function recordMockExamAttemptOutcome(
+	state: StudentLearningLoopState,
+	exam: MockExam,
+	answers: ReadonlyArray<ExamQuestionAnswer>,
+	catalog: ReadonlyArray<ConceptPack> = [],
+	submittedAtEpochMs = Date.now()
+): StudentLearningLoopState {
+	const scoreSummary = scoreMockExam(exam, answers)
+	const prevExamCount = state.summary.completedExamCount
+	const nextExamCount = prevExamCount + 1
+	const totalScorePoints =
+		state.summary.averageScore * prevExamCount + scoreSummary.totalScore
+	const nextAverageScore = Number(
+		(totalScorePoints / nextExamCount).toFixed(2)
+	)
+
+	const answeredCount = answers.filter((ans) => {
+		if (ans._tag === "ShortResponseAnswer") {
+			return ans.rawText.trim().length > 0
+		}
+		if (ans._tag === "TrueFalseClusterAnswer") {
+			return ans.choices.some((choice) => choice !== null)
+		}
+		return true
+	}).length
+	const totalQuestions = Math.max(1, exam.questions.length)
+	const answeredRatio = answeredCount / totalQuestions
+
+	const prevCounters = ensureXpCounters(state)
+	const alreadyScoredExam = prevCounters.completedMockExamScores.some(
+		(entry) => entry.examId === exam.examId
+	)
+	const normalizedScoreOutOf10 =
+		scoreSummary.maxScore > 0
+			? Number(
+					((scoreSummary.totalScore / scoreSummary.maxScore) * 10).toFixed(2)
+				)
+			: scoreSummary.totalScore
+	const nextMockExamScores =
+		answeredRatio >= 0.5 && !alreadyScoredExam
+			? [
+					...prevCounters.completedMockExamScores,
+					{
+						examId: exam.examId,
+						scoreOutOf10: normalizedScoreOutOf10
+					}
+				]
+			: prevCounters.completedMockExamScores
+
+	let nextState: StudentLearningLoopState = {
+		...state,
+		summary: {
+			...state.summary,
+			completedExamCount: nextExamCount,
+			averageScore: nextAverageScore
+		},
+		xpCounters: {
+			...prevCounters,
+			completedMockExamScores: nextMockExamScores
+		}
+	}
+
+	const catalogById = new Map(catalog.map((pack) => [pack.conceptId, pack]))
+	const answersById = new Map(answers.map((a) => [a.questionId, a]))
+
+	for (const question of exam.questions) {
+		const conceptId = question.conceptId
+		if (conceptId === undefined) {
+			continue
+		}
+		const pack = catalogById.get(conceptId)
+		const detail = scoreExamQuestion(
+			question,
+			answersById.get(question.questionId)
+		)
+		nextState = recordConceptAttemptOutcome(nextState, {
+			conceptId,
+			conceptTitle: pack?.title ?? String(conceptId),
+			subject: pack?.subject ?? exam.subject,
+			exerciseId: question.questionId,
+			...(question.backwardTree !== undefined
+				? { failedNodeId: question.backwardTree.goalNodeId }
+				: {}),
+			source: "mock_exam",
+			isCorrect: detail.isFullyCorrect,
+			promptSummary: `${exam.title} • ${question.questionId}`,
+			repairHintMarkdown: question.explanationMarkdown,
+			timestampEpochMs: submittedAtEpochMs
+		})
+	}
+
+	return nextState
+}
+
+export function markMistakeRepaired(
+	state: StudentLearningLoopState,
+	mistakeId: string,
+	repairedAtEpochMs = Date.now()
+): StudentLearningLoopState {
+	const target = state.mistakeQueue.find((m) => m.mistakeId === mistakeId)
+	const wasPending = target?.status === "needs_repair"
+	const nextMistakeQueue = state.mistakeQueue.map((item) =>
+		item.mistakeId === mistakeId
+			? {
+					...item,
+					status: "repaired" as const,
+					repairedAtEpochMs
+				}
+			: item
+	)
+
+	const nextMastery =
+		target !== undefined
+			? state.mastery.map((m) =>
+					m.conceptId === target.conceptId
+						? {
+								...m,
+								correctCount: Math.max(m.correctCount + 1, m.attemptsCount),
+								lastFailedNodeId: undefined,
+								updatedAtEpochMs: repairedAtEpochMs
+							}
+						: m
+				)
+			: state.mastery
+
+	const prevCounters = ensureXpCounters(state)
+	const nextCounters = wasPending
+		? {
+				...prevCounters,
+				repairedMistakeIds: addUniqueString(
+					prevCounters.repairedMistakeIds,
+					mistakeId
+				)
+			}
+		: prevCounters
+
+	return {
+		...state,
+		summary: recomputeSummary(state.summary, nextMastery, nextMistakeQueue),
+		mastery: nextMastery,
+		mistakeQueue: nextMistakeQueue,
+		xpCounters: nextCounters
+	}
+}
+
+export function recordWhatIfTwistOutcome(
+	state: StudentLearningLoopState,
+	exerciseId: string,
+	isCorrect: boolean
+): StudentLearningLoopState {
+	if (!isCorrect) {
+		return state
+	}
+	const prevCounters = ensureXpCounters(state)
+	return {
+		...state,
+		xpCounters: {
+			...prevCounters,
+			passedWhatIfTwistIds: addUniqueString(
+				prevCounters.passedWhatIfTwistIds,
+				exerciseId
+			)
+		}
+	}
+}
+
+export type CommunityXpActivityEvent =
+	| {
+			readonly kind: "question_posted"
+			readonly conceptIdOrTopicKey: string
+	  }
+	| {
+			readonly kind: "reply_posted"
+			readonly threadId: string
+			readonly isBackwardChainHint: boolean
+	  }
+	| {
+			readonly kind: "helpful_vote_received"
+			readonly count?: number | undefined
+	  }
+	| {
+			readonly kind: "teacher_endorsement_received"
+			readonly count?: number | undefined
+	  }
+	| {
+			readonly kind: "analogy_submitted"
+	  }
+	| {
+			readonly kind: "analogy_upvote_received"
+			readonly count?: number | undefined
+	  }
+	| {
+			readonly kind: "analogy_approved"
+			readonly count?: number | undefined
+	  }
+	| {
+			readonly kind: "content_contribution_approved"
+			readonly count?: number | undefined
+	  }
+	| {
+			readonly kind: "exam_proposal_submitted"
+			readonly proposalKey: string
+			readonly hasExplanation: boolean
+	  }
+	| {
+			readonly kind: "exam_proposal_peer_vote"
+			readonly count?: number | undefined
+	  }
+
+export function recordCommunityXpActivity(
+	state: StudentLearningLoopState,
+	event: CommunityXpActivityEvent
+): StudentLearningLoopState {
+	const prev = ensureXpCounters(state)
+	switch (event.kind) {
+		case "question_posted":
+			return {
+				...state,
+				xpCounters: {
+					...prev,
+					askedQuestionConceptIds: addUniqueString(
+						prev.askedQuestionConceptIds,
+						event.conceptIdOrTopicKey
+					)
+				}
+			}
+		case "reply_posted":
+			return {
+				...state,
+				xpCounters: {
+					...prev,
+					repliedThreadIds: addUniqueString(
+						prev.repliedThreadIds,
+						event.threadId
+					),
+					backwardHintReplyCount:
+						prev.backwardHintReplyCount + (event.isBackwardChainHint ? 1 : 0)
+				}
+			}
+		case "helpful_vote_received":
+			return {
+				...state,
+				xpCounters: {
+					...prev,
+					helpfulVotesReceived: prev.helpfulVotesReceived + (event.count ?? 1)
+				}
+			}
+		case "teacher_endorsement_received":
+			return {
+				...state,
+				xpCounters: {
+					...prev,
+					teacherEndorsementsReceived:
+						prev.teacherEndorsementsReceived + (event.count ?? 1)
+				}
+			}
+		case "analogy_submitted":
+			return {
+				...state,
+				xpCounters: {
+					...prev,
+					submittedAnalogyCount: prev.submittedAnalogyCount + 1
+				}
+			}
+		case "analogy_upvote_received":
+			return {
+				...state,
+				xpCounters: {
+					...prev,
+					analogyUpvotesReceived:
+						prev.analogyUpvotesReceived + (event.count ?? 1)
+				}
+			}
+		case "analogy_approved":
+			return {
+				...state,
+				xpCounters: {
+					...prev,
+					approvedAnalogyCount: prev.approvedAnalogyCount + (event.count ?? 1)
+				}
+			}
+		case "content_contribution_approved":
+			return {
+				...state,
+				xpCounters: {
+					...prev,
+					approvedContentContributionCount:
+						prev.approvedContentContributionCount + (event.count ?? 1)
+				}
+			}
+		case "exam_proposal_submitted":
+			if (!event.hasExplanation) {
+				return state
+			}
+			return {
+				...state,
+				xpCounters: {
+					...prev,
+					submittedExamProposalIds: addUniqueString(
+						prev.submittedExamProposalIds,
+						event.proposalKey
+					)
+				}
+			}
+		case "exam_proposal_peer_vote":
+			return {
+				...state,
+				xpCounters: {
+					...prev,
+					examProposalPeerVotes: prev.examProposalPeerVotes + (event.count ?? 1)
+				}
+			}
+	}
+}

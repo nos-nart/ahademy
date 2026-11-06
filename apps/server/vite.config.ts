@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { paraglideVitePlugin } from "@inlang/paraglide-js"
 import { varlockVitePlugin } from "@varlock/vite-integration"
-import { defineConfig, type Plugin } from "vite"
+import { defineConfig, type Plugin, lazyPlugins } from "vite-plus"
 
 const readRequestBody = (req: IncomingMessage): Promise<Buffer> =>
 	new Promise((resolve, reject) => {
@@ -72,7 +72,7 @@ const ahademyWorkerDevPlugin = (): Plugin => ({
 
 export default defineConfig({
 	appType: "custom",
-	plugins: [
+	plugins: lazyPlugins(() => [
 		paraglideVitePlugin({
 			project: "../../project.inlang",
 			outdir: "./src/paraglide",
@@ -83,7 +83,7 @@ export default defineConfig({
 		}),
 		varlockVitePlugin(),
 		ahademyWorkerDevPlugin()
-	],
+	]),
 	server: {
 		host: "0.0.0.0",
 		port: 3000

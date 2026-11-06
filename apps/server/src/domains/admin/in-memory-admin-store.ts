@@ -1,0 +1,331 @@
+import { type AuthUserActor, requireAdminActor } from "@ahademy/auth"
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
+import { r2KeyForConceptPack, r2KeyForExamPack } from "@ahademy/database"
+import {
+	type CommunityPostRecord,
+	type ConceptId,
+	type ConceptPack,
+	type ExamId,
+	matchExamQuestion,
+	type MockExam,
+	type TeacherVerificationRequestRecord,
+	type ThreadId,
+	UserBannedError,
+	type UserId,
+	validateBackwardTree,
+	validateMarkdownStemBlocks
+} from "@ahademy/domain"
+import { Effect, Layer } from "effect"
+import { toConceptSummary } from "../curriculum/curriculum-store"
+import { type AdminSeedState, AdminStore } from "./admin-store"
+
+export const makeInMemoryAdminStoreLayer = (
+	seed: AdminSeedState = {}
+): Layer.Layer<AdminStore> =>
+	Layer.sync(AdminStore, () => {
+		const usersById = new Map<UserId, AuthUserActor>(
+			(seed.users ?? []).map((user) => [user.id, user])
+		)
+		const packsById =
+			seed.sharedPacksMap ??
+			new Map<ConceptId, ConceptPack>(
+				(seed.packs ?? []).map((pack) => [pack.conceptId, pack])
+			)
+		for (const pack of seed.packs ?? []) {
+			packsById.set(pack.conceptId, pack)
+		}
+		const examsById = new Map<ExamId, MockExam>(
+			(seed.exams ?? []).map((exam) => [exam.examId, exam])
+		)
+		const postsById = new Map<ThreadId, CommunityPostRecord>(
+			(seed.posts ?? []).map((post) => [post.threadId, post])
+		)
+		const teacherRequestsByUserId = new Map<
+			UserId,
+			TeacherVerificationRequestRecord
+		>()
+
+		const verifyAdmin = (actorUserId: UserId) =>
+			requireAdminActor(usersById.get(actorUserId))
+
+		return AdminStore.of({
+			upsertConceptPack: Effect.fn("AdminStore.upsertConceptPack")(function*(
+				actorUserId,
+				pack
+			) {
+				yield* verifyAdmin(actorUserId)
+				yield* validateBackwardTree(pack.backwardTree)
+				yield* validateMarkdownStemBlocks(
+					pack.realWorldHook.explanationMarkdown
+				)
+				yield* validateMarkdownStemBlocks(pack.analogyBlock.bodyMarkdown)
+				if (pack.eli5Block !== undefined) {
+					yield* validateMarkdownStemBlocks(pack.eli5Block.bodyMarkdown)
+				}
+				packsById.set(pack.conceptId, pack)
+				if (seed.r2Reader !== undefined) {
+					const r2Key = yield* seed.r2Reader.writeConceptPack(pack)
+					if (seed.indexRepo !== undefined) {
+						yield* seed.indexRepo.upsertConceptIndexRow({
+							conceptId: pack.conceptId,
+							stage: pack.stage,
+							gradeOrTrack: pack.gradeOrTrack,
+							subject: pack.subject,
+							topicSlug: pack.topicSlug,
+							title: pack.title,
+							r2Key,
+							version: pack.version
+						})
+					}
+				} else if (seed.indexRepo !== undefined) {
+					yield* seed.indexRepo.upsertConceptIndexRow({
+						conceptId: pack.conceptId,
+						stage: pack.stage,
+						gradeOrTrack: pack.gradeOrTrack,
+						subject: pack.subject,
+						topicSlug: pack.topicSlug,
+						title: pack.title,
+						r2Key: r2KeyForConceptPack(pack.conceptId, pack.version),
+						version: pack.version
+					})
+				}
+				return toConceptSummary(pack)
+			}),
+			deleteConceptPack: Effect.fn("AdminStore.deleteConceptPack")(function*(
+				actorUserId,
+				conceptId
+			) {
+				yield* verifyAdmin(actorUserId)
+				const seedPack = HIGH_SCHOOL_SEED_PACKS.find(
+					(item) => item.conceptId === conceptId
+				)
+				if (seedPack !== undefined) {
+					packsById.set(conceptId, seedPack)
+					if (seed.r2Reader !== undefined) {
+						const r2Key = yield* seed.r2Reader.writeConceptPack(seedPack)
+						if (seed.indexRepo !== undefined) {
+							yield* seed.indexRepo.upsertConceptIndexRow({
+								conceptId: seedPack.conceptId,
+								stage: seedPack.stage,
+								gradeOrTrack: seedPack.gradeOrTrack,
+								subject: seedPack.subject,
+								topicSlug: seedPack.topicSlug,
+								title: seedPack.title,
+								r2Key,
+								version: seedPack.version
+							})
+						}
+					}
+					return {
+						conceptId,
+						deleted: true
+					}
+				}
+
+				const existedInMap = packsById.delete(conceptId)
+				let existedInIndex = false
+				if (seed.indexRepo !== undefined) {
+					const existingRow =
+						yield* seed.indexRepo.getConceptIndexRow(conceptId)
+					if (existingRow !== undefined && seed.r2Reader !== undefined) {
+						yield* seed.r2Reader.deleteConceptPack(
+							conceptId,
+							existingRow.version
+						)
+					}
+					existedInIndex =
+						yield* seed.indexRepo.deleteConceptIndexRow(conceptId)
+				}
+				return {
+					conceptId,
+					deleted: existedInMap || existedInIndex
+				}
+			}),
+			upsertMockExam: Effect.fn("AdminStore.upsertMockExam")(function*(
+				actorUserId,
+				exam
+			) {
+				yield* verifyAdmin(actorUserId)
+				for (const question of exam.questions) {
+					yield* validateMarkdownStemBlocks(question.promptMarkdown)
+					yield* validateMarkdownStemBlocks(question.explanationMarkdown)
+					yield* matchExamQuestion(question, {
+						MultipleChoiceQuestion: () => Effect.void,
+						TrueFalseClusterQuestion: (cluster) =>
+							Effect.forEach(
+								cluster.statements,
+								(statement) =>
+									validateMarkdownStemBlocks(statement.textMarkdown),
+								{ discard: true }
+							),
+						ShortResponseQuestion: () => Effect.void
+					})
+				}
+				examsById.set(exam.examId, exam)
+				if (seed.r2Reader !== undefined) {
+					const r2Key = yield* seed.r2Reader.writeExamPack(exam)
+					if (seed.indexRepo !== undefined) {
+						yield* seed.indexRepo.upsertExamIndexRow({
+							examId: exam.examId,
+							stage: exam.stage,
+							gradeOrTrack: exam.gradeOrTrack,
+							subject: exam.subject,
+							examCategory: "mock_exam",
+							title: exam.title,
+							durationSeconds: exam.durationSeconds,
+							r2Key,
+							version: exam.version
+						})
+					}
+				} else if (seed.indexRepo !== undefined) {
+					yield* seed.indexRepo.upsertExamIndexRow({
+						examId: exam.examId,
+						stage: exam.stage,
+						gradeOrTrack: exam.gradeOrTrack,
+						subject: exam.subject,
+						examCategory: "mock_exam",
+						title: exam.title,
+						durationSeconds: exam.durationSeconds,
+						r2Key: r2KeyForExamPack(exam.examId, exam.version),
+						version: exam.version
+					})
+				}
+				return {
+					examId: exam.examId,
+					title: exam.title,
+					stage: exam.stage,
+					gradeOrTrack: exam.gradeOrTrack,
+					subject: exam.subject,
+					durationSeconds: exam.durationSeconds,
+					questionCount: exam.questions.length,
+					version: exam.version
+				}
+			}),
+			updateCommunityPost: Effect.fn("AdminStore.updateCommunityPost")(
+				function*(input) {
+					yield* verifyAdmin(input.actorUserId)
+					yield* validateMarkdownStemBlocks(input.bodyMarkdown)
+					const existing = postsById.get(input.threadId)
+					const updated: CommunityPostRecord = {
+						threadId: input.threadId,
+						authorId: existing?.authorId ?? input.actorUserId,
+						title: input.title,
+						bodyMarkdown: input.bodyMarkdown,
+						isHidden: input.isHidden
+					}
+					postsById.set(input.threadId, updated)
+					return updated
+				}
+			),
+			banUserAccount: Effect.fn("AdminStore.banUserAccount")(function*(input) {
+				yield* verifyAdmin(input.actorUserId)
+				const target = usersById.get(input.targetUserId)
+				usersById.set(input.targetUserId, {
+					...target,
+					id: input.targetUserId,
+					email: target?.email ?? `${input.targetUserId}@ahademy.local`,
+					role: target?.role ?? "user",
+					banned: true,
+					banReason: input.banReason
+				})
+				let hiddenPostCount = 0
+				if (input.hideUserContributions) {
+					for (const [id, post] of postsById.entries()) {
+						if (post.authorId === input.targetUserId && !post.isHidden) {
+							postsById.set(id, { ...post, isHidden: true })
+							hiddenPostCount += 1
+						}
+					}
+				}
+				return {
+					userId: input.targetUserId,
+					banned: true,
+					banReason: input.banReason,
+					hiddenPostCount
+				}
+			}),
+			unbanUserAccount: Effect.fn("AdminStore.unbanUserAccount")(function*(
+				input
+			) {
+				yield* verifyAdmin(input.actorUserId)
+				const target = usersById.get(input.targetUserId)
+				const { banReason: _omittedBanReason, ...restTarget } = target ?? {}
+				usersById.set(input.targetUserId, {
+					...restTarget,
+					id: input.targetUserId,
+					email: target?.email ?? `${input.targetUserId}@ahademy.local`,
+					role: target?.role ?? "user",
+					banned: false
+				})
+				return {
+					userId: input.targetUserId,
+					banned: false,
+					banReason: "",
+					hiddenPostCount: 0
+				}
+			}),
+			requestTeacherVerification: Effect.fn(
+				"AdminStore.requestTeacherVerification"
+			)(function*(input) {
+				const existingUser = usersById.get(input.userId)
+				if (existingUser?.banned) {
+					return yield* new UserBannedError({
+						userId: input.userId,
+						banReason: existingUser.banReason ?? "Tai khoan da bi khoa"
+					})
+				}
+				const record: TeacherVerificationRequestRecord = {
+					userId: input.userId,
+					displayName: input.displayName,
+					email: input.email,
+					schoolName: input.schoolName,
+					focusSubjects: [...input.focusSubjects],
+					credentialNote: input.credentialNote,
+					status: "pending",
+					submittedAtEpochMs: input.submittedAtEpochMs
+				}
+				teacherRequestsByUserId.set(input.userId, record)
+				return record
+			}),
+			reviewTeacherVerification: Effect.fn(
+				"AdminStore.reviewTeacherVerification"
+			)(function*(input) {
+				yield* verifyAdmin(input.actorUserId)
+				const existing = teacherRequestsByUserId.get(input.targetUserId)
+				const updated: TeacherVerificationRequestRecord = {
+					userId: input.targetUserId,
+					displayName: existing?.displayName ?? input.targetUserId,
+					email:
+						existing?.email ?? `${input.targetUserId}@teacher.ahademy.vn`,
+					schoolName: existing?.schoolName ?? "Trường THPT",
+					focusSubjects: existing?.focusSubjects ?? ["math"],
+					credentialNote:
+						existing?.credentialNote ?? "Xác thực bởi Quản trị viên",
+					status: input.decision,
+					submittedAtEpochMs:
+						existing?.submittedAtEpochMs ?? input.reviewedAtEpochMs,
+					reviewedByAdminId: input.actorUserId,
+					reviewedAtEpochMs: input.reviewedAtEpochMs,
+					...(input.reviewNote !== undefined
+						? { reviewNote: input.reviewNote }
+						: {})
+				}
+				teacherRequestsByUserId.set(input.targetUserId, updated)
+				return updated
+			}),
+			listTeacherVerificationRequests: Effect.fn(
+				"AdminStore.listTeacherVerificationRequests"
+			)(function*(actorUserId) {
+				yield* verifyAdmin(actorUserId)
+				return Array.from(teacherRequestsByUserId.values())
+			}),
+			listCommunityPosts: Effect.fn("AdminStore.listCommunityPosts")(
+				function*() {
+					return yield* Effect.sync(() => Array.from(postsById.values()))
+				}
+			),
+			getUser: Effect.fn("AdminStore.getUser")(function*(userId) {
+				return yield* Effect.sync(() => usersById.get(userId))
+			})
+		})
+	})

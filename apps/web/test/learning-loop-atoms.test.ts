@@ -10,7 +10,7 @@ import {
 	UserId
 } from "@ahademy/domain"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it } from "vite-plus/test"
 import {
 	castCommunityHelpfulVoteInAtoms,
 	communityStateAtom,

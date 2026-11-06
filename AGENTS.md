@@ -4,8 +4,9 @@
 
 | Rule | Enforced by |
 | --- | --- |
-| Omit `.js` extensions on relative TypeScript imports under `Bundler` module resolution | `pnpm lint` via `oxlint` rule `import/extensions: ["error", "never"]` in `.oxlintrc.json` |
-| Keep `@typeonce/effect-machine` planning callbacks pure, synchronous, and inline `.handle(...)` on single-use `Machine.make(...)` definitions | `pnpm lint` via `@typeonce/oxlint-plugin-effect-machine` rules in `.oxlintrc.json` |
+| Omit `.js` extensions on relative TypeScript imports under `Bundler` module resolution and import Vite/Vitest APIs through `vite-plus` / `vite-plus/test` | `pnpm lint` (`vp lint`) via `import/extensions: ["error", "never"]` and `vite-plus/prefer-vite-plus-imports: "error"` in `vite.config.ts` |
+| Keep `@typeonce/effect-machine` planning callbacks pure, synchronous, and inline `.handle(...)` on single-use `Machine.make(...)` definitions | `pnpm lint` (`vp lint`) via `@typeonce/oxlint-plugin-effect-machine` rules in `vite.config.ts` |
+| Collocate server domain stores under `apps/server/src/domains/{admin,community,curriculum,exam,progress,storage}/`, allocate layer state inside `Layer.sync` / `Layer.effect` / `Layer.unwrap` returning `Service.of({ ... })`, and wrap public service operations in `Effect.fn("Service.operation")` | `pnpm typecheck` and `pnpm test` via `apps/server/test/*.test.ts` |
 | Render `BackwardStepperMachine` drills through `<BackwardStepperDrill resetKey={...} tree={...} />` in `apps/web/src/BackwardStepperDrill.tsx` and `<ConceptReader resetKey={...} pack={...} />` in `apps/web/src/ConceptReader.tsx` so every instance resets local selection state on key changes | `pnpm typecheck` via required `resetKey: string` on `BackwardStepperDrillProps` and `ConceptReaderProps` |
 | Branch over `ExamQuestion` variants through `matchExamQuestion(question, { MultipleChoiceQuestion, TrueFalseClusterQuestion, ShortResponseQuestion })` and share `QuestionAiCoachingRequest` from `@ahademy/domain` across exam and practice AI coaching triggers | `pnpm typecheck` via `ExamQuestionMatcher<R>` in `packages/domain/src/exam-scoring.ts` and `QuestionAiCoachingRequest` in `packages/domain/src/ai/byok-tutor.ts` |
 | Pass `undefined` explicitly or omit optional keys with conditional spreads to satisfy strict optional property types | `pnpm typecheck` via `exactOptionalPropertyTypes: true` and `noUncheckedIndexedAccess: true` in `packages/config/tsconfig.base.json` |
@@ -16,6 +17,6 @@
 
 ## Effect v4 Conventions
 
-- Effect is pinned to `4.0.5`.
+- Effect is pinned to `4.1.2`.
 - Import RPC primitives from `"effect/rpc"`, reactivity atoms from `"effect/reactivity"`, and AI primitives (`LanguageModel`, `Chat`, `Prompt`, `Response`, `AiError`) from `"effect/ai"`.
 - Define domain errors with `Schema.TaggedError<Self>()("Tag", { ... })` in `packages/domain/src/errors.ts`.

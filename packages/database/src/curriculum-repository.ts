@@ -95,44 +95,15 @@ const matchesFilter = (
 
 export const makeDrizzleCurriculumIndexRepository = (
 	db: AhademyDrizzleDatabase
-): CurriculumIndexRepositoryService => ({
-	listConceptIndexRows: (filter) =>
-		db
-			.select()
-			.from(conceptsIndex)
-			.pipe(
-				Effect.orDie,
-				Effect.map((rows) =>
-					rows
-						.map(
-							(r): ConceptIndexRow => ({
-								conceptId: ConceptId.makeUnsafe(r.conceptId),
-								stage: r.stage as EducationStage,
-								gradeOrTrack: r.gradeOrTrack,
-								subject: r.subject as Subject,
-								topicSlug: r.topicSlug,
-								title: r.title,
-								r2Key: r.r2Key,
-								version: r.version,
-								updatedAt: r.updatedAt
-							})
-						)
-						.filter((row) => matchesFilter(row, filter))
-				)
-			),
-	getConceptIndexRow: (conceptId) =>
-		db
-			.select()
-			.from(conceptsIndex)
-			.where(eq(conceptsIndex.conceptId, conceptId))
-			.pipe(
-				Effect.orDie,
-				Effect.map((rows) => {
-					const r = rows[0]
-					if (r === undefined) {
-						return undefined
-					}
-					return {
+): CurriculumIndexRepositoryService =>
+	CurriculumIndexRepository.of({
+		listConceptIndexRows: Effect.fn(
+			"CurriculumIndexRepository.listConceptIndexRows"
+		)(function*(filter) {
+			const rows = yield* db.select().from(conceptsIndex).pipe(Effect.orDie)
+			return rows
+				.map(
+					(r): ConceptIndexRow => ({
 						conceptId: ConceptId.makeUnsafe(r.conceptId),
 						stage: r.stage as EducationStage,
 						gradeOrTrack: r.gradeOrTrack,
@@ -142,11 +113,37 @@ export const makeDrizzleCurriculumIndexRepository = (
 						r2Key: r.r2Key,
 						version: r.version,
 						updatedAt: r.updatedAt
-					} satisfies ConceptIndexRow
-				})
-			),
-	upsertConceptIndexRow: (row) =>
-		Effect.gen(function*() {
+					})
+				)
+				.filter((row) => matchesFilter(row, filter))
+		}),
+		getConceptIndexRow: Effect.fn(
+			"CurriculumIndexRepository.getConceptIndexRow"
+		)(function*(conceptId) {
+			const rows = yield* db
+				.select()
+				.from(conceptsIndex)
+				.where(eq(conceptsIndex.conceptId, conceptId))
+				.pipe(Effect.orDie)
+			const r = rows[0]
+			if (r === undefined) {
+				return undefined
+			}
+			return {
+				conceptId: ConceptId.makeUnsafe(r.conceptId),
+				stage: r.stage as EducationStage,
+				gradeOrTrack: r.gradeOrTrack,
+				subject: r.subject as Subject,
+				topicSlug: r.topicSlug,
+				title: r.title,
+				r2Key: r.r2Key,
+				version: r.version,
+				updatedAt: r.updatedAt
+			} satisfies ConceptIndexRow
+		}),
+		upsertConceptIndexRow: Effect.fn(
+			"CurriculumIndexRepository.upsertConceptIndexRow"
+		)(function*(row) {
 			const updatedAt = row.updatedAt ?? new Date()
 			yield* db
 				.insert(conceptsIndex)
@@ -180,8 +177,9 @@ export const makeDrizzleCurriculumIndexRepository = (
 				updatedAt
 			}
 		}),
-	deleteConceptIndexRow: (conceptId) =>
-		Effect.gen(function*() {
+		deleteConceptIndexRow: Effect.fn(
+			"CurriculumIndexRepository.deleteConceptIndexRow"
+		)(function*(conceptId) {
 			const existing = yield* db
 				.select()
 				.from(conceptsIndex)
@@ -196,33 +194,30 @@ export const makeDrizzleCurriculumIndexRepository = (
 				.pipe(Effect.orDie)
 			return true
 		}),
-	listExamIndexRows: (filter) =>
-		db
-			.select()
-			.from(examsIndex)
-			.pipe(
-				Effect.orDie,
-				Effect.map((rows) =>
-					rows
-						.map(
-							(r): ExamIndexRow => ({
-								examId: ExamId.makeUnsafe(r.examId),
-								stage: r.stage as EducationStage,
-								gradeOrTrack: r.gradeOrTrack,
-								subject: r.subject as Subject,
-								examCategory: r.examCategory,
-								title: r.title,
-								durationSeconds: r.durationSeconds,
-								r2Key: r.r2Key,
-								version: r.version,
-								updatedAt: r.updatedAt
-							})
-						)
-						.filter((row) => matchesFilter(row, filter))
+		listExamIndexRows: Effect.fn(
+			"CurriculumIndexRepository.listExamIndexRows"
+		)(function*(filter) {
+			const rows = yield* db.select().from(examsIndex).pipe(Effect.orDie)
+			return rows
+				.map(
+					(r): ExamIndexRow => ({
+						examId: ExamId.makeUnsafe(r.examId),
+						stage: r.stage as EducationStage,
+						gradeOrTrack: r.gradeOrTrack,
+						subject: r.subject as Subject,
+						examCategory: r.examCategory,
+						title: r.title,
+						durationSeconds: r.durationSeconds,
+						r2Key: r.r2Key,
+						version: r.version,
+						updatedAt: r.updatedAt
+					})
 				)
-			),
-	upsertExamIndexRow: (row) =>
-		Effect.gen(function*() {
+				.filter((row) => matchesFilter(row, filter))
+		}),
+		upsertExamIndexRow: Effect.fn(
+			"CurriculumIndexRepository.upsertExamIndexRow"
+		)(function*(row) {
 			const updatedAt = row.updatedAt ?? new Date()
 			yield* db
 				.insert(examsIndex)
@@ -258,7 +253,7 @@ export const makeDrizzleCurriculumIndexRepository = (
 				updatedAt
 			}
 		})
-})
+	})
 
 export const DrizzleCurriculumIndexRepositoryLive: Layer.Layer<
 	CurriculumIndexRepository,
@@ -283,34 +278,51 @@ export const makeInMemoryCurriculumIndexRepository = (seed?: {
 		(seed?.exams ?? []).map((row) => [row.examId, row])
 	)
 
-	return {
-		listConceptIndexRows: (filter) =>
-			Effect.sync(() =>
+	return CurriculumIndexRepository.of({
+		listConceptIndexRows: Effect.fn(
+			"CurriculumIndexRepository.listConceptIndexRows"
+		)(function*(filter) {
+			return yield* Effect.sync(() =>
 				Array.from(conceptsById.values()).filter((row) =>
 					matchesFilter(row, filter)
 				)
-			),
-		getConceptIndexRow: (conceptId) =>
-			Effect.sync(() => conceptsById.get(conceptId)),
-		upsertConceptIndexRow: (row) =>
-			Effect.sync(() => {
+			)
+		}),
+		getConceptIndexRow: Effect.fn(
+			"CurriculumIndexRepository.getConceptIndexRow"
+		)(function*(conceptId) {
+			return yield* Effect.sync(() => conceptsById.get(conceptId))
+		}),
+		upsertConceptIndexRow: Effect.fn(
+			"CurriculumIndexRepository.upsertConceptIndexRow"
+		)(function*(row) {
+			return yield* Effect.sync(() => {
 				const record: ConceptIndexRow = {
 					...row,
 					updatedAt: row.updatedAt ?? new Date()
 				}
 				conceptsById.set(row.conceptId, record)
 				return record
-			}),
-		deleteConceptIndexRow: (conceptId) =>
-			Effect.sync(() => conceptsById.delete(conceptId)),
-		listExamIndexRows: (filter) =>
-			Effect.sync(() =>
+			})
+		}),
+		deleteConceptIndexRow: Effect.fn(
+			"CurriculumIndexRepository.deleteConceptIndexRow"
+		)(function*(conceptId) {
+			return yield* Effect.sync(() => conceptsById.delete(conceptId))
+		}),
+		listExamIndexRows: Effect.fn(
+			"CurriculumIndexRepository.listExamIndexRows"
+		)(function*(filter) {
+			return yield* Effect.sync(() =>
 				Array.from(examsById.values()).filter((row) =>
 					matchesFilter(row, filter)
 				)
-			),
-		upsertExamIndexRow: (row) =>
-			Effect.sync(() => {
+			)
+		}),
+		upsertExamIndexRow: Effect.fn(
+			"CurriculumIndexRepository.upsertExamIndexRow"
+		)(function*(row) {
+			return yield* Effect.sync(() => {
 				const record: ExamIndexRow = {
 					...row,
 					updatedAt: row.updatedAt ?? new Date()
@@ -318,14 +330,14 @@ export const makeInMemoryCurriculumIndexRepository = (seed?: {
 				examsById.set(row.examId, record)
 				return record
 			})
-	}
+		})
+	})
 }
 
 export const makeInMemoryCurriculumIndexRepositoryLayer = (seed?: {
 	readonly concepts?: ReadonlyArray<ConceptIndexRow> | undefined
 	readonly exams?: ReadonlyArray<ExamIndexRow> | undefined
 }): Layer.Layer<CurriculumIndexRepository> =>
-	Layer.succeed(
-		CurriculumIndexRepository,
+	Layer.sync(CurriculumIndexRepository, () =>
 		makeInMemoryCurriculumIndexRepository(seed)
 	)

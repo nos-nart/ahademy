@@ -1,22 +1,16 @@
 import { type AuthConfig, makeAuth } from "@ahademy/auth"
 import { AhademyRpcs } from "@ahademy/domain"
 import { Layer } from "effect"
-import { HttpRouter, HttpServer } from "effect/http"
+import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
-import {
-	AdminRpcHandlersLive,
-	makeSharedCurriculumAndAdminStoreLayers
-} from "./admin-service"
-import {
-	CommunityRpcHandlersLive,
-	makeInMemoryCommunityStoreLayer
-} from "./community-service"
-import { CurriculumRpcHandlersLive } from "./curriculum-service"
-import {
-	ExamRpcHandlersLive,
-	makeInMemoryExamAndProgressLayer,
-	ProgressRpcHandlersLive
-} from "./exam-service"
+import { AdminRpcHandlersLive } from "./domains/admin/admin-store"
+import { makeSharedCurriculumAndAdminStoreLayers } from "./domains/admin/curriculum-admin-layers"
+import { CommunityRpcHandlersLive } from "./domains/community/community-store"
+import { makeInMemoryCommunityStoreLayer } from "./domains/community/in-memory-community-store"
+import { CurriculumRpcHandlersLive } from "./domains/curriculum/curriculum-store"
+import { ExamRpcHandlersLive } from "./domains/exam/exam-store"
+import { makeInMemoryExamAndProgressLayer } from "./domains/exam/in-memory-exam-progress-layer"
+import { ProgressRpcHandlersLive } from "./domains/progress/progress-store"
 import { paraglideMiddleware } from "./paraglide/server"
 
 export interface AhademyWorkerOptions {
@@ -29,6 +23,15 @@ const DEFAULT_WORKER_AUTH_CONFIG: AuthConfig = {
 	CORS_ORIGIN: "http://localhost:3001,http://localhost:5173",
 	NODE_ENV: "development"
 }
+
+export const HealthHttpRouteLayer = HttpRouter.add(
+	"GET",
+	"/health",
+	HttpServerResponse.json({
+		status: "ok",
+		service: "@ahademy/server"
+	})
+)
 
 export const makeDefaultRpcHandlersLayer = () => {
 	const sharedCurriculumAdminStoreLayer =
@@ -62,15 +65,17 @@ export const makeDefaultRpcHandlersLayer = () => {
 export const makeAhademyRpcRouterLayer = (
 	handlersLayer = makeDefaultRpcHandlersLayer()
 ) =>
-	RpcServer.layerHttp({
-		group: AhademyRpcs,
-		path: "/rpc",
-		protocol: "http"
-	}).pipe(
-		Layer.provide(handlersLayer),
-		Layer.provide(RpcSerialization.layerNdjson),
-		Layer.provide(HttpServer.layerServices)
-	)
+	Layer.mergeAll(
+		HealthHttpRouteLayer,
+		RpcServer.layerHttp({
+			group: AhademyRpcs,
+			path: "/rpc",
+			protocol: "http"
+		}).pipe(
+			Layer.provide(handlersLayer),
+			Layer.provide(RpcSerialization.layerNdjson)
+		)
+	).pipe(Layer.provide(HttpServer.layerServices))
 
 export interface AhademyWorkerHandler {
 	readonly fetch: (request: Request) => Promise<Response>
@@ -88,21 +93,6 @@ export const makeAhademyWorkerHandler = (
 	return {
 		fetch: async (request: Request): Promise<Response> => {
 			const url = new URL(request.url)
-			if (request.method === "GET" && url.pathname === "/health") {
-				return new Response(
-					JSON.stringify({
-						status: "ok",
-						service: "@ahademy/server"
-					}),
-					{
-						status: 200,
-						headers: {
-							"content-type": "application/json"
-						}
-					}
-				)
-			}
-
 			if (url.pathname.startsWith("/api/auth")) {
 				return auth.handler(request)
 			}

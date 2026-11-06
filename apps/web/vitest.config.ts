@@ -1,5 +1,5 @@
 import { varlockVitePlugin } from "@varlock/vite-integration"
-import { defineConfig } from "vitest/config"
+import { defineConfig } from "vite-plus"
 
 export default defineConfig({
 	plugins: [varlockVitePlugin()],

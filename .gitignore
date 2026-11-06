@@ -9,3 +9,4 @@ src/paraglide/
 .env
 .env*.local
 *.env.local
+.vitest/

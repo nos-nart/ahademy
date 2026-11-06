@@ -1,0 +1,114 @@
+import type { ConceptId, UserId } from "@ahademy/domain"
+import { Effect } from "effect"
+import type { ExamProgressMemoryState } from "../exam/exam-attempt-state"
+import { ProgressStore } from "./progress-store"
+
+export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
+	ProgressStore.of({
+		listConceptMastery: Effect.fn("ProgressStore.listConceptMastery")(function*(
+			userId
+		) {
+			return yield* Effect.sync(() =>
+				Array.from(state.masteryByKey.values()).filter(
+					(record) => record.userId === userId
+				)
+			)
+		}),
+		getStudentProgressSummary: Effect.fn(
+			"ProgressStore.getStudentProgressSummary"
+		)(function*(userId) {
+			return yield* Effect.sync(() => {
+				const userAttempts = Array.from(state.attemptsById.values()).filter(
+					(attempt) =>
+						attempt.userId === userId && attempt.scoreSummary !== undefined
+				)
+				const completedExamCount = userAttempts.length
+				const totalScoreSum = userAttempts.reduce(
+					(acc, item) => acc + (item.scoreSummary?.totalScore ?? 0),
+					0
+				)
+				const averageScore =
+					completedExamCount > 0
+						? Number((totalScoreSum / completedExamCount).toFixed(2))
+						: 0
+
+				const masteryRecords = Array.from(state.masteryByKey.values()).filter(
+					(record) => record.userId === userId
+				)
+				let masteredConceptCount = 0
+				const needsReviewConceptIds: Array<ConceptId> = []
+
+				for (const record of masteryRecords) {
+					if (
+						record.correctCount > 0 &&
+						record.correctCount === record.attemptsCount
+					) {
+						masteredConceptCount += 1
+					} else {
+						needsReviewConceptIds.push(record.conceptId)
+					}
+				}
+
+				return {
+					userId,
+					completedExamCount,
+					averageScore,
+					masteredConceptCount,
+					needsReviewConceptIds
+				}
+			})
+		}),
+		getLeaderboard: Effect.fn("ProgressStore.getLeaderboard")(function*(
+			examId
+		) {
+			return yield* Effect.sync(() => {
+				const bestByUser = new Map<
+					UserId,
+					{ readonly bestScore: number; readonly durationSecondsUsed: number }
+				>()
+
+				for (const attempt of state.attemptsById.values()) {
+					if (
+						attempt.examId !== examId ||
+						attempt.submittedAtEpochMs === undefined ||
+						attempt.scoreSummary === undefined
+					) {
+						continue
+					}
+					const durationSecondsUsed = Math.max(
+						0,
+						Math.round(
+							(attempt.submittedAtEpochMs - attempt.startedAtEpochMs) / 1000
+						)
+					)
+					const score = attempt.scoreSummary.totalScore
+					const existing = bestByUser.get(attempt.userId)
+					if (
+						!existing ||
+						score > existing.bestScore ||
+						(score === existing.bestScore &&
+							durationSecondsUsed < existing.durationSecondsUsed)
+					) {
+						bestByUser.set(attempt.userId, {
+							bestScore: score,
+							durationSecondsUsed
+						})
+					}
+				}
+
+				return Array.from(bestByUser.entries())
+					.sort(([, a], [, b]) =>
+						b.bestScore !== a.bestScore
+							? b.bestScore - a.bestScore
+							: a.durationSecondsUsed - b.durationSecondsUsed
+					)
+					.map(([userId, stats], idx) => ({
+						rank: idx + 1,
+						userId,
+						examId,
+						bestScore: stats.bestScore,
+						durationSecondsUsed: stats.durationSecondsUsed
+					}))
+			})
+		})
+	})

@@ -7,9 +7,9 @@
 		".": "./src/index.ts"
 	},
 	"scripts": {
-		"dev": "vite --port 3000",
+		"dev": "vp dev --port 3000",
 		"typecheck": "tsc --noEmit",
-		"test": "vitest run"
+		"test": "vp test run"
 	},
 	"dependencies": {
 		"@ahademy/auth": "workspace:*",
@@ -30,6 +30,7 @@
 		"@varlock/vite-integration": "catalog:",
 		"typescript": "catalog:",
 		"vite": "catalog:",
-		"vitest": "catalog:"
+		"vitest": "catalog:",
+		"vite-plus": "catalog:"
 	}
 }
