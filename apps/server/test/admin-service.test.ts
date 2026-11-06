@@ -242,6 +242,20 @@ describe("AdminStore and moderation workflow", () => {
 				const fetched = yield* curriculum.getConceptPack(newConceptId)
 				expect(fetched.title).toBe("Sự điện li và pH của dung dịch")
 				expect(fetched.eli5Block?.summaryQuestion).toContain("Sự điện li")
+
+				const allPacks = yield* curriculum.listConceptPacks({})
+				expect(allPacks.some((p) => p.conceptId === newConceptId)).toBe(true)
+
+				const deleteRes = yield* admin.deleteConceptPack(
+					adminUserId,
+					newConceptId
+				)
+				expect(deleteRes.deleted).toBe(true)
+
+				const packsAfterDelete = yield* curriculum.listConceptPacks({})
+				expect(
+					packsAfterDelete.some((p) => p.conceptId === newConceptId)
+				).toBe(false)
 			}).pipe(
 				Effect.provide(
 					makeSharedCurriculumAndAdminStoreLayers({

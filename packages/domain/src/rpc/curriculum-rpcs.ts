@@ -11,18 +11,18 @@ import { ConceptId } from "../ids"
 
 export const ListConceptsRpc = Rpc.make("ListConcepts", {
 	payload: {
-		stage: Schema.UndefinedOr(EducationStage),
-		gradeOrTrack: Schema.UndefinedOr(Schema.String),
-		subject: Schema.UndefinedOr(Subject)
+		stage: Schema.optional(EducationStage),
+		gradeOrTrack: Schema.optional(Schema.String),
+		subject: Schema.optional(Subject)
 	},
 	success: Schema.Array(ConceptSummary)
 })
 
 export const ListConceptPacksRpc = Rpc.make("ListConceptPacks", {
 	payload: {
-		stage: Schema.UndefinedOr(EducationStage),
-		gradeOrTrack: Schema.UndefinedOr(Schema.String),
-		subject: Schema.UndefinedOr(Subject)
+		stage: Schema.optional(EducationStage),
+		gradeOrTrack: Schema.optional(Schema.String),
+		subject: Schema.optional(Subject)
 	},
 	success: Schema.Array(ConceptPack)
 })

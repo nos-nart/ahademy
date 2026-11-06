@@ -4,12 +4,21 @@ import {
 } from "@ahademy/auth"
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import {
+	type CurriculumIndexRepositoryService,
+	DatabaseClient,
+	makeDrizzleCurriculumIndexRepository,
+	makeInMemoryCurriculumIndexRepository,
+	r2KeyForConceptPack,
+	r2KeyForExamPack
+} from "@ahademy/database"
+import {
 	AdminRpcs,
 	type BanUserResult,
 	type CommunityPostRecord,
 	type ConceptId,
-	type ConceptPack,
+	ConceptPack,
 	type ConceptSummary,
+	type DeleteConceptPackResult,
 	type ExamId,
 	type ForbiddenAdminError,
 	type InvalidBackwardGraphError,
@@ -18,15 +27,28 @@ import {
 	type MockExamSummary,
 	type ThreadId,
 	type UserBannedError,
-	type UserId,
+	UserId,
 	validateBackwardTree,
 	validateMarkdownStemBlocks
 } from "@ahademy/domain"
-import { Context, Effect, Layer } from "effect"
+import { Context, Effect, Layer, Schema } from "effect"
 import {
 	type CurriculumStore,
-	makeCurriculumStoreFromMapLayer
+	makeBackedCurriculumStoreLayer
 } from "./curriculum-service"
+import {
+	makeInMemoryR2Bucket,
+	makeR2ContentPackReader,
+	type R2BucketLike,
+	type R2ContentPackReader
+} from "./r2-pack-reader"
+
+export const DEFAULT_SERVER_ADMIN_ACTOR: AuthUserActor = {
+	id: UserId.makeUnsafe("user-admin-1"),
+	email: "admin@ahademy.vn",
+	role: "admin",
+	banned: false
+}
 
 export interface AdminSeedState {
 	readonly users?: ReadonlyArray<AuthUserActor> | undefined
@@ -34,6 +56,8 @@ export interface AdminSeedState {
 	readonly sharedPacksMap?: Map<ConceptId, ConceptPack> | undefined
 	readonly exams?: ReadonlyArray<MockExam> | undefined
 	readonly posts?: ReadonlyArray<CommunityPostRecord> | undefined
+	readonly indexRepo?: CurriculumIndexRepositoryService | undefined
+	readonly r2Reader?: R2ContentPackReader | undefined
 }
 
 export class AdminStore extends Context.Service<
@@ -48,6 +72,13 @@ export class AdminStore extends Context.Service<
 			| UserBannedError
 			| InvalidBackwardGraphError
 			| InvalidStemBlockError
+		>
+		readonly deleteConceptPack: (
+			actorUserId: UserId,
+			conceptId: ConceptId
+		) => Effect.Effect<
+			DeleteConceptPackResult,
+			ForbiddenAdminError | UserBannedError
 		>
 		readonly upsertMockExam: (
 			actorUserId: UserId,
@@ -120,6 +151,32 @@ export const makeInMemoryAdminStoreLayer = (
 					yield* validateMarkdownStemBlocks(pack.eli5Block.bodyMarkdown)
 				}
 				packsById.set(pack.conceptId, pack)
+				if (seed.r2Reader !== undefined) {
+					const r2Key = yield* seed.r2Reader.writeConceptPack(pack)
+					if (seed.indexRepo !== undefined) {
+						yield* seed.indexRepo.upsertConceptIndexRow({
+							conceptId: pack.conceptId,
+							stage: pack.stage,
+							gradeOrTrack: pack.gradeOrTrack,
+							subject: pack.subject,
+							topicSlug: pack.topicSlug,
+							title: pack.title,
+							r2Key,
+							version: pack.version
+						})
+					}
+				} else if (seed.indexRepo !== undefined) {
+					yield* seed.indexRepo.upsertConceptIndexRow({
+						conceptId: pack.conceptId,
+						stage: pack.stage,
+						gradeOrTrack: pack.gradeOrTrack,
+						subject: pack.subject,
+						topicSlug: pack.topicSlug,
+						title: pack.title,
+						r2Key: r2KeyForConceptPack(pack.conceptId, pack.version),
+						version: pack.version
+					})
+				}
 				return {
 					conceptId: pack.conceptId,
 					stage: pack.stage,
@@ -128,6 +185,52 @@ export const makeInMemoryAdminStoreLayer = (
 					topicSlug: pack.topicSlug,
 					title: pack.title,
 					version: pack.version
+				}
+			}),
+		deleteConceptPack: (actorUserId, conceptId) =>
+			Effect.gen(function*() {
+				yield* verifyAdmin(actorUserId)
+				const seedPack = HIGH_SCHOOL_SEED_PACKS.find(
+					(item) => item.conceptId === conceptId
+				)
+				if (seedPack !== undefined) {
+					packsById.set(conceptId, seedPack)
+					if (seed.r2Reader !== undefined) {
+						const r2Key = yield* seed.r2Reader.writeConceptPack(seedPack)
+						if (seed.indexRepo !== undefined) {
+							yield* seed.indexRepo.upsertConceptIndexRow({
+								conceptId: seedPack.conceptId,
+								stage: seedPack.stage,
+								gradeOrTrack: seedPack.gradeOrTrack,
+								subject: seedPack.subject,
+								topicSlug: seedPack.topicSlug,
+								title: seedPack.title,
+								r2Key,
+								version: seedPack.version
+							})
+						}
+					}
+					return {
+						conceptId,
+						deleted: true
+					}
+				}
+
+				const existedInMap = packsById.delete(conceptId)
+				let existedInIndex = false
+				if (seed.indexRepo !== undefined) {
+					const existingRow = yield* seed.indexRepo.getConceptIndexRow(conceptId)
+					if (existingRow !== undefined && seed.r2Reader !== undefined) {
+						yield* seed.r2Reader.deleteConceptPack(
+							conceptId,
+							existingRow.version
+						)
+					}
+					existedInIndex = yield* seed.indexRepo.deleteConceptIndexRow(conceptId)
+				}
+				return {
+					conceptId,
+					deleted: existedInMap || existedInIndex
 				}
 			}),
 		upsertMockExam: (actorUserId, exam) =>
@@ -143,6 +246,34 @@ export const makeInMemoryAdminStoreLayer = (
 					}
 				}
 				examsById.set(exam.examId, exam)
+				if (seed.r2Reader !== undefined) {
+					const r2Key = yield* seed.r2Reader.writeExamPack(exam)
+					if (seed.indexRepo !== undefined) {
+						yield* seed.indexRepo.upsertExamIndexRow({
+							examId: exam.examId,
+							stage: exam.stage,
+							gradeOrTrack: exam.gradeOrTrack,
+							subject: exam.subject,
+							examCategory: "mock_exam",
+							title: exam.title,
+							durationSeconds: exam.durationSeconds,
+							r2Key,
+							version: exam.version
+						})
+					}
+				} else if (seed.indexRepo !== undefined) {
+					yield* seed.indexRepo.upsertExamIndexRow({
+						examId: exam.examId,
+						stage: exam.stage,
+						gradeOrTrack: exam.gradeOrTrack,
+						subject: exam.subject,
+						examCategory: "mock_exam",
+						title: exam.title,
+						durationSeconds: exam.durationSeconds,
+						r2Key: r2KeyForExamPack(exam.examId, exam.version),
+						version: exam.version
+					})
+				}
 				return {
 					examId: exam.examId,
 					title: exam.title,
@@ -229,6 +360,8 @@ export const AdminRpcHandlersLive = AdminRpcs.toLayer(
 		return {
 			UpsertConceptPack: ({ actorUserId, pack }) =>
 				store.upsertConceptPack(actorUserId, pack),
+			DeleteConceptPack: ({ actorUserId, conceptId }) =>
+				store.deleteConceptPack(actorUserId, conceptId),
 			UpsertMockExam: ({ actorUserId, exam }) =>
 				store.upsertMockExam(actorUserId, exam),
 			UpdateCommunityPost: (payload) => store.updateCommunityPost(payload),
@@ -236,6 +369,10 @@ export const AdminRpcHandlersLive = AdminRpcs.toLayer(
 			UnbanUserAccount: (payload) => store.unbanUserAccount(payload)
 		}
 	})
+)
+
+const encodeSeedConceptPack = Schema.encodeSync(
+	Schema.fromJsonString(ConceptPack)
 )
 
 export const makeSharedCurriculumAndAdminStoreLayers = (
@@ -247,11 +384,61 @@ export const makeSharedCurriculumAndAdminStoreLayers = (
 		new Map<ConceptId, ConceptPack>(
 			initialPacks.map((pack) => [pack.conceptId, pack])
 		)
+	const initialR2Objects: Record<string, string> = {}
+	for (const pack of initialPacks) {
+		initialR2Objects[r2KeyForConceptPack(pack.conceptId, pack.version)] =
+			encodeSeedConceptPack(pack)
+	}
+	const r2Reader =
+		seed.r2Reader ??
+		makeR2ContentPackReader(makeInMemoryR2Bucket(initialR2Objects))
+	const indexRepo =
+		seed.indexRepo ??
+		makeInMemoryCurriculumIndexRepository({
+			concepts: initialPacks.map((pack) => ({
+				conceptId: pack.conceptId,
+				stage: pack.stage,
+				gradeOrTrack: pack.gradeOrTrack,
+				subject: pack.subject,
+				topicSlug: pack.topicSlug,
+				title: pack.title,
+				r2Key: r2KeyForConceptPack(pack.conceptId, pack.version),
+				version: pack.version,
+				updatedAt: new Date("2026-11-05T00:00:00.000Z")
+			}))
+		})
+	const seededUsers = seed.users ?? [DEFAULT_SERVER_ADMIN_ACTOR]
+
 	return Layer.merge(
 		makeInMemoryAdminStoreLayer({
 			...seed,
-			sharedPacksMap
+			users: seededUsers,
+			packs: initialPacks,
+			sharedPacksMap,
+			indexRepo,
+			r2Reader
 		}),
-		makeCurriculumStoreFromMapLayer(sharedPacksMap)
+		makeBackedCurriculumStoreLayer({
+			indexRepo,
+			r2Reader,
+			fallbackPacksById: sharedPacksMap
+		})
 	)
 }
+
+export const makeDrizzleAndR2CurriculumAdminLayers = (
+	r2Bucket: R2BucketLike,
+	seed: AdminSeedState = {}
+): Layer.Layer<AdminStore | CurriculumStore, never, DatabaseClient> =>
+	Layer.unwrap(
+		Effect.gen(function*() {
+			const db = yield* DatabaseClient
+			const indexRepo = makeDrizzleCurriculumIndexRepository(db)
+			const r2Reader = makeR2ContentPackReader(r2Bucket)
+			return makeSharedCurriculumAndAdminStoreLayers({
+				...seed,
+				indexRepo,
+				r2Reader
+			})
+		})
+	)

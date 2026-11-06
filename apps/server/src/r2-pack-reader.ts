@@ -17,7 +17,8 @@ export interface R2ObjectBodyLike {
 
 export interface R2BucketLike {
 	readonly get: (key: string) => Promise<R2ObjectBodyLike | null>
-	readonly put?: (key: string, value: string) => Promise<void>
+	readonly put?: ((key: string, value: string) => Promise<void>) | undefined
+	readonly delete?: ((key: string) => Promise<void>) | undefined
 }
 
 export interface R2ContentPackReader {
@@ -25,16 +26,28 @@ export interface R2ContentPackReader {
 		conceptId: ConceptId,
 		version: number
 	) => Effect.Effect<ConceptPack, ConceptNotFoundError>
+	readonly writeConceptPack: (pack: ConceptPack) => Effect.Effect<string>
+	readonly deleteConceptPack: (
+		conceptId: ConceptId,
+		version: number
+	) => Effect.Effect<void>
 	readonly readExamPack: (
 		examId: ExamId,
 		version: number
 	) => Effect.Effect<ExamUpsertInput, ExamNotFoundError>
+	readonly writeExamPack: (exam: ExamUpsertInput) => Effect.Effect<string>
 }
 
 const decodeConceptPackJson = Schema.decodeUnknownEffect(
 	Schema.fromJsonString(ConceptPack)
 )
+const encodeConceptPackJson = Schema.encodeSync(
+	Schema.fromJsonString(ConceptPack)
+)
 const decodeExamPackJson = Schema.decodeUnknownEffect(
+	Schema.fromJsonString(ExamUpsertInput)
+)
+const encodeExamPackJson = Schema.encodeSync(
 	Schema.fromJsonString(ExamUpsertInput)
 )
 
@@ -54,6 +67,9 @@ export const makeInMemoryR2Bucket = (
 		},
 		put: async (key, value) => {
 			objects.set(key, value)
+		},
+		delete: async (key) => {
+			objects.delete(key)
 		}
 	}
 }
@@ -79,6 +95,24 @@ export const makeR2ContentPackReader = (
 				Effect.mapError(() => new ConceptNotFoundError({ conceptId }))
 			)
 		}),
+	writeConceptPack: (pack) =>
+		Effect.gen(function*() {
+			const key = r2KeyForConceptPack(pack.conceptId, pack.version)
+			const json = encodeConceptPackJson(pack)
+			if (bucket.put !== undefined) {
+				const putFn = bucket.put
+				yield* Effect.promise(() => putFn(key, json))
+			}
+			return key
+		}),
+	deleteConceptPack: (conceptId, version) =>
+		Effect.gen(function*() {
+			const key = r2KeyForConceptPack(conceptId, version)
+			if (bucket.delete !== undefined) {
+				const deleteFn = bucket.delete
+				yield* Effect.promise(() => deleteFn(key))
+			}
+		}),
 	readExamPack: (examId, version) =>
 		Effect.gen(function*() {
 			const key = r2KeyForExamPack(examId, version)
@@ -96,5 +130,15 @@ export const makeR2ContentPackReader = (
 			return yield* decodeExamPackJson(rawJson).pipe(
 				Effect.mapError(() => new ExamNotFoundError({ examId }))
 			)
+		}),
+	writeExamPack: (exam) =>
+		Effect.gen(function*() {
+			const key = r2KeyForExamPack(exam.examId, exam.version)
+			const json = encodeExamPackJson(exam)
+			if (bucket.put !== undefined) {
+				const putFn = bucket.put
+				yield* Effect.promise(() => putFn(key, json))
+			}
+			return key
 		})
 })

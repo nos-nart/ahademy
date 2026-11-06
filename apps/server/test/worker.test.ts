@@ -57,6 +57,34 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 			expect(response.status).toBe(200)
 			const text = yield* Effect.promise(() => response.text())
 			expect(text).toContain("chem-10-mol-mass")
+			expect(text).toContain("chem-11-chemical-equilibrium")
+
+			const listPacksPayload = `${JSON.stringify({
+				_tag: "Request",
+				id: "2",
+				tag: "ListConceptPacks",
+				payload: {
+					stage: undefined,
+					gradeOrTrack: undefined,
+					subject: "chemistry"
+				},
+				headers: []
+			})}\n`
+			const listPacksResp = yield* Effect.promise(() =>
+				worker.fetch(
+					new Request("http://localhost:3000/rpc", {
+						method: "POST",
+						headers: {
+							"content-type": "application/ndjson"
+						},
+						body: listPacksPayload
+					})
+				)
+			)
+			expect(listPacksResp.status).toBe(200)
+			const listPacksText = yield* Effect.promise(() => listPacksResp.text())
+			expect(listPacksText).toContain("chem-11-chemical-equilibrium")
+			expect(listPacksText).toContain("eli5Block")
 			yield* Effect.promise(() => worker.dispose())
 		})
 	)
