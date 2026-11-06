@@ -162,6 +162,10 @@ export function StudentProgressDashboard({
 									{locale === "en"
 										? `Recommended Next Step: ${repairBrief.recommendedNextAction.conceptTitle}`
 										: `Hành động ưu tiên tiếp theo: ${repairBrief.recommendedNextAction.conceptTitle}`}
+									{repairBrief.recommendedNextAction.problemTypeTitle !==
+									undefined
+										? ` • ${repairBrief.recommendedNextAction.problemTypeTitle}`
+										: ""}
 								</p>
 								<div className="text-muted-foreground">
 									<StemMarkdownRenderer

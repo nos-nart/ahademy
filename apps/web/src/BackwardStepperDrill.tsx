@@ -112,7 +112,7 @@ function BackwardStepperDrillBody({
 															const isCorrect =
 																rule.nodeId === activeGoal.correctRuleNodeId
 															onSelectRuleOutcome?.({
-																ruleNodeId: rule.nodeId,
+																ruleNodeId: activeGoal.nodeId,
 																isCorrect,
 																promptSummary: `${activeGoal.targetSymbol} — ${activeGoal.promptQuestion}`,
 																hintMessage:

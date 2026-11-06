@@ -347,27 +347,36 @@ export function recordConceptAttemptOutcome(
 	event: LearningAttemptEvent
 ): StudentLearningLoopState {
 	const now = event.timestampEpochMs ?? Date.now()
+	const isFullAssessmentAttempt =
+		event.source === "practice_exercise" || event.source === "mock_exam"
 	const existingMastery = state.mastery.find(
 		(m) => m.conceptId === event.conceptId
 	)
-	const updatedMasteryRecord: ConceptMasteryRecord = {
-		userId: state.summary.userId,
-		conceptId: event.conceptId,
-		attemptsCount: (existingMastery?.attemptsCount ?? 0) + 1,
-		correctCount:
-			(existingMastery?.correctCount ?? 0) + (event.isCorrect ? 1 : 0),
-		lastFailedNodeId: event.isCorrect
-			? undefined
-			: (event.failedNodeId ?? existingMastery?.lastFailedNodeId),
-		updatedAtEpochMs: now
-	}
+	const shouldUpdateMastery = isFullAssessmentAttempt || !event.isCorrect
+	const updatedMasteryRecord: ConceptMasteryRecord | undefined =
+		shouldUpdateMastery
+			? {
+					userId: state.summary.userId,
+					conceptId: event.conceptId,
+					attemptsCount: (existingMastery?.attemptsCount ?? 0) + 1,
+					correctCount:
+						(existingMastery?.correctCount ?? 0) +
+						(isFullAssessmentAttempt && event.isCorrect ? 1 : 0),
+					lastFailedNodeId: event.isCorrect
+						? undefined
+						: (event.failedNodeId ?? existingMastery?.lastFailedNodeId),
+					updatedAtEpochMs: now
+				}
+			: existingMastery
 
 	const nextMastery =
-		existingMastery !== undefined
-			? state.mastery.map((m) =>
-					m.conceptId === event.conceptId ? updatedMasteryRecord : m
-				)
-			: [...state.mastery, updatedMasteryRecord]
+		updatedMasteryRecord === undefined
+			? state.mastery
+			: existingMastery !== undefined
+				? state.mastery.map((m) =>
+						m.conceptId === event.conceptId ? updatedMasteryRecord : m
+					)
+				: [...state.mastery, updatedMasteryRecord]
 
 	const mistakeId = buildMistakeId(event)
 	let nextMistakeQueue: ReadonlyArray<StudentMistakeItem>

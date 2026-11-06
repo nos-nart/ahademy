@@ -288,6 +288,23 @@ function ConceptReaderBody({
 		})
 	}
 
+	const backwardStepperElement = (
+		<BackwardStepperDrill
+			resetKey={activeResetKey}
+			tree={activeTree}
+			forwardExecution={activeForwardExecution}
+			onSelectRuleOutcome={(outcome) =>
+				recordTopicAttempt({
+					failedNodeId: outcome.ruleNodeId,
+					source: "backward_stepper",
+					isCorrect: outcome.isCorrect,
+					promptSummary: outcome.promptSummary,
+					repairHintMarkdown: outcome.hintMessage
+				})
+			}
+		/>
+	)
+
 	return (
 		<article className="space-y-6">
 			<header className="flex flex-wrap items-start justify-between gap-4">
@@ -868,36 +885,10 @@ function ConceptReaderBody({
 						</CardContent>
 					</Card>
 
-					<BackwardStepperDrill
-						resetKey={activeResetKey}
-						tree={activeTree}
-						forwardExecution={activeForwardExecution}
-						onSelectRuleOutcome={(outcome) =>
-							recordTopicAttempt({
-								failedNodeId: outcome.ruleNodeId,
-								source: "backward_stepper",
-								isCorrect: outcome.isCorrect,
-								promptSummary: outcome.promptSummary,
-								repairHintMarkdown: outcome.hintMessage
-							})
-						}
-					/>
+					{backwardStepperElement}
 				</section>
 			) : (
-				<BackwardStepperDrill
-					resetKey={activeResetKey}
-					tree={activeTree}
-					forwardExecution={activeForwardExecution}
-					onSelectRuleOutcome={(outcome) =>
-						recordTopicAttempt({
-							failedNodeId: outcome.ruleNodeId,
-							source: "backward_stepper",
-							isCorrect: outcome.isCorrect,
-							promptSummary: outcome.promptSummary,
-							repairHintMarkdown: outcome.hintMessage
-						})
-					}
-				/>
+				backwardStepperElement
 			)}
 
 			{allPracticeExercises.length > 0 ? (
