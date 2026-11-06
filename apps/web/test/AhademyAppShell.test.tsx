@@ -655,4 +655,42 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			redirect: "/admin/moderation"
 		})
 	})
+
+	it("adapts the Learn workspace across Primary (Tiểu học), Secondary (THCS), and High School (THPT) stages with interactive labs", () => {
+		const primaryHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="learn" initialSelectedStage="primary" />
+		)
+		expect(primaryHtml).toContain('data-slot="learn-stage-filter"')
+		expect(primaryHtml).toContain('data-slot="primary-quest-banner"')
+		expect(primaryHtml).toContain("Nhiệm vụ Khám phá 15 phút")
+		expect(primaryHtml).toContain('data-slot="interactive-lab-drill"')
+		expect(primaryHtml).toContain(
+			"Bài toán Tổng - Tỉ bằng Sơ đồ đoạn thẳng (Ôn thi Lớp 6 CLC)"
+		)
+
+		const middleHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="learn" initialSelectedStage="middle" />
+		)
+		expect(middleHtml).toContain("THCS")
+		expect(middleHtml).not.toContain('data-slot="primary-quest-banner"')
+		expect(middleHtml).toContain(
+			"Khối lượng riêng và Lực đẩy Archimedes (Khoa học tự nhiên Lớp 8)"
+		)
+		expect(middleHtml).toContain(
+			"Thí nghiệm KHTN 8: Điều chỉnh Thể tích phần chìm V để nâng khối hàng 20 N"
+		)
+
+		const primaryEnHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="learn"
+				initialSelectedStage="primary"
+				initialLocale="en"
+			/>
+		)
+		expect(primaryEnHtml).toContain("Primary School")
+		expect(primaryEnHtml).toContain("15-Min Discovery Quest")
+		expect(primaryEnHtml).toContain(
+			"Sum-Ratio Word Problems with Visual Bar Models (Grade 6 Magnet Prep)"
+		)
+	})
 })

@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect"
 import { InvalidBackwardGraphError } from "./errors"
 import { BackwardNodeId, ConceptId, QuestionId } from "./ids"
+import { InteractiveLabBlock, NodeRepresentationMode } from "./interactive-lab"
 
 export const EducationStage = Schema.Literals([
 	"primary",
@@ -9,6 +10,38 @@ export const EducationStage = Schema.Literals([
 	"university"
 ])
 export type EducationStage = typeof EducationStage.Type
+
+export const STAGE_VI_LABELS: Readonly<Record<EducationStage, string>> = {
+	primary: "Tiểu học",
+	middle: "THCS",
+	high_school: "THPT",
+	university: "Đại học"
+}
+
+export const STAGE_EN_LABELS: Readonly<Record<EducationStage, string>> = {
+	primary: "Primary School",
+	middle: "Secondary School",
+	high_school: "High School",
+	university: "University"
+}
+
+export const STAGE_PEDAGOGY_LABELS_VI: Readonly<
+	Record<EducationStage, string>
+> = {
+	primary: "Trực quan • Sơ đồ đoạn thẳng • Nhiệm vụ 15 phút (Ôn CLC Lớp 6)",
+	middle: "Cầu nối Thực nghiệm KHTN -> Đại số & Hình học (Ôn thi vào Lớp 10)",
+	high_school: "Đa phương pháp & Định luật bảo toàn (Kỳ thi Tốt nghiệp THPT)",
+	university: "Mô hình hóa định lượng & Tư duy hệ thống"
+}
+
+export const STAGE_PEDAGOGY_LABELS_EN: Readonly<
+	Record<EducationStage, string>
+> = {
+	primary: "Concrete -> Pictorial Bar Models • 15-Min Discovery Quest (Grade 6 CLC Prep)",
+	middle: "Experimental KHTN -> Symbolic Bridge (Grade 10 Entrance Prep)",
+	high_school: "Multi-Method & Conservation Laws (National High School Exam)",
+	university: "Quantitative Modeling & Systems Thinking"
+}
 
 export const Subject = Schema.Literals([
 	"math",
@@ -94,6 +127,8 @@ export const FormulaOrRuleNode = Schema.Struct({
 	nodeId: BackwardNodeId,
 	formulaLatex: Schema.String,
 	explanation: Schema.String,
+	representationMode: Schema.optional(NodeRepresentationMode),
+	visualCueText: Schema.optional(Schema.String),
 	requiredNodeIds: Schema.Array(BackwardNodeId),
 	distractorHint: Schema.optional(Schema.String)
 })
@@ -289,6 +324,7 @@ export const ConceptPack = Schema.Struct({
 	eli5Block: Schema.optional(Eli5Block),
 	realWorldHook: RealWorldHook,
 	analogyBlock: AnalogyBlock,
+	interactiveLab: Schema.optional(InteractiveLabBlock),
 	backwardTree: BackwardTree,
 	forwardExecution: ForwardExecution,
 	problemTypes: Schema.optional(Schema.Array(ProblemType))

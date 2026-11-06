@@ -12,6 +12,10 @@ import {
 	resolveExerciseCounterfactualTwist,
 	ShortResponseAnswer,
 	type SolutionMethod,
+	STAGE_EN_LABELS,
+	STAGE_PEDAGOGY_LABELS_EN,
+	STAGE_PEDAGOGY_LABELS_VI,
+	STAGE_VI_LABELS,
 	type StudentMistakeSource,
 	SUBJECT_METHODOLOGY_LABELS,
 	SUBJECT_METHODOLOGY_LABELS_EN,
@@ -36,6 +40,7 @@ import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { useI18n } from "./i18n"
+import { InteractiveLabDrill } from "./InteractiveLabDrill"
 import {
 	EMPTY_PROGRESS_VIEW_DATA,
 	markMistakeRepairedInAtoms,
@@ -320,9 +325,19 @@ function ConceptReaderBody({
 			<header className="flex flex-wrap items-start justify-between gap-4">
 				<div className="space-y-2">
 					<div className="flex flex-wrap items-center gap-2">
+						<Badge variant="default" data-slot="concept-stage-badge">
+							{locale === "en"
+								? STAGE_EN_LABELS[pack.stage]
+								: STAGE_VI_LABELS[pack.stage]}
+						</Badge>
 						<Badge variant="secondary">{pack.gradeOrTrack}</Badge>
 						<Badge variant="outline">
 							{locale === "en" ? pack.subject : SUBJECT_VI_LABELS[pack.subject]}
+						</Badge>
+						<Badge variant="outline" data-slot="stage-pedagogy-badge">
+							{locale === "en"
+								? STAGE_PEDAGOGY_LABELS_EN[pack.stage]
+								: STAGE_PEDAGOGY_LABELS_VI[pack.stage]}
 						</Badge>
 						<Badge
 							variant="secondary"
@@ -575,6 +590,34 @@ function ConceptReaderBody({
 				) : null}
 			</div>
 
+			{pack.stage === "primary" ? (
+				<Card
+					size="sm"
+					data-slot="primary-quest-banner"
+					className="border-2 border-primary/50 bg-primary/10"
+				>
+					<CardContent className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
+						<div className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
+							<Badge variant="default">
+								{locale === "en"
+									? "15-Min Discovery Quest"
+									: "Nhiệm vụ Khám phá 15 phút"}
+							</Badge>
+							<span>
+								{locale === "en"
+									? "Parent & Student Guide: Predict → Manipulate the visual model → Step through the bar diagram → Solve 3 practice challenges."
+									: "Góc Phụ huynh & Học sinh Tiểu học: Dự đoán → Thao tác mô hình trực quan → Suy luận trên sơ đồ → Hoàn thành 3 thử thách."}
+							</span>
+						</div>
+						<Badge variant="secondary">
+							{locale === "en"
+								? `Mastery: ${solvedCount}/${allPracticeExercises.length} challenges`
+								: `Hoàn thành: ${solvedCount}/${allPracticeExercises.length} thử thách`}
+						</Badge>
+					</CardContent>
+				</Card>
+			) : null}
+
 			<section
 				aria-label={t.conceptReader.realWorldAria}
 				data-slot="concept-intuition-section"
@@ -597,6 +640,13 @@ function ConceptReaderBody({
 							<StemMarkdownRenderer markdown={pack.eli5Block.bodyMarkdown} />
 						</CardContent>
 					</Card>
+				) : null}
+
+				{pack.interactiveLab !== undefined ? (
+					<InteractiveLabDrill
+						resetKey={`${resetKey}-${pack.conceptId}`}
+						lab={pack.interactiveLab}
+					/>
 				) : null}
 
 				<div

@@ -4,6 +4,10 @@ import {
 	ConceptPack,
 	QuestionId
 } from "@ahademy/domain"
+import {
+	PRIMARY_AND_MIDDLE_SEED_PACKS,
+	PRIMARY_AND_MIDDLE_SEED_PACKS_EN
+} from "./k12-stage-seed-packs"
 
 export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
@@ -29,6 +33,32 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 			title: "Số mol giống như thùng nước ngọt đóng sẵn 24 lon",
 			bodyMarkdown:
 				"Nhà máy không đếm từng lon mà đếm theo thùng. Mỗi thùng luôn có đúng 24 lon, nhưng thùng sữa nặng hơn thùng nước khoáng. Trong hóa học, $1\\text{ mol}$ luôn chứa $6.022 \\times 10^{23}$ hạt, còn khối lượng mol $M$ chính là cân nặng của 1 thùng đó."
+		},
+		interactiveLab: {
+			_tag: "BalanceScaleManipulative",
+			title: "Cân thăng bằng Lượng chất: Cân 0.25 mol Fe₂O₃ (M = 160 g/mol)",
+			instructionMarkdown:
+				"Trên đĩa cân trái có $0.25\\text{ mol Fe}_2\\text{O}_3$ với khối lượng mol $M = 160\\text{ g/mol}$. Hãy bấm nút điều chỉnh quả cân bên phải (mỗi bước $10\\text{ g}$) cho đến khi cân thăng bằng ở đúng khối lượng $m = n \\times M = 40\\text{ g}$.",
+			prediction: {
+				questionMarkdown:
+					"Dự đoán trước khi đặt quả cân: Nếu $1\\text{ mol Fe}_2\\text{O}_3$ nặng $160\\text{ g}$ thì $0.25\\text{ mol}$ (tức $\\frac{1}{4}\\text{ mol}$) sẽ nặng bao nhiêu gam?",
+				options: [
+					"40 g (vì m = 0.25 × 160)",
+					"80 g (vì lấy 160 chia 2)",
+					"160 g (vì khối lượng không phụ thuộc số mol)"
+				],
+				correctOptionIndex: 0,
+				explanationMarkdown:
+					"Áp dụng $m = n \\times M = 0.25 \\times 160 = 40\\text{ g}$."
+			},
+			leftPanLabel: "Đĩa trái: 0.25 mol Fe₂O₃ (M = 160 g/mol)",
+			rightPanLabel: "Đĩa phải: Khối lượng quả cân m",
+			initialRightWeight: 20,
+			targetRightWeight: 40,
+			stepWeight: 10,
+			unitLabel: "g",
+			deductionTakeawayMarkdown:
+				"**Công thức quy đổi cốt lõi:** $m = n \\times M$. Muốn tìm khối lượng $m$ (gam), ta luôn nhân số mol $n$ với khối lượng mol $M$ (g/mol)."
 		},
 		backwardTree: {
 			goalNodeId: BackwardNodeId.makeUnsafe("goal-mass"),
@@ -2268,7 +2298,8 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 				]
 			}
 		]
-	})
+	}),
+	...PRIMARY_AND_MIDDLE_SEED_PACKS
 ]
 
 export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
@@ -2296,6 +2327,32 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 			title: "A mole is like a factory-sealed 24-pack of beverage cans",
 			bodyMarkdown:
 				"Factories count by cases instead of individual cans. Every case holds 24 cans, yet a case of milk weighs more than a case of sparkling water. In chemistry, $1\\text{ mol}$ always holds $6.022 \\times 10^{23}$ particles, and molar mass $M$ is the weight of one full case."
+		},
+		interactiveLab: {
+			_tag: "BalanceScaleManipulative",
+			title: "Stoichiometry Balance: Weigh 0.25 mol Fe₂O₃ (M = 160 g/mol)",
+			instructionMarkdown:
+				"The left pan holds $0.25\\text{ mol Fe}_2\\text{O}_3$ with molar mass $M = 160\\text{ g/mol}$. Adjust the right pan weight (in $10\\text{ g}$ steps) until the scale balances at $m = n \\times M = 40\\text{ g}$.",
+			prediction: {
+				questionMarkdown:
+					"Predict before placing weights: If $1\\text{ mol Fe}_2\\text{O}_3$ weighs $160\\text{ g}$, how many grams does $0.25\\text{ mol}$ ($\\frac{1}{4}\\text{ mol}$) weigh?",
+				options: [
+					"40 g (because m = 0.25 × 160)",
+					"80 g (dividing 160 by 2)",
+					"160 g (mass does not depend on moles)"
+				],
+				correctOptionIndex: 0,
+				explanationMarkdown:
+					"Apply $m = n \\times M = 0.25 \\times 160 = 40\\text{ g}$."
+			},
+			leftPanLabel: "Left Pan: 0.25 mol Fe₂O₃ (M = 160 g/mol)",
+			rightPanLabel: "Right Pan: Counterweight m",
+			initialRightWeight: 20,
+			targetRightWeight: 40,
+			stepWeight: 10,
+			unitLabel: "g",
+			deductionTakeawayMarkdown:
+				"**Core Conversion Rule:** $m = n \\times M$. To find mass $m$ (in grams), multiply the amount of substance $n$ (in moles) by the molar mass $M$ (g/mol)."
 		},
 		backwardTree: {
 			goalNodeId: BackwardNodeId.makeUnsafe("goal-mass"),
@@ -4073,5 +4130,6 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 				]
 			}
 		]
-	})
+	}),
+	...PRIMARY_AND_MIDDLE_SEED_PACKS_EN
 ]

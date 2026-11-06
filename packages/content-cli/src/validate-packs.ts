@@ -59,10 +59,12 @@ export const validateBilingualSeedPacks = (
 
 			if (
 				viPack.conceptId !== enPack.conceptId ||
-				viPack.subject !== enPack.subject
+				viPack.subject !== enPack.subject ||
+				viPack.stage !== enPack.stage ||
+				viPack.interactiveLab?._tag !== enPack.interactiveLab?._tag
 			) {
 				return yield* new InvalidBackwardGraphError({
-					reason: `Seed pack mismatch at index ${i}: VI (${viPack.conceptId}, ${viPack.subject}) vs EN (${enPack.conceptId}, ${enPack.subject}).`
+					reason: `Seed pack mismatch at index ${i}: VI (${viPack.conceptId}, ${viPack.stage}, ${viPack.subject}, lab=${viPack.interactiveLab?._tag ?? "none"}) vs EN (${enPack.conceptId}, ${enPack.stage}, ${enPack.subject}, lab=${enPack.interactiveLab?._tag ?? "none"}).`
 				})
 			}
 

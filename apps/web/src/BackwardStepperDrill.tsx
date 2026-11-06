@@ -8,6 +8,7 @@ import {
 	type GoalNode
 } from "@ahademy/domain"
 import {
+	Badge,
 	Button,
 	Card,
 	CardContent,
@@ -47,7 +48,7 @@ function BackwardStepperDrillBody({
 		| ((outcome: BackwardRuleSelectionOutcome) => void)
 		| undefined
 }) {
-	const { t } = useI18n()
+	const { locale, t } = useI18n()
 	const machine = StepperContext.useMachine()
 	const send = useAtomSet(machine.send)
 	const ruleNodes = tree.nodes.filter(
@@ -103,7 +104,35 @@ function BackwardStepperDrillBody({
 									</p>
 									<ul className="space-y-2">
 										{ruleNodes.map((rule) => (
-											<li key={rule.nodeId}>
+											<li key={rule.nodeId} className="space-y-1">
+												<div className="flex flex-wrap items-center gap-2">
+													{rule.representationMode !== undefined ? (
+														<Badge
+															variant="secondary"
+															data-slot="cpa-representation-badge"
+														>
+															{rule.representationMode === "pictorial_bar"
+																? locale === "en"
+																	? "Bar Model"
+																	: "Sơ đồ đoạn thẳng"
+																: rule.representationMode === "concrete_visual"
+																	? locale === "en"
+																		? "Concrete Visual"
+																		: "Trực quan"
+																	: locale === "en"
+																		? "Symbolic Formula"
+																		: "Công thức ký hiệu"}
+														</Badge>
+													) : null}
+													{rule.visualCueText !== undefined ? (
+														<span
+															data-slot="cpa-visual-cue"
+															className="text-xs font-medium text-muted-foreground"
+														>
+															{rule.visualCueText}
+														</span>
+													) : null}
+												</div>
 												<Button
 													type="button"
 													variant="outline"

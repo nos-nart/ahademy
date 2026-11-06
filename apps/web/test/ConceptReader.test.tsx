@@ -207,4 +207,30 @@ describe("ConceptReader SSR and multi-method problem-solving rendering", () => {
 		expect(html).toContain('data-slot="practice-what-if-twist-card"')
 		expect(html).toContain("Thử thách Đổi giả thiết (What-If)")
 	})
+
+	it("renders Brilliant-style Predict -> Manipulate -> Deduce interactive labs for Primary and Secondary concept packs", () => {
+		const primaryMathPack = HIGH_SCHOOL_SEED_PACKS.find(
+			(p) => p.conceptId === "math-5-sum-ratio-bar-model"
+		)!
+		const primaryHtml = renderToString(
+			<ConceptReader resetKey={primaryMathPack.conceptId} pack={primaryMathPack} />
+		)
+		expect(primaryHtml).toContain('data-slot="interactive-lab-drill"')
+		expect(primaryHtml).toContain('data-slot="interactive-lab-predicting"')
+		expect(primaryHtml).toContain('data-slot="primary-quest-banner"')
+		expect(primaryHtml).toContain(
+			"Thao tác Sơ đồ đoạn thẳng: Chia 50 viên bi theo tỉ số 2:3"
+		)
+
+		const middleMathPack = HIGH_SCHOOL_SEED_PACKS.find(
+			(p) => p.conceptId === "math-9-vieta-entrance10"
+		)!
+		const middleHtml = renderToString(
+			<ConceptReader resetKey={middleMathPack.conceptId} pack={middleMathPack} />
+		)
+		expect(middleHtml).toContain('data-slot="interactive-lab-drill"')
+		expect(middleHtml).toContain(
+			"Cân thăng bằng Đại số Lớp 9: Khớp biểu thức x₁² + x₂² = S² - 2P"
+		)
+	})
 })

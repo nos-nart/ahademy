@@ -6,7 +6,10 @@ import {
 	type AdminGuardActor,
 	computeStudentGamificationState,
 	createDefaultUserAcademicProfile,
+	type EducationStage,
 	type QuestionAiCoachingRequest,
+	STAGE_EN_LABELS,
+	STAGE_VI_LABELS,
 	type Subject,
 	SUBJECT_VI_LABELS
 } from "@ahademy/domain"
@@ -118,6 +121,7 @@ export type AhademyNavTab =
 export interface AhademyAppShellProps {
 	readonly initialTab?: AhademyNavTab | undefined
 	readonly initialAdminSection?: AdminWorkspaceSection | undefined
+	readonly initialSelectedStage?: "all" | EducationStage | undefined
 	readonly initialSelectedSubject?: "all" | Subject | undefined
 	readonly initialSelectedConceptId?: string | undefined
 	readonly initialLocale?: AhademyLocale | undefined
@@ -160,6 +164,12 @@ const TAB_HREFS: Record<AhademyNavTab, string> = {
 	admin: "/admin",
 	settings: "/settings"
 }
+
+const LEARN_FILTER_STAGES: ReadonlyArray<EducationStage> = [
+	"primary",
+	"middle",
+	"high_school"
+]
 
 const LEARN_FILTER_SUBJECTS: ReadonlyArray<Subject> = [
 	"chemistry",
@@ -319,6 +329,7 @@ export function AhademyFooter({
 function AhademyAppShellBody({
 	initialTab = "learn",
 	initialAdminSection = "exams",
+	initialSelectedStage = "all",
 	initialSelectedSubject = "all",
 	initialSelectedConceptId,
 	initialTheme = "light",
@@ -329,6 +340,7 @@ function AhademyAppShellBody({
 }: {
 	readonly initialTab?: AhademyNavTab | undefined
 	readonly initialAdminSection?: AdminWorkspaceSection | undefined
+	readonly initialSelectedStage?: "all" | EducationStage | undefined
 	readonly initialSelectedSubject?: "all" | Subject | undefined
 	readonly initialSelectedConceptId?: string | undefined
 	readonly initialTheme?: AhademyTheme | undefined
@@ -362,6 +374,9 @@ function AhademyAppShellBody({
 		setPrevInitialAdminSection(initialAdminSection)
 		setAdminSection(initialAdminSection)
 	}
+	const [selectedStage, setSelectedStage] = useState<"all" | EducationStage>(
+		initialSelectedStage
+	)
 	const [selectedSubject, setSelectedSubject] = useState<"all" | Subject>(
 		initialSelectedSubject
 	)
@@ -435,10 +450,14 @@ function AhademyAppShellBody({
 					HIGH_SCHOOL_SEED_PACKS_EN
 				)
 			: viCatalogPacks
+	const stageFilteredPacks =
+		selectedStage === "all"
+			? seedPacks
+			: seedPacks.filter((pack) => pack.stage === selectedStage)
 	const filteredLearnPacks =
 		selectedSubject === "all"
-			? seedPacks
-			: seedPacks.filter((pack) => pack.subject === selectedSubject)
+			? stageFilteredPacks
+			: stageFilteredPacks.filter((pack) => pack.subject === selectedSubject)
 	const activeConcept =
 		(selectedConceptId !== undefined
 			? (filteredLearnPacks.find(
@@ -843,6 +862,48 @@ function AhademyAppShellBody({
 								className="border-2 border-border bg-card/85"
 							>
 								<CardContent className="space-y-3 py-3">
+									<div
+										data-slot="learn-stage-filter"
+										className="flex flex-wrap items-center gap-1.5 border-b border-border pb-2.5"
+									>
+										<span className="mr-1 text-xs font-bold uppercase tracking-wide text-foreground">
+											{locale === "en" ? "Stage:" : "Cấp học:"}
+										</span>
+										<Button
+											type="button"
+											size="xs"
+											data-slot="learn-stage-pill"
+											variant={
+												selectedStage === "all" ? "default" : "secondary"
+											}
+											onClick={() => {
+												setSelectedStage("all")
+												setSelectedConceptId(undefined)
+											}}
+										>
+											{locale === "en" ? "All K-12 Stages" : "Tất cả Cấp học"}
+										</Button>
+										{LEARN_FILTER_STAGES.map((stage) => (
+											<Button
+												key={stage}
+												type="button"
+												size="xs"
+												data-slot="learn-stage-pill"
+												variant={
+													selectedStage === stage ? "default" : "secondary"
+												}
+												onClick={() => {
+													setSelectedStage(stage)
+													setSelectedConceptId(undefined)
+												}}
+											>
+												{locale === "en"
+													? STAGE_EN_LABELS[stage]
+													: STAGE_VI_LABELS[stage]}
+											</Button>
+										))}
+									</div>
+
 									<div className="flex flex-wrap items-center justify-between gap-3">
 										<div className="flex flex-wrap items-center gap-2">
 											<label
@@ -1061,6 +1122,7 @@ function AhademyAppShellBody({
 export function AhademyAppShell({
 	initialTab = "learn",
 	initialAdminSection = "exams",
+	initialSelectedStage = "all",
 	initialSelectedSubject = "all",
 	initialSelectedConceptId,
 	initialLocale = DEFAULT_LOCALE,
@@ -1081,6 +1143,7 @@ export function AhademyAppShell({
 				<AhademyAppShellBody
 					initialTab={initialTab}
 					initialAdminSection={initialAdminSection}
+					initialSelectedStage={initialSelectedStage}
 					initialSelectedSubject={initialSelectedSubject}
 					initialSelectedConceptId={initialSelectedConceptId}
 					initialTheme={initialTheme}

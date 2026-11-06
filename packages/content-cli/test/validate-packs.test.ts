@@ -14,10 +14,28 @@ describe("Offline content-cli seed pack validator", () => {
 					HIGH_SCHOOL_SEED_PACKS,
 					HIGH_SCHOOL_SEED_PACKS_EN
 				)
-			expect(validatedVi.length).toBe(6)
+			expect(validatedVi.length).toBe(10)
 			expect(validatedVi[0]?.title).toContain("Tính khối lượng chất")
+			expect(validatedVi[0]?.interactiveLab?._tag).toBe(
+				"BalanceScaleManipulative"
+			)
 			expect(validatedVi[0]?.problemTypes?.length).toBe(2)
 			expect(validatedVi[0]?.problemTypes?.[0]?.methods.length).toBe(2)
+
+			const primaryMathVi = validatedVi.find(
+				(p) => p.conceptId === "math-5-sum-ratio-bar-model"
+			)
+			expect(primaryMathVi?.stage).toBe("primary")
+			expect(primaryMathVi?.interactiveLab?._tag).toBe("BarModelManipulative")
+
+			const middleKhtnVi = validatedVi.find(
+				(p) => p.conceptId === "khtn-8-archimedes-buoyancy"
+			)
+			expect(middleKhtnVi?.stage).toBe("middle")
+			expect(middleKhtnVi?.subject).toBe("natural_science")
+			expect(middleKhtnVi?.interactiveLab?._tag).toBe(
+				"ParameterSandboxManipulative"
+			)
 
 			const chemEqVi = validatedVi.find(
 				(p) => p.conceptId === "chem-11-chemical-equilibrium"
@@ -34,7 +52,7 @@ describe("Offline content-cli seed pack validator", () => {
 				chemEqVi?.problemTypes?.[1]?.practiceExercises?.map((e) => e.difficulty)
 			).toEqual(["basic", "intermediate", "advanced"])
 
-			expect(validatedEn.length).toBe(6)
+			expect(validatedEn.length).toBe(10)
 			expect(validatedEn[0]?.title).toContain("Calculating Substance Mass")
 			const chemEqEn = validatedEn.find(
 				(p) => p.conceptId === "chem-11-chemical-equilibrium"
