@@ -14,5 +14,7 @@ export * from "./exam-scoring"
 export * from "./docx-exam-parser"
 export * from "./pdf-exam-parser"
 export * from "./ai/byok-tutor"
+export * from "./domains/curriculum/active-intuition"
+export * from "./domains/identity/academic-profile"
+export * from "./domains/progress/gamification-and-repair"
 export * from "./learning-loop"
-

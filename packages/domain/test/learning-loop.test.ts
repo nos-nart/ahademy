@@ -8,6 +8,7 @@ import {
 	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
 	deriveMethodRecognitionAndTrapCheck,
+	evaluateAdminRouteGuard,
 	ExamId,
 	formatAcademicIdentityBadge,
 	markMistakeRepaired,
@@ -659,5 +660,35 @@ describe("Learning Loop Domain Model", () => {
 		expect(
 			formatAcademicIdentityBadge(verifiedTeacherProfile, 4, "vi")
 		).toContain("✓")
+	})
+
+	it("evaluates the admin route guard across admin, student, teacher, and banned actors", () => {
+		expect(evaluateAdminRouteGuard(undefined, "vi")).toEqual({ allowed: true })
+		expect(evaluateAdminRouteGuard({ role: "admin" }, "vi")).toEqual({
+			allowed: true
+		})
+
+		const studentDecision = evaluateAdminRouteGuard({ role: "student" }, "vi")
+		expect(studentDecision.allowed).toBe(false)
+		if (!studentDecision.allowed) {
+			expect(studentDecision.reason).toBe("forbidden_role")
+			expect(studentDecision.message).toContain("Quản trị viên")
+		}
+
+		const teacherDecision = evaluateAdminRouteGuard({ role: "teacher" }, "en")
+		expect(teacherDecision.allowed).toBe(false)
+		if (!teacherDecision.allowed) {
+			expect(teacherDecision.reason).toBe("forbidden_role")
+			expect(teacherDecision.message).toContain("Ahademy Studio")
+		}
+
+		const bannedAdminDecision = evaluateAdminRouteGuard(
+			{ role: "admin", banned: true },
+			"vi"
+		)
+		expect(bannedAdminDecision.allowed).toBe(false)
+		if (!bannedAdminDecision.allowed) {
+			expect(bannedAdminDecision.reason).toBe("banned")
+		}
 	})
 })

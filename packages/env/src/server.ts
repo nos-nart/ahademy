@@ -27,7 +27,13 @@ export const ServerEnvSchema = Schema.Struct({
 	BETTER_AUTH_URL: Schema.NonEmptyString,
 	CORS_ORIGIN: Schema.NonEmptyString,
 	R2_BUCKET_NAME: Schema.NonEmptyString,
-	R2_PUBLIC_URL: Schema.NonEmptyString
+	R2_PUBLIC_URL: Schema.NonEmptyString,
+	WEB_ORIGIN: Schema.optional(Schema.NonEmptyString),
+	GOOGLE_CLIENT_ID: Schema.optional(Schema.NonEmptyString),
+	GOOGLE_CLIENT_SECRET: Schema.optional(Schema.NonEmptyString),
+	FACEBOOK_CLIENT_ID: Schema.optional(Schema.NonEmptyString),
+	FACEBOOK_CLIENT_SECRET: Schema.optional(Schema.NonEmptyString),
+	EMAIL_FROM: Schema.optional(Schema.NonEmptyString)
 })
 export type ServerEnvShape = typeof ServerEnvSchema.Type
 
@@ -51,12 +57,31 @@ const normalizePort = (rawPort: unknown): unknown => {
 	return rawPort
 }
 
+const normalizeOptionalEnvString = (rawValue: unknown): unknown => {
+	if (rawValue === undefined || rawValue === null) {
+		return undefined
+	}
+	if (typeof rawValue === "string") {
+		const trimmed = rawValue.trim()
+		return trimmed.length > 0 ? trimmed : undefined
+	}
+	return rawValue
+}
+
 export const decodeServerEnv = (
 	raw: Record<string, unknown>
 ): Effect.Effect<ServerEnvShape, InvalidEnvConfigError> =>
 	Schema.decodeUnknownEffect(ServerEnvSchema)({
 		...raw,
-		PORT: normalizePort(raw.PORT)
+		PORT: normalizePort(raw.PORT),
+		WEB_ORIGIN: normalizeOptionalEnvString(raw.WEB_ORIGIN),
+		GOOGLE_CLIENT_ID: normalizeOptionalEnvString(raw.GOOGLE_CLIENT_ID),
+		GOOGLE_CLIENT_SECRET: normalizeOptionalEnvString(raw.GOOGLE_CLIENT_SECRET),
+		FACEBOOK_CLIENT_ID: normalizeOptionalEnvString(raw.FACEBOOK_CLIENT_ID),
+		FACEBOOK_CLIENT_SECRET: normalizeOptionalEnvString(
+			raw.FACEBOOK_CLIENT_SECRET
+		),
+		EMAIL_FROM: normalizeOptionalEnvString(raw.EMAIL_FROM)
 	}).pipe(
 		Effect.mapError(
 			(error) =>
@@ -65,6 +90,11 @@ export const decodeServerEnv = (
 				})
 		)
 	)
+
+const readOptionalVarlockKey = (
+	record: Record<string, unknown>,
+	key: string
+): unknown => (key in record ? record[key] : undefined)
 
 const readRawVarlockServerEnv = (): Record<string, unknown> => {
 	const varlockRecord = ENV as Record<string, unknown>
@@ -78,7 +108,22 @@ const readRawVarlockServerEnv = (): Record<string, unknown> => {
 		BETTER_AUTH_URL: varlockRecord.BETTER_AUTH_URL,
 		CORS_ORIGIN: varlockRecord.CORS_ORIGIN,
 		R2_BUCKET_NAME: varlockRecord.R2_BUCKET_NAME,
-		R2_PUBLIC_URL: varlockRecord.R2_PUBLIC_URL
+		R2_PUBLIC_URL: varlockRecord.R2_PUBLIC_URL,
+		WEB_ORIGIN: readOptionalVarlockKey(varlockRecord, "WEB_ORIGIN"),
+		GOOGLE_CLIENT_ID: readOptionalVarlockKey(varlockRecord, "GOOGLE_CLIENT_ID"),
+		GOOGLE_CLIENT_SECRET: readOptionalVarlockKey(
+			varlockRecord,
+			"GOOGLE_CLIENT_SECRET"
+		),
+		FACEBOOK_CLIENT_ID: readOptionalVarlockKey(
+			varlockRecord,
+			"FACEBOOK_CLIENT_ID"
+		),
+		FACEBOOK_CLIENT_SECRET: readOptionalVarlockKey(
+			varlockRecord,
+			"FACEBOOK_CLIENT_SECRET"
+		),
+		EMAIL_FROM: readOptionalVarlockKey(varlockRecord, "EMAIL_FROM")
 	}
 }
 

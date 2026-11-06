@@ -581,4 +581,50 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(verifiedProgressHtml).toContain("✓ Giáo viên Vật lí Xác thực")
 	})
+
+	it("enforces the admin route guard for non-admin or banned actors and resolves nested /admin/* routes", async () => {
+		const deniedStudentHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="admin"
+				adminGuardActor={{ role: "student" }}
+			/>
+		)
+		expect(deniedStudentHtml).toContain('data-slot="admin-guard-denied"')
+		expect(deniedStudentHtml).not.toContain('data-slot="admin-layout"')
+
+		const deniedBannedAdminHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="admin"
+				adminGuardActor={{ role: "admin", banned: true }}
+			/>
+		)
+		expect(deniedBannedAdminHtml).toContain('data-slot="admin-guard-denied"')
+		expect(deniedBannedAdminHtml).toContain("Tài khoản bị khóa")
+
+		const allowedAdminHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="admin"
+				initialAdminSection="storage"
+				adminGuardActor={{ role: "admin" }}
+			/>
+		)
+		expect(allowedAdminHtml).toContain('data-slot="admin-layout"')
+		expect(allowedAdminHtml).toContain('data-slot="admin-storage-view"')
+
+		const storageRouter = createAhademyMemoryRouter("/admin/storage", "vi", {
+			adminGuardActor: { role: "admin" }
+		})
+		await storageRouter.load()
+		expect(storageRouter.state.location.pathname).toBe("/admin/storage")
+
+		const moderationRouter = createAhademyMemoryRouter(
+			"/admin/moderation",
+			"vi",
+			{
+				adminGuardActor: { role: "admin" }
+			}
+		)
+		await moderationRouter.load()
+		expect(moderationRouter.state.location.pathname).toBe("/admin/moderation")
+	})
 })

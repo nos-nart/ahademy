@@ -1,0 +1,203 @@
+import {
+	createDefaultUserAcademicProfile,
+	type TeacherVerificationDecision,
+	type ThreadId,
+	UserId
+} from "@ahademy/domain"
+import { AsyncResult, type AtomRegistry } from "effect/reactivity"
+import { dispatchAhademyRpc } from "../../shared/rpc-client"
+import {
+	communityStateAtom,
+	EMPTY_COMMUNITY_VIEW_DATA,
+	type ModerationUserAccountEntry
+} from "../community/atoms"
+import { updateStudentLearningLoopAtom } from "../progress/atoms"
+
+export function toggleCommunityThreadHiddenInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	threadId: ThreadId,
+	nextHidden: boolean
+): void {
+	const current = AsyncResult.getOrElse(
+		registry.get(communityStateAtom),
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	const existingThread = current.threads.find(
+		(item) => item.thread.threadId === threadId
+	)?.thread
+	dispatchAhademyRpc("UpdateCommunityPost", {
+		actorUserId: "user-admin-1",
+		threadId,
+		title: existingThread?.title ?? "Chủ đề thảo luận",
+		bodyMarkdown: existingThread?.bodyMarkdown ?? "Nội dung thảo luận.",
+		isHidden: nextHidden
+	})
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success({
+			...current,
+			threads: current.threads.map((item) =>
+				item.thread.threadId === threadId
+					? { ...item, thread: { ...item.thread, isHidden: nextHidden } }
+					: item
+			)
+		})
+	)
+}
+
+export function banUserAccountInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	input: {
+		readonly userId: string
+		readonly banReason: string
+		readonly hideUserContributions: boolean
+	}
+): void {
+	dispatchAhademyRpc("BanUserAccount", {
+		actorUserId: "user-admin-1",
+		targetUserId: input.userId,
+		banReason: input.banReason,
+		hideUserContributions: input.hideUserContributions
+	})
+	const current = AsyncResult.getOrElse(
+		registry.get(communityStateAtom),
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	const exists = current.moderationUsers.some((u) => u.userId === input.userId)
+	const nextUsers: ReadonlyArray<ModerationUserAccountEntry> = exists
+		? current.moderationUsers.map((u) =>
+				u.userId === input.userId
+					? {
+							...u,
+							isBanned: true,
+							banReason: input.banReason,
+							bannedAtIso: new Date().toISOString()
+						}
+					: u
+			)
+		: [
+				{
+					userId: input.userId,
+					displayName: input.userId,
+					email: `${input.userId}@student.ahademy.vn`,
+					isBanned: true,
+					banReason: input.banReason,
+					bannedAtIso: new Date().toISOString()
+				},
+				...current.moderationUsers
+			]
+
+	const nextThreads = input.hideUserContributions
+		? current.threads.map((item) =>
+				item.thread.authorId === input.userId
+					? { ...item, thread: { ...item.thread, isHidden: true } }
+					: item
+			)
+		: current.threads
+
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success({
+			...current,
+			threads: nextThreads,
+			moderationUsers: nextUsers
+		})
+	)
+}
+
+export function unbanUserAccountInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	userId: string
+): void {
+	dispatchAhademyRpc("UnbanUserAccount", {
+		actorUserId: "user-admin-1",
+		targetUserId: userId
+	})
+	const current = AsyncResult.getOrElse(
+		registry.get(communityStateAtom),
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success({
+			...current,
+			moderationUsers: current.moderationUsers.map((u) =>
+				u.userId === userId
+					? {
+							userId: u.userId,
+							displayName: u.displayName,
+							email: u.email,
+							isBanned: false
+						}
+					: u
+			)
+		})
+	)
+}
+
+export function reviewTeacherVerificationInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	input: {
+		readonly targetUserId: UserId
+		readonly decision: TeacherVerificationDecision
+		readonly reviewNote?: string | undefined
+	}
+): void {
+	const reviewedAtEpochMs = Date.now()
+	const actorUserId = UserId.makeUnsafe("user-admin-1")
+
+	dispatchAhademyRpc("ReviewTeacherVerification", {
+		actorUserId,
+		targetUserId: input.targetUserId,
+		decision: input.decision,
+		...(input.reviewNote !== undefined ? { reviewNote: input.reviewNote } : {}),
+		reviewedAtEpochMs
+	})
+
+	const currentCommunity = AsyncResult.getOrElse(
+		registry.get(communityStateAtom),
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	const existingRequests = currentCommunity.teacherVerificationRequests ?? []
+	const nextRequests = existingRequests.map((item) =>
+		item.userId === input.targetUserId
+			? {
+					...item,
+					status: input.decision,
+					reviewedByAdminId: actorUserId,
+					reviewedAtEpochMs,
+					...(input.reviewNote !== undefined
+						? { reviewNote: input.reviewNote }
+						: {})
+				}
+			: item
+	)
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success({
+			...currentCommunity,
+			teacherVerificationRequests: nextRequests
+		})
+	)
+
+	updateStudentLearningLoopAtom(registry, (current) => {
+		const prevProfile =
+			current.profile ?? createDefaultUserAcademicProfile(current.summary.userId)
+		if (prevProfile.userId !== input.targetUserId) {
+			return current
+		}
+		return {
+			...current,
+			profile: {
+				...prevProfile,
+				accountRole: "teacher",
+				teacherVerificationStatus: input.decision,
+				verifiedByAdminId: actorUserId,
+				verifiedAtEpochMs: reviewedAtEpochMs,
+				...(input.decision === "rejected" && input.reviewNote !== undefined
+					? { rejectionReason: input.reviewNote }
+					: {})
+			}
+		}
+	})
+}

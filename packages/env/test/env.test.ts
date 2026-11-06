@@ -57,4 +57,30 @@ describe("@ahademy/env with Varlock", () => {
 			expect(decoded.VITE_WEB_URL).toBe("https://ahademy.vn")
 		})
 	)
+
+	it.effect("normalizes optional OAuth and mail environment variables at the boundary", () =>
+		Effect.gen(function*() {
+			const decoded = yield* decodeServerEnv({
+				APP_ENV: "production",
+				NODE_ENV: "production",
+				PORT: 3000,
+				HOST: "0.0.0.0",
+				DATABASE_URL: "postgresql://localhost:5432/ahademy",
+				BETTER_AUTH_SECRET: "production-secret-at-least-32-characters-long",
+				BETTER_AUTH_URL: "https://api.ahademy.vn",
+				CORS_ORIGIN: "https://ahademy.vn",
+				R2_BUCKET_NAME: "ahademy-packs",
+				R2_PUBLIC_URL: "https://packs.ahademy.vn",
+				WEB_ORIGIN: " https://ahademy.vn ",
+				GOOGLE_CLIENT_ID: "google-client-id",
+				GOOGLE_CLIENT_SECRET: "google-client-secret",
+				FACEBOOK_CLIENT_ID: "   ",
+				EMAIL_FROM: "noreply@ahademy.vn"
+			})
+			expect(decoded.WEB_ORIGIN).toBe("https://ahademy.vn")
+			expect(decoded.GOOGLE_CLIENT_ID).toBe("google-client-id")
+			expect(decoded.FACEBOOK_CLIENT_ID).toBeUndefined()
+			expect(decoded.EMAIL_FROM).toBe("noreply@ahademy.vn")
+		})
+	)
 })

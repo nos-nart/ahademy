@@ -1,3 +1,4 @@
+import type { AdminGuardActor } from "@ahademy/domain"
 import {
 	createMemoryHistory,
 	createRootRoute,
@@ -7,13 +8,21 @@ import {
 	useLocation,
 	useNavigate
 } from "@tanstack/react-router"
-import { AhademyAppShell, type AhademyNavTab } from "./AhademyAppShell"
+import {
+	type AdminWorkspaceSection,
+	AhademyAppShell,
+	type AhademyNavTab
+} from "./AhademyAppShell"
 import {
 	type AhademyLocale,
 	DEFAULT_LOCALE,
 	extractLocaleFromPathname
 } from "./i18n"
 import { deLocalizeUrl, localizeUrl } from "./paraglide/runtime"
+
+export interface AhademyRouterOptions {
+	readonly adminGuardActor?: AdminGuardActor | undefined
+}
 
 const TAB_TO_PATH: Record<
 	AhademyNavTab,
@@ -34,12 +43,26 @@ const TAB_TO_PATH: Record<
 	settings: "/settings"
 }
 
+export const ADMIN_SECTION_TO_PATH: Record<
+	AdminWorkspaceSection,
+	"/admin/lessons" | "/admin/exams" | "/admin/storage" | "/admin/moderation"
+> = {
+	lessons: "/admin/lessons",
+	exams: "/admin/exams",
+	storage: "/admin/storage",
+	moderation: "/admin/moderation"
+}
+
 function RoutedAhademyShell({
 	initialTab,
-	defaultLocale
+	initialAdminSection = "exams",
+	defaultLocale,
+	adminGuardActor
 }: {
 	readonly initialTab: AhademyNavTab
+	readonly initialAdminSection?: AdminWorkspaceSection | undefined
 	readonly defaultLocale: AhademyLocale
+	readonly adminGuardActor?: AdminGuardActor | undefined
 }) {
 	const navigate = useNavigate()
 	const location = useLocation()
@@ -49,90 +72,198 @@ function RoutedAhademyShell({
 	return (
 		<AhademyAppShell
 			initialTab={initialTab}
+			initialAdminSection={initialAdminSection}
 			initialLocale={urlLocale}
+			adminGuardActor={adminGuardActor}
 			onNavigateTab={(tab) => {
 				void navigate({ to: TAB_TO_PATH[tab], viewTransition: true })
+			}}
+			onNavigateAdminSection={(section) => {
+				void navigate({
+					to: ADMIN_SECTION_TO_PATH[section],
+					viewTransition: true
+				})
 			}}
 		/>
 	)
 }
 
-const rootRoute = createRootRoute({
-	component: () => <Outlet />
-})
+export function createAhademyRouteTree(options?: AhademyRouterOptions) {
+	const adminGuardActor = options?.adminGuardActor
 
-const learnRoute = createRoute({
-	getParentRoute: () => rootRoute,
-	path: "/",
-	component: () => (
-		<RoutedAhademyShell initialTab="learn" defaultLocale={DEFAULT_LOCALE} />
-	)
-})
+	const rootRoute = createRootRoute({
+		component: () => <Outlet />
+	})
 
-const applicationsRoute = createRoute({
-	getParentRoute: () => rootRoute,
-	path: "/applications",
-	component: () => (
-		<RoutedAhademyShell
-			initialTab="applications"
-			defaultLocale={DEFAULT_LOCALE}
-		/>
-	)
-})
+	const learnRoute = createRoute({
+		getParentRoute: () => rootRoute,
+		path: "/",
+		component: () => (
+			<RoutedAhademyShell
+				initialTab="learn"
+				defaultLocale={DEFAULT_LOCALE}
+				adminGuardActor={adminGuardActor}
+			/>
+		)
+	})
 
-const examRoute = createRoute({
-	getParentRoute: () => rootRoute,
-	path: "/exam",
-	component: () => (
-		<RoutedAhademyShell initialTab="exam" defaultLocale={DEFAULT_LOCALE} />
-	)
-})
+	const applicationsRoute = createRoute({
+		getParentRoute: () => rootRoute,
+		path: "/applications",
+		component: () => (
+			<RoutedAhademyShell
+				initialTab="applications"
+				defaultLocale={DEFAULT_LOCALE}
+				adminGuardActor={adminGuardActor}
+			/>
+		)
+	})
 
-const progressRoute = createRoute({
-	getParentRoute: () => rootRoute,
-	path: "/progress",
-	component: () => (
-		<RoutedAhademyShell initialTab="progress" defaultLocale={DEFAULT_LOCALE} />
-	)
-})
+	const examRoute = createRoute({
+		getParentRoute: () => rootRoute,
+		path: "/exam",
+		component: () => (
+			<RoutedAhademyShell
+				initialTab="exam"
+				defaultLocale={DEFAULT_LOCALE}
+				adminGuardActor={adminGuardActor}
+			/>
+		)
+	})
 
-const communityRoute = createRoute({
-	getParentRoute: () => rootRoute,
-	path: "/community",
-	component: () => (
-		<RoutedAhademyShell initialTab="community" defaultLocale={DEFAULT_LOCALE} />
-	)
-})
+	const progressRoute = createRoute({
+		getParentRoute: () => rootRoute,
+		path: "/progress",
+		component: () => (
+			<RoutedAhademyShell
+				initialTab="progress"
+				defaultLocale={DEFAULT_LOCALE}
+				adminGuardActor={adminGuardActor}
+			/>
+		)
+	})
 
-const adminRoute = createRoute({
-	getParentRoute: () => rootRoute,
-	path: "/admin",
-	component: () => (
-		<RoutedAhademyShell initialTab="admin" defaultLocale={DEFAULT_LOCALE} />
-	)
-})
+	const communityRoute = createRoute({
+		getParentRoute: () => rootRoute,
+		path: "/community",
+		component: () => (
+			<RoutedAhademyShell
+				initialTab="community"
+				defaultLocale={DEFAULT_LOCALE}
+				adminGuardActor={adminGuardActor}
+			/>
+		)
+	})
 
-const settingsRoute = createRoute({
-	getParentRoute: () => rootRoute,
-	path: "/settings",
-	component: () => (
-		<RoutedAhademyShell initialTab="settings" defaultLocale={DEFAULT_LOCALE} />
-	)
-})
+	const adminRoute = createRoute({
+		getParentRoute: () => rootRoute,
+		path: "/admin",
+		component: () => <Outlet />
+	})
 
-export const ahademyRouteTree = rootRoute.addChildren([
-	learnRoute,
-	applicationsRoute,
-	examRoute,
-	progressRoute,
-	communityRoute,
-	adminRoute,
-	settingsRoute
-])
+	const adminIndexRoute = createRoute({
+		getParentRoute: () => adminRoute,
+		path: "/",
+		component: () => (
+			<RoutedAhademyShell
+				initialTab="admin"
+				initialAdminSection="exams"
+				defaultLocale={DEFAULT_LOCALE}
+				adminGuardActor={adminGuardActor}
+			/>
+		)
+	})
 
-export const createAhademyBrowserRouter = (locale?: AhademyLocale) =>
+	const adminLessonsRoute = createRoute({
+		getParentRoute: () => adminRoute,
+		path: "/lessons",
+		component: () => (
+			<RoutedAhademyShell
+				initialTab="admin"
+				initialAdminSection="lessons"
+				defaultLocale={DEFAULT_LOCALE}
+				adminGuardActor={adminGuardActor}
+			/>
+		)
+	})
+
+	const adminExamsRoute = createRoute({
+		getParentRoute: () => adminRoute,
+		path: "/exams",
+		component: () => (
+			<RoutedAhademyShell
+				initialTab="admin"
+				initialAdminSection="exams"
+				defaultLocale={DEFAULT_LOCALE}
+				adminGuardActor={adminGuardActor}
+			/>
+		)
+	})
+
+	const adminStorageRoute = createRoute({
+		getParentRoute: () => adminRoute,
+		path: "/storage",
+		component: () => (
+			<RoutedAhademyShell
+				initialTab="admin"
+				initialAdminSection="storage"
+				defaultLocale={DEFAULT_LOCALE}
+				adminGuardActor={adminGuardActor}
+			/>
+		)
+	})
+
+	const adminModerationRoute = createRoute({
+		getParentRoute: () => adminRoute,
+		path: "/moderation",
+		component: () => (
+			<RoutedAhademyShell
+				initialTab="admin"
+				initialAdminSection="moderation"
+				defaultLocale={DEFAULT_LOCALE}
+				adminGuardActor={adminGuardActor}
+			/>
+		)
+	})
+
+	const settingsRoute = createRoute({
+		getParentRoute: () => rootRoute,
+		path: "/settings",
+		component: () => (
+			<RoutedAhademyShell
+				initialTab="settings"
+				defaultLocale={DEFAULT_LOCALE}
+				adminGuardActor={adminGuardActor}
+			/>
+		)
+	})
+
+	return rootRoute.addChildren([
+		learnRoute,
+		applicationsRoute,
+		examRoute,
+		progressRoute,
+		communityRoute,
+		adminRoute.addChildren([
+			adminIndexRoute,
+			adminLessonsRoute,
+			adminExamsRoute,
+			adminStorageRoute,
+			adminModerationRoute
+		]),
+		settingsRoute
+	])
+}
+
+export const ahademyRouteTree = createAhademyRouteTree()
+
+export const createAhademyBrowserRouter = (
+	locale?: AhademyLocale,
+	options?: AhademyRouterOptions
+) =>
 	createRouter({
-		routeTree: ahademyRouteTree,
+		routeTree:
+			options !== undefined ? createAhademyRouteTree(options) : ahademyRouteTree,
 		defaultViewTransition: true,
 		rewrite: {
 			input: ({ url }) => deLocalizeUrl(url),
@@ -144,10 +275,12 @@ export const createAhademyBrowserRouter = (locale?: AhademyLocale) =>
 export const createAhademyMemoryRouter = (
 	initialPath = "/",
 	locale: AhademyLocale = extractLocaleFromPathname(initialPath) ??
-		DEFAULT_LOCALE
+		DEFAULT_LOCALE,
+	options?: AhademyRouterOptions
 ) =>
 	createRouter({
-		routeTree: ahademyRouteTree,
+		routeTree:
+			options !== undefined ? createAhademyRouteTree(options) : ahademyRouteTree,
 		defaultViewTransition: true,
 		history: createMemoryHistory({
 			initialEntries: [initialPath]

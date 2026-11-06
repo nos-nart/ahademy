@@ -1,0 +1,194 @@
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
+import { ConceptPack } from "@ahademy/domain"
+import { useAtomValue } from "@effect/atom-react"
+import { Schema } from "effect"
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
+import {
+	type AhademyRpcCallOptions,
+	callAhademyRpc,
+	dispatchAhademyRpc
+} from "../../shared/rpc-client"
+
+export const PUBLISHED_CONCEPTS_STORAGE_KEY = "ahademy:published-concepts:v1"
+
+const decodeConceptPackListJson = Schema.decodeUnknownOption(
+	Schema.fromJsonString(Schema.Array(ConceptPack))
+)
+const encodeConceptPackListJson = Schema.encodeSync(
+	Schema.fromJsonString(Schema.Array(ConceptPack))
+)
+const decodeConceptPackArray = Schema.decodeUnknownOption(
+	Schema.Array(ConceptPack)
+)
+
+export function loadStoredCustomConceptPacks(): ReadonlyArray<ConceptPack> {
+	if (
+		typeof window === "undefined" ||
+		typeof window.localStorage === "undefined"
+	) {
+		return []
+	}
+	try {
+		const raw = window.localStorage.getItem(PUBLISHED_CONCEPTS_STORAGE_KEY)
+		if (raw === null || raw.length === 0) {
+			return []
+		}
+		const decoded = decodeConceptPackListJson(raw)
+		return decoded._tag === "Some" ? decoded.value : []
+	} catch {
+		return []
+	}
+}
+
+export function mergeConceptCatalogWithSeeds(
+	customPacks: ReadonlyArray<ConceptPack>,
+	seedPacks: ReadonlyArray<ConceptPack> = HIGH_SCHOOL_SEED_PACKS
+): ReadonlyArray<ConceptPack> {
+	const customById = new Map<string, ConceptPack>(
+		customPacks.map((pack) => [pack.conceptId, pack])
+	)
+	const merged: Array<ConceptPack> = seedPacks.map(
+		(seed) => customById.get(seed.conceptId) ?? seed
+	)
+	const seedIds = new Set<string>(seedPacks.map((s) => s.conceptId))
+	for (const custom of customPacks) {
+		if (!seedIds.has(custom.conceptId)) {
+			merged.push(custom)
+		}
+	}
+	return merged
+}
+
+export function loadConceptCatalogFromStorage(
+	seedPacks: ReadonlyArray<ConceptPack> = HIGH_SCHOOL_SEED_PACKS
+): ReadonlyArray<ConceptPack> {
+	return mergeConceptCatalogWithSeeds(loadStoredCustomConceptPacks(), seedPacks)
+}
+
+function saveCustomConceptPacksToStorage(
+	packs: ReadonlyArray<ConceptPack>
+): void {
+	if (
+		typeof window !== "undefined" &&
+		typeof window.localStorage !== "undefined"
+	) {
+		try {
+			window.localStorage.setItem(
+				PUBLISHED_CONCEPTS_STORAGE_KEY,
+				encodeConceptPackListJson(packs)
+			)
+		} catch {
+			return
+		}
+	}
+}
+
+export const conceptCatalogAtom = Atom.make<
+	AsyncResult.AsyncResult<ReadonlyArray<ConceptPack>>
+>(AsyncResult.success(loadConceptCatalogFromStorage())).pipe(
+	Atom.keepAlive,
+	Atom.withLabel("ahademy:concept-catalog")
+)
+
+export function useConceptCatalogResult(): AsyncResult.AsyncResult<
+	ReadonlyArray<ConceptPack>
+> {
+	return useAtomValue(conceptCatalogAtom)
+}
+
+export async function hydrateConceptCatalogFromRpc(
+	registry: AtomRegistry.AtomRegistry,
+	options?: AhademyRpcCallOptions | undefined
+): Promise<ReadonlyArray<ConceptPack>> {
+	const remoteRaw = await callAhademyRpc<ReadonlyArray<unknown>>(
+		"ListConceptPacks",
+		{},
+		options
+	)
+	if (remoteRaw !== null) {
+		const decoded = decodeConceptPackArray(remoteRaw)
+		if (decoded._tag === "Some" && decoded.value.length > 0) {
+			const merged = mergeConceptCatalogWithSeeds(
+				loadStoredCustomConceptPacks(),
+				decoded.value
+			)
+			registry.set(conceptCatalogAtom, AsyncResult.success(merged))
+			return merged
+		}
+	}
+	return AsyncResult.getOrElse(registry.get(conceptCatalogAtom), () =>
+		loadConceptCatalogFromStorage()
+	)
+}
+
+export function upsertConceptPackInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	pack: ConceptPack,
+	options?: AhademyRpcCallOptions | undefined
+): void {
+	const currentStored = loadStoredCustomConceptPacks()
+	const nextStored = [
+		pack,
+		...currentStored.filter((item) => item.conceptId !== pack.conceptId)
+	]
+	saveCustomConceptPacksToStorage(nextStored)
+
+	const currentCatalog = AsyncResult.getOrElse(
+		registry.get(conceptCatalogAtom),
+		() => loadConceptCatalogFromStorage()
+	)
+	const exists = currentCatalog.some(
+		(item) => item.conceptId === pack.conceptId
+	)
+	const nextCatalog = exists
+		? currentCatalog.map((item) =>
+				item.conceptId === pack.conceptId ? pack : item
+			)
+		: [...currentCatalog, pack]
+
+	registry.set(conceptCatalogAtom, AsyncResult.success(nextCatalog))
+	dispatchAhademyRpc(
+		"UpsertConceptPack",
+		{
+			actorUserId: "user-admin-1",
+			pack
+		},
+		options
+	)
+}
+
+export function deleteConceptPackFromAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	conceptId: string,
+	options?: AhademyRpcCallOptions | undefined
+): void {
+	const currentStored = loadStoredCustomConceptPacks()
+	const nextStored = currentStored.filter(
+		(item) => item.conceptId !== conceptId
+	)
+	saveCustomConceptPacksToStorage(nextStored)
+
+	const seedMatch = HIGH_SCHOOL_SEED_PACKS.find(
+		(seed) => seed.conceptId === conceptId
+	)
+	const currentCatalog = AsyncResult.getOrElse(
+		registry.get(conceptCatalogAtom),
+		() => loadConceptCatalogFromStorage()
+	)
+	const nextCatalog =
+		seedMatch !== undefined
+			? currentCatalog.map((item) =>
+					item.conceptId === conceptId ? seedMatch : item
+				)
+			: currentCatalog.filter((item) => item.conceptId !== conceptId)
+
+	registry.set(conceptCatalogAtom, AsyncResult.success(nextCatalog))
+	dispatchAhademyRpc(
+		"DeleteConceptPack",
+		{
+			actorUserId: "user-admin-1",
+			conceptId
+		},
+		options
+	)
+}

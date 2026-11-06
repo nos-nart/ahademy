@@ -4,25 +4,115 @@ import { makeServerEnvLayer } from "@ahademy/env/server"
 import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import {
+	AHADEMY_USER_ADDITIONAL_FIELDS,
 	AuthService,
 	AuthServiceLive,
 	createAhademyAuthPlugins,
 	makeAuthOptions,
 	parseTrustedOrigins,
-	requireAdminActor
+	requireAdminActor,
+	resolveSocialProviders,
+	resolveWebOrigin,
+	type SendMailOptions
 } from "../src/index"
 
 describe("@ahademy/auth", () => {
-	it("registers better-auth-harmony plugin and parses trusted origins", () => {
+	it("registers admin, better-auth-harmony, and magic-link plugins and mirrors localhost trusted origins", () => {
 		const plugins = createAhademyAuthPlugins()
-		expect(plugins).toHaveLength(2)
+		expect(plugins).toHaveLength(3)
 		expect(plugins[0]?.id).toBe("admin")
 		expect(plugins[1]?.id).toBe("harmony-email")
+		expect(plugins[2]?.id).toBe("magic-link")
 
 		const origins = parseTrustedOrigins(
-			"http://localhost:3001, https://ahademy.vn "
+			"http://localhost:3001, https://ahademy.vn ",
+			"http://localhost:5173"
 		)
-		expect(origins).toEqual(["http://localhost:3001", "https://ahademy.vn"])
+		expect(origins).toEqual([
+			"http://localhost:5173",
+			"http://127.0.0.1:5173",
+			"http://localhost:3001",
+			"http://127.0.0.1:3001",
+			"https://ahademy.vn"
+		])
+	})
+
+	it("rewrites magic-link verification URLs to WEB_ORIGIN and dispatches sendMail", async () => {
+		const sentEmails: Array<SendMailOptions> = []
+		const plugins = createAhademyAuthPlugins({
+			BETTER_AUTH_URL: "https://api.ahademy.vn",
+			CORS_ORIGIN: "https://ahademy.vn",
+			WEB_ORIGIN: "https://app.ahademy.vn",
+			EMAIL_FROM: "noreply@ahademy.vn",
+			sendMail: async (mail) => {
+				sentEmails.push(mail)
+			}
+		})
+		const magicLinkPlugin = plugins.find((p) => p.id === "magic-link") as
+			| {
+					readonly options: {
+						readonly sendMagicLink: (data: {
+							readonly email: string
+							readonly url: string
+							readonly token: string
+						}) => Promise<void>
+					}
+			  }
+			| undefined
+
+		expect(magicLinkPlugin).toBeDefined()
+		await magicLinkPlugin?.options.sendMagicLink({
+			email: "student@ahademy.vn",
+			url: "https://api.ahademy.vn/api/auth/magic-link/verify?token=tok_123",
+			token: "tok_123"
+		})
+
+		expect(sentEmails).toEqual([
+			{
+				to: "student@ahademy.vn",
+				subject: "Sign in to Ahademy",
+				html: '<p>Click the link to sign in: <a href="https://app.ahademy.vn/api/auth/magic-link/verify?token=tok_123">https://app.ahademy.vn/api/auth/magic-link/verify?token=tok_123</a></p>',
+				from: "noreply@ahademy.vn"
+			}
+		])
+	})
+
+	it("resolves Google and Facebook socialProviders only when both clientId and clientSecret are present", () => {
+		expect(resolveSocialProviders({})).toBeUndefined()
+		expect(
+			resolveSocialProviders({
+				GOOGLE_CLIENT_ID: "google-id-only"
+			})
+		).toBeUndefined()
+
+		const googleOnly = resolveSocialProviders({
+			GOOGLE_CLIENT_ID: "google-id",
+			GOOGLE_CLIENT_SECRET: "google-secret",
+			FACEBOOK_CLIENT_ID: "   "
+		})
+		expect(googleOnly).toEqual({
+			google: {
+				clientId: "google-id",
+				clientSecret: "google-secret"
+			}
+		})
+
+		const both = resolveSocialProviders({
+			GOOGLE_CLIENT_ID: "google-id",
+			GOOGLE_CLIENT_SECRET: "google-secret",
+			FACEBOOK_CLIENT_ID: "fb-id",
+			FACEBOOK_CLIENT_SECRET: "fb-secret"
+		})
+		expect(both).toEqual({
+			google: {
+				clientId: "google-id",
+				clientSecret: "google-secret"
+			},
+			facebook: {
+				clientId: "fb-id",
+				clientSecret: "fb-secret"
+			}
+		})
 	})
 
 	it.effect("enforces admin role and rejects banned actors in requireAdminActor", () =>
@@ -50,7 +140,7 @@ describe("@ahademy/auth", () => {
 		})
 	)
 
-	it.effect("constructs AuthService from ServerEnv layer", () =>
+	it.effect("constructs AuthService from ServerEnv layer with production session, cookie, rateLimit, and user policies", () =>
 		Effect.gen(function*() {
 			const auth = yield* AuthService
 			expect(typeof auth.handler).toBe("function")
@@ -58,10 +148,54 @@ describe("@ahademy/auth", () => {
 				BETTER_AUTH_URL: "https://api.ahademy.vn",
 				BETTER_AUTH_SECRET: "production-secret-at-least-32-characters-long",
 				CORS_ORIGIN: "https://ahademy.vn",
-				NODE_ENV: "production"
+				NODE_ENV: "production",
+				GOOGLE_CLIENT_ID: "google-id",
+				GOOGLE_CLIENT_SECRET: "google-secret"
 			})
 			expect(options.appName).toBe("Ahademy")
+			expect(options.emailAndPassword).toEqual({
+				enabled: true,
+				minPasswordLength: 8
+			})
+			expect(options.session).toEqual({
+				expiresIn: 60 * 60 * 24 * 30,
+				updateAge: 60 * 60 * 24,
+				cookieCache: {
+					enabled: true,
+					maxAge: 300,
+					strategy: "jwe"
+				}
+			})
+			expect(options.account).toEqual({
+				accountLinking: {
+					enabled: true,
+					trustedProviders: ["google", "facebook"]
+				}
+			})
+			expect(options.rateLimit).toEqual({
+				enabled: true,
+				storage: "memory",
+				window: 60,
+				max: 100
+			})
 			expect(options.advanced?.useSecureCookies).toBe(true)
+			expect(options.advanced?.defaultCookieAttributes).toEqual({
+				sameSite: "lax",
+				secure: true,
+				httpOnly: true
+			})
+			expect(options.onAPIError?.errorURL).toBe("https://ahademy.vn/login")
+			expect(options.user?.deleteUser?.enabled).toBe(true)
+			expect(options.user?.changeEmail?.enabled).toBe(true)
+			expect(options.user?.additionalFields).toEqual(
+				AHADEMY_USER_ADDITIONAL_FIELDS
+			)
+			expect(
+				resolveWebOrigin({
+					BETTER_AUTH_URL: "https://api.ahademy.vn",
+					CORS_ORIGIN: "https://ahademy.vn"
+				})
+			).toBe("https://ahademy.vn")
 		}).pipe(
 			Effect.provide(AuthServiceLive),
 			Effect.provide(
@@ -75,7 +209,9 @@ describe("@ahademy/auth", () => {
 					BETTER_AUTH_URL: "https://api.ahademy.vn",
 					CORS_ORIGIN: "https://ahademy.vn",
 					R2_BUCKET_NAME: "ahademy-packs",
-					R2_PUBLIC_URL: "https://packs.ahademy.vn"
+					R2_PUBLIC_URL: "https://packs.ahademy.vn",
+					GOOGLE_CLIENT_ID: "google-id",
+					GOOGLE_CLIENT_SECRET: "google-secret"
 				})
 			)
 		)
