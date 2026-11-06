@@ -2,17 +2,22 @@ import { describe, expect, it } from "vitest"
 import {
 	BackwardNodeId,
 	buildWeaknessRepairBrief,
+	computeStudentGamificationState,
 	ConceptId,
 	type ConceptPack,
+	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
 	deriveMethodRecognitionAndTrapCheck,
 	ExamId,
+	formatAcademicIdentityBadge,
 	markMistakeRepaired,
 	type MockExam,
 	MultipleChoiceAnswer,
 	QuestionId,
+	recordCommunityXpActivity,
 	recordConceptAttemptOutcome,
 	recordMockExamAttemptOutcome,
+	recordWhatIfTwistOutcome,
 	resolveExerciseCounterfactualTwist,
 	UserId
 } from "../src/index"
@@ -394,5 +399,265 @@ describe("Learning Loop Domain Model", () => {
 		state = markMistakeRepaired(state, mistakeId, 1_700_000_200_000)
 		expect(state.mistakeQueue[0]?.status).toBe("repaired")
 		expect(state.summary.needsReviewConceptIds).toHaveLength(0)
+	})
+
+	it("computes two-stage anti-farming XP, STEM levels, and 7 achievement badges without double-counting duplicates", () => {
+		let state = createEmptyLearningLoopState(UserId.makeUnsafe("student-minh"))
+
+		// 1. Default profile & Lv.1 rookie state
+		const initialGamification = computeStudentGamificationState(state, "vi")
+		expect(initialGamification.totalXp).toBe(0)
+		expect(initialGamification.level).toBe(1)
+		expect(initialGamification.levelTitle).toContain("Tân binh STEM")
+		expect(initialGamification.unlockedBadgeCount).toBe(0)
+
+		// 2. Solve basic (+15), intermediate (+25), and advanced (+40) exercises; repeating basic does not farm XP
+		state = recordConceptAttemptOutcome(state, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			exerciseId: "ex-basic-1",
+			exerciseDifficulty: "basic",
+			source: "practice_exercise",
+			isCorrect: true,
+			promptSummary: "Bài cơ bản 1",
+			repairHintMarkdown: "Gợi ý"
+		})
+		state = recordConceptAttemptOutcome(state, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			exerciseId: "ex-basic-1",
+			exerciseDifficulty: "basic",
+			source: "practice_exercise",
+			isCorrect: true,
+			promptSummary: "Bài cơ bản 1 (lặp lại)",
+			repairHintMarkdown: "Gợi ý"
+		})
+		state = recordConceptAttemptOutcome(state, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			exerciseId: "ex-inter-1",
+			exerciseDifficulty: "intermediate",
+			source: "practice_exercise",
+			isCorrect: true,
+			promptSummary: "Bài thông hiểu 1",
+			repairHintMarkdown: "Gợi ý"
+		})
+		state = recordConceptAttemptOutcome(state, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			exerciseId: "ex-adv-1",
+			exerciseDifficulty: "advanced",
+			source: "practice_exercise",
+			isCorrect: true,
+			promptSummary: "Bài vận dụng cao 1",
+			repairHintMarkdown: "Gợi ý"
+		})
+		// Complete backward tree (+15)
+		state = recordConceptAttemptOutcome(state, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			source: "backward_stepper",
+			isCorrect: true,
+			promptSummary: "Hoàn thành cây suy luận ngược",
+			repairHintMarkdown: "Gợi ý"
+		})
+
+		const afterSelfStudy = computeStudentGamificationState(state, "vi")
+		// 15 + 25 + 40 + 15 = 95 XP
+		expect(afterSelfStudy.selfStudyXp).toBe(95)
+		expect(
+			afterSelfStudy.badges.find((b) => b.badgeId === "backward-chain-initiate")
+				?.unlocked
+		).toBe(true)
+
+		// 3. Pass 3 Counterfactual What-If Twists (3 * 20 = +60 XP) -> unlocks counterfactual-thinker
+		state = recordWhatIfTwistOutcome(state, "ex-basic-1", true)
+		state = recordWhatIfTwistOutcome(state, "ex-inter-1", true)
+		state = recordWhatIfTwistOutcome(state, "ex-adv-1", true)
+		// Duplicate twist on same exercise should not farm XP
+		state = recordWhatIfTwistOutcome(state, "ex-adv-1", true)
+
+		const afterTwists = computeStudentGamificationState(state, "vi")
+		expect(afterTwists.selfStudyXp).toBe(155)
+		expect(afterTwists.level).toBe(2)
+		expect(afterTwists.levelTitle).toContain("Thợ săn Công thức")
+		expect(
+			afterTwists.badges.find((b) => b.badgeId === "counterfactual-thinker")
+				?.unlocked
+		).toBe(true)
+
+		// 4. Blank exam submission (<50% answered) awards 0 exam XP; full submission awards +40 base + accuracy bonus
+		const twoQuestionExam: MockExam = {
+			examId: ExamId.makeUnsafe("exam-chem-2q"),
+			version: 1,
+			title: "Đề Hóa 2 câu",
+			stage: "high_school",
+			gradeOrTrack: "Lớp 11",
+			subject: "chemistry",
+			durationSeconds: 900,
+			questions: [
+				{
+					_tag: "MultipleChoiceQuestion",
+					questionId: QuestionId.makeUnsafe("q-1"),
+					promptMarkdown: "Câu 1",
+					options: ["A", "B", "C", "D"],
+					correctOptionIndex: 0,
+					explanationMarkdown: "Giải thích 1",
+					conceptId: SAMPLE_PACK.conceptId
+				},
+				{
+					_tag: "MultipleChoiceQuestion",
+					questionId: QuestionId.makeUnsafe("q-2"),
+					promptMarkdown: "Câu 2",
+					options: ["A", "B", "C", "D"],
+					correctOptionIndex: 1,
+					explanationMarkdown: "Giải thích 2",
+					conceptId: SAMPLE_PACK.conceptId
+				}
+			]
+		}
+
+		// Blank submission (0 answers out of 2) -> 0 exam XP
+		const afterBlankExam = recordMockExamAttemptOutcome(
+			state,
+			twoQuestionExam,
+			[],
+			[SAMPLE_PACK]
+		)
+		expect(computeStudentGamificationState(afterBlankExam, "vi").examXp).toBe(0)
+
+		// Full submission with both answers correct -> repairs the 2 mistakes from blank exam (+60 repair XP) and scores 10/10 on exam (+40 base + 60 accuracy = +100 exam XP)
+		state = recordMockExamAttemptOutcome(
+			afterBlankExam,
+			twoQuestionExam,
+			[
+				MultipleChoiceAnswer.makeUnsafe({
+					_tag: "MultipleChoiceAnswer",
+					questionId: QuestionId.makeUnsafe("q-1"),
+					selectedOptionIndex: 0
+				}),
+				MultipleChoiceAnswer.makeUnsafe({
+					_tag: "MultipleChoiceAnswer",
+					questionId: QuestionId.makeUnsafe("q-2"),
+					selectedOptionIndex: 1
+				})
+			],
+			[SAMPLE_PACK]
+		)
+
+		const afterFullExam = computeStudentGamificationState(state, "vi")
+		expect(afterFullExam.examXp).toBeGreaterThanOrEqual(40)
+		expect(
+			afterFullExam.badges.find((b) => b.badgeId === "mock-exam-finisher")
+				?.unlocked
+		).toBe(true)
+		expect(
+			afterFullExam.badges.find((b) => b.badgeId === "mistake-repair-champion")
+				?.unlocked
+		).toBe(true)
+
+		// 5. Community two-stage XP: backward hint reply (+5 first reply + 15 backward hint), helpful vote (+20), teacher endorsement (+50)
+		state = recordCommunityXpActivity(state, {
+			kind: "reply_posted",
+			threadId: "thread-1",
+			isBackwardChainHint: true
+		})
+		// Second reply in the same thread does not farm base reply XP
+		state = recordCommunityXpActivity(state, {
+			kind: "reply_posted",
+			threadId: "thread-1",
+			isBackwardChainHint: false
+		})
+		state = recordCommunityXpActivity(state, {
+			kind: "helpful_vote_received",
+			count: 1
+		})
+		state = recordCommunityXpActivity(state, {
+			kind: "teacher_endorsement_received",
+			count: 1
+		})
+
+		const afterCommunity = computeStudentGamificationState(state, "vi")
+		expect(afterCommunity.communityXp).toBe(5 + 15 + 20 + 50)
+		expect(
+			afterCommunity.badges.find((b) => b.badgeId === "backward-hint-mentor")
+				?.unlocked
+		).toBe(true)
+		expect(
+			afterCommunity.badges.find((b) => b.badgeId === "approved-analogy-author")
+				?.unlocked
+		).toBe(true)
+	})
+
+	it("discriminates student vs pending teacher vs admin-verified teacher profiles and badges", () => {
+		const studentProfile = createDefaultUserAcademicProfile(
+			UserId.makeUnsafe("student-lan")
+		)
+		expect(studentProfile.accountRole).toBe("student")
+		expect(formatAcademicIdentityBadge(studentProfile, 3, "vi")).toContain(
+			"Lớp 12"
+		)
+
+		const pendingTeacherProfile = {
+			...studentProfile,
+			userId: UserId.makeUnsafe("teacher-hung"),
+			displayName: "Thầy Hùng Vật Lí",
+			accountRole: "teacher" as const,
+			schoolName: "THPT Chuyên Khoa học Tự nhiên",
+			focusSubjects: ["physics" as const],
+			teacherVerificationStatus: "pending" as const,
+			verificationCredentialNote: "hung.vl@hus.edu.vn"
+		}
+		let teacherState = createEmptyLearningLoopState(
+			pendingTeacherProfile.userId
+		)
+		teacherState = {
+			...teacherState,
+			profile: pendingTeacherProfile
+		}
+
+		// Pending teacher MUST NOT unlock verified-teacher badge or show verified checkmark
+		const pendingGamification = computeStudentGamificationState(
+			teacherState,
+			"vi"
+		)
+		expect(
+			pendingGamification.badges.find((b) => b.badgeId === "verified-teacher")
+				?.unlocked
+		).toBe(false)
+		expect(
+			formatAcademicIdentityBadge(pendingTeacherProfile, 2, "vi")
+		).toContain("Chờ xác thực")
+
+		// Once Admin approves verification -> unlocks verified-teacher badge and displays Giáo viên xác thực ✓
+		const verifiedTeacherProfile = {
+			...pendingTeacherProfile,
+			teacherVerificationStatus: "verified" as const,
+			verifiedByAdminId: UserId.makeUnsafe("user-admin-1"),
+			verifiedAtEpochMs: 1_700_000_500_000
+		}
+		teacherState = {
+			...teacherState,
+			profile: verifiedTeacherProfile
+		}
+		const verifiedGamification = computeStudentGamificationState(
+			teacherState,
+			"vi"
+		)
+		expect(
+			verifiedGamification.badges.find((b) => b.badgeId === "verified-teacher")
+				?.unlocked
+		).toBe(true)
+		expect(
+			formatAcademicIdentityBadge(verifiedTeacherProfile, 4, "vi")
+		).toContain("Giáo viên")
+		expect(
+			formatAcademicIdentityBadge(verifiedTeacherProfile, 4, "vi")
+		).toContain("✓")
 	})
 })

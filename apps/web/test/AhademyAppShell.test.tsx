@@ -1,5 +1,11 @@
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
-import { ConceptId, ExamId, type MockExam, QuestionId } from "@ahademy/domain"
+import {
+	ConceptId,
+	ExamId,
+	type MockExam,
+	QuestionId,
+	UserId
+} from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -19,8 +25,11 @@ import {
 	publishedExamAtom,
 	publishExamToAtoms,
 	recordLearningAttemptInAtoms,
+	requestTeacherVerificationInAtoms,
+	reviewTeacherVerificationInAtoms,
 	SHELL_CONTAINER_CLASS,
 	studentProgressAtom,
+	updateUserAcademicProfileInAtoms,
 	upsertConceptPackInAtoms
 } from "../src/index"
 
@@ -501,5 +510,75 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(progressHtml).toContain('data-slot="mistake-source-badge"')
 		expect(progressHtml).toContain('data-slot="open-mistake-repair-lesson-btn"')
 		expect(progressHtml).toContain('data-slot="mark-mistake-repaired-btn"')
+	})
+
+	it("renders student academic profile, XP levels, 7 achievement badges, and the Admin-gated teacher verification workflow", () => {
+		const registry = AtomRegistry.make()
+
+		updateUserAcademicProfileInAtoms(registry, {
+			displayName: "Lê Hoàng Nam",
+			gradeOrTrack: "grade_11",
+			schoolName: "THPT Chuyên Bắc Ninh",
+			focusSubjects: ["physics", "math"]
+		})
+
+		const settingsHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="settings" atomRegistry={registry} />
+		)
+		expect(settingsHtml).toContain('data-slot="academic-profile-settings-card"')
+		expect(settingsHtml).toContain(
+			'data-slot="teacher-verification-settings-card"'
+		)
+		expect(settingsHtml).toContain("Lê Hoàng Nam")
+		expect(settingsHtml).toContain("Lớp 11 • THPT Chuyên Bắc Ninh • Lv.1")
+
+		const progressHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="progress" atomRegistry={registry} />
+		)
+		expect(progressHtml).toContain('data-slot="student-gamification-card"')
+		expect(progressHtml).toContain('data-slot="student-level-rank-badge"')
+		expect(progressHtml).toContain('data-slot="achievement-badges-grid"')
+		expect(progressHtml).toContain(
+			'data-badge-id="verified-teacher" data-unlocked="false"'
+		)
+
+		// Submit a Teacher Verification request -> appears in /admin moderation queue as pending
+		requestTeacherVerificationInAtoms(registry, {
+			displayName: "Thầy Đỗ Quang Minh",
+			email: "minh.dq@chuyenbacninh.edu.vn",
+			schoolName: "THPT Chuyên Bắc Ninh",
+			focusSubjects: ["physics"],
+			credentialNote: "Tổ trưởng Vật lí • Mã GV: CBN-108"
+		})
+
+		const adminModerationHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="admin"
+				initialAdminSection="moderation"
+				atomRegistry={registry}
+			/>
+		)
+		expect(adminModerationHtml).toContain(
+			'data-slot="admin-teacher-verification-card"'
+		)
+		expect(adminModerationHtml).toContain('data-slot="teacher-verification-row"')
+		expect(adminModerationHtml).toContain("Thầy Đỗ Quang Minh")
+		expect(adminModerationHtml).toContain("minh.dq@chuyenbacninh.edu.vn")
+		expect(adminModerationHtml).toContain("Chờ Admin duyệt")
+
+		// Admin approves -> unlocks verified-teacher badge and renders ✓ Giáo viên Vật lí Xác thực
+		reviewTeacherVerificationInAtoms(registry, {
+			targetUserId: UserId.makeUnsafe("guest"),
+			decision: "verified",
+			reviewNote: "Đã xác minh danh sách giáo viên THPT Chuyên Bắc Ninh."
+		})
+
+		const verifiedProgressHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="progress" atomRegistry={registry} />
+		)
+		expect(verifiedProgressHtml).toContain(
+			'data-badge-id="verified-teacher" data-unlocked="true"'
+		)
+		expect(verifiedProgressHtml).toContain("✓ Giáo viên Vật lí Xác thực")
 	})
 })

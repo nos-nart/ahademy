@@ -74,6 +74,37 @@ export const DeleteConceptPackResult = Schema.Struct({
 })
 export type DeleteConceptPackResult = typeof DeleteConceptPackResult.Type
 
+export const TeacherVerificationStatus = Schema.Literals([
+	"none",
+	"pending",
+	"verified",
+	"rejected"
+])
+export type TeacherVerificationStatus = typeof TeacherVerificationStatus.Type
+
+export const TeacherVerificationDecision = Schema.Literals([
+	"verified",
+	"rejected"
+])
+export type TeacherVerificationDecision =
+	typeof TeacherVerificationDecision.Type
+
+export const TeacherVerificationRequestRecord = Schema.Struct({
+	userId: UserId,
+	displayName: Schema.NonEmptyString,
+	email: Schema.NonEmptyString,
+	schoolName: Schema.NonEmptyString,
+	focusSubjects: Schema.Array(Subject),
+	credentialNote: Schema.NonEmptyString,
+	status: TeacherVerificationStatus,
+	submittedAtEpochMs: Schema.Int,
+	reviewedByAdminId: Schema.optional(UserId),
+	reviewedAtEpochMs: Schema.optional(Schema.Int),
+	reviewNote: Schema.optional(Schema.String)
+})
+export type TeacherVerificationRequestRecord =
+	typeof TeacherVerificationRequestRecord.Type
+
 export const AdminAuthError = Schema.Union([
 	ForbiddenAdminError,
 	UserBannedError
@@ -151,12 +182,58 @@ export const UnbanUserAccountRpc = Rpc.make("UnbanUserAccount", {
 	error: AdminAuthError
 })
 
+export const RequestTeacherVerificationRpc = Rpc.make(
+	"RequestTeacherVerification",
+	{
+		payload: {
+			userId: UserId,
+			displayName: Schema.NonEmptyString,
+			email: Schema.NonEmptyString,
+			schoolName: Schema.NonEmptyString,
+			focusSubjects: Schema.Array(Subject),
+			credentialNote: Schema.NonEmptyString,
+			submittedAtEpochMs: Schema.Int
+		},
+		success: TeacherVerificationRequestRecord,
+		error: UserBannedError
+	}
+)
+
+export const ReviewTeacherVerificationRpc = Rpc.make(
+	"ReviewTeacherVerification",
+	{
+		payload: {
+			actorUserId: UserId,
+			targetUserId: UserId,
+			decision: TeacherVerificationDecision,
+			reviewNote: Schema.optional(Schema.String),
+			reviewedAtEpochMs: Schema.Int
+		},
+		success: TeacherVerificationRequestRecord,
+		error: AdminAuthError
+	}
+)
+
+export const ListTeacherVerificationRequestsRpc = Rpc.make(
+	"ListTeacherVerificationRequests",
+	{
+		payload: {
+			actorUserId: UserId
+		},
+		success: Schema.Array(TeacherVerificationRequestRecord),
+		error: AdminAuthError
+	}
+)
+
 export const AdminRpcs = RpcGroup.make(
 	UpsertConceptPackRpc,
 	DeleteConceptPackRpc,
 	UpsertMockExamRpc,
 	UpdateCommunityPostRpc,
 	BanUserAccountRpc,
-	UnbanUserAccountRpc
+	UnbanUserAccountRpc,
+	RequestTeacherVerificationRpc,
+	ReviewTeacherVerificationRpc,
+	ListTeacherVerificationRequestsRpc
 )
 export type AdminRpcs = typeof AdminRpcs

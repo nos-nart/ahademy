@@ -40,6 +40,7 @@ import {
 	EMPTY_PROGRESS_VIEW_DATA,
 	markMistakeRepairedInAtoms,
 	recordLearningAttemptInAtoms,
+	recordWhatIfTwistInAtoms,
 	useAhademyAtomRegistry,
 	useStudentProgressResult
 } from "./state/ahademy-atoms"
@@ -213,6 +214,8 @@ function ConceptReaderBody({
 		readonly promptSummary: string
 		readonly repairHintMarkdown: string
 		readonly exerciseId?: string | undefined
+		readonly exerciseDifficulty?: PracticeDifficulty | undefined
+		readonly isMethodRecognitionPass?: boolean | undefined
 		readonly failedNodeId?: BackwardNodeId | undefined
 	}) => {
 		recordLearningAttemptInAtoms(registry, {
@@ -227,6 +230,12 @@ function ConceptReaderBody({
 				: {}),
 			...(input.exerciseId !== undefined
 				? { exerciseId: input.exerciseId }
+				: {}),
+			...(input.exerciseDifficulty !== undefined
+				? { exerciseDifficulty: input.exerciseDifficulty }
+				: {}),
+			...(input.isMethodRecognitionPass !== undefined
+				? { isMethodRecognitionPass: input.isMethodRecognitionPass }
 				: {}),
 			...(input.failedNodeId !== undefined
 				? { failedNodeId: input.failedNodeId }
@@ -251,6 +260,7 @@ function ConceptReaderBody({
 		}))
 		recordTopicAttempt({
 			exerciseId: exercise.exerciseId,
+			exerciseDifficulty: exercise.difficulty,
 			source: "practice_exercise",
 			isCorrect: detail.isFullyCorrect,
 			promptSummary: exercise.title,
@@ -778,9 +788,26 @@ function ConceptReaderBody({
 																: "secondary"
 														}
 														data-slot="method-recognition-option-btn"
-														onClick={() =>
+														onClick={() => {
+															const isFirstAttempt =
+																selectedMethodRecognitionId === null
 															setSelectedMethodRecognitionId(opt.methodId)
-														}
+															const methodCheck =
+																intuitionCheck.methodRecognition
+															if (
+																isFirstAttempt &&
+																methodCheck !== undefined &&
+																opt.methodId === methodCheck.correctMethodId
+															) {
+																recordTopicAttempt({
+																	source: "checkpoint_step",
+																	isCorrect: true,
+																	isMethodRecognitionPass: true,
+																	promptSummary: methodCheck.scenarioSignal,
+																	repairHintMarkdown: opt.whenToUse
+																})
+															}
+														}}
 													>
 														{opt.label}
 													</Button>
@@ -1438,12 +1465,17 @@ function ConceptReaderBody({
 																				: "secondary"
 																		}
 																		data-slot="what-if-twist-option-btn"
-																		onClick={() =>
+																		onClick={() => {
 																			setWhatIfTwistSelections((prev) => ({
 																				...prev,
 																				[exercise.exerciseId]: typedIdx
 																			}))
-																		}
+																			recordWhatIfTwistInAtoms(
+																				registry,
+																				exercise.exerciseId,
+																				typedIdx === twist.correctOptionIndex
+																			)
+																		}}
 																	>
 																		<StemMarkdownRenderer markdown={optText} />
 																	</Button>

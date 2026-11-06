@@ -2,11 +2,17 @@ import {
 	buildWeaknessRepairBrief,
 	type ConceptId,
 	type ConceptMasteryRecord,
+	computeStudentGamificationState,
+	createDefaultUserAcademicProfile,
+	formatAcademicIdentityBadge,
 	type LeaderboardEntry,
+	type StudentLearningLoopState,
 	type StudentMistakeItem,
 	type StudentMistakeSource,
 	type StudentProgressSummary,
-	SUBJECT_VI_LABELS
+	SUBJECT_VI_LABELS,
+	type UserAcademicProfile,
+	type XpActivityCounterState
 } from "@ahademy/domain"
 import {
 	Badge,
@@ -51,6 +57,8 @@ export function StudentProgressDashboard({
 	mastery,
 	leaderboard,
 	mistakeQueue = [],
+	profile,
+	xpCounters,
 	isLoading = false,
 	onOpenConceptRepair,
 	onMarkMistakeRepaired
@@ -59,6 +67,8 @@ export function StudentProgressDashboard({
 	readonly mastery: ReadonlyArray<ConceptMasteryRecord>
 	readonly leaderboard: ReadonlyArray<LeaderboardEntry>
 	readonly mistakeQueue?: ReadonlyArray<StudentMistakeItem> | undefined
+	readonly profile?: UserAcademicProfile | undefined
+	readonly xpCounters?: XpActivityCounterState | undefined
 	readonly isLoading?: boolean | undefined
 	readonly onOpenConceptRepair?:
 		| ((conceptId: ConceptId) => void)
@@ -66,12 +76,23 @@ export function StudentProgressDashboard({
 	readonly onMarkMistakeRepaired?: ((mistakeId: string) => void) | undefined
 }) {
 	const { locale, t } = useI18n()
-	const repairBrief = buildWeaknessRepairBrief({
+	const resolvedProfile =
+		profile ?? createDefaultUserAcademicProfile(summary.userId)
+	const loopState: StudentLearningLoopState = {
 		summary,
 		mastery,
 		leaderboard,
-		mistakeQueue
-	})
+		mistakeQueue,
+		profile: resolvedProfile,
+		...(xpCounters !== undefined ? { xpCounters } : {})
+	}
+	const repairBrief = buildWeaknessRepairBrief(loopState)
+	const gamification = computeStudentGamificationState(loopState, locale)
+	const identityBadgeText = formatAcademicIdentityBadge(
+		resolvedProfile,
+		gamification.level,
+		locale
+	)
 
 	if (isLoading) {
 		return (
@@ -93,6 +114,157 @@ export function StudentProgressDashboard({
 
 	return (
 		<section aria-label={t.progress.sectionAria} className="space-y-6">
+			<Card size="sm" data-slot="student-gamification-card">
+				<CardHeader className="space-y-2">
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						<div className="space-y-1">
+							<div className="flex flex-wrap items-center gap-2">
+								<CardTitle data-slot="student-profile-display-name">
+									{resolvedProfile.displayName}
+								</CardTitle>
+								<Badge
+									variant={
+										resolvedProfile.accountRole === "teacher" &&
+										resolvedProfile.teacherVerificationStatus === "verified"
+											? "default"
+											: "secondary"
+									}
+									data-slot="student-academic-identity-badge"
+								>
+									{identityBadgeText}
+								</Badge>
+							</div>
+							<CardDescription>
+								{locale === "en"
+									? "Earn XP through deep conceptual practice, counterfactual What-If twists, mistake repair, and peer-validated community explanations."
+									: "Tích lũy điểm kinh nghiệm (XP) từ bài tập thực hành 3 cấp độ, thử thách đổi giả thiết What-If, sửa lỗi kiến thức và giải thích suy luận ngược được cộng đồng bình chọn."}
+							</CardDescription>
+						</div>
+
+						<div className="flex flex-wrap items-center gap-2">
+							<Badge variant="default" data-slot="student-level-rank-badge">
+								{gamification.levelTitle}
+							</Badge>
+							<Badge variant="outline" data-slot="student-total-xp-badge">
+								{gamification.totalXp} XP
+							</Badge>
+						</div>
+					</div>
+				</CardHeader>
+
+				<CardContent className="space-y-4">
+					<div className="space-y-1.5">
+						<div className="flex items-center justify-between text-xs font-medium">
+							<span>
+								{locale === "en"
+									? `Level ${gamification.level} Progress (${gamification.xpProgressPercent}%)`
+									: `Tiến độ Cấp ${gamification.level} (${gamification.xpProgressPercent}%)`}
+							</span>
+							<span className="text-muted-foreground">
+								{gamification.nextLevelThresholdXp !== null
+									? locale === "en"
+										? `${gamification.totalXp} / ${gamification.nextLevelThresholdXp} XP to Lv.${gamification.level + 1}`
+										: `${gamification.totalXp} / ${gamification.nextLevelThresholdXp} XP lên Lv.${gamification.level + 1}`
+									: locale === "en"
+										? "Max STEM Scholar Rank Reached"
+										: "Đã đạt cấp Học giả cao nhất"}
+							</span>
+						</div>
+						<div className="h-2.5 w-full overflow-hidden rounded-full border border-border bg-muted">
+							<div
+								data-slot="student-xp-progress-bar"
+								className="h-full bg-primary transition-all duration-300"
+								style={{ width: `${gamification.xpProgressPercent}%` }}
+							/>
+						</div>
+					</div>
+
+					<div className="grid gap-2 text-xs sm:grid-cols-3">
+						<div className="rounded border border-border bg-muted/20 p-2.5">
+							<p className="font-semibold text-foreground">
+								{locale === "en"
+									? `Self-Study & Repair: ${gamification.selfStudyXp} XP`
+									: `Tự học & Sửa lỗi: ${gamification.selfStudyXp} XP`}
+							</p>
+							<p className="text-muted-foreground">
+								{locale === "en"
+									? "3-tier exercises (+15/+25/+40), What-If (+20), Mistake repair (+30)"
+									: "Bài tập 3 cấp (+15/+25/+40), What-If (+20), Sửa lỗi (+30)"}
+							</p>
+						</div>
+						<div className="rounded border border-border bg-muted/20 p-2.5">
+							<p className="font-semibold text-foreground">
+								{locale === "en"
+									? `Mock Exams & Keys: ${gamification.examXp} XP`
+									: `Thi thử & Đề xuất đáp án: ${gamification.examXp} XP`}
+							</p>
+							<p className="text-muted-foreground">
+								{locale === "en"
+									? "Full paper (+40 base + up to +60 score bonus), Key proposals (+15)"
+									: "Nộp đề (+40 cơ bản + tối đa +60 theo điểm), Đóng góp lời giải (+15)"}
+							</p>
+						</div>
+						<div className="rounded border border-border bg-muted/20 p-2.5">
+							<p className="font-semibold text-foreground">
+								{locale === "en"
+									? `Community & Mentoring: ${gamification.communityXp} XP`
+									: `Cộng đồng & Giải thích: ${gamification.communityXp} XP`}
+							</p>
+							<p className="text-muted-foreground">
+								{locale === "en"
+									? "Backward hint (+15), Helpful vote (+20), Teacher endorsement (+50)"
+									: "Gợi ý ngược (+15), Bình chọn Hữu ích (+20), Giáo viên khuyên dùng (+50)"}
+							</p>
+						</div>
+					</div>
+
+					<div className="space-y-2 pt-1">
+						<div className="flex items-center justify-between">
+							<h4 className="text-xs font-bold uppercase tracking-wide text-foreground">
+								{locale === "en"
+									? `Achievement Badges (${gamification.unlockedBadgeCount}/${gamification.badges.length} Unlocked)`
+									: `Bộ Huy hiệu Thành tích (${gamification.unlockedBadgeCount}/${gamification.badges.length} đã mở khóa)`}
+							</h4>
+						</div>
+						<div
+							data-slot="achievement-badges-grid"
+							className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
+						>
+							{gamification.badges.map((badge) => (
+								<div
+									key={badge.badgeId}
+									data-slot="achievement-badge-item"
+									data-badge-id={badge.badgeId}
+									data-unlocked={badge.unlocked ? "true" : "false"}
+									className={`space-y-1 rounded border-2 p-2.5 text-xs ${
+										badge.unlocked
+											? "border-primary bg-primary/10"
+											: "border-border bg-muted/15 opacity-80"
+									}`}
+								>
+									<div className="flex items-center justify-between gap-2">
+										<span className="font-bold text-foreground">
+											{badge.title}
+										</span>
+										<Badge
+											variant={badge.unlocked ? "default" : "outline"}
+											data-slot="achievement-badge-status"
+										>
+											{badge.unlocked
+												? locale === "en"
+													? "Unlocked ✓"
+													: "Đã đạt ✓"
+												: badge.progressLabel}
+										</Badge>
+									</div>
+									<p className="text-muted-foreground">{badge.description}</p>
+								</div>
+							))}
+						</div>
+					</div>
+				</CardContent>
+			</Card>
+
 			<div className="grid gap-4 md:grid-cols-3">
 				<Card size="sm">
 					<CardHeader>

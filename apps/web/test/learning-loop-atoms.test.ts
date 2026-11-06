@@ -1,21 +1,34 @@
 import {
 	BackwardNodeId,
+	computeStudentGamificationState,
 	ConceptId,
 	ExamId,
 	type MockExam,
 	MultipleChoiceAnswer,
-	QuestionId
+	QuestionId,
+	ThreadId,
+	UserId
 } from "@ahademy/domain"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { beforeEach, describe, expect, it } from "vitest"
 import {
+	castCommunityHelpfulVoteInAtoms,
+	communityStateAtom,
+	createCommunityThreadInAtoms,
+	EMPTY_COMMUNITY_VIEW_DATA,
 	EMPTY_PROGRESS_VIEW_DATA,
+	endorseCommunityReplyAsTeacherInAtoms,
 	loadStudentProgressFromStorage,
 	markMistakeRepairedInAtoms,
 	recordLearningAttemptInAtoms,
 	recordSubmittedExamInProgressAtoms,
+	recordWhatIfTwistInAtoms,
+	replyToCommunityThreadInAtoms,
+	requestTeacherVerificationInAtoms,
+	reviewTeacherVerificationInAtoms,
 	STUDENT_PROGRESS_STORAGE_KEY,
-	studentProgressAtom
+	studentProgressAtom,
+	updateUserAcademicProfileInAtoms
 } from "../src/state/ahademy-atoms"
 
 describe("Student Learning Loop Atoms & Persistence", () => {
@@ -116,5 +129,120 @@ describe("Student Learning Loop Atoms & Persistence", () => {
 		expect(afterExam.summary.completedExamCount).toBe(1)
 		expect(afterExam.mistakeQueue).toHaveLength(1)
 		expect(afterExam.mistakeQueue?.[0]?.source).toBe("mock_exam")
+	})
+
+	it("updates academic profile, queues teacher verification for admin approval, and awards XP across What-If twists and community replies", () => {
+		const registry = AtomRegistry.make()
+		registry.set(
+			studentProgressAtom,
+			AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA)
+		)
+		registry.set(
+			communityStateAtom,
+			AsyncResult.success(EMPTY_COMMUNITY_VIEW_DATA)
+		)
+
+		// 1. Update student academic profile
+		updateUserAcademicProfileInAtoms(registry, {
+			displayName: "Nguyễn Minh Anh",
+			gradeOrTrack: "grade_11",
+			schoolName: "THPT Chu Văn An",
+			focusSubjects: ["chemistry", "physics"]
+		})
+
+		const afterProfile = AsyncResult.getOrElse(
+			registry.get(studentProgressAtom),
+			() => EMPTY_PROGRESS_VIEW_DATA
+		)
+		expect(afterProfile.profile?.displayName).toBe("Nguyễn Minh Anh")
+		expect(afterProfile.profile?.gradeOrTrack).toBe("grade_11")
+		expect(afterProfile.profile?.schoolName).toBe("THPT Chu Văn An")
+
+		// 2. Pass What-If Twist and community reply/vote/endorsement
+		recordWhatIfTwistInAtoms(registry, "ex-chem-1", true)
+		createCommunityThreadInAtoms(registry, {
+			category: "concept_question",
+			title: "Làm sao nhớ nhanh biểu thức K_c?",
+			bodyMarkdown: "Em hay quên bỏ chất rắn khỏi K_c."
+		})
+		const createdThreadId =
+			AsyncResult.getOrElse(
+				registry.get(communityStateAtom),
+				() => EMPTY_COMMUNITY_VIEW_DATA
+			).threads[0]?.thread.threadId ?? ThreadId.makeUnsafe("thread-1")
+
+		replyToCommunityThreadInAtoms(registry, {
+			threadId: createdThreadId,
+			analogyMarkdown: "Chất rắn như đá tảng đứng yên dưới đáy sông.",
+			backwardHintMarkdown: "Muốn viết K_c, hãy lọc các chất ở trạng thái (g) hoặc (aq) trước."
+		})
+		const createdReplyId =
+			AsyncResult.getOrElse(
+				registry.get(communityStateAtom),
+				() => EMPTY_COMMUNITY_VIEW_DATA
+			).threads[0]?.replies[0]?.replyId ?? "reply-1"
+
+		castCommunityHelpfulVoteInAtoms(registry, "thread_reply", createdReplyId)
+		endorseCommunityReplyAsTeacherInAtoms(registry, createdReplyId)
+
+		const afterCommunityXp = AsyncResult.getOrElse(
+			registry.get(studentProgressAtom),
+			() => EMPTY_PROGRESS_VIEW_DATA
+		)
+		const gamification = computeStudentGamificationState(
+			{
+				summary: afterCommunityXp.summary,
+				mastery: afterCommunityXp.mastery,
+				leaderboard: afterCommunityXp.leaderboard,
+				mistakeQueue: afterCommunityXp.mistakeQueue ?? [],
+				...(afterCommunityXp.profile !== undefined
+					? { profile: afterCommunityXp.profile }
+					: {}),
+				...(afterCommunityXp.xpCounters !== undefined
+					? { xpCounters: afterCommunityXp.xpCounters }
+					: {})
+			},
+			"vi"
+		)
+		expect(gamification.selfStudyXp).toBe(20)
+		// Question (+5) + First reply (+5) + Backward hint (+15) + Helpful vote (+20) + Teacher endorsement (+50) = 95 XP
+		expect(gamification.communityXp).toBe(95)
+
+		// 3. Apply for Teacher Verification -> starts as pending, then Admin approves -> becomes verified
+		requestTeacherVerificationInAtoms(registry, {
+			displayName: "Cô Trần Thu Hà",
+			email: "ha.tt@cva.edu.vn",
+			schoolName: "THPT Chu Văn An",
+			focusSubjects: ["chemistry"],
+			credentialNote: "Giáo viên Hóa học • Mã GV: CVA-204"
+		})
+
+		const pendingState = AsyncResult.getOrElse(
+			registry.get(studentProgressAtom),
+			() => EMPTY_PROGRESS_VIEW_DATA
+		)
+		expect(pendingState.profile?.accountRole).toBe("teacher")
+		expect(pendingState.profile?.teacherVerificationStatus).toBe("pending")
+
+		const communityPending = AsyncResult.getOrElse(
+			registry.get(communityStateAtom),
+			() => EMPTY_COMMUNITY_VIEW_DATA
+		)
+		expect(communityPending.teacherVerificationRequests).toHaveLength(1)
+		expect(communityPending.teacherVerificationRequests?.[0]?.status).toBe(
+			"pending"
+		)
+
+		reviewTeacherVerificationInAtoms(registry, {
+			targetUserId: pendingState.profile?.userId ?? UserId.makeUnsafe("guest"),
+			decision: "verified",
+			reviewNote: "Đã xác minh hồ sơ Giáo viên THPT Chu Văn An."
+		})
+
+		const verifiedState = AsyncResult.getOrElse(
+			registry.get(studentProgressAtom),
+			() => EMPTY_PROGRESS_VIEW_DATA
+		)
+		expect(verifiedState.profile?.teacherVerificationStatus).toBe("verified")
 	})
 })

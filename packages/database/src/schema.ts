@@ -19,6 +19,15 @@ export const users = pgTable("users", {
 	emailVerified: boolean("email_verified").notNull().default(false),
 	image: text("image"),
 	role: text("role").notNull().default("user"),
+	gradeOrTrack: text("grade_or_track").notNull().default("grade_12"),
+	schoolName: text("school_name").notNull().default(""),
+	focusSubjectsJson: jsonb("focus_subjects_json").notNull().default([]),
+	teacherVerificationStatus: text("teacher_verification_status")
+		.notNull()
+		.default("none"),
+	verificationCredentialNote: text("verification_credential_note"),
+	verifiedByAdminId: text("verified_by_admin_id"),
+	verifiedAt: timestamp("verified_at", { withTimezone: true }),
 	banned: boolean("banned").notNull().default(false),
 	banReason: text("ban_reason"),
 	banExpires: timestamp("ban_expires", { withTimezone: true }),

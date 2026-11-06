@@ -3,15 +3,26 @@ import {
 	HIGH_SCHOOL_SEED_PACKS_EN
 } from "@ahademy/content-cli"
 import {
+	computeStudentGamificationState,
 	type ConceptPack,
+	createDefaultUserAcademicProfile,
+	formatAcademicIdentityBadge,
+	GRADE_TRACK_EN_LABELS,
+	GRADE_TRACK_VI_LABELS,
 	type MockExam,
 	type QuestionAiCoachingRequest,
+	type StudentGradeTrack,
 	type Subject,
 	SUBJECT_METHODOLOGY_LABELS,
 	SUBJECT_METHODOLOGY_LABELS_EN,
 	SUBJECT_VI_LABELS,
+	type TeacherVerificationDecision,
+	type TeacherVerificationRequestRecord,
 	type ThreadId,
-	type ThreadWithReplies
+	type ThreadWithReplies,
+	type UserAcademicProfile,
+	UserId,
+	type XpActivityCounterState
 } from "@ahademy/domain"
 import {
 	Avatar,
@@ -79,11 +90,13 @@ import { StudentProgressDashboard } from "./StudentProgressDashboard"
 import {
 	AhademyAtomRegistryProvider,
 	banUserAccountInAtoms,
+	castCommunityHelpfulVoteInAtoms,
 	createCommunityThreadInAtoms,
 	deleteConceptPackFromAtoms,
 	draftAdminExamAtom,
 	EMPTY_COMMUNITY_VIEW_DATA,
 	EMPTY_PROGRESS_VIEW_DATA,
+	endorseCommunityReplyAsTeacherInAtoms,
 	hydrateConceptCatalogFromRpc,
 	isAsyncResultLoading,
 	loadStoredCustomConceptPacks,
@@ -92,8 +105,12 @@ import {
 	type ModerationUserAccountEntry,
 	publishExamToAtoms,
 	removeExamFromAtoms,
+	replyToCommunityThreadInAtoms,
+	requestTeacherVerificationInAtoms,
+	reviewTeacherVerificationInAtoms,
 	toggleCommunityThreadHiddenInAtoms,
 	unbanUserAccountInAtoms,
+	updateUserAcademicProfileInAtoms,
 	upsertConceptPackInAtoms,
 	useAhademyAtomRegistry,
 	useCommunityStateResult,
@@ -841,13 +858,18 @@ function AdminStorageCatalogView({
 function AdminModerationView({
 	threads,
 	users,
+	teacherVerificationRequests = [],
 	isLoading = false,
 	onToggleThreadHidden,
 	onBanUser,
-	onUnbanUser
+	onUnbanUser,
+	onReviewTeacherVerification
 }: {
 	readonly threads: ReadonlyArray<ThreadWithReplies>
 	readonly users: ReadonlyArray<ModerationUserAccountEntry>
+	readonly teacherVerificationRequests?:
+		| ReadonlyArray<TeacherVerificationRequestRecord>
+		| undefined
 	readonly isLoading?: boolean | undefined
 	readonly onToggleThreadHidden: (
 		threadId: ThreadId,
@@ -859,6 +881,13 @@ function AdminModerationView({
 		readonly hideUserContributions: boolean
 	}) => void
 	readonly onUnbanUser: (userId: string) => void
+	readonly onReviewTeacherVerification?:
+		| ((input: {
+				readonly targetUserId: UserId
+				readonly decision: TeacherVerificationDecision
+				readonly reviewNote?: string | undefined
+		  }) => void)
+		| undefined
 }) {
 	const [targetUserId, setTargetUserId] = useState("")
 	const [banReason, setBanReason] = useState("")
@@ -1173,24 +1202,226 @@ function AdminModerationView({
 					)}
 				</CardContent>
 			</Card>
+
+			<Card
+				size="sm"
+				data-slot="admin-teacher-verification-card"
+				className="border-2 border-border"
+			>
+				<CardHeader>
+					<CardTitle>
+						Duyệt Xác thực Tài khoản Giáo viên (
+						{teacherVerificationRequests.length} hồ sơ)
+					</CardTitle>
+					<CardDescription>
+						Xác minh hồ sơ trường THPT, môn giảng dạy và email công vụ qua{" "}
+						<code className="font-mono">ReviewTeacherVerificationRpc</code>{" "}
+						trước khi cấp huy hiệu <strong>Giáo viên Xác thực ✓</strong> và
+						quyền vinh danh lời giải trên Cộng đồng.
+					</CardDescription>
+				</CardHeader>
+				<CardContent>
+					{teacherVerificationRequests.length === 0 ? (
+						<Empty
+							data-slot="admin-teacher-verification-empty"
+							title="Chưa có yêu cầu xác thực Giáo viên nào đang chờ duyệt"
+							description="Khi giáo viên gửi hồ sơ xác thực tại trang Cài đặt (/settings), yêu cầu sẽ xuất hiện tại đây để Quản trị viên kiểm tra."
+						/>
+					) : (
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Giáo viên & Email</TableHead>
+									<TableHead>Trường THPT & Bộ môn</TableHead>
+									<TableHead>Minh chứng công tác</TableHead>
+									<TableHead>Trạng thái xác thực</TableHead>
+									<TableHead>Thao tác của Admin</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{teacherVerificationRequests.map((req) => (
+									<TableRow
+										key={req.userId}
+										data-slot="teacher-verification-row"
+									>
+										<TableCell>
+											<div className="font-semibold text-foreground">
+												{req.displayName}
+											</div>
+											<div className="text-xs text-muted-foreground">
+												{req.email}
+											</div>
+										</TableCell>
+										<TableCell className="text-xs">
+											<div className="font-semibold text-foreground">
+												{req.schoolName}
+											</div>
+											<div className="text-muted-foreground">
+												{req.focusSubjects
+													.map((s) => SUBJECT_VI_LABELS[s])
+													.join(", ")}
+											</div>
+										</TableCell>
+										<TableCell className="text-xs text-muted-foreground">
+											{req.credentialNote}
+										</TableCell>
+										<TableCell>
+											{req.status === "verified" ? (
+												<Badge
+													variant="default"
+													data-slot="admin-teacher-status-badge"
+												>
+													Đã cấp tích xanh Giáo viên ✓
+												</Badge>
+											) : req.status === "rejected" ? (
+												<Badge
+													variant="outline"
+													data-slot="admin-teacher-status-badge"
+												>
+													Đã từ chối
+												</Badge>
+											) : (
+												<Badge
+													variant="secondary"
+													data-slot="admin-teacher-status-badge"
+												>
+													Chờ Admin duyệt
+												</Badge>
+											)}
+										</TableCell>
+										<TableCell>
+											<div className="flex flex-wrap items-center gap-1.5">
+												<Button
+													type="button"
+													size="xs"
+													variant="default"
+													data-slot="approve-teacher-verification-btn"
+													onClick={() => {
+														onReviewTeacherVerification?.({
+															targetUserId: req.userId,
+															decision: "verified",
+															reviewNote:
+																"Đã đối chiếu hồ sơ trường THPT và email công vụ."
+														})
+														setRpcStatusBanner(
+															`Đã duyệt cấp huy hiệu Giáo viên Xác thực ✓ cho "${req.displayName}".`
+														)
+													}}
+												>
+													Duyệt cấp tích xanh ✓
+												</Button>
+												<Button
+													type="button"
+													size="xs"
+													variant="outline"
+													data-slot="reject-teacher-verification-btn"
+													onClick={() => {
+														onReviewTeacherVerification?.({
+															targetUserId: req.userId,
+															decision: "rejected",
+															reviewNote:
+																"Chưa đủ thông tin xác minh đơn vị công tác."
+														})
+														setRpcStatusBanner(
+															`Đã từ chối yêu cầu xác thực Giáo viên của "${req.displayName}".`
+														)
+													}}
+												>
+													Từ chối
+												</Button>
+											</div>
+										</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					)}
+				</CardContent>
+			</Card>
 		</section>
 	)
 }
 
+const PROFILE_FOCUS_SUBJECTS: ReadonlyArray<Subject> = [
+	"math",
+	"physics",
+	"chemistry"
+]
+
 function UserSettingsScreen({
 	locale,
 	theme,
+	profile,
+	xpCounters,
+	onSaveAcademicProfile,
+	onSubmitTeacherVerification,
 	onSelectLocale,
 	onSelectTheme,
 	onOpenByokDrawer
 }: {
 	readonly locale: AhademyLocale
 	readonly theme: AhademyTheme
+	readonly profile: UserAcademicProfile
+	readonly xpCounters?: XpActivityCounterState | undefined
+	readonly onSaveAcademicProfile: (patch: {
+		readonly displayName: string
+		readonly gradeOrTrack: StudentGradeTrack
+		readonly schoolName: string
+		readonly focusSubjects: ReadonlyArray<Subject>
+	}) => void
+	readonly onSubmitTeacherVerification: (input: {
+		readonly displayName: string
+		readonly email: string
+		readonly schoolName: string
+		readonly focusSubjects: ReadonlyArray<Subject>
+		readonly credentialNote: string
+	}) => void
 	readonly onSelectLocale: (locale: AhademyLocale) => void
 	readonly onSelectTheme: (theme: AhademyTheme) => void
 	readonly onOpenByokDrawer: () => void
 }) {
 	const { t } = useI18n()
+	const [draftName, setDraftName] = useState(profile.displayName)
+	const [draftGrade, setDraftGrade] = useState<StudentGradeTrack>(
+		profile.gradeOrTrack
+	)
+	const [draftSchool, setDraftSchool] = useState(profile.schoolName)
+	const [draftSubjects, setDraftSubjects] = useState<ReadonlyArray<Subject>>(
+		profile.focusSubjects.length > 0 ? profile.focusSubjects : ["math"]
+	)
+	const [draftTeacherEmail, setDraftTeacherEmail] = useState(profile.email)
+	const [draftCredentialNote, setDraftCredentialNote] = useState(
+		profile.verificationCredentialNote ?? ""
+	)
+	const [profileStatusMessage, setProfileStatusMessage] = useState<
+		string | null
+	>(null)
+
+	const gamification = computeStudentGamificationState(
+		{
+			summary: EMPTY_PROGRESS_VIEW_DATA.summary,
+			mastery: [],
+			leaderboard: [],
+			mistakeQueue: [],
+			profile,
+			...(xpCounters !== undefined ? { xpCounters } : {})
+		},
+		locale
+	)
+	const identityBadge = formatAcademicIdentityBadge(
+		profile,
+		gamification.level,
+		locale
+	)
+
+	const toggleDraftSubject = (subj: Subject) => {
+		setDraftSubjects((prev) => {
+			if (prev.includes(subj)) {
+				return prev.length > 1 ? prev.filter((item) => item !== subj) : prev
+			}
+			return [...prev, subj]
+		})
+	}
 
 	return (
 		<section
@@ -1213,18 +1444,41 @@ function UserSettingsScreen({
 				</p>
 			</header>
 
+			{profileStatusMessage !== null ? (
+				<div
+					role="status"
+					data-slot="academic-profile-saved-banner"
+					className="rounded-md border-2 border-primary/40 bg-primary/10 px-4 py-2.5 text-xs font-semibold text-foreground"
+				>
+					{profileStatusMessage}
+				</div>
+			) : null}
+
 			<Card size="sm" className="border-2 border-border">
 				<CardHeader className="flex flex-row items-center gap-4">
 					<Avatar className="size-12">
-						<Avatar.Fallback className="text-sm font-bold">KH</Avatar.Fallback>
+						<Avatar.Fallback className="text-sm font-bold">
+							{profile.displayName.slice(0, 2).toUpperCase() || "KH"}
+						</Avatar.Fallback>
 					</Avatar>
 					<div className="space-y-1">
 						<div className="flex flex-wrap items-center gap-2">
-							<CardTitle>
-								{locale === "en" ? "Guest Student" : "Học sinh (Chế độ Khách)"}
-							</CardTitle>
-							<Badge variant="secondary">
-								{locale === "en" ? "Not signed in" : "Chưa đăng nhập"}
+							<CardTitle>{profile.displayName}</CardTitle>
+							<Badge
+								variant={
+									profile.accountRole === "teacher" &&
+									profile.teacherVerificationStatus === "verified"
+										? "default"
+										: "secondary"
+								}
+								data-slot="settings-identity-badge"
+							>
+								{identityBadge}
+							</Badge>
+							<Badge variant="outline">
+								{gamification.totalXp} XP • {gamification.unlockedBadgeCount}/
+								{gamification.badges.length}{" "}
+								{locale === "en" ? "Badges" : "Huy hiệu"}
 							</Badge>
 						</div>
 						<CardDescription>
@@ -1234,6 +1488,264 @@ function UserSettingsScreen({
 						</CardDescription>
 					</div>
 				</CardHeader>
+			</Card>
+
+			<Card
+				size="sm"
+				data-slot="academic-profile-settings-card"
+				className="border-2 border-border"
+			>
+				<CardHeader>
+					<CardTitle>
+						{locale === "en"
+							? "Student & Educator Academic Profile"
+							: "Hồ sơ Học tập (Khối lớp, Trường THPT & Tổ hợp môn)"}
+					</CardTitle>
+					<CardDescription>
+						{locale === "en"
+							? "Customize your grade track, school name, and target STEM subjects shown on your Progress & Community badges."
+							: "Cập nhật họ tên, khối lớp (Lớp 10/11/12/Ôn thi ĐH), trường THPT và môn trọng tâm để cá nhân hóa lộ trình học và huy hiệu Cộng đồng."}
+					</CardDescription>
+				</CardHeader>
+				<CardContent className="space-y-4">
+					<div className="grid gap-3 sm:grid-cols-3">
+						<div className="space-y-1">
+							<label
+								htmlFor="settings-profile-name"
+								className="text-xs font-semibold text-foreground"
+							>
+								{locale === "en" ? "Display Name" : "Họ và tên hiển thị"}
+							</label>
+							<Input
+								id="settings-profile-name"
+								data-slot="profile-display-name-input"
+								value={draftName}
+								onChange={(e) => setDraftName(e.currentTarget.value)}
+								placeholder="Ví dụ: Nguyễn Minh Anh"
+							/>
+						</div>
+
+						<div className="space-y-1">
+							<label
+								htmlFor="settings-profile-grade"
+								className="text-xs font-semibold text-foreground"
+							>
+								{locale === "en" ? "Grade / Track" : "Khối lớp / Lộ trình"}
+							</label>
+							<select
+								id="settings-profile-grade"
+								data-slot="profile-grade-select"
+								value={draftGrade}
+								onChange={(e) =>
+									setDraftGrade(e.target.value as StudentGradeTrack)
+								}
+								className="h-9 w-full rounded border-2 border-border bg-background px-2.5 text-xs font-semibold text-foreground"
+							>
+								{(
+									[
+										"grade_10",
+										"grade_11",
+										"grade_12",
+										"university_prep"
+									] as const
+								).map((grade) => (
+									<option key={grade} value={grade}>
+										{locale === "en"
+											? GRADE_TRACK_EN_LABELS[grade]
+											: GRADE_TRACK_VI_LABELS[grade]}
+									</option>
+								))}
+							</select>
+						</div>
+
+						<div className="space-y-1">
+							<label
+								htmlFor="settings-profile-school"
+								className="text-xs font-semibold text-foreground"
+							>
+								{locale === "en" ? "High School" : "Trường THPT"}
+							</label>
+							<Input
+								id="settings-profile-school"
+								data-slot="profile-school-input"
+								value={draftSchool}
+								onChange={(e) => setDraftSchool(e.currentTarget.value)}
+								placeholder="Ví dụ: THPT Chuyên Hà Nội - Amsterdam"
+							/>
+						</div>
+					</div>
+
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						<div className="flex flex-wrap items-center gap-2">
+							<span className="text-xs font-semibold text-foreground">
+								{locale === "en" ? "Focus STEM Subjects:" : "Môn học trọng tâm:"}
+							</span>
+							{PROFILE_FOCUS_SUBJECTS.map((subj) => {
+								const isSelected = draftSubjects.includes(subj)
+								return (
+									<Button
+										key={subj}
+										type="button"
+										size="xs"
+										data-slot="profile-subject-toggle"
+										variant={isSelected ? "default" : "secondary"}
+										onClick={() => toggleDraftSubject(subj)}
+									>
+										{locale === "en" ? subj : SUBJECT_VI_LABELS[subj]}
+									</Button>
+								)
+							})}
+						</div>
+
+						<Button
+							type="button"
+							size="sm"
+							variant="default"
+							data-slot="save-academic-profile-button"
+							onClick={() => {
+								const cleanName = draftName.trim() || profile.displayName
+								const cleanSchool = draftSchool.trim() || profile.schoolName
+								onSaveAcademicProfile({
+									displayName: cleanName,
+									gradeOrTrack: draftGrade,
+									schoolName: cleanSchool,
+									focusSubjects: draftSubjects
+								})
+								setProfileStatusMessage(
+									locale === "en"
+										? `Saved academic profile for "${cleanName}" (${GRADE_TRACK_EN_LABELS[draftGrade]} • ${cleanSchool}).`
+										: `Đã lưu hồ sơ học tập cho "${cleanName}" (${GRADE_TRACK_VI_LABELS[draftGrade]} • ${cleanSchool}).`
+								)
+							}}
+						>
+							{locale === "en"
+								? "Save Academic Profile"
+								: "Lưu Hồ sơ Học tập"}
+						</Button>
+					</div>
+				</CardContent>
+			</Card>
+
+			<Card
+				size="sm"
+				data-slot="teacher-verification-settings-card"
+				className="border-2 border-border"
+			>
+				<CardHeader>
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<CardTitle>
+							{locale === "en"
+								? "Teacher Account Verification (Admin Approval Required)"
+								: "Đăng ký Xác thực Tài khoản Giáo viên (Cần Admin duyệt)"}
+						</CardTitle>
+						<Badge
+							variant={
+								profile.teacherVerificationStatus === "verified"
+									? "default"
+									: "outline"
+							}
+							data-slot="teacher-verification-status-badge"
+						>
+							{profile.teacherVerificationStatus === "verified"
+								? locale === "en"
+									? "✓ Official Verified Teacher"
+									: "✓ Giáo viên Xác thực Chính thức"
+								: profile.teacherVerificationStatus === "pending"
+									? locale === "en"
+										? "Pending Admin Verification"
+										: "Đang chờ Quản trị viên duyệt"
+									: profile.teacherVerificationStatus === "rejected"
+										? locale === "en"
+											? "Verification Rejected"
+											: "Yêu cầu bị từ chối"
+										: locale === "en"
+											? "Student Account"
+											: "Tài khoản Học sinh"}
+						</Badge>
+					</div>
+					<CardDescription>
+						{locale === "en"
+							? "To protect students from unverified answer keys, Educator badges (✓) require Admin review of your school affiliation and work credentials."
+							: "Để đảm bảo độ tin cậy của lời giải và đáp án đối với học sinh, huy hiệu Giáo viên Xác thực ✓ bắt buộc phải qua bước Quản trị viên kiểm duyệt thông tin trường THPT và email công vụ."}
+					</CardDescription>
+				</CardHeader>
+				<CardContent className="space-y-3">
+					<div className="grid gap-3 sm:grid-cols-2">
+						<div className="space-y-1">
+							<label
+								htmlFor="settings-teacher-email"
+								className="text-xs font-semibold text-foreground"
+							>
+								{locale === "en"
+									? "School / Work Email (.edu.vn)"
+									: "Email công vụ / trường học (.edu.vn)"}
+							</label>
+							<Input
+								id="settings-teacher-email"
+								data-slot="teacher-email-input"
+								value={draftTeacherEmail}
+								onChange={(e) => setDraftTeacherEmail(e.currentTarget.value)}
+								placeholder="Ví dụ: giao.vien@thpt-chuyen.edu.vn"
+							/>
+						</div>
+
+						<div className="space-y-1">
+							<label
+								htmlFor="settings-teacher-credential"
+								className="text-xs font-semibold text-foreground"
+							>
+								{locale === "en"
+									? "Teaching Credential / Staff Note"
+									: "Minh chứng công tác / Tổ bộ môn"}
+							</label>
+							<Input
+								id="settings-teacher-credential"
+								data-slot="teacher-credential-input"
+								value={draftCredentialNote}
+								onChange={(e) => setDraftCredentialNote(e.currentTarget.value)}
+								placeholder="Ví dụ: Giáo viên Tổ Vật lí • Mã GV: VL-208"
+							/>
+						</div>
+					</div>
+
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<span className="text-xs text-muted-foreground">
+							{locale === "en"
+								? "Once approved in /admin, your replies gain the Verified Teacher ✓ badge and can endorse student solutions (+50 XP)."
+								: "Sau khi được Admin duyệt tại /admin, tài khoản sẽ nhận tích xanh Giáo viên Xác thực ✓ và quyền vinh danh lời giải (+50 XP)."}
+						</span>
+						<Button
+							type="button"
+							size="sm"
+							variant="secondary"
+							data-slot="submit-teacher-verification-button"
+							onClick={() => {
+								const cleanName = draftName.trim() || profile.displayName
+								const cleanEmail = draftTeacherEmail.trim() || profile.email
+								const cleanSchool = draftSchool.trim() || profile.schoolName
+								const cleanCredential =
+									draftCredentialNote.trim() ||
+									"Giáo viên bộ môn đăng ký xác thực"
+								onSubmitTeacherVerification({
+									displayName: cleanName,
+									email: cleanEmail,
+									schoolName: cleanSchool,
+									focusSubjects: draftSubjects,
+									credentialNote: cleanCredential
+								})
+								setProfileStatusMessage(
+									locale === "en"
+										? `Submitted teacher verification request for "${cleanName}" — awaiting Admin approval in /admin.`
+										: `Đã gửi hồ sơ xác thực Giáo viên của "${cleanName}" — đang chờ Quản trị viên duyệt tại trang Quản trị (/admin).`
+								)
+							}}
+						>
+							{locale === "en"
+								? "Submit for Admin Verification"
+								: "Gửi hồ sơ Xác thực Giáo viên"}
+						</Button>
+					</div>
+				</CardContent>
 			</Card>
 
 			<Card size="sm" className="border-2 border-border">
@@ -1628,6 +2140,9 @@ function AhademyAppShellBody({
 								<AdminModerationView
 									threads={communityState.threads}
 									users={communityState.moderationUsers}
+									teacherVerificationRequests={
+										communityState.teacherVerificationRequests
+									}
 									isLoading={isAsyncResultLoading(communityStateResult)}
 									onToggleThreadHidden={(threadId, nextHidden) =>
 										toggleCommunityThreadHiddenInAtoms(
@@ -1639,6 +2154,9 @@ function AhademyAppShellBody({
 									onBanUser={(input) => banUserAccountInAtoms(registry, input)}
 									onUnbanUser={(userId) =>
 										unbanUserAccountInAtoms(registry, userId)
+									}
+									onReviewTeacherVerification={(input) =>
+										reviewTeacherVerificationInAtoms(registry, input)
 									}
 								/>
 							)}
@@ -1959,6 +2477,8 @@ function AhademyAppShellBody({
 							mastery={studentProgress.mastery}
 							leaderboard={studentProgress.leaderboard}
 							mistakeQueue={studentProgress.mistakeQueue}
+							profile={studentProgress.profile}
+							xpCounters={studentProgress.xpCounters}
 							isLoading={isAsyncResultLoading(studentProgressResult)}
 							onOpenConceptRepair={(conceptId) => {
 								setSelectedConceptId(conceptId)
@@ -1975,9 +2495,37 @@ function AhademyAppShellBody({
 							threads={visibleCommunityThreads}
 							communityAnalogies={communityState.communityAnalogies}
 							topExplainers={communityState.topExplainers}
+							currentUserProfile={studentProgress.profile}
+							currentUserLevel={
+								computeStudentGamificationState(
+									{
+										summary: studentProgress.summary,
+										mastery: studentProgress.mastery,
+										leaderboard: studentProgress.leaderboard,
+										mistakeQueue: studentProgress.mistakeQueue ?? [],
+										...(studentProgress.profile !== undefined
+											? { profile: studentProgress.profile }
+											: {}),
+										...(studentProgress.xpCounters !== undefined
+											? { xpCounters: studentProgress.xpCounters }
+											: {})
+									},
+									locale
+								).level
+							}
+							endorsedReplyIds={communityState.endorsedReplyIds}
 							isLoading={isAsyncResultLoading(communityStateResult)}
 							onCreateThread={(input) =>
 								createCommunityThreadInAtoms(registry, input)
+							}
+							onReplyToThread={(input) =>
+								replyToCommunityThreadInAtoms(registry, input)
+							}
+							onCastHelpfulVote={(targetType, targetId) =>
+								castCommunityHelpfulVoteInAtoms(registry, targetType, targetId)
+							}
+							onEndorseReplyAsTeacher={(replyId) =>
+								endorseCommunityReplyAsTeacherInAtoms(registry, replyId)
 							}
 						/>
 					)}
@@ -1986,6 +2534,17 @@ function AhademyAppShellBody({
 						<UserSettingsScreen
 							locale={locale}
 							theme={theme}
+							profile={
+								studentProgress.profile ??
+								createDefaultUserAcademicProfile(studentProgress.summary.userId)
+							}
+							xpCounters={studentProgress.xpCounters}
+							onSaveAcademicProfile={(patch) =>
+								updateUserAcademicProfileInAtoms(registry, patch)
+							}
+							onSubmitTeacherVerification={(input) =>
+								requestTeacherVerificationInAtoms(registry, input)
+							}
 							onSelectLocale={setLocale}
 							onSelectTheme={setTheme}
 							onOpenByokDrawer={() => setIsByokDrawerOpen(true)}

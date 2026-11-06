@@ -25,8 +25,11 @@ import {
 	type InvalidStemBlockError,
 	type MockExam,
 	type MockExamSummary,
+	type Subject,
+	type TeacherVerificationDecision,
+	type TeacherVerificationRequestRecord,
 	type ThreadId,
-	type UserBannedError,
+	UserBannedError,
 	UserId,
 	validateBackwardTree,
 	validateMarkdownStemBlocks
@@ -107,6 +110,31 @@ export class AdminStore extends Context.Service<
 			readonly actorUserId: UserId
 			readonly targetUserId: UserId
 		}) => Effect.Effect<BanUserResult, ForbiddenAdminError | UserBannedError>
+		readonly requestTeacherVerification: (input: {
+			readonly userId: UserId
+			readonly displayName: string
+			readonly email: string
+			readonly schoolName: string
+			readonly focusSubjects: ReadonlyArray<Subject>
+			readonly credentialNote: string
+			readonly submittedAtEpochMs: number
+		}) => Effect.Effect<TeacherVerificationRequestRecord, UserBannedError>
+		readonly reviewTeacherVerification: (input: {
+			readonly actorUserId: UserId
+			readonly targetUserId: UserId
+			readonly decision: TeacherVerificationDecision
+			readonly reviewNote?: string | undefined
+			readonly reviewedAtEpochMs: number
+		}) => Effect.Effect<
+			TeacherVerificationRequestRecord,
+			ForbiddenAdminError | UserBannedError
+		>
+		readonly listTeacherVerificationRequests: (
+			actorUserId: UserId
+		) => Effect.Effect<
+			ReadonlyArray<TeacherVerificationRequestRecord>,
+			ForbiddenAdminError | UserBannedError
+		>
 		readonly listCommunityPosts: () => Effect.Effect<
 			ReadonlyArray<CommunityPostRecord>
 		>
@@ -136,6 +164,10 @@ export const makeInMemoryAdminStoreLayer = (
 	const postsById = new Map<ThreadId, CommunityPostRecord>(
 		(seed.posts ?? []).map((post) => [post.threadId, post])
 	)
+	const teacherRequestsByUserId = new Map<
+		UserId,
+		TeacherVerificationRequestRecord
+	>()
 
 	const verifyAdmin = (actorUserId: UserId) =>
 		requireAdminActor(usersById.get(actorUserId))
@@ -347,6 +379,58 @@ export const makeInMemoryAdminStoreLayer = (
 					hiddenPostCount: 0
 				}
 			}),
+		requestTeacherVerification: (input) =>
+			Effect.gen(function*() {
+				const existingUser = usersById.get(input.userId)
+				if (existingUser?.banned) {
+					return yield* new UserBannedError({
+						userId: input.userId,
+						banReason: existingUser.banReason ?? "Tai khoan da bi khoa"
+					})
+				}
+				const record: TeacherVerificationRequestRecord = {
+					userId: input.userId,
+					displayName: input.displayName,
+					email: input.email,
+					schoolName: input.schoolName,
+					focusSubjects: [...input.focusSubjects],
+					credentialNote: input.credentialNote,
+					status: "pending",
+					submittedAtEpochMs: input.submittedAtEpochMs
+				}
+				teacherRequestsByUserId.set(input.userId, record)
+				return record
+			}),
+		reviewTeacherVerification: (input) =>
+			Effect.gen(function*() {
+				yield* verifyAdmin(input.actorUserId)
+				const existing = teacherRequestsByUserId.get(input.targetUserId)
+				const updated: TeacherVerificationRequestRecord = {
+					userId: input.targetUserId,
+					displayName: existing?.displayName ?? input.targetUserId,
+					email:
+						existing?.email ?? `${input.targetUserId}@teacher.ahademy.vn`,
+					schoolName: existing?.schoolName ?? "Trường THPT",
+					focusSubjects: existing?.focusSubjects ?? ["math"],
+					credentialNote:
+						existing?.credentialNote ?? "Xác thực bởi Quản trị viên",
+					status: input.decision,
+					submittedAtEpochMs:
+						existing?.submittedAtEpochMs ?? input.reviewedAtEpochMs,
+					reviewedByAdminId: input.actorUserId,
+					reviewedAtEpochMs: input.reviewedAtEpochMs,
+					...(input.reviewNote !== undefined
+						? { reviewNote: input.reviewNote }
+						: {})
+				}
+				teacherRequestsByUserId.set(input.targetUserId, updated)
+				return updated
+			}),
+		listTeacherVerificationRequests: (actorUserId) =>
+			Effect.gen(function*() {
+				yield* verifyAdmin(actorUserId)
+				return Array.from(teacherRequestsByUserId.values())
+			}),
 		listCommunityPosts: () =>
 			Effect.sync(() => Array.from(postsById.values())),
 		getUser: (userId) =>
@@ -366,7 +450,13 @@ export const AdminRpcHandlersLive = AdminRpcs.toLayer(
 				store.upsertMockExam(actorUserId, exam),
 			UpdateCommunityPost: (payload) => store.updateCommunityPost(payload),
 			BanUserAccount: (payload) => store.banUserAccount(payload),
-			UnbanUserAccount: (payload) => store.unbanUserAccount(payload)
+			UnbanUserAccount: (payload) => store.unbanUserAccount(payload),
+			RequestTeacherVerification: (payload) =>
+				store.requestTeacherVerification(payload),
+			ReviewTeacherVerification: (payload) =>
+				store.reviewTeacherVerification(payload),
+			ListTeacherVerificationRequests: ({ actorUserId }) =>
+				store.listTeacherVerificationRequests(actorUserId)
 		}
 	})
 )

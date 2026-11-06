@@ -1,27 +1,40 @@
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import {
+	type AccountRole,
 	type CommunityAnalogyRecord,
 	type ConceptMasteryRecord,
 	ConceptPack,
+	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
 	type ExamId,
 	type ExamQuestionAnswer,
 	ExamQuestionAnswerProposal,
+	type HelpfulVoteTargetType,
 	type LeaderboardEntry,
 	type LearningAttemptEvent,
 	MockExam,
 	markMistakeRepaired,
 	type QuestionId,
+	ReplyId,
+	recordCommunityXpActivity,
 	recordConceptAttemptOutcome,
 	recordMockExamAttemptOutcome,
+	recordWhatIfTwistOutcome,
+	type StudentGradeTrack,
 	StudentLearningLoopState,
 	type StudentMistakeItem,
 	type StudentProgressSummary,
+	type Subject,
+	type TeacherVerificationDecision,
+	type TeacherVerificationRequestRecord,
 	type ThreadCategory,
 	ThreadId,
+	type ThreadReply,
 	type ThreadWithReplies,
 	type TopExplainerEntry,
-	UserId
+	type UserAcademicProfile,
+	UserId,
+	type XpActivityCounterState
 } from "@ahademy/domain"
 import { RegistryContext, useAtomValue } from "@effect/atom-react"
 import { Schema } from "effect"
@@ -55,6 +68,8 @@ export interface StudentProgressViewData {
 	readonly mastery: ReadonlyArray<ConceptMasteryRecord>
 	readonly leaderboard: ReadonlyArray<LeaderboardEntry>
 	readonly mistakeQueue?: ReadonlyArray<StudentMistakeItem> | undefined
+	readonly profile?: UserAcademicProfile | undefined
+	readonly xpCounters?: XpActivityCounterState | undefined
 }
 
 export interface CommunityViewData {
@@ -62,6 +77,10 @@ export interface CommunityViewData {
 	readonly communityAnalogies: ReadonlyArray<CommunityAnalogyRecord>
 	readonly topExplainers: ReadonlyArray<TopExplainerEntry>
 	readonly moderationUsers: ReadonlyArray<ModerationUserAccountEntry>
+	readonly teacherVerificationRequests?:
+		| ReadonlyArray<TeacherVerificationRequestRecord>
+		| undefined
+	readonly endorsedReplyIds?: ReadonlyArray<string> | undefined
 }
 
 export const EMPTY_PROGRESS_VIEW_DATA: StudentLearningLoopState =
@@ -71,7 +90,9 @@ export const EMPTY_COMMUNITY_VIEW_DATA: CommunityViewData = {
 	threads: [],
 	communityAnalogies: [],
 	topExplainers: [],
-	moderationUsers: []
+	moderationUsers: [],
+	teacherVerificationRequests: [],
+	endorsedReplyIds: []
 }
 
 const StoredExamCatalogEntrySchema = Schema.Struct({
@@ -311,7 +332,12 @@ export type AhademyRpcTag =
 	| "UpdateCommunityPost"
 	| "BanUserAccount"
 	| "UnbanUserAccount"
+	| "RequestTeacherVerification"
+	| "ReviewTeacherVerification"
+	| "ListTeacherVerificationRequests"
 	| "CreateThread"
+	| "ReplyToThread"
+	| "CastHelpfulVote"
 	| "ListThreads"
 
 export interface AhademyRpcCallOptions {
@@ -459,7 +485,11 @@ function toLearningLoopState(
 		summary: viewData.summary,
 		mastery: viewData.mastery,
 		leaderboard: viewData.leaderboard,
-		mistakeQueue: viewData.mistakeQueue ?? []
+		mistakeQueue: viewData.mistakeQueue ?? [],
+		...(viewData.profile !== undefined ? { profile: viewData.profile } : {}),
+		...(viewData.xpCounters !== undefined
+			? { xpCounters: viewData.xpCounters }
+			: {})
 	}
 }
 
@@ -717,6 +747,162 @@ export function createCommunityThreadInAtoms(
 			threads: [newThread, ...current.threads]
 		})
 	)
+	updateStudentLearningLoopAtom(registry, (loopState) =>
+		recordCommunityXpActivity(loopState, {
+			kind: "question_posted",
+			conceptIdOrTopicKey: `${input.category}:${input.title.trim().toLowerCase()}`
+		})
+	)
+}
+
+export function replyToCommunityThreadInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	input: {
+		readonly threadId: ThreadId
+		readonly analogyMarkdown: string
+		readonly backwardHintMarkdown: string
+	}
+): void {
+	const current = AsyncResult.getOrElse(
+		registry.get(communityStateAtom),
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	const progressView = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => loadStudentProgressFromStorage()
+	)
+	const authorId =
+		progressView.profile?.userId ?? UserId.makeUnsafe("guest-student")
+	const createdAtEpochMs = Date.now()
+	const replyId = ReplyId.makeUnsafe(`reply-${createdAtEpochMs}`)
+	const newReply: ThreadReply = {
+		replyId,
+		threadId: input.threadId,
+		authorId,
+		analogyMarkdown: input.analogyMarkdown,
+		backwardHintMarkdown: input.backwardHintMarkdown,
+		helpfulCount: 0,
+		createdAtEpochMs
+	}
+
+	dispatchAhademyRpc("ReplyToThread", {
+		threadId: input.threadId,
+		authorId,
+		analogyMarkdown: input.analogyMarkdown,
+		backwardHintMarkdown: input.backwardHintMarkdown,
+		createdAtEpochMs
+	})
+
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success({
+			...current,
+			threads: current.threads.map((item) =>
+				item.thread.threadId === input.threadId
+					? {
+							thread: {
+								...item.thread,
+								replyCount: item.thread.replyCount + 1
+							},
+							replies: [...item.replies, newReply]
+						}
+					: item
+			)
+		})
+	)
+
+	updateStudentLearningLoopAtom(registry, (loopState) =>
+		recordCommunityXpActivity(loopState, {
+			kind: "reply_posted",
+			threadId: input.threadId,
+			isBackwardChainHint: input.backwardHintMarkdown.trim().length > 0
+		})
+	)
+}
+
+export function castCommunityHelpfulVoteInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	targetType: HelpfulVoteTargetType,
+	targetId: string
+): void {
+	const current = AsyncResult.getOrElse(
+		registry.get(communityStateAtom),
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	dispatchAhademyRpc("CastHelpfulVote", {
+		voterId: "guest-student",
+		targetType,
+		targetId
+	})
+
+	if (targetType === "thread_reply") {
+		registry.set(
+			communityStateAtom,
+			AsyncResult.success({
+				...current,
+				threads: current.threads.map((item) => ({
+					...item,
+					replies: item.replies.map((reply) =>
+						reply.replyId === targetId
+							? { ...reply, helpfulCount: reply.helpfulCount + 1 }
+							: reply
+					)
+				}))
+			})
+		)
+		updateStudentLearningLoopAtom(registry, (loopState) =>
+			recordCommunityXpActivity(loopState, {
+				kind: "helpful_vote_received",
+				count: 1
+			})
+		)
+		return
+	}
+
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success({
+			...current,
+			communityAnalogies: current.communityAnalogies.map((analogy) =>
+				analogy.analogyId === targetId
+					? { ...analogy, helpfulCount: analogy.helpfulCount + 1 }
+					: analogy
+			)
+		})
+	)
+	updateStudentLearningLoopAtom(registry, (loopState) =>
+		recordCommunityXpActivity(loopState, {
+			kind: "analogy_upvote_received",
+			count: 1
+		})
+	)
+}
+
+export function endorseCommunityReplyAsTeacherInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	replyId: string
+): void {
+	const current = AsyncResult.getOrElse(
+		registry.get(communityStateAtom),
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	const existingEndorsed = current.endorsedReplyIds ?? []
+	if (existingEndorsed.includes(replyId)) {
+		return
+	}
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success({
+			...current,
+			endorsedReplyIds: [...existingEndorsed, replyId]
+		})
+	)
+	updateStudentLearningLoopAtom(registry, (loopState) =>
+		recordCommunityXpActivity(loopState, {
+			kind: "teacher_endorsement_received",
+			count: 1
+		})
+	)
 }
 
 export function toggleCommunityThreadHiddenInAtoms(
@@ -958,6 +1144,15 @@ export function submitCommunityAnswerProposalInAtoms(
 
 	saveAnswerProposalsToStorage(next)
 	registry.set(examAnswerProposalsAtom, AsyncResult.success(next))
+	if (input.explanationMarkdown.trim().length > 0) {
+		updateStudentLearningLoopAtom(registry, (loopState) =>
+			recordCommunityXpActivity(loopState, {
+				kind: "exam_proposal_submitted",
+				proposalKey: `${input.examId}:${input.questionId}`,
+				hasExplanation: true
+			})
+		)
+	}
 }
 
 export function upvoteCommunityAnswerProposalInAtoms(
@@ -968,11 +1163,15 @@ export function upvoteCommunityAnswerProposalInAtoms(
 		registry.get(examAnswerProposalsAtom),
 		() => loadAnswerProposalsFromStorage()
 	)
+	let awardedPeerVote = false
 	const next = current.map((item) => {
 		if (item.proposalId !== proposalId) {
 			return item
 		}
 		const nextVoted = !item.hasVoted
+		if (nextVoted) {
+			awardedPeerVote = true
+		}
 		const nextCount = nextVoted
 			? item.voteCount + 1
 			: Math.max(0, item.voteCount - 1)
@@ -984,6 +1183,14 @@ export function upvoteCommunityAnswerProposalInAtoms(
 	})
 	saveAnswerProposalsToStorage(next)
 	registry.set(examAnswerProposalsAtom, AsyncResult.success(next))
+	if (awardedPeerVote) {
+		updateStudentLearningLoopAtom(registry, (loopState) =>
+			recordCommunityXpActivity(loopState, {
+				kind: "exam_proposal_peer_vote",
+				count: 1
+			})
+		)
+	}
 }
 
 export function formatSubmittedAnswerLabel(
@@ -1067,4 +1274,194 @@ export function markMistakeRepairedInAtoms(
 	return updateStudentLearningLoopAtom(registry, (current) =>
 		markMistakeRepaired(current, mistakeId)
 	)
+}
+
+export function recordWhatIfTwistInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	exerciseId: string,
+	isCorrect: boolean
+): StudentLearningLoopState {
+	return updateStudentLearningLoopAtom(registry, (current) =>
+		recordWhatIfTwistOutcome(current, exerciseId, isCorrect)
+	)
+}
+
+export function updateUserAcademicProfileInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	patch: {
+		readonly displayName?: string | undefined
+		readonly email?: string | undefined
+		readonly accountRole?: AccountRole | undefined
+		readonly gradeOrTrack?: StudentGradeTrack | undefined
+		readonly schoolName?: string | undefined
+		readonly focusSubjects?: ReadonlyArray<Subject> | undefined
+	}
+): StudentLearningLoopState {
+	return updateStudentLearningLoopAtom(registry, (current) => {
+		const prevProfile =
+			current.profile ?? createDefaultUserAcademicProfile(current.summary.userId)
+		const nextProfile: UserAcademicProfile = {
+			...prevProfile,
+			...(patch.displayName !== undefined
+				? { displayName: patch.displayName }
+				: {}),
+			...(patch.email !== undefined ? { email: patch.email } : {}),
+			...(patch.accountRole !== undefined
+				? { accountRole: patch.accountRole }
+				: {}),
+			...(patch.gradeOrTrack !== undefined
+				? { gradeOrTrack: patch.gradeOrTrack }
+				: {}),
+			...(patch.schoolName !== undefined
+				? { schoolName: patch.schoolName }
+				: {}),
+			...(patch.focusSubjects !== undefined
+				? { focusSubjects: [...patch.focusSubjects] }
+				: {})
+		}
+		return {
+			...current,
+			profile: nextProfile
+		}
+	})
+}
+
+export function requestTeacherVerificationInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	input: {
+		readonly displayName: string
+		readonly email: string
+		readonly schoolName: string
+		readonly focusSubjects: ReadonlyArray<Subject>
+		readonly credentialNote: string
+	}
+): TeacherVerificationRequestRecord {
+	const submittedAtEpochMs = Date.now()
+	const updatedState = updateStudentLearningLoopAtom(registry, (current) => {
+		const prevProfile =
+			current.profile ?? createDefaultUserAcademicProfile(current.summary.userId)
+		const nextProfile: UserAcademicProfile = {
+			...prevProfile,
+			displayName: input.displayName,
+			email: input.email,
+			schoolName: input.schoolName,
+			focusSubjects: [...input.focusSubjects],
+			accountRole: "teacher",
+			teacherVerificationStatus: "pending",
+			verificationCredentialNote: input.credentialNote
+		}
+		return {
+			...current,
+			profile: nextProfile
+		}
+	})
+
+	const userId =
+		updatedState.profile?.userId ?? UserId.makeUnsafe("guest")
+	const requestRecord: TeacherVerificationRequestRecord = {
+		userId,
+		displayName: input.displayName,
+		email: input.email,
+		schoolName: input.schoolName,
+		focusSubjects: [...input.focusSubjects],
+		credentialNote: input.credentialNote,
+		status: "pending",
+		submittedAtEpochMs
+	}
+
+	dispatchAhademyRpc("RequestTeacherVerification", {
+		userId,
+		displayName: input.displayName,
+		email: input.email,
+		schoolName: input.schoolName,
+		focusSubjects: input.focusSubjects,
+		credentialNote: input.credentialNote,
+		submittedAtEpochMs
+	})
+
+	const currentCommunity = AsyncResult.getOrElse(
+		registry.get(communityStateAtom),
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	const existingRequests = currentCommunity.teacherVerificationRequests ?? []
+	const nextRequests = [
+		requestRecord,
+		...existingRequests.filter((item) => item.userId !== userId)
+	]
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success({
+			...currentCommunity,
+			teacherVerificationRequests: nextRequests
+		})
+	)
+
+	return requestRecord
+}
+
+export function reviewTeacherVerificationInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	input: {
+		readonly targetUserId: UserId
+		readonly decision: TeacherVerificationDecision
+		readonly reviewNote?: string | undefined
+	}
+): void {
+	const reviewedAtEpochMs = Date.now()
+	const actorUserId = UserId.makeUnsafe("user-admin-1")
+
+	dispatchAhademyRpc("ReviewTeacherVerification", {
+		actorUserId,
+		targetUserId: input.targetUserId,
+		decision: input.decision,
+		...(input.reviewNote !== undefined ? { reviewNote: input.reviewNote } : {}),
+		reviewedAtEpochMs
+	})
+
+	const currentCommunity = AsyncResult.getOrElse(
+		registry.get(communityStateAtom),
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	const existingRequests = currentCommunity.teacherVerificationRequests ?? []
+	const nextRequests = existingRequests.map((item) =>
+		item.userId === input.targetUserId
+			? {
+					...item,
+					status: input.decision,
+					reviewedByAdminId: actorUserId,
+					reviewedAtEpochMs,
+					...(input.reviewNote !== undefined
+						? { reviewNote: input.reviewNote }
+						: {})
+				}
+			: item
+	)
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success({
+			...currentCommunity,
+			teacherVerificationRequests: nextRequests
+		})
+	)
+
+	updateStudentLearningLoopAtom(registry, (current) => {
+		const prevProfile =
+			current.profile ?? createDefaultUserAcademicProfile(current.summary.userId)
+		if (prevProfile.userId !== input.targetUserId) {
+			return current
+		}
+		return {
+			...current,
+			profile: {
+				...prevProfile,
+				accountRole: "teacher",
+				teacherVerificationStatus: input.decision,
+				verifiedByAdminId: actorUserId,
+				verifiedAtEpochMs: reviewedAtEpochMs,
+				...(input.decision === "rejected" && input.reviewNote !== undefined
+					? { rejectionReason: input.reviewNote }
+					: {})
+			}
+		}
+	})
 }

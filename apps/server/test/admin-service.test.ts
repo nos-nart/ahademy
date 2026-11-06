@@ -272,4 +272,52 @@ describe("AdminStore and moderation workflow", () => {
 				)
 			)
 	)
+
+	it.effect(
+		"queues teacher verification requests as pending, rejects non-admin reviews, and lets admins verify teachers",
+		() =>
+			Effect.gen(function*() {
+				const store = yield* AdminStore
+				const teacherUserId = UserId.make("teacher-physics-1")
+
+				const pendingReq = yield* store.requestTeacherVerification({
+					userId: teacherUserId,
+					displayName: "Thầy Nguyễn Văn Hùng",
+					email: "hung.nv@chuyen-hn.edu.vn",
+					schoolName: "THPT Chuyên Hà Nội - Amsterdam",
+					focusSubjects: ["physics"],
+					credentialNote: "Tổ trưởng Vật lí • Mã GV: GV-1029",
+					submittedAtEpochMs: 1_700_000_000_000
+				})
+
+				expect(pendingReq.status).toBe("pending")
+
+				const nonAdminReviewErr = yield* store
+					.reviewTeacherVerification({
+						actorUserId: studentUserId,
+						targetUserId: teacherUserId,
+						decision: "verified",
+						reviewedAtEpochMs: 1_700_000_050_000
+					})
+					.pipe(Effect.flip)
+				expect(nonAdminReviewErr._tag).toBe("ForbiddenAdminError")
+
+				const queued = yield* store.listTeacherVerificationRequests(adminUserId)
+				expect(queued).toHaveLength(1)
+				expect(queued[0]?.userId).toBe(teacherUserId)
+				expect(queued[0]?.status).toBe("pending")
+
+				const approved = yield* store.reviewTeacherVerification({
+					actorUserId: adminUserId,
+					targetUserId: teacherUserId,
+					decision: "verified",
+					reviewNote: "Đã đối chiếu email trường .edu.vn và danh sách tổ bộ môn.",
+					reviewedAtEpochMs: 1_700_000_100_000
+				})
+
+				expect(approved.status).toBe("verified")
+				expect(approved.reviewedByAdminId).toBe(adminUserId)
+				expect(approved.reviewNote).toContain(".edu.vn")
+			}).pipe(Effect.provide(makeTestLayer()))
+	)
 })

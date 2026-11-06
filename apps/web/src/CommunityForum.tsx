@@ -1,10 +1,14 @@
-import type {
-	CommunityAnalogyRecord,
-	HelpfulVoteTargetType,
-	ThreadCategory,
-	ThreadId,
-	ThreadWithReplies,
-	TopExplainerEntry
+import {
+	type CommunityAnalogyRecord,
+	createDefaultUserAcademicProfile,
+	formatAcademicIdentityBadge,
+	type HelpfulVoteTargetType,
+	type ThreadCategory,
+	type ThreadId,
+	type ThreadWithReplies,
+	type TopExplainerEntry,
+	type UserAcademicProfile,
+	UserId
 } from "@ahademy/domain"
 import {
 	Badge,
@@ -34,10 +38,16 @@ export interface CommunityForumProps {
 	readonly threads: ReadonlyArray<ThreadWithReplies>
 	readonly communityAnalogies: ReadonlyArray<CommunityAnalogyRecord>
 	readonly topExplainers: ReadonlyArray<TopExplainerEntry>
+	readonly currentUserProfile?: UserAcademicProfile | undefined
+	readonly currentUserLevel?: number | undefined
+	readonly endorsedReplyIds?: ReadonlyArray<string> | undefined
 	readonly isLoading?: boolean | undefined
 	readonly defaultQuestionModalOpen?: boolean | undefined
 	readonly onCastHelpfulVote?:
 		| ((targetType: HelpfulVoteTargetType, targetId: string) => void)
+		| undefined
+	readonly onEndorseReplyAsTeacher?:
+		| ((replyId: string) => void)
 		| undefined
 	readonly onCreateThread?:
 		| ((input: {
@@ -59,13 +69,47 @@ export function CommunityForum({
 	threads,
 	communityAnalogies,
 	topExplainers,
+	currentUserProfile,
+	currentUserLevel = 1,
+	endorsedReplyIds = [],
 	isLoading = false,
 	defaultQuestionModalOpen = false,
 	onCastHelpfulVote,
+	onEndorseReplyAsTeacher,
 	onCreateThread,
 	onReplyToThread
 }: CommunityForumProps) {
-	const { t } = useI18n()
+	const { locale, t } = useI18n()
+	const activeProfile =
+		currentUserProfile ??
+		createDefaultUserAcademicProfile(UserId.makeUnsafe("guest"))
+	const activeIdentityLabel = formatAcademicIdentityBadge(
+		activeProfile,
+		currentUserLevel,
+		locale
+	)
+	const canEndorseAsVerifiedTeacher =
+		activeProfile.accountRole === "admin" ||
+		(activeProfile.accountRole === "teacher" &&
+			activeProfile.teacherVerificationStatus === "verified")
+
+	const resolveAuthorIdentityLabel = (authorId: string): string => {
+		if (
+			authorId === activeProfile.userId ||
+			authorId === "guest" ||
+			authorId === "guest-student"
+		) {
+			return activeIdentityLabel
+		}
+		if (authorId.includes("teacher")) {
+			return locale === "en"
+				? "✓ Verified STEM Teacher • Lv.4"
+				: "✓ Giáo viên STEM Xác thực • Lv.4"
+		}
+		return locale === "en"
+			? "Grade 12 • STEM Student • Lv.2"
+			: "Lớp 12 • Học sinh THPT • Lv.2"
+	}
 	const [isQuestionModalOpen, setIsQuestionModalOpen] = useState(
 		defaultQuestionModalOpen
 	)
@@ -245,11 +289,17 @@ export function CommunityForum({
 					threads.map(({ thread, replies }) => (
 						<Card key={thread.threadId}>
 							<CardHeader>
-								<div className="flex items-center gap-2">
+								<div className="flex flex-wrap items-center gap-2">
 									<Badge variant="secondary">{thread.category}</Badge>
-									<span className="text-xs text-muted-foreground">
+									<span className="text-xs font-semibold text-foreground">
 										{thread.authorId}
 									</span>
+									<Badge
+										variant="outline"
+										data-slot="author-identity-badge"
+									>
+										{resolveAuthorIdentityLabel(thread.authorId)}
+									</Badge>
 								</div>
 								<CardTitle>{thread.title}</CardTitle>
 							</CardHeader>
@@ -257,51 +307,111 @@ export function CommunityForum({
 								<StemMarkdownRenderer markdown={thread.bodyMarkdown} />
 
 								<div className="space-y-3 border-t border-border pt-3">
-									{replies.map((reply) => (
-										<div
-											key={reply.replyId}
-											className="space-y-2 rounded-lg border border-border p-3"
-										>
-											<div className="flex items-center justify-between">
-												<span className="text-xs font-medium">
-													{t.community.explainedByPrefix} {reply.authorId}
-												</span>
-												<Button
-													type="button"
-													variant="outline"
-													size="xs"
-													onClick={() =>
-														onCastHelpfulVote?.("thread_reply", reply.replyId)
-													}
-												>
-													{t.community.helpfulButtonFormat(reply.helpfulCount)}
-												</Button>
+									{replies.map((reply) => {
+										const isEndorsed = endorsedReplyIds.includes(reply.replyId)
+										return (
+											<div
+												key={reply.replyId}
+												data-slot="community-reply-item"
+												className={`space-y-2 rounded-lg border p-3 ${
+													isEndorsed
+														? "border-2 border-primary bg-primary/5"
+														: "border-border"
+												}`}
+											>
+												<div className="flex flex-wrap items-center justify-between gap-2">
+													<div className="flex flex-wrap items-center gap-2">
+														<span className="text-xs font-medium">
+															{t.community.explainedByPrefix} {reply.authorId}
+														</span>
+														<Badge
+															variant="outline"
+															data-slot="author-identity-badge"
+														>
+															{resolveAuthorIdentityLabel(reply.authorId)}
+														</Badge>
+														{isEndorsed ? (
+															<Badge
+																variant="default"
+																data-slot="teacher-endorsed-reply-badge"
+															>
+																{locale === "en"
+																	? "✓ Endorsed by Verified Teacher (+50 XP)"
+																	: "✓ Giáo viên Xác thực khuyên dùng (+50 XP)"}
+															</Badge>
+														) : null}
+													</div>
+													<div className="flex flex-wrap items-center gap-1.5">
+														{canEndorseAsVerifiedTeacher &&
+														onEndorseReplyAsTeacher !== undefined &&
+														!isEndorsed ? (
+															<Button
+																type="button"
+																variant="secondary"
+																size="xs"
+																data-slot="endorse-reply-teacher-btn"
+																onClick={() =>
+																	onEndorseReplyAsTeacher(reply.replyId)
+																}
+															>
+																{locale === "en"
+																	? "✓ Endorse (+50 XP)"
+																	: "✓ Vinh danh lời giải (+50 XP)"}
+															</Button>
+														) : null}
+														<Button
+															type="button"
+															variant="outline"
+															size="xs"
+															onClick={() =>
+																onCastHelpfulVote?.(
+																	"thread_reply",
+																	reply.replyId
+																)
+															}
+														>
+															{t.community.helpfulButtonFormat(
+																reply.helpfulCount
+															)}
+														</Button>
+													</div>
+												</div>
+												<div>
+													<p className="text-xs font-semibold text-muted-foreground">
+														{t.community.everydayAnalogyLabel}
+													</p>
+													<StemMarkdownRenderer
+														markdown={reply.analogyMarkdown}
+													/>
+												</div>
+												<div>
+													<p className="text-xs font-semibold text-muted-foreground">
+														{t.community.backwardHintLabel}
+													</p>
+													<StemMarkdownRenderer
+														markdown={reply.backwardHintMarkdown}
+													/>
+												</div>
 											</div>
-											<div>
-												<p className="text-xs font-semibold text-muted-foreground">
-													{t.community.everydayAnalogyLabel}
-												</p>
-												<StemMarkdownRenderer
-													markdown={reply.analogyMarkdown}
-												/>
-											</div>
-											<div>
-												<p className="text-xs font-semibold text-muted-foreground">
-													{t.community.backwardHintLabel}
-												</p>
-												<StemMarkdownRenderer
-													markdown={reply.backwardHintMarkdown}
-												/>
-											</div>
-										</div>
-									))}
+										)
+									})}
 								</div>
 
 								{onReplyToThread !== undefined && (
 									<div className="space-y-2 border-t border-border pt-3">
-										<p className="text-xs font-medium">
-											{t.community.replyFormHeading}
-										</p>
+										<div className="flex flex-wrap items-center justify-between gap-2">
+											<p className="text-xs font-medium">
+												{t.community.replyFormHeading}
+											</p>
+											<Badge
+												variant="secondary"
+												data-slot="community-xp-scoring-note"
+											>
+												{locale === "en"
+													? "Backward Hint +15 XP • Helpful Vote +20 XP • Teacher Endorsement +50 XP"
+													: "Gợi ý ngược +15 XP • Bình chọn Hữu ích +20 XP • Giáo viên khuyên dùng +50 XP"}
+											</Badge>
+										</div>
 										<Textarea
 											aria-label={`${t.community.replyAnalogyAriaPrefix} ${thread.threadId}`}
 											placeholder={t.community.replyAnalogyPlaceholder}
