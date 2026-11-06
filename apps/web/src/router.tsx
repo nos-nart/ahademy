@@ -1,10 +1,14 @@
-import type { AdminGuardActor } from "@ahademy/domain"
+import {
+	type AdminGuardActor,
+	evaluateAdminRouteGuard
+} from "@ahademy/domain"
 import {
 	createMemoryHistory,
-	createRootRoute,
+	createRootRouteWithContext,
 	createRoute,
 	createRouter,
 	Outlet,
+	redirect,
 	useLocation,
 	useNavigate
 } from "@tanstack/react-router"
@@ -20,8 +24,64 @@ import {
 } from "./i18n"
 import { deLocalizeUrl, localizeUrl } from "./paraglide/runtime"
 
+export interface AhademyRouterContext {
+	readonly auth?: AdminGuardActor | undefined
+	readonly locale: AhademyLocale
+}
+
 export interface AhademyRouterOptions {
+	readonly auth?: AdminGuardActor | undefined
 	readonly adminGuardActor?: AdminGuardActor | undefined
+}
+
+export interface LearnRouteSearch {
+	readonly adminDenied?:
+		| "unauthenticated"
+		| "forbidden_role"
+		| "banned"
+		| undefined
+	readonly redirect?: string | undefined
+}
+
+export function validateLearnRouteSearch(
+	search: Record<string, unknown>
+): LearnRouteSearch {
+	const rawDenied = search["adminDenied"]
+	const adminDenied =
+		rawDenied === "unauthenticated" ||
+		rawDenied === "forbidden_role" ||
+		rawDenied === "banned"
+			? rawDenied
+			: undefined
+	const rawRedirect = search["redirect"]
+	const redirectTarget =
+		typeof rawRedirect === "string" && rawRedirect.length > 0
+			? rawRedirect
+			: undefined
+	return {
+		...(adminDenied !== undefined ? { adminDenied } : {}),
+		...(redirectTarget !== undefined ? { redirect: redirectTarget } : {})
+	}
+}
+
+export function enforceAdminRouteBeforeLoad({
+	context,
+	location
+}: {
+	readonly context: AhademyRouterContext
+	readonly location: { readonly href: string }
+}): { readonly adminGuardDecision: { readonly allowed: true } } {
+	const decision = evaluateAdminRouteGuard(context.auth, context.locale)
+	if (!decision.allowed) {
+		throw redirect({
+			to: "/",
+			search: {
+				adminDenied: decision.reason,
+				redirect: location.href
+			}
+		})
+	}
+	return { adminGuardDecision: decision }
 }
 
 const TAB_TO_PATH: Record<
@@ -53,28 +113,29 @@ export const ADMIN_SECTION_TO_PATH: Record<
 	moderation: "/admin/moderation"
 }
 
+const rootRoute = createRootRouteWithContext<AhademyRouterContext>()({
+	component: () => <Outlet />
+})
+
 function RoutedAhademyShell({
 	initialTab,
-	initialAdminSection = "exams",
-	defaultLocale,
-	adminGuardActor
+	initialAdminSection = "exams"
 }: {
 	readonly initialTab: AhademyNavTab
 	readonly initialAdminSection?: AdminWorkspaceSection | undefined
-	readonly defaultLocale: AhademyLocale
-	readonly adminGuardActor?: AdminGuardActor | undefined
 }) {
 	const navigate = useNavigate()
 	const location = useLocation()
+	const { auth, locale: contextLocale } = rootRoute.useRouteContext()
 	const urlLocale =
-		extractLocaleFromPathname(location.publicHref) ?? defaultLocale
+		extractLocaleFromPathname(location.publicHref) ?? contextLocale
 
 	return (
 		<AhademyAppShell
 			initialTab={initialTab}
 			initialAdminSection={initialAdminSection}
 			initialLocale={urlLocale}
-			adminGuardActor={adminGuardActor}
+			adminGuardActor={auth}
 			onNavigateTab={(tab) => {
 				void navigate({ to: TAB_TO_PATH[tab], viewTransition: true })
 			}}
@@ -88,182 +149,124 @@ function RoutedAhademyShell({
 	)
 }
 
-export function createAhademyRouteTree(options?: AhademyRouterOptions) {
-	const adminGuardActor = options?.adminGuardActor
+const learnRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/",
+	validateSearch: validateLearnRouteSearch,
+	component: () => <RoutedAhademyShell initialTab="learn" />
+})
 
-	const rootRoute = createRootRoute({
-		component: () => <Outlet />
-	})
+const applicationsRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/applications",
+	component: () => <RoutedAhademyShell initialTab="applications" />
+})
 
-	const learnRoute = createRoute({
-		getParentRoute: () => rootRoute,
-		path: "/",
-		component: () => (
-			<RoutedAhademyShell
-				initialTab="learn"
-				defaultLocale={DEFAULT_LOCALE}
-				adminGuardActor={adminGuardActor}
-			/>
-		)
-	})
+const examRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/exam",
+	component: () => <RoutedAhademyShell initialTab="exam" />
+})
 
-	const applicationsRoute = createRoute({
-		getParentRoute: () => rootRoute,
-		path: "/applications",
-		component: () => (
-			<RoutedAhademyShell
-				initialTab="applications"
-				defaultLocale={DEFAULT_LOCALE}
-				adminGuardActor={adminGuardActor}
-			/>
-		)
-	})
+const progressRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/progress",
+	component: () => <RoutedAhademyShell initialTab="progress" />
+})
 
-	const examRoute = createRoute({
-		getParentRoute: () => rootRoute,
-		path: "/exam",
-		component: () => (
-			<RoutedAhademyShell
-				initialTab="exam"
-				defaultLocale={DEFAULT_LOCALE}
-				adminGuardActor={adminGuardActor}
-			/>
-		)
-	})
+const communityRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/community",
+	component: () => <RoutedAhademyShell initialTab="community" />
+})
 
-	const progressRoute = createRoute({
-		getParentRoute: () => rootRoute,
-		path: "/progress",
-		component: () => (
-			<RoutedAhademyShell
-				initialTab="progress"
-				defaultLocale={DEFAULT_LOCALE}
-				adminGuardActor={adminGuardActor}
-			/>
-		)
-	})
+const adminRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/admin",
+	beforeLoad: enforceAdminRouteBeforeLoad,
+	component: () => <Outlet />
+})
 
-	const communityRoute = createRoute({
-		getParentRoute: () => rootRoute,
-		path: "/community",
-		component: () => (
-			<RoutedAhademyShell
-				initialTab="community"
-				defaultLocale={DEFAULT_LOCALE}
-				adminGuardActor={adminGuardActor}
-			/>
-		)
-	})
+const adminIndexRoute = createRoute({
+	getParentRoute: () => adminRoute,
+	path: "/",
+	component: () => (
+		<RoutedAhademyShell initialTab="admin" initialAdminSection="exams" />
+	)
+})
 
-	const adminRoute = createRoute({
-		getParentRoute: () => rootRoute,
-		path: "/admin",
-		component: () => <Outlet />
-	})
+const adminLessonsRoute = createRoute({
+	getParentRoute: () => adminRoute,
+	path: "/lessons",
+	component: () => (
+		<RoutedAhademyShell initialTab="admin" initialAdminSection="lessons" />
+	)
+})
 
-	const adminIndexRoute = createRoute({
-		getParentRoute: () => adminRoute,
-		path: "/",
-		component: () => (
-			<RoutedAhademyShell
-				initialTab="admin"
-				initialAdminSection="exams"
-				defaultLocale={DEFAULT_LOCALE}
-				adminGuardActor={adminGuardActor}
-			/>
-		)
-	})
+const adminExamsRoute = createRoute({
+	getParentRoute: () => adminRoute,
+	path: "/exams",
+	component: () => (
+		<RoutedAhademyShell initialTab="admin" initialAdminSection="exams" />
+	)
+})
 
-	const adminLessonsRoute = createRoute({
-		getParentRoute: () => adminRoute,
-		path: "/lessons",
-		component: () => (
-			<RoutedAhademyShell
-				initialTab="admin"
-				initialAdminSection="lessons"
-				defaultLocale={DEFAULT_LOCALE}
-				adminGuardActor={adminGuardActor}
-			/>
-		)
-	})
+const adminStorageRoute = createRoute({
+	getParentRoute: () => adminRoute,
+	path: "/storage",
+	component: () => (
+		<RoutedAhademyShell initialTab="admin" initialAdminSection="storage" />
+	)
+})
 
-	const adminExamsRoute = createRoute({
-		getParentRoute: () => adminRoute,
-		path: "/exams",
-		component: () => (
-			<RoutedAhademyShell
-				initialTab="admin"
-				initialAdminSection="exams"
-				defaultLocale={DEFAULT_LOCALE}
-				adminGuardActor={adminGuardActor}
-			/>
-		)
-	})
+const adminModerationRoute = createRoute({
+	getParentRoute: () => adminRoute,
+	path: "/moderation",
+	component: () => (
+		<RoutedAhademyShell initialTab="admin" initialAdminSection="moderation" />
+	)
+})
 
-	const adminStorageRoute = createRoute({
-		getParentRoute: () => adminRoute,
-		path: "/storage",
-		component: () => (
-			<RoutedAhademyShell
-				initialTab="admin"
-				initialAdminSection="storage"
-				defaultLocale={DEFAULT_LOCALE}
-				adminGuardActor={adminGuardActor}
-			/>
-		)
-	})
+const settingsRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/settings",
+	component: () => <RoutedAhademyShell initialTab="settings" />
+})
 
-	const adminModerationRoute = createRoute({
-		getParentRoute: () => adminRoute,
-		path: "/moderation",
-		component: () => (
-			<RoutedAhademyShell
-				initialTab="admin"
-				initialAdminSection="moderation"
-				defaultLocale={DEFAULT_LOCALE}
-				adminGuardActor={adminGuardActor}
-			/>
-		)
-	})
+export const ahademyRouteTree = rootRoute.addChildren([
+	learnRoute,
+	applicationsRoute,
+	examRoute,
+	progressRoute,
+	communityRoute,
+	adminRoute.addChildren([
+		adminIndexRoute,
+		adminLessonsRoute,
+		adminExamsRoute,
+		adminStorageRoute,
+		adminModerationRoute
+	]),
+	settingsRoute
+])
 
-	const settingsRoute = createRoute({
-		getParentRoute: () => rootRoute,
-		path: "/settings",
-		component: () => (
-			<RoutedAhademyShell
-				initialTab="settings"
-				defaultLocale={DEFAULT_LOCALE}
-				adminGuardActor={adminGuardActor}
-			/>
-		)
-	})
-
-	return rootRoute.addChildren([
-		learnRoute,
-		applicationsRoute,
-		examRoute,
-		progressRoute,
-		communityRoute,
-		adminRoute.addChildren([
-			adminIndexRoute,
-			adminLessonsRoute,
-			adminExamsRoute,
-			adminStorageRoute,
-			adminModerationRoute
-		]),
-		settingsRoute
-	])
+function resolveRouterContext(
+	locale: AhademyLocale,
+	options?: AhademyRouterOptions
+): AhademyRouterContext {
+	const auth = options?.auth ?? options?.adminGuardActor
+	return {
+		locale,
+		...(auth !== undefined ? { auth } : {})
+	}
 }
-
-export const ahademyRouteTree = createAhademyRouteTree()
 
 export const createAhademyBrowserRouter = (
 	locale?: AhademyLocale,
 	options?: AhademyRouterOptions
 ) =>
 	createRouter({
-		routeTree:
-			options !== undefined ? createAhademyRouteTree(options) : ahademyRouteTree,
+		routeTree: ahademyRouteTree,
+		context: resolveRouterContext(locale ?? DEFAULT_LOCALE, options),
 		defaultViewTransition: true,
 		rewrite: {
 			input: ({ url }) => deLocalizeUrl(url),
@@ -279,8 +282,10 @@ export const createAhademyMemoryRouter = (
 	options?: AhademyRouterOptions
 ) =>
 	createRouter({
-		routeTree:
-			options !== undefined ? createAhademyRouteTree(options) : ahademyRouteTree,
+		routeTree: ahademyRouteTree,
+		context: resolveRouterContext(locale, options),
+		isServer: false,
+		origin: "http://localhost",
 		defaultViewTransition: true,
 		history: createMemoryHistory({
 			initialEntries: [initialPath]
@@ -290,3 +295,11 @@ export const createAhademyMemoryRouter = (
 			output: ({ url }) => localizeUrl(url, { locale })
 		}
 	})
+
+export type AhademyRouter = ReturnType<typeof createAhademyBrowserRouter>
+
+declare module "@tanstack/react-router" {
+	interface Register {
+		router: AhademyRouter
+	}
+}

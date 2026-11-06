@@ -612,7 +612,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(allowedAdminHtml).toContain('data-slot="admin-storage-view"')
 
 		const storageRouter = createAhademyMemoryRouter("/admin/storage", "vi", {
-			adminGuardActor: { role: "admin" }
+			auth: { role: "admin" }
 		})
 		await storageRouter.load()
 		expect(storageRouter.state.location.pathname).toBe("/admin/storage")
@@ -621,10 +621,38 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			"/admin/moderation",
 			"vi",
 			{
-				adminGuardActor: { role: "admin" }
+				auth: { role: "admin" }
 			}
 		)
 		await moderationRouter.load()
 		expect(moderationRouter.state.location.pathname).toBe("/admin/moderation")
+
+		const forbiddenStudentRouter = createAhademyMemoryRouter(
+			"/admin/storage",
+			"vi",
+			{
+				auth: { role: "student" }
+			}
+		)
+		await forbiddenStudentRouter.load()
+		expect(forbiddenStudentRouter.state.location.pathname).toBe("/")
+		expect(forbiddenStudentRouter.state.location.search).toEqual({
+			adminDenied: "forbidden_role",
+			redirect: "/admin/storage"
+		})
+
+		const bannedAdminRouter = createAhademyMemoryRouter(
+			"/admin/moderation",
+			"vi",
+			{
+				auth: { role: "admin", banned: true }
+			}
+		)
+		await bannedAdminRouter.load()
+		expect(bannedAdminRouter.state.location.pathname).toBe("/")
+		expect(bannedAdminRouter.state.location.search).toEqual({
+			adminDenied: "banned",
+			redirect: "/admin/moderation"
+		})
 	})
 })
