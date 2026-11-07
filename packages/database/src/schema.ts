@@ -97,6 +97,11 @@ export const conceptsIndex = pgTable(
 		subject: text("subject").notNull(),
 		topicSlug: text("topic_slug").notNull(),
 		title: text("title").notNull(),
+		phenomenonQuestion: text("phenomenon_question").notNull().default(""),
+		realWorldMarkdown: text("real_world_markdown").notNull().default(""),
+		analogyTitle: text("analogy_title").notNull().default(""),
+		analogyMarkdown: text("analogy_markdown").notNull().default(""),
+		articleMarkdown: text("article_markdown").notNull().default(""),
 		r2Key: text("r2_key").notNull(),
 		version: integer("version").notNull().default(1),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()

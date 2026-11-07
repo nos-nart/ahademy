@@ -746,18 +746,22 @@ function InProgressView({
 
 function ExamSimulatorInteractive({
 	exam,
+	isGuest = false,
 	initialState,
 	initialMode = "practice",
 	initialActiveQuestionId,
-	onAskAiAboutQuestion
+	onAskAiAboutQuestion,
+	onRequireLogin
 }: {
 	readonly exam: MockExam
+	readonly isGuest?: boolean | undefined
 	readonly initialState?: "Lobby" | "InProgress" | undefined
 	readonly initialMode?: ExamAttemptMode | undefined
 	readonly initialActiveQuestionId?: QuestionId | undefined
 	readonly onAskAiAboutQuestion?:
 		| ((request: ExamQuestionAiRequest) => void)
 		| undefined
+	readonly onRequireLogin?: (() => void) | undefined
 }) {
 	const { t } = useI18n()
 	const registry = useAhademyAtomRegistry()
@@ -861,10 +865,39 @@ function ExamSimulatorInteractive({
 										{t.exam.questionCountPrefix} {exam.questions.length}{" "}
 										{t.exam.questionCountSuffix}
 									</p>
+									{isGuest ? (
+										<div
+											data-slot="exam-login-required-gate"
+											className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-2.5 text-xs text-foreground"
+										>
+											<span>
+												Phòng thi thử bấm giờ Tốt nghiệp THPT / Đại học yêu cầu
+												đăng nhập tài khoản để lưu bảng điểm, lịch sử câu sai và
+												xếp hạng.
+											</span>
+											{onRequireLogin !== undefined ? (
+												<Button
+													type="button"
+													size="xs"
+													data-slot="exam-login-cta-button"
+													onClick={onRequireLogin}
+												>
+													Đăng nhập để làm đề thi
+												</Button>
+											) : null}
+										</div>
+									) : null}
 									<div className="flex flex-wrap items-center gap-2">
 										<Button
 											type="button"
-											onClick={() => send(ExamSimulatorEvents.StartExam())}
+											data-slot="start-exam-button"
+											onClick={() => {
+												if (isGuest && onRequireLogin !== undefined) {
+													onRequireLogin()
+													return
+												}
+												send(ExamSimulatorEvents.StartExam())
+											}}
 										>
 											{t.exam.startExamButton}
 										</Button>
@@ -874,6 +907,10 @@ function ExamSimulatorInteractive({
 												variant="secondary"
 												data-slot="start-community-voting-btn"
 												onClick={() => {
+													if (isGuest && onRequireLogin !== undefined) {
+														onRequireLogin()
+														return
+													}
 													setMode("community_voting")
 													send(ExamSimulatorEvents.StartExam())
 												}}
@@ -1077,14 +1114,17 @@ export function ExamSimulatorSkeleton() {
 export function ExamSimulator({
 	exam = null,
 	isLoading = false,
+	isGuest = false,
 	initialState,
 	initialMode = "practice",
 	initialActiveQuestionId,
 	onAskAiAboutQuestion,
-	onOpenAdmin
+	onOpenAdmin,
+	onRequireLogin
 }: {
 	readonly exam?: MockExam | null | undefined
 	readonly isLoading?: boolean | undefined
+	readonly isGuest?: boolean | undefined
 	readonly initialState?: "Lobby" | "InProgress" | undefined
 	readonly initialMode?: ExamAttemptMode | undefined
 	readonly initialActiveQuestionId?: QuestionId | undefined
@@ -1092,6 +1132,7 @@ export function ExamSimulator({
 		| ((request: ExamQuestionAiRequest) => void)
 		| undefined
 	readonly onOpenAdmin?: (() => void) | undefined
+	readonly onRequireLogin?: (() => void) | undefined
 }) {
 	const { t } = useI18n()
 
@@ -1109,7 +1150,7 @@ export function ExamSimulator({
 				<Empty
 					data-slot="public-exam-empty"
 					title="Chưa có đề thi nào được xuất bản"
-					description="Quản trị viên chưa xuất bản đề thi lên hệ thống. Vui lòng vào trang Quản trị đề thi (/admin) để tải lên tệp .docx và nhấn Xuất bản đề thi."
+					description="Hiện chưa có đề thi thử nào được mở công khai trên hệ thống."
 					actions={
 						onOpenAdmin !== undefined ? (
 							<Button type="button" size="sm" onClick={onOpenAdmin}>
@@ -1126,10 +1167,12 @@ export function ExamSimulator({
 		<ExamMachineContext.Provider key={exam.examId} input={exam}>
 			<ExamSimulatorInteractive
 				exam={exam}
+				isGuest={isGuest}
 				initialState={initialState}
 				initialMode={initialMode}
 				initialActiveQuestionId={initialActiveQuestionId}
 				onAskAiAboutQuestion={onAskAiAboutQuestion}
+				onRequireLogin={onRequireLogin}
 			/>
 		</ExamMachineContext.Provider>
 	)

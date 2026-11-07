@@ -2,6 +2,7 @@ import {
 	BackwardNodeId,
 	ConceptId,
 	ConceptPack,
+	formatGradeOrTrackLabel,
 	type PracticeDifficulty,
 	type PracticeExercise,
 	type ProblemType,
@@ -20,6 +21,7 @@ import {
 	CardHeader,
 	CardTitle,
 	Input,
+	Select,
 	Skeleton,
 	StemMarkdownRenderer,
 	Table,
@@ -686,7 +688,9 @@ export function AdminLessonBuilder({
 												<Badge variant="secondary">
 													{SUBJECT_VI_LABELS[pack.subject]}
 												</Badge>
-												<Badge variant="outline">{pack.gradeOrTrack}</Badge>
+												<Badge variant="outline">
+													{formatGradeOrTrackLabel(pack.gradeOrTrack, "vi")}
+												</Badge>
 											</div>
 										</TableCell>
 										<TableCell className="font-semibold text-foreground">
@@ -773,24 +777,46 @@ export function AdminLessonBuilder({
 								>
 									Môn học
 								</label>
-								<select
-									id="admin-lesson-subject"
-									data-slot="admin-lesson-subject-select"
-									className="flex h-9 w-full rounded border-2 border-border bg-background px-3 py-1 text-xs font-semibold text-foreground"
+								<Select.Root
 									value={draftPack.subject}
-									onChange={(e) =>
-										updateDraft({
-											...draftPack,
-											subject: e.currentTarget.value as Subject
-										})
-									}
+									onValueChange={(nextSubject) => {
+										if (nextSubject !== null) {
+											updateDraft({
+												...draftPack,
+												subject: nextSubject
+											})
+										}
+									}}
 								>
-									{ALL_SUBJECTS.map((subj) => (
-										<option key={subj} value={subj}>
-											{SUBJECT_VI_LABELS[subj]} ({subj})
-										</option>
-									))}
-								</select>
+									<Select.Trigger
+										id="admin-lesson-subject"
+										data-slot="admin-lesson-subject-select"
+										aria-label="Môn học"
+										className="w-full text-xs font-semibold"
+									>
+										<Select.Value>
+											{SUBJECT_VI_LABELS[draftPack.subject]} (
+											{draftPack.subject})
+										</Select.Value>
+										<Select.Icon />
+									</Select.Trigger>
+									<Select.Portal>
+										<Select.Positioner>
+											<Select.Popup>
+												<Select.List>
+													{ALL_SUBJECTS.map((subj) => (
+														<Select.Item key={subj} value={subj}>
+															<Select.ItemText>
+																{SUBJECT_VI_LABELS[subj]} ({subj})
+															</Select.ItemText>
+															<Select.ItemIndicator>✓</Select.ItemIndicator>
+														</Select.Item>
+													))}
+												</Select.List>
+											</Select.Popup>
+										</Select.Positioner>
+									</Select.Portal>
+								</Select.Root>
 							</div>
 						</div>
 
@@ -959,6 +985,35 @@ export function AdminLessonBuilder({
 										}
 									})
 								}
+							/>
+							<label
+								htmlFor="admin-lesson-realworld-article"
+								className="block pt-1 text-xs font-semibold"
+							>
+								Bài viết Phân tích Chuyên sâu (Markdown • Comark)
+							</label>
+							<Textarea
+								id="admin-lesson-realworld-article"
+								aria-label="Bài viết phân tích chuyên sâu Markdown"
+								data-slot="admin-lesson-realworld-article-input"
+								rows={4}
+								placeholder="### 1. Cơ chế Khoa học & Nguyên lý Kỹ thuật&#10;- Quy luật cốt lõi: $F = m \cdot a$"
+								value={draftPack.realWorldHook.articleMarkdown ?? ""}
+								onChange={(e) => {
+									const nextArticle = e.currentTarget.value
+									updateDraft({
+										...draftPack,
+										realWorldHook: {
+											phenomenonQuestion:
+												draftPack.realWorldHook.phenomenonQuestion,
+											explanationMarkdown:
+												draftPack.realWorldHook.explanationMarkdown,
+											...(nextArticle.trim().length > 0
+												? { articleMarkdown: nextArticle }
+												: {})
+										}
+									})
+								}}
 							/>
 						</div>
 
@@ -1154,44 +1209,104 @@ export function AdminLessonBuilder({
 												}))
 											}
 										/>
-										<select
-											aria-label="Cấp độ bài tập"
-											className="flex h-9 w-full rounded border-2 border-border bg-background px-2 py-1 text-xs font-semibold"
+										<Select.Root
 											value={draftExercise.difficulty}
-											onChange={(e) =>
-												setDraftExercise((prev) => ({
-													...prev,
-													difficulty: e.currentTarget.value as PracticeDifficulty
-												}))
-											}
+											onValueChange={(nextDifficulty) => {
+												if (nextDifficulty !== null) {
+													setDraftExercise((prev) => ({
+														...prev,
+														difficulty: nextDifficulty
+													}))
+												}
+											}}
 										>
-											<option value="basic">Cơ bản</option>
-											<option value="intermediate">Vận dụng</option>
-											<option value="advanced">Nâng cao</option>
-										</select>
-										<select
-											aria-label="Loại câu hỏi bài tập"
-											data-slot="admin-exercise-question-type-select"
-											className="flex h-9 w-full rounded border-2 border-border bg-background px-2 py-1 text-xs font-semibold"
+											<Select.Trigger
+												aria-label="Cấp độ bài tập"
+												data-slot="admin-exercise-difficulty-select"
+												className="w-full text-xs font-semibold"
+											>
+												<Select.Value>
+													{draftExercise.difficulty === "basic"
+														? "Cơ bản"
+														: draftExercise.difficulty === "intermediate"
+															? "Vận dụng"
+															: "Nâng cao"}
+												</Select.Value>
+												<Select.Icon />
+											</Select.Trigger>
+											<Select.Portal>
+												<Select.Positioner>
+													<Select.Popup>
+														<Select.List>
+															<Select.Item value="basic">
+																<Select.ItemText>Cơ bản</Select.ItemText>
+																<Select.ItemIndicator>✓</Select.ItemIndicator>
+															</Select.Item>
+															<Select.Item value="intermediate">
+																<Select.ItemText>Vận dụng</Select.ItemText>
+																<Select.ItemIndicator>✓</Select.ItemIndicator>
+															</Select.Item>
+															<Select.Item value="advanced">
+																<Select.ItemText>Nâng cao</Select.ItemText>
+																<Select.ItemIndicator>✓</Select.ItemIndicator>
+															</Select.Item>
+														</Select.List>
+													</Select.Popup>
+												</Select.Positioner>
+											</Select.Portal>
+										</Select.Root>
+										<Select.Root
 											value={draftExercise.questionType}
-											onChange={(e) =>
-												setDraftExercise((prev) => ({
-													...prev,
-													questionType:
-														e.currentTarget.value as DraftExerciseQuestionType
-												}))
-											}
+											onValueChange={(nextQuestionType) => {
+												if (nextQuestionType !== null) {
+													setDraftExercise((prev) => ({
+														...prev,
+														questionType: nextQuestionType
+													}))
+												}
+											}}
 										>
-											<option value="short_response">
-												Trả lời ngắn (Short Response)
-											</option>
-											<option value="multiple_choice">
-												Trắc nghiệm 4 lựa chọn (MCQ)
-											</option>
-											<option value="true_false_cluster">
-												Đúng / Sai 4 mệnh đề (True/False)
-											</option>
-										</select>
+											<Select.Trigger
+												aria-label="Loại câu hỏi bài tập"
+												data-slot="admin-exercise-question-type-select"
+												className="w-full text-xs font-semibold"
+											>
+												<Select.Value>
+													{draftExercise.questionType === "short_response"
+														? "Trả lời ngắn (Short Response)"
+														: draftExercise.questionType === "multiple_choice"
+															? "Trắc nghiệm 4 lựa chọn (MCQ)"
+															: "Đúng / Sai 4 mệnh đề (True/False)"}
+												</Select.Value>
+												<Select.Icon />
+											</Select.Trigger>
+											<Select.Portal>
+												<Select.Positioner>
+													<Select.Popup>
+														<Select.List>
+															<Select.Item value="short_response">
+																<Select.ItemText>
+																	Trả lời ngắn (Short Response)
+																</Select.ItemText>
+																<Select.ItemIndicator>✓</Select.ItemIndicator>
+															</Select.Item>
+															<Select.Item value="multiple_choice">
+																<Select.ItemText>
+																	Trắc nghiệm 4 lựa chọn (MCQ)
+																</Select.ItemText>
+																<Select.ItemIndicator>✓</Select.ItemIndicator>
+															</Select.Item>
+															<Select.Item value="true_false_cluster">
+																<Select.ItemText>
+																	Đúng / Sai 4 mệnh đề (True/False)
+																</Select.ItemText>
+																<Select.ItemIndicator>✓</Select.ItemIndicator>
+															</Select.Item>
+														</Select.List>
+													</Select.Popup>
+												</Select.Positioner>
+											</Select.Portal>
+										</Select.Root>
 									</div>
 									<Textarea
 										aria-label="Đề bài tập tự luyện (hỗ trợ KaTeX)"

@@ -58,6 +58,9 @@ export const makeInMemoryAdminStoreLayer = (
 				yield* validateMarkdownStemBlocks(
 					pack.realWorldHook.explanationMarkdown
 				)
+				if (pack.realWorldHook.articleMarkdown !== undefined) {
+					yield* validateMarkdownStemBlocks(pack.realWorldHook.articleMarkdown)
+				}
 				yield* validateMarkdownStemBlocks(pack.analogyBlock.bodyMarkdown)
 				if (pack.eli5Block !== undefined) {
 					yield* validateMarkdownStemBlocks(pack.eli5Block.bodyMarkdown)
@@ -73,6 +76,11 @@ export const makeInMemoryAdminStoreLayer = (
 							subject: pack.subject,
 							topicSlug: pack.topicSlug,
 							title: pack.title,
+							phenomenonQuestion: pack.realWorldHook.phenomenonQuestion,
+							realWorldMarkdown: pack.realWorldHook.explanationMarkdown,
+							analogyTitle: pack.analogyBlock.title,
+							analogyMarkdown: pack.analogyBlock.bodyMarkdown,
+							articleMarkdown: pack.realWorldHook.articleMarkdown ?? "",
 							r2Key,
 							version: pack.version
 						})
@@ -85,6 +93,11 @@ export const makeInMemoryAdminStoreLayer = (
 						subject: pack.subject,
 						topicSlug: pack.topicSlug,
 						title: pack.title,
+						phenomenonQuestion: pack.realWorldHook.phenomenonQuestion,
+						realWorldMarkdown: pack.realWorldHook.explanationMarkdown,
+						analogyTitle: pack.analogyBlock.title,
+						analogyMarkdown: pack.analogyBlock.bodyMarkdown,
+						articleMarkdown: pack.realWorldHook.articleMarkdown ?? "",
 						r2Key: r2KeyForConceptPack(pack.conceptId, pack.version),
 						version: pack.version
 					})
@@ -111,6 +124,11 @@ export const makeInMemoryAdminStoreLayer = (
 								subject: seedPack.subject,
 								topicSlug: seedPack.topicSlug,
 								title: seedPack.title,
+								phenomenonQuestion: seedPack.realWorldHook.phenomenonQuestion,
+								realWorldMarkdown: seedPack.realWorldHook.explanationMarkdown,
+								analogyTitle: seedPack.analogyBlock.title,
+								analogyMarkdown: seedPack.analogyBlock.bodyMarkdown,
+								articleMarkdown: seedPack.realWorldHook.articleMarkdown ?? "",
 								r2Key,
 								version: seedPack.version
 							})

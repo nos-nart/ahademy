@@ -195,7 +195,14 @@ describe("AdminStore and moderation workflow", () => {
 					},
 					realWorldHook: {
 						phenomenonQuestion: "Vì sao nước muối dẫn điện?",
-						explanationMarkdown: "Do các ion $Na^+$ và $Cl^-$ di chuyển tự do."
+						explanationMarkdown: "Do các ion $Na^+$ và $Cl^-$ di chuyển tự do.",
+						articleMarkdown: [
+							"### 1. Cơ chế Điện li trong Dung dịch",
+							"- Phương trình phân li: $NaCl \\rightarrow Na^+ + Cl^-$",
+							"",
+							"> [!TIP]",
+							"> **Điểm cốt lõi**: Nước tinh khiết hầu như không dẫn điện; chính các ion tự do tạo dòng điện."
+						].join("\n")
 					},
 					analogyBlock: {
 						title: "Ion giống như xe cứu thương có còi ưu tiên",
@@ -242,6 +249,12 @@ describe("AdminStore and moderation workflow", () => {
 				const fetched = yield* curriculum.getConceptPack(newConceptId)
 				expect(fetched.title).toBe("Sự điện li và pH của dung dịch")
 				expect(fetched.eli5Block?.summaryQuestion).toContain("Sự điện li")
+				expect(fetched.realWorldHook.articleMarkdown).toContain(
+					"### 1. Cơ chế Điện li trong Dung dịch"
+				)
+
+				const searchByArticle = yield* curriculum.searchConcepts("Nước tinh khiết")
+				expect(searchByArticle.some((s) => s.conceptId === newConceptId)).toBe(true)
 
 				const allPacks = yield* curriculum.listConceptPacks({})
 				expect(allPacks.some((p) => p.conceptId === newConceptId)).toBe(true)

@@ -3,6 +3,7 @@ import {
 	type ConceptPack,
 	deriveMethodRecognitionAndTrapCheck,
 	type ExamQuestionAnswer,
+	formatGradeOrTrackLabel,
 	matchExamQuestion,
 	MultipleChoiceAnswer,
 	type PracticeDifficulty,
@@ -330,7 +331,9 @@ function ConceptReaderBody({
 								? STAGE_EN_LABELS[pack.stage]
 								: STAGE_VI_LABELS[pack.stage]}
 						</Badge>
-						<Badge variant="secondary">{pack.gradeOrTrack}</Badge>
+						<Badge variant="secondary">
+							{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
+						</Badge>
 						<Badge variant="outline">
 							{locale === "en" ? pack.subject : SUBJECT_VI_LABELS[pack.subject]}
 						</Badge>

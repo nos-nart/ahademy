@@ -7,26 +7,26 @@ import { cn } from "../lib/utils";
 const buttonGroupVariants = tv({
 	base: [
 		"flex w-fit items-stretch",
-		"[&>[data-slot=button]]:rounded-none",
-		"[&>[data-slot=button]]:relative",
-		"[&>[data-slot=button]:hover]:z-10",
-		"[&>[data-slot=button]:focus-visible]:z-20",
+		"[&>button]:rounded-none [&>[data-slot=button]]:rounded-none",
+		"[&>button]:relative [&>[data-slot=button]]:relative",
+		"[&>button:hover]:z-10 [&>[data-slot=button]:hover]:z-10",
+		"[&>button:focus-visible]:z-20 [&>[data-slot=button]:focus-visible]:z-20",
 	],
 	variants: {
 		orientation: {
 			horizontal: [
-				"[&>[data-slot=button]:not(:last-child)]:border-r",
-				"[&>[data-slot=button]:not(:first-child)]:border-l",
-				"[&>[data-slot=button]:first-child]:rounded-l",
-				"[&>[data-slot=button]:last-child]:rounded-r",
+				"[&>button:not(:last-child)]:border-r [&>[data-slot=button]:not(:last-child)]:border-r",
+				"[&>button:not(:first-child)]:border-l [&>[data-slot=button]:not(:first-child)]:border-l",
+				"[&>button:first-child]:rounded-l [&>[data-slot=button]:first-child]:rounded-l",
+				"[&>button:last-child]:rounded-r [&>[data-slot=button]:last-child]:rounded-r",
 				"[&>[data-variant=outline]:not(:first-child)]:border-l-0",
 			],
 			vertical: [
 				"flex-col",
-				"[&>[data-slot=button]:not(:last-child)]:border-b",
-				"[&>[data-slot=button]:not(:first-child)]:border-t",
-				"[&>[data-slot=button]:first-child]:rounded-t",
-				"[&>[data-slot=button]:last-child]:rounded-b",
+				"[&>button:not(:last-child)]:border-b [&>[data-slot=button]:not(:last-child)]:border-b",
+				"[&>button:not(:first-child)]:border-t [&>[data-slot=button]:not(:first-child)]:border-t",
+				"[&>button:first-child]:rounded-t [&>[data-slot=button]:first-child]:rounded-t",
+				"[&>button:last-child]:rounded-b [&>[data-slot=button]:last-child]:rounded-b",
 				"[&>[data-variant=outline]:not(:first-child)]:border-t-0",
 			],
 		},

@@ -7,6 +7,8 @@ import {
 	StudentProgressSummary
 } from "../../rpc/progress-rpcs"
 import {
+	type AvatarAccessoryId,
+	type AvatarFrameId,
 	createDefaultUserAcademicProfile,
 	UserAcademicProfile
 } from "../identity/academic-profile"
@@ -85,12 +87,39 @@ export const AchievementBadgeId = Schema.Literals([
 ])
 export type AchievementBadgeId = typeof AchievementBadgeId.Type
 
+export type AchievementBadgeCategory =
+	| "reasoning"
+	| "exam"
+	| "community"
+	| "educator"
+
+export type AchievementBadgeTier = "bronze" | "silver" | "gold" | "diamond"
+
 export interface AchievementBadgeProgress {
 	readonly badgeId: AchievementBadgeId
 	readonly title: string
 	readonly description: string
 	readonly unlocked: boolean
 	readonly progressLabel: string
+	readonly category: AchievementBadgeCategory
+	readonly tier: AchievementBadgeTier
+	readonly currentValue: number
+	readonly targetValue: number
+	readonly progressPercent: number
+}
+
+export interface AvatarFrameOption {
+	readonly frameId: AvatarFrameId
+	readonly title: string
+	readonly unlockRequirementLabel: string
+	readonly unlocked: boolean
+}
+
+export interface AvatarAccessoryOption {
+	readonly accessoryId: AvatarAccessoryId
+	readonly title: string
+	readonly unlockRequirementLabel: string
+	readonly unlocked: boolean
 }
 
 export interface StudentGamificationState {
@@ -105,6 +134,11 @@ export interface StudentGamificationState {
 	readonly xpProgressPercent: number
 	readonly badges: ReadonlyArray<AchievementBadgeProgress>
 	readonly unlockedBadgeCount: number
+	readonly avatarFrames: ReadonlyArray<AvatarFrameOption>
+	readonly avatarAccessories: ReadonlyArray<AvatarAccessoryOption>
+	readonly activeFrameId: AvatarFrameId
+	readonly activeAccessoryId: AvatarAccessoryId
+	readonly activePinnedBadgeId?: AchievementBadgeId | undefined
 }
 
 export const StudentLearningLoopState = Schema.Struct({

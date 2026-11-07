@@ -93,4 +93,29 @@ describe("parsePdfExamArchive", () => {
 		})
 		expect(resized.questions).toHaveLength(22)
 	})
+
+	it("rejects non-PDF bytes and random PDF documents that lack THPT exam structure when sectionCounts is not provided", async () => {
+		const randomGarbageBytes = new TextEncoder().encode(
+			"not a pdf file at all, just plain text"
+		)
+		await expect(parsePdfExamArchive(randomGarbageBytes)).rejects.toThrow(
+			/không phải định dạng PDF hợp lệ/i
+		)
+
+		const randomNonExamPdfBytes = new TextEncoder().encode(
+			[
+				"%PDF-1.4",
+				"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+				"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj",
+				"3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj",
+				"4 0 obj << /Length 44 >> stream",
+				"BT /F1 12 Tf (Hoa don thanh toan tien dien thang 10) Tj ET",
+				"endstream endobj",
+				"%%EOF"
+			].join("\n")
+		)
+		await expect(parsePdfExamArchive(randomNonExamPdfBytes)).rejects.toThrow(
+			/không đúng định dạng đề thi THPT/i
+		)
+	})
 })

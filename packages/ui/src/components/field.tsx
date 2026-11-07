@@ -16,15 +16,28 @@ function FieldRoot({ className, ...props }: FieldRootProps) {
 	);
 }
 
-export interface FieldLabelProps extends React.ComponentProps<typeof FieldPrimitive.Label> {}
+export interface FieldLabelProps extends React.ComponentProps<typeof FieldPrimitive.Label> {
+	readonly required?: boolean | undefined;
+}
 
-function FieldLabel({ className, ...props }: FieldLabelProps) {
+function FieldLabel({ className, required, children, ...props }: FieldLabelProps) {
 	return (
 		<FieldPrimitive.Label
 			data-slot="field-label"
 			className={cn("text-sm font-semibold text-foreground leading-none select-none", className)}
 			{...props}
-		/>
+		>
+			{children}
+			{required === true && (
+				<span
+					aria-hidden="true"
+					data-slot="field-required-asterisk"
+					className="ml-1 font-bold text-destructive"
+				>
+					*
+				</span>
+			)}
+		</FieldPrimitive.Label>
 	);
 }
 
@@ -139,7 +152,7 @@ function FieldComponent({
 	return (
 		<FieldRoot invalid={isInvalid} className={className} {...props}>
 			{label && (
-				<FieldLabel>
+				<FieldLabel required={required}>
 					{label}
 					{required === false && (
 						<span className="ml-1 text-xs font-normal text-muted-foreground">(optional)</span>

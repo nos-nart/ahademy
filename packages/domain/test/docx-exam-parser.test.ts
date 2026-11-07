@@ -332,4 +332,11 @@ describe("parseDocxMockExam", () => {
 		const omml = `<m:oMath><m:r><m:t>f</m:t></m:r><m:d><m:e><m:r><m:t>x</m:t></m:r></m:e></m:d><m:r><m:t>=2</m:t></m:r><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>3</m:t></m:r></m:sup></m:sSup><m:r><m:t>\u221218</m:t></m:r><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup><m:r><m:t>+48x+3</m:t></m:r></m:oMath>`;
 		expect(convertOmmlToLatex(omml)).toBe("f(x)=2x^{3}-18x^{2}+48x+3");
 	});
+
+	it("rejects non-ZIP bytes when importing a .docx exam archive", async () => {
+		const invalidBytes = new TextEncoder().encode("not a zip archive");
+		await expect(parseDocxMockExam(invalidBytes)).rejects.toThrow(
+			/không phải là kho lưu trữ ZIP hợp lệ/i,
+		);
+	});
 });

@@ -21,7 +21,7 @@ function Trigger({ className, ...props }: React.ComponentProps<typeof SelectPrim
 				"border-2 border-border",
 				"elevate",
 				"bg-background text-foreground",
-				"px-3 py-1.5 min-w-36",
+				"h-10 px-3 py-2 min-w-36",
 				"focus:outline-none",
 				"active:not-disabled:translate-y-0.5 active:not-disabled:scale-[0.98]",
 				"data-open:elevate-primary data-open:border-primary-border",

@@ -13,6 +13,7 @@ import {
 	AhademyAppShell,
 	banUserAccountInAtoms,
 	communityStateAtom,
+	completeUserOnboardingInAtoms,
 	conceptCatalogAtom,
 	createAhademyMemoryRouter,
 	createCommunityThreadInAtoms,
@@ -24,11 +25,17 @@ import {
 	m,
 	publishedExamAtom,
 	publishExamToAtoms,
+	RealWorldApplicationsView,
+	loadApplicationsViewModePreference,
+	saveApplicationsViewModePreference,
 	recordLearningAttemptInAtoms,
 	requestTeacherVerificationInAtoms,
 	reviewTeacherVerificationInAtoms,
 	SHELL_CONTAINER_CLASS,
+	signInUserInAtoms,
+	signOutUserInAtoms,
 	studentProgressAtom,
+	updateAvatarDressingInAtoms,
 	updateUserAcademicProfileInAtoms,
 	upsertConceptPackInAtoms
 } from "../src/index"
@@ -56,7 +63,10 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(html).toContain("Thi thử THPT")
 		expect(html).toContain("Tiến độ")
 		expect(html).toContain("Cộng đồng")
-		expect(html).toContain("Quản trị đề thi")
+		expect(html).not.toContain("Quản trị đề thi")
+		expect(html).not.toContain('data-slot="open-admin-lesson-builder-btn"')
+		expect(html).toContain('data-slot="header-login-button"')
+		expect(html).toContain("Đăng nhập")
 		expect(html).toContain("Trợ lý AI (BYOK)")
 		expect(html).toContain("Tính khối lượng chất từ số mol và phản ứng")
 		expect(html).toContain('data-slot="navigation-menu"')
@@ -82,7 +92,19 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(headerMatch?.[0]).toBeDefined()
 		expect(headerMatch?.[0]).toContain('data-slot="user-avatar-trigger"')
+		expect(headerMatch?.[0]).not.toContain("Quản trị đề thi")
 		expect(headerMatch?.[0]).not.toContain('data-slot="button-group"')
+
+		const adminHeaderHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="learn"
+				adminGuardActor={{ role: "admin" }}
+			/>
+		)
+		expect(adminHeaderHtml).toContain("Quản trị đề thi")
+		expect(adminHeaderHtml).toContain(
+			'data-slot="open-admin-lesson-builder-btn"'
+		)
 
 		for (const unaccented of UNACCENTED_VI_PHRASES) {
 			expect(html).not.toContain(unaccented)
@@ -103,7 +125,8 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(html).toContain("Mock Exam")
 		expect(html).toContain("Progress")
 		expect(html).toContain("Community")
-		expect(html).toContain("Exam Admin")
+		expect(html).not.toContain("Exam Admin")
+		expect(html).toContain("Sign In")
 		expect(html).toContain("AI Tutor (BYOK)")
 		expect(html).toContain("Light")
 		expect(html).toContain("Dark")
@@ -290,6 +313,8 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			<AhademyAppShell initialTab="exam" atomRegistry={registry} />
 		)
 		expect(publicExamHtml).toContain("Bắt đầu làm bài")
+		expect(publicExamHtml).toContain('data-slot="exam-login-required-gate"')
+		expect(publicExamHtml).toContain('data-slot="exam-login-cta-button"')
 		expect(publicExamHtml).toContain(
 			"Đề thi thử Tốt nghiệp THPT 2026 — Môn Toán"
 		)
@@ -326,13 +351,27 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(publicCommunityBeforeApproveHtml).not.toContain(
 			"Cách tìm cực trị hàm bậc 3"
 		)
+		expect(publicCommunityBeforeApproveHtml).toContain(
+			'data-slot="community-guest-login-banner"'
+		)
 
 		const settingsHtml = renderToStaticMarkup(
 			<AhademyAppShell initialTab="settings" initialTheme="light" />
 		)
 		expect(settingsHtml).toContain('data-slot="user-settings-screen"')
 		expect(settingsHtml).not.toContain("max-w-3xl")
-		expect(settingsHtml).toContain("Học sinh (Chế độ Khách)")
+		expect(settingsHtml).toContain('data-slot="guest-account-card"')
+		expect(settingsHtml).toContain('data-slot="settings-login-cta-button"')
+		expect(settingsHtml).toContain("Tài khoản Khách (Chưa đăng nhập)")
+		expect(settingsHtml).not.toContain("THPT Chuyên Hà Nội - Amsterdam")
+		expect(settingsHtml).not.toContain("Giáo viên Toán (Chờ xác thực)")
+		expect(settingsHtml).not.toContain("guest@student.ahademy.vn")
+		expect(settingsHtml).not.toContain(
+			'data-slot="academic-profile-settings-card"'
+		)
+		expect(settingsHtml).not.toContain(
+			'data-slot="teacher-verification-settings-card"'
+		)
 		expect(settingsHtml).toContain("Giao diện &amp; Ngôn ngữ")
 
 		const applicationsHtml = renderToStaticMarkup(
@@ -401,8 +440,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 
 		expect(chemEqHomeHtml).toContain('data-slot="learn-subject-select"')
-		expect(chemEqHomeHtml).toContain('value="natural_science"')
-		expect(chemEqHomeHtml).toContain('value="technology"')
+		expect(chemEqHomeHtml).not.toContain("<select")
 		expect(chemEqHomeHtml).toContain('data-slot="learn-topic-selector"')
 		expect(chemEqHomeHtml).toContain('data-slot="student-lesson-flow-bar"')
 		expect(chemEqHomeHtml).toContain('data-slot="practice-progress-badge"')
@@ -526,6 +564,8 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			<AhademyAppShell initialTab="settings" atomRegistry={registry} />
 		)
 		expect(settingsHtml).toContain('data-slot="academic-profile-settings-card"')
+		expect(settingsHtml).toContain('data-slot="profile-grade-select"')
+		expect(settingsHtml).not.toContain("<select")
 		expect(settingsHtml).toContain(
 			'data-slot="teacher-verification-settings-card"'
 		)
@@ -692,5 +732,238 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(primaryEnHtml).toContain(
 			"Sum-Ratio Word Problems with Visual Bar Models (Grade 6 Magnet Prep)"
 		)
+	})
+
+	it("renders /login and 2-step /onboarding (Student K-12 & Zero-ID-Card Teacher Verification) and transitions guest <-> authenticated state", () => {
+		const registry = AtomRegistry.make()
+
+		const loginHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="login" atomRegistry={registry} />
+		)
+		expect(loginHtml).toContain('data-layout="auth-fullscreen"')
+		expect(loginHtml).toContain('data-slot="auth-login-screen"')
+		expect(loginHtml).toContain('data-layout="split-fullscreen"')
+		expect(loginHtml).toContain('data-slot="auth-login-illustration-panel"')
+		expect(loginHtml).toContain('data-slot="auth-login-illustration-svg"')
+		expect(loginHtml).toContain('data-slot="auth-login-form-panel"')
+		expect(loginHtml).toContain('data-slot="auth-tanstack-form"')
+		expect(loginHtml).toContain('data-slot="sensitive-input-container"')
+		expect(loginHtml).toContain('data-slot="sensitive-input-toggle"')
+		expect(loginHtml).toContain('data-slot="auth-oauth-google-btn"')
+		expect(loginHtml).toContain('data-slot="auth-magic-link-quick-btn"')
+		expect(loginHtml).toContain('data-slot="auth-bottom-mode-switch"')
+		expect(loginHtml).toContain('data-slot="auth-mode-signup-btn"')
+		expect(loginHtml).toContain('data-slot="auth-email-input"')
+		expect(loginHtml).toContain('data-slot="auth-password-input"')
+		expect(loginHtml).toContain('data-slot="auth-submit-btn"')
+		expect(loginHtml).not.toContain('data-slot="app-header"')
+		expect(loginHtml.toLowerCase()).not.toContain("better auth")
+		expect(loginHtml.toLowerCase()).not.toContain("better-auth")
+
+		signInUserInAtoms(registry, {
+			email: "minh.an@amsterdam.edu.vn",
+			displayName: "Nguyễn Minh An",
+			isNewUser: true
+		})
+
+		const onboardingHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="onboarding" atomRegistry={registry} />
+		)
+		expect(onboardingHtml).toContain('data-slot="onboarding-wizard-screen"')
+		expect(onboardingHtml).toContain('data-slot="onboarding-role-student-btn"')
+		expect(onboardingHtml).toContain('data-slot="onboarding-role-teacher-btn"')
+		expect(onboardingHtml).toContain('data-slot="onboarding-student-step"')
+		expect(onboardingHtml).toContain('data-slot="onboarding-grade-select"')
+
+		completeUserOnboardingInAtoms(registry, {
+			role: "student",
+			displayName: "Nguyễn Minh An",
+			gradeOrTrack: "grade_6_clc_prep",
+			schoolName: "Tiểu học Đoàn Thị Điểm",
+			focusSubjects: ["math", "natural_science"]
+		})
+
+		const authedSettingsHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="settings" atomRegistry={registry} />
+		)
+		expect(authedSettingsHtml).toContain('data-slot="authenticated-account-card"')
+		expect(authedSettingsHtml).toContain('data-slot="settings-signout-button"')
+		expect(authedSettingsHtml).toContain("Nguyễn Minh An")
+		expect(authedSettingsHtml).toContain(
+			"Tiểu học • Ôn thi vào Lớp 6 CLC • Tiểu học Đoàn Thị Điểm • Lv.1"
+		)
+
+		signOutUserInAtoms(registry)
+		const signedOutSettingsHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="settings" atomRegistry={registry} />
+		)
+		expect(signedOutSettingsHtml).toContain('data-slot="guest-account-card"')
+		expect(signedOutSettingsHtml).not.toContain("Tiểu học Đoàn Thị Điểm")
+
+		const loginRouter = createAhademyMemoryRouter("/login")
+		expect(loginRouter.state.location.pathname).toBe("/login")
+		const onboardingRouter = createAhademyMemoryRouter("/onboarding")
+		expect(onboardingRouter.state.location.pathname).toBe("/onboarding")
+	})
+
+	it("renders /applications with top-right icon-only ButtonGroup view switcher, Title+Text summary cards, Full-Page Comark article with TOC/Reading Time/Reactions, and Admin Add/Edit Markdown post persistence", async () => {
+		const guestRegistry = AtomRegistry.make()
+		await saveApplicationsViewModePreference("grid")
+		const guestAppsHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="applications" atomRegistry={guestRegistry} />
+		)
+
+		expect(guestAppsHtml).toContain('data-slot="applications-view-mode-switcher"')
+		expect(guestAppsHtml).toContain('data-slot="view-mode-grid-btn"')
+		expect(guestAppsHtml).toContain('data-slot="view-mode-grid-icon"')
+		expect(guestAppsHtml).toContain('data-slot="view-mode-stack-btn"')
+		expect(guestAppsHtml).toContain('data-slot="view-mode-stack-icon"')
+		expect(guestAppsHtml).toContain('data-slot="applications-posts-container"')
+		expect(guestAppsHtml).toContain('data-view-mode="grid"')
+		expect(guestAppsHtml).toContain('data-slot="application-card-title-btn"')
+		expect(guestAppsHtml).toContain('data-slot="application-card-summary"')
+		expect(guestAppsHtml).toContain('data-slot="comark-reading-time"')
+		expect(guestAppsHtml).toContain('data-slot="application-reaction-btn"')
+		expect(guestAppsHtml).toContain('data-slot="open-application-article-btn"')
+		expect(guestAppsHtml).not.toContain('data-slot="admin-add-application-post-btn"')
+		expect(guestAppsHtml).not.toContain('data-slot="admin-edit-application-post-btn"')
+
+		await saveApplicationsViewModePreference("stack")
+		expect(await loadApplicationsViewModePreference()).toBe("stack")
+
+		const remountedAfterPreferenceHtml = renderToStaticMarkup(
+			<RealWorldApplicationsView
+				packs={HIGH_SCHOOL_SEED_PACKS}
+				locale="vi"
+				onOpenConceptLesson={() => {}}
+			/>
+		)
+		expect(remountedAfterPreferenceHtml).toContain('data-view-mode="stack"')
+		await saveApplicationsViewModePreference("grid")
+
+		const stackHtml = renderToStaticMarkup(
+			<RealWorldApplicationsView
+				packs={HIGH_SCHOOL_SEED_PACKS}
+				locale="vi"
+				initialViewMode="stack"
+				isAdmin={true}
+				initialEditingConceptId={HIGH_SCHOOL_SEED_PACKS[0]?.conceptId}
+				onOpenConceptLesson={() => {}}
+			/>
+		)
+
+		expect(stackHtml).toContain('data-view-mode="stack"')
+		expect(stackHtml).toContain("flex flex-col gap-4")
+		expect(stackHtml).toContain('data-slot="admin-add-application-post-btn"')
+		expect(stackHtml).toContain('data-slot="admin-edit-application-post-btn"')
+		expect(stackHtml).toContain('data-slot="admin-application-post-editor"')
+		expect(stackHtml).toContain('data-slot="app-post-article-markdown-textarea"')
+		expect(stackHtml).toContain('data-slot="app-post-comark-preview"')
+		expect(stackHtml).toContain('data-slot="app-post-save-btn"')
+		expect(stackHtml).not.toContain("<select")
+
+		const adminRegistry = AtomRegistry.make()
+		const basePack = HIGH_SCHOOL_SEED_PACKS[0]!
+		upsertConceptPackInAtoms(adminRegistry, {
+			...basePack,
+			version: basePack.version + 1,
+			realWorldHook: {
+				...basePack.realWorldHook,
+				articleMarkdown: [
+					"### 1. Phân tích định lượng túi khí NaN3 bằng Comark",
+					"- Phương trình phân hủy nhiệt: $2NaN_3 \\rightarrow 2Na + 3N_2$",
+					"- Hằng số Avogadro: $6.022 \\times 10^{23}$",
+					"",
+					"> [!TIP]",
+					"> **Kiểm định an toàn**: Sai số khối lượng thuốc phóng phải nhỏ hơn $0.1\\%$."
+				].join("\n")
+			}
+		})
+
+		const updatedFullArticleHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="applications"
+				initialSelectedConceptId={basePack.conceptId}
+				adminGuardActor={{
+					role: "admin",
+					banned: false
+				}}
+				atomRegistry={adminRegistry}
+			/>
+		)
+		expect(updatedFullArticleHtml).toContain(
+			'data-slot="application-full-page-article"'
+		)
+		expect(updatedFullArticleHtml).not.toContain('data-slot="card"')
+		expect(updatedFullArticleHtml).not.toContain(">grade_10<")
+		expect(updatedFullArticleHtml).toContain("Lớp 10")
+		expect(updatedFullArticleHtml).toContain(
+			'data-slot="real-world-enriched-article"'
+		)
+		expect(updatedFullArticleHtml).toContain('data-slot="comark-markdown"')
+		expect(updatedFullArticleHtml).toContain('data-slot="comark-reading-time"')
+		expect(updatedFullArticleHtml).toContain('data-slot="comark-toc"')
+		expect(updatedFullArticleHtml).toContain('data-slot="comark-toc-link"')
+		expect(updatedFullArticleHtml).toContain(
+			'data-slot="application-reactions-bar"'
+		)
+		expect(updatedFullArticleHtml).toContain(
+			"1. Phân tích định lượng túi khí NaN3 bằng Comark"
+		)
+		expect(updatedFullArticleHtml).toContain("Kiểm định an toàn")
+		expect(updatedFullArticleHtml).toContain('data-comark-alert="tip"')
+		expect(updatedFullArticleHtml).toContain("rounded-none border-l-4")
+		expect(updatedFullArticleHtml).toContain(
+			'data-math-inline="6.022 \\times 10^{23}"'
+		)
+	})
+
+	it("renders /progress with bespoke SVG STEM achievement badge emblems and interactive Avatar Dressing Studio", () => {
+		const registry = AtomRegistry.make()
+		recordLearningAttemptInAtoms(registry, {
+			conceptId: ConceptId.make("chem-10-mole-mass-calculation"),
+			conceptTitle: "Tính khối lượng chất từ số mol và phản ứng",
+			subject: "chemistry",
+			source: "backward_stepper",
+			promptSummary: "Hoàn thành suy luận ngược số mol",
+			repairHintMarkdown: "Ôn lại công thức n = m/M",
+			isCorrect: true
+		})
+		recordLearningAttemptInAtoms(registry, {
+			conceptId: ConceptId.make("chem-10-mole-mass-calculation"),
+			conceptTitle: "Tính khối lượng chất từ số mol và phản ứng",
+			subject: "chemistry",
+			source: "practice_exercise",
+			exerciseId: "ex-chem-1",
+			exerciseDifficulty: "advanced",
+			promptSummary: "Giải đúng bài tập thực hành",
+			repairHintMarkdown: "Ôn lại bảo toàn khối lượng",
+			isCorrect: true
+		})
+		updateAvatarDressingInAtoms(registry, {
+			avatarFrameId: "copper-circuit",
+			avatarAccessoryId: "stem-sprout",
+			pinnedBadgeId: "backward-chain-initiate"
+		})
+
+		const progressHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="progress" atomRegistry={registry} />
+		)
+
+		expect(progressHtml).toContain('data-slot="dressed-avatar"')
+		expect(progressHtml).toContain('data-frame-id="copper-circuit"')
+		expect(progressHtml).toContain('data-accessory-id="stem-sprout"')
+		expect(progressHtml).toContain(
+			'data-pinned-badge-id="backward-chain-initiate"'
+		)
+		expect(progressHtml).toContain('data-slot="avatar-pinned-badge"')
+		expect(progressHtml).toContain('data-slot="avatar-dressing-studio"')
+		expect(progressHtml).toContain('data-slot="avatar-frame-option"')
+		expect(progressHtml).toContain('data-slot="avatar-accessory-option"')
+		expect(progressHtml).toContain('data-slot="achievement-badge-emblem"')
+		expect(progressHtml).toContain(
+			'data-slot="achievement-badge-progress-bar"'
+		)
+		expect(progressHtml).toContain('data-slot="pin-badge-to-avatar-btn"')
 	})
 })

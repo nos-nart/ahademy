@@ -4,6 +4,7 @@ packages:
 
 catalog:
   '@base-ui/react': ^1.9.0
+  '@comark/react': ^0.9.0
   '@effect/atom-react': 4.1.2
   '@effect/platform-node': 4.1.2
   '@effect/sql-pg': 4.1.2
@@ -14,6 +15,7 @@ catalog:
   '@hookform/resolvers': ^3.10.0
   '@inlang/paraglide-js': ^2.29.3
   '@tailwindcss/vite': 4.3.4
+  '@tanstack/react-form': ^1.33.5
   '@tanstack/react-router': ^1.170.46
   '@typeonce/effect-machine': ^0.46.0
   '@typeonce/effect-machine-react': ^0.46.0
@@ -27,10 +29,12 @@ catalog:
   better-auth-harmony: ^1.3.2
   clsx: ^2.1.1
   cmdk: 1.1.1
+  comark: ^0.9.0
   drizzle-kit: 1.0.0-rc.5
   drizzle-orm: 1.0.0-rc.5
   effect: 4.1.2
   embla-carousel-react: ^8.6.0
+  idb-keyval: ^6.2.1
   lucide-react: ^0.563.0
   pg: ^8.23.1
   react: 19.3.1
@@ -56,6 +60,8 @@ minimumReleaseAgeExclude:
   - '@effect/tsgo-win32-x64@0.67.4'
   - '@effect/tsgo@0.67.4'
   - seroval@1.7.8
+  - '@comark/react@0.9.0'
+  - comark@0.9.0
 overrides:
   vite@*: 'catalog:'
   vitest@*: 'catalog:'

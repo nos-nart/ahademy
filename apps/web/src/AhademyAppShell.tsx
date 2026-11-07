@@ -7,6 +7,8 @@ import {
 	computeStudentGamificationState,
 	createDefaultUserAcademicProfile,
 	type EducationStage,
+	formatGradeOrTrackLabel,
+	isGuestAcademicProfile,
 	type QuestionAiCoachingRequest,
 	STAGE_EN_LABELS,
 	STAGE_VI_LABELS,
@@ -27,6 +29,7 @@ import {
 	NavigationMenuList,
 	NavigationMenuTrigger,
 	navigationMenuTriggerStyle,
+	Select,
 	SidebarInset,
 	SidebarProvider,
 	SidebarTrigger,
@@ -51,10 +54,13 @@ import {
 	evaluateAdminRouteGuard
 } from "./domains/admin"
 import { RealWorldApplicationsView } from "./domains/curriculum/RealWorldApplicationsView"
+import { AuthLoginScreen } from "./domains/identity/AuthLoginScreen"
+import { OnboardingWizardScreen } from "./domains/identity/OnboardingWizardScreen"
 import {
 	type AhademyTheme,
 	UserSettingsScreen
 } from "./domains/identity/UserSettingsScreen"
+import { DressedAvatar } from "./domains/progress/AvatarDressingAndBadges"
 import { ExamSimulator } from "./ExamSimulator"
 import {
 	type AhademyLocale,
@@ -67,6 +73,7 @@ import {
 	AhademyAtomRegistryProvider,
 	banUserAccountInAtoms,
 	castCommunityHelpfulVoteInAtoms,
+	completeUserOnboardingInAtoms,
 	createCommunityThreadInAtoms,
 	deleteConceptPackFromAtoms,
 	draftAdminExamAtom,
@@ -83,8 +90,11 @@ import {
 	replyToCommunityThreadInAtoms,
 	requestTeacherVerificationInAtoms,
 	reviewTeacherVerificationInAtoms,
+	signInUserInAtoms,
+	signOutUserInAtoms,
 	toggleCommunityThreadHiddenInAtoms,
 	unbanUserAccountInAtoms,
+	updateAvatarDressingInAtoms,
 	updateUserAcademicProfileInAtoms,
 	upsertConceptPackInAtoms,
 	useAhademyAtomRegistry,
@@ -104,7 +114,9 @@ export {
 	AdminStorageCatalogView,
 	type AdminWorkspaceSection,
 	type AhademyTheme,
+	AuthLoginScreen,
 	evaluateAdminRouteGuard,
+	OnboardingWizardScreen,
 	RealWorldApplicationsView,
 	UserSettingsScreen
 }
@@ -117,6 +129,8 @@ export type AhademyNavTab =
 	| "community"
 	| "admin"
 	| "settings"
+	| "login"
+	| "onboarding"
 
 export interface AhademyAppShellProps {
 	readonly initialTab?: AhademyNavTab | undefined
@@ -162,7 +176,9 @@ const TAB_HREFS: Record<AhademyNavTab, string> = {
 	progress: "/progress",
 	community: "/community",
 	admin: "/admin",
-	settings: "/settings"
+	settings: "/settings",
+	login: "/login",
+	onboarding: "/onboarding"
 }
 
 const LEARN_FILTER_STAGES: ReadonlyArray<EducationStage> = [
@@ -184,15 +200,18 @@ const LEARN_FILTER_SUBJECTS: ReadonlyArray<Subject> = [
 export function AhademyFooter({
 	activeTab,
 	theme,
+	showAdminNav = false,
 	onSelectTab,
 	onSelectTheme
 }: {
 	readonly activeTab: AhademyNavTab
 	readonly theme: AhademyTheme
+	readonly showAdminNav?: boolean | undefined
 	readonly onSelectTab: (tab: AhademyNavTab) => void
 	readonly onSelectTheme: (theme: AhademyTheme) => void
 }) {
 	const { locale, setLocale, t } = useI18n()
+	const footerTabs = NAV_TABS.filter((tab) => tab !== "admin" || showAdminNav)
 
 	return (
 		<footer
@@ -234,7 +253,7 @@ export function AhademyFooter({
 							{t.footer.navigationTitle}
 						</h3>
 						<ul className="space-y-1.5 text-xs">
-							{NAV_TABS.map((tab) => (
+							{footerTabs.map((tab) => (
 								<li key={tab}>
 									<button
 										type="button"
@@ -484,6 +503,16 @@ function AhademyAppShellBody({
 	const visibleCommunityThreads = communityState.threads.filter(
 		(item) => !item.thread.isHidden
 	)
+	const activeProfile =
+		studentProgress.profile ??
+		createDefaultUserAcademicProfile(studentProgress.summary.userId)
+	const isGuestUser = isGuestAcademicProfile(activeProfile)
+	const isAdminActor =
+		(adminGuardActor?.role === "admin" && adminGuardActor.banned !== true) ||
+		(!isGuestUser && activeProfile.accountRole === "admin")
+	const visibleNavTabs = NAV_TABS.filter(
+		(tab) => tab !== "admin" || isAdminActor
+	)
 
 	const adminSectionTitle =
 		adminSection === "lessons"
@@ -681,6 +710,26 @@ function AhademyAppShellBody({
 		)
 	}
 
+	if (activeTab === "login") {
+		return (
+			<div
+				data-slot="app-shell"
+				data-layout="auth-fullscreen"
+				data-theme={theme}
+				className={`flex min-h-screen w-full flex-col bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
+			>
+				<AuthLoginScreen
+					locale={locale}
+					onSignInSuccess={(input) => {
+						signInUserInAtoms(registry, input)
+						selectTab("onboarding")
+					}}
+					onCancelToGuest={() => selectTab("learn")}
+				/>
+			</div>
+		)
+	}
+
 	return (
 		<div
 			data-slot="app-shell"
@@ -711,7 +760,7 @@ function AhademyAppShellBody({
 					<div className="flex shrink-0 items-center gap-2">
 						<NavigationMenu aria-label={t.nav.ariaLabel}>
 							<NavigationMenuList className="flex-nowrap">
-								{NAV_TABS.map((tab) => {
+								{visibleNavTabs.map((tab) => {
 									const isCurrent = activeTab === tab
 									if (tab === "learn") {
 										return (
@@ -743,7 +792,14 @@ function AhademyAppShellBody({
 																			{pack.title}
 																		</div>
 																		<div className="text-[11px] text-muted-foreground">
-																			{pack.subject} • {pack.gradeOrTrack}
+																			{locale === "en"
+																				? pack.subject
+																				: SUBJECT_VI_LABELS[pack.subject]}{" "}
+																			•{" "}
+																			{formatGradeOrTrackLabel(
+																				pack.gradeOrTrack,
+																				locale
+																			)}
 																		</div>
 																	</div>
 																</NavigationMenuLink>
@@ -782,42 +838,109 @@ function AhademyAppShellBody({
 							{t.nav.byok}
 						</Button>
 
+						{isGuestUser ? (
+							<Button
+								type="button"
+								size="xs"
+								data-slot="header-login-button"
+								onClick={() => selectTab("login")}
+							>
+								{locale === "en" ? "Sign In" : "Đăng nhập"}
+							</Button>
+						) : null}
+
 						<button
 							type="button"
 							data-slot="user-avatar-trigger"
 							aria-label={
-								locale === "en"
-									? "Account & Settings (Guest)"
-									: "Tài khoản & Cài đặt (Khách)"
+								isGuestUser
+									? locale === "en"
+										? "Account & Settings (Guest)"
+										: "Tài khoản & Cài đặt (Khách)"
+									: activeProfile.displayName
 							}
 							title={
-								locale === "en"
-									? "Account & Settings (Guest)"
-									: "Tài khoản & Cài đặt (Khách)"
+								isGuestUser
+									? locale === "en"
+										? "Account & Settings (Guest)"
+										: "Tài khoản & Cài đặt (Khách)"
+									: activeProfile.displayName
 							}
 							onClick={() => selectTab("settings")}
 							className={`flex shrink-0 items-center rounded-full p-0.5 transition-opacity hover:opacity-90 ${activeTab === "settings" ? "ring-2 ring-primary" : ""}`}
 						>
-							<Avatar className="size-8">
-								<Avatar.Fallback
-									data-slot="guest-avatar-fallback"
-									className="text-xs font-bold text-foreground"
-								>
-									<svg
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										strokeWidth="2"
-										strokeLinecap="round"
-										strokeLinejoin="round"
-										className="size-4 text-muted-foreground"
-										aria-hidden="true"
+							{isGuestUser ? (
+								<Avatar className="size-8">
+									<Avatar.Fallback
+										data-slot="guest-avatar-fallback"
+										className="text-xs font-bold text-foreground"
 									>
-										<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-										<circle cx="12" cy="7" r="4" />
-									</svg>
-								</Avatar.Fallback>
-							</Avatar>
+										<svg
+											viewBox="0 0 24 24"
+											fill="none"
+											stroke="currentColor"
+											strokeWidth="2"
+											strokeLinecap="round"
+											strokeLinejoin="round"
+											className="size-4 text-muted-foreground"
+											aria-hidden="true"
+										>
+											<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+											<circle cx="12" cy="7" r="4" />
+										</svg>
+									</Avatar.Fallback>
+								</Avatar>
+							) : (
+								<DressedAvatar
+									displayName={activeProfile.displayName}
+									frameId={
+										computeStudentGamificationState(
+											{
+												summary: studentProgress.summary,
+												mastery: studentProgress.mastery,
+												leaderboard: studentProgress.leaderboard,
+												mistakeQueue: studentProgress.mistakeQueue ?? [],
+												profile: activeProfile,
+												...(studentProgress.xpCounters !== undefined
+													? { xpCounters: studentProgress.xpCounters }
+													: {})
+											},
+											locale
+										).activeFrameId
+									}
+									accessoryId={
+										computeStudentGamificationState(
+											{
+												summary: studentProgress.summary,
+												mastery: studentProgress.mastery,
+												leaderboard: studentProgress.leaderboard,
+												mistakeQueue: studentProgress.mistakeQueue ?? [],
+												profile: activeProfile,
+												...(studentProgress.xpCounters !== undefined
+													? { xpCounters: studentProgress.xpCounters }
+													: {})
+											},
+											locale
+										).activeAccessoryId
+									}
+									pinnedBadgeId={
+										computeStudentGamificationState(
+											{
+												summary: studentProgress.summary,
+												mastery: studentProgress.mastery,
+												leaderboard: studentProgress.leaderboard,
+												mistakeQueue: studentProgress.mistakeQueue ?? [],
+												profile: activeProfile,
+												...(studentProgress.xpCounters !== undefined
+													? { xpCounters: studentProgress.xpCounters }
+													: {})
+											},
+											locale
+										).activePinnedBadgeId
+									}
+									size="sm"
+								/>
+							)}
 						</button>
 					</div>
 				</div>
@@ -912,48 +1035,85 @@ function AhademyAppShellBody({
 											>
 												{locale === "en" ? "Subject:" : "Chọn môn học:"}
 											</label>
-											<select
-												id="learn-subject-select"
-												data-slot="learn-subject-select"
+											<Select.Root
 												value={selectedSubject}
-												onChange={(e) => {
-													const nextSubj = e.target.value as "all" | Subject
-													setSelectedSubject(nextSubj)
-													setSelectedConceptId(undefined)
+												onValueChange={(nextSubj) => {
+													if (nextSubj !== null) {
+														setSelectedSubject(nextSubj)
+														setSelectedConceptId(undefined)
+													}
 												}}
-												className="h-8 rounded border-2 border-border bg-background px-2.5 text-xs font-semibold text-foreground"
 											>
-												<option value="all">
-													{locale === "en"
-														? "All Subjects (7 STEM)"
-														: "Tất cả môn học (7 môn STEM)"}
-												</option>
-												{LEARN_FILTER_SUBJECTS.map((subj) => (
-													<option key={subj} value={subj}>
-														{locale === "en" ? subj : SUBJECT_VI_LABELS[subj]}
-													</option>
-												))}
-											</select>
+												<Select.Trigger
+													id="learn-subject-select"
+													data-slot="learn-subject-select"
+													aria-label={
+														locale === "en" ? "Subject" : "Chọn môn học"
+													}
+													className="h-8 text-xs font-semibold"
+												>
+													<Select.Value>
+														{selectedSubject === "all"
+															? locale === "en"
+																? "All Subjects (7 STEM)"
+																: "Tất cả môn học (7 môn STEM)"
+															: locale === "en"
+																? selectedSubject
+																: SUBJECT_VI_LABELS[selectedSubject]}
+													</Select.Value>
+													<Select.Icon />
+												</Select.Trigger>
+												<Select.Portal>
+													<Select.Positioner>
+														<Select.Popup>
+															<Select.List>
+																<Select.Item value="all">
+																	<Select.ItemText>
+																		{locale === "en"
+																			? "All Subjects (7 STEM)"
+																			: "Tất cả môn học (7 môn STEM)"}
+																	</Select.ItemText>
+																	<Select.ItemIndicator>✓</Select.ItemIndicator>
+																</Select.Item>
+																{LEARN_FILTER_SUBJECTS.map((subj) => (
+																	<Select.Item key={subj} value={subj}>
+																		<Select.ItemText>
+																			{locale === "en"
+																				? subj
+																				: SUBJECT_VI_LABELS[subj]}
+																		</Select.ItemText>
+																		<Select.ItemIndicator>
+																			✓
+																		</Select.ItemIndicator>
+																	</Select.Item>
+																))}
+															</Select.List>
+														</Select.Popup>
+													</Select.Positioner>
+												</Select.Portal>
+											</Select.Root>
 											<Badge variant="secondary">
 												{filteredLearnPacks.length}{" "}
 												{locale === "en" ? "topics" : "chủ đề"}
 											</Badge>
 										</div>
 
-										<Button
-											type="button"
-											size="xs"
-											variant="secondary"
-											data-slot="open-admin-lesson-builder-btn"
-											onClick={() => {
-												setAdminSection("lessons")
-												selectTab("admin")
-											}}
-										>
-											{locale === "en"
-												? "+ Add / Edit Topics (Admin)"
-												: "+ Soạn / Sửa Chủ đề (Admin)"}
-										</Button>
+										{isAdminActor ? (
+											<Button
+												type="button"
+												size="xs"
+												variant="secondary"
+												data-slot="open-admin-lesson-builder-btn"
+												onClick={() => {
+													setAdminSection("lessons")
+													selectTab("admin")
+												}}
+											>
+												{locale === "en"
+													? "+ Add / Edit Topics (Admin)"
+													: "+ Soạn / Sửa Chủ đề (Admin)"}
+											</Button>
+										) : null}
 									</div>
 
 									<div
@@ -1005,6 +1165,11 @@ function AhademyAppShellBody({
 						<RealWorldApplicationsView
 							packs={seedPacks}
 							locale={locale}
+							isAdmin={isAdminActor}
+							initialSelectedConceptId={initialSelectedConceptId}
+							onSaveConceptPack={(nextPack) => {
+								upsertConceptPackInAtoms(registry, nextPack)
+							}}
 							onOpenConceptLesson={(conceptIndex) => {
 								const chosen = seedPacks[conceptIndex]
 								if (chosen !== undefined) {
@@ -1019,7 +1184,9 @@ function AhademyAppShellBody({
 						<ExamSimulator
 							exam={publishedExam}
 							isLoading={isAsyncResultLoading(publishedExamResult)}
-							onOpenAdmin={() => selectTab("admin")}
+							isGuest={isGuestUser}
+							onOpenAdmin={isAdminActor ? () => selectTab("admin") : undefined}
+							onRequireLogin={() => selectTab("login")}
 							onAskAiAboutQuestion={(request) => {
 								setActiveAiRequest(request)
 								setIsByokDrawerOpen(true)
@@ -1042,6 +1209,9 @@ function AhademyAppShellBody({
 							}}
 							onMarkMistakeRepaired={(mistakeId) => {
 								markMistakeRepairedInAtoms(registry, mistakeId)
+							}}
+							onUpdateAvatarDressing={(patch) => {
+								updateAvatarDressingInAtoms(registry, patch)
 							}}
 						/>
 					)}
@@ -1071,6 +1241,8 @@ function AhademyAppShellBody({
 							}
 							endorsedReplyIds={communityState.endorsedReplyIds}
 							isLoading={isAsyncResultLoading(communityStateResult)}
+							isGuest={isGuestUser}
+							onRequireLogin={() => selectTab("login")}
 							onCreateThread={(input) =>
 								createCommunityThreadInAtoms(registry, input)
 							}
@@ -1090,10 +1262,7 @@ function AhademyAppShellBody({
 						<UserSettingsScreen
 							locale={locale}
 							theme={theme}
-							profile={
-								studentProgress.profile ??
-								createDefaultUserAcademicProfile(studentProgress.summary.userId)
-							}
+							profile={activeProfile}
 							xpCounters={studentProgress.xpCounters}
 							onSaveAcademicProfile={(patch) =>
 								updateUserAcademicProfileInAtoms(registry, patch)
@@ -1101,9 +1270,33 @@ function AhademyAppShellBody({
 							onSubmitTeacherVerification={(input) =>
 								requestTeacherVerificationInAtoms(registry, input)
 							}
+							onOpenLogin={() => selectTab("login")}
+							onOpenOnboarding={() => selectTab("onboarding")}
+							onSignOut={() => signOutUserInAtoms(registry)}
 							onSelectLocale={setLocale}
 							onSelectTheme={setTheme}
 							onOpenByokDrawer={() => setIsByokDrawerOpen(true)}
+						/>
+					)}
+
+					{activeTab === "onboarding" && (
+						<OnboardingWizardScreen
+							locale={locale}
+							profile={activeProfile}
+							onCompleteStudentOnboarding={(input) => {
+								completeUserOnboardingInAtoms(registry, {
+									role: "student",
+									...input
+								})
+								selectTab("learn")
+							}}
+							onCompleteTeacherOnboarding={(input) => {
+								completeUserOnboardingInAtoms(registry, {
+									role: "teacher",
+									...input
+								})
+								selectTab("learn")
+							}}
 						/>
 					)}
 				</div>
@@ -1112,6 +1305,7 @@ function AhademyAppShellBody({
 			<AhademyFooter
 				activeTab={activeTab}
 				theme={theme}
+				showAdminNav={isAdminActor}
 				onSelectTab={selectTab}
 				onSelectTheme={setTheme}
 			/>

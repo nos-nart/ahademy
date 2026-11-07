@@ -408,6 +408,7 @@ export function AdminExamBuilder({
 	isLoading = false,
 	isPublished: initialIsPublished = false,
 	defaultAnswerKeyDialogOpen = false,
+	initialImportError = null,
 	onImportDocxExam,
 	onPublishExam,
 	onOpenPublicExam
@@ -417,6 +418,7 @@ export function AdminExamBuilder({
 	readonly isLoading?: boolean | undefined
 	readonly isPublished?: boolean | undefined
 	readonly defaultAnswerKeyDialogOpen?: boolean | undefined
+	readonly initialImportError?: string | null | undefined
 	readonly onImportDocxExam?: ((importedExam: MockExam) => void) | undefined
 	readonly onPublishExam?:
 		| ((publishedExam: MockExam, compressedImageBytes: number) => void)
@@ -438,7 +440,8 @@ export function AdminExamBuilder({
 		string | null
 	>(null)
 	const [isPublished, setIsPublished] = useState(initialIsPublished)
-	const [docxError, setDocxError] = useState<string | null>(null)
+	const [docxError, setDocxError] = useState<string | null>(initialImportError)
+	const [fileUploadResetKey, setFileUploadResetKey] = useState(0)
 	const [showPdfPagesPreview, setShowPdfPagesPreview] = useState(false)
 	const [uploadedFiles, setUploadedFiles] = useState<
 		ReadonlyArray<FileWithPreview>
@@ -453,6 +456,9 @@ export function AdminExamBuilder({
 			: undefined
 
 	const handleFilesSelected = (files: ReadonlyArray<FileWithPreview>) => {
+		if (files.length === 0) {
+			return
+		}
 		setUploadedFiles(files)
 		const docxItem = files.find((item) =>
 			item.file.name.toLowerCase().endsWith(".docx")
@@ -460,6 +466,16 @@ export function AdminExamBuilder({
 		const pdfItem = files.find((item) =>
 			item.file.name.toLowerCase().endsWith(".pdf")
 		)
+
+		if (docxItem === undefined && pdfItem === undefined) {
+			setUploadedFiles([])
+			setImportedState(null)
+			setFileUploadResetKey((prev) => prev + 1)
+			setDocxError(
+				"Định dạng tệp không được hỗ trợ. Vui lòng chọn tệp đề thi .docx hoặc .pdf hợp lệ."
+			)
+			return
+		}
 
 		if (docxItem !== undefined && docxItem.file instanceof File) {
 			setDocxError(null)
@@ -485,6 +501,9 @@ export function AdminExamBuilder({
 				})
 				.catch((err: unknown) => {
 					setIsImportingDocx(false)
+					setUploadedFiles([])
+					setImportedState(null)
+					setFileUploadResetKey((prev) => prev + 1)
 					setDocxError(
 						err instanceof Error
 							? err.message
@@ -529,6 +548,9 @@ export function AdminExamBuilder({
 				})
 				.catch((err: unknown) => {
 					setIsImportingDocx(false)
+					setUploadedFiles([])
+					setImportedState(null)
+					setFileUploadResetKey((prev) => prev + 1)
 					setDocxError(
 						err instanceof Error
 							? err.message
@@ -791,6 +813,7 @@ export function AdminExamBuilder({
 
 					{isDropzoneExpanded ? (
 						<FileUpload
+							key={fileUploadResetKey}
 							multiple
 							maxFiles={5}
 							maxSize={15 * 1024 * 1024}
@@ -807,9 +830,13 @@ export function AdminExamBuilder({
 					) : null}
 
 					{docxError !== null ? (
-						<p className="text-xs font-semibold text-destructive">
+						<div
+							role="alert"
+							data-slot="exam-import-error"
+							className="rounded-md border-2 border-destructive/60 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive"
+						>
 							{docxError}
-						</p>
+						</div>
 					) : null}
 				</CardContent>
 			</Card>
@@ -1246,7 +1273,7 @@ export function AdminExamBuilder({
 											id="admin-exam-subject-select"
 											data-slot="exam-subject-select"
 											aria-label="Chọn môn thi"
-											className="h-9 w-full"
+											className="w-full"
 										>
 											<Select.Value>
 												{SUBJECT_VI_LABELS[activeExam.subject]}

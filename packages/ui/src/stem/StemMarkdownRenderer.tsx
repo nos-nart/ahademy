@@ -151,7 +151,7 @@ function renderPlainMathRun(
 	return parts
 }
 
-function renderFormattedLatexNodes(
+export function renderFormattedLatexNodes(
 	formula: string,
 	keyPrefix: string
 ): Array<ReactNode> {

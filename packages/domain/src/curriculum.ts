@@ -96,7 +96,8 @@ export function formatSubjectPaperHeader(subject: Subject): string {
 
 export const RealWorldHook = Schema.Struct({
 	phenomenonQuestion: Schema.String,
-	explanationMarkdown: Schema.String
+	explanationMarkdown: Schema.String,
+	articleMarkdown: Schema.optional(Schema.String)
 })
 export type RealWorldHook = typeof RealWorldHook.Type
 
@@ -330,6 +331,103 @@ export const ConceptPack = Schema.Struct({
 	problemTypes: Schema.optional(Schema.Array(ProblemType))
 })
 export type ConceptPack = typeof ConceptPack.Type
+
+export function resolveRealWorldArticleMarkdown(
+	pack: ConceptPack,
+	locale: "vi" | "en" = "vi"
+): string {
+	const customArticle = pack.realWorldHook.articleMarkdown?.trim()
+	if (customArticle !== undefined && customArticle.length > 0) {
+		return customArticle
+	}
+
+	const ruleNodes = pack.backwardTree.nodes.filter(
+		(node): node is FormulaOrRuleNode => node._tag === "FormulaOrRuleNode"
+	)
+	const factNodes = pack.backwardTree.nodes.filter(
+		(node): node is GivenFactNode => node._tag === "GivenFactNode"
+	)
+	const primaryRule = ruleNodes[0]
+	const steps = pack.forwardExecution.steps.slice(0, 3)
+
+	if (locale === "en") {
+		const ruleBullet =
+			primaryRule !== undefined
+				? `- **Core Mathematical / Physical Law**: $${primaryRule.formulaLatex}$ — ${primaryRule.explanation}`
+				: `- **Core Principle**: ${pack.realWorldHook.phenomenonQuestion}`
+		const factBullets = factNodes
+			.map((fact) => {
+				const val = fact.valueOrExpression ?? fact.valueText
+				return val !== undefined
+					? `- **Measured Parameter (${fact.factLabel})**: $${val}$`
+					: `- **Observed Parameter**: ${fact.factLabel}`
+			})
+			.join("\n")
+		const stepBullets = steps
+			.map(
+				(step, idx) =>
+					`${idx + 1}. **${step.description.replace(/\.+$/, "")}**: $${step.latexExpression}$`
+			)
+			.join("\n")
+		const takeaway =
+			pack.eli5Block !== undefined
+				? pack.eli5Block.bodyMarkdown
+				: pack.analogyBlock.bodyMarkdown
+
+		return [
+			"### 1. Engineering & Scientific Mechanism",
+			ruleBullet,
+			factBullets,
+			"",
+			"### 2. Quantitative Breakdown in Practice",
+			stepBullets,
+			`- **Verified Result**: **${pack.forwardExecution.finalAnswerText}**`,
+			"",
+			"> [!TIP]",
+			`> **Practical Takeaway**: ${takeaway}`
+		]
+			.filter((section) => section.length > 0)
+			.join("\n")
+	}
+
+	const ruleBullet =
+		primaryRule !== undefined
+			? `- **Quy luật / Công thức cốt lõi**: $${primaryRule.formulaLatex}$ — ${primaryRule.explanation}`
+			: `- **Bản chất hiện tượng**: ${pack.realWorldHook.phenomenonQuestion}`
+	const factBullets = factNodes
+		.map((fact) => {
+			const val = fact.valueOrExpression ?? fact.valueText
+			return val !== undefined
+				? `- **Thông số đầu vào (${fact.factLabel})**: $${val}$`
+				: `- **Dữ kiện thực tế**: ${fact.factLabel}`
+		})
+		.join("\n")
+	const stepBullets = steps
+		.map(
+			(step, idx) =>
+				`${idx + 1}. **${step.description.replace(/\.+$/, "")}**: $${step.latexExpression}$`
+		)
+		.join("\n")
+	const takeaway =
+		pack.eli5Block !== undefined
+			? pack.eli5Block.bodyMarkdown
+			: pack.analogyBlock.bodyMarkdown
+
+	return [
+		"### 1. Cơ chế Khoa học & Nguyên lý Kỹ thuật",
+		ruleBullet,
+		factBullets,
+		"",
+		"### 2. Phân tích Định lượng & Quy trình Tính toán",
+		stepBullets,
+		`- **Kết quả kiểm chứng**: **${pack.forwardExecution.finalAnswerText}**`,
+		"",
+		"> [!TIP]",
+		`> **Điểm cốt lõi cần nhớ**: ${takeaway}`
+	]
+		.filter((section) => section.length > 0)
+		.join("\n")
+}
 
 export const validateBackwardTree = (
 	tree: BackwardTree

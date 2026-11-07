@@ -19,6 +19,11 @@ export interface ConceptIndexRow {
 	readonly r2Key: string
 	readonly version: number
 	readonly updatedAt: Date
+	readonly phenomenonQuestion?: string | undefined
+	readonly realWorldMarkdown?: string | undefined
+	readonly analogyTitle?: string | undefined
+	readonly analogyMarkdown?: string | undefined
+	readonly articleMarkdown?: string | undefined
 }
 
 export interface ExamIndexRow {
@@ -112,7 +117,12 @@ export const makeDrizzleCurriculumIndexRepository = (
 						title: r.title,
 						r2Key: r.r2Key,
 						version: r.version,
-						updatedAt: r.updatedAt
+						updatedAt: r.updatedAt,
+						phenomenonQuestion: r.phenomenonQuestion,
+						realWorldMarkdown: r.realWorldMarkdown,
+						analogyTitle: r.analogyTitle,
+						analogyMarkdown: r.analogyMarkdown,
+						articleMarkdown: r.articleMarkdown
 					})
 				)
 				.filter((row) => matchesFilter(row, filter))
@@ -138,13 +148,23 @@ export const makeDrizzleCurriculumIndexRepository = (
 				title: r.title,
 				r2Key: r.r2Key,
 				version: r.version,
-				updatedAt: r.updatedAt
+				updatedAt: r.updatedAt,
+				phenomenonQuestion: r.phenomenonQuestion,
+				realWorldMarkdown: r.realWorldMarkdown,
+				analogyTitle: r.analogyTitle,
+				analogyMarkdown: r.analogyMarkdown,
+				articleMarkdown: r.articleMarkdown
 			} satisfies ConceptIndexRow
 		}),
 		upsertConceptIndexRow: Effect.fn(
 			"CurriculumIndexRepository.upsertConceptIndexRow"
 		)(function*(row) {
 			const updatedAt = row.updatedAt ?? new Date()
+			const phenomenonQuestion = row.phenomenonQuestion ?? ""
+			const realWorldMarkdown = row.realWorldMarkdown ?? ""
+			const analogyTitle = row.analogyTitle ?? ""
+			const analogyMarkdown = row.analogyMarkdown ?? ""
+			const articleMarkdown = row.articleMarkdown ?? ""
 			yield* db
 				.insert(conceptsIndex)
 				.values({
@@ -154,6 +174,11 @@ export const makeDrizzleCurriculumIndexRepository = (
 					subject: row.subject,
 					topicSlug: row.topicSlug,
 					title: row.title,
+					phenomenonQuestion,
+					realWorldMarkdown,
+					analogyTitle,
+					analogyMarkdown,
+					articleMarkdown,
 					r2Key: row.r2Key,
 					version: row.version,
 					updatedAt
@@ -166,6 +191,11 @@ export const makeDrizzleCurriculumIndexRepository = (
 						subject: row.subject,
 						topicSlug: row.topicSlug,
 						title: row.title,
+						phenomenonQuestion,
+						realWorldMarkdown,
+						analogyTitle,
+						analogyMarkdown,
+						articleMarkdown,
 						r2Key: row.r2Key,
 						version: row.version,
 						updatedAt
@@ -174,6 +204,11 @@ export const makeDrizzleCurriculumIndexRepository = (
 				.pipe(Effect.orDie)
 			return {
 				...row,
+				phenomenonQuestion,
+				realWorldMarkdown,
+				analogyTitle,
+				analogyMarkdown,
+				articleMarkdown,
 				updatedAt
 			}
 		}),

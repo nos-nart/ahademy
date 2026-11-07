@@ -1,21 +1,42 @@
 import { Schema } from "effect"
-import { Subject, SUBJECT_VI_LABELS } from "../../curriculum"
+import {
+	type EducationStage,
+	Subject,
+	SUBJECT_VI_LABELS
+} from "../../curriculum"
 import { UserId } from "../../ids"
 import { TeacherVerificationStatus } from "../../rpc/admin-rpcs"
 
 export const AccountRole = Schema.Literals(["student", "teacher", "admin"])
 export type AccountRole = typeof AccountRole.Type
 
-export const StudentGradeTrack = Schema.Literals([
+export const ProfileAuthStatus = Schema.Literals(["guest", "authenticated"])
+export type ProfileAuthStatus = typeof ProfileAuthStatus.Type
+
+export const ALL_STUDENT_GRADE_TRACKS = [
+	"grade_4",
+	"grade_5",
+	"grade_6_clc_prep",
+	"grade_8",
+	"grade_9",
+	"grade_10_entrance_prep",
 	"grade_10",
 	"grade_11",
 	"grade_12",
 	"university_prep"
-])
+] as const
+
+export const StudentGradeTrack = Schema.Literals(ALL_STUDENT_GRADE_TRACKS)
 export type StudentGradeTrack = typeof StudentGradeTrack.Type
 
 export const GRADE_TRACK_VI_LABELS: Readonly<Record<StudentGradeTrack, string>> =
 	{
+		grade_4: "Tiểu học • Lớp 4",
+		grade_5: "Tiểu học • Lớp 5",
+		grade_6_clc_prep: "Tiểu học • Ôn thi vào Lớp 6 CLC",
+		grade_8: "THCS • Lớp 8",
+		grade_9: "THCS • Lớp 9",
+		grade_10_entrance_prep: "THCS • Ôn thi vào Lớp 10",
 		grade_10: "Lớp 10",
 		grade_11: "Lớp 11",
 		grade_12: "Lớp 12",
@@ -24,11 +45,82 @@ export const GRADE_TRACK_VI_LABELS: Readonly<Record<StudentGradeTrack, string>> 
 
 export const GRADE_TRACK_EN_LABELS: Readonly<Record<StudentGradeTrack, string>> =
 	{
+		grade_4: "Primary • Grade 4",
+		grade_5: "Primary • Grade 5",
+		grade_6_clc_prep: "Primary • Grade 6 Magnet Prep",
+		grade_8: "Secondary • Grade 8",
+		grade_9: "Secondary • Grade 9",
+		grade_10_entrance_prep: "Secondary • Grade 10 Entrance Prep",
 		grade_10: "Grade 10",
 		grade_11: "Grade 11",
 		grade_12: "Grade 12",
 		university_prep: "University Prep"
 	}
+
+export function resolveEducationStageForGradeTrack(
+	gradeOrTrack: StudentGradeTrack
+): EducationStage {
+	switch (gradeOrTrack) {
+		case "grade_4":
+		case "grade_5":
+		case "grade_6_clc_prep":
+			return "primary"
+		case "grade_8":
+		case "grade_9":
+		case "grade_10_entrance_prep":
+			return "middle"
+		case "grade_10":
+		case "grade_11":
+		case "grade_12":
+		case "university_prep":
+			return "high_school"
+	}
+}
+
+export function formatGradeOrTrackLabel(
+	gradeOrTrack: string,
+	locale: "vi" | "en" = "vi"
+): string {
+	const trimmed = gradeOrTrack.trim()
+	if (trimmed in GRADE_TRACK_VI_LABELS) {
+		const typedKey = trimmed as StudentGradeTrack
+		return locale === "en"
+			? GRADE_TRACK_EN_LABELS[typedKey]
+			: GRADE_TRACK_VI_LABELS[typedKey]
+	}
+	if (trimmed === "grade_10_chuyen_prep") {
+		return locale === "en"
+			? "Grade 10 Specialized Prep"
+			: "Ôn thi vào Lớp 10 Chuyên"
+	}
+	const gradeMatch = /^grade_(\d{1,2})$/.exec(trimmed)
+	if (gradeMatch !== null && gradeMatch[1] !== undefined) {
+		return locale === "en"
+			? `Grade ${gradeMatch[1]}`
+			: `Lớp ${gradeMatch[1]}`
+	}
+	return trimmed
+}
+
+export const AvatarFrameId = Schema.Literals([
+	"blueprint-starter",
+	"copper-circuit",
+	"emerald-prism",
+	"solar-laurel",
+	"celestial-scholar",
+	"verified-educator-seal"
+])
+export type AvatarFrameId = typeof AvatarFrameId.Type
+
+export const AvatarAccessoryId = Schema.Literals([
+	"none",
+	"stem-sprout",
+	"logic-goggles",
+	"newton-prism",
+	"victory-crown",
+	"scholar-mortarboard"
+])
+export type AvatarAccessoryId = typeof AvatarAccessoryId.Type
 
 export const UserAcademicProfile = Schema.Struct({
 	userId: UserId,
@@ -39,12 +131,39 @@ export const UserAcademicProfile = Schema.Struct({
 	schoolName: Schema.String,
 	focusSubjects: Schema.Array(Subject),
 	teacherVerificationStatus: TeacherVerificationStatus,
+	authStatus: Schema.optional(ProfileAuthStatus),
+	onboardingCompleted: Schema.optional(Schema.Boolean),
+	teacherDepartment: Schema.optional(Schema.String),
+	teacherPortfolioUrl: Schema.optional(Schema.String),
 	verificationCredentialNote: Schema.optional(Schema.String),
 	verifiedByAdminId: Schema.optional(UserId),
 	verifiedAtEpochMs: Schema.optional(Schema.Int),
-	rejectionReason: Schema.optional(Schema.String)
+	rejectionReason: Schema.optional(Schema.String),
+	avatarFrameId: Schema.optional(AvatarFrameId),
+	avatarAccessoryId: Schema.optional(AvatarAccessoryId),
+	pinnedBadgeId: Schema.optional(Schema.String)
 })
 export type UserAcademicProfile = typeof UserAcademicProfile.Type
+
+export function isGuestAcademicProfile(
+	profile: UserAcademicProfile | undefined
+): boolean {
+	if (profile === undefined) {
+		return true
+	}
+	if (profile.authStatus === "authenticated") {
+		return false
+	}
+	if (profile.authStatus === "guest") {
+		return true
+	}
+	return (
+		String(profile.userId) === "guest" &&
+		(profile.displayName === "Học sinh (Chế độ Khách)" ||
+			profile.displayName === "Khách (Chưa đăng nhập)" ||
+			profile.schoolName === "THPT Chuyên Hà Nội - Amsterdam")
+	)
+}
 
 export interface AdminGuardActor {
 	readonly role: AccountRole | "guest"
@@ -103,15 +222,18 @@ export function evaluateAdminRouteGuard(
 export function createDefaultUserAcademicProfile(
 	userId: UserId = UserId.makeUnsafe("guest")
 ): UserAcademicProfile {
+	const isGuest = String(userId) === "guest"
 	return {
 		userId,
-		displayName: "Học sinh (Chế độ Khách)",
-		email: `${userId}@student.ahademy.vn`,
+		displayName: isGuest ? "Khách (Chưa đăng nhập)" : "Học sinh Ahademy",
+		email: isGuest ? "" : `${userId}@student.ahademy.vn`,
 		accountRole: "student",
 		gradeOrTrack: "grade_12",
-		schoolName: "THPT Chuyên Hà Nội - Amsterdam",
+		schoolName: "",
 		focusSubjects: ["math", "physics", "chemistry"],
-		teacherVerificationStatus: "none"
+		teacherVerificationStatus: "none",
+		authStatus: isGuest ? "guest" : "authenticated",
+		onboardingCompleted: !isGuest
 	}
 }
 
@@ -120,6 +242,11 @@ export function formatAcademicIdentityBadge(
 	level: number,
 	locale: "vi" | "en" = "vi"
 ): string {
+	if (isGuestAcademicProfile(profile)) {
+		return locale === "en"
+			? "Guest Account (Not signed in)"
+			: "Tài khoản Khách (Chưa đăng nhập)"
+	}
 	const schoolSuffix =
 		profile.schoolName.trim().length > 0 ? ` • ${profile.schoolName.trim()}` : ""
 	const primarySubject = profile.focusSubjects[0]

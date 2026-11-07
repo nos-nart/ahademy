@@ -438,11 +438,18 @@ function parsePdfSolutionKey(decodedText: string): ParsedSolutionKey {
 	const p2Match = /PHẦN\s+II[.\s:]/i.exec(decodedText)
 	const p3Match = /PHẦN\s+III[.\s:]/i.exec(decodedText)
 
+	if (p1Match === null && p2Match === null && p3Match === null) {
+		return { hasAnswerKey: false, part1: [], part2: [], part3: [] }
+	}
+
 	const p1Start = p1Match?.index ?? 0
 	const p2Start = p2Match?.index ?? decodedText.length
 	const p3Start = p3Match?.index ?? decodedText.length
 
-	const part1Raw = decodedText.slice(p1Start, Math.min(p2Start, p3Start))
+	const part1Raw =
+		p1Match !== null
+			? decodedText.slice(p1Start, Math.min(p2Start, p3Start))
+			: ""
 	const part2Raw =
 		p2Match !== null ? decodedText.slice(p2Start, p3Start) : ""
 	const part3Raw = p3Match !== null ? decodedText.slice(p3Start) : ""
@@ -1045,13 +1052,38 @@ export function resizeExamQuestionSections(
 	}
 }
 
+function assertValidPdfArchiveBytes(bytes: Uint8Array): void {
+	const headerPreview = uint8ToLatin1(
+		bytes.subarray(0, Math.min(bytes.length, 1024))
+	)
+	const trailerPreview = uint8ToLatin1(
+		bytes.subarray(Math.max(0, bytes.length - 2048), bytes.length)
+	)
+	if (
+		!/%PDF-\d+\.\d+/.test(headerPreview) ||
+		!trailerPreview.includes("%%EOF")
+	) {
+		throw new Error(
+			"Tệp tải lên không phải định dạng PDF hợp lệ (thiếu tiêu đề %PDF- hoặc dấu kết thúc %%EOF)."
+		)
+	}
+}
+
 export async function parsePdfExamArchive(
 	bytes: Uint8Array,
 	options?: ParsePdfExamOptions
 ): Promise<MockExam> {
+	assertValidPdfArchiveBytes(bytes)
+
 	const embeddedImages = extractPdfEmbeddedImages(bytes)
 	const decodedText = await extractPdfDecodedText(bytes)
 	const solutionKey = parsePdfSolutionKey(decodedText)
+
+	if (options?.sectionCounts === undefined && !solutionKey.hasAnswerKey) {
+		throw new Error(
+			"Tệp PDF không đúng định dạng đề thi THPT (không tìm thấy cấu trúc Phần I/II/III và câu hỏi hợp lệ)."
+		)
+	}
 
 	const isBacNinhMath1002 =
 		solutionKey.part1.length === 12 &&
@@ -1077,21 +1109,16 @@ export async function parsePdfExamArchive(
 			? "ĐỀ KHẢO SÁT CHẤT LƯỢNG LỚP 12 LẦN 1, NĂM HỌC 2026 - 2027 - Mã đề thi 1002"
 			: "Đề thi THPT nhập từ tệp PDF")
 
-	const defaultCounts: PdfSectionQuestionCounts =
-		options?.sectionCounts ??
-		(solutionKey.hasAnswerKey
-			? {
-					part1Count: solutionKey.part1.length,
-					part2Count: solutionKey.part2.length,
-					part3Count: solutionKey.part3.length
-				}
-			: subject === "math"
-				? { part1Count: 12, part2Count: 4, part3Count: 6 }
-				: { part1Count: 18, part2Count: 4, part3Count: 6 })
+	const sectionCounts: PdfSectionQuestionCounts =
+		options?.sectionCounts ?? {
+			part1Count: solutionKey.part1.length,
+			part2Count: solutionKey.part2.length,
+			part3Count: solutionKey.part3.length
+		}
 
 	const questions: ReadonlyArray<ExamQuestion> = isBacNinhMath1002
 		? buildBacNinhMath1002Questions(solutionKey, embeddedImages.length >= 4)
-		: buildQuestionsFromSectionCounts(defaultCounts, solutionKey)
+		: buildQuestionsFromSectionCounts(sectionCounts, solutionKey)
 
 	const hasOfficialAnswerKey =
 		options?.hasOfficialAnswerKey ?? solutionKey.hasAnswerKey

@@ -57,6 +57,11 @@ export const makeSharedCurriculumAndAdminStoreLayers = (
 						subject: pack.subject,
 						topicSlug: pack.topicSlug,
 						title: pack.title,
+						phenomenonQuestion: pack.realWorldHook.phenomenonQuestion,
+						realWorldMarkdown: pack.realWorldHook.explanationMarkdown,
+						analogyTitle: pack.analogyBlock.title,
+						analogyMarkdown: pack.analogyBlock.bodyMarkdown,
+						articleMarkdown: pack.realWorldHook.articleMarkdown ?? "",
 						r2Key: r2KeyForConceptPack(pack.conceptId, pack.version),
 						version: pack.version,
 						updatedAt: new Date("2026-11-05T00:00:00.000Z")

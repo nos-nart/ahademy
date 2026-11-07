@@ -1,7 +1,9 @@
 import {
 	type ConceptMasteryRecord,
+	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
 	type ExamQuestionAnswer,
+	isGuestAcademicProfile,
 	type LeaderboardEntry,
 	type LearningAttemptEvent,
 	type MockExam,
@@ -58,7 +60,21 @@ export function loadStudentProgressFromStorage(): StudentLearningLoopState {
 			return EMPTY_PROGRESS_VIEW_DATA
 		}
 		const decoded = decodeStudentLearningLoopJson(raw)
-		return decoded._tag === "Some" ? decoded.value : EMPTY_PROGRESS_VIEW_DATA
+		if (decoded._tag === "None") {
+			return EMPTY_PROGRESS_VIEW_DATA
+		}
+		const stored = decoded.value
+		if (
+			stored.profile === undefined ||
+			(String(stored.profile.userId) === "guest" &&
+				isGuestAcademicProfile(stored.profile))
+		) {
+			return {
+				...stored,
+				profile: createDefaultUserAcademicProfile(UserId.makeUnsafe("guest"))
+			}
+		}
+		return stored
 	} catch {
 		return EMPTY_PROGRESS_VIEW_DATA
 	}

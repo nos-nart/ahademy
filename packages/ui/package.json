@@ -33,9 +33,11 @@
 	"dependencies": {
 		"@ahademy/domain": "workspace:*",
 		"@base-ui/react": "catalog:",
+		"@comark/react": "catalog:",
 		"@hookform/resolvers": "catalog:",
 		"clsx": "catalog:",
 		"cmdk": "catalog:",
+		"comark": "catalog:",
 		"effect": "catalog:",
 		"embla-carousel-react": "catalog:",
 		"lucide-react": "catalog:",

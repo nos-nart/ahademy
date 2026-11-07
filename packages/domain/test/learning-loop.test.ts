@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test"
 import {
+	ALL_STUDENT_GRADE_TRACKS,
 	BackwardNodeId,
 	buildWeaknessRepairBrief,
 	computeStudentGamificationState,
@@ -11,6 +12,7 @@ import {
 	evaluateAdminRouteGuard,
 	ExamId,
 	formatAcademicIdentityBadge,
+	isGuestAcademicProfile,
 	markMistakeRepaired,
 	type MockExam,
 	MultipleChoiceAnswer,
@@ -19,6 +21,7 @@ import {
 	recordConceptAttemptOutcome,
 	recordMockExamAttemptOutcome,
 	recordWhatIfTwistOutcome,
+	resolveEducationStageForGradeTrack,
 	resolveExerciseCounterfactualTwist,
 	UserId
 } from "../src/index"
@@ -593,12 +596,50 @@ describe("Learning Loop Domain Model", () => {
 			afterCommunity.badges.find((b) => b.badgeId === "approved-analogy-author")
 				?.unlocked
 		).toBe(true)
+		expect(
+			afterCommunity.badges.find((b) => b.badgeId === "approved-analogy-author")
+				?.progressPercent
+		).toBe(100)
+		expect(afterCommunity.avatarFrames).toHaveLength(6)
+		expect(afterCommunity.avatarAccessories).toHaveLength(6)
+		expect(afterCommunity.activeFrameId).toBeDefined()
+		expect(afterCommunity.activeAccessoryId).toBeDefined()
+		expect(afterCommunity.activePinnedBadgeId).toBe("backward-chain-initiate")
 	})
 
-	it("discriminates student vs pending teacher vs admin-verified teacher profiles and badges", () => {
+	it("discriminates guest vs student vs pending teacher vs admin-verified teacher profiles and K-12 grade tracks", () => {
+		const guestProfile = createDefaultUserAcademicProfile(
+			UserId.makeUnsafe("guest")
+		)
+		expect(isGuestAcademicProfile(guestProfile)).toBe(true)
+		expect(guestProfile.authStatus).toBe("guest")
+		expect(guestProfile.onboardingCompleted).toBe(false)
+		expect(guestProfile.schoolName).toBe("")
+		expect(guestProfile.email).toBe("")
+		expect(formatAcademicIdentityBadge(guestProfile, 1, "vi")).toBe(
+			"Tài khoản Khách (Chưa đăng nhập)"
+		)
+		expect(formatAcademicIdentityBadge(guestProfile, 1, "en")).toBe(
+			"Guest Account (Not signed in)"
+		)
+		expect(ALL_STUDENT_GRADE_TRACKS).toHaveLength(10)
+		expect(resolveEducationStageForGradeTrack("grade_4")).toBe("primary")
+		expect(resolveEducationStageForGradeTrack("grade_6_clc_prep")).toBe(
+			"primary"
+		)
+		expect(resolveEducationStageForGradeTrack("grade_8")).toBe("middle")
+		expect(resolveEducationStageForGradeTrack("grade_10_entrance_prep")).toBe(
+			"middle"
+		)
+		expect(resolveEducationStageForGradeTrack("grade_12")).toBe("high_school")
+		expect(resolveEducationStageForGradeTrack("university_prep")).toBe(
+			"high_school"
+		)
+
 		const studentProfile = createDefaultUserAcademicProfile(
 			UserId.makeUnsafe("student-lan")
 		)
+		expect(isGuestAcademicProfile(studentProfile)).toBe(false)
 		expect(studentProfile.accountRole).toBe("student")
 		expect(formatAcademicIdentityBadge(studentProfile, 3, "vi")).toContain(
 			"Lớp 12"

@@ -2,6 +2,7 @@ import { makeMath3DPreset } from "@ahademy/domain"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
 import {
+	ComarkMarkdownRenderer,
 	projectMath3DToSvg,
 	StemMarkdownRenderer,
 	StemRenderCache
@@ -112,5 +113,53 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(html).not.toContain("\u20D7")
 		expect(html).toContain("ℤ")
 		expect(html).toContain("∈")
+	})
+
+	it("renders enriched Markdown articles with headings, bullet lists, digit-leading LaTeX math, TOC, reading time, and rectangular GitHub alerts via ComarkMarkdownRenderer", () => {
+		const markdown = [
+			"### 1. Cơ chế Khoa học & Nguyên lý Kỹ thuật",
+			"- **Quy luật cốt lõi**: $m = n \\times M$ — bảo toàn khối lượng theo số mol.",
+			"- **Thông số đầu vào**: $n = 0.25\\text{ mol}$ và $M = 160\\text{ g/mol}$.",
+			"",
+			"### 2. Phân tích Định lượng",
+			"- Hằng số Avogadro là $6.022 \\times 10^{23}$ hạt mỗi mol.",
+			"",
+			"> [!TIP]",
+			"> **Điểm cốt lõi cần nhớ**: Các nhà hóa học gom đúng $6.022 \\times 10^{23}$ hạt vào 1 mol."
+		].join("\n")
+
+		const html = renderToStaticMarkup(
+			<ComarkMarkdownRenderer
+				markdown={markdown}
+				showReadingTime={true}
+				showToc={true}
+			/>
+		)
+
+		expect(html).toContain('data-slot="comark-markdown"')
+		expect(html).toContain('data-slot="comark-reading-time"')
+		expect(html).toContain("phút đọc")
+		expect(html).toContain('data-slot="comark-toc"')
+		expect(html).toContain('data-slot="comark-toc-link"')
+		expect(html).toContain("<h3")
+		expect(html).toContain("1. Cơ chế Khoa học &amp; Nguyên lý Kỹ thuật")
+		expect(html).toContain("<ul")
+		expect(html).toContain('data-comark-math="inline"')
+		expect(html).toContain('data-math-inline="6.022 \\times 10^{23}"')
+		expect(html).not.toContain("$6.022 \\times 10^{23}$")
+		expect(html).toContain('data-comark-alert="tip"')
+		expect(html).toContain("rounded-none border-l-4")
+		expect(html).not.toContain("rounded-md border-l-4")
+		expect(html).toContain("Điểm cốt lõi cần nhớ")
+
+		const airbagHookHtml = renderToStaticMarkup(
+			<ComarkMarkdownRenderer
+				markdown={
+					"Khi va chạm, $NaN_3$ phân hủy tạo khí $N_2$ làm phồng túi khí trong $0.03\\text{ s}$. Kỹ sư dùng số mol để quy đổi về khối lượng bột hóa chất."
+				}
+			/>
+		)
+		expect(airbagHookHtml).toContain('data-math-inline="0.03\\text{ s}"')
+		expect(airbagHookHtml).not.toContain("bột hóa chất.$")
 	})
 })

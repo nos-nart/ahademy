@@ -93,6 +93,8 @@ const TAB_TO_PATH: Record<
 	| "/community"
 	| "/admin"
 	| "/settings"
+	| "/login"
+	| "/onboarding"
 > = {
 	learn: "/",
 	applications: "/applications",
@@ -100,7 +102,9 @@ const TAB_TO_PATH: Record<
 	progress: "/progress",
 	community: "/community",
 	admin: "/admin",
-	settings: "/settings"
+	settings: "/settings",
+	login: "/login",
+	onboarding: "/onboarding"
 }
 
 export const ADMIN_SECTION_TO_PATH: Record<
@@ -233,6 +237,18 @@ const settingsRoute = createRoute({
 	component: () => <RoutedAhademyShell initialTab="settings" />
 })
 
+const loginRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/login",
+	component: () => <RoutedAhademyShell initialTab="login" />
+})
+
+const onboardingRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/onboarding",
+	component: () => <RoutedAhademyShell initialTab="onboarding" />
+})
+
 export const ahademyRouteTree = rootRoute.addChildren([
 	learnRoute,
 	applicationsRoute,
@@ -246,7 +262,9 @@ export const ahademyRouteTree = rootRoute.addChildren([
 		adminStorageRoute,
 		adminModerationRoute
 	]),
-	settingsRoute
+	settingsRoute,
+	loginRoute,
+	onboardingRoute
 ])
 
 function resolveRouterContext(

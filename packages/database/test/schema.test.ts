@@ -55,12 +55,18 @@ describe("@ahademy/database schema and R2 key builders", () => {
 			subject: "chemistry",
 			topicSlug: "luong-chat",
 			title: "Tinh khoi luong chat",
+			phenomenonQuestion: "Vì sao túi khí NaN3 cần đúng số gam?",
+			realWorldMarkdown: "Phân hủy tạo N2 trong 0.03s.",
+			analogyTitle: "Thùng nước ngọt 24 lon",
+			analogyMarkdown: "1 mol luôn chứa 6.022e23 hạt.",
+			articleMarkdown: "### 1. Cơ chế Khoa học\n- Bảo toàn nguyên tố.",
 			r2Key: "concepts/chem-10-mol-mass/v1.json",
 			version: 1,
 			updatedAt: new Date("2026-10-26T00:00:00.000Z")
 		})
 		expect(decoded.conceptId).toBe("chem-10-mol-mass")
 		expect(decoded.version).toBe(1)
+		expect(decoded.articleMarkdown).toContain("### 1. Cơ chế Khoa học")
 	})
 
 	it("builds deterministic R2 object keys for concepts, exams, and assets", () => {

@@ -1420,6 +1420,12 @@ export async function parseDocxMockExam(
 		questions.push(srQuestion);
 	}
 
+	if (questions.length === 0) {
+		throw new Error(
+			"Tệp .docx không đúng định dạng đề thi THPT (không tìm thấy cấu trúc Phần I/II/III và câu hỏi hợp lệ).",
+		);
+	}
+
 	const joinedHeader = headerLines.join(" | ");
 	const questionSampleText = questions
 		.slice(0, 6)

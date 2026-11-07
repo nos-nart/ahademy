@@ -1,8 +1,10 @@
 import {
+	ALL_STUDENT_GRADE_TRACKS,
 	computeStudentGamificationState,
 	formatAcademicIdentityBadge,
 	GRADE_TRACK_EN_LABELS,
 	GRADE_TRACK_VI_LABELS,
+	isGuestAcademicProfile,
 	type StudentGradeTrack,
 	type Subject,
 	SUBJECT_VI_LABELS,
@@ -19,10 +21,12 @@ import {
 	CardDescription,
 	CardHeader,
 	CardTitle,
-	Input
+	Input,
+	Select
 } from "@ahademy/ui"
 import { useState } from "react"
 import { type AhademyLocale, useI18n } from "../../i18n"
+import { DressedAvatar } from "../progress/AvatarDressingAndBadges"
 import { EMPTY_PROGRESS_VIEW_DATA } from "../progress/atoms"
 
 export type AhademyTheme = "light" | "dark" | "system"
@@ -42,7 +46,10 @@ export function UserSettingsScreen({
 	onSubmitTeacherVerification,
 	onSelectLocale,
 	onSelectTheme,
-	onOpenByokDrawer
+	onOpenByokDrawer,
+	onOpenLogin,
+	onOpenOnboarding,
+	onSignOut
 }: {
 	readonly locale: AhademyLocale
 	readonly theme: AhademyTheme
@@ -64,8 +71,12 @@ export function UserSettingsScreen({
 	readonly onSelectLocale: (locale: AhademyLocale) => void
 	readonly onSelectTheme: (theme: AhademyTheme) => void
 	readonly onOpenByokDrawer: () => void
+	readonly onOpenLogin?: (() => void) | undefined
+	readonly onOpenOnboarding?: (() => void) | undefined
+	readonly onSignOut?: (() => void) | undefined
 }) {
 	const { t } = useI18n()
+	const isGuest = isGuestAcademicProfile(profile)
 	const [draftName, setDraftName] = useState(profile.displayName)
 	const [draftGrade, setDraftGrade] = useState<StudentGradeTrack>(
 		profile.gradeOrTrack
@@ -139,299 +150,415 @@ export function UserSettingsScreen({
 				</div>
 			) : null}
 
-			<Card size="sm" className="border-2 border-border">
-				<CardHeader className="flex flex-row items-center gap-4">
-					<Avatar className="size-12">
-						<Avatar.Fallback className="text-sm font-bold">
-							{profile.displayName.slice(0, 2).toUpperCase() || "KH"}
-						</Avatar.Fallback>
-					</Avatar>
-					<div className="space-y-1">
-						<div className="flex flex-wrap items-center gap-2">
-							<CardTitle>{profile.displayName}</CardTitle>
-							<Badge
-								variant={
-									profile.accountRole === "teacher" &&
-									profile.teacherVerificationStatus === "verified"
-										? "default"
-										: "secondary"
-								}
-								data-slot="settings-identity-badge"
-							>
-								{identityBadge}
-							</Badge>
-							<Badge variant="outline">
-								{gamification.totalXp} XP • {gamification.unlockedBadgeCount}/
-								{gamification.badges.length}{" "}
-								{locale === "en" ? "Badges" : "Huy hiệu"}
-							</Badge>
-						</div>
-						<CardDescription>
-							{locale === "en"
-								? "Your exam progress and Gemini API key are saved locally on this browser."
-								: "Tiến độ làm đề thi và khóa Gemini API đang được lưu trữ an toàn ngay trên trình duyệt của bạn."}
-						</CardDescription>
-					</div>
-				</CardHeader>
-			</Card>
-
-			<Card
-				size="sm"
-				data-slot="academic-profile-settings-card"
-				className="border-2 border-border"
-			>
-				<CardHeader>
-					<CardTitle>
-						{locale === "en"
-							? "Student & Educator Academic Profile"
-							: "Hồ sơ Học tập (Khối lớp, Trường THPT & Tổ hợp môn)"}
-					</CardTitle>
-					<CardDescription>
-						{locale === "en"
-							? "Customize your grade track, school name, and target STEM subjects shown on your Progress & Community badges."
-							: "Cập nhật họ tên, khối lớp (Lớp 10/11/12/Ôn thi ĐH), trường THPT và môn trọng tâm để cá nhân hóa lộ trình học và huy hiệu Cộng đồng."}
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="space-y-4">
-					<div className="grid gap-3 sm:grid-cols-3">
-						<div className="space-y-1">
-							<label
-								htmlFor="settings-profile-name"
-								className="text-xs font-semibold text-foreground"
-							>
-								{locale === "en" ? "Display Name" : "Họ và tên hiển thị"}
-							</label>
-							<Input
-								id="settings-profile-name"
-								data-slot="profile-display-name-input"
-								value={draftName}
-								onChange={(e) => setDraftName(e.currentTarget.value)}
-								placeholder="Ví dụ: Nguyễn Minh Anh"
-							/>
-						</div>
-
-						<div className="space-y-1">
-							<label
-								htmlFor="settings-profile-grade"
-								className="text-xs font-semibold text-foreground"
-							>
-								{locale === "en" ? "Grade / Track" : "Khối lớp / Lộ trình"}
-							</label>
-							<select
-								id="settings-profile-grade"
-								data-slot="profile-grade-select"
-								value={draftGrade}
-								onChange={(e) =>
-									setDraftGrade(e.target.value as StudentGradeTrack)
-								}
-								className="h-9 w-full rounded border-2 border-border bg-background px-2.5 text-xs font-semibold text-foreground"
-							>
-								{(
-									[
-										"grade_10",
-										"grade_11",
-										"grade_12",
-										"university_prep"
-									] as const
-								).map((grade) => (
-									<option key={grade} value={grade}>
+			{isGuest ? (
+				<Card
+					size="sm"
+					data-slot="guest-account-card"
+					className="border-2 border-border"
+				>
+					<CardHeader className="flex flex-wrap items-center justify-between gap-4">
+						<div className="flex items-center gap-4">
+							<Avatar className="size-12">
+								<Avatar.Fallback className="text-sm font-bold">
+									KH
+								</Avatar.Fallback>
+							</Avatar>
+							<div className="space-y-1">
+								<div className="flex flex-wrap items-center gap-2">
+									<CardTitle>
 										{locale === "en"
-											? GRADE_TRACK_EN_LABELS[grade]
-											: GRADE_TRACK_VI_LABELS[grade]}
-									</option>
-								))}
-							</select>
+											? "Guest Account (Not signed in)"
+											: "Tài khoản Khách (Chưa đăng nhập)"}
+									</CardTitle>
+									<Badge variant="outline" data-slot="settings-guest-badge">
+										{locale === "en" ? "No profile data" : "Chưa có hồ sơ cá nhân"}
+									</Badge>
+								</div>
+								<CardDescription>
+									{locale === "en"
+										? "Sign in or create an account to take timed THPT University Entrance Mock Exams, save your school/grade profile, sync XP across devices, and verify Teacher credentials."
+										: "Bạn đang duyệt ở chế độ Khách (chưa có thông tin trường lớp hay tài khoản). Đăng nhập để tham gia Thi thử Tốt nghiệp THPT, lưu hồ sơ trường/lớp, đồng bộ XP và xác thực Giáo viên."}
+								</CardDescription>
+							</div>
 						</div>
 
-						<div className="space-y-1">
-							<label
-								htmlFor="settings-profile-school"
-								className="text-xs font-semibold text-foreground"
+						{onOpenLogin !== undefined ? (
+							<Button
+								type="button"
+								size="sm"
+								variant="default"
+								data-slot="settings-login-cta-button"
+								onClick={onOpenLogin}
 							>
-								{locale === "en" ? "High School" : "Trường THPT"}
-							</label>
-							<Input
-								id="settings-profile-school"
-								data-slot="profile-school-input"
-								value={draftSchool}
-								onChange={(e) => setDraftSchool(e.currentTarget.value)}
-								placeholder="Ví dụ: THPT Chuyên Hà Nội - Amsterdam"
-							/>
-						</div>
-					</div>
+								{locale === "en"
+									? "Sign In / Create Account"
+									: "Đăng nhập / Tạo tài khoản"}
+							</Button>
+						) : null}
+					</CardHeader>
+				</Card>
+			) : (
+				<>
+					<Card
+						size="sm"
+						data-slot="authenticated-account-card"
+						className="border-2 border-border"
+					>
+						<CardHeader className="flex flex-wrap items-center justify-between gap-4">
+							<div className="flex items-center gap-4">
+								<DressedAvatar
+									displayName={profile.displayName}
+									frameId={gamification.activeFrameId}
+									accessoryId={gamification.activeAccessoryId}
+									pinnedBadgeId={gamification.activePinnedBadgeId}
+									size="md"
+								/>
+								<div className="space-y-1">
+									<div className="flex flex-wrap items-center gap-2">
+										<CardTitle>{profile.displayName}</CardTitle>
+										<Badge
+											variant={
+												profile.accountRole === "teacher" &&
+												profile.teacherVerificationStatus === "verified"
+													? "default"
+													: "secondary"
+											}
+											data-slot="settings-identity-badge"
+										>
+											{identityBadge}
+										</Badge>
+										<Badge variant="outline">
+											{gamification.totalXp} XP •{" "}
+											{gamification.unlockedBadgeCount}/
+											{gamification.badges.length}{" "}
+											{locale === "en" ? "Badges" : "Huy hiệu"}
+										</Badge>
+									</div>
+									<CardDescription>
+										{profile.email.length > 0
+											? `${profile.email} • `
+											: ""}
+										{locale === "en"
+											? "Your academic profile, exam attempts, and XP are linked to your account."
+											: "Hồ sơ học tập, lịch sử thi thử và điểm kinh nghiệm (XP) đã liên kết với tài khoản của bạn."}
+									</CardDescription>
+								</div>
+							</div>
 
-					<div className="flex flex-wrap items-center justify-between gap-3">
-						<div className="flex flex-wrap items-center gap-2">
-							<span className="text-xs font-semibold text-foreground">
-								{locale === "en" ? "Focus STEM Subjects:" : "Môn học trọng tâm:"}
-							</span>
-							{PROFILE_FOCUS_SUBJECTS.map((subj) => {
-								const isSelected = draftSubjects.includes(subj)
-								return (
+							<div className="flex flex-wrap items-center gap-2">
+								{onOpenOnboarding !== undefined ? (
 									<Button
-										key={subj}
 										type="button"
 										size="xs"
-										data-slot="profile-subject-toggle"
-										variant={isSelected ? "default" : "secondary"}
-										onClick={() => toggleDraftSubject(subj)}
+										variant="secondary"
+										data-slot="settings-reopen-onboarding-button"
+										onClick={onOpenOnboarding}
 									>
-										{locale === "en" ? subj : SUBJECT_VI_LABELS[subj]}
+										{locale === "en"
+											? "Run Onboarding Wizard"
+											: "Thiết lập lại Vai trò / Cấp học"}
 									</Button>
-								)
-							})}
-						</div>
+								) : null}
+								{onSignOut !== undefined ? (
+									<Button
+										type="button"
+										size="xs"
+										variant="secondary"
+										data-slot="settings-signout-button"
+										onClick={onSignOut}
+									>
+										{locale === "en" ? "Sign Out" : "Đăng xuất"}
+									</Button>
+								) : null}
+							</div>
+						</CardHeader>
+					</Card>
 
-						<Button
-							type="button"
-							size="sm"
-							variant="default"
-							data-slot="save-academic-profile-button"
-							onClick={() => {
-								const cleanName = draftName.trim() || profile.displayName
-								const cleanSchool = draftSchool.trim() || profile.schoolName
-								onSaveAcademicProfile({
-									displayName: cleanName,
-									gradeOrTrack: draftGrade,
-									schoolName: cleanSchool,
-									focusSubjects: draftSubjects
-								})
-								setProfileStatusMessage(
-									locale === "en"
-										? `Saved academic profile for "${cleanName}" (${GRADE_TRACK_EN_LABELS[draftGrade]} • ${cleanSchool}).`
-										: `Đã lưu hồ sơ học tập cho "${cleanName}" (${GRADE_TRACK_VI_LABELS[draftGrade]} • ${cleanSchool}).`
-								)
-							}}
-						>
-							{locale === "en"
-								? "Save Academic Profile"
-								: "Lưu Hồ sơ Học tập"}
-						</Button>
-					</div>
-				</CardContent>
-			</Card>
+					<Card
+						size="sm"
+						data-slot="academic-profile-settings-card"
+						className="border-2 border-border"
+					>
+						<CardHeader>
+							<CardTitle>
+								{locale === "en"
+									? "Student & Educator Academic Profile"
+									: "Hồ sơ Học tập (Khối lớp, Trường học & Tổ hợp môn)"}
+							</CardTitle>
+							<CardDescription>
+								{locale === "en"
+									? "Customize your K-12 grade track, school name, and target STEM subjects shown on your Progress & Community badges."
+									: "Cập nhật họ tên, khối lớp (Tiểu học, THCS, THPT & Ôn thi ĐH), trường học và môn trọng tâm để cá nhân hóa lộ trình học và huy hiệu Cộng đồng."}
+							</CardDescription>
+						</CardHeader>
+						<CardContent className="space-y-4">
+							<div className="grid gap-3 sm:grid-cols-3">
+								<div className="space-y-1">
+									<label
+										htmlFor="settings-profile-name"
+										className="text-xs font-semibold text-foreground"
+									>
+										{locale === "en" ? "Display Name" : "Họ và tên hiển thị"}
+									</label>
+									<Input
+										id="settings-profile-name"
+										data-slot="profile-display-name-input"
+										value={draftName}
+										onChange={(e) => setDraftName(e.currentTarget.value)}
+										placeholder="Ví dụ: Nguyễn Minh Anh"
+									/>
+								</div>
 
-			<Card
-				size="sm"
-				data-slot="teacher-verification-settings-card"
-				className="border-2 border-border"
-			>
-				<CardHeader>
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<CardTitle>
-							{locale === "en"
-								? "Teacher Account Verification (Admin Approval Required)"
-								: "Đăng ký Xác thực Tài khoản Giáo viên (Cần Admin duyệt)"}
-						</CardTitle>
-						<Badge
-							variant={
-								profile.teacherVerificationStatus === "verified"
-									? "default"
-									: "outline"
-							}
-							data-slot="teacher-verification-status-badge"
-						>
-							{profile.teacherVerificationStatus === "verified"
-								? locale === "en"
-									? "✓ Official Verified Teacher"
-									: "✓ Giáo viên Xác thực Chính thức"
-								: profile.teacherVerificationStatus === "pending"
-									? locale === "en"
-										? "Pending Admin Verification"
-										: "Đang chờ Quản trị viên duyệt"
-									: profile.teacherVerificationStatus === "rejected"
+								<div className="space-y-1">
+									<label
+										htmlFor="settings-profile-grade"
+										className="text-xs font-semibold text-foreground"
+									>
+										{locale === "en" ? "Grade / Track" : "Khối lớp / Lộ trình"}
+									</label>
+									<Select.Root
+										value={draftGrade}
+										onValueChange={(nextGrade) => {
+											if (nextGrade !== null) {
+												setDraftGrade(nextGrade)
+											}
+										}}
+									>
+										<Select.Trigger
+											id="settings-profile-grade"
+											data-slot="profile-grade-select"
+											aria-label={
+												locale === "en"
+													? "Grade / Track"
+													: "Khối lớp / Lộ trình"
+											}
+											className="w-full"
+										>
+											<Select.Value>
+												{locale === "en"
+													? GRADE_TRACK_EN_LABELS[draftGrade]
+													: GRADE_TRACK_VI_LABELS[draftGrade]}
+											</Select.Value>
+											<Select.Icon />
+										</Select.Trigger>
+										<Select.Portal>
+											<Select.Positioner>
+												<Select.Popup>
+													<Select.List>
+														{ALL_STUDENT_GRADE_TRACKS.map((grade) => (
+															<Select.Item key={grade} value={grade}>
+																<Select.ItemText>
+																	{locale === "en"
+																		? GRADE_TRACK_EN_LABELS[grade]
+																		: GRADE_TRACK_VI_LABELS[grade]}
+																</Select.ItemText>
+																<Select.ItemIndicator>✓</Select.ItemIndicator>
+															</Select.Item>
+														))}
+													</Select.List>
+												</Select.Popup>
+											</Select.Positioner>
+										</Select.Portal>
+									</Select.Root>
+								</div>
+
+								<div className="space-y-1">
+									<label
+										htmlFor="settings-profile-school"
+										className="text-xs font-semibold text-foreground"
+									>
+										{locale === "en" ? "School" : "Trường học"}
+									</label>
+									<Input
+										id="settings-profile-school"
+										data-slot="profile-school-input"
+										value={draftSchool}
+										onChange={(e) => setDraftSchool(e.currentTarget.value)}
+										placeholder="Ví dụ: THPT Chuyên Bắc Ninh"
+									/>
+								</div>
+							</div>
+
+							<div className="flex flex-wrap items-center justify-between gap-3">
+								<div className="flex flex-wrap items-center gap-2">
+									<span className="text-xs font-semibold text-foreground">
+										{locale === "en"
+											? "Focus STEM Subjects:"
+											: "Môn học trọng tâm:"}
+									</span>
+									{PROFILE_FOCUS_SUBJECTS.map((subj) => {
+										const isSelected = draftSubjects.includes(subj)
+										return (
+											<Button
+												key={subj}
+												type="button"
+												size="xs"
+												data-slot="profile-subject-toggle"
+												variant={isSelected ? "default" : "secondary"}
+												onClick={() => toggleDraftSubject(subj)}
+											>
+												{locale === "en" ? subj : SUBJECT_VI_LABELS[subj]}
+											</Button>
+										)
+									})}
+								</div>
+
+								<Button
+									type="button"
+									size="sm"
+									variant="default"
+									data-slot="save-academic-profile-button"
+									onClick={() => {
+										const cleanName = draftName.trim() || profile.displayName
+										const cleanSchool = draftSchool.trim() || profile.schoolName
+										onSaveAcademicProfile({
+											displayName: cleanName,
+											gradeOrTrack: draftGrade,
+											schoolName: cleanSchool,
+											focusSubjects: draftSubjects
+										})
+										setProfileStatusMessage(
+											locale === "en"
+												? `Saved academic profile for "${cleanName}" (${GRADE_TRACK_EN_LABELS[draftGrade]} • ${cleanSchool}).`
+												: `Đã lưu hồ sơ học tập cho "${cleanName}" (${GRADE_TRACK_VI_LABELS[draftGrade]} • ${cleanSchool}).`
+										)
+									}}
+								>
+									{locale === "en"
+										? "Save Academic Profile"
+										: "Lưu Hồ sơ Học tập"}
+								</Button>
+							</div>
+						</CardContent>
+					</Card>
+
+					<Card
+						size="sm"
+						data-slot="teacher-verification-settings-card"
+						className="border-2 border-border"
+					>
+						<CardHeader>
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<CardTitle>
+									{locale === "en"
+										? "Teacher Account Verification (Zero-ID-Card Policy)"
+										: "Đăng ký Xác thực Tài khoản Giáo viên (Không yêu cầu CCCD)"}
+								</CardTitle>
+								<Badge
+									variant={
+										profile.teacherVerificationStatus === "verified"
+											? "default"
+											: "outline"
+									}
+									data-slot="teacher-verification-status-badge"
+								>
+									{profile.teacherVerificationStatus === "verified"
 										? locale === "en"
-											? "Verification Rejected"
-											: "Yêu cầu bị từ chối"
-										: locale === "en"
-											? "Student Account"
-											: "Tài khoản Học sinh"}
-						</Badge>
-					</div>
-					<CardDescription>
-						{locale === "en"
-							? "To protect students from unverified answer keys, Educator badges (✓) require Admin review of your school affiliation and work credentials."
-							: "Để đảm bảo độ tin cậy của lời giải và đáp án đối với học sinh, huy hiệu Giáo viên Xác thực ✓ bắt buộc phải qua bước Quản trị viên kiểm duyệt thông tin trường THPT và email công vụ."}
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="space-y-3">
-					<div className="grid gap-3 sm:grid-cols-2">
-						<div className="space-y-1">
-							<label
-								htmlFor="settings-teacher-email"
-								className="text-xs font-semibold text-foreground"
-							>
+											? "✓ Official Verified Teacher"
+											: "✓ Giáo viên Xác thực Chính thức"
+										: profile.teacherVerificationStatus === "pending"
+											? locale === "en"
+												? "Pending Admin Verification"
+												: "Đang chờ Quản trị viên duyệt"
+											: profile.teacherVerificationStatus === "rejected"
+												? locale === "en"
+													? "Verification Rejected"
+													: "Yêu cầu bị từ chối"
+												: locale === "en"
+													? "Student Account"
+													: "Tài khoản Học sinh"}
+								</Badge>
+							</div>
+							<CardDescription>
 								{locale === "en"
-									? "School / Work Email (.edu.vn)"
-									: "Email công vụ / trường học (.edu.vn)"}
-							</label>
-							<Input
-								id="settings-teacher-email"
-								data-slot="teacher-email-input"
-								value={draftTeacherEmail}
-								onChange={(e) => setDraftTeacherEmail(e.currentTarget.value)}
-								placeholder="Ví dụ: giao.vien@thpt-chuyen.edu.vn"
-							/>
-						</div>
+									? "Verify via institutional (.edu.vn) email or public school faculty directory / teaching portfolio link. Ahademy never asks for government ID cards."
+									: "Xác thực qua email trường học (.edu.vn) hoặc liên kết danh sách giáo viên trường / trang học liệu công khai. Ahademy tuyệt đối không yêu cầu chụp CCCD/CMND."}
+							</CardDescription>
+						</CardHeader>
+						<CardContent className="space-y-3">
+							<div className="grid gap-3 sm:grid-cols-2">
+								<div className="space-y-1">
+									<label
+										htmlFor="settings-teacher-email"
+										className="text-xs font-semibold text-foreground"
+									>
+										{locale === "en"
+											? "School Email (.edu.vn) or Contact Email"
+											: "Email công vụ (.edu.vn) hoặc Email liên hệ"}
+									</label>
+									<Input
+										id="settings-teacher-email"
+										data-slot="teacher-email-input"
+										value={draftTeacherEmail}
+										onChange={(e) =>
+											setDraftTeacherEmail(e.currentTarget.value)
+										}
+										placeholder="Ví dụ: giao.vien@thpt-chuyen.edu.vn"
+									/>
+								</div>
 
-						<div className="space-y-1">
-							<label
-								htmlFor="settings-teacher-credential"
-								className="text-xs font-semibold text-foreground"
-							>
-								{locale === "en"
-									? "Teaching Credential / Staff Note"
-									: "Minh chứng công tác / Tổ bộ môn"}
-							</label>
-							<Input
-								id="settings-teacher-credential"
-								data-slot="teacher-credential-input"
-								value={draftCredentialNote}
-								onChange={(e) => setDraftCredentialNote(e.currentTarget.value)}
-								placeholder="Ví dụ: Giáo viên Tổ Vật lí • Mã GV: VL-208"
-							/>
-						</div>
-					</div>
+								<div className="space-y-1">
+									<label
+										htmlFor="settings-teacher-credential"
+										className="text-xs font-semibold text-foreground"
+									>
+										{locale === "en"
+											? "Subject Dept & Public Faculty / Portfolio Link"
+											: "Tổ bộ môn & Liên kết Danh sách GV / Học liệu công khai"}
+									</label>
+									<Input
+										id="settings-teacher-credential"
+										data-slot="teacher-credential-input"
+										value={draftCredentialNote}
+										onChange={(e) =>
+											setDraftCredentialNote(e.currentTarget.value)
+										}
+										placeholder="Ví dụ: Tổ Vật lí • https://thptchuyenbacninh.edu.vn/to-vat-li"
+									/>
+								</div>
+							</div>
 
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<span className="text-xs text-muted-foreground">
-							{locale === "en"
-								? "Once approved in /admin, your replies gain the Verified Teacher ✓ badge and can endorse student solutions (+50 XP)."
-								: "Sau khi được Admin duyệt tại /admin, tài khoản sẽ nhận tích xanh Giáo viên Xác thực ✓ và quyền vinh danh lời giải (+50 XP)."}
-						</span>
-						<Button
-							type="button"
-							size="sm"
-							variant="secondary"
-							data-slot="submit-teacher-verification-button"
-							onClick={() => {
-								const cleanName = draftName.trim() || profile.displayName
-								const cleanEmail = draftTeacherEmail.trim() || profile.email
-								const cleanSchool = draftSchool.trim() || profile.schoolName
-								const cleanCredential =
-									draftCredentialNote.trim() ||
-									"Giáo viên bộ môn đăng ký xác thực"
-								onSubmitTeacherVerification({
-									displayName: cleanName,
-									email: cleanEmail,
-									schoolName: cleanSchool,
-									focusSubjects: draftSubjects,
-									credentialNote: cleanCredential
-								})
-								setProfileStatusMessage(
-									locale === "en"
-										? `Submitted teacher verification request for "${cleanName}" — awaiting Admin approval in /admin.`
-										: `Đã gửi hồ sơ xác thực Giáo viên của "${cleanName}" — đang chờ Quản trị viên duyệt tại trang Quản trị (/admin).`
-								)
-							}}
-						>
-							{locale === "en"
-								? "Submit for Admin Verification"
-								: "Gửi hồ sơ Xác thực Giáo viên"}
-						</Button>
-					</div>
-				</CardContent>
-			</Card>
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<span className="text-xs text-muted-foreground">
+									{locale === "en"
+										? "Once approved in /admin, your replies gain the Verified Teacher ✓ badge and can endorse student solutions (+50 XP)."
+										: "Sau khi được Admin duyệt tại /admin, tài khoản sẽ nhận tích xanh Giáo viên Xác thực ✓ và quyền vinh danh lời giải (+50 XP)."}
+								</span>
+								<Button
+									type="button"
+									size="sm"
+									variant="secondary"
+									data-slot="submit-teacher-verification-button"
+									onClick={() => {
+										const cleanName = draftName.trim() || profile.displayName
+										const cleanEmail = draftTeacherEmail.trim() || profile.email
+										const cleanSchool = draftSchool.trim() || profile.schoolName
+										const cleanCredential =
+											draftCredentialNote.trim() ||
+											"Giáo viên bộ môn đăng ký xác thực"
+										onSubmitTeacherVerification({
+											displayName: cleanName,
+											email: cleanEmail,
+											schoolName: cleanSchool,
+											focusSubjects: draftSubjects,
+											credentialNote: cleanCredential
+										})
+										setProfileStatusMessage(
+											locale === "en"
+												? `Submitted teacher verification request for "${cleanName}" — awaiting Admin approval in /admin.`
+												: `Đã gửi hồ sơ xác thực Giáo viên của "${cleanName}" — đang chờ Quản trị viên duyệt tại trang Quản trị (/admin).`
+										)
+									}}
+								>
+									{locale === "en"
+										? "Submit for Admin Verification"
+										: "Gửi hồ sơ Xác thực Giáo viên"}
+								</Button>
+							</div>
+						</CardContent>
+					</Card>
+				</>
+			)}
 
 			<Card size="sm" className="border-2 border-border">
 				<CardHeader>

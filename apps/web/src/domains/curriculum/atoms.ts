@@ -20,6 +20,29 @@ const encodeConceptPackListJson = Schema.encodeSync(
 const decodeConceptPackArray = Schema.decodeUnknownOption(
 	Schema.Array(ConceptPack)
 )
+const decodeSingleConceptPack = Schema.decodeUnknownOption(ConceptPack)
+
+export async function fetchConceptPackByIdFromRpc(
+	conceptId: string,
+	fallbackPack?: ConceptPack | undefined,
+	options?: AhademyRpcCallOptions | undefined
+): Promise<ConceptPack | undefined> {
+	const remoteRaw = await callAhademyRpc<unknown>(
+		"GetConceptPack",
+		{ conceptId },
+		options
+	)
+	if (remoteRaw !== null) {
+		const decoded = decodeSingleConceptPack(remoteRaw)
+		if (decoded._tag === "Some") {
+			return decoded.value
+		}
+	}
+	const storedCustom = loadStoredCustomConceptPacks().find(
+		(item) => item.conceptId === conceptId
+	)
+	return storedCustom ?? fallbackPack
+}
 
 export function loadStoredCustomConceptPacks(): ReadonlyArray<ConceptPack> {
 	if (

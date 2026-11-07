@@ -1,4 +1,7 @@
 import {
+	type AchievementBadgeId,
+	type AvatarAccessoryId,
+	type AvatarFrameId,
 	buildWeaknessRepairBrief,
 	type ConceptId,
 	type ConceptMasteryRecord,
@@ -32,6 +35,11 @@ import {
 	TableHeader,
 	TableRow
 } from "@ahademy/ui"
+import { useState } from "react"
+import {
+	AchievementBadgeEmblem,
+	DressedAvatar
+} from "./domains/progress/AvatarDressingAndBadges"
 import { useI18n } from "./i18n"
 
 const MISTAKE_SOURCE_LABELS_VI: Readonly<Record<StudentMistakeSource, string>> =
@@ -61,7 +69,8 @@ export function StudentProgressDashboard({
 	xpCounters,
 	isLoading = false,
 	onOpenConceptRepair,
-	onMarkMistakeRepaired
+	onMarkMistakeRepaired,
+	onUpdateAvatarDressing
 }: {
 	readonly summary: StudentProgressSummary
 	readonly mastery: ReadonlyArray<ConceptMasteryRecord>
@@ -74,10 +83,70 @@ export function StudentProgressDashboard({
 		| ((conceptId: ConceptId) => void)
 		| undefined
 	readonly onMarkMistakeRepaired?: ((mistakeId: string) => void) | undefined
+	readonly onUpdateAvatarDressing?:
+		| ((patch: {
+				readonly avatarFrameId?: AvatarFrameId | undefined
+				readonly avatarAccessoryId?: AvatarAccessoryId | undefined
+				readonly pinnedBadgeId?: AchievementBadgeId | null | undefined
+		  }) => void)
+		| undefined
 }) {
 	const { locale, t } = useI18n()
-	const resolvedProfile =
+	const baseProfile =
 		profile ?? createDefaultUserAcademicProfile(summary.userId)
+	const [isDressingStudioOpen, setIsDressingStudioOpen] = useState(true)
+	const [localDressingOverride, setLocalDressingOverride] = useState<{
+		readonly avatarFrameId?: AvatarFrameId | undefined
+		readonly avatarAccessoryId?: AvatarAccessoryId | undefined
+		readonly pinnedBadgeId?: AchievementBadgeId | undefined
+		readonly hasFrameOverride?: boolean | undefined
+		readonly hasAccessoryOverride?: boolean | undefined
+		readonly hasPinnedOverride?: boolean | undefined
+	}>({})
+
+	const resolvedProfile: UserAcademicProfile = {
+		...baseProfile,
+		...(localDressingOverride.hasFrameOverride
+			? { avatarFrameId: localDressingOverride.avatarFrameId }
+			: {}),
+		...(localDressingOverride.hasAccessoryOverride
+			? { avatarAccessoryId: localDressingOverride.avatarAccessoryId }
+			: {}),
+		...(localDressingOverride.hasPinnedOverride
+			? { pinnedBadgeId: localDressingOverride.pinnedBadgeId }
+			: {})
+	}
+
+	const applyAvatarDressingPatch = (patch: {
+		readonly avatarFrameId?: AvatarFrameId | undefined
+		readonly avatarAccessoryId?: AvatarAccessoryId | undefined
+		readonly pinnedBadgeId?: AchievementBadgeId | null | undefined
+	}) => {
+		setLocalDressingOverride((prev) => ({
+			...prev,
+			...(patch.avatarFrameId !== undefined
+				? {
+						hasFrameOverride: true,
+						avatarFrameId: patch.avatarFrameId
+					}
+				: {}),
+			...(patch.avatarAccessoryId !== undefined
+				? {
+						hasAccessoryOverride: true,
+						avatarAccessoryId: patch.avatarAccessoryId
+					}
+				: {}),
+			...(patch.pinnedBadgeId !== undefined
+				? {
+						hasPinnedOverride: true,
+						pinnedBadgeId:
+							patch.pinnedBadgeId === null ? undefined : patch.pinnedBadgeId
+					}
+				: {})
+		}))
+		onUpdateAvatarDressing?.(patch)
+	}
+
 	const loopState: StudentLearningLoopState = {
 		summary,
 		mastery,
@@ -116,32 +185,51 @@ export function StudentProgressDashboard({
 		<section aria-label={t.progress.sectionAria} className="space-y-6">
 			<Card size="sm" data-slot="student-gamification-card">
 				<CardHeader className="space-y-2">
-					<div className="flex flex-wrap items-center justify-between gap-3">
-						<div className="space-y-1">
-							<div className="flex flex-wrap items-center gap-2">
-								<CardTitle data-slot="student-profile-display-name">
-									{resolvedProfile.displayName}
-								</CardTitle>
-								<Badge
-									variant={
-										resolvedProfile.accountRole === "teacher" &&
-										resolvedProfile.teacherVerificationStatus === "verified"
-											? "default"
-											: "secondary"
-									}
-									data-slot="student-academic-identity-badge"
-								>
-									{identityBadgeText}
-								</Badge>
+					<div className="flex flex-wrap items-center justify-between gap-4">
+						<div className="flex items-center gap-4">
+							<DressedAvatar
+								displayName={resolvedProfile.displayName}
+								frameId={gamification.activeFrameId}
+								accessoryId={gamification.activeAccessoryId}
+								pinnedBadgeId={gamification.activePinnedBadgeId}
+								size="lg"
+							/>
+							<div className="space-y-1">
+								<div className="flex flex-wrap items-center gap-2">
+									<CardTitle data-slot="student-profile-display-name">
+										{resolvedProfile.displayName}
+									</CardTitle>
+									<Badge
+										variant={
+											resolvedProfile.accountRole === "teacher" &&
+											resolvedProfile.teacherVerificationStatus === "verified"
+												? "default"
+												: "secondary"
+										}
+										data-slot="student-academic-identity-badge"
+									>
+										{identityBadgeText}
+									</Badge>
+								</div>
+								<CardDescription>
+									{locale === "en"
+										? "Earn XP through deep conceptual practice, counterfactual What-If twists, mistake repair, and peer-validated community explanations."
+										: "Tích lũy điểm kinh nghiệm (XP) từ bài tập thực hành 3 cấp độ, thử thách đổi giả thiết What-If, sửa lỗi kiến thức và giải thích suy luận ngược được cộng đồng bình chọn."}
+								</CardDescription>
 							</div>
-							<CardDescription>
-								{locale === "en"
-									? "Earn XP through deep conceptual practice, counterfactual What-If twists, mistake repair, and peer-validated community explanations."
-									: "Tích lũy điểm kinh nghiệm (XP) từ bài tập thực hành 3 cấp độ, thử thách đổi giả thiết What-If, sửa lỗi kiến thức và giải thích suy luận ngược được cộng đồng bình chọn."}
-							</CardDescription>
 						</div>
 
 						<div className="flex flex-wrap items-center gap-2">
+							<Button
+								type="button"
+								size="xs"
+								variant="outline"
+								data-slot="toggle-avatar-dressing-btn"
+								aria-expanded={isDressingStudioOpen}
+								onClick={() => setIsDressingStudioOpen((prev) => !prev)}
+							>
+								{locale === "en" ? "Customize Avatar" : "Trang trí Ảnh đại diện"}
+							</Button>
 							<Badge variant="default" data-slot="student-level-rank-badge">
 								{gamification.levelTitle}
 							</Badge>
@@ -218,48 +306,273 @@ export function StudentProgressDashboard({
 						</div>
 					</div>
 
+					{isDressingStudioOpen && (
+						<div
+							data-slot="avatar-dressing-studio"
+							className="space-y-3 rounded-lg border border-border bg-muted/15 p-3"
+						>
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<div>
+									<h4 className="text-xs font-bold uppercase tracking-wide text-foreground">
+										{locale === "en"
+											? "Customize Avatar"
+											: "Trang trí Ảnh đại diện"}
+									</h4>
+									<p className="text-xs text-muted-foreground">
+										{locale === "en"
+											? "Pick a frame, accessory, and pin your favorite badge to your avatar."
+											: "Chọn khung viền, phụ kiện và ghim huy hiệu yêu thích lên ảnh đại diện của bạn."}
+									</p>
+								</div>
+							</div>
+
+							<div className="grid gap-3 md:grid-cols-3">
+								<div className="space-y-1.5">
+									<p className="text-xs font-semibold text-foreground">
+										{locale === "en" ? "Frame" : "Khung viền"}
+									</p>
+									<div className="flex flex-wrap gap-1.5">
+										{gamification.avatarFrames.map((frame) => {
+											const isActive =
+												gamification.activeFrameId === frame.frameId
+											return (
+												<button
+													key={frame.frameId}
+													type="button"
+													disabled={!frame.unlocked}
+													data-slot="avatar-frame-option"
+													data-frame-id={frame.frameId}
+													data-active={isActive ? "true" : "false"}
+													data-unlocked={frame.unlocked ? "true" : "false"}
+													title={`${frame.title} (${frame.unlockRequirementLabel})`}
+													onClick={() => {
+														if (frame.unlocked) {
+															applyAvatarDressingPatch({
+																avatarFrameId: frame.frameId
+															})
+														}
+													}}
+													className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition-all duration-150 active:scale-[0.97] ${
+														isActive
+															? "border-primary bg-primary/15 text-primary"
+															: frame.unlocked
+																? "border-border bg-background text-foreground hover:border-primary/50"
+																: "cursor-not-allowed border-dashed border-border bg-muted/30 text-muted-foreground opacity-65"
+													}`}
+												>
+													<span>{frame.title}</span>
+													{!frame.unlocked && (
+														<span className="text-[10px] text-muted-foreground">
+															({frame.unlockRequirementLabel})
+														</span>
+													)}
+												</button>
+											)
+										})}
+									</div>
+								</div>
+
+								<div className="space-y-1.5">
+									<p className="text-xs font-semibold text-foreground">
+										{locale === "en" ? "Accessory" : "Phụ kiện"}
+									</p>
+									<div className="flex flex-wrap gap-1.5">
+										{gamification.avatarAccessories.map((acc) => {
+											const isActive =
+												gamification.activeAccessoryId === acc.accessoryId
+											return (
+												<button
+													key={acc.accessoryId}
+													type="button"
+													disabled={!acc.unlocked}
+													data-slot="avatar-accessory-option"
+													data-accessory-id={acc.accessoryId}
+													data-active={isActive ? "true" : "false"}
+													data-unlocked={acc.unlocked ? "true" : "false"}
+													title={`${acc.title} (${acc.unlockRequirementLabel})`}
+													onClick={() => {
+														if (acc.unlocked) {
+															applyAvatarDressingPatch({
+																avatarAccessoryId: acc.accessoryId
+															})
+														}
+													}}
+													className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition-all duration-150 active:scale-[0.97] ${
+														isActive
+															? "border-primary bg-primary/15 text-primary"
+															: acc.unlocked
+																? "border-border bg-background text-foreground hover:border-primary/50"
+																: "cursor-not-allowed border-dashed border-border bg-muted/30 text-muted-foreground opacity-65"
+													}`}
+												>
+													<span>{acc.title}</span>
+													{!acc.unlocked && (
+														<span className="text-[10px] text-muted-foreground">
+															({acc.unlockRequirementLabel})
+														</span>
+													)}
+												</button>
+											)
+										})}
+									</div>
+								</div>
+
+								<div className="space-y-1.5">
+									<p className="text-xs font-semibold text-foreground">
+										{locale === "en" ? "Corner Pin" : "Huy hiệu ghim góc"}
+									</p>
+									<div className="flex flex-wrap gap-1.5">
+										<button
+											type="button"
+											data-slot="avatar-pin-option"
+											data-badge-id="none"
+											data-active={
+												gamification.activePinnedBadgeId === undefined
+													? "true"
+													: "false"
+											}
+											onClick={() =>
+												applyAvatarDressingPatch({ pinnedBadgeId: null })
+											}
+											className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition-all duration-150 active:scale-[0.97] ${
+												gamification.activePinnedBadgeId === undefined
+													? "border-primary bg-primary/15 text-primary"
+													: "border-border bg-background text-foreground hover:border-primary/50"
+											}`}
+										>
+											<span>{locale === "en" ? "None" : "Không ghim"}</span>
+										</button>
+										{gamification.badges
+											.filter((b) => b.unlocked)
+											.map((badge) => {
+												const isPinned =
+													gamification.activePinnedBadgeId === badge.badgeId
+												return (
+													<button
+														key={badge.badgeId}
+														type="button"
+														data-slot="avatar-pin-option"
+														data-badge-id={badge.badgeId}
+														data-active={isPinned ? "true" : "false"}
+														onClick={() =>
+															applyAvatarDressingPatch({
+																pinnedBadgeId: isPinned ? null : badge.badgeId
+															})
+														}
+														className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium transition-all duration-150 active:scale-[0.97] ${
+															isPinned
+																? "border-primary bg-primary/15 text-primary"
+																: "border-border bg-background text-foreground hover:border-primary/50"
+														}`}
+													>
+														<span>{badge.title}</span>
+													</button>
+												)
+											})}
+									</div>
+								</div>
+							</div>
+						</div>
+					)}
+
 					<div className="space-y-2 pt-1">
 						<div className="flex items-center justify-between">
 							<h4 className="text-xs font-bold uppercase tracking-wide text-foreground">
 								{locale === "en"
 									? `Achievement Badges (${gamification.unlockedBadgeCount}/${gamification.badges.length} Unlocked)`
-									: `Bộ Huy hiệu Thành tích (${gamification.unlockedBadgeCount}/${gamification.badges.length} đã mở khóa)`}
+									: `Huy hiệu Thành tích (${gamification.unlockedBadgeCount}/${gamification.badges.length} đã mở khóa)`}
 							</h4>
 						</div>
 						<div
 							data-slot="achievement-badges-grid"
 							className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
 						>
-							{gamification.badges.map((badge) => (
-								<div
-									key={badge.badgeId}
-									data-slot="achievement-badge-item"
-									data-badge-id={badge.badgeId}
-									data-unlocked={badge.unlocked ? "true" : "false"}
-									className={`space-y-1 rounded border-2 p-2.5 text-xs ${
-										badge.unlocked
-											? "border-primary bg-primary/10"
-											: "border-border bg-muted/15 opacity-80"
-									}`}
-								>
-									<div className="flex items-center justify-between gap-2">
-										<span className="font-bold text-foreground">
-											{badge.title}
-										</span>
-										<Badge
-											variant={badge.unlocked ? "default" : "outline"}
-											data-slot="achievement-badge-status"
-										>
-											{badge.unlocked
-												? locale === "en"
-													? "Unlocked ✓"
-													: "Đã đạt ✓"
-												: badge.progressLabel}
-										</Badge>
+							{gamification.badges.map((badge) => {
+								const isPinned =
+									gamification.activePinnedBadgeId === badge.badgeId
+								return (
+									<div
+										key={badge.badgeId}
+										data-slot="achievement-badge-item"
+										data-badge-id={badge.badgeId}
+										data-unlocked={badge.unlocked ? "true" : "false"}
+										className={`flex flex-col justify-between gap-2.5 rounded-lg border-2 p-3 text-xs transition-colors ${
+											badge.unlocked
+												? "border-primary bg-primary/10"
+												: "border-border bg-muted/15 opacity-90"
+										}`}
+									>
+										<div className="flex items-start gap-3">
+											<AchievementBadgeEmblem
+												badgeId={badge.badgeId}
+												unlocked={badge.unlocked}
+												size="md"
+											/>
+											<div className="min-w-0 flex-1 space-y-1">
+												<div className="flex items-start justify-between gap-2">
+													<span className="font-bold text-foreground">
+														{badge.title}
+													</span>
+													<Badge
+														variant={badge.unlocked ? "default" : "outline"}
+														data-slot="achievement-badge-status"
+														className="tabular-nums"
+													>
+														{badge.unlocked
+															? locale === "en"
+																? "Unlocked ✓"
+																: "Đã đạt ✓"
+															: badge.progressLabel}
+													</Badge>
+												</div>
+												<p className="text-muted-foreground">
+													{badge.description}
+												</p>
+											</div>
+										</div>
+
+										<div className="space-y-1.5 pt-1">
+											<div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+												<div
+													data-slot="achievement-badge-progress-bar"
+													className={`h-full transition-all duration-300 ${
+														badge.unlocked
+															? "bg-primary"
+															: "bg-muted-foreground/55"
+													}`}
+													style={{ width: `${badge.progressPercent}%` }}
+												/>
+											</div>
+
+											{badge.unlocked && (
+												<div className="flex justify-end">
+													<Button
+														type="button"
+														size="xs"
+														variant={isPinned ? "default" : "outline"}
+														data-slot="pin-badge-to-avatar-btn"
+														data-badge-id={badge.badgeId}
+														data-pinned={isPinned ? "true" : "false"}
+														onClick={() =>
+															applyAvatarDressingPatch({
+																pinnedBadgeId: isPinned ? null : badge.badgeId
+															})
+														}
+													>
+														{isPinned
+															? locale === "en"
+																? "Pinned on Avatar ✓"
+																: "Đang ghim trên Avatar ✓"
+															: locale === "en"
+																? "Pin to Avatar"
+																: "Ghim lên Avatar"}
+													</Button>
+												</div>
+											)}
+										</div>
 									</div>
-									<p className="text-muted-foreground">{badge.description}</p>
-								</div>
-							))}
+								)
+							})}
 						</div>
 					</div>
 				</CardContent>

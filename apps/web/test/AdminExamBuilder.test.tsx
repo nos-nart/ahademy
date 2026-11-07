@@ -149,4 +149,27 @@ describe("AdminExamBuilder .docx ingestion, publish action, and seamless paper s
 			html.match(/data-slot="paper-question-item"/g) ?? []
 		).toHaveLength(22)
 	})
+
+	it("renders an exam-import-error alert and preserves the empty state when a random or invalid PDF file is rejected", async () => {
+		let capturedError: string | null = null
+		try {
+			await parsePdfExamArchive(
+				new TextEncoder().encode("random invalid pdf content")
+			)
+		} catch (err) {
+			capturedError = err instanceof Error ? err.message : String(err)
+		}
+
+		expect(capturedError).toContain("không phải định dạng PDF hợp lệ")
+
+		const html = renderToStaticMarkup(
+			<AdminExamBuilder exam={null} initialImportError={capturedError} />
+		)
+		expect(html).toContain('data-slot="exam-import-error"')
+		expect(html).toContain('role="alert"')
+		expect(html).toContain("không phải định dạng PDF hợp lệ")
+		expect(html).toContain('data-slot="admin-exam-empty"')
+		expect(html).not.toContain('data-slot="docx-import-summary"')
+		expect(html).not.toContain('data-slot="exam-paper-sheet"')
+	})
 })

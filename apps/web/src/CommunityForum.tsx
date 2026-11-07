@@ -42,7 +42,9 @@ export interface CommunityForumProps {
 	readonly currentUserLevel?: number | undefined
 	readonly endorsedReplyIds?: ReadonlyArray<string> | undefined
 	readonly isLoading?: boolean | undefined
+	readonly isGuest?: boolean | undefined
 	readonly defaultQuestionModalOpen?: boolean | undefined
+	readonly onRequireLogin?: (() => void) | undefined
 	readonly onCastHelpfulVote?:
 		| ((targetType: HelpfulVoteTargetType, targetId: string) => void)
 		| undefined
@@ -73,7 +75,9 @@ export function CommunityForum({
 	currentUserLevel = 1,
 	endorsedReplyIds = [],
 	isLoading = false,
+	isGuest = false,
 	defaultQuestionModalOpen = false,
+	onRequireLogin,
 	onCastHelpfulVote,
 	onEndorseReplyAsTeacher,
 	onCreateThread,
@@ -149,25 +153,47 @@ export function CommunityForum({
 						{t.community.subheading}
 					</p>
 				</div>
-				<Dialog
-					open={isQuestionModalOpen}
-					onOpenChange={setIsQuestionModalOpen}
-				>
-					<Dialog.Trigger
-						render={
-							<Button
-								type="button"
-								size="sm"
-								data-slot="open-post-question-modal"
-							/>
-						}
+				{isGuest && !defaultQuestionModalOpen && onRequireLogin !== undefined ? (
+					<div
+						data-slot="community-guest-login-banner"
+						className="flex flex-wrap items-center gap-2"
 					>
-						{t.community.postQuestionButton}
-					</Dialog.Trigger>
-					<Dialog.Content
-						data-slot="post-question-dialog"
-						className="max-w-lg space-y-4"
+						<Badge variant="outline">
+							{locale === "en"
+								? "Read-only Guest Mode"
+								: "Chế độ Khách (Chỉ đọc)"}
+						</Badge>
+						<Button
+							type="button"
+							size="sm"
+							data-slot="open-post-question-modal"
+							onClick={onRequireLogin}
+						>
+							{locale === "en"
+								? "Sign in to Ask Question"
+								: "Đăng nhập để đặt câu hỏi"}
+						</Button>
+					</div>
+				) : (
+					<Dialog
+						open={isQuestionModalOpen}
+						onOpenChange={setIsQuestionModalOpen}
 					>
+						<Dialog.Trigger
+							render={
+								<Button
+									type="button"
+									size="sm"
+									data-slot="open-post-question-modal"
+								/>
+							}
+						>
+							{t.community.postQuestionButton}
+						</Dialog.Trigger>
+						<Dialog.Content
+							data-slot="post-question-dialog"
+							className="max-w-lg space-y-4"
+						>
 						<Dialog.Header>
 							<Dialog.Title>{t.community.newQuestionTitle}</Dialog.Title>
 							<Dialog.Description>
@@ -222,6 +248,7 @@ export function CommunityForum({
 						</Dialog.Footer>
 					</Dialog.Content>
 				</Dialog>
+				)}
 			</header>
 
 			{pendingReviewTitle !== null ? (

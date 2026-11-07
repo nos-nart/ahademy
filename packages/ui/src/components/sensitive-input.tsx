@@ -23,8 +23,10 @@ export interface SensitiveInputProps extends Omit<
 	description?: React.ReactNode;
 	/** Error message */
 	error?: React.ReactNode;
-	/** Show optional indicator when required=false */
+	/** Show optional indicator when required=false or red asterisk when required=true */
 	required?: boolean;
+	/** Show the copy-to-clipboard button next to the reveal toggle (defaults to true for SensitiveInput, false for PasswordInput) */
+	showCopyButton?: boolean | undefined;
 }
 
 export const SensitiveInput = React.forwardRef<HTMLInputElement, SensitiveInputProps>(
@@ -44,6 +46,7 @@ export const SensitiveInput = React.forwardRef<HTMLInputElement, SensitiveInputP
 			description,
 			error,
 			required,
+			showCopyButton = true,
 			...inputProps
 		},
 		ref,
@@ -102,10 +105,12 @@ export const SensitiveInput = React.forwardRef<HTMLInputElement, SensitiveInputP
 			<div
 				data-slot="sensitive-input-container"
 				className={cn(
-					"group/sensitive relative flex w-full items-center rounded border-2 border-border bg-background text-foreground",
+					"group/sensitive relative flex h-10 w-full items-center rounded border-2 border-border bg-background text-foreground",
 					"elevate",
 					"transition-[color,background-color,border-color,box-shadow] duration-150 ease-out",
 					"focus-within:border-primary-border focus-within:elevate-primary",
+					Boolean(error) &&
+						"border-destructive-border focus-within:border-destructive-border focus-within:elevate-destructive",
 					disabled && "cursor-not-allowed opacity-50",
 					className,
 				)}
@@ -119,9 +124,12 @@ export const SensitiveInput = React.forwardRef<HTMLInputElement, SensitiveInputP
 					disabled={disabled}
 					readOnly={readOnly}
 					autoComplete={autoComplete}
+					required={required}
+					aria-invalid={Boolean(error) || inputProps["aria-invalid"]}
 					data-slot="sensitive-input"
 					className={cn(
-						"w-full bg-transparent px-3 py-2 pr-16 text-sm text-foreground",
+						"h-full w-full bg-transparent px-3 py-2 text-sm text-foreground",
+						showCopyButton ? "pr-16" : "pr-10",
 						"placeholder:text-muted-foreground",
 						"focus:outline-none",
 						"disabled:cursor-not-allowed",
@@ -130,7 +138,7 @@ export const SensitiveInput = React.forwardRef<HTMLInputElement, SensitiveInputP
 				/>
 
 				<div className="absolute right-2 flex items-center gap-1">
-					{value && !disabled && (
+					{showCopyButton && value && !disabled && (
 						<button
 							type="button"
 							data-slot="sensitive-input-copy"
@@ -178,3 +186,18 @@ export const SensitiveInput = React.forwardRef<HTMLInputElement, SensitiveInputP
 );
 
 SensitiveInput.displayName = "SensitiveInput";
+
+export type PasswordInputProps = SensitiveInputProps;
+
+export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
+	({ showCopyButton = false, autoComplete = "current-password", ...props }, ref) => (
+		<SensitiveInput
+			ref={ref}
+			showCopyButton={showCopyButton}
+			autoComplete={autoComplete}
+			{...props}
+		/>
+	),
+);
+
+PasswordInput.displayName = "PasswordInput";

@@ -328,7 +328,12 @@ export {
 	type InputGroupSuffixProps,
 } from "./components/input-group";
 
-export { SensitiveInput, type SensitiveInputProps } from "./components/sensitive-input";
+export {
+	PasswordInput,
+	SensitiveInput,
+	type PasswordInputProps,
+	type SensitiveInputProps,
+} from "./components/sensitive-input";
 
 export {
 	Toast,
@@ -544,4 +549,5 @@ export {
 export * from "./stem/stem-lru-cache";
 export * from "./stem/math-3d-projector";
 export * from "./stem/StemMarkdownRenderer";
+export * from "./stem/ComarkMarkdownRenderer";
 

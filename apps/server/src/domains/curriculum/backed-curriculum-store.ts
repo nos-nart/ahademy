@@ -1,4 +1,5 @@
 import {
+	type ConceptIndexRow,
 	CurriculumIndexRepository,
 	type CurriculumIndexRepositoryService
 } from "@ahademy/database"
@@ -15,19 +16,65 @@ import {
 } from "../storage/r2-pack-reader"
 import { CurriculumStore, toConceptSummary } from "./curriculum-store"
 
+const mergeDbMarkdownIntoPack = (
+	pack: ConceptPack,
+	row: ConceptIndexRow
+): ConceptPack => {
+	const phenomenonQuestion =
+		row.phenomenonQuestion !== undefined && row.phenomenonQuestion.length > 0
+			? row.phenomenonQuestion
+			: pack.realWorldHook.phenomenonQuestion
+	const explanationMarkdown =
+		row.realWorldMarkdown !== undefined && row.realWorldMarkdown.length > 0
+			? row.realWorldMarkdown
+			: pack.realWorldHook.explanationMarkdown
+	const articleMarkdown =
+		row.articleMarkdown !== undefined && row.articleMarkdown.length > 0
+			? row.articleMarkdown
+			: pack.realWorldHook.articleMarkdown
+	const analogyTitle =
+		row.analogyTitle !== undefined && row.analogyTitle.length > 0
+			? row.analogyTitle
+			: pack.analogyBlock.title
+	const analogyMarkdown =
+		row.analogyMarkdown !== undefined && row.analogyMarkdown.length > 0
+			? row.analogyMarkdown
+			: pack.analogyBlock.bodyMarkdown
+
+	return {
+		...pack,
+		title: row.title,
+		gradeOrTrack: row.gradeOrTrack,
+		subject: row.subject,
+		stage: row.stage,
+		topicSlug: row.topicSlug,
+		version: row.version,
+		realWorldHook: {
+			phenomenonQuestion,
+			explanationMarkdown,
+			...(articleMarkdown !== undefined ? { articleMarkdown } : {})
+		},
+		analogyBlock: {
+			title: analogyTitle,
+			bodyMarkdown: analogyMarkdown
+		}
+	}
+}
+
 const makeBackedCurriculumStoreService = (options: {
 	readonly indexRepo: CurriculumIndexRepositoryService
 	readonly r2Reader: R2ContentPackReader
 	readonly fallbackPacksById?: Map<ConceptId, ConceptPack> | undefined
 }): CurriculumStore["Service"] => {
-	const readPackWithFallback = (conceptId: ConceptId, version: number) =>
-		options.r2Reader.readConceptPack(conceptId, version).pipe(
+	const readPackWithFallback = (row: ConceptIndexRow) =>
+		options.r2Reader.readConceptPack(row.conceptId, row.version).pipe(
 			Effect.catchTag("ConceptNotFoundError", () => {
-				const fallback = options.fallbackPacksById?.get(conceptId)
+				const fallback = options.fallbackPacksById?.get(row.conceptId)
 				return fallback !== undefined
 					? Effect.succeed(fallback)
-					: Effect.fail(new ConceptNotFoundError({ conceptId }))
-			})
+					: Effect.fail(new ConceptNotFoundError({ conceptId: row.conceptId }))
+			}),
+			Effect.map((pack) => mergeDbMarkdownIntoPack(pack, row))
 		)
 
 	return CurriculumStore.of({
@@ -41,10 +88,7 @@ const makeBackedCurriculumStoreService = (options: {
 			const rows = yield* options.indexRepo.listConceptIndexRows(filter)
 			const packs: Array<ConceptPack> = []
 			for (const row of rows) {
-				const loaded = yield* readPackWithFallback(
-					row.conceptId,
-					row.version
-				).pipe(Effect.option)
+				const loaded = yield* readPackWithFallback(row).pipe(Effect.option)
 				if (loaded._tag === "Some") {
 					packs.push(loaded.value)
 				}
@@ -56,7 +100,7 @@ const makeBackedCurriculumStoreService = (options: {
 		) {
 			const row = yield* options.indexRepo.getConceptIndexRow(conceptId)
 			if (row !== undefined) {
-				return yield* readPackWithFallback(row.conceptId, row.version)
+				return yield* readPackWithFallback(row)
 			}
 			const fallback = options.fallbackPacksById?.get(conceptId)
 			if (fallback !== undefined) {
@@ -75,7 +119,11 @@ const makeBackedCurriculumStoreService = (options: {
 			const matched: Array<ConceptSummary> = []
 			for (const row of rows) {
 				const titleMatch = row.title.toLowerCase().includes(normalized)
-				if (titleMatch) {
+				const dbPhenomenonMatch =
+					row.phenomenonQuestion?.toLowerCase().includes(normalized) ?? false
+				const dbArticleMatch =
+					row.articleMarkdown?.toLowerCase().includes(normalized) ?? false
+				if (titleMatch || dbPhenomenonMatch || dbArticleMatch) {
 					matched.push(toConceptSummary(row))
 					continue
 				}

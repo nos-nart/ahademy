@@ -9,7 +9,9 @@ import {
 	CardDescription,
 	CardHeader,
 	CardTitle,
+	Field,
 	Input,
+	PasswordInput,
 	Stack,
 	Text,
 	Textarea
@@ -49,9 +51,32 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(html).toContain('data-slot="button"')
 		expect(html).toContain("elevate elevate-primary")
 		expect(html).toContain('data-slot="button-group"')
+		expect(html).toContain("[&amp;&gt;button]:rounded-none")
+		expect(html).toContain("[&amp;&gt;button:first-child]:rounded-l")
+		expect(html).toContain("[&amp;&gt;button:last-child]:rounded-r")
 		expect(html).toContain('data-slot="input"')
 		expect(html).toContain('data-slot="textarea"')
 		expect(Primitives.Button).toBeDefined()
 		expect(Primitives.Dialog).toBeDefined()
+	})
+
+	it("renders Field with required red asterisk and PasswordInput with SensitiveInput reveal toggle", () => {
+		const html = renderToStaticMarkup(
+			<div>
+				<Field label="Địa chỉ Email" required={true}>
+					<Input type="email" />
+				</Field>
+				<PasswordInput
+					label="Mật khẩu"
+					required={true}
+					value="secret123"
+				/>
+			</div>
+		)
+
+		expect(html).toContain('data-slot="field-required-asterisk"')
+		expect(html).toContain('data-slot="sensitive-input-container"')
+		expect(html).toContain('data-slot="sensitive-input-toggle"')
+		expect(html).not.toContain('data-slot="sensitive-input-copy"')
 	})
 })

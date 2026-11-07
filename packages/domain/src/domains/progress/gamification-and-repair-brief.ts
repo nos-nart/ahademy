@@ -1,6 +1,13 @@
-import { createDefaultUserAcademicProfile } from "../identity/academic-profile"
 import {
+	type AvatarAccessoryId,
+	type AvatarFrameId,
+	createDefaultUserAcademicProfile
+} from "../identity/academic-profile"
+import {
+	type AchievementBadgeId,
 	type AchievementBadgeProgress,
+	type AvatarAccessoryOption,
+	type AvatarFrameOption,
 	ensureXpCounters,
 	type StudentGamificationState,
 	type StudentLearningLoopState,
@@ -115,88 +122,153 @@ export function computeStudentGamificationState(
 		profile.accountRole === "teacher" &&
 		profile.teacherVerificationStatus === "verified"
 
+	const backwardChainCurrent =
+		Math.min(1, counters.completedBackwardTreeConceptIds.length) +
+		Math.min(1, totalSolvedExercises)
+	const counterfactualCurrent = Math.min(
+		3,
+		counters.passedWhatIfTwistIds.length
+	)
+	const mistakeRepairCurrent = Math.min(1, counters.repairedMistakeIds.length)
+	const mockExamCurrent = Math.min(7, Number(bestMockExamScore.toFixed(1)))
+	const hintMentorCurrent =
+		Math.min(1, counters.backwardHintReplyCount) +
+		Math.min(1, counters.helpfulVotesReceived)
+	const analogyAuthorCurrent = Math.min(
+		1,
+		counters.approvedAnalogyCount + counters.teacherEndorsementsReceived
+	)
+
 	const badges: ReadonlyArray<AchievementBadgeProgress> = [
 		{
 			badgeId: "backward-chain-initiate",
 			title:
 				locale === "en"
-					? "Backward-Chain Initiate"
-					: "Thông suốt Suy luận ngược",
+					? "Backward Reasoning Starter"
+					: "Làm chủ Suy luận ngược",
 			description:
 				locale === "en"
-					? "Complete a backward-chaining goal tree and solve at least 1 practice exercise."
+					? "Complete a backward reasoning tree and solve at least 1 practice exercise."
 					: "Hoàn thành ít nhất 1 cây suy luận ngược và giải đúng 1 bài tập thực hành.",
 			unlocked:
 				counters.completedBackwardTreeConceptIds.length >= 1 &&
 				totalSolvedExercises >= 1,
-			progressLabel: `${Math.min(1, counters.completedBackwardTreeConceptIds.length) + Math.min(1, totalSolvedExercises)}/2`
+			progressLabel:
+				locale === "en"
+					? `${backwardChainCurrent}/2 steps`
+					: `${backwardChainCurrent}/2 bước`,
+			category: "reasoning",
+			tier: "bronze",
+			currentValue: backwardChainCurrent,
+			targetValue: 2,
+			progressPercent: Math.round((backwardChainCurrent / 2) * 100)
 		},
 		{
 			badgeId: "counterfactual-thinker",
 			title:
 				locale === "en"
-					? "Counterfactual What-If Thinker"
-					: "Tư duy Phản biện What-If",
+					? "What-If Explorer"
+					: "Thử thách Đổi giả thiết",
 			description:
 				locale === "en"
-					? "Pass 3 counterfactual What-If Twists after solving exercises."
+					? "Pass 3 What-If challenges after solving exercises."
 					: "Vượt qua 3 thử thách Đổi giả thiết (What-If) sau khi giải bài tập.",
 			unlocked: counters.passedWhatIfTwistIds.length >= 3,
-			progressLabel: `${Math.min(3, counters.passedWhatIfTwistIds.length)}/3`
+			progressLabel:
+				locale === "en"
+					? `${counterfactualCurrent}/3 What-Ifs`
+					: `${counterfactualCurrent}/3 câu What-If`,
+			category: "reasoning",
+			tier: "silver",
+			currentValue: counterfactualCurrent,
+			targetValue: 3,
+			progressPercent: Math.round((counterfactualCurrent / 3) * 100)
 		},
 		{
 			badgeId: "mistake-repair-champion",
 			title:
 				locale === "en"
-					? "Mistake Repair Champion"
-					: "Thợ săn Lỗ hổng Kiến thức",
+					? "Mistake Fixer"
+					: "Khắc phục Lỗi sai",
 			description:
 				locale === "en"
-					? "Repair at least 1 active knowledge gap in your Mistake Repair Queue."
-					: "Khắc phục thành công ít nhất 1 lỗi sai trong Hàng đợi Sửa lỗi.",
+					? "Fix at least 1 mistake in your review queue."
+					: "Khắc phục thành công ít nhất 1 lỗi sai trong danh sách cần ôn tập.",
 			unlocked: counters.repairedMistakeIds.length >= 1,
-			progressLabel: `${Math.min(1, counters.repairedMistakeIds.length)}/1`
+			progressLabel:
+				locale === "en"
+					? `${mistakeRepairCurrent}/1 fixed`
+					: `${mistakeRepairCurrent}/1 lỗi đã sửa`,
+			category: "reasoning",
+			tier: "silver",
+			currentValue: mistakeRepairCurrent,
+			targetValue: 1,
+			progressPercent: mistakeRepairCurrent * 100
 		},
 		{
 			badgeId: "mock-exam-finisher",
 			title:
-				locale === "en" ? "Mock Exam Finisher" : "Chiến binh Phòng thi THPT",
+				locale === "en" ? "Exam Finisher" : "Vượt vũ môn Phòng thi",
 			description:
 				locale === "en"
-					? "Complete a full timed mock exam with a score of 7.0 / 10 or higher."
+					? "Finish a full mock exam with a score of 7.0 / 10 or higher."
 					: "Hoàn thành đề thi thử THPT với điểm số từ 7,0 / 10 trở lên.",
 			unlocked: bestMockExamScore >= 7,
-			progressLabel: `${bestMockExamScore.toFixed(1)}/7.0`
+			progressLabel:
+				locale === "en"
+					? `${bestMockExamScore.toFixed(1)}/7.0 pts`
+					: `${bestMockExamScore.toFixed(1)}/7.0 điểm`,
+			category: "exam",
+			tier: "gold",
+			currentValue: mockExamCurrent,
+			targetValue: 7,
+			progressPercent: Math.min(100, Math.round((bestMockExamScore / 7) * 100))
 		},
 		{
 			badgeId: "backward-hint-mentor",
 			title:
 				locale === "en"
-					? "Backward-Hint Mentor"
-					: "Người dẫn đường Suy luận",
+					? "Helpful Explainer"
+					: "Người hỗ trợ Cộng đồng",
 			description:
 				locale === "en"
-					? "Post a Backward-Chaining Hint in the community that earns Helpful votes."
-					: "Đăng gợi ý suy luận ngược trên Cộng đồng và nhận bình chọn Hữu ích.",
+					? "Share a helpful hint in the community that gets upvoted."
+					: "Chia sẻ gợi ý giải bài trên Cộng đồng và nhận bình chọn Hữu ích.",
 			unlocked:
 				counters.backwardHintReplyCount >= 1 &&
 				counters.helpfulVotesReceived >= 1,
-			progressLabel: `${Math.min(1, counters.backwardHintReplyCount) + Math.min(1, counters.helpfulVotesReceived)}/2`
+			progressLabel:
+				locale === "en"
+					? `${hintMentorCurrent}/2 actions`
+					: `${hintMentorCurrent}/2 đóng góp`,
+			category: "community",
+			tier: "silver",
+			currentValue: hintMentorCurrent,
+			targetValue: 2,
+			progressPercent: Math.round((hintMentorCurrent / 2) * 100)
 		},
 		{
 			badgeId: "approved-analogy-author",
 			title:
 				locale === "en"
-					? "Approved Analogy Author"
-					: "Kiến trúc sư Trực giác",
+					? "Analogy Creator"
+					: "Tác giả Ví dụ hay",
 			description:
 				locale === "en"
-					? "Author an approved ELI5 analogy or receive a Verified Teacher endorsement."
-					: "Có ẩn dụ ELI5 được duyệt vào bài học hoặc được Giáo viên Xác thực vinh danh.",
+					? "Contribute an everyday analogy or get endorsed by a verified teacher."
+					: "Có ví dụ dễ hiểu được duyệt vào bài học hoặc được Giáo viên Xác thực khen ngợi.",
 			unlocked:
 				counters.approvedAnalogyCount >= 1 ||
 				counters.teacherEndorsementsReceived >= 1,
-			progressLabel: `${Math.min(1, counters.approvedAnalogyCount + counters.teacherEndorsementsReceived)}/1`
+			progressLabel:
+				locale === "en"
+					? `${analogyAuthorCurrent}/1 approved`
+					: `${analogyAuthorCurrent}/1 bài duyệt`,
+			category: "community",
+			tier: "gold",
+			currentValue: analogyAuthorCurrent,
+			targetValue: 1,
+			progressPercent: analogyAuthorCurrent * 100
 		},
 		{
 			badgeId: "verified-teacher",
@@ -204,8 +276,8 @@ export function computeStudentGamificationState(
 				locale === "en" ? "Verified Educator ✓" : "Giáo viên Xác thực ✓",
 			description:
 				locale === "en"
-					? "Official STEM Educator verified by Ahademy Admin review."
-					: "Huy hiệu Giáo viên bộ môn chính thức đã được Quản trị viên xác thực hồ sơ.",
+					? "Official teacher account verified by Ahademy."
+					: "Huy hiệu Giáo viên bộ môn chính thức đã được xác thực hồ sơ.",
 			unlocked: isVerifiedTeacher,
 			progressLabel: isVerifiedTeacher
 				? locale === "en"
@@ -217,9 +289,193 @@ export function computeStudentGamificationState(
 						: "Chờ Admin duyệt"
 					: locale === "en"
 						? "Educator Only"
-						: "Dành cho Giáo viên"
+						: "Dành cho Giáo viên",
+			category: "educator",
+			tier: "diamond",
+			currentValue: isVerifiedTeacher ? 1 : 0,
+			targetValue: 1,
+			progressPercent: isVerifiedTeacher ? 100 : 0
 		}
 	]
+
+	const unlockedBadgeCount = badges.filter((b) => b.unlocked).length
+	const isBadgeUnlocked = (id: AchievementBadgeId) =>
+		badges.some((b) => b.badgeId === id && b.unlocked)
+
+	const avatarFrames: ReadonlyArray<AvatarFrameOption> = [
+		{
+			frameId: "blueprint-starter",
+			title:
+				locale === "en"
+					? "Compass Ring"
+					: "Khung La bàn",
+			unlockRequirementLabel:
+				locale === "en" ? "Default" : "Mặc định",
+			unlocked: true
+		},
+		{
+			frameId: "copper-circuit",
+			title:
+				locale === "en"
+					? "Circuit Ring"
+					: "Khung Mạch điện",
+			unlockRequirementLabel:
+				locale === "en"
+					? "Lv.2 or 1 badge"
+					: "Đạt Lv.2 hoặc 1 huy hiệu",
+			unlocked: activeLevel.level >= 2 || unlockedBadgeCount >= 1
+		},
+		{
+			frameId: "emerald-prism",
+			title:
+				locale === "en"
+					? "Prism Ring"
+					: "Khung Lăng kính",
+			unlockRequirementLabel:
+				locale === "en"
+					? "Lv.3 or Backward Starter"
+					: "Đạt Lv.3 hoặc Làm chủ Suy luận ngược",
+			unlocked:
+				activeLevel.level >= 3 || isBadgeUnlocked("backward-chain-initiate")
+		},
+		{
+			frameId: "solar-laurel",
+			title:
+				locale === "en"
+					? "Laurel Wreath"
+					: "Vòng Nguyệt quế",
+			unlockRequirementLabel:
+				locale === "en"
+					? "Lv.4 or Exam Finisher"
+					: "Đạt Lv.4 hoặc Vượt vũ môn Phòng thi",
+			unlocked:
+				activeLevel.level >= 4 || isBadgeUnlocked("mock-exam-finisher")
+		},
+		{
+			frameId: "celestial-scholar",
+			title:
+				locale === "en"
+					? "Scholar Halo"
+					: "Khung Học giả",
+			unlockRequirementLabel:
+				locale === "en"
+					? "Lv.5 or 4 badges"
+					: "Đạt Lv.5 hoặc 4 huy hiệu",
+			unlocked: activeLevel.level >= 5 || unlockedBadgeCount >= 4
+		},
+		{
+			frameId: "verified-educator-seal",
+			title:
+				locale === "en"
+					? "Educator Seal ✓"
+					: "Khung Giáo viên ✓",
+			unlockRequirementLabel:
+				locale === "en" ? "Verified Teacher ✓" : "Giáo viên Xác thực ✓",
+			unlocked: isVerifiedTeacher
+		}
+	]
+
+	const avatarAccessories: ReadonlyArray<AvatarAccessoryOption> = [
+		{
+			accessoryId: "none",
+			title: locale === "en" ? "None" : "Không dùng",
+			unlockRequirementLabel: locale === "en" ? "Default" : "Mặc định",
+			unlocked: true
+		},
+		{
+			accessoryId: "stem-sprout",
+			title: locale === "en" ? "Sprout" : "Mầm cây nhỏ",
+			unlockRequirementLabel:
+				locale === "en" ? "Lv.1" : "Mở sẵn ở Lv.1",
+			unlocked: true
+		},
+		{
+			accessoryId: "logic-goggles",
+			title:
+				locale === "en"
+					? "Lab Goggles"
+					: "Kính thí nghiệm",
+			unlockRequirementLabel:
+				locale === "en"
+					? "Lv.2 or Mistake Fixer"
+					: "Đạt Lv.2 hoặc Khắc phục Lỗi sai",
+			unlocked:
+				activeLevel.level >= 2 || isBadgeUnlocked("mistake-repair-champion")
+		},
+		{
+			accessoryId: "newton-prism",
+			title:
+				locale === "en" ? "Light Prism" : "Lăng kính ánh sáng",
+			unlockRequirementLabel:
+				locale === "en"
+					? "Lv.3 or What-If Explorer"
+					: "Đạt Lv.3 hoặc Thử thách Đổi giả thiết",
+			unlocked:
+				activeLevel.level >= 3 || isBadgeUnlocked("counterfactual-thinker")
+		},
+		{
+			accessoryId: "victory-crown",
+			title: locale === "en" ? "Crown" : "Vương miện",
+			unlockRequirementLabel:
+				locale === "en"
+					? "Lv.4 or Exam Finisher"
+					: "Đạt Lv.4 hoặc Vượt vũ môn Phòng thi",
+			unlocked:
+				activeLevel.level >= 4 || isBadgeUnlocked("mock-exam-finisher")
+		},
+		{
+			accessoryId: "scholar-mortarboard",
+			title:
+				locale === "en" ? "Graduation Cap" : "Mũ tốt nghiệp",
+			unlockRequirementLabel:
+				locale === "en"
+					? "Lv.5, Analogy Creator, or Teacher"
+					: "Đạt Lv.5, Tác giả Ví dụ hay hoặc Giáo viên",
+			unlocked:
+				activeLevel.level >= 5 ||
+				isBadgeUnlocked("approved-analogy-author") ||
+				isVerifiedTeacher
+		}
+	]
+
+	const defaultFrameId: AvatarFrameId = isVerifiedTeacher
+		? "verified-educator-seal"
+		: activeLevel.level >= 5
+			? "celestial-scholar"
+			: activeLevel.level >= 4
+				? "solar-laurel"
+				: activeLevel.level >= 3
+					? "emerald-prism"
+					: activeLevel.level >= 2
+						? "copper-circuit"
+						: "blueprint-starter"
+
+	const activeFrameId: AvatarFrameId =
+		profile.avatarFrameId !== undefined &&
+		avatarFrames.some(
+			(f) => f.frameId === profile.avatarFrameId && f.unlocked
+		)
+			? profile.avatarFrameId
+			: defaultFrameId
+
+	const defaultAccessoryId: AvatarAccessoryId = isVerifiedTeacher
+		? "scholar-mortarboard"
+		: "stem-sprout"
+
+	const activeAccessoryId: AvatarAccessoryId =
+		profile.avatarAccessoryId !== undefined &&
+		avatarAccessories.some(
+			(a) => a.accessoryId === profile.avatarAccessoryId && a.unlocked
+		)
+			? profile.avatarAccessoryId
+			: defaultAccessoryId
+
+	const firstUnlockedBadge = badges.find((b) => b.unlocked)
+	const activePinnedBadgeId: AchievementBadgeId | undefined =
+		profile.pinnedBadgeId !== undefined &&
+		badges.some((b) => b.badgeId === profile.pinnedBadgeId && b.unlocked)
+			? (profile.pinnedBadgeId as AchievementBadgeId)
+			: firstUnlockedBadge?.badgeId
 
 	return {
 		totalXp,
@@ -232,7 +488,12 @@ export function computeStudentGamificationState(
 		nextLevelThresholdXp: activeLevel.nextXp,
 		xpProgressPercent,
 		badges,
-		unlockedBadgeCount: badges.filter((b) => b.unlocked).length
+		unlockedBadgeCount,
+		avatarFrames,
+		avatarAccessories,
+		activeFrameId,
+		activeAccessoryId,
+		...(activePinnedBadgeId !== undefined ? { activePinnedBadgeId } : {})
 	}
 }
 

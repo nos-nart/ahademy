@@ -20,10 +20,12 @@
 		"@ahademy/tailwind": "workspace:*",
 		"@ahademy/ui": "workspace:*",
 		"@inlang/paraglide-js": "catalog:",
+		"@tanstack/react-form": "catalog:",
 		"@tanstack/react-router": "catalog:",
 		"@typeonce/effect-machine": "catalog:",
 		"@typeonce/effect-machine-react": "catalog:",
 		"effect": "catalog:",
+		"idb-keyval": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:",
 		"varlock": "catalog:"
