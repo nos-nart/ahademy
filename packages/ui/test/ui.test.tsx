@@ -1,3 +1,12 @@
+import {
+	AHADEMY_REDACT_FEATURE_MATRIX,
+	AHADEMY_REDACT_OPTIONS,
+	isRedactRuntimeActive,
+	resolveAhademyRedactOptions,
+	transformRedactServerEscapeSource
+} from "@ahademy/config/redact"
+import * as React from "react"
+import * as ReactDOM from "react-dom"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
 import {
@@ -78,5 +87,31 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(html).toContain('data-slot="sensitive-input-container"')
 		expect(html).toContain('data-slot="sensitive-input-toggle"')
 		expect(html).not.toContain('data-slot="sensitive-input-copy"')
+	})
+
+	it("aliases react and react-dom to @tanstack/redact with the Ahademy SPA feature matrix", () => {
+		expect(isRedactRuntimeActive(React)).toBe(true)
+		expect(React.version).toBe("19.2.3")
+		expect(ReactDOM.version).toBe("19.2.3")
+		expect(AHADEMY_REDACT_OPTIONS.preset).toBe("full")
+		expect(AHADEMY_REDACT_FEATURE_MATRIX.hydration).toBe(false)
+		expect(AHADEMY_REDACT_FEATURE_MATRIX.activity).toBe(false)
+		expect(AHADEMY_REDACT_FEATURE_MATRIX.fragmentRefs).toBe(false)
+		expect(AHADEMY_REDACT_FEATURE_MATRIX.viewTransitions).toBe(false)
+		expect(AHADEMY_REDACT_FEATURE_MATRIX.portal).toBe(true)
+
+		const nanoOptions = resolveAhademyRedactOptions({
+			preset: "nano",
+			features: { context: true }
+		})
+		expect(nanoOptions.preset).toBe("nano")
+		expect(nanoOptions.features).toEqual({ context: true })
+
+		expect(() =>
+			transformRedactServerEscapeSource(
+				"export function escapeText(v) { return v }",
+				"/node_modules/@tanstack/redact/dist/server/escape.js"
+			)
+		).toThrow(/Failed to patch @tanstack\/redact server escape module/)
 	})
 })

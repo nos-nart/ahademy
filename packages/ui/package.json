@@ -34,6 +34,7 @@
 		"@ahademy/domain": "workspace:*",
 		"@base-ui/react": "catalog:",
 		"@comark/react": "catalog:",
+		"@tanstack/redact": "catalog:",
 		"@hookform/resolvers": "catalog:",
 		"clsx": "catalog:",
 		"cmdk": "catalog:",

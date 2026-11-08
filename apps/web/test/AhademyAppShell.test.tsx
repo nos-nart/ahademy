@@ -1,3 +1,4 @@
+import { isRedactRuntimeActive } from "@ahademy/config/redact"
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import {
 	ConceptId,
@@ -8,6 +9,7 @@ import {
 } from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
+import * as React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import {
 	AhademyAppShell,
@@ -57,6 +59,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 	it("renders accented Vietnamese navigation in Menubar, bg-dot-grid shell, top-right guest avatar, and footer by default", () => {
 		const html = renderToStaticMarkup(<AhademyAppShell initialTab="learn" />)
 
+		expect(isRedactRuntimeActive(React)).toBe(true)
 		expect(html).toContain("Ahademy")
 		expect(html).toContain("Tư duy ngược STEM")
 		expect(html).toContain("Bài học")
