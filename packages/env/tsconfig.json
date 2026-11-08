@@ -3,5 +3,5 @@
 	"compilerOptions": {
 		"rootDir": "."
 	},
-	"include": ["src/**/*", "test/**/*", "env.d.ts"]
+	"include": ["src/**/*", "test/**/*", "env.d.ts", "vitest.config.ts"]
 }
