@@ -9,12 +9,21 @@
 		"./redact": {
 			"types": "./redact.ts",
 			"import": "./redact.ts"
+		},
+		"./oxlint": {
+			"types": "./oxlint/index.ts",
+			"import": "./oxlint/index.ts"
 		}
+	},
+	"imports": {
+		"#oxlint-rules/*": "./oxlint/rules/*.ts",
+		"#oxlint-types": "./oxlint/types.ts"
 	},
 	"files": [
 		"tsconfig.base.json",
 		"tsconfig.react.json",
-		"redact.ts"
+		"redact.ts",
+		"oxlint"
 	],
 	"scripts": {
 		"typecheck": "tsc --noEmit"

@@ -295,29 +295,21 @@ export const makeDefaultStemBlock = (
 	}
 }
 
+const StemBlockJsonString = Schema.fromJsonString(StemBlockSpec)
+
 export const decodeStemBlockFence = (
 	language: string,
 	rawJson: string
 ): Effect.Effect<StemBlockSpec, InvalidStemBlockError> =>
 	Effect.gen(function*() {
-		let parsed: unknown
-		try {
-			parsed = JSON.parse(rawJson)
-		} catch (error) {
-			return yield* new InvalidStemBlockError({
-				language,
-				reason: `Invalid JSON in ${language} fence, ${String(error)}`
-			})
-		}
-
-		const decoded = yield* Schema.decodeUnknownEffect(StemBlockSpec)(
-			parsed
+		const decoded = yield* Schema.decodeUnknownEffect(StemBlockJsonString)(
+			rawJson
 		).pipe(
 			Effect.mapError(
 				(error) =>
 					new InvalidStemBlockError({
 						language,
-						reason: String(error)
+						reason: `Invalid JSON in ${language} fence, ${String(error)}`
 					})
 			)
 		)

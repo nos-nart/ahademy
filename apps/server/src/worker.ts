@@ -71,10 +71,7 @@ export const makeAhademyRpcRouterLayer = (
 			group: AhademyRpcs,
 			path: "/rpc",
 			protocol: "http"
-		}).pipe(
-			Layer.provide(handlersLayer),
-			Layer.provide(RpcSerialization.layerNdjson)
-		)
+		}).pipe(Layer.provide([handlersLayer, RpcSerialization.layerNdjson]))
 	).pipe(Layer.provide(HttpServer.layerServices))
 
 export interface AhademyWorkerHandler {

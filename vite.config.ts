@@ -1,4 +1,5 @@
 import { defineConfig } from "vite-plus"
+import { AHADEMY_OXLINT_OVERRIDES, AHADEMY_OXLINT_RULES } from "./packages/config/oxlint"
 
 export default defineConfig({
 	fmt: {
@@ -12,7 +13,8 @@ export default defineConfig({
 			{
 				name: "vite-plus",
 				specifier: "vite-plus/oxlint-plugin"
-			}
+			},
+			"./packages/config/oxlint/index.ts"
 		],
 		rules: {
 			"import/extensions": ["error", "never"],
@@ -23,8 +25,10 @@ export default defineConfig({
 			"effect-machine/no-conflicting-invocation-identity": "error",
 			"effect-machine/no-nondeterministic-planning": "error",
 			"effect-machine/no-redundant-resolve": "error",
-			"effect-machine/prefer-inline-handle": "error"
+			"effect-machine/prefer-inline-handle": "error",
+			...AHADEMY_OXLINT_RULES
 		},
+		overrides: [...AHADEMY_OXLINT_OVERRIDES],
 		options: {
 			typeAware: false,
 			typeCheck: false

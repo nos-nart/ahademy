@@ -41,7 +41,7 @@ export function DatePicker({
 		}
 	};
 
-	const handleClear = (e: React.MouseEvent) => {
+	const handleClear = (e: React.SyntheticEvent) => {
 		e.stopPropagation();
 		if (!isControlled) {
 			setUncontrolledValue(undefined);
@@ -101,7 +101,7 @@ export function DatePicker({
 						onClick={handleClear}
 						onKeyDown={(e) => {
 							if (e.key === "Enter" || e.key === " ") {
-								handleClear(e as unknown as React.MouseEvent);
+								handleClear(e);
 							}
 						}}
 						className="size-4 shrink-0 rounded text-muted-foreground hover:text-foreground inline-flex items-center justify-center cursor-pointer"
@@ -169,7 +169,7 @@ export function DateRangePicker({
 		onChange?.(range);
 	};
 
-	const handleClear = (e: React.MouseEvent) => {
+	const handleClear = (e: React.SyntheticEvent) => {
 		e.stopPropagation();
 		if (!isControlled) {
 			setUncontrolledValue(undefined);
@@ -235,7 +235,7 @@ export function DateRangePicker({
 						onClick={handleClear}
 						onKeyDown={(e) => {
 							if (e.key === "Enter" || e.key === " ") {
-								handleClear(e as unknown as React.MouseEvent);
+								handleClear(e);
 							}
 						}}
 						className="size-4 shrink-0 rounded text-muted-foreground hover:text-foreground inline-flex items-center justify-center cursor-pointer"

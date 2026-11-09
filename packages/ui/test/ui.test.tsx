@@ -1,4 +1,11 @@
 import {
+	AHADEMY_OXLINT_OVERRIDES,
+	AHADEMY_OXLINT_PLUGIN_NAME,
+	AHADEMY_OXLINT_RULE_CATALOG,
+	AHADEMY_OXLINT_RULES,
+	ahademyOxlintPlugin
+} from "@ahademy/config/oxlint"
+import {
 	AHADEMY_REDACT_FEATURE_MATRIX,
 	AHADEMY_REDACT_OPTIONS,
 	isRedactRuntimeActive,
@@ -113,5 +120,50 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 				"/node_modules/@tanstack/redact/dist/server/escape.js"
 			)
 		).toThrow(/Failed to patch @tanstack\/redact server escape module/)
+	})
+
+	it("exports the 22-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
+		expect(ahademyOxlintPlugin.meta.name).toBe(AHADEMY_OXLINT_PLUGIN_NAME)
+		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(22)
+		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(22)
+		for (const entry of AHADEMY_OXLINT_RULE_CATALOG) {
+			expect(ahademyOxlintPlugin.rules[entry.name]).toBeDefined()
+			expect(typeof ahademyOxlintPlugin.rules[entry.name].create).toBe("function")
+		}
+		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(18)
+		expect(AHADEMY_OXLINT_OVERRIDES).toHaveLength(2)
+		expect(AHADEMY_OXLINT_OVERRIDES[0]?.files).toContain("apps/server/src/**/*.ts")
+		expect(AHADEMY_OXLINT_OVERRIDES[1]?.files).toContain("packages/*/src/**/*.ts")
+
+		const reportedMessages: Array<string> = []
+		const primitivesVisitors = ahademyOxlintPlugin.rules[
+			"require-approved-ui-primitives"
+		].create({
+			filename: "/repo/apps/web/src/Screen.tsx",
+			options: [
+				{
+					applicationPathMarkers: ["/apps/web/src/"],
+					bannedElements: ["select"],
+					linkModule: "@tanstack/react-router"
+				}
+			],
+			sourceCode: {
+				getScope: () => ({ set: new Map(), upper: null })
+			},
+			report: ({ message }) => {
+				reportedMessages.push(message)
+			}
+		})
+		primitivesVisitors.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "select" }
+		})
+		primitivesVisitors.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "button" }
+		})
+		expect(reportedMessages).toEqual([
+			"Use an approved design-system component instead of <select>."
+		])
 	})
 })
