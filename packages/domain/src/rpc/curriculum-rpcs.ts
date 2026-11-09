@@ -13,7 +13,8 @@ export const ListConceptsRpc = Rpc.make("ListConcepts", {
 	payload: {
 		stage: Schema.optional(EducationStage),
 		gradeOrTrack: Schema.optional(Schema.String),
-		subject: Schema.optional(Subject)
+		subject: Schema.optional(Subject),
+		query: Schema.optional(Schema.String)
 	},
 	success: Schema.Array(ConceptSummary)
 })
@@ -22,7 +23,8 @@ export const ListConceptPacksRpc = Rpc.make("ListConceptPacks", {
 	payload: {
 		stage: Schema.optional(EducationStage),
 		gradeOrTrack: Schema.optional(Schema.String),
-		subject: Schema.optional(Subject)
+		subject: Schema.optional(Subject),
+		query: Schema.optional(Schema.String)
 	},
 	success: Schema.Array(ConceptPack)
 })

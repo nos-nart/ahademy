@@ -1,14 +1,29 @@
 import { Schema } from "effect"
 import {
+	ALL_STUDENT_GRADE_TRACKS,
 	type ConceptSearchCriteria,
+	ConceptSearchDifficultyFilter,
 	DEFAULT_CONCEPT_SEARCH_CRITERIA,
 	type EducationStage,
-	PracticeDifficulty,
-	Subject,
-	SUBJECT_VI_LABELS
+	formatGradeOrTrackLabel,
+	formatSubjectLabel,
+	GRADE_TRACK_EN_LABELS,
+	GRADE_TRACK_VI_LABELS,
+	resolveEducationStageForGradeTrack,
+	StudentGradeTrack,
+	Subject
 } from "../../curriculum"
 import { UserId } from "../../ids"
 import { TeacherVerificationStatus } from "../../rpc/admin-rpcs"
+
+export {
+	ALL_STUDENT_GRADE_TRACKS,
+	formatGradeOrTrackLabel,
+	GRADE_TRACK_EN_LABELS,
+	GRADE_TRACK_VI_LABELS,
+	resolveEducationStageForGradeTrack,
+	StudentGradeTrack
+}
 
 export const AccountRole = Schema.Literals(["student", "teacher", "admin"])
 export type AccountRole = typeof AccountRole.Type
@@ -16,100 +31,8 @@ export type AccountRole = typeof AccountRole.Type
 export const ProfileAuthStatus = Schema.Literals(["guest", "authenticated"])
 export type ProfileAuthStatus = typeof ProfileAuthStatus.Type
 
-export const PreferredDifficultyFilter = Schema.Literals([
-	"all",
-	...PracticeDifficulty.literals
-])
-export type PreferredDifficultyFilter = typeof PreferredDifficultyFilter.Type
-
-export const ALL_STUDENT_GRADE_TRACKS = [
-	"grade_4",
-	"grade_5",
-	"grade_6_clc_prep",
-	"grade_8",
-	"grade_9",
-	"grade_10_entrance_prep",
-	"grade_10",
-	"grade_11",
-	"grade_12",
-	"university_prep"
-] as const
-
-export const StudentGradeTrack = Schema.Literals(ALL_STUDENT_GRADE_TRACKS)
-export type StudentGradeTrack = typeof StudentGradeTrack.Type
-
-export const GRADE_TRACK_VI_LABELS: Readonly<Record<StudentGradeTrack, string>> =
-	{
-		grade_4: "Tiểu học • Lớp 4",
-		grade_5: "Tiểu học • Lớp 5",
-		grade_6_clc_prep: "Tiểu học • Ôn thi vào Lớp 6 CLC",
-		grade_8: "THCS • Lớp 8",
-		grade_9: "THCS • Lớp 9",
-		grade_10_entrance_prep: "THCS • Ôn thi vào Lớp 10",
-		grade_10: "Lớp 10",
-		grade_11: "Lớp 11",
-		grade_12: "Lớp 12",
-		university_prep: "Ôn thi ĐH"
-	}
-
-export const GRADE_TRACK_EN_LABELS: Readonly<Record<StudentGradeTrack, string>> =
-	{
-		grade_4: "Primary • Grade 4",
-		grade_5: "Primary • Grade 5",
-		grade_6_clc_prep: "Primary • Grade 6 Magnet Prep",
-		grade_8: "Secondary • Grade 8",
-		grade_9: "Secondary • Grade 9",
-		grade_10_entrance_prep: "Secondary • Grade 10 Entrance Prep",
-		grade_10: "Grade 10",
-		grade_11: "Grade 11",
-		grade_12: "Grade 12",
-		university_prep: "University Prep"
-	}
-
-export function resolveEducationStageForGradeTrack(
-	gradeOrTrack: StudentGradeTrack
-): EducationStage {
-	switch (gradeOrTrack) {
-		case "grade_4":
-		case "grade_5":
-		case "grade_6_clc_prep":
-			return "primary"
-		case "grade_8":
-		case "grade_9":
-		case "grade_10_entrance_prep":
-			return "middle"
-		case "grade_10":
-		case "grade_11":
-		case "grade_12":
-		case "university_prep":
-			return "high_school"
-	}
-}
-
-export function formatGradeOrTrackLabel(
-	gradeOrTrack: string,
-	locale: "vi" | "en" = "vi"
-): string {
-	const trimmed = gradeOrTrack.trim()
-	if (trimmed in GRADE_TRACK_VI_LABELS) {
-		const typedKey = trimmed as StudentGradeTrack
-		return locale === "en"
-			? GRADE_TRACK_EN_LABELS[typedKey]
-			: GRADE_TRACK_VI_LABELS[typedKey]
-	}
-	if (trimmed === "grade_10_chuyen_prep") {
-		return locale === "en"
-			? "Grade 10 Specialized Prep"
-			: "Ôn thi vào Lớp 10 Chuyên"
-	}
-	const gradeMatch = /^grade_(\d{1,2})$/.exec(trimmed)
-	if (gradeMatch !== null && gradeMatch[1] !== undefined) {
-		return locale === "en"
-			? `Grade ${gradeMatch[1]}`
-			: `Lớp ${gradeMatch[1]}`
-	}
-	return trimmed
-}
+export const PreferredDifficultyFilter = ConceptSearchDifficultyFilter
+export type PreferredDifficultyFilter = ConceptSearchDifficultyFilter
 
 export const AvatarFrameId = Schema.Literals([
 	"blueprint-starter",
@@ -264,9 +187,7 @@ export function formatAcademicIdentityBadge(
 	const primarySubject = profile.focusSubjects[0]
 	const subjectLabel =
 		primarySubject !== undefined
-			? locale === "en"
-				? primarySubject
-				: SUBJECT_VI_LABELS[primarySubject]
+			? formatSubjectLabel(primarySubject, locale)
 			: "STEM"
 
 	if (profile.accountRole === "admin") {
@@ -340,5 +261,108 @@ export function deriveConceptSearchCriteriaFromProfile(
 		focusedTopicSlugs: [...(profile.focusedTopicSlugs ?? [])],
 		difficulty: profile.preferredDifficulty ?? "all",
 		hasInteractiveLabOnly: false
+	}
+}
+
+function areReadonlyStringArraysEqual(
+	left: ReadonlyArray<string>,
+	right: ReadonlyArray<string>
+): boolean {
+	return (
+		left.length === right.length &&
+		left.every((item, index) => item === right[index])
+	)
+}
+
+export function areProfileLearningPreferencesEqual(
+	left: UserAcademicProfile,
+	right: UserAcademicProfile
+): boolean {
+	return (
+		left.userId === right.userId &&
+		isGuestAcademicProfile(left) === isGuestAcademicProfile(right) &&
+		left.onboardingCompleted === right.onboardingCompleted &&
+		left.gradeOrTrack === right.gradeOrTrack &&
+		areReadonlyStringArraysEqual(left.focusSubjects, right.focusSubjects) &&
+		areReadonlyStringArraysEqual(
+			left.focusedTopicSlugs ?? [],
+			right.focusedTopicSlugs ?? []
+		) &&
+		(left.preferredDifficulty ?? "all") ===
+			(right.preferredDifficulty ?? "all") &&
+		left.preferProfileFilterOnHome === right.preferProfileFilterOnHome
+	)
+}
+
+export interface HomeSearchProfileSyncState {
+	readonly criteria: ConceptSearchCriteria
+	readonly isUsingPreferences: boolean
+	readonly syncedProfile: UserAcademicProfile
+}
+
+export function createInitialHomeSearchProfileSyncState(
+	profile: UserAcademicProfile,
+	initialSelectedStage: "all" | EducationStage = "all",
+	initialSelectedSubject: "all" | Subject = "all"
+): HomeSearchProfileSyncState {
+	const hasExplicitInitialFilterProps =
+		initialSelectedStage !== "all" || initialSelectedSubject !== "all"
+	if (hasExplicitInitialFilterProps) {
+		return {
+			criteria: {
+				...DEFAULT_CONCEPT_SEARCH_CRITERIA,
+				stage: initialSelectedStage,
+				subjects:
+					initialSelectedSubject === "all" ? [] : [initialSelectedSubject]
+			},
+			isUsingPreferences: false,
+			syncedProfile: profile
+		}
+	}
+	if (hasSavedLearningPreferences(profile)) {
+		return {
+			criteria: deriveConceptSearchCriteriaFromProfile(profile),
+			isUsingPreferences: true,
+			syncedProfile: profile
+		}
+	}
+	return {
+		criteria: DEFAULT_CONCEPT_SEARCH_CRITERIA,
+		isUsingPreferences: false,
+		syncedProfile: profile
+	}
+}
+
+export function reconcileHomeSearchCriteriaWithProfile(
+	current: HomeSearchProfileSyncState,
+	nextProfile: UserAcademicProfile,
+	hasExplicitInitialFilterProps: boolean
+): HomeSearchProfileSyncState {
+	if (areProfileLearningPreferencesEqual(nextProfile, current.syncedProfile)) {
+		return current
+	}
+	if (hasExplicitInitialFilterProps) {
+		return {
+			...current,
+			syncedProfile: nextProfile
+		}
+	}
+	if (hasSavedLearningPreferences(nextProfile)) {
+		return {
+			criteria: deriveConceptSearchCriteriaFromProfile(nextProfile),
+			isUsingPreferences: true,
+			syncedProfile: nextProfile
+		}
+	}
+	if (nextProfile.preferProfileFilterOnHome === false) {
+		return {
+			criteria: DEFAULT_CONCEPT_SEARCH_CRITERIA,
+			isUsingPreferences: false,
+			syncedProfile: nextProfile
+		}
+	}
+	return {
+		...current,
+		syncedProfile: nextProfile
 	}
 }

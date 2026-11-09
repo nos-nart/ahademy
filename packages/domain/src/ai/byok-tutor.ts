@@ -436,9 +436,12 @@ export const BYOK_MODEL_SLUG_ALIASES_BY_PROVIDER: Readonly<
 		flash: "gemini-2.5-flash",
 		"gemini-flash": "gemini-2.5-flash",
 		"2.5-flash": "gemini-2.5-flash",
+		"gemini-1.5-flash": "gemini-2.5-flash",
+		"gemini-2.0-flash": "gemini-2.5-flash",
 		pro: "gemini-2.5-pro",
 		"gemini-pro": "gemini-2.5-pro",
 		"2.5-pro": "gemini-2.5-pro",
+		"gemini-1.5-pro": "gemini-2.5-pro",
 		"3.1-pro": "gemini-3.1-pro-preview",
 		"3-flash": "gemini-3-flash-preview"
 	},
@@ -456,10 +459,13 @@ export const BYOK_MODEL_SLUG_ALIASES_BY_PROVIDER: Readonly<
 		sonnet: "claude-sonnet-4-5",
 		"sonnet-4.5": "claude-sonnet-4-5",
 		"sonnet-4.6": "claude-sonnet-4-6",
+		"claude-3-5-sonnet-latest": "claude-sonnet-4-6",
+		"claude-3-7-sonnet-latest": "claude-sonnet-4-6",
 		opus: "claude-opus-4-6",
 		"claude-opus-4-1": "claude-opus-4-6",
 		haiku: "claude-haiku-4-5",
-		"haiku-4.5": "claude-haiku-4-5"
+		"haiku-4.5": "claude-haiku-4-5",
+		"claude-3-5-haiku-latest": "claude-haiku-4-5"
 	},
 	openrouter: {
 		"gemini-flash": "google/gemini-2.5-flash",
@@ -597,7 +603,10 @@ export const readCustomByokModelEntries = (
 		if (!record || typeof record.slug !== "string") {
 			continue
 		}
-		const slug = normalizeCustomByokModelSlug(record.slug)
+		const slug =
+			provider !== undefined
+				? normalizeByokModelSlug(record.slug, provider)
+				: normalizeCustomByokModelSlug(record.slug)
 		const lowerSlug = slug.toLowerCase()
 		if (
 			slug.length === 0 ||
@@ -635,6 +644,15 @@ export const resolveSelectableByokModel = (
 	if (trimmed.length === 0) {
 		return catalog.defaultModel
 	}
+	const normalized = normalizeByokModelSlug(trimmed, provider)
+	if (normalized.length > 0) {
+		const remappedMatch = allOptions.find(
+			(opt) => opt.slug.toLowerCase() === normalized.toLowerCase()
+		)
+		if (remappedMatch !== undefined) {
+			return remappedMatch.slug
+		}
+	}
 	const direct = allOptions.find((opt) => opt.slug === trimmed)
 	if (direct !== undefined) {
 		return direct.slug
@@ -645,12 +663,7 @@ export const resolveSelectableByokModel = (
 	if (byLabel !== undefined) {
 		return byLabel.slug
 	}
-	const normalized = normalizeByokModelSlug(trimmed, provider)
-	if (normalized.length === 0) {
-		return catalog.defaultModel
-	}
-	const resolved = allOptions.find((opt) => opt.slug === normalized)
-	return resolved !== undefined ? resolved.slug : catalog.defaultModel
+	return catalog.defaultModel
 }
 
 export const TutorThreadId = Schema.String.pipe(Schema.brand("TutorThreadId"))
@@ -1516,28 +1529,8 @@ export const generateByokHomeworkBreakdownWithTanStackAi = Effect.fn(
 				})
 		)
 	)
-	yield* validateMarkdownStemBlocks(
-		breakdown.realWorldHook.explanationMarkdown
-	).pipe(
-		Effect.mapError(
-			(stemError) =>
-				new AIError({
-					message: stemError.message,
-					cause: stemError
-				})
-		)
-	)
-	yield* validateMarkdownStemBlocks(breakdown.analogyBlock.bodyMarkdown).pipe(
-		Effect.mapError(
-			(stemError) =>
-				new AIError({
-					message: stemError.message,
-					cause: stemError
-				})
-		)
-	)
-	for (const hint of breakdown.socraticHints ?? []) {
-		yield* validateMarkdownStemBlocks(hint.hintMarkdown).pipe(
+	const validateBreakdownStemField = (markdown: string) =>
+		validateMarkdownStemBlocks(markdown).pipe(
 			Effect.mapError(
 				(stemError) =>
 					new AIError({
@@ -1546,17 +1539,17 @@ export const generateByokHomeworkBreakdownWithTanStackAi = Effect.fn(
 					})
 			)
 		)
-	}
-	if (breakdown.commonTrapWarning !== undefined) {
-		yield* validateMarkdownStemBlocks(breakdown.commonTrapWarning).pipe(
-			Effect.mapError(
-				(stemError) =>
-					new AIError({
-						message: stemError.message,
-						cause: stemError
-					})
-			)
-		)
+
+	const stemMarkdownFields: ReadonlyArray<string> = [
+		breakdown.realWorldHook.explanationMarkdown,
+		breakdown.analogyBlock.bodyMarkdown,
+		...(breakdown.socraticHints ?? []).map((hint) => hint.hintMarkdown),
+		...(breakdown.commonTrapWarning !== undefined
+			? [breakdown.commonTrapWarning]
+			: [])
+	]
+	for (const markdownField of stemMarkdownFields) {
+		yield* validateBreakdownStemField(markdownField)
 	}
 
 	return breakdown
@@ -2354,6 +2347,19 @@ export const setTutorThreadModelSelection = <
 	}
 }
 
+const normalizePersistedModelSelectionMap = (
+	rawMap: Readonly<Record<string, ByokModelSelection>> | undefined
+): Record<string, ByokModelSelection> => {
+	if (rawMap === undefined) {
+		return {}
+	}
+	const next: Record<string, ByokModelSelection> = {}
+	for (const [key, selection] of Object.entries(rawMap)) {
+		next[key] = createByokModelSelection(selection.provider, selection.model)
+	}
+	return next
+}
+
 export const decodePersistedTutorThreadStore = (
 	rawJson: string | null | undefined
 ): PersistedTutorThreadStoreState | null => {
@@ -2369,7 +2375,23 @@ export const decodePersistedTutorThreadStore = (
 		if (decoded.value.version !== TUTOR_THREADS_STORAGE_VERSION) {
 			return null
 		}
-		return decoded.value.state
+		const rawState = decoded.value.state
+		return {
+			...rawState,
+			stickyModelSelectionByProvider: normalizePersistedModelSelectionMap(
+				rawState.stickyModelSelectionByProvider
+			),
+			threads: rawState.threads.map((thread) => ({
+				...thread,
+				...(thread.modelSelectionByProvider !== undefined
+					? {
+							modelSelectionByProvider: normalizePersistedModelSelectionMap(
+								thread.modelSelectionByProvider
+							)
+						}
+					: {})
+			}))
+		}
 	} catch {
 		return null
 	}

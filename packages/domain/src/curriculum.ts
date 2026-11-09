@@ -102,6 +102,109 @@ export const SUBJECT_METHODOLOGY_LABELS_EN: Readonly<Record<Subject, string>> = 
 	technology: "Engineering Principles & Practical System Design"
 }
 
+export function formatStageLabel(
+	stage: EducationStage,
+	locale: "vi" | "en" = "vi"
+): string {
+	return locale === "en" ? STAGE_EN_LABELS[stage] : STAGE_VI_LABELS[stage]
+}
+
+export function formatSubjectLabel(
+	subject: Subject,
+	locale: "vi" | "en" = "vi"
+): string {
+	return locale === "en" ? SUBJECT_EN_LABELS[subject] : SUBJECT_VI_LABELS[subject]
+}
+
+export const ALL_STUDENT_GRADE_TRACKS = [
+	"grade_4",
+	"grade_5",
+	"grade_6_clc_prep",
+	"grade_8",
+	"grade_9",
+	"grade_10_entrance_prep",
+	"grade_10",
+	"grade_11",
+	"grade_12",
+	"university_prep"
+] as const
+
+export const StudentGradeTrack = Schema.Literals(ALL_STUDENT_GRADE_TRACKS)
+export type StudentGradeTrack = typeof StudentGradeTrack.Type
+
+export const GRADE_TRACK_VI_LABELS: Readonly<Record<StudentGradeTrack, string>> =
+	{
+		grade_4: "Tiểu học • Lớp 4",
+		grade_5: "Tiểu học • Lớp 5",
+		grade_6_clc_prep: "Tiểu học • Ôn thi vào Lớp 6 CLC",
+		grade_8: "THCS • Lớp 8",
+		grade_9: "THCS • Lớp 9",
+		grade_10_entrance_prep: "THCS • Ôn thi vào Lớp 10",
+		grade_10: "Lớp 10",
+		grade_11: "Lớp 11",
+		grade_12: "Lớp 12",
+		university_prep: "Ôn thi ĐH"
+	}
+
+export const GRADE_TRACK_EN_LABELS: Readonly<Record<StudentGradeTrack, string>> =
+	{
+		grade_4: "Primary • Grade 4",
+		grade_5: "Primary • Grade 5",
+		grade_6_clc_prep: "Primary • Grade 6 Magnet Prep",
+		grade_8: "Secondary • Grade 8",
+		grade_9: "Secondary • Grade 9",
+		grade_10_entrance_prep: "Secondary • Grade 10 Entrance Prep",
+		grade_10: "Grade 10",
+		grade_11: "Grade 11",
+		grade_12: "Grade 12",
+		university_prep: "University Prep"
+	}
+
+export function resolveEducationStageForGradeTrack(
+	gradeOrTrack: StudentGradeTrack
+): EducationStage {
+	switch (gradeOrTrack) {
+		case "grade_4":
+		case "grade_5":
+		case "grade_6_clc_prep":
+			return "primary"
+		case "grade_8":
+		case "grade_9":
+		case "grade_10_entrance_prep":
+			return "middle"
+		case "grade_10":
+		case "grade_11":
+		case "grade_12":
+		case "university_prep":
+			return "high_school"
+	}
+}
+
+export function formatGradeOrTrackLabel(
+	gradeOrTrack: string,
+	locale: "vi" | "en" = "vi"
+): string {
+	const trimmed = gradeOrTrack.trim()
+	if (trimmed in GRADE_TRACK_VI_LABELS) {
+		const typedKey = trimmed as StudentGradeTrack
+		return locale === "en"
+			? GRADE_TRACK_EN_LABELS[typedKey]
+			: GRADE_TRACK_VI_LABELS[typedKey]
+	}
+	if (trimmed === "grade_10_chuyen_prep") {
+		return locale === "en"
+			? "Grade 10 Specialized Prep"
+			: "Ôn thi vào Lớp 10 Chuyên"
+	}
+	const gradeMatch = /^grade_(\d{1,2})$/.exec(trimmed)
+	if (gradeMatch !== null && gradeMatch[1] !== undefined) {
+		return locale === "en"
+			? `Grade ${gradeMatch[1]}`
+			: `Lớp ${gradeMatch[1]}`
+	}
+	return trimmed
+}
+
 export function formatSubjectPaperHeader(subject: Subject): string {
 	return `MÔN: ${SUBJECT_VI_LABELS[subject].toUpperCase()}`
 }
@@ -531,9 +634,7 @@ export const validateBackwardTree = (
 
 export const ConceptSearchDifficultyFilter = Schema.Literals([
 	"all",
-	"basic",
-	"intermediate",
-	"advanced"
+	...PracticeDifficulty.literals
 ])
 export type ConceptSearchDifficultyFilter =
 	typeof ConceptSearchDifficultyFilter.Type
@@ -541,7 +642,7 @@ export type ConceptSearchDifficultyFilter =
 export interface ConceptSearchCriteria {
 	readonly query: string
 	readonly stage: "all" | EducationStage
-	readonly gradeOrTrack: "all" | string
+	readonly gradeOrTrack: "all" | StudentGradeTrack
 	readonly subjects: ReadonlyArray<Subject>
 	readonly focusedTopicSlugs: ReadonlyArray<string>
 	readonly difficulty: ConceptSearchDifficultyFilter
@@ -570,7 +671,7 @@ export const DEFAULT_CONCEPT_SEARCH_CRITERIA: ConceptSearchCriteria = {
 	hasInteractiveLabOnly: false
 }
 
-function normalizeSearchToken(input: string): string {
+export function normalizeConceptSearchToken(input: string): string {
 	return input
 		.trim()
 		.toLowerCase()
@@ -578,6 +679,8 @@ function normalizeSearchToken(input: string): string {
 		.replace(/[\u0300-\u036f]/g, "")
 		.replace(/đ/g, "d")
 }
+
+const normalizeSearchToken = normalizeConceptSearchToken
 
 function normalizeGradeComparisonKey(gradeOrTrack: string): string {
 	const cleaned = normalizeSearchToken(gradeOrTrack)
@@ -780,6 +883,17 @@ function computeConceptSearchScore(
 		}
 	}
 	return score
+}
+
+export function matchesConceptPackQuery(
+	pack: ConceptPack,
+	query: string
+): boolean {
+	const normalizedQuery = normalizeSearchToken(query)
+	if (normalizedQuery.length === 0) {
+		return true
+	}
+	return buildConceptSearchHaystack(pack).includes(normalizedQuery)
 }
 
 export function filterAndRankConceptPacks(

@@ -9,14 +9,10 @@ import {
 	deriveConceptSearchCriteriaFromProfile,
 	type EducationStage,
 	formatGradeOrTrackLabel,
-	GRADE_TRACK_EN_LABELS,
-	GRADE_TRACK_VI_LABELS,
-	STAGE_EN_LABELS,
-	STAGE_VI_LABELS,
+	formatStageLabel,
+	formatSubjectLabel,
 	type StudentGradeTrack,
 	type Subject,
-	SUBJECT_EN_LABELS,
-	SUBJECT_VI_LABELS,
 	type UserAcademicProfile
 } from "@ahademy/domain"
 import {
@@ -29,12 +25,13 @@ import {
 	Dialog,
 	Field,
 	Input,
+	InputGroup,
 	Select,
 	Switch
 } from "@ahademy/ui"
 import { useForm } from "@tanstack/react-form"
 import { useState } from "react"
-import { type AhademyLocale, useI18n } from "../../i18n"
+import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
 
 const LEARN_FILTER_STAGES: ReadonlyArray<EducationStage> = [
 	"primary",
@@ -42,31 +39,39 @@ const LEARN_FILTER_STAGES: ReadonlyArray<EducationStage> = [
 	"high_school"
 ]
 
-function formatSubjectLabel(subject: Subject, locale: AhademyLocale): string {
-	return locale === "en"
-		? SUBJECT_EN_LABELS[subject]
-		: SUBJECT_VI_LABELS[subject]
+function formatDifficultyOptionLabel(
+	difficulty: ConceptSearchDifficultyFilter,
+	learnHero: I18nMessages["learnHero"]
+): string {
+	switch (difficulty) {
+		case "all":
+			return learnHero.difficultyAll
+		case "basic":
+			return learnHero.difficultyBasic
+		case "intermediate":
+			return learnHero.difficultyIntermediate
+		case "advanced":
+			return learnHero.difficultyAdvanced
+	}
 }
 
 function LearnHeroIllustration({
 	locale,
+	learnHero,
 	activeConcept,
 	profile,
 	isUsingPreferences
 }: {
 	readonly locale: AhademyLocale
+	readonly learnHero: I18nMessages["learnHero"]
 	readonly activeConcept: ConceptPack | undefined
 	readonly profile: UserAcademicProfile
 	readonly isUsingPreferences: boolean
 }) {
 	const stageLabel =
 		activeConcept !== undefined
-			? locale === "en"
-				? STAGE_EN_LABELS[activeConcept.stage]
-				: STAGE_VI_LABELS[activeConcept.stage]
-			: locale === "en"
-				? "K-12 STEM"
-				: "STEM Phổ thông"
+			? formatStageLabel(activeConcept.stage, locale)
+			: learnHero.defaultStageLabel
 	const subjectLabel =
 		activeConcept !== undefined
 			? formatSubjectLabel(activeConcept.subject, locale)
@@ -78,11 +83,7 @@ function LearnHeroIllustration({
 
 	return (
 		<aside
-			aria-label={
-				locale === "en"
-					? "Backward-chaining STEM reasoning illustration"
-					: "Minh họa cây suy luận ngược STEM"
-			}
+			aria-label={learnHero.illustrationPanelAria}
 			data-slot="learn-hero-illustration-panel"
 			className="relative flex flex-col justify-between overflow-hidden rounded-lg border-2 border-border bg-muted/25 p-5"
 		>
@@ -104,11 +105,7 @@ function LearnHeroIllustration({
 					viewBox="0 0 420 210"
 					fill="none"
 					role="img"
-					aria-label={
-						locale === "en"
-							? "Backward reasoning DAG from Goal to Formula and Given Facts"
-							: "Sơ đồ suy luận ngược từ Đích cần tìm về Công thức và Giả thiết"
-					}
+					aria-label={learnHero.illustrationSvgAria}
 					className="h-auto w-full"
 				>
 					<defs>
@@ -133,7 +130,6 @@ function LearnHeroIllustration({
 						</linearGradient>
 					</defs>
 
-					{/* Background grid & orbital ring */}
 					<ellipse
 						cx="210"
 						cy="108"
@@ -154,7 +150,6 @@ function LearnHeroIllustration({
 						strokeWidth="1.2"
 					/>
 
-					{/* Edges from Goal (top) -> Formula (center) -> Given Facts (bottom) */}
 					<path
 						d="M 210 52 L 210 88"
 						stroke="hsl(38, 92%, 45%)"
@@ -181,7 +176,6 @@ function LearnHeroIllustration({
 						strokeDasharray="4 4"
 					/>
 
-					{/* Top Goal Node */}
 					<rect
 						x="146"
 						y="20"
@@ -201,10 +195,9 @@ function LearnHeroIllustration({
 						fontSize="11"
 						fontWeight="700"
 					>
-						{locale === "en" ? "1. GOAL TARGET" : "1. ĐÍCH CẦN TÌM"}
+						{learnHero.svgGoalNode}
 					</text>
 
-					{/* Center Formula / Rule Node */}
 					<rect
 						x="136"
 						y="88"
@@ -224,10 +217,9 @@ function LearnHeroIllustration({
 						fontSize="11"
 						fontWeight="700"
 					>
-						{locale === "en" ? "2. CORE FORMULA" : "2. CÔNG THỨC GỐC"}
+						{learnHero.svgFormulaNode}
 					</text>
 
-					{/* Distractor / Trap Node */}
 					<rect
 						x="302"
 						y="96"
@@ -248,10 +240,9 @@ function LearnHeroIllustration({
 						fontWeight="600"
 						opacity="0.8"
 					>
-						{locale === "en" ? "✕ Trap Check" : "✕ Bẫy công thức"}
+						{learnHero.svgTrapNode}
 					</text>
 
-					{/* Bottom Left Given Fact Node */}
 					<rect
 						x="52"
 						y="156"
@@ -271,10 +262,9 @@ function LearnHeroIllustration({
 						fontSize="10"
 						fontWeight="600"
 					>
-						{locale === "en" ? "3a. Given Fact A" : "3a. Giả thiết A"}
+						{learnHero.svgFactANode}
 					</text>
 
-					{/* Bottom Right Given Fact Node */}
 					<rect
 						x="242"
 						y="156"
@@ -294,7 +284,7 @@ function LearnHeroIllustration({
 						fontSize="10"
 						fontWeight="600"
 					>
-						{locale === "en" ? "3b. Given Fact B" : "3b. Giả thiết B"}
+						{learnHero.svgFactBNode}
 					</text>
 				</svg>
 			</div>
@@ -303,13 +293,11 @@ function LearnHeroIllustration({
 				<span className="truncate font-medium text-foreground">
 					{activeConcept !== undefined
 						? activeConcept.title
-						: locale === "en"
-							? "Select a topic to begin"
-							: "Chọn chủ đề để bắt đầu"}
+						: learnHero.selectTopicPrompt}
 				</span>
 				{activeConcept?.interactiveLab !== undefined ? (
 					<Badge variant="secondary" data-slot="learn-hero-lab-badge">
-						{locale === "en" ? "Interactive Lab" : "Phòng thí nghiệm"}
+						{learnHero.interactiveLabBadge}
 					</Badge>
 				) : null}
 			</div>
@@ -411,11 +399,8 @@ export function LearnHeroAndSearch({
 
 			if (value.saveAsDefaultPreferences) {
 				const chosenGrade: StudentGradeTrack =
-					value.gradeOrTrack !== "all" &&
-					(ALL_STUDENT_GRADE_TRACKS as ReadonlyArray<string>).includes(
-						value.gradeOrTrack
-					)
-						? (value.gradeOrTrack as StudentGradeTrack)
+					value.gradeOrTrack !== "all"
+						? value.gradeOrTrack
 						: profile.gradeOrTrack
 				const chosenSubjects: ReadonlyArray<Subject> =
 					value.subjects.length > 0 ? value.subjects : profile.focusSubjects
@@ -474,16 +459,9 @@ export function LearnHeroAndSearch({
 			data-slot="learn-hero-section"
 			className="space-y-4"
 		>
-			<Card
-				size="sm"
-				className="border-2 border-border bg-card/90"
-			>
+			<Card size="sm" className="border-2 border-border bg-card/90">
 				<CardContent className="grid gap-6 py-5 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
-					{/* Left Column: Hero Copy + Search Box + Quick Explorer Bar */}
-					<div
-						data-slot="learn-hero-search-panel"
-						className="space-y-4"
-					>
+					<div data-slot="learn-hero-search-panel" className="space-y-4">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div className="flex flex-wrap items-center gap-2">
 								<Badge variant="secondary" data-slot="learn-scope-badge">
@@ -535,52 +513,10 @@ export function LearnHeroAndSearch({
 							</p>
 						</div>
 
-						{/* Search Box + Advanced Search Dialog Trigger */}
 						<div
 							data-slot="learn-hero-search-row"
 							className="flex flex-wrap items-center gap-2"
 						>
-							<div className="relative min-w-[220px] flex-1">
-								<Input
-									type="search"
-									data-slot="learn-hero-search-input"
-									aria-label={t.learnHero.queryLabel}
-									value={criteria.query}
-									onChange={(e) => {
-										const nextQuery = e.currentTarget.value
-										onUpdateCriteria(
-											{
-												...criteria,
-												query: nextQuery
-											},
-											false
-										)
-										onSelectConceptId(undefined)
-									}}
-									placeholder={t.learnHero.searchPlaceholder}
-									className="w-full pr-16"
-								/>
-								{criteria.query.length > 0 ? (
-									<button
-										type="button"
-										data-slot="learn-hero-search-clear-btn"
-										onClick={() => {
-											onUpdateCriteria(
-												{
-													...criteria,
-													query: ""
-												},
-												isUsingPreferences
-											)
-											onSelectConceptId(undefined)
-										}}
-										className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
-									>
-										{t.learnHero.searchClear}
-									</button>
-								) : null}
-							</div>
-
 							<Dialog.Root
 								open={isAdvancedOpen}
 								onOpenChange={(nextOpen) => {
@@ -590,28 +526,68 @@ export function LearnHeroAndSearch({
 									setIsAdvancedOpen(nextOpen)
 								}}
 							>
-								<Dialog.Trigger
-									render={
-										<Button
-											type="button"
-											size="sm"
-											variant={activeFilterCount > 0 ? "default" : "secondary"}
-											data-slot="learn-advanced-search-trigger"
-											onClick={handleOpenAdvancedDialog}
-										/>
-									}
-								>
-									<span>{t.learnHero.advancedButton}</span>
-									{activeFilterCount > 0 ? (
-										<Badge
-											variant="secondary"
-											data-slot="learn-advanced-filter-count"
-											className="ml-1"
+								<InputGroup className="min-w-[220px] flex-1">
+									<InputGroup.Input
+										type="search"
+										data-slot="learn-hero-search-input"
+										aria-label={t.learnHero.queryLabel}
+										value={criteria.query}
+										onChange={(e) => {
+											const nextQuery = e.currentTarget.value
+											onUpdateCriteria(
+												{
+													...criteria,
+													query: nextQuery
+												},
+												false
+											)
+											onSelectConceptId(undefined)
+										}}
+										placeholder={t.learnHero.searchPlaceholder}
+									/>
+									{criteria.query.length > 0 ? (
+										<InputGroup.Button
+											data-slot="learn-hero-search-clear-btn"
+											onClick={() => {
+												onUpdateCriteria(
+													{
+														...criteria,
+														query: ""
+													},
+													isUsingPreferences
+												)
+												onSelectConceptId(undefined)
+											}}
+											className="border-l border-border text-[11px] font-semibold text-muted-foreground hover:text-foreground"
 										>
-											{activeFilterCount}
-										</Badge>
+											{t.learnHero.searchClear}
+										</InputGroup.Button>
 									) : null}
-								</Dialog.Trigger>
+									<Dialog.Trigger
+										render={
+											<InputGroup.Button
+												data-slot="learn-advanced-search-trigger"
+												onClick={handleOpenAdvancedDialog}
+												className={
+													activeFilterCount > 0
+														? "bg-primary/15 text-foreground"
+														: undefined
+												}
+											/>
+										}
+									>
+										<span>{t.learnHero.advancedButton}</span>
+										{activeFilterCount > 0 ? (
+											<Badge
+												variant="secondary"
+												data-slot="learn-advanced-filter-count"
+												className="ml-1"
+											>
+												{activeFilterCount}
+											</Badge>
+										) : null}
+									</Dialog.Trigger>
+								</InputGroup>
 
 								<Dialog.Content
 									data-slot="learn-advanced-search-dialog"
@@ -680,12 +656,11 @@ export function LearnHeroAndSearch({
 															>
 																<Select.Value>
 																	{field.state.value === "all"
-																		? locale === "en"
-																			? "All K-12 Stages"
-																			: "Tất cả Cấp học"
-																		: locale === "en"
-																			? STAGE_EN_LABELS[field.state.value]
-																			: STAGE_VI_LABELS[field.state.value]}
+																		? t.learnHero.allStagesOption
+																		: formatStageLabel(
+																				field.state.value,
+																				locale
+																			)}
 																</Select.Value>
 																<Select.Icon />
 															</Select.Trigger>
@@ -695,9 +670,7 @@ export function LearnHeroAndSearch({
 																		<Select.List>
 																			<Select.Item value="all">
 																				<Select.ItemText>
-																					{locale === "en"
-																						? "All K-12 Stages"
-																						: "Tất cả Cấp học"}
+																					{t.learnHero.allStagesOption}
 																				</Select.ItemText>
 																				<Select.ItemIndicator>
 																					✓
@@ -706,9 +679,7 @@ export function LearnHeroAndSearch({
 																			{LEARN_FILTER_STAGES.map((stage) => (
 																				<Select.Item key={stage} value={stage}>
 																					<Select.ItemText>
-																						{locale === "en"
-																							? STAGE_EN_LABELS[stage]
-																							: STAGE_VI_LABELS[stage]}
+																						{formatStageLabel(stage, locale)}
 																					</Select.ItemText>
 																					<Select.ItemIndicator>
 																						✓
@@ -737,7 +708,9 @@ export function LearnHeroAndSearch({
 															value={field.state.value}
 															onValueChange={(nextGrade) => {
 																if (nextGrade !== null) {
-																	field.handleChange(nextGrade)
+																	field.handleChange(
+																		nextGrade as "all" | StudentGradeTrack
+																	)
 																}
 															}}
 														>
@@ -772,9 +745,10 @@ export function LearnHeroAndSearch({
 																			{ALL_STUDENT_GRADE_TRACKS.map((grade) => (
 																				<Select.Item key={grade} value={grade}>
 																					<Select.ItemText>
-																						{locale === "en"
-																							? GRADE_TRACK_EN_LABELS[grade]
-																							: GRADE_TRACK_VI_LABELS[grade]}
+																						{formatGradeOrTrackLabel(
+																							grade,
+																							locale
+																						)}
 																					</Select.ItemText>
 																					<Select.ItemIndicator>
 																						✓
@@ -893,13 +867,10 @@ export function LearnHeroAndSearch({
 																className="w-full"
 															>
 																<Select.Value>
-																	{field.state.value === "all"
-																		? t.learnHero.difficultyAll
-																		: field.state.value === "basic"
-																			? t.learnHero.difficultyBasic
-																			: field.state.value === "intermediate"
-																				? t.learnHero.difficultyIntermediate
-																				: t.learnHero.difficultyAdvanced}
+																	{formatDifficultyOptionLabel(
+																		field.state.value,
+																		t.learnHero
+																	)}
 																</Select.Value>
 																<Select.Icon />
 															</Select.Trigger>
@@ -1021,7 +992,6 @@ export function LearnHeroAndSearch({
 							</Dialog.Root>
 						</div>
 
-						{/* Compact Quick Explorer & Active Filter Chips */}
 						<div
 							data-slot="learn-explorer-bar"
 							className="space-y-3 rounded-md border border-border bg-muted/20 p-3"
@@ -1031,7 +1001,7 @@ export function LearnHeroAndSearch({
 								className="flex flex-wrap items-center gap-1.5 border-b border-border pb-2.5"
 							>
 								<span className="mr-1 text-xs font-bold uppercase tracking-wide text-foreground">
-									{locale === "en" ? "Stage:" : "Cấp học:"}
+									{t.learnHero.stagePrefix}
 								</span>
 								<Button
 									type="button"
@@ -1050,7 +1020,7 @@ export function LearnHeroAndSearch({
 										onSelectConceptId(undefined)
 									}}
 								>
-									{locale === "en" ? "All K-12 Stages" : "Tất cả Cấp học"}
+									{t.learnHero.allStagesOption}
 								</Button>
 								{LEARN_FILTER_STAGES.map((stage) => (
 									<Button
@@ -1071,9 +1041,7 @@ export function LearnHeroAndSearch({
 											onSelectConceptId(undefined)
 										}}
 									>
-										{locale === "en"
-											? STAGE_EN_LABELS[stage]
-											: STAGE_VI_LABELS[stage]}
+										{formatStageLabel(stage, locale)}
 									</Button>
 								))}
 							</div>
@@ -1084,7 +1052,7 @@ export function LearnHeroAndSearch({
 										htmlFor="learn-subject-select"
 										className="text-xs font-bold uppercase tracking-wide text-foreground"
 									>
-										{locale === "en" ? "Subject:" : "Chọn môn học:"}
+										{t.learnHero.subjectPrefix}
 									</label>
 									<Select.Root
 										value={selectedSubjectSingle}
@@ -1105,19 +1073,17 @@ export function LearnHeroAndSearch({
 										<Select.Trigger
 											id="learn-subject-select"
 											data-slot="learn-subject-select"
-											aria-label={locale === "en" ? "Subject" : "Chọn môn học"}
+											aria-label={t.learnHero.subjectSelectAria}
 											className="h-8 text-xs font-semibold"
 										>
 											<Select.Value>
 												{selectedSubjectSingle === "all"
 													? criteria.subjects.length > 1
-														? `${criteria.subjects.length} ${locale === "en" ? "STEM Subjects" : "môn trọng tâm"}`
-														: locale === "en"
-															? "All Subjects (7 STEM)"
-															: "Tất cả môn học (7 môn STEM)"
-													: locale === "en"
-														? selectedSubjectSingle
-														: SUBJECT_VI_LABELS[selectedSubjectSingle]}
+														? t.learnHero.selectedSubjectsCountFormat(
+																criteria.subjects.length
+															)
+														: t.learnHero.allSubjectsOption
+													: formatSubjectLabel(selectedSubjectSingle, locale)}
 											</Select.Value>
 											<Select.Icon />
 										</Select.Trigger>
@@ -1127,18 +1093,14 @@ export function LearnHeroAndSearch({
 													<Select.List>
 														<Select.Item value="all">
 															<Select.ItemText>
-																{locale === "en"
-																	? "All Subjects (7 STEM)"
-																	: "Tất cả môn học (7 môn STEM)"}
+																{t.learnHero.allSubjectsOption}
 															</Select.ItemText>
 															<Select.ItemIndicator>✓</Select.ItemIndicator>
 														</Select.Item>
 														{ALL_STEM_SUBJECTS.map((subj) => (
 															<Select.Item key={subj} value={subj}>
 																<Select.ItemText>
-																	{locale === "en"
-																		? subj
-																		: SUBJECT_VI_LABELS[subj]}
+																	{formatSubjectLabel(subj, locale)}
 																</Select.ItemText>
 																<Select.ItemIndicator>✓</Select.ItemIndicator>
 															</Select.Item>
@@ -1150,8 +1112,7 @@ export function LearnHeroAndSearch({
 									</Select.Root>
 
 									<Badge variant="secondary">
-										{filteredPacks.length}{" "}
-										{locale === "en" ? "topics" : "chủ đề"}
+										{t.learnHero.topicCountBadgeFormat(filteredPacks.length)}
 									</Badge>
 
 									{criteria.gradeOrTrack !== "all" ? (
@@ -1168,7 +1129,10 @@ export function LearnHeroAndSearch({
 											variant="secondary"
 											data-slot="learn-active-filter-chip"
 										>
-											{criteria.difficulty}
+											{formatDifficultyOptionLabel(
+												criteria.difficulty,
+												t.learnHero
+											)}
 										</Badge>
 									) : null}
 								</div>
@@ -1181,9 +1145,7 @@ export function LearnHeroAndSearch({
 										data-slot="open-admin-lesson-builder-btn"
 										onClick={onOpenAdminLessonBuilder}
 									>
-										{locale === "en"
-											? "+ Add / Edit Topics (Admin)"
-											: "+ Soạn / Sửa Chủ đề (Admin)"}
+										{t.learnHero.adminTopicsButton}
 									</Button>
 								) : null}
 							</div>
@@ -1250,9 +1212,9 @@ export function LearnHeroAndSearch({
 						</div>
 					</div>
 
-					{/* Right Column: Bespoke Backward-Chaining STEM SVG Illustration */}
 					<LearnHeroIllustration
 						locale={locale}
+						learnHero={t.learnHero}
 						activeConcept={activeConcept}
 						profile={profile}
 						isUsingPreferences={isUsingPreferences}

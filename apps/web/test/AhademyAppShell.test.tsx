@@ -24,6 +24,7 @@ import {
 	deLocalizeUrl,
 	draftAdminExamAtom,
 	examCatalogAtom,
+	hydrateConceptCatalogFromRpc,
 	localizeUrl,
 	MESSAGES,
 	m,
@@ -1034,9 +1035,20 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			vietnameseDiacriticRegex.test(byokDrawerSource),
 			"Route all Vietnamese copy in apps/web/src/ByokHomeworkSolverDrawer.tsx through messages/vi.json and messages/en.json (t.byok.*)"
 		).toBe(false)
+
+		const learnHeroSource = readFileSync(
+			resolve(repoRoot, "apps/web/src/domains/curriculum/LearnHeroAndSearch.tsx"),
+			"utf8"
+		)
+		const userSettingsSource = readFileSync(
+			resolve(repoRoot, "apps/web/src/domains/identity/UserSettingsScreen.tsx"),
+			"utf8"
+		).replaceAll(/variant=\{locale\s*===\s*["'](?:en|vi)["'][^}]+\}/g, "")
+		expect(inlineLocaleTernaryRegex.test(learnHeroSource)).toBe(false)
+		expect(inlineLocaleTernaryRegex.test(userSettingsSource)).toBe(false)
 	})
 
-	it("renders Home Hero section with left-side search + @tanstack/react-form Advanced Search Dialog, right-side STEM illustration, and auto-filters by User Profile Learning Preferences from /settings", () => {
+	it("renders Home Hero section with left-side search + @tanstack/react-form Advanced Search Dialog, right-side STEM illustration, and auto-filters by User Profile Learning Preferences from /settings", async () => {
 		const heroDialogHtml = renderToStaticMarkup(
 			<AhademyAppShell initialTab="learn" initialAdvancedSearchOpen />
 		)
@@ -1045,6 +1057,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(heroDialogHtml).toContain('data-slot="learn-hero-search-panel"')
 		expect(heroDialogHtml).toContain('data-slot="learn-scope-all-btn"')
 		expect(heroDialogHtml).toContain('data-slot="learn-scope-prefs-btn"')
+		expect(heroDialogHtml).toContain('data-slot="input-group"')
 		expect(heroDialogHtml).toContain('data-slot="learn-hero-search-input"')
 		expect(heroDialogHtml).toContain(
 			'data-slot="learn-advanced-search-trigger"'
@@ -1138,5 +1151,67 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(stageFallbackHomeHtml).toContain(
 			"Bài toán Tổng - Tỉ bằng Sơ đồ đoạn thẳng (Ôn thi Lớp 6 CLC)"
 		)
+
+		saveLearningPreferencesInAtoms(prefRegistry, {
+			gradeOrTrack: "grade_8",
+			focusSubjects: ["natural_science"],
+			focusedTopicSlugs: [],
+			preferredDifficulty: "all",
+			preferProfileFilterOnHome: true
+		})
+		const englishHomeHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="learn"
+				initialLocale="en"
+				atomRegistry={prefRegistry}
+			/>
+		)
+		expect(englishHomeHtml).toContain("Natural Science")
+		expect(englishHomeHtml).not.toContain(">natural_science<")
+
+		const authRegistry = AtomRegistry.make()
+		signInUserInAtoms(authRegistry, {
+			email: "student@ahademy.vn",
+			displayName: "Minh Anh"
+		})
+		completeUserOnboardingInAtoms(authRegistry, {
+			role: "student",
+			displayName: "Minh Anh",
+			gradeOrTrack: "grade_8",
+			schoolName: "THCS Cầu Giấy",
+			focusSubjects: ["natural_science"]
+		})
+		const englishSettingsHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="settings"
+				initialLocale="en"
+				atomRegistry={authRegistry}
+			/>
+		)
+		expect(englishSettingsHtml).toContain("Natural Science")
+		expect(englishSettingsHtml).not.toContain(">natural_science<")
+		expect(englishSettingsHtml).not.toContain("(TanStack Form)")
+
+		let capturedRpcBody = ""
+		await hydrateConceptCatalogFromRpc(
+			prefRegistry,
+			{
+				endpoint: "http://ahademy.local/rpc",
+				fetchImpl: async (_input, init) => {
+					capturedRpcBody = String(init?.body ?? "")
+					return new Response(JSON.stringify(HIGH_SCHOOL_SEED_PACKS), {
+						status: 200,
+						headers: { "Content-Type": "application/json" }
+					})
+				}
+			},
+			{
+				stage: "high_school",
+				gradeOrTrack: "grade_11",
+				subject: "chemistry",
+				query: "  le chatelier  "
+			}
+		)
+		expect(capturedRpcBody).toContain('"query":"le chatelier"')
 	})
 })

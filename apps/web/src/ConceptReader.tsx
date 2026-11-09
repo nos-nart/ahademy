@@ -4,6 +4,8 @@ import {
 	deriveMethodRecognitionAndTrapCheck,
 	type ExamQuestionAnswer,
 	formatGradeOrTrackLabel,
+	formatStageLabel,
+	formatSubjectLabel,
 	matchExamQuestion,
 	MultipleChoiceAnswer,
 	type PracticeDifficulty,
@@ -13,14 +15,11 @@ import {
 	resolveExerciseCounterfactualTwist,
 	ShortResponseAnswer,
 	type SolutionMethod,
-	STAGE_EN_LABELS,
 	STAGE_PEDAGOGY_LABELS_EN,
 	STAGE_PEDAGOGY_LABELS_VI,
-	STAGE_VI_LABELS,
 	type StudentMistakeSource,
 	SUBJECT_METHODOLOGY_LABELS,
 	SUBJECT_METHODOLOGY_LABELS_EN,
-	SUBJECT_VI_LABELS,
 	scoreExamQuestion,
 	TrueFalseClusterAnswer
 } from "@ahademy/domain"
@@ -327,15 +326,13 @@ function ConceptReaderBody({
 				<div className="space-y-2">
 					<div className="flex flex-wrap items-center gap-2">
 						<Badge variant="default" data-slot="concept-stage-badge">
-							{locale === "en"
-								? STAGE_EN_LABELS[pack.stage]
-								: STAGE_VI_LABELS[pack.stage]}
+							{formatStageLabel(pack.stage, locale)}
 						</Badge>
 						<Badge variant="secondary">
 							{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
 						</Badge>
 						<Badge variant="outline">
-							{locale === "en" ? pack.subject : SUBJECT_VI_LABELS[pack.subject]}
+							{formatSubjectLabel(pack.subject, locale)}
 						</Badge>
 						<Badge variant="outline" data-slot="stage-pedagogy-badge">
 							{locale === "en"

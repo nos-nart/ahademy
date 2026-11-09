@@ -62,7 +62,8 @@ export const Math3DBlockSpec = Schema.Struct({
 	vertices: Schema.Array(Math3DVertex),
 	edges: Schema.Array(Math3DEdge),
 	cameraAzimuthDeg: Schema.Number,
-	cameraElevationDeg: Schema.Number
+	cameraElevationDeg: Schema.Number,
+	surfaceExpression: Schema.optional(Schema.NonEmptyString)
 })
 export type Math3DBlockSpec = typeof Math3DBlockSpec.Type
 
@@ -75,7 +76,12 @@ export type Chem2DBlockSpec = typeof Chem2DBlockSpec.Type
 
 export const BioDiagramBlockSpec = Schema.Struct({
 	_tag: Schema.Literal("bio-diagram"),
-	diagramKind: Schema.Literals(["pedigree", "dna_strand", "punnett_square"]),
+	diagramKind: Schema.Literals([
+		"pedigree",
+		"dna_strand",
+		"punnett_square",
+		"pathway"
+	]),
 	nodes: Schema.Array(
 		Schema.Struct({
 			id: Schema.NonEmptyString,
@@ -330,28 +336,81 @@ const normalizeStemBlockPayload = (
 			record.yDomain = [-5, 5]
 		}
 		if (record.functions === undefined) {
-			record.functions = []
+			const topExpr =
+				typeof record.expression === "string"
+					? record.expression.trim()
+					: typeof record.fn === "string"
+						? record.fn.trim()
+						: ""
+			record.functions =
+				topExpr.length > 0 ? [{ id: "f1", expression: topExpr }] : []
 		} else if (Array.isArray(record.functions)) {
-			record.functions = record.functions.map((item, idx) =>
-				isPlainRecord(item) && item.id === undefined
-					? { ...item, id: `f${idx + 1}` }
-					: item
-			)
+			record.functions = record.functions.map((item, idx) => {
+				if (typeof item === "string") {
+					return { id: `f${idx + 1}`, expression: item.trim() }
+				}
+				if (!isPlainRecord(item)) {
+					return item
+				}
+				const resolvedExpression =
+					typeof item.expression === "string"
+						? item.expression
+						: typeof item.fn === "string"
+							? item.fn
+							: typeof item.expr === "string"
+								? item.expr
+								: typeof item.formula === "string"
+									? item.formula
+									: undefined
+				return {
+					...item,
+					id:
+						typeof item.id === "string" && item.id.trim().length > 0
+							? item.id
+							: `f${idx + 1}`,
+					...(resolvedExpression !== undefined
+						? { expression: resolvedExpression }
+						: {})
+				}
+			})
 		}
 		if (record.vectors === undefined) {
 			record.vectors = []
 		} else if (Array.isArray(record.vectors)) {
-			record.vectors = record.vectors.map((item, idx) =>
-				isPlainRecord(item) && item.id === undefined
-					? { ...item, id: `v${idx + 1}` }
-					: item
-			)
+			record.vectors = record.vectors.map((item, idx) => {
+				if (!isPlainRecord(item)) {
+					return item
+				}
+				const resolvedTail = item.tail ?? item.from
+				const resolvedTip = item.tip ?? item.to
+				return {
+					...item,
+					id:
+						typeof item.id === "string" && item.id.trim().length > 0
+							? item.id
+							: `v${idx + 1}`,
+					...(resolvedTail !== undefined ? { tail: resolvedTail } : {}),
+					...(resolvedTip !== undefined ? { tip: resolvedTip } : {})
+				}
+			})
 		}
 	} else if (language === "math-3d" && record._tag === "math-3d") {
+		const rawSurface =
+			typeof record.surfaceExpression === "string"
+				? record.surfaceExpression.trim()
+				: typeof record.expression === "string"
+					? record.expression.trim()
+					: typeof record.fn === "string"
+						? record.fn.trim()
+						: ""
+		if (rawSurface.length > 0) {
+			record.surfaceExpression = rawSurface
+		}
 		if (record.preset === undefined) {
-			record.preset = Array.isArray(record.vertices)
-				? "custom"
-				: "pyramid_sabcd"
+			record.preset =
+				Array.isArray(record.vertices) || rawSurface.length > 0
+					? "custom"
+					: "pyramid_sabcd"
 		}
 		if (isPresetWithDefaults(record.preset)) {
 			const defaults = makeMath3DPreset(record.preset)
@@ -368,6 +427,13 @@ const normalizeStemBlockPayload = (
 				record.cameraElevationDeg = defaults.cameraElevationDeg
 			}
 		} else if (record.preset === "custom") {
+			const axesDefaults = makeMath3DPreset("axes_oxyz")
+			if (!Array.isArray(record.vertices)) {
+				record.vertices = rawSurface.length > 0 ? axesDefaults.vertices : []
+			}
+			if (!Array.isArray(record.edges)) {
+				record.edges = rawSurface.length > 0 ? axesDefaults.edges : []
+			}
 			if (typeof record.cameraAzimuthDeg !== "number") {
 				record.cameraAzimuthDeg = 35
 			}
@@ -376,44 +442,157 @@ const normalizeStemBlockPayload = (
 			}
 		}
 	} else if (language === "bio-diagram" && record._tag === "bio-diagram") {
-		if (record.diagramKind === undefined) {
-			record.diagramKind = "pedigree"
+		const hasStepsArray = Array.isArray(record.steps) && record.steps.length > 0
+		if (
+			record.diagramKind !== "pedigree" &&
+			record.diagramKind !== "dna_strand" &&
+			record.diagramKind !== "punnett_square" &&
+			record.diagramKind !== "pathway"
+		) {
+			record.diagramKind = hasStepsArray ? "pathway" : "pedigree"
 		}
-		if (record.nodes === undefined) {
-			record.nodes = []
-		}
+		const rawNodesSource =
+			Array.isArray(record.nodes) && record.nodes.length > 0
+				? record.nodes
+				: hasStepsArray
+					? (record.steps as ReadonlyArray<unknown>)
+					: []
+		record.nodes = rawNodesSource.map((item, idx) => {
+			if (typeof item === "string") {
+				const trimmedLabel = item.trim()
+				return {
+					id: `S${idx + 1}`,
+					generation: 1,
+					sex: "male",
+					phenotype: "unaffected",
+					label: trimmedLabel.length > 0 ? trimmedLabel : `S${idx + 1}`
+				}
+			}
+			if (!isPlainRecord(item)) {
+				return item
+			}
+			const fallbackId = `B${idx + 1}`
+			const nodeId =
+				typeof item.id === "string" && item.id.trim().length > 0
+					? item.id
+					: fallbackId
+			const label =
+				typeof item.label === "string"
+					? item.label
+					: typeof item.name === "string"
+						? item.name
+						: typeof item.step === "string"
+							? item.step
+							: nodeId
+			return {
+				...item,
+				id: nodeId,
+				generation:
+					typeof item.generation === "number" && Number.isInteger(item.generation)
+						? item.generation
+						: 1,
+				sex: item.sex === "female" ? "female" : "male",
+				phenotype:
+					item.phenotype === "affected" || item.phenotype === "carrier"
+						? item.phenotype
+						: "unaffected",
+				label
+			}
+		})
 	} else if (language === "cs-graph" && record._tag === "cs-graph") {
 		if (record.directed === undefined) {
 			record.directed = false
 		}
-		if (record.edges === undefined) {
-			record.edges = []
-		}
-		if (Array.isArray(record.nodes)) {
-			const total = Math.max(1, record.nodes.length)
-			record.nodes = record.nodes.map((node, idx) => {
-				if (!isPlainRecord(node)) {
-					return node
+		const normalizedEdges: Array<unknown> = Array.isArray(record.edges)
+			? record.edges.map((edge) => {
+					if (
+						Array.isArray(edge) &&
+						typeof edge[0] === "string" &&
+						typeof edge[1] === "string"
+					) {
+						return {
+							from: edge[0],
+							to: edge[1],
+							...(typeof edge[2] === "number" ? { weight: edge[2] } : {})
+						}
+					}
+					if (!isPlainRecord(edge)) {
+						return edge
+					}
+					const from =
+						typeof edge.from === "string"
+							? edge.from
+							: typeof edge.source === "string"
+								? edge.source
+								: typeof edge.u === "string"
+									? edge.u
+									: undefined
+					const to =
+						typeof edge.to === "string"
+							? edge.to
+							: typeof edge.target === "string"
+								? edge.target
+								: typeof edge.v === "string"
+									? edge.v
+									: undefined
+					return {
+						...edge,
+						...(from !== undefined ? { from } : {}),
+						...(to !== undefined ? { to } : {})
+					}
+				})
+			: []
+		record.edges = normalizedEdges
+
+		let rawNodes: Array<unknown> = Array.isArray(record.nodes)
+			? [...record.nodes]
+			: []
+		if (rawNodes.length === 0 && normalizedEdges.length > 0) {
+			const seenIds = new Set<string>()
+			for (const edge of normalizedEdges) {
+				if (isPlainRecord(edge)) {
+					if (typeof edge.from === "string" && edge.from.length > 0) {
+						seenIds.add(edge.from)
+					}
+					if (typeof edge.to === "string" && edge.to.length > 0) {
+						seenIds.add(edge.to)
+					}
 				}
-				const angle = (2 * Math.PI * idx) / total - Math.PI / 2
-				const defaultX = Math.round(160 + 75 * Math.cos(angle))
-				const defaultY = Math.round(80 + 50 * Math.sin(angle))
-				const nodeId =
-					typeof node.id === "string" && node.id.length > 0
-						? node.id
-						: `N${idx + 1}`
+			}
+			rawNodes = Array.from(seenIds, (id) => ({ id, label: id }))
+		}
+		const total = Math.max(1, rawNodes.length)
+		record.nodes = rawNodes.map((node, idx) => {
+			const angle = (2 * Math.PI * idx) / total - Math.PI / 2
+			const defaultX = Math.round(160 + 75 * Math.cos(angle))
+			const defaultY = Math.round(80 + 50 * Math.sin(angle))
+			if (typeof node === "string") {
+				const trimmedId = node.trim() || `N${idx + 1}`
 				return {
-					...node,
-					id: nodeId,
-					label:
-						typeof node.label === "string" && node.label.length > 0
-							? node.label
-							: nodeId,
-					x: typeof node.x === "number" ? node.x : defaultX,
-					y: typeof node.y === "number" ? node.y : defaultY
+					id: trimmedId,
+					label: trimmedId,
+					x: defaultX,
+					y: defaultY
 				}
-			})
-		}
+			}
+			if (!isPlainRecord(node)) {
+				return node
+			}
+			const nodeId =
+				typeof node.id === "string" && node.id.length > 0
+					? node.id
+					: `N${idx + 1}`
+			return {
+				...node,
+				id: nodeId,
+				label:
+					typeof node.label === "string" && node.label.length > 0
+						? node.label
+						: nodeId,
+				x: typeof node.x === "number" ? node.x : defaultX,
+				y: typeof node.y === "number" ? node.y : defaultY
+			}
+		})
 	}
 
 	return record

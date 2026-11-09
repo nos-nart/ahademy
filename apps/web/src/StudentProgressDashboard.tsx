@@ -8,12 +8,12 @@ import {
 	computeStudentGamificationState,
 	createDefaultUserAcademicProfile,
 	formatAcademicIdentityBadge,
+	formatSubjectLabel,
 	type LeaderboardEntry,
 	type StudentLearningLoopState,
 	type StudentMistakeItem,
 	type StudentMistakeSource,
 	type StudentProgressSummary,
-	SUBJECT_VI_LABELS,
 	type UserAcademicProfile,
 	type XpActivityCounterState
 } from "@ahademy/domain"
@@ -695,9 +695,7 @@ export function StudentProgressDashboard({
 								<div className="flex flex-wrap items-center justify-between gap-2">
 									<div className="flex flex-wrap items-center gap-2">
 										<Badge variant="secondary">
-											{locale === "en"
-												? mistake.subject
-												: SUBJECT_VI_LABELS[mistake.subject]}
+											{formatSubjectLabel(mistake.subject, locale)}
 										</Badge>
 										<Badge
 											variant="outline"

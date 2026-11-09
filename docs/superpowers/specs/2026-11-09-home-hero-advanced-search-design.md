@@ -35,7 +35,7 @@ Replace the multi-row tag filter card on the Ahademy home screen (`/`, `learn` t
 
 2. **Home Hero & Advanced Search (`apps/web/src/domains/curriculum/LearnHeroAndSearch.tsx` & `apps/web/src/AhademyAppShell.tsx`)**
    - Render `LearnHeroAndSearch` at the top of the `learn` tab (`data-slot="learn-hero-section"`):
-     - **Left column (`data-slot="learn-hero-search-panel"`)**:
+     - **Left column (`data-slot="learn-hero-search-panel"`)**
        - Scope header with active preference badge (`data-slot="learn-scope-badge"`), 1-click toggle between `"All K-12"` and `"My Preferences"` (`data-slot="learn-preference-scope-toggle"`), and a link to `/settings` (`data-slot="learn-open-preferences-btn"`).
        - Serif hero title and subtitle.
        - Single keyword search input (`data-slot="learn-hero-search-input"`) inside an `InputGroup` with a clear button and an `"Advanced Search"` trigger button (`data-slot="learn-advanced-search-trigger"`) showing the active filter count badge.
@@ -43,9 +43,9 @@ Replace the multi-row tag filter card on the Ahademy home screen (`/`, `learn` t
          - Stage filter pills (`data-slot="learn-stage-filter"`, `data-slot="learn-stage-pill"`).
          - Subject `Select` (`data-slot="learn-subject-select"`), active advanced filter chips (`data-slot="learn-active-filter-chip"`), fallback tier notice badge (`data-slot="learn-fallback-tier-badge"` when `matchTier !== "exact"`), and Admin lesson builder button (`data-slot="open-admin-lesson-builder-btn"` when `isAdminActor` is true).
          - Clean horizontal topic selector (`data-slot="learn-topic-selector"`, `data-slot="learn-topic-pill"`) for choosing the active `ConceptPack`.
-     - **Right column (`data-slot="learn-hero-illustration-panel"`)**:
+     - **Right column (`data-slot="learn-hero-illustration-panel"`)**
        - Bespoke Backward-Chaining STEM SVG illustration (`data-slot="learn-hero-illustration-svg"`) depicting Goal -> Formula/Rule -> Given Facts and interactive lab nodes, accompanied by live summary badges for the active lesson and profile track.
-   - **Advanced Search Dialog (`data-slot="learn-advanced-search-dialog"`)**:
+   - **Advanced Search Dialog (`data-slot="learn-advanced-search-dialog"`)**
      - Powered by `@tanstack/react-form` (`useForm`) inside `<Dialog>` from `@ahademy/ui`.
      - Fields:
        - `query` (`Input`, `data-slot="advanced-search-query-input"`)

@@ -2,6 +2,7 @@ import {
 	ConceptId,
 	type EducationStage,
 	ExamId,
+	normalizeConceptSearchToken,
 	type Subject
 } from "@ahademy/domain"
 import { eq } from "drizzle-orm"
@@ -43,6 +44,7 @@ export interface CurriculumIndexFilter {
 	readonly stage?: EducationStage | undefined
 	readonly gradeOrTrack?: string | undefined
 	readonly subject?: Subject | undefined
+	readonly query?: string | undefined
 }
 
 export interface CurriculumIndexRepositoryService {
@@ -80,6 +82,11 @@ const matchesFilter = (
 		readonly stage: EducationStage
 		readonly gradeOrTrack: string
 		readonly subject: Subject
+		readonly title: string
+		readonly topicSlug?: string | undefined
+		readonly phenomenonQuestion?: string | undefined
+		readonly realWorldMarkdown?: string | undefined
+		readonly articleMarkdown?: string | undefined
 	},
 	filter?: CurriculumIndexFilter | undefined
 ): boolean => {
@@ -94,6 +101,25 @@ const matchesFilter = (
 	}
 	if (filter?.subject !== undefined && row.subject !== filter.subject) {
 		return false
+	}
+	if (filter?.query !== undefined) {
+		const normalizedQuery = normalizeConceptSearchToken(filter.query)
+		if (normalizedQuery.length > 0) {
+			const haystack = normalizeConceptSearchToken(
+				[
+					row.title,
+					row.gradeOrTrack,
+					row.subject,
+					row.topicSlug ?? "",
+					row.phenomenonQuestion ?? "",
+					row.realWorldMarkdown ?? "",
+					row.articleMarkdown ?? ""
+				].join(" ")
+			)
+			if (!haystack.includes(normalizedQuery)) {
+				return false
+			}
+		}
 	}
 	return true
 }

@@ -1086,6 +1086,73 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 					"Bearer local-proxy-token-xyz"
 				)
 				expect(lmReply).toContain("```math-2d")
+
+				expect(
+					resolveSelectableByokModel("openai", "gpt-4o", ["gpt-4o"])
+				).toBe("gpt-5-mini")
+				expect(
+					readCustomByokModelEntries(
+						[{ slug: "gpt-4o" }, { slug: "ft:gpt-5.4-custom-olympiad" }],
+						"openai"
+					)
+				).toEqual([
+					{
+						slug: "ft:gpt-5.4-custom-olympiad",
+						label: "ft:gpt-5.4-custom-olympiad (Custom)",
+						supportsVision: true
+					}
+				])
+
+				const legacyThreadDraft: PersistedTutorThreadDraft = {
+					queueItemId: "q-legacy-1",
+					threadId: TutorThreadId.makeUnsafe("thread-legacy-1"),
+					label: "Câu 1",
+					sectionLabel: "Tự nhập",
+					studentQuestion: "Tính tích phân",
+					studentAttemptMarkdown: "",
+					followUpDraft: "",
+					attachments: [],
+					breakdown: null,
+					followUpMessages: [],
+					unlockedHintCount: 1,
+					isSolutionRevealed: false,
+					activeProvider: "openai",
+					modelSelectionByProvider: {
+						openai: { provider: "openai", model: "gpt-4o" },
+						anthropic: {
+							provider: "anthropic",
+							model: "claude-3-5-sonnet-latest"
+						}
+					}
+				}
+				const legacyPersistedJson = JSON.stringify({
+					version: 1,
+					state: {
+						activeQueueItemId: "q-legacy-1",
+						stickyActiveProvider: "openai",
+						stickyModelSelectionByProvider: {
+							openai: { provider: "openai", model: "gpt-4o" },
+							gemini: { provider: "gemini", model: "gemini-1.5-flash" }
+						},
+						threads: [legacyThreadDraft]
+					}
+				})
+				const decodedLegacyStore =
+					decodePersistedTutorThreadStore(legacyPersistedJson)
+				expect(
+					decodedLegacyStore?.stickyModelSelectionByProvider.openai?.model
+				).toBe("gpt-5-mini")
+				expect(
+					decodedLegacyStore?.stickyModelSelectionByProvider.gemini?.model
+				).toBe("gemini-2.5-flash")
+				expect(
+					decodedLegacyStore?.threads[0]?.modelSelectionByProvider?.openai
+						?.model
+				).toBe("gpt-5-mini")
+				expect(
+					decodedLegacyStore?.threads[0]?.modelSelectionByProvider?.anthropic
+						?.model
+				).toBe("claude-sonnet-4-6")
 			})
 	)
 })

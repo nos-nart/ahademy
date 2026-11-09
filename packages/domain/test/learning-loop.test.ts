@@ -10,6 +10,7 @@ import {
 	countActiveConceptSearchFilters,
 	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
+	createInitialHomeSearchProfileSyncState,
 	DEFAULT_CONCEPT_SEARCH_CRITERIA,
 	deriveConceptSearchCriteriaFromProfile,
 	deriveMethodRecognitionAndTrapCheck,
@@ -23,6 +24,7 @@ import {
 	type MockExam,
 	MultipleChoiceAnswer,
 	QuestionId,
+	reconcileHomeSearchCriteriaWithProfile,
 	recordCommunityXpActivity,
 	recordConceptAttemptOutcome,
 	recordMockExamAttemptOutcome,
@@ -787,7 +789,6 @@ describe("Learning Loop Domain Model", () => {
 		}
 		const catalog = [primaryMathPack, highSchoolPhysicsPack, SAMPLE_PACK]
 
-		// 1. Exact match on grade_11 + chemistry + can-bang-hoa-hoc
 		const exactResult = filterAndRankConceptPacks(catalog, derivedCriteria)
 		expect(exactResult.matchTier).toBe("exact")
 		expect(exactResult.exactMatchCount).toBe(1)
@@ -795,11 +796,10 @@ describe("Learning Loop Domain Model", () => {
 			SAMPLE_PACK.conceptId
 		])
 
-		// 2. Stage fallback when grade_12 has 0 exact packs in catalog, ranking focusSubjects (physics) first
 		const grade12PhysicsCriteria = {
 			...DEFAULT_CONCEPT_SEARCH_CRITERIA,
 			stage: "high_school" as const,
-			gradeOrTrack: "grade_12",
+			gradeOrTrack: "grade_12" as const,
 			subjects: ["physics" as const]
 		}
 		const fallbackResult = filterAndRankConceptPacks(
@@ -812,7 +812,6 @@ describe("Learning Loop Domain Model", () => {
 			highSchoolPhysicsPack.conceptId
 		)
 
-		// 3. Accent-insensitive Vietnamese keyword search
 		const keywordResult = filterAndRankConceptPacks(catalog, {
 			...DEFAULT_CONCEPT_SEARCH_CRITERIA,
 			query: "le chatelier"
@@ -822,12 +821,60 @@ describe("Learning Loop Domain Model", () => {
 			SAMPLE_PACK.conceptId
 		])
 
-		// 4. Non-matching keyword search returns empty exact result
 		const emptyQueryResult = filterAndRankConceptPacks(catalog, {
 			...DEFAULT_CONCEPT_SEARCH_CRITERIA,
 			query: "khong-co-bai-hoc-nay-xyz"
 		})
 		expect(emptyQueryResult.matchTier).toBe("exact")
 		expect(emptyQueryResult.packs).toHaveLength(0)
+
+		const initialSync = createInitialHomeSearchProfileSyncState(
+			createDefaultUserAcademicProfile(UserId.makeUnsafe("user-sync-1"))
+		)
+		const savedProfileFromDialog = {
+			...initialSync.syncedProfile,
+			gradeOrTrack: "grade_11" as const,
+			focusSubjects: ["chemistry" as const],
+			focusedTopicSlugs: ["can-bang-hoa-hoc"],
+			preferredDifficulty: "intermediate" as const,
+			preferProfileFilterOnHome: true
+		}
+		const submittedAdvancedState = {
+			criteria: {
+				query: "le chatelier",
+				stage: "all" as const,
+				gradeOrTrack: "all" as const,
+				subjects: [],
+				focusedTopicSlugs: ["can-bang-hoa-hoc"],
+				difficulty: "intermediate" as const,
+				hasInteractiveLabOnly: true
+			},
+			isUsingPreferences: true,
+			syncedProfile: savedProfileFromDialog
+		}
+		const afterDialogRender = reconcileHomeSearchCriteriaWithProfile(
+			submittedAdvancedState,
+			savedProfileFromDialog,
+			false
+		)
+		expect(afterDialogRender.criteria.query).toBe("le chatelier")
+		expect(afterDialogRender.criteria.hasInteractiveLabOnly).toBe(true)
+		expect(afterDialogRender.criteria.gradeOrTrack).toBe("all")
+		expect(afterDialogRender.criteria.subjects).toEqual([])
+
+		const updatedSettingsProfile = {
+			...savedProfileFromDialog,
+			gradeOrTrack: "grade_8" as const,
+			focusSubjects: ["natural_science" as const]
+		}
+		const afterSettingsSave = reconcileHomeSearchCriteriaWithProfile(
+			afterDialogRender,
+			updatedSettingsProfile,
+			false
+		)
+		expect(afterSettingsSave.criteria.gradeOrTrack).toBe("grade_8")
+		expect(afterSettingsSave.criteria.subjects).toEqual(["natural_science"])
+		expect(afterSettingsSave.criteria.query).toBe("")
+		expect(afterSettingsSave.isUsingPreferences).toBe(true)
 	})
 })

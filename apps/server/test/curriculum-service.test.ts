@@ -29,6 +29,21 @@ describe("CurriculumStore service and RPC backing store", () => {
 				const err = missingExit.cause
 				expect(String(err)).toContain("ConceptNotFoundError")
 			}
+
+			const chatelierPacks = yield* store.listConceptPacks({
+				query: "le chatelier"
+			})
+			expect(chatelierPacks.length).toBeGreaterThanOrEqual(1)
+			expect(
+				chatelierPacks.some(
+					(item) => item.topicSlug === "can-bang-hoa-hoc"
+				)
+			).toBe(true)
+
+			const noMatchSummaries = yield* store.listConcepts({
+				query: "khong-ton-tai-chuyen-de-nay-999"
+			})
+			expect(noMatchSummaries).toHaveLength(0)
 		}).pipe(Effect.provide(makeSeedCurriculumStoreLayer()))
 	)
 })

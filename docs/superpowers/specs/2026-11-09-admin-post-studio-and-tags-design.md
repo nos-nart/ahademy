@@ -55,33 +55,33 @@ Enable admins to create and edit structured educational posts, problem-solving g
 
 3. **Admin Post & Lesson Studio (`apps/web/src/AdminLessonBuilder.tsx`)**
    - Upgrade `AdminLessonBuilder` to use `@tanstack/react-form` (`useForm`) for the post metadata, classification, and authoring studio (`data-slot="admin-post-studio-form"`), preserving JSON import/export synchronization:
-     - **Catalog filter header (`data-slot="admin-post-catalog-filters"`)**: Filter existing posts by `stage` (`all` / `primary` / `middle` / `high_school` / `university`), `postKind`, `subject`, and `tag`, plus a 1-click preset button to scaffold a new Problem-Solving Guide (such as balancing chemical equations by electron conservation).
-     - **Classification and Tagging panel (`data-slot="admin-post-classification-panel"`)**:
+     - **Catalog filter header (`data-slot="admin-post-catalog-filters"`)** filters existing posts by `stage` (`all` / `primary` / `middle` / `high_school` / `university`), `postKind`, `subject`, and `tag`, plus a 1-click preset button to scaffold a new Problem-Solving Guide (such as balancing chemical equations by electron conservation).
+     - **Classification and Tagging panel (`data-slot="admin-post-classification-panel"`)**
        - `@ahademy/ui` `Select` controls for `stage` (all 4 stages including `university`), `gradeOrTrack` (all 13 K-12 and University tracks), `subject` (all 7 STEM subjects), and `postKind`.
        - Preset STEM tag pills (`data-slot="admin-preset-tag-pill"`) and custom tag input (`data-slot="admin-custom-tag-input"`) rendering removable tag chips (`data-slot="admin-post-tag-chip"`).
-     - **Method and Problem-Solving Guidance editor (`data-slot="admin-post-guidance-editor"`)**:
+     - **Method and Problem-Solving Guidance editor (`data-slot="admin-post-guidance-editor"`)**
        - Markdown `Textarea` for `guideMarkdown` with STEM block snippet buttons and live `<ComarkMarkdownRenderer />` preview (`toc`, `readingTimePlugin`, `stemDigitMathPlugin`, callouts, and 5-block STEM SVG fences).
-     - **Worked Examples and Resolutions editor (`data-slot="admin-worked-examples-editor"`)**:
+     - **Worked Examples and Resolutions editor (`data-slot="admin-worked-examples-editor"`)**
        - Add, edit, and remove `workedExamples` items, each with `title`, `problemMarkdown`, `patternHint`, step-by-step `steps` (`description` + `latexExpression`), and `finalAnswerText`.
-     - **Graded Practice Exercises editor (`data-slot="admin-practice-exercises-editor"`)**:
+     - **Graded Practice Exercises editor (`data-slot="admin-practice-exercises-editor"`)**
        - Existing 3-tier (`basic`, `intermediate`, `advanced`) `MultipleChoiceQuestion`, `TrueFalseClusterQuestion`, and `ShortResponseQuestion` builder wired cleanly beneath the worked examples.
-     - **Curated Post FAQ editor (`data-slot="admin-post-faq-editor"`)**:
+     - **Curated Post FAQ editor (`data-slot="admin-post-faq-editor"`)**
        - Add, edit, and remove `faqItems` (`question` and `answerMarkdown`) saved with the post.
 
 4. **Home discovery and complete student post page (`LearnHeroAndSearch.tsx` and `ConceptReader.tsx`)**
-   - **Home Hero & Advanced Search (`apps/web/src/domains/curriculum/LearnHeroAndSearch.tsx`)**:
+   - **Home Hero & Advanced Search (`apps/web/src/domains/curriculum/LearnHeroAndSearch.tsx`)**
      - Render all 4 stages (`primary`, `middle`, `high_school`, `university`) in the stage filter strip and Advanced Search Dialog, plus all 13 `StudentGradeTrack` options.
      - Add `postKind` `Select` (`data-slot="advanced-search-post-kind-select"`) and multi-tag toggle chips (`data-slot="learn-tag-filter-strip"`, `data-slot="learn-tag-pill"`, `data-slot="advanced-search-tag-pill"`) so students can filter or query posts by tag and post kind.
      - Show `postKind` and `tags` badges on matching topic pills and active lesson metadata.
-   - **Student Post & Lesson View (`apps/web/src/ConceptReader.tsx`)**:
+   - **Student Post & Lesson View (`apps/web/src/ConceptReader.tsx`)**
      - Header displays `stage`, formatted `gradeOrTrack`, `postKind` badge (`data-slot="concept-post-kind-badge"`), and tag badges (`data-slot="concept-post-tag-badge"`).
-     - **Method & Guidance section (`data-slot="concept-guide-markdown-section"`)**: Renders `pack.guideMarkdown` through `<ComarkMarkdownRenderer />` when non-empty.
-     - **Worked Examples & Step-by-Step Resolutions (`data-slot="concept-worked-examples-section"`)**: Renders each `WorkedExample` card (`data-slot="worked-example-card"`) with problem statement, pattern recognition hint, progressive step-by-step reveal button (`data-slot="worked-example-next-step-btn"`), reveal-all toggle (`data-slot="worked-example-reveal-all-btn"`), and final resolved answer badge; resets local reveal state via `ConceptReader` `resetKey`.
-     - **Interactive Practice Exercises**: Renders the 3-tier graded exercises directly below the worked examples and method comparison sections.
-     - **Engagement & Q&A Footer below exercises (`data-slot="concept-post-engagement-footer"`)**:
-       1. **Like & Reactions bar (`data-slot="concept-post-reactions-bar"`)**: Toggleable `like`, `helpful`, and `insightful` reaction buttons (`data-slot="concept-reaction-btn"`) with deterministic baseline counts plus persisted user toggles keyed by `conceptId`.
-       2. **Share button (`data-slot="concept-post-share-btn"`)**: Copies canonical deep link (`/?conceptId=<conceptId>`) to clipboard with a localized confirmation badge (`data-slot="concept-post-share-copied"`), and syncs `?conceptId=` on the `/` route so shared links open the exact post.
-       3. **Post Q&A section (`data-slot="concept-post-qa-section"`)**:
+     - **Method & Guidance section (`data-slot="concept-guide-markdown-section"`)** renders `pack.guideMarkdown` through `<ComarkMarkdownRenderer />` when non-empty.
+     - **Worked Examples & Step-by-Step Resolutions (`data-slot="concept-worked-examples-section"`)** renders each `WorkedExample` card (`data-slot="worked-example-card"`) with problem statement, pattern recognition hint, progressive step-by-step reveal button (`data-slot="worked-example-next-step-btn"`), reveal-all toggle (`data-slot="worked-example-reveal-all-btn"`), and final resolved answer badge; resets local reveal state via `ConceptReader` `resetKey`.
+     - **Interactive Practice Exercises** renders the 3-tier graded exercises directly below the worked examples and method comparison sections.
+     - **Engagement & Q&A Footer below exercises (`data-slot="concept-post-engagement-footer"`)**
+       1. **Like & Reactions bar (`data-slot="concept-post-reactions-bar"`)** renders toggleable `like`, `helpful`, and `insightful` reaction buttons (`data-slot="concept-reaction-btn"`) with deterministic baseline counts plus persisted user toggles keyed by `conceptId`.
+       2. **Share button (`data-slot="concept-post-share-btn"`)** copies canonical deep link (`/?conceptId=<conceptId>`) to clipboard with a localized confirmation badge (`data-slot="concept-post-share-copied"`), and syncs `?conceptId=` on the `/` route so shared links open the exact post.
+       3. **Post Q&A section (`data-slot="concept-post-qa-section"`)**
           - Renders author-curated `faqItems` (`data-slot="concept-post-faq-list"`).
           - Lists live student Q&A threads filtered to `thread.conceptId === pack.conceptId` from community atoms / `ListThreadsRpc` (`data-slot="concept-post-qa-thread"`), with inline replies and helpful votes.
           - Provides an inline Ask Question form (`data-slot="concept-post-ask-form"`) that creates a `concept_question` thread tagged with `pack.conceptId` via community atoms / `CreateThreadRpc` for authenticated onboarded users, or shows a clear `/login` / `/onboarding` CTA button for guests without fabricating credentials.

@@ -4,6 +4,7 @@ import {
 	ConceptPack,
 	type EducationStage,
 	formatGradeOrTrackLabel,
+	formatSubjectLabel,
 	QuestionId,
 	resolveRealWorldArticleMarkdown,
 	type Subject,
@@ -960,7 +961,7 @@ export function RealWorldApplicationsView({
 								setSelectedArticleConceptId(undefined)
 							}}
 						>
-							{locale === "en" ? subj : SUBJECT_VI_LABELS[subj]}
+							{formatSubjectLabel(subj, locale)}
 						</Button>
 					))}
 				</div>
@@ -1293,9 +1294,7 @@ export function RealWorldApplicationsView({
 
 								<div className="flex flex-wrap items-center gap-2">
 									<Badge variant="secondary">
-										{locale === "en"
-											? pack.subject
-											: SUBJECT_VI_LABELS[pack.subject]}
+										{formatSubjectLabel(pack.subject, locale)}
 									</Badge>
 									<Badge variant="outline">
 										{formatGradeOrTrackBadge(pack.gradeOrTrack, locale)}
@@ -1527,9 +1526,7 @@ export function RealWorldApplicationsView({
 									<div className="flex flex-wrap items-center justify-between gap-2">
 										<div className="flex flex-wrap items-center gap-2">
 											<Badge variant="secondary">
-												{locale === "en"
-													? pack.subject
-													: SUBJECT_VI_LABELS[pack.subject]}
+												{formatSubjectLabel(pack.subject, locale)}
 											</Badge>
 											<Badge variant="outline">
 												{formatGradeOrTrackBadge(pack.gradeOrTrack, locale)}

@@ -4,20 +4,19 @@ import {
 } from "@ahademy/content-cli"
 import {
 	type AdminGuardActor,
-	type ConceptSearchCriteria,
 	computeStudentGamificationState,
 	countActiveConceptSearchFilters,
 	createDefaultUserAcademicProfile,
-	DEFAULT_CONCEPT_SEARCH_CRITERIA,
-	deriveConceptSearchCriteriaFromProfile,
+	createInitialHomeSearchProfileSyncState,
 	type EducationStage,
 	filterAndRankConceptPacks,
 	formatGradeOrTrackLabel,
-	hasSavedLearningPreferences,
+	formatSubjectLabel,
+	type HomeSearchProfileSyncState,
 	isGuestAcademicProfile,
 	type QuestionAiCoachingRequest,
-	type Subject,
-	SUBJECT_VI_LABELS
+	reconcileHomeSearchCriteriaWithProfile,
+	type Subject
 } from "@ahademy/domain"
 import {
 	Avatar,
@@ -450,49 +449,24 @@ function AhademyAppShellBody({
 	const hasExplicitInitialFilterProps =
 		initialSelectedStage !== "all" || initialSelectedSubject !== "all"
 
-	const [searchCriteria, setSearchCriteria] = useState<ConceptSearchCriteria>(
-		() => {
-			if (hasExplicitInitialFilterProps) {
-				return {
-					...DEFAULT_CONCEPT_SEARCH_CRITERIA,
-					stage: initialSelectedStage,
-					subjects:
-						initialSelectedSubject === "all" ? [] : [initialSelectedSubject]
-				}
-			}
-			if (hasSavedLearningPreferences(activeProfile)) {
-				return deriveConceptSearchCriteriaFromProfile(activeProfile)
-			}
-			return DEFAULT_CONCEPT_SEARCH_CRITERIA
-		}
-	)
-	const [isUsingPreferences, setIsUsingPreferences] = useState<boolean>(() =>
+	const [homeSearchState, setHomeSearchState] =
+		useState<HomeSearchProfileSyncState>(() =>
+			createInitialHomeSearchProfileSyncState(
+				activeProfile,
+				initialSelectedStage,
+				initialSelectedSubject
+			)
+		)
+	const reconciledHomeSearchState = reconcileHomeSearchCriteriaWithProfile(
+		homeSearchState,
+		activeProfile,
 		hasExplicitInitialFilterProps
-			? false
-			: hasSavedLearningPreferences(activeProfile)
 	)
-	const profilePreferenceSignature = [
-		activeProfile.userId,
-		activeProfile.gradeOrTrack,
-		activeProfile.focusSubjects.join(","),
-		(activeProfile.focusedTopicSlugs ?? []).join(","),
-		activeProfile.preferredDifficulty ?? "all",
-		String(activeProfile.preferProfileFilterOnHome ?? "")
-	].join("|")
-	const [prevProfilePrefSignature, setPrevProfilePrefSignature] =
-		useState<string>(profilePreferenceSignature)
-	if (profilePreferenceSignature !== prevProfilePrefSignature) {
-		setPrevProfilePrefSignature(profilePreferenceSignature)
-		if (!hasExplicitInitialFilterProps) {
-			if (hasSavedLearningPreferences(activeProfile)) {
-				setSearchCriteria(deriveConceptSearchCriteriaFromProfile(activeProfile))
-				setIsUsingPreferences(true)
-			} else if (activeProfile.preferProfileFilterOnHome === false) {
-				setSearchCriteria(DEFAULT_CONCEPT_SEARCH_CRITERIA)
-				setIsUsingPreferences(false)
-			}
-		}
+	if (reconciledHomeSearchState !== homeSearchState) {
+		setHomeSearchState(reconciledHomeSearchState)
 	}
+	const searchCriteria = reconciledHomeSearchState.criteria
+	const isUsingPreferences = reconciledHomeSearchState.isUsingPreferences
 
 	useEffect(() => {
 		if (typeof document === "undefined" || typeof window === "undefined") {
@@ -520,10 +494,12 @@ function AhademyAppShellBody({
 	const primarySearchSubject = searchCriteria.subjects[0]
 	const searchStage = searchCriteria.stage
 	const searchGradeOrTrack = searchCriteria.gradeOrTrack
+	const searchQuery = searchCriteria.query
 	useEffect(() => {
 		if (typeof window === "undefined") {
 			return
 		}
+		const trimmedQuery = searchQuery.trim()
 		void hydrateConceptCatalogFromRpc(registry, undefined, {
 			...(searchStage !== "all" ? { stage: searchStage } : {}),
 			...(searchGradeOrTrack !== "all"
@@ -531,9 +507,16 @@ function AhademyAppShellBody({
 				: {}),
 			...(primarySearchSubject !== undefined
 				? { subject: primarySearchSubject }
-				: {})
+				: {}),
+			...(trimmedQuery.length > 0 ? { query: trimmedQuery } : {})
 		})
-	}, [registry, searchStage, searchGradeOrTrack, primarySearchSubject])
+	}, [
+		registry,
+		searchStage,
+		searchGradeOrTrack,
+		primarySearchSubject,
+		searchQuery
+	])
 
 	const viCatalogPacks = AsyncResult.getOrElse(
 		conceptCatalogResult,
@@ -860,9 +843,7 @@ function AhademyAppShellBody({
 																			{pack.title}
 																		</div>
 																		<div className="text-[11px] text-muted-foreground">
-																			{locale === "en"
-																				? pack.subject
-																				: SUBJECT_VI_LABELS[pack.subject]}{" "}
+																			{formatSubjectLabel(pack.subject, locale)}{" "}
 																			•{" "}
 																			{formatGradeOrTrackLabel(
 																				pack.gradeOrTrack,
@@ -1056,16 +1037,26 @@ function AhademyAppShellBody({
 								isAdminActor={isAdminActor}
 								initialAdvancedSearchOpen={initialAdvancedSearchOpen}
 								onUpdateCriteria={(nextCriteria, fromPreferences = false) => {
-									setSearchCriteria(nextCriteria)
-									setIsUsingPreferences(fromPreferences)
+									setHomeSearchState((prev) => ({
+										...prev,
+										criteria: nextCriteria,
+										isUsingPreferences: fromPreferences
+									}))
 									setSelectedConceptId(undefined)
 								}}
 								onSelectConceptId={(conceptId) => {
 									setSelectedConceptId(conceptId)
 								}}
 								onSaveDefaultPreferences={(patch) => {
-									saveLearningPreferencesInAtoms(registry, patch)
-									setIsUsingPreferences(true)
+									const nextLoop = saveLearningPreferencesInAtoms(
+										registry,
+										patch
+									)
+									setHomeSearchState((prev) => ({
+										...prev,
+										isUsingPreferences: true,
+										syncedProfile: nextLoop.profile ?? prev.syncedProfile
+									}))
 								}}
 								onOpenSettingsPreferences={() => selectTab("settings")}
 								onOpenAdminLessonBuilder={() => {

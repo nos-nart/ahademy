@@ -1,0 +1,143 @@
+import { isOxlintNode as isNode, type OxlintRule as Rule } from "#oxlint-types";
+
+interface Options {
+  readonly allowedJsxAttributes?: ReadonlyArray<string>;
+  readonly applicationPathMarkers?: ReadonlyArray<string>;
+  readonly legacyAllowedFiles?: ReadonlyArray<string>;
+}
+
+const LOCALE_LITERALS = new Set(["en", "vi"]);
+const EQUALITY_OPERATORS = new Set(["===", "!==", "==", "!="]);
+const DOMAIN_LABEL_MAP_NAMES = new Set([
+  "SUBJECT_VI_LABELS",
+  "SUBJECT_EN_LABELS",
+  "STAGE_VI_LABELS",
+  "STAGE_EN_LABELS",
+  "GRADE_TRACK_VI_LABELS",
+  "GRADE_TRACK_EN_LABELS",
+]);
+
+const isLocaleIdentifier = (node: unknown): boolean =>
+  isNode(node) && node.type === "Identifier" && node.name === "locale";
+
+const isDomainLabelMapLookup = (node: unknown): boolean =>
+  isNode(node) &&
+  node.type === "MemberExpression" &&
+  isNode(node.object) &&
+  node.object.type === "Identifier" &&
+  typeof node.object.name === "string" &&
+  DOMAIN_LABEL_MAP_NAMES.has(node.object.name);
+
+const isLocaleCodeLiteral = (node: unknown): boolean =>
+  isNode(node) &&
+  node.type === "Literal" &&
+  typeof node.value === "string" &&
+  LOCALE_LITERALS.has(node.value);
+
+const isLocaleComparison = (node: unknown): boolean => {
+  if (!isNode(node) || node.type !== "BinaryExpression") {
+    return false;
+  }
+  if (typeof node.operator !== "string" || !EQUALITY_OPERATORS.has(node.operator)) {
+    return false;
+  }
+  return (
+    (isLocaleIdentifier(node.left) && isLocaleCodeLiteral(node.right)) ||
+    (isLocaleCodeLiteral(node.left) && isLocaleIdentifier(node.right))
+  );
+};
+
+const isAllowedJsxAttributeExpression = (
+  node: { readonly parent?: unknown },
+  allowedAttributes: ReadonlySet<string>,
+): boolean => {
+  const container = node.parent;
+  if (!isNode(container) || container.type !== "JSXExpressionContainer") {
+    return false;
+  }
+  const attribute = container.parent;
+  if (!isNode(attribute) || attribute.type !== "JSXAttribute") {
+    return false;
+  }
+  const attrName = attribute.name;
+  return (
+    isNode(attrName) &&
+    attrName.type === "JSXIdentifier" &&
+    typeof attrName.name === "string" &&
+    allowedAttributes.has(attrName.name)
+  );
+};
+
+const rule: Rule = {
+  meta: {
+    type: "problem" as const,
+    docs: {
+      description:
+        "Disallow inline locale === 'en' / 'vi' UI copy ternaries in favor of Paraglide messages and @ahademy/domain label formatters.",
+    },
+    schema: [
+      {
+        type: "object",
+        properties: {
+          applicationPathMarkers: {
+            type: "array",
+            items: { type: "string" },
+          },
+          legacyAllowedFiles: {
+            type: "array",
+            items: { type: "string" },
+          },
+          allowedJsxAttributes: {
+            type: "array",
+            items: { type: "string" },
+          },
+        },
+        additionalProperties: false,
+      },
+    ],
+  },
+  create(context) {
+    const filename = (context.filename ?? "").replaceAll("\\", "/");
+    const rawOptions = context.options[0];
+    const options: Options =
+      typeof rawOptions === "object" && rawOptions !== null ? (rawOptions as Options) : {};
+    const applicationPathMarkers = options.applicationPathMarkers ?? ["/apps/web/src/"];
+    const legacyAllowedFiles = options.legacyAllowedFiles ?? [];
+    const allowedAttributes = new Set(options.allowedJsxAttributes ?? ["variant"]);
+
+    const isLegacyAllowedFile = legacyAllowedFiles.some((legacySuffix) =>
+      filename.endsWith(legacySuffix),
+    );
+
+    if (
+      filename.includes("/paraglide/") ||
+      (!filename.endsWith(".ts") && !filename.endsWith(".tsx")) ||
+      !applicationPathMarkers.some((marker) => filename.includes(marker))
+    ) {
+      return {};
+    }
+
+    return {
+      ConditionalExpression(node) {
+        if (!isLocaleComparison(node.test)) {
+          return;
+        }
+        if (isAllowedJsxAttributeExpression(node, allowedAttributes)) {
+          return;
+        }
+        const usesDomainLabelMap =
+          isDomainLabelMapLookup(node.consequent) || isDomainLabelMapLookup(node.alternate);
+        if (isLegacyAllowedFile && !usesDomainLabelMap) {
+          return;
+        }
+        context.report({
+          node,
+          message:
+            "Move localized UI copy to messages/vi.json and messages/en.json via useI18n() or use @ahademy/domain formatSubjectLabel, formatStageLabel, or formatGradeOrTrackLabel instead of inline locale ternaries.",
+        });
+      },
+    };
+  },
+};
+
+export default rule;

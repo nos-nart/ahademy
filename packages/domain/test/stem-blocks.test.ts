@@ -165,6 +165,71 @@ describe("Multi-subject taxonomy and STEM block schemas", () => {
 				)
 			)
 			expect(mismatched._tag).toBe("InvalidStemBlockError")
+
+			const fnVariationMath2D = yield* decodeStemBlockFence(
+				"math-2d",
+				JSON.stringify({
+					functions: [{ fn: "x^2" }],
+					vectors: [{ from: [0, 0], to: [1, 2] }]
+				})
+			)
+			expect(fnVariationMath2D._tag).toBe("math-2d")
+			if (fnVariationMath2D._tag === "math-2d") {
+				expect(fnVariationMath2D.functions[0]?.expression).toBe("x^2")
+				expect(fnVariationMath2D.vectors[0]?.tail).toEqual([0, 0])
+				expect(fnVariationMath2D.vectors[0]?.tip).toEqual([1, 2])
+			}
+
+			const tupleEdgesCsGraph = yield* decodeStemBlockFence(
+				"cs-graph",
+				JSON.stringify({
+					directed: true,
+					edges: [
+						["A", "B", 7],
+						["B", "C"]
+					]
+				})
+			)
+			expect(tupleEdgesCsGraph._tag).toBe("cs-graph")
+			if (tupleEdgesCsGraph._tag === "cs-graph") {
+				expect(tupleEdgesCsGraph.nodes.map((n) => n.id)).toEqual([
+					"A",
+					"B",
+					"C"
+				])
+				expect(tupleEdgesCsGraph.edges[0]?.weight).toBe(7)
+			}
+
+			const pathwayBio = yield* decodeStemBlockFence(
+				"bio-diagram",
+				JSON.stringify({
+					title: "Dòng thông tin di truyền",
+					steps: ["ADN", "mARN", "Protein"]
+				})
+			)
+			expect(pathwayBio._tag).toBe("bio-diagram")
+			if (pathwayBio._tag === "bio-diagram") {
+				expect(pathwayBio.diagramKind).toBe("pathway")
+				expect(pathwayBio.nodes.map((n) => n.label)).toEqual([
+					"ADN",
+					"mARN",
+					"Protein"
+				])
+			}
+
+			const surfaceMath3D = yield* decodeStemBlockFence(
+				"math-3d",
+				JSON.stringify({
+					title: "Mặt yên ngựa",
+					surfaceExpression: "x^2 - y^2"
+				})
+			)
+			expect(surfaceMath3D._tag).toBe("math-3d")
+			if (surfaceMath3D._tag === "math-3d") {
+				expect(surfaceMath3D.preset).toBe("custom")
+				expect(surfaceMath3D.surfaceExpression).toBe("x^2 - y^2")
+				expect(surfaceMath3D.vertices.length).toBeGreaterThanOrEqual(4)
+			}
 		})
 	)
 })

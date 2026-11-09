@@ -58,106 +58,105 @@ export function updateAvatarDressingInAtoms(
 	})
 }
 
+interface AcademicProfilePatch {
+	readonly displayName?: string | undefined
+	readonly email?: string | undefined
+	readonly accountRole?: AccountRole | undefined
+	readonly gradeOrTrack?: StudentGradeTrack | undefined
+	readonly schoolName?: string | undefined
+	readonly focusSubjects?: ReadonlyArray<Subject> | undefined
+	readonly focusedTopicSlugs?: ReadonlyArray<string> | undefined
+	readonly preferredDifficulty?: ConceptSearchDifficultyFilter | undefined
+	readonly preferProfileFilterOnHome?: boolean | undefined
+	readonly avatarFrameId?: AvatarFrameId | undefined
+	readonly avatarAccessoryId?: AvatarAccessoryId | undefined
+	readonly pinnedBadgeId?: string | undefined
+}
+
+function applyAcademicProfilePatch(
+	prevProfile: UserAcademicProfile,
+	patch: AcademicProfilePatch,
+	overrides?: Partial<
+		Pick<
+			UserAcademicProfile,
+			"authStatus" | "onboardingCompleted" | "preferProfileFilterOnHome"
+		>
+	>
+): UserAcademicProfile {
+	return {
+		...prevProfile,
+		...overrides,
+		...(patch.displayName !== undefined
+			? { displayName: patch.displayName }
+			: {}),
+		...(patch.email !== undefined ? { email: patch.email } : {}),
+		...(patch.accountRole !== undefined
+			? { accountRole: patch.accountRole }
+			: {}),
+		...(patch.gradeOrTrack !== undefined
+			? { gradeOrTrack: patch.gradeOrTrack }
+			: {}),
+		...(patch.schoolName !== undefined ? { schoolName: patch.schoolName } : {}),
+		...(patch.focusSubjects !== undefined
+			? { focusSubjects: [...patch.focusSubjects] }
+			: {}),
+		...(patch.focusedTopicSlugs !== undefined
+			? { focusedTopicSlugs: [...patch.focusedTopicSlugs] }
+			: {}),
+		...(patch.preferredDifficulty !== undefined
+			? { preferredDifficulty: patch.preferredDifficulty }
+			: {}),
+		...(patch.preferProfileFilterOnHome !== undefined
+			? { preferProfileFilterOnHome: patch.preferProfileFilterOnHome }
+			: {}),
+		...(patch.avatarFrameId !== undefined
+			? { avatarFrameId: patch.avatarFrameId }
+			: {}),
+		...(patch.avatarAccessoryId !== undefined
+			? { avatarAccessoryId: patch.avatarAccessoryId }
+			: {}),
+		...(patch.pinnedBadgeId !== undefined
+			? { pinnedBadgeId: patch.pinnedBadgeId }
+			: {})
+	}
+}
+
 export function updateUserAcademicProfileInAtoms(
 	registry: AtomRegistry.AtomRegistry,
-	patch: {
-		readonly displayName?: string | undefined
-		readonly email?: string | undefined
-		readonly accountRole?: AccountRole | undefined
-		readonly gradeOrTrack?: StudentGradeTrack | undefined
-		readonly schoolName?: string | undefined
-		readonly focusSubjects?: ReadonlyArray<Subject> | undefined
-		readonly focusedTopicSlugs?: ReadonlyArray<string> | undefined
-		readonly preferredDifficulty?: ConceptSearchDifficultyFilter | undefined
-		readonly preferProfileFilterOnHome?: boolean | undefined
-		readonly avatarFrameId?: AvatarFrameId | undefined
-		readonly avatarAccessoryId?: AvatarAccessoryId | undefined
-		readonly pinnedBadgeId?: string | undefined
-	}
+	patch: AcademicProfilePatch
 ): StudentLearningLoopState {
 	return updateStudentLearningLoopAtom(registry, (current) => {
 		const prevProfile =
 			current.profile ?? createDefaultUserAcademicProfile(current.summary.userId)
-		const nextProfile: UserAcademicProfile = {
-			...prevProfile,
-			authStatus: "authenticated",
-			onboardingCompleted: true,
-			...(patch.displayName !== undefined
-				? { displayName: patch.displayName }
-				: {}),
-			...(patch.email !== undefined ? { email: patch.email } : {}),
-			...(patch.accountRole !== undefined
-				? { accountRole: patch.accountRole }
-				: {}),
-			...(patch.gradeOrTrack !== undefined
-				? { gradeOrTrack: patch.gradeOrTrack }
-				: {}),
-			...(patch.schoolName !== undefined
-				? { schoolName: patch.schoolName }
-				: {}),
-			...(patch.focusSubjects !== undefined
-				? { focusSubjects: [...patch.focusSubjects] }
-				: {}),
-			...(patch.focusedTopicSlugs !== undefined
-				? { focusedTopicSlugs: [...patch.focusedTopicSlugs] }
-				: {}),
-			...(patch.preferredDifficulty !== undefined
-				? { preferredDifficulty: patch.preferredDifficulty }
-				: {}),
-			...(patch.preferProfileFilterOnHome !== undefined
-				? { preferProfileFilterOnHome: patch.preferProfileFilterOnHome }
-				: {}),
-			...(patch.avatarFrameId !== undefined
-				? { avatarFrameId: patch.avatarFrameId }
-				: {}),
-			...(patch.avatarAccessoryId !== undefined
-				? { avatarAccessoryId: patch.avatarAccessoryId }
-				: {}),
-			...(patch.pinnedBadgeId !== undefined
-				? { pinnedBadgeId: patch.pinnedBadgeId }
-				: {})
-		}
 		return {
 			...current,
-			profile: nextProfile
+			profile: applyAcademicProfilePatch(prevProfile, patch, {
+				authStatus: "authenticated",
+				onboardingCompleted: true
+			})
 		}
 	})
 }
 
 export function saveLearningPreferencesInAtoms(
 	registry: AtomRegistry.AtomRegistry,
-	patch: {
-		readonly gradeOrTrack?: StudentGradeTrack | undefined
-		readonly focusSubjects?: ReadonlyArray<Subject> | undefined
-		readonly focusedTopicSlugs?: ReadonlyArray<string> | undefined
-		readonly preferredDifficulty?: ConceptSearchDifficultyFilter | undefined
-		readonly preferProfileFilterOnHome?: boolean | undefined
-	}
+	patch: Pick<
+		AcademicProfilePatch,
+		| "gradeOrTrack"
+		| "focusSubjects"
+		| "focusedTopicSlugs"
+		| "preferredDifficulty"
+		| "preferProfileFilterOnHome"
+	>
 ): StudentLearningLoopState {
 	return updateStudentLearningLoopAtom(registry, (current) => {
 		const prevProfile =
 			current.profile ?? createDefaultUserAcademicProfile(current.summary.userId)
-		const nextProfile: UserAcademicProfile = {
-			...prevProfile,
-			...(patch.gradeOrTrack !== undefined
-				? { gradeOrTrack: patch.gradeOrTrack }
-				: {}),
-			...(patch.focusSubjects !== undefined
-				? { focusSubjects: [...patch.focusSubjects] }
-				: {}),
-			...(patch.focusedTopicSlugs !== undefined
-				? { focusedTopicSlugs: [...patch.focusedTopicSlugs] }
-				: {}),
-			...(patch.preferredDifficulty !== undefined
-				? { preferredDifficulty: patch.preferredDifficulty }
-				: {}),
-			...(patch.preferProfileFilterOnHome !== undefined
-				? { preferProfileFilterOnHome: patch.preferProfileFilterOnHome }
-				: { preferProfileFilterOnHome: true })
-		}
 		return {
 			...current,
-			profile: nextProfile
+			profile: applyAcademicProfilePatch(prevProfile, patch, {
+				preferProfileFilterOnHome: patch.preferProfileFilterOnHome ?? true
+			})
 		}
 	})
 }

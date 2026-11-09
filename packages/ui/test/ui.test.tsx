@@ -122,15 +122,15 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		).toThrow(/Failed to patch @tanstack\/redact server escape module/)
 	})
 
-	it("exports the 22-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
+	it("exports the 23-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
 		expect(ahademyOxlintPlugin.meta.name).toBe(AHADEMY_OXLINT_PLUGIN_NAME)
-		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(22)
-		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(22)
+		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(23)
+		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(23)
 		for (const entry of AHADEMY_OXLINT_RULE_CATALOG) {
 			expect(ahademyOxlintPlugin.rules[entry.name]).toBeDefined()
 			expect(typeof ahademyOxlintPlugin.rules[entry.name].create).toBe("function")
 		}
-		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(18)
+		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(19)
 		expect(AHADEMY_OXLINT_OVERRIDES).toHaveLength(2)
 		expect(AHADEMY_OXLINT_OVERRIDES[0]?.files).toContain("apps/server/src/**/*.ts")
 		expect(AHADEMY_OXLINT_OVERRIDES[1]?.files).toContain("packages/*/src/**/*.ts")
@@ -165,5 +165,104 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(reportedMessages).toEqual([
 			"Use an approved design-system component instead of <select>."
 		])
+
+		const localeReports: Array<string> = []
+		const localeVisitors = ahademyOxlintPlugin.rules[
+			"no-inline-locale-ternary"
+		].create({
+			filename: "/repo/apps/web/src/domains/curriculum/LearnHeroAndSearch.tsx",
+			options: [
+				{
+					applicationPathMarkers: ["/apps/web/src/"],
+					allowedJsxAttributes: ["variant"],
+					legacyAllowedFiles: ["apps/web/src/AhademyAppShell.tsx"]
+				}
+			],
+			sourceCode: {
+				getScope: () => ({ set: new Map(), upper: null })
+			},
+			report: ({ message }) => {
+				localeReports.push(message)
+			}
+		})
+		localeVisitors.ConditionalExpression?.({
+			type: "ConditionalExpression",
+			test: {
+				type: "BinaryExpression",
+				operator: "===",
+				left: { type: "Identifier", name: "locale" },
+				right: { type: "Literal", value: "en" }
+			},
+			consequent: { type: "Literal", value: "All K-12 Stages" },
+			alternate: { type: "Literal", value: "Tất cả Cấp học" }
+		})
+		localeVisitors.ConditionalExpression?.({
+			type: "ConditionalExpression",
+			parent: {
+				type: "JSXExpressionContainer",
+				parent: {
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "variant" }
+				}
+			},
+			test: {
+				type: "BinaryExpression",
+				operator: "===",
+				left: { type: "Identifier", name: "locale" },
+				right: { type: "Literal", value: "vi" }
+			},
+			consequent: { type: "Literal", value: "default" },
+			alternate: { type: "Literal", value: "secondary" }
+		})
+		expect(localeReports).toHaveLength(1)
+		expect(localeReports[0]).toContain("messages/vi.json and messages/en.json")
+
+		const legacyReports: Array<string> = []
+		const legacyVisitors = ahademyOxlintPlugin.rules[
+			"no-inline-locale-ternary"
+		].create({
+			filename: "/repo/apps/web/src/AhademyAppShell.tsx",
+			options: [
+				{
+					applicationPathMarkers: ["/apps/web/src/"],
+					allowedJsxAttributes: ["variant"],
+					legacyAllowedFiles: ["apps/web/src/AhademyAppShell.tsx"]
+				}
+			],
+			sourceCode: {
+				getScope: () => ({ set: new Map(), upper: null })
+			},
+			report: ({ message }) => {
+				legacyReports.push(message)
+			}
+		})
+		legacyVisitors.ConditionalExpression?.({
+			type: "ConditionalExpression",
+			test: {
+				type: "BinaryExpression",
+				operator: "===",
+				left: { type: "Identifier", name: "locale" },
+				right: { type: "Literal", value: "en" }
+			},
+			consequent: { type: "Literal", value: "Account & Settings (Guest)" },
+			alternate: { type: "Literal", value: "Tài khoản & Cài đặt (Khách)" }
+		})
+		legacyVisitors.ConditionalExpression?.({
+			type: "ConditionalExpression",
+			test: {
+				type: "BinaryExpression",
+				operator: "===",
+				left: { type: "Identifier", name: "locale" },
+				right: { type: "Literal", value: "en" }
+			},
+			consequent: { type: "Identifier", name: "subj" },
+			alternate: {
+				type: "MemberExpression",
+				object: { type: "Identifier", name: "SUBJECT_VI_LABELS" },
+				property: { type: "Identifier", name: "subj" }
+			}
+		})
+		expect(legacyReports).toHaveLength(1)
+		expect(legacyReports[0]).toContain("formatSubjectLabel")
 	})
 })

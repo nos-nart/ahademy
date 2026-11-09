@@ -7,7 +7,8 @@ import {
 	type ConceptId,
 	ConceptNotFoundError,
 	type ConceptPack,
-	type ConceptSummary
+	type ConceptSummary,
+	matchesConceptPackQuery
 } from "@ahademy/domain"
 import { Effect, Layer } from "effect"
 import {
@@ -85,11 +86,22 @@ const makeBackedCurriculumStoreService = (options: {
 		listConceptPacks: Effect.fn("CurriculumStore.listConceptPacks")(function*(
 			filter
 		) {
-			const rows = yield* options.indexRepo.listConceptIndexRows(filter)
+			const structuralFilter = {
+				...(filter.stage !== undefined ? { stage: filter.stage } : {}),
+				...(filter.gradeOrTrack !== undefined
+					? { gradeOrTrack: filter.gradeOrTrack }
+					: {}),
+				...(filter.subject !== undefined ? { subject: filter.subject } : {})
+			}
+			const rows = yield* options.indexRepo.listConceptIndexRows(structuralFilter)
 			const packs: Array<ConceptPack> = []
 			for (const row of rows) {
 				const loaded = yield* readPackWithFallback(row).pipe(Effect.option)
-				if (loaded._tag === "Some") {
+				if (
+					loaded._tag === "Some" &&
+					(filter.query === undefined ||
+						matchesConceptPackQuery(loaded.value, filter.query))
+				) {
 					packs.push(loaded.value)
 				}
 			}

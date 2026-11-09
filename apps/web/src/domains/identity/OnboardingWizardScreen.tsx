@@ -1,10 +1,9 @@
 import {
 	ALL_STUDENT_GRADE_TRACKS,
-	GRADE_TRACK_EN_LABELS,
-	GRADE_TRACK_VI_LABELS,
+	formatGradeOrTrackLabel,
+	formatSubjectLabel,
 	type StudentGradeTrack,
 	type Subject,
-	SUBJECT_VI_LABELS,
 	type UserAcademicProfile
 } from "@ahademy/domain"
 import {
@@ -340,9 +339,7 @@ export function OnboardingWizardScreen({
 										className="w-full"
 									>
 										<Select.Value>
-											{locale === "en"
-												? GRADE_TRACK_EN_LABELS[gradeOrTrack]
-												: GRADE_TRACK_VI_LABELS[gradeOrTrack]}
+											{formatGradeOrTrackLabel(gradeOrTrack, locale)}
 										</Select.Value>
 										<Select.Icon />
 									</Select.Trigger>
@@ -353,9 +350,7 @@ export function OnboardingWizardScreen({
 													{ALL_STUDENT_GRADE_TRACKS.map((grade) => (
 														<Select.Item key={grade} value={grade}>
 															<Select.ItemText>
-																{locale === "en"
-																	? GRADE_TRACK_EN_LABELS[grade]
-																	: GRADE_TRACK_VI_LABELS[grade]}
+																{formatGradeOrTrackLabel(grade, locale)}
 															</Select.ItemText>
 															<Select.ItemIndicator>✓</Select.ItemIndicator>
 														</Select.Item>
@@ -549,7 +544,7 @@ export function OnboardingWizardScreen({
 										variant={isSelected ? "default" : "secondary"}
 										onClick={() => toggleSubject(subj)}
 									>
-										{locale === "en" ? subj : SUBJECT_VI_LABELS[subj]}
+										{formatSubjectLabel(subj, locale)}
 									</Button>
 								)
 							})}

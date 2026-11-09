@@ -5,13 +5,12 @@ import {
 	type ConceptSearchDifficultyFilter,
 	computeStudentGamificationState,
 	formatAcademicIdentityBadge,
-	GRADE_TRACK_EN_LABELS,
-	GRADE_TRACK_VI_LABELS,
+	formatGradeOrTrackLabel,
+	formatSubjectLabel,
 	isGuestAcademicProfile,
 	type StudentGradeTrack,
 	type Subject,
-	SUBJECT_EN_LABELS,
-	SUBJECT_VI_LABELS,
+	type TeacherVerificationStatus,
 	type UserAcademicProfile,
 	type XpActivityCounterState
 } from "@ahademy/domain"
@@ -31,13 +30,29 @@ import {
 } from "@ahademy/ui"
 import { useForm } from "@tanstack/react-form"
 import { useState } from "react"
-import { type AhademyLocale, useI18n } from "../../i18n"
+import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
 import { DressedAvatar } from "../progress/AvatarDressingAndBadges"
 import { EMPTY_PROGRESS_VIEW_DATA } from "../progress/atoms"
 
 export type AhademyTheme = "light" | "dark" | "system"
 
 const PROFILE_FOCUS_SUBJECTS: ReadonlyArray<Subject> = ALL_STEM_SUBJECTS
+
+function formatTeacherVerificationBadgeText(
+	status: TeacherVerificationStatus,
+	settings: I18nMessages["settings"]
+): string {
+	switch (status) {
+		case "verified":
+			return settings.teacherStatusVerified
+		case "pending":
+			return settings.teacherStatusPending
+		case "rejected":
+			return settings.teacherStatusRejected
+		case "none":
+			return settings.teacherStatusStudent
+	}
+}
 
 export function UserSettingsScreen({
 	locale,
@@ -155,7 +170,9 @@ export function UserSettingsScreen({
 			focusSubjects: (profile.focusSubjects.length > 0
 				? [...profile.focusSubjects]
 				: ["math"]) as Array<Subject>,
-			focusedTopicSlugs: [...(profile.focusedTopicSlugs ?? [])] as Array<string>,
+			focusedTopicSlugs: [
+				...(profile.focusedTopicSlugs ?? [])
+			] as Array<string>,
 			preferredDifficulty: (profile.preferredDifficulty ??
 				"all") as ConceptSearchDifficultyFilter,
 			preferProfileFilterOnHome: profile.preferProfileFilterOnHome ?? true
@@ -185,32 +202,25 @@ export function UserSettingsScreen({
 				})
 			}
 			setProfileStatusMessage(
-				locale === "en"
-					? `Saved learning preferences (${GRADE_TRACK_EN_LABELS[value.gradeOrTrack]} • ${cleanSubjects.map((s) => SUBJECT_EN_LABELS[s]).join(", ")}).`
-					: `Đã lưu ưu tiên học tập cho trang chủ (${GRADE_TRACK_VI_LABELS[value.gradeOrTrack]} • ${cleanSubjects.map((s) => SUBJECT_VI_LABELS[s]).join(", ")}).`
+				t.settings.preferencesSavedStatusFormat(
+					formatGradeOrTrackLabel(value.gradeOrTrack, locale),
+					cleanSubjects.map((s) => formatSubjectLabel(s, locale)).join(", ")
+				)
 			)
 		}
 	})
 
 	return (
 		<section
-			aria-label={
-				locale === "en" ? "User Settings" : "Cài đặt tài khoản & Giao diện"
-			}
+			aria-label={t.settings.sectionAria}
 			data-slot="user-settings-screen"
 			className="w-full space-y-6"
 		>
 			<header className="space-y-1">
 				<h1 className="text-2xl font-bold tracking-tight">
-					{locale === "en"
-						? "Account & Display Settings"
-						: "Cài đặt Tài khoản & Giao diện"}
+					{t.settings.heading}
 				</h1>
-				<p className="text-sm text-muted-foreground">
-					{locale === "en"
-						? "Manage your guest profile, color theme, interface language, and browser-local BYOK Gemini AI key."
-						: "Quản lý hồ sơ người dùng, chế độ giao diện Sáng / Tối, ngôn ngữ hiển thị và khóa API Gia sư AI (BYOK)."}
-				</p>
+				<p className="text-sm text-muted-foreground">{t.settings.subheading}</p>
 			</header>
 
 			{profileStatusMessage !== null ? (
@@ -238,19 +248,13 @@ export function UserSettingsScreen({
 							</Avatar>
 							<div className="space-y-1">
 								<div className="flex flex-wrap items-center gap-2">
-									<CardTitle>
-										{locale === "en"
-											? "Guest Account (Not signed in)"
-											: "Tài khoản Khách (Chưa đăng nhập)"}
-									</CardTitle>
+									<CardTitle>{t.settings.guestCardTitle}</CardTitle>
 									<Badge variant="outline" data-slot="settings-guest-badge">
-										{locale === "en" ? "No profile data" : "Chưa có hồ sơ cá nhân"}
+										{t.settings.guestNoProfileBadge}
 									</Badge>
 								</div>
 								<CardDescription>
-									{locale === "en"
-										? "Sign in or create an account to take timed THPT University Entrance Mock Exams, save your school/grade profile, sync XP across devices, and verify Teacher credentials."
-										: "Bạn đang duyệt ở chế độ Khách (chưa có thông tin trường lớp hay tài khoản). Đăng nhập để tham gia Thi thử Tốt nghiệp THPT, lưu hồ sơ trường/lớp, đồng bộ XP và xác thực Giáo viên."}
+									{t.settings.guestCardDescription}
 								</CardDescription>
 							</div>
 						</div>
@@ -263,9 +267,7 @@ export function UserSettingsScreen({
 								data-slot="settings-login-cta-button"
 								onClick={onOpenLogin}
 							>
-								{locale === "en"
-									? "Sign In / Create Account"
-									: "Đăng nhập / Tạo tài khoản"}
+								{t.settings.guestLoginButton}
 							</Button>
 						) : null}
 					</CardHeader>
@@ -303,17 +305,12 @@ export function UserSettingsScreen({
 										<Badge variant="outline">
 											{gamification.totalXp} XP •{" "}
 											{gamification.unlockedBadgeCount}/
-											{gamification.badges.length}{" "}
-											{locale === "en" ? "Badges" : "Huy hiệu"}
+											{gamification.badges.length} {t.settings.badgesSuffix}
 										</Badge>
 									</div>
 									<CardDescription>
-										{profile.email.length > 0
-											? `${profile.email} • `
-											: ""}
-										{locale === "en"
-											? "Your academic profile, exam attempts, and XP are linked to your account."
-											: "Hồ sơ học tập, lịch sử thi thử và điểm kinh nghiệm (XP) đã liên kết với tài khoản của bạn."}
+										{profile.email.length > 0 ? `${profile.email} • ` : ""}
+										{t.settings.authenticatedDescription}
 									</CardDescription>
 								</div>
 							</div>
@@ -327,9 +324,7 @@ export function UserSettingsScreen({
 										data-slot="settings-reopen-onboarding-button"
 										onClick={onOpenOnboarding}
 									>
-										{locale === "en"
-											? "Run Onboarding Wizard"
-											: "Thiết lập lại Vai trò / Cấp học"}
+										{t.settings.reopenOnboardingButton}
 									</Button>
 								) : null}
 								{onSignOut !== undefined ? (
@@ -340,7 +335,7 @@ export function UserSettingsScreen({
 										data-slot="settings-signout-button"
 										onClick={onSignOut}
 									>
-										{locale === "en" ? "Sign Out" : "Đăng xuất"}
+										{t.settings.signOutButton}
 									</Button>
 								) : null}
 							</div>
@@ -353,15 +348,9 @@ export function UserSettingsScreen({
 						className="border-2 border-border"
 					>
 						<CardHeader>
-							<CardTitle>
-								{locale === "en"
-									? "Student & Educator Academic Profile"
-									: "Hồ sơ Học tập (Khối lớp, Trường học & Tổ hợp môn)"}
-							</CardTitle>
+							<CardTitle>{t.settings.academicCardTitle}</CardTitle>
 							<CardDescription>
-								{locale === "en"
-									? "Customize your K-12 grade track, school name, and target STEM subjects shown on your Progress & Community badges."
-									: "Cập nhật họ tên, khối lớp (Tiểu học, THCS, THPT & Ôn thi ĐH), trường học và môn trọng tâm để cá nhân hóa lộ trình học và huy hiệu Cộng đồng."}
+								{t.settings.academicCardDescription}
 							</CardDescription>
 						</CardHeader>
 						<CardContent className="space-y-4">
@@ -371,14 +360,14 @@ export function UserSettingsScreen({
 										htmlFor="settings-profile-name"
 										className="text-xs font-semibold text-foreground"
 									>
-										{locale === "en" ? "Display Name" : "Họ và tên hiển thị"}
+										{t.settings.displayNameLabel}
 									</label>
 									<Input
 										id="settings-profile-name"
 										data-slot="profile-display-name-input"
 										value={draftName}
 										onChange={(e) => setDraftName(e.currentTarget.value)}
-										placeholder="Ví dụ: Nguyễn Minh Anh"
+										placeholder={t.settings.displayNamePlaceholder}
 									/>
 								</div>
 
@@ -387,7 +376,7 @@ export function UserSettingsScreen({
 										htmlFor="settings-profile-grade"
 										className="text-xs font-semibold text-foreground"
 									>
-										{locale === "en" ? "Grade / Track" : "Khối lớp / Lộ trình"}
+										{t.settings.gradeTrackLabel}
 									</label>
 									<Select.Root
 										value={draftGrade}
@@ -400,17 +389,11 @@ export function UserSettingsScreen({
 										<Select.Trigger
 											id="settings-profile-grade"
 											data-slot="profile-grade-select"
-											aria-label={
-												locale === "en"
-													? "Grade / Track"
-													: "Khối lớp / Lộ trình"
-											}
+											aria-label={t.settings.gradeTrackLabel}
 											className="w-full"
 										>
 											<Select.Value>
-												{locale === "en"
-													? GRADE_TRACK_EN_LABELS[draftGrade]
-													: GRADE_TRACK_VI_LABELS[draftGrade]}
+												{formatGradeOrTrackLabel(draftGrade, locale)}
 											</Select.Value>
 											<Select.Icon />
 										</Select.Trigger>
@@ -421,9 +404,7 @@ export function UserSettingsScreen({
 														{ALL_STUDENT_GRADE_TRACKS.map((grade) => (
 															<Select.Item key={grade} value={grade}>
 																<Select.ItemText>
-																	{locale === "en"
-																		? GRADE_TRACK_EN_LABELS[grade]
-																		: GRADE_TRACK_VI_LABELS[grade]}
+																	{formatGradeOrTrackLabel(grade, locale)}
 																</Select.ItemText>
 																<Select.ItemIndicator>✓</Select.ItemIndicator>
 															</Select.Item>
@@ -440,14 +421,14 @@ export function UserSettingsScreen({
 										htmlFor="settings-profile-school"
 										className="text-xs font-semibold text-foreground"
 									>
-										{locale === "en" ? "School" : "Trường học"}
+										{t.settings.schoolLabel}
 									</label>
 									<Input
 										id="settings-profile-school"
 										data-slot="profile-school-input"
 										value={draftSchool}
 										onChange={(e) => setDraftSchool(e.currentTarget.value)}
-										placeholder="Ví dụ: THPT Chuyên Bắc Ninh"
+										placeholder={t.settings.schoolPlaceholder}
 									/>
 								</div>
 							</div>
@@ -455,9 +436,7 @@ export function UserSettingsScreen({
 							<div className="flex flex-wrap items-center justify-between gap-3">
 								<div className="flex flex-wrap items-center gap-2">
 									<span className="text-xs font-semibold text-foreground">
-										{locale === "en"
-											? "Focus STEM Subjects:"
-											: "Môn học trọng tâm:"}
+										{t.settings.focusSubjectsPrefix}
 									</span>
 									{PROFILE_FOCUS_SUBJECTS.map((subj) => {
 										const isSelected = draftSubjects.includes(subj)
@@ -470,7 +449,7 @@ export function UserSettingsScreen({
 												variant={isSelected ? "default" : "secondary"}
 												onClick={() => toggleDraftSubject(subj)}
 											>
-												{locale === "en" ? subj : SUBJECT_VI_LABELS[subj]}
+												{formatSubjectLabel(subj, locale)}
 											</Button>
 										)
 									})}
@@ -484,6 +463,10 @@ export function UserSettingsScreen({
 									onClick={() => {
 										const cleanName = draftName.trim() || profile.displayName
 										const cleanSchool = draftSchool.trim() || profile.schoolName
+										preferencesForm.setFieldValue("gradeOrTrack", draftGrade)
+										preferencesForm.setFieldValue("focusSubjects", [
+											...draftSubjects
+										])
 										onSaveAcademicProfile({
 											displayName: cleanName,
 											gradeOrTrack: draftGrade,
@@ -491,15 +474,15 @@ export function UserSettingsScreen({
 											focusSubjects: draftSubjects
 										})
 										setProfileStatusMessage(
-											locale === "en"
-												? `Saved academic profile for "${cleanName}" (${GRADE_TRACK_EN_LABELS[draftGrade]} • ${cleanSchool}).`
-												: `Đã lưu hồ sơ học tập cho "${cleanName}" (${GRADE_TRACK_VI_LABELS[draftGrade]} • ${cleanSchool}).`
+											t.settings.savedAcademicStatusFormat(
+												cleanName,
+												formatGradeOrTrackLabel(draftGrade, locale),
+												cleanSchool
+											)
 										)
 									}}
 								>
-									{locale === "en"
-										? "Save Academic Profile"
-										: "Lưu Hồ sơ Học tập"}
+									{t.settings.saveAcademicButton}
 								</Button>
 							</div>
 						</CardContent>
@@ -512,11 +495,7 @@ export function UserSettingsScreen({
 					>
 						<CardHeader>
 							<div className="flex flex-wrap items-center justify-between gap-2">
-								<CardTitle>
-									{locale === "en"
-										? "Teacher Account Verification (Zero-ID-Card Policy)"
-										: "Đăng ký Xác thực Tài khoản Giáo viên (Không yêu cầu CCCD)"}
-								</CardTitle>
+								<CardTitle>{t.settings.teacherCardTitle}</CardTitle>
 								<Badge
 									variant={
 										profile.teacherVerificationStatus === "verified"
@@ -525,27 +504,14 @@ export function UserSettingsScreen({
 									}
 									data-slot="teacher-verification-status-badge"
 								>
-									{profile.teacherVerificationStatus === "verified"
-										? locale === "en"
-											? "✓ Official Verified Teacher"
-											: "✓ Giáo viên Xác thực Chính thức"
-										: profile.teacherVerificationStatus === "pending"
-											? locale === "en"
-												? "Pending Admin Verification"
-												: "Đang chờ Quản trị viên duyệt"
-											: profile.teacherVerificationStatus === "rejected"
-												? locale === "en"
-													? "Verification Rejected"
-													: "Yêu cầu bị từ chối"
-												: locale === "en"
-													? "Student Account"
-													: "Tài khoản Học sinh"}
+									{formatTeacherVerificationBadgeText(
+										profile.teacherVerificationStatus,
+										t.settings
+									)}
 								</Badge>
 							</div>
 							<CardDescription>
-								{locale === "en"
-									? "Verify via institutional (.edu.vn) email or public school faculty directory / teaching portfolio link. Ahademy never asks for government ID cards."
-									: "Xác thực qua email trường học (.edu.vn) hoặc liên kết danh sách giáo viên trường / trang học liệu công khai. Ahademy tuyệt đối không yêu cầu chụp CCCD/CMND."}
+								{t.settings.teacherCardDescription}
 							</CardDescription>
 						</CardHeader>
 						<CardContent className="space-y-3">
@@ -555,9 +521,7 @@ export function UserSettingsScreen({
 										htmlFor="settings-teacher-email"
 										className="text-xs font-semibold text-foreground"
 									>
-										{locale === "en"
-											? "School Email (.edu.vn) or Contact Email"
-											: "Email công vụ (.edu.vn) hoặc Email liên hệ"}
+										{t.settings.teacherEmailLabel}
 									</label>
 									<Input
 										id="settings-teacher-email"
@@ -566,7 +530,7 @@ export function UserSettingsScreen({
 										onChange={(e) =>
 											setDraftTeacherEmail(e.currentTarget.value)
 										}
-										placeholder="Ví dụ: giao.vien@thpt-chuyen.edu.vn"
+										placeholder={t.settings.teacherEmailPlaceholder}
 									/>
 								</div>
 
@@ -575,9 +539,7 @@ export function UserSettingsScreen({
 										htmlFor="settings-teacher-credential"
 										className="text-xs font-semibold text-foreground"
 									>
-										{locale === "en"
-											? "Subject Dept & Public Faculty / Portfolio Link"
-											: "Tổ bộ môn & Liên kết Danh sách GV / Học liệu công khai"}
+										{t.settings.teacherCredentialLabel}
 									</label>
 									<Input
 										id="settings-teacher-credential"
@@ -586,16 +548,14 @@ export function UserSettingsScreen({
 										onChange={(e) =>
 											setDraftCredentialNote(e.currentTarget.value)
 										}
-										placeholder="Ví dụ: Tổ Vật lí • https://thptchuyenbacninh.edu.vn/to-vat-li"
+										placeholder={t.settings.teacherCredentialPlaceholder}
 									/>
 								</div>
 							</div>
 
 							<div className="flex flex-wrap items-center justify-between gap-2">
 								<span className="text-xs text-muted-foreground">
-									{locale === "en"
-										? "Once approved in /admin, your replies gain the Verified Teacher ✓ badge and can endorse student solutions (+50 XP)."
-										: "Sau khi được Admin duyệt tại /admin, tài khoản sẽ nhận tích xanh Giáo viên Xác thực ✓ và quyền vinh danh lời giải (+50 XP)."}
+									{t.settings.teacherEndorsementHint}
 								</span>
 								<Button
 									type="button"
@@ -608,7 +568,7 @@ export function UserSettingsScreen({
 										const cleanSchool = draftSchool.trim() || profile.schoolName
 										const cleanCredential =
 											draftCredentialNote.trim() ||
-											"Giáo viên bộ môn đăng ký xác thực"
+											t.settings.teacherDefaultCredentialNote
 										onSubmitTeacherVerification({
 											displayName: cleanName,
 											email: cleanEmail,
@@ -617,15 +577,11 @@ export function UserSettingsScreen({
 											credentialNote: cleanCredential
 										})
 										setProfileStatusMessage(
-											locale === "en"
-												? `Submitted teacher verification request for "${cleanName}" — awaiting Admin approval in /admin.`
-												: `Đã gửi hồ sơ xác thực Giáo viên của "${cleanName}" — đang chờ Quản trị viên duyệt tại trang Quản trị (/admin).`
+											t.settings.teacherSubmittedStatusFormat(cleanName)
 										)
 									}}
 								>
-									{locale === "en"
-										? "Submit for Admin Verification"
-										: "Gửi hồ sơ Xác thực Giáo viên"}
+									{t.settings.teacherSubmitButton}
 								</Button>
 							</div>
 						</CardContent>
@@ -639,15 +595,9 @@ export function UserSettingsScreen({
 				className="border-2 border-border"
 			>
 				<CardHeader>
-					<CardTitle>
-						{locale === "en"
-							? "Home Feed & Learning Preferences (TanStack Form)"
-							: "Ưu tiên Lộ trình & Trang chủ Bài học"}
-					</CardTitle>
+					<CardTitle>{t.settings.preferencesCardTitle}</CardTitle>
 					<CardDescription>
-						{locale === "en"
-							? "Choose your target grade, focused STEM subjects, and focused topics so the Home screen automatically fetches matching lessons."
-							: "Chọn khối lớp, môn học STEM trọng tâm và các chủ đề ưu tiên để trang chủ tự động tải và sắp xếp bài học phù hợp."}
+						{t.settings.preferencesCardDescription}
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
@@ -686,9 +636,7 @@ export function UserSettingsScreen({
 												className="w-full"
 											>
 												<Select.Value>
-													{locale === "en"
-														? GRADE_TRACK_EN_LABELS[field.state.value]
-														: GRADE_TRACK_VI_LABELS[field.state.value]}
+													{formatGradeOrTrackLabel(field.state.value, locale)}
 												</Select.Value>
 												<Select.Icon />
 											</Select.Trigger>
@@ -699,9 +647,7 @@ export function UserSettingsScreen({
 															{ALL_STUDENT_GRADE_TRACKS.map((grade) => (
 																<Select.Item key={grade} value={grade}>
 																	<Select.ItemText>
-																		{locale === "en"
-																			? GRADE_TRACK_EN_LABELS[grade]
-																			: GRADE_TRACK_VI_LABELS[grade]}
+																		{formatGradeOrTrackLabel(grade, locale)}
 																	</Select.ItemText>
 																	<Select.ItemIndicator>✓</Select.ItemIndicator>
 																</Select.Item>
@@ -816,9 +762,7 @@ export function UserSettingsScreen({
 														field.handleChange(next)
 													}}
 												>
-													{locale === "en"
-														? SUBJECT_EN_LABELS[subj]
-														: SUBJECT_VI_LABELS[subj]}
+													{formatSubjectLabel(subj, locale)}
 												</Button>
 											)
 										})}
@@ -876,11 +820,7 @@ export function UserSettingsScreen({
 												field.handleChange(Boolean(checked))
 											}
 										/>
-										<span>
-											{locale === "en"
-												? "Automatically apply my grade & topic preferences on the Home screen"
-												: "Tự động lọc trang chủ theo khối lớp & chủ đề ưu tiên của tôi"}
-										</span>
+										<span>{t.settings.preferencesAutoApplyLabel}</span>
 									</label>
 								)}
 							</preferencesForm.Field>
@@ -891,9 +831,7 @@ export function UserSettingsScreen({
 								variant="default"
 								data-slot="save-learning-preferences-button"
 							>
-								{locale === "en"
-									? "Save Learning Preferences"
-									: "Lưu Ưu tiên Học tập"}
+								{t.settings.preferencesSaveButton}
 							</Button>
 						</div>
 					</form>
@@ -902,15 +840,9 @@ export function UserSettingsScreen({
 
 			<Card size="sm" className="border-2 border-border">
 				<CardHeader>
-					<CardTitle>
-						{locale === "en"
-							? "Appearance & Language"
-							: "Giao diện & Ngôn ngữ"}
-					</CardTitle>
+					<CardTitle>{t.settings.appearanceCardTitle}</CardTitle>
 					<CardDescription>
-						{locale === "en"
-							? "Choose how Ahademy renders across lessons and mock exams."
-							: "Tùy chỉnh chế độ màu sắc và ngôn ngữ cho toàn bộ bài học và phòng thi."}
+						{t.settings.appearanceCardDescription}
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
@@ -920,9 +852,7 @@ export function UserSettingsScreen({
 								{t.nav.themeLabel}
 							</p>
 							<p className="text-xs text-muted-foreground">
-								{locale === "en"
-									? "Switch between light paper, dark mode, or system preference."
-									: "Chuyển đổi giữa nền giấy sáng, chế độ tối hoặc theo thiết bị."}
+								{t.settings.themeDescription}
 							</p>
 						</div>
 						<ButtonGroup aria-label={t.nav.themeLabel}>
@@ -959,9 +889,7 @@ export function UserSettingsScreen({
 								{t.nav.languageLabel}
 							</p>
 							<p className="text-xs text-muted-foreground">
-								{locale === "en"
-									? "Select Vietnamese or English curriculum interface."
-									: "Chọn ngôn ngữ hiển thị cho giao diện và bài học mẫu."}
+								{t.settings.languageDescription}
 							</p>
 						</div>
 						<ButtonGroup aria-label={t.nav.languageLabel}>

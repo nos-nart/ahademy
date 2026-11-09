@@ -556,11 +556,7 @@ function ByokProviderConfigPanel({
 					)}
 				</div>
 				<SensitiveInput
-					aria-label={
-						provider === "gemini"
-							? "Google AI Studio Gemini API Key"
-							: apiKeyLabelText
-					}
+					aria-label={apiKeyLabelText}
 					placeholder={keyPlaceholder}
 					value={apiKey}
 					onChange={(e) => onApiKeyChange(e.target.value)}
@@ -2260,6 +2256,19 @@ export function ByokHomeworkSolverDrawer({
 		setActiveQueueItemId(newItem.queueItemId)
 	}
 
+	const createActiveByokAdapter = () => {
+		const resolvedBaseUrl = isByokLocalProvider(provider)
+			? resolveByokProviderBaseUrl(provider, localBaseUrlByProvider[provider])
+			: undefined
+		return makeByokTanStackAdapter({
+			provider,
+			apiKey: apiKey.trim(),
+			model: selectedModel,
+			...(resolvedBaseUrl !== undefined ? { baseUrl: resolvedBaseUrl } : {}),
+			...(fetchFn !== undefined ? { fetchFn } : {})
+		})
+	}
+
 	const handleGenerate = async () => {
 		setErrorMessage(null)
 		if (
@@ -2277,16 +2286,7 @@ export function ByokHomeworkSolverDrawer({
 		setIsGenerating(true)
 		try {
 			writeStorageString(getProviderKeyStorageKey(provider), apiKey)
-			const resolvedBaseUrl = isByokLocalProvider(provider)
-				? resolveByokProviderBaseUrl(provider, localBaseUrlByProvider[provider])
-				: undefined
-			const adapter = makeByokTanStackAdapter({
-				provider,
-				apiKey: apiKey.trim(),
-				model: selectedModel,
-				...(resolvedBaseUrl !== undefined ? { baseUrl: resolvedBaseUrl } : {}),
-				...(fetchFn !== undefined ? { fetchFn } : {})
-			})
+			const adapter = createActiveByokAdapter()
 			const program = generateByokHomeworkBreakdownWithTanStackAi({
 				adapter,
 				threadId: activeItem.threadId,
@@ -2354,16 +2354,7 @@ export function ByokHomeworkSolverDrawer({
 		setErrorMessage(null)
 
 		try {
-			const resolvedBaseUrl = isByokLocalProvider(provider)
-				? resolveByokProviderBaseUrl(provider, localBaseUrlByProvider[provider])
-				: undefined
-			const adapter = makeByokTanStackAdapter({
-				provider,
-				apiKey: apiKey.trim(),
-				model: selectedModel,
-				...(resolvedBaseUrl !== undefined ? { baseUrl: resolvedBaseUrl } : {}),
-				...(fetchFn !== undefined ? { fetchFn } : {})
-			})
+			const adapter = createActiveByokAdapter()
 			const replyMarkdown = await Effect.runPromise(
 				askByokFollowUpWithTanStackAi({
 					adapter,
@@ -2436,18 +2427,15 @@ export function ByokHomeworkSolverDrawer({
 			t.byok.followupDefaultSuggestion3
 		]
 	})
-	const apiKeyLabelText =
-		provider === "gemini"
-			? t.byok.apiKeyLabel
-			: provider === "openai"
-				? t.byok.apiKeyLabelOpenai
-				: provider === "anthropic"
-					? t.byok.apiKeyLabelAnthropic
-					: provider === "openrouter"
-						? t.byok.apiKeyLabelOpenrouter
-						: provider === "ollama"
-							? t.byok.apiKeyLabelOllama
-							: t.byok.apiKeyLabelLmstudio
+	const apiKeyLabelsByProvider: Record<ByokProviderKind, string> = {
+		gemini: t.byok.apiKeyLabel,
+		openai: t.byok.apiKeyLabelOpenai,
+		anthropic: t.byok.apiKeyLabelAnthropic,
+		openrouter: t.byok.apiKeyLabelOpenrouter,
+		ollama: t.byok.apiKeyLabelOllama,
+		lmstudio: t.byok.apiKeyLabelLmstudio
+	}
+	const apiKeyLabelText = apiKeyLabelsByProvider[provider]
 
 	return (
 		<aside

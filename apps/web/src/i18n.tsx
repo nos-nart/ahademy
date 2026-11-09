@@ -96,6 +96,24 @@ export interface I18nMessages {
 		readonly savePrefsLabel: string
 		readonly applyButton: string
 		readonly useProfileButton: string
+		readonly defaultStageLabel: string
+		readonly illustrationPanelAria: string
+		readonly illustrationSvgAria: string
+		readonly svgGoalNode: string
+		readonly svgFormulaNode: string
+		readonly svgTrapNode: string
+		readonly svgFactANode: string
+		readonly svgFactBNode: string
+		readonly selectTopicPrompt: string
+		readonly interactiveLabBadge: string
+		readonly allStagesOption: string
+		readonly stagePrefix: string
+		readonly subjectPrefix: string
+		readonly subjectSelectAria: string
+		readonly allSubjectsOption: string
+		readonly selectedSubjectsCountFormat: (count: number) => string
+		readonly topicCountBadgeFormat: (count: number) => string
+		readonly adminTopicsButton: string
 	}
 	readonly conceptReader: {
 		readonly realWorldAria: string
@@ -350,6 +368,59 @@ export interface I18nMessages {
 		readonly stackByok: string
 		readonly copyright: string
 	}
+	readonly settings: {
+		readonly sectionAria: string
+		readonly heading: string
+		readonly subheading: string
+		readonly guestCardTitle: string
+		readonly guestNoProfileBadge: string
+		readonly guestCardDescription: string
+		readonly guestLoginButton: string
+		readonly badgesSuffix: string
+		readonly authenticatedDescription: string
+		readonly reopenOnboardingButton: string
+		readonly signOutButton: string
+		readonly academicCardTitle: string
+		readonly academicCardDescription: string
+		readonly displayNameLabel: string
+		readonly displayNamePlaceholder: string
+		readonly gradeTrackLabel: string
+		readonly schoolLabel: string
+		readonly schoolPlaceholder: string
+		readonly focusSubjectsPrefix: string
+		readonly saveAcademicButton: string
+		readonly savedAcademicStatusFormat: (
+			name: string,
+			grade: string,
+			school: string
+		) => string
+		readonly teacherCardTitle: string
+		readonly teacherStatusVerified: string
+		readonly teacherStatusPending: string
+		readonly teacherStatusRejected: string
+		readonly teacherStatusStudent: string
+		readonly teacherCardDescription: string
+		readonly teacherEmailLabel: string
+		readonly teacherEmailPlaceholder: string
+		readonly teacherCredentialLabel: string
+		readonly teacherCredentialPlaceholder: string
+		readonly teacherDefaultCredentialNote: string
+		readonly teacherEndorsementHint: string
+		readonly teacherSubmitButton: string
+		readonly teacherSubmittedStatusFormat: (name: string) => string
+		readonly preferencesCardTitle: string
+		readonly preferencesCardDescription: string
+		readonly preferencesAutoApplyLabel: string
+		readonly preferencesSaveButton: string
+		readonly preferencesSavedStatusFormat: (
+			grade: string,
+			subjects: string
+		) => string
+		readonly appearanceCardTitle: string
+		readonly appearanceCardDescription: string
+		readonly themeDescription: string
+		readonly languageDescription: string
+	}
 }
 
 export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => {
@@ -410,7 +481,27 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			labOnlyLabel: m.learn_advanced_lab_only_label({}, opt),
 			savePrefsLabel: m.learn_advanced_save_prefs_label({}, opt),
 			applyButton: m.learn_advanced_apply_button({}, opt),
-			useProfileButton: m.learn_advanced_use_profile_button({}, opt)
+			useProfileButton: m.learn_advanced_use_profile_button({}, opt),
+			defaultStageLabel: m.learn_hero_default_stage_label({}, opt),
+			illustrationPanelAria: m.learn_hero_illustration_panel_aria({}, opt),
+			illustrationSvgAria: m.learn_hero_illustration_svg_aria({}, opt),
+			svgGoalNode: m.learn_hero_svg_goal_node({}, opt),
+			svgFormulaNode: m.learn_hero_svg_formula_node({}, opt),
+			svgTrapNode: m.learn_hero_svg_trap_node({}, opt),
+			svgFactANode: m.learn_hero_svg_fact_a_node({}, opt),
+			svgFactBNode: m.learn_hero_svg_fact_b_node({}, opt),
+			selectTopicPrompt: m.learn_hero_select_topic_prompt({}, opt),
+			interactiveLabBadge: m.learn_hero_interactive_lab_badge({}, opt),
+			allStagesOption: m.learn_hero_all_stages_option({}, opt),
+			stagePrefix: m.learn_hero_stage_prefix({}, opt),
+			subjectPrefix: m.learn_hero_subject_prefix({}, opt),
+			subjectSelectAria: m.learn_hero_subject_select_aria({}, opt),
+			allSubjectsOption: m.learn_hero_all_subjects_option({}, opt),
+			selectedSubjectsCountFormat: (count) =>
+				m.learn_hero_selected_subjects_count({ count }, opt),
+			topicCountBadgeFormat: (count) =>
+				m.learn_hero_topic_count_badge({ count }, opt),
+			adminTopicsButton: m.learn_hero_admin_topics_button({}, opt)
 		},
 		conceptReader: {
 			realWorldAria: m.concept_reader_real_world_aria({}, opt),
@@ -681,6 +772,70 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			stackDb: m.footer_stack_db({}, opt),
 			stackByok: m.footer_stack_byok({}, opt),
 			copyright: m.footer_copyright({}, opt)
+		},
+		settings: {
+			sectionAria: m.settings_section_aria({}, opt),
+			heading: m.settings_heading({}, opt),
+			subheading: m.settings_subheading({}, opt),
+			guestCardTitle: m.settings_guest_card_title({}, opt),
+			guestNoProfileBadge: m.settings_guest_no_profile_badge({}, opt),
+			guestCardDescription: m.settings_guest_card_description({}, opt),
+			guestLoginButton: m.settings_guest_login_button({}, opt),
+			badgesSuffix: m.settings_badges_suffix({}, opt),
+			authenticatedDescription: m.settings_authenticated_description({}, opt),
+			reopenOnboardingButton: m.settings_reopen_onboarding_button({}, opt),
+			signOutButton: m.settings_sign_out_button({}, opt),
+			academicCardTitle: m.settings_academic_card_title({}, opt),
+			academicCardDescription: m.settings_academic_card_description({}, opt),
+			displayNameLabel: m.settings_display_name_label({}, opt),
+			displayNamePlaceholder: m.settings_display_name_placeholder({}, opt),
+			gradeTrackLabel: m.settings_grade_track_label({}, opt),
+			schoolLabel: m.settings_school_label({}, opt),
+			schoolPlaceholder: m.settings_school_placeholder({}, opt),
+			focusSubjectsPrefix: m.settings_focus_subjects_prefix({}, opt),
+			saveAcademicButton: m.settings_save_academic_button({}, opt),
+			savedAcademicStatusFormat: (name, grade, school) =>
+				m.settings_saved_academic_status({ name, grade, school }, opt),
+			teacherCardTitle: m.settings_teacher_card_title({}, opt),
+			teacherStatusVerified: m.settings_teacher_status_verified({}, opt),
+			teacherStatusPending: m.settings_teacher_status_pending({}, opt),
+			teacherStatusRejected: m.settings_teacher_status_rejected({}, opt),
+			teacherStatusStudent: m.settings_teacher_status_student({}, opt),
+			teacherCardDescription: m.settings_teacher_card_description({}, opt),
+			teacherEmailLabel: m.settings_teacher_email_label({}, opt),
+			teacherEmailPlaceholder: m.settings_teacher_email_placeholder({}, opt),
+			teacherCredentialLabel: m.settings_teacher_credential_label({}, opt),
+			teacherCredentialPlaceholder: m.settings_teacher_credential_placeholder(
+				{},
+				opt
+			),
+			teacherDefaultCredentialNote: m.settings_teacher_default_credential_note(
+				{},
+				opt
+			),
+			teacherEndorsementHint: m.settings_teacher_endorsement_hint({}, opt),
+			teacherSubmitButton: m.settings_teacher_submit_button({}, opt),
+			teacherSubmittedStatusFormat: (name) =>
+				m.settings_teacher_submitted_status({ name }, opt),
+			preferencesCardTitle: m.settings_preferences_card_title({}, opt),
+			preferencesCardDescription: m.settings_preferences_card_description(
+				{},
+				opt
+			),
+			preferencesAutoApplyLabel: m.settings_preferences_auto_apply_label(
+				{},
+				opt
+			),
+			preferencesSaveButton: m.settings_preferences_save_button({}, opt),
+			preferencesSavedStatusFormat: (grade, subjects) =>
+				m.settings_preferences_saved_status({ grade, subjects }, opt),
+			appearanceCardTitle: m.settings_appearance_card_title({}, opt),
+			appearanceCardDescription: m.settings_appearance_card_description(
+				{},
+				opt
+			),
+			themeDescription: m.settings_theme_description({}, opt),
+			languageDescription: m.settings_language_description({}, opt)
 		}
 	}
 }

@@ -8,6 +8,7 @@ import noDirectFetch from "#oxlint-rules/no-direct-fetch";
 import noDisableValidation from "#oxlint-rules/no-disable-validation";
 import noEffectAsvoid from "#oxlint-rules/no-effect-asvoid";
 import noGlobalJson from "#oxlint-rules/no-global-json";
+import noInlineLocaleTernary from "#oxlint-rules/no-inline-locale-ternary";
 import noNestedEffectArrayMethods from "#oxlint-rules/no-nested-effect-array-methods";
 import noNestedLayerProvide from "#oxlint-rules/no-nested-layer-provide";
 import noServiceOption from "#oxlint-rules/no-service-option";
@@ -42,6 +43,7 @@ export type AhademyOxlintRuleName =
   | "require-tsx-in-ui-folders"
   | "require-approved-ui-primitives"
   | "no-api-backend-imports"
+  | "no-inline-locale-ternary"
   | "no-banned-type-assertions"
   | "no-try-catch"
   | "no-global-json"
@@ -211,6 +213,15 @@ export const AHADEMY_OXLINT_RULE_CATALOG: ReadonlyArray<AhademyOxlintRuleEntry> 
     description: "Keep the public contract area independent from backend and persistence modules.",
   },
   {
+    name: "no-inline-locale-ternary",
+    profile: "architecture",
+    tier: 2,
+    scope: "repo-wide",
+    severity: "error",
+    description:
+      "Disallow inline locale === 'en' / 'vi' UI copy ternaries in favor of Paraglide messages and @ahademy/domain label formatters.",
+  },
+  {
     name: "no-banned-type-assertions",
     profile: "core",
     tier: 2,
@@ -274,6 +285,7 @@ export const ahademyOxlintPlugin = {
     "require-tsx-in-ui-folders": requireTsxInUiFolders,
     "require-approved-ui-primitives": requireApprovedUiPrimitives,
     "no-api-backend-imports": noApiBackendImports,
+    "no-inline-locale-ternary": noInlineLocaleTernary,
     "no-banned-type-assertions": noBannedTypeAssertions,
     "no-try-catch": noTryCatch,
     "no-global-json": noGlobalJson,
@@ -316,6 +328,25 @@ export const AHADEMY_OXLINT_RULES = {
     {
       contractRootMarker: "/packages/domain/src/",
       allowedImports: ["effect", "@typeonce/effect-machine", "@tanstack/ai", "@tanstack/ai-effect"],
+    },
+  ],
+  "automation/no-inline-locale-ternary": [
+    "error",
+    {
+      applicationPathMarkers: ["/apps/web/src/"],
+      allowedJsxAttributes: ["variant"],
+      legacyAllowedFiles: [
+        "apps/web/src/AhademyAppShell.tsx",
+        "apps/web/src/BackwardStepperDrill.tsx",
+        "apps/web/src/CommunityForum.tsx",
+        "apps/web/src/ConceptReader.tsx",
+        "apps/web/src/InteractiveLabDrill.tsx",
+        "apps/web/src/StudentProgressDashboard.tsx",
+        "apps/web/src/domains/admin/AdminRouteGuard.tsx",
+        "apps/web/src/domains/curriculum/RealWorldApplicationsView.tsx",
+        "apps/web/src/domains/identity/AuthLoginScreen.tsx",
+        "apps/web/src/domains/identity/OnboardingWizardScreen.tsx",
+      ],
     },
   ],
   "automation/no-banned-type-assertions": "error",

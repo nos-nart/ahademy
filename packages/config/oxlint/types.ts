@@ -147,6 +147,15 @@ export interface OxlintJSXNamespacedNameNode extends OxlintBaseNode {
   readonly type: "JSXNamespacedName";
 }
 
+export interface OxlintJSXAttributeNode extends OxlintBaseNode {
+  readonly type: "JSXAttribute";
+  readonly name: OxlintJSXIdentifierNode | OxlintJSXNamespacedNameNode;
+}
+
+export interface OxlintJSXExpressionContainerNode extends OxlintBaseNode {
+  readonly type: "JSXExpressionContainer";
+}
+
 export interface OxlintJSXOpeningElementNode extends OxlintBaseNode {
   readonly type: "JSXOpeningElement";
   readonly name:
@@ -234,6 +243,8 @@ export type OxlintAstNode =
   | OxlintJSXIdentifierNode
   | OxlintJSXMemberExpressionNode
   | OxlintJSXNamespacedNameNode
+  | OxlintJSXAttributeNode
+  | OxlintJSXExpressionContainerNode
   | OxlintJSXOpeningElementNode
   | OxlintTryStatementNode;
 

@@ -5,6 +5,7 @@ import {
 	type ConceptSummary,
 	CurriculumRpcs,
 	type EducationStage,
+	matchesConceptPackQuery,
 	type Subject
 } from "@ahademy/domain"
 import { Context, Effect } from "effect"
@@ -13,6 +14,7 @@ export interface CurriculumFilter {
 	readonly stage?: EducationStage | undefined
 	readonly gradeOrTrack?: string | undefined
 	readonly subject?: Subject | undefined
+	readonly query?: string | undefined
 }
 
 export class CurriculumStore extends Context.Service<
@@ -58,6 +60,12 @@ export const filterConceptPacks = (
 			return false
 		}
 		if (filter.subject !== undefined && pack.subject !== filter.subject) {
+			return false
+		}
+		if (
+			filter.query !== undefined &&
+			!matchesConceptPackQuery(pack, filter.query)
+		) {
 			return false
 		}
 		return true

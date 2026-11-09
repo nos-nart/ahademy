@@ -551,7 +551,7 @@ const computeArrowheadPoints = (
 
 type MathToken =
 	| { readonly kind: "num"; readonly value: number }
-	| { readonly kind: "var" }
+	| { readonly kind: "var"; readonly name: "x" | "y" }
 	| { readonly kind: "op"; readonly op: "+" | "-" | "*" | "/" | "^" }
 	| { readonly kind: "lparen" }
 	| { readonly kind: "rparen" }
@@ -572,7 +572,7 @@ const tokenizeMathExpression = (
 	rawExpression: string
 ): ReadonlyArray<MathToken> | null => {
 	const stripped = rawExpression
-		.replace(/^\s*(?:y|f\s*\(\s*x\s*\))\s*=\s*/i, "")
+		.replace(/^\s*(?:z|y|f\s*\(\s*x(?:\s*,\s*y)?\s*\))\s*=\s*/i, "")
 		.replace(/\*\*/g, "^")
 		.trim()
 	if (stripped.length === 0) {
@@ -630,7 +630,9 @@ const tokenizeMathExpression = (
 			}
 			const lower = word.toLowerCase()
 			if (lower === "x" || lower === "t") {
-				rawTokens.push({ kind: "var" })
+				rawTokens.push({ kind: "var", name: "x" })
+			} else if (lower === "y") {
+				rawTokens.push({ kind: "var", name: "y" })
 			} else if (lower === "pi") {
 				rawTokens.push({ kind: "num", value: Math.PI })
 			} else if (lower === "e") {
@@ -673,9 +675,12 @@ const tokenizeMathExpression = (
 	return withImplicitMul
 }
 
-export const evaluateMath2DExpression = (
+const evaluateMathTokensWithVars = (
 	expression: string,
-	xValue: number
+	vars: {
+		readonly x: number
+		readonly y?: number | undefined
+	}
 ): number | null => {
 	const tokens = tokenizeMathExpression(expression)
 	if (tokens === null || tokens.length === 0) {
@@ -766,7 +771,10 @@ export const evaluateMath2DExpression = (
 		}
 		if (tok.kind === "var") {
 			pos += 1
-			return xValue
+			if (tok.name === "x") {
+				return vars.x
+			}
+			return vars.y ?? null
 		}
 		if (tok.kind === "lparen") {
 			pos += 1
@@ -812,6 +820,83 @@ export const evaluateMath2DExpression = (
 		return null
 	}
 	return result
+}
+
+export const evaluateMath2DExpression = (
+	expression: string,
+	xValue: number
+): number | null => evaluateMathTokensWithVars(expression, { x: xValue })
+
+export const evaluateMath3DSurfaceExpression = (
+	expression: string,
+	xValue: number,
+	yValue: number
+): number | null =>
+	evaluateMathTokensWithVars(expression, { x: xValue, y: yValue })
+
+const sampleMath3DSurfaceWireframes = (input: {
+	readonly surfaceExpression: string
+	readonly cameraAzimuthDeg: number
+	readonly cameraElevationDeg: number
+}): ReadonlyArray<string> => {
+	const azimuthRad = (input.cameraAzimuthDeg * Math.PI) / 180
+	const elevationRad = (input.cameraElevationDeg * Math.PI) / 180
+	const cosA = Math.cos(azimuthRad)
+	const sinA = Math.sin(azimuthRad)
+	const cosE = Math.cos(elevationRad)
+	const sinE = Math.sin(elevationRad)
+	const scale = 42
+	const centerX = 160
+	const centerY = 140
+	const gridCount = 8
+	const domainMin = -1.8
+	const domainMax = 1.8
+
+	const project3DPoint = (
+		vx: number,
+		vy: number,
+		vz: number
+	): string => {
+		const clampedZ = Math.max(-2.5, Math.min(2.5, vz * 0.45))
+		const rx = vx * cosA - vy * sinA
+		const ry = vx * sinA + vy * cosA
+		const sx = Number((centerX + rx * scale).toFixed(2))
+		const sy = Number(
+			(centerY - (clampedZ * cosE - ry * sinE) * scale).toFixed(2)
+		)
+		return `${sx},${sy}`
+	}
+
+	const wires: Array<string> = []
+	for (let i = 0; i <= gridCount; i += 1) {
+		const x = domainMin + ((domainMax - domainMin) * i) / gridCount
+		const rowPts: Array<string> = []
+		for (let j = 0; j <= gridCount; j += 1) {
+			const y = domainMin + ((domainMax - domainMin) * j) / gridCount
+			const z = evaluateMath3DSurfaceExpression(input.surfaceExpression, x, y)
+			if (z !== null) {
+				rowPts.push(project3DPoint(x, y, z))
+			}
+		}
+		if (rowPts.length >= 2) {
+			wires.push(rowPts.join(" "))
+		}
+	}
+	for (let j = 0; j <= gridCount; j += 1) {
+		const y = domainMin + ((domainMax - domainMin) * j) / gridCount
+		const colPts: Array<string> = []
+		for (let i = 0; i <= gridCount; i += 1) {
+			const x = domainMin + ((domainMax - domainMin) * i) / gridCount
+			const z = evaluateMath3DSurfaceExpression(input.surfaceExpression, x, y)
+			if (z !== null) {
+				colPts.push(project3DPoint(x, y, z))
+			}
+		}
+		if (colPts.length >= 2) {
+			wires.push(colPts.join(" "))
+		}
+	}
+	return wires
 }
 
 const sampleMath2DCurvePolylines = (input: {
@@ -1081,6 +1166,14 @@ export const MemoizedStemFenceBlock = memo(
 				`proj-3d:${code}`,
 				() => projectMath3DToSvg(spec)
 			)
+			const surfaceWires =
+				spec.surfaceExpression !== undefined
+					? sampleMath3DSurfaceWireframes({
+							surfaceExpression: spec.surfaceExpression,
+							cameraAzimuthDeg: spec.cameraAzimuthDeg,
+							cameraElevationDeg: spec.cameraElevationDeg
+						})
+					: []
 
 			return (
 				<figure
@@ -1088,8 +1181,18 @@ export const MemoizedStemFenceBlock = memo(
 					data-mode={interactive3D ? "interactive-3d" : "axonometric-svg"}
 					className="my-3 rounded-xl border bg-card p-3"
 				>
-					<div className="mb-2 flex items-center justify-between">
-						<Badge variant="outline">Hình không gian 3D ({spec.preset})</Badge>
+					<div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+						<div className="flex flex-wrap items-center gap-2">
+							<Badge variant="outline">Hình không gian 3D ({spec.preset})</Badge>
+							{spec.surfaceExpression !== undefined && (
+								<span
+									data-math3d-surface-legend={spec.surfaceExpression}
+									className="rounded border border-border bg-muted/40 px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
+								>
+									z = {spec.surfaceExpression}
+								</span>
+							)}
+						</div>
 						<Button
 							type="button"
 							size="xs"
@@ -1104,6 +1207,17 @@ export const MemoizedStemFenceBlock = memo(
 						className="h-56 w-full"
 						aria-label={`Hình không gian ${spec.preset}`}
 					>
+						{surfaceWires.map((pointsStr, wireIdx) => (
+							<polyline
+								key={`surf-${wireIdx}`}
+								data-math3d-surface-wire={String(wireIdx)}
+								fill="none"
+								stroke="currentColor"
+								strokeOpacity={0.7}
+								strokeWidth={1.25}
+								points={pointsStr}
+							/>
+						))}
 						{projection.edges2D.map((edge) => (
 							<line
 								key={edge.id}
@@ -1353,6 +1467,8 @@ export const MemoizedStemFenceBlock = memo(
 		}
 
 		if (spec._tag === "bio-diagram") {
+			const totalPathwaySteps = Math.max(1, spec.nodes.length)
+			const pathwaySlotWidth = 300 / totalPathwaySteps
 			return (
 				<figure
 					data-stem-block="bio-diagram"
@@ -1360,40 +1476,103 @@ export const MemoizedStemFenceBlock = memo(
 				>
 					<Badge variant="outline">Sinh học ({spec.diagramKind})</Badge>
 					<svg viewBox="0 0 320 120" className="mt-2 h-28 w-full">
-						{spec.nodes.map((node, index) => {
-							const cx = 50 + index * 70
-							const cy = 30 + (node.generation - 1) * 45
-							const fill =
-								node.phenotype === "affected" ? "currentColor" : "none"
-							return (
-								<g key={node.id} data-bio-node={node.id}>
-									{node.sex === "male" ? (
-										<rect
-											x={cx - 12}
-											y={cy - 12}
-											width={24}
-											height={24}
-											stroke="currentColor"
-											fill={fill}
-										/>
-									) : (
-										<circle
-											cx={cx}
-											cy={cy}
-											r={12}
-											stroke="currentColor"
-											fill={fill}
-										/>
-									)}
-									{node.phenotype === "carrier" && (
-										<circle cx={cx} cy={cy} r={4} fill="currentColor" />
-									)}
-									<text x={cx - 10} y={cy + 26} fontSize={11} fill="currentColor">
-										{node.label}
-									</text>
-								</g>
-							)
-						})}
+						{spec.diagramKind === "pathway"
+							? spec.nodes.map((node, index) => {
+									const boxW = Math.min(84, Math.max(46, pathwaySlotWidth - 18))
+									const cx = 10 + pathwaySlotWidth * (index + 0.5)
+									const cy = 56
+									const nextCx =
+										index + 1 < spec.nodes.length
+											? 10 + pathwaySlotWidth * (index + 1.5)
+											: null
+									const arrowX1 = cx + boxW / 2 + 2
+									const arrowX2 =
+										nextCx !== null ? nextCx - boxW / 2 - 2 : arrowX1
+									const arrowPts =
+										nextCx !== null && arrowX2 > arrowX1 + 2
+											? computeArrowheadPoints(arrowX1, cy, arrowX2, cy, 6)
+											: null
+									return (
+										<g
+											key={node.id}
+											data-bio-node={node.id}
+											data-bio-step={node.id}
+										>
+											<rect
+												x={Number((cx - boxW / 2).toFixed(2))}
+												y={cy - 16}
+												width={Number(boxW.toFixed(2))}
+												height={32}
+												rx={6}
+												stroke="currentColor"
+												fill="none"
+											/>
+											<text
+												x={Number(cx.toFixed(2))}
+												y={cy + 4}
+												textAnchor="middle"
+												fontSize={10}
+												fill="currentColor"
+											>
+												{node.label}
+											</text>
+											{nextCx !== null && arrowX2 > arrowX1 + 2 && (
+												<>
+													<line
+														x1={Number(arrowX1.toFixed(2))}
+														y1={cy}
+														x2={Number(arrowX2.toFixed(2))}
+														y2={cy}
+														stroke="currentColor"
+														strokeWidth={1.5}
+													/>
+													{arrowPts !== null && (
+														<polygon points={arrowPts} fill="currentColor" />
+													)}
+												</>
+											)}
+										</g>
+									)
+								})
+							: spec.nodes.map((node, index) => {
+									const cx = 50 + index * 70
+									const cy = 30 + (node.generation - 1) * 45
+									const fill =
+										node.phenotype === "affected" ? "currentColor" : "none"
+									return (
+										<g key={node.id} data-bio-node={node.id}>
+											{node.sex === "male" ? (
+												<rect
+													x={cx - 12}
+													y={cy - 12}
+													width={24}
+													height={24}
+													stroke="currentColor"
+													fill={fill}
+												/>
+											) : (
+												<circle
+													cx={cx}
+													cy={cy}
+													r={12}
+													stroke="currentColor"
+													fill={fill}
+												/>
+											)}
+											{node.phenotype === "carrier" && (
+												<circle cx={cx} cy={cy} r={4} fill="currentColor" />
+											)}
+											<text
+												x={cx - 10}
+												y={cy + 26}
+												fontSize={11}
+												fill="currentColor"
+											>
+												{node.label}
+											</text>
+										</g>
+									)
+								})}
 					</svg>
 					{spec.sequenceTemplate !== undefined &&
 						spec.sequenceTemplate.trim().length > 0 && (

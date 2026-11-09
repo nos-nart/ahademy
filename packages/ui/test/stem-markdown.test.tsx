@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test"
 import {
 	ComarkMarkdownRenderer,
 	evaluateMath2DExpression,
+	evaluateMath3DSurfaceExpression,
 	projectMath3DToSvg,
 	StemMarkdownRenderer,
 	StemRenderCache
@@ -228,5 +229,30 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(html).toContain('data-cs-edge="S-&gt;T"')
 		expect(html).toContain('data-cs-arrow="S-&gt;T"')
 		expect(html).toContain('data-cs-edge-weight="12"')
+
+		expect(evaluateMath3DSurfaceExpression("x^2 - y^2", 3, 2)).toBe(5)
+		const variationMarkdown = [
+			"```math-2d",
+			JSON.stringify({ functions: [{ fn: "x^2" }] }),
+			"```",
+			"```math-3d",
+			JSON.stringify({ surfaceExpression: "x^2 - y^2" }),
+			"```",
+			"```bio-diagram",
+			JSON.stringify({ steps: ["ADN", "mARN", "Protein"] }),
+			"```",
+			"```cs-graph",
+			JSON.stringify({ directed: true, edges: [["A", "B", 7]] }),
+			"```"
+		].join("\n")
+		const variationHtml = renderToStaticMarkup(
+			<StemMarkdownRenderer markdown={variationMarkdown} />
+		)
+		expect(variationHtml).not.toContain('data-slot="stem-block-error"')
+		expect(variationHtml).toContain('data-math2d-curve="f1"')
+		expect(variationHtml).toContain("data-math3d-surface-wire=")
+		expect(variationHtml).toContain('data-math3d-surface-legend="x^2 - y^2"')
+		expect(variationHtml).toContain('data-bio-step="S1"')
+		expect(variationHtml).toContain('data-cs-edge="A-&gt;B"')
 	})
 })

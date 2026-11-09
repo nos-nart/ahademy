@@ -127,6 +127,7 @@ export interface ConceptCatalogRpcFilterPayload {
 	readonly stage?: EducationStage | undefined
 	readonly gradeOrTrack?: string | undefined
 	readonly subject?: Subject | undefined
+	readonly query?: string | undefined
 }
 
 export async function hydrateConceptCatalogFromRpc(
@@ -134,6 +135,7 @@ export async function hydrateConceptCatalogFromRpc(
 	options?: AhademyRpcCallOptions | undefined,
 	filterPayload?: ConceptCatalogRpcFilterPayload | undefined
 ): Promise<ReadonlyArray<ConceptPack>> {
+	const trimmedQuery = filterPayload?.query?.trim()
 	const rpcPayload: Record<string, unknown> = {
 		...(filterPayload?.stage !== undefined
 			? { stage: filterPayload.stage }
@@ -143,6 +145,9 @@ export async function hydrateConceptCatalogFromRpc(
 			: {}),
 		...(filterPayload?.subject !== undefined
 			? { subject: filterPayload.subject }
+			: {}),
+		...(trimmedQuery !== undefined && trimmedQuery.length > 0
+			? { query: trimmedQuery }
 			: {})
 	}
 	const remoteRaw = await callAhademyRpc<ReadonlyArray<unknown>>(
