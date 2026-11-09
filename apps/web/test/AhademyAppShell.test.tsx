@@ -35,6 +35,7 @@ import {
 	recordLearningAttemptInAtoms,
 	requestTeacherVerificationInAtoms,
 	reviewTeacherVerificationInAtoms,
+	saveLearningPreferencesInAtoms,
 	SHELL_CONTAINER_CLASS,
 	signInUserInAtoms,
 	signOutUserInAtoms,
@@ -1033,5 +1034,109 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			vietnameseDiacriticRegex.test(byokDrawerSource),
 			"Route all Vietnamese copy in apps/web/src/ByokHomeworkSolverDrawer.tsx through messages/vi.json and messages/en.json (t.byok.*)"
 		).toBe(false)
+	})
+
+	it("renders Home Hero section with left-side search + @tanstack/react-form Advanced Search Dialog, right-side STEM illustration, and auto-filters by User Profile Learning Preferences from /settings", () => {
+		const heroDialogHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="learn" initialAdvancedSearchOpen />
+		)
+
+		expect(heroDialogHtml).toContain('data-slot="learn-hero-section"')
+		expect(heroDialogHtml).toContain('data-slot="learn-hero-search-panel"')
+		expect(heroDialogHtml).toContain('data-slot="learn-scope-all-btn"')
+		expect(heroDialogHtml).toContain('data-slot="learn-scope-prefs-btn"')
+		expect(heroDialogHtml).toContain('data-slot="learn-hero-search-input"')
+		expect(heroDialogHtml).toContain(
+			'data-slot="learn-advanced-search-trigger"'
+		)
+		expect(heroDialogHtml).toContain(
+			'data-slot="learn-hero-illustration-panel"'
+		)
+		expect(heroDialogHtml).toContain('data-slot="learn-hero-illustration-svg"')
+		expect(heroDialogHtml).toContain(
+			'data-slot="learn-advanced-search-dialog"'
+		)
+		expect(heroDialogHtml).toContain(
+			'data-slot="learn-advanced-tanstack-form"'
+		)
+		expect(heroDialogHtml).toContain(
+			'data-slot="advanced-search-query-input"'
+		)
+		expect(heroDialogHtml).toContain(
+			'data-slot="advanced-search-stage-select"'
+		)
+		expect(heroDialogHtml).toContain(
+			'data-slot="advanced-search-grade-select"'
+		)
+		expect(heroDialogHtml).toContain(
+			'data-slot="advanced-search-subject-pill"'
+		)
+		expect(heroDialogHtml).toContain('data-slot="advanced-search-topic-pill"')
+		expect(heroDialogHtml).toContain(
+			'data-slot="advanced-search-difficulty-select"'
+		)
+		expect(heroDialogHtml).toContain('data-slot="advanced-search-lab-switch"')
+		expect(heroDialogHtml).toContain(
+			'data-slot="advanced-search-save-prefs-checkbox"'
+		)
+		expect(heroDialogHtml).toContain('data-slot="advanced-search-apply-btn"')
+		expect(heroDialogHtml).not.toContain("<select")
+
+		const prefRegistry = AtomRegistry.make()
+		saveLearningPreferencesInAtoms(prefRegistry, {
+			gradeOrTrack: "grade_11",
+			focusSubjects: ["chemistry"],
+			focusedTopicSlugs: ["can-bang-hoa-hoc"],
+			preferredDifficulty: "intermediate",
+			preferProfileFilterOnHome: true
+		})
+
+		const settingsHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="settings" atomRegistry={prefRegistry} />
+		)
+		expect(settingsHtml).toContain('data-slot="guest-account-card"')
+		expect(settingsHtml).toContain(
+			'data-slot="learning-preferences-settings-card"'
+		)
+		expect(settingsHtml).toContain(
+			'data-slot="learning-preferences-tanstack-form"'
+		)
+		expect(settingsHtml).toContain('data-slot="preferences-grade-select"')
+		expect(settingsHtml).toContain('data-slot="preferences-subject-toggle"')
+		expect(settingsHtml).toContain('data-slot="preferences-topic-toggle"')
+		expect(settingsHtml).toContain(
+			'data-slot="preferences-difficulty-select"'
+		)
+		expect(settingsHtml).toContain(
+			'data-slot="preferences-home-default-switch"'
+		)
+		expect(settingsHtml).toContain(
+			'data-slot="save-learning-preferences-button"'
+		)
+
+		const personalizedHomeHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="learn" atomRegistry={prefRegistry} />
+		)
+		expect(personalizedHomeHtml).toContain('data-slot="learn-active-filter-chip"')
+		expect(personalizedHomeHtml).toContain(
+			"Cân bằng hóa học và Nguyên lý chuyển dịch Le Chatelier"
+		)
+
+		saveLearningPreferencesInAtoms(prefRegistry, {
+			gradeOrTrack: "grade_4",
+			focusSubjects: ["math"],
+			focusedTopicSlugs: [],
+			preferredDifficulty: "all",
+			preferProfileFilterOnHome: true
+		})
+		const stageFallbackHomeHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="learn" atomRegistry={prefRegistry} />
+		)
+		expect(stageFallbackHomeHtml).toContain(
+			'data-slot="learn-fallback-tier-badge"'
+		)
+		expect(stageFallbackHomeHtml).toContain(
+			"Bài toán Tổng - Tỉ bằng Sơ đồ đoạn thẳng (Ôn thi Lớp 6 CLC)"
+		)
 	})
 })

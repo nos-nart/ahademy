@@ -2,6 +2,7 @@ import {
 	applyStickyModelSelectionToTutorThread,
 	askByokFollowUpWithTanStackAi,
 	BYOK_PROVIDER_CATALOG,
+	BYOK_PROVIDER_IDS,
 	type ByokCoachingStyle,
 	type ByokHomeworkBreakdown,
 	type ByokModelSelection,
@@ -16,17 +17,21 @@ import {
 	decodePersistedTutorThreadStore,
 	deriveTutorSuggestedFollowUps,
 	deriveTutorTimelineMinimapItems,
+	doesByokProviderRequireApiKey,
 	type ExamQuestion,
 	encodePersistedTutorThreadStore,
 	examQuestionsToImportCandidates,
 	formatCopyableStudentPrompt,
 	generateByokHomeworkBreakdownWithTanStackAi,
 	type ImportedExerciseCandidate,
+	isByokLocalProvider,
+	isByokProviderKind,
 	makeByokTanStackAdapter,
 	maskByokApiKey,
 	parseDocxMockExam,
 	parsePdfExamArchive,
 	readCustomByokModelEntries,
+	resolveByokProviderBaseUrl,
 	resolveSelectableByokModel,
 	rewindTutorFollowUpToMessage,
 	type StudentTutorContext,
@@ -69,6 +74,9 @@ const getProviderKeyStorageKey = (provider: ByokProviderKind): string =>
 const getProviderCustomModelsStorageKey = (
 	provider: ByokProviderKind
 ): string => `ahademy.byok.customModels.${provider}`
+
+const getProviderBaseUrlStorageKey = (provider: ByokProviderKind): string =>
+	`ahademy.byok.baseUrl.${provider}`
 
 const readStorageString = (key: string): string => {
 	if (typeof window === "undefined" || !("localStorage" in window)) {
@@ -132,6 +140,9 @@ export interface ByokHomeworkSolverDrawerProps {
 	readonly initialCustomModels?:
 		| Partial<Readonly<Record<ByokProviderKind, ReadonlyArray<string>>>>
 		| undefined
+	readonly initialLocalBaseUrls?:
+		| Partial<Readonly<Record<ByokProviderKind, string>>>
+		| undefined
 	readonly initialImportCandidates?:
 		| ReadonlyArray<ImportedExerciseCandidate>
 		| undefined
@@ -182,12 +193,7 @@ const INITIAL_MANUAL_DRAFT: ManualStructuredDraftState = {
 	explanation: ""
 }
 
-const ALL_PROVIDERS: ReadonlyArray<ByokProviderKind> = [
-	"gemini",
-	"openai",
-	"anthropic",
-	"openrouter"
-]
+const ALL_PROVIDERS: ReadonlyArray<ByokProviderKind> = BYOK_PROVIDER_IDS
 
 const CHOICE_LETTERS = ["A", "B", "C", "D"] as const
 const STATEMENT_LETTERS = ["a", "b", "c", "d"] as const
@@ -331,6 +337,7 @@ interface ByokProviderConfigPanelProps {
 	readonly apiKey: string
 	readonly apiKeyLabelText: string
 	readonly keyPlaceholder: string
+	readonly localBaseUrl: string
 	readonly byokMessages: I18nMessages["byok"]
 	readonly onSelectProvider: (next: ByokProviderKind) => void
 	readonly onSelectModel: (next: string) => void
@@ -338,6 +345,7 @@ interface ByokProviderConfigPanelProps {
 	readonly onAddCustomModel: () => void
 	readonly onRemoveCustomModel: (slug: string) => void
 	readonly onApiKeyChange: (next: string) => void
+	readonly onLocalBaseUrlChange: (next: string) => void
 }
 
 function ByokProviderConfigPanel({
@@ -349,15 +357,18 @@ function ByokProviderConfigPanel({
 	apiKey,
 	apiKeyLabelText,
 	keyPlaceholder,
+	localBaseUrl,
 	byokMessages,
 	onSelectProvider,
 	onSelectModel,
 	onCustomModelDraftChange,
 	onAddCustomModel,
 	onRemoveCustomModel,
-	onApiKeyChange
+	onApiKeyChange,
+	onLocalBaseUrlChange
 }: ByokProviderConfigPanelProps) {
 	const providerCatalog = BYOK_PROVIDER_CATALOG[provider]
+	const isLocal = isByokLocalProvider(provider)
 	return (
 		<div className="space-y-3">
 			<div className="grid gap-3 rounded-lg border border-border bg-muted/20 p-3 sm:grid-cols-3">
@@ -371,12 +382,7 @@ function ByokProviderConfigPanel({
 					<Select.Root
 						value={provider}
 						onValueChange={(next) => {
-							if (
-								next === "gemini" ||
-								next === "openai" ||
-								next === "anthropic" ||
-								next === "openrouter"
-							) {
+							if (isByokProviderKind(next)) {
 								onSelectProvider(next)
 							}
 						}}
@@ -510,6 +516,36 @@ function ByokProviderConfigPanel({
 				</div>
 			</div>
 
+			{isLocal && (
+				<div
+					data-slot="byok-local-server-panel"
+					className="space-y-1.5 rounded-lg border border-border bg-muted/15 p-3"
+				>
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<label
+							htmlFor="byok-local-base-url"
+							className="text-xs font-medium"
+						>
+							{byokMessages.localBaseUrlLabel}
+						</label>
+						<Badge variant="secondary" data-slot="byok-local-keyless-badge">
+							{byokMessages.localKeylessBadge}
+						</Badge>
+					</div>
+					<Input
+						id="byok-local-base-url"
+						data-slot="byok-local-base-url-input"
+						value={localBaseUrl}
+						onChange={(e) => onLocalBaseUrlChange(e.target.value)}
+						placeholder={providerCatalog.defaultBaseUrl}
+						className="h-8 font-mono text-xs"
+					/>
+					<p className="text-[11px] text-muted-foreground">
+						{byokMessages.localBaseUrlHint}
+					</p>
+				</div>
+			)}
+
 			<div className="space-y-1.5">
 				<div className="flex items-center justify-between gap-2">
 					<label className="text-xs font-medium">{apiKeyLabelText}</label>
@@ -520,7 +556,11 @@ function ByokProviderConfigPanel({
 					)}
 				</div>
 				<SensitiveInput
-					aria-label="Google AI Studio Gemini API Key"
+					aria-label={
+						provider === "gemini"
+							? "Google AI Studio Gemini API Key"
+							: apiKeyLabelText
+					}
 					placeholder={keyPlaceholder}
 					value={apiKey}
 					onChange={(e) => onApiKeyChange(e.target.value)}
@@ -1389,6 +1429,7 @@ export function ByokHomeworkSolverDrawer({
 	initialProvider = "gemini",
 	initialIntakeMode = "fast_paste",
 	initialCustomModels,
+	initialLocalBaseUrls,
 	initialImportCandidates = [],
 	conceptId,
 	conceptPack,
@@ -1430,7 +1471,26 @@ export function ByokHomeworkSolverDrawer({
 			initialCustomModels?.anthropic ?? readCustomSlugsForProvider("anthropic"),
 		openrouter:
 			initialCustomModels?.openrouter ??
-			readCustomSlugsForProvider("openrouter")
+			readCustomSlugsForProvider("openrouter"),
+		ollama: initialCustomModels?.ollama ?? readCustomSlugsForProvider("ollama"),
+		lmstudio:
+			initialCustomModels?.lmstudio ?? readCustomSlugsForProvider("lmstudio")
+	}))
+	const [localBaseUrlByProvider, setLocalBaseUrlByProvider] = useState<
+		Readonly<Record<ByokProviderKind, string>>
+	>(() => ({
+		gemini: BYOK_PROVIDER_CATALOG.gemini.defaultBaseUrl,
+		openai: BYOK_PROVIDER_CATALOG.openai.defaultBaseUrl,
+		anthropic: BYOK_PROVIDER_CATALOG.anthropic.defaultBaseUrl,
+		openrouter: BYOK_PROVIDER_CATALOG.openrouter.defaultBaseUrl,
+		ollama:
+			initialLocalBaseUrls?.ollama ??
+			(readStorageString(getProviderBaseUrlStorageKey("ollama")) ||
+				BYOK_PROVIDER_CATALOG.ollama.defaultBaseUrl),
+		lmstudio:
+			initialLocalBaseUrls?.lmstudio ??
+			(readStorageString(getProviderBaseUrlStorageKey("lmstudio")) ||
+				BYOK_PROVIDER_CATALOG.lmstudio.defaultBaseUrl)
 	}))
 	const [stickyModelSelectionByProvider, setStickyModelSelectionByProvider] =
 		useState<Partial<Readonly<Record<ByokProviderKind, ByokModelSelection>>>>(
@@ -1825,6 +1885,14 @@ export function ByokHomeworkSolverDrawer({
 		writeStorageString(getProviderKeyStorageKey(provider), nextKey)
 	}
 
+	const handleLocalBaseUrlChange = (nextBaseUrl: string) => {
+		setLocalBaseUrlByProvider((prev) => ({
+			...prev,
+			[provider]: nextBaseUrl
+		}))
+		writeStorageString(getProviderBaseUrlStorageKey(provider), nextBaseUrl)
+	}
+
 	const availableModels = [
 		...providerCatalog.builtInModels,
 		...readCustomByokModelEntries(
@@ -2194,7 +2262,10 @@ export function ByokHomeworkSolverDrawer({
 
 	const handleGenerate = async () => {
 		setErrorMessage(null)
-		if (apiKey.trim().length === 0) {
+		if (
+			doesByokProviderRequireApiKey(provider) &&
+			apiKey.trim().length === 0
+		) {
 			setErrorMessage(t.byok.missingKeyError)
 			return
 		}
@@ -2206,10 +2277,14 @@ export function ByokHomeworkSolverDrawer({
 		setIsGenerating(true)
 		try {
 			writeStorageString(getProviderKeyStorageKey(provider), apiKey)
+			const resolvedBaseUrl = isByokLocalProvider(provider)
+				? resolveByokProviderBaseUrl(provider, localBaseUrlByProvider[provider])
+				: undefined
 			const adapter = makeByokTanStackAdapter({
 				provider,
 				apiKey: apiKey.trim(),
 				model: selectedModel,
+				...(resolvedBaseUrl !== undefined ? { baseUrl: resolvedBaseUrl } : {}),
 				...(fetchFn !== undefined ? { fetchFn } : {})
 			})
 			const program = generateByokHomeworkBreakdownWithTanStackAi({
@@ -2245,7 +2320,10 @@ export function ByokHomeworkSolverDrawer({
 		if (trimmedQuestion.length === 0) {
 			return
 		}
-		if (apiKey.trim().length === 0) {
+		if (
+			doesByokProviderRequireApiKey(provider) &&
+			apiKey.trim().length === 0
+		) {
 			setErrorMessage(t.byok.missingKeyError)
 			return
 		}
@@ -2276,10 +2354,14 @@ export function ByokHomeworkSolverDrawer({
 		setErrorMessage(null)
 
 		try {
+			const resolvedBaseUrl = isByokLocalProvider(provider)
+				? resolveByokProviderBaseUrl(provider, localBaseUrlByProvider[provider])
+				: undefined
 			const adapter = makeByokTanStackAdapter({
 				provider,
 				apiKey: apiKey.trim(),
 				model: selectedModel,
+				...(resolvedBaseUrl !== undefined ? { baseUrl: resolvedBaseUrl } : {}),
 				...(fetchFn !== undefined ? { fetchFn } : {})
 			})
 			const replyMarkdown = await Effect.runPromise(
@@ -2361,7 +2443,11 @@ export function ByokHomeworkSolverDrawer({
 				? t.byok.apiKeyLabelOpenai
 				: provider === "anthropic"
 					? t.byok.apiKeyLabelAnthropic
-					: t.byok.apiKeyLabelOpenrouter
+					: provider === "openrouter"
+						? t.byok.apiKeyLabelOpenrouter
+						: provider === "ollama"
+							? t.byok.apiKeyLabelOllama
+							: t.byok.apiKeyLabelLmstudio
 
 	return (
 		<aside
@@ -2424,6 +2510,7 @@ export function ByokHomeworkSolverDrawer({
 						apiKey={apiKey}
 						apiKeyLabelText={apiKeyLabelText}
 						keyPlaceholder={providerCatalog.keyPlaceholder}
+						localBaseUrl={localBaseUrlByProvider[provider]}
 						byokMessages={t.byok}
 						onSelectProvider={handleSelectProvider}
 						onSelectModel={(next) => handleSelectModel(next)}
@@ -2431,6 +2518,7 @@ export function ByokHomeworkSolverDrawer({
 						onAddCustomModel={handleAddCustomModel}
 						onRemoveCustomModel={handleRemoveCustomModel}
 						onApiKeyChange={handleApiKeyChange}
+						onLocalBaseUrlChange={handleLocalBaseUrlChange}
 					/>
 
 					<div

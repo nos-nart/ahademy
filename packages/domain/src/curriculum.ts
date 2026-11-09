@@ -43,7 +43,7 @@ export const STAGE_PEDAGOGY_LABELS_EN: Readonly<
 	university: "Quantitative Modeling & Systems Thinking"
 }
 
-export const Subject = Schema.Literals([
+export const ALL_STEM_SUBJECTS = [
 	"math",
 	"physics",
 	"chemistry",
@@ -51,7 +51,9 @@ export const Subject = Schema.Literals([
 	"natural_science",
 	"informatics",
 	"technology"
-])
+] as const
+
+export const Subject = Schema.Literals(ALL_STEM_SUBJECTS)
 export type Subject = typeof Subject.Type
 
 export const SUBJECT_VI_LABELS: Readonly<Record<Subject, string>> = {
@@ -62,6 +64,16 @@ export const SUBJECT_VI_LABELS: Readonly<Record<Subject, string>> = {
 	natural_science: "Khoa học tự nhiên",
 	informatics: "Tin học",
 	technology: "Công nghệ"
+}
+
+export const SUBJECT_EN_LABELS: Readonly<Record<Subject, string>> = {
+	math: "Mathematics",
+	physics: "Physics",
+	chemistry: "Chemistry",
+	biology: "Biology",
+	natural_science: "Natural Science",
+	informatics: "Informatics",
+	technology: "Technology"
 }
 
 export const SUBJECT_METHODOLOGY_LABELS: Readonly<Record<Subject, string>> = {
@@ -516,3 +528,371 @@ export const validateBackwardTree = (
 		yield* walkActiveChain(tree.goalNodeId)
 		return tree
 	})
+
+export const ConceptSearchDifficultyFilter = Schema.Literals([
+	"all",
+	"basic",
+	"intermediate",
+	"advanced"
+])
+export type ConceptSearchDifficultyFilter =
+	typeof ConceptSearchDifficultyFilter.Type
+
+export interface ConceptSearchCriteria {
+	readonly query: string
+	readonly stage: "all" | EducationStage
+	readonly gradeOrTrack: "all" | string
+	readonly subjects: ReadonlyArray<Subject>
+	readonly focusedTopicSlugs: ReadonlyArray<string>
+	readonly difficulty: ConceptSearchDifficultyFilter
+	readonly hasInteractiveLabOnly: boolean
+}
+
+export type ConceptSearchMatchTier =
+	| "exact"
+	| "stage_fallback"
+	| "catalog_fallback"
+
+export interface ConceptSearchResult {
+	readonly packs: ReadonlyArray<ConceptPack>
+	readonly matchTier: ConceptSearchMatchTier
+	readonly exactMatchCount: number
+	readonly activeFilterCount: number
+}
+
+export const DEFAULT_CONCEPT_SEARCH_CRITERIA: ConceptSearchCriteria = {
+	query: "",
+	stage: "all",
+	gradeOrTrack: "all",
+	subjects: [],
+	focusedTopicSlugs: [],
+	difficulty: "all",
+	hasInteractiveLabOnly: false
+}
+
+function normalizeSearchToken(input: string): string {
+	return input
+		.trim()
+		.toLowerCase()
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/đ/g, "d")
+}
+
+function normalizeGradeComparisonKey(gradeOrTrack: string): string {
+	const cleaned = normalizeSearchToken(gradeOrTrack)
+	const lopMatch = /(?:lop|grade)[_\s-]*(\d{1,2})\b/.exec(cleaned)
+	if (
+		lopMatch !== null &&
+		lopMatch[1] !== undefined &&
+		!cleaned.includes("clc") &&
+		!cleaned.includes("entrance") &&
+		!cleaned.includes("chuyen")
+	) {
+		return `grade_${lopMatch[1]}`
+	}
+	return cleaned
+}
+
+function resolveFallbackStageFromGradeKey(
+	gradeOrTrack: string
+): EducationStage | undefined {
+	const key = normalizeGradeComparisonKey(gradeOrTrack)
+	if (
+		key === "grade_4" ||
+		key === "grade_5" ||
+		key.includes("grade_6") ||
+		key.includes("tieu hoc")
+	) {
+		return "primary"
+	}
+	if (
+		key === "grade_7" ||
+		key === "grade_8" ||
+		key === "grade_9" ||
+		key.includes("grade_10_entrance") ||
+		key.includes("grade_10_chuyen") ||
+		key.includes("thcs")
+	) {
+		return "middle"
+	}
+	if (
+		key === "grade_10" ||
+		key === "grade_11" ||
+		key === "grade_12" ||
+		key.includes("university") ||
+		key.includes("thpt")
+	) {
+		return "high_school"
+	}
+	return undefined
+}
+
+export function countActiveConceptSearchFilters(
+	criteria: ConceptSearchCriteria
+): number {
+	let count = 0
+	if (criteria.query.trim().length > 0) {
+		count += 1
+	}
+	if (criteria.stage !== "all") {
+		count += 1
+	}
+	if (criteria.gradeOrTrack !== "all" && criteria.gradeOrTrack.trim().length > 0) {
+		count += 1
+	}
+	if (criteria.subjects.length > 0) {
+		count += 1
+	}
+	if (criteria.focusedTopicSlugs.length > 0) {
+		count += 1
+	}
+	if (criteria.difficulty !== "all") {
+		count += 1
+	}
+	if (criteria.hasInteractiveLabOnly) {
+		count += 1
+	}
+	return count
+}
+
+function buildConceptSearchHaystack(pack: ConceptPack): string {
+	const problemTypeText =
+		pack.problemTypes
+			?.map(
+				(pt) =>
+					`${pt.title} ${pt.recognitionSignals} ${pt.problemStatementMarkdown}`
+			)
+			.join(" ") ?? ""
+	const eli5Text =
+		pack.eli5Block !== undefined
+			? `${pack.eli5Block.summaryQuestion} ${pack.eli5Block.bodyMarkdown}`
+			: ""
+	return normalizeSearchToken(
+		[
+			pack.conceptId,
+			pack.topicSlug,
+			pack.title,
+			pack.gradeOrTrack,
+			pack.subject,
+			SUBJECT_VI_LABELS[pack.subject],
+			SUBJECT_EN_LABELS[pack.subject],
+			pack.realWorldHook.phenomenonQuestion,
+			pack.realWorldHook.explanationMarkdown,
+			pack.analogyBlock.title,
+			eli5Text,
+			problemTypeText
+		].join(" ")
+	)
+}
+
+function matchesConceptDifficulty(
+	pack: ConceptPack,
+	difficulty: ConceptSearchDifficultyFilter
+): boolean {
+	if (difficulty === "all") {
+		return true
+	}
+	const problemTypes = pack.problemTypes ?? []
+	for (const pt of problemTypes) {
+		const exercises = pt.practiceExercises ?? []
+		if (exercises.some((ex) => ex.difficulty === difficulty)) {
+			return true
+		}
+	}
+	return false
+}
+
+function matchesConceptTopicFilter(
+	pack: ConceptPack,
+	focusedTopicSlugs: ReadonlyArray<string>
+): boolean {
+	if (focusedTopicSlugs.length === 0) {
+		return true
+	}
+	const packSlug = normalizeSearchToken(pack.topicSlug)
+	const packId = normalizeSearchToken(pack.conceptId)
+	return focusedTopicSlugs.some((slug) => {
+		const normalized = normalizeSearchToken(slug)
+		return normalized === packSlug || normalized === packId
+	})
+}
+
+function matchesConceptGradeFilter(
+	pack: ConceptPack,
+	gradeOrTrack: string
+): boolean {
+	if (gradeOrTrack === "all" || gradeOrTrack.trim().length === 0) {
+		return true
+	}
+	return (
+		normalizeGradeComparisonKey(pack.gradeOrTrack) ===
+		normalizeGradeComparisonKey(gradeOrTrack)
+	)
+}
+
+function computeConceptSearchScore(
+	pack: ConceptPack,
+	criteria: ConceptSearchCriteria,
+	normalizedQuery: string
+): number {
+	let score = 0
+	if (
+		criteria.focusedTopicSlugs.length > 0 &&
+		matchesConceptTopicFilter(pack, criteria.focusedTopicSlugs)
+	) {
+		score += 40
+	}
+	if (
+		criteria.gradeOrTrack !== "all" &&
+		matchesConceptGradeFilter(pack, criteria.gradeOrTrack)
+	) {
+		score += 30
+	}
+	if (
+		criteria.subjects.length > 0 &&
+		criteria.subjects.includes(pack.subject)
+	) {
+		score += 20
+	}
+	const targetStage =
+		criteria.stage !== "all"
+			? criteria.stage
+			: criteria.gradeOrTrack !== "all"
+				? resolveFallbackStageFromGradeKey(criteria.gradeOrTrack)
+				: undefined
+	if (targetStage !== undefined && pack.stage === targetStage) {
+		score += 15
+	}
+	if (criteria.hasInteractiveLabOnly && pack.interactiveLab !== undefined) {
+		score += 10
+	}
+	if (normalizedQuery.length > 0) {
+		const normalizedTitle = normalizeSearchToken(pack.title)
+		const normalizedSlug = normalizeSearchToken(pack.topicSlug)
+		if (normalizedTitle.startsWith(normalizedQuery)) {
+			score += 25
+		} else if (
+			normalizedTitle.includes(normalizedQuery) ||
+			normalizedSlug.includes(normalizedQuery)
+		) {
+			score += 15
+		}
+	}
+	return score
+}
+
+export function filterAndRankConceptPacks(
+	packs: ReadonlyArray<ConceptPack>,
+	criteria: ConceptSearchCriteria
+): ConceptSearchResult {
+	const normalizedQuery = normalizeSearchToken(criteria.query)
+	const activeFilterCount = countActiveConceptSearchFilters(criteria)
+
+	const rankList = (
+		items: ReadonlyArray<ConceptPack>
+	): ReadonlyArray<ConceptPack> => {
+		if (activeFilterCount === 0) {
+			return items
+		}
+		return items
+			.map((pack, index) => ({
+				pack,
+				index,
+				score: computeConceptSearchScore(pack, criteria, normalizedQuery)
+			}))
+			.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.index - b.index))
+			.map((entry) => entry.pack)
+	}
+
+	const queryAndHardFiltered = packs.filter((pack) => {
+		if (
+			normalizedQuery.length > 0 &&
+			!buildConceptSearchHaystack(pack).includes(normalizedQuery)
+		) {
+			return false
+		}
+		if (criteria.hasInteractiveLabOnly && pack.interactiveLab === undefined) {
+			return false
+		}
+		if (!matchesConceptDifficulty(pack, criteria.difficulty)) {
+			return false
+		}
+		return true
+	})
+
+	const exactMatches = queryAndHardFiltered.filter((pack) => {
+		if (criteria.stage !== "all" && pack.stage !== criteria.stage) {
+			return false
+		}
+		if (!matchesConceptGradeFilter(pack, criteria.gradeOrTrack)) {
+			return false
+		}
+		if (
+			criteria.subjects.length > 0 &&
+			!criteria.subjects.includes(pack.subject)
+		) {
+			return false
+		}
+		if (!matchesConceptTopicFilter(pack, criteria.focusedTopicSlugs)) {
+			return false
+		}
+		return true
+	})
+
+	if (
+		exactMatches.length > 0 ||
+		normalizedQuery.length > 0 ||
+		criteria.hasInteractiveLabOnly
+	) {
+		return {
+			packs: rankList(exactMatches),
+			matchTier: "exact",
+			exactMatchCount: exactMatches.length,
+			activeFilterCount
+		}
+	}
+
+	const targetStage =
+		criteria.stage !== "all"
+			? criteria.stage
+			: criteria.gradeOrTrack !== "all"
+				? resolveFallbackStageFromGradeKey(criteria.gradeOrTrack)
+				: undefined
+
+	if (targetStage !== undefined) {
+		const stageAndSubjectMatches = queryAndHardFiltered.filter(
+			(pack) =>
+				pack.stage === targetStage &&
+				(criteria.subjects.length === 0 ||
+					criteria.subjects.includes(pack.subject))
+		)
+		if (stageAndSubjectMatches.length > 0) {
+			return {
+				packs: rankList(stageAndSubjectMatches),
+				matchTier: "stage_fallback",
+				exactMatchCount: 0,
+				activeFilterCount
+			}
+		}
+
+		const stageOnlyMatches = queryAndHardFiltered.filter(
+			(pack) => pack.stage === targetStage
+		)
+		if (stageOnlyMatches.length > 0) {
+			return {
+				packs: rankList(stageOnlyMatches),
+				matchTier: "stage_fallback",
+				exactMatchCount: 0,
+				activeFilterCount
+			}
+		}
+	}
+
+	return {
+		packs: rankList(queryAndHardFiltered),
+		matchTier: "catalog_fallback",
+		exactMatchCount: 0,
+		activeFilterCount
+	}
+}

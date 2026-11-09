@@ -20,6 +20,7 @@ import {
 	decodePersistedTutorThreadStore,
 	deriveTutorSuggestedFollowUps,
 	deriveTutorTimelineMinimapItems,
+	doesByokProviderRequireApiKey,
 	encodePersistedTutorThreadStore,
 	examQuestionsToImportCandidates,
 	extractQuestionsFromAssistantMarkdown,
@@ -27,6 +28,7 @@ import {
 	formatCopyableStudentPrompt,
 	generateByokHomeworkBreakdown,
 	generateByokHomeworkBreakdownWithTanStackAi,
+	isByokLocalProvider,
 	makeByokTanStackAdapter,
 	makeGeminiByokLanguageModelLayer,
 	makeStudentTutorPrompt,
@@ -35,6 +37,7 @@ import {
 	type PersistedTutorThreadDraft,
 	QuestionId,
 	readCustomByokModelEntries,
+	resolveByokProviderBaseUrl,
 	resolveSelectableByokModel,
 	rewindTutorFollowUpToMessage,
 	scrubByokSecrets,
@@ -42,6 +45,7 @@ import {
 	splitMultiQuestionExerciseText,
 	stepTutorPromptHistory,
 	streamByokFollowUpWithTanStackAi,
+	stripMarkdownJsonFence,
 	STUDENT_TUTOR_BASE_SYSTEM_PROMPT,
 	type TutorFollowUpTurn,
 	type TutorPromptHistoryState,
@@ -480,7 +484,23 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 		expect(normalizeByokModelSlug(" sonnet ", "anthropic")).toBe(
 			"claude-sonnet-4-5"
 		)
-		expect(normalizeByokModelSlug("4o", "openai")).toBe("gpt-4o")
+		expect(normalizeByokModelSlug("4o", "openai")).toBe("gpt-5-mini")
+		expect(normalizeByokModelSlug("gpt-4o", "openai")).toBe("gpt-5-mini")
+		expect(
+			BYOK_PROVIDER_CATALOG.openai.builtInModels.some(
+				(m) => m.slug === "gpt-4o"
+			)
+		).toBe(false)
+		expect(
+			BYOK_PROVIDER_CATALOG.openai.builtInModels.some(
+				(m) => m.slug === "gpt-5.4"
+			)
+		).toBe(true)
+		expect(
+			BYOK_PROVIDER_CATALOG.anthropic.builtInModels.some(
+				(m) => m.slug === "claude-sonnet-4-6"
+			)
+		).toBe(true)
 
 		const customEntries = readCustomByokModelEntries(
 			[
@@ -954,4 +974,118 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 			"1. Nếu tăng độ cao h gấp 4 lần thì tầm xa L thay đổi ra sao?"
 		)
 	})
+
+	it.effect(
+		"supports keyless local AI servers (Ollama & LM Studio), strips <think> blocks from local reasoning models, and documents all 5 STEM fence JSON schemas",
+		() =>
+			Effect.gen(function*() {
+				expect(doesByokProviderRequireApiKey("gemini")).toBe(true)
+				expect(doesByokProviderRequireApiKey("openai")).toBe(true)
+				expect(doesByokProviderRequireApiKey("ollama")).toBe(false)
+				expect(doesByokProviderRequireApiKey("lmstudio")).toBe(false)
+				expect(isByokLocalProvider("ollama")).toBe(true)
+				expect(isByokLocalProvider("lmstudio")).toBe(true)
+				expect(isByokLocalProvider("openai")).toBe(false)
+				expect(ahademyKeyedByokAdapters.ollama.provider).toBeDefined()
+				expect(ahademyKeyedByokAdapters.lmstudio.provider).toBeDefined()
+
+				expect(
+					resolveByokProviderBaseUrl("ollama", "http://127.0.0.1:11434")
+				).toBe("http://127.0.0.1:11434/v1")
+				expect(
+					resolveByokProviderBaseUrl("lmstudio", "http://localhost:1234/")
+				).toBe("http://localhost:1234/v1")
+				expect(resolveByokProviderBaseUrl("ollama", "not-a-valid-url")).toBe(
+					"http://localhost:11434/v1"
+				)
+
+				for (const fenceTag of [
+					"math-2d",
+					"math-3d",
+					"chem-2d",
+					"bio-diagram",
+					"cs-graph"
+				] as const) {
+					expect(STUDENT_TUTOR_BASE_SYSTEM_PROMPT).toContain(
+						`"${fenceTag}"`
+					)
+				}
+
+				const reasoningOutput = [
+					"<think>",
+					"Let me derive t = sqrt(2h/g) first...",
+					"</think>",
+					"```json",
+					sampleBreakdownJson,
+					"```"
+				].join("\n")
+				expect(JSON.parse(stripMarkdownJsonFence(reasoningOutput)).title).toBe(
+					"Chuyen dong nem ngang"
+				)
+
+				let ollamaEndpoint = ""
+				let ollamaHeaders: Record<string, string> = {}
+				const ollamaAdapter = makeByokTanStackAdapter({
+					provider: "ollama",
+					model: "deepseek-r1:8b",
+					baseUrl: "http://127.0.0.1:11434",
+					fetchFn: async (input, init) => {
+						ollamaEndpoint = String(input)
+						ollamaHeaders = (init?.headers ?? {}) as Record<string, string>
+						return new Response(
+							JSON.stringify({
+								choices: [{ message: { content: reasoningOutput } }]
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					}
+				})
+
+				const ollamaBreakdown =
+					yield* generateByokHomeworkBreakdownWithTanStackAi({
+						adapter: ollamaAdapter,
+						studentQuestion: "Tính tầm bay xa L?"
+					})
+				expect(ollamaEndpoint).toBe(
+					"http://127.0.0.1:11434/v1/chat/completions"
+				)
+				expect(ollamaHeaders.Authorization).toBeUndefined()
+				expect(ollamaBreakdown.title).toBe("Chuyen dong nem ngang")
+
+				let lmStudioEndpoint = ""
+				let lmStudioHeaders: Record<string, string> = {}
+				const lmStudioAdapter = makeByokTanStackAdapter({
+					provider: "lmstudio",
+					apiKey: "local-proxy-token-xyz",
+					fetchFn: async (input, init) => {
+						lmStudioEndpoint = String(input)
+						lmStudioHeaders = (init?.headers ?? {}) as Record<string, string>
+						return new Response(
+							JSON.stringify({
+								choices: [
+									{
+										message: {
+											content:
+												"Đồ thị quỹ đạo ném ngang:\n```math-2d\n{\"functions\":[{\"expression\":\"-0.0125*x^2 + 45\"}]}\n```"
+										}
+									}
+								]
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					}
+				})
+				const lmReply = yield* askByokFollowUpWithTanStackAi({
+					adapter: lmStudioAdapter,
+					studentQuestion: "Vẽ đồ thị quỹ đạo giúp em!"
+				})
+				expect(lmStudioEndpoint).toBe(
+					"http://localhost:1234/v1/chat/completions"
+				)
+				expect(lmStudioHeaders.Authorization).toBe(
+					"Bearer local-proxy-token-xyz"
+				)
+				expect(lmReply).toContain("```math-2d")
+			})
+	)
 })

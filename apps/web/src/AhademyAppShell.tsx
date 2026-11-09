@@ -4,14 +4,18 @@ import {
 } from "@ahademy/content-cli"
 import {
 	type AdminGuardActor,
+	type ConceptSearchCriteria,
 	computeStudentGamificationState,
+	countActiveConceptSearchFilters,
 	createDefaultUserAcademicProfile,
+	DEFAULT_CONCEPT_SEARCH_CRITERIA,
+	deriveConceptSearchCriteriaFromProfile,
 	type EducationStage,
+	filterAndRankConceptPacks,
 	formatGradeOrTrackLabel,
+	hasSavedLearningPreferences,
 	isGuestAcademicProfile,
 	type QuestionAiCoachingRequest,
-	STAGE_EN_LABELS,
-	STAGE_VI_LABELS,
 	type Subject,
 	SUBJECT_VI_LABELS
 } from "@ahademy/domain"
@@ -20,8 +24,6 @@ import {
 	Badge,
 	Button,
 	ButtonGroup,
-	Card,
-	CardContent,
 	NavigationMenu,
 	NavigationMenuContent,
 	NavigationMenuItem,
@@ -29,7 +31,6 @@ import {
 	NavigationMenuList,
 	NavigationMenuTrigger,
 	navigationMenuTriggerStyle,
-	Select,
 	SidebarInset,
 	SidebarProvider,
 	SidebarTrigger,
@@ -53,6 +54,7 @@ import {
 	type AdminWorkspaceSection,
 	evaluateAdminRouteGuard
 } from "./domains/admin"
+import { LearnHeroAndSearch } from "./domains/curriculum/LearnHeroAndSearch"
 import { RealWorldApplicationsView } from "./domains/curriculum/RealWorldApplicationsView"
 import { AuthLoginScreen } from "./domains/identity/AuthLoginScreen"
 import { OnboardingWizardScreen } from "./domains/identity/OnboardingWizardScreen"
@@ -90,6 +92,7 @@ import {
 	replyToCommunityThreadInAtoms,
 	requestTeacherVerificationInAtoms,
 	reviewTeacherVerificationInAtoms,
+	saveLearningPreferencesInAtoms,
 	signInUserInAtoms,
 	signOutUserInAtoms,
 	toggleCommunityThreadHiddenInAtoms,
@@ -116,6 +119,7 @@ export {
 	type AhademyTheme,
 	AuthLoginScreen,
 	evaluateAdminRouteGuard,
+	LearnHeroAndSearch,
 	OnboardingWizardScreen,
 	RealWorldApplicationsView,
 	UserSettingsScreen
@@ -139,6 +143,7 @@ export interface AhademyAppShellProps {
 	readonly initialSelectedStage?: "all" | EducationStage | undefined
 	readonly initialSelectedSubject?: "all" | Subject | undefined
 	readonly initialSelectedConceptId?: string | undefined
+	readonly initialAdvancedSearchOpen?: boolean | undefined
 	readonly initialLocale?: AhademyLocale | undefined
 	readonly initialTheme?: AhademyTheme | undefined
 	readonly defaultSidebarOpen?: boolean | undefined
@@ -212,22 +217,6 @@ const TAB_HREFS: Record<AhademyNavTab, string> = {
 	login: "/login",
 	onboarding: "/onboarding"
 }
-
-const LEARN_FILTER_STAGES: ReadonlyArray<EducationStage> = [
-	"primary",
-	"middle",
-	"high_school"
-]
-
-const LEARN_FILTER_SUBJECTS: ReadonlyArray<Subject> = [
-	"chemistry",
-	"math",
-	"physics",
-	"biology",
-	"informatics",
-	"natural_science",
-	"technology"
-]
 
 export function AhademyFooter({
 	activeTab,
@@ -383,6 +372,7 @@ function AhademyAppShellBody({
 	initialSelectedStage = "all",
 	initialSelectedSubject = "all",
 	initialSelectedConceptId,
+	initialAdvancedSearchOpen = false,
 	initialTheme = "light",
 	defaultSidebarOpen = true,
 	adminGuardActor,
@@ -394,6 +384,7 @@ function AhademyAppShellBody({
 	readonly initialSelectedStage?: "all" | EducationStage | undefined
 	readonly initialSelectedSubject?: "all" | Subject | undefined
 	readonly initialSelectedConceptId?: string | undefined
+	readonly initialAdvancedSearchOpen?: boolean | undefined
 	readonly initialTheme?: AhademyTheme | undefined
 	readonly defaultSidebarOpen?: boolean | undefined
 	readonly adminGuardActor?: AdminGuardActor | undefined
@@ -425,12 +416,6 @@ function AhademyAppShellBody({
 		setPrevInitialAdminSection(initialAdminSection)
 		setAdminSection(initialAdminSection)
 	}
-	const [selectedStage, setSelectedStage] = useState<"all" | EducationStage>(
-		initialSelectedStage
-	)
-	const [selectedSubject, setSelectedSubject] = useState<"all" | Subject>(
-		initialSelectedSubject
-	)
 	const [selectedConceptId, setSelectedConceptId] = useState<
 		string | undefined
 	>(initialSelectedConceptId)
@@ -459,6 +444,55 @@ function AhademyAppShellBody({
 		communityStateResult,
 		() => EMPTY_COMMUNITY_VIEW_DATA
 	)
+	const activeProfile =
+		studentProgress.profile ??
+		createDefaultUserAcademicProfile(studentProgress.summary.userId)
+	const hasExplicitInitialFilterProps =
+		initialSelectedStage !== "all" || initialSelectedSubject !== "all"
+
+	const [searchCriteria, setSearchCriteria] = useState<ConceptSearchCriteria>(
+		() => {
+			if (hasExplicitInitialFilterProps) {
+				return {
+					...DEFAULT_CONCEPT_SEARCH_CRITERIA,
+					stage: initialSelectedStage,
+					subjects:
+						initialSelectedSubject === "all" ? [] : [initialSelectedSubject]
+				}
+			}
+			if (hasSavedLearningPreferences(activeProfile)) {
+				return deriveConceptSearchCriteriaFromProfile(activeProfile)
+			}
+			return DEFAULT_CONCEPT_SEARCH_CRITERIA
+		}
+	)
+	const [isUsingPreferences, setIsUsingPreferences] = useState<boolean>(() =>
+		hasExplicitInitialFilterProps
+			? false
+			: hasSavedLearningPreferences(activeProfile)
+	)
+	const profilePreferenceSignature = [
+		activeProfile.userId,
+		activeProfile.gradeOrTrack,
+		activeProfile.focusSubjects.join(","),
+		(activeProfile.focusedTopicSlugs ?? []).join(","),
+		activeProfile.preferredDifficulty ?? "all",
+		String(activeProfile.preferProfileFilterOnHome ?? "")
+	].join("|")
+	const [prevProfilePrefSignature, setPrevProfilePrefSignature] =
+		useState<string>(profilePreferenceSignature)
+	if (profilePreferenceSignature !== prevProfilePrefSignature) {
+		setPrevProfilePrefSignature(profilePreferenceSignature)
+		if (!hasExplicitInitialFilterProps) {
+			if (hasSavedLearningPreferences(activeProfile)) {
+				setSearchCriteria(deriveConceptSearchCriteriaFromProfile(activeProfile))
+				setIsUsingPreferences(true)
+			} else if (activeProfile.preferProfileFilterOnHome === false) {
+				setSearchCriteria(DEFAULT_CONCEPT_SEARCH_CRITERIA)
+				setIsUsingPreferences(false)
+			}
+		}
+	}
 
 	useEffect(() => {
 		if (typeof document === "undefined" || typeof window === "undefined") {
@@ -483,12 +517,23 @@ function AhademyAppShellBody({
 		return undefined
 	}, [theme])
 
+	const primarySearchSubject = searchCriteria.subjects[0]
+	const searchStage = searchCriteria.stage
+	const searchGradeOrTrack = searchCriteria.gradeOrTrack
 	useEffect(() => {
 		if (typeof window === "undefined") {
 			return
 		}
-		void hydrateConceptCatalogFromRpc(registry)
-	}, [registry])
+		void hydrateConceptCatalogFromRpc(registry, undefined, {
+			...(searchStage !== "all" ? { stage: searchStage } : {}),
+			...(searchGradeOrTrack !== "all"
+				? { gradeOrTrack: searchGradeOrTrack }
+				: {}),
+			...(primarySearchSubject !== undefined
+				? { subject: primarySearchSubject }
+				: {})
+		})
+	}, [registry, searchStage, searchGradeOrTrack, primarySearchSubject])
 
 	const viCatalogPacks = AsyncResult.getOrElse(
 		conceptCatalogResult,
@@ -501,14 +546,8 @@ function AhademyAppShellBody({
 					HIGH_SCHOOL_SEED_PACKS_EN
 				)
 			: viCatalogPacks
-	const stageFilteredPacks =
-		selectedStage === "all"
-			? seedPacks
-			: seedPacks.filter((pack) => pack.stage === selectedStage)
-	const filteredLearnPacks =
-		selectedSubject === "all"
-			? stageFilteredPacks
-			: stageFilteredPacks.filter((pack) => pack.subject === selectedSubject)
+	const searchResult = filterAndRankConceptPacks(seedPacks, searchCriteria)
+	const filteredLearnPacks = searchResult.packs
 	const activeConcept =
 		(selectedConceptId !== undefined
 			? (filteredLearnPacks.find(
@@ -535,9 +574,6 @@ function AhademyAppShellBody({
 	const visibleCommunityThreads = communityState.threads.filter(
 		(item) => !item.thread.isHidden
 	)
-	const activeProfile =
-		studentProgress.profile ??
-		createDefaultUserAcademicProfile(studentProgress.summary.userId)
 	const isGuestUser = isGuestAcademicProfile(activeProfile)
 	const isAdminActor =
 		(adminGuardActor?.role === "admin" && adminGuardActor.banned !== true) ||
@@ -1003,185 +1039,59 @@ function AhademyAppShellBody({
 				>
 					{activeTab === "learn" && (
 						<div className="space-y-6">
-							<Card
-								size="sm"
-								data-slot="learn-explorer-bar"
-								className="border-2 border-border bg-card/85"
-							>
-								<CardContent className="space-y-3 py-3">
-									<div
-										data-slot="learn-stage-filter"
-										className="flex flex-wrap items-center gap-1.5 border-b border-border pb-2.5"
-									>
-										<span className="mr-1 text-xs font-bold uppercase tracking-wide text-foreground">
-											{locale === "en" ? "Stage:" : "Cấp học:"}
-										</span>
-										<Button
-											type="button"
-											size="xs"
-											data-slot="learn-stage-pill"
-											variant={
-												selectedStage === "all" ? "default" : "secondary"
-											}
-											onClick={() => {
-												setSelectedStage("all")
-												setSelectedConceptId(undefined)
-											}}
-										>
-											{locale === "en" ? "All K-12 Stages" : "Tất cả Cấp học"}
-										</Button>
-										{LEARN_FILTER_STAGES.map((stage) => (
-											<Button
-												key={stage}
-												type="button"
-												size="xs"
-												data-slot="learn-stage-pill"
-												variant={
-													selectedStage === stage ? "default" : "secondary"
-												}
-												onClick={() => {
-													setSelectedStage(stage)
-													setSelectedConceptId(undefined)
-												}}
-											>
-												{locale === "en"
-													? STAGE_EN_LABELS[stage]
-													: STAGE_VI_LABELS[stage]}
-											</Button>
-										))}
-									</div>
-
-									<div className="flex flex-wrap items-center justify-between gap-3">
-										<div className="flex flex-wrap items-center gap-2">
-											<label
-												htmlFor="learn-subject-select"
-												className="text-xs font-bold uppercase tracking-wide text-foreground"
-											>
-												{locale === "en" ? "Subject:" : "Chọn môn học:"}
-											</label>
-											<Select.Root
-												value={selectedSubject}
-												onValueChange={(nextSubj) => {
-													if (nextSubj !== null) {
-														setSelectedSubject(nextSubj)
-														setSelectedConceptId(undefined)
-													}
-												}}
-											>
-												<Select.Trigger
-													id="learn-subject-select"
-													data-slot="learn-subject-select"
-													aria-label={
-														locale === "en" ? "Subject" : "Chọn môn học"
-													}
-													className="h-8 text-xs font-semibold"
-												>
-													<Select.Value>
-														{selectedSubject === "all"
-															? locale === "en"
-																? "All Subjects (7 STEM)"
-																: "Tất cả môn học (7 môn STEM)"
-															: locale === "en"
-																? selectedSubject
-																: SUBJECT_VI_LABELS[selectedSubject]}
-													</Select.Value>
-													<Select.Icon />
-												</Select.Trigger>
-												<Select.Portal>
-													<Select.Positioner>
-														<Select.Popup>
-															<Select.List>
-																<Select.Item value="all">
-																	<Select.ItemText>
-																		{locale === "en"
-																			? "All Subjects (7 STEM)"
-																			: "Tất cả môn học (7 môn STEM)"}
-																	</Select.ItemText>
-																	<Select.ItemIndicator>✓</Select.ItemIndicator>
-																</Select.Item>
-																{LEARN_FILTER_SUBJECTS.map((subj) => (
-																	<Select.Item key={subj} value={subj}>
-																		<Select.ItemText>
-																			{locale === "en"
-																				? subj
-																				: SUBJECT_VI_LABELS[subj]}
-																		</Select.ItemText>
-																		<Select.ItemIndicator>
-																			✓
-																		</Select.ItemIndicator>
-																	</Select.Item>
-																))}
-															</Select.List>
-														</Select.Popup>
-													</Select.Positioner>
-												</Select.Portal>
-											</Select.Root>
-											<Badge variant="secondary">
-												{filteredLearnPacks.length}{" "}
-												{locale === "en" ? "topics" : "chủ đề"}
-											</Badge>
-										</div>
-
-										{isAdminActor ? (
-											<Button
-												type="button"
-												size="xs"
-												variant="secondary"
-												data-slot="open-admin-lesson-builder-btn"
-												onClick={() => {
-													setAdminSection("lessons")
-													selectTab("admin")
-												}}
-											>
-												{locale === "en"
-													? "+ Add / Edit Topics (Admin)"
-													: "+ Soạn / Sửa Chủ đề (Admin)"}
-											</Button>
-										) : null}
-									</div>
-
-									<div
-										data-slot="learn-topic-selector"
-										className="flex flex-wrap gap-2"
-									>
-										{filteredLearnPacks.map((pack) => (
-											<Button
-												key={pack.conceptId}
-												type="button"
-												size="xs"
-												data-slot="learn-topic-pill"
-												variant={
-													pack.conceptId === activeConcept.conceptId
-														? "default"
-														: "secondary"
-												}
-												onClick={() => {
-													setSelectedConceptId(pack.conceptId)
-												}}
-											>
-												{pack.title}
-											</Button>
-										))}
-									</div>
-								</CardContent>
-							</Card>
-
-							<ConceptReader
-								resetKey={activeConcept.conceptId}
-								pack={activeConcept}
-								onOpenApplications={() => selectTab("applications")}
-								onAskAiAboutExercise={(request) => {
-									setActiveAiRequest(request)
-									setIsByokDrawerOpen(true)
-								}}
-								onContributeLessonMethod={(contribution) =>
-									createCommunityThreadInAtoms(registry, {
-										category: "concept_question",
-										title: `[Đóng góp Bài học • ${contribution.conceptId}] ${contribution.problemTypeTitle} — ${contribution.methodLabel}`,
-										bodyMarkdown: `**Khi nào nên dùng:** ${contribution.whenToUse}\n\n${contribution.solutionStepsMarkdown}`
-									})
+							<LearnHeroAndSearch
+								locale={locale}
+								allPacks={seedPacks}
+								filteredPacks={filteredLearnPacks}
+								activeConcept={
+									filteredLearnPacks.length > 0 ? activeConcept : undefined
 								}
+								criteria={searchCriteria}
+								matchTier={searchResult.matchTier}
+								activeFilterCount={countActiveConceptSearchFilters(
+									searchCriteria
+								)}
+								profile={activeProfile}
+								isUsingPreferences={isUsingPreferences}
+								isAdminActor={isAdminActor}
+								initialAdvancedSearchOpen={initialAdvancedSearchOpen}
+								onUpdateCriteria={(nextCriteria, fromPreferences = false) => {
+									setSearchCriteria(nextCriteria)
+									setIsUsingPreferences(fromPreferences)
+									setSelectedConceptId(undefined)
+								}}
+								onSelectConceptId={(conceptId) => {
+									setSelectedConceptId(conceptId)
+								}}
+								onSaveDefaultPreferences={(patch) => {
+									saveLearningPreferencesInAtoms(registry, patch)
+									setIsUsingPreferences(true)
+								}}
+								onOpenSettingsPreferences={() => selectTab("settings")}
+								onOpenAdminLessonBuilder={() => {
+									setAdminSection("lessons")
+									selectTab("admin")
+								}}
 							/>
+
+							{filteredLearnPacks.length > 0 ? (
+								<ConceptReader
+									resetKey={activeConcept.conceptId}
+									pack={activeConcept}
+									onOpenApplications={() => selectTab("applications")}
+									onAskAiAboutExercise={(request) => {
+										setActiveAiRequest(request)
+										setIsByokDrawerOpen(true)
+									}}
+									onContributeLessonMethod={(contribution) =>
+										createCommunityThreadInAtoms(registry, {
+											category: "concept_question",
+											title: `[Đóng góp Bài học • ${contribution.conceptId}] ${contribution.problemTypeTitle} — ${contribution.methodLabel}`,
+											bodyMarkdown: `**Khi nào nên dùng:** ${contribution.whenToUse}\n\n${contribution.solutionStepsMarkdown}`
+										})
+									}
+								/>
+							) : null}
 						</div>
 					)}
 
@@ -1297,8 +1207,12 @@ function AhademyAppShellBody({
 							theme={theme}
 							profile={activeProfile}
 							xpCounters={studentProgress.xpCounters}
+							availableCatalogPacks={seedPacks}
 							onSaveAcademicProfile={(patch) =>
 								updateUserAcademicProfileInAtoms(registry, patch)
+							}
+							onSaveLearningPreferences={(patch) =>
+								saveLearningPreferencesInAtoms(registry, patch)
 							}
 							onSubmitTeacherVerification={(input) =>
 								requestTeacherVerificationInAtoms(registry, input)
@@ -1352,6 +1266,7 @@ export function AhademyAppShell({
 	initialSelectedStage = "all",
 	initialSelectedSubject = "all",
 	initialSelectedConceptId,
+	initialAdvancedSearchOpen = false,
 	initialLocale = DEFAULT_LOCALE,
 	initialTheme = "light",
 	defaultSidebarOpen = true,
@@ -1373,6 +1288,7 @@ export function AhademyAppShell({
 					initialSelectedStage={initialSelectedStage}
 					initialSelectedSubject={initialSelectedSubject}
 					initialSelectedConceptId={initialSelectedConceptId}
+					initialAdvancedSearchOpen={initialAdvancedSearchOpen}
 					initialTheme={initialTheme}
 					defaultSidebarOpen={defaultSidebarOpen}
 					adminGuardActor={adminGuardActor}

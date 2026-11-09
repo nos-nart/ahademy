@@ -1,17 +1,23 @@
 import { describe, expect, it } from "vite-plus/test"
 import {
+	ALL_STEM_SUBJECTS,
 	ALL_STUDENT_GRADE_TRACKS,
 	BackwardNodeId,
 	buildWeaknessRepairBrief,
 	computeStudentGamificationState,
 	ConceptId,
 	type ConceptPack,
+	countActiveConceptSearchFilters,
 	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
+	DEFAULT_CONCEPT_SEARCH_CRITERIA,
+	deriveConceptSearchCriteriaFromProfile,
 	deriveMethodRecognitionAndTrapCheck,
 	evaluateAdminRouteGuard,
 	ExamId,
+	filterAndRankConceptPacks,
 	formatAcademicIdentityBadge,
+	hasSavedLearningPreferences,
 	isGuestAcademicProfile,
 	markMistakeRepaired,
 	type MockExam,
@@ -731,5 +737,97 @@ describe("Learning Loop Domain Model", () => {
 		if (!bannedAdminDecision.allowed) {
 			expect(bannedAdminDecision.reason).toBe("banned")
 		}
+	})
+
+	it("derives ConceptSearchCriteria from UserAcademicProfile and filters/ranks ConceptPacks with stage fallback", () => {
+		expect(ALL_STEM_SUBJECTS).toHaveLength(7)
+
+		const guestProfile = createDefaultUserAcademicProfile(
+			UserId.makeUnsafe("guest")
+		)
+		expect(hasSavedLearningPreferences(guestProfile)).toBe(false)
+
+		const guestWithSavedPrefs = {
+			...guestProfile,
+			gradeOrTrack: "grade_11" as const,
+			focusSubjects: ["chemistry" as const, "physics" as const],
+			focusedTopicSlugs: ["can-bang-hoa-hoc"],
+			preferredDifficulty: "basic" as const,
+			preferProfileFilterOnHome: true
+		}
+		expect(isGuestAcademicProfile(guestWithSavedPrefs)).toBe(true)
+		expect(hasSavedLearningPreferences(guestWithSavedPrefs)).toBe(true)
+
+		const derivedCriteria =
+			deriveConceptSearchCriteriaFromProfile(guestWithSavedPrefs)
+		expect(derivedCriteria.stage).toBe("high_school")
+		expect(derivedCriteria.gradeOrTrack).toBe("grade_11")
+		expect(derivedCriteria.subjects).toEqual(["chemistry", "physics"])
+		expect(derivedCriteria.focusedTopicSlugs).toEqual(["can-bang-hoa-hoc"])
+		expect(derivedCriteria.difficulty).toBe("basic")
+		expect(countActiveConceptSearchFilters(derivedCriteria)).toBe(5)
+
+		const primaryMathPack: ConceptPack = {
+			...SAMPLE_PACK,
+			conceptId: ConceptId.makeUnsafe("math-5-bar-model"),
+			stage: "primary",
+			gradeOrTrack: "grade_5",
+			subject: "math",
+			topicSlug: "so-do-doan-thang",
+			title: "Bài toán Tổng - Tỉ bằng Sơ đồ đoạn thẳng"
+		}
+		const highSchoolPhysicsPack: ConceptPack = {
+			...SAMPLE_PACK,
+			conceptId: ConceptId.makeUnsafe("phys-10-projectile"),
+			stage: "high_school",
+			gradeOrTrack: "grade_10",
+			subject: "physics",
+			topicSlug: "nem-xien",
+			title: "Chuyển động ném xiên và Tầm xa cực đại"
+		}
+		const catalog = [primaryMathPack, highSchoolPhysicsPack, SAMPLE_PACK]
+
+		// 1. Exact match on grade_11 + chemistry + can-bang-hoa-hoc
+		const exactResult = filterAndRankConceptPacks(catalog, derivedCriteria)
+		expect(exactResult.matchTier).toBe("exact")
+		expect(exactResult.exactMatchCount).toBe(1)
+		expect(exactResult.packs.map((p) => p.conceptId)).toEqual([
+			SAMPLE_PACK.conceptId
+		])
+
+		// 2. Stage fallback when grade_12 has 0 exact packs in catalog, ranking focusSubjects (physics) first
+		const grade12PhysicsCriteria = {
+			...DEFAULT_CONCEPT_SEARCH_CRITERIA,
+			stage: "high_school" as const,
+			gradeOrTrack: "grade_12",
+			subjects: ["physics" as const]
+		}
+		const fallbackResult = filterAndRankConceptPacks(
+			catalog,
+			grade12PhysicsCriteria
+		)
+		expect(fallbackResult.matchTier).toBe("stage_fallback")
+		expect(fallbackResult.exactMatchCount).toBe(0)
+		expect(fallbackResult.packs[0]?.conceptId).toBe(
+			highSchoolPhysicsPack.conceptId
+		)
+
+		// 3. Accent-insensitive Vietnamese keyword search
+		const keywordResult = filterAndRankConceptPacks(catalog, {
+			...DEFAULT_CONCEPT_SEARCH_CRITERIA,
+			query: "le chatelier"
+		})
+		expect(keywordResult.matchTier).toBe("exact")
+		expect(keywordResult.packs.map((p) => p.conceptId)).toEqual([
+			SAMPLE_PACK.conceptId
+		])
+
+		// 4. Non-matching keyword search returns empty exact result
+		const emptyQueryResult = filterAndRankConceptPacks(catalog, {
+			...DEFAULT_CONCEPT_SEARCH_CRITERIA,
+			query: "khong-co-bai-hoc-nay-xyz"
+		})
+		expect(emptyQueryResult.matchTier).toBe("exact")
+		expect(emptyQueryResult.packs).toHaveLength(0)
 	})
 })

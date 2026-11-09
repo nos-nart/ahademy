@@ -524,6 +524,520 @@ function renderProseWithMathAndImages(
 	return elements
 }
 
+const computeArrowheadPoints = (
+	x1: number,
+	y1: number,
+	x2: number,
+	y2: number,
+	size = 7
+): string | null => {
+	const dx = x2 - x1
+	const dy = y2 - y1
+	const len = Math.hypot(dx, dy)
+	if (len < 1) {
+		return null
+	}
+	const ux = dx / len
+	const uy = dy / len
+	const baseX = x2 - ux * size
+	const baseY = y2 - uy * size
+	const halfWidth = size * 0.48
+	const leftX = (baseX - uy * halfWidth).toFixed(2)
+	const leftY = (baseY + ux * halfWidth).toFixed(2)
+	const rightX = (baseX + uy * halfWidth).toFixed(2)
+	const rightY = (baseY - ux * halfWidth).toFixed(2)
+	return `${x2.toFixed(2)},${y2.toFixed(2)} ${leftX},${leftY} ${rightX},${rightY}`
+}
+
+type MathToken =
+	| { readonly kind: "num"; readonly value: number }
+	| { readonly kind: "var" }
+	| { readonly kind: "op"; readonly op: "+" | "-" | "*" | "/" | "^" }
+	| { readonly kind: "lparen" }
+	| { readonly kind: "rparen" }
+	| {
+			readonly kind: "fn"
+			readonly name:
+				| "sin"
+				| "cos"
+				| "tan"
+				| "sqrt"
+				| "abs"
+				| "ln"
+				| "log"
+				| "exp"
+	  }
+
+const tokenizeMathExpression = (
+	rawExpression: string
+): ReadonlyArray<MathToken> | null => {
+	const stripped = rawExpression
+		.replace(/^\s*(?:y|f\s*\(\s*x\s*\))\s*=\s*/i, "")
+		.replace(/\*\*/g, "^")
+		.trim()
+	if (stripped.length === 0) {
+		return null
+	}
+	const rawTokens: Array<MathToken> = []
+	let idx = 0
+	while (idx < stripped.length) {
+		const ch = stripped[idx]
+		if (ch === undefined) {
+			break
+		}
+		if (/\s/u.test(ch)) {
+			idx += 1
+			continue
+		}
+		if (/[0-9.]/u.test(ch)) {
+			let numStr = ""
+			while (idx < stripped.length && /[0-9.]/u.test(stripped[idx] ?? "")) {
+				numStr += stripped[idx]
+				idx += 1
+			}
+			const parsed = Number(numStr)
+			if (!Number.isFinite(parsed)) {
+				return null
+			}
+			rawTokens.push({ kind: "num", value: parsed })
+			continue
+		}
+		if (ch === "+" || ch === "-" || ch === "*" || ch === "/" || ch === "^") {
+			rawTokens.push({ kind: "op", op: ch })
+			idx += 1
+			continue
+		}
+		if (ch === "(") {
+			rawTokens.push({ kind: "lparen" })
+			idx += 1
+			continue
+		}
+		if (ch === ")") {
+			rawTokens.push({ kind: "rparen" })
+			idx += 1
+			continue
+		}
+		if (ch === "π") {
+			rawTokens.push({ kind: "num", value: Math.PI })
+			idx += 1
+			continue
+		}
+		if (/[a-zA-Z]/u.test(ch)) {
+			let word = ""
+			while (idx < stripped.length && /[a-zA-Z]/u.test(stripped[idx] ?? "")) {
+				word += stripped[idx]
+				idx += 1
+			}
+			const lower = word.toLowerCase()
+			if (lower === "x" || lower === "t") {
+				rawTokens.push({ kind: "var" })
+			} else if (lower === "pi") {
+				rawTokens.push({ kind: "num", value: Math.PI })
+			} else if (lower === "e") {
+				rawTokens.push({ kind: "num", value: Math.E })
+			} else if (
+				lower === "sin" ||
+				lower === "cos" ||
+				lower === "tan" ||
+				lower === "sqrt" ||
+				lower === "abs" ||
+				lower === "ln" ||
+				lower === "log" ||
+				lower === "exp"
+			) {
+				rawTokens.push({ kind: "fn", name: lower })
+			} else {
+				return null
+			}
+			continue
+		}
+		return null
+	}
+
+	const withImplicitMul: Array<MathToken> = []
+	for (const token of rawTokens) {
+		const prev = withImplicitMul[withImplicitMul.length - 1]
+		const prevIsValue =
+			prev !== undefined &&
+			(prev.kind === "num" || prev.kind === "var" || prev.kind === "rparen")
+		const currStartsValue =
+			token.kind === "num" ||
+			token.kind === "var" ||
+			token.kind === "lparen" ||
+			token.kind === "fn"
+		if (prevIsValue && currStartsValue) {
+			withImplicitMul.push({ kind: "op", op: "*" })
+		}
+		withImplicitMul.push(token)
+	}
+	return withImplicitMul
+}
+
+export const evaluateMath2DExpression = (
+	expression: string,
+	xValue: number
+): number | null => {
+	const tokens = tokenizeMathExpression(expression)
+	if (tokens === null || tokens.length === 0) {
+		return null
+	}
+	let pos = 0
+
+	const parseAddSub = (): number | null => {
+		let left = parseMulDiv()
+		if (left === null) {
+			return null
+		}
+		while (pos < tokens.length) {
+			const tok = tokens[pos]
+			if (tok?.kind === "op" && (tok.op === "+" || tok.op === "-")) {
+				pos += 1
+				const right = parseMulDiv()
+				if (right === null) {
+					return null
+				}
+				left = tok.op === "+" ? left + right : left - right
+			} else {
+				break
+			}
+		}
+		return left
+	}
+
+	const parseMulDiv = (): number | null => {
+		let left = parseUnary()
+		if (left === null) {
+			return null
+		}
+		while (pos < tokens.length) {
+			const tok = tokens[pos]
+			if (tok?.kind === "op" && (tok.op === "*" || tok.op === "/")) {
+				pos += 1
+				const right = parseUnary()
+				if (right === null) {
+					return null
+				}
+				left = tok.op === "*" ? left * right : left / right
+			} else {
+				break
+			}
+		}
+		return left
+	}
+
+	const parseUnary = (): number | null => {
+		const tok = tokens[pos]
+		if (tok?.kind === "op" && (tok.op === "+" || tok.op === "-")) {
+			pos += 1
+			const operand = parseUnary()
+			if (operand === null) {
+				return null
+			}
+			return tok.op === "-" ? -operand : operand
+		}
+		return parsePower()
+	}
+
+	const parsePower = (): number | null => {
+		const base = parsePrimary()
+		if (base === null) {
+			return null
+		}
+		const tok = tokens[pos]
+		if (tok?.kind === "op" && tok.op === "^") {
+			pos += 1
+			const exponent = parseUnary()
+			if (exponent === null) {
+				return null
+			}
+			return base ** exponent
+		}
+		return base
+	}
+
+	const parsePrimary = (): number | null => {
+		const tok = tokens[pos]
+		if (tok === undefined) {
+			return null
+		}
+		if (tok.kind === "num") {
+			pos += 1
+			return tok.value
+		}
+		if (tok.kind === "var") {
+			pos += 1
+			return xValue
+		}
+		if (tok.kind === "lparen") {
+			pos += 1
+			const inner = parseAddSub()
+			if (inner === null) {
+				return null
+			}
+			if (tokens[pos]?.kind === "rparen") {
+				pos += 1
+			}
+			return inner
+		}
+		if (tok.kind === "fn") {
+			pos += 1
+			const arg = parsePrimary()
+			if (arg === null) {
+				return null
+			}
+			switch (tok.name) {
+				case "sin":
+					return Math.sin(arg)
+				case "cos":
+					return Math.cos(arg)
+				case "tan":
+					return Math.tan(arg)
+				case "sqrt":
+					return arg >= 0 ? Math.sqrt(arg) : Number.NaN
+				case "abs":
+					return Math.abs(arg)
+				case "ln":
+					return arg > 0 ? Math.log(arg) : Number.NaN
+				case "log":
+					return arg > 0 ? Math.log10(arg) : Number.NaN
+				case "exp":
+					return Math.exp(arg)
+			}
+		}
+		return null
+	}
+
+	const result = parseAddSub()
+	if (result === null || pos < tokens.length || !Number.isFinite(result)) {
+		return null
+	}
+	return result
+}
+
+const sampleMath2DCurvePolylines = (input: {
+	readonly expression: string
+	readonly xMin: number
+	readonly xMax: number
+	readonly yMin: number
+	readonly yMax: number
+	readonly projectX: (x: number) => number
+	readonly projectY: (y: number) => number
+}): ReadonlyArray<string> => {
+	const steps = 64
+	const ySpan = Math.max(1, input.yMax - input.yMin)
+	const yLowerBound = input.yMin - ySpan * 0.35
+	const yUpperBound = input.yMax + ySpan * 0.35
+	const polylines: Array<string> = []
+	let currentSegment: Array<string> = []
+
+	for (let i = 0; i <= steps; i += 1) {
+		const x = input.xMin + ((input.xMax - input.xMin) * i) / steps
+		const y = evaluateMath2DExpression(input.expression, x)
+		if (y !== null && y >= yLowerBound && y <= yUpperBound) {
+			const sx = input.projectX(x)
+			const sy = input.projectY(Math.min(input.yMax, Math.max(input.yMin, y)))
+			currentSegment.push(`${sx},${sy}`)
+		} else if (currentSegment.length >= 2) {
+			polylines.push(currentSegment.join(" "))
+			currentSegment = []
+		} else {
+			currentSegment = []
+		}
+	}
+	if (currentSegment.length >= 2) {
+		polylines.push(currentSegment.join(" "))
+	}
+	return polylines
+}
+
+interface Chem2DAtomPoint {
+	readonly symbol: string
+	readonly x: number
+	readonly y: number
+}
+
+interface Chem2DBondSegment {
+	readonly x1: number
+	readonly y1: number
+	readonly x2: number
+	readonly y2: number
+	readonly nx: number
+	readonly ny: number
+	readonly order: 1 | 2 | 3
+}
+
+const parseSmilesTo2DLayout = (
+	smiles: string
+): {
+	readonly atoms: ReadonlyArray<Chem2DAtomPoint>
+	readonly bonds: ReadonlyArray<Chem2DBondSegment>
+} => {
+	const rawAtoms: Array<{ symbol: string; x: number; y: number }> = []
+	const rawBonds: Array<{ from: number; to: number; order: 1 | 2 | 3 }> = []
+	const branchStack: Array<{ atomIdx: number; angleDeg: number }> = []
+	const ringMap = new Map<string, number>()
+
+	let currentAtomIdx: number | null = null
+	let currentAngleDeg = -30
+	let stepParity = 1
+	let pendingOrder: 1 | 2 | 3 = 1
+	let i = 0
+	const trimmed = smiles.trim()
+
+	while (i < trimmed.length) {
+		const ch = trimmed[i]
+		if (ch === undefined) {
+			break
+		}
+		if (ch === "=") {
+			pendingOrder = 2
+			i += 1
+			continue
+		}
+		if (ch === "#") {
+			pendingOrder = 3
+			i += 1
+			continue
+		}
+		if (ch === "-") {
+			pendingOrder = 1
+			i += 1
+			continue
+		}
+		if (ch === "(") {
+			if (currentAtomIdx !== null) {
+				branchStack.push({
+					atomIdx: currentAtomIdx,
+					angleDeg: currentAngleDeg
+				})
+				currentAngleDeg += stepParity > 0 ? -60 : 60
+			}
+			i += 1
+			continue
+		}
+		if (ch === ")") {
+			const popped = branchStack.pop()
+			if (popped !== undefined) {
+				currentAtomIdx = popped.atomIdx
+				currentAngleDeg = popped.angleDeg
+			}
+			i += 1
+			continue
+		}
+		if (/[0-9]/u.test(ch)) {
+			if (currentAtomIdx !== null) {
+				const ringTarget = ringMap.get(ch)
+				if (ringTarget !== undefined) {
+					rawBonds.push({
+						from: ringTarget,
+						to: currentAtomIdx,
+						order: pendingOrder
+					})
+					ringMap.delete(ch)
+				} else {
+					ringMap.set(ch, currentAtomIdx)
+				}
+			}
+			pendingOrder = 1
+			i += 1
+			continue
+		}
+
+		let symbol: string | null = null
+		if (ch === "[") {
+			const closeIdx = trimmed.indexOf("]", i + 1)
+			if (closeIdx > i) {
+				symbol = trimmed.slice(i + 1, closeIdx)
+				i = closeIdx + 1
+			} else {
+				i += 1
+			}
+		} else if (
+			(ch === "C" && trimmed[i + 1] === "l") ||
+			(ch === "B" && trimmed[i + 1] === "r")
+		) {
+			symbol = `${ch}${trimmed[i + 1]}`
+			i += 2
+		} else if (/[BCNOPSFIHcnops]/u.test(ch)) {
+			symbol = ch.toUpperCase()
+			i += 1
+		} else {
+			i += 1
+		}
+
+		if (symbol !== null) {
+			const newIdx = rawAtoms.length
+			if (currentAtomIdx === null) {
+				rawAtoms.push({ symbol, x: 0, y: 0 })
+			} else {
+				const prev = rawAtoms[currentAtomIdx]
+				const rad = (currentAngleDeg * Math.PI) / 180
+				const nextX = (prev?.x ?? 0) + Math.cos(rad) * 28
+				const nextY = (prev?.y ?? 0) + Math.sin(rad) * 28
+				rawAtoms.push({ symbol, x: nextX, y: nextY })
+				rawBonds.push({
+					from: currentAtomIdx,
+					to: newIdx,
+					order: pendingOrder
+				})
+				currentAngleDeg += stepParity * 60
+				stepParity *= -1
+			}
+			currentAtomIdx = newIdx
+			pendingOrder = 1
+		}
+	}
+
+	if (rawAtoms.length === 0) {
+		return { atoms: [], bonds: [] }
+	}
+
+	let minX = Number.POSITIVE_INFINITY
+	let maxX = Number.NEGATIVE_INFINITY
+	let minY = Number.POSITIVE_INFINITY
+	let maxY = Number.NEGATIVE_INFINITY
+	for (const atom of rawAtoms) {
+		minX = Math.min(minX, atom.x)
+		maxX = Math.max(maxX, atom.x)
+		minY = Math.min(minY, atom.y)
+		maxY = Math.max(maxY, atom.y)
+	}
+	const spanX = Math.max(1, maxX - minX)
+	const spanY = Math.max(1, maxY - minY)
+	const scale = Math.min(220 / spanX, 70 / spanY, 1.15)
+	const centerX = (minX + maxX) / 2
+	const centerY = (minY + maxY) / 2
+
+	const atoms: Array<Chem2DAtomPoint> = rawAtoms.map((atom) => ({
+		symbol: atom.symbol,
+		x: Number((140 + (atom.x - centerX) * scale).toFixed(2)),
+		y: Number((55 + (atom.y - centerY) * scale).toFixed(2))
+	}))
+
+	const bonds: Array<Chem2DBondSegment> = []
+	for (const bond of rawBonds) {
+		const fromAtom = atoms[bond.from]
+		const toAtom = atoms[bond.to]
+		if (!fromAtom || !toAtom) {
+			continue
+		}
+		const dx = toAtom.x - fromAtom.x
+		const dy = toAtom.y - fromAtom.y
+		const len = Math.max(1, Math.hypot(dx, dy))
+		bonds.push({
+			x1: fromAtom.x,
+			y1: fromAtom.y,
+			x2: toAtom.x,
+			y2: toAtom.y,
+			nx: Number((-dy / len).toFixed(3)),
+			ny: Number((dx / len).toFixed(3)),
+			order: bond.order
+		})
+	}
+
+	return { atoms, bonds }
+}
+
 export const MemoizedStemFenceBlock = memo(
 	function StemFenceBlock({
 		language,
@@ -621,33 +1135,214 @@ export const MemoizedStemFenceBlock = memo(
 		}
 
 		if (spec._tag === "math-2d") {
+			const xMinRaw = spec.xDomain[0]
+			const xMaxRaw = spec.xDomain[1]
+			const yMinRaw = spec.yDomain[0]
+			const yMaxRaw = spec.yDomain[1]
+			const xMin = xMinRaw < xMaxRaw ? xMinRaw : -5
+			const xMax = xMinRaw < xMaxRaw ? xMaxRaw : 5
+			const yMin = yMinRaw < yMaxRaw ? yMinRaw : -5
+			const yMax = yMinRaw < yMaxRaw ? yMaxRaw : 5
+			const padLeft = 24
+			const padRight = 256
+			const padTop = 18
+			const padBottom = 162
+			const plotWidth = padRight - padLeft
+			const plotHeight = padBottom - padTop
+
+			const projectX = (xVal: number): number =>
+				Number(
+					(padLeft + ((xVal - xMin) / (xMax - xMin)) * plotWidth).toFixed(2)
+				)
+			const projectY = (yVal: number): number =>
+				Number(
+					(padBottom - ((yVal - yMin) / (yMax - yMin)) * plotHeight).toFixed(2)
+				)
+
+			const axisY = Math.min(padBottom, Math.max(padTop, projectY(0)))
+			const axisX = Math.min(padRight, Math.max(padLeft, projectX(0)))
+
 			return (
 				<figure
 					data-stem-block="math-2d"
 					className="my-3 rounded-xl border bg-card p-3"
 				>
-					<Badge variant="outline">Đồ thị và véc-tơ 2D</Badge>
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<Badge variant="outline">Đồ thị và véc-tơ 2D</Badge>
+						{spec.functions.length > 0 && (
+							<div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+								{spec.functions.map((fn) => (
+									<span
+										key={fn.id}
+										data-math2d-legend={fn.id}
+										className="rounded border border-border bg-muted/40 px-1.5 py-0.5 font-mono"
+									>
+										{fn.labelLatex ?? fn.expression}
+									</span>
+								))}
+							</div>
+						)}
+					</div>
 					<svg viewBox="0 0 280 180" className="mt-2 h-44 w-full">
-						<line x1={20} y1={90} x2={260} y2={90} stroke="currentColor" />
-						<line x1={140} y1={15} x2={140} y2={165} stroke="currentColor" />
-						{spec.functions.map((fn) => (
-							<text key={fn.id} x={150} y={35} fontSize={12} fill="currentColor">
-								{fn.expression}
-							</text>
-						))}
+						<line
+							x1={padLeft}
+							y1={axisY}
+							x2={padRight}
+							y2={axisY}
+							stroke="currentColor"
+							strokeOpacity={0.55}
+						/>
+						<line
+							x1={axisX}
+							y1={padTop}
+							x2={axisX}
+							y2={padBottom}
+							stroke="currentColor"
+							strokeOpacity={0.55}
+						/>
+						<text x={padRight - 8} y={axisY - 4} fontSize={10} fill="currentColor">
+							x
+						</text>
+						<text x={axisX + 5} y={padTop + 8} fontSize={10} fill="currentColor">
+							y
+						</text>
+						{spec.functions.map((fn) => {
+							const segments = sampleMath2DCurvePolylines({
+								expression: fn.expression,
+								xMin,
+								xMax,
+								yMin,
+								yMax,
+								projectX,
+								projectY
+							})
+							return (
+								<g key={fn.id} data-math2d-function={fn.id}>
+									{segments.map((pointsStr, segIdx) => (
+										<polyline
+											key={`${fn.id}-seg-${segIdx}`}
+											data-math2d-curve={fn.id}
+											fill="none"
+											stroke="currentColor"
+											strokeWidth={2}
+											points={pointsStr}
+										/>
+									))}
+									<text
+										x={padRight - 70}
+										y={padTop + 14}
+										fontSize={11}
+										fill="currentColor"
+									>
+										{fn.expression}
+									</text>
+								</g>
+							)
+						})}
+						{spec.vectors.map((vec) => {
+							const x1 = projectX(vec.tail[0])
+							const y1 = projectY(vec.tail[1])
+							const x2 = projectX(vec.tip[0])
+							const y2 = projectY(vec.tip[1])
+							const arrowPts = computeArrowheadPoints(x1, y1, x2, y2, 7)
+							return (
+								<g key={vec.id} data-math2d-vector={vec.id}>
+									<line
+										x1={x1}
+										y1={y1}
+										x2={x2}
+										y2={y2}
+										stroke="currentColor"
+										strokeWidth={2}
+									/>
+									{arrowPts !== null && (
+										<polygon points={arrowPts} fill="currentColor" />
+									)}
+									{vec.labelLatex !== undefined && (
+										<text
+											x={x2 + 5}
+											y={y2 - 5}
+											fontSize={11}
+											fill="currentColor"
+										>
+											{vec.labelLatex}
+										</text>
+									)}
+								</g>
+							)
+						})}
 					</svg>
 				</figure>
 			)
 		}
 
 		if (spec._tag === "chem-2d") {
+			const chemLayout = parseSmilesTo2DLayout(spec.smiles)
 			return (
 				<figure
 					data-stem-block="chem-2d"
 					className="my-3 rounded-xl border bg-card p-3"
 				>
-					<Badge variant="outline">Cấu trúc phân tử Hóa học</Badge>
-					<p className="mt-2 font-mono text-xs">{spec.smiles}</p>
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<Badge variant="outline">Cấu trúc phân tử Hóa học</Badge>
+						<p className="font-mono text-xs text-muted-foreground">
+							{spec.smiles}
+						</p>
+					</div>
+					{chemLayout.atoms.length > 0 && (
+						<svg
+							data-slot="chem-2d-svg"
+							viewBox="0 0 280 110"
+							className="mt-2 h-28 w-full"
+						>
+							{chemLayout.bonds.map((bond, idx) => (
+								<g key={`bond-${idx}`} data-chem-bond={bond.order}>
+									<line
+										x1={bond.x1}
+										y1={bond.y1}
+										x2={bond.x2}
+										y2={bond.y2}
+										stroke="currentColor"
+										strokeWidth={bond.order >= 2 ? 2.25 : 1.75}
+									/>
+									{bond.order >= 2 && (
+										<line
+											x1={bond.x1 + bond.nx * 3}
+											y1={bond.y1 + bond.ny * 3}
+											x2={bond.x2 + bond.nx * 3}
+											y2={bond.y2 + bond.ny * 3}
+											stroke="currentColor"
+											strokeWidth={1.5}
+										/>
+									)}
+								</g>
+							))}
+							{chemLayout.atoms.map((atom, idx) => (
+								<g key={`atom-${idx}`} data-chem-atom={atom.symbol}>
+									<circle
+										cx={atom.x}
+										cy={atom.y}
+										r={atom.symbol === "C" ? 3 : 9}
+										fill={atom.symbol === "C" ? "currentColor" : "var(--color-card, #fff)"}
+										stroke="currentColor"
+										strokeWidth={1.25}
+									/>
+									{atom.symbol !== "C" && (
+										<text
+											x={atom.x}
+											y={atom.y + 3.5}
+											textAnchor="middle"
+											fontSize={10}
+											fontWeight="bold"
+											fill="currentColor"
+										>
+											{atom.symbol}
+										</text>
+									)}
+								</g>
+							))}
+						</svg>
+					)}
 					{spec.caption ? (
 						<figcaption className="mt-1 text-xs text-muted-foreground">
 							{spec.caption}
@@ -671,7 +1366,7 @@ export const MemoizedStemFenceBlock = memo(
 							const fill =
 								node.phenotype === "affected" ? "currentColor" : "none"
 							return (
-								<g key={node.id}>
+								<g key={node.id} data-bio-node={node.id}>
 									{node.sex === "male" ? (
 										<rect
 											x={cx - 12}
@@ -690,6 +1385,9 @@ export const MemoizedStemFenceBlock = memo(
 											fill={fill}
 										/>
 									)}
+									{node.phenotype === "carrier" && (
+										<circle cx={cx} cy={cy} r={4} fill="currentColor" />
+									)}
 									<text x={cx - 10} y={cy + 26} fontSize={11} fill="currentColor">
 										{node.label}
 									</text>
@@ -697,9 +1395,20 @@ export const MemoizedStemFenceBlock = memo(
 							)
 						})}
 					</svg>
+					{spec.sequenceTemplate !== undefined &&
+						spec.sequenceTemplate.trim().length > 0 && (
+							<p
+								data-slot="bio-sequence-template"
+								className="mt-1 font-mono text-xs text-muted-foreground"
+							>
+								{spec.sequenceTemplate}
+							</p>
+						)}
 				</figure>
 			)
 		}
+
+		const csNodeMap = new Map(spec.nodes.map((node) => [node.id, node]))
 
 		return (
 			<figure
@@ -708,8 +1417,72 @@ export const MemoizedStemFenceBlock = memo(
 			>
 				<Badge variant="outline">Tin học (Đồ thị và Cây)</Badge>
 				<svg viewBox="0 0 320 160" className="mt-2 h-36 w-full">
+					{spec.edges.map((edge, idx) => {
+						const fromNode = csNodeMap.get(edge.from)
+						const toNode = csNodeMap.get(edge.to)
+						if (!fromNode || !toNode) {
+							return null
+						}
+						const dx = toNode.x - fromNode.x
+						const dy = toNode.y - fromNode.y
+						const dist = Math.hypot(dx, dy)
+						const radius = 14
+						const ux = dist > 0.001 ? dx / dist : 1
+						const uy = dist > 0.001 ? dy / dist : 0
+						const x1 = Number(
+							(fromNode.x + (dist > radius * 2 ? ux * radius : 0)).toFixed(2)
+						)
+						const y1 = Number(
+							(fromNode.y + (dist > radius * 2 ? uy * radius : 0)).toFixed(2)
+						)
+						const x2 = Number(
+							(toNode.x - (dist > radius * 2 ? ux * radius : 0)).toFixed(2)
+						)
+						const y2 = Number(
+							(toNode.y - (dist > radius * 2 ? uy * radius : 0)).toFixed(2)
+						)
+						const arrowPts = spec.directed
+							? computeArrowheadPoints(x1, y1, x2, y2, 7)
+							: null
+						const midX = Number(((x1 + x2) / 2 - uy * 8).toFixed(2))
+						const midY = Number(((y1 + y2) / 2 + ux * 8).toFixed(2))
+						return (
+							<g
+								key={`${edge.from}->${edge.to}-${idx}`}
+								data-cs-edge={`${edge.from}->${edge.to}`}
+							>
+								<line
+									x1={x1}
+									y1={y1}
+									x2={x2}
+									y2={y2}
+									stroke="currentColor"
+									strokeWidth={1.5}
+								/>
+								{arrowPts !== null && (
+									<polygon
+										data-cs-arrow={`${edge.from}->${edge.to}`}
+										points={arrowPts}
+										fill="currentColor"
+									/>
+								)}
+								{edge.weight !== undefined && (
+									<text
+										data-cs-edge-weight={String(edge.weight)}
+										x={midX}
+										y={midY}
+										textAnchor="middle"
+										fontSize={10}
+										fill="currentColor"
+									>
+										{edge.weight}
+									</text>
+								)}
+							</g>
+						)
+					})}
 					{spec.nodes.map((node) => (
-						<g key={node.id}>
+						<g key={node.id} data-cs-node={node.id}>
 							<circle
 								cx={node.x}
 								cy={node.y}

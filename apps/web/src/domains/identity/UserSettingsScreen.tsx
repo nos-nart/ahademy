@@ -1,5 +1,8 @@
 import {
+	ALL_STEM_SUBJECTS,
 	ALL_STUDENT_GRADE_TRACKS,
+	type ConceptPack,
+	type ConceptSearchDifficultyFilter,
 	computeStudentGamificationState,
 	formatAcademicIdentityBadge,
 	GRADE_TRACK_EN_LABELS,
@@ -7,6 +10,7 @@ import {
 	isGuestAcademicProfile,
 	type StudentGradeTrack,
 	type Subject,
+	SUBJECT_EN_LABELS,
 	SUBJECT_VI_LABELS,
 	type UserAcademicProfile,
 	type XpActivityCounterState
@@ -22,8 +26,10 @@ import {
 	CardHeader,
 	CardTitle,
 	Input,
-	Select
+	Select,
+	Switch
 } from "@ahademy/ui"
+import { useForm } from "@tanstack/react-form"
 import { useState } from "react"
 import { type AhademyLocale, useI18n } from "../../i18n"
 import { DressedAvatar } from "../progress/AvatarDressingAndBadges"
@@ -31,18 +37,16 @@ import { EMPTY_PROGRESS_VIEW_DATA } from "../progress/atoms"
 
 export type AhademyTheme = "light" | "dark" | "system"
 
-const PROFILE_FOCUS_SUBJECTS: ReadonlyArray<Subject> = [
-	"math",
-	"physics",
-	"chemistry"
-]
+const PROFILE_FOCUS_SUBJECTS: ReadonlyArray<Subject> = ALL_STEM_SUBJECTS
 
 export function UserSettingsScreen({
 	locale,
 	theme,
 	profile,
 	xpCounters,
+	availableCatalogPacks = [],
 	onSaveAcademicProfile,
+	onSaveLearningPreferences,
 	onSubmitTeacherVerification,
 	onSelectLocale,
 	onSelectTheme,
@@ -55,12 +59,25 @@ export function UserSettingsScreen({
 	readonly theme: AhademyTheme
 	readonly profile: UserAcademicProfile
 	readonly xpCounters?: XpActivityCounterState | undefined
+	readonly availableCatalogPacks?: ReadonlyArray<ConceptPack> | undefined
 	readonly onSaveAcademicProfile: (patch: {
 		readonly displayName: string
 		readonly gradeOrTrack: StudentGradeTrack
 		readonly schoolName: string
 		readonly focusSubjects: ReadonlyArray<Subject>
+		readonly focusedTopicSlugs?: ReadonlyArray<string> | undefined
+		readonly preferredDifficulty?: ConceptSearchDifficultyFilter | undefined
+		readonly preferProfileFilterOnHome?: boolean | undefined
 	}) => void
+	readonly onSaveLearningPreferences?:
+		| ((patch: {
+				readonly gradeOrTrack: StudentGradeTrack
+				readonly focusSubjects: ReadonlyArray<Subject>
+				readonly focusedTopicSlugs: ReadonlyArray<string>
+				readonly preferredDifficulty: ConceptSearchDifficultyFilter
+				readonly preferProfileFilterOnHome: boolean
+		  }) => void)
+		| undefined
 	readonly onSubmitTeacherVerification: (input: {
 		readonly displayName: string
 		readonly email: string
@@ -118,6 +135,62 @@ export function UserSettingsScreen({
 			return [...prev, subj]
 		})
 	}
+
+	const catalogTopics = Array.from(
+		new Map(
+			availableCatalogPacks.map((pack) => [
+				pack.topicSlug,
+				{
+					topicSlug: pack.topicSlug,
+					title: pack.title,
+					subject: pack.subject
+				}
+			])
+		).values()
+	)
+
+	const preferencesForm = useForm({
+		defaultValues: {
+			gradeOrTrack: profile.gradeOrTrack,
+			focusSubjects: (profile.focusSubjects.length > 0
+				? [...profile.focusSubjects]
+				: ["math"]) as Array<Subject>,
+			focusedTopicSlugs: [...(profile.focusedTopicSlugs ?? [])] as Array<string>,
+			preferredDifficulty: (profile.preferredDifficulty ??
+				"all") as ConceptSearchDifficultyFilter,
+			preferProfileFilterOnHome: profile.preferProfileFilterOnHome ?? true
+		},
+		onSubmit: ({ value }) => {
+			const cleanSubjects: ReadonlyArray<Subject> =
+				value.focusSubjects.length > 0 ? value.focusSubjects : ["math"]
+			setDraftGrade(value.gradeOrTrack)
+			setDraftSubjects(cleanSubjects)
+			if (onSaveLearningPreferences !== undefined) {
+				onSaveLearningPreferences({
+					gradeOrTrack: value.gradeOrTrack,
+					focusSubjects: cleanSubjects,
+					focusedTopicSlugs: value.focusedTopicSlugs,
+					preferredDifficulty: value.preferredDifficulty,
+					preferProfileFilterOnHome: value.preferProfileFilterOnHome
+				})
+			} else {
+				onSaveAcademicProfile({
+					displayName: draftName.trim() || profile.displayName,
+					gradeOrTrack: value.gradeOrTrack,
+					schoolName: draftSchool.trim() || profile.schoolName,
+					focusSubjects: cleanSubjects,
+					focusedTopicSlugs: value.focusedTopicSlugs,
+					preferredDifficulty: value.preferredDifficulty,
+					preferProfileFilterOnHome: value.preferProfileFilterOnHome
+				})
+			}
+			setProfileStatusMessage(
+				locale === "en"
+					? `Saved learning preferences (${GRADE_TRACK_EN_LABELS[value.gradeOrTrack]} • ${cleanSubjects.map((s) => SUBJECT_EN_LABELS[s]).join(", ")}).`
+					: `Đã lưu ưu tiên học tập cho trang chủ (${GRADE_TRACK_VI_LABELS[value.gradeOrTrack]} • ${cleanSubjects.map((s) => SUBJECT_VI_LABELS[s]).join(", ")}).`
+			)
+		}
+	})
 
 	return (
 		<section
@@ -559,6 +632,273 @@ export function UserSettingsScreen({
 					</Card>
 				</>
 			)}
+
+			<Card
+				size="sm"
+				data-slot="learning-preferences-settings-card"
+				className="border-2 border-border"
+			>
+				<CardHeader>
+					<CardTitle>
+						{locale === "en"
+							? "Home Feed & Learning Preferences (TanStack Form)"
+							: "Ưu tiên Lộ trình & Trang chủ Bài học"}
+					</CardTitle>
+					<CardDescription>
+						{locale === "en"
+							? "Choose your target grade, focused STEM subjects, and focused topics so the Home screen automatically fetches matching lessons."
+							: "Chọn khối lớp, môn học STEM trọng tâm và các chủ đề ưu tiên để trang chủ tự động tải và sắp xếp bài học phù hợp."}
+					</CardDescription>
+				</CardHeader>
+				<CardContent>
+					<form
+						data-slot="learning-preferences-tanstack-form"
+						noValidate
+						onSubmit={(e) => {
+							e.preventDefault()
+							e.stopPropagation()
+							void preferencesForm.handleSubmit()
+						}}
+						className="space-y-4"
+					>
+						<div className="grid gap-3 sm:grid-cols-2">
+							<preferencesForm.Field name="gradeOrTrack">
+								{(field) => (
+									<div className="space-y-1">
+										<label
+											htmlFor="settings-pref-grade-select"
+											className="text-xs font-semibold text-foreground"
+										>
+											{t.learnHero.gradeLabel}
+										</label>
+										<Select.Root
+											value={field.state.value}
+											onValueChange={(nextGrade) => {
+												if (nextGrade !== null) {
+													field.handleChange(nextGrade)
+												}
+											}}
+										>
+											<Select.Trigger
+												id="settings-pref-grade-select"
+												data-slot="preferences-grade-select"
+												aria-label={t.learnHero.gradeLabel}
+												className="w-full"
+											>
+												<Select.Value>
+													{locale === "en"
+														? GRADE_TRACK_EN_LABELS[field.state.value]
+														: GRADE_TRACK_VI_LABELS[field.state.value]}
+												</Select.Value>
+												<Select.Icon />
+											</Select.Trigger>
+											<Select.Portal>
+												<Select.Positioner>
+													<Select.Popup>
+														<Select.List>
+															{ALL_STUDENT_GRADE_TRACKS.map((grade) => (
+																<Select.Item key={grade} value={grade}>
+																	<Select.ItemText>
+																		{locale === "en"
+																			? GRADE_TRACK_EN_LABELS[grade]
+																			: GRADE_TRACK_VI_LABELS[grade]}
+																	</Select.ItemText>
+																	<Select.ItemIndicator>✓</Select.ItemIndicator>
+																</Select.Item>
+															))}
+														</Select.List>
+													</Select.Popup>
+												</Select.Positioner>
+											</Select.Portal>
+										</Select.Root>
+									</div>
+								)}
+							</preferencesForm.Field>
+
+							<preferencesForm.Field name="preferredDifficulty">
+								{(field) => (
+									<div className="space-y-1">
+										<label
+											htmlFor="settings-pref-difficulty-select"
+											className="text-xs font-semibold text-foreground"
+										>
+											{t.learnHero.difficultyLabel}
+										</label>
+										<Select.Root
+											value={field.state.value}
+											onValueChange={(nextDiff) => {
+												if (nextDiff !== null) {
+													field.handleChange(
+														nextDiff as ConceptSearchDifficultyFilter
+													)
+												}
+											}}
+										>
+											<Select.Trigger
+												id="settings-pref-difficulty-select"
+												data-slot="preferences-difficulty-select"
+												aria-label={t.learnHero.difficultyLabel}
+												className="w-full"
+											>
+												<Select.Value>
+													{field.state.value === "all"
+														? t.learnHero.difficultyAll
+														: field.state.value === "basic"
+															? t.learnHero.difficultyBasic
+															: field.state.value === "intermediate"
+																? t.learnHero.difficultyIntermediate
+																: t.learnHero.difficultyAdvanced}
+												</Select.Value>
+												<Select.Icon />
+											</Select.Trigger>
+											<Select.Portal>
+												<Select.Positioner>
+													<Select.Popup>
+														<Select.List>
+															<Select.Item value="all">
+																<Select.ItemText>
+																	{t.learnHero.difficultyAll}
+																</Select.ItemText>
+																<Select.ItemIndicator>✓</Select.ItemIndicator>
+															</Select.Item>
+															<Select.Item value="basic">
+																<Select.ItemText>
+																	{t.learnHero.difficultyBasic}
+																</Select.ItemText>
+																<Select.ItemIndicator>✓</Select.ItemIndicator>
+															</Select.Item>
+															<Select.Item value="intermediate">
+																<Select.ItemText>
+																	{t.learnHero.difficultyIntermediate}
+																</Select.ItemText>
+																<Select.ItemIndicator>✓</Select.ItemIndicator>
+															</Select.Item>
+															<Select.Item value="advanced">
+																<Select.ItemText>
+																	{t.learnHero.difficultyAdvanced}
+																</Select.ItemText>
+																<Select.ItemIndicator>✓</Select.ItemIndicator>
+															</Select.Item>
+														</Select.List>
+													</Select.Popup>
+												</Select.Positioner>
+											</Select.Portal>
+										</Select.Root>
+									</div>
+								)}
+							</preferencesForm.Field>
+						</div>
+
+						<preferencesForm.Field name="focusSubjects">
+							{(field) => (
+								<div className="space-y-1.5">
+									<span className="text-xs font-semibold text-foreground">
+										{t.learnHero.subjectsLabel}
+									</span>
+									<div className="flex flex-wrap gap-1.5">
+										{PROFILE_FOCUS_SUBJECTS.map((subj) => {
+											const isSelected = field.state.value.includes(subj)
+											return (
+												<Button
+													key={subj}
+													type="button"
+													size="xs"
+													data-slot="preferences-subject-toggle"
+													variant={isSelected ? "default" : "secondary"}
+													onClick={() => {
+														const next = isSelected
+															? field.state.value.length > 1
+																? field.state.value.filter(
+																		(item) => item !== subj
+																	)
+																: field.state.value
+															: [...field.state.value, subj]
+														field.handleChange(next)
+													}}
+												>
+													{locale === "en"
+														? SUBJECT_EN_LABELS[subj]
+														: SUBJECT_VI_LABELS[subj]}
+												</Button>
+											)
+										})}
+									</div>
+								</div>
+							)}
+						</preferencesForm.Field>
+
+						{catalogTopics.length > 0 ? (
+							<preferencesForm.Field name="focusedTopicSlugs">
+								{(field) => (
+									<div className="space-y-1.5">
+										<span className="text-xs font-semibold text-foreground">
+											{t.learnHero.topicsLabel}
+										</span>
+										<div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto rounded border border-border/80 bg-muted/20 p-2">
+											{catalogTopics.map((topic) => {
+												const isSelected = field.state.value.includes(
+													topic.topicSlug
+												)
+												return (
+													<Button
+														key={topic.topicSlug}
+														type="button"
+														size="xs"
+														data-slot="preferences-topic-toggle"
+														variant={isSelected ? "default" : "secondary"}
+														onClick={() => {
+															const next = isSelected
+																? field.state.value.filter(
+																		(item) => item !== topic.topicSlug
+																	)
+																: [...field.state.value, topic.topicSlug]
+															field.handleChange(next)
+														}}
+													>
+														{topic.title}
+													</Button>
+												)
+											})}
+										</div>
+									</div>
+								)}
+							</preferencesForm.Field>
+						) : null}
+
+						<div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+							<preferencesForm.Field name="preferProfileFilterOnHome">
+								{(field) => (
+									<label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-foreground">
+										<Switch
+											data-slot="preferences-home-default-switch"
+											checked={field.state.value}
+											onCheckedChange={(checked) =>
+												field.handleChange(Boolean(checked))
+											}
+										/>
+										<span>
+											{locale === "en"
+												? "Automatically apply my grade & topic preferences on the Home screen"
+												: "Tự động lọc trang chủ theo khối lớp & chủ đề ưu tiên của tôi"}
+										</span>
+									</label>
+								)}
+							</preferencesForm.Field>
+
+							<Button
+								type="submit"
+								size="sm"
+								variant="default"
+								data-slot="save-learning-preferences-button"
+							>
+								{locale === "en"
+									? "Save Learning Preferences"
+									: "Lưu Ưu tiên Học tập"}
+							</Button>
+						</div>
+					</form>
+				</CardContent>
+			</Card>
 
 			<Card size="sm" className="border-2 border-border">
 				<CardHeader>

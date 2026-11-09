@@ -118,4 +118,53 @@ describe("Multi-subject taxonomy and STEM block schemas", () => {
 			expect(error._tag).toBe("InvalidStemBlockError")
 		})
 	)
+
+	it.effect("normalizes LLM shorthand STEM fenced blocks without explicit _tag or preset vertices while rejecting mismatched _tag", () =>
+		Effect.gen(function*() {
+			const shorthandMath2D = yield* decodeStemBlockFence(
+				"math-2d",
+				JSON.stringify({
+					functions: [{ expression: "x^2 - 4" }]
+				})
+			)
+			expect(shorthandMath2D._tag).toBe("math-2d")
+			if (shorthandMath2D._tag === "math-2d") {
+				expect(shorthandMath2D.xDomain).toEqual([-5, 5])
+				expect(shorthandMath2D.functions[0]?.id).toBe("f1")
+				expect(shorthandMath2D.vectors).toEqual([])
+			}
+
+			const shorthandMath3D = yield* decodeStemBlockFence(
+				"math-3d",
+				JSON.stringify({ preset: "pyramid_sabcd" })
+			)
+			expect(shorthandMath3D._tag).toBe("math-3d")
+			if (shorthandMath3D._tag === "math-3d") {
+				expect(shorthandMath3D.vertices).toHaveLength(5)
+				expect(shorthandMath3D.edges).toHaveLength(8)
+			}
+
+			const shorthandCsGraph = yield* decodeStemBlockFence(
+				"cs-graph",
+				JSON.stringify({
+					directed: true,
+					nodes: [{ id: "A" }, { id: "B" }],
+					edges: [{ from: "A", to: "B", weight: 5 }]
+				})
+			)
+			expect(shorthandCsGraph._tag).toBe("cs-graph")
+			if (shorthandCsGraph._tag === "cs-graph") {
+				expect(shorthandCsGraph.nodes[0]?.label).toBe("A")
+				expect(typeof shorthandCsGraph.nodes[0]?.x).toBe("number")
+			}
+
+			const mismatched = yield* Effect.flip(
+				decodeStemBlockFence(
+					"math-2d",
+					JSON.stringify({ _tag: "chem-2d", smiles: "CCO" })
+				)
+			)
+			expect(mismatched._tag).toBe("InvalidStemBlockError")
+		})
+	)
 })

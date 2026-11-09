@@ -295,15 +295,151 @@ export const makeDefaultStemBlock = (
 	}
 }
 
-const StemBlockJsonString = Schema.fromJsonString(StemBlockSpec)
+const UnknownJsonFromString = Schema.fromJsonString(Schema.Unknown)
+
+const isPlainRecord = (
+	value: unknown
+): value is Readonly<Record<string, unknown>> =>
+	typeof value === "object" && value !== null && !Array.isArray(value)
+
+const isPresetWithDefaults = (
+	preset: unknown
+): preset is Exclude<Math3DPresetKind, "custom"> =>
+	preset === "pyramid_sabcd" ||
+	preset === "tetrahedron_sabc" ||
+	preset === "prism_abca1b1c1" ||
+	preset === "axes_oxyz"
+
+const normalizeStemBlockPayload = (
+	language: string,
+	rawParsed: unknown
+): unknown => {
+	if (!isPlainRecord(rawParsed)) {
+		return rawParsed
+	}
+	const record: Record<string, unknown> = { ...rawParsed }
+	if (record._tag === undefined) {
+		record._tag = language
+	}
+
+	if (language === "math-2d" && record._tag === "math-2d") {
+		if (record.xDomain === undefined) {
+			record.xDomain = [-5, 5]
+		}
+		if (record.yDomain === undefined) {
+			record.yDomain = [-5, 5]
+		}
+		if (record.functions === undefined) {
+			record.functions = []
+		} else if (Array.isArray(record.functions)) {
+			record.functions = record.functions.map((item, idx) =>
+				isPlainRecord(item) && item.id === undefined
+					? { ...item, id: `f${idx + 1}` }
+					: item
+			)
+		}
+		if (record.vectors === undefined) {
+			record.vectors = []
+		} else if (Array.isArray(record.vectors)) {
+			record.vectors = record.vectors.map((item, idx) =>
+				isPlainRecord(item) && item.id === undefined
+					? { ...item, id: `v${idx + 1}` }
+					: item
+			)
+		}
+	} else if (language === "math-3d" && record._tag === "math-3d") {
+		if (record.preset === undefined) {
+			record.preset = Array.isArray(record.vertices)
+				? "custom"
+				: "pyramid_sabcd"
+		}
+		if (isPresetWithDefaults(record.preset)) {
+			const defaults = makeMath3DPreset(record.preset)
+			if (!Array.isArray(record.vertices) || record.vertices.length === 0) {
+				record.vertices = defaults.vertices
+			}
+			if (!Array.isArray(record.edges) || record.edges.length === 0) {
+				record.edges = defaults.edges
+			}
+			if (typeof record.cameraAzimuthDeg !== "number") {
+				record.cameraAzimuthDeg = defaults.cameraAzimuthDeg
+			}
+			if (typeof record.cameraElevationDeg !== "number") {
+				record.cameraElevationDeg = defaults.cameraElevationDeg
+			}
+		} else if (record.preset === "custom") {
+			if (typeof record.cameraAzimuthDeg !== "number") {
+				record.cameraAzimuthDeg = 35
+			}
+			if (typeof record.cameraElevationDeg !== "number") {
+				record.cameraElevationDeg = 25
+			}
+		}
+	} else if (language === "bio-diagram" && record._tag === "bio-diagram") {
+		if (record.diagramKind === undefined) {
+			record.diagramKind = "pedigree"
+		}
+		if (record.nodes === undefined) {
+			record.nodes = []
+		}
+	} else if (language === "cs-graph" && record._tag === "cs-graph") {
+		if (record.directed === undefined) {
+			record.directed = false
+		}
+		if (record.edges === undefined) {
+			record.edges = []
+		}
+		if (Array.isArray(record.nodes)) {
+			const total = Math.max(1, record.nodes.length)
+			record.nodes = record.nodes.map((node, idx) => {
+				if (!isPlainRecord(node)) {
+					return node
+				}
+				const angle = (2 * Math.PI * idx) / total - Math.PI / 2
+				const defaultX = Math.round(160 + 75 * Math.cos(angle))
+				const defaultY = Math.round(80 + 50 * Math.sin(angle))
+				const nodeId =
+					typeof node.id === "string" && node.id.length > 0
+						? node.id
+						: `N${idx + 1}`
+				return {
+					...node,
+					id: nodeId,
+					label:
+						typeof node.label === "string" && node.label.length > 0
+							? node.label
+							: nodeId,
+					x: typeof node.x === "number" ? node.x : defaultX,
+					y: typeof node.y === "number" ? node.y : defaultY
+				}
+			})
+		}
+	}
+
+	return record
+}
 
 export const decodeStemBlockFence = (
 	language: string,
 	rawJson: string
 ): Effect.Effect<StemBlockSpec, InvalidStemBlockError> =>
 	Effect.gen(function*() {
-		const decoded = yield* Schema.decodeUnknownEffect(StemBlockJsonString)(
-			rawJson
+		const rawParsed = yield* Schema.decodeUnknownEffect(UnknownJsonFromString)(
+			rawJson.trim()
+		).pipe(
+			Effect.mapError(
+				(error) =>
+					new InvalidStemBlockError({
+						language,
+						reason: `Invalid JSON in ${language} fence, ${String(error)}`
+					})
+			)
+		)
+
+		const normalized = normalizeStemBlockPayload(language, rawParsed)
+
+		const decoded = yield* Schema.decodeUnknownEffect(StemBlockSpec)(
+			normalized
 		).pipe(
 			Effect.mapError(
 				(error) =>

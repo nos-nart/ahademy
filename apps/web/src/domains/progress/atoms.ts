@@ -64,14 +64,38 @@ export function loadStudentProgressFromStorage(): StudentLearningLoopState {
 			return EMPTY_PROGRESS_VIEW_DATA
 		}
 		const stored = decoded.value
-		if (
-			stored.profile === undefined ||
-			(String(stored.profile.userId) === "guest" &&
-				isGuestAcademicProfile(stored.profile))
-		) {
+		if (stored.profile === undefined) {
 			return {
 				...stored,
 				profile: createDefaultUserAcademicProfile(UserId.makeUnsafe("guest"))
+			}
+		}
+		if (
+			String(stored.profile.userId) === "guest" &&
+			isGuestAcademicProfile(stored.profile)
+		) {
+			const cleanGuestBase = createDefaultUserAcademicProfile(
+				UserId.makeUnsafe("guest")
+			)
+			return {
+				...stored,
+				profile: {
+					...cleanGuestBase,
+					gradeOrTrack: stored.profile.gradeOrTrack,
+					focusSubjects: [...stored.profile.focusSubjects],
+					...(stored.profile.focusedTopicSlugs !== undefined
+						? { focusedTopicSlugs: [...stored.profile.focusedTopicSlugs] }
+						: {}),
+					...(stored.profile.preferredDifficulty !== undefined
+						? { preferredDifficulty: stored.profile.preferredDifficulty }
+						: {}),
+					...(stored.profile.preferProfileFilterOnHome !== undefined
+						? {
+								preferProfileFilterOnHome:
+									stored.profile.preferProfileFilterOnHome
+							}
+						: {})
+				}
 			}
 		}
 		return stored

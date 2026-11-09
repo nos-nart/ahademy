@@ -483,4 +483,120 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		)
 		expect(inFlightCardHtml).toContain("Đang gửi...")
 	})
+
+	it("renders local Ollama & LM Studio keyless server controls and renders all 5 STEM fenced code blocks inside tutor chat turns", () => {
+		const followUpsWithStemBlocks: ReadonlyArray<TutorFollowUpTurn> = [
+			{
+				id: "turn-stem-u-1",
+				role: "user",
+				content: "Vẽ giúp em đồ thị quỹ đạo, cấu trúc phân tử và đồ thị thuật toán!"
+			},
+			{
+				id: "turn-stem-a-1",
+				role: "assistant",
+				content: [
+					"Dưới đây là minh họa trực quan cho cả 5 khối STEM:",
+					"```math-2d",
+					'{"functions":[{"id":"traj","expression":"-0.05*x^2 + 4"}],"vectors":[{"id":"v0","tail":[0,4],"tip":[3,4],"labelLatex":"v_0"}]}',
+					"```",
+					"```math-3d",
+					'{"preset":"pyramid_sabcd"}',
+					"```",
+					"```chem-2d",
+					'{"smiles":"CCO","caption":"Etanol"}',
+					"```",
+					"```bio-diagram",
+					'{"diagramKind":"pedigree","nodes":[{"id":"I-1","generation":1,"sex":"male","phenotype":"affected","label":"I.1"}]}',
+					"```",
+					"```cs-graph",
+					'{"directed":true,"nodes":[{"id":"A","label":"A","x":50,"y":70},{"id":"B","label":"B","x":200,"y":70}],"edges":[{"from":"A","to":"B","weight":7}]}',
+					"```"
+				].join("\n")
+			}
+		]
+
+		const breakdown = {
+			title: "Minh họa trực quan 5 khối STEM",
+			realWorldHook: {
+				phenomenonQuestion: "Làm sao quan sát quỹ đạo và phân tử?",
+				explanationMarkdown: "Biểu diễn bằng đồ thị và cấu trúc trực quan."
+			},
+			analogyBlock: {
+				title: "Bản đồ trực quan",
+				bodyMarkdown: "Mỗi khối vẽ tương ứng một góc nhìn STEM."
+			},
+			backwardTree: {
+				goalNodeId: BackwardNodeId.makeUnsafe("n-goal-stem"),
+				nodes: [
+					{
+						_tag: "GoalNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("n-goal-stem"),
+						targetSymbol: "y(x)",
+						promptQuestion: "Biểu diễn hàm số bằng đồ thị nào?",
+						correctRuleNodeId: BackwardNodeId.makeUnsafe("n-rule-stem"),
+						distractorRuleNodeIds: []
+					},
+					{
+						_tag: "FormulaOrRuleNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("n-rule-stem"),
+						formulaLatex: "y = -0.05x^2 + 4",
+						explanation: "Phương trình quỹ đạo parabol",
+						requiredNodeIds: [BackwardNodeId.makeUnsafe("n-given-stem")]
+					},
+					{
+						_tag: "GivenFactNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("n-given-stem"),
+						factLabel: "Độ cao ban đầu",
+						valueOrExpression: "y_0 = 4 m"
+					}
+				]
+			},
+			forwardExecution: {
+				steps: [
+					{
+						stepNumber: 1,
+						description: "Vẽ parabol",
+						latexExpression: "y(0) = 4"
+					}
+				],
+				finalAnswerText: "4 m"
+			},
+			socraticHints: [],
+			suggestedFollowUpQuestions: []
+		}
+
+		const html = renderToStaticMarkup(
+			<ByokHomeworkSolverDrawer
+				mode="page"
+				initialProvider="ollama"
+				initialQuestion="Minh họa trực quan 5 khối STEM"
+				initialBreakdown={breakdown}
+				initialFollowUpMessages={followUpsWithStemBlocks}
+			/>
+		)
+
+		const lmStudioHtml = renderToStaticMarkup(
+			<ByokHomeworkSolverDrawer
+				mode="page"
+				initialProvider="lmstudio"
+				initialQuestion="Minh họa LM Studio"
+			/>
+		)
+		expect(lmStudioHtml).toContain("LM Studio (Local")
+		expect(lmStudioHtml).toContain("http://localhost:1234/v1")
+
+		expect(html).toContain("Ollama (Local")
+		expect(html).toContain('data-slot="byok-local-server-panel"')
+		expect(html).toContain('data-slot="byok-local-keyless-badge"')
+		expect(html).toContain('data-slot="byok-local-base-url-input"')
+		expect(html).toContain("http://localhost:11434/v1")
+		expect(html).toContain('data-stem-block="math-2d"')
+		expect(html).toContain('data-math2d-curve="traj"')
+		expect(html).toContain('data-stem-block="math-3d"')
+		expect(html).toContain('data-stem-block="chem-2d"')
+		expect(html).toContain('data-slot="chem-2d-svg"')
+		expect(html).toContain('data-stem-block="bio-diagram"')
+		expect(html).toContain('data-stem-block="cs-graph"')
+		expect(html).toContain('data-cs-edge="A-&gt;B"')
+	})
 })

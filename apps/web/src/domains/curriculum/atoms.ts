@@ -1,5 +1,9 @@
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
-import { ConceptPack } from "@ahademy/domain"
+import {
+	ConceptPack,
+	type EducationStage,
+	type Subject
+} from "@ahademy/domain"
 import { useAtomValue } from "@effect/atom-react"
 import { Schema } from "effect"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
@@ -119,21 +123,43 @@ export function useConceptCatalogResult(): AsyncResult.AsyncResult<
 	return useAtomValue(conceptCatalogAtom)
 }
 
+export interface ConceptCatalogRpcFilterPayload {
+	readonly stage?: EducationStage | undefined
+	readonly gradeOrTrack?: string | undefined
+	readonly subject?: Subject | undefined
+}
+
 export async function hydrateConceptCatalogFromRpc(
 	registry: AtomRegistry.AtomRegistry,
-	options?: AhademyRpcCallOptions | undefined
+	options?: AhademyRpcCallOptions | undefined,
+	filterPayload?: ConceptCatalogRpcFilterPayload | undefined
 ): Promise<ReadonlyArray<ConceptPack>> {
+	const rpcPayload: Record<string, unknown> = {
+		...(filterPayload?.stage !== undefined
+			? { stage: filterPayload.stage }
+			: {}),
+		...(filterPayload?.gradeOrTrack !== undefined
+			? { gradeOrTrack: filterPayload.gradeOrTrack }
+			: {}),
+		...(filterPayload?.subject !== undefined
+			? { subject: filterPayload.subject }
+			: {})
+	}
 	const remoteRaw = await callAhademyRpc<ReadonlyArray<unknown>>(
 		"ListConceptPacks",
-		{},
+		rpcPayload,
 		options
 	)
 	if (remoteRaw !== null) {
 		const decoded = decodeConceptPackArray(remoteRaw)
 		if (decoded._tag === "Some" && decoded.value.length > 0) {
+			const mergedWithSeeds = mergeConceptCatalogWithSeeds(
+				decoded.value,
+				HIGH_SCHOOL_SEED_PACKS
+			)
 			const merged = mergeConceptCatalogWithSeeds(
 				loadStoredCustomConceptPacks(),
-				decoded.value
+				mergedWithSeeds
 			)
 			registry.set(conceptCatalogAtom, AsyncResult.success(merged))
 			return merged

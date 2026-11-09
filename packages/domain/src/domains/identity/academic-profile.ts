@@ -1,6 +1,9 @@
 import { Schema } from "effect"
 import {
+	type ConceptSearchCriteria,
+	DEFAULT_CONCEPT_SEARCH_CRITERIA,
 	type EducationStage,
+	PracticeDifficulty,
 	Subject,
 	SUBJECT_VI_LABELS
 } from "../../curriculum"
@@ -12,6 +15,12 @@ export type AccountRole = typeof AccountRole.Type
 
 export const ProfileAuthStatus = Schema.Literals(["guest", "authenticated"])
 export type ProfileAuthStatus = typeof ProfileAuthStatus.Type
+
+export const PreferredDifficultyFilter = Schema.Literals([
+	"all",
+	...PracticeDifficulty.literals
+])
+export type PreferredDifficultyFilter = typeof PreferredDifficultyFilter.Type
 
 export const ALL_STUDENT_GRADE_TRACKS = [
 	"grade_4",
@@ -141,7 +150,10 @@ export const UserAcademicProfile = Schema.Struct({
 	rejectionReason: Schema.optional(Schema.String),
 	avatarFrameId: Schema.optional(AvatarFrameId),
 	avatarAccessoryId: Schema.optional(AvatarAccessoryId),
-	pinnedBadgeId: Schema.optional(Schema.String)
+	pinnedBadgeId: Schema.optional(Schema.String),
+	focusedTopicSlugs: Schema.optional(Schema.Array(Schema.String)),
+	preferredDifficulty: Schema.optional(PreferredDifficultyFilter),
+	preferProfileFilterOnHome: Schema.optional(Schema.Boolean)
 })
 export type UserAcademicProfile = typeof UserAcademicProfile.Type
 
@@ -284,4 +296,49 @@ export function formatAcademicIdentityBadge(
 			? GRADE_TRACK_EN_LABELS[profile.gradeOrTrack]
 			: GRADE_TRACK_VI_LABELS[profile.gradeOrTrack]
 	return `${gradeLabel}${schoolSuffix} • Lv.${level}`
+}
+
+export function hasSavedLearningPreferences(
+	profile: UserAcademicProfile | undefined
+): boolean {
+	if (profile === undefined) {
+		return false
+	}
+	if (profile.preferProfileFilterOnHome === true) {
+		return true
+	}
+	if (profile.preferProfileFilterOnHome === false) {
+		return false
+	}
+	if (
+		profile.focusedTopicSlugs !== undefined &&
+		profile.focusedTopicSlugs.length > 0
+	) {
+		return true
+	}
+	if (
+		profile.preferredDifficulty !== undefined &&
+		profile.preferredDifficulty !== "all"
+	) {
+		return true
+	}
+	return !isGuestAcademicProfile(profile) && profile.onboardingCompleted === true
+}
+
+export function deriveConceptSearchCriteriaFromProfile(
+	profile: UserAcademicProfile | undefined
+): ConceptSearchCriteria {
+	if (profile === undefined) {
+		return DEFAULT_CONCEPT_SEARCH_CRITERIA
+	}
+	const derivedStage = resolveEducationStageForGradeTrack(profile.gradeOrTrack)
+	return {
+		query: "",
+		stage: derivedStage,
+		gradeOrTrack: profile.gradeOrTrack,
+		subjects: [...profile.focusSubjects],
+		focusedTopicSlugs: [...(profile.focusedTopicSlugs ?? [])],
+		difficulty: profile.preferredDifficulty ?? "all",
+		hasInteractiveLabOnly: false
+	}
 }

@@ -63,6 +63,40 @@ export interface I18nMessages {
 		readonly darkLabel: string
 		readonly systemLabel: string
 	}
+	readonly learnHero: {
+		readonly ariaLabel: string
+		readonly badge: string
+		readonly title: string
+		readonly subtitle: string
+		readonly searchPlaceholder: string
+		readonly searchClear: string
+		readonly advancedButton: string
+		readonly scopeAll: string
+		readonly scopePreferences: string
+		readonly configurePreferences: string
+		readonly fallbackStageNotice: string
+		readonly fallbackCatalogNotice: string
+		readonly emptySearchTitle: string
+		readonly emptySearchDescription: string
+		readonly resetFiltersButton: string
+		readonly dialogTitle: string
+		readonly dialogDescription: string
+		readonly queryLabel: string
+		readonly stageLabel: string
+		readonly gradeLabel: string
+		readonly allGradesOption: string
+		readonly subjectsLabel: string
+		readonly topicsLabel: string
+		readonly difficultyLabel: string
+		readonly difficultyAll: string
+		readonly difficultyBasic: string
+		readonly difficultyIntermediate: string
+		readonly difficultyAdvanced: string
+		readonly labOnlyLabel: string
+		readonly savePrefsLabel: string
+		readonly applyButton: string
+		readonly useProfileButton: string
+	}
 	readonly conceptReader: {
 		readonly realWorldAria: string
 		readonly step1Title: string
@@ -224,6 +258,11 @@ export interface I18nMessages {
 		readonly apiKeyLabelOpenai: string
 		readonly apiKeyLabelAnthropic: string
 		readonly apiKeyLabelOpenrouter: string
+		readonly apiKeyLabelOllama: string
+		readonly apiKeyLabelLmstudio: string
+		readonly localBaseUrlLabel: string
+		readonly localBaseUrlHint: string
+		readonly localKeylessBadge: string
 		readonly defaultQuestionLabelFormat: (index: string | number) => string
 		readonly examSectionLabel: string
 		readonly customSectionLabel: string
@@ -338,6 +377,40 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			lightLabel: m.nav_light_label({}, opt),
 			darkLabel: m.nav_dark_label({}, opt),
 			systemLabel: m.nav_system_label({}, opt)
+		},
+		learnHero: {
+			ariaLabel: m.learn_hero_aria({}, opt),
+			badge: m.learn_hero_badge({}, opt),
+			title: m.learn_hero_title({}, opt),
+			subtitle: m.learn_hero_subtitle({}, opt),
+			searchPlaceholder: m.learn_hero_search_placeholder({}, opt),
+			searchClear: m.learn_hero_search_clear({}, opt),
+			advancedButton: m.learn_hero_advanced_button({}, opt),
+			scopeAll: m.learn_hero_scope_all({}, opt),
+			scopePreferences: m.learn_hero_scope_preferences({}, opt),
+			configurePreferences: m.learn_hero_configure_preferences({}, opt),
+			fallbackStageNotice: m.learn_hero_fallback_stage_notice({}, opt),
+			fallbackCatalogNotice: m.learn_hero_fallback_catalog_notice({}, opt),
+			emptySearchTitle: m.learn_hero_empty_search_title({}, opt),
+			emptySearchDescription: m.learn_hero_empty_search_description({}, opt),
+			resetFiltersButton: m.learn_hero_reset_filters_button({}, opt),
+			dialogTitle: m.learn_advanced_dialog_title({}, opt),
+			dialogDescription: m.learn_advanced_dialog_description({}, opt),
+			queryLabel: m.learn_advanced_query_label({}, opt),
+			stageLabel: m.learn_advanced_stage_label({}, opt),
+			gradeLabel: m.learn_advanced_grade_label({}, opt),
+			allGradesOption: m.learn_advanced_all_grades_option({}, opt),
+			subjectsLabel: m.learn_advanced_subjects_label({}, opt),
+			topicsLabel: m.learn_advanced_topics_label({}, opt),
+			difficultyLabel: m.learn_advanced_difficulty_label({}, opt),
+			difficultyAll: m.learn_advanced_difficulty_all({}, opt),
+			difficultyBasic: m.learn_advanced_difficulty_basic({}, opt),
+			difficultyIntermediate: m.learn_advanced_difficulty_intermediate({}, opt),
+			difficultyAdvanced: m.learn_advanced_difficulty_advanced({}, opt),
+			labOnlyLabel: m.learn_advanced_lab_only_label({}, opt),
+			savePrefsLabel: m.learn_advanced_save_prefs_label({}, opt),
+			applyButton: m.learn_advanced_apply_button({}, opt),
+			useProfileButton: m.learn_advanced_use_profile_button({}, opt)
 		},
 		conceptReader: {
 			realWorldAria: m.concept_reader_real_world_aria({}, opt),
@@ -502,6 +575,11 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			apiKeyLabelOpenai: m.byok_api_key_label_openai({}, opt),
 			apiKeyLabelAnthropic: m.byok_api_key_label_anthropic({}, opt),
 			apiKeyLabelOpenrouter: m.byok_api_key_label_openrouter({}, opt),
+			apiKeyLabelOllama: m.byok_api_key_label_ollama({}, opt),
+			apiKeyLabelLmstudio: m.byok_api_key_label_lmstudio({}, opt),
+			localBaseUrlLabel: m.byok_local_base_url_label({}, opt),
+			localBaseUrlHint: m.byok_local_base_url_hint({}, opt),
+			localKeylessBadge: m.byok_local_keyless_badge({}, opt),
 			defaultQuestionLabelFormat: (index) =>
 				m.byok_default_question_label({ index }, opt),
 			examSectionLabel: m.byok_exam_section_label({}, opt),

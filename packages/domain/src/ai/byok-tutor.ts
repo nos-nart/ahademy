@@ -63,7 +63,12 @@ export const STUDENT_TUTOR_BASE_SYSTEM_PROMPT = [
 	"Quy tắc biểu diễn:",
 	"- Viết bằng tiếng Việt rõ ràng, ngắn gọn.",
 	"- Mọi biểu thức toán, lý, hóa đặt trong KaTeX inline $...$ hoặc display $$...$$.",
-	"- Khi cần biểu đồ hoặc đồ thị, sử dụng khối fenced code ```math-2d, ```math-3d, ```chem-2d, ```bio-diagram, hoặc ```cs-graph với JSON hợp lệ."
+	"- Khi cần biểu đồ hoặc đồ thị, sử dụng khối fenced code ```math-2d, ```math-3d, ```chem-2d, ```bio-diagram, hoặc ```cs-graph với JSON hợp lệ theo mẫu:",
+	'  + ```math-2d: {"_tag":"math-2d","xDomain":[-5,5],"yDomain":[-5,5],"functions":[{"id":"f1","expression":"x^2 - 2*x","labelLatex":"y=x^2-2x"}],"vectors":[{"id":"v1","tail":[0,0],"tip":[2,3],"labelLatex":"\\\\vec{v}"}]}',
+	'  + ```math-3d: {"_tag":"math-3d","preset":"pyramid_sabcd"} (preset: "pyramid_sabcd", "tetrahedron_sabc", "prism_abca1b1c1", "axes_oxyz", hoặc "custom" kèm vertices/edges)',
+	'  + ```chem-2d: {"_tag":"chem-2d","smiles":"CC(=O)O","caption":"Axit axetic"}',
+	'  + ```bio-diagram: {"_tag":"bio-diagram","diagramKind":"pedigree","nodes":[{"id":"I-1","generation":1,"sex":"male","phenotype":"affected","label":"I.1"}]}',
+	'  + ```cs-graph: {"_tag":"cs-graph","directed":true,"nodes":[{"id":"A","label":"A","x":60,"y":80},{"id":"B","label":"B","x":220,"y":80}],"edges":[{"from":"A","to":"B","weight":5}]}'
 ].join("\n")
 
 export const TutorCoachingStyle = Schema.Literals([
@@ -103,9 +108,26 @@ export const ByokProviderKind = Schema.Literals([
 	"gemini",
 	"openai",
 	"anthropic",
-	"openrouter"
+	"openrouter",
+	"ollama",
+	"lmstudio"
 ])
 export type ByokProviderKind = typeof ByokProviderKind.Type
+
+export const BYOK_PROVIDER_IDS: ReadonlyArray<ByokProviderKind> = [
+	"gemini",
+	"openai",
+	"anthropic",
+	"openrouter",
+	"ollama",
+	"lmstudio"
+]
+
+export const isByokProviderKind = (
+	value: unknown
+): value is ByokProviderKind =>
+	typeof value === "string" &&
+	(BYOK_PROVIDER_IDS as ReadonlyArray<string>).includes(value)
 
 export interface ByokProviderCatalogEntry {
 	readonly id: ByokProviderKind
@@ -115,6 +137,8 @@ export interface ByokProviderCatalogEntry {
 	readonly keyPlaceholder: string
 	readonly defaultModel: string
 	readonly defaultBaseUrl: string
+	readonly requiresApiKey: boolean
+	readonly isLocal: boolean
 	readonly builtInModels: ReadonlyArray<{
 		readonly slug: string
 		readonly label: string
@@ -133,6 +157,8 @@ export const BYOK_PROVIDER_CATALOG: Readonly<
 		keyPlaceholder: "AIzaSy...",
 		defaultModel: "gemini-2.5-flash",
 		defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta/models",
+		requiresApiKey: true,
+		isLocal: false,
 		builtInModels: [
 			{
 				slug: "gemini-2.5-flash",
@@ -142,6 +168,16 @@ export const BYOK_PROVIDER_CATALOG: Readonly<
 			{
 				slug: "gemini-2.5-pro",
 				label: "Gemini 2.5 Pro (Suy luận STEM sâu)",
+				supportsVision: true
+			},
+			{
+				slug: "gemini-3.1-pro-preview",
+				label: "Gemini 3.1 Pro Preview (Lập luận học thuật thế hệ mới)",
+				supportsVision: true
+			},
+			{
+				slug: "gemini-3-flash-preview",
+				label: "Gemini 3 Flash Preview (Tốc độ cao thế hệ mới)",
 				supportsVision: true
 			}
 		]
@@ -154,10 +190,22 @@ export const BYOK_PROVIDER_CATALOG: Readonly<
 		keyPlaceholder: "sk-proj-...",
 		defaultModel: "gpt-5-mini",
 		defaultBaseUrl: "https://api.openai.com/v1",
+		requiresApiKey: true,
+		isLocal: false,
 		builtInModels: [
 			{
 				slug: "gpt-5-mini",
-				label: "GPT-5 Mini (Tối ưu tốc độ)",
+				label: "GPT-5 Mini (Tối ưu tốc độ & chi phí)",
+				supportsVision: true
+			},
+			{
+				slug: "gpt-5.4-mini",
+				label: "GPT-5.4 Mini (Nhanh & Đa phương thức mới nhất)",
+				supportsVision: true
+			},
+			{
+				slug: "gpt-5.4",
+				label: "GPT-5.4 (Lập luận STEM nâng cao mới nhất)",
 				supportsVision: true
 			},
 			{
@@ -166,8 +214,8 @@ export const BYOK_PROVIDER_CATALOG: Readonly<
 				supportsVision: true
 			},
 			{
-				slug: "gpt-4o",
-				label: "GPT-4o (Đa phương thức)",
+				slug: "o4-mini",
+				label: "OpenAI o4-mini (Chuyên sâu Toán & Thuật toán)",
 				supportsVision: true
 			}
 		]
@@ -180,10 +228,22 @@ export const BYOK_PROVIDER_CATALOG: Readonly<
 		keyPlaceholder: "sk-ant-...",
 		defaultModel: "claude-sonnet-4-5",
 		defaultBaseUrl: "https://api.anthropic.com/v1",
+		requiresApiKey: true,
+		isLocal: false,
 		builtInModels: [
 			{
 				slug: "claude-sonnet-4-5",
 				label: "Claude Sonnet 4.5 (Giải thích Socratic mạch lạc)",
+				supportsVision: true
+			},
+			{
+				slug: "claude-sonnet-4-6",
+				label: "Claude Sonnet 4.6 (Lập luận Socratic thế hệ mới)",
+				supportsVision: true
+			},
+			{
+				slug: "claude-opus-4-6",
+				label: "Claude Opus 4.6 (Phân tích chuyên sâu)",
 				supportsVision: true
 			},
 			{
@@ -201,10 +261,17 @@ export const BYOK_PROVIDER_CATALOG: Readonly<
 		keyPlaceholder: "sk-or-v1-...",
 		defaultModel: "google/gemini-2.5-flash",
 		defaultBaseUrl: "https://openrouter.ai/api/v1",
+		requiresApiKey: true,
+		isLocal: false,
 		builtInModels: [
 			{
 				slug: "google/gemini-2.5-flash",
 				label: "Google Gemini 2.5 Flash (qua OpenRouter)",
+				supportsVision: true
+			},
+			{
+				slug: "openai/gpt-5.4-mini",
+				label: "OpenAI GPT-5.4 Mini (qua OpenRouter)",
 				supportsVision: true
 			},
 			{
@@ -213,12 +280,114 @@ export const BYOK_PROVIDER_CATALOG: Readonly<
 				supportsVision: false
 			},
 			{
-				slug: "anthropic/claude-sonnet-4-5",
-				label: "Claude Sonnet 4.5 (qua OpenRouter)",
+				slug: "anthropic/claude-sonnet-4.6",
+				label: "Claude Sonnet 4.6 (qua OpenRouter)",
 				supportsVision: true
+			},
+			{
+				slug: "qwen/qwen3-235b-a22b",
+				label: "Qwen 3 235B A22B (STEM & Toán học)",
+				supportsVision: false
+			}
+		]
+	},
+	ollama: {
+		id: "ollama",
+		label: "Ollama (Local • Chạy miễn phí trên máy)",
+		apiKeyLabelVi: "Token máy chủ Ollama (không bắt buộc, có thể để trống)",
+		apiKeyLabelEn: "Ollama Server Token (optional, leave blank for local)",
+		keyPlaceholder: "Không cần API Key khi chạy Ollama trên máy",
+		defaultModel: "qwen2.5-math:7b",
+		defaultBaseUrl: "http://localhost:11434/v1",
+		requiresApiKey: false,
+		isLocal: true,
+		builtInModels: [
+			{
+				slug: "qwen2.5-math:7b",
+				label: "Qwen 2.5 Math 7B (Chuyên giải Toán & Lý cục bộ)",
+				supportsVision: false
+			},
+			{
+				slug: "deepseek-r1:8b",
+				label: "DeepSeek R1 8B (Suy luận từng bước cục bộ)",
+				supportsVision: false
+			},
+			{
+				slug: "gemma3:12b",
+				label: "Google Gemma 3 12B (Đa phương thức & Ảnh đề bài)",
+				supportsVision: true
+			},
+			{
+				slug: "qwen2.5-coder:7b",
+				label: "Qwen 2.5 Coder 7B (Tin học & Thuật toán)",
+				supportsVision: false
+			}
+		]
+	},
+	lmstudio: {
+		id: "lmstudio",
+		label: "LM Studio (Local • OpenAI Server)",
+		apiKeyLabelVi: "Token máy chủ LM Studio (không bắt buộc, có thể để trống)",
+		apiKeyLabelEn: "LM Studio Server Token (optional, leave blank for local)",
+		keyPlaceholder: "Không cần API Key khi chạy LM Studio trên máy",
+		defaultModel: "qwen2.5-math-7b-instruct",
+		defaultBaseUrl: "http://localhost:1234/v1",
+		requiresApiKey: false,
+		isLocal: true,
+		builtInModels: [
+			{
+				slug: "qwen2.5-math-7b-instruct",
+				label: "Qwen 2.5 Math 7B Instruct (GGUF / MLX)",
+				supportsVision: false
+			},
+			{
+				slug: "deepseek-r1-distill-qwen-7b",
+				label: "DeepSeek R1 Distill Qwen 7B (GGUF / MLX)",
+				supportsVision: false
+			},
+			{
+				slug: "gemma-3-12b-it",
+				label: "Gemma 3 12B Instruct Vision (GGUF / MLX)",
+				supportsVision: true
+			},
+			{
+				slug: "qwen2.5-coder-7b-instruct",
+				label: "Qwen 2.5 Coder 7B Instruct (GGUF / MLX)",
+				supportsVision: false
 			}
 		]
 	}
+}
+
+export const doesByokProviderRequireApiKey = (
+	provider: ByokProviderKind
+): boolean => BYOK_PROVIDER_CATALOG[provider].requiresApiKey
+
+export const isByokLocalProvider = (provider: ByokProviderKind): boolean =>
+	BYOK_PROVIDER_CATALOG[provider].isLocal
+
+export const resolveByokProviderBaseUrl = (
+	provider: ByokProviderKind,
+	customBaseUrl?: string | null | undefined
+): string => {
+	const fallback = BYOK_PROVIDER_CATALOG[provider].defaultBaseUrl.replace(
+		/\/+$/,
+		""
+	)
+	if (typeof customBaseUrl !== "string") {
+		return fallback
+	}
+	const trimmed = customBaseUrl.trim().replace(/\/+$/, "")
+	if (!/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed)) {
+		return fallback
+	}
+	if (
+		BYOK_PROVIDER_CATALOG[provider].isLocal &&
+		/^https?:\/\/[^/]+$/i.test(trimmed)
+	) {
+		return `${trimmed}/v1`
+	}
+	return trimmed
 }
 
 export const ahademyGeminiByokProvider = defineByokProvider({
@@ -245,6 +414,18 @@ export const ahademyOpenrouterByokProvider = defineByokProvider({
 	env: ["OPENROUTER_API_KEY"]
 })
 
+export const ahademyOllamaByokProvider = defineByokProvider({
+	id: "ollama",
+	label: BYOK_PROVIDER_CATALOG.ollama.label,
+	env: ["OLLAMA_API_KEY"]
+})
+
+export const ahademyLmstudioByokProvider = defineByokProvider({
+	id: "lmstudio",
+	label: BYOK_PROVIDER_CATALOG.lmstudio.label,
+	env: ["LMSTUDIO_API_KEY"]
+})
+
 export const MAX_CUSTOM_BYOK_MODEL_COUNT = 32
 export const MAX_CUSTOM_BYOK_MODEL_LENGTH = 256
 
@@ -257,23 +438,46 @@ export const BYOK_MODEL_SLUG_ALIASES_BY_PROVIDER: Readonly<
 		"2.5-flash": "gemini-2.5-flash",
 		pro: "gemini-2.5-pro",
 		"gemini-pro": "gemini-2.5-pro",
-		"2.5-pro": "gemini-2.5-pro"
+		"2.5-pro": "gemini-2.5-pro",
+		"3.1-pro": "gemini-3.1-pro-preview",
+		"3-flash": "gemini-3-flash-preview"
 	},
 	openai: {
 		"5": "gpt-5",
 		"5-mini": "gpt-5-mini",
-		"4o": "gpt-4o"
+		"5.4": "gpt-5.4",
+		"5.4-mini": "gpt-5.4-mini",
+		o4: "o4-mini",
+		"4o": "gpt-5-mini",
+		"gpt-4o": "gpt-5-mini",
+		"gpt-4o-mini": "gpt-5-mini"
 	},
 	anthropic: {
 		sonnet: "claude-sonnet-4-5",
 		"sonnet-4.5": "claude-sonnet-4-5",
+		"sonnet-4.6": "claude-sonnet-4-6",
+		opus: "claude-opus-4-6",
+		"claude-opus-4-1": "claude-opus-4-6",
 		haiku: "claude-haiku-4-5",
 		"haiku-4.5": "claude-haiku-4-5"
 	},
 	openrouter: {
 		"gemini-flash": "google/gemini-2.5-flash",
 		"deepseek-r1": "deepseek/deepseek-r1",
-		"sonnet-4.5": "anthropic/claude-sonnet-4-5"
+		"sonnet-4.5": "anthropic/claude-sonnet-4.6",
+		"sonnet-4.6": "anthropic/claude-sonnet-4.6",
+		"anthropic/claude-sonnet-4-5": "anthropic/claude-sonnet-4.6"
+	},
+	ollama: {
+		"qwen-math": "qwen2.5-math:7b",
+		r1: "deepseek-r1:8b",
+		"deepseek-r1": "deepseek-r1:8b",
+		gemma3: "gemma3:12b"
+	},
+	lmstudio: {
+		"qwen-math": "qwen2.5-math-7b-instruct",
+		r1: "deepseek-r1-distill-qwen-7b",
+		gemma3: "gemma-3-12b-it"
 	}
 }
 
@@ -679,7 +883,7 @@ export const buildTanStackTutorUserMessage = (
 
 export interface ByokTanStackAdapterOptions {
 	readonly provider: ByokProviderKind
-	readonly apiKey: string
+	readonly apiKey?: string | undefined
 	readonly model?: string | undefined
 	readonly baseUrl?: string | undefined
 	readonly fetchFn?: typeof globalThis.fetch | undefined
@@ -734,12 +938,16 @@ const extractImagePartsFromModelMessage = (
 	return images
 }
 
-const stripMarkdownJsonFence = (raw: string): string => {
-	const trimmed = raw.trim()
-	if (!trimmed.startsWith("```")) {
-		return trimmed
+export const stripMarkdownJsonFence = (raw: string): string => {
+	const withoutThink = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim()
+	if (!withoutThink.startsWith("```")) {
+		const fencedMatch = withoutThink.match(/```(?:json)?\s*([\s\S]*?)```/i)
+		if (fencedMatch?.[1] !== undefined) {
+			return fencedMatch[1].trim()
+		}
+		return withoutThink
 	}
-	return trimmed
+	return withoutThink
 		.replace(/^```(?:json)?\s*/i, "")
 		.replace(/\s*```$/, "")
 		.trim()
@@ -760,7 +968,7 @@ const appendJsonInstructionIfNeeded = (
 
 /**
  * Browser-safe TanStack AI `BaseTextAdapter` supporting Google Gemini, OpenAI,
- * Anthropic Claude, and OpenRouter BYOK credentials over standard `fetch`.
+ * Anthropic Claude, OpenRouter, and local Ollama / LM Studio servers over `fetch`.
  */
 export class AhademyByokTextAdapter<
 	TModel extends string = string
@@ -784,19 +992,22 @@ export class AhademyByokTextAdapter<
 	private readonly fetchFn: typeof globalThis.fetch
 
 	constructor(options: ByokTanStackAdapterOptions, model: TModel) {
+		const rawKey = options.apiKey ?? ""
+		const resolvedBaseUrl = resolveByokProviderBaseUrl(
+			options.provider,
+			options.baseUrl
+		)
 		super(
 			{
-				apiKey: options.apiKey,
-				...(options.baseUrl !== undefined ? { baseUrl: options.baseUrl } : {})
+				apiKey: rawKey,
+				baseUrl: resolvedBaseUrl
 			},
 			model
 		)
 		this.name = options.provider
 		this.provider = options.provider
-		this.apiKey = options.apiKey.trim()
-		this.baseUrl = (
-			options.baseUrl ?? BYOK_PROVIDER_CATALOG[options.provider].defaultBaseUrl
-		).replace(/\/+$/, "")
+		this.apiKey = rawKey.trim()
+		this.baseUrl = resolvedBaseUrl
 		this.fetchFn = options.fetchFn ?? globalThis.fetch
 	}
 
@@ -1022,8 +1233,10 @@ export class AhademyByokTextAdapter<
 		}
 
 		const headers: Record<string, string> = {
-			"Content-Type": "application/json",
-			Authorization: `Bearer ${this.apiKey}`
+			"Content-Type": "application/json"
+		}
+		if (this.apiKey.length > 0) {
+			headers.Authorization = `Bearer ${this.apiKey}`
 		}
 		if (this.provider === "openrouter") {
 			headers["HTTP-Referer"] = "https://ahademy.edu.vn"
@@ -1062,7 +1275,10 @@ export class AhademyByokTextAdapter<
 		options: TextOptions<Record<string, unknown>>,
 		expectJson: boolean
 	): Promise<string> {
-		if (this.apiKey.length === 0) {
+		if (
+			doesByokProviderRequireApiKey(this.provider) &&
+			this.apiKey.length === 0
+		) {
 			throw new Error(
 				"Vui lòng dán API Key BYOK của bạn trước khi giải bài."
 			)
@@ -1199,6 +1415,22 @@ export const ahademyKeyedByokAdapters = keyedAdapters({
 				{ provider: "openrouter", apiKey },
 				BYOK_PROVIDER_CATALOG.openrouter.defaultModel
 			)
+	),
+	ollama: keyedAdapter(
+		ahademyOllamaByokProvider,
+		(apiKey) =>
+			new AhademyByokTextAdapter(
+				{ provider: "ollama", apiKey },
+				BYOK_PROVIDER_CATALOG.ollama.defaultModel
+			)
+	),
+	lmstudio: keyedAdapter(
+		ahademyLmstudioByokProvider,
+		(apiKey) =>
+			new AhademyByokTextAdapter(
+				{ provider: "lmstudio", apiKey },
+				BYOK_PROVIDER_CATALOG.lmstudio.defaultModel
+			)
 	)
 })
 
@@ -1207,6 +1439,7 @@ export const makeByokTanStackAdapter = <
 >(
 	options: ByokTanStackAdapterOptions & { readonly model?: TModel | undefined }
 ): AhademyByokTextAdapter<TModel> => {
+	const resolvedKey = options.apiKey ?? ""
 	const hasCustomModel =
 		options.model !== undefined && options.model.trim().length > 0
 	if (
@@ -1215,7 +1448,7 @@ export const makeByokTanStackAdapter = <
 		options.fetchFn === undefined
 	) {
 		return ahademyKeyedByokAdapters[options.provider].create(
-			options.apiKey
+			resolvedKey
 		) as AhademyByokTextAdapter<TModel>
 	}
 	const fallbackModel = BYOK_PROVIDER_CATALOG[options.provider]
@@ -1303,6 +1536,28 @@ export const generateByokHomeworkBreakdownWithTanStackAi = Effect.fn(
 				})
 		)
 	)
+	for (const hint of breakdown.socraticHints ?? []) {
+		yield* validateMarkdownStemBlocks(hint.hintMarkdown).pipe(
+			Effect.mapError(
+				(stemError) =>
+					new AIError({
+						message: stemError.message,
+						cause: stemError
+					})
+			)
+		)
+	}
+	if (breakdown.commonTrapWarning !== undefined) {
+		yield* validateMarkdownStemBlocks(breakdown.commonTrapWarning).pipe(
+			Effect.mapError(
+				(stemError) =>
+					new AIError({
+						message: stemError.message,
+						cause: stemError
+					})
+			)
+		)
+	}
 
 	return breakdown
 })

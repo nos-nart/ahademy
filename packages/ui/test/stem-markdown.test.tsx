@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
 import {
 	ComarkMarkdownRenderer,
+	evaluateMath2DExpression,
 	projectMath3DToSvg,
 	StemMarkdownRenderer,
 	StemRenderCache
@@ -161,5 +162,71 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		)
 		expect(airbagHookHtml).toContain('data-math-inline="0.03\\text{ s}"')
 		expect(airbagHookHtml).not.toContain("bột hóa chất.$")
+	})
+
+	it("renders all 5 STEM fenced blocks (math-2d curves & vectors, math-3d shorthand, chem-2d molecular bonds, bio-diagram carrier, cs-graph directed weighted edges)", () => {
+		expect(evaluateMath2DExpression("x^2 - 2*x + 1", 3)).toBe(4)
+		expect(evaluateMath2DExpression("2sin(0) + cos(0)", 0)).toBe(1)
+
+		const markdown = [
+			"```math-2d",
+			JSON.stringify({
+				xDomain: [-4, 4],
+				yDomain: [-4, 6],
+				functions: [
+					{ id: "parabola", expression: "x^2 - 2", labelLatex: "y = x^2 - 2" }
+				],
+				vectors: [
+					{ id: "v0", tail: [0, 0], tip: [2, 3], labelLatex: "\\vec{v}_0" }
+				]
+			}),
+			"```",
+			"```math-3d",
+			JSON.stringify({ preset: "tetrahedron_sabc" }),
+			"```",
+			"```chem-2d",
+			JSON.stringify({ smiles: "CC(=O)O", caption: "Axit axetic" }),
+			"```",
+			"```bio-diagram",
+			JSON.stringify({
+				diagramKind: "dna_strand",
+				nodes: [
+					{
+						id: "I-1",
+						generation: 1,
+						sex: "female",
+						phenotype: "carrier",
+						label: "I.1"
+					}
+				],
+				sequenceTemplate: "5'-ATG CGA TAA-3'"
+			}),
+			"```",
+			"```cs-graph",
+			JSON.stringify({
+				directed: true,
+				nodes: [
+					{ id: "S", label: "S", x: 50, y: 80 },
+					{ id: "T", label: "T", x: 230, y: 80 }
+				],
+				edges: [{ from: "S", to: "T", weight: 12 }]
+			}),
+			"```"
+		].join("\n")
+
+		const html = renderToStaticMarkup(<StemMarkdownRenderer markdown={markdown} />)
+		expect(html).toContain('data-stem-block="math-2d"')
+		expect(html).toContain('data-math2d-curve="parabola"')
+		expect(html).toContain('data-math2d-vector="v0"')
+		expect(html).toContain('data-stem-block="math-3d"')
+		expect(html).toContain('data-stem-block="chem-2d"')
+		expect(html).toContain('data-slot="chem-2d-svg"')
+		expect(html).toContain('data-chem-bond="2"')
+		expect(html).toContain('data-stem-block="bio-diagram"')
+		expect(html).toContain('data-slot="bio-sequence-template"')
+		expect(html).toContain('data-stem-block="cs-graph"')
+		expect(html).toContain('data-cs-edge="S-&gt;T"')
+		expect(html).toContain('data-cs-arrow="S-&gt;T"')
+		expect(html).toContain('data-cs-edge-weight="12"')
 	})
 })

@@ -2,6 +2,7 @@ import {
 	type AccountRole,
 	type AvatarAccessoryId,
 	type AvatarFrameId,
+	type ConceptSearchDifficultyFilter,
 	createDefaultUserAcademicProfile,
 	type StudentGradeTrack,
 	type StudentLearningLoopState,
@@ -66,6 +67,9 @@ export function updateUserAcademicProfileInAtoms(
 		readonly gradeOrTrack?: StudentGradeTrack | undefined
 		readonly schoolName?: string | undefined
 		readonly focusSubjects?: ReadonlyArray<Subject> | undefined
+		readonly focusedTopicSlugs?: ReadonlyArray<string> | undefined
+		readonly preferredDifficulty?: ConceptSearchDifficultyFilter | undefined
+		readonly preferProfileFilterOnHome?: boolean | undefined
 		readonly avatarFrameId?: AvatarFrameId | undefined
 		readonly avatarAccessoryId?: AvatarAccessoryId | undefined
 		readonly pinnedBadgeId?: string | undefined
@@ -94,6 +98,15 @@ export function updateUserAcademicProfileInAtoms(
 			...(patch.focusSubjects !== undefined
 				? { focusSubjects: [...patch.focusSubjects] }
 				: {}),
+			...(patch.focusedTopicSlugs !== undefined
+				? { focusedTopicSlugs: [...patch.focusedTopicSlugs] }
+				: {}),
+			...(patch.preferredDifficulty !== undefined
+				? { preferredDifficulty: patch.preferredDifficulty }
+				: {}),
+			...(patch.preferProfileFilterOnHome !== undefined
+				? { preferProfileFilterOnHome: patch.preferProfileFilterOnHome }
+				: {}),
 			...(patch.avatarFrameId !== undefined
 				? { avatarFrameId: patch.avatarFrameId }
 				: {}),
@@ -103,6 +116,44 @@ export function updateUserAcademicProfileInAtoms(
 			...(patch.pinnedBadgeId !== undefined
 				? { pinnedBadgeId: patch.pinnedBadgeId }
 				: {})
+		}
+		return {
+			...current,
+			profile: nextProfile
+		}
+	})
+}
+
+export function saveLearningPreferencesInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	patch: {
+		readonly gradeOrTrack?: StudentGradeTrack | undefined
+		readonly focusSubjects?: ReadonlyArray<Subject> | undefined
+		readonly focusedTopicSlugs?: ReadonlyArray<string> | undefined
+		readonly preferredDifficulty?: ConceptSearchDifficultyFilter | undefined
+		readonly preferProfileFilterOnHome?: boolean | undefined
+	}
+): StudentLearningLoopState {
+	return updateStudentLearningLoopAtom(registry, (current) => {
+		const prevProfile =
+			current.profile ?? createDefaultUserAcademicProfile(current.summary.userId)
+		const nextProfile: UserAcademicProfile = {
+			...prevProfile,
+			...(patch.gradeOrTrack !== undefined
+				? { gradeOrTrack: patch.gradeOrTrack }
+				: {}),
+			...(patch.focusSubjects !== undefined
+				? { focusSubjects: [...patch.focusSubjects] }
+				: {}),
+			...(patch.focusedTopicSlugs !== undefined
+				? { focusedTopicSlugs: [...patch.focusedTopicSlugs] }
+				: {}),
+			...(patch.preferredDifficulty !== undefined
+				? { preferredDifficulty: patch.preferredDifficulty }
+				: {}),
+			...(patch.preferProfileFilterOnHome !== undefined
+				? { preferProfileFilterOnHome: patch.preferProfileFilterOnHome }
+				: { preferProfileFilterOnHome: true })
 		}
 		return {
 			...current,
