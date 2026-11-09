@@ -260,6 +260,20 @@ export interface I18nMessages {
 		readonly coachingPromptEli5Format: (questionId: string) => string
 		readonly coachingPromptStepHintFormat: (questionId: string) => string
 		readonly coachingPromptDeepFormulaFormat: (questionId: string) => string
+		readonly followupSuggestionsLabel: string
+		readonly followupSuggestionInsertButton: string
+		readonly followupDefaultSuggestion1: string
+		readonly followupDefaultSuggestion2: string
+		readonly followupDefaultSuggestion3: string
+		readonly followupMinimapAria: string
+		readonly followupMinimapPrevButton: string
+		readonly followupMinimapNextButton: string
+		readonly followupMinimapTurnLabelFormat: (
+			turnNumber: number | string
+		) => string
+		readonly followupMinimapAwaitingReply: string
+		readonly followupRewindButton: string
+		readonly followupHistoryHint: string
 	}
 	readonly admin: {
 		readonly sectionAria: string
@@ -533,7 +547,26 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			coachingPromptStepHintFormat: (questionId) =>
 				m.byok_coaching_prompt_step_hint({ questionId }, opt),
 			coachingPromptDeepFormulaFormat: (questionId) =>
-				m.byok_coaching_prompt_deep_formula({ questionId }, opt)
+				m.byok_coaching_prompt_deep_formula({ questionId }, opt),
+			followupSuggestionsLabel: m.byok_followup_suggestions_label({}, opt),
+			followupSuggestionInsertButton: m.byok_followup_suggestion_insert_button(
+				{},
+				opt
+			),
+			followupDefaultSuggestion1: m.byok_followup_default_suggestion_1({}, opt),
+			followupDefaultSuggestion2: m.byok_followup_default_suggestion_2({}, opt),
+			followupDefaultSuggestion3: m.byok_followup_default_suggestion_3({}, opt),
+			followupMinimapAria: m.byok_followup_minimap_aria({}, opt),
+			followupMinimapPrevButton: m.byok_followup_minimap_prev_button({}, opt),
+			followupMinimapNextButton: m.byok_followup_minimap_next_button({}, opt),
+			followupMinimapTurnLabelFormat: (turnNumber) =>
+				m.byok_followup_minimap_turn_label({ turnNumber }, opt),
+			followupMinimapAwaitingReply: m.byok_followup_minimap_awaiting_reply(
+				{},
+				opt
+			),
+			followupRewindButton: m.byok_followup_rewind_button({}, opt),
+			followupHistoryHint: m.byok_followup_history_hint({}, opt)
 		},
 		admin: {
 			sectionAria: m.admin_section_aria({}, opt),

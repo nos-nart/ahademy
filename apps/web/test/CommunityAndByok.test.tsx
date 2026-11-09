@@ -3,17 +3,24 @@ import {
 	CommunityAnalogyId,
 	type CommunityAnalogyRecord,
 	ConceptId,
+	deriveTutorSuggestedFollowUps,
+	deriveTutorTimelineMinimapItems,
 	ReplyId,
+	rewindTutorFollowUpToMessage,
+	stepTutorPromptHistory,
 	ThreadId,
 	type ThreadWithReplies,
 	type TopExplainerEntry,
+	type TutorFollowUpTurn,
 	UserId
 } from "@ahademy/domain"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
 import {
+	ByokFollowUpChatCard,
 	ByokHomeworkSolverDrawer,
-	CommunityForum
+	CommunityForum,
+	MESSAGES
 } from "../src/index"
 
 const sampleThreads: ReadonlyArray<ThreadWithReplies> = [
@@ -267,5 +274,213 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		expect(html).toContain('data-slot="byok-socratic-hints"')
 		expect(html).toContain('data-slot="byok-common-trap-warning"')
 		expect(html).toContain('data-slot="byok-followup-chat"')
+		expect(html).toContain('data-slot="byok-followup-suggestions"')
+		expect(html).toContain('data-slot="byok-followup-suggestion-chip"')
+		expect(html).toContain('data-slot="byok-followup-suggestion-insert"')
+		expect(html).toContain('data-slot="byok-followup-history-hint"')
+	})
+
+	it("renders post-answer follow-up suggestions, left-edge dot anchor minimap rail, Edit-from-here turn rewind buttons, and prompt history state transitions", () => {
+		const initialFollowUps: ReadonlyArray<TutorFollowUpTurn> = [
+			{
+				id: "turn-u-1",
+				role: "user",
+				content: "Chuyển động theo phương ngang có gia tốc bằng bao nhiêu?"
+			},
+			{
+				id: "turn-a-1",
+				role: "assistant",
+				content:
+					"Theo phương ngang bỏ qua sức cản không khí nên gia tốc $a_x = 0$."
+			},
+			{
+				id: "turn-u-2",
+				role: "user",
+				content: "Nếu đổi đơn vị vận tốc sang km/h thì cần đổi thế nào?"
+			},
+			{
+				id: "turn-a-2",
+				role: "assistant",
+				content: "Em chia giá trị km/h cho $3,6$ để đổi sang đơn vị chuẩn m/s."
+			}
+		]
+
+		const breakdown = {
+			title: "Chuyển động ném ngang",
+			realWorldHook: {
+				phenomenonQuestion: "Tại sao máy bay thả hàng cứu trợ sớm?",
+				explanationMarkdown: "Vật bay theo quán tính ngang $v_0$."
+			},
+			analogyBlock: {
+				title: "Thả bóng trên tàu hỏa",
+				bodyMarkdown: "Quỹ đạo là một nhánh parabol."
+			},
+			backwardTree: {
+				goalNodeId: BackwardNodeId.makeUnsafe("n-goal-L"),
+				nodes: [
+					{
+						_tag: "GoalNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("n-goal-L"),
+						targetSymbol: "L",
+						promptQuestion: "Tầm bay xa L tính bằng công thức nào?",
+						correctRuleNodeId: BackwardNodeId.makeUnsafe("n-rule-L"),
+						distractorRuleNodeIds: []
+					},
+					{
+						_tag: "FormulaOrRuleNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("n-rule-L"),
+						formulaLatex: "L = v_0 \\cdot t",
+						explanation: "Chuyển động thẳng đều theo phương ngang",
+						requiredNodeIds: [BackwardNodeId.makeUnsafe("n-given-v0")]
+					},
+					{
+						_tag: "GivenFactNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("n-given-v0"),
+						factLabel: "Vận tốc đầu",
+						valueOrExpression: "v_0 = 20 m/s"
+					}
+				]
+			},
+			forwardExecution: {
+				steps: [
+					{
+						stepNumber: 1,
+						description: "Tính L",
+						latexExpression: "L = 60\\text{ m}"
+					}
+				],
+				finalAnswerText: "60 m"
+			},
+			socraticHints: [
+				{
+					stage: "orientation" as const,
+					title: "Bước 1: Xác định đại lượng cần tìm",
+					hintMarkdown: "Đề bài hỏi tầm bay xa $L$ theo phương ngang.",
+					guidingQuestion:
+						"Chuyển động theo phương ngang có gia tốc bằng bao nhiêu?"
+				},
+				{
+					stage: "bridge" as const,
+					title: "Bước 2: Tìm thời gian bay",
+					hintMarkdown: "Thời gian bay bằng thời gian rơi tự do từ độ cao $h$.",
+					guidingQuestion: "Công thức tính thời gian rơi tự do $t$ là gì?"
+				}
+			],
+			suggestedFollowUpQuestions: [
+				"Chuyển động theo phương ngang có gia tốc bằng bao nhiêu?",
+				"Nếu tăng độ cao h gấp 4 lần thì tầm xa L tăng mấy lần?"
+			]
+		}
+
+		const html = renderToStaticMarkup(
+			<ByokHomeworkSolverDrawer
+				mode="page"
+				initialQuestion="Tính tầm bay xa L khi h = 45m, v0 = 20m/s?"
+				initialBreakdown={breakdown}
+				initialFollowUpMessages={initialFollowUps}
+			/>
+		)
+
+		expect(html).toContain('data-slot="byok-followup-minimap"')
+		expect(html).toContain('data-slot="byok-followup-minimap-prev"')
+		expect(html).toContain('data-slot="byok-followup-minimap-next"')
+		expect(
+			html.match(/data-slot="byok-followup-minimap-dot"/g) ?? []
+		).toHaveLength(2)
+		expect(html).toContain('data-turn-id="turn-u-1" data-active="false"')
+		expect(html).toContain('data-turn-id="turn-u-2" data-active="true"')
+		expect(html).toContain('data-slot="byok-followup-minimap-preview"')
+		expect(html).toContain("Lượt hỏi #2")
+		expect(html).toContain('data-slot="byok-followup-timeline"')
+		expect(html).toContain('data-followup-turn-id="turn-u-1"')
+		expect(html).toContain('data-followup-turn-id="turn-u-2"')
+		expect(
+			html.match(/data-slot="byok-followup-rewind-button"/g) ?? []
+		).toHaveLength(2)
+		expect(html).toContain("Sửa từ đây")
+		expect(html).toContain('data-slot="byok-followup-suggestions"')
+		expect(html).toContain("Câu hỏi gợi mở tiếp theo")
+		expect(html).toContain(
+			"Nếu tăng độ cao h gấp 4 lần thì tầm xa L tăng mấy lần?"
+		)
+		expect(html).toContain("Công thức tính thời gian rơi tự do $t$ là gì?")
+		expect(html).toContain("Chèn vào ô nhập")
+		expect(html).toContain('data-slot="byok-followup-history-hint"')
+		expect(html).toContain(
+			"Nhấn Enter để gửi · ↑/↓ để gọi lại câu hỏi trước"
+		)
+
+		const minimapItems = deriveTutorTimelineMinimapItems(initialFollowUps)
+		expect(minimapItems).toHaveLength(2)
+		expect(minimapItems[0]?.turnNumber).toBe(1)
+		expect(minimapItems[1]?.turnNumber).toBe(2)
+
+		const rewound = rewindTutorFollowUpToMessage({
+			followUpMessages: initialFollowUps,
+			targetUserMessageId: "turn-u-2",
+			currentDraft: "Nháp chưa gửi"
+		})
+		expect(rewound?.followUpMessages).toHaveLength(2)
+		expect(rewound?.recalledDraft).toBe(
+			"Nếu đổi đơn vị vận tốc sang km/h thì cần đổi thế nào?"
+		)
+		expect(rewound?.displacedDraft).toBe("Nháp chưa gửi")
+
+		const suggestionsAfterRewind = deriveTutorSuggestedFollowUps({
+			breakdown,
+			followUpMessages: rewound!.followUpMessages
+		})
+		expect(suggestionsAfterRewind).toEqual([
+			"Nếu tăng độ cao h gấp 4 lần thì tầm xa L tăng mấy lần?",
+			"Công thức tính thời gian rơi tự do $t$ là gì?"
+		])
+
+		const historyUp = stepTutorPromptHistory({
+			followUpMessages: initialFollowUps,
+			currentDraft: "Đang gõ câu hỏi mới",
+			state: { cursorIndex: null, savedLiveDraft: "" },
+			direction: "up"
+		})
+		expect(historyUp?.nextDraft).toBe(
+			"Nếu đổi đơn vị vận tốc sang km/h thì cần đổi thế nào?"
+		)
+		const historyDown = stepTutorPromptHistory({
+			followUpMessages: initialFollowUps,
+			currentDraft: historyUp!.nextDraft,
+			state: historyUp!.nextState,
+			direction: "down"
+		})
+		expect(historyDown?.nextDraft).toBe("Đang gõ câu hỏi mới")
+		expect(historyDown?.nextState.cursorIndex).toBeNull()
+
+		const directRestoreAfterRewind = stepTutorPromptHistory({
+			followUpMessages: rewound!.followUpMessages,
+			currentDraft: rewound!.recalledDraft,
+			state: {
+				cursorIndex: null,
+				savedLiveDraft: rewound!.displacedDraft ?? ""
+			},
+			direction: "down"
+		})
+		expect(directRestoreAfterRewind?.nextDraft).toBe("Nháp chưa gửi")
+
+		const inFlightCardHtml = renderToStaticMarkup(
+			<ByokFollowUpChatCard
+				resetKey="q-item-in-flight"
+				followUpMessages={initialFollowUps}
+				followUpDraft=""
+				suggestedFollowUps={suggestionsAfterRewind}
+				isSendingFollowUp
+				byokMessages={MESSAGES.vi.byok}
+				onFollowUpDraftChange={() => {}}
+				onRewindFollowUpTurn={() => {}}
+				onSendFollowUp={() => {}}
+			/>
+		)
+		expect(inFlightCardHtml).toContain('data-slot="byok-followup-chat"')
+		expect(inFlightCardHtml).not.toContain(
+			'data-slot="byok-followup-suggestions"'
+		)
+		expect(inFlightCardHtml).toContain("Đang gửi...")
 	})
 })

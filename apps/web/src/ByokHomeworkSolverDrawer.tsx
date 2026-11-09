@@ -14,6 +14,8 @@ import {
 	type CustomByokModelEntry,
 	createByokModelSelection,
 	decodePersistedTutorThreadStore,
+	deriveTutorSuggestedFollowUps,
+	deriveTutorTimelineMinimapItems,
 	type ExamQuestion,
 	encodePersistedTutorThreadStore,
 	examQuestionsToImportCandidates,
@@ -26,11 +28,14 @@ import {
 	parsePdfExamArchive,
 	readCustomByokModelEntries,
 	resolveSelectableByokModel,
+	rewindTutorFollowUpToMessage,
 	type StudentTutorContext,
 	setTutorThreadModelSelection,
 	splitMultiQuestionExerciseText,
+	stepTutorPromptHistory,
 	TUTOR_THREADS_STORAGE_KEY,
 	type TutorFollowUpTurn,
+	type TutorPromptHistoryState,
 	TutorThreadId,
 	tutorThreadHasUserContent,
 	validateCustomByokModelSlug
@@ -137,6 +142,9 @@ export interface ByokHomeworkSolverDrawerProps {
 	readonly coachingStyle?: ByokCoachingStyle | undefined
 	readonly initialQuestion?: string | undefined
 	readonly initialBreakdown?: ByokHomeworkBreakdown | undefined
+	readonly initialFollowUpMessages?:
+		| ReadonlyArray<TutorFollowUpTurn>
+		| undefined
 	readonly onShareAnalogy?:
 		| ((analogy: {
 				readonly title: string
@@ -184,6 +192,44 @@ const ALL_PROVIDERS: ReadonlyArray<ByokProviderKind> = [
 const CHOICE_LETTERS = ["A", "B", "C", "D"] as const
 const STATEMENT_LETTERS = ["a", "b", "c", "d"] as const
 
+const resolveSuggestionShortcutIndex = (
+	event: {
+		readonly key: string
+		readonly code?: string | undefined
+		readonly altKey: boolean
+		readonly ctrlKey: boolean
+		readonly metaKey: boolean
+	},
+	allowBareDigits: boolean
+): number | null => {
+	if (event.ctrlKey || event.metaKey) {
+		return null
+	}
+	const digitFromKey =
+		event.key === "1"
+			? 0
+			: event.key === "2"
+				? 1
+				: event.key === "3"
+					? 2
+					: null
+	const digitFromCode =
+		event.code === "Digit1"
+			? 0
+			: event.code === "Digit2"
+				? 1
+				: event.code === "Digit3"
+					? 2
+					: null
+	if (event.altKey) {
+		return digitFromKey ?? digitFromCode
+	}
+	if (allowBareDigits) {
+		return digitFromKey
+	}
+	return null
+}
+
 const readCustomSlugsForProvider = (
 	provider: ByokProviderKind
 ): ReadonlyArray<string> => {
@@ -209,6 +255,7 @@ const createDefaultTutorQueueItem = (input: {
 	readonly examQuestion?: ExamQuestion | undefined
 	readonly referenceSolutionMarkdown?: string | undefined
 	readonly breakdown?: ByokHomeworkBreakdown | null | undefined
+	readonly followUpMessages?: ReadonlyArray<TutorFollowUpTurn> | undefined
 	readonly stickyModelSelectionByProvider: Partial<
 		Readonly<Record<ByokProviderKind, ByokModelSelection>>
 	>
@@ -237,7 +284,7 @@ const createDefaultTutorQueueItem = (input: {
 					? Math.max(1, resolvedBreakdown.socraticHints.length)
 					: 1,
 			isSolutionRevealed: resolvedBreakdown !== null,
-			followUpMessages: []
+			followUpMessages: input.followUpMessages ?? []
 		},
 		input.stickyModelSelectionByProvider,
 		input.stickyActiveProvider
@@ -875,6 +922,468 @@ function ByokManualQuestionBuilderPanel({
 	)
 }
 
+export interface ByokFollowUpChatCardProps {
+	readonly resetKey: string
+	readonly followUpMessages: ReadonlyArray<TutorFollowUpTurn>
+	readonly followUpDraft: string
+	readonly suggestedFollowUps: ReadonlyArray<string>
+	readonly isSendingFollowUp: boolean
+	readonly byokMessages: I18nMessages["byok"]
+	readonly onFollowUpDraftChange: (nextDraft: string) => void
+	readonly onRewindFollowUpTurn: (targetUserMessageId: string) => void
+	readonly onSendFollowUp: (overrideQuestion?: string) => Promise<void> | void
+}
+
+function ByokFollowUpChatCardBody({
+	followUpMessages,
+	followUpDraft,
+	suggestedFollowUps,
+	isSendingFollowUp,
+	byokMessages,
+	onFollowUpDraftChange,
+	onRewindFollowUpTurn,
+	onSendFollowUp
+}: Omit<ByokFollowUpChatCardProps, "resetKey">) {
+	const [activeMinimapTurnId, setActiveMinimapTurnId] = useState<string | null>(
+		null
+	)
+	const [hoveredMinimapTurnId, setHoveredMinimapTurnId] = useState<
+		string | null
+	>(null)
+	const [promptHistoryState, setPromptHistoryState] =
+		useState<TutorPromptHistoryState>({
+			cursorIndex: null,
+			savedLiveDraft: ""
+		})
+	const timelineContainerRef = useRef<HTMLDivElement | null>(null)
+	const followUpInputRef = useRef<HTMLInputElement | null>(null)
+
+	const minimapItems = deriveTutorTimelineMinimapItems(followUpMessages)
+	const resolvedActiveMinimapTurnId =
+		(activeMinimapTurnId !== null &&
+		minimapItems.some((item) => item.userMessageId === activeMinimapTurnId)
+			? activeMinimapTurnId
+			: minimapItems[minimapItems.length - 1]?.userMessageId) ?? null
+	const activeMinimapIndex = minimapItems.findIndex(
+		(item) => item.userMessageId === resolvedActiveMinimapTurnId
+	)
+	const previewMinimapItem =
+		minimapItems.find(
+			(item) =>
+				item.userMessageId ===
+				(hoveredMinimapTurnId ?? resolvedActiveMinimapTurnId)
+		) ??
+		minimapItems[minimapItems.length - 1] ??
+		null
+
+	const handleSelectMinimapTurn = (userMessageId: string) => {
+		setActiveMinimapTurnId(userMessageId)
+		const container = timelineContainerRef.current
+		if (!container) {
+			return
+		}
+		const targetEl = container.querySelector<HTMLElement>(
+			`[data-followup-turn-id="${userMessageId}"]`
+		)
+		targetEl?.scrollIntoView?.({ behavior: "smooth", block: "nearest" })
+	}
+
+	const handleTimelineScroll = () => {
+		const container = timelineContainerRef.current
+		if (!container) {
+			return
+		}
+		const turnNodes = container.querySelectorAll<HTMLElement>(
+			"[data-followup-turn-id]"
+		)
+		if (turnNodes.length === 0) {
+			return
+		}
+		const scrollTop = container.scrollTop
+		const containerTop = container.offsetTop
+		let matchedTurnId: string | null = null
+		for (const node of turnNodes) {
+			const turnId = node.getAttribute("data-followup-turn-id")
+			if (!turnId) {
+				continue
+			}
+			const relativeTop = node.offsetTop - containerTop
+			if (relativeTop <= scrollTop + 24) {
+				matchedTurnId = turnId
+			} else if (matchedTurnId === null) {
+				matchedTurnId = turnId
+				break
+			} else {
+				break
+			}
+		}
+		if (matchedTurnId !== null && matchedTurnId !== activeMinimapTurnId) {
+			setActiveMinimapTurnId(matchedTurnId)
+		}
+	}
+
+	const triggerSendFollowUp = (overrideQuestion?: string) => {
+		setActiveMinimapTurnId(null)
+		setPromptHistoryState({ cursorIndex: null, savedLiveDraft: "" })
+		void onSendFollowUp(overrideQuestion)
+	}
+
+	const handleRewindClick = (targetUserMessageId: string) => {
+		if (isSendingFollowUp) {
+			return
+		}
+		const rewound = rewindTutorFollowUpToMessage({
+			followUpMessages,
+			targetUserMessageId,
+			currentDraft: followUpDraft
+		})
+		if (rewound === null) {
+			return
+		}
+		setPromptHistoryState({
+			cursorIndex: null,
+			savedLiveDraft: rewound.displacedDraft ?? ""
+		})
+		setActiveMinimapTurnId(null)
+		onRewindFollowUpTurn(targetUserMessageId)
+		followUpInputRef.current?.focus()
+	}
+
+	return (
+		<Card
+			data-slot="byok-followup-chat"
+			onKeyDown={(e) => {
+				if (isSendingFollowUp || suggestedFollowUps.length === 0) {
+					return
+				}
+				const target = e.target as HTMLElement | null
+				const isEditableTarget =
+					target?.tagName === "INPUT" ||
+					target?.tagName === "TEXTAREA" ||
+					target?.isContentEditable === true
+				const shortcutIdx = resolveSuggestionShortcutIndex(
+					e,
+					!isEditableTarget
+				)
+				if (shortcutIdx === null) {
+					return
+				}
+				const chosen = suggestedFollowUps[shortcutIdx]
+				if (chosen !== undefined) {
+					e.preventDefault()
+					triggerSendFollowUp(chosen)
+				}
+			}}
+		>
+			<CardHeader>
+				<CardTitle className="text-sm">{byokMessages.followupTitle}</CardTitle>
+				<CardDescription className="text-xs">
+					{byokMessages.followupDescription}
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="space-y-3">
+				{followUpMessages.length > 0 && (
+					<div className="space-y-2">
+						<div className="flex items-stretch gap-2">
+							{minimapItems.length > 0 && (
+								<nav
+									data-slot="byok-followup-minimap"
+									aria-label={byokMessages.followupMinimapAria}
+									className="flex flex-col items-center justify-between gap-1 rounded border border-border bg-muted/30 px-1.5 py-2"
+								>
+									<button
+										type="button"
+										data-slot="byok-followup-minimap-prev"
+										aria-label={byokMessages.followupMinimapPrevButton}
+										title={byokMessages.followupMinimapPrevButton}
+										disabled={activeMinimapIndex <= 0}
+										onClick={() => {
+											const prevItem =
+												minimapItems[Math.max(0, activeMinimapIndex - 1)]
+											if (prevItem !== undefined) {
+												handleSelectMinimapTurn(prevItem.userMessageId)
+											}
+										}}
+										className="rounded px-1 py-0.5 text-[10px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+									>
+										↑
+									</button>
+									<div className="relative flex flex-1 flex-col items-center justify-center gap-1.5 py-1">
+										<div
+											aria-hidden="true"
+											className="pointer-events-none absolute inset-y-1 w-px bg-border"
+										/>
+										{minimapItems.map((item) => {
+											const isActive =
+												resolvedActiveMinimapTurnId === item.userMessageId
+											return (
+												<button
+													key={item.id}
+													type="button"
+													data-slot="byok-followup-minimap-dot"
+													data-turn-id={item.userMessageId}
+													data-active={isActive ? "true" : "false"}
+													aria-label={byokMessages.followupMinimapTurnLabelFormat(
+														item.turnNumber
+													)}
+													title={`${byokMessages.followupMinimapTurnLabelFormat(item.turnNumber)}: ${item.userText}`}
+													onClick={() =>
+														handleSelectMinimapTurn(item.userMessageId)
+													}
+													onMouseEnter={() =>
+														setHoveredMinimapTurnId(item.userMessageId)
+													}
+													onMouseLeave={() => setHoveredMinimapTurnId(null)}
+													onFocus={() =>
+														setHoveredMinimapTurnId(item.userMessageId)
+													}
+													onBlur={() => setHoveredMinimapTurnId(null)}
+													className={`relative z-10 flex h-4 w-4 items-center justify-center rounded-full border text-[9px] font-bold transition-transform ${
+														isActive
+															? "scale-110 border-primary bg-primary text-primary-foreground"
+															: "border-border bg-background text-muted-foreground hover:border-primary/60 hover:text-foreground"
+													}`}
+												>
+													{item.turnNumber}
+												</button>
+											)
+										})}
+									</div>
+									<button
+										type="button"
+										data-slot="byok-followup-minimap-next"
+										aria-label={byokMessages.followupMinimapNextButton}
+										title={byokMessages.followupMinimapNextButton}
+										disabled={
+											activeMinimapIndex < 0 ||
+											activeMinimapIndex >= minimapItems.length - 1
+										}
+										onClick={() => {
+											const nextItem =
+												minimapItems[
+													Math.min(
+														minimapItems.length - 1,
+														activeMinimapIndex + 1
+													)
+												]
+											if (nextItem !== undefined) {
+												handleSelectMinimapTurn(nextItem.userMessageId)
+											}
+										}}
+										className="rounded px-1 py-0.5 text-[10px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+									>
+										↓
+									</button>
+								</nav>
+							)}
+
+							<div
+								ref={timelineContainerRef}
+								data-slot="byok-followup-timeline"
+								onScroll={handleTimelineScroll}
+								className="max-h-60 flex-1 space-y-2 overflow-y-auto rounded border border-border bg-muted/15 p-2.5 text-xs"
+							>
+								{followUpMessages.map((msg) => (
+									<div
+										key={msg.id}
+										{...(msg.role === "user"
+											? { "data-followup-turn-id": msg.id }
+											: {})}
+										className={`rounded p-2 ${
+											msg.role === "user"
+												? "bg-primary/10 font-medium"
+												: "border border-border bg-background"
+										}`}
+									>
+										<div className="mb-1 flex items-center justify-between gap-2">
+											<p className="text-[11px] font-bold uppercase text-muted-foreground">
+												{msg.role === "user"
+													? byokMessages.followupYouLabel
+													: "Ahademy AI Tutor"}
+											</p>
+											{msg.role === "user" && (
+												<Button
+													type="button"
+													size="xs"
+													variant="ghost"
+													data-slot="byok-followup-rewind-button"
+													disabled={isSendingFollowUp}
+													onClick={() => handleRewindClick(msg.id)}
+												>
+													{byokMessages.followupRewindButton}
+												</Button>
+											)}
+										</div>
+										<StemMarkdownRenderer markdown={msg.content} />
+									</div>
+								))}
+							</div>
+						</div>
+
+						{previewMinimapItem !== null && (
+							<div
+								data-slot="byok-followup-minimap-preview"
+								className="rounded border border-border bg-muted/20 p-2 text-xs"
+							>
+								<div className="flex items-center justify-between gap-2">
+									<span className="font-semibold text-primary">
+										{byokMessages.followupMinimapTurnLabelFormat(
+											previewMinimapItem.turnNumber
+										)}
+									</span>
+									<span className="truncate font-medium">
+										{previewMinimapItem.userText}
+									</span>
+								</div>
+								<p className="mt-0.5 line-clamp-1 text-muted-foreground">
+									{previewMinimapItem.assistantText ||
+										byokMessages.followupMinimapAwaitingReply}
+								</p>
+							</div>
+						)}
+					</div>
+				)}
+
+				{!isSendingFollowUp && suggestedFollowUps.length > 0 && (
+					<div
+						data-slot="byok-followup-suggestions"
+						className="space-y-1.5 rounded-lg border border-border bg-muted/20 p-2.5"
+					>
+						<p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+							{byokMessages.followupSuggestionsLabel}
+						</p>
+						<div className="flex flex-col gap-1.5">
+							{suggestedFollowUps.map((suggestion, idx) => (
+								<div
+									key={suggestion}
+									className="flex items-center justify-between gap-1.5 rounded border border-border bg-background px-2 py-1 text-xs"
+								>
+									<button
+										type="button"
+										data-slot="byok-followup-suggestion-chip"
+										disabled={isSendingFollowUp}
+										onClick={() => {
+											triggerSendFollowUp(suggestion)
+										}}
+										className="flex flex-1 items-center gap-2 text-left font-medium hover:text-primary disabled:opacity-50"
+									>
+										<Badge variant="outline">{idx + 1}</Badge>
+										<span>{suggestion}</span>
+									</button>
+									<Button
+										type="button"
+										size="xs"
+										variant="ghost"
+										data-slot="byok-followup-suggestion-insert"
+										disabled={isSendingFollowUp}
+										onClick={() => {
+											const displacedDraft =
+												promptHistoryState.savedLiveDraft.trim().length > 0
+													? promptHistoryState.savedLiveDraft
+													: followUpDraft.trim().length > 0 &&
+														  followUpDraft.trim() !== suggestion.trim()
+														? followUpDraft
+														: ""
+											onFollowUpDraftChange(suggestion)
+											setPromptHistoryState({
+												cursorIndex: null,
+												savedLiveDraft: displacedDraft
+											})
+											followUpInputRef.current?.focus()
+										}}
+									>
+										{byokMessages.followupSuggestionInsertButton}
+									</Button>
+								</div>
+							))}
+						</div>
+					</div>
+				)}
+
+				<div className="space-y-1">
+					<div className="flex items-center gap-2">
+						<Input
+							ref={followUpInputRef}
+							data-slot="byok-followup-input"
+							value={followUpDraft}
+							onChange={(e) => {
+								const nextDraft = e.target.value
+								setPromptHistoryState({
+									cursorIndex: null,
+									savedLiveDraft: ""
+								})
+								onFollowUpDraftChange(nextDraft)
+							}}
+							onKeyDown={(e) => {
+								const shortcutIdx = resolveSuggestionShortcutIndex(e, false)
+								if (shortcutIdx !== null && !isSendingFollowUp) {
+									const chosen = suggestedFollowUps[shortcutIdx]
+									if (chosen !== undefined) {
+										e.preventDefault()
+										e.stopPropagation()
+										triggerSendFollowUp(chosen)
+										return
+									}
+								}
+								if (
+									e.key === "Enter" &&
+									!e.shiftKey &&
+									!e.nativeEvent.isComposing
+								) {
+									e.preventDefault()
+									triggerSendFollowUp()
+									return
+								}
+								if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+									const stepped = stepTutorPromptHistory({
+										followUpMessages,
+										currentDraft: followUpDraft,
+										state: promptHistoryState,
+										direction: e.key === "ArrowUp" ? "up" : "down"
+									})
+									if (stepped !== null) {
+										e.preventDefault()
+										setPromptHistoryState(stepped.nextState)
+										onFollowUpDraftChange(stepped.nextDraft)
+									}
+								}
+							}}
+							placeholder={byokMessages.followupPlaceholder}
+							className="text-xs"
+						/>
+						<Button
+							type="button"
+							size="sm"
+							data-slot="byok-followup-send-button"
+							disabled={isSendingFollowUp}
+							onClick={() => {
+								triggerSendFollowUp()
+							}}
+						>
+							{isSendingFollowUp
+								? byokMessages.followupSendingButton
+								: byokMessages.followupSendButton}
+						</Button>
+					</div>
+					<p
+						data-slot="byok-followup-history-hint"
+						className="text-[11px] text-muted-foreground"
+					>
+						{byokMessages.followupHistoryHint}
+					</p>
+				</div>
+			</CardContent>
+		</Card>
+	)
+}
+
+export function ByokFollowUpChatCard({
+	resetKey,
+	...props
+}: ByokFollowUpChatCardProps) {
+	return <ByokFollowUpChatCardBody key={resetKey} {...props} />
+}
+
 export function ByokHomeworkSolverDrawer({
 	mode = "drawer",
 	initialProvider = "gemini",
@@ -888,6 +1397,7 @@ export function ByokHomeworkSolverDrawer({
 	coachingStyle,
 	initialQuestion = "",
 	initialBreakdown,
+	initialFollowUpMessages,
 	onShareAnalogy,
 	onOpenFullPageTutor,
 	fetchFn
@@ -952,7 +1462,9 @@ export function ByokHomeworkSolverDrawer({
 	const hasExternalHandoff =
 		initialQuestion.trim().length > 0 ||
 		examQuestion !== undefined ||
-		initialBreakdown !== undefined
+		initialBreakdown !== undefined ||
+		(initialFollowUpMessages !== undefined &&
+			initialFollowUpMessages.length > 0)
 
 	const initialQueueItemId = examQuestion
 		? `q-item-${examQuestion.questionId}`
@@ -972,6 +1484,9 @@ export function ByokHomeworkSolverDrawer({
 			? { referenceSolutionMarkdown }
 			: {}),
 		...(initialBreakdown !== undefined ? { breakdown: initialBreakdown } : {}),
+		...(initialFollowUpMessages !== undefined
+			? { followUpMessages: initialFollowUpMessages }
+			: {}),
 		stickyModelSelectionByProvider,
 		stickyActiveProvider: resolvedInitialProvider
 	})
@@ -1045,6 +1560,9 @@ export function ByokHomeworkSolverDrawer({
 												: 1,
 										isSolutionRevealed: true
 									}
+								: {}),
+							...(initialFollowUpMessages !== undefined
+								? { followUpMessages: initialFollowUpMessages }
 								: {})
 						}
 					: item
@@ -1082,6 +1600,7 @@ export function ByokHomeworkSolverDrawer({
 	const [isGenerating, setIsGenerating] = useState(false)
 	const [isSendingFollowUp, setIsSendingFollowUp] = useState(false)
 	const [errorMessage, setErrorMessage] = useState<string | null>(null)
+	const followUpTurnSeqRef = useRef(0)
 
 	const activeItem =
 		questionQueue.find((item) => item.queueItemId === activeQueueItemId) ??
@@ -1717,8 +2236,12 @@ export function ByokHomeworkSolverDrawer({
 		}
 	}
 
-	const handleSendFollowUp = async () => {
-		const trimmedQuestion = activeItem.followUpDraft.trim()
+	const handleSendFollowUp = async (overrideQuestion?: string) => {
+		const isOverride =
+			overrideQuestion !== undefined && overrideQuestion.trim().length > 0
+		const trimmedQuestion = isOverride
+			? overrideQuestion.trim()
+			: activeItem.followUpDraft.trim()
 		if (trimmedQuestion.length === 0) {
 			return
 		}
@@ -1727,8 +2250,9 @@ export function ByokHomeworkSolverDrawer({
 			return
 		}
 
+		followUpTurnSeqRef.current += 1
 		const userTurn: TutorFollowUpTurn = {
-			id: `turn-u-${Date.now()}`,
+			id: `turn-u-${Date.now()}-${followUpTurnSeqRef.current}`,
 			role: "user",
 			content: trimmedQuestion
 		}
@@ -1745,7 +2269,7 @@ export function ByokHomeworkSolverDrawer({
 		})
 		updateActiveItem((curr) => ({
 			...curr,
-			followUpDraft: "",
+			followUpDraft: isOverride ? curr.followUpDraft : "",
 			followUpMessages: [...curr.followUpMessages, userTurn]
 		}))
 		setIsSendingFollowUp(true)
@@ -1767,8 +2291,9 @@ export function ByokHomeworkSolverDrawer({
 					priorMessages
 				})
 			)
+			followUpTurnSeqRef.current += 1
 			const assistantTurn: TutorFollowUpTurn = {
-				id: `turn-a-${Date.now()}`,
+				id: `turn-a-${Date.now()}-${followUpTurnSeqRef.current}`,
 				role: "assistant",
 				content: replyMarkdown
 			}
@@ -1781,6 +2306,25 @@ export function ByokHomeworkSolverDrawer({
 		} finally {
 			setIsSendingFollowUp(false)
 		}
+	}
+
+	const handleRewindFollowUpTurn = (targetUserMessageId: string) => {
+		if (isSendingFollowUp) {
+			return
+		}
+		const rewound = rewindTutorFollowUpToMessage({
+			followUpMessages: activeItem.followUpMessages,
+			targetUserMessageId,
+			currentDraft: activeItem.followUpDraft
+		})
+		if (rewound === null) {
+			return
+		}
+		updateActiveItem((curr) => ({
+			...curr,
+			followUpMessages: rewound.followUpMessages,
+			followUpDraft: rewound.recalledDraft
+		}))
 	}
 
 	const filteredCandidates =
@@ -1801,6 +2345,15 @@ export function ByokHomeworkSolverDrawer({
 		0,
 		Math.max(1, activeItem.unlockedHintCount)
 	)
+	const suggestedFollowUps = deriveTutorSuggestedFollowUps({
+		breakdown,
+		followUpMessages: activeItem.followUpMessages,
+		fallbackQuestions: [
+			t.byok.followupDefaultSuggestion1,
+			t.byok.followupDefaultSuggestion2,
+			t.byok.followupDefaultSuggestion3
+		]
+	})
 	const apiKeyLabelText =
 		provider === "gemini"
 			? t.byok.apiKeyLabel
@@ -2340,64 +2893,23 @@ export function ByokHomeworkSolverDrawer({
 						)}
 					</Card>
 
-					<Card data-slot="byok-followup-chat">
-						<CardHeader>
-							<CardTitle className="text-sm">{t.byok.followupTitle}</CardTitle>
-							<CardDescription className="text-xs">
-								{t.byok.followupDescription}
-							</CardDescription>
-						</CardHeader>
-						<CardContent className="space-y-3">
-							{activeItem.followUpMessages.length > 0 && (
-								<div className="max-h-60 space-y-2 overflow-y-auto rounded border border-border bg-muted/15 p-2.5 text-xs">
-									{activeItem.followUpMessages.map((msg) => (
-										<div
-											key={msg.id}
-											className={`rounded p-2 ${
-												msg.role === "user"
-													? "bg-primary/10 font-medium"
-													: "border border-border bg-background"
-											}`}
-										>
-											<p className="mb-1 text-[11px] font-bold uppercase text-muted-foreground">
-												{msg.role === "user"
-													? t.byok.followupYouLabel
-													: "Ahademy AI Tutor"}
-											</p>
-											<StemMarkdownRenderer markdown={msg.content} />
-										</div>
-									))}
-								</div>
-							)}
-							<div className="flex items-center gap-2">
-								<Input
-									data-slot="byok-followup-input"
-									value={activeItem.followUpDraft}
-									onChange={(e) => {
-										const nextDraft = e.target.value
-										updateActiveItem((curr) => ({
-											...curr,
-											followUpDraft: nextDraft
-										}))
-									}}
-									placeholder={t.byok.followupPlaceholder}
-									className="text-xs"
-								/>
-								<Button
-									type="button"
-									size="sm"
-									disabled={isSendingFollowUp}
-									onClick={() => {
-										void handleSendFollowUp()
-									}}
-								>
-									{isSendingFollowUp
-										? t.byok.followupSendingButton
-										: t.byok.followupSendButton}
-								</Button>
-							</div>
-						</CardContent>
-					</Card>
+					<ByokFollowUpChatCard
+						key={activeItem.queueItemId}
+						resetKey={activeItem.queueItemId}
+						followUpMessages={activeItem.followUpMessages}
+						followUpDraft={activeItem.followUpDraft}
+						suggestedFollowUps={suggestedFollowUps}
+						isSendingFollowUp={isSendingFollowUp}
+						byokMessages={t.byok}
+						onFollowUpDraftChange={(nextDraft) => {
+							updateActiveItem((curr) => ({
+								...curr,
+								followUpDraft: nextDraft
+							}))
+						}}
+						onRewindFollowUpTurn={handleRewindFollowUpTurn}
+						onSendFollowUp={handleSendFollowUp}
+					/>
 				</div>
 			)}
 		</aside>

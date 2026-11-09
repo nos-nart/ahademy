@@ -18,8 +18,12 @@ import {
 	ConceptId,
 	createByokModelSelection,
 	decodePersistedTutorThreadStore,
+	deriveTutorSuggestedFollowUps,
+	deriveTutorTimelineMinimapItems,
 	encodePersistedTutorThreadStore,
 	examQuestionsToImportCandidates,
+	extractQuestionsFromAssistantMarkdown,
+	formatBreakdownForFollowUpHistory,
 	formatCopyableStudentPrompt,
 	generateByokHomeworkBreakdown,
 	generateByokHomeworkBreakdownWithTanStackAi,
@@ -32,11 +36,15 @@ import {
 	QuestionId,
 	readCustomByokModelEntries,
 	resolveSelectableByokModel,
+	rewindTutorFollowUpToMessage,
 	scrubByokSecrets,
 	setTutorThreadModelSelection,
 	splitMultiQuestionExerciseText,
+	stepTutorPromptHistory,
 	streamByokFollowUpWithTanStackAi,
 	STUDENT_TUTOR_BASE_SYSTEM_PROMPT,
+	type TutorFollowUpTurn,
+	type TutorPromptHistoryState,
 	TutorThreadId,
 	tutorThreadHasUserContent,
 	validateByokApiKey,
@@ -714,4 +722,236 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				expect(networkFailure.message).toContain("[redacted]")
 			})
 	)
+
+	it("derives follow-up suggestions, timeline minimap items, turn rewind, and prompt history steps", () => {
+		const sampleBreakdown = {
+			...JSON.parse(sampleBreakdownJson),
+			suggestedFollowUpQuestions: [
+				"Nếu tăng độ cao h gấp 4 lần thì tầm xa L thay đổi ra sao?",
+				"Tại sao chuyển động ngang lại coi là thẳng đều?"
+			],
+			socraticHints: [
+				{
+					stage: "orientation" as const,
+					title: "Xác định đại lượng",
+					hintMarkdown: "Tính tầm xa L.",
+					guidingQuestion: "Tại sao chuyển động ngang lại coi là thẳng đều?"
+				},
+				{
+					stage: "bridge" as const,
+					title: "Thời gian rơi",
+					hintMarkdown: "Tính t từ h.",
+					guidingQuestion: "Nếu đổi đơn vị vận tốc sang km/h thì cần chú ý gì?"
+				}
+			]
+		}
+
+		const followUpMessages: ReadonlyArray<TutorFollowUpTurn> = [
+			{
+				id: "u-1",
+				role: "user",
+				content: "Tại sao chuyển động ngang lại coi là thẳng đều?"
+			},
+			{
+				id: "a-1",
+				role: "assistant",
+				content: "Vì bỏ qua sức cản không khí nên không có lực tác dụng theo phương ngang."
+			},
+			{
+				id: "u-2",
+				role: "user",
+				content: "Nếu có gió ngược chiều thì sao ạ?"
+			}
+		]
+
+		const suggestions = deriveTutorSuggestedFollowUps({
+			breakdown: sampleBreakdown,
+			followUpMessages,
+			fallbackQuestions: [
+				"Có cách kiểm tra nhanh đáp số không?",
+				"Câu hỏi dự phòng thứ hai"
+			]
+		})
+		expect(suggestions).toEqual([
+			"Nếu tăng độ cao h gấp 4 lần thì tầm xa L thay đổi ra sao?",
+			"Nếu đổi đơn vị vận tốc sang km/h thì cần chú ý gì?",
+			"Có cách kiểm tra nhanh đáp số không?"
+		])
+
+		const minimapItems = deriveTutorTimelineMinimapItems(followUpMessages)
+		expect(minimapItems).toEqual([
+			{
+				id: "minimap-u-1",
+				turnNumber: 1,
+				userMessageId: "u-1",
+				userText: "Tại sao chuyển động ngang lại coi là thẳng đều?",
+				assistantText:
+					"Vì bỏ qua sức cản không khí nên không có lực tác dụng theo phương ngang."
+			},
+			{
+				id: "minimap-u-2",
+				turnNumber: 2,
+				userMessageId: "u-2",
+				userText: "Nếu có gió ngược chiều thì sao ạ?",
+				assistantText: ""
+			}
+		])
+
+		const rewound = rewindTutorFollowUpToMessage({
+			followUpMessages,
+			targetUserMessageId: "u-2",
+			currentDraft: "Nháp đang gõ dở"
+		})
+		expect(rewound).toEqual({
+			followUpMessages: followUpMessages.slice(0, 2),
+			recalledDraft: "Nếu có gió ngược chiều thì sao ạ?",
+			displacedDraft: "Nháp đang gõ dở"
+		})
+		expect(
+			rewindTutorFollowUpToMessage({
+				followUpMessages,
+				targetUserMessageId: "non-existent"
+			})
+		).toBeNull()
+
+		const initialState: TutorPromptHistoryState = {
+			cursorIndex: null,
+			savedLiveDraft: ""
+		}
+		const stepUp1 = stepTutorPromptHistory({
+			followUpMessages,
+			currentDraft: "Câu hỏi nháp hiện tại",
+			state: initialState,
+			direction: "up"
+		})
+		expect(stepUp1).toEqual({
+			nextDraft: "Nếu có gió ngược chiều thì sao ạ?",
+			nextState: {
+				cursorIndex: 1,
+				savedLiveDraft: "Câu hỏi nháp hiện tại"
+			}
+		})
+
+		const stepUp2 = stepTutorPromptHistory({
+			followUpMessages,
+			currentDraft: stepUp1!.nextDraft,
+			state: stepUp1!.nextState,
+			direction: "up"
+		})
+		expect(stepUp2).toEqual({
+			nextDraft: "Tại sao chuyển động ngang lại coi là thẳng đều?",
+			nextState: {
+				cursorIndex: 0,
+				savedLiveDraft: "Câu hỏi nháp hiện tại"
+			}
+		})
+
+		const stepDown1 = stepTutorPromptHistory({
+			followUpMessages,
+			currentDraft: stepUp2!.nextDraft,
+			state: stepUp2!.nextState,
+			direction: "down"
+		})
+		expect(stepDown1).toEqual({
+			nextDraft: "Nếu có gió ngược chiều thì sao ạ?",
+			nextState: {
+				cursorIndex: 1,
+				savedLiveDraft: "Câu hỏi nháp hiện tại"
+			}
+		})
+
+		const stepDownRestore = stepTutorPromptHistory({
+			followUpMessages,
+			currentDraft: stepDown1!.nextDraft,
+			state: stepDown1!.nextState,
+			direction: "down"
+		})
+		expect(stepDownRestore).toEqual({
+			nextDraft: "Câu hỏi nháp hiện tại",
+			nextState: {
+				cursorIndex: null,
+				savedLiveDraft: ""
+			}
+		})
+
+		const stateAfterRewind: TutorPromptHistoryState = {
+			cursorIndex: null,
+			savedLiveDraft: rewound!.displacedDraft ?? ""
+		}
+		const directDownRestoreAfterRewind = stepTutorPromptHistory({
+			followUpMessages: rewound!.followUpMessages,
+			currentDraft: rewound!.recalledDraft,
+			state: stateAfterRewind,
+			direction: "down"
+		})
+		expect(directDownRestoreAfterRewind).toEqual({
+			nextDraft: "Nháp đang gõ dở",
+			nextState: {
+				cursorIndex: null,
+				savedLiveDraft: ""
+			}
+		})
+
+		const upFromRewoundState = stepTutorPromptHistory({
+			followUpMessages: rewound!.followUpMessages,
+			currentDraft: rewound!.recalledDraft,
+			state: stateAfterRewind,
+			direction: "up"
+		})
+		expect(upFromRewoundState).toEqual({
+			nextDraft: "Tại sao chuyển động ngang lại coi là thẳng đều?",
+			nextState: {
+				cursorIndex: 0,
+				savedLiveDraft: "Nháp đang gõ dở"
+			}
+		})
+		const downFromRewoundUp = stepTutorPromptHistory({
+			followUpMessages: rewound!.followUpMessages,
+			currentDraft: upFromRewoundState!.nextDraft,
+			state: upFromRewoundState!.nextState,
+			direction: "down"
+		})
+		expect(downFromRewoundUp).toEqual({
+			nextDraft: "Nháp đang gõ dở",
+			nextState: {
+				cursorIndex: null,
+				savedLiveDraft: ""
+			}
+		})
+
+		const assistantMarkdownWithQuestions = [
+			"Khi có gió ngược chiều, vật chịu thêm lực cản $F_c$ ngược hướng $v_0$.",
+			"- Gia tốc theo phương ngang lúc này có còn bằng 0 nữa không?",
+			"1. **Nếu lực cản tỉ lệ với vận tốc thì quỹ đạo biến dạng thế nào?**"
+		].join("\n")
+		expect(
+			extractQuestionsFromAssistantMarkdown(assistantMarkdownWithQuestions)
+		).toEqual([
+			"Gia tốc theo phương ngang lúc này có còn bằng 0 nữa không?",
+			"Nếu lực cản tỉ lệ với vận tốc thì quỹ đạo biến dạng thế nào?"
+		])
+
+		const refreshedSuggestions = deriveTutorSuggestedFollowUps({
+			breakdown: sampleBreakdown,
+			followUpMessages: [
+				...followUpMessages,
+				{
+					id: "a-2",
+					role: "assistant",
+					content: assistantMarkdownWithQuestions
+				}
+			]
+		})
+		expect(refreshedSuggestions).toEqual([
+			"Gia tốc theo phương ngang lúc này có còn bằng 0 nữa không?",
+			"Nếu lực cản tỉ lệ với vận tốc thì quỹ đạo biến dạng thế nào?",
+			"Nếu tăng độ cao h gấp 4 lần thì tầm xa L thay đổi ra sao?"
+		])
+
+		const formattedHistory = formatBreakdownForFollowUpHistory(sampleBreakdown)
+		expect(formattedHistory).toContain("#### Câu hỏi gợi mở tiếp theo:")
+		expect(formattedHistory).toContain(
+			"1. Nếu tăng độ cao h gấp 4 lần thì tầm xa L thay đổi ra sao?"
+		)
+	})
 })

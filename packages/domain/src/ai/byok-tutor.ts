@@ -58,6 +58,7 @@ export const STUDENT_TUTOR_BASE_SYSTEM_PROMPT = [
 	"3. Suy luận ngược từ đích (Backward Goal-to-Given DAG): Bắt đầu từ đại lượng đề bài hỏi (GoalNode), truy ngược về công thức liên kết (FormulaOrRuleNode) và kết thúc tại các dữ kiện đề bài cho sẵn (GivenFactNode).",
 	"4. Trình bày xuôi chuẩn thi (Exam Forward Execution): Đảo ngược cây suy luận thành các bước tính toán từ trên xuống dưới đúng chuẩn chấm thi THPT Quốc gia.",
 	"5. Gợi ý Socratic theo từng nấc (Progressive Socratic Hints): Cung cấp 2-3 gợi ý từng bước (orientation, bridge, verification) kèm câu hỏi dẫn dắt và cảnh báo bẫy sai lầm thường gặp (commonTrapWarning) để học sinh tự suy nghĩ trước khi mở lời giải chi tiết.",
+	"6. Câu hỏi gợi mở tiếp theo (suggestedFollowUpQuestions): Đề xuất 2-3 câu hỏi Socratic ngắn gọn để học sinh hỏi tiếp nhằm kiểm tra trường hợp biên, đơn vị SI hoặc phương pháp giải thay thế.",
 	"Nếu học sinh đính kèm phần nháp hoặc chia sẻ chỗ đang bị kẹt, hãy chẩn đoán chính xác bước đúng và bước nhầm lẫn (nhầm dấu, quên đổi đơn vị SI, hoặc thiếu điều kiện xác định).",
 	"Quy tắc biểu diễn:",
 	"- Viết bằng tiếng Việt rõ ràng, ngắn gọn.",
@@ -618,13 +619,17 @@ export const ByokHomeworkBreakdown = Schema.Struct({
 	socraticHints: Schema.Array(SocraticHintItemSchema).pipe(
 		Schema.withDecodingDefault(Effect.succeed([]))
 	),
+	suggestedFollowUpQuestions: Schema.Array(Schema.String).pipe(
+		Schema.withDecodingDefault(Effect.succeed([]))
+	),
 	commonTrapWarning: Schema.optional(Schema.String)
 })
 export type ByokHomeworkBreakdown = Omit<
 	typeof ByokHomeworkBreakdown.Type,
-	"socraticHints"
+	"socraticHints" | "suggestedFollowUpQuestions"
 > & {
 	readonly socraticHints?: ReadonlyArray<SocraticHintItem> | undefined
+	readonly suggestedFollowUpQuestions?: ReadonlyArray<string> | undefined
 }
 
 export const ByokHomeworkBreakdownSchema = ByokHomeworkBreakdown
@@ -741,7 +746,7 @@ const stripMarkdownJsonFence = (raw: string): string => {
 }
 
 const JSON_OUTPUT_INSTRUCTION_SUFFIX =
-	"Hãy trả về duy nhất một đối tượng JSON hợp lệ (không bọc markdown) khớp với cấu trúc ByokHomeworkBreakdown (title, realWorldHook, analogyBlock, backwardTree, forwardExecution, socraticHints, commonTrapWarning)."
+	"Hãy trả về duy nhất một đối tượng JSON hợp lệ (không bọc markdown) khớp với cấu trúc ByokHomeworkBreakdown (title, realWorldHook, analogyBlock, backwardTree, forwardExecution, socraticHints, suggestedFollowUpQuestions, commonTrapWarning)."
 
 const appendJsonInstructionIfNeeded = (
 	text: string,
@@ -1154,8 +1159,9 @@ export class AhademyByokTextAdapter<
 			true
 		)
 		const cleaned = stripMarkdownJsonFence(rawText)
+		const parsed: unknown = JSON.parse(cleaned)
 		return {
-			data: JSON.parse(cleaned) as unknown,
+			data: parsed,
 			rawText: cleaned
 		}
 	}
@@ -1319,6 +1325,17 @@ export const formatBreakdownForFollowUpHistory = (
 			...breakdown.socraticHints.map(
 				(hint, idx) =>
 					`${idx + 1}. (${hint.stage}) ${hint.title}: ${hint.hintMarkdown} — ${hint.guidingQuestion}`
+			)
+		)
+	}
+	if (
+		breakdown.suggestedFollowUpQuestions !== undefined &&
+		breakdown.suggestedFollowUpQuestions.length > 0
+	) {
+		parts.push(
+			"#### Câu hỏi gợi mở tiếp theo:",
+			...breakdown.suggestedFollowUpQuestions.map(
+				(question, idx) => `${idx + 1}. ${question}`
 			)
 		)
 	}
@@ -1668,6 +1685,290 @@ export const TutorFollowUpTurnSchema = Schema.Struct({
 	content: Schema.String
 })
 export type TutorFollowUpTurn = typeof TutorFollowUpTurnSchema.Type
+
+export interface DeriveTutorSuggestedFollowUpsInput {
+	readonly breakdown: ByokHomeworkBreakdown | null
+	readonly followUpMessages: ReadonlyArray<TutorFollowUpTurn>
+	readonly fallbackQuestions?: ReadonlyArray<string> | undefined
+}
+
+export const extractQuestionsFromAssistantMarkdown = (
+	markdown: string
+): ReadonlyArray<string> => {
+	const results: Array<string> = []
+	const lines = markdown.split(/\r?\n/u)
+	for (const rawLine of lines) {
+		const strippedLine = rawLine
+			.trim()
+			.replace(/^(?:[#>*+-]+|\d+[.)])\s*/u, "")
+			.trim()
+		if (strippedLine.length === 0) {
+			continue
+		}
+		const segments = strippedLine.split(
+			/(?<=[.!?])\s+(?=[A-ZÀÁẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬĐÈÉẺẼẸÊẾỀỂỄỆÌÍỈĨỊÒÓỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢÙÚỦŨỤƯỨỪỬỮỰỲÝỶỸỴ"“‘(])/u
+		)
+		for (const rawSegment of segments) {
+			const cleaned = rawSegment
+				.trim()
+				.replace(/^(?:[#>*+-]+|\d+[.)])\s*/u, "")
+				.replace(/^\*{1,2}|\*{1,2}$/gu, "")
+				.trim()
+			if (
+				cleaned.endsWith("?") &&
+				cleaned.length >= 12 &&
+				cleaned.length <= 180
+			) {
+				results.push(cleaned)
+			}
+		}
+	}
+	return results
+}
+
+export const deriveTutorSuggestedFollowUps = (
+	input: DeriveTutorSuggestedFollowUpsInput
+): ReadonlyArray<string> => {
+	const askedSet = new Set(
+		input.followUpMessages
+			.filter((msg) => msg.role === "user")
+			.map((msg) => msg.content.trim().toLowerCase())
+			.filter((text) => text.length > 0)
+	)
+	let latestAssistantMarkdown = ""
+	for (let idx = input.followUpMessages.length - 1; idx >= 0; idx -= 1) {
+		const turn = input.followUpMessages[idx]
+		if (turn !== undefined && turn.role === "assistant") {
+			latestAssistantMarkdown = turn.content
+			break
+		}
+	}
+	const assistantFollowUpCandidates =
+		latestAssistantMarkdown.trim().length > 0
+			? extractQuestionsFromAssistantMarkdown(latestAssistantMarkdown)
+			: []
+	const candidates: Array<string> = [
+		...assistantFollowUpCandidates,
+		...(input.breakdown?.suggestedFollowUpQuestions ?? []),
+		...(input.breakdown?.socraticHints?.map((hint) => hint.guidingQuestion) ??
+			[]),
+		...(input.fallbackQuestions ?? [])
+	]
+	const result: Array<string> = []
+	const seen = new Set<string>()
+	for (const raw of candidates) {
+		const trimmed = raw.trim()
+		if (trimmed.length === 0) {
+			continue
+		}
+		const normalized = trimmed.toLowerCase()
+		if (askedSet.has(normalized) || seen.has(normalized)) {
+			continue
+		}
+		seen.add(normalized)
+		result.push(trimmed)
+		if (result.length >= 3) {
+			break
+		}
+	}
+	return result
+}
+
+export interface TutorTimelineMinimapItem {
+	readonly id: string
+	readonly turnNumber: number
+	readonly userMessageId: string
+	readonly userText: string
+	readonly assistantText: string
+}
+
+const compactMinimapPreviewText = (raw: string, maxChars = 140): string => {
+	const collapsed = raw.replace(/\s+/g, " ").trim()
+	if (collapsed.length <= maxChars) {
+		return collapsed
+	}
+	return `${collapsed.slice(0, maxChars - 1).trimEnd()}…`
+}
+
+export const deriveTutorTimelineMinimapItems = (
+	followUpMessages: ReadonlyArray<TutorFollowUpTurn>
+): ReadonlyArray<TutorTimelineMinimapItem> => {
+	const items: Array<TutorTimelineMinimapItem> = []
+	for (let index = 0; index < followUpMessages.length; index += 1) {
+		const turn = followUpMessages[index]
+		if (turn === undefined || turn.role !== "user") {
+			continue
+		}
+		const userText = compactMinimapPreviewText(turn.content)
+		if (userText.length === 0) {
+			continue
+		}
+		const assistantSegments: Array<string> = []
+		for (
+			let nextIdx = index + 1;
+			nextIdx < followUpMessages.length;
+			nextIdx += 1
+		) {
+			const nextTurn = followUpMessages[nextIdx]
+			if (nextTurn === undefined) {
+				continue
+			}
+			if (nextTurn.role === "user") {
+				break
+			}
+			const compacted = compactMinimapPreviewText(nextTurn.content)
+			if (compacted.length > 0) {
+				assistantSegments.push(compacted)
+			}
+		}
+		const turnNumber = items.length + 1
+		items.push({
+			id: `minimap-${turn.id}`,
+			turnNumber,
+			userMessageId: turn.id,
+			userText,
+			assistantText: compactMinimapPreviewText(assistantSegments.join(" "))
+		})
+	}
+	return items
+}
+
+export interface RewindTutorFollowUpResult {
+	readonly followUpMessages: ReadonlyArray<TutorFollowUpTurn>
+	readonly recalledDraft: string
+	readonly displacedDraft: string | null
+}
+
+export const rewindTutorFollowUpToMessage = (input: {
+	readonly followUpMessages: ReadonlyArray<TutorFollowUpTurn>
+	readonly targetUserMessageId: string
+	readonly currentDraft?: string | undefined
+}): RewindTutorFollowUpResult | null => {
+	const targetIndex = input.followUpMessages.findIndex(
+		(msg) => msg.role === "user" && msg.id === input.targetUserMessageId
+	)
+	if (targetIndex < 0) {
+		return null
+	}
+	const targetTurn = input.followUpMessages[targetIndex]
+	if (targetTurn === undefined) {
+		return null
+	}
+	const recalledDraft = targetTurn.content.trim()
+	const trimmedCurrent = (input.currentDraft ?? "").trim()
+	const displacedDraft =
+		trimmedCurrent.length > 0 && trimmedCurrent !== recalledDraft
+			? trimmedCurrent
+			: null
+	return {
+		followUpMessages: input.followUpMessages.slice(0, targetIndex),
+		recalledDraft,
+		displacedDraft
+	}
+}
+
+export interface TutorPromptHistoryState {
+	readonly cursorIndex: number | null
+	readonly savedLiveDraft: string
+}
+
+export interface StepTutorPromptHistoryResult {
+	readonly nextDraft: string
+	readonly nextState: TutorPromptHistoryState
+}
+
+export const stepTutorPromptHistory = (input: {
+	readonly followUpMessages: ReadonlyArray<TutorFollowUpTurn>
+	readonly currentDraft: string
+	readonly state: TutorPromptHistoryState
+	readonly direction: "up" | "down"
+}): StepTutorPromptHistoryResult | null => {
+	if (
+		input.direction === "down" &&
+		input.state.cursorIndex === null &&
+		input.state.savedLiveDraft.trim().length > 0
+	) {
+		return {
+			nextDraft: input.state.savedLiveDraft,
+			nextState: {
+				cursorIndex: null,
+				savedLiveDraft: ""
+			}
+		}
+	}
+	const userPrompts: Array<string> = []
+	for (const turn of input.followUpMessages) {
+		if (turn.role !== "user") {
+			continue
+		}
+		const trimmed = turn.content.trim()
+		if (trimmed.length === 0) {
+			continue
+		}
+		if (userPrompts[userPrompts.length - 1] !== trimmed) {
+			userPrompts.push(trimmed)
+		}
+	}
+	if (userPrompts.length === 0) {
+		return null
+	}
+	if (input.direction === "up") {
+		if (input.state.cursorIndex === null) {
+			const nextCursor = userPrompts.length - 1
+			const nextDraft = userPrompts[nextCursor]
+			if (nextDraft === undefined) {
+				return null
+			}
+			return {
+				nextDraft,
+				nextState: {
+					cursorIndex: nextCursor,
+					savedLiveDraft:
+						input.state.savedLiveDraft.trim().length > 0
+							? input.state.savedLiveDraft
+							: input.currentDraft
+				}
+			}
+		}
+		const nextCursor = Math.max(0, input.state.cursorIndex - 1)
+		const nextDraft = userPrompts[nextCursor]
+		if (nextDraft === undefined) {
+			return null
+		}
+		return {
+			nextDraft,
+			nextState: {
+				cursorIndex: nextCursor,
+				savedLiveDraft: input.state.savedLiveDraft
+			}
+		}
+	}
+
+	if (input.state.cursorIndex === null) {
+		return null
+	}
+	const nextCursor = input.state.cursorIndex + 1
+	if (nextCursor >= userPrompts.length) {
+		return {
+			nextDraft: input.state.savedLiveDraft,
+			nextState: {
+				cursorIndex: null,
+				savedLiveDraft: ""
+			}
+		}
+	}
+	const nextDraft = userPrompts[nextCursor]
+	if (nextDraft === undefined) {
+		return null
+	}
+	return {
+		nextDraft,
+		nextState: {
+			cursorIndex: nextCursor,
+			savedLiveDraft: input.state.savedLiveDraft
+		}
+	}
+}
 
 export const PersistedTutorThreadDraftSchema = Schema.Struct({
 	queueItemId: Schema.String,
