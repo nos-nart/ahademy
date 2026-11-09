@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import { isRedactRuntimeActive } from "@ahademy/config/redact"
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import {
@@ -968,5 +970,68 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			'data-slot="achievement-badge-progress-bar"'
 		)
 		expect(progressHtml).toContain('data-slot="pin-badge-to-avatar-btn"')
+	})
+
+	it("renders /tutor standalone BYOK Homework Tutor Studio route, /tutor memory router navigation, and enforces messages/vi.json <-> messages/en.json parity without inline BYOK locale string ternaries", async () => {
+		const tutorHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="tutor" />
+		)
+		expect(tutorHtml).toContain('data-slot="byok-tutor-page"')
+		expect(tutorHtml).toContain('data-slot="byok-provider-select"')
+		expect(tutorHtml).toContain('data-slot="byok-intake-mode-switcher"')
+		expect(tutorHtml).toContain('data-slot="byok-question-queue"')
+		expect(tutorHtml).toContain("Gia sư AI")
+
+		const tutorEnHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="tutor" initialLocale="en" />
+		)
+		expect(tutorEnHtml).toContain("AI Tutor Studio")
+
+		const router = createAhademyMemoryRouter("/tutor")
+		await router.load()
+		expect(router.state.location.pathname).toBe("/tutor")
+
+		const repoRoot = resolve(import.meta.dirname, "../../..")
+		const viJson = JSON.parse(
+			readFileSync(resolve(repoRoot, "messages/vi.json"), "utf8")
+		) as Record<string, string>
+		const enJson = JSON.parse(
+			readFileSync(resolve(repoRoot, "messages/en.json"), "utf8")
+		) as Record<string, string>
+
+		const viKeys = Object.keys(viJson)
+			.filter((k) => k !== "$schema")
+			.sort()
+		const enKeys = Object.keys(enJson)
+			.filter((k) => k !== "$schema")
+			.sort()
+		expect(
+			viKeys,
+			"messages/vi.json and messages/en.json must have 1:1 key parity"
+		).toEqual(enKeys)
+
+		const i18nSource = readFileSync(
+			resolve(repoRoot, "apps/web/src/i18n.tsx"),
+			"utf8"
+		)
+		const byokDrawerSource = readFileSync(
+			resolve(repoRoot, "apps/web/src/ByokHomeworkSolverDrawer.tsx"),
+			"utf8"
+		)
+		const inlineLocaleTernaryRegex = /locale\s*===\s*["'](?:en|vi)["']\s*\?/
+		const vietnameseDiacriticRegex =
+			/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/iu
+		expect(
+			inlineLocaleTernaryRegex.test(i18nSource),
+			"Define paired keys in messages/vi.json and messages/en.json instead of inline locale === 'en' ? ... ternaries in apps/web/src/i18n.tsx"
+		).toBe(false)
+		expect(
+			inlineLocaleTernaryRegex.test(byokDrawerSource),
+			"Use t.byok.* from useI18n() (backed by messages/vi.json and messages/en.json) instead of inline locale === 'en' ? ... ternaries in apps/web/src/ByokHomeworkSolverDrawer.tsx"
+		).toBe(false)
+		expect(
+			vietnameseDiacriticRegex.test(byokDrawerSource),
+			"Route all Vietnamese copy in apps/web/src/ByokHomeworkSolverDrawer.tsx through messages/vi.json and messages/en.json (t.byok.*)"
+		).toBe(false)
 	})
 })

@@ -52,6 +52,7 @@ export interface I18nMessages {
 		readonly exam: string
 		readonly progress: string
 		readonly community: string
+		readonly tutor: string
 		readonly admin: string
 		readonly byok: string
 		readonly languageLabel: string
@@ -172,6 +173,93 @@ export interface I18nMessages {
 		readonly systemPromptHeading: string
 		readonly shareWithCommunityButton: string
 		readonly practiceStepperTitle: string
+		readonly groundedBadgePrefix: string
+		readonly compactViewButton: string
+		readonly splitQueueViewButton: string
+		readonly openStudioButton: string
+		readonly providerLabel: string
+		readonly modelLabel: string
+		readonly customModelLabel: string
+		readonly intakePasteButton: string
+		readonly intakeFileButton: string
+		readonly intakeManualButton: string
+		readonly addQueueSlotButton: string
+		readonly pickerDetectedHeadingFormat: (count: number) => string
+		readonly pickerDescription: string
+		readonly pickerImportSelectedButtonFormat: (count: number) => string
+		readonly pickerImportAllButtonFormat: (count: number) => string
+		readonly pickerCancelButton: string
+		readonly pickerFilterPlaceholder: string
+		readonly pickerSolveSingleButton: string
+		readonly queueHeadingFormat: (count: number) => string
+		readonly queueStatusSolved: string
+		readonly queueStatusDraft: string
+		readonly queueEmptyQuestion: string
+		readonly fileImportTitle: string
+		readonly fileImportDescription: string
+		readonly manualFormatLabel: string
+		readonly manualCorrectChoiceLabel: string
+		readonly manualPromptPlaceholder: string
+		readonly manualLoadButton: string
+		readonly splitTextButton: string
+		readonly attachImageButton: string
+		readonly attemptLabel: string
+		readonly attemptPlaceholder: string
+		readonly trapWarningTitle: string
+		readonly socraticHintsHeadingFormat: (
+			visible: number,
+			total: number
+		) => string
+		readonly unlockNextHintButton: string
+		readonly forwardSolutionTitle: string
+		readonly hideSolutionButton: string
+		readonly revealSolutionButton: string
+		readonly finalAnswerLabel: string
+		readonly followupTitle: string
+		readonly followupDescription: string
+		readonly followupYouLabel: string
+		readonly followupPlaceholder: string
+		readonly followupSendingButton: string
+		readonly followupSendButton: string
+		readonly apiKeyLabelOpenai: string
+		readonly apiKeyLabelAnthropic: string
+		readonly apiKeyLabelOpenrouter: string
+		readonly defaultQuestionLabelFormat: (index: string | number) => string
+		readonly examSectionLabel: string
+		readonly customSectionLabel: string
+		readonly singleQuestionDetectedStatus: string
+		readonly multiQuestionDetectedStatusFormat: (count: number) => string
+		readonly singleFileLoadedStatusFormat: (fileName: string) => string
+		readonly pdfExtractedStatusFormat: (
+			count: number,
+			fileName: string
+		) => string
+		readonly docxExtractedStatusFormat: (
+			count: number,
+			fileName: string
+		) => string
+		readonly customModelPlaceholder: string
+		readonly customModelEmptyError: string
+		readonly customModelTooLongError: string
+		readonly customModelBuiltinError: string
+		readonly customModelDuplicateError: string
+		readonly removeCustomModelAriaFormat: (slug: string) => string
+		readonly fileInputAriaLabel: string
+		readonly manualTypeMcqLabel: string
+		readonly manualTypeTfLabel: string
+		readonly manualTypeShortLabel: string
+		readonly manualChoicePlaceholderFormat: (letter: string) => string
+		readonly manualStatementPlaceholderFormat: (letter: string) => string
+		readonly manualExpectedNumericPlaceholder: string
+		readonly manualTolerancePlaceholder: string
+		readonly manualExplanationPlaceholder: string
+		readonly forwardStepLabelFormat: (
+			stepNumber: number,
+			description: string
+		) => string
+		readonly coachingPromptEli5Format: (questionId: string) => string
+		readonly coachingPromptStepHintFormat: (questionId: string) => string
+		readonly coachingPromptDeepFormulaFormat: (questionId: string) => string
 	}
 	readonly admin: {
 		readonly sectionAria: string
@@ -222,10 +310,11 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 		nav: {
 			ariaLabel: m.nav_aria_label({}, opt),
 			learn: m.nav_learn({}, opt),
-			applications: locale === "en" ? "Real-World STEM" : "Ứng dụng thực tế",
+			applications: m.nav_applications({}, opt),
 			exam: m.nav_exam({}, opt),
 			progress: m.nav_progress({}, opt),
 			community: m.nav_community({}, opt),
+			tutor: m.nav_tutor({}, opt),
 			admin: m.nav_admin({}, opt),
 			byok: m.nav_byok({}, opt),
 			languageLabel: m.nav_language_label({}, opt),
@@ -346,7 +435,105 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			showPromptButton: m.byok_show_prompt_button({}, opt),
 			systemPromptHeading: m.byok_system_prompt_heading({}, opt),
 			shareWithCommunityButton: m.byok_share_with_community_button({}, opt),
-			practiceStepperTitle: m.byok_practice_stepper_title({}, opt)
+			practiceStepperTitle: m.byok_practice_stepper_title({}, opt),
+			groundedBadgePrefix: m.byok_grounded_badge_prefix({}, opt),
+			compactViewButton: m.byok_compact_view_button({}, opt),
+			splitQueueViewButton: m.byok_split_queue_view_button({}, opt),
+			openStudioButton: m.byok_open_studio_button({}, opt),
+			providerLabel: m.byok_provider_label({}, opt),
+			modelLabel: m.byok_model_label({}, opt),
+			customModelLabel: m.byok_custom_model_label({}, opt),
+			intakePasteButton: m.byok_intake_paste_button({}, opt),
+			intakeFileButton: m.byok_intake_file_button({}, opt),
+			intakeManualButton: m.byok_intake_manual_button({}, opt),
+			addQueueSlotButton: m.byok_add_queue_slot_button({}, opt),
+			pickerDetectedHeadingFormat: (count) =>
+				m.byok_picker_detected_heading({ count }, opt),
+			pickerDescription: m.byok_picker_description({}, opt),
+			pickerImportSelectedButtonFormat: (count) =>
+				m.byok_picker_import_selected_button({ count }, opt),
+			pickerImportAllButtonFormat: (count) =>
+				m.byok_picker_import_all_button({ count }, opt),
+			pickerCancelButton: m.byok_picker_cancel_button({}, opt),
+			pickerFilterPlaceholder: m.byok_picker_filter_placeholder({}, opt),
+			pickerSolveSingleButton: m.byok_picker_solve_single_button({}, opt),
+			queueHeadingFormat: (count) => m.byok_queue_heading({ count }, opt),
+			queueStatusSolved: m.byok_queue_status_solved({}, opt),
+			queueStatusDraft: m.byok_queue_status_draft({}, opt),
+			queueEmptyQuestion: m.byok_queue_empty_question({}, opt),
+			fileImportTitle: m.byok_file_import_title({}, opt),
+			fileImportDescription: m.byok_file_import_description({}, opt),
+			manualFormatLabel: m.byok_manual_format_label({}, opt),
+			manualCorrectChoiceLabel: m.byok_manual_correct_choice_label({}, opt),
+			manualPromptPlaceholder: m.byok_manual_prompt_placeholder({}, opt),
+			manualLoadButton: m.byok_manual_load_button({}, opt),
+			splitTextButton: m.byok_split_text_button({}, opt),
+			attachImageButton: m.byok_attach_image_button({}, opt),
+			attemptLabel: m.byok_attempt_label({}, opt),
+			attemptPlaceholder: m.byok_attempt_placeholder({}, opt),
+			trapWarningTitle: m.byok_trap_warning_title({}, opt),
+			socraticHintsHeadingFormat: (visible, total) =>
+				m.byok_socratic_hints_heading({ visible, total }, opt),
+			unlockNextHintButton: m.byok_unlock_next_hint_button({}, opt),
+			forwardSolutionTitle: m.byok_forward_solution_title({}, opt),
+			hideSolutionButton: m.byok_hide_solution_button({}, opt),
+			revealSolutionButton: m.byok_reveal_solution_button({}, opt),
+			finalAnswerLabel: m.byok_final_answer_label({}, opt),
+			followupTitle: m.byok_followup_title({}, opt),
+			followupDescription: m.byok_followup_description({}, opt),
+			followupYouLabel: m.byok_followup_you_label({}, opt),
+			followupPlaceholder: m.byok_followup_placeholder({}, opt),
+			followupSendingButton: m.byok_followup_sending_button({}, opt),
+			followupSendButton: m.byok_followup_send_button({}, opt),
+			apiKeyLabelOpenai: m.byok_api_key_label_openai({}, opt),
+			apiKeyLabelAnthropic: m.byok_api_key_label_anthropic({}, opt),
+			apiKeyLabelOpenrouter: m.byok_api_key_label_openrouter({}, opt),
+			defaultQuestionLabelFormat: (index) =>
+				m.byok_default_question_label({ index }, opt),
+			examSectionLabel: m.byok_exam_section_label({}, opt),
+			customSectionLabel: m.byok_custom_section_label({}, opt),
+			singleQuestionDetectedStatus: m.byok_single_question_detected_status(
+				{},
+				opt
+			),
+			multiQuestionDetectedStatusFormat: (count) =>
+				m.byok_multi_question_detected_status({ count }, opt),
+			singleFileLoadedStatusFormat: (fileName) =>
+				m.byok_single_file_loaded_status({ fileName }, opt),
+			pdfExtractedStatusFormat: (count, fileName) =>
+				m.byok_pdf_extracted_status({ count, fileName }, opt),
+			docxExtractedStatusFormat: (count, fileName) =>
+				m.byok_docx_extracted_status({ count, fileName }, opt),
+			customModelPlaceholder: m.byok_custom_model_placeholder({}, opt),
+			customModelEmptyError: m.byok_custom_model_empty_error({}, opt),
+			customModelTooLongError: m.byok_custom_model_too_long_error({}, opt),
+			customModelBuiltinError: m.byok_custom_model_builtin_error({}, opt),
+			customModelDuplicateError: m.byok_custom_model_duplicate_error({}, opt),
+			removeCustomModelAriaFormat: (slug) =>
+				m.byok_remove_custom_model_aria({ slug }, opt),
+			fileInputAriaLabel: m.byok_file_input_aria_label({}, opt),
+			manualTypeMcqLabel: m.byok_manual_type_mcq_label({}, opt),
+			manualTypeTfLabel: m.byok_manual_type_tf_label({}, opt),
+			manualTypeShortLabel: m.byok_manual_type_short_label({}, opt),
+			manualChoicePlaceholderFormat: (letter) =>
+				m.byok_manual_choice_placeholder({ letter }, opt),
+			manualStatementPlaceholderFormat: (letter) =>
+				m.byok_manual_statement_placeholder({ letter }, opt),
+			manualExpectedNumericPlaceholder:
+				m.byok_manual_expected_numeric_placeholder({}, opt),
+			manualTolerancePlaceholder: m.byok_manual_tolerance_placeholder({}, opt),
+			manualExplanationPlaceholder: m.byok_manual_explanation_placeholder(
+				{},
+				opt
+			),
+			forwardStepLabelFormat: (stepNumber, description) =>
+				m.byok_forward_step_label({ stepNumber, description }, opt),
+			coachingPromptEli5Format: (questionId) =>
+				m.byok_coaching_prompt_eli5({ questionId }, opt),
+			coachingPromptStepHintFormat: (questionId) =>
+				m.byok_coaching_prompt_step_hint({ questionId }, opt),
+			coachingPromptDeepFormulaFormat: (questionId) =>
+				m.byok_coaching_prompt_deep_formula({ questionId }, opt)
 		},
 		admin: {
 			sectionAria: m.admin_section_aria({}, opt),

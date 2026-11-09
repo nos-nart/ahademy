@@ -1,17 +1,46 @@
+import { readFileSync } from "node:fs"
+import { dirname, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "@effect/vitest"
+import { fakeText } from "@tanstack/ai/testing"
 import { Effect, Layer, Stream } from "effect"
 import { LanguageModel } from "effect/ai"
 import {
+	ahademyKeyedByokAdapters,
+	applyStickyModelSelectionToTutorThread,
 	askByokFollowUpQuestion,
+	askByokFollowUpWithTanStackAi,
 	BackwardNodeId,
+	buildStructuredManualExamQuestion,
+	buildTutorFollowUpHistoryMessages,
+	BYOK_PROVIDER_CATALOG,
+	ByokHomeworkBreakdownToolSchema,
 	ConceptId,
+	createByokModelSelection,
+	decodePersistedTutorThreadStore,
+	encodePersistedTutorThreadStore,
+	examQuestionsToImportCandidates,
 	formatCopyableStudentPrompt,
 	generateByokHomeworkBreakdown,
+	generateByokHomeworkBreakdownWithTanStackAi,
+	makeByokTanStackAdapter,
 	makeGeminiByokLanguageModelLayer,
 	makeStudentTutorPrompt,
+	maskByokApiKey,
+	normalizeByokModelSlug,
+	type PersistedTutorThreadDraft,
 	QuestionId,
+	readCustomByokModelEntries,
+	resolveSelectableByokModel,
+	scrubByokSecrets,
+	setTutorThreadModelSelection,
+	splitMultiQuestionExerciseText,
+	streamByokFollowUpWithTanStackAi,
 	STUDENT_TUTOR_BASE_SYSTEM_PROMPT,
-	validateByokApiKey
+	TutorThreadId,
+	tutorThreadHasUserContent,
+	validateByokApiKey,
+	validateCustomByokModelSlug
 } from "../src/index"
 
 const sampleBreakdownJson = JSON.stringify({
@@ -166,11 +195,13 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 	it.effect("executes makeGeminiByokLanguageModelLayer with custom fetch transport and rejects blank API keys", () =>
 		Effect.gen(function*() {
 			let capturedUrl = ""
+			let capturedHeaders: Record<string, string> = {}
 			const customLayer = makeGeminiByokLanguageModelLayer({
 				apiKey: "test-gemini-key-123",
 				model: "gemini-2.5-flash",
-				fetchFn: async (url) => {
+				fetchFn: async (url, init) => {
 					capturedUrl = String(url)
+					capturedHeaders = (init?.headers ?? {}) as Record<string, string>
 					return new Response(
 						JSON.stringify({
 							candidates: [
@@ -191,7 +222,8 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 			}).pipe(Effect.provide(customLayer))
 
 			expect(capturedUrl).toContain("gemini-2.5-flash:generateContent")
-			expect(capturedUrl).toContain("key=test-gemini-key-123")
+			expect(capturedUrl).not.toContain("test-gemini-key-123")
+			expect(capturedHeaders["x-goog-api-key"]).toBe("test-gemini-key-123")
 			expect(breakdown.title).toBe("Chuyen dong nem ngang")
 
 			const blankKeyResult = yield* Effect.exit(validateByokApiKey("   "))
@@ -221,5 +253,465 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 			)
 			expect(errorCallResult._tag).toBe("Failure")
 		})
+	)
+
+	it.effect("executes @tanstack/ai-effect chat + toolSchema with fakeText and multi-provider BYOK adapters", () =>
+		Effect.gen(function*() {
+			expect(BYOK_PROVIDER_CATALOG.gemini.defaultModel).toBe("gemini-2.5-flash")
+			expect(BYOK_PROVIDER_CATALOG.openai.defaultModel).toBe("gpt-5-mini")
+			expect(BYOK_PROVIDER_CATALOG.anthropic.defaultModel).toBe("claude-sonnet-4-5")
+			expect(BYOK_PROVIDER_CATALOG.openrouter.defaultModel).toBe(
+				"google/gemini-2.5-flash"
+			)
+			expect(normalizeByokModelSlug("  openai/gpt-5-mini  ")).toBe(
+				"openai/gpt-5-mini"
+			)
+			expect(maskByokApiKey("sk-proj-1234567890abcdef")).toContain("...")
+			expect(
+				scrubByokSecrets("Error with key sk-proj-1234567890abcdef", [
+					"sk-proj-1234567890abcdef"
+				])
+			).toContain("[redacted]")
+			expect(ByokHomeworkBreakdownToolSchema["~standard"].vendor).toBe(
+				"effect"
+			)
+
+			const scriptedBreakdownJson = JSON.stringify({
+				...JSON.parse(sampleBreakdownJson),
+				socraticHints: [
+					{
+						stage: "orientation",
+						title: "Xác định đại lượng cần tìm",
+						hintMarkdown: "Đề bài yêu cầu tìm tầm bay xa $L$ theo phương ngang.",
+						guidingQuestion: "Chuyển động theo phương ngang là chuyển động gì?"
+					},
+					{
+						stage: "bridge",
+						title: "Liên hệ thời gian rơi",
+						hintMarkdown: "Thời gian bay ngang bằng thời gian rơi tự do từ độ cao $h$.",
+						guidingQuestion: "Công thức tính thời gian rơi tự do $t$ theo $h$ và $g$ là gì?"
+					}
+				],
+				commonTrapWarning: "Không nhầm lẫn vận tốc ngang $v_0$ với vận tốc chạm đất."
+			})
+
+			const fakeAdapter = fakeText({ model: "fake-stem-tutor" })
+			fakeAdapter.setResponses([{ text: scriptedBreakdownJson }])
+
+			const breakdown = yield* generateByokHomeworkBreakdownWithTanStackAi({
+				adapter: fakeAdapter,
+				studentQuestion: "Máy bay bay ngang ở độ cao 45m với v0 = 20m/s, tính tầm xa L?",
+				studentAttemptMarkdown: "Em tính t = h / g = 4.5s nhưng thấy đơn vị không khớp."
+			})
+
+			expect(breakdown.title).toBe("Chuyen dong nem ngang")
+			expect(breakdown.socraticHints?.length).toBe(2)
+			expect(breakdown.socraticHints?.[0]?.stage).toBe("orientation")
+			expect(breakdown.commonTrapWarning).toContain("v_0")
+
+			fakeAdapter.setResponses([
+				{
+					text: "Đúng rồi! Vì $h = \\frac{1}{2}gt^2$ nên $t = \\sqrt{\\frac{2h}{g}} = 3\\text{ s}$."
+				}
+			])
+
+			const streamedChunks = yield* Stream.runCollect(
+				streamByokFollowUpWithTanStackAi({
+					adapter: fakeAdapter,
+					studentQuestion: "Vì sao t = sqrt(2h/g)?"
+				})
+			)
+			expect(streamedChunks.length).toBeGreaterThan(0)
+
+			fakeAdapter.setResponses([
+				{
+					text: "Khi $v_0$ tăng gấp đôi thì $L = v_0 \\cdot t$ cũng tăng gấp đôi."
+				}
+			])
+			const followUpText = yield* askByokFollowUpWithTanStackAi({
+				adapter: fakeAdapter,
+				studentQuestion: "Nếu tăng gấp đôi v0 thì L thay đổi thế nào?",
+				priorMessages: [
+					{
+						role: "user",
+						content: "Tính tầm xa L?"
+					},
+					{
+						role: "assistant",
+						content: "Gợi ý: Tính thời gian rơi tự do $t = \\sqrt{2h/g}$ trước."
+					}
+				]
+			})
+			expect(followUpText).toContain("tăng gấp đôi")
+
+			const capturedProviders: Array<{ provider: string; url: string }> = []
+			for (const provider of [
+				"gemini",
+				"openai",
+				"anthropic",
+				"openrouter"
+			] as const) {
+				const adapter = makeByokTanStackAdapter({
+					provider,
+					apiKey: `key-for-${provider}-123456`,
+					model: BYOK_PROVIDER_CATALOG[provider].defaultModel,
+					fetchFn: async (url) => {
+						capturedProviders.push({ provider, url: String(url) })
+						if (provider === "gemini") {
+							return new Response(
+								JSON.stringify({
+									candidates: [
+										{
+											content: {
+												parts: [{ text: scriptedBreakdownJson }]
+											}
+										}
+									]
+								}),
+								{ status: 200, headers: { "Content-Type": "application/json" } }
+							)
+						}
+						if (provider === "anthropic") {
+							return new Response(
+								JSON.stringify({
+									content: [{ type: "text", text: scriptedBreakdownJson }]
+								}),
+								{ status: 200, headers: { "Content-Type": "application/json" } }
+							)
+						}
+						return new Response(
+							JSON.stringify({
+								choices: [
+									{
+										message: { content: scriptedBreakdownJson }
+									}
+								]
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					}
+				})
+
+				const providerBreakdown =
+					yield* generateByokHomeworkBreakdownWithTanStackAi({
+						adapter,
+						studentQuestion: "Tính tầm bay xa L",
+						attachments: [
+							{
+								attachmentId: "att-1",
+								fileName: "de-bai.png",
+								mimeType: "image/png",
+								dataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+							}
+						]
+					})
+				expect(providerBreakdown.title).toBe("Chuyen dong nem ngang")
+			}
+
+			expect(capturedProviders.map((entry) => entry.provider)).toEqual([
+				"gemini",
+				"openai",
+				"anthropic",
+				"openrouter"
+			])
+			expect(ahademyKeyedByokAdapters.gemini.provider).toBeDefined()
+			expect(ahademyKeyedByokAdapters.openai.provider).toBeDefined()
+			expect(ahademyKeyedByokAdapters.anthropic.provider).toBeDefined()
+			expect(ahademyKeyedByokAdapters.openrouter.provider).toBeDefined()
+		})
+	)
+
+	it("splits multi-question exercise text and converts structured manual or parsed exam questions", () => {
+		const singleCandidate = splitMultiQuestionExerciseText(
+			"Một vật rơi tự do từ độ cao $h = 45\\text{ m}$, lấy $g = 10\\text{ m/s}^2$. Tính thời gian rơi."
+		)
+		expect(singleCandidate.length).toBe(1)
+		expect(singleCandidate[0]?.label).toContain("Câu 1")
+
+		const multiCandidates = splitMultiQuestionExerciseText(
+			[
+				"Câu 1: Một vật rơi tự do từ độ cao 20m. Tính thời gian chạm đất.",
+				"A. 1s   B. 2s   C. 3s   D. 4s",
+				"",
+				"Câu 2: Máy bay bay ngang ở độ cao 45m với vận tốc 20m/s. Tính tầm bay xa L.",
+				"",
+				"Câu 3: Con lắc lò xo có k = 100 N/m, m = 0,1 kg. Tính tần số góc."
+			].join("\n")
+		)
+		expect(multiCandidates.length).toBe(3)
+		expect(multiCandidates[0]?.label).toBe("Câu 1")
+		expect(multiCandidates[1]?.promptMarkdown).toContain("45m")
+		expect(multiCandidates[2]?.promptMarkdown).toContain("100 N/m")
+
+		const manualMcq = buildStructuredManualExamQuestion({
+			questionType: "multiple_choice",
+			promptMarkdown: "Đơn vị của tần số là gì?",
+			choices: ["Hz", "s", "m/s", "N"],
+			correctChoiceIndex: 0,
+			explanationMarkdown: "Tần số có đơn vị là Hertz (Hz)."
+		})
+		expect(manualMcq._tag).toBe("MultipleChoiceQuestion")
+
+		const manualShort = buildStructuredManualExamQuestion({
+			questionType: "short_response",
+			promptMarkdown: "Tính tầm bay xa L (m) khi h = 45m, v0 = 20m/s.",
+			expectedNumericAnswer: 60,
+			tolerance: 0.5,
+			explanationMarkdown: "Áp dụng L = v0 * sqrt(2h/g)."
+		})
+		expect(manualShort._tag).toBe("ShortResponseQuestion")
+
+		const fromExamQuestions = examQuestionsToImportCandidates([
+			manualMcq,
+			manualShort
+		])
+		expect(fromExamQuestions.length).toBe(2)
+		expect(fromExamQuestions[0]?.sectionLabel).toContain("PHẦN I")
+		expect(fromExamQuestions[1]?.sectionLabel).toContain("PHẦN III")
+
+		expect(normalizeByokModelSlug(" sonnet ", "anthropic")).toBe(
+			"claude-sonnet-4-5"
+		)
+		expect(normalizeByokModelSlug("4o", "openai")).toBe("gpt-4o")
+
+		const customEntries = readCustomByokModelEntries(
+			[
+				" gpt-5-pro ",
+				"gpt-5-pro",
+				"gpt-5-mini",
+				{ slug: "o4-mini-high", label: "OpenAI o4-mini High" }
+			],
+			"openai"
+		)
+		expect(customEntries.map((e) => e.slug)).toEqual([
+			"gpt-5-pro",
+			"o4-mini-high"
+		])
+		expect(
+			resolveSelectableByokModel("openai", "gpt-5-pro", ["gpt-5-pro"])
+		).toBe("gpt-5-pro")
+		expect(
+			resolveSelectableByokModel("openai", "unlisted-custom-model", [
+				"gpt-5-pro"
+			])
+		).toBe("gpt-5-mini")
+
+		expect(validateCustomByokModelSlug("openai", "  ", [])).toEqual({
+			ok: false,
+			reason: "empty"
+		})
+		expect(validateCustomByokModelSlug("openai", "gpt-5-mini", [])).toEqual({
+			ok: false,
+			reason: "builtin"
+		})
+		expect(validateCustomByokModelSlug("openai", "4o", [])).toEqual({
+			ok: false,
+			reason: "builtin"
+		})
+		expect(
+			validateCustomByokModelSlug("openai", "gpt-5-pro", ["gpt-5-pro"])
+		).toEqual({
+			ok: false,
+			reason: "duplicate"
+		})
+		expect(
+			validateCustomByokModelSlug("openai", " gpt-5-pro ", [])
+		).toEqual({
+			ok: true,
+			slug: "gpt-5-pro"
+		})
+
+		const withPreambleCandidates = splitMultiQuestionExerciseText(
+			[
+				"ĐỀ ÔN TẬP VẬT LÝ 10 — CHƯƠNG NÉM NGANG",
+				"Câu 1: Vật rơi tự do từ h = 20m. Tính t.",
+				"Câu 2: Máy bay bay ngang với v0 = 20m/s ở h = 45m. Tính L."
+			].join("\n")
+		)
+		expect(withPreambleCandidates.length).toBe(2)
+		expect(withPreambleCandidates[0]?.label).toBe("Câu 1")
+		expect(withPreambleCandidates[1]?.label).toBe("Câu 2")
+
+		const stickyMap = {
+			gemini: createByokModelSelection("gemini", "gemini-2.5-pro")
+		}
+		const baseThread: PersistedTutorThreadDraft = {
+			queueItemId: "q-1",
+			threadId: TutorThreadId.makeUnsafe("ahademy-byok-q-1"),
+			label: "Câu 1",
+			sectionLabel: "Tự nhập",
+			studentQuestion: "Tính L?",
+			studentAttemptMarkdown: "Em tính t = 3s",
+			followUpDraft: "Vì sao g = 10?",
+			examQuestion: manualShort,
+			attachments: [],
+			breakdown: null,
+			unlockedHintCount: 1,
+			isSolutionRevealed: false,
+			followUpMessages: []
+		}
+		expect(tutorThreadHasUserContent(baseThread)).toBe(true)
+
+		const emptyFollowUpHistory = buildTutorFollowUpHistoryMessages({
+			studentQuestion: "Tính L?",
+			breakdown: null,
+			followUpMessages: []
+		})
+		expect(emptyFollowUpHistory).toEqual([])
+
+		const withSticky = applyStickyModelSelectionToTutorThread(
+			baseThread,
+			stickyMap,
+			"gemini"
+		)
+		expect(withSticky.activeProvider).toBe("gemini")
+		expect(withSticky.modelSelectionByProvider?.gemini?.model).toBe(
+			"gemini-2.5-pro"
+		)
+
+		const withExplicit = setTutorThreadModelSelection(
+			withSticky,
+			createByokModelSelection("openai", "gpt-5"),
+			{ explicit: true }
+		)
+		expect(withExplicit.modelSelectionExplicit).toBe(true)
+		expect(withExplicit.activeProvider).toBe("openai")
+
+		const encodedStore = encodePersistedTutorThreadStore({
+			threads: [
+				{
+					...withExplicit,
+					modelSelectionByProvider: {
+						gemini: createByokModelSelection("gemini", "gemini-2.5-pro"),
+						openai: createByokModelSelection("openai", "gpt-5")
+					}
+				}
+			],
+			activeQueueItemId: "q-1",
+			stickyModelSelectionByProvider: stickyMap,
+			stickyActiveProvider: "openai"
+		})
+		const decodedStore = decodePersistedTutorThreadStore(encodedStore)
+		expect(decodedStore?.threads.length).toBe(1)
+		expect(decodedStore?.threads[0]?.followUpDraft).toBe("Vì sao g = 10?")
+		expect(decodedStore?.threads[0]?.examQuestion?._tag).toBe(
+			"ShortResponseQuestion"
+		)
+		expect(decodedStore?.stickyActiveProvider).toBe("openai")
+		expect(decodePersistedTutorThreadStore("invalid-json")).toBeNull()
+
+		const currentDir = dirname(fileURLToPath(import.meta.url))
+		const byokTutorSource = readFileSync(
+			resolve(currentDir, "../src/ai/byok-tutor.ts"),
+			"utf8"
+		)
+		expect(byokTutorSource).not.toContain("?key=")
+	})
+
+	it.effect(
+		"defaults omitted socraticHints to [], scrubs API keys on network errors, and preserves Gemini multi-turn roles",
+		() =>
+			Effect.gen(function*() {
+				const rawWithoutHints = JSON.parse(sampleBreakdownJson) as Record<
+					string,
+					unknown
+				>
+				delete rawWithoutHints.socraticHints
+
+				const breakdownAdapter = makeByokTanStackAdapter({
+					provider: "gemini",
+					apiKey: "AIzaSySecretKey1234567890",
+					fetchFn: async () =>
+						new Response(
+							JSON.stringify({
+								candidates: [
+									{
+										content: {
+											parts: [{ text: JSON.stringify(rawWithoutHints) }]
+										}
+									}
+								]
+							}),
+							{ status: 200 }
+						)
+				})
+
+				const decoded = yield* generateByokHomeworkBreakdownWithTanStackAi({
+					adapter: breakdownAdapter,
+					studentQuestion: "Tính tầm bay xa L?"
+				})
+				expect(decoded.socraticHints).toEqual([])
+
+				let capturedUrl = ""
+				let capturedHeaders: Record<string, string> = {}
+				let capturedBody: Record<string, unknown> = {}
+				const multiTurnGeminiAdapter = makeByokTanStackAdapter({
+					provider: "gemini",
+					apiKey: "AIzaSyMultiTurnSecretKey",
+					fetchFn: async (input, init) => {
+						capturedUrl = String(input)
+						capturedHeaders = (init?.headers ?? {}) as Record<string, string>
+						capturedBody = JSON.parse(String(init?.body ?? "{}")) as Record<
+							string,
+							unknown
+						>
+						return new Response(
+							JSON.stringify({
+								candidates: [
+									{
+										content: {
+											parts: [{ text: "Gợi ý tiếp theo: thay t = 3s vào L." }]
+										}
+									}
+								]
+							}),
+							{ status: 200 }
+						)
+					}
+				})
+
+				const followUpReply = yield* askByokFollowUpWithTanStackAi({
+					adapter: multiTurnGeminiAdapter,
+					studentQuestion: "Bước tiếp theo là gì ạ?",
+					priorMessages: [
+						{ role: "user", content: "Em cần tính tầm bay xa L." },
+						{ role: "assistant", content: "Em đã tìm được thời gian rơi t chưa?" }
+					]
+				})
+				expect(followUpReply).toContain("Gợi ý tiếp theo")
+				expect(capturedUrl).not.toContain("AIzaSyMultiTurnSecretKey")
+				expect(capturedHeaders["x-goog-api-key"]).toBe(
+					"AIzaSyMultiTurnSecretKey"
+				)
+				const contents = (capturedBody.contents ?? []) as ReadonlyArray<{
+					readonly role: string
+				}>
+				expect(contents.map((item) => item.role)).toEqual([
+					"user",
+					"model",
+					"user"
+				])
+
+				const failingNetworkAdapter = makeByokTanStackAdapter({
+					provider: "openai",
+					apiKey: "sk-proj-super-secret-token-999",
+					fetchFn: async () => {
+						throw new Error(
+							"DNS lookup failed for Bearer sk-proj-super-secret-token-999"
+						)
+					}
+				})
+
+				const networkFailure = yield* Effect.flip(
+					generateByokHomeworkBreakdownWithTanStackAi({
+						adapter: failingNetworkAdapter,
+						studentQuestion: "Tính L?"
+					})
+				)
+				expect(networkFailure.message).not.toContain(
+					"sk-proj-super-secret-token-999"
+				)
+				expect(networkFailure.message).toContain("[redacted]")
+			})
 	)
 })

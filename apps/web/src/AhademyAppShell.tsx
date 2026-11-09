@@ -127,6 +127,7 @@ export type AhademyNavTab =
 	| "exam"
 	| "progress"
 	| "community"
+	| "tutor"
 	| "admin"
 	| "settings"
 	| "login"
@@ -156,6 +157,7 @@ type PrimaryNavTab =
 	| "exam"
 	| "progress"
 	| "community"
+	| "tutor"
 	| "admin"
 
 const NAV_TABS: ReadonlyArray<PrimaryNavTab> = [
@@ -164,8 +166,37 @@ const NAV_TABS: ReadonlyArray<PrimaryNavTab> = [
 	"exam",
 	"progress",
 	"community",
+	"tutor",
 	"admin"
 ]
+
+const buildByokCoachingProps = (
+	activeAiRequest: QuestionAiCoachingRequest | null,
+	byokMessages: {
+		readonly coachingPromptEli5Format: (questionId: string) => string
+		readonly coachingPromptStepHintFormat: (questionId: string) => string
+		readonly coachingPromptDeepFormulaFormat: (questionId: string) => string
+	}
+) =>
+	activeAiRequest !== null
+		? {
+				examQuestion: activeAiRequest.question,
+				referenceSolutionMarkdown: activeAiRequest.referenceSolutionMarkdown,
+				coachingStyle: activeAiRequest.coachingStyle,
+				initialQuestion:
+					activeAiRequest.coachingStyle === "eli5"
+						? byokMessages.coachingPromptEli5Format(
+								activeAiRequest.question.questionId
+							)
+						: activeAiRequest.coachingStyle === "step_by_step_hint"
+							? byokMessages.coachingPromptStepHintFormat(
+									activeAiRequest.question.questionId
+								)
+							: byokMessages.coachingPromptDeepFormulaFormat(
+									activeAiRequest.question.questionId
+								)
+			}
+		: {}
 
 export const SHELL_CONTAINER_CLASS = "mx-auto w-full max-w-6xl px-6"
 
@@ -175,6 +206,7 @@ const TAB_HREFS: Record<AhademyNavTab, string> = {
 	exam: "/exam",
 	progress: "/progress",
 	community: "/community",
+	tutor: "/tutor",
 	admin: "/admin",
 	settings: "/settings",
 	login: "/login",
@@ -950,24 +982,16 @@ function AhademyAppShellBody({
 				data-slot="app-container"
 				className={`${SHELL_CONTAINER_CLASS} flex-1 space-y-8 py-8`}
 			>
-				{isByokDrawerOpen && (
+				{isByokDrawerOpen && activeTab !== "tutor" && (
 					<ByokHomeworkSolverDrawer
+						mode="drawer"
 						conceptId={activeConcept.conceptId}
 						conceptPack={activeConcept}
-						{...(activeAiRequest !== null
-							? {
-									examQuestion: activeAiRequest.question,
-									referenceSolutionMarkdown:
-										activeAiRequest.referenceSolutionMarkdown,
-									coachingStyle: activeAiRequest.coachingStyle,
-									initialQuestion:
-										activeAiRequest.coachingStyle === "eli5"
-											? `Giải thích thật dễ hiểu (ELI5) cho em câu ${activeAiRequest.question.questionId} này với ạ!`
-											: activeAiRequest.coachingStyle === "step_by_step_hint"
-												? `Gợi ý từng bước tư duy ngược cho câu ${activeAiRequest.question.questionId} mà không lộ đáp án ngay nhé!`
-												: `Giải thích chi tiết ý nghĩa và đơn vị các đại lượng trong công thức của câu ${activeAiRequest.question.questionId}.`
-								}
-							: {})}
+						onOpenFullPageTutor={() => {
+							setIsByokDrawerOpen(false)
+							selectTab("tutor")
+						}}
+						{...buildByokCoachingProps(activeAiRequest, t.byok)}
 					/>
 				)}
 
@@ -1255,6 +1279,15 @@ function AhademyAppShellBody({
 							onEndorseReplyAsTeacher={(replyId) =>
 								endorseCommunityReplyAsTeacherInAtoms(registry, replyId)
 							}
+						/>
+					)}
+
+					{activeTab === "tutor" && (
+						<ByokHomeworkSolverDrawer
+							mode="page"
+							conceptId={activeConcept.conceptId}
+							conceptPack={activeConcept}
+							{...buildByokCoachingProps(activeAiRequest, t.byok)}
 						/>
 					)}
 

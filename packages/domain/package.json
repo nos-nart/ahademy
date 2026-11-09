@@ -74,6 +74,8 @@
 		"test": "vp test run"
 	},
 	"dependencies": {
+		"@tanstack/ai": "catalog:",
+		"@tanstack/ai-effect": "catalog:",
 		"@typeonce/effect-machine": "catalog:",
 		"effect": "catalog:"
 	},

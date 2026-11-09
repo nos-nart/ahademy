@@ -1,13 +1,39 @@
 import {
+	applyStickyModelSelectionToTutorThread,
+	askByokFollowUpWithTanStackAi,
+	BYOK_PROVIDER_CATALOG,
+	type ByokCoachingStyle,
 	type ByokHomeworkBreakdown,
+	type ByokModelSelection,
+	type ByokProviderKind,
+	type ByokQuestionAttachment,
+	buildStructuredManualExamQuestion,
+	buildTutorFollowUpHistoryMessages,
 	type ConceptId,
 	type ConceptPack,
+	type CustomByokModelEntry,
+	createByokModelSelection,
+	decodePersistedTutorThreadStore,
 	type ExamQuestion,
+	encodePersistedTutorThreadStore,
+	examQuestionsToImportCandidates,
 	formatCopyableStudentPrompt,
-	generateByokHomeworkBreakdown,
-	makeGeminiByokLanguageModelLayer,
-	STUDENT_TUTOR_BASE_SYSTEM_PROMPT,
-	type TutorCoachingStyle
+	generateByokHomeworkBreakdownWithTanStackAi,
+	type ImportedExerciseCandidate,
+	makeByokTanStackAdapter,
+	maskByokApiKey,
+	parseDocxMockExam,
+	parsePdfExamArchive,
+	readCustomByokModelEntries,
+	resolveSelectableByokModel,
+	type StudentTutorContext,
+	setTutorThreadModelSelection,
+	splitMultiQuestionExerciseText,
+	TUTOR_THREADS_STORAGE_KEY,
+	type TutorFollowUpTurn,
+	TutorThreadId,
+	tutorThreadHasUserContent,
+	validateCustomByokModelSlug
 } from "@ahademy/domain"
 import {
 	Badge,
@@ -18,33 +44,843 @@ import {
 	CardHeader,
 	CardTitle,
 	Input,
+	Select,
+	SensitiveInput,
 	StemMarkdownRenderer,
 	Textarea
 } from "@ahademy/ui"
 import { Effect } from "effect"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
-import { useI18n } from "./i18n"
+import { type I18nMessages, useI18n } from "./i18n"
 
 export const BYOK_GEMINI_KEY_STORAGE_KEY = "ahademy.byok.geminiApiKey"
 
+const getProviderKeyStorageKey = (provider: ByokProviderKind): string =>
+	provider === "gemini"
+		? BYOK_GEMINI_KEY_STORAGE_KEY
+		: `ahademy.byok.apiKey.${provider}`
+
+const getProviderCustomModelsStorageKey = (
+	provider: ByokProviderKind
+): string => `ahademy.byok.customModels.${provider}`
+
+const readStorageString = (key: string): string => {
+	if (typeof window === "undefined" || !("localStorage" in window)) {
+		return ""
+	}
+	try {
+		return window.localStorage.getItem(key) ?? ""
+	} catch {
+		return ""
+	}
+}
+
+const writeStorageString = (key: string, value: string): void => {
+	if (typeof window === "undefined" || !("localStorage" in window)) {
+		return
+	}
+	try {
+		if (value.trim().length === 0) {
+			window.localStorage.removeItem(key)
+		} else {
+			window.localStorage.setItem(key, value.trim())
+		}
+	} catch {
+		// Ignore quota or sandboxed storage errors
+	}
+}
+
+export type ByokExerciseIntakeMode =
+	| "fast_paste"
+	| "file_import"
+	| "manual_structured"
+
+export type { TutorFollowUpTurn } from "@ahademy/domain"
+
+export interface TutorQueueQuestionItem {
+	readonly queueItemId: string
+	readonly threadId: TutorThreadId
+	readonly label: string
+	readonly sectionLabel: string
+	readonly studentQuestion: string
+	readonly studentAttemptMarkdown: string
+	readonly followUpDraft: string
+	readonly examQuestion?: ExamQuestion | undefined
+	readonly referenceSolutionMarkdown?: string | undefined
+	readonly attachments: ReadonlyArray<ByokQuestionAttachment>
+	readonly breakdown: ByokHomeworkBreakdown | null
+	readonly unlockedHintCount: number
+	readonly isSolutionRevealed: boolean
+	readonly followUpMessages: ReadonlyArray<TutorFollowUpTurn>
+	readonly modelSelectionByProvider?:
+		| Partial<Readonly<Record<ByokProviderKind, ByokModelSelection>>>
+		| undefined
+	readonly activeProvider?: ByokProviderKind | undefined
+	readonly modelSelectionExplicit?: boolean | undefined
+}
+
 export interface ByokHomeworkSolverDrawerProps {
+	readonly mode?: "drawer" | "page" | undefined
+	readonly initialProvider?: ByokProviderKind | undefined
+	readonly initialIntakeMode?: ByokExerciseIntakeMode | undefined
+	readonly initialCustomModels?:
+		| Partial<Readonly<Record<ByokProviderKind, ReadonlyArray<string>>>>
+		| undefined
+	readonly initialImportCandidates?:
+		| ReadonlyArray<ImportedExerciseCandidate>
+		| undefined
 	readonly conceptId?: ConceptId | undefined
 	readonly conceptPack?: ConceptPack | undefined
 	readonly examQuestion?: ExamQuestion | undefined
 	readonly referenceSolutionMarkdown?: string | undefined
-	readonly coachingStyle?: TutorCoachingStyle | undefined
+	readonly coachingStyle?: ByokCoachingStyle | undefined
 	readonly initialQuestion?: string | undefined
 	readonly initialBreakdown?: ByokHomeworkBreakdown | undefined
-	readonly onShareWithCommunity?:
-		| ((input: {
+	readonly onShareAnalogy?:
+		| ((analogy: {
 				readonly title: string
 				readonly bodyMarkdown: string
 		  }) => void)
 		| undefined
+	readonly onOpenFullPageTutor?: (() => void) | undefined
+	readonly fetchFn?: typeof globalThis.fetch | undefined
+}
+
+type ManualQuestionVariant =
+	| "multiple_choice"
+	| "true_false_cluster"
+	| "short_response"
+
+interface ManualStructuredDraftState {
+	readonly questionType: ManualQuestionVariant
+	readonly prompt: string
+	readonly choices: readonly [string, string, string, string]
+	readonly correctIndex: 0 | 1 | 2 | 3
+	readonly statementTruthValues: readonly [boolean, boolean, boolean, boolean]
+	readonly expectedNumeric: string
+	readonly tolerance: string
+	readonly explanation: string
+}
+
+const INITIAL_MANUAL_DRAFT: ManualStructuredDraftState = {
+	questionType: "multiple_choice",
+	prompt: "",
+	choices: ["", "", "", ""],
+	correctIndex: 0,
+	statementTruthValues: [true, false, true, false],
+	expectedNumeric: "0",
+	tolerance: "0.01",
+	explanation: ""
+}
+
+const ALL_PROVIDERS: ReadonlyArray<ByokProviderKind> = [
+	"gemini",
+	"openai",
+	"anthropic",
+	"openrouter"
+]
+
+const CHOICE_LETTERS = ["A", "B", "C", "D"] as const
+const STATEMENT_LETTERS = ["a", "b", "c", "d"] as const
+
+const readCustomSlugsForProvider = (
+	provider: ByokProviderKind
+): ReadonlyArray<string> => {
+	const raw = readStorageString(getProviderCustomModelsStorageKey(provider))
+	if (raw.length === 0) {
+		return []
+	}
+	try {
+		const parsed: unknown = JSON.parse(raw)
+		return readCustomByokModelEntries(parsed, provider).map(
+			(entry) => entry.slug
+		)
+	} catch {
+		return []
+	}
+}
+
+const createDefaultTutorQueueItem = (input: {
+	readonly queueItemId: string
+	readonly label: string
+	readonly sectionLabel: string
+	readonly studentQuestion?: string | undefined
+	readonly examQuestion?: ExamQuestion | undefined
+	readonly referenceSolutionMarkdown?: string | undefined
+	readonly breakdown?: ByokHomeworkBreakdown | null | undefined
+	readonly stickyModelSelectionByProvider: Partial<
+		Readonly<Record<ByokProviderKind, ByokModelSelection>>
+	>
+	readonly stickyActiveProvider: ByokProviderKind
+}): TutorQueueQuestionItem => {
+	const resolvedBreakdown = input.breakdown ?? null
+	return applyStickyModelSelectionToTutorThread<TutorQueueQuestionItem>(
+		{
+			queueItemId: input.queueItemId,
+			threadId: TutorThreadId.makeUnsafe(`ahademy-byok-${input.queueItemId}`),
+			label: input.label,
+			sectionLabel: input.sectionLabel,
+			studentQuestion: input.studentQuestion ?? "",
+			studentAttemptMarkdown: "",
+			followUpDraft: "",
+			...(input.examQuestion !== undefined
+				? { examQuestion: input.examQuestion }
+				: {}),
+			...(input.referenceSolutionMarkdown !== undefined
+				? { referenceSolutionMarkdown: input.referenceSolutionMarkdown }
+				: {}),
+			attachments: [],
+			breakdown: resolvedBreakdown,
+			unlockedHintCount:
+				resolvedBreakdown?.socraticHints !== undefined
+					? Math.max(1, resolvedBreakdown.socraticHints.length)
+					: 1,
+			isSolutionRevealed: resolvedBreakdown !== null,
+			followUpMessages: []
+		},
+		input.stickyModelSelectionByProvider,
+		input.stickyActiveProvider
+	)
+}
+
+const buildStudentTutorContextFromItem = (
+	item: TutorQueueQuestionItem,
+	overrides: {
+		readonly studentQuestion: string
+		readonly conceptId?: ConceptId | undefined
+		readonly conceptPack?: ConceptPack | undefined
+		readonly coachingStyle?: ByokCoachingStyle | undefined
+	}
+): StudentTutorContext => ({
+	studentQuestion: overrides.studentQuestion,
+	...(item.studentAttemptMarkdown.trim().length > 0
+		? { studentAttemptMarkdown: item.studentAttemptMarkdown }
+		: {}),
+	...(overrides.conceptId !== undefined
+		? { conceptId: overrides.conceptId }
+		: {}),
+	...(overrides.conceptPack !== undefined
+		? { conceptPack: overrides.conceptPack }
+		: {}),
+	...(item.examQuestion !== undefined
+		? { examQuestion: item.examQuestion }
+		: {}),
+	...(item.referenceSolutionMarkdown !== undefined
+		? { referenceSolutionMarkdown: item.referenceSolutionMarkdown }
+		: {}),
+	...(overrides.coachingStyle !== undefined
+		? { coachingStyle: overrides.coachingStyle }
+		: {}),
+	...(item.attachments.length > 0 ? { attachments: item.attachments } : {})
+})
+
+interface ByokProviderConfigPanelProps {
+	readonly provider: ByokProviderKind
+	readonly selectedModel: string
+	readonly availableModels: ReadonlyArray<CustomByokModelEntry>
+	readonly customModels: ReadonlyArray<string>
+	readonly customModelDraft: string
+	readonly apiKey: string
+	readonly apiKeyLabelText: string
+	readonly keyPlaceholder: string
+	readonly byokMessages: I18nMessages["byok"]
+	readonly onSelectProvider: (next: ByokProviderKind) => void
+	readonly onSelectModel: (next: string) => void
+	readonly onCustomModelDraftChange: (next: string) => void
+	readonly onAddCustomModel: () => void
+	readonly onRemoveCustomModel: (slug: string) => void
+	readonly onApiKeyChange: (next: string) => void
+}
+
+function ByokProviderConfigPanel({
+	provider,
+	selectedModel,
+	availableModels,
+	customModels,
+	customModelDraft,
+	apiKey,
+	apiKeyLabelText,
+	keyPlaceholder,
+	byokMessages,
+	onSelectProvider,
+	onSelectModel,
+	onCustomModelDraftChange,
+	onAddCustomModel,
+	onRemoveCustomModel,
+	onApiKeyChange
+}: ByokProviderConfigPanelProps) {
+	const providerCatalog = BYOK_PROVIDER_CATALOG[provider]
+	return (
+		<div className="space-y-3">
+			<div className="grid gap-3 rounded-lg border border-border bg-muted/20 p-3 sm:grid-cols-3">
+				<div className="space-y-1">
+					<label
+						htmlFor="byok-provider-trigger"
+						className="text-xs font-medium"
+					>
+						{byokMessages.providerLabel}
+					</label>
+					<Select.Root
+						value={provider}
+						onValueChange={(next) => {
+							if (
+								next === "gemini" ||
+								next === "openai" ||
+								next === "anthropic" ||
+								next === "openrouter"
+							) {
+								onSelectProvider(next)
+							}
+						}}
+					>
+						<Select.Trigger
+							id="byok-provider-trigger"
+							data-slot="byok-provider-select"
+							aria-label={byokMessages.providerLabel}
+							className="w-full text-xs font-semibold"
+						>
+							<Select.Value>{providerCatalog.label}</Select.Value>
+							<Select.Icon />
+						</Select.Trigger>
+						<Select.Portal>
+							<Select.Positioner>
+								<Select.Popup>
+									<Select.List>
+										{ALL_PROVIDERS.map((provId) => (
+											<Select.Item key={provId} value={provId}>
+												<Select.ItemText>
+													{BYOK_PROVIDER_CATALOG[provId].label}
+												</Select.ItemText>
+												<Select.ItemIndicator>✓</Select.ItemIndicator>
+											</Select.Item>
+										))}
+									</Select.List>
+								</Select.Popup>
+							</Select.Positioner>
+						</Select.Portal>
+					</Select.Root>
+				</div>
+
+				<div className="space-y-1">
+					<label htmlFor="byok-model-trigger" className="text-xs font-medium">
+						{byokMessages.modelLabel}
+					</label>
+					<Select.Root
+						value={selectedModel}
+						onValueChange={(next) => {
+							if (typeof next === "string" && next.length > 0) {
+								onSelectModel(next)
+							}
+						}}
+					>
+						<Select.Trigger
+							id="byok-model-trigger"
+							data-slot="byok-model-select"
+							aria-label={byokMessages.modelLabel}
+							className="w-full text-xs font-semibold"
+						>
+							<Select.Value>{selectedModel}</Select.Value>
+							<Select.Icon />
+						</Select.Trigger>
+						<Select.Portal>
+							<Select.Positioner>
+								<Select.Popup>
+									<Select.List>
+										{availableModels.map((modelOption) => (
+											<Select.Item
+												key={modelOption.slug}
+												value={modelOption.slug}
+											>
+												<Select.ItemText>{modelOption.label}</Select.ItemText>
+												<Select.ItemIndicator>✓</Select.ItemIndicator>
+											</Select.Item>
+										))}
+									</Select.List>
+								</Select.Popup>
+							</Select.Positioner>
+						</Select.Portal>
+					</Select.Root>
+				</div>
+
+				<div className="space-y-1">
+					<label
+						htmlFor="byok-custom-model-slug"
+						className="text-xs font-medium"
+					>
+						{byokMessages.customModelLabel}
+					</label>
+					<div className="flex items-center gap-1.5">
+						<Input
+							id="byok-custom-model-slug"
+							data-slot="byok-custom-model-input"
+							value={customModelDraft}
+							onChange={(e) => onCustomModelDraftChange(e.target.value)}
+							onKeyDown={(e) => {
+								if (e.key === "Enter") {
+									e.preventDefault()
+									onAddCustomModel()
+								} else if (e.key === "Escape") {
+									e.preventDefault()
+									onCustomModelDraftChange("")
+								}
+							}}
+							placeholder={byokMessages.customModelPlaceholder}
+							className="h-9 text-xs"
+						/>
+						<Button
+							type="button"
+							size="xs"
+							variant="outline"
+							onClick={onAddCustomModel}
+						>
+							+
+						</Button>
+					</div>
+					{customModels.length > 0 && (
+						<div className="flex flex-wrap items-center gap-1 pt-1">
+							{customModels.map((slug) => (
+								<Badge
+									key={slug}
+									variant="secondary"
+									data-slot="byok-custom-model-chip"
+									className="flex items-center gap-1 text-[11px]"
+								>
+									<span>{slug}</span>
+									<button
+										type="button"
+										data-slot="byok-remove-custom-model-btn"
+										aria-label={byokMessages.removeCustomModelAriaFormat(slug)}
+										onClick={() => onRemoveCustomModel(slug)}
+										className="font-bold hover:text-destructive"
+									>
+										×
+									</button>
+								</Badge>
+							))}
+						</div>
+					)}
+				</div>
+			</div>
+
+			<div className="space-y-1.5">
+				<div className="flex items-center justify-between gap-2">
+					<label className="text-xs font-medium">{apiKeyLabelText}</label>
+					{apiKey.trim().length >= 6 && (
+						<Badge variant="outline" data-slot="byok-masked-key-badge">
+							Key {maskByokApiKey(apiKey)}
+						</Badge>
+					)}
+				</div>
+				<SensitiveInput
+					aria-label="Google AI Studio Gemini API Key"
+					placeholder={keyPlaceholder}
+					value={apiKey}
+					onChange={(e) => onApiKeyChange(e.target.value)}
+				/>
+			</div>
+		</div>
+	)
+}
+
+interface ByokImportPickerModalProps {
+	readonly importCandidates: ReadonlyArray<ImportedExerciseCandidate>
+	readonly filteredCandidates: ReadonlyArray<ImportedExerciseCandidate>
+	readonly selectedCandidateIds: ReadonlyArray<string>
+	readonly importFilterQuery: string
+	readonly byokMessages: I18nMessages["byok"]
+	readonly onFilterQueryChange: (next: string) => void
+	readonly onToggleCandidateSelection: (
+		candidateId: string,
+		checked: boolean
+	) => void
+	readonly onImportSingle: (candidate: ImportedExerciseCandidate) => void
+	readonly onImportBatch: (
+		candidates: ReadonlyArray<ImportedExerciseCandidate>
+	) => void
+	readonly onCancel: () => void
+}
+
+function ByokImportPickerModal({
+	importCandidates,
+	filteredCandidates,
+	selectedCandidateIds,
+	importFilterQuery,
+	byokMessages,
+	onFilterQueryChange,
+	onToggleCandidateSelection,
+	onImportSingle,
+	onImportBatch,
+	onCancel
+}: ByokImportPickerModalProps) {
+	return (
+		<div
+			data-slot="byok-import-picker"
+			className="space-y-3 rounded-lg border-2 border-primary/50 bg-muted/30 p-3"
+		>
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div>
+					<p className="text-xs font-bold">
+						{byokMessages.pickerDetectedHeadingFormat(importCandidates.length)}
+					</p>
+					<p className="text-xs text-muted-foreground">
+						{byokMessages.pickerDescription}
+					</p>
+				</div>
+				<div className="flex flex-wrap items-center gap-1.5">
+					<Button
+						type="button"
+						size="xs"
+						variant="default"
+						data-slot="byok-import-selected-questions"
+						onClick={() =>
+							onImportBatch(
+								importCandidates.filter((cand) =>
+									selectedCandidateIds.includes(cand.candidateId)
+								)
+							)
+						}
+					>
+						{byokMessages.pickerImportSelectedButtonFormat(
+							selectedCandidateIds.length
+						)}
+					</Button>
+					<Button
+						type="button"
+						size="xs"
+						variant="secondary"
+						data-slot="byok-import-all-questions"
+						onClick={() => onImportBatch(importCandidates)}
+					>
+						{byokMessages.pickerImportAllButtonFormat(importCandidates.length)}
+					</Button>
+					<Button type="button" size="xs" variant="ghost" onClick={onCancel}>
+						{byokMessages.pickerCancelButton}
+					</Button>
+				</div>
+			</div>
+
+			<Input
+				value={importFilterQuery}
+				onChange={(e) => onFilterQueryChange(e.target.value)}
+				placeholder={byokMessages.pickerFilterPlaceholder}
+				className="h-8 text-xs"
+			/>
+
+			<div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+				{filteredCandidates.map((cand) => {
+					const isChecked = selectedCandidateIds.includes(cand.candidateId)
+					return (
+						<div
+							key={cand.candidateId}
+							className="flex flex-wrap items-start justify-between gap-2 rounded border border-border bg-background p-2.5 text-xs"
+						>
+							<label className="flex flex-1 cursor-pointer items-start gap-2">
+								<input
+									type="checkbox"
+									checked={isChecked}
+									onChange={(e) =>
+										onToggleCandidateSelection(
+											cand.candidateId,
+											e.target.checked
+										)
+									}
+									className="mt-0.5"
+								/>
+								<div className="space-y-1">
+									<div className="flex flex-wrap items-center gap-1.5">
+										<span className="font-semibold">{cand.label}</span>
+										<Badge variant="outline">{cand.sectionLabel}</Badge>
+									</div>
+									<p className="line-clamp-2 text-muted-foreground">
+										{cand.promptMarkdown}
+									</p>
+								</div>
+							</label>
+							<Button
+								type="button"
+								size="xs"
+								variant="outline"
+								data-slot="byok-import-single-question"
+								onClick={() => onImportSingle(cand)}
+							>
+								{byokMessages.pickerSolveSingleButton}
+							</Button>
+						</div>
+					)
+				})}
+			</div>
+		</div>
+	)
+}
+
+interface ByokManualQuestionBuilderPanelProps {
+	readonly manualDraft: ManualStructuredDraftState
+	readonly byokMessages: I18nMessages["byok"]
+	readonly examMessages: I18nMessages["exam"]
+	readonly onChangeDraft: (
+		updater: (prev: ManualStructuredDraftState) => ManualStructuredDraftState
+	) => void
+	readonly onLoadManualQuestion: () => void
+}
+
+function ByokManualQuestionBuilderPanel({
+	manualDraft,
+	byokMessages,
+	examMessages,
+	onChangeDraft,
+	onLoadManualQuestion
+}: ByokManualQuestionBuilderPanelProps) {
+	return (
+		<div
+			data-slot="byok-manual-question-builder"
+			className="space-y-3 rounded-lg border border-border bg-muted/15 p-3"
+		>
+			<div className="grid gap-2 sm:grid-cols-2">
+				<div className="space-y-1">
+					<label htmlFor="byok-manual-qtype" className="text-xs font-medium">
+						{byokMessages.manualFormatLabel}
+					</label>
+					<Select.Root
+						value={manualDraft.questionType}
+						onValueChange={(next) => {
+							if (
+								next === "multiple_choice" ||
+								next === "true_false_cluster" ||
+								next === "short_response"
+							) {
+								onChangeDraft((prev) => ({
+									...prev,
+									questionType: next
+								}))
+							}
+						}}
+					>
+						<Select.Trigger
+							id="byok-manual-qtype"
+							aria-label={byokMessages.manualFormatLabel}
+							className="w-full text-xs font-semibold"
+						>
+							<Select.Value>{manualDraft.questionType}</Select.Value>
+							<Select.Icon />
+						</Select.Trigger>
+						<Select.Portal>
+							<Select.Positioner>
+								<Select.Popup>
+									<Select.List>
+										<Select.Item value="multiple_choice">
+											<Select.ItemText>
+												{byokMessages.manualTypeMcqLabel}
+											</Select.ItemText>
+											<Select.ItemIndicator>✓</Select.ItemIndicator>
+										</Select.Item>
+										<Select.Item value="true_false_cluster">
+											<Select.ItemText>
+												{byokMessages.manualTypeTfLabel}
+											</Select.ItemText>
+											<Select.ItemIndicator>✓</Select.ItemIndicator>
+										</Select.Item>
+										<Select.Item value="short_response">
+											<Select.ItemText>
+												{byokMessages.manualTypeShortLabel}
+											</Select.ItemText>
+											<Select.ItemIndicator>✓</Select.ItemIndicator>
+										</Select.Item>
+									</Select.List>
+								</Select.Popup>
+							</Select.Positioner>
+						</Select.Portal>
+					</Select.Root>
+				</div>
+
+				{manualDraft.questionType === "multiple_choice" && (
+					<div className="space-y-1">
+						<label
+							htmlFor="byok-manual-correct-choice"
+							className="text-xs font-medium"
+						>
+							{byokMessages.manualCorrectChoiceLabel}
+						</label>
+						<Select.Root
+							value={String(manualDraft.correctIndex)}
+							onValueChange={(next) => {
+								const idx = Number(next)
+								if (idx === 0 || idx === 1 || idx === 2 || idx === 3) {
+									onChangeDraft((prev) => ({
+										...prev,
+										correctIndex: idx
+									}))
+								}
+							}}
+						>
+							<Select.Trigger
+								id="byok-manual-correct-choice"
+								data-slot="byok-manual-correct-choice-select"
+								aria-label={byokMessages.manualCorrectChoiceLabel}
+								className="w-full text-xs font-semibold"
+							>
+								<Select.Value>
+									{CHOICE_LETTERS[manualDraft.correctIndex]}
+								</Select.Value>
+								<Select.Icon />
+							</Select.Trigger>
+							<Select.Portal>
+								<Select.Positioner>
+									<Select.Popup>
+										<Select.List>
+											{CHOICE_LETTERS.map((letter, idx) => (
+												<Select.Item key={letter} value={String(idx)}>
+													<Select.ItemText>{letter}</Select.ItemText>
+													<Select.ItemIndicator>✓</Select.ItemIndicator>
+												</Select.Item>
+											))}
+										</Select.List>
+									</Select.Popup>
+								</Select.Positioner>
+							</Select.Portal>
+						</Select.Root>
+					</div>
+				)}
+			</div>
+
+			<Textarea
+				value={manualDraft.prompt}
+				onChange={(e) =>
+					onChangeDraft((prev) => ({
+						...prev,
+						prompt: e.target.value
+					}))
+				}
+				placeholder={byokMessages.manualPromptPlaceholder}
+				rows={2}
+			/>
+
+			{manualDraft.questionType === "multiple_choice" ? (
+				<div className="grid gap-2 sm:grid-cols-2">
+					{CHOICE_LETTERS.map((letter, idx) => (
+						<Input
+							key={letter}
+							value={manualDraft.choices[idx] ?? ""}
+							onChange={(e) => {
+								const nextVal = e.target.value
+								onChangeDraft((prev) => {
+									const nextChoices: [string, string, string, string] = [
+										...prev.choices
+									]
+									nextChoices[idx as 0 | 1 | 2 | 3] = nextVal
+									return { ...prev, choices: nextChoices }
+								})
+							}}
+							placeholder={byokMessages.manualChoicePlaceholderFormat(letter)}
+							className="h-8 text-xs"
+						/>
+					))}
+				</div>
+			) : manualDraft.questionType === "true_false_cluster" ? (
+				<div className="grid gap-2 sm:grid-cols-2">
+					{STATEMENT_LETTERS.map((letter, idx) => {
+						const slotIndex = idx as 0 | 1 | 2 | 3
+						const isTrue = manualDraft.statementTruthValues[slotIndex]
+						return (
+							<div key={letter} className="flex items-center gap-1.5">
+								<Input
+									value={manualDraft.choices[slotIndex]}
+									onChange={(e) => {
+										const nextVal = e.target.value
+										onChangeDraft((prev) => {
+											const nextChoices: [string, string, string, string] = [
+												...prev.choices
+											]
+											nextChoices[slotIndex] = nextVal
+											return { ...prev, choices: nextChoices }
+										})
+									}}
+									placeholder={byokMessages.manualStatementPlaceholderFormat(
+										letter
+									)}
+									className="h-8 flex-1 text-xs"
+								/>
+								<Button
+									type="button"
+									size="xs"
+									variant={isTrue ? "default" : "outline"}
+									data-slot="byok-manual-statement-truth-toggle"
+									onClick={() =>
+										onChangeDraft((prev) => {
+											const nextTruth: [boolean, boolean, boolean, boolean] = [
+												...prev.statementTruthValues
+											]
+											nextTruth[slotIndex] = !nextTruth[slotIndex]
+											return {
+												...prev,
+												statementTruthValues: nextTruth
+											}
+										})
+									}
+								>
+									{isTrue ? examMessages.trueButton : examMessages.falseButton}
+								</Button>
+							</div>
+						)
+					})}
+				</div>
+			) : (
+				<div className="grid gap-2 sm:grid-cols-2">
+					<Input
+						value={manualDraft.expectedNumeric}
+						onChange={(e) =>
+							onChangeDraft((prev) => ({
+								...prev,
+								expectedNumeric: e.target.value
+							}))
+						}
+						placeholder={byokMessages.manualExpectedNumericPlaceholder}
+						className="h-8 text-xs"
+					/>
+					<Input
+						value={manualDraft.tolerance}
+						onChange={(e) =>
+							onChangeDraft((prev) => ({
+								...prev,
+								tolerance: e.target.value
+							}))
+						}
+						placeholder={byokMessages.manualTolerancePlaceholder}
+						className="h-8 text-xs"
+					/>
+				</div>
+			)}
+
+			<Input
+				value={manualDraft.explanation}
+				onChange={(e) =>
+					onChangeDraft((prev) => ({
+						...prev,
+						explanation: e.target.value
+					}))
+				}
+				placeholder={byokMessages.manualExplanationPlaceholder}
+				className="h-8 text-xs"
+			/>
+
+			<Button
+				type="button"
+				size="xs"
+				variant="secondary"
+				onClick={onLoadManualQuestion}
+			>
+				{byokMessages.manualLoadButton}
+			</Button>
+		</div>
+	)
 }
 
 export function ByokHomeworkSolverDrawer({
+	mode = "drawer",
+	initialProvider = "gemini",
+	initialIntakeMode = "fast_paste",
+	initialCustomModels,
+	initialImportCandidates = [],
 	conceptId,
 	conceptPack,
 	examQuestion,
@@ -52,189 +888,1299 @@ export function ByokHomeworkSolverDrawer({
 	coachingStyle,
 	initialQuestion = "",
 	initialBreakdown,
-	onShareWithCommunity
+	onShareAnalogy,
+	onOpenFullPageTutor,
+	fetchFn
 }: ByokHomeworkSolverDrawerProps) {
 	const { t } = useI18n()
-	const [apiKey, setApiKey] = useState<string>(() => {
-		if (
-			typeof window !== "undefined" &&
-			typeof window.localStorage !== "undefined"
-		) {
-			try {
-				return window.localStorage.getItem(BYOK_GEMINI_KEY_STORAGE_KEY) ?? ""
-			} catch {
-				return ""
-			}
-		}
-		return ""
+
+	const [persistedStore] = useState(() =>
+		decodePersistedTutorThreadStore(
+			readStorageString(TUTOR_THREADS_STORAGE_KEY)
+		)
+	)
+
+	const resolvedInitialProvider =
+		persistedStore?.stickyActiveProvider ?? initialProvider
+
+	const [provider, setProvider] = useState<ByokProviderKind>(
+		resolvedInitialProvider
+	)
+	const providerCatalog = BYOK_PROVIDER_CATALOG[provider]
+
+	const [apiKey, setApiKey] = useState<string>(() =>
+		readStorageString(getProviderKeyStorageKey(resolvedInitialProvider))
+	)
+	const [customModelsByProvider, setCustomModelsByProvider] = useState<
+		Readonly<Record<ByokProviderKind, ReadonlyArray<string>>>
+	>(() => ({
+		gemini: initialCustomModels?.gemini ?? readCustomSlugsForProvider("gemini"),
+		openai: initialCustomModels?.openai ?? readCustomSlugsForProvider("openai"),
+		anthropic:
+			initialCustomModels?.anthropic ?? readCustomSlugsForProvider("anthropic"),
+		openrouter:
+			initialCustomModels?.openrouter ??
+			readCustomSlugsForProvider("openrouter")
+	}))
+	const [stickyModelSelectionByProvider, setStickyModelSelectionByProvider] =
+		useState<Partial<Readonly<Record<ByokProviderKind, ByokModelSelection>>>>(
+			() =>
+				persistedStore?.stickyModelSelectionByProvider ?? {
+					[resolvedInitialProvider]: createByokModelSelection(
+						resolvedInitialProvider
+					)
+				}
+		)
+	const [selectedModel, setSelectedModel] = useState<string>(() => {
+		const stickyForInitial =
+			persistedStore?.stickyModelSelectionByProvider[resolvedInitialProvider]
+				?.model
+		return resolveSelectableByokModel(
+			resolvedInitialProvider,
+			stickyForInitial,
+			readCustomSlugsForProvider(resolvedInitialProvider)
+		)
 	})
-	const [studentQuestion, setStudentQuestion] =
-		useState<string>(initialQuestion)
-	const [breakdown, setBreakdown] = useState<
-		ByokHomeworkBreakdown | undefined
-	>(initialBreakdown)
-	const [errorMessage, setErrorMessage] = useState<string | null>(null)
-	const [isGenerating, setIsGenerating] = useState<boolean>(false)
-	const [showBasePromptPreview, setShowBasePromptPreview] =
-		useState<boolean>(false)
+	const [customModelDraft, setCustomModelDraft] = useState("")
+	const [isExpandedDrawer, setIsExpandedDrawer] = useState(
+		mode === "page" || initialImportCandidates.length > 1
+	)
 
-	useEffect(() => {
-		if (initialQuestion.trim().length > 0) {
-			setStudentQuestion(initialQuestion)
-		}
-	}, [initialQuestion])
+	const [intakeMode, setIntakeMode] =
+		useState<ByokExerciseIntakeMode>(initialIntakeMode)
 
-	const copyablePrompt = formatCopyableStudentPrompt({
-		studentQuestion:
-			studentQuestion.trim().length > 0
-				? studentQuestion
-				: t.byok.defaultPromptPlaceholder,
-		...(conceptId !== undefined ? { conceptId } : {}),
-		...(conceptPack !== undefined ? { conceptPack } : {}),
+	const hasExternalHandoff =
+		initialQuestion.trim().length > 0 ||
+		examQuestion !== undefined ||
+		initialBreakdown !== undefined
+
+	const initialQueueItemId = examQuestion
+		? `q-item-${examQuestion.questionId}`
+		: "q-item-1"
+
+	const initialQueueItem = createDefaultTutorQueueItem({
+		queueItemId: initialQueueItemId,
+		label: examQuestion
+			? t.byok.defaultQuestionLabelFormat(examQuestion.questionId)
+			: t.byok.defaultQuestionLabelFormat(1),
+		sectionLabel: examQuestion
+			? t.byok.examSectionLabel
+			: t.byok.customSectionLabel,
+		studentQuestion: initialQuestion,
 		...(examQuestion !== undefined ? { examQuestion } : {}),
 		...(referenceSolutionMarkdown !== undefined
 			? { referenceSolutionMarkdown }
 			: {}),
-		...(coachingStyle !== undefined ? { coachingStyle } : {})
+		...(initialBreakdown !== undefined ? { breakdown: initialBreakdown } : {}),
+		stickyModelSelectionByProvider,
+		stickyActiveProvider: resolvedInitialProvider
 	})
 
-	const handleSaveApiKey = (nextKey: string) => {
-		setApiKey(nextKey)
+	const [questionQueue, setQuestionQueue] = useState<
+		ReadonlyArray<TutorQueueQuestionItem>
+	>(() => {
+		const hydratedThreads: Array<TutorQueueQuestionItem> =
+			persistedStore && persistedStore.threads.length > 0
+				? persistedStore.threads.map((tItem) => ({
+						queueItemId: tItem.queueItemId,
+						threadId:
+							tItem.threadId ??
+							TutorThreadId.makeUnsafe(`ahademy-byok-${tItem.queueItemId}`),
+						label: tItem.label,
+						sectionLabel: tItem.sectionLabel,
+						studentQuestion: tItem.studentQuestion,
+						studentAttemptMarkdown: tItem.studentAttemptMarkdown,
+						followUpDraft: tItem.followUpDraft ?? "",
+						...(tItem.examQuestion !== undefined
+							? { examQuestion: tItem.examQuestion }
+							: {}),
+						...(tItem.referenceSolutionMarkdown !== undefined
+							? { referenceSolutionMarkdown: tItem.referenceSolutionMarkdown }
+							: {}),
+						attachments: tItem.attachments,
+						breakdown: tItem.breakdown,
+						unlockedHintCount: tItem.unlockedHintCount,
+						isSolutionRevealed: tItem.isSolutionRevealed,
+						followUpMessages: tItem.followUpMessages,
+						...(tItem.modelSelectionByProvider !== undefined
+							? { modelSelectionByProvider: tItem.modelSelectionByProvider }
+							: {}),
+						...(tItem.activeProvider !== undefined
+							? { activeProvider: tItem.activeProvider }
+							: {}),
+						...(tItem.modelSelectionExplicit !== undefined
+							? { modelSelectionExplicit: tItem.modelSelectionExplicit }
+							: {})
+					}))
+				: []
+
+		if (!hasExternalHandoff) {
+			return hydratedThreads.length > 0 ? hydratedThreads : [initialQueueItem]
+		}
+		if (hydratedThreads.length === 0) {
+			return [initialQueueItem]
+		}
+		const existingIndex = hydratedThreads.findIndex(
+			(item) => item.queueItemId === initialQueueItem.queueItemId
+		)
+		if (existingIndex >= 0) {
+			return hydratedThreads.map((item, idx) =>
+				idx === existingIndex
+					? {
+							...item,
+							studentQuestion:
+								initialQuestion.trim().length > 0
+									? initialQuestion
+									: item.studentQuestion,
+							...(examQuestion !== undefined ? { examQuestion } : {}),
+							...(referenceSolutionMarkdown !== undefined
+								? { referenceSolutionMarkdown }
+								: {}),
+							...(initialBreakdown !== undefined
+								? {
+										breakdown: initialBreakdown,
+										unlockedHintCount:
+											initialBreakdown.socraticHints !== undefined
+												? Math.max(1, initialBreakdown.socraticHints.length)
+												: 1,
+										isSolutionRevealed: true
+									}
+								: {})
+						}
+					: item
+			)
+		}
+		const nonEmptyHydrated = hydratedThreads.filter((item) =>
+			tutorThreadHasUserContent(item)
+		)
+		return nonEmptyHydrated.length > 0
+			? [...nonEmptyHydrated, initialQueueItem]
+			: [initialQueueItem]
+	})
+
+	const [activeQueueItemId, setActiveQueueItemId] = useState<string>(() =>
+		hasExternalHandoff
+			? initialQueueItem.queueItemId
+			: (persistedStore?.activeQueueItemId ?? initialQueueItem.queueItemId)
+	)
+
+	const [importCandidates, setImportCandidates] = useState<
+		ReadonlyArray<ImportedExerciseCandidate>
+	>(initialImportCandidates)
+	const [selectedCandidateIds, setSelectedCandidateIds] = useState<
+		ReadonlyArray<string>
+	>(() => initialImportCandidates.map((cand) => cand.candidateId))
+	const [importFilterQuery, setImportFilterQuery] = useState("")
+	const [importSourceStatus, setImportSourceStatus] = useState<string | null>(
+		null
+	)
+
+	const [manualDraft, setManualDraft] =
+		useState<ManualStructuredDraftState>(INITIAL_MANUAL_DRAFT)
+
+	const [showCopyablePrompt, setShowCopyablePrompt] = useState(false)
+	const [isGenerating, setIsGenerating] = useState(false)
+	const [isSendingFollowUp, setIsSendingFollowUp] = useState(false)
+	const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+	const activeItem =
+		questionQueue.find((item) => item.queueItemId === activeQueueItemId) ??
+		questionQueue[0] ??
+		initialQueueItem
+
+	const flushPersistStoreRef = useRef<(() => void) | null>(null)
+	const hasPendingFlushRef = useRef(false)
+
+	flushPersistStoreRef.current = () => {
+		if (!hasPendingFlushRef.current) {
+			return
+		}
+		hasPendingFlushRef.current = false
+		const stickyRecord: Record<string, ByokModelSelection> = {}
+		for (const [k, v] of Object.entries(stickyModelSelectionByProvider)) {
+			if (v !== undefined) {
+				stickyRecord[k] = v
+			}
+		}
+		const encoded = encodePersistedTutorThreadStore({
+			threads: questionQueue.map((qItem) => {
+				const modelMap: Record<string, ByokModelSelection> = {}
+				if (qItem.modelSelectionByProvider !== undefined) {
+					for (const [k, v] of Object.entries(qItem.modelSelectionByProvider)) {
+						if (v !== undefined) {
+							modelMap[k] = v
+						}
+					}
+				}
+				return {
+					queueItemId: qItem.queueItemId,
+					threadId: qItem.threadId,
+					label: qItem.label,
+					sectionLabel: qItem.sectionLabel,
+					studentQuestion: qItem.studentQuestion,
+					studentAttemptMarkdown: qItem.studentAttemptMarkdown,
+					followUpDraft: qItem.followUpDraft,
+					...(qItem.examQuestion !== undefined
+						? { examQuestion: qItem.examQuestion }
+						: {}),
+					...(qItem.referenceSolutionMarkdown !== undefined
+						? { referenceSolutionMarkdown: qItem.referenceSolutionMarkdown }
+						: {}),
+					attachments: [...qItem.attachments],
+					breakdown: qItem.breakdown,
+					unlockedHintCount: qItem.unlockedHintCount,
+					isSolutionRevealed: qItem.isSolutionRevealed,
+					followUpMessages: [...qItem.followUpMessages],
+					modelSelectionByProvider: modelMap,
+					...(qItem.activeProvider !== undefined
+						? { activeProvider: qItem.activeProvider }
+						: {}),
+					...(qItem.modelSelectionExplicit !== undefined
+						? { modelSelectionExplicit: qItem.modelSelectionExplicit }
+						: {})
+				}
+			}),
+			activeQueueItemId: activeItem.queueItemId,
+			stickyModelSelectionByProvider: stickyRecord,
+			stickyActiveProvider: provider
+		})
+		writeStorageString(TUTOR_THREADS_STORAGE_KEY, encoded)
+	}
+
+	useEffect(() => {
+		hasPendingFlushRef.current = true
+		const timerId = window.setTimeout(() => {
+			flushPersistStoreRef.current?.()
+		}, 300)
+		return () => {
+			window.clearTimeout(timerId)
+		}
+	}, [
+		activeItem.queueItemId,
+		provider,
+		questionQueue,
+		stickyModelSelectionByProvider
+	])
+
+	useEffect(() => {
+		const handleBeforeUnload = () => {
+			flushPersistStoreRef.current?.()
+		}
 		if (
 			typeof window !== "undefined" &&
-			typeof window.localStorage !== "undefined"
+			typeof window.addEventListener === "function"
 		) {
-			try {
-				if (nextKey.trim().length > 0) {
-					window.localStorage.setItem(
-						BYOK_GEMINI_KEY_STORAGE_KEY,
-						nextKey.trim()
-					)
-				} else {
-					window.localStorage.removeItem(BYOK_GEMINI_KEY_STORAGE_KEY)
-				}
-			} catch {
-				// Ignore storage access errors in restricted environments
+			window.addEventListener("beforeunload", handleBeforeUnload)
+		}
+		return () => {
+			if (
+				typeof window !== "undefined" &&
+				typeof window.removeEventListener === "function"
+			) {
+				window.removeEventListener("beforeunload", handleBeforeUnload)
 			}
+			flushPersistStoreRef.current?.()
+		}
+	}, [])
+
+	const updateActiveItem = (
+		updater: (current: TutorQueueQuestionItem) => TutorQueueQuestionItem
+	) => {
+		setQuestionQueue((prev) =>
+			prev.map((item) =>
+				item.queueItemId === activeItem.queueItemId ? updater(item) : item
+			)
+		)
+	}
+
+	useEffect(() => {
+		if (initialQuestion.trim().length === 0 && examQuestion === undefined) {
+			return
+		}
+		const handoffId = examQuestion
+			? `q-item-${examQuestion.questionId}`
+			: "q-item-1"
+		setQuestionQueue((prev) => {
+			const existing = prev.find((item) => item.queueItemId === handoffId)
+			if (existing) {
+				return prev.map((item) =>
+					item.queueItemId === handoffId
+						? {
+								...item,
+								studentQuestion:
+									initialQuestion.trim().length > 0
+										? initialQuestion
+										: item.studentQuestion,
+								...(examQuestion !== undefined ? { examQuestion } : {}),
+								...(referenceSolutionMarkdown !== undefined
+									? { referenceSolutionMarkdown }
+									: {})
+							}
+						: item
+				)
+			}
+			const added = createDefaultTutorQueueItem({
+				queueItemId: handoffId,
+				label: examQuestion
+					? t.byok.defaultQuestionLabelFormat(examQuestion.questionId)
+					: t.byok.defaultQuestionLabelFormat(prev.length + 1),
+				sectionLabel: examQuestion
+					? t.byok.examSectionLabel
+					: t.byok.customSectionLabel,
+				studentQuestion: initialQuestion,
+				...(examQuestion !== undefined ? { examQuestion } : {}),
+				...(referenceSolutionMarkdown !== undefined
+					? { referenceSolutionMarkdown }
+					: {}),
+				stickyModelSelectionByProvider,
+				stickyActiveProvider: provider
+			})
+			return [...prev, added]
+		})
+		setActiveQueueItemId(handoffId)
+	}, [
+		examQuestion,
+		initialQuestion,
+		provider,
+		referenceSolutionMarkdown,
+		stickyModelSelectionByProvider,
+		t.byok
+	])
+
+	const applyNewStickySelection = (
+		nextProvider: ByokProviderKind,
+		resolvedModel: string
+	) => {
+		const selection = createByokModelSelection(nextProvider, resolvedModel)
+		const nextStickyMap: Partial<
+			Readonly<Record<ByokProviderKind, ByokModelSelection>>
+		> = {
+			...stickyModelSelectionByProvider,
+			[nextProvider]: selection
+		}
+		setStickyModelSelectionByProvider(nextStickyMap)
+		setQuestionQueue((prev) =>
+			prev.map((item) =>
+				item.queueItemId === activeItem.queueItemId
+					? setTutorThreadModelSelection(item, selection, { explicit: true })
+					: applyStickyModelSelectionToTutorThread(
+							item,
+							nextStickyMap,
+							nextProvider
+						)
+			)
+		)
+	}
+
+	const handleSelectProvider = (nextProvider: ByokProviderKind) => {
+		setProvider(nextProvider)
+		const storedKey = readStorageString(getProviderKeyStorageKey(nextProvider))
+		setApiKey(storedKey)
+		const threadPreferredModel =
+			activeItem.modelSelectionExplicit === true
+				? (activeItem.modelSelectionByProvider?.[nextProvider]?.model ??
+					stickyModelSelectionByProvider[nextProvider]?.model)
+				: stickyModelSelectionByProvider[nextProvider]?.model
+		const resolvedModel = resolveSelectableByokModel(
+			nextProvider,
+			threadPreferredModel,
+			customModelsByProvider[nextProvider] ?? []
+		)
+		setSelectedModel(resolvedModel)
+		applyNewStickySelection(nextProvider, resolvedModel)
+		setErrorMessage(null)
+	}
+
+	const handleSelectModel = (nextModel: string, customOverride?: ReadonlyArray<string>) => {
+		const resolved = resolveSelectableByokModel(
+			provider,
+			nextModel,
+			customOverride ?? customModelsByProvider[provider] ?? []
+		)
+		setSelectedModel(resolved)
+		applyNewStickySelection(provider, resolved)
+	}
+
+	const handleApiKeyChange = (nextKey: string) => {
+		setApiKey(nextKey)
+		writeStorageString(getProviderKeyStorageKey(provider), nextKey)
+	}
+
+	const availableModels = [
+		...providerCatalog.builtInModels,
+		...readCustomByokModelEntries(
+			customModelsByProvider[provider] ?? [],
+			provider
+		)
+	]
+
+	const handleAddCustomModel = () => {
+		const currentCustom = customModelsByProvider[provider] ?? []
+		const validation = validateCustomByokModelSlug(
+			provider,
+			customModelDraft,
+			currentCustom
+		)
+		if (!validation.ok) {
+			const errorText =
+				validation.reason === "empty"
+					? t.byok.customModelEmptyError
+					: validation.reason === "too_long"
+						? t.byok.customModelTooLongError
+						: validation.reason === "builtin"
+							? t.byok.customModelBuiltinError
+							: t.byok.customModelDuplicateError
+			setErrorMessage(errorText)
+			return
+		}
+		const updated = readCustomByokModelEntries(
+			[...currentCustom, validation.slug],
+			provider
+		).map((e) => e.slug)
+		setCustomModelsByProvider((prev) => ({
+			...prev,
+			[provider]: updated
+		}))
+		writeStorageString(
+			getProviderCustomModelsStorageKey(provider),
+			JSON.stringify(updated)
+		)
+		handleSelectModel(validation.slug, updated)
+		setCustomModelDraft("")
+		setErrorMessage(null)
+	}
+
+	const handleRemoveCustomModel = (slugToRemove: string) => {
+		const currentCustom = customModelsByProvider[provider] ?? []
+		const updated = currentCustom.filter((slug) => slug !== slugToRemove)
+		setCustomModelsByProvider((prev) => ({
+			...prev,
+			[provider]: updated
+		}))
+		writeStorageString(
+			getProviderCustomModelsStorageKey(provider),
+			JSON.stringify(updated)
+		)
+		if (selectedModel === slugToRemove) {
+			const fallback = resolveSelectableByokModel(provider, undefined, updated)
+			handleSelectModel(fallback, updated)
 		}
 	}
 
-	const handleGenerateBreakdown = async () => {
+	const copyablePrompt = formatCopyableStudentPrompt(
+		buildStudentTutorContextFromItem(activeItem, {
+			studentQuestion:
+				activeItem.studentQuestion.trim().length > 0
+					? activeItem.studentQuestion
+					: t.byok.defaultPromptPlaceholder,
+			conceptId,
+			conceptPack,
+			coachingStyle
+		})
+	)
+
+	const candidateToQueueItem = (
+		candidate: ImportedExerciseCandidate,
+		indexOffset: number
+	): TutorQueueQuestionItem =>
+		createDefaultTutorQueueItem({
+			queueItemId: `q-import-${candidate.candidateId}-${Date.now()}-${indexOffset}`,
+			label: candidate.label,
+			sectionLabel: candidate.sectionLabel,
+			studentQuestion: candidate.promptMarkdown,
+			...(candidate.examQuestion !== undefined
+				? { examQuestion: candidate.examQuestion }
+				: {}),
+			...(candidate.referenceSolutionMarkdown !== undefined
+				? { referenceSolutionMarkdown: candidate.referenceSolutionMarkdown }
+				: {}),
+			stickyModelSelectionByProvider,
+			stickyActiveProvider: provider
+		})
+
+	const appendOrReplaceQueueItems = (
+		newItems: ReadonlyArray<TutorQueueQuestionItem>
+	) => {
+		const firstNew = newItems[0]
+		if (!firstNew) {
+			return
+		}
+		setQuestionQueue((prev) => {
+			const hasContent =
+				prev.length > 1 ||
+				(prev[0] !== undefined && tutorThreadHasUserContent(prev[0]))
+			return hasContent ? [...prev, ...newItems] : [...newItems]
+		})
+		setActiveQueueItemId(firstNew.queueItemId)
+	}
+
+	const handleSplitMultiQuestionText = () => {
+		const candidates = splitMultiQuestionExerciseText(activeItem.studentQuestion)
+		if (candidates.length === 0) {
+			setErrorMessage(t.byok.missingQuestionError)
+			return
+		}
+		if (candidates.length === 1) {
+			const single = candidates[0]
+			if (single) {
+				updateActiveItem((curr) => ({
+					...curr,
+					studentQuestion: single.promptMarkdown
+				}))
+				setImportSourceStatus(t.byok.singleQuestionDetectedStatus)
+			}
+			return
+		}
+		setImportCandidates(candidates)
+		setSelectedCandidateIds(candidates.map((c) => c.candidateId))
+		setIsExpandedDrawer(true)
+		setImportSourceStatus(
+			t.byok.multiQuestionDetectedStatusFormat(candidates.length)
+		)
+	}
+
+	const applyImportedCandidates = (
+		candidates: ReadonlyArray<ImportedExerciseCandidate>,
+		singleStatusMessage?: string,
+		multiStatusMessage?: string
+	) => {
+		if (candidates.length === 1 && candidates[0]) {
+			const nextItem = candidateToQueueItem(candidates[0], 0)
+			appendOrReplaceQueueItems([nextItem])
+			setImportCandidates([])
+			if (singleStatusMessage !== undefined) {
+				setImportSourceStatus(singleStatusMessage)
+			}
+			return
+		}
+		setImportCandidates(candidates)
+		setSelectedCandidateIds(candidates.map((c) => c.candidateId))
+		setIsExpandedDrawer(true)
+		if (multiStatusMessage !== undefined) {
+			setImportSourceStatus(multiStatusMessage)
+		}
+	}
+
+	const handleFileUpload = async (file: File) => {
+		setErrorMessage(null)
+		setImportSourceStatus(null)
+		try {
+			const lowerName = file.name.toLowerCase()
+			if (lowerName.endsWith(".pdf")) {
+				const bytes = new Uint8Array(await file.arrayBuffer())
+				const parsedExam = await parsePdfExamArchive(bytes, {
+					title: file.name,
+					stage: conceptPack?.stage ?? "high_school",
+					gradeOrTrack: conceptPack?.gradeOrTrack ?? "12",
+					subject: conceptPack?.subject ?? "physics",
+					durationSeconds: 3000
+				})
+				const candidates = examQuestionsToImportCandidates(parsedExam.questions)
+				applyImportedCandidates(
+					candidates,
+					t.byok.singleFileLoadedStatusFormat(file.name),
+					t.byok.pdfExtractedStatusFormat(candidates.length, file.name)
+				)
+				return
+			}
+
+			if (lowerName.endsWith(".docx")) {
+				const bytes = new Uint8Array(await file.arrayBuffer())
+				const parsedDocx = await parseDocxMockExam(bytes, {
+					defaultSubjectTitle: file.name,
+					stage: conceptPack?.stage ?? "high_school",
+					gradeOrTrack: conceptPack?.gradeOrTrack ?? "12",
+					subject: conceptPack?.subject ?? "physics"
+				})
+				const candidates = examQuestionsToImportCandidates(
+					parsedDocx.exam.questions
+				)
+				applyImportedCandidates(
+					candidates,
+					t.byok.singleFileLoadedStatusFormat(file.name),
+					t.byok.docxExtractedStatusFormat(candidates.length, file.name)
+				)
+				return
+			}
+
+			const rawText = await file.text()
+			const candidates = splitMultiQuestionExerciseText(rawText)
+			applyImportedCandidates(candidates)
+		} catch (err) {
+			setErrorMessage(err instanceof Error ? err.message : String(err))
+		}
+	}
+
+	const handleImageAttachmentUpload = (file: File) => {
+		const reader = new FileReader()
+		reader.onload = () => {
+			const dataUrl = typeof reader.result === "string" ? reader.result : ""
+			if (dataUrl.length === 0) {
+				return
+			}
+			const attachment: ByokQuestionAttachment = {
+				attachmentId: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+				fileName: file.name,
+				mimeType: file.type || "image/png",
+				dataUrl
+			}
+			updateActiveItem((curr) => ({
+				...curr,
+				attachments: [...curr.attachments, attachment]
+			}))
+		}
+		reader.readAsDataURL(file)
+	}
+
+	const handleImportSingleCandidate = (candidate: ImportedExerciseCandidate) => {
+		const item = candidateToQueueItem(candidate, 0)
+		appendOrReplaceQueueItems([item])
+		setImportCandidates([])
+		setIntakeMode("fast_paste")
+	}
+
+	const handleImportBatchCandidates = (
+		candidatesToLoad: ReadonlyArray<ImportedExerciseCandidate>
+	) => {
+		if (candidatesToLoad.length === 0) {
+			return
+		}
+		const newItems = candidatesToLoad.map((cand, idx) =>
+			candidateToQueueItem(cand, idx)
+		)
+		appendOrReplaceQueueItems(newItems)
+		setImportCandidates([])
+		setIsExpandedDrawer(true)
+		setIntakeMode("fast_paste")
+	}
+
+	const handleAddStructuredManualQuestion = () => {
+		if (manualDraft.prompt.trim().length === 0) {
+			setErrorMessage(t.byok.missingQuestionError)
+			return
+		}
+		const builtQuestion =
+			manualDraft.questionType === "multiple_choice"
+				? buildStructuredManualExamQuestion({
+						questionType: "multiple_choice",
+						promptMarkdown: manualDraft.prompt,
+						choices: [
+							manualDraft.choices[0] || t.byok.manualChoicePlaceholderFormat("A"),
+							manualDraft.choices[1] || t.byok.manualChoicePlaceholderFormat("B"),
+							manualDraft.choices[2] || t.byok.manualChoicePlaceholderFormat("C"),
+							manualDraft.choices[3] || t.byok.manualChoicePlaceholderFormat("D")
+						],
+						correctChoiceIndex: manualDraft.correctIndex,
+						...(manualDraft.explanation.trim().length > 0
+							? { explanationMarkdown: manualDraft.explanation }
+							: {})
+					})
+				: manualDraft.questionType === "short_response"
+					? buildStructuredManualExamQuestion({
+							questionType: "short_response",
+							promptMarkdown: manualDraft.prompt,
+							expectedNumericAnswer: Number(manualDraft.expectedNumeric) || 0,
+							tolerance: Number(manualDraft.tolerance) || 0.01,
+							...(manualDraft.explanation.trim().length > 0
+								? { explanationMarkdown: manualDraft.explanation }
+								: {})
+						})
+					: buildStructuredManualExamQuestion({
+							questionType: "true_false_cluster",
+							promptMarkdown: manualDraft.prompt,
+							statements: [
+								{
+									promptMarkdown:
+										manualDraft.choices[0] ||
+										t.byok.manualStatementPlaceholderFormat("a"),
+									isTrue: manualDraft.statementTruthValues[0]
+								},
+								{
+									promptMarkdown:
+										manualDraft.choices[1] ||
+										t.byok.manualStatementPlaceholderFormat("b"),
+									isTrue: manualDraft.statementTruthValues[1]
+								},
+								{
+									promptMarkdown:
+										manualDraft.choices[2] ||
+										t.byok.manualStatementPlaceholderFormat("c"),
+									isTrue: manualDraft.statementTruthValues[2]
+								},
+								{
+									promptMarkdown:
+										manualDraft.choices[3] ||
+										t.byok.manualStatementPlaceholderFormat("d"),
+									isTrue: manualDraft.statementTruthValues[3]
+								}
+							],
+							...(manualDraft.explanation.trim().length > 0
+								? { explanationMarkdown: manualDraft.explanation }
+								: {})
+						})
+
+		const candidate = examQuestionsToImportCandidates([builtQuestion])[0]
+		if (candidate) {
+			const nextItem = candidateToQueueItem(candidate, questionQueue.length)
+			appendOrReplaceQueueItems([nextItem])
+			setManualDraft((prev) => ({ ...prev, prompt: "" }))
+			setIntakeMode("fast_paste")
+			setErrorMessage(null)
+		}
+	}
+
+	const handleSelectQueueItem = (nextQueueItemId: string) => {
+		setActiveQueueItemId(nextQueueItemId)
+		const target = questionQueue.find(
+			(item) => item.queueItemId === nextQueueItemId
+		)
+		if (!target) {
+			return
+		}
+		const targetProvider =
+			target.modelSelectionExplicit === true
+				? (target.activeProvider ?? provider)
+				: provider
+		if (targetProvider !== provider) {
+			setProvider(targetProvider)
+			setApiKey(readStorageString(getProviderKeyStorageKey(targetProvider)))
+		}
+		const preferredModel =
+			target.modelSelectionExplicit === true
+				? (target.modelSelectionByProvider?.[targetProvider]?.model ??
+					stickyModelSelectionByProvider[targetProvider]?.model)
+				: stickyModelSelectionByProvider[targetProvider]?.model
+		setSelectedModel(
+			resolveSelectableByokModel(
+				targetProvider,
+				preferredModel,
+				customModelsByProvider[targetProvider] ?? []
+			)
+		)
+	}
+
+	const handleAddBlankQuestionToQueue = () => {
+		const nextIndex = questionQueue.length + 1
+		const queueItemId = `q-item-${Date.now()}-${nextIndex}`
+		const newItem = createDefaultTutorQueueItem({
+			queueItemId,
+			label: t.byok.defaultQuestionLabelFormat(nextIndex),
+			sectionLabel: t.byok.customSectionLabel,
+			stickyModelSelectionByProvider,
+			stickyActiveProvider: provider
+		})
+		setQuestionQueue((prev) => [...prev, newItem])
+		setActiveQueueItemId(newItem.queueItemId)
+	}
+
+	const handleGenerate = async () => {
+		setErrorMessage(null)
 		if (apiKey.trim().length === 0) {
 			setErrorMessage(t.byok.missingKeyError)
 			return
 		}
-		if (studentQuestion.trim().length === 0) {
+		if (activeItem.studentQuestion.trim().length === 0) {
 			setErrorMessage(t.byok.missingQuestionError)
 			return
 		}
 
-		setErrorMessage(null)
 		setIsGenerating(true)
-
 		try {
-			const layer = makeGeminiByokLanguageModelLayer({
-				apiKey: apiKey.trim()
+			writeStorageString(getProviderKeyStorageKey(provider), apiKey)
+			const adapter = makeByokTanStackAdapter({
+				provider,
+				apiKey: apiKey.trim(),
+				model: selectedModel,
+				...(fetchFn !== undefined ? { fetchFn } : {})
 			})
-			const result = await Effect.runPromise(
-				generateByokHomeworkBreakdown({
-					studentQuestion: studentQuestion.trim(),
-					...(conceptId !== undefined ? { conceptId } : {}),
-					...(conceptPack !== undefined ? { conceptPack } : {}),
-					...(examQuestion !== undefined ? { examQuestion } : {}),
-					...(referenceSolutionMarkdown !== undefined
-						? { referenceSolutionMarkdown }
-						: {}),
-					...(coachingStyle !== undefined ? { coachingStyle } : {})
-				}).pipe(Effect.provide(layer))
-			)
-			setBreakdown(result)
-		} catch (error) {
-			setErrorMessage(String(error))
+			const program = generateByokHomeworkBreakdownWithTanStackAi({
+				adapter,
+				threadId: activeItem.threadId,
+				...buildStudentTutorContextFromItem(activeItem, {
+					studentQuestion: activeItem.studentQuestion,
+					conceptId,
+					conceptPack,
+					coachingStyle
+				})
+			})
+			const result = await Effect.runPromise(program)
+			updateActiveItem((curr) => ({
+				...curr,
+				breakdown: result,
+				unlockedHintCount: 1,
+				isSolutionRevealed: false
+			}))
+		} catch (err) {
+			setErrorMessage(err instanceof Error ? err.message : String(err))
 		} finally {
 			setIsGenerating(false)
 		}
 	}
 
+	const handleSendFollowUp = async () => {
+		const trimmedQuestion = activeItem.followUpDraft.trim()
+		if (trimmedQuestion.length === 0) {
+			return
+		}
+		if (apiKey.trim().length === 0) {
+			setErrorMessage(t.byok.missingKeyError)
+			return
+		}
+
+		const userTurn: TutorFollowUpTurn = {
+			id: `turn-u-${Date.now()}`,
+			role: "user",
+			content: trimmedQuestion
+		}
+		const baseContext = buildStudentTutorContextFromItem(activeItem, {
+			studentQuestion: activeItem.studentQuestion,
+			conceptId,
+			conceptPack,
+			coachingStyle
+		})
+		const priorMessages = buildTutorFollowUpHistoryMessages({
+			...baseContext,
+			breakdown: activeItem.breakdown,
+			followUpMessages: activeItem.followUpMessages
+		})
+		updateActiveItem((curr) => ({
+			...curr,
+			followUpDraft: "",
+			followUpMessages: [...curr.followUpMessages, userTurn]
+		}))
+		setIsSendingFollowUp(true)
+		setErrorMessage(null)
+
+		try {
+			const adapter = makeByokTanStackAdapter({
+				provider,
+				apiKey: apiKey.trim(),
+				model: selectedModel,
+				...(fetchFn !== undefined ? { fetchFn } : {})
+			})
+			const replyMarkdown = await Effect.runPromise(
+				askByokFollowUpWithTanStackAi({
+					adapter,
+					threadId: activeItem.threadId,
+					...baseContext,
+					studentQuestion: trimmedQuestion,
+					priorMessages
+				})
+			)
+			const assistantTurn: TutorFollowUpTurn = {
+				id: `turn-a-${Date.now()}`,
+				role: "assistant",
+				content: replyMarkdown
+			}
+			updateActiveItem((curr) => ({
+				...curr,
+				followUpMessages: [...curr.followUpMessages, assistantTurn]
+			}))
+		} catch (err) {
+			setErrorMessage(err instanceof Error ? err.message : String(err))
+		} finally {
+			setIsSendingFollowUp(false)
+		}
+	}
+
+	const filteredCandidates =
+		importFilterQuery.trim().length === 0
+			? importCandidates
+			: importCandidates.filter((cand) => {
+					const q = importFilterQuery.trim().toLowerCase()
+					return (
+						cand.label.toLowerCase().includes(q) ||
+						cand.sectionLabel.toLowerCase().includes(q) ||
+						cand.promptMarkdown.toLowerCase().includes(q)
+					)
+				})
+
+	const breakdown = activeItem.breakdown
+	const socraticHints = breakdown?.socraticHints ?? []
+	const visibleSocraticHints = socraticHints.slice(
+		0,
+		Math.max(1, activeItem.unlockedHintCount)
+	)
+	const apiKeyLabelText =
+		provider === "gemini"
+			? t.byok.apiKeyLabel
+			: provider === "openai"
+				? t.byok.apiKeyLabelOpenai
+				: provider === "anthropic"
+					? t.byok.apiKeyLabelAnthropic
+					: t.byok.apiKeyLabelOpenrouter
+
 	return (
-		<aside aria-label={t.byok.asideAria} className="space-y-4">
+		<aside
+			aria-label={t.byok.asideAria}
+			data-slot={mode === "page" ? "byok-tutor-page" : "byok-tutor-drawer"}
+			className="space-y-4"
+		>
 			<Card>
 				<CardHeader>
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<CardTitle>{t.byok.title}</CardTitle>
 						<div className="flex flex-wrap items-center gap-1.5">
-							{examQuestion !== undefined ? (
+							{activeItem.examQuestion !== undefined && (
 								<Badge variant="outline" data-slot="byok-grounded-question-badge">
-									Câu {examQuestion.questionId} • Đã nạp lời giải chuẩn
+									{t.byok.groundedBadgePrefix}{" "}
+									{activeItem.examQuestion.questionId}
 								</Badge>
-							) : null}
+							)}
 							<Badge variant="secondary">{t.byok.badge}</Badge>
+							<Badge variant="outline">TanStack AI × Effect</Badge>
+							{mode === "drawer" && (
+								<Button
+									type="button"
+									size="xs"
+									variant="ghost"
+									data-slot="byok-expand-drawer-toggle"
+									onClick={() => setIsExpandedDrawer((prev) => !prev)}
+								>
+									{isExpandedDrawer
+										? t.byok.compactViewButton
+										: t.byok.splitQueueViewButton}
+								</Button>
+							)}
+							{mode === "drawer" && onOpenFullPageTutor !== undefined && (
+								<Button
+									type="button"
+									size="xs"
+									variant="outline"
+									data-slot="byok-open-studio-page"
+									onClick={() => {
+										flushPersistStoreRef.current?.()
+										onOpenFullPageTutor()
+									}}
+								>
+									{t.byok.openStudioButton}
+								</Button>
+							)}
 						</div>
 					</div>
 					<CardDescription>{t.byok.description}</CardDescription>
 				</CardHeader>
+
 				<CardContent className="space-y-4">
-					<div className="space-y-1.5">
-						<label className="text-xs font-medium">{t.byok.apiKeyLabel}</label>
-						<Input
-							type="password"
-							aria-label="Google AI Studio Gemini API Key"
-							placeholder="AIzaSy..."
-							value={apiKey}
-							onChange={(e) => handleSaveApiKey(e.currentTarget.value)}
-						/>
-					</div>
+					<ByokProviderConfigPanel
+						provider={provider}
+						selectedModel={selectedModel}
+						availableModels={availableModels}
+						customModels={customModelsByProvider[provider] ?? []}
+						customModelDraft={customModelDraft}
+						apiKey={apiKey}
+						apiKeyLabelText={apiKeyLabelText}
+						keyPlaceholder={providerCatalog.keyPlaceholder}
+						byokMessages={t.byok}
+						onSelectProvider={handleSelectProvider}
+						onSelectModel={(next) => handleSelectModel(next)}
+						onCustomModelDraftChange={setCustomModelDraft}
+						onAddCustomModel={handleAddCustomModel}
+						onRemoveCustomModel={handleRemoveCustomModel}
+						onApiKeyChange={handleApiKeyChange}
+					/>
 
-					<div className="space-y-1.5">
-						<label className="text-xs font-medium">
-							{t.byok.questionLabel}
-						</label>
-						<Textarea
-							aria-label={t.byok.questionLabel}
-							placeholder={t.byok.questionPlaceholder}
-							value={studentQuestion}
-							onChange={(e) => setStudentQuestion(e.currentTarget.value)}
-						/>
-					</div>
-
-					<div className="flex flex-wrap items-center gap-2">
-						<Button
-							type="button"
-							disabled={isGenerating}
-							onClick={() => void handleGenerateBreakdown()}
-						>
-							{isGenerating ? t.byok.generatingButton : t.byok.generateButton}
-						</Button>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							onClick={() => setShowBasePromptPreview((prev) => !prev)}
-						>
-							{showBasePromptPreview
-								? t.byok.hidePromptButton
-								: t.byok.showPromptButton}
-						</Button>
-					</div>
-
-					{showBasePromptPreview ? (
-						<div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3 text-xs">
-							<p className="font-semibold">{t.byok.systemPromptHeading}</p>
-							<pre className="whitespace-pre-wrap font-mono">
-								{copyablePrompt || STUDENT_TUTOR_BASE_SYSTEM_PROMPT}
-							</pre>
+					<div
+						data-slot="byok-intake-mode-switcher"
+						className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"
+					>
+						<div className="flex flex-wrap items-center gap-1.5">
+							<Button
+								type="button"
+								size="xs"
+								variant={intakeMode === "fast_paste" ? "default" : "outline"}
+								onClick={() => setIntakeMode("fast_paste")}
+							>
+								{t.byok.intakePasteButton}
+							</Button>
+							<Button
+								type="button"
+								size="xs"
+								variant={intakeMode === "file_import" ? "default" : "outline"}
+								onClick={() => setIntakeMode("file_import")}
+							>
+								{t.byok.intakeFileButton}
+							</Button>
+							<Button
+								type="button"
+								size="xs"
+								variant={
+									intakeMode === "manual_structured" ? "default" : "outline"
+								}
+								onClick={() => setIntakeMode("manual_structured")}
+							>
+								{t.byok.intakeManualButton}
+							</Button>
 						</div>
-					) : null}
 
-					{errorMessage ? (
-						<p role="alert" className="text-sm text-destructive">
-							{errorMessage}
-						</p>
-					) : null}
+						<Button
+							type="button"
+							size="xs"
+							variant="secondary"
+							data-slot="byok-add-queue-question-btn"
+							onClick={handleAddBlankQuestionToQueue}
+						>
+							{t.byok.addQueueSlotButton}
+						</Button>
+					</div>
+
+					{importCandidates.length > 0 && (
+						<ByokImportPickerModal
+							importCandidates={importCandidates}
+							filteredCandidates={filteredCandidates}
+							selectedCandidateIds={selectedCandidateIds}
+							importFilterQuery={importFilterQuery}
+							byokMessages={t.byok}
+							onFilterQueryChange={setImportFilterQuery}
+							onToggleCandidateSelection={(candidateId, checked) => {
+								setSelectedCandidateIds((prev) =>
+									checked
+										? [...prev, candidateId]
+										: prev.filter((id) => id !== candidateId)
+								)
+							}}
+							onImportSingle={handleImportSingleCandidate}
+							onImportBatch={handleImportBatchCandidates}
+							onCancel={() => setImportCandidates([])}
+						/>
+					)}
+
+					<div
+						className={
+							isExpandedDrawer || mode === "page" || questionQueue.length > 1
+								? "grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]"
+								: "space-y-4"
+						}
+					>
+						<div
+							data-slot="byok-question-queue"
+							className="space-y-2 rounded-lg border border-border bg-muted/15 p-2.5"
+						>
+							<div className="flex items-center justify-between gap-2">
+								<span className="text-xs font-semibold">
+									{t.byok.queueHeadingFormat(questionQueue.length)}
+								</span>
+							</div>
+							<div className="flex gap-1.5 overflow-x-auto lg:flex-col lg:overflow-x-visible">
+								{questionQueue.map((qItem, idx) => {
+									const isActive = qItem.queueItemId === activeItem.queueItemId
+									return (
+										<button
+											key={qItem.queueItemId}
+											type="button"
+											data-slot="byok-queue-item-button"
+											onClick={() => handleSelectQueueItem(qItem.queueItemId)}
+											className={`flex min-w-[9rem] flex-col items-start gap-1 rounded border p-2 text-left text-xs transition-colors lg:w-full ${
+												isActive
+													? "border-primary bg-primary/10 font-semibold"
+													: "border-border bg-background hover:bg-muted/40"
+											}`}
+										>
+											<div className="flex w-full items-center justify-between gap-1">
+												<span className="truncate">
+													{qItem.label ||
+														t.byok.defaultQuestionLabelFormat(idx + 1)}
+												</span>
+												<Badge
+													variant={
+														qItem.breakdown !== null ? "default" : "outline"
+													}
+												>
+													{qItem.breakdown !== null
+														? t.byok.queueStatusSolved
+														: t.byok.queueStatusDraft}
+												</Badge>
+											</div>
+											<span className="line-clamp-1 w-full text-muted-foreground">
+												{qItem.studentQuestion.trim() ||
+													t.byok.queueEmptyQuestion}
+											</span>
+										</button>
+									)
+								})}
+							</div>
+						</div>
+
+						<div className="space-y-3">
+							{intakeMode === "file_import" && (
+								<div
+									data-slot="byok-file-import-panel"
+									className="space-y-2.5 rounded-lg border border-dashed border-border p-3"
+								>
+									<p className="text-xs font-semibold">
+										{t.byok.fileImportTitle}
+									</p>
+									<p className="text-xs text-muted-foreground">
+										{t.byok.fileImportDescription}
+									</p>
+									<input
+										type="file"
+										accept=".pdf,.docx,.txt,.md"
+										aria-label={t.byok.fileInputAriaLabel}
+										onChange={(e) => {
+											const file = e.target.files?.[0]
+											if (file) {
+												void handleFileUpload(file)
+											}
+										}}
+										className="block w-full text-xs"
+									/>
+									{importSourceStatus !== null && (
+										<p className="text-xs font-medium text-primary">
+											{importSourceStatus}
+										</p>
+									)}
+								</div>
+							)}
+
+							{intakeMode === "manual_structured" && (
+								<ByokManualQuestionBuilderPanel
+									manualDraft={manualDraft}
+									byokMessages={t.byok}
+									examMessages={t.exam}
+									onChangeDraft={setManualDraft}
+									onLoadManualQuestion={handleAddStructuredManualQuestion}
+								/>
+							)}
+
+							<div className="space-y-1.5">
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<label className="text-xs font-medium">
+										{t.byok.questionLabel} ({activeItem.label})
+									</label>
+									<div className="flex flex-wrap items-center gap-1.5">
+										<Button
+											type="button"
+											size="xs"
+											variant="ghost"
+											data-slot="byok-split-multi-question-text-btn"
+											onClick={handleSplitMultiQuestionText}
+										>
+											{t.byok.splitTextButton}
+										</Button>
+										<label className="cursor-pointer rounded border border-border bg-muted/40 px-2 py-1 text-xs font-medium hover:bg-muted">
+											{t.byok.attachImageButton}
+											<input
+												type="file"
+												accept="image/*"
+												className="hidden"
+												onChange={(e) => {
+													const imgFile = e.target.files?.[0]
+													if (imgFile) {
+														handleImageAttachmentUpload(imgFile)
+													}
+												}}
+											/>
+										</label>
+									</div>
+								</div>
+								<Textarea
+									aria-label={t.byok.questionLabel}
+									placeholder={t.byok.questionPlaceholder}
+									value={activeItem.studentQuestion}
+									onChange={(e) => {
+										const nextVal = e.target.value
+										updateActiveItem((curr) => ({
+											...curr,
+											studentQuestion: nextVal
+										}))
+									}}
+									rows={3}
+								/>
+							</div>
+
+							<div className="space-y-1">
+								<label className="text-xs font-medium text-muted-foreground">
+									{t.byok.attemptLabel}
+								</label>
+								<Input
+									data-slot="byok-student-attempt-input"
+									value={activeItem.studentAttemptMarkdown}
+									onChange={(e) => {
+										const nextAttempt = e.target.value
+										updateActiveItem((curr) => ({
+											...curr,
+											studentAttemptMarkdown: nextAttempt
+										}))
+									}}
+									placeholder={t.byok.attemptPlaceholder}
+									className="h-8 text-xs"
+								/>
+							</div>
+
+							{activeItem.attachments.length > 0 && (
+								<div
+									data-slot="byok-question-attachments"
+									className="flex flex-wrap items-center gap-2"
+								>
+									{activeItem.attachments.map((att) => (
+										<Badge
+											key={att.attachmentId}
+											variant="secondary"
+											className="flex items-center gap-1.5"
+										>
+											<span>{att.fileName}</span>
+											<button
+												type="button"
+												onClick={() =>
+													updateActiveItem((curr) => ({
+														...curr,
+														attachments: curr.attachments.filter(
+															(item) => item.attachmentId !== att.attachmentId
+														)
+													}))
+												}
+												className="text-xs font-bold hover:text-destructive"
+											>
+												×
+											</button>
+										</Badge>
+									))}
+								</div>
+							)}
+
+							{errorMessage && (
+								<p role="alert" className="text-xs font-medium text-destructive">
+									{errorMessage}
+								</p>
+							)}
+
+							<div className="flex flex-wrap items-center gap-2">
+								<Button
+									type="button"
+									disabled={isGenerating}
+									onClick={() => {
+										void handleGenerate()
+									}}
+								>
+									{isGenerating ? t.byok.generatingButton : t.byok.generateButton}
+								</Button>
+
+								<Button
+									type="button"
+									variant="outline"
+									onClick={() => setShowCopyablePrompt((prev) => !prev)}
+								>
+									{showCopyablePrompt
+										? t.byok.hidePromptButton
+										: t.byok.showPromptButton}
+								</Button>
+							</div>
+
+							{showCopyablePrompt && (
+								<div className="space-y-1.5 rounded-lg border border-border bg-muted/40 p-3 text-xs">
+									<p className="font-semibold">{t.byok.systemPromptHeading}</p>
+									<pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed">
+										{copyablePrompt}
+									</pre>
+								</div>
+							)}
+						</div>
+					</div>
 				</CardContent>
 			</Card>
 
-			{breakdown ? (
+			{breakdown && (
 				<div className="space-y-4">
 					<Card>
 						<CardHeader className="flex flex-row items-center justify-between">
@@ -246,10 +2192,10 @@ export function ByokHomeworkSolverDrawer({
 							</div>
 							<Button
 								type="button"
+								size="xs"
 								variant="secondary"
-								size="sm"
 								onClick={() =>
-									onShareWithCommunity?.({
+									onShareAnalogy?.({
 										title: breakdown.analogyBlock.title,
 										bodyMarkdown: breakdown.analogyBlock.bodyMarkdown
 									})
@@ -270,17 +2216,190 @@ export function ByokHomeworkSolverDrawer({
 									markdown={breakdown.analogyBlock.bodyMarkdown}
 								/>
 							</div>
+
+							{breakdown.commonTrapWarning !== undefined &&
+								breakdown.commonTrapWarning.trim().length > 0 && (
+									<div
+										data-slot="byok-common-trap-warning"
+										className="rounded-none border-l-4 border-destructive bg-destructive/10 p-3 text-xs"
+									>
+										<p className="font-bold text-destructive">
+											{t.byok.trapWarningTitle}
+										</p>
+										<StemMarkdownRenderer
+											markdown={breakdown.commonTrapWarning}
+										/>
+									</div>
+								)}
+
+							{socraticHints.length > 0 && (
+								<div
+									data-slot="byok-socratic-hints"
+									className="space-y-2 rounded-lg border border-border bg-muted/20 p-3"
+								>
+									<div className="flex flex-wrap items-center justify-between gap-2">
+										<p className="text-xs font-bold">
+											{t.byok.socraticHintsHeadingFormat(
+												visibleSocraticHints.length,
+												socraticHints.length
+											)}
+										</p>
+										{activeItem.unlockedHintCount < socraticHints.length && (
+											<Button
+												type="button"
+												size="xs"
+												variant="outline"
+												data-slot="byok-unlock-next-hint-btn"
+												onClick={() =>
+													updateActiveItem((curr) => ({
+														...curr,
+														unlockedHintCount: Math.min(
+															socraticHints.length,
+															curr.unlockedHintCount + 1
+														)
+													}))
+												}
+											>
+												{t.byok.unlockNextHintButton}
+											</Button>
+										)}
+									</div>
+									<div className="space-y-2">
+										{visibleSocraticHints.map((hint, idx) => (
+											<div
+												key={`${hint.stage}-${idx}`}
+												className="rounded border border-border bg-background p-2.5 text-xs space-y-1"
+											>
+												<div className="flex items-center justify-between gap-2">
+													<span className="font-semibold">{hint.title}</span>
+													<Badge variant="outline">{hint.stage}</Badge>
+												</div>
+												<StemMarkdownRenderer markdown={hint.hintMarkdown} />
+												<p className="italic text-muted-foreground">
+													{hint.guidingQuestion}
+												</p>
+											</div>
+										))}
+									</div>
+								</div>
+							)}
 						</CardContent>
 					</Card>
 
 					<BackwardStepperDrill
-						resetKey={`byok:${breakdown.title}:${breakdown.backwardTree.goalNodeId}`}
+						resetKey={`byok:${activeItem.queueItemId}:${breakdown.title}:${breakdown.backwardTree.goalNodeId}`}
 						tree={breakdown.backwardTree}
 						title={t.byok.practiceStepperTitle}
-						forwardExecution={breakdown.forwardExecution}
 					/>
+
+					<Card data-slot="byok-forward-execution-card">
+						<CardHeader className="flex flex-row items-center justify-between">
+							<CardTitle className="text-sm">
+								{t.byok.forwardSolutionTitle}
+							</CardTitle>
+							<Button
+								type="button"
+								size="xs"
+								variant="outline"
+								data-slot="byok-toggle-solution-reveal"
+								onClick={() =>
+									updateActiveItem((curr) => ({
+										...curr,
+										isSolutionRevealed: !curr.isSolutionRevealed
+									}))
+								}
+							>
+								{activeItem.isSolutionRevealed
+									? t.byok.hideSolutionButton
+									: t.byok.revealSolutionButton}
+							</Button>
+						</CardHeader>
+						{activeItem.isSolutionRevealed && (
+							<CardContent className="space-y-2 text-xs">
+								{breakdown.forwardExecution.steps.map((step) => (
+									<div
+										key={step.stepNumber}
+										className="rounded border border-border p-2.5 space-y-1"
+									>
+										<p className="font-semibold">
+											{t.byok.forwardStepLabelFormat(
+												step.stepNumber,
+												step.description
+											)}
+										</p>
+										<StemMarkdownRenderer
+											markdown={`$$${step.latexExpression}$$`}
+										/>
+									</div>
+								))}
+								<div className="rounded bg-primary/10 p-2.5 font-bold">
+									{t.byok.finalAnswerLabel} (
+									{breakdown.forwardExecution.finalAnswerText})
+								</div>
+							</CardContent>
+						)}
+					</Card>
+
+					<Card data-slot="byok-followup-chat">
+						<CardHeader>
+							<CardTitle className="text-sm">{t.byok.followupTitle}</CardTitle>
+							<CardDescription className="text-xs">
+								{t.byok.followupDescription}
+							</CardDescription>
+						</CardHeader>
+						<CardContent className="space-y-3">
+							{activeItem.followUpMessages.length > 0 && (
+								<div className="max-h-60 space-y-2 overflow-y-auto rounded border border-border bg-muted/15 p-2.5 text-xs">
+									{activeItem.followUpMessages.map((msg) => (
+										<div
+											key={msg.id}
+											className={`rounded p-2 ${
+												msg.role === "user"
+													? "bg-primary/10 font-medium"
+													: "border border-border bg-background"
+											}`}
+										>
+											<p className="mb-1 text-[11px] font-bold uppercase text-muted-foreground">
+												{msg.role === "user"
+													? t.byok.followupYouLabel
+													: "Ahademy AI Tutor"}
+											</p>
+											<StemMarkdownRenderer markdown={msg.content} />
+										</div>
+									))}
+								</div>
+							)}
+							<div className="flex items-center gap-2">
+								<Input
+									data-slot="byok-followup-input"
+									value={activeItem.followUpDraft}
+									onChange={(e) => {
+										const nextDraft = e.target.value
+										updateActiveItem((curr) => ({
+											...curr,
+											followUpDraft: nextDraft
+										}))
+									}}
+									placeholder={t.byok.followupPlaceholder}
+									className="text-xs"
+								/>
+								<Button
+									type="button"
+									size="sm"
+									disabled={isSendingFollowUp}
+									onClick={() => {
+										void handleSendFollowUp()
+									}}
+								>
+									{isSendingFollowUp
+										? t.byok.followupSendingButton
+										: t.byok.followupSendButton}
+								</Button>
+							</div>
+						</CardContent>
+					</Card>
 				</div>
-			) : null}
+			)}
 		</aside>
 	)
 }

@@ -20,6 +20,8 @@
 		"@ahademy/tailwind": "workspace:*",
 		"@ahademy/ui": "workspace:*",
 		"@inlang/paraglide-js": "catalog:",
+		"@tanstack/ai": "catalog:",
+		"@tanstack/ai-effect": "catalog:",
 		"@tanstack/react-form": "catalog:",
 		"@tanstack/react-router": "catalog:",
 		"@tanstack/redact": "catalog:",
