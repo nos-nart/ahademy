@@ -335,5 +335,14 @@
 	"settings_appearance_card_title": "Giao diện & Ngôn ngữ",
 	"settings_appearance_card_description": "Tùy chỉnh chế độ màu sắc và ngôn ngữ cho toàn bộ bài học và phòng thi.",
 	"settings_theme_description": "Chuyển đổi giữa nền giấy sáng, chế độ tối hoặc theo thiết bị.",
-	"settings_language_description": "Chọn ngôn ngữ hiển thị cho giao diện và bài học mẫu."
+	"settings_language_description": "Chọn ngôn ngữ hiển thị cho giao diện và bài học mẫu.",
+	"studio_section_title": "Phòng Học Tương Tác (Study Studio)",
+	"studio_section_subtitle": "Ôn tập nhanh bằng Thẻ ghi nhớ 3D, Trắc nghiệm tốc độ, Sơ đồ tư duy, Mô hình 2.5D và Bảng nháp vẽ tay.",
+	"studio_tab_flashcards": "Thẻ ghi nhớ (Flashcards)",
+	"studio_tab_quiz": "Trắc nghiệm nhanh (Quiz)",
+	"studio_tab_mindmap": "Sơ đồ tư duy (Mind Map)",
+	"studio_tab_anatomy": "Mô hình 2.5D (Anatomy)",
+	"studio_tab_whiteboard": "Bảng nháp (Whiteboard)",
+	"exam_whiteboard_show": "Mở Bảng nháp vẽ tay (Whiteboard)",
+	"exam_whiteboard_hide": "Ẩn Bảng nháp (Whiteboard)"
 }

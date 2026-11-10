@@ -122,15 +122,15 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		).toThrow(/Failed to patch @tanstack\/redact server escape module/)
 	})
 
-	it("exports the 23-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
+	it("exports the 24-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
 		expect(ahademyOxlintPlugin.meta.name).toBe(AHADEMY_OXLINT_PLUGIN_NAME)
-		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(23)
-		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(23)
+		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(24)
+		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(24)
 		for (const entry of AHADEMY_OXLINT_RULE_CATALOG) {
 			expect(ahademyOxlintPlugin.rules[entry.name]).toBeDefined()
 			expect(typeof ahademyOxlintPlugin.rules[entry.name].create).toBe("function")
 		}
-		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(19)
+		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(20)
 		expect(AHADEMY_OXLINT_OVERRIDES).toHaveLength(2)
 		expect(AHADEMY_OXLINT_OVERRIDES[0]?.files).toContain("apps/server/src/**/*.ts")
 		expect(AHADEMY_OXLINT_OVERRIDES[1]?.files).toContain("packages/*/src/**/*.ts")
@@ -264,5 +264,27 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		})
 		expect(legacyReports).toHaveLength(1)
 		expect(legacyReports[0]).toContain("formatSubjectLabel")
+
+		const hookReports: Array<string> = []
+		const hookVisitors = ahademyOxlintPlugin.rules[
+			"no-react-state-hooks"
+		].create({
+			filename: "/repo/packages/ui/src/study-studio/FlashcardDeckViewer.tsx",
+			options: [],
+			sourceCode: {
+				getScope: () => ({ set: new Map(), upper: null })
+			},
+			report: ({ message }) => {
+				hookReports.push(message)
+			}
+		})
+		hookVisitors.CallExpression?.({
+			type: "CallExpression",
+			callee: { type: "Identifier", name: "useState" },
+			arguments: []
+		})
+		expect(hookReports).toEqual([
+			"useState is banned. Use @typeonce/effect-machine or effect/reactivity atoms instead."
+		])
 	})
 })

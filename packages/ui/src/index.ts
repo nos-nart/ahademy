@@ -550,4 +550,5 @@ export * from "./stem/stem-lru-cache";
 export * from "./stem/math-3d-projector";
 export * from "./stem/StemMarkdownRenderer";
 export * from "./stem/ComarkMarkdownRenderer";
+export * from "./study-studio";
 

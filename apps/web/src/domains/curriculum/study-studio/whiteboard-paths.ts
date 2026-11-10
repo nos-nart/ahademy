@@ -1,0 +1,286 @@
+import type {
+	WhiteboardColor,
+	WhiteboardElement,
+	WhiteboardElementType,
+	WhiteboardToolKindSchema
+} from "@ahademy/domain"
+import { getStroke } from "perfect-freehand"
+import rough from "roughjs"
+
+export type WhiteboardToolKind = WhiteboardToolKindSchema
+
+export interface WhiteboardShapePath {
+	readonly d: string
+	readonly role: "stroke" | "fill" | "hachure" | "ink"
+	readonly width?: number | undefined
+}
+
+export interface WhiteboardShapeDescription {
+	readonly paths: ReadonlyArray<WhiteboardShapePath>
+	readonly dash?: string | undefined
+}
+
+const roughGenerator = rough.generator()
+const PLACEHOLDER_STROKE = "S"
+const PLACEHOLDER_FILL = "F"
+
+export const COLOR_STROKE_CSS: Readonly<Record<WhiteboardColor, string>> = {
+	ink: "currentColor",
+	grey: "#64748b",
+	red: "#ef4444",
+	green: "#10b981",
+	blue: "#3b82f6",
+	amber: "#f59e0b",
+	violet: "#8b5cf6"
+}
+
+export const COLOR_SWATCH_CLASSES: Readonly<Record<WhiteboardColor, string>> = {
+	ink: "bg-foreground",
+	grey: "bg-slate-500",
+	red: "bg-red-500",
+	green: "bg-emerald-500",
+	blue: "bg-blue-500",
+	amber: "bg-amber-500",
+	violet: "bg-violet-500"
+}
+
+export const WHITEBOARD_COPY = {
+	vi: {
+		tools: {
+			select: "Chọn",
+			hand: "Kéo bảng",
+			freedraw: "Bút vẽ tay",
+			line: "Đoạn thẳng",
+			arrow: "Mũi tên lực / véc-tơ",
+			rectangle: "Hình chữ nhật",
+			diamond: "Hình thoi",
+			ellipse: "Hình elip / tròn",
+			text: "Chữ / Công thức",
+			eraser: "Tẩy"
+		} satisfies Readonly<Record<WhiteboardToolKind, string>>,
+		undo: "Hoàn tác",
+		redo: "Làm lại",
+		clear: "Xóa bảng nháp",
+		background: "Nền:",
+		backgrounds: {
+			dots: "Chấm",
+			grid: "Ô ly",
+			none: "Trống"
+		}
+	},
+	en: {
+		tools: {
+			select: "Select",
+			hand: "Pan",
+			freedraw: "Freehand pen",
+			line: "Line",
+			arrow: "Vector arrow",
+			rectangle: "Rectangle",
+			diamond: "Diamond",
+			ellipse: "Ellipse",
+			text: "Text label",
+			eraser: "Eraser"
+		} satisfies Readonly<Record<WhiteboardToolKind, string>>,
+		undo: "Undo",
+		redo: "Redo",
+		clear: "Clear board",
+		background: "Grid:",
+		backgrounds: {
+			dots: "Dots",
+			grid: "Grid",
+			none: "Plain"
+		}
+	}
+} as const
+
+export type WhiteboardCopy =
+	(typeof WHITEBOARD_COPY)[keyof typeof WHITEBOARD_COPY]
+
+function buildRoughOptions(element: WhiteboardElement) {
+	const dashed = element.strokeStyle !== "solid"
+	const roughnessMap = [0, 1, 2.2] as const
+	return {
+		seed: element.seed,
+		roughness: roughnessMap[element.roughness] ?? 1,
+		bowing: element.roughness === 0 ? 0 : 1,
+		strokeWidth: element.strokeWidth,
+		stroke: PLACEHOLDER_STROKE,
+		...(element.fill === "none" ? {} : { fill: PLACEHOLDER_FILL }),
+		fillStyle: element.fillStyle,
+		fillWeight: element.strokeWidth / 2,
+		hachureGap: element.strokeWidth * 4,
+		disableMultiStroke: dashed || element.roughness === 0,
+		preserveVertices: element.roughness === 0
+	}
+}
+
+function convertRoughDrawableToPaths(
+	drawable: ReturnType<typeof roughGenerator.path>
+): ReadonlyArray<WhiteboardShapePath> {
+	return roughGenerator.toPaths(drawable).map((path): WhiteboardShapePath => {
+		if (
+			path.fill === PLACEHOLDER_FILL &&
+			(!path.stroke || path.stroke === "none")
+		) {
+			return { role: "fill", d: path.d }
+		}
+		if (path.stroke === PLACEHOLDER_FILL) {
+			return {
+				role: "hachure",
+				d: path.d,
+				...(typeof path.strokeWidth === "number"
+					? { width: path.strokeWidth }
+					: {})
+			}
+		}
+		return { role: "stroke", d: path.d }
+	})
+}
+
+function buildFreehandPaths(
+	element: Extract<WhiteboardElement, { readonly type: "freedraw" }>
+): ReadonlyArray<WhiteboardShapePath> {
+	const mutablePoints = element.points.map(([x, y, p]) => [x, y, p])
+	const outline = getStroke(mutablePoints, {
+		size: element.strokeWidth * 4.25,
+		thinning: 0.6,
+		smoothing: 0.5,
+		streamline: 0.5,
+		simulatePressure: element.simulatePressure,
+		last: true
+	})
+	if (outline.length < 2) {
+		return []
+	}
+	const firstPt = outline[0]
+	if (firstPt === undefined) {
+		return []
+	}
+	const dParts: Array<string | number> = [
+		"M",
+		firstPt[0] ?? 0,
+		firstPt[1] ?? 0,
+		"Q"
+	]
+	for (let i = 0; i < outline.length; i++) {
+		const curr = outline[i]
+		const next = outline[(i + 1) % outline.length]
+		if (curr !== undefined && next !== undefined) {
+			const x0 = curr[0] ?? 0
+			const y0 = curr[1] ?? 0
+			const x1 = next[0] ?? 0
+			const y1 = next[1] ?? 0
+			dParts.push(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2)
+		}
+	}
+	const dString = `${dParts
+		.map((val) =>
+			typeof val === "number" ? Math.round(val * 100) / 100 : val
+		)
+		.join(" ")} Z`
+	return [{ role: "ink", d: dString }]
+}
+
+export function describeWhiteboardElementPaths(
+	element: WhiteboardElement
+): WhiteboardShapeDescription {
+	const dash =
+		element.strokeStyle === "dashed"
+			? `${element.strokeWidth * 4} ${element.strokeWidth * 3 + 4}`
+			: element.strokeStyle === "dotted"
+				? `${element.strokeWidth * 0.5} ${element.strokeWidth * 2.5 + 3}`
+				: undefined
+	const { width, height } = element
+
+	switch (element.type) {
+		case "freedraw":
+			return { paths: buildFreehandPaths(element) }
+		case "rectangle":
+			return {
+				...(dash !== undefined ? { dash } : {}),
+				paths: convertRoughDrawableToPaths(
+					roughGenerator.rectangle(
+						0,
+						0,
+						Math.max(2, width),
+						Math.max(2, height),
+						buildRoughOptions(element)
+					)
+				)
+			}
+		case "diamond": {
+			const w = Math.max(4, width)
+			const h = Math.max(4, height)
+			return {
+				...(dash !== undefined ? { dash } : {}),
+				paths: convertRoughDrawableToPaths(
+					roughGenerator.polygon(
+						[
+							[w / 2, 0],
+							[w, h / 2],
+							[w / 2, h],
+							[0, h / 2]
+						],
+						buildRoughOptions(element)
+					)
+				)
+			}
+		}
+		case "ellipse": {
+			const w = Math.max(4, width)
+			const h = Math.max(4, height)
+			return {
+				...(dash !== undefined ? { dash } : {}),
+				paths: convertRoughDrawableToPaths(
+					roughGenerator.ellipse(
+						w / 2,
+						h / 2,
+						w,
+						h,
+						buildRoughOptions(element)
+					)
+				)
+			}
+		}
+		case "line":
+		case "arrow": {
+			const pts = element.points.map(([x, y]): [number, number] => [x, y])
+			const basePaths =
+				pts.length >= 2
+					? convertRoughDrawableToPaths(
+							roughGenerator.linearPath(pts, buildRoughOptions(element))
+						)
+					: []
+			if (element.type === "arrow" && pts.length >= 2) {
+				const from = pts[pts.length - 2]
+				const tip = pts[pts.length - 1]
+				if (from !== undefined && tip !== undefined) {
+					const angle = Math.atan2(tip[1] - from[1], tip[0] - from[0])
+					const size = Math.max(10, element.strokeWidth * 5)
+					const leftX = tip[0] - size * Math.cos(angle + Math.PI / 7)
+					const leftY = tip[1] - size * Math.sin(angle + Math.PI / 7)
+					const rightX = tip[0] - size * Math.cos(angle - Math.PI / 7)
+					const rightY = tip[1] - size * Math.sin(angle - Math.PI / 7)
+					return {
+						...(dash !== undefined ? { dash } : {}),
+						paths: [
+							...basePaths,
+							{
+								role: "stroke",
+								d: `M ${leftX.toFixed(1)} ${leftY.toFixed(1)} L ${tip[0].toFixed(1)} ${tip[1].toFixed(1)} L ${rightX.toFixed(1)} ${rightY.toFixed(1)}`
+							}
+						]
+					}
+				}
+			}
+			return {
+				...(dash !== undefined ? { dash } : {}),
+				paths: basePaths
+			}
+		}
+		case "text":
+			return { paths: [] }
+	}
+}
+
+export type { WhiteboardElementType }

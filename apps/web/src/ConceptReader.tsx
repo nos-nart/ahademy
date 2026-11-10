@@ -39,6 +39,10 @@ import {
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
+import {
+	ConceptStudyStudioSection,
+	type StudyStudioTab
+} from "./domains/curriculum/study-studio"
 import { useI18n } from "./i18n"
 import { InteractiveLabDrill } from "./InteractiveLabDrill"
 import {
@@ -81,6 +85,7 @@ export interface ConceptReaderProps {
 	readonly defaultContributeModalOpen?: boolean | undefined
 	readonly defaultOpenCheckpoints?: boolean | undefined
 	readonly defaultRevealedSolutions?: boolean | undefined
+	readonly defaultStudioTab?: StudyStudioTab | undefined
 	readonly onOpenApplications?: (() => void) | undefined
 	readonly onContributeLessonMethod?:
 		| ((input: LessonMethodContributionInput) => void)
@@ -96,6 +101,7 @@ function ConceptReaderBody({
 	defaultContributeModalOpen = false,
 	defaultOpenCheckpoints = false,
 	defaultRevealedSolutions = false,
+	defaultStudioTab = "flashcards",
 	onOpenApplications,
 	onContributeLessonMethod,
 	onAskAiAboutExercise
@@ -1641,6 +1647,13 @@ function ConceptReaderBody({
 					</Card>
 				</section>
 			) : null}
+
+			<ConceptStudyStudioSection
+				resetKey={resetKey}
+				pack={pack}
+				defaultStudioTab={defaultStudioTab}
+				onAskAiAboutExercise={onAskAiAboutExercise}
+			/>
 		</article>
 	)
 }

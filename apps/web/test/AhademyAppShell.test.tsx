@@ -4,10 +4,12 @@ import { isRedactRuntimeActive } from "@ahademy/config/redact"
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import {
 	ConceptId,
+	emptyWhiteboardScene,
 	ExamId,
 	type MockExam,
 	QuestionId,
-	UserId
+	UserId,
+	type WhiteboardElement
 } from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
@@ -18,11 +20,14 @@ import {
 	banUserAccountInAtoms,
 	communityStateAtom,
 	completeUserOnboardingInAtoms,
+	ConceptReader,
 	conceptCatalogAtom,
 	createAhademyMemoryRouter,
 	createCommunityThreadInAtoms,
 	deLocalizeUrl,
+	describeWhiteboardElementPaths,
 	draftAdminExamAtom,
+	ExamSimulator,
 	examCatalogAtom,
 	hydrateConceptCatalogFromRpc,
 	localizeUrl,
@@ -40,6 +45,7 @@ import {
 	SHELL_CONTAINER_CLASS,
 	signInUserInAtoms,
 	signOutUserInAtoms,
+	StemWhiteboard,
 	studentProgressAtom,
 	updateAvatarDressingInAtoms,
 	updateUserAcademicProfileInAtoms,
@@ -1213,5 +1219,135 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			}
 		)
 		expect(capturedRpcBody).toContain('"query":"le chatelier"')
+	})
+
+	it("renders ConceptReader Study Studio (Flashcards, Rapid Quiz, Mind Map, 2.5D Anatomy, Whiteboard) and ExamSimulator Scratchpad Whiteboard", () => {
+		const samplePack = HIGH_SCHOOL_SEED_PACKS[0]
+		expect(samplePack).toBeDefined()
+		if (!samplePack) {
+			return
+		}
+
+		const flashcardsHtml = renderToStaticMarkup(
+			<ConceptReader
+				resetKey="test-flashcards"
+				pack={samplePack}
+				defaultStudioTab="flashcards"
+			/>
+		)
+		expect(flashcardsHtml).toContain('data-slot="concept-study-studio"')
+		expect(flashcardsHtml).toContain('data-slot="studio-tab-flashcards"')
+		expect(flashcardsHtml).toContain('data-slot="studio-tab-quiz"')
+		expect(flashcardsHtml).toContain('data-slot="studio-tab-mindmap"')
+		expect(flashcardsHtml).toContain('data-slot="studio-tab-anatomy"')
+		expect(flashcardsHtml).toContain('data-slot="studio-tab-whiteboard"')
+		expect(flashcardsHtml).toContain('data-slot="flashcard-deck-viewer"')
+
+		const quizHtml = renderToStaticMarkup(
+			<ConceptReader
+				resetKey="test-quiz"
+				pack={samplePack}
+				defaultStudioTab="quiz"
+			/>
+		)
+		expect(quizHtml).toContain('data-slot="rapid-quiz-viewer"')
+
+		const mindMapHtml = renderToStaticMarkup(
+			<ConceptReader
+				resetKey="test-mindmap"
+				pack={samplePack}
+				defaultStudioTab="mindmap"
+			/>
+		)
+		expect(mindMapHtml).toContain('data-slot="mind-map-tree-viewer"')
+
+		const anatomyHtml = renderToStaticMarkup(
+			<ConceptReader
+				resetKey="test-anatomy"
+				pack={samplePack}
+				defaultStudioTab="anatomy"
+			/>
+		)
+		expect(anatomyHtml).toContain('data-slot="anatomy-stage-viewer"')
+
+		const whiteboardHtml = renderToStaticMarkup(
+			<ConceptReader
+				resetKey="test-whiteboard"
+				pack={samplePack}
+				defaultStudioTab="whiteboard"
+			/>
+		)
+		expect(whiteboardHtml).toContain('data-slot="stem-whiteboard"')
+
+		const sampleExam: MockExam = {
+			examId: ExamId.make("exam-studio-test"),
+			title: "Đề thi thử tích hợp Bảng nháp",
+			stage: "high_school",
+			gradeOrTrack: "12",
+			subject: "physics",
+			durationSeconds: 3000,
+			version: 1,
+			questions: [
+				{
+					_tag: "MultipleChoiceQuestion",
+					questionId: QuestionId.make("q-studio-1"),
+					promptMarkdown: "Tính vận tốc chạm đất $v = \\sqrt{2gh}$.",
+					options: ["10 m/s", "20 m/s", "30 m/s", "40 m/s"],
+					correctOptionIndex: 1,
+					explanationMarkdown: "Thay $g=10, h=20$ được $v=20\\text{ m/s}$."
+				}
+			]
+		}
+
+		const examHtml = renderToStaticMarkup(
+			<ExamSimulator
+				exam={sampleExam}
+				initialState="InProgress"
+				defaultShowWhiteboard={true}
+			/>
+		)
+		expect(examHtml).toContain('data-slot="exam-whiteboard-toggle"')
+		expect(examHtml).toContain('data-slot="exam-whiteboard-panel"')
+		expect(examHtml).toContain('data-slot="stem-whiteboard"')
+
+		const freedrawEl: WhiteboardElement = {
+			id: "fd-1",
+			type: "freedraw",
+			x: 10,
+			y: 10,
+			width: 60,
+			height: 40,
+			angle: 0,
+			stroke: "ink",
+			fill: "none",
+			fillStyle: "solid",
+			strokeWidth: 2,
+			strokeStyle: "solid",
+			roughness: 1,
+			edges: "round",
+			opacity: 100,
+			seed: 11,
+			points: [
+				[0, 0, 0.5],
+				[20, 15, 0.7],
+				[60, 40, 0.6]
+			],
+			simulatePressure: true
+		}
+
+		const freedrawDesc = describeWhiteboardElementPaths(freedrawEl)
+		expect(freedrawDesc.paths.length).toBeGreaterThan(0)
+		expect(freedrawDesc.paths[0]?.role).toBe("ink")
+
+		const populatedWbHtml = renderToStaticMarkup(
+			<StemWhiteboard
+				resetKey="test-wb-populated"
+				initialScene={{
+					...emptyWhiteboardScene(),
+					elements: [freedrawEl]
+				}}
+			/>
+		)
+		expect(populatedWbHtml).toContain('data-whiteboard-element="fd-1"')
 	})
 })

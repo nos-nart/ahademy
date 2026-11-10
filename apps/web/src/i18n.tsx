@@ -421,6 +421,17 @@ export interface I18nMessages {
 		readonly themeDescription: string
 		readonly languageDescription: string
 	}
+	readonly studio: {
+		readonly sectionTitle: string
+		readonly sectionSubtitle: string
+		readonly tabFlashcards: string
+		readonly tabQuiz: string
+		readonly tabMindmap: string
+		readonly tabAnatomy: string
+		readonly tabWhiteboard: string
+		readonly examWhiteboardShow: string
+		readonly examWhiteboardHide: string
+	}
 }
 
 export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => {
@@ -836,6 +847,17 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			),
 			themeDescription: m.settings_theme_description({}, opt),
 			languageDescription: m.settings_language_description({}, opt)
+		},
+		studio: {
+			sectionTitle: m.studio_section_title({}, opt),
+			sectionSubtitle: m.studio_section_subtitle({}, opt),
+			tabFlashcards: m.studio_tab_flashcards({}, opt),
+			tabQuiz: m.studio_tab_quiz({}, opt),
+			tabMindmap: m.studio_tab_mindmap({}, opt),
+			tabAnatomy: m.studio_tab_anatomy({}, opt),
+			tabWhiteboard: m.studio_tab_whiteboard({}, opt),
+			examWhiteboardShow: m.exam_whiteboard_show({}, opt),
+			examWhiteboardHide: m.exam_whiteboard_hide({}, opt)
 		}
 	}
 }

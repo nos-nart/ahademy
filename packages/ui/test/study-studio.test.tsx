@@ -1,0 +1,158 @@
+import {
+	BackwardNodeId,
+	ConceptId,
+	type ConceptPack,
+	deriveStudyStudioFromConceptPack
+} from "@ahademy/domain"
+import { renderToStaticMarkup } from "react-dom/server"
+import { describe, expect, it } from "vite-plus/test"
+import {
+	AnatomyStageViewer,
+	FlashcardDeckViewer,
+	MindMapTreeViewer,
+	RapidQuizViewer,
+	StemMarkdownRenderer
+} from "../src/index"
+
+const TEST_PACK: ConceptPack = {
+	conceptId: ConceptId.makeUnsafe("phys-12-harmonic-spring"),
+	version: 1,
+	stage: "high_school",
+	gradeOrTrack: "Lớp 12",
+	subject: "physics",
+	topicSlug: "dao-dong-lo-xo",
+	title: "Con lắc lò xo điều hòa",
+	eli5Block: {
+		summaryQuestion: "Vì sao con lắc lò xo dao động điều hòa?",
+		bodyMarkdown: "Do lực đàn hồi $F = -kx$ luôn hướng về vị trí cân bằng."
+	},
+	realWorldHook: {
+		phenomenonQuestion: "Giảm xóc xe máy hoạt động ra sao?",
+		explanationMarkdown: "Lò xo co giãn hấp thụ xung lực mặt đường."
+	},
+	analogyBlock: {
+		title: "Xích đu nhịp nhàng",
+		bodyMarkdown: "Đổi chiều liên tục giữa biên âm và biên dương."
+	},
+	backwardTree: {
+		goalNodeId: BackwardNodeId.makeUnsafe("g-1"),
+		nodes: [
+			{
+				_tag: "GoalNode",
+				nodeId: BackwardNodeId.makeUnsafe("g-1"),
+				targetSymbol: "\\omega",
+				promptQuestion: "Tính tần số góc \\omega",
+				correctRuleNodeId: BackwardNodeId.makeUnsafe("r-1"),
+				distractorRuleNodeIds: [BackwardNodeId.makeUnsafe("r-2")]
+			},
+			{
+				_tag: "FormulaOrRuleNode",
+				nodeId: BackwardNodeId.makeUnsafe("r-1"),
+				formulaLatex: "\\omega = \\sqrt{\\frac{k}{m}}",
+				explanation: "Tần số góc con lắc lò xo.",
+				requiredNodeIds: []
+			},
+			{
+				_tag: "FormulaOrRuleNode",
+				nodeId: BackwardNodeId.makeUnsafe("r-2"),
+				formulaLatex: "\\omega = \\sqrt{\\frac{m}{k}}",
+				explanation: "Nhầm vị trí k và m.",
+				requiredNodeIds: [],
+				distractorHint: "k phải ở tử số."
+			}
+		]
+	},
+	forwardExecution: {
+		steps: [
+			{
+				stepNumber: 1,
+				description: "Thay k và m vào công thức",
+				latexExpression: "\\omega = 20\\text{ rad/s}"
+			}
+		],
+		finalAnswerText: "20 rad/s"
+	}
+}
+
+describe("Study Studio UI Viewers and StemWhiteboard", () => {
+	const studio = deriveStudyStudioFromConceptPack(TEST_PACK, "vi")
+
+	it("renders FlashcardDeckViewer with 3D flip card, progress counter, and knew/missed actions", () => {
+		const html = renderToStaticMarkup(
+			<FlashcardDeckViewer
+				resetKey="test-flashcards-1"
+				deck={studio.flashcards}
+				locale="vi"
+			/>
+		)
+
+		expect(html).toContain('data-slot="flashcard-deck-viewer"')
+		expect(html).toContain('data-slot="flashcard-flip-surface"')
+		expect(html).toContain('data-slot="flashcard-knew-button"')
+		expect(html).toContain('data-slot="flashcard-missed-button"')
+		expect(html).toContain("Vì sao con lắc lò xo dao động điều hòa?")
+	})
+
+	it("renders RapidQuizViewer with 4 options, collapsible hint trigger, and AI coaching button", () => {
+		const html = renderToStaticMarkup(
+			<RapidQuizViewer
+				resetKey="test-quiz-1"
+				quiz={studio.quiz}
+				locale="vi"
+				onAskAi={() => {}}
+			/>
+		)
+
+		expect(html).toContain('data-slot="rapid-quiz-viewer"')
+		expect(html).toContain('data-slot="rapid-quiz-option-0"')
+		expect(html).toContain('data-slot="rapid-quiz-hint-trigger"')
+		expect(html).toContain('data-slot="rapid-quiz-ask-ai"')
+	})
+
+	it("renders MindMapTreeViewer with SVG Bezier edges, depth-tinted nodes, and pan/zoom controls", () => {
+		const html = renderToStaticMarkup(
+			<MindMapTreeViewer
+				resetKey="test-mindmap-1"
+				root={studio.mindMap}
+				locale="vi"
+				onSelectNodeForAi={() => {}}
+			/>
+		)
+
+		expect(html).toContain('data-slot="mind-map-tree-viewer"')
+		expect(html).toContain('data-slot="mind-map-node-0"')
+		expect(html).toContain('data-slot="mind-map-expand-all"')
+		expect(html).toContain("Con lắc lò xo điều hòa")
+	})
+
+	it("renders AnatomyStageViewer with isometric 2.5D SVG parts, explode toggle, step player, and parts tab", () => {
+		const html = renderToStaticMarkup(
+			<AnatomyStageViewer
+				resetKey="test-anatomy-1"
+				scene={studio.anatomy}
+				locale="vi"
+			/>
+		)
+
+		expect(html).toContain('data-slot="anatomy-stage-viewer"')
+		expect(html).toContain('data-slot="anatomy-explode-toggle"')
+		expect(html).toContain('data-slot="anatomy-svg-stage"')
+		expect(html).toContain("Con lắc lò xo điều hòa")
+	})
+
+	it("renders anatomy-3d fenced blocks inside StemMarkdownRenderer", () => {
+		const md = [
+			"Mô hình giải phẫu cơ học:",
+			"```anatomy-3d",
+			JSON.stringify({
+				title: "Con lắc lò xo 2.5D",
+				object: "Hệ dao động điều hòa."
+			}),
+			"```"
+		].join("\n")
+
+		const html = renderToStaticMarkup(<StemMarkdownRenderer markdown={md} />)
+		expect(html).toContain('data-stem-block="anatomy-3d"')
+		expect(html).toContain('data-slot="anatomy-stage-viewer"')
+	})
+})

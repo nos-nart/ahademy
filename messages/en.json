@@ -335,5 +335,14 @@
 	"settings_appearance_card_title": "Appearance & Language",
 	"settings_appearance_card_description": "Choose how Ahademy renders across lessons and mock exams.",
 	"settings_theme_description": "Switch between light paper, dark mode, or system preference.",
-	"settings_language_description": "Select Vietnamese or English curriculum interface."
+	"settings_language_description": "Select Vietnamese or English curriculum interface.",
+	"studio_section_title": "Interactive Study Studio",
+	"studio_section_subtitle": "Review faster with 3D Flashcards, Rapid Quiz, Mind Map, 2.5D Anatomy, and Freehand Whiteboard.",
+	"studio_tab_flashcards": "Flashcards",
+	"studio_tab_quiz": "Rapid Quiz",
+	"studio_tab_mindmap": "Mind Map",
+	"studio_tab_anatomy": "2.5D Anatomy",
+	"studio_tab_whiteboard": "Whiteboard",
+	"exam_whiteboard_show": "Open Scratchpad Whiteboard",
+	"exam_whiteboard_hide": "Hide Scratchpad Whiteboard"
 }

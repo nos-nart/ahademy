@@ -9,9 +9,7 @@ import {
 	type MockExam,
 	type QuestionAiCoachingRequest,
 	QuestionId,
-	type ShortResponseAnswer,
 	SUBJECT_VI_LABELS,
-	type TrueFalseClusterAnswer,
 	type TutorCoachingStyle
 } from "@ahademy/domain"
 import {
@@ -35,8 +33,9 @@ import {
 } from "@typeonce/effect-machine-react"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
+import { ExamWhiteboardScratchpad } from "./domains/curriculum/study-studio"
 import { useI18n } from "./i18n"
 import {
 	recordSubmittedExamAsCommunityVotesInAtoms,
@@ -331,6 +330,7 @@ function InProgressView({
 	answers,
 	flaggedQuestionIds,
 	remainingSeconds,
+	defaultShowWhiteboard = false,
 	onAskAiAboutQuestion
 }: {
 	readonly exam: MockExam
@@ -339,6 +339,7 @@ function InProgressView({
 	readonly answers: ReadonlyArray<import("@ahademy/domain").ExamQuestionAnswer>
 	readonly flaggedQuestionIds: ReadonlyArray<QuestionId>
 	readonly remainingSeconds: number
+	readonly defaultShowWhiteboard?: boolean | undefined
 	readonly onAskAiAboutQuestion?:
 		| ((request: ExamQuestionAiRequest) => void)
 		| undefined
@@ -347,10 +348,20 @@ function InProgressView({
 	const machine = ExamMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
 	const [showPdfPages, setShowPdfPages] = useState(false)
+	const [showWhiteboard, setShowWhiteboard] = useState(defaultShowWhiteboard)
 	const proposalsResult = useExamAnswerProposalsResult()
 	const allProposals = AsyncResult.getOrElse(proposalsResult, () => [])
 	const showCommunityVotingOnQuestions =
 		mode === "community_voting" || exam.hasOfficialAnswerKey === false
+
+	const flaggedQuestionIdSet = useMemo(
+		() => new Set(flaggedQuestionIds),
+		[flaggedQuestionIds]
+	)
+	const answerByQuestionId = useMemo(
+		() => new Map(answers.map((a) => [a.questionId, a])),
+		[answers]
+	)
 
 	useEffect(() => {
 		const interval = setInterval(() => {
@@ -388,25 +399,34 @@ function InProgressView({
 							</Badge>
 						) : null}
 					</div>
-					<Button
-						type="button"
-						variant="default"
-						size="sm"
-						onClick={() => send(ExamSimulatorEvents.SubmitExam())}
-					>
-						{t.exam.submitButton}
-					</Button>
+					<div className="flex flex-wrap items-center gap-2">
+						<Button
+							type="button"
+							variant={showWhiteboard ? "default" : "outline"}
+							size="sm"
+							data-slot="exam-whiteboard-toggle"
+							onClick={() => setShowWhiteboard((prev) => !prev)}
+						>
+							{showWhiteboard
+								? t.studio.examWhiteboardHide
+								: t.studio.examWhiteboardShow}
+						</Button>
+						<Button
+							type="button"
+							variant="default"
+							size="sm"
+							onClick={() => send(ExamSimulatorEvents.SubmitExam())}
+						>
+							{t.exam.submitButton}
+						</Button>
+					</div>
 				</CardHeader>
 				<CardContent>
 					<div className="flex flex-wrap gap-2" aria-label={t.exam.paletteTitle}>
 						{exam.questions.map((q, idx) => {
 							const isCurrent = q.questionId === activeQuestion.questionId
-							const isQuestionFlagged = flaggedQuestionIds.includes(
-								q.questionId
-							)
-							const isAnswered = answers.some(
-								(a) => a.questionId === q.questionId
-							)
+							const isQuestionFlagged = flaggedQuestionIdSet.has(q.questionId)
+							const isAnswered = answerByQuestionId.has(q.questionId)
 
 							return (
 								<Button
@@ -441,6 +461,13 @@ function InProgressView({
 					</div>
 				</CardContent>
 			</Card>
+
+			{showWhiteboard ? (
+				<ExamWhiteboardScratchpad
+					examId={exam.examId}
+					questionId={activeQuestion.questionId}
+				/>
+			) : null}
 
 			<article
 				data-slot="exam-paper-sheet"
@@ -509,12 +536,12 @@ function InProgressView({
 											.slice(0, index + 1)
 											.filter((q) => q._tag === "ShortResponseQuestion").length
 
-						const isFlagged = flaggedQuestionIds.includes(question.questionId)
-						const tfAnswer = answers.find(
-							(a): a is TrueFalseClusterAnswer =>
-								a.questionId === question.questionId &&
-								a._tag === "TrueFalseClusterAnswer"
-						)
+						const isFlagged = flaggedQuestionIdSet.has(question.questionId)
+						const existingAnswer = answerByQuestionId.get(question.questionId)
+						const tfAnswer =
+							existingAnswer?._tag === "TrueFalseClusterAnswer"
+								? existingAnswer
+								: undefined
 						const tfChoices: readonly [
 							boolean | null,
 							boolean | null,
@@ -522,11 +549,10 @@ function InProgressView({
 							boolean | null
 						] = tfAnswer?.choices ?? [null, null, null, null]
 
-						const shortAnswer = answers.find(
-							(a): a is ShortResponseAnswer =>
-								a.questionId === question.questionId &&
-								a._tag === "ShortResponseAnswer"
-						)
+						const shortAnswer =
+							existingAnswer?._tag === "ShortResponseAnswer"
+								? existingAnswer
+								: undefined
 
 						return (
 							<div
@@ -579,9 +605,7 @@ function InProgressView({
 										MultipleChoiceQuestion: (mc) => (
 											<div className="grid gap-2 sm:grid-cols-2">
 												{mc.options.map((optionText, idx) => {
-													const mcAnswer = answers.find(
-														(a) => a.questionId === mc.questionId
-													)
+													const mcAnswer = answerByQuestionId.get(mc.questionId)
 													const isSelected =
 														mcAnswer?._tag === "MultipleChoiceAnswer" &&
 														mcAnswer.selectedOptionIndex === idx
@@ -750,6 +774,7 @@ function ExamSimulatorInteractive({
 	initialState,
 	initialMode = "practice",
 	initialActiveQuestionId,
+	defaultShowWhiteboard = false,
 	onAskAiAboutQuestion,
 	onRequireLogin
 }: {
@@ -758,6 +783,7 @@ function ExamSimulatorInteractive({
 	readonly initialState?: "Lobby" | "InProgress" | undefined
 	readonly initialMode?: ExamAttemptMode | undefined
 	readonly initialActiveQuestionId?: QuestionId | undefined
+	readonly defaultShowWhiteboard?: boolean | undefined
 	readonly onAskAiAboutQuestion?:
 		| ((request: ExamQuestionAiRequest) => void)
 		| undefined
@@ -836,6 +862,7 @@ function ExamSimulatorInteractive({
 					answers={answers}
 					flaggedQuestionIds={flaggedQuestionIds}
 					remainingSeconds={remainingSeconds}
+					defaultShowWhiteboard={defaultShowWhiteboard}
 					onAskAiAboutQuestion={onAskAiAboutQuestion}
 				/>
 			) : (
@@ -933,6 +960,7 @@ function ExamSimulatorInteractive({
 								answers={answers}
 								flaggedQuestionIds={flaggedQuestionIds}
 								remainingSeconds={remainingSeconds}
+								defaultShowWhiteboard={defaultShowWhiteboard}
 								onAskAiAboutQuestion={onAskAiAboutQuestion}
 							/>
 						)}
@@ -1118,6 +1146,7 @@ export function ExamSimulator({
 	initialState,
 	initialMode = "practice",
 	initialActiveQuestionId,
+	defaultShowWhiteboard = false,
 	onAskAiAboutQuestion,
 	onOpenAdmin,
 	onRequireLogin
@@ -1128,6 +1157,7 @@ export function ExamSimulator({
 	readonly initialState?: "Lobby" | "InProgress" | undefined
 	readonly initialMode?: ExamAttemptMode | undefined
 	readonly initialActiveQuestionId?: QuestionId | undefined
+	readonly defaultShowWhiteboard?: boolean | undefined
 	readonly onAskAiAboutQuestion?:
 		| ((request: ExamQuestionAiRequest) => void)
 		| undefined
@@ -1171,6 +1201,7 @@ export function ExamSimulator({
 				initialState={initialState}
 				initialMode={initialMode}
 				initialActiveQuestionId={initialActiveQuestionId}
+				defaultShowWhiteboard={defaultShowWhiteboard}
 				onAskAiAboutQuestion={onAskAiAboutQuestion}
 				onRequireLogin={onRequireLogin}
 			/>

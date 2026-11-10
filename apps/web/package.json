@@ -30,8 +30,11 @@
 		"@typeonce/effect-machine-react": "catalog:",
 		"effect": "catalog:",
 		"idb-keyval": "catalog:",
+		"lucide-react": "catalog:",
+		"perfect-freehand": "^1.2.3",
 		"react": "catalog:",
 		"react-dom": "catalog:",
+		"roughjs": "^4.6.6",
 		"varlock": "catalog:"
 	},
 	"devDependencies": {

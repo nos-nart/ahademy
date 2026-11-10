@@ -11,6 +11,7 @@ import noGlobalJson from "#oxlint-rules/no-global-json";
 import noInlineLocaleTernary from "#oxlint-rules/no-inline-locale-ternary";
 import noNestedEffectArrayMethods from "#oxlint-rules/no-nested-effect-array-methods";
 import noNestedLayerProvide from "#oxlint-rules/no-nested-layer-provide";
+import noReactStateHooks from "#oxlint-rules/no-react-state-hooks";
 import noServiceOption from "#oxlint-rules/no-service-option";
 import noShadowedStandardArrayStatic from "#oxlint-rules/no-shadowed-standard-array-static";
 import noSilentErrorSwallow from "#oxlint-rules/no-silent-error-swallow";
@@ -44,13 +45,19 @@ export type AhademyOxlintRuleName =
   | "require-approved-ui-primitives"
   | "no-api-backend-imports"
   | "no-inline-locale-ternary"
+  | "no-react-state-hooks"
   | "no-banned-type-assertions"
   | "no-try-catch"
   | "no-global-json"
   | "no-direct-browser-storage"
   | "no-ambient-nondeterminism";
 
-export type AhademyOxlintRuleProfile = "effect" | "core" | "architecture" | "next-tailwind";
+export type AhademyOxlintRuleProfile =
+  | "effect"
+  | "core"
+  | "architecture"
+  | "next-tailwind"
+  | "react";
 
 export type AhademyOxlintRuleTier = 1 | 2;
 
@@ -222,6 +229,15 @@ export const AHADEMY_OXLINT_RULE_CATALOG: ReadonlyArray<AhademyOxlintRuleEntry> 
       "Disallow inline locale === 'en' / 'vi' UI copy ternaries in favor of Paraglide messages and @ahademy/domain label formatters.",
   },
   {
+    name: "no-react-state-hooks",
+    profile: "react",
+    tier: 2,
+    scope: "repo-wide",
+    severity: "error",
+    description:
+      "Avoid React state and effect hooks; model component behavior with @typeonce/effect-machine or effect/reactivity atoms.",
+  },
+  {
     name: "no-banned-type-assertions",
     profile: "core",
     tier: 2,
@@ -286,6 +302,7 @@ export const ahademyOxlintPlugin = {
     "require-approved-ui-primitives": requireApprovedUiPrimitives,
     "no-api-backend-imports": noApiBackendImports,
     "no-inline-locale-ternary": noInlineLocaleTernary,
+    "no-react-state-hooks": noReactStateHooks,
     "no-banned-type-assertions": noBannedTypeAssertions,
     "no-try-catch": noTryCatch,
     "no-global-json": noGlobalJson,
@@ -346,6 +363,30 @@ export const AHADEMY_OXLINT_RULES = {
         "apps/web/src/domains/curriculum/RealWorldApplicationsView.tsx",
         "apps/web/src/domains/identity/AuthLoginScreen.tsx",
         "apps/web/src/domains/identity/OnboardingWizardScreen.tsx",
+      ],
+    },
+  ],
+  "automation/no-react-state-hooks": [
+    "error",
+    {
+      ignoredPathMarkers: ["/packages/ui/src/components/", "/packages/ui/src/stem/"],
+      legacyAllowedFiles: [
+        "apps/web/src/AdminExamBuilder.tsx",
+        "apps/web/src/AdminLessonBuilder.tsx",
+        "apps/web/src/AhademyAppShell.tsx",
+        "apps/web/src/ByokHomeworkSolverDrawer.tsx",
+        "apps/web/src/CommunityForum.tsx",
+        "apps/web/src/ConceptReader.tsx",
+        "apps/web/src/ExamSimulator.tsx",
+        "apps/web/src/InteractiveLabDrill.tsx",
+        "apps/web/src/StudentProgressDashboard.tsx",
+        "apps/web/src/i18n.tsx",
+        "apps/web/src/domains/admin/AdminModerationView.tsx",
+        "apps/web/src/domains/curriculum/LearnHeroAndSearch.tsx",
+        "apps/web/src/domains/curriculum/RealWorldApplicationsView.tsx",
+        "apps/web/src/domains/identity/AuthLoginScreen.tsx",
+        "apps/web/src/domains/identity/OnboardingWizardScreen.tsx",
+        "apps/web/src/domains/identity/UserSettingsScreen.tsx",
       ],
     },
   ],
