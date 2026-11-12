@@ -1,18 +1,21 @@
 import {
+	ALLOWED_BYOK_IMAGE_MIME_TYPES,
 	applyStickyModelSelectionToTutorThread,
-	askByokFollowUpWithTanStackAi,
 	BYOK_PROVIDER_CATALOG,
 	BYOK_PROVIDER_IDS,
 	type ByokCoachingStyle,
 	type ByokHomeworkBreakdown,
 	type ByokModelSelection,
+	type ByokProviderFailure,
 	type ByokProviderKind,
+	type ByokProviderProbeResult,
 	type ByokQuestionAttachment,
 	buildStructuredManualExamQuestion,
 	buildTutorFollowUpHistoryMessages,
 	type ConceptId,
 	type ConceptPack,
 	type CustomByokModelEntry,
+	classifyByokProviderError,
 	createByokModelSelection,
 	decodePersistedTutorThreadStore,
 	deriveTutorSuggestedFollowUps,
@@ -26,10 +29,13 @@ import {
 	type ImportedExerciseCandidate,
 	isByokLocalProvider,
 	isByokProviderKind,
+	MAX_BYOK_ATTACHMENT_BYTES,
+	MAX_BYOK_ATTACHMENTS_PER_QUESTION,
 	makeByokTanStackAdapter,
 	maskByokApiKey,
 	parseDocxMockExam,
 	parsePdfExamArchive,
+	probeByokProviderConnection,
 	readCustomByokModelEntries,
 	resolveByokProviderBaseUrl,
 	resolveSelectableByokModel,
@@ -38,11 +44,14 @@ import {
 	setTutorThreadModelSelection,
 	splitMultiQuestionExerciseText,
 	stepTutorPromptHistory,
+	streamByokFollowUpWithTanStackAi,
 	TUTOR_THREADS_STORAGE_KEY,
 	type TutorFollowUpTurn,
 	type TutorPromptHistoryState,
 	TutorThreadId,
 	tutorThreadHasUserContent,
+	validateByokAttachmentInput,
+	validateByokProviderBaseUrl,
 	validateCustomByokModelSlug
 } from "@ahademy/domain"
 import {
@@ -59,48 +68,108 @@ import {
 	StemMarkdownRenderer,
 	Textarea
 } from "@ahademy/ui"
-import { Effect } from "effect"
+import { Effect, Stream } from "effect"
 import { useEffect, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { type I18nMessages, useI18n } from "./i18n"
+import {
+	clearByokProviderApiKey,
+	getProviderBaseUrlStorageKey,
+	getProviderCustomModelsStorageKey,
+	readBrowserLocalString,
+	readByokProviderApiKey,
+	readRememberKeyOnDevicePreference,
+	subscribeByokStorageCleared,
+	writeBrowserLocalString,
+	writeByokProviderApiKey,
+	writeRememberKeyOnDevicePreference
+} from "./shared/byok-storage"
 
-export const BYOK_GEMINI_KEY_STORAGE_KEY = "ahademy.byok.geminiApiKey"
+export interface TutorThreadRunState {
+	readonly phase: "idle" | "generating_breakdown" | "streaming_followup"
+	readonly runGeneration: number
+	readonly streamingTurnId: string | null
+	readonly errorMessage: string | null
+}
 
-const getProviderKeyStorageKey = (provider: ByokProviderKind): string =>
-	provider === "gemini"
-		? BYOK_GEMINI_KEY_STORAGE_KEY
-		: `ahademy.byok.apiKey.${provider}`
+const IDLE_THREAD_RUN_STATE: TutorThreadRunState = {
+	phase: "idle",
+	runGeneration: 0,
+	streamingTurnId: null,
+	errorMessage: null
+}
 
-const getProviderCustomModelsStorageKey = (
-	provider: ByokProviderKind
-): string => `ahademy.byok.customModels.${provider}`
-
-const getProviderBaseUrlStorageKey = (provider: ByokProviderKind): string =>
-	`ahademy.byok.baseUrl.${provider}`
-
-const readStorageString = (key: string): string => {
-	if (typeof window === "undefined" || !("localStorage" in window)) {
-		return ""
-	}
-	try {
-		return window.localStorage.getItem(key) ?? ""
-	} catch {
-		return ""
+const formatByokProviderFailureMessage = (
+	failure: ByokProviderFailure,
+	model: string,
+	byokMessages: I18nMessages["byok"]
+): string => {
+	switch (failure.class) {
+		case "missing_api_key":
+			return byokMessages.missingKeyError
+		case "invalid_api_key":
+			return byokMessages.errorInvalidApiKey
+		case "rate_limited":
+			return byokMessages.errorRateLimited
+		case "model_not_found":
+			return byokMessages.errorModelNotFoundFormat(model)
+		case "endpoint_blocked":
+			return byokMessages.errorEndpointBlocked
+		case "local_unreachable_or_cors":
+			return byokMessages.errorLocalUnreachable
+		case "context_overflow":
+			return byokMessages.errorContextOverflow
+		case "aborted":
+			return ""
+		case "provider_error":
+			return failure.message
 	}
 }
 
-const writeStorageString = (key: string, value: string): void => {
-	if (typeof window === "undefined" || !("localStorage" in window)) {
-		return
-	}
-	try {
-		if (value.trim().length === 0) {
-			window.localStorage.removeItem(key)
-		} else {
-			window.localStorage.setItem(key, value.trim())
-		}
-	} catch {
-		// Ignore quota or sandboxed storage errors
+const formatConnectionProbeBadge = (
+	probe: ByokProviderProbeResult,
+	selectedModel: string,
+	byokMessages: I18nMessages["byok"]
+): {
+	readonly label: string
+	readonly variant: "default" | "secondary" | "outline" | "destructive"
+} => {
+	switch (probe.status) {
+		case "ready":
+			return {
+				label: byokMessages.connectionReadyBadgeFormat(probe.latencyMs),
+				variant: "secondary"
+			}
+		case "unauthenticated":
+			return {
+				label: byokMessages.connectionUnauthenticatedBadge,
+				variant: "destructive"
+			}
+		case "rate_limited":
+			return {
+				label: byokMessages.connectionRateLimitedBadge,
+				variant: "outline"
+			}
+		case "model_missing":
+			return {
+				label: byokMessages.connectionModelMissingBadgeFormat(selectedModel),
+				variant: "outline"
+			}
+		case "unreachable":
+			return {
+				label: byokMessages.connectionUnreachableBadge,
+				variant: "destructive"
+			}
+		case "invalid_endpoint":
+			return {
+				label: byokMessages.connectionInvalidEndpointBadge,
+				variant: "destructive"
+			}
+		case "error":
+			return {
+				label: byokMessages.connectionErrorBadge,
+				variant: "destructive"
+			}
 	}
 }
 
@@ -239,7 +308,7 @@ const resolveSuggestionShortcutIndex = (
 const readCustomSlugsForProvider = (
 	provider: ByokProviderKind
 ): ReadonlyArray<string> => {
-	const raw = readStorageString(getProviderCustomModelsStorageKey(provider))
+	const raw = readBrowserLocalString(getProviderCustomModelsStorageKey(provider))
 	if (raw.length === 0) {
 		return []
 	}
@@ -338,6 +407,9 @@ interface ByokProviderConfigPanelProps {
 	readonly apiKeyLabelText: string
 	readonly keyPlaceholder: string
 	readonly localBaseUrl: string
+	readonly rememberKeyOnDevice: boolean
+	readonly isProbingConnection: boolean
+	readonly connectionProbe: ByokProviderProbeResult | null
 	readonly byokMessages: I18nMessages["byok"]
 	readonly onSelectProvider: (next: ByokProviderKind) => void
 	readonly onSelectModel: (next: string) => void
@@ -346,6 +418,10 @@ interface ByokProviderConfigPanelProps {
 	readonly onRemoveCustomModel: (slug: string) => void
 	readonly onApiKeyChange: (next: string) => void
 	readonly onLocalBaseUrlChange: (next: string) => void
+	readonly onToggleRememberKeyOnDevice: (next: boolean) => void
+	readonly onClearApiKey: () => void
+	readonly onProbeConnection: () => void
+	readonly onSelectDiscoveredModel: (slug: string) => void
 }
 
 function ByokProviderConfigPanel({
@@ -358,6 +434,9 @@ function ByokProviderConfigPanel({
 	apiKeyLabelText,
 	keyPlaceholder,
 	localBaseUrl,
+	rememberKeyOnDevice,
+	isProbingConnection,
+	connectionProbe,
 	byokMessages,
 	onSelectProvider,
 	onSelectModel,
@@ -365,10 +444,22 @@ function ByokProviderConfigPanel({
 	onAddCustomModel,
 	onRemoveCustomModel,
 	onApiKeyChange,
-	onLocalBaseUrlChange
+	onLocalBaseUrlChange,
+	onToggleRememberKeyOnDevice,
+	onClearApiKey,
+	onProbeConnection,
+	onSelectDiscoveredModel
 }: ByokProviderConfigPanelProps) {
 	const providerCatalog = BYOK_PROVIDER_CATALOG[provider]
 	const isLocal = isByokLocalProvider(provider)
+	const probeBadge =
+		connectionProbe !== null
+			? formatConnectionProbeBadge(
+					connectionProbe,
+					selectedModel,
+					byokMessages
+				)
+			: null
 	return (
 		<div className="space-y-3">
 			<div className="grid gap-3 rounded-lg border border-border bg-muted/20 p-3 sm:grid-cols-3">
@@ -543,24 +634,144 @@ function ByokProviderConfigPanel({
 					<p className="text-[11px] text-muted-foreground">
 						{byokMessages.localBaseUrlHint}
 					</p>
+					{provider === "ollama" ? (
+						<p
+							data-slot="byok-ollama-cors-hint"
+							className="font-mono text-[11px] text-muted-foreground"
+						>
+							{byokMessages.ollamaCorsCommandHint}
+						</p>
+					) : null}
+					{connectionProbe !== null &&
+						connectionProbe.discoveredModels.length > 0 && (
+							<div
+								data-slot="byok-discovered-models-list"
+								className="flex flex-wrap items-center gap-1.5 pt-1"
+							>
+								<span className="text-[11px] font-semibold text-muted-foreground">
+									{byokMessages.discoveredModelsLabel}
+								</span>
+								{connectionProbe.discoveredModels.slice(0, 12).map((slug) => (
+									<Button
+										key={slug}
+										type="button"
+										size="xs"
+										variant={selectedModel === slug ? "default" : "outline"}
+										data-slot="byok-discovered-model-chip"
+										onClick={() => onSelectDiscoveredModel(slug)}
+									>
+										{slug}
+									</Button>
+								))}
+							</div>
+						)}
 				</div>
 			)}
 
 			<div className="space-y-1.5">
-				<div className="flex items-center justify-between gap-2">
+				<div className="flex flex-wrap items-center justify-between gap-2">
 					<label className="text-xs font-medium">{apiKeyLabelText}</label>
-					{apiKey.trim().length >= 6 && (
-						<Badge variant="outline" data-slot="byok-masked-key-badge">
-							Key {maskByokApiKey(apiKey)}
-						</Badge>
-					)}
+					<div className="flex flex-wrap items-center gap-1.5">
+						<Button
+							type="button"
+							size="xs"
+							variant="outline"
+							data-slot="byok-test-connection-button"
+							disabled={isProbingConnection}
+							onClick={onProbeConnection}
+						>
+							{isProbingConnection
+								? byokMessages.testingConnectionButton
+								: byokMessages.testConnectionButton}
+						</Button>
+						{probeBadge !== null && connectionProbe !== null && (
+							<Badge
+								variant={probeBadge.variant}
+								data-slot="byok-connection-status-badge"
+								data-probe-status={connectionProbe.status}
+							>
+								{probeBadge.label}
+							</Badge>
+						)}
+						{apiKey.trim().length >= 6 && (
+							<Badge variant="outline" data-slot="byok-masked-key-badge">
+								Key {maskByokApiKey(apiKey)}
+							</Badge>
+						)}
+						{apiKey.trim().length > 0 && (
+							<Button
+								type="button"
+								size="xs"
+								variant="ghost"
+								data-slot="byok-clear-key-button"
+								onClick={onClearApiKey}
+							>
+								{byokMessages.clearKeyButton}
+							</Button>
+						)}
+					</div>
 				</div>
+				{provider === "gemini" ? (
+					<details className="group rounded-md border border-border bg-muted/20 text-xs">
+						<summary
+							data-slot="byok-free-key-guide-toggle"
+							className="cursor-pointer select-none px-2.5 py-1.5 font-medium text-foreground"
+						>
+							<span className="group-open:hidden">
+								{byokMessages.freeKeyGuideToggle}
+							</span>
+							<span className="hidden group-open:inline">
+								{byokMessages.freeKeyGuideHide}
+							</span>
+						</summary>
+						<div
+							data-slot="byok-free-key-guide"
+							className="space-y-1.5 border-t border-border p-2.5"
+						>
+							<ol className="list-inside list-decimal space-y-1 text-muted-foreground">
+								<li>{byokMessages.freeKeyGuideStep1}</li>
+								<li>{byokMessages.freeKeyGuideStep2}</li>
+								<li>{byokMessages.freeKeyGuideStep3}</li>
+							</ol>
+							<a
+								href="https://aistudio.google.com/apikey"
+								target="_blank"
+								rel="noopener noreferrer"
+								data-slot="byok-free-key-guide-link"
+								className="inline-block font-semibold text-primary underline"
+							>
+								{byokMessages.freeKeyGuideLinkLabel}
+							</a>
+						</div>
+					</details>
+				) : null}
 				<SensitiveInput
 					aria-label={apiKeyLabelText}
 					placeholder={keyPlaceholder}
 					value={apiKey}
+					showCopyButton={false}
 					onChange={(e) => onApiKeyChange(e.target.value)}
 				/>
+				{!isLocal && (
+					<div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-muted-foreground">
+						<label className="inline-flex cursor-pointer items-center gap-1.5">
+							<input
+								type="checkbox"
+								data-slot="byok-remember-key-checkbox"
+								checked={rememberKeyOnDevice}
+								onChange={(e) =>
+									onToggleRememberKeyOnDevice(e.target.checked)
+								}
+							/>
+							<span>{byokMessages.rememberKeyLabel}</span>
+						</label>
+						{!rememberKeyOnDevice && (
+							<Badge variant="outline" data-slot="byok-session-only-badge">
+								{byokMessages.sessionOnlyBadge}
+							</Badge>
+						)}
+					</div>
+				)}
 			</div>
 		</div>
 	)
@@ -964,10 +1175,12 @@ export interface ByokFollowUpChatCardProps {
 	readonly followUpDraft: string
 	readonly suggestedFollowUps: ReadonlyArray<string>
 	readonly isSendingFollowUp: boolean
+	readonly streamingTurnId?: string | null | undefined
 	readonly byokMessages: I18nMessages["byok"]
 	readonly onFollowUpDraftChange: (nextDraft: string) => void
 	readonly onRewindFollowUpTurn: (targetUserMessageId: string) => void
 	readonly onSendFollowUp: (overrideQuestion?: string) => Promise<void> | void
+	readonly onStopStreaming?: (() => void) | undefined
 }
 
 function ByokFollowUpChatCardBody({
@@ -975,10 +1188,12 @@ function ByokFollowUpChatCardBody({
 	followUpDraft,
 	suggestedFollowUps,
 	isSendingFollowUp,
+	streamingTurnId,
 	byokMessages,
 	onFollowUpDraftChange,
 	onRewindFollowUpTurn,
-	onSendFollowUp
+	onSendFollowUp,
+	onStopStreaming
 }: Omit<ByokFollowUpChatCardProps, "resetKey">) {
 	const [activeMinimapTurnId, setActiveMinimapTurnId] = useState<string | null>(
 		null
@@ -1065,9 +1280,6 @@ function ByokFollowUpChatCardBody({
 	}
 
 	const handleRewindClick = (targetUserMessageId: string) => {
-		if (isSendingFollowUp) {
-			return
-		}
 		const rewound = rewindTutorFollowUpToMessage({
 			followUpMessages,
 			targetUserMessageId,
@@ -1243,14 +1455,25 @@ function ByokFollowUpChatCardBody({
 													size="xs"
 													variant="ghost"
 													data-slot="byok-followup-rewind-button"
-													disabled={isSendingFollowUp}
 													onClick={() => handleRewindClick(msg.id)}
 												>
 													{byokMessages.followupRewindButton}
 												</Button>
 											)}
+											{msg.role === "assistant" &&
+												streamingTurnId === msg.id && (
+													<span
+														data-slot="byok-streaming-indicator"
+														className="text-[11px] font-medium text-primary"
+													>
+														{byokMessages.streamingIndicator}
+													</span>
+												)}
 										</div>
-										<StemMarkdownRenderer markdown={msg.content} />
+										<StemMarkdownRenderer
+											markdown={msg.content}
+											isStreaming={streamingTurnId === msg.id}
+										/>
 									</div>
 								))}
 							</div>
@@ -1367,7 +1590,9 @@ function ByokFollowUpChatCardBody({
 									!e.nativeEvent.isComposing
 								) {
 									e.preventDefault()
-									triggerSendFollowUp()
+									if (!isSendingFollowUp) {
+										triggerSendFollowUp()
+									}
 									return
 								}
 								if (e.key === "ArrowUp" || e.key === "ArrowDown") {
@@ -1400,6 +1625,17 @@ function ByokFollowUpChatCardBody({
 								? byokMessages.followupSendingButton
 								: byokMessages.followupSendButton}
 						</Button>
+						{isSendingFollowUp && onStopStreaming !== undefined && (
+							<Button
+								type="button"
+								size="sm"
+								variant="destructive"
+								data-slot="byok-stop-turn-button"
+								onClick={onStopStreaming}
+							>
+								{byokMessages.stopTurnButton}
+							</Button>
+						)}
 					</div>
 					<p
 						data-slot="byok-followup-history-hint"
@@ -1418,6 +1654,16 @@ export function ByokFollowUpChatCard({
 	...props
 }: ByokFollowUpChatCardProps) {
 	return <ByokFollowUpChatCardBody key={resetKey} {...props} />
+}
+
+interface ByokUiSessionState {
+	readonly showCopyablePrompt: boolean
+	readonly rememberKeyOnDevice: boolean
+	readonly probingProvider: ByokProviderKind | null
+	readonly connectionProbeByProvider: Partial<
+		Readonly<Record<ByokProviderKind, ByokProviderProbeResult>>
+	>
+	readonly bannerErrorMessage: string | null
 }
 
 export function ByokHomeworkSolverDrawer({
@@ -1443,7 +1689,7 @@ export function ByokHomeworkSolverDrawer({
 
 	const [persistedStore] = useState(() =>
 		decodePersistedTutorThreadStore(
-			readStorageString(TUTOR_THREADS_STORAGE_KEY)
+			readBrowserLocalString(TUTOR_THREADS_STORAGE_KEY)
 		)
 	)
 
@@ -1456,7 +1702,7 @@ export function ByokHomeworkSolverDrawer({
 	const providerCatalog = BYOK_PROVIDER_CATALOG[provider]
 
 	const [apiKey, setApiKey] = useState<string>(() =>
-		readStorageString(getProviderKeyStorageKey(resolvedInitialProvider))
+		readByokProviderApiKey(resolvedInitialProvider)
 	)
 	const [customModelsByProvider, setCustomModelsByProvider] = useState<
 		Readonly<Record<ByokProviderKind, ReadonlyArray<string>>>
@@ -1481,11 +1727,11 @@ export function ByokHomeworkSolverDrawer({
 		openrouter: BYOK_PROVIDER_CATALOG.openrouter.defaultBaseUrl,
 		ollama:
 			initialLocalBaseUrls?.ollama ??
-			(readStorageString(getProviderBaseUrlStorageKey("ollama")) ||
+			(readBrowserLocalString(getProviderBaseUrlStorageKey("ollama")) ||
 				BYOK_PROVIDER_CATALOG.ollama.defaultBaseUrl),
 		lmstudio:
 			initialLocalBaseUrls?.lmstudio ??
-			(readStorageString(getProviderBaseUrlStorageKey("lmstudio")) ||
+			(readBrowserLocalString(getProviderBaseUrlStorageKey("lmstudio")) ||
 				BYOK_PROVIDER_CATALOG.lmstudio.defaultBaseUrl)
 	}))
 	const [stickyModelSelectionByProvider, setStickyModelSelectionByProvider] =
@@ -1652,19 +1898,74 @@ export function ByokHomeworkSolverDrawer({
 	const [manualDraft, setManualDraft] =
 		useState<ManualStructuredDraftState>(INITIAL_MANUAL_DRAFT)
 
-	const [showCopyablePrompt, setShowCopyablePrompt] = useState(false)
-	const [isGenerating, setIsGenerating] = useState(false)
-	const [isSendingFollowUp, setIsSendingFollowUp] = useState(false)
-	const [errorMessage, setErrorMessage] = useState<string | null>(null)
+	const [uiSessionState, setUiSessionState] = useState<ByokUiSessionState>(
+		() => ({
+			showCopyablePrompt: false,
+			rememberKeyOnDevice: readRememberKeyOnDevicePreference(
+				resolvedInitialProvider
+			),
+			probingProvider: null,
+			connectionProbeByProvider: {},
+			bannerErrorMessage: null
+		})
+	)
+	const [threadRunsByItemId, setThreadRunsByItemId] = useState<
+		Readonly<Record<string, TutorThreadRunState>>
+	>({})
+	const inFlightControllersRef = useRef<
+		Map<
+			string,
+			{ readonly controller: AbortController; readonly generation: number }
+		>
+	>(new Map())
+	const runGenerationSeqRef = useRef(0)
+	const probeGenerationSeqRef = useRef(0)
 	const followUpTurnSeqRef = useRef(0)
+
+	const setBannerError = (nextError: string | null) => {
+		setUiSessionState((prev) => ({
+			...prev,
+			bannerErrorMessage: nextError
+		}))
+	}
+
+	const setThreadRunState = (
+		targetQueueItemId: string,
+		nextState: TutorThreadRunState
+	) => {
+		setThreadRunsByItemId((prev) => ({
+			...prev,
+			[targetQueueItemId]: nextState
+		}))
+	}
+
+	const clearProviderProbe = (targetProvider: ByokProviderKind) => {
+		setUiSessionState((prev) => {
+			const { [targetProvider]: _removed, ...restProbes } =
+				prev.connectionProbeByProvider
+			return {
+				...prev,
+				connectionProbeByProvider: restProbes
+			}
+		})
+	}
 
 	const activeItem =
 		questionQueue.find((item) => item.queueItemId === activeQueueItemId) ??
 		questionQueue[0] ??
 		initialQueueItem
 
+	const activeRunState =
+		threadRunsByItemId[activeItem.queueItemId] ?? IDLE_THREAD_RUN_STATE
+	const isGenerating = activeRunState.phase === "generating_breakdown"
+	const isSendingFollowUp = activeRunState.phase === "streaming_followup"
+	const displayedErrorMessage =
+		activeRunState.errorMessage ?? uiSessionState.bannerErrorMessage
+
 	const flushPersistStoreRef = useRef<(() => void) | null>(null)
 	const hasPendingFlushRef = useRef(false)
+	const suppressNextPersistRef = useRef(false)
+	const pendingFlushTimerRef = useRef<number | null>(null)
 
 	flushPersistStoreRef.current = () => {
 		if (!hasPendingFlushRef.current) {
@@ -1719,16 +2020,26 @@ export function ByokHomeworkSolverDrawer({
 			stickyModelSelectionByProvider: stickyRecord,
 			stickyActiveProvider: provider
 		})
-		writeStorageString(TUTOR_THREADS_STORAGE_KEY, encoded)
+		writeBrowserLocalString(TUTOR_THREADS_STORAGE_KEY, encoded)
 	}
 
 	useEffect(() => {
+		if (suppressNextPersistRef.current) {
+			suppressNextPersistRef.current = false
+			hasPendingFlushRef.current = false
+			return
+		}
 		hasPendingFlushRef.current = true
 		const timerId = window.setTimeout(() => {
+			pendingFlushTimerRef.current = null
 			flushPersistStoreRef.current?.()
 		}, 300)
+		pendingFlushTimerRef.current = timerId
 		return () => {
 			window.clearTimeout(timerId)
+			if (pendingFlushTimerRef.current === timerId) {
+				pendingFlushTimerRef.current = null
+			}
 		}
 	}, [
 		activeItem.queueItemId,
@@ -1747,25 +2058,62 @@ export function ByokHomeworkSolverDrawer({
 		) {
 			window.addEventListener("beforeunload", handleBeforeUnload)
 		}
+		const unsubscribeCleared = subscribeByokStorageCleared(() => {
+			if (pendingFlushTimerRef.current !== null) {
+				window.clearTimeout(pendingFlushTimerRef.current)
+				pendingFlushTimerRef.current = null
+			}
+			suppressNextPersistRef.current = true
+			hasPendingFlushRef.current = false
+			for (const active of inFlightControllersRef.current.values()) {
+				active.controller.abort()
+			}
+			inFlightControllersRef.current.clear()
+			setApiKey("")
+			setUiSessionState((prev) => ({
+				...prev,
+				rememberKeyOnDevice: false,
+				probingProvider: null,
+				connectionProbeByProvider: {},
+				bannerErrorMessage: null
+			}))
+			setThreadRunsByItemId({})
+			setQuestionQueue([initialQueueItem])
+			setActiveQueueItemId(initialQueueItem.queueItemId)
+		})
 		return () => {
+			unsubscribeCleared()
 			if (
 				typeof window !== "undefined" &&
 				typeof window.removeEventListener === "function"
 			) {
 				window.removeEventListener("beforeunload", handleBeforeUnload)
 			}
-			flushPersistStoreRef.current?.()
+			for (const active of inFlightControllersRef.current.values()) {
+				active.controller.abort()
+			}
+			inFlightControllersRef.current.clear()
+			if (hasPendingFlushRef.current) {
+				flushPersistStoreRef.current?.()
+			}
 		}
-	}, [])
+	}, [initialQueueItem])
 
-	const updateActiveItem = (
+	const updateQueueItemById = (
+		targetQueueItemId: string,
 		updater: (current: TutorQueueQuestionItem) => TutorQueueQuestionItem
 	) => {
 		setQuestionQueue((prev) =>
 			prev.map((item) =>
-				item.queueItemId === activeItem.queueItemId ? updater(item) : item
+				item.queueItemId === targetQueueItemId ? updater(item) : item
 			)
 		)
+	}
+
+	const updateActiveItem = (
+		updater: (current: TutorQueueQuestionItem) => TutorQueueQuestionItem
+	) => {
+		updateQueueItemById(activeItem.queueItemId, updater)
 	}
 
 	useEffect(() => {
@@ -1849,7 +2197,7 @@ export function ByokHomeworkSolverDrawer({
 
 	const handleSelectProvider = (nextProvider: ByokProviderKind) => {
 		setProvider(nextProvider)
-		const storedKey = readStorageString(getProviderKeyStorageKey(nextProvider))
+		const storedKey = readByokProviderApiKey(nextProvider)
 		setApiKey(storedKey)
 		const threadPreferredModel =
 			activeItem.modelSelectionExplicit === true
@@ -1863,10 +2211,13 @@ export function ByokHomeworkSolverDrawer({
 		)
 		setSelectedModel(resolvedModel)
 		applyNewStickySelection(nextProvider, resolvedModel)
-		setErrorMessage(null)
+		setBannerError(null)
 	}
 
-	const handleSelectModel = (nextModel: string, customOverride?: ReadonlyArray<string>) => {
+	const handleSelectModel = (
+		nextModel: string,
+		customOverride?: ReadonlyArray<string>
+	) => {
 		const resolved = resolveSelectableByokModel(
 			provider,
 			nextModel,
@@ -1878,7 +2229,31 @@ export function ByokHomeworkSolverDrawer({
 
 	const handleApiKeyChange = (nextKey: string) => {
 		setApiKey(nextKey)
-		writeStorageString(getProviderKeyStorageKey(provider), nextKey)
+		writeByokProviderApiKey(
+			provider,
+			nextKey,
+			uiSessionState.rememberKeyOnDevice
+		)
+		clearProviderProbe(provider)
+		setBannerError(null)
+	}
+
+	const handleToggleRememberKeyOnDevice = (nextRemember: boolean) => {
+		writeRememberKeyOnDevicePreference(nextRemember)
+		if (doesByokProviderRequireApiKey(provider) && apiKey.trim().length > 0) {
+			writeByokProviderApiKey(provider, apiKey, nextRemember)
+		}
+		setUiSessionState((prev) => ({
+			...prev,
+			rememberKeyOnDevice: nextRemember
+		}))
+	}
+
+	const handleClearApiKey = () => {
+		clearByokProviderApiKey(provider)
+		setApiKey("")
+		clearProviderProbe(provider)
+		setBannerError(null)
 	}
 
 	const handleLocalBaseUrlChange = (nextBaseUrl: string) => {
@@ -1886,7 +2261,124 @@ export function ByokHomeworkSolverDrawer({
 			...prev,
 			[provider]: nextBaseUrl
 		}))
-		writeStorageString(getProviderBaseUrlStorageKey(provider), nextBaseUrl)
+		clearProviderProbe(provider)
+		if (nextBaseUrl.trim().length === 0) {
+			writeBrowserLocalString(getProviderBaseUrlStorageKey(provider), "")
+			setBannerError(null)
+			return
+		}
+		const endpointValidation = validateByokProviderBaseUrl(
+			provider,
+			nextBaseUrl
+		)
+		if (!endpointValidation.ok) {
+			setBannerError(t.byok.errorEndpointBlocked)
+			return
+		}
+		writeBrowserLocalString(
+			getProviderBaseUrlStorageKey(provider),
+			endpointValidation.baseUrl
+		)
+		setBannerError(null)
+	}
+
+	const handleProbeConnection = async () => {
+		const probeProvider = provider
+		const probeModel = selectedModel
+		const probeApiKey = apiKey
+		const probeBaseUrl = isByokLocalProvider(probeProvider)
+			? localBaseUrlByProvider[probeProvider]
+			: undefined
+		probeGenerationSeqRef.current += 1
+		const currentProbeGeneration = probeGenerationSeqRef.current
+		setUiSessionState((prev) => ({
+			...prev,
+			probingProvider: probeProvider,
+			bannerErrorMessage: null
+		}))
+
+		const probeResult = await Effect.runPromise(
+			probeByokProviderConnection({
+				provider: probeProvider,
+				apiKey: probeApiKey,
+				model: probeModel,
+				...(probeBaseUrl !== undefined ? { baseUrl: probeBaseUrl } : {}),
+				...(fetchFn !== undefined ? { fetchFn } : {})
+			})
+		)
+
+		if (probeGenerationSeqRef.current !== currentProbeGeneration) {
+			return
+		}
+		const failureText =
+			probeResult.failure !== null
+				? formatByokProviderFailureMessage(
+						probeResult.failure,
+						probeModel,
+						t.byok
+					)
+				: ""
+		setUiSessionState((prev) => ({
+			...prev,
+			probingProvider: null,
+			connectionProbeByProvider: {
+				...prev.connectionProbeByProvider,
+				[probeProvider]: probeResult
+			},
+			bannerErrorMessage: failureText.length > 0 ? failureText : null
+		}))
+	}
+
+	const handleSelectDiscoveredModel = (slug: string) => {
+		const currentCustom = customModelsByProvider[provider] ?? []
+		const isBuiltIn = providerCatalog.builtInModels.some(
+			(entry) => entry.slug === slug
+		)
+		const isAlreadyCustom = currentCustom.includes(slug)
+		let resolvedCustom = currentCustom
+		let resolvedSlug = slug
+		if (!isBuiltIn && !isAlreadyCustom) {
+			const validation = validateCustomByokModelSlug(
+				provider,
+				slug,
+				currentCustom
+			)
+			if (validation.ok) {
+				resolvedSlug = validation.slug
+				resolvedCustom = readCustomByokModelEntries(
+					[...currentCustom, validation.slug],
+					provider
+				).map((entry) => entry.slug)
+				setCustomModelsByProvider((prev) => ({
+					...prev,
+					[provider]: resolvedCustom
+				}))
+				writeBrowserLocalString(
+					getProviderCustomModelsStorageKey(provider),
+					JSON.stringify(resolvedCustom)
+				)
+			}
+		}
+		handleSelectModel(resolvedSlug, resolvedCustom)
+		setUiSessionState((prev) => {
+			const existingProbe = prev.connectionProbeByProvider[provider]
+			if (existingProbe === undefined) {
+				return prev
+			}
+			return {
+				...prev,
+				bannerErrorMessage: null,
+				connectionProbeByProvider: {
+					...prev.connectionProbeByProvider,
+					[provider]: {
+						...existingProbe,
+						status: "ready",
+						selectedModelAvailable: true,
+						failure: null
+					}
+				}
+			}
+		})
 	}
 
 	const availableModels = [
@@ -1913,7 +2405,7 @@ export function ByokHomeworkSolverDrawer({
 						: validation.reason === "builtin"
 							? t.byok.customModelBuiltinError
 							: t.byok.customModelDuplicateError
-			setErrorMessage(errorText)
+			setBannerError(errorText)
 			return
 		}
 		const updated = readCustomByokModelEntries(
@@ -1924,13 +2416,13 @@ export function ByokHomeworkSolverDrawer({
 			...prev,
 			[provider]: updated
 		}))
-		writeStorageString(
+		writeBrowserLocalString(
 			getProviderCustomModelsStorageKey(provider),
 			JSON.stringify(updated)
 		)
 		handleSelectModel(validation.slug, updated)
 		setCustomModelDraft("")
-		setErrorMessage(null)
+		setBannerError(null)
 	}
 
 	const handleRemoveCustomModel = (slugToRemove: string) => {
@@ -1940,7 +2432,7 @@ export function ByokHomeworkSolverDrawer({
 			...prev,
 			[provider]: updated
 		}))
-		writeStorageString(
+		writeBrowserLocalString(
 			getProviderCustomModelsStorageKey(provider),
 			JSON.stringify(updated)
 		)
@@ -1998,9 +2490,11 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	const handleSplitMultiQuestionText = () => {
-		const candidates = splitMultiQuestionExerciseText(activeItem.studentQuestion)
+		const candidates = splitMultiQuestionExerciseText(
+			activeItem.studentQuestion
+		)
 		if (candidates.length === 0) {
-			setErrorMessage(t.byok.missingQuestionError)
+			setBannerError(t.byok.missingQuestionError)
 			return
 		}
 		if (candidates.length === 1) {
@@ -2045,7 +2539,7 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	const handleFileUpload = async (file: File) => {
-		setErrorMessage(null)
+		setBannerError(null)
 		setImportSourceStatus(null)
 		try {
 			const lowerName = file.name.toLowerCase()
@@ -2090,27 +2584,67 @@ export function ByokHomeworkSolverDrawer({
 			const candidates = splitMultiQuestionExerciseText(rawText)
 			applyImportedCandidates(candidates)
 		} catch (err) {
-			setErrorMessage(err instanceof Error ? err.message : String(err))
+			setBannerError(err instanceof Error ? err.message : String(err))
 		}
 	}
 
 	const handleImageAttachmentUpload = (file: File) => {
+		const targetQueueItemId = activeItem.queueItemId
+		const candidateMime = (file.type || "image/png").trim().toLowerCase()
+		if (activeItem.attachments.length >= MAX_BYOK_ATTACHMENTS_PER_QUESTION) {
+			setBannerError(
+				t.byok.attachmentTooManyErrorFormat(MAX_BYOK_ATTACHMENTS_PER_QUESTION)
+			)
+			return
+		}
+		const isSupportedMime = ALLOWED_BYOK_IMAGE_MIME_TYPES.some(
+			(allowed) => allowed === candidateMime
+		)
+		if (!isSupportedMime) {
+			setBannerError(t.byok.attachmentUnsupportedMimeError)
+			return
+		}
+		if (file.size > MAX_BYOK_ATTACHMENT_BYTES) {
+			setBannerError(t.byok.attachmentTooLargeError)
+			return
+		}
+		setBannerError(null)
 		const reader = new FileReader()
 		reader.onload = () => {
 			const dataUrl = typeof reader.result === "string" ? reader.result : ""
 			if (dataUrl.length === 0) {
 				return
 			}
-			const attachment: ByokQuestionAttachment = {
-				attachmentId: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-				fileName: file.name,
-				mimeType: file.type || "image/png",
-				dataUrl
-			}
-			updateActiveItem((curr) => ({
-				...curr,
-				attachments: [...curr.attachments, attachment]
-			}))
+			updateQueueItemById(targetQueueItemId, (curr) => {
+				const validation = validateByokAttachmentInput({
+					existingCount: curr.attachments.length,
+					mimeType: candidateMime,
+					dataUrl,
+					byteSize: file.size
+				})
+				if (!validation.ok) {
+					const errorText =
+						validation.reason === "too_many_attachments"
+							? t.byok.attachmentTooManyErrorFormat(
+									MAX_BYOK_ATTACHMENTS_PER_QUESTION
+								)
+							: validation.reason === "file_too_large"
+								? t.byok.attachmentTooLargeError
+								: t.byok.attachmentUnsupportedMimeError
+					setBannerError(errorText)
+					return curr
+				}
+				const attachment: ByokQuestionAttachment = {
+					attachmentId: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+					fileName: file.name,
+					mimeType: validation.mimeType,
+					dataUrl
+				}
+				return {
+					...curr,
+					attachments: [...curr.attachments, attachment]
+				}
+			})
 		}
 		reader.readAsDataURL(file)
 	}
@@ -2139,7 +2673,7 @@ export function ByokHomeworkSolverDrawer({
 
 	const handleAddStructuredManualQuestion = () => {
 		if (manualDraft.prompt.trim().length === 0) {
-			setErrorMessage(t.byok.missingQuestionError)
+			setBannerError(t.byok.missingQuestionError)
 			return
 		}
 		const builtQuestion =
@@ -2208,7 +2742,7 @@ export function ByokHomeworkSolverDrawer({
 			appendOrReplaceQueueItems([nextItem])
 			setManualDraft((prev) => ({ ...prev, prompt: "" }))
 			setIntakeMode("fast_paste")
-			setErrorMessage(null)
+			setBannerError(null)
 		}
 	}
 
@@ -2226,7 +2760,7 @@ export function ByokHomeworkSolverDrawer({
 				: provider
 		if (targetProvider !== provider) {
 			setProvider(targetProvider)
-			setApiKey(readStorageString(getProviderKeyStorageKey(targetProvider)))
+			setApiKey(readByokProviderApiKey(targetProvider))
 		}
 		const preferredModel =
 			target.modelSelectionExplicit === true
@@ -2256,76 +2790,246 @@ export function ByokHomeworkSolverDrawer({
 		setActiveQueueItemId(newItem.queueItemId)
 	}
 
-	const createActiveByokAdapter = () => {
-		const resolvedBaseUrl = isByokLocalProvider(provider)
-			? resolveByokProviderBaseUrl(provider, localBaseUrlByProvider[provider])
+	const createByokAdapterForRun = (
+		targetProvider: ByokProviderKind,
+		targetModel: string,
+		targetApiKey: string
+	) => {
+		const resolvedBaseUrl = isByokLocalProvider(targetProvider)
+			? resolveByokProviderBaseUrl(
+					targetProvider,
+					localBaseUrlByProvider[targetProvider]
+				)
 			: undefined
 		return makeByokTanStackAdapter({
-			provider,
-			apiKey: apiKey.trim(),
-			model: selectedModel,
+			provider: targetProvider,
+			apiKey: targetApiKey.trim(),
+			model: targetModel,
 			...(resolvedBaseUrl !== undefined ? { baseUrl: resolvedBaseUrl } : {}),
 			...(fetchFn !== undefined ? { fetchFn } : {})
 		})
 	}
 
+	const handleStopTurn = (targetQueueItemId: string) => {
+		const activeFlight = inFlightControllersRef.current.get(targetQueueItemId)
+		const activeRun =
+			threadRunsByItemId[targetQueueItemId] ?? IDLE_THREAD_RUN_STATE
+		inFlightControllersRef.current.delete(targetQueueItemId)
+		activeFlight?.controller.abort()
+		runGenerationSeqRef.current += 1
+		const stoppedGeneration = runGenerationSeqRef.current
+		if (activeRun.streamingTurnId !== null) {
+			const targetStreamingId = activeRun.streamingTurnId
+			updateQueueItemById(targetQueueItemId, (curr) => {
+				const streamIdx = curr.followUpMessages.findIndex(
+					(msg) => msg.id === targetStreamingId
+				)
+				if (streamIdx < 0) {
+					return curr
+				}
+				const streamingTurn = curr.followUpMessages[streamIdx]
+				if (streamingTurn && streamingTurn.content.trim().length > 0) {
+					return curr
+				}
+				const precedingTurn =
+					streamIdx > 0 ? curr.followUpMessages[streamIdx - 1] : undefined
+				const shouldRollbackPair = precedingTurn?.role === "user"
+				const recalledDraft =
+					shouldRollbackPair && curr.followUpDraft.trim().length === 0
+						? precedingTurn.content
+						: curr.followUpDraft
+				return {
+					...curr,
+					followUpDraft: recalledDraft,
+					followUpMessages: curr.followUpMessages.filter(
+						(msg) =>
+							msg.id !== targetStreamingId &&
+							(!shouldRollbackPair || msg.id !== precedingTurn.id)
+					)
+				}
+			})
+		}
+		setThreadRunState(targetQueueItemId, {
+			phase: "idle",
+			runGeneration: stoppedGeneration,
+			streamingTurnId: null,
+			errorMessage: null
+		})
+	}
+
 	const handleGenerate = async () => {
-		setErrorMessage(null)
+		const targetItem = activeItem
+		const targetQueueItemId = targetItem.queueItemId
+		const targetProvider = provider
+		const targetModel = selectedModel
+		const targetApiKey = apiKey
+
+		setBannerError(null)
 		if (
-			doesByokProviderRequireApiKey(provider) &&
-			apiKey.trim().length === 0
+			doesByokProviderRequireApiKey(targetProvider) &&
+			targetApiKey.trim().length === 0
 		) {
-			setErrorMessage(t.byok.missingKeyError)
+			setThreadRunState(targetQueueItemId, {
+				...IDLE_THREAD_RUN_STATE,
+				errorMessage: t.byok.missingKeyError
+			})
 			return
 		}
-		if (activeItem.studentQuestion.trim().length === 0) {
-			setErrorMessage(t.byok.missingQuestionError)
+		if (isByokLocalProvider(targetProvider)) {
+			const endpointCheck = validateByokProviderBaseUrl(
+				targetProvider,
+				localBaseUrlByProvider[targetProvider]
+			)
+			if (!endpointCheck.ok) {
+				setThreadRunState(targetQueueItemId, {
+					...IDLE_THREAD_RUN_STATE,
+					errorMessage: t.byok.errorEndpointBlocked
+				})
+				return
+			}
+		}
+		if (targetItem.studentQuestion.trim().length === 0) {
+			setThreadRunState(targetQueueItemId, {
+				...IDLE_THREAD_RUN_STATE,
+				errorMessage: t.byok.missingQuestionError
+			})
 			return
 		}
 
-		setIsGenerating(true)
+		inFlightControllersRef.current.get(targetQueueItemId)?.controller.abort()
+		const controller = new AbortController()
+		runGenerationSeqRef.current += 1
+		const generation = runGenerationSeqRef.current
+		inFlightControllersRef.current.set(targetQueueItemId, {
+			controller,
+			generation
+		})
+		setThreadRunState(targetQueueItemId, {
+			phase: "generating_breakdown",
+			runGeneration: generation,
+			streamingTurnId: null,
+			errorMessage: null
+		})
+
 		try {
-			writeStorageString(getProviderKeyStorageKey(provider), apiKey)
-			const adapter = createActiveByokAdapter()
+			if (doesByokProviderRequireApiKey(targetProvider)) {
+				writeByokProviderApiKey(
+					targetProvider,
+					targetApiKey,
+					uiSessionState.rememberKeyOnDevice
+				)
+			}
+			const adapter = createByokAdapterForRun(
+				targetProvider,
+				targetModel,
+				targetApiKey
+			)
 			const program = generateByokHomeworkBreakdownWithTanStackAi({
 				adapter,
-				threadId: activeItem.threadId,
-				...buildStudentTutorContextFromItem(activeItem, {
-					studentQuestion: activeItem.studentQuestion,
+				threadId: targetItem.threadId,
+				signal: controller.signal,
+				...buildStudentTutorContextFromItem(targetItem, {
+					studentQuestion: targetItem.studentQuestion,
 					conceptId,
 					conceptPack,
 					coachingStyle
 				})
 			})
 			const result = await Effect.runPromise(program)
-			updateActiveItem((curr) => ({
+			if (
+				inFlightControllersRef.current.get(targetQueueItemId)?.generation !==
+				generation
+			) {
+				return
+			}
+			inFlightControllersRef.current.delete(targetQueueItemId)
+			updateQueueItemById(targetQueueItemId, (curr) => ({
 				...curr,
 				breakdown: result,
 				unlockedHintCount: 1,
 				isSolutionRevealed: false
 			}))
+			setThreadRunState(targetQueueItemId, {
+				phase: "idle",
+				runGeneration: generation,
+				streamingTurnId: null,
+				errorMessage: null
+			})
 		} catch (err) {
-			setErrorMessage(err instanceof Error ? err.message : String(err))
-		} finally {
-			setIsGenerating(false)
+			if (
+				inFlightControllersRef.current.get(targetQueueItemId)?.generation !==
+				generation
+			) {
+				return
+			}
+			inFlightControllersRef.current.delete(targetQueueItemId)
+			const failure = classifyByokProviderError(err, {
+				provider: targetProvider,
+				explicitSecrets: targetApiKey.trim().length > 0 ? [targetApiKey] : []
+			})
+			const formattedError = formatByokProviderFailureMessage(
+				failure,
+				targetModel,
+				t.byok
+			)
+			setThreadRunState(targetQueueItemId, {
+				phase: "idle",
+				runGeneration: generation,
+				streamingTurnId: null,
+				errorMessage: formattedError.length > 0 ? formattedError : null
+			})
 		}
 	}
 
 	const handleSendFollowUp = async (overrideQuestion?: string) => {
+		const targetItem = activeItem
+		const targetQueueItemId = targetItem.queueItemId
+		if (inFlightControllersRef.current.has(targetQueueItemId)) {
+			return
+		}
+		const targetProvider = provider
+		const targetModel = selectedModel
+		const targetApiKey = apiKey
+		const previousDraft = targetItem.followUpDraft
+
 		const isOverride =
 			overrideQuestion !== undefined && overrideQuestion.trim().length > 0
 		const trimmedQuestion = isOverride
 			? overrideQuestion.trim()
-			: activeItem.followUpDraft.trim()
+			: targetItem.followUpDraft.trim()
 		if (trimmedQuestion.length === 0) {
 			return
 		}
 		if (
-			doesByokProviderRequireApiKey(provider) &&
-			apiKey.trim().length === 0
+			doesByokProviderRequireApiKey(targetProvider) &&
+			targetApiKey.trim().length === 0
 		) {
-			setErrorMessage(t.byok.missingKeyError)
+			setThreadRunState(targetQueueItemId, {
+				...IDLE_THREAD_RUN_STATE,
+				errorMessage: t.byok.missingKeyError
+			})
 			return
+		}
+		if (isByokLocalProvider(targetProvider)) {
+			const endpointCheck = validateByokProviderBaseUrl(
+				targetProvider,
+				localBaseUrlByProvider[targetProvider]
+			)
+			if (!endpointCheck.ok) {
+				setThreadRunState(targetQueueItemId, {
+					...IDLE_THREAD_RUN_STATE,
+					errorMessage: t.byok.errorEndpointBlocked
+				})
+				return
+			}
+		}
+
+		if (doesByokProviderRequireApiKey(targetProvider)) {
+			writeByokProviderApiKey(
+				targetProvider,
+				targetApiKey,
+				uiSessionState.rememberKeyOnDevice
+			)
 		}
 
 		followUpTurnSeqRef.current += 1
@@ -2334,56 +3038,162 @@ export function ByokHomeworkSolverDrawer({
 			role: "user",
 			content: trimmedQuestion
 		}
-		const baseContext = buildStudentTutorContextFromItem(activeItem, {
-			studentQuestion: activeItem.studentQuestion,
+		followUpTurnSeqRef.current += 1
+		const assistantTurn: TutorFollowUpTurn = {
+			id: `turn-a-${Date.now()}-${followUpTurnSeqRef.current}`,
+			role: "assistant",
+			content: ""
+		}
+
+		const baseContext = buildStudentTutorContextFromItem(targetItem, {
+			studentQuestion: targetItem.studentQuestion,
 			conceptId,
 			conceptPack,
 			coachingStyle
 		})
 		const priorMessages = buildTutorFollowUpHistoryMessages({
 			...baseContext,
-			breakdown: activeItem.breakdown,
-			followUpMessages: activeItem.followUpMessages
+			breakdown: targetItem.breakdown,
+			followUpMessages: targetItem.followUpMessages
 		})
-		updateActiveItem((curr) => ({
+
+		inFlightControllersRef.current.get(targetQueueItemId)?.controller.abort()
+		const controller = new AbortController()
+		runGenerationSeqRef.current += 1
+		const generation = runGenerationSeqRef.current
+		inFlightControllersRef.current.set(targetQueueItemId, {
+			controller,
+			generation
+		})
+
+		updateQueueItemById(targetQueueItemId, (curr) => ({
 			...curr,
 			followUpDraft: isOverride ? curr.followUpDraft : "",
-			followUpMessages: [...curr.followUpMessages, userTurn]
+			followUpMessages: [...curr.followUpMessages, userTurn, assistantTurn]
 		}))
-		setIsSendingFollowUp(true)
-		setErrorMessage(null)
+		setBannerError(null)
+		setThreadRunState(targetQueueItemId, {
+			phase: "streaming_followup",
+			runGeneration: generation,
+			streamingTurnId: assistantTurn.id,
+			errorMessage: null
+		})
+
+		let accumulatedMarkdown = ""
+		let emittedChars = 0
+
+		const rollbackEmptyFollowUpPair = () => {
+			updateQueueItemById(targetQueueItemId, (curr) => ({
+				...curr,
+				followUpDraft: isOverride
+					? curr.followUpDraft
+					: curr.followUpDraft.trim().length > 0
+						? curr.followUpDraft
+						: previousDraft,
+				followUpMessages: curr.followUpMessages.filter(
+					(msg) => msg.id !== userTurn.id && msg.id !== assistantTurn.id
+				)
+			}))
+		}
 
 		try {
-			const adapter = createActiveByokAdapter()
-			const replyMarkdown = await Effect.runPromise(
-				askByokFollowUpWithTanStackAi({
-					adapter,
-					threadId: activeItem.threadId,
-					...baseContext,
-					studentQuestion: trimmedQuestion,
-					priorMessages
-				})
+			const adapter = createByokAdapterForRun(
+				targetProvider,
+				targetModel,
+				targetApiKey
 			)
-			followUpTurnSeqRef.current += 1
-			const assistantTurn: TutorFollowUpTurn = {
-				id: `turn-a-${Date.now()}-${followUpTurnSeqRef.current}`,
-				role: "assistant",
-				content: replyMarkdown
+			await Effect.runPromise(
+				Stream.runForEach(
+					streamByokFollowUpWithTanStackAi({
+						adapter,
+						threadId: targetItem.threadId,
+						...baseContext,
+						studentQuestion: trimmedQuestion,
+						priorMessages,
+						signal: controller.signal
+					}),
+					(chunk) =>
+						Effect.sync(() => {
+							if (
+								inFlightControllersRef.current.get(targetQueueItemId)
+									?.generation !== generation ||
+								chunk.type !== "TEXT_MESSAGE_CONTENT" ||
+								typeof chunk.delta !== "string" ||
+								chunk.delta.length === 0
+							) {
+								return
+							}
+							accumulatedMarkdown += chunk.delta
+							emittedChars += chunk.delta.length
+							updateQueueItemById(targetQueueItemId, (curr) => ({
+								...curr,
+								followUpMessages: curr.followUpMessages.map((msg) =>
+									msg.id === assistantTurn.id
+										? { ...msg, content: accumulatedMarkdown }
+										: msg
+								)
+							}))
+						})
+				)
+			)
+			if (
+				inFlightControllersRef.current.get(targetQueueItemId)?.generation !==
+				generation
+			) {
+				return
 			}
-			updateActiveItem((curr) => ({
-				...curr,
-				followUpMessages: [...curr.followUpMessages, assistantTurn]
-			}))
+			inFlightControllersRef.current.delete(targetQueueItemId)
+			if (emittedChars === 0) {
+				rollbackEmptyFollowUpPair()
+			}
+			setThreadRunState(targetQueueItemId, {
+				phase: "idle",
+				runGeneration: generation,
+				streamingTurnId: null,
+				errorMessage: null
+			})
 		} catch (err) {
-			setErrorMessage(err instanceof Error ? err.message : String(err))
-		} finally {
-			setIsSendingFollowUp(false)
+			if (
+				inFlightControllersRef.current.get(targetQueueItemId)?.generation !==
+				generation
+			) {
+				return
+			}
+			inFlightControllersRef.current.delete(targetQueueItemId)
+			if (emittedChars === 0) {
+				rollbackEmptyFollowUpPair()
+			}
+			const failure = classifyByokProviderError(err, {
+				provider: targetProvider,
+				explicitSecrets: targetApiKey.trim().length > 0 ? [targetApiKey] : []
+			})
+			const formattedError = formatByokProviderFailureMessage(
+				failure,
+				targetModel,
+				t.byok
+			)
+			setThreadRunState(targetQueueItemId, {
+				phase: "idle",
+				runGeneration: generation,
+				streamingTurnId: null,
+				errorMessage: formattedError.length > 0 ? formattedError : null
+			})
 		}
 	}
 
 	const handleRewindFollowUpTurn = (targetUserMessageId: string) => {
-		if (isSendingFollowUp) {
-			return
+		const targetQueueItemId = activeItem.queueItemId
+		const inFlight = inFlightControllersRef.current.get(targetQueueItemId)
+		if (inFlight !== undefined) {
+			inFlight.controller.abort()
+			inFlightControllersRef.current.delete(targetQueueItemId)
+			runGenerationSeqRef.current += 1
+			setThreadRunState(targetQueueItemId, {
+				phase: "idle",
+				runGeneration: runGenerationSeqRef.current,
+				streamingTurnId: null,
+				errorMessage: null
+			})
 		}
 		const rewound = rewindTutorFollowUpToMessage({
 			followUpMessages: activeItem.followUpMessages,
@@ -2499,6 +3309,11 @@ export function ByokHomeworkSolverDrawer({
 						apiKeyLabelText={apiKeyLabelText}
 						keyPlaceholder={providerCatalog.keyPlaceholder}
 						localBaseUrl={localBaseUrlByProvider[provider]}
+						rememberKeyOnDevice={uiSessionState.rememberKeyOnDevice}
+						isProbingConnection={uiSessionState.probingProvider === provider}
+						connectionProbe={
+							uiSessionState.connectionProbeByProvider[provider] ?? null
+						}
 						byokMessages={t.byok}
 						onSelectProvider={handleSelectProvider}
 						onSelectModel={(next) => handleSelectModel(next)}
@@ -2507,6 +3322,12 @@ export function ByokHomeworkSolverDrawer({
 						onRemoveCustomModel={handleRemoveCustomModel}
 						onApiKeyChange={handleApiKeyChange}
 						onLocalBaseUrlChange={handleLocalBaseUrlChange}
+						onToggleRememberKeyOnDevice={handleToggleRememberKeyOnDevice}
+						onClearApiKey={handleClearApiKey}
+						onProbeConnection={() => {
+							void handleProbeConnection()
+						}}
+						onSelectDiscoveredModel={handleSelectDiscoveredModel}
 					/>
 
 					<div
@@ -2593,6 +3414,10 @@ export function ByokHomeworkSolverDrawer({
 							<div className="flex gap-1.5 overflow-x-auto lg:flex-col lg:overflow-x-visible">
 								{questionQueue.map((qItem, idx) => {
 									const isActive = qItem.queueItemId === activeItem.queueItemId
+									const qRunState =
+										threadRunsByItemId[qItem.queueItemId] ??
+										IDLE_THREAD_RUN_STATE
+									const isQRunning = qRunState.phase !== "idle"
 									return (
 										<button
 											key={qItem.queueItemId}
@@ -2612,12 +3437,18 @@ export function ByokHomeworkSolverDrawer({
 												</span>
 												<Badge
 													variant={
-														qItem.breakdown !== null ? "default" : "outline"
+														isQRunning
+															? "secondary"
+															: qItem.breakdown !== null
+																? "default"
+																: "outline"
 													}
 												>
-													{qItem.breakdown !== null
-														? t.byok.queueStatusSolved
-														: t.byok.queueStatusDraft}
+													{isQRunning
+														? t.byok.streamingIndicator
+														: qItem.breakdown !== null
+															? t.byok.queueStatusSolved
+															: t.byok.queueStatusDraft}
 												</Badge>
 											</div>
 											<span className="line-clamp-1 w-full text-muted-foreground">
@@ -2691,7 +3522,7 @@ export function ByokHomeworkSolverDrawer({
 											{t.byok.attachImageButton}
 											<input
 												type="file"
-												accept="image/*"
+												accept="image/png,image/jpeg,image/webp,image/gif"
 												className="hidden"
 												onChange={(e) => {
 													const imgFile = e.target.files?.[0]
@@ -2768,9 +3599,9 @@ export function ByokHomeworkSolverDrawer({
 								</div>
 							)}
 
-							{errorMessage && (
+							{displayedErrorMessage && (
 								<p role="alert" className="text-xs font-medium text-destructive">
-									{errorMessage}
+									{displayedErrorMessage}
 								</p>
 							)}
 
@@ -2784,19 +3615,35 @@ export function ByokHomeworkSolverDrawer({
 								>
 									{isGenerating ? t.byok.generatingButton : t.byok.generateButton}
 								</Button>
+								{isGenerating && (
+									<Button
+										type="button"
+										size="sm"
+										variant="destructive"
+										data-slot="byok-stop-turn-button"
+										onClick={() => handleStopTurn(activeItem.queueItemId)}
+									>
+										{t.byok.stopTurnButton}
+									</Button>
+								)}
 
 								<Button
 									type="button"
 									variant="outline"
-									onClick={() => setShowCopyablePrompt((prev) => !prev)}
+									onClick={() =>
+										setUiSessionState((prev) => ({
+											...prev,
+											showCopyablePrompt: !prev.showCopyablePrompt
+										}))
+									}
 								>
-									{showCopyablePrompt
+									{uiSessionState.showCopyablePrompt
 										? t.byok.hidePromptButton
 										: t.byok.showPromptButton}
 								</Button>
 							</div>
 
-							{showCopyablePrompt && (
+							{uiSessionState.showCopyablePrompt && (
 								<div className="space-y-1.5 rounded-lg border border-border bg-muted/40 p-3 text-xs">
 									<p className="font-semibold">{t.byok.systemPromptHeading}</p>
 									<pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed">
@@ -2976,6 +3823,7 @@ export function ByokHomeworkSolverDrawer({
 						followUpDraft={activeItem.followUpDraft}
 						suggestedFollowUps={suggestedFollowUps}
 						isSendingFollowUp={isSendingFollowUp}
+						streamingTurnId={activeRunState.streamingTurnId}
 						byokMessages={t.byok}
 						onFollowUpDraftChange={(nextDraft) => {
 							updateActiveItem((curr) => ({
@@ -2985,6 +3833,7 @@ export function ByokHomeworkSolverDrawer({
 						}}
 						onRewindFollowUpTurn={handleRewindFollowUpTurn}
 						onSendFollowUp={handleSendFollowUp}
+						onStopStreaming={() => handleStopTurn(activeItem.queueItemId)}
 					/>
 				</div>
 			)}

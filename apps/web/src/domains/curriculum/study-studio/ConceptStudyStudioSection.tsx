@@ -34,6 +34,8 @@ import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
 import { useMemo } from "react"
 import { useI18n } from "../../../i18n"
+import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
+import { recordFlashcardReviewInAtoms } from "../../progress/atoms"
 import { StemWhiteboard } from "./StemWhiteboard"
 
 export type StudyStudioTab = StudyStudioTabSchema
@@ -122,6 +124,7 @@ function StudyStudioActivePanel({
 		| ((request: QuestionAiCoachingRequest) => void)
 		| undefined
 }) {
+	const registry = useAhademyAtomRegistry()
 	const whiteboardStorageKey = `ahademy:whiteboard:concept:${pack.conceptId}`
 
 	switch (activeStudioTab) {
@@ -131,6 +134,15 @@ function StudyStudioActivePanel({
 					resetKey={`${resetKey}:${pack.conceptId}:flashcards`}
 					deck={studyStudio.flashcards}
 					locale={locale}
+					onReviewCard={({ card, knewIt }) => {
+						recordFlashcardReviewInAtoms(registry, {
+							cardId: card.id,
+							conceptId: pack.conceptId,
+							conceptTitle: pack.title,
+							subject: pack.subject,
+							knewIt
+						})
+					}}
 				/>
 			)
 		case "quiz":

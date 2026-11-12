@@ -1,5 +1,9 @@
 import { isOxlintNode as isNode, type OxlintRule as Rule } from "#oxlint-types";
 
+interface Options {
+  readonly allowedFiles?: ReadonlyArray<string>;
+}
+
 const bannedBrowserStorageNames = new Set(["indexedDB", "localStorage", "sessionStorage"]);
 
 const getStorageIdentifierName = (node: unknown) =>
@@ -11,7 +15,7 @@ const getStorageIdentifierName = (node: unknown) =>
     : undefined;
 
 const messageFor = ({ name }: { name: string }) =>
-  `Do not use ${name} directly. Use Effect's IndexedDb or KeyValueStore modules instead.`;
+  `Do not use ${name} directly. Route BYOK storage through apps/web/src/shared/byok-storage.ts or use Effect's IndexedDb or KeyValueStore modules instead.`;
 
 const rule: Rule = {
   meta: {
@@ -19,8 +23,30 @@ const rule: Rule = {
     docs: {
       description: "Disallow direct browser storage APIs in favor of Effect storage modules.",
     },
+    schema: [
+      {
+        type: "object",
+        properties: {
+          allowedFiles: {
+            type: "array",
+            items: { type: "string" },
+          },
+        },
+        additionalProperties: false,
+      },
+    ],
   },
   create(context) {
+    const filename = (context.filename ?? "").replaceAll("\\", "/");
+    const rawOptions = context.options[0];
+    const options: Options =
+      typeof rawOptions === "object" && rawOptions !== null ? (rawOptions as Options) : {};
+    const allowedFiles = options.allowedFiles ?? [];
+
+    if (allowedFiles.some((allowed) => filename.endsWith(allowed))) {
+      return {};
+    }
+
     return {
       Identifier(node) {
         const storageName = getStorageIdentifierName(node);

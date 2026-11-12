@@ -25,11 +25,48 @@ import {
 	ZoomIn,
 	ZoomOut
 } from "lucide-react"
-import { useMemo } from "react"
+import { useMemo, useRef } from "react"
 import { Badge } from "../components/badge"
 import { Button } from "../components/button"
 import { cn } from "../lib/utils"
 import { StemMarkdownRenderer } from "../stem/StemMarkdownRenderer"
+
+export function formatReadableMathLabel(raw: string): string {
+	let text = raw.replace(/\$/g, "")
+	text = text.replace(/\\text\{([^}]*)\}/g, "$1")
+	for (let pass = 0; pass < 3; pass += 1) {
+		text = text.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1)/($2)")
+		text = text.replace(/\\sqrt\{([^{}]+)\}/g, "√($1)")
+	}
+	text = text
+		.replace(/\\rightleftharpoons/g, "⇌")
+		.replace(/\\leftrightarrow/g, "↔")
+		.replace(/\\Rightarrow/g, "⇒")
+		.replace(/\\rightarrow|\\to\b/g, "→")
+		.replace(/\\times/g, "×")
+		.replace(/\\cdot/g, "·")
+		.replace(/\\pm/g, "±")
+		.replace(/\\neq/g, "≠")
+		.replace(/\\leq|\\le\b/g, "≤")
+		.replace(/\\geq|\\ge\b/g, "≥")
+		.replace(/\\approx/g, "≈")
+		.replace(/\\omega/g, "ω")
+		.replace(/\\Omega/g, "Ω")
+		.replace(/\\alpha/g, "α")
+		.replace(/\\beta/g, "β")
+		.replace(/\\gamma/g, "γ")
+		.replace(/\\Delta/g, "Δ")
+		.replace(/\\delta/g, "δ")
+		.replace(/\\pi/g, "π")
+		.replace(/\\lambda/g, "λ")
+		.replace(/\\mu/g, "μ")
+		.replace(/\\varphi|\\phi/g, "φ")
+		.replace(/\\theta/g, "θ")
+		.replace(/\^\{2\}|\^2\b/g, "²")
+		.replace(/\^\{3\}|\^3\b/g, "³")
+		.replace(/_\{([^{}]+)\}/g, "_$1")
+	return text.replace(/\s+/g, " ").trim()
+}
 
 export interface MindMapTreeViewerProps {
 	readonly resetKey: string
@@ -121,7 +158,12 @@ function MindMapTreeViewerBody({
 		[root, selectedNodeId]
 	)
 	const activeNode = selectedTrail[selectedTrail.length - 1] ?? root
-	const breadcrumb = selectedTrail.map((n) => n.label).join(" › ")
+	const breadcrumb = selectedTrail
+		.map((n) => formatReadableMathLabel(n.label))
+		.join(" › ")
+	const panOriginRef = useRef<{ readonly x: number; readonly y: number } | null>(
+		null
+	)
 
 	return (
 		<div
@@ -193,11 +235,37 @@ function MindMapTreeViewerBody({
 			</div>
 
 			<div
-				className="relative min-h-[22rem] w-full overflow-auto rounded-xl border border-border bg-muted/20"
+				data-slot="mind-map-canvas-viewport"
+				className="relative min-h-[22rem] w-full cursor-grab overflow-auto rounded-xl border border-border bg-muted/20 active:cursor-grabbing"
 				style={{
 					backgroundImage:
 						"radial-gradient(circle, currentColor 0.75px, transparent 0.75px)",
 					backgroundSize: "18px 18px"
+				}}
+				onPointerDown={(event) => {
+					const targetEl = event.target as HTMLElement | null
+					if (targetEl?.closest("button") !== null) {
+						return
+					}
+					panOriginRef.current = { x: event.clientX, y: event.clientY }
+				}}
+				onPointerMove={(event) => {
+					const origin = panOriginRef.current
+					if (origin === null) {
+						return
+					}
+					const dx = Math.round(event.clientX - origin.x)
+					const dy = Math.round(event.clientY - origin.y)
+					if (dx !== 0 || dy !== 0) {
+						panOriginRef.current = { x: event.clientX, y: event.clientY }
+						send(MindMapViewerEvents.PanBy({ dx, dy }))
+					}
+				}}
+				onPointerUp={() => {
+					panOriginRef.current = null
+				}}
+				onPointerLeave={() => {
+					panOriginRef.current = null
 				}}
 			>
 				<div
@@ -232,6 +300,7 @@ function MindMapTreeViewerBody({
 						const depthStyle =
 							DEPTH_BADGE_CLASSES[placed.depth % DEPTH_BADGE_CLASSES.length] ??
 							DEPTH_BADGE_CLASSES[0]
+						const readableLabel = formatReadableMathLabel(placed.node.label)
 						return (
 							<div
 								key={placed.node.id}
@@ -259,16 +328,16 @@ function MindMapTreeViewerBody({
 										depthStyle,
 										isSelected && "ring-2 ring-primary ring-offset-1"
 									)}
-									title={placed.node.label}
+									title={readableLabel}
 								>
-									{placed.node.label}
+									{readableLabel}
 								</button>
 
 								{hasChildren ? (
 									<button
 										type="button"
 										aria-expanded={placed.expanded}
-										aria-label={`${placed.expanded ? copy.collapseAll : copy.expandAll}: ${placed.node.label}`}
+										aria-label={`${placed.expanded ? copy.collapseAll : copy.expandAll}: ${readableLabel}`}
 										data-slot={`mind-map-toggle-${placed.node.id}`}
 										onClick={() =>
 											send(

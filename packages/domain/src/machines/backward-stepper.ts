@@ -58,7 +58,7 @@ const stepRuleSelection = (
 		const hintMessage =
 			selectedRule && selectedRule._tag === "FormulaOrRuleNode" && selectedRule.distractorHint
 				? selectedRule.distractorHint
-				: "Cong thuc nay khong dan truc tiep toi dai luong can tim."
+				: "Công thức này không dẫn trực tiếp tới đại lượng cần tìm."
 		return {
 			kind: "wrong" as const,
 			hintMessage

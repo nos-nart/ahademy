@@ -6,6 +6,7 @@ import {
 	evaluateMath2DExpression,
 	evaluateMath3DSurfaceExpression,
 	projectMath3DToSvg,
+	sanitizeStemMarkdownUrl,
 	StemMarkdownRenderer,
 	StemRenderCache
 } from "../src/index"
@@ -254,5 +255,70 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(variationHtml).toContain('data-math3d-surface-legend="x^2 - y^2"')
 		expect(variationHtml).toContain('data-bio-step="S1"')
 		expect(variationHtml).toContain('data-cs-edge="A-&gt;B"')
+	})
+
+	it("sanitizes synchronous XSS tags, event attributes, unsafe schemes, SVG data URLs, and streaming STEM fences", () => {
+		expect(sanitizeStemMarkdownUrl("javascript:alert(1)", "link")).toBeNull()
+		expect(
+			sanitizeStemMarkdownUrl("&#x6a;avascript:alert(1)", "link")
+		).toBeNull()
+		expect(
+			sanitizeStemMarkdownUrl(
+				"data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+",
+				"image"
+			)
+		).toBeNull()
+		expect(
+			sanitizeStemMarkdownUrl(
+				"http://169.254.169.254/latest/meta-data",
+				"image"
+			)
+		).toBeNull()
+		expect(
+			sanitizeStemMarkdownUrl("https://ahademy.edu.vn/diagram.png", "image")
+		).toBe("https://ahademy.edu.vn/diagram.png")
+
+		const xssComarkHtml = renderToStaticMarkup(
+			<ComarkMarkdownRenderer
+				markdown={[
+					"Safe intro $F = ma$.",
+					"<script>window.__xss = 1</script>",
+					'<iframe src="https://evil.example/frame"></iframe>',
+					'<img src="x" onerror="alert(1)" />',
+					'<a href="javascript:alert(1)" onclick="alert(2)">Raw link</a>',
+					'<div as="script">Morphed</div>',
+					"[Click me](javascript:alert(1))",
+					"[External docs](https://ahademy.edu.vn/docs)"
+				].join("\n\n")}
+			/>
+		)
+		expect(xssComarkHtml).not.toContain("<script")
+		expect(xssComarkHtml).not.toContain("window.__xss")
+		expect(xssComarkHtml).not.toContain("<iframe")
+		expect(xssComarkHtml).not.toContain("onerror")
+		expect(xssComarkHtml).not.toContain("onclick")
+		expect(xssComarkHtml).not.toContain('href="javascript:')
+		expect(xssComarkHtml).toContain('rel="noopener noreferrer"')
+		expect(xssComarkHtml).toContain('href="https://ahademy.edu.vn/docs"')
+
+		const unsafeStemImgHtml = renderToStaticMarkup(
+			<StemMarkdownRenderer
+				markdown={[
+					"![xss](javascript:alert(1))",
+					"![svg-xss](data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+)",
+					"![ssrf](http://127.0.0.1:11434/api/tags)"
+				].join("\n")}
+			/>
+		)
+		expect(unsafeStemImgHtml).not.toContain("<img")
+
+		const streamingHtml = renderToStaticMarkup(
+			<StemMarkdownRenderer
+				markdown={'Đồ thị đang vẽ:\n```math-2d\n{"_tag":"math-2d","functions":['}
+				isStreaming={true}
+			/>
+		)
+		expect(streamingHtml).toContain('data-slot="stem-streaming-fence-preview"')
+		expect(streamingHtml).not.toContain('data-slot="stem-block-error"')
 	})
 })

@@ -106,3 +106,12 @@ export class MissingByokApiKeyError extends Schema.TaggedError<MissingByokApiKey
 	}
 ) {}
 
+export class InvalidByokEndpointError extends Schema.TaggedError<InvalidByokEndpointError>()(
+	"InvalidByokEndpointError",
+	{
+		provider: Schema.String,
+		reason: Schema.String,
+		message: Schema.String
+	}
+) {}
+

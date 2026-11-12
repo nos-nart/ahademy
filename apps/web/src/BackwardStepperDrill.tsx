@@ -13,7 +13,8 @@ import {
 	Card,
 	CardContent,
 	CardHeader,
-	CardTitle
+	CardTitle,
+	StemMarkdownRenderer
 } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
 import {
@@ -135,7 +136,9 @@ function BackwardStepperDrillBody({
 												</div>
 												<Button
 													type="button"
-													variant="outline"
+													variant="secondary"
+													data-slot="backward-candidate-rule-btn"
+													className="h-auto min-h-9 justify-start py-2 text-left whitespace-normal"
 													onClick={() => {
 														if (activeGoal !== undefined) {
 															const isCorrect =
@@ -155,7 +158,9 @@ function BackwardStepperDrillBody({
 														)
 													}}
 												>
-													{rule.formulaLatex} ({rule.explanation})
+													<StemMarkdownRenderer
+														markdown={`$${rule.formulaLatex}$ — ${rule.explanation}`}
+													/>
 												</Button>
 											</li>
 										))}
@@ -207,9 +212,13 @@ function BackwardStepperDrillBody({
 									<h3>{t.stepper.step4Title}</h3>
 									<ol className="space-y-2">
 										{forwardExecution.steps.map((step) => (
-											<li key={step.stepNumber}>
+											<li key={step.stepNumber} className="space-y-1">
 												<p>{step.description}</p>
-												<code>{step.latexExpression}</code>
+												<div data-slot="forward-step-katex">
+													<StemMarkdownRenderer
+														markdown={`$$${step.latexExpression}$$`}
+													/>
+												</div>
 											</li>
 										))}
 									</ol>

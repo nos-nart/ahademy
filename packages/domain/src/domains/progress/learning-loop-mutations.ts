@@ -19,6 +19,8 @@ import {
 	type XpActivityCounterState
 } from "./learning-loop-schemas"
 
+export const MIN_PRACTICE_REPAIR_XP_COOLDOWN_MS = 15_000
+
 function addUniqueString(
 	list: ReadonlyArray<string>,
 	value: string
@@ -155,7 +157,12 @@ export function recordConceptAttemptOutcome(
 				(matchesExactId || matchesExercise) &&
 				item.status === "needs_repair"
 			) {
-				newlyRepairedIds = addUniqueString(newlyRepairedIds, item.mistakeId)
+				const eligibleForRepairXp =
+					event.source !== "practice_exercise" ||
+					now - item.lastFailedAtEpochMs >= MIN_PRACTICE_REPAIR_XP_COOLDOWN_MS
+				if (eligibleForRepairXp) {
+					newlyRepairedIds = addUniqueString(newlyRepairedIds, item.mistakeId)
+				}
 				return {
 					...item,
 					status: "repaired" as const,
@@ -353,7 +360,8 @@ export function markMistakeRepaired(
 					m.conceptId === target.conceptId
 						? {
 								...m,
-								correctCount: Math.max(m.correctCount + 1, m.attemptsCount),
+								attemptsCount: m.attemptsCount + 1,
+								correctCount: m.correctCount + 1,
 								lastFailedNodeId: undefined,
 								updatedAtEpochMs: repairedAtEpochMs
 							}

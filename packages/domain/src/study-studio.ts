@@ -6,7 +6,10 @@ import {
 	type GivenFactNode,
 	type GoalNode
 } from "./curriculum"
-import { deriveMethodRecognitionAndTrapCheck } from "./domains/curriculum/active-intuition"
+import {
+	deriveMethodRecognitionAndTrapCheck,
+	permuteFourOptions
+} from "./domains/curriculum/active-intuition"
 import { ConceptId, QuestionId } from "./ids"
 
 export const FlashcardCategory = Schema.Literals([
@@ -176,6 +179,30 @@ export const RapidQuizDeck = Schema.Struct({
 })
 export type RapidQuizDeck = typeof RapidQuizDeck.Type
 
+function buildFormulaDistractors(
+	formulaLatex: string,
+	trapRules: ReadonlyArray<FormulaOrRuleNode>
+): readonly [string, string, string] {
+	const cleaned = formulaLatex.replace(/^\$|\$$/g, "").trim()
+	const eqIdx = cleaned.indexOf("=")
+	const lhs = eqIdx > 0 ? cleaned.slice(0, eqIdx).trim() : ""
+	const rhs = eqIdx > 0 ? cleaned.slice(eqIdx + 1).trim() : cleaned
+
+	const fallback1 =
+		lhs.length > 0 ? `${lhs} = 2 \\cdot (${rhs})` : `2 \\cdot (${rhs})`
+	const fallback2 =
+		lhs.length > 0
+			? `${lhs} = \\frac{1}{2} \\cdot (${rhs})`
+			: `\\frac{1}{${rhs}}`
+	const fallback3 = lhs.length > 0 ? `${lhs} = (${rhs})^2` : `(${rhs})^2`
+
+	return [
+		trapRules[0]?.formulaLatex ?? fallback1,
+		trapRules[1]?.formulaLatex ?? fallback2,
+		trapRules[2]?.formulaLatex ?? fallback3
+	]
+}
+
 export function deriveRapidQuizFromConceptPack(
 	pack: ConceptPack,
 	locale: "vi" | "en" = "vi"
@@ -217,17 +244,21 @@ export function deriveRapidQuizFromConceptPack(
 				})
 			} else if (exercise.question._tag === "ShortResponseQuestion") {
 				const ans = exercise.question.expectedNumericAnswer
-				const options: readonly [string, string, string, string] = [
-					String(ans),
-					String(Number((ans * 2 + 1).toFixed(2))),
-					String(Number((ans / 2 - 0.5).toFixed(2))),
-					String(Number((ans + 5).toFixed(2)))
-				]
+				const permuted = permuteFourOptions(
+					[
+						String(ans),
+						String(Number((ans * 2 + 1).toFixed(2))),
+						String(Number((ans / 2 - 0.5).toFixed(2))),
+						String(Number((ans + 5).toFixed(2)))
+					],
+					0,
+					`${pack.conceptId}:quiz:ex:${exercise.exerciseId}`
+				)
 				items.push({
 					id: `${pack.conceptId}:quiz:ex:${exercise.exerciseId}`,
 					promptMarkdown: exercise.question.promptMarkdown,
-					options,
-					correctIndex: 0,
+					options: permuted.options,
+					correctIndex: permuted.correctOptionIndex,
 					hintMarkdown: methodHint,
 					explanationMarkdown: exercise.question.explanationMarkdown,
 					sourceQuestion: exercise.question
@@ -254,11 +285,10 @@ export function deriveRapidQuizFromConceptPack(
 
 	if (correctRule !== undefined) {
 		const trapRules = ruleNodes.filter((r) => r.nodeId !== correctRule.nodeId)
-		const trap1 = trapRules[0]?.formulaLatex ?? `${correctRule.formulaLatex} + 1`
-		const trap2 =
-			trapRules[1]?.formulaLatex ??
-			`\\frac{1}{${correctRule.formulaLatex.replace(/^\$/, "")}}`
-		const trap3 = `2 \\cdot (${correctRule.formulaLatex})`
+		const [trap1, trap2, trap3] = buildFormulaDistractors(
+			correctRule.formulaLatex,
+			trapRules
+		)
 
 		const syntheticQuestionId = QuestionId.makeUnsafe(
 			`quiz-rule-${pack.conceptId}`
@@ -269,25 +299,29 @@ export function deriveRapidQuizFromConceptPack(
 				: locale === "en"
 					? `Which formula governs "${pack.title}"?`
 					: `Công thức đúng cần chọn cho bài "${pack.title}" là gì?`
-		const options: readonly [string, string, string, string] = [
-			`$${correctRule.formulaLatex}$`,
-			`$${trap1}$`,
-			`$${trap2}$`,
-			`$${trap3}$`
-		]
+		const permuted = permuteFourOptions(
+			[
+				`$${correctRule.formulaLatex}$`,
+				`$${trap1}$`,
+				`$${trap2}$`,
+				`$${trap3}$`
+			],
+			0,
+			`${pack.conceptId}:quiz:rule`
+		)
 		items.push({
 			id: `${pack.conceptId}:quiz:rule`,
 			promptMarkdown,
-			options,
-			correctIndex: 0,
+			options: permuted.options,
+			correctIndex: permuted.correctOptionIndex,
 			hintMarkdown: correctRule.explanation,
 			explanationMarkdown: `${correctRule.explanation}${trapRules[0]?.distractorHint !== undefined ? ` (${trapRules[0].distractorHint})` : ""}`,
 			sourceQuestion: {
 				_tag: "MultipleChoiceQuestion",
 				questionId: syntheticQuestionId,
 				promptMarkdown,
-				options,
-				correctOptionIndex: 0,
+				options: permuted.options,
+				correctOptionIndex: permuted.correctOptionIndex,
 				explanationMarkdown: correctRule.explanation,
 				conceptId: pack.conceptId
 			}
@@ -301,17 +335,21 @@ export function deriveRapidQuizFromConceptPack(
 			locale === "en"
 				? `In the worked example for "${pack.title}", what is the final result after applying $${firstStep?.latexExpression ?? ""}$?`
 				: `Trong ví dụ mẫu của bài "${pack.title}", kết quả cuối cùng sau khi biến đổi $${firstStep?.latexExpression ?? ""}$ là bao nhiêu?`
-		const options: readonly [string, string, string, string] = [
-			finalAns,
-			locale === "en" ? "0 (equilibrium cancels)" : "0 (triệt tiêu hoàn toàn)",
-			locale === "en" ? "Twice the initial value" : "Gấp đôi giá trị ban đầu",
-			locale === "en" ? "Undefined / diverges" : "Không xác định"
-		]
+		const permuted = permuteFourOptions(
+			[
+				finalAns,
+				locale === "en" ? "0 (equilibrium cancels)" : "0 (triệt tiêu hoàn toàn)",
+				locale === "en" ? "Twice the initial value" : "Gấp đôi giá trị ban đầu",
+				locale === "en" ? "Undefined / diverges" : "Không xác định"
+			],
+			0,
+			`${pack.conceptId}:quiz:forward`
+		)
 		items.push({
 			id: `${pack.conceptId}:quiz:forward`,
 			promptMarkdown,
-			options,
-			correctIndex: 0,
+			options: permuted.options,
+			correctIndex: permuted.correctOptionIndex,
 			hintMarkdown: firstStep?.description ?? defaultHint,
 			explanationMarkdown: pack.forwardExecution.steps
 				.map((s) => `${s.stepNumber}. ${s.description}: $${s.latexExpression}$`)
@@ -324,10 +362,8 @@ export function deriveRapidQuizFromConceptPack(
 			pack.eli5Block?.summaryQuestion ?? pack.realWorldHook.phenomenonQuestion
 		const eli5Answer =
 			pack.eli5Block?.bodyMarkdown ?? pack.realWorldHook.explanationMarkdown
-		items.push({
-			id: `${pack.conceptId}:quiz:eli5`,
-			promptMarkdown: eli5Question,
-			options: [
+		const permuted = permuteFourOptions(
+			[
 				eli5Answer,
 				locale === "en"
 					? "The system remains completely static with zero interaction."
@@ -339,7 +375,14 @@ export function deriveRapidQuizFromConceptPack(
 					? "Only initial conditions matter; parameters have no effect."
 					: "Chỉ phụ thuộc trạng thái đầu, không phụ thuộc tham số hệ."
 			],
-			correctIndex: 0,
+			0,
+			`${pack.conceptId}:quiz:eli5`
+		)
+		items.push({
+			id: `${pack.conceptId}:quiz:eli5`,
+			promptMarkdown: eli5Question,
+			options: permuted.options,
+			correctIndex: permuted.correctOptionIndex,
 			hintMarkdown: pack.analogyBlock.title,
 			explanationMarkdown: eli5Answer
 		})
@@ -961,6 +1004,1146 @@ export function deriveAnatomySceneFromConceptPack(
 		factNodes[0] !== undefined
 			? `${factNodes[0].factLabel}${factNodes[0].valueText !== undefined ? `: ${factNodes[0].valueText}` : ""}`
 			: pack.title
+	const forwardSteps = pack.forwardExecution.steps
+	const step1Latex = forwardSteps[0]?.latexExpression ?? primaryFormula
+	const step1Desc = forwardSteps[0]?.description
+	const step2Desc = forwardSteps[1]?.description
+
+	if (pack.subject === "chemistry") {
+		return validateAnatomyScene({
+			title: pack.title,
+			object:
+				pack.eli5Block?.bodyMarkdown ?? pack.realWorldHook.explanationMarkdown,
+			caption: `${pack.analogyBlock.title}: ${pack.analogyBlock.bodyMarkdown}`,
+			camera: { azimuth: 38, elevation: 26 },
+			assemblies: [
+				{
+					id: "chem-bench",
+					name:
+						locale === "en"
+							? "Reaction Bench & Scale"
+							: "Bàn thí nghiệm & Cân tỉ lượng",
+					explode: { x: 0, y: 0, z: -26 }
+				},
+				{
+					id: "reaction-vessels",
+					name:
+						locale === "en"
+							? "Reactant & Product Vessels"
+							: "Hệ bình chất tham gia & Sản phẩm",
+					explode: { x: -16, y: -20, z: 22 }
+				},
+				{
+					id: "equilibrium-readout",
+					name:
+						locale === "en"
+							? "Molecular Bridge & Manometer"
+							: "Cầu cân bằng & Áp kế chỉ thị",
+					explode: { x: 24, y: 18, z: 34 }
+				}
+			],
+			parts: [
+				{
+					id: "chem-tray",
+					name:
+						locale === "en"
+							? "Stoichiometric Balance Tray"
+							: "Khay chuẩn tỉ lượng hóa học",
+					role: "base",
+					assembly: "chem-bench",
+					explanation: primaryFact,
+					geometry: {
+						kind: "box",
+						x: -92,
+						y: -54,
+						z: 0,
+						w: 184,
+						d: 108,
+						h: 12,
+						corner: 6,
+						details: ["grid", "ruler"]
+					}
+				},
+				{
+					id: "reactant-vessel",
+					name:
+						locale === "en"
+							? "Reactant Chamber (Forward)"
+							: "Bình chất tham gia (Chiều thuận)",
+					role: "structure",
+					assembly: "reaction-vessels",
+					explanation: pack.realWorldHook.phenomenonQuestion,
+					geometry: {
+						kind: "cylinder",
+						x: -48,
+						y: 0,
+						z: 12,
+						radius: 24,
+						h: 52,
+						details: ["seam", "label"]
+					}
+				},
+				{
+					id: "product-vessel",
+					name:
+						locale === "en"
+							? "Product Chamber (Reverse)"
+							: "Bình sản phẩm (Chiều nghịch)",
+					role: "subject",
+					assembly: "reaction-vessels",
+					explanation: `$$${primaryFormula}$$\n\n${primaryExplanation}`,
+					geometry: {
+						kind: "cylinder",
+						x: 36,
+						y: 0,
+						z: 12,
+						radius: 24,
+						h: 52,
+						details: ["seam", "label"]
+					}
+				},
+				{
+					id: "equilibrium-bridge",
+					name:
+						locale === "en"
+							? "Reversible Transfer Conduit"
+							: "Ống dẫn chuyển hóa thuận nghịch",
+					role: "mechanism",
+					assembly: "equilibrium-readout",
+					explanation: pack.analogyBlock.bodyMarkdown,
+					geometry: {
+						kind: "rod",
+						axis: "x",
+						x: -26,
+						y: 0,
+						z: 48,
+						length: 42,
+						radius: 5,
+						details: ["groove"]
+					}
+				},
+				{
+					id: "reactant-molecule",
+					name:
+						locale === "en"
+							? "Active Mole Cluster"
+							: "Cụm hạt vi mô chuyển hóa",
+					role: "mechanism",
+					assembly: "equilibrium-readout",
+					explanation:
+						pack.eli5Block?.bodyMarkdown ??
+						pack.realWorldHook.explanationMarkdown,
+					geometry: {
+						kind: "ball",
+						x: -14,
+						y: 0,
+						z: 60,
+						radius: 9
+					}
+				},
+				{
+					id: "manometer-dial",
+					name:
+						locale === "en"
+							? "Concentration / Mole Gauge"
+							: "Đồng hồ đo số mol & hằng số K",
+					role: "control",
+					assembly: "equilibrium-readout",
+					explanation: pack.forwardExecution.finalAnswerText,
+					geometry: {
+						kind: "cylinder",
+						x: 68,
+						y: -34,
+						z: 12,
+						radius: 16,
+						h: 20,
+						details: ["knurl"]
+					}
+				},
+				{
+					id: "manometer-needle",
+					name:
+						locale === "en"
+							? "Equilibrium Quotient Pointer"
+							: "Kim chỉ thị trạng thái cân bằng",
+					role: "control",
+					assembly: "equilibrium-readout",
+					explanation: step1Desc ?? pack.forwardExecution.finalAnswerText,
+					geometry: {
+						kind: "needle",
+						x: 68,
+						y: -34,
+						z: 33,
+						length: 14,
+						angle: -30
+					}
+				}
+			],
+			steps: [
+				{
+					title:
+						locale === "en"
+							? "1. Initial Moles & Stoichiometric Feed"
+							: "1. Lượng chất ban đầu & Tỉ lệ mol",
+					explanation: primaryFact,
+					readout: primaryFormula,
+					focus: ["chem-tray", "reactant-vessel"],
+					moves: []
+				},
+				{
+					title:
+						step1Desc !== undefined
+							? `2. ${step1Desc}`
+							: locale === "en"
+								? "2. Molecular Conversion Across Bridge"
+								: "2. Chuyển hóa lượng chất qua cầu phản ứng",
+					explanation: `$$${step1Latex}$$`,
+					readout: step1Latex,
+					focus: ["equilibrium-bridge", "reactant-molecule", "product-vessel"],
+					moves: [
+						{
+							target: "reactant-molecule",
+							offset: { x: 32, y: 0, z: 0 },
+							turn: 0,
+							stretch: 0
+						},
+						{
+							target: "manometer-needle",
+							offset: { x: 0, y: 0, z: 0 },
+							turn: 60,
+							stretch: 0
+						}
+					]
+				},
+				{
+					title:
+						step2Desc !== undefined
+							? `3. ${step2Desc}`
+							: locale === "en"
+								? "3. Stoichiometric / Equilibrium Balance"
+								: "3. Trạng thái cân bằng & Kết quả định lượng",
+					explanation: `${primaryExplanation}\n\n**${locale === "en" ? "Result" : "Kết quả"}:** ${pack.forwardExecution.finalAnswerText}`,
+					readout: pack.forwardExecution.finalAnswerText,
+					focus: ["product-vessel", "manometer-dial", "manometer-needle"],
+					moves: [
+						{
+							target: "reactant-molecule",
+							offset: { x: 14, y: 0, z: -4 },
+							turn: 0,
+							stretch: 0
+						},
+						{
+							target: "manometer-needle",
+							offset: { x: 0, y: 0, z: 0 },
+							turn: 35,
+							stretch: 0
+						}
+					]
+				}
+			]
+		})
+	}
+
+	if (pack.subject === "math") {
+		return validateAnatomyScene({
+			title: pack.title,
+			object:
+				pack.eli5Block?.bodyMarkdown ?? pack.realWorldHook.explanationMarkdown,
+			caption: `${pack.analogyBlock.title}: ${pack.analogyBlock.bodyMarkdown}`,
+			camera: { azimuth: 36, elevation: 30 },
+			assemblies: [
+				{
+					id: "coord-frame",
+					name:
+						locale === "en"
+							? "Coordinate Plane & Axes"
+							: "Mặt phẳng tọa độ & Trục chuẩn",
+					explode: { x: 0, y: 0, z: -26 }
+				},
+				{
+					id: "quantity-bars",
+					name:
+						locale === "en"
+							? "Proportional / Function Blocks"
+							: "Khối đại lượng & Biến thiên hàm số",
+					explode: { x: -12, y: -20, z: 20 }
+				},
+				{
+					id: "critical-locus",
+					name:
+						locale === "en"
+							? "Tangent Slope & Critical Point"
+							: "Tiếp tuyến đạo hàm & Điểm cực trị",
+					explode: { x: 20, y: 18, z: 36 }
+				}
+			],
+			parts: [
+				{
+					id: "coord-plane",
+					name:
+						locale === "en"
+							? "Cartesian Grid Base"
+							: "Mặt phẳng lưới tọa độ Oxy",
+					role: "base",
+					assembly: "coord-frame",
+					explanation: primaryFact,
+					geometry: {
+						kind: "box",
+						x: -90,
+						y: -55,
+						z: 0,
+						w: 180,
+						d: 110,
+						h: 12,
+						corner: 4,
+						details: ["grid", "ruler"]
+					}
+				},
+				{
+					id: "x-axis-rod",
+					name:
+						locale === "en"
+							? "Domain Axis Ox"
+							: "Trục tập xác định Ox",
+					role: "structure",
+					assembly: "coord-frame",
+					explanation: pack.realWorldHook.phenomenonQuestion,
+					geometry: {
+						kind: "rod",
+						axis: "x",
+						x: -80,
+						y: -38,
+						z: 14,
+						length: 160,
+						radius: 3,
+						details: ["groove"]
+					}
+				},
+				{
+					id: "primary-bar",
+					name:
+						locale === "en"
+							? "Primary Quantity / Value Block"
+							: "Khối giá trị đại lượng thứ nhất",
+					role: "subject",
+					assembly: "quantity-bars",
+					explanation: `$$${primaryFormula}$$\n\n${primaryExplanation}`,
+					geometry: {
+						kind: "box",
+						x: -52,
+						y: -14,
+						z: 12,
+						w: 38,
+						d: 32,
+						h: 48,
+						corner: 4,
+						details: ["label", "ruler"]
+					}
+				},
+				{
+					id: "comparison-bar",
+					name:
+						locale === "en"
+							? "Paired Quantity / Variation Block"
+							: "Khối đại lượng đối ứng / Biến thiên",
+					role: "mechanism",
+					assembly: "quantity-bars",
+					explanation: pack.analogyBlock.bodyMarkdown,
+					geometry: {
+						kind: "box",
+						x: 6,
+						y: -14,
+						z: 12,
+						w: 54,
+						d: 32,
+						h: 34,
+						corner: 4,
+						details: ["label", "ruler"]
+					}
+				},
+				{
+					id: "optimum-marker",
+					name:
+						locale === "en"
+							? "Extrema / Solution Vertex"
+							: "Đỉnh cực trị / Nghiệm mục tiêu",
+					role: "control",
+					assembly: "critical-locus",
+					explanation: pack.forwardExecution.finalAnswerText,
+					geometry: {
+						kind: "ball",
+						x: -33,
+						y: 2,
+						z: 68,
+						radius: 8
+					}
+				},
+				{
+					id: "tangent-needle",
+					name:
+						locale === "en"
+							? "Slope / Rate Indicator"
+							: "Kim hệ số góc đạo hàm f'(x)",
+					role: "control",
+					assembly: "critical-locus",
+					explanation: step1Desc ?? primaryExplanation,
+					geometry: {
+						kind: "needle",
+						x: -33,
+						y: 2,
+						z: 76,
+						length: 22,
+						angle: 28
+					}
+				},
+				{
+					id: "locus-curve",
+					name:
+						locale === "en"
+							? "Function Trajectory Curve"
+							: "Đường cong quỹ tích hàm số",
+					role: "mechanism",
+					assembly: "critical-locus",
+					explanation: primaryExplanation,
+					geometry: {
+						kind: "cable",
+						points: [
+							{ x: -72, y: 2, z: 26 },
+							{ x: -33, y: 2, z: 68 },
+							{ x: 32, y: 2, z: 38 },
+							{ x: 70, y: 2, z: 58 }
+						]
+					}
+				}
+			],
+			steps: [
+				{
+					title:
+						locale === "en"
+							? "1. Domain & Given Relationships"
+							: "1. Tập xác định & Tương quan dữ kiện",
+					explanation: primaryFact,
+					readout: primaryFormula,
+					focus: ["coord-plane", "x-axis-rod", "primary-bar", "comparison-bar"],
+					moves: []
+				},
+				{
+					title:
+						step1Desc !== undefined
+							? `2. ${step1Desc}`
+							: locale === "en"
+								? "2. Rate of Change & Algebraic Partition"
+								: "2. Xét dấu biến thiên / Chia phần bằng nhau",
+					explanation: `$$${step1Latex}$$`,
+					readout: step1Latex,
+					focus: ["primary-bar", "tangent-needle", "locus-curve"],
+					moves: [
+						{
+							target: "tangent-needle",
+							offset: { x: 0, y: 0, z: 0 },
+							turn: -28,
+							stretch: 0
+						},
+						{
+							target: "optimum-marker",
+							offset: { x: 0, y: 0, z: 8 },
+							turn: 0,
+							stretch: 0
+						}
+					]
+				},
+				{
+					title:
+						step2Desc !== undefined
+							? `3. ${step2Desc}`
+							: locale === "en"
+								? "3. Exact Target Value"
+								: "3. Chốt giá trị nghiệm chuẩn xác",
+					explanation: `${primaryExplanation}\n\n**${locale === "en" ? "Result" : "Kết quả"}:** ${pack.forwardExecution.finalAnswerText}`,
+					readout: pack.forwardExecution.finalAnswerText,
+					focus: ["optimum-marker", "primary-bar", "comparison-bar"],
+					moves: [
+						{
+							target: "comparison-bar",
+							offset: { x: 8, y: 0, z: 0 },
+							turn: 0,
+							stretch: 0
+						}
+					]
+				}
+			]
+		})
+	}
+
+	if (pack.subject === "biology") {
+		return validateAnatomyScene({
+			title: pack.title,
+			object:
+				pack.eli5Block?.bodyMarkdown ?? pack.realWorldHook.explanationMarkdown,
+			caption: `${pack.analogyBlock.title}: ${pack.analogyBlock.bodyMarkdown}`,
+			camera: { azimuth: 40, elevation: 32 },
+			assemblies: [
+				{
+					id: "cell-stage",
+					name:
+						locale === "en"
+							? "Equatorial Cell Plate & Spindle Poles"
+							: "Mặt phẳng xích đạo tế bào & Trung thể",
+					explode: { x: 0, y: 0, z: -24 }
+				},
+				{
+					id: "homologous-pair",
+					name:
+						locale === "en"
+							? "Homologous Chromosome Pair"
+							: "Cặp nhiễm sắc thể tương đồng",
+					explode: { x: 0, y: -22, z: 20 }
+				},
+				{
+					id: "allele-loci",
+					name:
+						locale === "en"
+							? "Dominant & Recessive Allele Loci"
+							: "Locus cặp alen trội / lặn (A, a)",
+					explode: { x: 18, y: 20, z: 36 }
+				}
+			],
+			parts: [
+				{
+					id: "cell-plate",
+					name:
+						locale === "en"
+							? "Dividing Cell Membrane Stage"
+							: "Nền tế bào giảm phân tạo giao tử",
+					role: "base",
+					assembly: "cell-stage",
+					explanation: primaryFact,
+					geometry: {
+						kind: "box",
+						x: -88,
+						y: -52,
+						z: 0,
+						w: 176,
+						d: 104,
+						h: 12,
+						corner: 10,
+						details: ["grid"]
+					}
+				},
+				{
+					id: "spindle-pole-left",
+					name:
+						locale === "en" ? "Gamete Pole I" : "Cực phân li giao tử thứ nhất",
+					role: "structure",
+					assembly: "cell-stage",
+					explanation: pack.realWorldHook.phenomenonQuestion,
+					geometry: {
+						kind: "cylinder",
+						x: -70,
+						y: 0,
+						z: 12,
+						radius: 10,
+						h: 26,
+						details: ["knurl"]
+					}
+				},
+				{
+					id: "spindle-pole-right",
+					name:
+						locale === "en" ? "Gamete Pole II" : "Cực phân li giao tử thứ hai",
+					role: "structure",
+					assembly: "cell-stage",
+					explanation: pack.analogyBlock.bodyMarkdown,
+					geometry: {
+						kind: "cylinder",
+						x: 70,
+						y: 0,
+						z: 12,
+						radius: 10,
+						h: 26,
+						details: ["knurl"]
+					}
+				},
+				{
+					id: "chromatid-maternal",
+					name:
+						locale === "en"
+							? "Homolog Carrying Dominant Allele"
+							: "NST mang alen trội A",
+					role: "subject",
+					assembly: "homologous-pair",
+					explanation: `$$${primaryFormula}$$\n\n${primaryExplanation}`,
+					geometry: {
+						kind: "rod",
+						axis: "y",
+						x: -14,
+						y: -30,
+						z: 28,
+						length: 60,
+						radius: 6,
+						details: ["seam"]
+					}
+				},
+				{
+					id: "chromatid-paternal",
+					name:
+						locale === "en"
+							? "Homolog Carrying Recessive Allele"
+							: "NST tương đồng mang alen lặn a",
+					role: "mechanism",
+					assembly: "homologous-pair",
+					explanation:
+						pack.eli5Block?.bodyMarkdown ??
+						pack.realWorldHook.explanationMarkdown,
+					geometry: {
+						kind: "rod",
+						axis: "y",
+						x: 14,
+						y: -30,
+						z: 28,
+						length: 60,
+						radius: 6,
+						details: ["seam"]
+					}
+				},
+				{
+					id: "allele-dominant",
+					name: locale === "en" ? "Dominant Locus (A)" : "Vị trí gen trội (A)",
+					role: "control",
+					assembly: "allele-loci",
+					explanation: primaryExplanation,
+					geometry: {
+						kind: "ball",
+						x: -14,
+						y: 0,
+						z: 38,
+						radius: 8
+					}
+				},
+				{
+					id: "allele-recessive",
+					name: locale === "en" ? "Recessive Locus (a)" : "Vị trí gen lặn (a)",
+					role: "control",
+					assembly: "allele-loci",
+					explanation: pack.forwardExecution.finalAnswerText,
+					geometry: {
+						kind: "ball",
+						x: 14,
+						y: 0,
+						z: 38,
+						radius: 8
+					}
+				},
+				{
+					id: "spindle-fiber",
+					name:
+						locale === "en"
+							? "Meiotic Spindle Microtubule"
+							: "Thoi phân bào kéo NST phân li",
+					role: "mechanism",
+					assembly: "cell-stage",
+					explanation: primaryFact,
+					geometry: {
+						kind: "cable",
+						points: [
+							{ x: -70, y: 0, z: 28 },
+							{ x: 0, y: 0, z: 34 },
+							{ x: 70, y: 0, z: 28 }
+						]
+					}
+				}
+			],
+			steps: [
+				{
+					title:
+						locale === "en"
+							? "1. Parental Genotype & Homologous Pairing"
+							: "1. Kiểu gen P & Cặp NST tương đồng xếp hàng",
+					explanation: primaryFact,
+					readout: primaryFormula,
+					focus: [
+						"chromatid-maternal",
+						"chromatid-paternal",
+						"allele-dominant",
+						"allele-recessive"
+					],
+					moves: []
+				},
+				{
+					title:
+						step1Desc !== undefined
+							? `2. ${step1Desc}`
+							: locale === "en"
+								? "2. Equal Segregation Into Gametes"
+								: "2. Phân li đồng đều về 2 cực tạo giao tử",
+					explanation: `$$${step1Latex}$$`,
+					readout: step1Latex,
+					focus: [
+						"spindle-pole-left",
+						"spindle-pole-right",
+						"allele-dominant",
+						"allele-recessive"
+					],
+					moves: [
+						{
+							target: "chromatid-maternal",
+							offset: { x: -28, y: 0, z: 0 },
+							turn: 0,
+							stretch: 0
+						},
+						{
+							target: "allele-dominant",
+							offset: { x: -28, y: 0, z: 0 },
+							turn: 0,
+							stretch: 0
+						},
+						{
+							target: "chromatid-paternal",
+							offset: { x: 28, y: 0, z: 0 },
+							turn: 0,
+							stretch: 0
+						},
+						{
+							target: "allele-recessive",
+							offset: { x: 28, y: 0, z: 0 },
+							turn: 0,
+							stretch: 0
+						}
+					]
+				},
+				{
+					title:
+						step2Desc !== undefined
+							? `3. ${step2Desc}`
+							: locale === "en"
+								? "3. Offspring Fertilization & Phenotype Ratio"
+								: "3. Tổ hợp thụ tinh & Tỉ lệ kiểu hình đời con",
+					explanation: `${primaryExplanation}\n\n**${locale === "en" ? "Result" : "Kết quả"}:** ${pack.forwardExecution.finalAnswerText}`,
+					readout: pack.forwardExecution.finalAnswerText,
+					focus: ["allele-dominant", "allele-recessive", "cell-plate"],
+					moves: []
+				}
+			]
+		})
+	}
+
+	if (pack.subject === "informatics") {
+		return validateAnatomyScene({
+			title: pack.title,
+			object:
+				pack.eli5Block?.bodyMarkdown ?? pack.realWorldHook.explanationMarkdown,
+			caption: `${pack.analogyBlock.title}: ${pack.analogyBlock.bodyMarkdown}`,
+			camera: { azimuth: 34, elevation: 28 },
+			assemblies: [
+				{
+					id: "memory-bus",
+					name:
+						locale === "en"
+							? "Contiguous Memory Array Bus"
+							: "Thanh ghi bộ nhớ mảng trạng thái DP",
+					explode: { x: 0, y: 0, z: -24 }
+				},
+				{
+					id: "dp-cells",
+					name:
+						locale === "en"
+							? "Subproblem State Cells dp[i]"
+							: "Các ô bài toán con dp[i - 2], dp[i - 1], dp[i]",
+					explode: { x: 0, y: -20, z: 22 }
+				},
+				{
+					id: "transition-unit",
+					name:
+						locale === "en"
+							? "Recurrence Transition & Optimal Register"
+							: "Cung chuyển trạng thái & Thanh ghi tối ưu",
+					explode: { x: 22, y: 18, z: 36 }
+				}
+			],
+			parts: [
+				{
+					id: "memory-bus-board",
+					name:
+						locale === "en"
+							? "Indexed Array Substrate"
+							: "Bảng mạch mảng chỉ số 1..n",
+					role: "base",
+					assembly: "memory-bus",
+					explanation: primaryFact,
+					geometry: {
+						kind: "box",
+						x: -92,
+						y: -50,
+						z: 0,
+						w: 184,
+						d: 100,
+						h: 12,
+						corner: 4,
+						details: ["grid", "screws"]
+					}
+				},
+				{
+					id: "dp-cell-prev",
+					name:
+						locale === "en"
+							? "Solved Subproblem dp[i - 2]"
+							: "Ô trạng thái đã giải dp[i - 2]",
+					role: "structure",
+					assembly: "dp-cells",
+					explanation: pack.realWorldHook.phenomenonQuestion,
+					geometry: {
+						kind: "box",
+						x: -74,
+						y: -18,
+						z: 12,
+						w: 38,
+						d: 36,
+						h: 28,
+						corner: 4,
+						details: ["label"]
+					}
+				},
+				{
+					id: "dp-cell-mid",
+					name:
+						locale === "en"
+							? "Adjacent Subproblem dp[i - 1]"
+							: "Ô trạng thái liền kề dp[i - 1]",
+					role: "mechanism",
+					assembly: "dp-cells",
+					explanation: pack.analogyBlock.bodyMarkdown,
+					geometry: {
+						kind: "box",
+						x: -22,
+						y: -18,
+						z: 12,
+						w: 38,
+						d: 36,
+						h: 36,
+						corner: 4,
+						details: ["label"]
+					}
+				},
+				{
+					id: "dp-cell-curr",
+					name:
+						locale === "en"
+							? "Target State dp[i]"
+							: "Ô trạng thái đích dp[i]",
+					role: "subject",
+					assembly: "dp-cells",
+					explanation: `$$${primaryFormula}$$\n\n${primaryExplanation}`,
+					geometry: {
+						kind: "box",
+						x: 30,
+						y: -18,
+						z: 12,
+						w: 42,
+						d: 36,
+						h: 46,
+						corner: 4,
+						details: ["label", "vents"]
+					}
+				},
+				{
+					id: "index-pointer",
+					name:
+						locale === "en"
+							? "Iteration Cursor i"
+							: "Con trỏ duyệt trạng thái i",
+					role: "control",
+					assembly: "transition-unit",
+					explanation: step1Desc ?? primaryExplanation,
+					geometry: {
+						kind: "needle",
+						x: -55,
+						y: 0,
+						z: 48,
+						length: 16,
+						angle: 0
+					}
+				},
+				{
+					id: "transition-cable",
+					name:
+						locale === "en"
+							? "Optimal Substructure Dependency"
+							: "Cung phụ thuộc bài toán con tối ưu",
+					role: "mechanism",
+					assembly: "transition-unit",
+					explanation: pack.forwardExecution.finalAnswerText,
+					geometry: {
+						kind: "cable",
+						points: [
+							{ x: -55, y: 0, z: 40 },
+							{ x: -3, y: 0, z: 58 },
+							{ x: 51, y: 0, z: 58 }
+						]
+					}
+				}
+			],
+			steps: [
+				{
+					title:
+						locale === "en"
+							? "1. Base Cases Initialization"
+							: "1. Khởi tạo bài toán cơ sở (Base Case)",
+					explanation: primaryFact,
+					readout: primaryFormula,
+					focus: ["memory-bus-board", "dp-cell-prev", "dp-cell-mid"],
+					moves: []
+				},
+				{
+					title:
+						step1Desc !== undefined
+							? `2. ${step1Desc}`
+							: locale === "en"
+								? "2. Recurrence State Transition"
+								: "2. Chuyển trạng thái theo công thức truy hồi",
+					explanation: `$$${step1Latex}$$`,
+					readout: step1Latex,
+					focus: ["dp-cell-prev", "dp-cell-mid", "dp-cell-curr", "transition-cable"],
+					moves: [
+						{
+							target: "index-pointer",
+							offset: { x: 104, y: 0, z: 12 },
+							turn: 45,
+							stretch: 0
+						}
+					]
+				},
+				{
+					title:
+						step2Desc !== undefined
+							? `3. ${step2Desc}`
+							: locale === "en"
+								? "3. Optimal Value Readout dp[n]"
+								: "3. Trích xuất nghiệm tối ưu tại dp[n]",
+					explanation: `${primaryExplanation}\n\n**${locale === "en" ? "Result" : "Kết quả"}:** ${pack.forwardExecution.finalAnswerText}`,
+					readout: pack.forwardExecution.finalAnswerText,
+					focus: ["dp-cell-curr", "index-pointer"],
+					moves: [
+						{
+							target: "dp-cell-curr",
+							offset: { x: 0, y: 0, z: 8 },
+							turn: 0,
+							stretch: 0
+						}
+					]
+				}
+			]
+		})
+	}
+
+	if (pack.subject === "natural_science" || pack.subject === "technology") {
+		return validateAnatomyScene({
+			title: pack.title,
+			object:
+				pack.eli5Block?.bodyMarkdown ?? pack.realWorldHook.explanationMarkdown,
+			caption: `${pack.analogyBlock.title}: ${pack.analogyBlock.bodyMarkdown}`,
+			camera: { azimuth: 40, elevation: 28 },
+			assemblies: [
+				{
+					id: "tank-frame",
+					name:
+						locale === "en"
+							? "Experiment Basin & Stand"
+							: "Bể thí nghiệm & Giá đỡ chuẩn",
+					explode: { x: 0, y: 0, z: -26 }
+				},
+				{
+					id: "immersed-system",
+					name:
+						locale === "en"
+							? "Test Object & Force Dynamometer"
+							: "Vật khảo sát & Lực kế lò xo",
+					explode: { x: 0, y: -20, z: 22 }
+				},
+				{
+					id: "telemetry-head",
+					name:
+						locale === "en"
+							? "Readout Scale & Sensor Lead"
+							: "Kim lực kế & Dây cảm biến",
+					explode: { x: 20, y: 18, z: 34 }
+				}
+			],
+			parts: [
+				{
+					id: "fluid-tank-base",
+					name:
+						locale === "en"
+							? "Graduated Lab Base"
+							: "Đế bể đo thể tích phần chiếm chỗ",
+					role: "base",
+					assembly: "tank-frame",
+					explanation: primaryFact,
+					geometry: {
+						kind: "box",
+						x: -86,
+						y: -52,
+						z: 0,
+						w: 172,
+						d: 104,
+						h: 12,
+						corner: 6,
+						details: ["grid", "ruler"]
+					}
+				},
+				{
+					id: "fluid-column",
+					name:
+						locale === "en"
+							? "Fluid / Medium Cylinder"
+							: "Cột môi trường chất lỏng khảo sát",
+					role: "structure",
+					assembly: "tank-frame",
+					explanation: pack.realWorldHook.phenomenonQuestion,
+					geometry: {
+						kind: "cylinder",
+						x: -10,
+						y: 0,
+						z: 12,
+						radius: 34,
+						h: 46,
+						details: ["seam", "ruler"]
+					}
+				},
+				{
+					id: "immersed-block",
+					name:
+						locale === "en"
+							? "Submerged Test Body"
+							: "Vật nhúng chịu lực đẩy / tải tiêu thụ",
+					role: "subject",
+					assembly: "immersed-system",
+					explanation: `$$${primaryFormula}$$\n\n${primaryExplanation}`,
+					geometry: {
+						kind: "box",
+						x: -26,
+						y: -16,
+						z: 24,
+						w: 32,
+						d: 32,
+						h: 28,
+						corner: 4,
+						details: ["label"]
+					}
+				},
+				{
+					id: "force-spring-scale",
+					name:
+						locale === "en"
+							? "Vertical Dynamometer Spring"
+							: "Lò xo lực kế treo vật",
+					role: "mechanism",
+					assembly: "immersed-system",
+					explanation: pack.analogyBlock.bodyMarkdown,
+					geometry: {
+						kind: "spring",
+						axis: "z",
+						x: -10,
+						y: 0,
+						z: 52,
+						length: 30,
+						radius: 8,
+						turns: 6
+					}
+				},
+				{
+					id: "buoyancy-pointer",
+					name:
+						locale === "en"
+							? "Net Force / Meter Needle"
+							: "Kim chỉ thị độ lớn lực / công suất",
+					role: "control",
+					assembly: "telemetry-head",
+					explanation: pack.forwardExecution.finalAnswerText,
+					geometry: {
+						kind: "needle",
+						x: 56,
+						y: -24,
+						z: 28,
+						length: 16,
+						angle: -25
+					}
+				},
+				{
+					id: "sensor-lead",
+					name:
+						locale === "en"
+							? "Measurement Lead"
+							: "Dây dẫn tín hiệu đo",
+					role: "mechanism",
+					assembly: "telemetry-head",
+					explanation: primaryFact,
+					geometry: {
+						kind: "cable",
+						points: [
+							{ x: -10, y: 0, z: 80 },
+							{ x: 28, y: -12, z: 52 },
+							{ x: 56, y: -24, z: 26 }
+						]
+					}
+				}
+			],
+			steps: [
+				{
+					title:
+						locale === "en"
+							? "1. Initial Medium & Object Parameters"
+							: "1. Thông số môi trường & Vật khảo sát ban đầu",
+					explanation: primaryFact,
+					readout: primaryFormula,
+					focus: ["fluid-tank-base", "fluid-column", "immersed-block"],
+					moves: []
+				},
+				{
+					title:
+						step1Desc !== undefined
+							? `2. ${step1Desc}`
+							: locale === "en"
+								? "2. Immersion & Upward Reaction"
+								: "2. Nhúng vật & Xuất hiện tương tác đẩy ngược",
+					explanation: `$$${step1Latex}$$`,
+					readout: step1Latex,
+					focus: ["immersed-block", "force-spring-scale", "buoyancy-pointer"],
+					moves: [
+						{
+							target: "immersed-block",
+							offset: { x: 0, y: 0, z: -8 },
+							turn: 0,
+							stretch: 0
+						},
+						{
+							target: "force-spring-scale",
+							offset: { x: 0, y: 0, z: 0 },
+							turn: 0,
+							stretch: -8
+						},
+						{
+							target: "buoyancy-pointer",
+							offset: { x: 0, y: 0, z: 0 },
+							turn: 55,
+							stretch: 0
+						}
+					]
+				},
+				{
+					title:
+						step2Desc !== undefined
+							? `3. ${step2Desc}`
+							: locale === "en"
+								? "3. Equilibrium Meter Readout"
+								: "3. Chốt số chỉ cân bằng cuối cùng",
+					explanation: `${primaryExplanation}\n\n**${locale === "en" ? "Result" : "Kết quả"}:** ${pack.forwardExecution.finalAnswerText}`,
+					readout: pack.forwardExecution.finalAnswerText,
+					focus: ["immersed-block", "buoyancy-pointer"],
+					moves: []
+				}
+			]
+		})
+	}
 
 	const assemblies: ReadonlyArray<AnatomyAssembly> = [
 		{
@@ -1091,9 +2274,7 @@ export function deriveAnatomySceneFromConceptPack(
 			name: locale === "en" ? "State Vector Pointer" : "Kim chỉ thị trạng thái",
 			role: "control",
 			assembly: "active-payload",
-			explanation:
-				pack.forwardExecution.steps[0]?.description ??
-				pack.forwardExecution.finalAnswerText,
+			explanation: step1Desc ?? pack.forwardExecution.finalAnswerText,
 			geometry: {
 				kind: "needle",
 				x: 62,
@@ -1120,7 +2301,6 @@ export function deriveAnatomySceneFromConceptPack(
 		}
 	]
 
-	const forwardSteps = pack.forwardExecution.steps
 	const steps: ReadonlyArray<AnatomyStep> = [
 		{
 			title:
@@ -1134,8 +2314,8 @@ export function deriveAnatomySceneFromConceptPack(
 		},
 		{
 			title:
-				forwardSteps[0] !== undefined
-					? `2. ${forwardSteps[0].description}`
+				step1Desc !== undefined
+					? `2. ${step1Desc}`
 					: locale === "en"
 						? "2. Forward Displacement & Energy Storage"
 						: "2. Kích thích dịch chuyển & Tích lũy tương tác",
@@ -1170,8 +2350,8 @@ export function deriveAnatomySceneFromConceptPack(
 		},
 		{
 			title:
-				forwardSteps[1] !== undefined
-					? `3. ${forwardSteps[1].description}`
+				step2Desc !== undefined
+					? `3. ${step2Desc}`
 					: locale === "en"
 						? "3. Restoring Response & Final Readout"
 						: "3. Phản hồi phục hồi & Kết quả chuẩn",

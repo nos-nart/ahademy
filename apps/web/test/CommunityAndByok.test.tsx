@@ -8,19 +8,30 @@ import {
 	ReplyId,
 	rewindTutorFollowUpToMessage,
 	stepTutorPromptHistory,
+	TUTOR_THREADS_STORAGE_KEY,
 	ThreadId,
 	type ThreadWithReplies,
 	type TopExplainerEntry,
 	type TutorFollowUpTurn,
 	UserId
 } from "@ahademy/domain"
+import { AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
 import {
+	BYOK_GEMINI_KEY_STORAGE_KEY,
+	BYOK_REMEMBER_KEY_STORAGE_KEY,
 	ByokFollowUpChatCard,
 	ByokHomeworkSolverDrawer,
 	CommunityForum,
-	MESSAGES
+	clearByokProviderApiKey,
+	MESSAGES,
+	readByokProviderApiKey,
+	readRememberKeyOnDevicePreference,
+	signOutUserInAtoms,
+	writeByokProviderApiKey,
+	writeRememberKeyOnDevicePreference,
+	subscribeByokStorageCleared
 } from "../src/index"
 
 const sampleThreads: ReadonlyArray<ThreadWithReplies> = [
@@ -589,6 +600,7 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		expect(html).toContain('data-slot="byok-local-server-panel"')
 		expect(html).toContain('data-slot="byok-local-keyless-badge"')
 		expect(html).toContain('data-slot="byok-local-base-url-input"')
+		expect(html).toContain('data-slot="byok-ollama-cors-hint"')
 		expect(html).toContain("http://localhost:11434/v1")
 		expect(html).toContain('data-stem-block="math-2d"')
 		expect(html).toContain('data-math2d-curve="traj"')
@@ -598,5 +610,177 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		expect(html).toContain('data-stem-block="bio-diagram"')
 		expect(html).toContain('data-stem-block="cs-graph"')
 		expect(html).toContain('data-cs-edge="A-&gt;B"')
+	})
+
+	it("renders connection probe controls, session-only key defaults without copy button, and live streaming stop/fence indicators", () => {
+		const cloudHtml = renderToStaticMarkup(
+			<ByokHomeworkSolverDrawer
+				mode="page"
+				initialProvider="gemini"
+				initialQuestion="Tính gia tốc a?"
+			/>
+		)
+		expect(cloudHtml).toContain('data-slot="byok-test-connection-button"')
+		expect(cloudHtml).toContain('data-slot="byok-remember-key-checkbox"')
+		expect(cloudHtml).toContain('data-slot="byok-session-only-badge"')
+		expect(cloudHtml).not.toContain('data-slot="sensitive-input-copy"')
+
+		const streamingCardHtml = renderToStaticMarkup(
+			<ByokFollowUpChatCard
+				resetKey="q-item-streaming"
+				followUpMessages={[
+					{
+						id: "turn-u-live",
+						role: "user",
+						content: "Vẽ đồ thị vận tốc giúp em"
+					},
+					{
+						id: "turn-a-live",
+						role: "assistant",
+						content: 'Đang vẽ đồ thị:\n```math-2d\n{"functions":[{"id":"v"'
+					}
+				]}
+				followUpDraft=""
+				suggestedFollowUps={[]}
+				isSendingFollowUp
+				streamingTurnId="turn-a-live"
+				byokMessages={MESSAGES.vi.byok}
+				onFollowUpDraftChange={() => {}}
+				onRewindFollowUpTurn={() => {}}
+				onSendFollowUp={() => {}}
+				onStopStreaming={() => {}}
+			/>
+		)
+		expect(streamingCardHtml).toContain('data-slot="byok-streaming-indicator"')
+		expect(streamingCardHtml).toContain('data-slot="byok-stop-turn-button"')
+		expect(streamingCardHtml).toContain(
+			'data-slot="stem-streaming-fence-preview"'
+		)
+		expect(streamingCardHtml).not.toContain('data-slot="stem-block-error"')
+	})
+
+	it("stores BYOK API keys in sessionStorage by default, opts into localStorage only when requested, and wipes secrets and threads on sign-out", () => {
+		const makeMemoryStorage = (): Storage => {
+			const map = new Map<string, string>()
+			return {
+				get length() {
+					return map.size
+				},
+				clear() {
+					map.clear()
+				},
+				getItem(key: string) {
+					return map.get(key) ?? null
+				},
+				key(index: number) {
+					return Array.from(map.keys())[index] ?? null
+				},
+				removeItem(key: string) {
+					map.delete(key)
+				},
+				setItem(key: string, value: string) {
+					map.set(key, value)
+				}
+			}
+		}
+
+		const localStore = makeMemoryStorage()
+		const sessionStore = makeMemoryStorage()
+		const originalWindowDescriptor = Object.getOwnPropertyDescriptor(
+			globalThis,
+			"window"
+		)
+		Object.defineProperty(globalThis, "window", {
+			configurable: true,
+			writable: true,
+			value: {
+				localStorage: localStore,
+				sessionStorage: sessionStore
+			}
+		})
+
+		try {
+			expect(readRememberKeyOnDevicePreference("gemini")).toBe(false)
+
+			writeByokProviderApiKey("gemini", "AIzaSySessionOnlySecret123", false)
+			expect(sessionStore.getItem(BYOK_GEMINI_KEY_STORAGE_KEY)).toBe(
+				"AIzaSySessionOnlySecret123"
+			)
+			expect(localStore.getItem(BYOK_GEMINI_KEY_STORAGE_KEY)).toBeNull()
+			expect(readByokProviderApiKey("gemini")).toBe(
+				"AIzaSySessionOnlySecret123"
+			)
+
+			writeRememberKeyOnDevicePreference(true)
+			expect(localStore.getItem(BYOK_REMEMBER_KEY_STORAGE_KEY)).toBe("1")
+			expect(localStore.getItem(BYOK_GEMINI_KEY_STORAGE_KEY)).toBe(
+				"AIzaSySessionOnlySecret123"
+			)
+			expect(readRememberKeyOnDevicePreference("gemini")).toBe(true)
+
+			writeRememberKeyOnDevicePreference(false)
+			expect(localStore.getItem(BYOK_GEMINI_KEY_STORAGE_KEY)).toBeNull()
+			expect(sessionStore.getItem(BYOK_GEMINI_KEY_STORAGE_KEY)).toBe(
+				"AIzaSySessionOnlySecret123"
+			)
+
+			clearByokProviderApiKey("gemini")
+			expect(readByokProviderApiKey("gemini")).toBe("")
+
+			writeByokProviderApiKey("openai", "sk-proj-persisted-secret-999", true)
+			localStore.setItem(TUTOR_THREADS_STORAGE_KEY, '{"version":1,"threads":[]}')
+			let clearNotificationCount = 0
+			const unsubscribe = subscribeByokStorageCleared(() => {
+				clearNotificationCount += 1
+			})
+			const authRegistry = AtomRegistry.make()
+			signOutUserInAtoms(authRegistry)
+			unsubscribe()
+
+			expect(clearNotificationCount).toBe(1)
+			expect(readByokProviderApiKey("openai")).toBe("")
+			expect(localStore.getItem(TUTOR_THREADS_STORAGE_KEY)).toBeNull()
+			expect(localStore.getItem(BYOK_REMEMBER_KEY_STORAGE_KEY)).toBeNull()
+
+			const streamingCardHtml = renderToStaticMarkup(
+				<ByokFollowUpChatCard
+					resetKey="rewind-enabled-stream"
+					followUpMessages={[
+						{
+							id: "u-stream-1",
+							role: "user",
+							content: "Giải thích thêm"
+						},
+						{
+							id: "a-stream-1",
+							role: "assistant",
+							content: "Đang suy luận..."
+						}
+					]}
+					followUpDraft=""
+					suggestedFollowUps={[]}
+					isSendingFollowUp
+					streamingTurnId="a-stream-1"
+					onFollowUpDraftChange={() => {}}
+					onSendFollowUp={async () => {}}
+					onRewindFollowUpTurn={() => {}}
+					onStopStreaming={() => {}}
+					byokMessages={MESSAGES.vi.byok}
+				/>
+			)
+			expect(streamingCardHtml).toContain('data-slot="byok-stop-turn-button"')
+			const rewindButtonTag = streamingCardHtml.match(
+				/<button[^>]*data-slot="byok-followup-rewind-button"[^>]*>/
+			)?.[0]
+			expect(rewindButtonTag).toBeDefined()
+			expect(rewindButtonTag).not.toContain('disabled=""')
+			expect(rewindButtonTag).not.toContain('data-disabled=""')
+		} finally {
+			if (originalWindowDescriptor !== undefined) {
+				Object.defineProperty(globalThis, "window", originalWindowDescriptor)
+			} else {
+				Reflect.deleteProperty(globalThis, "window")
+			}
+		}
 	})
 })

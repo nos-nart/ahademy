@@ -2,10 +2,11 @@ import {
 	BackwardNodeId,
 	ConceptId,
 	ConceptPack,
+	diversifyConceptPackOptions,
 	QuestionId
 } from "@ahademy/domain"
 
-export const PRIMARY_AND_MIDDLE_SEED_PACKS: ReadonlyArray<ConceptPack> = [
+const RAW_PRIMARY_AND_MIDDLE_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("math-5-sum-ratio-bar-model"),
 		version: 1,
@@ -1360,7 +1361,10 @@ export const PRIMARY_AND_MIDDLE_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 	})
 ]
 
-export const PRIMARY_AND_MIDDLE_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
+export const PRIMARY_AND_MIDDLE_SEED_PACKS: ReadonlyArray<ConceptPack> =
+	RAW_PRIMARY_AND_MIDDLE_SEED_PACKS.map(diversifyConceptPackOptions)
+
+const RAW_PRIMARY_AND_MIDDLE_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("math-5-sum-ratio-bar-model"),
 		version: 1,
@@ -2714,3 +2718,6 @@ export const PRIMARY_AND_MIDDLE_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 		]
 	})
 ]
+
+export const PRIMARY_AND_MIDDLE_SEED_PACKS_EN: ReadonlyArray<ConceptPack> =
+	RAW_PRIMARY_AND_MIDDLE_SEED_PACKS_EN.map(diversifyConceptPackOptions)

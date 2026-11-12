@@ -183,9 +183,13 @@ function BalanceScaleEditor({
 				<div className="rounded border-2 border-primary/40 bg-primary/10 p-3 text-xs">
 					<p className="font-bold text-foreground">{lab.leftPanLabel}</p>
 					<p className="mt-1 text-muted-foreground">
-						{locale === "en"
-							? `Target equilibrium: ${lab.targetRightWeight} ${lab.unitLabel}`
-							: `Mức cân bằng cần đạt: ${lab.targetRightWeight} ${lab.unitLabel}`}
+						{diff === 0
+							? locale === "en"
+								? `Equilibrium verified: ${lab.targetRightWeight} ${lab.unitLabel}`
+								: `Đã đạt mức cân bằng: ${lab.targetRightWeight} ${lab.unitLabel}`
+							: locale === "en"
+								? "Observe the beam tilt and deduce the equilibrium weight"
+								: "Quan sát độ nghiêng của cân để tự tìm mức thăng bằng"}
 					</p>
 				</div>
 				<div className="rounded border-2 border-border bg-card p-3 text-xs">
@@ -259,9 +263,10 @@ function ParameterSandboxEditor({
 					</strong>
 				</span>
 				<Badge variant="secondary" data-slot="sandbox-output-readout">
-					{lab.outputLabel}: {computedOutput} {lab.outputUnit} (
-					{locale === "en" ? "Target" : "Mục tiêu"}: {targetOutput}{" "}
-					{lab.outputUnit})
+					{lab.outputLabel}: {computedOutput} {lab.outputUnit}
+					{paramValue === lab.targetValue
+						? ` (${locale === "en" ? "Target reached ✓" : "Đã khớp mục tiêu ✓"}: ${targetOutput} ${lab.outputUnit})`
+						: ""}
 				</Badge>
 			</div>
 
@@ -437,8 +442,8 @@ function InteractiveLabDrillBody({
 					isGoalReached: allSorted,
 					feedbackMessage:
 						locale === "en"
-							? "Some items are not in the right group yet. Check conductors vs insulators!"
-							: "Vẫn còn vật mẫu chưa xếp đúng nhóm. Hãy kiểm tra lại tính chất dẫn điện / cách điện nhé!"
+							? "Some items are not in the right category yet. Compare their defining properties!"
+							: "Vẫn còn mục chưa xếp đúng nhóm phân loại. Hãy đối chiếu lại đặc điểm bản chất của từng nhóm nhé!"
 				}
 			}
 		})

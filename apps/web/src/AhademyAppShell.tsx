@@ -1,6 +1,7 @@
 import {
 	HIGH_SCHOOL_SEED_PACKS,
-	HIGH_SCHOOL_SEED_PACKS_EN
+	HIGH_SCHOOL_SEED_PACKS_EN,
+	SEED_THPT_MOCK_EXAMS
 } from "@ahademy/content-cli"
 import {
 	type AdminGuardActor,
@@ -94,6 +95,7 @@ import {
 	saveLearningPreferencesInAtoms,
 	signInUserInAtoms,
 	signOutUserInAtoms,
+	submitCommunityAnalogyInAtoms,
 	toggleCommunityThreadHiddenInAtoms,
 	unbanUserAccountInAtoms,
 	updateAvatarDressingInAtoms,
@@ -149,6 +151,7 @@ export interface AhademyAppShellProps {
 	readonly adminGuardActor?: AdminGuardActor | undefined
 	readonly atomRegistry?: AtomRegistry.AtomRegistry | undefined
 	readonly onNavigateTab?: ((tab: AhademyNavTab) => void) | undefined
+	readonly onNavigateConcept?: ((conceptId: string) => void) | undefined
 	readonly onNavigateAdminSection?:
 		| ((section: AdminWorkspaceSection) => void)
 		| undefined
@@ -376,6 +379,7 @@ function AhademyAppShellBody({
 	defaultSidebarOpen = true,
 	adminGuardActor,
 	onNavigateTab,
+	onNavigateConcept,
 	onNavigateAdminSection
 }: {
 	readonly initialTab?: AhademyNavTab | undefined
@@ -388,6 +392,7 @@ function AhademyAppShellBody({
 	readonly defaultSidebarOpen?: boolean | undefined
 	readonly adminGuardActor?: AdminGuardActor | undefined
 	readonly onNavigateTab?: ((tab: AhademyNavTab) => void) | undefined
+	readonly onNavigateConcept?: ((conceptId: string) => void) | undefined
 	readonly onNavigateAdminSection?:
 		| ((section: AdminWorkspaceSection) => void)
 		| undefined
@@ -418,6 +423,18 @@ function AhademyAppShellBody({
 	const [selectedConceptId, setSelectedConceptId] = useState<
 		string | undefined
 	>(initialSelectedConceptId)
+	const [prevInitialSelectedConceptId, setPrevInitialSelectedConceptId] =
+		useState<string | undefined>(initialSelectedConceptId)
+	if (initialSelectedConceptId !== prevInitialSelectedConceptId) {
+		setPrevInitialSelectedConceptId(initialSelectedConceptId)
+		setSelectedConceptId(initialSelectedConceptId)
+	}
+	const selectConceptId = (nextConceptId: string | undefined) => {
+		setSelectedConceptId(nextConceptId)
+		if (nextConceptId !== undefined) {
+			onNavigateConcept?.(nextConceptId)
+		}
+	}
 	const [isByokDrawerOpen, setIsByokDrawerOpen] = useState(false)
 	const [activeAiRequest, setActiveAiRequest] =
 		useState<QuestionAiCoachingRequest | null>(null)
@@ -687,7 +704,7 @@ function AhademyAppShellBody({
 										deleteConceptPackFromAtoms(registry, conceptIdToRemove)
 									}
 									onOpenStudentLesson={(conceptIdToOpen) => {
-										setSelectedConceptId(conceptIdToOpen)
+										selectConceptId(conceptIdToOpen)
 										selectTab("learn")
 									}}
 								/>
@@ -772,8 +789,12 @@ function AhademyAppShellBody({
 				<AuthLoginScreen
 					locale={locale}
 					onSignInSuccess={(input) => {
-						signInUserInAtoms(registry, input)
-						selectTab("onboarding")
+						const nextLoop = signInUserInAtoms(registry, input)
+						selectTab(
+							nextLoop.profile?.onboardingCompleted === true
+								? "learn"
+								: "onboarding"
+						)
 					}}
 					onCancelToGuest={() => selectTab("learn")}
 				/>
@@ -834,7 +855,7 @@ function AhademyAppShellBody({
 																	}
 																	onClick={(event) => {
 																		event.preventDefault()
-																		setSelectedConceptId(pack.conceptId)
+																		selectConceptId(pack.conceptId)
 																		selectTab("learn")
 																	}}
 																>
@@ -1004,6 +1025,13 @@ function AhademyAppShellBody({
 						mode="drawer"
 						conceptId={activeConcept.conceptId}
 						conceptPack={activeConcept}
+						onShareAnalogy={(analogy) => {
+							submitCommunityAnalogyInAtoms(registry, {
+								conceptId: activeConcept.conceptId,
+								title: analogy.title,
+								bodyMarkdown: analogy.bodyMarkdown
+							})
+						}}
 						onOpenFullPageTutor={() => {
 							setIsByokDrawerOpen(false)
 							selectTab("tutor")
@@ -1045,7 +1073,7 @@ function AhademyAppShellBody({
 									setSelectedConceptId(undefined)
 								}}
 								onSelectConceptId={(conceptId) => {
-									setSelectedConceptId(conceptId)
+									selectConceptId(conceptId)
 								}}
 								onSaveDefaultPreferences={(patch) => {
 									const nextLoop = saveLearningPreferencesInAtoms(
@@ -1098,7 +1126,7 @@ function AhademyAppShellBody({
 							onOpenConceptLesson={(conceptIndex) => {
 								const chosen = seedPacks[conceptIndex]
 								if (chosen !== undefined) {
-									setSelectedConceptId(chosen.conceptId)
+									selectConceptId(chosen.conceptId)
 								}
 								selectTab("learn")
 							}}
@@ -1108,8 +1136,13 @@ function AhademyAppShellBody({
 					{activeTab === "exam" && (
 						<ExamSimulator
 							exam={publishedExam}
+							starterExams={SEED_THPT_MOCK_EXAMS}
 							isLoading={isAsyncResultLoading(publishedExamResult)}
 							isGuest={isGuestUser}
+							onSelectStarterExam={(chosenExam) => {
+								savePublishedExamToStorage(chosenExam)
+								publishExamToAtoms(registry, chosenExam)
+							}}
 							onOpenAdmin={isAdminActor ? () => selectTab("admin") : undefined}
 							onRequireLogin={() => selectTab("login")}
 							onAskAiAboutQuestion={(request) => {
@@ -1125,11 +1158,13 @@ function AhademyAppShellBody({
 							mastery={studentProgress.mastery}
 							leaderboard={studentProgress.leaderboard}
 							mistakeQueue={studentProgress.mistakeQueue}
+							spacedReviews={studentProgress.spacedReviews}
+							conceptCatalog={seedPacks}
 							profile={studentProgress.profile}
 							xpCounters={studentProgress.xpCounters}
 							isLoading={isAsyncResultLoading(studentProgressResult)}
 							onOpenConceptRepair={(conceptId) => {
-								setSelectedConceptId(conceptId)
+								selectConceptId(conceptId)
 								selectTab("learn")
 							}}
 							onMarkMistakeRepaired={(mistakeId) => {
@@ -1188,6 +1223,13 @@ function AhademyAppShellBody({
 							mode="page"
 							conceptId={activeConcept.conceptId}
 							conceptPack={activeConcept}
+							onShareAnalogy={(analogy) => {
+								submitCommunityAnalogyInAtoms(registry, {
+									conceptId: activeConcept.conceptId,
+									title: analogy.title,
+									bodyMarkdown: analogy.bodyMarkdown
+								})
+							}}
 							{...buildByokCoachingProps(activeAiRequest, t.byok)}
 						/>
 					)}
@@ -1264,6 +1306,7 @@ export function AhademyAppShell({
 	adminGuardActor,
 	atomRegistry,
 	onNavigateTab,
+	onNavigateConcept,
 	onNavigateAdminSection,
 	onLocaleChange
 }: AhademyAppShellProps) {
@@ -1284,6 +1327,7 @@ export function AhademyAppShell({
 					defaultSidebarOpen={defaultSidebarOpen}
 					adminGuardActor={adminGuardActor}
 					onNavigateTab={onNavigateTab}
+					onNavigateConcept={onNavigateConcept}
 					onNavigateAdminSection={onNavigateAdminSection}
 				/>
 			</AhademyI18nProvider>

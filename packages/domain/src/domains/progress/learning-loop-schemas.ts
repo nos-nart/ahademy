@@ -141,13 +141,28 @@ export interface StudentGamificationState {
 	readonly activePinnedBadgeId?: AchievementBadgeId | undefined
 }
 
+export const SpacedReviewCardState = Schema.Struct({
+	cardId: Schema.NonEmptyString,
+	conceptId: ConceptId,
+	conceptTitle: Schema.String,
+	subject: Subject,
+	intervalDays: Schema.Number,
+	easeFactor: Schema.Number,
+	repetitions: Schema.Int,
+	lapses: Schema.Int,
+	lastReviewedAtEpochMs: Schema.Int,
+	dueAtEpochMs: Schema.Int
+})
+export type SpacedReviewCardState = typeof SpacedReviewCardState.Type
+
 export const StudentLearningLoopState = Schema.Struct({
 	summary: StudentProgressSummary,
 	mastery: Schema.Array(ConceptMasteryRecord),
 	leaderboard: Schema.Array(LeaderboardEntry),
 	mistakeQueue: Schema.Array(StudentMistakeItem),
 	profile: Schema.optional(UserAcademicProfile),
-	xpCounters: Schema.optional(XpActivityCounterState)
+	xpCounters: Schema.optional(XpActivityCounterState),
+	spacedReviews: Schema.optional(Schema.Array(SpacedReviewCardState))
 })
 export type StudentLearningLoopState = typeof StudentLearningLoopState.Type
 
@@ -225,7 +240,8 @@ export function createEmptyLearningLoopState(
 		leaderboard: [],
 		mistakeQueue: [],
 		profile: createDefaultUserAcademicProfile(userId),
-		xpCounters: createEmptyXpActivityCounterState()
+		xpCounters: createEmptyXpActivityCounterState(),
+		spacedReviews: []
 	}
 }
 

@@ -283,4 +283,36 @@ describe("Study Studio deterministic derivations and Whiteboard / Anatomy schema
 		expect(recovered.elements).toHaveLength(1)
 		expect(recovered.elements[0]?.id).toBe("el-1")
 	})
+
+	it("generates distinct subject-authentic 2.5D Anatomy stages and clean RHS formula distractors", () => {
+		const subjects = [
+			"chemistry",
+			"math",
+			"biology",
+			"informatics",
+			"natural_science"
+		] as const
+		const firstPartIds = new Set<string>()
+		for (const subject of subjects) {
+			const scene = deriveAnatomySceneFromConceptPack(
+				{
+					...SAMPLE_STUDIO_PACK,
+					subject
+				},
+				"vi"
+			)
+			expect(scene.assemblies.length).toBeGreaterThanOrEqual(2)
+			expect(scene.parts.length).toBeGreaterThanOrEqual(5)
+			expect(scene.steps.length).toBeGreaterThanOrEqual(2)
+			firstPartIds.add(scene.parts[0]!.id)
+		}
+		expect(firstPartIds.size).toBe(subjects.length)
+
+		const quiz = deriveRapidQuizFromConceptPack(SAMPLE_STUDIO_PACK, "vi")
+		const ruleItem = quiz.questions.find((q) => q.id.endsWith(":quiz:rule"))
+		expect(ruleItem).toBeDefined()
+		for (const opt of ruleItem?.options ?? []) {
+			expect(opt).not.toContain("2 \\cdot (\\omega =")
+		}
+	})
 })

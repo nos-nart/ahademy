@@ -18,6 +18,7 @@ import {
 	ButtonGroup,
 	Card,
 	CardContent,
+	CardDescription,
 	CardHeader,
 	CardTitle,
 	Empty,
@@ -33,11 +34,12 @@ import {
 } from "@typeonce/effect-machine-react"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { ExamWhiteboardScratchpad } from "./domains/curriculum/study-studio"
 import { useI18n } from "./i18n"
 import {
+	formatSubmittedAnswerLabel,
 	recordSubmittedExamAsCommunityVotesInAtoms,
 	recordSubmittedExamInProgressAtoms,
 	submitCommunityAnswerProposalInAtoms,
@@ -45,6 +47,29 @@ import {
 	useAhademyAtomRegistry,
 	useExamAnswerProposalsResult
 } from "./state/ahademy-atoms"
+
+function formatOfficialAnswerKey(
+	question: ExamQuestion,
+	trueLabel: string,
+	falseLabel: string
+): string {
+	return matchExamQuestion(question, {
+		MultipleChoiceQuestion: (mcq) => {
+			const letters = ["A", "B", "C", "D"] as const
+			return letters[mcq.correctOptionIndex] ?? "A"
+		},
+		TrueFalseClusterQuestion: (tf) => {
+			const labels = ["a", "b", "c", "d"] as const
+			return tf.statements
+				.map(
+					(stmt, idx) =>
+						`${labels[idx] ?? "a"}:${stmt.isTrue ? trueLabel : falseLabel}`
+				)
+				.join(", ")
+		},
+		ShortResponseQuestion: (sr) => String(sr.expectedNumericAnswer)
+	})
+}
 
 export type ExamAttemptMode = "practice" | "challenge" | "community_voting"
 
@@ -717,27 +742,34 @@ function InProgressView({
 												})}
 											</div>
 										),
-										ShortResponseQuestion: (sr) => (
-											<div className="max-w-xs">
-												<Input
-													key={sr.questionId}
-													aria-label={t.exam.shortAnswerAria}
-													placeholder={t.exam.shortAnswerPlaceholder}
-													defaultValue={shortAnswer?.rawText ?? ""}
-													onBlur={(event) =>
-														send(
-															ExamSimulatorEvents.AnswerQuestion({
-																answer: {
-																	_tag: "ShortResponseAnswer",
-																	questionId: sr.questionId,
-																	rawText: event.currentTarget.value
-																}
-															})
-														)
-													}
-												/>
-											</div>
-										)
+										ShortResponseQuestion: (sr) => {
+											const dispatchShortAnswer = (rawText: string) =>
+												send(
+													ExamSimulatorEvents.AnswerQuestion({
+														answer: {
+															_tag: "ShortResponseAnswer",
+															questionId: sr.questionId,
+															rawText
+														}
+													})
+												)
+											return (
+												<div className="max-w-xs">
+													<Input
+														key={sr.questionId}
+														aria-label={t.exam.shortAnswerAria}
+														placeholder={t.exam.shortAnswerPlaceholder}
+														defaultValue={shortAnswer?.rawText ?? ""}
+														onChange={(event) =>
+															dispatchShortAnswer(event.currentTarget.value)
+														}
+														onBlur={(event) =>
+															dispatchShortAnswer(event.currentTarget.value)
+														}
+													/>
+												</div>
+											)
+										}
 									})}
 
 									{mode === "practice" ? (
@@ -770,20 +802,24 @@ function InProgressView({
 
 function ExamSimulatorInteractive({
 	exam,
+	starterExams,
 	isGuest = false,
 	initialState,
 	initialMode = "practice",
 	initialActiveQuestionId,
 	defaultShowWhiteboard = false,
+	onSelectStarterExam,
 	onAskAiAboutQuestion,
 	onRequireLogin
 }: {
 	readonly exam: MockExam
+	readonly starterExams?: ReadonlyArray<MockExam> | undefined
 	readonly isGuest?: boolean | undefined
 	readonly initialState?: "Lobby" | "InProgress" | undefined
 	readonly initialMode?: ExamAttemptMode | undefined
 	readonly initialActiveQuestionId?: QuestionId | undefined
 	readonly defaultShowWhiteboard?: boolean | undefined
+	readonly onSelectStarterExam?: ((exam: MockExam) => void) | undefined
 	readonly onAskAiAboutQuestion?:
 		| ((request: ExamQuestionAiRequest) => void)
 		| undefined
@@ -792,6 +828,7 @@ function ExamSimulatorInteractive({
 	const { t } = useI18n()
 	const registry = useAhademyAtomRegistry()
 	const [mode, setMode] = useState<ExamAttemptMode>(initialMode)
+	const hasRecordedSubmissionRef = useRef(false)
 	const machine = ExamMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
 	const machineResult = useMachineResult(machine.result)
@@ -801,6 +838,21 @@ function ExamSimulatorInteractive({
 	const answers = rootSnapshot?.answers ?? []
 	const flaggedQuestionIds = rootSnapshot?.flaggedQuestionIds ?? []
 	const remainingSeconds = rootSnapshot?.remainingSeconds ?? exam.durationSeconds
+
+	const ensureSubmissionRecorded = () => {
+		if (hasRecordedSubmissionRef.current) {
+			return
+		}
+		hasRecordedSubmissionRef.current = true
+		recordSubmittedExamAsCommunityVotesInAtoms(registry, exam, answers)
+		recordSubmittedExamInProgressAtoms(registry, exam, answers)
+	}
+
+	useEffect(() => {
+		if (rootSnapshot?.scoreSummary !== undefined) {
+			ensureSubmissionRecorded()
+		}
+	})
 
 	return (
 		<section aria-label={t.exam.sectionAria} className="space-y-4">
@@ -892,6 +944,35 @@ function ExamSimulatorInteractive({
 										{t.exam.questionCountPrefix} {exam.questions.length}{" "}
 										{t.exam.questionCountSuffix}
 									</p>
+									{starterExams !== undefined &&
+									starterExams.length > 0 &&
+									onSelectStarterExam !== undefined ? (
+										<div
+											data-slot="exam-starter-switcher"
+											className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/20 p-2.5 text-xs"
+										>
+											<span className="font-semibold text-muted-foreground">
+												{t.exam.switcherLabel}
+											</span>
+											{starterExams.map((candidate) => (
+												<Button
+													key={candidate.examId}
+													type="button"
+													size="xs"
+													variant={
+														candidate.examId === exam.examId
+															? "default"
+															: "secondary"
+													}
+													data-slot="select-starter-exam-btn"
+													data-exam-id={candidate.examId}
+													onClick={() => onSelectStarterExam(candidate)}
+												>
+													{SUBJECT_VI_LABELS[candidate.subject]}
+												</Button>
+											))}
+										</div>
+									) : null}
 									{isGuest ? (
 										<div
 											data-slot="exam-login-required-gate"
@@ -1003,16 +1084,7 @@ function ExamSimulatorInteractive({
 										type="button"
 										variant="default"
 										onClick={() => {
-											recordSubmittedExamAsCommunityVotesInAtoms(
-												registry,
-												exam,
-												answers
-											)
-											recordSubmittedExamInProgressAtoms(
-												registry,
-												exam,
-												answers
-											)
+											ensureSubmissionRecorded()
 											send(ExamSimulatorEvents.FinalizeSubmission())
 										}}
 									>
@@ -1038,23 +1110,32 @@ function ExamSimulatorInteractive({
 										{value.scoreSummary.correctQuestionCount}
 									</p>
 									<div className="flex flex-wrap gap-2">
-										{value.scoreSummary.missedQuestionIds.map((questionId) => (
-											<Button
-												key={questionId}
-												type="button"
-												variant="outline"
-												size="sm"
-												onClick={() =>
-													send(
-														ExamSimulatorEvents.InspectQuestion({
-															questionId
-														})
-													)
-												}
-											>
-												{t.exam.inspectQuestionPrefix} {questionId}
-											</Button>
-										))}
+										{value.scoreSummary.missedQuestionIds.map((questionId) => {
+											const questionIndex = exam.questions.findIndex(
+												(q) => q.questionId === questionId
+											)
+											const displayOrder =
+												questionIndex >= 0
+													? `${t.exam.questionPrefix} ${questionIndex + 1} (${questionId})`
+													: questionId
+											return (
+												<Button
+													key={questionId}
+													type="button"
+													variant="outline"
+													size="sm"
+													onClick={() =>
+														send(
+															ExamSimulatorEvents.InspectQuestion({
+																questionId
+															})
+														)
+													}
+												>
+													{t.exam.inspectQuestionPrefix} {displayOrder}
+												</Button>
+											)
+										})}
 									</div>
 								</CardContent>
 							</Card>
@@ -1067,17 +1148,32 @@ function ExamSimulatorInteractive({
 						inactive={null}
 					>
 						{({ value }) => {
-							const inspected = exam.questions.find(
+							const inspectedIndex = exam.questions.findIndex(
 								(q) => q.questionId === value.inspectedQuestionId
 							)
+							const inspected =
+								inspectedIndex >= 0 ? exam.questions[inspectedIndex] : undefined
 							if (!inspected) {
 								return null
 							}
+							const submittedAnswer = answers.find(
+								(ans) => ans.questionId === inspected.questionId
+							)
+							const studentAnswerText =
+								submittedAnswer !== undefined
+									? formatSubmittedAnswerLabel(submittedAnswer)
+									: t.exam.unansweredLabel
+							const officialAnswerText = formatOfficialAnswerKey(
+								inspected,
+								t.exam.trueButton,
+								t.exam.falseButton
+							)
 							return (
 								<Card>
 									<CardHeader className="flex flex-row items-center justify-between">
 										<CardTitle>
-											{t.exam.reviewDetailPrefix} {inspected.questionId}
+											{t.exam.reviewDetailPrefix} {t.exam.questionPrefix}{" "}
+											{inspectedIndex + 1} ({inspected.questionId})
 										</CardTitle>
 										<Button
 											type="button"
@@ -1089,6 +1185,32 @@ function ExamSimulatorInteractive({
 										</Button>
 									</CardHeader>
 									<CardContent className="space-y-4">
+										<div className="rounded border border-border bg-muted/15 p-3 text-sm">
+											<StemMarkdownRenderer
+												markdown={inspected.promptMarkdown}
+											/>
+										</div>
+										<div
+											data-slot="exam-answer-comparison"
+											className="flex flex-wrap items-center gap-3 rounded border border-border bg-muted/25 px-3 py-2 text-xs"
+										>
+											<div>
+												<span className="font-semibold text-muted-foreground">
+													{t.exam.studentAnswerLabel}:{" "}
+												</span>
+												<span className="font-bold text-foreground">
+													{studentAnswerText}
+												</span>
+											</div>
+											<div>
+												<span className="font-semibold text-muted-foreground">
+													{t.exam.officialAnswerLabel}:{" "}
+												</span>
+												<span className="font-bold text-primary">
+													{officialAnswerText}
+												</span>
+											</div>
+										</div>
 										<StemMarkdownRenderer
 											markdown={inspected.explanationMarkdown}
 										/>
@@ -1141,23 +1263,27 @@ export function ExamSimulatorSkeleton() {
 
 export function ExamSimulator({
 	exam = null,
+	starterExams,
 	isLoading = false,
 	isGuest = false,
 	initialState,
 	initialMode = "practice",
 	initialActiveQuestionId,
 	defaultShowWhiteboard = false,
+	onSelectStarterExam,
 	onAskAiAboutQuestion,
 	onOpenAdmin,
 	onRequireLogin
 }: {
 	readonly exam?: MockExam | null | undefined
+	readonly starterExams?: ReadonlyArray<MockExam> | undefined
 	readonly isLoading?: boolean | undefined
 	readonly isGuest?: boolean | undefined
 	readonly initialState?: "Lobby" | "InProgress" | undefined
 	readonly initialMode?: ExamAttemptMode | undefined
 	readonly initialActiveQuestionId?: QuestionId | undefined
 	readonly defaultShowWhiteboard?: boolean | undefined
+	readonly onSelectStarterExam?: ((exam: MockExam) => void) | undefined
 	readonly onAskAiAboutQuestion?:
 		| ((request: ExamQuestionAiRequest) => void)
 		| undefined
@@ -1189,6 +1315,31 @@ export function ExamSimulator({
 						) : undefined
 					}
 				/>
+				{starterExams !== undefined &&
+				starterExams.length > 0 &&
+				onSelectStarterExam !== undefined ? (
+					<Card size="sm" data-slot="starter-exam-picker">
+						<CardHeader>
+							<CardTitle>{t.exam.starterHeading}</CardTitle>
+							<CardDescription>{t.exam.starterSubheading}</CardDescription>
+						</CardHeader>
+						<CardContent className="flex flex-wrap gap-2">
+							{starterExams.map((starter) => (
+								<Button
+									key={starter.examId}
+									type="button"
+									size="sm"
+									variant="default"
+									data-slot="load-starter-exam-btn"
+									data-exam-id={starter.examId}
+									onClick={() => onSelectStarterExam(starter)}
+								>
+									{starter.title}
+								</Button>
+							))}
+						</CardContent>
+					</Card>
+				) : null}
 			</section>
 		)
 	}
@@ -1197,11 +1348,13 @@ export function ExamSimulator({
 		<ExamMachineContext.Provider key={exam.examId} input={exam}>
 			<ExamSimulatorInteractive
 				exam={exam}
+				starterExams={starterExams}
 				isGuest={isGuest}
 				initialState={initialState}
 				initialMode={initialMode}
 				initialActiveQuestionId={initialActiveQuestionId}
 				defaultShowWhiteboard={defaultShowWhiteboard}
+				onSelectStarterExam={onSelectStarterExam}
 				onAskAiAboutQuestion={onAskAiAboutQuestion}
 				onRequireLogin={onRequireLogin}
 			/>

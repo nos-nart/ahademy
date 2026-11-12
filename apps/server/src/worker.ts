@@ -100,11 +100,49 @@ export const makeAhademyWorkerHandler = (
 	}
 }
 
+export interface AhademyWorkerEnv {
+	readonly BETTER_AUTH_URL?: string | undefined
+	readonly BETTER_AUTH_SECRET?: string | undefined
+	readonly CORS_ORIGIN?: string | undefined
+	readonly NODE_ENV?: "development" | "production" | "test" | undefined
+}
+
+const resolveWorkerAuthConfig = (
+	env?: AhademyWorkerEnv | undefined
+): AuthConfig => ({
+	BETTER_AUTH_URL:
+		env?.BETTER_AUTH_URL !== undefined && env.BETTER_AUTH_URL.trim().length > 0
+			? env.BETTER_AUTH_URL
+			: DEFAULT_WORKER_AUTH_CONFIG.BETTER_AUTH_URL,
+	BETTER_AUTH_SECRET:
+		env?.BETTER_AUTH_SECRET !== undefined &&
+		env.BETTER_AUTH_SECRET.trim().length >= 32
+			? env.BETTER_AUTH_SECRET
+			: DEFAULT_WORKER_AUTH_CONFIG.BETTER_AUTH_SECRET,
+	CORS_ORIGIN:
+		env?.CORS_ORIGIN !== undefined && env.CORS_ORIGIN.trim().length > 0
+			? env.CORS_ORIGIN
+			: DEFAULT_WORKER_AUTH_CONFIG.CORS_ORIGIN,
+	NODE_ENV: env?.NODE_ENV ?? DEFAULT_WORKER_AUTH_CONFIG.NODE_ENV
+})
+
 let defaultWorkerHandler: AhademyWorkerHandler | undefined
+let defaultWorkerConfigKey: string | undefined
 
 export default {
-	fetch(req: Request): Promise<Response> {
-		const handler = (defaultWorkerHandler ??= makeAhademyWorkerHandler())
-		return paraglideMiddleware(req, () => handler.fetch(req))
+	fetch(req: Request, env?: AhademyWorkerEnv): Promise<Response> {
+		const resolvedConfig = resolveWorkerAuthConfig(env)
+		const configKey = `${resolvedConfig.BETTER_AUTH_URL}|${resolvedConfig.CORS_ORIGIN}|${resolvedConfig.NODE_ENV}|${resolvedConfig.BETTER_AUTH_SECRET}`
+		if (
+			defaultWorkerHandler === undefined ||
+			defaultWorkerConfigKey !== configKey
+		) {
+			defaultWorkerHandler = makeAhademyWorkerHandler({
+				authConfig: resolvedConfig
+			})
+			defaultWorkerConfigKey = configKey
+		}
+		const activeHandler = defaultWorkerHandler
+		return paraglideMiddleware(req, () => activeHandler.fetch(req))
 	}
 }

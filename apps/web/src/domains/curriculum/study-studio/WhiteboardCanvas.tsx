@@ -1,4 +1,8 @@
-import type { WhiteboardBackground, WhiteboardElement } from "@ahademy/domain"
+import type {
+	WhiteboardBackground,
+	WhiteboardElement,
+	WhiteboardScene
+} from "@ahademy/domain"
 import {
 	COLOR_STROKE_CSS,
 	describeWhiteboardElementPaths
@@ -7,6 +11,8 @@ import {
 export interface WhiteboardCanvasProps {
 	readonly background: WhiteboardBackground
 	readonly elements: ReadonlyArray<WhiteboardElement>
+	readonly view?: WhiteboardScene["view"] | undefined
+	readonly viewportGroupRef?: React.RefObject<SVGGElement | null> | undefined
 	readonly onPointerDown: (event: React.PointerEvent<SVGSVGElement>) => void
 	readonly onPointerMove: (event: React.PointerEvent<SVGSVGElement>) => void
 	readonly onPointerUp: () => void
@@ -15,6 +21,8 @@ export interface WhiteboardCanvasProps {
 export function WhiteboardCanvas({
 	background,
 	elements,
+	view,
+	viewportGroupRef,
 	onPointerDown,
 	onPointerMove,
 	onPointerUp
@@ -46,6 +54,11 @@ export function WhiteboardCanvas({
 				onPointerMove={onPointerMove}
 				onPointerUp={onPointerUp}
 			>
+				<g
+					ref={viewportGroupRef}
+					data-slot="whiteboard-viewport-layer"
+					transform={`translate(${view?.x ?? 0} ${view?.y ?? 0}) scale(${view?.zoom ?? 1})`}
+				>
 				{elements.map((element) => {
 					const stroke = COLOR_STROKE_CSS[element.stroke]
 					const fill =
@@ -108,6 +121,7 @@ export function WhiteboardCanvas({
 						</g>
 					)
 				})}
+				</g>
 			</svg>
 		</div>
 	)

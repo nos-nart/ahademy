@@ -175,7 +175,9 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 				{
 					applicationPathMarkers: ["/apps/web/src/"],
 					allowedJsxAttributes: ["variant"],
-					legacyAllowedFiles: ["apps/web/src/AhademyAppShell.tsx"]
+					legacyMaxViolations: {
+						"apps/web/src/AhademyAppShell.tsx": 4
+					}
 				}
 			],
 			sourceCode: {
@@ -226,7 +228,9 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 				{
 					applicationPathMarkers: ["/apps/web/src/"],
 					allowedJsxAttributes: ["variant"],
-					legacyAllowedFiles: ["apps/web/src/AhademyAppShell.tsx"]
+					legacyMaxViolations: {
+						"apps/web/src/AhademyAppShell.tsx": 4
+					}
 				}
 			],
 			sourceCode: {
@@ -285,6 +289,210 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		})
 		expect(hookReports).toEqual([
 			"useState is banned. Use @typeonce/effect-machine or effect/reactivity atoms instead."
+		])
+
+		const cappedLocaleReports: Array<string> = []
+		const cappedLocaleVisitors = ahademyOxlintPlugin.rules[
+			"no-inline-locale-ternary"
+		].create({
+			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
+			options: [
+				{
+					applicationPathMarkers: ["/apps/web/src/", "/packages/ui/src/"],
+					allowedJsxAttributes: ["variant"],
+					forbidVietnameseLiteralsInFiles: [
+						"apps/web/src/ByokHomeworkSolverDrawer.tsx"
+					],
+					legacyMaxViolations: {
+						"apps/web/src/ByokHomeworkSolverDrawer.tsx": 1
+					}
+				}
+			],
+			sourceCode: {
+				getScope: () => ({ set: new Map(), upper: null })
+			},
+			report: ({ message }) => {
+				cappedLocaleReports.push(message)
+			}
+		})
+		const sampleTernaryNode = {
+			type: "ConditionalExpression",
+			test: {
+				type: "BinaryExpression",
+				operator: "===",
+				left: { type: "Identifier", name: "locale" },
+				right: { type: "Literal", value: "en" }
+			},
+			consequent: { type: "Literal", value: "Test" },
+			alternate: { type: "Literal", value: "Kiểm tra" }
+		} as const
+		cappedLocaleVisitors.ConditionalExpression?.(sampleTernaryNode)
+		cappedLocaleVisitors.ConditionalExpression?.(sampleTernaryNode)
+		cappedLocaleVisitors.Literal?.({
+			type: "Literal",
+			value: "Đã lưu khóa API"
+		})
+		cappedLocaleVisitors.JSXText?.({
+			type: "JSXText",
+			value: "Kiểm tra kết nối"
+		})
+		expect(cappedLocaleReports).toHaveLength(3)
+		expect(cappedLocaleReports[0]).toContain("Exceeded legacy ceiling of 1")
+		expect(cappedLocaleReports[1]).toContain(
+			"Route all Vietnamese copy through messages/vi.json and messages/en.json"
+		)
+
+		const uiPkgLocaleReports: Array<string> = []
+		const uiPkgLocaleVisitors = ahademyOxlintPlugin.rules[
+			"no-inline-locale-ternary"
+		].create({
+			filename: "/repo/packages/ui/src/study-studio/MindMapTreeViewer.tsx",
+			options: [
+				{
+					applicationPathMarkers: ["/apps/web/src/", "/packages/ui/src/"]
+				}
+			],
+			sourceCode: {
+				getScope: () => ({ set: new Map(), upper: null })
+			},
+			report: ({ message }) => {
+				uiPkgLocaleReports.push(message)
+			}
+		})
+		uiPkgLocaleVisitors.ConditionalExpression?.(sampleTernaryNode)
+		expect(uiPkgLocaleReports).toHaveLength(1)
+
+		const cappedHookReports: Array<string> = []
+		const cappedHookVisitors = ahademyOxlintPlugin.rules[
+			"no-react-state-hooks"
+		].create({
+			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
+			options: [
+				{
+					legacyMaxViolations: {
+						"apps/web/src/ByokHomeworkSolverDrawer.tsx": 1
+					}
+				}
+			],
+			sourceCode: {
+				getScope: () => ({ set: new Map(), upper: null })
+			},
+			report: ({ message }) => {
+				cappedHookReports.push(message)
+			}
+		})
+		cappedHookVisitors.CallExpression?.({
+			type: "CallExpression",
+			callee: { type: "Identifier", name: "useState" },
+			arguments: []
+		})
+		cappedHookVisitors.CallExpression?.({
+			type: "CallExpression",
+			callee: { type: "Identifier", name: "useState" },
+			arguments: []
+		})
+		expect(cappedHookReports).toEqual([
+			"useState exceeds this file's legacy ceiling (1). Use @typeonce/effect-machine or effect/reactivity atoms instead."
+		])
+
+		const fetchReports: Array<string> = []
+		const blockedFetchVisitors = ahademyOxlintPlugin.rules[
+			"no-direct-fetch"
+		].create({
+			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
+			options: [
+				{
+					allowedFiles: [
+						"apps/web/src/shared/rpc-client.ts",
+						"packages/domain/src/ai/byok-tutor.ts"
+					]
+				}
+			],
+			sourceCode: {
+				getScope: () => ({ set: new Map(), upper: null })
+			},
+			report: ({ message }) => {
+				fetchReports.push(message)
+			}
+		})
+		blockedFetchVisitors.MemberExpression?.({
+			type: "MemberExpression",
+			object: { type: "Identifier", name: "globalThis" },
+			property: { type: "Identifier", name: "fetch" }
+		})
+		const allowedFetchVisitors = ahademyOxlintPlugin.rules[
+			"no-direct-fetch"
+		].create({
+			filename: "/repo/packages/domain/src/ai/byok-tutor.ts",
+			options: [
+				{
+					allowedFiles: [
+						"apps/web/src/shared/rpc-client.ts",
+						"packages/domain/src/ai/byok-tutor.ts"
+					]
+				}
+			],
+			sourceCode: {
+				getScope: () => ({ set: new Map(), upper: null })
+			},
+			report: ({ message }) => {
+				fetchReports.push(message)
+			}
+		})
+		allowedFetchVisitors.MemberExpression?.({
+			type: "MemberExpression",
+			object: { type: "Identifier", name: "globalThis" },
+			property: { type: "Identifier", name: "fetch" }
+		})
+		expect(fetchReports).toEqual([
+			"Do not call or alias fetch directly. Route HTTP calls through apps/web/src/shared/rpc-client.ts or packages/domain/src/ai/byok-tutor.ts."
+		])
+
+		const storageReports: Array<string> = []
+		const blockedStorageVisitors = ahademyOxlintPlugin.rules[
+			"no-direct-browser-storage"
+		].create({
+			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
+			options: [
+				{
+					allowedFiles: ["apps/web/src/shared/byok-storage.ts"]
+				}
+			],
+			sourceCode: {
+				getScope: () => ({ set: new Map(), upper: null })
+			},
+			report: ({ message }) => {
+				storageReports.push(message)
+			}
+		})
+		blockedStorageVisitors.MemberExpression?.({
+			type: "MemberExpression",
+			object: { type: "Identifier", name: "window" },
+			property: { type: "Identifier", name: "localStorage" }
+		})
+		const allowedStorageVisitors = ahademyOxlintPlugin.rules[
+			"no-direct-browser-storage"
+		].create({
+			filename: "/repo/apps/web/src/shared/byok-storage.ts",
+			options: [
+				{
+					allowedFiles: ["apps/web/src/shared/byok-storage.ts"]
+				}
+			],
+			sourceCode: {
+				getScope: () => ({ set: new Map(), upper: null })
+			},
+			report: ({ message }) => {
+				storageReports.push(message)
+			}
+		})
+		allowedStorageVisitors.MemberExpression?.({
+			type: "MemberExpression",
+			object: { type: "Identifier", name: "window" },
+			property: { type: "Identifier", name: "localStorage" }
+		})
+		expect(storageReports).toEqual([
+			"Do not use localStorage directly. Route BYOK storage through apps/web/src/shared/byok-storage.ts or use Effect's IndexedDb or KeyValueStore modules instead."
 		])
 	})
 })

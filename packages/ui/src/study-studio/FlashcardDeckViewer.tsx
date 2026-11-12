@@ -29,6 +29,12 @@ export interface FlashcardDeckViewerProps {
 	readonly resetKey: string
 	readonly deck: FlashcardDeck
 	readonly locale?: "vi" | "en" | undefined
+	readonly onReviewCard?:
+		| ((payload: {
+				readonly card: StudyFlashcard
+				readonly knewIt: boolean
+		  }) => void)
+		| undefined
 }
 
 const FlashcardMachineContext = createMachineContext(
@@ -163,10 +169,17 @@ function FlashcardFlipSurface({
 
 function FlashcardDeckViewerBody({
 	deck,
-	locale
+	locale,
+	onReviewCard
 }: {
 	readonly deck: FlashcardDeck
 	readonly locale: "vi" | "en"
+	readonly onReviewCard?:
+		| ((payload: {
+				readonly card: StudyFlashcard
+				readonly knewIt: boolean
+		  }) => void)
+		| undefined
 }) {
 	const copy = COPY[locale]
 	const machine = FlashcardMachineContext.useMachine()
@@ -309,7 +322,10 @@ function FlashcardDeckViewerBody({
 						variant="outline"
 						size="sm"
 						data-slot="flashcard-missed-button"
-						onClick={() => send(FlashcardDeckEvents.MarkCard({ knewIt: false }))}
+						onClick={() => {
+							onReviewCard?.({ card, knewIt: false })
+							send(FlashcardDeckEvents.MarkCard({ knewIt: false }))
+						}}
 					>
 						<XCircle className="mr-1.5 size-4 text-destructive" />
 						{copy.missed}
@@ -319,7 +335,10 @@ function FlashcardDeckViewerBody({
 						variant="default"
 						size="sm"
 						data-slot="flashcard-knew-button"
-						onClick={() => send(FlashcardDeckEvents.MarkCard({ knewIt: true }))}
+						onClick={() => {
+							onReviewCard?.({ card, knewIt: true })
+							send(FlashcardDeckEvents.MarkCard({ knewIt: true }))
+						}}
 					>
 						<CheckCircle2 className="mr-1.5 size-4" />
 						{copy.knew}
@@ -346,11 +365,16 @@ function FlashcardDeckViewerBody({
 export function FlashcardDeckViewer({
 	resetKey,
 	deck,
-	locale = "vi"
+	locale = "vi",
+	onReviewCard
 }: FlashcardDeckViewerProps) {
 	return (
 		<FlashcardMachineContext.Provider key={resetKey} input={deck}>
-			<FlashcardDeckViewerBody deck={deck} locale={locale} />
+			<FlashcardDeckViewerBody
+				deck={deck}
+				locale={locale}
+				onReviewCard={onReviewCard}
+			/>
 		</FlashcardMachineContext.Provider>
 	)
 }

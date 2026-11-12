@@ -1349,5 +1349,43 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			/>
 		)
 		expect(populatedWbHtml).toContain('data-whiteboard-element="fd-1"')
+		expect(populatedWbHtml).toContain('data-slot="whiteboard-viewport-layer"')
+	})
+
+	it("renders deep-linked /learn/$conceptId lessons, starter THPT 2025 mock exams, Gemini free key guide toggle, and due spaced-review badges", () => {
+		const deepLinkRouter = createAhademyMemoryRouter(
+			"/learn/phys-10-free-fall"
+		)
+		expect(deepLinkRouter.state.location.pathname).toBe(
+			"/learn/phys-10-free-fall"
+		)
+
+		const selectedLessonHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="learn"
+				initialSelectedConceptId="phys-10-free-fall"
+			/>
+		)
+		expect(selectedLessonHtml).toContain("Sự rơi tự do")
+		expect(selectedLessonHtml).toContain('data-slot="lesson-flow-step-btn"')
+
+		const examStarterHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="exam" />
+		)
+		expect(examStarterHtml).toContain('data-slot="starter-exam-picker"')
+		expect(examStarterHtml).toContain('data-slot="load-starter-exam-btn"')
+		expect(examStarterHtml).toContain(
+			"Đề chuẩn cấu trúc THPT 2025 — Toán 12 (Khảo sát hàm số &amp; Cực trị)"
+		)
+
+		const tutorHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="tutor" />
+		)
+		expect(tutorHtml).toContain('data-slot="byok-free-key-guide-toggle"')
+
+		const progressHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="progress" />
+		)
+		expect(progressHtml).toContain('data-slot="due-spaced-reviews-badge"')
 	})
 })

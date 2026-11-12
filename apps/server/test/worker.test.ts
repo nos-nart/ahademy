@@ -101,6 +101,24 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 		})
 	)
 
+	it.effect("configures Better Auth from Cloudflare Worker env bindings", () =>
+		Effect.gen(function*() {
+			const response = yield* Effect.promise(() =>
+				workerDefault.fetch(
+					new Request("https://api.ahademy.edu.vn/api/auth/ok"),
+					{
+						BETTER_AUTH_URL: "https://api.ahademy.edu.vn",
+						BETTER_AUTH_SECRET:
+							"production-worker-secret-with-at-least-32-chars",
+						CORS_ORIGIN: "https://ahademy.edu.vn",
+						NODE_ENV: "production"
+					}
+				)
+			)
+			expect(response.status).toBe(200)
+		})
+	)
+
 	it.effect("allocates fresh state per layer acquisition with Layer.fresh", () =>
 		Effect.gen(function*() {
 			const sharedLayerDef = makeInMemoryCommunityStoreLayer()

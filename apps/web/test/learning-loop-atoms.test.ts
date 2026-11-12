@@ -18,16 +18,22 @@ import {
 	EMPTY_COMMUNITY_VIEW_DATA,
 	EMPTY_PROGRESS_VIEW_DATA,
 	endorseCommunityReplyAsTeacherInAtoms,
+	examAnswerProposalsAtom,
 	loadStudentProgressFromStorage,
 	markMistakeRepairedInAtoms,
+	recordFlashcardReviewInAtoms,
 	recordLearningAttemptInAtoms,
+	recordSubmittedExamAsCommunityVotesInAtoms,
 	recordSubmittedExamInProgressAtoms,
 	recordWhatIfTwistInAtoms,
 	replyToCommunityThreadInAtoms,
 	requestTeacherVerificationInAtoms,
 	reviewTeacherVerificationInAtoms,
+	signInUserInAtoms,
+	signOutUserInAtoms,
 	STUDENT_PROGRESS_STORAGE_KEY,
 	studentProgressAtom,
+	submitCommunityAnalogyInAtoms,
 	updateUserAcademicProfileInAtoms
 } from "../src/state/ahademy-atoms"
 
@@ -244,5 +250,97 @@ describe("Student Learning Loop Atoms & Persistence", () => {
 			() => EMPTY_PROGRESS_VIEW_DATA
 		)
 		expect(verifiedState.profile?.teacherVerificationStatus).toBe("verified")
+	})
+
+	it("persists spaced flashcard reviews, deduplicates helpful votes, shares community analogies, ignores official-key community votes, and wipes progress on sign-out", () => {
+		const registry = AtomRegistry.make()
+		registry.set(
+			studentProgressAtom,
+			AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA)
+		)
+		registry.set(
+			communityStateAtom,
+			AsyncResult.success(EMPTY_COMMUNITY_VIEW_DATA)
+		)
+		registry.set(examAnswerProposalsAtom, AsyncResult.success([]))
+
+		signInUserInAtoms(registry, {
+			email: "lan.anh@cva.edu.vn",
+			displayName: "Phạm Lan Anh",
+			isNewUser: true
+		})
+
+		recordFlashcardReviewInAtoms(registry, {
+			cardId: "fc-chem-1",
+			conceptId: ConceptId.makeUnsafe("chem-11-chemical-equilibrium"),
+			conceptTitle: "Cân bằng hóa học & Nguyên lý Le Chatelier",
+			subject: "chemistry",
+			knewIt: false,
+			reviewedAtEpochMs: 1_700_000_000_000
+		})
+
+		const sharedAnalogy = submitCommunityAnalogyInAtoms(registry, {
+			conceptId: ConceptId.makeUnsafe("chem-11-chemical-equilibrium"),
+			title: "Thang cuốn ngược chiều",
+			bodyMarkdown: "Đi lên đúng bằng tốc độ thang trôi xuống là cân bằng động."
+		})
+		expect(sharedAnalogy?.title).toBe("Thang cuốn ngược chiều")
+
+		const analogyId = sharedAnalogy?.analogyId ?? "analogy-1"
+		castCommunityHelpfulVoteInAtoms(registry, "community_analogy", analogyId)
+		castCommunityHelpfulVoteInAtoms(registry, "community_analogy", analogyId)
+
+		const afterDuplicateVote = AsyncResult.getOrElse(
+			registry.get(communityStateAtom),
+			() => EMPTY_COMMUNITY_VIEW_DATA
+		)
+		expect(afterDuplicateVote.communityAnalogies[0]?.helpfulCount).toBe(1)
+
+		const officialExam: MockExam = {
+			examId: ExamId.makeUnsafe("exam-official-1"),
+			version: 1,
+			title: "Đề có đáp án chuẩn",
+			stage: "high_school",
+			gradeOrTrack: "grade_12",
+			subject: "math",
+			durationSeconds: 1800,
+			hasOfficialAnswerKey: true,
+			questions: [
+				{
+					_tag: "MultipleChoiceQuestion",
+					questionId: QuestionId.makeUnsafe("q-off-1"),
+					promptMarkdown: "Câu 1",
+					options: ["A", "B", "C", "D"],
+					correctOptionIndex: 0,
+					explanationMarkdown: "Giải thích."
+				}
+			]
+		}
+		recordSubmittedExamAsCommunityVotesInAtoms(registry, officialExam, [
+			MultipleChoiceAnswer.makeUnsafe({
+				_tag: "MultipleChoiceAnswer",
+				questionId: QuestionId.makeUnsafe("q-off-1"),
+				selectedOptionIndex: 0
+			})
+		])
+		const proposals = AsyncResult.getOrElse(
+			registry.get(examAnswerProposalsAtom),
+			() => []
+		)
+		expect(proposals).toHaveLength(0)
+
+		const beforeSignOut = AsyncResult.getOrElse(
+			registry.get(studentProgressAtom),
+			() => EMPTY_PROGRESS_VIEW_DATA
+		)
+		expect(beforeSignOut.spacedReviews).toHaveLength(1)
+		expect((beforeSignOut.xpCounters?.analogyUpvotesReceived ?? 0)).toBe(1)
+
+		const afterSignOut = signOutUserInAtoms(registry)
+		expect(String(afterSignOut.summary.userId)).toBe("guest")
+		expect(afterSignOut.spacedReviews ?? []).toHaveLength(0)
+		expect(afterSignOut.mistakeQueue).toHaveLength(0)
+		expect(afterSignOut.xpCounters?.analogyUpvotesReceived ?? 0).toBe(0)
+		expect(computeStudentGamificationState(afterSignOut, "vi").totalXp).toBe(0)
 	})
 })

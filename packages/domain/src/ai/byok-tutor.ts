@@ -31,6 +31,7 @@ import {
 } from "../curriculum"
 import {
 	type InvalidBackwardGraphError,
+	InvalidByokEndpointError,
 	type InvalidStemBlockError,
 	MissingByokApiKeyError
 } from "../errors"
@@ -81,11 +82,13 @@ export type TutorCoachingStyle = typeof TutorCoachingStyle.Type
 export const ByokCoachingStyle = TutorCoachingStyle
 export type ByokCoachingStyle = TutorCoachingStyle
 
-export const SocraticHintStage = Schema.Literals([
+export const SOCRATIC_HINT_STAGES = [
 	"orientation",
 	"bridge",
 	"verification"
-])
+] as const
+
+export const SocraticHintStage = Schema.Literals(SOCRATIC_HINT_STAGES)
 export type SocraticHintStage = typeof SocraticHintStage.Type
 
 export const SocraticHintItemSchema = Schema.Struct({
@@ -103,6 +106,102 @@ export const ByokQuestionAttachmentSchema = Schema.Struct({
 	dataUrl: Schema.String
 })
 export type ByokQuestionAttachment = typeof ByokQuestionAttachmentSchema.Type
+
+export const MAX_BYOK_ATTACHMENTS_PER_QUESTION = 4
+export const MAX_BYOK_ATTACHMENT_BYTES = 2 * 1024 * 1024
+export const ALLOWED_BYOK_IMAGE_MIME_TYPES = [
+	"image/png",
+	"image/jpeg",
+	"image/webp",
+	"image/gif"
+] as const
+export type AllowedByokImageMimeType =
+	(typeof ALLOWED_BYOK_IMAGE_MIME_TYPES)[number]
+
+export type ByokAttachmentValidationResult =
+	| {
+			readonly ok: true
+			readonly estimatedBytes: number
+			readonly mimeType: AllowedByokImageMimeType
+	  }
+	| {
+			readonly ok: false
+			readonly reason:
+				| "too_many_attachments"
+				| "unsupported_mime_type"
+				| "invalid_data_url"
+				| "file_too_large"
+	  }
+
+const estimateBase64DecodedBytes = (base64Payload: string): number | null => {
+	const cleaned = base64Payload.trim()
+	if (cleaned.length === 0 || cleaned.length % 4 === 1) {
+		return null
+	}
+	let padding = 0
+	for (let idx = 0; idx < cleaned.length; idx += 1) {
+		const code = cleaned.charCodeAt(idx)
+		const isAlphaNum =
+			(code >= 65 && code <= 90) ||
+			(code >= 97 && code <= 122) ||
+			(code >= 48 && code <= 57) ||
+			code === 43 ||
+			code === 47
+		if (isAlphaNum) {
+			if (padding > 0) {
+				return null
+			}
+			continue
+		}
+		if (code === 61 && idx >= cleaned.length - 2) {
+			padding += 1
+			continue
+		}
+		return null
+	}
+	return Math.max(0, Math.floor((cleaned.length * 3) / 4) - padding)
+}
+
+export const validateByokAttachmentInput = (input: {
+	readonly existingCount: number
+	readonly mimeType: string
+	readonly dataUrl: string
+	readonly byteSize?: number | undefined
+}): ByokAttachmentValidationResult => {
+	if (input.existingCount >= MAX_BYOK_ATTACHMENTS_PER_QUESTION) {
+		return { ok: false, reason: "too_many_attachments" }
+	}
+	const normalizedMime = input.mimeType.trim().toLowerCase()
+	if (
+		!(ALLOWED_BYOK_IMAGE_MIME_TYPES as ReadonlyArray<string>).includes(
+			normalizedMime
+		)
+	) {
+		return { ok: false, reason: "unsupported_mime_type" }
+	}
+	const expectedPrefix = `data:${normalizedMime};base64,`
+	const trimmedUrl = input.dataUrl.trim()
+	if (!trimmedUrl.toLowerCase().startsWith(expectedPrefix)) {
+		return { ok: false, reason: "invalid_data_url" }
+	}
+	const base64Body = trimmedUrl.slice(expectedPrefix.length)
+	const decodedBytes = estimateBase64DecodedBytes(base64Body)
+	if (decodedBytes === null || decodedBytes === 0) {
+		return { ok: false, reason: "invalid_data_url" }
+	}
+	const effectiveBytes =
+		input.byteSize !== undefined && Number.isFinite(input.byteSize)
+			? Math.max(input.byteSize, decodedBytes)
+			: decodedBytes
+	if (effectiveBytes > MAX_BYOK_ATTACHMENT_BYTES) {
+		return { ok: false, reason: "file_too_large" }
+	}
+	return {
+		ok: true,
+		estimatedBytes: effectiveBytes,
+		mimeType: normalizedMime as AllowedByokImageMimeType
+	}
+}
 
 export const ByokProviderKind = Schema.Literals([
 	"gemini",
@@ -366,28 +465,431 @@ export const doesByokProviderRequireApiKey = (
 export const isByokLocalProvider = (provider: ByokProviderKind): boolean =>
 	BYOK_PROVIDER_CATALOG[provider].isLocal
 
+export type ByokBaseUrlValidationFailureReason =
+	| "cloud_override_disallowed"
+	| "invalid_url"
+	| "unsupported_protocol"
+	| "credentials_disallowed"
+	| "query_or_fragment_disallowed"
+	| "insecure_remote_http"
+	| "blocked_host"
+
+export type ByokBaseUrlValidationResult =
+	| {
+			readonly ok: true
+			readonly baseUrl: string
+	  }
+	| {
+			readonly ok: false
+			readonly reason: ByokBaseUrlValidationFailureReason
+			readonly fallbackBaseUrl: string
+	  }
+
+const isLoopbackHostname = (hostname: string): boolean => {
+	const lower = hostname.toLowerCase()
+	return (
+		lower === "localhost" ||
+		lower === "127.0.0.1" ||
+		lower === "[::1]" ||
+		lower === "::1"
+	)
+}
+
+const isBlockedEndpointHostname = (hostname: string): boolean => {
+	const lower = hostname.toLowerCase().replace(/^\[|\]$/g, "")
+	if (
+		lower === "0.0.0.0" ||
+		lower === "::" ||
+		lower === "metadata" ||
+		lower === "metadata.google.internal" ||
+		lower.endsWith(".internal")
+	) {
+		return true
+	}
+	if (lower.startsWith("169.254.") || lower.startsWith("fe80:")) {
+		return true
+	}
+	return false
+}
+
+export const validateByokProviderBaseUrl = (
+	provider: ByokProviderKind,
+	customBaseUrl?: string | null | undefined
+): ByokBaseUrlValidationResult => {
+	const fallbackBaseUrl = BYOK_PROVIDER_CATALOG[provider].defaultBaseUrl.replace(
+		/\/+$/,
+		""
+	)
+	if (typeof customBaseUrl !== "string" || customBaseUrl.trim().length === 0) {
+		return { ok: true, baseUrl: fallbackBaseUrl }
+	}
+	const trimmed = customBaseUrl.trim()
+	if (!BYOK_PROVIDER_CATALOG[provider].isLocal) {
+		const normalizedCandidate = trimmed.replace(/\/+$/, "")
+		if (normalizedCandidate === fallbackBaseUrl) {
+			return { ok: true, baseUrl: fallbackBaseUrl }
+		}
+		return {
+			ok: false,
+			reason: "cloud_override_disallowed",
+			fallbackBaseUrl
+		}
+	}
+	if (trimmed.includes("?") || trimmed.includes("#")) {
+		return {
+			ok: false,
+			reason: "query_or_fragment_disallowed",
+			fallbackBaseUrl
+		}
+	}
+	let parsed: URL
+	try {
+		parsed = new URL(trimmed)
+	} catch {
+		return {
+			ok: false,
+			reason: "invalid_url",
+			fallbackBaseUrl
+		}
+	}
+	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+		return {
+			ok: false,
+			reason: "unsupported_protocol",
+			fallbackBaseUrl
+		}
+	}
+	if (parsed.username.length > 0 || parsed.password.length > 0) {
+		return {
+			ok: false,
+			reason: "credentials_disallowed",
+			fallbackBaseUrl
+		}
+	}
+	if (parsed.search.length > 0 || parsed.hash.length > 0) {
+		return {
+			ok: false,
+			reason: "query_or_fragment_disallowed",
+			fallbackBaseUrl
+		}
+	}
+	if (isBlockedEndpointHostname(parsed.hostname)) {
+		return {
+			ok: false,
+			reason: "blocked_host",
+			fallbackBaseUrl
+		}
+	}
+	if (parsed.protocol === "http:" && !isLoopbackHostname(parsed.hostname)) {
+		return {
+			ok: false,
+			reason: "insecure_remote_http",
+			fallbackBaseUrl
+		}
+	}
+	const cleanPathname = parsed.pathname.replace(/\/+$/, "")
+	const resolvedPath = cleanPathname.length === 0 ? "/v1" : cleanPathname
+	return {
+		ok: true,
+		baseUrl: `${parsed.origin}${resolvedPath}`
+	}
+}
+
 export const resolveByokProviderBaseUrl = (
 	provider: ByokProviderKind,
 	customBaseUrl?: string | null | undefined
 ): string => {
-	const fallback = BYOK_PROVIDER_CATALOG[provider].defaultBaseUrl.replace(
-		/\/+$/,
-		""
+	const validated = validateByokProviderBaseUrl(provider, customBaseUrl)
+	return validated.ok ? validated.baseUrl : validated.fallbackBaseUrl
+}
+
+export const MAX_BYOK_FAILURE_MESSAGE_CHARS = 4_096
+
+export const ByokProviderFailureClass = Schema.Literals([
+	"missing_api_key",
+	"invalid_api_key",
+	"rate_limited",
+	"model_not_found",
+	"endpoint_blocked",
+	"local_unreachable_or_cors",
+	"context_overflow",
+	"aborted",
+	"provider_error"
+])
+export type ByokProviderFailureClass = typeof ByokProviderFailureClass.Type
+
+export interface ByokProviderFailure {
+	readonly class: ByokProviderFailureClass
+	readonly message: string
+	readonly statusCode: number | null
+	readonly retryable: boolean
+}
+
+const redactUrlCredentialsAndQuery = (rawUrl: string): string => {
+	try {
+		const parsed = new URL(rawUrl)
+		const hadCredentials =
+			parsed.username.length > 0 || parsed.password.length > 0
+		const hadQuery = parsed.search.length > 0
+		const hadHash = parsed.hash.length > 0
+		parsed.username = ""
+		parsed.password = ""
+		parsed.search = ""
+		parsed.hash = ""
+		const base = parsed.toString().replace(/\/$/, parsed.pathname === "/" ? "" : "$&")
+		const credentialPrefix = hadCredentials
+			? `${parsed.protocol}//[REDACTED]@`
+			: `${parsed.protocol}//`
+		const rebuilt = base.replace(`${parsed.protocol}//`, credentialPrefix)
+		return `${rebuilt}${hadQuery ? "?[REDACTED]" : ""}${hadHash ? "#[REDACTED]" : ""}`
+	} catch {
+		return rawUrl
+			.replace(/\/\/[^/\s@]+@/g, "//[REDACTED]@")
+			.replace(/\?[^\s"'<>)\]]+/g, "?[REDACTED]")
+	}
+}
+
+const stripLogControlChars = (input: string): string => {
+	let output = ""
+	for (let index = 0; index < input.length; index += 1) {
+		const code = input.charCodeAt(index)
+		if (
+			(code >= 0 && code <= 8) ||
+			code === 11 ||
+			code === 12 ||
+			(code >= 14 && code <= 31) ||
+			code === 127
+		) {
+			continue
+		}
+		output += input[index]
+	}
+	return output
+}
+
+export const redactByokFailureText = (
+	rawText: string,
+	explicitSecrets: ReadonlyArray<string> = []
+): string => {
+	const nonEmptySecrets = explicitSecrets
+		.map((secret) => secret.trim())
+		.filter((secret) => secret.length > 0)
+		.flatMap((secret) => [secret, encodeURIComponent(secret)])
+	let cleaned = stripLogControlChars(rawText)
+	if (nonEmptySecrets.length > 0) {
+		cleaned = scrubSecrets(cleaned, nonEmptySecrets)
+	}
+	cleaned = cleaned.replace(/https?:\/\/[^\s"'<>)\]]+/gi, (matchedUrl) =>
+		redactUrlCredentialsAndQuery(matchedUrl)
 	)
-	if (typeof customBaseUrl !== "string") {
-		return fallback
+	cleaned = cleaned
+		.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{4,}/gi, "$1 [REDACTED]")
+		.replace(
+			/("(?:api_key|apikey|x-api-key|x-goog-api-key|access_token|authorization|secret|password|token)"\s*:\s*")([^"]+)(")/gi,
+			"$1[REDACTED]$3"
+		)
+		.replace(
+			/\b(api_key|apikey|x-api-key|x-goog-api-key|access_token|secret|password|token)\s*([=:])\s*([^\s"',;&]+)/gi,
+			"$1$2[REDACTED]"
+		)
+		.replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, "[REDACTED]")
+		.replace(/\bAIza[A-Za-z0-9_-]{12,}\b/g, "[REDACTED]")
+		.trim()
+	if (cleaned.length <= MAX_BYOK_FAILURE_MESSAGE_CHARS) {
+		return cleaned
 	}
-	const trimmed = customBaseUrl.trim().replace(/\/+$/, "")
-	if (!/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed)) {
-		return fallback
+	return `${cleaned.slice(0, MAX_BYOK_FAILURE_MESSAGE_CHARS - 1)}…`
+}
+
+const collectErrorCauseDetails = (
+	cause: unknown
+): {
+	readonly messages: ReadonlyArray<string>
+	readonly tags: ReadonlySet<string>
+} => {
+	const messages: Array<string> = []
+	const tags = new Set<string>()
+	let current: unknown = cause
+	for (let depth = 0; depth < 8 && current !== undefined && current !== null; depth += 1) {
+		if (typeof current === "object") {
+			const record = current as Record<string, unknown>
+			if (typeof record._tag === "string") {
+				tags.add(record._tag)
+				if (record._tag.includes("Interrupt")) {
+					messages.push("AbortError: Fiber interrupted")
+				}
+			}
+		}
+		if (current instanceof Error) {
+			if (current.name === "AbortError") {
+				messages.push(`AbortError: ${current.message}`)
+			} else if (current.message.trim().length > 0) {
+				messages.push(current.message)
+			}
+			current = "cause" in current ? current.cause : undefined
+			continue
+		}
+		if (typeof current === "object") {
+			const record = current as Record<string, unknown>
+			if (typeof record.message === "string" && record.message.trim().length > 0) {
+				messages.push(record.message)
+			}
+			current = record.cause
+			continue
+		}
+		if (typeof current === "string" && current.trim().length > 0) {
+			messages.push(current)
+		}
+		break
 	}
+	return { messages, tags }
+}
+
+export const classifyByokProviderError = (
+	cause: unknown,
+	options?: {
+		readonly provider?: ByokProviderKind | undefined
+		readonly explicitSecrets?: ReadonlyArray<string> | undefined
+	}
+): ByokProviderFailure => {
+	const { messages: chainMessages, tags } = collectErrorCauseDetails(cause)
+	const combinedRaw =
+		chainMessages.length > 0 ? chainMessages.join(" | ") : String(cause)
+	const message = redactByokFailureText(
+		chainMessages[0] ?? String(cause),
+		options?.explicitSecrets ?? []
+	)
+	const lower = combinedRaw.toLowerCase()
+
 	if (
-		BYOK_PROVIDER_CATALOG[provider].isLocal &&
-		/^https?:\/\/[^/]+$/i.test(trimmed)
+		lower.includes("aborterror") ||
+		lower.includes("signal is aborted") ||
+		lower.includes("the operation was aborted") ||
+		lower.includes("fiber interrupted") ||
+		lower.includes("interruptedexception")
 	) {
-		return `${trimmed}/v1`
+		return {
+			class: "aborted",
+			message: message || "Turn cancelled.",
+			statusCode: null,
+			retryable: true
+		}
 	}
-	return trimmed
+
+	if (
+		tags.has("MissingByokApiKeyError") ||
+		lower.includes("missingbyokapikeyerror")
+	) {
+		return {
+			class: "missing_api_key",
+			message,
+			statusCode: null,
+			retryable: false
+		}
+	}
+
+	if (
+		tags.has("InvalidByokEndpointError") ||
+		lower.includes("invalidbyokendpointerror")
+	) {
+		return {
+			class: "endpoint_blocked",
+			message,
+			statusCode: null,
+			retryable: false
+		}
+	}
+
+	const statusMatch = combinedRaw.match(/\bHTTP\s+(\d{3})\b/i)
+	const statusCode =
+		statusMatch?.[1] !== undefined ? Number.parseInt(statusMatch[1], 10) : null
+
+	if (
+		statusCode === 401 ||
+		statusCode === 403 ||
+		lower.includes("api_key_invalid") ||
+		lower.includes("invalid_api_key") ||
+		lower.includes("incorrect api key") ||
+		lower.includes("authentication_error") ||
+		lower.includes("invalid x-api-key")
+	) {
+		return {
+			class: "invalid_api_key",
+			message,
+			statusCode: statusCode ?? 401,
+			retryable: false
+		}
+	}
+
+	if (
+		statusCode === 429 ||
+		lower.includes("resource_exhausted") ||
+		lower.includes("rate_limit") ||
+		lower.includes("rate limit") ||
+		lower.includes("insufficient_quota") ||
+		lower.includes("too many requests")
+	) {
+		return {
+			class: "rate_limited",
+			message,
+			statusCode: statusCode ?? 429,
+			retryable: true
+		}
+	}
+
+	if (
+		lower.includes("context_length_exceeded") ||
+		lower.includes("maximum context length") ||
+		lower.includes("prompt is too long") ||
+		lower.includes("input token count exceeds")
+	) {
+		return {
+			class: "context_overflow",
+			message,
+			statusCode,
+			retryable: false
+		}
+	}
+
+	if (
+		statusCode === 404 ||
+		lower.includes("model_not_found") ||
+		lower.includes("is not found for api version") ||
+		/model\s+['"`]?[^\s'"`]+['"`]?\s+not\s+found/i.test(combinedRaw)
+	) {
+		return {
+			class: "model_not_found",
+			message,
+			statusCode: statusCode ?? 404,
+			retryable: false
+		}
+	}
+
+	const isNetworkSymptom =
+		lower.includes("network error") ||
+		lower.includes("failed to fetch") ||
+		lower.includes("load failed") ||
+		lower.includes("networkerror") ||
+		lower.includes("econnrefused")
+	if (
+		isNetworkSymptom &&
+		options?.provider !== undefined &&
+		isByokLocalProvider(options.provider)
+	) {
+		return {
+			class: "local_unreachable_or_cors",
+			message,
+			statusCode: null,
+			retryable: true
+		}
+	}
+
+	return {
+		class: "provider_error",
+		message,
+		statusCode,
+		retryable: statusCode === null || statusCode >= 500
+	}
 }
 
 export const ahademyGeminiByokProvider = defineByokProvider({
@@ -966,8 +1468,96 @@ export const stripMarkdownJsonFence = (raw: string): string => {
 		.trim()
 }
 
-const JSON_OUTPUT_INSTRUCTION_SUFFIX =
-	"Hãy trả về duy nhất một đối tượng JSON hợp lệ (không bọc markdown) khớp với cấu trúc ByokHomeworkBreakdown (title, realWorldHook, analogyBlock, backwardTree, forwardExecution, socraticHints, suggestedFollowUpQuestions, commonTrapWarning)."
+const JSON_OUTPUT_HINT_STAGE_UNION = SOCRATIC_HINT_STAGES.map((stage) =>
+	JSON.stringify(stage)
+).join(" | ")
+
+export const JSON_OUTPUT_INSTRUCTION_SUFFIX = [
+	"Hãy trả về duy nhất một đối tượng JSON hợp lệ (không bọc markdown) khớp chính xác schema ByokHomeworkBreakdown:",
+	"{",
+	'  "title": string,',
+	'  "realWorldHook": { "phenomenonQuestion": string, "explanationMarkdown": string },',
+	'  "analogyBlock": { "title": string, "bodyMarkdown": string },',
+	'  "backwardTree": {',
+	'    "goalNodeId": string,',
+	'    "nodes": Array<',
+	'      | { "_tag": "GoalNode", "nodeId": string, "targetSymbol": string, "promptQuestion": string, "correctRuleNodeId": string, "distractorRuleNodeIds": string[] }',
+	'      | { "_tag": "FormulaOrRuleNode", "nodeId": string, "formulaLatex": string, "explanation": string, "requiredNodeIds": string[], "distractorHint"?: string }',
+	'      | { "_tag": "GivenFactNode", "nodeId": string, "factLabel": string, "valueOrExpression"?: string }',
+	"    >",
+	"  },",
+	'  "forwardExecution": { "steps": Array<{ "stepNumber": number, "description": string, "latexExpression": string }>, "finalAnswerText": string },',
+	`  "socraticHints": Array<{ "stage": ${JSON_OUTPUT_HINT_STAGE_UNION}, "title": string, "hintMarkdown": string, "guidingQuestion": string }>,`,
+	'  "suggestedFollowUpQuestions": string[],',
+	'  "commonTrapWarning"?: string',
+	"}"
+].join("\n")
+
+const normalizeRawBreakdownPayload = (raw: unknown): unknown => {
+	if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+		return raw
+	}
+	const record = raw as Record<string, unknown>
+	if (!Array.isArray(record.socraticHints)) {
+		return raw
+	}
+	return {
+		...record,
+		socraticHints: record.socraticHints.map((item) => {
+			if (item === null || typeof item !== "object" || Array.isArray(item)) {
+				return item
+			}
+			const hint = item as Record<string, unknown>
+			if (hint.stage === "execution_check") {
+				return {
+					...hint,
+					stage: "verification"
+				}
+			}
+			return item
+		})
+	}
+}
+
+const combineAbortSignals = (
+	primary: AbortSignal | null | undefined,
+	secondary: AbortSignal | null | undefined
+): AbortSignal | undefined => {
+	if (primary === undefined || primary === null) {
+		return secondary ?? undefined
+	}
+	if (
+		secondary === undefined ||
+		secondary === null ||
+		primary === secondary
+	) {
+		return primary
+	}
+	if (typeof AbortSignal.any === "function") {
+		return AbortSignal.any([primary, secondary])
+	}
+	const merged = new AbortController()
+	const forwardAbort = (source: AbortSignal) => {
+		if (!merged.signal.aborted) {
+			merged.abort(source.reason)
+		}
+	}
+	if (primary.aborted) {
+		forwardAbort(primary)
+	} else {
+		primary.addEventListener("abort", () => forwardAbort(primary), {
+			once: true
+		})
+	}
+	if (secondary.aborted) {
+		forwardAbort(secondary)
+	} else {
+		secondary.addEventListener("abort", () => forwardAbort(secondary), {
+			once: true
+		})
+	}
+	return merged.signal
+}
 
 const appendJsonInstructionIfNeeded = (
 	text: string,
@@ -1002,14 +1592,18 @@ export class AhademyByokTextAdapter<
 	override readonly inputModalities = ["text", "image"] as const
 	private readonly apiKey: string
 	private readonly baseUrl: string
+	private readonly baseUrlValidation: ByokBaseUrlValidationResult
 	private readonly fetchFn: typeof globalThis.fetch
 
 	constructor(options: ByokTanStackAdapterOptions, model: TModel) {
 		const rawKey = options.apiKey ?? ""
-		const resolvedBaseUrl = resolveByokProviderBaseUrl(
+		const baseUrlValidation = validateByokProviderBaseUrl(
 			options.provider,
 			options.baseUrl
 		)
+		const resolvedBaseUrl = baseUrlValidation.ok
+			? baseUrlValidation.baseUrl
+			: baseUrlValidation.fallbackBaseUrl
 		super(
 			{
 				apiKey: rawKey,
@@ -1021,17 +1615,33 @@ export class AhademyByokTextAdapter<
 		this.provider = options.provider
 		this.apiKey = rawKey.trim()
 		this.baseUrl = resolvedBaseUrl
+		this.baseUrlValidation = baseUrlValidation
 		this.fetchFn = options.fetchFn ?? globalThis.fetch
 	}
 
 	private scrubErrorText(rawMessage: string): string {
-		if (this.apiKey.length === 0) {
-			return rawMessage
+		return redactByokFailureText(
+			rawMessage,
+			this.apiKey.length > 0 ? [this.apiKey] : []
+		)
+	}
+
+	private assertValidEndpointAndKey(): void {
+		if (!this.baseUrlValidation.ok) {
+			throw new InvalidByokEndpointError({
+				provider: this.provider,
+				reason: this.baseUrlValidation.reason,
+				message: `Custom endpoint rejected for ${this.provider} (${this.baseUrlValidation.reason}).`
+			})
 		}
-		return scrubSecrets(rawMessage, [
-			this.apiKey,
-			encodeURIComponent(this.apiKey)
-		])
+		if (
+			doesByokProviderRequireApiKey(this.provider) &&
+			this.apiKey.length === 0
+		) {
+			throw new MissingByokApiKeyError({
+				message: `Missing BYOK API key for ${this.provider}.`
+			})
+		}
 	}
 
 	private async postJsonWithSecretScrubbing<TPayload>(
@@ -1288,17 +1898,13 @@ export class AhademyByokTextAdapter<
 		options: TextOptions<Record<string, unknown>>,
 		expectJson: boolean
 	): Promise<string> {
-		if (
-			doesByokProviderRequireApiKey(this.provider) &&
-			this.apiKey.length === 0
-		) {
-			throw new Error(
-				"Vui lòng dán API Key BYOK của bạn trước khi giải bài."
-			)
-		}
+		this.assertValidEndpointAndKey()
 
 		const systemText = (options.systemPrompts ?? []).join("\n\n").trim()
-		const signal = options.request?.signal ?? options.abortController?.signal
+		const signal = combineAbortSignals(
+			options.request?.signal,
+			options.abortController?.signal
+		)
 		const lastMessageIdx = Math.max(0, options.messages.length - 1)
 
 		if (this.provider === "gemini") {
@@ -1328,6 +1934,298 @@ export class AhademyByokTextAdapter<
 		)
 	}
 
+	private extractSseDelta(rawData: string): string {
+		if (rawData === "[DONE]" || rawData.length === 0) {
+			return ""
+		}
+		try {
+			const parsed = JSON.parse(rawData) as Record<string, unknown>
+			if (this.provider === "gemini") {
+				const candidates = parsed.candidates as
+					| ReadonlyArray<{
+							readonly content?: {
+								readonly parts?: ReadonlyArray<{ readonly text?: string }>
+							}
+					  }>
+					| undefined
+				return candidates?.[0]?.content?.parts?.[0]?.text ?? ""
+			}
+			if (this.provider === "anthropic") {
+				const delta = parsed.delta as { readonly text?: string } | undefined
+				if (typeof delta?.text === "string") {
+					return delta.text
+				}
+				const content = parsed.content as
+					| ReadonlyArray<{ readonly text?: string }>
+					| undefined
+				return content?.find((b) => typeof b.text === "string")?.text ?? ""
+			}
+			const choices = parsed.choices as
+				| ReadonlyArray<{
+						readonly delta?: { readonly content?: string }
+						readonly message?: { readonly content?: string }
+				  }>
+				| undefined
+			return (
+				choices?.[0]?.delta?.content ??
+				choices?.[0]?.message?.content ??
+				""
+			)
+		} catch {
+			return ""
+		}
+	}
+
+	private async *streamSseOrJsonResponse(
+		providerLabel: string,
+		endpoint: string,
+		headers: Record<string, string>,
+		body: Record<string, unknown>,
+		signal: AbortSignal | undefined
+	): AsyncGenerator<string> {
+		let response: Response
+		try {
+			response = await this.fetchFn(endpoint, {
+				method: "POST",
+				headers,
+				...(signal !== undefined ? { signal } : {}),
+				body: JSON.stringify(body)
+			})
+		} catch (cause) {
+			const raw = cause instanceof Error ? cause.message : String(cause)
+			throw new Error(
+				this.scrubErrorText(`${providerLabel} network error: ${raw}`)
+			)
+		}
+
+		if (!response.ok) {
+			const errBody = await response.text()
+			throw new Error(
+				this.scrubErrorText(
+					`${providerLabel} API returned HTTP ${response.status}: ${errBody}`
+				)
+			)
+		}
+
+		const contentType = (response.headers.get("content-type") ?? "").toLowerCase()
+		if (contentType.includes("text/event-stream") && response.body !== null) {
+			const reader = response.body.getReader()
+			const decoder = new TextDecoder()
+			let buffer = ""
+			let emittedAny = false
+			const onAbort = () => {
+				void reader.cancel(signal?.reason).catch(() => {})
+			}
+			if (signal?.aborted === true) {
+				onAbort()
+			} else if (signal !== undefined) {
+				signal.addEventListener("abort", onAbort, { once: true })
+			}
+			try {
+				while (true) {
+					if (signal?.aborted === true) {
+						throw Object.assign(new Error("The operation was aborted."), {
+							name: "AbortError"
+						})
+					}
+					const { done, value } = await reader.read()
+					if (done) {
+						break
+					}
+					buffer += decoder.decode(value, { stream: true })
+					const lines = buffer.split(/\r?\n/)
+					buffer = lines.pop() ?? ""
+					for (const line of lines) {
+						const trimmed = line.trim()
+						if (!trimmed.startsWith("data:")) {
+							continue
+						}
+						const delta = this.extractSseDelta(trimmed.slice(5).trim())
+						if (delta.length > 0) {
+							emittedAny = true
+							yield delta
+						}
+					}
+				}
+				if (buffer.trim().startsWith("data:")) {
+					const tailDelta = this.extractSseDelta(buffer.trim().slice(5).trim())
+					if (tailDelta.length > 0) {
+						emittedAny = true
+						yield tailDelta
+					}
+				}
+			} finally {
+				signal?.removeEventListener("abort", onAbort)
+				reader.releaseLock()
+			}
+			if (!emittedAny) {
+				throw new Error(`${providerLabel} SSE stream completed without content.`)
+			}
+			return
+		}
+
+		const rawBody = await response.text()
+		const directDelta = this.extractSseDelta(rawBody.trim())
+		if (directDelta.trim().length > 0) {
+			yield directDelta
+			return
+		}
+		throw new Error(`${providerLabel} API returned an empty completion response.`)
+	}
+
+	private async *streamProviderDeltas(
+		options: TextOptions<Record<string, unknown>>
+	): AsyncGenerator<string> {
+		this.assertValidEndpointAndKey()
+
+		const systemText = (options.systemPrompts ?? []).join("\n\n").trim()
+		const signal = combineAbortSignals(
+			options.request?.signal,
+			options.abortController?.signal
+		)
+
+		if (this.provider === "gemini") {
+			const endpoint = `${this.baseUrl}/${encodeURIComponent(this.model)}:streamGenerateContent?alt=sse`
+			const geminiContents = options.messages.map((msg) => {
+				const parts: Array<Record<string, unknown>> = []
+				const text = extractTextFromModelMessage(msg)
+				if (text.length > 0) {
+					parts.push({ text })
+				}
+				for (const img of extractImagePartsFromModelMessage(msg)) {
+					parts.push({
+						inlineData: {
+							mimeType: img.mimeType,
+							data: img.base64Data
+						}
+					})
+				}
+				return {
+					role: msg.role === "assistant" ? "model" : "user",
+					parts: parts.length > 0 ? parts : [{ text: "" }]
+				}
+			})
+			yield* this.streamSseOrJsonResponse(
+				"Gemini",
+				endpoint,
+				{
+					"Content-Type": "application/json",
+					"x-goog-api-key": this.apiKey
+				},
+				{
+					...(systemText.length > 0
+						? {
+								systemInstruction: {
+									parts: [{ text: systemText }]
+								}
+							}
+						: {}),
+					contents: geminiContents
+				},
+				signal
+			)
+			return
+		}
+
+		if (this.provider === "anthropic") {
+			const endpoint = `${this.baseUrl}/messages`
+			const anthropicMessages = options.messages.map((msg) => {
+				const images = extractImagePartsFromModelMessage(msg)
+				const finalText = extractTextFromModelMessage(msg)
+				if (images.length === 0) {
+					return {
+						role: msg.role === "assistant" ? "assistant" : "user",
+						content: finalText
+					}
+				}
+				return {
+					role: msg.role === "assistant" ? "assistant" : "user",
+					content: [
+						...images.map((img) => ({
+							type: "image",
+							source: {
+								type: "base64",
+								media_type: img.mimeType,
+								data: img.base64Data
+							}
+						})),
+						{ type: "text", text: finalText }
+					]
+				}
+			})
+			yield* this.streamSseOrJsonResponse(
+				"Anthropic",
+				endpoint,
+				{
+					"Content-Type": "application/json",
+					"x-api-key": this.apiKey,
+					"anthropic-version": "2023-06-01",
+					"anthropic-dangerous-direct-browser-access": "true"
+				},
+				{
+					model: this.model,
+					max_tokens: 4096,
+					stream: true,
+					...(systemText.length > 0 ? { system: systemText } : {}),
+					messages: anthropicMessages
+				},
+				signal
+			)
+			return
+		}
+
+		const endpoint = `${this.baseUrl}/chat/completions`
+		const openAiMessages: Array<Record<string, unknown>> = []
+		if (systemText.length > 0) {
+			openAiMessages.push({
+				role: "system",
+				content: systemText
+			})
+		}
+		for (const msg of options.messages) {
+			const images = extractImagePartsFromModelMessage(msg)
+			const finalText = extractTextFromModelMessage(msg)
+			if (images.length === 0) {
+				openAiMessages.push({
+					role: msg.role,
+					content: finalText
+				})
+			} else {
+				openAiMessages.push({
+					role: msg.role,
+					content: [
+						{ type: "text", text: finalText },
+						...images.map((img) => ({
+							type: "image_url",
+							image_url: { url: img.dataUrl }
+						}))
+					]
+				})
+			}
+		}
+		const headers: Record<string, string> = {
+			"Content-Type": "application/json"
+		}
+		if (this.apiKey.length > 0) {
+			headers.Authorization = `Bearer ${this.apiKey}`
+		}
+		if (this.provider === "openrouter") {
+			headers["HTTP-Referer"] = "https://ahademy.edu.vn"
+			headers["X-Title"] = "Ahademy STEM Tutor"
+		}
+		yield* this.streamSseOrJsonResponse(
+			this.provider,
+			endpoint,
+			headers,
+			{
+				model: this.model,
+				stream: true,
+				messages: openAiMessages
+			},
+			signal
+		)
+	}
+
 	async *chatStream(
 		options: TextOptions<Record<string, unknown>>
 	): AsyncIterable<StreamChunk> {
@@ -1342,24 +2240,31 @@ export class AhademyByokTextAdapter<
 			timestamp: now
 		}
 
+		let startedMessage = false
 		try {
-			const text = await this.executeProviderRequest(options, false)
-			yield {
-				type: EventType.TEXT_MESSAGE_START,
-				messageId,
-				role: "assistant",
-				timestamp: Date.now()
+			for await (const delta of this.streamProviderDeltas(options)) {
+				if (!startedMessage) {
+					startedMessage = true
+					yield {
+						type: EventType.TEXT_MESSAGE_START,
+						messageId,
+						role: "assistant",
+						timestamp: Date.now()
+					}
+				}
+				yield {
+					type: EventType.TEXT_MESSAGE_CONTENT,
+					messageId,
+					delta,
+					timestamp: Date.now()
+				}
 			}
-			yield {
-				type: EventType.TEXT_MESSAGE_CONTENT,
-				messageId,
-				delta: text,
-				timestamp: Date.now()
-			}
-			yield {
-				type: EventType.TEXT_MESSAGE_END,
-				messageId,
-				timestamp: Date.now()
+			if (startedMessage) {
+				yield {
+					type: EventType.TEXT_MESSAGE_END,
+					messageId,
+					timestamp: Date.now()
+				}
 			}
 			yield {
 				type: EventType.RUN_FINISHED,
@@ -1369,13 +2274,15 @@ export class AhademyByokTextAdapter<
 				finishReason: "stop"
 			}
 		} catch (cause) {
-			const rawMessage = cause instanceof Error ? cause.message : String(cause)
-			const message = this.scrubErrorText(rawMessage)
+			const classified = classifyByokProviderError(cause, {
+				provider: this.provider,
+				explicitSecrets: this.apiKey.length > 0 ? [this.apiKey] : []
+			})
 			yield {
 				type: EventType.RUN_ERROR,
 				timestamp: Date.now(),
-				message,
-				error: { message }
+				message: classified.message,
+				error: { message: classified.message }
 			}
 		}
 	}
@@ -1395,6 +2302,402 @@ export class AhademyByokTextAdapter<
 		}
 	}
 }
+
+export const DEFAULT_BYOK_PROBE_TIMEOUT_MS = 8_000
+
+export type ByokProviderProbeStatus =
+	| "ready"
+	| "unauthenticated"
+	| "rate_limited"
+	| "model_missing"
+	| "unreachable"
+	| "invalid_endpoint"
+	| "error"
+
+export type ByokProviderAuthStatus =
+	| "authenticated"
+	| "unauthenticated"
+	| "unknown"
+
+export interface ByokProviderProbeRequest {
+	readonly provider: ByokProviderKind
+	readonly apiKey?: string | undefined
+	readonly model?: string | undefined
+	readonly baseUrl?: string | undefined
+	readonly timeoutMs?: number | undefined
+	readonly signal?: AbortSignal | undefined
+	readonly fetchFn?: typeof globalThis.fetch | undefined
+}
+
+export interface ByokProviderProbeResult {
+	readonly provider: ByokProviderKind
+	readonly status: ByokProviderProbeStatus
+	readonly authStatus: ByokProviderAuthStatus
+	readonly endpoint: string
+	readonly discoveredModels: ReadonlyArray<string>
+	readonly selectedModelAvailable: boolean | null
+	readonly latencyMs: number
+	readonly failure: ByokProviderFailure | null
+}
+
+const extractDiscoveredModelSlugs = (
+	provider: ByokProviderKind,
+	payload: unknown
+): ReadonlyArray<string> => {
+	if (payload === null || typeof payload !== "object") {
+		return []
+	}
+	const record = payload as Record<string, unknown>
+	const slugs: Array<string> = []
+	const seen = new Set<string>()
+	const pushSlug = (raw: unknown) => {
+		if (typeof raw !== "string") {
+			return
+		}
+		const cleaned =
+			provider === "gemini"
+				? raw.trim().replace(/^models\//i, "")
+				: raw.trim()
+		if (cleaned.length === 0) {
+			return
+		}
+		const lower = cleaned.toLowerCase()
+		if (!seen.has(lower)) {
+			seen.add(lower)
+			slugs.push(cleaned)
+		}
+	}
+
+	if (Array.isArray(record.models)) {
+		for (const entry of record.models) {
+			if (entry !== null && typeof entry === "object") {
+				const item = entry as Record<string, unknown>
+				pushSlug(item.name ?? item.model ?? item.id)
+			}
+		}
+	}
+	if (Array.isArray(record.data)) {
+		for (const entry of record.data) {
+			if (entry !== null && typeof entry === "object") {
+				const item = entry as Record<string, unknown>
+				pushSlug(item.id ?? item.name)
+			}
+		}
+	}
+	return slugs
+}
+
+const matchesDiscoveredModel = (
+	provider: ByokProviderKind,
+	selectedModel: string,
+	discoveredModels: ReadonlyArray<string>
+): boolean => {
+	const target = selectedModel.trim().toLowerCase()
+	if (target.length === 0) {
+		return false
+	}
+	for (const candidate of discoveredModels) {
+		const lower = candidate.toLowerCase()
+		if (lower === target) {
+			return true
+		}
+		if (
+			provider === "ollama" &&
+			!target.includes(":") &&
+			lower === `${target}:latest`
+		) {
+			return true
+		}
+	}
+	return false
+}
+
+export const probeByokProviderConnection = Effect.fn(
+	"ByokTutor.probeByokProviderConnection"
+)(function*(
+	request: ByokProviderProbeRequest
+): Effect.fn.Return<ByokProviderProbeResult> {
+	const startedAt = Date.now()
+	const apiKey = (request.apiKey ?? "").trim()
+	const explicitSecrets = apiKey.length > 0 ? [apiKey] : []
+	const urlValidation = validateByokProviderBaseUrl(
+		request.provider,
+		request.baseUrl
+	)
+	if (!urlValidation.ok) {
+		const failure = classifyByokProviderError(
+			new InvalidByokEndpointError({
+				provider: request.provider,
+				reason: urlValidation.reason,
+				message: `Custom endpoint rejected for ${request.provider} (${urlValidation.reason}).`
+			}),
+			{ provider: request.provider, explicitSecrets }
+		)
+		return {
+			provider: request.provider,
+			status: "invalid_endpoint",
+			authStatus: "unknown",
+			endpoint: urlValidation.fallbackBaseUrl,
+			discoveredModels: [],
+			selectedModelAvailable: null,
+			latencyMs: Math.max(0, Date.now() - startedAt),
+			failure
+		}
+	}
+
+	const baseUrl = urlValidation.baseUrl
+	if (doesByokProviderRequireApiKey(request.provider) && apiKey.length === 0) {
+		const failure = classifyByokProviderError(
+			new MissingByokApiKeyError({
+				message: `Missing BYOK API key for ${request.provider}.`
+			}),
+			{ provider: request.provider, explicitSecrets }
+		)
+		return {
+			provider: request.provider,
+			status: "unauthenticated",
+			authStatus: "unauthenticated",
+			endpoint: baseUrl,
+			discoveredModels: [],
+			selectedModelAvailable: null,
+			latencyMs: Math.max(0, Date.now() - startedAt),
+			failure
+		}
+	}
+
+	const endpoint =
+		request.provider === "gemini"
+			? `${baseUrl}?pageSize=50`
+			: `${baseUrl}/models`
+
+	const headers: Record<string, string> = {
+		Accept: "application/json"
+	}
+	if (request.provider === "gemini") {
+		headers["x-goog-api-key"] = apiKey
+	} else if (request.provider === "anthropic") {
+		headers["x-api-key"] = apiKey
+		headers["anthropic-version"] = "2023-06-01"
+		headers["anthropic-dangerous-direct-browser-access"] = "true"
+	} else if (apiKey.length > 0) {
+		headers.Authorization = `Bearer ${apiKey}`
+	}
+	if (request.provider === "openrouter") {
+		headers["HTTP-Referer"] = "https://ahademy.edu.vn"
+		headers["X-Title"] = "Ahademy STEM Tutor"
+	}
+
+	const fetchImpl = request.fetchFn ?? globalThis.fetch
+	const timeoutMs = Math.max(250, request.timeoutMs ?? DEFAULT_BYOK_PROBE_TIMEOUT_MS)
+
+	return yield* Effect.tryPromise({
+		try: async () => {
+			const timeoutController = new AbortController()
+			const timer = setTimeout(() => {
+				timeoutController.abort(
+					new Error(`Connection probe timed out after ${timeoutMs}ms.`)
+				)
+			}, timeoutMs)
+			const combinedSignal = combineAbortSignals(
+				request.signal,
+				timeoutController.signal
+			)
+			try {
+				let response = await fetchImpl(endpoint, {
+					method: "GET",
+					headers,
+					...(combinedSignal !== undefined ? { signal: combinedSignal } : {})
+				})
+
+				if (
+					request.provider === "ollama" &&
+					response.status === 404 &&
+					baseUrl.endsWith("/v1")
+				) {
+					const tagsEndpoint = `${baseUrl.slice(0, -3)}/api/tags`
+					response = await fetchImpl(tagsEndpoint, {
+						method: "GET",
+						headers,
+						...(combinedSignal !== undefined ? { signal: combinedSignal } : {})
+					})
+				}
+
+				const latencyMs = Math.max(0, Date.now() - startedAt)
+				if (!response.ok) {
+					const errBody = await response.text()
+					const failure = classifyByokProviderError(
+						`${request.provider} API returned HTTP ${response.status}: ${errBody}`,
+						{ provider: request.provider, explicitSecrets }
+					)
+					const status: ByokProviderProbeStatus =
+						failure.class === "invalid_api_key"
+							? "unauthenticated"
+							: failure.class === "rate_limited"
+								? "rate_limited"
+								: "error"
+					const authStatus: ByokProviderAuthStatus =
+						failure.class === "invalid_api_key"
+							? "unauthenticated"
+							: "unknown"
+					return {
+						provider: request.provider,
+						status,
+						authStatus,
+						endpoint,
+						discoveredModels: [],
+						selectedModelAvailable: null,
+						latencyMs,
+						failure
+					} satisfies ByokProviderProbeResult
+				}
+
+				const rawText = await response.text()
+				let parsedPayload: unknown = null
+				if (rawText.trim().length > 0) {
+					try {
+						parsedPayload = JSON.parse(rawText)
+					} catch {
+						parsedPayload = null
+					}
+				}
+				const discoveredModels = extractDiscoveredModelSlugs(
+					request.provider,
+					parsedPayload
+				)
+				const selectedModel =
+					request.model !== undefined && request.model.trim().length > 0
+						? normalizeByokModelSlug(request.model, request.provider)
+						: BYOK_PROVIDER_CATALOG[request.provider].defaultModel
+
+				let authStatus: ByokProviderAuthStatus = isByokLocalProvider(
+					request.provider
+				)
+					? "unknown"
+					: request.provider === "openrouter"
+						? "unknown"
+						: "authenticated"
+
+				if (request.provider === "openrouter") {
+					const authResponse = await fetchImpl(`${baseUrl}/auth/key`, {
+						method: "GET",
+						headers,
+						...(combinedSignal !== undefined ? { signal: combinedSignal } : {})
+					})
+					if (!authResponse.ok) {
+						const authErrBody = await authResponse.text()
+						if (authResponse.status === 401 || authResponse.status === 403) {
+							const authFailure = classifyByokProviderError(
+								`${request.provider} API returned HTTP ${authResponse.status}: ${authErrBody}`,
+								{ provider: request.provider, explicitSecrets }
+							)
+							return {
+								provider: request.provider,
+								status: "unauthenticated",
+								authStatus: "unauthenticated",
+								endpoint,
+								discoveredModels,
+								selectedModelAvailable: null,
+								latencyMs: Math.max(0, Date.now() - startedAt),
+								failure: authFailure
+							} satisfies ByokProviderProbeResult
+						}
+					} else {
+						const authText = await authResponse.text()
+						if (authText.trim().length > 0) {
+							try {
+								const authJson = JSON.parse(authText) as Record<string, unknown>
+								if (
+									typeof authJson === "object" &&
+									authJson !== null &&
+									typeof authJson.data === "object" &&
+									authJson.data !== null &&
+									!Array.isArray(authJson.data)
+								) {
+									authStatus = "authenticated"
+								}
+							} catch {
+								// Leave authStatus as unknown when payload is unverified
+							}
+						}
+					}
+				}
+
+				if (isByokLocalProvider(request.provider)) {
+					if (discoveredModels.length === 0) {
+						return {
+							provider: request.provider,
+							status: "model_missing",
+							authStatus,
+							endpoint,
+							discoveredModels,
+							selectedModelAvailable: false,
+							latencyMs,
+							failure: null
+						} satisfies ByokProviderProbeResult
+					}
+					const available = matchesDiscoveredModel(
+						request.provider,
+						selectedModel,
+						discoveredModels
+					)
+					return {
+						provider: request.provider,
+						status: available ? "ready" : "model_missing",
+						authStatus,
+						endpoint,
+						discoveredModels,
+						selectedModelAvailable: available,
+						latencyMs,
+						failure: null
+					} satisfies ByokProviderProbeResult
+				}
+
+				const selectedModelAvailable =
+					discoveredModels.length > 0
+						? matchesDiscoveredModel(
+								request.provider,
+								selectedModel,
+								discoveredModels
+							)
+						: null
+
+				return {
+					provider: request.provider,
+					status: "ready",
+					authStatus,
+					endpoint,
+					discoveredModels,
+					selectedModelAvailable,
+					latencyMs,
+					failure: null
+				} satisfies ByokProviderProbeResult
+			} finally {
+				clearTimeout(timer)
+			}
+		},
+		catch: (cause) =>
+			classifyByokProviderError(
+				`${request.provider} network error: ${cause instanceof Error ? cause.message : String(cause)}`,
+				{ provider: request.provider, explicitSecrets }
+			)
+	}).pipe(
+		Effect.catch((failure) =>
+			Effect.succeed({
+				provider: request.provider,
+				status:
+					failure.class === "local_unreachable_or_cors"
+						? "unreachable"
+						: "error",
+				authStatus: "unknown",
+				endpoint,
+				discoveredModels: [],
+				selectedModelAvailable: null,
+				latencyMs: Math.max(0, Date.now() - startedAt),
+				failure
+			} satisfies ByokProviderProbeResult)
+		)
+	)
+})
 
 export const ahademyKeyedByokAdapters = keyedAdapters({
 	gemini: keyedAdapter(
@@ -1475,6 +2778,7 @@ export const makeByokTanStackAdapter = <
 export interface TanStackTutorBreakdownRequest extends StudentTutorContext {
 	readonly adapter: AnyTextAdapter
 	readonly threadId?: string | undefined
+	readonly signal?: AbortSignal | undefined
 }
 
 export const resolveTutorThreadId = (
@@ -1496,10 +2800,34 @@ export const resolveTutorThreadId = (
 	return TutorThreadId.makeUnsafe("ahademy-byok-tutor-session")
 }
 
+const failOnAbortSignal = (
+	signal: AbortSignal
+): Effect.Effect<never, AIError> =>
+	Effect.callback<never, AIError>((resume) => {
+		const onAbort = () => {
+			resume(
+				Effect.fail(
+					new AIError({
+						message: "AbortError: The operation was aborted.",
+						cause: signal.reason ?? new Error("The operation was aborted.")
+					})
+				)
+			)
+		}
+		if (signal.aborted) {
+			onAbort()
+			return
+		}
+		signal.addEventListener("abort", onAbort, { once: true })
+		return Effect.sync(() => {
+			signal.removeEventListener("abort", onAbort)
+		})
+	})
+
 export const generateByokHomeworkBreakdownWithTanStackAi = Effect.fn(
 	"ByokTutor.generateByokHomeworkBreakdownWithTanStackAi"
 )(function*(request: TanStackTutorBreakdownRequest) {
-	const rawResult = yield* chat({
+	const chatCall = chat({
 		adapter: request.adapter,
 		threadId: resolveTutorThreadId(request),
 		systemPrompts: [STUDENT_TUTOR_BASE_SYSTEM_PROMPT],
@@ -1507,10 +2835,14 @@ export const generateByokHomeworkBreakdownWithTanStackAi = Effect.fn(
 		outputSchema: ByokHomeworkBreakdownToolSchema,
 		stream: false
 	})
+	const rawResult =
+		request.signal !== undefined
+			? yield* Effect.raceFirst(chatCall, failOnAbortSignal(request.signal))
+			: yield* chatCall
 
 	const breakdown = yield* Schema.decodeUnknownEffect(
 		ByokHomeworkBreakdownSchema
-	)(rawResult).pipe(
+	)(normalizeRawBreakdownPayload(rawResult)).pipe(
 		Effect.mapError(
 			(schemaError) =>
 				new AIError({
@@ -1598,10 +2930,13 @@ export const formatBreakdownForFollowUpHistory = (
 	return parts.join("\n\n")
 }
 
+export const MAX_TUTOR_FOLLOW_UP_HISTORY_CHARS = 32_000
+
 export const buildTutorFollowUpHistoryMessages = (
 	input: StudentTutorContext & {
 		readonly breakdown: ByokHomeworkBreakdown | null
 		readonly followUpMessages: ReadonlyArray<TutorFollowUpTurn>
+		readonly maxChars?: number | undefined
 	}
 ): ReadonlyArray<{
 	readonly role: "user" | "assistant"
@@ -1610,7 +2945,7 @@ export const buildTutorFollowUpHistoryMessages = (
 	if (input.breakdown === null && input.followUpMessages.length === 0) {
 		return []
 	}
-	const history: Array<{
+	const anchoredHead: Array<{
 		readonly role: "user" | "assistant"
 		readonly content: string
 	}> = [
@@ -1620,23 +2955,116 @@ export const buildTutorFollowUpHistoryMessages = (
 		}
 	]
 	if (input.breakdown !== null) {
-		history.push({
+		anchoredHead.push({
 			role: "assistant",
 			content: formatBreakdownForFollowUpHistory(input.breakdown)
 		})
 	}
-	for (const turn of input.followUpMessages) {
-		history.push({
+	if (input.followUpMessages.length === 0) {
+		return anchoredHead
+	}
+	const budgetChars = Math.max(
+		512,
+		input.maxChars ?? MAX_TUTOR_FOLLOW_UP_HISTORY_CHARS
+	)
+	const headChars = anchoredHead.reduce(
+		(acc, msg) => acc + msg.content.length,
+		0
+	)
+	const remainingBudget = Math.max(0, budgetChars - headChars)
+
+	let suffixStartIdx = input.followUpMessages.length
+	let usedChars = 0
+	for (let idx = input.followUpMessages.length - 1; idx >= 0; idx -= 1) {
+		const turn = input.followUpMessages[idx]
+		if (turn === undefined) {
+			continue
+		}
+		if (usedChars + turn.content.length > remainingBudget) {
+			break
+		}
+		usedChars += turn.content.length
+		suffixStartIdx = idx
+	}
+
+	while (
+		suffixStartIdx < input.followUpMessages.length &&
+		input.followUpMessages[suffixStartIdx]?.role === "assistant"
+	) {
+		suffixStartIdx += 1
+	}
+
+	if (
+		suffixStartIdx >= input.followUpMessages.length &&
+		remainingBudget > 0
+	) {
+		for (let idx = input.followUpMessages.length - 1; idx >= 0; idx -= 1) {
+			const candidate = input.followUpMessages[idx]
+			if (candidate?.role === "user") {
+				return [
+					...anchoredHead,
+					{
+						role: "user",
+						content: candidate.content.slice(0, remainingBudget)
+					}
+				]
+			}
+		}
+	}
+
+	const tail = input.followUpMessages
+		.slice(suffixStartIdx)
+		.map((turn) => ({
 			role: turn.role,
 			content: turn.content
-		})
+		}))
+
+	return [...anchoredHead, ...tail]
+}
+
+export interface StreamingStemMarkdownSplit {
+	readonly committedMarkdown: string
+	readonly pendingFenceLanguage: string | null
+	readonly pendingFenceRaw: string | null
+}
+
+export const splitStreamingStemMarkdown = (
+	markdown: string
+): StreamingStemMarkdownSplit => {
+	const lines = markdown.split("\n")
+	let openFenceIdx: number | null = null
+	let openFenceLang = ""
+	for (let idx = 0; idx < lines.length; idx += 1) {
+		const trimmed = (lines[idx] ?? "").trim()
+		if (!trimmed.startsWith("```")) {
+			continue
+		}
+		if (openFenceIdx === null) {
+			openFenceIdx = idx
+			openFenceLang = trimmed.slice(3).trim()
+		} else if (trimmed === "```") {
+			openFenceIdx = null
+			openFenceLang = ""
+		}
 	}
-	return history
+	if (openFenceIdx === null) {
+		return {
+			committedMarkdown: markdown,
+			pendingFenceLanguage: null,
+			pendingFenceRaw: null
+		}
+	}
+	return {
+		committedMarkdown: lines.slice(0, openFenceIdx).join("\n"),
+		pendingFenceLanguage: openFenceLang.length > 0 ? openFenceLang : "text",
+		pendingFenceRaw: lines.slice(openFenceIdx + 1).join("\n")
+	}
 }
 
 export interface TanStackTutorFollowUpRequest extends StudentTutorContext {
 	readonly adapter: AnyTextAdapter
 	readonly threadId?: string | undefined
+	readonly signal?: AbortSignal | undefined
 	readonly priorMessages?:
 		| ReadonlyArray<{
 				readonly role: "user" | "assistant"
@@ -1663,12 +3091,32 @@ export const streamByokFollowUpWithTanStackAi = (
 				}
 			: buildTanStackTutorUserMessage(request)
 
-	return chat({
+	const baseStream = chat({
 		adapter: request.adapter,
 		threadId: resolveTutorThreadId(request),
 		systemPrompts: [STUDENT_TUTOR_BASE_SYSTEM_PROMPT],
 		messages: [...historyMessages, latestUserMessage]
-	})
+	}).pipe(
+		Stream.mapEffect((chunk) => {
+			if (chunk.type === EventType.RUN_ERROR) {
+				const rawErrorMessage =
+					typeof chunk.message === "string" && chunk.message.trim().length > 0
+						? chunk.message
+						: typeof chunk.error?.message === "string" &&
+								chunk.error.message.trim().length > 0
+							? chunk.error.message
+							: "BYOK follow-up stream failed."
+				return Effect.fail(
+					new AIError({ message: rawErrorMessage, cause: chunk })
+				)
+			}
+			return Effect.succeed(chunk)
+		})
+	)
+
+	return request.signal !== undefined
+		? Stream.interruptWhen(baseStream, failOnAbortSignal(request.signal))
+		: baseStream
 }
 
 export const askByokFollowUpWithTanStackAi = Effect.fn(

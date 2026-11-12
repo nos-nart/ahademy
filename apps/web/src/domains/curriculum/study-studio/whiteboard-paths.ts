@@ -61,6 +61,8 @@ export const WHITEBOARD_COPY = {
 		undo: "Hoàn tác",
 		redo: "Làm lại",
 		clear: "Xóa bảng nháp",
+		textPlaceholder: "Nhập công thức / ghi chú nháp (VD: n = m / M)...",
+		textCommit: "Chèn chữ",
 		background: "Nền:",
 		backgrounds: {
 			dots: "Chấm",
@@ -84,6 +86,8 @@ export const WHITEBOARD_COPY = {
 		undo: "Undo",
 		redo: "Redo",
 		clear: "Clear board",
+		textPlaceholder: "Type formula or note (e.g. n = m / M)...",
+		textCommit: "Place text",
 		background: "Grid:",
 		backgrounds: {
 			dots: "Dots",

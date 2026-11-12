@@ -120,6 +120,17 @@ export interface I18nMessages {
 		readonly step1Title: string
 		readonly analogyAria: string
 		readonly step2Title: string
+		readonly practiceAskAiButton: string
+		readonly practiceCorrectFeedback: string
+		readonly practiceIncorrectFeedbackFormat: (
+			earned: number | string,
+			max: number | string
+		) => string
+		readonly markRepairedButton: string
+		readonly transferRetryHint: string
+		readonly flowAllSteps: string
+		readonly flowStep4Studio: string
+		readonly methodSignalLockedCue: string
 	}
 	readonly stepper: {
 		readonly sectionAria: string
@@ -162,6 +173,12 @@ export interface I18nMessages {
 		readonly reviewDetailPrefix: string
 		readonly backToSummaryButton: string
 		readonly reviewBackwardTitle: string
+		readonly starterHeading: string
+		readonly starterSubheading: string
+		readonly switcherLabel: string
+		readonly studentAnswerLabel: string
+		readonly officialAnswerLabel: string
+		readonly unansweredLabel: string
 	}
 	readonly progress: {
 		readonly sectionAria: string
@@ -206,6 +223,9 @@ export interface I18nMessages {
 		readonly colHelpfulVotes: string
 		readonly colApprovedAnalogies: string
 		readonly colReplies: string
+		readonly pendingReviewBannerFormat: (title: string) => string
+		readonly analogiesEmptyTitle: string
+		readonly analogiesEmptyDescription: string
 	}
 	readonly byok: {
 		readonly asideAria: string
@@ -331,6 +351,37 @@ export interface I18nMessages {
 		readonly followupMinimapAwaitingReply: string
 		readonly followupRewindButton: string
 		readonly followupHistoryHint: string
+		readonly freeKeyGuideToggle: string
+		readonly freeKeyGuideHide: string
+		readonly freeKeyGuideStep1: string
+		readonly freeKeyGuideStep2: string
+		readonly freeKeyGuideStep3: string
+		readonly freeKeyGuideLinkLabel: string
+		readonly ollamaCorsCommandHint: string
+		readonly testConnectionButton: string
+		readonly testingConnectionButton: string
+		readonly connectionReadyBadgeFormat: (latencyMs: number) => string
+		readonly connectionUnauthenticatedBadge: string
+		readonly connectionRateLimitedBadge: string
+		readonly connectionModelMissingBadgeFormat: (model: string) => string
+		readonly connectionUnreachableBadge: string
+		readonly connectionInvalidEndpointBadge: string
+		readonly connectionErrorBadge: string
+		readonly discoveredModelsLabel: string
+		readonly rememberKeyLabel: string
+		readonly sessionOnlyBadge: string
+		readonly clearKeyButton: string
+		readonly stopTurnButton: string
+		readonly streamingIndicator: string
+		readonly errorInvalidApiKey: string
+		readonly errorRateLimited: string
+		readonly errorModelNotFoundFormat: (model: string) => string
+		readonly errorEndpointBlocked: string
+		readonly errorLocalUnreachable: string
+		readonly errorContextOverflow: string
+		readonly attachmentTooManyErrorFormat: (max: number) => string
+		readonly attachmentUnsupportedMimeError: string
+		readonly attachmentTooLargeError: string
 	}
 	readonly admin: {
 		readonly sectionAria: string
@@ -518,7 +569,19 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			realWorldAria: m.concept_reader_real_world_aria({}, opt),
 			step1Title: m.concept_reader_step1_title({}, opt),
 			analogyAria: m.concept_reader_analogy_aria({}, opt),
-			step2Title: m.concept_reader_step2_title({}, opt)
+			step2Title: m.concept_reader_step2_title({}, opt),
+			practiceAskAiButton: m.concept_reader_practice_ask_ai_button({}, opt),
+			practiceCorrectFeedback: m.concept_reader_practice_correct_feedback(
+				{},
+				opt
+			),
+			practiceIncorrectFeedbackFormat: (earned, max) =>
+				m.concept_reader_practice_incorrect_feedback({ earned, max }, opt),
+			markRepairedButton: m.concept_reader_mark_repaired_button({}, opt),
+			transferRetryHint: m.concept_reader_transfer_retry_hint({}, opt),
+			flowAllSteps: m.concept_reader_flow_all_steps({}, opt),
+			flowStep4Studio: m.concept_reader_flow_step4_studio({}, opt),
+			methodSignalLockedCue: m.concept_reader_method_signal_locked_cue({}, opt)
 		},
 		stepper: {
 			sectionAria: m.stepper_section_aria({}, opt),
@@ -560,7 +623,13 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			inspectQuestionPrefix: m.exam_inspect_question_prefix({}, opt),
 			reviewDetailPrefix: m.exam_review_detail_prefix({}, opt),
 			backToSummaryButton: m.exam_back_to_summary_button({}, opt),
-			reviewBackwardTitle: m.exam_review_backward_title({}, opt)
+			reviewBackwardTitle: m.exam_review_backward_title({}, opt),
+			starterHeading: m.exam_starter_heading({}, opt),
+			starterSubheading: m.exam_starter_subheading({}, opt),
+			switcherLabel: m.exam_switcher_label({}, opt),
+			studentAnswerLabel: m.exam_student_answer_label({}, opt),
+			officialAnswerLabel: m.exam_official_answer_label({}, opt),
+			unansweredLabel: m.exam_unanswered_label({}, opt)
 		},
 		progress: {
 			sectionAria: m.progress_section_aria({}, opt),
@@ -605,7 +674,14 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			colMember: m.community_col_member({}, opt),
 			colHelpfulVotes: m.community_col_helpful_votes({}, opt),
 			colApprovedAnalogies: m.community_col_approved_analogies({}, opt),
-			colReplies: m.community_col_replies({}, opt)
+			colReplies: m.community_col_replies({}, opt),
+			pendingReviewBannerFormat: (title) =>
+				m.community_pending_review_banner({ title }, opt),
+			analogiesEmptyTitle: m.community_analogies_empty_title({}, opt),
+			analogiesEmptyDescription: m.community_analogies_empty_description(
+				{},
+				opt
+			)
 		},
 		byok: {
 			asideAria: m.byok_aside_aria({}, opt),
@@ -746,7 +822,51 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 				opt
 			),
 			followupRewindButton: m.byok_followup_rewind_button({}, opt),
-			followupHistoryHint: m.byok_followup_history_hint({}, opt)
+			followupHistoryHint: m.byok_followup_history_hint({}, opt),
+			freeKeyGuideToggle: m.byok_free_key_guide_toggle({}, opt),
+			freeKeyGuideHide: m.byok_free_key_guide_hide({}, opt),
+			freeKeyGuideStep1: m.byok_free_key_guide_step1({}, opt),
+			freeKeyGuideStep2: m.byok_free_key_guide_step2({}, opt),
+			freeKeyGuideStep3: m.byok_free_key_guide_step3({}, opt),
+			freeKeyGuideLinkLabel: m.byok_free_key_guide_link_label({}, opt),
+			ollamaCorsCommandHint: m.byok_ollama_cors_command_hint({}, opt),
+			testConnectionButton: m.byok_test_connection_button({}, opt),
+			testingConnectionButton: m.byok_testing_connection_button({}, opt),
+			connectionReadyBadgeFormat: (latencyMs) =>
+				m.byok_connection_ready_badge({ latencyMs }, opt),
+			connectionUnauthenticatedBadge: m.byok_connection_unauthenticated_badge(
+				{},
+				opt
+			),
+			connectionRateLimitedBadge: m.byok_connection_rate_limited_badge({}, opt),
+			connectionModelMissingBadgeFormat: (model) =>
+				m.byok_connection_model_missing_badge({ model }, opt),
+			connectionUnreachableBadge: m.byok_connection_unreachable_badge({}, opt),
+			connectionInvalidEndpointBadge: m.byok_connection_invalid_endpoint_badge(
+				{},
+				opt
+			),
+			connectionErrorBadge: m.byok_connection_error_badge({}, opt),
+			discoveredModelsLabel: m.byok_discovered_models_label({}, opt),
+			rememberKeyLabel: m.byok_remember_key_label({}, opt),
+			sessionOnlyBadge: m.byok_session_only_badge({}, opt),
+			clearKeyButton: m.byok_clear_key_button({}, opt),
+			stopTurnButton: m.byok_stop_turn_button({}, opt),
+			streamingIndicator: m.byok_streaming_indicator({}, opt),
+			errorInvalidApiKey: m.byok_error_invalid_api_key({}, opt),
+			errorRateLimited: m.byok_error_rate_limited({}, opt),
+			errorModelNotFoundFormat: (model) =>
+				m.byok_error_model_not_found({ model }, opt),
+			errorEndpointBlocked: m.byok_error_endpoint_blocked({}, opt),
+			errorLocalUnreachable: m.byok_error_local_unreachable({}, opt),
+			errorContextOverflow: m.byok_error_context_overflow({}, opt),
+			attachmentTooManyErrorFormat: (max) =>
+				m.byok_attachment_too_many_error({ max }, opt),
+			attachmentUnsupportedMimeError: m.byok_attachment_unsupported_mime_error(
+				{},
+				opt
+			),
+			attachmentTooLargeError: m.byok_attachment_too_large_error({}, opt)
 		},
 		admin: {
 			sectionAria: m.admin_section_aria({}, opt),

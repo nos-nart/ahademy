@@ -3,7 +3,8 @@ import { isOxlintNode as isNode, type OxlintRule as Rule } from "#oxlint-types";
 interface Options {
   readonly allowedJsxAttributes?: ReadonlyArray<string>;
   readonly applicationPathMarkers?: ReadonlyArray<string>;
-  readonly legacyAllowedFiles?: ReadonlyArray<string>;
+  readonly legacyMaxViolations?: Readonly<Record<string, number>>;
+  readonly forbidVietnameseLiteralsInFiles?: ReadonlyArray<string>;
 }
 
 const LOCALE_LITERALS = new Set(["en", "vi"]);
@@ -16,6 +17,14 @@ const DOMAIN_LABEL_MAP_NAMES = new Set([
   "GRADE_TRACK_VI_LABELS",
   "GRADE_TRACK_EN_LABELS",
 ]);
+const VIETNAMESE_DIACRITIC_REGEX =
+  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/iu;
+
+const TERNARY_MESSAGE =
+  "Move localized UI copy to messages/vi.json and messages/en.json via useI18n() or use @ahademy/domain formatSubjectLabel, formatStageLabel, or formatGradeOrTrackLabel instead of inline locale ternaries.";
+
+const VIETNAMESE_LITERAL_MESSAGE =
+  "Route all Vietnamese copy through messages/vi.json and messages/en.json via useI18n() instead of hardcoded Vietnamese literals in migrated modules.";
 
 const isLocaleIdentifier = (node: unknown): boolean =>
   isNode(node) && node.type === "Identifier" && node.name === "locale";
@@ -83,7 +92,11 @@ const rule: Rule = {
             type: "array",
             items: { type: "string" },
           },
-          legacyAllowedFiles: {
+          legacyMaxViolations: {
+            type: "object",
+            additionalProperties: { type: "number" },
+          },
+          forbidVietnameseLiteralsInFiles: {
             type: "array",
             items: { type: "string" },
           },
@@ -102,12 +115,9 @@ const rule: Rule = {
     const options: Options =
       typeof rawOptions === "object" && rawOptions !== null ? (rawOptions as Options) : {};
     const applicationPathMarkers = options.applicationPathMarkers ?? ["/apps/web/src/"];
-    const legacyAllowedFiles = options.legacyAllowedFiles ?? [];
+    const legacyMaxViolations = options.legacyMaxViolations ?? {};
+    const forbidVietnameseLiteralsInFiles = options.forbidVietnameseLiteralsInFiles ?? [];
     const allowedAttributes = new Set(options.allowedJsxAttributes ?? ["variant"]);
-
-    const isLegacyAllowedFile = legacyAllowedFiles.some((legacySuffix) =>
-      filename.endsWith(legacySuffix),
-    );
 
     if (
       filename.includes("/paraglide/") ||
@@ -116,6 +126,16 @@ const rule: Rule = {
     ) {
       return {};
     }
+
+    const matchedCeilingEntry = Object.entries(legacyMaxViolations).find(([suffix]) =>
+      filename.endsWith(suffix),
+    );
+    const legacyCeiling = matchedCeilingEntry?.[1];
+    const forbidsVietnameseLiterals = forbidVietnameseLiteralsInFiles.some((suffix) =>
+      filename.endsWith(suffix),
+    );
+
+    let ternaryViolationCount = 0;
 
     return {
       ConditionalExpression(node) {
@@ -127,15 +147,54 @@ const rule: Rule = {
         }
         const usesDomainLabelMap =
           isDomainLabelMapLookup(node.consequent) || isDomainLabelMapLookup(node.alternate);
-        if (isLegacyAllowedFile && !usesDomainLabelMap) {
+        if (usesDomainLabelMap) {
+          context.report({
+            node,
+            message: TERNARY_MESSAGE,
+          });
+          return;
+        }
+        ternaryViolationCount += 1;
+        if (legacyCeiling !== undefined && ternaryViolationCount <= legacyCeiling) {
           return;
         }
         context.report({
           node,
           message:
-            "Move localized UI copy to messages/vi.json and messages/en.json via useI18n() or use @ahademy/domain formatSubjectLabel, formatStageLabel, or formatGradeOrTrackLabel instead of inline locale ternaries.",
+            legacyCeiling !== undefined
+              ? `${TERNARY_MESSAGE} (Exceeded legacy ceiling of ${legacyCeiling}.)`
+              : TERNARY_MESSAGE,
         });
       },
+      ...(forbidsVietnameseLiterals
+        ? {
+            Literal(node) {
+              if (typeof node.value === "string" && VIETNAMESE_DIACRITIC_REGEX.test(node.value)) {
+                context.report({
+                  node,
+                  message: VIETNAMESE_LITERAL_MESSAGE,
+                });
+              }
+            },
+            TemplateElement(node) {
+              const text = node.value.cooked ?? node.value.raw;
+              if (VIETNAMESE_DIACRITIC_REGEX.test(text)) {
+                context.report({
+                  node,
+                  message: VIETNAMESE_LITERAL_MESSAGE,
+                });
+              }
+            },
+            JSXText(node) {
+              if (VIETNAMESE_DIACRITIC_REGEX.test(node.value)) {
+                context.report({
+                  node,
+                  message: VIETNAMESE_LITERAL_MESSAGE,
+                });
+              }
+            },
+          }
+        : {}),
     };
   },
 };

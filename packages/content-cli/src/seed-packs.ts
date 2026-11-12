@@ -2,6 +2,7 @@ import {
 	BackwardNodeId,
 	ConceptId,
 	ConceptPack,
+	diversifyConceptPackOptions,
 	QuestionId
 } from "@ahademy/domain"
 import {
@@ -9,7 +10,7 @@ import {
 	PRIMARY_AND_MIDDLE_SEED_PACKS_EN
 } from "./k12-stage-seed-packs"
 
-export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
+const RAW_HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("chem-10-mol-mass"),
 		version: 1,
@@ -66,7 +67,7 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 				{
 					_tag: "GoalNode",
 					nodeId: BackwardNodeId.makeUnsafe("goal-mass"),
-					targetSymbol: "m(Fe2O3)",
+					targetSymbol: "m(Fe_2O_3)",
 					promptQuestion:
 						"Mục tiêu cuối cùng là tìm khối lượng m của Fe2O3. Công thức nào trực tiếp tạo ra m?",
 					correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-mass-mol"),
@@ -80,7 +81,7 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 						"Muốn có khối lượng m, ta nhân số mol n với khối lượng mol M.",
 					requiredNodeIds: [
 						BackwardNodeId.makeUnsafe("given-mol"),
-						BackwardNodeId.makeUnsafe("given-molar-mass")
+						BackwardNodeId.makeUnsafe("goal-molar-mass")
 					],
 					distractorHint: undefined
 				},
@@ -100,11 +101,40 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 					valueText: "0.25 mol"
 				},
 				{
+					_tag: "GoalNode",
+					nodeId: BackwardNodeId.makeUnsafe("goal-molar-mass"),
+					targetSymbol: "M(Fe_2O_3)",
+					promptQuestion:
+						"Chưa biết khối lượng mol M(Fe2O3) — biểu thức nào tính đúng M từ nguyên tử khối?",
+					correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-molar-mass-sum"),
+					distractorRuleNodeIds: [
+						BackwardNodeId.makeUnsafe("rule-molar-mass-no-sub")
+					]
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("rule-molar-mass-sum"),
+					formulaLatex: "M_{Fe_2O_3} = 2M_{Fe} + 3M_O",
+					explanation:
+						"Nhân nguyên tử khối mỗi nguyên tố với chỉ số nguyên tử tương ứng rồi cộng lại.",
+					requiredNodeIds: [BackwardNodeId.makeUnsafe("given-molar-mass")],
+					distractorHint: undefined
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("rule-molar-mass-no-sub"),
+					formulaLatex: "M_{Fe_2O_3} = M_{Fe} + M_O",
+					explanation: "Cộng trực tiếp nguyên tử khối hai nguyên tố Fe và O.",
+					requiredNodeIds: [],
+					distractorHint:
+						"Phân tử Fe2O3 có 2 nguyên tử Fe và 3 nguyên tử O nên phải nhân đúng chỉ số 2 và 3."
+				},
+				{
 					_tag: "GivenFactNode",
 					nodeId: BackwardNodeId.makeUnsafe("given-molar-mass"),
 					factLabel:
-						"Bảng tuần hoàn: Fe = 56, O = 16 nên M(Fe2O3) = 160 g/mol",
-					valueText: "160 g/mol"
+						"Bảng tuần hoàn: Fe = 56, O = 16",
+					valueText: "Fe = 56, O = 16"
 				}
 			]
 		},
@@ -1722,23 +1752,51 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 					explanation:
 						"Hằng số cân bằng Kc bằng tích nồng độ cân bằng của sản phẩm chia tích nồng độ chất tham gia, với số mũ bằng hệ số tỉ lượng.",
 					requiredNodeIds: [
-						BackwardNodeId.makeUnsafe("given-chem-eq-conc")
+						BackwardNodeId.makeUnsafe("goal-chem-hi-eq")
 					]
 				},
 				{
 					_tag: "FormulaOrRuleNode",
 					nodeId: BackwardNodeId.makeUnsafe("rule-chem-kc-wrong"),
 					formulaLatex: "K_c = \\frac{2[\\text{HI}]}{[\\text{H}_2] + [\\text{I}_2]}",
-					explanation: "Nhầm hệ số tỉ lượng thành phép nhân và phép cộng.",
+					explanation: "Biểu thức tỉ lệ bậc nhất theo hệ số và tổng nồng độ chất tham gia.",
 					requiredNodeIds: [],
 					distractorHint:
 						"Trong biểu thức Kc, hệ số cân bằng là số mũ lũy thừa và nồng độ các chất được nhân với nhau."
 				},
 				{
+					_tag: "GoalNode",
+					nodeId: BackwardNodeId.makeUnsafe("goal-chem-hi-eq"),
+					targetSymbol: "[\\text{HI}]_{cb}",
+					promptQuestion:
+						"Khi 0.4 M H2 phản ứng hết sang sản phẩm theo H2 + I2 ⇌ 2HI, nồng độ [HI] sinh ra ở cân bằng tính thế nào?",
+					correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-chem-hi-stoich"),
+					distractorRuleNodeIds: [
+						BackwardNodeId.makeUnsafe("rule-chem-hi-one-to-one")
+					]
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("rule-chem-hi-stoich"),
+					formulaLatex: "[\\text{HI}]_{cb} = 2x",
+					explanation:
+						"Theo hệ số tỉ lượng 1 : 1 : 2, cứ x mol/L H2 phản ứng thì tạo ra 2x mol/L HI.",
+					requiredNodeIds: [BackwardNodeId.makeUnsafe("given-chem-eq-conc")]
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("rule-chem-hi-one-to-one"),
+					formulaLatex: "[\\text{HI}]_{cb} = x",
+					explanation: "Lấy nồng độ sản phẩm bằng đúng lượng chất tham gia phản ứng.",
+					requiredNodeIds: [],
+					distractorHint:
+						"Hệ số của HI ở vế phải là 2 nên lượng HI tạo thành gấp đôi lượng H2 phản ứng."
+				},
+				{
 					_tag: "GivenFactNode",
 					nodeId: BackwardNodeId.makeUnsafe("given-chem-eq-conc"),
-					factLabel: "Tại cân bằng: [H2] = 0.1 M, [I2] = 0.1 M, [HI] = 0.8 M",
-					valueText: "Kc = 64"
+					factLabel: "Ban đầu 0.5 M H2 và 0.5 M I2; lượng phản ứng x = 0.4 M nên còn [H2] = [I2] = 0.1 M",
+					valueText: "x = 0.4 M, [H2] = [I2] = 0.1 M"
 				}
 			]
 		},
@@ -2298,11 +2356,15 @@ export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
 				]
 			}
 		]
-	}),
+	})
+]
+
+export const HIGH_SCHOOL_SEED_PACKS: ReadonlyArray<ConceptPack> = [
+	...RAW_HIGH_SCHOOL_SEED_PACKS.map(diversifyConceptPackOptions),
 	...PRIMARY_AND_MIDDLE_SEED_PACKS
 ]
 
-export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
+const RAW_HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 	ConceptPack.makeUnsafe({
 		conceptId: ConceptId.makeUnsafe("chem-10-mol-mass"),
 		version: 1,
@@ -2360,7 +2422,7 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 				{
 					_tag: "GoalNode",
 					nodeId: BackwardNodeId.makeUnsafe("goal-mass"),
-					targetSymbol: "m(Fe2O3)",
+					targetSymbol: "m(Fe_2O_3)",
 					promptQuestion:
 						"Our final goal is finding the mass m of Fe2O3. Which equation directly computes m?",
 					correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-mass-mol"),
@@ -2374,7 +2436,7 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 						"To find mass m, multiply the number of moles n by the molar mass M.",
 					requiredNodeIds: [
 						BackwardNodeId.makeUnsafe("given-mol"),
-						BackwardNodeId.makeUnsafe("given-molar-mass")
+						BackwardNodeId.makeUnsafe("goal-molar-mass")
 					],
 					distractorHint: undefined
 				},
@@ -2394,11 +2456,39 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 					valueText: "0.25 mol"
 				},
 				{
+					_tag: "GoalNode",
+					nodeId: BackwardNodeId.makeUnsafe("goal-molar-mass"),
+					targetSymbol: "M(Fe_2O_3)",
+					promptQuestion:
+						"Molar mass M(Fe2O3) is not yet known — which expression computes M from atomic masses?",
+					correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-molar-mass-sum"),
+					distractorRuleNodeIds: [
+						BackwardNodeId.makeUnsafe("rule-molar-mass-no-sub")
+					]
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("rule-molar-mass-sum"),
+					formulaLatex: "M_{Fe_2O_3} = 2M_{Fe} + 3M_O",
+					explanation:
+						"Multiply each element's atomic mass by its formula subscript and sum.",
+					requiredNodeIds: [BackwardNodeId.makeUnsafe("given-molar-mass")],
+					distractorHint: undefined
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("rule-molar-mass-no-sub"),
+					formulaLatex: "M_{Fe_2O_3} = M_{Fe} + M_O",
+					explanation: "Add the atomic masses of Fe and O without subscripts.",
+					requiredNodeIds: [],
+					distractorHint:
+						"Each Fe2O3 unit contains 2 Fe atoms and 3 O atoms, so subscripts 2 and 3 are required."
+				},
+				{
 					_tag: "GivenFactNode",
 					nodeId: BackwardNodeId.makeUnsafe("given-molar-mass"),
-					factLabel:
-						"Periodic table: Fe = 56, O = 16 so M(Fe2O3) = 160 g/mol",
-					valueText: "160 g/mol"
+					factLabel: "Periodic table: Fe = 56, O = 16",
+					valueText: "Fe = 56, O = 16"
 				}
 			]
 		},
@@ -3715,20 +3805,58 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 					promptQuestion:
 						"Which expression computes the equilibrium constant Kc for H2(g) + I2(g) ⇌ 2HI(g)?",
 					correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-chem-kc-law"),
-					distractorRuleNodeIds: []
+					distractorRuleNodeIds: [
+						BackwardNodeId.makeUnsafe("rule-chem-kc-wrong")
+					]
 				},
 				{
 					_tag: "FormulaOrRuleNode",
 					nodeId: BackwardNodeId.makeUnsafe("rule-chem-kc-law"),
 					formulaLatex: "K_c = \\frac{[\\text{HI}]^2}{[\\text{H}_2] \\cdot [\\text{I}_2]}",
 					explanation: "Products raised to stoichiometric coefficients divided by reactants.",
+					requiredNodeIds: [BackwardNodeId.makeUnsafe("goal-chem-hi-eq")]
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("rule-chem-kc-wrong"),
+					formulaLatex: "K_c = \\frac{2[\\text{HI}]}{[\\text{H}_2] + [\\text{I}_2]}",
+					explanation: "Linear coefficient ratio over the sum of reactant concentrations.",
+					requiredNodeIds: [],
+					distractorHint:
+						"In Kc, stoichiometric coefficients become exponents and reactant concentrations are multiplied."
+				},
+				{
+					_tag: "GoalNode",
+					nodeId: BackwardNodeId.makeUnsafe("goal-chem-hi-eq"),
+					targetSymbol: "[\\text{HI}]_{eq}",
+					promptQuestion:
+						"When x = 0.4 M of H2 reacts via H2 + I2 ⇌ 2HI, how is equilibrium [HI] computed?",
+					correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-chem-hi-stoich"),
+					distractorRuleNodeIds: [
+						BackwardNodeId.makeUnsafe("rule-chem-hi-one-to-one")
+					]
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("rule-chem-hi-stoich"),
+					formulaLatex: "[\\text{HI}]_{eq} = 2x",
+					explanation: "By the 1 : 1 : 2 mole ratio, x mol/L of H2 yields 2x mol/L of HI.",
 					requiredNodeIds: [BackwardNodeId.makeUnsafe("given-chem-eq-conc")]
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("rule-chem-hi-one-to-one"),
+					formulaLatex: "[\\text{HI}]_{eq} = x",
+					explanation: "Set product concentration equal to reacted H2.",
+					requiredNodeIds: [],
+					distractorHint:
+						"HI has stoichiometric coefficient 2, so [HI] produced is 2x."
 				},
 				{
 					_tag: "GivenFactNode",
 					nodeId: BackwardNodeId.makeUnsafe("given-chem-eq-conc"),
-					factLabel: "[H2] = 0.1 M, [I2] = 0.1 M, [HI] = 0.8 M",
-					valueText: "Kc = 64"
+					factLabel: "Initial 0.5 M H2 and 0.5 M I2; x = 0.4 M reacts leaving [H2] = [I2] = 0.1 M",
+					valueText: "x = 0.4 M, [H2] = [I2] = 0.1 M"
 				}
 			]
 		},
@@ -4130,6 +4258,10 @@ export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 				]
 			}
 		]
-	}),
+	})
+]
+
+export const HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
+	...RAW_HIGH_SCHOOL_SEED_PACKS_EN.map(diversifyConceptPackOptions),
 	...PRIMARY_AND_MIDDLE_SEED_PACKS_EN
 ]

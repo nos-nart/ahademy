@@ -159,8 +159,8 @@ export const FlashcardDeckMachine = Machine.make({
 							order: rotateDeckOrder(root.order),
 							position: 0,
 							flipped: false,
-							knownIndices: [],
-							missedIndices: []
+							knownIndices: root.knownIndices,
+							missedIndices: root.missedIndices
 						}
 					})
 				},
@@ -756,7 +756,10 @@ export const StemWhiteboardMachine = Machine.make({
 							activeTool: event.tool,
 							strokeColor: root.strokeColor,
 							strokeWidth: root.strokeWidth,
-							draftElement: root.draftElement
+							draftElement:
+								event.tool === "text" && root.draftElement?.type === "text"
+									? root.draftElement
+									: null
 						}
 					})
 				},

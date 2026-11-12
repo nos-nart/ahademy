@@ -1,4 +1,5 @@
 import {
+	type ConceptId,
 	type ConceptMasteryRecord,
 	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
@@ -9,11 +10,14 @@ import {
 	type MockExam,
 	markMistakeRepaired,
 	recordConceptAttemptOutcome,
+	recordFlashcardReviewOutcome,
 	recordMockExamAttemptOutcome,
 	recordWhatIfTwistOutcome,
+	type SpacedReviewCardState,
 	StudentLearningLoopState,
 	type StudentMistakeItem,
 	type StudentProgressSummary,
+	type Subject,
 	type UserAcademicProfile,
 	UserId,
 	type XpActivityCounterState
@@ -33,6 +37,7 @@ export interface StudentProgressViewData {
 	readonly mastery: ReadonlyArray<ConceptMasteryRecord>
 	readonly leaderboard: ReadonlyArray<LeaderboardEntry>
 	readonly mistakeQueue?: ReadonlyArray<StudentMistakeItem> | undefined
+	readonly spacedReviews?: ReadonlyArray<SpacedReviewCardState> | undefined
 	readonly profile?: UserAcademicProfile | undefined
 	readonly xpCounters?: XpActivityCounterState | undefined
 }
@@ -128,6 +133,9 @@ function toLearningLoopState(
 		mastery: viewData.mastery,
 		leaderboard: viewData.leaderboard,
 		mistakeQueue: viewData.mistakeQueue ?? [],
+		...(viewData.spacedReviews !== undefined
+			? { spacedReviews: viewData.spacedReviews }
+			: {}),
 		...(viewData.profile !== undefined ? { profile: viewData.profile } : {}),
 		...(viewData.xpCounters !== undefined
 			? { xpCounters: viewData.xpCounters }
@@ -199,5 +207,21 @@ export function recordWhatIfTwistInAtoms(
 ): StudentLearningLoopState {
 	return updateStudentLearningLoopAtom(registry, (current) =>
 		recordWhatIfTwistOutcome(current, exerciseId, isCorrect)
+	)
+}
+
+export function recordFlashcardReviewInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	input: {
+		readonly cardId: string
+		readonly conceptId: ConceptId
+		readonly conceptTitle: string
+		readonly subject: Subject
+		readonly knewIt: boolean
+		readonly reviewedAtEpochMs?: number | undefined
+	}
+): StudentLearningLoopState {
+	return updateStudentLearningLoopAtom(registry, (current) =>
+		recordFlashcardReviewOutcome(current, input)
 	)
 }

@@ -1,5 +1,6 @@
 import {
 	decodeStemBlockFence,
+	splitStreamingStemMarkdown,
 	type StemBlockSpec
 } from "@ahademy/domain"
 import { Effect } from "effect"
@@ -462,6 +463,160 @@ export function renderFormattedLatexNodes(
 	return nodes
 }
 
+const HTML_ENTITY_DECODE_MAP: Readonly<Record<string, string>> = {
+	amp: "&",
+	lt: "<",
+	gt: ">",
+	quot: '"',
+	apos: "'",
+	colon: ":",
+	sol: "/",
+	bsol: "\\",
+	tab: "\t",
+	newline: "\n"
+}
+
+const decodeMarkdownUrlEntities = (raw: string): string => {
+	let current = raw
+	for (let pass = 0; pass < 6; pass += 1) {
+		const next = current
+			.replace(/&#x([0-9a-f]+);?/gi, (match, hex: string) => {
+				const code = Number.parseInt(hex, 16)
+				return Number.isInteger(code) && code >= 0 && code <= 0x10ffff
+					? String.fromCodePoint(code)
+					: match
+			})
+			.replace(/&#(\d+);?/g, (match, dec: string) => {
+				const code = Number.parseInt(dec, 10)
+				return Number.isInteger(code) && code >= 0 && code <= 0x10ffff
+					? String.fromCodePoint(code)
+					: match
+			})
+			.replace(/&([a-z]+);?/gi, (match, name: string) => {
+				const mapped = HTML_ENTITY_DECODE_MAP[name.toLowerCase()]
+				return mapped ?? match
+			})
+		if (next === current) {
+			break
+		}
+		current = next
+	}
+	return current
+}
+
+const isPrivateOrMetadataImageHost = (hostname: string): boolean => {
+	const lower = hostname.toLowerCase().replace(/^\[|\]$/g, "")
+	if (
+		lower === "localhost" ||
+		lower === "127.0.0.1" ||
+		lower === "0.0.0.0" ||
+		lower === "::1" ||
+		lower === "::" ||
+		lower === "metadata" ||
+		lower === "metadata.google.internal" ||
+		lower.endsWith(".internal") ||
+		lower.endsWith(".local")
+	) {
+		return true
+	}
+	if (
+		lower.startsWith("169.254.") ||
+		lower.startsWith("10.") ||
+		lower.startsWith("192.168.") ||
+		lower.startsWith("fe80:") ||
+		/^172\.(?:1[6-9]|2\d|3[01])\./.test(lower)
+	) {
+		return true
+	}
+	return false
+}
+
+function stripAsciiControlCharacters(input: string): string {
+	let output = ""
+	for (let index = 0; index < input.length; index += 1) {
+		const code = input.charCodeAt(index)
+		if (code <= 31 || code === 127) {
+			continue
+		}
+		output += input[index]
+	}
+	return output
+}
+
+export function sanitizeStemMarkdownUrl(
+	rawUrl: string,
+	mode: "link" | "image"
+): string | null {
+	const strippedControls = stripAsciiControlCharacters(rawUrl.trim())
+	if (strippedControls.length === 0) {
+		return null
+	}
+	let decoded = strippedControls
+	try {
+		decoded = decodeURIComponent(strippedControls)
+	} catch {
+		decoded = strippedControls
+	}
+	const unescaped = stripAsciiControlCharacters(
+		decodeMarkdownUrlEntities(decoded)
+	).trim()
+	if (unescaped.length === 0) {
+		return null
+	}
+
+	if (mode === "link" && unescaped.startsWith("#")) {
+		return strippedControls
+	}
+
+	if (unescaped.startsWith("/") && !unescaped.startsWith("//") && !unescaped.startsWith("/\\")) {
+		return strippedControls
+	}
+
+	const schemeProbe = unescaped.replace(/\s+/g, "").toLowerCase()
+	if (
+		schemeProbe.startsWith("javascript:") ||
+		schemeProbe.startsWith("vbscript:") ||
+		schemeProbe.startsWith("file:") ||
+		schemeProbe.startsWith("blob:")
+	) {
+		return null
+	}
+
+	if (schemeProbe.startsWith("data:")) {
+		if (mode !== "image") {
+			return null
+		}
+		const safeRasterMatch =
+			/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(
+				strippedControls
+			)
+		return safeRasterMatch ? strippedControls : null
+	}
+
+	if (mode === "link" && schemeProbe.startsWith("mailto:")) {
+		return /^mailto:[^\s<>"]+$/i.test(strippedControls)
+			? strippedControls
+			: null
+	}
+
+	let parsed: URL
+	try {
+		parsed = new URL(unescaped)
+	} catch {
+		return null
+	}
+	if (parsed.username.length > 0 || parsed.password.length > 0) {
+		return null
+	}
+	if (parsed.protocol !== "https:") {
+		return null
+	}
+	if (isPrivateOrMetadataImageHost(parsed.hostname)) {
+		return null
+	}
+	return parsed.href
+}
+
 function renderProseWithMathAndImages(
 	text: string,
 	prefix: string
@@ -480,18 +635,23 @@ function renderProseWithMathAndImages(
 		const imgSrc = match[3]
 
 		if (token.startsWith("![") && imgSrc !== undefined) {
-			elements.push(
-				<figure
-					key={`${prefix}-img-${count++}`}
-					className="my-3 flex flex-col items-center"
-				>
-					<img
-						src={imgSrc}
-						alt={imgAlt ?? "Hình minh họa"}
-						className="max-h-72 max-w-full rounded-md border border-border bg-white p-2 object-contain"
-					/>
-				</figure>
-			)
+			const safeSrc = sanitizeStemMarkdownUrl(imgSrc, "image")
+			if (safeSrc !== null) {
+				elements.push(
+					<figure
+						key={`${prefix}-img-${count++}`}
+						className="my-3 flex flex-col items-center"
+					>
+						<img
+							src={safeSrc}
+							alt={imgAlt ?? "Hình minh họa"}
+							loading="lazy"
+							referrerPolicy="no-referrer"
+							className="max-h-72 max-w-full rounded-md border border-border bg-white p-2 object-contain"
+						/>
+					</figure>
+				)
+			}
 		} else if (token.startsWith("$$") && token.endsWith("$$")) {
 			const formula = token.slice(2, -2).trim()
 			elements.push(
@@ -1700,23 +1860,34 @@ export const MemoizedStemFenceBlock = memo(
 
 export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 	markdown,
-	cache = defaultStemRenderCache
+	cache = defaultStemRenderCache,
+	isStreaming = false
 }: {
 	readonly markdown: string
 	readonly cache?: StemRenderCache | undefined
+	readonly isStreaming?: boolean | undefined
 }) {
+	const streamingSplit = isStreaming
+		? splitStreamingStemMarkdown(markdown)
+		: {
+				committedMarkdown: markdown,
+				pendingFenceLanguage: null,
+				pendingFenceRaw: null
+			}
+	const activeMarkdown = streamingSplit.committedMarkdown
+
 	const segments: Array<
 		| { readonly kind: "prose"; readonly text: string }
 		| { readonly kind: "fence"; readonly language: string; readonly code: string }
 	> = []
 
 	let lastIndex = 0
-	for (const match of markdown.matchAll(FENCE_SPLIT_REGEX)) {
+	for (const match of activeMarkdown.matchAll(FENCE_SPLIT_REGEX)) {
 		const matchIndex = match.index ?? 0
 		if (matchIndex > lastIndex) {
 			segments.push({
 				kind: "prose",
-				text: markdown.slice(lastIndex, matchIndex).trim()
+				text: activeMarkdown.slice(lastIndex, matchIndex).trim()
 			})
 		}
 		const language = match[1]
@@ -1730,8 +1901,8 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 		}
 		lastIndex = matchIndex + match[0].length
 	}
-	if (lastIndex < markdown.length) {
-		const trailing = markdown.slice(lastIndex).trim()
+	if (lastIndex < activeMarkdown.length) {
+		const trailing = activeMarkdown.slice(lastIndex).trim()
 		if (trailing.length > 0) {
 			segments.push({ kind: "prose", text: trailing })
 		}
@@ -1755,6 +1926,22 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 						cache={cache}
 					/>
 				)
+			)}
+			{streamingSplit.pendingFenceLanguage !== null && (
+				<div
+					data-slot="stem-streaming-fence-preview"
+					className="my-2 rounded-lg border border-dashed border-primary/40 bg-muted/20 p-3 text-xs text-muted-foreground"
+				>
+					<Badge variant="outline">
+						{streamingSplit.pendingFenceLanguage}
+					</Badge>
+					{streamingSplit.pendingFenceRaw !== null &&
+						streamingSplit.pendingFenceRaw.trim().length > 0 && (
+							<pre className="mt-2 max-h-28 overflow-x-auto font-mono text-[11px] opacity-75">
+								{streamingSplit.pendingFenceRaw}
+							</pre>
+						)}
+				</div>
 			)}
 		</div>
 	)

@@ -120,9 +120,12 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		)
 
 		expect(html).toContain('data-slot="mind-map-tree-viewer"')
+		expect(html).toContain('data-slot="mind-map-canvas-viewport"')
 		expect(html).toContain('data-slot="mind-map-node-0"')
 		expect(html).toContain('data-slot="mind-map-expand-all"')
 		expect(html).toContain("Con lắc lò xo điều hòa")
+		expect(html).toContain("ω = √((k)/(m))")
+		expect(html).not.toContain("\\sqrt")
 	})
 
 	it("renders AnatomyStageViewer with isometric 2.5D SVG parts, explode toggle, step player, and parts tab", () => {

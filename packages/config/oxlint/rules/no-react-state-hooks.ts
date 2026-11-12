@@ -2,13 +2,15 @@ import type { OxlintRule as Rule } from "#oxlint-types";
 
 interface Options {
   readonly ignoredPathMarkers?: ReadonlyArray<string>;
-  readonly legacyAllowedFiles?: ReadonlyArray<string>;
+  readonly legacyMaxViolations?: Readonly<Record<string, number>>;
 }
 
 const bannedHooks = new Set(["useEffect", "useReducer", "useState"]);
 
-const message = (hookName: string) =>
-  `${hookName} is banned. Use @typeonce/effect-machine or effect/reactivity atoms instead.`;
+const message = (hookName: string, ceiling?: number) =>
+  ceiling !== undefined
+    ? `${hookName} exceeds this file's legacy ceiling (${ceiling}). Use @typeonce/effect-machine or effect/reactivity atoms instead.`
+    : `${hookName} is banned. Use @typeonce/effect-machine or effect/reactivity atoms instead.`;
 
 const rule: Rule = {
   meta: {
@@ -25,9 +27,9 @@ const rule: Rule = {
             type: "array",
             items: { type: "string" },
           },
-          legacyAllowedFiles: {
-            type: "array",
-            items: { type: "string" },
+          legacyMaxViolations: {
+            type: "object",
+            additionalProperties: { type: "number" },
           },
         },
         additionalProperties: false,
@@ -38,16 +40,30 @@ const rule: Rule = {
     const filename = (context.filename ?? "").replaceAll("\\", "/");
     const options = (context.options[0] ?? {}) as Options;
     const ignoredPathMarkers = options.ignoredPathMarkers ?? [];
-    const legacyAllowedFiles = options.legacyAllowedFiles ?? [];
+    const legacyMaxViolations = options.legacyMaxViolations ?? {};
 
-    if (
-      ignoredPathMarkers.some((marker) => filename.includes(marker)) ||
-      legacyAllowedFiles.some((allowed) => filename.endsWith(allowed))
-    ) {
+    if (ignoredPathMarkers.some((marker) => filename.includes(marker))) {
       return {};
     }
 
+    const matchedCeilingEntry = Object.entries(legacyMaxViolations).find(([suffix]) =>
+      filename.endsWith(suffix),
+    );
+    const legacyCeiling = matchedCeilingEntry?.[1];
+    let hookViolationCount = 0;
+
     const bannedImportedNames = new Set<string>();
+
+    const reportHookIfExceeded = (node: unknown, hookName: string) => {
+      hookViolationCount += 1;
+      if (legacyCeiling !== undefined && hookViolationCount <= legacyCeiling) {
+        return;
+      }
+      context.report({
+        node,
+        message: message(hookName, legacyCeiling),
+      });
+    };
 
     return {
       ImportDeclaration(node) {
@@ -77,19 +93,13 @@ const rule: Rule = {
           callee.type === "Identifier" &&
           (bannedImportedNames.has(callee.name) || bannedHooks.has(callee.name))
         ) {
-          context.report({
-            node: callee,
-            message: message(callee.name),
-          });
+          reportHookIfExceeded(callee, callee.name);
         } else if (
           callee.type === "MemberExpression" &&
           callee.property.type === "Identifier" &&
           bannedHooks.has(callee.property.name)
         ) {
-          context.report({
-            node: callee,
-            message: message(callee.property.name),
-          });
+          reportHookIfExceeded(callee, callee.property.name);
         }
       },
     };

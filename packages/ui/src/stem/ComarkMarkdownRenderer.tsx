@@ -19,7 +19,8 @@ import toc, { type Toc, type TocLink } from "comark/plugins/toc"
 import { type ComponentPropsWithoutRef, memo, type ReactNode } from "react"
 import {
 	MemoizedStemFenceBlock,
-	renderFormattedLatexNodes
+	renderFormattedLatexNodes,
+	sanitizeStemMarkdownUrl
 } from "./StemMarkdownRenderer"
 import { defaultStemRenderCache, type StemRenderCache } from "./stem-lru-cache"
 
@@ -220,6 +221,214 @@ export const stemDigitMathPlugin = defineComarkPlugin(() => ({
 	]
 }))
 
+const BLOCKED_COMARK_HTML_TAGS = new Set([
+	"script",
+	"iframe",
+	"object",
+	"embed",
+	"applet",
+	"form",
+	"button",
+	"select",
+	"textarea",
+	"style",
+	"link",
+	"meta",
+	"base",
+	"frame",
+	"frameset",
+	"svg",
+	"foreignobject",
+	"mathml",
+	"template",
+	"noscript",
+	"audio",
+	"video",
+	"source"
+])
+
+const BLOCKED_COMARK_PROP_NAMES = new Set([
+	"srcdoc",
+	"formaction",
+	"action",
+	"xlinkhref",
+	"innerhtml",
+	"dangerouslysetinnerhtml",
+	"textcontent",
+	"style",
+	"name",
+	"is"
+])
+
+const ALLOWED_COMARK_ALERT_AS_TYPES = new Set([
+	"tip",
+	"note",
+	"important",
+	"warning",
+	"caution"
+])
+
+const DOM_CLOBBERING_IDS = new Set([
+	"__proto__",
+	"constructor",
+	"prototype",
+	"location",
+	"document",
+	"window",
+	"top",
+	"parent",
+	"frames",
+	"cookie"
+])
+
+function normalizeComarkAttributeName(rawName: string): string {
+	return rawName
+		.toLowerCase()
+		.replace(/^(?:v-bind:|[:.^])+/, "")
+		.replace(/^(?:@|v-on:)/, "on")
+		.replace(/[:_-]/g, "")
+}
+
+function sanitizeComarkAstNode(node: unknown): unknown | null {
+	if (typeof node === "string") {
+		return node
+	}
+	if (!Array.isArray(node) || node.length === 0) {
+		return null
+	}
+	const rawTag = node[0]
+	if (typeof rawTag !== "string") {
+		return null
+	}
+	const lowerTag = rawTag.trim().toLowerCase()
+	if (lowerTag.length === 0 || BLOCKED_COMARK_HTML_TAGS.has(lowerTag)) {
+		return null
+	}
+	if (lowerTag === "input") {
+		const candidateProps =
+			node.length >= 2 &&
+			typeof node[1] === "object" &&
+			node[1] !== null &&
+			!Array.isArray(node[1])
+				? (node[1] as Record<string, unknown>)
+				: null
+		if (candidateProps?.["type"] !== "checkbox") {
+			return null
+		}
+	}
+
+	const hasPropsObject =
+		node.length >= 2 &&
+		typeof node[1] === "object" &&
+		node[1] !== null &&
+		!Array.isArray(node[1])
+	const rawProps = hasPropsObject
+		? (node[1] as Record<string, unknown>)
+		: {}
+	const rawChildren = hasPropsObject ? node.slice(2) : node.slice(1)
+
+	const safeProps: Record<string, unknown> = {}
+	for (const [propKey, propValue] of Object.entries(rawProps)) {
+		if (propKey === "$") {
+			continue
+		}
+		const normalized = normalizeComarkAttributeName(propKey)
+		if (
+			normalized.startsWith("on") ||
+			normalized.endsWith("html") ||
+			BLOCKED_COMARK_PROP_NAMES.has(normalized)
+		) {
+			continue
+		}
+		if (normalized === "as") {
+			if (
+				lowerTag === "blockquote" &&
+				typeof propValue === "string" &&
+				ALLOWED_COMARK_ALERT_AS_TYPES.has(propValue)
+			) {
+				safeProps[propKey] = propValue
+			}
+			continue
+		}
+		if (normalized === "id") {
+			if (
+				typeof propValue === "string" &&
+				propValue.trim().length > 0 &&
+				!DOM_CLOBBERING_IDS.has(propValue.trim().toLowerCase())
+			) {
+				safeProps[propKey] = propValue.trim()
+			}
+			continue
+		}
+		if (
+			normalized === "href" ||
+			normalized === "to" ||
+			normalized === "cite"
+		) {
+			if (typeof propValue !== "string") {
+				continue
+			}
+			const safeHref = sanitizeStemMarkdownUrl(propValue, "link")
+			if (safeHref !== null) {
+				safeProps[propKey] = safeHref
+			}
+			continue
+		}
+		if (normalized === "src" || normalized === "poster") {
+			if (typeof propValue !== "string") {
+				continue
+			}
+			const safeSrc = sanitizeStemMarkdownUrl(propValue, "image")
+			if (safeSrc !== null) {
+				safeProps[propKey] = safeSrc
+			}
+			continue
+		}
+		if (normalized === "srcset") {
+			continue
+		}
+		safeProps[propKey] = propValue
+	}
+
+	if (lowerTag === "img" && typeof safeProps["src"] !== "string") {
+		return null
+	}
+	if (lowerTag === "a") {
+		safeProps["rel"] = "noopener noreferrer"
+		if (
+			typeof safeProps["href"] === "string" &&
+			safeProps["href"].startsWith("https://")
+		) {
+			safeProps["target"] = "_blank"
+		}
+	}
+	if (lowerTag === "input") {
+		safeProps["disabled"] = true
+	}
+
+	const safeChildren: Array<unknown> = []
+	for (const child of rawChildren) {
+		const sanitizedChild = sanitizeComarkAstNode(child)
+		if (sanitizedChild !== null) {
+			safeChildren.push(sanitizedChild)
+		}
+	}
+
+	return [rawTag, safeProps, ...safeChildren]
+}
+
+export function sanitizeComarkDocumentSync(doc: ComarkDocument): ComarkDocument {
+	const sanitizedNodes: ComarkDocument["nodes"] = []
+	for (const node of doc.nodes) {
+		const cleaned = sanitizeComarkAstNode(node)
+		if (cleaned !== null) {
+			sanitizedNodes.push(cleaned as ComarkDocument["nodes"][number])
+		}
+	}
+	doc.nodes = sanitizedNodes
+	return doc
+}
+
 export function parseComarkMarkdownSync(markdown: string): ComarkDocument {
 	const cached = comarkDocCache.get(markdown)
 	if (cached !== undefined) {
@@ -236,10 +445,14 @@ export function parseComarkMarkdownSync(markdown: string): ComarkDocument {
 	const syncCapturePlugin = defineComarkPlugin<undefined, { toc: Toc }>(() => ({
 		name: "ahademy-sync-capture",
 		post(state) {
+			if (state.tree !== null) {
+				sanitizeComarkDocumentSync(state.tree)
+			}
 			alertPlugin.post?.(state)
 			tocPlugin.post?.(state)
 			readingTimePluginInstance.post?.(state)
 			if (state.tree !== null) {
+				sanitizeComarkDocumentSync(state.tree)
 				state.tree.frontmatter = data ?? {}
 				captured = state.tree
 			}
@@ -400,6 +613,28 @@ function makeComarkAlertBox(
 	}
 }
 
+const COMARK_LOCALE_COPY: Readonly<
+	Record<
+		"vi" | "en",
+		{
+			readonly formatReadingTime: (readingTime: ComarkReadingTime) => string
+			readonly tocAriaLabel: string
+			readonly tocHeading: string
+		}
+	>
+> = {
+	vi: {
+		formatReadingTime: (rt) => `${rt.minutes} phút đọc • ${rt.words} từ`,
+		tocAriaLabel: "Mục lục bài viết",
+		tocHeading: "Mục lục"
+	},
+	en: {
+		formatReadingTime: (rt) => `${rt.minutes} min read • ${rt.words} words`,
+		tocAriaLabel: "Table of Contents",
+		tocHeading: "On this page"
+	}
+}
+
 export function ComarkReadingTimeBadge({
 	readingTime,
 	locale = "vi"
@@ -407,6 +642,7 @@ export function ComarkReadingTimeBadge({
 	readonly readingTime: ComarkReadingTime
 	readonly locale?: "vi" | "en" | undefined
 }) {
+	const copy = COMARK_LOCALE_COPY[locale]
 	return (
 		<span
 			data-slot="comark-reading-time"
@@ -425,11 +661,7 @@ export function ComarkReadingTimeBadge({
 				<circle cx="12" cy="12" r="10" />
 				<polyline points="12 6 12 12 16 14" />
 			</svg>
-			<span>
-				{locale === "en"
-					? `${readingTime.minutes} min read • ${readingTime.words} words`
-					: `${readingTime.minutes} phút đọc • ${readingTime.words} từ`}
-			</span>
+			<span>{copy.formatReadingTime(readingTime)}</span>
 		</span>
 	)
 }
@@ -473,14 +705,15 @@ export function ComarkTableOfContents({
 	if (tocData.links.length === 0) {
 		return null
 	}
+	const copy = COMARK_LOCALE_COPY[locale]
 	return (
 		<nav
-			aria-label={locale === "en" ? "Table of Contents" : "Mục lục bài viết"}
+			aria-label={copy.tocAriaLabel}
 			data-slot="comark-toc"
 			className="space-y-2.5 border-l-4 border-primary/60 bg-muted/20 p-4 text-sm"
 		>
 			<p className="text-xs font-bold uppercase tracking-wider text-foreground">
-				{locale === "en" ? "On this page" : "Mục lục"}
+				{copy.tocHeading}
 			</p>
 			{renderTocLinksList(tocData.links)}
 		</nav>

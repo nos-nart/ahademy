@@ -125,10 +125,12 @@ const rootRoute = createRootRouteWithContext<AhademyRouterContext>()({
 
 function RoutedAhademyShell({
 	initialTab,
-	initialAdminSection = "exams"
+	initialAdminSection = "exams",
+	initialSelectedConceptId
 }: {
 	readonly initialTab: AhademyNavTab
 	readonly initialAdminSection?: AdminWorkspaceSection | undefined
+	readonly initialSelectedConceptId?: string | undefined
 }) {
 	const navigate = useNavigate()
 	const location = useLocation()
@@ -140,10 +142,18 @@ function RoutedAhademyShell({
 		<AhademyAppShell
 			initialTab={initialTab}
 			initialAdminSection={initialAdminSection}
+			initialSelectedConceptId={initialSelectedConceptId}
 			initialLocale={urlLocale}
 			adminGuardActor={auth}
 			onNavigateTab={(tab) => {
 				void navigate({ to: TAB_TO_PATH[tab], viewTransition: true })
+			}}
+			onNavigateConcept={(conceptId) => {
+				void navigate({
+					to: "/learn/$conceptId",
+					params: { conceptId },
+					viewTransition: true
+				})
 			}}
 			onNavigateAdminSection={(section) => {
 				void navigate({
@@ -160,6 +170,20 @@ const learnRoute = createRoute({
 	path: "/",
 	validateSearch: validateLearnRouteSearch,
 	component: () => <RoutedAhademyShell initialTab="learn" />
+})
+
+const learnConceptRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/learn/$conceptId",
+	component: () => {
+		const { conceptId } = learnConceptRoute.useParams()
+		return (
+			<RoutedAhademyShell
+				initialTab="learn"
+				initialSelectedConceptId={conceptId}
+			/>
+		)
+	}
 })
 
 const applicationsRoute = createRoute({
@@ -259,6 +283,7 @@ const onboardingRoute = createRoute({
 
 export const ahademyRouteTree = rootRoute.addChildren([
 	learnRoute,
+	learnConceptRoute,
 	applicationsRoute,
 	examRoute,
 	progressRoute,

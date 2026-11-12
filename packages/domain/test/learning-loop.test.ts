@@ -14,12 +14,14 @@ import {
 	DEFAULT_CONCEPT_SEARCH_CRITERIA,
 	deriveConceptSearchCriteriaFromProfile,
 	deriveMethodRecognitionAndTrapCheck,
+	deriveMistakeTransferCheck,
 	evaluateAdminRouteGuard,
 	ExamId,
 	filterAndRankConceptPacks,
 	formatAcademicIdentityBadge,
 	hasSavedLearningPreferences,
 	isGuestAcademicProfile,
+	listDueSpacedReviewCards,
 	markMistakeRepaired,
 	type MockExam,
 	MultipleChoiceAnswer,
@@ -27,6 +29,7 @@ import {
 	reconcileHomeSearchCriteriaWithProfile,
 	recordCommunityXpActivity,
 	recordConceptAttemptOutcome,
+	recordFlashcardReviewOutcome,
 	recordMockExamAttemptOutcome,
 	recordWhatIfTwistOutcome,
 	resolveEducationStageForGradeTrack,
@@ -876,5 +879,112 @@ describe("Learning Loop Domain Model", () => {
 		expect(afterSettingsSave.criteria.subjects).toEqual(["natural_science"])
 		expect(afterSettingsSave.criteria.query).toBe("")
 		expect(afterSettingsSave.isUsingPreferences).toBe(true)
+	})
+
+	it("schedules spaced review flashcards, guards practice repair XP against instant button-mashing, preserves honest mastery accuracy, and builds transfer checks", () => {
+		const t0 = 1_700_000_000_000
+		let state = createEmptyLearningLoopState(UserId.makeUnsafe("student-srs"))
+
+		state = recordFlashcardReviewOutcome(state, {
+			cardId: "card-kc-1",
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			knewIt: true,
+			reviewedAtEpochMs: t0
+		})
+		expect(state.spacedReviews).toHaveLength(1)
+		expect(state.spacedReviews?.[0]?.intervalDays).toBe(1)
+		expect(listDueSpacedReviewCards(state, t0 + 3_600_000)).toHaveLength(0)
+		expect(
+			listDueSpacedReviewCards(state, t0 + 24 * 3_600_000)
+		).toHaveLength(1)
+
+		state = recordFlashcardReviewOutcome(state, {
+			cardId: "card-kc-1",
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			knewIt: true,
+			reviewedAtEpochMs: t0 + 24 * 3_600_000
+		})
+		expect(state.spacedReviews?.[0]?.intervalDays).toBe(3)
+
+		state = recordFlashcardReviewOutcome(state, {
+			cardId: "card-kc-1",
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			knewIt: false,
+			reviewedAtEpochMs: t0 + 2 * 24 * 3_600_000
+		})
+		expect(state.spacedReviews?.[0]?.lapses).toBe(1)
+		expect(state.spacedReviews?.[0]?.repetitions).toBe(0)
+		expect(
+			listDueSpacedReviewCards(
+				state,
+				t0 + 2 * 24 * 3_600_000 + 11 * 60_000
+			)
+		).toHaveLength(1)
+
+		state = recordConceptAttemptOutcome(state, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			exerciseId: "ex-mash-1",
+			exerciseDifficulty: "basic",
+			source: "practice_exercise",
+			isCorrect: false,
+			promptSummary: "Bài thử bẫy nhấn liên tiếp",
+			repairHintMarkdown: "Kiểm tra pha rắn/khí trước khi lập Kc.",
+			timestampEpochMs: t0
+		})
+		const mistake = state.mistakeQueue[0]!
+		const transfer = deriveMistakeTransferCheck(mistake, SAMPLE_PACK, "vi")
+		expect([0, 1, 2]).toContain(transfer.correctOptionIndex)
+		expect(transfer.options[transfer.correctOptionIndex]).toContain(
+			"trạng thái cân bằng"
+		)
+
+		const afterInstantRetry = recordConceptAttemptOutcome(state, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			exerciseId: "ex-mash-1",
+			exerciseDifficulty: "basic",
+			source: "practice_exercise",
+			isCorrect: true,
+			promptSummary: "Bài thử bẫy nhấn liên tiếp",
+			repairHintMarkdown: "Kiểm tra pha rắn/khí trước khi lập Kc.",
+			timestampEpochMs: t0 + 2_000
+		})
+		expect(afterInstantRetry.mistakeQueue[0]?.status).toBe("repaired")
+		expect(afterInstantRetry.xpCounters?.repairedMistakeIds).toHaveLength(0)
+
+		let multiFailState = createEmptyLearningLoopState(
+			UserId.makeUnsafe("student-honest")
+		)
+		for (let i = 0; i < 3; i++) {
+			multiFailState = recordConceptAttemptOutcome(multiFailState, {
+				conceptId: SAMPLE_PACK.conceptId,
+				conceptTitle: SAMPLE_PACK.title,
+				subject: SAMPLE_PACK.subject,
+				exerciseId: "ex-honest-1",
+				source: "practice_exercise",
+				isCorrect: false,
+				promptSummary: "Bài sai 3 lần",
+				repairHintMarkdown: "Gợi ý sửa lỗi",
+				timestampEpochMs: t0 + i * 1_000
+			})
+		}
+		multiFailState = markMistakeRepaired(
+			multiFailState,
+			multiFailState.mistakeQueue[0]!.mistakeId,
+			t0 + 60_000
+		)
+		const masteryRec = multiFailState.mastery[0]!
+		expect(masteryRec.correctCount).toBe(1)
+		expect(masteryRec.attemptsCount).toBe(4)
+		expect(multiFailState.summary.masteredConceptCount).toBe(1)
 	})
 })

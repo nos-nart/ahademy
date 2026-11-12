@@ -5,11 +5,14 @@ import {
 	buildWeaknessRepairBrief,
 	type ConceptId,
 	type ConceptMasteryRecord,
+	type ConceptPack,
 	computeStudentGamificationState,
 	createDefaultUserAcademicProfile,
 	formatAcademicIdentityBadge,
 	formatSubjectLabel,
 	type LeaderboardEntry,
+	listDueSpacedReviewCards,
+	type SpacedReviewCardState,
 	type StudentLearningLoopState,
 	type StudentMistakeItem,
 	type StudentMistakeSource,
@@ -65,6 +68,8 @@ export function StudentProgressDashboard({
 	mastery,
 	leaderboard,
 	mistakeQueue = [],
+	spacedReviews,
+	conceptCatalog,
 	profile,
 	xpCounters,
 	isLoading = false,
@@ -76,6 +81,8 @@ export function StudentProgressDashboard({
 	readonly mastery: ReadonlyArray<ConceptMasteryRecord>
 	readonly leaderboard: ReadonlyArray<LeaderboardEntry>
 	readonly mistakeQueue?: ReadonlyArray<StudentMistakeItem> | undefined
+	readonly spacedReviews?: ReadonlyArray<SpacedReviewCardState> | undefined
+	readonly conceptCatalog?: ReadonlyArray<ConceptPack> | undefined
 	readonly profile?: UserAcademicProfile | undefined
 	readonly xpCounters?: XpActivityCounterState | undefined
 	readonly isLoading?: boolean | undefined
@@ -152,10 +159,15 @@ export function StudentProgressDashboard({
 		mastery,
 		leaderboard,
 		mistakeQueue,
+		...(spacedReviews !== undefined ? { spacedReviews } : {}),
 		profile: resolvedProfile,
 		...(xpCounters !== undefined ? { xpCounters } : {})
 	}
 	const repairBrief = buildWeaknessRepairBrief(loopState)
+	const dueSpacedReviews = listDueSpacedReviewCards(loopState)
+	const conceptTitleById = new Map(
+		(conceptCatalog ?? []).map((pack) => [pack.conceptId, pack.title] as const)
+	)
 	const gamification = computeStudentGamificationState(loopState, locale)
 	const identityBadgeText = formatAcademicIdentityBadge(
 		resolvedProfile,
@@ -628,6 +640,11 @@ export function StudentProgressDashboard({
 									? `Repaired: ${repairBrief.repairedCount}`
 									: `Đã khắc phục: ${repairBrief.repairedCount}`}
 							</Badge>
+							<Badge variant="outline" data-slot="due-spaced-reviews-badge">
+								{locale === "en"
+									? `Due Flashcards: ${dueSpacedReviews.length}`
+									: `Thẻ đến hạn ôn: ${dueSpacedReviews.length}`}
+							</Badge>
 						</div>
 					</div>
 					<CardDescription>
@@ -637,6 +654,32 @@ export function StudentProgressDashboard({
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-3">
+					{dueSpacedReviews.length > 0 ? (
+						<div
+							data-slot="due-spaced-reviews-panel"
+							className="space-y-2 rounded border border-border bg-muted/20 p-3 text-xs"
+						>
+							<p className="font-semibold text-foreground">
+								{locale === "en"
+									? `Spaced Repetition Due Now (${dueSpacedReviews.length})`
+									: `Ôn tập ngắt quãng đến hạn (${dueSpacedReviews.length} thẻ)`}
+							</p>
+							<div className="flex flex-wrap gap-2">
+								{dueSpacedReviews.slice(0, 5).map((card) => (
+									<Button
+										key={card.cardId}
+										type="button"
+										size="xs"
+										variant="secondary"
+										data-slot="open-due-spaced-review-btn"
+										onClick={() => onOpenConceptRepair?.(card.conceptId)}
+									>
+										{card.conceptTitle}
+									</Button>
+								))}
+							</div>
+						</div>
+					) : null}
 					{repairBrief.recommendedNextAction !== undefined ? (
 						<div
 							data-slot="recommended-next-repair-action"
@@ -769,20 +812,32 @@ export function StudentProgressDashboard({
 				) : (
 					<Card>
 						<CardContent className="space-y-2">
-							{mastery.map((record) => (
-								<div
-									key={record.conceptId}
-									className="flex items-center justify-between rounded border-2 border-border p-3"
-								>
-									<span className="font-medium">{record.conceptId}</span>
-									<Badge variant="secondary">
-										{t.progress.masteryBadgeFormat(
-											record.correctCount,
-											record.attemptsCount
-										)}
-									</Badge>
-								</div>
-							))}
+							{mastery.map((record) => {
+								const resolvedTitle = conceptTitleById.get(record.conceptId)
+								return (
+									<div
+										key={record.conceptId}
+										className="flex items-center justify-between rounded border-2 border-border p-3"
+									>
+										<div className="space-y-0.5">
+											<span className="block font-medium">
+												{resolvedTitle ?? record.conceptId}
+											</span>
+											{resolvedTitle !== undefined ? (
+												<span className="block font-mono text-xs text-muted-foreground">
+													{record.conceptId}
+												</span>
+											) : null}
+										</div>
+										<Badge variant="secondary">
+											{t.progress.masteryBadgeFormat(
+												record.correctCount,
+												record.attemptsCount
+											)}
+										</Badge>
+									</div>
+								)
+							})}
 						</CardContent>
 					</Card>
 				)}

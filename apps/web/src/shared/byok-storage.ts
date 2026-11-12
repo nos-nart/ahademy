@@ -1,0 +1,220 @@
+import {
+	BYOK_PROVIDER_IDS,
+	type ByokProviderKind,
+	TUTOR_THREADS_STORAGE_KEY
+} from "@ahademy/domain"
+
+export const BYOK_GEMINI_KEY_STORAGE_KEY = "ahademy.byok.geminiApiKey"
+export const BYOK_REMEMBER_KEY_STORAGE_KEY = "ahademy.byok.rememberKeyOnDevice"
+
+export const getProviderKeyStorageKey = (provider: ByokProviderKind): string =>
+	provider === "gemini"
+		? BYOK_GEMINI_KEY_STORAGE_KEY
+		: `ahademy.byok.apiKey.${provider}`
+
+export const getProviderCustomModelsStorageKey = (
+	provider: ByokProviderKind
+): string => `ahademy.byok.customModels.${provider}`
+
+export const getProviderBaseUrlStorageKey = (
+	provider: ByokProviderKind
+): string => `ahademy.byok.baseUrl.${provider}`
+
+const getSafeLocalStorage = (): Storage | null => {
+	if (typeof window === "undefined" || !("localStorage" in window)) {
+		return null
+	}
+	try {
+		return window.localStorage
+	} catch {
+		return null
+	}
+}
+
+const getSafeSessionStorage = (): Storage | null => {
+	if (typeof window === "undefined" || !("sessionStorage" in window)) {
+		return null
+	}
+	try {
+		return window.sessionStorage
+	} catch {
+		return null
+	}
+}
+
+export const readBrowserLocalString = (key: string): string => {
+	const store = getSafeLocalStorage()
+	if (store === null) {
+		return ""
+	}
+	try {
+		return store.getItem(key) ?? ""
+	} catch {
+		return ""
+	}
+}
+
+export const writeBrowserLocalString = (key: string, value: string): void => {
+	const store = getSafeLocalStorage()
+	if (store === null) {
+		return
+	}
+	try {
+		if (value.trim().length === 0) {
+			store.removeItem(key)
+		} else {
+			store.setItem(key, value.trim())
+		}
+	} catch {
+		// Ignore quota or sandboxed storage errors
+	}
+}
+
+export const readRememberKeyOnDevicePreference = (
+	initialProvider: ByokProviderKind
+): boolean => {
+	const explicitFlag = readBrowserLocalString(BYOK_REMEMBER_KEY_STORAGE_KEY)
+	if (explicitFlag === "1") {
+		return true
+	}
+	if (explicitFlag === "0") {
+		return false
+	}
+	return (
+		readBrowserLocalString(getProviderKeyStorageKey(initialProvider)).trim()
+			.length > 0
+	)
+}
+
+export const writeRememberKeyOnDevicePreference = (remember: boolean): void => {
+	writeBrowserLocalString(BYOK_REMEMBER_KEY_STORAGE_KEY, remember ? "1" : "0")
+	if (!remember) {
+		const local = getSafeLocalStorage()
+		const session = getSafeSessionStorage()
+		for (const provider of BYOK_PROVIDER_IDS) {
+			const storageKey = getProviderKeyStorageKey(provider)
+			try {
+				const existingLocal = local?.getItem(storageKey)?.trim() ?? ""
+				if (existingLocal.length > 0 && session !== null) {
+					session.setItem(storageKey, existingLocal)
+				}
+				local?.removeItem(storageKey)
+			} catch {
+				// Ignore storage access errors
+			}
+		}
+		return
+	}
+	const local = getSafeLocalStorage()
+	const session = getSafeSessionStorage()
+	for (const provider of BYOK_PROVIDER_IDS) {
+		const storageKey = getProviderKeyStorageKey(provider)
+		try {
+			const existingSession = session?.getItem(storageKey)?.trim() ?? ""
+			if (existingSession.length > 0 && local !== null) {
+				local.setItem(storageKey, existingSession)
+			}
+		} catch {
+			// Ignore storage access errors
+		}
+	}
+}
+
+export const readByokProviderApiKey = (provider: ByokProviderKind): string => {
+	const storageKey = getProviderKeyStorageKey(provider)
+	const session = getSafeSessionStorage()
+	try {
+		const sessionValue = session?.getItem(storageKey) ?? ""
+		if (sessionValue.trim().length > 0) {
+			return sessionValue
+		}
+	} catch {
+		// Fall through to localStorage
+	}
+	return readBrowserLocalString(storageKey)
+}
+
+export const writeByokProviderApiKey = (
+	provider: ByokProviderKind,
+	rawValue: string,
+	rememberOnDevice: boolean
+): void => {
+	const storageKey = getProviderKeyStorageKey(provider)
+	const trimmed = rawValue.trim()
+	const session = getSafeSessionStorage()
+	const local = getSafeLocalStorage()
+	if (trimmed.length === 0) {
+		try {
+			session?.removeItem(storageKey)
+		} catch {
+			// Ignore storage access errors
+		}
+		try {
+			local?.removeItem(storageKey)
+		} catch {
+			// Ignore storage access errors
+		}
+		return
+	}
+	if (rememberOnDevice) {
+		try {
+			local?.setItem(storageKey, trimmed)
+		} catch {
+			// Ignore storage access errors
+		}
+		try {
+			session?.setItem(storageKey, trimmed)
+		} catch {
+			// Ignore storage access errors
+		}
+		return
+	}
+	try {
+		if (session !== null) {
+			session.setItem(storageKey, trimmed)
+			local?.removeItem(storageKey)
+		}
+	} catch {
+		// Ignore storage access errors
+	}
+}
+
+export const clearByokProviderApiKey = (provider: ByokProviderKind): void => {
+	writeByokProviderApiKey(provider, "", false)
+}
+
+const byokStorageClearedListeners = new Set<() => void>()
+
+export const subscribeByokStorageCleared = (
+	listener: () => void
+): (() => void) => {
+	byokStorageClearedListeners.add(listener)
+	return () => {
+		byokStorageClearedListeners.delete(listener)
+	}
+}
+
+export const clearByokBrowserStorage = (): void => {
+	const local = getSafeLocalStorage()
+	const session = getSafeSessionStorage()
+	const keysToClear = [
+		BYOK_REMEMBER_KEY_STORAGE_KEY,
+		TUTOR_THREADS_STORAGE_KEY,
+		...BYOK_PROVIDER_IDS.map(getProviderKeyStorageKey)
+	]
+	for (const key of keysToClear) {
+		try {
+			session?.removeItem(key)
+		} catch {
+			// Ignore storage access errors
+		}
+		try {
+			local?.removeItem(key)
+		} catch {
+			// Ignore storage access errors
+		}
+	}
+	for (const listener of [...byokStorageClearedListeners]) {
+		listener()
+	}
+}

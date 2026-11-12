@@ -1,8 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { MockExam, scoreMockExam } from "@ahademy/domain"
+import { Effect, Schema } from "effect"
 import {
 	HIGH_SCHOOL_SEED_PACKS,
 	HIGH_SCHOOL_SEED_PACKS_EN,
+	SEED_THPT_MOCK_EXAMS,
 	validateBilingualSeedPacks
 } from "../src/index"
 
@@ -77,6 +79,39 @@ describe("Offline content-cli seed pack validator", () => {
 				)
 			)
 			expect(reason).toContain("missing required eli5Block")
+		})
+	)
+
+	it.effect("enforces multi-hop BackwardTrees, non-Option-A MCQ diversity, and valid 2025 THPT starter MockExams", () =>
+		Effect.gen(function*() {
+			const chemMol = HIGH_SCHOOL_SEED_PACKS.find(
+				(p) => p.conceptId === "chem-10-mol-mass"
+			)
+			const chemGoalCount =
+				chemMol?.backwardTree.nodes.filter((n) => n._tag === "GoalNode")
+					.length ?? 0
+			expect(chemGoalCount).toBeGreaterThanOrEqual(2)
+
+			const mcqCorrectIndices = new Set<number>()
+			for (const pack of HIGH_SCHOOL_SEED_PACKS) {
+				for (const pt of pack.problemTypes ?? []) {
+					for (const ex of pt.practiceExercises ?? []) {
+						if (ex.question._tag === "MultipleChoiceQuestion") {
+							mcqCorrectIndices.add(ex.question.correctOptionIndex)
+						}
+					}
+				}
+			}
+			expect(mcqCorrectIndices.size).toBeGreaterThanOrEqual(3)
+
+			expect(SEED_THPT_MOCK_EXAMS.length).toBe(3)
+			const decodeExam = Schema.decodeUnknownEffect(MockExam)
+			for (const exam of SEED_THPT_MOCK_EXAMS) {
+				const decoded = yield* decodeExam(exam)
+				expect(decoded.questions.length).toBe(4)
+				const blankScore = scoreMockExam(decoded, [])
+				expect(blankScore.maxScore).toBeGreaterThan(0)
+			}
 		})
 	)
 })

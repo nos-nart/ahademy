@@ -257,8 +257,7 @@ export function CommunityForum({
 					data-slot="community-pending-review-banner"
 					className="rounded-md border-2 border-primary/40 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
 				>
-					Câu hỏi &ldquo;{pendingReviewTitle}&rdquo; đã được gửi và đang chờ
-					Quản trị viên duyệt trước khi hiển thị công khai trên trang Cộng đồng.
+					{t.community.pendingReviewBannerFormat(pendingReviewTitle)}
 				</div>
 			) : null}
 
@@ -267,8 +266,8 @@ export function CommunityForum({
 				{communityAnalogies.length === 0 ? (
 					<Empty
 						data-slot="community-analogies-empty"
-						title="Chưa có ẩn dụ cộng đồng nào"
-						description="Hãy chia sẻ ẩn dụ đời thường từ bài học hoặc từ Gia sư AI (BYOK) để giúp các bạn học sinh khác dễ nhớ công thức hơn."
+						title={t.community.analogiesEmptyTitle}
+						description={t.community.analogiesEmptyDescription}
 					/>
 				) : (
 					<div className="grid gap-3 md:grid-cols-2">

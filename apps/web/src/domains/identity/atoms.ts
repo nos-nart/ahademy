@@ -4,6 +4,7 @@ import {
 	type AvatarFrameId,
 	type ConceptSearchDifficultyFilter,
 	createDefaultUserAcademicProfile,
+	createEmptyLearningLoopState,
 	type StudentGradeTrack,
 	type StudentLearningLoopState,
 	type Subject,
@@ -12,6 +13,7 @@ import {
 	UserId
 } from "@ahademy/domain"
 import { AsyncResult, type AtomRegistry } from "effect/reactivity"
+import { clearByokBrowserStorage } from "../../shared/byok-storage"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
 import {
 	communityStateAtom,
@@ -185,8 +187,7 @@ export function signInUserInAtoms(
 		const onboardingCompleted =
 			input.isNewUser === true
 				? false
-				: prevProfile.authStatus === "authenticated" &&
-					prevProfile.onboardingCompleted === true
+				: prevProfile.onboardingCompleted === true
 		const nextProfile: UserAcademicProfile = {
 			...prevProfile,
 			userId,
@@ -289,15 +290,11 @@ export function completeUserOnboardingInAtoms(
 export function signOutUserInAtoms(
 	registry: AtomRegistry.AtomRegistry
 ): StudentLearningLoopState {
+	clearByokBrowserStorage()
 	const guestId = UserId.makeUnsafe("guest")
-	return updateStudentLearningLoopAtom(registry, (current) => ({
-		...current,
-		summary: {
-			...current.summary,
-			userId: guestId
-		},
-		profile: createDefaultUserAcademicProfile(guestId)
-	}))
+	return updateStudentLearningLoopAtom(registry, () =>
+		createEmptyLearningLoopState(guestId)
+	)
 }
 
 export function requestTeacherVerificationInAtoms(

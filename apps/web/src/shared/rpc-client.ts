@@ -14,6 +14,7 @@ export type AhademyRpcTag =
 	| "ListTeacherVerificationRequests"
 	| "CreateThread"
 	| "ReplyToThread"
+	| "SubmitCommunityAnalogy"
 	| "CastHelpfulVote"
 	| "ListThreads"
 

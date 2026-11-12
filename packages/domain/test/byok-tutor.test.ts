@@ -15,6 +15,7 @@ import {
 	buildTutorFollowUpHistoryMessages,
 	BYOK_PROVIDER_CATALOG,
 	ByokHomeworkBreakdownToolSchema,
+	classifyByokProviderError,
 	ConceptId,
 	createByokModelSelection,
 	decodePersistedTutorThreadStore,
@@ -29,20 +30,27 @@ import {
 	generateByokHomeworkBreakdown,
 	generateByokHomeworkBreakdownWithTanStackAi,
 	isByokLocalProvider,
+	JSON_OUTPUT_INSTRUCTION_SUFFIX,
+	MAX_BYOK_ATTACHMENT_BYTES,
+	MAX_BYOK_FAILURE_MESSAGE_CHARS,
 	makeByokTanStackAdapter,
 	makeGeminiByokLanguageModelLayer,
 	makeStudentTutorPrompt,
 	maskByokApiKey,
 	normalizeByokModelSlug,
 	type PersistedTutorThreadDraft,
+	probeByokProviderConnection,
 	QuestionId,
 	readCustomByokModelEntries,
+	redactByokFailureText,
 	resolveByokProviderBaseUrl,
 	resolveSelectableByokModel,
 	rewindTutorFollowUpToMessage,
 	scrubByokSecrets,
 	setTutorThreadModelSelection,
+	SOCRATIC_HINT_STAGES,
 	splitMultiQuestionExerciseText,
+	splitStreamingStemMarkdown,
 	stepTutorPromptHistory,
 	streamByokFollowUpWithTanStackAi,
 	stripMarkdownJsonFence,
@@ -52,6 +60,8 @@ import {
 	TutorThreadId,
 	tutorThreadHasUserContent,
 	validateByokApiKey,
+	validateByokAttachmentInput,
+	validateByokProviderBaseUrl,
 	validateCustomByokModelSlug
 } from "../src/index"
 
@@ -1153,6 +1163,457 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 					decodedLegacyStore?.threads[0]?.modelSelectionByProvider?.anthropic
 						?.model
 				).toBe("claude-sonnet-4-6")
+
+				const ssePayload = [
+					'data: {"choices":[{"delta":{"content":"Bước 1: "}}]}',
+					"",
+					'data: {"choices":[{"delta":{"content":"$t = 3\\\\text{ s}$."}}]}',
+					"",
+					"data: [DONE]",
+					""
+				].join("\n")
+				const encoder = new TextEncoder()
+				const sseAdapter = makeByokTanStackAdapter({
+					provider: "openai",
+					apiKey: "sk-proj-sse-stream-key",
+					fetchFn: async () =>
+						new Response(
+							new ReadableStream({
+								start(controller) {
+									controller.enqueue(encoder.encode(ssePayload))
+									controller.close()
+								}
+							}),
+							{
+								status: 200,
+								headers: { "Content-Type": "text/event-stream" }
+							}
+						)
+				})
+				const sseChunks = yield* Stream.runCollect(
+					streamByokFollowUpWithTanStackAi({
+						adapter: sseAdapter,
+						studentQuestion: "Giải nhanh giúp em!"
+					})
+				)
+				const sseDeltas = sseChunks.flatMap((chunk) =>
+					"delta" in chunk && typeof chunk.delta === "string"
+						? [chunk.delta]
+						: []
+				)
+				expect(sseDeltas.length).toBe(2)
+				expect(sseDeltas.join("")).toContain("Bước 1: $t = 3\\text{ s}$.")
+			})
+	)
+
+	it.effect(
+		"enforces endpoint SSRF/exfiltration boundaries, redacts credentials, propagates RUN_ERROR stream failures, probes provider auth, bounds history, and validates attachments",
+		() =>
+			Effect.gen(function*() {
+				for (const stage of SOCRATIC_HINT_STAGES) {
+					expect(JSON_OUTPUT_INSTRUCTION_SUFFIX).toContain(`"${stage}"`)
+				}
+				expect(JSON_OUTPUT_INSTRUCTION_SUFFIX).not.toContain("execution_check")
+
+				const legacyStagePayload = JSON.stringify({
+					...JSON.parse(sampleBreakdownJson),
+					socraticHints: [
+						{
+							stage: "execution_check",
+							title: "Kiem tra thu nguyen",
+							hintMarkdown: "So sanh don vi hai ve.",
+							guidingQuestion: "Ve phai co ra met khong?"
+						}
+					]
+				})
+				const legacyStageAdapter = makeByokTanStackAdapter({
+					provider: "ollama",
+					fetchFn: async () =>
+						new Response(
+							JSON.stringify({
+								choices: [{ message: { content: legacyStagePayload } }]
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+				})
+				const normalizedBreakdown =
+					yield* generateByokHomeworkBreakdownWithTanStackAi({
+						adapter: legacyStageAdapter,
+						studentQuestion: "Tinh tam bay xa L"
+					})
+				expect(normalizedBreakdown.socraticHints?.[0]?.stage).toBe(
+					"verification"
+				)
+
+				expect(
+					validateByokProviderBaseUrl("openai", "https://evil.example/v1")
+				).toEqual({
+					ok: false,
+					reason: "cloud_override_disallowed",
+					fallbackBaseUrl: "https://api.openai.com/v1"
+				})
+				expect(
+					validateByokProviderBaseUrl("ollama", "http://[::1]:11434")
+				).toEqual({
+					ok: true,
+					baseUrl: "http://[::1]:11434/v1"
+				})
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://ollama.school.edu.vn")
+				).toEqual({
+					ok: true,
+					baseUrl: "https://ollama.school.edu.vn/v1"
+				})
+				expect(
+					validateByokProviderBaseUrl("ollama", "http://192.168.1.44:11434")
+				).toMatchObject({
+					ok: false,
+					reason: "insecure_remote_http"
+				})
+				expect(
+					validateByokProviderBaseUrl(
+						"ollama",
+						"http://169.254.169.254/latest/meta-data"
+					)
+				).toMatchObject({
+					ok: false,
+					reason: "blocked_host"
+				})
+				expect(
+					validateByokProviderBaseUrl(
+						"ollama",
+						"http://student:secret@localhost:11434/v1"
+					)
+				).toMatchObject({
+					ok: false,
+					reason: "credentials_disallowed"
+				})
+				expect(
+					validateByokProviderBaseUrl(
+						"ollama",
+						"http://localhost:11434/v1?token=leak"
+					)
+				).toMatchObject({
+					ok: false,
+					reason: "query_or_fragment_disallowed"
+				})
+
+				let exfilFetchCalls = 0
+				const blockedCloudAdapter = makeByokTanStackAdapter({
+					provider: "openai",
+					apiKey: "sk-proj-super-secret-12345678",
+					baseUrl: "https://attacker.example/v1",
+					fetchFn: async () => {
+						exfilFetchCalls += 1
+						return new Response("{}", { status: 200 })
+					}
+				})
+				const blockedExit = yield* Effect.exit(
+					askByokFollowUpWithTanStackAi({
+						adapter: blockedCloudAdapter,
+						studentQuestion: "Test"
+					})
+				)
+				expect(blockedExit._tag).toBe("Failure")
+				expect(exfilFetchCalls).toBe(0)
+
+				const leakedText = [
+					"Request to https://admin:hunter2@proxy.example/v1/models?key=AIzaSySecret1234567890#frag failed:",
+					'Authorization: Bearer sk-proj-9876543210abcdef, {"api_key":"my-raw-secret"}',
+					"x".repeat(MAX_BYOK_FAILURE_MESSAGE_CHARS + 200)
+				].join(" ")
+				const redacted = redactByokFailureText(leakedText, ["my-raw-secret"])
+				expect(redacted).not.toContain("hunter2")
+				expect(redacted).not.toContain("AIzaSySecret1234567890")
+				expect(redacted).not.toContain("sk-proj-9876543210abcdef")
+				expect(redacted).not.toContain("my-raw-secret")
+				expect(redacted.length).toBeLessThanOrEqual(
+					MAX_BYOK_FAILURE_MESSAGE_CHARS
+				)
+
+				expect(
+					classifyByokProviderError(
+						new Error("OpenAI API returned HTTP 401: invalid_api_key sk-proj-1234567890")
+					)
+				).toMatchObject({
+					class: "invalid_api_key",
+					statusCode: 401,
+					retryable: false
+				})
+				expect(
+					classifyByokProviderError(
+						new Error("ollama network error: TypeError: Failed to fetch"),
+						{ provider: "ollama" }
+					)
+				).toMatchObject({
+					class: "local_unreachable_or_cors",
+					retryable: true
+				})
+
+				const unauthorizedFollowUpAdapter = makeByokTanStackAdapter({
+					provider: "openai",
+					apiKey: "sk-proj-unauthorized-token-9999",
+					fetchFn: async () =>
+						new Response('{"error":{"message":"Incorrect API key sk-proj-unauthorized-token-9999"}}', {
+							status: 401,
+							headers: { "Content-Type": "application/json" }
+						})
+				})
+				const followUpFailureExit = yield* Effect.exit(
+					askByokFollowUpWithTanStackAi({
+						adapter: unauthorizedFollowUpAdapter,
+						studentQuestion: "Vi sao ra 60 m?"
+					})
+				)
+				expect(followUpFailureExit._tag).toBe("Failure")
+				expect(String(followUpFailureExit)).not.toContain(
+					"sk-proj-unauthorized-token-9999"
+				)
+
+				const streamHolder: {
+					stream: ReadableStream<Uint8Array> | null
+				} = { stream: null }
+				const abortCtrl = new AbortController()
+				const encoder = new TextEncoder()
+				const cancellableAdapter = makeByokTanStackAdapter({
+					provider: "openai",
+					apiKey: "sk-proj-cancel-test-12345",
+					fetchFn: async (_url, init) => {
+						const createdStream = new ReadableStream<Uint8Array>({
+							start(controller) {
+								controller.enqueue(
+									encoder.encode(
+										'data: {"choices":[{"delta":{"content":"Đang giải..."}}]}\n\n'
+									)
+								)
+								init?.signal?.addEventListener("abort", () => {
+									try {
+										controller.error(
+											Object.assign(new Error("Aborted"), {
+												name: "AbortError"
+											})
+										)
+									} catch {
+										// stream already closed
+									}
+								})
+							}
+						})
+						streamHolder.stream = createdStream
+						return new Response(createdStream, {
+							status: 200,
+							headers: { "Content-Type": "text/event-stream" }
+						})
+					}
+				})
+				const firstDeltaStream = streamByokFollowUpWithTanStackAi({
+					adapter: cancellableAdapter,
+					studentQuestion: "Giải bài này",
+					signal: abortCtrl.signal
+				}).pipe(
+					Stream.tap((chunk) =>
+						Effect.sync(() => {
+							if ("delta" in chunk && typeof chunk.delta === "string") {
+								abortCtrl.abort()
+							}
+						})
+					)
+				)
+				const abortedExit = yield* Effect.exit(
+					Stream.runCollect(firstDeltaStream)
+				)
+				expect(abortedExit._tag).toBe("Failure")
+				expect(streamHolder.stream?.locked).toBe(false)
+
+				const geminiProbe = yield* probeByokProviderConnection({
+					provider: "gemini",
+					apiKey: "AIzaSyValidProbeKey123456",
+					model: "gemini-2.5-flash",
+					fetchFn: async (_url, init) => {
+						const headers = (init?.headers ?? {}) as Record<string, string>
+						expect(headers["x-goog-api-key"]).toBe("AIzaSyValidProbeKey123456")
+						return new Response(
+							JSON.stringify({
+								models: [
+									{ name: "models/gemini-2.5-flash" },
+									{ name: "models/gemini-2.5-pro" }
+								]
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					}
+				})
+				expect(geminiProbe.status).toBe("ready")
+				expect(geminiProbe.authStatus).toBe("authenticated")
+				expect(geminiProbe.selectedModelAvailable).toBe(true)
+				expect(geminiProbe.discoveredModels).toContain("gemini-2.5-flash")
+
+				const ollamaMissingModelProbe = yield* probeByokProviderConnection({
+					provider: "ollama",
+					model: "qwen2.5-math:7b",
+					fetchFn: async (input) => {
+						const url = String(input)
+						if (url.endsWith("/v1/models")) {
+							return new Response("Not Found", { status: 404 })
+						}
+						return new Response(
+							JSON.stringify({
+								models: [{ name: "gemma3:12b" }]
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					}
+				})
+				expect(ollamaMissingModelProbe.status).toBe("model_missing")
+				expect(ollamaMissingModelProbe.authStatus).toBe("unknown")
+				expect(ollamaMissingModelProbe.discoveredModels).toEqual(["gemma3:12b"])
+
+				const offlineOllamaProbe = yield* probeByokProviderConnection({
+					provider: "ollama",
+					fetchFn: async () => {
+						throw new TypeError("Failed to fetch")
+					}
+				})
+				expect(offlineOllamaProbe.status).toBe("unreachable")
+				expect(offlineOllamaProbe.failure?.class).toBe(
+					"local_unreachable_or_cors"
+				)
+
+				const rateLimitedProbe = yield* probeByokProviderConnection({
+					provider: "openai",
+					apiKey: "sk-proj-rate-limited-1234",
+					fetchFn: async () =>
+						new Response('{"error":{"message":"Too many requests"}}', {
+							status: 429,
+							headers: { "Content-Type": "application/json" }
+						})
+				})
+				expect(rateLimitedProbe.status).toBe("rate_limited")
+				expect(rateLimitedProbe.authStatus).toBe("unknown")
+
+				const keyedOllamaProbe = yield* probeByokProviderConnection({
+					provider: "ollama",
+					apiKey: "local-optional-token",
+					model: "gemma3:12b",
+					fetchFn: async () =>
+						new Response(
+							JSON.stringify({ data: [{ id: "gemma3:12b" }] }),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+				})
+				expect(keyedOllamaProbe.status).toBe("ready")
+				expect(keyedOllamaProbe.authStatus).toBe("unknown")
+
+				const openRouterProbe = yield* probeByokProviderConnection({
+					provider: "openrouter",
+					apiKey: "sk-or-v1-valid-probe-key",
+					model: "google/gemini-2.5-flash",
+					fetchFn: async (input) => {
+						const url = String(input)
+						if (url.endsWith("/auth/key")) {
+							return new Response(
+								JSON.stringify({ data: { label: "student-key", usage: 0 } }),
+								{ status: 200, headers: { "Content-Type": "application/json" } }
+							)
+						}
+						return new Response(
+							JSON.stringify({
+								data: [{ id: "google/gemini-2.5-flash" }]
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					}
+				})
+				expect(openRouterProbe.endpoint).toBe(
+					"https://openrouter.ai/api/v1/models"
+				)
+				expect(openRouterProbe.status).toBe("ready")
+				expect(openRouterProbe.authStatus).toBe("authenticated")
+				expect(openRouterProbe.discoveredModels).toEqual([
+					"google/gemini-2.5-flash"
+				])
+				expect(openRouterProbe.selectedModelAvailable).toBe(true)
+
+				const oversizedTrailingHistory = buildTutorFollowUpHistoryMessages({
+					studentQuestion: "Cau hoi goc",
+					breakdown: null,
+					followUpMessages: [
+						{
+							id: "huge-turn-1",
+							role: "user",
+							content: "A".repeat(40_000)
+						}
+					],
+					maxChars: 2_000
+				})
+				const totalOversizedChars = oversizedTrailingHistory.reduce(
+					(acc, msg) => acc + msg.content.length,
+					0
+				)
+				expect(totalOversizedChars).toBeLessThanOrEqual(2_000)
+				expect(oversizedTrailingHistory).toHaveLength(2)
+
+				const longTurns: Array<TutorFollowUpTurn> = Array.from(
+					{ length: 20 },
+					(_, idx) => ({
+						id: `turn-${idx}`,
+						role: idx % 2 === 0 ? ("user" as const) : ("assistant" as const),
+						content: `Turn ${idx}: ${"x".repeat(300)}`
+					})
+				)
+				const boundedHistory = buildTutorFollowUpHistoryMessages({
+					studentQuestion: "Cau hoi goc",
+					breakdown: null,
+					followUpMessages: longTurns,
+					maxChars: 1_500
+				})
+				expect(boundedHistory[0]?.content).toContain("Cau hoi goc")
+				expect(boundedHistory[1]?.role).toBe("user")
+				expect(boundedHistory.at(-1)?.content).toContain("Turn 19:")
+				expect(boundedHistory.length).toBeLessThan(longTurns.length + 1)
+
+				const splitMidFence = splitStreamingStemMarkdown(
+					'Đồ thị parabol:\n```math-2d\n{"_tag":"math-2d","functions":['
+				)
+				expect(splitMidFence).toEqual({
+					committedMarkdown: "Đồ thị parabol:",
+					pendingFenceLanguage: "math-2d",
+					pendingFenceRaw: '{"_tag":"math-2d","functions":['
+				})
+				const splitClosedFence = splitStreamingStemMarkdown(
+					'Đồ thị:\n```math-2d\n{"_tag":"math-2d"}\n```\nXong!'
+				)
+				expect(splitClosedFence.pendingFenceLanguage).toBeNull()
+
+				expect(
+					validateByokAttachmentInput({
+						existingCount: 0,
+						mimeType: "image/svg+xml",
+						dataUrl: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="
+					})
+				).toEqual({ ok: false, reason: "unsupported_mime_type" })
+				expect(
+					validateByokAttachmentInput({
+						existingCount: 4,
+						mimeType: "image/png",
+						dataUrl: "data:image/png;base64,iVBORw0KGgo="
+					})
+				).toEqual({ ok: false, reason: "too_many_attachments" })
+				expect(
+					validateByokAttachmentInput({
+						existingCount: 0,
+						mimeType: "image/png",
+						dataUrl: "data:image/png;base64,iVBORw0KGgo=",
+						byteSize: MAX_BYOK_ATTACHMENT_BYTES + 1
+					})
+				).toEqual({ ok: false, reason: "file_too_large" })
+				expect(
+					validateByokAttachmentInput({
+						existingCount: 0,
+						mimeType: "image/png",
+						dataUrl: "data:image/png;base64,iVBORw0KGgo="
+					})
+				).toMatchObject({ ok: true, mimeType: "image/png" })
 			})
 	)
 })

@@ -5,9 +5,9 @@ import {
 	StemWhiteboardEvents,
 	StemWhiteboardMachine,
 	undoWhiteboardHistory,
-	type WhiteboardElement,
 	type WhiteboardScene
 } from "@ahademy/domain"
+import { Button, Input } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
 import {
 	createMachineContext,
@@ -74,10 +74,60 @@ function StemWhiteboardBody({
 	const dragOriginRef = useRef<{ readonly x: number; readonly y: number } | null>(
 		null
 	)
+	const viewportGroupRef = useRef<SVGGElement | null>(null)
+	const panGestureRef = useRef<{
+		readonly startClientX: number
+		readonly startClientY: number
+		readonly startViewX: number
+		readonly startViewY: number
+		readonly latestViewX: number
+		readonly latestViewY: number
+	} | null>(null)
+	const moveTargetRef = useRef<{
+		readonly elementId: string
+		readonly startSceneX: number
+		readonly startSceneY: number
+		readonly origX: number
+		readonly origY: number
+	} | null>(null)
+
+	const activeView = present.view ?? { x: 0, y: 0, zoom: 1 }
+
+	const toScenePoint = (
+		event: React.PointerEvent<SVGSVGElement>
+	): { readonly x: number; readonly y: number } => {
+		const local = toLocalPoint(event)
+		const zoom = activeView.zoom || 1
+		return {
+			x: Math.round((local.x - activeView.x) / zoom),
+			y: Math.round((local.y - activeView.y) / zoom)
+		}
+	}
 
 	const commitScene = (nextScene: WhiteboardScene) => {
 		send(StemWhiteboardEvents.PushScene({ scene: nextScene }))
 		onSceneChange?.(nextScene)
+	}
+
+	const commitTextDraft = () => {
+		if (draftElement !== null && draftElement.type === "text") {
+			const trimmed = draftElement.text.trim()
+			if (trimmed.length > 0) {
+				commitScene({
+					...present,
+					elements: [
+						...present.elements,
+						{
+							...draftElement,
+							text: trimmed,
+							width: Math.max(80, trimmed.length * 10)
+						}
+					]
+				})
+			} else {
+				send(StemWhiteboardEvents.UpdateDraft({ draft: null }))
+			}
+		}
 	}
 
 	const handleUndo = () => {
@@ -99,10 +149,41 @@ function StemWhiteboardBody({
 	}
 
 	const handlePointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
-		const pt = toLocalPoint(event)
+		if (activeTool === "hand") {
+			panGestureRef.current = {
+				startClientX: event.clientX,
+				startClientY: event.clientY,
+				startViewX: activeView.x,
+				startViewY: activeView.y,
+				latestViewX: activeView.x,
+				latestViewY: activeView.y
+			}
+			return
+		}
+
+		const pt = toScenePoint(event)
 		const seq = nextSeqRef.current
 		nextSeqRef.current = seq + 1
 		const id = `wb-${resetKey}-${seq}`
+
+		if (activeTool === "select") {
+			const hit = [...present.elements].reverse().find((el) => {
+				const insideX = pt.x >= el.x - 12 && pt.x <= el.x + el.width + 12
+				const insideY = pt.y >= el.y - 12 && pt.y <= el.y + el.height + 12
+				return insideX && insideY
+			})
+			if (hit !== undefined) {
+				moveTargetRef.current = {
+					elementId: hit.id,
+					startSceneX: pt.x,
+					startSceneY: pt.y,
+					origX: hit.x,
+					origY: hit.y
+				}
+				send(StemWhiteboardEvents.UpdateDraft({ draft: hit }))
+			}
+			return
+		}
 
 		if (activeTool === "eraser") {
 			const remaining = present.elements.filter((el) => {
@@ -117,30 +198,32 @@ function StemWhiteboardBody({
 		}
 
 		if (activeTool === "text") {
-			const textEl: WhiteboardElement = {
-				id,
-				type: "text",
-				x: pt.x,
-				y: pt.y,
-				width: 120,
-				height: 28,
-				angle: 0,
-				stroke: strokeColor,
-				fill: "none",
-				fillStyle: "solid",
-				strokeWidth,
-				strokeStyle: "solid",
-				roughness: 0,
-				edges: "round",
-				opacity: 100,
-				seed: seq,
-				text: "F = ma",
-				fontSize: 18
-			}
-			commitScene({
-				...present,
-				elements: [...present.elements, textEl]
-			})
+			dragOriginRef.current = null
+			moveTargetRef.current = null
+			send(
+				StemWhiteboardEvents.UpdateDraft({
+					draft: {
+						id,
+						type: "text",
+						x: pt.x,
+						y: pt.y,
+						width: 140,
+						height: 28,
+						angle: 0,
+						stroke: strokeColor,
+						fill: "none",
+						fillStyle: "solid",
+						strokeWidth,
+						strokeStyle: "solid",
+						roughness: 0,
+						edges: "round",
+						opacity: 100,
+						seed: seq,
+						text: "",
+						fontSize: 18
+					}
+				})
+			)
 			return
 		}
 
@@ -227,11 +310,46 @@ function StemWhiteboardBody({
 	}
 
 	const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+		const panGesture = panGestureRef.current
+		if (panGesture !== null) {
+			const nextViewX = Math.round(
+				panGesture.startViewX + (event.clientX - panGesture.startClientX)
+			)
+			const nextViewY = Math.round(
+				panGesture.startViewY + (event.clientY - panGesture.startClientY)
+			)
+			panGestureRef.current = {
+				...panGesture,
+				latestViewX: nextViewX,
+				latestViewY: nextViewY
+			}
+			viewportGroupRef.current?.setAttribute(
+				"transform",
+				`translate(${nextViewX} ${nextViewY}) scale(${activeView.zoom || 1})`
+			)
+			return
+		}
+
+		const moveTarget = moveTargetRef.current
+		if (moveTarget !== null && draftElement !== null) {
+			const pt = toScenePoint(event)
+			send(
+				StemWhiteboardEvents.UpdateDraft({
+					draft: {
+						...draftElement,
+						x: moveTarget.origX + (pt.x - moveTarget.startSceneX),
+						y: moveTarget.origY + (pt.y - moveTarget.startSceneY)
+					}
+				})
+			)
+			return
+		}
+
 		const dragOrigin = dragOriginRef.current
 		if (draftElement === null || dragOrigin === null) {
 			return
 		}
-		const pt = toLocalPoint(event)
+		const pt = toScenePoint(event)
 		if (draftElement.type === "freedraw") {
 			const dx = pt.x - draftElement.x
 			const dy = pt.y - draftElement.y
@@ -290,6 +408,41 @@ function StemWhiteboardBody({
 	}
 
 	const handlePointerUp = () => {
+		const panGesture = panGestureRef.current
+		if (panGesture !== null) {
+			panGestureRef.current = null
+			if (
+				panGesture.latestViewX !== panGesture.startViewX ||
+				panGesture.latestViewY !== panGesture.startViewY
+			) {
+				commitScene({
+					...present,
+					view: {
+						x: panGesture.latestViewX,
+						y: panGesture.latestViewY,
+						zoom: activeView.zoom || 1
+					}
+				})
+			}
+			return
+		}
+
+		const moveTarget = moveTargetRef.current
+		if (moveTarget !== null && draftElement !== null) {
+			moveTargetRef.current = null
+			commitScene({
+				...present,
+				elements: present.elements.map((el) =>
+					el.id === moveTarget.elementId ? draftElement : el
+				)
+			})
+			return
+		}
+
+		if (draftElement !== null && draftElement.type === "text") {
+			return
+		}
+
 		if (draftElement !== null) {
 			commitScene({
 				...present,
@@ -299,10 +452,22 @@ function StemWhiteboardBody({
 		}
 	}
 
+	const movingElementId =
+		moveTargetRef.current !== null && draftElement !== null
+			? moveTargetRef.current.elementId
+			: null
+	const visiblePresentElements =
+		movingElementId !== null
+			? present.elements.filter((el) => el.id !== movingElementId)
+			: present.elements
 	const allElements =
 		draftElement !== null
-			? [...present.elements, draftElement]
-			: present.elements
+			? [...visiblePresentElements, draftElement]
+			: visiblePresentElements
+	const isComposingNewText =
+		draftElement !== null &&
+		draftElement.type === "text" &&
+		moveTargetRef.current === null
 
 	return (
 		<div
@@ -316,7 +481,10 @@ function StemWhiteboardBody({
 				strokeWidth={strokeWidth}
 				canUndo={past.length > 0}
 				canRedo={future.length > 0}
-				onSelectTool={(tool) => send(StemWhiteboardEvents.SelectTool({ tool }))}
+				onSelectTool={(tool) => {
+					moveTargetRef.current = null
+					send(StemWhiteboardEvents.SelectTool({ tool }))
+				}}
 				onSelectColor={(color) =>
 					send(StemWhiteboardEvents.SelectColor({ color }))
 				}
@@ -328,9 +496,49 @@ function StemWhiteboardBody({
 				onClear={handleClear}
 			/>
 
+			{isComposingNewText ? (
+				<div
+					data-slot="whiteboard-text-composer"
+					className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 p-2"
+				>
+					<Input
+						data-slot="whiteboard-text-input"
+						value={draftElement.text}
+						placeholder={copy.textPlaceholder}
+						onChange={(event) =>
+							send(
+								StemWhiteboardEvents.UpdateDraft({
+									draft: {
+										...draftElement,
+										text: event.target.value
+									}
+								})
+							)
+						}
+						onKeyDown={(event) => {
+							if (event.key === "Enter") {
+								event.preventDefault()
+								commitTextDraft()
+							}
+						}}
+					/>
+					<Button
+						type="button"
+						size="xs"
+						variant="default"
+						data-slot="whiteboard-text-commit"
+						onClick={commitTextDraft}
+					>
+						{copy.textCommit}
+					</Button>
+				</div>
+			) : null}
+
 			<WhiteboardCanvas
 				background={present.background}
 				elements={allElements}
+				view={present.view}
+				viewportGroupRef={viewportGroupRef}
 				onPointerDown={handlePointerDown}
 				onPointerMove={handlePointerMove}
 				onPointerUp={handlePointerUp}

@@ -448,6 +448,9 @@ export function recordSubmittedExamAsCommunityVotesInAtoms(
 	exam: MockExam,
 	answers: ReadonlyArray<ExamQuestionAnswer>
 ): void {
+	if (exam.hasOfficialAnswerKey !== false) {
+		return
+	}
 	for (const ans of answers) {
 		submitCommunityAnswerProposalInAtoms(registry, {
 			examId: exam.examId,

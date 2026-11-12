@@ -2,6 +2,7 @@ import {
 	type BackwardNodeId,
 	type ConceptPack,
 	deriveMethodRecognitionAndTrapCheck,
+	deriveMistakeTransferCheck,
 	type ExamQuestionAnswer,
 	formatGradeOrTrackLabel,
 	formatStageLabel,
@@ -131,6 +132,12 @@ function ConceptReaderBody({
 	const [whatIfTwistSelections, setWhatIfTwistSelections] = useState<
 		Record<string, 0 | 1 | 2>
 	>({})
+	const [focusSection, setFocusSection] = useState<
+		"all" | "intuition" | "methods" | "practice" | "studio"
+	>("all")
+	const [repairTransferSelections, setRepairTransferSelections] = useState<
+		Record<string, 0 | 1 | 2>
+	>({})
 	if (prevResetKey !== resetKey) {
 		setPrevResetKey(resetKey)
 		setSelectedTypeIndex(0)
@@ -139,6 +146,8 @@ function ConceptReaderBody({
 		setSelectedMethodRecognitionId(null)
 		setSelectedTrapRuleId(null)
 		setWhatIfTwistSelections({})
+		setFocusSection("all")
+		setRepairTransferSelections({})
 	}
 	const [openCheckpointExerciseIds, setOpenCheckpointExerciseIds] = useState<
 		Record<string, boolean>
@@ -518,37 +527,99 @@ function ConceptReaderBody({
 						</div>
 					</CardHeader>
 					<CardContent className="space-y-2 text-xs">
-						{pendingTopicMistakes.map((mistake) => (
-							<div
-								key={mistake.mistakeId}
-								data-slot="topic-mistake-repair-row"
-								className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-card p-2.5"
-							>
-								<div className="space-y-1">
-									<p className="font-bold text-foreground">
-										{mistake.promptSummary}
-									</p>
-									<div className="text-muted-foreground">
-										<StemMarkdownRenderer
-											markdown={mistake.repairHintMarkdown}
-										/>
+						{pendingTopicMistakes.map((mistake) => {
+							const transferCheck = deriveMistakeTransferCheck(
+								mistake,
+								pack,
+								locale
+							)
+							const chosenTransferIdx =
+								repairTransferSelections[mistake.mistakeId]
+							return (
+								<div
+									key={mistake.mistakeId}
+									data-slot="topic-mistake-repair-row"
+									className="space-y-2.5 rounded border border-border bg-card p-3"
+								>
+									<div className="flex flex-wrap items-center justify-between gap-2">
+										<div className="space-y-1">
+											<p className="font-bold text-foreground">
+												{mistake.promptSummary}
+											</p>
+											<div className="text-muted-foreground">
+												<StemMarkdownRenderer
+													markdown={mistake.repairHintMarkdown}
+												/>
+											</div>
+										</div>
+										<Button
+											type="button"
+											size="xs"
+											variant="secondary"
+											data-slot="mark-topic-mistake-repaired-btn"
+											onClick={() =>
+												markMistakeRepairedInAtoms(registry, mistake.mistakeId)
+											}
+										>
+											{t.conceptReader.markRepairedButton}
+										</Button>
+									</div>
+
+									<div
+										data-slot="mistake-transfer-check"
+										className="space-y-2 rounded border border-border bg-muted/20 p-2.5"
+									>
+										<div className="text-foreground">
+											<StemMarkdownRenderer
+												markdown={transferCheck.promptMarkdown}
+											/>
+										</div>
+										<div className="flex flex-wrap gap-1.5">
+											{transferCheck.options.map((optText, optIdx) => {
+												const typedIdx = optIdx as 0 | 1 | 2
+												return (
+													<Button
+														key={`${mistake.mistakeId}-transfer-${typedIdx}`}
+														type="button"
+														size="xs"
+														variant={
+															chosenTransferIdx === typedIdx
+																? "default"
+																: "secondary"
+														}
+														data-slot="mistake-transfer-option-btn"
+														onClick={() => {
+															setRepairTransferSelections((prev) => ({
+																...prev,
+																[mistake.mistakeId]: typedIdx
+															}))
+															if (typedIdx === transferCheck.correctOptionIndex) {
+																markMistakeRepairedInAtoms(
+																	registry,
+																	mistake.mistakeId
+																)
+															}
+														}}
+													>
+														<StemMarkdownRenderer markdown={optText} />
+													</Button>
+												)
+											})}
+										</div>
+										{chosenTransferIdx !== undefined &&
+										chosenTransferIdx !== transferCheck.correctOptionIndex ? (
+											<p
+												role="status"
+												data-slot="mistake-transfer-feedback"
+												className="font-medium text-muted-foreground"
+											>
+												{t.conceptReader.transferRetryHint}
+											</p>
+										) : null}
 									</div>
 								</div>
-								<Button
-									type="button"
-									size="xs"
-									variant="secondary"
-									data-slot="mark-topic-mistake-repaired-btn"
-									onClick={() =>
-										markMistakeRepairedInAtoms(registry, mistake.mistakeId)
-									}
-								>
-									{locale === "en"
-										? "Got it • Mark Repaired"
-										: "Đã hiểu • Đánh dấu đã sửa lỗi"}
-								</Button>
-							</div>
-						))}
+							)
+						})}
 					</CardContent>
 				</Card>
 			) : null}
@@ -557,28 +628,67 @@ function ConceptReaderBody({
 				data-slot="student-lesson-flow-bar"
 				className="flex flex-wrap items-center justify-between gap-2 rounded-md border-2 border-border bg-muted/20 px-3.5 py-2.5 text-xs"
 			>
-				<div className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
-					<Badge variant="secondary">
+				<div className="flex flex-wrap items-center gap-1.5 font-semibold text-foreground">
+					<Button
+						type="button"
+						size="xs"
+						variant={focusSection === "all" ? "default" : "secondary"}
+						data-slot="lesson-flow-step-btn"
+						onClick={() => setFocusSection("all")}
+					>
+						{t.conceptReader.flowAllSteps}
+					</Button>
+					<Button
+						type="button"
+						size="xs"
+						variant={focusSection === "intuition" ? "default" : "secondary"}
+						data-slot="lesson-flow-step-btn"
+						onClick={() => setFocusSection("intuition")}
+					>
 						{locale === "en"
 							? "1. Intuition (ELI5 & Analogy)"
 							: "1. Trực giác ELI5 & Ẩn dụ"}
-					</Badge>
+					</Button>
 					<span aria-hidden="true" className="text-muted-foreground">
 						→
 					</span>
-					<Badge variant="secondary">
+					<Button
+						type="button"
+						size="xs"
+						variant={focusSection === "methods" ? "default" : "secondary"}
+						data-slot="lesson-flow-step-btn"
+						onClick={() => setFocusSection("methods")}
+					>
 						{locale === "en"
 							? "2. Multi-Method Reasoning"
 							: "2. Đa hướng giải mẫu"}
-					</Badge>
+					</Button>
 					<span aria-hidden="true" className="text-muted-foreground">
 						→
 					</span>
-					<Badge variant="secondary">
+					<Button
+						type="button"
+						size="xs"
+						variant={focusSection === "practice" ? "default" : "secondary"}
+						data-slot="lesson-flow-step-btn"
+						onClick={() => setFocusSection("practice")}
+					>
 						{locale === "en"
 							? "3. 3-Tier Practice"
 							: "3. Luyện tập 3 cấp độ"}
-					</Badge>
+					</Button>
+					<span aria-hidden="true" className="text-muted-foreground">
+						→
+					</span>
+					<Button
+						type="button"
+						size="xs"
+						variant={focusSection === "studio" ? "default" : "secondary"}
+						data-slot="lesson-flow-step-btn"
+						onClick={() => setFocusSection("studio")}
+					>
+						{t.conceptReader.flowStep4Studio}
+					</Button>
 				</div>
 				{allPracticeExercises.length > 0 ? (
 					<Badge
@@ -624,11 +734,12 @@ function ConceptReaderBody({
 				</Card>
 			) : null}
 
-			<section
-				aria-label={t.conceptReader.realWorldAria}
-				data-slot="concept-intuition-section"
-				className="space-y-4"
-			>
+			{focusSection === "all" || focusSection === "intuition" ? (
+				<section
+					aria-label={t.conceptReader.realWorldAria}
+					data-slot="concept-intuition-section"
+					className="space-y-4"
+				>
 				{pack.eli5Block !== undefined ? (
 					<Card size="sm" data-slot="concept-eli5-card">
 						<CardHeader>
@@ -687,14 +798,16 @@ function ConceptReaderBody({
 						</CardContent>
 					</Card>
 				</div>
-			</section>
+				</section>
+			) : null}
 
-			{activeProblemType !== undefined ? (
-				<section
-					aria-label="Phân dạng bài tập và đa phương pháp giải"
-					data-slot="problem-solving-workspace"
-					className="space-y-4"
-				>
+			{focusSection === "all" || focusSection === "methods" ? (
+				activeProblemType !== undefined ? (
+					<section
+						aria-label="Phân dạng bài tập và đa phương pháp giải"
+						data-slot="problem-solving-workspace"
+						className="space-y-4"
+					>
 					<Card size="sm">
 						<CardHeader className="space-y-3">
 							<div className="flex flex-wrap items-center justify-between gap-2">
@@ -788,7 +901,11 @@ function ConceptReaderBody({
 													: "Khi nào nên dùng: "}
 											</span>
 											<span className="text-muted-foreground">
-												{activeMethod.whenToUse}
+												{intuitionCheck.methodRecognition !== undefined &&
+												selectedMethodRecognitionId === null &&
+												!defaultRevealedSolutions
+													? t.conceptReader.methodSignalLockedCue
+													: activeMethod.whenToUse}
 											</span>
 										</div>
 										<div>
@@ -852,13 +969,14 @@ function ConceptReaderBody({
 																intuitionCheck.methodRecognition
 															if (
 																isFirstAttempt &&
-																methodCheck !== undefined &&
-																opt.methodId === methodCheck.correctMethodId
+																methodCheck !== undefined
 															) {
+																const isCorrectChoice =
+																	opt.methodId === methodCheck.correctMethodId
 																recordTopicAttempt({
 																	source: "checkpoint_step",
-																	isCorrect: true,
-																	isMethodRecognitionPass: true,
+																	isCorrect: isCorrectChoice,
+																	isMethodRecognitionPass: isCorrectChoice,
 																	promptSummary: methodCheck.scenarioSignal,
 																	repairHintMarkdown: opt.whenToUse
 																})
@@ -899,12 +1017,10 @@ function ConceptReaderBody({
 													: `2. Cảnh giác Bẫy sai lầm thường gặp — Để "${intuitionCheck.misconceptionTrap.promptQuestion}", biểu thức nào dưới đây ĐÚNG bản chất?`}
 											</p>
 											<div className="grid gap-2 sm:grid-cols-2">
-												{[
-													intuitionCheck.misconceptionTrap.correctRule,
-													intuitionCheck.misconceptionTrap.trapRule
-												].map((rule) => (
-													<Button
-														key={rule.nodeId}
+												{intuitionCheck.misconceptionTrap.orderedRules.map(
+													(rule) => (
+														<Button
+															key={rule.nodeId}
 														type="button"
 														size="xs"
 														variant={
@@ -937,7 +1053,8 @@ function ConceptReaderBody({
 															markdown={`$${rule.formulaLatex}$ — ${rule.explanation}`}
 														/>
 													</Button>
-												))}
+													)
+												)}
 											</div>
 											{selectedTrapRuleId !== null ? (
 												<div
@@ -972,9 +1089,11 @@ function ConceptReaderBody({
 				</section>
 			) : (
 				backwardStepperElement
-			)}
+			)
+		) : null}
 
-			{allPracticeExercises.length > 0 ? (
+			{(focusSection === "all" || focusSection === "practice") &&
+			allPracticeExercises.length > 0 ? (
 				<section
 					aria-label={
 						locale === "en"
@@ -1426,6 +1545,9 @@ function ConceptReaderBody({
 												size="xs"
 												variant="secondary"
 												data-slot="reveal-practice-methods-btn"
+												disabled={
+													checkResult === undefined && !defaultRevealedSolutions
+												}
 												onClick={() =>
 													setRevealedMethodExerciseIds((prev) => ({
 														...prev,
@@ -1457,9 +1579,7 @@ function ConceptReaderBody({
 														})
 													}
 												>
-													{locale === "en"
-														? "Ask AI Tutor (BYOK) to Review My Approach"
-														: "Nhờ Gia sư AI (BYOK) nhận xét cách giải của em"}
+													{t.conceptReader.practiceAskAiButton}
 												</Button>
 											) : null}
 										</div>
@@ -1472,12 +1592,11 @@ function ConceptReaderBody({
 											>
 												<p className="font-bold text-foreground">
 													{checkResult.isCorrect
-														? locale === "en"
-															? "Correct answer! Compare the solution methods below."
-															: "Đáp án chính xác! Hãy đối chiếu các hướng giải khác nhau bên dưới để hiểu sâu hơn."
-														: locale === "en"
-															? `Not quite (${checkResult.pointsEarned}/${checkResult.maxPoints} pts). Check the intermediate steps or explanation below.`
-															: `Chưa chính xác (${checkResult.pointsEarned}/${checkResult.maxPoints} điểm). Hãy bật kiểm tra từng bước trung gian hoặc xem phân tích bên dưới.`}
+														? t.conceptReader.practiceCorrectFeedback
+														: t.conceptReader.practiceIncorrectFeedbackFormat(
+																checkResult.pointsEarned,
+																checkResult.maxPoints
+															)}
 												</p>
 												<div className="mt-1 text-muted-foreground">
 													<StemMarkdownRenderer
@@ -1648,12 +1767,14 @@ function ConceptReaderBody({
 				</section>
 			) : null}
 
-			<ConceptStudyStudioSection
-				resetKey={resetKey}
-				pack={pack}
-				defaultStudioTab={defaultStudioTab}
-				onAskAiAboutExercise={onAskAiAboutExercise}
-			/>
+			{focusSection === "all" || focusSection === "studio" ? (
+				<ConceptStudyStudioSection
+					resetKey={resetKey}
+					pack={pack}
+					defaultStudioTab={defaultStudioTab}
+					onAskAiAboutExercise={onAskAiAboutExercise}
+				/>
+			) : null}
 		</article>
 	)
 }

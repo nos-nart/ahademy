@@ -156,6 +156,19 @@ export interface OxlintJSXExpressionContainerNode extends OxlintBaseNode {
   readonly type: "JSXExpressionContainer";
 }
 
+export interface OxlintJSXTextNode extends OxlintBaseNode {
+  readonly type: "JSXText";
+  readonly value: string;
+}
+
+export interface OxlintTemplateElementNode extends OxlintBaseNode {
+  readonly type: "TemplateElement";
+  readonly value: {
+    readonly raw: string;
+    readonly cooked?: string | null | undefined;
+  };
+}
+
 export interface OxlintJSXOpeningElementNode extends OxlintBaseNode {
   readonly type: "JSXOpeningElement";
   readonly name:
@@ -245,7 +258,9 @@ export type OxlintAstNode =
   | OxlintJSXNamespacedNameNode
   | OxlintJSXAttributeNode
   | OxlintJSXExpressionContainerNode
+  | OxlintJSXTextNode
   | OxlintJSXOpeningElementNode
+  | OxlintTemplateElementNode
   | OxlintTryStatementNode;
 
 export interface OxlintScopeDefinition {
@@ -289,6 +304,8 @@ export interface OxlintVisitorObject {
   readonly ImportDeclaration?: ((node: OxlintImportDeclarationNode) => void) | undefined;
   readonly ImportExpression?: ((node: OxlintImportExpressionNode) => void) | undefined;
   readonly JSXOpeningElement?: ((node: OxlintJSXOpeningElementNode) => void) | undefined;
+  readonly JSXText?: ((node: OxlintJSXTextNode) => void) | undefined;
+  readonly Literal?: ((node: OxlintLiteralNode) => void) | undefined;
   readonly MemberExpression?: ((node: OxlintMemberExpressionNode) => void) | undefined;
   readonly NewExpression?: ((node: OxlintNewExpressionNode) => void) | undefined;
   readonly Program?: ((node: OxlintProgramNode) => void) | undefined;
@@ -296,6 +313,7 @@ export interface OxlintVisitorObject {
   readonly TaggedTemplateExpression?:
     | ((node: OxlintTaggedTemplateExpressionNode) => void)
     | undefined;
+  readonly TemplateElement?: ((node: OxlintTemplateElementNode) => void) | undefined;
   readonly TryStatement?: ((node: OxlintTryStatementNode) => void) | undefined;
   readonly TSAsExpression?: ((node: OxlintTSAsExpressionNode) => void) | undefined;
   readonly TSTypeAssertion?: ((node: OxlintTSTypeAssertionNode) => void) | undefined;
