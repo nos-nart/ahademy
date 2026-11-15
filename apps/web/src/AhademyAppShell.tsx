@@ -823,6 +823,49 @@ function AhademyAppShellBody({
 		)
 	}
 
+	if (activeTab === "tutor") {
+		return (
+			<div
+				data-slot="app-shell"
+				data-layout="tutor-fullscreen"
+				data-theme={theme}
+				className={`flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
+			>
+				<div
+					data-slot="route-transition-stage"
+					data-route-tab="tutor"
+					className="flex h-full w-full flex-1 overflow-hidden"
+				>
+					<ByokHomeworkSolverDrawer
+						key={
+							activeAiRequest
+								? `${activeAiRequest.question.questionId}:${activeAiRequest.coachingStyle}`
+								: activeConcept.conceptId
+						}
+						mode="page"
+						conceptId={activeConcept.conceptId}
+						conceptPack={activeConcept}
+						availableConceptPacks={seedPacks}
+						onSelectConceptId={(nextId) => setSelectedConceptId(nextId)}
+						onBackToLearn={() => selectTab("learn")}
+						onOpenStudioPage={() => selectTab("studio")}
+						onAskAiAboutExercise={(request) => {
+							setActiveAiRequest(request)
+						}}
+						onShareAnalogy={(analogy) => {
+							submitCommunityAnalogyInAtoms(registry, {
+								conceptId: activeConcept.conceptId,
+								title: analogy.title,
+								bodyMarkdown: analogy.bodyMarkdown
+							})
+						}}
+						{...buildByokCoachingProps(activeAiRequest, t.byok)}
+					/>
+				</div>
+			</div>
+		)
+	}
+
 	return (
 		<div
 			data-slot="app-shell"
@@ -1053,13 +1096,9 @@ function AhademyAppShellBody({
 
 			<main
 				data-slot="app-container"
-				className={
-					activeTab === "tutor"
-						? "w-full max-w-none flex-1 space-y-6 px-4 py-4 sm:px-6"
-						: `${SHELL_CONTAINER_CLASS} flex-1 space-y-8 py-8`
-				}
+				className={`${SHELL_CONTAINER_CLASS} flex-1 space-y-8 py-8`}
 			>
-				{isByokDrawerOpen && activeTab !== "tutor" && (
+				{isByokDrawerOpen && (
 					<div
 						data-slot="byok-chat-drawer-overlay"
 						className="fixed inset-0 z-50 flex justify-end bg-foreground/25 backdrop-blur-[1px]"
@@ -1298,37 +1337,6 @@ function AhademyAppShellBody({
 								setIsByokDrawerOpen(true)
 							}}
 						/>
-					)}
-
-					{activeTab === "tutor" && (
-						<div
-							data-slot="studio-and-tutor-workspace"
-							className="w-full space-y-4"
-						>
-							<ByokHomeworkSolverDrawer
-								key={
-									activeAiRequest
-										? `${activeAiRequest.question.questionId}:${activeAiRequest.coachingStyle}`
-										: activeConcept.conceptId
-								}
-								mode="page"
-								conceptId={activeConcept.conceptId}
-								conceptPack={activeConcept}
-								availableConceptPacks={seedPacks}
-								onSelectConceptId={(nextId) => setSelectedConceptId(nextId)}
-								onAskAiAboutExercise={(request) => {
-									setActiveAiRequest(request)
-								}}
-								onShareAnalogy={(analogy) => {
-									submitCommunityAnalogyInAtoms(registry, {
-										conceptId: activeConcept.conceptId,
-										title: analogy.title,
-										bodyMarkdown: analogy.bodyMarkdown
-									})
-								}}
-								{...buildByokCoachingProps(activeAiRequest, t.byok)}
-							/>
-						</div>
 					)}
 
 					{activeTab === "settings" && (

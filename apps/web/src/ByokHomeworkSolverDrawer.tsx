@@ -72,6 +72,9 @@ import {
 	CardHeader,
 	CardTitle,
 	Input,
+	ResizableHandle,
+	ResizablePanel,
+	ResizablePanelGroup,
 	Select,
 	SensitiveInput,
 	StemMarkdownRenderer,
@@ -246,6 +249,8 @@ export interface ByokHomeworkSolverDrawerProps {
 				readonly bodyMarkdown: string
 		  }) => void)
 		| undefined
+	readonly onBackToLearn?: (() => void) | undefined
+	readonly onOpenStudioPage?: (() => void) | undefined
 	readonly onOpenFullPageTutor?: (() => void) | undefined
 	readonly onCloseDrawer?: (() => void) | undefined
 	readonly fetchFn?: typeof globalThis.fetch | undefined
@@ -415,6 +420,7 @@ const buildStudentTutorContextFromItem = (
 })
 
 interface ByokProviderConfigPanelProps {
+	readonly compact?: boolean | undefined
 	readonly provider: ByokProviderKind
 	readonly selectedModel: string
 	readonly availableModels: ReadonlyArray<CustomByokModelEntry>
@@ -442,6 +448,7 @@ interface ByokProviderConfigPanelProps {
 }
 
 function ByokProviderConfigPanel({
+	compact = false,
 	provider,
 	selectedModel,
 	availableModels,
@@ -479,7 +486,13 @@ function ByokProviderConfigPanel({
 			: null
 	return (
 		<div className="space-y-3">
-			<div className="grid gap-3 rounded-lg border border-border bg-muted/20 p-3 sm:grid-cols-3">
+			<div
+				className={
+					compact
+						? "grid grid-cols-1 gap-2.5 rounded border border-border bg-muted/20 p-2.5"
+						: "grid gap-3 rounded-lg border border-border bg-muted/20 p-3 sm:grid-cols-3"
+				}
+			>
 				<div className="space-y-1">
 					<label
 						htmlFor="byok-provider-trigger"
@@ -1188,6 +1201,7 @@ function ByokManualQuestionBuilderPanel({
 
 export interface ByokFollowUpChatCardProps {
 	readonly resetKey: string
+	readonly variant?: "card" | "canvas" | undefined
 	readonly followUpMessages: ReadonlyArray<TutorFollowUpTurn>
 	readonly followUpDraft: string
 	readonly suggestedFollowUps: ReadonlyArray<string>
@@ -1211,6 +1225,7 @@ export interface ByokFollowUpChatCardProps {
 }
 
 function ByokFollowUpChatCardBody({
+	variant = "card",
 	followUpMessages,
 	followUpDraft,
 	suggestedFollowUps,
@@ -1356,32 +1371,610 @@ function ByokFollowUpChatCardBody({
 		followUpInputRef.current?.focus()
 	}
 
-	return (
-		<Card
-			data-slot="byok-followup-chat"
-			onKeyDown={(e) => {
-				if (isSendingFollowUp || suggestedFollowUps.length === 0) {
-					return
-				}
-				const target = e.target as HTMLElement | null
-				const isEditableTarget =
-					target?.tagName === "INPUT" ||
-					target?.tagName === "TEXTAREA" ||
-					target?.isContentEditable === true
-				const shortcutIdx = resolveSuggestionShortcutIndex(
-					e,
-					!isEditableTarget
-				)
-				if (shortcutIdx === null) {
-					return
-				}
-				const chosen = suggestedFollowUps[shortcutIdx]
-				if (chosen !== undefined) {
-					e.preventDefault()
-					triggerSendFollowUp(chosen)
-				}
-			}}
+	const handleRootKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+		if (isSendingFollowUp || suggestedFollowUps.length === 0) {
+			return
+		}
+		const target = e.target as HTMLElement | null
+		const isEditableTarget =
+			target?.tagName === "INPUT" ||
+			target?.tagName === "TEXTAREA" ||
+			target?.isContentEditable === true
+		const shortcutIdx = resolveSuggestionShortcutIndex(e, !isEditableTarget)
+		if (shortcutIdx === null) {
+			return
+		}
+		const chosen = suggestedFollowUps[shortcutIdx]
+		if (chosen !== undefined) {
+			e.preventDefault()
+			triggerSendFollowUp(chosen)
+		}
+	}
+
+	const messagesAndSuggestionsNode = (
+		<>
+			{followUpMessages.length > 0 && (
+				<div className="space-y-2">
+					<div className="flex items-stretch gap-2">
+						{minimapItems.length > 0 && (
+							<nav
+								data-slot="byok-followup-minimap"
+								aria-label={byokMessages.followupMinimapAria}
+								className="flex flex-col items-center justify-between gap-1 rounded border border-border bg-muted/30 px-1.5 py-2"
+							>
+								<button
+									type="button"
+									data-slot="byok-followup-minimap-prev"
+									aria-label={byokMessages.followupMinimapPrevButton}
+									title={byokMessages.followupMinimapPrevButton}
+									disabled={activeMinimapIndex <= 0}
+									onClick={() => {
+										const prevItem =
+											minimapItems[Math.max(0, activeMinimapIndex - 1)]
+										if (prevItem !== undefined) {
+											handleSelectMinimapTurn(prevItem.userMessageId)
+										}
+									}}
+									className="rounded px-1 py-0.5 text-[10px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+								>
+									↑
+								</button>
+								<div className="relative flex flex-1 flex-col items-center justify-center gap-1.5 py-1">
+									<div
+										aria-hidden="true"
+										className="pointer-events-none absolute inset-y-1 w-px bg-border"
+									/>
+									{minimapItems.map((item) => {
+										const isActive =
+											resolvedActiveMinimapTurnId === item.userMessageId
+										return (
+											<button
+												key={item.id}
+												type="button"
+												data-slot="byok-followup-minimap-dot"
+												data-turn-id={item.userMessageId}
+												data-active={isActive ? "true" : "false"}
+												aria-label={byokMessages.followupMinimapTurnLabelFormat(
+													item.turnNumber
+												)}
+												title={`${byokMessages.followupMinimapTurnLabelFormat(item.turnNumber)}: ${item.userText}`}
+												onClick={() =>
+													handleSelectMinimapTurn(item.userMessageId)
+												}
+												onMouseEnter={() =>
+													setHoveredMinimapTurnId(item.userMessageId)
+												}
+												onMouseLeave={() => setHoveredMinimapTurnId(null)}
+												onFocus={() =>
+													setHoveredMinimapTurnId(item.userMessageId)
+												}
+												onBlur={() => setHoveredMinimapTurnId(null)}
+												className={`relative z-10 flex h-4 w-4 items-center justify-center rounded-full border text-[9px] font-bold transition-transform ${
+													isActive
+														? "scale-110 border-primary bg-primary text-primary-foreground"
+														: "border-border bg-background text-muted-foreground hover:border-primary/60 hover:text-foreground"
+												}`}
+											>
+												{item.turnNumber}
+											</button>
+										)
+									})}
+								</div>
+								<button
+									type="button"
+									data-slot="byok-followup-minimap-next"
+									aria-label={byokMessages.followupMinimapNextButton}
+									title={byokMessages.followupMinimapNextButton}
+									disabled={
+										activeMinimapIndex < 0 ||
+										activeMinimapIndex >= minimapItems.length - 1
+									}
+									onClick={() => {
+										const nextItem =
+											minimapItems[
+												Math.min(
+													minimapItems.length - 1,
+													activeMinimapIndex + 1
+												)
+											]
+										if (nextItem !== undefined) {
+											handleSelectMinimapTurn(nextItem.userMessageId)
+										}
+									}}
+									className="rounded px-1 py-0.5 text-[10px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+								>
+									↓
+								</button>
+							</nav>
+						)}
+
+						<div
+							ref={timelineContainerRef}
+							data-slot="byok-followup-timeline"
+							onScroll={handleTimelineScroll}
+							className={
+								variant === "canvas"
+									? "flex-1 space-y-3 rounded border border-border bg-muted/10 p-3.5 text-xs"
+									: "max-h-60 flex-1 space-y-2 overflow-y-auto rounded border border-border bg-muted/15 p-2.5 text-xs"
+							}
+						>
+							{followUpMessages.map((msg) => {
+								const msgSkills =
+									msg.role === "user"
+										? extractInlineTutorSkills(msg.content)
+										: []
+								return (
+									<div
+										key={msg.id}
+										{...(msg.role === "user"
+											? { "data-followup-turn-id": msg.id }
+											: {})}
+										className={`rounded p-2.5 ${
+											msg.role === "user"
+												? "bg-primary/10 font-medium"
+												: "border border-border bg-background"
+										}`}
+									>
+										<div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+											<div className="flex flex-wrap items-center gap-1.5">
+												<p className="text-[11px] font-bold uppercase text-muted-foreground">
+													{msg.role === "user"
+														? byokMessages.followupYouLabel
+														: "Ahademy AI Tutor"}
+												</p>
+												{msgSkills.map((sk) => (
+													<Badge
+														key={sk.id}
+														variant="secondary"
+														data-slot="composer-active-skill-chip"
+														className="text-[10px]"
+													>
+														{sk.mentionToken}
+													</Badge>
+												))}
+											</div>
+											{msg.role === "user" && (
+												<Button
+													type="button"
+													size="xs"
+													variant="ghost"
+													data-slot="byok-followup-rewind-button"
+													onClick={() => handleRewindClick(msg.id)}
+												>
+													{byokMessages.followupRewindButton}
+												</Button>
+											)}
+											{msg.role === "assistant" &&
+												streamingTurnId === msg.id && (
+													<span
+														data-slot="byok-streaming-indicator"
+														className="text-[11px] font-medium text-primary"
+													>
+														{byokMessages.streamingIndicator}
+													</span>
+												)}
+										</div>
+										<StemMarkdownRenderer
+											markdown={msg.content}
+											isStreaming={streamingTurnId === msg.id}
+										/>
+									</div>
+								)
+							})}
+						</div>
+					</div>
+
+					{previewMinimapItem !== null && (
+						<div
+							data-slot="byok-followup-minimap-preview"
+							className="rounded border border-border bg-muted/20 p-2 text-xs"
+						>
+							<div className="flex items-center justify-between gap-2">
+								<span className="font-semibold text-primary">
+									{byokMessages.followupMinimapTurnLabelFormat(
+										previewMinimapItem.turnNumber
+									)}
+								</span>
+								<span className="truncate font-medium">
+									{previewMinimapItem.userText}
+								</span>
+							</div>
+							<p className="mt-0.5 line-clamp-1 text-muted-foreground">
+								{previewMinimapItem.assistantText ||
+									byokMessages.followupMinimapAwaitingReply}
+							</p>
+						</div>
+					)}
+				</div>
+			)}
+
+			{!isSendingFollowUp && suggestedFollowUps.length > 0 && (
+				<div
+					data-slot="byok-followup-suggestions"
+					className="space-y-1.5 rounded-lg border border-border bg-muted/20 p-2.5"
+				>
+					<p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+						{byokMessages.followupSuggestionsLabel}
+					</p>
+					<div className="flex flex-col gap-1.5">
+						{suggestedFollowUps.map((suggestion, idx) => (
+							<div
+								key={suggestion}
+								className="flex items-center justify-between gap-1.5 rounded border border-border bg-background px-2 py-1 text-xs"
+							>
+								<button
+									type="button"
+									data-slot="byok-followup-suggestion-chip"
+									disabled={isSendingFollowUp}
+									onClick={() => {
+										triggerSendFollowUp(suggestion)
+									}}
+									className="flex flex-1 items-center gap-2 text-left font-medium hover:text-primary disabled:opacity-50"
+								>
+									<Badge variant="outline">{idx + 1}</Badge>
+									<span>{suggestion}</span>
+								</button>
+								<Button
+									type="button"
+									size="xs"
+									variant="ghost"
+									data-slot="byok-followup-suggestion-insert"
+									disabled={isSendingFollowUp}
+									onClick={() => {
+										const displacedDraft =
+											promptHistoryState.savedLiveDraft.trim().length > 0
+												? promptHistoryState.savedLiveDraft
+												: followUpDraft.trim().length > 0 &&
+													  followUpDraft.trim() !== suggestion.trim()
+													? followUpDraft
+													: ""
+										onFollowUpDraftChange(suggestion)
+										setPromptHistoryState({
+											cursorIndex: null,
+											savedLiveDraft: displacedDraft
+										})
+										followUpInputRef.current?.focus()
+									}}
+								>
+									{byokMessages.followupSuggestionInsertButton}
+								</Button>
+							</div>
+						))}
+					</div>
+				</div>
+			)}
+		</>
+	)
+
+	const composerNode = (
+		<div
+			data-slot="tutor-chat-composer"
+			className="relative space-y-2 rounded border-2 border-border bg-card p-2.5 shadow-xs"
 		>
+			{activeSkillTrigger !== null && matchingSkills.length > 0 && (
+				<div
+					data-slot="composer-skill-menu"
+					role="listbox"
+					aria-label={workspaceCopy.skillMenuTitle}
+					className={
+						variant === "canvas"
+							? "absolute bottom-full left-0 right-0 z-30 mb-2 space-y-1 rounded border-2 border-border bg-background p-2 shadow-lg"
+							: "space-y-1 rounded border-2 border-border bg-background p-2 shadow-md"
+					}
+				>
+					<p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+						{workspaceCopy.skillMenuTitle}
+					</p>
+					<div className="grid gap-1 sm:grid-cols-2">
+						{matchingSkills.map((skill) => (
+							<button
+								key={skill.id}
+								type="button"
+								role="option"
+								aria-selected={false}
+								data-slot="composer-skill-option"
+								data-skill-id={skill.id}
+								onClick={() => handlePickSkill(skill)}
+								className="flex flex-col items-start gap-0.5 rounded border border-border bg-muted/20 px-2.5 py-1.5 text-left text-xs transition-colors hover:border-primary hover:bg-primary/10"
+							>
+								<div className="flex w-full items-center justify-between gap-1.5">
+									<span className="font-mono font-bold text-primary">
+										{skill.mentionToken}
+									</span>
+									<Badge
+										variant={
+											skill.kind === "studio" ? "secondary" : "outline"
+										}
+									>
+										{skill.kind === "studio"
+											? workspaceCopy.skillKindStudioBadge
+											: workspaceCopy.skillKindCoachingBadge}
+									</Badge>
+								</div>
+								<span className="font-semibold text-foreground">
+									{skill.label[locale]}
+								</span>
+								<span className="line-clamp-1 text-[11px] text-muted-foreground">
+									{skill.description[locale]}
+								</span>
+							</button>
+						))}
+					</div>
+				</div>
+			)}
+
+			{draftSkills.length > 0 && (
+				<div
+					data-slot="composer-active-skills"
+					className="flex flex-wrap items-center gap-1.5"
+				>
+					{draftSkills.map((skill) => (
+						<Badge
+							key={skill.id}
+							variant="secondary"
+							data-slot="composer-active-skill-chip"
+							className="text-[11px]"
+						>
+							{skill.mentionToken} • {skill.label[locale]}
+						</Badge>
+					))}
+				</div>
+			)}
+
+			<div className="flex items-center gap-2">
+				<Input
+					ref={followUpInputRef}
+					data-slot="byok-followup-input"
+					value={followUpDraft}
+					onChange={(e) => {
+						const nextDraft = e.target.value
+						setPromptHistoryState({
+							cursorIndex: null,
+							savedLiveDraft: ""
+						})
+						onFollowUpDraftChange(nextDraft)
+					}}
+					onKeyDown={(e) => {
+						if (
+							e.key === "Tab" &&
+							activeSkillTrigger !== null &&
+							matchingSkills[0] !== undefined
+						) {
+							e.preventDefault()
+							handlePickSkill(matchingSkills[0])
+							return
+						}
+						const shortcutIdx = resolveSuggestionShortcutIndex(e, false)
+						if (shortcutIdx !== null && !isSendingFollowUp) {
+							const chosen = suggestedFollowUps[shortcutIdx]
+							if (chosen !== undefined) {
+								e.preventDefault()
+								e.stopPropagation()
+								triggerSendFollowUp(chosen)
+								return
+							}
+						}
+						if (
+							e.key === "Enter" &&
+							!e.shiftKey &&
+							!e.nativeEvent.isComposing
+						) {
+							e.preventDefault()
+							if (!isSendingFollowUp) {
+								triggerSendFollowUp()
+							}
+							return
+						}
+						if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+							const stepped = stepTutorPromptHistory({
+								followUpMessages,
+								currentDraft: followUpDraft,
+								state: promptHistoryState,
+								direction: e.key === "ArrowUp" ? "up" : "down"
+							})
+							if (stepped !== null) {
+								e.preventDefault()
+								setPromptHistoryState(stepped.nextState)
+								onFollowUpDraftChange(stepped.nextDraft)
+							}
+						}
+					}}
+					placeholder={byokMessages.followupPlaceholder}
+					className="text-xs"
+				/>
+				<Button
+					type="button"
+					size="sm"
+					data-slot="byok-followup-send-button"
+					disabled={isSendingFollowUp}
+					onClick={() => {
+						triggerSendFollowUp()
+					}}
+				>
+					{isSendingFollowUp
+						? byokMessages.followupSendingButton
+						: byokMessages.followupSendButton}
+				</Button>
+				{isSendingFollowUp && onStopStreaming !== undefined && (
+					<Button
+						type="button"
+						size="sm"
+						variant="destructive"
+						data-slot="byok-stop-turn-button"
+						onClick={onStopStreaming}
+					>
+						{byokMessages.stopTurnButton}
+					</Button>
+				)}
+			</div>
+
+			<div
+				data-slot="composer-controls-bar"
+				className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2"
+			>
+				<div className="flex flex-wrap items-center gap-1.5">
+					<Button
+						type="button"
+						size="xs"
+						variant="outline"
+						data-slot="composer-skill-trigger-button"
+						onClick={() => {
+							const nextDraft =
+								followUpDraft.length === 0 || /\s$/.test(followUpDraft)
+									? `${followUpDraft}@`
+									: `${followUpDraft} @`
+							onFollowUpDraftChange(nextDraft)
+							followUpInputRef.current?.focus()
+						}}
+					>
+						{workspaceCopy.skillButtonLabel}
+					</Button>
+
+					{provider !== undefined &&
+						selectedModel !== undefined &&
+						availableModels !== undefined &&
+						onSelectProvider !== undefined &&
+						onSelectModel !== undefined && (
+							<div
+								data-slot="composer-provider-model-picker"
+								className="flex flex-wrap items-center gap-1.5"
+							>
+								<span
+									aria-hidden="true"
+									className={`inline-block size-2 rounded-full ${
+										hasConfiguredAuth ? "bg-emerald-500" : "bg-amber-500"
+									}`}
+								/>
+								<div className="w-36">
+									<Select.Root
+										value={provider}
+										onValueChange={(next) => {
+											if (isByokProviderKind(next)) {
+												onSelectProvider(next)
+											}
+										}}
+									>
+										<Select.Trigger
+											data-slot="composer-provider-select"
+											aria-label={byokMessages.providerLabel}
+											className="h-7 text-[11px] font-semibold"
+										>
+											<Select.Value>
+												{BYOK_PROVIDER_CATALOG[provider].label}
+											</Select.Value>
+											<Select.Icon />
+										</Select.Trigger>
+										<Select.Portal>
+											<Select.Positioner>
+												<Select.Popup>
+													<Select.List>
+														{ALL_PROVIDERS.map((provId) => (
+															<Select.Item key={provId} value={provId}>
+																<Select.ItemText>
+																	{BYOK_PROVIDER_CATALOG[provId].label}
+																</Select.ItemText>
+																<Select.ItemIndicator>
+																	✓
+																</Select.ItemIndicator>
+															</Select.Item>
+														))}
+													</Select.List>
+												</Select.Popup>
+											</Select.Positioner>
+										</Select.Portal>
+									</Select.Root>
+								</div>
+
+								<div className="w-44">
+									<Select.Root
+										value={selectedModel}
+										onValueChange={(next) => {
+											if (typeof next === "string" && next.length > 0) {
+												onSelectModel(next)
+											}
+										}}
+									>
+										<Select.Trigger
+											data-slot="composer-model-select"
+											aria-label={byokMessages.modelLabel}
+											className="h-7 font-mono text-[11px] font-semibold"
+										>
+											<Select.Value>{selectedModel}</Select.Value>
+											<Select.Icon />
+										</Select.Trigger>
+										<Select.Portal>
+											<Select.Positioner>
+												<Select.Popup>
+													<Select.List>
+														{availableModels.map((modelOption) => (
+															<Select.Item
+																key={modelOption.slug}
+																value={modelOption.slug}
+															>
+																<Select.ItemText>
+																	{modelOption.label}
+																</Select.ItemText>
+																<Select.ItemIndicator>
+																	✓
+																</Select.ItemIndicator>
+															</Select.Item>
+														))}
+													</Select.List>
+												</Select.Popup>
+											</Select.Positioner>
+										</Select.Portal>
+									</Select.Root>
+								</div>
+							</div>
+						)}
+				</div>
+
+				<p
+					data-slot="byok-followup-history-hint"
+					className="text-[11px] text-muted-foreground"
+				>
+					{byokMessages.followupHistoryHint}
+				</p>
+			</div>
+		</div>
+	)
+
+	if (variant === "canvas") {
+		return (
+			<div
+				data-slot="byok-followup-chat"
+				onKeyDown={handleRootKeyDown}
+				className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
+			>
+				<div
+					data-slot="tutor-chat-scroll-viewport"
+					className="flex-1 overflow-y-auto px-6 py-5"
+				>
+					<div className="mx-auto max-w-3xl space-y-4">
+						<div className="space-y-1">
+							<h2 className="text-sm font-bold text-foreground">
+								{byokMessages.followupTitle}
+							</h2>
+							<p className="text-xs text-muted-foreground">
+								{byokMessages.followupDescription}
+							</p>
+						</div>
+						{messagesAndSuggestionsNode}
+					</div>
+				</div>
+
+				<div
+					data-slot="tutor-chat-composer-dock"
+					className="shrink-0 border-t border-border bg-background/95 px-6 py-3 backdrop-blur-xs"
+				>
+					<div className="mx-auto max-w-3xl">{composerNode}</div>
+				</div>
+			</div>
+		)
+	}
+
+	return (
+		<Card data-slot="byok-followup-chat" onKeyDown={handleRootKeyDown}>
 			<CardHeader>
 				<CardTitle className="text-sm">{byokMessages.followupTitle}</CardTitle>
 				<CardDescription className="text-xs">
@@ -1389,539 +1982,8 @@ function ByokFollowUpChatCardBody({
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-3">
-				{followUpMessages.length > 0 && (
-					<div className="space-y-2">
-						<div className="flex items-stretch gap-2">
-							{minimapItems.length > 0 && (
-								<nav
-									data-slot="byok-followup-minimap"
-									aria-label={byokMessages.followupMinimapAria}
-									className="flex flex-col items-center justify-between gap-1 rounded border border-border bg-muted/30 px-1.5 py-2"
-								>
-									<button
-										type="button"
-										data-slot="byok-followup-minimap-prev"
-										aria-label={byokMessages.followupMinimapPrevButton}
-										title={byokMessages.followupMinimapPrevButton}
-										disabled={activeMinimapIndex <= 0}
-										onClick={() => {
-											const prevItem =
-												minimapItems[Math.max(0, activeMinimapIndex - 1)]
-											if (prevItem !== undefined) {
-												handleSelectMinimapTurn(prevItem.userMessageId)
-											}
-										}}
-										className="rounded px-1 py-0.5 text-[10px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
-									>
-										↑
-									</button>
-									<div className="relative flex flex-1 flex-col items-center justify-center gap-1.5 py-1">
-										<div
-											aria-hidden="true"
-											className="pointer-events-none absolute inset-y-1 w-px bg-border"
-										/>
-										{minimapItems.map((item) => {
-											const isActive =
-												resolvedActiveMinimapTurnId === item.userMessageId
-											return (
-												<button
-													key={item.id}
-													type="button"
-													data-slot="byok-followup-minimap-dot"
-													data-turn-id={item.userMessageId}
-													data-active={isActive ? "true" : "false"}
-													aria-label={byokMessages.followupMinimapTurnLabelFormat(
-														item.turnNumber
-													)}
-													title={`${byokMessages.followupMinimapTurnLabelFormat(item.turnNumber)}: ${item.userText}`}
-													onClick={() =>
-														handleSelectMinimapTurn(item.userMessageId)
-													}
-													onMouseEnter={() =>
-														setHoveredMinimapTurnId(item.userMessageId)
-													}
-													onMouseLeave={() => setHoveredMinimapTurnId(null)}
-													onFocus={() =>
-														setHoveredMinimapTurnId(item.userMessageId)
-													}
-													onBlur={() => setHoveredMinimapTurnId(null)}
-													className={`relative z-10 flex h-4 w-4 items-center justify-center rounded-full border text-[9px] font-bold transition-transform ${
-														isActive
-															? "scale-110 border-primary bg-primary text-primary-foreground"
-															: "border-border bg-background text-muted-foreground hover:border-primary/60 hover:text-foreground"
-													}`}
-												>
-													{item.turnNumber}
-												</button>
-											)
-										})}
-									</div>
-									<button
-										type="button"
-										data-slot="byok-followup-minimap-next"
-										aria-label={byokMessages.followupMinimapNextButton}
-										title={byokMessages.followupMinimapNextButton}
-										disabled={
-											activeMinimapIndex < 0 ||
-											activeMinimapIndex >= minimapItems.length - 1
-										}
-										onClick={() => {
-											const nextItem =
-												minimapItems[
-													Math.min(
-														minimapItems.length - 1,
-														activeMinimapIndex + 1
-													)
-												]
-											if (nextItem !== undefined) {
-												handleSelectMinimapTurn(nextItem.userMessageId)
-											}
-										}}
-										className="rounded px-1 py-0.5 text-[10px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
-									>
-										↓
-									</button>
-								</nav>
-							)}
-
-							<div
-								ref={timelineContainerRef}
-								data-slot="byok-followup-timeline"
-								onScroll={handleTimelineScroll}
-								className="max-h-60 flex-1 space-y-2 overflow-y-auto rounded border border-border bg-muted/15 p-2.5 text-xs"
-							>
-								{followUpMessages.map((msg) => {
-									const msgSkills =
-										msg.role === "user"
-											? extractInlineTutorSkills(msg.content)
-											: []
-									return (
-										<div
-											key={msg.id}
-											{...(msg.role === "user"
-												? { "data-followup-turn-id": msg.id }
-												: {})}
-											className={`rounded p-2 ${
-												msg.role === "user"
-													? "bg-primary/10 font-medium"
-													: "border border-border bg-background"
-											}`}
-										>
-											<div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-												<div className="flex flex-wrap items-center gap-1.5">
-													<p className="text-[11px] font-bold uppercase text-muted-foreground">
-														{msg.role === "user"
-															? byokMessages.followupYouLabel
-															: "Ahademy AI Tutor"}
-													</p>
-													{msgSkills.map((sk) => (
-														<Badge
-															key={sk.id}
-															variant="secondary"
-															data-slot="composer-active-skill-chip"
-															className="text-[10px]"
-														>
-															{sk.mentionToken}
-														</Badge>
-													))}
-												</div>
-												{msg.role === "user" && (
-													<Button
-														type="button"
-														size="xs"
-														variant="ghost"
-														data-slot="byok-followup-rewind-button"
-														onClick={() => handleRewindClick(msg.id)}
-													>
-														{byokMessages.followupRewindButton}
-													</Button>
-												)}
-												{msg.role === "assistant" &&
-													streamingTurnId === msg.id && (
-														<span
-															data-slot="byok-streaming-indicator"
-															className="text-[11px] font-medium text-primary"
-														>
-															{byokMessages.streamingIndicator}
-														</span>
-													)}
-											</div>
-											<StemMarkdownRenderer
-												markdown={msg.content}
-												isStreaming={streamingTurnId === msg.id}
-											/>
-										</div>
-									)
-								})}
-							</div>
-						</div>
-
-						{previewMinimapItem !== null && (
-							<div
-								data-slot="byok-followup-minimap-preview"
-								className="rounded border border-border bg-muted/20 p-2 text-xs"
-							>
-								<div className="flex items-center justify-between gap-2">
-									<span className="font-semibold text-primary">
-										{byokMessages.followupMinimapTurnLabelFormat(
-											previewMinimapItem.turnNumber
-										)}
-									</span>
-									<span className="truncate font-medium">
-										{previewMinimapItem.userText}
-									</span>
-								</div>
-								<p className="mt-0.5 line-clamp-1 text-muted-foreground">
-									{previewMinimapItem.assistantText ||
-										byokMessages.followupMinimapAwaitingReply}
-								</p>
-							</div>
-						)}
-					</div>
-				)}
-
-				{!isSendingFollowUp && suggestedFollowUps.length > 0 && (
-					<div
-						data-slot="byok-followup-suggestions"
-						className="space-y-1.5 rounded-lg border border-border bg-muted/20 p-2.5"
-					>
-						<p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-							{byokMessages.followupSuggestionsLabel}
-						</p>
-						<div className="flex flex-col gap-1.5">
-							{suggestedFollowUps.map((suggestion, idx) => (
-								<div
-									key={suggestion}
-									className="flex items-center justify-between gap-1.5 rounded border border-border bg-background px-2 py-1 text-xs"
-								>
-									<button
-										type="button"
-										data-slot="byok-followup-suggestion-chip"
-										disabled={isSendingFollowUp}
-										onClick={() => {
-											triggerSendFollowUp(suggestion)
-										}}
-										className="flex flex-1 items-center gap-2 text-left font-medium hover:text-primary disabled:opacity-50"
-									>
-										<Badge variant="outline">{idx + 1}</Badge>
-										<span>{suggestion}</span>
-									</button>
-									<Button
-										type="button"
-										size="xs"
-										variant="ghost"
-										data-slot="byok-followup-suggestion-insert"
-										disabled={isSendingFollowUp}
-										onClick={() => {
-											const displacedDraft =
-												promptHistoryState.savedLiveDraft.trim().length > 0
-													? promptHistoryState.savedLiveDraft
-													: followUpDraft.trim().length > 0 &&
-														  followUpDraft.trim() !== suggestion.trim()
-														? followUpDraft
-														: ""
-											onFollowUpDraftChange(suggestion)
-											setPromptHistoryState({
-												cursorIndex: null,
-												savedLiveDraft: displacedDraft
-											})
-											followUpInputRef.current?.focus()
-										}}
-									>
-										{byokMessages.followupSuggestionInsertButton}
-									</Button>
-								</div>
-							))}
-						</div>
-					</div>
-				)}
-
-				<div
-					data-slot="tutor-chat-composer"
-					className="relative space-y-2 rounded border border-border bg-muted/15 p-2.5"
-				>
-					{activeSkillTrigger !== null && matchingSkills.length > 0 && (
-						<div
-							data-slot="composer-skill-menu"
-							role="listbox"
-							aria-label={workspaceCopy.skillMenuTitle}
-							className="space-y-1 rounded border-2 border-border bg-background p-2 shadow-md"
-						>
-							<p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-								{workspaceCopy.skillMenuTitle}
-							</p>
-							<div className="grid gap-1 sm:grid-cols-2">
-								{matchingSkills.map((skill) => (
-									<button
-										key={skill.id}
-										type="button"
-										role="option"
-										aria-selected={false}
-										data-slot="composer-skill-option"
-										data-skill-id={skill.id}
-										onClick={() => handlePickSkill(skill)}
-										className="flex flex-col items-start gap-0.5 rounded border border-border bg-muted/20 px-2.5 py-1.5 text-left text-xs transition-colors hover:border-primary hover:bg-primary/10"
-									>
-										<div className="flex w-full items-center justify-between gap-1.5">
-											<span className="font-mono font-bold text-primary">
-												{skill.mentionToken}
-											</span>
-											<Badge
-												variant={
-													skill.kind === "studio" ? "secondary" : "outline"
-												}
-											>
-												{skill.kind === "studio"
-													? workspaceCopy.skillKindStudioBadge
-													: workspaceCopy.skillKindCoachingBadge}
-											</Badge>
-										</div>
-										<span className="font-semibold text-foreground">
-											{skill.label[locale]}
-										</span>
-										<span className="line-clamp-1 text-[11px] text-muted-foreground">
-											{skill.description[locale]}
-										</span>
-									</button>
-								))}
-							</div>
-						</div>
-					)}
-
-					{draftSkills.length > 0 && (
-						<div
-							data-slot="composer-active-skills"
-							className="flex flex-wrap items-center gap-1.5"
-						>
-							{draftSkills.map((skill) => (
-								<Badge
-									key={skill.id}
-									variant="secondary"
-									data-slot="composer-active-skill-chip"
-									className="text-[11px]"
-								>
-									{skill.mentionToken} • {skill.label[locale]}
-								</Badge>
-							))}
-						</div>
-					)}
-
-					<div className="flex items-center gap-2">
-						<Input
-							ref={followUpInputRef}
-							data-slot="byok-followup-input"
-							value={followUpDraft}
-							onChange={(e) => {
-								const nextDraft = e.target.value
-								setPromptHistoryState({
-									cursorIndex: null,
-									savedLiveDraft: ""
-								})
-								onFollowUpDraftChange(nextDraft)
-							}}
-							onKeyDown={(e) => {
-								if (
-									e.key === "Tab" &&
-									activeSkillTrigger !== null &&
-									matchingSkills[0] !== undefined
-								) {
-									e.preventDefault()
-									handlePickSkill(matchingSkills[0])
-									return
-								}
-								const shortcutIdx = resolveSuggestionShortcutIndex(e, false)
-								if (shortcutIdx !== null && !isSendingFollowUp) {
-									const chosen = suggestedFollowUps[shortcutIdx]
-									if (chosen !== undefined) {
-										e.preventDefault()
-										e.stopPropagation()
-										triggerSendFollowUp(chosen)
-										return
-									}
-								}
-								if (
-									e.key === "Enter" &&
-									!e.shiftKey &&
-									!e.nativeEvent.isComposing
-								) {
-									e.preventDefault()
-									if (!isSendingFollowUp) {
-										triggerSendFollowUp()
-									}
-									return
-								}
-								if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-									const stepped = stepTutorPromptHistory({
-										followUpMessages,
-										currentDraft: followUpDraft,
-										state: promptHistoryState,
-										direction: e.key === "ArrowUp" ? "up" : "down"
-									})
-									if (stepped !== null) {
-										e.preventDefault()
-										setPromptHistoryState(stepped.nextState)
-										onFollowUpDraftChange(stepped.nextDraft)
-									}
-								}
-							}}
-							placeholder={byokMessages.followupPlaceholder}
-							className="text-xs"
-						/>
-						<Button
-							type="button"
-							size="sm"
-							data-slot="byok-followup-send-button"
-							disabled={isSendingFollowUp}
-							onClick={() => {
-								triggerSendFollowUp()
-							}}
-						>
-							{isSendingFollowUp
-								? byokMessages.followupSendingButton
-								: byokMessages.followupSendButton}
-						</Button>
-						{isSendingFollowUp && onStopStreaming !== undefined && (
-							<Button
-								type="button"
-								size="sm"
-								variant="destructive"
-								data-slot="byok-stop-turn-button"
-								onClick={onStopStreaming}
-							>
-								{byokMessages.stopTurnButton}
-							</Button>
-						)}
-					</div>
-
-					<div
-						data-slot="composer-controls-bar"
-						className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2"
-					>
-						<div className="flex flex-wrap items-center gap-1.5">
-							<Button
-								type="button"
-								size="xs"
-								variant="outline"
-								data-slot="composer-skill-trigger-button"
-								onClick={() => {
-									const nextDraft =
-										followUpDraft.length === 0 || /\s$/.test(followUpDraft)
-											? `${followUpDraft}@`
-											: `${followUpDraft} @`
-									onFollowUpDraftChange(nextDraft)
-									followUpInputRef.current?.focus()
-								}}
-							>
-								{workspaceCopy.skillButtonLabel}
-							</Button>
-
-							{provider !== undefined &&
-								selectedModel !== undefined &&
-								availableModels !== undefined &&
-								onSelectProvider !== undefined &&
-								onSelectModel !== undefined && (
-									<div
-										data-slot="composer-provider-model-picker"
-										className="flex flex-wrap items-center gap-1.5"
-									>
-										<span
-											aria-hidden="true"
-											className={`inline-block size-2 rounded-full ${
-												hasConfiguredAuth ? "bg-emerald-500" : "bg-amber-500"
-											}`}
-										/>
-										<div className="w-36">
-											<Select.Root
-												value={provider}
-												onValueChange={(next) => {
-													if (isByokProviderKind(next)) {
-														onSelectProvider(next)
-													}
-												}}
-											>
-												<Select.Trigger
-													data-slot="composer-provider-select"
-													aria-label={byokMessages.providerLabel}
-													className="h-7 text-[11px] font-semibold"
-												>
-													<Select.Value>
-														{BYOK_PROVIDER_CATALOG[provider].label}
-													</Select.Value>
-													<Select.Icon />
-												</Select.Trigger>
-												<Select.Portal>
-													<Select.Positioner>
-														<Select.Popup>
-															<Select.List>
-																{ALL_PROVIDERS.map((provId) => (
-																	<Select.Item key={provId} value={provId}>
-																		<Select.ItemText>
-																			{BYOK_PROVIDER_CATALOG[provId].label}
-																		</Select.ItemText>
-																		<Select.ItemIndicator>
-																			✓
-																		</Select.ItemIndicator>
-																	</Select.Item>
-																))}
-															</Select.List>
-														</Select.Popup>
-													</Select.Positioner>
-												</Select.Portal>
-											</Select.Root>
-										</div>
-
-										<div className="w-44">
-											<Select.Root
-												value={selectedModel}
-												onValueChange={(next) => {
-													if (typeof next === "string" && next.length > 0) {
-														onSelectModel(next)
-													}
-												}}
-											>
-												<Select.Trigger
-													data-slot="composer-model-select"
-													aria-label={byokMessages.modelLabel}
-													className="h-7 font-mono text-[11px] font-semibold"
-												>
-													<Select.Value>{selectedModel}</Select.Value>
-													<Select.Icon />
-												</Select.Trigger>
-												<Select.Portal>
-													<Select.Positioner>
-														<Select.Popup>
-															<Select.List>
-																{availableModels.map((modelOption) => (
-																	<Select.Item
-																		key={modelOption.slug}
-																		value={modelOption.slug}
-																	>
-																		<Select.ItemText>
-																			{modelOption.label}
-																		</Select.ItemText>
-																		<Select.ItemIndicator>
-																			✓
-																		</Select.ItemIndicator>
-																	</Select.Item>
-																))}
-															</Select.List>
-														</Select.Popup>
-													</Select.Positioner>
-												</Select.Portal>
-											</Select.Root>
-										</div>
-									</div>
-								)}
-						</div>
-
-						<p
-							data-slot="byok-followup-history-hint"
-							className="text-[11px] text-muted-foreground"
-						>
-							{byokMessages.followupHistoryHint}
-						</p>
-					</div>
-				</div>
+				{messagesAndSuggestionsNode}
+				{composerNode}
 			</CardContent>
 		</Card>
 	)
@@ -1968,6 +2030,8 @@ export function ByokHomeworkSolverDrawer({
 	initialBreakdown,
 	initialFollowUpMessages,
 	onShareAnalogy,
+	onBackToLearn,
+	onOpenStudioPage,
 	onOpenFullPageTutor,
 	onCloseDrawer,
 	fetchFn
@@ -3587,6 +3651,7 @@ export function ByokHomeworkSolverDrawer({
 		<ByokFollowUpChatCard
 			key={activeItem.queueItemId}
 			resetKey={activeItem.queueItemId}
+			variant={mode === "page" ? "canvas" : "card"}
 			followUpMessages={activeItem.followUpMessages}
 			followUpDraft={activeItem.followUpDraft}
 			suggestedFollowUps={suggestedFollowUps}
@@ -3632,6 +3697,7 @@ export function ByokHomeworkSolverDrawer({
 
 	const providerConfigPanelNode = (
 		<ByokProviderConfigPanel
+			compact={mode === "page"}
 			provider={provider}
 			selectedModel={selectedModel}
 			availableModels={availableModels}
@@ -4140,271 +4206,426 @@ export function ByokHomeworkSolverDrawer({
 	) : null
 
 	if (mode === "page") {
+		const settledCount = questionQueue.filter(
+			(item) => item.breakdown !== null
+		).length
+		const otherLessonPacks =
+			availableConceptPacks !== undefined && conceptPack !== undefined
+				? availableConceptPacks.filter(
+						(pack) => pack.conceptId !== conceptPack.conceptId
+					)
+				: []
+
 		return (
 			<aside
 				aria-label={t.byok.asideAria}
 				data-slot="byok-tutor-page"
-				className="w-full"
+				className="flex h-full w-full flex-1 overflow-hidden bg-background"
 			>
-				<div
+				<ResizablePanelGroup
+					orientation="horizontal"
 					data-slot="tutor-three-pane-layout"
-					className="grid gap-4 lg:grid-cols-[17.5rem_minmax(0,1fr)_27rem] lg:items-start"
+					className="h-full w-full bg-background"
 				>
-					<div data-slot="tutor-left-sidebar" className="min-w-0 space-y-4">
-						<Card size="sm">
-							<CardHeader className="space-y-2 pb-2">
-								<div className="flex flex-wrap items-center justify-between gap-2">
-									<CardTitle className="text-sm font-bold">
-										{t.byok.title}
-									</CardTitle>
-									<Button
-										type="button"
-										size="xs"
-										variant="default"
-										data-slot="byok-add-queue-question-btn"
-										onClick={handleAddBlankQuestionToQueue}
-									>
-										{t.byok.addQueueSlotButton}
-									</Button>
-								</div>
-								<CardDescription className="text-xs">
-									{t.byok.description}
-								</CardDescription>
-							</CardHeader>
-
-							<CardContent className="space-y-3">
-								{conceptPack !== undefined &&
-									availableConceptPacks !== undefined &&
-									availableConceptPacks.length > 0 && (
-										<div
-											data-slot="studio-workspace-header"
-											className="space-y-1"
+					<ResizablePanel defaultSize={20} minSize={14} className="h-full">
+						<div
+							data-slot="tutor-left-sidebar"
+							className="flex h-full min-w-0 flex-col overflow-hidden bg-muted/15"
+						>
+							<div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-3 py-2.5">
+								<div className="flex min-w-0 items-center gap-1.5">
+									{onBackToLearn !== undefined && (
+										<Button
+											type="button"
+											size="xs"
+											variant="ghost"
+											data-slot="tutor-back-home-button"
+											onClick={onBackToLearn}
 										>
-											<span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-												{workspaceCopy.sourceLessonLabel}
-											</span>
-											<Select.Root
-												value={conceptPack.conceptId}
-												onValueChange={(nextId) => {
-													if (typeof nextId === "string") {
-														onSelectConceptId?.(nextId)
-													}
-												}}
-											>
-												<Select.Trigger
-													data-slot="studio-source-concept-select"
-													aria-label={workspaceCopy.sourceLessonLabel}
-													className="w-full text-xs font-semibold"
-												>
-													<Select.Value>{conceptPack.title}</Select.Value>
-													<Select.Icon />
-												</Select.Trigger>
-												<Select.Portal>
-													<Select.Positioner>
-														<Select.Popup>
-															<Select.List>
-																{availableConceptPacks.map((pack) => (
-																	<Select.Item
-																		key={pack.conceptId}
-																		value={pack.conceptId}
-																	>
-																		{pack.title}
-																	</Select.Item>
-																))}
-															</Select.List>
-														</Select.Popup>
-													</Select.Positioner>
-												</Select.Portal>
-											</Select.Root>
-										</div>
+											{workspaceCopy.backToHomeLabel}
+										</Button>
 									)}
-
-								{questionQueueNode}
-
-								<details
-									open
-									className="group rounded border border-border bg-muted/15 p-2.5 text-xs"
+									<span className="truncate text-xs font-bold text-foreground">
+										{t.nav.tutor} • {t.byok.title}
+									</span>
+									{onOpenStudioPage !== undefined && (
+										<Button
+											type="button"
+											size="xs"
+											variant="secondary"
+											data-slot="tutor-open-studio-button"
+											onClick={onOpenStudioPage}
+										>
+											{workspaceCopy.openStudioLabel}
+										</Button>
+									)}
+								</div>
+								<Button
+									type="button"
+									size="xs"
+									variant="default"
+									data-slot="byok-add-queue-question-btn"
+									onClick={handleAddBlankQuestionToQueue}
 								>
+									+
+								</Button>
+							</div>
+
+							{conceptPack !== undefined &&
+								availableConceptPacks !== undefined &&
+								availableConceptPacks.length > 0 && (
+									<div
+										data-slot="studio-workspace-header"
+										className="shrink-0 space-y-1 border-b border-border/70 bg-background/60 px-3 py-2"
+									>
+										<span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+											{workspaceCopy.sourceLessonLabel}
+										</span>
+										<Select.Root
+											value={conceptPack.conceptId}
+											onValueChange={(nextId) => {
+												if (typeof nextId === "string") {
+													onSelectConceptId?.(nextId)
+												}
+											}}
+										>
+											<Select.Trigger
+												data-slot="studio-source-concept-select"
+												aria-label={workspaceCopy.sourceLessonLabel}
+												className="w-full text-xs font-semibold"
+											>
+												<Select.Value>{conceptPack.title}</Select.Value>
+												<Select.Icon />
+											</Select.Trigger>
+											<Select.Portal>
+												<Select.Positioner>
+													<Select.Popup>
+														<Select.List>
+															{availableConceptPacks.map((pack) => (
+																<Select.Item
+																	key={pack.conceptId}
+																	value={pack.conceptId}
+																>
+																	{pack.title}
+																</Select.Item>
+															))}
+														</Select.List>
+													</Select.Popup>
+												</Select.Positioner>
+											</Select.Portal>
+										</Select.Root>
+									</div>
+								)}
+
+							<div
+								data-slot="tutor-conversation-tree"
+								className="flex-1 space-y-3 overflow-y-auto px-2.5 py-3"
+							>
+								<div className="flex items-center justify-between gap-2 px-1">
+									<span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+										{workspaceCopy.conversationTreeHeading}
+									</span>
+									{settledCount > 0 && (
+										<Badge variant="outline" className="text-[10px]">
+											{workspaceCopy.settledThreadsHeading} ({settledCount})
+										</Badge>
+									)}
+								</div>
+
+								<div
+									data-slot="tutor-tree-active-folder"
+									className="space-y-1.5"
+								>
+									<div className="flex items-center justify-between gap-1.5 rounded bg-background/80 px-2 py-1.5 text-xs font-semibold text-foreground">
+										<span className="truncate">
+											▾ {conceptPack?.title ?? t.byok.title}
+										</span>
+										<Badge variant="secondary" className="text-[10px]">
+											{questionQueue.length}
+										</Badge>
+									</div>
+
+									<div
+										data-slot="byok-question-queue"
+										className="ml-2.5 space-y-1 border-l border-border pl-2"
+									>
+										{questionQueue.map((qItem, idx) => {
+											const isActive =
+												qItem.queueItemId === activeItem.queueItemId
+											const qRunState =
+												threadRunsByItemId[qItem.queueItemId] ??
+												IDLE_THREAD_RUN_STATE
+											const isQRunning = qRunState.phase !== "idle"
+											return (
+												<button
+													key={qItem.queueItemId}
+													type="button"
+													data-slot="byok-queue-item-button"
+													onClick={() =>
+														handleSelectQueueItem(qItem.queueItemId)
+													}
+													className={`flex w-full flex-col items-start gap-0.5 rounded border px-2.5 py-1.5 text-left text-xs transition-colors ${
+														isActive
+															? "border-primary bg-primary/10 font-semibold text-foreground"
+															: "border-transparent bg-transparent text-muted-foreground hover:border-border hover:bg-background/70 hover:text-foreground"
+													}`}
+												>
+													<div className="flex w-full items-center justify-between gap-1">
+														<span className="truncate text-foreground">
+															{qItem.label ||
+																t.byok.defaultQuestionLabelFormat(idx + 1)}
+														</span>
+														<Badge
+															variant={
+																isQRunning
+																	? "secondary"
+																	: qItem.breakdown !== null
+																		? "default"
+																		: "outline"
+															}
+														>
+															{isQRunning
+																? t.byok.streamingIndicator
+																: qItem.breakdown !== null
+																	? t.byok.queueStatusSolved
+																	: t.byok.queueStatusDraft}
+														</Badge>
+													</div>
+													<span className="line-clamp-1 w-full text-[11px] text-muted-foreground">
+														{qItem.studentQuestion.trim() ||
+															t.byok.queueEmptyQuestion}
+													</span>
+												</button>
+											)
+										})}
+									</div>
+								</div>
+
+								{otherLessonPacks.length > 0 && (
+									<div
+										data-slot="tutor-tree-other-folders"
+										className="space-y-1 border-t border-border/60 pt-2.5"
+									>
+										<span className="px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+											{workspaceCopy.otherLessonsHeading}
+										</span>
+										<div className="space-y-0.5">
+											{otherLessonPacks.map((pack) => (
+												<button
+													key={pack.conceptId}
+													type="button"
+													data-slot="tutor-tree-folder-item"
+													onClick={() => onSelectConceptId?.(pack.conceptId)}
+													className="flex w-full items-center justify-between gap-1.5 rounded px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground"
+												>
+													<span className="truncate">▸ {pack.title}</span>
+												</button>
+											))}
+										</div>
+									</div>
+								)}
+							</div>
+
+							<div className="shrink-0 border-t border-border bg-background px-3 py-2">
+								<details className="group text-xs">
 									<summary
 										data-slot="tutor-provider-setup-toggle"
 										className="cursor-pointer select-none font-semibold text-foreground"
 									>
 										{workspaceCopy.providerSetupToggleLabel}
 									</summary>
-									<div className="mt-3 border-t border-border pt-3">
+									<div className="mt-2.5 max-h-72 overflow-y-auto border-t border-border pt-2.5">
 										{providerConfigPanelNode}
 									</div>
 								</details>
-							</CardContent>
-						</Card>
-					</div>
-
-					<div
-						data-slot="tutor-center-chat-canvas"
-						className="min-w-0 space-y-3"
-					>
-						<div
-							data-slot="tutor-center-thread-header"
-							className="flex flex-wrap items-center justify-between gap-2 rounded border-2 border-border bg-background px-3.5 py-2.5"
-						>
-							<div className="flex flex-wrap items-center gap-2">
-								<span className="text-sm font-bold text-foreground">
-									{activeItem.label}
-								</span>
-								<Badge variant="secondary">{activeItem.sectionLabel}</Badge>
-								{activeItem.examQuestion !== undefined && (
-									<Badge
-										variant="outline"
-										data-slot="byok-grounded-question-badge"
-									>
-										{t.byok.groundedBadgePrefix}{" "}
-										{activeItem.examQuestion.questionId}
-									</Badge>
-								)}
-							</div>
-							<div className="flex flex-wrap items-center gap-1.5">
-								<Badge variant="outline">
-									{providerCatalog.label} • {selectedModel}
-								</Badge>
-								<Badge variant="secondary">{t.byok.badge}</Badge>
-								<Badge variant="outline">TanStack AI × Effect</Badge>
 							</div>
 						</div>
+					</ResizablePanel>
 
-						{followUpChatCardNode}
-					</div>
+					<ResizableHandle withHandle />
 
-					<div data-slot="tutor-right-inspector" className="min-w-0 space-y-3">
+					<ResizablePanel defaultSize={52} minSize={30} className="h-full">
 						<div
-							data-slot="tutor-right-panel-tabs"
-							className="flex flex-wrap items-center gap-1 rounded border-2 border-border bg-background p-1"
+							data-slot="tutor-center-chat-canvas"
+							className="flex h-full min-w-0 flex-col overflow-hidden bg-background"
 						>
-							<button
-								type="button"
-								data-slot="tutor-right-tab-problem"
-								aria-pressed={uiSessionState.rightPanelTab === "problem"}
-								onClick={() =>
-									setUiSessionState((prev) => ({
-										...prev,
-										rightPanelTab: "problem"
-									}))
-								}
-								className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-									uiSessionState.rightPanelTab === "problem"
-										? "bg-primary text-primary-foreground"
-										: "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-								}`}
+							<div
+								data-slot="tutor-center-thread-header"
+								className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-5 py-2.5"
 							>
-								{workspaceCopy.rightTabProblemLabel}
-							</button>
-							{conceptPack !== undefined && (
+								<div className="flex flex-wrap items-center gap-2">
+									{conceptPack !== undefined && (
+										<span className="text-xs font-medium text-muted-foreground">
+											{conceptPack.title} /
+										</span>
+									)}
+									<span className="text-sm font-bold text-foreground">
+										{activeItem.label}
+									</span>
+									<Badge variant="secondary">{activeItem.sectionLabel}</Badge>
+									{activeItem.examQuestion !== undefined && (
+										<Badge
+											variant="outline"
+											data-slot="byok-grounded-question-badge"
+										>
+											{t.byok.groundedBadgePrefix}{" "}
+											{activeItem.examQuestion.questionId}
+										</Badge>
+									)}
+								</div>
+								<div className="flex flex-wrap items-center gap-1.5">
+									<Badge variant="outline">
+										{providerCatalog.label} • {selectedModel}
+									</Badge>
+									<Badge variant="secondary">{t.byok.badge}</Badge>
+									<Badge variant="outline">TanStack AI × Effect</Badge>
+								</div>
+							</div>
+
+							{followUpChatCardNode}
+						</div>
+					</ResizablePanel>
+
+					<ResizableHandle withHandle />
+
+					<ResizablePanel defaultSize={28} minSize={20} className="h-full">
+						<div
+							data-slot="tutor-right-inspector"
+							className="flex h-full min-w-0 flex-col overflow-hidden bg-muted/10"
+						>
+							<div
+								data-slot="tutor-right-panel-tabs"
+								className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-background px-3 py-2"
+							>
 								<button
 									type="button"
-									data-slot="tutor-right-tab-studio"
-									aria-pressed={uiSessionState.rightPanelTab === "studio"}
+									data-slot="tutor-right-tab-problem"
+									aria-pressed={uiSessionState.rightPanelTab === "problem"}
 									onClick={() =>
 										setUiSessionState((prev) => ({
 											...prev,
-											rightPanelTab: "studio"
+											rightPanelTab: "problem"
 										}))
 									}
 									className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-										uiSessionState.rightPanelTab === "studio"
+										uiSessionState.rightPanelTab === "problem"
 											? "bg-primary text-primary-foreground"
 											: "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
 									}`}
 								>
-									{workspaceCopy.rightTabStudioLabel}
+									{workspaceCopy.rightTabProblemLabel}
 								</button>
-							)}
-							<button
-								type="button"
-								data-slot="tutor-right-tab-solution"
-								aria-pressed={uiSessionState.rightPanelTab === "solution"}
-								onClick={() =>
-									setUiSessionState((prev) => ({
-										...prev,
-										rightPanelTab: "solution"
-									}))
-								}
-								className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-									uiSessionState.rightPanelTab === "solution"
-										? "bg-primary text-primary-foreground"
-										: "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-								}`}
-							>
-								{workspaceCopy.rightTabSolutionLabel}
-							</button>
-						</div>
-
-						<div
-							data-slot="tutor-right-problem-panel"
-							className={
-								uiSessionState.rightPanelTab === "problem"
-									? "space-y-4"
-									: "hidden space-y-4"
-							}
-						>
-							<Card size="sm">
-								<CardHeader className="pb-2">
-									<CardTitle className="text-sm font-bold">
-										{workspaceCopy.rightTabProblemLabel}
-									</CardTitle>
-								</CardHeader>
-								<CardContent className="space-y-4">
-									{exerciseProblemEditorNode}
-								</CardContent>
-							</Card>
-						</div>
-
-						{conceptPack !== undefined && (
-							<div
-								data-slot="tutor-right-studio-panel"
-								className={
-									uiSessionState.rightPanelTab === "studio"
-										? "space-y-4"
-										: "hidden space-y-4"
-								}
-							>
-								<ConceptStudyStudioSection
-									resetKey={conceptPack.conceptId}
-									pack={conceptPack}
-									layout="stacked"
-									activeTab={uiSessionState.studioTab}
-									onSelectTab={(nextTab) =>
+								{conceptPack !== undefined && (
+									<button
+										type="button"
+										data-slot="tutor-right-tab-studio"
+										aria-pressed={uiSessionState.rightPanelTab === "studio"}
+										onClick={() =>
+											setUiSessionState((prev) => ({
+												...prev,
+												rightPanelTab: "studio"
+											}))
+										}
+										className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+											uiSessionState.rightPanelTab === "studio"
+												? "bg-primary text-primary-foreground"
+												: "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+										}`}
+									>
+										{workspaceCopy.rightTabStudioLabel}
+									</button>
+								)}
+								<button
+									type="button"
+									data-slot="tutor-right-tab-solution"
+									aria-pressed={uiSessionState.rightPanelTab === "solution"}
+									onClick={() =>
 										setUiSessionState((prev) => ({
 											...prev,
-											studioTab: nextTab
+											rightPanelTab: "solution"
 										}))
 									}
-									onAskAiAboutExercise={onAskAiAboutExercise}
-								/>
+									className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+										uiSessionState.rightPanelTab === "solution"
+											? "bg-primary text-primary-foreground"
+											: "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+									}`}
+								>
+									{workspaceCopy.rightTabSolutionLabel}
+								</button>
 							</div>
-						)}
 
-						<div
-							data-slot="tutor-right-solution-panel"
-							className={
-								uiSessionState.rightPanelTab === "solution"
-									? "space-y-4"
-									: "hidden space-y-4"
-							}
-						>
-							{breakdownSolutionNode ?? (
-								<Card size="sm">
-									<CardHeader>
-										<CardTitle className="text-sm">
-											{workspaceCopy.noBreakdownYetTitle}
-										</CardTitle>
-										<CardDescription className="text-xs">
-											{workspaceCopy.noBreakdownYetDescription}
-										</CardDescription>
-									</CardHeader>
-								</Card>
-							)}
+							<div className="flex-1 overflow-y-auto p-4">
+								<div
+									data-slot="tutor-right-problem-panel"
+									className={
+										uiSessionState.rightPanelTab === "problem"
+											? "space-y-4"
+											: "hidden space-y-4"
+									}
+								>
+									<Card size="sm">
+										<CardHeader className="pb-2">
+											<CardTitle className="text-sm font-bold">
+												{workspaceCopy.rightTabProblemLabel}
+											</CardTitle>
+										</CardHeader>
+										<CardContent className="space-y-4">
+											{exerciseProblemEditorNode}
+										</CardContent>
+									</Card>
+								</div>
+
+								{conceptPack !== undefined && (
+									<div
+										data-slot="tutor-right-studio-panel"
+										className={
+											uiSessionState.rightPanelTab === "studio"
+												? "space-y-4"
+												: "hidden space-y-4"
+										}
+									>
+										<ConceptStudyStudioSection
+											resetKey={conceptPack.conceptId}
+											pack={conceptPack}
+											layout="stacked"
+											activeTab={uiSessionState.studioTab}
+											onSelectTab={(nextTab) =>
+												setUiSessionState((prev) => ({
+													...prev,
+													studioTab: nextTab
+												}))
+											}
+											onAskAiAboutExercise={onAskAiAboutExercise}
+										/>
+									</div>
+								)}
+
+								<div
+									data-slot="tutor-right-solution-panel"
+									className={
+										uiSessionState.rightPanelTab === "solution"
+											? "space-y-4"
+											: "hidden space-y-4"
+									}
+								>
+									{breakdownSolutionNode ?? (
+										<Card size="sm">
+											<CardHeader>
+												<CardTitle className="text-sm">
+													{workspaceCopy.noBreakdownYetTitle}
+												</CardTitle>
+												<CardDescription className="text-xs">
+													{workspaceCopy.noBreakdownYetDescription}
+												</CardDescription>
+											</CardHeader>
+										</Card>
+									)}
+								</div>
+							</div>
 						</div>
-					</div>
-				</div>
+					</ResizablePanel>
+				</ResizablePanelGroup>
 			</aside>
 		)
 	}

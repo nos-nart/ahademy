@@ -31,7 +31,7 @@ export const AHADEMY_REDACT_OPTIONS = {
 // Matching `/_react@/` covers every pnpm virtual-store package with a react peer dependency.
 export const AHADEMY_REDACT_VITEST_INLINE_DEPS: ReadonlyArray<RegExp> = [
 	/_react@/,
-	/(@base-ui|@comark\/react|@effect\/atom-react|@floating-ui|@hookform|@radix-ui|@tanstack\/react-|@typeonce\/effect-machine-react|cmdk|embla-carousel-react|lucide-react|react-day-picker|react-hook-form|react-remove-scroll|react-style-singleton|use-callback-ref|use-sidecar|use-sync-external-store)/
+	/(@base-ui|@comark\/react|@effect\/atom-react|@floating-ui|@hookform|@radix-ui|@tanstack\/react-|@typeonce\/effect-machine-react|cmdk|embla-carousel-react|lucide-react|react-day-picker|react-hook-form|react-remove-scroll|react-resizable-panels|react-style-singleton|use-callback-ref|use-sidecar|use-sync-external-store)/
 ]
 
 const REDACT_SHARED_INTERNALS_SYMBOL = Symbol.for(
@@ -118,7 +118,10 @@ function redactVitestAndSsrParityPlugin() {
 		config() {
 			return {
 				ssr: {
-					noExternal: [...AHADEMY_REDACT_VITEST_INLINE_DEPS]
+					noExternal: [...AHADEMY_REDACT_VITEST_INLINE_DEPS],
+					resolve: {
+						mainFields: ["module", "jsnext:main", "jsnext", "main"]
+					}
 				}
 			}
 		},

@@ -29,6 +29,9 @@ import {
 	Field,
 	Input,
 	PasswordInput,
+	ResizableHandle,
+	ResizablePanel,
+	ResizablePanelGroup,
 	Stack,
 	Text,
 	Textarea,
@@ -566,5 +569,18 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		)
 		expect(filteredHtml).toContain("THPT Chuyên Bắc Ninh")
 		expect(filteredHtml).toContain("Bắc Ninh")
+	})
+
+	it("renders ResizablePanelGroup, ResizablePanel, and ResizableHandle with data-slot attributes", () => {
+		const resizableHtml = renderToStaticMarkup(
+			<ResizablePanelGroup orientation="horizontal">
+				<ResizablePanel defaultSize={25}>Left</ResizablePanel>
+				<ResizableHandle withHandle />
+				<ResizablePanel defaultSize={75}>Right</ResizablePanel>
+			</ResizablePanelGroup>
+		)
+		expect(resizableHtml).toContain('data-slot="resizable-panel-group"')
+		expect(resizableHtml).toContain('data-slot="resizable-panel"')
+		expect(resizableHtml).toContain('data-slot="resizable-handle"')
 	})
 })

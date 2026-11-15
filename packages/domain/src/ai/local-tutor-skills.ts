@@ -2,6 +2,12 @@ import type { StudyStudioTabSchema } from "../machines/study-studio"
 import type { ByokCoachingStyle } from "./byok-tutor"
 
 export interface TutorWorkspaceCopy {
+	readonly backToHomeLabel: string
+	readonly openStudioLabel: string
+	readonly conversationTreeHeading: string
+	readonly activeThreadsHeading: string
+	readonly settledThreadsHeading: string
+	readonly otherLessonsHeading: string
 	readonly sourceLessonLabel: string
 	readonly providerSetupToggleLabel: string
 	readonly rightTabProblemLabel: string
@@ -19,6 +25,12 @@ export const TUTOR_WORKSPACE_COPY: Readonly<
 	Record<"vi" | "en", TutorWorkspaceCopy>
 > = {
 	vi: {
+		backToHomeLabel: "← Ahademy",
+		openStudioLabel: "Studio",
+		conversationTreeHeading: "Cây hội thoại & Bài học",
+		activeThreadsHeading: "Đang trao đổi",
+		settledThreadsHeading: "Đã giải xong",
+		otherLessonsHeading: "Thư mục bài học",
 		sourceLessonLabel: "Bài học nguồn",
 		providerSetupToggleLabel: "Cấu hình Nhà cung cấp & API Key",
 		rightTabProblemLabel: "Đề bài & Bài tập",
@@ -33,6 +45,12 @@ export const TUTOR_WORKSPACE_COPY: Readonly<
 			"Nhập đề bài ở tab Đề bài & Bài tập rồi bấm Giải bài toán, hoặc trao đổi trực tiếp ở khung Chat giữa."
 	},
 	en: {
+		backToHomeLabel: "← Ahademy",
+		openStudioLabel: "Studio",
+		conversationTreeHeading: "Conversation Tree",
+		activeThreadsHeading: "Active",
+		settledThreadsHeading: "Settled",
+		otherLessonsHeading: "Lesson Folders",
 		sourceLessonLabel: "Source Lesson",
 		providerSetupToggleLabel: "Provider & API Key Setup",
 		rightTabProblemLabel: "Exercise / Problem",

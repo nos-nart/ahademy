@@ -99,6 +99,11 @@ export {
 export { Collapsible, CollapsibleTrigger, CollapsibleContent } from "./components/collapsible";
 
 export { ScrollArea, ScrollBar } from "./components/scroll-area";
+export {
+	ResizableHandle,
+	ResizablePanel,
+	ResizablePanelGroup,
+} from "./components/resizable";
 
 export {
 	DropdownMenu,
