@@ -3,7 +3,9 @@ import type {
 	ExamAttemptId,
 	ExamAttemptRecord,
 	ExamId,
-	MockExam
+	MockExam,
+	StudioCustomFlashcard,
+	StudioQuizAttemptRecord
 } from "@ahademy/domain"
 import type { ExamSeedState } from "./exam-store"
 
@@ -11,6 +13,8 @@ export interface ExamProgressMemoryState {
 	readonly examsById: Map<ExamId, MockExam>
 	readonly attemptsById: Map<ExamAttemptId, ExamAttemptRecord>
 	readonly masteryByKey: Map<string, ConceptMasteryRecord>
+	readonly studioFlashcardsByKey: Map<string, StudioCustomFlashcard>
+	readonly studioQuizAttemptsById: Map<string, StudioQuizAttemptRecord>
 	readonly nextAttemptNumber: () => number
 }
 
@@ -24,6 +28,8 @@ export const createExamProgressMemoryState = (
 		),
 		attemptsById: new Map<ExamAttemptId, ExamAttemptRecord>(),
 		masteryByKey: new Map<string, ConceptMasteryRecord>(),
+		studioFlashcardsByKey: new Map<string, StudioCustomFlashcard>(),
+		studioQuizAttemptsById: new Map<string, StudioQuizAttemptRecord>(),
 		nextAttemptNumber: () => {
 			attemptCounter += 1
 			return attemptCounter

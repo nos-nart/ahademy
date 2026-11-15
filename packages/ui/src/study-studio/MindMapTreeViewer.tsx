@@ -1,5 +1,6 @@
 import {
 	collectAllMindMapBranchIds,
+	encodeMindMapExportPayload,
 	layoutMindMapTree,
 	MIND_MAP_NODE_HEIGHT,
 	MIND_MAP_TOGGLE_SIZE,
@@ -18,10 +19,12 @@ import { AsyncResult } from "effect/reactivity"
 import {
 	ChevronLeft,
 	ChevronRight,
+	Download,
 	Maximize2,
 	Minimize2,
 	RotateCcw,
 	Sparkles,
+	Upload,
 	ZoomIn,
 	ZoomOut
 } from "lucide-react"
@@ -78,6 +81,8 @@ export interface MindMapTreeViewerProps {
 				readonly breadcrumb: string
 		  }) => void)
 		| undefined
+	readonly onExportJson?: (() => void) | undefined
+	readonly onImportJsonText?: ((rawJson: string) => void) | undefined
 }
 
 const MindMapMachineContext = createMachineContext(
@@ -101,6 +106,8 @@ const COPY = {
 		zoomIn: "Phóng to",
 		zoomOut: "Thu nhỏ",
 		resetView: "Căn giữa sơ đồ",
+		exportJson: "Xuất sơ đồ (.json)",
+		importJson: "Nhập sơ đồ",
 		askAi: "Hỏi AI về nhánh này",
 		hint: "Nhấn vào từng nút để xem chi tiết công thức hoặc hỏi Gia sư AI; nhấn nút tròn (+/-) để đóng/mở nhánh con."
 	},
@@ -110,6 +117,8 @@ const COPY = {
 		zoomIn: "Zoom in",
 		zoomOut: "Zoom out",
 		resetView: "Reset view",
+		exportJson: "Export (.json)",
+		importJson: "Import mind map",
 		askAi: "Ask AI about this branch",
 		hint: "Click any node to inspect details or ask the AI Tutor; click the round toggle to expand or collapse branches."
 	}
@@ -118,7 +127,9 @@ const COPY = {
 function MindMapTreeViewerBody({
 	root,
 	locale,
-	onSelectNodeForAi
+	onSelectNodeForAi,
+	onExportJson,
+	onImportJsonText
 }: {
 	readonly root: MindMapNode
 	readonly locale: "vi" | "en"
@@ -128,8 +139,11 @@ function MindMapTreeViewerBody({
 				readonly breadcrumb: string
 		  }) => void)
 		| undefined
+	readonly onExportJson?: (() => void) | undefined
+	readonly onImportJsonText?: ((rawJson: string) => void) | undefined
 }) {
 	const copy = COPY[locale]
+	const importInputRef = useRef<HTMLInputElement | null>(null)
 	const allBranchIds = useMemo(() => collectAllMindMapBranchIds(root), [root])
 	const machine = MindMapMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
@@ -165,11 +179,46 @@ function MindMapTreeViewerBody({
 		null
 	)
 
+	const handleDefaultExport = () => {
+		if (onExportJson !== undefined) {
+			onExportJson()
+			return
+		}
+		if (typeof document === "undefined" || typeof URL === "undefined") {
+			return
+		}
+		const payload = encodeMindMapExportPayload({ root, title: root.label })
+		const blob = new Blob([payload], { type: "application/json" })
+		const url = URL.createObjectURL(blob)
+		const anchor = document.createElement("a")
+		anchor.href = url
+		anchor.download = "mindmap.ahademy.json"
+		anchor.click()
+		URL.revokeObjectURL(url)
+	}
+
 	return (
 		<div
 			data-slot="mind-map-tree-viewer"
 			className="flex flex-col gap-3 rounded border-2 border-border bg-card p-4"
 		>
+			<input
+				ref={importInputRef}
+				type="file"
+				accept=".json,application/json"
+				data-slot="mindmap-import-file-input"
+				className="hidden"
+				onChange={(event) => {
+					const file = event.target.files?.[0]
+					event.target.value = ""
+					if (file === undefined || onImportJsonText === undefined) {
+						return
+					}
+					void file.text().then((rawText) => {
+						onImportJsonText(rawText)
+					})
+				}}
+			/>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<p className="text-xs text-muted-foreground">{copy.hint}</p>
 				<div className="flex flex-wrap items-center gap-1.5">
@@ -231,6 +280,28 @@ function MindMapTreeViewerBody({
 					>
 						<RotateCcw className="size-3.5" />
 					</Button>
+					<Button
+						type="button"
+						variant="outline"
+						size="xs"
+						data-slot="mindmap-export-json-btn"
+						onClick={handleDefaultExport}
+					>
+						<Download className="mr-1 size-3.5" />
+						{copy.exportJson}
+					</Button>
+					{onImportJsonText !== undefined ? (
+						<Button
+							type="button"
+							variant="secondary"
+							size="xs"
+							data-slot="mindmap-import-json-btn"
+							onClick={() => importInputRef.current?.click()}
+						>
+							<Upload className="mr-1 size-3.5" />
+							{copy.importJson}
+						</Button>
+					) : null}
 				</div>
 			</div>
 
@@ -406,7 +477,9 @@ export function MindMapTreeViewer({
 	resetKey,
 	root,
 	locale = "vi",
-	onSelectNodeForAi
+	onSelectNodeForAi,
+	onExportJson,
+	onImportJsonText
 }: MindMapTreeViewerProps) {
 	return (
 		<MindMapMachineContext.Provider key={resetKey} input={root}>
@@ -414,6 +487,8 @@ export function MindMapTreeViewer({
 				root={root}
 				locale={locale}
 				onSelectNodeForAi={onSelectNodeForAi}
+				onExportJson={onExportJson}
+				onImportJsonText={onImportJsonText}
 			/>
 		</MindMapMachineContext.Provider>
 	)

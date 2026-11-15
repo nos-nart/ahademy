@@ -56,6 +56,10 @@ import {
 } from "./domains/admin"
 import { LearnHeroAndSearch } from "./domains/curriculum/LearnHeroAndSearch"
 import { RealWorldApplicationsView } from "./domains/curriculum/RealWorldApplicationsView"
+import {
+	ConceptStudyStudioSection,
+	type StudyStudioTab
+} from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
 import { AuthLoginScreen } from "./domains/identity/AuthLoginScreen"
 import { OnboardingWizardScreen } from "./domains/identity/OnboardingWizardScreen"
 import {
@@ -132,6 +136,7 @@ export type AhademyNavTab =
 	| "exam"
 	| "progress"
 	| "community"
+	| "studio"
 	| "tutor"
 	| "admin"
 	| "settings"
@@ -141,6 +146,7 @@ export type AhademyNavTab =
 export interface AhademyAppShellProps {
 	readonly initialTab?: AhademyNavTab | undefined
 	readonly initialAdminSection?: AdminWorkspaceSection | undefined
+	readonly initialStudioTool?: StudyStudioTab | undefined
 	readonly initialSelectedStage?: "all" | EducationStage | undefined
 	readonly initialSelectedSubject?: "all" | Subject | undefined
 	readonly initialSelectedConceptId?: string | undefined
@@ -151,6 +157,7 @@ export interface AhademyAppShellProps {
 	readonly adminGuardActor?: AdminGuardActor | undefined
 	readonly atomRegistry?: AtomRegistry.AtomRegistry | undefined
 	readonly onNavigateTab?: ((tab: AhademyNavTab) => void) | undefined
+	readonly onNavigateStudioTool?: ((tool: StudyStudioTab) => void) | undefined
 	readonly onNavigateConcept?: ((conceptId: string) => void) | undefined
 	readonly onNavigateArticle?:
 		| ((articleId: string | undefined) => void)
@@ -167,6 +174,7 @@ type PrimaryNavTab =
 	| "exam"
 	| "progress"
 	| "community"
+	| "studio"
 	| "tutor"
 	| "admin"
 
@@ -176,6 +184,7 @@ const NAV_TABS: ReadonlyArray<PrimaryNavTab> = [
 	"exam",
 	"progress",
 	"community",
+	"studio",
 	"tutor",
 	"admin"
 ]
@@ -216,6 +225,7 @@ const TAB_HREFS: Record<AhademyNavTab, string> = {
 	exam: "/exam",
 	progress: "/progress",
 	community: "/community",
+	studio: "/studio",
 	tutor: "/tutor",
 	admin: "/admin",
 	settings: "/settings",
@@ -374,6 +384,7 @@ export function AhademyFooter({
 function AhademyAppShellBody({
 	initialTab = "learn",
 	initialAdminSection = "exams",
+	initialStudioTool = "flashcards",
 	initialSelectedStage = "all",
 	initialSelectedSubject = "all",
 	initialSelectedConceptId,
@@ -382,12 +393,14 @@ function AhademyAppShellBody({
 	defaultSidebarOpen = true,
 	adminGuardActor,
 	onNavigateTab,
+	onNavigateStudioTool,
 	onNavigateConcept,
 	onNavigateArticle,
 	onNavigateAdminSection
 }: {
 	readonly initialTab?: AhademyNavTab | undefined
 	readonly initialAdminSection?: AdminWorkspaceSection | undefined
+	readonly initialStudioTool?: StudyStudioTab | undefined
 	readonly initialSelectedStage?: "all" | EducationStage | undefined
 	readonly initialSelectedSubject?: "all" | Subject | undefined
 	readonly initialSelectedConceptId?: string | undefined
@@ -396,6 +409,7 @@ function AhademyAppShellBody({
 	readonly defaultSidebarOpen?: boolean | undefined
 	readonly adminGuardActor?: AdminGuardActor | undefined
 	readonly onNavigateTab?: ((tab: AhademyNavTab) => void) | undefined
+	readonly onNavigateStudioTool?: ((tool: StudyStudioTab) => void) | undefined
 	readonly onNavigateConcept?: ((conceptId: string) => void) | undefined
 	readonly onNavigateArticle?:
 		| ((articleId: string | undefined) => void)
@@ -1266,6 +1280,26 @@ function AhademyAppShellBody({
 						/>
 					)}
 
+					{activeTab === "studio" && (
+						<ConceptStudyStudioSection
+							resetKey={`studio-page:${activeConcept.conceptId}:${initialStudioTool}`}
+							pack={activeConcept}
+							mode="page"
+							userId={activeProfile.userId}
+							availableConceptPacks={seedPacks}
+							onSelectConceptId={(nextId) => setSelectedConceptId(nextId)}
+							onOpenTutorDrawer={() => setIsByokDrawerOpen(true)}
+							defaultStudioTab={initialStudioTool}
+							onSelectTab={(nextTool) => {
+								onNavigateStudioTool?.(nextTool)
+							}}
+							onAskAiAboutExercise={(request) => {
+								setActiveAiRequest(request)
+								setIsByokDrawerOpen(true)
+							}}
+						/>
+					)}
+
 					{activeTab === "tutor" && (
 						<div
 							data-slot="studio-and-tutor-workspace"
@@ -1281,7 +1315,7 @@ function AhademyAppShellBody({
 								conceptId={activeConcept.conceptId}
 								conceptPack={activeConcept}
 								availableConceptPacks={seedPacks}
-								onSelectConceptId={(nextId) => selectConceptId(nextId)}
+								onSelectConceptId={(nextId) => setSelectedConceptId(nextId)}
 								onAskAiAboutExercise={(request) => {
 									setActiveAiRequest(request)
 								}}
@@ -1359,6 +1393,7 @@ function AhademyAppShellBody({
 export function AhademyAppShell({
 	initialTab = "learn",
 	initialAdminSection = "exams",
+	initialStudioTool = "flashcards",
 	initialSelectedStage = "all",
 	initialSelectedSubject = "all",
 	initialSelectedConceptId,
@@ -1369,6 +1404,7 @@ export function AhademyAppShell({
 	adminGuardActor,
 	atomRegistry,
 	onNavigateTab,
+	onNavigateStudioTool,
 	onNavigateConcept,
 	onNavigateArticle,
 	onNavigateAdminSection,
@@ -1383,6 +1419,7 @@ export function AhademyAppShell({
 				<AhademyAppShellBody
 					initialTab={initialTab}
 					initialAdminSection={initialAdminSection}
+					initialStudioTool={initialStudioTool}
 					initialSelectedStage={initialSelectedStage}
 					initialSelectedSubject={initialSelectedSubject}
 					initialSelectedConceptId={initialSelectedConceptId}
@@ -1391,6 +1428,7 @@ export function AhademyAppShell({
 					defaultSidebarOpen={defaultSidebarOpen}
 					adminGuardActor={adminGuardActor}
 					onNavigateTab={onNavigateTab}
+					onNavigateStudioTool={onNavigateStudioTool}
 					onNavigateConcept={onNavigateConcept}
 					onNavigateArticle={onNavigateArticle}
 					onNavigateAdminSection={onNavigateAdminSection}

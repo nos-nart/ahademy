@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vite-plus/test"
 import {
+	addCustomChildToMindMap,
 	BackwardNodeId,
 	ConceptId,
 	type ConceptPack,
+	createWhiteboardHistoryState,
+	decodeMindMapImportPayload,
+	decodeQuizImportPayload,
+	decodeWhiteboardImportPayload,
 	decodeWhiteboardScene,
 	deriveAnatomySceneFromConceptPack,
 	deriveFlashcardDeckFromConceptPack,
@@ -10,15 +15,21 @@ import {
 	deriveRapidQuizFromConceptPack,
 	deriveStudyStudioFromConceptPack,
 	emptyWhiteboardScene,
+	encodeMindMapExportPayload,
+	encodeQuizExportPayload,
+	encodeWhiteboardExportPayload,
 	encodeWhiteboardScene,
 	layoutMindMapTree,
+	mergeFlashcardDeckWithCustomCards,
 	pushWhiteboardHistory,
 	QuestionId,
 	redoWhiteboardHistory,
+	renderWhiteboardSceneToSvgMarkup,
+	StudioCustomFlashcard,
 	undoWhiteboardHistory,
+	UserId,
 	validateAnatomyScene,
-	type WhiteboardElement,
-	createWhiteboardHistoryState
+	type WhiteboardElement
 } from "../src/index"
 
 const SAMPLE_STUDIO_PACK: ConceptPack = {
@@ -313,6 +324,100 @@ describe("Study Studio deterministic derivations and Whiteboard / Anatomy schema
 		expect(ruleItem).toBeDefined()
 		for (const opt of ruleItem?.options ?? []) {
 			expect(opt).not.toContain("2 \\cdot (\\omega =")
+		}
+	})
+
+	it("exports and imports Whiteboard drawings (JSON + SVG), Mind Map trees, Quiz decks, and merges DB-backed custom flashcards", () => {
+		const studio = deriveStudyStudioFromConceptPack(SAMPLE_STUDIO_PACK, "vi")
+
+		// 1. Custom flashcards DB merge
+		const customCard = StudioCustomFlashcard.make({
+			cardId: "custom-phys-12-1",
+			userId: UserId.make("student-local"),
+			conceptId: SAMPLE_STUDIO_PACK.conceptId,
+			category: "formula",
+			frontMarkdown: "Công thức lực kéo về cực đại của con lắc lò xo là gì?",
+			backMarkdown: "$F_{max} = k \\cdot A$",
+			createdAtEpochMs: 1_710_000_000_001
+		})
+		const mergedDeck = mergeFlashcardDeckWithCustomCards(studio.flashcards, [
+			customCard
+		])
+		expect(mergedDeck.cards).toHaveLength(studio.flashcards.cards.length + 1)
+		expect(mergedDeck.cards[0]?.id).toBe("custom-phys-12-1")
+
+		// 2. Whiteboard JSON export/import and SVG rendering
+		const sampleScene = {
+			...emptyWhiteboardScene(),
+			elements: [
+				{
+					id: "wb-1",
+					type: "rectangle" as const,
+					x: 10,
+					y: 20,
+					width: 100,
+					height: 60,
+					angle: 0,
+					stroke: "blue" as const,
+					fill: "blue" as const,
+					fillStyle: "solid" as const,
+					strokeWidth: 2,
+					strokeStyle: "solid" as const,
+					roughness: 1,
+					edges: "round" as const,
+					opacity: 100,
+					seed: 42
+				}
+			]
+		}
+		const wbJson = encodeWhiteboardExportPayload({
+			scene: sampleScene,
+			title: SAMPLE_STUDIO_PACK.title
+		})
+		const wbImported = decodeWhiteboardImportPayload(wbJson)
+		expect(wbImported.ok).toBe(true)
+		if (wbImported.ok) {
+			expect(wbImported.scene.elements).toHaveLength(1)
+			expect(wbImported.scene.elements[0]?.id).toBe("wb-1")
+		}
+		const svgMarkup = renderWhiteboardSceneToSvgMarkup(sampleScene)
+		expect(svgMarkup).toContain("<svg")
+		expect(svgMarkup).toContain("<rect")
+
+		// 3. Mind Map custom branch addition and JSON export/import
+		const extendedMindMap = addCustomChildToMindMap(
+			studio.mindMap,
+			studio.mindMap.id,
+			{
+				id: "0.custom-1",
+				label: "Ghi chú riêng: Đổi cm sang m trước khi nhân k",
+				category: "step"
+			}
+		)
+		expect(extendedMindMap.children.some((c) => c.id === "0.custom-1")).toBe(
+			true
+		)
+		const mindMapJson = encodeMindMapExportPayload({
+			root: extendedMindMap,
+			conceptId: SAMPLE_STUDIO_PACK.conceptId,
+			title: SAMPLE_STUDIO_PACK.title
+		})
+		const mindMapImported = decodeMindMapImportPayload(mindMapJson)
+		expect(mindMapImported.ok).toBe(true)
+		if (mindMapImported.ok) {
+			expect(
+				mindMapImported.root.children.some((c) => c.id === "0.custom-1")
+			).toBe(true)
+		}
+
+		// 4. Quiz JSON export/import
+		const quizJson = encodeQuizExportPayload(studio.quiz)
+		const quizImported = decodeQuizImportPayload(quizJson)
+		expect(quizImported.ok).toBe(true)
+		if (quizImported.ok) {
+			expect(quizImported.deck.questions).toHaveLength(
+				studio.quiz.questions.length
+			)
 		}
 	})
 })

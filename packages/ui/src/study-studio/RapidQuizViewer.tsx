@@ -28,6 +28,9 @@ export interface RapidQuizViewerProps {
 	readonly quiz: RapidQuizDeck
 	readonly locale?: "vi" | "en" | undefined
 	readonly onAskAi?: ((item: RapidQuizItem) => void) | undefined
+	readonly onCompleteQuiz?:
+		| ((payload: { readonly score: number; readonly total: number }) => void)
+		| undefined
 }
 
 const RapidQuizMachineContext = createMachineContext(
@@ -236,11 +239,15 @@ function RapidQuizFeedbackOrHint({
 function RapidQuizViewerBody({
 	quiz,
 	locale,
-	onAskAi
+	onAskAi,
+	onCompleteQuiz
 }: {
 	readonly quiz: RapidQuizDeck
 	readonly locale: "vi" | "en"
 	readonly onAskAi?: ((item: RapidQuizItem) => void) | undefined
+	readonly onCompleteQuiz?:
+		| ((payload: { readonly score: number; readonly total: number }) => void)
+		| undefined
 }) {
 	const copy = COPY[locale]
 	const total = quiz.questions.length
@@ -352,9 +359,16 @@ function RapidQuizViewerBody({
 					size="sm"
 					data-slot="rapid-quiz-next"
 					disabled={!answered}
-					onClick={() =>
+					onClick={() => {
+						if (index + 1 === total) {
+							const finalScore = answers.filter(
+								(ans, idx) =>
+									ans !== null && ans === quiz.questions[idx]?.correctIndex
+							).length
+							onCompleteQuiz?.({ score: finalScore, total })
+						}
 						send(RapidQuizEvents.GoToQuestion({ index: index + 1 }))
-					}
+					}}
 				>
 					{index + 1 === total ? copy.finish : copy.next}
 				</Button>
@@ -367,11 +381,17 @@ export function RapidQuizViewer({
 	resetKey,
 	quiz,
 	locale = "vi",
-	onAskAi
+	onAskAi,
+	onCompleteQuiz
 }: RapidQuizViewerProps) {
 	return (
 		<RapidQuizMachineContext.Provider key={resetKey} input={quiz}>
-			<RapidQuizViewerBody quiz={quiz} locale={locale} onAskAi={onAskAi} />
+			<RapidQuizViewerBody
+				quiz={quiz}
+				locale={locale}
+				onAskAi={onAskAi}
+				onCompleteQuiz={onCompleteQuiz}
+			/>
 		</RapidQuizMachineContext.Provider>
 	)
 }

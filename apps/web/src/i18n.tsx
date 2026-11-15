@@ -52,6 +52,7 @@ export interface I18nMessages {
 		readonly exam: string
 		readonly progress: string
 		readonly community: string
+		readonly studio: string
 		readonly tutor: string
 		readonly admin: string
 		readonly byok: string
@@ -501,6 +502,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			exam: m.nav_exam({}, opt),
 			progress: m.nav_progress({}, opt),
 			community: m.nav_community({}, opt),
+			studio: m.nav_studio({}, opt),
 			tutor: m.nav_tutor({}, opt),
 			admin: m.nav_admin({}, opt),
 			byok: m.nav_byok({}, opt),

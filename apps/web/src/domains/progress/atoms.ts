@@ -3,10 +3,13 @@ import {
 	type ConceptMasteryRecord,
 	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
+	decodeMindMapImportPayload,
+	encodeMindMapExportPayload,
 	type ExamQuestionAnswer,
 	isGuestAcademicProfile,
 	type LeaderboardEntry,
 	type LearningAttemptEvent,
+	type MindMapNode,
 	type MockExam,
 	markMistakeRepaired,
 	recordConceptAttemptOutcome,
@@ -17,6 +20,8 @@ import {
 	StudentLearningLoopState,
 	type StudentMistakeItem,
 	type StudentProgressSummary,
+	StudioCustomFlashcard,
+	StudioQuizAttemptRecord,
 	type Subject,
 	type UserAcademicProfile,
 	UserId,
@@ -25,6 +30,7 @@ import {
 import { useAtomValue } from "@effect/atom-react"
 import { Schema } from "effect"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
+import { dispatchAhademyRpc } from "../../shared/rpc-client"
 import {
 	conceptCatalogAtom,
 	loadConceptCatalogFromStorage
@@ -224,4 +230,239 @@ export function recordFlashcardReviewInAtoms(
 	return updateStudentLearningLoopAtom(registry, (current) =>
 		recordFlashcardReviewOutcome(current, input)
 	)
+}
+
+export const STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY =
+	"ahademy:studio-flashcards:v1"
+export const STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY =
+	"ahademy:studio-quiz-attempts:v1"
+
+const decodeStudioFlashcardsJson = Schema.decodeUnknownOption(
+	Schema.fromJsonString(Schema.Array(StudioCustomFlashcard))
+)
+const encodeStudioFlashcardsJson = Schema.encodeSync(
+	Schema.fromJsonString(Schema.Array(StudioCustomFlashcard))
+)
+
+const decodeStudioQuizAttemptsJson = Schema.decodeUnknownOption(
+	Schema.fromJsonString(Schema.Array(StudioQuizAttemptRecord))
+)
+const encodeStudioQuizAttemptsJson = Schema.encodeSync(
+	Schema.fromJsonString(Schema.Array(StudioQuizAttemptRecord))
+)
+
+export function loadStudioCustomFlashcardsFromStorage(): ReadonlyArray<StudioCustomFlashcard> {
+	if (
+		typeof window === "undefined" ||
+		typeof window.localStorage === "undefined"
+	) {
+		return []
+	}
+	try {
+		const raw = window.localStorage.getItem(
+			STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY
+		)
+		if (raw === null || raw.trim() === "") {
+			return []
+		}
+		const decoded = decodeStudioFlashcardsJson(raw)
+		return decoded._tag === "Some" ? decoded.value : []
+	} catch {
+		return []
+	}
+}
+
+function saveStudioCustomFlashcardsToStorage(
+	cards: ReadonlyArray<StudioCustomFlashcard>
+): void {
+	if (
+		typeof window !== "undefined" &&
+		typeof window.localStorage !== "undefined"
+	) {
+		try {
+			window.localStorage.setItem(
+				STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY,
+				encodeStudioFlashcardsJson(cards)
+			)
+		} catch {
+			return
+		}
+	}
+}
+
+export const studioCustomFlashcardsAtom = Atom.make<
+	ReadonlyArray<StudioCustomFlashcard>
+>(loadStudioCustomFlashcardsFromStorage()).pipe(
+	Atom.keepAlive,
+	Atom.withLabel("ahademy:studio-custom-flashcards")
+)
+
+export function useStudioCustomFlashcards(): ReadonlyArray<StudioCustomFlashcard> {
+	return useAtomValue(studioCustomFlashcardsAtom)
+}
+
+export function upsertStudioCustomFlashcardInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	card: StudioCustomFlashcard
+): ReadonlyArray<StudioCustomFlashcard> {
+	const current = registry.get(studioCustomFlashcardsAtom)
+	const next = [card, ...current.filter((item) => item.cardId !== card.cardId)]
+	saveStudioCustomFlashcardsToStorage(next)
+	registry.set(studioCustomFlashcardsAtom, next)
+	dispatchAhademyRpc("UpsertStudioCustomFlashcard", {
+		cardId: card.cardId,
+		userId: card.userId,
+		conceptId: card.conceptId,
+		category: card.category,
+		frontMarkdown: card.frontMarkdown,
+		backMarkdown: card.backMarkdown,
+		...(card.hintText !== undefined ? { hintText: card.hintText } : {}),
+		createdAtEpochMs: card.createdAtEpochMs
+	})
+	return next
+}
+
+export function deleteStudioCustomFlashcardInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	userId: UserId,
+	cardId: string
+): ReadonlyArray<StudioCustomFlashcard> {
+	const current = registry.get(studioCustomFlashcardsAtom)
+	const next = current.filter((item) => item.cardId !== cardId)
+	saveStudioCustomFlashcardsToStorage(next)
+	registry.set(studioCustomFlashcardsAtom, next)
+	dispatchAhademyRpc("DeleteStudioCustomFlashcard", {
+		userId,
+		cardId
+	})
+	return next
+}
+
+export function loadStudioQuizAttemptsFromStorage(): ReadonlyArray<StudioQuizAttemptRecord> {
+	if (
+		typeof window === "undefined" ||
+		typeof window.localStorage === "undefined"
+	) {
+		return []
+	}
+	try {
+		const raw = window.localStorage.getItem(STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY)
+		if (raw === null || raw.trim() === "") {
+			return []
+		}
+		const decoded = decodeStudioQuizAttemptsJson(raw)
+		return decoded._tag === "Some" ? decoded.value : []
+	} catch {
+		return []
+	}
+}
+
+function saveStudioQuizAttemptsToStorage(
+	records: ReadonlyArray<StudioQuizAttemptRecord>
+): void {
+	if (
+		typeof window !== "undefined" &&
+		typeof window.localStorage !== "undefined"
+	) {
+		try {
+			window.localStorage.setItem(
+				STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY,
+				encodeStudioQuizAttemptsJson(records)
+			)
+		} catch {
+			return
+		}
+	}
+}
+
+export const studioQuizAttemptsAtom = Atom.make<
+	ReadonlyArray<StudioQuizAttemptRecord>
+>(loadStudioQuizAttemptsFromStorage()).pipe(
+	Atom.keepAlive,
+	Atom.withLabel("ahademy:studio-quiz-attempts")
+)
+
+export function useStudioQuizAttempts(): ReadonlyArray<StudioQuizAttemptRecord> {
+	return useAtomValue(studioQuizAttemptsAtom)
+}
+
+export function recordStudioQuizAttemptInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	record: StudioQuizAttemptRecord
+): ReadonlyArray<StudioQuizAttemptRecord> {
+	const current = registry.get(studioQuizAttemptsAtom)
+	const next = [
+		record,
+		...current.filter((item) => item.attemptId !== record.attemptId)
+	].slice(0, 50)
+	saveStudioQuizAttemptsToStorage(next)
+	registry.set(studioQuizAttemptsAtom, next)
+	dispatchAhademyRpc("RecordStudioQuizAttempt", {
+		attemptId: record.attemptId,
+		userId: record.userId,
+		conceptId: record.conceptId,
+		score: record.score,
+		totalQuestions: record.totalQuestions,
+		completedAtEpochMs: record.completedAtEpochMs
+	})
+	return next
+}
+
+export function getMindMapStorageKey(conceptId: string): string {
+	return `ahademy:mindmap:concept:${conceptId}`
+}
+
+export function loadStoredMindMapForConcept(
+	conceptId: string
+): MindMapNode | null {
+	if (
+		typeof window === "undefined" ||
+		typeof window.localStorage === "undefined"
+	) {
+		return null
+	}
+	try {
+		const raw = window.localStorage.getItem(getMindMapStorageKey(conceptId))
+		const decoded = decodeMindMapImportPayload(raw)
+		return decoded.ok ? decoded.root : null
+	} catch {
+		return null
+	}
+}
+
+export function saveStoredMindMapForConcept(
+	conceptId: ConceptId,
+	root: MindMapNode,
+	title?: string | undefined
+): void {
+	if (
+		typeof window !== "undefined" &&
+		typeof window.localStorage !== "undefined"
+	) {
+		try {
+			window.localStorage.setItem(
+				getMindMapStorageKey(conceptId),
+				encodeMindMapExportPayload({
+					root,
+					conceptId,
+					...(title !== undefined ? { title } : {})
+				})
+			)
+		} catch {
+			return
+		}
+	}
+}
+
+export function clearStoredMindMapForConcept(conceptId: string): void {
+	if (
+		typeof window !== "undefined" &&
+		typeof window.localStorage !== "undefined"
+	) {
+		try {
+			window.localStorage.removeItem(getMindMapStorageKey(conceptId))
+		} catch {
+			return
+		}
+	}
 }

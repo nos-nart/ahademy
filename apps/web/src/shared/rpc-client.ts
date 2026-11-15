@@ -17,6 +17,11 @@ export type AhademyRpcTag =
 	| "SubmitCommunityAnalogy"
 	| "CastHelpfulVote"
 	| "ListThreads"
+	| "ListStudioCustomFlashcards"
+	| "UpsertStudioCustomFlashcard"
+	| "DeleteStudioCustomFlashcard"
+	| "RecordStudioQuizAttempt"
+	| "ListStudioQuizAttempts"
 
 export interface AhademyRpcCallOptions {
 	readonly endpoint?: string | undefined

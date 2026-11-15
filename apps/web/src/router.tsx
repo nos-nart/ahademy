@@ -17,6 +17,7 @@ import {
 	AhademyAppShell,
 	type AhademyNavTab
 } from "./AhademyAppShell"
+import type { StudyStudioTab } from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
 import {
 	type AhademyLocale,
 	DEFAULT_LOCALE,
@@ -91,6 +92,7 @@ const TAB_TO_PATH: Record<
 	| "/exam"
 	| "/progress"
 	| "/community"
+	| "/studio"
 	| "/tutor"
 	| "/admin"
 	| "/settings"
@@ -102,11 +104,27 @@ const TAB_TO_PATH: Record<
 	exam: "/exam",
 	progress: "/progress",
 	community: "/community",
+	studio: "/studio",
 	tutor: "/tutor",
 	admin: "/admin",
 	settings: "/settings",
 	login: "/login",
 	onboarding: "/onboarding"
+}
+
+export function normalizeStudioToolRouteParam(
+	rawTool: string | undefined
+): StudyStudioTab {
+	if (
+		rawTool === "flashcards" ||
+		rawTool === "quiz" ||
+		rawTool === "mindmap" ||
+		rawTool === "anatomy" ||
+		rawTool === "whiteboard"
+	) {
+		return rawTool
+	}
+	return "flashcards"
 }
 
 export const ADMIN_SECTION_TO_PATH: Record<
@@ -126,10 +144,12 @@ const rootRoute = createRootRouteWithContext<AhademyRouterContext>()({
 function RoutedAhademyShell({
 	initialTab,
 	initialAdminSection = "exams",
+	initialStudioTool = "flashcards",
 	initialSelectedConceptId
 }: {
 	readonly initialTab: AhademyNavTab
 	readonly initialAdminSection?: AdminWorkspaceSection | undefined
+	readonly initialStudioTool?: StudyStudioTab | undefined
 	readonly initialSelectedConceptId?: string | undefined
 }) {
 	const navigate = useNavigate()
@@ -142,11 +162,19 @@ function RoutedAhademyShell({
 		<AhademyAppShell
 			initialTab={initialTab}
 			initialAdminSection={initialAdminSection}
+			initialStudioTool={initialStudioTool}
 			initialSelectedConceptId={initialSelectedConceptId}
 			initialLocale={urlLocale}
 			adminGuardActor={auth}
 			onNavigateTab={(tab) => {
 				void navigate({ to: TAB_TO_PATH[tab], viewTransition: true })
+			}}
+			onNavigateStudioTool={(tool) => {
+				void navigate({
+					to: "/studio/$tool",
+					params: { tool },
+					viewTransition: true
+				})
 			}}
 			onNavigateConcept={(conceptId) => {
 				void navigate({
@@ -238,6 +266,26 @@ const communityRoute = createRoute({
 	component: () => <RoutedAhademyShell initialTab="community" />
 })
 
+const studioRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/studio",
+	component: () => <RoutedAhademyShell initialTab="studio" />
+})
+
+const studioToolRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/studio/$tool",
+	component: () => {
+		const { tool } = studioToolRoute.useParams()
+		return (
+			<RoutedAhademyShell
+				initialTab="studio"
+				initialStudioTool={normalizeStudioToolRouteParam(tool)}
+			/>
+		)
+	}
+})
+
 const tutorRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/tutor",
@@ -317,6 +365,8 @@ export const ahademyRouteTree = rootRoute.addChildren([
 	examRoute,
 	progressRoute,
 	communityRoute,
+	studioRoute,
+	studioToolRoute,
 	tutorRoute,
 	adminRoute.addChildren([
 		adminIndexRoute,

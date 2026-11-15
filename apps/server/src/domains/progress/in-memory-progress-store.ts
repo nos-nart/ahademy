@@ -110,5 +110,68 @@ export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
 						durationSecondsUsed: stats.durationSecondsUsed
 					}))
 			})
+		}),
+		listStudioCustomFlashcards: Effect.fn(
+			"ProgressStore.listStudioCustomFlashcards"
+		)(function*(userId, conceptId) {
+			return yield* Effect.sync(() =>
+				Array.from(state.studioFlashcardsByKey.values()).filter(
+					(card) =>
+						card.userId === userId &&
+						(conceptId === undefined || card.conceptId === conceptId)
+				)
+			)
+		}),
+		upsertStudioCustomFlashcard: Effect.fn(
+			"ProgressStore.upsertStudioCustomFlashcard"
+		)(function*(card) {
+			return yield* Effect.sync(() => {
+				const key = `${card.userId}::${card.cardId}`
+				state.studioFlashcardsByKey.set(key, card)
+				return card
+			})
+		}),
+		deleteStudioCustomFlashcard: Effect.fn(
+			"ProgressStore.deleteStudioCustomFlashcard"
+		)(function*(userId, cardId) {
+			return yield* Effect.sync(() => {
+				const key = `${userId}::${cardId}`
+				const deleted = state.studioFlashcardsByKey.delete(key)
+				return { deleted }
+			})
+		}),
+		recordStudioQuizAttempt: Effect.fn(
+			"ProgressStore.recordStudioQuizAttempt"
+		)(function*(record) {
+			return yield* Effect.sync(() => {
+				state.studioQuizAttemptsById.set(record.attemptId, record)
+				const masteryKey = `${record.userId}::${record.conceptId}`
+				const existingMastery = state.masteryByKey.get(masteryKey)
+				const isFullScore =
+					record.totalQuestions > 0 && record.score === record.totalQuestions
+				state.masteryByKey.set(masteryKey, {
+					userId: record.userId,
+					conceptId: record.conceptId,
+					attemptsCount: (existingMastery?.attemptsCount ?? 0) + 1,
+					correctCount:
+						(existingMastery?.correctCount ?? 0) + (isFullScore ? 1 : 0),
+					lastFailedNodeId: existingMastery?.lastFailedNodeId,
+					updatedAtEpochMs: record.completedAtEpochMs
+				})
+				return record
+			})
+		}),
+		listStudioQuizAttempts: Effect.fn(
+			"ProgressStore.listStudioQuizAttempts"
+		)(function*(userId, conceptId) {
+			return yield* Effect.sync(() =>
+				Array.from(state.studioQuizAttemptsById.values())
+					.filter(
+						(item) =>
+							item.userId === userId &&
+							(conceptId === undefined || item.conceptId === conceptId)
+					)
+					.sort((a, b) => b.completedAtEpochMs - a.completedAtEpochMs)
+			)
 		})
 	})

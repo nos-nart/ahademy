@@ -234,4 +234,62 @@ describe("ExamStore and ProgressStore", () => {
 			)
 		)
 	)
+
+	it.effect(
+		"persists and deletes Studio custom flashcards and records Studio quiz attempts in ProgressStore",
+		() =>
+			Effect.gen(function* () {
+				const progressStore = yield* ProgressStore
+				const conceptId = ConceptId.makeUnsafe("chem-10-mol-mass")
+
+				const savedCard = yield* progressStore.upsertStudioCustomFlashcard({
+					cardId: "custom-card-1",
+					userId: studentId,
+					conceptId,
+					category: "formula",
+					frontMarkdown: "Công thức số mol $n$ từ khối lượng $m$?",
+					backMarkdown: "$n = \\frac{m}{M}$",
+					createdAtEpochMs: 1_710_000_000_000
+				})
+				expect(savedCard.cardId).toBe("custom-card-1")
+
+				const listedCards = yield* progressStore.listStudioCustomFlashcards(
+					studentId,
+					conceptId
+				)
+				expect(listedCards).toHaveLength(1)
+				expect(listedCards[0]?.frontMarkdown).toContain("Công thức số mol")
+
+				const deleteResult = yield* progressStore.deleteStudioCustomFlashcard(
+					studentId,
+					"custom-card-1"
+				)
+				expect(deleteResult.deleted).toBe(true)
+
+				const afterDelete = yield* progressStore.listStudioCustomFlashcards(
+					studentId,
+					conceptId
+				)
+				expect(afterDelete).toHaveLength(0)
+
+				const attempt = yield* progressStore.recordStudioQuizAttempt({
+					attemptId: "quiz-attempt-1",
+					userId: studentId,
+					conceptId,
+					score: 8,
+					totalQuestions: 10,
+					completedAtEpochMs: 1_710_000_005_000
+				})
+				expect(attempt.score).toBe(8)
+
+				const listedAttempts = yield* progressStore.listStudioQuizAttempts(
+					studentId,
+					conceptId
+				)
+				expect(listedAttempts).toHaveLength(1)
+				expect(listedAttempts[0]?.totalQuestions).toBe(10)
+			}).pipe(
+				Effect.provide(makeInMemoryExamAndProgressLayer({ exams: [seedExam] }))
+			)
+	)
 })

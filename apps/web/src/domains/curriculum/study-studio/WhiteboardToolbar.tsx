@@ -4,6 +4,7 @@ import {
 	ArrowUpRight,
 	Circle,
 	Diamond,
+	Download,
 	Eraser,
 	Hand,
 	Minus,
@@ -13,7 +14,8 @@ import {
 	RotateCcw,
 	Square,
 	Type,
-	Undo2
+	Undo2,
+	Upload
 } from "lucide-react"
 import {
 	COLOR_SWATCH_CLASSES,
@@ -52,6 +54,9 @@ export interface WhiteboardToolbarProps {
 	readonly onUndo: () => void
 	readonly onRedo: () => void
 	readonly onClear: () => void
+	readonly onExportJson?: (() => void) | undefined
+	readonly onExportSvg?: (() => void) | undefined
+	readonly onTriggerImport?: (() => void) | undefined
 }
 
 export function WhiteboardToolbar({
@@ -66,7 +71,10 @@ export function WhiteboardToolbar({
 	onSelectStrokeWidth,
 	onUndo,
 	onRedo,
-	onClear
+	onClear,
+	onExportJson,
+	onExportSvg,
+	onTriggerImport
 }: WhiteboardToolbarProps) {
 	return (
 		<div
@@ -157,6 +165,42 @@ export function WhiteboardToolbar({
 					<RotateCcw className="mr-1 size-3.5" />
 					{copy.clear}
 				</Button>
+				{onExportJson !== undefined ? (
+					<Button
+						type="button"
+						size="xs"
+						variant="outline"
+						data-slot="whiteboard-export-json-btn"
+						onClick={onExportJson}
+					>
+						<Download className="mr-1 size-3.5" />
+						{copy.exportJson}
+					</Button>
+				) : null}
+				{onExportSvg !== undefined ? (
+					<Button
+						type="button"
+						size="xs"
+						variant="ghost"
+						data-slot="whiteboard-export-svg-btn"
+						onClick={onExportSvg}
+					>
+						<Download className="mr-1 size-3.5" />
+						{copy.exportSvg}
+					</Button>
+				) : null}
+				{onTriggerImport !== undefined ? (
+					<Button
+						type="button"
+						size="xs"
+						variant="secondary"
+						data-slot="whiteboard-import-json-btn"
+						onClick={onTriggerImport}
+					>
+						<Upload className="mr-1 size-3.5" />
+						{copy.importJson}
+					</Button>
+				) : null}
 			</div>
 		</div>
 	)

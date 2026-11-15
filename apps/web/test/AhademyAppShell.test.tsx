@@ -1357,6 +1357,57 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			/>
 		)
 		expect(studioSectionHtml).toContain('data-slot="concept-study-studio"')
+		expect(studioSectionHtml).toContain(
+			'data-slot="studio-custom-flashcard-form"'
+		)
+		expect(studioSectionHtml).toContain('data-slot="studio-add-flashcard-btn"')
+
+		const dedicatedStudioPageHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="studio" initialStudioTool="whiteboard" />
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="dedicated-studio-screen"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-screen-header"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-storage-mode-badge"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="whiteboard-export-json-btn"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="whiteboard-export-svg-btn"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="whiteboard-import-json-btn"'
+		)
+
+		const dedicatedMindMapPageHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="studio" initialStudioTool="mindmap" />
+		)
+		expect(dedicatedMindMapPageHtml).toContain(
+			'data-slot="mindmap-export-json-btn"'
+		)
+		expect(dedicatedMindMapPageHtml).toContain(
+			'data-slot="mindmap-import-json-btn"'
+		)
+		expect(dedicatedMindMapPageHtml).toContain(
+			'data-slot="studio-add-mindmap-branch-form"'
+		)
+
+		const dedicatedQuizPageHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="studio" initialStudioTool="quiz" />
+		)
+		expect(dedicatedQuizPageHtml).toContain(
+			'data-slot="studio-quiz-attempts-history"'
+		)
+		expect(dedicatedQuizPageHtml).toContain('data-slot="quiz-export-json-btn"')
+		expect(dedicatedQuizPageHtml).toContain('data-slot="quiz-import-json-btn"')
+
+		const studioRouter = createAhademyMemoryRouter("/studio/whiteboard")
+		expect(studioRouter.state.location.pathname).toBe("/studio/whiteboard")
 
 		const drawerChatHtml = renderToStaticMarkup(
 			<ByokHomeworkSolverDrawer

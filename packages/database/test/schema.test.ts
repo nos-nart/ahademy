@@ -18,6 +18,9 @@ import {
 	r2KeyForConceptPack,
 	r2KeyForExamPack,
 	sessions,
+	studioFlashcardReviews,
+	studioFlashcards,
+	studioQuizAttempts,
 	threadReplies,
 	threads,
 	users,
@@ -25,7 +28,7 @@ import {
 } from "../src/index"
 
 describe("@ahademy/database schema and R2 key builders", () => {
-	it("defines all twelve PostgreSQL tables for PlanetScale / Hyperdrive", () => {
+	it("defines all fifteen PostgreSQL tables for PlanetScale / Hyperdrive", () => {
 		expect(getTableName(users)).toBe("users")
 		expect(getTableName(sessions)).toBe("sessions")
 		expect(getTableName(accounts)).toBe("accounts")
@@ -38,13 +41,18 @@ describe("@ahademy/database schema and R2 key builders", () => {
 		expect(getTableName(threadReplies)).toBe("thread_replies")
 		expect(getTableName(communityAnalogies)).toBe("community_analogies")
 		expect(getTableName(helpfulVotes)).toBe("helpful_votes")
+		expect(getTableName(studioFlashcards)).toBe("studio_flashcards")
+		expect(getTableName(studioFlashcardReviews)).toBe(
+			"studio_flashcard_reviews"
+		)
+		expect(getTableName(studioQuizAttempts)).toBe("studio_quiz_attempts")
 		expect(Object.keys(authTables)).toEqual([
 			"users",
 			"sessions",
 			"accounts",
 			"verifications"
 		])
-		expect(Object.keys(ahademySchema).length).toBe(12)
+		expect(Object.keys(ahademySchema).length).toBe(15)
 	})
 
 	it("validates table rows using drizzle-orm/effect-schema", () => {

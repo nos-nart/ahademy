@@ -1,7 +1,10 @@
 import {
 	DEFAULT_WHITEBOARD_STYLE,
+	decodeWhiteboardImportPayload,
 	emptyWhiteboardScene,
+	encodeWhiteboardExportPayload,
 	redoWhiteboardHistory,
+	renderWhiteboardSceneToSvgMarkup,
 	StemWhiteboardEvents,
 	StemWhiteboardMachine,
 	undoWhiteboardHistory,
@@ -71,6 +74,7 @@ function StemWhiteboardBody({
 	const draftElement = rootSnapshot?.draftElement ?? null
 
 	const nextSeqRef = useRef(1)
+	const importFileInputRef = useRef<HTMLInputElement | null>(null)
 	const dragOriginRef = useRef<{ readonly x: number; readonly y: number } | null>(
 		null
 	)
@@ -146,6 +150,53 @@ function StemWhiteboardBody({
 		const cleared = emptyWhiteboardScene()
 		send(StemWhiteboardEvents.ClearScene())
 		onSceneChange?.(cleared)
+	}
+
+	const triggerFileDownload = (
+		filename: string,
+		content: string,
+		mimeType: string
+	) => {
+		if (typeof document === "undefined" || typeof URL === "undefined") {
+			return
+		}
+		const blob = new Blob([content], { type: mimeType })
+		const url = URL.createObjectURL(blob)
+		const anchor = document.createElement("a")
+		anchor.href = url
+		anchor.download = filename
+		anchor.click()
+		URL.revokeObjectURL(url)
+	}
+
+	const handleExportJson = () => {
+		const jsonPayload = encodeWhiteboardExportPayload({ scene: present })
+		triggerFileDownload(
+			"whiteboard-drawing.ahademy.json",
+			jsonPayload,
+			"application/json"
+		)
+	}
+
+	const handleExportSvg = () => {
+		const svgMarkup = renderWhiteboardSceneToSvgMarkup(present)
+		triggerFileDownload("whiteboard-drawing.svg", svgMarkup, "image/svg+xml")
+	}
+
+	const handleImportFileChange = (
+		event: React.ChangeEvent<HTMLInputElement>
+	) => {
+		const file = event.target.files?.[0]
+		event.target.value = ""
+		if (file === undefined) {
+			return
+		}
+		void file.text().then((rawText) => {
+			const decoded = decodeWhiteboardImportPayload(rawText)
+			if (decoded.ok) {
+				commitScene(decoded.scene)
+			}
+		})
 	}
 
 	const handlePointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
@@ -472,8 +523,16 @@ function StemWhiteboardBody({
 	return (
 		<div
 			data-slot="stem-whiteboard"
-			className="flex flex-col gap-2.5 rounded-xl border-2 border-border bg-card p-3"
+			className="flex flex-col gap-2.5 rounded border-2 border-border bg-card p-3"
 		>
+			<input
+				ref={importFileInputRef}
+				type="file"
+				accept=".json,application/json"
+				data-slot="whiteboard-import-file-input"
+				className="hidden"
+				onChange={handleImportFileChange}
+			/>
 			<WhiteboardToolbar
 				copy={copy}
 				activeTool={activeTool}
@@ -494,6 +553,9 @@ function StemWhiteboardBody({
 				onUndo={handleUndo}
 				onRedo={handleRedo}
 				onClear={handleClear}
+				onExportJson={handleExportJson}
+				onExportSvg={handleExportSvg}
+				onTriggerImport={() => importFileInputRef.current?.click()}
 			/>
 
 			{isComposingNewText ? (

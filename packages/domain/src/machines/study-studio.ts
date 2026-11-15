@@ -4,6 +4,7 @@ import {
 	AnatomyScene,
 	DEFAULT_WHITEBOARD_STYLE,
 	emptyWhiteboardScene,
+	FlashcardCategory,
 	FlashcardDeck,
 	MindMapNodeSchema,
 	pushWhiteboardHistory,
@@ -925,7 +926,13 @@ export type StudyStudioTabSchema = typeof StudyStudioTabSchema.Type
 
 export const ConceptStudyStudioRoot = Machine.state({
 	fields: {
-		activeTab: StudyStudioTabSchema
+		activeTab: StudyStudioTabSchema,
+		customCardFront: Schema.String,
+		customCardBack: Schema.String,
+		customCardCategory: FlashcardCategory,
+		customBranchLabel: Schema.String,
+		customMindMapJson: Schema.NullOr(Schema.String),
+		importedQuizJson: Schema.NullOr(Schema.String)
 	},
 	states: {
 		Active: {}
@@ -935,6 +942,25 @@ export const ConceptStudyStudioRoot = Machine.state({
 export const ConceptStudyStudioEvents = Machine.events({
 	SelectTab: {
 		tab: StudyStudioTabSchema
+	},
+	UpdateCustomCardFront: {
+		value: Schema.String
+	},
+	UpdateCustomCardBack: {
+		value: Schema.String
+	},
+	UpdateCustomCardCategory: {
+		category: FlashcardCategory
+	},
+	ClearCustomCardDraft: {},
+	UpdateCustomBranchLabel: {
+		value: Schema.String
+	},
+	SetCustomMindMapJson: {
+		json: Schema.NullOr(Schema.String)
+	},
+	SetImportedQuizJson: {
+		json: Schema.NullOr(Schema.String)
 	}
 })
 
@@ -944,7 +970,13 @@ export const ConceptStudyStudioMachine = Machine.make({
 	events: ConceptStudyStudioEvents
 }).handle({
 	root: ({ input }) => ({
-		activeTab: input
+		activeTab: input,
+		customCardFront: "",
+		customCardBack: "",
+		customCardCategory: "concept",
+		customBranchLabel: "",
+		customMindMapJson: null,
+		importedQuizJson: null
 	}),
 	initial: {
 		target: "Active"
@@ -956,10 +988,128 @@ export const ConceptStudyStudioMachine = Machine.make({
 				SelectTab: {
 					target: "Active",
 					update: "root",
-					data: ({ event }) => ({
+					data: ({ event, root }) => ({
 						target: undefined,
 						update: {
-							activeTab: event.tab
+							activeTab: event.tab,
+							customCardFront: root.customCardFront,
+							customCardBack: root.customCardBack,
+							customCardCategory: root.customCardCategory,
+							customBranchLabel: root.customBranchLabel,
+							customMindMapJson: root.customMindMapJson,
+							importedQuizJson: root.importedQuizJson
+						}
+					})
+				},
+				UpdateCustomCardFront: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							activeTab: root.activeTab,
+							customCardFront: event.value,
+							customCardBack: root.customCardBack,
+							customCardCategory: root.customCardCategory,
+							customBranchLabel: root.customBranchLabel,
+							customMindMapJson: root.customMindMapJson,
+							importedQuizJson: root.importedQuizJson
+						}
+					})
+				},
+				UpdateCustomCardBack: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							activeTab: root.activeTab,
+							customCardFront: root.customCardFront,
+							customCardBack: event.value,
+							customCardCategory: root.customCardCategory,
+							customBranchLabel: root.customBranchLabel,
+							customMindMapJson: root.customMindMapJson,
+							importedQuizJson: root.importedQuizJson
+						}
+					})
+				},
+				UpdateCustomCardCategory: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							activeTab: root.activeTab,
+							customCardFront: root.customCardFront,
+							customCardBack: root.customCardBack,
+							customCardCategory: event.category,
+							customBranchLabel: root.customBranchLabel,
+							customMindMapJson: root.customMindMapJson,
+							importedQuizJson: root.importedQuizJson
+						}
+					})
+				},
+				ClearCustomCardDraft: {
+					target: "Active",
+					update: "root",
+					data: ({ root }) => ({
+						target: undefined,
+						update: {
+							activeTab: root.activeTab,
+							customCardFront: "",
+							customCardBack: "",
+							customCardCategory: root.customCardCategory,
+							customBranchLabel: root.customBranchLabel,
+							customMindMapJson: root.customMindMapJson,
+							importedQuizJson: root.importedQuizJson
+						}
+					})
+				},
+				UpdateCustomBranchLabel: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							activeTab: root.activeTab,
+							customCardFront: root.customCardFront,
+							customCardBack: root.customCardBack,
+							customCardCategory: root.customCardCategory,
+							customBranchLabel: event.value,
+							customMindMapJson: root.customMindMapJson,
+							importedQuizJson: root.importedQuizJson
+						}
+					})
+				},
+				SetCustomMindMapJson: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							activeTab: root.activeTab,
+							customCardFront: root.customCardFront,
+							customCardBack: root.customCardBack,
+							customCardCategory: root.customCardCategory,
+							customBranchLabel: "",
+							customMindMapJson: event.json,
+							importedQuizJson: root.importedQuizJson
+						}
+					})
+				},
+				SetImportedQuizJson: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							activeTab: root.activeTab,
+							customCardFront: root.customCardFront,
+							customCardBack: root.customCardBack,
+							customCardCategory: root.customCardCategory,
+							customBranchLabel: root.customBranchLabel,
+							customMindMapJson: root.customMindMapJson,
+							importedQuizJson: event.json
 						}
 					})
 				}

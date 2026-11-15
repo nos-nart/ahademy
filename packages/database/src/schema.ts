@@ -253,6 +253,75 @@ export const helpfulVotes = pgTable(
 	]
 )
 
+export const studioFlashcards = pgTable(
+	"studio_flashcards",
+	{
+		cardId: text("card_id").primaryKey(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		conceptId: text("concept_id")
+			.notNull()
+			.references(() => conceptsIndex.conceptId, { onDelete: "cascade" }),
+		category: text("category").notNull().default("concept"),
+		frontMarkdown: text("front_markdown").notNull(),
+		backMarkdown: text("back_markdown").notNull(),
+		hintText: text("hint_text"),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		index("studio_flashcards_user_concept_idx").on(
+			table.userId,
+			table.conceptId
+		)
+	]
+)
+
+export const studioFlashcardReviews = pgTable(
+	"studio_flashcard_reviews",
+	{
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		cardId: text("card_id").notNull(),
+		conceptId: text("concept_id")
+			.notNull()
+			.references(() => conceptsIndex.conceptId, { onDelete: "cascade" }),
+		boxLevel: integer("box_level").notNull().default(1),
+		easeFactor: doublePrecision("ease_factor").notNull().default(2.5),
+		knewCount: integer("knew_count").notNull().default(0),
+		missedCount: integer("missed_count").notNull().default(0),
+		nextDueAt: timestamp("next_due_at", { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		primaryKey({ columns: [table.userId, table.cardId] }),
+		index("studio_flashcard_reviews_user_idx").on(table.userId)
+	]
+)
+
+export const studioQuizAttempts = pgTable(
+	"studio_quiz_attempts",
+	{
+		attemptId: text("attempt_id").primaryKey(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		conceptId: text("concept_id")
+			.notNull()
+			.references(() => conceptsIndex.conceptId, { onDelete: "cascade" }),
+		score: integer("score").notNull(),
+		totalQuestions: integer("total_questions").notNull(),
+		completedAt: timestamp("completed_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		index("studio_quiz_attempts_user_concept_idx").on(
+			table.userId,
+			table.conceptId
+		)
+	]
+)
+
 export const authTables = {
 	users,
 	sessions,
@@ -269,7 +338,10 @@ export const ahademySchema = {
 	threads,
 	threadReplies,
 	communityAnalogies,
-	helpfulVotes
+	helpfulVotes,
+	studioFlashcards,
+	studioFlashcardReviews,
+	studioQuizAttempts
 } as const
 
 export const ConceptIndexSelectSchema = createSelectSchema(conceptsIndex)

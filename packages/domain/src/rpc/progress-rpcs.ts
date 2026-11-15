@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import { BackwardNodeId, ConceptId, ExamId, UserId } from "../ids"
+import { StudioCustomFlashcard, StudioQuizAttemptRecord } from "../study-studio"
 
 export const ConceptMasteryRecord = Schema.Struct({
 	userId: UserId,
@@ -54,9 +55,65 @@ export const GetLeaderboardRpc = Rpc.make("GetLeaderboard", {
 	success: Schema.Array(LeaderboardEntry)
 })
 
+export const ListStudioCustomFlashcardsRpc = Rpc.make(
+	"ListStudioCustomFlashcards",
+	{
+		payload: {
+			userId: UserId,
+			conceptId: Schema.optional(ConceptId)
+		},
+		success: Schema.Array(StudioCustomFlashcard)
+	}
+)
+
+export const UpsertStudioCustomFlashcardRpc = Rpc.make(
+	"UpsertStudioCustomFlashcard",
+	{
+		payload: StudioCustomFlashcard,
+		success: StudioCustomFlashcard
+	}
+)
+
+export const DeleteStudioCustomFlashcardRpc = Rpc.make(
+	"DeleteStudioCustomFlashcard",
+	{
+		payload: {
+			userId: UserId,
+			cardId: Schema.NonEmptyString
+		},
+		success: Schema.Struct({
+			deleted: Schema.Boolean
+		})
+	}
+)
+
+export const RecordStudioQuizAttemptRpc = Rpc.make(
+	"RecordStudioQuizAttempt",
+	{
+		payload: StudioQuizAttemptRecord,
+		success: StudioQuizAttemptRecord
+	}
+)
+
+export const ListStudioQuizAttemptsRpc = Rpc.make(
+	"ListStudioQuizAttempts",
+	{
+		payload: {
+			userId: UserId,
+			conceptId: Schema.optional(ConceptId)
+		},
+		success: Schema.Array(StudioQuizAttemptRecord)
+	}
+)
+
 export const ProgressRpcs = RpcGroup.make(
 	GetStudentProgressSummaryRpc,
 	ListConceptMasteryRpc,
-	GetLeaderboardRpc
+	GetLeaderboardRpc,
+	ListStudioCustomFlashcardsRpc,
+	UpsertStudioCustomFlashcardRpc,
+	DeleteStudioCustomFlashcardRpc,
+	RecordStudioQuizAttemptRpc,
+	ListStudioQuizAttemptsRpc
 )
 export type ProgressRpcs = typeof ProgressRpcs

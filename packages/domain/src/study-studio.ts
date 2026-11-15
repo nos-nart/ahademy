@@ -10,7 +10,7 @@ import {
 	deriveMethodRecognitionAndTrapCheck,
 	permuteFourOptions
 } from "./domains/curriculum/active-intuition"
-import { ConceptId, QuestionId } from "./ids"
+import { ConceptId, QuestionId, UserId } from "./ids"
 
 export const FlashcardCategory = Schema.Literals([
 	"concept",
@@ -413,7 +413,12 @@ export interface MindMapNode {
 	readonly children: ReadonlyArray<MindMapNode>
 }
 
-export const MindMapNodeSchema: Schema.Schema<MindMapNode> = Schema.suspend(
+export const MindMapNodeSchema: Schema.Codec<
+	MindMapNode,
+	MindMapNode,
+	never,
+	never
+> = Schema.suspend(
 	() =>
 		Schema.Struct({
 			id: Schema.NonEmptyString,
@@ -2679,5 +2684,422 @@ export function deriveStudyStudioFromConceptPack(
 		quiz: deriveRapidQuizFromConceptPack(pack, locale),
 		mindMap: deriveMindMapFromConceptPack(pack, locale),
 		anatomy: deriveAnatomySceneFromConceptPack(pack, locale)
+	}
+}
+
+export const StudioCustomFlashcard = Schema.Struct({
+	cardId: Schema.NonEmptyString,
+	userId: UserId,
+	conceptId: ConceptId,
+	category: FlashcardCategory,
+	frontMarkdown: Schema.NonEmptyString,
+	backMarkdown: Schema.NonEmptyString,
+	hintText: Schema.optional(Schema.String),
+	createdAtEpochMs: Schema.Int
+})
+export type StudioCustomFlashcard = typeof StudioCustomFlashcard.Type
+
+export function mergeFlashcardDeckWithCustomCards(
+	baseDeck: FlashcardDeck,
+	customCards: ReadonlyArray<StudioCustomFlashcard>
+): FlashcardDeck {
+	const matchingCustom = customCards
+		.filter((card) => card.conceptId === baseDeck.conceptId)
+		.map(
+			(card): StudyFlashcard => ({
+				id: card.cardId,
+				category: card.category,
+				frontMarkdown: card.frontMarkdown,
+				backMarkdown: card.backMarkdown,
+				...(card.hintText !== undefined && card.hintText.trim().length > 0
+					? { hintText: card.hintText }
+					: {})
+			})
+		)
+	if (matchingCustom.length === 0) {
+		return baseDeck
+	}
+	const seenIds = new Set(matchingCustom.map((c) => c.id))
+	const remainingBase = baseDeck.cards.filter((c) => !seenIds.has(c.id))
+	return {
+		...baseDeck,
+		cards: [...matchingCustom, ...remainingBase]
+	}
+}
+
+export const StudioQuizAttemptRecord = Schema.Struct({
+	attemptId: Schema.NonEmptyString,
+	userId: UserId,
+	conceptId: ConceptId,
+	score: Schema.Int,
+	totalQuestions: Schema.Int,
+	completedAtEpochMs: Schema.Int
+})
+export type StudioQuizAttemptRecord = typeof StudioQuizAttemptRecord.Type
+
+export const WhiteboardExportDocument = Schema.Struct({
+	format: Schema.Literal("ahademy.whiteboard.v1"),
+	conceptId: Schema.optional(ConceptId),
+	title: Schema.optional(Schema.String),
+	scene: WhiteboardScene
+})
+export type WhiteboardExportDocument = typeof WhiteboardExportDocument.Type
+
+export function encodeWhiteboardExportPayload(input: {
+	readonly scene: WhiteboardScene
+	readonly conceptId?: ConceptId | undefined
+	readonly title?: string | undefined
+}): string {
+	return JSON.stringify(
+		{
+			format: "ahademy.whiteboard.v1" as const,
+			...(input.conceptId !== undefined ? { conceptId: input.conceptId } : {}),
+			...(input.title !== undefined ? { title: input.title } : {}),
+			scene: input.scene
+		},
+		null,
+		2
+	)
+}
+
+export type WhiteboardImportResult =
+	| {
+			readonly ok: true
+			readonly scene: WhiteboardScene
+			readonly conceptId?: ConceptId | undefined
+			readonly title?: string | undefined
+	  }
+	| {
+			readonly ok: false
+			readonly reason: "empty_payload" | "invalid_json" | "invalid_scene"
+	  }
+
+export function decodeWhiteboardImportPayload(
+	rawJson: string | null | undefined
+): WhiteboardImportResult {
+	if (typeof rawJson !== "string" || rawJson.trim().length === 0) {
+		return { ok: false, reason: "empty_payload" }
+	}
+	try {
+		const parsed: unknown = JSON.parse(rawJson)
+		if (
+			typeof parsed !== "object" ||
+			parsed === null ||
+			Array.isArray(parsed)
+		) {
+			return { ok: false, reason: "invalid_scene" }
+		}
+		const record = parsed as Record<string, unknown>
+		const candidateSceneRecord =
+			record["format"] === "ahademy.whiteboard.v1" &&
+			typeof record["scene"] === "object" &&
+			record["scene"] !== null &&
+			!Array.isArray(record["scene"])
+				? (record["scene"] as Record<string, unknown>)
+				: record
+
+		if (!Array.isArray(candidateSceneRecord["elements"])) {
+			return { ok: false, reason: "invalid_scene" }
+		}
+
+		const validElements: Array<WhiteboardElement> = []
+		for (const candidate of candidateSceneRecord["elements"]) {
+			const decoded = decodeSingleElement(candidate)
+			if (decoded._tag === "Some") {
+				validElements.push(decoded.value)
+			}
+		}
+		if (
+			candidateSceneRecord["elements"].length > 0 &&
+			validElements.length === 0
+		) {
+			return { ok: false, reason: "invalid_scene" }
+		}
+		const bgOpt = decodeBackgroundOption(candidateSceneRecord["background"])
+		const viewOpt = decodeViewOption(candidateSceneRecord["view"])
+		const conceptIdOpt =
+			typeof record["conceptId"] === "string" &&
+			record["conceptId"].trim().length > 0
+				? ConceptId.makeUnsafe(record["conceptId"].trim())
+				: undefined
+		const titleOpt =
+			typeof record["title"] === "string" && record["title"].trim().length > 0
+				? record["title"].trim()
+				: undefined
+
+		return {
+			ok: true,
+			scene: {
+				version: 1,
+				elements: validElements,
+				background: bgOpt._tag === "Some" ? bgOpt.value : "dots",
+				view: viewOpt._tag === "Some" ? viewOpt.value : null
+			},
+			...(conceptIdOpt !== undefined ? { conceptId: conceptIdOpt } : {}),
+			...(titleOpt !== undefined ? { title: titleOpt } : {})
+		}
+	} catch {
+		return { ok: false, reason: "invalid_json" }
+	}
+}
+
+const WHITEBOARD_SVG_COLOR_HEX: Record<WhiteboardColor, string> = {
+	ink: "#1c1917",
+	grey: "#78716c",
+	red: "#dc2626",
+	green: "#16a34a",
+	blue: "#0284c7",
+	amber: "#d97706",
+	violet: "#7c3aed"
+}
+
+const escapeXmlText = (raw: string): string =>
+	raw
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+
+export function renderWhiteboardSceneToSvgMarkup(
+	scene: WhiteboardScene,
+	options?: { readonly width?: number; readonly height?: number }
+): string {
+	const width = options?.width ?? 960
+	const height = options?.height ?? 540
+	const shapes = scene.elements.map((el) => {
+		const strokeHex = WHITEBOARD_SVG_COLOR_HEX[el.stroke] ?? "#1c1917"
+		const fillHex =
+			el.fill === "none"
+				? "none"
+				: (WHITEBOARD_SVG_COLOR_HEX[el.fill] ?? "none")
+		switch (el.type) {
+			case "rectangle":
+				return `<rect x="${el.x}" y="${el.y}" width="${Math.max(1, el.width)}" height="${Math.max(1, el.height)}" rx="${el.edges === "round" ? 6 : 0}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" fill="${fillHex}" />`
+			case "diamond": {
+				const cx = el.x + el.width / 2
+				const cy = el.y + el.height / 2
+				const pts = `${cx},${el.y} ${el.x + el.width},${cy} ${cx},${el.y + el.height} ${el.x},${cy}`
+				return `<polygon points="${pts}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" fill="${fillHex}" />`
+			}
+			case "ellipse": {
+				const cx = el.x + el.width / 2
+				const cy = el.y + el.height / 2
+				return `<ellipse cx="${cx}" cy="${cy}" rx="${Math.max(1, el.width / 2)}" ry="${Math.max(1, el.height / 2)}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" fill="${fillHex}" />`
+			}
+			case "line":
+			case "arrow": {
+				const p0 = el.points[0] ?? [0, 0]
+				const pLast = el.points[el.points.length - 1] ?? [el.width, el.height]
+				const x1 = el.x + p0[0]
+				const y1 = el.y + p0[1]
+				const x2 = el.x + pLast[0]
+				const y2 = el.y + pLast[1]
+				return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" stroke-linecap="round" />`
+			}
+			case "freedraw": {
+				if (el.points.length === 0) return ""
+				const d = el.points
+					.map(
+						(pt, idx) =>
+							`${idx === 0 ? "M" : "L"} ${Math.round(el.x + pt[0])} ${Math.round(el.y + pt[1])}`
+					)
+					.join(" ")
+				return `<path d="${d}" fill="none" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`
+			}
+			case "text":
+				return `<text x="${el.x}" y="${el.y + el.fontSize}" fill="${strokeHex}" font-size="${el.fontSize}" font-family="sans-serif">${escapeXmlText(el.text)}</text>`
+		}
+	})
+	return [
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">`,
+		`<rect width="${width}" height="${height}" fill="#fafaf9" />`,
+		...shapes.filter((s) => s.length > 0),
+		`</svg>`
+	].join("\n")
+}
+
+export function addCustomChildToMindMap(
+	root: MindMapNode,
+	parentId: string,
+	child: {
+		readonly id: string
+		readonly label: string
+		readonly detailMarkdown?: string | undefined
+		readonly category?: MindMapNodeCategory | undefined
+	}
+): MindMapNode {
+	const newNode: MindMapNode = {
+		id: child.id,
+		label: child.label.trim(),
+		...(child.detailMarkdown !== undefined &&
+		child.detailMarkdown.trim().length > 0
+			? { detailMarkdown: child.detailMarkdown.trim() }
+			: {}),
+		category: child.category ?? "step",
+		children: []
+	}
+
+	let inserted = false
+	const updateNode = (current: MindMapNode): MindMapNode => {
+		if (current.id === parentId) {
+			inserted = true
+			return {
+				...current,
+				children: [
+					...current.children.filter((c) => c.id !== newNode.id),
+					newNode
+				]
+			}
+		}
+		if (current.children.length === 0) {
+			return current
+		}
+		return {
+			...current,
+			children: current.children.map(updateNode)
+		}
+	}
+
+	const nextRoot = updateNode(root)
+	if (inserted) {
+		return nextRoot
+	}
+	return {
+		...root,
+		children: [...root.children.filter((c) => c.id !== newNode.id), newNode]
+	}
+}
+
+export const MindMapExportDocument = Schema.Struct({
+	format: Schema.Literal("ahademy.mindmap.v1"),
+	conceptId: Schema.optional(ConceptId),
+	title: Schema.optional(Schema.String),
+	root: MindMapNodeSchema
+})
+export type MindMapExportDocument = typeof MindMapExportDocument.Type
+
+const decodeMindMapNodeOption = Schema.decodeUnknownOption(MindMapNodeSchema)
+
+export function encodeMindMapExportPayload(input: {
+	readonly root: MindMapNode
+	readonly conceptId?: ConceptId | undefined
+	readonly title?: string | undefined
+}): string {
+	return JSON.stringify(
+		{
+			format: "ahademy.mindmap.v1" as const,
+			...(input.conceptId !== undefined ? { conceptId: input.conceptId } : {}),
+			...(input.title !== undefined ? { title: input.title } : {}),
+			root: input.root
+		},
+		null,
+		2
+	)
+}
+
+export type MindMapImportResult =
+	| {
+			readonly ok: true
+			readonly root: MindMapNode
+			readonly conceptId?: ConceptId | undefined
+			readonly title?: string | undefined
+	  }
+	| {
+			readonly ok: false
+			readonly reason: "empty_payload" | "invalid_json" | "invalid_mindmap"
+	  }
+
+export function decodeMindMapImportPayload(
+	rawJson: string | null | undefined
+): MindMapImportResult {
+	if (typeof rawJson !== "string" || rawJson.trim().length === 0) {
+		return { ok: false, reason: "empty_payload" }
+	}
+	try {
+		const parsed: unknown = JSON.parse(rawJson)
+		if (
+			typeof parsed !== "object" ||
+			parsed === null ||
+			Array.isArray(parsed)
+		) {
+			return { ok: false, reason: "invalid_mindmap" }
+		}
+		const record = parsed as Record<string, unknown>
+		const candidateRoot =
+			record["format"] === "ahademy.mindmap.v1" && record["root"] !== undefined
+				? record["root"]
+				: record
+
+		const decodedRoot = decodeMindMapNodeOption(candidateRoot)
+		if (decodedRoot._tag === "None") {
+			return { ok: false, reason: "invalid_mindmap" }
+		}
+		const conceptIdOpt =
+			typeof record["conceptId"] === "string" &&
+			record["conceptId"].trim().length > 0
+				? ConceptId.makeUnsafe(record["conceptId"].trim())
+				: undefined
+		const titleOpt =
+			typeof record["title"] === "string" && record["title"].trim().length > 0
+				? record["title"].trim()
+				: undefined
+		return {
+			ok: true,
+			root: decodedRoot.value,
+			...(conceptIdOpt !== undefined ? { conceptId: conceptIdOpt } : {}),
+			...(titleOpt !== undefined ? { title: titleOpt } : {})
+		}
+	} catch {
+		return { ok: false, reason: "invalid_json" }
+	}
+}
+
+const decodeRapidQuizDeckOption = Schema.decodeUnknownOption(RapidQuizDeck)
+
+export function encodeQuizExportPayload(deck: RapidQuizDeck): string {
+	return JSON.stringify(
+		{
+			format: "ahademy.quiz.v1" as const,
+			deck
+		},
+		null,
+		2
+	)
+}
+
+export type QuizImportResult =
+	| { readonly ok: true; readonly deck: RapidQuizDeck }
+	| {
+			readonly ok: false
+			readonly reason: "empty_payload" | "invalid_json" | "invalid_quiz"
+	  }
+
+export function decodeQuizImportPayload(
+	rawJson: string | null | undefined
+): QuizImportResult {
+	if (typeof rawJson !== "string" || rawJson.trim().length === 0) {
+		return { ok: false, reason: "empty_payload" }
+	}
+	try {
+		const parsed: unknown = JSON.parse(rawJson)
+		if (
+			typeof parsed !== "object" ||
+			parsed === null ||
+			Array.isArray(parsed)
+		) {
+			return { ok: false, reason: "invalid_quiz" }
+		}
+		const record = parsed as Record<string, unknown>
+		const candidateDeck =
+			record["format"] === "ahademy.quiz.v1" && record["deck"] !== undefined
+				? record["deck"]
+				: record
+		const decoded = decodeRapidQuizDeckOption(candidateDeck)
+		if (decoded._tag === "None") {
+			return { ok: false, reason: "invalid_quiz" }
+		}
+		return { ok: true, deck: decoded.value }
+	} catch {
+		return { ok: false, reason: "invalid_json" }
 	}
 }
