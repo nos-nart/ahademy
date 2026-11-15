@@ -54,13 +54,13 @@ const DrawerContent = React.forwardRef<
 					"fixed z-50 flex flex-col bg-background outline-none border-2 border-border",
 					"transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
 					side === "bottom" &&
-						"inset-x-0 bottom-0 mt-24 h-auto max-h-[96%] rounded-t-md data-ending-style:translate-y-full data-starting-style:translate-y-full border-b-0",
+						"inset-x-0 bottom-0 mt-24 h-auto max-h-[96%] rounded-t data-ending-style:translate-y-full data-starting-style:translate-y-full border-b-0",
 					side === "top" &&
-						"inset-x-0 top-0 mb-24 h-auto max-h-[96%] rounded-b-md data-ending-style:-translate-y-full data-starting-style:-translate-y-full border-t-0",
+						"inset-x-0 top-0 mb-24 h-auto max-h-[96%] rounded-b data-ending-style:-translate-y-full data-starting-style:-translate-y-full border-t-0",
 					side === "left" &&
-						"inset-y-0 left-0 w-3/4 max-w-sm rounded-r-md data-ending-style:-translate-x-full data-starting-style:-translate-x-full border-l-0",
+						"inset-y-0 left-0 w-3/4 max-w-sm rounded-r data-ending-style:-translate-x-full data-starting-style:-translate-x-full border-l-0",
 					side === "right" &&
-						"inset-y-0 right-0 w-3/4 max-w-sm rounded-l-md data-ending-style:translate-x-full data-starting-style:translate-x-full border-r-0",
+						"inset-y-0 right-0 w-3/4 max-w-sm rounded-l data-ending-style:translate-x-full data-starting-style:translate-x-full border-r-0",
 					className,
 				)}
 				{...props}

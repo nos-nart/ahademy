@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Inbox } from "lucide-react";
 import { cn } from "../lib/utils";
 
 export interface EmptyProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
@@ -15,6 +15,7 @@ export interface EmptyProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "
 export const Empty = React.forwardRef<HTMLDivElement, EmptyProps>(
 	({ className, icon, title, description, commandLine, actions, children, ...props }, ref) => {
 		const [copied, setCopied] = React.useState(false);
+		const resolvedIcon = icon === undefined ? <Inbox aria-hidden="true" /> : icon;
 
 		const handleCopy = React.useCallback(async () => {
 			if (!commandLine) return;
@@ -40,12 +41,12 @@ export const Empty = React.forwardRef<HTMLDivElement, EmptyProps>(
 				)}
 				{...props}
 			>
-				{icon && (
+				{resolvedIcon && (
 					<div
 						data-slot="empty-icon"
-						className="flex size-12 items-center justify-center rounded border-2 border-border bg-muted/50 text-muted-foreground [&_svg]:size-6"
+						className="flex items-center justify-center text-muted-foreground [&_svg]:size-8"
 					>
-						{icon}
+						{resolvedIcon}
 					</div>
 				)}
 

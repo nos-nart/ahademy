@@ -590,6 +590,7 @@ export function RealWorldApplicationsView({
 	isAdmin = false,
 	initialEditingConceptId,
 	defaultCreatePostOpen = false,
+	onNavigateArticle,
 	onSaveConceptPack
 }: {
 	readonly packs: ReadonlyArray<ConceptPack>
@@ -600,15 +601,25 @@ export function RealWorldApplicationsView({
 	readonly isAdmin?: boolean | undefined
 	readonly initialEditingConceptId?: string | undefined
 	readonly defaultCreatePostOpen?: boolean | undefined
+	readonly onNavigateArticle?:
+		| ((articleId: string | undefined) => void)
+		| undefined
 	readonly onSaveConceptPack?: ((pack: ConceptPack) => void) | undefined
 }) {
 	const [selectedSubject, setSelectedSubject] = useState<Subject | "all">("all")
 	const [viewMode, setViewMode] = useState<ApplicationsViewMode>(
 		() => initialViewMode ?? getCachedApplicationsViewModePreference()
 	)
-	const [selectedArticleConceptId, setSelectedArticleConceptId] = useState<
-		string | undefined
-	>(initialSelectedConceptId)
+	const [selectedArticleConceptIdState, setSelectedArticleConceptIdState] =
+		useState<string | undefined>(initialSelectedConceptId)
+	const selectedArticleConceptId =
+		onNavigateArticle !== undefined
+			? initialSelectedConceptId
+			: selectedArticleConceptIdState
+	const selectArticleConceptId = (nextArticleId: string | undefined) => {
+		setSelectedArticleConceptIdState(nextArticleId)
+		onNavigateArticle?.(nextArticleId)
+	}
 	const [fetchedPacksById, setFetchedPacksById] = useState<
 		Record<string, ConceptPack>
 	>({})
@@ -861,14 +872,15 @@ export function RealWorldApplicationsView({
 							</Button>
 						)}
 
-						<ButtonGroup
-							aria-label={
-								locale === "en"
-									? "Layout view"
-									: "Kiểu hiển thị"
-							}
-							data-slot="applications-view-mode-switcher"
-						>
+						{activeArticleEntry === undefined && (
+							<ButtonGroup
+								aria-label={
+									locale === "en"
+										? "Layout view"
+										: "Kiểu hiển thị"
+								}
+								data-slot="applications-view-mode-switcher"
+							>
 							<Button
 								type="button"
 								size="icon"
@@ -931,7 +943,8 @@ export function RealWorldApplicationsView({
 									<rect width="18" height="6" x="3" y="14" rx="1" />
 								</svg>
 							</Button>
-						</ButtonGroup>
+							</ButtonGroup>
+						)}
 					</div>
 				</div>
 
@@ -945,7 +958,7 @@ export function RealWorldApplicationsView({
 						variant={selectedSubject === "all" ? "default" : "secondary"}
 						onClick={() => {
 							setSelectedSubject("all")
-							setSelectedArticleConceptId(undefined)
+							selectArticleConceptId(undefined)
 						}}
 					>
 						{locale === "en" ? "All Subjects" : "Tất cả môn học"}
@@ -958,7 +971,7 @@ export function RealWorldApplicationsView({
 							variant={selectedSubject === subj ? "default" : "secondary"}
 							onClick={() => {
 								setSelectedSubject(subj)
-								setSelectedArticleConceptId(undefined)
+								selectArticleConceptId(undefined)
 							}}
 						>
 							{formatSubjectLabel(subj, locale)}
@@ -979,7 +992,6 @@ export function RealWorldApplicationsView({
 			{isAdmin && editorDraft !== undefined && (
 				<Card
 					data-slot="admin-application-post-editor"
-					className="border-2 border-primary/50 bg-card"
 				>
 					<CardHeader className="space-y-1">
 						<div className="flex flex-wrap items-center justify-between gap-2">
@@ -1285,7 +1297,7 @@ export function RealWorldApplicationsView({
 									size="xs"
 									variant="secondary"
 									data-slot="back-to-applications-list-btn"
-									onClick={() => setSelectedArticleConceptId(undefined)}
+									onClick={() => selectArticleConceptId(undefined)}
 								>
 									{locale === "en"
 										? "\u2190 Back to articles"
@@ -1520,7 +1532,6 @@ export function RealWorldApplicationsView({
 								key={pack.conceptId}
 								data-slot="real-world-application-card"
 								data-concept-id={pack.conceptId}
-								className="border-2 border-border transition-colors hover:border-primary/50"
 							>
 								<CardHeader className="space-y-2">
 									<div className="flex flex-wrap items-center justify-between gap-2">
@@ -1555,7 +1566,7 @@ export function RealWorldApplicationsView({
 									<button
 										type="button"
 										data-slot="application-card-title-btn"
-										onClick={() => setSelectedArticleConceptId(pack.conceptId)}
+										onClick={() => selectArticleConceptId(pack.conceptId)}
 										className="text-left transition-colors hover:text-primary"
 									>
 										<CardTitle className="text-lg font-bold">
@@ -1575,11 +1586,11 @@ export function RealWorldApplicationsView({
 										role="button"
 										tabIndex={0}
 										data-slot="application-card-summary"
-										onClick={() => setSelectedArticleConceptId(pack.conceptId)}
+										onClick={() => selectArticleConceptId(pack.conceptId)}
 										onKeyDown={(e) => {
 											if (e.key === "Enter" || e.key === " ") {
 												e.preventDefault()
-												setSelectedArticleConceptId(pack.conceptId)
+												selectArticleConceptId(pack.conceptId)
 											}
 										}}
 										className="cursor-pointer space-y-2 border-l-4 border-primary/70 bg-muted/20 p-3.5 transition-colors hover:bg-muted/35"
@@ -1650,9 +1661,7 @@ export function RealWorldApplicationsView({
 												size="xs"
 												variant="secondary"
 												data-slot="open-application-article-btn"
-												onClick={() =>
-													setSelectedArticleConceptId(pack.conceptId)
-												}
+												onClick={() => selectArticleConceptId(pack.conceptId)}
 											>
 												{locale === "en"
 													? "Read article \u2192"

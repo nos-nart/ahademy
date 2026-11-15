@@ -78,7 +78,7 @@ export function AdminStorageCatalogView({
 					}
 				/>
 			) : (
-				<Card size="sm" className="border-2 border-border">
+				<Card size="sm">
 					<CardHeader>
 						<CardTitle>
 							Danh mục đề thi đã lưu ({catalogEntries.length} đề thi)

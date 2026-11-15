@@ -457,7 +457,7 @@ function InteractiveLabDrillBody({
 					: "Phòng thí nghiệm Tương tác Trực quan"
 			}
 		>
-			<Card size="sm" className="border-2 border-primary/50 bg-primary/5">
+			<Card size="sm">
 				<CardHeader className="space-y-2">
 					<div
 						data-slot="interactive-lab-phase-bar"

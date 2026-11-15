@@ -321,7 +321,7 @@ export function StudentProgressDashboard({
 					{isDressingStudioOpen && (
 						<div
 							data-slot="avatar-dressing-studio"
-							className="space-y-3 rounded-lg border border-border bg-muted/15 p-3"
+							className="space-y-3 rounded border border-border bg-muted/15 p-3"
 						>
 							<div className="flex flex-wrap items-center justify-between gap-2">
 								<div>
@@ -508,7 +508,7 @@ export function StudentProgressDashboard({
 										data-slot="achievement-badge-item"
 										data-badge-id={badge.badgeId}
 										data-unlocked={badge.unlocked ? "true" : "false"}
-										className={`flex flex-col justify-between gap-2.5 rounded-lg border-2 p-3 text-xs transition-colors ${
+										className={`flex flex-col justify-between gap-2.5 rounded border-2 p-3 text-xs transition-colors ${
 											badge.unlocked
 												? "border-primary bg-primary/10"
 												: "border-border bg-muted/15 opacity-90"

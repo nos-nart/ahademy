@@ -33,7 +33,7 @@ function HoverCardContent({
 				<PreviewCardPrimitive.Popup
 					data-slot="hover-card-content"
 					className={cn(
-						"z-50 w-64 rounded-md border-2 border-border bg-background p-4 text-foreground outline-none",
+						"z-50 w-64 rounded border-2 border-border bg-background p-4 text-foreground outline-none",
 						"elevate elevate-muted",
 						"origin-[var(--transform-origin)] transition-[scale,opacity] duration-150 ease-out",
 						"data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",

@@ -391,7 +391,7 @@ export const AHADEMY_OXLINT_RULES = {
         "apps/web/src/ByokHomeworkSolverDrawer.tsx": 25,
         "apps/web/src/CommunityForum.tsx": 5,
         "apps/web/src/ConceptReader.tsx": 22,
-        "apps/web/src/ExamSimulator.tsx": 8,
+        "apps/web/src/ExamSimulator.tsx": 7,
         "apps/web/src/InteractiveLabDrill.tsx": 5,
         "apps/web/src/StudentProgressDashboard.tsx": 2,
         "apps/web/src/i18n.tsx": 1,

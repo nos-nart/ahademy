@@ -16,7 +16,8 @@ import {
 	CardHeader,
 	CardTitle,
 	Input,
-	Select
+	Select,
+	VirtualizedSchoolCombobox
 } from "@ahademy/ui"
 import { useState } from "react"
 import type { AhademyLocale } from "../../i18n"
@@ -171,7 +172,7 @@ export function OnboardingWizardScreen({
 			data-slot="onboarding-wizard-screen"
 			className="mx-auto w-full max-w-2xl space-y-6"
 		>
-			<Card size="sm" className="border-2 border-border">
+			<Card size="sm">
 				<CardHeader className="space-y-2">
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<Badge variant="secondary">
@@ -299,11 +300,15 @@ export function OnboardingWizardScreen({
 										? "School Name (Primary / Secondary / High School)"
 										: "Trường học (Tiểu học / THCS / THPT)"}
 							</label>
-							<Input
+							<VirtualizedSchoolCombobox
 								id="onboarding-school-name"
-								data-slot="onboarding-school-input"
+								inputDataSlot="onboarding-school-input"
 								value={schoolName}
-								onChange={(e) => setSchoolName(e.currentTarget.value)}
+								onValueChange={setSchoolName}
+								gradeOrTrack={
+									selectedRole === "student" ? gradeOrTrack : undefined
+								}
+								locale={locale}
 								placeholder="Ví dụ: THPT Chuyên Bắc Ninh / THCS Cầu Giấy"
 							/>
 						</div>

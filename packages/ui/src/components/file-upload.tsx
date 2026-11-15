@@ -488,7 +488,7 @@ export function FileUploadDropzone({
 			onDragOver={actions.handleDragOver}
 			onDrop={actions.handleDrop}
 			className={cn(
-				"relative flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border bg-muted/20 p-6 text-center transition-colors duration-150 ease-out cursor-pointer select-none",
+				"relative flex flex-col items-center justify-center gap-2 rounded border-2 border-dashed border-border bg-muted/20 p-6 text-center transition-colors duration-150 ease-out cursor-pointer select-none",
 				"hover:border-primary/60 hover:bg-muted/40",
 				"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
 				state.isDragging && "border-primary bg-primary/10",
@@ -538,7 +538,7 @@ export function FileUploadTrigger({
 				actions.openFileDialog();
 			}}
 			className={cn(
-				"inline-flex items-center justify-center rounded-md text-sm font-medium border-2 border-border bg-background px-3 py-1.5 shadow-xs transition-colors duration-150 ease-out hover:bg-accent hover:text-accent-foreground disabled:opacity-50 disabled:cursor-not-allowed",
+				"inline-flex items-center justify-center rounded text-sm font-medium border-2 border-border bg-background px-3 py-1.5 shadow-xs transition-colors duration-150 ease-out hover:bg-accent hover:text-accent-foreground disabled:opacity-50 disabled:cursor-not-allowed",
 				className,
 			)}
 			{...props}
@@ -602,7 +602,7 @@ export function FileUploadItem({ className, file, children, ...props }: FileUplo
 		<div
 			data-slot="file-upload-item"
 			className={cn(
-				"relative flex items-center justify-between gap-3 rounded-md border-2 border-border bg-card p-3 elevate elevate-muted transition-[color,background-color,border-color,scale] duration-150 ease-out",
+				"relative flex items-center justify-between gap-3 rounded border-2 border-border bg-card p-3 elevate elevate-muted transition-[color,background-color,border-color,scale] duration-150 ease-out",
 				className,
 			)}
 			{...props}

@@ -132,7 +132,7 @@ export function AdminModerationView({
 				</div>
 			) : null}
 
-			<Card size="sm" className="border-2 border-border">
+			<Card size="sm">
 				<CardHeader>
 					<CardTitle>
 						Kiểm duyệt chủ đề thảo luận cộng đồng ({threads.length} chủ đề)
@@ -223,7 +223,7 @@ export function AdminModerationView({
 				</CardContent>
 			</Card>
 
-			<Card size="sm" className="border-2 border-border">
+			<Card size="sm">
 				<CardHeader>
 					<CardTitle>Cấm hoặc mở khóa tài khoản người dùng</CardTitle>
 					<CardDescription>
@@ -378,7 +378,6 @@ export function AdminModerationView({
 			<Card
 				size="sm"
 				data-slot="admin-teacher-verification-card"
-				className="border-2 border-border"
 			>
 				<CardHeader>
 					<CardTitle>

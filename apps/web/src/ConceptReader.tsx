@@ -497,7 +497,7 @@ function ConceptReaderBody({
 				<div
 					role="status"
 					data-slot="lesson-contribution-pending-banner"
-					className="rounded-md border-2 border-primary/40 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
+					className="rounded border-2 border-primary/40 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
 				>
 					Đã gửi đóng góp &ldquo;{submittedContributionLabel}&rdquo; vào hàng
 					đợi kiểm duyệt của Quản trị viên.
@@ -508,7 +508,6 @@ function ConceptReaderBody({
 				<Card
 					size="sm"
 					data-slot="topic-mistake-repair-banner"
-					className="border-2 border-primary/50 bg-primary/10"
 				>
 					<CardHeader className="space-y-1">
 						<div className="flex flex-wrap items-center justify-between gap-2">
@@ -626,7 +625,7 @@ function ConceptReaderBody({
 
 			<div
 				data-slot="student-lesson-flow-bar"
-				className="flex flex-wrap items-center justify-between gap-2 rounded-md border-2 border-border bg-muted/20 px-3.5 py-2.5 text-xs"
+				className="flex flex-wrap items-center justify-between gap-2 rounded border-2 border-border bg-muted/20 px-3.5 py-2.5 text-xs"
 			>
 				<div className="flex flex-wrap items-center gap-1.5 font-semibold text-foreground">
 					<Button
@@ -710,7 +709,6 @@ function ConceptReaderBody({
 				<Card
 					size="sm"
 					data-slot="primary-quest-banner"
-					className="border-2 border-primary/50 bg-primary/10"
 				>
 					<CardContent className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
 						<div className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
@@ -926,7 +924,7 @@ function ConceptReaderBody({
 							intuitionCheck.misconceptionTrap !== undefined ? (
 								<div
 									data-slot="active-intuition-check-card"
-									className="space-y-3 rounded-md border-2 border-border bg-muted/20 p-3.5 text-xs"
+									className="space-y-3 rounded border-2 border-border bg-muted/20 p-3.5 text-xs"
 								>
 									<div className="flex flex-wrap items-center justify-between gap-2">
 										<span className="font-bold uppercase tracking-wide text-foreground">
@@ -1192,7 +1190,7 @@ function ConceptReaderBody({
 										key={exercise.exerciseId}
 										data-slot="practice-exercise-card"
 										data-difficulty={exercise.difficulty}
-										className="space-y-3 rounded-md border-2 border-border bg-card p-4"
+										className="space-y-3 rounded border-2 border-border bg-card p-4"
 									>
 										<div className="flex flex-wrap items-center justify-between gap-2">
 											<div className="flex flex-wrap items-center gap-2">

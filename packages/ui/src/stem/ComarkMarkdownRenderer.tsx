@@ -584,7 +584,7 @@ function makeComarkPreComponent(cache: StemRenderCache) {
 		return (
 			<pre
 				data-slot="comark-code-block"
-				className="my-2.5 overflow-x-auto rounded-md border border-border bg-muted/30 p-3.5 font-mono text-sm text-foreground"
+				className="my-2.5 overflow-x-auto rounded border border-border bg-muted/30 p-3.5 font-mono text-sm text-foreground"
 			>
 				{props.children}
 			</pre>

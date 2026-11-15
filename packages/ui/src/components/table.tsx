@@ -5,7 +5,7 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
 	({ className, ...props }, ref) => (
 		<div
 			data-slot="table-container"
-			className="relative w-full overflow-auto rounded-md border-2 border-border elevate elevate-muted bg-background"
+			className="relative w-full overflow-auto rounded border-2 border-border elevate elevate-muted bg-background"
 		>
 			<table
 				data-slot="table"

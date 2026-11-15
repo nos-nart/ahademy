@@ -19,8 +19,6 @@ import {
 	Badge,
 	Button,
 	ButtonGroup,
-	Card,
-	CardContent,
 	Checkbox,
 	Dialog,
 	Field,
@@ -459,8 +457,7 @@ export function LearnHeroAndSearch({
 			data-slot="learn-hero-section"
 			className="space-y-4"
 		>
-			<Card size="sm" className="border-2 border-border bg-card/90">
-				<CardContent className="grid gap-6 py-5 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+			<div className="grid gap-6 py-5 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
 					<div data-slot="learn-hero-search-panel" className="space-y-4">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div className="flex flex-wrap items-center gap-2">
@@ -1219,8 +1216,7 @@ export function LearnHeroAndSearch({
 						profile={profile}
 						isUsingPreferences={isUsingPreferences}
 					/>
-				</CardContent>
-			</Card>
+			</div>
 		</section>
 	)
 }

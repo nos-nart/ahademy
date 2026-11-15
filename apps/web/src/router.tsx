@@ -155,6 +155,20 @@ function RoutedAhademyShell({
 					viewTransition: true
 				})
 			}}
+			onNavigateArticle={(articleId) => {
+				if (articleId !== undefined) {
+					void navigate({
+						to: "/applications/$articleId",
+						params: { articleId },
+						viewTransition: true
+					})
+				} else {
+					void navigate({
+						to: "/applications",
+						viewTransition: true
+					})
+				}
+			}}
 			onNavigateAdminSection={(section) => {
 				void navigate({
 					to: ADMIN_SECTION_TO_PATH[section],
@@ -190,6 +204,20 @@ const applicationsRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/applications",
 	component: () => <RoutedAhademyShell initialTab="applications" />
+})
+
+const applicationArticleRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/applications/$articleId",
+	component: () => {
+		const { articleId } = applicationArticleRoute.useParams()
+		return (
+			<RoutedAhademyShell
+				initialTab="applications"
+				initialSelectedConceptId={articleId}
+			/>
+		)
+	}
 })
 
 const examRoute = createRoute({
@@ -285,6 +313,7 @@ export const ahademyRouteTree = rootRoute.addChildren([
 	learnRoute,
 	learnConceptRoute,
 	applicationsRoute,
+	applicationArticleRoute,
 	examRoute,
 	progressRoute,
 	communityRoute,

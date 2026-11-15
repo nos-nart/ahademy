@@ -124,7 +124,7 @@ function FlashcardFlipSurface({
 				<div
 					data-slot="flashcard-front"
 					className={cn(
-						"col-start-1 row-start-1 flex flex-col justify-between rounded-2xl border-2 border-border bg-card p-6 shadow-sm [backface-visibility:hidden] group-focus-visible:ring-2 group-focus-visible:ring-ring",
+						"col-start-1 row-start-1 flex flex-col justify-between rounded border-2 border-border bg-card p-6 shadow-sm [backface-visibility:hidden] group-focus-visible:ring-2 group-focus-visible:ring-ring",
 						flipped && "pointer-events-none opacity-0"
 					)}
 				>
@@ -148,7 +148,7 @@ function FlashcardFlipSurface({
 				<div
 					data-slot="flashcard-back"
 					className={cn(
-						"col-start-1 row-start-1 flex flex-col justify-between rounded-2xl border-2 border-primary/50 bg-primary/5 p-6 shadow-sm [backface-visibility:hidden] [transform:rotateY(180deg)] group-focus-visible:ring-2 group-focus-visible:ring-ring",
+						"col-start-1 row-start-1 flex flex-col justify-between rounded border-2 border-primary/50 bg-primary/5 p-6 shadow-sm [backface-visibility:hidden] [transform:rotateY(180deg)] group-focus-visible:ring-2 group-focus-visible:ring-ring",
 						!flipped && "pointer-events-none opacity-0"
 					)}
 				>
@@ -204,7 +204,7 @@ function FlashcardDeckViewerBody({
 			<div
 				data-slot="flashcard-deck-viewer"
 				data-state="finished"
-				className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded-xl border-2 border-border bg-card p-8 text-center"
+				className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded border-2 border-border bg-card p-8 text-center"
 			>
 				<p
 					data-slot="flashcard-finished-summary"
@@ -305,7 +305,7 @@ function FlashcardDeckViewerBody({
 				<Button
 					type="button"
 					variant="outline"
-					size="sm"
+					size="md"
 					data-slot="flashcard-prev-button"
 					disabled={position === 0}
 					onClick={() =>
@@ -320,7 +320,7 @@ function FlashcardDeckViewerBody({
 					<Button
 						type="button"
 						variant="outline"
-						size="sm"
+						size="md"
 						data-slot="flashcard-missed-button"
 						onClick={() => {
 							onReviewCard?.({ card, knewIt: false })
@@ -333,7 +333,7 @@ function FlashcardDeckViewerBody({
 					<Button
 						type="button"
 						variant="default"
-						size="sm"
+						size="md"
 						data-slot="flashcard-knew-button"
 						onClick={() => {
 							onReviewCard?.({ card, knewIt: true })
@@ -348,7 +348,7 @@ function FlashcardDeckViewerBody({
 				<Button
 					type="button"
 					variant="outline"
-					size="sm"
+					size="md"
 					data-slot="flashcard-next-button"
 					onClick={() =>
 						send(FlashcardDeckEvents.GoToPosition({ position: position + 1 }))

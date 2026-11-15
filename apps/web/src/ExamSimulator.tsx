@@ -36,7 +36,6 @@ import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
-import { ExamWhiteboardScratchpad } from "./domains/curriculum/study-studio"
 import { useI18n } from "./i18n"
 import {
 	formatSubmittedAnswerLabel,
@@ -355,7 +354,6 @@ function InProgressView({
 	answers,
 	flaggedQuestionIds,
 	remainingSeconds,
-	defaultShowWhiteboard = false,
 	onAskAiAboutQuestion
 }: {
 	readonly exam: MockExam
@@ -364,7 +362,6 @@ function InProgressView({
 	readonly answers: ReadonlyArray<import("@ahademy/domain").ExamQuestionAnswer>
 	readonly flaggedQuestionIds: ReadonlyArray<QuestionId>
 	readonly remainingSeconds: number
-	readonly defaultShowWhiteboard?: boolean | undefined
 	readonly onAskAiAboutQuestion?:
 		| ((request: ExamQuestionAiRequest) => void)
 		| undefined
@@ -373,7 +370,6 @@ function InProgressView({
 	const machine = ExamMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
 	const [showPdfPages, setShowPdfPages] = useState(false)
-	const [showWhiteboard, setShowWhiteboard] = useState(defaultShowWhiteboard)
 	const proposalsResult = useExamAnswerProposalsResult()
 	const allProposals = AsyncResult.getOrElse(proposalsResult, () => [])
 	const showCommunityVotingOnQuestions =
@@ -427,17 +423,6 @@ function InProgressView({
 					<div className="flex flex-wrap items-center gap-2">
 						<Button
 							type="button"
-							variant={showWhiteboard ? "default" : "outline"}
-							size="sm"
-							data-slot="exam-whiteboard-toggle"
-							onClick={() => setShowWhiteboard((prev) => !prev)}
-						>
-							{showWhiteboard
-								? t.studio.examWhiteboardHide
-								: t.studio.examWhiteboardShow}
-						</Button>
-						<Button
-							type="button"
 							variant="default"
 							size="sm"
 							onClick={() => send(ExamSimulatorEvents.SubmitExam())}
@@ -486,13 +471,6 @@ function InProgressView({
 					</div>
 				</CardContent>
 			</Card>
-
-			{showWhiteboard ? (
-				<ExamWhiteboardScratchpad
-					examId={exam.examId}
-					questionId={activeQuestion.questionId}
-				/>
-			) : null}
 
 			<article
 				data-slot="exam-paper-sheet"
@@ -807,7 +785,6 @@ function ExamSimulatorInteractive({
 	initialState,
 	initialMode = "practice",
 	initialActiveQuestionId,
-	defaultShowWhiteboard = false,
 	onSelectStarterExam,
 	onAskAiAboutQuestion,
 	onRequireLogin
@@ -818,7 +795,6 @@ function ExamSimulatorInteractive({
 	readonly initialState?: "Lobby" | "InProgress" | undefined
 	readonly initialMode?: ExamAttemptMode | undefined
 	readonly initialActiveQuestionId?: QuestionId | undefined
-	readonly defaultShowWhiteboard?: boolean | undefined
 	readonly onSelectStarterExam?: ((exam: MockExam) => void) | undefined
 	readonly onAskAiAboutQuestion?:
 		| ((request: ExamQuestionAiRequest) => void)
@@ -914,7 +890,6 @@ function ExamSimulatorInteractive({
 					answers={answers}
 					flaggedQuestionIds={flaggedQuestionIds}
 					remainingSeconds={remainingSeconds}
-					defaultShowWhiteboard={defaultShowWhiteboard}
 					onAskAiAboutQuestion={onAskAiAboutQuestion}
 				/>
 			) : (
@@ -1041,7 +1016,6 @@ function ExamSimulatorInteractive({
 								answers={answers}
 								flaggedQuestionIds={flaggedQuestionIds}
 								remainingSeconds={remainingSeconds}
-								defaultShowWhiteboard={defaultShowWhiteboard}
 								onAskAiAboutQuestion={onAskAiAboutQuestion}
 							/>
 						)}
@@ -1269,7 +1243,6 @@ export function ExamSimulator({
 	initialState,
 	initialMode = "practice",
 	initialActiveQuestionId,
-	defaultShowWhiteboard = false,
 	onSelectStarterExam,
 	onAskAiAboutQuestion,
 	onOpenAdmin,
@@ -1282,7 +1255,6 @@ export function ExamSimulator({
 	readonly initialState?: "Lobby" | "InProgress" | undefined
 	readonly initialMode?: ExamAttemptMode | undefined
 	readonly initialActiveQuestionId?: QuestionId | undefined
-	readonly defaultShowWhiteboard?: boolean | undefined
 	readonly onSelectStarterExam?: ((exam: MockExam) => void) | undefined
 	readonly onAskAiAboutQuestion?:
 		| ((request: ExamQuestionAiRequest) => void)
@@ -1353,7 +1325,6 @@ export function ExamSimulator({
 				initialState={initialState}
 				initialMode={initialMode}
 				initialActiveQuestionId={initialActiveQuestionId}
-				defaultShowWhiteboard={defaultShowWhiteboard}
 				onSelectStarterExam={onSelectStarterExam}
 				onAskAiAboutQuestion={onAskAiAboutQuestion}
 				onRequireLogin={onRequireLogin}

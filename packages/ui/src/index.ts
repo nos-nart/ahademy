@@ -401,6 +401,10 @@ export {
 export { Link, linkVariants, type LinkProps } from "./components/link";
 
 export { Combobox } from "./components/combobox";
+export {
+	VirtualizedSchoolCombobox,
+	type VirtualizedSchoolComboboxProps,
+} from "./components/school-combobox";
 
 export {
 	DatePicker,

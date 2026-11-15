@@ -39,40 +39,42 @@ export function AdminAccessDeniedView({
 			data-slot="admin-guard-denied"
 			className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground"
 		>
-			<Card className="w-full max-w-lg border-2 border-border">
-				<CardHeader className="space-y-2">
-					<div className="flex items-center gap-2">
-						<Badge variant="outline" data-slot="admin-guard-reason-badge">
-							{decision.reason === "banned"
-								? locale === "en"
-									? "Account Restricted"
-									: "Tài khoản bị khóa"
-								: locale === "en"
-									? "Admin Role Required"
-									: "Yêu cầu quyền Quản trị"}
-						</Badge>
-					</div>
-					<CardTitle>
-						{locale === "en"
-							? "Admin Studio Access Denied"
-							: "Từ chối truy cập Khu vực Quản trị (/admin)"}
-					</CardTitle>
-					<CardDescription>{decision.message}</CardDescription>
-				</CardHeader>
-				<CardContent className="flex justify-end">
-					<Button
-						type="button"
-						size="sm"
-						variant="default"
-						data-slot="admin-guard-back-button"
-						onClick={onBackToStudent}
-					>
-						{locale === "en"
-							? "Return to Student Learning"
-							: "Quay lại Trang Học tập"}
-					</Button>
-				</CardContent>
-			</Card>
+			<div className="w-full max-w-lg">
+				<Card>
+					<CardHeader className="space-y-2">
+						<div className="flex items-center gap-2">
+							<Badge variant="outline" data-slot="admin-guard-reason-badge">
+								{decision.reason === "banned"
+									? locale === "en"
+										? "Account Restricted"
+										: "Tài khoản bị khóa"
+									: locale === "en"
+										? "Admin Role Required"
+										: "Yêu cầu quyền Quản trị"}
+							</Badge>
+						</div>
+						<CardTitle>
+							{locale === "en"
+								? "Admin Studio Access Denied"
+								: "Từ chối truy cập Khu vực Quản trị (/admin)"}
+						</CardTitle>
+						<CardDescription>{decision.message}</CardDescription>
+					</CardHeader>
+					<CardContent className="flex justify-end">
+						<Button
+							type="button"
+							size="sm"
+							variant="default"
+							data-slot="admin-guard-back-button"
+							onClick={onBackToStudent}
+						>
+							{locale === "en"
+								? "Return to Student Learning"
+								: "Quay lại Trang Học tập"}
+						</Button>
+					</CardContent>
+				</Card>
+			</div>
 		</main>
 	)
 }

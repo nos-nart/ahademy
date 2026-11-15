@@ -17,6 +17,7 @@ import * as React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import {
 	AhademyAppShell,
+	ByokHomeworkSolverDrawer,
 	banUserAccountInAtoms,
 	communityStateAtom,
 	completeUserOnboardingInAtoms,
@@ -51,6 +52,7 @@ import {
 	updateUserAcademicProfileInAtoms,
 	upsertConceptPackInAtoms
 } from "../src/index"
+import { ConceptStudyStudioSection } from "../src/domains/curriculum/study-studio/ConceptStudyStudioSection"
 
 const UNACCENTED_VI_PHRASES = [
 	"Tu duy nguoc STEM",
@@ -418,6 +420,13 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		const applicationsRouter = createAhademyMemoryRouter("/applications")
 		expect(applicationsRouter.state.location.pathname).toBe("/applications")
 		expect(applicationsRouter.options.defaultViewTransition).toBe(true)
+
+		const applicationArticleRouter = createAhademyMemoryRouter(
+			"/applications/chem-10-mole-mass-calculation"
+		)
+		expect(applicationArticleRouter.state.location.pathname).toBe(
+			"/applications/chem-10-mole-mass-calculation"
+		)
 
 		const settingsRouter = createAhademyMemoryRouter("/settings")
 		expect(settingsRouter.state.location.pathname).toBe("/settings")
@@ -907,6 +916,9 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(updatedFullArticleHtml).toContain(
 			'data-slot="application-full-page-article"'
 		)
+		expect(updatedFullArticleHtml).not.toContain(
+			'data-slot="applications-view-mode-switcher"'
+		)
 		expect(updatedFullArticleHtml).not.toContain('data-slot="card"')
 		expect(updatedFullArticleHtml).not.toContain(">grade_10<")
 		expect(updatedFullArticleHtml).toContain("Lớp 10")
@@ -1197,6 +1209,12 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(englishSettingsHtml).toContain("Natural Science")
 		expect(englishSettingsHtml).not.toContain(">natural_science<")
 		expect(englishSettingsHtml).not.toContain("(TanStack Form)")
+		expect(englishSettingsHtml).toContain('data-slot="school-combobox"')
+		expect(englishSettingsHtml).toContain('data-slot="profile-school-input"')
+		expect(englishSettingsHtml).toContain(
+			'data-slot="appearance-and-byok-settings-card"'
+		)
+		expect(englishSettingsHtml).toContain('data-slot="separator"')
 
 		let capturedRpcBody = ""
 		await hydrateConceptCatalogFromRpc(
@@ -1221,7 +1239,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(capturedRpcBody).toContain('"query":"le chatelier"')
 	})
 
-	it("renders ConceptReader Study Studio (Flashcards, Rapid Quiz, Mind Map, 2.5D Anatomy, Whiteboard) and ExamSimulator Scratchpad Whiteboard", () => {
+	it("renders Study Studio (Flashcards, Rapid Quiz, Mind Map, 2.5D Anatomy, Whiteboard), keeps ExamSimulator free of inline Whiteboard, and opens Chat panel in ByokHomeworkSolverDrawer", () => {
 		const samplePack = HIGH_SCHOOL_SEED_PACKS[0]
 		expect(samplePack).toBeDefined()
 		if (!samplePack) {
@@ -1236,6 +1254,9 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			/>
 		)
 		expect(flashcardsHtml).toContain('data-slot="concept-study-studio"')
+		expect(flashcardsHtml).toContain('data-slot="studio-tools-panel"')
+		expect(flashcardsHtml).toContain('data-slot="studio-created-section"')
+		expect(flashcardsHtml).toContain('data-slot="studio-active-stage"')
 		expect(flashcardsHtml).toContain('data-slot="studio-tab-flashcards"')
 		expect(flashcardsHtml).toContain('data-slot="studio-tab-quiz"')
 		expect(flashcardsHtml).toContain('data-slot="studio-tab-mindmap"')
@@ -1303,12 +1324,52 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			<ExamSimulator
 				exam={sampleExam}
 				initialState="InProgress"
-				defaultShowWhiteboard={true}
 			/>
 		)
-		expect(examHtml).toContain('data-slot="exam-whiteboard-toggle"')
-		expect(examHtml).toContain('data-slot="exam-whiteboard-panel"')
-		expect(examHtml).toContain('data-slot="stem-whiteboard"')
+		expect(examHtml).not.toContain('data-slot="exam-whiteboard-toggle"')
+		expect(examHtml).not.toContain('data-slot="exam-whiteboard-panel"')
+		expect(examHtml).toContain('data-slot="question-ai-actions"')
+		expect(examHtml).toContain('data-slot="ask-ai-eli5"')
+
+		const tutorWorkspaceHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="tutor" />
+		)
+		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-three-pane-layout"')
+		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-left-sidebar"')
+		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-center-chat-canvas"')
+		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-right-inspector"')
+		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-right-panel-tabs"')
+		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-chat-composer"')
+		expect(tutorWorkspaceHtml).toContain(
+			'data-slot="composer-provider-model-picker"'
+		)
+		expect(tutorWorkspaceHtml).toContain(
+			'data-slot="composer-skill-trigger-button"'
+		)
+		expect(tutorWorkspaceHtml).toContain('data-slot="byok-tutor-page"')
+		expect(tutorWorkspaceHtml).toContain('data-slot="byok-followup-chat"')
+
+		const studioSectionHtml = renderToStaticMarkup(
+			<ConceptStudyStudioSection
+				resetKey="studio-test-1"
+				pack={HIGH_SCHOOL_SEED_PACKS[0]!}
+				layout="stacked"
+			/>
+		)
+		expect(studioSectionHtml).toContain('data-slot="concept-study-studio"')
+
+		const drawerChatHtml = renderToStaticMarkup(
+			<ByokHomeworkSolverDrawer
+				mode="drawer"
+				examQuestion={sampleExam.questions[0]}
+				coachingStyle="eli5"
+				initialQuestion="Hãy giải thích dễ hiểu (ELI5) cho câu q-studio-1"
+				onCloseDrawer={() => {}}
+			/>
+		)
+		expect(drawerChatHtml).toContain('data-slot="byok-tutor-drawer"')
+		expect(drawerChatHtml).toContain('data-slot="byok-followup-chat"')
+		expect(drawerChatHtml).toContain('data-slot="byok-close-drawer-button"')
 
 		const freedrawEl: WhiteboardElement = {
 			id: "fd-1",

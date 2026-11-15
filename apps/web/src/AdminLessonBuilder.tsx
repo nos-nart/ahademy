@@ -619,7 +619,6 @@ export function AdminLessonBuilder({
 			<Card
 				size="sm"
 				data-slot="admin-lesson-catalog-list"
-				className="border-2 border-border"
 			>
 				<CardHeader className="space-y-3">
 					<div className="flex flex-wrap items-center justify-between gap-2">
@@ -736,7 +735,7 @@ export function AdminLessonBuilder({
 			</Card>
 
 			<div className="grid gap-6 lg:grid-cols-2">
-				<Card size="sm" className="border-2 border-border">
+				<Card size="sm">
 					<CardHeader>
 						<CardTitle>
 							1. Thông tin Chuyên đề & Trực giác (ELI5 / Analogy)
@@ -1031,7 +1030,7 @@ export function AdminLessonBuilder({
 					</CardContent>
 				</Card>
 
-				<Card size="sm" className="border-2 border-border">
+				<Card size="sm">
 					<CardHeader>
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div>
@@ -1410,7 +1409,6 @@ export function AdminLessonBuilder({
 			<Card
 				size="sm"
 				data-slot="admin-lesson-json-panel"
-				className="border-2 border-border"
 			>
 				<CardHeader className="flex flex-wrap items-center justify-between gap-2">
 					<div>

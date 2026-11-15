@@ -36,7 +36,7 @@ function Value({ className, ...props }: React.ComponentProps<typeof SelectPrimit
 	return <SelectPrimitive.Value className={cn(className)} {...props} />;
 }
 
-function Icon({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Icon>) {
+function Icon({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Icon>) {
 	return (
 		<SelectPrimitive.Icon
 			className={cn(
@@ -46,7 +46,18 @@ function Icon({ className, ...props }: React.ComponentProps<typeof SelectPrimiti
 				className,
 			)}
 			{...props}
-		/>
+		>
+			{children ?? (
+				<svg
+					viewBox="0 0 256 256"
+					fill="currentColor"
+					className="size-4"
+					aria-hidden="true"
+				>
+					<path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z" />
+				</svg>
+			)}
+		</SelectPrimitive.Icon>
 	);
 }
 
@@ -62,7 +73,7 @@ function Positioner({
 }: React.ComponentProps<typeof SelectPrimitive.Positioner>) {
 	return (
 		<SelectPrimitive.Positioner
-			className={cn(className)}
+			className={cn("z-[100]", className)}
 			sideOffset={sideOffset}
 			alignItemWithTrigger={alignItemWithTrigger}
 			{...props}

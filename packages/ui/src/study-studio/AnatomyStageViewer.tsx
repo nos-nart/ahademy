@@ -106,9 +106,9 @@ function AnatomyStageViewerBody({
 		<div
 			data-slot="anatomy-stage-viewer"
 			data-exploded={exploded ? "true" : "false"}
-			className="grid gap-4 rounded-xl border-2 border-border bg-card p-4 lg:grid-cols-[1.35fr_1fr]"
+			className="grid gap-4 rounded border-2 border-border bg-card p-4 lg:grid-cols-[1.35fr_1fr]"
 		>
-			<section className="flex flex-col justify-between rounded-xl border border-border bg-muted/20 p-3">
+			<section className="flex flex-col justify-between rounded border border-border bg-muted/20 p-3">
 				<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
 					<span className="font-mono text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
 						{copy.figureLabel}

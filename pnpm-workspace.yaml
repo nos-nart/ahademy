@@ -19,6 +19,7 @@ catalog:
   '@tanstack/ai-effect': 0.1.0
   '@tanstack/react-form': ^1.33.5
   '@tanstack/react-router': ^1.170.46
+  '@tanstack/react-virtual': ^3.13.18
   '@tanstack/redact': 0.3.1
   '@typeonce/effect-machine': ^0.46.0
   '@typeonce/effect-machine-react': ^0.46.0

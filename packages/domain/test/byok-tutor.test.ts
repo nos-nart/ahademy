@@ -7,6 +7,7 @@ import { Effect, Layer, Stream } from "effect"
 import { LanguageModel } from "effect/ai"
 import {
 	ahademyKeyedByokAdapters,
+	applyComposerSkillSelection,
 	applyStickyModelSelectionToTutorThread,
 	askByokFollowUpQuestion,
 	askByokFollowUpWithTanStackAi,
@@ -21,16 +22,21 @@ import {
 	decodePersistedTutorThreadStore,
 	deriveTutorSuggestedFollowUps,
 	deriveTutorTimelineMinimapItems,
+	detectComposerSkillTrigger,
 	doesByokProviderRequireApiKey,
 	encodePersistedTutorThreadStore,
+	enrichPromptWithLocalTutorSkills,
 	examQuestionsToImportCandidates,
+	extractInlineTutorSkills,
 	extractQuestionsFromAssistantMarkdown,
+	filterLocalTutorSkills,
 	formatBreakdownForFollowUpHistory,
 	formatCopyableStudentPrompt,
 	generateByokHomeworkBreakdown,
 	generateByokHomeworkBreakdownWithTanStackAi,
 	isByokLocalProvider,
 	JSON_OUTPUT_INSTRUCTION_SUFFIX,
+	LOCAL_TUTOR_SKILLS,
 	MAX_BYOK_ATTACHMENT_BYTES,
 	MAX_BYOK_FAILURE_MESSAGE_CHARS,
 	makeByokTanStackAdapter,
@@ -1616,4 +1622,50 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				).toMatchObject({ ok: true, mimeType: "image/png" })
 			})
 	)
+
+	it("parses composer @skill triggers, filters local skills, and enriches prompts with local coaching and Studio skills", () => {
+		expect(LOCAL_TUTOR_SKILLS.map((s) => s.id)).toEqual([
+			"eli5",
+			"step-hint",
+			"formula",
+			"flashcards",
+			"quiz",
+			"mindmap",
+			"anatomy",
+			"whiteboard"
+		])
+
+		const trigger = detectComposerSkillTrigger("Giải thích câu này @an")
+		expect(trigger).toEqual({
+			query: "an",
+			rangeStart: 19,
+			rangeEnd: 22
+		})
+		expect(detectComposerSkillTrigger("email student@school.edu.vn")).toBeNull()
+
+		const filtered = filterLocalTutorSkills("an")
+		expect(filtered.map((s) => s.id)).toEqual(["anatomy"])
+
+		const applied = applyComposerSkillSelection(
+			"Giải thích câu này @an",
+			trigger!,
+			"anatomy"
+		)
+		expect(applied.text).toBe("Giải thích câu này @anatomy ")
+
+		const extracted = extractInlineTutorSkills(
+			"@eli5 @anatomy Vì sao v = sqrt(2gh)?"
+		)
+		expect(extracted.map((s) => s.id)).toEqual(["eli5", "anatomy"])
+
+		const enriched = enrichPromptWithLocalTutorSkills(
+			"@eli5 @anatomy Vì sao v = sqrt(2gh)?",
+			"vi"
+		)
+		expect(enriched.coachingStyleOverride).toBe("eli5")
+		expect(enriched.studioTabOverride).toBe("anatomy")
+		expect(enriched.enrichedQuestion).toContain("Vì sao v = sqrt(2gh)?")
+		expect(enriched.enrichedQuestion).toContain("[Kỹ năng @eli5:")
+		expect(enriched.enrichedQuestion).toContain("[Kỹ năng @anatomy:")
+	})
 })

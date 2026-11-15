@@ -175,6 +175,7 @@ export interface OxlintJSXOpeningElementNode extends OxlintBaseNode {
     | OxlintJSXIdentifierNode
     | OxlintJSXMemberExpressionNode
     | OxlintJSXNamespacedNameNode;
+  readonly attributes?: ReadonlyArray<OxlintJSXAttributeNode | OxlintGenericNode> | undefined;
 }
 
 export interface OxlintTSTypeAnnotationNode extends OxlintBaseNode {

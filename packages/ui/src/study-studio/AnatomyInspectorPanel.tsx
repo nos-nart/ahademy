@@ -33,7 +33,7 @@ export function AnatomyInspectorPanel({
 	onHoverPart
 }: AnatomyInspectorPanelProps) {
 	return (
-		<aside className="flex flex-col gap-3 rounded-xl border border-border bg-background p-3.5">
+		<aside className="flex flex-col gap-3 rounded border border-border bg-background p-3.5">
 			<div className="flex gap-1.5 border-b border-border pb-2">
 				<Button
 					type="button"
@@ -69,7 +69,7 @@ export function AnatomyInspectorPanel({
 										type="button"
 										onClick={() => onGoToStep(idx)}
 										className={cn(
-											"flex w-full cursor-pointer flex-col gap-1 rounded-lg border px-3 py-2 text-left text-xs transition-colors",
+											"flex w-full cursor-pointer flex-col gap-1 rounded border px-3 py-2 text-left text-xs transition-colors",
 											isCurrent
 												? "border-primary bg-primary/10 text-foreground"
 												: "border-border bg-card text-muted-foreground hover:text-foreground"
@@ -95,7 +95,7 @@ export function AnatomyInspectorPanel({
 							<div
 								key={part.id}
 								className={cn(
-									"rounded-lg border px-3 py-2 text-xs transition-colors",
+									"rounded border px-3 py-2 text-xs transition-colors",
 									isSelected
 										? "border-primary bg-primary/10"
 										: "border-border bg-card"

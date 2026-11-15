@@ -93,6 +93,25 @@ export function transformRedactServerEscapeSource(
 	return patched
 }
 
+export function transformRedactSvgAttributesSource(
+	code: string,
+	id: string
+): string | null {
+	if (!id.replaceAll("\\", "/").endsWith("/core/attributes.js")) {
+		return null
+	}
+	const patched = code.replace(
+		"/^(clip|fill|stroke)/",
+		"/^(clip|fill|stroke|stop|font|text|dominant|alignment|baseline|letter|word|marker|paint|shape|vector|pointer|color|flood|lighting)/"
+	)
+	if (!patched.includes("stop|font|text")) {
+		throw new Error(
+			`Failed to patch @tanstack/redact SVG attribute module (${id}) for SVG presentation attribute parity.`
+		)
+	}
+	return patched
+}
+
 function redactVitestAndSsrParityPlugin() {
 	return {
 		name: "ahademy:redact-vitest-and-ssr-parity",
@@ -104,7 +123,10 @@ function redactVitestAndSsrParityPlugin() {
 			}
 		},
 		transform(code: string, id: string) {
-			return transformRedactServerEscapeSource(code, id)
+			return (
+				transformRedactServerEscapeSource(code, id) ??
+				transformRedactSvgAttributesSource(code, id)
+			)
 		}
 	}
 }

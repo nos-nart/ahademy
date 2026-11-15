@@ -25,6 +25,7 @@
 		"@tanstack/ai-effect": "catalog:",
 		"@tanstack/react-form": "catalog:",
 		"@tanstack/react-router": "catalog:",
+		"@tanstack/react-virtual": "catalog:",
 		"@tanstack/redact": "catalog:",
 		"@typeonce/effect-machine": "catalog:",
 		"@typeonce/effect-machine-react": "catalog:",

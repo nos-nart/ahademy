@@ -5,13 +5,13 @@ import {
 } from "@ahademy/content-cli"
 import {
 	type AdminGuardActor,
+	ALL_STEM_SUBJECTS,
 	computeStudentGamificationState,
 	countActiveConceptSearchFilters,
 	createDefaultUserAcademicProfile,
 	createInitialHomeSearchProfileSyncState,
 	type EducationStage,
 	filterAndRankConceptPacks,
-	formatGradeOrTrackLabel,
 	formatSubjectLabel,
 	type HomeSearchProfileSyncState,
 	isGuestAcademicProfile,
@@ -152,6 +152,9 @@ export interface AhademyAppShellProps {
 	readonly atomRegistry?: AtomRegistry.AtomRegistry | undefined
 	readonly onNavigateTab?: ((tab: AhademyNavTab) => void) | undefined
 	readonly onNavigateConcept?: ((conceptId: string) => void) | undefined
+	readonly onNavigateArticle?:
+		| ((articleId: string | undefined) => void)
+		| undefined
 	readonly onNavigateAdminSection?:
 		| ((section: AdminWorkspaceSection) => void)
 		| undefined
@@ -380,6 +383,7 @@ function AhademyAppShellBody({
 	adminGuardActor,
 	onNavigateTab,
 	onNavigateConcept,
+	onNavigateArticle,
 	onNavigateAdminSection
 }: {
 	readonly initialTab?: AhademyNavTab | undefined
@@ -393,6 +397,9 @@ function AhademyAppShellBody({
 	readonly adminGuardActor?: AdminGuardActor | undefined
 	readonly onNavigateTab?: ((tab: AhademyNavTab) => void) | undefined
 	readonly onNavigateConcept?: ((conceptId: string) => void) | undefined
+	readonly onNavigateArticle?:
+		| ((articleId: string | undefined) => void)
+		| undefined
 	readonly onNavigateAdminSection?:
 		| ((section: AdminWorkspaceSection) => void)
 		| undefined
@@ -844,38 +851,52 @@ function AhademyAppShellBody({
 													{t.nav.learn}
 												</NavigationMenuTrigger>
 												<NavigationMenuContent>
-													<ul className="grid w-72 gap-1 p-1">
-														{seedPacks.map((pack) => (
-															<li key={pack.conceptId}>
-																<NavigationMenuLink
-																	href="/"
-																	active={
-																		isCurrent &&
-																		pack.conceptId === activeConcept.conceptId
-																	}
-																	onClick={(event) => {
-																		event.preventDefault()
-																		selectConceptId(pack.conceptId)
-																		selectTab("learn")
-																	}}
-																>
-																	<div className="space-y-0.5">
-																		<div className="text-xs font-semibold text-foreground">
-																			{pack.title}
-																		</div>
-																		<div className="text-[11px] text-muted-foreground">
-																			{formatSubjectLabel(pack.subject, locale)}{" "}
-																			•{" "}
-																			{formatGradeOrTrackLabel(
-																				pack.gradeOrTrack,
-																				locale
-																			)}
-																		</div>
+													<div data-slot="nav-lessons-grouped" className="grid w-[28rem] gap-3 p-3 sm:grid-cols-2">
+														{ALL_STEM_SUBJECTS.map((subj) => {
+															const subjectPacks = seedPacks.filter((p) => p.subject === subj)
+															if (subjectPacks.length === 0) return null
+															const shown = subjectPacks.slice(0, 4)
+															const hasMore = subjectPacks.length > 4
+															return (
+																<div key={subj} className="space-y-1">
+																	<div className="px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+																		{formatSubjectLabel(subj, locale)}
 																	</div>
-																</NavigationMenuLink>
-															</li>
-														))}
-													</ul>
+																	<ul className="space-y-0.5">
+																		{shown.map((pack) => (
+																			<li key={pack.conceptId}>
+																				<NavigationMenuLink
+																					href="/"
+																					active={
+																						isCurrent &&
+																						pack.conceptId === activeConcept.conceptId
+																					}
+																					onClick={(event) => {
+																						event.preventDefault()
+																						selectConceptId(pack.conceptId)
+																						selectTab("learn")
+																					}}
+																				>
+																					<div className="text-xs font-medium leading-snug text-foreground">
+																						{pack.title}
+																					</div>
+																				</NavigationMenuLink>
+																			</li>
+																		))}
+																	</ul>
+																	{hasMore ? (
+																		<button
+																			type="button"
+																			className="px-1 text-[11px] font-medium text-primary hover:underline"
+																			onClick={() => selectTab("learn")}
+																		>
+																			{t.nav.moreLessons}
+																		</button>
+																	) : null}
+																</div>
+															)
+														}).filter(Boolean)}
+													</div>
 												</NavigationMenuContent>
 											</NavigationMenuItem>
 										)
@@ -1018,26 +1039,52 @@ function AhademyAppShellBody({
 
 			<main
 				data-slot="app-container"
-				className={`${SHELL_CONTAINER_CLASS} flex-1 space-y-8 py-8`}
+				className={
+					activeTab === "tutor"
+						? "w-full max-w-none flex-1 space-y-6 px-4 py-4 sm:px-6"
+						: `${SHELL_CONTAINER_CLASS} flex-1 space-y-8 py-8`
+				}
 			>
 				{isByokDrawerOpen && activeTab !== "tutor" && (
-					<ByokHomeworkSolverDrawer
-						mode="drawer"
-						conceptId={activeConcept.conceptId}
-						conceptPack={activeConcept}
-						onShareAnalogy={(analogy) => {
-							submitCommunityAnalogyInAtoms(registry, {
-								conceptId: activeConcept.conceptId,
-								title: analogy.title,
-								bodyMarkdown: analogy.bodyMarkdown
-							})
-						}}
-						onOpenFullPageTutor={() => {
-							setIsByokDrawerOpen(false)
-							selectTab("tutor")
-						}}
-						{...buildByokCoachingProps(activeAiRequest, t.byok)}
-					/>
+					<div
+						data-slot="byok-chat-drawer-overlay"
+						className="fixed inset-0 z-50 flex justify-end bg-foreground/25 backdrop-blur-[1px]"
+					>
+						<button
+							type="button"
+							aria-label={t.byok.pickerCancelButton}
+							className="flex-1 cursor-default"
+							onClick={() => setIsByokDrawerOpen(false)}
+						/>
+						<div
+							data-slot="byok-chat-drawer-panel"
+							className="relative z-10 h-full w-full max-w-2xl overflow-y-auto border-l-2 border-border bg-background p-4 shadow-2xl sm:p-6"
+						>
+							<ByokHomeworkSolverDrawer
+								key={
+									activeAiRequest
+										? `${activeAiRequest.question.questionId}:${activeAiRequest.coachingStyle}`
+										: activeConcept.conceptId
+								}
+								mode="drawer"
+								conceptId={activeConcept.conceptId}
+								conceptPack={activeConcept}
+								onShareAnalogy={(analogy) => {
+									submitCommunityAnalogyInAtoms(registry, {
+										conceptId: activeConcept.conceptId,
+										title: analogy.title,
+										bodyMarkdown: analogy.bodyMarkdown
+									})
+								}}
+								onOpenFullPageTutor={() => {
+									setIsByokDrawerOpen(false)
+									selectTab("tutor")
+								}}
+								onCloseDrawer={() => setIsByokDrawerOpen(false)}
+								{...buildByokCoachingProps(activeAiRequest, t.byok)}
+							/>
+						</div>
+					</div>
 				)}
 
 				<div
@@ -1120,6 +1167,7 @@ function AhademyAppShellBody({
 							locale={locale}
 							isAdmin={isAdminActor}
 							initialSelectedConceptId={initialSelectedConceptId}
+							onNavigateArticle={onNavigateArticle}
 							onSaveConceptPack={(nextPack) => {
 								upsertConceptPackInAtoms(registry, nextPack)
 							}}
@@ -1219,19 +1267,34 @@ function AhademyAppShellBody({
 					)}
 
 					{activeTab === "tutor" && (
-						<ByokHomeworkSolverDrawer
-							mode="page"
-							conceptId={activeConcept.conceptId}
-							conceptPack={activeConcept}
-							onShareAnalogy={(analogy) => {
-								submitCommunityAnalogyInAtoms(registry, {
-									conceptId: activeConcept.conceptId,
-									title: analogy.title,
-									bodyMarkdown: analogy.bodyMarkdown
-								})
-							}}
-							{...buildByokCoachingProps(activeAiRequest, t.byok)}
-						/>
+						<div
+							data-slot="studio-and-tutor-workspace"
+							className="w-full space-y-4"
+						>
+							<ByokHomeworkSolverDrawer
+								key={
+									activeAiRequest
+										? `${activeAiRequest.question.questionId}:${activeAiRequest.coachingStyle}`
+										: activeConcept.conceptId
+								}
+								mode="page"
+								conceptId={activeConcept.conceptId}
+								conceptPack={activeConcept}
+								availableConceptPacks={seedPacks}
+								onSelectConceptId={(nextId) => selectConceptId(nextId)}
+								onAskAiAboutExercise={(request) => {
+									setActiveAiRequest(request)
+								}}
+								onShareAnalogy={(analogy) => {
+									submitCommunityAnalogyInAtoms(registry, {
+										conceptId: activeConcept.conceptId,
+										title: analogy.title,
+										bodyMarkdown: analogy.bodyMarkdown
+									})
+								}}
+								{...buildByokCoachingProps(activeAiRequest, t.byok)}
+							/>
+						</div>
 					)}
 
 					{activeTab === "settings" && (
@@ -1307,6 +1370,7 @@ export function AhademyAppShell({
 	atomRegistry,
 	onNavigateTab,
 	onNavigateConcept,
+	onNavigateArticle,
 	onNavigateAdminSection,
 	onLocaleChange
 }: AhademyAppShellProps) {
@@ -1328,6 +1392,7 @@ export function AhademyAppShell({
 					adminGuardActor={adminGuardActor}
 					onNavigateTab={onNavigateTab}
 					onNavigateConcept={onNavigateConcept}
+					onNavigateArticle={onNavigateArticle}
 					onNavigateAdminSection={onNavigateAdminSection}
 				/>
 			</AhademyI18nProvider>

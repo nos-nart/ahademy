@@ -255,7 +255,7 @@ export function CommunityForum({
 				<div
 					role="status"
 					data-slot="community-pending-review-banner"
-					className="rounded-md border-2 border-primary/40 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
+					className="rounded border-2 border-primary/40 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
 				>
 					{t.community.pendingReviewBannerFormat(pendingReviewTitle)}
 				</div>
@@ -339,7 +339,7 @@ export function CommunityForum({
 											<div
 												key={reply.replyId}
 												data-slot="community-reply-item"
-												className={`space-y-2 rounded-lg border p-3 ${
+												className={`space-y-2 rounded border p-3 ${
 													isEndorsed
 														? "border-2 border-primary bg-primary/5"
 														: "border-border"

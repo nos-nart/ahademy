@@ -25,12 +25,14 @@ import {
 	CardDescription,
 	CardHeader,
 	CardTitle,
+	Empty,
 	Field,
 	Input,
 	PasswordInput,
 	Stack,
 	Text,
-	Textarea
+	Textarea,
+	VirtualizedSchoolCombobox
 } from "../src/index"
 import * as Primitives from "../src/primitives/index"
 
@@ -74,6 +76,12 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(html).toContain('data-slot="textarea"')
 		expect(Primitives.Button).toBeDefined()
 		expect(Primitives.Dialog).toBeDefined()
+
+		const emptyHtml = renderToStaticMarkup(
+			<Empty title="Chưa có ẩn dụ cộng đồng nào" />
+		)
+		expect(emptyHtml).toContain('data-slot="empty-icon"')
+		expect(emptyHtml).not.toContain("bg-muted/50")
 	})
 
 	it("renders Field with required red asterisk and PasswordInput with SensitiveInput reveal toggle", () => {
@@ -162,8 +170,23 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			type: "JSXOpeningElement",
 			name: { type: "JSXIdentifier", name: "button" }
 		})
+		primitivesVisitors.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "Card" },
+			attributes: [
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "size" }
+				},
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "className" }
+				}
+			]
+		})
 		expect(reportedMessages).toEqual([
-			"Use an approved design-system component instead of <select>."
+			"Use an approved design-system component instead of <select>.",
+			"Do not override <Card> styling via className or style; use the canonical Card component styling."
 		])
 
 		const localeReports: Array<string> = []
@@ -494,5 +517,54 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(storageReports).toEqual([
 			"Do not use localStorage directly. Route BYOK storage through apps/web/src/shared/byok-storage.ts or use Effect's IndexedDb or KeyValueStore modules instead."
 		])
+	})
+
+	it("renders VirtualizedSchoolCombobox with province selector, grade-stage filtering, multi-level K-12 schools, and @tanstack/react-virtual windowing", () => {
+		const openAllHtml = renderToStaticMarkup(
+			<VirtualizedSchoolCombobox
+				id="test-school-combobox"
+				value=""
+				defaultOpen={true}
+				onValueChange={() => {}}
+			/>
+		)
+		expect(openAllHtml).toContain('data-slot="school-combobox"')
+		expect(openAllHtml).toContain('data-slot="school-province-select"')
+		expect(openAllHtml).toContain('data-total-schools="3178"')
+		expect(openAllHtml).toContain('data-slot="school-virtual-list"')
+		expect(openAllHtml).toContain('data-slot="school-virtual-item"')
+		const renderedItemCount =
+			openAllHtml.split('data-slot="school-virtual-item"').length - 1
+		expect(renderedItemCount).toBeGreaterThan(0)
+		expect(renderedItemCount).toBeLessThan(30)
+
+		const primaryHanoiHtml = renderToStaticMarkup(
+			<VirtualizedSchoolCombobox
+				id="test-school-combobox-primary-hanoi"
+				value=""
+				defaultProvince="Hà Nội"
+				gradeOrTrack="grade_5"
+				defaultOpen={true}
+				onValueChange={() => {}}
+			/>
+		)
+		expect(primaryHanoiHtml).toContain('data-province-filter="Hà Nội"')
+		expect(primaryHanoiHtml).toContain('data-stage-filter="primary"')
+		expect(primaryHanoiHtml).toContain('data-slot="school-stage-filter-badge"')
+		expect(primaryHanoiHtml).toContain("Tiểu học + Liên cấp")
+		expect(primaryHanoiHtml).toContain("Phổ thông Liên cấp Nguyễn Siêu")
+		expect(primaryHanoiHtml).toContain('data-slot="school-multilevel-badge"')
+		expect(primaryHanoiHtml).not.toContain("THPT Chu Văn An")
+
+		const filteredHtml = renderToStaticMarkup(
+			<VirtualizedSchoolCombobox
+				id="test-school-combobox-filtered"
+				value="Chuyên Bắc Ninh"
+				defaultOpen={true}
+				onValueChange={() => {}}
+			/>
+		)
+		expect(filteredHtml).toContain("THPT Chuyên Bắc Ninh")
+		expect(filteredHtml).toContain("Bắc Ninh")
 	})
 })

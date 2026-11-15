@@ -84,7 +84,7 @@ function RapidQuizCompletedView({
 		<div
 			data-slot="rapid-quiz-viewer"
 			data-state="finished"
-			className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded-xl border-2 border-border bg-card p-8 text-center"
+			className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded border-2 border-border bg-card p-8 text-center"
 		>
 			<p
 				data-slot="rapid-quiz-score"
@@ -150,7 +150,7 @@ function RapidQuizOptionRow({
 			data-slot={`rapid-quiz-option-${optIdx}`}
 			onClick={onSelect}
 			className={cn(
-				"flex cursor-pointer items-start gap-3 rounded-xl border-2 px-4 py-3 text-left transition-colors outline-none",
+				"flex cursor-pointer items-start gap-3 rounded border-2 px-4 py-3 text-left transition-colors outline-none",
 				"hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
 				stateClass
 			)}
@@ -192,7 +192,7 @@ function RapidQuizFeedbackOrHint({
 		return (
 			<div
 				data-slot="rapid-quiz-explanation"
-				className="space-y-1.5 rounded-xl border border-border bg-muted/50 p-3.5 text-sm"
+				className="space-y-1.5 rounded border border-border bg-muted/50 p-3.5 text-sm"
 			>
 				<p
 					className={cn(
@@ -224,7 +224,7 @@ function RapidQuizFeedbackOrHint({
 			{showHint ? (
 				<div
 					data-slot="rapid-quiz-hint-box"
-					className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-foreground"
+					className="rounded border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-foreground"
 				>
 					<StemMarkdownRenderer markdown={hintMarkdown} />
 				</div>
@@ -277,7 +277,7 @@ function RapidQuizViewerBody({
 		<div
 			data-slot="rapid-quiz-viewer"
 			data-state={answered ? "answered" : "unanswered"}
-			className="mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-xl border-2 border-border bg-card p-5"
+			className="mx-auto flex w-full max-w-2xl flex-col gap-4 rounded border-2 border-border bg-card p-5"
 		>
 			<div className="flex flex-col gap-2">
 				<div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-muted-foreground">

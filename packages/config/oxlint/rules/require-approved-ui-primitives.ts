@@ -74,7 +74,33 @@ const rule: Rule = {
         });
       },
       JSXOpeningElement(node) {
-        if (node.name.type !== "JSXIdentifier" || !bannedIntrinsicElements.has(node.name.name)) {
+        if (node.name.type !== "JSXIdentifier") {
+          return;
+        }
+
+        if (node.name.name === "Card" && Array.isArray(node.attributes)) {
+          for (const attr of node.attributes) {
+            if (
+              attr.type === "JSXAttribute" &&
+              "name" in attr &&
+              typeof attr.name === "object" &&
+              attr.name !== null &&
+              "type" in attr.name &&
+              attr.name.type === "JSXIdentifier" &&
+              "name" in attr.name &&
+              (attr.name.name === "className" || attr.name.name === "style")
+            ) {
+              context.report({
+                node: attr,
+                message:
+                  "Do not override <Card> styling via className or style; use the canonical Card component styling.",
+              });
+            }
+          }
+          return;
+        }
+
+        if (!bannedIntrinsicElements.has(node.name.name)) {
           return;
         }
 

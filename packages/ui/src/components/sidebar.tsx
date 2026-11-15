@@ -222,8 +222,8 @@ export const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
 						data-sidebar="sidebar"
 						className={cn(
 							"flex h-full w-full flex-col overflow-hidden bg-card text-card-foreground",
-							variant === "floating" && "rounded-lg border-2 border-border elevate",
-							variant === "inset" && "rounded-lg border-2 border-border",
+							variant === "floating" && "rounded border-2 border-border elevate",
+							variant === "inset" && "rounded border-2 border-border",
 						)}
 					>
 						{children}
@@ -492,7 +492,7 @@ export const SidebarInset = React.forwardRef<HTMLDivElement, React.ComponentProp
 				ref={ref}
 				className={cn(
 					"relative flex min-h-svh min-w-0 flex-1 flex-col overflow-x-hidden bg-background",
-					"peer-data-[variant=inset]:min-h-[calc(100svh-theme(spacing.4))] md:peer-data-[variant=inset]:m-2 md:peer-data-[state=collapsed]:peer-data-[variant=inset]:ml-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-lg md:peer-data-[variant=inset]:border-2 md:peer-data-[variant=inset]:border-border",
+					"peer-data-[variant=inset]:min-h-[calc(100svh-theme(spacing.4))] md:peer-data-[variant=inset]:m-2 md:peer-data-[state=collapsed]:peer-data-[variant=inset]:ml-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded md:peer-data-[variant=inset]:border-2 md:peer-data-[variant=inset]:border-border",
 					className,
 				)}
 				{...props}

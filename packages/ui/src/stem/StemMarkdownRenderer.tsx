@@ -647,7 +647,7 @@ function renderProseWithMathAndImages(
 							alt={imgAlt ?? "Hình minh họa"}
 							loading="lazy"
 							referrerPolicy="no-referrer"
-							className="max-h-72 max-w-full rounded-md border border-border bg-white p-2 object-contain"
+							className="max-h-72 max-w-full rounded border border-border bg-white p-2 object-contain"
 						/>
 					</figure>
 				)
@@ -1313,7 +1313,7 @@ export const MemoizedStemFenceBlock = memo(
 				<div
 					role="alert"
 					data-stem-block="invalid"
-					className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+					className="rounded border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
 				>
 					Lỗi cú pháp khối hình {language}: {String(decodedOrError.left.reason)}
 				</div>
@@ -1340,7 +1340,7 @@ export const MemoizedStemFenceBlock = memo(
 				<figure
 					data-stem-block="math-3d"
 					data-mode={interactive3D ? "interactive-3d" : "axonometric-svg"}
-					className="my-3 rounded-xl border bg-card p-3"
+					className="my-3 rounded border bg-card p-3"
 				>
 					<div className="mb-2 flex flex-wrap items-center justify-between gap-2">
 						<div className="flex flex-wrap items-center gap-2">
@@ -1440,7 +1440,7 @@ export const MemoizedStemFenceBlock = memo(
 			return (
 				<figure
 					data-stem-block="math-2d"
-					className="my-3 rounded-xl border bg-card p-3"
+					className="my-3 rounded border bg-card p-3"
 				>
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<Badge variant="outline">Đồ thị và véc-tơ 2D</Badge>
@@ -1556,7 +1556,7 @@ export const MemoizedStemFenceBlock = memo(
 			return (
 				<figure
 					data-stem-block="chem-2d"
-					className="my-3 rounded-xl border bg-card p-3"
+					className="my-3 rounded border bg-card p-3"
 				>
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<Badge variant="outline">Cấu trúc phân tử Hóa học</Badge>
@@ -1633,7 +1633,7 @@ export const MemoizedStemFenceBlock = memo(
 			return (
 				<figure
 					data-stem-block="bio-diagram"
-					className="my-3 rounded-xl border bg-card p-3"
+					className="my-3 rounded border bg-card p-3"
 				>
 					<Badge variant="outline">Sinh học ({spec.diagramKind})</Badge>
 					<svg viewBox="0 0 320 120" className="mt-2 h-28 w-full">
@@ -1761,7 +1761,7 @@ export const MemoizedStemFenceBlock = memo(
 		return (
 			<figure
 				data-stem-block="cs-graph"
-				className="my-3 rounded-xl border bg-card p-3"
+				className="my-3 rounded border bg-card p-3"
 			>
 				<Badge variant="outline">Tin học (Đồ thị và Cây)</Badge>
 				<svg viewBox="0 0 320 160" className="mt-2 h-36 w-full">
@@ -1930,7 +1930,7 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 			{streamingSplit.pendingFenceLanguage !== null && (
 				<div
 					data-slot="stem-streaming-fence-preview"
-					className="my-2 rounded-lg border border-dashed border-primary/40 bg-muted/20 p-3 text-xs text-muted-foreground"
+					className="my-2 rounded border border-dashed border-primary/40 bg-muted/20 p-3 text-xs text-muted-foreground"
 				>
 					<Badge variant="outline">
 						{streamingSplit.pendingFenceLanguage}

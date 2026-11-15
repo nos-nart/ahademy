@@ -62,6 +62,7 @@ export interface I18nMessages {
 		readonly lightLabel: string
 		readonly darkLabel: string
 		readonly systemLabel: string
+		readonly moreLessons: string
 	}
 	readonly learnHero: {
 		readonly ariaLabel: string
@@ -509,7 +510,8 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			themeLabel: m.nav_theme_label({}, opt),
 			lightLabel: m.nav_light_label({}, opt),
 			darkLabel: m.nav_dark_label({}, opt),
-			systemLabel: m.nav_system_label({}, opt)
+			systemLabel: m.nav_system_label({}, opt),
+			moreLessons: m.nav_more_lessons({}, opt)
 		},
 		learnHero: {
 			ariaLabel: m.learn_hero_aria({}, opt),

@@ -26,7 +26,9 @@ import {
 	CardTitle,
 	Input,
 	Select,
-	Switch
+	Separator,
+	Switch,
+	VirtualizedSchoolCombobox
 } from "@ahademy/ui"
 import { useForm } from "@tanstack/react-form"
 import { useState } from "react"
@@ -214,9 +216,9 @@ export function UserSettingsScreen({
 		<section
 			aria-label={t.settings.sectionAria}
 			data-slot="user-settings-screen"
-			className="w-full space-y-6"
+			className="mx-auto w-full space-y-8 py-2"
 		>
-			<header className="space-y-1">
+			<header className="space-y-2">
 				<h1 className="text-2xl font-bold tracking-tight">
 					{t.settings.heading}
 				</h1>
@@ -227,7 +229,7 @@ export function UserSettingsScreen({
 				<div
 					role="status"
 					data-slot="academic-profile-saved-banner"
-					className="rounded-md border-2 border-primary/40 bg-primary/10 px-4 py-2.5 text-xs font-semibold text-foreground"
+					className="rounded border-2 border-primary/40 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
 				>
 					{profileStatusMessage}
 				</div>
@@ -235,9 +237,7 @@ export function UserSettingsScreen({
 
 			{isGuest ? (
 				<Card
-					size="sm"
 					data-slot="guest-account-card"
-					className="border-2 border-border"
 				>
 					<CardHeader className="flex flex-wrap items-center justify-between gap-4">
 						<div className="flex items-center gap-4">
@@ -246,7 +246,7 @@ export function UserSettingsScreen({
 									KH
 								</Avatar.Fallback>
 							</Avatar>
-							<div className="space-y-1">
+							<div className="space-y-1.5">
 								<div className="flex flex-wrap items-center gap-2">
 									<CardTitle>{t.settings.guestCardTitle}</CardTitle>
 									<Badge variant="outline" data-slot="settings-guest-badge">
@@ -275,9 +275,7 @@ export function UserSettingsScreen({
 			) : (
 				<>
 					<Card
-						size="sm"
 						data-slot="authenticated-account-card"
-						className="border-2 border-border"
 					>
 						<CardHeader className="flex flex-wrap items-center justify-between gap-4">
 							<div className="flex items-center gap-4">
@@ -288,7 +286,7 @@ export function UserSettingsScreen({
 									pinnedBadgeId={gamification.activePinnedBadgeId}
 									size="md"
 								/>
-								<div className="space-y-1">
+								<div className="space-y-1.5">
 									<div className="flex flex-wrap items-center gap-2">
 										<CardTitle>{profile.displayName}</CardTitle>
 										<Badge
@@ -315,7 +313,7 @@ export function UserSettingsScreen({
 								</div>
 							</div>
 
-							<div className="flex flex-wrap items-center gap-2">
+							<div className="flex flex-wrap items-center gap-2.5">
 								{onOpenOnboarding !== undefined ? (
 									<Button
 										type="button"
@@ -340,22 +338,11 @@ export function UserSettingsScreen({
 								) : null}
 							</div>
 						</CardHeader>
-					</Card>
-
-					<Card
-						size="sm"
-						data-slot="academic-profile-settings-card"
-						className="border-2 border-border"
-					>
-						<CardHeader>
-							<CardTitle>{t.settings.academicCardTitle}</CardTitle>
-							<CardDescription>
-								{t.settings.academicCardDescription}
-							</CardDescription>
-						</CardHeader>
-						<CardContent className="space-y-4">
-							<div className="grid gap-3 sm:grid-cols-3">
-								<div className="space-y-1">
+						<CardContent className="space-y-6">
+							<Separator />
+							<div className="space-y-6" data-slot="academic-profile-settings-card">
+							<div className="grid gap-5 lg:grid-cols-[1fr_200px_1.6fr]">
+								<div className="space-y-2">
 									<label
 										htmlFor="settings-profile-name"
 										className="text-xs font-semibold text-foreground"
@@ -371,7 +358,7 @@ export function UserSettingsScreen({
 									/>
 								</div>
 
-								<div className="space-y-1">
+								<div className="space-y-2">
 									<label
 										htmlFor="settings-profile-grade"
 										className="text-xs font-semibold text-foreground"
@@ -416,25 +403,27 @@ export function UserSettingsScreen({
 									</Select.Root>
 								</div>
 
-								<div className="space-y-1">
+								<div className="space-y-2">
 									<label
 										htmlFor="settings-profile-school"
 										className="text-xs font-semibold text-foreground"
 									>
 										{t.settings.schoolLabel}
 									</label>
-									<Input
+									<VirtualizedSchoolCombobox
 										id="settings-profile-school"
-										data-slot="profile-school-input"
+										inputDataSlot="profile-school-input"
 										value={draftSchool}
-										onChange={(e) => setDraftSchool(e.currentTarget.value)}
+										onValueChange={setDraftSchool}
+										gradeOrTrack={draftGrade}
+										locale={locale}
 										placeholder={t.settings.schoolPlaceholder}
 									/>
 								</div>
 							</div>
 
-							<div className="flex flex-wrap items-center justify-between gap-3">
-								<div className="flex flex-wrap items-center gap-2">
+							<div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+								<div className="flex flex-wrap items-center gap-2.5">
 									<span className="text-xs font-semibold text-foreground">
 										{t.settings.focusSubjectsPrefix}
 									</span>
@@ -485,17 +474,13 @@ export function UserSettingsScreen({
 									{t.settings.saveAcademicButton}
 								</Button>
 							</div>
-						</CardContent>
-					</Card>
-
-					<Card
-						size="sm"
-						data-slot="teacher-verification-settings-card"
-						className="border-2 border-border"
-					>
-						<CardHeader>
+							</div>
+							<Separator />
+							<div className="space-y-5" data-slot="teacher-verification-settings-card">
 							<div className="flex flex-wrap items-center justify-between gap-2">
-								<CardTitle>{t.settings.teacherCardTitle}</CardTitle>
+								<h3 className="text-sm font-semibold text-foreground">
+									{t.settings.teacherCardTitle}
+								</h3>
 								<Badge
 									variant={
 										profile.teacherVerificationStatus === "verified"
@@ -510,13 +495,11 @@ export function UserSettingsScreen({
 									)}
 								</Badge>
 							</div>
-							<CardDescription>
+							<p className="text-xs leading-relaxed text-muted-foreground">
 								{t.settings.teacherCardDescription}
-							</CardDescription>
-						</CardHeader>
-						<CardContent className="space-y-3">
-							<div className="grid gap-3 sm:grid-cols-2">
-								<div className="space-y-1">
+							</p>
+							<div className="grid gap-5 sm:grid-cols-2">
+								<div className="space-y-2">
 									<label
 										htmlFor="settings-teacher-email"
 										className="text-xs font-semibold text-foreground"
@@ -534,7 +517,7 @@ export function UserSettingsScreen({
 									/>
 								</div>
 
-								<div className="space-y-1">
+								<div className="space-y-2">
 									<label
 										htmlFor="settings-teacher-credential"
 										className="text-xs font-semibold text-foreground"
@@ -553,7 +536,7 @@ export function UserSettingsScreen({
 								</div>
 							</div>
 
-							<div className="flex flex-wrap items-center justify-between gap-2">
+							<div className="flex flex-wrap items-center justify-between gap-4 pt-1">
 								<span className="text-xs text-muted-foreground">
 									{t.settings.teacherEndorsementHint}
 								</span>
@@ -584,15 +567,14 @@ export function UserSettingsScreen({
 									{t.settings.teacherSubmitButton}
 								</Button>
 							</div>
+							</div>
 						</CardContent>
 					</Card>
 				</>
 			)}
 
 			<Card
-				size="sm"
 				data-slot="learning-preferences-settings-card"
-				className="border-2 border-border"
 			>
 				<CardHeader>
 					<CardTitle>{t.settings.preferencesCardTitle}</CardTitle>
@@ -609,12 +591,13 @@ export function UserSettingsScreen({
 							e.stopPropagation()
 							void preferencesForm.handleSubmit()
 						}}
-						className="space-y-4"
+						className="space-y-6"
 					>
-						<div className="grid gap-3 sm:grid-cols-2">
+						<Separator />
+						<div className="grid gap-5 sm:grid-cols-2">
 							<preferencesForm.Field name="gradeOrTrack">
 								{(field) => (
-									<div className="space-y-1">
+									<div className="space-y-2">
 										<label
 											htmlFor="settings-pref-grade-select"
 											className="text-xs font-semibold text-foreground"
@@ -663,7 +646,7 @@ export function UserSettingsScreen({
 
 							<preferencesForm.Field name="preferredDifficulty">
 								{(field) => (
-									<div className="space-y-1">
+									<div className="space-y-2">
 										<label
 											htmlFor="settings-pref-difficulty-select"
 											className="text-xs font-semibold text-foreground"
@@ -737,11 +720,11 @@ export function UserSettingsScreen({
 
 						<preferencesForm.Field name="focusSubjects">
 							{(field) => (
-								<div className="space-y-1.5">
+								<div className="space-y-2.5">
 									<span className="text-xs font-semibold text-foreground">
 										{t.learnHero.subjectsLabel}
 									</span>
-									<div className="flex flex-wrap gap-1.5">
+									<div className="flex flex-wrap gap-2">
 										{PROFILE_FOCUS_SUBJECTS.map((subj) => {
 											const isSelected = field.state.value.includes(subj)
 											return (
@@ -774,11 +757,11 @@ export function UserSettingsScreen({
 						{catalogTopics.length > 0 ? (
 							<preferencesForm.Field name="focusedTopicSlugs">
 								{(field) => (
-									<div className="space-y-1.5">
+									<div className="space-y-2.5">
 										<span className="text-xs font-semibold text-foreground">
 											{t.learnHero.topicsLabel}
 										</span>
-										<div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto rounded border border-border/80 bg-muted/20 p-2">
+										<div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto rounded bg-muted/25 p-3.5">
 											{catalogTopics.map((topic) => {
 												const isSelected = field.state.value.includes(
 													topic.topicSlug
@@ -809,7 +792,9 @@ export function UserSettingsScreen({
 							</preferencesForm.Field>
 						) : null}
 
-						<div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+						<Separator />
+
+						<div className="flex flex-wrap items-center justify-between gap-4">
 							<preferencesForm.Field name="preferProfileFilterOnHome">
 								{(field) => (
 									<label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-foreground">
@@ -838,16 +823,18 @@ export function UserSettingsScreen({
 				</CardContent>
 			</Card>
 
-			<Card size="sm" className="border-2 border-border">
+			<Card data-slot="appearance-and-byok-settings-card">
 				<CardHeader>
 					<CardTitle>{t.settings.appearanceCardTitle}</CardTitle>
 					<CardDescription>
 						{t.settings.appearanceCardDescription}
 					</CardDescription>
 				</CardHeader>
-				<CardContent className="space-y-4">
-					<div className="flex flex-wrap items-center justify-between gap-3">
-						<div>
+				<CardContent className="space-y-6">
+					<Separator />
+
+					<div className="flex flex-wrap items-center justify-between gap-4">
+						<div className="space-y-1">
 							<p className="text-sm font-semibold text-foreground">
 								{t.nav.themeLabel}
 							</p>
@@ -883,8 +870,10 @@ export function UserSettingsScreen({
 						</ButtonGroup>
 					</div>
 
-					<div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-						<div>
+					<Separator />
+
+					<div className="flex flex-wrap items-center justify-between gap-4">
+						<div className="space-y-1">
 							<p className="text-sm font-semibold text-foreground">
 								{t.nav.languageLabel}
 							</p>
@@ -911,24 +900,28 @@ export function UserSettingsScreen({
 							</Button>
 						</ButtonGroup>
 					</div>
-				</CardContent>
-			</Card>
 
-			<Card size="sm" className="border-2 border-border">
-				<CardHeader className="flex flex-wrap items-center justify-between gap-3">
-					<div className="space-y-1">
-						<CardTitle>{t.byok.title}</CardTitle>
-						<CardDescription>{t.byok.description}</CardDescription>
+					<Separator />
+
+					<div className="flex flex-wrap items-center justify-between gap-4">
+						<div className="space-y-1">
+							<p className="text-sm font-semibold text-foreground">
+								{t.byok.title}
+							</p>
+							<p className="text-xs text-muted-foreground">
+								{t.byok.description}
+							</p>
+						</div>
+						<Button
+							type="button"
+							size="sm"
+							variant="secondary"
+							onClick={onOpenByokDrawer}
+						>
+							{t.nav.byok}
+						</Button>
 					</div>
-					<Button
-						type="button"
-						size="sm"
-						variant="secondary"
-						onClick={onOpenByokDrawer}
-					>
-						{t.nav.byok}
-					</Button>
-				</CardHeader>
+				</CardContent>
 			</Card>
 		</section>
 	)

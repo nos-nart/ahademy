@@ -168,7 +168,7 @@ function MindMapTreeViewerBody({
 	return (
 		<div
 			data-slot="mind-map-tree-viewer"
-			className="flex flex-col gap-3 rounded-xl border-2 border-border bg-card p-4"
+			className="flex flex-col gap-3 rounded border-2 border-border bg-card p-4"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<p className="text-xs text-muted-foreground">{copy.hint}</p>
@@ -236,7 +236,7 @@ function MindMapTreeViewerBody({
 
 			<div
 				data-slot="mind-map-canvas-viewport"
-				className="relative min-h-[22rem] w-full cursor-grab overflow-auto rounded-xl border border-border bg-muted/20 active:cursor-grabbing"
+				className="relative min-h-[22rem] w-full cursor-grab overflow-auto rounded border border-border bg-muted/20 active:cursor-grabbing"
 				style={{
 					backgroundImage:
 						"radial-gradient(circle, currentColor 0.75px, transparent 0.75px)",
@@ -324,7 +324,7 @@ function MindMapTreeViewerBody({
 										height: MIND_MAP_NODE_HEIGHT
 									}}
 									className={cn(
-										"cursor-pointer truncate rounded-xl border-2 px-3.5 text-left text-xs transition-all outline-none",
+										"cursor-pointer truncate rounded border-2 px-3.5 text-left text-xs transition-all outline-none",
 										depthStyle,
 										isSelected && "ring-2 ring-primary ring-offset-1"
 									)}
@@ -367,7 +367,7 @@ function MindMapTreeViewerBody({
 
 			<div
 				data-slot="mind-map-selected-inspector"
-				className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-muted/40 p-3.5 sm:flex-row sm:items-center"
+				className="flex flex-col justify-between gap-3 rounded border border-border bg-muted/40 p-3.5 sm:flex-row sm:items-center"
 			>
 				<div className="min-w-0 flex-1 space-y-1">
 					<div className="flex flex-wrap items-center gap-2">

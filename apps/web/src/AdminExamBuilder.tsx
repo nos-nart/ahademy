@@ -762,7 +762,6 @@ export function AdminExamBuilder({
 			<Card
 				size="sm"
 				data-slot="admin-pack-upload-card"
-				className="border-2 border-border"
 			>
 				<CardHeader className="flex flex-wrap items-center justify-between gap-2">
 					<div className="space-y-1">
@@ -854,7 +853,6 @@ export function AdminExamBuilder({
 					<Card
 						size="sm"
 						data-slot="admin-answer-key-panel"
-						className="border-2 border-border"
 					>
 						<CardHeader className="flex flex-wrap items-center justify-between gap-2">
 							<div className="space-y-1">
