@@ -67,6 +67,10 @@
 		"./ai/byok-tutor": {
 			"types": "./src/ai/byok-tutor.ts",
 			"import": "./src/ai/byok-tutor.ts"
+		},
+		"./ai/provider-config-service": {
+			"types": "./src/ai/provider-config-service.ts",
+			"import": "./src/ai/provider-config-service.ts"
 		}
 	},
 	"scripts": {
