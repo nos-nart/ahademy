@@ -12,6 +12,7 @@ import {
 	callAhademyRpc,
 	dispatchAhademyRpc
 } from "../../shared/rpc-client"
+import { storageServiceImplementation } from "../../shared/storage-service-live"
 
 export const PUBLISHED_CONCEPTS_STORAGE_KEY = "ahademy:published-concepts:v1"
 
@@ -49,17 +50,11 @@ export async function fetchConceptPackByIdFromRpc(
 }
 
 export function loadStoredCustomConceptPacks(): ReadonlyArray<ConceptPack> {
-	if (
-		typeof window === "undefined" ||
-		typeof window.localStorage === "undefined"
-	) {
+	const raw = storageServiceImplementation.getItem(PUBLISHED_CONCEPTS_STORAGE_KEY)
+	if (raw === null || raw.length === 0) {
 		return []
 	}
 	try {
-		const raw = window.localStorage.getItem(PUBLISHED_CONCEPTS_STORAGE_KEY)
-		if (raw === null || raw.length === 0) {
-			return []
-		}
 		const decoded = decodeConceptPackListJson(raw)
 		return decoded._tag === "Some" ? decoded.value : []
 	} catch {
@@ -95,19 +90,10 @@ export function loadConceptCatalogFromStorage(
 function saveCustomConceptPacksToStorage(
 	packs: ReadonlyArray<ConceptPack>
 ): void {
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			window.localStorage.setItem(
-				PUBLISHED_CONCEPTS_STORAGE_KEY,
-				encodeConceptPackListJson(packs)
-			)
-		} catch {
-			return
-		}
-	}
+	storageServiceImplementation.setItem(
+		PUBLISHED_CONCEPTS_STORAGE_KEY,
+		encodeConceptPackListJson(packs)
+	)
 }
 
 export const conceptCatalogAtom = Atom.make<

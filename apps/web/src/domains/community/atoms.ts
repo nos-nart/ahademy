@@ -16,6 +16,7 @@ import {
 import { useAtomValue } from "@effect/atom-react"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
+import { storageServiceImplementation } from "../../shared/storage-service-live"
 import {
 	loadStudentProgressFromStorage,
 	studentProgressAtom,
@@ -56,17 +57,11 @@ export const EMPTY_COMMUNITY_VIEW_DATA: CommunityViewData = {
 }
 
 export function loadCommunityStateFromStorage(): CommunityViewData {
-	if (
-		typeof window === "undefined" ||
-		typeof window.localStorage === "undefined"
-	) {
+	const raw = storageServiceImplementation.getItem(COMMUNITY_STATE_STORAGE_KEY)
+	if (raw === null || raw.trim() === "") {
 		return EMPTY_COMMUNITY_VIEW_DATA
 	}
 	try {
-		const raw = window.localStorage.getItem(COMMUNITY_STATE_STORAGE_KEY)
-		if (raw === null || raw.trim() === "") {
-			return EMPTY_COMMUNITY_VIEW_DATA
-		}
 		const parsed = JSON.parse(raw) as Partial<CommunityViewData>
 		if (
 			typeof parsed !== "object" ||
@@ -104,19 +99,10 @@ export function loadCommunityStateFromStorage(): CommunityViewData {
 }
 
 export function saveCommunityStateToStorage(state: CommunityViewData): void {
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			window.localStorage.setItem(
-				COMMUNITY_STATE_STORAGE_KEY,
-				JSON.stringify(state)
-			)
-		} catch {
-			return
-		}
-	}
+	storageServiceImplementation.setItem(
+		COMMUNITY_STATE_STORAGE_KEY,
+		JSON.stringify(state)
+	)
 }
 
 export const communityStateAtom = Atom.make<

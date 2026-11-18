@@ -7,6 +7,7 @@ import {
 import { Card, CardContent } from "@ahademy/ui"
 import { useI18n } from "../../../i18n"
 import { StemWhiteboard } from "./StemWhiteboard"
+import { storageServiceImplementation } from "../../../shared/storage-service-live"
 
 export interface ExamWhiteboardScratchpadProps {
 	readonly examId: ExamId
@@ -26,18 +27,14 @@ export function ExamWhiteboardScratchpad({
 				<StemWhiteboard
 					resetKey={`${examId}:${questionId}`}
 					initialScene={decodeWhiteboardScene(
-						typeof window !== "undefined"
-							? window.localStorage.getItem(storageKey)
-							: null
+						storageServiceImplementation.getItem(storageKey)
 					)}
 					locale={locale}
 					onSceneChange={(nextScene) => {
-						if (typeof window !== "undefined") {
-							window.localStorage.setItem(
-								storageKey,
-								encodeWhiteboardScene(nextScene)
-							)
-						}
+						storageServiceImplementation.setItem(
+							storageKey,
+							encodeWhiteboardScene(nextScene)
+						)
 					}}
 				/>
 			</CardContent>

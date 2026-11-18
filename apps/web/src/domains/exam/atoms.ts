@@ -10,6 +10,7 @@ import { useAtomValue } from "@effect/atom-react"
 import { Schema } from "effect"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
+import { storageServiceImplementation } from "../../shared/storage-service-live"
 import { updateStudentLearningLoopAtom } from "../progress/atoms"
 
 export const PUBLISHED_EXAM_STORAGE_KEY = "ahademy:published-exam:v1"
@@ -45,17 +46,11 @@ const encodeCatalogJson = Schema.encodeSync(
 )
 
 export function loadPublishedExamFromStorage(): MockExam | null {
-	if (
-		typeof window === "undefined" ||
-		typeof window.localStorage === "undefined"
-	) {
+	const raw = storageServiceImplementation.getItem(PUBLISHED_EXAM_STORAGE_KEY)
+	if (raw === null || raw.length === 0) {
 		return null
 	}
 	try {
-		const raw = window.localStorage.getItem(PUBLISHED_EXAM_STORAGE_KEY)
-		if (raw === null || raw.length === 0) {
-			return null
-		}
 		const decoded = decodeMockExamJson(raw)
 		return decoded._tag === "Some" ? decoded.value : null
 	} catch {
@@ -67,22 +62,13 @@ export function loadPublishedExamCatalogFromStorage(
 	seedExam?: MockExam
 ): ReadonlyArray<StoredExamCatalogEntry> {
 	const entries: Array<StoredExamCatalogEntry> = []
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			const raw = window.localStorage.getItem(
-				PUBLISHED_EXAM_CATALOG_STORAGE_KEY
-			)
-			if (raw !== null && raw.length > 0) {
-				const decoded = decodeCatalogJson(raw)
-				if (decoded._tag === "Some") {
-					entries.push(...decoded.value)
-				}
-			}
-		} catch {
-			return []
+	const raw = storageServiceImplementation.getItem(
+		PUBLISHED_EXAM_CATALOG_STORAGE_KEY
+	)
+	if (raw !== null && raw.length > 0) {
+		const decoded = decodeCatalogJson(raw)
+		if (decoded._tag === "Some") {
+			entries.push(...decoded.value)
 		}
 	}
 
@@ -126,28 +112,19 @@ export function savePublishedExamToStorage(
 		compressedImageBytes
 	}
 
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			window.localStorage.setItem(
-				PUBLISHED_EXAM_STORAGE_KEY,
-				encodeMockExamJson(exam)
-			)
-			const currentCatalog = loadPublishedExamCatalogFromStorage()
-			const filtered = currentCatalog.filter(
-				(item) => item.exam.examId !== exam.examId
-			)
-			const updated = [entry, ...filtered]
-			window.localStorage.setItem(
-				PUBLISHED_EXAM_CATALOG_STORAGE_KEY,
-				encodeCatalogJson(updated)
-			)
-		} catch (error) {
-			void error
-		}
-	}
+	storageServiceImplementation.setItem(
+		PUBLISHED_EXAM_STORAGE_KEY,
+		encodeMockExamJson(exam)
+	)
+	const currentCatalog = loadPublishedExamCatalogFromStorage()
+	const filtered = currentCatalog.filter(
+		(item) => item.exam.examId !== exam.examId
+	)
+	const updated = [entry, ...filtered]
+	storageServiceImplementation.setItem(
+		PUBLISHED_EXAM_CATALOG_STORAGE_KEY,
+		encodeCatalogJson(updated)
+	)
 
 	dispatchAhademyRpc("UpsertMockExam", {
 		actorUserId: "user-admin-1",
@@ -162,22 +139,13 @@ export function deletePublishedExamFromCatalog(
 ): ReadonlyArray<StoredExamCatalogEntry> {
 	const current = loadPublishedExamCatalogFromStorage()
 	const updated = current.filter((item) => item.exam.examId !== examId)
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			window.localStorage.setItem(
-				PUBLISHED_EXAM_CATALOG_STORAGE_KEY,
-				encodeCatalogJson(updated)
-			)
-			const active = loadPublishedExamFromStorage()
-			if (active?.examId === examId) {
-				window.localStorage.removeItem(PUBLISHED_EXAM_STORAGE_KEY)
-			}
-		} catch {
-			return updated
-		}
+	storageServiceImplementation.setItem(
+		PUBLISHED_EXAM_CATALOG_STORAGE_KEY,
+		encodeCatalogJson(updated)
+	)
+	const active = loadPublishedExamFromStorage()
+	if (active?.examId === examId) {
+		storageServiceImplementation.removeItem(PUBLISHED_EXAM_STORAGE_KEY)
 	}
 	return updated
 }
@@ -267,17 +235,11 @@ const encodeAnswerProposalsJson = Schema.encodeSync(
 )
 
 export function loadAnswerProposalsFromStorage(): ReadonlyArray<ExamQuestionAnswerProposal> {
-	if (
-		typeof window === "undefined" ||
-		typeof window.localStorage === "undefined"
-	) {
+	const raw = storageServiceImplementation.getItem(EXAM_ANSWER_PROPOSALS_STORAGE_KEY)
+	if (raw === null || raw.trim() === "") {
 		return []
 	}
 	try {
-		const raw = window.localStorage.getItem(EXAM_ANSWER_PROPOSALS_STORAGE_KEY)
-		if (raw === null || raw.trim() === "") {
-			return []
-		}
 		return decodeAnswerProposalsJson(raw)
 	} catch {
 		return []
@@ -287,19 +249,10 @@ export function loadAnswerProposalsFromStorage(): ReadonlyArray<ExamQuestionAnsw
 function saveAnswerProposalsToStorage(
 	proposals: ReadonlyArray<ExamQuestionAnswerProposal>
 ): void {
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			window.localStorage.setItem(
-				EXAM_ANSWER_PROPOSALS_STORAGE_KEY,
-				encodeAnswerProposalsJson(proposals)
-			)
-		} catch {
-			return
-		}
-	}
+	storageServiceImplementation.setItem(
+		EXAM_ANSWER_PROPOSALS_STORAGE_KEY,
+		encodeAnswerProposalsJson(proposals)
+	)
 }
 
 export const examAnswerProposalsAtom = Atom.make<

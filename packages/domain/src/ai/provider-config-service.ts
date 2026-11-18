@@ -1,5 +1,6 @@
 import { Context, Data, Effect } from "effect"
-import { ByokProviderKind } from "./byok-tutor"
+import { ByokProviderKind, type PersistedTutorThreadStoreState } from "./byok-tutor"
+
 
 export class ProviderConfigError extends Data.TaggedError("ProviderConfigError")<{
     readonly reason: string
@@ -16,6 +17,7 @@ export interface ProviderConfigService {
     readonly setCustomModels: (provider: ByokProviderKind, models: ReadonlyArray<string>) => Effect.Effect<void>
     readonly getBaseUrl: (provider: ByokProviderKind) => Effect.Effect<string>
     readonly setBaseUrl: (provider: ByokProviderKind, url: string) => Effect.Effect<void>
+    readonly getTutorThreadStore: () => Effect.Effect<PersistedTutorThreadStoreState | null>
 }
 
 export const ProviderConfigService = Context.Service<ProviderConfigService>("@ahademy/domain/ProviderConfigService")

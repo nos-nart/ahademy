@@ -38,6 +38,7 @@ import {
 import { useEffect, useState } from "react"
 import type { AhademyLocale } from "../../i18n"
 import { fetchConceptPackByIdFromRpc } from "./atoms"
+import { storageServiceImplementation } from "../../shared/storage-service-live"
 
 const APPLICATION_FILTER_SUBJECTS: ReadonlyArray<Subject> = [
 	"math",
@@ -81,21 +82,16 @@ export function getCachedApplicationsViewModePreference(): ApplicationsViewMode 
 	if (cachedApplicationsViewMode !== undefined) {
 		return cachedApplicationsViewMode
 	}
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			const stored = window.localStorage.getItem(
-				APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY
-			)
-			if (isApplicationsViewMode(stored)) {
-				cachedApplicationsViewMode = stored
-				return stored
-			}
-		} catch {
-			return "grid"
+	try {
+		const stored = storageServiceImplementation.getItem(
+			APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY
+		)
+		if (isApplicationsViewMode(stored)) {
+			cachedApplicationsViewMode = stored
+			return stored
 		}
+	} catch {
+		return "grid"
 	}
 	return "grid"
 }
@@ -112,18 +108,13 @@ export async function loadApplicationsViewModePreference(
 			)
 			if (isApplicationsViewMode(stored)) {
 				cachedApplicationsViewMode = stored
-				if (
-					typeof window !== "undefined" &&
-					typeof window.localStorage !== "undefined"
-				) {
-					try {
-						window.localStorage.setItem(
-							APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY,
-							stored
-						)
-					} catch {
-						return stored
-					}
+				try {
+					storageServiceImplementation.setItem(
+						APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY,
+						stored
+					)
+				} catch {
+					return stored
 				}
 				return stored
 			}
@@ -139,18 +130,13 @@ export async function saveApplicationsViewModePreference(
 	customStore?: UseStore | undefined
 ): Promise<void> {
 	cachedApplicationsViewMode = mode
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			window.localStorage.setItem(
-				APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY,
-				mode
-			)
-		} catch {
-			void 0
-		}
+	try {
+		storageServiceImplementation.setItem(
+			APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY,
+			mode
+		)
+	} catch {
+		void 0
 	}
 	const targetStore = customStore ?? getPreferencesIdbStore()
 	if (targetStore !== undefined) {
@@ -206,14 +192,8 @@ function loadStoredReactionsMap(): Record<
 	string,
 	ApplicationArticleReactionState
 > {
-	if (
-		typeof window === "undefined" ||
-		typeof window.localStorage === "undefined"
-	) {
-		return {}
-	}
 	try {
-		const raw = window.localStorage.getItem(APPLICATION_REACTIONS_STORAGE_KEY)
+		const raw = storageServiceImplementation.getItem(APPLICATION_REACTIONS_STORAGE_KEY)
 		if (raw === null || raw.length === 0) {
 			return {}
 		}
@@ -226,18 +206,13 @@ function loadStoredReactionsMap(): Record<
 function saveStoredReactionsMap(
 	map: Record<string, ApplicationArticleReactionState>
 ): void {
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			window.localStorage.setItem(
-				APPLICATION_REACTIONS_STORAGE_KEY,
-				JSON.stringify(map)
-			)
-		} catch {
-			return
-		}
+	try {
+		storageServiceImplementation.setItem(
+			APPLICATION_REACTIONS_STORAGE_KEY,
+			JSON.stringify(map)
+		)
+	} catch {
+		return
 	}
 }
 

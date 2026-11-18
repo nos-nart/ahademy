@@ -2019,7 +2019,7 @@ export function ByokHomeworkSolverDrawer({
 	const workspaceCopy = TUTOR_WORKSPACE_COPY[locale]
 
 	const [persistedStore] = useState(() =>
-		decodePersistedTutorThreadStore("")
+		Effect.runSync(service.getTutorThreadStore())
 	)
 
 	const resolvedInitialProvider =

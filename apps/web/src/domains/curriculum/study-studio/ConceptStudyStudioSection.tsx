@@ -1,3 +1,4 @@
+import { storageServiceImplementation } from "../../../shared/storage-service-live"
 import {
 	addCustomChildToMindMap,
 	type ConceptPack,
@@ -743,18 +744,14 @@ function StudyStudioActivePanel({
 				<StemWhiteboard
 					resetKey={`${resetKey}:${pack.conceptId}:whiteboard`}
 					initialScene={decodeWhiteboardScene(
-						typeof window !== "undefined"
-							? window.localStorage.getItem(whiteboardStorageKey)
-							: null
+						storageServiceImplementation.getItem(whiteboardStorageKey)
 					)}
 					locale={locale}
 					onSceneChange={(nextScene) => {
-						if (typeof window !== "undefined") {
-							window.localStorage.setItem(
-								whiteboardStorageKey,
-								encodeWhiteboardScene(nextScene)
-							)
-						}
+						storageServiceImplementation.setItem(
+							whiteboardStorageKey,
+							encodeWhiteboardScene(nextScene)
+						)
 					}}
 				/>
 			)

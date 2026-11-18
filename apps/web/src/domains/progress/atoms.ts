@@ -31,6 +31,7 @@ import { useAtomValue } from "@effect/atom-react"
 import { Schema } from "effect"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
+import { storageServiceImplementation } from "../../shared/storage-service-live"
 import {
 	conceptCatalogAtom,
 	loadConceptCatalogFromStorage
@@ -59,14 +60,8 @@ const encodeStudentLearningLoopJson = Schema.encodeSync(
 )
 
 export function loadStudentProgressFromStorage(): StudentLearningLoopState {
-	if (
-		typeof window === "undefined" ||
-		typeof window.localStorage === "undefined"
-	) {
-		return EMPTY_PROGRESS_VIEW_DATA
-	}
 	try {
-		const raw = window.localStorage.getItem(STUDENT_PROGRESS_STORAGE_KEY)
+		const raw = storageServiceImplementation.getItem(STUDENT_PROGRESS_STORAGE_KEY)
 		if (raw === null || raw.trim() === "") {
 			return EMPTY_PROGRESS_VIEW_DATA
 		}
@@ -116,18 +111,13 @@ export function loadStudentProgressFromStorage(): StudentLearningLoopState {
 }
 
 function saveStudentProgressToStorage(state: StudentLearningLoopState): void {
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			window.localStorage.setItem(
-				STUDENT_PROGRESS_STORAGE_KEY,
-				encodeStudentLearningLoopJson(state)
-			)
-		} catch {
-			return
-		}
+	try {
+		storageServiceImplementation.setItem(
+			STUDENT_PROGRESS_STORAGE_KEY,
+			encodeStudentLearningLoopJson(state)
+		)
+	} catch {
+		return
 	}
 }
 
@@ -252,14 +242,8 @@ const encodeStudioQuizAttemptsJson = Schema.encodeSync(
 )
 
 export function loadStudioCustomFlashcardsFromStorage(): ReadonlyArray<StudioCustomFlashcard> {
-	if (
-		typeof window === "undefined" ||
-		typeof window.localStorage === "undefined"
-	) {
-		return []
-	}
 	try {
-		const raw = window.localStorage.getItem(
+		const raw = storageServiceImplementation.getItem(
 			STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY
 		)
 		if (raw === null || raw.trim() === "") {
@@ -275,18 +259,13 @@ export function loadStudioCustomFlashcardsFromStorage(): ReadonlyArray<StudioCus
 function saveStudioCustomFlashcardsToStorage(
 	cards: ReadonlyArray<StudioCustomFlashcard>
 ): void {
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			window.localStorage.setItem(
-				STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY,
-				encodeStudioFlashcardsJson(cards)
-			)
-		} catch {
-			return
-		}
+	try {
+		storageServiceImplementation.setItem(
+			STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY,
+			encodeStudioFlashcardsJson(cards)
+		)
+	} catch {
+		return
 	}
 }
 
@@ -339,14 +318,8 @@ export function deleteStudioCustomFlashcardInAtoms(
 }
 
 export function loadStudioQuizAttemptsFromStorage(): ReadonlyArray<StudioQuizAttemptRecord> {
-	if (
-		typeof window === "undefined" ||
-		typeof window.localStorage === "undefined"
-	) {
-		return []
-	}
 	try {
-		const raw = window.localStorage.getItem(STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY)
+		const raw = storageServiceImplementation.getItem(STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY)
 		if (raw === null || raw.trim() === "") {
 			return []
 		}
@@ -360,18 +333,13 @@ export function loadStudioQuizAttemptsFromStorage(): ReadonlyArray<StudioQuizAtt
 function saveStudioQuizAttemptsToStorage(
 	records: ReadonlyArray<StudioQuizAttemptRecord>
 ): void {
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			window.localStorage.setItem(
-				STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY,
-				encodeStudioQuizAttemptsJson(records)
-			)
-		} catch {
-			return
-		}
+	try {
+		storageServiceImplementation.setItem(
+			STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY,
+			encodeStudioQuizAttemptsJson(records)
+		)
+	} catch {
+		return
 	}
 }
 
@@ -415,14 +383,8 @@ export function getMindMapStorageKey(conceptId: string): string {
 export function loadStoredMindMapForConcept(
 	conceptId: string
 ): MindMapNode | null {
-	if (
-		typeof window === "undefined" ||
-		typeof window.localStorage === "undefined"
-	) {
-		return null
-	}
 	try {
-		const raw = window.localStorage.getItem(getMindMapStorageKey(conceptId))
+		const raw = storageServiceImplementation.getItem(getMindMapStorageKey(conceptId))
 		const decoded = decodeMindMapImportPayload(raw)
 		return decoded.ok ? decoded.root : null
 	} catch {
@@ -435,34 +397,24 @@ export function saveStoredMindMapForConcept(
 	root: MindMapNode,
 	title?: string | undefined
 ): void {
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			window.localStorage.setItem(
-				getMindMapStorageKey(conceptId),
-				encodeMindMapExportPayload({
-					root,
-					conceptId,
-					...(title !== undefined ? { title } : {})
-				})
-			)
-		} catch {
-			return
-		}
+	try {
+		storageServiceImplementation.setItem(
+			getMindMapStorageKey(conceptId),
+			encodeMindMapExportPayload({
+				root,
+				conceptId,
+				...(title !== undefined ? { title } : {})
+			})
+		)
+	} catch {
+		return
 	}
 }
 
 export function clearStoredMindMapForConcept(conceptId: string): void {
-	if (
-		typeof window !== "undefined" &&
-		typeof window.localStorage !== "undefined"
-	) {
-		try {
-			window.localStorage.removeItem(getMindMapStorageKey(conceptId))
-		} catch {
-			return
-		}
+	try {
+		storageServiceImplementation.removeItem(getMindMapStorageKey(conceptId))
+	} catch {
+		return
 	}
 }

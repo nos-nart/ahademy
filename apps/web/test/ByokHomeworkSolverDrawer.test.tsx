@@ -11,11 +11,12 @@ const mockService: ProviderConfigService = {
     setApiKey: () => Effect.succeed(undefined),
     clearApiKey: () => Effect.succeed(undefined),
     getRememberKeyOnDevice: () => Effect.succeed(false),
-    setRememberKeyOnDevice: () => Effect.succeed(undefined),
+    setRememberKeyOnDevice: (_remember: boolean) => Effect.succeed(undefined),
     getCustomModels: () => Effect.succeed([]),
     setCustomModels: () => Effect.succeed(undefined),
     getBaseUrl: () => Effect.succeed(""),
-    setBaseUrl: () => Effect.succeed(undefined)
+    setBaseUrl: () => Effect.succeed(undefined),
+    getTutorThreadStore: () => Effect.succeed(null)
 }
 
 describe("ByokHomeworkSolverDrawer behavior", () => {
