@@ -1617,6 +1617,10 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(dedicatedStudioPageHtml).toContain(
 			'data-slot="whiteboard-import-json-btn"'
 		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="whiteboard-bottom-dock"'
+		)
+		expect(dedicatedStudioPageHtml).not.toContain("2xl:bottom-4")
 		expect(dedicatedStudioPageHtml).toMatch(
 			/data-slot="whiteboard-toolbar"[^>]*><div[^>]*data-slot="button-group"/
 		)

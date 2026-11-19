@@ -120,11 +120,14 @@ export function WhiteboardToolbar({
 
 	if (surface === "canvas") {
 		return (
-			<>
-				<div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-3">
+			<div
+				data-slot="whiteboard-bottom-dock"
+				className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-3"
+			>
+				<div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2">
 					<div
 						data-slot="whiteboard-toolbar"
-						className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2"
+						className="flex max-w-full flex-wrap items-center justify-center gap-2"
 					>
 						<ButtonGroup>
 							{TOOL_BUTTONS.map((tool) => (
@@ -179,14 +182,9 @@ export function WhiteboardToolbar({
 							))}
 						</ButtonGroup>
 					</div>
-				</div>
 
-				{/* Stack above the centered tool dock below 2xl so islands never collide at 1280px-1440px. */}
-				<div
-					data-slot="whiteboard-viewport-controls"
-					className="absolute right-3 bottom-[4.5rem] z-20 max-w-[calc(100%-1.5rem)] 2xl:bottom-4"
-				>
-					<ButtonGroup className="max-w-full flex-wrap">
+					<div data-slot="whiteboard-viewport-controls" className="max-w-full">
+						<ButtonGroup className="max-w-full flex-wrap">
 						<Button
 							type="button"
 							size="xs"
@@ -315,9 +313,10 @@ export function WhiteboardToolbar({
 								<Upload className="size-3.5" />
 							</Button>
 						) : null}
-					</ButtonGroup>
+						</ButtonGroup>
+					</div>
 				</div>
-			</>
+			</div>
 		)
 	}
 
