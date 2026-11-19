@@ -86,7 +86,7 @@ export function WhiteboardCanvas({
 			className={
 				isCanvas
 					? "relative h-full w-full overflow-hidden bg-background"
-					: "relative h-80 w-full overflow-hidden rounded-xl border border-border bg-background"
+					: "relative h-80 w-full overflow-hidden rounded border-2 border-border bg-background"
 			}
 			style={backgroundStyle}
 			onWheel={onWheel}

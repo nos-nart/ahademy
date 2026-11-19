@@ -160,7 +160,7 @@ function MindMapControlsBar({
 				data-slot="mind-map-canvas-controls"
 				className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 lg:pl-[calc(1rem+var(--studio-safe-left,0px))] xl:pr-[22.5rem]"
 			>
-				<div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-2xl border border-border/90 bg-card/95 px-2.5 py-1.5 shadow-lg backdrop-blur-md">
+				<div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded border-2 border-border bg-background px-2.5 py-1.5 elevate">
 					<Button
 						type="button"
 						variant="outline"
@@ -349,7 +349,7 @@ function MindMapSelectedInspector({
 		return (
 			<div
 				data-slot="mind-map-selected-inspector"
-				className="absolute right-3 bottom-20 z-20 flex max-h-[min(24rem,calc(100dvh-10rem))] w-[21rem] max-w-[calc(100vw-1.5rem)] flex-col gap-2.5 overflow-y-auto rounded-2xl border border-border/90 bg-card/95 p-3.5 shadow-xl backdrop-blur-md xl:bottom-4"
+				className="absolute right-3 bottom-20 z-20 flex max-h-[min(24rem,calc(100dvh-10rem))] w-[21rem] max-w-[calc(100vw-1.5rem)] flex-col gap-2.5 overflow-y-auto rounded border-2 border-border bg-background p-3.5 elevate elevate-muted xl:bottom-4"
 			>
 				<div className="min-w-0 space-y-1.5">
 					<div className="flex flex-wrap items-center gap-2">
@@ -387,7 +387,7 @@ function MindMapSelectedInspector({
 				{inspectorFooter !== undefined ? (
 					<div
 						data-slot="mind-map-inspector-footer"
-						className="border-t border-border/80 pt-2.5"
+						className="border-t-2 border-border pt-2.5"
 					>
 						{inspectorFooter}
 					</div>
@@ -593,9 +593,10 @@ function MindMapTreeViewerBody({
 								height: MIND_MAP_NODE_HEIGHT
 							}}
 							className={cn(
-								"cursor-pointer truncate rounded border-2 px-3.5 text-left text-xs transition-all outline-none",
+								"cursor-pointer truncate rounded border-2 px-3.5 text-left text-xs transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
 								depthStyle,
-								isSelected && "ring-2 ring-primary ring-offset-1"
+								isSelected &&
+									"border-primary-border elevate elevate-primary"
 							)}
 							title={readableLabel}
 						>
@@ -619,7 +620,7 @@ function MindMapTreeViewerBody({
 									width: MIND_MAP_TOGGLE_SIZE,
 									height: MIND_MAP_TOGGLE_SIZE
 								}}
-								className="flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground shadow-xs hover:bg-muted"
+								className="flex shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-border bg-background text-foreground hover:border-primary-border hover:bg-accent"
 							>
 								{placed.expanded ? (
 									<ChevronLeft className="size-3.5" />

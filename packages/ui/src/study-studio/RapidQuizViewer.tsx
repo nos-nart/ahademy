@@ -94,7 +94,7 @@ function RapidQuizCompletedView({
 			data-surface={surface}
 			className={
 				surface === "canvas"
-					? "mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded-2xl border border-border/90 bg-card/95 p-8 text-center shadow-lg backdrop-blur-sm"
+					? "mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded border-2 border-border bg-background p-8 text-center elevate elevate-muted"
 					: "mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded border-2 border-border bg-card p-8 text-center"
 			}
 		>
@@ -128,7 +128,6 @@ function RapidQuizOptionRow({
 	answered,
 	isRight,
 	isPicked,
-	surface,
 	onSelect
 }: {
 	readonly letter: string
@@ -137,7 +136,6 @@ function RapidQuizOptionRow({
 	readonly answered: boolean
 	readonly isRight: boolean
 	readonly isPicked: boolean
-	readonly surface: StudyStudioSurface
 	readonly onSelect: () => void
 }) {
 	const stateClass = !answered
@@ -164,8 +162,7 @@ function RapidQuizOptionRow({
 			data-slot={`rapid-quiz-option-${optIdx}`}
 			onClick={onSelect}
 			className={cn(
-				"flex cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors outline-none",
-				surface === "canvas" ? "rounded-xl border" : "rounded border-2",
+				"flex cursor-pointer items-start gap-3 rounded border-2 px-4 py-3 text-left transition-colors outline-none",
 				"hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
 				stateClass
 			)}
@@ -191,7 +188,6 @@ function RapidQuizFeedbackOrHint({
 	isChoiceCorrect,
 	showHint,
 	copy,
-	surface,
 	explanationMarkdown,
 	hintMarkdown,
 	onToggleHint
@@ -200,21 +196,15 @@ function RapidQuizFeedbackOrHint({
 	readonly isChoiceCorrect: boolean
 	readonly showHint: boolean
 	readonly copy: RapidQuizCopy
-	readonly surface: StudyStudioSurface
 	readonly explanationMarkdown: string
 	readonly hintMarkdown: string
 	readonly onToggleHint: () => void
 }) {
-	const radiusClass = surface === "canvas" ? "rounded-xl" : "rounded"
-
 	if (answered) {
 		return (
 			<div
 				data-slot="rapid-quiz-explanation"
-				className={cn(
-					"space-y-1.5 border border-border bg-muted/50 p-3.5 text-sm",
-					radiusClass
-				)}
+				className="space-y-1.5 rounded border-2 border-border bg-muted/50 p-3.5 text-sm"
 			>
 				<p
 					className={cn(
@@ -246,10 +236,7 @@ function RapidQuizFeedbackOrHint({
 			{showHint ? (
 				<div
 					data-slot="rapid-quiz-hint-box"
-					className={cn(
-						"border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-foreground",
-						radiusClass
-					)}
+					className="rounded border-2 border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-foreground"
 				>
 					<StemMarkdownRenderer markdown={hintMarkdown} />
 				</div>
@@ -313,7 +300,7 @@ function RapidQuizViewerBody({
 			data-surface={surface}
 			className={
 				isCanvas
-					? "mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-2xl border border-border/90 bg-card/95 p-6 shadow-lg backdrop-blur-sm sm:p-7"
+					? "mx-auto flex w-full max-w-2xl flex-col gap-4 rounded border-2 border-border bg-background p-6 elevate elevate-muted sm:p-7"
 					: "mx-auto flex w-full max-w-2xl flex-col gap-4 rounded border-2 border-border bg-card p-5"
 			}
 		>
@@ -365,7 +352,6 @@ function RapidQuizViewerBody({
 							answered={answered}
 							isRight={optIdx === currentQuestion.correctIndex}
 							isPicked={optIdx === chosen}
-							surface={surface}
 							onSelect={() =>
 								send(RapidQuizEvents.SelectOption({ optionIndex: optIdx }))
 							}
@@ -379,7 +365,6 @@ function RapidQuizViewerBody({
 				isChoiceCorrect={chosen === currentQuestion.correctIndex}
 				showHint={showHint}
 				copy={copy}
-				surface={surface}
 				explanationMarkdown={currentQuestion.explanationMarkdown}
 				hintMarkdown={currentQuestion.hintMarkdown}
 				onToggleHint={() => send(RapidQuizEvents.ToggleHint())}

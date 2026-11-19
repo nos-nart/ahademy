@@ -660,7 +660,7 @@ function StemWhiteboardBody({
 						<div
 							data-slot="whiteboard-text-composer"
 							style={{ left: `${pos.left}px`, top: `${pos.top}px` }}
-							className="absolute z-30 flex w-[19rem] items-center gap-1.5 rounded-xl border border-border/90 bg-card/95 p-1.5 shadow-xl backdrop-blur-md"
+							className="absolute z-30 flex w-[19rem] items-center gap-1.5 rounded border-2 border-border bg-background p-1.5 elevate elevate-muted"
 						>
 							{textComposerControls}
 						</div>
@@ -754,7 +754,7 @@ function StemWhiteboardBody({
 			{isComposingNewText ? (
 				<div
 					data-slot="whiteboard-text-composer"
-					className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 p-2"
+					className="flex items-center gap-2 rounded border border-border bg-muted/30 p-2"
 				>
 					{textComposerControls}
 				</div>

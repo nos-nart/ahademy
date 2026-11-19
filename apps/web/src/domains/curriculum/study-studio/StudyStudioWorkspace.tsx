@@ -286,9 +286,9 @@ function StudyStudioWorkspaceBody({
 						aria-label={t.studio.panelTitle}
 						data-slot="studio-tools-panel"
 						data-state="expanded"
-						className="pointer-events-auto flex h-full w-[19rem] max-w-[calc(100vw-1.5rem)] shrink-0 flex-col overflow-hidden rounded-2xl border border-border/90 bg-card/95 shadow-xl backdrop-blur-md"
+						className="pointer-events-auto flex h-full w-[19rem] max-w-[calc(100vw-1.5rem)] shrink-0 flex-col overflow-hidden rounded border-2 border-border bg-background elevate elevate-muted"
 					>
-						<div className="flex shrink-0 items-start justify-between gap-2 border-b border-border/80 px-4 py-3.5">
+						<div className="flex shrink-0 items-start justify-between gap-2 border-b-2 border-border px-4 py-3.5">
 							<div className="min-w-0 space-y-0.5">
 								<div className="flex items-center gap-2">
 									<h1 className="text-base font-bold tracking-tight text-foreground">
@@ -332,7 +332,7 @@ function StudyStudioWorkspaceBody({
 							/>
 						</div>
 
-						<div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/80 bg-muted/25 px-3.5 py-2.5">
+						<div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-border bg-muted/25 px-3.5 py-2.5">
 							{onBackToLearn !== undefined ? (
 								<Button
 									type="button"
@@ -360,13 +360,12 @@ function StudyStudioWorkspaceBody({
 						className="flex shrink-0 flex-wrap items-center justify-between gap-2 md:flex-nowrap"
 					>
 						{panelFolded ? (
-							<div className="pointer-events-auto flex shrink-0 items-center gap-1 rounded-full border border-border/90 bg-card/95 p-1 shadow-md backdrop-blur-md">
+							<div className="pointer-events-auto flex shrink-0 items-center gap-1 rounded border-2 border-border bg-background p-1 elevate">
 								{onBackToLearn !== undefined ? (
 									<Button
 										type="button"
 										variant="ghost"
 										size="xs"
-										className="rounded-full"
 										data-slot="studio-back-to-learn-btn"
 										aria-label={t.studio.backToLearn}
 										onClick={onBackToLearn}
@@ -381,7 +380,6 @@ function StudyStudioWorkspaceBody({
 									type="button"
 									variant="secondary"
 									size="xs"
-									className="rounded-full"
 									data-slot="studio-panel-unfold-trigger"
 									aria-label={t.studio.unfoldPanel}
 									aria-controls="studio-tools-panel"
@@ -425,7 +423,7 @@ function StudyStudioWorkspaceBody({
 										data-slot="studio-page-concept-select"
 										aria-label={t.studio.sourceSelectAria}
 										title={pack.title}
-										className="h-9 w-full min-w-0 overflow-hidden rounded-full border border-border/80 bg-card/95 px-3.5 text-xs font-semibold shadow-sm backdrop-blur-md"
+										className="h-9 w-full min-w-0 overflow-hidden px-3 text-xs font-semibold"
 									>
 										<Select.Value className="min-w-0 flex-1 truncate text-left">
 											{pack.title}
@@ -452,7 +450,7 @@ function StudyStudioWorkspaceBody({
 							) : (
 								<div
 									title={pack.title}
-									className="flex h-9 min-w-0 items-center overflow-hidden rounded-full border border-border/80 bg-card/95 px-3.5 text-xs font-semibold text-foreground shadow-sm backdrop-blur-md"
+									className="flex h-9 min-w-0 items-center overflow-hidden rounded border-2 border-border bg-background px-3 text-xs font-semibold text-foreground elevate"
 								>
 									<span className="truncate">{pack.title}</span>
 								</div>
@@ -461,14 +459,13 @@ function StudyStudioWorkspaceBody({
 
 						<div
 							data-slot="studio-top-right-island"
-							className="pointer-events-auto flex shrink-0 items-center gap-1 rounded-full border border-border/80 bg-card/95 p-1 shadow-sm backdrop-blur-md"
+							className="pointer-events-auto flex shrink-0 items-center gap-1 rounded border-2 border-border bg-background p-1 elevate"
 						>
 							{onOpenTutorDrawer !== undefined ? (
 								<Button
 									type="button"
 									variant="ghost"
 									size="xs"
-									className="rounded-full"
 									data-slot="studio-open-tutor-drawer-btn"
 									onClick={onOpenTutorDrawer}
 								>
@@ -481,7 +478,6 @@ function StudyStudioWorkspaceBody({
 									type="button"
 									variant="ghost"
 									size="xs"
-									className="rounded-full"
 									data-slot="studio-open-tutor-page-btn"
 									onClick={onOpenTutorPage}
 								>
@@ -493,7 +489,6 @@ function StudyStudioWorkspaceBody({
 								type="button"
 								variant={panelFolded ? "ghost" : "secondary"}
 								size="xs"
-								className="rounded-full"
 								data-slot="studio-chrome-panel-toggle"
 								aria-pressed={!panelFolded}
 								aria-controls="studio-tools-panel"

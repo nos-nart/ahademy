@@ -133,8 +133,8 @@ function FlashcardFlipSurface({
 					className={cn(
 						"col-start-1 row-start-1 flex flex-col justify-between [backface-visibility:hidden] group-focus-visible:ring-2 group-focus-visible:ring-ring",
 						isCanvas
-							? "rounded-2xl border border-border/90 bg-card/95 p-7 shadow-lg backdrop-blur-sm sm:p-8"
-							: "rounded border-2 border-border bg-card p-6 shadow-sm",
+							? "rounded border-2 border-border bg-background p-7 elevate elevate-muted sm:p-8"
+							: "rounded border-2 border-border bg-card p-6 elevate elevate-muted",
 						flipped && "pointer-events-none opacity-0"
 					)}
 				>
@@ -160,8 +160,8 @@ function FlashcardFlipSurface({
 					className={cn(
 						"col-start-1 row-start-1 flex flex-col justify-between [backface-visibility:hidden] [transform:rotateY(180deg)] group-focus-visible:ring-2 group-focus-visible:ring-ring",
 						isCanvas
-							? "rounded-2xl border border-primary/50 bg-card/95 p-7 shadow-lg ring-1 ring-primary/15 backdrop-blur-sm sm:p-8"
-							: "rounded border-2 border-primary/50 bg-primary/5 p-6 shadow-sm",
+							? "rounded border-2 border-primary-border bg-background p-7 elevate elevate-primary sm:p-8"
+							: "rounded border-2 border-primary-border bg-primary/5 p-6 elevate elevate-primary",
 						!flipped && "pointer-events-none opacity-0"
 					)}
 				>
@@ -223,7 +223,7 @@ function FlashcardDeckViewerBody({
 				data-surface={surface}
 				className={
 					isCanvas
-						? "mx-auto flex w-full max-w-lg flex-col items-center gap-5 rounded-2xl border border-border/90 bg-card/95 p-8 text-center shadow-lg backdrop-blur-sm"
+						? "mx-auto flex w-full max-w-lg flex-col items-center gap-5 rounded border-2 border-border bg-background p-8 text-center elevate elevate-muted"
 						: "mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded border-2 border-border bg-card p-8 text-center"
 				}
 			>
@@ -284,7 +284,7 @@ function FlashcardDeckViewerBody({
 				className={cn(
 					"flex w-full flex-wrap items-center justify-between gap-2 text-xs font-medium text-muted-foreground",
 					isCanvas &&
-						"rounded-xl border border-border/80 bg-card/90 px-3.5 py-2 shadow-xs backdrop-blur-sm"
+						"rounded border-2 border-border bg-background px-3.5 py-2 elevate"
 				)}
 			>
 				<div className="flex items-center gap-2">
@@ -338,7 +338,7 @@ function FlashcardDeckViewerBody({
 				className={cn(
 					"flex w-full flex-wrap items-center justify-between gap-2",
 					isCanvas &&
-						"rounded-2xl border border-border/80 bg-card/90 px-3 py-2.5 shadow-sm backdrop-blur-sm"
+						"rounded border-2 border-border bg-background px-3 py-2.5 elevate"
 				)}
 			>
 				<Button

@@ -124,7 +124,7 @@ export function WhiteboardToolbar({
 				<div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-3 lg:pl-[calc(0.75rem+var(--studio-safe-left,0px))]">
 					<div
 						data-slot="whiteboard-toolbar"
-						className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-border/90 bg-card/95 px-2 py-1.5 shadow-xl backdrop-blur-md"
+						className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded border-2 border-border bg-background px-2 py-1.5 elevate"
 					>
 						<div className="flex items-center gap-0.5">
 							{TOOL_BUTTONS.map((tool) => (
@@ -186,7 +186,7 @@ export function WhiteboardToolbar({
 				{/* Stack above the centered tool dock below 2xl so islands never collide at 1280px-1440px. */}
 				<div
 					data-slot="whiteboard-viewport-controls"
-					className="absolute right-3 bottom-[4.5rem] z-20 flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-0.5 rounded-2xl border border-border/90 bg-card/95 p-1 shadow-xl backdrop-blur-md 2xl:bottom-4"
+					className="absolute right-3 bottom-[4.5rem] z-20 flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-0.5 rounded border-2 border-border bg-background p-1 elevate 2xl:bottom-4"
 				>
 					<Button
 						type="button"
@@ -325,7 +325,7 @@ export function WhiteboardToolbar({
 	return (
 		<div
 			data-slot="whiteboard-toolbar"
-			className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 p-1.5"
+			className="flex flex-wrap items-center justify-between gap-2 rounded border-2 border-border bg-muted/40 p-1.5"
 		>
 			<div className="flex flex-wrap items-center gap-1">
 				{TOOL_BUTTONS.map((tool) => (

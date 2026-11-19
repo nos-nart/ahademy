@@ -182,8 +182,11 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		expect(canvasHtml).toContain('data-slot="flashcard-deck-viewer"')
 		expect(canvasHtml).toContain('data-surface="canvas"')
 		expect(canvasHtml).toContain("min-h-[19rem]")
-		expect(canvasHtml).toContain("rounded-2xl")
-		expect(canvasHtml).toContain("backdrop-blur-sm")
+		expect(canvasHtml).toContain("rounded border-2 border-border")
+		expect(canvasHtml).toContain("elevate elevate-muted")
+		expect(canvasHtml).not.toContain("rounded-2xl")
+		expect(canvasHtml).not.toContain("rounded-xl")
+		expect(canvasHtml).not.toContain("backdrop-blur")
 		expect(canvasHtml).toContain('data-slot="flashcard-flip-surface"')
 		expect(canvasHtml).toContain('data-slot="flashcard-knew-button"')
 		expect(canvasHtml).toContain('data-slot="flashcard-missed-button"')
@@ -191,7 +194,7 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		expect(canvasHtml).toContain('data-slot="flashcard-restart-button"')
 	})
 
-	it("renders RapidQuizViewer in canvas surface with translucent panel and intact controls", () => {
+	it("renders RapidQuizViewer in canvas surface with elevated panel and intact controls", () => {
 		const embeddedHtml = renderToStaticMarkup(
 			<RapidQuizViewer
 				resetKey="test-quiz-embedded"
@@ -214,9 +217,11 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 
 		expect(canvasHtml).toContain('data-slot="rapid-quiz-viewer"')
 		expect(canvasHtml).toContain('data-surface="canvas"')
-		expect(canvasHtml).toContain("rounded-2xl")
-		expect(canvasHtml).toContain("bg-card/95")
-		expect(canvasHtml).toContain("backdrop-blur-sm")
+		expect(canvasHtml).toContain("rounded border-2 border-border")
+		expect(canvasHtml).toContain("elevate elevate-muted")
+		expect(canvasHtml).not.toContain("rounded-2xl")
+		expect(canvasHtml).not.toContain("rounded-xl")
+		expect(canvasHtml).not.toContain("backdrop-blur")
 		expect(canvasHtml).toContain('data-slot="rapid-quiz-option-0"')
 		expect(canvasHtml).toContain('data-slot="rapid-quiz-hint-trigger"')
 		expect(canvasHtml).toContain('data-slot="rapid-quiz-ask-ai"')
@@ -273,6 +278,11 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		expect(canvasHtml).toContain('data-slot="mind-map-inspector-footer"')
 		expect(canvasHtml).toContain('data-slot="custom-branch-footer"')
 		expect(canvasHtml).toContain("Thêm nhánh cá nhân")
+		expect(canvasHtml).toContain("rounded border-2 border-border")
+		expect(canvasHtml).toContain("elevate")
+		expect(canvasHtml).not.toContain("rounded-2xl")
+		expect(canvasHtml).not.toContain("rounded-xl")
+		expect(canvasHtml).not.toContain("backdrop-blur")
 	})
 
 	it("renders AnatomyStageViewer and AnatomyInspectorPanel in canvas surface with scalable SVG, floating dock, and right inspector", () => {
@@ -314,5 +324,10 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		expect(canvasHtml).toContain('data-slot="anatomy-tab-steps"')
 		expect(canvasHtml).toContain('data-slot="anatomy-tab-parts"')
 		expect(canvasHtml).toContain("xl:w-[19.5rem]")
+		expect(canvasHtml).toContain("rounded border-2 border-border")
+		expect(canvasHtml).toContain("elevate elevate-muted")
+		expect(canvasHtml).not.toContain("rounded-2xl")
+		expect(canvasHtml).not.toContain("rounded-xl")
+		expect(canvasHtml).not.toContain("backdrop-blur")
 	})
 })

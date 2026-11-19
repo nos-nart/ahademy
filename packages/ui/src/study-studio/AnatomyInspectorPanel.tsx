@@ -46,11 +46,11 @@ export function AnatomyInspectorPanel({
 			data-surface={surface}
 			className={
 				isCanvas
-					? "mx-3 mb-3 flex max-h-[32%] min-h-[8.5rem] shrink-0 flex-col gap-3 overflow-hidden rounded-2xl border border-border/90 bg-card/95 p-3.5 shadow-xl backdrop-blur-md lg:ml-[calc(0.75rem+var(--studio-safe-left,0px))] xl:absolute xl:top-[4.25rem] xl:right-3 xl:bottom-3 xl:z-20 xl:m-0 xl:max-h-none xl:w-[19.5rem]"
-					: "flex flex-col gap-3 rounded border border-border bg-background p-3.5"
+					? "mx-3 mb-3 flex max-h-[32%] min-h-[8.5rem] shrink-0 flex-col gap-3 overflow-hidden rounded border-2 border-border bg-background p-3.5 elevate elevate-muted lg:ml-[calc(0.75rem+var(--studio-safe-left,0px))] xl:absolute xl:top-[4.25rem] xl:right-3 xl:bottom-3 xl:z-20 xl:m-0 xl:max-h-none xl:w-[19.5rem]"
+					: "flex flex-col gap-3 rounded border-2 border-border bg-background p-3.5"
 			}
 		>
-			<div className="flex shrink-0 gap-1.5 border-b border-border pb-2">
+			<div className="flex shrink-0 gap-1.5 border-b-2 border-border pb-2">
 				<Button
 					type="button"
 					size="xs"
@@ -91,11 +91,10 @@ export function AnatomyInspectorPanel({
 										type="button"
 										onClick={() => onGoToStep(idx)}
 										className={cn(
-											"flex w-full cursor-pointer flex-col gap-1 border px-3 py-2 text-left text-xs transition-colors",
-											isCanvas ? "rounded-xl" : "rounded",
+											"flex w-full cursor-pointer flex-col gap-1 rounded border-2 px-3 py-2 text-left text-xs transition-colors",
 											isCurrent
-												? "border-primary bg-primary/10 text-foreground"
-												: "border-border bg-card text-muted-foreground hover:text-foreground"
+												? "border-primary-border bg-primary/10 text-foreground elevate elevate-primary"
+												: "border-border bg-background text-muted-foreground hover:border-primary-border hover:text-foreground"
 										)}
 									>
 										<span className="font-bold">{item.title}</span>
@@ -124,11 +123,10 @@ export function AnatomyInspectorPanel({
 							<div
 								key={part.id}
 								className={cn(
-									"border px-3 py-2 text-xs transition-colors",
-									isCanvas ? "rounded-xl" : "rounded",
+									"rounded border-2 px-3 py-2 text-xs transition-colors",
 									isSelected
-										? "border-primary bg-primary/10"
-										: "border-border bg-card"
+										? "border-primary-border bg-primary/10 elevate elevate-primary"
+										: "border-border bg-background"
 								)}
 							>
 								<button

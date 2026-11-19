@@ -238,7 +238,7 @@ export function StudyStudioStage({
 						data-slot="studio-custom-flashcard-form"
 						className={
 							isCanvas
-								? "space-y-3 rounded-2xl border border-border/90 bg-card/95 p-4 shadow-md backdrop-blur-sm"
+								? "space-y-3 rounded border-2 border-border bg-background p-4 elevate elevate-muted"
 								: "space-y-3 rounded border border-border bg-muted/20 p-3.5"
 						}
 					>
@@ -385,7 +385,7 @@ export function StudyStudioStage({
 						data-slot="studio-quiz-toolbar"
 						className={
 							isCanvas
-								? "flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/90 bg-card/95 px-4 py-2.5 shadow-sm backdrop-blur-sm"
+								? "flex flex-wrap items-center justify-between gap-2 rounded border-2 border-border bg-background px-4 py-2.5 elevate elevate-muted"
 								: "flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-muted/20 px-3 py-2"
 						}
 					>

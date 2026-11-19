@@ -281,14 +281,14 @@ function AnatomyStageViewerBody({
 					data-slot="anatomy-canvas-dock"
 					className="relative z-20 flex shrink-0 justify-center px-4 pb-2 lg:pl-[calc(1rem+var(--studio-safe-left,0px))] xl:pointer-events-none xl:absolute xl:inset-x-0 xl:bottom-4 xl:pb-0 xl:pr-[21.5rem]"
 				>
-					<div className="pointer-events-auto flex max-w-full flex-col gap-1.5 rounded-2xl border border-border/90 bg-card/95 px-3.5 py-2 shadow-lg backdrop-blur-md">
+					<div className="pointer-events-auto flex max-w-full flex-col gap-1.5 rounded border-2 border-border bg-background px-3.5 py-2 elevate">
 						<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
 							<span className="font-medium text-foreground">
 								{currentStep?.title}
 							</span>
 							<span
 								data-slot="anatomy-live-readout"
-								className="rounded-lg border border-border bg-muted/60 px-2 py-0.5 font-mono text-[11px] text-primary"
+								className="rounded border border-border bg-muted/60 px-2 py-0.5 font-mono text-[11px] text-primary"
 							>
 								{currentStep?.readout}
 							</span>
