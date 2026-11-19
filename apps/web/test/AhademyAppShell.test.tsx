@@ -32,8 +32,10 @@ import {
 	examCatalogAtom,
 	hydrateConceptCatalogFromRpc,
 	localizeUrl,
+	loadStoredWhiteboardForConcept,
 	MESSAGES,
 	m,
+	normalizeStudioToolRouteParam,
 	publishedExamAtom,
 	publishExamToAtoms,
 	RealWorldApplicationsView,
@@ -43,10 +45,12 @@ import {
 	requestTeacherVerificationInAtoms,
 	reviewTeacherVerificationInAtoms,
 	saveLearningPreferencesInAtoms,
+	saveStoredWhiteboardForConcept,
 	SHELL_CONTAINER_CLASS,
 	signInUserInAtoms,
 	signOutUserInAtoms,
 	StemWhiteboard,
+	StudyStudioWorkspace,
 	studentProgressAtom,
 	updateAvatarDressingInAtoms,
 	updateUserAcademicProfileInAtoms,
@@ -1239,7 +1243,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(capturedRpcBody).toContain('"query":"le chatelier"')
 	})
 
-	it("renders Study Studio (Flashcards, Rapid Quiz, Mind Map, 2.5D Anatomy, Whiteboard), keeps ExamSimulator free of inline Whiteboard, and opens Chat panel in ByokHomeworkSolverDrawer", () => {
+	it("renders Study Studio (Flashcards, Rapid Quiz, Mind Map, 2.5D Anatomy, Whiteboard), keeps ExamSimulator free of inline Whiteboard, and opens Chat panel in ByokHomeworkSolverDrawer", async () => {
 		const samplePack = HIGH_SCHOOL_SEED_PACKS[0]
 		expect(samplePack).toBeDefined()
 		if (!samplePack) {
@@ -1375,14 +1379,36 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		const dedicatedStudioPageHtml = renderToStaticMarkup(
 			<AhademyAppShell initialTab="studio" initialStudioTool="whiteboard" />
 		)
+		expect(dedicatedStudioPageHtml).toContain('data-layout="studio-fullscreen"')
+		expect(dedicatedStudioPageHtml).not.toContain('data-slot="app-header"')
+		expect(dedicatedStudioPageHtml).not.toContain('data-slot="app-footer"')
+		expect(dedicatedStudioPageHtml).not.toContain("bg-grid-pattern")
 		expect(dedicatedStudioPageHtml).toContain(
 			'data-slot="dedicated-studio-screen"'
 		)
+		expect(dedicatedStudioPageHtml).toContain('data-studio-surface="canvas"')
+		expect(dedicatedStudioPageHtml).toContain('data-panel-state="expanded"')
 		expect(dedicatedStudioPageHtml).toContain(
-			'data-slot="studio-screen-header"'
+			'data-slot="studio-floating-chrome"'
+		)
+		expect(dedicatedStudioPageHtml).toContain('data-slot="studio-tools-panel"')
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-panel-fold-trigger"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-back-to-learn-btn"'
 		)
 		expect(dedicatedStudioPageHtml).toContain(
 			'data-slot="studio-storage-mode-badge"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-page-concept-select"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-open-tutor-drawer-btn"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-open-tutor-page-btn"'
 		)
 		expect(dedicatedStudioPageHtml).toContain(
 			'data-slot="whiteboard-export-json-btn"'
@@ -1392,6 +1418,9 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(dedicatedStudioPageHtml).toContain(
 			'data-slot="whiteboard-import-json-btn"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="whiteboard-viewport-controls"'
 		)
 
 		const dedicatedMindMapPageHtml = renderToStaticMarkup(
@@ -1416,8 +1445,45 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(dedicatedQuizPageHtml).toContain('data-slot="quiz-export-json-btn"')
 		expect(dedicatedQuizPageHtml).toContain('data-slot="quiz-import-json-btn"')
 
+		const dedicatedFlashcardsPageHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="studio" initialStudioTool="flashcards" />
+		)
+		expect(dedicatedFlashcardsPageHtml).toContain(
+			'data-slot="studio-custom-flashcard-form"'
+		)
+		expect(dedicatedFlashcardsPageHtml).toContain(
+			'data-slot="flashcard-deck-viewer"'
+		)
+
+		const dedicatedAnatomyPageHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="studio" initialStudioTool="anatomy" />
+		)
+		expect(dedicatedAnatomyPageHtml).toContain(
+			'data-slot="anatomy-stage-viewer"'
+		)
+		expect(dedicatedAnatomyPageHtml).toContain('data-surface="canvas"')
+
+		const foldedStudioHtml = renderToStaticMarkup(
+			<StudyStudioWorkspace
+				pack={samplePack}
+				initialPanelFolded
+				onBackToLearn={() => {}}
+			/>
+		)
+		expect(foldedStudioHtml).toContain('data-panel-state="folded"')
+		expect(foldedStudioHtml).toContain(
+			'data-slot="studio-panel-unfold-trigger"'
+		)
+		expect(foldedStudioHtml).toContain('data-slot="studio-storage-mode-badge"')
+		expect(foldedStudioHtml).not.toContain('data-slot="studio-tools-panel"')
+
 		const studioRouter = createAhademyMemoryRouter("/studio/whiteboard")
+		await studioRouter.load()
 		expect(studioRouter.state.location.pathname).toBe("/studio/whiteboard")
+
+		const studioIndexRouter = createAhademyMemoryRouter("/studio")
+		await studioIndexRouter.load()
+		expect(studioIndexRouter.state.location.pathname).toBe("/studio")
 
 		const drawerChatHtml = renderToStaticMarkup(
 			<ByokHomeworkSolverDrawer
@@ -1472,6 +1538,187 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(populatedWbHtml).toContain('data-whiteboard-element="fd-1"')
 		expect(populatedWbHtml).toContain('data-slot="whiteboard-viewport-layer"')
+	})
+
+	it("renders full-screen /studio canvas workspace without header/footer, foldable left Studio panel, tldraw whiteboard controls, all 5 tools, and persistent /studio/$tool router", async () => {
+		const samplePack = HIGH_SCHOOL_SEED_PACKS[0]
+		expect(samplePack).toBeDefined()
+		if (!samplePack) {
+			return
+		}
+
+		for (const [tab, expectedSlot] of [
+			["flashcards", "flashcard-deck-viewer"],
+			["quiz", "rapid-quiz-viewer"],
+			["mindmap", "mind-map-tree-viewer"],
+			["anatomy", "anatomy-stage-viewer"],
+			["whiteboard", "stem-whiteboard"]
+		] as const) {
+			const embeddedHtml = renderToStaticMarkup(
+				<ConceptReader
+					resetKey={`embedded-studio-${tab}`}
+					pack={samplePack}
+					defaultStudioTab={tab}
+				/>
+			)
+			expect(embeddedHtml).toContain('data-slot="concept-study-studio"')
+			expect(embeddedHtml).toContain(`data-slot="${expectedSlot}"`)
+			expect(embeddedHtml).toContain('data-surface="embedded"')
+		}
+
+		const studioSectionHtml = renderToStaticMarkup(
+			<ConceptStudyStudioSection
+				resetKey="studio-embedded-stacked"
+				pack={samplePack}
+				layout="stacked"
+			/>
+		)
+		expect(studioSectionHtml).toContain('data-slot="concept-study-studio"')
+		expect(studioSectionHtml).toContain(
+			'data-slot="studio-custom-flashcard-form"'
+		)
+		expect(studioSectionHtml).toContain('data-slot="studio-add-flashcard-btn"')
+
+		const dedicatedStudioPageHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="studio" initialStudioTool="whiteboard" />
+		)
+		expect(dedicatedStudioPageHtml).toContain('data-layout="studio-fullscreen"')
+		expect(dedicatedStudioPageHtml).not.toContain('data-slot="app-header"')
+		expect(dedicatedStudioPageHtml).not.toContain('data-slot="app-footer"')
+		expect(dedicatedStudioPageHtml).not.toContain("bg-grid-pattern")
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="dedicated-studio-screen"'
+		)
+		expect(dedicatedStudioPageHtml).toContain('data-studio-surface="canvas"')
+		expect(dedicatedStudioPageHtml).toContain('data-panel-state="expanded"')
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-floating-chrome"'
+		)
+		expect(dedicatedStudioPageHtml).toContain('data-slot="studio-tools-panel"')
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-panel-fold-trigger"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-back-to-learn-btn"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-storage-mode-badge"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-page-concept-select"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-open-tutor-drawer-btn"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="studio-open-tutor-page-btn"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="whiteboard-export-json-btn"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="whiteboard-export-svg-btn"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="whiteboard-import-json-btn"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="whiteboard-viewport-controls"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="whiteboard-background-cycle"'
+		)
+		expect(dedicatedStudioPageHtml).toContain(
+			'data-slot="whiteboard-zoom-reset"'
+		)
+
+		const dedicatedMindMapPageHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="studio" initialStudioTool="mindmap" />
+		)
+		expect(dedicatedMindMapPageHtml).toContain(
+			'data-slot="mindmap-export-json-btn"'
+		)
+		expect(dedicatedMindMapPageHtml).toContain(
+			'data-slot="mindmap-import-json-btn"'
+		)
+		expect(dedicatedMindMapPageHtml).toContain(
+			'data-slot="studio-add-mindmap-branch-form"'
+		)
+		expect(dedicatedMindMapPageHtml).toContain('data-surface="canvas"')
+
+		const dedicatedQuizPageHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="studio" initialStudioTool="quiz" />
+		)
+		expect(dedicatedQuizPageHtml).toContain(
+			'data-slot="studio-quiz-attempts-history"'
+		)
+		expect(dedicatedQuizPageHtml).toContain('data-slot="quiz-export-json-btn"')
+		expect(dedicatedQuizPageHtml).toContain('data-slot="quiz-import-json-btn"')
+
+		const dedicatedFlashcardsPageHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="studio" initialStudioTool="flashcards" />
+		)
+		expect(dedicatedFlashcardsPageHtml).toContain(
+			'data-slot="studio-custom-flashcard-form"'
+		)
+		expect(dedicatedFlashcardsPageHtml).toContain(
+			'data-slot="flashcard-deck-viewer"'
+		)
+		expect(dedicatedFlashcardsPageHtml).toContain('data-surface="canvas"')
+
+		const dedicatedAnatomyPageHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="studio" initialStudioTool="anatomy" />
+		)
+		expect(dedicatedAnatomyPageHtml).toContain(
+			'data-slot="anatomy-stage-viewer"'
+		)
+		expect(dedicatedAnatomyPageHtml).toContain('data-surface="canvas"')
+
+		const foldedStudioHtml = renderToStaticMarkup(
+			<StudyStudioWorkspace
+				pack={samplePack}
+				initialPanelFolded
+				onBackToLearn={() => {}}
+			/>
+		)
+		expect(foldedStudioHtml).toContain('data-panel-state="folded"')
+		expect(foldedStudioHtml).toContain(
+			'data-slot="studio-panel-unfold-trigger"'
+		)
+		expect(foldedStudioHtml).toContain('data-slot="studio-storage-mode-badge"')
+		expect(foldedStudioHtml).not.toContain('data-slot="studio-tools-panel"')
+
+		const canvasWbHtml = renderToStaticMarkup(
+			<StemWhiteboard
+				resetKey="test-wb-canvas"
+				surface="canvas"
+				initialScene={emptyWhiteboardScene()}
+			/>
+		)
+		expect(canvasWbHtml).toContain('data-surface="canvas"')
+		expect(canvasWbHtml).toContain('data-slot="whiteboard-viewport-controls"')
+		expect(canvasWbHtml).toContain('data-slot="whiteboard-toolbar"')
+
+		const savedScene = {
+			...emptyWhiteboardScene(),
+			background: "grid" as const
+		}
+		saveStoredWhiteboardForConcept(samplePack.conceptId, savedScene)
+		const reloadedScene = loadStoredWhiteboardForConcept(samplePack.conceptId)
+		expect(reloadedScene.background).toBeDefined()
+
+		expect(normalizeStudioToolRouteParam("whiteboard")).toBe("whiteboard")
+		expect(normalizeStudioToolRouteParam("anatomy")).toBe("anatomy")
+		expect(normalizeStudioToolRouteParam("unknown-tool")).toBe("flashcards")
+		expect(normalizeStudioToolRouteParam(undefined)).toBe("flashcards")
+
+		const studioRouter = createAhademyMemoryRouter("/studio/whiteboard")
+		await studioRouter.load()
+		expect(studioRouter.state.location.pathname).toBe("/studio/whiteboard")
+
+		const studioIndexRouter = createAhademyMemoryRouter("/studio")
+		await studioIndexRouter.load()
+		expect(studioIndexRouter.state.location.pathname).toBe("/studio")
 	})
 
 	it("renders deep-linked /learn/$conceptId lessons, starter THPT 2025 mock exams, Gemini free key guide toggle, and due spaced-review badges", () => {

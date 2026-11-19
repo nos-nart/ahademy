@@ -1,8 +1,10 @@
 import type {
+	StudyStudioSurface,
 	WhiteboardBackground,
 	WhiteboardElement,
 	WhiteboardScene
 } from "@ahademy/domain"
+import type { ReactNode } from "react"
 import {
 	COLOR_STROKE_CSS,
 	describeWhiteboardElementPaths
@@ -12,23 +14,57 @@ export interface WhiteboardCanvasProps {
 	readonly background: WhiteboardBackground
 	readonly elements: ReadonlyArray<WhiteboardElement>
 	readonly view?: WhiteboardScene["view"] | undefined
+	readonly surface?: StudyStudioSurface | undefined
 	readonly viewportGroupRef?: React.RefObject<SVGGElement | null> | undefined
+	readonly canvasContainerRef?:
+		| React.RefObject<HTMLDivElement | null>
+		| undefined
+	readonly textComposerOverlay?: ReactNode | undefined
 	readonly onPointerDown: (event: React.PointerEvent<SVGSVGElement>) => void
 	readonly onPointerMove: (event: React.PointerEvent<SVGSVGElement>) => void
 	readonly onPointerUp: () => void
+	readonly onWheel?:
+		| ((event: React.WheelEvent<HTMLDivElement>) => void)
+		| undefined
 }
 
 export function WhiteboardCanvas({
 	background,
 	elements,
 	view,
+	surface = "embedded",
 	viewportGroupRef,
+	canvasContainerRef,
+	textComposerOverlay,
 	onPointerDown,
 	onPointerMove,
-	onPointerUp
+	onPointerUp,
+	onWheel
 }: WhiteboardCanvasProps) {
-	const backgroundStyle =
-		background === "dots"
+	const isCanvas = surface === "canvas"
+	const viewX = view?.x ?? 0
+	const viewY = view?.y ?? 0
+	const viewZoom = view?.zoom ?? 1
+	const dotStep = Math.max(10, Math.round(20 * viewZoom))
+	const gridStep = Math.max(12, Math.round(24 * viewZoom))
+
+	const backgroundStyle = isCanvas
+		? background === "dots"
+			? {
+					backgroundImage:
+						"radial-gradient(circle, color-mix(in oklab, var(--color-foreground) 15%, transparent) 1px, transparent 1px)",
+					backgroundSize: `${dotStep}px ${dotStep}px`,
+					backgroundPosition: `${Math.round(viewX)}px ${Math.round(viewY)}px`
+				}
+			: background === "grid"
+				? {
+						backgroundImage:
+							"linear-gradient(to right, color-mix(in oklab, var(--color-foreground) 12%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in oklab, var(--color-foreground) 12%, transparent) 1px, transparent 1px)",
+						backgroundSize: `${gridStep}px ${gridStep}px`,
+						backgroundPosition: `${Math.round(viewX)}px ${Math.round(viewY)}px`
+					}
+				: undefined
+		: background === "dots"
 			? {
 					backgroundImage:
 						"radial-gradient(circle, currentColor 0.85px, transparent 0.85px)",
@@ -44,8 +80,16 @@ export function WhiteboardCanvas({
 
 	return (
 		<div
-			className="relative h-80 w-full overflow-hidden rounded-xl border border-border bg-background"
+			ref={canvasContainerRef}
+			data-slot="whiteboard-canvas-container"
+			data-surface={surface}
+			className={
+				isCanvas
+					? "relative h-full w-full overflow-hidden bg-background"
+					: "relative h-80 w-full overflow-hidden rounded-xl border border-border bg-background"
+			}
 			style={backgroundStyle}
+			onWheel={onWheel}
 		>
 			<svg
 				data-slot="whiteboard-svg-canvas"
@@ -57,72 +101,73 @@ export function WhiteboardCanvas({
 				<g
 					ref={viewportGroupRef}
 					data-slot="whiteboard-viewport-layer"
-					transform={`translate(${view?.x ?? 0} ${view?.y ?? 0}) scale(${view?.zoom ?? 1})`}
+					transform={`translate(${viewX} ${viewY}) scale(${viewZoom})`}
 				>
-				{elements.map((element) => {
-					const stroke = COLOR_STROKE_CSS[element.stroke]
-					const fill =
-						element.fill === "none" ? "none" : COLOR_STROKE_CSS[element.fill]
+					{elements.map((element) => {
+						const stroke = COLOR_STROKE_CSS[element.stroke]
+						const fill =
+							element.fill === "none" ? "none" : COLOR_STROKE_CSS[element.fill]
 
-					if (element.type === "text") {
+						if (element.type === "text") {
+							return (
+								<g
+									key={element.id}
+									data-whiteboard-element={element.id}
+									transform={`translate(${element.x} ${element.y})`}
+								>
+									<text
+										x={0}
+										y={element.fontSize}
+										fontSize={element.fontSize}
+										fill={stroke}
+										className="font-mono font-semibold"
+									>
+										{element.text}
+									</text>
+								</g>
+							)
+						}
+
+						const desc = describeWhiteboardElementPaths(element)
 						return (
 							<g
 								key={element.id}
 								data-whiteboard-element={element.id}
 								transform={`translate(${element.x} ${element.y})`}
+								opacity={element.opacity / 100}
 							>
-								<text
-									x={0}
-									y={element.fontSize}
-									fontSize={element.fontSize}
-									fill={stroke}
-									className="font-mono font-semibold"
-								>
-									{element.text}
-								</text>
+								{desc.paths.map((p) => {
+									const pathFill =
+										p.role === "fill"
+											? fill
+											: p.role === "ink"
+												? stroke
+												: "none"
+									const pathStroke =
+										p.role === "fill" || p.role === "ink"
+											? "none"
+											: p.role === "hachure"
+												? fill
+												: stroke
+									return (
+										<path
+											key={`${p.role}-${p.d}`}
+											d={p.d}
+											strokeLinecap="round"
+											strokeLinejoin="round"
+											fill={pathFill}
+											stroke={pathStroke}
+											strokeWidth={p.width ?? element.strokeWidth}
+											strokeDasharray={desc.dash}
+										/>
+									)
+								})}
 							</g>
 						)
-					}
-
-					const desc = describeWhiteboardElementPaths(element)
-					return (
-						<g
-							key={element.id}
-							data-whiteboard-element={element.id}
-							transform={`translate(${element.x} ${element.y})`}
-							opacity={element.opacity / 100}
-						>
-							{desc.paths.map((p) => {
-								const pathFill =
-									p.role === "fill"
-										? fill
-										: p.role === "ink"
-											? stroke
-											: "none"
-								const pathStroke =
-									p.role === "fill" || p.role === "ink"
-										? "none"
-										: p.role === "hachure"
-											? fill
-											: stroke
-								return (
-									<path
-										key={`${p.role}-${p.d}`}
-										d={p.d}
-										strokeLinecap="round"
-										strokeLinejoin="round"
-										fill={pathFill}
-										stroke={pathStroke}
-										strokeWidth={p.width ?? element.strokeWidth}
-										strokeDasharray={desc.dash}
-									/>
-								)
-							})}
-						</g>
-					)
-				})}
+					})}
 				</g>
 			</svg>
+			{textComposerOverlay}
 		</div>
 	)
 }

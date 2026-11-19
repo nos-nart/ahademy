@@ -1,13 +1,21 @@
 import {
+	applyWhiteboardZoom,
+	cycleWhiteboardBackground,
 	DEFAULT_WHITEBOARD_STYLE,
 	decodeWhiteboardImportPayload,
 	emptyWhiteboardScene,
 	encodeWhiteboardExportPayload,
+	panWhiteboardView,
 	redoWhiteboardHistory,
 	renderWhiteboardSceneToSvgMarkup,
+	resetWhiteboardView,
+	resolveWhiteboardTextOverlayPosition,
+	setWhiteboardBackground,
 	StemWhiteboardEvents,
 	StemWhiteboardMachine,
+	type StudyStudioSurface,
 	undoWhiteboardHistory,
+	WHITEBOARD_ZOOM_STEP,
 	type WhiteboardScene
 } from "@ahademy/domain"
 import { Button, Input } from "@ahademy/ui"
@@ -18,6 +26,7 @@ import {
 } from "@typeonce/effect-machine-react"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
+import { X } from "lucide-react"
 import { useRef } from "react"
 import { WhiteboardCanvas } from "./WhiteboardCanvas"
 import { WhiteboardToolbar } from "./WhiteboardToolbar"
@@ -28,6 +37,7 @@ export interface StemWhiteboardProps {
 	readonly initialScene?: WhiteboardScene | undefined
 	readonly onSceneChange?: ((scene: WhiteboardScene) => void) | undefined
 	readonly locale?: "vi" | "en" | undefined
+	readonly surface?: StudyStudioSurface | undefined
 }
 
 const WhiteboardMachineContext = createMachineContext(
@@ -49,14 +59,17 @@ function StemWhiteboardBody({
 	resetKey,
 	initialScene,
 	onSceneChange,
-	locale
+	locale,
+	surface
 }: {
 	readonly resetKey: string
 	readonly initialScene: WhiteboardScene
 	readonly onSceneChange?: ((scene: WhiteboardScene) => void) | undefined
 	readonly locale: "vi" | "en"
+	readonly surface: StudyStudioSurface
 }) {
 	const copy = WHITEBOARD_COPY[locale]
+	const isCanvas = surface === "canvas"
 	const machine = WhiteboardMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
 	const machineResult = useMachineResult(machine.result)
@@ -75,6 +88,7 @@ function StemWhiteboardBody({
 
 	const nextSeqRef = useRef(1)
 	const importFileInputRef = useRef<HTMLInputElement | null>(null)
+	const canvasContainerRef = useRef<HTMLDivElement | null>(null)
 	const dragOriginRef = useRef<{ readonly x: number; readonly y: number } | null>(
 		null
 	)
@@ -113,6 +127,53 @@ function StemWhiteboardBody({
 		onSceneChange?.(nextScene)
 	}
 
+	const handleCycleBackground = () => {
+		const nextBackground = cycleWhiteboardBackground(present.background)
+		const nextScene = setWhiteboardBackground(present, nextBackground)
+		send(StemWhiteboardEvents.SetBackground({ background: nextBackground }))
+		onSceneChange?.(nextScene)
+	}
+
+	const handleAdjustZoom = (
+		delta: number,
+		anchor?: { readonly x: number; readonly y: number }
+	) => {
+		const nextScene = applyWhiteboardZoom(present, {
+			delta,
+			...(anchor !== undefined ? { anchorX: anchor.x, anchorY: anchor.y } : {})
+		})
+		send(
+			StemWhiteboardEvents.AdjustZoom({
+				delta,
+				...(anchor !== undefined
+					? { anchorX: anchor.x, anchorY: anchor.y }
+					: {})
+			})
+		)
+		onSceneChange?.(nextScene)
+	}
+
+	const handleResetView = () => {
+		const nextScene = resetWhiteboardView(present)
+		send(StemWhiteboardEvents.ResetView())
+		onSceneChange?.(nextScene)
+	}
+
+	const handleCanvasWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+		if (!isCanvas || (!event.ctrlKey && !event.metaKey)) {
+			return
+		}
+		event.preventDefault()
+		const rect = event.currentTarget.getBoundingClientRect()
+		handleAdjustZoom(
+			event.deltaY < 0 ? WHITEBOARD_ZOOM_STEP : -WHITEBOARD_ZOOM_STEP,
+			{
+				x: Math.round(event.clientX - rect.left),
+				y: Math.round(event.clientY - rect.top)
+			}
+		)
+	}
+
 	const commitTextDraft = () => {
 		if (draftElement !== null && draftElement.type === "text") {
 			const trimmed = draftElement.text.trim()
@@ -147,7 +208,11 @@ function StemWhiteboardBody({
 	}
 
 	const handleClear = () => {
-		const cleared = emptyWhiteboardScene()
+		const cleared: WhiteboardScene = {
+			...emptyWhiteboardScene(),
+			background: present.background,
+			view: present.view
+		}
 		send(StemWhiteboardEvents.ClearScene())
 		onSceneChange?.(cleared)
 	}
@@ -466,14 +531,18 @@ function StemWhiteboardBody({
 				panGesture.latestViewX !== panGesture.startViewX ||
 				panGesture.latestViewY !== panGesture.startViewY
 			) {
-				commitScene({
-					...present,
-					view: {
+				const nextScene = panWhiteboardView(
+					present,
+					panGesture.latestViewX,
+					panGesture.latestViewY
+				)
+				send(
+					StemWhiteboardEvents.PanViewport({
 						x: panGesture.latestViewX,
-						y: panGesture.latestViewY,
-						zoom: activeView.zoom || 1
-					}
-				})
+						y: panGesture.latestViewY
+					})
+				)
+				onSceneChange?.(nextScene)
 			}
 			return
 		}
@@ -520,9 +589,156 @@ function StemWhiteboardBody({
 		draftElement.type === "text" &&
 		moveTargetRef.current === null
 
+	const textComposerControls = isComposingNewText ? (
+		<>
+			<Input
+				data-slot="whiteboard-text-input"
+				autoFocus
+				className="min-w-0 flex-1"
+				value={draftElement.text}
+				placeholder={copy.textPlaceholder}
+				onChange={(event) =>
+					send(
+						StemWhiteboardEvents.UpdateDraft({
+							draft: {
+								...draftElement,
+								text: event.target.value
+							}
+						})
+					)
+				}
+				onKeyDown={(event) => {
+					if (event.key === "Enter") {
+						event.preventDefault()
+						commitTextDraft()
+					} else if (event.key === "Escape") {
+						event.preventDefault()
+						send(StemWhiteboardEvents.UpdateDraft({ draft: null }))
+					}
+				}}
+			/>
+			<Button
+				type="button"
+				size="xs"
+				variant="default"
+				className="shrink-0"
+				data-slot="whiteboard-text-commit"
+				onClick={commitTextDraft}
+			>
+				{copy.textCommit}
+			</Button>
+			<Button
+				type="button"
+				size="xs"
+				variant="ghost"
+				className="shrink-0"
+				data-slot="whiteboard-text-cancel"
+				aria-label={copy.textCancel}
+				title={`${copy.textCancel} (Esc)`}
+				onClick={() =>
+					send(StemWhiteboardEvents.UpdateDraft({ draft: null }))
+				}
+			>
+				<X className="size-3.5" />
+			</Button>
+		</>
+	) : null
+
+	const canvasTextComposerOverlay =
+		isCanvas && isComposingNewText
+			? (() => {
+					const rect = canvasContainerRef.current?.getBoundingClientRect()
+					const pos = resolveWhiteboardTextOverlayPosition(
+						draftElement,
+						present.view,
+						{
+							width: rect?.width ?? 960,
+							height: rect?.height ?? 640
+						}
+					)
+					return (
+						<div
+							data-slot="whiteboard-text-composer"
+							style={{ left: `${pos.left}px`, top: `${pos.top}px` }}
+							className="absolute z-30 flex w-[19rem] items-center gap-1.5 rounded-xl border border-border/90 bg-card/95 p-1.5 shadow-xl backdrop-blur-md"
+						>
+							{textComposerControls}
+						</div>
+					)
+				})()
+			: undefined
+
+	const toolbar = (
+		<WhiteboardToolbar
+			copy={copy}
+			surface={surface}
+			activeTool={activeTool}
+			strokeColor={strokeColor}
+			strokeWidth={strokeWidth}
+			background={present.background}
+			zoom={activeView.zoom}
+			canUndo={past.length > 0}
+			canRedo={future.length > 0}
+			onSelectTool={(tool) => {
+				moveTargetRef.current = null
+				send(StemWhiteboardEvents.SelectTool({ tool }))
+			}}
+			onSelectColor={(color) =>
+				send(StemWhiteboardEvents.SelectColor({ color }))
+			}
+			onSelectStrokeWidth={(width) =>
+				send(StemWhiteboardEvents.SelectStrokeWidth({ width }))
+			}
+			onCycleBackground={handleCycleBackground}
+			onZoomIn={() => handleAdjustZoom(WHITEBOARD_ZOOM_STEP)}
+			onZoomOut={() => handleAdjustZoom(-WHITEBOARD_ZOOM_STEP)}
+			onResetView={handleResetView}
+			onUndo={handleUndo}
+			onRedo={handleRedo}
+			onClear={handleClear}
+			onExportJson={handleExportJson}
+			onExportSvg={handleExportSvg}
+			onTriggerImport={() => importFileInputRef.current?.click()}
+		/>
+	)
+
+	if (isCanvas) {
+		return (
+			<div
+				data-slot="stem-whiteboard"
+				data-surface="canvas"
+				className="relative h-full w-full overflow-hidden"
+			>
+				<input
+					ref={importFileInputRef}
+					type="file"
+					accept=".json,application/json"
+					data-slot="whiteboard-import-file-input"
+					className="hidden"
+					onChange={handleImportFileChange}
+				/>
+				<WhiteboardCanvas
+					surface="canvas"
+					background={present.background}
+					elements={allElements}
+					view={present.view}
+					viewportGroupRef={viewportGroupRef}
+					canvasContainerRef={canvasContainerRef}
+					textComposerOverlay={canvasTextComposerOverlay}
+					onPointerDown={handlePointerDown}
+					onPointerMove={handlePointerMove}
+					onPointerUp={handlePointerUp}
+					onWheel={handleCanvasWheel}
+				/>
+				{toolbar}
+			</div>
+		)
+	}
+
 	return (
 		<div
 			data-slot="stem-whiteboard"
+			data-surface="embedded"
 			className="flex flex-col gap-2.5 rounded border-2 border-border bg-card p-3"
 		>
 			<input
@@ -533,74 +749,24 @@ function StemWhiteboardBody({
 				className="hidden"
 				onChange={handleImportFileChange}
 			/>
-			<WhiteboardToolbar
-				copy={copy}
-				activeTool={activeTool}
-				strokeColor={strokeColor}
-				strokeWidth={strokeWidth}
-				canUndo={past.length > 0}
-				canRedo={future.length > 0}
-				onSelectTool={(tool) => {
-					moveTargetRef.current = null
-					send(StemWhiteboardEvents.SelectTool({ tool }))
-				}}
-				onSelectColor={(color) =>
-					send(StemWhiteboardEvents.SelectColor({ color }))
-				}
-				onSelectStrokeWidth={(width) =>
-					send(StemWhiteboardEvents.SelectStrokeWidth({ width }))
-				}
-				onUndo={handleUndo}
-				onRedo={handleRedo}
-				onClear={handleClear}
-				onExportJson={handleExportJson}
-				onExportSvg={handleExportSvg}
-				onTriggerImport={() => importFileInputRef.current?.click()}
-			/>
+			{toolbar}
 
 			{isComposingNewText ? (
 				<div
 					data-slot="whiteboard-text-composer"
 					className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 p-2"
 				>
-					<Input
-						data-slot="whiteboard-text-input"
-						value={draftElement.text}
-						placeholder={copy.textPlaceholder}
-						onChange={(event) =>
-							send(
-								StemWhiteboardEvents.UpdateDraft({
-									draft: {
-										...draftElement,
-										text: event.target.value
-									}
-								})
-							)
-						}
-						onKeyDown={(event) => {
-							if (event.key === "Enter") {
-								event.preventDefault()
-								commitTextDraft()
-							}
-						}}
-					/>
-					<Button
-						type="button"
-						size="xs"
-						variant="default"
-						data-slot="whiteboard-text-commit"
-						onClick={commitTextDraft}
-					>
-						{copy.textCommit}
-					</Button>
+					{textComposerControls}
 				</div>
 			) : null}
 
 			<WhiteboardCanvas
+				surface="embedded"
 				background={present.background}
 				elements={allElements}
 				view={present.view}
 				viewportGroupRef={viewportGroupRef}
+				canvasContainerRef={canvasContainerRef}
 				onPointerDown={handlePointerDown}
 				onPointerMove={handlePointerMove}
 				onPointerUp={handlePointerUp}
@@ -613,7 +779,8 @@ export function StemWhiteboard({
 	resetKey,
 	initialScene,
 	onSceneChange,
-	locale = "vi"
+	locale = "vi",
+	surface = "embedded"
 }: StemWhiteboardProps) {
 	const resolvedInitial = initialScene ?? emptyWhiteboardScene()
 	return (
@@ -623,6 +790,7 @@ export function StemWhiteboard({
 				initialScene={resolvedInitial}
 				onSceneChange={onSceneChange}
 				locale={locale}
+				surface={surface}
 			/>
 		</WhiteboardMachineContext.Provider>
 	)

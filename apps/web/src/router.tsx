@@ -1,6 +1,7 @@
 import {
 	type AdminGuardActor,
-	evaluateAdminRouteGuard
+	evaluateAdminRouteGuard,
+	StudyStudioTabSchema
 } from "@ahademy/domain"
 import {
 	createMemoryHistory,
@@ -10,8 +11,11 @@ import {
 	Outlet,
 	redirect,
 	useLocation,
+	useMatch,
 	useNavigate
 } from "@tanstack/react-router"
+import { Schema } from "effect"
+import type { ReactElement } from "react"
 import {
 	type AdminWorkspaceSection,
 	AhademyAppShell,
@@ -112,19 +116,13 @@ const TAB_TO_PATH: Record<
 	onboarding: "/onboarding"
 }
 
+const decodeStudioToolOption = Schema.decodeUnknownOption(StudyStudioTabSchema)
+
 export function normalizeStudioToolRouteParam(
 	rawTool: string | undefined
 ): StudyStudioTab {
-	if (
-		rawTool === "flashcards" ||
-		rawTool === "quiz" ||
-		rawTool === "mindmap" ||
-		rawTool === "anatomy" ||
-		rawTool === "whiteboard"
-	) {
-		return rawTool
-	}
-	return "flashcards"
+	const decoded = decodeStudioToolOption(rawTool)
+	return decoded._tag === "Some" ? decoded.value : "flashcards"
 }
 
 export const ADMIN_SECTION_TO_PATH: Record<
@@ -173,7 +171,7 @@ function RoutedAhademyShell({
 				void navigate({
 					to: "/studio/$tool",
 					params: { tool },
-					viewTransition: true
+					viewTransition: false
 				})
 			}}
 			onNavigateConcept={(conceptId) => {
@@ -266,24 +264,39 @@ const communityRoute = createRoute({
 	component: () => <RoutedAhademyShell initialTab="community" />
 })
 
+function StudioLayoutRouteComponent(): ReactElement {
+	const toolMatch = useMatch({
+		from: studioToolRoute.id,
+		shouldThrow: false
+	})
+	const activeStudioTool = normalizeStudioToolRouteParam(toolMatch?.params.tool)
+	return (
+		<>
+			<RoutedAhademyShell
+				initialTab="studio"
+				initialStudioTool={activeStudioTool}
+			/>
+			<Outlet />
+		</>
+	)
+}
+
 const studioRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/studio",
-	component: () => <RoutedAhademyShell initialTab="studio" />
+	component: StudioLayoutRouteComponent
+})
+
+const studioIndexRoute = createRoute({
+	getParentRoute: () => studioRoute,
+	path: "/",
+	component: () => null
 })
 
 const studioToolRoute = createRoute({
-	getParentRoute: () => rootRoute,
-	path: "/studio/$tool",
-	component: () => {
-		const { tool } = studioToolRoute.useParams()
-		return (
-			<RoutedAhademyShell
-				initialTab="studio"
-				initialStudioTool={normalizeStudioToolRouteParam(tool)}
-			/>
-		)
-	}
+	getParentRoute: () => studioRoute,
+	path: "/$tool",
+	component: () => null
 })
 
 const tutorRoute = createRoute({
@@ -365,8 +378,7 @@ export const ahademyRouteTree = rootRoute.addChildren([
 	examRoute,
 	progressRoute,
 	communityRoute,
-	studioRoute,
-	studioToolRoute,
+	studioRoute.addChildren([studioIndexRoute, studioToolRoute]),
 	tutorRoute,
 	adminRoute.addChildren([
 		adminIndexRoute,

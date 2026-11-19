@@ -6,6 +6,7 @@ import {
 import {
 	type AdminGuardActor,
 	ALL_STEM_SUBJECTS,
+	type ConceptPack,
 	computeStudentGamificationState,
 	countActiveConceptSearchFilters,
 	createDefaultUserAcademicProfile,
@@ -57,9 +58,9 @@ import {
 import { LearnHeroAndSearch } from "./domains/curriculum/LearnHeroAndSearch"
 import { RealWorldApplicationsView } from "./domains/curriculum/RealWorldApplicationsView"
 import {
-	ConceptStudyStudioSection,
-	type StudyStudioTab
-} from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
+	type StudyStudioTab,
+	StudyStudioWorkspace
+} from "./domains/curriculum/study-studio"
 import { AuthLoginScreen } from "./domains/identity/AuthLoginScreen"
 import { OnboardingWizardScreen } from "./domains/identity/OnboardingWizardScreen"
 import {
@@ -378,6 +379,65 @@ export function AhademyFooter({
 				</div>
 			</div>
 		</footer>
+	)
+}
+
+function AhademyByokDrawerOverlay({
+	isOpen,
+	activeConcept,
+	activeAiRequest,
+	registry,
+	onClose,
+	onOpenFullPageTutor
+}: {
+	readonly isOpen: boolean
+	readonly activeConcept: ConceptPack
+	readonly activeAiRequest: QuestionAiCoachingRequest | null
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly onClose: () => void
+	readonly onOpenFullPageTutor: () => void
+}) {
+	const { t } = useI18n()
+	if (!isOpen) {
+		return null
+	}
+	return (
+		<div
+			data-slot="byok-chat-drawer-overlay"
+			className="fixed inset-0 z-50 flex justify-end bg-foreground/25 backdrop-blur-[1px]"
+		>
+			<button
+				type="button"
+				aria-label={t.byok.pickerCancelButton}
+				className="flex-1 cursor-default"
+				onClick={onClose}
+			/>
+			<div
+				data-slot="byok-chat-drawer-panel"
+				className="relative z-10 h-full w-full max-w-2xl overflow-y-auto border-l-2 border-border bg-background p-4 shadow-2xl sm:p-6"
+			>
+				<ByokHomeworkSolverDrawer
+					key={
+						activeAiRequest
+							? `${activeAiRequest.question.questionId}:${activeAiRequest.coachingStyle}`
+							: activeConcept.conceptId
+					}
+					mode="drawer"
+					conceptId={activeConcept.conceptId}
+					conceptPack={activeConcept}
+					onShareAnalogy={(analogy) => {
+						submitCommunityAnalogyInAtoms(registry, {
+							conceptId: activeConcept.conceptId,
+							title: analogy.title,
+							bodyMarkdown: analogy.bodyMarkdown
+						})
+					}}
+					onOpenFullPageTutor={onOpenFullPageTutor}
+					onCloseDrawer={onClose}
+					{...buildByokCoachingProps(activeAiRequest, t.byok)}
+				/>
+			</div>
+		</div>
 	)
 }
 
@@ -866,6 +926,54 @@ function AhademyAppShellBody({
 		)
 	}
 
+	if (activeTab === "studio") {
+		return (
+			<div
+				data-slot="app-shell"
+				data-layout="studio-fullscreen"
+				data-theme={theme}
+				className={`flex h-[100dvh] w-screen flex-col overflow-hidden bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
+			>
+				<div
+					data-slot="route-transition-stage"
+					data-route-tab="studio"
+					className="flex h-full w-full flex-1 overflow-hidden"
+				>
+					<StudyStudioWorkspace
+						pack={activeConcept}
+						availableConceptPacks={seedPacks}
+						userId={activeProfile.userId}
+						{...(onNavigateStudioTool !== undefined
+							? { activeTool: initialStudioTool }
+							: { initialTool: initialStudioTool })}
+						onSelectTool={(nextTool) => {
+							onNavigateStudioTool?.(nextTool)
+						}}
+						onSelectConceptId={(nextId) => setSelectedConceptId(nextId)}
+						onBackToLearn={() => selectTab("learn")}
+						onOpenTutorDrawer={() => setIsByokDrawerOpen(true)}
+						onOpenTutorPage={() => selectTab("tutor")}
+						onAskAiAboutExercise={(request) => {
+							setActiveAiRequest(request)
+							setIsByokDrawerOpen(true)
+						}}
+					/>
+				</div>
+				<AhademyByokDrawerOverlay
+					isOpen={isByokDrawerOpen}
+					activeConcept={activeConcept}
+					activeAiRequest={activeAiRequest}
+					registry={registry}
+					onClose={() => setIsByokDrawerOpen(false)}
+					onOpenFullPageTutor={() => {
+						setIsByokDrawerOpen(false)
+						selectTab("tutor")
+					}}
+				/>
+			</div>
+		)
+	}
+
 	return (
 		<div
 			data-slot="app-shell"
@@ -1098,47 +1206,17 @@ function AhademyAppShellBody({
 				data-slot="app-container"
 				className={`${SHELL_CONTAINER_CLASS} flex-1 space-y-8 py-8`}
 			>
-				{isByokDrawerOpen && (
-					<div
-						data-slot="byok-chat-drawer-overlay"
-						className="fixed inset-0 z-50 flex justify-end bg-foreground/25 backdrop-blur-[1px]"
-					>
-						<button
-							type="button"
-							aria-label={t.byok.pickerCancelButton}
-							className="flex-1 cursor-default"
-							onClick={() => setIsByokDrawerOpen(false)}
-						/>
-						<div
-							data-slot="byok-chat-drawer-panel"
-							className="relative z-10 h-full w-full max-w-2xl overflow-y-auto border-l-2 border-border bg-background p-4 shadow-2xl sm:p-6"
-						>
-							<ByokHomeworkSolverDrawer
-								key={
-									activeAiRequest
-										? `${activeAiRequest.question.questionId}:${activeAiRequest.coachingStyle}`
-										: activeConcept.conceptId
-								}
-								mode="drawer"
-								conceptId={activeConcept.conceptId}
-								conceptPack={activeConcept}
-								onShareAnalogy={(analogy) => {
-									submitCommunityAnalogyInAtoms(registry, {
-										conceptId: activeConcept.conceptId,
-										title: analogy.title,
-										bodyMarkdown: analogy.bodyMarkdown
-									})
-								}}
-								onOpenFullPageTutor={() => {
-									setIsByokDrawerOpen(false)
-									selectTab("tutor")
-								}}
-								onCloseDrawer={() => setIsByokDrawerOpen(false)}
-								{...buildByokCoachingProps(activeAiRequest, t.byok)}
-							/>
-						</div>
-					</div>
-				)}
+				<AhademyByokDrawerOverlay
+					isOpen={isByokDrawerOpen}
+					activeConcept={activeConcept}
+					activeAiRequest={activeAiRequest}
+					registry={registry}
+					onClose={() => setIsByokDrawerOpen(false)}
+					onOpenFullPageTutor={() => {
+						setIsByokDrawerOpen(false)
+						selectTab("tutor")
+					}}
+				/>
 
 				<div
 					key={activeTab}
@@ -1316,26 +1394,6 @@ function AhademyAppShellBody({
 							onEndorseReplyAsTeacher={(replyId) =>
 								endorseCommunityReplyAsTeacherInAtoms(registry, replyId)
 							}
-						/>
-					)}
-
-					{activeTab === "studio" && (
-						<ConceptStudyStudioSection
-							resetKey={`studio-page:${activeConcept.conceptId}:${initialStudioTool}`}
-							pack={activeConcept}
-							mode="page"
-							userId={activeProfile.userId}
-							availableConceptPacks={seedPacks}
-							onSelectConceptId={(nextId) => setSelectedConceptId(nextId)}
-							onOpenTutorDrawer={() => setIsByokDrawerOpen(true)}
-							defaultStudioTab={initialStudioTool}
-							onSelectTab={(nextTool) => {
-								onNavigateStudioTool?.(nextTool)
-							}}
-							onAskAiAboutExercise={(request) => {
-								setActiveAiRequest(request)
-								setIsByokDrawerOpen(true)
-							}}
 						/>
 					)}
 

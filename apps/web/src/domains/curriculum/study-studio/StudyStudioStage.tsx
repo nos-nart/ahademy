@@ -1,0 +1,686 @@
+import {
+	addCustomChildToMindMap,
+	type ConceptPack,
+	decodeMindMapImportPayload,
+	decodeQuizImportPayload,
+	encodeMindMapExportPayload,
+	encodeQuizExportPayload,
+	type FlashcardCategory,
+	mergeFlashcardDeckWithCustomCards,
+	type MindMapNode,
+	MultipleChoiceQuestion,
+	type QuestionAiCoachingRequest,
+	QuestionId,
+	type RapidQuizDeck,
+	type RapidQuizItem,
+	StudioCustomFlashcard,
+	StudioQuizAttemptRecord,
+	type StudyStudioBundle,
+	type StudyStudioSurface,
+	type UserId
+} from "@ahademy/domain"
+import {
+	AnatomyStageViewer,
+	Badge,
+	Button,
+	FlashcardDeckViewer,
+	Input,
+	MindMapTreeViewer,
+	RapidQuizViewer
+} from "@ahademy/ui"
+import { useMemo, useRef } from "react"
+import { useI18n } from "../../../i18n"
+import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
+import {
+	clearStoredMindMapForConcept,
+	deleteStudioCustomFlashcardInAtoms,
+	loadStoredMindMapForConcept,
+	loadStoredWhiteboardForConcept,
+	recordFlashcardReviewInAtoms,
+	recordStudioQuizAttemptInAtoms,
+	saveStoredMindMapForConcept,
+	saveStoredWhiteboardForConcept,
+	upsertStudioCustomFlashcardInAtoms,
+	useStudioCustomFlashcards,
+	useStudioQuizAttempts
+} from "../../progress/atoms"
+import { StemWhiteboard } from "./StemWhiteboard"
+import type { StudyStudioTab } from "./studio-tool-catalog"
+
+function downloadTextFile(
+	filename: string,
+	content: string,
+	mimeType: string
+): void {
+	if (typeof window === "undefined" || typeof document === "undefined") {
+		return
+	}
+	const blob = new Blob([content], { type: mimeType })
+	const url = URL.createObjectURL(blob)
+	const link = document.createElement("a")
+	link.href = url
+	link.download = filename
+	document.body.appendChild(link)
+	link.click()
+	document.body.removeChild(link)
+	URL.revokeObjectURL(url)
+}
+
+function buildQuizAiCoachingRequest(
+	pack: ConceptPack,
+	item: RapidQuizItem
+): QuestionAiCoachingRequest {
+	return {
+		question:
+			item.sourceQuestion ??
+			MultipleChoiceQuestion.make({
+				_tag: "MultipleChoiceQuestion",
+				questionId: QuestionId.make(item.id),
+				promptMarkdown: item.promptMarkdown,
+				options: [
+					item.options[0] ?? "A",
+					item.options[1] ?? "B",
+					item.options[2] ?? "C",
+					item.options[3] ?? "D"
+				],
+				correctOptionIndex: item.correctIndex,
+				explanationMarkdown: item.explanationMarkdown,
+				conceptId: pack.conceptId
+			}),
+		referenceSolutionMarkdown: item.explanationMarkdown,
+		coachingStyle: "step_by_step_hint"
+	}
+}
+
+function buildMindMapAiCoachingRequest(
+	pack: ConceptPack,
+	node: MindMapNode,
+	breadcrumb: string
+): QuestionAiCoachingRequest {
+	const nodeDetail =
+		node.detailMarkdown ?? pack.realWorldHook.explanationMarkdown
+	return {
+		question: MultipleChoiceQuestion.make({
+			_tag: "MultipleChoiceQuestion",
+			questionId: QuestionId.make(`mindmap-${pack.conceptId}-${node.id}`),
+			promptMarkdown: `${breadcrumb}: ${nodeDetail}`,
+			options: [
+				pack.forwardExecution.finalAnswerText,
+				pack.realWorldHook.phenomenonQuestion,
+				pack.analogyBlock.title,
+				pack.title
+			],
+			correctOptionIndex: 0,
+			explanationMarkdown: nodeDetail,
+			conceptId: pack.conceptId
+		}),
+		referenceSolutionMarkdown: nodeDetail,
+		coachingStyle: "step_by_step_hint"
+	}
+}
+
+export interface StudyStudioStageProps {
+	readonly resetKey: string
+	readonly pack: ConceptPack
+	readonly surface: StudyStudioSurface
+	readonly userId: UserId
+	readonly activeStudioTab: StudyStudioTab
+	readonly studyStudio: StudyStudioBundle
+	readonly customCardFront: string
+	readonly customCardBack: string
+	readonly customCardCategory: FlashcardCategory
+	readonly customBranchLabel: string
+	readonly customMindMapRoot: MindMapNode | null
+	readonly importedQuizDeck: RapidQuizDeck | null
+	readonly onUpdateCustomCardFront: (value: string) => void
+	readonly onUpdateCustomCardBack: (value: string) => void
+	readonly onUpdateCustomCardCategory: (category: FlashcardCategory) => void
+	readonly onClearCustomCardDraft: () => void
+	readonly onUpdateCustomBranchLabel: (value: string) => void
+	readonly onSetCustomMindMapJson: (json: string | null) => void
+	readonly onSetImportedQuizJson: (json: string | null) => void
+	readonly onAskAiAboutExercise?:
+		| ((request: QuestionAiCoachingRequest) => void)
+		| undefined
+}
+
+export function StudyStudioStage({
+	resetKey,
+	pack,
+	surface,
+	userId,
+	activeStudioTab,
+	studyStudio,
+	customCardFront,
+	customCardBack,
+	customCardCategory,
+	customBranchLabel,
+	customMindMapRoot,
+	importedQuizDeck,
+	onUpdateCustomCardFront,
+	onUpdateCustomCardBack,
+	onUpdateCustomCardCategory,
+	onClearCustomCardDraft,
+	onUpdateCustomBranchLabel,
+	onSetCustomMindMapJson,
+	onSetImportedQuizJson,
+	onAskAiAboutExercise
+}: StudyStudioStageProps) {
+	const { locale, t } = useI18n()
+	const registry = useAhademyAtomRegistry()
+	const allCustomFlashcards = useStudioCustomFlashcards()
+	const allQuizAttempts = useStudioQuizAttempts()
+	const quizImportInputRef = useRef<HTMLInputElement | null>(null)
+	const isCanvas = surface === "canvas"
+
+	const conceptCustomFlashcards = useMemo(
+		() =>
+			allCustomFlashcards.filter((card) => card.conceptId === pack.conceptId),
+		[allCustomFlashcards, pack.conceptId]
+	)
+
+	const mergedFlashcardDeck = useMemo(
+		() =>
+			mergeFlashcardDeckWithCustomCards(
+				studyStudio.flashcards,
+				conceptCustomFlashcards
+			),
+		[studyStudio.flashcards, conceptCustomFlashcards]
+	)
+
+	const conceptQuizAttempts = useMemo(
+		() =>
+			allQuizAttempts
+				.filter((attempt) => attempt.conceptId === pack.conceptId)
+				.slice(0, 5),
+		[allQuizAttempts, pack.conceptId]
+	)
+
+	const effectiveQuizDeck = importedQuizDeck ?? studyStudio.quiz
+	const storedMindMap = useMemo(
+		() => loadStoredMindMapForConcept(pack.conceptId),
+		[pack.conceptId]
+	)
+	const effectiveMindMap =
+		customMindMapRoot ?? storedMindMap ?? studyStudio.mindMap
+	const storedWhiteboardScene = useMemo(
+		() => loadStoredWhiteboardForConcept(pack.conceptId),
+		[pack.conceptId]
+	)
+
+	switch (activeStudioTab) {
+		case "flashcards":
+			return (
+				<div
+					className={
+						isCanvas
+							? "mx-auto flex w-full max-w-2xl flex-col gap-5"
+							: "space-y-4"
+					}
+				>
+					<FlashcardDeckViewer
+						resetKey={`${resetKey}:${pack.conceptId}:flashcards:${mergedFlashcardDeck.cards.length}`}
+						deck={mergedFlashcardDeck}
+						locale={locale}
+						surface={surface}
+						onReviewCard={({ card, knewIt }) => {
+							recordFlashcardReviewInAtoms(registry, {
+								cardId: card.id,
+								conceptId: pack.conceptId,
+								conceptTitle: pack.title,
+								subject: pack.subject,
+								knewIt
+							})
+						}}
+					/>
+
+					<div
+						data-slot="studio-custom-flashcard-form"
+						className={
+							isCanvas
+								? "space-y-3 rounded-2xl border border-border/90 bg-card/95 p-4 shadow-md backdrop-blur-sm"
+								: "space-y-3 rounded border border-border bg-muted/20 p-3.5"
+						}
+					>
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<div>
+								<p className="text-xs font-bold text-foreground">
+									{t.studio.customFlashcardTitle}
+								</p>
+								<p className="text-[11px] text-muted-foreground">
+									{t.studio.customFlashcardSubtitle}
+								</p>
+							</div>
+							<Badge variant="outline">{t.studio.storageDb}</Badge>
+						</div>
+
+						<div className="grid gap-2 sm:grid-cols-2">
+							<Input
+								data-slot="studio-custom-flashcard-front"
+								value={customCardFront}
+								onChange={(e) => onUpdateCustomCardFront(e.target.value)}
+								placeholder={t.studio.customFrontPlaceholder}
+							/>
+							<Input
+								data-slot="studio-custom-flashcard-back"
+								value={customCardBack}
+								onChange={(e) => onUpdateCustomCardBack(e.target.value)}
+								placeholder={t.studio.customBackPlaceholder}
+							/>
+						</div>
+
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<div className="flex flex-wrap items-center gap-1.5">
+								{(
+									[
+										["concept", t.studio.categoryIntuition],
+										["formula", t.studio.categoryFormula],
+										["trap", t.studio.categoryTrap],
+										["method", t.studio.categoryPractice]
+									] as const
+								).map(([cat, label]) => (
+									<Button
+										key={cat}
+										type="button"
+										size="xs"
+										variant={
+											customCardCategory === cat ? "default" : "secondary"
+										}
+										onClick={() => onUpdateCustomCardCategory(cat)}
+									>
+										{label}
+									</Button>
+								))}
+							</div>
+
+							<Button
+								type="button"
+								size="xs"
+								data-slot="studio-add-flashcard-btn"
+								disabled={
+									customCardFront.trim().length === 0 ||
+									customCardBack.trim().length === 0
+								}
+								onClick={() => {
+									const front = customCardFront.trim()
+									const back = customCardBack.trim()
+									if (front.length === 0 || back.length === 0) {
+										return
+									}
+									const nextIndex = conceptCustomFlashcards.length + 1
+									const card = StudioCustomFlashcard.make({
+										cardId: `custom-${pack.conceptId}-${nextIndex}-${front.slice(0, 12).replace(/[^a-zA-Z0-9_-]/g, "")}`,
+										userId,
+										conceptId: pack.conceptId,
+										category: customCardCategory,
+										frontMarkdown: front,
+										backMarkdown: back,
+										createdAtEpochMs: 1_710_000_000_000 + nextIndex
+									})
+									upsertStudioCustomFlashcardInAtoms(registry, card)
+									onClearCustomCardDraft()
+								}}
+							>
+								{t.studio.addFlashcardBtn}
+							</Button>
+						</div>
+
+						{conceptCustomFlashcards.length > 0 ? (
+							<div
+								data-slot="studio-custom-flashcards-list"
+								className="space-y-1.5 border-t border-border/70 pt-2.5"
+							>
+								<p className="text-[11px] font-semibold text-muted-foreground">
+									{t.studio.customCardsListLabel} (
+									{conceptCustomFlashcards.length})
+								</p>
+								<div className="space-y-1.5">
+									{conceptCustomFlashcards.map((card) => (
+										<div
+											key={card.cardId}
+											className="flex items-center justify-between gap-2 rounded border border-border bg-background px-2.5 py-1.5 text-xs"
+										>
+											<div className="min-w-0 flex-1 truncate">
+												<span className="font-semibold text-foreground">
+													{card.frontMarkdown}
+												</span>
+												<span className="mx-1.5 text-muted-foreground">•</span>
+												<span className="text-muted-foreground">
+													{card.backMarkdown}
+												</span>
+											</div>
+											<Button
+												type="button"
+												variant="ghost"
+												size="xs"
+												data-slot={`studio-delete-custom-flashcard-${card.cardId}`}
+												onClick={() => {
+													deleteStudioCustomFlashcardInAtoms(
+														registry,
+														userId,
+														card.cardId
+													)
+												}}
+											>
+												{t.studio.deleteCardBtn}
+											</Button>
+										</div>
+									))}
+								</div>
+							</div>
+						) : null}
+					</div>
+				</div>
+			)
+		case "quiz":
+			return (
+				<div
+					className={
+						isCanvas
+							? "mx-auto flex w-full max-w-2xl flex-col gap-4"
+							: "space-y-4"
+					}
+				>
+					<div
+						data-slot="studio-quiz-toolbar"
+						className={
+							isCanvas
+								? "flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/90 bg-card/95 px-4 py-2.5 shadow-sm backdrop-blur-sm"
+								: "flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-muted/20 px-3 py-2"
+						}
+					>
+						<div
+							data-slot="studio-quiz-attempts-history"
+							className="flex flex-wrap items-center gap-1.5 text-xs"
+						>
+							<span className="font-semibold text-muted-foreground">
+								{t.studio.quizAttemptsTitle}
+							</span>
+							{conceptQuizAttempts.length === 0 ? (
+								<Badge variant="outline">0</Badge>
+							) : (
+								conceptQuizAttempts.map((attempt) => (
+									<Badge key={attempt.attemptId} variant="secondary">
+										{attempt.score}/{attempt.totalQuestions}
+									</Badge>
+								))
+							)}
+						</div>
+
+						<div className="flex flex-wrap items-center gap-1.5">
+							<Button
+								type="button"
+								variant="secondary"
+								size="xs"
+								data-slot="quiz-export-json-btn"
+								onClick={() => {
+									downloadTextFile(
+										`ahademy-quiz-${pack.conceptId}.json`,
+										encodeQuizExportPayload(effectiveQuizDeck),
+										"application/json;charset=utf-8"
+									)
+								}}
+							>
+								{t.studio.quizExportBtn}
+							</Button>
+							<Button
+								type="button"
+								variant="secondary"
+								size="xs"
+								data-slot="quiz-import-json-btn"
+								onClick={() => {
+									quizImportInputRef.current?.click()
+								}}
+							>
+								{t.studio.quizImportBtn}
+							</Button>
+							{importedQuizDeck !== null ? (
+								<Button
+									type="button"
+									variant="ghost"
+									size="xs"
+									data-slot="quiz-reset-imported-btn"
+									onClick={() => onSetImportedQuizJson(null)}
+								>
+									{t.studio.quizResetImportedBtn}
+								</Button>
+							) : null}
+							<input
+								ref={quizImportInputRef}
+								type="file"
+								accept=".json,application/json"
+								data-slot="quiz-import-file-input"
+								className="hidden"
+								onChange={(e) => {
+									const file = e.target.files?.[0]
+									if (file === undefined) {
+										return
+									}
+									void file.text().then((rawJson) => {
+										const decoded = decodeQuizImportPayload(rawJson)
+										if (decoded.ok) {
+											onSetImportedQuizJson(
+												encodeQuizExportPayload(decoded.deck)
+											)
+										}
+									})
+									e.target.value = ""
+								}}
+							/>
+						</div>
+					</div>
+
+					<RapidQuizViewer
+						resetKey={`${resetKey}:${pack.conceptId}:quiz:${effectiveQuizDeck.questions.length}`}
+						quiz={effectiveQuizDeck}
+						locale={locale}
+						surface={surface}
+						onCompleteQuiz={({ score, total }) => {
+							const nextAttemptIdx = conceptQuizAttempts.length + 1
+							recordStudioQuizAttemptInAtoms(
+								registry,
+								StudioQuizAttemptRecord.make({
+									attemptId: `quiz-attempt-${pack.conceptId}-${nextAttemptIdx}-${score}`,
+									userId,
+									conceptId: pack.conceptId,
+									score,
+									totalQuestions: total,
+									completedAtEpochMs: 1_710_000_000_000 + nextAttemptIdx
+								})
+							)
+						}}
+						onAskAi={
+							onAskAiAboutExercise !== undefined
+								? (item) =>
+										onAskAiAboutExercise(buildQuizAiCoachingRequest(pack, item))
+								: undefined
+						}
+					/>
+				</div>
+			)
+		case "mindmap": {
+			const handleAddMindMapBranch = () => {
+				const nextRoot = addCustomChildToMindMap(
+					effectiveMindMap,
+					effectiveMindMap.id,
+					{
+						id: `0.custom-${effectiveMindMap.children.length + 1}`,
+						label: customBranchLabel,
+						category: "step"
+					}
+				)
+				saveStoredMindMapForConcept(pack.conceptId, nextRoot)
+				onSetCustomMindMapJson(
+					encodeMindMapExportPayload({
+						root: nextRoot,
+						conceptId: pack.conceptId,
+						title: pack.title
+					})
+				)
+			}
+
+			const handleResetMindMap = () => {
+				clearStoredMindMapForConcept(pack.conceptId)
+				onSetCustomMindMapJson(null)
+			}
+
+			const mindMapViewerProps = {
+				resetKey: `${resetKey}:${pack.conceptId}:mindmap:${effectiveMindMap.children.length}`,
+				root: effectiveMindMap,
+				locale,
+				surface,
+				onExportJson: () => {
+					downloadTextFile(
+						`ahademy-mindmap-${pack.conceptId}.json`,
+						encodeMindMapExportPayload({
+							root: effectiveMindMap,
+							conceptId: pack.conceptId,
+							title: pack.title
+						}),
+						"application/json;charset=utf-8"
+					)
+				},
+				onImportJsonText: (rawJson: string) => {
+					const decoded = decodeMindMapImportPayload(rawJson)
+					if (decoded.ok) {
+						saveStoredMindMapForConcept(pack.conceptId, decoded.root)
+						onSetCustomMindMapJson(
+							encodeMindMapExportPayload({
+								root: decoded.root,
+								conceptId: pack.conceptId,
+								title: pack.title
+							})
+						)
+					}
+				},
+				...(onAskAiAboutExercise !== undefined
+					? {
+							onSelectNodeForAi: ({
+								node,
+								breadcrumb
+							}: {
+								readonly node: MindMapNode
+								readonly breadcrumb: string
+							}) =>
+								onAskAiAboutExercise(
+									buildMindMapAiCoachingRequest(pack, node, breadcrumb)
+								)
+						}
+					: {})
+			}
+
+			if (isCanvas) {
+				const compactBranchForm = (
+					<div
+						data-slot="studio-add-mindmap-branch-form"
+						className="space-y-2"
+					>
+						<p className="text-[11px] font-semibold text-foreground">
+							{t.studio.mindmapAddBranchTitle}
+						</p>
+						<div className="flex items-center gap-1.5">
+							<Input
+								data-slot="studio-mindmap-branch-label-input"
+								value={customBranchLabel}
+								onChange={(e) => onUpdateCustomBranchLabel(e.target.value)}
+								placeholder={t.studio.mindmapBranchPlaceholder}
+								className="h-8 text-xs"
+							/>
+							<Button
+								type="button"
+								size="xs"
+								data-slot="studio-add-mindmap-branch-btn"
+								disabled={customBranchLabel.trim().length === 0}
+								onClick={handleAddMindMapBranch}
+							>
+								{t.studio.mindmapAddBranchBtn}
+							</Button>
+						</div>
+						<div className="flex justify-end">
+							<Button
+								type="button"
+								variant="ghost"
+								size="xs"
+								data-slot="mindmap-reset-default-btn"
+								onClick={handleResetMindMap}
+							>
+								{t.studio.mindmapResetDefaultBtn}
+							</Button>
+						</div>
+					</div>
+				)
+
+				return (
+					<MindMapTreeViewer
+						{...mindMapViewerProps}
+						inspectorFooter={compactBranchForm}
+					/>
+				)
+			}
+
+			return (
+				<div className="space-y-4">
+					<MindMapTreeViewer {...mindMapViewerProps} />
+
+					<div
+						data-slot="studio-add-mindmap-branch-form"
+						className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-muted/20 p-3"
+					>
+						<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+							<span className="text-xs font-semibold text-foreground">
+								{t.studio.mindmapAddBranchTitle}
+							</span>
+							<Input
+								data-slot="studio-mindmap-branch-label-input"
+								value={customBranchLabel}
+								onChange={(e) => onUpdateCustomBranchLabel(e.target.value)}
+								placeholder={t.studio.mindmapBranchPlaceholder}
+								className="max-w-xs"
+							/>
+							<Button
+								type="button"
+								size="xs"
+								data-slot="studio-add-mindmap-branch-btn"
+								disabled={customBranchLabel.trim().length === 0}
+								onClick={handleAddMindMapBranch}
+							>
+								{t.studio.mindmapAddBranchBtn}
+							</Button>
+						</div>
+
+						<Button
+							type="button"
+							variant="ghost"
+							size="xs"
+							data-slot="mindmap-reset-default-btn"
+							onClick={handleResetMindMap}
+						>
+							{t.studio.mindmapResetDefaultBtn}
+						</Button>
+					</div>
+				</div>
+			)
+		}
+		case "anatomy":
+			return (
+				<AnatomyStageViewer
+					resetKey={`${resetKey}:${pack.conceptId}:anatomy`}
+					scene={studyStudio.anatomy}
+					locale={locale}
+					surface={surface}
+				/>
+			)
+		case "whiteboard":
+			return (
+				<StemWhiteboard
+					resetKey={`${resetKey}:${pack.conceptId}:whiteboard`}
+					initialScene={storedWhiteboardScene}
+					locale={locale}
+					surface={surface}
+					onSceneChange={(nextScene) => {
+						saveStoredWhiteboardForConcept(pack.conceptId, nextScene)
+					}}
+				/>
+			)
+	}
+}

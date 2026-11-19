@@ -4,7 +4,10 @@ import {
 	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
 	decodeMindMapImportPayload,
+	decodeWhiteboardScene,
+	emptyWhiteboardScene,
 	encodeMindMapExportPayload,
+	encodeWhiteboardScene,
 	type ExamQuestionAnswer,
 	isGuestAcademicProfile,
 	type LeaderboardEntry,
@@ -25,6 +28,7 @@ import {
 	type Subject,
 	type UserAcademicProfile,
 	UserId,
+	type WhiteboardScene,
 	type XpActivityCounterState
 } from "@ahademy/domain"
 import { useAtomValue } from "@effect/atom-react"
@@ -414,6 +418,36 @@ export function saveStoredMindMapForConcept(
 export function clearStoredMindMapForConcept(conceptId: string): void {
 	try {
 		storageServiceImplementation.removeItem(getMindMapStorageKey(conceptId))
+	} catch {
+		return
+	}
+}
+
+export function getWhiteboardStorageKey(conceptId: string): string {
+	return `ahademy:whiteboard:concept:${conceptId}`
+}
+
+export function loadStoredWhiteboardForConcept(
+	conceptId: ConceptId
+): WhiteboardScene {
+	try {
+		return decodeWhiteboardScene(
+			storageServiceImplementation.getItem(getWhiteboardStorageKey(conceptId))
+		)
+	} catch {
+		return emptyWhiteboardScene()
+	}
+}
+
+export function saveStoredWhiteboardForConcept(
+	conceptId: ConceptId,
+	scene: WhiteboardScene
+): void {
+	try {
+		storageServiceImplementation.setItem(
+			getWhiteboardStorageKey(conceptId),
+			encodeWhiteboardScene(scene)
+		)
 	} catch {
 		return
 	}

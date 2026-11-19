@@ -66,12 +66,20 @@ export const WHITEBOARD_COPY = {
 		importJson: "Nhập bản vẽ",
 		textPlaceholder: "Nhập công thức / ghi chú nháp (VD: n = m / M)...",
 		textCommit: "Chèn chữ",
+		textCancel: "Hủy",
 		background: "Nền:",
 		backgrounds: {
 			dots: "Chấm",
 			grid: "Ô ly",
 			none: "Trống"
-		}
+		},
+		zoomIn: "Phóng to",
+		zoomOut: "Thu nhỏ",
+		resetView: "Đặt lại góc nhìn (100%)",
+		backgroundDots: "Nền chấm",
+		backgroundGrid: "Nền ô ly",
+		backgroundNone: "Nền trống",
+		cycleBackground: "Đổi kiểu nền"
 	},
 	en: {
 		tools: {
@@ -94,12 +102,20 @@ export const WHITEBOARD_COPY = {
 		importJson: "Import drawing",
 		textPlaceholder: "Type formula or note (e.g. n = m / M)...",
 		textCommit: "Place text",
+		textCancel: "Cancel",
 		background: "Grid:",
 		backgrounds: {
 			dots: "Dots",
 			grid: "Grid",
 			none: "Plain"
-		}
+		},
+		zoomIn: "Zoom in",
+		zoomOut: "Zoom out",
+		resetView: "Reset view (100%)",
+		backgroundDots: "Dot grid",
+		backgroundGrid: "Square grid",
+		backgroundNone: "Plain background",
+		cycleBackground: "Cycle canvas grid"
 	}
 } as const
 
