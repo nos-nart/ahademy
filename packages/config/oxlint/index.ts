@@ -430,6 +430,7 @@ export const AHADEMY_OXLINT_OVERRIDES = [
         {
           allowedFiles: [
             "apps/web/src/shared/byok-storage.ts",
+            "apps/web/src/shared/storage-service-live.ts",
             "apps/web/src/domains/community/atoms.ts",
             "apps/web/src/domains/curriculum/atoms.ts",
             "apps/web/src/domains/curriculum/RealWorldApplicationsView.tsx",

@@ -34,8 +34,7 @@ export const storageServiceImplementation = {
     },
 };
 
-export const StorageServiceLive = Layer.succeed(
-    StorageService,
+export const StorageServiceLive = Layer.sync(StorageService, () =>
     StorageService.of({
         getItem: (key) => Effect.sync(() => storageServiceImplementation.getItem(key)),
         setItem: (key, value) => Effect.sync(() => storageServiceImplementation.setItem(key, value)),

@@ -15,12 +15,9 @@ import {
 	type TutorFollowUpTurn,
 	UserId
 } from "@ahademy/domain"
-import type { ProviderConfigService } from "@ahademy/domain/ai/provider-config-service"
-import { Effect } from "effect"
 import { AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
-import { ProviderConfigProvider } from "../src/hooks/useProviderConfig"
 import {
 	BYOK_GEMINI_KEY_STORAGE_KEY,
 	BYOK_REMEMBER_KEY_STORAGE_KEY,
@@ -36,20 +33,6 @@ import {
 	writeByokProviderApiKey,
 	writeRememberKeyOnDevicePreference
 } from "../src/index"
-
-const mockService: ProviderConfigService = {
-	getApiKey: () => Effect.succeed(""),
-	setApiKey: () => Effect.succeed(undefined),
-	clearApiKey: () => Effect.succeed(undefined),
-	getRememberKeyOnDevice: () => Effect.succeed(false),
-	setRememberKeyOnDevice: () => Effect.succeed(undefined),
-	getCustomModels: () => Effect.succeed([]),
-	setCustomModels: () => Effect.succeed(undefined),
-	getBaseUrl: () => Effect.succeed(""),
-	setBaseUrl: () => Effect.succeed(undefined),
-	getTutorThreadStore: () => Effect.succeed(null),
-	setTutorThreadStore: () => Effect.succeed(undefined)
-}
 
 const sampleThreads: ReadonlyArray<ThreadWithReplies> = [
 	{
@@ -135,58 +118,56 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 
 	it("renders ByokHomeworkSolverDrawer with pre-built student base prompt, Gemini API key input, and generated BackwardStepperDrill", () => {
 		const html = renderToStaticMarkup(
-			<ProviderConfigProvider value={mockService}>
-				<ByokHomeworkSolverDrawer
-					initialQuestion="Tính tầm bay xa L khi h = 45m, v0 = 20m/s?"
-					initialBreakdown={{
-						title: "Chuyển động ném ngang",
-						realWorldHook: {
-							phenomenonQuestion: "Tại sao máy bay thả hàng cứu trợ sớm?",
-							explanationMarkdown: "Vật bay theo quán tính ngang $v_0$."
-						},
-						analogyBlock: {
-							title: "Thả bóng trên tàu hỏa",
-							bodyMarkdown: "Quỹ đạo là một nhánh parabol."
-						},
-						backwardTree: {
-							goalNodeId: BackwardNodeId.makeUnsafe("n-goal-L"),
-							nodes: [
-								{
-									_tag: "GoalNode",
-									nodeId: BackwardNodeId.makeUnsafe("n-goal-L"),
-									targetSymbol: "L",
-									promptQuestion: "Tầm bay xa L tính bằng công thức nào?",
-									correctRuleNodeId: BackwardNodeId.makeUnsafe("n-rule-L"),
-									distractorRuleNodeIds: []
-								},
-								{
-									_tag: "FormulaOrRuleNode",
-									nodeId: BackwardNodeId.makeUnsafe("n-rule-L"),
-									formulaLatex: "L = v_0 \\cdot t",
-									explanation: "Chuyển động thẳng đều theo phương ngang",
-									requiredNodeIds: [BackwardNodeId.makeUnsafe("n-given-v0")]
-								},
-								{
-									_tag: "GivenFactNode",
-									nodeId: BackwardNodeId.makeUnsafe("n-given-v0"),
-									factLabel: "Vận tốc đầu",
-									valueOrExpression: "v_0 = 20 m/s"
-								}
-							]
-						},
-						forwardExecution: {
-							steps: [
-								{
-									stepNumber: 1,
-									description: "Tính L",
-									latexExpression: "L = 60\\text{ m}"
-								}
-							],
-							finalAnswerText: "60 m"
-						}
-					}}
-				/>
-			</ProviderConfigProvider>
+			<ByokHomeworkSolverDrawer
+				initialQuestion="Tính tầm bay xa L khi h = 45m, v0 = 20m/s?"
+				initialBreakdown={{
+					title: "Chuyển động ném ngang",
+					realWorldHook: {
+						phenomenonQuestion: "Tại sao máy bay thả hàng cứu trợ sớm?",
+						explanationMarkdown: "Vật bay theo quán tính ngang $v_0$."
+					},
+					analogyBlock: {
+						title: "Thả bóng trên tàu hỏa",
+						bodyMarkdown: "Quỹ đạo là một nhánh parabol."
+					},
+					backwardTree: {
+						goalNodeId: BackwardNodeId.makeUnsafe("n-goal-L"),
+						nodes: [
+							{
+								_tag: "GoalNode",
+								nodeId: BackwardNodeId.makeUnsafe("n-goal-L"),
+								targetSymbol: "L",
+								promptQuestion: "Tầm bay xa L tính bằng công thức nào?",
+								correctRuleNodeId: BackwardNodeId.makeUnsafe("n-rule-L"),
+								distractorRuleNodeIds: []
+							},
+							{
+								_tag: "FormulaOrRuleNode",
+								nodeId: BackwardNodeId.makeUnsafe("n-rule-L"),
+								formulaLatex: "L = v_0 \\cdot t",
+								explanation: "Chuyển động thẳng đều theo phương ngang",
+								requiredNodeIds: [BackwardNodeId.makeUnsafe("n-given-v0")]
+							},
+							{
+								_tag: "GivenFactNode",
+								nodeId: BackwardNodeId.makeUnsafe("n-given-v0"),
+								factLabel: "Vận tốc đầu",
+								valueOrExpression: "v_0 = 20 m/s"
+							}
+						]
+					},
+					forwardExecution: {
+						steps: [
+							{
+								stepNumber: 1,
+								description: "Tính L",
+								latexExpression: "L = 60\\text{ m}"
+							}
+						],
+						finalAnswerText: "60 m"
+					}
+				}}
+			/>
 		)
 
 		expect(html).toContain("Gia sư AI Suy luận ngược (BYOK)")
@@ -199,93 +180,91 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 
 	it("renders multi-provider TanStack AI x Effect controls, 4-way exercise intake, multi-question import picker, Socratic hints, and follow-up chat", () => {
 		const html = renderToStaticMarkup(
-			<ProviderConfigProvider value={mockService}>
-				<ByokHomeworkSolverDrawer
-					mode="page"
-					initialProvider="openai"
-					initialIntakeMode="manual_structured"
-					initialCustomModels={{ openai: ["gpt-5-pro"] }}
-					initialQuestion="Tính tầm bay xa L khi h = 45m, v0 = 20m/s?"
-					initialImportCandidates={[
-						{
-							candidateId: "cand-1",
-							label: "Câu 1 (q-1)",
-							sectionLabel: "PHẦN I — Trắc nghiệm 4 lựa chọn",
-							questionType: "multiple_choice",
-							promptMarkdown: "Đơn vị của tần số là gì?\nA. Hz\nB. s\nC. m/s\nD. N"
-						},
-						{
-							candidateId: "cand-2",
-							label: "Câu 2 (q-2)",
-							sectionLabel: "PHẦN III — Trả lời ngắn",
-							questionType: "short_response",
-							promptMarkdown: "Tính tầm bay xa L (m) khi h = 45m, v0 = 20m/s."
-						}
-					]}
-					initialBreakdown={{
-						title: "Chuyển động ném ngang",
-						realWorldHook: {
-							phenomenonQuestion: "Tại sao máy bay thả hàng cứu trợ sớm?",
-							explanationMarkdown: "Vật bay theo quán tính ngang $v_0$."
-						},
-						analogyBlock: {
-							title: "Thả bóng trên tàu hỏa",
-							bodyMarkdown: "Quỹ đạo là một nhánh parabol."
-						},
-						backwardTree: {
-							goalNodeId: BackwardNodeId.makeUnsafe("n-goal-L"),
-							nodes: [
-								{
-									_tag: "GoalNode",
-									nodeId: BackwardNodeId.makeUnsafe("n-goal-L"),
-									targetSymbol: "L",
-									promptQuestion: "Tầm bay xa L tính bằng công thức nào?",
-									correctRuleNodeId: BackwardNodeId.makeUnsafe("n-rule-L"),
-									distractorRuleNodeIds: []
-								},
-								{
-									_tag: "FormulaOrRuleNode",
-									nodeId: BackwardNodeId.makeUnsafe("n-rule-L"),
-									formulaLatex: "L = v_0 \\cdot t",
-									explanation: "Chuyển động thẳng đều theo phương ngang",
-									requiredNodeIds: [BackwardNodeId.makeUnsafe("n-given-v0")]
-								},
-								{
-									_tag: "GivenFactNode",
-									nodeId: BackwardNodeId.makeUnsafe("n-given-v0"),
-									factLabel: "Vận tốc đầu",
-									valueOrExpression: "v_0 = 20 m/s"
-								}
-							]
-						},
-						forwardExecution: {
-							steps: [
-								{
-									stepNumber: 1,
-									description: "Tính L",
-									latexExpression: "L = 60\\text{ m}"
-								}
-							],
-							finalAnswerText: "60 m"
-						},
-						socraticHints: [
+			<ByokHomeworkSolverDrawer
+				mode="page"
+				initialProvider="openai"
+				initialIntakeMode="manual_structured"
+				initialCustomModels={{ openai: ["gpt-5-pro"] }}
+				initialQuestion="Tính tầm bay xa L khi h = 45m, v0 = 20m/s?"
+				initialImportCandidates={[
+					{
+						candidateId: "cand-1",
+						label: "Câu 1 (q-1)",
+						sectionLabel: "PHẦN I — Trắc nghiệm 4 lựa chọn",
+						questionType: "multiple_choice",
+						promptMarkdown: "Đơn vị của tần số là gì?\nA. Hz\nB. s\nC. m/s\nD. N"
+					},
+					{
+						candidateId: "cand-2",
+						label: "Câu 2 (q-2)",
+						sectionLabel: "PHẦN III — Trả lời ngắn",
+						questionType: "short_response",
+						promptMarkdown: "Tính tầm bay xa L (m) khi h = 45m, v0 = 20m/s."
+					}
+				]}
+				initialBreakdown={{
+					title: "Chuyển động ném ngang",
+					realWorldHook: {
+						phenomenonQuestion: "Tại sao máy bay thả hàng cứu trợ sớm?",
+						explanationMarkdown: "Vật bay theo quán tính ngang $v_0$."
+					},
+					analogyBlock: {
+						title: "Thả bóng trên tàu hỏa",
+						bodyMarkdown: "Quỹ đạo là một nhánh parabol."
+					},
+					backwardTree: {
+						goalNodeId: BackwardNodeId.makeUnsafe("n-goal-L"),
+						nodes: [
 							{
-								stage: "orientation",
-								title: "Bước 1: Xác định đại lượng cần tìm",
-								hintMarkdown: "Đề bài hỏi tầm bay xa $L$ theo phương ngang.",
-								guidingQuestion: "Chuyển động theo phương ngang có gia tốc bằng bao nhiêu?"
+								_tag: "GoalNode",
+								nodeId: BackwardNodeId.makeUnsafe("n-goal-L"),
+								targetSymbol: "L",
+								promptQuestion: "Tầm bay xa L tính bằng công thức nào?",
+								correctRuleNodeId: BackwardNodeId.makeUnsafe("n-rule-L"),
+								distractorRuleNodeIds: []
 							},
 							{
-								stage: "bridge",
-								title: "Bước 2: Tìm thời gian bay",
-								hintMarkdown: "Thời gian bay bằng thời gian rơi tự do từ độ cao $h$.",
-								guidingQuestion: "Công thức tính thời gian rơi tự do $t$ là gì?"
+								_tag: "FormulaOrRuleNode",
+								nodeId: BackwardNodeId.makeUnsafe("n-rule-L"),
+								formulaLatex: "L = v_0 \\cdot t",
+								explanation: "Chuyển động thẳng đều theo phương ngang",
+								requiredNodeIds: [BackwardNodeId.makeUnsafe("n-given-v0")]
+							},
+							{
+								_tag: "GivenFactNode",
+								nodeId: BackwardNodeId.makeUnsafe("n-given-v0"),
+								factLabel: "Vận tốc đầu",
+								valueOrExpression: "v_0 = 20 m/s"
+							}
+						]
+					},
+					forwardExecution: {
+						steps: [
+							{
+								stepNumber: 1,
+								description: "Tính L",
+								latexExpression: "L = 60\\text{ m}"
 							}
 						],
-						commonTrapWarning: "Cẩn thận không nhầm vận tốc ngang $v_0$ với vận tốc chạm đất."
-					}}
-				/>
-			</ProviderConfigProvider>
+						finalAnswerText: "60 m"
+					},
+					socraticHints: [
+						{
+							stage: "orientation",
+							title: "Bước 1: Xác định đại lượng cần tìm",
+							hintMarkdown: "Đề bài hỏi tầm bay xa $L$ theo phương ngang.",
+							guidingQuestion: "Chuyển động theo phương ngang có gia tốc bằng bao nhiêu?"
+						},
+						{
+							stage: "bridge",
+							title: "Bước 2: Tìm thời gian bay",
+							hintMarkdown: "Thời gian bay bằng thời gian rơi tự do từ độ cao $h$.",
+							guidingQuestion: "Công thức tính thời gian rơi tự do $t$ là gì?"
+						}
+					],
+					commonTrapWarning: "Cẩn thận không nhầm vận tốc ngang $v_0$ với vận tốc chạm đất."
+				}}
+			/>
 		)
 
 		expect(html).toContain('data-slot="byok-provider-select"')
@@ -405,14 +384,12 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		}
 
 		const html = renderToStaticMarkup(
-			<ProviderConfigProvider value={mockService}>
-				<ByokHomeworkSolverDrawer
-					mode="page"
-					initialQuestion="Tính tầm bay xa L khi h = 45m, v0 = 20m/s?"
-					initialBreakdown={breakdown}
-					initialFollowUpMessages={initialFollowUps}
-				/>
-			</ProviderConfigProvider>
+			<ByokHomeworkSolverDrawer
+				mode="page"
+				initialQuestion="Tính tầm bay xa L khi h = 45m, v0 = 20m/s?"
+				initialBreakdown={breakdown}
+				initialFollowUpMessages={initialFollowUps}
+			/>
 		)
 
 		expect(html).toContain('data-slot="byok-followup-minimap"')
@@ -600,25 +577,21 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		}
 
 		const html = renderToStaticMarkup(
-			<ProviderConfigProvider value={mockService}>
-				<ByokHomeworkSolverDrawer
-					mode="page"
-					initialProvider="ollama"
-					initialQuestion="Minh họa trực quan 5 khối STEM"
-					initialBreakdown={breakdown}
-					initialFollowUpMessages={followUpsWithStemBlocks}
-				/>
-			</ProviderConfigProvider>
+			<ByokHomeworkSolverDrawer
+				mode="page"
+				initialProvider="ollama"
+				initialQuestion="Minh họa trực quan 5 khối STEM"
+				initialBreakdown={breakdown}
+				initialFollowUpMessages={followUpsWithStemBlocks}
+			/>
 		)
 
 		const lmStudioHtml = renderToStaticMarkup(
-			<ProviderConfigProvider value={mockService}>
-				<ByokHomeworkSolverDrawer
-					mode="page"
-					initialProvider="lmstudio"
-					initialQuestion="Minh họa LM Studio"
-				/>
-			</ProviderConfigProvider>
+			<ByokHomeworkSolverDrawer
+				mode="page"
+				initialProvider="lmstudio"
+				initialQuestion="Minh họa LM Studio"
+			/>
 		)
 		expect(lmStudioHtml).toContain("LM Studio (Local")
 		expect(lmStudioHtml).toContain("http://localhost:1234/v1")
@@ -641,13 +614,11 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 
 	it("renders connection probe controls, session-only key defaults without copy button, and live streaming stop/fence indicators", () => {
 		const cloudHtml = renderToStaticMarkup(
-			<ProviderConfigProvider value={mockService}>
-				<ByokHomeworkSolverDrawer
-					mode="page"
-					initialProvider="gemini"
-					initialQuestion="Tính gia tốc a?"
-				/>
-			</ProviderConfigProvider>
+			<ByokHomeworkSolverDrawer
+				mode="page"
+				initialProvider="gemini"
+				initialQuestion="Tính gia tốc a?"
+			/>
 		)
 		expect(cloudHtml).toContain('data-slot="byok-test-connection-button"')
 		expect(cloudHtml).toContain('data-slot="byok-remember-key-checkbox"')

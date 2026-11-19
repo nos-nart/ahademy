@@ -70,6 +70,51 @@ export const writeBrowserLocalString = (key: string, value: string): void => {
 	}
 }
 
+export const readBrowserSessionString = (key: string): string => {
+	const store = getSafeSessionStorage()
+	if (store === null) {
+		return ""
+	}
+	try {
+		return store.getItem(key) ?? ""
+	} catch {
+		return ""
+	}
+}
+
+export const writeBrowserSessionString = (
+	key: string,
+	value: string
+): boolean => {
+	const store = getSafeSessionStorage()
+	if (store === null) {
+		return false
+	}
+	try {
+		const trimmed = value.trim()
+		if (trimmed.length === 0) {
+			store.removeItem(key)
+		} else {
+			store.setItem(key, trimmed)
+		}
+		return true
+	} catch {
+		return false
+	}
+}
+
+export const removeBrowserSessionKey = (key: string): void => {
+	const store = getSafeSessionStorage()
+	if (store === null) {
+		return
+	}
+	try {
+		store.removeItem(key)
+	} catch {
+		// Ignore storage access errors
+	}
+}
+
 export const readRememberKeyOnDevicePreference = (
 	initialProvider: ByokProviderKind
 ): boolean => {

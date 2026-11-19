@@ -18,6 +18,8 @@ import {
 	type CustomByokModelEntry,
 	classifyByokProviderError,
 	createByokModelSelection,
+	DEFAULT_PROVIDER_CONFIG_SNAPSHOT,
+	decodePersistedTutorThreadStore,
 	detectComposerSkillTrigger,
 	deriveTutorSuggestedFollowUps,
 	deriveTutorTimelineMinimapItems,
@@ -38,8 +40,11 @@ import {
 	MAX_BYOK_ATTACHMENTS_PER_QUESTION,
 	makeByokTanStackAdapter,
 	maskByokApiKey,
+	type PersistedTutorThreadStoreState,
 	parseDocxMockExam,
 	parsePdfExamArchive,
+	ProviderConfigEvents,
+	ProviderConfigRoot,
 	probeByokProviderConnection,
 	type QuestionAiCoachingRequest,
 	readCustomByokModelEntries,
@@ -78,15 +83,18 @@ import {
 	StemMarkdownRenderer,
 	Textarea
 } from "@ahademy/ui"
+import { useAtomSet } from "@effect/atom-react"
+import { useMachineResult } from "@typeonce/effect-machine-react"
 import { Effect, Stream } from "effect"
-import { useContext, useEffect, useRef, useState } from "react"
+import { AsyncResult } from "effect/reactivity"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { ConceptStudyStudioSection } from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
-import {
-	ProviderConfigContext,
-	useProviderConfig
-} from "./hooks/useProviderConfig"
 import { type I18nMessages, useI18n } from "./i18n"
+import {
+	ProviderConfigMachineAtom,
+	type ProviderConfigMachineBridge
+} from "./shared/atom-runtime"
 import { subscribeByokStorageCleared } from "./shared/byok-storage"
 
 export interface TutorThreadRunState {
@@ -245,6 +253,7 @@ export interface ByokHomeworkSolverDrawerProps {
 	readonly onOpenFullPageTutor?: (() => void) | undefined
 	readonly onCloseDrawer?: (() => void) | undefined
 	readonly fetchFn?: typeof globalThis.fetch | undefined
+	readonly providerConfigMachine?: ProviderConfigMachineBridge | undefined
 }
 
 type ManualQuestionVariant =
@@ -360,6 +369,109 @@ const createDefaultTutorQueueItem = (input: {
 		input.stickyModelSelectionByProvider,
 		input.stickyActiveProvider
 	)
+}
+
+const hydrateQueueFromPersistedStore = (input: {
+	readonly persistedStore: PersistedTutorThreadStoreState | null
+	readonly initialQueueItem: TutorQueueQuestionItem
+	readonly hasExternalHandoff: boolean
+	readonly initialQuestion: string
+	readonly initialCoachingDraft: string
+	readonly examQuestion?: ExamQuestion | undefined
+	readonly referenceSolutionMarkdown?: string | undefined
+	readonly initialBreakdown?: ByokHomeworkBreakdown | undefined
+	readonly initialFollowUpMessages?:
+		| ReadonlyArray<TutorFollowUpTurn>
+		| undefined
+}): ReadonlyArray<TutorQueueQuestionItem> => {
+	const hydratedThreads: Array<TutorQueueQuestionItem> =
+		input.persistedStore && input.persistedStore.threads.length > 0
+			? input.persistedStore.threads.map((tItem) => ({
+					queueItemId: tItem.queueItemId,
+					threadId:
+						tItem.threadId ??
+						TutorThreadId.makeUnsafe(`ahademy-byok-${tItem.queueItemId}`),
+					label: tItem.label,
+					sectionLabel: tItem.sectionLabel,
+					studentQuestion: tItem.studentQuestion,
+					studentAttemptMarkdown: tItem.studentAttemptMarkdown,
+					followUpDraft: tItem.followUpDraft ?? "",
+					...(tItem.examQuestion !== undefined
+						? { examQuestion: tItem.examQuestion }
+						: {}),
+					...(tItem.referenceSolutionMarkdown !== undefined
+						? { referenceSolutionMarkdown: tItem.referenceSolutionMarkdown }
+						: {}),
+					attachments: tItem.attachments,
+					breakdown: tItem.breakdown,
+					unlockedHintCount: tItem.unlockedHintCount,
+					isSolutionRevealed: tItem.isSolutionRevealed,
+					followUpMessages: tItem.followUpMessages,
+					...(tItem.modelSelectionByProvider !== undefined
+						? { modelSelectionByProvider: tItem.modelSelectionByProvider }
+						: {}),
+					...(tItem.activeProvider !== undefined
+						? { activeProvider: tItem.activeProvider }
+						: {}),
+					...(tItem.modelSelectionExplicit !== undefined
+						? { modelSelectionExplicit: tItem.modelSelectionExplicit }
+						: {})
+				}))
+			: []
+
+	if (!input.hasExternalHandoff) {
+		return hydratedThreads.length > 0
+			? hydratedThreads
+			: [input.initialQueueItem]
+	}
+	if (hydratedThreads.length === 0) {
+		return [input.initialQueueItem]
+	}
+	const existingIndex = hydratedThreads.findIndex(
+		(item) => item.queueItemId === input.initialQueueItem.queueItemId
+	)
+	if (existingIndex >= 0) {
+		return hydratedThreads.map((item, idx) =>
+			idx === existingIndex
+				? {
+						...item,
+						studentQuestion:
+							input.initialQuestion.trim().length > 0
+								? input.initialQuestion
+								: item.studentQuestion,
+						followUpDraft:
+							input.initialCoachingDraft.trim().length > 0
+								? input.initialCoachingDraft
+								: item.followUpDraft,
+						...(input.examQuestion !== undefined
+							? { examQuestion: input.examQuestion }
+							: {}),
+						...(input.referenceSolutionMarkdown !== undefined
+							? { referenceSolutionMarkdown: input.referenceSolutionMarkdown }
+							: {}),
+						...(input.initialBreakdown !== undefined
+							? {
+									breakdown: input.initialBreakdown,
+									unlockedHintCount:
+										input.initialBreakdown.socraticHints !== undefined
+											? Math.max(1, input.initialBreakdown.socraticHints.length)
+											: 1,
+									isSolutionRevealed: true
+								}
+							: {}),
+						...(input.initialFollowUpMessages !== undefined
+							? { followUpMessages: input.initialFollowUpMessages }
+							: {})
+					}
+				: item
+		)
+	}
+	const nonEmptyHydrated = hydratedThreads.filter((item) =>
+		tutorThreadHasUserContent(item)
+	)
+	return nonEmptyHydrated.length > 0
+		? [...nonEmptyHydrated, input.initialQueueItem]
+		: [input.initialQueueItem]
 }
 
 const buildStudentTutorContextFromItem = (
@@ -1974,7 +2086,6 @@ type TutorRightPanelTab = "problem" | "studio" | "solution"
 
 interface ByokUiSessionState {
 	readonly showCopyablePrompt: boolean
-	readonly rememberKeyOnDevice: boolean
 	readonly probingProvider: ByokProviderKind | null
 	readonly connectionProbeByProvider: Partial<
 		Readonly<Record<ByokProviderKind, ByokProviderProbeResult>>
@@ -2008,40 +2119,43 @@ export function ByokHomeworkSolverDrawer({
 	onOpenStudioPage,
 	onOpenFullPageTutor,
 	onCloseDrawer,
-	fetchFn
+	fetchFn,
+	providerConfigMachine = ProviderConfigMachineAtom
 }: ByokHomeworkSolverDrawerProps) {
-	const service = useContext(ProviderConfigContext)
-	if (!service) {
-		throw new Error(
-			"ByokHomeworkSolverDrawer must be used within a ProviderConfigProvider"
-		)
-	}
 	const { locale, t } = useI18n()
 	const workspaceCopy = TUTOR_WORKSPACE_COPY[locale]
 
-	const [persistedStore] = useState(() =>
-		Effect.runSync(service.getTutorThreadStore())
+	const configMachine = providerConfigMachine
+	const configResult = useMachineResult(configMachine.result)
+	const sendConfig = useAtomSet(configMachine.send)
+	const configSnapshot = AsyncResult.isSuccess(configResult)
+		? configResult.value
+		: undefined
+	const configState = configSnapshot?.value ?? DEFAULT_PROVIDER_CONFIG_SNAPSHOT
+	const isConfigReady =
+		configSnapshot !== undefined &&
+		!ProviderConfigRoot.matches(configSnapshot, "Loading")
+
+	const decodedPersistedStore = useMemo(
+		() =>
+			configState.tutorThreadStoreEncoded !== null &&
+			configState.tutorThreadStoreEncoded.trim().length > 0
+				? decodePersistedTutorThreadStore(configState.tutorThreadStoreEncoded)
+				: null,
+		[configState.tutorThreadStoreEncoded]
 	)
 
 	const resolvedInitialProvider =
-		persistedStore?.stickyActiveProvider ?? initialProvider
+		decodedPersistedStore?.stickyActiveProvider ?? initialProvider
 
 	const [provider, setProvider] = useState<ByokProviderKind>(
 		resolvedInitialProvider
 	)
 	const providerCatalog = BYOK_PROVIDER_CATALOG[provider]
 
-	const {
-		apiKey,
-		rememberKey,
-		customModels,
-		updateApiKey,
-		clearApiKey,
-		updateRememberKey,
-		updateCustomModels,
-		updateBaseUrl,
-		refreshConfig
-	} = useProviderConfig(provider)
+	const apiKey = configState.apiKeys[provider]
+	const rememberKeyOnDevice = configState.rememberKeyOnDevice
+	const customModels = configState.customModels[provider]
 
 	const customModelsMutatedRef = useRef<
 		Partial<Record<ByokProviderKind, boolean>>
@@ -2074,31 +2188,44 @@ export function ByokHomeworkSolverDrawer({
 	): ReadonlyArray<string> =>
 		mergeCustomModelsFor(
 			targetProvider,
-			Effect.runSync(service.getCustomModels(targetProvider))
+			configState.customModels[targetProvider]
 		)
 
 	const effectiveCustomModels = mergeCustomModelsFor(provider, customModels)
 
-	const [localBaseUrlByProvider, setLocalBaseUrlByProvider] = useState<
-		Readonly<Record<ByokProviderKind, string>>
-	>(() => ({
-		gemini: BYOK_PROVIDER_CATALOG.gemini.defaultBaseUrl,
-		openai: BYOK_PROVIDER_CATALOG.openai.defaultBaseUrl,
-		anthropic: BYOK_PROVIDER_CATALOG.anthropic.defaultBaseUrl,
-		openrouter: BYOK_PROVIDER_CATALOG.openrouter.defaultBaseUrl,
+	const [localBaseUrlDraftByProvider, setLocalBaseUrlDraftByProvider] =
+		useState<Partial<Readonly<Record<ByokProviderKind, string>>>>({})
+
+	const localBaseUrlByProvider: Readonly<Record<ByokProviderKind, string>> = {
+		gemini:
+			localBaseUrlDraftByProvider.gemini ??
+			initialLocalBaseUrls?.gemini ??
+			configState.baseUrls.gemini,
+		openai:
+			localBaseUrlDraftByProvider.openai ??
+			initialLocalBaseUrls?.openai ??
+			configState.baseUrls.openai,
+		anthropic:
+			localBaseUrlDraftByProvider.anthropic ??
+			initialLocalBaseUrls?.anthropic ??
+			configState.baseUrls.anthropic,
+		openrouter:
+			localBaseUrlDraftByProvider.openrouter ??
+			initialLocalBaseUrls?.openrouter ??
+			configState.baseUrls.openrouter,
 		ollama:
+			localBaseUrlDraftByProvider.ollama ??
 			initialLocalBaseUrls?.ollama ??
-			(Effect.runSync(service.getBaseUrl("ollama")) ||
-				BYOK_PROVIDER_CATALOG.ollama.defaultBaseUrl),
+			configState.baseUrls.ollama,
 		lmstudio:
+			localBaseUrlDraftByProvider.lmstudio ??
 			initialLocalBaseUrls?.lmstudio ??
-			(Effect.runSync(service.getBaseUrl("lmstudio")) ||
-				BYOK_PROVIDER_CATALOG.lmstudio.defaultBaseUrl)
-	}))
+			configState.baseUrls.lmstudio
+	}
 	const [stickyModelSelectionByProvider, setStickyModelSelectionByProvider] =
 		useState<Partial<Readonly<Record<ByokProviderKind, ByokModelSelection>>>>(
 			() =>
-				persistedStore?.stickyModelSelectionByProvider ?? {
+				decodedPersistedStore?.stickyModelSelectionByProvider ?? {
 					[resolvedInitialProvider]: createByokModelSelection(
 						resolvedInitialProvider
 					)
@@ -2106,8 +2233,9 @@ export function ByokHomeworkSolverDrawer({
 		)
 	const [selectedModel, setSelectedModel] = useState<string>(() => {
 		const stickyForInitial =
-			persistedStore?.stickyModelSelectionByProvider?.[resolvedInitialProvider]
-				?.model
+			decodedPersistedStore?.stickyModelSelectionByProvider?.[
+				resolvedInitialProvider
+			]?.model
 		return resolveSelectableByokModel(
 			resolvedInitialProvider,
 			stickyForInitial,
@@ -2165,97 +2293,25 @@ export function ByokHomeworkSolverDrawer({
 
 	const [questionQueue, setQuestionQueue] = useState<
 		ReadonlyArray<TutorQueueQuestionItem>
-	>(() => {
-		const hydratedThreads: Array<TutorQueueQuestionItem> =
-			persistedStore && persistedStore.threads.length > 0
-				? persistedStore.threads.map((tItem) => ({
-						queueItemId: tItem.queueItemId,
-						threadId:
-							tItem.threadId ??
-							TutorThreadId.makeUnsafe(`ahademy-byok-${tItem.queueItemId}`),
-						label: tItem.label,
-						sectionLabel: tItem.sectionLabel,
-						studentQuestion: tItem.studentQuestion,
-						studentAttemptMarkdown: tItem.studentAttemptMarkdown,
-						followUpDraft: tItem.followUpDraft ?? "",
-						...(tItem.examQuestion !== undefined
-							? { examQuestion: tItem.examQuestion }
-							: {}),
-						...(tItem.referenceSolutionMarkdown !== undefined
-							? { referenceSolutionMarkdown: tItem.referenceSolutionMarkdown }
-							: {}),
-						attachments: tItem.attachments,
-						breakdown: tItem.breakdown,
-						unlockedHintCount: tItem.unlockedHintCount,
-						isSolutionRevealed: tItem.isSolutionRevealed,
-						followUpMessages: tItem.followUpMessages,
-						...(tItem.modelSelectionByProvider !== undefined
-							? { modelSelectionByProvider: tItem.modelSelectionByProvider }
-							: {}),
-						...(tItem.activeProvider !== undefined
-							? { activeProvider: tItem.activeProvider }
-							: {}),
-						...(tItem.modelSelectionExplicit !== undefined
-							? { modelSelectionExplicit: tItem.modelSelectionExplicit }
-							: {})
-					}))
-				: []
-
-		if (!hasExternalHandoff) {
-			return hydratedThreads.length > 0 ? hydratedThreads : [initialQueueItem]
-		}
-		if (hydratedThreads.length === 0) {
-			return [initialQueueItem]
-		}
-		const existingIndex = hydratedThreads.findIndex(
-			(item) => item.queueItemId === initialQueueItem.queueItemId
-		)
-		if (existingIndex >= 0) {
-			return hydratedThreads.map((item, idx) =>
-				idx === existingIndex
-					? {
-							...item,
-							studentQuestion:
-								initialQuestion.trim().length > 0
-									? initialQuestion
-									: item.studentQuestion,
-							followUpDraft:
-								initialCoachingDraft.trim().length > 0
-									? initialCoachingDraft
-									: item.followUpDraft,
-							...(examQuestion !== undefined ? { examQuestion } : {}),
-							...(referenceSolutionMarkdown !== undefined
-								? { referenceSolutionMarkdown }
-								: {}),
-							...(initialBreakdown !== undefined
-								? {
-										breakdown: initialBreakdown,
-										unlockedHintCount:
-											initialBreakdown.socraticHints !== undefined
-												? Math.max(1, initialBreakdown.socraticHints.length)
-												: 1,
-										isSolutionRevealed: true
-									}
-								: {}),
-							...(initialFollowUpMessages !== undefined
-								? { followUpMessages: initialFollowUpMessages }
-								: {})
-						}
-					: item
-			)
-		}
-		const nonEmptyHydrated = hydratedThreads.filter((item) =>
-			tutorThreadHasUserContent(item)
-		)
-		return nonEmptyHydrated.length > 0
-			? [...nonEmptyHydrated, initialQueueItem]
-			: [initialQueueItem]
-	})
+	>(() =>
+		hydrateQueueFromPersistedStore({
+			persistedStore: decodedPersistedStore,
+			initialQueueItem,
+			hasExternalHandoff,
+			initialQuestion,
+			initialCoachingDraft,
+			examQuestion,
+			referenceSolutionMarkdown,
+			initialBreakdown,
+			initialFollowUpMessages
+		})
+	)
 
 	const [activeQueueItemId, setActiveQueueItemId] = useState<string>(() =>
 		hasExternalHandoff
 			? initialQueueItem.queueItemId
-			: (persistedStore?.activeQueueItemId ?? initialQueueItem.queueItemId)
+			: (decodedPersistedStore?.activeQueueItemId ??
+				initialQueueItem.queueItemId)
 	)
 
 	const [importCandidates, setImportCandidates] = useState<
@@ -2275,7 +2331,6 @@ export function ByokHomeworkSolverDrawer({
 	const [uiSessionState, setUiSessionState] = useState<ByokUiSessionState>(
 		() => ({
 			showCopyablePrompt: false,
-			rememberKeyOnDevice: rememberKey,
 			probingProvider: null,
 			connectionProbeByProvider: {},
 			bannerErrorMessage: null,
@@ -2341,6 +2396,9 @@ export function ByokHomeworkSolverDrawer({
 	const hasPendingFlushRef = useRef(false)
 	const suppressNextPersistRef = useRef(false)
 	const pendingFlushTimerRef = useRef<number | null>(null)
+	const hasHydratedStoreRef = useRef(isConfigReady)
+	const prevIsConfigReadyRef = useRef(isConfigReady)
+	const hydrationPendingRenderRef = useRef(false)
 
 	flushPersistStoreRef.current = () => {
 		if (!hasPendingFlushRef.current) {
@@ -2395,10 +2453,117 @@ export function ByokHomeworkSolverDrawer({
 			stickyModelSelectionByProvider: stickyRecord,
 			stickyActiveProvider: provider
 		})
-		Effect.runSync(service.setTutorThreadStore(encoded))
+		sendConfig(ProviderConfigEvents.SetTutorThreadStore({ encoded }))
 	}
 
 	useEffect(() => {
+		if (!isConfigReady || hasHydratedStoreRef.current) {
+			return
+		}
+		hasHydratedStoreRef.current = true
+		if (decodedPersistedStore === null) {
+			return
+		}
+		suppressNextPersistRef.current = true
+		hydrationPendingRenderRef.current = true
+		const hydratedProvider =
+			decodedPersistedStore.stickyActiveProvider ?? initialProvider
+		const hydratedStickyMap: Partial<
+			Readonly<Record<ByokProviderKind, ByokModelSelection>>
+		> = decodedPersistedStore.stickyModelSelectionByProvider ?? {
+			[hydratedProvider]: createByokModelSelection(hydratedProvider)
+		}
+		const hydratedStoredCustom = configState.customModels[hydratedProvider]
+		const seededCustom = initialCustomModels?.[hydratedProvider]
+		const hydratedCustomModels =
+			customModelsMutatedRef.current[hydratedProvider] === true ||
+			seededCustom === undefined ||
+			seededCustom.length === 0
+				? hydratedStoredCustom
+				: readCustomByokModelEntries(
+						[...hydratedStoredCustom, ...seededCustom],
+						hydratedProvider
+					).map((entry) => entry.slug)
+		const hydratedModel = resolveSelectableByokModel(
+			hydratedProvider,
+			hydratedStickyMap[hydratedProvider]?.model,
+			hydratedCustomModels
+		)
+		const hydratedBaseItem = createDefaultTutorQueueItem({
+			queueItemId: initialQueueItemId,
+			label: examQuestion
+				? t.byok.defaultQuestionLabelFormat(examQuestion.questionId)
+				: t.byok.defaultQuestionLabelFormat(1),
+			sectionLabel: examQuestion
+				? t.byok.examSectionLabel
+				: t.byok.customSectionLabel,
+			studentQuestion: initialQuestion,
+			followUpDraft: initialCoachingDraft,
+			...(examQuestion !== undefined ? { examQuestion } : {}),
+			...(referenceSolutionMarkdown !== undefined
+				? { referenceSolutionMarkdown }
+				: {}),
+			...(initialBreakdown !== undefined
+				? { breakdown: initialBreakdown }
+				: {}),
+			...(initialFollowUpMessages !== undefined
+				? { followUpMessages: initialFollowUpMessages }
+				: {}),
+			stickyModelSelectionByProvider: hydratedStickyMap,
+			stickyActiveProvider: hydratedProvider
+		})
+		const hydratedQueue = hydrateQueueFromPersistedStore({
+			persistedStore: decodedPersistedStore,
+			initialQueueItem: hydratedBaseItem,
+			hasExternalHandoff,
+			initialQuestion,
+			initialCoachingDraft,
+			examQuestion,
+			referenceSolutionMarkdown,
+			initialBreakdown,
+			initialFollowUpMessages
+		})
+		setProvider(hydratedProvider)
+		setStickyModelSelectionByProvider(hydratedStickyMap)
+		setSelectedModel(hydratedModel)
+		setQuestionQueue(hydratedQueue)
+		setActiveQueueItemId(
+			hasExternalHandoff
+				? hydratedBaseItem.queueItemId
+				: (decodedPersistedStore.activeQueueItemId ??
+					hydratedBaseItem.queueItemId)
+		)
+	}, [
+		configState.customModels,
+		decodedPersistedStore,
+		examQuestion,
+		hasExternalHandoff,
+		initialBreakdown,
+		initialCoachingDraft,
+		initialCustomModels,
+		initialFollowUpMessages,
+		initialProvider,
+		initialQueueItemId,
+		initialQuestion,
+		isConfigReady,
+		referenceSolutionMarkdown,
+		t.byok
+	])
+
+	useEffect(() => {
+		if (!isConfigReady) {
+			prevIsConfigReadyRef.current = false
+			return
+		}
+		if (!prevIsConfigReadyRef.current) {
+			prevIsConfigReadyRef.current = true
+			hasPendingFlushRef.current = false
+			if (!hydrationPendingRenderRef.current) {
+				suppressNextPersistRef.current = false
+			}
+			return
+		}
+		hydrationPendingRenderRef.current = false
 		if (suppressNextPersistRef.current) {
 			suppressNextPersistRef.current = false
 			hasPendingFlushRef.current = false
@@ -2418,6 +2583,7 @@ export function ByokHomeworkSolverDrawer({
 		}
 	}, [
 		activeItem.queueItemId,
+		isConfigReady,
 		provider,
 		questionQueue,
 		stickyModelSelectionByProvider
@@ -2444,10 +2610,10 @@ export function ByokHomeworkSolverDrawer({
 				active.controller.abort()
 			}
 			inFlightControllersRef.current.clear()
-			refreshConfig()
+			sendConfig(ProviderConfigEvents.RefreshConfig())
+			setLocalBaseUrlDraftByProvider({})
 			setUiSessionState((prev) => ({
 				...prev,
-				rememberKeyOnDevice: false,
 				probingProvider: null,
 				connectionProbeByProvider: {},
 				bannerErrorMessage: null
@@ -2472,7 +2638,7 @@ export function ByokHomeworkSolverDrawer({
 				flushPersistStoreRef.current?.()
 			}
 		}
-	}, [initialQueueItem, refreshConfig])
+	}, [initialQueueItem, sendConfig])
 
 	const updateQueueItemById = (
 		targetQueueItemId: string,
@@ -2601,36 +2767,46 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	const handleApiKeyChange = (nextKey: string) => {
-		updateApiKey(nextKey, uiSessionState.rememberKeyOnDevice)
+		sendConfig(
+			ProviderConfigEvents.SetApiKey({
+				provider,
+				key: nextKey,
+				remember: rememberKeyOnDevice
+			})
+		)
 		clearProviderProbe(provider)
 		setBannerError(null)
 	}
 
 	const handleToggleRememberKeyOnDevice = (nextRemember: boolean) => {
-		updateRememberKey(nextRemember)
+		sendConfig(
+			ProviderConfigEvents.SetRememberKeyOnDevice({ remember: nextRemember })
+		)
 		if (doesByokProviderRequireApiKey(provider) && apiKey.trim().length > 0) {
-			updateApiKey(apiKey, nextRemember)
+			sendConfig(
+				ProviderConfigEvents.SetApiKey({
+					provider,
+					key: apiKey,
+					remember: nextRemember
+				})
+			)
 		}
-		setUiSessionState((prev) => ({
-			...prev,
-			rememberKeyOnDevice: nextRemember
-		}))
 	}
 
 	const handleClearApiKey = () => {
-		clearApiKey()
+		sendConfig(ProviderConfigEvents.ClearApiKey({ provider }))
 		clearProviderProbe(provider)
 		setBannerError(null)
 	}
 
 	const handleLocalBaseUrlChange = (nextBaseUrl: string) => {
-		setLocalBaseUrlByProvider((prev) => ({
+		setLocalBaseUrlDraftByProvider((prev) => ({
 			...prev,
 			[provider]: nextBaseUrl
 		}))
 		clearProviderProbe(provider)
 		if (nextBaseUrl.trim().length === 0) {
-			updateBaseUrl("")
+			sendConfig(ProviderConfigEvents.SetBaseUrl({ provider, url: "" }))
 			setBannerError(null)
 			return
 		}
@@ -2642,7 +2818,12 @@ export function ByokHomeworkSolverDrawer({
 			setBannerError(t.byok.errorEndpointBlocked)
 			return
 		}
-		updateBaseUrl(endpointValidation.baseUrl)
+		sendConfig(
+			ProviderConfigEvents.SetBaseUrl({
+				provider,
+				url: endpointValidation.baseUrl
+			})
+		)
 		setBannerError(null)
 	}
 
@@ -2714,7 +2895,12 @@ export function ByokHomeworkSolverDrawer({
 					provider
 				).map((entry) => entry.slug)
 				customModelsMutatedRef.current[provider] = true
-				updateCustomModels(resolvedCustom)
+				sendConfig(
+					ProviderConfigEvents.SetCustomModels({
+						provider,
+						models: [...resolvedCustom]
+					})
+				)
 			}
 		}
 		handleSelectModel(resolvedSlug, resolvedCustom)
@@ -2768,7 +2954,12 @@ export function ByokHomeworkSolverDrawer({
 			provider
 		).map((e) => e.slug)
 		customModelsMutatedRef.current[provider] = true
-		updateCustomModels(updated)
+		sendConfig(
+			ProviderConfigEvents.SetCustomModels({
+				provider,
+				models: [...updated]
+			})
+		)
 		handleSelectModel(validation.slug, updated)
 		setCustomModelDraft("")
 		setBannerError(null)
@@ -2778,7 +2969,12 @@ export function ByokHomeworkSolverDrawer({
 		const currentCustom = effectiveCustomModels
 		const updated = currentCustom.filter((slug) => slug !== slugToRemove)
 		customModelsMutatedRef.current[provider] = true
-		updateCustomModels(updated)
+		sendConfig(
+			ProviderConfigEvents.SetCustomModels({
+				provider,
+				models: [...updated]
+			})
+		)
 		if (selectedModel === slugToRemove) {
 			const fallback = resolveSelectableByokModel(provider, undefined, updated)
 			handleSelectModel(fallback, updated)
@@ -3255,12 +3451,12 @@ export function ByokHomeworkSolverDrawer({
 
 		try {
 			if (doesByokProviderRequireApiKey(targetProvider)) {
-				Effect.runSync(
-					service.setApiKey(
-						targetProvider,
-						targetApiKey,
-						uiSessionState.rememberKeyOnDevice
-					)
+				sendConfig(
+					ProviderConfigEvents.SetApiKey({
+						provider: targetProvider,
+						key: targetApiKey,
+						remember: rememberKeyOnDevice
+					})
 				)
 			}
 			const adapter = createByokAdapterForRun(
@@ -3394,12 +3590,12 @@ export function ByokHomeworkSolverDrawer({
 		}
 
 		if (doesByokProviderRequireApiKey(targetProvider)) {
-			Effect.runSync(
-				service.setApiKey(
-					targetProvider,
-					targetApiKey,
-					uiSessionState.rememberKeyOnDevice
-				)
+			sendConfig(
+				ProviderConfigEvents.SetApiKey({
+					provider: targetProvider,
+					key: targetApiKey,
+					remember: rememberKeyOnDevice
+				})
 			)
 		}
 
@@ -3685,7 +3881,7 @@ export function ByokHomeworkSolverDrawer({
 			apiKeyLabelText={apiKeyLabelText}
 			keyPlaceholder={providerCatalog.keyPlaceholder}
 			localBaseUrl={localBaseUrlByProvider[provider]}
-			rememberKeyOnDevice={uiSessionState.rememberKeyOnDevice}
+			rememberKeyOnDevice={rememberKeyOnDevice}
 			isProbingConnection={uiSessionState.probingProvider === provider}
 			connectionProbe={uiSessionState.connectionProbeByProvider[provider] ?? null}
 			byokMessages={t.byok}

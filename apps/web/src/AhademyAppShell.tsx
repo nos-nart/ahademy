@@ -20,7 +20,6 @@ import {
 	reconcileHomeSearchCriteriaWithProfile,
 	type Subject
 } from "@ahademy/domain"
-import type { ProviderConfigService } from "@ahademy/domain/ai/provider-config-service"
 import {
 	Avatar,
 	Badge,
@@ -70,14 +69,12 @@ import {
 } from "./domains/identity/UserSettingsScreen"
 import { DressedAvatar } from "./domains/progress/AvatarDressingAndBadges"
 import { ExamSimulator } from "./ExamSimulator"
-import { ProviderConfigProvider } from "./hooks/useProviderConfig"
 import {
 	type AhademyLocale,
 	AhademyI18nProvider,
 	DEFAULT_LOCALE,
 	useI18n
 } from "./i18n"
-import { providerConfigServiceImplementation } from "./shared/provider-config-service-live"
 import { StudentProgressDashboard } from "./StudentProgressDashboard"
 import {
 	AhademyAtomRegistryProvider,
@@ -160,7 +157,6 @@ export interface AhademyAppShellProps {
 	readonly defaultSidebarOpen?: boolean | undefined
 	readonly adminGuardActor?: AdminGuardActor | undefined
 	readonly atomRegistry?: AtomRegistry.AtomRegistry | undefined
-	readonly providerConfigService?: ProviderConfigService | undefined
 	readonly onNavigateTab?: ((tab: AhademyNavTab) => void) | undefined
 	readonly onNavigateStudioTool?: ((tool: StudyStudioTab) => void) | undefined
 	readonly onNavigateConcept?: ((conceptId: string) => void) | undefined
@@ -1473,7 +1469,6 @@ export function AhademyAppShell({
 	defaultSidebarOpen = true,
 	adminGuardActor,
 	atomRegistry,
-	providerConfigService,
 	onNavigateTab,
 	onNavigateStudioTool,
 	onNavigateConcept,
@@ -1483,32 +1478,28 @@ export function AhademyAppShell({
 }: AhademyAppShellProps) {
 	return (
 		<AhademyAtomRegistryProvider registry={atomRegistry}>
-			<ProviderConfigProvider
-				value={providerConfigService ?? providerConfigServiceImplementation}
+			<AhademyI18nProvider
+				initialLocale={initialLocale}
+				onLocaleChange={onLocaleChange}
 			>
-				<AhademyI18nProvider
-					initialLocale={initialLocale}
-					onLocaleChange={onLocaleChange}
-				>
-					<AhademyAppShellBody
-						initialTab={initialTab}
-						initialAdminSection={initialAdminSection}
-						initialStudioTool={initialStudioTool}
-						initialSelectedStage={initialSelectedStage}
-						initialSelectedSubject={initialSelectedSubject}
-						initialSelectedConceptId={initialSelectedConceptId}
-						initialAdvancedSearchOpen={initialAdvancedSearchOpen}
-						initialTheme={initialTheme}
-						defaultSidebarOpen={defaultSidebarOpen}
-						adminGuardActor={adminGuardActor}
-						onNavigateTab={onNavigateTab}
-						onNavigateStudioTool={onNavigateStudioTool}
-						onNavigateConcept={onNavigateConcept}
-						onNavigateArticle={onNavigateArticle}
-						onNavigateAdminSection={onNavigateAdminSection}
-					/>
-				</AhademyI18nProvider>
-			</ProviderConfigProvider>
+				<AhademyAppShellBody
+					initialTab={initialTab}
+					initialAdminSection={initialAdminSection}
+					initialStudioTool={initialStudioTool}
+					initialSelectedStage={initialSelectedStage}
+					initialSelectedSubject={initialSelectedSubject}
+					initialSelectedConceptId={initialSelectedConceptId}
+					initialAdvancedSearchOpen={initialAdvancedSearchOpen}
+					initialTheme={initialTheme}
+					defaultSidebarOpen={defaultSidebarOpen}
+					adminGuardActor={adminGuardActor}
+					onNavigateTab={onNavigateTab}
+					onNavigateStudioTool={onNavigateStudioTool}
+					onNavigateConcept={onNavigateConcept}
+					onNavigateArticle={onNavigateArticle}
+					onNavigateAdminSection={onNavigateAdminSection}
+				/>
+			</AhademyI18nProvider>
 		</AhademyAtomRegistryProvider>
 	)
 }
