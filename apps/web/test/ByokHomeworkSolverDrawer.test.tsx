@@ -1,8 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
+import { AhademyAppShell } from "../src/AhademyAppShell"
 import { ByokHomeworkSolverDrawer } from "../src/ByokHomeworkSolverDrawer"
-import { ProviderConfigProvider } from "../src/hooks/useProviderConfig"
+import {
+	ProviderConfigProvider,
+	useProviderConfig
+} from "../src/hooks/useProviderConfig"
 import { ProviderConfigService } from "@ahademy/domain/ai/provider-config-service"
 import { Effect } from "effect"
 
@@ -84,5 +88,43 @@ describe("ByokHomeworkSolverDrawer behavior", () => {
         )
         // Initially no connection probe status
         expect(html).not.toContain('data-slot="byok-connection-status-badge"')
+    })
+
+    it("mounts ProviderConfigProvider inside AhademyAppShell for /tutor and reads provider config synchronously via Effect v4", () => {
+        const tutorShellHtml = renderToStaticMarkup(
+            <AhademyAppShell initialTab="tutor" />
+        )
+        expect(tutorShellHtml).toContain('data-layout="tutor-fullscreen"')
+        expect(tutorShellHtml).toContain('data-slot="byok-tutor-page"')
+
+        const configuredService: ProviderConfigService = {
+            ...mockService,
+            getApiKey: () => Effect.succeed("AIza-test-key"),
+            getRememberKeyOnDevice: () => Effect.succeed(true),
+            getCustomModels: () => Effect.succeed(["gemini-2.5-pro-custom"]),
+            getBaseUrl: () => Effect.succeed("http://localhost:11434/v1")
+        }
+
+        function ConfigProbe() {
+            const cfg = useProviderConfig("gemini")
+            return (
+                <div
+                    data-api-key={cfg.apiKey}
+                    data-remember={String(cfg.rememberKey)}
+                    data-custom-model={cfg.customModels[0] ?? ""}
+                    data-base-url={cfg.baseUrl}
+                />
+            )
+        }
+
+        const probeHtml = renderToStaticMarkup(
+            <ProviderConfigProvider value={configuredService}>
+                <ConfigProbe />
+            </ProviderConfigProvider>
+        )
+        expect(probeHtml).toContain('data-api-key="AIza-test-key"')
+        expect(probeHtml).toContain('data-remember="true"')
+        expect(probeHtml).toContain('data-custom-model="gemini-2.5-pro-custom"')
+        expect(probeHtml).toContain('data-base-url="http://localhost:11434/v1"')
     })
 })
