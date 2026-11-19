@@ -68,9 +68,24 @@
 		}
 	}
 
+	@keyframes ahademy-route-opacity-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+
 	[data-slot="route-transition-stage"],
 	[data-slot="admin-content"] {
 		animation: 180ms var(--ease-out) both ahademy-route-fade-in;
+	}
+
+	/* Keep fullscreen workspaces free of transform containing blocks so fixed chrome stays viewport-anchored. */
+	[data-layout="studio-fullscreen"] [data-slot="route-transition-stage"],
+	[data-layout="tutor-fullscreen"] [data-slot="route-transition-stage"] {
+		animation: 180ms var(--ease-out) backwards ahademy-route-opacity-in;
 	}
 
 	::view-transition-old(root) {

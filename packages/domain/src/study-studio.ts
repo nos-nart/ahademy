@@ -2556,6 +2556,216 @@ export const DEFAULT_WHITEBOARD_STYLE: WhiteboardDrawStyle = {
 	fontSize: 20
 }
 
+export const StudyStudioSurfaceSchema = Schema.Literals(["embedded", "canvas"])
+export type StudyStudioSurface = typeof StudyStudioSurfaceSchema.Type
+
+export const StudyStudioStorageModeSchema = Schema.Literals([
+	"db",
+	"hybrid",
+	"offline",
+	"interactive"
+])
+export type StudyStudioStorageMode = typeof StudyStudioStorageModeSchema.Type
+
+export const WHITEBOARD_ZOOM_MIN = 0.25
+export const WHITEBOARD_ZOOM_MAX = 4
+export const WHITEBOARD_ZOOM_STEP = 0.15
+
+const WHITEBOARD_TEXT_OVERLAY_PADDING = 12
+const WHITEBOARD_TEXT_OVERLAY_WIDTH = 260
+const WHITEBOARD_TEXT_OVERLAY_HEIGHT = 52
+
+const roundToTwoDecimals = (value: number): number => {
+	const rounded = Math.round(value * 100) / 100
+	return Object.is(rounded, -0) ? 0 : rounded
+}
+
+const roundCoord = (value: number): number => {
+	const rounded = Math.round(value)
+	return Object.is(rounded, -0) ? 0 : rounded
+}
+
+const resolveActiveWhiteboardView = (
+	view: WhiteboardView | null
+): WhiteboardView => {
+	if (view === null) {
+		return { x: 0, y: 0, zoom: 1 }
+	}
+	const safeZoom =
+		Number.isFinite(view.zoom) && view.zoom > 0 ? view.zoom : 1
+	return {
+		x: Number.isFinite(view.x) ? view.x : 0,
+		y: Number.isFinite(view.y) ? view.y : 0,
+		zoom: safeZoom
+	}
+}
+
+export function applyWhiteboardZoom(
+	scene: WhiteboardScene,
+	input: {
+		readonly delta: number
+		readonly anchorX?: number | undefined
+		readonly anchorY?: number | undefined
+	}
+): WhiteboardScene {
+	const current = resolveActiveWhiteboardView(scene.view)
+	const safeDelta = Number.isFinite(input.delta) ? input.delta : 0
+	const clampedZoom = Math.min(
+		WHITEBOARD_ZOOM_MAX,
+		Math.max(WHITEBOARD_ZOOM_MIN, current.zoom + safeDelta)
+	)
+	const nextZoom = roundToTwoDecimals(clampedZoom)
+	// Preserve the scene point directly under the pointer anchor across zoom changes.
+	const nextX =
+		input.anchorX !== undefined && Number.isFinite(input.anchorX)
+			? roundToTwoDecimals(
+					input.anchorX -
+						((input.anchorX - current.x) / current.zoom) * nextZoom
+				)
+			: current.x
+	const nextY =
+		input.anchorY !== undefined && Number.isFinite(input.anchorY)
+			? roundToTwoDecimals(
+					input.anchorY -
+						((input.anchorY - current.y) / current.zoom) * nextZoom
+				)
+			: current.y
+
+	if (
+		scene.view !== null &&
+		scene.view.x === nextX &&
+		scene.view.y === nextY &&
+		scene.view.zoom === nextZoom
+	) {
+		return scene
+	}
+
+	return {
+		...scene,
+		view: {
+			x: nextX,
+			y: nextY,
+			zoom: nextZoom
+		}
+	}
+}
+
+export function resetWhiteboardView(scene: WhiteboardScene): WhiteboardScene {
+	if (
+		scene.view !== null &&
+		scene.view.x === 0 &&
+		scene.view.y === 0 &&
+		scene.view.zoom === 1
+	) {
+		return scene
+	}
+	return {
+		...scene,
+		view: { x: 0, y: 0, zoom: 1 }
+	}
+}
+
+export function panWhiteboardView(
+	scene: WhiteboardScene,
+	x: number,
+	y: number
+): WhiteboardScene {
+	const current = resolveActiveWhiteboardView(scene.view)
+	const nextX = Number.isFinite(x) ? roundCoord(x) : current.x
+	const nextY = Number.isFinite(y) ? roundCoord(y) : current.y
+	if (
+		scene.view !== null &&
+		scene.view.x === nextX &&
+		scene.view.y === nextY &&
+		scene.view.zoom === current.zoom
+	) {
+		return scene
+	}
+	return {
+		...scene,
+		view: {
+			x: nextX,
+			y: nextY,
+			zoom: current.zoom
+		}
+	}
+}
+
+export function setWhiteboardBackground(
+	scene: WhiteboardScene,
+	background: WhiteboardBackground
+): WhiteboardScene {
+	if (scene.background === background) {
+		return scene
+	}
+	return {
+		...scene,
+		background
+	}
+}
+
+export function cycleWhiteboardBackground(
+	current: WhiteboardBackground
+): WhiteboardBackground {
+	switch (current) {
+		case "dots":
+			return "grid"
+		case "grid":
+			return "none"
+		case "none":
+			return "dots"
+	}
+}
+
+export function resolveWhiteboardTextOverlayPosition(
+	draft: Pick<WhiteboardElement, "x" | "y">,
+	view: WhiteboardView | null,
+	bounds: { readonly width: number; readonly height: number }
+): { readonly left: number; readonly top: number } {
+	const activeView = resolveActiveWhiteboardView(view)
+	const safeDraftX = Number.isFinite(draft.x) ? draft.x : 0
+	const safeDraftY = Number.isFinite(draft.y) ? draft.y : 0
+	const rawLeft = activeView.x + safeDraftX * activeView.zoom
+	const rawTop = activeView.y + safeDraftY * activeView.zoom
+
+	const safeWidth =
+		Number.isFinite(bounds.width) && bounds.width > 0 ? bounds.width : 0
+	const safeHeight =
+		Number.isFinite(bounds.height) && bounds.height > 0 ? bounds.height : 0
+
+	const left =
+		safeWidth <= WHITEBOARD_TEXT_OVERLAY_PADDING
+			? 0
+			: roundCoord(
+					Math.min(
+						Math.max(
+							WHITEBOARD_TEXT_OVERLAY_PADDING,
+							safeWidth -
+								WHITEBOARD_TEXT_OVERLAY_WIDTH -
+								WHITEBOARD_TEXT_OVERLAY_PADDING
+						),
+						Math.max(WHITEBOARD_TEXT_OVERLAY_PADDING, rawLeft)
+					)
+				)
+
+	const top =
+		safeHeight <= WHITEBOARD_TEXT_OVERLAY_PADDING
+			? 0
+			: roundCoord(
+					Math.min(
+						Math.max(
+							WHITEBOARD_TEXT_OVERLAY_PADDING,
+							safeHeight -
+								WHITEBOARD_TEXT_OVERLAY_HEIGHT -
+								WHITEBOARD_TEXT_OVERLAY_PADDING
+						),
+						Math.max(WHITEBOARD_TEXT_OVERLAY_PADDING, rawTop)
+					)
+				)
+
+	return { left, top }
+}
+
 export function emptyWhiteboardScene(): WhiteboardScene {
 	return {
 		version: 1,

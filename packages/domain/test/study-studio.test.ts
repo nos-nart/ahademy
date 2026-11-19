@@ -1,10 +1,14 @@
-import { describe, expect, it } from "vite-plus/test"
+import { describe, expect, it } from "@effect/vitest"
+import { MachineTest } from "@typeonce/effect-machine/testing"
+import { Effect, Schema } from "effect"
 import {
 	addCustomChildToMindMap,
+	applyWhiteboardZoom,
 	BackwardNodeId,
 	ConceptId,
 	type ConceptPack,
 	createWhiteboardHistoryState,
+	cycleWhiteboardBackground,
 	decodeMindMapImportPayload,
 	decodeQuizImportPayload,
 	decodeWhiteboardImportPayload,
@@ -21,15 +25,27 @@ import {
 	encodeWhiteboardScene,
 	layoutMindMapTree,
 	mergeFlashcardDeckWithCustomCards,
+	panWhiteboardView,
 	pushWhiteboardHistory,
 	QuestionId,
 	redoWhiteboardHistory,
 	renderWhiteboardSceneToSvgMarkup,
+	resetWhiteboardView,
+	resolveWhiteboardTextOverlayPosition,
+	setWhiteboardBackground,
+	StemWhiteboardMachine,
 	StudioCustomFlashcard,
+	StudyStudioChromeMachine,
+	StudyStudioStorageModeSchema,
+	StudyStudioSurfaceSchema,
 	undoWhiteboardHistory,
 	UserId,
 	validateAnatomyScene,
-	type WhiteboardElement
+	WHITEBOARD_ZOOM_MAX,
+	WHITEBOARD_ZOOM_MIN,
+	WHITEBOARD_ZOOM_STEP,
+	type WhiteboardElement,
+	type WhiteboardScene
 } from "../src/index"
 
 const SAMPLE_STUDIO_PACK: ConceptPack = {
@@ -410,7 +426,6 @@ describe("Study Studio deterministic derivations and Whiteboard / Anatomy schema
 			).toBe(true)
 		}
 
-		// 4. Quiz JSON export/import
 		const quizJson = encodeQuizExportPayload(studio.quiz)
 		const quizImported = decodeQuizImportPayload(quizJson)
 		expect(quizImported.ok).toBe(true)
@@ -420,4 +435,277 @@ describe("Study Studio deterministic derivations and Whiteboard / Anatomy schema
 			)
 		}
 	})
+
+	it("validates StudyStudioSurfaceSchema and StudyStudioStorageModeSchema and executes pure whiteboard camera, background, and text overlay helpers", () => {
+		expect(Schema.decodeUnknownSync(StudyStudioSurfaceSchema)("embedded")).toBe(
+			"embedded"
+		)
+		expect(Schema.decodeUnknownSync(StudyStudioSurfaceSchema)("canvas")).toBe(
+			"canvas"
+		)
+		expect(
+			Schema.decodeUnknownOption(StudyStudioSurfaceSchema)("floating")._tag
+		).toBe("None")
+
+		for (const mode of ["db", "hybrid", "offline", "interactive"] as const) {
+			expect(Schema.decodeUnknownSync(StudyStudioStorageModeSchema)(mode)).toBe(
+				mode
+			)
+		}
+
+		const sampleRect: WhiteboardElement = {
+			id: "cam-rect-1",
+			type: "rectangle",
+			x: 40,
+			y: 50,
+			width: 100,
+			height: 60,
+			angle: 0,
+			stroke: "blue",
+			fill: "none",
+			fillStyle: "solid",
+			strokeWidth: 2,
+			strokeStyle: "solid",
+			roughness: 1,
+			edges: "round",
+			opacity: 100,
+			seed: 1
+		}
+		const baseScene: WhiteboardScene = {
+			...emptyWhiteboardScene(),
+			elements: [sampleRect]
+		}
+
+		const zoomedIn = applyWhiteboardZoom(baseScene, {
+			delta: WHITEBOARD_ZOOM_STEP
+		})
+		expect(zoomedIn.view).toEqual({ x: 0, y: 0, zoom: 1.15 })
+		expect(zoomedIn.elements).toBe(baseScene.elements)
+
+		const clampedHigh = applyWhiteboardZoom(zoomedIn, { delta: 20 })
+		expect(clampedHigh.view?.zoom).toBe(WHITEBOARD_ZOOM_MAX)
+
+		const clampedLow = applyWhiteboardZoom(clampedHigh, { delta: -20 })
+		expect(clampedLow.view?.zoom).toBe(WHITEBOARD_ZOOM_MIN)
+
+		const anchoredStart: WhiteboardScene = {
+			...baseScene,
+			view: { x: 40, y: -20, zoom: 1.2 }
+		}
+		const anchorX = 280
+		const anchorY = 160
+		const scenePointBefore = {
+			x: (anchorX - anchoredStart.view!.x) / anchoredStart.view!.zoom,
+			y: (anchorY - anchoredStart.view!.y) / anchoredStart.view!.zoom
+		}
+		const anchoredZoomed = applyWhiteboardZoom(anchoredStart, {
+			delta: 0.3,
+			anchorX,
+			anchorY
+		})
+		expect(anchoredZoomed.view?.zoom).toBe(1.5)
+		expect(anchoredZoomed.elements).toBe(anchoredStart.elements)
+		const scenePointAfter = {
+			x: (anchorX - anchoredZoomed.view!.x) / anchoredZoomed.view!.zoom,
+			y: (anchorY - anchoredZoomed.view!.y) / anchoredZoomed.view!.zoom
+		}
+		expect(scenePointAfter.x).toBeCloseTo(scenePointBefore.x, 2)
+		expect(scenePointAfter.y).toBeCloseTo(scenePointBefore.y, 2)
+
+		const panned = panWhiteboardView(anchoredZoomed, 123.6, -45.2)
+		expect(panned.view).toEqual({ x: 124, y: -45, zoom: 1.5 })
+		expect(panned.elements).toBe(anchoredZoomed.elements)
+
+		const reset = resetWhiteboardView(panned)
+		expect(reset.view).toEqual({ x: 0, y: 0, zoom: 1 })
+		expect(resetWhiteboardView(reset)).toBe(reset)
+
+		expect(setWhiteboardBackground(baseScene, "dots")).toBe(baseScene)
+		const gridScene = setWhiteboardBackground(baseScene, "grid")
+		expect(gridScene.background).toBe("grid")
+		expect(setWhiteboardBackground(gridScene, "grid")).toBe(gridScene)
+
+		expect(cycleWhiteboardBackground("dots")).toBe("grid")
+		expect(cycleWhiteboardBackground("grid")).toBe("none")
+		expect(cycleWhiteboardBackground("none")).toBe("dots")
+
+		const insidePos = resolveWhiteboardTextOverlayPosition(
+			{ x: 120, y: 80 },
+			{ x: 30, y: -10, zoom: 1.5 },
+			{ width: 1000, height: 600 }
+		)
+		expect(insidePos).toEqual({ left: 210, top: 110 })
+
+		const clampedNegativePos = resolveWhiteboardTextOverlayPosition(
+			{ x: -500, y: -400 },
+			null,
+			{ width: 1000, height: 600 }
+		)
+		expect(clampedNegativePos.left).toBeGreaterThanOrEqual(12)
+		expect(clampedNegativePos.top).toBeGreaterThanOrEqual(12)
+
+		const clampedOverflowPos = resolveWhiteboardTextOverlayPosition(
+			{ x: 2500, y: 1800 },
+			{ x: 0, y: 0, zoom: 2 },
+			{ width: 1000, height: 600 }
+		)
+		expect(clampedOverflowPos.left).toBeLessThan(1000 - 200)
+		expect(clampedOverflowPos.top).toBeLessThan(600 - 40)
+
+		expect(
+			resolveWhiteboardTextOverlayPosition(
+				{ x: 50, y: 50 },
+				null,
+				{ width: 0, height: 0 }
+			)
+		).toEqual({ left: 0, top: 0 })
+	})
+
+	it.effect(
+		"StudyStudioChromeMachine manages panel fold state, idempotent SetPanelFolded, and tool selection",
+		() =>
+			Effect.gen(function*() {
+				const trace = yield* MachineTest.run(StudyStudioChromeMachine, {
+					input: { initialTool: "flashcards" },
+					events: [
+						{ _tag: "TogglePanelFold" },
+						{ _tag: "SetPanelFolded", folded: true },
+						{ _tag: "SelectTool", tool: "whiteboard" },
+						{ _tag: "SetPanelFolded", folded: false },
+						{ _tag: "SetPanelFolded", folded: false },
+						{ _tag: "TogglePanelFold" }
+					]
+				})
+
+				yield* MachineTest.verify(StudyStudioChromeMachine, trace)
+				expect(trace.initial.startingState.value).toMatchObject({
+					activeTool: "flashcards",
+					panelFolded: false
+				})
+				expect(trace.steps[0]?.after.value).toMatchObject({
+					activeTool: "flashcards",
+					panelFolded: true
+				})
+				expect(trace.steps[1]?.after.value).toMatchObject({
+					activeTool: "flashcards",
+					panelFolded: true
+				})
+				expect(trace.steps[2]?.after.value).toMatchObject({
+					activeTool: "whiteboard",
+					panelFolded: true
+				})
+				expect(trace.steps[3]?.after.value).toMatchObject({
+					activeTool: "whiteboard",
+					panelFolded: false
+				})
+				expect(trace.steps[4]?.after.value).toMatchObject({
+					activeTool: "whiteboard",
+					panelFolded: false
+				})
+				expect(trace.steps[5]?.after.value).toMatchObject({
+					activeTool: "whiteboard",
+					panelFolded: true
+				})
+
+				const foldedInitialTrace = yield* MachineTest.run(
+					StudyStudioChromeMachine,
+					{
+						input: { initialTool: "anatomy", initialPanelFolded: true },
+						events: [{ _tag: "TogglePanelFold" }]
+					}
+				)
+				yield* MachineTest.verify(StudyStudioChromeMachine, foldedInitialTrace)
+				expect(foldedInitialTrace.initial.startingState.value).toMatchObject({
+					activeTool: "anatomy",
+					panelFolded: true
+				})
+				expect(foldedInitialTrace.steps[0]?.after.value).toMatchObject({
+					activeTool: "anatomy",
+					panelFolded: false
+				})
+			})
+	)
+
+	it.effect(
+		"StemWhiteboardMachine updates zoom, pan, and background in place without touching undo/redo history and preserves camera & background on ClearScene",
+		() =>
+			Effect.gen(function*() {
+				const elementOne: WhiteboardElement = {
+					id: "m-el-1",
+					type: "rectangle",
+					x: 10,
+					y: 20,
+					width: 80,
+					height: 50,
+					angle: 0,
+					stroke: "ink",
+					fill: "none",
+					fillStyle: "solid",
+					strokeWidth: 2,
+					strokeStyle: "solid",
+					roughness: 1,
+					edges: "round",
+					opacity: 100,
+					seed: 10
+				}
+				const elementTwo: WhiteboardElement = {
+					...elementOne,
+					id: "m-el-2",
+					x: 140
+				}
+				const scene1: WhiteboardScene = {
+					...emptyWhiteboardScene(),
+					elements: [elementOne]
+				}
+				const scene2: WhiteboardScene = {
+					...scene1,
+					elements: [elementOne, elementTwo]
+				}
+
+				const trace = yield* MachineTest.run(StemWhiteboardMachine, {
+					input: emptyWhiteboardScene(),
+					events: [
+						{ _tag: "PushScene", scene: scene1 },
+						{ _tag: "PushScene", scene: scene2 },
+						{ _tag: "UndoScene" },
+						{ _tag: "SetBackground", background: "grid" },
+						{ _tag: "AdjustZoom", delta: 0.5, anchorX: 200, anchorY: 100 },
+						{ _tag: "PanViewport", x: 64.4, y: -28.6 },
+						{ _tag: "ResetView" },
+						{ _tag: "AdjustZoom", delta: 0.25 },
+						{ _tag: "PanViewport", x: 50, y: 30 },
+						{ _tag: "ClearScene" }
+					]
+				})
+
+				yield* MachineTest.verify(StemWhiteboardMachine, trace)
+
+				const afterSetBg = trace.steps[3]?.after.value
+				expect(afterSetBg?.present.background).toBe("grid")
+				expect(afterSetBg?.past).toHaveLength(1)
+				expect(afterSetBg?.future).toHaveLength(1)
+
+				const afterZoom = trace.steps[4]?.after.value
+				expect(afterZoom?.present.view).toEqual({ x: -100, y: -50, zoom: 1.5 })
+				expect(afterZoom?.past).toHaveLength(1)
+				expect(afterZoom?.future).toHaveLength(1)
+
+				const afterPan = trace.steps[5]?.after.value
+				expect(afterPan?.present.view).toEqual({ x: 64, y: -29, zoom: 1.5 })
+				expect(afterPan?.past).toHaveLength(1)
+				expect(afterPan?.future).toHaveLength(1)
+
+				const afterReset = trace.steps[6]?.after.value
+				expect(afterReset?.present.view).toEqual({ x: 0, y: 0, zoom: 1 })
+				expect(afterReset?.past).toHaveLength(1)
+				expect(afterReset?.future).toHaveLength(1)
+
+				const afterClear = trace.steps[9]?.after.value
+				expect(afterClear?.present.elements).toEqual([])
+				expect(afterClear?.present.background).toBe("grid")
+				expect(afterClear?.present.view).toEqual({ x: 50, y: 30, zoom: 1.25 })
+				expect(afterClear?.past).toHaveLength(2)
+				expect(afterClear?.future).toHaveLength(0)
+			})
+	)
 })

@@ -482,6 +482,45 @@ export interface I18nMessages {
 		readonly tabMindmap: string
 		readonly tabAnatomy: string
 		readonly tabWhiteboard: string
+		readonly panelTitle: string
+		readonly panelSubtitle: string
+		readonly foldPanel: string
+		readonly unfoldPanel: string
+		readonly backToLearn: string
+		readonly openTutorDrawer: string
+		readonly openTutorPage: string
+		readonly sourceSelectLabel: string
+		readonly sourceSelectAria: string
+		readonly pageTitle: string
+		readonly pageSubtitle: string
+		readonly newBadge: string
+		readonly toolsCount: string
+		readonly toolsCountFormat: (count: number) => string
+		readonly createdHeading: string
+		readonly sourceBadgePrefix: string
+		readonly storageDb: string
+		readonly storageHybrid: string
+		readonly storageOffline: string
+		readonly storageInteractive: string
+		readonly customFlashcardTitle: string
+		readonly customFlashcardSubtitle: string
+		readonly customFrontPlaceholder: string
+		readonly customBackPlaceholder: string
+		readonly addFlashcardBtn: string
+		readonly customCardsListLabel: string
+		readonly deleteCardBtn: string
+		readonly categoryIntuition: string
+		readonly categoryFormula: string
+		readonly categoryTrap: string
+		readonly categoryPractice: string
+		readonly quizAttemptsTitle: string
+		readonly quizExportBtn: string
+		readonly quizImportBtn: string
+		readonly quizResetImportedBtn: string
+		readonly mindmapAddBranchTitle: string
+		readonly mindmapBranchPlaceholder: string
+		readonly mindmapAddBranchBtn: string
+		readonly mindmapResetDefaultBtn: string
 		readonly examWhiteboardShow: string
 		readonly examWhiteboardHide: string
 	}
@@ -980,6 +1019,45 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			tabMindmap: m.studio_tab_mindmap({}, opt),
 			tabAnatomy: m.studio_tab_anatomy({}, opt),
 			tabWhiteboard: m.studio_tab_whiteboard({}, opt),
+			panelTitle: m.studio_panel_title({}, opt),
+			panelSubtitle: m.studio_panel_subtitle({}, opt),
+			foldPanel: m.studio_fold_panel({}, opt),
+			unfoldPanel: m.studio_unfold_panel({}, opt),
+			backToLearn: m.studio_back_to_learn({}, opt),
+			openTutorDrawer: m.studio_open_tutor_drawer({}, opt),
+			openTutorPage: m.studio_open_tutor_page({}, opt),
+			sourceSelectLabel: m.studio_source_select_label({}, opt),
+			sourceSelectAria: m.studio_source_select_aria({}, opt),
+			pageTitle: m.studio_page_title({}, opt),
+			pageSubtitle: m.studio_page_subtitle({}, opt),
+			newBadge: m.studio_new_badge({}, opt),
+			toolsCount: m.studio_tools_count({ count: 5 }, opt),
+			toolsCountFormat: (count) => m.studio_tools_count({ count }, opt),
+			createdHeading: m.studio_created_heading({}, opt),
+			sourceBadgePrefix: m.studio_source_badge_prefix({}, opt),
+			storageDb: m.studio_storage_db({}, opt),
+			storageHybrid: m.studio_storage_hybrid({}, opt),
+			storageOffline: m.studio_storage_offline({}, opt),
+			storageInteractive: m.studio_storage_interactive({}, opt),
+			customFlashcardTitle: m.studio_custom_flashcard_title({}, opt),
+			customFlashcardSubtitle: m.studio_custom_flashcard_subtitle({}, opt),
+			customFrontPlaceholder: m.studio_custom_front_placeholder({}, opt),
+			customBackPlaceholder: m.studio_custom_back_placeholder({}, opt),
+			addFlashcardBtn: m.studio_add_flashcard_btn({}, opt),
+			customCardsListLabel: m.studio_custom_cards_list_label({}, opt),
+			deleteCardBtn: m.studio_delete_card_btn({}, opt),
+			categoryIntuition: m.studio_category_intuition({}, opt),
+			categoryFormula: m.studio_category_formula({}, opt),
+			categoryTrap: m.studio_category_trap({}, opt),
+			categoryPractice: m.studio_category_practice({}, opt),
+			quizAttemptsTitle: m.studio_quiz_attempts_title({}, opt),
+			quizExportBtn: m.studio_quiz_export_btn({}, opt),
+			quizImportBtn: m.studio_quiz_import_btn({}, opt),
+			quizResetImportedBtn: m.studio_quiz_reset_imported_btn({}, opt),
+			mindmapAddBranchTitle: m.studio_mindmap_add_branch_title({}, opt),
+			mindmapBranchPlaceholder: m.studio_mindmap_branch_placeholder({}, opt),
+			mindmapAddBranchBtn: m.studio_mindmap_add_branch_btn({}, opt),
+			mindmapResetDefaultBtn: m.studio_mindmap_reset_default_btn({}, opt),
 			examWhiteboardShow: m.exam_whiteboard_show({}, opt),
 			examWhiteboardHide: m.exam_whiteboard_hide({}, opt)
 		}

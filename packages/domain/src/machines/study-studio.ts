@@ -2,15 +2,20 @@ import { Machine } from "@typeonce/effect-machine"
 import { Schema } from "effect"
 import {
 	AnatomyScene,
+	applyWhiteboardZoom,
 	DEFAULT_WHITEBOARD_STYLE,
 	emptyWhiteboardScene,
 	FlashcardCategory,
 	FlashcardDeck,
 	MindMapNodeSchema,
+	panWhiteboardView,
 	pushWhiteboardHistory,
 	RapidQuizDeck,
 	redoWhiteboardHistory,
+	resetWhiteboardView,
+	setWhiteboardBackground,
 	undoWhiteboardHistory,
+	WhiteboardBackground,
 	WhiteboardColor,
 	WhiteboardElement,
 	WhiteboardScene
@@ -721,10 +726,36 @@ export const StemWhiteboardEvents = Machine.events({
 	},
 	UndoScene: {},
 	RedoScene: {},
-	ClearScene: {}
+	ClearScene: {},
+	SetBackground: {
+		background: WhiteboardBackground
+	},
+	AdjustZoom: {
+		delta: Schema.Number,
+		anchorX: Schema.optional(Schema.Number),
+		anchorY: Schema.optional(Schema.Number)
+	},
+	ResetView: {},
+	PanViewport: {
+		x: Schema.Number,
+		y: Schema.Number
+	}
 })
 
-export const StemWhiteboardMachine = Machine.make({
+type StemWhiteboardStateSchemas = {
+	readonly "": typeof StemWhiteboardRoot extends Machine.State<infer Node>
+		? Node
+		: never
+}
+
+export type StemWhiteboardMachineType = Machine.Machine<
+	StemWhiteboardStateSchemas,
+	Machine.Machine.EventProtocolSchemas<typeof StemWhiteboardEvents>,
+	typeof WhiteboardScene,
+	never
+>
+
+export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 	root: StemWhiteboardRoot,
 	input: WhiteboardScene,
 	events: StemWhiteboardEvents
@@ -894,7 +925,11 @@ export const StemWhiteboardMachine = Machine.make({
 								present: root.present,
 								future: root.future
 							},
-							emptyWhiteboardScene()
+							{
+								...emptyWhiteboardScene(),
+								background: root.present.background,
+								view: root.present.view
+							}
 						)
 						return {
 							target: undefined,
@@ -909,6 +944,74 @@ export const StemWhiteboardMachine = Machine.make({
 							}
 						}
 					}
+				},
+				SetBackground: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							past: root.past,
+							present: setWhiteboardBackground(root.present, event.background),
+							future: root.future,
+							activeTool: root.activeTool,
+							strokeColor: root.strokeColor,
+							strokeWidth: root.strokeWidth,
+							draftElement: root.draftElement
+						}
+					})
+				},
+				AdjustZoom: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							past: root.past,
+							present: applyWhiteboardZoom(root.present, {
+								delta: event.delta,
+								anchorX: event.anchorX,
+								anchorY: event.anchorY
+							}),
+							future: root.future,
+							activeTool: root.activeTool,
+							strokeColor: root.strokeColor,
+							strokeWidth: root.strokeWidth,
+							draftElement: root.draftElement
+						}
+					})
+				},
+				ResetView: {
+					target: "Active",
+					update: "root",
+					data: ({ root }) => ({
+						target: undefined,
+						update: {
+							past: root.past,
+							present: resetWhiteboardView(root.present),
+							future: root.future,
+							activeTool: root.activeTool,
+							strokeColor: root.strokeColor,
+							strokeWidth: root.strokeWidth,
+							draftElement: root.draftElement
+						}
+					})
+				},
+				PanViewport: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							past: root.past,
+							present: panWhiteboardView(root.present, event.x, event.y),
+							future: root.future,
+							activeTool: root.activeTool,
+							strokeColor: root.strokeColor,
+							strokeWidth: root.strokeWidth,
+							draftElement: root.draftElement
+						}
+					})
 				}
 			}
 		}
@@ -1110,6 +1213,86 @@ export const ConceptStudyStudioMachine = Machine.make({
 							customBranchLabel: root.customBranchLabel,
 							customMindMapJson: root.customMindMapJson,
 							importedQuizJson: event.json
+						}
+					})
+				}
+			}
+		}
+	}
+})
+
+export const StudyStudioChromeInput = Schema.Struct({
+	initialTool: StudyStudioTabSchema,
+	initialPanelFolded: Schema.optional(Schema.Boolean)
+})
+export type StudyStudioChromeInput = typeof StudyStudioChromeInput.Type
+
+export const StudyStudioChromeRoot = Machine.state({
+	fields: {
+		activeTool: StudyStudioTabSchema,
+		panelFolded: Schema.Boolean
+	},
+	states: {
+		Active: {}
+	}
+})
+
+export const StudyStudioChromeEvents = Machine.events({
+	SelectTool: {
+		tool: StudyStudioTabSchema
+	},
+	TogglePanelFold: {},
+	SetPanelFolded: {
+		folded: Schema.Boolean
+	}
+})
+
+export const StudyStudioChromeMachine = Machine.make({
+	root: StudyStudioChromeRoot,
+	input: StudyStudioChromeInput,
+	events: StudyStudioChromeEvents
+}).handle({
+	root: ({ input }) => ({
+		activeTool: input.initialTool,
+		panelFolded: input.initialPanelFolded ?? false
+	}),
+	initial: {
+		target: "Active"
+	},
+	on: {},
+	states: {
+		Active: {
+			on: {
+				SelectTool: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							activeTool: event.tool,
+							panelFolded: root.panelFolded
+						}
+					})
+				},
+				TogglePanelFold: {
+					target: "Active",
+					update: "root",
+					data: ({ root }) => ({
+						target: undefined,
+						update: {
+							activeTool: root.activeTool,
+							panelFolded: !root.panelFolded
+						}
+					})
+				},
+				SetPanelFolded: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							activeTool: root.activeTool,
+							panelFolded: event.folded
 						}
 					})
 				}
