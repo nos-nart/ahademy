@@ -1,7 +1,6 @@
 import { Machine } from "@typeonce/effect-machine"
 import { Schema } from "effect"
 import {
-	AnatomyScene,
 	applyWhiteboardZoom,
 	DEFAULT_WHITEBOARD_STYLE,
 	emptyWhiteboardScene,
@@ -505,180 +504,6 @@ export const MindMapViewerMachine = Machine.make({
 	}
 })
 
-export const AnatomyPanelTab = Schema.Literals(["steps", "parts"])
-export type AnatomyPanelTab = typeof AnatomyPanelTab.Type
-
-export const AnatomyStageRoot = Machine.state({
-	fields: {
-		scene: AnatomyScene,
-		stepIndex: Schema.Number,
-		exploded: Schema.Boolean,
-		hoveredId: Schema.NullOr(Schema.String),
-		selectedId: Schema.NullOr(Schema.String),
-		panelTab: AnatomyPanelTab
-	},
-	states: {
-		Active: {}
-	}
-})
-
-export const AnatomyStageEvents = Machine.events({
-	SelectStep: {
-		stepIndex: Schema.Number
-	},
-	StepDelta: {
-		delta: Schema.Number
-	},
-	ToggleExplode: {},
-	HoverPart: {
-		partId: Schema.NullOr(Schema.String)
-	},
-	SelectPart: {
-		partId: Schema.NullOr(Schema.String)
-	},
-	SelectTab: {
-		tab: AnatomyPanelTab
-	},
-	ResetStage: {}
-})
-
-export const AnatomyStageMachine = Machine.make({
-	root: AnatomyStageRoot,
-	input: AnatomyScene,
-	events: AnatomyStageEvents
-}).handle({
-	root: ({ input }) => ({
-		scene: input,
-		stepIndex: 0,
-		exploded: false,
-		hoveredId: null,
-		selectedId: null,
-		panelTab: "steps"
-	}),
-	initial: {
-		target: "Active"
-	},
-	on: {},
-	states: {
-		Active: {
-			on: {
-				SelectStep: {
-					target: "Active",
-					update: "root",
-					data: ({ event, root }) => {
-						const total = Math.max(1, root.scene.steps.length)
-						return {
-							target: undefined,
-							update: {
-								scene: root.scene,
-								stepIndex: Math.max(0, Math.min(total - 1, event.stepIndex)),
-								exploded: root.exploded,
-								hoveredId: root.hoveredId,
-								selectedId: root.selectedId,
-								panelTab: root.panelTab
-							}
-						}
-					}
-				},
-				StepDelta: {
-					target: "Active",
-					update: "root",
-					data: ({ event, root }) => {
-						const total = Math.max(1, root.scene.steps.length)
-						return {
-							target: undefined,
-							update: {
-								scene: root.scene,
-								stepIndex: (root.stepIndex + event.delta + total) % total,
-								exploded: root.exploded,
-								hoveredId: root.hoveredId,
-								selectedId: root.selectedId,
-								panelTab: root.panelTab
-							}
-						}
-					}
-				},
-				ToggleExplode: {
-					target: "Active",
-					update: "root",
-					data: ({ root }) => ({
-						target: undefined,
-						update: {
-							scene: root.scene,
-							stepIndex: root.stepIndex,
-							exploded: !root.exploded,
-							hoveredId: root.hoveredId,
-							selectedId: root.selectedId,
-							panelTab: root.panelTab
-						}
-					})
-				},
-				HoverPart: {
-					target: "Active",
-					update: "root",
-					data: ({ event, root }) => ({
-						target: undefined,
-						update: {
-							scene: root.scene,
-							stepIndex: root.stepIndex,
-							exploded: root.exploded,
-							hoveredId: event.partId,
-							selectedId: root.selectedId,
-							panelTab: root.panelTab
-						}
-					})
-				},
-				SelectPart: {
-					target: "Active",
-					update: "root",
-					data: ({ event, root }) => ({
-						target: undefined,
-						update: {
-							scene: root.scene,
-							stepIndex: root.stepIndex,
-							exploded: root.exploded,
-							hoveredId: root.hoveredId,
-							selectedId:
-								root.selectedId === event.partId ? null : event.partId,
-							panelTab: event.partId !== null ? "parts" : root.panelTab
-						}
-					})
-				},
-				SelectTab: {
-					target: "Active",
-					update: "root",
-					data: ({ event, root }) => ({
-						target: undefined,
-						update: {
-							scene: root.scene,
-							stepIndex: root.stepIndex,
-							exploded: root.exploded,
-							hoveredId: root.hoveredId,
-							selectedId: root.selectedId,
-							panelTab: event.tab
-						}
-					})
-				},
-				ResetStage: {
-					target: "Active",
-					update: "root",
-					data: ({ root }) => ({
-						target: undefined,
-						update: {
-							scene: root.scene,
-							stepIndex: 0,
-							exploded: false,
-							hoveredId: null,
-							selectedId: null,
-							panelTab: "steps"
-						}
-					})
-				}
-			}
-		}
-	}
-})
-
 export const WhiteboardToolKindSchema = Schema.Literals([
 	"select",
 	"hand",
@@ -1022,7 +847,6 @@ export const StudyStudioTabSchema = Schema.Literals([
 	"flashcards",
 	"quiz",
 	"mindmap",
-	"anatomy",
 	"whiteboard"
 ])
 export type StudyStudioTabSchema = typeof StudyStudioTabSchema.Type

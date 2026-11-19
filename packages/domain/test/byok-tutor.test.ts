@@ -1631,41 +1631,40 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 			"flashcards",
 			"quiz",
 			"mindmap",
-			"anatomy",
 			"whiteboard"
 		])
 
-		const trigger = detectComposerSkillTrigger("Giải thích câu này @an")
+		const trigger = detectComposerSkillTrigger("Giải thích câu này @mi")
 		expect(trigger).toEqual({
-			query: "an",
+			query: "mi",
 			rangeStart: 19,
 			rangeEnd: 22
 		})
 		expect(detectComposerSkillTrigger("email student@school.edu.vn")).toBeNull()
 
-		const filtered = filterLocalTutorSkills("an")
-		expect(filtered.map((s) => s.id)).toEqual(["anatomy"])
+		const filtered = filterLocalTutorSkills("mi")
+		expect(filtered.map((s) => s.id)).toEqual(["mindmap"])
 
 		const applied = applyComposerSkillSelection(
-			"Giải thích câu này @an",
+			"Giải thích câu này @mi",
 			trigger!,
-			"anatomy"
+			"mindmap"
 		)
-		expect(applied.text).toBe("Giải thích câu này @anatomy ")
+		expect(applied.text).toBe("Giải thích câu này @mindmap ")
 
 		const extracted = extractInlineTutorSkills(
-			"@eli5 @anatomy Vì sao v = sqrt(2gh)?"
+			"@eli5 @mindmap Vì sao v = sqrt(2gh)?"
 		)
-		expect(extracted.map((s) => s.id)).toEqual(["eli5", "anatomy"])
+		expect(extracted.map((s) => s.id)).toEqual(["eli5", "mindmap"])
 
 		const enriched = enrichPromptWithLocalTutorSkills(
-			"@eli5 @anatomy Vì sao v = sqrt(2gh)?",
+			"@eli5 @mindmap Vì sao v = sqrt(2gh)?",
 			"vi"
 		)
 		expect(enriched.coachingStyleOverride).toBe("eli5")
-		expect(enriched.studioTabOverride).toBe("anatomy")
+		expect(enriched.studioTabOverride).toBe("mindmap")
 		expect(enriched.enrichedQuestion).toContain("Vì sao v = sqrt(2gh)?")
 		expect(enriched.enrichedQuestion).toContain("[Kỹ năng @eli5:")
-		expect(enriched.enrichedQuestion).toContain("[Kỹ năng @anatomy:")
+		expect(enriched.enrichedQuestion).toContain("[Kỹ năng @mindmap:")
 	})
 })

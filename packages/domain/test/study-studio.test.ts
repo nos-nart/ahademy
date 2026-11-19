@@ -13,7 +13,6 @@ import {
 	decodeQuizImportPayload,
 	decodeWhiteboardImportPayload,
 	decodeWhiteboardScene,
-	deriveAnatomySceneFromConceptPack,
 	deriveFlashcardDeckFromConceptPack,
 	deriveMindMapFromConceptPack,
 	deriveRapidQuizFromConceptPack,
@@ -38,9 +37,9 @@ import {
 	StudyStudioChromeMachine,
 	StudyStudioStorageModeSchema,
 	StudyStudioSurfaceSchema,
+	StudyStudioTabSchema,
 	undoWhiteboardHistory,
 	UserId,
-	validateAnatomyScene,
 	WHITEBOARD_ZOOM_MAX,
 	WHITEBOARD_ZOOM_MIN,
 	WHITEBOARD_ZOOM_STEP,
@@ -165,7 +164,7 @@ const SAMPLE_STUDIO_PACK: ConceptPack = {
 	]
 }
 
-describe("Study Studio deterministic derivations and Whiteboard / Anatomy schemas", () => {
+describe("Study Studio deterministic derivations and Whiteboard schemas", () => {
 	it("derives flashcards covering ELI5, formulas, trap rules, and solution methods", () => {
 		const deck = deriveFlashcardDeckFromConceptPack(SAMPLE_STUDIO_PACK, "vi")
 
@@ -209,26 +208,12 @@ describe("Study Studio deterministic derivations and Whiteboard / Anatomy schema
 		expect(expandedLayout.edges[0]?.d).toContain("C")
 	})
 
-	it("derives and validates an isometric 2.5D Anatomy scene with assemblies, parts, and animated steps", () => {
-		const scene = deriveAnatomySceneFromConceptPack(SAMPLE_STUDIO_PACK, "vi")
-		const validated = validateAnatomyScene(scene)
-
-		expect(validated.title).toContain("Dao động điều hòa")
-		expect(validated.assemblies.length).toBeGreaterThanOrEqual(2)
-		expect(validated.parts.length).toBeGreaterThanOrEqual(4)
-		expect(validated.steps.length).toBeGreaterThanOrEqual(2)
-		expect(
-			validated.parts.some((part) => part.geometry.kind === "spring")
-		).toBe(true)
-	})
-
 	it("bundles all Study Studio artifacts via deriveStudyStudioFromConceptPack", () => {
 		const studio = deriveStudyStudioFromConceptPack(SAMPLE_STUDIO_PACK, "en")
 
 		expect(studio.flashcards.cards.length).toBeGreaterThanOrEqual(4)
 		expect(studio.quiz.questions.length).toBeGreaterThanOrEqual(3)
 		expect(studio.mindMap.children.length).toBeGreaterThanOrEqual(3)
-		expect(studio.anatomy.parts.length).toBeGreaterThanOrEqual(4)
 	})
 
 	it("encodes, decodes, and manages undo/redo history for Whiteboard scenes while dropping malformed elements", () => {
@@ -311,30 +296,7 @@ describe("Study Studio deterministic derivations and Whiteboard / Anatomy schema
 		expect(recovered.elements[0]?.id).toBe("el-1")
 	})
 
-	it("generates distinct subject-authentic 2.5D Anatomy stages and clean RHS formula distractors", () => {
-		const subjects = [
-			"chemistry",
-			"math",
-			"biology",
-			"informatics",
-			"natural_science"
-		] as const
-		const firstPartIds = new Set<string>()
-		for (const subject of subjects) {
-			const scene = deriveAnatomySceneFromConceptPack(
-				{
-					...SAMPLE_STUDIO_PACK,
-					subject
-				},
-				"vi"
-			)
-			expect(scene.assemblies.length).toBeGreaterThanOrEqual(2)
-			expect(scene.parts.length).toBeGreaterThanOrEqual(5)
-			expect(scene.steps.length).toBeGreaterThanOrEqual(2)
-			firstPartIds.add(scene.parts[0]!.id)
-		}
-		expect(firstPartIds.size).toBe(subjects.length)
-
+	it("generates clean RHS formula distractors", () => {
 		const quiz = deriveRapidQuizFromConceptPack(SAMPLE_STUDIO_PACK, "vi")
 		const ruleItem = quiz.questions.find((q) => q.id.endsWith(":quiz:rule"))
 		expect(ruleItem).toBeDefined()
@@ -447,11 +409,22 @@ describe("Study Studio deterministic derivations and Whiteboard / Anatomy schema
 			Schema.decodeUnknownOption(StudyStudioSurfaceSchema)("floating")._tag
 		).toBe("None")
 
-		for (const mode of ["db", "hybrid", "offline", "interactive"] as const) {
+		for (const mode of ["db", "hybrid", "offline"] as const) {
 			expect(Schema.decodeUnknownSync(StudyStudioStorageModeSchema)(mode)).toBe(
 				mode
 			)
 		}
+		expect(
+			Schema.decodeUnknownOption(StudyStudioStorageModeSchema)("interactive")
+				._tag
+		).toBe("None")
+
+		for (const tab of ["flashcards", "quiz", "mindmap", "whiteboard"] as const) {
+			expect(Schema.decodeUnknownSync(StudyStudioTabSchema)(tab)).toBe(tab)
+		}
+		expect(
+			Schema.decodeUnknownOption(StudyStudioTabSchema)("anatomy")._tag
+		).toBe("None")
 
 		const sampleRect: WhiteboardElement = {
 			id: "cam-rect-1",
@@ -610,17 +583,17 @@ describe("Study Studio deterministic derivations and Whiteboard / Anatomy schema
 				const foldedInitialTrace = yield* MachineTest.run(
 					StudyStudioChromeMachine,
 					{
-						input: { initialTool: "anatomy", initialPanelFolded: true },
+						input: { initialTool: "mindmap", initialPanelFolded: true },
 						events: [{ _tag: "TogglePanelFold" }]
 					}
 				)
 				yield* MachineTest.verify(StudyStudioChromeMachine, foldedInitialTrace)
 				expect(foldedInitialTrace.initial.startingState.value).toMatchObject({
-					activeTool: "anatomy",
+					activeTool: "mindmap",
 					panelFolded: true
 				})
 				expect(foldedInitialTrace.steps[0]?.after.value).toMatchObject({
-					activeTool: "anatomy",
+					activeTool: "mindmap",
 					panelFolded: false
 				})
 			})

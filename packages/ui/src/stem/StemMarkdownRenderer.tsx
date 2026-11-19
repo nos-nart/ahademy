@@ -7,7 +7,6 @@ import { Effect } from "effect"
 import { memo, type ReactNode, useState } from "react"
 import { Badge } from "../components/badge"
 import { Button } from "../components/button"
-import { AnatomyStageViewer } from "../study-studio/AnatomyStageViewer"
 import {
 	type Math3DProjectionResult,
 	projectMath3DToSvg
@@ -18,7 +17,7 @@ import {
 } from "./stem-lru-cache"
 
 const FENCE_SPLIT_REGEX =
-	/```(math-2d|math-3d|chem-2d|bio-diagram|cs-graph|anatomy-3d)\s*\n([\s\S]*?)```/g
+	/```(math-2d|math-3d|chem-2d|bio-diagram|cs-graph)\s*\n([\s\S]*?)```/g
 
 const PROSE_TOKEN_REGEX =
 	/(!\[([^\]]*)\]\(([^)\s]+)\)|\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g
@@ -1744,14 +1743,6 @@ export const MemoizedStemFenceBlock = memo(
 								{spec.sequenceTemplate}
 							</p>
 						)}
-				</figure>
-			)
-		}
-
-		if (spec._tag === "anatomy-3d") {
-			return (
-				<figure data-stem-block="anatomy-3d" className="my-3">
-					<AnatomyStageViewer resetKey={cacheKey} scene={spec.scene} />
 				</figure>
 			)
 		}

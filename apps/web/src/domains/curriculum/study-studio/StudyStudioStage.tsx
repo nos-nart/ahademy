@@ -20,7 +20,6 @@ import {
 	type UserId
 } from "@ahademy/domain"
 import {
-	AnatomyStageViewer,
 	Badge,
 	Button,
 	FlashcardDeckViewer,
@@ -666,15 +665,6 @@ export function StudyStudioStage({
 				</div>
 			)
 		}
-		case "anatomy":
-			return (
-				<AnatomyStageViewer
-					resetKey={`${resetKey}:${pack.conceptId}:anatomy`}
-					scene={studyStudio.anatomy}
-					locale={locale}
-					surface={surface}
-				/>
-			)
 		case "whiteboard":
 			return (
 				<StemWhiteboard

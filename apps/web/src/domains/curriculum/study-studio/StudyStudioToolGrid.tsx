@@ -68,22 +68,6 @@ function renderStudioToolIcon(tool: StudyStudioTab): ReactNode {
 					<path d="M12 7.5v4.5M12 12L6 15.5M12 12l6 3.5" />
 				</svg>
 			)
-		case "anatomy":
-			return (
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="2"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-					className="size-4"
-					aria-hidden="true"
-				>
-					<path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" />
-					<path d="m4 7.5 8 4.5 8-4.5M12 12v9" />
-				</svg>
-			)
 		case "whiteboard":
 			return (
 				<svg
@@ -139,35 +123,6 @@ export function StudyStudioToolGrid({
 							) : null}
 						</span>
 					)
-
-					if (item.fullWidthTile) {
-						return (
-							<button
-								key={item.id}
-								type="button"
-								data-slot={item.slot}
-								aria-pressed={isActive}
-								onClick={() => onSelectTool(item.id)}
-								className={`col-span-2 flex cursor-pointer items-center justify-between gap-2.5 rounded border-2 px-3 py-2.5 text-left transition-all ${
-									isActive
-										? "border-primary-border bg-primary/10 text-foreground elevate elevate-primary"
-										: "border-border bg-background text-foreground hover:border-primary-border hover:bg-accent"
-								}`}
-							>
-								<span className="flex min-w-0 items-center gap-2.5">
-									<span
-										className={`flex size-7 shrink-0 items-center justify-center rounded ${item.iconClassName}`}
-									>
-										{renderStudioToolIcon(item.id)}
-									</span>
-									<span className="whitespace-normal text-left text-[13px] font-medium leading-snug text-foreground">
-										{item.label}
-									</span>
-								</span>
-								{tileBadges}
-							</button>
-						)
-					}
 
 					return (
 						<button

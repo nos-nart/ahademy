@@ -34,7 +34,7 @@ export const TUTOR_WORKSPACE_COPY: Readonly<
 		sourceLessonLabel: "Bài học nguồn",
 		providerSetupToggleLabel: "Cấu hình Nhà cung cấp & API Key",
 		rightTabProblemLabel: "Đề bài & Bài tập",
-		rightTabStudioLabel: "Study Studio (5 công cụ)",
+		rightTabStudioLabel: "Study Studio (4 công cụ)",
 		rightTabSolutionLabel: "Lời giải 4 bước",
 		skillButtonLabel: "@ Kỹ năng",
 		skillMenuTitle: "Chọn kỹ năng cục bộ (@skill)",
@@ -54,7 +54,7 @@ export const TUTOR_WORKSPACE_COPY: Readonly<
 		sourceLessonLabel: "Source Lesson",
 		providerSetupToggleLabel: "Provider & API Key Setup",
 		rightTabProblemLabel: "Exercise / Problem",
-		rightTabStudioLabel: "Study Studio (5 tools)",
+		rightTabStudioLabel: "Study Studio (4 tools)",
 		rightTabSolutionLabel: "4-Step Solution",
 		skillButtonLabel: "@ Skills",
 		skillMenuTitle: "Select a local skill (@skill)",
@@ -73,7 +73,6 @@ export type LocalTutorSkillId =
 	| "flashcards"
 	| "quiz"
 	| "mindmap"
-	| "anatomy"
 	| "whiteboard"
 
 export type LocalTutorSkillKind = "coaching" | "studio"
@@ -206,25 +205,6 @@ export const LOCAL_TUTOR_SKILLS: ReadonlyArray<LocalTutorSkillDefinition> = [
 		keywords: ["mindmap", "tree", "so do tu duy", "nhanh"]
 	},
 	{
-		id: "anatomy",
-		mentionToken: "@anatomy",
-		kind: "studio",
-		studioTab: "anatomy",
-		label: {
-			vi: "Mô hình 2.5D (Anatomy)",
-			en: "2.5D Anatomy Stage"
-		},
-		description: {
-			vi: "Mở mô hình trực quan 2.5D ở khung bên phải và giải thích từng thành phần.",
-			en: "Open the 2.5D Anatomy viewer in the right panel and inspect components."
-		},
-		promptInstruction: {
-			vi: "[Kỹ năng @anatomy: Hãy giải thích cấu trúc trực quan và vai trò của từng bộ phận/thành phần trong mô hình bài học.]",
-			en: "[Skill @anatomy: Explain the spatial structure and functional role of each component in the model.]"
-		},
-		keywords: ["anatomy", "3d", "2.5d", "mo hinh", "cau truc"]
-	},
-	{
 		id: "whiteboard",
 		mentionToken: "@whiteboard",
 		kind: "studio",
@@ -340,7 +320,7 @@ export const applyComposerSkillSelection = (
 }
 
 const INLINE_SKILL_MENTION_REGEX =
-	/(?:^|\s)@(eli5|step-hint|formula|flashcards|quiz|mindmap|anatomy|whiteboard)(?=\s|$|[.,!?;:])/gi
+	/(?:^|\s)@(eli5|step-hint|formula|flashcards|quiz|mindmap|whiteboard)(?=\s|$|[.,!?;:])/gi
 
 export const extractInlineTutorSkills = (
 	text: string

@@ -7,11 +7,9 @@ import {
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
 import {
-	AnatomyStageViewer,
 	FlashcardDeckViewer,
 	MindMapTreeViewer,
-	RapidQuizViewer,
-	StemMarkdownRenderer
+	RapidQuizViewer
 } from "../src/index"
 
 const TEST_PACK: ConceptPack = {
@@ -126,37 +124,6 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		expect(html).toContain("Con lắc lò xo điều hòa")
 		expect(html).toContain("ω = √((k)/(m))")
 		expect(html).not.toContain("\\sqrt")
-	})
-
-	it("renders AnatomyStageViewer with isometric 2.5D SVG parts, explode toggle, step player, and parts tab", () => {
-		const html = renderToStaticMarkup(
-			<AnatomyStageViewer
-				resetKey="test-anatomy-1"
-				scene={studio.anatomy}
-				locale="vi"
-			/>
-		)
-
-		expect(html).toContain('data-slot="anatomy-stage-viewer"')
-		expect(html).toContain('data-slot="anatomy-explode-toggle"')
-		expect(html).toContain('data-slot="anatomy-svg-stage"')
-		expect(html).toContain("Con lắc lò xo điều hòa")
-	})
-
-	it("renders anatomy-3d fenced blocks inside StemMarkdownRenderer", () => {
-		const md = [
-			"Mô hình giải phẫu cơ học:",
-			"```anatomy-3d",
-			JSON.stringify({
-				title: "Con lắc lò xo 2.5D",
-				object: "Hệ dao động điều hòa."
-			}),
-			"```"
-		].join("\n")
-
-		const html = renderToStaticMarkup(<StemMarkdownRenderer markdown={md} />)
-		expect(html).toContain('data-stem-block="anatomy-3d"')
-		expect(html).toContain('data-slot="anatomy-stage-viewer"')
 	})
 
 	it("renders FlashcardDeckViewer in canvas surface with generous flip card and default embedded parity", () => {
@@ -280,52 +247,6 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		expect(canvasHtml).toContain("Thêm nhánh cá nhân")
 		expect(canvasHtml).toContain("rounded border-2 border-border")
 		expect(canvasHtml).toContain("elevate")
-		expect(canvasHtml).not.toContain("rounded-2xl")
-		expect(canvasHtml).not.toContain("rounded-xl")
-		expect(canvasHtml).not.toContain("backdrop-blur")
-	})
-
-	it("renders AnatomyStageViewer and AnatomyInspectorPanel in canvas surface with scalable SVG, floating dock, and right inspector", () => {
-		const embeddedHtml = renderToStaticMarkup(
-			<AnatomyStageViewer
-				resetKey="test-anatomy-embedded"
-				scene={studio.anatomy}
-				locale="vi"
-			/>
-		)
-		const canvasHtml = renderToStaticMarkup(
-			<AnatomyStageViewer
-				resetKey="test-anatomy-canvas"
-				scene={studio.anatomy}
-				locale="vi"
-				surface="canvas"
-			/>
-		)
-
-		expect(embeddedHtml).toContain('data-surface="embedded"')
-		expect(embeddedHtml).toContain("rounded border-2 border-border bg-card p-4")
-		expect(embeddedHtml).toContain("h-64")
-
-		expect(canvasHtml).toContain('data-slot="anatomy-stage-viewer"')
-		expect(canvasHtml).toContain('data-surface="canvas"')
-		expect(canvasHtml).not.toContain(
-			"rounded border-2 border-border bg-card p-4"
-		)
-		expect(canvasHtml).not.toContain("my-2 h-64 w-full")
-		expect(canvasHtml).toContain("max-h-[34rem]")
-		expect(canvasHtml).toContain(
-			"color-mix(in oklab, var(--color-foreground) 14%, transparent)"
-		)
-		expect(canvasHtml).toContain('data-slot="anatomy-svg-stage"')
-		expect(canvasHtml).toContain('data-slot="anatomy-canvas-dock"')
-		expect(canvasHtml).toContain('data-slot="anatomy-live-readout"')
-		expect(canvasHtml).toContain('data-slot="anatomy-explode-toggle"')
-		expect(canvasHtml).toContain('data-slot="anatomy-inspector-panel"')
-		expect(canvasHtml).toContain('data-slot="anatomy-tab-steps"')
-		expect(canvasHtml).toContain('data-slot="anatomy-tab-parts"')
-		expect(canvasHtml).toContain("xl:w-[19.5rem]")
-		expect(canvasHtml).toContain("rounded border-2 border-border")
-		expect(canvasHtml).toContain("elevate elevate-muted")
 		expect(canvasHtml).not.toContain("rounded-2xl")
 		expect(canvasHtml).not.toContain("rounded-xl")
 		expect(canvasHtml).not.toContain("backdrop-blur")

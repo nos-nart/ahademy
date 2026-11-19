@@ -43,8 +43,7 @@ const STEM_FENCE_LANGUAGES = new Set([
 	"math-3d",
 	"chem-2d",
 	"bio-diagram",
-	"cs-graph",
-	"anatomy-3d"
+	"cs-graph"
 ])
 
 const comarkDocCache = new Map<string, ComarkDocument>()

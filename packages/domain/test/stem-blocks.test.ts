@@ -230,19 +230,6 @@ describe("Multi-subject taxonomy and STEM block schemas", () => {
 				expect(surfaceMath3D.surfaceExpression).toBe("x^2 - y^2")
 				expect(surfaceMath3D.vertices.length).toBeGreaterThanOrEqual(4)
 			}
-
-			const anatomyBlock = yield* decodeStemBlockFence(
-				"anatomy-3d",
-				JSON.stringify({
-					title: "Con lắc lò xo thẳng đứng",
-					object: "Hệ dao động điều hòa gồm giá đỡ, lò xo và vật nặng."
-				})
-			)
-			expect(anatomyBlock._tag).toBe("anatomy-3d")
-			if (anatomyBlock._tag === "anatomy-3d") {
-				expect(anatomyBlock.scene.parts.length).toBeGreaterThanOrEqual(2)
-				expect(anatomyBlock.scene.steps.length).toBeGreaterThanOrEqual(1)
-			}
 		})
 	)
 })

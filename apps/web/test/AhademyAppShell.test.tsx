@@ -1245,7 +1245,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(capturedRpcBody).toContain('"query":"le chatelier"')
 	})
 
-	it("renders Study Studio (Flashcards, Rapid Quiz, Mind Map, 2.5D Anatomy, Whiteboard), keeps ExamSimulator free of inline Whiteboard, and opens Chat panel in ByokHomeworkSolverDrawer", async () => {
+	it("renders Study Studio (Flashcards, Rapid Quiz, Mind Map, Whiteboard), keeps ExamSimulator free of inline Whiteboard, and opens Chat panel in ByokHomeworkSolverDrawer", async () => {
 		const samplePack = HIGH_SCHOOL_SEED_PACKS[0]
 		expect(samplePack).toBeDefined()
 		if (!samplePack) {
@@ -1266,7 +1266,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(flashcardsHtml).toContain('data-slot="studio-tab-flashcards"')
 		expect(flashcardsHtml).toContain('data-slot="studio-tab-quiz"')
 		expect(flashcardsHtml).toContain('data-slot="studio-tab-mindmap"')
-		expect(flashcardsHtml).toContain('data-slot="studio-tab-anatomy"')
+		expect(flashcardsHtml).not.toContain('data-slot="studio-tab-anatomy"')
 		expect(flashcardsHtml).toContain('data-slot="studio-tab-whiteboard"')
 		expect(flashcardsHtml).toContain('data-slot="flashcard-deck-viewer"')
 
@@ -1287,15 +1287,6 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			/>
 		)
 		expect(mindMapHtml).toContain('data-slot="mind-map-tree-viewer"')
-
-		const anatomyHtml = renderToStaticMarkup(
-			<ConceptReader
-				resetKey="test-anatomy"
-				pack={samplePack}
-				defaultStudioTab="anatomy"
-			/>
-		)
-		expect(anatomyHtml).toContain('data-slot="anatomy-stage-viewer"')
 
 		const whiteboardHtml = renderToStaticMarkup(
 			<ConceptReader
@@ -1457,14 +1448,6 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			'data-slot="flashcard-deck-viewer"'
 		)
 
-		const dedicatedAnatomyPageHtml = renderToStaticMarkup(
-			<AhademyAppShell initialTab="studio" initialStudioTool="anatomy" />
-		)
-		expect(dedicatedAnatomyPageHtml).toContain(
-			'data-slot="anatomy-stage-viewer"'
-		)
-		expect(dedicatedAnatomyPageHtml).toContain('data-surface="canvas"')
-
 		const foldedStudioHtml = renderToStaticMarkup(
 			<StudyStudioWorkspace
 				pack={samplePack}
@@ -1544,7 +1527,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(populatedWbHtml).toContain('data-slot="whiteboard-viewport-layer"')
 	})
 
-	it("renders full-screen /studio canvas workspace without header/footer, foldable left Studio panel, tldraw whiteboard controls, all 5 tools, and persistent /studio/$tool router", async () => {
+	it("renders full-screen /studio canvas workspace without header/footer, foldable left Studio panel, tldraw whiteboard controls, all 4 tools, and persistent /studio/$tool router", async () => {
 		const samplePack = HIGH_SCHOOL_SEED_PACKS[0]
 		expect(samplePack).toBeDefined()
 		if (!samplePack) {
@@ -1555,7 +1538,6 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			["flashcards", "flashcard-deck-viewer"],
 			["quiz", "rapid-quiz-viewer"],
 			["mindmap", "mind-map-tree-viewer"],
-			["anatomy", "anatomy-stage-viewer"],
 			["whiteboard", "stem-whiteboard"]
 		] as const) {
 			const embeddedHtml = renderToStaticMarkup(
@@ -1670,14 +1652,6 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(dedicatedFlashcardsPageHtml).toContain('data-surface="canvas"')
 
-		const dedicatedAnatomyPageHtml = renderToStaticMarkup(
-			<AhademyAppShell initialTab="studio" initialStudioTool="anatomy" />
-		)
-		expect(dedicatedAnatomyPageHtml).toContain(
-			'data-slot="anatomy-stage-viewer"'
-		)
-		expect(dedicatedAnatomyPageHtml).toContain('data-surface="canvas"')
-
 		const foldedStudioHtml = renderToStaticMarkup(
 			<StudyStudioWorkspace
 				pack={samplePack}
@@ -1712,7 +1686,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(reloadedScene.background).toBeDefined()
 
 		expect(normalizeStudioToolRouteParam("whiteboard")).toBe("whiteboard")
-		expect(normalizeStudioToolRouteParam("anatomy")).toBe("anatomy")
+		expect(normalizeStudioToolRouteParam("anatomy")).toBe("flashcards")
 		expect(normalizeStudioToolRouteParam("unknown-tool")).toBe("flashcards")
 		expect(normalizeStudioToolRouteParam(undefined)).toBe("flashcards")
 

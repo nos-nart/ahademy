@@ -129,16 +129,14 @@ function ConceptStudyStudioSectionBody({
 				flashcardsCount:
 					studyStudio.flashcards.cards.length + conceptCustomFlashcardsCount,
 				quizCount: (decodedImportedQuizDeck ?? studyStudio.quiz).questions
-					.length,
-				anatomyPartsCount: studyStudio.anatomy.parts.length
+					.length
 			}),
 		[
 			t.studio,
 			studyStudio.flashcards.cards.length,
 			conceptCustomFlashcardsCount,
 			decodedImportedQuizDeck,
-			studyStudio.quiz,
-			studyStudio.anatomy.parts.length
+			studyStudio.quiz
 		]
 	)
 

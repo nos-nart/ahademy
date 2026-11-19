@@ -480,7 +480,6 @@ export interface I18nMessages {
 		readonly tabFlashcards: string
 		readonly tabQuiz: string
 		readonly tabMindmap: string
-		readonly tabAnatomy: string
 		readonly tabWhiteboard: string
 		readonly panelTitle: string
 		readonly panelSubtitle: string
@@ -497,7 +496,6 @@ export interface I18nMessages {
 		readonly storageDb: string
 		readonly storageHybrid: string
 		readonly storageOffline: string
-		readonly storageInteractive: string
 		readonly customFlashcardTitle: string
 		readonly customFlashcardSubtitle: string
 		readonly customFrontPlaceholder: string
@@ -1013,7 +1011,6 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			tabFlashcards: m.studio_tab_flashcards({}, opt),
 			tabQuiz: m.studio_tab_quiz({}, opt),
 			tabMindmap: m.studio_tab_mindmap({}, opt),
-			tabAnatomy: m.studio_tab_anatomy({}, opt),
 			tabWhiteboard: m.studio_tab_whiteboard({}, opt),
 			panelTitle: m.studio_panel_title({}, opt),
 			panelSubtitle: m.studio_panel_subtitle({}, opt),
@@ -1030,7 +1027,6 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			storageDb: m.studio_storage_db({}, opt),
 			storageHybrid: m.studio_storage_hybrid({}, opt),
 			storageOffline: m.studio_storage_offline({}, opt),
-			storageInteractive: m.studio_storage_interactive({}, opt),
 			customFlashcardTitle: m.studio_custom_flashcard_title({}, opt),
 			customFlashcardSubtitle: m.studio_custom_flashcard_subtitle({}, opt),
 			customFrontPlaceholder: m.studio_custom_front_placeholder({}, opt),

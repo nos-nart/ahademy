@@ -1,14 +1,12 @@
 import { Effect, Schema } from "effect"
 import { InvalidStemBlockError } from "./errors"
-import { AnatomyScene, validateAnatomyScene } from "./study-studio"
 
 export const STEM_FENCE_LANGUAGES = [
 	"math-2d",
 	"math-3d",
 	"chem-2d",
 	"bio-diagram",
-	"cs-graph",
-	"anatomy-3d"
+	"cs-graph"
 ] as const
 
 export type StemFenceLanguage = (typeof STEM_FENCE_LANGUAGES)[number]
@@ -118,19 +116,12 @@ export const CsGraphBlockSpec = Schema.Struct({
 })
 export type CsGraphBlockSpec = typeof CsGraphBlockSpec.Type
 
-export const Anatomy3DBlockSpec = Schema.Struct({
-	_tag: Schema.Literal("anatomy-3d"),
-	scene: AnatomyScene
-})
-export type Anatomy3DBlockSpec = typeof Anatomy3DBlockSpec.Type
-
 export const StemBlockSpec = Schema.Union([
 	Math2DBlockSpec,
 	Math3DBlockSpec,
 	Chem2DBlockSpec,
 	BioDiagramBlockSpec,
-	CsGraphBlockSpec,
-	Anatomy3DBlockSpec
+	CsGraphBlockSpec
 ])
 export type StemBlockSpec = typeof StemBlockSpec.Type
 
@@ -306,112 +297,6 @@ export const makeDefaultStemBlock = (
 					{ from: "B", to: "C", weight: 2 },
 					{ from: "A", to: "C", weight: 7 }
 				]
-			}
-		case "anatomy-3d":
-			return {
-				_tag: "anatomy-3d",
-				scene: validateAnatomyScene({
-					title: "Con lắc lò xo điều hòa",
-					object: "Cơ hệ gồm đế chuẩn, lò xo đàn hồi và vật nặng dao động.",
-					caption: "Mô hình giải phẫu cơ học 2.5D",
-					camera: { azimuth: 42, elevation: 28 },
-					assemblies: [
-						{
-							id: "frame",
-							name: "Khung đế chuẩn",
-							explode: { x: 0, y: 0, z: -24 }
-						},
-						{
-							id: "oscillator",
-							name: "Hệ lò xo & vật nặng",
-							explode: { x: 18, y: 0, z: 24 }
-						}
-					],
-					parts: [
-						{
-							id: "base",
-							name: "Bàn đế chuẩn",
-							role: "base",
-							assembly: "frame",
-							explanation: "Hệ quy chiếu đứng yên.",
-							geometry: {
-								kind: "box",
-								x: -80,
-								y: -45,
-								z: 0,
-								w: 160,
-								d: 90,
-								h: 12,
-								corner: 6,
-								details: ["grid", "ruler"]
-							}
-						},
-						{
-							id: "spring",
-							name: "Lò xo đàn hồi",
-							role: "mechanism",
-							assembly: "oscillator",
-							explanation: "Sinh lực đàn hồi F = -kx.",
-							geometry: {
-								kind: "spring",
-								axis: "x",
-								x: -55,
-								y: 0,
-								z: 32,
-								length: 64,
-								radius: 11,
-								turns: 7
-							}
-						},
-						{
-							id: "mass",
-							name: "Vật nặng m",
-							role: "subject",
-							assembly: "oscillator",
-							explanation: "Khối lượng m dao động quanh vị trí cân bằng.",
-							geometry: {
-								kind: "box",
-								x: 10,
-								y: -20,
-								z: 14,
-								w: 40,
-								d: 40,
-								h: 36,
-								corner: 5,
-								details: ["label"]
-							}
-						}
-					],
-					steps: [
-						{
-							title: "1. Vị trí cân bằng",
-							explanation: "Lò xo không biến dạng, hợp lực bằng 0.",
-							readout: "x = 0",
-							focus: ["base", "spring", "mass"],
-							moves: []
-						},
-						{
-							title: "2. Biên dương x = +A",
-							explanation: "Lò xo giãn cực đại, lực kéo về hướng về vị trí cân bằng.",
-							readout: "x = +A",
-							focus: ["spring", "mass"],
-							moves: [
-								{
-									target: "spring",
-									offset: { x: 0, y: 0, z: 0 },
-									turn: 0,
-									stretch: 20
-								},
-								{
-									target: "mass",
-									offset: { x: 20, y: 0, z: 0 },
-									turn: 0,
-									stretch: 0
-								}
-							]
-						}
-					]
-				})
 			}
 	}
 }
@@ -708,50 +593,6 @@ const normalizeStemBlockPayload = (
 				y: typeof node.y === "number" ? node.y : defaultY
 			}
 		})
-	} else if (language === "anatomy-3d" && record._tag === "anatomy-3d") {
-		const fallback = makeDefaultStemBlock("anatomy-3d")
-		const defaultScene = fallback._tag === "anatomy-3d" ? fallback.scene : null
-		const rawScene = isPlainRecord(record.scene) ? record.scene : record
-		if (defaultScene !== null) {
-			record.scene = {
-				title:
-					typeof rawScene.title === "string" && rawScene.title.trim().length > 0
-						? rawScene.title
-						: defaultScene.title,
-				object:
-					typeof rawScene.object === "string" && rawScene.object.trim().length > 0
-						? rawScene.object
-						: defaultScene.object,
-				caption:
-					typeof rawScene.caption === "string"
-						? rawScene.caption
-						: defaultScene.caption,
-				camera: isPlainRecord(rawScene.camera)
-					? {
-							azimuth:
-								typeof rawScene.camera.azimuth === "number"
-									? rawScene.camera.azimuth
-									: defaultScene.camera.azimuth,
-							elevation:
-								typeof rawScene.camera.elevation === "number"
-									? rawScene.camera.elevation
-									: defaultScene.camera.elevation
-						}
-					: defaultScene.camera,
-				assemblies:
-					Array.isArray(rawScene.assemblies) && rawScene.assemblies.length > 0
-						? rawScene.assemblies
-						: defaultScene.assemblies,
-				parts:
-					Array.isArray(rawScene.parts) && rawScene.parts.length > 0
-						? rawScene.parts
-						: defaultScene.parts,
-				steps:
-					Array.isArray(rawScene.steps) && rawScene.steps.length > 0
-						? rawScene.steps
-						: defaultScene.steps
-			}
-		}
 	}
 
 	return record
@@ -798,7 +639,7 @@ export const decodeStemBlockFence = (
 		return decoded
 	})
 
-const FENCE_REGEX = /```(math-2d|math-3d|chem-2d|bio-diagram|cs-graph|anatomy-3d)\s*\n([\s\S]*?)```/g
+const FENCE_REGEX = /```(math-2d|math-3d|chem-2d|bio-diagram|cs-graph)\s*\n([\s\S]*?)```/g
 
 export const extractStemFencesFromMarkdown = (
 	markdown: string
