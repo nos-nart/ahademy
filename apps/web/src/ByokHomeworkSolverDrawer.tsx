@@ -18,7 +18,6 @@ import {
 	type CustomByokModelEntry,
 	classifyByokProviderError,
 	createByokModelSelection,
-	decodePersistedTutorThreadStore,
 	detectComposerSkillTrigger,
 	deriveTutorSuggestedFollowUps,
 	deriveTutorTimelineMinimapItems,
@@ -53,7 +52,6 @@ import {
 	splitMultiQuestionExerciseText,
 	stepTutorPromptHistory,
 	streamByokFollowUpWithTanStackAi,
-	TUTOR_THREADS_STORAGE_KEY,
 	TUTOR_WORKSPACE_COPY,
 	type TutorFollowUpTurn,
 	type TutorPromptHistoryState,
@@ -81,12 +79,15 @@ import {
 	Textarea
 } from "@ahademy/ui"
 import { Effect, Stream } from "effect"
-import { useEffect, useRef, useState } from "react"
+import { useContext, useEffect, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { ConceptStudyStudioSection } from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
+import {
+	ProviderConfigContext,
+	useProviderConfig
+} from "./hooks/useProviderConfig"
 import { type I18nMessages, useI18n } from "./i18n"
-import { useProviderConfig, ProviderConfigContext } from "./hooks/useProviderConfig"
-import { useContext } from "react"
+import { subscribeByokStorageCleared } from "./shared/byok-storage"
 
 export interface TutorThreadRunState {
 	readonly phase: "idle" | "generating_breakdown" | "streaming_followup"
@@ -2030,7 +2031,54 @@ export function ByokHomeworkSolverDrawer({
 	)
 	const providerCatalog = BYOK_PROVIDER_CATALOG[provider]
 
-	const { apiKey, updateApiKey: setApiKey, customModels } = useProviderConfig(provider)
+	const {
+		apiKey,
+		rememberKey,
+		customModels,
+		updateApiKey,
+		clearApiKey,
+		updateRememberKey,
+		updateCustomModels,
+		updateBaseUrl,
+		refreshConfig
+	} = useProviderConfig(provider)
+
+	const customModelsMutatedRef = useRef<
+		Partial<Record<ByokProviderKind, boolean>>
+	>({})
+
+	const mergeCustomModelsFor = (
+		targetProvider: ByokProviderKind,
+		stored: ReadonlyArray<string>
+	): ReadonlyArray<string> => {
+		if (customModelsMutatedRef.current[targetProvider] === true) {
+			return stored
+		}
+		const seeded = initialCustomModels?.[targetProvider]
+		if (seeded === undefined || seeded.length === 0) {
+			return stored
+		}
+		if (stored.length === 0) {
+			return readCustomByokModelEntries(seeded, targetProvider).map(
+				(entry) => entry.slug
+			)
+		}
+		return readCustomByokModelEntries(
+			[...stored, ...seeded],
+			targetProvider
+		).map((entry) => entry.slug)
+	}
+
+	const readCustomModelsFor = (
+		targetProvider: ByokProviderKind
+	): ReadonlyArray<string> =>
+		mergeCustomModelsFor(
+			targetProvider,
+			Effect.runSync(service.getCustomModels(targetProvider))
+		)
+
+	const effectiveCustomModels = mergeCustomModelsFor(provider, customModels)
+
 	const [localBaseUrlByProvider, setLocalBaseUrlByProvider] = useState<
 		Readonly<Record<ByokProviderKind, string>>
 	>(() => ({
@@ -2039,10 +2087,13 @@ export function ByokHomeworkSolverDrawer({
 		anthropic: BYOK_PROVIDER_CATALOG.anthropic.defaultBaseUrl,
 		openrouter: BYOK_PROVIDER_CATALOG.openrouter.defaultBaseUrl,
 		ollama:
-			initialLocalBaseUrls?.ollama ?? BYOK_PROVIDER_CATALOG.ollama.defaultBaseUrl,
+			initialLocalBaseUrls?.ollama ??
+			(Effect.runSync(service.getBaseUrl("ollama")) ||
+				BYOK_PROVIDER_CATALOG.ollama.defaultBaseUrl),
 		lmstudio:
 			initialLocalBaseUrls?.lmstudio ??
-			BYOK_PROVIDER_CATALOG.lmstudio.defaultBaseUrl
+			(Effect.runSync(service.getBaseUrl("lmstudio")) ||
+				BYOK_PROVIDER_CATALOG.lmstudio.defaultBaseUrl)
 	}))
 	const [stickyModelSelectionByProvider, setStickyModelSelectionByProvider] =
 		useState<Partial<Readonly<Record<ByokProviderKind, ByokModelSelection>>>>(
@@ -2055,12 +2106,12 @@ export function ByokHomeworkSolverDrawer({
 		)
 	const [selectedModel, setSelectedModel] = useState<string>(() => {
 		const stickyForInitial =
-			persistedStore?.stickyModelSelectionByProvider[resolvedInitialProvider]
+			persistedStore?.stickyModelSelectionByProvider?.[resolvedInitialProvider]
 				?.model
 		return resolveSelectableByokModel(
 			resolvedInitialProvider,
 			stickyForInitial,
-			[]
+			readCustomModelsFor(resolvedInitialProvider)
 		)
 	})
 	const [customModelDraft, setCustomModelDraft] = useState("")
@@ -2224,7 +2275,7 @@ export function ByokHomeworkSolverDrawer({
 	const [uiSessionState, setUiSessionState] = useState<ByokUiSessionState>(
 		() => ({
 			showCopyablePrompt: false,
-			rememberKeyOnDevice: false,
+			rememberKeyOnDevice: rememberKey,
 			probingProvider: null,
 			connectionProbeByProvider: {},
 			bannerErrorMessage: null,
@@ -2344,7 +2395,7 @@ export function ByokHomeworkSolverDrawer({
 			stickyModelSelectionByProvider: stickyRecord,
 			stickyActiveProvider: provider
 		})
-		writeBrowserLocalString(TUTOR_THREADS_STORAGE_KEY, encoded)
+		Effect.runSync(service.setTutorThreadStore(encoded))
 	}
 
 	useEffect(() => {
@@ -2393,7 +2444,7 @@ export function ByokHomeworkSolverDrawer({
 				active.controller.abort()
 			}
 			inFlightControllersRef.current.clear()
-			setApiKey("")
+			refreshConfig()
 			setUiSessionState((prev) => ({
 				...prev,
 				rememberKeyOnDevice: false,
@@ -2421,7 +2472,7 @@ export function ByokHomeworkSolverDrawer({
 				flushPersistStoreRef.current?.()
 			}
 		}
-	}, [initialQueueItem])
+	}, [initialQueueItem, refreshConfig])
 
 	const updateQueueItemById = (
 		targetQueueItemId: string,
@@ -2521,8 +2572,6 @@ export function ByokHomeworkSolverDrawer({
 
 	const handleSelectProvider = (nextProvider: ByokProviderKind) => {
 		setProvider(nextProvider)
-		const storedKey = readByokProviderApiKey(nextProvider)
-		setApiKey(storedKey)
 		const threadPreferredModel =
 			activeItem.modelSelectionExplicit === true
 				? (activeItem.modelSelectionByProvider?.[nextProvider]?.model ??
@@ -2531,7 +2580,7 @@ export function ByokHomeworkSolverDrawer({
 		const resolvedModel = resolveSelectableByokModel(
 			nextProvider,
 			threadPreferredModel,
-			customModelsByProvider[nextProvider] ?? []
+			readCustomModelsFor(nextProvider)
 		)
 		setSelectedModel(resolvedModel)
 		applyNewStickySelection(nextProvider, resolvedModel)
@@ -2545,22 +2594,22 @@ export function ByokHomeworkSolverDrawer({
 		const resolved = resolveSelectableByokModel(
 			provider,
 			nextModel,
-			customOverride ?? customModelsByProvider[provider] ?? []
+			customOverride ?? effectiveCustomModels
 		)
 		setSelectedModel(resolved)
 		applyNewStickySelection(provider, resolved)
 	}
 
 	const handleApiKeyChange = (nextKey: string) => {
-		setApiKey(nextKey, uiSessionState.rememberKeyOnDevice)
+		updateApiKey(nextKey, uiSessionState.rememberKeyOnDevice)
 		clearProviderProbe(provider)
 		setBannerError(null)
 	}
 
 	const handleToggleRememberKeyOnDevice = (nextRemember: boolean) => {
-		writeRememberKeyOnDevicePreference(nextRemember)
+		updateRememberKey(nextRemember)
 		if (doesByokProviderRequireApiKey(provider) && apiKey.trim().length > 0) {
-			writeByokProviderApiKey(provider, apiKey, nextRemember)
+			updateApiKey(apiKey, nextRemember)
 		}
 		setUiSessionState((prev) => ({
 			...prev,
@@ -2569,8 +2618,7 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	const handleClearApiKey = () => {
-		clearByokProviderApiKey(provider)
-		setApiKey("")
+		clearApiKey()
 		clearProviderProbe(provider)
 		setBannerError(null)
 	}
@@ -2582,7 +2630,7 @@ export function ByokHomeworkSolverDrawer({
 		}))
 		clearProviderProbe(provider)
 		if (nextBaseUrl.trim().length === 0) {
-			writeBrowserLocalString(getProviderBaseUrlStorageKey(provider), "")
+			updateBaseUrl("")
 			setBannerError(null)
 			return
 		}
@@ -2594,10 +2642,7 @@ export function ByokHomeworkSolverDrawer({
 			setBannerError(t.byok.errorEndpointBlocked)
 			return
 		}
-		writeBrowserLocalString(
-			getProviderBaseUrlStorageKey(provider),
-			endpointValidation.baseUrl
-		)
+		updateBaseUrl(endpointValidation.baseUrl)
 		setBannerError(null)
 	}
 
@@ -2649,7 +2694,7 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	const handleSelectDiscoveredModel = (slug: string) => {
-		const currentCustom = customModelsByProvider[provider] ?? []
+		const currentCustom = effectiveCustomModels
 		const isBuiltIn = providerCatalog.builtInModels.some(
 			(entry) => entry.slug === slug
 		)
@@ -2668,14 +2713,8 @@ export function ByokHomeworkSolverDrawer({
 					[...currentCustom, validation.slug],
 					provider
 				).map((entry) => entry.slug)
-				setCustomModelsByProvider((prev) => ({
-					...prev,
-					[provider]: resolvedCustom
-				}))
-				writeBrowserLocalString(
-					getProviderCustomModelsStorageKey(provider),
-					JSON.stringify(resolvedCustom)
-				)
+				customModelsMutatedRef.current[provider] = true
+				updateCustomModels(resolvedCustom)
 			}
 		}
 		handleSelectModel(resolvedSlug, resolvedCustom)
@@ -2702,14 +2741,11 @@ export function ByokHomeworkSolverDrawer({
 
 	const availableModels = [
 		...providerCatalog.builtInModels,
-		...readCustomByokModelEntries(
-			customModels ?? [],
-			provider
-		)
+		...readCustomByokModelEntries(effectiveCustomModels, provider)
 	]
 
 	const handleAddCustomModel = () => {
-		const currentCustom = customModelsByProvider[provider] ?? []
+		const currentCustom = effectiveCustomModels
 		const validation = validateCustomByokModelSlug(
 			provider,
 			customModelDraft,
@@ -2731,30 +2767,18 @@ export function ByokHomeworkSolverDrawer({
 			[...currentCustom, validation.slug],
 			provider
 		).map((e) => e.slug)
-		setCustomModelsByProvider((prev) => ({
-			...prev,
-			[provider]: updated
-		}))
-		writeBrowserLocalString(
-			getProviderCustomModelsStorageKey(provider),
-			JSON.stringify(updated)
-		)
+		customModelsMutatedRef.current[provider] = true
+		updateCustomModels(updated)
 		handleSelectModel(validation.slug, updated)
 		setCustomModelDraft("")
 		setBannerError(null)
 	}
 
 	const handleRemoveCustomModel = (slugToRemove: string) => {
-		const currentCustom = customModelsByProvider[provider] ?? []
+		const currentCustom = effectiveCustomModels
 		const updated = currentCustom.filter((slug) => slug !== slugToRemove)
-		setCustomModelsByProvider((prev) => ({
-			...prev,
-			[provider]: updated
-		}))
-		writeBrowserLocalString(
-			getProviderCustomModelsStorageKey(provider),
-			JSON.stringify(updated)
-		)
+		customModelsMutatedRef.current[provider] = true
+		updateCustomModels(updated)
 		if (selectedModel === slugToRemove) {
 			const fallback = resolveSelectableByokModel(provider, undefined, updated)
 			handleSelectModel(fallback, updated)
@@ -3079,7 +3103,6 @@ export function ByokHomeworkSolverDrawer({
 				: provider
 		if (targetProvider !== provider) {
 			setProvider(targetProvider)
-			setApiKey(readByokProviderApiKey(targetProvider))
 		}
 		const preferredModel =
 			target.modelSelectionExplicit === true
@@ -3090,7 +3113,7 @@ export function ByokHomeworkSolverDrawer({
 			resolveSelectableByokModel(
 				targetProvider,
 				preferredModel,
-				customModelsByProvider[targetProvider] ?? []
+				readCustomModelsFor(targetProvider)
 			)
 		)
 	}
@@ -3232,10 +3255,12 @@ export function ByokHomeworkSolverDrawer({
 
 		try {
 			if (doesByokProviderRequireApiKey(targetProvider)) {
-				writeByokProviderApiKey(
-					targetProvider,
-					targetApiKey,
-					uiSessionState.rememberKeyOnDevice
+				Effect.runSync(
+					service.setApiKey(
+						targetProvider,
+						targetApiKey,
+						uiSessionState.rememberKeyOnDevice
+					)
 				)
 			}
 			const adapter = createByokAdapterForRun(
@@ -3369,10 +3394,12 @@ export function ByokHomeworkSolverDrawer({
 		}
 
 		if (doesByokProviderRequireApiKey(targetProvider)) {
-			writeByokProviderApiKey(
-				targetProvider,
-				targetApiKey,
-				uiSessionState.rememberKeyOnDevice
+			Effect.runSync(
+				service.setApiKey(
+					targetProvider,
+					targetApiKey,
+					uiSessionState.rememberKeyOnDevice
+				)
 			)
 		}
 
@@ -3652,7 +3679,7 @@ export function ByokHomeworkSolverDrawer({
 			provider={provider}
 			selectedModel={selectedModel}
 			availableModels={availableModels}
-			customModels={customModels ?? []}
+			customModels={effectiveCustomModels}
 			customModelDraft={customModelDraft}
 			apiKey={apiKey}
 			apiKeyLabelText={apiKeyLabelText}

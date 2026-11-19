@@ -15,9 +15,12 @@ import {
 	type TutorFollowUpTurn,
 	UserId
 } from "@ahademy/domain"
+import type { ProviderConfigService } from "@ahademy/domain/ai/provider-config-service"
+import { Effect } from "effect"
 import { AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
-import { describe, expect, it, beforeEach } from "vite-plus/test"
+import { describe, expect, it } from "vite-plus/test"
+import { ProviderConfigProvider } from "../src/hooks/useProviderConfig"
 import {
 	BYOK_GEMINI_KEY_STORAGE_KEY,
 	BYOK_REMEMBER_KEY_STORAGE_KEY,
@@ -29,70 +32,24 @@ import {
 	readByokProviderApiKey,
 	readRememberKeyOnDevicePreference,
 	signOutUserInAtoms,
+	subscribeByokStorageCleared,
 	writeByokProviderApiKey,
-	writeRememberKeyOnDevicePreference,
-	subscribeByokStorageCleared
+	writeRememberKeyOnDevicePreference
 } from "../src/index"
-import { ProviderConfigProvider } from "../src/hooks/useProviderConfig"
-import { storageServiceImplementation } from "../src/shared/storage-service-live"
-import { Effect } from "effect"
 
-const mockService = {
+const mockService: ProviderConfigService = {
 	getApiKey: () => Effect.succeed(""),
-	getRememberKeyOnDevice: () => Effect.succeed(false),
-	getCustomModels: () => Effect.succeed([]),
-	getBaseUrl: () => Effect.succeed(""),
 	setApiKey: () => Effect.succeed(undefined),
+	clearApiKey: () => Effect.succeed(undefined),
+	getRememberKeyOnDevice: () => Effect.succeed(false),
+	setRememberKeyOnDevice: () => Effect.succeed(undefined),
+	getCustomModels: () => Effect.succeed([]),
 	setCustomModels: () => Effect.succeed(undefined),
-	getTutorThreadStore: () => Effect.succeed({ threads: [] })
-} as any
-
-beforeEach(() => {
-	// Mock window and localStorage globally for all tests
-	const map = new Map<string, string>()
-	const mockLocalStorage = {
-		getItem: (key: string) => map.get(key) ?? null,
-		setItem: (key: string, value: string) => map.set(key, value),
-		removeItem: (key: string) => map.delete(key),
-		clear: () => map.clear()
-	}
-	
-	// Mock window if it's not defined or mock its localStorage
-	if (typeof window === "undefined") {
-		// @ts-ignore
-		globalThis.window = { localStorage: mockLocalStorage }
-	} else {
-		// @ts-ignore
-		window.localStorage = mockLocalStorage
-	}
-
-	const defaultStore = {
-		threads: [],
-		stickyModelSelectionByProvider: {
-			gemini: { model: "gemini-1.5-pro" },
-			openai: { model: "gpt-4" },
-			ollama: { model: "llama3" },
-			lmstudio: { model: "llama3" }
-		},
-		stickyActiveProvider: "gemini"
-	}
-	// Also ensure ollama and lmstudio entries exist if the drawer expects them
-	const storeWithAll = {
-		...defaultStore,
-		stickyModelSelectionByProvider: {
-			gemini: { model: "gemini-1.5-pro" },
-			openai: { model: "gpt-4" },
-			ollama: { model: "llama3" },
-			lmstudio: { model: "llama3" }
-		}
-	}
-
-	// The component uses service.getTutorThreadStore() to initialize persistedStore
-	// so we need to mock service.getTutorThreadStore() instead of setting localStorage directly
-	mockService.getTutorThreadStore = () => Effect.succeed(storeWithAll)
-	
-	storageServiceImplementation.setItem(TUTOR_THREADS_STORAGE_KEY, JSON.stringify(storeWithAll))
-})
+	getBaseUrl: () => Effect.succeed(""),
+	setBaseUrl: () => Effect.succeed(undefined),
+	getTutorThreadStore: () => Effect.succeed(null),
+	setTutorThreadStore: () => Effect.succeed(undefined)
+}
 
 const sampleThreads: ReadonlyArray<ThreadWithReplies> = [
 	{

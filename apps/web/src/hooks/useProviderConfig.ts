@@ -1,50 +1,98 @@
-import { useState, useCallback, useEffect, createContext, useContext } from "react"
-import { ByokProviderKind } from "@ahademy/domain"
-import { ProviderConfigService } from "@ahademy/domain/ai/provider-config-service"
+import type { ByokProviderKind } from "@ahademy/domain"
+import type { ProviderConfigService } from "@ahademy/domain/ai/provider-config-service"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { Effect } from "effect"
+import { Atom } from "effect/reactivity"
+import { createContext, useCallback, useContext, useMemo } from "react"
 
-export const ProviderConfigContext = createContext<ProviderConfigService | null>(null)
+export const ProviderConfigContext = createContext<ProviderConfigService | null>(
+	null
+)
 export const ProviderConfigProvider = ProviderConfigContext.Provider
 
+const providerConfigRevisionAtom = Atom.make(0)
+
 export const useProviderConfig = (provider: ByokProviderKind) => {
-    const service = useContext(ProviderConfigContext)
-    if (!service) throw new Error("useProviderConfig must be used within a ProviderConfigProvider")
+	const service = useContext(ProviderConfigContext)
+	if (!service) {
+		throw new Error(
+			"useProviderConfig must be used within a ProviderConfigProvider"
+		)
+	}
 
-    const [apiKey, setApiKey] = useState("")
-    const [rememberKey, setRememberKey] = useState(false)
-    const [customModels, setCustomModels] = useState<ReadonlyArray<string>>([])
-    const [baseUrl, setBaseUrl] = useState("")
+	const revision = useAtomValue(providerConfigRevisionAtom)
+	const setRevision = useAtomSet(providerConfigRevisionAtom)
 
-    const loadConfig = useCallback(() => {
-        const config = Effect.runSync(
-            Effect.gen(function* (this: any, _: any) {
-                const apiKey = yield* _(service.getApiKey(provider))
-                const rememberKey = yield* _(service.getRememberKeyOnDevice(provider))
-                const customModels = yield* _(service.getCustomModels(provider))
-                const baseUrl = yield* _(service.getBaseUrl(provider))
-                return { apiKey, rememberKey, customModels, baseUrl }
-            }) as Effect.Effect<{ apiKey: string, rememberKey: boolean, customModels: ReadonlyArray<string>, baseUrl: string }, never, never>
-        )
-        setApiKey(config.apiKey)
-        setRememberKey(config.rememberKey)
-        setCustomModels(config.customModels)
-        setBaseUrl(config.baseUrl)
-    }, [provider, service])
+	const { apiKey, rememberKey, customModels, baseUrl } = useMemo(() => {
+		// Include revision in the synchronous read so mutators invalidate the cached snapshot.
+		void revision
+		return Effect.runSync(
+			Effect.gen(function* () {
+				const nextApiKey = yield* service.getApiKey(provider)
+				const nextRememberKey = yield* service.getRememberKeyOnDevice(provider)
+				const nextCustomModels = yield* service.getCustomModels(provider)
+				const nextBaseUrl = yield* service.getBaseUrl(provider)
+				return {
+					apiKey: nextApiKey,
+					rememberKey: nextRememberKey,
+					customModels: nextCustomModels,
+					baseUrl: nextBaseUrl
+				}
+			})
+		)
+	}, [provider, service, revision])
 
-    useEffect(() => {
-        loadConfig()
-    }, [loadConfig])
+	const updateApiKey = useCallback(
+		(key: string, remember: boolean) => {
+			Effect.runSync(service.setApiKey(provider, key, remember))
+			setRevision((prev) => prev + 1)
+		},
+		[provider, service, setRevision]
+	)
 
-    const updateApiKey = useCallback((key: string, remember: boolean) => {
-        Effect.runSync(service.setApiKey(provider, key, remember))
-        setApiKey(key)
-        setRememberKey(remember)
-    }, [provider, service])
+	const clearApiKey = useCallback(() => {
+		Effect.runSync(service.clearApiKey(provider))
+		setRevision((prev) => prev + 1)
+	}, [provider, service, setRevision])
 
-    const updateCustomModels = useCallback((models: ReadonlyArray<string>) => {
-        Effect.runSync(service.setCustomModels(provider, models))
-        setCustomModels(models)
-    }, [provider, service])
+	const updateRememberKey = useCallback(
+		(remember: boolean) => {
+			Effect.runSync(service.setRememberKeyOnDevice(remember))
+			setRevision((prev) => prev + 1)
+		},
+		[service, setRevision]
+	)
 
-    return { apiKey, rememberKey, customModels, baseUrl, updateApiKey, updateCustomModels }
+	const updateCustomModels = useCallback(
+		(models: ReadonlyArray<string>) => {
+			Effect.runSync(service.setCustomModels(provider, models))
+			setRevision((prev) => prev + 1)
+		},
+		[provider, service, setRevision]
+	)
+
+	const updateBaseUrl = useCallback(
+		(url: string) => {
+			Effect.runSync(service.setBaseUrl(provider, url))
+			setRevision((prev) => prev + 1)
+		},
+		[provider, service, setRevision]
+	)
+
+	const refreshConfig = useCallback(() => {
+		setRevision((prev) => prev + 1)
+	}, [setRevision])
+
+	return {
+		apiKey,
+		rememberKey,
+		customModels,
+		baseUrl,
+		updateApiKey,
+		clearApiKey,
+		updateRememberKey,
+		updateCustomModels,
+		updateBaseUrl,
+		refreshConfig
+	}
 }

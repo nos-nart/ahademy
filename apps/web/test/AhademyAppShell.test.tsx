@@ -57,6 +57,8 @@ import {
 	upsertConceptPackInAtoms
 } from "../src/index"
 import { ConceptStudyStudioSection } from "../src/domains/curriculum/study-studio/ConceptStudyStudioSection"
+import { ProviderConfigProvider } from "../src/hooks/useProviderConfig"
+import { providerConfigServiceImplementation } from "../src/shared/provider-config-service-live"
 
 const UNACCENTED_VI_PHRASES = [
 	"Tu duy nguoc STEM",
@@ -1486,13 +1488,15 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(studioIndexRouter.state.location.pathname).toBe("/studio")
 
 		const drawerChatHtml = renderToStaticMarkup(
-			<ByokHomeworkSolverDrawer
-				mode="drawer"
-				examQuestion={sampleExam.questions[0]}
-				coachingStyle="eli5"
-				initialQuestion="Hãy giải thích dễ hiểu (ELI5) cho câu q-studio-1"
-				onCloseDrawer={() => {}}
-			/>
+			<ProviderConfigProvider value={providerConfigServiceImplementation}>
+				<ByokHomeworkSolverDrawer
+					mode="drawer"
+					examQuestion={sampleExam.questions[0]}
+					coachingStyle="eli5"
+					initialQuestion="Hãy giải thích dễ hiểu (ELI5) cho câu q-studio-1"
+					onCloseDrawer={() => {}}
+				/>
+			</ProviderConfigProvider>
 		)
 		expect(drawerChatHtml).toContain('data-slot="byok-tutor-drawer"')
 		expect(drawerChatHtml).toContain('data-slot="byok-followup-chat"')

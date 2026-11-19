@@ -20,7 +20,8 @@ const mockService: ProviderConfigService = {
     setCustomModels: () => Effect.succeed(undefined),
     getBaseUrl: () => Effect.succeed(""),
     setBaseUrl: () => Effect.succeed(undefined),
-    getTutorThreadStore: () => Effect.succeed(null)
+    getTutorThreadStore: () => Effect.succeed(null),
+    setTutorThreadStore: () => Effect.succeed(undefined)
 }
 
 describe("ByokHomeworkSolverDrawer behavior", () => {
