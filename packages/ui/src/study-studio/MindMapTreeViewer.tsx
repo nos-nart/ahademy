@@ -7,7 +7,8 @@ import {
 	type MindMapNode,
 	MindMapViewerEvents,
 	MindMapViewerMachine,
-	resolveMindMapNodePath
+	resolveMindMapNodePath,
+	type StudyStudioSurface
 } from "@ahademy/domain"
 import { useAtomSet } from "@effect/atom-react"
 import {
@@ -28,7 +29,7 @@ import {
 	ZoomIn,
 	ZoomOut
 } from "lucide-react"
-import { useMemo, useRef } from "react"
+import { type ReactNode, useMemo, useRef } from "react"
 import { Badge } from "../components/badge"
 import { Button } from "../components/button"
 import { cn } from "../lib/utils"
@@ -75,6 +76,8 @@ export interface MindMapTreeViewerProps {
 	readonly resetKey: string
 	readonly root: MindMapNode
 	readonly locale?: "vi" | "en" | undefined
+	readonly surface?: StudyStudioSurface | undefined
+	readonly inspectorFooter?: ReactNode | undefined
 	readonly onSelectNodeForAi?:
 		| ((payload: {
 				readonly node: MindMapNode
@@ -124,15 +127,350 @@ const COPY = {
 	}
 } as const
 
+type MindMapCopy = (typeof COPY)[keyof typeof COPY]
+
+function MindMapControlsBar({
+	copy,
+	surface,
+	allOpen,
+	zoom,
+	hasImportHandler,
+	onToggleExpandAll,
+	onZoomOut,
+	onZoomIn,
+	onResetView,
+	onExportJson,
+	onRequestImport
+}: {
+	readonly copy: MindMapCopy
+	readonly surface: StudyStudioSurface
+	readonly allOpen: boolean
+	readonly zoom: number
+	readonly hasImportHandler: boolean
+	readonly onToggleExpandAll: () => void
+	readonly onZoomOut: () => void
+	readonly onZoomIn: () => void
+	readonly onResetView: () => void
+	readonly onExportJson: () => void
+	readonly onRequestImport: () => void
+}) {
+	if (surface === "canvas") {
+		return (
+			<div
+				data-slot="mind-map-canvas-controls"
+				className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 lg:pl-[calc(1rem+var(--studio-safe-left,0px))] xl:pr-[22.5rem]"
+			>
+				<div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-2xl border border-border/90 bg-card/95 px-2.5 py-1.5 shadow-lg backdrop-blur-md">
+					<Button
+						type="button"
+						variant="outline"
+						size="xs"
+						data-slot="mind-map-expand-all"
+						onClick={onToggleExpandAll}
+					>
+						{allOpen ? (
+							<>
+								<Minimize2 className="mr-1 size-3.5" />
+								{copy.collapseAll}
+							</>
+						) : (
+							<>
+								<Maximize2 className="mr-1 size-3.5" />
+								{copy.expandAll}
+							</>
+						)}
+					</Button>
+					<span
+						aria-hidden="true"
+						className="mx-0.5 hidden h-4 w-px bg-border sm:inline-block"
+					/>
+					<Button
+						type="button"
+						variant="outline"
+						size="xs"
+						aria-label={copy.zoomOut}
+						onClick={onZoomOut}
+					>
+						<ZoomOut className="size-3.5" />
+					</Button>
+					<span
+						data-slot="mind-map-zoom-percent"
+						className="min-w-[2.75rem] text-center font-mono text-xs font-medium tabular-nums text-muted-foreground"
+					>
+						{Math.round(zoom * 100)}%
+					</span>
+					<Button
+						type="button"
+						variant="outline"
+						size="xs"
+						aria-label={copy.zoomIn}
+						onClick={onZoomIn}
+					>
+						<ZoomIn className="size-3.5" />
+					</Button>
+					<Button
+						type="button"
+						variant="ghost"
+						size="xs"
+						aria-label={copy.resetView}
+						onClick={onResetView}
+					>
+						<RotateCcw className="size-3.5" />
+					</Button>
+					<span
+						aria-hidden="true"
+						className="mx-0.5 hidden h-4 w-px bg-border sm:inline-block"
+					/>
+					<Button
+						type="button"
+						variant="outline"
+						size="xs"
+						data-slot="mindmap-export-json-btn"
+						onClick={onExportJson}
+					>
+						<Download className="mr-1 size-3.5" />
+						{copy.exportJson}
+					</Button>
+					{hasImportHandler ? (
+						<Button
+							type="button"
+							variant="secondary"
+							size="xs"
+							data-slot="mindmap-import-json-btn"
+							onClick={onRequestImport}
+						>
+							<Upload className="mr-1 size-3.5" />
+							{copy.importJson}
+						</Button>
+					) : null}
+				</div>
+			</div>
+		)
+	}
+
+	return (
+		<div className="flex flex-wrap items-center justify-between gap-2">
+			<p className="text-xs text-muted-foreground">{copy.hint}</p>
+			<div className="flex flex-wrap items-center gap-1.5">
+				<Button
+					type="button"
+					variant="outline"
+					size="xs"
+					data-slot="mind-map-expand-all"
+					onClick={onToggleExpandAll}
+				>
+					{allOpen ? (
+						<>
+							<Minimize2 className="mr-1 size-3.5" />
+							{copy.collapseAll}
+						</>
+					) : (
+						<>
+							<Maximize2 className="mr-1 size-3.5" />
+							{copy.expandAll}
+						</>
+					)}
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					size="xs"
+					aria-label={copy.zoomIn}
+					onClick={onZoomIn}
+				>
+					<ZoomIn className="size-3.5" />
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					size="xs"
+					aria-label={copy.zoomOut}
+					onClick={onZoomOut}
+				>
+					<ZoomOut className="size-3.5" />
+				</Button>
+				<Button
+					type="button"
+					variant="ghost"
+					size="xs"
+					aria-label={copy.resetView}
+					onClick={onResetView}
+				>
+					<RotateCcw className="size-3.5" />
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					size="xs"
+					data-slot="mindmap-export-json-btn"
+					onClick={onExportJson}
+				>
+					<Download className="mr-1 size-3.5" />
+					{copy.exportJson}
+				</Button>
+				{hasImportHandler ? (
+					<Button
+						type="button"
+						variant="secondary"
+						size="xs"
+						data-slot="mindmap-import-json-btn"
+						onClick={onRequestImport}
+					>
+						<Upload className="mr-1 size-3.5" />
+						{copy.importJson}
+					</Button>
+				) : null}
+			</div>
+		</div>
+	)
+}
+
+function MindMapSelectedInspector({
+	copy,
+	surface,
+	activeNode,
+	breadcrumb,
+	inspectorFooter,
+	onSelectNodeForAi
+}: {
+	readonly copy: MindMapCopy
+	readonly surface: StudyStudioSurface
+	readonly activeNode: MindMapNode
+	readonly breadcrumb: string
+	readonly inspectorFooter?: ReactNode | undefined
+	readonly onSelectNodeForAi?:
+		| ((payload: {
+				readonly node: MindMapNode
+				readonly breadcrumb: string
+		  }) => void)
+		| undefined
+}) {
+	if (surface === "canvas") {
+		return (
+			<div
+				data-slot="mind-map-selected-inspector"
+				className="absolute right-3 bottom-20 z-20 flex max-h-[min(24rem,calc(100dvh-10rem))] w-[21rem] max-w-[calc(100vw-1.5rem)] flex-col gap-2.5 overflow-y-auto rounded-2xl border border-border/90 bg-card/95 p-3.5 shadow-xl backdrop-blur-md xl:bottom-4"
+			>
+				<div className="min-w-0 space-y-1.5">
+					<div className="flex flex-wrap items-center gap-2">
+						<Badge variant="outline" className="max-w-full truncate">
+							{breadcrumb}
+						</Badge>
+					</div>
+					{activeNode.detailMarkdown !== undefined ? (
+						<div className="text-xs leading-relaxed text-foreground sm:text-sm">
+							<StemMarkdownRenderer markdown={activeNode.detailMarkdown} />
+						</div>
+					) : null}
+				</div>
+
+				{onSelectNodeForAi !== undefined ? (
+					<div className="flex justify-end">
+						<Button
+							type="button"
+							variant="default"
+							size="xs"
+							data-slot="mind-map-ask-ai"
+							onClick={() =>
+								onSelectNodeForAi({
+									node: activeNode,
+									breadcrumb
+								})
+							}
+						>
+							<Sparkles className="mr-1.5 size-3.5" />
+							{copy.askAi}
+						</Button>
+					</div>
+				) : null}
+
+				{inspectorFooter !== undefined ? (
+					<div
+						data-slot="mind-map-inspector-footer"
+						className="border-t border-border/80 pt-2.5"
+					>
+						{inspectorFooter}
+					</div>
+				) : null}
+			</div>
+		)
+	}
+
+	const mainRow = (
+		<>
+			<div className="min-w-0 flex-1 space-y-1">
+				<div className="flex flex-wrap items-center gap-2">
+					<Badge variant="outline">{breadcrumb}</Badge>
+				</div>
+				{activeNode.detailMarkdown !== undefined && (
+					<div className="text-sm text-foreground">
+						<StemMarkdownRenderer markdown={activeNode.detailMarkdown} />
+					</div>
+				)}
+			</div>
+
+			{onSelectNodeForAi !== undefined && (
+				<Button
+					type="button"
+					variant="default"
+					size="xs"
+					data-slot="mind-map-ask-ai"
+					onClick={() =>
+						onSelectNodeForAi({
+							node: activeNode,
+							breadcrumb
+						})
+					}
+				>
+					<Sparkles className="mr-1.5 size-3.5" />
+					{copy.askAi}
+				</Button>
+			)}
+		</>
+	)
+
+	if (inspectorFooter === undefined) {
+		return (
+			<div
+				data-slot="mind-map-selected-inspector"
+				className="flex flex-col justify-between gap-3 rounded border border-border bg-muted/40 p-3.5 sm:flex-row sm:items-center"
+			>
+				{mainRow}
+			</div>
+		)
+	}
+
+	return (
+		<div
+			data-slot="mind-map-selected-inspector"
+			className="flex flex-col gap-3 rounded border border-border bg-muted/40 p-3.5"
+		>
+			<div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+				{mainRow}
+			</div>
+			<div
+				data-slot="mind-map-inspector-footer"
+				className="border-t border-border pt-2.5"
+			>
+				{inspectorFooter}
+			</div>
+		</div>
+	)
+}
+
 function MindMapTreeViewerBody({
 	root,
 	locale,
+	surface,
+	inspectorFooter,
 	onSelectNodeForAi,
 	onExportJson,
 	onImportJsonText
 }: {
 	readonly root: MindMapNode
 	readonly locale: "vi" | "en"
+	readonly surface: StudyStudioSurface
+	readonly inspectorFooter?: ReactNode | undefined
 	readonly onSelectNodeForAi?:
 		| ((payload: {
 				readonly node: MindMapNode
@@ -143,6 +481,7 @@ function MindMapTreeViewerBody({
 	readonly onImportJsonText?: ((rawJson: string) => void) | undefined
 }) {
 	const copy = COPY[locale]
+	const isCanvas = surface === "canvas"
 	const importInputRef = useRef<HTMLInputElement | null>(null)
 	const allBranchIds = useMemo(() => collectAllMindMapBranchIds(root), [root])
 	const machine = MindMapMachineContext.useMachine()
@@ -197,10 +536,139 @@ function MindMapTreeViewerBody({
 		URL.revokeObjectURL(url)
 	}
 
+	const canvasTreeContent = (
+		<div
+			className="relative origin-top-left transition-transform duration-200"
+			style={{
+				width: layout.width,
+				height: layout.height,
+				transform: `translate(${panX + 12}px, ${panY + 12}px) scale(${zoom})`
+			}}
+		>
+			<svg
+				aria-hidden="true"
+				width={layout.width}
+				height={layout.height}
+				className="pointer-events-none absolute top-0 left-0 overflow-visible"
+			>
+				{layout.edges.map((edge) => (
+					<path
+						key={edge.id}
+						d={edge.d}
+						fill="none"
+						stroke="currentColor"
+						strokeOpacity={0.38}
+						strokeWidth={1.8}
+					/>
+				))}
+			</svg>
+
+			{layout.nodes.map((placed) => {
+				const hasChildren = placed.node.children.length > 0
+				const isSelected = placed.node.id === selectedNodeId
+				const depthStyle =
+					DEPTH_BADGE_CLASSES[placed.depth % DEPTH_BADGE_CLASSES.length] ??
+					DEPTH_BADGE_CLASSES[0]
+				const readableLabel = formatReadableMathLabel(placed.node.label)
+				return (
+					<div
+						key={placed.node.id}
+						className="absolute top-0 left-0 flex items-center gap-1.5 transition-transform duration-200"
+						style={{
+							transform: `translate(${placed.x}px, ${placed.y}px)`
+						}}
+					>
+						<button
+							type="button"
+							data-slot={`mind-map-node-${placed.node.id}`}
+							onClick={() =>
+								send(
+									MindMapViewerEvents.SelectNode({
+										nodeId: placed.node.id
+									})
+								)
+							}
+							style={{
+								width: placed.width,
+								height: MIND_MAP_NODE_HEIGHT
+							}}
+							className={cn(
+								"cursor-pointer truncate rounded border-2 px-3.5 text-left text-xs transition-all outline-none",
+								depthStyle,
+								isSelected && "ring-2 ring-primary ring-offset-1"
+							)}
+							title={readableLabel}
+						>
+							{readableLabel}
+						</button>
+
+						{hasChildren ? (
+							<button
+								type="button"
+								aria-expanded={placed.expanded}
+								aria-label={`${placed.expanded ? copy.collapseAll : copy.expandAll}: ${readableLabel}`}
+								data-slot={`mind-map-toggle-${placed.node.id}`}
+								onClick={() =>
+									send(
+										MindMapViewerEvents.ToggleBranch({
+											nodeId: placed.node.id
+										})
+									)
+								}
+								style={{
+									width: MIND_MAP_TOGGLE_SIZE,
+									height: MIND_MAP_TOGGLE_SIZE
+								}}
+								className="flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground shadow-xs hover:bg-muted"
+							>
+								{placed.expanded ? (
+									<ChevronLeft className="size-3.5" />
+								) : (
+									<ChevronRight className="size-3.5" />
+								)}
+							</button>
+						) : null}
+					</div>
+				)
+			})}
+		</div>
+	)
+
+	const controlsBar = (
+		<MindMapControlsBar
+			copy={copy}
+			surface={surface}
+			allOpen={allOpen}
+			zoom={zoom}
+			hasImportHandler={onImportJsonText !== undefined}
+			onToggleExpandAll={() =>
+				send(
+					allOpen
+						? MindMapViewerEvents.CollapseAll()
+						: MindMapViewerEvents.ExpandAll({
+								allBranchIds: [...allBranchIds]
+							})
+				)
+			}
+			onZoomOut={() => send(MindMapViewerEvents.AdjustZoom({ delta: -0.15 }))}
+			onZoomIn={() => send(MindMapViewerEvents.AdjustZoom({ delta: 0.15 }))}
+			onResetView={() => send(MindMapViewerEvents.ResetView())}
+			onExportJson={handleDefaultExport}
+			onRequestImport={() => importInputRef.current?.click()}
+		/>
+	)
+
+	const dotStep = Math.max(12, Math.round(20 * zoom))
+
 	return (
 		<div
 			data-slot="mind-map-tree-viewer"
-			className="flex flex-col gap-3 rounded border-2 border-border bg-card p-4"
+			data-surface={surface}
+			className={
+				isCanvas
+					? "relative h-full w-full overflow-hidden"
+					: "flex flex-col gap-3 rounded border-2 border-border bg-card p-4"
+			}
 		>
 			<input
 				ref={importInputRef}
@@ -219,103 +687,35 @@ function MindMapTreeViewerBody({
 					})
 				}}
 			/>
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<p className="text-xs text-muted-foreground">{copy.hint}</p>
-				<div className="flex flex-wrap items-center gap-1.5">
-					<Button
-						type="button"
-						variant="outline"
-						size="xs"
-						data-slot="mind-map-expand-all"
-						onClick={() =>
-							send(
-								allOpen
-									? MindMapViewerEvents.CollapseAll()
-									: MindMapViewerEvents.ExpandAll({
-											allBranchIds: [...allBranchIds]
-										})
-							)
-						}
-					>
-						{allOpen ? (
-							<>
-								<Minimize2 className="mr-1 size-3.5" />
-								{copy.collapseAll}
-							</>
-						) : (
-							<>
-								<Maximize2 className="mr-1 size-3.5" />
-								{copy.expandAll}
-							</>
-						)}
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						size="xs"
-						aria-label={copy.zoomIn}
-						onClick={() =>
-							send(MindMapViewerEvents.AdjustZoom({ delta: 0.15 }))
-						}
-					>
-						<ZoomIn className="size-3.5" />
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						size="xs"
-						aria-label={copy.zoomOut}
-						onClick={() =>
-							send(MindMapViewerEvents.AdjustZoom({ delta: -0.15 }))
-						}
-					>
-						<ZoomOut className="size-3.5" />
-					</Button>
-					<Button
-						type="button"
-						variant="ghost"
-						size="xs"
-						aria-label={copy.resetView}
-						onClick={() => send(MindMapViewerEvents.ResetView())}
-					>
-						<RotateCcw className="size-3.5" />
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						size="xs"
-						data-slot="mindmap-export-json-btn"
-						onClick={handleDefaultExport}
-					>
-						<Download className="mr-1 size-3.5" />
-						{copy.exportJson}
-					</Button>
-					{onImportJsonText !== undefined ? (
-						<Button
-							type="button"
-							variant="secondary"
-							size="xs"
-							data-slot="mindmap-import-json-btn"
-							onClick={() => importInputRef.current?.click()}
-						>
-							<Upload className="mr-1 size-3.5" />
-							{copy.importJson}
-						</Button>
-					) : null}
-				</div>
-			</div>
+
+			{!isCanvas ? controlsBar : null}
 
 			<div
 				data-slot="mind-map-canvas-viewport"
-				className="relative min-h-[22rem] w-full cursor-grab overflow-auto rounded border border-border bg-muted/20 active:cursor-grabbing"
-				style={{
-					backgroundImage:
-						"radial-gradient(circle, currentColor 0.75px, transparent 0.75px)",
-					backgroundSize: "18px 18px"
-				}}
+				className={
+					isCanvas
+						? "relative h-full w-full cursor-grab overflow-hidden bg-background active:cursor-grabbing"
+						: "relative min-h-[22rem] w-full cursor-grab overflow-auto rounded border border-border bg-muted/20 active:cursor-grabbing"
+				}
+				style={
+					isCanvas
+						? {
+								backgroundImage:
+									"radial-gradient(circle, color-mix(in oklab, var(--color-foreground) 14%, transparent) 1px, transparent 1px)",
+								backgroundSize: `${dotStep}px ${dotStep}px`,
+								backgroundPosition: `${panX}px ${panY}px`
+							}
+						: {
+								backgroundImage:
+									"radial-gradient(circle, currentColor 0.75px, transparent 0.75px)",
+								backgroundSize: "18px 18px"
+							}
+				}
 				onPointerDown={(event) => {
-					const targetEl = event.target as HTMLElement | null
-					if (targetEl?.closest("button") !== null) {
+					if (
+						event.target instanceof Element &&
+						event.target.closest("button") !== null
+					) {
 						return
 					}
 					panOriginRef.current = { x: event.clientX, y: event.clientY }
@@ -338,137 +738,40 @@ function MindMapTreeViewerBody({
 				onPointerLeave={() => {
 					panOriginRef.current = null
 				}}
-			>
-				<div
-					className="relative origin-top-left transition-transform duration-200"
-					style={{
-						width: layout.width,
-						height: layout.height,
-						transform: `translate(${panX + 12}px, ${panY + 12}px) scale(${zoom})`
-					}}
-				>
-					<svg
-						aria-hidden="true"
-						width={layout.width}
-						height={layout.height}
-						className="pointer-events-none absolute top-0 left-0 overflow-visible"
-					>
-						{layout.edges.map((edge) => (
-							<path
-								key={edge.id}
-								d={edge.d}
-								fill="none"
-								stroke="currentColor"
-								strokeOpacity={0.38}
-								strokeWidth={1.8}
-							/>
-						))}
-					</svg>
-
-					{layout.nodes.map((placed) => {
-						const hasChildren = placed.node.children.length > 0
-						const isSelected = placed.node.id === selectedNodeId
-						const depthStyle =
-							DEPTH_BADGE_CLASSES[placed.depth % DEPTH_BADGE_CLASSES.length] ??
-							DEPTH_BADGE_CLASSES[0]
-						const readableLabel = formatReadableMathLabel(placed.node.label)
-						return (
-							<div
-								key={placed.node.id}
-								className="absolute top-0 left-0 flex items-center gap-1.5 transition-transform duration-200"
-								style={{
-									transform: `translate(${placed.x}px, ${placed.y}px)`
-								}}
-							>
-								<button
-									type="button"
-									data-slot={`mind-map-node-${placed.node.id}`}
-									onClick={() =>
-										send(
-											MindMapViewerEvents.SelectNode({
-												nodeId: placed.node.id
-											})
-										)
-									}
-									style={{
-										width: placed.width,
-										height: MIND_MAP_NODE_HEIGHT
-									}}
-									className={cn(
-										"cursor-pointer truncate rounded border-2 px-3.5 text-left text-xs transition-all outline-none",
-										depthStyle,
-										isSelected && "ring-2 ring-primary ring-offset-1"
-									)}
-									title={readableLabel}
-								>
-									{readableLabel}
-								</button>
-
-								{hasChildren ? (
-									<button
-										type="button"
-										aria-expanded={placed.expanded}
-										aria-label={`${placed.expanded ? copy.collapseAll : copy.expandAll}: ${readableLabel}`}
-										data-slot={`mind-map-toggle-${placed.node.id}`}
-										onClick={() =>
-											send(
-												MindMapViewerEvents.ToggleBranch({
-													nodeId: placed.node.id
-												})
-											)
-										}
-										style={{
-											width: MIND_MAP_TOGGLE_SIZE,
-											height: MIND_MAP_TOGGLE_SIZE
-										}}
-										className="flex shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground shadow-xs hover:bg-muted"
-									>
-										{placed.expanded ? (
-											<ChevronLeft className="size-3.5" />
-										) : (
-											<ChevronRight className="size-3.5" />
-										)}
-									</button>
-								) : null}
-							</div>
-						)
-					})}
-				</div>
-			</div>
-
-			<div
-				data-slot="mind-map-selected-inspector"
-				className="flex flex-col justify-between gap-3 rounded border border-border bg-muted/40 p-3.5 sm:flex-row sm:items-center"
-			>
-				<div className="min-w-0 flex-1 space-y-1">
-					<div className="flex flex-wrap items-center gap-2">
-						<Badge variant="outline">{breadcrumb}</Badge>
-					</div>
-					{activeNode.detailMarkdown !== undefined && (
-						<div className="text-sm text-foreground">
-							<StemMarkdownRenderer markdown={activeNode.detailMarkdown} />
-						</div>
-					)}
-				</div>
-
-				{onSelectNodeForAi !== undefined && (
-					<Button
-						type="button"
-						variant="default"
-						size="xs"
-						data-slot="mind-map-ask-ai"
-						onClick={() =>
-							onSelectNodeForAi({
-								node: activeNode,
-								breadcrumb
-							})
+				{...(isCanvas
+					? {
+							onWheel: (event) => {
+								if (event.ctrlKey || event.metaKey) {
+									event.preventDefault()
+									send(
+										MindMapViewerEvents.AdjustZoom({
+											delta: event.deltaY < 0 ? 0.15 : -0.15
+										})
+									)
+								}
+							}
 						}
-					>
-						<Sparkles className="mr-1.5 size-3.5" />
-						{copy.askAi}
-					</Button>
+					: {})}
+			>
+				{isCanvas ? (
+					<div className="relative h-full w-full pt-20 pb-24 pl-6 lg:pl-[calc(1.5rem+var(--studio-safe-left,0px))]">
+						{canvasTreeContent}
+					</div>
+				) : (
+					canvasTreeContent
 				)}
 			</div>
+
+			{isCanvas ? controlsBar : null}
+
+			<MindMapSelectedInspector
+				copy={copy}
+				surface={surface}
+				activeNode={activeNode}
+				breadcrumb={breadcrumb}
+				inspectorFooter={inspectorFooter}
+				onSelectNodeForAi={onSelectNodeForAi}
+			/>
 		</div>
 	)
 }
@@ -477,6 +780,8 @@ export function MindMapTreeViewer({
 	resetKey,
 	root,
 	locale = "vi",
+	surface = "embedded",
+	inspectorFooter,
 	onSelectNodeForAi,
 	onExportJson,
 	onImportJsonText
@@ -486,6 +791,8 @@ export function MindMapTreeViewer({
 			<MindMapTreeViewerBody
 				root={root}
 				locale={locale}
+				surface={surface}
+				inspectorFooter={inspectorFooter}
 				onSelectNodeForAi={onSelectNodeForAi}
 				onExportJson={onExportJson}
 				onImportJsonText={onImportJsonText}

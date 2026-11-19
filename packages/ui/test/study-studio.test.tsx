@@ -158,4 +158,161 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		expect(html).toContain('data-stem-block="anatomy-3d"')
 		expect(html).toContain('data-slot="anatomy-stage-viewer"')
 	})
+
+	it("renders FlashcardDeckViewer in canvas surface with generous flip card and default embedded parity", () => {
+		const embeddedHtml = renderToStaticMarkup(
+			<FlashcardDeckViewer
+				resetKey="test-flashcards-embedded"
+				deck={studio.flashcards}
+				locale="vi"
+			/>
+		)
+		const canvasHtml = renderToStaticMarkup(
+			<FlashcardDeckViewer
+				resetKey="test-flashcards-canvas"
+				deck={studio.flashcards}
+				locale="vi"
+				surface="canvas"
+			/>
+		)
+
+		expect(embeddedHtml).toContain('data-surface="embedded"')
+		expect(embeddedHtml).toContain("min-h-[15rem]")
+
+		expect(canvasHtml).toContain('data-slot="flashcard-deck-viewer"')
+		expect(canvasHtml).toContain('data-surface="canvas"')
+		expect(canvasHtml).toContain("min-h-[19rem]")
+		expect(canvasHtml).toContain("rounded-2xl")
+		expect(canvasHtml).toContain("backdrop-blur-sm")
+		expect(canvasHtml).toContain('data-slot="flashcard-flip-surface"')
+		expect(canvasHtml).toContain('data-slot="flashcard-knew-button"')
+		expect(canvasHtml).toContain('data-slot="flashcard-missed-button"')
+		expect(canvasHtml).toContain('data-slot="flashcard-shuffle-button"')
+		expect(canvasHtml).toContain('data-slot="flashcard-restart-button"')
+	})
+
+	it("renders RapidQuizViewer in canvas surface with translucent panel and intact controls", () => {
+		const embeddedHtml = renderToStaticMarkup(
+			<RapidQuizViewer
+				resetKey="test-quiz-embedded"
+				quiz={studio.quiz}
+				locale="vi"
+			/>
+		)
+		const canvasHtml = renderToStaticMarkup(
+			<RapidQuizViewer
+				resetKey="test-quiz-canvas"
+				quiz={studio.quiz}
+				locale="vi"
+				surface="canvas"
+				onAskAi={() => {}}
+			/>
+		)
+
+		expect(embeddedHtml).toContain('data-surface="embedded"')
+		expect(embeddedHtml).toContain("rounded border-2 border-border bg-card p-5")
+
+		expect(canvasHtml).toContain('data-slot="rapid-quiz-viewer"')
+		expect(canvasHtml).toContain('data-surface="canvas"')
+		expect(canvasHtml).toContain("rounded-2xl")
+		expect(canvasHtml).toContain("bg-card/95")
+		expect(canvasHtml).toContain("backdrop-blur-sm")
+		expect(canvasHtml).toContain('data-slot="rapid-quiz-option-0"')
+		expect(canvasHtml).toContain('data-slot="rapid-quiz-hint-trigger"')
+		expect(canvasHtml).toContain('data-slot="rapid-quiz-ask-ai"')
+		expect(canvasHtml).toContain('data-slot="rapid-quiz-next"')
+	})
+
+	it("renders MindMapTreeViewer in canvas surface without boxed frame, mounts inspectorFooter, and preserves all controls", () => {
+		const embeddedHtml = renderToStaticMarkup(
+			<MindMapTreeViewer
+				resetKey="test-mindmap-embedded"
+				root={studio.mindMap}
+				locale="vi"
+			/>
+		)
+		const canvasHtml = renderToStaticMarkup(
+			<MindMapTreeViewer
+				resetKey="test-mindmap-canvas"
+				root={studio.mindMap}
+				locale="vi"
+				surface="canvas"
+				onSelectNodeForAi={() => {}}
+				onImportJsonText={() => {}}
+				inspectorFooter={
+					<form data-slot="custom-branch-footer">
+						<span>Thêm nhánh cá nhân</span>
+					</form>
+				}
+			/>
+		)
+
+		expect(embeddedHtml).toContain('data-surface="embedded"')
+		expect(embeddedHtml).toContain(
+			"flex flex-col gap-3 rounded border-2 border-border bg-card p-4"
+		)
+
+		expect(canvasHtml).toContain('data-slot="mind-map-tree-viewer"')
+		expect(canvasHtml).toContain('data-surface="canvas"')
+		expect(canvasHtml).toContain("relative h-full w-full overflow-hidden")
+		expect(canvasHtml).not.toContain(
+			"flex flex-col gap-3 rounded border-2 border-border bg-card p-4"
+		)
+		expect(canvasHtml).toContain(
+			"color-mix(in oklab, var(--color-foreground) 14%, transparent)"
+		)
+		expect(canvasHtml).toContain('data-slot="mind-map-canvas-viewport"')
+		expect(canvasHtml).toContain('data-slot="mind-map-canvas-controls"')
+		expect(canvasHtml).toContain('data-slot="mind-map-expand-all"')
+		expect(canvasHtml).toContain('data-slot="mind-map-zoom-percent"')
+		expect(canvasHtml).toContain("100%")
+		expect(canvasHtml).toContain('data-slot="mindmap-export-json-btn"')
+		expect(canvasHtml).toContain('data-slot="mindmap-import-json-btn"')
+		expect(canvasHtml).toContain('data-slot="mind-map-selected-inspector"')
+		expect(canvasHtml).toContain('data-slot="mind-map-ask-ai"')
+		expect(canvasHtml).toContain('data-slot="mind-map-inspector-footer"')
+		expect(canvasHtml).toContain('data-slot="custom-branch-footer"')
+		expect(canvasHtml).toContain("Thêm nhánh cá nhân")
+	})
+
+	it("renders AnatomyStageViewer and AnatomyInspectorPanel in canvas surface with scalable SVG, floating dock, and right inspector", () => {
+		const embeddedHtml = renderToStaticMarkup(
+			<AnatomyStageViewer
+				resetKey="test-anatomy-embedded"
+				scene={studio.anatomy}
+				locale="vi"
+			/>
+		)
+		const canvasHtml = renderToStaticMarkup(
+			<AnatomyStageViewer
+				resetKey="test-anatomy-canvas"
+				scene={studio.anatomy}
+				locale="vi"
+				surface="canvas"
+			/>
+		)
+
+		expect(embeddedHtml).toContain('data-surface="embedded"')
+		expect(embeddedHtml).toContain("rounded border-2 border-border bg-card p-4")
+		expect(embeddedHtml).toContain("h-64")
+
+		expect(canvasHtml).toContain('data-slot="anatomy-stage-viewer"')
+		expect(canvasHtml).toContain('data-surface="canvas"')
+		expect(canvasHtml).not.toContain(
+			"rounded border-2 border-border bg-card p-4"
+		)
+		expect(canvasHtml).not.toContain("my-2 h-64 w-full")
+		expect(canvasHtml).toContain("max-h-[34rem]")
+		expect(canvasHtml).toContain(
+			"color-mix(in oklab, var(--color-foreground) 14%, transparent)"
+		)
+		expect(canvasHtml).toContain('data-slot="anatomy-svg-stage"')
+		expect(canvasHtml).toContain('data-slot="anatomy-canvas-dock"')
+		expect(canvasHtml).toContain('data-slot="anatomy-live-readout"')
+		expect(canvasHtml).toContain('data-slot="anatomy-explode-toggle"')
+		expect(canvasHtml).toContain('data-slot="anatomy-inspector-panel"')
+		expect(canvasHtml).toContain('data-slot="anatomy-tab-steps"')
+		expect(canvasHtml).toContain('data-slot="anatomy-tab-parts"')
+		expect(canvasHtml).toContain("xl:w-[19.5rem]")
+	})
 })

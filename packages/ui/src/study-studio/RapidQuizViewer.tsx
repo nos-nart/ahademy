@@ -2,7 +2,8 @@ import {
 	type RapidQuizDeck,
 	RapidQuizEvents,
 	type RapidQuizItem,
-	RapidQuizMachine
+	RapidQuizMachine,
+	type StudyStudioSurface
 } from "@ahademy/domain"
 import { useAtomSet } from "@effect/atom-react"
 import {
@@ -27,6 +28,7 @@ export interface RapidQuizViewerProps {
 	readonly resetKey: string
 	readonly quiz: RapidQuizDeck
 	readonly locale?: "vi" | "en" | undefined
+	readonly surface?: StudyStudioSurface | undefined
 	readonly onAskAi?: ((item: RapidQuizItem) => void) | undefined
 	readonly onCompleteQuiz?:
 		| ((payload: { readonly score: number; readonly total: number }) => void)
@@ -76,18 +78,25 @@ function RapidQuizCompletedView({
 	score,
 	total,
 	copy,
+	surface,
 	onRetry
 }: {
 	readonly score: number
 	readonly total: number
 	readonly copy: RapidQuizCopy
+	readonly surface: StudyStudioSurface
 	readonly onRetry: () => void
 }) {
 	return (
 		<div
 			data-slot="rapid-quiz-viewer"
 			data-state="finished"
-			className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded border-2 border-border bg-card p-8 text-center"
+			data-surface={surface}
+			className={
+				surface === "canvas"
+					? "mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded-2xl border border-border/90 bg-card/95 p-8 text-center shadow-lg backdrop-blur-sm"
+					: "mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded border-2 border-border bg-card p-8 text-center"
+			}
 		>
 			<p
 				data-slot="rapid-quiz-score"
@@ -119,6 +128,7 @@ function RapidQuizOptionRow({
 	answered,
 	isRight,
 	isPicked,
+	surface,
 	onSelect
 }: {
 	readonly letter: string
@@ -127,6 +137,7 @@ function RapidQuizOptionRow({
 	readonly answered: boolean
 	readonly isRight: boolean
 	readonly isPicked: boolean
+	readonly surface: StudyStudioSurface
 	readonly onSelect: () => void
 }) {
 	const stateClass = !answered
@@ -153,7 +164,8 @@ function RapidQuizOptionRow({
 			data-slot={`rapid-quiz-option-${optIdx}`}
 			onClick={onSelect}
 			className={cn(
-				"flex cursor-pointer items-start gap-3 rounded border-2 px-4 py-3 text-left transition-colors outline-none",
+				"flex cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors outline-none",
+				surface === "canvas" ? "rounded-xl border" : "rounded border-2",
 				"hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
 				stateClass
 			)}
@@ -179,6 +191,7 @@ function RapidQuizFeedbackOrHint({
 	isChoiceCorrect,
 	showHint,
 	copy,
+	surface,
 	explanationMarkdown,
 	hintMarkdown,
 	onToggleHint
@@ -187,15 +200,21 @@ function RapidQuizFeedbackOrHint({
 	readonly isChoiceCorrect: boolean
 	readonly showHint: boolean
 	readonly copy: RapidQuizCopy
+	readonly surface: StudyStudioSurface
 	readonly explanationMarkdown: string
 	readonly hintMarkdown: string
 	readonly onToggleHint: () => void
 }) {
+	const radiusClass = surface === "canvas" ? "rounded-xl" : "rounded"
+
 	if (answered) {
 		return (
 			<div
 				data-slot="rapid-quiz-explanation"
-				className="space-y-1.5 rounded border border-border bg-muted/50 p-3.5 text-sm"
+				className={cn(
+					"space-y-1.5 border border-border bg-muted/50 p-3.5 text-sm",
+					radiusClass
+				)}
 			>
 				<p
 					className={cn(
@@ -227,7 +246,10 @@ function RapidQuizFeedbackOrHint({
 			{showHint ? (
 				<div
 					data-slot="rapid-quiz-hint-box"
-					className="rounded border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-foreground"
+					className={cn(
+						"border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-foreground",
+						radiusClass
+					)}
 				>
 					<StemMarkdownRenderer markdown={hintMarkdown} />
 				</div>
@@ -239,17 +261,20 @@ function RapidQuizFeedbackOrHint({
 function RapidQuizViewerBody({
 	quiz,
 	locale,
+	surface,
 	onAskAi,
 	onCompleteQuiz
 }: {
 	readonly quiz: RapidQuizDeck
 	readonly locale: "vi" | "en"
+	readonly surface: StudyStudioSurface
 	readonly onAskAi?: ((item: RapidQuizItem) => void) | undefined
 	readonly onCompleteQuiz?:
 		| ((payload: { readonly score: number; readonly total: number }) => void)
 		| undefined
 }) {
 	const copy = COPY[locale]
+	const isCanvas = surface === "canvas"
 	const total = quiz.questions.length
 	const machine = RapidQuizMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
@@ -272,6 +297,7 @@ function RapidQuizViewerBody({
 				score={score}
 				total={total}
 				copy={copy}
+				surface={surface}
 				onRetry={() => send(RapidQuizEvents.RestartQuiz())}
 			/>
 		)
@@ -284,7 +310,12 @@ function RapidQuizViewerBody({
 		<div
 			data-slot="rapid-quiz-viewer"
 			data-state={answered ? "answered" : "unanswered"}
-			className="mx-auto flex w-full max-w-2xl flex-col gap-4 rounded border-2 border-border bg-card p-5"
+			data-surface={surface}
+			className={
+				isCanvas
+					? "mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-2xl border border-border/90 bg-card/95 p-6 shadow-lg backdrop-blur-sm sm:p-7"
+					: "mx-auto flex w-full max-w-2xl flex-col gap-4 rounded border-2 border-border bg-card p-5"
+			}
 		>
 			<div className="flex flex-col gap-2">
 				<div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
@@ -334,6 +365,7 @@ function RapidQuizViewerBody({
 							answered={answered}
 							isRight={optIdx === currentQuestion.correctIndex}
 							isPicked={optIdx === chosen}
+							surface={surface}
 							onSelect={() =>
 								send(RapidQuizEvents.SelectOption({ optionIndex: optIdx }))
 							}
@@ -347,6 +379,7 @@ function RapidQuizViewerBody({
 				isChoiceCorrect={chosen === currentQuestion.correctIndex}
 				showHint={showHint}
 				copy={copy}
+				surface={surface}
 				explanationMarkdown={currentQuestion.explanationMarkdown}
 				hintMarkdown={currentQuestion.hintMarkdown}
 				onToggleHint={() => send(RapidQuizEvents.ToggleHint())}
@@ -381,6 +414,7 @@ export function RapidQuizViewer({
 	resetKey,
 	quiz,
 	locale = "vi",
+	surface = "embedded",
 	onAskAi,
 	onCompleteQuiz
 }: RapidQuizViewerProps) {
@@ -389,6 +423,7 @@ export function RapidQuizViewer({
 			<RapidQuizViewerBody
 				quiz={quiz}
 				locale={locale}
+				surface={surface}
 				onAskAi={onAskAi}
 				onCompleteQuiz={onCompleteQuiz}
 			/>

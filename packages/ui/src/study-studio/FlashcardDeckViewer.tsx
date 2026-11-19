@@ -3,7 +3,8 @@ import {
 	type FlashcardDeck,
 	FlashcardDeckEvents,
 	FlashcardDeckMachine,
-	type StudyFlashcard
+	type StudyFlashcard,
+	type StudyStudioSurface
 } from "@ahademy/domain"
 import { useAtomSet } from "@effect/atom-react"
 import {
@@ -29,6 +30,7 @@ export interface FlashcardDeckViewerProps {
 	readonly resetKey: string
 	readonly deck: FlashcardDeck
 	readonly locale?: "vi" | "en" | undefined
+	readonly surface?: StudyStudioSurface | undefined
 	readonly onReviewCard?:
 		| ((payload: {
 				readonly card: StudyFlashcard
@@ -100,13 +102,17 @@ function FlashcardFlipSurface({
 	card,
 	flipped,
 	copy,
+	surface,
 	onToggleFlip
 }: {
 	readonly card: StudyFlashcard
 	readonly flipped: boolean
 	readonly copy: FlashcardCopy
+	readonly surface: StudyStudioSurface
 	readonly onToggleFlip: () => void
 }) {
+	const isCanvas = surface === "canvas"
+
 	return (
 		<button
 			type="button"
@@ -117,14 +123,18 @@ function FlashcardFlipSurface({
 		>
 			<div
 				className={cn(
-					"relative grid min-h-[15rem] w-full transition-transform duration-500 ease-[cubic-bezier(0.3,0.7,0.1,1)] [transform-style:preserve-3d] motion-reduce:transition-none",
+					"relative grid w-full transition-transform duration-500 ease-[cubic-bezier(0.3,0.7,0.1,1)] [transform-style:preserve-3d] motion-reduce:transition-none",
+					isCanvas ? "min-h-[19rem] sm:min-h-[21rem]" : "min-h-[15rem]",
 					flipped && "[transform:rotateY(180deg)]"
 				)}
 			>
 				<div
 					data-slot="flashcard-front"
 					className={cn(
-						"col-start-1 row-start-1 flex flex-col justify-between rounded border-2 border-border bg-card p-6 shadow-sm [backface-visibility:hidden] group-focus-visible:ring-2 group-focus-visible:ring-ring",
+						"col-start-1 row-start-1 flex flex-col justify-between [backface-visibility:hidden] group-focus-visible:ring-2 group-focus-visible:ring-ring",
+						isCanvas
+							? "rounded-2xl border border-border/90 bg-card/95 p-7 shadow-lg backdrop-blur-sm sm:p-8"
+							: "rounded border-2 border-border bg-card p-6 shadow-sm",
 						flipped && "pointer-events-none opacity-0"
 					)}
 				>
@@ -148,7 +158,10 @@ function FlashcardFlipSurface({
 				<div
 					data-slot="flashcard-back"
 					className={cn(
-						"col-start-1 row-start-1 flex flex-col justify-between rounded border-2 border-primary/50 bg-primary/5 p-6 shadow-sm [backface-visibility:hidden] [transform:rotateY(180deg)] group-focus-visible:ring-2 group-focus-visible:ring-ring",
+						"col-start-1 row-start-1 flex flex-col justify-between [backface-visibility:hidden] [transform:rotateY(180deg)] group-focus-visible:ring-2 group-focus-visible:ring-ring",
+						isCanvas
+							? "rounded-2xl border border-primary/50 bg-card/95 p-7 shadow-lg ring-1 ring-primary/15 backdrop-blur-sm sm:p-8"
+							: "rounded border-2 border-primary/50 bg-primary/5 p-6 shadow-sm",
 						!flipped && "pointer-events-none opacity-0"
 					)}
 				>
@@ -170,10 +183,12 @@ function FlashcardFlipSurface({
 function FlashcardDeckViewerBody({
 	deck,
 	locale,
+	surface,
 	onReviewCard
 }: {
 	readonly deck: FlashcardDeck
 	readonly locale: "vi" | "en"
+	readonly surface: StudyStudioSurface
 	readonly onReviewCard?:
 		| ((payload: {
 				readonly card: StudyFlashcard
@@ -182,6 +197,7 @@ function FlashcardDeckViewerBody({
 		| undefined
 }) {
 	const copy = COPY[locale]
+	const isCanvas = surface === "canvas"
 	const machine = FlashcardMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
 	const machineResult = useMachineResult(machine.result)
@@ -204,7 +220,12 @@ function FlashcardDeckViewerBody({
 			<div
 				data-slot="flashcard-deck-viewer"
 				data-state="finished"
-				className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded border-2 border-border bg-card p-8 text-center"
+				data-surface={surface}
+				className={
+					isCanvas
+						? "mx-auto flex w-full max-w-lg flex-col items-center gap-5 rounded-2xl border border-border/90 bg-card/95 p-8 text-center shadow-lg backdrop-blur-sm"
+						: "mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded border-2 border-border bg-card p-8 text-center"
+				}
 			>
 				<p
 					data-slot="flashcard-finished-summary"
@@ -243,6 +264,7 @@ function FlashcardDeckViewerBody({
 		<div
 			data-slot="flashcard-deck-viewer"
 			data-state={flipped ? "flipped" : "front"}
+			data-surface={surface}
 			onKeyDown={(event) => {
 				if (event.key === "ArrowRight") {
 					event.preventDefault()
@@ -252,9 +274,19 @@ function FlashcardDeckViewerBody({
 					send(FlashcardDeckEvents.GoToPosition({ position: position - 1 }))
 				}
 			}}
-			className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4"
+			className={
+				isCanvas
+					? "mx-auto flex w-full max-w-2xl flex-col items-center gap-5"
+					: "mx-auto flex w-full max-w-2xl flex-col items-center gap-4"
+			}
 		>
-			<div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+			<div
+				className={cn(
+					"flex w-full flex-wrap items-center justify-between gap-2 text-xs font-medium text-muted-foreground",
+					isCanvas &&
+						"rounded-xl border border-border/80 bg-card/90 px-3.5 py-2 shadow-xs backdrop-blur-sm"
+				)}
+			>
 				<div className="flex items-center gap-2">
 					<span className="tabular-nums font-semibold text-foreground">
 						{copy.progress(position + 1, order.length)}
@@ -298,10 +330,17 @@ function FlashcardDeckViewerBody({
 				card={card}
 				flipped={flipped}
 				copy={copy}
+				surface={surface}
 				onToggleFlip={() => send(FlashcardDeckEvents.ToggleFlip())}
 			/>
 
-			<div className="flex w-full flex-wrap items-center justify-between gap-2">
+			<div
+				className={cn(
+					"flex w-full flex-wrap items-center justify-between gap-2",
+					isCanvas &&
+						"rounded-2xl border border-border/80 bg-card/90 px-3 py-2.5 shadow-sm backdrop-blur-sm"
+				)}
+			>
 				<Button
 					type="button"
 					variant="outline"
@@ -366,6 +405,7 @@ export function FlashcardDeckViewer({
 	resetKey,
 	deck,
 	locale = "vi",
+	surface = "embedded",
 	onReviewCard
 }: FlashcardDeckViewerProps) {
 	return (
@@ -373,6 +413,7 @@ export function FlashcardDeckViewer({
 			<FlashcardDeckViewerBody
 				deck={deck}
 				locale={locale}
+				surface={surface}
 				onReviewCard={onReviewCard}
 			/>
 		</FlashcardMachineContext.Provider>
