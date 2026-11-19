@@ -155,6 +155,11 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		expect(canvasHtml).not.toContain("rounded-xl")
 		expect(canvasHtml).not.toContain("backdrop-blur")
 		expect(canvasHtml).toContain('data-slot="flashcard-flip-surface"')
+		expect(canvasHtml).toContain('data-slot="flashcard-canvas-controls"')
+		expect(canvasHtml).toContain('data-slot="button-group"')
+		expect(canvasHtml).toMatch(
+			/data-slot="flashcard-canvas-controls"[^>]*><div[^>]*data-slot="button-group"/
+		)
 		expect(canvasHtml).toContain('data-slot="flashcard-knew-button"')
 		expect(canvasHtml).toContain('data-slot="flashcard-missed-button"')
 		expect(canvasHtml).toContain('data-slot="flashcard-shuffle-button"')
@@ -235,6 +240,11 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		)
 		expect(canvasHtml).toContain('data-slot="mind-map-canvas-viewport"')
 		expect(canvasHtml).toContain('data-slot="mind-map-canvas-controls"')
+		expect(canvasHtml).toContain('data-slot="button-group"')
+		expect(canvasHtml).toMatch(
+			/data-slot="mind-map-canvas-controls"[^>]*><div[^>]*data-slot="button-group"/
+		)
+		expect(canvasHtml).not.toContain("--studio-safe-left")
 		expect(canvasHtml).toContain('data-slot="mind-map-expand-all"')
 		expect(canvasHtml).toContain('data-slot="mind-map-zoom-percent"')
 		expect(canvasHtml).toContain("100%")

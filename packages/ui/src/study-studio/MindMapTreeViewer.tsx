@@ -32,6 +32,7 @@ import {
 import { type ReactNode, useMemo, useRef } from "react"
 import { Badge } from "../components/badge"
 import { Button } from "../components/button"
+import { ButtonGroup } from "../components/button-group"
 import { cn } from "../lib/utils"
 import { StemMarkdownRenderer } from "../stem/StemMarkdownRenderer"
 
@@ -158,13 +159,14 @@ function MindMapControlsBar({
 		return (
 			<div
 				data-slot="mind-map-canvas-controls"
-				className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 lg:pl-[calc(1rem+var(--studio-safe-left,0px))] xl:pr-[22.5rem]"
+				className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4 xl:pr-[22.5rem]"
 			>
-				<div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded border-2 border-border bg-background px-2.5 py-1.5 elevate">
+				<ButtonGroup className="pointer-events-auto max-w-full flex-wrap">
 					<Button
 						type="button"
-						variant="outline"
+						variant="secondary"
 						size="xs"
+						className="h-8"
 						data-slot="mind-map-expand-all"
 						onClick={onToggleExpandAll}
 					>
@@ -180,51 +182,45 @@ function MindMapControlsBar({
 							</>
 						)}
 					</Button>
-					<span
-						aria-hidden="true"
-						className="mx-0.5 hidden h-4 w-px bg-border sm:inline-block"
-					/>
 					<Button
 						type="button"
-						variant="outline"
+						variant="secondary"
 						size="xs"
+						className="h-8"
 						aria-label={copy.zoomOut}
+						title={copy.zoomOut}
 						onClick={onZoomOut}
 					>
 						<ZoomOut className="size-3.5" />
 					</Button>
-					<span
-						data-slot="mind-map-zoom-percent"
-						className="min-w-[2.75rem] text-center font-mono text-xs font-medium tabular-nums text-muted-foreground"
-					>
-						{Math.round(zoom * 100)}%
-					</span>
 					<Button
 						type="button"
-						variant="outline"
+						variant="secondary"
 						size="xs"
+						data-slot="mind-map-zoom-percent"
+						aria-label={copy.resetView}
+						title={copy.resetView}
+						onClick={onResetView}
+						className="h-8 min-w-[3.25rem] font-mono tabular-nums"
+					>
+						{Math.round(zoom * 100)}%
+					</Button>
+					<Button
+						type="button"
+						variant="secondary"
+						size="xs"
+						className="h-8"
 						aria-label={copy.zoomIn}
+						title={copy.zoomIn}
 						onClick={onZoomIn}
 					>
 						<ZoomIn className="size-3.5" />
 					</Button>
 					<Button
 						type="button"
-						variant="ghost"
+						variant="secondary"
 						size="xs"
-						aria-label={copy.resetView}
-						onClick={onResetView}
-					>
-						<RotateCcw className="size-3.5" />
-					</Button>
-					<span
-						aria-hidden="true"
-						className="mx-0.5 hidden h-4 w-px bg-border sm:inline-block"
-					/>
-					<Button
-						type="button"
-						variant="outline"
-						size="xs"
+						className="h-8"
 						data-slot="mindmap-export-json-btn"
 						onClick={onExportJson}
 					>
@@ -236,6 +232,7 @@ function MindMapControlsBar({
 							type="button"
 							variant="secondary"
 							size="xs"
+							className="h-8"
 							data-slot="mindmap-import-json-btn"
 							onClick={onRequestImport}
 						>
@@ -243,7 +240,7 @@ function MindMapControlsBar({
 							{copy.importJson}
 						</Button>
 					) : null}
-				</div>
+				</ButtonGroup>
 			</div>
 		)
 	}
@@ -349,7 +346,7 @@ function MindMapSelectedInspector({
 		return (
 			<div
 				data-slot="mind-map-selected-inspector"
-				className="absolute right-3 bottom-20 z-20 flex max-h-[min(24rem,calc(100dvh-10rem))] w-[21rem] max-w-[calc(100vw-1.5rem)] flex-col gap-2.5 overflow-y-auto rounded border-2 border-border bg-background p-3.5 elevate elevate-muted xl:bottom-4"
+				className="absolute right-3 bottom-20 z-20 flex max-h-[min(24rem,calc(100dvh-10rem))] w-[21rem] max-w-[calc(100%-1.5rem)] flex-col gap-2.5 overflow-y-auto rounded border-2 border-border bg-background p-3.5 elevate elevate-muted xl:bottom-4"
 			>
 				<div className="min-w-0 space-y-1.5">
 					<div className="flex flex-wrap items-center gap-2">
@@ -771,7 +768,7 @@ function MindMapTreeViewerBody({
 					: {})}
 			>
 				{isCanvas ? (
-					<div className="relative h-full w-full pt-20 pb-24 pl-6 lg:pl-[calc(1.5rem+var(--studio-safe-left,0px))]">
+					<div className="relative h-full w-full pt-20 pb-24 pl-6">
 						{canvasTreeContent}
 					</div>
 				) : (

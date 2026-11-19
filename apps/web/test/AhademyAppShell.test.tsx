@@ -1581,6 +1581,16 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			'data-slot="studio-floating-chrome"'
 		)
 		expect(dedicatedStudioPageHtml).toContain('data-slot="studio-tools-panel"')
+		expect(dedicatedStudioPageHtml).toMatch(
+			/<aside[^>]*data-slot="studio-tools-panel"[^>]*class="[^"]*border-r-2[^"]*"/
+		)
+		expect(dedicatedStudioPageHtml).not.toMatch(
+			/<aside[^>]*data-slot="studio-tools-panel"[^>]*class="[^"]*elevate[^"]*"/
+		)
+		expect(dedicatedStudioPageHtml).not.toContain(
+			'data-slot="studio-chrome-panel-toggle"'
+		)
+		expect(dedicatedStudioPageHtml).not.toContain("--studio-safe-left")
 		expect(dedicatedStudioPageHtml).toContain(
 			'data-slot="studio-panel-fold-trigger"'
 		)
@@ -1592,6 +1602,9 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(dedicatedStudioPageHtml).toContain(
 			'data-slot="studio-page-concept-select"'
+		)
+		expect(dedicatedStudioPageHtml).toMatch(
+			/data-slot="studio-top-right-island"[^>]*><div[^>]*data-slot="button-group"/
 		)
 		expect(dedicatedStudioPageHtml).toContain(
 			'data-slot="studio-open-tutor-drawer-btn"'
@@ -1608,8 +1621,14 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(dedicatedStudioPageHtml).toContain(
 			'data-slot="whiteboard-import-json-btn"'
 		)
+		expect(dedicatedStudioPageHtml).toMatch(
+			/data-slot="whiteboard-toolbar"[^>]*><div[^>]*data-slot="button-group"/
+		)
 		expect(dedicatedStudioPageHtml).toContain(
 			'data-slot="whiteboard-viewport-controls"'
+		)
+		expect(dedicatedStudioPageHtml).toMatch(
+			/data-slot="whiteboard-viewport-controls"[^>]*><div[^>]*data-slot="button-group"/
 		)
 		expect(dedicatedStudioPageHtml).toContain(
 			'data-slot="whiteboard-background-cycle"'
@@ -1631,6 +1650,10 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			'data-slot="studio-add-mindmap-branch-form"'
 		)
 		expect(dedicatedMindMapPageHtml).toContain('data-surface="canvas"')
+		expect(dedicatedMindMapPageHtml).toMatch(
+			/data-slot="mind-map-canvas-controls"[^>]*><div[^>]*data-slot="button-group"/
+		)
+		expect(dedicatedMindMapPageHtml).not.toContain("--studio-safe-left")
 
 		const dedicatedQuizPageHtml = renderToStaticMarkup(
 			<AhademyAppShell initialTab="studio" initialStudioTool="quiz" />
@@ -1651,6 +1674,9 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			'data-slot="flashcard-deck-viewer"'
 		)
 		expect(dedicatedFlashcardsPageHtml).toContain('data-surface="canvas"')
+		expect(dedicatedFlashcardsPageHtml).toMatch(
+			/data-slot="flashcard-canvas-controls"[^>]*><div[^>]*data-slot="button-group"/
+		)
 
 		const foldedStudioHtml = renderToStaticMarkup(
 			<StudyStudioWorkspace
@@ -1663,8 +1689,13 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(foldedStudioHtml).toContain(
 			'data-slot="studio-panel-unfold-trigger"'
 		)
+		expect(foldedStudioHtml).toContain('data-slot="button-group"')
 		expect(foldedStudioHtml).toContain('data-slot="studio-storage-mode-badge"')
 		expect(foldedStudioHtml).not.toContain('data-slot="studio-tools-panel"')
+		expect(foldedStudioHtml).not.toContain(
+			'data-slot="studio-chrome-panel-toggle"'
+		)
+		expect(foldedStudioHtml).not.toContain("--studio-safe-left")
 
 		const canvasWbHtml = renderToStaticMarkup(
 			<StemWhiteboard
@@ -1676,6 +1707,13 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(canvasWbHtml).toContain('data-surface="canvas"')
 		expect(canvasWbHtml).toContain('data-slot="whiteboard-viewport-controls"')
 		expect(canvasWbHtml).toContain('data-slot="whiteboard-toolbar"')
+		expect(canvasWbHtml).toMatch(
+			/data-slot="whiteboard-toolbar"[^>]*><div[^>]*data-slot="button-group"/
+		)
+		expect(canvasWbHtml).toMatch(
+			/data-slot="whiteboard-viewport-controls"[^>]*><div[^>]*data-slot="button-group"/
+		)
+		expect(canvasWbHtml).not.toContain("--studio-safe-left")
 
 		const savedScene = {
 			...emptyWhiteboardScene(),

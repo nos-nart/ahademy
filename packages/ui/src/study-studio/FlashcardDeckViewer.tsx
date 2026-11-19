@@ -23,6 +23,7 @@ import {
 } from "lucide-react"
 import { Badge } from "../components/badge"
 import { Button } from "../components/button"
+import { ButtonGroup } from "../components/button-group"
 import { cn } from "../lib/utils"
 import { StemMarkdownRenderer } from "../stem/StemMarkdownRenderer"
 
@@ -293,28 +294,55 @@ function FlashcardDeckViewerBody({
 					</span>
 					<Badge variant="outline">{copy.categories[card.category]}</Badge>
 				</div>
-				<div className="flex items-center gap-1.5">
-					<Button
-						type="button"
-						variant="ghost"
-						size="xs"
-						data-slot="flashcard-shuffle-button"
-						onClick={() => send(FlashcardDeckEvents.ShuffleDeck())}
-					>
-						<Shuffle className="mr-1 size-3.5" />
-						{copy.shuffle}
-					</Button>
-					<Button
-						type="button"
-						variant="ghost"
-						size="xs"
-						data-slot="flashcard-restart-button"
-						onClick={() => send(FlashcardDeckEvents.RestartAll())}
-					>
-						<RotateCcw className="mr-1 size-3.5" />
-						{copy.restart}
-					</Button>
-				</div>
+				{isCanvas ? (
+					<ButtonGroup>
+						<Button
+							type="button"
+							variant="secondary"
+							size="xs"
+							className="h-7"
+							data-slot="flashcard-shuffle-button"
+							onClick={() => send(FlashcardDeckEvents.ShuffleDeck())}
+						>
+							<Shuffle className="mr-1 size-3.5" />
+							{copy.shuffle}
+						</Button>
+						<Button
+							type="button"
+							variant="secondary"
+							size="xs"
+							className="h-7"
+							data-slot="flashcard-restart-button"
+							onClick={() => send(FlashcardDeckEvents.RestartAll())}
+						>
+							<RotateCcw className="mr-1 size-3.5" />
+							{copy.restart}
+						</Button>
+					</ButtonGroup>
+				) : (
+					<div className="flex items-center gap-1.5">
+						<Button
+							type="button"
+							variant="ghost"
+							size="xs"
+							data-slot="flashcard-shuffle-button"
+							onClick={() => send(FlashcardDeckEvents.ShuffleDeck())}
+						>
+							<Shuffle className="mr-1 size-3.5" />
+							{copy.shuffle}
+						</Button>
+						<Button
+							type="button"
+							variant="ghost"
+							size="xs"
+							data-slot="flashcard-restart-button"
+							onClick={() => send(FlashcardDeckEvents.RestartAll())}
+						>
+							<RotateCcw className="mr-1 size-3.5" />
+							{copy.restart}
+						</Button>
+					</div>
+				)}
 			</div>
 
 			<div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -334,69 +362,128 @@ function FlashcardDeckViewerBody({
 				onToggleFlip={() => send(FlashcardDeckEvents.ToggleFlip())}
 			/>
 
-			<div
-				className={cn(
-					"flex w-full flex-wrap items-center justify-between gap-2",
-					isCanvas &&
-						"rounded border-2 border-border bg-background px-3 py-2.5 elevate"
-				)}
-			>
-				<Button
-					type="button"
-					variant="outline"
-					size="md"
-					data-slot="flashcard-prev-button"
-					disabled={position === 0}
-					onClick={() =>
-						send(FlashcardDeckEvents.GoToPosition({ position: position - 1 }))
-					}
+			{isCanvas ? (
+				<div
+					data-slot="flashcard-canvas-controls"
+					className="flex w-full justify-center"
 				>
-					<ArrowLeft className="mr-1 size-4" />
-					{copy.previous}
-				</Button>
-
-				<div className="flex items-center gap-2">
+					<ButtonGroup className="flex-wrap justify-center">
+						<Button
+							type="button"
+							variant="secondary"
+							size="md"
+							data-slot="flashcard-prev-button"
+							disabled={position === 0}
+							onClick={() =>
+								send(
+									FlashcardDeckEvents.GoToPosition({ position: position - 1 })
+								)
+							}
+						>
+							<ArrowLeft className="mr-1 size-4" />
+							{copy.previous}
+						</Button>
+						<Button
+							type="button"
+							variant="secondary"
+							size="md"
+							data-slot="flashcard-missed-button"
+							onClick={() => {
+								onReviewCard?.({ card, knewIt: false })
+								send(FlashcardDeckEvents.MarkCard({ knewIt: false }))
+							}}
+						>
+							<XCircle className="mr-1.5 size-4 text-destructive" />
+							{copy.missed}
+						</Button>
+						<Button
+							type="button"
+							variant="default"
+							size="md"
+							data-slot="flashcard-knew-button"
+							onClick={() => {
+								onReviewCard?.({ card, knewIt: true })
+								send(FlashcardDeckEvents.MarkCard({ knewIt: true }))
+							}}
+						>
+							<CheckCircle2 className="mr-1.5 size-4" />
+							{copy.knew}
+						</Button>
+						<Button
+							type="button"
+							variant="secondary"
+							size="md"
+							data-slot="flashcard-next-button"
+							onClick={() =>
+								send(
+									FlashcardDeckEvents.GoToPosition({ position: position + 1 })
+								)
+							}
+						>
+							{copy.next}
+							<ArrowRight className="ml-1 size-4" />
+						</Button>
+					</ButtonGroup>
+				</div>
+			) : (
+				<div className="flex w-full flex-wrap items-center justify-between gap-2">
 					<Button
 						type="button"
 						variant="outline"
 						size="md"
-						data-slot="flashcard-missed-button"
-						onClick={() => {
-							onReviewCard?.({ card, knewIt: false })
-							send(FlashcardDeckEvents.MarkCard({ knewIt: false }))
-						}}
+						data-slot="flashcard-prev-button"
+						disabled={position === 0}
+						onClick={() =>
+							send(FlashcardDeckEvents.GoToPosition({ position: position - 1 }))
+						}
 					>
-						<XCircle className="mr-1.5 size-4 text-destructive" />
-						{copy.missed}
+						<ArrowLeft className="mr-1 size-4" />
+						{copy.previous}
 					</Button>
+
+					<div className="flex items-center gap-2">
+						<Button
+							type="button"
+							variant="outline"
+							size="md"
+							data-slot="flashcard-missed-button"
+							onClick={() => {
+								onReviewCard?.({ card, knewIt: false })
+								send(FlashcardDeckEvents.MarkCard({ knewIt: false }))
+							}}
+						>
+							<XCircle className="mr-1.5 size-4 text-destructive" />
+							{copy.missed}
+						</Button>
+						<Button
+							type="button"
+							variant="default"
+							size="md"
+							data-slot="flashcard-knew-button"
+							onClick={() => {
+								onReviewCard?.({ card, knewIt: true })
+								send(FlashcardDeckEvents.MarkCard({ knewIt: true }))
+							}}
+						>
+							<CheckCircle2 className="mr-1.5 size-4" />
+							{copy.knew}
+						</Button>
+					</div>
+
 					<Button
 						type="button"
-						variant="default"
+						variant="outline"
 						size="md"
-						data-slot="flashcard-knew-button"
-						onClick={() => {
-							onReviewCard?.({ card, knewIt: true })
-							send(FlashcardDeckEvents.MarkCard({ knewIt: true }))
-						}}
+						data-slot="flashcard-next-button"
+						onClick={() =>
+							send(FlashcardDeckEvents.GoToPosition({ position: position + 1 }))
+						}
 					>
-						<CheckCircle2 className="mr-1.5 size-4" />
-						{copy.knew}
+						{copy.next}
+						<ArrowRight className="ml-1 size-4" />
 					</Button>
 				</div>
-
-				<Button
-					type="button"
-					variant="outline"
-					size="md"
-					data-slot="flashcard-next-button"
-					onClick={() =>
-						send(FlashcardDeckEvents.GoToPosition({ position: position + 1 }))
-					}
-				>
-					{copy.next}
-					<ArrowRight className="ml-1 size-4" />
-				</Button>
-			</div>
+			)}
 		</div>
 	)
 }

@@ -4,7 +4,7 @@ import {
 	type WhiteboardBackground,
 	type WhiteboardColor
 } from "@ahademy/domain"
-import { Button } from "@ahademy/ui"
+import { Button, ButtonGroup } from "@ahademy/ui"
 import {
 	ArrowUpRight,
 	Circle,
@@ -121,18 +121,19 @@ export function WhiteboardToolbar({
 	if (surface === "canvas") {
 		return (
 			<>
-				<div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-3 lg:pl-[calc(0.75rem+var(--studio-safe-left,0px))]">
+				<div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-3">
 					<div
 						data-slot="whiteboard-toolbar"
-						className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded border-2 border-border bg-background px-2 py-1.5 elevate"
+						className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2"
 					>
-						<div className="flex items-center gap-0.5">
+						<ButtonGroup>
 							{TOOL_BUTTONS.map((tool) => (
 								<Button
 									key={tool.id}
 									type="button"
 									size="xs"
-									variant={activeTool === tool.id ? "default" : "ghost"}
+									variant={activeTool === tool.id ? "default" : "secondary"}
+									className="h-8 px-2"
 									data-slot={`whiteboard-tool-${tool.id}`}
 									title={copy.tools[tool.id]}
 									aria-label={copy.tools[tool.id]}
@@ -141,11 +142,9 @@ export function WhiteboardToolbar({
 									{tool.icon}
 								</Button>
 							))}
-						</div>
+						</ButtonGroup>
 
-						<div className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
-
-						<div className="flex items-center gap-1">
+						<div className="flex h-8 items-center gap-1.5 rounded border-2 border-border bg-secondary px-2.5 elevate">
 							{WHITEBOARD_COLORS.map((color) => {
 								const isActiveColor = strokeColor === color
 								return (
@@ -165,158 +164,158 @@ export function WhiteboardToolbar({
 							})}
 						</div>
 
-						<div className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
-
-						<div className="flex items-center gap-0.5">
+						<ButtonGroup>
 							{STROKE_WIDTH_OPTIONS.map((w) => (
 								<Button
 									key={w}
 									type="button"
 									size="xs"
-									variant={strokeWidth === w ? "secondary" : "ghost"}
+									variant={strokeWidth === w ? "default" : "secondary"}
+									className="h-8 px-2.5"
 									onClick={() => onSelectStrokeWidth(w)}
 								>
 									{w}px
 								</Button>
 							))}
-						</div>
+						</ButtonGroup>
 					</div>
 				</div>
 
 				{/* Stack above the centered tool dock below 2xl so islands never collide at 1280px-1440px. */}
 				<div
 					data-slot="whiteboard-viewport-controls"
-					className="absolute right-3 bottom-[4.5rem] z-20 flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-0.5 rounded border-2 border-border bg-background p-1 elevate 2xl:bottom-4"
+					className="absolute right-3 bottom-[4.5rem] z-20 max-w-[calc(100%-1.5rem)] 2xl:bottom-4"
 				>
-					<Button
-						type="button"
-						size="xs"
-						variant="ghost"
-						data-slot="whiteboard-zoom-out"
-						aria-label={copy.zoomOut}
-						title={copy.zoomOut}
-						onClick={onZoomOut}
-					>
-						<ZoomOut className="size-3.5" />
-					</Button>
-					<Button
-						type="button"
-						size="xs"
-						variant="ghost"
-						data-slot="whiteboard-zoom-reset"
-						aria-label={copy.resetView}
-						title={copy.resetView}
-						onClick={onResetView}
-						className="min-w-[2.9rem] font-mono text-[11px] tabular-nums"
-					>
-						{zoomPercent}%
-					</Button>
-					<Button
-						type="button"
-						size="xs"
-						variant="ghost"
-						data-slot="whiteboard-zoom-in"
-						aria-label={copy.zoomIn}
-						title={copy.zoomIn}
-						onClick={onZoomIn}
-					>
-						<ZoomIn className="size-3.5" />
-					</Button>
-					<Button
-						type="button"
-						size="xs"
-						variant="ghost"
-						data-slot="whiteboard-background-cycle"
-						aria-label={`${copy.cycleBackground}: ${bgLabel}`}
-						title={`${copy.cycleBackground}: ${bgLabel}`}
-						onClick={onCycleBackground}
-					>
-						<Grid3x3 className="size-3.5" />
-					</Button>
-
-					<div className="mx-0.5 h-4 w-px bg-border" aria-hidden="true" />
-
-					<Button
-						type="button"
-						size="xs"
-						variant="ghost"
-						data-slot="whiteboard-undo"
-						disabled={!canUndo}
-						aria-label={copy.undo}
-						title={copy.undo}
-						onClick={onUndo}
-					>
-						<Undo2 className="size-3.5" />
-					</Button>
-					<Button
-						type="button"
-						size="xs"
-						variant="ghost"
-						data-slot="whiteboard-redo"
-						disabled={!canRedo}
-						aria-label={copy.redo}
-						title={copy.redo}
-						onClick={onRedo}
-					>
-						<Redo2 className="size-3.5" />
-					</Button>
-					<Button
-						type="button"
-						size="xs"
-						variant="ghost"
-						data-slot="whiteboard-clear"
-						aria-label={copy.clear}
-						title={copy.clear}
-						onClick={onClear}
-					>
-						<Trash2 className="size-3.5" />
-					</Button>
-
-					{onExportJson !== undefined ||
-					onExportSvg !== undefined ||
-					onTriggerImport !== undefined ? (
-						<div className="mx-0.5 h-4 w-px bg-border" aria-hidden="true" />
-					) : null}
-
-					{onExportJson !== undefined ? (
+					<ButtonGroup className="max-w-full flex-wrap">
 						<Button
 							type="button"
 							size="xs"
-							variant="ghost"
-							data-slot="whiteboard-export-json-btn"
-							aria-label={copy.exportJson}
-							title={copy.exportJson}
-							onClick={onExportJson}
+							variant="secondary"
+							className="h-8 px-2"
+							data-slot="whiteboard-zoom-out"
+							aria-label={copy.zoomOut}
+							title={copy.zoomOut}
+							onClick={onZoomOut}
 						>
-							<FileJson className="size-3.5" />
+							<ZoomOut className="size-3.5" />
 						</Button>
-					) : null}
-					{onExportSvg !== undefined ? (
 						<Button
 							type="button"
 							size="xs"
-							variant="ghost"
-							data-slot="whiteboard-export-svg-btn"
-							aria-label={copy.exportSvg}
-							title={copy.exportSvg}
-							onClick={onExportSvg}
+							variant="secondary"
+							data-slot="whiteboard-zoom-reset"
+							aria-label={copy.resetView}
+							title={copy.resetView}
+							onClick={onResetView}
+							className="h-8 min-w-[3.1rem] px-2 font-mono text-[11px] tabular-nums"
 						>
-							<FileCode className="size-3.5" />
+							{zoomPercent}%
 						</Button>
-					) : null}
-					{onTriggerImport !== undefined ? (
 						<Button
 							type="button"
 							size="xs"
-							variant="ghost"
-							data-slot="whiteboard-import-json-btn"
-							aria-label={copy.importJson}
-							title={copy.importJson}
-							onClick={onTriggerImport}
+							variant="secondary"
+							className="h-8 px-2"
+							data-slot="whiteboard-zoom-in"
+							aria-label={copy.zoomIn}
+							title={copy.zoomIn}
+							onClick={onZoomIn}
 						>
-							<Upload className="size-3.5" />
+							<ZoomIn className="size-3.5" />
 						</Button>
-					) : null}
+						<Button
+							type="button"
+							size="xs"
+							variant="secondary"
+							className="h-8 px-2"
+							data-slot="whiteboard-background-cycle"
+							aria-label={`${copy.cycleBackground}: ${bgLabel}`}
+							title={`${copy.cycleBackground}: ${bgLabel}`}
+							onClick={onCycleBackground}
+						>
+							<Grid3x3 className="size-3.5" />
+						</Button>
+						<Button
+							type="button"
+							size="xs"
+							variant="secondary"
+							className="h-8 px-2"
+							data-slot="whiteboard-undo"
+							disabled={!canUndo}
+							aria-label={copy.undo}
+							title={copy.undo}
+							onClick={onUndo}
+						>
+							<Undo2 className="size-3.5" />
+						</Button>
+						<Button
+							type="button"
+							size="xs"
+							variant="secondary"
+							className="h-8 px-2"
+							data-slot="whiteboard-redo"
+							disabled={!canRedo}
+							aria-label={copy.redo}
+							title={copy.redo}
+							onClick={onRedo}
+						>
+							<Redo2 className="size-3.5" />
+						</Button>
+						<Button
+							type="button"
+							size="xs"
+							variant="secondary"
+							className="h-8 px-2"
+							data-slot="whiteboard-clear"
+							aria-label={copy.clear}
+							title={copy.clear}
+							onClick={onClear}
+						>
+							<Trash2 className="size-3.5" />
+						</Button>
+						{onExportJson !== undefined ? (
+							<Button
+								type="button"
+								size="xs"
+								variant="secondary"
+								className="h-8 px-2"
+								data-slot="whiteboard-export-json-btn"
+								aria-label={copy.exportJson}
+								title={copy.exportJson}
+								onClick={onExportJson}
+							>
+								<FileJson className="size-3.5" />
+							</Button>
+						) : null}
+						{onExportSvg !== undefined ? (
+							<Button
+								type="button"
+								size="xs"
+								variant="secondary"
+								className="h-8 px-2"
+								data-slot="whiteboard-export-svg-btn"
+								aria-label={copy.exportSvg}
+								title={copy.exportSvg}
+								onClick={onExportSvg}
+							>
+								<FileCode className="size-3.5" />
+							</Button>
+						) : null}
+						{onTriggerImport !== undefined ? (
+							<Button
+								type="button"
+								size="xs"
+								variant="secondary"
+								className="h-8 px-2"
+								data-slot="whiteboard-import-json-btn"
+								aria-label={copy.importJson}
+								title={copy.importJson}
+								onClick={onTriggerImport}
+							>
+								<Upload className="size-3.5" />
+							</Button>
+						) : null}
+					</ButtonGroup>
 				</div>
 			</>
 		)

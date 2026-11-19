@@ -11,7 +11,7 @@ import {
 	StudyStudioChromeMachine,
 	UserId
 } from "@ahademy/domain"
-import { Badge, Button, Kbd, Select } from "@ahademy/ui"
+import { Badge, Button, ButtonGroup, Kbd, Select } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
 import {
 	createMachineContext,
@@ -256,114 +256,111 @@ function StudyStudioWorkspaceBody({
 			data-panel-state={panelFolded ? "folded" : "expanded"}
 			tabIndex={-1}
 			onKeyDown={handleWorkspaceKeyDown}
-			className={`relative h-full w-full overflow-hidden bg-background text-foreground outline-none ${
-				panelFolded
-					? "[--studio-safe-left:0px]"
-					: "[--studio-safe-left:0px] lg:[--studio-safe-left:19.75rem]"
-			}`}
+			className="flex h-full w-full overflow-hidden bg-background text-foreground outline-none"
 		>
-			{isSpatialTool ? (
-				<main
-					data-slot="studio-active-stage"
-					className="absolute inset-0 z-0 h-full w-full overflow-hidden"
+			{!panelFolded ? (
+				<aside
+					id="studio-tools-panel"
+					aria-label={t.studio.panelTitle}
+					data-slot="studio-tools-panel"
+					data-state="expanded"
+					className="flex h-full w-[19rem] max-w-[calc(100vw-3rem)] shrink-0 flex-col overflow-hidden border-r-2 border-border bg-background"
 				>
-					{activeStageElement}
-				</main>
-			) : (
-				<div
-					aria-hidden="true"
-					className="pointer-events-none absolute inset-0 z-0 bg-background"
-					style={CARD_CANVAS_DOT_BACKGROUND_STYLE}
-				/>
-			)}
-
-			<div className="pointer-events-none relative z-20 flex h-full w-full gap-3 p-3">
-				{!panelFolded ? (
-					<aside
-						id="studio-tools-panel"
-						aria-label={t.studio.panelTitle}
-						data-slot="studio-tools-panel"
-						data-state="expanded"
-						className="pointer-events-auto flex h-full w-[19rem] max-w-[calc(100vw-1.5rem)] shrink-0 flex-col overflow-hidden rounded border-2 border-border bg-background elevate elevate-muted"
-					>
-						<div className="flex shrink-0 items-start justify-between gap-2 border-b-2 border-border px-4 py-3.5">
-							<div className="min-w-0 space-y-0.5">
-								<div className="flex items-center gap-2">
-									<h1 className="text-base font-bold tracking-tight text-foreground">
-										{t.studio.panelTitle}
-									</h1>
-									<Badge variant="outline">
-										{t.studio.toolsCountFormat(toolItems.length)}
-									</Badge>
-								</div>
-								<p className="text-xs leading-relaxed text-muted-foreground">
-									{t.studio.panelSubtitle}
-								</p>
+					<div className="flex shrink-0 items-start justify-between gap-2 border-b-2 border-border px-4 py-3.5">
+						<div className="min-w-0 space-y-0.5">
+							<div className="flex items-center gap-2">
+								<h1 className="text-base font-bold tracking-tight text-foreground">
+									{t.studio.panelTitle}
+								</h1>
+								<Badge variant="outline">
+									{t.studio.toolsCountFormat(toolItems.length)}
+								</Badge>
 							</div>
+							<p className="text-xs leading-relaxed text-muted-foreground">
+								{t.studio.panelSubtitle}
+							</p>
+						</div>
+						<Button
+							type="button"
+							variant="ghost"
+							size="xs"
+							data-slot="studio-panel-fold-trigger"
+							aria-label={t.studio.foldPanel}
+							aria-controls="studio-tools-panel"
+							aria-expanded={true}
+							title={`${t.studio.foldPanel} ([)`}
+							onClick={() =>
+								sendChrome(StudyStudioChromeEvents.TogglePanelFold())
+							}
+						>
+							<PanelLeftClose className="size-4" />
+						</Button>
+					</div>
+
+					<div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3.5">
+						<StudyStudioToolGrid
+							pack={pack}
+							items={toolItems}
+							activeTool={activeTool}
+							storageBadgeLabel={storageBadgeLabel}
+							showStorageBadge
+							customFlashcardsCount={conceptCustomFlashcardsCount}
+							quizAttemptsCount={conceptQuizAttemptsCount}
+							onSelectTool={handleSelectTool}
+						/>
+					</div>
+
+					<div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-border bg-muted/25 px-3.5 py-2.5">
+						{onBackToLearn !== undefined ? (
 							<Button
 								type="button"
 								variant="ghost"
 								size="xs"
-								data-slot="studio-panel-fold-trigger"
-								aria-label={t.studio.foldPanel}
-								aria-controls="studio-tools-panel"
-								aria-expanded={true}
-								title={`${t.studio.foldPanel} ([)`}
-								onClick={() =>
-									sendChrome(StudyStudioChromeEvents.TogglePanelFold())
-								}
+								data-slot="studio-back-to-learn-btn"
+								onClick={onBackToLearn}
 							>
-								<PanelLeftClose className="size-4" />
+								<ArrowLeft className="mr-1.5 size-3.5" />
+								{t.studio.backToLearn}
 							</Button>
-						</div>
+						) : (
+							<span />
+						)}
+						<Kbd size="sm" aria-label={t.studio.foldPanel}>
+							[
+						</Kbd>
+					</div>
+				</aside>
+			) : null}
 
-						<div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3.5">
-							<StudyStudioToolGrid
-								pack={pack}
-								items={toolItems}
-								activeTool={activeTool}
-								storageBadgeLabel={storageBadgeLabel}
-								showStorageBadge
-								customFlashcardsCount={conceptCustomFlashcardsCount}
-								quizAttemptsCount={conceptQuizAttemptsCount}
-								onSelectTool={handleSelectTool}
-							/>
-						</div>
-
-						<div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-border bg-muted/25 px-3.5 py-2.5">
-							{onBackToLearn !== undefined ? (
-								<Button
-									type="button"
-									variant="ghost"
-									size="xs"
-									data-slot="studio-back-to-learn-btn"
-									onClick={onBackToLearn}
-								>
-									<ArrowLeft className="mr-1.5 size-3.5" />
-									{t.studio.backToLearn}
-								</Button>
-							) : (
-								<span />
-							)}
-							<Kbd size="sm" aria-label={t.studio.foldPanel}>
-								[
-							</Kbd>
-						</div>
-					</aside>
-				) : null}
-
-				<div className="pointer-events-none flex min-w-0 flex-1 flex-col">
-					<div
-						data-slot="studio-floating-chrome"
-						className="flex shrink-0 flex-wrap items-center justify-between gap-2 md:flex-nowrap"
+			<div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+				{isSpatialTool ? (
+					<main
+						data-slot="studio-active-stage"
+						className="absolute inset-0 z-0 h-full w-full overflow-hidden"
 					>
-						{panelFolded ? (
-							<div className="pointer-events-auto flex shrink-0 items-center gap-1 rounded border-2 border-border bg-background p-1 elevate">
+						{activeStageElement}
+					</main>
+				) : (
+					<div
+						aria-hidden="true"
+						className="pointer-events-none absolute inset-0 z-0 bg-background"
+						style={CARD_CANVAS_DOT_BACKGROUND_STYLE}
+					/>
+				)}
+
+				<div
+					data-slot="studio-floating-chrome"
+					className="pointer-events-none relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3 md:flex-nowrap"
+				>
+					{panelFolded ? (
+						<div className="pointer-events-auto flex shrink-0 items-center gap-2">
+							<ButtonGroup>
 								{onBackToLearn !== undefined ? (
 									<Button
 										type="button"
-										variant="ghost"
+										variant="secondary"
 										size="xs"
+										className="h-9 px-3"
 										data-slot="studio-back-to-learn-btn"
 										aria-label={t.studio.backToLearn}
 										onClick={onBackToLearn}
@@ -378,6 +375,7 @@ function StudyStudioWorkspaceBody({
 									type="button"
 									variant="secondary"
 									size="xs"
+									className="h-9 px-3"
 									data-slot="studio-panel-unfold-trigger"
 									aria-label={t.studio.unfoldPanel}
 									aria-controls="studio-tools-panel"
@@ -390,130 +388,119 @@ function StudyStudioWorkspaceBody({
 									<PanelLeftOpen className="mr-1.5 size-3.5" />
 									{t.studio.panelTitle}
 								</Button>
-								<Badge
-									variant="outline"
-									data-slot="studio-storage-mode-badge"
-									className="hidden md:inline-flex"
-								>
-									{storageBadgeLabel}
-								</Badge>
-							</div>
-						) : (
-							<div aria-hidden="true" className="hidden xl:block xl:w-28" />
-						)}
-
-						<div
-							data-slot="studio-source-switcher-island"
-							className="pointer-events-auto min-w-0 max-w-[16rem] sm:max-w-[20rem]"
-						>
-							{availableConceptPacks !== undefined &&
-							availableConceptPacks.length > 0 &&
-							onSelectConceptId !== undefined ? (
-								<Select.Root
-									value={pack.conceptId}
-									onValueChange={(nextValue) => {
-										if (typeof nextValue === "string") {
-											onSelectConceptId(nextValue)
-										}
-									}}
-								>
-									<Select.Trigger
-										data-slot="studio-page-concept-select"
-										aria-label={t.studio.sourceSelectAria}
-										title={pack.title}
-										className="h-9 w-full min-w-0 overflow-hidden px-3 text-xs font-semibold"
-									>
-										<Select.Value className="min-w-0 flex-1 truncate text-left">
-											{pack.title}
-										</Select.Value>
-										<Select.Icon className="shrink-0" />
-									</Select.Trigger>
-									<Select.Portal>
-										<Select.Positioner>
-											<Select.Popup>
-												<Select.List>
-													{availableConceptPacks.map((candidate) => (
-														<Select.Item
-															key={candidate.conceptId}
-															value={candidate.conceptId}
-														>
-															{candidate.title}
-														</Select.Item>
-													))}
-												</Select.List>
-											</Select.Popup>
-										</Select.Positioner>
-									</Select.Portal>
-								</Select.Root>
-							) : (
-								<div
-									title={pack.title}
-									className="flex h-9 min-w-0 items-center overflow-hidden rounded border-2 border-border bg-background px-3 text-xs font-semibold text-foreground elevate"
-								>
-									<span className="truncate">{pack.title}</span>
-								</div>
-							)}
-						</div>
-
-						<div
-							data-slot="studio-top-right-island"
-							className="pointer-events-auto flex shrink-0 items-center gap-1 rounded border-2 border-border bg-background p-1 elevate"
-						>
-							{onOpenTutorDrawer !== undefined ? (
-								<Button
-									type="button"
-									variant="ghost"
-									size="xs"
-									data-slot="studio-open-tutor-drawer-btn"
-									onClick={onOpenTutorDrawer}
-								>
-									<Sparkles className="mr-1 size-3.5 text-primary" />
-									{t.studio.openTutorDrawer}
-								</Button>
-							) : null}
-							{onOpenTutorPage !== undefined ? (
-								<Button
-									type="button"
-									variant="ghost"
-									size="xs"
-									data-slot="studio-open-tutor-page-btn"
-									onClick={onOpenTutorPage}
-								>
-									<ExternalLink className="mr-1 size-3.5" />
-									{t.studio.openTutorPage}
-								</Button>
-							) : null}
-							<Button
-								type="button"
-								variant={panelFolded ? "ghost" : "secondary"}
-								size="xs"
-								data-slot="studio-chrome-panel-toggle"
-								aria-pressed={!panelFolded}
-								aria-controls="studio-tools-panel"
-								title={`${panelFolded ? t.studio.unfoldPanel : t.studio.foldPanel} ([)`}
-								onClick={() =>
-									sendChrome(StudyStudioChromeEvents.TogglePanelFold())
-								}
+							</ButtonGroup>
+							<Badge
+								variant="outline"
+								data-slot="studio-storage-mode-badge"
+								className="hidden md:inline-flex"
 							>
-								{panelFolded ? (
-									<PanelLeftOpen className="mr-1 size-3.5" />
-								) : (
-									<PanelLeftClose className="mr-1 size-3.5" />
-								)}
-								{t.studio.panelTitle}
-							</Button>
+								{storageBadgeLabel}
+							</Badge>
 						</div>
+					) : (
+						<div aria-hidden="true" className="hidden xl:block xl:w-44" />
+					)}
+
+					<div
+						data-slot="studio-source-switcher-island"
+						className="pointer-events-auto min-w-0 max-w-[16rem] sm:max-w-[20rem]"
+					>
+						{availableConceptPacks !== undefined &&
+						availableConceptPacks.length > 0 &&
+						onSelectConceptId !== undefined ? (
+							<Select.Root
+								value={pack.conceptId}
+								onValueChange={(nextValue) => {
+									if (typeof nextValue === "string") {
+										onSelectConceptId(nextValue)
+									}
+								}}
+							>
+								<Select.Trigger
+									data-slot="studio-page-concept-select"
+									aria-label={t.studio.sourceSelectAria}
+									title={pack.title}
+									className="h-9 w-full min-w-0 overflow-hidden px-3 text-xs font-semibold"
+								>
+									<Select.Value className="min-w-0 flex-1 truncate text-left">
+										{pack.title}
+									</Select.Value>
+									<Select.Icon className="shrink-0" />
+								</Select.Trigger>
+								<Select.Portal>
+									<Select.Positioner>
+										<Select.Popup>
+											<Select.List>
+												{availableConceptPacks.map((candidate) => (
+													<Select.Item
+														key={candidate.conceptId}
+														value={candidate.conceptId}
+													>
+														{candidate.title}
+													</Select.Item>
+												))}
+											</Select.List>
+										</Select.Popup>
+									</Select.Positioner>
+								</Select.Portal>
+							</Select.Root>
+						) : (
+							<div
+								title={pack.title}
+								className="flex h-9 min-w-0 items-center overflow-hidden rounded border-2 border-border bg-background px-3 text-xs font-semibold text-foreground elevate"
+							>
+								<span className="truncate">{pack.title}</span>
+							</div>
+						)}
 					</div>
 
-					{!isSpatialTool ? (
-						<main
-							data-slot="studio-active-stage"
-							className="pointer-events-auto min-h-0 flex-1 overflow-y-auto px-2 pt-5 pb-10 sm:px-6"
+					{onOpenTutorDrawer !== undefined || onOpenTutorPage !== undefined ? (
+						<div
+							data-slot="studio-top-right-island"
+							className="pointer-events-auto shrink-0"
 						>
-							{activeStageElement}
-						</main>
-					) : null}
+							<ButtonGroup>
+								{onOpenTutorDrawer !== undefined ? (
+									<Button
+										type="button"
+										variant="secondary"
+										size="xs"
+										className="h-9 px-3"
+										data-slot="studio-open-tutor-drawer-btn"
+										onClick={onOpenTutorDrawer}
+									>
+										<Sparkles className="mr-1 size-3.5 text-primary" />
+										{t.studio.openTutorDrawer}
+									</Button>
+								) : null}
+								{onOpenTutorPage !== undefined ? (
+									<Button
+										type="button"
+										variant="secondary"
+										size="xs"
+										className="h-9 px-3"
+										data-slot="studio-open-tutor-page-btn"
+										onClick={onOpenTutorPage}
+									>
+										<ExternalLink className="mr-1 size-3.5" />
+										{t.studio.openTutorPage}
+									</Button>
+								) : null}
+							</ButtonGroup>
+						</div>
+					) : (
+						<div aria-hidden="true" className="hidden xl:block xl:w-44" />
+					)}
 				</div>
+
+				{!isSpatialTool ? (
+					<main
+						data-slot="studio-active-stage"
+						className="pointer-events-auto relative z-10 min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-10 sm:px-6"
+					>
+						{activeStageElement}
+					</main>
+				) : null}
 			</div>
 		</div>
 	)
