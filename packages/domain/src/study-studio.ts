@@ -2615,7 +2615,6 @@ export function applyWhiteboardZoom(
 		Math.max(WHITEBOARD_ZOOM_MIN, current.zoom + safeDelta)
 	)
 	const nextZoom = roundToTwoDecimals(clampedZoom)
-	// Preserve the scene point directly under the pointer anchor across zoom changes.
 	const nextX =
 		input.anchorX !== undefined && Number.isFinite(input.anchorX)
 			? roundToTwoDecimals(

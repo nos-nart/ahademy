@@ -489,12 +489,8 @@ export interface I18nMessages {
 		readonly backToLearn: string
 		readonly openTutorDrawer: string
 		readonly openTutorPage: string
-		readonly sourceSelectLabel: string
 		readonly sourceSelectAria: string
-		readonly pageTitle: string
-		readonly pageSubtitle: string
 		readonly newBadge: string
-		readonly toolsCount: string
 		readonly toolsCountFormat: (count: number) => string
 		readonly createdHeading: string
 		readonly sourceBadgePrefix: string
@@ -1026,12 +1022,8 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			backToLearn: m.studio_back_to_learn({}, opt),
 			openTutorDrawer: m.studio_open_tutor_drawer({}, opt),
 			openTutorPage: m.studio_open_tutor_page({}, opt),
-			sourceSelectLabel: m.studio_source_select_label({}, opt),
 			sourceSelectAria: m.studio_source_select_aria({}, opt),
-			pageTitle: m.studio_page_title({}, opt),
-			pageSubtitle: m.studio_page_subtitle({}, opt),
 			newBadge: m.studio_new_badge({}, opt),
-			toolsCount: m.studio_tools_count({ count: 5 }, opt),
 			toolsCountFormat: (count) => m.studio_tools_count({ count }, opt),
 			createdHeading: m.studio_created_heading({}, opt),
 			sourceBadgePrefix: m.studio_source_badge_prefix({}, opt),

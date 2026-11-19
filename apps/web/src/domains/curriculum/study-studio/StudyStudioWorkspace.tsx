@@ -187,7 +187,6 @@ function StudyStudioWorkspaceBody({
 
 	const handleSelectTool = (nextTool: StudyStudioTab) => {
 		sendChrome(StudyStudioChromeEvents.SelectTool({ tool: nextTool }))
-		sendDraft(ConceptStudyStudioEvents.SelectTab({ tab: nextTool }))
 		onSelectTool?.(nextTool)
 	}
 

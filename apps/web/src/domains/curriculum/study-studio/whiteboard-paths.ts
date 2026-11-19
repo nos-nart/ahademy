@@ -67,12 +67,6 @@ export const WHITEBOARD_COPY = {
 		textPlaceholder: "Nhập công thức / ghi chú nháp (VD: n = m / M)...",
 		textCommit: "Chèn chữ",
 		textCancel: "Hủy",
-		background: "Nền:",
-		backgrounds: {
-			dots: "Chấm",
-			grid: "Ô ly",
-			none: "Trống"
-		},
 		zoomIn: "Phóng to",
 		zoomOut: "Thu nhỏ",
 		resetView: "Đặt lại góc nhìn (100%)",
@@ -103,12 +97,6 @@ export const WHITEBOARD_COPY = {
 		textPlaceholder: "Type formula or note (e.g. n = m / M)...",
 		textCommit: "Place text",
 		textCancel: "Cancel",
-		background: "Grid:",
-		backgrounds: {
-			dots: "Dots",
-			grid: "Grid",
-			none: "Plain"
-		},
 		zoomIn: "Zoom in",
 		zoomOut: "Zoom out",
 		resetView: "Reset view (100%)",
