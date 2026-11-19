@@ -384,6 +384,11 @@ export interface I18nMessages {
 		readonly attachmentTooManyErrorFormat: (max: number) => string
 		readonly attachmentUnsupportedMimeError: string
 		readonly attachmentTooLargeError: string
+		readonly canvasActionWhiteboardDrawnFormat: (count: number) => string
+		readonly canvasActionMindmapUpdated: string
+		readonly canvasActionUndo: string
+		readonly canvasActionOpenStudio: string
+		readonly canvasActionRunning: string
 	}
 	readonly admin: {
 		readonly sectionAria: string
@@ -903,7 +908,13 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 				{},
 				opt
 			),
-			attachmentTooLargeError: m.byok_attachment_too_large_error({}, opt)
+			attachmentTooLargeError: m.byok_attachment_too_large_error({}, opt),
+			canvasActionWhiteboardDrawnFormat: (count) =>
+				m.byok_canvas_action_whiteboard_drawn({ count }, opt),
+			canvasActionMindmapUpdated: m.byok_canvas_action_mindmap_updated({}, opt),
+			canvasActionUndo: m.byok_canvas_action_undo({}, opt),
+			canvasActionOpenStudio: m.byok_canvas_action_open_studio({}, opt),
+			canvasActionRunning: m.byok_canvas_action_running({}, opt)
 		},
 		admin: {
 			sectionAria: m.admin_section_aria({}, opt),

@@ -1,11 +1,20 @@
 import {
+	buildStudentCanvasAgentPrompt,
 	ConceptId,
+	createStudioCanvasServerTools,
 	emptyWhiteboardScene,
+	makeByokTanStackAdapter,
 	type MindMapNode,
 	MindMapViewerEvents,
-	StemWhiteboardEvents
+	StemWhiteboardEvents,
+	type StudioCanvasAgentController,
+	streamByokFollowUpWithTanStackAi,
+	toCompactMindMapOutline,
+	toFocusedWhiteboardShapes
 } from "@ahademy/domain"
 import { MindMapTreeViewer } from "@ahademy/ui"
+import { EventType } from "@tanstack/ai"
+import { Effect, Stream } from "effect"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
@@ -157,7 +166,6 @@ describe("Shared concept studio machine atoms & agent ops", () => {
 		const stored = loadStoredWhiteboardForConcept(TEST_CONCEPT_ID)
 		expect(stored.elements).toHaveLength(3)
 
-		// Single atomic Undo reverts the entire multi-shape batch on the shared machine
 		registry.set(sharedMachine.send, StemWhiteboardEvents.UndoScene())
 		const afterUndo = readConceptWhiteboardScene(registry, TEST_CONCEPT_ID)
 		expect(afterUndo.elements).toHaveLength(0)
@@ -165,7 +173,6 @@ describe("Shared concept studio machine atoms & agent ops", () => {
 
 		unsubscribe()
 
-		// Fresh SSR mount from persisted storage renders the saved agent shapes
 		resetConceptStudioMachineCache()
 		const reloadedMachine = getConceptWhiteboardMachineAtom(
 			TEST_CONCEPT_ID,
@@ -287,6 +294,237 @@ describe("Shared concept studio machine atoms & agent ops", () => {
 		expect(html).toContain('data-slot="mind-map-tree-viewer"')
 		expect(html).toContain("Định luật Ôm toàn mạch")
 		expect(html).toContain("Đoản mạch")
+
+		registry.dispose()
+	})
+
+	it("wires createStudioCanvasServerTools to AtomRegistry studio machines through streamByokFollowUpWithTanStackAi and supports 1-click Undo", async () => {
+		const registry = AtomRegistry.make()
+		const focusedTools: Array<"whiteboard" | "mindmap"> = []
+		let activeTool: "flashcards" | "quiz" | "mindmap" | "whiteboard" =
+			"flashcards"
+
+		const controller: StudioCanvasAgentController = {
+			readCanvas: () => {
+				const scene = readConceptWhiteboardScene(
+					registry,
+					TEST_CONCEPT_ID,
+					emptyWhiteboardScene()
+				)
+				const root = readConceptMindMapRoot(
+					registry,
+					TEST_CONCEPT_ID,
+					INITIAL_MINDMAP
+				)
+				const shapes = toFocusedWhiteboardShapes(scene)
+				return {
+					activeTool,
+					shapeCount: shapes.length,
+					shapes,
+					mindmapOutline: toCompactMindMapOutline(root),
+					selectedNodeId: root.id
+				}
+			},
+			applyWhiteboardOps: ({ ops }) => {
+				const res = applyConceptWhiteboardOps(registry, TEST_CONCEPT_ID, ops, {
+					fallbackScene: emptyWhiteboardScene()
+				})
+				return {
+					ok: res.ok,
+					appliedCount: res.appliedCount,
+					createdIds: res.createdIds,
+					removedIds: res.removedIds,
+					shapes: res.shapes,
+					adjusted: res.adjusted,
+					lints: res.lints,
+					didFitView: res.didFitView
+				}
+			},
+			applyMindMapOps: ({ ops }) => {
+				const res = applyConceptMindMapOps(
+					registry,
+					TEST_CONCEPT_ID,
+					ops,
+					INITIAL_MINDMAP
+				)
+				return {
+					ok: res.ok,
+					changed: res.changed,
+					focusNodeId: res.focusNodeId,
+					outline: res.outline
+				}
+			},
+			focusTool: (tool) => {
+				activeTool = tool
+				focusedTools.push(tool)
+				return { ok: true, activeTool: tool }
+			}
+		}
+
+		const createSse = (frames: ReadonlyArray<string>): Response => {
+			const encoder = new TextEncoder()
+			const stream = new ReadableStream<Uint8Array>({
+				start(ctrl) {
+					ctrl.enqueue(
+						encoder.encode(frames.map((f) => `data: ${f}\n\n`).join(""))
+					)
+					ctrl.close()
+				}
+			})
+			return new Response(stream, {
+				status: 200,
+				headers: { "Content-Type": "text/event-stream" }
+			})
+		}
+
+		let callCount = 0
+		const mockFetch: typeof globalThis.fetch = async () => {
+			callCount += 1
+			if (callCount === 1) {
+				return createSse([
+					JSON.stringify({
+						choices: [
+							{
+								delta: {
+									tool_calls: [
+										{
+											index: 0,
+											id: "call_wb",
+											type: "function",
+											function: {
+												name: "whiteboard_apply_ops",
+												arguments: JSON.stringify({
+													ops: [
+														{
+															op: "add",
+															id: "battery",
+															kind: "rectangle",
+															text: "Nguồn E, r",
+															color: "blue"
+														},
+														{
+															op: "add",
+															id: "load",
+															kind: "rectangle",
+															text: "Tải R_N",
+															target: "battery",
+															relation: "right_of",
+															gap: 64,
+															color: "green"
+														},
+														{
+															op: "connect",
+															id: "curr",
+															fromId: "battery",
+															toId: "load",
+															kind: "elbow",
+															text: "I"
+														},
+														{ op: "fit_view" }
+													]
+												})
+											}
+										},
+										{
+											index: 1,
+											id: "call_mm",
+											type: "function",
+											function: {
+												name: "mindmap_apply_ops",
+												arguments: JSON.stringify({
+													ops: [
+														{
+															op: "add_branch",
+															parentId: "0.0",
+															label: "Công suất nguồn $P = \\mathcal{E} I$",
+															category: "formula"
+														}
+													]
+												})
+											}
+										},
+										{
+											index: 2,
+											id: "call_focus",
+											type: "function",
+											function: {
+												name: "studio_focus_tool",
+												arguments: JSON.stringify({ tool: "whiteboard" })
+											}
+										}
+									]
+								},
+								finish_reason: "tool_calls"
+							}
+						]
+					}),
+					"[DONE]"
+				])
+			}
+
+			return createSse([
+				JSON.stringify({
+					choices: [
+						{
+							delta: {
+								content:
+									"Đã vẽ sơ đồ mạch và bổ sung nhánh công suất lên Study Studio!"
+							},
+							finish_reason: "stop"
+						}
+					]
+				}),
+				"[DONE]"
+			])
+		}
+
+		const adapter = makeByokTanStackAdapter({
+			provider: "openai",
+			apiKey: "sk-test-studio-integration",
+			model: "gpt-4.1-mini",
+			fetchFn: mockFetch
+		})
+
+		const chunks = await Effect.runPromise(
+			Stream.runCollect(
+				streamByokFollowUpWithTanStackAi({
+					adapter,
+					studentQuestion: "Vẽ sơ đồ mạch toàn phần và cập nhật sơ đồ tư duy",
+					tools: createStudioCanvasServerTools(controller),
+					extraSystemPrompts: [buildStudentCanvasAgentPrompt("vi")]
+				})
+			)
+		)
+
+		const replyText = [...chunks]
+			.filter((c) => c.type === EventType.TEXT_MESSAGE_CONTENT)
+			.map((c) => c.delta)
+			.join("")
+		expect(replyText).toContain("Study Studio")
+		expect(focusedTools).toEqual(["whiteboard"])
+
+		expect(readConceptWhiteboardScene(registry, TEST_CONCEPT_ID).elements).toHaveLength(3)
+		expect(
+			readConceptMindMapRoot(registry, TEST_CONCEPT_ID, INITIAL_MINDMAP)
+				.children[0]?.children
+		).toHaveLength(1)
+
+		const wbMachine = getConceptWhiteboardMachineAtom(
+			TEST_CONCEPT_ID,
+			emptyWhiteboardScene()
+		)
+		registry.set(wbMachine.send, StemWhiteboardEvents.UndoScene())
+		expect(readConceptWhiteboardScene(registry, TEST_CONCEPT_ID).elements).toHaveLength(0)
+
+		const mmMachine = getConceptMindMapMachineAtom(
+			TEST_CONCEPT_ID,
+			INITIAL_MINDMAP
+		)
+		registry.set(mmMachine.send, MindMapViewerEvents.UndoTree())
+		expect(
+			readConceptMindMapRoot(registry, TEST_CONCEPT_ID, INITIAL_MINDMAP)
+				.children[0]?.children
+		).toHaveLength(0)
 
 		registry.dispose()
 	})

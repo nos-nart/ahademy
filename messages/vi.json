@@ -427,5 +427,10 @@
 	"concept_reader_transfer_retry_hint": "Hãy đọc lại gợi ý sửa lỗi phía trên và chọn đúng điều kiện cốt lõi giúp tránh nhầm lẫn này.",
 	"concept_reader_flow_all_steps": "Toàn bộ bài học",
 	"concept_reader_flow_step4_studio": "4. Phòng Ôn tập",
-	"concept_reader_method_signal_locked_cue": "Trả lời câu hỏi Nhận diện nhanh bên dưới trước để mở khóa dấu hiệu này!"
+	"concept_reader_method_signal_locked_cue": "Trả lời câu hỏi Nhận diện nhanh bên dưới trước để mở khóa dấu hiệu này!",
+	"byok_canvas_action_whiteboard_drawn": "Đã vẽ lên Bảng nháp ({count} phần tử)",
+	"byok_canvas_action_mindmap_updated": "Đã cập nhật Sơ đồ tư duy",
+	"byok_canvas_action_undo": "Hoàn tác nét vẽ",
+	"byok_canvas_action_open_studio": "Xem trên Studio",
+	"byok_canvas_action_running": "AI đang vẽ lên Studio..."
 }

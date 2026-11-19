@@ -1,9 +1,14 @@
 import {
+	type AnyTool,
 	type ContentPart,
+	convertSchemaToJsonSchema,
 	EventType,
+	maxIterations,
 	type ModelMessage,
+	type SchemaInput,
 	type StreamChunk,
-	type TextOptions
+	type TextOptions,
+	type ToolExecutionContext
 } from "@tanstack/ai"
 import {
 	type AnyTextAdapter,
@@ -1569,6 +1574,597 @@ const appendJsonInstructionIfNeeded = (
 			: JSON_OUTPUT_INSTRUCTION_SUFFIX
 		: text
 
+export function sanitizeJsonSchemaForGemini(schema: unknown): unknown {
+	if (Array.isArray(schema)) {
+		return schema.map((item) => sanitizeJsonSchemaForGemini(item))
+	}
+	if (schema === null || typeof schema !== "object") {
+		return schema
+	}
+	const cleaned: Record<string, unknown> = {}
+	for (const [key, value] of Object.entries(schema)) {
+		if (key === "$schema" || key === "additionalProperties") {
+			continue
+		}
+		cleaned[key] = sanitizeJsonSchemaForGemini(value)
+	}
+	return cleaned
+}
+
+const stringifyModelMessageContent = (msg: ModelMessage): string => {
+	if (typeof msg.content === "string") {
+		return msg.content
+	}
+	if (msg.content === null || msg.content === undefined) {
+		return ""
+	}
+	const text = extractTextFromModelMessage(msg)
+	return text.length > 0 ? text : JSON.stringify(msg.content)
+}
+
+const parseJsonObjectOrEmpty = (raw: string): Record<string, unknown> => {
+	const trimmed = raw.trim()
+	if (trimmed.length === 0) {
+		return {}
+	}
+	try {
+		const parsed: unknown = JSON.parse(trimmed)
+		if (
+			parsed !== null &&
+			typeof parsed === "object" &&
+			!Array.isArray(parsed)
+		) {
+			return parsed as Record<string, unknown>
+		}
+		return {}
+	} catch {
+		return {}
+	}
+}
+
+const parseJsonValueOrText = (raw: string): unknown => {
+	const trimmed = raw.trim()
+	if (trimmed.length === 0) {
+		return ""
+	}
+	try {
+		return JSON.parse(trimmed)
+	} catch {
+		return raw
+	}
+}
+
+const buildToolNameByCallIdMap = (
+	messages: ReadonlyArray<ModelMessage>
+): ReadonlyMap<string, string> => {
+	const map = new Map<string, string>()
+	for (const msg of messages) {
+		if (msg.role === "assistant" && Array.isArray(msg.toolCalls)) {
+			for (const tc of msg.toolCalls) {
+				if (tc.id.length > 0 && tc.function.name.length > 0) {
+					map.set(tc.id, tc.function.name)
+				}
+			}
+		}
+	}
+	return map
+}
+
+const serializeToolParameters = (tool: AnyTool): Record<string, unknown> => {
+	const converted = convertSchemaToJsonSchema(tool.inputSchema)
+	if (
+		converted !== undefined &&
+		converted !== null &&
+		typeof converted === "object" &&
+		!Array.isArray(converted)
+	) {
+		return converted as Record<string, unknown>
+	}
+	return { type: "object", properties: {} }
+}
+
+type ProviderStreamEvent =
+	| { readonly kind: "text"; readonly delta: string }
+	| {
+			readonly kind: "tool_call_start"
+			readonly toolCallId: string
+			readonly toolCallName: string
+			readonly index: number
+	  }
+	| {
+			readonly kind: "tool_call_args"
+			readonly toolCallId: string
+			readonly delta: string
+	  }
+	| {
+			readonly kind: "tool_call_end"
+			readonly toolCallId: string
+			readonly toolCallName: string
+			readonly input: unknown
+	  }
+
+interface ProviderStreamParser {
+	readonly consume: (rawData: string) => ReadonlyArray<ProviderStreamEvent>
+	readonly flush: () => ReadonlyArray<ProviderStreamEvent>
+}
+
+const createProviderStreamParser = (
+	provider: ByokProviderKind
+): ProviderStreamParser => {
+	const openAiToolCalls = new Map<
+		number,
+		{
+			id: string
+			name: string
+			args: string
+			started: boolean
+			ended: boolean
+		}
+	>()
+	const anthropicToolBlocks = new Map<
+		number,
+		{
+			id: string
+			name: string
+			args: string
+			ended: boolean
+		}
+	>()
+	let geminiToolSeq = 0
+
+	const flushOpenAiToolCalls = (): Array<ProviderStreamEvent> => {
+		const out: Array<ProviderStreamEvent> = []
+		const ordered = [...openAiToolCalls.entries()].sort((a, b) => a[0] - b[0])
+		for (const [idx, entry] of ordered) {
+			if (entry.ended) {
+				continue
+			}
+			if (!entry.started && entry.name.length > 0) {
+				if (entry.id.length === 0) {
+					entry.id = `openai-call-${idx}`
+				}
+				entry.started = true
+				out.push({
+					kind: "tool_call_start",
+					toolCallId: entry.id,
+					toolCallName: entry.name,
+					index: idx
+				})
+				if (entry.args.length > 0) {
+					out.push({
+						kind: "tool_call_args",
+						toolCallId: entry.id,
+						delta: entry.args
+					})
+				}
+			}
+			if (entry.started) {
+				entry.ended = true
+				out.push({
+					kind: "tool_call_end",
+					toolCallId: entry.id,
+					toolCallName: entry.name,
+					input: parseJsonObjectOrEmpty(entry.args)
+				})
+			}
+		}
+		return out
+	}
+
+	const flushAnthropicToolBlocks = (): Array<ProviderStreamEvent> => {
+		const out: Array<ProviderStreamEvent> = []
+		const ordered = [...anthropicToolBlocks.entries()].sort(
+			(a, b) => a[0] - b[0]
+		)
+		for (const [, entry] of ordered) {
+			if (entry.ended) {
+				continue
+			}
+			entry.ended = true
+			out.push({
+				kind: "tool_call_end",
+				toolCallId: entry.id,
+				toolCallName: entry.name,
+				input: parseJsonObjectOrEmpty(entry.args)
+			})
+		}
+		return out
+	}
+
+	const consume = (rawData: string): ReadonlyArray<ProviderStreamEvent> => {
+		if (rawData === "[DONE]" || rawData.length === 0) {
+			return []
+		}
+		let parsed: Record<string, unknown>
+		try {
+			const rawParsed: unknown = JSON.parse(rawData)
+			if (
+				rawParsed === null ||
+				typeof rawParsed !== "object" ||
+				Array.isArray(rawParsed)
+			) {
+				return []
+			}
+			parsed = rawParsed as Record<string, unknown>
+		} catch {
+			return []
+		}
+
+		const events: Array<ProviderStreamEvent> = []
+
+		if (provider === "gemini") {
+			const candidates = parsed.candidates as
+				| ReadonlyArray<{
+						readonly content?: {
+							readonly parts?: ReadonlyArray<{
+								readonly text?: string
+								readonly functionCall?: {
+									readonly name?: string
+									readonly args?: unknown
+								}
+							}>
+						}
+				  }>
+				| undefined
+			const parts = candidates?.[0]?.content?.parts ?? []
+			for (const part of parts) {
+				if (typeof part.text === "string" && part.text.length > 0) {
+					events.push({ kind: "text", delta: part.text })
+				}
+				if (
+					part.functionCall !== undefined &&
+					typeof part.functionCall.name === "string" &&
+					part.functionCall.name.length > 0
+				) {
+					geminiToolSeq += 1
+					const toolCallId = `gemini-call-${geminiToolSeq}`
+					const toolCallName = part.functionCall.name
+					const rawArgs = part.functionCall.args
+					const argsObj =
+						rawArgs !== undefined &&
+						rawArgs !== null &&
+						typeof rawArgs === "object" &&
+						!Array.isArray(rawArgs)
+							? (rawArgs as Record<string, unknown>)
+							: {}
+					events.push({
+						kind: "tool_call_start",
+						toolCallId,
+						toolCallName,
+						index: geminiToolSeq - 1
+					})
+					events.push({
+						kind: "tool_call_args",
+						toolCallId,
+						delta: JSON.stringify(argsObj)
+					})
+					events.push({
+						kind: "tool_call_end",
+						toolCallId,
+						toolCallName,
+						input: argsObj
+					})
+				}
+			}
+			return events
+		}
+
+		if (provider === "anthropic") {
+			const eventType =
+				typeof parsed.type === "string" ? parsed.type : undefined
+			if (eventType === "content_block_start") {
+				const idx =
+					typeof parsed.index === "number"
+						? parsed.index
+						: anthropicToolBlocks.size
+				const block = parsed.content_block as
+					| {
+							readonly type?: string
+							readonly id?: string
+							readonly name?: string
+							readonly text?: string
+							readonly input?: unknown
+					  }
+					| undefined
+				if (block?.type === "tool_use") {
+					const toolCallId =
+						typeof block.id === "string" && block.id.length > 0
+							? block.id
+							: `anthropic-call-${idx}`
+					const toolCallName =
+						typeof block.name === "string" ? block.name : ""
+					const entry = {
+						id: toolCallId,
+						name: toolCallName,
+						args: "",
+						ended: false
+					}
+					anthropicToolBlocks.set(idx, entry)
+					events.push({
+						kind: "tool_call_start",
+						toolCallId,
+						toolCallName,
+						index: idx
+					})
+					if (
+						block.input !== undefined &&
+						block.input !== null &&
+						typeof block.input === "object" &&
+						!Array.isArray(block.input) &&
+						Object.keys(block.input).length > 0
+					) {
+						const serialized = JSON.stringify(block.input)
+						entry.args = serialized
+						events.push({
+							kind: "tool_call_args",
+							toolCallId,
+							delta: serialized
+						})
+					}
+				} else if (
+					block?.type === "text" &&
+					typeof block.text === "string" &&
+					block.text.length > 0
+				) {
+					events.push({ kind: "text", delta: block.text })
+				}
+				return events
+			}
+
+			if (eventType === "content_block_delta") {
+				const idx = typeof parsed.index === "number" ? parsed.index : 0
+				const delta = parsed.delta as
+					| {
+							readonly type?: string
+							readonly text?: string
+							readonly partial_json?: string
+					  }
+					| undefined
+				if (typeof delta?.text === "string" && delta.text.length > 0) {
+					events.push({ kind: "text", delta: delta.text })
+				} else if (
+					delta?.type === "input_json_delta" &&
+					typeof delta.partial_json === "string" &&
+					delta.partial_json.length > 0
+				) {
+					const entry = anthropicToolBlocks.get(idx)
+					if (entry !== undefined) {
+						entry.args += delta.partial_json
+						events.push({
+							kind: "tool_call_args",
+							toolCallId: entry.id,
+							delta: delta.partial_json
+						})
+					}
+				}
+				return events
+			}
+
+			if (eventType === "content_block_stop") {
+				const idx = typeof parsed.index === "number" ? parsed.index : 0
+				const entry = anthropicToolBlocks.get(idx)
+				if (entry !== undefined && !entry.ended) {
+					entry.ended = true
+					events.push({
+						kind: "tool_call_end",
+						toolCallId: entry.id,
+						toolCallName: entry.name,
+						input: parseJsonObjectOrEmpty(entry.args)
+					})
+				}
+				return events
+			}
+
+			const delta = parsed.delta as { readonly text?: string } | undefined
+			if (typeof delta?.text === "string" && delta.text.length > 0) {
+				events.push({ kind: "text", delta: delta.text })
+			}
+			const content = parsed.content as
+				| ReadonlyArray<{
+						readonly type?: string
+						readonly text?: string
+						readonly id?: string
+						readonly name?: string
+						readonly input?: unknown
+				  }>
+				| undefined
+			if (Array.isArray(content)) {
+				for (const [idx, block] of content.entries()) {
+					if (typeof block.text === "string" && block.text.length > 0) {
+						events.push({ kind: "text", delta: block.text })
+					} else if (
+						block.type === "tool_use" &&
+						typeof block.name === "string" &&
+						block.name.length > 0
+					) {
+						const toolCallId =
+							typeof block.id === "string" && block.id.length > 0
+								? block.id
+								: `anthropic-call-${idx}`
+						const argsObj =
+							block.input !== undefined &&
+							block.input !== null &&
+							typeof block.input === "object" &&
+							!Array.isArray(block.input)
+								? (block.input as Record<string, unknown>)
+								: {}
+						events.push({
+							kind: "tool_call_start",
+							toolCallId,
+							toolCallName: block.name,
+							index: idx
+						})
+						events.push({
+							kind: "tool_call_args",
+							toolCallId,
+							delta: JSON.stringify(argsObj)
+						})
+						events.push({
+							kind: "tool_call_end",
+							toolCallId,
+							toolCallName: block.name,
+							input: argsObj
+						})
+					}
+				}
+			}
+			return events
+		}
+
+		// OpenAI-compatible (openai, openrouter, ollama, lmstudio)
+		const choices = parsed.choices as
+			| ReadonlyArray<{
+					readonly finish_reason?: string | null
+					readonly delta?: {
+						readonly content?: string | null
+						readonly tool_calls?: ReadonlyArray<{
+							readonly index?: number
+							readonly id?: string
+							readonly function?: {
+								readonly name?: string
+								readonly arguments?: string
+							}
+						}>
+					}
+					readonly message?: {
+						readonly content?: string | null
+						readonly tool_calls?: ReadonlyArray<{
+							readonly id?: string
+							readonly function?: {
+								readonly name?: string
+								readonly arguments?: string
+							}
+						}>
+					}
+			  }>
+			| undefined
+		const choice = choices?.[0]
+		if (choice === undefined) {
+			return events
+		}
+
+		if (
+			typeof choice.delta?.content === "string" &&
+			choice.delta.content.length > 0
+		) {
+			events.push({ kind: "text", delta: choice.delta.content })
+		}
+
+		if (Array.isArray(choice.delta?.tool_calls)) {
+			for (const tcDelta of choice.delta.tool_calls) {
+				const idx =
+					typeof tcDelta.index === "number"
+						? tcDelta.index
+						: openAiToolCalls.size
+				let entry = openAiToolCalls.get(idx)
+				if (entry === undefined) {
+					entry = {
+						id: "",
+						name: "",
+						args: "",
+						started: false,
+						ended: false
+					}
+					openAiToolCalls.set(idx, entry)
+				}
+				if (typeof tcDelta.id === "string" && tcDelta.id.length > 0) {
+					entry.id = tcDelta.id
+				}
+				if (
+					typeof tcDelta.function?.name === "string" &&
+					tcDelta.function.name.length > 0
+				) {
+					entry.name = tcDelta.function.name
+				}
+				if (!entry.started && entry.name.length > 0) {
+					if (entry.id.length === 0) {
+						entry.id = `openai-call-${idx}`
+					}
+					entry.started = true
+					events.push({
+						kind: "tool_call_start",
+						toolCallId: entry.id,
+						toolCallName: entry.name,
+						index: idx
+					})
+					if (entry.args.length > 0) {
+						events.push({
+							kind: "tool_call_args",
+							toolCallId: entry.id,
+							delta: entry.args
+						})
+					}
+				}
+				if (
+					typeof tcDelta.function?.arguments === "string" &&
+					tcDelta.function.arguments.length > 0
+				) {
+					entry.args += tcDelta.function.arguments
+					if (entry.started) {
+						events.push({
+							kind: "tool_call_args",
+							toolCallId: entry.id,
+							delta: tcDelta.function.arguments
+						})
+					}
+				}
+			}
+		}
+
+		if (choice.finish_reason === "tool_calls") {
+			events.push(...flushOpenAiToolCalls())
+		}
+
+		if (
+			typeof choice.message?.content === "string" &&
+			choice.message.content.length > 0
+		) {
+			events.push({ kind: "text", delta: choice.message.content })
+		}
+		if (Array.isArray(choice.message?.tool_calls)) {
+			for (const [idx, tc] of choice.message.tool_calls.entries()) {
+				const toolCallName = tc.function?.name ?? ""
+				if (toolCallName.length === 0) {
+					continue
+				}
+				const toolCallId =
+					typeof tc.id === "string" && tc.id.length > 0
+						? tc.id
+						: `openai-call-${idx}`
+				const rawArgs = tc.function?.arguments ?? "{}"
+				events.push({
+					kind: "tool_call_start",
+					toolCallId,
+					toolCallName,
+					index: idx
+				})
+				events.push({
+					kind: "tool_call_args",
+					toolCallId,
+					delta: rawArgs
+				})
+				events.push({
+					kind: "tool_call_end",
+					toolCallId,
+					toolCallName,
+					input: parseJsonObjectOrEmpty(rawArgs)
+				})
+			}
+		}
+
+		return events
+	}
+
+	const flush = (): ReadonlyArray<ProviderStreamEvent> =>
+		provider === "anthropic"
+			? flushAnthropicToolBlocks()
+			: provider === "gemini"
+				? []
+				: flushOpenAiToolCalls()
+
+	return { consume, flush }
+}
+
 /**
  * Browser-safe TanStack AI `BaseTextAdapter` supporting Google Gemini, OpenAI,
  * Anthropic Claude, OpenRouter, and local Ollama / LM Studio servers over `fetch`.
@@ -1934,55 +2530,13 @@ export class AhademyByokTextAdapter<
 		)
 	}
 
-	private extractSseDelta(rawData: string): string {
-		if (rawData === "[DONE]" || rawData.length === 0) {
-			return ""
-		}
-		try {
-			const parsed = JSON.parse(rawData) as Record<string, unknown>
-			if (this.provider === "gemini") {
-				const candidates = parsed.candidates as
-					| ReadonlyArray<{
-							readonly content?: {
-								readonly parts?: ReadonlyArray<{ readonly text?: string }>
-							}
-					  }>
-					| undefined
-				return candidates?.[0]?.content?.parts?.[0]?.text ?? ""
-			}
-			if (this.provider === "anthropic") {
-				const delta = parsed.delta as { readonly text?: string } | undefined
-				if (typeof delta?.text === "string") {
-					return delta.text
-				}
-				const content = parsed.content as
-					| ReadonlyArray<{ readonly text?: string }>
-					| undefined
-				return content?.find((b) => typeof b.text === "string")?.text ?? ""
-			}
-			const choices = parsed.choices as
-				| ReadonlyArray<{
-						readonly delta?: { readonly content?: string }
-						readonly message?: { readonly content?: string }
-				  }>
-				| undefined
-			return (
-				choices?.[0]?.delta?.content ??
-				choices?.[0]?.message?.content ??
-				""
-			)
-		} catch {
-			return ""
-		}
-	}
-
-	private async *streamSseOrJsonResponse(
+	private async *streamSseOrJsonEvents(
 		providerLabel: string,
 		endpoint: string,
 		headers: Record<string, string>,
 		body: Record<string, unknown>,
 		signal: AbortSignal | undefined
-	): AsyncGenerator<string> {
+	): AsyncGenerator<ProviderStreamEvent> {
 		let response: Response
 		try {
 			response = await this.fetchFn(endpoint, {
@@ -2007,6 +2561,7 @@ export class AhademyByokTextAdapter<
 			)
 		}
 
+		const parser = createProviderStreamParser(this.provider)
 		const contentType = (response.headers.get("content-type") ?? "").toLowerCase()
 		if (contentType.includes("text/event-stream") && response.body !== null) {
 			const reader = response.body.getReader()
@@ -2040,19 +2595,23 @@ export class AhademyByokTextAdapter<
 						if (!trimmed.startsWith("data:")) {
 							continue
 						}
-						const delta = this.extractSseDelta(trimmed.slice(5).trim())
-						if (delta.length > 0) {
+						const events = parser.consume(trimmed.slice(5).trim())
+						for (const event of events) {
 							emittedAny = true
-							yield delta
+							yield event
 						}
 					}
 				}
 				if (buffer.trim().startsWith("data:")) {
-					const tailDelta = this.extractSseDelta(buffer.trim().slice(5).trim())
-					if (tailDelta.length > 0) {
+					const tailEvents = parser.consume(buffer.trim().slice(5).trim())
+					for (const event of tailEvents) {
 						emittedAny = true
-						yield tailDelta
+						yield event
 					}
+				}
+				for (const flushed of parser.flush()) {
+					emittedAny = true
+					yield flushed
 				}
 			} finally {
 				signal?.removeEventListener("abort", onAbort)
@@ -2065,17 +2624,22 @@ export class AhademyByokTextAdapter<
 		}
 
 		const rawBody = await response.text()
-		const directDelta = this.extractSseDelta(rawBody.trim())
-		if (directDelta.trim().length > 0) {
-			yield directDelta
+		const directEvents = [
+			...parser.consume(rawBody.trim()),
+			...parser.flush()
+		]
+		if (directEvents.length > 0) {
+			for (const event of directEvents) {
+				yield event
+			}
 			return
 		}
 		throw new Error(`${providerLabel} API returned an empty completion response.`)
 	}
 
-	private async *streamProviderDeltas(
+	private async *streamProviderEvents(
 		options: TextOptions<Record<string, unknown>>
-	): AsyncGenerator<string> {
+	): AsyncGenerator<ProviderStreamEvent> {
 		this.assertValidEndpointAndKey()
 
 		const systemText = (options.systemPrompts ?? []).join("\n\n").trim()
@@ -2083,10 +2647,51 @@ export class AhademyByokTextAdapter<
 			options.request?.signal,
 			options.abortController?.signal
 		)
+		const tools = options.tools ?? []
 
 		if (this.provider === "gemini") {
 			const endpoint = `${this.baseUrl}/${encodeURIComponent(this.model)}:streamGenerateContent?alt=sse`
-			const geminiContents = options.messages.map((msg) => {
+			const toolNameByCallId = buildToolNameByCallIdMap(options.messages)
+			const geminiContents: Array<{
+				readonly role: "user" | "model"
+				readonly parts: Array<Record<string, unknown>>
+			}> = []
+			let lastWasToolResponseTurn = false
+
+			for (const msg of options.messages) {
+				if (msg.role === "tool") {
+					const toolName =
+						(msg.toolCallId !== undefined
+							? toolNameByCallId.get(msg.toolCallId)
+							: undefined) ??
+						msg.name ??
+						"tool"
+					const responsePart: Record<string, unknown> = {
+						functionResponse: {
+							name: toolName,
+							response: {
+								result: parseJsonValueOrText(stringifyModelMessageContent(msg))
+							}
+						}
+					}
+					const prevTurn = geminiContents[geminiContents.length - 1]
+					if (
+						lastWasToolResponseTurn &&
+						prevTurn !== undefined &&
+						prevTurn.role === "user"
+					) {
+						prevTurn.parts.push(responsePart)
+					} else {
+						geminiContents.push({
+							role: "user",
+							parts: [responsePart]
+						})
+					}
+					lastWasToolResponseTurn = true
+					continue
+				}
+
+				lastWasToolResponseTurn = false
 				const parts: Array<Record<string, unknown>> = []
 				const text = extractTextFromModelMessage(msg)
 				if (text.length > 0) {
@@ -2100,12 +2705,27 @@ export class AhademyByokTextAdapter<
 						}
 					})
 				}
-				return {
+				if (
+					msg.role === "assistant" &&
+					Array.isArray(msg.toolCalls) &&
+					msg.toolCalls.length > 0
+				) {
+					for (const tc of msg.toolCalls) {
+						parts.push({
+							functionCall: {
+								name: tc.function.name,
+								args: parseJsonObjectOrEmpty(tc.function.arguments)
+							}
+						})
+					}
+				}
+				geminiContents.push({
 					role: msg.role === "assistant" ? "model" : "user",
 					parts: parts.length > 0 ? parts : [{ text: "" }]
-				}
-			})
-			yield* this.streamSseOrJsonResponse(
+				})
+			}
+
+			yield* this.streamSseOrJsonEvents(
 				"Gemini",
 				endpoint,
 				{
@@ -2120,7 +2740,22 @@ export class AhademyByokTextAdapter<
 								}
 							}
 						: {}),
-					contents: geminiContents
+					contents: geminiContents,
+					...(tools.length > 0
+						? {
+								tools: [
+									{
+										functionDeclarations: tools.map((tool) => ({
+											name: tool.name,
+											description: tool.description,
+											parameters: sanitizeJsonSchemaForGemini(
+												serializeToolParameters(tool)
+											)
+										}))
+									}
+								]
+							}
+						: {})
 				},
 				signal
 			)
@@ -2129,31 +2764,87 @@ export class AhademyByokTextAdapter<
 
 		if (this.provider === "anthropic") {
 			const endpoint = `${this.baseUrl}/messages`
-			const anthropicMessages = options.messages.map((msg) => {
+			const anthropicMessages: Array<{
+				readonly role: "user" | "assistant"
+				readonly content: string | Array<Record<string, unknown>>
+			}> = []
+			let lastWasToolResultTurn = false
+
+			for (const msg of options.messages) {
+				if (msg.role === "tool") {
+					const toolResultBlock: Record<string, unknown> = {
+						type: "tool_result",
+						tool_use_id: msg.toolCallId ?? "",
+						content: stringifyModelMessageContent(msg)
+					}
+					const prevTurn = anthropicMessages[anthropicMessages.length - 1]
+					if (
+						lastWasToolResultTurn &&
+						prevTurn !== undefined &&
+						prevTurn.role === "user" &&
+						Array.isArray(prevTurn.content)
+					) {
+						prevTurn.content.push(toolResultBlock)
+					} else {
+						anthropicMessages.push({
+							role: "user",
+							content: [toolResultBlock]
+						})
+					}
+					lastWasToolResultTurn = true
+					continue
+				}
+
+				lastWasToolResultTurn = false
 				const images = extractImagePartsFromModelMessage(msg)
 				const finalText = extractTextFromModelMessage(msg)
+				if (
+					msg.role === "assistant" &&
+					Array.isArray(msg.toolCalls) &&
+					msg.toolCalls.length > 0
+				) {
+					const blocks: Array<Record<string, unknown>> = []
+					if (finalText.length > 0) {
+						blocks.push({ type: "text", text: finalText })
+					}
+					for (const tc of msg.toolCalls) {
+						blocks.push({
+							type: "tool_use",
+							id: tc.id,
+							name: tc.function.name,
+							input: parseJsonObjectOrEmpty(tc.function.arguments)
+						})
+					}
+					anthropicMessages.push({
+						role: "assistant",
+						content: blocks
+					})
+					continue
+				}
 				if (images.length === 0) {
-					return {
+					anthropicMessages.push({
 						role: msg.role === "assistant" ? "assistant" : "user",
 						content: finalText
-					}
+					})
+				} else {
+					anthropicMessages.push({
+						role: msg.role === "assistant" ? "assistant" : "user",
+						content: [
+							...images.map((img) => ({
+								type: "image",
+								source: {
+									type: "base64",
+									media_type: img.mimeType,
+									data: img.base64Data
+								}
+							})),
+							{ type: "text", text: finalText }
+						]
+					})
 				}
-				return {
-					role: msg.role === "assistant" ? "assistant" : "user",
-					content: [
-						...images.map((img) => ({
-							type: "image",
-							source: {
-								type: "base64",
-								media_type: img.mimeType,
-								data: img.base64Data
-							}
-						})),
-						{ type: "text", text: finalText }
-					]
-				}
-			})
-			yield* this.streamSseOrJsonResponse(
+			}
+
+			yield* this.streamSseOrJsonEvents(
 				"Anthropic",
 				endpoint,
 				{
@@ -2167,7 +2858,16 @@ export class AhademyByokTextAdapter<
 					max_tokens: 4096,
 					stream: true,
 					...(systemText.length > 0 ? { system: systemText } : {}),
-					messages: anthropicMessages
+					messages: anthropicMessages,
+					...(tools.length > 0
+						? {
+								tools: tools.map((tool) => ({
+									name: tool.name,
+									description: tool.description,
+									input_schema: serializeToolParameters(tool)
+								}))
+							}
+						: {})
 				},
 				signal
 			)
@@ -2183,8 +2883,35 @@ export class AhademyByokTextAdapter<
 			})
 		}
 		for (const msg of options.messages) {
+			if (msg.role === "tool") {
+				openAiMessages.push({
+					role: "tool",
+					tool_call_id: msg.toolCallId ?? "",
+					content: stringifyModelMessageContent(msg)
+				})
+				continue
+			}
 			const images = extractImagePartsFromModelMessage(msg)
 			const finalText = extractTextFromModelMessage(msg)
+			if (
+				msg.role === "assistant" &&
+				Array.isArray(msg.toolCalls) &&
+				msg.toolCalls.length > 0
+			) {
+				openAiMessages.push({
+					role: "assistant",
+					content: finalText.length > 0 ? finalText : null,
+					tool_calls: msg.toolCalls.map((tc) => ({
+						id: tc.id,
+						type: "function",
+						function: {
+							name: tc.function.name,
+							arguments: tc.function.arguments
+						}
+					}))
+				})
+				continue
+			}
 			if (images.length === 0) {
 				openAiMessages.push({
 					role: msg.role,
@@ -2213,14 +2940,26 @@ export class AhademyByokTextAdapter<
 			headers["HTTP-Referer"] = "https://ahademy.edu.vn"
 			headers["X-Title"] = "Ahademy STEM Tutor"
 		}
-		yield* this.streamSseOrJsonResponse(
+		yield* this.streamSseOrJsonEvents(
 			this.provider,
 			endpoint,
 			headers,
 			{
 				model: this.model,
 				stream: true,
-				messages: openAiMessages
+				messages: openAiMessages,
+				...(tools.length > 0
+					? {
+							tools: tools.map((tool) => ({
+								type: "function",
+								function: {
+									name: tool.name,
+									description: tool.description,
+									parameters: serializeToolParameters(tool)
+								}
+							}))
+						}
+					: {})
 			},
 			signal
 		)
@@ -2241,21 +2980,62 @@ export class AhademyByokTextAdapter<
 		}
 
 		let startedMessage = false
+		let emittedToolCalls = 0
 		try {
-			for await (const delta of this.streamProviderDeltas(options)) {
-				if (!startedMessage) {
-					startedMessage = true
+			for await (const event of this.streamProviderEvents(options)) {
+				if (event.kind === "text") {
+					if (!startedMessage) {
+						startedMessage = true
+						yield {
+							type: EventType.TEXT_MESSAGE_START,
+							messageId,
+							role: "assistant",
+							timestamp: Date.now()
+						}
+					}
 					yield {
-						type: EventType.TEXT_MESSAGE_START,
+						type: EventType.TEXT_MESSAGE_CONTENT,
 						messageId,
-						role: "assistant",
+						delta: event.delta,
 						timestamp: Date.now()
 					}
+					continue
 				}
+
+				if (event.kind === "tool_call_start") {
+					if (startedMessage) {
+						yield {
+							type: EventType.TEXT_MESSAGE_END,
+							messageId,
+							timestamp: Date.now()
+						}
+						startedMessage = false
+					}
+					yield {
+						type: EventType.TOOL_CALL_START,
+						toolCallId: event.toolCallId,
+						toolCallName: event.toolCallName,
+						parentMessageId: messageId,
+						timestamp: Date.now()
+					}
+					continue
+				}
+
+				if (event.kind === "tool_call_args") {
+					yield {
+						type: EventType.TOOL_CALL_ARGS,
+						toolCallId: event.toolCallId,
+						delta: event.delta,
+						timestamp: Date.now()
+					}
+					continue
+				}
+
+				emittedToolCalls += 1
 				yield {
-					type: EventType.TEXT_MESSAGE_CONTENT,
-					messageId,
-					delta,
+					type: EventType.TOOL_CALL_END,
+					toolCallId: event.toolCallId,
+					input: event.input,
 					timestamp: Date.now()
 				}
 			}
@@ -2271,7 +3051,7 @@ export class AhademyByokTextAdapter<
 				runId,
 				threadId,
 				timestamp: Date.now(),
-				finishReason: "stop"
+				finishReason: emittedToolCalls > 0 ? "tool_calls" : "stop"
 			}
 		} catch (cause) {
 			const classified = classifyByokProviderError(cause, {
@@ -3061,6 +3841,53 @@ export const splitStreamingStemMarkdown = (
 	}
 }
 
+type BivariantEffectToolExecute = {
+	bivarianceHack(
+		input: unknown,
+		ctx: ToolExecutionContext
+	): Effect.Effect<unknown, unknown, never>
+}["bivarianceHack"]
+
+export interface ByokTutorEffectTool {
+	readonly _tag: "EffectServerTool"
+	readonly def: {
+		readonly name: string
+		readonly description: string
+		readonly inputSchema?: SchemaInput | undefined
+		readonly outputSchema?: SchemaInput | undefined
+	}
+	readonly execute: BivariantEffectToolExecute
+}
+
+export type ByokFollowUpTool = ByokTutorEffectTool | AnyTool
+
+const isByokTutorEffectTool = (
+	tool: ByokFollowUpTool
+): tool is ByokTutorEffectTool =>
+	"_tag" in tool && tool._tag === "EffectServerTool"
+
+const adaptByokFollowUpTool = (tool: ByokFollowUpTool): AnyTool => {
+	if (isByokTutorEffectTool(tool)) {
+		const { def, execute } = tool
+		return {
+			name: def.name,
+			description: def.description,
+			...(def.inputSchema !== undefined
+				? { inputSchema: def.inputSchema }
+				: {}),
+			...(def.outputSchema !== undefined
+				? { outputSchema: def.outputSchema }
+				: {}),
+			execute: (args, ctx) =>
+				Effect.runPromise(
+					execute(args, ctx ?? { emitCustomEvent: () => {} }),
+					ctx?.abortSignal !== undefined ? { signal: ctx.abortSignal } : undefined
+				)
+		}
+	}
+	return tool
+}
+
 export interface TanStackTutorFollowUpRequest extends StudentTutorContext {
 	readonly adapter: AnyTextAdapter
 	readonly threadId?: string | undefined
@@ -3071,6 +3898,9 @@ export interface TanStackTutorFollowUpRequest extends StudentTutorContext {
 				readonly content: string
 		  }>
 		| undefined
+	readonly tools?: ReadonlyArray<ByokFollowUpTool> | undefined
+	readonly extraSystemPrompts?: ReadonlyArray<string> | undefined
+	readonly maxToolIterations?: number | undefined
 }
 
 export const streamByokFollowUpWithTanStackAi = (
@@ -3091,11 +3921,28 @@ export const streamByokFollowUpWithTanStackAi = (
 				}
 			: buildTanStackTutorUserMessage(request)
 
+	const systemPrompts = [
+		STUDENT_TUTOR_BASE_SYSTEM_PROMPT,
+		...(request.extraSystemPrompts ?? []).filter(
+			(prompt) => prompt.trim().length > 0
+		)
+	]
+	const adaptedTools =
+		request.tools !== undefined && request.tools.length > 0
+			? request.tools.map(adaptByokFollowUpTool)
+			: undefined
+
 	const baseStream = chat({
 		adapter: request.adapter,
 		threadId: resolveTutorThreadId(request),
-		systemPrompts: [STUDENT_TUTOR_BASE_SYSTEM_PROMPT],
-		messages: [...historyMessages, latestUserMessage]
+		systemPrompts,
+		messages: [...historyMessages, latestUserMessage],
+		...(adaptedTools !== undefined
+			? {
+					tools: adaptedTools,
+					agentLoopStrategy: maxIterations(request.maxToolIterations ?? 6)
+				}
+			: {})
 	}).pipe(
 		Stream.mapEffect((chunk) => {
 			if (chunk.type === EventType.RUN_ERROR) {

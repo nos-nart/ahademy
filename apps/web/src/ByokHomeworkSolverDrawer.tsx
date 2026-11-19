@@ -12,22 +12,27 @@ import {
 	type ByokProviderProbeResult,
 	type ByokQuestionAttachment,
 	buildStructuredManualExamQuestion,
+	buildStudentCanvasAgentPrompt,
 	buildTutorFollowUpHistoryMessages,
 	type ConceptId,
 	type ConceptPack,
 	type CustomByokModelEntry,
 	classifyByokProviderError,
 	createByokModelSelection,
+	createStudioCanvasServerTools,
 	DEFAULT_PROVIDER_CONFIG_SNAPSHOT,
 	decodePersistedTutorThreadStore,
+	deriveStudyStudioFromConceptPack,
 	detectComposerSkillTrigger,
 	deriveTutorSuggestedFollowUps,
 	deriveTutorTimelineMinimapItems,
 	doesByokProviderRequireApiKey,
+	emptyWhiteboardScene,
 	type ExamQuestion,
 	encodePersistedTutorThreadStore,
 	enrichPromptWithLocalTutorSkills,
 	examQuestionsToImportCandidates,
+	extractFencedCanvasOpsBlocks,
 	extractInlineTutorSkills,
 	filterLocalTutorSkills,
 	formatCopyableStudentPrompt,
@@ -35,11 +40,13 @@ import {
 	type ImportedExerciseCandidate,
 	isByokLocalProvider,
 	isByokProviderKind,
+	isStudioCanvasToolName,
 	type LocalTutorSkillDefinition,
 	MAX_BYOK_ATTACHMENT_BYTES,
 	MAX_BYOK_ATTACHMENTS_PER_QUESTION,
 	makeByokTanStackAdapter,
 	maskByokApiKey,
+	MindMapViewerEvents,
 	type PersistedTutorThreadStoreState,
 	parseDocxMockExam,
 	parsePdfExamArchive,
@@ -51,13 +58,17 @@ import {
 	resolveByokProviderBaseUrl,
 	resolveSelectableByokModel,
 	rewindTutorFollowUpToMessage,
+	StemWhiteboardEvents,
 	type StudentTutorContext,
+	type StudioCanvasAgentController,
 	type StudyStudioTabSchema,
 	setTutorThreadModelSelection,
 	splitMultiQuestionExerciseText,
 	stepTutorPromptHistory,
 	streamByokFollowUpWithTanStackAi,
 	TUTOR_WORKSPACE_COPY,
+	toCompactMindMapOutline,
+	toFocusedWhiteboardShapes,
 	type TutorFollowUpTurn,
 	type TutorPromptHistoryState,
 	TutorThreadId,
@@ -69,6 +80,7 @@ import {
 import {
 	Badge,
 	Button,
+	ButtonGroup,
 	Card,
 	CardContent,
 	CardDescription,
@@ -90,7 +102,20 @@ import { AsyncResult } from "effect/reactivity"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { ConceptStudyStudioSection } from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
+import {
+	applyConceptMindMapOps,
+	applyConceptWhiteboardOps,
+	getConceptMindMapMachineAtom,
+	getConceptWhiteboardMachineAtom,
+	readConceptMindMapRoot,
+	readConceptWhiteboardScene
+} from "./domains/curriculum/study-studio/studio-machines"
+import {
+	saveStoredMindMapForConcept,
+	saveStoredWhiteboardForConcept
+} from "./domains/progress/atoms"
 import { type I18nMessages, useI18n } from "./i18n"
+import { useAhademyAtomRegistry } from "./shared/atom-registry"
 import {
 	ProviderConfigMachineAtom,
 	type ProviderConfigMachineBridge
@@ -250,6 +275,9 @@ export interface ByokHomeworkSolverDrawerProps {
 		| undefined
 	readonly onBackToLearn?: (() => void) | undefined
 	readonly onOpenStudioPage?: (() => void) | undefined
+	readonly onFocusStudioTool?:
+		| ((tool: "whiteboard" | "mindmap") => void)
+		| undefined
 	readonly onOpenFullPageTutor?: (() => void) | undefined
 	readonly onCloseDrawer?: (() => void) | undefined
 	readonly fetchFn?: typeof globalThis.fetch | undefined
@@ -1285,6 +1313,12 @@ function ByokManualQuestionBuilderPanel({
 	)
 }
 
+export interface ByokCanvasActionSummary {
+	readonly kind: "whiteboard" | "mindmap"
+	readonly count?: number | undefined
+	readonly conceptId: string
+}
+
 export interface ByokFollowUpChatCardProps {
 	readonly resetKey: string
 	readonly variant?: "card" | "canvas" | undefined
@@ -1293,6 +1327,10 @@ export interface ByokFollowUpChatCardProps {
 	readonly suggestedFollowUps: ReadonlyArray<string>
 	readonly isSendingFollowUp: boolean
 	readonly streamingTurnId?: string | null | undefined
+	readonly isDrawingOnCanvas?: boolean | undefined
+	readonly lastCanvasAction?: ByokCanvasActionSummary | null | undefined
+	readonly onUndoCanvasAction?: (() => void) | undefined
+	readonly onViewInStudio?: (() => void) | undefined
 	readonly byokMessages: I18nMessages["byok"]
 	readonly locale?: "vi" | "en" | undefined
 	readonly provider?: ByokProviderKind | undefined
@@ -1317,6 +1355,10 @@ function ByokFollowUpChatCardBody({
 	suggestedFollowUps,
 	isSendingFollowUp,
 	streamingTurnId,
+	isDrawingOnCanvas = false,
+	lastCanvasAction = null,
+	onUndoCanvasAction,
+	onViewInStudio,
 	byokMessages,
 	locale = "vi",
 	provider,
@@ -2025,6 +2067,63 @@ function ByokFollowUpChatCardBody({
 		</div>
 	)
 
+	const canvasActionBarNode =
+		isDrawingOnCanvas || lastCanvasAction !== null ? (
+			<div
+				data-slot="byok-canvas-action-bar"
+				className="flex flex-wrap items-center justify-between gap-2 rounded border-2 border-border bg-muted/25 px-3 py-2 text-xs"
+			>
+				<div className="flex items-center gap-2">
+					<span
+						aria-hidden="true"
+						className={`inline-block size-2 rounded-full ${
+							isDrawingOnCanvas
+								? "animate-pulse bg-primary"
+								: "bg-emerald-500"
+						}`}
+					/>
+					<span
+						data-slot="byok-canvas-action-status"
+						className="font-semibold text-foreground"
+					>
+						{isDrawingOnCanvas
+							? byokMessages.canvasActionRunning
+							: lastCanvasAction?.kind === "whiteboard"
+								? byokMessages.canvasActionWhiteboardDrawnFormat(
+										lastCanvasAction.count ?? 0
+									)
+								: byokMessages.canvasActionMindmapUpdated}
+					</span>
+				</div>
+				{!isDrawingOnCanvas && lastCanvasAction !== null && (
+					<ButtonGroup>
+						{onUndoCanvasAction !== undefined && (
+							<Button
+								type="button"
+								size="xs"
+								variant="outline"
+								data-slot="byok-canvas-action-undo"
+								onClick={onUndoCanvasAction}
+							>
+								{byokMessages.canvasActionUndo}
+							</Button>
+						)}
+						{onViewInStudio !== undefined && (
+							<Button
+								type="button"
+								size="xs"
+								variant="secondary"
+								data-slot="byok-canvas-action-open-studio"
+								onClick={onViewInStudio}
+							>
+								{byokMessages.canvasActionOpenStudio}
+							</Button>
+						)}
+					</ButtonGroup>
+				)}
+			</div>
+		) : null
+
 	if (variant === "canvas") {
 		return (
 			<div
@@ -2046,6 +2145,7 @@ function ByokFollowUpChatCardBody({
 							</p>
 						</div>
 						{messagesAndSuggestionsNode}
+						{canvasActionBarNode}
 					</div>
 				</div>
 
@@ -2069,6 +2169,7 @@ function ByokFollowUpChatCardBody({
 			</CardHeader>
 			<CardContent className="space-y-3">
 				{messagesAndSuggestionsNode}
+				{canvasActionBarNode}
 				{composerNode}
 			</CardContent>
 		</Card>
@@ -2094,6 +2195,8 @@ interface ByokUiSessionState {
 	readonly rightPanelTab: TutorRightPanelTab
 	readonly studioTab: StudyStudioTabSchema
 	readonly coachingStyleOverride: ByokCoachingStyle | undefined
+	readonly isDrawingOnCanvas: boolean
+	readonly lastCanvasAction: ByokCanvasActionSummary | null
 }
 
 export function ByokHomeworkSolverDrawer({
@@ -2117,12 +2220,14 @@ export function ByokHomeworkSolverDrawer({
 	onShareAnalogy,
 	onBackToLearn,
 	onOpenStudioPage,
+	onFocusStudioTool,
 	onOpenFullPageTutor,
 	onCloseDrawer,
 	fetchFn,
 	providerConfigMachine = ProviderConfigMachineAtom
 }: ByokHomeworkSolverDrawerProps) {
 	const { locale, t } = useI18n()
+	const atomRegistry = useAhademyAtomRegistry()
 	const workspaceCopy = TUTOR_WORKSPACE_COPY[locale]
 
 	const configMachine = providerConfigMachine
@@ -2336,7 +2441,9 @@ export function ByokHomeworkSolverDrawer({
 			bannerErrorMessage: null,
 			rightPanelTab: initialBreakdown !== undefined ? "solution" : "problem",
 			studioTab: "flashcards",
-			coachingStyleOverride: coachingStyle
+			coachingStyleOverride: coachingStyle,
+			isDrawingOnCanvas: false,
+			lastCanvasAction: null
 		})
 	)
 	const [threadRunsByItemId, setThreadRunsByItemId] = useState<
@@ -3387,6 +3494,9 @@ export function ByokHomeworkSolverDrawer({
 				}
 			})
 		}
+		setUiSessionState((prev) =>
+			prev.isDrawingOnCanvas ? { ...prev, isDrawingOnCanvas: false } : prev
+		)
 		setThreadRunState(targetQueueItemId, {
 			phase: "idle",
 			runGeneration: stoppedGeneration,
@@ -3652,6 +3762,115 @@ export function ByokHomeworkSolverDrawer({
 
 		let accumulatedMarkdown = ""
 		let emittedChars = 0
+		let nativeCanvasToolExecuted = false
+
+		let activeStudioToolInTurn: StudyStudioTabSchema = uiSessionState.studioTab
+		const activeConceptPack = conceptPack
+		const fallbackMindMapRoot =
+			activeConceptPack !== undefined
+				? deriveStudyStudioFromConceptPack(activeConceptPack, locale).mindMap
+				: undefined
+
+		const studioController: StudioCanvasAgentController | undefined =
+			activeConceptPack !== undefined && fallbackMindMapRoot !== undefined
+				? {
+						readCanvas: () => {
+							const wbScene = readConceptWhiteboardScene(
+								atomRegistry,
+								activeConceptPack.conceptId,
+								emptyWhiteboardScene()
+							)
+							const focusedShapes = toFocusedWhiteboardShapes(wbScene)
+							const mmRoot = readConceptMindMapRoot(
+								atomRegistry,
+								activeConceptPack.conceptId,
+								fallbackMindMapRoot
+							)
+							const mmMachine = getConceptMindMapMachineAtom(
+								activeConceptPack.conceptId,
+								mmRoot
+							)
+							const mmResult = atomRegistry.get(mmMachine.result)
+							const selectedNodeId = AsyncResult.isSuccess(mmResult)
+								? mmResult.value.value.selectedNodeId
+								: mmRoot.id
+							return {
+								activeTool: activeStudioToolInTurn,
+								shapeCount: focusedShapes.length,
+								shapes: focusedShapes,
+								mindmapOutline: toCompactMindMapOutline(mmRoot),
+								selectedNodeId
+							}
+						},
+						applyWhiteboardOps: ({ ops }) => {
+							nativeCanvasToolExecuted = true
+							const applied = applyConceptWhiteboardOps(
+								atomRegistry,
+								activeConceptPack.conceptId,
+								ops,
+								{ fallbackScene: emptyWhiteboardScene() }
+							)
+							setUiSessionState((prev) => ({
+								...prev,
+								lastCanvasAction: {
+									kind: "whiteboard",
+									count: applied.shapes.length,
+									conceptId: activeConceptPack.conceptId
+								}
+							}))
+							return {
+								ok: applied.ok,
+								appliedCount: applied.appliedCount,
+								createdIds: applied.createdIds,
+								removedIds: applied.removedIds,
+								shapes: applied.shapes,
+								adjusted: applied.adjusted,
+								lints: applied.lints,
+								didFitView: applied.didFitView
+							}
+						},
+						applyMindMapOps: ({ ops }) => {
+							nativeCanvasToolExecuted = true
+							const applied = applyConceptMindMapOps(
+								atomRegistry,
+								activeConceptPack.conceptId,
+								ops,
+								fallbackMindMapRoot
+							)
+							setUiSessionState((prev) => ({
+								...prev,
+								lastCanvasAction: {
+									kind: "mindmap",
+									conceptId: activeConceptPack.conceptId
+								}
+							}))
+							return {
+								ok: applied.ok,
+								changed: applied.changed,
+								focusNodeId: applied.focusNodeId,
+								outline: applied.outline
+							}
+						},
+						focusTool: (tool) => {
+							activeStudioToolInTurn = tool
+							setUiSessionState((prev) => ({
+								...prev,
+								rightPanelTab: "studio",
+								studioTab: tool
+							}))
+							onFocusStudioTool?.(tool)
+							return {
+								ok: true as const,
+								activeTool: tool
+							}
+						}
+					}
+				: undefined
+
+		const canvasTools =
+			studioController !== undefined
+				? createStudioCanvasServerTools(studioController)
+				: undefined
 
 		const rollbackEmptyFollowUpPair = () => {
 			updateQueueItemById(targetQueueItemId, (curr) => ({
@@ -3681,13 +3900,49 @@ export function ByokHomeworkSolverDrawer({
 						...baseContext,
 						studentQuestion: skillEnrichment.enrichedQuestion,
 						priorMessages,
-						signal: controller.signal
+						signal: controller.signal,
+						...(canvasTools !== undefined
+							? {
+									tools: canvasTools,
+									extraSystemPrompts: [
+										buildStudentCanvasAgentPrompt(locale, {
+											allowFencedFallback: isByokLocalProvider(targetProvider)
+										})
+									]
+								}
+							: {})
 					}),
 					(chunk) =>
 						Effect.sync(() => {
 							if (
 								inFlightControllersRef.current.get(targetQueueItemId)
-									?.generation !== generation ||
+									?.generation !== generation
+							) {
+								return
+							}
+							if (
+								chunk.type === "TOOL_CALL_START" &&
+								isStudioCanvasToolName(chunk.toolCallName)
+							) {
+								setUiSessionState((prev) =>
+									prev.isDrawingOnCanvas
+										? prev
+										: { ...prev, isDrawingOnCanvas: true }
+								)
+								return
+							}
+							if (
+								chunk.type === "TOOL_CALL_END" ||
+								chunk.type === "TOOL_CALL_RESULT"
+							) {
+								setUiSessionState((prev) =>
+									prev.isDrawingOnCanvas
+										? { ...prev, isDrawingOnCanvas: false }
+										: prev
+								)
+								return
+							}
+							if (
 								chunk.type !== "TEXT_MESSAGE_CONTENT" ||
 								typeof chunk.delta !== "string" ||
 								chunk.delta.length === 0
@@ -3714,7 +3969,26 @@ export function ByokHomeworkSolverDrawer({
 				return
 			}
 			inFlightControllersRef.current.delete(targetQueueItemId)
-			if (emittedChars === 0) {
+			setUiSessionState((prev) =>
+				prev.isDrawingOnCanvas ? { ...prev, isDrawingOnCanvas: false } : prev
+			)
+			if (
+				studioController !== undefined &&
+				!nativeCanvasToolExecuted &&
+				accumulatedMarkdown.length > 0
+			) {
+				const fencedBlocks = extractFencedCanvasOpsBlocks(accumulatedMarkdown)
+				for (const block of fencedBlocks) {
+					if (block.target === "whiteboard") {
+						studioController.applyWhiteboardOps({ ops: block.ops })
+						studioController.focusTool("whiteboard")
+					} else {
+						studioController.applyMindMapOps({ ops: block.ops })
+						studioController.focusTool("mindmap")
+					}
+				}
+			}
+			if (emittedChars === 0 && !nativeCanvasToolExecuted) {
 				rollbackEmptyFollowUpPair()
 			}
 			setThreadRunState(targetQueueItemId, {
@@ -3731,7 +4005,10 @@ export function ByokHomeworkSolverDrawer({
 				return
 			}
 			inFlightControllersRef.current.delete(targetQueueItemId)
-			if (emittedChars === 0) {
+			setUiSessionState((prev) =>
+				prev.isDrawingOnCanvas ? { ...prev, isDrawingOnCanvas: false } : prev
+			)
+			if (emittedChars === 0 && !nativeCanvasToolExecuted) {
 				rollbackEmptyFollowUpPair()
 			}
 			const failure = classifyByokProviderError(err, {
@@ -3821,6 +4098,82 @@ export function ByokHomeworkSolverDrawer({
 	const hasConfiguredAuth =
 		!doesByokProviderRequireApiKey(provider) || apiKey.trim().length > 0
 
+	const visibleCanvasAction =
+		conceptPack !== undefined &&
+		uiSessionState.lastCanvasAction !== null &&
+		uiSessionState.lastCanvasAction.conceptId === conceptPack.conceptId
+			? uiSessionState.lastCanvasAction
+			: null
+
+	const handleUndoCanvasAction = () => {
+		if (visibleCanvasAction === null || conceptPack === undefined) {
+			return
+		}
+		if (visibleCanvasAction.kind === "whiteboard") {
+			const currentScene = readConceptWhiteboardScene(
+				atomRegistry,
+				conceptPack.conceptId,
+				emptyWhiteboardScene()
+			)
+			const wbMachine = getConceptWhiteboardMachineAtom(
+				conceptPack.conceptId,
+				currentScene
+			)
+			atomRegistry.set(wbMachine.send, StemWhiteboardEvents.UndoScene())
+			const undoneScene = readConceptWhiteboardScene(
+				atomRegistry,
+				conceptPack.conceptId,
+				emptyWhiteboardScene()
+			)
+			saveStoredWhiteboardForConcept(conceptPack.conceptId, undoneScene)
+		} else {
+			const fallbackRoot = deriveStudyStudioFromConceptPack(
+				conceptPack,
+				locale
+			).mindMap
+			const currentRoot = readConceptMindMapRoot(
+				atomRegistry,
+				conceptPack.conceptId,
+				fallbackRoot
+			)
+			const mmMachine = getConceptMindMapMachineAtom(
+				conceptPack.conceptId,
+				currentRoot
+			)
+			atomRegistry.set(mmMachine.send, MindMapViewerEvents.UndoTree())
+			const undoneRoot = readConceptMindMapRoot(
+				atomRegistry,
+				conceptPack.conceptId,
+				fallbackRoot
+			)
+			saveStoredMindMapForConcept(
+				conceptPack.conceptId,
+				undoneRoot,
+				undoneRoot.label
+			)
+		}
+		setUiSessionState((prev) => ({
+			...prev,
+			lastCanvasAction: null
+		}))
+	}
+
+	const handleViewInStudio = () => {
+		const targetTool = visibleCanvasAction?.kind ?? "whiteboard"
+		setUiSessionState((prev) => ({
+			...prev,
+			rightPanelTab: "studio",
+			studioTab: targetTool
+		}))
+		if (onFocusStudioTool !== undefined) {
+			onFocusStudioTool(targetTool)
+			return
+		}
+		if (mode === "drawer") {
+			onOpenStudioPage?.()
+		}
+	}
+
 	const followUpChatCardNode = (
 		<ByokFollowUpChatCard
 			key={activeItem.queueItemId}
@@ -3831,6 +4184,14 @@ export function ByokHomeworkSolverDrawer({
 			suggestedFollowUps={suggestedFollowUps}
 			isSendingFollowUp={isSendingFollowUp}
 			streamingTurnId={activeRunState.streamingTurnId}
+			isDrawingOnCanvas={uiSessionState.isDrawingOnCanvas}
+			lastCanvasAction={visibleCanvasAction}
+			onUndoCanvasAction={
+				visibleCanvasAction !== null ? handleUndoCanvasAction : undefined
+			}
+			onViewInStudio={
+				conceptPack !== undefined ? handleViewInStudio : undefined
+			}
 			byokMessages={t.byok}
 			locale={locale}
 			provider={provider}

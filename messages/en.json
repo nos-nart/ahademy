@@ -427,5 +427,10 @@
 	"concept_reader_transfer_retry_hint": "Re-read the repair hint above and pick the core principle that prevents this mistake.",
 	"concept_reader_flow_all_steps": "All Steps",
 	"concept_reader_flow_step4_studio": "4. Study Studio",
-	"concept_reader_method_signal_locked_cue": "Answer the 30s Method Signal Match below first to reveal this cue!"
+	"concept_reader_method_signal_locked_cue": "Answer the 30s Method Signal Match below first to reveal this cue!",
+	"byok_canvas_action_whiteboard_drawn": "Updated Whiteboard ({count} elements)",
+	"byok_canvas_action_mindmap_updated": "Updated Mind Map",
+	"byok_canvas_action_undo": "Undo drawing",
+	"byok_canvas_action_open_studio": "View in Studio",
+	"byok_canvas_action_running": "AI is drawing on Studio..."
 }

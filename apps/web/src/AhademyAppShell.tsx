@@ -37,7 +37,8 @@ import {
 	SidebarTrigger,
 	VStack
 } from "@ahademy/ui"
-import { AsyncResult, type AtomRegistry } from "effect/reactivity"
+import { useAtomValue } from "@effect/atom-react"
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { useEffect, useState } from "react"
 import {
 	AdminExamBuilder,
@@ -382,12 +383,16 @@ export function AhademyFooter({
 	)
 }
 
+const activeStudioToolOverrideAtom = Atom.make<StudyStudioTab | null>(null)
+
 function AhademyByokDrawerOverlay({
 	isOpen,
 	activeConcept,
 	activeAiRequest,
 	registry,
 	onClose,
+	onOpenStudioPage,
+	onFocusStudioTool,
 	onOpenFullPageTutor
 }: {
 	readonly isOpen: boolean
@@ -395,6 +400,10 @@ function AhademyByokDrawerOverlay({
 	readonly activeAiRequest: QuestionAiCoachingRequest | null
 	readonly registry: AtomRegistry.AtomRegistry
 	readonly onClose: () => void
+	readonly onOpenStudioPage?: (() => void) | undefined
+	readonly onFocusStudioTool?:
+		| ((tool: "whiteboard" | "mindmap") => void)
+		| undefined
 	readonly onOpenFullPageTutor: () => void
 }) {
 	const { t } = useI18n()
@@ -432,6 +441,8 @@ function AhademyByokDrawerOverlay({
 							bodyMarkdown: analogy.bodyMarkdown
 						})
 					}}
+					onOpenStudioPage={onOpenStudioPage}
+					onFocusStudioTool={onFocusStudioTool}
 					onOpenFullPageTutor={onOpenFullPageTutor}
 					onCloseDrawer={onClose}
 					{...buildByokCoachingProps(activeAiRequest, t.byok)}
@@ -480,6 +491,10 @@ function AhademyAppShellBody({
 }) {
 	const { locale, setLocale, t } = useI18n()
 	const registry = useAhademyAtomRegistry()
+	const activeStudioToolOverride = useAtomValue(activeStudioToolOverrideAtom)
+	const setActiveStudioTool = (nextTool: StudyStudioTab) => {
+		registry.set(activeStudioToolOverrideAtom, nextTool)
+	}
 	const [activeTabState, setActiveTabState] =
 		useState<AhademyNavTab>(initialTab)
 	const [prevInitialTab, setPrevInitialTab] =
@@ -945,8 +960,11 @@ function AhademyAppShellBody({
 						userId={activeProfile.userId}
 						{...(onNavigateStudioTool !== undefined
 							? { activeTool: initialStudioTool }
-							: { initialTool: initialStudioTool })}
+							: activeStudioToolOverride !== null
+								? { activeTool: activeStudioToolOverride }
+								: { initialTool: initialStudioTool })}
 						onSelectTool={(nextTool) => {
+							setActiveStudioTool(nextTool)
 							onNavigateStudioTool?.(nextTool)
 						}}
 						onSelectConceptId={(nextId) => setSelectedConceptId(nextId)}
@@ -965,6 +983,10 @@ function AhademyAppShellBody({
 					activeAiRequest={activeAiRequest}
 					registry={registry}
 					onClose={() => setIsByokDrawerOpen(false)}
+					onFocusStudioTool={(tool) => {
+						setActiveStudioTool(tool)
+						onNavigateStudioTool?.(tool)
+					}}
 					onOpenFullPageTutor={() => {
 						setIsByokDrawerOpen(false)
 						selectTab("tutor")
@@ -1212,6 +1234,10 @@ function AhademyAppShellBody({
 					activeAiRequest={activeAiRequest}
 					registry={registry}
 					onClose={() => setIsByokDrawerOpen(false)}
+					onOpenStudioPage={() => {
+						setIsByokDrawerOpen(false)
+						selectTab("studio")
+					}}
 					onOpenFullPageTutor={() => {
 						setIsByokDrawerOpen(false)
 						selectTab("tutor")
