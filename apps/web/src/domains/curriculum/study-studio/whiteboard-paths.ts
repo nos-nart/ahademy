@@ -1,8 +1,11 @@
-import type {
-	WhiteboardColor,
-	WhiteboardElement,
-	WhiteboardElementType,
-	WhiteboardToolKindSchema
+import {
+	buildWhiteboardArrowheadPath,
+	isWhiteboardArrowheadFilled,
+	resolveWhiteboardArrowGeometry,
+	type WhiteboardColor,
+	type WhiteboardElement,
+	type WhiteboardElementType,
+	type WhiteboardToolKindSchema
 } from "@ahademy/domain"
 import { getStroke } from "perfect-freehand"
 import rough from "roughjs"
@@ -13,11 +16,14 @@ export interface WhiteboardShapePath {
 	readonly d: string
 	readonly role: "stroke" | "fill" | "hachure" | "ink"
 	readonly width?: number | undefined
+	readonly ignoreDash?: boolean | undefined
 }
 
 export interface WhiteboardShapeDescription {
 	readonly paths: ReadonlyArray<WhiteboardShapePath>
 	readonly dash?: string | undefined
+	readonly usePageSpace?: boolean | undefined
+	readonly labelPoint?: { readonly x: number; readonly y: number } | undefined
 }
 
 const roughGenerator = rough.generator()
@@ -151,9 +157,33 @@ function convertRoughDrawableToPaths(
 	})
 }
 
+function buildFreehandDotPath(
+	cx: number,
+	cy: number,
+	strokeWidth: number
+): WhiteboardShapePath {
+	const r = Math.max(1.5, Math.round(strokeWidth * 1.4 * 100) / 100)
+	const rx = Math.round(cx * 100) / 100
+	const ry = Math.round(cy * 100) / 100
+	const twoR = Math.round(r * 2 * 100) / 100
+	const startX = Math.round((rx - r) * 100) / 100
+	return {
+		role: "ink",
+		d: `M ${startX} ${ry} a ${r} ${r} 0 1 0 ${twoR} 0 a ${r} ${r} 0 1 0 ${-twoR} 0 Z`
+	}
+}
+
 function buildFreehandPaths(
-	element: Extract<WhiteboardElement, { readonly type: "freedraw" }>
+	element: Extract<WhiteboardElement, { readonly type: "freedraw" }>,
+	isDraft = false
 ): ReadonlyArray<WhiteboardShapePath> {
+	if (element.points.length === 0) {
+		return []
+	}
+	const firstRaw = element.points[0]
+	if (element.points.length === 1 && firstRaw !== undefined) {
+		return [buildFreehandDotPath(firstRaw[0], firstRaw[1], element.strokeWidth)]
+	}
 	const mutablePoints = element.points.map(([x, y, p]) => [x, y, p])
 	const outline = getStroke(mutablePoints, {
 		size: element.strokeWidth * 4.25,
@@ -161,10 +191,12 @@ function buildFreehandPaths(
 		smoothing: 0.5,
 		streamline: 0.5,
 		simulatePressure: element.simulatePressure,
-		last: true
+		last: !isDraft
 	})
 	if (outline.length < 2) {
-		return []
+		return firstRaw !== undefined
+			? [buildFreehandDotPath(firstRaw[0], firstRaw[1], element.strokeWidth)]
+			: []
 	}
 	const firstPt = outline[0]
 	if (firstPt === undefined) {
@@ -196,7 +228,9 @@ function buildFreehandPaths(
 }
 
 export function describeWhiteboardElementPaths(
-	element: WhiteboardElement
+	element: WhiteboardElement,
+	elementsById?: ReadonlyMap<string, WhiteboardElement>,
+	isDraft = false
 ): WhiteboardShapeDescription {
 	const dash =
 		element.strokeStyle === "dashed"
@@ -208,7 +242,7 @@ export function describeWhiteboardElementPaths(
 
 	switch (element.type) {
 		case "freedraw":
-			return { paths: buildFreehandPaths(element) }
+			return { paths: buildFreehandPaths(element, isDraft) }
 		case "rectangle":
 			return {
 				...(dash !== undefined ? { dash } : {}),
@@ -256,8 +290,7 @@ export function describeWhiteboardElementPaths(
 				)
 			}
 		}
-		case "line":
-		case "arrow": {
+		case "line": {
 			const pts = element.points.map(([x, y]): [number, number] => [x, y])
 			const basePaths =
 				pts.length >= 2
@@ -265,31 +298,68 @@ export function describeWhiteboardElementPaths(
 							roughGenerator.linearPath(pts, buildRoughOptions(element))
 						)
 					: []
-			if (element.type === "arrow" && pts.length >= 2) {
-				const from = pts[pts.length - 2]
-				const tip = pts[pts.length - 1]
-				if (from !== undefined && tip !== undefined) {
-					const angle = Math.atan2(tip[1] - from[1], tip[0] - from[0])
-					const size = Math.max(10, element.strokeWidth * 5)
-					const leftX = tip[0] - size * Math.cos(angle + Math.PI / 7)
-					const leftY = tip[1] - size * Math.sin(angle + Math.PI / 7)
-					const rightX = tip[0] - size * Math.cos(angle - Math.PI / 7)
-					const rightY = tip[1] - size * Math.sin(angle - Math.PI / 7)
-					return {
-						...(dash !== undefined ? { dash } : {}),
-						paths: [
-							...basePaths,
-							{
-								role: "stroke",
-								d: `M ${leftX.toFixed(1)} ${leftY.toFixed(1)} L ${tip[0].toFixed(1)} ${tip[1].toFixed(1)} L ${rightX.toFixed(1)} ${rightY.toFixed(1)}`
-							}
-						]
-					}
-				}
-			}
 			return {
 				...(dash !== undefined ? { dash } : {}),
 				paths: basePaths
+			}
+		}
+		case "arrow": {
+			const geo = resolveWhiteboardArrowGeometry(element, elementsById)
+			const isUnboundStraightRough =
+				geo.kind === "straight" &&
+				element.startBinding == null &&
+				element.endBinding == null &&
+				element.roughness > 0
+			const shaftPaths: ReadonlyArray<WhiteboardShapePath> =
+				isUnboundStraightRough
+					? convertRoughDrawableToPaths(
+							roughGenerator.linearPath(
+								[
+									[geo.startPoint.x, geo.startPoint.y],
+									[geo.endPoint.x, geo.endPoint.y]
+								],
+								buildRoughOptions(element)
+							)
+						)
+					: [{ role: "stroke", d: geo.pathD }]
+			const paths: Array<WhiteboardShapePath> = [...shaftPaths]
+			if (element.startArrowhead !== null) {
+				paths.push({
+					role: isWhiteboardArrowheadFilled(element.startArrowhead)
+						? "ink"
+						: "stroke",
+					d: buildWhiteboardArrowheadPath(
+						geo.startPoint.x,
+						geo.startPoint.y,
+						geo.startAngle,
+						element.startArrowhead,
+						element.strokeWidth
+					),
+					ignoreDash: true
+				})
+			}
+			if (element.endArrowhead !== null) {
+				paths.push({
+					role: isWhiteboardArrowheadFilled(element.endArrowhead)
+						? "ink"
+						: "stroke",
+					d: buildWhiteboardArrowheadPath(
+						geo.endPoint.x,
+						geo.endPoint.y,
+						geo.endAngle,
+						element.endArrowhead,
+						element.strokeWidth
+					),
+					ignoreDash: true
+				})
+			}
+			return {
+				...(dash !== undefined ? { dash } : {}),
+				usePageSpace: true,
+				...(element.label !== undefined && element.label.trim().length > 0
+					? { labelPoint: geo.labelPoint }
+					: {}),
+				paths
 			}
 		}
 		case "text":

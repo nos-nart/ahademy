@@ -1,20 +1,21 @@
 import {
 	applyWhiteboardZoom,
+	createWhiteboardElementsMap,
 	cycleWhiteboardBackground,
 	DEFAULT_WHITEBOARD_STYLE,
 	decodeWhiteboardImportPayload,
 	emptyWhiteboardScene,
 	encodeWhiteboardExportPayload,
+	hitTestWhiteboardElement,
 	panWhiteboardView,
-	redoWhiteboardHistory,
 	renderWhiteboardSceneToSvgMarkup,
 	resetWhiteboardView,
 	resolveWhiteboardTextOverlayPosition,
+	segmentIntersectsWhiteboardElement,
 	setWhiteboardBackground,
 	StemWhiteboardEvents,
 	StemWhiteboardMachine,
 	type StudyStudioSurface,
-	undoWhiteboardHistory,
 	WHITEBOARD_ZOOM_STEP,
 	type WhiteboardScene
 } from "@ahademy/domain"
@@ -27,7 +28,7 @@ import {
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
 import { X } from "lucide-react"
-import { useRef } from "react"
+import { useCallback, useRef } from "react"
 import { WhiteboardCanvas } from "./WhiteboardCanvas"
 import { WhiteboardToolbar } from "./WhiteboardToolbar"
 import { WHITEBOARD_COPY } from "./whiteboard-paths"
@@ -45,13 +46,112 @@ const WhiteboardMachineContext = createMachineContext(
 		AtomMachine.make(StemWhiteboardMachine, input)
 )
 
+const MAX_ERASER_TRAIL_POINTS = 28
+
 const toLocalPoint = (
 	event: React.PointerEvent<SVGSVGElement>
 ): { readonly x: number; readonly y: number } => {
 	const rect = event.currentTarget.getBoundingClientRect()
 	return {
-		x: Math.round(event.clientX - rect.left),
-		y: Math.round(event.clientY - rect.top)
+		x: event.clientX - rect.left,
+		y: event.clientY - rect.top
+	}
+}
+
+const isEditableEventTarget = (target: EventTarget | null): boolean => {
+	if (!(target instanceof HTMLElement)) {
+		return false
+	}
+	const tag = target.tagName
+	return (
+		tag === "INPUT" ||
+		tag === "TEXTAREA" ||
+		tag === "SELECT" ||
+		target.isContentEditable
+	)
+}
+
+const normalizeWheelDelta = (value: number, deltaMode: number): number => {
+	if (deltaMode === 1) {
+		return value * 16
+	}
+	if (deltaMode === 2) {
+		return value * 240
+	}
+	return value
+}
+
+const positiveModulo = (value: number, modulus: number): number => {
+	if (modulus <= 0 || !Number.isFinite(modulus)) {
+		return 0
+	}
+	return ((value % modulus) + modulus) % modulus
+}
+
+const syncGridPatternsOffset = (
+	viewportGroup: SVGGElement | null,
+	viewX: number,
+	viewY: number
+): void => {
+	const svg = viewportGroup?.ownerSVGElement
+	if (svg === null || svg === undefined) {
+		return
+	}
+	const patterns = svg.querySelectorAll("pattern[data-whiteboard-grid-step]")
+	for (const pattern of patterns) {
+		const step = Number(pattern.getAttribute("data-whiteboard-grid-step"))
+		const pad = Number(pattern.getAttribute("data-whiteboard-grid-pad") ?? "0")
+		if (Number.isFinite(step) && step > 0) {
+			pattern.setAttribute("x", String(positiveModulo(viewX - pad, step)))
+			pattern.setAttribute("y", String(positiveModulo(viewY - pad, step)))
+		}
+	}
+}
+
+const formatEraserTrailD = (
+	points: ReadonlyArray<readonly [number, number]>
+): string => {
+	if (points.length < 2) {
+		return ""
+	}
+	return points
+		.map(
+			(pt, idx) =>
+				`${idx === 0 ? "M" : "L"} ${Math.round(pt[0] * 100) / 100} ${Math.round(pt[1] * 100) / 100}`
+		)
+		.join(" ")
+}
+
+const capturePointerSafely = (
+	target: SVGSVGElement,
+	pointerId: number
+): void => {
+	if (typeof target.setPointerCapture !== "function") {
+		return
+	}
+	try {
+		target.setPointerCapture(pointerId)
+	} catch {
+		// Synthetic pointer events in tests do not register active pointer IDs.
+	}
+}
+
+const releasePointerSafely = (
+	target: SVGSVGElement,
+	pointerId: number
+): void => {
+	if (
+		typeof target.hasPointerCapture !== "function" ||
+		typeof target.releasePointerCapture !== "function"
+	) {
+		return
+	}
+	try {
+		if (target.hasPointerCapture(pointerId)) {
+			target.releasePointerCapture(pointerId)
+		}
+	} catch {
+		// Ignore if pointer capture was already released by the browser.
 	}
 }
 
@@ -87,12 +187,20 @@ function StemWhiteboardBody({
 	const draftElement = rootSnapshot?.draftElement ?? null
 
 	const nextSeqRef = useRef(1)
+	const whiteboardRootRef = useRef<HTMLDivElement | null>(null)
 	const importFileInputRef = useRef<HTMLInputElement | null>(null)
 	const canvasContainerRef = useRef<HTMLDivElement | null>(null)
+	const wheelCleanupRef = useRef<(() => void) | null>(null)
+	const latestWheelHandlerRef = useRef<((event: WheelEvent) => void) | null>(
+		null
+	)
+	const wheelPanRemainderRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
+	const isSpacePressedRef = useRef(false)
 	const dragOriginRef = useRef<{ readonly x: number; readonly y: number } | null>(
 		null
 	)
 	const viewportGroupRef = useRef<SVGGElement | null>(null)
+	const eraserTrailPathRef = useRef<SVGPathElement | null>(null)
 	const panGestureRef = useRef<{
 		readonly startClientX: number
 		readonly startClientY: number
@@ -108,6 +216,12 @@ function StemWhiteboardBody({
 		readonly origX: number
 		readonly origY: number
 	} | null>(null)
+	const eraseGestureRef = useRef<{
+		lastSceneX: number
+		lastSceneY: number
+		readonly hitIds: Set<string>
+		readonly trailPoints: Array<readonly [number, number]>
+	} | null>(null)
 
 	const activeView = present.view ?? { x: 0, y: 0, zoom: 1 }
 
@@ -117,9 +231,37 @@ function StemWhiteboardBody({
 		const local = toLocalPoint(event)
 		const zoom = activeView.zoom || 1
 		return {
-			x: Math.round((local.x - activeView.x) / zoom),
-			y: Math.round((local.y - activeView.y) / zoom)
+			x: Math.round(((local.x - activeView.x) / zoom) * 100) / 100,
+			y: Math.round(((local.y - activeView.y) / zoom) * 100) / 100
 		}
+	}
+
+	const setElementDimmed = (elementId: string, dimmed: boolean) => {
+		const group = viewportGroupRef.current
+		if (group === null) {
+			return
+		}
+		for (const child of group.children) {
+			if (child.getAttribute("data-whiteboard-element") === elementId) {
+				if (child instanceof SVGElement) {
+					if (dimmed) {
+						child.setAttribute("data-erasing", "true")
+						child.style.opacity = "0.32"
+					} else {
+						child.removeAttribute("data-erasing")
+						child.style.opacity = ""
+					}
+				}
+				break
+			}
+		}
+	}
+
+	const clearEraseVisuals = (hitIds: ReadonlySet<string>) => {
+		for (const id of hitIds) {
+			setElementDimmed(id, false)
+		}
+		eraserTrailPathRef.current?.setAttribute("d", "")
 	}
 
 	const commitScene = (nextScene: WhiteboardScene) => {
@@ -134,19 +276,40 @@ function StemWhiteboardBody({
 		onSceneChange?.(nextScene)
 	}
 
-	const handleAdjustZoom = (
-		delta: number,
-		anchor?: { readonly x: number; readonly y: number }
-	) => {
+	const getViewportCenterAnchor = ():
+		| { readonly x: number; readonly y: number }
+		| undefined => {
+		const rect = canvasContainerRef.current?.getBoundingClientRect()
+		if (rect === undefined || rect.width <= 0 || rect.height <= 0) {
+			return undefined
+		}
+		return {
+			x: rect.width / 2,
+			y: rect.height / 2
+		}
+	}
+
+	const handleAdjustZoom = (input: {
+		readonly delta: number
+		readonly factor?: number | undefined
+		readonly anchor?: { readonly x: number; readonly y: number } | undefined
+	}) => {
 		const nextScene = applyWhiteboardZoom(present, {
-			delta,
-			...(anchor !== undefined ? { anchorX: anchor.x, anchorY: anchor.y } : {})
+			delta: input.delta,
+			...(input.factor !== undefined ? { factor: input.factor } : {}),
+			...(input.anchor !== undefined
+				? { anchorX: input.anchor.x, anchorY: input.anchor.y }
+				: {})
 		})
+		if (nextScene === present) {
+			return
+		}
 		send(
 			StemWhiteboardEvents.AdjustZoom({
-				delta,
-				...(anchor !== undefined
-					? { anchorX: anchor.x, anchorY: anchor.y }
+				delta: input.delta,
+				...(input.factor !== undefined ? { factor: input.factor } : {}),
+				...(input.anchor !== undefined
+					? { anchorX: input.anchor.x, anchorY: input.anchor.y }
 					: {})
 			})
 		)
@@ -159,20 +322,74 @@ function StemWhiteboardBody({
 		onSceneChange?.(nextScene)
 	}
 
-	const handleCanvasWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-		if (!isCanvas || (!event.ctrlKey && !event.metaKey)) {
+	latestWheelHandlerRef.current = (event: WheelEvent) => {
+		const container = canvasContainerRef.current
+		if (container === null) {
+			return
+		}
+		if (event.ctrlKey || event.metaKey) {
+			event.preventDefault()
+			const normalizedDeltaY = normalizeWheelDelta(
+				event.deltaY,
+				event.deltaMode
+			)
+			const clampedDeltaY = Math.max(-100, Math.min(100, normalizedDeltaY))
+			const factor = Math.exp(-clampedDeltaY * 0.008)
+			const rect = container.getBoundingClientRect()
+			handleAdjustZoom({
+				delta: 0,
+				factor,
+				anchor: {
+					x: event.clientX - rect.left,
+					y: event.clientY - rect.top
+				}
+			})
+			return
+		}
+
+		if (!isCanvas) {
 			return
 		}
 		event.preventDefault()
-		const rect = event.currentTarget.getBoundingClientRect()
-		handleAdjustZoom(
-			event.deltaY < 0 ? WHITEBOARD_ZOOM_STEP : -WHITEBOARD_ZOOM_STEP,
-			{
-				x: Math.round(event.clientX - rect.left),
-				y: Math.round(event.clientY - rect.top)
-			}
-		)
+		const rawDeltaX = normalizeWheelDelta(event.deltaX, event.deltaMode)
+		const rawDeltaY = normalizeWheelDelta(event.deltaY, event.deltaMode)
+		const panDeltaX =
+			event.shiftKey && rawDeltaX === 0 ? -rawDeltaY : -rawDeltaX
+		const panDeltaY = event.shiftKey && rawDeltaX === 0 ? 0 : -rawDeltaY
+
+		const accX = wheelPanRemainderRef.current.x + panDeltaX
+		const accY = wheelPanRemainderRef.current.y + panDeltaY
+		const stepX = Math.trunc(accX)
+		const stepY = Math.trunc(accY)
+		wheelPanRemainderRef.current = {
+			x: accX - stepX,
+			y: accY - stepY
+		}
+		if (stepX === 0 && stepY === 0) {
+			return
+		}
+		const nextViewX = activeView.x + stepX
+		const nextViewY = activeView.y + stepY
+		const nextScene = panWhiteboardView(present, nextViewX, nextViewY)
+		send(StemWhiteboardEvents.PanViewport({ x: nextViewX, y: nextViewY }))
+		onSceneChange?.(nextScene)
 	}
+
+	const attachCanvasContainer = useCallback((node: HTMLDivElement | null) => {
+		wheelCleanupRef.current?.()
+		wheelCleanupRef.current = null
+		canvasContainerRef.current = node
+		if (node === null) {
+			return
+		}
+		const onNativeWheel = (event: WheelEvent) => {
+			latestWheelHandlerRef.current?.(event)
+		}
+		node.addEventListener("wheel", onNativeWheel, { passive: false })
+		wheelCleanupRef.current = () => {
+			node.removeEventListener("wheel", onNativeWheel)
+		}
+	}, [])
 
 	const commitTextDraft = () => {
 		if (draftElement !== null && draftElement.type === "text") {
@@ -196,15 +413,27 @@ function StemWhiteboardBody({
 	}
 
 	const handleUndo = () => {
-		const next = undoWhiteboardHistory({ past, present, future })
+		const previous = past[past.length - 1]
+		if (previous === undefined) {
+			return
+		}
 		send(StemWhiteboardEvents.UndoScene())
-		onSceneChange?.(next.present)
+		onSceneChange?.({
+			...previous,
+			view: present.view
+		})
 	}
 
 	const handleRedo = () => {
-		const next = redoWhiteboardHistory({ past, present, future })
+		const next = future[0]
+		if (next === undefined) {
+			return
+		}
 		send(StemWhiteboardEvents.RedoScene())
-		onSceneChange?.(next.present)
+		onSceneChange?.({
+			...next,
+			view: present.view
+		})
 	}
 
 	const handleClear = () => {
@@ -264,8 +493,85 @@ function StemWhiteboardBody({
 		})
 	}
 
+	const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+		if (isEditableEventTarget(event.target)) {
+			return
+		}
+		if (event.code === "Space" || event.key === " ") {
+			event.preventDefault()
+			isSpacePressedRef.current = true
+			canvasContainerRef.current?.setAttribute("data-space-pan", "true")
+			return
+		}
+		if (event.key === "Escape") {
+			if (eraseGestureRef.current !== null) {
+				event.preventDefault()
+				clearEraseVisuals(eraseGestureRef.current.hitIds)
+				eraseGestureRef.current = null
+				return
+			}
+			if (panGestureRef.current !== null) {
+				event.preventDefault()
+				const orig = panGestureRef.current
+				panGestureRef.current = null
+				viewportGroupRef.current?.setAttribute(
+					"transform",
+					`translate(${orig.startViewX} ${orig.startViewY}) scale(${activeView.zoom || 1})`
+				)
+				syncGridPatternsOffset(
+					viewportGroupRef.current,
+					orig.startViewX,
+					orig.startViewY
+				)
+				return
+			}
+			if (draftElement !== null) {
+				event.preventDefault()
+				dragOriginRef.current = null
+				moveTargetRef.current = null
+				send(StemWhiteboardEvents.UpdateDraft({ draft: null }))
+			}
+			return
+		}
+		if (event.metaKey || event.ctrlKey) {
+			const lower = event.key.toLowerCase()
+			if (lower === "z") {
+				event.preventDefault()
+				if (event.shiftKey) {
+					handleRedo()
+				} else {
+					handleUndo()
+				}
+			} else if (lower === "y") {
+				event.preventDefault()
+				handleRedo()
+			}
+		}
+	}
+
+	const handleKeyUp = (event: React.KeyboardEvent<HTMLDivElement>) => {
+		if (event.code === "Space" || event.key === " ") {
+			isSpacePressedRef.current = false
+			canvasContainerRef.current?.removeAttribute("data-space-pan")
+		}
+	}
+
+	const handleBlur = () => {
+		isSpacePressedRef.current = false
+		canvasContainerRef.current?.removeAttribute("data-space-pan")
+	}
+
 	const handlePointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
-		if (activeTool === "hand") {
+		if (!isEditableEventTarget(event.target)) {
+			whiteboardRootRef.current?.focus({ preventScroll: true })
+		}
+		capturePointerSafely(event.currentTarget, event.pointerId)
+
+		if (
+			activeTool === "hand" ||
+			isSpacePressedRef.current ||
+			event.button === 1
+		) {
 			panGestureRef.current = {
 				startClientX: event.clientX,
 				startClientY: event.clientY,
@@ -281,13 +587,15 @@ function StemWhiteboardBody({
 		const seq = nextSeqRef.current
 		nextSeqRef.current = seq + 1
 		const id = `wb-${resetKey}-${seq}`
+		const elementsById = createWhiteboardElementsMap(present.elements)
+		const hitMargin = 12 / (activeView.zoom || 1)
 
 		if (activeTool === "select") {
-			const hit = [...present.elements].reverse().find((el) => {
-				const insideX = pt.x >= el.x - 12 && pt.x <= el.x + el.width + 12
-				const insideY = pt.y >= el.y - 12 && pt.y <= el.y + el.height + 12
-				return insideX && insideY
-			})
+			const hit = [...present.elements]
+				.reverse()
+				.find((el) =>
+					hitTestWhiteboardElement(el, pt.x, pt.y, hitMargin, elementsById)
+				)
 			if (hit !== undefined) {
 				moveTargetRef.current = {
 					elementId: hit.id,
@@ -302,14 +610,20 @@ function StemWhiteboardBody({
 		}
 
 		if (activeTool === "eraser") {
-			const remaining = present.elements.filter((el) => {
-				const insideX = pt.x >= el.x - 12 && pt.x <= el.x + el.width + 12
-				const insideY = pt.y >= el.y - 12 && pt.y <= el.y + el.height + 12
-				return !(insideX && insideY)
-			})
-			if (remaining.length !== present.elements.length) {
-				commitScene({ ...present, elements: remaining })
+			const hitIds = new Set<string>()
+			for (const el of present.elements) {
+				if (hitTestWhiteboardElement(el, pt.x, pt.y, hitMargin, elementsById)) {
+					hitIds.add(el.id)
+					setElementDimmed(el.id, true)
+				}
 			}
+			eraseGestureRef.current = {
+				lastSceneX: pt.x,
+				lastSceneY: pt.y,
+				hitIds,
+				trailPoints: [[pt.x, pt.y]]
+			}
+			eraserTrailPathRef.current?.setAttribute("d", "")
 			return
 		}
 
@@ -344,6 +658,10 @@ function StemWhiteboardBody({
 		}
 
 		if (activeTool === "freedraw") {
+			const isRealStylus =
+				(event.pointerType === "pen" && event.pressure > 0) ||
+				(event.pressure > 0 && event.pressure !== 0.5 && event.pressure < 1)
+			const initialPressure = isRealStylus ? event.pressure : 0.5
 			dragOriginRef.current = pt
 			send(
 				StemWhiteboardEvents.UpdateDraft({
@@ -364,8 +682,8 @@ function StemWhiteboardBody({
 						edges: "round",
 						opacity: 100,
 						seed: seq,
-						points: [[0, 0, event.pressure || 0.5]],
-						simulatePressure: true
+						points: [[0, 0, initialPressure]],
+						simulatePressure: !isRealStylus
 					}
 				})
 			)
@@ -443,6 +761,44 @@ function StemWhiteboardBody({
 				"transform",
 				`translate(${nextViewX} ${nextViewY}) scale(${activeView.zoom || 1})`
 			)
+			syncGridPatternsOffset(viewportGroupRef.current, nextViewX, nextViewY)
+			return
+		}
+
+		const eraseGesture = eraseGestureRef.current
+		if (eraseGesture !== null) {
+			const pt = toScenePoint(event)
+			const elementsById = createWhiteboardElementsMap(present.elements)
+			const hitMargin = 12 / (activeView.zoom || 1)
+			for (const el of present.elements) {
+				if (eraseGesture.hitIds.has(el.id)) {
+					continue
+				}
+				if (
+					segmentIntersectsWhiteboardElement(
+						el,
+						eraseGesture.lastSceneX,
+						eraseGesture.lastSceneY,
+						pt.x,
+						pt.y,
+						hitMargin,
+						elementsById
+					)
+				) {
+					eraseGesture.hitIds.add(el.id)
+					setElementDimmed(el.id, true)
+				}
+			}
+			eraseGesture.lastSceneX = pt.x
+			eraseGesture.lastSceneY = pt.y
+			eraseGesture.trailPoints.push([pt.x, pt.y])
+			if (eraseGesture.trailPoints.length > MAX_ERASER_TRAIL_POINTS) {
+				eraseGesture.trailPoints.shift()
+			}
+			eraserTrailPathRef.current?.setAttribute(
+				"d",
+				formatEraserTrailD(eraseGesture.trailPoints)
+			)
 			return
 		}
 
@@ -453,8 +809,14 @@ function StemWhiteboardBody({
 				StemWhiteboardEvents.UpdateDraft({
 					draft: {
 						...draftElement,
-						x: moveTarget.origX + (pt.x - moveTarget.startSceneX),
-						y: moveTarget.origY + (pt.y - moveTarget.startSceneY)
+						x:
+							Math.round(
+								(moveTarget.origX + (pt.x - moveTarget.startSceneX)) * 100
+							) / 100,
+						y:
+							Math.round(
+								(moveTarget.origY + (pt.y - moveTarget.startSceneY)) * 100
+							) / 100
 					}
 				})
 			)
@@ -467,18 +829,32 @@ function StemWhiteboardBody({
 		}
 		const pt = toScenePoint(event)
 		if (draftElement.type === "freedraw") {
-			const dx = pt.x - draftElement.x
-			const dy = pt.y - draftElement.y
+			const dx = Math.round((pt.x - draftElement.x) * 100) / 100
+			const dy = Math.round((pt.y - draftElement.y) * 100) / 100
+			const nextPressure = draftElement.simulatePressure
+				? 0.5
+				: event.pressure || 0.5
+			const nextPoints = [
+				...draftElement.points,
+				[dx, dy, nextPressure] as const
+			]
+			let minX = 0
+			let maxX = 0
+			let minY = 0
+			let maxY = 0
+			for (const p of nextPoints) {
+				if (p[0] < minX) minX = p[0]
+				if (p[0] > maxX) maxX = p[0]
+				if (p[1] < minY) minY = p[1]
+				if (p[1] > maxY) maxY = p[1]
+			}
 			send(
 				StemWhiteboardEvents.UpdateDraft({
 					draft: {
 						...draftElement,
-						width: Math.max(draftElement.width, Math.abs(dx)),
-						height: Math.max(draftElement.height, Math.abs(dy)),
-						points: [
-							...draftElement.points,
-							[dx, dy, event.pressure || 0.5] as const
-						]
+						width: Math.max(4, Math.round((maxX - minX) * 100) / 100),
+						height: Math.max(4, Math.round((maxY - minY) * 100) / 100),
+						points: nextPoints
 					}
 				})
 			)
@@ -486,8 +862,8 @@ function StemWhiteboardBody({
 		}
 
 		if (draftElement.type === "line" || draftElement.type === "arrow") {
-			const dx = pt.x - dragOrigin.x
-			const dy = pt.y - dragOrigin.y
+			const dx = Math.round((pt.x - dragOrigin.x) * 100) / 100
+			const dy = Math.round((pt.y - dragOrigin.y) * 100) / 100
 			send(
 				StemWhiteboardEvents.UpdateDraft({
 					draft: {
@@ -523,7 +899,9 @@ function StemWhiteboardBody({
 		}
 	}
 
-	const handlePointerUp = () => {
+	const handlePointerUp = (event: React.PointerEvent<SVGSVGElement>) => {
+		releasePointerSafely(event.currentTarget, event.pointerId)
+
 		const panGesture = panGestureRef.current
 		if (panGesture !== null) {
 			panGestureRef.current = null
@@ -543,6 +921,19 @@ function StemWhiteboardBody({
 					})
 				)
 				onSceneChange?.(nextScene)
+			}
+			return
+		}
+
+		const eraseGesture = eraseGestureRef.current
+		if (eraseGesture !== null) {
+			eraseGestureRef.current = null
+			clearEraseVisuals(eraseGesture.hitIds)
+			if (eraseGesture.hitIds.size > 0) {
+				const remaining = present.elements.filter(
+					(el) => !eraseGesture.hitIds.has(el.id)
+				)
+				commitScene({ ...present, elements: remaining })
 			}
 			return
 		}
@@ -572,6 +963,35 @@ function StemWhiteboardBody({
 		}
 	}
 
+	const handlePointerCancel = (event: React.PointerEvent<SVGSVGElement>) => {
+		releasePointerSafely(event.currentTarget, event.pointerId)
+
+		if (panGestureRef.current !== null) {
+			const orig = panGestureRef.current
+			panGestureRef.current = null
+			viewportGroupRef.current?.setAttribute(
+				"transform",
+				`translate(${orig.startViewX} ${orig.startViewY}) scale(${activeView.zoom || 1})`
+			)
+			syncGridPatternsOffset(
+				viewportGroupRef.current,
+				orig.startViewX,
+				orig.startViewY
+			)
+		}
+
+		if (eraseGestureRef.current !== null) {
+			clearEraseVisuals(eraseGestureRef.current.hitIds)
+			eraseGestureRef.current = null
+		}
+
+		if (moveTargetRef.current !== null || dragOriginRef.current !== null) {
+			moveTargetRef.current = null
+			dragOriginRef.current = null
+			send(StemWhiteboardEvents.UpdateDraft({ draft: null }))
+		}
+	}
+
 	const movingElementId =
 		moveTargetRef.current !== null && draftElement !== null
 			? moveTargetRef.current.elementId
@@ -584,6 +1004,10 @@ function StemWhiteboardBody({
 		draftElement !== null
 			? [...visiblePresentElements, draftElement]
 			: visiblePresentElements
+	const activeDraftId =
+		draftElement !== null && moveTargetRef.current === null
+			? draftElement.id
+			: null
 	const isComposingNewText =
 		draftElement !== null &&
 		draftElement.type === "text" &&
@@ -690,8 +1114,18 @@ function StemWhiteboardBody({
 				send(StemWhiteboardEvents.SelectStrokeWidth({ width }))
 			}
 			onCycleBackground={handleCycleBackground}
-			onZoomIn={() => handleAdjustZoom(WHITEBOARD_ZOOM_STEP)}
-			onZoomOut={() => handleAdjustZoom(-WHITEBOARD_ZOOM_STEP)}
+			onZoomIn={() =>
+				handleAdjustZoom({
+					delta: WHITEBOARD_ZOOM_STEP,
+					anchor: getViewportCenterAnchor()
+				})
+			}
+			onZoomOut={() =>
+				handleAdjustZoom({
+					delta: -WHITEBOARD_ZOOM_STEP,
+					anchor: getViewportCenterAnchor()
+				})
+			}
 			onResetView={handleResetView}
 			onUndo={handleUndo}
 			onRedo={handleRedo}
@@ -705,9 +1139,14 @@ function StemWhiteboardBody({
 	if (isCanvas) {
 		return (
 			<div
+				ref={whiteboardRootRef}
+				tabIndex={-1}
 				data-slot="stem-whiteboard"
 				data-surface="canvas"
-				className="relative h-full w-full overflow-hidden"
+				className="relative h-full w-full overflow-hidden outline-none"
+				onKeyDown={handleKeyDown}
+				onKeyUp={handleKeyUp}
+				onBlur={handleBlur}
 			>
 				<input
 					ref={importFileInputRef}
@@ -722,13 +1161,15 @@ function StemWhiteboardBody({
 					background={present.background}
 					elements={allElements}
 					view={present.view}
+					draftElementId={activeDraftId}
+					eraserTrailPathRef={eraserTrailPathRef}
 					viewportGroupRef={viewportGroupRef}
-					canvasContainerRef={canvasContainerRef}
+					containerRef={attachCanvasContainer}
 					textComposerOverlay={canvasTextComposerOverlay}
 					onPointerDown={handlePointerDown}
 					onPointerMove={handlePointerMove}
 					onPointerUp={handlePointerUp}
-					onWheel={handleCanvasWheel}
+					onPointerCancel={handlePointerCancel}
 				/>
 				{toolbar}
 			</div>
@@ -737,9 +1178,14 @@ function StemWhiteboardBody({
 
 	return (
 		<div
+			ref={whiteboardRootRef}
+			tabIndex={-1}
 			data-slot="stem-whiteboard"
 			data-surface="embedded"
-			className="flex flex-col gap-2.5 rounded border-2 border-border bg-card p-3"
+			className="flex flex-col gap-2.5 rounded border-2 border-border bg-card p-3 outline-none"
+			onKeyDown={handleKeyDown}
+			onKeyUp={handleKeyUp}
+			onBlur={handleBlur}
 		>
 			<input
 				ref={importFileInputRef}
@@ -765,11 +1211,14 @@ function StemWhiteboardBody({
 				background={present.background}
 				elements={allElements}
 				view={present.view}
+				draftElementId={activeDraftId}
+				eraserTrailPathRef={eraserTrailPathRef}
 				viewportGroupRef={viewportGroupRef}
-				canvasContainerRef={canvasContainerRef}
+				containerRef={attachCanvasContainer}
 				onPointerDown={handlePointerDown}
 				onPointerMove={handlePointerMove}
 				onPointerUp={handlePointerUp}
+				onPointerCancel={handlePointerCancel}
 			/>
 		</div>
 	)

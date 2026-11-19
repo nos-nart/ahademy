@@ -557,6 +557,7 @@ export const StemWhiteboardEvents = Machine.events({
 	},
 	AdjustZoom: {
 		delta: Schema.Number,
+		factor: Schema.optional(Schema.Number),
 		anchorX: Schema.optional(Schema.Number),
 		anchorY: Schema.optional(Schema.Number)
 	},
@@ -795,6 +796,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							past: root.past,
 							present: applyWhiteboardZoom(root.present, {
 								delta: event.delta,
+								factor: event.factor,
 								anchorX: event.anchorX,
 								anchorY: event.anchorY
 							}),

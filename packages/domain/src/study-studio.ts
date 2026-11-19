@@ -11,6 +11,16 @@ import {
 	permuteFourOptions
 } from "./domains/curriculum/active-intuition"
 import { ConceptId, QuestionId, UserId } from "./ids"
+import {
+	buildWhiteboardArrowheadPath,
+	computeWhiteboardContentBounds,
+	createWhiteboardElementsMap,
+	getWhiteboardElementBounds,
+	isWhiteboardArrowheadFilled,
+	resolveWhiteboardArrowGeometry,
+	WHITEBOARD_ZOOM_MAX,
+	WHITEBOARD_ZOOM_MIN
+} from "./whiteboard-geometry"
 
 export const FlashcardCategory = Schema.Literals([
 	"concept",
@@ -782,6 +792,21 @@ export const WHITEBOARD_BACKGROUNDS = ["dots", "grid", "none"] as const
 export const WhiteboardBackground = Schema.Literals(WHITEBOARD_BACKGROUNDS)
 export type WhiteboardBackground = typeof WhiteboardBackground.Type
 
+export const WHITEBOARD_ARROW_KINDS = ["straight", "arc", "elbow"] as const
+export const WhiteboardArrowKindSchema = Schema.Literals(WHITEBOARD_ARROW_KINDS)
+export type WhiteboardArrowKind = typeof WhiteboardArrowKindSchema.Type
+
+export const WhiteboardArrowBindingSchema = Schema.Struct({
+	targetId: Schema.NonEmptyString,
+	normalizedAnchor: Schema.Struct({
+		x: Schema.Number,
+		y: Schema.Number
+	}),
+	isPrecise: Schema.optional(Schema.Boolean),
+	isExact: Schema.optional(Schema.Boolean)
+})
+export type WhiteboardArrowBinding = typeof WhiteboardArrowBindingSchema.Type
+
 const WhiteboardElementBase = {
 	id: Schema.NonEmptyString,
 	x: Schema.Number,
@@ -797,7 +822,8 @@ const WhiteboardElementBase = {
 	roughness: Schema.Number,
 	edges: WhiteboardEdgeKind,
 	opacity: Schema.Number,
-	seed: Schema.Number
+	seed: Schema.Number,
+	note: Schema.optional(Schema.String)
 }
 
 export const WhiteboardPoint2D = Schema.Tuple([Schema.Number, Schema.Number])
@@ -812,17 +838,23 @@ export type WhiteboardPressurePoint = typeof WhiteboardPressurePoint.Type
 
 export const WhiteboardRectangleElement = Schema.Struct({
 	type: Schema.Literal("rectangle"),
-	...WhiteboardElementBase
+	...WhiteboardElementBase,
+	label: Schema.optional(Schema.String),
+	fontSize: Schema.optional(Schema.Number)
 })
 
 export const WhiteboardDiamondElement = Schema.Struct({
 	type: Schema.Literal("diamond"),
-	...WhiteboardElementBase
+	...WhiteboardElementBase,
+	label: Schema.optional(Schema.String),
+	fontSize: Schema.optional(Schema.Number)
 })
 
 export const WhiteboardEllipseElement = Schema.Struct({
 	type: Schema.Literal("ellipse"),
-	...WhiteboardElementBase
+	...WhiteboardElementBase,
+	label: Schema.optional(Schema.String),
+	fontSize: Schema.optional(Schema.Number)
 })
 
 export const WhiteboardLineElement = Schema.Struct({
@@ -838,7 +870,13 @@ export const WhiteboardArrowElement = Schema.Struct({
 	...WhiteboardElementBase,
 	points: Schema.Array(WhiteboardPoint2D),
 	startArrowhead: Schema.NullOr(WhiteboardArrowhead),
-	endArrowhead: Schema.NullOr(WhiteboardArrowhead)
+	endArrowhead: Schema.NullOr(WhiteboardArrowhead),
+	startBinding: Schema.optional(Schema.NullOr(WhiteboardArrowBindingSchema)),
+	endBinding: Schema.optional(Schema.NullOr(WhiteboardArrowBindingSchema)),
+	kind: Schema.optional(WhiteboardArrowKindSchema),
+	bend: Schema.optional(Schema.Number),
+	label: Schema.optional(Schema.String),
+	fontSize: Schema.optional(Schema.Number)
 })
 
 export const WhiteboardFreedrawElement = Schema.Struct({
@@ -916,8 +954,7 @@ export const StudyStudioStorageModeSchema = Schema.Literals([
 ])
 export type StudyStudioStorageMode = typeof StudyStudioStorageModeSchema.Type
 
-export const WHITEBOARD_ZOOM_MIN = 0.25
-export const WHITEBOARD_ZOOM_MAX = 4
+export { WHITEBOARD_ZOOM_MAX, WHITEBOARD_ZOOM_MIN }
 export const WHITEBOARD_ZOOM_STEP = 0.15
 
 const WHITEBOARD_TEXT_OVERLAY_PADDING = 12
@@ -926,6 +963,11 @@ const WHITEBOARD_TEXT_OVERLAY_HEIGHT = 52
 
 const roundToTwoDecimals = (value: number): number => {
 	const rounded = Math.round(value * 100) / 100
+	return Object.is(rounded, -0) ? 0 : rounded
+}
+
+const roundToFourDecimals = (value: number): number => {
+	const rounded = Math.round(value * 10000) / 10000
 	return Object.is(rounded, -0) ? 0 : rounded
 }
 
@@ -953,17 +995,23 @@ export function applyWhiteboardZoom(
 	scene: WhiteboardScene,
 	input: {
 		readonly delta: number
+		readonly factor?: number | undefined
 		readonly anchorX?: number | undefined
 		readonly anchorY?: number | undefined
 	}
 ): WhiteboardScene {
 	const current = resolveActiveWhiteboardView(scene.view)
-	const safeDelta = Number.isFinite(input.delta) ? input.delta : 0
+	const rawNextZoom =
+		input.factor !== undefined &&
+		Number.isFinite(input.factor) &&
+		input.factor > 0
+			? current.zoom * input.factor
+			: current.zoom + (Number.isFinite(input.delta) ? input.delta : 0)
 	const clampedZoom = Math.min(
 		WHITEBOARD_ZOOM_MAX,
-		Math.max(WHITEBOARD_ZOOM_MIN, current.zoom + safeDelta)
+		Math.max(WHITEBOARD_ZOOM_MIN, rawNextZoom)
 	)
-	const nextZoom = roundToTwoDecimals(clampedZoom)
+	const nextZoom = roundToFourDecimals(clampedZoom)
 	const nextX =
 		input.anchorX !== undefined && Number.isFinite(input.anchorX)
 			? roundToTwoDecimals(
@@ -1204,7 +1252,10 @@ export function undoWhiteboardHistory(
 	}
 	return {
 		past: state.past.slice(0, -1),
-		present: previous,
+		present: {
+			...previous,
+			view: state.present.view
+		},
 		future: [state.present, ...state.future]
 	}
 }
@@ -1221,7 +1272,10 @@ export function redoWhiteboardHistory(
 	}
 	return {
 		past: [...state.past, state.present],
-		present: next,
+		present: {
+			...next,
+			view: state.present.view
+		},
 		future: state.future.slice(1)
 	}
 }
@@ -1416,59 +1470,271 @@ const escapeXmlText = (raw: string): string =>
 		.replace(/>/g, "&gt;")
 		.replace(/"/g, "&quot;")
 
+function renderSvgMultilineLabel(
+	label: string,
+	cx: number,
+	cy: number,
+	fontSize: number,
+	fillHex: string,
+	withPillBackground = false
+): string {
+	const trimmed = label.trim()
+	if (trimmed.length === 0) {
+		return ""
+	}
+	const lines = trimmed.split("\n")
+	const lineHeight = fontSize * 1.25
+	const startY = cy - ((lines.length - 1) * lineHeight) / 2
+	const tspans = lines
+		.map(
+			(line, idx) =>
+				`<tspan x="${roundToTwoDecimals(cx)}" y="${roundToTwoDecimals(startY + idx * lineHeight)}" dominant-baseline="central">${escapeXmlText(line)}</tspan>`
+		)
+		.join("")
+	const textMarkup = `<text text-anchor="middle" fill="${fillHex}" font-size="${fontSize}" font-family="sans-serif" font-weight="500">${tspans}</text>`
+	if (!withPillBackground) {
+		return textMarkup
+	}
+	const maxChars = Math.max(1, ...lines.map((line) => Array.from(line).length))
+	const pillW = roundToTwoDecimals(maxChars * fontSize * 0.62 + 14)
+	const pillH = roundToTwoDecimals(lines.length * lineHeight + 6)
+	const pillX = roundToTwoDecimals(cx - pillW / 2)
+	const pillY = roundToTwoDecimals(cy - pillH / 2)
+	return `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="4" fill="#fafaf9" fill-opacity="0.92" stroke="${fillHex}" stroke-opacity="0.25" stroke-width="1" />${textMarkup}`
+}
+
+function resolveSvgDashAttribute(el: WhiteboardElement): string {
+	if (el.strokeStyle === "dashed") {
+		return ` stroke-dasharray="${el.strokeWidth * 4} ${el.strokeWidth * 3 + 4}"`
+	}
+	if (el.strokeStyle === "dotted") {
+		return ` stroke-dasharray="${el.strokeWidth * 0.5} ${el.strokeWidth * 2.5 + 3}"`
+	}
+	return ""
+}
+
 export function renderWhiteboardSceneToSvgMarkup(
 	scene: WhiteboardScene,
 	options?: { readonly width?: number; readonly height?: number }
 ): string {
-	const width = options?.width ?? 960
-	const height = options?.height ?? 540
+	const elementsById = createWhiteboardElementsMap(scene.elements)
+	const contentBounds = computeWhiteboardContentBounds(scene.elements)
+	const pad = 32
+	const vbX = contentBounds !== null ? Math.floor(contentBounds.x - pad) : 0
+	const vbY = contentBounds !== null ? Math.floor(contentBounds.y - pad) : 0
+	const vbW =
+		contentBounds !== null
+			? Math.max(120, Math.ceil(contentBounds.width + pad * 2))
+			: 960
+	const vbH =
+		contentBounds !== null
+			? Math.max(120, Math.ceil(contentBounds.height + pad * 2))
+			: 540
+	const width = options?.width ?? vbW
+	const height = options?.height ?? vbH
+
+	const wrapGroup = (
+		el: WhiteboardElement,
+		cx: number,
+		cy: number,
+		inner: string
+	): string => {
+		const attrs: Array<string> = []
+		if (el.angle !== 0) {
+			attrs.push(
+				`transform="rotate(${roundToTwoDecimals(el.angle)} ${roundToTwoDecimals(cx)} ${roundToTwoDecimals(cy)})"`
+			)
+		}
+		if (el.opacity < 100) {
+			attrs.push(`opacity="${roundToTwoDecimals(el.opacity / 100)}"`)
+		}
+		return attrs.length > 0 ? `<g ${attrs.join(" ")}>${inner}</g>` : inner
+	}
+
 	const shapes = scene.elements.map((el) => {
 		const strokeHex = WHITEBOARD_SVG_COLOR_HEX[el.stroke] ?? "#1c1917"
 		const fillHex =
 			el.fill === "none"
 				? "none"
 				: (WHITEBOARD_SVG_COLOR_HEX[el.fill] ?? "none")
+		const dashAttr = resolveSvgDashAttribute(el)
+
 		switch (el.type) {
-			case "rectangle":
-				return `<rect x="${el.x}" y="${el.y}" width="${Math.max(1, el.width)}" height="${Math.max(1, el.height)}" rx="${el.edges === "round" ? 6 : 0}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" fill="${fillHex}" />`
+			case "rectangle": {
+				const w = Math.max(1, el.width)
+				const h = Math.max(1, el.height)
+				const cx = el.x + w / 2
+				const cy = el.y + h / 2
+				const rectMarkup = `<rect x="${el.x}" y="${el.y}" width="${w}" height="${h}" rx="${el.edges === "round" ? 6 : 0}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}"${dashAttr} fill="${fillHex}" />`
+				const labelMarkup =
+					el.label !== undefined
+						? renderSvgMultilineLabel(
+								el.label,
+								cx,
+								cy,
+								el.fontSize ?? 14,
+								strokeHex
+							)
+						: ""
+				return wrapGroup(el, cx, cy, `${rectMarkup}${labelMarkup}`)
+			}
 			case "diamond": {
-				const cx = el.x + el.width / 2
-				const cy = el.y + el.height / 2
-				const pts = `${cx},${el.y} ${el.x + el.width},${cy} ${cx},${el.y + el.height} ${el.x},${cy}`
-				return `<polygon points="${pts}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" fill="${fillHex}" />`
+				const w = Math.max(1, el.width)
+				const h = Math.max(1, el.height)
+				const cx = el.x + w / 2
+				const cy = el.y + h / 2
+				const pts = `${cx},${el.y} ${el.x + w},${cy} ${cx},${el.y + h} ${el.x},${cy}`
+				const polyMarkup = `<polygon points="${pts}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}"${dashAttr} fill="${fillHex}" />`
+				const labelMarkup =
+					el.label !== undefined
+						? renderSvgMultilineLabel(
+								el.label,
+								cx,
+								cy,
+								el.fontSize ?? 14,
+								strokeHex
+							)
+						: ""
+				return wrapGroup(el, cx, cy, `${polyMarkup}${labelMarkup}`)
 			}
 			case "ellipse": {
-				const cx = el.x + el.width / 2
-				const cy = el.y + el.height / 2
-				return `<ellipse cx="${cx}" cy="${cy}" rx="${Math.max(1, el.width / 2)}" ry="${Math.max(1, el.height / 2)}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" fill="${fillHex}" />`
+				const w = Math.max(1, el.width)
+				const h = Math.max(1, el.height)
+				const cx = el.x + w / 2
+				const cy = el.y + h / 2
+				const ellipseMarkup = `<ellipse cx="${cx}" cy="${cy}" rx="${w / 2}" ry="${h / 2}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}"${dashAttr} fill="${fillHex}" />`
+				const labelMarkup =
+					el.label !== undefined
+						? renderSvgMultilineLabel(
+								el.label,
+								cx,
+								cy,
+								el.fontSize ?? 14,
+								strokeHex
+							)
+						: ""
+				return wrapGroup(el, cx, cy, `${ellipseMarkup}${labelMarkup}`)
 			}
-			case "line":
-			case "arrow": {
-				const p0 = el.points[0] ?? [0, 0]
-				const pLast = el.points[el.points.length - 1] ?? [el.width, el.height]
-				const x1 = el.x + p0[0]
-				const y1 = el.y + p0[1]
-				const x2 = el.x + pLast[0]
-				const y2 = el.y + pLast[1]
-				return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" stroke-linecap="round" />`
-			}
-			case "freedraw": {
+			case "line": {
 				if (el.points.length === 0) return ""
 				const d = el.points
 					.map(
 						(pt, idx) =>
-							`${idx === 0 ? "M" : "L"} ${Math.round(el.x + pt[0])} ${Math.round(el.y + pt[1])}`
+							`${idx === 0 ? "M" : "L"} ${roundToTwoDecimals(el.x + pt[0])} ${roundToTwoDecimals(el.y + pt[1])}`
 					)
 					.join(" ")
-				return `<path d="${d}" fill="none" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`
+				const bounds = getWhiteboardElementBounds(el, elementsById)
+				const lineMarkup = `<path d="${d}" fill="none" stroke="${strokeHex}" stroke-width="${el.strokeWidth}"${dashAttr} stroke-linecap="round" stroke-linejoin="round" />`
+				return wrapGroup(
+					el,
+					bounds.x + bounds.width / 2,
+					bounds.y + bounds.height / 2,
+					lineMarkup
+				)
 			}
-			case "text":
-				return `<text x="${el.x}" y="${el.y + el.fontSize}" fill="${strokeHex}" font-size="${el.fontSize}" font-family="sans-serif">${escapeXmlText(el.text)}</text>`
+			case "arrow": {
+				const geo = resolveWhiteboardArrowGeometry(el, elementsById)
+				const parts: Array<string> = [
+					`<path d="${geo.pathD}" fill="none" stroke="${strokeHex}" stroke-width="${el.strokeWidth}"${dashAttr} stroke-linecap="round" stroke-linejoin="round" />`
+				]
+				if (el.startArrowhead !== null) {
+					const headD = buildWhiteboardArrowheadPath(
+						geo.startPoint.x,
+						geo.startPoint.y,
+						geo.startAngle,
+						el.startArrowhead,
+						el.strokeWidth
+					)
+					const filled = isWhiteboardArrowheadFilled(el.startArrowhead)
+					parts.push(
+						filled
+							? `<path d="${headD}" fill="${strokeHex}" stroke="none" />`
+							: `<path d="${headD}" fill="none" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`
+					)
+				}
+				if (el.endArrowhead !== null) {
+					const headD = buildWhiteboardArrowheadPath(
+						geo.endPoint.x,
+						geo.endPoint.y,
+						geo.endAngle,
+						el.endArrowhead,
+						el.strokeWidth
+					)
+					const filled = isWhiteboardArrowheadFilled(el.endArrowhead)
+					parts.push(
+						filled
+							? `<path d="${headD}" fill="${strokeHex}" stroke="none" />`
+							: `<path d="${headD}" fill="none" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`
+					)
+				}
+				if (el.label !== undefined && el.label.trim().length > 0) {
+					parts.push(
+						renderSvgMultilineLabel(
+							el.label,
+							geo.labelPoint.x,
+							geo.labelPoint.y,
+							el.fontSize ?? 13,
+							strokeHex,
+							true
+						)
+					)
+				}
+				const arrowInner = parts.join("")
+				return el.opacity < 100
+					? `<g opacity="${roundToTwoDecimals(el.opacity / 100)}">${arrowInner}</g>`
+					: arrowInner
+			}
+			case "freedraw": {
+				if (el.points.length === 0) return ""
+				const bounds = getWhiteboardElementBounds(el, elementsById)
+				const cx = bounds.x + bounds.width / 2
+				const cy = bounds.y + bounds.height / 2
+				if (el.points.length === 1) {
+					const pt = el.points[0]
+					if (pt === undefined) return ""
+					const r = Math.max(1.5, roundToTwoDecimals(el.strokeWidth * 1.4))
+					return wrapGroup(
+						el,
+						cx,
+						cy,
+						`<circle cx="${roundToTwoDecimals(el.x + pt[0])}" cy="${roundToTwoDecimals(el.y + pt[1])}" r="${r}" fill="${strokeHex}" />`
+					)
+				}
+				const d = el.points
+					.map(
+						(pt, idx) =>
+							`${idx === 0 ? "M" : "L"} ${roundToTwoDecimals(el.x + pt[0])} ${roundToTwoDecimals(el.y + pt[1])}`
+					)
+					.join(" ")
+				return wrapGroup(
+					el,
+					cx,
+					cy,
+					`<path d="${d}" fill="none" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`
+				)
+			}
+			case "text": {
+				const w = Math.max(1, el.width)
+				const h = Math.max(1, el.height)
+				const cx = el.x + w / 2
+				const cy = el.y + h / 2
+				const lines = el.text.split("\n")
+				const textMarkup =
+					lines.length === 1
+						? `<text x="${el.x}" y="${el.y + el.fontSize}" fill="${strokeHex}" font-size="${el.fontSize}" font-family="sans-serif">${escapeXmlText(el.text)}</text>`
+						: `<text x="${el.x}" y="${el.y + el.fontSize}" fill="${strokeHex}" font-size="${el.fontSize}" font-family="sans-serif">${lines
+								.map(
+									(line, idx) =>
+										`<tspan x="${el.x}" y="${roundToTwoDecimals(el.y + el.fontSize + idx * el.fontSize * 1.25)}">${escapeXmlText(line)}</tspan>`
+								)
+								.join("")}</text>`
+				return wrapGroup(el, cx, cy, textMarkup)
+			}
 		}
 	})
 	return [
-		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">`,
-		`<rect width="${width}" height="${height}" fill="#fafaf9" />`,
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" width="${width}" height="${height}">`,
+		`<rect x="${vbX}" y="${vbY}" width="${vbW}" height="${vbH}" fill="#fafaf9" />`,
 		...shapes.filter((s) => s.length > 0),
 		`</svg>`
 	].join("\n")
