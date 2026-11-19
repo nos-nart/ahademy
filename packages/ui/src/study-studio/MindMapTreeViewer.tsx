@@ -505,15 +505,29 @@ function MindMapTreeViewerBody({
 		() => layoutMindMapTree(root, expandedIds),
 		[root, expandedIds]
 	)
+	const formattedNodeLabels = useMemo(() => {
+		const map = new Map<string, string>()
+		for (const placed of layout.nodes) {
+			map.set(placed.node.id, formatReadableMathLabel(placed.node.label))
+		}
+		return map
+	}, [layout.nodes])
 	const allOpen = expandedIds.size >= allBranchIds.length
 	const selectedTrail = useMemo(
 		() => resolveMindMapNodePath(root, selectedNodeId),
 		[root, selectedNodeId]
 	)
 	const activeNode = selectedTrail[selectedTrail.length - 1] ?? root
-	const breadcrumb = selectedTrail
-		.map((n) => formatReadableMathLabel(n.label))
-		.join(" › ")
+	const breadcrumb = useMemo(
+		() =>
+			selectedTrail
+				.map(
+					(n) =>
+						formattedNodeLabels.get(n.id) ?? formatReadableMathLabel(n.label)
+				)
+				.join(" › "),
+		[selectedTrail, formattedNodeLabels]
+	)
 	const panOriginRef = useRef<{ readonly x: number; readonly y: number } | null>(
 		null
 	)
@@ -538,7 +552,7 @@ function MindMapTreeViewerBody({
 
 	const canvasTreeContent = (
 		<div
-			className="relative origin-top-left transition-transform duration-200"
+			className="relative origin-top-left"
 			style={{
 				width: layout.width,
 				height: layout.height,
@@ -569,7 +583,9 @@ function MindMapTreeViewerBody({
 				const depthStyle =
 					DEPTH_BADGE_CLASSES[placed.depth % DEPTH_BADGE_CLASSES.length] ??
 					DEPTH_BADGE_CLASSES[0]
-				const readableLabel = formatReadableMathLabel(placed.node.label)
+				const readableLabel =
+					formattedNodeLabels.get(placed.node.id) ??
+					formatReadableMathLabel(placed.node.label)
 				return (
 					<div
 						key={placed.node.id}

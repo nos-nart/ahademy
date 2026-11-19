@@ -150,7 +150,9 @@ function AnatomyStageViewerBody({
 		return new Set(scene.parts.map((p) => p.id))
 	}, [currentStep, scene.parts])
 
-	const renderedParts = useMemo(() => {
+	// Keep isometric projection and depth sorting independent of activePartId so
+	// pointer hover/selection updates never recompute part geometry.
+	const projectedParts = useMemo(() => {
 		const moves = currentStep?.moves ?? []
 		return scene.parts
 			.map((part) => {
@@ -161,14 +163,13 @@ function AnatomyStageViewerBody({
 					exploded
 				)
 				const isHighlighted = focusedSet.has(part.id)
-				const isActive = activePartId === part.id
 				const rendered = renderPartGeometrySvg(
 					part,
 					transform,
 					scene.camera.azimuth,
 					scene.camera.elevation,
 					isHighlighted,
-					isActive
+					false
 				)
 				return {
 					part,
@@ -178,7 +179,6 @@ function AnatomyStageViewerBody({
 			})
 			.sort((a, b) => a.depth - b.depth)
 	}, [
-		activePartId,
 		assemblyMap,
 		currentStep?.moves,
 		exploded,
@@ -199,24 +199,32 @@ function AnatomyStageViewerBody({
 			}
 			aria-label={scene.title}
 		>
-			{renderedParts.map(({ part, element }) => (
-				<g
-					key={part.id}
-					data-anatomy-part={part.id}
-					className="cursor-pointer transition-opacity"
-					onMouseEnter={() =>
-						send(AnatomyStageEvents.HoverPart({ partId: part.id }))
-					}
-					onMouseLeave={() =>
-						send(AnatomyStageEvents.HoverPart({ partId: null }))
-					}
-					onClick={() =>
-						send(AnatomyStageEvents.SelectPart({ partId: part.id }))
-					}
-				>
-					{element}
-				</g>
-			))}
+			{projectedParts.map(({ part, element }) => {
+				const isActive = activePartId === part.id
+				return (
+					<g
+						key={part.id}
+						data-anatomy-part={part.id}
+						data-active={isActive ? "true" : "false"}
+						className={
+							isActive
+								? "cursor-pointer text-primary transition-opacity [&>*]:[stroke-opacity:1] [&>circle]:[fill-opacity:0.34] [&>circle]:[stroke-width:2.2] [&>g]:[stroke-width:2.2] [&>polyline]:[stroke-width:2.6] [&_ellipse]:[fill-opacity:0.24] [&_polygon]:[fill-opacity:0.24] [&_text]:opacity-95"
+								: "cursor-pointer transition-opacity"
+						}
+						onMouseEnter={() =>
+							send(AnatomyStageEvents.HoverPart({ partId: part.id }))
+						}
+						onMouseLeave={() =>
+							send(AnatomyStageEvents.HoverPart({ partId: null }))
+						}
+						onClick={() =>
+							send(AnatomyStageEvents.SelectPart({ partId: part.id }))
+						}
+					>
+						{element}
+					</g>
+				)
+			})}
 		</svg>
 	)
 

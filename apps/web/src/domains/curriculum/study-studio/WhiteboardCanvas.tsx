@@ -7,8 +7,28 @@ import type {
 import type { ReactNode } from "react"
 import {
 	COLOR_STROKE_CSS,
-	describeWhiteboardElementPaths
+	describeWhiteboardElementPaths,
+	type WhiteboardShapeDescription
 } from "./whiteboard-paths"
+
+// Committed WhiteboardElement instances are immutable across renders, while
+// active draft strokes allocate fresh objects on each pointermove.
+const elementPathsCache = new WeakMap<
+	WhiteboardElement,
+	WhiteboardShapeDescription
+>()
+
+function getCachedWhiteboardElementPaths(
+	element: WhiteboardElement
+): WhiteboardShapeDescription {
+	const cached = elementPathsCache.get(element)
+	if (cached !== undefined) {
+		return cached
+	}
+	const described = describeWhiteboardElementPaths(element)
+	elementPathsCache.set(element, described)
+	return described
+}
 
 export interface WhiteboardCanvasProps {
 	readonly background: WhiteboardBackground
@@ -128,7 +148,7 @@ export function WhiteboardCanvas({
 							)
 						}
 
-						const desc = describeWhiteboardElementPaths(element)
+						const desc = getCachedWhiteboardElementPaths(element)
 						return (
 							<g
 								key={element.id}
@@ -136,7 +156,7 @@ export function WhiteboardCanvas({
 								transform={`translate(${element.x} ${element.y})`}
 								opacity={element.opacity / 100}
 							>
-								{desc.paths.map((p) => {
+								{desc.paths.map((p, idx) => {
 									const pathFill =
 										p.role === "fill"
 											? fill
@@ -151,7 +171,7 @@ export function WhiteboardCanvas({
 												: stroke
 									return (
 										<path
-											key={`${p.role}-${p.d}`}
+											key={`${p.role}-${idx}`}
 											d={p.d}
 											strokeLinecap="round"
 											strokeLinejoin="round"

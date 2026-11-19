@@ -197,15 +197,20 @@ export function StudyStudioStage({
 	)
 
 	const effectiveQuizDeck = importedQuizDeck ?? studyStudio.quiz
+	const isMindMapTab = activeStudioTab === "mindmap"
+	const isWhiteboardTab = activeStudioTab === "whiteboard"
 	const storedMindMap = useMemo(
-		() => loadStoredMindMapForConcept(pack.conceptId),
-		[pack.conceptId]
+		() => (isMindMapTab ? loadStoredMindMapForConcept(pack.conceptId) : null),
+		[isMindMapTab, pack.conceptId]
 	)
 	const effectiveMindMap =
 		customMindMapRoot ?? storedMindMap ?? studyStudio.mindMap
 	const storedWhiteboardScene = useMemo(
-		() => loadStoredWhiteboardForConcept(pack.conceptId),
-		[pack.conceptId]
+		() =>
+			isWhiteboardTab
+				? loadStoredWhiteboardForConcept(pack.conceptId)
+				: undefined,
+		[isWhiteboardTab, pack.conceptId]
 	)
 
 	switch (activeStudioTab) {
