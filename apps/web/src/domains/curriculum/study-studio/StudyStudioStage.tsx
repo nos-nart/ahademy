@@ -1,13 +1,14 @@
 import {
-	addCustomChildToMindMap,
 	type ConceptPack,
 	decodeMindMapImportPayload,
 	decodeQuizImportPayload,
+	emptyWhiteboardScene,
 	encodeMindMapExportPayload,
 	encodeQuizExportPayload,
 	type FlashcardCategory,
 	mergeFlashcardDeckWithCustomCards,
 	type MindMapNode,
+	MindMapViewerEvents,
 	MultipleChoiceQuestion,
 	type QuestionAiCoachingRequest,
 	QuestionId,
@@ -44,6 +45,12 @@ import {
 	useStudioQuizAttempts
 } from "../../progress/atoms"
 import { StemWhiteboard } from "./StemWhiteboard"
+import {
+	applyConceptMindMapOps,
+	getConceptMindMapMachineAtom,
+	getConceptWhiteboardMachineAtom,
+	readConceptMindMapRoot
+} from "./studio-machines"
 import type { StudyStudioTab } from "./studio-tool-catalog"
 
 function downloadTextFile(
@@ -202,7 +209,7 @@ export function StudyStudioStage({
 		() => (isMindMapTab ? loadStoredMindMapForConcept(pack.conceptId) : null),
 		[isMindMapTab, pack.conceptId]
 	)
-	const effectiveMindMap =
+	const initialMindMapRoot =
 		customMindMapRoot ?? storedMindMap ?? studyStudio.mindMap
 	const storedWhiteboardScene = useMemo(
 		() =>
@@ -210,6 +217,16 @@ export function StudyStudioStage({
 				? loadStoredWhiteboardForConcept(pack.conceptId)
 				: undefined,
 		[isWhiteboardTab, pack.conceptId]
+	)
+	const initialWhiteboardScene = storedWhiteboardScene ?? emptyWhiteboardScene()
+	const mindMapMachineAtom = useMemo(
+		() => getConceptMindMapMachineAtom(pack.conceptId, initialMindMapRoot),
+		[pack.conceptId, initialMindMapRoot]
+	)
+	const whiteboardMachineAtom = useMemo(
+		() =>
+			getConceptWhiteboardMachineAtom(pack.conceptId, initialWhiteboardScene),
+		[pack.conceptId, initialWhiteboardScene]
 	)
 
 	switch (activeStudioTab) {
@@ -504,40 +521,58 @@ export function StudyStudioStage({
 			)
 		case "mindmap": {
 			const handleAddMindMapBranch = () => {
-				const nextRoot = addCustomChildToMindMap(
-					effectiveMindMap,
-					effectiveMindMap.id,
-					{
-						id: `0.custom-${effectiveMindMap.children.length + 1}`,
-						label: customBranchLabel,
-						category: "step"
-					}
+				const trimmed = customBranchLabel.trim()
+				if (trimmed.length === 0) {
+					return
+				}
+				const liveRoot = readConceptMindMapRoot(
+					registry,
+					pack.conceptId,
+					initialMindMapRoot
 				)
-				saveStoredMindMapForConcept(pack.conceptId, nextRoot)
-				onSetCustomMindMapJson(
-					encodeMindMapExportPayload({
-						root: nextRoot,
-						conceptId: pack.conceptId,
-						title: pack.title
-					})
+				applyConceptMindMapOps(
+					registry,
+					pack.conceptId,
+					[
+						{
+							op: "add_branch",
+							parentId: liveRoot.id,
+							label: trimmed,
+							category: "step"
+						}
+					],
+					liveRoot
 				)
+				onUpdateCustomBranchLabel("")
 			}
 
 			const handleResetMindMap = () => {
 				clearStoredMindMapForConcept(pack.conceptId)
+				registry.set(
+					mindMapMachineAtom.send,
+					MindMapViewerEvents.ReplaceRootNode({
+						rootNode: studyStudio.mindMap
+					})
+				)
 				onSetCustomMindMapJson(null)
 			}
 
 			const mindMapViewerProps = {
-				resetKey: `${resetKey}:${pack.conceptId}:mindmap:${effectiveMindMap.children.length}`,
-				root: effectiveMindMap,
+				resetKey: `${resetKey}:${pack.conceptId}:mindmap`,
+				root: initialMindMapRoot,
+				machineAtom: mindMapMachineAtom,
 				locale,
 				surface,
 				onExportJson: () => {
+					const liveRoot = readConceptMindMapRoot(
+						registry,
+						pack.conceptId,
+						initialMindMapRoot
+					)
 					downloadTextFile(
 						`ahademy-mindmap-${pack.conceptId}.json`,
 						encodeMindMapExportPayload({
-							root: effectiveMindMap,
+							root: liveRoot,
 							conceptId: pack.conceptId,
 							title: pack.title
 						}),
@@ -547,14 +582,13 @@ export function StudyStudioStage({
 				onImportJsonText: (rawJson: string) => {
 					const decoded = decodeMindMapImportPayload(rawJson)
 					if (decoded.ok) {
-						saveStoredMindMapForConcept(pack.conceptId, decoded.root)
-						onSetCustomMindMapJson(
-							encodeMindMapExportPayload({
-								root: decoded.root,
-								conceptId: pack.conceptId,
-								title: pack.title
+						registry.set(
+							mindMapMachineAtom.send,
+							MindMapViewerEvents.ReplaceRootNode({
+								rootNode: decoded.root
 							})
 						)
+						saveStoredMindMapForConcept(pack.conceptId, decoded.root, pack.title)
 					}
 				},
 				...(onAskAiAboutExercise !== undefined
@@ -669,7 +703,8 @@ export function StudyStudioStage({
 			return (
 				<StemWhiteboard
 					resetKey={`${resetKey}:${pack.conceptId}:whiteboard`}
-					initialScene={storedWhiteboardScene}
+					initialScene={initialWhiteboardScene}
+					machineAtom={whiteboardMachineAtom}
 					locale={locale}
 					surface={surface}
 					onSceneChange={(nextScene) => {

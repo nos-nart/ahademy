@@ -1,11 +1,18 @@
 import { Machine } from "@typeonce/effect-machine"
 import { Schema } from "effect"
 import {
+	compileMindMapOps,
+	compileWhiteboardOps,
+	MindMapOpSchema,
+	WhiteboardCanvasOpSchema
+} from "../ai/studio-canvas-ops"
+import {
 	applyWhiteboardZoom,
 	DEFAULT_WHITEBOARD_STYLE,
 	emptyWhiteboardScene,
 	FlashcardCategory,
 	FlashcardDeck,
+	type MindMapNode,
 	MindMapNodeSchema,
 	panWhiteboardView,
 	pushWhiteboardHistory,
@@ -19,6 +26,32 @@ import {
 	WhiteboardElement,
 	WhiteboardScene
 } from "../study-studio"
+import { computeWhiteboardFitView } from "../whiteboard-geometry"
+
+const MAX_MINDMAP_HISTORY = 40
+
+const mindMapContainsNode = (root: MindMapNode, targetId: string): boolean => {
+	if (root.id === targetId) {
+		return true
+	}
+	for (const child of root.children) {
+		if (mindMapContainsNode(child, targetId)) {
+			return true
+		}
+	}
+	return false
+}
+
+const pruneWhiteboardSelectedIds = (
+	scene: WhiteboardScene,
+	selectedIds: ReadonlyArray<string>
+): ReadonlyArray<string> => {
+	if (selectedIds.length === 0) {
+		return selectedIds
+	}
+	const surviving = new Set(scene.elements.map((el) => el.id))
+	return selectedIds.filter((id) => surviving.has(id))
+}
 
 const makeRange = (n: number): ReadonlyArray<number> =>
 	globalThis.Array.from({ length: n }, (_, idx) => idx)
@@ -331,7 +364,9 @@ export const MindMapViewerRoot = Machine.state({
 		selectedNodeId: Schema.String,
 		zoom: Schema.Number,
 		panX: Schema.Number,
-		panY: Schema.Number
+		panY: Schema.Number,
+		past: Schema.Array(MindMapNodeSchema),
+		future: Schema.Array(MindMapNodeSchema)
 	},
 	states: {
 		Active: {}
@@ -356,10 +391,31 @@ export const MindMapViewerEvents = Machine.events({
 	PanBy: {
 		dx: Schema.Number,
 		dy: Schema.Number
-	}
+	},
+	ApplyTreeOps: {
+		ops: Schema.Array(MindMapOpSchema)
+	},
+	ReplaceRootNode: {
+		rootNode: MindMapNodeSchema
+	},
+	UndoTree: {},
+	RedoTree: {}
 })
 
-export const MindMapViewerMachine = Machine.make({
+type MindMapViewerStateSchemas = {
+	readonly "": typeof MindMapViewerRoot extends Machine.State<infer Node>
+		? Node
+		: never
+}
+
+export type MindMapViewerMachineType = Machine.Machine<
+	MindMapViewerStateSchemas,
+	Machine.Machine.EventProtocolSchemas<typeof MindMapViewerEvents>,
+	typeof MindMapNodeSchema,
+	never
+>
+
+export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 	root: MindMapViewerRoot,
 	input: MindMapNodeSchema,
 	events: MindMapViewerEvents
@@ -370,7 +426,9 @@ export const MindMapViewerMachine = Machine.make({
 		selectedNodeId: "0",
 		zoom: 1,
 		panX: 0,
-		panY: 0
+		panY: 0,
+		past: [],
+		future: []
 	}),
 	initial: {
 		target: "Active"
@@ -390,7 +448,9 @@ export const MindMapViewerMachine = Machine.make({
 							selectedNodeId: event.nodeId,
 							zoom: root.zoom,
 							panX: root.panX,
-							panY: root.panY
+							panY: root.panY,
+							past: root.past,
+							future: root.future
 						}
 					})
 				},
@@ -419,7 +479,9 @@ export const MindMapViewerMachine = Machine.make({
 								selectedNodeId: root.selectedNodeId,
 								zoom: root.zoom,
 								panX: root.panX,
-								panY: root.panY
+								panY: root.panY,
+								past: root.past,
+								future: root.future
 							}
 						}
 					}
@@ -435,7 +497,9 @@ export const MindMapViewerMachine = Machine.make({
 							selectedNodeId: root.selectedNodeId,
 							zoom: root.zoom,
 							panX: root.panX,
-							panY: root.panY
+							panY: root.panY,
+							past: root.past,
+							future: root.future
 						}
 					})
 				},
@@ -450,7 +514,9 @@ export const MindMapViewerMachine = Machine.make({
 							selectedNodeId: root.selectedNodeId,
 							zoom: root.zoom,
 							panX: root.panX,
-							panY: root.panY
+							panY: root.panY,
+							past: root.past,
+							future: root.future
 						}
 					})
 				},
@@ -465,7 +531,9 @@ export const MindMapViewerMachine = Machine.make({
 							selectedNodeId: root.selectedNodeId,
 							zoom: Math.max(0.6, Math.min(1.6, root.zoom + event.delta)),
 							panX: root.panX,
-							panY: root.panY
+							panY: root.panY,
+							past: root.past,
+							future: root.future
 						}
 					})
 				},
@@ -480,7 +548,9 @@ export const MindMapViewerMachine = Machine.make({
 							selectedNodeId: root.selectedNodeId,
 							zoom: 1,
 							panX: 0,
-							panY: 0
+							panY: 0,
+							past: root.past,
+							future: root.future
 						}
 					})
 				},
@@ -495,9 +565,156 @@ export const MindMapViewerMachine = Machine.make({
 							selectedNodeId: root.selectedNodeId,
 							zoom: root.zoom,
 							panX: root.panX + event.dx,
-							panY: root.panY + event.dy
+							panY: root.panY + event.dy,
+							past: root.past,
+							future: root.future
 						}
 					})
+				},
+				ApplyTreeOps: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						const compiled = compileMindMapOps(root.rootNode, event.ops)
+						const nextExpanded = new Set(root.expandedIds)
+						for (const id of compiled.expandedIdsToInclude) {
+							nextExpanded.add(id)
+						}
+						const nextSelectedNodeId =
+							compiled.focusNodeId !== null &&
+							mindMapContainsNode(compiled.nextRoot, compiled.focusNodeId)
+								? compiled.focusNodeId
+								: mindMapContainsNode(compiled.nextRoot, root.selectedNodeId)
+									? root.selectedNodeId
+									: compiled.nextRoot.id
+						return {
+							target: undefined,
+							update: {
+								rootNode: compiled.nextRoot,
+								expandedIds: [...nextExpanded],
+								selectedNodeId: nextSelectedNodeId,
+								zoom: root.zoom,
+								panX: root.panX,
+								panY: root.panY,
+								past: compiled.changed
+									? [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY)
+									: root.past,
+								future: compiled.changed ? [] : root.future
+							}
+						}
+					}
+				},
+				ReplaceRootNode: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						const nextExpanded = new Set(root.expandedIds)
+						nextExpanded.add(event.rootNode.id)
+						const nextSelectedNodeId = mindMapContainsNode(
+							event.rootNode,
+							root.selectedNodeId
+						)
+							? root.selectedNodeId
+							: event.rootNode.id
+						return {
+							target: undefined,
+							update: {
+								rootNode: event.rootNode,
+								expandedIds: [...nextExpanded],
+								selectedNodeId: nextSelectedNodeId,
+								zoom: root.zoom,
+								panX: root.panX,
+								panY: root.panY,
+								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
+								future: []
+							}
+						}
+					}
+				},
+				UndoTree: {
+					target: "Active",
+					update: "root",
+					data: ({ root }) => {
+						const previous = root.past[root.past.length - 1]
+						if (previous === undefined) {
+							return {
+								target: undefined,
+								update: {
+									rootNode: root.rootNode,
+									expandedIds: root.expandedIds,
+									selectedNodeId: root.selectedNodeId,
+									zoom: root.zoom,
+									panX: root.panX,
+									panY: root.panY,
+									past: root.past,
+									future: root.future
+								}
+							}
+						}
+						const nextSelectedNodeId = mindMapContainsNode(
+							previous,
+							root.selectedNodeId
+						)
+							? root.selectedNodeId
+							: previous.id
+						return {
+							target: undefined,
+							update: {
+								rootNode: previous,
+								expandedIds: root.expandedIds,
+								selectedNodeId: nextSelectedNodeId,
+								zoom: root.zoom,
+								panX: root.panX,
+								panY: root.panY,
+								past: root.past.slice(0, -1),
+								future: [root.rootNode, ...root.future].slice(
+									0,
+									MAX_MINDMAP_HISTORY
+								)
+							}
+						}
+					}
+				},
+				RedoTree: {
+					target: "Active",
+					update: "root",
+					data: ({ root }) => {
+						const next = root.future[0]
+						if (next === undefined) {
+							return {
+								target: undefined,
+								update: {
+									rootNode: root.rootNode,
+									expandedIds: root.expandedIds,
+									selectedNodeId: root.selectedNodeId,
+									zoom: root.zoom,
+									panX: root.panX,
+									panY: root.panY,
+									past: root.past,
+									future: root.future
+								}
+							}
+						}
+						const nextSelectedNodeId = mindMapContainsNode(
+							next,
+							root.selectedNodeId
+						)
+							? root.selectedNodeId
+							: next.id
+						return {
+							target: undefined,
+							update: {
+								rootNode: next,
+								expandedIds: root.expandedIds,
+								selectedNodeId: nextSelectedNodeId,
+								zoom: root.zoom,
+								panX: root.panX,
+								panY: root.panY,
+								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
+								future: root.future.slice(1)
+							}
+						}
+					}
 				}
 			}
 		}
@@ -526,7 +743,8 @@ export const StemWhiteboardRoot = Machine.state({
 		activeTool: WhiteboardToolKindSchema,
 		strokeColor: WhiteboardColor,
 		strokeWidth: Schema.Number,
-		draftElement: Schema.NullOr(WhiteboardElement)
+		draftElement: Schema.NullOr(WhiteboardElement),
+		selectedIds: Schema.Array(Schema.String)
 	},
 	states: {
 		Active: {}
@@ -565,6 +783,19 @@ export const StemWhiteboardEvents = Machine.events({
 	PanViewport: {
 		x: Schema.Number,
 		y: Schema.Number
+	},
+	ApplyCanvasOps: {
+		ops: Schema.Array(WhiteboardCanvasOpSchema),
+		viewportWidth: Schema.optional(Schema.Number),
+		viewportHeight: Schema.optional(Schema.Number)
+	},
+	FitView: {
+		viewportWidth: Schema.Number,
+		viewportHeight: Schema.Number,
+		padding: Schema.optional(Schema.Number)
+	},
+	SelectElements: {
+		ids: Schema.Array(Schema.String)
 	}
 })
 
@@ -593,7 +824,8 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 		activeTool: "freedraw",
 		strokeColor: DEFAULT_WHITEBOARD_STYLE.stroke,
 		strokeWidth: DEFAULT_WHITEBOARD_STYLE.strokeWidth,
-		draftElement: null
+		draftElement: null,
+		selectedIds: []
 	}),
 	initial: {
 		target: "Active"
@@ -617,7 +849,8 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							draftElement:
 								event.tool === "text" && root.draftElement?.type === "text"
 									? root.draftElement
-									: null
+									: null,
+							selectedIds: root.selectedIds
 						}
 					})
 				},
@@ -633,7 +866,8 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: event.color,
 							strokeWidth: root.strokeWidth,
-							draftElement: root.draftElement
+							draftElement: root.draftElement,
+							selectedIds: root.selectedIds
 						}
 					})
 				},
@@ -649,7 +883,8 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: root.strokeColor,
 							strokeWidth: event.width,
-							draftElement: root.draftElement
+							draftElement: root.draftElement,
+							selectedIds: root.selectedIds
 						}
 					})
 				},
@@ -665,7 +900,8 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: root.strokeColor,
 							strokeWidth: root.strokeWidth,
-							draftElement: event.draft
+							draftElement: event.draft,
+							selectedIds: root.selectedIds
 						}
 					})
 				},
@@ -690,7 +926,11 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 								activeTool: root.activeTool,
 								strokeColor: root.strokeColor,
 								strokeWidth: root.strokeWidth,
-								draftElement: null
+								draftElement: null,
+								selectedIds: pruneWhiteboardSelectedIds(
+									nextHistory.present,
+									root.selectedIds
+								)
 							}
 						}
 					}
@@ -713,7 +953,11 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 								activeTool: root.activeTool,
 								strokeColor: root.strokeColor,
 								strokeWidth: root.strokeWidth,
-								draftElement: root.draftElement
+								draftElement: root.draftElement,
+								selectedIds: pruneWhiteboardSelectedIds(
+									nextHistory.present,
+									root.selectedIds
+								)
 							}
 						}
 					}
@@ -736,7 +980,11 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 								activeTool: root.activeTool,
 								strokeColor: root.strokeColor,
 								strokeWidth: root.strokeWidth,
-								draftElement: root.draftElement
+								draftElement: root.draftElement,
+								selectedIds: pruneWhiteboardSelectedIds(
+									nextHistory.present,
+									root.selectedIds
+								)
 							}
 						}
 					}
@@ -766,7 +1014,8 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 								activeTool: root.activeTool,
 								strokeColor: root.strokeColor,
 								strokeWidth: root.strokeWidth,
-								draftElement: null
+								draftElement: null,
+								selectedIds: []
 							}
 						}
 					}
@@ -783,7 +1032,8 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: root.strokeColor,
 							strokeWidth: root.strokeWidth,
-							draftElement: root.draftElement
+							draftElement: root.draftElement,
+							selectedIds: root.selectedIds
 						}
 					})
 				},
@@ -804,7 +1054,8 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: root.strokeColor,
 							strokeWidth: root.strokeWidth,
-							draftElement: root.draftElement
+							draftElement: root.draftElement,
+							selectedIds: root.selectedIds
 						}
 					})
 				},
@@ -820,7 +1071,8 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: root.strokeColor,
 							strokeWidth: root.strokeWidth,
-							draftElement: root.draftElement
+							draftElement: root.draftElement,
+							selectedIds: root.selectedIds
 						}
 					})
 				},
@@ -836,9 +1088,118 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: root.strokeColor,
 							strokeWidth: root.strokeWidth,
-							draftElement: root.draftElement
+							draftElement: root.draftElement,
+							selectedIds: root.selectedIds
 						}
 					})
+				},
+				ApplyCanvasOps: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						const compiled = compileWhiteboardOps(root.present, event.ops, {
+							...(event.viewportWidth !== undefined
+								? { viewportWidth: event.viewportWidth }
+								: {}),
+							...(event.viewportHeight !== undefined
+								? { viewportHeight: event.viewportHeight }
+								: {})
+						})
+						const nextSelectedIds = pruneWhiteboardSelectedIds(
+							compiled.nextScene,
+							root.selectedIds
+						)
+						if (compiled.elementsChanged) {
+							const sceneToCommit: WhiteboardScene = compiled.didFitView
+								? compiled.nextScene
+								: {
+										...compiled.nextScene,
+										view: root.present.view
+									}
+							const nextHistory = pushWhiteboardHistory(
+								{
+									past: root.past,
+									present: root.present,
+									future: root.future
+								},
+								sceneToCommit
+							)
+							return {
+								target: undefined,
+								update: {
+									past: nextHistory.past,
+									present: nextHistory.present,
+									future: nextHistory.future,
+									activeTool: root.activeTool,
+									strokeColor: root.strokeColor,
+									strokeWidth: root.strokeWidth,
+									draftElement: null,
+									selectedIds: nextSelectedIds
+								}
+							}
+						}
+						return {
+							target: undefined,
+							update: {
+								past: root.past,
+								present: compiled.nextScene,
+								future: root.future,
+								activeTool: root.activeTool,
+								strokeColor: root.strokeColor,
+								strokeWidth: root.strokeWidth,
+								draftElement: root.draftElement,
+								selectedIds: nextSelectedIds
+							}
+						}
+					}
+				},
+				FitView: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							past: root.past,
+							present: {
+								...root.present,
+								view: computeWhiteboardFitView(
+									root.present.elements,
+									event.viewportWidth,
+									event.viewportHeight,
+									event.padding
+								)
+							},
+							future: root.future,
+							activeTool: root.activeTool,
+							strokeColor: root.strokeColor,
+							strokeWidth: root.strokeWidth,
+							draftElement: root.draftElement,
+							selectedIds: root.selectedIds
+						}
+					})
+				},
+				SelectElements: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						const validIds = new Set(root.present.elements.map((el) => el.id))
+						const uniqueSelected = [
+							...new Set(event.ids.filter((id) => validIds.has(id)))
+						]
+						return {
+							target: undefined,
+							update: {
+								past: root.past,
+								present: root.present,
+								future: root.future,
+								activeTool: root.activeTool,
+								strokeColor: root.strokeColor,
+								strokeWidth: root.strokeWidth,
+								draftElement: root.draftElement,
+								selectedIds: uniqueSelected
+							}
+						}
+					}
 				}
 			}
 		}

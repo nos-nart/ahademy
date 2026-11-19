@@ -11,6 +11,7 @@ import {
 	type StudyStudioSurface
 } from "@ahademy/domain"
 import { useAtomSet } from "@effect/atom-react"
+import type { Machine } from "@typeonce/effect-machine"
 import {
 	createMachineContext,
 	useMachineResult
@@ -73,9 +74,32 @@ export function formatReadableMathLabel(raw: string): string {
 	return text.replace(/\s+/g, " ").trim()
 }
 
+export type MindMapViewerMachineAtom = AtomMachine.MachineAtom<
+	Machine.Machine.Snapshot<Machine.Machine.States<typeof MindMapViewerMachine>>,
+	Machine.Machine.EventInput<
+		Machine.Machine.InputEvent<typeof MindMapViewerMachine>
+	>,
+	| Machine.ActionError<never>
+	| Machine.InfiniteTransitionError
+	| Machine.MachineSchemaDecodeError
+	| Machine.StoppedError,
+	never,
+	| Machine.ActionError<never>
+	| Machine.InfiniteTransitionError
+	| Machine.MachineSchemaDecodeError
+	| Machine.StartupError
+	| Machine.StoppedError,
+	never
+>
+
+const createMindMapViewerMachineAtom = (
+	input: MindMapNode
+): MindMapViewerMachineAtom => AtomMachine.make(MindMapViewerMachine, input)
+
 export interface MindMapTreeViewerProps {
 	readonly resetKey: string
 	readonly root: MindMapNode
+	readonly machineAtom?: MindMapViewerMachineAtom | undefined
 	readonly locale?: "vi" | "en" | undefined
 	readonly surface?: StudyStudioSurface | undefined
 	readonly inspectorFooter?: ReactNode | undefined
@@ -91,7 +115,7 @@ export interface MindMapTreeViewerProps {
 
 const MindMapMachineContext = createMachineContext(
 	({ input }: { readonly input: MindMapNode }) =>
-		AtomMachine.make(MindMapViewerMachine, input)
+		createMindMapViewerMachineAtom(input)
 )
 
 const DEPTH_BADGE_CLASSES = [
@@ -455,15 +479,7 @@ function MindMapSelectedInspector({
 	)
 }
 
-function MindMapTreeViewerBody({
-	root,
-	locale,
-	surface,
-	inspectorFooter,
-	onSelectNodeForAi,
-	onExportJson,
-	onImportJsonText
-}: {
+interface MindMapTreeViewerInnerProps {
 	readonly root: MindMapNode
 	readonly locale: "vi" | "en"
 	readonly surface: StudyStudioSurface
@@ -476,18 +492,34 @@ function MindMapTreeViewerBody({
 		| undefined
 	readonly onExportJson?: (() => void) | undefined
 	readonly onImportJsonText?: ((rawJson: string) => void) | undefined
+}
+
+function MindMapTreeViewerBody({
+	machine,
+	root,
+	locale,
+	surface,
+	inspectorFooter,
+	onSelectNodeForAi,
+	onExportJson,
+	onImportJsonText
+}: MindMapTreeViewerInnerProps & {
+	readonly machine: MindMapViewerMachineAtom
 }) {
 	const copy = COPY[locale]
 	const isCanvas = surface === "canvas"
 	const importInputRef = useRef<HTMLInputElement | null>(null)
-	const allBranchIds = useMemo(() => collectAllMindMapBranchIds(root), [root])
-	const machine = MindMapMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
 	const machineResult = useMachineResult(machine.result)
 	const rootSnapshot = AsyncResult.isSuccess(machineResult)
 		? machineResult.value.value
 		: undefined
 
+	const liveRoot = rootSnapshot?.rootNode ?? root
+	const allBranchIds = useMemo(
+		() => collectAllMindMapBranchIds(liveRoot),
+		[liveRoot]
+	)
 	const expandedIdsList = rootSnapshot?.expandedIds ?? DEFAULT_EXPANDED_IDS
 	const expandedIds = useMemo(
 		() => new Set(expandedIdsList),
@@ -499,8 +531,8 @@ function MindMapTreeViewerBody({
 	const panY = rootSnapshot?.panY ?? 0
 
 	const layout = useMemo(
-		() => layoutMindMapTree(root, expandedIds),
-		[root, expandedIds]
+		() => layoutMindMapTree(liveRoot, expandedIds),
+		[liveRoot, expandedIds]
 	)
 	const formattedNodeLabels = useMemo(() => {
 		const map = new Map<string, string>()
@@ -511,10 +543,10 @@ function MindMapTreeViewerBody({
 	}, [layout.nodes])
 	const allOpen = expandedIds.size >= allBranchIds.length
 	const selectedTrail = useMemo(
-		() => resolveMindMapNodePath(root, selectedNodeId),
-		[root, selectedNodeId]
+		() => resolveMindMapNodePath(liveRoot, selectedNodeId),
+		[liveRoot, selectedNodeId]
 	)
-	const activeNode = selectedTrail[selectedTrail.length - 1] ?? root
+	const activeNode = selectedTrail[selectedTrail.length - 1] ?? liveRoot
 	const breadcrumb = useMemo(
 		() =>
 			selectedTrail
@@ -537,7 +569,10 @@ function MindMapTreeViewerBody({
 		if (typeof document === "undefined" || typeof URL === "undefined") {
 			return
 		}
-		const payload = encodeMindMapExportPayload({ root, title: root.label })
+		const payload = encodeMindMapExportPayload({
+			root: liveRoot,
+			title: liveRoot.label
+		})
 		const blob = new Blob([payload], { type: "application/json" })
 		const url = URL.createObjectURL(blob)
 		const anchor = document.createElement("a")
@@ -790,9 +825,15 @@ function MindMapTreeViewerBody({
 	)
 }
 
+function MindMapTreeViewerContextBridge(props: MindMapTreeViewerInnerProps) {
+	const machine = MindMapMachineContext.useMachine()
+	return <MindMapTreeViewerBody {...props} machine={machine} />
+}
+
 export function MindMapTreeViewer({
 	resetKey,
 	root,
+	machineAtom,
 	locale = "vi",
 	surface = "embedded",
 	inspectorFooter,
@@ -800,9 +841,23 @@ export function MindMapTreeViewer({
 	onExportJson,
 	onImportJsonText
 }: MindMapTreeViewerProps) {
+	if (machineAtom !== undefined) {
+		return (
+			<MindMapTreeViewerBody
+				machine={machineAtom}
+				root={root}
+				locale={locale}
+				surface={surface}
+				inspectorFooter={inspectorFooter}
+				onSelectNodeForAi={onSelectNodeForAi}
+				onExportJson={onExportJson}
+				onImportJsonText={onImportJsonText}
+			/>
+		)
+	}
 	return (
 		<MindMapMachineContext.Provider key={resetKey} input={root}>
-			<MindMapTreeViewerBody
+			<MindMapTreeViewerContextBridge
 				root={root}
 				locale={locale}
 				surface={surface}

@@ -21,6 +21,7 @@ import {
 } from "@ahademy/domain"
 import { Button, Input } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
+import type { Machine } from "@typeonce/effect-machine"
 import {
 	createMachineContext,
 	useMachineResult
@@ -33,9 +34,34 @@ import { WhiteboardCanvas } from "./WhiteboardCanvas"
 import { WhiteboardToolbar } from "./WhiteboardToolbar"
 import { WHITEBOARD_COPY } from "./whiteboard-paths"
 
+export type StemWhiteboardMachineAtom = AtomMachine.MachineAtom<
+	Machine.Machine.Snapshot<
+		Machine.Machine.States<typeof StemWhiteboardMachine>
+	>,
+	Machine.Machine.EventInput<
+		Machine.Machine.InputEvent<typeof StemWhiteboardMachine>
+	>,
+	| Machine.ActionError<never>
+	| Machine.InfiniteTransitionError
+	| Machine.MachineSchemaDecodeError
+	| Machine.StoppedError,
+	never,
+	| Machine.ActionError<never>
+	| Machine.InfiniteTransitionError
+	| Machine.MachineSchemaDecodeError
+	| Machine.StartupError
+	| Machine.StoppedError,
+	never
+>
+
+const createStemWhiteboardMachineAtom = (
+	input: WhiteboardScene
+): StemWhiteboardMachineAtom => AtomMachine.make(StemWhiteboardMachine, input)
+
 export interface StemWhiteboardProps {
 	readonly resetKey: string
 	readonly initialScene?: WhiteboardScene | undefined
+	readonly machineAtom?: StemWhiteboardMachineAtom | undefined
 	readonly onSceneChange?: ((scene: WhiteboardScene) => void) | undefined
 	readonly locale?: "vi" | "en" | undefined
 	readonly surface?: StudyStudioSurface | undefined
@@ -43,7 +69,7 @@ export interface StemWhiteboardProps {
 
 const WhiteboardMachineContext = createMachineContext(
 	({ input }: { readonly input: WhiteboardScene }) =>
-		AtomMachine.make(StemWhiteboardMachine, input)
+		createStemWhiteboardMachineAtom(input)
 )
 
 const MAX_ERASER_TRAIL_POINTS = 28
@@ -155,22 +181,26 @@ const releasePointerSafely = (
 	}
 }
 
-function StemWhiteboardBody({
-	resetKey,
-	initialScene,
-	onSceneChange,
-	locale,
-	surface
-}: {
+interface StemWhiteboardInnerProps {
 	readonly resetKey: string
 	readonly initialScene: WhiteboardScene
 	readonly onSceneChange?: ((scene: WhiteboardScene) => void) | undefined
 	readonly locale: "vi" | "en"
 	readonly surface: StudyStudioSurface
+}
+
+function StemWhiteboardBody({
+	machine,
+	resetKey,
+	initialScene,
+	onSceneChange,
+	locale,
+	surface
+}: StemWhiteboardInnerProps & {
+	readonly machine: StemWhiteboardMachineAtom
 }) {
 	const copy = WHITEBOARD_COPY[locale]
 	const isCanvas = surface === "canvas"
-	const machine = WhiteboardMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
 	const machineResult = useMachineResult(machine.result)
 	const rootSnapshot = AsyncResult.isSuccess(machineResult)
@@ -1224,17 +1254,35 @@ function StemWhiteboardBody({
 	)
 }
 
+function StemWhiteboardContextBridge(props: StemWhiteboardInnerProps) {
+	const machine = WhiteboardMachineContext.useMachine()
+	return <StemWhiteboardBody {...props} machine={machine} />
+}
+
 export function StemWhiteboard({
 	resetKey,
 	initialScene,
+	machineAtom,
 	onSceneChange,
 	locale = "vi",
 	surface = "embedded"
 }: StemWhiteboardProps) {
 	const resolvedInitial = initialScene ?? emptyWhiteboardScene()
+	if (machineAtom !== undefined) {
+		return (
+			<StemWhiteboardBody
+				machine={machineAtom}
+				resetKey={resetKey}
+				initialScene={resolvedInitial}
+				onSceneChange={onSceneChange}
+				locale={locale}
+				surface={surface}
+			/>
+		)
+	}
 	return (
 		<WhiteboardMachineContext.Provider key={resetKey} input={resolvedInitial}>
-			<StemWhiteboardBody
+			<StemWhiteboardContextBridge
 				resetKey={resetKey}
 				initialScene={resolvedInitial}
 				onSceneChange={onSceneChange}
