@@ -32,6 +32,10 @@
 			"types": "./src/machines/exam-simulator.ts",
 			"import": "./src/machines/exam-simulator.ts"
 		},
+		"./machines/provider-config": {
+			"types": "./src/machines/provider-config.ts",
+			"import": "./src/machines/provider-config.ts"
+		},
 		"./rpc/curriculum-rpcs": {
 			"types": "./src/rpc/curriculum-rpcs.ts",
 			"import": "./src/rpc/curriculum-rpcs.ts"

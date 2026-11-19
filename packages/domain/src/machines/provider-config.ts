@@ -1,0 +1,564 @@
+import { Machine } from "@typeonce/effect-machine"
+import { Effect, Schema } from "effect"
+import {
+	BYOK_PROVIDER_CATALOG,
+	ByokProviderKind,
+	encodePersistedTutorThreadStore
+} from "../ai/byok-tutor"
+import { ProviderConfigService } from "../ai/provider-config-service"
+
+export const ProviderStringMapSchema = Schema.Struct({
+	gemini: Schema.String,
+	openai: Schema.String,
+	anthropic: Schema.String,
+	openrouter: Schema.String,
+	ollama: Schema.String,
+	lmstudio: Schema.String
+})
+export type ProviderStringMap = typeof ProviderStringMapSchema.Type
+
+export const ProviderCustomModelsMapSchema = Schema.Struct({
+	gemini: Schema.Array(Schema.String),
+	openai: Schema.Array(Schema.String),
+	anthropic: Schema.Array(Schema.String),
+	openrouter: Schema.Array(Schema.String),
+	ollama: Schema.Array(Schema.String),
+	lmstudio: Schema.Array(Schema.String)
+})
+export type ProviderCustomModelsMap = typeof ProviderCustomModelsMapSchema.Type
+
+export const ProviderConfigSnapshotSchema = Schema.Struct({
+	apiKeys: ProviderStringMapSchema,
+	rememberKeyOnDevice: Schema.Boolean,
+	customModels: ProviderCustomModelsMapSchema,
+	baseUrls: ProviderStringMapSchema,
+	tutorThreadStoreEncoded: Schema.NullOr(Schema.String)
+})
+export type ProviderConfigSnapshot = typeof ProviderConfigSnapshotSchema.Type
+
+export const DEFAULT_PROVIDER_CONFIG_SNAPSHOT: ProviderConfigSnapshot = {
+	apiKeys: {
+		gemini: "",
+		openai: "",
+		anthropic: "",
+		openrouter: "",
+		ollama: "",
+		lmstudio: ""
+	},
+	rememberKeyOnDevice: false,
+	customModels: {
+		gemini: [],
+		openai: [],
+		anthropic: [],
+		openrouter: [],
+		ollama: [],
+		lmstudio: []
+	},
+	baseUrls: {
+		gemini: BYOK_PROVIDER_CATALOG.gemini.defaultBaseUrl,
+		openai: BYOK_PROVIDER_CATALOG.openai.defaultBaseUrl,
+		anthropic: BYOK_PROVIDER_CATALOG.anthropic.defaultBaseUrl,
+		openrouter: BYOK_PROVIDER_CATALOG.openrouter.defaultBaseUrl,
+		ollama: BYOK_PROVIDER_CATALOG.ollama.defaultBaseUrl,
+		lmstudio: BYOK_PROVIDER_CATALOG.lmstudio.defaultBaseUrl
+	},
+	tutorThreadStoreEncoded: null
+}
+
+export const ProviderConfigWriteOpSchema = Schema.Union([
+	Schema.Struct({
+		_tag: Schema.Literal("SetApiKey"),
+		provider: ByokProviderKind,
+		key: Schema.String,
+		remember: Schema.Boolean
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("ClearApiKey"),
+		provider: ByokProviderKind
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("SetRememberKeyOnDevice"),
+		remember: Schema.Boolean
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("SetCustomModels"),
+		provider: ByokProviderKind,
+		models: Schema.Array(Schema.String)
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("SetBaseUrl"),
+		provider: ByokProviderKind,
+		url: Schema.String
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("SetTutorThreadStore"),
+		encoded: Schema.String
+	})
+])
+export type ProviderConfigWriteOp = typeof ProviderConfigWriteOpSchema.Type
+
+const normalizeBaseUrl = (provider: ByokProviderKind, url: string): string => {
+	const trimmed = url.trim()
+	return trimmed.length > 0
+		? trimmed
+		: BYOK_PROVIDER_CATALOG[provider].defaultBaseUrl
+}
+
+export const applyProviderConfigWriteOp = (
+	snapshot: ProviderConfigSnapshot,
+	op: ProviderConfigWriteOp
+): ProviderConfigSnapshot => {
+	switch (op._tag) {
+		case "SetApiKey":
+			return {
+				apiKeys: {
+					...snapshot.apiKeys,
+					[op.provider]: op.key
+				},
+				rememberKeyOnDevice: op.remember,
+				customModels: snapshot.customModels,
+				baseUrls: snapshot.baseUrls,
+				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded
+			}
+		case "ClearApiKey":
+			return {
+				apiKeys: {
+					...snapshot.apiKeys,
+					[op.provider]: ""
+				},
+				rememberKeyOnDevice: snapshot.rememberKeyOnDevice,
+				customModels: snapshot.customModels,
+				baseUrls: snapshot.baseUrls,
+				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded
+			}
+		case "SetRememberKeyOnDevice":
+			return {
+				apiKeys: snapshot.apiKeys,
+				rememberKeyOnDevice: op.remember,
+				customModels: snapshot.customModels,
+				baseUrls: snapshot.baseUrls,
+				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded
+			}
+		case "SetCustomModels":
+			return {
+				apiKeys: snapshot.apiKeys,
+				rememberKeyOnDevice: snapshot.rememberKeyOnDevice,
+				customModels: {
+					...snapshot.customModels,
+					[op.provider]: [...op.models]
+				},
+				baseUrls: snapshot.baseUrls,
+				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded
+			}
+		case "SetBaseUrl":
+			return {
+				apiKeys: snapshot.apiKeys,
+				rememberKeyOnDevice: snapshot.rememberKeyOnDevice,
+				customModels: snapshot.customModels,
+				baseUrls: {
+					...snapshot.baseUrls,
+					[op.provider]: normalizeBaseUrl(op.provider, op.url)
+				},
+				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded
+			}
+		case "SetTutorThreadStore":
+			return {
+				apiKeys: snapshot.apiKeys,
+				rememberKeyOnDevice: snapshot.rememberKeyOnDevice,
+				customModels: snapshot.customModels,
+				baseUrls: snapshot.baseUrls,
+				tutorThreadStoreEncoded: op.encoded
+			}
+	}
+}
+
+export const applyProviderConfigWriteOps = (
+	snapshot: ProviderConfigSnapshot,
+	ops: ReadonlyArray<ProviderConfigWriteOp>
+): ProviderConfigSnapshot => {
+	let current = snapshot
+	for (const op of ops) {
+		current = applyProviderConfigWriteOp(current, op)
+	}
+	return current
+}
+
+export const ProviderConfigRoot = Machine.state({
+	fields: {
+		apiKeys: ProviderStringMapSchema,
+		rememberKeyOnDevice: Schema.Boolean,
+		customModels: ProviderCustomModelsMapSchema,
+		baseUrls: ProviderStringMapSchema,
+		tutorThreadStoreEncoded: Schema.NullOr(Schema.String),
+		pendingOps: Schema.Array(ProviderConfigWriteOpSchema)
+	},
+	states: {
+		Loading: {},
+		Ready: {},
+		Persisting: {
+			fields: {
+				currentOp: ProviderConfigWriteOpSchema
+			}
+		}
+	}
+})
+
+export const ProviderConfigEvents = Machine.events({
+	SetApiKey: {
+		provider: ByokProviderKind,
+		key: Schema.String,
+		remember: Schema.Boolean
+	},
+	ClearApiKey: {
+		provider: ByokProviderKind
+	},
+	SetRememberKeyOnDevice: {
+		remember: Schema.Boolean
+	},
+	SetCustomModels: {
+		provider: ByokProviderKind,
+		models: Schema.Array(Schema.String)
+	},
+	SetBaseUrl: {
+		provider: ByokProviderKind,
+		url: Schema.String
+	},
+	SetTutorThreadStore: {
+		encoded: Schema.String
+	},
+	RefreshConfig: {}
+})
+
+interface ProviderConfigRootData extends ProviderConfigSnapshot {
+	readonly pendingOps: ReadonlyArray<ProviderConfigWriteOp>
+}
+
+const queueWriteOp = (
+	root: ProviderConfigRootData,
+	op: ProviderConfigWriteOp
+): ProviderConfigRootData => ({
+	...applyProviderConfigWriteOp(root, op),
+	pendingOps: [...root.pendingOps, op]
+})
+
+const startWriteOp = (
+	root: ProviderConfigRootData,
+	op: ProviderConfigWriteOp
+): {
+	readonly target: { readonly currentOp: ProviderConfigWriteOp }
+	readonly update: ProviderConfigRootData
+} => ({
+	target: { currentOp: op },
+	update: {
+		...applyProviderConfigWriteOp(root, op),
+		pendingOps: []
+	}
+})
+
+const clearPendingOpsForRefresh = (
+	root: ProviderConfigRootData
+): {
+	readonly target: undefined
+	readonly update: ProviderConfigRootData
+} => ({
+	target: undefined,
+	update: {
+		apiKeys: root.apiKeys,
+		rememberKeyOnDevice: root.rememberKeyOnDevice,
+		customModels: root.customModels,
+		baseUrls: root.baseUrls,
+		tutorThreadStoreEncoded: root.tutorThreadStoreEncoded,
+		pendingOps: []
+	}
+})
+
+// Both registered effects share `ProviderConfigSnapshot | null` so TypeScript 5.9
+// preserves contextual typing on nested `invoke.onDone.resolve` branch resolvers.
+const loadAllConfigEffect: Effect.Effect<
+	ProviderConfigSnapshot | null,
+	never,
+	ProviderConfigService
+> = Effect.gen(function*() {
+	const service = yield* ProviderConfigService
+	const apiKeys: ProviderStringMap = {
+		gemini: yield* service.getApiKey("gemini"),
+		openai: yield* service.getApiKey("openai"),
+		anthropic: yield* service.getApiKey("anthropic"),
+		openrouter: yield* service.getApiKey("openrouter"),
+		ollama: yield* service.getApiKey("ollama"),
+		lmstudio: yield* service.getApiKey("lmstudio")
+	}
+	const rememberKeyOnDevice = yield* service.getRememberKeyOnDevice("gemini")
+	const customModels: ProviderCustomModelsMap = {
+		gemini: [...(yield* service.getCustomModels("gemini"))],
+		openai: [...(yield* service.getCustomModels("openai"))],
+		anthropic: [...(yield* service.getCustomModels("anthropic"))],
+		openrouter: [...(yield* service.getCustomModels("openrouter"))],
+		ollama: [...(yield* service.getCustomModels("ollama"))],
+		lmstudio: [...(yield* service.getCustomModels("lmstudio"))]
+	}
+	const baseUrls: ProviderStringMap = {
+		gemini: normalizeBaseUrl("gemini", yield* service.getBaseUrl("gemini")),
+		openai: normalizeBaseUrl("openai", yield* service.getBaseUrl("openai")),
+		anthropic: normalizeBaseUrl(
+			"anthropic",
+			yield* service.getBaseUrl("anthropic")
+		),
+		openrouter: normalizeBaseUrl(
+			"openrouter",
+			yield* service.getBaseUrl("openrouter")
+		),
+		ollama: normalizeBaseUrl("ollama", yield* service.getBaseUrl("ollama")),
+		lmstudio: normalizeBaseUrl(
+			"lmstudio",
+			yield* service.getBaseUrl("lmstudio")
+		)
+	}
+	const tutorThreadStore = yield* service.getTutorThreadStore()
+	return {
+		apiKeys,
+		rememberKeyOnDevice,
+		customModels,
+		baseUrls,
+		tutorThreadStoreEncoded:
+			tutorThreadStore !== null
+				? encodePersistedTutorThreadStore(tutorThreadStore)
+				: null
+	}
+})
+
+const persistWriteOpEffect = (
+	op: ProviderConfigWriteOp
+): Effect.Effect<
+	ProviderConfigSnapshot | null,
+	never,
+	ProviderConfigService
+> =>
+	Effect.gen(function*() {
+		const service = yield* ProviderConfigService
+		switch (op._tag) {
+			case "SetApiKey":
+				yield* service.setApiKey(op.provider, op.key, op.remember)
+				return null
+			case "ClearApiKey":
+				yield* service.clearApiKey(op.provider)
+				return null
+			case "SetRememberKeyOnDevice":
+				yield* service.setRememberKeyOnDevice(op.remember)
+				return null
+			case "SetCustomModels":
+				yield* service.setCustomModels(op.provider, op.models)
+				return null
+			case "SetBaseUrl":
+				yield* service.setBaseUrl(op.provider, op.url)
+				return null
+			case "SetTutorThreadStore":
+				yield* service.setTutorThreadStore(op.encoded)
+				return null
+		}
+	})
+
+export const ProviderConfigMachine = Machine.make({
+	root: ProviderConfigRoot,
+	events: ProviderConfigEvents,
+	effects: {
+		loadAllConfig: loadAllConfigEffect,
+		persistWriteOp: persistWriteOpEffect
+	},
+	branches: {
+		afterLoad: {
+			ready: { target: "Ready", update: "root" },
+			persistNext: { target: "Persisting", update: "root" }
+		},
+		afterPersist: {
+			ready: { target: "Ready" },
+			persistNext: { target: "Persisting", update: "root" }
+		}
+	}
+}).handle({
+	root: () => ({
+		...DEFAULT_PROVIDER_CONFIG_SNAPSHOT,
+		pendingOps: []
+	}),
+	initial: {
+		target: "Loading"
+	},
+	on: {
+		SetApiKey: {
+			update: "root",
+			data: ({ event, root }) =>
+				queueWriteOp(root, {
+					_tag: "SetApiKey",
+					provider: event.provider,
+					key: event.key,
+					remember: event.remember
+				})
+		},
+		ClearApiKey: {
+			update: "root",
+			data: ({ event, root }) =>
+				queueWriteOp(root, {
+					_tag: "ClearApiKey",
+					provider: event.provider
+				})
+		},
+		SetRememberKeyOnDevice: {
+			update: "root",
+			data: ({ event, root }) =>
+				queueWriteOp(root, {
+					_tag: "SetRememberKeyOnDevice",
+					remember: event.remember
+				})
+		},
+		SetCustomModels: {
+			update: "root",
+			data: ({ event, root }) =>
+				queueWriteOp(root, {
+					_tag: "SetCustomModels",
+					provider: event.provider,
+					models: [...event.models]
+				})
+		},
+		SetBaseUrl: {
+			update: "root",
+			data: ({ event, root }) =>
+				queueWriteOp(root, {
+					_tag: "SetBaseUrl",
+					provider: event.provider,
+					url: event.url
+				})
+		},
+		SetTutorThreadStore: {
+			update: "root",
+			data: ({ event, root }) =>
+				queueWriteOp(root, {
+					_tag: "SetTutorThreadStore",
+					encoded: event.encoded
+				})
+		}
+	},
+	states: {
+		Loading: {
+			on: {
+				RefreshConfig: {
+					target: "Loading",
+					reenter: true,
+					update: "root",
+					data: ({ root }) => clearPendingOpsForRefresh(root)
+				}
+			},
+			invoke: {
+				src: "loadAllConfig",
+				onDone: {
+					branches: "afterLoad",
+					resolve: ({ output, root, select }) => {
+						const loaded = output ?? DEFAULT_PROVIDER_CONFIG_SNAPSHOT
+						const merged = applyProviderConfigWriteOps(loaded, root.pendingOps)
+						const [first, ...rest] = root.pendingOps
+						return first !== undefined
+							? select.persistNext({
+									data: { currentOp: first },
+									update: { data: { ...merged, pendingOps: rest } }
+								})
+							: select.ready({
+									update: { data: { ...merged, pendingOps: [] } }
+								})
+					}
+				}
+			}
+		},
+		Ready: {
+			on: {
+				SetApiKey: {
+					target: "Persisting",
+					update: "root",
+					data: ({ event, root }) =>
+						startWriteOp(root, {
+							_tag: "SetApiKey",
+							provider: event.provider,
+							key: event.key,
+							remember: event.remember
+						})
+				},
+				ClearApiKey: {
+					target: "Persisting",
+					update: "root",
+					data: ({ event, root }) =>
+						startWriteOp(root, {
+							_tag: "ClearApiKey",
+							provider: event.provider
+						})
+				},
+				SetRememberKeyOnDevice: {
+					target: "Persisting",
+					update: "root",
+					data: ({ event, root }) =>
+						startWriteOp(root, {
+							_tag: "SetRememberKeyOnDevice",
+							remember: event.remember
+						})
+				},
+				SetCustomModels: {
+					target: "Persisting",
+					update: "root",
+					data: ({ event, root }) =>
+						startWriteOp(root, {
+							_tag: "SetCustomModels",
+							provider: event.provider,
+							models: [...event.models]
+						})
+				},
+				SetBaseUrl: {
+					target: "Persisting",
+					update: "root",
+					data: ({ event, root }) =>
+						startWriteOp(root, {
+							_tag: "SetBaseUrl",
+							provider: event.provider,
+							url: event.url
+						})
+				},
+				SetTutorThreadStore: {
+					target: "Persisting",
+					update: "root",
+					data: ({ event, root }) =>
+						startWriteOp(root, {
+							_tag: "SetTutorThreadStore",
+							encoded: event.encoded
+						})
+				},
+				RefreshConfig: {
+					target: "Loading",
+					update: "root",
+					data: ({ root }) => clearPendingOpsForRefresh(root)
+				}
+			}
+		},
+		Persisting: {
+			on: {
+				RefreshConfig: {
+					target: "Loading",
+					update: "root",
+					data: ({ root }) => clearPendingOpsForRefresh(root)
+				}
+			},
+			invoke: {
+				src: "persistWriteOp",
+				input: ({ state }) => state.currentOp,
+				onDone: {
+					branches: "afterPersist",
+					reenter: true,
+					resolve: ({ root, select }) => {
+						const [first, ...rest] = root.pendingOps
+						return first !== undefined
+							? select.persistNext({
+									data: { currentOp: first },
+									update: { data: { ...root, pendingOps: rest } }
+								})
+							: select.ready()
+					}
+				}
+			}
+		}
+	}
+})
