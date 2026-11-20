@@ -27,7 +27,6 @@ import {
 	deriveTutorSuggestedFollowUps,
 	deriveTutorTimelineMinimapItems,
 	doesByokProviderRequireApiKey,
-	emptyWhiteboardScene,
 	type ExamQuestion,
 	encodePersistedTutorThreadStore,
 	enrichPromptWithLocalTutorSkills,
@@ -275,6 +274,7 @@ export interface ByokHomeworkSolverDrawerProps {
 		| undefined
 	readonly onBackToLearn?: (() => void) | undefined
 	readonly onOpenStudioPage?: (() => void) | undefined
+	readonly activeStudioTool?: StudyStudioTabSchema | undefined
 	readonly onFocusStudioTool?:
 		| ((tool: "whiteboard" | "mindmap") => void)
 		| undefined
@@ -2220,6 +2220,7 @@ export function ByokHomeworkSolverDrawer({
 	onShareAnalogy,
 	onBackToLearn,
 	onOpenStudioPage,
+	activeStudioTool,
 	onFocusStudioTool,
 	onOpenFullPageTutor,
 	onCloseDrawer,
@@ -3764,7 +3765,8 @@ export function ByokHomeworkSolverDrawer({
 		let emittedChars = 0
 		let nativeCanvasToolExecuted = false
 
-		let activeStudioToolInTurn: StudyStudioTabSchema = uiSessionState.studioTab
+		let activeStudioToolInTurn: StudyStudioTabSchema =
+			activeStudioTool ?? uiSessionState.studioTab
 		const activeConceptPack = conceptPack
 		const fallbackMindMapRoot =
 			activeConceptPack !== undefined
@@ -3777,8 +3779,7 @@ export function ByokHomeworkSolverDrawer({
 						readCanvas: () => {
 							const wbScene = readConceptWhiteboardScene(
 								atomRegistry,
-								activeConceptPack.conceptId,
-								emptyWhiteboardScene()
+								activeConceptPack.conceptId
 							)
 							const focusedShapes = toFocusedWhiteboardShapes(wbScene)
 							const mmRoot = readConceptMindMapRoot(
@@ -3796,6 +3797,7 @@ export function ByokHomeworkSolverDrawer({
 								: mmRoot.id
 							return {
 								activeTool: activeStudioToolInTurn,
+								viewport: wbScene.view ?? { x: 0, y: 0, zoom: 1 },
 								shapeCount: focusedShapes.length,
 								shapes: focusedShapes,
 								mindmapOutline: toCompactMindMapOutline(mmRoot),
@@ -3807,8 +3809,7 @@ export function ByokHomeworkSolverDrawer({
 							const applied = applyConceptWhiteboardOps(
 								atomRegistry,
 								activeConceptPack.conceptId,
-								ops,
-								{ fallbackScene: emptyWhiteboardScene() }
+								ops
 							)
 							setUiSessionState((prev) => ({
 								...prev,
@@ -4112,8 +4113,7 @@ export function ByokHomeworkSolverDrawer({
 		if (visibleCanvasAction.kind === "whiteboard") {
 			const currentScene = readConceptWhiteboardScene(
 				atomRegistry,
-				conceptPack.conceptId,
-				emptyWhiteboardScene()
+				conceptPack.conceptId
 			)
 			const wbMachine = getConceptWhiteboardMachineAtom(
 				conceptPack.conceptId,
@@ -4122,8 +4122,7 @@ export function ByokHomeworkSolverDrawer({
 			atomRegistry.set(wbMachine.send, StemWhiteboardEvents.UndoScene())
 			const undoneScene = readConceptWhiteboardScene(
 				atomRegistry,
-				conceptPack.conceptId,
-				emptyWhiteboardScene()
+				conceptPack.conceptId
 			)
 			saveStoredWhiteboardForConcept(conceptPack.conceptId, undoneScene)
 		} else {

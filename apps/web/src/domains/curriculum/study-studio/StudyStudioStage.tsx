@@ -2,7 +2,6 @@ import {
 	type ConceptPack,
 	decodeMindMapImportPayload,
 	decodeQuizImportPayload,
-	emptyWhiteboardScene,
 	encodeMindMapExportPayload,
 	encodeQuizExportPayload,
 	type FlashcardCategory,
@@ -34,8 +33,6 @@ import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
 import {
 	clearStoredMindMapForConcept,
 	deleteStudioCustomFlashcardInAtoms,
-	loadStoredMindMapForConcept,
-	loadStoredWhiteboardForConcept,
 	recordFlashcardReviewInAtoms,
 	recordStudioQuizAttemptInAtoms,
 	saveStoredMindMapForConcept,
@@ -203,30 +200,14 @@ export function StudyStudioStage({
 	)
 
 	const effectiveQuizDeck = importedQuizDeck ?? studyStudio.quiz
-	const isMindMapTab = activeStudioTab === "mindmap"
-	const isWhiteboardTab = activeStudioTab === "whiteboard"
-	const storedMindMap = useMemo(
-		() => (isMindMapTab ? loadStoredMindMapForConcept(pack.conceptId) : null),
-		[isMindMapTab, pack.conceptId]
-	)
-	const initialMindMapRoot =
-		customMindMapRoot ?? storedMindMap ?? studyStudio.mindMap
-	const storedWhiteboardScene = useMemo(
-		() =>
-			isWhiteboardTab
-				? loadStoredWhiteboardForConcept(pack.conceptId)
-				: undefined,
-		[isWhiteboardTab, pack.conceptId]
-	)
-	const initialWhiteboardScene = storedWhiteboardScene ?? emptyWhiteboardScene()
+	const fallbackMindMapRoot = customMindMapRoot ?? studyStudio.mindMap
 	const mindMapMachineAtom = useMemo(
-		() => getConceptMindMapMachineAtom(pack.conceptId, initialMindMapRoot),
-		[pack.conceptId, initialMindMapRoot]
+		() => getConceptMindMapMachineAtom(pack.conceptId, fallbackMindMapRoot),
+		[pack.conceptId, fallbackMindMapRoot]
 	)
 	const whiteboardMachineAtom = useMemo(
-		() =>
-			getConceptWhiteboardMachineAtom(pack.conceptId, initialWhiteboardScene),
-		[pack.conceptId, initialWhiteboardScene]
+		() => getConceptWhiteboardMachineAtom(pack.conceptId),
+		[pack.conceptId]
 	)
 
 	switch (activeStudioTab) {
@@ -528,7 +509,7 @@ export function StudyStudioStage({
 				const liveRoot = readConceptMindMapRoot(
 					registry,
 					pack.conceptId,
-					initialMindMapRoot
+					fallbackMindMapRoot
 				)
 				applyConceptMindMapOps(
 					registry,
@@ -559,7 +540,7 @@ export function StudyStudioStage({
 
 			const mindMapViewerProps = {
 				resetKey: `${resetKey}:${pack.conceptId}:mindmap`,
-				root: initialMindMapRoot,
+				root: fallbackMindMapRoot,
 				machineAtom: mindMapMachineAtom,
 				locale,
 				surface,
@@ -567,7 +548,7 @@ export function StudyStudioStage({
 					const liveRoot = readConceptMindMapRoot(
 						registry,
 						pack.conceptId,
-						initialMindMapRoot
+						fallbackMindMapRoot
 					)
 					downloadTextFile(
 						`ahademy-mindmap-${pack.conceptId}.json`,
@@ -703,7 +684,6 @@ export function StudyStudioStage({
 			return (
 				<StemWhiteboard
 					resetKey={`${resetKey}:${pack.conceptId}:whiteboard`}
-					initialScene={initialWhiteboardScene}
 					machineAtom={whiteboardMachineAtom}
 					locale={locale}
 					surface={surface}

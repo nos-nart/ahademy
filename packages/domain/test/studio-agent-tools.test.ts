@@ -61,6 +61,7 @@ function createInMemoryCanvasHarness() {
 			const shapes = toFocusedWhiteboardShapes(scene)
 			return {
 				activeTool,
+				viewport: scene.view ?? { x: 0, y: 0, zoom: 1 },
 				shapeCount: shapes.length,
 				shapes,
 				mindmapOutline: toCompactMindMapOutline(mindMapRoot),
@@ -702,6 +703,9 @@ describe("Studio Canvas Agent Prompt, Tools & Fenced Fallback", () => {
 		expect(containsKeyRecursively(round1Tools, "additionalProperties")).toBe(
 			false
 		)
+		expect(containsKeyRecursively(round1Tools, "anyOf")).toBe(false)
+		expect(containsKeyRecursively(round1Tools, "oneOf")).toBe(false)
+		expect(containsKeyRecursively(round1Tools, "const")).toBe(false)
 
 		// Round 2 sent model turn with 2 functionCalls + single user turn with 2 functionResponses
 		const round2Contents = recordedBodies[1]?.contents as ReadonlyArray<{

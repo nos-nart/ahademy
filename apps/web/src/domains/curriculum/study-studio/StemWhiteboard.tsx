@@ -8,6 +8,7 @@ import {
 	encodeWhiteboardExportPayload,
 	hitTestWhiteboardElement,
 	panWhiteboardView,
+	removeWhiteboardElementsWithBindingBake,
 	renderWhiteboardSceneToSvgMarkup,
 	resetWhiteboardView,
 	resolveWhiteboardTextOverlayPosition,
@@ -614,9 +615,19 @@ function StemWhiteboardBody({
 		}
 
 		const pt = toScenePoint(event)
-		const seq = nextSeqRef.current
+		const idPrefix = `wb-${resetKey}-`
+		let maxExistingSeq = 0
+		for (const el of present.elements) {
+			if (el.id.startsWith(idPrefix)) {
+				const parsedSeq = Number.parseInt(el.id.slice(idPrefix.length), 10)
+				if (Number.isFinite(parsedSeq) && parsedSeq > maxExistingSeq) {
+					maxExistingSeq = parsedSeq
+				}
+			}
+		}
+		const seq = Math.max(nextSeqRef.current, maxExistingSeq + 1)
 		nextSeqRef.current = seq + 1
-		const id = `wb-${resetKey}-${seq}`
+		const id = `${idPrefix}${seq}`
 		const elementsById = createWhiteboardElementsMap(present.elements)
 		const hitMargin = 12 / (activeView.zoom || 1)
 
@@ -960,8 +971,9 @@ function StemWhiteboardBody({
 			eraseGestureRef.current = null
 			clearEraseVisuals(eraseGesture.hitIds)
 			if (eraseGesture.hitIds.size > 0) {
-				const remaining = present.elements.filter(
-					(el) => !eraseGesture.hitIds.has(el.id)
+				const { elements: remaining } = removeWhiteboardElementsWithBindingBake(
+					present.elements,
+					eraseGesture.hitIds
 				)
 				commitScene({ ...present, elements: remaining })
 			}
@@ -971,12 +983,20 @@ function StemWhiteboardBody({
 		const moveTarget = moveTargetRef.current
 		if (moveTarget !== null && draftElement !== null) {
 			moveTargetRef.current = null
-			commitScene({
-				...present,
-				elements: present.elements.map((el) =>
-					el.id === moveTarget.elementId ? draftElement : el
-				)
-			})
+			send(StemWhiteboardEvents.SelectElements({ ids: [moveTarget.elementId] }))
+			if (
+				draftElement.x !== moveTarget.origX ||
+				draftElement.y !== moveTarget.origY
+			) {
+				commitScene({
+					...present,
+					elements: present.elements.map((el) =>
+						el.id === moveTarget.elementId ? draftElement : el
+					)
+				})
+			} else {
+				send(StemWhiteboardEvents.UpdateDraft({ draft: null }))
+			}
 			return
 		}
 

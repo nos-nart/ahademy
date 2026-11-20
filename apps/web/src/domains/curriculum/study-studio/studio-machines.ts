@@ -68,12 +68,18 @@ function ensureMachineMounted<A>(
 
 export function getConceptWhiteboardMachineAtom(
 	conceptId: string,
-	initialScene: WhiteboardScene
+	fallbackScene?: WhiteboardScene | undefined
 ): StemWhiteboardMachineAtom {
 	const existing = whiteboardMachineAtomsByConceptId.get(conceptId)
 	if (existing !== undefined) {
 		return existing
 	}
+	const stored = loadStoredWhiteboardForConcept(ConceptId.makeUnsafe(conceptId))
+	const hasStoredContent =
+		stored.elements.length > 0 ||
+		stored.view !== null ||
+		stored.background !== "dots"
+	const initialScene = hasStoredContent ? stored : (fallbackScene ?? stored)
 	const created = AtomMachine.make(StemWhiteboardMachine, initialScene)
 	whiteboardMachineAtomsByConceptId.set(conceptId, created)
 	return created
@@ -81,12 +87,13 @@ export function getConceptWhiteboardMachineAtom(
 
 export function getConceptMindMapMachineAtom(
 	conceptId: string,
-	initialRoot: MindMapNode
+	fallbackRoot: MindMapNode
 ): MindMapViewerMachineAtom {
 	const existing = mindMapMachineAtomsByConceptId.get(conceptId)
 	if (existing !== undefined) {
 		return existing
 	}
+	const initialRoot = loadStoredMindMapForConcept(conceptId) ?? fallbackRoot
 	const created = AtomMachine.make(MindMapViewerMachine, initialRoot)
 	mindMapMachineAtomsByConceptId.set(conceptId, created)
 	return created
@@ -106,15 +113,13 @@ export function readConceptWhiteboardScene(
 	conceptId: string,
 	fallbackScene?: WhiteboardScene | undefined
 ): WhiteboardScene {
-	const initialScene =
-		fallbackScene ??
-		loadStoredWhiteboardForConcept(ConceptId.makeUnsafe(conceptId))
-	const machine = getConceptWhiteboardMachineAtom(conceptId, initialScene)
+	const machine = getConceptWhiteboardMachineAtom(conceptId, fallbackScene)
 	ensureMachineMounted(registry, machine)
 	const result = registry.get(machine.result)
 	return AsyncResult.isSuccess(result)
 		? result.value.value.present
-		: initialScene
+		: (fallbackScene ??
+				loadStoredWhiteboardForConcept(ConceptId.makeUnsafe(conceptId)))
 }
 
 export function readConceptMindMapRoot(
@@ -122,13 +127,12 @@ export function readConceptMindMapRoot(
 	conceptId: string,
 	fallbackRoot: MindMapNode
 ): MindMapNode {
-	const initialRoot = loadStoredMindMapForConcept(conceptId) ?? fallbackRoot
-	const machine = getConceptMindMapMachineAtom(conceptId, initialRoot)
+	const machine = getConceptMindMapMachineAtom(conceptId, fallbackRoot)
 	ensureMachineMounted(registry, machine)
 	const result = registry.get(machine.result)
 	return AsyncResult.isSuccess(result)
 		? result.value.value.rootNode
-		: initialRoot
+		: (loadStoredMindMapForConcept(conceptId) ?? fallbackRoot)
 }
 
 export interface ApplyConceptWhiteboardOpsOptions
@@ -173,6 +177,9 @@ export function applyConceptWhiteboardOps(
 				: {}),
 			...(options?.viewportHeight !== undefined
 				? { viewportHeight: options.viewportHeight }
+				: {}),
+			...(options?.fitPadding !== undefined
+				? { fitPadding: options.fitPadding }
 				: {})
 		})
 	)

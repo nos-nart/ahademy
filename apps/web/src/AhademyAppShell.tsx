@@ -392,6 +392,7 @@ function AhademyByokDrawerOverlay({
 	registry,
 	onClose,
 	onOpenStudioPage,
+	activeStudioTool,
 	onFocusStudioTool,
 	onOpenFullPageTutor
 }: {
@@ -401,6 +402,7 @@ function AhademyByokDrawerOverlay({
 	readonly registry: AtomRegistry.AtomRegistry
 	readonly onClose: () => void
 	readonly onOpenStudioPage?: (() => void) | undefined
+	readonly activeStudioTool?: StudyStudioTab | undefined
 	readonly onFocusStudioTool?:
 		| ((tool: "whiteboard" | "mindmap") => void)
 		| undefined
@@ -442,6 +444,7 @@ function AhademyByokDrawerOverlay({
 						})
 					}}
 					onOpenStudioPage={onOpenStudioPage}
+					activeStudioTool={activeStudioTool}
 					onFocusStudioTool={onFocusStudioTool}
 					onOpenFullPageTutor={onOpenFullPageTutor}
 					onCloseDrawer={onClose}
@@ -983,6 +986,7 @@ function AhademyAppShellBody({
 					activeAiRequest={activeAiRequest}
 					registry={registry}
 					onClose={() => setIsByokDrawerOpen(false)}
+					activeStudioTool={activeStudioToolOverride ?? initialStudioTool}
 					onFocusStudioTool={(tool) => {
 						setActiveStudioTool(tool)
 						onNavigateStudioTool?.(tool)
@@ -1234,6 +1238,13 @@ function AhademyAppShellBody({
 					activeAiRequest={activeAiRequest}
 					registry={registry}
 					onClose={() => setIsByokDrawerOpen(false)}
+					activeStudioTool={activeStudioToolOverride ?? initialStudioTool}
+					onFocusStudioTool={(tool) => {
+						setActiveStudioTool(tool)
+						setIsByokDrawerOpen(false)
+						selectTab("studio")
+						onNavigateStudioTool?.(tool)
+					}}
 					onOpenStudioPage={() => {
 						setIsByokDrawerOpen(false)
 						selectTab("studio")

@@ -319,6 +319,7 @@ describe("Shared concept studio machine atoms & agent ops", () => {
 				const shapes = toFocusedWhiteboardShapes(scene)
 				return {
 					activeTool,
+					viewport: scene.view ?? { x: 0, y: 0, zoom: 1 },
 					shapeCount: shapes.length,
 					shapes,
 					mindmapOutline: toCompactMindMapOutline(root),
@@ -525,6 +526,48 @@ describe("Shared concept studio machine atoms & agent ops", () => {
 			readConceptMindMapRoot(registry, TEST_CONCEPT_ID, INITIAL_MINDMAP)
 				.children[0]?.children
 		).toHaveLength(0)
+
+		registry.dispose()
+	})
+
+	it("hydrates persisted whiteboard storage even when callers pass an empty fallback scene", () => {
+		saveStoredWhiteboardForConcept(TEST_CONCEPT_ID, {
+			version: 1,
+			background: "dots",
+			view: { x: 40, y: 20, zoom: 1.25 },
+			elements: [
+				{
+					id: "persisted-box",
+					type: "rectangle",
+					x: 100,
+					y: 120,
+					width: 180,
+					height: 80,
+					angle: 0,
+					stroke: "blue",
+					fill: "none",
+					fillStyle: "hachure",
+					strokeWidth: 2,
+					strokeStyle: "solid",
+					roughness: 1,
+					edges: "round",
+					opacity: 100,
+					seed: 1,
+					label: "Đã lưu trước đó"
+				}
+			]
+		})
+		resetConceptStudioMachineCache()
+
+		const registry = AtomRegistry.make()
+		const hydrated = readConceptWhiteboardScene(
+			registry,
+			TEST_CONCEPT_ID,
+			emptyWhiteboardScene()
+		)
+		expect(hydrated.elements).toHaveLength(1)
+		expect(hydrated.elements[0]?.id).toBe("persisted-box")
+		expect(hydrated.view).toEqual({ x: 40, y: 20, zoom: 1.25 })
 
 		registry.dispose()
 	})

@@ -28,6 +28,11 @@ export type ReadStudioCanvasInput = typeof ReadStudioCanvasInputSchema.Type
 
 export const ReadStudioCanvasOutputSchema = Schema.Struct({
 	activeTool: StudyStudioTabSchema,
+	viewport: Schema.Struct({
+		x: Schema.Number,
+		y: Schema.Number,
+		zoom: Schema.Number
+	}),
 	shapeCount: Schema.Number,
 	shapes: Schema.Array(StudioFocusedShapeSchema),
 	mindmapOutline: Schema.String,
