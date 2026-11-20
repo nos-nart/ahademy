@@ -13,7 +13,10 @@ export interface TutorWorkspaceCopy {
 	readonly rightTabProblemLabel: string
 	readonly rightTabStudioLabel: string
 	readonly rightTabSolutionLabel: string
-	readonly skillButtonLabel: string
+	readonly drawerTabChatLabel: string
+	readonly drawerTabProblemLabel: string
+	readonly drawerTabSettingsLabel: string
+	readonly composerSkillHint: string
 	readonly skillMenuTitle: string
 	readonly skillKindCoachingBadge: string
 	readonly skillKindStudioBadge: string
@@ -36,7 +39,10 @@ export const TUTOR_WORKSPACE_COPY: Readonly<
 		rightTabProblemLabel: "Đề bài & Bài tập",
 		rightTabStudioLabel: "Study Studio (4 công cụ)",
 		rightTabSolutionLabel: "Lời giải 4 bước",
-		skillButtonLabel: "@ Kỹ năng",
+		drawerTabChatLabel: "Trò chuyện",
+		drawerTabProblemLabel: "Đề bài & Lời giải",
+		drawerTabSettingsLabel: "Cài đặt AI",
+		composerSkillHint: "Gõ @ để chọn kỹ năng",
 		skillMenuTitle: "Chọn kỹ năng cục bộ (@skill)",
 		skillKindCoachingBadge: "Gợi mở Chat",
 		skillKindStudioBadge: "Mở Studio",
@@ -56,7 +62,10 @@ export const TUTOR_WORKSPACE_COPY: Readonly<
 		rightTabProblemLabel: "Exercise / Problem",
 		rightTabStudioLabel: "Study Studio (4 tools)",
 		rightTabSolutionLabel: "4-Step Solution",
-		skillButtonLabel: "@ Skills",
+		drawerTabChatLabel: "Chat",
+		drawerTabProblemLabel: "Problem & Solution",
+		drawerTabSettingsLabel: "AI Settings",
+		composerSkillHint: "Type @ for skills",
 		skillMenuTitle: "Select a local skill (@skill)",
 		skillKindCoachingBadge: "Chat Coaching",
 		skillKindStudioBadge: "Open Studio",

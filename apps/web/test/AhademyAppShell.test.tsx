@@ -1345,10 +1345,14 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-right-inspector"')
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-right-panel-tabs"')
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-chat-composer"')
+		expect(tutorWorkspaceHtml).toContain('data-slot="input-group"')
 		expect(tutorWorkspaceHtml).toContain(
 			'data-slot="composer-provider-model-picker"'
 		)
 		expect(tutorWorkspaceHtml).toContain(
+			'data-slot="composer-provider-settings-btn"'
+		)
+		expect(tutorWorkspaceHtml).not.toContain(
 			'data-slot="composer-skill-trigger-button"'
 		)
 		expect(tutorWorkspaceHtml).toContain('data-slot="byok-tutor-page"')
@@ -1478,8 +1482,19 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			/>
 		)
 		expect(drawerChatHtml).toContain('data-slot="byok-tutor-drawer"')
+		expect(drawerChatHtml).toContain('data-slot="byok-drawer-tabs"')
+		expect(drawerChatHtml).toContain('data-slot="byok-drawer-tab-chat"')
+		expect(drawerChatHtml).toContain('data-slot="byok-drawer-tab-problem"')
+		expect(drawerChatHtml).toContain('data-slot="byok-drawer-tab-settings"')
 		expect(drawerChatHtml).toContain('data-slot="byok-followup-chat"')
+		expect(drawerChatHtml).toContain('data-slot="tutor-chat-scroll-viewport"')
+		expect(drawerChatHtml).toContain('data-slot="tutor-chat-composer-dock"')
+		expect(drawerChatHtml).toContain('data-slot="input-group"')
 		expect(drawerChatHtml).toContain('data-slot="byok-close-drawer-button"')
+		expect(drawerChatHtml).not.toContain(
+			'data-slot="composer-skill-trigger-button"'
+		)
+		expect(drawerChatHtml).not.toContain('data-slot="card"')
 
 		const freedrawEl: WhiteboardElement = {
 			id: "fd-1",

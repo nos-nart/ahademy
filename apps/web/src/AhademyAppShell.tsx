@@ -425,7 +425,7 @@ function AhademyByokDrawerOverlay({
 			/>
 			<div
 				data-slot="byok-chat-drawer-panel"
-				className="relative z-10 h-full w-full max-w-2xl overflow-y-auto border-l-2 border-border bg-background p-4 shadow-2xl sm:p-6"
+				className="relative z-10 flex h-full w-full max-w-2xl flex-col overflow-hidden border-l-2 border-border bg-background shadow-2xl"
 			>
 				<ByokHomeworkSolverDrawer
 					key={
