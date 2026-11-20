@@ -8,10 +8,12 @@ import {
 	emptyWhiteboardScene,
 	estimateWhiteboardTextDimensions,
 	lintWhiteboardScene,
+	MAX_WHITEBOARD_OPS_PER_BATCH,
 	MindMapApplyOpsInputSchema,
 	type MindMapNode,
 	MindMapViewerMachine,
 	normalizeColor,
+	removeWhiteboardElementsWithBindingBake,
 	StemWhiteboardMachine,
 	StudioFocusedShapeSchema,
 	toCompactMindMapOutline,
@@ -706,4 +708,76 @@ describe("Studio Canvas Ops compiler, focused serializer, linter, and upgraded m
 				expect(step5?.future).toHaveLength(0)
 			})
 	)
+
+	it("accepts forgiving color aliases at schema boundary, enforces 80-op cap, defaults group_box padding to 40px, and bakes bound arrows on removal", () => {
+		const aliasedOps = Schema.decodeUnknownSync(WhiteboardApplyOpsInputSchema)({
+			ops: [
+				{
+					op: "add",
+					id: "a",
+					kind: "rectangle",
+					text: "Nguồn",
+					color: "purple",
+					fill: "transparent",
+					x: 100,
+					y: 100
+				},
+				{
+					op: "add",
+					id: "b",
+					kind: "rectangle",
+					text: "Đích",
+					color: "black",
+					target: "a",
+					relation: "right_of"
+				},
+				{
+					op: "connect",
+					id: "arr-1",
+					fromId: "a",
+					toId: "b",
+					color: "gray"
+				},
+				{
+					op: "group_box",
+					id: "grp-1",
+					ids: ["a", "b"],
+					text: "Cụm"
+				}
+			]
+		})
+		const compiled = compileWhiteboardOps(emptyWhiteboardScene(), aliasedOps.ops)
+		const elA = compiled.nextScene.elements.find((e) => e.id === "a")
+		const elB = compiled.nextScene.elements.find((e) => e.id === "b")
+		const grp = compiled.nextScene.elements.find((e) => e.id === "grp-1")
+		expect(elA?.stroke).toBe("violet")
+		expect(elA?.fill).toBe("none")
+		expect(elB?.stroke).toBe("ink")
+		expect(grp !== undefined && elA !== undefined ? elA.x - grp.x : 0).toBe(40)
+
+		const baked = removeWhiteboardElementsWithBindingBake(
+			compiled.nextScene.elements,
+			new Set(["b"])
+		)
+		const survivingArrow = baked.elements.find((e) => e.id === "arr-1")
+		expect(survivingArrow?.type).toBe("arrow")
+		if (survivingArrow?.type === "arrow") {
+			expect(survivingArrow.startBinding?.targetId).toBe("a")
+			expect(survivingArrow.endBinding).toBeUndefined()
+		}
+
+		const oversizedOps = Array.from(
+			{ length: MAX_WHITEBOARD_OPS_PER_BATCH + 2 },
+			(_, idx) => ({
+				op: "add" as const,
+				id: `n-${idx}`,
+				kind: "rectangle" as const,
+				text: `N${idx}`
+			})
+		)
+		const capped = compileWhiteboardOps(emptyWhiteboardScene(), oversizedOps)
+		expect(capped.createdIds).toHaveLength(MAX_WHITEBOARD_OPS_PER_BATCH)
+		expect(capped.results[MAX_WHITEBOARD_OPS_PER_BATCH]?.ok).toBe(false)
+		expect(capped.results[MAX_WHITEBOARD_OPS_PER_BATCH + 1]?.ok).toBe(false)
+	})
 })

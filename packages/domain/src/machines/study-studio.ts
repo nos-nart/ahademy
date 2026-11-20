@@ -787,7 +787,8 @@ export const StemWhiteboardEvents = Machine.events({
 	ApplyCanvasOps: {
 		ops: Schema.Array(WhiteboardCanvasOpSchema),
 		viewportWidth: Schema.optional(Schema.Number),
-		viewportHeight: Schema.optional(Schema.Number)
+		viewportHeight: Schema.optional(Schema.Number),
+		fitPadding: Schema.optional(Schema.Number)
 	},
 	FitView: {
 		viewportWidth: Schema.Number,
@@ -1103,6 +1104,9 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 								: {}),
 							...(event.viewportHeight !== undefined
 								? { viewportHeight: event.viewportHeight }
+								: {}),
+							...(event.fitPadding !== undefined
+								? { fitPadding: event.fitPadding }
 								: {})
 						})
 						const nextSelectedIds = pruneWhiteboardSelectedIds(

@@ -31,7 +31,9 @@ const NUDGE_OFFSETS = [24, 48, 72, 108, 144] as const
 const DEFAULT_FIT_VIEWPORT_WIDTH = 960
 const DEFAULT_FIT_VIEWPORT_HEIGHT = 600
 const DEFAULT_FIT_PADDING = 72
+const DEFAULT_GROUP_BOX_PADDING = 40
 const OVERLAP_MIN_AREA = 16
+export const MAX_WHITEBOARD_OPS_PER_BATCH = 80
 
 const RADIAL_ANGLES_DEG = [
 	0, 90, 180, 270, 45, 135, 225, 315, 22.5, 67.5, 112.5, 157.5, 202.5, 247.5,
@@ -384,8 +386,8 @@ export const WhiteboardAddOpSchema = Schema.Struct({
 	relation: Schema.optional(WhiteboardPlacementRelationSchema),
 	gap: Schema.optional(Schema.Number),
 	align: Schema.optional(WhiteboardPlacementAlignSchema),
-	color: Schema.optional(WhiteboardColor),
-	fill: Schema.optional(WhiteboardFillColorSchema),
+	color: Schema.optional(Schema.String),
+	fill: Schema.optional(Schema.String),
 	strokeWidth: Schema.optional(Schema.Number),
 	strokeStyle: Schema.optional(WhiteboardStrokeStyle),
 	fontSize: Schema.optional(Schema.Number),
@@ -405,7 +407,7 @@ export const WhiteboardConnectOpSchema = Schema.Struct({
 	kind: Schema.optional(WhiteboardArrowKindSchema),
 	bend: Schema.optional(Schema.Number),
 	text: Schema.optional(Schema.String),
-	color: Schema.optional(WhiteboardColor),
+	color: Schema.optional(Schema.String),
 	strokeWidth: Schema.optional(Schema.Number),
 	strokeStyle: Schema.optional(WhiteboardStrokeStyle),
 	startArrowhead: Schema.optional(WhiteboardOptionalArrowheadSchema),
@@ -432,8 +434,8 @@ export const WhiteboardUpdateOpSchema = Schema.Struct({
 	y: Schema.optional(Schema.Number),
 	w: Schema.optional(Schema.Number),
 	h: Schema.optional(Schema.Number),
-	color: Schema.optional(WhiteboardColor),
-	fill: Schema.optional(WhiteboardFillColorSchema),
+	color: Schema.optional(Schema.String),
+	fill: Schema.optional(Schema.String),
 	strokeWidth: Schema.optional(Schema.Number),
 	strokeStyle: Schema.optional(WhiteboardStrokeStyle),
 	fontSize: Schema.optional(Schema.Number),
@@ -461,8 +463,8 @@ export const WhiteboardGroupBoxOpSchema = Schema.Struct({
 	id: Schema.optional(Schema.String),
 	ids: Schema.Array(Schema.String),
 	text: Schema.optional(Schema.String),
-	color: Schema.optional(WhiteboardColor),
-	fill: Schema.optional(WhiteboardFillColorSchema),
+	color: Schema.optional(Schema.String),
+	fill: Schema.optional(Schema.String),
 	padding: Schema.optional(Schema.Number),
 	note: Schema.optional(Schema.String)
 })
@@ -1241,6 +1243,67 @@ function shiftElementBy(
 	}
 }
 
+export function removeWhiteboardElementsWithBindingBake(
+	elements: ReadonlyArray<WhiteboardElement>,
+	removeIds: ReadonlySet<string>
+): {
+	readonly elements: Array<WhiteboardElement>
+	readonly removedIds: Array<string>
+} {
+	if (removeIds.size === 0) {
+		return { elements: [...elements], removedIds: [] }
+	}
+	const elementsById = createWhiteboardElementsMap(elements)
+	const surviving: Array<WhiteboardElement> = []
+	const removedIds: Array<string> = []
+
+	for (const el of elements) {
+		if (removeIds.has(el.id)) {
+			removedIds.push(el.id)
+			continue
+		}
+		if (el.type === "arrow") {
+			const startDetached =
+				el.startBinding != null && removeIds.has(el.startBinding.targetId)
+			const endDetached =
+				el.endBinding != null && removeIds.has(el.endBinding.targetId)
+			if (startDetached || endDetached) {
+				const geo = resolveWhiteboardArrowGeometry(el, elementsById)
+				const bakedX = round2(geo.startPoint.x)
+				const bakedY = round2(geo.startPoint.y)
+				const bakedDx = round2(geo.endPoint.x - geo.startPoint.x)
+				const bakedDy = round2(geo.endPoint.y - geo.startPoint.y)
+				const {
+					startBinding: prevStart,
+					endBinding: prevEnd,
+					...arrowRest
+				} = el
+				surviving.push({
+					...arrowRest,
+					x: bakedX,
+					y: bakedY,
+					width: Math.max(1, round2(Math.abs(bakedDx))),
+					height: Math.max(1, round2(Math.abs(bakedDy))),
+					points: [
+						[0, 0],
+						[bakedDx, bakedDy]
+					],
+					...(!startDetached && prevStart !== undefined
+						? { startBinding: prevStart }
+						: {}),
+					...(!endDetached && prevEnd !== undefined
+						? { endBinding: prevEnd }
+						: {})
+				})
+				continue
+			}
+		}
+		surviving.push(el)
+	}
+
+	return { elements: surviving, removedIds }
+}
+
 export function compileWhiteboardOps(
 	scene: WhiteboardScene,
 	ops: ReadonlyArray<WhiteboardCanvasOp>,
@@ -1262,6 +1325,15 @@ export function compileWhiteboardOps(
 	for (let index = 0; index < ops.length; index++) {
 		const op = ops[index]
 		if (op === undefined) {
+			continue
+		}
+		if (index >= MAX_WHITEBOARD_OPS_PER_BATCH) {
+			results.push({
+				index,
+				op: op.op,
+				ok: false,
+				message: `Batch exceeds maximum of ${MAX_WHITEBOARD_OPS_PER_BATCH} ops; split remaining ops into another call.`
+			})
 			continue
 		}
 
@@ -1999,7 +2071,7 @@ export function compileWhiteboardOps(
 					break
 				}
 
-				const pad = Math.max(8, op.padding ?? 24)
+				const pad = Math.max(8, op.padding ?? DEFAULT_GROUP_BOX_PADDING)
 				const fill = normalizeFill(op.fill, "none")
 				const container: WhiteboardElement = {
 					id,
@@ -2140,58 +2212,16 @@ export function compileWhiteboardOps(
 
 			case "remove": {
 				const removeSet = new Set(op.ids)
-				const elementsById = createWhiteboardElementsMap(elements)
-				const surviving: Array<WhiteboardElement> = []
-				let removedHere = 0
-
-				for (const el of elements) {
-					if (removeSet.has(el.id)) {
-						removedIds.push(el.id)
-						usedIds.delete(el.id)
-						removedHere += 1
-						continue
-					}
-					if (el.type === "arrow") {
-						const startDetached =
-							el.startBinding != null && removeSet.has(el.startBinding.targetId)
-						const endDetached =
-							el.endBinding != null && removeSet.has(el.endBinding.targetId)
-						if (startDetached || endDetached) {
-							const geo = resolveWhiteboardArrowGeometry(el, elementsById)
-							const bakedX = round2(geo.startPoint.x)
-							const bakedY = round2(geo.startPoint.y)
-							const bakedDx = round2(geo.endPoint.x - geo.startPoint.x)
-							const bakedDy = round2(geo.endPoint.y - geo.startPoint.y)
-							const {
-								startBinding: prevStart,
-								endBinding: prevEnd,
-								...arrowRest
-							} = el
-							surviving.push({
-								...arrowRest,
-								x: bakedX,
-								y: bakedY,
-								width: Math.max(1, round2(Math.abs(bakedDx))),
-								height: Math.max(1, round2(Math.abs(bakedDy))),
-								points: [
-									[0, 0],
-									[bakedDx, bakedDy]
-								],
-								...(!startDetached && prevStart !== undefined
-									? { startBinding: prevStart }
-									: {}),
-								...(!endDetached && prevEnd !== undefined
-									? { endBinding: prevEnd }
-									: {})
-							})
-							continue
-						}
-					}
-					surviving.push(el)
+				const baked = removeWhiteboardElementsWithBindingBake(
+					elements,
+					removeSet
+				)
+				for (const id of baked.removedIds) {
+					removedIds.push(id)
+					usedIds.delete(id)
 				}
-
-				elements = surviving
-				if (removedHere > 0) {
+				elements = baked.elements
+				if (baked.removedIds.length > 0) {
 					elementsChanged = true
 				}
 				results.push({ index, op: "remove", ok: true })

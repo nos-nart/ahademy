@@ -198,6 +198,17 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		})
 		primitivesVisitors.JSXOpeningElement?.({
 			type: "JSXOpeningElement",
+			name: { type: "JSXMemberExpression" },
+			attributes: [
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "className" },
+					value: { type: "Literal", value: "rounded-xl border-2" }
+				}
+			]
+		})
+		primitivesVisitors.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
 			name: { type: "JSXIdentifier", name: "Card" },
 			attributes: [
 				{
@@ -213,6 +224,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(reportedMessages).toEqual([
 			"Use an approved design-system component instead of <select>.",
 			'Avoid "rounded-2xl" in app UI; use @ahademy/ui radius tokens (rounded, rounded-sm, rounded-md, rounded-lg, or rounded-full for dots/avatars) to match packages/ui.',
+			'Avoid "rounded-xl" in app UI; use @ahademy/ui radius tokens (rounded, rounded-sm, rounded-md, rounded-lg, or rounded-full for dots/avatars) to match packages/ui.',
 			"Do not override <Card> styling via className or style; use the canonical Card component styling."
 		])
 

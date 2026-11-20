@@ -288,7 +288,15 @@ const loadAllConfigEffect: Effect.Effect<
 		ollama: yield* service.getApiKey("ollama"),
 		lmstudio: yield* service.getApiKey("lmstudio")
 	}
-	const rememberKeyOnDevice = yield* service.getRememberKeyOnDevice("gemini")
+	const rememberFlags = [
+		yield* service.getRememberKeyOnDevice("gemini"),
+		yield* service.getRememberKeyOnDevice("openai"),
+		yield* service.getRememberKeyOnDevice("anthropic"),
+		yield* service.getRememberKeyOnDevice("openrouter"),
+		yield* service.getRememberKeyOnDevice("ollama"),
+		yield* service.getRememberKeyOnDevice("lmstudio")
+	]
+	const rememberKeyOnDevice = rememberFlags.some(Boolean)
 	const customModels: ProviderCustomModelsMap = {
 		gemini: [...(yield* service.getCustomModels("gemini"))],
 		openai: [...(yield* service.getCustomModels("openai"))],

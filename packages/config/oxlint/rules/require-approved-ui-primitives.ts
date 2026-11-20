@@ -171,10 +171,6 @@ const rule: Rule = {
         });
       },
       JSXOpeningElement(node) {
-        if (node.name.type !== "JSXIdentifier") {
-          return;
-        }
-
         if (bannedClassTokens.size > 0 && Array.isArray(node.attributes)) {
           for (const attr of node.attributes) {
             if (
@@ -198,6 +194,10 @@ const rule: Rule = {
               });
             }
           }
+        }
+
+        if (node.name.type !== "JSXIdentifier") {
+          return;
         }
 
         if (node.name.name === "Card" && Array.isArray(node.attributes)) {

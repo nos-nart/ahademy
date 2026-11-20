@@ -1574,16 +1574,199 @@ const appendJsonInstructionIfNeeded = (
 			: JSON_OUTPUT_INSTRUCTION_SUFFIX
 		: text
 
+const GEMINI_STRIPPED_SCHEMA_KEYS = new Set([
+	"$schema",
+	"additionalProperties",
+	"$defs",
+	"definitions",
+	"default",
+	"title"
+])
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === "object" && !Array.isArray(value)
+}
+
+function isNullSchemaBranch(branch: unknown): boolean {
+	if (!isPlainRecord(branch)) {
+		return false
+	}
+	return branch["type"] === "null" || branch["const"] === null
+}
+
+function mergeGeminiObjectBranches(
+	branches: ReadonlyArray<Record<string, unknown>>
+): Record<string, unknown> {
+	const mergedProps: Record<string, Record<string, unknown>> = {}
+	const enumValuesByProp = new Map<string, Array<unknown>>()
+	let commonRequired: ReadonlyArray<string> | null = null
+
+	for (const branch of branches) {
+		const branchRequired = Array.isArray(branch["required"])
+			? branch["required"].filter(
+					(entry): entry is string => typeof entry === "string"
+				)
+			: []
+		if (commonRequired === null) {
+			commonRequired = branchRequired
+		} else {
+			commonRequired = commonRequired.filter((key) =>
+				branchRequired.includes(key)
+			)
+		}
+		const props = isPlainRecord(branch["properties"]) ? branch["properties"] : {}
+		for (const [propKey, propSchemaRaw] of Object.entries(props)) {
+			const cleaned = sanitizeJsonSchemaForGemini(propSchemaRaw)
+			if (!isPlainRecord(cleaned)) {
+				continue
+			}
+			const existingEnums = enumValuesByProp.get(propKey)
+			if (Array.isArray(cleaned["enum"])) {
+				const nextEnums = existingEnums ?? []
+				for (const item of cleaned["enum"]) {
+					if (!nextEnums.includes(item)) {
+						nextEnums.push(item)
+					}
+				}
+				enumValuesByProp.set(propKey, nextEnums)
+			}
+			const existingProp = mergedProps[propKey]
+			if (existingProp === undefined) {
+				mergedProps[propKey] = { ...cleaned }
+			} else if (existingProp["type"] !== cleaned["type"]) {
+				mergedProps[propKey] = {
+					...existingProp,
+					...(cleaned["nullable"] === true ? { nullable: true } : {})
+				}
+			}
+		}
+	}
+
+	for (const [propKey, enumValues] of enumValuesByProp.entries()) {
+		const target = mergedProps[propKey]
+		if (target !== undefined && enumValues.length > 0) {
+			target["enum"] = enumValues
+		}
+	}
+
+	return {
+		type: "object",
+		properties: mergedProps,
+		...(commonRequired !== null && commonRequired.length > 0
+			? { required: [...commonRequired] }
+			: {})
+	}
+}
+
 export function sanitizeJsonSchemaForGemini(schema: unknown): unknown {
 	if (Array.isArray(schema)) {
 		return schema.map((item) => sanitizeJsonSchemaForGemini(item))
 	}
-	if (schema === null || typeof schema !== "object") {
+	if (!isPlainRecord(schema)) {
 		return schema
 	}
+
+	const unionRaw = Array.isArray(schema["anyOf"])
+		? schema["anyOf"]
+		: Array.isArray(schema["oneOf"])
+			? schema["oneOf"]
+			: null
+
+	if (unionRaw !== null) {
+		const hasNull = unionRaw.some(isNullSchemaBranch)
+		const nonNullBranches = unionRaw
+			.filter((branch) => !isNullSchemaBranch(branch))
+			.map((branch) => sanitizeJsonSchemaForGemini(branch))
+			.filter(isPlainRecord)
+
+		const description =
+			typeof schema["description"] === "string"
+				? { description: schema["description"] }
+				: {}
+
+		if (nonNullBranches.length === 0) {
+			return { type: "string", nullable: true, ...description }
+		}
+		if (nonNullBranches.length === 1) {
+			return {
+				...nonNullBranches[0],
+				...(hasNull ? { nullable: true } : {}),
+				...description
+			}
+		}
+		if (
+			nonNullBranches.every(
+				(branch) =>
+					branch["type"] === "string" && Array.isArray(branch["enum"])
+			)
+		) {
+			const combinedEnum: Array<unknown> = []
+			for (const branch of nonNullBranches) {
+				const values = branch["enum"]
+				if (Array.isArray(values)) {
+					for (const item of values) {
+						if (!combinedEnum.includes(item)) {
+							combinedEnum.push(item)
+						}
+					}
+				}
+			}
+			return {
+				type: "string",
+				enum: combinedEnum,
+				...(hasNull ? { nullable: true } : {}),
+				...description
+			}
+		}
+		if (nonNullBranches.every((branch) => branch["type"] === "object")) {
+			return {
+				...mergeGeminiObjectBranches(nonNullBranches),
+				...(hasNull ? { nullable: true } : {}),
+				...description
+			}
+		}
+		return {
+			...nonNullBranches[0],
+			...(hasNull ? { nullable: true } : {}),
+			...description
+		}
+	}
+
 	const cleaned: Record<string, unknown> = {}
 	for (const [key, value] of Object.entries(schema)) {
-		if (key === "$schema" || key === "additionalProperties") {
+		if (GEMINI_STRIPPED_SCHEMA_KEYS.has(key)) {
+			continue
+		}
+		if (key === "const") {
+			if (value === null) {
+				cleaned["nullable"] = true
+			} else {
+				cleaned["enum"] = [value]
+				if (cleaned["type"] === undefined) {
+					const inferredType =
+						typeof value === "boolean"
+							? "boolean"
+							: typeof value === "number"
+								? "number"
+								: "string"
+					cleaned["type"] = inferredType
+				}
+			}
+			continue
+		}
+		if (key === "type" && Array.isArray(value)) {
+			const nonNullTypes = value.filter(
+				(entry): entry is string => typeof entry === "string" && entry !== "null"
+			)
+			cleaned["type"] = nonNullTypes[0] ?? "string"
+			if (value.includes("null")) {
+				cleaned["nullable"] = true
+			}
+			continue
+		}
+		if (key === "type" && value === "null") {
+			cleaned["type"] = "string"
+			cleaned["nullable"] = true
 			continue
 		}
 		cleaned[key] = sanitizeJsonSchemaForGemini(value)
