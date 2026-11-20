@@ -780,4 +780,73 @@ describe("Studio Canvas Ops compiler, focused serializer, linter, and upgraded m
 		expect(capped.results[MAX_WHITEBOARD_OPS_PER_BATCH]?.ok).toBe(false)
 		expect(capped.results[MAX_WHITEBOARD_OPS_PER_BATCH + 1]?.ok).toBe(false)
 	})
+
+	it.effect(
+		"supports interactive MindMapViewerMachine block add, sibling add, inline edit, delete with parent focus, and root deletion guard",
+		() =>
+			Effect.gen(function*() {
+				const trace = yield* MachineTest.run(MindMapViewerMachine, {
+					input: SAMPLE_MINDMAP_ROOT,
+					events: [
+						{
+							_tag: "AddChildBlock",
+							parentId: "0.0",
+							defaultLabel: "Ý mới"
+						},
+						{
+							_tag: "UpdateEditingDraft",
+							label: "Pha ban đầu φ",
+							detailMarkdown: "Xác định vị trí tại $t = 0$.",
+							category: "formula"
+						},
+						{ _tag: "CommitEditingDraft" },
+						{
+							_tag: "AddSiblingBlock",
+							nodeId: "0.0.1",
+							defaultLabel: "Biên độ A"
+						},
+						{ _tag: "CancelEditingDraft" },
+						{ _tag: "DeleteSelectedBlock" },
+						{ _tag: "DeleteSelectedBlock", nodeId: "0" },
+						{ _tag: "UndoTree" }
+					]
+				})
+
+				yield* MachineTest.verify(MindMapViewerMachine, trace)
+
+				const afterAddChild = trace.steps[0]?.after.value
+				expect(afterAddChild?.selectedNodeId).toBe("0.0.1")
+				expect(afterAddChild?.editingDraft?.nodeId).toBe("0.0.1")
+				expect(afterAddChild?.expandedIds).toContain("0.0")
+
+				const afterCommit = trace.steps[2]?.after.value
+				expect(afterCommit?.editingDraft).toBeNull()
+				expect(afterCommit?.rootNode.children[0]?.children[1]?.label).toBe(
+					"Pha ban đầu φ"
+				)
+				expect(
+					afterCommit?.rootNode.children[0]?.children[1]?.detailMarkdown
+				).toBe("Xác định vị trí tại $t = 0$.")
+				expect(afterCommit?.rootNode.children[0]?.children[1]?.category).toBe(
+					"formula"
+				)
+
+				const afterAddSibling = trace.steps[3]?.after.value
+				expect(afterAddSibling?.selectedNodeId).toBe("0.0.2")
+				expect(afterAddSibling?.rootNode.children[0]?.children).toHaveLength(3)
+
+				const afterDeleteSibling = trace.steps[5]?.after.value
+				expect(afterDeleteSibling?.rootNode.children[0]?.children).toHaveLength(
+					2
+				)
+				expect(afterDeleteSibling?.selectedNodeId).toBe("0.0")
+
+				const afterRootDeleteAttempt = trace.steps[6]?.after.value
+				expect(afterRootDeleteAttempt?.rootNode.id).toBe("0")
+				expect(afterRootDeleteAttempt?.rootNode.children).toHaveLength(2)
+
+				const afterUndo = trace.steps[7]?.after.value
+				expect(afterUndo?.rootNode.children[0]?.children).toHaveLength(3)
+			})
+	)
 })

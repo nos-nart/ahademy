@@ -13,12 +13,14 @@ import {
 	FlashcardCategory,
 	FlashcardDeck,
 	type MindMapNode,
+	MindMapNodeCategory,
 	MindMapNodeSchema,
 	panWhiteboardView,
 	pushWhiteboardHistory,
 	RapidQuizDeck,
 	redoWhiteboardHistory,
 	resetWhiteboardView,
+	resolveMindMapNodePath,
 	setWhiteboardBackground,
 	undoWhiteboardHistory,
 	WhiteboardBackground,
@@ -357,6 +359,14 @@ export const RapidQuizMachine = Machine.make({
 	}
 })
 
+export const MindMapNodeEditDraftSchema = Schema.Struct({
+	nodeId: Schema.String,
+	label: Schema.String,
+	detailMarkdown: Schema.String,
+	category: MindMapNodeCategory
+})
+export type MindMapNodeEditDraft = typeof MindMapNodeEditDraftSchema.Type
+
 export const MindMapViewerRoot = Machine.state({
 	fields: {
 		rootNode: MindMapNodeSchema,
@@ -366,7 +376,8 @@ export const MindMapViewerRoot = Machine.state({
 		panX: Schema.Number,
 		panY: Schema.Number,
 		past: Schema.Array(MindMapNodeSchema),
-		future: Schema.Array(MindMapNodeSchema)
+		future: Schema.Array(MindMapNodeSchema),
+		editingDraft: Schema.NullOr(MindMapNodeEditDraftSchema)
 	},
 	states: {
 		Active: {}
@@ -399,7 +410,32 @@ export const MindMapViewerEvents = Machine.events({
 		rootNode: MindMapNodeSchema
 	},
 	UndoTree: {},
-	RedoTree: {}
+	RedoTree: {},
+	StartEditingNode: {
+		nodeId: Schema.String
+	},
+	UpdateEditingDraft: {
+		label: Schema.optional(Schema.String),
+		detailMarkdown: Schema.optional(Schema.String),
+		category: Schema.optional(MindMapNodeCategory)
+	},
+	CommitEditingDraft: {},
+	CancelEditingDraft: {},
+	AddChildBlock: {
+		parentId: Schema.String,
+		defaultLabel: Schema.String,
+		category: Schema.optional(MindMapNodeCategory),
+		startEditing: Schema.optional(Schema.Boolean)
+	},
+	AddSiblingBlock: {
+		nodeId: Schema.String,
+		defaultLabel: Schema.String,
+		category: Schema.optional(MindMapNodeCategory),
+		startEditing: Schema.optional(Schema.Boolean)
+	},
+	DeleteSelectedBlock: {
+		nodeId: Schema.optional(Schema.String)
+	}
 })
 
 type MindMapViewerStateSchemas = {
@@ -428,7 +464,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 		panX: 0,
 		panY: 0,
 		past: [],
-		future: []
+		future: [],
+		editingDraft: null
 	}),
 	initial: {
 		target: "Active"
@@ -450,7 +487,11 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							panX: root.panX,
 							panY: root.panY,
 							past: root.past,
-							future: root.future
+							future: root.future,
+							editingDraft:
+								root.editingDraft?.nodeId === event.nodeId
+									? root.editingDraft
+									: null
 						}
 					})
 				},
@@ -481,7 +522,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 								panX: root.panX,
 								panY: root.panY,
 								past: root.past,
-								future: root.future
+								future: root.future,
+								editingDraft: root.editingDraft
 							}
 						}
 					}
@@ -499,7 +541,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							panX: root.panX,
 							panY: root.panY,
 							past: root.past,
-							future: root.future
+							future: root.future,
+							editingDraft: root.editingDraft
 						}
 					})
 				},
@@ -516,7 +559,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							panX: root.panX,
 							panY: root.panY,
 							past: root.past,
-							future: root.future
+							future: root.future,
+							editingDraft: root.editingDraft
 						}
 					})
 				},
@@ -533,7 +577,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							panX: root.panX,
 							panY: root.panY,
 							past: root.past,
-							future: root.future
+							future: root.future,
+							editingDraft: root.editingDraft
 						}
 					})
 				},
@@ -550,7 +595,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							panX: 0,
 							panY: 0,
 							past: root.past,
-							future: root.future
+							future: root.future,
+							editingDraft: root.editingDraft
 						}
 					})
 				},
@@ -567,7 +613,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							panX: root.panX + event.dx,
 							panY: root.panY + event.dy,
 							past: root.past,
-							future: root.future
+							future: root.future,
+							editingDraft: root.editingDraft
 						}
 					})
 				},
@@ -599,7 +646,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 								past: compiled.changed
 									? [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY)
 									: root.past,
-								future: compiled.changed ? [] : root.future
+								future: compiled.changed ? [] : root.future,
+								editingDraft: null
 							}
 						}
 					}
@@ -626,7 +674,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 								panX: root.panX,
 								panY: root.panY,
 								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
-								future: []
+								future: [],
+								editingDraft: null
 							}
 						}
 					}
@@ -647,7 +696,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									panX: root.panX,
 									panY: root.panY,
 									past: root.past,
-									future: root.future
+									future: root.future,
+									editingDraft: null
 								}
 							}
 						}
@@ -670,7 +720,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 								future: [root.rootNode, ...root.future].slice(
 									0,
 									MAX_MINDMAP_HISTORY
-								)
+								),
+								editingDraft: null
 							}
 						}
 					}
@@ -691,7 +742,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									panX: root.panX,
 									panY: root.panY,
 									past: root.past,
-									future: root.future
+									future: root.future,
+									editingDraft: null
 								}
 							}
 						}
@@ -711,7 +763,353 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 								panX: root.panX,
 								panY: root.panY,
 								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
-								future: root.future.slice(1)
+								future: root.future.slice(1),
+								editingDraft: null
+							}
+						}
+					}
+				},
+				StartEditingNode: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						const trail = resolveMindMapNodePath(root.rootNode, event.nodeId)
+						const target = trail[trail.length - 1]
+						if (target === undefined || target.id !== event.nodeId) {
+							return {
+								target: undefined,
+								update: {
+									rootNode: root.rootNode,
+									expandedIds: root.expandedIds,
+									selectedNodeId: root.selectedNodeId,
+									zoom: root.zoom,
+									panX: root.panX,
+									panY: root.panY,
+									past: root.past,
+									future: root.future,
+									editingDraft: null
+								}
+							}
+						}
+						return {
+							target: undefined,
+							update: {
+								rootNode: root.rootNode,
+								expandedIds: root.expandedIds,
+								selectedNodeId: target.id,
+								zoom: root.zoom,
+								panX: root.panX,
+								panY: root.panY,
+								past: root.past,
+								future: root.future,
+								editingDraft: {
+									nodeId: target.id,
+									label: target.label,
+									detailMarkdown: target.detailMarkdown ?? "",
+									category: target.category
+								}
+							}
+						}
+					}
+				},
+				UpdateEditingDraft: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						if (root.editingDraft === null) {
+							return {
+								target: undefined,
+								update: {
+									rootNode: root.rootNode,
+									expandedIds: root.expandedIds,
+									selectedNodeId: root.selectedNodeId,
+									zoom: root.zoom,
+									panX: root.panX,
+									panY: root.panY,
+									past: root.past,
+									future: root.future,
+									editingDraft: null
+								}
+							}
+						}
+						return {
+							target: undefined,
+							update: {
+								rootNode: root.rootNode,
+								expandedIds: root.expandedIds,
+								selectedNodeId: root.selectedNodeId,
+								zoom: root.zoom,
+								panX: root.panX,
+								panY: root.panY,
+								past: root.past,
+								future: root.future,
+								editingDraft: {
+									nodeId: root.editingDraft.nodeId,
+									label: event.label ?? root.editingDraft.label,
+									detailMarkdown:
+										event.detailMarkdown ?? root.editingDraft.detailMarkdown,
+									category: event.category ?? root.editingDraft.category
+								}
+							}
+						}
+					}
+				},
+				CommitEditingDraft: {
+					target: "Active",
+					update: "root",
+					data: ({ root }) => {
+						const draft = root.editingDraft
+						if (draft === null) {
+							return {
+								target: undefined,
+								update: {
+									rootNode: root.rootNode,
+									expandedIds: root.expandedIds,
+									selectedNodeId: root.selectedNodeId,
+									zoom: root.zoom,
+									panX: root.panX,
+									panY: root.panY,
+									past: root.past,
+									future: root.future,
+									editingDraft: null
+								}
+							}
+						}
+						const trimmedLabel = draft.label.trim()
+						if (trimmedLabel.length === 0) {
+							return {
+								target: undefined,
+								update: {
+									rootNode: root.rootNode,
+									expandedIds: root.expandedIds,
+									selectedNodeId: root.selectedNodeId,
+									zoom: root.zoom,
+									panX: root.panX,
+									panY: root.panY,
+									past: root.past,
+									future: root.future,
+									editingDraft: null
+								}
+							}
+						}
+						const trail = resolveMindMapNodePath(root.rootNode, draft.nodeId)
+						const existing = trail[trail.length - 1]
+						const trimmedDetail = draft.detailMarkdown.trim()
+						const unchanged =
+							existing !== undefined &&
+							existing.id === draft.nodeId &&
+							existing.label === trimmedLabel &&
+							(existing.detailMarkdown ?? "") === trimmedDetail &&
+							existing.category === draft.category
+						if (unchanged) {
+							return {
+								target: undefined,
+								update: {
+									rootNode: root.rootNode,
+									expandedIds: root.expandedIds,
+									selectedNodeId: root.selectedNodeId,
+									zoom: root.zoom,
+									panX: root.panX,
+									panY: root.panY,
+									past: root.past,
+									future: root.future,
+									editingDraft: null
+								}
+							}
+						}
+						const compiled = compileMindMapOps(root.rootNode, [
+							{
+								op: "update_node",
+								nodeId: draft.nodeId,
+								label: trimmedLabel,
+								detailMarkdown: trimmedDetail,
+								category: draft.category
+							}
+						])
+						return {
+							target: undefined,
+							update: {
+								rootNode: compiled.nextRoot,
+								expandedIds: root.expandedIds,
+								selectedNodeId: draft.nodeId,
+								zoom: root.zoom,
+								panX: root.panX,
+								panY: root.panY,
+								past: compiled.changed
+									? [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY)
+									: root.past,
+								future: compiled.changed ? [] : root.future,
+								editingDraft: null
+							}
+						}
+					}
+				},
+				CancelEditingDraft: {
+					target: "Active",
+					update: "root",
+					data: ({ root }) => ({
+						target: undefined,
+						update: {
+							rootNode: root.rootNode,
+							expandedIds: root.expandedIds,
+							selectedNodeId: root.selectedNodeId,
+							zoom: root.zoom,
+							panX: root.panX,
+							panY: root.panY,
+							past: root.past,
+							future: root.future,
+							editingDraft: null
+						}
+					})
+				},
+				AddChildBlock: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						const category = event.category ?? "step"
+						const compiled = compileMindMapOps(root.rootNode, [
+							{
+								op: "add_branch",
+								parentId: event.parentId,
+								label: event.defaultLabel,
+								category
+							}
+						])
+						const newNodeId = compiled.focusNodeId
+						const nextExpanded = new Set(root.expandedIds)
+						for (const id of compiled.expandedIdsToInclude) {
+							nextExpanded.add(id)
+						}
+						const shouldEdit =
+							event.startEditing !== false &&
+							compiled.changed &&
+							newNodeId !== null
+						return {
+							target: undefined,
+							update: {
+								rootNode: compiled.nextRoot,
+								expandedIds: [...nextExpanded],
+								selectedNodeId:
+									newNodeId !== null ? newNodeId : root.selectedNodeId,
+								zoom: root.zoom,
+								panX: root.panX,
+								panY: root.panY,
+								past: compiled.changed
+									? [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY)
+									: root.past,
+								future: compiled.changed ? [] : root.future,
+								editingDraft: shouldEdit
+									? {
+											nodeId: newNodeId,
+											label: event.defaultLabel,
+											detailMarkdown: "",
+											category
+										}
+									: null
+							}
+						}
+					}
+				},
+				AddSiblingBlock: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						const trail = resolveMindMapNodePath(root.rootNode, event.nodeId)
+						const parentNode =
+							trail.length >= 2 ? trail[trail.length - 2] : root.rootNode
+						const targetParentId = parentNode?.id ?? root.rootNode.id
+						const currentNode = trail[trail.length - 1]
+						const inferredCategory =
+							event.category ??
+							(currentNode !== undefined && currentNode.category !== "root"
+								? currentNode.category
+								: "step")
+						const compiled = compileMindMapOps(root.rootNode, [
+							{
+								op: "add_branch",
+								parentId: targetParentId,
+								label: event.defaultLabel,
+								category: inferredCategory
+							}
+						])
+						const newNodeId = compiled.focusNodeId
+						const nextExpanded = new Set(root.expandedIds)
+						for (const id of compiled.expandedIdsToInclude) {
+							nextExpanded.add(id)
+						}
+						const shouldEdit =
+							event.startEditing !== false &&
+							compiled.changed &&
+							newNodeId !== null
+						return {
+							target: undefined,
+							update: {
+								rootNode: compiled.nextRoot,
+								expandedIds: [...nextExpanded],
+								selectedNodeId:
+									newNodeId !== null ? newNodeId : root.selectedNodeId,
+								zoom: root.zoom,
+								panX: root.panX,
+								panY: root.panY,
+								past: compiled.changed
+									? [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY)
+									: root.past,
+								future: compiled.changed ? [] : root.future,
+								editingDraft: shouldEdit
+									? {
+											nodeId: newNodeId,
+											label: event.defaultLabel,
+											detailMarkdown: "",
+											category: inferredCategory
+										}
+									: null
+							}
+						}
+					}
+				},
+				DeleteSelectedBlock: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						const targetId = event.nodeId ?? root.selectedNodeId
+						const compiled = compileMindMapOps(root.rootNode, [
+							{ op: "delete_node", nodeId: targetId }
+						])
+						if (!compiled.changed) {
+							return {
+								target: undefined,
+								update: {
+									rootNode: root.rootNode,
+									expandedIds: root.expandedIds,
+									selectedNodeId: root.selectedNodeId,
+									zoom: root.zoom,
+									panX: root.panX,
+									panY: root.panY,
+									past: root.past,
+									future: root.future,
+									editingDraft: null
+								}
+							}
+						}
+						const nextSelectedNodeId =
+							compiled.focusNodeId !== null &&
+							mindMapContainsNode(compiled.nextRoot, compiled.focusNodeId)
+								? compiled.focusNodeId
+								: compiled.nextRoot.id
+						return {
+							target: undefined,
+							update: {
+								rootNode: compiled.nextRoot,
+								expandedIds: root.expandedIds.filter((id) =>
+									mindMapContainsNode(compiled.nextRoot, id)
+								),
+								selectedNodeId: nextSelectedNodeId,
+								zoom: root.zoom,
+								panX: root.panX,
+								panY: root.panY,
+								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
+								future: [],
+								editingDraft: null
 							}
 						}
 					}

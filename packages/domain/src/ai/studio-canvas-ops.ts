@@ -2625,9 +2625,9 @@ export function compileMindMapOps(
 				changed = true
 				const parentNode = trail[trail.length - 2]
 				if (
+					focusNodeId === null ||
 					focusNodeId === op.nodeId ||
-					(focusNodeId !== null &&
-						findMindMapNodeTrail(currentRoot, focusNodeId) === null)
+					findMindMapNodeTrail(currentRoot, focusNodeId) === null
 				) {
 					focusNodeId = parentNode?.id ?? currentRoot.id
 				}
