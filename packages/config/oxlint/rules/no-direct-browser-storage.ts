@@ -15,7 +15,7 @@ const getStorageIdentifierName = (node: unknown) =>
     : undefined;
 
 const messageFor = ({ name }: { name: string }) =>
-  `Do not use ${name} directly. Route BYOK storage through apps/web/src/shared/byok-storage.ts or use Effect's IndexedDb or KeyValueStore modules instead.`;
+  `Do not use ${name} directly. Route app storage through StorageService (apps/web/src/shared/storage-service-live.ts) or BYOK storage through apps/web/src/shared/byok-storage.ts instead.`;
 
 const rule: Rule = {
   meta: {

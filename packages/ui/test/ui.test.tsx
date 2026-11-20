@@ -518,8 +518,20 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			property: { type: "Identifier", name: "localStorage" }
 		})
 		expect(storageReports).toEqual([
-			"Do not use localStorage directly. Route BYOK storage through apps/web/src/shared/byok-storage.ts or use Effect's IndexedDb or KeyValueStore modules instead."
+			"Do not use localStorage directly. Route app storage through StorageService (apps/web/src/shared/storage-service-live.ts) or BYOK storage through apps/web/src/shared/byok-storage.ts instead."
 		])
+		const storageOverrideRule =
+			AHADEMY_OXLINT_OVERRIDES[1]?.rules["automation/no-direct-browser-storage"]
+		expect(Array.isArray(storageOverrideRule)).toBe(true)
+		const storageAllowedFiles = Array.isArray(storageOverrideRule)
+			? (storageOverrideRule[1]?.allowedFiles ?? [])
+			: []
+		expect(storageAllowedFiles).not.toContain(
+			"apps/web/src/domains/curriculum/atoms.ts"
+		)
+		expect(storageAllowedFiles).toContain(
+			"apps/web/src/shared/storage-service-live.ts"
+		)
 
 		const contextReports: Array<string> = []
 		const blockedContextVisitors = ahademyOxlintPlugin.rules[

@@ -450,13 +450,7 @@ export const AHADEMY_OXLINT_OVERRIDES = [
           allowedFiles: [
             "apps/web/src/shared/byok-storage.ts",
             "apps/web/src/shared/storage-service-live.ts",
-            "apps/web/src/domains/community/atoms.ts",
-            "apps/web/src/domains/curriculum/atoms.ts",
             "apps/web/src/domains/curriculum/RealWorldApplicationsView.tsx",
-            "apps/web/src/domains/curriculum/study-studio/ConceptStudyStudioSection.tsx",
-            "apps/web/src/domains/curriculum/study-studio/ExamWhiteboardScratchpad.tsx",
-            "apps/web/src/domains/exam/atoms.ts",
-            "apps/web/src/domains/progress/atoms.ts",
           ],
         },
       ],
