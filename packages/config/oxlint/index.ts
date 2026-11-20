@@ -355,8 +355,9 @@ export const AHADEMY_OXLINT_RULES = {
   "automation/require-approved-ui-primitives": [
     "error",
     {
-      applicationPathMarkers: ["/apps/web/src/"],
+      applicationPathMarkers: ["/apps/web/src/", "/packages/ui/src/study-studio/"],
       bannedElements: ["select"],
+      bannedClassTokens: ["rounded-xl", "rounded-2xl", "rounded-3xl"],
       linkModule: "@tanstack/react-router",
     },
   ],

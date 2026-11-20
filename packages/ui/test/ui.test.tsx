@@ -153,8 +153,9 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			filename: "/repo/apps/web/src/Screen.tsx",
 			options: [
 				{
-					applicationPathMarkers: ["/apps/web/src/"],
+					applicationPathMarkers: ["/apps/web/src/", "/packages/ui/src/study-studio/"],
 					bannedElements: ["select"],
+					bannedClassTokens: ["rounded-xl", "rounded-2xl", "rounded-3xl"],
 					linkModule: "@tanstack/react-router"
 				}
 			],
@@ -175,6 +176,28 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		})
 		primitivesVisitors.JSXOpeningElement?.({
 			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "div" },
+			attributes: [
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "className" },
+					value: { type: "Literal", value: "rounded-2xl border-2 bg-card" }
+				}
+			]
+		})
+		primitivesVisitors.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "div" },
+			attributes: [
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "className" },
+					value: { type: "Literal", value: "rounded border-2 bg-card" }
+				}
+			]
+		})
+		primitivesVisitors.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
 			name: { type: "JSXIdentifier", name: "Card" },
 			attributes: [
 				{
@@ -189,6 +212,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		})
 		expect(reportedMessages).toEqual([
 			"Use an approved design-system component instead of <select>.",
+			'Avoid "rounded-2xl" in app UI; use @ahademy/ui radius tokens (rounded, rounded-sm, rounded-md, rounded-lg, or rounded-full for dots/avatars) to match packages/ui.',
 			"Do not override <Card> styling via className or style; use the canonical Card component styling."
 		])
 

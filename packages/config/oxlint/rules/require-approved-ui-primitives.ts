@@ -1,20 +1,112 @@
-import type { OxlintRule as Rule } from "../types";
+import { isOxlintNode as isNode, type OxlintRule as Rule } from "#oxlint-types";
 
 interface Options {
   readonly applicationPathMarkers?: ReadonlyArray<string>;
   readonly bannedElements?: ReadonlyArray<string>;
+  readonly bannedClassTokens?: ReadonlyArray<string>;
   readonly linkModule?: string;
 }
 
 const _identifierName = (node: { readonly name?: string; readonly type: string }) =>
   node.type === "Identifier" ? node.name : undefined;
 
+const findBannedClassToken = (
+  rawClassList: string,
+  bannedClassTokens: ReadonlySet<string>,
+): string | undefined => {
+  for (const token of rawClassList.split(/\s+/)) {
+    if (token.length === 0) {
+      continue;
+    }
+    const baseToken = (token.split(":").pop() ?? "").replace(/^!/, "");
+    if (bannedClassTokens.has(baseToken)) {
+      return token;
+    }
+  }
+  return undefined;
+};
+
+const collectStringNodes = (
+  node: unknown,
+  visit: (text: string, targetNode: unknown) => void,
+): void => {
+  if (!isNode(node)) {
+    return;
+  }
+  if (node.type === "Literal" && typeof node["value"] === "string") {
+    visit(node["value"], node);
+    return;
+  }
+  if (node.type === "TemplateElement") {
+    const value = node["value"];
+    if (typeof value === "object" && value !== null) {
+      const record = value as Record<string, unknown>;
+      const text =
+        typeof record["cooked"] === "string"
+          ? record["cooked"]
+          : typeof record["raw"] === "string"
+            ? record["raw"]
+            : "";
+      if (text.length > 0) {
+        visit(text, node);
+      }
+    }
+    return;
+  }
+  if (node.type === "JSXExpressionContainer") {
+    collectStringNodes(node["expression"], visit);
+    return;
+  }
+  if (node.type === "TemplateLiteral") {
+    const quasis = node["quasis"];
+    const expressions = node["expressions"];
+    if (Array.isArray(quasis)) {
+      for (const q of quasis) {
+        collectStringNodes(q, visit);
+      }
+    }
+    if (Array.isArray(expressions)) {
+      for (const expr of expressions) {
+        collectStringNodes(expr, visit);
+      }
+    }
+    return;
+  }
+  if (node.type === "ConditionalExpression") {
+    collectStringNodes(node["consequent"], visit);
+    collectStringNodes(node["alternate"], visit);
+    return;
+  }
+  if (node.type === "LogicalExpression" || node.type === "BinaryExpression") {
+    collectStringNodes(node["left"], visit);
+    collectStringNodes(node["right"], visit);
+    return;
+  }
+  if (node.type === "CallExpression") {
+    const args = node["arguments"];
+    if (Array.isArray(args)) {
+      for (const arg of args) {
+        collectStringNodes(arg, visit);
+      }
+    }
+    return;
+  }
+  if (node.type === "ArrayExpression") {
+    const elements = node["elements"];
+    if (Array.isArray(elements)) {
+      for (const el of elements) {
+        collectStringNodes(el, visit);
+      }
+    }
+  }
+};
+
 const rule: Rule = {
   meta: {
     type: "problem" as const,
     docs: {
       description:
-        "Require app UI to use approved interactive components and import Link from next/link.",
+        "Require app UI to use approved interactive components, @ahademy/ui radius tokens, and import Link from @tanstack/react-router.",
     },
     schema: [
       {
@@ -25,6 +117,10 @@ const rule: Rule = {
             items: { type: "string" },
           },
           bannedElements: {
+            type: "array",
+            items: { type: "string" },
+          },
+          bannedClassTokens: {
             type: "array",
             items: { type: "string" },
           },
@@ -39,6 +135,7 @@ const rule: Rule = {
     const options = (context.options[0] ?? {}) as Options;
     const applicationPathMarkers = options.applicationPathMarkers ?? ["/applications/"];
     const bannedIntrinsicElements = new Set(options.bannedElements ?? ["button", "form"]);
+    const bannedClassTokens = new Set(options.bannedClassTokens ?? []);
     const linkModule = options.linkModule ?? "next/link";
 
     if (
@@ -76,6 +173,31 @@ const rule: Rule = {
       JSXOpeningElement(node) {
         if (node.name.type !== "JSXIdentifier") {
           return;
+        }
+
+        if (bannedClassTokens.size > 0 && Array.isArray(node.attributes)) {
+          for (const attr of node.attributes) {
+            if (
+              attr.type === "JSXAttribute" &&
+              "name" in attr &&
+              typeof attr.name === "object" &&
+              attr.name !== null &&
+              "type" in attr.name &&
+              attr.name.type === "JSXIdentifier" &&
+              "name" in attr.name &&
+              attr.name.name === "className"
+            ) {
+              collectStringNodes(attr["value"], (text, targetNode) => {
+                const hit = findBannedClassToken(text, bannedClassTokens);
+                if (hit !== undefined) {
+                  context.report({
+                    node: targetNode,
+                    message: `Avoid "${hit}" in app UI; use @ahademy/ui radius tokens (rounded, rounded-sm, rounded-md, rounded-lg, or rounded-full for dots/avatars) to match packages/ui.`,
+                  });
+                }
+              });
+            }
+          }
         }
 
         if (node.name.name === "Card" && Array.isArray(node.attributes)) {
