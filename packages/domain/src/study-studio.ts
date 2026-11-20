@@ -1463,6 +1463,16 @@ const WHITEBOARD_SVG_COLOR_HEX: Record<WhiteboardColor, string> = {
 	violet: "#7c3aed"
 }
 
+const WHITEBOARD_SVG_LABEL_HEX: Record<WhiteboardColor, string> = {
+	ink: "#1c1917",
+	grey: "#334155",
+	red: "#b91c1c",
+	green: "#047857",
+	blue: "#1d4ed8",
+	amber: "#b45309",
+	violet: "#6d28d9"
+}
+
 const escapeXmlText = (raw: string): string =>
 	raw
 		.replace(/&/g, "&amp;")
@@ -1553,10 +1563,12 @@ export function renderWhiteboardSceneToSvgMarkup(
 
 	const shapes = scene.elements.map((el) => {
 		const strokeHex = WHITEBOARD_SVG_COLOR_HEX[el.stroke] ?? "#1c1917"
+		const labelHex = WHITEBOARD_SVG_LABEL_HEX[el.stroke] ?? "#1c1917"
 		const fillHex =
 			el.fill === "none"
 				? "none"
 				: (WHITEBOARD_SVG_COLOR_HEX[el.fill] ?? "none")
+		const fillOpacityAttr = fillHex === "none" ? "" : ` fill-opacity="0.14"`
 		const dashAttr = resolveSvgDashAttribute(el)
 
 		switch (el.type) {
@@ -1565,7 +1577,7 @@ export function renderWhiteboardSceneToSvgMarkup(
 				const h = Math.max(1, el.height)
 				const cx = el.x + w / 2
 				const cy = el.y + h / 2
-				const rectMarkup = `<rect x="${el.x}" y="${el.y}" width="${w}" height="${h}" rx="${el.edges === "round" ? 6 : 0}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}"${dashAttr} fill="${fillHex}" />`
+				const rectMarkup = `<rect x="${el.x}" y="${el.y}" width="${w}" height="${h}" rx="${el.edges === "round" ? 6 : 0}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}"${dashAttr} fill="${fillHex}"${fillOpacityAttr} />`
 				const labelMarkup =
 					el.label !== undefined
 						? renderSvgMultilineLabel(
@@ -1573,7 +1585,7 @@ export function renderWhiteboardSceneToSvgMarkup(
 								cx,
 								cy,
 								el.fontSize ?? 14,
-								strokeHex
+								labelHex
 							)
 						: ""
 				return wrapGroup(el, cx, cy, `${rectMarkup}${labelMarkup}`)
@@ -1584,7 +1596,7 @@ export function renderWhiteboardSceneToSvgMarkup(
 				const cx = el.x + w / 2
 				const cy = el.y + h / 2
 				const pts = `${cx},${el.y} ${el.x + w},${cy} ${cx},${el.y + h} ${el.x},${cy}`
-				const polyMarkup = `<polygon points="${pts}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}"${dashAttr} fill="${fillHex}" />`
+				const polyMarkup = `<polygon points="${pts}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}"${dashAttr} fill="${fillHex}"${fillOpacityAttr} />`
 				const labelMarkup =
 					el.label !== undefined
 						? renderSvgMultilineLabel(
@@ -1592,7 +1604,7 @@ export function renderWhiteboardSceneToSvgMarkup(
 								cx,
 								cy,
 								el.fontSize ?? 14,
-								strokeHex
+								labelHex
 							)
 						: ""
 				return wrapGroup(el, cx, cy, `${polyMarkup}${labelMarkup}`)
@@ -1602,7 +1614,7 @@ export function renderWhiteboardSceneToSvgMarkup(
 				const h = Math.max(1, el.height)
 				const cx = el.x + w / 2
 				const cy = el.y + h / 2
-				const ellipseMarkup = `<ellipse cx="${cx}" cy="${cy}" rx="${w / 2}" ry="${h / 2}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}"${dashAttr} fill="${fillHex}" />`
+				const ellipseMarkup = `<ellipse cx="${cx}" cy="${cy}" rx="${w / 2}" ry="${h / 2}" stroke="${strokeHex}" stroke-width="${el.strokeWidth}"${dashAttr} fill="${fillHex}"${fillOpacityAttr} />`
 				const labelMarkup =
 					el.label !== undefined
 						? renderSvgMultilineLabel(
@@ -1610,7 +1622,7 @@ export function renderWhiteboardSceneToSvgMarkup(
 								cx,
 								cy,
 								el.fontSize ?? 14,
-								strokeHex
+								labelHex
 							)
 						: ""
 				return wrapGroup(el, cx, cy, `${ellipseMarkup}${labelMarkup}`)
@@ -1674,7 +1686,7 @@ export function renderWhiteboardSceneToSvgMarkup(
 							geo.labelPoint.x,
 							geo.labelPoint.y,
 							el.fontSize ?? 13,
-							strokeHex,
+							labelHex,
 							true
 						)
 					)

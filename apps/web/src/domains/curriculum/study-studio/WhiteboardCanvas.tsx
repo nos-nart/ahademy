@@ -8,6 +8,7 @@ import {
 } from "@ahademy/domain"
 import { type ReactNode, useId } from "react"
 import {
+	COLOR_LABEL_CSS,
 	COLOR_STROKE_CSS,
 	describeWhiteboardElementPaths,
 	type WhiteboardShapeDescription
@@ -80,7 +81,8 @@ function renderEmbeddedShapeLabel(
 	centerX: number,
 	centerY: number,
 	fontSize: number,
-	fill: string
+	fill: string,
+	withHalo: boolean
 ) {
 	const trimmed = label.trim()
 	if (trimmed.length === 0) {
@@ -94,7 +96,12 @@ function renderEmbeddedShapeLabel(
 			textAnchor="middle"
 			fill={fill}
 			fontSize={fontSize}
-			className="pointer-events-none select-none font-sans font-medium"
+			paintOrder={withHalo ? "stroke" : undefined}
+			stroke={withHalo ? "var(--color-background)" : undefined}
+			strokeWidth={withHalo ? 3.5 : undefined}
+			strokeLinejoin={withHalo ? "round" : undefined}
+			strokeOpacity={withHalo ? 0.92 : undefined}
+			className="pointer-events-none select-none font-sans font-semibold"
 		>
 			{lines.map((line, idx) => (
 				<tspan
@@ -115,7 +122,8 @@ function renderArrowLabelPill(
 	centerX: number,
 	centerY: number,
 	fontSize: number,
-	stroke: string
+	textFill: string,
+	borderStroke: string
 ) {
 	const trimmed = label.trim()
 	if (trimmed.length === 0) {
@@ -136,14 +144,14 @@ function renderArrowLabelPill(
 				height={pillH}
 				rx={4}
 				fill="var(--color-background)"
-				fillOpacity={0.92}
-				stroke={stroke}
-				strokeOpacity={0.25}
+				fillOpacity={0.94}
+				stroke={borderStroke}
+				strokeOpacity={0.3}
 				strokeWidth={1}
 			/>
 			<text
 				textAnchor="middle"
-				fill={stroke}
+				fill={textFill}
 				fontSize={fontSize}
 				className="font-sans font-medium"
 			>
@@ -431,8 +439,11 @@ export function WhiteboardCanvas({
 							groupTransform = `translate(${element.x} ${element.y})`
 						}
 
+						const labelColor = COLOR_LABEL_CSS[element.stroke]
 						const shapeW = Math.max(1, element.width)
 						const shapeH = Math.max(1, element.height)
+						const hasHatchedFill =
+							element.fill !== "none" && element.fillStyle !== "solid"
 						const shapeLabel =
 							(element.type === "rectangle" ||
 								element.type === "diamond" ||
@@ -444,7 +455,8 @@ export function WhiteboardCanvas({
 										shapeW / 2,
 										shapeH / 2,
 										element.fontSize ?? 14,
-										stroke
+										labelColor,
+										hasHatchedFill
 									)
 								: null
 
@@ -458,6 +470,7 @@ export function WhiteboardCanvas({
 										desc.labelPoint.x,
 										desc.labelPoint.y,
 										element.fontSize ?? 13,
+										labelColor,
 										stroke
 									)
 								: null
@@ -489,7 +502,9 @@ export function WhiteboardCanvas({
 											strokeLinecap="round"
 											strokeLinejoin="round"
 											fill={pathFill}
+											fillOpacity={p.role === "fill" ? 0.14 : undefined}
 											stroke={pathStroke}
+											strokeOpacity={p.role === "hachure" ? 0.24 : undefined}
 											strokeWidth={p.width ?? element.strokeWidth}
 											strokeDasharray={p.ignoreDash ? undefined : desc.dash}
 										/>

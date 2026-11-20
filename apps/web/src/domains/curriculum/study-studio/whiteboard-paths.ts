@@ -40,6 +40,16 @@ export const COLOR_STROKE_CSS: Readonly<Record<WhiteboardColor, string>> = {
 	violet: "#8b5cf6"
 }
 
+export const COLOR_LABEL_CSS: Readonly<Record<WhiteboardColor, string>> = {
+	ink: "currentColor",
+	grey: "#334155",
+	red: "#b91c1c",
+	green: "#047857",
+	blue: "#1d4ed8",
+	amber: "#b45309",
+	violet: "#6d28d9"
+}
+
 export const COLOR_SWATCH_CLASSES: Readonly<Record<WhiteboardColor, string>> = {
 	ink: "bg-foreground",
 	grey: "bg-slate-500",
