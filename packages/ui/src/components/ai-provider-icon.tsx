@@ -35,7 +35,7 @@ const LMSTUDIO_PATHS = [
 
 export function AiProviderIcon({ provider, className, ...props }: AiProviderIconProps) {
 	const rawId = useId();
-	const gradientId = `${rawId.replaceAll(":", "")}-gemini`;
+	const gradientId = `gemini-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
 	switch (provider) {
 		case "gemini":

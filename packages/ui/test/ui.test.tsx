@@ -731,6 +731,10 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			expect(html).toContain(`data-provider="${provider}"`)
 			expect(html).toContain('aria-hidden="true"')
 			expect(html).toContain("<path")
+			if (provider === "gemini") {
+				expect(html).toMatch(/id="gemini-[a-zA-Z0-9_-]+"/)
+				expect(html).toMatch(/fill="url\(#gemini-[a-zA-Z0-9_-]+\)"/)
+			}
 			renderedPaths.add(html)
 		}
 		expect(renderedPaths.size).toBe(6)

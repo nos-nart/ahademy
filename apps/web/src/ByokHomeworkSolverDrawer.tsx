@@ -672,10 +672,10 @@ function ByokProviderConfigPanel({
 			<div
 				data-slot="byok-config-readiness-bar"
 				data-readiness-tone={readinessTone}
-				className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 px-3 py-2.5 text-xs"
+				className="flex flex-wrap items-center justify-between gap-2 rounded bg-muted/40 px-3 py-2.5 text-xs"
 			>
 				<div className="flex min-w-0 flex-1 items-center gap-2.5">
-					<div className="relative flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-background">
+					<div className="relative flex size-7 shrink-0 items-center justify-center rounded-sm border border-border bg-background">
 						<AiProviderIcon provider={provider} className="size-4" />
 						<span
 							aria-hidden="true"
@@ -884,7 +884,7 @@ function ByokProviderConfigPanel({
 			{isLocal && (
 				<div
 					data-slot="byok-local-server-panel"
-					className="space-y-2 rounded-md bg-muted/35 p-3"
+					className="space-y-2 rounded bg-muted/35 p-3"
 				>
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<label
@@ -967,7 +967,7 @@ function ByokProviderConfigPanel({
 					</div>
 				</div>
 				{provider === "gemini" ? (
-					<details className="group rounded-md bg-muted/35 text-xs">
+					<details className="group rounded bg-muted/35 text-xs">
 						<summary
 							data-slot="byok-free-key-guide-toggle"
 							className="cursor-pointer select-none px-3 py-2 font-medium text-foreground"
@@ -1065,7 +1065,7 @@ function ByokImportPickerModal({
 	return (
 		<div
 			data-slot="byok-import-picker"
-			className="space-y-3 rounded-lg border-2 border-primary/50 bg-muted/30 p-3"
+			className="space-y-3 rounded border-2 border-primary-border bg-muted/30 p-3 elevate elevate-primary"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div>
@@ -1183,7 +1183,7 @@ function ByokManualQuestionBuilderPanel({
 	return (
 		<div
 			data-slot="byok-manual-question-builder"
-			className="space-y-3 rounded-md bg-muted/30 p-3"
+			className="space-y-3 rounded bg-muted/30 p-3"
 		>
 			<div className="grid gap-2 sm:grid-cols-2">
 				<div className="space-y-1">
@@ -1724,7 +1724,7 @@ function ByokFollowUpChatCardBody({
 							<nav
 								data-slot="byok-followup-minimap"
 								aria-label={byokMessages.followupMinimapAria}
-								className="flex shrink-0 flex-col items-center justify-between gap-1 rounded-md bg-muted/30 px-1.5 py-2"
+								className="flex shrink-0 flex-col items-center justify-between gap-1 rounded bg-muted/30 px-1.5 py-2"
 							>
 								<button
 									type="button"
@@ -1850,7 +1850,7 @@ function ByokFollowUpChatCardBody({
 										{...(isUser ? { "data-followup-turn-id": msg.id } : {})}
 										className={
 											isUser
-												? "ml-auto max-w-[88%] rounded-lg bg-primary/10 px-3.5 py-2.5"
+												? "ml-auto max-w-[88%] rounded bg-primary/10 px-3.5 py-2.5"
 												: "space-y-1.5 py-1"
 										}
 									>
@@ -1905,7 +1905,7 @@ function ByokFollowUpChatCardBody({
 					{previewMinimapItem !== null && (
 						<div
 							data-slot="byok-followup-minimap-preview"
-							className="rounded-md bg-muted/35 px-3 py-2 text-xs"
+							className="rounded bg-muted/35 px-3 py-2 text-xs"
 						>
 							<div className="flex items-center justify-between gap-2">
 								<span className="font-semibold text-primary">
@@ -1938,7 +1938,7 @@ function ByokFollowUpChatCardBody({
 						{suggestedFollowUps.map((suggestion, idx) => (
 							<div
 								key={suggestion}
-								className="group flex items-center justify-between gap-2 rounded-md bg-muted/35 px-3 py-2 text-xs transition-colors duration-150 ease-out hover:bg-muted/70"
+								className="group flex items-center justify-between gap-2 rounded bg-muted/35 px-3 py-2 text-xs transition-colors duration-150 ease-out hover:bg-muted/70"
 							>
 								<button
 									type="button"
@@ -2085,7 +2085,7 @@ function ByokFollowUpChatCardBody({
 					data-slot="composer-skill-menu"
 					role="listbox"
 					aria-label={workspaceCopy.skillMenuTitle}
-					className="absolute right-0 bottom-full left-0 z-30 mb-2 max-h-64 overflow-y-auto rounded-lg border-2 border-border bg-popover p-1.5 shadow-lg"
+					className="absolute right-0 bottom-full left-0 z-30 mb-2 max-h-64 overflow-y-auto rounded border-2 border-border bg-background p-1.5 elevate elevate-muted"
 				>
 					<p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
 						{workspaceCopy.skillMenuTitle}
@@ -2114,10 +2114,10 @@ function ByokFollowUpChatCardBody({
 										}))
 									}
 									onClick={() => handlePickSkill(skill)}
-									className={`flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-xs ${
+									className={`flex w-full items-center gap-2 rounded-sm border px-2.5 py-1.5 text-left text-xs ${
 										isHighlighted
-											? "bg-primary/15 text-foreground ring-1 ring-inset ring-primary-border/40"
-											: "text-foreground hover:bg-muted/70"
+											? "border-primary-border bg-primary/12 text-foreground"
+											: "border-transparent text-foreground hover:bg-accent hover:text-accent-foreground"
 									}`}
 								>
 									<span className="shrink-0 font-mono font-bold text-primary">
@@ -2161,7 +2161,7 @@ function ByokFollowUpChatCardBody({
 
 			<div
 				data-slot="tutor-composer-surface"
-				className="rounded-lg border-2 border-border bg-background transition-[border-color,box-shadow] duration-150 ease-out focus-within:border-primary-border focus-within:elevate-primary"
+				className="rounded border-2 border-border bg-background elevate transition-[color,background-color,border-color,box-shadow] duration-150 ease-out focus-within:border-primary-border focus-within:elevate-primary"
 			>
 				<textarea
 					ref={followUpInputRef}
@@ -2339,7 +2339,7 @@ function ByokFollowUpChatCardBody({
 											type="button"
 											data-slot="composer-model-picker-trigger"
 											aria-label={`${byokMessages.modelLabel}: ${BYOK_PROVIDER_CATALOG[provider].label} ${selectedModel}`}
-											className="inline-flex h-8 max-w-[16.5rem] items-center gap-1.5 rounded-md bg-muted/60 px-2.5 text-xs font-semibold text-foreground transition-colors duration-150 ease-out hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border data-open:bg-primary/12"
+											className="group inline-flex h-8 max-w-[16.5rem] items-center gap-1.5 rounded border-2 border-border bg-secondary px-2.5 text-xs font-semibold text-secondary-foreground elevate transition-[color,background-color,border-color,box-shadow,translate] duration-150 ease-out hover:border-primary-border hover:elevate-primary active:translate-y-0.5 focus:outline-none focus-visible:border-primary-border focus-visible:elevate-primary data-popup-open:border-primary-border data-popup-open:bg-background data-popup-open:text-foreground data-popup-open:elevate-primary data-open:border-primary-border data-open:bg-background data-open:text-foreground data-open:elevate-primary"
 										>
 											<span
 												aria-hidden="true"
@@ -2352,7 +2352,7 @@ function ByokFollowUpChatCardBody({
 											<span className="truncate font-mono text-[11px]">
 												{selectedModel}
 											</span>
-											<ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+											<ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-out group-data-popup-open:rotate-180 group-data-open:rotate-180" />
 										</Popover.Trigger>
 										<Popover.Portal>
 											<Popover.Positioner
@@ -2369,7 +2369,7 @@ function ByokFollowUpChatCardBody({
 															event.stopPropagation()
 														}
 													}}
-													className="w-[22.5rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border-2 border-border bg-background p-0 shadow-lg"
+													className="w-[22.5rem] max-w-[calc(100vw-2rem)] overflow-hidden p-0"
 												>
 													<div className="flex h-[18rem] max-h-[60vh]">
 														<div
@@ -2378,7 +2378,7 @@ function ByokFollowUpChatCardBody({
 															aria-orientation="vertical"
 															aria-label={byokMessages.providerLabel}
 															data-slot="composer-model-picker-provider-rail"
-															className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-border bg-muted/35 py-2"
+															className="flex w-11 shrink-0 flex-col items-center gap-1.5 border-r-2 border-border bg-muted/35 py-2"
 														>
 															{ALL_PROVIDERS.map((provId, provIndex) => {
 																const isRailActive =
@@ -2429,18 +2429,12 @@ function ByokFollowUpChatCardBody({
 																				highlightedModelIndex: 0
 																			}))
 																		}
-																		className={`relative flex size-8 items-center justify-center rounded-md border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border ${
+																		className={`relative flex size-8 items-center justify-center rounded-sm border-2 focus:outline-none focus-visible:border-primary-border focus-visible:elevate focus-visible:elevate-primary ${
 																			isRailActive
-																				? "border-border bg-background text-foreground shadow-xs"
-																				: "border-transparent text-muted-foreground hover:bg-background/70 hover:text-foreground"
+																				? "border-primary-border bg-background text-foreground elevate elevate-primary"
+																				: "border-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground"
 																		}`}
 																	>
-																		{isRailActive && (
-																			<span
-																				aria-hidden="true"
-																				className="absolute inset-y-1.5 -right-1.5 w-0.5 rounded-full bg-primary"
-																			/>
-																		)}
 																		<AiProviderIcon
 																			provider={provId}
 																			className="size-4"
@@ -2455,7 +2449,7 @@ function ByokFollowUpChatCardBody({
 														</div>
 
 														<div className="flex min-w-0 flex-1 flex-col bg-background">
-															<div className="flex items-center gap-2 border-b border-border px-3 py-2">
+															<div className="flex items-center gap-2 border-b-2 border-border px-3 py-2">
 																<Search
 																	className="size-3.5 shrink-0 text-muted-foreground"
 																	aria-hidden="true"
@@ -2596,14 +2590,14 @@ function ByokFollowUpChatCardBody({
 																							modelOption.slug
 																						)
 																					}
-																					className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left ${
+																					className={`flex w-full items-center justify-between gap-2 rounded-sm border px-2.5 py-1.5 text-left ${
 																						isCurrentModel
 																							? isHighlighted
-																								? "bg-primary/15 text-foreground ring-1 ring-inset ring-primary-border/50"
-																								: "bg-primary/12 text-foreground"
+																								? "border-primary-border bg-primary/15 text-foreground"
+																								: "border-primary-border/70 bg-primary/10 text-foreground"
 																							: isHighlighted
-																								? "bg-muted/80 text-foreground ring-1 ring-inset ring-border"
-																								: "text-foreground hover:bg-muted/70"
+																								? "border-border bg-accent text-accent-foreground"
+																								: "border-transparent text-foreground hover:bg-accent hover:text-accent-foreground"
 																					}`}
 																				>
 																					<div className="min-w-0 flex-1">
@@ -2639,7 +2633,7 @@ function ByokFollowUpChatCardBody({
 															</div>
 
 															{onOpenProviderSettings !== undefined && (
-																<div className="border-t border-border bg-muted/20 px-2 py-1.5">
+																<div className="border-t-2 border-border bg-muted/20 px-2 py-1.5">
 																	<button
 																		type="button"
 																		data-slot="composer-model-picker-open-settings"
@@ -2653,7 +2647,7 @@ function ByokFollowUpChatCardBody({
 																			}))
 																			onOpenProviderSettings()
 																		}}
-																		className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted/70 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+																		className="flex w-full items-center gap-1.5 rounded-sm px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-accent-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
 																	>
 																		<SlidersHorizontal
 																			className="size-3 shrink-0"
@@ -2678,16 +2672,18 @@ function ByokFollowUpChatCardBody({
 												aria-hidden="true"
 												className="h-4 w-px bg-border/80"
 											/>
-											<button
+											<Button
 												type="button"
+												size="icon"
+												variant="ghost"
 												data-slot="composer-provider-settings-btn"
 												aria-label={workspaceCopy.providerSetupToggleLabel}
 												title={workspaceCopy.providerSetupToggleLabel}
 												onClick={onOpenProviderSettings}
-												className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted/70 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+												className="size-8 text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary-border"
 											>
 												<SlidersHorizontal className="size-3.5" />
-											</button>
+											</Button>
 										</>
 									)}
 								</div>
@@ -2696,22 +2692,28 @@ function ByokFollowUpChatCardBody({
 
 					<div className="flex shrink-0 items-center gap-1.5">
 						{isSendingFollowUp && onStopStreaming !== undefined ? (
-							<button
+							<Button
 								type="button"
+								size="icon"
+								variant="destructive"
 								data-slot="byok-stop-turn-button"
 								aria-label={byokMessages.stopTurnButton}
 								title={byokMessages.stopTurnButton}
 								onClick={onStopStreaming}
-								className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground transition-[background-color,scale] duration-150 ease-out hover:bg-destructive/90 active:scale-[0.97]"
+								className="size-8 shrink-0"
 							>
 								<Square className="size-3 fill-current" />
 								<span className="sr-only">
 									{byokMessages.followupSendingButton}
 								</span>
-							</button>
+							</Button>
 						) : (
-							<button
+							<Button
 								type="button"
+								size="icon"
+								variant={
+									hasDraftText && !isSendingFollowUp ? "default" : "secondary"
+								}
 								data-slot="byok-followup-send-button"
 								disabled={isSendingFollowUp}
 								aria-label={
@@ -2727,11 +2729,7 @@ function ByokFollowUpChatCardBody({
 								onClick={() => {
 									triggerSendFollowUp()
 								}}
-								className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 ease-out active:not-disabled:scale-[0.97] disabled:opacity-50 ${
-									hasDraftText && !isSendingFollowUp
-										? "bg-primary text-primary-foreground hover:bg-primary/90"
-										: "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
-								}`}
+								className="size-8 shrink-0"
 							>
 								<ArrowUp className="size-4" />
 								<span className="sr-only">
@@ -2739,7 +2737,7 @@ function ByokFollowUpChatCardBody({
 										? byokMessages.followupSendingButton
 										: byokMessages.followupSendButton}
 								</span>
-							</button>
+							</Button>
 						)}
 					</div>
 				</div>
@@ -2758,7 +2756,7 @@ function ByokFollowUpChatCardBody({
 		isDrawingOnCanvas || lastCanvasAction !== null ? (
 			<div
 				data-slot="byok-canvas-action-bar"
-				className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 px-3 py-2 text-xs"
+				className="flex flex-wrap items-center justify-between gap-2 rounded bg-muted/40 px-3 py-2 text-xs"
 			>
 				<div className="flex items-center gap-2">
 					<span
@@ -2863,7 +2861,7 @@ function ByokFollowUpChatCardBody({
 		<div
 			data-slot="byok-followup-chat"
 			onKeyDown={handleRootKeyDown}
-			className="flex flex-col overflow-hidden rounded-md border border-border bg-background"
+			className="flex flex-col overflow-hidden rounded border-2 border-border bg-background elevate"
 		>
 			{(headerSlot !== undefined ||
 				followUpMessages.length > 0 ||
@@ -5241,7 +5239,7 @@ export function ByokHomeworkSolverDrawer({
 
 	const breakdownSolutionNode = breakdown ? (
 		<div className="space-y-5">
-			<section className="space-y-3 rounded-md bg-muted/25 p-4">
+			<section className="space-y-3 rounded bg-muted/25 p-4">
 				<div className="flex flex-wrap items-start justify-between gap-2">
 					<div className="space-y-0.5">
 						<h3 className="text-sm font-bold text-foreground">
@@ -5269,7 +5267,7 @@ export function ByokHomeworkSolverDrawer({
 					<StemMarkdownRenderer
 						markdown={breakdown.realWorldHook.explanationMarkdown}
 					/>
-					<div className="rounded-md bg-background/85 p-3">
+					<div className="rounded bg-background/85 p-3">
 						<p className="text-sm font-semibold text-foreground">
 							{breakdown.analogyBlock.title}
 						</p>
@@ -5324,7 +5322,7 @@ export function ByokHomeworkSolverDrawer({
 								{visibleSocraticHints.map((hint, idx) => (
 									<div
 										key={`${hint.stage}-${idx}`}
-										className="space-y-1 rounded-md bg-background/90 p-3 text-xs"
+										className="space-y-1 rounded bg-background/90 p-3 text-xs"
 									>
 										<div className="flex items-center justify-between gap-2">
 											<span className="font-semibold text-foreground">
@@ -5380,7 +5378,7 @@ export function ByokHomeworkSolverDrawer({
 						{breakdown.forwardExecution.steps.map((step) => (
 							<div
 								key={step.stepNumber}
-								className="space-y-1 rounded-md bg-muted/30 p-3"
+								className="space-y-1 rounded bg-muted/30 p-3"
 							>
 								<p className="font-semibold text-foreground">
 									{t.byok.forwardStepLabelFormat(
@@ -5393,7 +5391,7 @@ export function ByokHomeworkSolverDrawer({
 								/>
 							</div>
 						))}
-						<div className="rounded-md bg-primary/10 p-3 font-bold text-foreground">
+						<div className="rounded bg-primary/10 p-3 font-bold text-foreground">
 							{t.byok.finalAnswerLabel} (
 							{breakdown.forwardExecution.finalAnswerText})
 						</div>
@@ -5988,7 +5986,7 @@ export function ByokHomeworkSolverDrawer({
 									}
 								>
 									{breakdownSolutionNode ?? (
-										<div className="space-y-1 rounded-md bg-muted/25 p-4">
+										<div className="space-y-1 rounded bg-muted/25 p-4">
 											<h3 className="text-sm font-bold text-foreground">
 												{workspaceCopy.noBreakdownYetTitle}
 											</h3>

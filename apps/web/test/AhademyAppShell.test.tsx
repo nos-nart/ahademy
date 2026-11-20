@@ -1371,6 +1371,12 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(tutorWorkspaceHtml).toContain('data-slot="byok-tutor-page"')
 		expect(tutorWorkspaceHtml).toContain('data-slot="byok-followup-chat"')
+		expect(tutorWorkspaceHtml).not.toContain("rounded-lg")
+		expect(tutorWorkspaceHtml).not.toContain("rounded-md")
+		expect(tutorWorkspaceHtml).not.toContain("shadow-lg")
+		expect(tutorWorkspaceHtml).not.toContain("shadow-xs")
+		expect(tutorWorkspaceHtml).toContain('data-variant="default"')
+		expect(tutorWorkspaceHtml).toContain('data-variant="ghost"')
 
 		const studioSectionHtml = renderToStaticMarkup(
 			<ConceptStudyStudioSection
@@ -1526,6 +1532,19 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			'data-slot="composer-skill-trigger-button"'
 		)
 		expect(drawerChatHtml).not.toContain('data-slot="card"')
+		expect(drawerChatHtml).not.toContain("rounded-lg")
+		expect(drawerChatHtml).not.toContain("rounded-md")
+		expect(drawerChatHtml).not.toContain("shadow-lg")
+		expect(drawerChatHtml).not.toContain("shadow-xs")
+		expect(drawerChatHtml).toMatch(
+			/data-slot="tutor-composer-surface"[^>]*class="[^"]*\brounded\b[^"]*\belevate\b/
+		)
+		expect(drawerChatHtml).toMatch(
+			/data-slot="byok-followup-send-button"[^>]*data-variant="(?:default|secondary)"/
+		)
+		expect(drawerChatHtml).toMatch(
+			/data-slot="composer-provider-settings-btn"[^>]*data-variant="ghost"/
+		)
 
 		const freedrawEl: WhiteboardElement = {
 			id: "fd-1",
