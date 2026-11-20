@@ -11,6 +11,7 @@ import noGlobalJson from "#oxlint-rules/no-global-json";
 import noInlineLocaleTernary from "#oxlint-rules/no-inline-locale-ternary";
 import noNestedEffectArrayMethods from "#oxlint-rules/no-nested-effect-array-methods";
 import noNestedLayerProvide from "#oxlint-rules/no-nested-layer-provide";
+import noReactContext from "#oxlint-rules/no-react-context";
 import noReactStateHooks from "#oxlint-rules/no-react-state-hooks";
 import noServiceOption from "#oxlint-rules/no-service-option";
 import noShadowedStandardArrayStatic from "#oxlint-rules/no-shadowed-standard-array-static";
@@ -45,6 +46,7 @@ export type AhademyOxlintRuleName =
   | "require-approved-ui-primitives"
   | "no-api-backend-imports"
   | "no-inline-locale-ternary"
+  | "no-react-context"
   | "no-react-state-hooks"
   | "no-banned-type-assertions"
   | "no-try-catch"
@@ -229,6 +231,15 @@ export const AHADEMY_OXLINT_RULE_CATALOG: ReadonlyArray<AhademyOxlintRuleEntry> 
       "Disallow inline locale === 'en' / 'vi' UI copy ternaries in favor of Paraglide messages and @ahademy/domain label formatters.",
   },
   {
+    name: "no-react-context",
+    profile: "react",
+    tier: 2,
+    scope: "repo-wide",
+    severity: "error",
+    description:
+      "Disallow React createContext in application code in favor of @typeonce/effect-machine and AtomMachine.bind(Atom.runtime(AppLayer)).",
+  },
+  {
     name: "no-react-state-hooks",
     profile: "react",
     tier: 2,
@@ -302,6 +313,7 @@ export const ahademyOxlintPlugin = {
     "require-approved-ui-primitives": requireApprovedUiPrimitives,
     "no-api-backend-imports": noApiBackendImports,
     "no-inline-locale-ternary": noInlineLocaleTernary,
+    "no-react-context": noReactContext,
     "no-react-state-hooks": noReactStateHooks,
     "no-banned-type-assertions": noBannedTypeAssertions,
     "no-try-catch": noTryCatch,
@@ -380,6 +392,13 @@ export const AHADEMY_OXLINT_RULES = {
       },
     },
   ],
+  "automation/no-react-context": [
+    "error",
+    {
+      applicationPathMarkers: ["/apps/web/src/"],
+      allowedFiles: ["apps/web/src/i18n.tsx"],
+    },
+  ],
   "automation/no-react-state-hooks": [
     "error",
     {
@@ -388,7 +407,7 @@ export const AHADEMY_OXLINT_RULES = {
         "apps/web/src/AdminExamBuilder.tsx": 11,
         "apps/web/src/AdminLessonBuilder.tsx": 6,
         "apps/web/src/AhademyAppShell.tsx": 13,
-        "apps/web/src/ByokHomeworkSolverDrawer.tsx": 25,
+        "apps/web/src/ByokHomeworkSolverDrawer.tsx": 23,
         "apps/web/src/CommunityForum.tsx": 5,
         "apps/web/src/ConceptReader.tsx": 22,
         "apps/web/src/ExamSimulator.tsx": 7,
