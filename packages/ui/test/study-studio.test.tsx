@@ -231,7 +231,10 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 
 		expect(canvasHtml).toContain('data-slot="mind-map-tree-viewer"')
 		expect(canvasHtml).toContain('data-surface="canvas"')
-		expect(canvasHtml).toContain("relative h-full w-full overflow-hidden")
+		expect(canvasHtml).toContain(
+			"relative flex h-full w-full flex-col overflow-hidden outline-none lg:flex-row"
+		)
+		expect(canvasHtml).toContain('data-slot="mind-map-canvas-pane"')
 		expect(canvasHtml).not.toContain(
 			"flex flex-col gap-3 rounded border-2 border-border bg-card p-4"
 		)
@@ -255,18 +258,32 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		expect(canvasHtml).toContain('data-slot="mind-map-node-actions"')
 		expect(canvasHtml).toContain('data-slot="mind-map-node-add-child"')
 		expect(canvasHtml).toContain('data-slot="mind-map-node-edit"')
-		expect(canvasHtml).toContain('data-slot="mind-map-inspector-add-child"')
-		expect(canvasHtml).toContain('data-slot="mind-map-inspector-edit-node"')
+		expect(canvasHtml).not.toContain('data-slot="mind-map-inspector-add-child"')
+		expect(canvasHtml).not.toContain('data-slot="mind-map-inspector-edit-node"')
+		expect(canvasHtml).not.toContain(
+			'data-slot="mind-map-inspector-delete-node"'
+		)
 		expect(canvasHtml).toContain('data-slot="mind-map-zoom-percent"')
 		expect(canvasHtml).toContain("100%")
 		expect(canvasHtml).toContain('data-slot="mindmap-export-json-btn"')
 		expect(canvasHtml).toContain('data-slot="mindmap-import-json-btn"')
 		expect(canvasHtml).toContain('data-slot="mind-map-selected-inspector"')
+		expect(canvasHtml).toMatch(
+			/<aside[^>]*data-slot="mind-map-selected-inspector"[^>]*class="[^"]*lg:border-l-2[^"]*"/
+		)
+		expect(canvasHtml).not.toMatch(
+			/<aside[^>]*data-slot="mind-map-selected-inspector"[^>]*class="[^"]*elevate[^"]*"/
+		)
+		expect(canvasHtml).toContain('data-slot="mind-map-edit-label-input"')
+		expect(canvasHtml).toContain('data-slot="mind-map-inspector-mode-toggle"')
+		expect(canvasHtml).toContain('data-slot="mind-map-mode-write"')
+		expect(canvasHtml).toContain('data-slot="mind-map-mode-preview"')
+		expect(canvasHtml).toContain('data-slot="stem-markdown-editor"')
+		expect(canvasHtml).toContain('data-slot="stem-markdown-editor-toolbar"')
 		expect(canvasHtml).toContain('data-slot="mind-map-ask-ai"')
 		expect(canvasHtml).toContain('data-slot="mind-map-inspector-footer"')
 		expect(canvasHtml).toContain('data-slot="custom-branch-footer"')
 		expect(canvasHtml).toContain("Thêm nhánh cá nhân")
-		expect(canvasHtml).toContain("rounded border-2 border-border")
 		expect(canvasHtml).toContain("elevate")
 		expect(canvasHtml).not.toContain("rounded-2xl")
 		expect(canvasHtml).not.toContain("rounded-xl")

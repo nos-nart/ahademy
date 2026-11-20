@@ -35,6 +35,9 @@ export const stemEditorTheme = EditorView.theme({
 			"color-mix(in oklab, var(--color-primary) 22%, transparent) !important"
 	},
 	".cm-activeLine": {
+		backgroundColor: "transparent"
+	},
+	"&.cm-focused .cm-activeLine": {
 		backgroundColor:
 			"color-mix(in oklab, var(--color-muted) 45%, transparent)"
 	},

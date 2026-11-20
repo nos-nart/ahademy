@@ -350,7 +350,7 @@ function StudyStudioWorkspaceBody({
 
 				<div
 					data-slot="studio-floating-chrome"
-					className="pointer-events-none relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3 md:flex-nowrap"
+					className={`pointer-events-none relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3 md:flex-nowrap${activeTool === "mindmap" ? " lg:pr-[24.75rem] xl:pr-[26.75rem]" : ""}`}
 				>
 					{panelFolded ? (
 						<div className="pointer-events-auto flex shrink-0 items-center gap-2">
@@ -397,7 +397,7 @@ function StudyStudioWorkspaceBody({
 								{storageBadgeLabel}
 							</Badge>
 						</div>
-					) : (
+					) : activeTool === "mindmap" ? null : (
 						<div aria-hidden="true" className="hidden xl:block xl:w-44" />
 					)}
 

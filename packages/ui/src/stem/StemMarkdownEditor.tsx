@@ -38,7 +38,6 @@ interface EditorLocaleCopy {
 	readonly defaultPlaceholder: string
 	readonly editorAriaLabel: string
 	readonly toolbarAriaLabel: string
-	readonly shortcutHint: string
 }
 
 const EDITOR_COPY: Record<"vi" | "en", EditorLocaleCopy> = {
@@ -46,15 +45,13 @@ const EDITOR_COPY: Record<"vi" | "en", EditorLocaleCopy> = {
 		defaultPlaceholder:
 			"Viết ghi chú Markdown, công thức $n = \\frac{m}{M}$ hoặc bấm nút chèn nhanh bên trên...",
 		editorAriaLabel: "Trình soạn thảo ghi chú Markdown và công thức STEM",
-		toolbarAriaLabel: "Chèn nhanh công thức toán và STEM",
-		shortcutHint: "Markdown • $LaTeX$"
+		toolbarAriaLabel: "Chèn nhanh công thức toán và STEM"
 	},
 	en: {
 		defaultPlaceholder:
 			"Write Markdown notes, formulas like $n = \\frac{m}{M}$, or use quick-insert above...",
 		editorAriaLabel: "STEM Markdown and math formula editor",
-		toolbarAriaLabel: "Quick insert math and STEM snippets",
-		shortcutHint: "Markdown • $LaTeX$"
+		toolbarAriaLabel: "Quick insert math and STEM snippets"
 	}
 }
 
@@ -224,9 +221,6 @@ export function StemMarkdownEditor({
 							{snippet.label}
 						</button>
 					))}
-					<span className="ml-auto hidden text-[10px] font-medium text-muted-foreground sm:inline">
-						{copy.shortcutHint}
-					</span>
 				</div>
 			) : null}
 			<div

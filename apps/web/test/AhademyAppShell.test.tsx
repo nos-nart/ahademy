@@ -1649,6 +1649,22 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(dedicatedMindMapPageHtml).toContain(
 			'data-slot="studio-add-mindmap-branch-form"'
 		)
+		expect(dedicatedMindMapPageHtml).toContain('data-slot="input-group"')
+		expect(dedicatedMindMapPageHtml).toContain(
+			'data-slot="stem-markdown-editor"'
+		)
+		expect(dedicatedMindMapPageHtml).not.toContain(
+			'data-slot="mind-map-inspector-add-child"'
+		)
+		expect(dedicatedMindMapPageHtml).not.toContain(
+			'data-slot="mind-map-inspector-edit-node"'
+		)
+		expect(dedicatedMindMapPageHtml).not.toContain(
+			'data-slot="mind-map-inspector-delete-node"'
+		)
+		expect(dedicatedMindMapPageHtml).toMatch(
+			/data-slot="studio-floating-chrome"[^>]*lg:pr-\[24\.75rem\]/
+		)
 		expect(dedicatedMindMapPageHtml).toContain('data-surface="canvas"')
 		expect(dedicatedMindMapPageHtml).toMatch(
 			/data-slot="mind-map-canvas-controls"[^>]*><div[^>]*data-slot="button-group"/

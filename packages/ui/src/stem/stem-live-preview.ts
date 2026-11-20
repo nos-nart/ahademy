@@ -6,6 +6,7 @@ import {
 	type Extension,
 	RangeSetBuilder,
 	type StateCommand,
+	StateEffect,
 	StateField
 } from "@codemirror/state"
 import {
@@ -472,12 +473,28 @@ interface PendingDecoration {
 	readonly deco: Decoration
 }
 
+const setEditorFocusEffect = StateEffect.define<boolean>()
+
+const editorFocusField = StateField.define<boolean>({
+	create: () => false,
+	update(value, tr) {
+		for (const effect of tr.effects) {
+			if (effect.is(setEditorFocusEffect)) {
+				return effect.value
+			}
+		}
+		return value
+	}
+})
+
 // Multi-line $$...$$ replacements must live in a StateField rather than a ViewPlugin
 // because CodeMirror forbids line-spanning replace decorations inside ViewPlugins.
 function buildDisplayMathDecorations(state: EditorState): DecorationSet {
 	const fullText = state.doc.toString()
 	const masked = maskCodeRanges(fullText)
-	const active = activeLines(state)
+	const active = state.field(editorFocusField)
+		? activeLines(state)
+		: new Set<number>()
 	const builder = new RangeSetBuilder<Decoration>()
 
 	for (const match of masked.matchAll(/\$\$([\s\S]+?)\$\$/g)) {
@@ -518,7 +535,10 @@ const displayMathLivePreviewField = StateField.define<DecorationSet>({
 		return buildDisplayMathDecorations(state)
 	},
 	update(value, tr) {
-		if (tr.docChanged || tr.selection !== undefined) {
+		const focusChanged = tr.effects.some((effect) =>
+			effect.is(setEditorFocusEffect)
+		)
+		if (tr.docChanged || tr.selection !== undefined || focusChanged) {
 			return buildDisplayMathDecorations(tr.state)
 		}
 		return value
@@ -526,9 +546,20 @@ const displayMathLivePreviewField = StateField.define<DecorationSet>({
 	provide: (field) => EditorView.decorations.from(field)
 })
 
+const editorFocusSyncHandlers = EditorView.domEventHandlers({
+	focus: (_event, view) => {
+		view.dispatch({ effects: setEditorFocusEffect.of(true) })
+		return false
+	},
+	blur: (_event, view) => {
+		view.dispatch({ effects: setEditorFocusEffect.of(false) })
+		return false
+	}
+})
+
 function buildInlineLivePreviewDecorations(view: EditorView): DecorationSet {
 	const { state } = view
-	const active = activeLines(state)
+	const active = view.hasFocus ? activeLines(state) : new Set<number>()
 	const pending: Array<PendingDecoration> = []
 	const lineOf = (pos: number) => state.doc.lineAt(pos).number
 
@@ -740,7 +771,12 @@ const inlineLivePreviewPlugin = ViewPlugin.fromClass(
 )
 
 export function stemLivePreview(): Extension {
-	return [displayMathLivePreviewField, inlineLivePreviewPlugin]
+	return [
+		editorFocusField,
+		editorFocusSyncHandlers,
+		displayMathLivePreviewField,
+		inlineLivePreviewPlugin
+	]
 }
 
 function toggleWrap(mark: string): StateCommand {
@@ -853,8 +889,8 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 		id: "frac",
 		label: "a/b",
 		title: {
-			vi: "Chèn phân số \\frac{a}{b}",
-			en: "Insert fraction \\frac{a}{b}"
+			vi: "Chèn phân số (a/b)",
+			en: "Insert fraction (a/b)"
 		},
 		kind: "math-atom",
 		template: "\\frac{a}{b}",
@@ -864,8 +900,8 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 		id: "sqrt",
 		label: "√x",
 		title: {
-			vi: "Chèn căn bậc hai \\sqrt{x}",
-			en: "Insert square root \\sqrt{x}"
+			vi: "Chèn căn bậc hai (√x)",
+			en: "Insert square root (√x)"
 		},
 		kind: "math-atom",
 		template: "\\sqrt{x}",
@@ -875,8 +911,8 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 		id: "power",
 		label: "x²",
 		title: {
-			vi: "Chèn lũy thừa x^{2}",
-			en: "Insert exponent x^{2}"
+			vi: "Chèn lũy thừa (x²)",
+			en: "Insert exponent (x²)"
 		},
 		kind: "math-atom",
 		template: "x^{2}",
@@ -886,8 +922,8 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 		id: "chem",
 		label: "H₂O",
 		title: {
-			vi: "Chèn chỉ số hóa học H_2O",
-			en: "Insert chemical formula H_2O"
+			vi: "Chèn công thức hóa học (H₂O)",
+			en: "Insert chemical formula (H₂O)"
 		},
 		kind: "math-atom",
 		template: "\\mathrm{H_2O}",
@@ -897,8 +933,8 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 		id: "arrow",
 		label: "→",
 		title: {
-			vi: "Chèn mũi tên phản ứng \\rightarrow",
-			en: "Insert reaction arrow \\rightarrow"
+			vi: "Chèn mũi tên phản ứng (→)",
+			en: "Insert reaction arrow (→)"
 		},
 		kind: "math-atom",
 		template: "\\rightarrow",

@@ -24,6 +24,7 @@ import {
 	Button,
 	FlashcardDeckViewer,
 	Input,
+	InputGroup,
 	MindMapTreeViewer,
 	RapidQuizViewer
 } from "@ahademy/ui"
@@ -602,38 +603,45 @@ export function StudyStudioStage({
 						data-slot="studio-add-mindmap-branch-form"
 						className="space-y-2"
 					>
-						<p className="text-[11px] font-semibold text-foreground">
-							{t.studio.mindmapAddBranchTitle}
-						</p>
-						<div className="flex items-center gap-1.5">
-							<Input
-								data-slot="studio-mindmap-branch-label-input"
-								value={customBranchLabel}
-								onChange={(e) => onUpdateCustomBranchLabel(e.target.value)}
-								placeholder={t.studio.mindmapBranchPlaceholder}
-								className="h-8 text-xs"
-							/>
-							<Button
-								type="button"
-								size="xs"
-								data-slot="studio-add-mindmap-branch-btn"
-								disabled={customBranchLabel.trim().length === 0}
-								onClick={handleAddMindMapBranch}
-							>
-								{t.studio.mindmapAddBranchBtn}
-							</Button>
-						</div>
-						<div className="flex justify-end">
+						<div className="flex items-center justify-between gap-2">
+							<p className="text-[11px] font-semibold text-foreground">
+								{t.studio.mindmapAddBranchTitle}
+							</p>
 							<Button
 								type="button"
 								variant="ghost"
 								size="xs"
+								className="h-6 px-2 text-[11px]"
 								data-slot="mindmap-reset-default-btn"
 								onClick={handleResetMindMap}
 							>
 								{t.studio.mindmapResetDefaultBtn}
 							</Button>
 						</div>
+						<InputGroup>
+							<InputGroup.Input
+								data-slot="studio-mindmap-branch-label-input"
+								value={customBranchLabel}
+								onChange={(e) => onUpdateCustomBranchLabel(e.target.value)}
+								onKeyDown={(e) => {
+									if (e.key === "Enter") {
+										e.preventDefault()
+										handleAddMindMapBranch()
+									}
+								}}
+								placeholder={t.studio.mindmapBranchPlaceholder}
+								className="h-8 py-1.5 text-xs"
+							/>
+							<InputGroup.Button
+								type="button"
+								data-slot="studio-add-mindmap-branch-btn"
+								disabled={customBranchLabel.trim().length === 0}
+								onClick={handleAddMindMapBranch}
+								className="bg-primary/15 text-foreground hover:not-disabled:bg-primary/25"
+							>
+								{t.studio.mindmapAddBranchBtn}
+							</InputGroup.Button>
+						</InputGroup>
 					</div>
 				)
 
@@ -657,22 +665,30 @@ export function StudyStudioStage({
 							<span className="text-xs font-semibold text-foreground">
 								{t.studio.mindmapAddBranchTitle}
 							</span>
-							<Input
-								data-slot="studio-mindmap-branch-label-input"
-								value={customBranchLabel}
-								onChange={(e) => onUpdateCustomBranchLabel(e.target.value)}
-								placeholder={t.studio.mindmapBranchPlaceholder}
-								className="max-w-xs"
-							/>
-							<Button
-								type="button"
-								size="xs"
-								data-slot="studio-add-mindmap-branch-btn"
-								disabled={customBranchLabel.trim().length === 0}
-								onClick={handleAddMindMapBranch}
-							>
-								{t.studio.mindmapAddBranchBtn}
-							</Button>
+							<InputGroup className="max-w-sm">
+								<InputGroup.Input
+									data-slot="studio-mindmap-branch-label-input"
+									value={customBranchLabel}
+									onChange={(e) => onUpdateCustomBranchLabel(e.target.value)}
+									onKeyDown={(e) => {
+										if (e.key === "Enter") {
+											e.preventDefault()
+											handleAddMindMapBranch()
+										}
+									}}
+									placeholder={t.studio.mindmapBranchPlaceholder}
+									className="h-8 py-1.5 text-xs"
+								/>
+								<InputGroup.Button
+									type="button"
+									data-slot="studio-add-mindmap-branch-btn"
+									disabled={customBranchLabel.trim().length === 0}
+									onClick={handleAddMindMapBranch}
+									className="bg-primary/15 text-foreground hover:not-disabled:bg-primary/25"
+								>
+									{t.studio.mindmapAddBranchBtn}
+								</InputGroup.Button>
+							</InputGroup>
 						</div>
 
 						<Button
