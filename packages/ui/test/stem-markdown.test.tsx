@@ -5,8 +5,11 @@ import {
 	ComarkMarkdownRenderer,
 	evaluateMath2DExpression,
 	evaluateMath3DSurfaceExpression,
+	formatStemMathFormulaToDomText,
 	projectMath3DToSvg,
 	sanitizeStemMarkdownUrl,
+	STEM_MARKDOWN_SNIPPETS,
+	StemMarkdownEditor,
 	StemMarkdownRenderer,
 	StemRenderCache
 } from "../src/index"
@@ -320,5 +323,50 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		)
 		expect(streamingHtml).toContain('data-slot="stem-streaming-fence-preview"')
 		expect(streamingHtml).not.toContain('data-slot="stem-block-error"')
+	})
+
+	it("formats STEM LaTeX formulas without KaTeX CSS and renders StemMarkdownEditor with quick-insert math snippets", () => {
+		expect(formatStemMathFormulaToDomText("n = \\frac{m}{M}")).toBe(
+			"n = (m)/(M)"
+		)
+		expect(formatStemMathFormulaToDomText("\\sqrt{x^2 + 1}")).toBe("√(x² + 1)")
+		expect(
+			formatStemMathFormulaToDomText(
+				"\\mathrm{Fe_2O_3} + 3\\mathrm{CO} \\rightarrow 2\\mathrm{Fe} + 3\\mathrm{CO_2}"
+			)
+		).toBe("Fe₂O₃ + 3CO → 2Fe + 3CO₂")
+		expect(formatStemMathFormulaToDomText("\\alpha + \\beta = 90^\\circ")).toBe(
+			"α + β = 90°"
+		)
+
+		const editorHtml = renderToStaticMarkup(
+			<StemMarkdownEditor
+				docId="node-0.1"
+				value="Tính số mol $n = \frac{m}{M}$"
+				onChange={() => {}}
+				locale="vi"
+			/>
+		)
+		expect(editorHtml).toContain('data-slot="stem-markdown-editor"')
+		expect(editorHtml).toContain('data-doc-id="node-0.1"')
+		expect(editorHtml).toContain('data-slot="stem-markdown-editor-toolbar"')
+		expect(editorHtml).toContain('data-slot="stem-markdown-editor-surface"')
+		expect(editorHtml).toContain('data-has-value="true"')
+		for (const snippet of STEM_MARKDOWN_SNIPPETS) {
+			expect(editorHtml).toContain(`data-slot="stem-snippet-${snippet.id}"`)
+		}
+		expect(editorHtml).not.toContain("rounded-xl")
+		expect(editorHtml).not.toContain("rounded-2xl")
+
+		const readOnlyHtml = renderToStaticMarkup(
+			<StemMarkdownEditor
+				docId="node-ro"
+				value=""
+				onChange={() => {}}
+				readOnly={true}
+			/>
+		)
+		expect(readOnlyHtml).not.toContain('data-slot="stem-markdown-editor-toolbar"')
+		expect(readOnlyHtml).toContain('data-has-value="false"')
 	})
 })

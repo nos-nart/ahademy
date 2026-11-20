@@ -559,5 +559,14 @@ export * from "./stem/stem-lru-cache";
 export * from "./stem/math-3d-projector";
 export * from "./stem/StemMarkdownRenderer";
 export * from "./stem/ComarkMarkdownRenderer";
+export {
+	StemMarkdownEditor,
+	type StemMarkdownEditorProps,
+} from "./stem/StemMarkdownEditor";
+export {
+	STEM_MARKDOWN_SNIPPETS,
+	type StemMarkdownSnippet,
+	formatStemMathFormulaToDomText,
+} from "./stem/stem-live-preview";
 export * from "./study-studio";
 
