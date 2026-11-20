@@ -27,6 +27,7 @@ import {
 	MindMapTreeViewer,
 	RapidQuizViewer
 } from "@ahademy/ui"
+import { AsyncResult } from "effect/reactivity"
 import { useMemo, useRef } from "react"
 import { useI18n } from "../../../i18n"
 import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
@@ -511,13 +512,17 @@ export function StudyStudioStage({
 					pack.conceptId,
 					fallbackMindMapRoot
 				)
+				const machineResult = registry.get(mindMapMachineAtom.result)
+				const selectedParentId = AsyncResult.isSuccess(machineResult)
+					? machineResult.value.value.selectedNodeId
+					: liveRoot.id
 				applyConceptMindMapOps(
 					registry,
 					pack.conceptId,
 					[
 						{
 							op: "add_branch",
-							parentId: liveRoot.id,
+							parentId: selectedParentId,
 							label: trimmed,
 							category: "step"
 						}
@@ -571,6 +576,9 @@ export function StudyStudioStage({
 						)
 						saveStoredMindMapForConcept(pack.conceptId, decoded.root, pack.title)
 					}
+				},
+				onRootChange: (nextRoot: MindMapNode) => {
+					saveStoredMindMapForConcept(pack.conceptId, nextRoot, pack.title)
 				},
 				...(onAskAiAboutExercise !== undefined
 					? {

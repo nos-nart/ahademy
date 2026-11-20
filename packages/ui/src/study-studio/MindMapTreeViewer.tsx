@@ -1,10 +1,13 @@
 import {
 	collectAllMindMapBranchIds,
+	compileMindMapOps,
 	encodeMindMapExportPayload,
 	layoutMindMapTree,
 	MIND_MAP_NODE_HEIGHT,
 	MIND_MAP_TOGGLE_SIZE,
 	type MindMapNode,
+	type MindMapNodeCategory,
+	type MindMapNodeEditDraft,
 	MindMapViewerEvents,
 	MindMapViewerMachine,
 	resolveMindMapNodePath,
@@ -19,14 +22,22 @@ import {
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
 import {
+	Check,
 	ChevronLeft,
 	ChevronRight,
+	CornerDownRight,
 	Download,
 	Maximize2,
 	Minimize2,
+	Pencil,
+	Plus,
+	Redo2,
 	RotateCcw,
 	Sparkles,
+	Trash2,
+	Undo2,
 	Upload,
+	X,
 	ZoomIn,
 	ZoomOut
 } from "lucide-react"
@@ -34,6 +45,8 @@ import { type ReactNode, useMemo, useRef } from "react"
 import { Badge } from "../components/badge"
 import { Button } from "../components/button"
 import { ButtonGroup } from "../components/button-group"
+import { Input } from "../components/input"
+import { Textarea } from "../components/textarea"
 import { cn } from "../lib/utils"
 import { StemMarkdownRenderer } from "../stem/StemMarkdownRenderer"
 
@@ -111,6 +124,7 @@ export interface MindMapTreeViewerProps {
 		| undefined
 	readonly onExportJson?: (() => void) | undefined
 	readonly onImportJsonText?: ((rawJson: string) => void) | undefined
+	readonly onRootChange?: ((nextRoot: MindMapNode) => void) | undefined
 }
 
 const MindMapMachineContext = createMachineContext(
@@ -127,6 +141,10 @@ const DEPTH_BADGE_CLASSES = [
 
 const DEFAULT_EXPANDED_IDS: ReadonlyArray<string> = ["0", "0.0", "0.1"]
 
+const EDITABLE_NODE_CATEGORIES: ReadonlyArray<
+	Exclude<MindMapNodeCategory, "root">
+> = ["eli5", "formula", "problem_type", "method", "step"]
+
 const COPY = {
 	vi: {
 		expandAll: "Mở toàn bộ nhánh",
@@ -134,10 +152,31 @@ const COPY = {
 		zoomIn: "Phóng to",
 		zoomOut: "Thu nhỏ",
 		resetView: "Căn giữa sơ đồ",
-		exportJson: "Xuất sơ đồ (.json)",
-		importJson: "Nhập sơ đồ",
+		exportJson: "Xuất (.json)",
+		importJson: "Nhập",
 		askAi: "Hỏi AI về nhánh này",
-		hint: "Nhấn vào từng nút để xem chi tiết công thức hoặc hỏi Gia sư AI; nhấn nút tròn (+/-) để đóng/mở nhánh con."
+		addChild: "Thêm khối con",
+		addChildShort: "Khối con",
+		addChildShortcut: "Thêm khối con (Tab)",
+		addSibling: "Thêm khối ngang (Enter)",
+		editNode: "Sửa khối (F2)",
+		deleteNode: "Xóa khối (Delete)",
+		undo: "Hoàn tác (Ctrl/Cmd+Z)",
+		redo: "Làm lại (Ctrl/Cmd+Shift+Z)",
+		newBlockDefault: "Khối mới",
+		labelPlaceholder: "Tên khối / ý chính...",
+		detailPlaceholder: "Ghi chú hoặc công thức LaTeX (tùy chọn)...",
+		saveEdit: "Lưu",
+		cancelEdit: "Hủy",
+		emptyDetailHint: "Nhấn đúp vào khối để sửa nhanh hoặc nhấn + để thêm khối con.",
+		categories: {
+			eli5: "Trực giác",
+			formula: "Công thức",
+			problem_type: "Dạng bài",
+			method: "Phương pháp",
+			step: "Bước giải"
+		} satisfies Readonly<Record<Exclude<MindMapNodeCategory, "root">, string>>,
+		hint: "Nhấn chọn khối để thêm (+ / Tab), sửa (nhấn đúp / F2), xóa (Delete) hoặc hỏi Gia sư AI."
 	},
 	en: {
 		expandAll: "Expand all",
@@ -146,9 +185,30 @@ const COPY = {
 		zoomOut: "Zoom out",
 		resetView: "Reset view",
 		exportJson: "Export (.json)",
-		importJson: "Import mind map",
+		importJson: "Import",
 		askAi: "Ask AI about this branch",
-		hint: "Click any node to inspect details or ask the AI Tutor; click the round toggle to expand or collapse branches."
+		addChild: "Add child block",
+		addChildShort: "Add block",
+		addChildShortcut: "Add child block (Tab)",
+		addSibling: "Add sibling block (Enter)",
+		editNode: "Edit block (F2)",
+		deleteNode: "Remove block (Delete)",
+		undo: "Undo (Ctrl/Cmd+Z)",
+		redo: "Redo (Ctrl/Cmd+Shift+Z)",
+		newBlockDefault: "New block",
+		labelPlaceholder: "Block title...",
+		detailPlaceholder: "Notes or LaTeX formula (optional)...",
+		saveEdit: "Save",
+		cancelEdit: "Cancel",
+		emptyDetailHint: "Double-click any block to rename or press + to add a child block.",
+		categories: {
+			eli5: "Intuition",
+			formula: "Formula",
+			problem_type: "Problem type",
+			method: "Method",
+			step: "Step"
+		} satisfies Readonly<Record<Exclude<MindMapNodeCategory, "root">, string>>,
+		hint: "Select a block to add (+ / Tab), edit (double-click / F2), remove (Delete), or ask the AI Tutor."
 	}
 } as const
 
@@ -159,7 +219,16 @@ function MindMapControlsBar({
 	surface,
 	allOpen,
 	zoom,
+	canDeleteSelected,
+	canUndo,
+	canRedo,
 	hasImportHandler,
+	onAddChild,
+	onAddSibling,
+	onEditSelected,
+	onDeleteSelected,
+	onUndo,
+	onRedo,
 	onToggleExpandAll,
 	onZoomOut,
 	onZoomIn,
@@ -171,7 +240,16 @@ function MindMapControlsBar({
 	readonly surface: StudyStudioSurface
 	readonly allOpen: boolean
 	readonly zoom: number
+	readonly canDeleteSelected: boolean
+	readonly canUndo: boolean
+	readonly canRedo: boolean
 	readonly hasImportHandler: boolean
+	readonly onAddChild: () => void
+	readonly onAddSibling: () => void
+	readonly onEditSelected: () => void
+	readonly onDeleteSelected: () => void
+	readonly onUndo: () => void
+	readonly onRedo: () => void
 	readonly onToggleExpandAll: () => void
 	readonly onZoomOut: () => void
 	readonly onZoomIn: () => void
@@ -188,22 +266,93 @@ function MindMapControlsBar({
 				<ButtonGroup className="pointer-events-auto max-w-full flex-wrap">
 					<Button
 						type="button"
+						variant="default"
+						size="xs"
+						className="h-8"
+						data-slot="mind-map-add-child-btn"
+						title={copy.addChildShortcut}
+						onClick={onAddChild}
+					>
+						<Plus className="mr-1 size-3.5" />
+						{copy.addChildShort}
+					</Button>
+					<Button
+						type="button"
+						variant="secondary"
+						size="xs"
+						className="h-8"
+						data-slot="mind-map-add-sibling-btn"
+						aria-label={copy.addSibling}
+						title={copy.addSibling}
+						onClick={onAddSibling}
+					>
+						<CornerDownRight className="size-3.5" />
+					</Button>
+					<Button
+						type="button"
+						variant="secondary"
+						size="xs"
+						className="h-8"
+						data-slot="mind-map-edit-node-btn"
+						aria-label={copy.editNode}
+						title={copy.editNode}
+						onClick={onEditSelected}
+					>
+						<Pencil className="size-3.5" />
+					</Button>
+					<Button
+						type="button"
+						variant="secondary"
+						size="xs"
+						className="h-8"
+						data-slot="mind-map-delete-node-btn"
+						aria-label={copy.deleteNode}
+						title={copy.deleteNode}
+						disabled={!canDeleteSelected}
+						onClick={onDeleteSelected}
+					>
+						<Trash2 className="size-3.5" />
+					</Button>
+					<Button
+						type="button"
+						variant="secondary"
+						size="xs"
+						className="h-8"
+						data-slot="mind-map-undo-btn"
+						aria-label={copy.undo}
+						title={copy.undo}
+						disabled={!canUndo}
+						onClick={onUndo}
+					>
+						<Undo2 className="size-3.5" />
+					</Button>
+					<Button
+						type="button"
+						variant="secondary"
+						size="xs"
+						className="h-8"
+						data-slot="mind-map-redo-btn"
+						aria-label={copy.redo}
+						title={copy.redo}
+						disabled={!canRedo}
+						onClick={onRedo}
+					>
+						<Redo2 className="size-3.5" />
+					</Button>
+					<Button
+						type="button"
 						variant="secondary"
 						size="xs"
 						className="h-8"
 						data-slot="mind-map-expand-all"
+						aria-label={allOpen ? copy.collapseAll : copy.expandAll}
+						title={allOpen ? copy.collapseAll : copy.expandAll}
 						onClick={onToggleExpandAll}
 					>
 						{allOpen ? (
-							<>
-								<Minimize2 className="mr-1 size-3.5" />
-								{copy.collapseAll}
-							</>
+							<Minimize2 className="size-3.5" />
 						) : (
-							<>
-								<Maximize2 className="mr-1 size-3.5" />
-								{copy.expandAll}
-							</>
+							<Maximize2 className="size-3.5" />
 						)}
 					</Button>
 					<Button
@@ -246,10 +395,11 @@ function MindMapControlsBar({
 						size="xs"
 						className="h-8"
 						data-slot="mindmap-export-json-btn"
+						aria-label={copy.exportJson}
+						title={copy.exportJson}
 						onClick={onExportJson}
 					>
-						<Download className="mr-1 size-3.5" />
-						{copy.exportJson}
+						<Download className="size-3.5" />
 					</Button>
 					{hasImportHandler ? (
 						<Button
@@ -258,10 +408,11 @@ function MindMapControlsBar({
 							size="xs"
 							className="h-8"
 							data-slot="mindmap-import-json-btn"
+							aria-label={copy.importJson}
+							title={copy.importJson}
 							onClick={onRequestImport}
 						>
-							<Upload className="mr-1 size-3.5" />
-							{copy.importJson}
+							<Upload className="size-3.5" />
 						</Button>
 					) : null}
 				</ButtonGroup>
@@ -273,6 +424,75 @@ function MindMapControlsBar({
 		<div className="flex flex-wrap items-center justify-between gap-2">
 			<p className="text-xs text-muted-foreground">{copy.hint}</p>
 			<div className="flex flex-wrap items-center gap-1.5">
+				<Button
+					type="button"
+					variant="default"
+					size="xs"
+					data-slot="mind-map-add-child-btn"
+					title={copy.addChildShortcut}
+					onClick={onAddChild}
+				>
+					<Plus className="mr-1 size-3.5" />
+					{copy.addChildShort}
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					size="xs"
+					data-slot="mind-map-add-sibling-btn"
+					aria-label={copy.addSibling}
+					title={copy.addSibling}
+					onClick={onAddSibling}
+				>
+					<CornerDownRight className="size-3.5" />
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					size="xs"
+					data-slot="mind-map-edit-node-btn"
+					aria-label={copy.editNode}
+					title={copy.editNode}
+					onClick={onEditSelected}
+				>
+					<Pencil className="size-3.5" />
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					size="xs"
+					data-slot="mind-map-delete-node-btn"
+					aria-label={copy.deleteNode}
+					title={copy.deleteNode}
+					disabled={!canDeleteSelected}
+					onClick={onDeleteSelected}
+				>
+					<Trash2 className="size-3.5" />
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					size="xs"
+					data-slot="mind-map-undo-btn"
+					aria-label={copy.undo}
+					title={copy.undo}
+					disabled={!canUndo}
+					onClick={onUndo}
+				>
+					<Undo2 className="size-3.5" />
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					size="xs"
+					data-slot="mind-map-redo-btn"
+					aria-label={copy.redo}
+					title={copy.redo}
+					disabled={!canRedo}
+					onClick={onRedo}
+				>
+					<Redo2 className="size-3.5" />
+				</Button>
 				<Button
 					type="button"
 					variant="outline"
@@ -351,14 +571,32 @@ function MindMapSelectedInspector({
 	surface,
 	activeNode,
 	breadcrumb,
+	editingDraft,
 	inspectorFooter,
+	onAddChild,
+	onStartEdit,
+	onUpdateDraft,
+	onCommitEdit,
+	onCancelEdit,
+	onDeleteNode,
 	onSelectNodeForAi
 }: {
 	readonly copy: MindMapCopy
 	readonly surface: StudyStudioSurface
 	readonly activeNode: MindMapNode
 	readonly breadcrumb: string
+	readonly editingDraft: MindMapNodeEditDraft | null
 	readonly inspectorFooter?: ReactNode | undefined
+	readonly onAddChild: () => void
+	readonly onStartEdit: () => void
+	readonly onUpdateDraft: (patch: {
+		readonly label?: string | undefined
+		readonly detailMarkdown?: string | undefined
+		readonly category?: MindMapNodeCategory | undefined
+	}) => void
+	readonly onCommitEdit: () => void
+	readonly onCancelEdit: () => void
+	readonly onDeleteNode: () => void
 	readonly onSelectNodeForAi?:
 		| ((payload: {
 				readonly node: MindMapNode
@@ -366,71 +604,140 @@ function MindMapSelectedInspector({
 		  }) => void)
 		| undefined
 }) {
-	if (surface === "canvas") {
-		return (
-			<div
-				data-slot="mind-map-selected-inspector"
-				className="absolute right-3 bottom-20 z-20 flex max-h-[min(24rem,calc(100dvh-10rem))] w-[21rem] max-w-[calc(100%-1.5rem)] flex-col gap-2.5 overflow-y-auto rounded border-2 border-border bg-background p-3.5 elevate elevate-muted xl:bottom-4"
-			>
-				<div className="min-w-0 space-y-1.5">
-					<div className="flex flex-wrap items-center gap-2">
-						<Badge variant="outline" className="max-w-full truncate">
-							{breadcrumb}
-						</Badge>
-					</div>
-					{activeNode.detailMarkdown !== undefined ? (
-						<div className="text-xs leading-relaxed text-foreground sm:text-sm">
-							<StemMarkdownRenderer markdown={activeNode.detailMarkdown} />
-						</div>
-					) : null}
-				</div>
+	const isRootNode = activeNode.id === "0"
+	const isEditingActive =
+		editingDraft !== null && editingDraft.nodeId === activeNode.id
 
-				{onSelectNodeForAi !== undefined ? (
-					<div className="flex justify-end">
+	const editForm = isEditingActive ? (
+		<div
+			data-slot="mind-map-inspector-edit-form"
+			className="space-y-2 rounded border border-border bg-muted/30 p-2.5"
+		>
+			<Input
+				data-slot="mind-map-edit-label-input"
+				value={editingDraft.label}
+				placeholder={copy.labelPlaceholder}
+				className="h-8 text-xs"
+				onChange={(event) => onUpdateDraft({ label: event.target.value })}
+				onKeyDown={(event) => {
+					if (event.key === "Enter") {
+						event.preventDefault()
+						onCommitEdit()
+					} else if (event.key === "Escape") {
+						event.preventDefault()
+						onCancelEdit()
+					}
+				}}
+			/>
+			{!isRootNode ? (
+				<div className="flex flex-wrap gap-1">
+					{EDITABLE_NODE_CATEGORIES.map((category) => (
 						<Button
+							key={category}
 							type="button"
-							variant="default"
 							size="xs"
-							data-slot="mind-map-ask-ai"
-							onClick={() =>
-								onSelectNodeForAi({
-									node: activeNode,
-									breadcrumb
-								})
+							variant={
+								editingDraft.category === category ? "default" : "outline"
 							}
+							className="h-6 px-2 text-[11px]"
+							data-slot={`mind-map-edit-category-${category}`}
+							onClick={() => onUpdateDraft({ category })}
 						>
-							<Sparkles className="mr-1.5 size-3.5" />
-							{copy.askAi}
+							{copy.categories[category]}
 						</Button>
-					</div>
-				) : null}
-
-				{inspectorFooter !== undefined ? (
-					<div
-						data-slot="mind-map-inspector-footer"
-						className="border-t-2 border-border pt-2.5"
-					>
-						{inspectorFooter}
-					</div>
-				) : null}
-			</div>
-		)
-	}
-
-	const mainRow = (
-		<>
-			<div className="min-w-0 flex-1 space-y-1">
-				<div className="flex flex-wrap items-center gap-2">
-					<Badge variant="outline">{breadcrumb}</Badge>
+					))}
 				</div>
-				{activeNode.detailMarkdown !== undefined && (
-					<div className="text-sm text-foreground">
-						<StemMarkdownRenderer markdown={activeNode.detailMarkdown} />
-					</div>
-				)}
+			) : null}
+			<Textarea
+				data-slot="mind-map-edit-detail-input"
+				value={editingDraft.detailMarkdown}
+				placeholder={copy.detailPlaceholder}
+				rows={2}
+				className="min-h-14 text-xs"
+				onChange={(event) =>
+					onUpdateDraft({ detailMarkdown: event.target.value })
+				}
+				onKeyDown={(event) => {
+					if (event.key === "Escape") {
+						event.preventDefault()
+						onCancelEdit()
+					} else if (
+						event.key === "Enter" &&
+						(event.metaKey || event.ctrlKey)
+					) {
+						event.preventDefault()
+						onCommitEdit()
+					}
+				}}
+			/>
+			<div className="flex items-center justify-end gap-1.5">
+				<Button
+					type="button"
+					variant="ghost"
+					size="xs"
+					data-slot="mind-map-edit-cancel-btn"
+					onClick={onCancelEdit}
+				>
+					<X className="mr-1 size-3" />
+					{copy.cancelEdit}
+				</Button>
+				<Button
+					type="button"
+					variant="default"
+					size="xs"
+					data-slot="mind-map-edit-save-btn"
+					disabled={editingDraft.label.trim().length === 0}
+					onClick={onCommitEdit}
+				>
+					<Check className="mr-1 size-3" />
+					{copy.saveEdit}
+				</Button>
+			</div>
+		</div>
+	) : null
+
+	const blockActionBar = (
+		<div className="flex flex-wrap items-center justify-between gap-1.5">
+			<div className="flex flex-wrap items-center gap-1">
+				<Button
+					type="button"
+					variant="outline"
+					size="xs"
+					data-slot="mind-map-inspector-add-child"
+					onClick={onAddChild}
+				>
+					<Plus className="mr-1 size-3" />
+					{copy.addChildShort}
+				</Button>
+				{!isEditingActive ? (
+					<Button
+						type="button"
+						variant="outline"
+						size="xs"
+						data-slot="mind-map-inspector-edit-node"
+						aria-label={copy.editNode}
+						title={copy.editNode}
+						onClick={onStartEdit}
+					>
+						<Pencil className="size-3" />
+					</Button>
+				) : null}
+				{!isRootNode ? (
+					<Button
+						type="button"
+						variant="outline"
+						size="xs"
+						data-slot="mind-map-inspector-delete-node"
+						aria-label={copy.deleteNode}
+						title={copy.deleteNode}
+						onClick={onDeleteNode}
+					>
+						<Trash2 className="size-3" />
+					</Button>
+				) : null}
 			</div>
 
-			{onSelectNodeForAi !== undefined && (
+			{onSelectNodeForAi !== undefined ? (
 				<Button
 					type="button"
 					variant="default"
@@ -446,15 +753,76 @@ function MindMapSelectedInspector({
 					<Sparkles className="mr-1.5 size-3.5" />
 					{copy.askAi}
 				</Button>
-			)}
-		</>
+			) : null}
+		</div>
+	)
+
+	if (surface === "canvas") {
+		return (
+			<div
+				data-slot="mind-map-selected-inspector"
+				className="absolute right-3 bottom-20 z-20 flex max-h-[min(28rem,calc(100dvh-10rem))] w-[21rem] max-w-[calc(100%-1.5rem)] flex-col gap-2.5 overflow-y-auto rounded border-2 border-border bg-background p-3.5 elevate elevate-muted xl:bottom-4"
+			>
+				<div className="min-w-0 space-y-1.5">
+					<div className="flex flex-wrap items-center gap-2">
+						<Badge variant="outline" className="max-w-full truncate">
+							{breadcrumb}
+						</Badge>
+					</div>
+					{editForm !== null ? (
+						editForm
+					) : activeNode.detailMarkdown !== undefined ? (
+						<div className="text-xs leading-relaxed text-foreground sm:text-sm">
+							<StemMarkdownRenderer markdown={activeNode.detailMarkdown} />
+						</div>
+					) : (
+						<p className="text-xs text-muted-foreground">
+							{copy.emptyDetailHint}
+						</p>
+					)}
+				</div>
+
+				{blockActionBar}
+
+				{inspectorFooter !== undefined ? (
+					<div
+						data-slot="mind-map-inspector-footer"
+						className="border-t-2 border-border pt-2.5"
+					>
+						{inspectorFooter}
+					</div>
+				) : null}
+			</div>
+		)
+	}
+
+	const mainRow = (
+		<div className="flex w-full flex-col gap-2.5">
+			<div className="min-w-0 space-y-1.5">
+				<div className="flex flex-wrap items-center gap-2">
+					<Badge variant="outline">{breadcrumb}</Badge>
+				</div>
+				{editForm !== null ? (
+					editForm
+				) : activeNode.detailMarkdown !== undefined ? (
+					<div className="text-sm text-foreground">
+						<StemMarkdownRenderer markdown={activeNode.detailMarkdown} />
+					</div>
+				) : (
+					<p className="text-xs text-muted-foreground">
+						{copy.emptyDetailHint}
+					</p>
+				)}
+			</div>
+			{blockActionBar}
+		</div>
 	)
 
 	if (inspectorFooter === undefined) {
 		return (
 			<div
 				data-slot="mind-map-selected-inspector"
-				className="flex flex-col justify-between gap-3 rounded border border-border bg-muted/40 p-3.5 sm:flex-row sm:items-center"
+				className="flex flex-col justify-between gap-3 rounded border border-border bg-muted/40 p-3.5"
 			>
 				{mainRow}
 			</div>
@@ -466,9 +834,7 @@ function MindMapSelectedInspector({
 			data-slot="mind-map-selected-inspector"
 			className="flex flex-col gap-3 rounded border border-border bg-muted/40 p-3.5"
 		>
-			<div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-				{mainRow}
-			</div>
+			{mainRow}
 			<div
 				data-slot="mind-map-inspector-footer"
 				className="border-t border-border pt-2.5"
@@ -492,6 +858,20 @@ interface MindMapTreeViewerInnerProps {
 		| undefined
 	readonly onExportJson?: (() => void) | undefined
 	readonly onImportJsonText?: ((rawJson: string) => void) | undefined
+	readonly onRootChange?: ((nextRoot: MindMapNode) => void) | undefined
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+	if (!(target instanceof HTMLElement)) {
+		return false
+	}
+	const tag = target.tagName
+	return (
+		tag === "INPUT" ||
+		tag === "TEXTAREA" ||
+		tag === "SELECT" ||
+		target.isContentEditable
+	)
 }
 
 function MindMapTreeViewerBody({
@@ -502,7 +882,8 @@ function MindMapTreeViewerBody({
 	inspectorFooter,
 	onSelectNodeForAi,
 	onExportJson,
-	onImportJsonText
+	onImportJsonText,
+	onRootChange
 }: MindMapTreeViewerInnerProps & {
 	readonly machine: MindMapViewerMachineAtom
 }) {
@@ -529,6 +910,9 @@ function MindMapTreeViewerBody({
 	const zoom = rootSnapshot?.zoom ?? 1
 	const panX = rootSnapshot?.panX ?? 0
 	const panY = rootSnapshot?.panY ?? 0
+	const past = rootSnapshot?.past ?? []
+	const future = rootSnapshot?.future ?? []
+	const editingDraft = rootSnapshot?.editingDraft ?? null
 
 	const layout = useMemo(
 		() => layoutMindMapTree(liveRoot, expandedIds),
@@ -547,6 +931,9 @@ function MindMapTreeViewerBody({
 		[liveRoot, selectedNodeId]
 	)
 	const activeNode = selectedTrail[selectedTrail.length - 1] ?? liveRoot
+	const canDeleteSelected = activeNode.id !== "0"
+	const canUndo = past.length > 0
+	const canRedo = future.length > 0
 	const breadcrumb = useMemo(
 		() =>
 			selectedTrail
@@ -560,6 +947,167 @@ function MindMapTreeViewerBody({
 	const panOriginRef = useRef<{ readonly x: number; readonly y: number } | null>(
 		null
 	)
+
+	const handleAddChildBlock = (parentId = activeNode.id) => {
+		const category: MindMapNodeCategory = "step"
+		const preview = compileMindMapOps(liveRoot, [
+			{
+				op: "add_branch",
+				parentId,
+				label: copy.newBlockDefault,
+				category
+			}
+		])
+		send(
+			MindMapViewerEvents.AddChildBlock({
+				parentId,
+				defaultLabel: copy.newBlockDefault,
+				category,
+				startEditing: true
+			})
+		)
+		if (preview.changed) {
+			onRootChange?.(preview.nextRoot)
+		}
+	}
+
+	const handleAddSiblingBlock = (nodeId = activeNode.id) => {
+		const trail = resolveMindMapNodePath(liveRoot, nodeId)
+		const parentNode = trail.length >= 2 ? trail[trail.length - 2] : liveRoot
+		const targetParentId = parentNode?.id ?? liveRoot.id
+		const currentNode = trail[trail.length - 1]
+		const inferredCategory: MindMapNodeCategory =
+			currentNode !== undefined && currentNode.category !== "root"
+				? currentNode.category
+				: "step"
+		const preview = compileMindMapOps(liveRoot, [
+			{
+				op: "add_branch",
+				parentId: targetParentId,
+				label: copy.newBlockDefault,
+				category: inferredCategory
+			}
+		])
+		send(
+			MindMapViewerEvents.AddSiblingBlock({
+				nodeId,
+				defaultLabel: copy.newBlockDefault,
+				category: inferredCategory,
+				startEditing: true
+			})
+		)
+		if (preview.changed) {
+			onRootChange?.(preview.nextRoot)
+		}
+	}
+
+	const handleStartEditNode = (nodeId = activeNode.id) => {
+		send(MindMapViewerEvents.StartEditingNode({ nodeId }))
+	}
+
+	const handleCommitEditingDraft = () => {
+		if (editingDraft === null) {
+			return
+		}
+		const trimmedLabel = editingDraft.label.trim()
+		if (trimmedLabel.length > 0) {
+			const preview = compileMindMapOps(liveRoot, [
+				{
+					op: "update_node",
+					nodeId: editingDraft.nodeId,
+					label: trimmedLabel,
+					detailMarkdown: editingDraft.detailMarkdown.trim(),
+					category: editingDraft.category
+				}
+			])
+			send(MindMapViewerEvents.CommitEditingDraft())
+			if (preview.changed) {
+				onRootChange?.(preview.nextRoot)
+			}
+			return
+		}
+		send(MindMapViewerEvents.CancelEditingDraft())
+	}
+
+	const handleCommitAndAddChild = (parentId: string) => {
+		if (editingDraft === null) {
+			handleAddChildBlock(parentId)
+			return
+		}
+		const trimmedLabel = editingDraft.label.trim()
+		const category: MindMapNodeCategory = "step"
+		const ops =
+			trimmedLabel.length > 0
+				? ([
+						{
+							op: "update_node" as const,
+							nodeId: editingDraft.nodeId,
+							label: trimmedLabel,
+							detailMarkdown: editingDraft.detailMarkdown.trim(),
+							category: editingDraft.category
+						},
+						{
+							op: "add_branch" as const,
+							parentId,
+							label: copy.newBlockDefault,
+							category
+						}
+					] as const)
+				: ([
+						{
+							op: "add_branch" as const,
+							parentId,
+							label: copy.newBlockDefault,
+							category
+						}
+					] as const)
+		const preview = compileMindMapOps(liveRoot, ops)
+		if (trimmedLabel.length > 0) {
+			send(MindMapViewerEvents.CommitEditingDraft())
+		} else {
+			send(MindMapViewerEvents.CancelEditingDraft())
+		}
+		send(
+			MindMapViewerEvents.AddChildBlock({
+				parentId,
+				defaultLabel: copy.newBlockDefault,
+				category,
+				startEditing: true
+			})
+		)
+		if (preview.changed) {
+			onRootChange?.(preview.nextRoot)
+		}
+	}
+
+	const handleDeleteBlock = (nodeId = activeNode.id) => {
+		if (nodeId === "0") {
+			return
+		}
+		const preview = compileMindMapOps(liveRoot, [{ op: "delete_node", nodeId }])
+		send(MindMapViewerEvents.DeleteSelectedBlock({ nodeId }))
+		if (preview.changed) {
+			onRootChange?.(preview.nextRoot)
+		}
+	}
+
+	const handleUndo = () => {
+		const previous = past[past.length - 1]
+		if (previous === undefined) {
+			return
+		}
+		send(MindMapViewerEvents.UndoTree())
+		onRootChange?.(previous)
+	}
+
+	const handleRedo = () => {
+		const next = future[0]
+		if (next === undefined) {
+			return
+		}
+		send(MindMapViewerEvents.RedoTree())
+		onRootChange?.(next)
+	}
 
 	const handleDefaultExport = () => {
 		if (onExportJson !== undefined) {
@@ -612,6 +1160,9 @@ function MindMapTreeViewerBody({
 			{layout.nodes.map((placed) => {
 				const hasChildren = placed.node.children.length > 0
 				const isSelected = placed.node.id === selectedNodeId
+				const isEditingThis =
+					editingDraft !== null && editingDraft.nodeId === placed.node.id
+				const isRootNode = placed.node.id === "0"
 				const depthStyle =
 					DEPTH_BADGE_CLASSES[placed.depth % DEPTH_BADGE_CLASSES.length] ??
 					DEPTH_BADGE_CLASSES[0]
@@ -621,35 +1172,79 @@ function MindMapTreeViewerBody({
 				return (
 					<div
 						key={placed.node.id}
-						className="absolute top-0 left-0 flex items-center gap-1.5 transition-transform duration-200"
+						className={cn(
+							"absolute top-0 left-0 flex items-center gap-1.5 transition-transform duration-200",
+							(isSelected || isEditingThis) && "z-10"
+						)}
 						style={{
 							transform: `translate(${placed.x}px, ${placed.y}px)`
 						}}
 					>
-						<button
-							type="button"
-							data-slot={`mind-map-node-${placed.node.id}`}
-							onClick={() =>
-								send(
-									MindMapViewerEvents.SelectNode({
-										nodeId: placed.node.id
-									})
-								)
-							}
-							style={{
-								width: placed.width,
-								height: MIND_MAP_NODE_HEIGHT
-							}}
-							className={cn(
-								"cursor-pointer truncate rounded border-2 px-3.5 text-left text-xs transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
-								depthStyle,
-								isSelected &&
-									"border-primary-border elevate elevate-primary"
-							)}
-							title={readableLabel}
-						>
-							{readableLabel}
-						</button>
+						{isEditingThis ? (
+							<div
+								style={{
+									width: Math.max(placed.width, 190),
+									height: MIND_MAP_NODE_HEIGHT
+								}}
+								className="flex items-center"
+								onPointerDown={(event) => event.stopPropagation()}
+							>
+								<Input
+									autoFocus
+									data-slot="mind-map-inline-edit-input"
+									value={editingDraft.label}
+									placeholder={copy.labelPlaceholder}
+									className="h-10 border-2 border-primary-border bg-background text-xs font-medium elevate elevate-primary"
+									onFocus={(event) => event.currentTarget.select()}
+									onChange={(event) =>
+										send(
+											MindMapViewerEvents.UpdateEditingDraft({
+												label: event.target.value
+											})
+										)
+									}
+									onKeyDown={(event) => {
+										event.stopPropagation()
+										if (event.key === "Enter") {
+											event.preventDefault()
+											handleCommitEditingDraft()
+										} else if (event.key === "Escape") {
+											event.preventDefault()
+											send(MindMapViewerEvents.CancelEditingDraft())
+										} else if (event.key === "Tab") {
+											event.preventDefault()
+											handleCommitAndAddChild(placed.node.id)
+										}
+									}}
+								/>
+							</div>
+						) : (
+							<button
+								type="button"
+								data-slot={`mind-map-node-${placed.node.id}`}
+								onClick={() =>
+									send(
+										MindMapViewerEvents.SelectNode({
+											nodeId: placed.node.id
+										})
+									)
+								}
+								onDoubleClick={() => handleStartEditNode(placed.node.id)}
+								style={{
+									width: placed.width,
+									height: MIND_MAP_NODE_HEIGHT
+								}}
+								className={cn(
+									"cursor-pointer truncate rounded border-2 px-3.5 text-left text-xs transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
+									depthStyle,
+									isSelected &&
+										"border-primary-border elevate elevate-primary"
+								)}
+								title={readableLabel}
+							>
+								{readableLabel}
+							</button>
+						)}
 
 						{hasChildren ? (
 							<button
@@ -677,6 +1272,55 @@ function MindMapTreeViewerBody({
 								)}
 							</button>
 						) : null}
+
+						{isSelected && !isEditingThis ? (
+							<div
+								data-slot="mind-map-node-actions"
+								className="absolute -top-8 left-0 z-20 flex shrink-0 items-center"
+								onPointerDown={(event) => event.stopPropagation()}
+							>
+								<ButtonGroup>
+									<Button
+										type="button"
+										variant="default"
+										size="xs"
+										className="h-6 px-1.5"
+										data-slot="mind-map-node-add-child"
+										aria-label={copy.addChild}
+										title={copy.addChildShortcut}
+										onClick={() => handleAddChildBlock(placed.node.id)}
+									>
+										<Plus className="size-3" />
+									</Button>
+									<Button
+										type="button"
+										variant="secondary"
+										size="xs"
+										className="h-6 px-1.5"
+										data-slot="mind-map-node-edit"
+										aria-label={copy.editNode}
+										title={copy.editNode}
+										onClick={() => handleStartEditNode(placed.node.id)}
+									>
+										<Pencil className="size-3" />
+									</Button>
+									{!isRootNode ? (
+										<Button
+											type="button"
+											variant="secondary"
+											size="xs"
+											className="h-6 px-1.5"
+											data-slot="mind-map-node-delete"
+											aria-label={copy.deleteNode}
+											title={copy.deleteNode}
+											onClick={() => handleDeleteBlock(placed.node.id)}
+										>
+											<Trash2 className="size-3" />
+										</Button>
+									) : null}
+								</ButtonGroup>
+							</div>
+						) : null}
 					</div>
 				)
 			})}
@@ -689,7 +1333,16 @@ function MindMapTreeViewerBody({
 			surface={surface}
 			allOpen={allOpen}
 			zoom={zoom}
+			canDeleteSelected={canDeleteSelected}
+			canUndo={canUndo}
+			canRedo={canRedo}
 			hasImportHandler={onImportJsonText !== undefined}
+			onAddChild={() => handleAddChildBlock()}
+			onAddSibling={() => handleAddSiblingBlock()}
+			onEditSelected={() => handleStartEditNode()}
+			onDeleteSelected={() => handleDeleteBlock()}
+			onUndo={handleUndo}
+			onRedo={handleRedo}
 			onToggleExpandAll={() =>
 				send(
 					allOpen
@@ -713,10 +1366,53 @@ function MindMapTreeViewerBody({
 		<div
 			data-slot="mind-map-tree-viewer"
 			data-surface={surface}
+			tabIndex={0}
+			onKeyDown={(event) => {
+				if (isEditableTarget(event.target)) {
+					return
+				}
+				const lowerKey = event.key.toLowerCase()
+				if ((event.metaKey || event.ctrlKey) && lowerKey === "z") {
+					event.preventDefault()
+					if (event.shiftKey) {
+						handleRedo()
+					} else {
+						handleUndo()
+					}
+					return
+				}
+				if ((event.metaKey || event.ctrlKey) && lowerKey === "y") {
+					event.preventDefault()
+					handleRedo()
+					return
+				}
+				if (event.key === "Tab") {
+					event.preventDefault()
+					handleAddChildBlock()
+					return
+				}
+				if (event.key === "Enter") {
+					event.preventDefault()
+					handleAddSiblingBlock()
+					return
+				}
+				if (event.key === "F2") {
+					event.preventDefault()
+					handleStartEditNode()
+					return
+				}
+				if (
+					(event.key === "Delete" || event.key === "Backspace") &&
+					canDeleteSelected
+				) {
+					event.preventDefault()
+					handleDeleteBlock()
+				}
+			}}
 			className={
 				isCanvas
-					? "relative h-full w-full overflow-hidden"
-					: "flex flex-col gap-3 rounded border-2 border-border bg-card p-4"
+					? "relative h-full w-full overflow-hidden outline-none"
+					: "flex flex-col gap-3 rounded border-2 border-border bg-card p-4 outline-none"
 			}
 		>
 			<input
@@ -763,7 +1459,7 @@ function MindMapTreeViewerBody({
 				onPointerDown={(event) => {
 					if (
 						event.target instanceof Element &&
-						event.target.closest("button") !== null
+						event.target.closest("button, input, textarea") !== null
 					) {
 						return
 					}
@@ -818,7 +1514,16 @@ function MindMapTreeViewerBody({
 				surface={surface}
 				activeNode={activeNode}
 				breadcrumb={breadcrumb}
+				editingDraft={editingDraft}
 				inspectorFooter={inspectorFooter}
+				onAddChild={() => handleAddChildBlock()}
+				onStartEdit={() => handleStartEditNode()}
+				onUpdateDraft={(patch) =>
+					send(MindMapViewerEvents.UpdateEditingDraft(patch))
+				}
+				onCommitEdit={handleCommitEditingDraft}
+				onCancelEdit={() => send(MindMapViewerEvents.CancelEditingDraft())}
+				onDeleteNode={() => handleDeleteBlock()}
 				onSelectNodeForAi={onSelectNodeForAi}
 			/>
 		</div>
@@ -839,7 +1544,8 @@ export function MindMapTreeViewer({
 	inspectorFooter,
 	onSelectNodeForAi,
 	onExportJson,
-	onImportJsonText
+	onImportJsonText,
+	onRootChange
 }: MindMapTreeViewerProps) {
 	if (machineAtom !== undefined) {
 		return (
@@ -852,6 +1558,7 @@ export function MindMapTreeViewer({
 				onSelectNodeForAi={onSelectNodeForAi}
 				onExportJson={onExportJson}
 				onImportJsonText={onImportJsonText}
+				onRootChange={onRootChange}
 			/>
 		)
 	}
@@ -865,6 +1572,7 @@ export function MindMapTreeViewer({
 				onSelectNodeForAi={onSelectNodeForAi}
 				onExportJson={onExportJson}
 				onImportJsonText={onImportJsonText}
+				onRootChange={onRootChange}
 			/>
 		</MindMapMachineContext.Provider>
 	)
