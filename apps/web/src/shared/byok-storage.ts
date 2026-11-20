@@ -1,11 +1,24 @@
 import {
 	BYOK_PROVIDER_IDS,
 	type ByokProviderKind,
+	isByokProviderKind,
 	TUTOR_THREADS_STORAGE_KEY
 } from "@ahademy/domain"
 
 export const BYOK_GEMINI_KEY_STORAGE_KEY = "ahademy.byok.geminiApiKey"
 export const BYOK_REMEMBER_KEY_STORAGE_KEY = "ahademy.byok.rememberKeyOnDevice"
+export const BYOK_ENABLED_PROVIDERS_STORAGE_KEY = "ahademy.byok.enabledProviders"
+
+export const DEFAULT_ENABLED_BYOK_PROVIDERS: Readonly<
+	Record<ByokProviderKind, boolean>
+> = {
+	gemini: true,
+	openai: true,
+	anthropic: true,
+	openrouter: true,
+	ollama: true,
+	lmstudio: true
+}
 
 export const getProviderKeyStorageKey = (provider: ByokProviderKind): string =>
 	provider === "gemini"
@@ -239,11 +252,54 @@ export const subscribeByokStorageCleared = (
 	}
 }
 
+export const readEnabledByokProviders = (): Readonly<
+	Record<ByokProviderKind, boolean>
+> => {
+	const raw = readBrowserLocalString(BYOK_ENABLED_PROVIDERS_STORAGE_KEY).trim()
+	if (raw.length === 0) {
+		return DEFAULT_ENABLED_BYOK_PROVIDERS
+	}
+	const payload = raw.startsWith("disabled=") ? raw.slice("disabled=".length) : raw
+	const disabledSet = new Set<ByokProviderKind>()
+	for (const token of payload.split(",")) {
+		const trimmed = token.trim()
+		if (isByokProviderKind(trimmed)) {
+			disabledSet.add(trimmed)
+		}
+	}
+	const next: Record<ByokProviderKind, boolean> = {
+		gemini: !disabledSet.has("gemini"),
+		openai: !disabledSet.has("openai"),
+		anthropic: !disabledSet.has("anthropic"),
+		openrouter: !disabledSet.has("openrouter"),
+		ollama: !disabledSet.has("ollama"),
+		lmstudio: !disabledSet.has("lmstudio")
+	}
+	const enabledCount = BYOK_PROVIDER_IDS.filter((id) => next[id]).length
+	return enabledCount > 0 ? next : DEFAULT_ENABLED_BYOK_PROVIDERS
+}
+
+export const writeEnabledByokProviders = (
+	next: Readonly<Record<ByokProviderKind, boolean>>
+): void => {
+	const enabledCount = BYOK_PROVIDER_IDS.filter((id) => next[id]).length
+	if (enabledCount === 0) {
+		writeBrowserLocalString(BYOK_ENABLED_PROVIDERS_STORAGE_KEY, "")
+		return
+	}
+	const disabledIds = BYOK_PROVIDER_IDS.filter((id) => !next[id])
+	writeBrowserLocalString(
+		BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
+		disabledIds.length === 0 ? "" : `disabled=${disabledIds.join(",")}`
+	)
+}
+
 export const clearByokBrowserStorage = (): void => {
 	const local = getSafeLocalStorage()
 	const session = getSafeSessionStorage()
 	const keysToClear = [
 		BYOK_REMEMBER_KEY_STORAGE_KEY,
+		BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
 		TUTOR_THREADS_STORAGE_KEY,
 		...BYOK_PROVIDER_IDS.map(getProviderKeyStorageKey)
 	]

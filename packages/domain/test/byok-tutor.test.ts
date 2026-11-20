@@ -35,6 +35,7 @@ import {
 	generateByokHomeworkBreakdown,
 	generateByokHomeworkBreakdownWithTanStackAi,
 	isByokLocalProvider,
+	isPersistedTutorThread,
 	JSON_OUTPUT_INSTRUCTION_SUFFIX,
 	LOCAL_TUTOR_SKILLS,
 	MAX_BYOK_ATTACHMENT_BYTES,
@@ -291,6 +292,15 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 			expect(BYOK_PROVIDER_CATALOG.openrouter.defaultModel).toBe(
 				"google/gemini-2.5-flash"
 			)
+			const openRouterFreeModels =
+				BYOK_PROVIDER_CATALOG.openrouter.builtInModels.filter(
+					(model) => model.isFree === true
+				)
+			expect(openRouterFreeModels.map((model) => model.slug)).toEqual([
+				"openrouter/free",
+				"google/gemma-4-31b-it:free",
+				"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+			])
 			expect(normalizeByokModelSlug("  openai/gpt-5-mini  ")).toBe(
 				"openai/gpt-5-mini"
 			)
@@ -595,6 +605,34 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 			followUpMessages: []
 		}
 		expect(tutorThreadHasUserContent(baseThread)).toBe(true)
+		expect(isPersistedTutorThread(baseThread)).toBe(false)
+		expect(
+			isPersistedTutorThread({
+				...baseThread,
+				followUpMessages: [
+					{ id: "m-1", role: "user", content: "Vì sao g = 10?" }
+				]
+			})
+		).toBe(true)
+		expect(
+			isPersistedTutorThread({
+				...baseThread,
+				attachments: [
+					{
+						attachmentId: "att-1",
+						fileName: "de.png",
+						mimeType: "image/png",
+						dataUrl: "data:image/png;base64,iVBORw0KGgo="
+					}
+				]
+			})
+		).toBe(true)
+		expect(
+			isPersistedTutorThread({
+				...baseThread,
+				breakdown: JSON.parse(sampleBreakdownJson)
+			})
+		).toBe(true)
 
 		const emptyFollowUpHistory = buildTutorFollowUpHistoryMessages({
 			studentQuestion: "Tính L?",

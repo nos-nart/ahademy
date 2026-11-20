@@ -29,6 +29,36 @@ export interface TutorWorkspaceCopy {
 	readonly skillKindStudioBadge: string
 	readonly noBreakdownYetTitle: string
 	readonly noBreakdownYetDescription: string
+	readonly emptyThreadsHeading: string
+	readonly emptyThreadsHint: string
+	readonly newChatAction: string
+	readonly deleteThreadAria: string
+	readonly providerDialogTitle: string
+	readonly providerDialogDescription: string
+	readonly refreshAllProvidersAction: string
+	readonly refreshingProvidersLabel: string
+	readonly checkedJustNowLabel: string
+	readonly providerStatusDisabled: string
+	readonly providerStatusReady: string
+	readonly providerStatusKeySaved: string
+	readonly providerStatusMissingKey: string
+	readonly providerStatusLocal: string
+	readonly providerStatusError: string
+	readonly providerFreeBadge: string
+	readonly providerLocalBadge: string
+	readonly providerConnectionSectionHeading: string
+	readonly providerModelsHeading: string
+	readonly providerSearchModelsPlaceholder: string
+	readonly providerEnabledToggleAria: string
+	readonly providerOpenRouterFreeGuideTitle: string
+	readonly providerOpenRouterFreeGuideBody: string
+	readonly attachMenuAria: string
+	readonly attachMenuTitle: string
+	readonly attachImageAction: string
+	readonly importFileAction: string
+	readonly manualBuilderAction: string
+	readonly analyzeBreakdownAction: string
+	readonly closeExerciseToolsAction: string
 }
 
 export const TUTOR_WORKSPACE_COPY: Readonly<
@@ -51,7 +81,7 @@ export const TUTOR_WORKSPACE_COPY: Readonly<
 		composerSkillHint: "Gõ @ để chọn kỹ năng",
 		emptyChatHeading: "Bạn muốn hỏi gì về bài học này?",
 		emptyChatHint:
-			"Nhập câu hỏi bên dưới hoặc gõ @ để dùng nhanh kỹ năng giải thích và mở Studio.",
+			"Nhập câu hỏi bên dưới, đính kèm ảnh/PDF/DOCX hoặc gõ @ để chọn kỹ năng.",
 		modelSearchPlaceholder: "Tìm mô hình...",
 		modelSearchEmpty: "Không tìm thấy mô hình phù hợp.",
 		configReadyLocalUnchecked:
@@ -66,7 +96,41 @@ export const TUTOR_WORKSPACE_COPY: Readonly<
 		skillKindStudioBadge: "Mở Studio",
 		noBreakdownYetTitle: "Chưa tạo khung lời giải 4 bước",
 		noBreakdownYetDescription:
-			"Nhập đề bài ở tab Đề bài & Bài tập rồi bấm Giải bài toán, hoặc trao đổi trực tiếp ở khung Chat giữa."
+			"Nhập đề bài ở tab Đề bài & Bài tập rồi bấm Giải bài toán, hoặc trao đổi trực tiếp ở khung Chat giữa.",
+		emptyThreadsHeading: "Chưa có cuộc trò chuyện nào",
+		emptyThreadsHint:
+			"Nhập câu hỏi ở khung chat để bắt đầu cuộc trò chuyện mới.",
+		newChatAction: "Cuộc trò chuyện mới",
+		deleteThreadAria: "Xóa cuộc trò chuyện",
+		providerDialogTitle: "Nhà cung cấp AI",
+		providerDialogDescription:
+			"Kết nối BYOK trực tiếp từ trình duyệt. Hỗ trợ miễn phí qua Gemini, OpenRouter (:free), Ollama và LM Studio.",
+		refreshAllProvidersAction: "Kiểm tra tất cả",
+		refreshingProvidersLabel: "Đang kiểm tra...",
+		checkedJustNowLabel: "Vừa kiểm tra",
+		providerStatusDisabled: "Đã tắt",
+		providerStatusReady: "Sẵn sàng",
+		providerStatusKeySaved: "Đã lưu Key",
+		providerStatusMissingKey: "Chưa nhập Key",
+		providerStatusLocal: "Cục bộ · Không cần Key",
+		providerStatusError: "Cần kiểm tra lại",
+		providerFreeBadge: "Miễn phí",
+		providerLocalBadge: "Cục bộ",
+		providerConnectionSectionHeading: "Kết nối & Xác thực",
+		providerModelsHeading: "Mô hình",
+		providerSearchModelsPlaceholder: "Lọc mô hình...",
+		providerEnabledToggleAria: "Bật hoặc tắt nhà cung cấp",
+		providerOpenRouterFreeGuideTitle:
+			"Mẹo dùng mô hình miễn phí (:free) trên OpenRouter",
+		providerOpenRouterFreeGuideBody:
+			"Tạo khóa miễn phí tại openrouter.ai/keys (không cần nạp thẻ) và chọn openrouter/free hoặc các mô hình gắn nhãn Miễn phí bên dưới.",
+		attachMenuAria: "Đính kèm bài tập hoặc nhập file",
+		attachMenuTitle: "Bài tập & Tệp đính kèm",
+		attachImageAction: "Đính kèm ảnh chụp đề",
+		importFileAction: "Nhập đề từ .PDF / .DOCX",
+		manualBuilderAction: "Tự nhập câu hỏi có cấu trúc",
+		analyzeBreakdownAction: "Phân tích suy luận ngược 4 bước",
+		closeExerciseToolsAction: "Thu gọn công cụ bài tập"
 	},
 	en: {
 		backToHomeLabel: "← Ahademy",
@@ -85,7 +149,7 @@ export const TUTOR_WORKSPACE_COPY: Readonly<
 		composerSkillHint: "Type @ for skills",
 		emptyChatHeading: "What would you like to ask?",
 		emptyChatHint:
-			"Ask a question below or type @ to invoke coaching and Studio skills.",
+			"Ask a question below, attach an image/PDF/DOCX, or type @ for skills.",
 		modelSearchPlaceholder: "Search models...",
 		modelSearchEmpty: "No matching models found.",
 		configReadyLocalUnchecked:
@@ -100,7 +164,41 @@ export const TUTOR_WORKSPACE_COPY: Readonly<
 		skillKindStudioBadge: "Open Studio",
 		noBreakdownYetTitle: "No 4-step solution generated yet",
 		noBreakdownYetDescription:
-			"Enter a problem in the Exercise tab and click Generate breakdown, or ask directly in the center Chat canvas."
+			"Enter a problem in the Exercise tab and click Generate breakdown, or ask directly in the center Chat canvas.",
+		emptyThreadsHeading: "No conversations yet",
+		emptyThreadsHint:
+			"Type a question in the chat composer to start a new conversation.",
+		newChatAction: "New chat",
+		deleteThreadAria: "Delete conversation",
+		providerDialogTitle: "AI Providers",
+		providerDialogDescription:
+			"Direct browser BYOK connections. Free options via Gemini, OpenRouter (:free), Ollama, and LM Studio.",
+		refreshAllProvidersAction: "Check all",
+		refreshingProvidersLabel: "Checking...",
+		checkedJustNowLabel: "Checked just now",
+		providerStatusDisabled: "Disabled",
+		providerStatusReady: "Ready",
+		providerStatusKeySaved: "Key configured",
+		providerStatusMissingKey: "API key required",
+		providerStatusLocal: "Local · No key needed",
+		providerStatusError: "Needs attention",
+		providerFreeBadge: "Free",
+		providerLocalBadge: "Local",
+		providerConnectionSectionHeading: "Connection & Auth",
+		providerModelsHeading: "Models",
+		providerSearchModelsPlaceholder: "Filter models...",
+		providerEnabledToggleAria: "Enable or disable provider",
+		providerOpenRouterFreeGuideTitle:
+			"How to use free (:free) models on OpenRouter",
+		providerOpenRouterFreeGuideBody:
+			"Create a free key at openrouter.ai/keys (no credit card needed) and pick openrouter/free or any Free-tagged model below.",
+		attachMenuAria: "Attach exercise or import file",
+		attachMenuTitle: "Exercise & Attachments",
+		attachImageAction: "Attach problem image",
+		importFileAction: "Import from .PDF / .DOCX",
+		manualBuilderAction: "Structured question builder",
+		analyzeBreakdownAction: "Generate 4-step breakdown",
+		closeExerciseToolsAction: "Close exercise tools"
 	}
 }
 

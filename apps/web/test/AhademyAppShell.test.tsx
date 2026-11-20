@@ -1001,8 +1001,10 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			<AhademyAppShell initialTab="tutor" />
 		)
 		expect(tutorHtml).toContain('data-slot="byok-tutor-page"')
-		expect(tutorHtml).toContain('data-slot="byok-provider-select"')
-		expect(tutorHtml).toContain('data-slot="byok-intake-mode-switcher"')
+		expect(tutorHtml).toContain('data-slot="tutor-two-pane-layout"')
+		expect(tutorHtml).toContain('data-slot="tutor-empty-threads"')
+		expect(tutorHtml).toContain('data-slot="tutor-provider-settings-trigger"')
+		expect(tutorHtml).toContain('data-slot="composer-attach-trigger"')
 		expect(tutorHtml).toContain('data-slot="byok-question-queue"')
 		expect(tutorHtml).toContain("Gia sư AI")
 
@@ -1333,21 +1335,36 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(tutorWorkspaceHtml).not.toContain('data-slot="app-header"')
 		expect(tutorWorkspaceHtml).not.toContain('data-slot="app-footer"')
 		expect(tutorWorkspaceHtml).not.toContain("bg-grid-pattern")
-		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-three-pane-layout"')
+		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-two-pane-layout"')
+		expect(tutorWorkspaceHtml).not.toContain(
+			'data-slot="tutor-three-pane-layout"'
+		)
 		expect(tutorWorkspaceHtml).toContain('data-slot="resizable-panel"')
 		expect(tutorWorkspaceHtml).toContain('data-slot="resizable-handle"')
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-left-sidebar"')
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-conversation-tree"')
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-back-home-button"')
+		expect(tutorWorkspaceHtml).not.toContain(
+			'data-slot="tutor-open-studio-button"'
+		)
+		expect(tutorWorkspaceHtml).not.toContain(
+			'data-slot="tutor-provider-setup-toggle"'
+		)
+		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-empty-threads"')
+		expect(tutorWorkspaceHtml).not.toContain(
+			'data-slot="byok-queue-item-button"'
+		)
+		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-sidebar-footer"')
+		expect(tutorWorkspaceHtml).toContain(
+			'data-slot="tutor-provider-settings-trigger"'
+		)
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-center-chat-canvas"')
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-chat-scroll-viewport"')
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-chat-composer-dock"')
-		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-right-inspector"')
-		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-right-panel-tabs"')
-		expect(tutorWorkspaceHtml).toContain('role="tablist"')
-		expect(tutorWorkspaceHtml).toContain('role="tab"')
-		expect(tutorWorkspaceHtml).toContain('role="tabpanel"')
-		expect(tutorWorkspaceHtml).toContain('aria-labelledby=')
+		expect(tutorWorkspaceHtml).not.toContain('data-slot="tutor-right-inspector"')
+		expect(tutorWorkspaceHtml).not.toContain(
+			'data-slot="tutor-right-panel-tabs"'
+		)
 		expect(tutorWorkspaceHtml).toContain('data-slot="ai-provider-icon"')
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-chat-composer"')
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-composer-surface"')
@@ -1356,6 +1373,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			'data-slot="byok-followup-suggestions"'
 		)
 		expect(tutorWorkspaceHtml).toContain("<textarea")
+		expect(tutorWorkspaceHtml).toContain('data-slot="composer-attach-trigger"')
 		expect(tutorWorkspaceHtml).toContain(
 			'data-slot="composer-provider-model-picker"'
 		)
@@ -1365,7 +1383,6 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(tutorWorkspaceHtml).toContain(
 			'data-slot="composer-provider-settings-btn"'
 		)
-		expect(tutorWorkspaceHtml).toContain('data-slot="byok-config-readiness-bar"')
 		expect(tutorWorkspaceHtml).not.toContain(
 			'data-slot="composer-skill-trigger-button"'
 		)
@@ -1847,7 +1864,18 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		const tutorHtml = renderToStaticMarkup(
 			<AhademyAppShell initialTab="tutor" />
 		)
-		expect(tutorHtml).toContain('data-slot="byok-free-key-guide-toggle"')
+		expect(tutorHtml).toContain('data-slot="tutor-provider-settings-trigger"')
+
+		const tutorSettingsDialogHtml = renderToStaticMarkup(
+			<ByokHomeworkSolverDrawer
+				mode="page"
+				initialProvider="gemini"
+				defaultProviderSettingsOpen
+			/>
+		)
+		expect(tutorSettingsDialogHtml).toContain(
+			'data-slot="byok-free-key-guide-toggle"'
+		)
 
 		const progressHtml = renderToStaticMarkup(
 			<AhademyAppShell initialTab="progress" />

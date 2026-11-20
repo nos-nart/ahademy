@@ -39,6 +39,7 @@ import {
 	type ImportedExerciseCandidate,
 	isByokLocalProvider,
 	isByokProviderKind,
+	isPersistedTutorThread,
 	isStudioCanvasToolName,
 	type LocalTutorSkillDefinition,
 	MAX_BYOK_ATTACHMENT_BYTES,
@@ -89,6 +90,7 @@ import {
 	ResizablePanelGroup,
 	Select,
 	SensitiveInput,
+	StatusDot,
 	StemMarkdownRenderer,
 	Textarea
 } from "@ahademy/ui"
@@ -100,9 +102,17 @@ import {
 	ArrowUp,
 	Check,
 	ChevronDown,
+	FileText,
+	Image,
+	ListChecks,
+	Paperclip,
+	Plus,
 	Search,
+	Settings,
 	SlidersHorizontal,
+	Sparkles,
 	Square,
+	Trash2,
 	X
 } from "lucide-react"
 import {
@@ -114,7 +124,7 @@ import {
 	useState
 } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
-import { ConceptStudyStudioSection } from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
+import { TutorProviderSettingsDialog } from "./domains/curriculum/TutorProviderSettingsDialog"
 import {
 	applyConceptMindMapOps,
 	applyConceptWhiteboardOps,
@@ -133,7 +143,12 @@ import {
 	ProviderConfigMachineAtom,
 	type ProviderConfigMachineBridge
 } from "./shared/atom-runtime"
-import { subscribeByokStorageCleared } from "./shared/byok-storage"
+import {
+	DEFAULT_ENABLED_BYOK_PROVIDERS,
+	readEnabledByokProviders,
+	subscribeByokStorageCleared,
+	writeEnabledByokProviders
+} from "./shared/byok-storage"
 
 export interface TutorThreadRunState {
 	readonly phase: "idle" | "generating_breakdown" | "streaming_followup"
@@ -294,6 +309,7 @@ export interface ByokHomeworkSolverDrawerProps {
 		| undefined
 	readonly onOpenFullPageTutor?: (() => void) | undefined
 	readonly onCloseDrawer?: (() => void) | undefined
+	readonly defaultProviderSettingsOpen?: boolean | undefined
 	readonly fetchFn?: typeof globalThis.fetch | undefined
 	readonly providerConfigMachine?: ProviderConfigMachineBridge | undefined
 }
@@ -413,9 +429,41 @@ const createDefaultTutorQueueItem = (input: {
 	)
 }
 
+const deriveThreadTitleFromPrompt = (
+	promptText: string,
+	fallbackLabel: string
+): string => {
+	const cleaned = promptText.replace(/\s+/g, " ").trim()
+	if (cleaned.length === 0) {
+		return fallbackLabel
+	}
+	return cleaned.length > 48 ? `${cleaned.slice(0, 48).trimEnd()}…` : cleaned
+}
+
+const resolveInitialActiveQueueItemId = (
+	queue: ReadonlyArray<TutorQueueQuestionItem>,
+	persistedActiveId: string | undefined,
+	preferredId: string | null
+): string | null => {
+	if (
+		preferredId !== null &&
+		queue.some((item) => item.queueItemId === preferredId)
+	) {
+		return preferredId
+	}
+	if (
+		persistedActiveId !== undefined &&
+		queue.some((item) => item.queueItemId === persistedActiveId)
+	) {
+		return persistedActiveId
+	}
+	return null
+}
+
 const hydrateQueueFromPersistedStore = (input: {
 	readonly persistedStore: PersistedTutorThreadStoreState | null
 	readonly initialQueueItem: TutorQueueQuestionItem
+	readonly hasPersistedInitialContent: boolean
 	readonly hasExternalHandoff: boolean
 	readonly initialQuestion: string
 	readonly initialCoachingDraft: string
@@ -428,50 +476,47 @@ const hydrateQueueFromPersistedStore = (input: {
 }): ReadonlyArray<TutorQueueQuestionItem> => {
 	const hydratedThreads: Array<TutorQueueQuestionItem> =
 		input.persistedStore && input.persistedStore.threads.length > 0
-			? input.persistedStore.threads.map((tItem) => ({
-					queueItemId: tItem.queueItemId,
-					threadId:
-						tItem.threadId ??
-						TutorThreadId.makeUnsafe(`ahademy-byok-${tItem.queueItemId}`),
-					label: tItem.label,
-					sectionLabel: tItem.sectionLabel,
-					studentQuestion: tItem.studentQuestion,
-					studentAttemptMarkdown: tItem.studentAttemptMarkdown,
-					followUpDraft: tItem.followUpDraft ?? "",
-					...(tItem.examQuestion !== undefined
-						? { examQuestion: tItem.examQuestion }
-						: {}),
-					...(tItem.referenceSolutionMarkdown !== undefined
-						? { referenceSolutionMarkdown: tItem.referenceSolutionMarkdown }
-						: {}),
-					attachments: tItem.attachments,
-					breakdown: tItem.breakdown,
-					unlockedHintCount: tItem.unlockedHintCount,
-					isSolutionRevealed: tItem.isSolutionRevealed,
-					followUpMessages: tItem.followUpMessages,
-					...(tItem.modelSelectionByProvider !== undefined
-						? { modelSelectionByProvider: tItem.modelSelectionByProvider }
-						: {}),
-					...(tItem.activeProvider !== undefined
-						? { activeProvider: tItem.activeProvider }
-						: {}),
-					...(tItem.modelSelectionExplicit !== undefined
-						? { modelSelectionExplicit: tItem.modelSelectionExplicit }
-						: {})
-				}))
+			? input.persistedStore.threads
+					.filter((tItem) => isPersistedTutorThread(tItem))
+					.map((tItem) => ({
+						queueItemId: tItem.queueItemId,
+						threadId:
+							tItem.threadId ??
+							TutorThreadId.makeUnsafe(`ahademy-byok-${tItem.queueItemId}`),
+						label: tItem.label,
+						sectionLabel: tItem.sectionLabel,
+						studentQuestion: tItem.studentQuestion,
+						studentAttemptMarkdown: tItem.studentAttemptMarkdown,
+						followUpDraft: tItem.followUpDraft ?? "",
+						...(tItem.examQuestion !== undefined
+							? { examQuestion: tItem.examQuestion }
+							: {}),
+						...(tItem.referenceSolutionMarkdown !== undefined
+							? { referenceSolutionMarkdown: tItem.referenceSolutionMarkdown }
+							: {}),
+						attachments: tItem.attachments,
+						breakdown: tItem.breakdown,
+						unlockedHintCount: tItem.unlockedHintCount,
+						isSolutionRevealed: tItem.isSolutionRevealed,
+						followUpMessages: tItem.followUpMessages,
+						...(tItem.modelSelectionByProvider !== undefined
+							? { modelSelectionByProvider: tItem.modelSelectionByProvider }
+							: {}),
+						...(tItem.activeProvider !== undefined
+							? { activeProvider: tItem.activeProvider }
+							: {}),
+						...(tItem.modelSelectionExplicit !== undefined
+							? { modelSelectionExplicit: tItem.modelSelectionExplicit }
+							: {})
+					}))
 			: []
 
-	if (!input.hasExternalHandoff) {
-		return hydratedThreads.length > 0
-			? hydratedThreads
-			: [input.initialQueueItem]
-	}
-	if (hydratedThreads.length === 0) {
-		return [input.initialQueueItem]
-	}
-	const existingIndex = hydratedThreads.findIndex(
-		(item) => item.queueItemId === input.initialQueueItem.queueItemId
-	)
+	const existingIndex = input.hasExternalHandoff
+		? hydratedThreads.findIndex(
+				(item) => item.queueItemId === input.initialQueueItem.queueItemId
+			)
+		: -1
+
 	if (existingIndex >= 0) {
 		return hydratedThreads.map((item, idx) =>
 			idx === existingIndex
@@ -508,12 +553,12 @@ const hydrateQueueFromPersistedStore = (input: {
 				: item
 		)
 	}
-	const nonEmptyHydrated = hydratedThreads.filter((item) =>
-		tutorThreadHasUserContent(item)
-	)
-	return nonEmptyHydrated.length > 0
-		? [...nonEmptyHydrated, input.initialQueueItem]
-		: [input.initialQueueItem]
+
+	if (input.hasPersistedInitialContent) {
+		return [...hydratedThreads, input.initialQueueItem]
+	}
+
+	return hydratedThreads
 }
 
 const buildStudentTutorContextFromItem = (
@@ -1474,6 +1519,17 @@ export interface ByokFollowUpChatCardProps {
 	readonly onRewindFollowUpTurn: (targetUserMessageId: string) => void
 	readonly onSendFollowUp: (overrideQuestion?: string) => Promise<void> | void
 	readonly onStopStreaming?: (() => void) | undefined
+	readonly attachments?: ReadonlyArray<ByokQuestionAttachment> | undefined
+	readonly onRemoveAttachment?: ((attachmentId: string) => void) | undefined
+	readonly onUploadImageFile?: ((file: File) => void) | undefined
+	readonly onUploadExerciseFile?: ((file: File) => void) | undefined
+	readonly onOpenStructuredBuilder?: (() => void) | undefined
+	readonly onGenerateBreakdown?: (() => void) | undefined
+	readonly isGeneratingBreakdown?: boolean | undefined
+	readonly enabledProviders?:
+		| Readonly<Record<ByokProviderKind, boolean>>
+		| undefined
+	readonly composerOverlaySlot?: ReactNode | undefined
 }
 
 interface FollowUpComposerLocalState {
@@ -1483,6 +1539,7 @@ interface FollowUpComposerLocalState {
 	readonly highlightedSkillIndex: number
 	readonly dismissedSkillRangeStart: number | null
 	readonly modelPickerOpen: boolean
+	readonly attachMenuOpen: boolean
 	readonly pickerProvider: ByokProviderKind | null
 	readonly modelSearchQuery: string
 	readonly highlightedModelIndex: number
@@ -1498,6 +1555,7 @@ const INITIAL_FOLLOWUP_COMPOSER_STATE: FollowUpComposerLocalState = {
 	highlightedSkillIndex: 0,
 	dismissedSkillRangeStart: null,
 	modelPickerOpen: false,
+	attachMenuOpen: false,
 	pickerProvider: null,
 	modelSearchQuery: "",
 	highlightedModelIndex: 0
@@ -1531,7 +1589,16 @@ function ByokFollowUpChatCardBody({
 	onFollowUpDraftChange,
 	onRewindFollowUpTurn,
 	onSendFollowUp,
-	onStopStreaming
+	onStopStreaming,
+	attachments,
+	onRemoveAttachment,
+	onUploadImageFile,
+	onUploadExerciseFile,
+	onOpenStructuredBuilder,
+	onGenerateBreakdown,
+	isGeneratingBreakdown = false,
+	enabledProviders,
+	composerOverlaySlot
 }: Omit<ByokFollowUpChatCardProps, "resetKey">) {
 	const composerUid = useId()
 	const [localState, setLocalState] = useState<FollowUpComposerLocalState>(
@@ -1544,6 +1611,7 @@ function ByokFollowUpChatCardBody({
 		highlightedSkillIndex,
 		dismissedSkillRangeStart,
 		modelPickerOpen,
+		attachMenuOpen,
 		pickerProvider,
 		modelSearchQuery,
 		highlightedModelIndex
@@ -1552,6 +1620,8 @@ function ByokFollowUpChatCardBody({
 	const followUpInputRef = useRef<HTMLTextAreaElement | null>(null)
 	const modelSearchInputRef = useRef<HTMLInputElement | null>(null)
 	const providerRailRef = useRef<HTMLDivElement | null>(null)
+	const imageFileInputRef = useRef<HTMLInputElement | null>(null)
+	const exerciseFileInputRef = useRef<HTMLInputElement | null>(null)
 	const suppressNextLineBreakRef = useRef(false)
 
 	const minimapItems = deriveTutorTimelineMinimapItems(followUpMessages)
@@ -2057,10 +2127,16 @@ function ByokFollowUpChatCardBody({
 		}))
 	}
 
+	const visiblePickerProviders = ALL_PROVIDERS.filter(
+		(provId) => enabledProviders?.[provId] !== false || provId === provider
+	)
 	const focusProviderTabAt = (nextIndex: number) => {
-		const count = ALL_PROVIDERS.length
+		const count = visiblePickerProviders.length
+		if (count === 0) {
+			return
+		}
 		const clamped = ((nextIndex % count) + count) % count
-		const nextProv = ALL_PROVIDERS[clamped]
+		const nextProv = visiblePickerProviders[clamped]
 		if (nextProv === undefined) {
 			return
 		}
@@ -2077,8 +2153,51 @@ function ByokFollowUpChatCardBody({
 		tabs?.[clamped]?.focus()
 	}
 
+	const hasAttachMenuActions =
+		onUploadImageFile !== undefined ||
+		onUploadExerciseFile !== undefined ||
+		onOpenStructuredBuilder !== undefined ||
+		onGenerateBreakdown !== undefined
+
 	const composerNode = (
 		<div data-slot="tutor-chat-composer" className="relative space-y-1.5">
+			{composerOverlaySlot !== undefined && composerOverlaySlot !== null && (
+				<div className="mb-2">{composerOverlaySlot}</div>
+			)}
+
+			{onUploadImageFile !== undefined && (
+				<input
+					ref={imageFileInputRef}
+					type="file"
+					accept="image/png,image/jpeg,image/webp,image/gif"
+					aria-label={workspaceCopy.attachImageAction}
+					className="hidden"
+					onChange={(e) => {
+						const imgFile = e.target.files?.[0]
+						if (imgFile) {
+							onUploadImageFile(imgFile)
+						}
+						e.currentTarget.value = ""
+					}}
+				/>
+			)}
+
+			{onUploadExerciseFile !== undefined && (
+				<input
+					ref={exerciseFileInputRef}
+					type="file"
+					accept=".pdf,.docx,.txt,.md"
+					aria-label={workspaceCopy.importFileAction}
+					className="hidden"
+					onChange={(e) => {
+						const exerciseFile = e.target.files?.[0]
+						if (exerciseFile) {
+							onUploadExerciseFile(exerciseFile)
+						}
+						e.currentTarget.value = ""
+					}}
+				/>
+			)}
 			{isSkillMenuOpen && (
 				<div
 					id={skillMenuId}
@@ -2163,6 +2282,32 @@ function ByokFollowUpChatCardBody({
 				data-slot="tutor-composer-surface"
 				className="rounded border-2 border-border bg-background elevate transition-[color,background-color,border-color,box-shadow] duration-150 ease-out focus-within:border-primary-border focus-within:elevate-primary"
 			>
+				{attachments !== undefined && attachments.length > 0 && (
+					<div
+						data-slot="byok-question-attachments"
+						className="flex flex-wrap items-center gap-1.5 border-b border-border px-3 py-2"
+					>
+						{attachments.map((att) => (
+							<Badge
+								key={att.attachmentId}
+								variant="secondary"
+								className="flex items-center gap-1.5 text-[11px]"
+							>
+								<span className="max-w-[12rem] truncate">{att.fileName}</span>
+								{onRemoveAttachment !== undefined && (
+									<button
+										type="button"
+										aria-label={byokMessages.pickerCancelButton}
+										onClick={() => onRemoveAttachment(att.attachmentId)}
+										className="text-xs font-bold hover:text-destructive"
+									>
+										×
+									</button>
+								)}
+							</Badge>
+						))}
+					</div>
+				)}
 				<textarea
 					ref={followUpInputRef}
 					data-slot="byok-followup-input"
@@ -2306,6 +2451,141 @@ function ByokFollowUpChatCardBody({
 					className="flex items-center justify-between gap-2 px-3 pt-1 pb-2.5"
 				>
 					<div className="flex min-w-0 items-center gap-1.5">
+						{hasAttachMenuActions && (
+							<Popover.Root
+								open={attachMenuOpen}
+								onOpenChange={(nextOpen) =>
+									setLocalState((prev) => ({
+										...prev,
+										attachMenuOpen: nextOpen
+									}))
+								}
+							>
+								<Popover.Trigger
+									type="button"
+									data-slot="composer-attach-trigger"
+									aria-label={workspaceCopy.attachMenuAria}
+									title={workspaceCopy.attachMenuAria}
+									className="inline-flex size-8 shrink-0 items-center justify-center rounded border-2 border-transparent text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-accent-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border data-popup-open:border-primary-border data-popup-open:bg-background data-popup-open:text-foreground data-open:border-primary-border data-open:bg-background data-open:text-foreground"
+								>
+									<Paperclip className="size-3.5" aria-hidden="true" />
+								</Popover.Trigger>
+								<Popover.Portal>
+									<Popover.Positioner
+										side="top"
+										align="start"
+										sideOffset={8}
+										className="isolate z-[100] outline-none"
+									>
+										<Popover.Popup
+											data-slot="composer-attach-popover"
+											onKeyDown={(event) => {
+												if (event.key === "Escape") {
+													event.stopPropagation()
+												}
+											}}
+											className="w-60 p-1.5"
+										>
+											<p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+												{workspaceCopy.attachMenuTitle}
+											</p>
+											<div className="space-y-0.5">
+												{onUploadImageFile !== undefined && (
+													<button
+														type="button"
+														data-slot="composer-attach-image-btn"
+														onClick={() => {
+															setLocalState((prev) => ({
+																...prev,
+																attachMenuOpen: false
+															}))
+															imageFileInputRef.current?.click()
+														}}
+														className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-xs font-medium text-foreground transition-colors duration-150 hover:bg-accent hover:text-accent-foreground"
+													>
+														<Image
+															className="size-3.5 shrink-0 text-muted-foreground"
+															aria-hidden="true"
+														/>
+														<span className="truncate">
+															{workspaceCopy.attachImageAction}
+														</span>
+													</button>
+												)}
+												{onUploadExerciseFile !== undefined && (
+													<button
+														type="button"
+														data-slot="composer-attach-file-btn"
+														onClick={() => {
+															setLocalState((prev) => ({
+																...prev,
+																attachMenuOpen: false
+															}))
+															exerciseFileInputRef.current?.click()
+														}}
+														className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-xs font-medium text-foreground transition-colors duration-150 hover:bg-accent hover:text-accent-foreground"
+													>
+														<FileText
+															className="size-3.5 shrink-0 text-muted-foreground"
+															aria-hidden="true"
+														/>
+														<span className="truncate">
+															{workspaceCopy.importFileAction}
+														</span>
+													</button>
+												)}
+												{onOpenStructuredBuilder !== undefined && (
+													<button
+														type="button"
+														data-slot="composer-attach-manual-btn"
+														onClick={() => {
+															setLocalState((prev) => ({
+																...prev,
+																attachMenuOpen: false
+															}))
+															onOpenStructuredBuilder()
+														}}
+														className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-xs font-medium text-foreground transition-colors duration-150 hover:bg-accent hover:text-accent-foreground"
+													>
+														<ListChecks
+															className="size-3.5 shrink-0 text-muted-foreground"
+															aria-hidden="true"
+														/>
+														<span className="truncate">
+															{workspaceCopy.manualBuilderAction}
+														</span>
+													</button>
+												)}
+												{onGenerateBreakdown !== undefined && (
+													<button
+														type="button"
+														data-slot="composer-attach-breakdown-btn"
+														disabled={isGeneratingBreakdown}
+														onClick={() => {
+															setLocalState((prev) => ({
+																...prev,
+																attachMenuOpen: false
+															}))
+															onGenerateBreakdown()
+														}}
+														className="flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-xs font-medium text-foreground transition-colors duration-150 hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+													>
+														<Sparkles
+															className="size-3.5 shrink-0 text-primary"
+															aria-hidden="true"
+														/>
+														<span className="truncate">
+															{workspaceCopy.analyzeBreakdownAction}
+														</span>
+													</button>
+												)}
+											</div>
+										</Popover.Popup>
+									</Popover.Positioner>
+								</Popover.Portal>
+							</Popover.Root>
+						)}
+
 						{provider !== undefined &&
 							selectedModel !== undefined &&
 							availableModels !== undefined &&
@@ -2380,7 +2660,7 @@ function ByokFollowUpChatCardBody({
 															data-slot="composer-model-picker-provider-rail"
 															className="flex w-11 shrink-0 flex-col items-center gap-1.5 border-r-2 border-border bg-muted/35 py-2"
 														>
-															{ALL_PROVIDERS.map((provId, provIndex) => {
+															{visiblePickerProviders.map((provId, provIndex) => {
 																const isRailActive =
 																	provId === activePickerProvider
 																const provTone = resolveProviderStatusTone(
@@ -2414,7 +2694,7 @@ function ByokFollowUpChatCardBody({
 																			} else if (event.key === "End") {
 																				event.preventDefault()
 																				focusProviderTabAt(
-																					ALL_PROVIDERS.length - 1
+																					visiblePickerProviders.length - 1
 																				)
 																			} else if (event.key === "ArrowRight") {
 																				event.preventDefault()
@@ -2601,9 +2881,24 @@ function ByokFollowUpChatCardBody({
 																					}`}
 																				>
 																					<div className="min-w-0 flex-1">
-																						<p className="truncate text-xs font-semibold text-foreground">
-																							{modelOption.label}
-																						</p>
+																						<div className="flex items-center gap-1.5">
+																							<p className="truncate text-xs font-semibold text-foreground">
+																								{modelOption.label}
+																							</p>
+																							{(modelOption.isFree === true ||
+																								modelOption.slug.endsWith(
+																									":free"
+																								)) && (
+																								<Badge
+																									variant="secondary"
+																									className="shrink-0 px-1.5 py-0 text-[10px]"
+																								>
+																									{
+																										workspaceCopy.providerFreeBadge
+																									}
+																								</Badge>
+																							)}
+																						</div>
 																						<p className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
 																							<AiProviderIcon
 																								provider={activePickerProvider}
@@ -2890,7 +3185,6 @@ export function ByokFollowUpChatCard({
 	return <ByokFollowUpChatCardBody key={resetKey} {...props} />
 }
 
-type TutorRightPanelTab = "problem" | "studio" | "solution"
 type TutorDrawerTab = "chat" | "settings"
 
 interface ByokUiSessionState {
@@ -2900,12 +3194,18 @@ interface ByokUiSessionState {
 		Readonly<Record<ByokProviderKind, ByokProviderProbeResult>>
 	>
 	readonly bannerErrorMessage: string | null
-	readonly rightPanelTab: TutorRightPanelTab
 	readonly drawerTab: TutorDrawerTab
-	readonly studioTab: StudyStudioTabSchema
 	readonly coachingStyleOverride: ByokCoachingStyle | undefined
 	readonly isDrawingOnCanvas: boolean
 	readonly lastCanvasAction: ByokCanvasActionSummary | null
+	readonly draftThread: TutorQueueQuestionItem
+	readonly providerSettingsDialogOpen: boolean
+	readonly providerSettingsSelected: ByokProviderKind
+	readonly enabledProviders: Readonly<Record<ByokProviderKind, boolean>>
+	readonly isRefreshingAllProviders: boolean
+	readonly hasCheckedAnyProvider: boolean
+	readonly providerDialogModelSearch: string
+	readonly showExerciseToolsPanel: boolean
 }
 
 export function ByokHomeworkSolverDrawer({
@@ -2919,7 +3219,6 @@ export function ByokHomeworkSolverDrawer({
 	conceptPack,
 	availableConceptPacks,
 	onSelectConceptId,
-	onAskAiAboutExercise,
 	examQuestion,
 	referenceSolutionMarkdown,
 	coachingStyle,
@@ -2933,6 +3232,7 @@ export function ByokHomeworkSolverDrawer({
 	onFocusStudioTool,
 	onOpenFullPageTutor,
 	onCloseDrawer,
+	defaultProviderSettingsOpen = false,
 	fetchFn,
 	providerConfigMachine = ProviderConfigMachineAtom
 }: ByokHomeworkSolverDrawerProps) {
@@ -2941,7 +3241,6 @@ export function ByokHomeworkSolverDrawer({
 	const workspaceCopy = TUTOR_WORKSPACE_COPY[locale]
 	const drawerUid = useId()
 	const drawerTablistRef = useRef<HTMLDivElement | null>(null)
-	const rightTablistRef = useRef<HTMLDivElement | null>(null)
 
 	const configMachine = providerConfigMachine
 	const configResult = useMachineResult(configMachine.result)
@@ -3065,22 +3364,22 @@ export function ByokHomeworkSolverDrawer({
 	const [intakeMode, setIntakeMode] =
 		useState<ByokExerciseIntakeMode>(initialIntakeMode)
 
-	const hasExternalHandoff =
-		initialQuestion.trim().length > 0 ||
-		examQuestion !== undefined ||
+	const hasPersistedInitialContent =
 		initialBreakdown !== undefined ||
 		(initialFollowUpMessages !== undefined &&
 			initialFollowUpMessages.length > 0)
+
+	const hasExternalHandoff =
+		initialQuestion.trim().length > 0 ||
+		examQuestion !== undefined ||
+		hasPersistedInitialContent
 
 	const initialQueueItemId = examQuestion
 		? `q-item-${examQuestion.questionId}`
 		: "q-item-1"
 
 	const initialCoachingDraft =
-		examQuestion !== undefined &&
-		initialBreakdown === undefined &&
-		(initialFollowUpMessages === undefined ||
-			initialFollowUpMessages.length === 0)
+		examQuestion !== undefined && !hasPersistedInitialContent
 			? initialQuestion
 			: ""
 
@@ -3088,7 +3387,9 @@ export function ByokHomeworkSolverDrawer({
 		queueItemId: initialQueueItemId,
 		label: examQuestion
 			? t.byok.defaultQuestionLabelFormat(examQuestion.questionId)
-			: t.byok.defaultQuestionLabelFormat(1),
+			: hasPersistedInitialContent
+				? t.byok.defaultQuestionLabelFormat(1)
+				: workspaceCopy.newChatAction,
 		sectionLabel: examQuestion
 			? t.byok.examSectionLabel
 			: t.byok.customSectionLabel,
@@ -3106,27 +3407,30 @@ export function ByokHomeworkSolverDrawer({
 		stickyActiveProvider: resolvedInitialProvider
 	})
 
+	const initialHydratedQueue = hydrateQueueFromPersistedStore({
+		persistedStore: decodedPersistedStore,
+		initialQueueItem,
+		hasPersistedInitialContent,
+		hasExternalHandoff,
+		initialQuestion,
+		initialCoachingDraft,
+		examQuestion,
+		referenceSolutionMarkdown,
+		initialBreakdown,
+		initialFollowUpMessages
+	})
+
 	const [questionQueue, setQuestionQueue] = useState<
 		ReadonlyArray<TutorQueueQuestionItem>
-	>(() =>
-		hydrateQueueFromPersistedStore({
-			persistedStore: decodedPersistedStore,
-			initialQueueItem,
-			hasExternalHandoff,
-			initialQuestion,
-			initialCoachingDraft,
-			examQuestion,
-			referenceSolutionMarkdown,
-			initialBreakdown,
-			initialFollowUpMessages
-		})
-	)
+	>(() => initialHydratedQueue)
 
-	const [activeQueueItemId, setActiveQueueItemId] = useState<string>(() =>
-		hasExternalHandoff
-			? initialQueueItem.queueItemId
-			: (decodedPersistedStore?.activeQueueItemId ??
-				initialQueueItem.queueItemId)
+	const [activeQueueItemId, setActiveQueueItemId] = useState<string | null>(
+		() =>
+			resolveInitialActiveQueueItemId(
+				initialHydratedQueue,
+				decodedPersistedStore?.activeQueueItemId,
+				hasExternalHandoff ? initialQueueItem.queueItemId : null
+			)
 	)
 
 	const [importCandidates, setImportCandidates] = useState<
@@ -3149,18 +3453,23 @@ export function ByokHomeworkSolverDrawer({
 			probingProvider: null,
 			connectionProbeByProvider: {},
 			bannerErrorMessage: null,
-			rightPanelTab: initialBreakdown !== undefined ? "solution" : "problem",
 			drawerTab: "chat",
-			studioTab: "flashcards",
 			coachingStyleOverride: coachingStyle,
 			isDrawingOnCanvas: false,
-			lastCanvasAction: null
+			lastCanvasAction: null,
+			draftThread: initialQueueItem,
+			providerSettingsDialogOpen: defaultProviderSettingsOpen,
+			providerSettingsSelected: resolvedInitialProvider,
+			enabledProviders: readEnabledByokProviders(),
+			isRefreshingAllProviders: false,
+			hasCheckedAnyProvider: false,
+			providerDialogModelSearch: "",
+			showExerciseToolsPanel: initialIntakeMode !== "fast_paste"
 		})
 	)
 	const [threadRunsByItemId, setThreadRunsByItemId] = useState<
 		Readonly<Record<string, TutorThreadRunState>>
 	>({})
-	const providerSetupDetailsRef = useRef<HTMLDetailsElement | null>(null)
 	const inFlightControllersRef = useRef<
 		Map<
 			string,
@@ -3170,6 +3479,11 @@ export function ByokHomeworkSolverDrawer({
 	const runGenerationSeqRef = useRef(0)
 	const probeGenerationSeqRef = useRef(0)
 	const followUpTurnSeqRef = useRef(0)
+	const draftSeqRef = useRef(1)
+	const questionQueueRef = useRef(questionQueue)
+	questionQueueRef.current = questionQueue
+	const currentHandoffKey = `${examQuestion?.questionId ?? ""}:${initialQuestion}`
+	const prevHandoffKeyRef = useRef(currentHandoffKey)
 
 	const setBannerError = (nextError: string | null) => {
 		setUiSessionState((prev) => ({
@@ -3200,9 +3514,9 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	const activeItem =
-		questionQueue.find((item) => item.queueItemId === activeQueueItemId) ??
-		questionQueue[0] ??
-		initialQueueItem
+		(activeQueueItemId !== null
+			? questionQueue.find((item) => item.queueItemId === activeQueueItemId)
+			: undefined) ?? uiSessionState.draftThread
 
 	const activeRunState =
 		threadRunsByItemId[activeItem.queueItemId] ?? IDLE_THREAD_RUN_STATE
@@ -3230,8 +3544,16 @@ export function ByokHomeworkSolverDrawer({
 				stickyRecord[k] = v
 			}
 		}
+		const persistedThreads = questionQueue.filter((qItem) =>
+			isPersistedTutorThread(qItem)
+		)
+		const persistedActiveId =
+			activeQueueItemId !== null &&
+			persistedThreads.some((qItem) => qItem.queueItemId === activeQueueItemId)
+				? activeQueueItemId
+				: ""
 		const encoded = encodePersistedTutorThreadStore({
-			threads: questionQueue.map((qItem) => {
+			threads: persistedThreads.map((qItem) => {
 				const modelMap: Record<string, ByokModelSelection> = {}
 				if (qItem.modelSelectionByProvider !== undefined) {
 					for (const [k, v] of Object.entries(qItem.modelSelectionByProvider)) {
@@ -3268,7 +3590,7 @@ export function ByokHomeworkSolverDrawer({
 						: {})
 				}
 			}),
-			activeQueueItemId: activeItem.queueItemId,
+			activeQueueItemId: persistedActiveId,
 			stickyModelSelectionByProvider: stickyRecord,
 			stickyActiveProvider: provider
 		})
@@ -3312,7 +3634,9 @@ export function ByokHomeworkSolverDrawer({
 			queueItemId: initialQueueItemId,
 			label: examQuestion
 				? t.byok.defaultQuestionLabelFormat(examQuestion.questionId)
-				: t.byok.defaultQuestionLabelFormat(1),
+				: hasPersistedInitialContent
+					? t.byok.defaultQuestionLabelFormat(1)
+					: workspaceCopy.newChatAction,
 			sectionLabel: examQuestion
 				? t.byok.examSectionLabel
 				: t.byok.customSectionLabel,
@@ -3334,6 +3658,7 @@ export function ByokHomeworkSolverDrawer({
 		const hydratedQueue = hydrateQueueFromPersistedStore({
 			persistedStore: decodedPersistedStore,
 			initialQueueItem: hydratedBaseItem,
+			hasPersistedInitialContent,
 			hasExternalHandoff,
 			initialQuestion,
 			initialCoachingDraft,
@@ -3342,21 +3667,27 @@ export function ByokHomeworkSolverDrawer({
 			initialBreakdown,
 			initialFollowUpMessages
 		})
+		const nextActiveId = resolveInitialActiveQueueItemId(
+			hydratedQueue,
+			decodedPersistedStore.activeQueueItemId,
+			hasExternalHandoff ? hydratedBaseItem.queueItemId : null
+		)
 		setProvider(hydratedProvider)
 		setStickyModelSelectionByProvider(hydratedStickyMap)
 		setSelectedModel(hydratedModel)
 		setQuestionQueue(hydratedQueue)
-		setActiveQueueItemId(
-			hasExternalHandoff
-				? hydratedBaseItem.queueItemId
-				: (decodedPersistedStore.activeQueueItemId ??
-					hydratedBaseItem.queueItemId)
-		)
+		setActiveQueueItemId(nextActiveId)
+		setUiSessionState((prev) => ({
+			...prev,
+			providerSettingsSelected: hydratedProvider,
+			draftThread: hydratedBaseItem
+		}))
 	}, [
 		configState.customModels,
 		decodedPersistedStore,
 		examQuestion,
 		hasExternalHandoff,
+		hasPersistedInitialContent,
 		initialBreakdown,
 		initialCoachingDraft,
 		initialCustomModels,
@@ -3366,7 +3697,8 @@ export function ByokHomeworkSolverDrawer({
 		initialQuestion,
 		isConfigReady,
 		referenceSolutionMarkdown,
-		t.byok
+		t.byok,
+		workspaceCopy.newChatAction
 	])
 
 	useEffect(() => {
@@ -3401,7 +3733,7 @@ export function ByokHomeworkSolverDrawer({
 			}
 		}
 	}, [
-		activeItem.queueItemId,
+		activeQueueItemId,
 		isConfigReady,
 		provider,
 		questionQueue,
@@ -3431,15 +3763,29 @@ export function ByokHomeworkSolverDrawer({
 			inFlightControllersRef.current.clear()
 			sendConfig(ProviderConfigEvents.RefreshConfig())
 			setLocalBaseUrlDraftByProvider({})
+			draftSeqRef.current += 1
+			const resetDraft = createDefaultTutorQueueItem({
+				queueItemId: `q-item-${Date.now()}-${draftSeqRef.current}`,
+				label: workspaceCopy.newChatAction,
+				sectionLabel: t.byok.customSectionLabel,
+				stickyModelSelectionByProvider: {
+					[initialProvider]: createByokModelSelection(initialProvider)
+				},
+				stickyActiveProvider: initialProvider
+			})
 			setUiSessionState((prev) => ({
 				...prev,
 				probingProvider: null,
 				connectionProbeByProvider: {},
-				bannerErrorMessage: null
+				bannerErrorMessage: null,
+				enabledProviders: DEFAULT_ENABLED_BYOK_PROVIDERS,
+				isRefreshingAllProviders: false,
+				hasCheckedAnyProvider: false,
+				draftThread: resetDraft
 			}))
 			setThreadRunsByItemId({})
-			setQuestionQueue([initialQueueItem])
-			setActiveQueueItemId(initialQueueItem.queueItemId)
+			setQuestionQueue([])
+			setActiveQueueItemId(null)
 		})
 		return () => {
 			unsubscribeCleared()
@@ -3457,7 +3803,7 @@ export function ByokHomeworkSolverDrawer({
 				flushPersistStoreRef.current?.()
 			}
 		}
-	}, [initialQueueItem, sendConfig])
+	}, [initialProvider, sendConfig, t.byok.customSectionLabel, workspaceCopy.newChatAction])
 
 	const updateQueueItemById = (
 		targetQueueItemId: string,
@@ -3473,20 +3819,95 @@ export function ByokHomeworkSolverDrawer({
 	const updateActiveItem = (
 		updater: (current: TutorQueueQuestionItem) => TutorQueueQuestionItem
 	) => {
-		updateQueueItemById(activeItem.queueItemId, updater)
+		if (activeQueueItemId === null) {
+			setUiSessionState((prev) => ({
+				...prev,
+				draftThread: updater(prev.draftThread)
+			}))
+			return
+		}
+		updateQueueItemById(activeQueueItemId, updater)
+	}
+
+	const ensureActiveThreadPromoted = (options?: {
+		readonly labelFromText?: string | undefined
+		readonly studentQuestionOverride?: string | undefined
+		readonly initialMessages?: ReadonlyArray<TutorFollowUpTurn> | undefined
+		readonly clearDraftOnPromote?: boolean | undefined
+	}): TutorQueueQuestionItem => {
+		if (activeQueueItemId !== null) {
+			const existing = questionQueue.find(
+				(item) => item.queueItemId === activeQueueItemId
+			)
+			if (existing !== undefined) {
+				return existing
+			}
+		}
+		const draft = uiSessionState.draftThread
+		const hasIdCollision = questionQueue.some(
+			(item) => item.queueItemId === draft.queueItemId
+		)
+		const promotedId = hasIdCollision
+			? `q-item-${Date.now()}-${++draftSeqRef.current}`
+			: draft.queueItemId
+		const fallbackLabel = t.byok.defaultQuestionLabelFormat(
+			questionQueue.length + 1
+		)
+		const promotedLabel =
+			draft.examQuestion !== undefined
+				? draft.label
+				: deriveThreadTitleFromPrompt(
+						options?.labelFromText ??
+							options?.studentQuestionOverride ??
+							draft.studentQuestion,
+						fallbackLabel
+					)
+		const promoted: TutorQueueQuestionItem = {
+			...draft,
+			queueItemId: promotedId,
+			threadId: hasIdCollision
+				? TutorThreadId.makeUnsafe(`ahademy-byok-${promotedId}`)
+				: draft.threadId,
+			label: promotedLabel,
+			...(options?.studentQuestionOverride !== undefined
+				? { studentQuestion: options.studentQuestionOverride }
+				: {}),
+			...(options?.clearDraftOnPromote === true ? { followUpDraft: "" } : {}),
+			...(options?.initialMessages !== undefined
+				? {
+						followUpMessages: [
+							...draft.followUpMessages,
+							...options.initialMessages
+						]
+					}
+				: {})
+		}
+		setQuestionQueue((prev) =>
+			prev.some((item) => item.queueItemId === promoted.queueItemId)
+				? prev
+				: [...prev, promoted]
+		)
+		setActiveQueueItemId(promoted.queueItemId)
+		return promoted
 	}
 
 	useEffect(() => {
+		if (currentHandoffKey === prevHandoffKeyRef.current) {
+			return
+		}
+		prevHandoffKeyRef.current = currentHandoffKey
 		if (initialQuestion.trim().length === 0 && examQuestion === undefined) {
 			return
 		}
 		const handoffId = examQuestion
 			? `q-item-${examQuestion.questionId}`
 			: "q-item-1"
-		setQuestionQueue((prev) => {
-			const existing = prev.find((item) => item.queueItemId === handoffId)
-			if (existing) {
-				return prev.map((item) =>
+		const existing = questionQueueRef.current.find(
+			(item) => item.queueItemId === handoffId
+		)
+		if (existing !== undefined) {
+			setQuestionQueue((prev) =>
+				prev.map((item) =>
 					item.queueItemId === handoffId
 						? {
 								...item,
@@ -3501,33 +3922,41 @@ export function ByokHomeworkSolverDrawer({
 							}
 						: item
 				)
-			}
-			const added = createDefaultTutorQueueItem({
-				queueItemId: handoffId,
-				label: examQuestion
-					? t.byok.defaultQuestionLabelFormat(examQuestion.questionId)
-					: t.byok.defaultQuestionLabelFormat(prev.length + 1),
-				sectionLabel: examQuestion
-					? t.byok.examSectionLabel
-					: t.byok.customSectionLabel,
-				studentQuestion: initialQuestion,
-				...(examQuestion !== undefined ? { examQuestion } : {}),
-				...(referenceSolutionMarkdown !== undefined
-					? { referenceSolutionMarkdown }
-					: {}),
-				stickyModelSelectionByProvider,
-				stickyActiveProvider: provider
-			})
-			return [...prev, added]
+			)
+			setActiveQueueItemId(handoffId)
+			return
+		}
+		const nextDraft = createDefaultTutorQueueItem({
+			queueItemId: handoffId,
+			label: examQuestion
+				? t.byok.defaultQuestionLabelFormat(examQuestion.questionId)
+				: workspaceCopy.newChatAction,
+			sectionLabel: examQuestion
+				? t.byok.examSectionLabel
+				: t.byok.customSectionLabel,
+			studentQuestion: initialQuestion,
+			followUpDraft: examQuestion !== undefined ? initialQuestion : "",
+			...(examQuestion !== undefined ? { examQuestion } : {}),
+			...(referenceSolutionMarkdown !== undefined
+				? { referenceSolutionMarkdown }
+				: {}),
+			stickyModelSelectionByProvider,
+			stickyActiveProvider: provider
 		})
-		setActiveQueueItemId(handoffId)
+		setUiSessionState((prev) => ({
+			...prev,
+			draftThread: nextDraft
+		}))
+		setActiveQueueItemId(null)
 	}, [
+		currentHandoffKey,
 		examQuestion,
 		initialQuestion,
 		provider,
 		referenceSolutionMarkdown,
 		stickyModelSelectionByProvider,
-		t.byok
+		t.byok,
+		workspaceCopy.newChatAction
 	])
 
 	const applyNewStickySelection = (
@@ -3544,7 +3973,7 @@ export function ByokHomeworkSolverDrawer({
 		setStickyModelSelectionByProvider(nextStickyMap)
 		setQuestionQueue((prev) =>
 			prev.map((item) =>
-				item.queueItemId === activeItem.queueItemId
+				activeQueueItemId !== null && item.queueItemId === activeQueueItemId
 					? setTutorThreadModelSelection(item, selection, { explicit: true })
 					: applyStickyModelSelectionToTutorThread(
 							item,
@@ -3553,6 +3982,19 @@ export function ByokHomeworkSolverDrawer({
 						)
 			)
 		)
+		setUiSessionState((prev) => ({
+			...prev,
+			draftThread:
+				activeQueueItemId === null
+					? setTutorThreadModelSelection(prev.draftThread, selection, {
+							explicit: true
+						})
+					: applyStickyModelSelectionToTutorThread(
+							prev.draftThread,
+							nextStickyMap,
+							nextProvider
+						)
+		}))
 	}
 
 	const handleSelectProvider = (
@@ -3589,15 +4031,18 @@ export function ByokHomeworkSolverDrawer({
 		applyNewStickySelection(provider, resolved)
 	}
 
-	const handleApiKeyChange = (nextKey: string) => {
+	const handleApiKeyChange = (
+		nextKey: string,
+		targetProvider: ByokProviderKind = provider
+	) => {
 		sendConfig(
 			ProviderConfigEvents.SetApiKey({
-				provider,
+				provider: targetProvider,
 				key: nextKey,
 				remember: rememberKeyOnDevice
 			})
 		)
-		clearProviderProbe(provider)
+		clearProviderProbe(targetProvider)
 		setBannerError(null)
 	}
 
@@ -3605,36 +4050,44 @@ export function ByokHomeworkSolverDrawer({
 		sendConfig(
 			ProviderConfigEvents.SetRememberKeyOnDevice({ remember: nextRemember })
 		)
-		if (doesByokProviderRequireApiKey(provider) && apiKey.trim().length > 0) {
-			sendConfig(
-				ProviderConfigEvents.SetApiKey({
-					provider,
-					key: apiKey,
-					remember: nextRemember
-				})
-			)
+		for (const provId of ALL_PROVIDERS) {
+			const provKey = configState.apiKeys[provId]
+			if (doesByokProviderRequireApiKey(provId) && provKey.trim().length > 0) {
+				sendConfig(
+					ProviderConfigEvents.SetApiKey({
+						provider: provId,
+						key: provKey,
+						remember: nextRemember
+					})
+				)
+			}
 		}
 	}
 
-	const handleClearApiKey = () => {
-		sendConfig(ProviderConfigEvents.ClearApiKey({ provider }))
-		clearProviderProbe(provider)
+	const handleClearApiKey = (targetProvider: ByokProviderKind = provider) => {
+		sendConfig(ProviderConfigEvents.ClearApiKey({ provider: targetProvider }))
+		clearProviderProbe(targetProvider)
 		setBannerError(null)
 	}
 
-	const handleLocalBaseUrlChange = (nextBaseUrl: string) => {
+	const handleLocalBaseUrlChange = (
+		nextBaseUrl: string,
+		targetProvider: ByokProviderKind = provider
+	) => {
 		setLocalBaseUrlDraftByProvider((prev) => ({
 			...prev,
-			[provider]: nextBaseUrl
+			[targetProvider]: nextBaseUrl
 		}))
-		clearProviderProbe(provider)
+		clearProviderProbe(targetProvider)
 		if (nextBaseUrl.trim().length === 0) {
-			sendConfig(ProviderConfigEvents.SetBaseUrl({ provider, url: "" }))
+			sendConfig(
+				ProviderConfigEvents.SetBaseUrl({ provider: targetProvider, url: "" })
+			)
 			setBannerError(null)
 			return
 		}
 		const endpointValidation = validateByokProviderBaseUrl(
-			provider,
+			targetProvider,
 			nextBaseUrl
 		)
 		if (!endpointValidation.ok) {
@@ -3643,17 +4096,26 @@ export function ByokHomeworkSolverDrawer({
 		}
 		sendConfig(
 			ProviderConfigEvents.SetBaseUrl({
-				provider,
+				provider: targetProvider,
 				url: endpointValidation.baseUrl
 			})
 		)
 		setBannerError(null)
 	}
 
-	const handleProbeConnection = async () => {
-		const probeProvider = provider
-		const probeModel = selectedModel
-		const probeApiKey = apiKey
+	const handleProbeConnection = async (
+		targetProvider: ByokProviderKind = provider
+	) => {
+		const probeProvider = targetProvider
+		const probeModel =
+			probeProvider === provider
+				? selectedModel
+				: resolveSelectableByokModel(
+						probeProvider,
+						stickyModelSelectionByProvider[probeProvider]?.model,
+						readCustomModelsFor(probeProvider)
+					)
+		const probeApiKey = configState.apiKeys[probeProvider]
 		const probeBaseUrl = isByokLocalProvider(probeProvider)
 			? localBaseUrlByProvider[probeProvider]
 			: undefined
@@ -3689,6 +4151,7 @@ export function ByokHomeworkSolverDrawer({
 		setUiSessionState((prev) => ({
 			...prev,
 			probingProvider: null,
+			hasCheckedAnyProvider: true,
 			connectionProbeByProvider: {
 				...prev.connectionProbeByProvider,
 				[probeProvider]: probeResult
@@ -3697,9 +4160,100 @@ export function ByokHomeworkSolverDrawer({
 		}))
 	}
 
-	const handleSelectDiscoveredModel = (slug: string) => {
-		const currentCustom = effectiveCustomModels
-		const isBuiltIn = providerCatalog.builtInModels.some(
+	const handleRefreshAllProviders = async () => {
+		probeGenerationSeqRef.current += 1
+		const currentGeneration = probeGenerationSeqRef.current
+		const providersToCheck = ALL_PROVIDERS.filter(
+			(provId) =>
+				uiSessionState.enabledProviders[provId] &&
+				(!doesByokProviderRequireApiKey(provId) ||
+					configState.apiKeys[provId].trim().length > 0)
+		)
+		setUiSessionState((prev) => ({
+			...prev,
+			isRefreshingAllProviders: true,
+			probingProvider: null,
+			bannerErrorMessage: null
+		}))
+
+		const probeEntries = await Promise.all(
+			providersToCheck.map(async (provId) => {
+				const probeModel =
+					provId === provider
+						? selectedModel
+						: resolveSelectableByokModel(
+								provId,
+								stickyModelSelectionByProvider[provId]?.model,
+								readCustomModelsFor(provId)
+							)
+				const probeBaseUrl = isByokLocalProvider(provId)
+					? localBaseUrlByProvider[provId]
+					: undefined
+				const result = await Effect.runPromise(
+					probeByokProviderConnection({
+						provider: provId,
+						apiKey: configState.apiKeys[provId],
+						model: probeModel,
+						...(probeBaseUrl !== undefined ? { baseUrl: probeBaseUrl } : {}),
+						...(fetchFn !== undefined ? { fetchFn } : {})
+					})
+				)
+				return [provId, result] as const
+			})
+		)
+
+		if (probeGenerationSeqRef.current !== currentGeneration) {
+			return
+		}
+		setUiSessionState((prev) => {
+			const nextProbes: Partial<
+				Record<ByokProviderKind, ByokProviderProbeResult>
+			> = { ...prev.connectionProbeByProvider }
+			for (const [provId, result] of probeEntries) {
+				nextProbes[provId] = result
+			}
+			return {
+				...prev,
+				isRefreshingAllProviders: false,
+				hasCheckedAnyProvider: true,
+				connectionProbeByProvider: nextProbes
+			}
+		})
+	}
+
+	const handleToggleProviderEnabled = (
+		targetProvider: ByokProviderKind,
+		nextEnabled: boolean
+	) => {
+		const currentEnabled = uiSessionState.enabledProviders
+		const nextMap: Record<ByokProviderKind, boolean> = {
+			...currentEnabled,
+			[targetProvider]: nextEnabled
+		}
+		const remainingEnabled = ALL_PROVIDERS.filter((provId) => nextMap[provId])
+		if (remainingEnabled.length === 0) {
+			return
+		}
+		writeEnabledByokProviders(nextMap)
+		setUiSessionState((prev) => ({
+			...prev,
+			enabledProviders: nextMap
+		}))
+		if (!nextEnabled && targetProvider === provider) {
+			const fallbackProvider = remainingEnabled[0]
+			if (fallbackProvider !== undefined) {
+				handleSelectProvider(fallbackProvider)
+			}
+		}
+	}
+
+	const handleSelectDiscoveredModel = (
+		slug: string,
+		targetProvider: ByokProviderKind = provider
+	) => {
+		const targetCatalog = BYOK_PROVIDER_CATALOG[targetProvider]
+		const currentCustom = readCustomModelsFor(targetProvider)
+		const isBuiltIn = targetCatalog.builtInModels.some(
 			(entry) => entry.slug === slug
 		)
 		const isAlreadyCustom = currentCustom.includes(slug)
@@ -3707,7 +4261,7 @@ export function ByokHomeworkSolverDrawer({
 		let resolvedSlug = slug
 		if (!isBuiltIn && !isAlreadyCustom) {
 			const validation = validateCustomByokModelSlug(
-				provider,
+				targetProvider,
 				slug,
 				currentCustom
 			)
@@ -3715,20 +4269,42 @@ export function ByokHomeworkSolverDrawer({
 				resolvedSlug = validation.slug
 				resolvedCustom = readCustomByokModelEntries(
 					[...currentCustom, validation.slug],
-					provider
+					targetProvider
 				).map((entry) => entry.slug)
-				customModelsMutatedRef.current[provider] = true
+				customModelsMutatedRef.current[targetProvider] = true
 				sendConfig(
 					ProviderConfigEvents.SetCustomModels({
-						provider,
+						provider: targetProvider,
 						models: [...resolvedCustom]
 					})
 				)
 			}
 		}
-		handleSelectModel(resolvedSlug, resolvedCustom)
+		if (!uiSessionState.enabledProviders[targetProvider]) {
+			const nextEnabled: Record<ByokProviderKind, boolean> = {
+				...uiSessionState.enabledProviders,
+				[targetProvider]: true
+			}
+			writeEnabledByokProviders(nextEnabled)
+			setUiSessionState((prev) => ({
+				...prev,
+				enabledProviders: nextEnabled
+			}))
+		}
+		if (targetProvider !== provider) {
+			setProvider(targetProvider)
+			const finalSlug = resolveSelectableByokModel(
+				targetProvider,
+				resolvedSlug,
+				resolvedCustom
+			)
+			setSelectedModel(finalSlug)
+			applyNewStickySelection(targetProvider, finalSlug)
+		} else {
+			handleSelectModel(resolvedSlug, resolvedCustom)
+		}
 		setUiSessionState((prev) => {
-			const existingProbe = prev.connectionProbeByProvider[provider]
+			const existingProbe = prev.connectionProbeByProvider[targetProvider]
 			if (existingProbe === undefined) {
 				return prev
 			}
@@ -3737,7 +4313,7 @@ export function ByokHomeworkSolverDrawer({
 				bannerErrorMessage: null,
 				connectionProbeByProvider: {
 					...prev.connectionProbeByProvider,
-					[provider]: {
+					[targetProvider]: {
 						...existingProbe,
 						status: "ready",
 						selectedModelAvailable: true,
@@ -3753,10 +4329,12 @@ export function ByokHomeworkSolverDrawer({
 		...readCustomByokModelEntries(effectiveCustomModels, provider)
 	]
 
-	const handleAddCustomModel = () => {
-		const currentCustom = effectiveCustomModels
+	const handleAddCustomModel = (
+		targetProvider: ByokProviderKind = provider
+	) => {
+		const currentCustom = readCustomModelsFor(targetProvider)
 		const validation = validateCustomByokModelSlug(
-			provider,
+			targetProvider,
 			customModelDraft,
 			currentCustom
 		)
@@ -3774,32 +4352,41 @@ export function ByokHomeworkSolverDrawer({
 		}
 		const updated = readCustomByokModelEntries(
 			[...currentCustom, validation.slug],
-			provider
+			targetProvider
 		).map((e) => e.slug)
-		customModelsMutatedRef.current[provider] = true
+		customModelsMutatedRef.current[targetProvider] = true
 		sendConfig(
 			ProviderConfigEvents.SetCustomModels({
-				provider,
+				provider: targetProvider,
 				models: [...updated]
 			})
 		)
-		handleSelectModel(validation.slug, updated)
+		if (targetProvider === provider) {
+			handleSelectModel(validation.slug, updated)
+		}
 		setCustomModelDraft("")
 		setBannerError(null)
 	}
 
-	const handleRemoveCustomModel = (slugToRemove: string) => {
-		const currentCustom = effectiveCustomModels
+	const handleRemoveCustomModel = (
+		slugToRemove: string,
+		targetProvider: ByokProviderKind = provider
+	) => {
+		const currentCustom = readCustomModelsFor(targetProvider)
 		const updated = currentCustom.filter((slug) => slug !== slugToRemove)
-		customModelsMutatedRef.current[provider] = true
+		customModelsMutatedRef.current[targetProvider] = true
 		sendConfig(
 			ProviderConfigEvents.SetCustomModels({
-				provider,
+				provider: targetProvider,
 				models: [...updated]
 			})
 		)
-		if (selectedModel === slugToRemove) {
-			const fallback = resolveSelectableByokModel(provider, undefined, updated)
+		if (targetProvider === provider && selectedModel === slugToRemove) {
+			const fallback = resolveSelectableByokModel(
+				targetProvider,
+				undefined,
+				updated
+			)
 			handleSelectModel(fallback, updated)
 		}
 	}
@@ -3949,9 +4536,10 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	const handleImageAttachmentUpload = (file: File) => {
-		const targetQueueItemId = activeItem.queueItemId
+		const targetSnapshot = activeItem
+		const targetQueueItemId = targetSnapshot.queueItemId
 		const candidateMime = (file.type || "image/png").trim().toLowerCase()
-		if (activeItem.attachments.length >= MAX_BYOK_ATTACHMENTS_PER_QUESTION) {
+		if (targetSnapshot.attachments.length >= MAX_BYOK_ATTACHMENTS_PER_QUESTION) {
 			setBannerError(
 				t.byok.attachmentTooManyErrorFormat(MAX_BYOK_ATTACHMENTS_PER_QUESTION)
 			)
@@ -3975,36 +4563,61 @@ export function ByokHomeworkSolverDrawer({
 			if (dataUrl.length === 0) {
 				return
 			}
-			updateQueueItemById(targetQueueItemId, (curr) => {
-				const validation = validateByokAttachmentInput({
-					existingCount: curr.attachments.length,
-					mimeType: candidateMime,
-					dataUrl,
-					byteSize: file.size
-				})
-				if (!validation.ok) {
-					const errorText =
-						validation.reason === "too_many_attachments"
-							? t.byok.attachmentTooManyErrorFormat(
-									MAX_BYOK_ATTACHMENTS_PER_QUESTION
-								)
-							: validation.reason === "file_too_large"
-								? t.byok.attachmentTooLargeError
-								: t.byok.attachmentUnsupportedMimeError
-					setBannerError(errorText)
-					return curr
-				}
-				const attachment: ByokQuestionAttachment = {
-					attachmentId: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-					fileName: file.name,
-					mimeType: validation.mimeType,
-					dataUrl
-				}
-				return {
-					...curr,
-					attachments: [...curr.attachments, attachment]
-				}
+			const existingInQueue = questionQueueRef.current.find(
+				(item) => item.queueItemId === targetQueueItemId
+			)
+			const baseItem = existingInQueue ?? targetSnapshot
+			const validation = validateByokAttachmentInput({
+				existingCount: baseItem.attachments.length,
+				mimeType: candidateMime,
+				dataUrl,
+				byteSize: file.size
 			})
+			if (!validation.ok) {
+				const errorText =
+					validation.reason === "too_many_attachments"
+						? t.byok.attachmentTooManyErrorFormat(
+								MAX_BYOK_ATTACHMENTS_PER_QUESTION
+							)
+						: validation.reason === "file_too_large"
+							? t.byok.attachmentTooLargeError
+							: t.byok.attachmentUnsupportedMimeError
+				setBannerError(errorText)
+				return
+			}
+			const attachment: ByokQuestionAttachment = {
+				attachmentId: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+				fileName: file.name,
+				mimeType: validation.mimeType,
+				dataUrl
+			}
+			setQuestionQueue((prev) => {
+				const exists = prev.some(
+					(item) => item.queueItemId === targetQueueItemId
+				)
+				if (exists) {
+					return prev.map((item) =>
+						item.queueItemId === targetQueueItemId
+							? { ...item, attachments: [...item.attachments, attachment] }
+							: item
+					)
+				}
+				const promoted: TutorQueueQuestionItem = {
+					...targetSnapshot,
+					label:
+						targetSnapshot.examQuestion !== undefined
+							? targetSnapshot.label
+							: deriveThreadTitleFromPrompt(
+									targetSnapshot.studentQuestion ||
+										targetSnapshot.followUpDraft ||
+										file.name,
+									t.byok.defaultQuestionLabelFormat(prev.length + 1)
+								),
+					attachments: [...targetSnapshot.attachments, attachment]
+				}
+				return [...prev, promoted]
+			})
+			setActiveQueueItemId(targetQueueItemId)
 		}
 		reader.readAsDataURL(file)
 	}
@@ -4135,17 +4748,67 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	const handleAddBlankQuestionToQueue = () => {
-		const nextIndex = questionQueue.length + 1
-		const queueItemId = `q-item-${Date.now()}-${nextIndex}`
-		const newItem = createDefaultTutorQueueItem({
+		draftSeqRef.current += 1
+		const queueItemId = `q-item-${Date.now()}-${draftSeqRef.current}`
+		const nextDraft = createDefaultTutorQueueItem({
 			queueItemId,
-			label: t.byok.defaultQuestionLabelFormat(nextIndex),
+			label: workspaceCopy.newChatAction,
 			sectionLabel: t.byok.customSectionLabel,
 			stickyModelSelectionByProvider,
 			stickyActiveProvider: provider
 		})
-		setQuestionQueue((prev) => [...prev, newItem])
-		setActiveQueueItemId(newItem.queueItemId)
+		setUiSessionState((prev) => ({
+			...prev,
+			bannerErrorMessage: null,
+			draftThread: nextDraft
+		}))
+		setActiveQueueItemId(null)
+	}
+
+	const handleDeleteQueueItem = (targetQueueItemId: string) => {
+		const inFlight = inFlightControllersRef.current.get(targetQueueItemId)
+		if (inFlight !== undefined) {
+			inFlight.controller.abort()
+			inFlightControllersRef.current.delete(targetQueueItemId)
+		}
+		setThreadRunsByItemId((prev) => {
+			if (!(targetQueueItemId in prev)) {
+				return prev
+			}
+			const { [targetQueueItemId]: _removed, ...rest } = prev
+			return rest
+		})
+		const targetIndex = questionQueue.findIndex(
+			(item) => item.queueItemId === targetQueueItemId
+		)
+		if (targetIndex < 0) {
+			return
+		}
+		const nextQueue = questionQueue.filter(
+			(item) => item.queueItemId !== targetQueueItemId
+		)
+		setQuestionQueue(nextQueue)
+		if (activeQueueItemId === targetQueueItemId) {
+			const fallback =
+				nextQueue[targetIndex] ?? nextQueue[targetIndex - 1] ?? null
+			if (fallback !== null) {
+				setActiveQueueItemId(fallback.queueItemId)
+			} else {
+				draftSeqRef.current += 1
+				const nextDraft = createDefaultTutorQueueItem({
+					queueItemId: `q-item-${Date.now()}-${draftSeqRef.current}`,
+					label: workspaceCopy.newChatAction,
+					sectionLabel: t.byok.customSectionLabel,
+					stickyModelSelectionByProvider,
+					stickyActiveProvider: provider
+				})
+				setUiSessionState((prev) => ({
+					...prev,
+					draftThread: nextDraft
+				}))
+				setActiveQueueItemId(null)
+			}
+		}
 	}
 
 	const createByokAdapterForRun = (
@@ -4219,8 +4882,8 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	const handleGenerate = async () => {
-		const targetItem = activeItem
-		const targetQueueItemId = targetItem.queueItemId
+		const currentSnapshot = activeItem
+		const currentQueueItemId = currentSnapshot.queueItemId
 		const targetProvider = provider
 		const targetModel = selectedModel
 		const targetApiKey = apiKey
@@ -4230,7 +4893,7 @@ export function ByokHomeworkSolverDrawer({
 			doesByokProviderRequireApiKey(targetProvider) &&
 			targetApiKey.trim().length === 0
 		) {
-			setThreadRunState(targetQueueItemId, {
+			setThreadRunState(currentQueueItemId, {
 				...IDLE_THREAD_RUN_STATE,
 				errorMessage: t.byok.missingKeyError
 			})
@@ -4242,19 +4905,45 @@ export function ByokHomeworkSolverDrawer({
 				localBaseUrlByProvider[targetProvider]
 			)
 			if (!endpointCheck.ok) {
-				setThreadRunState(targetQueueItemId, {
+				setThreadRunState(currentQueueItemId, {
 					...IDLE_THREAD_RUN_STATE,
 					errorMessage: t.byok.errorEndpointBlocked
 				})
 				return
 			}
 		}
-		if (targetItem.studentQuestion.trim().length === 0) {
-			setThreadRunState(targetQueueItemId, {
+		const effectiveStudentQuestion =
+			currentSnapshot.studentQuestion.trim().length > 0
+				? currentSnapshot.studentQuestion.trim()
+				: currentSnapshot.followUpDraft.trim()
+		if (effectiveStudentQuestion.length === 0) {
+			setThreadRunState(currentQueueItemId, {
 				...IDLE_THREAD_RUN_STATE,
 				errorMessage: t.byok.missingQuestionError
 			})
 			return
+		}
+
+		const wasAlreadyInQueue =
+			activeQueueItemId !== null &&
+			questionQueue.some((item) => item.queueItemId === activeQueueItemId)
+		const targetItem = wasAlreadyInQueue
+			? currentSnapshot.studentQuestion.trim().length > 0
+				? currentSnapshot
+				: { ...currentSnapshot, studentQuestion: effectiveStudentQuestion }
+			: ensureActiveThreadPromoted({
+					labelFromText: effectiveStudentQuestion,
+					studentQuestionOverride: effectiveStudentQuestion
+				})
+		const targetQueueItemId = targetItem.queueItemId
+		if (
+			wasAlreadyInQueue &&
+			currentSnapshot.studentQuestion.trim().length === 0
+		) {
+			updateQueueItemById(targetQueueItemId, (curr) => ({
+				...curr,
+				studentQuestion: effectiveStudentQuestion
+			}))
 		}
 
 		inFlightControllersRef.current.get(targetQueueItemId)?.controller.abort()
@@ -4292,7 +4981,7 @@ export function ByokHomeworkSolverDrawer({
 				threadId: targetItem.threadId,
 				signal: controller.signal,
 				...buildStudentTutorContextFromItem(targetItem, {
-					studentQuestion: targetItem.studentQuestion,
+					studentQuestion: effectiveStudentQuestion,
 					conceptId,
 					conceptPack,
 					coachingStyle
@@ -4314,7 +5003,7 @@ export function ByokHomeworkSolverDrawer({
 			}))
 			setUiSessionState((prev) => ({
 				...prev,
-				rightPanelTab: "solution"
+				showExerciseToolsPanel: false
 			}))
 			setThreadRunState(targetQueueItemId, {
 				phase: "idle",
@@ -4349,21 +5038,21 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	const handleSendFollowUp = async (overrideQuestion?: string) => {
-		const targetItem = activeItem
-		const targetQueueItemId = targetItem.queueItemId
-		if (inFlightControllersRef.current.has(targetQueueItemId)) {
+		const currentSnapshot = activeItem
+		const currentQueueItemId = currentSnapshot.queueItemId
+		if (inFlightControllersRef.current.has(currentQueueItemId)) {
 			return
 		}
 		const targetProvider = provider
 		const targetModel = selectedModel
 		const targetApiKey = apiKey
-		const previousDraft = targetItem.followUpDraft
+		const previousDraft = currentSnapshot.followUpDraft
 
 		const isOverride =
 			overrideQuestion !== undefined && overrideQuestion.trim().length > 0
 		const trimmedQuestion = isOverride
 			? overrideQuestion.trim()
-			: targetItem.followUpDraft.trim()
+			: currentSnapshot.followUpDraft.trim()
 		if (trimmedQuestion.length === 0) {
 			return
 		}
@@ -4371,28 +5060,23 @@ export function ByokHomeworkSolverDrawer({
 			trimmedQuestion,
 			locale
 		)
-		if (
-			skillEnrichment.studioTabOverride !== undefined ||
-			skillEnrichment.coachingStyleOverride !== undefined
-		) {
+		if (skillEnrichment.coachingStyleOverride !== undefined) {
 			setUiSessionState((prev) => ({
 				...prev,
-				...(skillEnrichment.studioTabOverride !== undefined
-					? {
-							rightPanelTab: "studio",
-							studioTab: skillEnrichment.studioTabOverride
-						}
-					: {}),
-				...(skillEnrichment.coachingStyleOverride !== undefined
-					? { coachingStyleOverride: skillEnrichment.coachingStyleOverride }
-					: {})
+				coachingStyleOverride: skillEnrichment.coachingStyleOverride
 			}))
+		}
+		if (
+			skillEnrichment.studioTabOverride === "whiteboard" ||
+			skillEnrichment.studioTabOverride === "mindmap"
+		) {
+			onFocusStudioTool?.(skillEnrichment.studioTabOverride)
 		}
 		if (
 			doesByokProviderRequireApiKey(targetProvider) &&
 			targetApiKey.trim().length === 0
 		) {
-			setThreadRunState(targetQueueItemId, {
+			setThreadRunState(currentQueueItemId, {
 				...IDLE_THREAD_RUN_STATE,
 				errorMessage: t.byok.missingKeyError
 			})
@@ -4404,7 +5088,7 @@ export function ByokHomeworkSolverDrawer({
 				localBaseUrlByProvider[targetProvider]
 			)
 			if (!endpointCheck.ok) {
-				setThreadRunState(targetQueueItemId, {
+				setThreadRunState(currentQueueItemId, {
 					...IDLE_THREAD_RUN_STATE,
 					errorMessage: t.byok.errorEndpointBlocked
 				})
@@ -4439,17 +5123,29 @@ export function ByokHomeworkSolverDrawer({
 			skillEnrichment.coachingStyleOverride ??
 			uiSessionState.coachingStyleOverride ??
 			coachingStyle
-		const baseContext = buildStudentTutorContextFromItem(targetItem, {
-			studentQuestion: targetItem.studentQuestion,
+		const baseContext = buildStudentTutorContextFromItem(currentSnapshot, {
+			studentQuestion: currentSnapshot.studentQuestion,
 			conceptId,
 			conceptPack,
 			coachingStyle: resolvedCoachingStyle
 		})
 		const priorMessages = buildTutorFollowUpHistoryMessages({
 			...baseContext,
-			breakdown: targetItem.breakdown,
-			followUpMessages: targetItem.followUpMessages
+			breakdown: currentSnapshot.breakdown,
+			followUpMessages: currentSnapshot.followUpMessages
 		})
+
+		const wasAlreadyInQueue =
+			activeQueueItemId !== null &&
+			questionQueue.some((item) => item.queueItemId === activeQueueItemId)
+		const targetItem = wasAlreadyInQueue
+			? currentSnapshot
+			: ensureActiveThreadPromoted({
+					labelFromText: trimmedQuestion,
+					initialMessages: [userTurn, assistantTurn],
+					clearDraftOnPromote: !isOverride
+				})
+		const targetQueueItemId = targetItem.queueItemId
 
 		inFlightControllersRef.current.get(targetQueueItemId)?.controller.abort()
 		const controller = new AbortController()
@@ -4460,11 +5156,13 @@ export function ByokHomeworkSolverDrawer({
 			generation
 		})
 
-		updateQueueItemById(targetQueueItemId, (curr) => ({
-			...curr,
-			followUpDraft: isOverride ? curr.followUpDraft : "",
-			followUpMessages: [...curr.followUpMessages, userTurn, assistantTurn]
-		}))
+		if (wasAlreadyInQueue) {
+			updateQueueItemById(targetQueueItemId, (curr) => ({
+				...curr,
+				followUpDraft: isOverride ? curr.followUpDraft : "",
+				followUpMessages: [...curr.followUpMessages, userTurn, assistantTurn]
+			}))
+		}
 		setBannerError(null)
 		setThreadRunState(targetQueueItemId, {
 			phase: "streaming_followup",
@@ -4478,7 +5176,7 @@ export function ByokHomeworkSolverDrawer({
 		let nativeCanvasToolExecuted = false
 
 		let activeStudioToolInTurn: StudyStudioTabSchema =
-			activeStudioTool ?? uiSessionState.studioTab
+			activeStudioTool ?? "whiteboard"
 		const activeConceptPack = conceptPack
 		const fallbackMindMapRoot =
 			activeConceptPack !== undefined
@@ -4566,11 +5264,6 @@ export function ByokHomeworkSolverDrawer({
 						},
 						focusTool: (tool) => {
 							activeStudioToolInTurn = tool
-							setUiSessionState((prev) => ({
-								...prev,
-								rightPanelTab: "studio",
-								studioTab: tool
-							}))
 							onFocusStudioTool?.(tool)
 							return {
 								ok: true as const,
@@ -4918,11 +5611,6 @@ export function ByokHomeworkSolverDrawer({
 
 	const handleViewInStudio = () => {
 		const targetTool = visibleCanvasAction?.kind ?? "whiteboard"
-		setUiSessionState((prev) => ({
-			...prev,
-			rightPanelTab: "studio",
-			studioTab: targetTool
-		}))
 		if (onFocusStudioTool !== undefined) {
 			onFocusStudioTool(targetTool)
 			return
@@ -4934,11 +5622,12 @@ export function ByokHomeworkSolverDrawer({
 
 	const handleOpenProviderSettings = () => {
 		if (mode === "page") {
-			const detailsEl = providerSetupDetailsRef.current
-			if (detailsEl !== null) {
-				detailsEl.open = true
-				detailsEl.scrollIntoView?.({ behavior: "smooth", block: "nearest" })
-			}
+			setUiSessionState((prev) => ({
+				...prev,
+				providerSettingsDialogOpen: true,
+				providerSettingsSelected: provider,
+				providerDialogModelSearch: ""
+			}))
 			return
 		}
 		setUiSessionState((prev) => ({
@@ -4949,7 +5638,7 @@ export function ByokHomeworkSolverDrawer({
 
 	const providerConfigPanelNode = (
 		<ByokProviderConfigPanel
-			compact={mode === "page"}
+			compact={false}
 			locale={locale}
 			provider={provider}
 			selectedModel={selectedModel}
@@ -4967,16 +5656,18 @@ export function ByokHomeworkSolverDrawer({
 			onSelectProvider={handleSelectProvider}
 			onSelectModel={(next) => handleSelectModel(next)}
 			onCustomModelDraftChange={setCustomModelDraft}
-			onAddCustomModel={handleAddCustomModel}
-			onRemoveCustomModel={handleRemoveCustomModel}
-			onApiKeyChange={handleApiKeyChange}
-			onLocalBaseUrlChange={handleLocalBaseUrlChange}
+			onAddCustomModel={() => handleAddCustomModel(provider)}
+			onRemoveCustomModel={(slug) => handleRemoveCustomModel(slug, provider)}
+			onApiKeyChange={(next) => handleApiKeyChange(next, provider)}
+			onLocalBaseUrlChange={(next) => handleLocalBaseUrlChange(next, provider)}
 			onToggleRememberKeyOnDevice={handleToggleRememberKeyOnDevice}
-			onClearApiKey={handleClearApiKey}
+			onClearApiKey={() => handleClearApiKey(provider)}
 			onProbeConnection={() => {
-				void handleProbeConnection()
+				void handleProbeConnection(provider)
 			}}
-			onSelectDiscoveredModel={handleSelectDiscoveredModel}
+			onSelectDiscoveredModel={(slug) =>
+				handleSelectDiscoveredModel(slug, provider)
+			}
 		/>
 	)
 
@@ -5151,37 +5842,6 @@ export function ByokHomeworkSolverDrawer({
 				/>
 			</div>
 
-			{activeItem.attachments.length > 0 && (
-				<div
-					data-slot="byok-question-attachments"
-					className="flex flex-wrap items-center gap-2"
-				>
-					{activeItem.attachments.map((att) => (
-						<Badge
-							key={att.attachmentId}
-							variant="secondary"
-							className="flex items-center gap-1.5"
-						>
-							<span>{att.fileName}</span>
-							<button
-								type="button"
-								onClick={() =>
-									updateActiveItem((curr) => ({
-										...curr,
-										attachments: curr.attachments.filter(
-											(item) => item.attachmentId !== att.attachmentId
-										)
-									}))
-								}
-								className="text-xs font-bold hover:text-destructive"
-							>
-								×
-							</button>
-						</Badge>
-					))}
-				</div>
-			)}
-
 			{displayedErrorMessage && (
 				<p role="alert" className="text-xs font-medium text-destructive">
 					{displayedErrorMessage}
@@ -5236,6 +5896,60 @@ export function ByokHomeworkSolverDrawer({
 			)}
 		</div>
 	)
+
+	const composerOverlayNode: ReactNode =
+		mode === "page"
+			? uiSessionState.showExerciseToolsPanel
+				? (
+						<div
+							data-slot="tutor-exercise-tools-panel"
+							className="max-h-[50vh] space-y-2.5 overflow-y-auto rounded border-2 border-border bg-background p-3 elevate"
+						>
+							<div className="flex items-center justify-between gap-2 border-b border-border pb-2">
+								<span className="text-xs font-bold text-foreground">
+									{workspaceCopy.attachMenuTitle}
+								</span>
+								<Button
+									type="button"
+									size="xs"
+									variant="ghost"
+									data-slot="tutor-close-exercise-tools-btn"
+									onClick={() =>
+										setUiSessionState((prev) => ({
+											...prev,
+											showExerciseToolsPanel: false
+										}))
+									}
+								>
+									{workspaceCopy.closeExerciseToolsAction}
+								</Button>
+							</div>
+							{exerciseProblemEditorNode}
+						</div>
+					)
+				: importCandidates.length > 0
+					? (
+							<ByokImportPickerModal
+								importCandidates={importCandidates}
+								filteredCandidates={filteredCandidates}
+								selectedCandidateIds={selectedCandidateIds}
+								importFilterQuery={importFilterQuery}
+								byokMessages={t.byok}
+								onFilterQueryChange={setImportFilterQuery}
+								onToggleCandidateSelection={(candidateId, checked) => {
+									setSelectedCandidateIds((prev) =>
+										checked
+											? [...prev, candidateId]
+											: prev.filter((id) => id !== candidateId)
+									)
+								}}
+								onImportSingle={handleImportSingleCandidate}
+								onImportBatch={handleImportBatchCandidates}
+								onCancel={() => setImportCandidates([])}
+							/>
+						)
+					: undefined
+			: undefined
 
 	const breakdownSolutionNode = breakdown ? (
 		<div className="space-y-5">
@@ -5406,9 +6120,7 @@ export function ByokHomeworkSolverDrawer({
 			key={activeItem.queueItemId}
 			resetKey={activeItem.queueItemId}
 			variant="canvas"
-			headerSlot={
-				mode === "drawer" ? (breakdownSolutionNode ?? undefined) : undefined
-			}
+			headerSlot={breakdownSolutionNode ?? undefined}
 			followUpMessages={activeItem.followUpMessages}
 			followUpDraft={activeItem.followUpDraft}
 			suggestedFollowUps={suggestedFollowUps}
@@ -5431,17 +6143,55 @@ export function ByokHomeworkSolverDrawer({
 			connectionProbeByProvider={uiSessionState.connectionProbeByProvider}
 			hasKeyByProvider={hasKeyByProvider}
 			hasConfiguredAuth={hasConfiguredAuth}
+			enabledProviders={uiSessionState.enabledProviders}
+			attachments={activeItem.attachments}
+			onRemoveAttachment={(attachmentId) =>
+				updateActiveItem((curr) => ({
+					...curr,
+					attachments: curr.attachments.filter(
+						(item) => item.attachmentId !== attachmentId
+					)
+				}))
+			}
+			onUploadImageFile={
+				mode === "page" ? handleImageAttachmentUpload : undefined
+			}
+			onUploadExerciseFile={
+				mode === "page"
+					? (file) => {
+							void handleFileUpload(file)
+						}
+					: undefined
+			}
+			onOpenStructuredBuilder={
+				mode === "page"
+					? () => {
+							setIntakeMode("manual_structured")
+							setUiSessionState((prev) => ({
+								...prev,
+								showExerciseToolsPanel: true
+							}))
+						}
+					: undefined
+			}
+			onGenerateBreakdown={
+				mode === "page"
+					? () => {
+							void handleGenerate()
+						}
+					: undefined
+			}
+			isGeneratingBreakdown={isGenerating}
+			composerOverlaySlot={composerOverlayNode}
 			onSelectProvider={handleSelectProvider}
 			onSelectModel={(next) => handleSelectModel(next)}
 			onOpenProviderSettings={handleOpenProviderSettings}
 			onSelectLocalSkill={(skill) => {
-				if (skill.kind === "studio" && skill.studioTab !== undefined) {
-					const targetStudioTab = skill.studioTab
-					setUiSessionState((prev) => ({
-						...prev,
-						rightPanelTab: "studio",
-						studioTab: targetStudioTab
-					}))
+				if (
+					skill.kind === "studio" &&
+					(skill.studioTab === "whiteboard" || skill.studioTab === "mindmap")
+				) {
+					onFocusStudioTool?.(skill.studioTab)
 				} else if (
 					skill.kind === "coaching" &&
 					skill.coachingStyle !== undefined
@@ -5463,29 +6213,6 @@ export function ByokHomeworkSolverDrawer({
 			onStopStreaming={() => handleStopTurn(activeItem.queueItemId)}
 		/>
 	)
-
-	const rightPanelTabOrder: ReadonlyArray<TutorRightPanelTab> =
-		conceptPack !== undefined
-			? ["problem", "studio", "solution"]
-			: ["problem", "solution"]
-
-	const focusRightPanelTabAt = (nextIndex: number) => {
-		const count = rightPanelTabOrder.length
-		const clamped = ((nextIndex % count) + count) % count
-		const nextTab = rightPanelTabOrder[clamped]
-		if (nextTab === undefined) {
-			return
-		}
-		setUiSessionState((prev) => ({
-			...prev,
-			rightPanelTab: nextTab
-		}))
-		const tabs =
-			rightTablistRef.current?.querySelectorAll<HTMLButtonElement>(
-				'[role="tab"]'
-			)
-		tabs?.[clamped]?.focus()
-	}
 
 	const drawerTabOrder: ReadonlyArray<TutorDrawerTab> = ["chat", "settings"]
 
@@ -5517,6 +6244,38 @@ export function ByokHomeworkSolverDrawer({
 						(pack) => pack.conceptId !== conceptPack.conceptId
 					)
 				: []
+		const activeProviderTone = resolveProviderStatusTone(
+			provider,
+			uiSessionState.connectionProbeByProvider[provider],
+			hasKeyByProvider[provider]
+		)
+		const activeProviderDotStatus: "online" | "offline" | "away" | "busy" =
+			activeProviderTone === "ready"
+				? "online"
+				: activeProviderTone === "error"
+					? "busy"
+					: !hasKeyByProvider[provider] &&
+						  doesByokProviderRequireApiKey(provider)
+						? "offline"
+						: "away"
+		const customModelsByProvider: Readonly<
+			Record<ByokProviderKind, ReadonlyArray<string>>
+		> = {
+			gemini: readCustomModelsFor("gemini"),
+			openai: readCustomModelsFor("openai"),
+			anthropic: readCustomModelsFor("anthropic"),
+			openrouter: readCustomModelsFor("openrouter"),
+			ollama: readCustomModelsFor("ollama"),
+			lmstudio: readCustomModelsFor("lmstudio")
+		}
+		const apiKeyByProvider: Readonly<Record<ByokProviderKind, string>> = {
+			gemini: configState.apiKeys.gemini,
+			openai: configState.apiKeys.openai,
+			anthropic: configState.apiKeys.anthropic,
+			openrouter: configState.apiKeys.openrouter,
+			ollama: configState.apiKeys.ollama,
+			lmstudio: configState.apiKeys.lmstudio
+		}
 
 		return (
 			<aside
@@ -5526,15 +6285,20 @@ export function ByokHomeworkSolverDrawer({
 			>
 				<ResizablePanelGroup
 					orientation="horizontal"
-					data-slot="tutor-three-pane-layout"
+					data-slot="tutor-two-pane-layout"
 					className="h-full w-full bg-background"
 				>
-					<ResizablePanel defaultSize={20} minSize={14} className="h-full">
+					<ResizablePanel
+						defaultSize="280px"
+						minSize="220px"
+						maxSize="420px"
+						className="h-full"
+					>
 						<div
 							data-slot="tutor-left-sidebar"
 							className="flex h-full min-w-0 flex-col overflow-hidden bg-muted/15"
 						>
-							<div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-3 py-2.5">
+							<div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-border bg-background px-3 py-2.5">
 								<div className="flex min-w-0 items-center gap-1.5">
 									{onBackToLearn !== undefined && (
 										<Button
@@ -5548,28 +6312,20 @@ export function ByokHomeworkSolverDrawer({
 										</Button>
 									)}
 									<span className="truncate text-xs font-bold text-foreground">
-										{t.nav.tutor} • {t.byok.title}
+										{t.nav.tutor}
 									</span>
-									{onOpenStudioPage !== undefined && (
-										<Button
-											type="button"
-											size="xs"
-											variant="secondary"
-											data-slot="tutor-open-studio-button"
-											onClick={onOpenStudioPage}
-										>
-											{workspaceCopy.openStudioLabel}
-										</Button>
-									)}
 								</div>
 								<Button
 									type="button"
-									size="xs"
+									size="icon"
 									variant="default"
 									data-slot="byok-add-queue-question-btn"
+									aria-label={workspaceCopy.newChatAction}
+									title={workspaceCopy.newChatAction}
 									onClick={handleAddBlankQuestionToQueue}
+									className="size-7 shrink-0"
 								>
-									+
+									<Plus className="size-4" aria-hidden="true" />
 								</Button>
 							</div>
 
@@ -5644,64 +6400,115 @@ export function ByokHomeworkSolverDrawer({
 										<span className="truncate">
 											▾ {conceptPack?.title ?? t.byok.title}
 										</span>
-										<Badge variant="secondary" className="text-[10px]">
-											{questionQueue.length}
-										</Badge>
+										{questionQueue.length > 0 && (
+											<Badge variant="secondary" className="text-[10px]">
+												{questionQueue.length}
+											</Badge>
+										)}
 									</div>
 
 									<div
 										data-slot="byok-question-queue"
-										className="ml-2.5 space-y-1 border-l border-border pl-2"
+										className={
+											questionQueue.length > 0
+												? "ml-2.5 space-y-1 border-l border-border pl-2"
+												: "px-1"
+										}
 									>
-										{questionQueue.map((qItem, idx) => {
-											const isActive =
-												qItem.queueItemId === activeItem.queueItemId
-											const qRunState =
-												threadRunsByItemId[qItem.queueItemId] ??
-												IDLE_THREAD_RUN_STATE
-											const isQRunning = qRunState.phase !== "idle"
-											return (
-												<button
-													key={qItem.queueItemId}
-													type="button"
-													data-slot="byok-queue-item-button"
-													onClick={() =>
-														handleSelectQueueItem(qItem.queueItemId)
-													}
-													className={`flex w-full flex-col items-start gap-0.5 rounded px-2.5 py-1.5 text-left text-xs transition-colors duration-150 ${
-														isActive
-															? "bg-primary/12 font-semibold text-foreground"
-															: "bg-transparent text-muted-foreground hover:bg-background/70 hover:text-foreground"
-													}`}
-												>
-													<div className="flex w-full items-center justify-between gap-1">
-														<span className="truncate text-foreground">
-															{qItem.label ||
-																t.byok.defaultQuestionLabelFormat(idx + 1)}
-														</span>
-														<Badge
-															variant={
-																isQRunning
-																	? "secondary"
-																	: qItem.breakdown !== null
-																		? "default"
-																		: "outline"
+										{questionQueue.length === 0 ? (
+											<div
+												data-slot="tutor-empty-threads"
+												className="space-y-1 rounded-sm px-2 py-4 text-center"
+											>
+												<p className="text-xs font-semibold text-foreground">
+													{workspaceCopy.emptyThreadsHeading}
+												</p>
+												<p className="text-[11px] leading-relaxed text-muted-foreground">
+													{workspaceCopy.emptyThreadsHint}
+												</p>
+											</div>
+										) : (
+											questionQueue.map((qItem, idx) => {
+												const isActive =
+													activeQueueItemId !== null &&
+													qItem.queueItemId === activeQueueItemId
+												const qRunState =
+													threadRunsByItemId[qItem.queueItemId] ??
+													IDLE_THREAD_RUN_STATE
+												const isQRunning = qRunState.phase !== "idle"
+												const itemDisplayLabel =
+													qItem.label ||
+													t.byok.defaultQuestionLabelFormat(idx + 1)
+												return (
+													<div
+														key={qItem.queueItemId}
+														data-slot="byok-queue-item-row"
+														className={`group flex items-start gap-1 rounded-sm px-1.5 py-1 transition-colors duration-150 ${
+															isActive
+																? "bg-primary/12 text-foreground"
+																: "bg-transparent text-muted-foreground hover:bg-background/70 hover:text-foreground"
+														}`}
+													>
+														<button
+															type="button"
+															data-slot="byok-queue-item-button"
+															onClick={() =>
+																handleSelectQueueItem(qItem.queueItemId)
 															}
+															className="flex min-w-0 flex-1 flex-col items-start gap-0.5 px-1 py-0.5 text-left text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
 														>
-															{isQRunning
-																? t.byok.streamingIndicator
-																: qItem.breakdown !== null
-																	? t.byok.queueStatusSolved
-																	: t.byok.queueStatusDraft}
-														</Badge>
+															<div className="flex w-full items-center justify-between gap-1">
+																<span
+																	className={`truncate text-foreground ${
+																		isActive ? "font-semibold" : ""
+																	}`}
+																>
+																	{itemDisplayLabel}
+																</span>
+																<Badge
+																	variant={
+																		isQRunning
+																			? "secondary"
+																			: qItem.breakdown !== null
+																				? "default"
+																				: "outline"
+																	}
+																	className="shrink-0 px-1.5 py-0 text-[10px]"
+																>
+																	{isQRunning
+																		? t.byok.streamingIndicator
+																		: qItem.breakdown !== null
+																			? t.byok.queueStatusSolved
+																			: `${qItem.followUpMessages.length}`}
+																</Badge>
+															</div>
+															<span className="line-clamp-1 w-full text-[11px] text-muted-foreground">
+																{qItem.studentQuestion.trim() ||
+																	qItem.followUpMessages[0]?.content.trim() ||
+																	t.byok.queueEmptyQuestion}
+															</span>
+														</button>
+														<Button
+															type="button"
+															size="icon"
+															variant="ghost"
+															data-slot="byok-delete-thread-button"
+															aria-label={`${workspaceCopy.deleteThreadAria}: ${itemDisplayLabel}`}
+															title={workspaceCopy.deleteThreadAria}
+															onClick={() =>
+																handleDeleteQueueItem(qItem.queueItemId)
+															}
+															className="mt-0.5 size-6 shrink-0 opacity-60 hover:text-destructive hover:opacity-100"
+														>
+															<Trash2
+																className="size-3.5"
+																aria-hidden="true"
+															/>
+														</Button>
 													</div>
-													<span className="line-clamp-1 w-full text-[11px] text-muted-foreground">
-														{qItem.studentQuestion.trim() ||
-															t.byok.queueEmptyQuestion}
-													</span>
-												</button>
-											)
-										})}
+												)
+											})
+										)}
 									</div>
 								</div>
 
@@ -5720,7 +6527,7 @@ export function ByokHomeworkSolverDrawer({
 													type="button"
 													data-slot="tutor-tree-folder-item"
 													onClick={() => onSelectConceptId?.(pack.conceptId)}
-													className="flex w-full items-center justify-between gap-1.5 rounded px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors duration-150 hover:bg-background/80 hover:text-foreground"
+													className="flex w-full items-center justify-between gap-1.5 rounded-sm px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors duration-150 hover:bg-background/80 hover:text-foreground"
 												>
 													<span className="truncate">▸ {pack.title}</span>
 												</button>
@@ -5730,25 +6537,34 @@ export function ByokHomeworkSolverDrawer({
 								)}
 							</div>
 
-							<div className="shrink-0 border-t border-border bg-background px-3 py-2">
-								<details ref={providerSetupDetailsRef} className="group text-xs">
-									<summary
-										data-slot="tutor-provider-setup-toggle"
-										className="cursor-pointer select-none font-semibold text-foreground"
-									>
-										{workspaceCopy.providerSetupToggleLabel}
-									</summary>
-									<div className="mt-2.5 max-h-72 overflow-y-auto border-t border-border pt-2.5">
-										{providerConfigPanelNode}
-									</div>
-								</details>
+							<div
+								data-slot="tutor-sidebar-footer"
+								className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-border bg-background px-3 py-2"
+							>
+								<Button
+									type="button"
+									size="icon"
+									variant="ghost"
+									data-slot="tutor-provider-settings-trigger"
+									aria-label={workspaceCopy.providerSetupToggleLabel}
+									title={workspaceCopy.providerSetupToggleLabel}
+									onClick={handleOpenProviderSettings}
+									className="relative size-8"
+								>
+									<Settings className="size-4" aria-hidden="true" />
+									<StatusDot
+										size="sm"
+										status={activeProviderDotStatus}
+										className="absolute right-1 bottom-1"
+									/>
+								</Button>
 							</div>
 						</div>
 					</ResizablePanel>
 
 					<ResizableHandle withHandle />
 
-					<ResizablePanel defaultSize={52} minSize={30} className="h-full">
+					<ResizablePanel minSize="50%" className="h-full">
 						<div
 							data-slot="tutor-center-chat-canvas"
 							className="flex h-full min-w-0 flex-col overflow-hidden bg-background"
@@ -5764,7 +6580,10 @@ export function ByokHomeworkSolverDrawer({
 										</span>
 									)}
 									<span className="text-sm font-bold text-foreground">
-										{activeItem.label}
+										{activeQueueItemId === null &&
+										activeItem.examQuestion === undefined
+											? workspaceCopy.newChatAction
+											: activeItem.label}
 									</span>
 									{activeItem.examQuestion !== undefined && (
 										<Badge
@@ -5794,212 +6613,72 @@ export function ByokHomeworkSolverDrawer({
 							{followUpChatCardNode}
 						</div>
 					</ResizablePanel>
-
-					<ResizableHandle withHandle />
-
-					<ResizablePanel defaultSize={28} minSize={20} className="h-full">
-						<div
-							data-slot="tutor-right-inspector"
-							className="flex h-full min-w-0 flex-col overflow-hidden bg-muted/10"
-						>
-							<div
-								ref={rightTablistRef}
-								role="tablist"
-								aria-label={t.byok.title}
-								data-slot="tutor-right-panel-tabs"
-								className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-background px-3 py-2"
-							>
-								<button
-									id={`${drawerUid}-right-tab-problem`}
-									type="button"
-									role="tab"
-									tabIndex={uiSessionState.rightPanelTab === "problem" ? 0 : -1}
-									aria-selected={uiSessionState.rightPanelTab === "problem"}
-									aria-controls={`${drawerUid}-right-panel-problem`}
-									data-slot="tutor-right-tab-problem"
-									onKeyDown={(event) => {
-										const currentIdx = rightPanelTabOrder.indexOf("problem")
-										if (event.key === "ArrowRight") {
-											event.preventDefault()
-											focusRightPanelTabAt(currentIdx + 1)
-										} else if (event.key === "ArrowLeft") {
-											event.preventDefault()
-											focusRightPanelTabAt(currentIdx - 1)
-										} else if (event.key === "Home") {
-											event.preventDefault()
-											focusRightPanelTabAt(0)
-										} else if (event.key === "End") {
-											event.preventDefault()
-											focusRightPanelTabAt(rightPanelTabOrder.length - 1)
-										}
-									}}
-									onClick={() =>
-										setUiSessionState((prev) => ({
-											...prev,
-											rightPanelTab: "problem"
-										}))
-									}
-									className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border ${
-										uiSessionState.rightPanelTab === "problem"
-											? "bg-primary text-primary-foreground"
-											: "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-									}`}
-								>
-									{workspaceCopy.rightTabProblemLabel}
-								</button>
-								{conceptPack !== undefined && (
-									<button
-										id={`${drawerUid}-right-tab-studio`}
-										type="button"
-										role="tab"
-										tabIndex={
-											uiSessionState.rightPanelTab === "studio" ? 0 : -1
-										}
-										aria-selected={uiSessionState.rightPanelTab === "studio"}
-										aria-controls={`${drawerUid}-right-panel-studio`}
-										data-slot="tutor-right-tab-studio"
-										onKeyDown={(event) => {
-											const currentIdx = rightPanelTabOrder.indexOf("studio")
-											if (event.key === "ArrowRight") {
-												event.preventDefault()
-												focusRightPanelTabAt(currentIdx + 1)
-											} else if (event.key === "ArrowLeft") {
-												event.preventDefault()
-												focusRightPanelTabAt(currentIdx - 1)
-											} else if (event.key === "Home") {
-												event.preventDefault()
-												focusRightPanelTabAt(0)
-											} else if (event.key === "End") {
-												event.preventDefault()
-												focusRightPanelTabAt(rightPanelTabOrder.length - 1)
-											}
-										}}
-										onClick={() =>
-											setUiSessionState((prev) => ({
-												...prev,
-												rightPanelTab: "studio"
-											}))
-										}
-										className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border ${
-											uiSessionState.rightPanelTab === "studio"
-												? "bg-primary text-primary-foreground"
-												: "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-										}`}
-									>
-										{workspaceCopy.rightTabStudioLabel}
-									</button>
-								)}
-								<button
-									id={`${drawerUid}-right-tab-solution`}
-									type="button"
-									role="tab"
-									tabIndex={
-										uiSessionState.rightPanelTab === "solution" ? 0 : -1
-									}
-									aria-selected={uiSessionState.rightPanelTab === "solution"}
-									aria-controls={`${drawerUid}-right-panel-solution`}
-									data-slot="tutor-right-tab-solution"
-									onKeyDown={(event) => {
-										const currentIdx = rightPanelTabOrder.indexOf("solution")
-										if (event.key === "ArrowRight") {
-											event.preventDefault()
-											focusRightPanelTabAt(currentIdx + 1)
-										} else if (event.key === "ArrowLeft") {
-											event.preventDefault()
-											focusRightPanelTabAt(currentIdx - 1)
-										} else if (event.key === "Home") {
-											event.preventDefault()
-											focusRightPanelTabAt(0)
-										} else if (event.key === "End") {
-											event.preventDefault()
-											focusRightPanelTabAt(rightPanelTabOrder.length - 1)
-										}
-									}}
-									onClick={() =>
-										setUiSessionState((prev) => ({
-											...prev,
-											rightPanelTab: "solution"
-										}))
-									}
-									className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border ${
-										uiSessionState.rightPanelTab === "solution"
-											? "bg-primary text-primary-foreground"
-											: "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-									}`}
-								>
-									{workspaceCopy.rightTabSolutionLabel}
-								</button>
-							</div>
-
-							<div className="flex-1 overflow-y-auto overscroll-y-contain p-4">
-								<div
-									id={`${drawerUid}-right-panel-problem`}
-									role="tabpanel"
-									aria-labelledby={`${drawerUid}-right-tab-problem`}
-									data-slot="tutor-right-problem-panel"
-									className={
-										uiSessionState.rightPanelTab === "problem"
-											? "space-y-4"
-											: "hidden space-y-4"
-									}
-								>
-									{exerciseProblemEditorNode}
-								</div>
-
-								{conceptPack !== undefined && (
-									<div
-										id={`${drawerUid}-right-panel-studio`}
-										role="tabpanel"
-										aria-labelledby={`${drawerUid}-right-tab-studio`}
-										data-slot="tutor-right-studio-panel"
-										className={
-											uiSessionState.rightPanelTab === "studio"
-												? "space-y-4"
-												: "hidden space-y-4"
-										}
-									>
-										<ConceptStudyStudioSection
-											resetKey={conceptPack.conceptId}
-											pack={conceptPack}
-											layout="stacked"
-											activeTab={uiSessionState.studioTab}
-											onSelectTab={(nextTab) =>
-												setUiSessionState((prev) => ({
-													...prev,
-													studioTab: nextTab
-												}))
-											}
-											onAskAiAboutExercise={onAskAiAboutExercise}
-										/>
-									</div>
-								)}
-
-								<div
-									id={`${drawerUid}-right-panel-solution`}
-									role="tabpanel"
-									aria-labelledby={`${drawerUid}-right-tab-solution`}
-									data-slot="tutor-right-solution-panel"
-									className={
-										uiSessionState.rightPanelTab === "solution"
-											? "space-y-4"
-											: "hidden space-y-4"
-									}
-								>
-									{breakdownSolutionNode ?? (
-										<div className="space-y-1 rounded bg-muted/25 p-4">
-											<h3 className="text-sm font-bold text-foreground">
-												{workspaceCopy.noBreakdownYetTitle}
-											</h3>
-											<p className="text-xs text-muted-foreground">
-												{workspaceCopy.noBreakdownYetDescription}
-											</p>
-										</div>
-									)}
-								</div>
-							</div>
-						</div>
-					</ResizablePanel>
 				</ResizablePanelGroup>
+
+				<TutorProviderSettingsDialog
+					open={uiSessionState.providerSettingsDialogOpen}
+					onOpenChange={(nextOpen) =>
+						setUiSessionState((prev) => ({
+							...prev,
+							providerSettingsDialogOpen: nextOpen
+						}))
+					}
+					activeProvider={provider}
+					activeModel={selectedModel}
+					selectedProvider={uiSessionState.providerSettingsSelected}
+					onSelectProviderTab={(nextProv) => {
+						setCustomModelDraft("")
+						setUiSessionState((prev) => ({
+							...prev,
+							providerSettingsSelected: nextProv,
+							providerDialogModelSearch: ""
+						}))
+					}}
+					enabledProviders={uiSessionState.enabledProviders}
+					onToggleProviderEnabled={handleToggleProviderEnabled}
+					apiKeyByProvider={apiKeyByProvider}
+					apiKeyLabelByProvider={apiKeyLabelsByProvider}
+					localBaseUrlByProvider={localBaseUrlByProvider}
+					customModelsByProvider={customModelsByProvider}
+					modelsByProvider={modelsByProvider}
+					rememberKeyOnDevice={rememberKeyOnDevice}
+					connectionProbeByProvider={uiSessionState.connectionProbeByProvider}
+					probingProvider={uiSessionState.probingProvider}
+					isRefreshingAll={uiSessionState.isRefreshingAllProviders}
+					hasCheckedAny={uiSessionState.hasCheckedAnyProvider}
+					modelSearchQuery={uiSessionState.providerDialogModelSearch}
+					customModelDraft={customModelDraft}
+					byokMessages={t.byok}
+					workspaceCopy={workspaceCopy}
+					onModelSearchChange={(next) =>
+						setUiSessionState((prev) => ({
+							...prev,
+							providerDialogModelSearch: next
+						}))
+					}
+					onCustomModelDraftChange={setCustomModelDraft}
+					onAddCustomModel={(targetProv) => handleAddCustomModel(targetProv)}
+					onRemoveCustomModel={(targetProv, slug) =>
+						handleRemoveCustomModel(slug, targetProv)
+					}
+					onApiKeyChange={(targetProv, nextKey) =>
+						handleApiKeyChange(nextKey, targetProv)
+					}
+					onClearApiKey={(targetProv) => handleClearApiKey(targetProv)}
+					onLocalBaseUrlChange={(targetProv, nextUrl) =>
+						handleLocalBaseUrlChange(nextUrl, targetProv)
+					}
+					onToggleRememberKeyOnDevice={handleToggleRememberKeyOnDevice}
+					onSelectActiveModel={(targetProv, slug) =>
+						handleSelectDiscoveredModel(slug, targetProv)
+					}
+					onTestConnection={(targetProv) => {
+						void handleProbeConnection(targetProv)
+					}}
+					onRefreshAll={() => {
+						void handleRefreshAllProviders()
+					}}
+				/>
 			</aside>
 		)
 	}

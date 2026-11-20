@@ -935,10 +935,6 @@ function AhademyAppShellBody({
 						availableConceptPacks={seedPacks}
 						onSelectConceptId={(nextId) => setSelectedConceptId(nextId)}
 						onBackToLearn={() => selectTab("learn")}
-						onOpenStudioPage={() => selectTab("studio")}
-						onAskAiAboutExercise={(request) => {
-							setActiveAiRequest(request)
-						}}
 						onShareAnalogy={(analogy) => {
 							submitCommunityAnalogyInAtoms(registry, {
 								conceptId: activeConcept.conceptId,

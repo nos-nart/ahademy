@@ -233,6 +233,13 @@ export const isByokProviderKind = (
 	typeof value === "string" &&
 	(BYOK_PROVIDER_IDS as ReadonlyArray<string>).includes(value)
 
+export interface ByokModelOption {
+	readonly slug: string
+	readonly label: string
+	readonly supportsVision: boolean
+	readonly isFree?: boolean | undefined
+}
+
 export interface ByokProviderCatalogEntry {
 	readonly id: ByokProviderKind
 	readonly label: string
@@ -243,11 +250,7 @@ export interface ByokProviderCatalogEntry {
 	readonly defaultBaseUrl: string
 	readonly requiresApiKey: boolean
 	readonly isLocal: boolean
-	readonly builtInModels: ReadonlyArray<{
-		readonly slug: string
-		readonly label: string
-		readonly supportsVision: boolean
-	}>
+	readonly builtInModels: ReadonlyArray<ByokModelOption>
 }
 
 export const BYOK_PROVIDER_CATALOG: Readonly<
@@ -368,6 +371,24 @@ export const BYOK_PROVIDER_CATALOG: Readonly<
 		requiresApiKey: true,
 		isLocal: false,
 		builtInModels: [
+			{
+				slug: "openrouter/free",
+				label: "OpenRouter Free Models Router",
+				supportsVision: true,
+				isFree: true
+			},
+			{
+				slug: "google/gemma-4-31b-it:free",
+				label: "Google Gemma 4 31B",
+				supportsVision: true,
+				isFree: true
+			},
+			{
+				slug: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+				label: "NVIDIA Nemotron 3 Nano Reasoning",
+				supportsVision: true,
+				isFree: true
+			},
 			{
 				slug: "google/gemini-2.5-flash",
 				label: "Google Gemini 2.5 Flash (qua OpenRouter)",
@@ -1078,6 +1099,7 @@ export interface CustomByokModelEntry {
 	readonly slug: string
 	readonly label: string
 	readonly supportsVision: boolean
+	readonly isFree?: boolean | undefined
 }
 
 export const readCustomByokModelEntries = (
@@ -4750,6 +4772,15 @@ export type PersistedTutorThreadStoreStorage =
 const decodeTutorThreadStorageOption = Schema.decodeUnknownOption(
 	PersistedTutorThreadStoreStorageSchema
 )
+
+export const isPersistedTutorThread = (thread: {
+	readonly attachments: ReadonlyArray<ByokQuestionAttachment>
+	readonly breakdown: ByokHomeworkBreakdown | null
+	readonly followUpMessages: ReadonlyArray<TutorFollowUpTurn>
+}): boolean =>
+	thread.followUpMessages.length > 0 ||
+	thread.breakdown !== null ||
+	thread.attachments.length > 0
 
 export const tutorThreadHasUserContent = (thread: {
 	readonly studentQuestion: string

@@ -19,6 +19,7 @@ import { AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
 import {
+	BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
 	BYOK_GEMINI_KEY_STORAGE_KEY,
 	BYOK_REMEMBER_KEY_STORAGE_KEY,
 	ByokFollowUpChatCard,
@@ -27,10 +28,12 @@ import {
 	clearByokProviderApiKey,
 	MESSAGES,
 	readByokProviderApiKey,
+	readEnabledByokProviders,
 	readRememberKeyOnDevicePreference,
 	signOutUserInAtoms,
 	subscribeByokStorageCleared,
 	writeByokProviderApiKey,
+	writeEnabledByokProviders,
 	writeRememberKeyOnDevicePreference
 } from "../src/index"
 
@@ -182,6 +185,7 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		const html = renderToStaticMarkup(
 			<ByokHomeworkSolverDrawer
 				mode="page"
+				defaultProviderSettingsOpen
 				initialProvider="openai"
 				initialIntakeMode="manual_structured"
 				initialCustomModels={{ openai: ["gpt-5-pro"] }}
@@ -267,8 +271,12 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 			/>
 		)
 
-		expect(html).toContain('data-slot="byok-provider-select"')
-		expect(html).toContain('data-slot="byok-model-select"')
+		expect(html).toContain('data-slot="tutor-provider-settings-dialog"')
+		expect(html).toContain('data-slot="provider-dialog-master-list"')
+		expect(html).toContain('data-slot="provider-dialog-enable-switch"')
+		expect(html).toContain('data-slot="provider-dialog-refresh-all"')
+		expect(html).toContain('data-slot="provider-dialog-detail"')
+		expect(html).toContain('data-slot="provider-dialog-models-section"')
 		expect(html).toContain('data-slot="byok-custom-model-input"')
 		expect(html).toContain('data-slot="byok-custom-model-chip"')
 		expect(html).toContain('data-slot="byok-remove-custom-model-btn"')
@@ -282,6 +290,7 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		expect(html).toContain('data-slot="byok-import-selected-questions"')
 		expect(html).toContain('data-slot="byok-import-all-questions"')
 		expect(html).toContain('data-slot="byok-question-queue"')
+		expect(html).toContain('data-slot="byok-delete-thread-button"')
 		expect(html).toContain('data-slot="byok-socratic-hints"')
 		expect(html).toContain('data-slot="byok-common-trap-warning"')
 		expect(html).toContain('data-slot="byok-followup-chat"')
@@ -289,6 +298,28 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		expect(html).toContain('data-slot="byok-followup-suggestion-chip"')
 		expect(html).toContain('data-slot="byok-followup-suggestion-insert"')
 		expect(html).toContain('data-slot="byok-followup-history-hint"')
+		expect(html).not.toContain("rounded-lg")
+		expect(html).not.toContain("rounded-md")
+		expect(html).not.toContain("shadow-lg")
+		expect(html).not.toContain("shadow-xs")
+
+		const openRouterDialogHtml = renderToStaticMarkup(
+			<ByokHomeworkSolverDrawer
+				mode="page"
+				defaultProviderSettingsOpen
+				initialProvider="openrouter"
+			/>
+		)
+		expect(openRouterDialogHtml).toContain("openrouter/free")
+		expect(openRouterDialogHtml).toContain("google/gemma-4-31b-it:free")
+		expect(openRouterDialogHtml).toContain(
+			"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+		)
+		expect(openRouterDialogHtml).toContain('data-slot="byok-openrouter-free-guide"')
+		expect(openRouterDialogHtml).not.toContain("rounded-lg")
+		expect(openRouterDialogHtml).not.toContain("rounded-md")
+		expect(openRouterDialogHtml).not.toContain("shadow-lg")
+		expect(openRouterDialogHtml).not.toContain("shadow-xs")
 	})
 
 	it("renders post-answer follow-up suggestions, left-edge dot anchor minimap rail, Edit-from-here turn rewind buttons, and prompt history state transitions", () => {
@@ -579,6 +610,7 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		const html = renderToStaticMarkup(
 			<ByokHomeworkSolverDrawer
 				mode="page"
+				defaultProviderSettingsOpen
 				initialProvider="ollama"
 				initialQuestion="Minh họa trực quan 5 khối STEM"
 				initialBreakdown={breakdown}
@@ -589,6 +621,7 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		const lmStudioHtml = renderToStaticMarkup(
 			<ByokHomeworkSolverDrawer
 				mode="page"
+				defaultProviderSettingsOpen
 				initialProvider="lmstudio"
 				initialQuestion="Minh họa LM Studio"
 			/>
@@ -616,6 +649,7 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		const cloudHtml = renderToStaticMarkup(
 			<ByokHomeworkSolverDrawer
 				mode="page"
+				defaultProviderSettingsOpen
 				initialProvider="gemini"
 				initialQuestion="Tính gia tốc a?"
 			/>
@@ -728,6 +762,17 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 			expect(readByokProviderApiKey("gemini")).toBe("")
 
 			writeByokProviderApiKey("openai", "sk-proj-persisted-secret-999", true)
+			writeEnabledByokProviders({
+				gemini: true,
+				openai: true,
+				anthropic: false,
+				openrouter: true,
+				ollama: true,
+				lmstudio: false
+			})
+			expect(readEnabledByokProviders().anthropic).toBe(false)
+			expect(readEnabledByokProviders().lmstudio).toBe(false)
+			expect(readEnabledByokProviders().openrouter).toBe(true)
 			localStore.setItem(TUTOR_THREADS_STORAGE_KEY, '{"version":1,"threads":[]}')
 			let clearNotificationCount = 0
 			const unsubscribe = subscribeByokStorageCleared(() => {
@@ -741,6 +786,8 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 			expect(readByokProviderApiKey("openai")).toBe("")
 			expect(localStore.getItem(TUTOR_THREADS_STORAGE_KEY)).toBeNull()
 			expect(localStore.getItem(BYOK_REMEMBER_KEY_STORAGE_KEY)).toBeNull()
+			expect(localStore.getItem(BYOK_ENABLED_PROVIDERS_STORAGE_KEY)).toBeNull()
+			expect(readEnabledByokProviders().anthropic).toBe(true)
 
 			const streamingCardHtml = renderToStaticMarkup(
 				<ByokFollowUpChatCard
