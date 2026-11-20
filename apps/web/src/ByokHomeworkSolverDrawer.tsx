@@ -82,6 +82,7 @@ import {
 	ButtonGroup,
 	Input,
 	InputGroup,
+	Popover,
 	ResizableHandle,
 	ResizablePanel,
 	ResizablePanelGroup,
@@ -94,8 +95,22 @@ import { useAtomSet } from "@effect/atom-react"
 import { useMachineResult } from "@typeonce/effect-machine-react"
 import { Effect, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { ArrowUp, SlidersHorizontal, Square, X } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import {
+	ArrowUp,
+	Bot,
+	Check,
+	ChevronDown,
+	Cpu,
+	Layers,
+	Monitor,
+	Search,
+	SlidersHorizontal,
+	Sparkles,
+	Square,
+	Terminal,
+	X
+} from "lucide-react"
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { ConceptStudyStudioSection } from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
 import {
@@ -530,8 +545,53 @@ const buildStudentTutorContextFromItem = (
 	...(item.attachments.length > 0 ? { attachments: item.attachments } : {})
 })
 
+function renderProviderGlyph(provider: ByokProviderKind, className = "size-3.5") {
+	switch (provider) {
+		case "gemini":
+			return <Sparkles className={className} aria-hidden="true" />
+		case "openai":
+			return <Cpu className={className} aria-hidden="true" />
+		case "anthropic":
+			return <Bot className={className} aria-hidden="true" />
+		case "openrouter":
+			return <Layers className={className} aria-hidden="true" />
+		case "ollama":
+			return <Terminal className={className} aria-hidden="true" />
+		case "lmstudio":
+			return <Monitor className={className} aria-hidden="true" />
+	}
+}
+
+const resolveProviderStatusTone = (
+	targetProvider: ByokProviderKind,
+	probe: ByokProviderProbeResult | undefined,
+	hasKey: boolean
+): "ready" | "error" | "warn" => {
+	if (probe !== undefined) {
+		if (probe.status === "ready") {
+			return "ready"
+		}
+		if (probe.status === "model_missing" || probe.status === "rate_limited") {
+			return "warn"
+		}
+		return "error"
+	}
+	if (!doesByokProviderRequireApiKey(targetProvider)) {
+		return "warn"
+	}
+	return hasKey ? "ready" : "warn"
+}
+
+const providerStatusDotClass = (tone: "ready" | "error" | "warn"): string =>
+	tone === "ready"
+		? "bg-emerald-500"
+		: tone === "error"
+			? "bg-destructive"
+			: "bg-amber-500"
+
 interface ByokProviderConfigPanelProps {
 	readonly compact?: boolean | undefined
+	readonly locale?: "vi" | "en" | undefined
 	readonly provider: ByokProviderKind
 	readonly selectedModel: string
 	readonly availableModels: ReadonlyArray<CustomByokModelEntry>
@@ -560,6 +620,7 @@ interface ByokProviderConfigPanelProps {
 
 function ByokProviderConfigPanel({
 	compact = false,
+	locale = "vi",
 	provider,
 	selectedModel,
 	availableModels,
@@ -587,6 +648,7 @@ function ByokProviderConfigPanel({
 }: ByokProviderConfigPanelProps) {
 	const providerCatalog = BYOK_PROVIDER_CATALOG[provider]
 	const isLocal = isByokLocalProvider(provider)
+	const workspaceCopy = TUTOR_WORKSPACE_COPY[locale]
 	const probeBadge =
 		connectionProbe !== null
 			? formatConnectionProbeBadge(
@@ -595,17 +657,86 @@ function ByokProviderConfigPanel({
 					byokMessages
 				)
 			: null
+	const hasCloudKey = apiKey.trim().length > 0
+	const readinessTone = resolveProviderStatusTone(
+		provider,
+		connectionProbe ?? undefined,
+		hasCloudKey
+	)
+	const readinessToneClass = providerStatusDotClass(readinessTone)
+	const probeFailureSummary =
+		connectionProbe !== null && connectionProbe.failure !== null
+			? formatByokProviderFailureMessage(
+					connectionProbe.failure,
+					selectedModel,
+					byokMessages
+				)
+			: ""
+	const readinessSummaryText =
+		connectionProbe !== null
+			? probeFailureSummary.length > 0
+				? probeFailureSummary
+				: (probeBadge?.label ?? "")
+			: isLocal
+				? workspaceCopy.configReadyLocalUnchecked
+				: hasCloudKey
+					? workspaceCopy.configReadyCloudKeyPresent
+					: workspaceCopy.configMissingCloudKey
 	return (
 		<div className="space-y-4">
+			<div
+				data-slot="byok-config-readiness-bar"
+				data-readiness-tone={readinessTone}
+				className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 px-3 py-2.5 text-xs"
+			>
+				<div className="flex min-w-0 flex-1 items-center gap-2">
+					<span
+						aria-hidden="true"
+						className={`inline-block size-2.5 shrink-0 rounded-full ${readinessToneClass}`}
+					/>
+					<div className="min-w-0 flex-1">
+						<div className="flex flex-wrap items-center gap-1.5">
+							<span className="truncate font-semibold text-foreground">
+								{providerCatalog.label} · {selectedModel}
+							</span>
+							{probeBadge !== null && connectionProbe !== null && (
+								<Badge
+									variant={probeBadge.variant}
+									data-slot="byok-connection-status-badge"
+									data-probe-status={connectionProbe.status}
+								>
+									{probeBadge.label}
+								</Badge>
+							)}
+						</div>
+						<p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+							{readinessSummaryText}
+						</p>
+					</div>
+				</div>
+				<Button
+					type="button"
+					size="xs"
+					variant="outline"
+					data-slot="byok-test-connection-button"
+					disabled={isProbingConnection}
+					onClick={onProbeConnection}
+				>
+					{isProbingConnection
+						? byokMessages.testingConnectionButton
+						: byokMessages.testConnectionButton}
+				</Button>
+			</div>
+
 			<div
 				className={
 					compact ? "grid grid-cols-1 gap-3" : "grid gap-3 sm:grid-cols-3"
 				}
 			>
-				<div className="space-y-1.5">
+				<div className="flex flex-col gap-1.5">
 					<label
 						htmlFor="byok-provider-trigger"
-						className="text-xs font-medium text-muted-foreground"
+						className="block text-xs font-medium text-muted-foreground"
 					>
 						{byokMessages.providerLabel}
 					</label>
@@ -647,10 +778,10 @@ function ByokProviderConfigPanel({
 					</Select.Root>
 				</div>
 
-				<div className="space-y-1.5">
+				<div className="flex flex-col gap-1.5">
 					<label
 						htmlFor="byok-model-trigger"
-						className="text-xs font-medium text-muted-foreground"
+						className="block text-xs font-medium text-muted-foreground"
 					>
 						{byokMessages.modelLabel}
 					</label>
@@ -691,14 +822,14 @@ function ByokProviderConfigPanel({
 					</Select.Root>
 				</div>
 
-				<div className="space-y-1.5">
+				<div className="flex flex-col gap-1.5">
 					<label
 						htmlFor="byok-custom-model-slug"
-						className="text-xs font-medium text-muted-foreground"
+						className="block text-xs font-medium text-muted-foreground"
 					>
 						{byokMessages.customModelLabel}
 					</label>
-					<InputGroup>
+					<InputGroup className="h-9">
 						<InputGroup.Input
 							id="byok-custom-model-slug"
 							data-slot="byok-custom-model-input"
@@ -714,7 +845,7 @@ function ByokProviderConfigPanel({
 								}
 							}}
 							placeholder={byokMessages.customModelPlaceholder}
-							className="h-9 py-1.5 text-xs"
+							className="h-full py-0 text-xs"
 						/>
 						<InputGroup.Button
 							type="button"
@@ -722,7 +853,7 @@ function ByokProviderConfigPanel({
 							aria-label={byokMessages.customModelLabel}
 							disabled={customModelDraft.trim().length === 0}
 							onClick={onAddCustomModel}
-							className="px-3 text-sm font-bold"
+							className="h-full px-3 text-sm font-bold"
 						>
 							+
 						</InputGroup.Button>
@@ -775,7 +906,7 @@ function ByokProviderConfigPanel({
 						value={localBaseUrl}
 						onChange={(e) => onLocalBaseUrlChange(e.target.value)}
 						placeholder={providerCatalog.defaultBaseUrl}
-						className="h-8 font-mono text-xs"
+						className="h-9 font-mono text-xs"
 					/>
 					<p className="text-[11px] text-muted-foreground">
 						{byokMessages.localBaseUrlHint}
@@ -820,27 +951,6 @@ function ByokProviderConfigPanel({
 						{apiKeyLabelText}
 					</label>
 					<div className="flex flex-wrap items-center gap-1.5">
-						<Button
-							type="button"
-							size="xs"
-							variant="outline"
-							data-slot="byok-test-connection-button"
-							disabled={isProbingConnection}
-							onClick={onProbeConnection}
-						>
-							{isProbingConnection
-								? byokMessages.testingConnectionButton
-								: byokMessages.testConnectionButton}
-						</Button>
-						{probeBadge !== null && connectionProbe !== null && (
-							<Badge
-								variant={probeBadge.variant}
-								data-slot="byok-connection-status-badge"
-								data-probe-status={connectionProbe.status}
-							>
-								{probeBadge.label}
-							</Badge>
-						)}
 						{apiKey.trim().length >= 6 && (
 							<Badge variant="outline" data-slot="byok-masked-key-badge">
 								Key {maskByokApiKey(apiKey)}
@@ -1330,6 +1440,7 @@ export interface ByokCanvasActionSummary {
 export interface ByokFollowUpChatCardProps {
 	readonly resetKey: string
 	readonly variant?: "card" | "canvas" | undefined
+	readonly headerSlot?: ReactNode | undefined
 	readonly followUpMessages: ReadonlyArray<TutorFollowUpTurn>
 	readonly followUpDraft: string
 	readonly suggestedFollowUps: ReadonlyArray<string>
@@ -1344,8 +1455,19 @@ export interface ByokFollowUpChatCardProps {
 	readonly provider?: ByokProviderKind | undefined
 	readonly selectedModel?: string | undefined
 	readonly availableModels?: ReadonlyArray<CustomByokModelEntry> | undefined
+	readonly modelsByProvider?:
+		| Readonly<Record<ByokProviderKind, ReadonlyArray<CustomByokModelEntry>>>
+		| undefined
+	readonly connectionProbeByProvider?:
+		| Partial<Readonly<Record<ByokProviderKind, ByokProviderProbeResult>>>
+		| undefined
+	readonly hasKeyByProvider?:
+		| Partial<Readonly<Record<ByokProviderKind, boolean>>>
+		| undefined
 	readonly hasConfiguredAuth?: boolean | undefined
-	readonly onSelectProvider?: ((next: ByokProviderKind) => void) | undefined
+	readonly onSelectProvider?:
+		| ((next: ByokProviderKind, explicitModel?: string) => void)
+		| undefined
 	readonly onSelectModel?: ((next: string) => void) | undefined
 	readonly onOpenProviderSettings?: (() => void) | undefined
 	readonly onSelectLocalSkill?:
@@ -1363,6 +1485,9 @@ interface FollowUpComposerLocalState {
 	readonly promptHistoryState: TutorPromptHistoryState
 	readonly highlightedSkillIndex: number
 	readonly dismissedSkillRangeStart: number | null
+	readonly modelPickerOpen: boolean
+	readonly pickerProvider: ByokProviderKind | null
+	readonly modelSearchQuery: string
 }
 
 const INITIAL_FOLLOWUP_COMPOSER_STATE: FollowUpComposerLocalState = {
@@ -1373,11 +1498,15 @@ const INITIAL_FOLLOWUP_COMPOSER_STATE: FollowUpComposerLocalState = {
 		savedLiveDraft: ""
 	},
 	highlightedSkillIndex: 0,
-	dismissedSkillRangeStart: null
+	dismissedSkillRangeStart: null,
+	modelPickerOpen: false,
+	pickerProvider: null,
+	modelSearchQuery: ""
 }
 
 function ByokFollowUpChatCardBody({
 	variant = "card",
+	headerSlot,
 	followUpMessages,
 	followUpDraft,
 	suggestedFollowUps,
@@ -1392,6 +1521,9 @@ function ByokFollowUpChatCardBody({
 	provider,
 	selectedModel,
 	availableModels,
+	modelsByProvider,
+	connectionProbeByProvider,
+	hasKeyByProvider,
 	hasConfiguredAuth = true,
 	onSelectProvider,
 	onSelectModel,
@@ -1410,10 +1542,14 @@ function ByokFollowUpChatCardBody({
 		hoveredMinimapTurnId,
 		promptHistoryState,
 		highlightedSkillIndex,
-		dismissedSkillRangeStart
+		dismissedSkillRangeStart,
+		modelPickerOpen,
+		pickerProvider,
+		modelSearchQuery
 	} = localState
 	const timelineContainerRef = useRef<HTMLDivElement | null>(null)
-	const followUpInputRef = useRef<HTMLInputElement | null>(null)
+	const followUpInputRef = useRef<HTMLTextAreaElement | null>(null)
+	const suppressNextLineBreakRef = useRef(false)
 
 	const minimapItems = deriveTutorTimelineMinimapItems(followUpMessages)
 	const resolvedActiveMinimapTurnId =
@@ -1851,8 +1987,39 @@ function ByokFollowUpChatCardBody({
 		</>
 	)
 
+	const activePickerProvider: ByokProviderKind =
+		pickerProvider ?? provider ?? "gemini"
+	const activeProviderModels: ReadonlyArray<CustomByokModelEntry> =
+		modelsByProvider?.[activePickerProvider] ??
+		(activePickerProvider === provider && availableModels !== undefined
+			? availableModels
+			: BYOK_PROVIDER_CATALOG[activePickerProvider].builtInModels)
+	const normalizedModelSearch = modelSearchQuery.trim().toLowerCase()
+	const filteredPickerModels =
+		normalizedModelSearch.length === 0
+			? activeProviderModels
+			: activeProviderModels.filter(
+					(modelOption) =>
+						modelOption.slug.toLowerCase().includes(normalizedModelSearch) ||
+						modelOption.label.toLowerCase().includes(normalizedModelSearch) ||
+						BYOK_PROVIDER_CATALOG[activePickerProvider].label
+							.toLowerCase()
+							.includes(normalizedModelSearch)
+				)
+	const activeProviderTone =
+		provider !== undefined
+			? resolveProviderStatusTone(
+					provider,
+					connectionProbeByProvider?.[provider],
+					hasKeyByProvider?.[provider] ?? hasConfiguredAuth
+				)
+			: hasConfiguredAuth
+				? "ready"
+				: "warn"
+	const hasDraftText = followUpDraft.trim().length > 0
+
 	const composerNode = (
-		<div data-slot="tutor-chat-composer" className="relative space-y-2">
+		<div data-slot="tutor-chat-composer" className="relative space-y-1.5">
 			{isSkillMenuOpen && (
 				<div
 					data-slot="composer-skill-menu"
@@ -1929,10 +2096,14 @@ function ByokFollowUpChatCardBody({
 				</div>
 			)}
 
-			<InputGroup>
-				<InputGroup.Input
+			<div
+				data-slot="tutor-composer-surface"
+				className="rounded-lg border-2 border-border bg-background transition-[border-color,box-shadow] duration-150 ease-out focus-within:border-primary-border focus-within:elevate-primary"
+			>
+				<textarea
 					ref={followUpInputRef}
 					data-slot="byok-followup-input"
+					rows={2}
 					value={followUpDraft}
 					onChange={(e) => {
 						const nextDraft = e.target.value
@@ -1952,7 +2123,23 @@ function ByokFollowUpChatCardBody({
 						}))
 						onFollowUpDraftChange(nextDraft)
 					}}
+					onBeforeInput={(e) => {
+						const nativeInput = e.nativeEvent as InputEvent
+						if (
+							suppressNextLineBreakRef.current &&
+							(nativeInput.inputType === "insertLineBreak" ||
+								nativeInput.data === "\n" ||
+								nativeInput.data === "\r")
+						) {
+							suppressNextLineBreakRef.current = false
+							e.preventDefault()
+						}
+					}}
+					onKeyUp={() => {
+						suppressNextLineBreakRef.current = false
+					}}
 					onKeyDown={(e) => {
+						suppressNextLineBreakRef.current = false
 						if (isSkillMenuOpen && !e.nativeEvent.isComposing) {
 							if (e.key === "Escape") {
 								e.preventDefault()
@@ -1985,6 +2172,9 @@ function ByokFollowUpChatCardBody({
 								const chosenSkill =
 									matchingSkills[clampedSkillIndex] ?? matchingSkills[0]
 								if (chosenSkill !== undefined) {
+									if (e.key === "Enter") {
+										suppressNextLineBreakRef.current = true
+									}
 									e.preventDefault()
 									handlePickSkill(chosenSkill)
 									return
@@ -2006,6 +2196,7 @@ function ByokFollowUpChatCardBody({
 							!e.shiftKey &&
 							!e.nativeEvent.isComposing
 						) {
+							suppressNextLineBreakRef.current = true
 							e.preventDefault()
 							if (!isSendingFollowUp) {
 								triggerSendFollowUp()
@@ -2013,6 +2204,15 @@ function ByokFollowUpChatCardBody({
 							return
 						}
 						if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+							const selStart = e.currentTarget.selectionStart ?? 0
+							const selEnd = e.currentTarget.selectionEnd ?? followUpDraft.length
+							const isOnBoundaryLine =
+								e.key === "ArrowUp"
+									? !followUpDraft.slice(0, selStart).includes("\n")
+									: !followUpDraft.slice(selEnd).includes("\n")
+							if (!isOnBoundaryLine) {
+								return
+							}
 							const stepped = stepTutorPromptHistory({
 								followUpMessages,
 								currentDraft: followUpDraft,
@@ -2030,164 +2230,327 @@ function ByokFollowUpChatCardBody({
 						}
 					}}
 					placeholder={byokMessages.followupPlaceholder}
-					className="h-10 py-2 text-xs sm:text-sm"
+					className="block max-h-40 min-h-[4.25rem] w-full resize-none bg-transparent px-3.5 pt-3 pb-1.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
 				/>
-				{isSendingFollowUp && onStopStreaming !== undefined && (
-					<InputGroup.Button
-						type="button"
-						data-slot="byok-stop-turn-button"
-						onClick={onStopStreaming}
-						className="bg-destructive/15 text-destructive-foreground hover:not-disabled:bg-destructive/25"
-					>
-						<Square className="size-3 fill-current" />
-						<span>{byokMessages.stopTurnButton}</span>
-					</InputGroup.Button>
-				)}
-				<InputGroup.Button
-					type="button"
-					data-slot="byok-followup-send-button"
-					disabled={isSendingFollowUp}
-					onClick={() => {
-						triggerSendFollowUp()
-					}}
-					className="bg-primary text-primary-foreground hover:not-disabled:bg-primary/90"
+
+				<div
+					data-slot="composer-controls-bar"
+					className="flex items-center justify-between gap-2 px-3 pt-1 pb-2.5"
 				>
-					<ArrowUp className="size-3.5" />
-					<span>
-						{isSendingFollowUp
-							? byokMessages.followupSendingButton
-							: byokMessages.followupSendButton}
-					</span>
-				</InputGroup.Button>
-			</InputGroup>
-
-			<div
-				data-slot="composer-controls-bar"
-				className="flex flex-wrap items-center justify-between gap-2 pt-0.5"
-			>
-				<div className="flex min-w-0 flex-wrap items-center gap-1">
-					{provider !== undefined &&
-						selectedModel !== undefined &&
-						availableModels !== undefined &&
-						onSelectProvider !== undefined &&
-						onSelectModel !== undefined && (
-							<div
-								data-slot="composer-provider-model-picker"
-								className="flex min-w-0 flex-wrap items-center gap-1"
-							>
-								<span
-									aria-hidden="true"
-									className={`inline-block size-2 shrink-0 rounded-full ${
-										hasConfiguredAuth ? "bg-emerald-500" : "bg-amber-500"
-									}`}
-								/>
-								<Select.Root
-									value={provider}
-									onValueChange={(next) => {
-										if (isByokProviderKind(next)) {
-											onSelectProvider(next)
-										}
-									}}
+					<div className="flex min-w-0 items-center gap-1.5">
+						{provider !== undefined &&
+							selectedModel !== undefined &&
+							availableModels !== undefined &&
+							onSelectProvider !== undefined &&
+							onSelectModel !== undefined && (
+								<div
+									data-slot="composer-provider-model-picker"
+									className="flex min-w-0 items-center gap-1.5"
 								>
-									<Select.Trigger
-										variant="ghost"
-										data-slot="composer-provider-select"
-										aria-label={byokMessages.providerLabel}
-										className="max-w-[11rem] text-[11px] font-semibold"
+									<Popover.Root
+										open={modelPickerOpen}
+										onOpenChange={(nextOpen) => {
+											setLocalState((prev) => ({
+												...prev,
+												modelPickerOpen: nextOpen,
+												pickerProvider: nextOpen ? provider : null,
+												modelSearchQuery: nextOpen ? prev.modelSearchQuery : ""
+											}))
+										}}
 									>
-										<Select.Value className="truncate">
-											{BYOK_PROVIDER_CATALOG[provider].label}
-										</Select.Value>
-										<Select.Icon className="size-3" />
-									</Select.Trigger>
-									<Select.Portal>
-										<Select.Positioner>
-											<Select.Popup>
-												<Select.List>
-													{ALL_PROVIDERS.map((provId) => (
-														<Select.Item key={provId} value={provId}>
-															<Select.ItemText>
-																{BYOK_PROVIDER_CATALOG[provId].label}
-															</Select.ItemText>
-															<Select.ItemIndicator>✓</Select.ItemIndicator>
-														</Select.Item>
-													))}
-												</Select.List>
-											</Select.Popup>
-										</Select.Positioner>
-									</Select.Portal>
-								</Select.Root>
-
-								<span
-									aria-hidden="true"
-									className="text-xs text-muted-foreground/50 select-none"
-								>
-									/
-								</span>
-
-								<Select.Root
-									value={selectedModel}
-									onValueChange={(next) => {
-										if (typeof next === "string" && next.length > 0) {
-											onSelectModel(next)
-										}
-									}}
-								>
-									<Select.Trigger
-										variant="ghost"
-										data-slot="composer-model-select"
-										aria-label={byokMessages.modelLabel}
-										className="max-w-[13rem] font-mono text-[11px] font-semibold"
-									>
-										<Select.Value className="truncate">
-											{selectedModel}
-										</Select.Value>
-										<Select.Icon className="size-3" />
-									</Select.Trigger>
-									<Select.Portal>
-										<Select.Positioner>
-											<Select.Popup>
-												<Select.List>
-													{availableModels.map((modelOption) => (
-														<Select.Item
-															key={modelOption.slug}
-															value={modelOption.slug}
+										<Popover.Trigger
+											type="button"
+											data-slot="composer-model-picker-trigger"
+											aria-label={byokMessages.modelLabel}
+											className="inline-flex h-8 max-w-[16.5rem] items-center gap-1.5 rounded-md bg-muted/60 px-2.5 text-xs font-semibold text-foreground transition-colors duration-150 hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border data-open:bg-primary/12"
+										>
+											<span
+												aria-hidden="true"
+												className={`inline-block size-2 shrink-0 rounded-full ${providerStatusDotClass(activeProviderTone)}`}
+											/>
+											{renderProviderGlyph(
+												provider,
+												"size-3.5 shrink-0 text-foreground/80"
+											)}
+											<span className="truncate font-mono text-[11px]">
+												{selectedModel}
+											</span>
+											<ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+										</Popover.Trigger>
+										<Popover.Portal>
+											<Popover.Positioner
+												side="top"
+												align="start"
+												sideOffset={8}
+												className="isolate z-[100] outline-none"
+											>
+												<Popover.Popup
+													data-slot="composer-model-picker-popover"
+													className="w-[22.5rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border-2 border-border bg-background p-0 shadow-lg"
+												>
+													<div className="flex h-[18rem] max-h-[60vh]">
+														<div
+															data-slot="composer-model-picker-provider-rail"
+															className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-border bg-muted/35 py-2"
 														>
-															<Select.ItemText>
-																{modelOption.label}
-															</Select.ItemText>
-															<Select.ItemIndicator>✓</Select.ItemIndicator>
-														</Select.Item>
-													))}
-												</Select.List>
-											</Select.Popup>
-										</Select.Positioner>
-									</Select.Portal>
-								</Select.Root>
+															{ALL_PROVIDERS.map((provId) => {
+																const isRailActive =
+																	provId === activePickerProvider
+																const provTone = resolveProviderStatusTone(
+																	provId,
+																	connectionProbeByProvider?.[provId],
+																	hasKeyByProvider?.[provId] ?? false
+																)
+																return (
+																	<button
+																		key={provId}
+																		type="button"
+																		data-slot="composer-model-picker-provider-tab"
+																		data-provider={provId}
+																		aria-label={
+																			BYOK_PROVIDER_CATALOG[provId].label
+																		}
+																		aria-pressed={isRailActive}
+																		title={BYOK_PROVIDER_CATALOG[provId].label}
+																		onClick={() =>
+																			setLocalState((prev) => ({
+																				...prev,
+																				pickerProvider: provId,
+																				modelSearchQuery: ""
+																			}))
+																		}
+																		className={`relative flex size-8 items-center justify-center rounded-md transition-colors duration-150 ${
+																			isRailActive
+																				? "bg-background text-foreground shadow-xs"
+																				: "text-muted-foreground hover:bg-background/60 hover:text-foreground"
+																		}`}
+																	>
+																		{isRailActive && (
+																			<span
+																				aria-hidden="true"
+																				className="absolute inset-y-1.5 -right-1.5 w-0.5 rounded-full bg-primary"
+																			/>
+																		)}
+																		{renderProviderGlyph(provId, "size-4")}
+																		<span
+																			aria-hidden="true"
+																			className={`absolute right-1 bottom-1 size-1.5 rounded-full ${providerStatusDotClass(provTone)}`}
+																		/>
+																	</button>
+																)
+															})}
+														</div>
 
-								{onOpenProviderSettings !== undefined && (
-									<button
-										type="button"
-										data-slot="composer-provider-settings-btn"
-										aria-label={workspaceCopy.providerSetupToggleLabel}
-										title={workspaceCopy.providerSetupToggleLabel}
-										onClick={onOpenProviderSettings}
-										className="inline-flex h-7 w-7 items-center justify-center rounded text-muted-foreground transition-colors duration-150 hover:bg-muted/70 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
-									>
-										<SlidersHorizontal className="size-3.5" />
-									</button>
-								)}
-							</div>
+														<div className="flex min-w-0 flex-1 flex-col bg-background">
+															<div className="flex items-center gap-2 border-b border-border px-3 py-2">
+																<Search
+																	className="size-3.5 shrink-0 text-muted-foreground"
+																	aria-hidden="true"
+																/>
+																<input
+																	type="text"
+																	data-slot="composer-model-picker-search"
+																	value={modelSearchQuery}
+																	onChange={(e) =>
+																		setLocalState((prev) => ({
+																			...prev,
+																			modelSearchQuery: e.target.value
+																		}))
+																	}
+																	placeholder={
+																		workspaceCopy.modelSearchPlaceholder
+																	}
+																	className="min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+																/>
+															</div>
+
+															<div
+																data-slot="composer-model-picker-list"
+																className="flex-1 space-y-0.5 overflow-y-auto overscroll-y-contain p-1.5"
+															>
+																{filteredPickerModels.length === 0 ? (
+																	<p className="px-2.5 py-6 text-center text-xs text-muted-foreground">
+																		{workspaceCopy.modelSearchEmpty}
+																	</p>
+																) : (
+																	filteredPickerModels.map((modelOption) => {
+																		const isCurrentModel =
+																			activePickerProvider === provider &&
+																			modelOption.slug === selectedModel
+																		return (
+																			<button
+																				key={modelOption.slug}
+																				type="button"
+																				data-slot="composer-model-picker-option"
+																				data-provider={activePickerProvider}
+																				data-model={modelOption.slug}
+																				onClick={() => {
+																					if (
+																						activePickerProvider !== provider
+																					) {
+																						onSelectProvider(
+																							activePickerProvider,
+																							modelOption.slug
+																						)
+																					} else {
+																						onSelectModel(modelOption.slug)
+																					}
+																					setLocalState((prev) => ({
+																						...prev,
+																						modelPickerOpen: false,
+																						pickerProvider: null,
+																						modelSearchQuery: ""
+																					}))
+																				}}
+																				className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors duration-100 ${
+																					isCurrentModel
+																						? "bg-primary/12 text-foreground"
+																						: "text-foreground hover:bg-muted/70"
+																				}`}
+																			>
+																				<div className="min-w-0 flex-1">
+																					<p className="truncate text-xs font-semibold text-foreground">
+																						{modelOption.label}
+																					</p>
+																					<p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
+																						{renderProviderGlyph(
+																							activePickerProvider,
+																							"size-3 shrink-0"
+																						)}
+																						<span className="truncate">
+																							{
+																								BYOK_PROVIDER_CATALOG[
+																									activePickerProvider
+																								].label
+																							}{" "}
+																							· {modelOption.slug}
+																						</span>
+																					</p>
+																				</div>
+																				{isCurrentModel && (
+																					<Check
+																						className="size-3.5 shrink-0 text-primary"
+																						aria-hidden="true"
+																					/>
+																				)}
+																			</button>
+																		)
+																	})
+																)}
+															</div>
+
+															{onOpenProviderSettings !== undefined && (
+																<div className="border-t border-border bg-muted/20 px-2 py-1.5">
+																	<button
+																		type="button"
+																		data-slot="composer-model-picker-open-settings"
+																		onClick={() => {
+																			setLocalState((prev) => ({
+																				...prev,
+																				modelPickerOpen: false,
+																				pickerProvider: null,
+																				modelSearchQuery: ""
+																			}))
+																			onOpenProviderSettings()
+																		}}
+																		className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted/70 hover:text-foreground"
+																	>
+																		<SlidersHorizontal
+																			className="size-3 shrink-0"
+																			aria-hidden="true"
+																		/>
+																		<span className="truncate">
+																			{workspaceCopy.configOpenSetupAction}
+																		</span>
+																	</button>
+																</div>
+															)}
+														</div>
+													</div>
+												</Popover.Popup>
+											</Popover.Positioner>
+										</Popover.Portal>
+									</Popover.Root>
+
+									{onOpenProviderSettings !== undefined && (
+										<>
+											<span
+												aria-hidden="true"
+												className="h-4 w-px bg-border/80"
+											/>
+											<button
+												type="button"
+												data-slot="composer-provider-settings-btn"
+												aria-label={workspaceCopy.providerSetupToggleLabel}
+												title={workspaceCopy.providerSetupToggleLabel}
+												onClick={onOpenProviderSettings}
+												className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/70 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+											>
+												<SlidersHorizontal className="size-3.5" />
+											</button>
+										</>
+									)}
+								</div>
+							)}
+					</div>
+
+					<div className="flex shrink-0 items-center gap-1.5">
+						{isSendingFollowUp && onStopStreaming !== undefined ? (
+							<button
+								type="button"
+								data-slot="byok-stop-turn-button"
+								aria-label={byokMessages.stopTurnButton}
+								title={byokMessages.stopTurnButton}
+								onClick={onStopStreaming}
+								className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground transition-[background-color,transform] duration-150 ease-out hover:bg-destructive/90 active:scale-[0.96]"
+							>
+								<Square className="size-3 fill-current" />
+								<span className="sr-only">
+									{byokMessages.followupSendingButton}
+								</span>
+							</button>
+						) : (
+							<button
+								type="button"
+								data-slot="byok-followup-send-button"
+								disabled={isSendingFollowUp}
+								aria-label={
+									isSendingFollowUp
+										? byokMessages.followupSendingButton
+										: byokMessages.followupSendButton
+								}
+								title={
+									isSendingFollowUp
+										? byokMessages.followupSendingButton
+										: byokMessages.followupSendButton
+								}
+								onClick={() => {
+									triggerSendFollowUp()
+								}}
+								className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 ease-out active:not-disabled:scale-[0.96] disabled:opacity-50 ${
+									hasDraftText && !isSendingFollowUp
+										? "bg-primary text-primary-foreground hover:bg-primary/90"
+										: "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+								}`}
+							>
+								<ArrowUp className="size-4" />
+								<span className="sr-only">
+									{isSendingFollowUp
+										? byokMessages.followupSendingButton
+										: byokMessages.followupSendButton}
+								</span>
+							</button>
 						)}
+					</div>
 				</div>
-
-				<p
-					data-slot="byok-followup-history-hint"
-					className="text-[11px] text-muted-foreground"
-				>
-					{byokMessages.followupHistoryHint} · {workspaceCopy.composerSkillHint}
-				</p>
 			</div>
+
+			<p
+				data-slot="byok-followup-history-hint"
+				className="px-1 text-right text-[11px] text-muted-foreground"
+			>
+				{byokMessages.followupHistoryHint} · {workspaceCopy.composerSkillHint}
+			</p>
 		</div>
 	)
 
@@ -2248,6 +2611,12 @@ function ByokFollowUpChatCardBody({
 			</div>
 		) : null
 
+	const isEmptyCanvas =
+		followUpMessages.length === 0 &&
+		suggestedFollowUps.length === 0 &&
+		headerSlot === undefined &&
+		canvasActionBarNode === null
+
 	if (variant === "canvas") {
 		return (
 			<div
@@ -2257,25 +2626,32 @@ function ByokFollowUpChatCardBody({
 			>
 				<div
 					data-slot="tutor-chat-scroll-viewport"
-					className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 py-4"
+					className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 py-4"
 				>
-					<div className="mx-auto max-w-3xl space-y-5">
-						<div className="space-y-1">
-							<h2 className="text-sm font-bold text-foreground">
-								{byokMessages.followupTitle}
+					{isEmptyCanvas ? (
+						<div
+							data-slot="tutor-chat-empty-state"
+							className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-2 py-12 text-center"
+						>
+							<h2 className="text-base font-bold tracking-tight text-foreground">
+								{workspaceCopy.emptyChatHeading}
 							</h2>
-							<p className="text-xs text-muted-foreground">
-								{byokMessages.followupDescription}
+							<p className="text-xs leading-relaxed text-muted-foreground">
+								{workspaceCopy.emptyChatHint}
 							</p>
 						</div>
-						{messagesAndSuggestionsNode}
-						{canvasActionBarNode}
-					</div>
+					) : (
+						<div className="mx-auto w-full max-w-3xl space-y-5">
+							{headerSlot}
+							{messagesAndSuggestionsNode}
+							{canvasActionBarNode}
+						</div>
+					)}
 				</div>
 
 				<div
 					data-slot="tutor-chat-composer-dock"
-					className="shrink-0 border-t border-border bg-background px-4 py-3 sm:px-5"
+					className="shrink-0 bg-background px-4 pt-1 pb-3 sm:px-5"
 				>
 					<div className="mx-auto max-w-3xl">{composerNode}</div>
 				</div>
@@ -2289,21 +2665,19 @@ function ByokFollowUpChatCardBody({
 			onKeyDown={handleRootKeyDown}
 			className="flex flex-col overflow-hidden rounded-md border border-border bg-background"
 		>
-			<div className="space-y-3 p-4">
-				<div className="space-y-0.5">
-					<h2 className="text-sm font-bold text-foreground">
-						{byokMessages.followupTitle}
-					</h2>
-					<p className="text-xs text-muted-foreground">
-						{byokMessages.followupDescription}
-					</p>
+			{(headerSlot !== undefined ||
+				followUpMessages.length > 0 ||
+				suggestedFollowUps.length > 0 ||
+				canvasActionBarNode !== null) && (
+				<div className="space-y-3 p-4">
+					{headerSlot}
+					{messagesAndSuggestionsNode}
+					{canvasActionBarNode}
 				</div>
-				{messagesAndSuggestionsNode}
-				{canvasActionBarNode}
-			</div>
+			)}
 			<div
 				data-slot="tutor-chat-composer-dock"
-				className="border-t border-border bg-muted/15 px-4 py-3"
+				className="bg-background px-4 py-3"
 			>
 				{composerNode}
 			</div>
@@ -2319,7 +2693,7 @@ export function ByokFollowUpChatCard({
 }
 
 type TutorRightPanelTab = "problem" | "studio" | "solution"
-type TutorDrawerTab = "chat" | "problem" | "settings"
+type TutorDrawerTab = "chat" | "settings"
 
 interface ByokUiSessionState {
 	readonly showCopyablePrompt: boolean
@@ -2486,9 +2860,6 @@ export function ByokHomeworkSolverDrawer({
 		)
 	})
 	const [customModelDraft, setCustomModelDraft] = useState("")
-	const [isExpandedDrawer, setIsExpandedDrawer] = useState(
-		mode === "page" || initialImportCandidates.length > 1
-	)
 
 	const [intakeMode, setIntakeMode] =
 		useState<ByokExerciseIntakeMode>(initialIntakeMode)
@@ -2983,13 +3354,17 @@ export function ByokHomeworkSolverDrawer({
 		)
 	}
 
-	const handleSelectProvider = (nextProvider: ByokProviderKind) => {
+	const handleSelectProvider = (
+		nextProvider: ByokProviderKind,
+		explicitModel?: string
+	) => {
 		setProvider(nextProvider)
 		const threadPreferredModel =
-			activeItem.modelSelectionExplicit === true
+			explicitModel ??
+			(activeItem.modelSelectionExplicit === true
 				? (activeItem.modelSelectionByProvider?.[nextProvider]?.model ??
 					stickyModelSelectionByProvider[nextProvider]?.model)
-				: stickyModelSelectionByProvider[nextProvider]?.model
+				: stickyModelSelectionByProvider[nextProvider]?.model)
 		const resolvedModel = resolveSelectableByokModel(
 			nextProvider,
 			threadPreferredModel,
@@ -3296,7 +3671,6 @@ export function ByokHomeworkSolverDrawer({
 		}
 		setImportCandidates(candidates)
 		setSelectedCandidateIds(candidates.map((c) => c.candidateId))
-		setIsExpandedDrawer(true)
 		setImportSourceStatus(
 			t.byok.multiQuestionDetectedStatusFormat(candidates.length)
 		)
@@ -3318,7 +3692,6 @@ export function ByokHomeworkSolverDrawer({
 		}
 		setImportCandidates(candidates)
 		setSelectedCandidateIds(candidates.map((c) => c.candidateId))
-		setIsExpandedDrawer(true)
 		if (multiStatusMessage !== undefined) {
 			setImportSourceStatus(multiStatusMessage)
 		}
@@ -3453,7 +3826,6 @@ export function ByokHomeworkSolverDrawer({
 		)
 		appendOrReplaceQueueItems(newItems)
 		setImportCandidates([])
-		setIsExpandedDrawer(true)
 		setIntakeMode("fast_paste")
 	}
 
@@ -4216,15 +4588,18 @@ export function ByokHomeworkSolverDrawer({
 		0,
 		Math.max(1, activeItem.unlockedHintCount)
 	)
-	const suggestedFollowUps = deriveTutorSuggestedFollowUps({
-		breakdown,
-		followUpMessages: activeItem.followUpMessages,
-		fallbackQuestions: [
-			t.byok.followupDefaultSuggestion1,
-			t.byok.followupDefaultSuggestion2,
-			t.byok.followupDefaultSuggestion3
-		]
-	})
+	const suggestedFollowUps =
+		breakdown !== null || activeItem.followUpMessages.length > 0
+			? deriveTutorSuggestedFollowUps({
+					breakdown,
+					followUpMessages: activeItem.followUpMessages,
+					fallbackQuestions: [
+						t.byok.followupDefaultSuggestion1,
+						t.byok.followupDefaultSuggestion2,
+						t.byok.followupDefaultSuggestion3
+					]
+				})
+			: []
 	const apiKeyLabelsByProvider: Record<ByokProviderKind, string> = {
 		gemini: t.byok.apiKeyLabel,
 		openai: t.byok.apiKeyLabelOpenai,
@@ -4237,6 +4612,50 @@ export function ByokHomeworkSolverDrawer({
 
 	const hasConfiguredAuth =
 		!doesByokProviderRequireApiKey(provider) || apiKey.trim().length > 0
+
+	const modelsByProvider: Readonly<
+		Record<ByokProviderKind, ReadonlyArray<CustomByokModelEntry>>
+	> = {
+		gemini: [
+			...BYOK_PROVIDER_CATALOG.gemini.builtInModels,
+			...readCustomByokModelEntries(readCustomModelsFor("gemini"), "gemini")
+		],
+		openai: [
+			...BYOK_PROVIDER_CATALOG.openai.builtInModels,
+			...readCustomByokModelEntries(readCustomModelsFor("openai"), "openai")
+		],
+		anthropic: [
+			...BYOK_PROVIDER_CATALOG.anthropic.builtInModels,
+			...readCustomByokModelEntries(
+				readCustomModelsFor("anthropic"),
+				"anthropic"
+			)
+		],
+		openrouter: [
+			...BYOK_PROVIDER_CATALOG.openrouter.builtInModels,
+			...readCustomByokModelEntries(
+				readCustomModelsFor("openrouter"),
+				"openrouter"
+			)
+		],
+		ollama: [
+			...BYOK_PROVIDER_CATALOG.ollama.builtInModels,
+			...readCustomByokModelEntries(readCustomModelsFor("ollama"), "ollama")
+		],
+		lmstudio: [
+			...BYOK_PROVIDER_CATALOG.lmstudio.builtInModels,
+			...readCustomByokModelEntries(readCustomModelsFor("lmstudio"), "lmstudio")
+		]
+	}
+
+	const hasKeyByProvider: Readonly<Record<ByokProviderKind, boolean>> = {
+		gemini: configState.apiKeys.gemini.trim().length > 0,
+		openai: configState.apiKeys.openai.trim().length > 0,
+		anthropic: configState.apiKeys.anthropic.trim().length > 0,
+		openrouter: configState.apiKeys.openrouter.trim().length > 0,
+		ollama: configState.apiKeys.ollama.trim().length > 0,
+		lmstudio: configState.apiKeys.lmstudio.trim().length > 0
+	}
 
 	const visibleCanvasAction =
 		conceptPack !== undefined &&
@@ -4327,66 +4746,10 @@ export function ByokHomeworkSolverDrawer({
 		}))
 	}
 
-	const followUpChatCardNode = (
-		<ByokFollowUpChatCard
-			key={activeItem.queueItemId}
-			resetKey={activeItem.queueItemId}
-			variant="canvas"
-			followUpMessages={activeItem.followUpMessages}
-			followUpDraft={activeItem.followUpDraft}
-			suggestedFollowUps={suggestedFollowUps}
-			isSendingFollowUp={isSendingFollowUp}
-			streamingTurnId={activeRunState.streamingTurnId}
-			isDrawingOnCanvas={uiSessionState.isDrawingOnCanvas}
-			lastCanvasAction={visibleCanvasAction}
-			onUndoCanvasAction={
-				visibleCanvasAction !== null ? handleUndoCanvasAction : undefined
-			}
-			onViewInStudio={
-				conceptPack !== undefined ? handleViewInStudio : undefined
-			}
-			byokMessages={t.byok}
-			locale={locale}
-			provider={provider}
-			selectedModel={selectedModel}
-			availableModels={availableModels}
-			hasConfiguredAuth={hasConfiguredAuth}
-			onSelectProvider={handleSelectProvider}
-			onSelectModel={(next) => handleSelectModel(next)}
-			onOpenProviderSettings={handleOpenProviderSettings}
-			onSelectLocalSkill={(skill) => {
-				if (skill.kind === "studio" && skill.studioTab !== undefined) {
-					const targetStudioTab = skill.studioTab
-					setUiSessionState((prev) => ({
-						...prev,
-						rightPanelTab: "studio",
-						studioTab: targetStudioTab
-					}))
-				} else if (
-					skill.kind === "coaching" &&
-					skill.coachingStyle !== undefined
-				) {
-					setUiSessionState((prev) => ({
-						...prev,
-						coachingStyleOverride: skill.coachingStyle
-					}))
-				}
-			}}
-			onFollowUpDraftChange={(nextDraft) => {
-				updateActiveItem((curr) => ({
-					...curr,
-					followUpDraft: nextDraft
-				}))
-			}}
-			onRewindFollowUpTurn={handleRewindFollowUpTurn}
-			onSendFollowUp={handleSendFollowUp}
-			onStopStreaming={() => handleStopTurn(activeItem.queueItemId)}
-		/>
-	)
-
 	const providerConfigPanelNode = (
 		<ByokProviderConfigPanel
 			compact={mode === "page"}
+			locale={locale}
 			provider={provider}
 			selectedModel={selectedModel}
 			availableModels={availableModels}
@@ -4414,64 +4777,6 @@ export function ByokHomeworkSolverDrawer({
 			}}
 			onSelectDiscoveredModel={handleSelectDiscoveredModel}
 		/>
-	)
-
-	const questionQueueNode = (
-		<div data-slot="byok-question-queue" className="space-y-2">
-			<div className="flex items-center justify-between gap-2">
-				<span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-					{t.byok.queueHeadingFormat(questionQueue.length)}
-				</span>
-			</div>
-			<div className="flex gap-1.5 overflow-x-auto lg:flex-col lg:overflow-x-visible">
-				{questionQueue.map((qItem, idx) => {
-					const isActive = qItem.queueItemId === activeItem.queueItemId
-					const qRunState =
-						threadRunsByItemId[qItem.queueItemId] ?? IDLE_THREAD_RUN_STATE
-					const isQRunning = qRunState.phase !== "idle"
-					return (
-						<button
-							key={qItem.queueItemId}
-							type="button"
-							data-slot="byok-queue-item-button"
-							onClick={() => handleSelectQueueItem(qItem.queueItemId)}
-							className={`flex min-w-[9rem] flex-col items-start gap-1 rounded-md px-2.5 py-2 text-left text-xs transition-colors duration-150 lg:w-full ${
-								isActive
-									? "bg-primary/12 font-semibold text-foreground"
-									: "bg-muted/30 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-							}`}
-						>
-							<div className="flex w-full items-center justify-between gap-1">
-								<span className="truncate text-foreground">
-									{qItem.label || t.byok.defaultQuestionLabelFormat(idx + 1)}
-								</span>
-								<Badge
-									variant={
-										isQRunning
-											? "secondary"
-											: qItem.breakdown !== null
-												? "default"
-												: "outline"
-									}
-								>
-									{isQRunning
-										? t.byok.streamingIndicator
-										: qItem.breakdown !== null
-											? t.byok.queueStatusSolved
-											: t.byok.queueStatusDraft}
-								</Badge>
-							</div>
-							<span className="text-[10px] font-medium text-muted-foreground">
-								{qItem.sectionLabel}
-							</span>
-							<span className="line-clamp-1 w-full text-muted-foreground">
-								{qItem.studentQuestion.trim() || t.byok.queueEmptyQuestion}
-							</span>
-						</button>
-					)
-				})}
-			</div>
-		</div>
 	)
 
 	const exerciseProblemEditorNode = (
@@ -4895,6 +5200,69 @@ export function ByokHomeworkSolverDrawer({
 		</div>
 	) : null
 
+	const followUpChatCardNode = (
+		<ByokFollowUpChatCard
+			key={activeItem.queueItemId}
+			resetKey={activeItem.queueItemId}
+			variant="canvas"
+			headerSlot={
+				mode === "drawer" ? (breakdownSolutionNode ?? undefined) : undefined
+			}
+			followUpMessages={activeItem.followUpMessages}
+			followUpDraft={activeItem.followUpDraft}
+			suggestedFollowUps={suggestedFollowUps}
+			isSendingFollowUp={isSendingFollowUp}
+			streamingTurnId={activeRunState.streamingTurnId}
+			isDrawingOnCanvas={uiSessionState.isDrawingOnCanvas}
+			lastCanvasAction={visibleCanvasAction}
+			onUndoCanvasAction={
+				visibleCanvasAction !== null ? handleUndoCanvasAction : undefined
+			}
+			onViewInStudio={
+				conceptPack !== undefined ? handleViewInStudio : undefined
+			}
+			byokMessages={t.byok}
+			locale={locale}
+			provider={provider}
+			selectedModel={selectedModel}
+			availableModels={availableModels}
+			modelsByProvider={modelsByProvider}
+			connectionProbeByProvider={uiSessionState.connectionProbeByProvider}
+			hasKeyByProvider={hasKeyByProvider}
+			hasConfiguredAuth={hasConfiguredAuth}
+			onSelectProvider={handleSelectProvider}
+			onSelectModel={(next) => handleSelectModel(next)}
+			onOpenProviderSettings={handleOpenProviderSettings}
+			onSelectLocalSkill={(skill) => {
+				if (skill.kind === "studio" && skill.studioTab !== undefined) {
+					const targetStudioTab = skill.studioTab
+					setUiSessionState((prev) => ({
+						...prev,
+						rightPanelTab: "studio",
+						studioTab: targetStudioTab
+					}))
+				} else if (
+					skill.kind === "coaching" &&
+					skill.coachingStyle !== undefined
+				) {
+					setUiSessionState((prev) => ({
+						...prev,
+						coachingStyleOverride: skill.coachingStyle
+					}))
+				}
+			}}
+			onFollowUpDraftChange={(nextDraft) => {
+				updateActiveItem((curr) => ({
+					...curr,
+					followUpDraft: nextDraft
+				}))
+			}}
+			onRewindFollowUpTurn={handleRewindFollowUpTurn}
+			onSendFollowUp={handleSendFollowUp}
+			onStopStreaming={() => handleStopTurn(activeItem.queueItemId)}
+		/>
+	)
+
 	if (mode === "page") {
 		const settledCount = questionQueue.filter(
 			(item) => item.breakdown !== null
@@ -5169,6 +5537,16 @@ export function ByokHomeworkSolverDrawer({
 								</span>
 							</div>
 
+							{displayedErrorMessage && (
+								<div
+									role="alert"
+									data-slot="byok-page-error-banner"
+									className="shrink-0 border-b border-destructive/30 bg-destructive/10 px-5 py-2 text-xs font-medium text-destructive"
+								>
+									{displayedErrorMessage}
+								</div>
+							)}
+
 							{followUpChatCardNode}
 						</div>
 					</ResizablePanel>
@@ -5392,26 +5770,6 @@ export function ByokHomeworkSolverDrawer({
 								type="button"
 								role="tab"
 								size="xs"
-								aria-selected={uiSessionState.drawerTab === "problem"}
-								variant={
-									uiSessionState.drawerTab === "problem"
-										? "default"
-										: "secondary"
-								}
-								data-slot="byok-drawer-tab-problem"
-								onClick={() =>
-									setUiSessionState((prev) => ({
-										...prev,
-										drawerTab: "problem"
-									}))
-								}
-							>
-								{workspaceCopy.drawerTabProblemLabel}
-							</Button>
-							<Button
-								type="button"
-								role="tab"
-								size="xs"
 								aria-selected={uiSessionState.drawerTab === "settings"}
 								variant={
 									uiSessionState.drawerTab === "settings"
@@ -5437,6 +5795,16 @@ export function ByokHomeworkSolverDrawer({
 				</div>
 			</header>
 
+			{displayedErrorMessage && (
+				<div
+					role="alert"
+					data-slot="byok-drawer-error-banner"
+					className="shrink-0 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-xs font-medium text-destructive"
+				>
+					{displayedErrorMessage}
+				</div>
+			)}
+
 			<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
 				<div
 					role="tabpanel"
@@ -5448,46 +5816,6 @@ export function ByokHomeworkSolverDrawer({
 					}
 				>
 					{followUpChatCardNode}
-				</div>
-
-				<div
-					role="tabpanel"
-					data-slot="byok-drawer-problem-panel"
-					className={
-						uiSessionState.drawerTab === "problem"
-							? "min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-y-contain px-5 py-4"
-							: "hidden"
-					}
-				>
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<p className="text-xs text-muted-foreground">
-							{t.byok.description}
-						</p>
-						<Button
-							type="button"
-							size="xs"
-							variant="ghost"
-							data-slot="byok-expand-drawer-toggle"
-							onClick={() => setIsExpandedDrawer((prev) => !prev)}
-						>
-							{isExpandedDrawer
-								? t.byok.compactViewButton
-								: t.byok.splitQueueViewButton}
-						</Button>
-					</div>
-
-					<div
-						className={
-							isExpandedDrawer || questionQueue.length > 1
-								? "grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]"
-								: "space-y-4"
-						}
-					>
-						{questionQueueNode}
-						{exerciseProblemEditorNode}
-					</div>
-
-					{breakdownSolutionNode}
 				</div>
 
 				<div

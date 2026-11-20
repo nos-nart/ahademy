@@ -14,9 +14,16 @@ export interface TutorWorkspaceCopy {
 	readonly rightTabStudioLabel: string
 	readonly rightTabSolutionLabel: string
 	readonly drawerTabChatLabel: string
-	readonly drawerTabProblemLabel: string
 	readonly drawerTabSettingsLabel: string
 	readonly composerSkillHint: string
+	readonly emptyChatHeading: string
+	readonly emptyChatHint: string
+	readonly modelSearchPlaceholder: string
+	readonly modelSearchEmpty: string
+	readonly configReadyLocalUnchecked: string
+	readonly configReadyCloudKeyPresent: string
+	readonly configMissingCloudKey: string
+	readonly configOpenSetupAction: string
 	readonly skillMenuTitle: string
 	readonly skillKindCoachingBadge: string
 	readonly skillKindStudioBadge: string
@@ -40,9 +47,20 @@ export const TUTOR_WORKSPACE_COPY: Readonly<
 		rightTabStudioLabel: "Study Studio (4 công cụ)",
 		rightTabSolutionLabel: "Lời giải 4 bước",
 		drawerTabChatLabel: "Trò chuyện",
-		drawerTabProblemLabel: "Đề bài & Lời giải",
 		drawerTabSettingsLabel: "Cài đặt AI",
 		composerSkillHint: "Gõ @ để chọn kỹ năng",
+		emptyChatHeading: "Bạn muốn hỏi gì về bài học này?",
+		emptyChatHint:
+			"Nhập câu hỏi bên dưới hoặc gõ @ để dùng nhanh kỹ năng giải thích và mở Studio.",
+		modelSearchPlaceholder: "Tìm mô hình...",
+		modelSearchEmpty: "Không tìm thấy mô hình phù hợp.",
+		configReadyLocalUnchecked:
+			"Máy chủ cục bộ chưa được kiểm tra kết nối. Bấm Kiểm tra kết nối để xác nhận.",
+		configReadyCloudKeyPresent:
+			"Đã nhập API Key. Bấm Kiểm tra kết nối để xác nhận sẵn sàng.",
+		configMissingCloudKey:
+			"Chưa nhập API Key cho nhà cung cấp này. Dán khóa bên dưới để bắt đầu.",
+		configOpenSetupAction: "Cài đặt kết nối & API Key",
 		skillMenuTitle: "Chọn kỹ năng cục bộ (@skill)",
 		skillKindCoachingBadge: "Gợi mở Chat",
 		skillKindStudioBadge: "Mở Studio",
@@ -63,9 +81,20 @@ export const TUTOR_WORKSPACE_COPY: Readonly<
 		rightTabStudioLabel: "Study Studio (4 tools)",
 		rightTabSolutionLabel: "4-Step Solution",
 		drawerTabChatLabel: "Chat",
-		drawerTabProblemLabel: "Problem & Solution",
 		drawerTabSettingsLabel: "AI Settings",
 		composerSkillHint: "Type @ for skills",
+		emptyChatHeading: "What would you like to ask?",
+		emptyChatHint:
+			"Ask a question below or type @ to invoke coaching and Studio skills.",
+		modelSearchPlaceholder: "Search models...",
+		modelSearchEmpty: "No matching models found.",
+		configReadyLocalUnchecked:
+			"Local server has not been verified yet. Click Test connection to confirm.",
+		configReadyCloudKeyPresent:
+			"API key entered. Click Test connection to verify readiness.",
+		configMissingCloudKey:
+			"No API key configured for this provider. Paste a key below to start.",
+		configOpenSetupAction: "Connection & API Key settings",
 		skillMenuTitle: "Select a local skill (@skill)",
 		skillKindCoachingBadge: "Chat Coaching",
 		skillKindStudioBadge: "Open Studio",
