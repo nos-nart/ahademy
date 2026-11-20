@@ -77,6 +77,7 @@ import {
 	validateCustomByokModelSlug
 } from "@ahademy/domain"
 import {
+	AiProviderIcon,
 	Badge,
 	Button,
 	ButtonGroup,
@@ -97,20 +98,21 @@ import { Effect, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import {
 	ArrowUp,
-	Bot,
 	Check,
 	ChevronDown,
-	Cpu,
-	Layers,
-	Monitor,
 	Search,
 	SlidersHorizontal,
-	Sparkles,
 	Square,
-	Terminal,
 	X
 } from "lucide-react"
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
+import {
+	type ReactNode,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState
+} from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { ConceptStudyStudioSection } from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
 import {
@@ -545,23 +547,6 @@ const buildStudentTutorContextFromItem = (
 	...(item.attachments.length > 0 ? { attachments: item.attachments } : {})
 })
 
-function renderProviderGlyph(provider: ByokProviderKind, className = "size-3.5") {
-	switch (provider) {
-		case "gemini":
-			return <Sparkles className={className} aria-hidden="true" />
-		case "openai":
-			return <Cpu className={className} aria-hidden="true" />
-		case "anthropic":
-			return <Bot className={className} aria-hidden="true" />
-		case "openrouter":
-			return <Layers className={className} aria-hidden="true" />
-		case "ollama":
-			return <Terminal className={className} aria-hidden="true" />
-		case "lmstudio":
-			return <Monitor className={className} aria-hidden="true" />
-	}
-}
-
 const resolveProviderStatusTone = (
 	targetProvider: ByokProviderKind,
 	probe: ByokProviderProbeResult | undefined,
@@ -689,11 +674,14 @@ function ByokProviderConfigPanel({
 				data-readiness-tone={readinessTone}
 				className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 px-3 py-2.5 text-xs"
 			>
-				<div className="flex min-w-0 flex-1 items-center gap-2">
-					<span
-						aria-hidden="true"
-						className={`inline-block size-2.5 shrink-0 rounded-full ${readinessToneClass}`}
-					/>
+				<div className="flex min-w-0 flex-1 items-center gap-2.5">
+					<div className="relative flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-background">
+						<AiProviderIcon provider={provider} className="size-4" />
+						<span
+							aria-hidden="true"
+							className={`absolute -right-0.5 -bottom-0.5 inline-block size-2 rounded-full ring-2 ring-background ${readinessToneClass}`}
+						/>
+					</div>
 					<div className="min-w-0 flex-1">
 						<div className="flex flex-wrap items-center gap-1.5">
 							<span className="truncate font-semibold text-foreground">
@@ -754,9 +742,12 @@ function ByokProviderConfigPanel({
 							aria-label={byokMessages.providerLabel}
 							className="h-9 w-full min-w-0 text-xs font-semibold"
 						>
-							<Select.Value className="truncate">
-								{providerCatalog.label}
-							</Select.Value>
+							<span className="flex min-w-0 items-center gap-1.5 truncate">
+								<AiProviderIcon provider={provider} className="size-3.5" />
+								<Select.Value className="truncate">
+									{providerCatalog.label}
+								</Select.Value>
+							</span>
 							<Select.Icon />
 						</Select.Trigger>
 						<Select.Portal>
@@ -766,7 +757,13 @@ function ByokProviderConfigPanel({
 										{ALL_PROVIDERS.map((provId) => (
 											<Select.Item key={provId} value={provId}>
 												<Select.ItemText>
-													{BYOK_PROVIDER_CATALOG[provId].label}
+													<span className="inline-flex items-center gap-2">
+														<AiProviderIcon
+															provider={provId}
+															className="size-3.5"
+														/>
+														<span>{BYOK_PROVIDER_CATALOG[provId].label}</span>
+													</span>
 												</Select.ItemText>
 												<Select.ItemIndicator>✓</Select.ItemIndicator>
 											</Select.Item>
@@ -1488,6 +1485,7 @@ interface FollowUpComposerLocalState {
 	readonly modelPickerOpen: boolean
 	readonly pickerProvider: ByokProviderKind | null
 	readonly modelSearchQuery: string
+	readonly highlightedModelIndex: number
 }
 
 const INITIAL_FOLLOWUP_COMPOSER_STATE: FollowUpComposerLocalState = {
@@ -1501,7 +1499,8 @@ const INITIAL_FOLLOWUP_COMPOSER_STATE: FollowUpComposerLocalState = {
 	dismissedSkillRangeStart: null,
 	modelPickerOpen: false,
 	pickerProvider: null,
-	modelSearchQuery: ""
+	modelSearchQuery: "",
+	highlightedModelIndex: 0
 }
 
 function ByokFollowUpChatCardBody({
@@ -1534,6 +1533,7 @@ function ByokFollowUpChatCardBody({
 	onSendFollowUp,
 	onStopStreaming
 }: Omit<ByokFollowUpChatCardProps, "resetKey">) {
+	const composerUid = useId()
 	const [localState, setLocalState] = useState<FollowUpComposerLocalState>(
 		INITIAL_FOLLOWUP_COMPOSER_STATE
 	)
@@ -1545,10 +1545,13 @@ function ByokFollowUpChatCardBody({
 		dismissedSkillRangeStart,
 		modelPickerOpen,
 		pickerProvider,
-		modelSearchQuery
+		modelSearchQuery,
+		highlightedModelIndex
 	} = localState
 	const timelineContainerRef = useRef<HTMLDivElement | null>(null)
 	const followUpInputRef = useRef<HTMLTextAreaElement | null>(null)
+	const modelSearchInputRef = useRef<HTMLInputElement | null>(null)
+	const providerRailRef = useRef<HTMLDivElement | null>(null)
 	const suppressNextLineBreakRef = useRef(false)
 
 	const minimapItems = deriveTutorTimelineMinimapItems(followUpMessages)
@@ -2017,11 +2020,68 @@ function ByokFollowUpChatCardBody({
 				? "ready"
 				: "warn"
 	const hasDraftText = followUpDraft.trim().length > 0
+	const skillMenuId = `${composerUid}-skill-menu`
+	const activeSkillOptionId =
+		isSkillMenuOpen && matchingSkills[clampedSkillIndex] !== undefined
+			? `${composerUid}-skill-opt-${matchingSkills[clampedSkillIndex].id}`
+			: undefined
+	const modelListId = `${composerUid}-model-list`
+	const clampedModelIndex =
+		filteredPickerModels.length > 0
+			? Math.max(
+					0,
+					Math.min(filteredPickerModels.length - 1, highlightedModelIndex)
+				)
+			: 0
+	const activeModelOption = filteredPickerModels[clampedModelIndex]
+	const activeModelOptionId =
+		activeModelOption !== undefined
+			? `${composerUid}-model-opt-${activePickerProvider}-${activeModelOption.slug}`
+			: undefined
+
+	const handleSelectPickerModelOption = (modelSlug: string) => {
+		if (onSelectProvider === undefined || onSelectModel === undefined) {
+			return
+		}
+		if (activePickerProvider !== provider) {
+			onSelectProvider(activePickerProvider, modelSlug)
+		} else {
+			onSelectModel(modelSlug)
+		}
+		setLocalState((prev) => ({
+			...prev,
+			modelPickerOpen: false,
+			pickerProvider: null,
+			modelSearchQuery: "",
+			highlightedModelIndex: 0
+		}))
+	}
+
+	const focusProviderTabAt = (nextIndex: number) => {
+		const count = ALL_PROVIDERS.length
+		const clamped = ((nextIndex % count) + count) % count
+		const nextProv = ALL_PROVIDERS[clamped]
+		if (nextProv === undefined) {
+			return
+		}
+		setLocalState((prev) => ({
+			...prev,
+			pickerProvider: nextProv,
+			modelSearchQuery: "",
+			highlightedModelIndex: 0
+		}))
+		const tabs =
+			providerRailRef.current?.querySelectorAll<HTMLButtonElement>(
+				'[role="tab"]'
+			)
+		tabs?.[clamped]?.focus()
+	}
 
 	const composerNode = (
 		<div data-slot="tutor-chat-composer" className="relative space-y-1.5">
 			{isSkillMenuOpen && (
 				<div
+					id={skillMenuId}
 					data-slot="composer-skill-menu"
 					role="listbox"
 					aria-label={workspaceCopy.skillMenuTitle}
@@ -2036,9 +2096,12 @@ function ByokFollowUpChatCardBody({
 							return (
 								<button
 									key={skill.id}
+									id={`${composerUid}-skill-opt-${skill.id}`}
 									type="button"
 									role="option"
+									tabIndex={-1}
 									aria-selected={isHighlighted}
+									data-highlighted={isHighlighted ? "" : undefined}
 									data-slot="composer-skill-option"
 									data-skill-id={skill.id}
 									onMouseDown={(event) => {
@@ -2051,9 +2114,9 @@ function ByokFollowUpChatCardBody({
 										}))
 									}
 									onClick={() => handlePickSkill(skill)}
-									className={`flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-xs transition-colors duration-100 ${
+									className={`flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-xs ${
 										isHighlighted
-											? "bg-primary/15 text-foreground"
+											? "bg-primary/15 text-foreground ring-1 ring-inset ring-primary-border/40"
 											: "text-foreground hover:bg-muted/70"
 									}`}
 								>
@@ -2103,6 +2166,10 @@ function ByokFollowUpChatCardBody({
 				<textarea
 					ref={followUpInputRef}
 					data-slot="byok-followup-input"
+					aria-label={byokMessages.followupTitle}
+					aria-expanded={isSkillMenuOpen ? true : undefined}
+					aria-controls={isSkillMenuOpen ? skillMenuId : undefined}
+					aria-activedescendant={activeSkillOptionId}
 					rows={2}
 					value={followUpDraft}
 					onChange={(e) => {
@@ -2143,6 +2210,7 @@ function ByokFollowUpChatCardBody({
 						if (isSkillMenuOpen && !e.nativeEvent.isComposing) {
 							if (e.key === "Escape") {
 								e.preventDefault()
+								e.stopPropagation()
 								setLocalState((prev) => ({
 									...prev,
 									dismissedSkillRangeStart: activeSkillTrigger.rangeStart
@@ -2250,28 +2318,37 @@ function ByokFollowUpChatCardBody({
 									<Popover.Root
 										open={modelPickerOpen}
 										onOpenChange={(nextOpen) => {
+											const initialModels =
+												modelsByProvider?.[provider] ?? availableModels
+											const currentIdx = Math.max(
+												0,
+												initialModels.findIndex(
+													(entry) => entry.slug === selectedModel
+												)
+											)
 											setLocalState((prev) => ({
 												...prev,
 												modelPickerOpen: nextOpen,
 												pickerProvider: nextOpen ? provider : null,
-												modelSearchQuery: nextOpen ? prev.modelSearchQuery : ""
+												modelSearchQuery: "",
+												highlightedModelIndex: nextOpen ? currentIdx : 0
 											}))
 										}}
 									>
 										<Popover.Trigger
 											type="button"
 											data-slot="composer-model-picker-trigger"
-											aria-label={byokMessages.modelLabel}
-											className="inline-flex h-8 max-w-[16.5rem] items-center gap-1.5 rounded-md bg-muted/60 px-2.5 text-xs font-semibold text-foreground transition-colors duration-150 hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border data-open:bg-primary/12"
+											aria-label={`${byokMessages.modelLabel}: ${BYOK_PROVIDER_CATALOG[provider].label} ${selectedModel}`}
+											className="inline-flex h-8 max-w-[16.5rem] items-center gap-1.5 rounded-md bg-muted/60 px-2.5 text-xs font-semibold text-foreground transition-colors duration-150 ease-out hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border data-open:bg-primary/12"
 										>
 											<span
 												aria-hidden="true"
 												className={`inline-block size-2 shrink-0 rounded-full ${providerStatusDotClass(activeProviderTone)}`}
 											/>
-											{renderProviderGlyph(
-												provider,
-												"size-3.5 shrink-0 text-foreground/80"
-											)}
+											<AiProviderIcon
+												provider={provider}
+												className="size-3.5 shrink-0"
+											/>
 											<span className="truncate font-mono text-[11px]">
 												{selectedModel}
 											</span>
@@ -2285,15 +2362,25 @@ function ByokFollowUpChatCardBody({
 												className="isolate z-[100] outline-none"
 											>
 												<Popover.Popup
+													initialFocus={modelSearchInputRef}
 													data-slot="composer-model-picker-popover"
+													onKeyDown={(event) => {
+														if (event.key === "Escape") {
+															event.stopPropagation()
+														}
+													}}
 													className="w-[22.5rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border-2 border-border bg-background p-0 shadow-lg"
 												>
 													<div className="flex h-[18rem] max-h-[60vh]">
 														<div
+															ref={providerRailRef}
+															role="tablist"
+															aria-orientation="vertical"
+															aria-label={byokMessages.providerLabel}
 															data-slot="composer-model-picker-provider-rail"
 															className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-border bg-muted/35 py-2"
 														>
-															{ALL_PROVIDERS.map((provId) => {
+															{ALL_PROVIDERS.map((provId, provIndex) => {
 																const isRailActive =
 																	provId === activePickerProvider
 																const provTone = resolveProviderStatusTone(
@@ -2305,24 +2392,47 @@ function ByokFollowUpChatCardBody({
 																	<button
 																		key={provId}
 																		type="button"
+																		role="tab"
+																		tabIndex={isRailActive ? 0 : -1}
+																		aria-selected={isRailActive}
 																		data-slot="composer-model-picker-provider-tab"
 																		data-provider={provId}
 																		aria-label={
 																			BYOK_PROVIDER_CATALOG[provId].label
 																		}
-																		aria-pressed={isRailActive}
 																		title={BYOK_PROVIDER_CATALOG[provId].label}
+																		onKeyDown={(event) => {
+																			if (event.key === "ArrowDown") {
+																				event.preventDefault()
+																				focusProviderTabAt(provIndex + 1)
+																			} else if (event.key === "ArrowUp") {
+																				event.preventDefault()
+																				focusProviderTabAt(provIndex - 1)
+																			} else if (event.key === "Home") {
+																				event.preventDefault()
+																				focusProviderTabAt(0)
+																			} else if (event.key === "End") {
+																				event.preventDefault()
+																				focusProviderTabAt(
+																					ALL_PROVIDERS.length - 1
+																				)
+																			} else if (event.key === "ArrowRight") {
+																				event.preventDefault()
+																				modelSearchInputRef.current?.focus()
+																			}
+																		}}
 																		onClick={() =>
 																			setLocalState((prev) => ({
 																				...prev,
 																				pickerProvider: provId,
-																				modelSearchQuery: ""
+																				modelSearchQuery: "",
+																				highlightedModelIndex: 0
 																			}))
 																		}
-																		className={`relative flex size-8 items-center justify-center rounded-md transition-colors duration-150 ${
+																		className={`relative flex size-8 items-center justify-center rounded-md border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border ${
 																			isRailActive
-																				? "bg-background text-foreground shadow-xs"
-																				: "text-muted-foreground hover:bg-background/60 hover:text-foreground"
+																				? "border-border bg-background text-foreground shadow-xs"
+																				: "border-transparent text-muted-foreground hover:bg-background/70 hover:text-foreground"
 																		}`}
 																	>
 																		{isRailActive && (
@@ -2331,10 +2441,13 @@ function ByokFollowUpChatCardBody({
 																				className="absolute inset-y-1.5 -right-1.5 w-0.5 rounded-full bg-primary"
 																			/>
 																		)}
-																		{renderProviderGlyph(provId, "size-4")}
+																		<AiProviderIcon
+																			provider={provId}
+																			className="size-4"
+																		/>
 																		<span
 																			aria-hidden="true"
-																			className={`absolute right-1 bottom-1 size-1.5 rounded-full ${providerStatusDotClass(provTone)}`}
+																			className={`absolute right-0.5 bottom-0.5 size-1.5 rounded-full ${providerStatusDotClass(provTone)}`}
 																		/>
 																	</button>
 																)
@@ -2348,15 +2461,87 @@ function ByokFollowUpChatCardBody({
 																	aria-hidden="true"
 																/>
 																<input
+																	ref={modelSearchInputRef}
 																	type="text"
+																	role="combobox"
+																	aria-label={
+																		workspaceCopy.modelSearchPlaceholder
+																	}
+																	aria-expanded="true"
+																	aria-autocomplete="list"
+																	aria-controls={modelListId}
+																	aria-activedescendant={activeModelOptionId}
 																	data-slot="composer-model-picker-search"
 																	value={modelSearchQuery}
 																	onChange={(e) =>
 																		setLocalState((prev) => ({
 																			...prev,
-																			modelSearchQuery: e.target.value
+																			modelSearchQuery: e.target.value,
+																			highlightedModelIndex: 0
 																		}))
 																	}
+																	onKeyDown={(e) => {
+																		if (e.key === "ArrowDown") {
+																			if (filteredPickerModels.length > 0) {
+																				e.preventDefault()
+																				setLocalState((prev) => ({
+																					...prev,
+																					highlightedModelIndex:
+																						(clampedModelIndex + 1) %
+																						filteredPickerModels.length
+																				}))
+																			}
+																			return
+																		}
+																		if (e.key === "ArrowUp") {
+																			if (filteredPickerModels.length > 0) {
+																				e.preventDefault()
+																				setLocalState((prev) => ({
+																					...prev,
+																					highlightedModelIndex:
+																						(clampedModelIndex -
+																							1 +
+																							filteredPickerModels.length) %
+																						filteredPickerModels.length
+																				}))
+																			}
+																			return
+																		}
+																		if (
+																			e.key === "Home" &&
+																			filteredPickerModels.length > 0 &&
+																			modelSearchQuery.length === 0
+																		) {
+																			e.preventDefault()
+																			setLocalState((prev) => ({
+																				...prev,
+																				highlightedModelIndex: 0
+																			}))
+																			return
+																		}
+																		if (
+																			e.key === "End" &&
+																			filteredPickerModels.length > 0 &&
+																			modelSearchQuery.length === 0
+																		) {
+																			e.preventDefault()
+																			setLocalState((prev) => ({
+																				...prev,
+																				highlightedModelIndex:
+																					filteredPickerModels.length - 1
+																			}))
+																			return
+																		}
+																		if (
+																			e.key === "Enter" &&
+																			activeModelOption !== undefined
+																		) {
+																			e.preventDefault()
+																			handleSelectPickerModelOption(
+																				activeModelOption.slug
+																			)
+																		}
+																	}}
 																	placeholder={
 																		workspaceCopy.modelSearchPlaceholder
 																	}
@@ -2365,6 +2550,9 @@ function ByokFollowUpChatCardBody({
 															</div>
 
 															<div
+																id={modelListId}
+																role="listbox"
+																aria-label={byokMessages.modelLabel}
 																data-slot="composer-model-picker-list"
 																className="flex-1 space-y-0.5 overflow-y-auto overscroll-y-contain p-1.5"
 															>
@@ -2373,69 +2561,80 @@ function ByokFollowUpChatCardBody({
 																		{workspaceCopy.modelSearchEmpty}
 																	</p>
 																) : (
-																	filteredPickerModels.map((modelOption) => {
-																		const isCurrentModel =
-																			activePickerProvider === provider &&
-																			modelOption.slug === selectedModel
-																		return (
-																			<button
-																				key={modelOption.slug}
-																				type="button"
-																				data-slot="composer-model-picker-option"
-																				data-provider={activePickerProvider}
-																				data-model={modelOption.slug}
-																				onClick={() => {
-																					if (
-																						activePickerProvider !== provider
-																					) {
-																						onSelectProvider(
-																							activePickerProvider,
+																	filteredPickerModels.map(
+																		(modelOption, modelIndex) => {
+																			const isCurrentModel =
+																				activePickerProvider === provider &&
+																				modelOption.slug === selectedModel
+																			const isHighlighted =
+																				modelIndex === clampedModelIndex
+																			return (
+																				<button
+																					key={modelOption.slug}
+																					id={`${composerUid}-model-opt-${activePickerProvider}-${modelOption.slug}`}
+																					type="button"
+																					role="option"
+																					tabIndex={-1}
+																					aria-selected={isCurrentModel}
+																					data-highlighted={
+																						isHighlighted ? "" : undefined
+																					}
+																					data-slot="composer-model-picker-option"
+																					data-provider={activePickerProvider}
+																					data-model={modelOption.slug}
+																					onMouseDown={(event) => {
+																						event.preventDefault()
+																					}}
+																					onMouseEnter={() =>
+																						setLocalState((prev) => ({
+																							...prev,
+																							highlightedModelIndex: modelIndex
+																						}))
+																					}
+																					onClick={() =>
+																						handleSelectPickerModelOption(
 																							modelOption.slug
 																						)
-																					} else {
-																						onSelectModel(modelOption.slug)
 																					}
-																					setLocalState((prev) => ({
-																						...prev,
-																						modelPickerOpen: false,
-																						pickerProvider: null,
-																						modelSearchQuery: ""
-																					}))
-																				}}
-																				className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors duration-100 ${
-																					isCurrentModel
-																						? "bg-primary/12 text-foreground"
-																						: "text-foreground hover:bg-muted/70"
-																				}`}
-																			>
-																				<div className="min-w-0 flex-1">
-																					<p className="truncate text-xs font-semibold text-foreground">
-																						{modelOption.label}
-																					</p>
-																					<p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
-																						{renderProviderGlyph(
-																							activePickerProvider,
-																							"size-3 shrink-0"
-																						)}
-																						<span className="truncate">
-																							{
-																								BYOK_PROVIDER_CATALOG[
-																									activePickerProvider
-																								].label
-																							}{" "}
-																							· {modelOption.slug}
-																						</span>
-																					</p>
-																				</div>
-																				{isCurrentModel && (
-																					<Check
-																						className="size-3.5 shrink-0 text-primary"
-																						aria-hidden="true"
-																					/>
-																				)}
-																			</button>
-																		)
-																	})
+																					className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left ${
+																						isCurrentModel
+																							? isHighlighted
+																								? "bg-primary/15 text-foreground ring-1 ring-inset ring-primary-border/50"
+																								: "bg-primary/12 text-foreground"
+																							: isHighlighted
+																								? "bg-muted/80 text-foreground ring-1 ring-inset ring-border"
+																								: "text-foreground hover:bg-muted/70"
+																					}`}
+																				>
+																					<div className="min-w-0 flex-1">
+																						<p className="truncate text-xs font-semibold text-foreground">
+																							{modelOption.label}
+																						</p>
+																						<p className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
+																							<AiProviderIcon
+																								provider={activePickerProvider}
+																								className="size-3 shrink-0"
+																							/>
+																							<span className="truncate">
+																								{
+																									BYOK_PROVIDER_CATALOG[
+																										activePickerProvider
+																									].label
+																								}{" "}
+																								· {modelOption.slug}
+																							</span>
+																						</p>
+																					</div>
+																					{isCurrentModel && (
+																						<Check
+																							className="size-3.5 shrink-0 text-primary"
+																							aria-hidden="true"
+																						/>
+																					)}
+																				</button>
+																			)
+																		}
+																	)
 																)}
 															</div>
 
@@ -2449,11 +2648,12 @@ function ByokFollowUpChatCardBody({
 																				...prev,
 																				modelPickerOpen: false,
 																				pickerProvider: null,
-																				modelSearchQuery: ""
+																				modelSearchQuery: "",
+																				highlightedModelIndex: 0
 																			}))
 																			onOpenProviderSettings()
 																		}}
-																		className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted/70 hover:text-foreground"
+																		className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted/70 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
 																	>
 																		<SlidersHorizontal
 																			className="size-3 shrink-0"
@@ -2484,7 +2684,7 @@ function ByokFollowUpChatCardBody({
 												aria-label={workspaceCopy.providerSetupToggleLabel}
 												title={workspaceCopy.providerSetupToggleLabel}
 												onClick={onOpenProviderSettings}
-												className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted/70 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+												className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted/70 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
 											>
 												<SlidersHorizontal className="size-3.5" />
 											</button>
@@ -2502,7 +2702,7 @@ function ByokFollowUpChatCardBody({
 								aria-label={byokMessages.stopTurnButton}
 								title={byokMessages.stopTurnButton}
 								onClick={onStopStreaming}
-								className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground transition-[background-color,transform] duration-150 ease-out hover:bg-destructive/90 active:scale-[0.96]"
+								className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground transition-[background-color,scale] duration-150 ease-out hover:bg-destructive/90 active:scale-[0.97]"
 							>
 								<Square className="size-3 fill-current" />
 								<span className="sr-only">
@@ -2527,7 +2727,7 @@ function ByokFollowUpChatCardBody({
 								onClick={() => {
 									triggerSendFollowUp()
 								}}
-								className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 ease-out active:not-disabled:scale-[0.96] disabled:opacity-50 ${
+								className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 ease-out active:not-disabled:scale-[0.97] disabled:opacity-50 ${
 									hasDraftText && !isSendingFollowUp
 										? "bg-primary text-primary-foreground hover:bg-primary/90"
 										: "bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
@@ -2741,6 +2941,9 @@ export function ByokHomeworkSolverDrawer({
 	const { locale, t } = useI18n()
 	const atomRegistry = useAhademyAtomRegistry()
 	const workspaceCopy = TUTOR_WORKSPACE_COPY[locale]
+	const drawerUid = useId()
+	const drawerTablistRef = useRef<HTMLDivElement | null>(null)
+	const rightTablistRef = useRef<HTMLDivElement | null>(null)
 
 	const configMachine = providerConfigMachine
 	const configResult = useMachineResult(configMachine.result)
@@ -5263,6 +5466,49 @@ export function ByokHomeworkSolverDrawer({
 		/>
 	)
 
+	const rightPanelTabOrder: ReadonlyArray<TutorRightPanelTab> =
+		conceptPack !== undefined
+			? ["problem", "studio", "solution"]
+			: ["problem", "solution"]
+
+	const focusRightPanelTabAt = (nextIndex: number) => {
+		const count = rightPanelTabOrder.length
+		const clamped = ((nextIndex % count) + count) % count
+		const nextTab = rightPanelTabOrder[clamped]
+		if (nextTab === undefined) {
+			return
+		}
+		setUiSessionState((prev) => ({
+			...prev,
+			rightPanelTab: nextTab
+		}))
+		const tabs =
+			rightTablistRef.current?.querySelectorAll<HTMLButtonElement>(
+				'[role="tab"]'
+			)
+		tabs?.[clamped]?.focus()
+	}
+
+	const drawerTabOrder: ReadonlyArray<TutorDrawerTab> = ["chat", "settings"]
+
+	const focusDrawerTabAt = (nextIndex: number) => {
+		const count = drawerTabOrder.length
+		const clamped = ((nextIndex % count) + count) % count
+		const nextTab = drawerTabOrder[clamped]
+		if (nextTab === undefined) {
+			return
+		}
+		setUiSessionState((prev) => ({
+			...prev,
+			drawerTab: nextTab
+		}))
+		const tabs =
+			drawerTablistRef.current?.querySelectorAll<HTMLButtonElement>(
+				'[role="tab"]'
+			)
+		tabs?.[clamped]?.focus()
+	}
+
 	if (mode === "page") {
 		const settledCount = questionQueue.filter(
 			(item) => item.breakdown !== null
@@ -5559,20 +5805,43 @@ export function ByokHomeworkSolverDrawer({
 							className="flex h-full min-w-0 flex-col overflow-hidden bg-muted/10"
 						>
 							<div
+								ref={rightTablistRef}
+								role="tablist"
+								aria-label={t.byok.title}
 								data-slot="tutor-right-panel-tabs"
 								className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-background px-3 py-2"
 							>
 								<button
+									id={`${drawerUid}-right-tab-problem`}
 									type="button"
+									role="tab"
+									tabIndex={uiSessionState.rightPanelTab === "problem" ? 0 : -1}
+									aria-selected={uiSessionState.rightPanelTab === "problem"}
+									aria-controls={`${drawerUid}-right-panel-problem`}
 									data-slot="tutor-right-tab-problem"
-									aria-pressed={uiSessionState.rightPanelTab === "problem"}
+									onKeyDown={(event) => {
+										const currentIdx = rightPanelTabOrder.indexOf("problem")
+										if (event.key === "ArrowRight") {
+											event.preventDefault()
+											focusRightPanelTabAt(currentIdx + 1)
+										} else if (event.key === "ArrowLeft") {
+											event.preventDefault()
+											focusRightPanelTabAt(currentIdx - 1)
+										} else if (event.key === "Home") {
+											event.preventDefault()
+											focusRightPanelTabAt(0)
+										} else if (event.key === "End") {
+											event.preventDefault()
+											focusRightPanelTabAt(rightPanelTabOrder.length - 1)
+										}
+									}}
 									onClick={() =>
 										setUiSessionState((prev) => ({
 											...prev,
 											rightPanelTab: "problem"
 										}))
 									}
-									className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+									className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border ${
 										uiSessionState.rightPanelTab === "problem"
 											? "bg-primary text-primary-foreground"
 											: "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -5582,16 +5851,38 @@ export function ByokHomeworkSolverDrawer({
 								</button>
 								{conceptPack !== undefined && (
 									<button
+										id={`${drawerUid}-right-tab-studio`}
 										type="button"
+										role="tab"
+										tabIndex={
+											uiSessionState.rightPanelTab === "studio" ? 0 : -1
+										}
+										aria-selected={uiSessionState.rightPanelTab === "studio"}
+										aria-controls={`${drawerUid}-right-panel-studio`}
 										data-slot="tutor-right-tab-studio"
-										aria-pressed={uiSessionState.rightPanelTab === "studio"}
+										onKeyDown={(event) => {
+											const currentIdx = rightPanelTabOrder.indexOf("studio")
+											if (event.key === "ArrowRight") {
+												event.preventDefault()
+												focusRightPanelTabAt(currentIdx + 1)
+											} else if (event.key === "ArrowLeft") {
+												event.preventDefault()
+												focusRightPanelTabAt(currentIdx - 1)
+											} else if (event.key === "Home") {
+												event.preventDefault()
+												focusRightPanelTabAt(0)
+											} else if (event.key === "End") {
+												event.preventDefault()
+												focusRightPanelTabAt(rightPanelTabOrder.length - 1)
+											}
+										}}
 										onClick={() =>
 											setUiSessionState((prev) => ({
 												...prev,
 												rightPanelTab: "studio"
 											}))
 										}
-										className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+										className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border ${
 											uiSessionState.rightPanelTab === "studio"
 												? "bg-primary text-primary-foreground"
 												: "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -5601,16 +5892,38 @@ export function ByokHomeworkSolverDrawer({
 									</button>
 								)}
 								<button
+									id={`${drawerUid}-right-tab-solution`}
 									type="button"
+									role="tab"
+									tabIndex={
+										uiSessionState.rightPanelTab === "solution" ? 0 : -1
+									}
+									aria-selected={uiSessionState.rightPanelTab === "solution"}
+									aria-controls={`${drawerUid}-right-panel-solution`}
 									data-slot="tutor-right-tab-solution"
-									aria-pressed={uiSessionState.rightPanelTab === "solution"}
+									onKeyDown={(event) => {
+										const currentIdx = rightPanelTabOrder.indexOf("solution")
+										if (event.key === "ArrowRight") {
+											event.preventDefault()
+											focusRightPanelTabAt(currentIdx + 1)
+										} else if (event.key === "ArrowLeft") {
+											event.preventDefault()
+											focusRightPanelTabAt(currentIdx - 1)
+										} else if (event.key === "Home") {
+											event.preventDefault()
+											focusRightPanelTabAt(0)
+										} else if (event.key === "End") {
+											event.preventDefault()
+											focusRightPanelTabAt(rightPanelTabOrder.length - 1)
+										}
+									}}
 									onClick={() =>
 										setUiSessionState((prev) => ({
 											...prev,
 											rightPanelTab: "solution"
 										}))
 									}
-									className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+									className={`flex-1 rounded px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border ${
 										uiSessionState.rightPanelTab === "solution"
 											? "bg-primary text-primary-foreground"
 											: "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -5622,6 +5935,9 @@ export function ByokHomeworkSolverDrawer({
 
 							<div className="flex-1 overflow-y-auto overscroll-y-contain p-4">
 								<div
+									id={`${drawerUid}-right-panel-problem`}
+									role="tabpanel"
+									aria-labelledby={`${drawerUid}-right-tab-problem`}
 									data-slot="tutor-right-problem-panel"
 									className={
 										uiSessionState.rightPanelTab === "problem"
@@ -5634,6 +5950,9 @@ export function ByokHomeworkSolverDrawer({
 
 								{conceptPack !== undefined && (
 									<div
+										id={`${drawerUid}-right-panel-studio`}
+										role="tabpanel"
+										aria-labelledby={`${drawerUid}-right-tab-studio`}
 										data-slot="tutor-right-studio-panel"
 										className={
 											uiSessionState.rightPanelTab === "studio"
@@ -5658,6 +5977,9 @@ export function ByokHomeworkSolverDrawer({
 								)}
 
 								<div
+									id={`${drawerUid}-right-panel-solution`}
+									role="tabpanel"
+									aria-labelledby={`${drawerUid}-right-tab-solution`}
 									data-slot="tutor-right-solution-panel"
 									className={
 										uiSessionState.rightPanelTab === "solution"
@@ -5742,6 +6064,7 @@ export function ByokHomeworkSolverDrawer({
 
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<div
+						ref={drawerTablistRef}
 						role="tablist"
 						aria-label={t.byok.title}
 						data-slot="byok-drawer-tabs"
@@ -5749,14 +6072,32 @@ export function ByokHomeworkSolverDrawer({
 					>
 						<ButtonGroup>
 							<Button
+								id={`${drawerUid}-drawer-tab-chat`}
 								type="button"
 								role="tab"
 								size="xs"
+								tabIndex={uiSessionState.drawerTab === "chat" ? 0 : -1}
 								aria-selected={uiSessionState.drawerTab === "chat"}
+								aria-controls={`${drawerUid}-drawer-panel-chat`}
 								variant={
 									uiSessionState.drawerTab === "chat" ? "default" : "secondary"
 								}
 								data-slot="byok-drawer-tab-chat"
+								onKeyDown={(event) => {
+									if (event.key === "ArrowRight") {
+										event.preventDefault()
+										focusDrawerTabAt(1)
+									} else if (event.key === "ArrowLeft") {
+										event.preventDefault()
+										focusDrawerTabAt(1)
+									} else if (event.key === "Home") {
+										event.preventDefault()
+										focusDrawerTabAt(0)
+									} else if (event.key === "End") {
+										event.preventDefault()
+										focusDrawerTabAt(1)
+									}
+								}}
 								onClick={() =>
 									setUiSessionState((prev) => ({
 										...prev,
@@ -5767,16 +6108,34 @@ export function ByokHomeworkSolverDrawer({
 								{workspaceCopy.drawerTabChatLabel}
 							</Button>
 							<Button
+								id={`${drawerUid}-drawer-tab-settings`}
 								type="button"
 								role="tab"
 								size="xs"
+								tabIndex={uiSessionState.drawerTab === "settings" ? 0 : -1}
 								aria-selected={uiSessionState.drawerTab === "settings"}
+								aria-controls={`${drawerUid}-drawer-panel-settings`}
 								variant={
 									uiSessionState.drawerTab === "settings"
 										? "default"
 										: "secondary"
 								}
 								data-slot="byok-drawer-tab-settings"
+								onKeyDown={(event) => {
+									if (event.key === "ArrowRight") {
+										event.preventDefault()
+										focusDrawerTabAt(0)
+									} else if (event.key === "ArrowLeft") {
+										event.preventDefault()
+										focusDrawerTabAt(0)
+									} else if (event.key === "Home") {
+										event.preventDefault()
+										focusDrawerTabAt(0)
+									} else if (event.key === "End") {
+										event.preventDefault()
+										focusDrawerTabAt(1)
+									}
+								}}
 								onClick={() =>
 									setUiSessionState((prev) => ({
 										...prev,
@@ -5807,7 +6166,9 @@ export function ByokHomeworkSolverDrawer({
 
 			<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
 				<div
+					id={`${drawerUid}-drawer-panel-chat`}
 					role="tabpanel"
+					aria-labelledby={`${drawerUid}-drawer-tab-chat`}
 					data-slot="byok-drawer-chat-panel"
 					className={
 						uiSessionState.drawerTab === "chat"
@@ -5819,7 +6180,9 @@ export function ByokHomeworkSolverDrawer({
 				</div>
 
 				<div
+					id={`${drawerUid}-drawer-panel-settings`}
 					role="tabpanel"
+					aria-labelledby={`${drawerUid}-drawer-tab-settings`}
 					data-slot="byok-drawer-settings-panel"
 					className={
 						uiSessionState.drawerTab === "settings"

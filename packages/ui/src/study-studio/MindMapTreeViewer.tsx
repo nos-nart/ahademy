@@ -650,12 +650,17 @@ function MindMapSelectedInspector({
 			/>
 
 			{!isRootNode ? (
-				<div className="flex flex-wrap gap-1">
+				<div
+					role="group"
+					aria-label={copy.labelPlaceholder}
+					className="flex flex-wrap gap-1"
+				>
 					{EDITABLE_NODE_CATEGORIES.map((category) => (
 						<Button
 							key={category}
 							type="button"
 							size="xs"
+							aria-pressed={activeNode.category === category}
 							variant={activeNode.category === category ? "default" : "outline"}
 							className="h-6 px-2 text-[11px]"
 							data-slot={`mind-map-edit-category-${category}`}
@@ -675,10 +680,15 @@ function MindMapSelectedInspector({
 				<span className="text-[11px] font-semibold tracking-tight text-muted-foreground">
 					{copy.notesHeading}
 				</span>
-				<ButtonGroup data-slot="mind-map-inspector-mode-toggle">
+				<ButtonGroup
+					role="group"
+					aria-label={copy.notesHeading}
+					data-slot="mind-map-inspector-mode-toggle"
+				>
 					<Button
 						type="button"
 						size="xs"
+						aria-pressed={inspectorViewMode === "write"}
 						variant={inspectorViewMode === "write" ? "default" : "secondary"}
 						className="h-7 px-2.5 text-[11px]"
 						data-slot="mind-map-mode-write"
@@ -690,6 +700,7 @@ function MindMapSelectedInspector({
 					<Button
 						type="button"
 						size="xs"
+						aria-pressed={inspectorViewMode === "preview"}
 						variant={inspectorViewMode === "preview" ? "default" : "secondary"}
 						className="h-7 px-2.5 text-[11px]"
 						data-slot="mind-map-mode-preview"
@@ -1282,7 +1293,7 @@ function MindMapTreeViewerBody({
 					<div
 						key={placed.node.id}
 						className={cn(
-							"absolute top-0 left-0 flex items-center gap-1.5 transition-transform duration-200",
+							"absolute top-0 left-0 flex items-center gap-1.5 transition-transform duration-200 ease-out",
 							(isSelected || isEditingThis) && "z-10"
 						)}
 						style={{
@@ -1330,6 +1341,7 @@ function MindMapTreeViewerBody({
 						) : (
 							<button
 								type="button"
+								aria-pressed={isSelected}
 								data-slot={`mind-map-node-${placed.node.id}`}
 								onClick={() => {
 									flushPendingPatch()
@@ -1345,7 +1357,7 @@ function MindMapTreeViewerBody({
 									height: MIND_MAP_NODE_HEIGHT
 								}}
 								className={cn(
-									"cursor-pointer truncate rounded border-2 px-3.5 text-left text-xs transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
+									"cursor-pointer truncate rounded border-2 px-3.5 text-left text-xs transition-[background-color,border-color,color,box-shadow] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring",
 									depthStyle,
 									isSelected &&
 										"border-primary-border elevate elevate-primary"

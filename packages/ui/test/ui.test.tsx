@@ -17,6 +17,8 @@ import * as ReactDOM from "react-dom"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
 import {
+	AiProviderIcon,
+	type AiProviderIconKind,
 	Badge,
 	Button,
 	ButtonGroup,
@@ -711,5 +713,26 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(resizableHtml).toContain('data-slot="resizable-panel-group"')
 		expect(resizableHtml).toContain('data-slot="resizable-panel"')
 		expect(resizableHtml).toContain('data-slot="resizable-handle"')
+	})
+
+	it("renders real brand SVG marks for all 6 AI providers with aria-hidden and unique paths", () => {
+		const providers: ReadonlyArray<AiProviderIconKind> = [
+			"gemini",
+			"openai",
+			"anthropic",
+			"openrouter",
+			"ollama",
+			"lmstudio"
+		]
+		const renderedPaths = new Set<string>()
+		for (const provider of providers) {
+			const html = renderToStaticMarkup(<AiProviderIcon provider={provider} />)
+			expect(html).toContain('data-slot="ai-provider-icon"')
+			expect(html).toContain(`data-provider="${provider}"`)
+			expect(html).toContain('aria-hidden="true"')
+			expect(html).toContain("<path")
+			renderedPaths.add(html)
+		}
+		expect(renderedPaths.size).toBe(6)
 	})
 })

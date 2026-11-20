@@ -350,8 +350,13 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(editorHtml).toContain('data-slot="stem-markdown-editor"')
 		expect(editorHtml).toContain('data-doc-id="node-0.1"')
 		expect(editorHtml).toContain('data-slot="stem-markdown-editor-toolbar"')
+		expect(editorHtml).toContain('role="toolbar"')
 		expect(editorHtml).toContain('data-slot="stem-markdown-editor-surface"')
 		expect(editorHtml).toContain('data-has-value="true"')
+		const tabIndexZeroMatches = editorHtml.match(/tabIndex="0"|tabindex="0"/g)
+		expect(tabIndexZeroMatches).toHaveLength(1)
+		const tabIndexNegMatches = editorHtml.match(/tabIndex="-1"|tabindex="-1"/g)
+		expect(tabIndexNegMatches).toHaveLength(STEM_MARKDOWN_SNIPPETS.length - 1)
 		for (const snippet of STEM_MARKDOWN_SNIPPETS) {
 			expect(editorHtml).toContain(`data-slot="stem-snippet-${snippet.id}"`)
 		}

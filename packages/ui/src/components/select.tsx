@@ -23,7 +23,7 @@ function Trigger({
 			className={cn(
 				"inline-flex items-center justify-between gap-1.5",
 				"rounded whitespace-nowrap text-sm font-medium",
-				"transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out",
+				"transition-[color,background-color,border-color,box-shadow,translate,scale] duration-150 ease-out",
 				"disabled:pointer-events-none disabled:opacity-50",
 				"focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
 				variant === "ghost"

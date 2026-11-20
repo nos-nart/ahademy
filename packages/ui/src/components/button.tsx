@@ -9,12 +9,12 @@ export const buttonVariants = tv({
 	base: [
 		"inline-flex items-center justify-center gap-2",
 		"rounded whitespace-nowrap font-medium",
-		"transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out",
+		"transition-[color,background-color,border-color,box-shadow,transform,translate,scale] duration-150 ease-out",
 		"disabled:pointer-events-none disabled:opacity-50",
 		"[&_svg]:pointer-events-none [&_svg]:shrink-0",
 		"border-2",
 		"focus:outline-none",
-		"active:not-disabled:translate-y-0.5 active:not-disabled:scale-[0.98]",
+		"active:not-disabled:translate-y-0.5",
 	],
 	variants: {
 		variant: {

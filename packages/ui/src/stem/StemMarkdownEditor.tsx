@@ -11,7 +11,7 @@ import {
 	keymap
 } from "@codemirror/view"
 import { GFM } from "@lezer/markdown"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { cn } from "../lib/utils"
 import { stemEditorTheme, stemHighlightStyle } from "./stem-editor-theme"
 import {
@@ -182,12 +182,24 @@ export function StemMarkdownEditor({
 		}
 	}, [docId, value])
 
+	const [focusedToolbarIndex, setFocusedToolbarIndex] = useState(0)
+	const toolbarRef = useRef<HTMLDivElement | null>(null)
+
 	const handleSnippetClick = (snippet: StemMarkdownSnippet) => {
 		const view = viewRef.current
 		if (view === null || readOnly) {
 			return
 		}
 		insertStemSnippet(view, snippet)
+	}
+
+	const focusToolbarButtonAt = (nextIndex: number) => {
+		const count = STEM_MARKDOWN_SNIPPETS.length
+		const clamped = ((nextIndex % count) + count) % count
+		setFocusedToolbarIndex(clamped)
+		const buttons =
+			toolbarRef.current?.querySelectorAll<HTMLButtonElement>("button")
+		buttons?.[clamped]?.focus()
 	}
 
 	return (
@@ -201,22 +213,40 @@ export function StemMarkdownEditor({
 		>
 			{!readOnly ? (
 				<div
+					ref={toolbarRef}
 					data-slot="stem-markdown-editor-toolbar"
 					role="toolbar"
 					aria-label={copy.toolbarAriaLabel}
+					onKeyDown={(event) => {
+						if (event.key === "ArrowRight") {
+							event.preventDefault()
+							focusToolbarButtonAt(focusedToolbarIndex + 1)
+						} else if (event.key === "ArrowLeft") {
+							event.preventDefault()
+							focusToolbarButtonAt(focusedToolbarIndex - 1)
+						} else if (event.key === "Home") {
+							event.preventDefault()
+							focusToolbarButtonAt(0)
+						} else if (event.key === "End") {
+							event.preventDefault()
+							focusToolbarButtonAt(STEM_MARKDOWN_SNIPPETS.length - 1)
+						}
+					}}
 					className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-muted/35 px-2.5 py-1.5"
 				>
-					{STEM_MARKDOWN_SNIPPETS.map((snippet) => (
+					{STEM_MARKDOWN_SNIPPETS.map((snippet, index) => (
 						<button
 							key={snippet.id}
 							type="button"
+							tabIndex={index === focusedToolbarIndex ? 0 : -1}
 							data-slot={`stem-snippet-${snippet.id}`}
 							title={getSnippetTitle(snippet, locale)}
+							onFocus={() => setFocusedToolbarIndex(index)}
 							onMouseDown={(event) => {
 								event.preventDefault()
 							}}
 							onClick={() => handleSnippetClick(snippet)}
-							className="inline-flex h-6 items-center rounded border border-border bg-card px-1.5 font-mono text-[11px] font-semibold text-foreground transition-colors hover:border-primary hover:bg-primary/10 hover:text-primary"
+							className="inline-flex h-6 items-center rounded border border-border bg-card px-1.5 font-mono text-[11px] font-semibold text-foreground transition-colors duration-150 ease-out hover:border-primary hover:bg-primary/10 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
 						>
 							{snippet.label}
 						</button>

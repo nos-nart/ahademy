@@ -415,6 +415,15 @@ function AhademyByokDrawerOverlay({
 	return (
 		<div
 			data-slot="byok-chat-drawer-overlay"
+			role="dialog"
+			aria-modal="true"
+			aria-label={t.byok.asideAria}
+			onKeyDown={(event) => {
+				if (event.key === "Escape" && !event.defaultPrevented) {
+					event.preventDefault()
+					onClose()
+				}
+			}}
 			className="fixed inset-0 z-50 flex justify-end bg-foreground/25 backdrop-blur-[1px]"
 		>
 			<button

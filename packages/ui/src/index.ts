@@ -1,3 +1,6 @@
+export { AiProviderIcon } from "./components/ai-provider-icon";
+export type { AiProviderIconKind, AiProviderIconProps } from "./components/ai-provider-icon";
+
 export { Button, buttonVariants } from "./components/button";
 export type { ButtonProps } from "./components/button";
 
