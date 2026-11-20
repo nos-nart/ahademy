@@ -359,6 +359,13 @@ export const RapidQuizMachine = Machine.make({
 	}
 })
 
+export const MindMapInspectorViewModeSchema = Schema.Literals([
+	"write",
+	"preview"
+])
+export type MindMapInspectorViewMode =
+	typeof MindMapInspectorViewModeSchema.Type
+
 export const MindMapNodeEditDraftSchema = Schema.Struct({
 	nodeId: Schema.String,
 	label: Schema.String,
@@ -377,7 +384,8 @@ export const MindMapViewerRoot = Machine.state({
 		panY: Schema.Number,
 		past: Schema.Array(MindMapNodeSchema),
 		future: Schema.Array(MindMapNodeSchema),
-		editingDraft: Schema.NullOr(MindMapNodeEditDraftSchema)
+		editingDraft: Schema.NullOr(MindMapNodeEditDraftSchema),
+		inspectorViewMode: MindMapInspectorViewModeSchema
 	},
 	states: {
 		Active: {}
@@ -435,6 +443,15 @@ export const MindMapViewerEvents = Machine.events({
 	},
 	DeleteSelectedBlock: {
 		nodeId: Schema.optional(Schema.String)
+	},
+	SetInspectorViewMode: {
+		mode: MindMapInspectorViewModeSchema
+	},
+	PatchNodeContent: {
+		nodeId: Schema.String,
+		label: Schema.optional(Schema.String),
+		detailMarkdown: Schema.optional(Schema.String),
+		category: Schema.optional(MindMapNodeCategory)
 	}
 })
 
@@ -465,7 +482,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 		panY: 0,
 		past: [],
 		future: [],
-		editingDraft: null
+		editingDraft: null,
+		inspectorViewMode: "write"
 	}),
 	initial: {
 		target: "Active"
@@ -491,7 +509,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							editingDraft:
 								root.editingDraft?.nodeId === event.nodeId
 									? root.editingDraft
-									: null
+									: null,
+							inspectorViewMode: root.inspectorViewMode
 						}
 					})
 				},
@@ -523,7 +542,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 								panY: root.panY,
 								past: root.past,
 								future: root.future,
-								editingDraft: root.editingDraft
+								editingDraft: root.editingDraft,
+								inspectorViewMode: root.inspectorViewMode
 							}
 						}
 					}
@@ -542,7 +562,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							panY: root.panY,
 							past: root.past,
 							future: root.future,
-							editingDraft: root.editingDraft
+							editingDraft: root.editingDraft,
+							inspectorViewMode: root.inspectorViewMode
 						}
 					})
 				},
@@ -560,7 +581,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							panY: root.panY,
 							past: root.past,
 							future: root.future,
-							editingDraft: root.editingDraft
+							editingDraft: root.editingDraft,
+							inspectorViewMode: root.inspectorViewMode
 						}
 					})
 				},
@@ -578,7 +600,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							panY: root.panY,
 							past: root.past,
 							future: root.future,
-							editingDraft: root.editingDraft
+							editingDraft: root.editingDraft,
+							inspectorViewMode: root.inspectorViewMode
 						}
 					})
 				},
@@ -596,7 +619,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							panY: 0,
 							past: root.past,
 							future: root.future,
-							editingDraft: root.editingDraft
+							editingDraft: root.editingDraft,
+							inspectorViewMode: root.inspectorViewMode
 						}
 					})
 				},
@@ -614,7 +638,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							panY: root.panY + event.dy,
 							past: root.past,
 							future: root.future,
-							editingDraft: root.editingDraft
+							editingDraft: root.editingDraft,
+							inspectorViewMode: root.inspectorViewMode
 						}
 					})
 				},
@@ -647,7 +672,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									? [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY)
 									: root.past,
 								future: compiled.changed ? [] : root.future,
-								editingDraft: null
+								editingDraft: null,
+								inspectorViewMode: root.inspectorViewMode
 							}
 						}
 					}
@@ -675,7 +701,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 								panY: root.panY,
 								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
 								future: [],
-								editingDraft: null
+								editingDraft: null,
+								inspectorViewMode: root.inspectorViewMode
 							}
 						}
 					}
@@ -697,7 +724,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									panY: root.panY,
 									past: root.past,
 									future: root.future,
-									editingDraft: null
+									editingDraft: null,
+									inspectorViewMode: root.inspectorViewMode
 								}
 							}
 						}
@@ -721,7 +749,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									0,
 									MAX_MINDMAP_HISTORY
 								),
-								editingDraft: null
+								editingDraft: null,
+								inspectorViewMode: root.inspectorViewMode
 							}
 						}
 					}
@@ -743,7 +772,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									panY: root.panY,
 									past: root.past,
 									future: root.future,
-									editingDraft: null
+									editingDraft: null,
+									inspectorViewMode: root.inspectorViewMode
 								}
 							}
 						}
@@ -764,7 +794,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 								panY: root.panY,
 								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
 								future: root.future.slice(1),
-								editingDraft: null
+								editingDraft: null,
+								inspectorViewMode: root.inspectorViewMode
 							}
 						}
 					}
@@ -787,7 +818,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									panY: root.panY,
 									past: root.past,
 									future: root.future,
-									editingDraft: null
+									editingDraft: null,
+									inspectorViewMode: root.inspectorViewMode
 								}
 							}
 						}
@@ -807,7 +839,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									label: target.label,
 									detailMarkdown: target.detailMarkdown ?? "",
 									category: target.category
-								}
+								},
+								inspectorViewMode: "write"
 							}
 						}
 					}
@@ -828,7 +861,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									panY: root.panY,
 									past: root.past,
 									future: root.future,
-									editingDraft: null
+									editingDraft: null,
+									inspectorViewMode: root.inspectorViewMode
 								}
 							}
 						}
@@ -849,7 +883,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									detailMarkdown:
 										event.detailMarkdown ?? root.editingDraft.detailMarkdown,
 									category: event.category ?? root.editingDraft.category
-								}
+								},
+								inspectorViewMode: root.inspectorViewMode
 							}
 						}
 					}
@@ -871,7 +906,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									panY: root.panY,
 									past: root.past,
 									future: root.future,
-									editingDraft: null
+									editingDraft: null,
+									inspectorViewMode: root.inspectorViewMode
 								}
 							}
 						}
@@ -888,7 +924,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									panY: root.panY,
 									past: root.past,
 									future: root.future,
-									editingDraft: null
+									editingDraft: null,
+									inspectorViewMode: root.inspectorViewMode
 								}
 							}
 						}
@@ -913,7 +950,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									panY: root.panY,
 									past: root.past,
 									future: root.future,
-									editingDraft: null
+									editingDraft: null,
+									inspectorViewMode: root.inspectorViewMode
 								}
 							}
 						}
@@ -939,7 +977,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									? [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY)
 									: root.past,
 								future: compiled.changed ? [] : root.future,
-								editingDraft: null
+								editingDraft: null,
+								inspectorViewMode: root.inspectorViewMode
 							}
 						}
 					}
@@ -958,7 +997,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							panY: root.panY,
 							past: root.past,
 							future: root.future,
-							editingDraft: null
+							editingDraft: null,
+							inspectorViewMode: root.inspectorViewMode
 						}
 					})
 				},
@@ -1005,7 +1045,10 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 											detailMarkdown: "",
 											category
 										}
-									: null
+									: null,
+								inspectorViewMode: shouldEdit
+									? "write"
+									: root.inspectorViewMode
 							}
 						}
 					}
@@ -1062,7 +1105,10 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 											detailMarkdown: "",
 											category: inferredCategory
 										}
-									: null
+									: null,
+								inspectorViewMode: shouldEdit
+									? "write"
+									: root.inspectorViewMode
 							}
 						}
 					}
@@ -1087,7 +1133,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									panY: root.panY,
 									past: root.past,
 									future: root.future,
-									editingDraft: null
+									editingDraft: null,
+									inspectorViewMode: root.inspectorViewMode
 								}
 							}
 						}
@@ -1109,7 +1156,126 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 								panY: root.panY,
 								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
 								future: [],
-								editingDraft: null
+								editingDraft: null,
+								inspectorViewMode: root.inspectorViewMode
+							}
+						}
+					}
+				},
+				SetInspectorViewMode: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							rootNode: root.rootNode,
+							expandedIds: root.expandedIds,
+							selectedNodeId: root.selectedNodeId,
+							zoom: root.zoom,
+							panX: root.panX,
+							panY: root.panY,
+							past: root.past,
+							future: root.future,
+							editingDraft: root.editingDraft,
+							inspectorViewMode: event.mode
+						}
+					})
+				},
+				PatchNodeContent: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						const trail = resolveMindMapNodePath(root.rootNode, event.nodeId)
+						const existing = trail[trail.length - 1]
+						if (existing === undefined || existing.id !== event.nodeId) {
+							return {
+								target: undefined,
+								update: {
+									rootNode: root.rootNode,
+									expandedIds: root.expandedIds,
+									selectedNodeId: root.selectedNodeId,
+									zoom: root.zoom,
+									panX: root.panX,
+									panY: root.panY,
+									past: root.past,
+									future: root.future,
+									editingDraft: root.editingDraft,
+									inspectorViewMode: root.inspectorViewMode
+								}
+							}
+						}
+						const nextLabel =
+							event.label !== undefined ? event.label.trim() : existing.label
+						if (nextLabel.length === 0) {
+							return {
+								target: undefined,
+								update: {
+									rootNode: root.rootNode,
+									expandedIds: root.expandedIds,
+									selectedNodeId: root.selectedNodeId,
+									zoom: root.zoom,
+									panX: root.panX,
+									panY: root.panY,
+									past: root.past,
+									future: root.future,
+									editingDraft: root.editingDraft,
+									inspectorViewMode: root.inspectorViewMode
+								}
+							}
+						}
+						const nextDetail =
+							event.detailMarkdown !== undefined
+								? event.detailMarkdown.trim()
+								: (existing.detailMarkdown ?? "")
+						const nextCategory =
+							existing.category === "root"
+								? "root"
+								: (event.category ?? existing.category)
+						const unchanged =
+							existing.label === nextLabel &&
+							(existing.detailMarkdown ?? "") === nextDetail &&
+							existing.category === nextCategory
+						if (unchanged) {
+							return {
+								target: undefined,
+								update: {
+									rootNode: root.rootNode,
+									expandedIds: root.expandedIds,
+									selectedNodeId: root.selectedNodeId,
+									zoom: root.zoom,
+									panX: root.panX,
+									panY: root.panY,
+									past: root.past,
+									future: root.future,
+									editingDraft: root.editingDraft,
+									inspectorViewMode: root.inspectorViewMode
+								}
+							}
+						}
+						const compiled = compileMindMapOps(root.rootNode, [
+							{
+								op: "update_node",
+								nodeId: event.nodeId,
+								label: nextLabel,
+								detailMarkdown: nextDetail,
+								category: nextCategory
+							}
+						])
+						return {
+							target: undefined,
+							update: {
+								rootNode: compiled.nextRoot,
+								expandedIds: root.expandedIds,
+								selectedNodeId: root.selectedNodeId,
+								zoom: root.zoom,
+								panX: root.panX,
+								panY: root.panY,
+								past: compiled.changed
+									? [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY)
+									: root.past,
+								future: compiled.changed ? [] : root.future,
+								editingDraft: null,
+								inspectorViewMode: root.inspectorViewMode
 							}
 						}
 					}

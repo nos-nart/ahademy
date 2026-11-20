@@ -849,4 +849,70 @@ describe("Studio Canvas Ops compiler, focused serializer, linter, and upgraded m
 				expect(afterUndo?.rootNode.children[0]?.children).toHaveLength(3)
 			})
 	)
+
+	it.effect(
+		"supports MindMapViewerMachine PatchNodeContent (with no-op history guard, root category lock, and undo/redo) and SetInspectorViewMode",
+		() =>
+			Effect.gen(function*() {
+				const trace = yield* MachineTest.run(MindMapViewerMachine, {
+					input: SAMPLE_MINDMAP_ROOT,
+					events: [
+						{ _tag: "SetInspectorViewMode", mode: "preview" },
+						{
+							_tag: "PatchNodeContent",
+							nodeId: "0.0",
+							label: "Phương trình dao động",
+							detailMarkdown: "$x = A\\cos(\\omega t + \\varphi)$\n\nGhi chú mới.",
+							category: "formula"
+						},
+						{
+							_tag: "PatchNodeContent",
+							nodeId: "0.0",
+							label: "Phương trình dao động",
+							detailMarkdown: "$x = A\\cos(\\omega t + \\varphi)$\n\nGhi chú mới.",
+							category: "formula"
+						},
+						{
+							_tag: "PatchNodeContent",
+							nodeId: "0",
+							label: "Dao động cơ",
+							category: "step"
+						},
+						{ _tag: "UndoTree" },
+						{ _tag: "SetInspectorViewMode", mode: "write" }
+					]
+				})
+
+				yield* MachineTest.verify(MindMapViewerMachine, trace)
+
+				const afterPreview = trace.steps[0]?.after.value
+				expect(afterPreview?.inspectorViewMode).toBe("preview")
+				expect(afterPreview?.past).toHaveLength(0)
+
+				const afterPatch = trace.steps[1]?.after.value
+				expect(afterPatch?.rootNode.children[0]?.label).toBe(
+					"Phương trình dao động"
+				)
+				expect(afterPatch?.rootNode.children[0]?.detailMarkdown).toBe(
+					"$x = A\\cos(\\omega t + \\varphi)$\n\nGhi chú mới."
+				)
+				expect(afterPatch?.past).toHaveLength(1)
+
+				const afterNoopPatch = trace.steps[2]?.after.value
+				expect(afterNoopPatch?.past).toHaveLength(1)
+
+				const afterRootPatch = trace.steps[3]?.after.value
+				expect(afterRootPatch?.rootNode.label).toBe("Dao động cơ")
+				expect(afterRootPatch?.rootNode.category).toBe("root")
+				expect(afterRootPatch?.past).toHaveLength(2)
+
+				const afterUndo = trace.steps[4]?.after.value
+				expect(afterUndo?.rootNode.label).toBe("Dao động điều hòa")
+				expect(afterUndo?.past).toHaveLength(1)
+				expect(afterUndo?.future).toHaveLength(1)
+
+				const afterWriteMode = trace.steps[5]?.after.value
+				expect(afterWriteMode?.inspectorViewMode).toBe("write")
+			})
+	)
 })
