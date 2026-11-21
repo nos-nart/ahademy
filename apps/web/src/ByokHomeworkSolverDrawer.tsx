@@ -3421,10 +3421,9 @@ export function ByokHomeworkSolverDrawer({
 		useState<ManualStructuredDraftState>(INITIAL_MANUAL_DRAFT)
 
 	const computeInitialExpandedSubjects = (
-		queue: ReadonlyArray<TutorQueueQuestionItem>,
-		fallbackSubject: TutorSubjectScope
+		queue: ReadonlyArray<TutorQueueQuestionItem>
 	): ReadonlyArray<TutorSubjectScope> => {
-		const expanded = new Set<TutorSubjectScope>([fallbackSubject])
+		const expanded = new Set<TutorSubjectScope>()
 		for (const item of queue) {
 			expanded.add(item.subject)
 		}
@@ -3448,10 +3447,7 @@ export function ByokHomeworkSolverDrawer({
 			hasCheckedAnyProvider: false,
 			providerDialogModelSearch: "",
 			showExerciseToolsPanel: initialIntakeMode !== "fast_paste",
-			expandedSubjectIds: computeInitialExpandedSubjects(
-				initialHydratedQueue,
-				initialQueueItem.subject
-			),
+			expandedSubjectIds: computeInitialExpandedSubjects(initialHydratedQueue),
 			lessonPickerOpen: false
 		})
 	)
@@ -3677,10 +3673,7 @@ export function ByokHomeworkSolverDrawer({
 			...prev,
 			providerSettingsSelected: hydratedProvider,
 			draftThread: hydratedBaseItem,
-			expandedSubjectIds: computeInitialExpandedSubjects(
-				hydratedQueue,
-				hydratedBaseItem.subject
-			)
+			expandedSubjectIds: computeInitialExpandedSubjects(hydratedQueue)
 		}))
 	}, [
 		configState.customModels,
@@ -3784,7 +3777,7 @@ export function ByokHomeworkSolverDrawer({
 				isRefreshingAllProviders: false,
 				hasCheckedAnyProvider: false,
 				draftThread: resetDraft,
-				expandedSubjectIds: ["general"],
+				expandedSubjectIds: [],
 				lessonPickerOpen: false
 			}))
 			setThreadRunsByItemId({})
@@ -4794,14 +4787,18 @@ export function ByokHomeworkSolverDrawer({
 			stickyModelSelectionByProvider,
 			stickyActiveProvider: provider
 		})
+		const subjectHasThreads = questionQueue.some(
+			(item) => item.subject === targetSubject
+		)
 		setUiSessionState((prev) => ({
 			...prev,
 			bannerErrorMessage: null,
 			draftThread: nextDraft,
 			lessonPickerOpen: false,
-			expandedSubjectIds: prev.expandedSubjectIds.includes(targetSubject)
-				? prev.expandedSubjectIds
-				: [...prev.expandedSubjectIds, targetSubject]
+			expandedSubjectIds:
+				subjectHasThreads && !prev.expandedSubjectIds.includes(targetSubject)
+					? [...prev.expandedSubjectIds, targetSubject]
+					: prev.expandedSubjectIds
 		}))
 		setActiveQueueItemId(null)
 	}
@@ -6390,7 +6387,7 @@ export function ByokHomeworkSolverDrawer({
 						>
 							<div
 								data-slot="tutor-sidebar-header"
-								className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-border bg-background px-3 py-2.5"
+								className="flex h-12 shrink-0 items-center justify-between gap-2 border-b-2 border-border bg-background px-3"
 							>
 								<span className="truncate text-xs font-bold text-foreground">
 									{t.nav.tutor}
@@ -6412,6 +6409,7 @@ export function ByokHomeworkSolverDrawer({
 									</span>
 								</div>
 
+								<div data-slot="byok-question-queue">
 								<Tree.Root
 									aria-label={workspaceCopy.subjectTreeHeading}
 									data-slot="tutor-subject-tree"
@@ -6491,11 +6489,18 @@ export function ByokHomeworkSolverDrawer({
 													</Tree.ItemAction>
 												</Tree.ItemRow>
 
-												<Tree.Group data-slot="byok-question-queue">
+												<Tree.Group>
 													{subjectThreads.length === 0 ? (
-														<p className="px-2 py-1 text-[11px] text-muted-foreground">
-															{workspaceCopy.emptyThreadsHeading}
-														</p>
+														<button
+															type="button"
+															onClick={() =>
+																handleAddBlankQuestionToQueue(subjectScope)
+															}
+															className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-left text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+														>
+															<Plus className="size-3 shrink-0" aria-hidden="true" />
+															<span>{workspaceCopy.newChatAction}</span>
+														</button>
 													) : (
 														subjectThreads.map((qItem, idx) => {
 															const isActive =
@@ -6597,6 +6602,7 @@ export function ByokHomeworkSolverDrawer({
 										)
 									})}
 								</Tree.Root>
+								</div>
 
 								{questionQueue.length === 0 && (
 									<div
@@ -6663,7 +6669,7 @@ export function ByokHomeworkSolverDrawer({
 						>
 							<div
 								data-slot="tutor-center-thread-header"
-								className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-border bg-background px-5 py-2.5"
+								className="flex h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-border bg-background px-5"
 							>
 								<div className="flex min-w-0 flex-wrap items-center gap-2">
 									<Badge

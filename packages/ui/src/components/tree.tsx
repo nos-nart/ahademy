@@ -315,11 +315,11 @@ function getVisibleTreeTriggers(rootEl: HTMLDivElement | null): Array<HTMLButton
 		return [];
 	}
 	const allTriggers = Array.from(
-		rootEl.querySelectorAll<HTMLButtonElement>('[data-slot="tree-item-trigger"]'),
+		rootEl.querySelectorAll<HTMLButtonElement>("[data-tree-trigger]"),
 	);
 	return allTriggers.filter(
 		(btn) =>
-			btn.closest('[data-slot="tree-group"][hidden], [data-slot="tree-group"][data-closed]') ===
+			btn.closest("[data-tree-group][hidden], [data-tree-group][data-closed]") ===
 			null,
 	);
 }
@@ -410,10 +410,6 @@ function TreeItemTrigger({
 			type="button"
 			tabIndex={isRovingTabStop ? 0 : -1}
 			data-slot="tree-item-trigger"
-			data-tree-item-id={item.itemId}
-			data-parent-item-id={item.parentItemId ?? undefined}
-			data-open={item.isExpanded ? "" : undefined}
-			data-selected={item.isSelected ? "" : undefined}
 			onFocus={(event) => {
 				root.setFocusedId(item.itemId);
 				onFocus?.(event);
@@ -426,6 +422,11 @@ function TreeItemTrigger({
 				className,
 			)}
 			{...props}
+			data-tree-trigger=""
+			data-tree-item-id={item.itemId}
+			data-parent-item-id={item.parentItemId ?? undefined}
+			data-open={item.isExpanded ? "" : undefined}
+			data-selected={item.isSelected ? "" : undefined}
 		>
 			{shouldShowChevron ? (
 				<ChevronRight
@@ -472,6 +473,7 @@ function TreeGroup({
 				className,
 			)}
 			{...props}
+			data-tree-group=""
 		>
 			{children}
 		</CollapsiblePrimitive.Panel>

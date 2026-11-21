@@ -777,14 +777,16 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			>
 				<Tree.Item itemId="chemistry" isBranch>
 					<Tree.ItemRow>
-						<Tree.ItemTrigger>Hóa học</Tree.ItemTrigger>
+						<Tree.ItemTrigger data-slot="custom-branch-trigger">
+							Hóa học
+						</Tree.ItemTrigger>
 						<Tree.ItemAction>
 							<Button type="button" size="icon" variant="ghost" aria-label="Tạo mới">
 								+
 							</Button>
 						</Tree.ItemAction>
 					</Tree.ItemRow>
-					<Tree.Group>
+					<Tree.Group data-slot="custom-tree-group">
 						<Tree.Item itemId="thread-1">
 							<Tree.ItemRow>
 								<Tree.ItemTrigger>Bài toán số mol</Tree.ItemTrigger>
@@ -813,8 +815,10 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(treeHtml).toContain("border-l-2")
 		expect(treeHtml).not.toContain("▾")
 		expect(treeHtml).not.toContain("▸")
+		expect(treeHtml).toContain('data-tree-trigger=""')
+		expect(treeHtml).toContain('data-tree-group=""')
 		const rovingZeroMatches = treeHtml.match(
-			/data-slot="tree-item-trigger"[^>]*tabIndex="0"|tabindex="0"[^>]*data-slot="tree-item-trigger"/g
+			/tabindex="0"[^>]*data-tree-trigger=""|data-tree-trigger=""[^>]*tabindex="0"/gi
 		)
 		expect(rovingZeroMatches).toHaveLength(1)
 
