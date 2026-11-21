@@ -7,7 +7,6 @@ import {
 	type ByokCoachingStyle,
 	type ByokHomeworkBreakdown,
 	type ByokModelSelection,
-	type ByokProviderFailure,
 	type ByokProviderKind,
 	type ByokProviderProbeResult,
 	type ByokQuestionAttachment,
@@ -53,7 +52,6 @@ import {
 	ProviderConfigEvents,
 	ProviderConfigRoot,
 	probeByokProviderConnection,
-	type QuestionAiCoachingRequest,
 	readCustomByokModelEntries,
 	resolveByokProviderBaseUrl,
 	resolveSelectableByokModel,
@@ -124,6 +122,11 @@ import {
 	useState
 } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
+import {
+	formatByokProviderFailureMessage,
+	formatConnectionProbeBadge,
+	reconcileProbeAfterModelSelection
+} from "./domains/curriculum/byok-provider-status"
 import { TutorProviderSettingsDialog } from "./domains/curriculum/TutorProviderSettingsDialog"
 import {
 	applyConceptMindMapOps,
@@ -143,12 +146,7 @@ import {
 	ProviderConfigMachineAtom,
 	type ProviderConfigMachineBridge
 } from "./shared/atom-runtime"
-import {
-	DEFAULT_ENABLED_BYOK_PROVIDERS,
-	readEnabledByokProviders,
-	subscribeByokStorageCleared,
-	writeEnabledByokProviders
-} from "./shared/byok-storage"
+import { subscribeByokStorageCleared } from "./shared/byok-storage"
 
 export interface TutorThreadRunState {
 	readonly phase: "idle" | "generating_breakdown" | "streaming_followup"
@@ -162,80 +160,6 @@ const IDLE_THREAD_RUN_STATE: TutorThreadRunState = {
 	runGeneration: 0,
 	streamingTurnId: null,
 	errorMessage: null
-}
-
-const formatByokProviderFailureMessage = (
-	failure: ByokProviderFailure,
-	model: string,
-	byokMessages: I18nMessages["byok"]
-): string => {
-	switch (failure.class) {
-		case "missing_api_key":
-			return byokMessages.missingKeyError
-		case "invalid_api_key":
-			return byokMessages.errorInvalidApiKey
-		case "rate_limited":
-			return byokMessages.errorRateLimited
-		case "model_not_found":
-			return byokMessages.errorModelNotFoundFormat(model)
-		case "endpoint_blocked":
-			return byokMessages.errorEndpointBlocked
-		case "local_unreachable_or_cors":
-			return byokMessages.errorLocalUnreachable
-		case "context_overflow":
-			return byokMessages.errorContextOverflow
-		case "aborted":
-			return ""
-		case "provider_error":
-			return failure.message
-	}
-}
-
-const formatConnectionProbeBadge = (
-	probe: ByokProviderProbeResult,
-	selectedModel: string,
-	byokMessages: I18nMessages["byok"]
-): {
-	readonly label: string
-	readonly variant: "default" | "secondary" | "outline" | "destructive"
-} => {
-	switch (probe.status) {
-		case "ready":
-			return {
-				label: byokMessages.connectionReadyBadgeFormat(probe.latencyMs),
-				variant: "secondary"
-			}
-		case "unauthenticated":
-			return {
-				label: byokMessages.connectionUnauthenticatedBadge,
-				variant: "destructive"
-			}
-		case "rate_limited":
-			return {
-				label: byokMessages.connectionRateLimitedBadge,
-				variant: "outline"
-			}
-		case "model_missing":
-			return {
-				label: byokMessages.connectionModelMissingBadgeFormat(selectedModel),
-				variant: "outline"
-			}
-		case "unreachable":
-			return {
-				label: byokMessages.connectionUnreachableBadge,
-				variant: "destructive"
-			}
-		case "invalid_endpoint":
-			return {
-				label: byokMessages.connectionInvalidEndpointBadge,
-				variant: "destructive"
-			}
-		case "error":
-			return {
-				label: byokMessages.connectionErrorBadge,
-				variant: "destructive"
-			}
-	}
 }
 
 export type ByokExerciseIntakeMode =
@@ -284,9 +208,6 @@ export interface ByokHomeworkSolverDrawerProps {
 	readonly conceptPack?: ConceptPack | undefined
 	readonly availableConceptPacks?: ReadonlyArray<ConceptPack> | undefined
 	readonly onSelectConceptId?: ((conceptId: string) => void) | undefined
-	readonly onAskAiAboutExercise?:
-		| ((request: QuestionAiCoachingRequest) => void)
-		| undefined
 	readonly examQuestion?: ExamQuestion | undefined
 	readonly referenceSolutionMarkdown?: string | undefined
 	readonly coachingStyle?: ByokCoachingStyle | undefined
@@ -1050,6 +971,7 @@ function ByokProviderConfigPanel({
 					placeholder={keyPlaceholder}
 					value={apiKey}
 					showCopyButton={false}
+					className="h-9"
 					onChange={(e) => onApiKeyChange(e.target.value)}
 				/>
 				{!isLocal && (
@@ -2311,8 +2233,10 @@ function ByokFollowUpChatCardBody({
 				<textarea
 					ref={followUpInputRef}
 					data-slot="byok-followup-input"
+					role="combobox"
+					aria-autocomplete="list"
 					aria-label={byokMessages.followupTitle}
-					aria-expanded={isSkillMenuOpen ? true : undefined}
+					aria-expanded={isSkillMenuOpen}
 					aria-controls={isSkillMenuOpen ? skillMenuId : undefined}
 					aria-activedescendant={activeSkillOptionId}
 					rows={2}
@@ -2671,10 +2595,12 @@ function ByokFollowUpChatCardBody({
 																return (
 																	<button
 																		key={provId}
+																		id={`${modelListId}-tab-${provId}`}
 																		type="button"
 																		role="tab"
 																		tabIndex={isRailActive ? 0 : -1}
 																		aria-selected={isRailActive}
+																		aria-controls={`${modelListId}-panel`}
 																		data-slot="composer-model-picker-provider-tab"
 																		data-provider={provId}
 																		aria-label={
@@ -2728,7 +2654,12 @@ function ByokFollowUpChatCardBody({
 															})}
 														</div>
 
-														<div className="flex min-w-0 flex-1 flex-col bg-background">
+														<div
+															id={`${modelListId}-panel`}
+															role="tabpanel"
+															aria-labelledby={`${modelListId}-tab-${activePickerProvider}`}
+															className="flex min-w-0 flex-1 flex-col bg-background"
+														>
 															<div className="flex items-center gap-2 border-b-2 border-border px-3 py-2">
 																<Search
 																	className="size-3.5 shrink-0 text-muted-foreground"
@@ -3201,7 +3132,6 @@ interface ByokUiSessionState {
 	readonly draftThread: TutorQueueQuestionItem
 	readonly providerSettingsDialogOpen: boolean
 	readonly providerSettingsSelected: ByokProviderKind
-	readonly enabledProviders: Readonly<Record<ByokProviderKind, boolean>>
 	readonly isRefreshingAllProviders: boolean
 	readonly hasCheckedAnyProvider: boolean
 	readonly providerDialogModelSearch: string
@@ -3273,6 +3203,7 @@ export function ByokHomeworkSolverDrawer({
 	const apiKey = configState.apiKeys[provider]
 	const rememberKeyOnDevice = configState.rememberKeyOnDevice
 	const customModels = configState.customModels[provider]
+	const enabledProviders = configState.enabledProviders
 
 	const customModelsMutatedRef = useRef<
 		Partial<Record<ByokProviderKind, boolean>>
@@ -3460,7 +3391,6 @@ export function ByokHomeworkSolverDrawer({
 			draftThread: initialQueueItem,
 			providerSettingsDialogOpen: defaultProviderSettingsOpen,
 			providerSettingsSelected: resolvedInitialProvider,
-			enabledProviders: readEnabledByokProviders(),
 			isRefreshingAllProviders: false,
 			hasCheckedAnyProvider: false,
 			providerDialogModelSearch: "",
@@ -3778,7 +3708,6 @@ export function ByokHomeworkSolverDrawer({
 				probingProvider: null,
 				connectionProbeByProvider: {},
 				bannerErrorMessage: null,
-				enabledProviders: DEFAULT_ENABLED_BYOK_PROVIDERS,
 				isRefreshingAllProviders: false,
 				hasCheckedAnyProvider: false,
 				draftThread: resetDraft
@@ -4165,7 +4094,7 @@ export function ByokHomeworkSolverDrawer({
 		const currentGeneration = probeGenerationSeqRef.current
 		const providersToCheck = ALL_PROVIDERS.filter(
 			(provId) =>
-				uiSessionState.enabledProviders[provId] &&
+				enabledProviders[provId] &&
 				(!doesByokProviderRequireApiKey(provId) ||
 					configState.apiKeys[provId].trim().length > 0)
 		)
@@ -4225,20 +4154,15 @@ export function ByokHomeworkSolverDrawer({
 		targetProvider: ByokProviderKind,
 		nextEnabled: boolean
 	) => {
-		const currentEnabled = uiSessionState.enabledProviders
 		const nextMap: Record<ByokProviderKind, boolean> = {
-			...currentEnabled,
+			...enabledProviders,
 			[targetProvider]: nextEnabled
 		}
 		const remainingEnabled = ALL_PROVIDERS.filter((provId) => nextMap[provId])
 		if (remainingEnabled.length === 0) {
 			return
 		}
-		writeEnabledByokProviders(nextMap)
-		setUiSessionState((prev) => ({
-			...prev,
-			enabledProviders: nextMap
-		}))
+		sendConfig(ProviderConfigEvents.SetEnabledProviders({ enabled: nextMap }))
 		if (!nextEnabled && targetProvider === provider) {
 			const fallbackProvider = remainingEnabled[0]
 			if (fallbackProvider !== undefined) {
@@ -4280,24 +4204,22 @@ export function ByokHomeworkSolverDrawer({
 				)
 			}
 		}
-		if (!uiSessionState.enabledProviders[targetProvider]) {
+		if (!enabledProviders[targetProvider]) {
 			const nextEnabled: Record<ByokProviderKind, boolean> = {
-				...uiSessionState.enabledProviders,
+				...enabledProviders,
 				[targetProvider]: true
 			}
-			writeEnabledByokProviders(nextEnabled)
-			setUiSessionState((prev) => ({
-				...prev,
-				enabledProviders: nextEnabled
-			}))
+			sendConfig(
+				ProviderConfigEvents.SetEnabledProviders({ enabled: nextEnabled })
+			)
 		}
+		const finalSlug = resolveSelectableByokModel(
+			targetProvider,
+			resolvedSlug,
+			resolvedCustom
+		)
 		if (targetProvider !== provider) {
 			setProvider(targetProvider)
-			const finalSlug = resolveSelectableByokModel(
-				targetProvider,
-				resolvedSlug,
-				resolvedCustom
-			)
 			setSelectedModel(finalSlug)
 			applyNewStickySelection(targetProvider, finalSlug)
 		} else {
@@ -4308,17 +4230,20 @@ export function ByokHomeworkSolverDrawer({
 			if (existingProbe === undefined) {
 				return prev
 			}
+			const nextProbe = reconcileProbeAfterModelSelection(
+				existingProbe,
+				finalSlug
+			)
+			if (nextProbe === existingProbe) {
+				return prev
+			}
 			return {
 				...prev,
-				bannerErrorMessage: null,
+				bannerErrorMessage:
+					nextProbe.status === "ready" ? null : prev.bannerErrorMessage,
 				connectionProbeByProvider: {
 					...prev.connectionProbeByProvider,
-					[targetProvider]: {
-						...existingProbe,
-						status: "ready",
-						selectedModelAvailable: true,
-						failure: null
-					}
+					[targetProvider]: nextProbe
 				}
 			}
 		})
@@ -6143,7 +6068,7 @@ export function ByokHomeworkSolverDrawer({
 			connectionProbeByProvider={uiSessionState.connectionProbeByProvider}
 			hasKeyByProvider={hasKeyByProvider}
 			hasConfiguredAuth={hasConfiguredAuth}
-			enabledProviders={uiSessionState.enabledProviders}
+			enabledProviders={enabledProviders}
 			attachments={activeItem.attachments}
 			onRemoveAttachment={(attachmentId) =>
 				updateActiveItem((curr) => ({
@@ -6634,7 +6559,7 @@ export function ByokHomeworkSolverDrawer({
 							providerDialogModelSearch: ""
 						}))
 					}}
-					enabledProviders={uiSessionState.enabledProviders}
+					enabledProviders={enabledProviders}
 					onToggleProviderEnabled={handleToggleProviderEnabled}
 					apiKeyByProvider={apiKeyByProvider}
 					apiKeyLabelByProvider={apiKeyLabelsByProvider}

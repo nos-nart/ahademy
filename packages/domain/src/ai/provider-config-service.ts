@@ -35,6 +35,12 @@ export interface ProviderConfigService {
 	) => Effect.Effect<void>
 	readonly getTutorThreadStore: () => Effect.Effect<PersistedTutorThreadStoreState | null>
 	readonly setTutorThreadStore: (encoded: string) => Effect.Effect<void>
+	readonly getEnabledProviders: () => Effect.Effect<
+		Readonly<Record<ByokProviderKind, boolean>>
+	>
+	readonly setEnabledProviders: (
+		enabled: Readonly<Record<ByokProviderKind, boolean>>
+	) => Effect.Effect<void>
 }
 
 export const ProviderConfigService = Context.Service<ProviderConfigService>(

@@ -10,7 +10,10 @@ import {
 } from "@ahademy/domain"
 import { Effect, Layer } from "effect"
 import {
+	BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
 	BYOK_REMEMBER_KEY_STORAGE_KEY,
+	decodeEnabledByokProviders,
+	encodeEnabledByokProviders,
 	getProviderBaseUrlStorageKey,
 	getProviderCustomModelsStorageKey,
 	getProviderKeyStorageKey,
@@ -175,6 +178,24 @@ export const ProviderConfigServiceLive: Layer.Layer<
 						return
 					}
 					yield* storage.setItem(TUTOR_THREADS_STORAGE_KEY, encoded)
+				}),
+
+			getEnabledProviders: () =>
+				Effect.gen(function*() {
+					const raw = yield* storage.getItem(BYOK_ENABLED_PROVIDERS_STORAGE_KEY)
+					return decodeEnabledByokProviders(raw)
+				}),
+
+			setEnabledProviders: (
+				enabled: Readonly<Record<ByokProviderKind, boolean>>
+			) =>
+				Effect.gen(function*() {
+					const encoded = encodeEnabledByokProviders(enabled)
+					if (encoded.length === 0) {
+						yield* storage.removeItem(BYOK_ENABLED_PROVIDERS_STORAGE_KEY)
+						return
+					}
+					yield* storage.setItem(BYOK_ENABLED_PROVIDERS_STORAGE_KEY, encoded)
 				})
 		})
 	})

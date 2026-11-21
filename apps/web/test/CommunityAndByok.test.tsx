@@ -1,5 +1,6 @@
 import {
 	BackwardNodeId,
+	type ByokProviderProbeResult,
 	CommunityAnalogyId,
 	type CommunityAnalogyRecord,
 	ConceptId,
@@ -18,6 +19,7 @@ import {
 import { AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
+import { reconcileProbeAfterModelSelection } from "../src/domains/curriculum/byok-provider-status"
 import {
 	BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
 	BYOK_GEMINI_KEY_STORAGE_KEY,
@@ -816,6 +818,8 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 				/>
 			)
 			expect(streamingCardHtml).toContain('data-slot="byok-stop-turn-button"')
+			expect(streamingCardHtml).toContain('role="combobox"')
+			expect(streamingCardHtml).toContain('aria-autocomplete="list"')
 			const rewindButtonTag = streamingCardHtml.match(
 				/<button[^>]*data-slot="byok-followup-rewind-button"[^>]*>/
 			)?.[0]
@@ -829,5 +833,82 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 				Reflect.deleteProperty(globalThis, "window")
 			}
 		}
+	})
+
+	it("never fakes ready health status when switching models on unauthenticated or unreachable providers", () => {
+		const unauthenticatedProbe: ByokProviderProbeResult = {
+			provider: "openai",
+			status: "unauthenticated",
+			authStatus: "unauthenticated",
+			endpoint: "https://api.openai.com/v1/models",
+			discoveredModels: [],
+			selectedModelAvailable: null,
+			latencyMs: 90,
+			failure: {
+				class: "invalid_api_key",
+				statusCode: 401,
+				message: "Unauthorized",
+				retryable: false
+			}
+		}
+		expect(
+			reconcileProbeAfterModelSelection(unauthenticatedProbe, "gpt-5-mini")
+		).toEqual(unauthenticatedProbe)
+
+		const unreachableProbe: ByokProviderProbeResult = {
+			provider: "ollama",
+			status: "unreachable",
+			authStatus: "unknown",
+			endpoint: "http://127.0.0.1:11434/v1/models",
+			discoveredModels: [],
+			selectedModelAvailable: null,
+			latencyMs: 120,
+			failure: {
+				class: "local_unreachable_or_cors",
+				statusCode: null,
+				message: "Connection refused",
+				retryable: true
+			}
+		}
+		expect(
+			reconcileProbeAfterModelSelection(unreachableProbe, "qwen2.5-math:7b")
+		).toEqual(unreachableProbe)
+
+		const modelMissingProbe: ByokProviderProbeResult = {
+			provider: "openrouter",
+			status: "model_missing",
+			authStatus: "authenticated",
+			endpoint: "https://openrouter.ai/api/v1/models",
+			discoveredModels: ["google/gemma-3-27b-it:free", "qwen/qwen3-coder:free"],
+			selectedModelAvailable: false,
+			latencyMs: 140,
+			failure: {
+				class: "model_not_found",
+				statusCode: 404,
+				message: "Not found",
+				retryable: false
+			}
+		}
+		const upgraded = reconcileProbeAfterModelSelection(
+			modelMissingProbe,
+			"google/gemma-3-27b-it:free"
+		)
+		expect(upgraded.status).toBe("ready")
+		expect(upgraded.selectedModelAvailable).toBe(true)
+		expect(upgraded.failure).toBeNull()
+
+		const stillMissing = reconcileProbeAfterModelSelection(
+			modelMissingProbe,
+			"unknown/model:free"
+		)
+		expect(stillMissing.status).toBe("model_missing")
+		expect(stillMissing.selectedModelAvailable).toBe(false)
+
+		const downgraded = reconcileProbeAfterModelSelection(
+			upgraded,
+			"unknown/model:free"
+		)
+		expect(downgraded.status).toBe("model_missing")
+		expect(downgraded.selectedModelAvailable).toBe(false)
 	})
 })

@@ -19,6 +19,7 @@ import {
 	ProviderConfigMachineAtom
 } from "../src/shared/atom-runtime"
 import {
+	BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
 	BYOK_GEMINI_KEY_STORAGE_KEY,
 	BYOK_REMEMBER_KEY_STORAGE_KEY,
 	getProviderBaseUrlStorageKey,
@@ -285,6 +286,33 @@ describe("ByokHomeworkSolverDrawer behavior", () => {
 			expect(
 				memoryStore.get(getProviderKeyStorageKey("openai"))
 			).toBeUndefined()
+
+			registry.set(
+				machineAtom.send,
+				ProviderConfigEvents.SetEnabledProviders({
+					enabled: {
+						gemini: true,
+						openai: true,
+						anthropic: false,
+						openrouter: true,
+						ollama: true,
+						lmstudio: false
+					}
+				})
+			)
+			const afterEnabled = await waitForAtomValue(
+				registry,
+				machineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) &&
+					ProviderConfigRoot.matches(res.value, "Ready") &&
+					res.value.value.enabledProviders.anthropic === false &&
+					res.value.value.enabledProviders.lmstudio === false
+			)
+			expect(AsyncResult.isSuccess(afterEnabled)).toBe(true)
+			expect(memoryStore.get(BYOK_ENABLED_PROVIDERS_STORAGE_KEY)).toBe(
+				"disabled=anthropic,lmstudio"
+			)
 
 			registry.set(
 				machineAtom.send,

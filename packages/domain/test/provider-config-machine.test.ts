@@ -23,6 +23,7 @@ interface MockProviderConfigStoreState {
 	rememberKeyOnDevice: boolean
 	customModels: Record<ByokProviderKind, Array<string>>
 	baseUrls: Record<ByokProviderKind, string>
+	enabledProviders: Record<ByokProviderKind, boolean>
 	tutorThreadStore: PersistedTutorThreadStoreState | null
 }
 
@@ -34,6 +35,7 @@ interface MockProviderConfigOptions {
 			Record<ByokProviderKind, ReadonlyArray<string>>
 		>
 		readonly baseUrls: Partial<Record<ByokProviderKind, string>>
+		readonly enabledProviders: Partial<Record<ByokProviderKind, boolean>>
 		readonly tutorThreadStore: PersistedTutorThreadStoreState | null
 	}>
 	readonly onLoadStart?: (loadAttempt: number) => Effect.Effect<void>
@@ -81,6 +83,14 @@ const createMockProviderConfigHarness = (
 			openrouter: options?.initial?.baseUrls?.openrouter ?? "",
 			ollama: options?.initial?.baseUrls?.ollama ?? "",
 			lmstudio: options?.initial?.baseUrls?.lmstudio ?? ""
+		},
+		enabledProviders: {
+			gemini: options?.initial?.enabledProviders?.gemini ?? true,
+			openai: options?.initial?.enabledProviders?.openai ?? true,
+			anthropic: options?.initial?.enabledProviders?.anthropic ?? true,
+			openrouter: options?.initial?.enabledProviders?.openrouter ?? true,
+			ollama: options?.initial?.enabledProviders?.ollama ?? true,
+			lmstudio: options?.initial?.enabledProviders?.lmstudio ?? true
 		},
 		tutorThreadStore: options?.initial?.tutorThreadStore ?? null
 	}
@@ -156,6 +166,11 @@ const createMockProviderConfigHarness = (
 		setTutorThreadStore: (encoded) =>
 			runWrite({ _tag: "SetTutorThreadStore", encoded }, () => {
 				backing.tutorThreadStore = decodePersistedTutorThreadStore(encoded)
+			}),
+		getEnabledProviders: () => Effect.sync(() => ({ ...backing.enabledProviders })),
+		setEnabledProviders: (enabled) =>
+			runWrite({ _tag: "SetEnabledProviders", enabled }, () => {
+				backing.enabledProviders = { ...enabled }
 			})
 	}
 
@@ -753,6 +768,88 @@ describe("ProviderConfigMachine", () => {
 		} finally {
 			unmountReady()
 			unmountResult()
+			registry.dispose()
+		}
+	})
+
+	it("persists SetEnabledProviders through ProviderConfigService and guards against disabling every provider", async () => {
+		const harness = createMockProviderConfigHarness({
+			initial: {
+				enabledProviders: {
+					gemini: true,
+					openai: true,
+					anthropic: false,
+					openrouter: true,
+					ollama: true,
+					lmstudio: true
+				}
+			}
+		})
+		const allDisabled = applyProviderConfigWriteOp(
+			DEFAULT_PROVIDER_CONFIG_SNAPSHOT,
+			{
+				_tag: "SetEnabledProviders",
+				enabled: {
+					gemini: false,
+					openai: false,
+					anthropic: false,
+					openrouter: false,
+					ollama: false,
+					lmstudio: false
+				}
+			}
+		)
+		expect(allDisabled.enabledProviders).toEqual(
+			DEFAULT_PROVIDER_CONFIG_SNAPSHOT.enabledProviders
+		)
+
+		const runtime = Atom.runtime(harness.layer)
+		const machineAtom = AtomMachine.bind(runtime).make(ProviderConfigMachine)
+		const registry = AtomRegistry.make()
+		const unmount = registry.mount(machineAtom.result)
+
+		try {
+			const hydrated = await waitForAtomValue(
+				registry,
+				machineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) && res.value.state.path === "Ready"
+			)
+			expect(AsyncResult.isSuccess(hydrated)).toBe(true)
+			if (AsyncResult.isSuccess(hydrated)) {
+				expect(hydrated.value.value.enabledProviders.anthropic).toBe(false)
+				expect(hydrated.value.value.enabledProviders.openrouter).toBe(true)
+			}
+
+			registry.set(
+				machineAtom.send,
+				ProviderConfigEvents.SetEnabledProviders({
+					enabled: {
+						gemini: true,
+						openai: false,
+						anthropic: false,
+						openrouter: true,
+						ollama: true,
+						lmstudio: false
+					}
+				})
+			)
+
+			const afterUpdate = await waitForAtomValue(
+				registry,
+				machineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) &&
+					res.value.state.path === "Ready" &&
+					res.value.value.enabledProviders.openai === false &&
+					res.value.value.enabledProviders.lmstudio === false
+			)
+			expect(AsyncResult.isSuccess(afterUpdate)).toBe(true)
+			expect(harness.backing.enabledProviders.openai).toBe(false)
+			expect(harness.backing.enabledProviders.lmstudio).toBe(false)
+			expect(harness.backing.enabledProviders.openrouter).toBe(true)
+		} finally {
+			unmount()
 			registry.dispose()
 		}
 	})

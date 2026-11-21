@@ -1,7 +1,6 @@
 import {
 	BYOK_PROVIDER_CATALOG,
 	BYOK_PROVIDER_IDS,
-	type ByokProviderFailure,
 	type ByokProviderKind,
 	type ByokProviderProbeResult,
 	type CustomByokModelEntry,
@@ -22,6 +21,10 @@ import {
 } from "@ahademy/ui"
 import { Check, RefreshCw } from "lucide-react"
 import type { I18nMessages } from "../../i18n"
+import {
+	formatByokProviderFailureMessage,
+	formatConnectionProbeBadge
+} from "./byok-provider-status"
 
 const PROVIDER_SHORT_LABELS: Readonly<Record<ByokProviderKind, string>> = {
 	gemini: "Gemini",
@@ -38,80 +41,6 @@ interface DialogModelEntry {
 	readonly isFree: boolean
 	readonly isCustom: boolean
 	readonly isDiscovered: boolean
-}
-
-const formatDialogFailureMessage = (
-	failure: ByokProviderFailure,
-	model: string,
-	byokMessages: I18nMessages["byok"]
-): string => {
-	switch (failure.class) {
-		case "missing_api_key":
-			return byokMessages.missingKeyError
-		case "invalid_api_key":
-			return byokMessages.errorInvalidApiKey
-		case "rate_limited":
-			return byokMessages.errorRateLimited
-		case "model_not_found":
-			return byokMessages.errorModelNotFoundFormat(model)
-		case "endpoint_blocked":
-			return byokMessages.errorEndpointBlocked
-		case "local_unreachable_or_cors":
-			return byokMessages.errorLocalUnreachable
-		case "context_overflow":
-			return byokMessages.errorContextOverflow
-		case "aborted":
-			return ""
-		case "provider_error":
-			return failure.message
-	}
-}
-
-const formatDialogProbeBadge = (
-	probe: ByokProviderProbeResult,
-	selectedModel: string,
-	byokMessages: I18nMessages["byok"]
-): {
-	readonly label: string
-	readonly variant: "default" | "secondary" | "outline" | "destructive"
-} => {
-	switch (probe.status) {
-		case "ready":
-			return {
-				label: byokMessages.connectionReadyBadgeFormat(probe.latencyMs),
-				variant: "secondary"
-			}
-		case "unauthenticated":
-			return {
-				label: byokMessages.connectionUnauthenticatedBadge,
-				variant: "destructive"
-			}
-		case "rate_limited":
-			return {
-				label: byokMessages.connectionRateLimitedBadge,
-				variant: "outline"
-			}
-		case "model_missing":
-			return {
-				label: byokMessages.connectionModelMissingBadgeFormat(selectedModel),
-				variant: "outline"
-			}
-		case "unreachable":
-			return {
-				label: byokMessages.connectionUnreachableBadge,
-				variant: "destructive"
-			}
-		case "invalid_endpoint":
-			return {
-				label: byokMessages.connectionInvalidEndpointBadge,
-				variant: "destructive"
-			}
-		case "error":
-			return {
-				label: byokMessages.connectionErrorBadge,
-				variant: "destructive"
-			}
-	}
 }
 
 const resolveMasterRowStatus = (input: {
@@ -314,7 +243,7 @@ export function TutorProviderSettingsDialog({
 			: selectedCatalog.defaultModel
 	const probeBadge =
 		selectedProbe !== undefined
-			? formatDialogProbeBadge(
+			? formatConnectionProbeBadge(
 					selectedProbe,
 					modelForProbeDisplay,
 					byokMessages
@@ -322,12 +251,60 @@ export function TutorProviderSettingsDialog({
 			: null
 	const probeFailureMessage =
 		selectedProbe !== undefined && selectedProbe.failure !== null
-			? formatDialogFailureMessage(
+			? formatByokProviderFailureMessage(
 					selectedProbe.failure,
 					modelForProbeDisplay,
 					byokMessages
 				)
 			: ""
+
+	const apiKeyFieldBlock = (
+		<div
+			className={
+				selectedIsLocal
+					? "space-y-1.5 border-t border-border pt-3"
+					: "space-y-1.5"
+			}
+		>
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<label
+					className={
+						selectedIsLocal
+							? "text-xs font-medium text-muted-foreground"
+							: "text-xs font-semibold text-foreground"
+					}
+				>
+					{selectedApiKeyLabel}
+				</label>
+				<div className="flex flex-wrap items-center gap-1.5">
+					{selectedApiKey.trim().length >= 6 && (
+						<Badge variant="outline" data-slot="byok-masked-key-badge">
+							Key {maskByokApiKey(selectedApiKey)}
+						</Badge>
+					)}
+					{selectedApiKey.trim().length > 0 && (
+						<Button
+							type="button"
+							size="xs"
+							variant="ghost"
+							data-slot="byok-clear-key-button"
+							onClick={() => onClearApiKey(selectedProvider)}
+						>
+							{byokMessages.clearKeyButton}
+						</Button>
+					)}
+				</div>
+			</div>
+			<SensitiveInput
+				aria-label={selectedApiKeyLabel}
+				placeholder={selectedCatalog.keyPlaceholder}
+				value={selectedApiKey}
+				showCopyButton={false}
+				className="h-9"
+				onChange={(e) => onApiKeyChange(selectedProvider, e.target.value)}
+			/>
+		</div>
+	)
 
 	return (
 		<Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -554,83 +531,11 @@ export function TutorProviderSettingsDialog({
 										)}
 									</div>
 
-									<div className="space-y-1.5 border-t border-border pt-3">
-										<div className="flex flex-wrap items-center justify-between gap-2">
-											<label className="text-xs font-medium text-muted-foreground">
-												{selectedApiKeyLabel}
-											</label>
-											<div className="flex items-center gap-1.5">
-												{selectedApiKey.trim().length >= 6 && (
-													<Badge
-														variant="outline"
-														data-slot="byok-masked-key-badge"
-													>
-														Key {maskByokApiKey(selectedApiKey)}
-													</Badge>
-												)}
-												{selectedApiKey.trim().length > 0 && (
-													<Button
-														type="button"
-														size="xs"
-														variant="ghost"
-														data-slot="byok-clear-key-button"
-														onClick={() => onClearApiKey(selectedProvider)}
-													>
-														{byokMessages.clearKeyButton}
-													</Button>
-												)}
-											</div>
-										</div>
-										<SensitiveInput
-											aria-label={selectedApiKeyLabel}
-											placeholder={selectedCatalog.keyPlaceholder}
-											value={selectedApiKey}
-											showCopyButton={false}
-											onChange={(e) =>
-												onApiKeyChange(selectedProvider, e.target.value)
-											}
-										/>
-									</div>
+									{apiKeyFieldBlock}
 								</div>
 							) : (
 								<div className="space-y-3 p-3.5">
-									<div className="space-y-1.5">
-										<div className="flex flex-wrap items-center justify-between gap-2">
-											<label className="text-xs font-semibold text-foreground">
-												{selectedApiKeyLabel}
-											</label>
-											<div className="flex flex-wrap items-center gap-1.5">
-												{selectedApiKey.trim().length >= 6 && (
-													<Badge
-														variant="outline"
-														data-slot="byok-masked-key-badge"
-													>
-														Key {maskByokApiKey(selectedApiKey)}
-													</Badge>
-												)}
-												{selectedApiKey.trim().length > 0 && (
-													<Button
-														type="button"
-														size="xs"
-														variant="ghost"
-														data-slot="byok-clear-key-button"
-														onClick={() => onClearApiKey(selectedProvider)}
-													>
-														{byokMessages.clearKeyButton}
-													</Button>
-												)}
-											</div>
-										</div>
-										<SensitiveInput
-											aria-label={selectedApiKeyLabel}
-											placeholder={selectedCatalog.keyPlaceholder}
-											value={selectedApiKey}
-											showCopyButton={false}
-											onChange={(e) =>
-												onApiKeyChange(selectedProvider, e.target.value)
-											}
-										/>
-									</div>
+									{apiKeyFieldBlock}
 
 									<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
 										<div className="flex items-center gap-2">

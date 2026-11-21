@@ -252,10 +252,10 @@ export const subscribeByokStorageCleared = (
 	}
 }
 
-export const readEnabledByokProviders = (): Readonly<
-	Record<ByokProviderKind, boolean>
-> => {
-	const raw = readBrowserLocalString(BYOK_ENABLED_PROVIDERS_STORAGE_KEY).trim()
+export const decodeEnabledByokProviders = (
+	rawValue: string | null | undefined
+): Readonly<Record<ByokProviderKind, boolean>> => {
+	const raw = (rawValue ?? "").trim()
 	if (raw.length === 0) {
 		return DEFAULT_ENABLED_BYOK_PROVIDERS
 	}
@@ -279,18 +279,27 @@ export const readEnabledByokProviders = (): Readonly<
 	return enabledCount > 0 ? next : DEFAULT_ENABLED_BYOK_PROVIDERS
 }
 
+export const encodeEnabledByokProviders = (
+	next: Readonly<Record<ByokProviderKind, boolean>>
+): string => {
+	const enabledCount = BYOK_PROVIDER_IDS.filter((id) => next[id]).length
+	if (enabledCount === 0) {
+		return ""
+	}
+	const disabledIds = BYOK_PROVIDER_IDS.filter((id) => !next[id])
+	return disabledIds.length === 0 ? "" : `disabled=${disabledIds.join(",")}`
+}
+
+export const readEnabledByokProviders = (): Readonly<
+	Record<ByokProviderKind, boolean>
+> => decodeEnabledByokProviders(readBrowserLocalString(BYOK_ENABLED_PROVIDERS_STORAGE_KEY))
+
 export const writeEnabledByokProviders = (
 	next: Readonly<Record<ByokProviderKind, boolean>>
 ): void => {
-	const enabledCount = BYOK_PROVIDER_IDS.filter((id) => next[id]).length
-	if (enabledCount === 0) {
-		writeBrowserLocalString(BYOK_ENABLED_PROVIDERS_STORAGE_KEY, "")
-		return
-	}
-	const disabledIds = BYOK_PROVIDER_IDS.filter((id) => !next[id])
 	writeBrowserLocalString(
 		BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
-		disabledIds.length === 0 ? "" : `disabled=${disabledIds.join(",")}`
+		encodeEnabledByokProviders(next)
 	)
 }
 

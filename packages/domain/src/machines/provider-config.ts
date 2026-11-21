@@ -27,11 +27,22 @@ export const ProviderCustomModelsMapSchema = Schema.Struct({
 })
 export type ProviderCustomModelsMap = typeof ProviderCustomModelsMapSchema.Type
 
+export const ProviderBooleanMapSchema = Schema.Struct({
+	gemini: Schema.Boolean,
+	openai: Schema.Boolean,
+	anthropic: Schema.Boolean,
+	openrouter: Schema.Boolean,
+	ollama: Schema.Boolean,
+	lmstudio: Schema.Boolean
+})
+export type ProviderBooleanMap = typeof ProviderBooleanMapSchema.Type
+
 export const ProviderConfigSnapshotSchema = Schema.Struct({
 	apiKeys: ProviderStringMapSchema,
 	rememberKeyOnDevice: Schema.Boolean,
 	customModels: ProviderCustomModelsMapSchema,
 	baseUrls: ProviderStringMapSchema,
+	enabledProviders: ProviderBooleanMapSchema,
 	tutorThreadStoreEncoded: Schema.NullOr(Schema.String)
 })
 export type ProviderConfigSnapshot = typeof ProviderConfigSnapshotSchema.Type
@@ -62,6 +73,14 @@ export const DEFAULT_PROVIDER_CONFIG_SNAPSHOT: ProviderConfigSnapshot = {
 		ollama: BYOK_PROVIDER_CATALOG.ollama.defaultBaseUrl,
 		lmstudio: BYOK_PROVIDER_CATALOG.lmstudio.defaultBaseUrl
 	},
+	enabledProviders: {
+		gemini: true,
+		openai: true,
+		anthropic: true,
+		openrouter: true,
+		ollama: true,
+		lmstudio: true
+	},
 	tutorThreadStoreEncoded: null
 }
 
@@ -91,6 +110,10 @@ export const ProviderConfigWriteOpSchema = Schema.Union([
 		url: Schema.String
 	}),
 	Schema.Struct({
+		_tag: Schema.Literal("SetEnabledProviders"),
+		enabled: ProviderBooleanMapSchema
+	}),
+	Schema.Struct({
 		_tag: Schema.Literal("SetTutorThreadStore"),
 		encoded: Schema.String
 	})
@@ -102,6 +125,20 @@ const normalizeBaseUrl = (provider: ByokProviderKind, url: string): string => {
 	return trimmed.length > 0
 		? trimmed
 		: BYOK_PROVIDER_CATALOG[provider].defaultBaseUrl
+}
+
+const normalizeEnabledProviders = (
+	candidate: ProviderBooleanMap,
+	fallback: ProviderBooleanMap
+): ProviderBooleanMap => {
+	const hasAny =
+		candidate.gemini ||
+		candidate.openai ||
+		candidate.anthropic ||
+		candidate.openrouter ||
+		candidate.ollama ||
+		candidate.lmstudio
+	return hasAny ? { ...candidate } : fallback
 }
 
 export const applyProviderConfigWriteOp = (
@@ -118,6 +155,7 @@ export const applyProviderConfigWriteOp = (
 				rememberKeyOnDevice: op.remember,
 				customModels: snapshot.customModels,
 				baseUrls: snapshot.baseUrls,
+				enabledProviders: snapshot.enabledProviders,
 				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded
 			}
 		case "ClearApiKey":
@@ -129,6 +167,7 @@ export const applyProviderConfigWriteOp = (
 				rememberKeyOnDevice: snapshot.rememberKeyOnDevice,
 				customModels: snapshot.customModels,
 				baseUrls: snapshot.baseUrls,
+				enabledProviders: snapshot.enabledProviders,
 				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded
 			}
 		case "SetRememberKeyOnDevice":
@@ -137,6 +176,7 @@ export const applyProviderConfigWriteOp = (
 				rememberKeyOnDevice: op.remember,
 				customModels: snapshot.customModels,
 				baseUrls: snapshot.baseUrls,
+				enabledProviders: snapshot.enabledProviders,
 				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded
 			}
 		case "SetCustomModels":
@@ -148,6 +188,7 @@ export const applyProviderConfigWriteOp = (
 					[op.provider]: [...op.models]
 				},
 				baseUrls: snapshot.baseUrls,
+				enabledProviders: snapshot.enabledProviders,
 				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded
 			}
 		case "SetBaseUrl":
@@ -159,6 +200,19 @@ export const applyProviderConfigWriteOp = (
 					...snapshot.baseUrls,
 					[op.provider]: normalizeBaseUrl(op.provider, op.url)
 				},
+				enabledProviders: snapshot.enabledProviders,
+				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded
+			}
+		case "SetEnabledProviders":
+			return {
+				apiKeys: snapshot.apiKeys,
+				rememberKeyOnDevice: snapshot.rememberKeyOnDevice,
+				customModels: snapshot.customModels,
+				baseUrls: snapshot.baseUrls,
+				enabledProviders: normalizeEnabledProviders(
+					op.enabled,
+					snapshot.enabledProviders
+				),
 				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded
 			}
 		case "SetTutorThreadStore":
@@ -167,6 +221,7 @@ export const applyProviderConfigWriteOp = (
 				rememberKeyOnDevice: snapshot.rememberKeyOnDevice,
 				customModels: snapshot.customModels,
 				baseUrls: snapshot.baseUrls,
+				enabledProviders: snapshot.enabledProviders,
 				tutorThreadStoreEncoded: op.encoded
 			}
 	}
@@ -189,6 +244,7 @@ export const ProviderConfigRoot = Machine.state({
 		rememberKeyOnDevice: Schema.Boolean,
 		customModels: ProviderCustomModelsMapSchema,
 		baseUrls: ProviderStringMapSchema,
+		enabledProviders: ProviderBooleanMapSchema,
 		tutorThreadStoreEncoded: Schema.NullOr(Schema.String),
 		pendingOps: Schema.Array(ProviderConfigWriteOpSchema)
 	},
@@ -222,6 +278,9 @@ export const ProviderConfigEvents = Machine.events({
 	SetBaseUrl: {
 		provider: ByokProviderKind,
 		url: Schema.String
+	},
+	SetEnabledProviders: {
+		enabled: ProviderBooleanMapSchema
 	},
 	SetTutorThreadStore: {
 		encoded: Schema.String
@@ -267,6 +326,7 @@ const clearPendingOpsForRefresh = (
 		rememberKeyOnDevice: root.rememberKeyOnDevice,
 		customModels: root.customModels,
 		baseUrls: root.baseUrls,
+		enabledProviders: root.enabledProviders,
 		tutorThreadStoreEncoded: root.tutorThreadStoreEncoded,
 		pendingOps: []
 	}
@@ -322,12 +382,17 @@ const loadAllConfigEffect: Effect.Effect<
 			yield* service.getBaseUrl("lmstudio")
 		)
 	}
+	const enabledProviders = normalizeEnabledProviders(
+		yield* service.getEnabledProviders(),
+		DEFAULT_PROVIDER_CONFIG_SNAPSHOT.enabledProviders
+	)
 	const tutorThreadStore = yield* service.getTutorThreadStore()
 	return {
 		apiKeys,
 		rememberKeyOnDevice,
 		customModels,
 		baseUrls,
+		enabledProviders,
 		tutorThreadStoreEncoded:
 			tutorThreadStore !== null
 				? encodePersistedTutorThreadStore(tutorThreadStore)
@@ -359,6 +424,9 @@ const persistWriteOpEffect = (
 				return null
 			case "SetBaseUrl":
 				yield* service.setBaseUrl(op.provider, op.url)
+				return null
+			case "SetEnabledProviders":
+				yield* service.setEnabledProviders(op.enabled)
 				return null
 			case "SetTutorThreadStore":
 				yield* service.setTutorThreadStore(op.encoded)
@@ -434,6 +502,14 @@ export const ProviderConfigMachine = Machine.make({
 					_tag: "SetBaseUrl",
 					provider: event.provider,
 					url: event.url
+				})
+		},
+		SetEnabledProviders: {
+			update: "root",
+			data: ({ event, root }) =>
+				queueWriteOp(root, {
+					_tag: "SetEnabledProviders",
+					enabled: event.enabled
 				})
 		},
 		SetTutorThreadStore: {
@@ -524,6 +600,15 @@ export const ProviderConfigMachine = Machine.make({
 							_tag: "SetBaseUrl",
 							provider: event.provider,
 							url: event.url
+						})
+				},
+				SetEnabledProviders: {
+					target: "Persisting",
+					update: "root",
+					data: ({ event, root }) =>
+						startWriteOp(root, {
+							_tag: "SetEnabledProviders",
+							enabled: event.enabled
 						})
 				},
 				SetTutorThreadStore: {
