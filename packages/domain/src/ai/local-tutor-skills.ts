@@ -130,8 +130,8 @@ export const LOCAL_TUTOR_SKILLS: ReadonlyArray<LocalTutorSkillDefinition> = [
 			en: "Mind Map"
 		},
 		description: {
-			vi: "Mở sơ đồ tư duy ở khung bên phải và hệ thống hóa nhánh kiến thức.",
-			en: "Open the interactive Mind Map in the right panel and structure branches."
+			vi: "Mở sơ đồ tư duy trên Study Studio và hệ thống hóa nhánh kiến thức.",
+			en: "Focus the interactive Mind Map in Study Studio and structure branches."
 		},
 		promptInstruction: {
 			vi: "[Kỹ năng @mindmap: Hãy hệ thống hóa mối liên hệ giữa mục tiêu bài toán, công thức gốc và các nhánh suy luận như một sơ đồ tư duy.]",
@@ -149,8 +149,8 @@ export const LOCAL_TUTOR_SKILLS: ReadonlyArray<LocalTutorSkillDefinition> = [
 			en: "Scratchpad Whiteboard"
 		},
 		description: {
-			vi: "Mở bảng nháp vẽ tay ở khung bên phải để phác thảo hình vẽ và biến đổi.",
-			en: "Open the interactive Whiteboard in the right panel for sketching steps."
+			vi: "Mở bảng nháp trên Study Studio để vẽ sơ đồ và biến đổi trực quan.",
+			en: "Focus the interactive Whiteboard in Study Studio for sketching steps."
 		},
 		promptInstruction: {
 			vi: "[Kỹ năng @whiteboard: Hãy trình bày từng bước biến đổi thật gọn gàng để học sinh dễ vẽ sơ đồ và nháp theo trên bảng.]",
@@ -214,20 +214,42 @@ export const detectComposerSkillTrigger = (
 	}
 }
 
+export interface FilterLocalTutorSkillsOptions {
+	readonly includeStudioSkills?: boolean | undefined
+	readonly studioTools?: ReadonlyArray<StudyStudioTabSchema> | undefined
+}
+
 export const filterLocalTutorSkills = (
-	query: string
+	query: string,
+	options?: FilterLocalTutorSkillsOptions
 ): ReadonlyArray<LocalTutorSkillDefinition> => {
+	const includeStudioSkills = options?.includeStudioSkills ?? true
+	const allowedStudioTools =
+		options?.studioTools !== undefined ? new Set(options.studioTools) : null
+	const pool = LOCAL_TUTOR_SKILLS.filter((skill) => {
+		if (skill.kind !== "studio") {
+			return true
+		}
+		if (!includeStudioSkills) {
+			return false
+		}
+		if (allowedStudioTools !== null) {
+			return (
+				skill.studioTab !== undefined &&
+				allowedStudioTools.has(skill.studioTab)
+			)
+		}
+		return true
+	})
 	const normalized = query.trim().toLowerCase()
 	if (normalized.length === 0) {
-		return LOCAL_TUTOR_SKILLS
+		return pool
 	}
-	const idMatches = LOCAL_TUTOR_SKILLS.filter((skill) =>
-		skill.id.includes(normalized)
-	)
+	const idMatches = pool.filter((skill) => skill.id.includes(normalized))
 	if (idMatches.length > 0) {
 		return idMatches
 	}
-	return LOCAL_TUTOR_SKILLS.filter(
+	return pool.filter(
 		(skill) =>
 			skill.label.vi.toLowerCase().includes(normalized) ||
 			skill.label.en.toLowerCase().includes(normalized) ||

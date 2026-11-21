@@ -27,11 +27,15 @@ import { AIError, chat, toolSchema } from "@tanstack/ai-effect"
 import { Effect, Layer, Option, Schema, Stream } from "effect"
 import { AiError, Chat, LanguageModel, Prompt } from "effect/ai"
 import {
+	ALL_STEM_SUBJECTS,
 	AnalogyBlock,
 	BackwardTree,
 	type ConceptPack,
 	ForwardExecution,
 	RealWorldHook,
+	SUBJECT_METHODOLOGY_LABELS,
+	SUBJECT_VI_LABELS,
+	type Subject,
 	validateBackwardTree
 } from "../curriculum"
 import {
@@ -41,7 +45,7 @@ import {
 	MissingByokApiKeyError
 } from "../errors"
 import { matchExamQuestion } from "../exam-scoring"
-import { type ConceptId, QuestionId } from "../ids"
+import { ConceptId, QuestionId } from "../ids"
 import {
 	ExamQuestion,
 	type MultipleChoiceQuestion,
@@ -76,6 +80,74 @@ export const STUDENT_TUTOR_BASE_SYSTEM_PROMPT = [
 	'  + ```bio-diagram: {"_tag":"bio-diagram","diagramKind":"pedigree","nodes":[{"id":"I-1","generation":1,"sex":"male","phenotype":"affected","label":"I.1"}]}',
 	'  + ```cs-graph: {"_tag":"cs-graph","directed":true,"nodes":[{"id":"A","label":"A","x":60,"y":80},{"id":"B","label":"B","x":220,"y":80}],"edges":[{"from":"A","to":"B","weight":5}]}'
 ].join("\n")
+
+export const TUTOR_SUBJECT_SCOPES = [...ALL_STEM_SUBJECTS, "general"] as const
+
+export const TutorSubjectScope = Schema.Literals(TUTOR_SUBJECT_SCOPES)
+export type TutorSubjectScope = typeof TutorSubjectScope.Type
+
+export const isStemSubjectScope = (
+	scope: TutorSubjectScope | undefined
+): scope is Subject => scope !== undefined && scope !== "general"
+
+export const SUBJECT_TUTOR_PROMPT_OVERLAYS: Readonly<Record<Subject, string>> = {
+	math: [
+		`Trọng tâm môn ${SUBJECT_VI_LABELS.math}: ${SUBJECT_METHODOLOGY_LABELS.math}.`,
+		"- Luôn kiểm tra điều kiện xác định (ĐKXĐ), miền giá trị và tương đương dấu trước khi rút gọn.",
+		"- Giữ kết quả ở dạng phân số, căn thức hoặc hằng số chính xác (π, e) trừ khi đề yêu cầu làm tròn.",
+		"- Khi trực quan hóa hàm số, vector hoặc hình học không gian, ưu tiên minh họa bằng khối ```math-2d hoặc ```math-3d."
+	].join("\n"),
+	physics: [
+		`Trọng tâm môn ${SUBJECT_VI_LABELS.physics}: ${SUBJECT_METHODOLOGY_LABELS.physics}.`,
+		"- Nêu rõ hệ quy chiếu, chiều dương trục tọa độ và đổi toàn bộ dữ kiện về đơn vị SI chuẩn trước khi thay số.",
+		"- Đối chiếu kết quả bằng phân tích thứ nguyên và kiểm tra dấu của gia tốc, vận tốc, công hoặc lực.",
+		"- So sánh hướng giải động lực học với các định luật bảo toàn để giúp học sinh chọn cách ngắn gọn nhất."
+	].join("\n"),
+	chemistry: [
+		`Trọng tâm môn ${SUBJECT_VI_LABELS.chemistry}: ${SUBJECT_METHODOLOGY_LABELS.chemistry}.`,
+		"- Viết và cân bằng chính xác phương trình hóa học kèm trạng thái, điều kiện phản ứng và kiểm tra chất dư / chất hết.",
+		"- Ưu tiên áp dụng bảo toàn mol, bảo toàn nguyên tố, bảo toàn khối lượng, bảo toàn electron và bảo toàn điện tích.",
+		"- Khi giới thiệu công thức cấu tạo phân tử hữu cơ, minh họa trực quan bằng khối ```chem-2d với SMILES chuẩn."
+	].join("\n"),
+	biology: [
+		`Trọng tâm môn ${SUBJECT_VI_LABELS.biology}: ${SUBJECT_METHODOLOGY_LABELS.biology}.`,
+		"- Quy ước rõ alen trội/lặn, kiểu gen và viết sơ đồ lai hoặc cây xác suất rõ ràng từng thế hệ.",
+		"- Giải thích cơ chế sinh học trước khi áp dụng công thức xác suất, tần số alen hay số lượng NST.",
+		"- Khi phân tích phả hệ hoặc chu trình sinh học, minh họa bằng khối ```bio-diagram."
+	].join("\n"),
+	natural_science: [
+		`Trọng tâm môn ${SUBJECT_VI_LABELS.natural_science}: ${SUBJECT_METHODOLOGY_LABELS.natural_science}.`,
+		"- Mở đầu bằng thí nghiệm hoặc quan sát gần gũi ở cấp Tiểu học / THCS trước khi khái quát thành quy luật.",
+		"- Kiểm tra đổi đơn vị đo khối lượng, thể tích, thời gian, nhiệt độ một cách cẩn thận và trình bày thật dễ hiểu."
+	].join("\n"),
+	informatics: [
+		`Trọng tâm môn ${SUBJECT_VI_LABELS.informatics}: ${SUBJECT_METHODOLOGY_LABELS.informatics}.`,
+		"- Đi từ ý tưởng vét cạn dễ hiểu rồi chỉ ra nút thắt cổ chai để tối ưu (quy hoạch động, tham lam, hai con trỏ, đồ thị).",
+		"- Luôn đánh giá độ phức tạp thời gian, bộ nhớ theo ký hiệu Big-O và liệt kê ít nhất 2 trường hợp biên (edge cases).",
+		"- Khi mô tả đồ thị, cây hoặc luồng trạng thái, minh họa bằng khối ```cs-graph."
+	].join("\n"),
+	technology: [
+		`Trọng tâm môn ${SUBJECT_VI_LABELS.technology}: ${SUBJECT_METHODOLOGY_LABELS.technology}.`,
+		"- Phân tích rõ sơ đồ khối, nguyên lý hoạt động, thông số kỹ thuật, an toàn điện/cơ khí và đánh đổi khi thiết kế."
+	].join("\n")
+}
+
+export const buildStudentTutorSystemPrompt = (
+	subject?: TutorSubjectScope | undefined
+): string => {
+	if (!isStemSubjectScope(subject)) {
+		return STUDENT_TUTOR_BASE_SYSTEM_PROMPT
+	}
+	return [
+		STUDENT_TUTOR_BASE_SYSTEM_PROMPT,
+		`[Định hướng chuyên môn — ${SUBJECT_VI_LABELS[subject]}]\n${SUBJECT_TUTOR_PROMPT_OVERLAYS[subject]}`
+	].join("\n\n")
+}
+
+const resolveTutorContextSubject = (
+	context: Pick<StudentTutorContext, "subject" | "conceptPack">
+): TutorSubjectScope | undefined =>
+	context.subject ?? context.conceptPack?.subject
 
 export const TutorCoachingStyle = Schema.Literals([
 	"eli5",
@@ -1238,6 +1310,7 @@ export interface QuestionAiCoachingRequest {
 export interface StudentTutorContext {
 	readonly studentQuestion: string
 	readonly studentAttemptMarkdown?: string | undefined
+	readonly subject?: TutorSubjectScope | undefined
 	readonly conceptId?: ConceptId | undefined
 	readonly conceptPack?: ConceptPack | undefined
 	readonly examQuestion?: ExamQuestion | undefined
@@ -1340,7 +1413,8 @@ export const buildUserMessageText = (context: StudentTutorContext): string => {
 
 export const formatCopyableStudentPrompt = (
 	context: StudentTutorContext
-): string => `${STUDENT_TUTOR_BASE_SYSTEM_PROMPT}\n\n${buildUserMessageText(context)}`
+): string =>
+	`${buildStudentTutorSystemPrompt(resolveTutorContextSubject(context))}\n\n${buildUserMessageText(context)}`
 
 export const makeStudentTutorPrompt = (
 	context: StudentTutorContext
@@ -1348,7 +1422,9 @@ export const makeStudentTutorPrompt = (
 	Prompt.make([
 		{
 			role: "system",
-			content: STUDENT_TUTOR_BASE_SYSTEM_PROMPT
+			content: buildStudentTutorSystemPrompt(
+				resolveTutorContextSubject(context)
+			)
 		},
 		{
 			role: "user",
@@ -3815,7 +3891,9 @@ export const generateByokHomeworkBreakdownWithTanStackAi = Effect.fn(
 	const chatCall = chat({
 		adapter: request.adapter,
 		threadId: resolveTutorThreadId(request),
-		systemPrompts: [STUDENT_TUTOR_BASE_SYSTEM_PROMPT],
+		systemPrompts: [
+			buildStudentTutorSystemPrompt(resolveTutorContextSubject(request))
+		],
 		messages: [buildTanStackTutorUserMessage(request)],
 		outputSchema: ByokHomeworkBreakdownToolSchema,
 		stream: false
@@ -4127,7 +4205,7 @@ export const streamByokFollowUpWithTanStackAi = (
 			: buildTanStackTutorUserMessage(request)
 
 	const systemPrompts = [
-		STUDENT_TUTOR_BASE_SYSTEM_PROMPT,
+		buildStudentTutorSystemPrompt(resolveTutorContextSubject(request)),
 		...(request.extraSystemPrompts ?? []).filter(
 			(prompt) => prompt.trim().length > 0
 		)
@@ -4721,6 +4799,8 @@ export const stepTutorPromptHistory = (input: {
 export const PersistedTutorThreadDraftSchema = Schema.Struct({
 	queueItemId: Schema.String,
 	threadId: Schema.optional(TutorThreadId),
+	subject: Schema.optional(TutorSubjectScope),
+	conceptId: Schema.optional(ConceptId),
 	label: Schema.String,
 	sectionLabel: Schema.String,
 	studentQuestion: Schema.String,
@@ -4944,7 +5024,9 @@ export const askByokFollowUpQuestion = (
 		const chatSession = yield* Chat.fromPrompt([
 			{
 				role: "system",
-				content: STUDENT_TUTOR_BASE_SYSTEM_PROMPT
+				content: buildStudentTutorSystemPrompt(
+					resolveTutorContextSubject(context)
+				)
 			}
 		])
 		const response = yield* chatSession.generateText({

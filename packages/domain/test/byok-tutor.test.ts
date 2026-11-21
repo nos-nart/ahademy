@@ -13,6 +13,7 @@ import {
 	askByokFollowUpWithTanStackAi,
 	BackwardNodeId,
 	buildStructuredManualExamQuestion,
+	buildStudentTutorSystemPrompt,
 	buildTutorFollowUpHistoryMessages,
 	BYOK_PROVIDER_CATALOG,
 	ByokHomeworkBreakdownToolSchema,
@@ -56,6 +57,8 @@ import {
 	scrubByokSecrets,
 	setTutorThreadModelSelection,
 	SOCRATIC_HINT_STAGES,
+	SUBJECT_TUTOR_PROMPT_OVERLAYS,
+	TUTOR_SUBJECT_SCOPES,
 	splitMultiQuestionExerciseText,
 	splitStreamingStemMarkdown,
 	stepTutorPromptHistory,
@@ -1704,5 +1707,98 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 		expect(enriched.enrichedQuestion).toContain("Vì sao v = sqrt(2gh)?")
 		expect(enriched.enrichedQuestion).toContain("[Kỹ năng @eli5:")
 		expect(enriched.enrichedQuestion).toContain("[Kỹ năng @mindmap:")
+
+		const coachingOnly = filterLocalTutorSkills("", {
+			includeStudioSkills: false
+		})
+		expect(coachingOnly.map((s) => s.id)).toEqual([
+			"eli5",
+			"step-hint",
+			"formula"
+		])
+		expect(
+			filterLocalTutorSkills("mi", { includeStudioSkills: false })
+		).toEqual([])
+
+		const studioCanvasOnly = filterLocalTutorSkills("", {
+			includeStudioSkills: true,
+			studioTools: ["mindmap", "whiteboard"]
+		})
+		expect(studioCanvasOnly.map((s) => s.id)).toEqual([
+			"eli5",
+			"step-hint",
+			"formula",
+			"mindmap",
+			"whiteboard"
+		])
+	})
+
+	it("builds per-subject tutor system prompts and round-trips subject/conceptId on persisted threads", () => {
+		expect(TUTOR_SUBJECT_SCOPES).toEqual([
+			"math",
+			"physics",
+			"chemistry",
+			"biology",
+			"natural_science",
+			"informatics",
+			"technology",
+			"general"
+		])
+		expect(buildStudentTutorSystemPrompt("general")).toBe(
+			STUDENT_TUTOR_BASE_SYSTEM_PROMPT
+		)
+		expect(buildStudentTutorSystemPrompt(undefined)).toBe(
+			STUDENT_TUTOR_BASE_SYSTEM_PROMPT
+		)
+
+		const chemPrompt = buildStudentTutorSystemPrompt("chemistry")
+		expect(chemPrompt).toContain(STUDENT_TUTOR_BASE_SYSTEM_PROMPT)
+		expect(chemPrompt).toContain(SUBJECT_TUTOR_PROMPT_OVERLAYS.chemistry)
+		expect(chemPrompt).toContain("```chem-2d")
+
+		const mathCopyPrompt = formatCopyableStudentPrompt({
+			studentQuestion: "Tìm cực trị hàm số bậc ba",
+			subject: "math"
+		})
+		expect(mathCopyPrompt).toContain(SUBJECT_TUTOR_PROMPT_OVERLAYS.math)
+
+		const encoded = encodePersistedTutorThreadStore({
+			activeQueueItemId: "q-chem-1",
+			stickyActiveProvider: "gemini",
+			stickyModelSelectionByProvider: {},
+			threads: [
+				{
+					queueItemId: "q-chem-1",
+					subject: "chemistry",
+					conceptId: ConceptId.makeUnsafe("chem-10-mol-mass"),
+					label: "Bài toán số mol",
+					sectionLabel: "Hóa học",
+					studentQuestion: "Tính số mol Fe?",
+					studentAttemptMarkdown: "",
+					attachments: [],
+					breakdown: null,
+					unlockedHintCount: 0,
+					isSolutionRevealed: false,
+					followUpMessages: []
+				},
+				{
+					queueItemId: "q-legacy-1",
+					label: "Legacy thread",
+					sectionLabel: "Chung",
+					studentQuestion: "Câu hỏi cũ chưa có subject",
+					studentAttemptMarkdown: "",
+					attachments: [],
+					breakdown: null,
+					unlockedHintCount: 0,
+					isSolutionRevealed: false,
+					followUpMessages: []
+				}
+			]
+		})
+		const decoded = decodePersistedTutorThreadStore(encoded)
+		expect(decoded).not.toBeNull()
+		expect(decoded?.threads[0]?.subject).toBe("chemistry")
+		expect(decoded?.threads[0]?.conceptId).toBe("chem-10-mol-mass")
+		expect(decoded?.threads[1]?.subject).toBeUndefined()
 	})
 })
