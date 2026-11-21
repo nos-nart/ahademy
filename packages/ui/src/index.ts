@@ -106,6 +106,8 @@ export {
 	ResizableHandle,
 	ResizablePanel,
 	ResizablePanelGroup,
+	type ResizablePanelProps,
+	type ResizablePanelSize,
 } from "./components/resizable";
 
 export {

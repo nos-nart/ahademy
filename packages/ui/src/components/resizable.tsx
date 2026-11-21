@@ -14,7 +14,19 @@ function ResizablePanelGroup({ className, ...props }: ResizablePrimitive.GroupPr
 	);
 }
 
-function ResizablePanel({ ...props }: ResizablePrimitive.PanelProps) {
+export type ResizablePanelSize = `${number}%` | `${number}px` | `${number}rem`;
+
+export type ResizablePanelProps = Omit<
+	ResizablePrimitive.PanelProps,
+	"defaultSize" | "minSize" | "maxSize" | "collapsedSize"
+> & {
+	readonly defaultSize?: ResizablePanelSize | undefined;
+	readonly minSize?: ResizablePanelSize | undefined;
+	readonly maxSize?: ResizablePanelSize | undefined;
+	readonly collapsedSize?: ResizablePanelSize | undefined;
+};
+
+function ResizablePanel({ ...props }: ResizablePanelProps) {
 	return <ResizablePrimitive.Panel data-slot="resizable-panel" {...props} />;
 }
 

@@ -705,11 +705,16 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 	it("renders ResizablePanelGroup, ResizablePanel, and ResizableHandle with data-slot attributes", () => {
 		const resizableHtml = renderToStaticMarkup(
 			<ResizablePanelGroup orientation="horizontal">
-				<ResizablePanel defaultSize={25}>Left</ResizablePanel>
+				<ResizablePanel defaultSize="25%">Left</ResizablePanel>
 				<ResizableHandle withHandle />
-				<ResizablePanel defaultSize={75}>Right</ResizablePanel>
+				<ResizablePanel defaultSize="75%">Right</ResizablePanel>
 			</ResizablePanelGroup>
 		)
+		const verifyNumericSizeRejected = (): void => {
+			// @ts-expect-error ResizablePanel requires explicit unit strings (%, px, rem)
+			void (<ResizablePanel defaultSize={22} />)
+		}
+		expect(typeof verifyNumericSizeRejected).toBe("function")
 		expect(resizableHtml).toContain('data-slot="resizable-panel-group"')
 		expect(resizableHtml).toContain('data-slot="resizable-panel"')
 		expect(resizableHtml).toContain('data-slot="resizable-handle"')
