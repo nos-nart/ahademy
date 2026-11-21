@@ -30,6 +30,7 @@ import {
 	CardDescription,
 	CardHeader,
 	CardTitle,
+	Dialog,
 	Empty,
 	Field,
 	Input,
@@ -86,6 +87,16 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(html).toContain('data-slot="textarea"')
 		expect(Primitives.Button).toBeDefined()
 		expect(Primitives.Dialog).toBeDefined()
+
+		const dialogHtml = renderToStaticMarkup(
+			<Dialog.Root open>
+				<Dialog.Content>
+					<Dialog.Title>Cài đặt</Dialog.Title>
+				</Dialog.Content>
+			</Dialog.Root>
+		)
+		expect(dialogHtml).toContain("rounded border-2 border-border elevate ")
+		expect(dialogHtml).not.toContain("elevate-muted")
 
 		const emptyHtml = renderToStaticMarkup(
 			<Empty title="Chưa có ẩn dụ cộng đồng nào" />

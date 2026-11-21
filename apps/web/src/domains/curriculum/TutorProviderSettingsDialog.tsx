@@ -314,7 +314,7 @@ export function TutorProviderSettingsDialog({
 						event.stopPropagation()
 					}
 				}}
-				className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-4xl flex-col overflow-hidden p-0 elevate"
+				className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-4xl flex-col overflow-hidden p-0"
 			>
 				<div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b-2 border-border bg-background px-5 py-3.5 pr-14">
 					<div className="min-w-0 space-y-0.5">
@@ -328,7 +328,7 @@ export function TutorProviderSettingsDialog({
 					<Button
 						type="button"
 						size="xs"
-						variant="outline"
+						variant="secondary"
 						data-slot="provider-dialog-refresh-all"
 						disabled={isRefreshingAll}
 						onClick={onRefreshAll}
