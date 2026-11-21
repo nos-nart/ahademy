@@ -30,9 +30,9 @@
 - Create: `packages/domain/src/ai/provider-runtime-service.ts` (Effect `ProviderRuntimeService` tag and error types decoupling UI from browser `fetch` and `AhademyByokTextAdapter`)
 - Create: `packages/domain/test/desktop-contracts.test.ts` (Schema round-trip, HMAC bootstrap token verification, and contract tests)
 - Modify: `packages/domain/src/index.ts` (re-export desktop contracts and `ProviderRuntimeService`)
-- Modify: `packages/domain/src/ai/provider-config-service.ts` (add `getEnabledProviders`, `setEnabledProviders`, `clearAllSecrets`)
-- Modify: `packages/domain/src/machines/provider-config.ts` (hold `enabledProviders` inside `ProviderConfigSnapshot` and add `SetEnabledProviders` / `ClearAllSecrets` events)
-- Modify: `apps/web/src/shared/provider-config-service-live.ts` (implement the three new `ProviderConfigService` methods)
+- Modify: `packages/domain/src/ai/provider-config-service.ts` (add `clearAllSecrets`; `getEnabledProviders` and `setEnabledProviders` are already implemented)
+- Modify: `packages/domain/src/machines/provider-config.ts` (add `ClearAllSecrets` event alongside existing `enabledProviders` / `SetEnabledProviders`)
+- Modify: `apps/web/src/shared/provider-config-service-live.ts` (implement `clearAllSecrets`)
 - Create: `apps/web/src/shared/provider-runtime-live.ts` (`BrowserProviderRuntimeLive` default web implementation)
 - Modify: `apps/web/src/shared/atom-runtime.ts` (export `resolveRuntimeAppLayer()` switching cleanly between browser and desktop layers)
 - Modify: `apps/web/src/shared/rpc-client.ts` (resolve default RPC endpoint from `VITE_SERVER_URL` when running on non-HTTP origins like `ahademy://app/`)
@@ -403,34 +403,21 @@ git commit -m "feat(domain): add desktop bridge schemas and ProviderRuntimeServi
 **Interfaces:**
 - Consumes: `ProviderRuntimeService`, `ProviderRuntimeError` (Task 1), `makeByokTanStackAdapter`, `probeByokProviderConnection`
 - Produces:
-  - `ProviderConfigService.getEnabledProviders()`, `setEnabledProviders(map)`, `clearAllSecrets()`
+  - `ProviderConfigService.clearAllSecrets()` (complementing existing `getEnabledProviders()` / `setEnabledProviders(map)`)
   - `BrowserProviderRuntimeLive: Layer.Layer<ProviderRuntimeService>`
   - `resolveAppLayer(options?)` in `apps/web/src/shared/atom-runtime.ts`
 
 - [ ] **Step 1: Write the failing test**
 
-Append a test case to `packages/domain/test/provider-config-machine.test.ts` verifying that `ProviderConfigMachine` persists `enabledProviders` via `ProviderConfigService.setEnabledProviders` and resets keys via `ClearAllSecrets`:
+Append a test case to `packages/domain/test/provider-config-machine.test.ts` verifying that `ProviderConfigService.clearAllSecrets` resets stored keys through the service seam:
 
 ```ts
-it("loads and updates enabledProviders and clears secrets through ProviderConfigService", async () => {
-	const enabledState: Record<ByokProviderKind, boolean> = {
-		gemini: true,
-		openai: true,
-		anthropic: true,
-		openrouter: true,
-		ollama: true,
-		lmstudio: true
-	}
+it("clears secrets through ProviderConfigService.clearAllSecrets", async () => {
 	let clearAllCalls = 0
 	const testLayer = Layer.succeed(
 		ProviderConfigService,
 		ProviderConfigService.of({
 			...makeInMemoryProviderConfigService(),
-			getEnabledProviders: () => Effect.succeed({ ...enabledState }),
-			setEnabledProviders: (next) =>
-				Effect.sync(() => {
-					Object.assign(enabledState, next)
-				}),
 			clearAllSecrets: () =>
 				Effect.sync(() => {
 					clearAllCalls += 1
@@ -440,13 +427,10 @@ it("loads and updates enabledProviders and clears secrets through ProviderConfig
 	const result = await Effect.runPromise(
 		Effect.gen(function*() {
 			const svc = yield* ProviderConfigService
-			yield* svc.setEnabledProviders({ ...enabledState, anthropic: false })
-			const loaded = yield* svc.getEnabledProviders()
 			yield* svc.clearAllSecrets()
-			return { loaded, clearAllCalls }
+			return { clearAllCalls }
 		}).pipe(Effect.provide(testLayer))
 	)
-	expect(result.loaded.anthropic).toBe(false)
 	expect(result.clearAllCalls).toBe(1)
 })
 ```
@@ -454,21 +438,15 @@ it("loads and updates enabledProviders and clears secrets through ProviderConfig
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `pnpm --filter @ahademy/domain exec vp test run test/provider-config-machine.test.ts`
-Expected: FAIL because `getEnabledProviders`, `setEnabledProviders`, and `clearAllSecrets` do not exist on `ProviderConfigService`.
+Expected: FAIL because `clearAllSecrets` does not exist on `ProviderConfigService`.
 
 - [ ] **Step 3: Extend `ProviderConfigService`, `ProviderConfigMachine`, and create `BrowserProviderRuntimeLive`**
 
 1. In `packages/domain/src/ai/provider-config-service.ts`, add:
 ```ts
-	readonly getEnabledProviders: () => Effect.Effect<
-		Readonly<Record<ByokProviderKind, boolean>>
-	>
-	readonly setEnabledProviders: (
-		enabled: Readonly<Record<ByokProviderKind, boolean>>
-	) => Effect.Effect<void>
 	readonly clearAllSecrets: () => Effect.Effect<void>
 ```
-2. In `apps/web/src/shared/provider-config-service-live.ts`, delegate `getEnabledProviders`, `setEnabledProviders`, and `clearAllSecrets` to `readEnabledByokProviders`, `writeEnabledByokProviders`, and `clearByokBrowserStorage` from `./byok-storage`.
+2. In `apps/web/src/shared/provider-config-service-live.ts`, delegate `clearAllSecrets` to `clearByokBrowserStorage` from `./byok-storage` (`getEnabledProviders` and `setEnabledProviders` already use `StorageService`).
 3. Create `apps/web/src/shared/provider-runtime-live.ts`:
 
 ```ts

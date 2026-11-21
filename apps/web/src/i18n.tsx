@@ -390,6 +390,58 @@ export interface I18nMessages {
 		readonly canvasActionOpenStudio: string
 		readonly canvasActionRunning: string
 	}
+	readonly tutorWorkspace: {
+		readonly backToHomeLabel: string
+		readonly conversationTreeHeading: string
+		readonly settledThreadsHeading: string
+		readonly otherLessonsHeading: string
+		readonly sourceLessonLabel: string
+		readonly providerSetupToggleLabel: string
+		readonly drawerTabChatLabel: string
+		readonly drawerTabSettingsLabel: string
+		readonly composerSkillHint: string
+		readonly emptyChatHeading: string
+		readonly emptyChatHint: string
+		readonly modelSearchPlaceholder: string
+		readonly modelSearchEmpty: string
+		readonly configReadyLocalUnchecked: string
+		readonly configReadyCloudKeyPresent: string
+		readonly configMissingCloudKey: string
+		readonly configOpenSetupAction: string
+		readonly skillMenuTitle: string
+		readonly skillKindCoachingBadge: string
+		readonly skillKindStudioBadge: string
+		readonly emptyThreadsHeading: string
+		readonly emptyThreadsHint: string
+		readonly newChatAction: string
+		readonly deleteThreadAria: string
+		readonly providerDialogTitle: string
+		readonly providerDialogDescription: string
+		readonly refreshAllProvidersAction: string
+		readonly refreshingProvidersLabel: string
+		readonly checkedJustNowLabel: string
+		readonly providerStatusDisabled: string
+		readonly providerStatusReady: string
+		readonly providerStatusKeySaved: string
+		readonly providerStatusMissingKey: string
+		readonly providerStatusLocal: string
+		readonly providerStatusError: string
+		readonly providerFreeBadge: string
+		readonly providerLocalBadge: string
+		readonly providerConnectionSectionHeading: string
+		readonly providerModelsHeading: string
+		readonly providerSearchModelsPlaceholder: string
+		readonly providerEnabledToggleAria: string
+		readonly providerOpenRouterFreeGuideTitle: string
+		readonly providerOpenRouterFreeGuideBody: string
+		readonly attachMenuAria: string
+		readonly attachMenuTitle: string
+		readonly attachImageAction: string
+		readonly importFileAction: string
+		readonly manualBuilderAction: string
+		readonly analyzeBreakdownAction: string
+		readonly closeExerciseToolsAction: string
+	}
 	readonly admin: {
 		readonly sectionAria: string
 		readonly routeBadge: string
@@ -915,6 +967,106 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			canvasActionUndo: m.byok_canvas_action_undo({}, opt),
 			canvasActionOpenStudio: m.byok_canvas_action_open_studio({}, opt),
 			canvasActionRunning: m.byok_canvas_action_running({}, opt)
+		},
+		tutorWorkspace: {
+			backToHomeLabel: m.tutor_workspace_back_to_home_label({}, opt),
+			conversationTreeHeading: m.tutor_workspace_conversation_tree_heading(
+				{},
+				opt
+			),
+			settledThreadsHeading: m.tutor_workspace_settled_threads_heading({}, opt),
+			otherLessonsHeading: m.tutor_workspace_other_lessons_heading({}, opt),
+			sourceLessonLabel: m.tutor_workspace_source_lesson_label({}, opt),
+			providerSetupToggleLabel: m.tutor_workspace_provider_setup_toggle_label(
+				{},
+				opt
+			),
+			drawerTabChatLabel: m.tutor_workspace_drawer_tab_chat_label({}, opt),
+			drawerTabSettingsLabel: m.tutor_workspace_drawer_tab_settings_label(
+				{},
+				opt
+			),
+			composerSkillHint: m.tutor_workspace_composer_skill_hint({}, opt),
+			emptyChatHeading: m.tutor_workspace_empty_chat_heading({}, opt),
+			emptyChatHint: m.tutor_workspace_empty_chat_hint({}, opt),
+			modelSearchPlaceholder: m.tutor_workspace_model_search_placeholder(
+				{},
+				opt
+			),
+			modelSearchEmpty: m.tutor_workspace_model_search_empty({}, opt),
+			configReadyLocalUnchecked:
+				m.tutor_workspace_config_ready_local_unchecked({}, opt),
+			configReadyCloudKeyPresent:
+				m.tutor_workspace_config_ready_cloud_key_present({}, opt),
+			configMissingCloudKey: m.tutor_workspace_config_missing_cloud_key(
+				{},
+				opt
+			),
+			configOpenSetupAction: m.tutor_workspace_config_open_setup_action(
+				{},
+				opt
+			),
+			skillMenuTitle: m.tutor_workspace_skill_menu_title({}, opt),
+			skillKindCoachingBadge: m.tutor_workspace_skill_kind_coaching_badge(
+				{},
+				opt
+			),
+			skillKindStudioBadge: m.tutor_workspace_skill_kind_studio_badge({}, opt),
+			emptyThreadsHeading: m.tutor_workspace_empty_threads_heading({}, opt),
+			emptyThreadsHint: m.tutor_workspace_empty_threads_hint({}, opt),
+			newChatAction: m.tutor_workspace_new_chat_action({}, opt),
+			deleteThreadAria: m.tutor_workspace_delete_thread_aria({}, opt),
+			providerDialogTitle: m.tutor_workspace_provider_dialog_title({}, opt),
+			providerDialogDescription:
+				m.tutor_workspace_provider_dialog_description({}, opt),
+			refreshAllProvidersAction:
+				m.tutor_workspace_refresh_all_providers_action({}, opt),
+			refreshingProvidersLabel: m.tutor_workspace_refreshing_providers_label(
+				{},
+				opt
+			),
+			checkedJustNowLabel: m.tutor_workspace_checked_just_now_label({}, opt),
+			providerStatusDisabled: m.tutor_workspace_provider_status_disabled(
+				{},
+				opt
+			),
+			providerStatusReady: m.tutor_workspace_provider_status_ready({}, opt),
+			providerStatusKeySaved: m.tutor_workspace_provider_status_key_saved(
+				{},
+				opt
+			),
+			providerStatusMissingKey: m.tutor_workspace_provider_status_missing_key(
+				{},
+				opt
+			),
+			providerStatusLocal: m.tutor_workspace_provider_status_local({}, opt),
+			providerStatusError: m.tutor_workspace_provider_status_error({}, opt),
+			providerFreeBadge: m.tutor_workspace_provider_free_badge({}, opt),
+			providerLocalBadge: m.tutor_workspace_provider_local_badge({}, opt),
+			providerConnectionSectionHeading:
+				m.tutor_workspace_provider_connection_section_heading({}, opt),
+			providerModelsHeading: m.tutor_workspace_provider_models_heading({}, opt),
+			providerSearchModelsPlaceholder:
+				m.tutor_workspace_provider_search_models_placeholder({}, opt),
+			providerEnabledToggleAria:
+				m.tutor_workspace_provider_enabled_toggle_aria({}, opt),
+			providerOpenRouterFreeGuideTitle:
+				m.tutor_workspace_provider_openrouter_free_guide_title({}, opt),
+			providerOpenRouterFreeGuideBody:
+				m.tutor_workspace_provider_openrouter_free_guide_body({}, opt),
+			attachMenuAria: m.tutor_workspace_attach_menu_aria({}, opt),
+			attachMenuTitle: m.tutor_workspace_attach_menu_title({}, opt),
+			attachImageAction: m.tutor_workspace_attach_image_action({}, opt),
+			importFileAction: m.tutor_workspace_import_file_action({}, opt),
+			manualBuilderAction: m.tutor_workspace_manual_builder_action({}, opt),
+			analyzeBreakdownAction: m.tutor_workspace_analyze_breakdown_action(
+				{},
+				opt
+			),
+			closeExerciseToolsAction: m.tutor_workspace_close_exercise_tools_action(
+				{},
+				opt
+			)
 		},
 		admin: {
 			sectionAria: m.admin_section_aria({}, opt),

@@ -64,7 +64,6 @@ import {
 	splitMultiQuestionExerciseText,
 	stepTutorPromptHistory,
 	streamByokFollowUpWithTanStackAi,
-	TUTOR_WORKSPACE_COPY,
 	toCompactMindMapOutline,
 	toFocusedWhiteboardShapes,
 	type TutorFollowUpTurn,
@@ -140,7 +139,7 @@ import {
 	saveStoredMindMapForConcept,
 	saveStoredWhiteboardForConcept
 } from "./domains/progress/atoms"
-import { type I18nMessages, useI18n } from "./i18n"
+import { type I18nMessages, MESSAGES, useI18n } from "./i18n"
 import { useAhademyAtomRegistry } from "./shared/atom-registry"
 import {
 	ProviderConfigMachineAtom,
@@ -599,7 +598,7 @@ function ByokProviderConfigPanel({
 }: ByokProviderConfigPanelProps) {
 	const providerCatalog = BYOK_PROVIDER_CATALOG[provider]
 	const isLocal = isByokLocalProvider(provider)
-	const workspaceCopy = TUTOR_WORKSPACE_COPY[locale]
+	const workspaceCopy = MESSAGES[locale].tutorWorkspace
 	const probeBadge =
 		connectionProbe !== null
 			? formatConnectionProbeBadge(
@@ -1564,7 +1563,7 @@ function ByokFollowUpChatCardBody({
 		minimapItems[minimapItems.length - 1] ??
 		null
 
-	const workspaceCopy = TUTOR_WORKSPACE_COPY[locale]
+	const workspaceCopy = MESSAGES[locale].tutorWorkspace
 	const activeSkillTrigger = detectComposerSkillTrigger(followUpDraft)
 	const matchingSkills =
 		activeSkillTrigger !== null
@@ -3168,7 +3167,7 @@ export function ByokHomeworkSolverDrawer({
 }: ByokHomeworkSolverDrawerProps) {
 	const { locale, t } = useI18n()
 	const atomRegistry = useAhademyAtomRegistry()
-	const workspaceCopy = TUTOR_WORKSPACE_COPY[locale]
+	const workspaceCopy = MESSAGES[locale].tutorWorkspace
 	const drawerUid = useId()
 	const drawerTablistRef = useRef<HTMLDivElement | null>(null)
 

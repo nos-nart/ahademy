@@ -53,12 +53,11 @@ flowchart TD
 
 ### 4.1 Closing Existing Web Storage Leaks First
 
-Today, `ProviderConfigMachine` (`packages/domain/src/machines/provider-config.ts`) depends only on `ProviderConfigService` (`packages/domain/src/ai/provider-config-service.ts`), and `apps/web/src/shared/atom-runtime.ts` already exports `createProviderConfigMachineAtom(layer)`. Two small leaks bypass `ProviderConfigService` today:
+Today, `ProviderConfigMachine` (`packages/domain/src/machines/provider-config.ts`) depends only on `ProviderConfigService` (`packages/domain/src/ai/provider-config-service.ts`), including `getEnabledProviders` and `setEnabledProviders`, and `apps/web/src/shared/atom-runtime.ts` already exports `createProviderConfigMachineAtom(layer)`. One small leak bypasses `ProviderConfigService` today:
 
-- `readEnabledByokProviders` and `writeEnabledByokProviders` in `apps/web/src/shared/byok-storage.ts` are called directly from `apps/web/src/ByokHomeworkSolverDrawer.tsx`.
 - `clearByokBrowserStorage()` in `apps/web/src/domains/identity/atoms.ts` wipes browser keys directly instead of calling a service operation.
 
-Phase 1 moves `getEnabledProviders`, `setEnabledProviders`, and `clearAllSecrets` into `ProviderConfigService` so the desktop shell can swap in a single `DesktopProviderConfigServiceLive` layer backed by OS-encrypted storage (`Electron.safeStorage`) and cover 100% of config reads, writes, and sign-out wipes.
+Phase 1 moves `clearAllSecrets` into `ProviderConfigService` so the desktop shell can swap in a single `DesktopProviderConfigServiceLive` layer backed by OS-encrypted storage (`Electron.safeStorage`) and cover 100% of config reads, writes, and sign-out wipes.
 
 ### 4.2 Pluggable `ProviderRuntimeService`
 
@@ -66,9 +65,10 @@ Today, `ByokHomeworkSolverDrawer.tsx` calls `probeByokProviderConnection` and `m
 
 We introduce an Effect service `ProviderRuntimeService` in `packages/domain/src/ai/provider-runtime-service.ts`:
 
-- `listProviders(): Effect.Effect<ReadonlyArray<RuntimeProviderDescriptor>>`
+- `isDesktopRuntime: boolean`
+- `listSnapshots(): Effect.Effect<ReadonlyArray<RuntimeProviderSnapshot>>`
 - `probeProvider(input): Effect.Effect<ByokProviderProbeResult>`
-- `refreshAllProviders(): Effect.Effect<ReadonlyArray<RuntimeProviderSnapshot>>`
+- `refreshAllSnapshots(): Effect.Effect<ReadonlyArray<RuntimeProviderSnapshot>>`
 - `createTextAdapter(input): Effect.Effect<AnyTextAdapter, ProviderRuntimeError>`
 
 Two layers implement this single contract:

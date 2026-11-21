@@ -5,8 +5,7 @@ import {
 	type ByokProviderProbeResult,
 	type CustomByokModelEntry,
 	isByokLocalProvider,
-	maskByokApiKey,
-	type TutorWorkspaceCopy
+	maskByokApiKey
 } from "@ahademy/domain"
 import {
 	AiProviderIcon,
@@ -48,7 +47,7 @@ const resolveMasterRowStatus = (input: {
 	readonly isEnabled: boolean
 	readonly hasKey: boolean
 	readonly probe: ByokProviderProbeResult | undefined
-	readonly workspaceCopy: TutorWorkspaceCopy
+	readonly workspaceCopy: I18nMessages["tutorWorkspace"]
 }): {
 	readonly dotStatus: "online" | "offline" | "away" | "busy"
 	readonly label: string
@@ -120,7 +119,7 @@ export interface TutorProviderSettingsDialogProps {
 	readonly modelSearchQuery: string
 	readonly customModelDraft: string
 	readonly byokMessages: I18nMessages["byok"]
-	readonly workspaceCopy: TutorWorkspaceCopy
+	readonly workspaceCopy: I18nMessages["tutorWorkspace"]
 	readonly onModelSearchChange: (next: string) => void
 	readonly onCustomModelDraftChange: (next: string) => void
 	readonly onAddCustomModel: (provider: ByokProviderKind) => void
