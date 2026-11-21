@@ -482,5 +482,13 @@
 	"tutor_workspace_import_file_action": "Nhập đề từ .PDF / .DOCX",
 	"tutor_workspace_manual_builder_action": "Tự nhập câu hỏi có cấu trúc",
 	"tutor_workspace_analyze_breakdown_action": "Phân tích suy luận ngược 4 bước",
-	"tutor_workspace_close_exercise_tools_action": "Thu gọn công cụ bài tập"
+	"tutor_workspace_close_exercise_tools_action": "Thu gọn công cụ bài tập",
+	"tutor_workspace_general_subject_label": "Chung",
+	"tutor_workspace_subject_tree_heading": "Môn học & Hội thoại",
+	"tutor_workspace_new_chat_in_subject_aria": "Cuộc trò chuyện mới cho môn {subject}",
+	"tutor_workspace_home_aria": "Về trang chủ Ahademy",
+	"tutor_workspace_attach_lesson_action": "Gắn bài học",
+	"tutor_workspace_detach_lesson_aria": "Bỏ gắn bài học",
+	"tutor_workspace_lesson_picker_title": "Gắn ngữ cảnh bài học cho hội thoại này",
+	"tutor_workspace_no_lesson_linked": "Không gắn bài học"
 }

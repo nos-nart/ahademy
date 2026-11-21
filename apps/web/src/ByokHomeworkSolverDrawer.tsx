@@ -34,6 +34,7 @@ import {
 	extractInlineTutorSkills,
 	filterLocalTutorSkills,
 	formatCopyableStudentPrompt,
+	formatSubjectLabel,
 	generateByokHomeworkBreakdownWithTanStackAi,
 	type ImportedExerciseCandidate,
 	isByokLocalProvider,
@@ -64,10 +65,12 @@ import {
 	splitMultiQuestionExerciseText,
 	stepTutorPromptHistory,
 	streamByokFollowUpWithTanStackAi,
+	TUTOR_SUBJECT_SCOPES,
 	toCompactMindMapOutline,
 	toFocusedWhiteboardShapes,
 	type TutorFollowUpTurn,
 	type TutorPromptHistoryState,
+	type TutorSubjectScope,
 	TutorThreadId,
 	tutorThreadHasUserContent,
 	validateByokAttachmentInput,
@@ -89,7 +92,8 @@ import {
 	SensitiveInput,
 	StatusDot,
 	StemMarkdownRenderer,
-	Textarea
+	Textarea,
+	Tree
 } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
 import { useMachineResult } from "@typeonce/effect-machine-react"
@@ -97,9 +101,11 @@ import { Effect, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import {
 	ArrowUp,
+	BookOpen,
 	Check,
 	ChevronDown,
 	FileText,
+	Home,
 	Image,
 	ListChecks,
 	Paperclip,
@@ -171,6 +177,8 @@ export type { TutorFollowUpTurn } from "@ahademy/domain"
 export interface TutorQueueQuestionItem {
 	readonly queueItemId: string
 	readonly threadId: TutorThreadId
+	readonly subject: TutorSubjectScope
+	readonly conceptId?: ConceptId | undefined
 	readonly label: string
 	readonly sectionLabel: string
 	readonly studentQuestion: string
@@ -306,6 +314,8 @@ const resolveSuggestionShortcutIndex = (
 
 const createDefaultTutorQueueItem = (input: {
 	readonly queueItemId: string
+	readonly subject?: TutorSubjectScope | undefined
+	readonly conceptId?: ConceptId | undefined
 	readonly label: string
 	readonly sectionLabel: string
 	readonly studentQuestion?: string | undefined
@@ -324,6 +334,8 @@ const createDefaultTutorQueueItem = (input: {
 		{
 			queueItemId: input.queueItemId,
 			threadId: TutorThreadId.makeUnsafe(`ahademy-byok-${input.queueItemId}`),
+			subject: input.subject ?? "general",
+			...(input.conceptId !== undefined ? { conceptId: input.conceptId } : {}),
 			label: input.label,
 			sectionLabel: input.sectionLabel,
 			studentQuestion: input.studentQuestion ?? "",
@@ -403,6 +415,10 @@ const hydrateQueueFromPersistedStore = (input: {
 						threadId:
 							tItem.threadId ??
 							TutorThreadId.makeUnsafe(`ahademy-byok-${tItem.queueItemId}`),
+						subject: tItem.subject ?? "general",
+						...(tItem.conceptId !== undefined
+							? { conceptId: tItem.conceptId }
+							: {}),
 						label: tItem.label,
 						sectionLabel: tItem.sectionLabel,
 						studentQuestion: tItem.studentQuestion,
@@ -491,12 +507,15 @@ const buildStudentTutorContextFromItem = (
 	}
 ): StudentTutorContext => ({
 	studentQuestion: overrides.studentQuestion,
+	subject: item.subject,
 	...(item.studentAttemptMarkdown.trim().length > 0
 		? { studentAttemptMarkdown: item.studentAttemptMarkdown }
 		: {}),
 	...(overrides.conceptId !== undefined
 		? { conceptId: overrides.conceptId }
-		: {}),
+		: item.conceptId !== undefined
+			? { conceptId: item.conceptId }
+			: {}),
 	...(overrides.conceptPack !== undefined
 		? { conceptPack: overrides.conceptPack }
 		: {}),
@@ -1436,6 +1455,8 @@ export interface ByokFollowUpChatCardProps {
 	readonly onSelectLocalSkill?:
 		| ((skill: LocalTutorSkillDefinition) => void)
 		| undefined
+	readonly includeStudioSkills?: boolean | undefined
+	readonly studioSkillTools?: ReadonlyArray<StudyStudioTabSchema> | undefined
 	readonly onFollowUpDraftChange: (nextDraft: string) => void
 	readonly onRewindFollowUpTurn: (targetUserMessageId: string) => void
 	readonly onSendFollowUp: (overrideQuestion?: string) => Promise<void> | void
@@ -1507,6 +1528,8 @@ function ByokFollowUpChatCardBody({
 	onSelectModel,
 	onOpenProviderSettings,
 	onSelectLocalSkill,
+	includeStudioSkills = false,
+	studioSkillTools,
 	onFollowUpDraftChange,
 	onRewindFollowUpTurn,
 	onSendFollowUp,
@@ -1567,7 +1590,12 @@ function ByokFollowUpChatCardBody({
 	const activeSkillTrigger = detectComposerSkillTrigger(followUpDraft)
 	const matchingSkills =
 		activeSkillTrigger !== null
-			? filterLocalTutorSkills(activeSkillTrigger.query)
+			? filterLocalTutorSkills(activeSkillTrigger.query, {
+					includeStudioSkills,
+					...(studioSkillTools !== undefined
+						? { studioTools: studioSkillTools }
+						: {})
+				})
 			: []
 	const isSkillMenuOpen =
 		activeSkillTrigger !== null &&
@@ -2206,7 +2234,7 @@ function ByokFollowUpChatCardBody({
 				{attachments !== undefined && attachments.length > 0 && (
 					<div
 						data-slot="byok-question-attachments"
-						className="flex flex-wrap items-center gap-1.5 border-b border-border px-3 py-2"
+						className="flex flex-wrap items-center gap-1.5 border-b-2 border-border px-3 py-2"
 					>
 						{attachments.map((att) => (
 							<Badge
@@ -3135,6 +3163,8 @@ interface ByokUiSessionState {
 	readonly hasCheckedAnyProvider: boolean
 	readonly providerDialogModelSearch: string
 	readonly showExerciseToolsPanel: boolean
+	readonly expandedSubjectIds: ReadonlyArray<TutorSubjectScope>
+	readonly lessonPickerOpen: boolean
 }
 
 export function ByokHomeworkSolverDrawer({
@@ -3313,8 +3343,21 @@ export function ByokHomeworkSolverDrawer({
 			? initialQuestion
 			: ""
 
+	const initialThreadSubject: TutorSubjectScope =
+		hasExternalHandoff || mode === "drawer"
+			? (conceptPack?.subject ?? "general")
+			: "general"
+	const initialThreadConceptId: ConceptId | undefined =
+		hasExternalHandoff || mode === "drawer"
+			? (conceptPack?.conceptId ?? conceptId)
+			: undefined
+
 	const initialQueueItem = createDefaultTutorQueueItem({
 		queueItemId: initialQueueItemId,
+		subject: initialThreadSubject,
+		...(initialThreadConceptId !== undefined
+			? { conceptId: initialThreadConceptId }
+			: {}),
 		label: examQuestion
 			? t.byok.defaultQuestionLabelFormat(examQuestion.questionId)
 			: hasPersistedInitialContent
@@ -3377,6 +3420,17 @@ export function ByokHomeworkSolverDrawer({
 	const [manualDraft, setManualDraft] =
 		useState<ManualStructuredDraftState>(INITIAL_MANUAL_DRAFT)
 
+	const computeInitialExpandedSubjects = (
+		queue: ReadonlyArray<TutorQueueQuestionItem>,
+		fallbackSubject: TutorSubjectScope
+	): ReadonlyArray<TutorSubjectScope> => {
+		const expanded = new Set<TutorSubjectScope>([fallbackSubject])
+		for (const item of queue) {
+			expanded.add(item.subject)
+		}
+		return Array.from(expanded)
+	}
+
 	const [uiSessionState, setUiSessionState] = useState<ByokUiSessionState>(
 		() => ({
 			showCopyablePrompt: false,
@@ -3393,7 +3447,12 @@ export function ByokHomeworkSolverDrawer({
 			isRefreshingAllProviders: false,
 			hasCheckedAnyProvider: false,
 			providerDialogModelSearch: "",
-			showExerciseToolsPanel: initialIntakeMode !== "fast_paste"
+			showExerciseToolsPanel: initialIntakeMode !== "fast_paste",
+			expandedSubjectIds: computeInitialExpandedSubjects(
+				initialHydratedQueue,
+				initialQueueItem.subject
+			),
+			lessonPickerOpen: false
 		})
 	)
 	const [threadRunsByItemId, setThreadRunsByItemId] = useState<
@@ -3494,6 +3553,10 @@ export function ByokHomeworkSolverDrawer({
 				return {
 					queueItemId: qItem.queueItemId,
 					threadId: qItem.threadId,
+					subject: qItem.subject,
+					...(qItem.conceptId !== undefined
+						? { conceptId: qItem.conceptId }
+						: {}),
 					label: qItem.label,
 					sectionLabel: qItem.sectionLabel,
 					studentQuestion: qItem.studentQuestion,
@@ -3561,6 +3624,10 @@ export function ByokHomeworkSolverDrawer({
 		)
 		const hydratedBaseItem = createDefaultTutorQueueItem({
 			queueItemId: initialQueueItemId,
+			subject: initialThreadSubject,
+			...(initialThreadConceptId !== undefined
+				? { conceptId: initialThreadConceptId }
+				: {}),
 			label: examQuestion
 				? t.byok.defaultQuestionLabelFormat(examQuestion.questionId)
 				: hasPersistedInitialContent
@@ -3609,7 +3676,11 @@ export function ByokHomeworkSolverDrawer({
 		setUiSessionState((prev) => ({
 			...prev,
 			providerSettingsSelected: hydratedProvider,
-			draftThread: hydratedBaseItem
+			draftThread: hydratedBaseItem,
+			expandedSubjectIds: computeInitialExpandedSubjects(
+				hydratedQueue,
+				hydratedBaseItem.subject
+			)
 		}))
 	}, [
 		configState.customModels,
@@ -3624,6 +3695,8 @@ export function ByokHomeworkSolverDrawer({
 		initialProvider,
 		initialQueueItemId,
 		initialQuestion,
+		initialThreadConceptId,
+		initialThreadSubject,
 		isConfigReady,
 		referenceSolutionMarkdown,
 		t.byok,
@@ -3695,6 +3768,7 @@ export function ByokHomeworkSolverDrawer({
 			draftSeqRef.current += 1
 			const resetDraft = createDefaultTutorQueueItem({
 				queueItemId: `q-item-${Date.now()}-${draftSeqRef.current}`,
+				subject: "general",
 				label: workspaceCopy.newChatAction,
 				sectionLabel: t.byok.customSectionLabel,
 				stickyModelSelectionByProvider: {
@@ -3709,7 +3783,9 @@ export function ByokHomeworkSolverDrawer({
 				bannerErrorMessage: null,
 				isRefreshingAllProviders: false,
 				hasCheckedAnyProvider: false,
-				draftThread: resetDraft
+				draftThread: resetDraft,
+				expandedSubjectIds: ["general"],
+				lessonPickerOpen: false
 			}))
 			setThreadRunsByItemId({})
 			setQuestionQueue([])
@@ -4315,14 +4391,33 @@ export function ByokHomeworkSolverDrawer({
 		}
 	}
 
+	const resolveConceptPackForItem = (
+		item: TutorQueueQuestionItem
+	): ConceptPack | undefined => {
+		if (item.conceptId !== undefined) {
+			const matched = availableConceptPacks?.find(
+				(pack) => pack.conceptId === item.conceptId
+			)
+			if (matched !== undefined) {
+				return matched
+			}
+			if (conceptPack?.conceptId === item.conceptId) {
+				return conceptPack
+			}
+		}
+		return mode === "drawer" ? conceptPack : undefined
+	}
+
+	const activeThreadConceptPack = resolveConceptPackForItem(activeItem)
+
 	const copyablePrompt = formatCopyableStudentPrompt(
 		buildStudentTutorContextFromItem(activeItem, {
 			studentQuestion:
 				activeItem.studentQuestion.trim().length > 0
 					? activeItem.studentQuestion
 					: t.byok.defaultPromptPlaceholder,
-			conceptId,
-			conceptPack,
+			conceptId: activeThreadConceptPack?.conceptId ?? activeItem.conceptId,
+			conceptPack: activeThreadConceptPack,
 			coachingStyle
 		})
 	)
@@ -4333,6 +4428,10 @@ export function ByokHomeworkSolverDrawer({
 	): TutorQueueQuestionItem =>
 		createDefaultTutorQueueItem({
 			queueItemId: `q-import-${candidate.candidateId}-${Date.now()}-${indexOffset}`,
+			subject: activeItem.subject,
+			...(activeItem.conceptId !== undefined
+				? { conceptId: activeItem.conceptId }
+				: {}),
 			label: candidate.label,
 			sectionLabel: candidate.sectionLabel,
 			studentQuestion: candidate.promptMarkdown,
@@ -4650,6 +4749,14 @@ export function ByokHomeworkSolverDrawer({
 		if (!target) {
 			return
 		}
+		setUiSessionState((prev) =>
+			prev.expandedSubjectIds.includes(target.subject)
+				? prev
+				: {
+						...prev,
+						expandedSubjectIds: [...prev.expandedSubjectIds, target.subject]
+					}
+		)
 		const targetProvider =
 			target.modelSelectionExplicit === true
 				? (target.activeProvider ?? provider)
@@ -4671,20 +4778,30 @@ export function ByokHomeworkSolverDrawer({
 		)
 	}
 
-	const handleAddBlankQuestionToQueue = () => {
+	const handleAddBlankQuestionToQueue = (
+		targetSubject: TutorSubjectScope = activeItem.subject
+	) => {
 		draftSeqRef.current += 1
 		const queueItemId = `q-item-${Date.now()}-${draftSeqRef.current}`
 		const nextDraft = createDefaultTutorQueueItem({
 			queueItemId,
+			subject: targetSubject,
 			label: workspaceCopy.newChatAction,
-			sectionLabel: t.byok.customSectionLabel,
+			sectionLabel:
+				targetSubject === "general"
+					? workspaceCopy.generalSubjectLabel
+					: formatSubjectLabel(targetSubject, locale),
 			stickyModelSelectionByProvider,
 			stickyActiveProvider: provider
 		})
 		setUiSessionState((prev) => ({
 			...prev,
 			bannerErrorMessage: null,
-			draftThread: nextDraft
+			draftThread: nextDraft,
+			lessonPickerOpen: false,
+			expandedSubjectIds: prev.expandedSubjectIds.includes(targetSubject)
+				? prev.expandedSubjectIds
+				: [...prev.expandedSubjectIds, targetSubject]
 		}))
 		setActiveQueueItemId(null)
 	}
@@ -4900,14 +5017,15 @@ export function ByokHomeworkSolverDrawer({
 				targetModel,
 				targetApiKey
 			)
+			const targetConceptPack = resolveConceptPackForItem(targetItem)
 			const program = generateByokHomeworkBreakdownWithTanStackAi({
 				adapter,
 				threadId: targetItem.threadId,
 				signal: controller.signal,
 				...buildStudentTutorContextFromItem(targetItem, {
 					studentQuestion: effectiveStudentQuestion,
-					conceptId,
-					conceptPack,
+					conceptId: targetConceptPack?.conceptId ?? targetItem.conceptId,
+					conceptPack: targetConceptPack,
 					coachingStyle
 				})
 			})
@@ -5047,10 +5165,11 @@ export function ByokHomeworkSolverDrawer({
 			skillEnrichment.coachingStyleOverride ??
 			uiSessionState.coachingStyleOverride ??
 			coachingStyle
+		const currentConceptPack = resolveConceptPackForItem(currentSnapshot)
 		const baseContext = buildStudentTutorContextFromItem(currentSnapshot, {
 			studentQuestion: currentSnapshot.studentQuestion,
-			conceptId,
-			conceptPack,
+			conceptId: currentConceptPack?.conceptId ?? currentSnapshot.conceptId,
+			conceptPack: currentConceptPack,
 			coachingStyle: resolvedCoachingStyle
 		})
 		const priorMessages = buildTutorFollowUpHistoryMessages({
@@ -5634,7 +5753,7 @@ export function ByokHomeworkSolverDrawer({
 						size="xs"
 						variant="secondary"
 						data-slot="byok-add-queue-question-btn"
-						onClick={handleAddBlankQuestionToQueue}
+						onClick={() => handleAddBlankQuestionToQueue()}
 					>
 						{t.byok.addQueueSlotButton}
 					</Button>
@@ -6110,6 +6229,12 @@ export function ByokHomeworkSolverDrawer({
 			onSelectProvider={handleSelectProvider}
 			onSelectModel={(next) => handleSelectModel(next)}
 			onOpenProviderSettings={handleOpenProviderSettings}
+			includeStudioSkills={onFocusStudioTool !== undefined}
+			studioSkillTools={
+				onFocusStudioTool !== undefined
+					? ["mindmap", "whiteboard"]
+					: undefined
+			}
 			onSelectLocalSkill={(skill) => {
 				if (
 					skill.kind === "studio" &&
@@ -6159,15 +6284,56 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	if (mode === "page") {
+		const formatTutorSubjectLabel = (scope: TutorSubjectScope): string =>
+			scope === "general"
+				? workspaceCopy.generalSubjectLabel
+				: formatSubjectLabel(scope, locale)
 		const settledCount = questionQueue.filter(
 			(item) => item.breakdown !== null
 		).length
-		const otherLessonPacks =
-			availableConceptPacks !== undefined && conceptPack !== undefined
-				? availableConceptPacks.filter(
-						(pack) => pack.conceptId !== conceptPack.conceptId
-					)
-				: []
+		const threadsBySubject = new Map<
+			TutorSubjectScope,
+			Array<TutorQueueQuestionItem>
+		>()
+		for (const scope of TUTOR_SUBJECT_SCOPES) {
+			threadsBySubject.set(scope, [])
+		}
+		for (const qItem of questionQueue) {
+			const bucket = threadsBySubject.get(qItem.subject)
+			if (bucket !== undefined) {
+				bucket.push(qItem)
+			} else {
+				threadsBySubject.get("general")?.push(qItem)
+			}
+		}
+		const expandedSubjectSet = new Set<string>(
+			uiSessionState.expandedSubjectIds.map((scope) => `subject:${scope}`)
+		)
+		const activeSubjectLabel = formatTutorSubjectLabel(activeItem.subject)
+		const handleLinkLessonToActiveThread = (nextPack: ConceptPack | null) => {
+			const nextSubject: TutorSubjectScope =
+				nextPack !== null && activeItem.subject === "general"
+					? nextPack.subject
+					: activeItem.subject
+			updateActiveItem((curr) => {
+				const { conceptId: _prevConceptId, ...rest } = curr
+				return {
+					...rest,
+					subject: nextSubject,
+					...(nextPack !== null ? { conceptId: nextPack.conceptId } : {})
+				}
+			})
+			if (nextPack !== null) {
+				onSelectConceptId?.(nextPack.conceptId)
+			}
+			setUiSessionState((prev) => ({
+				...prev,
+				lessonPickerOpen: false,
+				expandedSubjectIds: prev.expandedSubjectIds.includes(nextSubject)
+					? prev.expandedSubjectIds
+					: [...prev.expandedSubjectIds, nextSubject]
+			}))
+		}
 		const activeProviderTone = resolveProviderStatusTone(
 			provider,
 			uiSessionState.connectionProbeByProvider[provider],
@@ -6222,266 +6388,268 @@ export function ByokHomeworkSolverDrawer({
 							data-slot="tutor-left-sidebar"
 							className="flex h-full min-w-0 flex-col overflow-hidden bg-muted/15"
 						>
-							<div className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-border bg-background px-3 py-2.5">
-								<div className="flex min-w-0 items-center gap-1.5">
-									{onBackToLearn !== undefined && (
-										<Button
-											type="button"
-											size="xs"
-											variant="ghost"
-											data-slot="tutor-back-home-button"
-											onClick={onBackToLearn}
-										>
-											{workspaceCopy.backToHomeLabel}
-										</Button>
-									)}
-									<span className="truncate text-xs font-bold text-foreground">
-										{t.nav.tutor}
-									</span>
-								</div>
-								<Button
-									type="button"
-									size="icon"
-									variant="default"
-									data-slot="byok-add-queue-question-btn"
-									aria-label={workspaceCopy.newChatAction}
-									title={workspaceCopy.newChatAction}
-									onClick={handleAddBlankQuestionToQueue}
-									className="size-7 shrink-0"
-								>
-									<Plus className="size-4" aria-hidden="true" />
-								</Button>
-							</div>
-
-							{conceptPack !== undefined &&
-								availableConceptPacks !== undefined &&
-								availableConceptPacks.length > 0 && (
-									<div
-										data-slot="studio-workspace-header"
-										className="shrink-0 space-y-1 border-b border-border/70 bg-background/60 px-3 py-2"
-									>
-										<span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-											{workspaceCopy.sourceLessonLabel}
-										</span>
-										<Select.Root
-											value={conceptPack.conceptId}
-											onValueChange={(nextId) => {
-												if (typeof nextId === "string") {
-													onSelectConceptId?.(nextId)
-												}
-											}}
-										>
-											<Select.Trigger
-												data-slot="studio-source-concept-select"
-												aria-label={workspaceCopy.sourceLessonLabel}
-												className="h-9 w-full min-w-0 text-xs font-semibold"
-											>
-												<Select.Value className="truncate">
-													{conceptPack.title}
-												</Select.Value>
-												<Select.Icon />
-											</Select.Trigger>
-											<Select.Portal>
-												<Select.Positioner>
-													<Select.Popup>
-														<Select.List>
-															{availableConceptPacks.map((pack) => (
-																<Select.Item
-																	key={pack.conceptId}
-																	value={pack.conceptId}
-																>
-																	{pack.title}
-																</Select.Item>
-															))}
-														</Select.List>
-													</Select.Popup>
-												</Select.Positioner>
-											</Select.Portal>
-										</Select.Root>
-									</div>
+							<div
+								data-slot="tutor-sidebar-header"
+								className="flex shrink-0 items-center justify-between gap-2 border-b-2 border-border bg-background px-3 py-2.5"
+							>
+								<span className="truncate text-xs font-bold text-foreground">
+									{t.nav.tutor}
+								</span>
+								{settledCount > 0 && (
+									<Badge variant="outline" className="shrink-0 text-[10px]">
+										{workspaceCopy.settledThreadsHeading} ({settledCount})
+									</Badge>
 								)}
+							</div>
 
 							<div
 								data-slot="tutor-conversation-tree"
-								className="flex-1 space-y-3 overflow-y-auto px-2.5 py-3"
+								className="flex-1 space-y-2.5 overflow-y-auto px-2 py-2.5"
 							>
 								<div className="flex items-center justify-between gap-2 px-1">
 									<span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-										{workspaceCopy.conversationTreeHeading}
+										{workspaceCopy.subjectTreeHeading}
 									</span>
-									{settledCount > 0 && (
-										<Badge variant="outline" className="text-[10px]">
-											{workspaceCopy.settledThreadsHeading} ({settledCount})
-										</Badge>
-									)}
 								</div>
 
-								<div
-									data-slot="tutor-tree-active-folder"
-									className="space-y-1.5"
-								>
-									<div className="flex items-center justify-between gap-1.5 rounded bg-background/80 px-2 py-1.5 text-xs font-semibold text-foreground">
-										<span className="truncate">
-											▾ {conceptPack?.title ?? t.byok.title}
-										</span>
-										{questionQueue.length > 0 && (
-											<Badge variant="secondary" className="text-[10px]">
-												{questionQueue.length}
-											</Badge>
-										)}
-									</div>
-
-									<div
-										data-slot="byok-question-queue"
-										className={
-											questionQueue.length > 0
-												? "ml-2.5 space-y-1 border-l border-border pl-2"
-												: "px-1"
+								<Tree.Root
+									aria-label={workspaceCopy.subjectTreeHeading}
+									data-slot="tutor-subject-tree"
+									expandedIds={expandedSubjectSet}
+									onExpandedIdsChange={(nextExpandedSet) => {
+										const nextSubjects = TUTOR_SUBJECT_SCOPES.filter((scope) =>
+											nextExpandedSet.has(`subject:${scope}`)
+										)
+										setUiSessionState((prev) => ({
+											...prev,
+											expandedSubjectIds: nextSubjects
+										}))
+									}}
+									selectedId={
+										activeQueueItemId !== null
+											? `thread:${activeQueueItemId}`
+											: null
+									}
+									onSelectedIdChange={(nextId) => {
+										if (nextId.startsWith("thread:")) {
+											handleSelectQueueItem(nextId.slice("thread:".length))
 										}
-									>
-										{questionQueue.length === 0 ? (
-											<div
-												data-slot="tutor-empty-threads"
-												className="space-y-1 rounded-sm px-2 py-4 text-center"
+									}}
+								>
+									{TUTOR_SUBJECT_SCOPES.map((subjectScope) => {
+										const subjectLabel = formatTutorSubjectLabel(subjectScope)
+										const subjectThreads =
+											threadsBySubject.get(subjectScope) ?? []
+										const isActiveDraftSubject =
+											activeQueueItemId === null &&
+											activeItem.subject === subjectScope
+										return (
+											<Tree.Item
+												key={subjectScope}
+												itemId={`subject:${subjectScope}`}
+												isBranch
+												selected={isActiveDraftSubject}
+												data-subject={subjectScope}
 											>
-												<p className="text-xs font-semibold text-foreground">
-													{workspaceCopy.emptyThreadsHeading}
-												</p>
-												<p className="text-[11px] leading-relaxed text-muted-foreground">
-													{workspaceCopy.emptyThreadsHint}
-												</p>
-											</div>
-										) : (
-											questionQueue.map((qItem, idx) => {
-												const isActive =
-													activeQueueItemId !== null &&
-													qItem.queueItemId === activeQueueItemId
-												const qRunState =
-													threadRunsByItemId[qItem.queueItemId] ??
-													IDLE_THREAD_RUN_STATE
-												const isQRunning = qRunState.phase !== "idle"
-												const itemDisplayLabel =
-													qItem.label ||
-													t.byok.defaultQuestionLabelFormat(idx + 1)
-												return (
-													<div
-														key={qItem.queueItemId}
-														data-slot="byok-queue-item-row"
-														className={`group flex items-start gap-1 rounded-sm px-1.5 py-1 transition-colors duration-150 ${
-															isActive
-																? "bg-primary/12 text-foreground"
-																: "bg-transparent text-muted-foreground hover:bg-background/70 hover:text-foreground"
-														}`}
+												<Tree.ItemRow>
+													<Tree.ItemTrigger
+														data-slot="tutor-subject-branch-trigger"
+														data-subject={subjectScope}
 													>
-														<button
-															type="button"
-															data-slot="byok-queue-item-button"
-															onClick={() =>
-																handleSelectQueueItem(qItem.queueItemId)
-															}
-															className="flex min-w-0 flex-1 flex-col items-start gap-0.5 px-1 py-0.5 text-left text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
-														>
-															<div className="flex w-full items-center justify-between gap-1">
-																<span
-																	className={`truncate text-foreground ${
-																		isActive ? "font-semibold" : ""
-																	}`}
-																>
-																	{itemDisplayLabel}
-																</span>
-																<Badge
-																	variant={
-																		isQRunning
-																			? "secondary"
-																			: qItem.breakdown !== null
-																				? "default"
-																				: "outline"
-																	}
-																	className="shrink-0 px-1.5 py-0 text-[10px]"
-																>
-																	{isQRunning
-																		? t.byok.streamingIndicator
-																		: qItem.breakdown !== null
-																			? t.byok.queueStatusSolved
-																			: `${qItem.followUpMessages.length}`}
-																</Badge>
-															</div>
-															<span className="line-clamp-1 w-full text-[11px] text-muted-foreground">
-																{qItem.studentQuestion.trim() ||
-																	qItem.followUpMessages[0]?.content.trim() ||
-																	t.byok.queueEmptyQuestion}
-															</span>
-														</button>
+														<span className="min-w-0 flex-1 truncate">
+															{subjectLabel}
+														</span>
+														{subjectThreads.length > 0 && (
+															<Badge
+																variant="secondary"
+																className="shrink-0 px-1.5 py-0 text-[10px]"
+															>
+																{subjectThreads.length}
+															</Badge>
+														)}
+													</Tree.ItemTrigger>
+													<Tree.ItemAction>
 														<Button
 															type="button"
 															size="icon"
 															variant="ghost"
-															data-slot="byok-delete-thread-button"
-															aria-label={`${workspaceCopy.deleteThreadAria}: ${itemDisplayLabel}`}
-															title={workspaceCopy.deleteThreadAria}
+															data-slot="tutor-subject-new-chat-btn"
+															data-subject={subjectScope}
+															aria-label={workspaceCopy.newChatInSubjectAriaFormat(
+																subjectLabel
+															)}
+															title={workspaceCopy.newChatInSubjectAriaFormat(
+																subjectLabel
+															)}
 															onClick={() =>
-																handleDeleteQueueItem(qItem.queueItemId)
+																handleAddBlankQuestionToQueue(subjectScope)
 															}
-															className="mt-0.5 size-6 shrink-0 opacity-60 hover:text-destructive hover:opacity-100"
+															className="size-6 shrink-0 opacity-75 hover:opacity-100"
 														>
-															<Trash2
-																className="size-3.5"
-																aria-hidden="true"
-															/>
+															<Plus className="size-3.5" aria-hidden="true" />
 														</Button>
-													</div>
-												)
-											})
-										)}
-									</div>
-								</div>
+													</Tree.ItemAction>
+												</Tree.ItemRow>
 
-								{otherLessonPacks.length > 0 && (
+												<Tree.Group data-slot="byok-question-queue">
+													{subjectThreads.length === 0 ? (
+														<p className="px-2 py-1 text-[11px] text-muted-foreground">
+															{workspaceCopy.emptyThreadsHeading}
+														</p>
+													) : (
+														subjectThreads.map((qItem, idx) => {
+															const isActive =
+																activeQueueItemId !== null &&
+																qItem.queueItemId === activeQueueItemId
+															const qRunState =
+																threadRunsByItemId[qItem.queueItemId] ??
+																IDLE_THREAD_RUN_STATE
+															const isQRunning = qRunState.phase !== "idle"
+															const itemDisplayLabel =
+																qItem.label ||
+																t.byok.defaultQuestionLabelFormat(idx + 1)
+															const threadConcept =
+																resolveConceptPackForItem(qItem)
+															return (
+																<Tree.Item
+																	key={qItem.queueItemId}
+																	itemId={`thread:${qItem.queueItemId}`}
+																	selected={isActive}
+																>
+																	<Tree.ItemRow
+																		data-slot="byok-queue-item-row"
+																		className="items-start"
+																	>
+																		<Tree.ItemTrigger
+																			data-slot="byok-queue-item-button"
+																			className="flex-col items-start gap-0.5 py-1"
+																		>
+																			<div className="flex w-full items-center justify-between gap-1">
+																				<span
+																					className={`truncate text-foreground ${
+																						isActive ? "font-semibold" : ""
+																					}`}
+																				>
+																					{itemDisplayLabel}
+																				</span>
+																				<Badge
+																					variant={
+																						isQRunning
+																							? "secondary"
+																							: qItem.breakdown !== null
+																								? "default"
+																								: "outline"
+																					}
+																					className="shrink-0 px-1.5 py-0 text-[10px]"
+																				>
+																					{isQRunning
+																						? t.byok.streamingIndicator
+																						: qItem.breakdown !== null
+																							? t.byok.queueStatusSolved
+																							: `${qItem.followUpMessages.length}`}
+																				</Badge>
+																			</div>
+																			<span className="line-clamp-1 w-full text-[11px] text-muted-foreground">
+																				{qItem.studentQuestion.trim() ||
+																					qItem.followUpMessages[0]?.content.trim() ||
+																					t.byok.queueEmptyQuestion}
+																			</span>
+																			{threadConcept !== undefined && (
+																				<span className="inline-flex max-w-full items-center gap-1 truncate text-[10px] font-medium text-primary">
+																					<BookOpen
+																						className="size-2.5 shrink-0"
+																						aria-hidden="true"
+																					/>
+																					<span className="truncate">
+																						{threadConcept.title}
+																					</span>
+																				</span>
+																			)}
+																		</Tree.ItemTrigger>
+																		<Tree.ItemAction>
+																			<Button
+																				type="button"
+																				size="icon"
+																				variant="ghost"
+																				data-slot="byok-delete-thread-button"
+																				aria-label={`${workspaceCopy.deleteThreadAria}: ${itemDisplayLabel}`}
+																				title={workspaceCopy.deleteThreadAria}
+																				onClick={() =>
+																					handleDeleteQueueItem(
+																						qItem.queueItemId
+																					)
+																				}
+																				className="mt-0.5 size-6 shrink-0 opacity-60 hover:text-destructive hover:opacity-100"
+																			>
+																				<Trash2
+																					className="size-3.5"
+																					aria-hidden="true"
+																				/>
+																			</Button>
+																		</Tree.ItemAction>
+																	</Tree.ItemRow>
+																</Tree.Item>
+															)
+														})
+													)}
+												</Tree.Group>
+											</Tree.Item>
+										)
+									})}
+								</Tree.Root>
+
+								{questionQueue.length === 0 && (
 									<div
-										data-slot="tutor-tree-other-folders"
-										className="space-y-1 border-t border-border/60 pt-2.5"
+										data-slot="tutor-empty-threads"
+										className="space-y-1 rounded border-2 border-dashed border-border bg-background/60 px-2.5 py-3 text-center"
 									>
-										<span className="px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-											{workspaceCopy.otherLessonsHeading}
-										</span>
-										<div className="space-y-0.5">
-											{otherLessonPacks.map((pack) => (
-												<button
-													key={pack.conceptId}
-													type="button"
-													data-slot="tutor-tree-folder-item"
-													onClick={() => onSelectConceptId?.(pack.conceptId)}
-													className="flex w-full items-center justify-between gap-1.5 rounded-sm px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors duration-150 hover:bg-background/80 hover:text-foreground"
-												>
-													<span className="truncate">▸ {pack.title}</span>
-												</button>
-											))}
-										</div>
+										<p className="text-xs font-semibold text-foreground">
+											{workspaceCopy.emptyThreadsHeading}
+										</p>
+										<p className="text-[11px] leading-relaxed text-muted-foreground">
+											{workspaceCopy.emptyThreadsHint}
+										</p>
 									</div>
 								)}
 							</div>
 
 							<div
 								data-slot="tutor-sidebar-footer"
-								className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-border bg-background px-3 py-2"
+								className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-border bg-background px-2.5 py-2"
 							>
-								<Button
-									type="button"
-									size="icon"
-									variant="ghost"
-									data-slot="tutor-provider-settings-trigger"
-									aria-label={workspaceCopy.providerSetupToggleLabel}
-									title={workspaceCopy.providerSetupToggleLabel}
-									onClick={handleOpenProviderSettings}
-									className="relative size-8"
-								>
-									<Settings className="size-4" aria-hidden="true" />
-									<StatusDot
-										size="sm"
-										status={activeProviderDotStatus}
-										className="absolute right-1 bottom-1"
-									/>
-								</Button>
+								<div className="flex items-center gap-1">
+									{onBackToLearn !== undefined && (
+										<Button
+											type="button"
+											size="icon"
+											variant="ghost"
+											data-slot="tutor-back-home-button"
+											aria-label={workspaceCopy.homeAria}
+											title={workspaceCopy.homeAria}
+											onClick={onBackToLearn}
+											className="size-8"
+										>
+											<Home className="size-4" aria-hidden="true" />
+										</Button>
+									)}
+									<Button
+										type="button"
+										size="icon"
+										variant="ghost"
+										data-slot="tutor-provider-settings-trigger"
+										aria-label={workspaceCopy.providerSetupToggleLabel}
+										title={workspaceCopy.providerSetupToggleLabel}
+										onClick={handleOpenProviderSettings}
+										className="relative size-8"
+									>
+										<Settings className="size-4" aria-hidden="true" />
+										<StatusDot
+											size="sm"
+											status={activeProviderDotStatus}
+											className="absolute right-1 bottom-1"
+										/>
+									</Button>
+								</div>
 							</div>
 						</div>
 					</ResizablePanel>
@@ -6495,15 +6663,16 @@ export function ByokHomeworkSolverDrawer({
 						>
 							<div
 								data-slot="tutor-center-thread-header"
-								className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background px-5 py-2.5"
+								className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-border bg-background px-5 py-2.5"
 							>
-								<div className="flex min-w-0 flex-wrap items-center gap-1.5">
-									{conceptPack !== undefined && (
-										<span className="truncate text-xs font-medium text-muted-foreground">
-											{conceptPack.title} /
-										</span>
-									)}
-									<span className="text-sm font-bold text-foreground">
+								<div className="flex min-w-0 flex-wrap items-center gap-2">
+									<Badge
+										variant="secondary"
+										data-slot="tutor-active-subject-badge"
+									>
+										{activeSubjectLabel}
+									</Badge>
+									<span className="truncate text-sm font-bold text-foreground">
 										{activeQueueItemId === null &&
 										activeItem.examQuestion === undefined
 											? workspaceCopy.newChatAction
@@ -6518,6 +6687,114 @@ export function ByokHomeworkSolverDrawer({
 											{activeItem.examQuestion.questionId}
 										</Badge>
 									)}
+									{availableConceptPacks !== undefined &&
+										availableConceptPacks.length > 0 && (
+											<div
+												data-slot="tutor-thread-lesson-control"
+												className="flex items-center gap-1"
+											>
+												<Popover.Root
+													open={uiSessionState.lessonPickerOpen}
+													onOpenChange={(nextOpen) =>
+														setUiSessionState((prev) => ({
+															...prev,
+															lessonPickerOpen: nextOpen
+														}))
+													}
+												>
+													<Popover.Trigger
+														data-slot="tutor-attach-lesson-trigger"
+														className="inline-flex h-6 max-w-[16rem] items-center gap-1 rounded-sm border-2 border-border bg-background px-2 text-[11px] font-medium text-foreground transition-colors hover:border-primary-border hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+													>
+														<BookOpen
+															className="size-3 shrink-0 text-muted-foreground"
+															aria-hidden="true"
+														/>
+														<span className="truncate">
+															{activeThreadConceptPack !== undefined
+																? activeThreadConceptPack.title
+																: workspaceCopy.attachLessonAction}
+														</span>
+													</Popover.Trigger>
+													<Popover.Portal>
+														<Popover.Positioner align="start" sideOffset={6}>
+															<Popover.Popup
+																data-slot="tutor-lesson-picker-popover"
+																className="w-72 max-w-[calc(100vw-2rem)] p-1.5"
+															>
+																<p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+																	{workspaceCopy.lessonPickerTitle}
+																</p>
+																<div className="max-h-60 space-y-0.5 overflow-y-auto">
+																	<button
+																		type="button"
+																		onClick={() =>
+																			handleLinkLessonToActiveThread(null)
+																		}
+																		className={`flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs hover:bg-accent ${
+																			activeThreadConceptPack === undefined
+																				? "bg-primary/12 font-semibold text-foreground"
+																				: "text-muted-foreground"
+																		}`}
+																	>
+																		<span>{workspaceCopy.noLessonLinked}</span>
+																		{activeThreadConceptPack === undefined && (
+																			<Check
+																				className="size-3.5 shrink-0 text-primary"
+																				aria-hidden="true"
+																			/>
+																		)}
+																	</button>
+																	{availableConceptPacks.map((pack) => {
+																		const isSelectedPack =
+																			activeThreadConceptPack?.conceptId ===
+																			pack.conceptId
+																		return (
+																			<button
+																				key={pack.conceptId}
+																				type="button"
+																				onClick={() =>
+																					handleLinkLessonToActiveThread(pack)
+																				}
+																				className={`flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs hover:bg-accent ${
+																					isSelectedPack
+																						? "bg-primary/12 font-semibold text-foreground"
+																						: "text-foreground"
+																				}`}
+																			>
+																				<span className="min-w-0 flex-1 truncate">
+																					{pack.title}
+																				</span>
+																				<span className="shrink-0 text-[10px] text-muted-foreground">
+																					{formatSubjectLabel(
+																						pack.subject,
+																						locale
+																					)}
+																				</span>
+																			</button>
+																		)
+																	})}
+																</div>
+															</Popover.Popup>
+														</Popover.Positioner>
+													</Popover.Portal>
+												</Popover.Root>
+												{activeThreadConceptPack !== undefined && (
+													<Button
+														type="button"
+														size="icon"
+														variant="ghost"
+														data-slot="tutor-detach-lesson-btn"
+														aria-label={workspaceCopy.detachLessonAria}
+														title={workspaceCopy.detachLessonAria}
+														onClick={() => handleLinkLessonToActiveThread(null)}
+														className="size-6"
+													>
+														<X className="size-3" aria-hidden="true" />
+													</Button>
+												)}
+											</div>
+										)}
 								</div>
 								<span className="text-[11px] font-medium text-muted-foreground">
 									{t.byok.badge}
@@ -6528,7 +6805,7 @@ export function ByokHomeworkSolverDrawer({
 								<div
 									role="alert"
 									data-slot="byok-page-error-banner"
-									className="shrink-0 border-b border-destructive/30 bg-destructive/10 px-5 py-2 text-xs font-medium text-destructive"
+									className="shrink-0 border-b-2 border-destructive/40 bg-destructive/10 px-5 py-2 text-xs font-medium text-destructive"
 								>
 									{displayedErrorMessage}
 								</div>

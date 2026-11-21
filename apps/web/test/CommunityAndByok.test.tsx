@@ -911,4 +911,50 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		expect(downgraded.status).toBe("model_missing")
 		expect(downgraded.selectedModelAvailable).toBe(false)
 	})
+
+	it("hides Studio skills in @skill popup on standalone /tutor while exposing canvas skills when Studio is attached", () => {
+		const standaloneSkillMenuHtml = renderToStaticMarkup(
+			<ByokFollowUpChatCard
+				resetKey="tutor-standalone-skills"
+				followUpMessages={[]}
+				followUpDraft="@"
+				suggestedFollowUps={[]}
+				isSendingFollowUp={false}
+				includeStudioSkills={false}
+				onFollowUpDraftChange={() => {}}
+				onSendFollowUp={() => {}}
+				onRewindFollowUpTurn={() => {}}
+				byokMessages={MESSAGES.vi.byok}
+			/>
+		)
+		expect(standaloneSkillMenuHtml).toContain('data-slot="composer-skill-menu"')
+		expect(standaloneSkillMenuHtml).toContain('data-skill-id="eli5"')
+		expect(standaloneSkillMenuHtml).toContain('data-skill-id="step-hint"')
+		expect(standaloneSkillMenuHtml).toContain('data-skill-id="formula"')
+		expect(standaloneSkillMenuHtml).not.toContain('data-skill-id="flashcards"')
+		expect(standaloneSkillMenuHtml).not.toContain('data-skill-id="quiz"')
+		expect(standaloneSkillMenuHtml).not.toContain('data-skill-id="mindmap"')
+		expect(standaloneSkillMenuHtml).not.toContain('data-skill-id="whiteboard"')
+
+		const studioSkillMenuHtml = renderToStaticMarkup(
+			<ByokFollowUpChatCard
+				resetKey="tutor-studio-skills"
+				followUpMessages={[]}
+				followUpDraft="@"
+				suggestedFollowUps={[]}
+				isSendingFollowUp={false}
+				includeStudioSkills={true}
+				studioSkillTools={["mindmap", "whiteboard"]}
+				onFollowUpDraftChange={() => {}}
+				onSendFollowUp={() => {}}
+				onRewindFollowUpTurn={() => {}}
+				byokMessages={MESSAGES.vi.byok}
+			/>
+		)
+		expect(studioSkillMenuHtml).toContain('data-skill-id="eli5"')
+		expect(studioSkillMenuHtml).toContain('data-skill-id="mindmap"')
+		expect(studioSkillMenuHtml).toContain('data-skill-id="whiteboard"')
+		expect(studioSkillMenuHtml).not.toContain('data-skill-id="flashcards"')
+		expect(studioSkillMenuHtml).not.toContain('data-skill-id="quiz"')
+	})
 })

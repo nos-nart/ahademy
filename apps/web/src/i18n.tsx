@@ -441,6 +441,14 @@ export interface I18nMessages {
 		readonly manualBuilderAction: string
 		readonly analyzeBreakdownAction: string
 		readonly closeExerciseToolsAction: string
+		readonly generalSubjectLabel: string
+		readonly subjectTreeHeading: string
+		readonly newChatInSubjectAriaFormat: (subject: string) => string
+		readonly homeAria: string
+		readonly attachLessonAction: string
+		readonly detachLessonAria: string
+		readonly lessonPickerTitle: string
+		readonly noLessonLinked: string
 	}
 	readonly admin: {
 		readonly sectionAria: string
@@ -1066,7 +1074,16 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			closeExerciseToolsAction: m.tutor_workspace_close_exercise_tools_action(
 				{},
 				opt
-			)
+			),
+			generalSubjectLabel: m.tutor_workspace_general_subject_label({}, opt),
+			subjectTreeHeading: m.tutor_workspace_subject_tree_heading({}, opt),
+			newChatInSubjectAriaFormat: (subject) =>
+				m.tutor_workspace_new_chat_in_subject_aria({ subject }, opt),
+			homeAria: m.tutor_workspace_home_aria({}, opt),
+			attachLessonAction: m.tutor_workspace_attach_lesson_action({}, opt),
+			detachLessonAria: m.tutor_workspace_detach_lesson_aria({}, opt),
+			lessonPickerTitle: m.tutor_workspace_lesson_picker_title({}, opt),
+			noLessonLinked: m.tutor_workspace_no_lesson_linked({}, opt)
 		},
 		admin: {
 			sectionAria: m.admin_section_aria({}, opt),

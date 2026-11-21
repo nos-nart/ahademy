@@ -1341,9 +1341,43 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(tutorWorkspaceHtml).toContain('data-slot="resizable-panel"')
 		expect(tutorWorkspaceHtml).toContain('data-slot="resizable-handle"')
+		expect(tutorWorkspaceHtml).toContain("w-0.5")
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-left-sidebar"')
+		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-sidebar-header"')
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-conversation-tree"')
+		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-subject-tree"')
+		expect(tutorWorkspaceHtml).toContain('role="tree"')
+		expect(tutorWorkspaceHtml).toContain('data-slot="tree-chevron"')
+		expect(tutorWorkspaceHtml).toContain(
+			'data-slot="tutor-subject-new-chat-btn"'
+		)
+		expect(tutorWorkspaceHtml).toContain('data-subject="math"')
+		expect(tutorWorkspaceHtml).toContain('data-subject="chemistry"')
+		expect(tutorWorkspaceHtml).toContain('data-subject="general"')
+		expect(tutorWorkspaceHtml).not.toContain(
+			'data-slot="studio-workspace-header"'
+		)
+		expect(tutorWorkspaceHtml).not.toContain(
+			'data-slot="studio-source-concept-select"'
+		)
+		expect(tutorWorkspaceHtml).not.toContain(
+			'data-slot="tutor-tree-other-folders"'
+		)
+		expect(tutorWorkspaceHtml).not.toContain(
+			'data-slot="byok-add-queue-question-btn"'
+		)
+		expect(tutorWorkspaceHtml).not.toContain("▾")
+		expect(tutorWorkspaceHtml).not.toContain("▸")
 		expect(tutorWorkspaceHtml).toContain('data-slot="tutor-back-home-button"')
+		expect(tutorWorkspaceHtml).toMatch(
+			/data-slot="tutor-sidebar-footer"[\s\S]*data-slot="tutor-back-home-button"[\s\S]*data-slot="tutor-provider-settings-trigger"/
+		)
+		expect(tutorWorkspaceHtml).toContain(
+			'data-slot="tutor-active-subject-badge"'
+		)
+		expect(tutorWorkspaceHtml).toContain(
+			'data-slot="tutor-attach-lesson-trigger"'
+		)
 		expect(tutorWorkspaceHtml).not.toContain(
 			'data-slot="tutor-open-studio-button"'
 		)
@@ -1392,7 +1426,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(tutorWorkspaceHtml).not.toContain("rounded-md")
 		expect(tutorWorkspaceHtml).not.toContain("shadow-lg")
 		expect(tutorWorkspaceHtml).not.toContain("shadow-xs")
-		expect(tutorWorkspaceHtml).toContain('data-variant="default"')
+		expect(tutorWorkspaceHtml).toContain('data-variant="secondary"')
 		expect(tutorWorkspaceHtml).toContain('data-variant="ghost"')
 
 		const studioSectionHtml = renderToStaticMarkup(

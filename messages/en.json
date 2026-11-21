@@ -482,5 +482,13 @@
 	"tutor_workspace_import_file_action": "Import from .PDF / .DOCX",
 	"tutor_workspace_manual_builder_action": "Structured question builder",
 	"tutor_workspace_analyze_breakdown_action": "Generate 4-step breakdown",
-	"tutor_workspace_close_exercise_tools_action": "Close exercise tools"
+	"tutor_workspace_close_exercise_tools_action": "Close exercise tools",
+	"tutor_workspace_general_subject_label": "General",
+	"tutor_workspace_subject_tree_heading": "Subjects & Chats",
+	"tutor_workspace_new_chat_in_subject_aria": "New chat in {subject}",
+	"tutor_workspace_home_aria": "Back to Ahademy home",
+	"tutor_workspace_attach_lesson_action": "Link lesson",
+	"tutor_workspace_detach_lesson_aria": "Unlink lesson",
+	"tutor_workspace_lesson_picker_title": "Link a lesson to this chat",
+	"tutor_workspace_no_lesson_linked": "No lesson linked"
 }
