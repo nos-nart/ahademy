@@ -1,5 +1,5 @@
 import { useId, type SVGProps } from "react";
-import { cn } from "../lib/utils";
+import { cn, toSvgSafeId } from "../lib/utils";
 
 export type AiProviderIconKind =
 	| "gemini"
@@ -34,8 +34,7 @@ const LMSTUDIO_PATHS = [
 ] as const;
 
 export function AiProviderIcon({ provider, className, ...props }: AiProviderIconProps) {
-	const rawId = useId();
-	const gradientId = `gemini-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+	const gradientId = toSvgSafeId("gemini", useId());
 
 	switch (provider) {
 		case "gemini":

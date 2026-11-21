@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import {
 	AHADEMY_OXLINT_OVERRIDES,
 	AHADEMY_OXLINT_PLUGIN_NAME,
@@ -17,6 +19,7 @@ import * as ReactDOM from "react-dom"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
 import {
+	toSvgSafeId,
 	AiProviderIcon,
 	type AiProviderIconKind,
 	Badge,
@@ -743,5 +746,27 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			renderedPaths.add(html)
 		}
 		expect(renderedPaths.size).toBe(6)
+	})
+
+	it("sanitizes React 19 / Redact guillemet useId values via toSvgSafeId and prevents colon-only useId stripping in SVG callers", () => {
+		expect(toSvgSafeId("gemini", "«r1»")).toBe("gemini-r1")
+		expect(toSvgSafeId("wb", ":r2:")).toBe("wb-r2")
+		const whiteboardSource = readFileSync(
+			resolve(
+				import.meta.dirname,
+				"../../../apps/web/src/domains/curriculum/study-studio/WhiteboardCanvas.tsx"
+			),
+			"utf8"
+		)
+		const aiIconSource = readFileSync(
+			resolve(
+				import.meta.dirname,
+				"../src/components/ai-provider-icon.tsx"
+			),
+			"utf8"
+		)
+		expect(whiteboardSource).not.toMatch(/useId\(\)\.replace\(\/:\/g/)
+		expect(whiteboardSource).toContain("toSvgSafeId(")
+		expect(aiIconSource).toContain("toSvgSafeId(")
 	})
 })

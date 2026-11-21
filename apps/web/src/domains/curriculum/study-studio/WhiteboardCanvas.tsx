@@ -6,6 +6,7 @@ import {
 	type WhiteboardElement,
 	type WhiteboardScene
 } from "@ahademy/domain"
+import { toSvgSafeId } from "@ahademy/ui"
 import { type ReactNode, useId } from "react"
 import {
 	COLOR_LABEL_CSS,
@@ -223,7 +224,7 @@ export function WhiteboardCanvas({
 	onPointerCancel,
 	onWheel
 }: WhiteboardCanvasProps) {
-	const patternPrefix = useId().replace(/:/g, "")
+	const patternPrefix = toSvgSafeId("wb", useId())
 	const isCanvas = surface === "canvas"
 	const viewX = view?.x ?? 0
 	const viewY = view?.y ?? 0

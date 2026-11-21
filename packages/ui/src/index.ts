@@ -1,3 +1,4 @@
+export { toSvgSafeId } from "./lib/utils";
 export { AiProviderIcon } from "./components/ai-provider-icon";
 export type { AiProviderIconKind, AiProviderIconProps } from "./components/ai-provider-icon";
 
