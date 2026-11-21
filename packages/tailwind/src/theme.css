@@ -212,14 +212,17 @@
 
 @utility elevate-primary {
 	--elevate-color: var(--color-primary-border);
+	box-shadow: 2px 2px 0 0 var(--elevate-color);
 }
 
 @utility elevate-destructive {
 	--elevate-color: var(--color-destructive-border);
+	box-shadow: 2px 2px 0 0 var(--elevate-color);
 }
 
 @utility elevate-muted {
 	--elevate-color: var(--color-muted);
+	box-shadow: 2px 2px 0 0 var(--elevate-color);
 }
 
 @utility gradient-hover-primary {

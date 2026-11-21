@@ -18,6 +18,14 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 		expect(css).toContain("@utility bg-grid-pattern")
 		expect(css).toContain("background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;")
 		expect(css).toContain("@utility elevate")
+		for (const variant of ["elevate-primary", "elevate-destructive", "elevate-muted"]) {
+			const blockMatch = css.match(
+				new RegExp(`@utility ${variant}\\s*\\{([^}]*)\\}`)
+			)
+			expect(blockMatch?.[1]).toContain(
+				"box-shadow: 2px 2px 0 0 var(--elevate-color);"
+			)
+		}
 		expect(css).toContain("@custom-variant not-disabled")
 		expect(css).toContain("@keyframes ahademy-route-fade-in")
 		expect(css).toContain("::view-transition-new(root)")
