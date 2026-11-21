@@ -37,9 +37,11 @@ import {
 	ResizableHandle,
 	ResizablePanel,
 	ResizablePanelGroup,
+	resolveTreeKeyCommand,
 	Stack,
 	Text,
 	Textarea,
+	Tree,
 	VirtualizedSchoolCombobox
 } from "../src/index"
 import * as Primitives from "../src/primitives/index"
@@ -762,6 +764,132 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(resizableHtml).toContain('data-slot="resizable-panel-group"')
 		expect(resizableHtml).toContain('data-slot="resizable-panel"')
 		expect(resizableHtml).toContain('data-slot="resizable-handle"')
+		expect(resizableHtml).toContain("w-0.5")
+		expect(resizableHtml).not.toContain("w-px")
+	})
+
+	it("renders WAI-ARIA Tree with roving tabIndex, rotating ChevronRight SVG, sibling actions, and keyboard navigation", () => {
+		const treeHtml = renderToStaticMarkup(
+			<Tree.Root
+				aria-label="Môn học"
+				defaultExpandedIds={["chemistry"]}
+				selectedId="thread-1"
+			>
+				<Tree.Item itemId="chemistry" isBranch>
+					<Tree.ItemRow>
+						<Tree.ItemTrigger>Hóa học</Tree.ItemTrigger>
+						<Tree.ItemAction>
+							<Button type="button" size="icon" variant="ghost" aria-label="Tạo mới">
+								+
+							</Button>
+						</Tree.ItemAction>
+					</Tree.ItemRow>
+					<Tree.Group>
+						<Tree.Item itemId="thread-1">
+							<Tree.ItemRow>
+								<Tree.ItemTrigger>Bài toán số mol</Tree.ItemTrigger>
+							</Tree.ItemRow>
+						</Tree.Item>
+					</Tree.Group>
+				</Tree.Item>
+				<Tree.Item itemId="math" isBranch>
+					<Tree.ItemRow>
+						<Tree.ItemTrigger>Toán</Tree.ItemTrigger>
+					</Tree.ItemRow>
+					<Tree.Group />
+				</Tree.Item>
+			</Tree.Root>
+		)
+
+		expect(treeHtml).toContain('role="tree"')
+		expect(treeHtml).toContain('aria-label="Môn học"')
+		expect(treeHtml).toContain('role="treeitem"')
+		expect(treeHtml).toContain('role="group"')
+		expect(treeHtml).toContain('aria-expanded="true"')
+		expect(treeHtml).toContain('aria-expanded="false"')
+		expect(treeHtml).toContain('aria-selected="true"')
+		expect(treeHtml).toContain('data-slot="tree-chevron"')
+		expect(treeHtml).toContain("rotate-90")
+		expect(treeHtml).toContain("border-l-2")
+		expect(treeHtml).not.toContain("▾")
+		expect(treeHtml).not.toContain("▸")
+		const rovingZeroMatches = treeHtml.match(
+			/data-slot="tree-item-trigger"[^>]*tabIndex="0"|tabindex="0"[^>]*data-slot="tree-item-trigger"/g
+		)
+		expect(rovingZeroMatches).toHaveLength(1)
+
+		expect(
+			resolveTreeKeyCommand({
+				key: "ArrowDown",
+				isBranch: true,
+				isExpanded: true,
+				hasChildren: true,
+				currentIndex: 0,
+				totalVisible: 3,
+				parentIndex: null,
+				firstChildIndex: 1
+			})
+		).toEqual({ type: "focus", index: 1 })
+		expect(
+			resolveTreeKeyCommand({
+				key: "ArrowRight",
+				isBranch: true,
+				isExpanded: false,
+				hasChildren: false,
+				currentIndex: 2,
+				totalVisible: 3,
+				parentIndex: null,
+				firstChildIndex: null
+			})
+		).toEqual({ type: "expand" })
+		expect(
+			resolveTreeKeyCommand({
+				key: "ArrowRight",
+				isBranch: true,
+				isExpanded: true,
+				hasChildren: true,
+				currentIndex: 0,
+				totalVisible: 3,
+				parentIndex: null,
+				firstChildIndex: 1
+			})
+		).toEqual({ type: "focus", index: 1 })
+		expect(
+			resolveTreeKeyCommand({
+				key: "ArrowLeft",
+				isBranch: true,
+				isExpanded: true,
+				hasChildren: true,
+				currentIndex: 0,
+				totalVisible: 3,
+				parentIndex: null,
+				firstChildIndex: 1
+			})
+		).toEqual({ type: "collapse" })
+		expect(
+			resolveTreeKeyCommand({
+				key: "ArrowLeft",
+				isBranch: false,
+				isExpanded: false,
+				hasChildren: false,
+				currentIndex: 1,
+				totalVisible: 3,
+				parentIndex: 0,
+				firstChildIndex: null
+			})
+		).toEqual({ type: "focus", index: 0 })
+		expect(
+			resolveTreeKeyCommand({
+				key: "End",
+				isBranch: true,
+				isExpanded: true,
+				hasChildren: true,
+				currentIndex: 0,
+				totalVisible: 3,
+				parentIndex: null,
+				firstChildIndex: 1
+			})
+		).toEqual({ type: "focus", index: 2 })
 	})
 
 	it("renders real brand SVG marks for all 6 AI providers with aria-hidden and unique paths", () => {

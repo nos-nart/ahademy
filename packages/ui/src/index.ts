@@ -101,6 +101,21 @@ export {
 } from "./components/accordion";
 
 export { Collapsible, CollapsibleTrigger, CollapsibleContent } from "./components/collapsible";
+export {
+	Tree,
+	TreeGroup,
+	TreeItem,
+	TreeItemAction,
+	TreeItemRow,
+	TreeItemTrigger,
+	TreeRoot,
+	resolveTreeKeyCommand,
+	type TreeItemProps,
+	type TreeItemTriggerProps,
+	type TreeKeyCommand,
+	type TreeKeyCommandInput,
+	type TreeRootProps,
+} from "./components/tree";
 
 export { ScrollArea, ScrollBar } from "./components/scroll-area";
 export {
