@@ -268,17 +268,23 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		expect(canvasHtml).toContain("100%")
 		expect(canvasHtml).toContain('data-slot="mindmap-export-json-btn"')
 		expect(canvasHtml).toContain('data-slot="mindmap-import-json-btn"')
+		expect(canvasHtml).toContain('data-slot="mind-map-resizable-layout"')
+		expect(canvasHtml).toContain('data-slot="resizable-handle"')
 		expect(canvasHtml).toContain('data-slot="mind-map-selected-inspector"')
-		expect(canvasHtml).toMatch(
-			/<aside[^>]*data-slot="mind-map-selected-inspector"[^>]*class="[^"]*lg:border-l-2[^"]*"/
-		)
 		expect(canvasHtml).not.toMatch(
 			/<aside[^>]*data-slot="mind-map-selected-inspector"[^>]*class="[^"]*elevate[^"]*"/
 		)
+		expect(canvasHtml).toContain('data-slot="mind-map-inspector-breadcrumb"')
 		expect(canvasHtml).toContain('data-slot="mind-map-edit-label-input"')
 		expect(canvasHtml).toContain('data-slot="mind-map-inspector-mode-toggle"')
 		expect(canvasHtml).toContain('data-slot="mind-map-mode-write"')
 		expect(canvasHtml).toContain('data-slot="mind-map-mode-preview"')
+		expect(canvasHtml).toMatch(
+			/data-slot="mind-map-mode-write"[^>]*data-variant="outline"/
+		)
+		expect(canvasHtml).toMatch(
+			/data-slot="mind-map-mode-preview"[^>]*data-variant="outline"/
+		)
 		expect(canvasHtml).toContain('aria-pressed="true"')
 		expect(canvasHtml).toContain('aria-pressed="false"')
 		expect(canvasHtml).not.toContain("transition-all")

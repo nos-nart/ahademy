@@ -1793,9 +1793,14 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(dedicatedMindMapPageHtml).not.toContain(
 			'data-slot="mind-map-inspector-delete-node"'
 		)
-		expect(dedicatedMindMapPageHtml).toMatch(
-			/data-slot="studio-floating-chrome"[^>]*lg:pr-\[24\.75rem\]/
+		expect(dedicatedMindMapPageHtml).toContain(
+			'data-slot="mind-map-resizable-layout"'
 		)
+		expect(dedicatedMindMapPageHtml).toContain('data-slot="resizable-handle"')
+		expect(dedicatedMindMapPageHtml).toMatch(
+			/data-slot="mind-map-canvas-pane"[\s\S]*data-slot="studio-floating-chrome"/
+		)
+		expect(dedicatedMindMapPageHtml).not.toContain("lg:pr-[24.75rem]")
 		expect(dedicatedMindMapPageHtml).toContain('data-surface="canvas"')
 		expect(dedicatedMindMapPageHtml).toMatch(
 			/data-slot="mind-map-canvas-controls"[^>]*><div[^>]*data-slot="button-group"/

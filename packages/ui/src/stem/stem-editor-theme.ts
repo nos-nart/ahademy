@@ -7,7 +7,7 @@ export const stemEditorTheme = EditorView.theme({
 		height: "100%",
 		color: "var(--color-foreground)",
 		backgroundColor: "transparent",
-		fontSize: "13.5px",
+		fontSize: "14px",
 		fontFamily: "var(--font-sans)"
 	},
 	"&.cm-focused": {
@@ -15,12 +15,12 @@ export const stemEditorTheme = EditorView.theme({
 	},
 	".cm-scroller": {
 		fontFamily: "inherit",
-		lineHeight: "1.65",
+		lineHeight: "1.7",
 		overflow: "auto"
 	},
 	".cm-content": {
 		minHeight: "100%",
-		padding: "12px 14px 48px",
+		padding: "16px 20px 56px",
 		caretColor: "var(--color-foreground)"
 	},
 	".cm-cursor, .cm-dropCursor": {
@@ -87,9 +87,9 @@ export const stemEditorTheme = EditorView.theme({
 		marginInline: "1px",
 		borderRadius: "4px",
 		backgroundColor:
-			"color-mix(in oklab, var(--color-primary) 10%, transparent)",
+			"color-mix(in oklab, var(--color-primary) 9%, transparent)",
 		border:
-			"1px solid color-mix(in oklab, var(--color-primary) 28%, transparent)",
+			"1px solid color-mix(in oklab, var(--color-primary) 26%, transparent)",
 		color: "var(--color-foreground)",
 		fontFamily: "var(--font-display)",
 		fontStyle: "italic",
@@ -100,13 +100,13 @@ export const stemEditorTheme = EditorView.theme({
 	".cm-stem-math-block": {
 		display: "block",
 		width: "100%",
-		marginBlock: "4px",
-		padding: "8px 12px",
-		borderRadius: "6px",
+		marginBlock: "6px",
+		padding: "10px 14px",
+		borderRadius: "4px",
 		backgroundColor:
 			"color-mix(in oklab, var(--color-primary) 8%, transparent)",
 		border:
-			"1px solid color-mix(in oklab, var(--color-primary) 30%, transparent)",
+			"1px solid color-mix(in oklab, var(--color-primary) 26%, transparent)",
 		color: "var(--color-foreground)",
 		textAlign: "center",
 		fontFamily: "var(--font-display)",

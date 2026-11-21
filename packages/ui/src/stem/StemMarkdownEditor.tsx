@@ -12,6 +12,8 @@ import {
 } from "@codemirror/view"
 import { GFM } from "@lezer/markdown"
 import { useEffect, useRef, useState } from "react"
+import { Button } from "../components/button"
+import { ButtonGroup } from "../components/button-group"
 import { cn } from "../lib/utils"
 import { stemEditorTheme, stemHighlightStyle } from "./stem-editor-theme"
 import {
@@ -235,25 +237,29 @@ export function StemMarkdownEditor({
 							focusToolbarButtonAt(STEM_MARKDOWN_SNIPPETS.length - 1)
 						}
 					}}
-					className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-muted/35 px-2.5 py-1.5"
+					className="flex shrink-0 items-center overflow-x-auto border-b border-border/80 bg-background px-5 pb-2.5 pt-0.5"
 				>
-					{STEM_MARKDOWN_SNIPPETS.map((snippet, index) => (
-						<button
-							key={snippet.id}
-							type="button"
-							tabIndex={index === focusedToolbarIndex ? 0 : -1}
-							data-slot={`stem-snippet-${snippet.id}`}
-							title={getSnippetTitle(snippet, locale)}
-							onFocus={() => setFocusedToolbarIndex(index)}
-							onMouseDown={(event) => {
-								event.preventDefault()
-							}}
-							onClick={() => handleSnippetClick(snippet)}
-							className="inline-flex h-6 items-center rounded border border-border bg-card px-1.5 font-mono text-[11px] font-semibold text-foreground transition-colors duration-150 ease-out hover:border-primary hover:bg-primary/10 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
-						>
-							{snippet.label}
-						</button>
-					))}
+					<ButtonGroup className="shrink-0">
+						{STEM_MARKDOWN_SNIPPETS.map((snippet, index) => (
+							<Button
+								key={snippet.id}
+								type="button"
+								variant="outline"
+								size="xs"
+								tabIndex={index === focusedToolbarIndex ? 0 : -1}
+								data-slot={`stem-snippet-${snippet.id}`}
+								title={getSnippetTitle(snippet, locale)}
+								onFocus={() => setFocusedToolbarIndex(index)}
+								onMouseDown={(event) => {
+									event.preventDefault()
+								}}
+								onClick={() => handleSnippetClick(snippet)}
+								className="h-7 shrink-0 px-2 font-mono text-[11px] font-medium text-muted-foreground hover:not-disabled:bg-accent hover:not-disabled:text-foreground focus-visible:border-primary-border active:not-disabled:translate-y-0"
+							>
+								{snippet.label}
+							</Button>
+						))}
+					</ButtonGroup>
 				</div>
 			) : null}
 			{!isEditorMounted ? (
@@ -261,7 +267,7 @@ export function StemMarkdownEditor({
 					data-slot="stem-markdown-editor-ssr-fallback"
 					aria-label={resolvedAriaLabel}
 					className={cn(
-						"m-0 flex-1 overflow-auto px-3 py-2.5 font-sans text-sm leading-relaxed whitespace-pre-wrap",
+						"m-0 flex-1 overflow-auto px-5 py-4 font-sans text-sm leading-relaxed whitespace-pre-wrap",
 						value.length > 0 ? "text-foreground" : "text-muted-foreground"
 					)}
 				>

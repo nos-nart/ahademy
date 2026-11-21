@@ -42,10 +42,14 @@ import {
 	ZoomOut
 } from "lucide-react"
 import { type ReactNode, type RefObject, useMemo, useRef } from "react"
-import { Badge } from "../components/badge"
 import { Button } from "../components/button"
 import { ButtonGroup } from "../components/button-group"
 import { Input } from "../components/input"
+import {
+	ResizableHandle,
+	ResizablePanel,
+	ResizablePanelGroup
+} from "../components/resizable"
 import { cn } from "../lib/utils"
 import { StemMarkdownEditor } from "../stem/StemMarkdownEditor"
 import { StemMarkdownRenderer } from "../stem/StemMarkdownRenderer"
@@ -115,6 +119,7 @@ export interface MindMapTreeViewerProps {
 	readonly machineAtom?: MindMapViewerMachineAtom | undefined
 	readonly locale?: "vi" | "en" | undefined
 	readonly surface?: StudyStudioSurface | undefined
+	readonly canvasHeaderSlot?: ReactNode | undefined
 	readonly inspectorFooter?: ReactNode | undefined
 	readonly onSelectNodeForAi?:
 		| ((payload: {
@@ -635,24 +640,33 @@ function MindMapSelectedInspector({
 	)
 
 	const headerContent = (
-		<div className="shrink-0 space-y-2.5 border-b-2 border-border px-4 py-3">
-			<div className="flex items-center justify-between gap-2">
-				<Badge variant="outline" className="max-w-full truncate">
+		<div className="shrink-0 space-y-3 bg-background px-5 pt-4 pb-3.5">
+			<div className="flex items-center justify-between gap-3">
+				<p
+					data-slot="mind-map-inspector-breadcrumb"
+					title={breadcrumb}
+					className="min-w-0 truncate text-xs font-medium text-muted-foreground"
+				>
 					{breadcrumb}
-				</Badge>
-				<span className="shrink-0 text-[10px] font-medium text-muted-foreground">
+				</p>
+				<span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+					<span
+						aria-hidden="true"
+						className="size-1.5 shrink-0 rounded-full bg-emerald-500/80"
+					/>
 					{copy.autosaveHint}
 				</span>
 			</div>
 
-			<Input
+			<input
 				key={activeNode.id}
 				ref={titleInputRefCallback}
+				type="text"
 				data-slot="mind-map-edit-label-input"
 				defaultValue={activeNode.label}
 				placeholder={copy.labelPlaceholder}
 				aria-label={copy.labelPlaceholder}
-				className="h-9 text-sm font-semibold"
+				className="-mx-1.5 w-[calc(100%+0.75rem)] rounded border border-transparent bg-transparent px-1.5 py-0.5 font-serif text-lg leading-snug font-bold tracking-tight text-foreground transition-[background-color,border-color] duration-150 ease-out placeholder:text-muted-foreground/60 hover:bg-muted/45 focus:border-primary-border/70 focus:bg-background focus:outline-none"
 				onChange={(event) => onPatchTitle(activeNode.id, event.target.value)}
 				onBlur={onFlushEdits}
 				onKeyDown={(event) => {
@@ -665,34 +679,45 @@ function MindMapSelectedInspector({
 			/>
 
 			{!isRootNode ? (
-				<div
-					role="group"
-					aria-label={copy.labelPlaceholder}
-					className="flex flex-wrap gap-1"
-				>
-					{EDITABLE_NODE_CATEGORIES.map((category) => (
-						<Button
-							key={category}
-							type="button"
-							size="xs"
-							aria-pressed={activeNode.category === category}
-							variant={activeNode.category === category ? "default" : "outline"}
-							className="h-6 px-2 text-[11px]"
-							data-slot={`mind-map-edit-category-${category}`}
-							onClick={() => onSelectCategory(activeNode.id, category)}
-						>
-							{copy.categories[category]}
-						</Button>
-					))}
+				<div className="overflow-x-auto pb-0.5">
+					<ButtonGroup
+						role="group"
+						aria-label={copy.labelPlaceholder}
+						data-slot="mind-map-category-group"
+						className="shrink-0"
+					>
+						{EDITABLE_NODE_CATEGORIES.map((category) => {
+							const isSelectedCategory = activeNode.category === category
+							return (
+								<Button
+									key={category}
+									type="button"
+									size="xs"
+									variant="outline"
+									aria-pressed={isSelectedCategory}
+									className={cn(
+										"h-6 shrink-0 px-2 text-[11px] active:not-disabled:translate-y-0",
+										isSelectedCategory
+											? "z-10 border-primary-border/80 bg-primary/12 font-semibold text-foreground hover:not-disabled:bg-primary/15 hover:not-disabled:text-foreground"
+											: "font-medium text-muted-foreground hover:not-disabled:text-foreground"
+									)}
+									data-slot={`mind-map-edit-category-${category}`}
+									onClick={() => onSelectCategory(activeNode.id, category)}
+								>
+									{copy.categories[category]}
+								</Button>
+							)
+						})}
+					</ButtonGroup>
 				</div>
 			) : null}
 		</div>
 	)
 
 	const editorBody = (
-		<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-			<div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-muted/25 px-4 py-2">
-				<span className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+		<div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+			<div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/80 bg-background px-5 pt-3 pb-2">
+				<span className="shrink-0 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
 					{copy.notesHeading}
 				</span>
 				<ButtonGroup
@@ -704,24 +729,48 @@ function MindMapSelectedInspector({
 						type="button"
 						size="xs"
 						aria-pressed={inspectorViewMode === "write"}
-						variant={inspectorViewMode === "write" ? "default" : "secondary"}
-						className="h-7 px-2.5 text-[11px]"
+						variant="outline"
+						className={cn(
+							"h-7 gap-1.5 px-2.5 text-[11px] active:not-disabled:translate-y-0",
+							inspectorViewMode === "write"
+								? "z-10 border-primary-border/80 bg-primary/12 font-semibold text-foreground hover:not-disabled:bg-primary/15 hover:not-disabled:text-foreground"
+								: "font-medium text-muted-foreground hover:not-disabled:text-foreground"
+						)}
 						data-slot="mind-map-mode-write"
 						onClick={() => onSetViewMode("write")}
 					>
-						<FilePenLine className="mr-1 size-3" />
+						<FilePenLine
+							className={cn(
+								"size-3",
+								inspectorViewMode === "write"
+									? "text-primary-border"
+									: "text-muted-foreground"
+							)}
+						/>
 						{copy.writeMode}
 					</Button>
 					<Button
 						type="button"
 						size="xs"
 						aria-pressed={inspectorViewMode === "preview"}
-						variant={inspectorViewMode === "preview" ? "default" : "secondary"}
-						className="h-7 px-2.5 text-[11px]"
+						variant="outline"
+						className={cn(
+							"h-7 gap-1.5 px-2.5 text-[11px] active:not-disabled:translate-y-0",
+							inspectorViewMode === "preview"
+								? "z-10 border-primary-border/80 bg-primary/12 font-semibold text-foreground hover:not-disabled:bg-primary/15 hover:not-disabled:text-foreground"
+								: "font-medium text-muted-foreground hover:not-disabled:text-foreground"
+						)}
 						data-slot="mind-map-mode-preview"
 						onClick={() => onSetViewMode("preview")}
 					>
-						<Eye className="mr-1 size-3" />
+						<Eye
+							className={cn(
+								"size-3",
+								inspectorViewMode === "preview"
+									? "text-primary-border"
+									: "text-muted-foreground"
+							)}
+						/>
 						{copy.previewMode}
 					</Button>
 				</ButtonGroup>
@@ -742,15 +791,15 @@ function MindMapSelectedInspector({
 					data-slot="mind-map-inspector-preview"
 					className={
 						surface === "canvas"
-							? "min-h-0 flex-1 overflow-y-auto bg-background px-4 py-3 text-sm leading-relaxed text-foreground"
-							: "max-h-64 overflow-y-auto bg-background px-4 py-3 text-sm leading-relaxed text-foreground"
+							? "min-h-0 flex-1 overflow-y-auto border-t border-border/80 bg-background px-5 py-4 text-sm leading-relaxed text-foreground"
+							: "max-h-64 overflow-y-auto border-t border-border/80 bg-background px-5 py-4 text-sm leading-relaxed text-foreground"
 					}
 				>
 					{activeNode.detailMarkdown !== undefined &&
 					activeNode.detailMarkdown.trim().length > 0 ? (
 						<StemMarkdownRenderer markdown={activeNode.detailMarkdown} />
 					) : (
-						<p className="text-xs text-muted-foreground">
+						<p className="text-xs leading-relaxed text-muted-foreground">
 							{copy.emptyDetailHint}
 						</p>
 					)}
@@ -763,13 +812,13 @@ function MindMapSelectedInspector({
 		onSelectNodeForAi !== undefined || inspectorFooter !== undefined
 
 	const footerContent = hasFooterSection ? (
-		<div className="shrink-0 space-y-3 border-t-2 border-border bg-muted/15 px-4 py-3">
+		<div className="shrink-0 space-y-3 border-t-2 border-border bg-muted/15 px-5 py-3.5">
 			{onSelectNodeForAi !== undefined ? (
 				<Button
 					type="button"
 					variant="default"
-					size="xs"
-					className="h-8 w-full justify-center"
+					size="sm"
+					className="h-9 w-full justify-center font-semibold"
 					data-slot="mind-map-ask-ai"
 					onClick={() => {
 						onFlushEdits()
@@ -779,7 +828,7 @@ function MindMapSelectedInspector({
 						})
 					}}
 				>
-					<Sparkles className="mr-1.5 size-3.5" />
+					<Sparkles className="size-3.5" />
 					{copy.askAi}
 				</Button>
 			) : null}
@@ -789,7 +838,7 @@ function MindMapSelectedInspector({
 					data-slot="mind-map-inspector-footer"
 					className={
 						onSelectNodeForAi !== undefined
-							? "border-t border-border pt-3"
+							? "border-t border-border/80 pt-3"
 							: undefined
 					}
 				>
@@ -804,7 +853,7 @@ function MindMapSelectedInspector({
 			<aside
 				data-slot="mind-map-selected-inspector"
 				aria-label={copy.inspectorAriaLabel}
-				className="flex h-80 w-full shrink-0 flex-col overflow-hidden border-t-2 border-border bg-card lg:h-full lg:w-[24rem] xl:w-[26rem] lg:border-t-0 lg:border-l-2"
+				className="flex h-full w-full flex-col overflow-hidden bg-background"
 			>
 				{headerContent}
 				{editorBody}
@@ -830,6 +879,7 @@ interface MindMapTreeViewerInnerProps {
 	readonly root: MindMapNode
 	readonly locale: "vi" | "en"
 	readonly surface: StudyStudioSurface
+	readonly canvasHeaderSlot?: ReactNode | undefined
 	readonly inspectorFooter?: ReactNode | undefined
 	readonly onSelectNodeForAi?:
 		| ((payload: {
@@ -896,6 +946,7 @@ function MindMapTreeViewerBody({
 	root,
 	locale,
 	surface,
+	canvasHeaderSlot,
 	inspectorFooter,
 	onSelectNodeForAi,
 	onExportJson,
@@ -1615,18 +1666,123 @@ function MindMapTreeViewerBody({
 			{!isCanvas ? controlsBar : null}
 
 			{isCanvas ? (
-				<div
-					data-slot="mind-map-canvas-pane"
-					className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+				<ResizablePanelGroup
+					orientation="horizontal"
+					data-slot="mind-map-resizable-layout"
+					className="h-full w-full flex-1 overflow-hidden"
 				>
+					<ResizablePanel
+						defaultSize="60%"
+						minSize="42%"
+						className="h-full min-w-0"
+					>
+						<div
+							data-slot="mind-map-canvas-pane"
+							className="relative h-full w-full overflow-hidden"
+						>
+							{canvasHeaderSlot !== undefined ? (
+								<div className="pointer-events-none absolute inset-x-0 top-0 z-20">
+									{canvasHeaderSlot}
+								</div>
+							) : null}
+							<div
+								data-slot="mind-map-canvas-viewport"
+								className="relative h-full w-full cursor-grab overflow-hidden bg-background active:cursor-grabbing"
+								style={{
+									backgroundImage:
+										"radial-gradient(circle, color-mix(in oklab, var(--color-foreground) 14%, transparent) 1px, transparent 1px)",
+									backgroundSize: `${dotStep}px ${dotStep}px`,
+									backgroundPosition: `${panX}px ${panY}px`
+								}}
+								onPointerDown={(event) => {
+									if (
+										event.target instanceof Element &&
+										event.target.closest("button, input, textarea") !== null
+									) {
+										return
+									}
+									panOriginRef.current = { x: event.clientX, y: event.clientY }
+								}}
+								onPointerMove={(event) => {
+									const origin = panOriginRef.current
+									if (origin === null) {
+										return
+									}
+									const dx = Math.round(event.clientX - origin.x)
+									const dy = Math.round(event.clientY - origin.y)
+									if (dx !== 0 || dy !== 0) {
+										panOriginRef.current = {
+											x: event.clientX,
+											y: event.clientY
+										}
+										send(MindMapViewerEvents.PanBy({ dx, dy }))
+									}
+								}}
+								onPointerUp={() => {
+									panOriginRef.current = null
+								}}
+								onPointerLeave={() => {
+									panOriginRef.current = null
+								}}
+								onWheel={(event) => {
+									if (event.ctrlKey || event.metaKey) {
+										event.preventDefault()
+										send(
+											MindMapViewerEvents.AdjustZoom({
+												delta: event.deltaY < 0 ? 0.15 : -0.15
+											})
+										)
+									}
+								}}
+							>
+								<div className="relative h-full w-full pt-20 pb-24 pl-6">
+									{canvasTreeContent}
+								</div>
+							</div>
+							{controlsBar}
+						</div>
+					</ResizablePanel>
+
+					<ResizableHandle withHandle />
+
+					<ResizablePanel
+						defaultSize="40%"
+						minSize="24%"
+						maxSize="58%"
+						className="h-full min-w-0"
+					>
+						<MindMapSelectedInspector
+							copy={copy}
+							locale={locale}
+							surface={surface}
+							docScopeKey={docScopeKey}
+							activeNode={activeNode}
+							breadcrumb={breadcrumb}
+							inspectorViewMode={inspectorViewMode}
+							titleInputRef={inspectorTitleInputRef}
+							inspectorFooter={inspectorFooter}
+							onPatchTitle={(nodeId, label) =>
+								scheduleNodePatch({ nodeId, label })
+							}
+							onPatchDetail={(nodeId, detailMarkdown) =>
+								scheduleNodePatch({ nodeId, detailMarkdown })
+							}
+							onSelectCategory={handleSelectCategory}
+							onFlushEdits={flushPendingPatch}
+							onSetViewMode={handleSetViewMode}
+							onSelectNodeForAi={onSelectNodeForAi}
+						/>
+					</ResizablePanel>
+				</ResizablePanelGroup>
+			) : (
+				<>
 					<div
 						data-slot="mind-map-canvas-viewport"
-						className="relative h-full w-full cursor-grab overflow-hidden bg-background active:cursor-grabbing"
+						className="relative min-h-[22rem] w-full cursor-grab overflow-auto rounded border border-border bg-muted/20 active:cursor-grabbing"
 						style={{
 							backgroundImage:
-								"radial-gradient(circle, color-mix(in oklab, var(--color-foreground) 14%, transparent) 1px, transparent 1px)",
-							backgroundSize: `${dotStep}px ${dotStep}px`,
-							backgroundPosition: `${panX}px ${panY}px`
+								"radial-gradient(circle, currentColor 0.75px, transparent 0.75px)",
+							backgroundSize: "18px 18px"
 						}}
 						onPointerDown={(event) => {
 							if (
@@ -1655,83 +1811,33 @@ function MindMapTreeViewerBody({
 						onPointerLeave={() => {
 							panOriginRef.current = null
 						}}
-						onWheel={(event) => {
-							if (event.ctrlKey || event.metaKey) {
-								event.preventDefault()
-								send(
-									MindMapViewerEvents.AdjustZoom({
-										delta: event.deltaY < 0 ? 0.15 : -0.15
-									})
-								)
-							}
-						}}
 					>
-						<div className="relative h-full w-full pt-20 pb-24 pl-6">
-							{canvasTreeContent}
-						</div>
+						{canvasTreeContent}
 					</div>
-					{controlsBar}
-				</div>
-			) : (
-				<div
-					data-slot="mind-map-canvas-viewport"
-					className="relative min-h-[22rem] w-full cursor-grab overflow-auto rounded border border-border bg-muted/20 active:cursor-grabbing"
-					style={{
-						backgroundImage:
-							"radial-gradient(circle, currentColor 0.75px, transparent 0.75px)",
-						backgroundSize: "18px 18px"
-					}}
-					onPointerDown={(event) => {
-						if (
-							event.target instanceof Element &&
-							event.target.closest("button, input, textarea") !== null
-						) {
-							return
-						}
-						panOriginRef.current = { x: event.clientX, y: event.clientY }
-					}}
-					onPointerMove={(event) => {
-						const origin = panOriginRef.current
-						if (origin === null) {
-							return
-						}
-						const dx = Math.round(event.clientX - origin.x)
-						const dy = Math.round(event.clientY - origin.y)
-						if (dx !== 0 || dy !== 0) {
-							panOriginRef.current = { x: event.clientX, y: event.clientY }
-							send(MindMapViewerEvents.PanBy({ dx, dy }))
-						}
-					}}
-					onPointerUp={() => {
-						panOriginRef.current = null
-					}}
-					onPointerLeave={() => {
-						panOriginRef.current = null
-					}}
-				>
-					{canvasTreeContent}
-				</div>
-			)}
 
-			<MindMapSelectedInspector
-				copy={copy}
-				locale={locale}
-				surface={surface}
-				docScopeKey={docScopeKey}
-				activeNode={activeNode}
-				breadcrumb={breadcrumb}
-				inspectorViewMode={inspectorViewMode}
-				titleInputRef={inspectorTitleInputRef}
-				inspectorFooter={inspectorFooter}
-				onPatchTitle={(nodeId, label) => scheduleNodePatch({ nodeId, label })}
-				onPatchDetail={(nodeId, detailMarkdown) =>
-					scheduleNodePatch({ nodeId, detailMarkdown })
-				}
-				onSelectCategory={handleSelectCategory}
-				onFlushEdits={flushPendingPatch}
-				onSetViewMode={handleSetViewMode}
-				onSelectNodeForAi={onSelectNodeForAi}
-			/>
+					<MindMapSelectedInspector
+						copy={copy}
+						locale={locale}
+						surface={surface}
+						docScopeKey={docScopeKey}
+						activeNode={activeNode}
+						breadcrumb={breadcrumb}
+						inspectorViewMode={inspectorViewMode}
+						titleInputRef={inspectorTitleInputRef}
+						inspectorFooter={inspectorFooter}
+						onPatchTitle={(nodeId, label) =>
+							scheduleNodePatch({ nodeId, label })
+						}
+						onPatchDetail={(nodeId, detailMarkdown) =>
+							scheduleNodePatch({ nodeId, detailMarkdown })
+						}
+						onSelectCategory={handleSelectCategory}
+						onFlushEdits={flushPendingPatch}
+						onSetViewMode={handleSetViewMode}
+						onSelectNodeForAi={onSelectNodeForAi}
+					/>
+				</>
+			)}
 		</div>
 	)
 }
@@ -1747,6 +1853,7 @@ export function MindMapTreeViewer({
 	machineAtom,
 	locale = "vi",
 	surface = "embedded",
+	canvasHeaderSlot,
 	inspectorFooter,
 	onSelectNodeForAi,
 	onExportJson,
@@ -1761,6 +1868,7 @@ export function MindMapTreeViewer({
 				root={root}
 				locale={locale}
 				surface={surface}
+				canvasHeaderSlot={canvasHeaderSlot}
 				inspectorFooter={inspectorFooter}
 				onSelectNodeForAi={onSelectNodeForAi}
 				onExportJson={onExportJson}
@@ -1776,6 +1884,7 @@ export function MindMapTreeViewer({
 				root={root}
 				locale={locale}
 				surface={surface}
+				canvasHeaderSlot={canvasHeaderSlot}
 				inspectorFooter={inspectorFooter}
 				onSelectNodeForAi={onSelectNodeForAi}
 				onExportJson={onExportJson}

@@ -29,7 +29,7 @@ import {
 	RapidQuizViewer
 } from "@ahademy/ui"
 import { AsyncResult } from "effect/reactivity"
-import { useMemo, useRef } from "react"
+import { type ReactNode, useMemo, useRef } from "react"
 import { useI18n } from "../../../i18n"
 import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
 import {
@@ -144,6 +144,7 @@ export interface StudyStudioStageProps {
 	readonly onUpdateCustomBranchLabel: (value: string) => void
 	readonly onSetCustomMindMapJson: (json: string | null) => void
 	readonly onSetImportedQuizJson: (json: string | null) => void
+	readonly mindMapCanvasHeaderSlot?: ReactNode | undefined
 	readonly onAskAiAboutExercise?:
 		| ((request: QuestionAiCoachingRequest) => void)
 		| undefined
@@ -169,6 +170,7 @@ export function StudyStudioStage({
 	onUpdateCustomBranchLabel,
 	onSetCustomMindMapJson,
 	onSetImportedQuizJson,
+	mindMapCanvasHeaderSlot,
 	onAskAiAboutExercise
 }: StudyStudioStageProps) {
 	const { locale, t } = useI18n()
@@ -604,14 +606,14 @@ export function StudyStudioStage({
 						className="space-y-2"
 					>
 						<div className="flex items-center justify-between gap-2">
-							<p className="text-[11px] font-semibold text-foreground">
+							<p className="text-[11px] font-medium text-muted-foreground">
 								{t.studio.mindmapAddBranchTitle}
 							</p>
 							<Button
 								type="button"
 								variant="ghost"
 								size="xs"
-								className="h-6 px-2 text-[11px]"
+								className="h-6 px-1.5 text-[11px] font-medium text-muted-foreground hover:not-disabled:text-foreground"
 								data-slot="mindmap-reset-default-btn"
 								onClick={handleResetMindMap}
 							>
@@ -637,7 +639,7 @@ export function StudyStudioStage({
 								data-slot="studio-add-mindmap-branch-btn"
 								disabled={customBranchLabel.trim().length === 0}
 								onClick={handleAddMindMapBranch}
-								className="bg-primary/15 text-foreground hover:not-disabled:bg-primary/25"
+								className="bg-secondary text-secondary-foreground hover:not-disabled:bg-accent"
 							>
 								{t.studio.mindmapAddBranchBtn}
 							</InputGroup.Button>
@@ -648,6 +650,7 @@ export function StudyStudioStage({
 				return (
 					<MindMapTreeViewer
 						{...mindMapViewerProps}
+						canvasHeaderSlot={mindMapCanvasHeaderSlot}
 						inspectorFooter={compactBranchForm}
 					/>
 				)
