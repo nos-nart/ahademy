@@ -11,6 +11,7 @@ import {
 	MindMapTreeViewer,
 	RapidQuizViewer
 } from "../src/index"
+import { shouldSkipMindMapShortcut } from "../src/study-studio/MindMapTreeViewer"
 
 const TEST_PACK: ConceptPack = {
 	conceptId: ConceptId.makeUnsafe("phys-12-harmonic-spring"),
@@ -291,5 +292,43 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 		expect(canvasHtml).not.toContain("rounded-2xl")
 		expect(canvasHtml).not.toContain("rounded-xl")
 		expect(canvasHtml).not.toContain("backdrop-blur")
+	})
+
+	it("skips Mind Map keyboard shortcuts on toolbar/inspector buttons and editable inputs while allowing node buttons", () => {
+		const toolbarButton = {
+			tagName: "BUTTON",
+			dataset: { slot: "mind-map-mode-preview" },
+			closest: () => ({ dataset: { slot: "mind-map-mode-preview" } })
+		}
+		const snippetChipIcon = {
+			tagName: "SVG",
+			closest: () => ({ dataset: { slot: "stem-snippet-frac" } })
+		}
+		const nodeButton = {
+			tagName: "BUTTON",
+			dataset: { slot: "mind-map-node-0.1" },
+			closest: () => ({ dataset: { slot: "mind-map-node-0.1" } })
+		}
+		const canvasRoot = {
+			tagName: "DIV",
+			dataset: { slot: "mind-map-tree-viewer" },
+			closest: () => null
+		}
+		const titleInput = {
+			tagName: "INPUT",
+			closest: () => null
+		}
+		const codeMirrorEditable = {
+			tagName: "DIV",
+			isContentEditable: true,
+			closest: () => null
+		}
+
+		expect(shouldSkipMindMapShortcut(toolbarButton)).toBe(true)
+		expect(shouldSkipMindMapShortcut(snippetChipIcon)).toBe(true)
+		expect(shouldSkipMindMapShortcut(titleInput)).toBe(true)
+		expect(shouldSkipMindMapShortcut(codeMirrorEditable)).toBe(true)
+		expect(shouldSkipMindMapShortcut(nodeButton)).toBe(false)
+		expect(shouldSkipMindMapShortcut(canvasRoot)).toBe(false)
 	})
 })

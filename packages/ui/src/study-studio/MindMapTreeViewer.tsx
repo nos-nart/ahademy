@@ -618,6 +618,21 @@ function MindMapSelectedInspector({
 		| undefined
 }) {
 	const isRootNode = activeNode.id === "0"
+	const titleInputRefCallback = useMemo(
+		() => (input: HTMLInputElement | null) => {
+			titleInputRef.current = input
+			if (input === null) {
+				return
+			}
+			if (typeof document !== "undefined" && document.activeElement === input) {
+				return
+			}
+			if (input.value !== activeNode.label) {
+				input.value = activeNode.label
+			}
+		},
+		[titleInputRef, activeNode.label]
+	)
 
 	const headerContent = (
 		<div className="shrink-0 space-y-2.5 border-b-2 border-border px-4 py-3">
@@ -632,7 +647,7 @@ function MindMapSelectedInspector({
 
 			<Input
 				key={activeNode.id}
-				ref={titleInputRef}
+				ref={titleInputRefCallback}
 				data-slot="mind-map-edit-label-input"
 				defaultValue={activeNode.label}
 				placeholder={copy.labelPlaceholder}
@@ -834,17 +849,45 @@ interface PendingNodePatch {
 	readonly category?: MindMapNodeCategory | undefined
 }
 
-function isEditableTarget(target: EventTarget | null): boolean {
-	if (!(target instanceof HTMLElement)) {
+export interface MindMapShortcutTargetLike {
+	readonly tagName?: string
+	readonly isContentEditable?: boolean
+	readonly dataset?: Readonly<Record<string, string | undefined>>
+	readonly closest?: (selector: string) => {
+		readonly dataset?: Readonly<Record<string, string | undefined>>
+	} | null
+}
+
+export function shouldSkipMindMapShortcut(
+	target: EventTarget | MindMapShortcutTargetLike | null
+): boolean {
+	if (target === null || typeof target !== "object") {
 		return false
 	}
-	const tag = target.tagName
-	return (
+	const element = target as MindMapShortcutTargetLike
+	const tag = (element.tagName ?? "").toUpperCase()
+	if (
 		tag === "INPUT" ||
 		tag === "TEXTAREA" ||
 		tag === "SELECT" ||
-		target.isContentEditable
-	)
+		element.isContentEditable === true
+	) {
+		return true
+	}
+	const interactive =
+		typeof element.closest === "function"
+			? element.closest(
+					'button, a, [role="button"], [role="tab"], [role="menuitem"], input, textarea, select, [contenteditable="true"]'
+				)
+			: null
+	if (interactive !== null) {
+		const slot = interactive.dataset?.["slot"]
+		if (typeof slot === "string" && slot.startsWith("mind-map-node-")) {
+			return false
+		}
+		return true
+	}
+	return false
 }
 
 function MindMapTreeViewerBody({
@@ -939,17 +982,17 @@ function MindMapTreeViewerBody({
 		}
 	}
 
-	const applyNodePatch = (patch: PendingNodePatch) => {
+	const applyNodePatch = (patch: PendingNodePatch): boolean => {
 		const currentRoot = liveRootRef.current
 		const trail = resolveMindMapNodePath(currentRoot, patch.nodeId)
 		const existing = trail[trail.length - 1]
 		if (existing === undefined || existing.id !== patch.nodeId) {
-			return
+			return false
 		}
 		const nextLabel =
 			patch.label !== undefined ? patch.label.trim() : existing.label
 		if (nextLabel.length === 0) {
-			return
+			return false
 		}
 		const nextDetail =
 			patch.detailMarkdown !== undefined
@@ -964,7 +1007,7 @@ function MindMapTreeViewerBody({
 			(existing.detailMarkdown ?? "") === nextDetail &&
 			existing.category === nextCategory
 		) {
-			return
+			return false
 		}
 		const preview = compileMindMapOps(currentRoot, [
 			{
@@ -987,15 +1030,17 @@ function MindMapTreeViewerBody({
 			liveRootRef.current = preview.nextRoot
 			onRootChangeRef.current?.(preview.nextRoot)
 		}
+		return preview.changed
 	}
 
-	const flushPendingPatch = () => {
+	const flushPendingPatch = (): boolean => {
 		cancelAutosaveTimer()
 		const pending = pendingPatchRef.current
 		pendingPatchRef.current = null
 		if (pending !== null) {
-			applyNodePatch(pending)
+			return applyNodePatch(pending)
 		}
+		return false
 	}
 
 	const scheduleNodePatch = (patch: PendingNodePatch) => {
@@ -1203,9 +1248,9 @@ function MindMapTreeViewerBody({
 	}
 
 	const handleUndo = () => {
-		cancelAutosaveTimer()
-		pendingPatchRef.current = null
-		const previous = past[past.length - 1]
+		const preFlushRoot = liveRootRef.current
+		const didFlush = flushPendingPatch()
+		const previous = didFlush ? preFlushRoot : past[past.length - 1]
 		if (previous === undefined) {
 			return
 		}
@@ -1216,8 +1261,10 @@ function MindMapTreeViewerBody({
 	}
 
 	const handleRedo = () => {
-		cancelAutosaveTimer()
-		pendingPatchRef.current = null
+		const didFlush = flushPendingPatch()
+		if (didFlush) {
+			return
+		}
 		const next = future[0]
 		if (next === undefined) {
 			return
@@ -1483,14 +1530,24 @@ function MindMapTreeViewerBody({
 	)
 
 	const dotStep = Math.max(12, Math.round(20 * zoom))
+	const rootRefCallback = useMemo(
+		() => (el: HTMLDivElement | null) => {
+			if (el === null && autosaveTimerRef.current !== null) {
+				clearTimeout(autosaveTimerRef.current)
+				autosaveTimerRef.current = null
+			}
+		},
+		[]
+	)
 
 	return (
 		<div
+			ref={rootRefCallback}
 			data-slot="mind-map-tree-viewer"
 			data-surface={surface}
 			tabIndex={0}
 			onKeyDown={(event) => {
-				if (isEditableTarget(event.target)) {
+				if (shouldSkipMindMapShortcut(event.target)) {
 					return
 				}
 				const lowerKey = event.key.toLowerCase()

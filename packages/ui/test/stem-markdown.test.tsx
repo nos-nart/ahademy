@@ -352,6 +352,8 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(editorHtml).toContain('data-slot="stem-markdown-editor-toolbar"')
 		expect(editorHtml).toContain('role="toolbar"')
 		expect(editorHtml).toContain('data-slot="stem-markdown-editor-surface"')
+		expect(editorHtml).toContain('data-slot="stem-markdown-editor-ssr-fallback"')
+		expect(editorHtml).toContain("Tính số mol $n = \\frac{m}{M}$")
 		expect(editorHtml).toContain('data-has-value="true"')
 		const tabIndexZeroMatches = editorHtml.match(/tabIndex="0"|tabindex="0"/g)
 		expect(tabIndexZeroMatches).toHaveLength(1)
@@ -372,6 +374,7 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 			/>
 		)
 		expect(readOnlyHtml).not.toContain('data-slot="stem-markdown-editor-toolbar"')
+		expect(readOnlyHtml).toContain('data-slot="stem-markdown-editor-ssr-fallback"')
 		expect(readOnlyHtml).toContain('data-has-value="false"')
 	})
 })

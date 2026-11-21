@@ -77,6 +77,7 @@ export function StemMarkdownEditor({
 	const resolvedPlaceholder = placeholder ?? copy.defaultPlaceholder
 	const resolvedAriaLabel = ariaLabel ?? copy.editorAriaLabel
 
+	const [isEditorMounted, setIsEditorMounted] = useState(false)
 	const mountRef = useRef<HTMLDivElement | null>(null)
 	const viewRef = useRef<EditorView | null>(null)
 	const onChangeRef = useRef(onChange)
@@ -146,11 +147,13 @@ export function StemMarkdownEditor({
 			parent: container
 		})
 		viewRef.current = view
+		setIsEditorMounted(true)
 
 		return () => {
 			view.destroy()
 			viewRef.current = null
 			mountedDocIdRef.current = null
+			setIsEditorMounted(false)
 		}
 	}, [docId, readOnly, resolvedPlaceholder, resolvedAriaLabel])
 
@@ -253,11 +256,26 @@ export function StemMarkdownEditor({
 					))}
 				</div>
 			) : null}
+			{!isEditorMounted ? (
+				<pre
+					data-slot="stem-markdown-editor-ssr-fallback"
+					aria-label={resolvedAriaLabel}
+					className={cn(
+						"m-0 flex-1 overflow-auto px-3 py-2.5 font-sans text-sm leading-relaxed whitespace-pre-wrap",
+						value.length > 0 ? "text-foreground" : "text-muted-foreground"
+					)}
+				>
+					{value.length > 0 ? value : resolvedPlaceholder}
+				</pre>
+			) : null}
 			<div
 				ref={mountRef}
 				data-slot="stem-markdown-editor-surface"
 				data-has-value={value.length > 0 ? "true" : "false"}
-				className="min-h-0 flex-1 overflow-hidden"
+				className={cn(
+					"min-h-0 flex-1 overflow-hidden",
+					!isEditorMounted && "hidden"
+				)}
 			/>
 		</div>
 	)
