@@ -5,7 +5,8 @@ import {
 	ProviderConfigEvents,
 	ProviderConfigRoot,
 	StorageService,
-	TUTOR_THREADS_STORAGE_KEY
+	TUTOR_THREADS_STORAGE_KEY,
+	TutorThreadId
 } from "@ahademy/domain"
 import { Effect, Layer } from "effect"
 import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity"
@@ -13,6 +14,12 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
 import { AhademyAppShell } from "../src/AhademyAppShell"
 import { ByokHomeworkSolverDrawer } from "../src/ByokHomeworkSolverDrawer"
+import {
+	resolveActiveProviderSetupPrompt,
+	resolveInitialActiveQueueItemId,
+	sanitizePersistedFollowUpMessages
+} from "../src/domains/curriculum/byok-provider-status"
+import { MESSAGES } from "../src/i18n"
 import { AhademyAtomRegistryProvider } from "../src/shared/atom-registry"
 import {
 	createProviderConfigMachineAtom,
@@ -51,41 +58,73 @@ function waitForAtomValue<A>(
 }
 
 describe("ByokHomeworkSolverDrawer behavior", () => {
-	it("renders the initial state with proper data slots", () => {
-		const html = renderToStaticMarkup(<ByokHomeworkSolverDrawer />)
+	it("renders the initial unconfigured setup prompt and unified provider settings dialog slots", () => {
+		const closedHtml = renderToStaticMarkup(<ByokHomeworkSolverDrawer />)
+		expect(closedHtml).toContain('data-slot="byok-tutor-drawer"')
+		expect(closedHtml).toContain('data-slot="tutor-provider-settings-trigger"')
+		expect(closedHtml).toContain('data-slot="tutor-provider-setup-prompt"')
+		expect(closedHtml).toContain('data-prompt-kind="missing_api_key"')
+		expect(closedHtml).toContain('data-slot="tutor-prompt-open-settings-btn"')
+		expect(closedHtml).not.toContain('data-slot="byok-drawer-tabs"')
+		expect(closedHtml).toContain("gemini-2.5-flash")
 
-		expect(html).toContain('data-slot="byok-provider-select"')
-		expect(html).toContain('data-slot="byok-model-select"')
-		expect(html).toContain('data-slot="byok-custom-model-input"')
-		expect(html).toContain('data-slot="byok-test-connection-button"')
-		expect(html).toContain("Gemini")
-		expect(html).toContain("gemini-2.5-flash")
+		const openHtml = renderToStaticMarkup(
+			<ByokHomeworkSolverDrawer defaultProviderSettingsOpen />
+		)
+		expect(openHtml).toContain('data-slot="tutor-provider-settings-dialog"')
+		expect(openHtml).toContain('data-slot="provider-dialog-master-list"')
+		expect(openHtml).toContain('data-slot="byok-custom-model-input"')
+		expect(openHtml).toContain('data-slot="byok-test-connection-button"')
+		expect(openHtml).toContain("Gemini")
+		expect(openHtml).toContain("gemini-2.5-flash")
 	})
 
-	it("renders provider-specific configuration panels correctly", () => {
-		const ollamaHtml = renderToStaticMarkup(
+	it("renders provider-specific configuration panels and local connection prompts correctly", () => {
+		const ollamaClosedHtml = renderToStaticMarkup(
 			<ByokHomeworkSolverDrawer initialProvider="ollama" />
+		)
+		expect(ollamaClosedHtml).toContain(
+			'data-slot="tutor-provider-setup-prompt"'
+		)
+		expect(ollamaClosedHtml).toContain('data-prompt-kind="local_not_connected"')
+		expect(ollamaClosedHtml).toContain(
+			'data-slot="tutor-prompt-test-connection-btn"'
+		)
+
+		const ollamaHtml = renderToStaticMarkup(
+			<ByokHomeworkSolverDrawer
+				initialProvider="ollama"
+				defaultProviderSettingsOpen
+			/>
 		)
 		expect(ollamaHtml).toContain('data-slot="byok-local-server-panel"')
 		expect(ollamaHtml).toContain('data-slot="byok-ollama-cors-hint"')
 		expect(ollamaHtml).toContain('data-slot="byok-local-keyless-badge"')
 
 		const openaiHtml = renderToStaticMarkup(
-			<ByokHomeworkSolverDrawer initialProvider="openai" />
+			<ByokHomeworkSolverDrawer
+				initialProvider="openai"
+				defaultProviderSettingsOpen
+			/>
 		)
 		expect(openaiHtml).not.toContain('data-slot="byok-local-server-panel"')
 	})
 
 	it("renders manual question structure when intake mode is manual_structured", () => {
 		const html = renderToStaticMarkup(
-			<ByokHomeworkSolverDrawer initialIntakeMode="manual_structured" />
+			<ByokHomeworkSolverDrawer
+				initialIntakeMode="manual_structured"
+				defaultProviderSettingsOpen
+			/>
 		)
 		expect(html).toBeDefined()
 		expect(html).toContain('data-slot="byok-custom-model-input"')
 	})
 
-	it("handles API key input and display", () => {
-		const html = renderToStaticMarkup(<ByokHomeworkSolverDrawer />)
+	it("handles API key input and display in the unified provider dialog", () => {
+		const html = renderToStaticMarkup(
+			<ByokHomeworkSolverDrawer defaultProviderSettingsOpen />
+		)
 		expect(html).toContain('data-slot="sensitive-input-container"')
 	})
 
@@ -94,12 +133,14 @@ describe("ByokHomeworkSolverDrawer behavior", () => {
 		expect(html).not.toContain('data-slot="byok-connection-status-badge"')
 	})
 
-	it("renders /tutor inside AhademyAppShell cleanly via ProviderConfigMachine", () => {
+	it("renders /tutor inside AhademyAppShell cleanly via ProviderConfigMachine with immediate setup prompt when unconfigured", () => {
 		const tutorShellHtml = renderToStaticMarkup(
 			<AhademyAppShell initialTab="tutor" />
 		)
 		expect(tutorShellHtml).toContain('data-layout="tutor-fullscreen"')
 		expect(tutorShellHtml).toContain('data-slot="byok-tutor-page"')
+		expect(tutorShellHtml).toContain('data-slot="tutor-provider-setup-prompt"')
+		expect(tutorShellHtml).toContain('data-prompt-kind="missing_api_key"')
 	})
 
 	it("hydrates and persists all ProviderConfigMachine mutations through ProviderConfigServiceLive + in-memory StorageService", async () => {
@@ -175,12 +216,27 @@ describe("ByokHomeworkSolverDrawer behavior", () => {
 				<AhademyAtomRegistryProvider registry={registry}>
 					<ByokHomeworkSolverDrawer
 						initialProvider="gemini"
+						defaultProviderSettingsOpen
 						providerConfigMachine={machineAtom}
 					/>
 				</AhademyAtomRegistryProvider>
 			)
 			expect(hydratedDrawerHtml).toContain('data-slot="byok-tutor-drawer"')
-			expect(hydratedDrawerHtml).toContain('data-slot="byok-provider-select"')
+			expect(hydratedDrawerHtml).toContain(
+				'data-slot="tutor-provider-settings-dialog"'
+			)
+			if (AsyncResult.isSuccess(hydrated)) {
+				expect(
+					resolveActiveProviderSetupPrompt({
+						provider: "gemini",
+						selectedModel: "gemini-2.5-flash",
+						hasKey: hydrated.value.value.apiKeys.gemini.trim().length > 0,
+						probe: undefined,
+						byokMessages: MESSAGES.vi.byok,
+						workspaceCopy: MESSAGES.vi.tutorWorkspace
+					})
+				).toBeNull()
+			}
 
 			registry.set(
 				machineAtom.send,
@@ -361,5 +417,141 @@ describe("ByokHomeworkSolverDrawer behavior", () => {
 			unmount()
 			registry.dispose()
 		}
+	})
+
+	it("derives immediate setup prompts across missing-key, unverified-local, failed-probe, and ready states", () => {
+		const messages = MESSAGES.vi
+		const missingKey = resolveActiveProviderSetupPrompt({
+			provider: "gemini",
+			selectedModel: "gemini-2.5-flash",
+			hasKey: false,
+			probe: undefined,
+			byokMessages: messages.byok,
+			workspaceCopy: messages.tutorWorkspace
+		})
+		expect(missingKey?.kind).toBe("missing_api_key")
+		expect(missingKey?.canTestInline).toBe(false)
+
+		const cloudReady = resolveActiveProviderSetupPrompt({
+			provider: "gemini",
+			selectedModel: "gemini-2.5-flash",
+			hasKey: true,
+			probe: undefined,
+			byokMessages: messages.byok,
+			workspaceCopy: messages.tutorWorkspace
+		})
+		expect(cloudReady).toBeNull()
+
+		const localUnchecked = resolveActiveProviderSetupPrompt({
+			provider: "lmstudio",
+			selectedModel: "qwen2.5-math-7b-instruct",
+			hasKey: false,
+			localBaseUrl: "http://localhost:1234/v1",
+			probe: undefined,
+			byokMessages: messages.byok,
+			workspaceCopy: messages.tutorWorkspace
+		})
+		expect(localUnchecked?.kind).toBe("local_not_connected")
+		expect(localUnchecked?.canTestInline).toBe(true)
+
+		const localReady = resolveActiveProviderSetupPrompt({
+			provider: "lmstudio",
+			selectedModel: "qwen2.5-math-7b-instruct",
+			hasKey: false,
+			localBaseUrl: "http://localhost:1234/v1",
+			probe: {
+				provider: "lmstudio",
+				status: "ready",
+				authStatus: "authenticated",
+				endpoint: "http://localhost:1234/v1",
+				latencyMs: 12,
+				discoveredModels: ["qwen2.5-math-7b-instruct"],
+				selectedModelAvailable: true,
+				failure: null
+			},
+			byokMessages: messages.byok,
+			workspaceCopy: messages.tutorWorkspace
+		})
+		expect(localReady).toBeNull()
+
+		const failedProbe = resolveActiveProviderSetupPrompt({
+			provider: "lmstudio",
+			selectedModel: "qwen2.5-math-7b-instruct",
+			hasKey: false,
+			localBaseUrl: "http://localhost:1234/v1",
+			probe: {
+				provider: "lmstudio",
+				status: "unreachable",
+				authStatus: "unknown",
+				endpoint: "http://localhost:1234/v1",
+				latencyMs: 18,
+				discoveredModels: [],
+				selectedModelAvailable: false,
+				failure: {
+					class: "local_unreachable_or_cors",
+					message: "Failed to fetch",
+					statusCode: null,
+					retryable: true
+				}
+			},
+			byokMessages: messages.byok,
+			workspaceCopy: messages.tutorWorkspace
+		})
+		expect(failedProbe?.kind).toBe("connection_failed")
+		expect(failedProbe?.tone).toBe("error")
+		expect(failedProbe?.canTestInline).toBe(true)
+	})
+
+	it("sanitizes orphaned empty assistant placeholders and keeps mode='drawer' clean without resurrecting unrelated persisted threads", () => {
+		const cleaned = sanitizePersistedFollowUpMessages([
+			{ id: "u-1", role: "user", content: "Câu hợp lệ" },
+			{ id: "a-1", role: "assistant", content: "Trả lời hợp lệ" },
+			{ id: "u-2", role: "user", content: "Câu bị lỗi mạng" },
+			{ id: "a-2", role: "assistant", content: "   " }
+		])
+		expect(cleaned).toEqual([
+			{ id: "u-1", role: "user", content: "Câu hợp lệ" },
+			{ id: "a-1", role: "assistant", content: "Trả lời hợp lệ" }
+		])
+
+		const persistedQueue = [
+			{
+				queueItemId: "q-item-math25-q2",
+				threadId: TutorThreadId.makeUnsafe("ahademy-byok-q-item-math25-q2")
+			}
+		]
+		// Opening drawer without an explicit question handoff starts fresh (null).
+		expect(
+			resolveInitialActiveQueueItemId(
+				persistedQueue,
+				"q-item-math25-q2",
+				null,
+				"drawer"
+			)
+		).toBeNull()
+		// Opening drawer WITH an explicit handoff resumes that exact question.
+		expect(
+			resolveInitialActiveQueueItemId(
+				persistedQueue,
+				"q-item-math25-q2",
+				"q-item-math25-q2",
+				"drawer"
+			)
+		).toBe("q-item-math25-q2")
+		// Opening /tutor page restores the last active persisted thread.
+		expect(
+			resolveInitialActiveQueueItemId(
+				persistedQueue,
+				"q-item-math25-q2",
+				null,
+				"page"
+			)
+		).toBe("q-item-math25-q2")
+
+		const drawerHtml = renderToStaticMarkup(
+			<ByokHomeworkSolverDrawer mode="drawer" />
+		)
+		expect(drawerHtml).toContain('data-slot="tutor-chat-empty-state"')
+		expect(drawerHtml).toContain('data-slot="tutor-provider-setup-prompt"')
 	})
 })

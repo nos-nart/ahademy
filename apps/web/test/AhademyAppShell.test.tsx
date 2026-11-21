@@ -86,7 +86,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(html).not.toContain('data-slot="open-admin-lesson-builder-btn"')
 		expect(html).toContain('data-slot="header-login-button"')
 		expect(html).toContain("Đăng nhập")
-		expect(html).toContain("Trợ lý AI (BYOK)")
+		expect(html).toContain("Gia sư AI")
 		expect(html).toContain("Tính khối lượng chất từ số mol và phản ứng")
 		expect(html).toContain('data-slot="navigation-menu"')
 		expect(html).toContain('data-slot="navigation-menu-trigger"')
@@ -110,6 +110,8 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			/<header data-slot="app-header"[\s\S]*?<\/header>/
 		)
 		expect(headerMatch?.[0]).toBeDefined()
+		expect(headerMatch?.[0]).toContain("Gia sư AI")
+		expect(headerMatch?.[0]).not.toContain("Trợ lý AI (BYOK)")
 		expect(headerMatch?.[0]).toContain('data-slot="user-avatar-trigger"')
 		expect(headerMatch?.[0]).not.toContain("Quản trị đề thi")
 		expect(headerMatch?.[0]).not.toContain('data-slot="button-group"')
@@ -1553,17 +1555,18 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			/>
 		)
 		expect(drawerChatHtml).toContain('data-slot="byok-tutor-drawer"')
-		expect(drawerChatHtml).toContain('data-slot="byok-drawer-tabs"')
-		expect(drawerChatHtml).toContain('data-slot="byok-drawer-tab-chat"')
+		expect(drawerChatHtml).not.toContain('data-slot="byok-drawer-tabs"')
+		expect(drawerChatHtml).not.toContain('data-slot="byok-drawer-tab-chat"')
 		expect(drawerChatHtml).not.toContain('data-slot="byok-drawer-tab-problem"')
 		expect(drawerChatHtml).not.toContain(
 			'data-slot="byok-drawer-problem-panel"'
 		)
-		expect(drawerChatHtml).toContain('data-slot="byok-drawer-tab-settings"')
-		expect(drawerChatHtml).toContain('aria-controls=')
-		expect(drawerChatHtml).toContain('aria-labelledby=')
-		expect(drawerChatHtml).toContain('tabindex="0"')
-		expect(drawerChatHtml).toContain('tabindex="-1"')
+		expect(drawerChatHtml).not.toContain('data-slot="byok-drawer-tab-settings"')
+		expect(drawerChatHtml).not.toContain('data-slot="byok-config-readiness-bar"')
+		expect(drawerChatHtml).toContain('data-slot="tutor-provider-settings-trigger"')
+		expect(drawerChatHtml).toContain('data-slot="tutor-provider-setup-prompt"')
+		expect(drawerChatHtml).toContain('data-prompt-kind="missing_api_key"')
+		expect(drawerChatHtml).toContain('data-slot="tutor-prompt-open-settings-btn"')
 		expect(drawerChatHtml).toContain('data-slot="ai-provider-icon"')
 		expect(drawerChatHtml).toContain('data-provider="gemini"')
 		expect(drawerChatHtml).toContain('data-slot="byok-followup-chat"')
@@ -1576,8 +1579,6 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(drawerChatHtml).toContain('data-slot="tutor-composer-surface"')
 		expect(drawerChatHtml).toContain("<textarea")
 		expect(drawerChatHtml).toContain('data-slot="composer-model-picker-trigger"')
-		expect(drawerChatHtml).toContain('data-slot="byok-config-readiness-bar"')
-		expect(drawerChatHtml).toContain('data-slot="input-group"')
 		expect(drawerChatHtml).toContain('data-slot="byok-close-drawer-button"')
 		expect(drawerChatHtml).not.toContain(
 			'data-slot="composer-skill-trigger-button"'
@@ -1595,6 +1596,17 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(drawerChatHtml).toMatch(
 			/data-slot="composer-provider-settings-btn"[^>]*data-variant="ghost"/
+		)
+
+		const drawerDialogHtml = renderToStaticMarkup(
+			<ByokHomeworkSolverDrawer
+				mode="drawer"
+				defaultProviderSettingsOpen
+				onCloseDrawer={() => {}}
+			/>
+		)
+		expect(drawerDialogHtml).toContain(
+			'data-slot="tutor-provider-settings-dialog"'
 		)
 
 		const freedrawEl: WhiteboardElement = {

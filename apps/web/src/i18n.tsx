@@ -397,8 +397,6 @@ export interface I18nMessages {
 		readonly otherLessonsHeading: string
 		readonly sourceLessonLabel: string
 		readonly providerSetupToggleLabel: string
-		readonly drawerTabChatLabel: string
-		readonly drawerTabSettingsLabel: string
 		readonly composerSkillHint: string
 		readonly emptyChatHeading: string
 		readonly emptyChatHint: string
@@ -449,6 +447,21 @@ export interface I18nMessages {
 		readonly detachLessonAria: string
 		readonly lessonPickerTitle: string
 		readonly noLessonLinked: string
+		readonly setupPromptMissingKeyTitle: string
+		readonly setupPromptMissingKeyBodyFormat: (
+			provider: string,
+			model: string
+		) => string
+		readonly setupPromptLocalUnverifiedTitle: string
+		readonly setupPromptLocalUnverifiedBodyFormat: (
+			provider: string,
+			model: string,
+			endpoint: string
+		) => string
+		readonly setupPromptFailedTitle: string
+		readonly setupPromptConfigureAction: string
+		readonly setupPromptTestAction: string
+		readonly setupPromptRetryAction: string
 	}
 	readonly admin: {
 		readonly sectionAria: string
@@ -989,11 +1002,6 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 				{},
 				opt
 			),
-			drawerTabChatLabel: m.tutor_workspace_drawer_tab_chat_label({}, opt),
-			drawerTabSettingsLabel: m.tutor_workspace_drawer_tab_settings_label(
-				{},
-				opt
-			),
 			composerSkillHint: m.tutor_workspace_composer_skill_hint({}, opt),
 			emptyChatHeading: m.tutor_workspace_empty_chat_heading({}, opt),
 			emptyChatHint: m.tutor_workspace_empty_chat_hint({}, opt),
@@ -1083,7 +1091,35 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			attachLessonAction: m.tutor_workspace_attach_lesson_action({}, opt),
 			detachLessonAria: m.tutor_workspace_detach_lesson_aria({}, opt),
 			lessonPickerTitle: m.tutor_workspace_lesson_picker_title({}, opt),
-			noLessonLinked: m.tutor_workspace_no_lesson_linked({}, opt)
+			noLessonLinked: m.tutor_workspace_no_lesson_linked({}, opt),
+			setupPromptMissingKeyTitle:
+				m.tutor_workspace_setup_prompt_missing_key_title({}, opt),
+			setupPromptMissingKeyBodyFormat: (provider, model) =>
+				m.tutor_workspace_setup_prompt_missing_key_body(
+					{ provider, model },
+					opt
+				),
+			setupPromptLocalUnverifiedTitle:
+				m.tutor_workspace_setup_prompt_local_unverified_title({}, opt),
+			setupPromptLocalUnverifiedBodyFormat: (provider, model, endpoint) =>
+				m.tutor_workspace_setup_prompt_local_unverified_body(
+					{ provider, model, endpoint },
+					opt
+				),
+			setupPromptFailedTitle: m.tutor_workspace_setup_prompt_failed_title(
+				{},
+				opt
+			),
+			setupPromptConfigureAction:
+				m.tutor_workspace_setup_prompt_configure_action({}, opt),
+			setupPromptTestAction: m.tutor_workspace_setup_prompt_test_action(
+				{},
+				opt
+			),
+			setupPromptRetryAction: m.tutor_workspace_setup_prompt_retry_action(
+				{},
+				opt
+			)
 		},
 		admin: {
 			sectionAria: m.admin_section_aria({}, opt),

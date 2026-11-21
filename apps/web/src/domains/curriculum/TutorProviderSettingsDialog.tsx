@@ -309,6 +309,11 @@ export function TutorProviderSettingsDialog({
 		<Dialog.Root open={open} onOpenChange={onOpenChange}>
 			<Dialog.Content
 				data-slot="tutor-provider-settings-dialog"
+				onKeyDown={(event) => {
+					if (event.key === "Escape") {
+						event.stopPropagation()
+					}
+				}}
 				className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-4xl flex-col overflow-hidden p-0 elevate"
 			>
 				<div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b-2 border-border bg-background px-5 py-3.5 pr-14">

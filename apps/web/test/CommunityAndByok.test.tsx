@@ -124,6 +124,7 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 	it("renders ByokHomeworkSolverDrawer with pre-built student base prompt, Gemini API key input, and generated BackwardStepperDrill", () => {
 		const html = renderToStaticMarkup(
 			<ByokHomeworkSolverDrawer
+				defaultProviderSettingsOpen
 				initialQuestion="Tính tầm bay xa L khi h = 45m, v0 = 20m/s?"
 				initialBreakdown={{
 					title: "Chuyển động ném ngang",
@@ -177,7 +178,7 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 
 		expect(html).toContain("Gia sư AI Suy luận ngược (BYOK)")
 		expect(html).toContain("Google AI Studio Gemini API Key")
-		expect(html).toContain("Prompt mẫu đã tích hợp sẵn")
+		expect(html).toContain('data-slot="tutor-provider-settings-dialog"')
 		expect(html).toContain("Chuyển động ném ngang")
 		expect(html).toContain("L — Tầm bay xa L tính bằng công thức nào?")
 		expect(html).toContain("Chia sẻ với cộng đồng")

@@ -424,7 +424,7 @@ function AhademyByokDrawerOverlay({
 					onClose()
 				}
 			}}
-			className="fixed inset-0 z-50 flex justify-end bg-foreground/25 backdrop-blur-[1px]"
+			className="fixed inset-0 z-50 m-0 flex h-dvh justify-end bg-foreground/25 backdrop-blur-[1px]"
 		>
 			<button
 				type="button"
@@ -434,7 +434,7 @@ function AhademyByokDrawerOverlay({
 			/>
 			<div
 				data-slot="byok-chat-drawer-panel"
-				className="relative z-10 flex h-full w-full max-w-2xl flex-col overflow-hidden border-l-2 border-border bg-background shadow-2xl"
+				className="relative z-10 flex h-full w-full max-w-2xl flex-col overflow-hidden border-l-2 border-border bg-background"
 			>
 				<ByokHomeworkSolverDrawer
 					key={
@@ -977,7 +977,10 @@ function AhademyAppShellBody({
 						}}
 						onSelectConceptId={(nextId) => setSelectedConceptId(nextId)}
 						onBackToLearn={() => selectTab("learn")}
-						onOpenTutorDrawer={() => setIsByokDrawerOpen(true)}
+						onOpenTutorDrawer={() => {
+							setActiveAiRequest(null)
+							setIsByokDrawerOpen(true)
+						}}
 						onOpenTutorPage={() => selectTab("tutor")}
 						onAskAiAboutExercise={(request) => {
 							setActiveAiRequest(request)
@@ -990,7 +993,10 @@ function AhademyAppShellBody({
 					activeConcept={activeConcept}
 					activeAiRequest={activeAiRequest}
 					registry={registry}
-					onClose={() => setIsByokDrawerOpen(false)}
+					onClose={() => {
+						setIsByokDrawerOpen(false)
+						setActiveAiRequest(null)
+					}}
 					activeStudioTool={activeStudioToolOverride ?? initialStudioTool}
 					onFocusStudioTool={(tool) => {
 						setActiveStudioTool(tool)
@@ -1116,15 +1122,6 @@ function AhademyAppShellBody({
 							</NavigationMenuList>
 						</NavigationMenu>
 
-						<Button
-							type="button"
-							size="xs"
-							variant={isByokDrawerOpen ? "default" : "secondary"}
-							onClick={() => setIsByokDrawerOpen((open) => !open)}
-						>
-							{t.nav.byok}
-						</Button>
-
 						{isGuestUser ? (
 							<Button
 								type="button"
@@ -1237,29 +1234,6 @@ function AhademyAppShellBody({
 				data-slot="app-container"
 				className={`${SHELL_CONTAINER_CLASS} flex-1 space-y-8 py-8`}
 			>
-				<AhademyByokDrawerOverlay
-					isOpen={isByokDrawerOpen}
-					activeConcept={activeConcept}
-					activeAiRequest={activeAiRequest}
-					registry={registry}
-					onClose={() => setIsByokDrawerOpen(false)}
-					activeStudioTool={activeStudioToolOverride ?? initialStudioTool}
-					onFocusStudioTool={(tool) => {
-						setActiveStudioTool(tool)
-						setIsByokDrawerOpen(false)
-						selectTab("studio")
-						onNavigateStudioTool?.(tool)
-					}}
-					onOpenStudioPage={() => {
-						setIsByokDrawerOpen(false)
-						selectTab("studio")
-					}}
-					onOpenFullPageTutor={() => {
-						setIsByokDrawerOpen(false)
-						selectTab("tutor")
-					}}
-				/>
-
 				<div
 					key={activeTab}
 					data-slot="route-transition-stage"
@@ -1460,7 +1434,10 @@ function AhademyAppShellBody({
 							onSignOut={() => signOutUserInAtoms(registry)}
 							onSelectLocale={setLocale}
 							onSelectTheme={setTheme}
-							onOpenByokDrawer={() => setIsByokDrawerOpen(true)}
+							onOpenByokDrawer={() => {
+								setActiveAiRequest(null)
+								setIsByokDrawerOpen(true)
+							}}
 						/>
 					)}
 
@@ -1493,6 +1470,32 @@ function AhademyAppShellBody({
 				showAdminNav={isAdminActor}
 				onSelectTab={selectTab}
 				onSelectTheme={setTheme}
+			/>
+
+			<AhademyByokDrawerOverlay
+				isOpen={isByokDrawerOpen}
+				activeConcept={activeConcept}
+				activeAiRequest={activeAiRequest}
+				registry={registry}
+				onClose={() => {
+					setIsByokDrawerOpen(false)
+					setActiveAiRequest(null)
+				}}
+				activeStudioTool={activeStudioToolOverride ?? initialStudioTool}
+				onFocusStudioTool={(tool) => {
+					setActiveStudioTool(tool)
+					setIsByokDrawerOpen(false)
+					selectTab("studio")
+					onNavigateStudioTool?.(tool)
+				}}
+				onOpenStudioPage={() => {
+					setIsByokDrawerOpen(false)
+					selectTab("studio")
+				}}
+				onOpenFullPageTutor={() => {
+					setIsByokDrawerOpen(false)
+					selectTab("tutor")
+				}}
 			/>
 		</div>
 	)

@@ -439,8 +439,6 @@
 	"tutor_workspace_other_lessons_heading": "Lesson Folders",
 	"tutor_workspace_source_lesson_label": "Source Lesson",
 	"tutor_workspace_provider_setup_toggle_label": "Provider & API Key Setup",
-	"tutor_workspace_drawer_tab_chat_label": "Chat",
-	"tutor_workspace_drawer_tab_settings_label": "AI Settings",
 	"tutor_workspace_composer_skill_hint": "Type @ for skills",
 	"tutor_workspace_empty_chat_heading": "What would you like to ask?",
 	"tutor_workspace_empty_chat_hint": "Ask a question below, attach an image/PDF/DOCX, or type @ for skills.",
@@ -490,5 +488,13 @@
 	"tutor_workspace_attach_lesson_action": "Link lesson",
 	"tutor_workspace_detach_lesson_aria": "Unlink lesson",
 	"tutor_workspace_lesson_picker_title": "Link a lesson to this chat",
-	"tutor_workspace_no_lesson_linked": "No lesson linked"
+	"tutor_workspace_no_lesson_linked": "No lesson linked",
+	"tutor_workspace_setup_prompt_missing_key_title": "AI provider API key not configured",
+	"tutor_workspace_setup_prompt_missing_key_body": "{provider} ({model}) does not have an API key yet. Add a key or switch providers to start chatting.",
+	"tutor_workspace_setup_prompt_local_unverified_title": "Local AI server not connected yet",
+	"tutor_workspace_setup_prompt_local_unverified_body": "{provider} ({model}) points to {endpoint}. Test the connection or switch providers in Settings.",
+	"tutor_workspace_setup_prompt_failed_title": "Unable to connect to AI provider",
+	"tutor_workspace_setup_prompt_configure_action": "Configure AI",
+	"tutor_workspace_setup_prompt_test_action": "Test connection",
+	"tutor_workspace_setup_prompt_retry_action": "Retry connection"
 }

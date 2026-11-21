@@ -1,6 +1,12 @@
-import type {
-	ByokProviderFailure,
-	ByokProviderProbeResult
+import {
+	BYOK_PROVIDER_CATALOG,
+	type ByokProviderFailure,
+	type ByokProviderKind,
+	type ByokProviderProbeResult,
+	doesByokProviderRequireApiKey,
+	isByokLocalProvider,
+	resolveByokProviderBaseUrl,
+	type TutorFollowUpTurn
 } from "@ahademy/domain"
 import type { I18nMessages } from "../../i18n"
 
@@ -117,4 +123,143 @@ export const reconcileProbeAfterModelSelection = (
 				}
 	}
 	return existingProbe
+}
+
+export type ActiveProviderSetupPromptKind =
+	| "missing_api_key"
+	| "local_not_connected"
+	| "connection_failed"
+
+export interface ActiveProviderSetupPrompt {
+	readonly kind: ActiveProviderSetupPromptKind
+	readonly tone: "warning" | "error"
+	readonly title: string
+	readonly description: string
+	readonly canTestInline: boolean
+}
+
+/**
+ * Derives whether the active provider/model requires immediate user setup or connection
+ * attention when opening `/tutor` or the slide-over AI drawer.
+ */
+export const resolveActiveProviderSetupPrompt = (input: {
+	readonly provider: ByokProviderKind
+	readonly selectedModel: string
+	readonly hasKey: boolean
+	readonly localBaseUrl?: string | undefined
+	readonly probe: ByokProviderProbeResult | undefined
+	readonly byokMessages: I18nMessages["byok"]
+	readonly workspaceCopy: I18nMessages["tutorWorkspace"]
+}): ActiveProviderSetupPrompt | null => {
+	const catalog = BYOK_PROVIDER_CATALOG[input.provider]
+	if (input.probe !== undefined && input.probe.status !== "ready") {
+		const failureDescription =
+			input.probe.failure !== null
+				? formatByokProviderFailureMessage(
+						input.probe.failure,
+						input.selectedModel,
+						input.byokMessages
+					)
+				: formatConnectionProbeBadge(
+						input.probe,
+						input.selectedModel,
+						input.byokMessages
+					).label
+		return {
+			kind: "connection_failed",
+			tone: "error",
+			title: input.workspaceCopy.setupPromptFailedTitle,
+			description:
+				failureDescription.trim().length > 0
+					? failureDescription
+					: formatConnectionProbeBadge(
+							input.probe,
+							input.selectedModel,
+							input.byokMessages
+						).label,
+			canTestInline: true
+		}
+	}
+	if (doesByokProviderRequireApiKey(input.provider) && !input.hasKey) {
+		return {
+			kind: "missing_api_key",
+			tone: "warning",
+			title: input.workspaceCopy.setupPromptMissingKeyTitle,
+			description: input.workspaceCopy.setupPromptMissingKeyBodyFormat(
+				catalog.label,
+				input.selectedModel
+			),
+			canTestInline: false
+		}
+	}
+	if (isByokLocalProvider(input.provider) && input.probe === undefined) {
+		const endpoint = resolveByokProviderBaseUrl(
+			input.provider,
+			input.localBaseUrl
+		)
+		return {
+			kind: "local_not_connected",
+			tone: "warning",
+			title: input.workspaceCopy.setupPromptLocalUnverifiedTitle,
+			description: input.workspaceCopy.setupPromptLocalUnverifiedBodyFormat(
+				catalog.label,
+				input.selectedModel,
+				endpoint
+			),
+			canTestInline: true
+		}
+	}
+	return null
+}
+
+/**
+ * Strips orphaned empty assistant streaming stubs (and their immediately preceding
+ * unanswered user prompt) so interrupted or failed requests never leave frozen
+ * "awaiting response" rows in hydrated or persisted threads.
+ */
+export const sanitizePersistedFollowUpMessages = (
+	messages: ReadonlyArray<TutorFollowUpTurn>
+): ReadonlyArray<TutorFollowUpTurn> => {
+	if (messages.length === 0) {
+		return messages
+	}
+	const sanitized: Array<TutorFollowUpTurn> = []
+	for (const msg of messages) {
+		if (msg.role === "assistant" && msg.content.trim().length === 0) {
+			const previous = sanitized[sanitized.length - 1]
+			if (previous !== undefined && previous.role === "user") {
+				sanitized.pop()
+			}
+			continue
+		}
+		sanitized.push(msg)
+	}
+	return sanitized
+}
+
+/**
+ * Selects the initial active thread for `/tutor` (`mode === "page"`) or the slide-over
+ * drawer (`mode === "drawer"`). In drawer mode without an explicit question handoff,
+ * always starts on a fresh blank draft instead of resurrecting an unrelated persisted thread.
+ */
+export const resolveInitialActiveQueueItemId = (
+	queue: ReadonlyArray<{ readonly queueItemId: string }>,
+	persistedActiveId: string | undefined,
+	preferredId: string | null,
+	mode: "drawer" | "page" = "page"
+): string | null => {
+	if (
+		preferredId !== null &&
+		queue.some((item) => item.queueItemId === preferredId)
+	) {
+		return preferredId
+	}
+	if (
+		mode === "page" &&
+		persistedActiveId !== undefined &&
+		queue.some((item) => item.queueItemId === persistedActiveId)
+	) {
+		return persistedActiveId
+	}
+	return null
 }

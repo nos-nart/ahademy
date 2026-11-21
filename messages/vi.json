@@ -439,8 +439,6 @@
 	"tutor_workspace_other_lessons_heading": "Thư mục bài học",
 	"tutor_workspace_source_lesson_label": "Bài học nguồn",
 	"tutor_workspace_provider_setup_toggle_label": "Cấu hình Nhà cung cấp & API Key",
-	"tutor_workspace_drawer_tab_chat_label": "Trò chuyện",
-	"tutor_workspace_drawer_tab_settings_label": "Cài đặt AI",
 	"tutor_workspace_composer_skill_hint": "Gõ @ để chọn kỹ năng",
 	"tutor_workspace_empty_chat_heading": "Bạn muốn hỏi gì về bài học này?",
 	"tutor_workspace_empty_chat_hint": "Nhập câu hỏi bên dưới, đính kèm ảnh/PDF/DOCX hoặc gõ @ để chọn kỹ năng.",
@@ -490,5 +488,13 @@
 	"tutor_workspace_attach_lesson_action": "Gắn bài học",
 	"tutor_workspace_detach_lesson_aria": "Bỏ gắn bài học",
 	"tutor_workspace_lesson_picker_title": "Gắn ngữ cảnh bài học cho hội thoại này",
-	"tutor_workspace_no_lesson_linked": "Không gắn bài học"
+	"tutor_workspace_no_lesson_linked": "Không gắn bài học",
+	"tutor_workspace_setup_prompt_missing_key_title": "Chưa cấu hình API Key cho nhà cung cấp AI",
+	"tutor_workspace_setup_prompt_missing_key_body": "{provider} ({model}) chưa có API Key. Hãy nhập khóa hoặc chọn nhà cung cấp khác để bắt đầu trò chuyện.",
+	"tutor_workspace_setup_prompt_local_unverified_title": "Chưa kết nối máy chủ AI cục bộ",
+	"tutor_workspace_setup_prompt_local_unverified_body": "{provider} ({model}) đang trỏ tới {endpoint}. Hãy kiểm tra kết nối hoặc đổi nhà cung cấp trong Cài đặt.",
+	"tutor_workspace_setup_prompt_failed_title": "Không thể kết nối nhà cung cấp AI",
+	"tutor_workspace_setup_prompt_configure_action": "Cấu hình AI",
+	"tutor_workspace_setup_prompt_test_action": "Kiểm tra kết nối",
+	"tutor_workspace_setup_prompt_retry_action": "Thử kết nối lại"
 }

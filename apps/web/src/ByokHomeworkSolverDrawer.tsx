@@ -38,14 +38,12 @@ import {
 	generateByokHomeworkBreakdownWithTanStackAi,
 	type ImportedExerciseCandidate,
 	isByokLocalProvider,
-	isByokProviderKind,
 	isPersistedTutorThread,
 	isStudioCanvasToolName,
 	type LocalTutorSkillDefinition,
 	MAX_BYOK_ATTACHMENT_BYTES,
 	MAX_BYOK_ATTACHMENTS_PER_QUESTION,
 	makeByokTanStackAdapter,
-	maskByokApiKey,
 	MindMapViewerEvents,
 	type PersistedTutorThreadStoreState,
 	parseDocxMockExam,
@@ -89,7 +87,6 @@ import {
 	ResizablePanel,
 	ResizablePanelGroup,
 	Select,
-	SensitiveInput,
 	StatusDot,
 	StemMarkdownRenderer,
 	Textarea,
@@ -129,8 +126,10 @@ import {
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import {
 	formatByokProviderFailureMessage,
-	formatConnectionProbeBadge,
-	reconcileProbeAfterModelSelection
+	reconcileProbeAfterModelSelection,
+	resolveActiveProviderSetupPrompt,
+	resolveInitialActiveQueueItemId,
+	sanitizePersistedFollowUpMessages
 } from "./domains/curriculum/byok-provider-status"
 import { TutorProviderSettingsDialog } from "./domains/curriculum/TutorProviderSettingsDialog"
 import {
@@ -372,26 +371,6 @@ const deriveThreadTitleFromPrompt = (
 	return cleaned.length > 48 ? `${cleaned.slice(0, 48).trimEnd()}…` : cleaned
 }
 
-const resolveInitialActiveQueueItemId = (
-	queue: ReadonlyArray<TutorQueueQuestionItem>,
-	persistedActiveId: string | undefined,
-	preferredId: string | null
-): string | null => {
-	if (
-		preferredId !== null &&
-		queue.some((item) => item.queueItemId === preferredId)
-	) {
-		return preferredId
-	}
-	if (
-		persistedActiveId !== undefined &&
-		queue.some((item) => item.queueItemId === persistedActiveId)
-	) {
-		return persistedActiveId
-	}
-	return null
-}
-
 const hydrateQueueFromPersistedStore = (input: {
 	readonly persistedStore: PersistedTutorThreadStoreState | null
 	readonly initialQueueItem: TutorQueueQuestionItem
@@ -409,6 +388,12 @@ const hydrateQueueFromPersistedStore = (input: {
 	const hydratedThreads: Array<TutorQueueQuestionItem> =
 		input.persistedStore && input.persistedStore.threads.length > 0
 			? input.persistedStore.threads
+					.map((tItem) => ({
+						...tItem,
+						followUpMessages: sanitizePersistedFollowUpMessages(
+							tItem.followUpMessages
+						)
+					}))
 					.filter((tItem) => isPersistedTutorThread(tItem))
 					.map((tItem) => ({
 						queueItemId: tItem.queueItemId,
@@ -557,465 +542,6 @@ const providerStatusDotClass = (tone: "ready" | "error" | "warn"): string =>
 		: tone === "error"
 			? "bg-destructive"
 			: "bg-amber-500"
-
-interface ByokProviderConfigPanelProps {
-	readonly compact?: boolean | undefined
-	readonly locale?: "vi" | "en" | undefined
-	readonly provider: ByokProviderKind
-	readonly selectedModel: string
-	readonly availableModels: ReadonlyArray<CustomByokModelEntry>
-	readonly customModels: ReadonlyArray<string>
-	readonly customModelDraft: string
-	readonly apiKey: string
-	readonly apiKeyLabelText: string
-	readonly keyPlaceholder: string
-	readonly localBaseUrl: string
-	readonly rememberKeyOnDevice: boolean
-	readonly isProbingConnection: boolean
-	readonly connectionProbe: ByokProviderProbeResult | null
-	readonly byokMessages: I18nMessages["byok"]
-	readonly onSelectProvider: (next: ByokProviderKind) => void
-	readonly onSelectModel: (next: string) => void
-	readonly onCustomModelDraftChange: (next: string) => void
-	readonly onAddCustomModel: () => void
-	readonly onRemoveCustomModel: (slug: string) => void
-	readonly onApiKeyChange: (next: string) => void
-	readonly onLocalBaseUrlChange: (next: string) => void
-	readonly onToggleRememberKeyOnDevice: (next: boolean) => void
-	readonly onClearApiKey: () => void
-	readonly onProbeConnection: () => void
-	readonly onSelectDiscoveredModel: (slug: string) => void
-}
-
-function ByokProviderConfigPanel({
-	compact = false,
-	locale = "vi",
-	provider,
-	selectedModel,
-	availableModels,
-	customModels,
-	customModelDraft,
-	apiKey,
-	apiKeyLabelText,
-	keyPlaceholder,
-	localBaseUrl,
-	rememberKeyOnDevice,
-	isProbingConnection,
-	connectionProbe,
-	byokMessages,
-	onSelectProvider,
-	onSelectModel,
-	onCustomModelDraftChange,
-	onAddCustomModel,
-	onRemoveCustomModel,
-	onApiKeyChange,
-	onLocalBaseUrlChange,
-	onToggleRememberKeyOnDevice,
-	onClearApiKey,
-	onProbeConnection,
-	onSelectDiscoveredModel
-}: ByokProviderConfigPanelProps) {
-	const providerCatalog = BYOK_PROVIDER_CATALOG[provider]
-	const isLocal = isByokLocalProvider(provider)
-	const workspaceCopy = MESSAGES[locale].tutorWorkspace
-	const probeBadge =
-		connectionProbe !== null
-			? formatConnectionProbeBadge(
-					connectionProbe,
-					selectedModel,
-					byokMessages
-				)
-			: null
-	const hasCloudKey = apiKey.trim().length > 0
-	const readinessTone = resolveProviderStatusTone(
-		provider,
-		connectionProbe ?? undefined,
-		hasCloudKey
-	)
-	const readinessToneClass = providerStatusDotClass(readinessTone)
-	const probeFailureSummary =
-		connectionProbe !== null && connectionProbe.failure !== null
-			? formatByokProviderFailureMessage(
-					connectionProbe.failure,
-					selectedModel,
-					byokMessages
-				)
-			: ""
-	const readinessSummaryText =
-		connectionProbe !== null
-			? probeFailureSummary.length > 0
-				? probeFailureSummary
-				: (probeBadge?.label ?? "")
-			: isLocal
-				? workspaceCopy.configReadyLocalUnchecked
-				: hasCloudKey
-					? workspaceCopy.configReadyCloudKeyPresent
-					: workspaceCopy.configMissingCloudKey
-	return (
-		<div className="space-y-4">
-			<div
-				data-slot="byok-config-readiness-bar"
-				data-readiness-tone={readinessTone}
-				className="flex flex-wrap items-center justify-between gap-2 rounded bg-muted/40 px-3 py-2.5 text-xs"
-			>
-				<div className="flex min-w-0 flex-1 items-center gap-2.5">
-					<div className="relative flex size-7 shrink-0 items-center justify-center rounded-sm border border-border bg-background">
-						<AiProviderIcon provider={provider} className="size-4" />
-						<span
-							aria-hidden="true"
-							className={`absolute -right-0.5 -bottom-0.5 inline-block size-2 rounded-full ring-2 ring-background ${readinessToneClass}`}
-						/>
-					</div>
-					<div className="min-w-0 flex-1">
-						<div className="flex flex-wrap items-center gap-1.5">
-							<span className="truncate font-semibold text-foreground">
-								{providerCatalog.label} · {selectedModel}
-							</span>
-							{probeBadge !== null && connectionProbe !== null && (
-								<Badge
-									variant={probeBadge.variant}
-									data-slot="byok-connection-status-badge"
-									data-probe-status={connectionProbe.status}
-								>
-									{probeBadge.label}
-								</Badge>
-							)}
-						</div>
-						<p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-							{readinessSummaryText}
-						</p>
-					</div>
-				</div>
-				<Button
-					type="button"
-					size="xs"
-					variant="outline"
-					data-slot="byok-test-connection-button"
-					disabled={isProbingConnection}
-					onClick={onProbeConnection}
-				>
-					{isProbingConnection
-						? byokMessages.testingConnectionButton
-						: byokMessages.testConnectionButton}
-				</Button>
-			</div>
-
-			<div
-				className={
-					compact ? "grid grid-cols-1 gap-3" : "grid gap-3 sm:grid-cols-3"
-				}
-			>
-				<div className="flex flex-col gap-1.5">
-					<label
-						htmlFor="byok-provider-trigger"
-						className="block text-xs font-medium text-muted-foreground"
-					>
-						{byokMessages.providerLabel}
-					</label>
-					<Select.Root
-						value={provider}
-						onValueChange={(next) => {
-							if (isByokProviderKind(next)) {
-								onSelectProvider(next)
-							}
-						}}
-					>
-						<Select.Trigger
-							id="byok-provider-trigger"
-							data-slot="byok-provider-select"
-							aria-label={byokMessages.providerLabel}
-							className="h-9 w-full min-w-0 text-xs font-semibold"
-						>
-							<span className="flex min-w-0 items-center gap-1.5 truncate">
-								<AiProviderIcon provider={provider} className="size-3.5" />
-								<Select.Value className="truncate">
-									{providerCatalog.label}
-								</Select.Value>
-							</span>
-							<Select.Icon />
-						</Select.Trigger>
-						<Select.Portal>
-							<Select.Positioner>
-								<Select.Popup>
-									<Select.List>
-										{ALL_PROVIDERS.map((provId) => (
-											<Select.Item key={provId} value={provId}>
-												<Select.ItemText>
-													<span className="inline-flex items-center gap-2">
-														<AiProviderIcon
-															provider={provId}
-															className="size-3.5"
-														/>
-														<span>{BYOK_PROVIDER_CATALOG[provId].label}</span>
-													</span>
-												</Select.ItemText>
-												<Select.ItemIndicator>✓</Select.ItemIndicator>
-											</Select.Item>
-										))}
-									</Select.List>
-								</Select.Popup>
-							</Select.Positioner>
-						</Select.Portal>
-					</Select.Root>
-				</div>
-
-				<div className="flex flex-col gap-1.5">
-					<label
-						htmlFor="byok-model-trigger"
-						className="block text-xs font-medium text-muted-foreground"
-					>
-						{byokMessages.modelLabel}
-					</label>
-					<Select.Root
-						value={selectedModel}
-						onValueChange={(next) => {
-							if (typeof next === "string" && next.length > 0) {
-								onSelectModel(next)
-							}
-						}}
-					>
-						<Select.Trigger
-							id="byok-model-trigger"
-							data-slot="byok-model-select"
-							aria-label={byokMessages.modelLabel}
-							className="h-9 w-full min-w-0 text-xs font-semibold"
-						>
-							<Select.Value className="truncate">{selectedModel}</Select.Value>
-							<Select.Icon />
-						</Select.Trigger>
-						<Select.Portal>
-							<Select.Positioner>
-								<Select.Popup>
-									<Select.List>
-										{availableModels.map((modelOption) => (
-											<Select.Item
-												key={modelOption.slug}
-												value={modelOption.slug}
-											>
-												<Select.ItemText>{modelOption.label}</Select.ItemText>
-												<Select.ItemIndicator>✓</Select.ItemIndicator>
-											</Select.Item>
-										))}
-									</Select.List>
-								</Select.Popup>
-							</Select.Positioner>
-						</Select.Portal>
-					</Select.Root>
-				</div>
-
-				<div className="flex flex-col gap-1.5">
-					<label
-						htmlFor="byok-custom-model-slug"
-						className="block text-xs font-medium text-muted-foreground"
-					>
-						{byokMessages.customModelLabel}
-					</label>
-					<InputGroup className="h-9">
-						<InputGroup.Input
-							id="byok-custom-model-slug"
-							data-slot="byok-custom-model-input"
-							value={customModelDraft}
-							onChange={(e) => onCustomModelDraftChange(e.target.value)}
-							onKeyDown={(e) => {
-								if (e.key === "Enter") {
-									e.preventDefault()
-									onAddCustomModel()
-								} else if (e.key === "Escape") {
-									e.preventDefault()
-									onCustomModelDraftChange("")
-								}
-							}}
-							placeholder={byokMessages.customModelPlaceholder}
-							className="h-full py-0 text-xs"
-						/>
-						<InputGroup.Button
-							type="button"
-							data-slot="byok-add-custom-model-btn"
-							aria-label={byokMessages.customModelLabel}
-							disabled={customModelDraft.trim().length === 0}
-							onClick={onAddCustomModel}
-							className="h-full px-3 text-sm font-bold"
-						>
-							+
-						</InputGroup.Button>
-					</InputGroup>
-					{customModels.length > 0 && (
-						<div className="flex flex-wrap items-center gap-1 pt-1">
-							{customModels.map((slug) => (
-								<Badge
-									key={slug}
-									variant="secondary"
-									data-slot="byok-custom-model-chip"
-									className="flex items-center gap-1 text-[11px]"
-								>
-									<span>{slug}</span>
-									<button
-										type="button"
-										data-slot="byok-remove-custom-model-btn"
-										aria-label={byokMessages.removeCustomModelAriaFormat(slug)}
-										onClick={() => onRemoveCustomModel(slug)}
-										className="font-bold hover:text-destructive"
-									>
-										×
-									</button>
-								</Badge>
-							))}
-						</div>
-					)}
-				</div>
-			</div>
-
-			{isLocal && (
-				<div
-					data-slot="byok-local-server-panel"
-					className="space-y-2 rounded bg-muted/35 p-3"
-				>
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<label
-							htmlFor="byok-local-base-url"
-							className="text-xs font-medium text-foreground"
-						>
-							{byokMessages.localBaseUrlLabel}
-						</label>
-						<Badge variant="secondary" data-slot="byok-local-keyless-badge">
-							{byokMessages.localKeylessBadge}
-						</Badge>
-					</div>
-					<Input
-						id="byok-local-base-url"
-						data-slot="byok-local-base-url-input"
-						value={localBaseUrl}
-						onChange={(e) => onLocalBaseUrlChange(e.target.value)}
-						placeholder={providerCatalog.defaultBaseUrl}
-						className="h-9 font-mono text-xs"
-					/>
-					<p className="text-[11px] text-muted-foreground">
-						{byokMessages.localBaseUrlHint}
-					</p>
-					{provider === "ollama" ? (
-						<p
-							data-slot="byok-ollama-cors-hint"
-							className="font-mono text-[11px] text-muted-foreground"
-						>
-							{byokMessages.ollamaCorsCommandHint}
-						</p>
-					) : null}
-					{connectionProbe !== null &&
-						connectionProbe.discoveredModels.length > 0 && (
-							<div
-								data-slot="byok-discovered-models-list"
-								className="flex flex-wrap items-center gap-1.5 pt-1"
-							>
-								<span className="text-[11px] font-semibold text-muted-foreground">
-									{byokMessages.discoveredModelsLabel}
-								</span>
-								{connectionProbe.discoveredModels.slice(0, 12).map((slug) => (
-									<Button
-										key={slug}
-										type="button"
-										size="xs"
-										variant={selectedModel === slug ? "default" : "outline"}
-										data-slot="byok-discovered-model-chip"
-										onClick={() => onSelectDiscoveredModel(slug)}
-									>
-										{slug}
-									</Button>
-								))}
-							</div>
-						)}
-				</div>
-			)}
-
-			<div className="space-y-2">
-				<div className="flex flex-wrap items-center justify-between gap-2">
-					<label className="text-xs font-medium text-muted-foreground">
-						{apiKeyLabelText}
-					</label>
-					<div className="flex flex-wrap items-center gap-1.5">
-						{apiKey.trim().length >= 6 && (
-							<Badge variant="outline" data-slot="byok-masked-key-badge">
-								Key {maskByokApiKey(apiKey)}
-							</Badge>
-						)}
-						{apiKey.trim().length > 0 && (
-							<Button
-								type="button"
-								size="xs"
-								variant="ghost"
-								data-slot="byok-clear-key-button"
-								onClick={onClearApiKey}
-							>
-								{byokMessages.clearKeyButton}
-							</Button>
-						)}
-					</div>
-				</div>
-				{provider === "gemini" ? (
-					<details className="group rounded bg-muted/35 text-xs">
-						<summary
-							data-slot="byok-free-key-guide-toggle"
-							className="cursor-pointer select-none px-3 py-2 font-medium text-foreground"
-						>
-							<span className="group-open:hidden">
-								{byokMessages.freeKeyGuideToggle}
-							</span>
-							<span className="hidden group-open:inline">
-								{byokMessages.freeKeyGuideHide}
-							</span>
-						</summary>
-						<div
-							data-slot="byok-free-key-guide"
-							className="space-y-1.5 border-t border-border/60 p-3"
-						>
-							<ol className="list-inside list-decimal space-y-1 text-muted-foreground">
-								<li>{byokMessages.freeKeyGuideStep1}</li>
-								<li>{byokMessages.freeKeyGuideStep2}</li>
-								<li>{byokMessages.freeKeyGuideStep3}</li>
-							</ol>
-							<a
-								href="https://aistudio.google.com/apikey"
-								target="_blank"
-								rel="noopener noreferrer"
-								data-slot="byok-free-key-guide-link"
-								className="inline-block font-semibold text-primary underline"
-							>
-								{byokMessages.freeKeyGuideLinkLabel}
-							</a>
-						</div>
-					</details>
-				) : null}
-				<SensitiveInput
-					aria-label={apiKeyLabelText}
-					placeholder={keyPlaceholder}
-					value={apiKey}
-					showCopyButton={false}
-					className="h-9"
-					onChange={(e) => onApiKeyChange(e.target.value)}
-				/>
-				{!isLocal && (
-					<div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-muted-foreground">
-						<label className="inline-flex cursor-pointer items-center gap-1.5">
-							<input
-								type="checkbox"
-								data-slot="byok-remember-key-checkbox"
-								checked={rememberKeyOnDevice}
-								onChange={(e) =>
-									onToggleRememberKeyOnDevice(e.target.checked)
-								}
-							/>
-							<span>{byokMessages.rememberKeyLabel}</span>
-						</label>
-						{!rememberKeyOnDevice && (
-							<Badge variant="outline" data-slot="byok-session-only-badge">
-								{byokMessages.sessionOnlyBadge}
-							</Badge>
-						)}
-					</div>
-				)}
-			</div>
-		</div>
-	)
-}
 
 interface ByokImportPickerModalProps {
 	readonly importCandidates: ReadonlyArray<ImportedExerciseCandidate>
@@ -3143,8 +2669,6 @@ export function ByokFollowUpChatCard({
 	return <ByokFollowUpChatCardBody key={resetKey} {...props} />
 }
 
-type TutorDrawerTab = "chat" | "settings"
-
 interface ByokUiSessionState {
 	readonly showCopyablePrompt: boolean
 	readonly probingProvider: ByokProviderKind | null
@@ -3152,7 +2676,6 @@ interface ByokUiSessionState {
 		Readonly<Record<ByokProviderKind, ByokProviderProbeResult>>
 	>
 	readonly bannerErrorMessage: string | null
-	readonly drawerTab: TutorDrawerTab
 	readonly coachingStyleOverride: ByokCoachingStyle | undefined
 	readonly isDrawingOnCanvas: boolean
 	readonly lastCanvasAction: ByokCanvasActionSummary | null
@@ -3198,8 +2721,6 @@ export function ByokHomeworkSolverDrawer({
 	const { locale, t } = useI18n()
 	const atomRegistry = useAhademyAtomRegistry()
 	const workspaceCopy = MESSAGES[locale].tutorWorkspace
-	const drawerUid = useId()
-	const drawerTablistRef = useRef<HTMLDivElement | null>(null)
 
 	const configMachine = providerConfigMachine
 	const configResult = useMachineResult(configMachine.result)
@@ -3402,7 +2923,8 @@ export function ByokHomeworkSolverDrawer({
 			resolveInitialActiveQueueItemId(
 				initialHydratedQueue,
 				decodedPersistedStore?.activeQueueItemId,
-				hasExternalHandoff ? initialQueueItem.queueItemId : null
+				hasExternalHandoff ? initialQueueItem.queueItemId : null,
+				mode
 			)
 	)
 
@@ -3436,7 +2958,6 @@ export function ByokHomeworkSolverDrawer({
 			probingProvider: null,
 			connectionProbeByProvider: {},
 			bannerErrorMessage: null,
-			drawerTab: "chat",
 			coachingStyleOverride: coachingStyle,
 			isDrawingOnCanvas: false,
 			lastCanvasAction: null,
@@ -3528,9 +3049,14 @@ export function ByokHomeworkSolverDrawer({
 				stickyRecord[k] = v
 			}
 		}
-		const persistedThreads = questionQueue.filter((qItem) =>
-			isPersistedTutorThread(qItem)
-		)
+		const persistedThreads = questionQueue
+			.map((qItem) => ({
+				...qItem,
+				followUpMessages: sanitizePersistedFollowUpMessages(
+					qItem.followUpMessages
+				)
+			}))
+			.filter((qItem) => isPersistedTutorThread(qItem))
 		const persistedActiveId =
 			activeQueueItemId !== null &&
 			persistedThreads.some((qItem) => qItem.queueItemId === activeQueueItemId)
@@ -3662,7 +3188,8 @@ export function ByokHomeworkSolverDrawer({
 		const nextActiveId = resolveInitialActiveQueueItemId(
 			hydratedQueue,
 			decodedPersistedStore.activeQueueItemId,
-			hasExternalHandoff ? hydratedBaseItem.queueItemId : null
+			hasExternalHandoff ? hydratedBaseItem.queueItemId : null,
+			mode
 		)
 		setProvider(hydratedProvider)
 		setStickyModelSelectionByProvider(hydratedStickyMap)
@@ -3691,6 +3218,7 @@ export function ByokHomeworkSolverDrawer({
 		initialThreadConceptId,
 		initialThreadSubject,
 		isConfigReady,
+		mode,
 		referenceSolutionMarkdown,
 		t.byok,
 		workspaceCopy.newChatAction
@@ -5542,7 +5070,6 @@ export function ByokHomeworkSolverDrawer({
 		ollama: t.byok.apiKeyLabelOllama,
 		lmstudio: t.byok.apiKeyLabelLmstudio
 	}
-	const apiKeyLabelText = apiKeyLabelsByProvider[provider]
 
 	const hasConfiguredAuth =
 		!doesByokProviderRequireApiKey(provider) || apiKey.trim().length > 0
@@ -5661,55 +5188,13 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	const handleOpenProviderSettings = () => {
-		if (mode === "page") {
-			setUiSessionState((prev) => ({
-				...prev,
-				providerSettingsDialogOpen: true,
-				providerSettingsSelected: provider,
-				providerDialogModelSearch: ""
-			}))
-			return
-		}
 		setUiSessionState((prev) => ({
 			...prev,
-			drawerTab: "settings"
+			providerSettingsDialogOpen: true,
+			providerSettingsSelected: provider,
+			providerDialogModelSearch: ""
 		}))
 	}
-
-	const providerConfigPanelNode = (
-		<ByokProviderConfigPanel
-			compact={false}
-			locale={locale}
-			provider={provider}
-			selectedModel={selectedModel}
-			availableModels={availableModels}
-			customModels={effectiveCustomModels}
-			customModelDraft={customModelDraft}
-			apiKey={apiKey}
-			apiKeyLabelText={apiKeyLabelText}
-			keyPlaceholder={providerCatalog.keyPlaceholder}
-			localBaseUrl={localBaseUrlByProvider[provider]}
-			rememberKeyOnDevice={rememberKeyOnDevice}
-			isProbingConnection={uiSessionState.probingProvider === provider}
-			connectionProbe={uiSessionState.connectionProbeByProvider[provider] ?? null}
-			byokMessages={t.byok}
-			onSelectProvider={handleSelectProvider}
-			onSelectModel={(next) => handleSelectModel(next)}
-			onCustomModelDraftChange={setCustomModelDraft}
-			onAddCustomModel={() => handleAddCustomModel(provider)}
-			onRemoveCustomModel={(slug) => handleRemoveCustomModel(slug, provider)}
-			onApiKeyChange={(next) => handleApiKeyChange(next, provider)}
-			onLocalBaseUrlChange={(next) => handleLocalBaseUrlChange(next, provider)}
-			onToggleRememberKeyOnDevice={handleToggleRememberKeyOnDevice}
-			onClearApiKey={() => handleClearApiKey(provider)}
-			onProbeConnection={() => {
-				void handleProbeConnection(provider)
-			}}
-			onSelectDiscoveredModel={(slug) =>
-				handleSelectDiscoveredModel(slug, provider)
-			}
-		/>
-	)
 
 	const exerciseProblemEditorNode = (
 		<div className="space-y-3">
@@ -6260,25 +5745,185 @@ export function ByokHomeworkSolverDrawer({
 		/>
 	)
 
-	const drawerTabOrder: ReadonlyArray<TutorDrawerTab> = ["chat", "settings"]
-
-	const focusDrawerTabAt = (nextIndex: number) => {
-		const count = drawerTabOrder.length
-		const clamped = ((nextIndex % count) + count) % count
-		const nextTab = drawerTabOrder[clamped]
-		if (nextTab === undefined) {
-			return
-		}
-		setUiSessionState((prev) => ({
-			...prev,
-			drawerTab: nextTab
-		}))
-		const tabs =
-			drawerTablistRef.current?.querySelectorAll<HTMLButtonElement>(
-				'[role="tab"]'
-			)
-		tabs?.[clamped]?.focus()
+	const activeProviderProbe = uiSessionState.connectionProbeByProvider[provider]
+	const activeProviderTone = resolveProviderStatusTone(
+		provider,
+		activeProviderProbe,
+		hasKeyByProvider[provider]
+	)
+	const activeProviderDotStatus: "online" | "offline" | "away" | "busy" =
+		activeProviderTone === "ready"
+			? "online"
+			: activeProviderTone === "error"
+				? "busy"
+				: !hasKeyByProvider[provider] &&
+					  doesByokProviderRequireApiKey(provider)
+					? "offline"
+					: "away"
+	const customModelsByProvider: Readonly<
+		Record<ByokProviderKind, ReadonlyArray<string>>
+	> = {
+		gemini: readCustomModelsFor("gemini"),
+		openai: readCustomModelsFor("openai"),
+		anthropic: readCustomModelsFor("anthropic"),
+		openrouter: readCustomModelsFor("openrouter"),
+		ollama: readCustomModelsFor("ollama"),
+		lmstudio: readCustomModelsFor("lmstudio")
 	}
+	const apiKeyByProvider: Readonly<Record<ByokProviderKind, string>> = {
+		gemini: configState.apiKeys.gemini,
+		openai: configState.apiKeys.openai,
+		anthropic: configState.apiKeys.anthropic,
+		openrouter: configState.apiKeys.openrouter,
+		ollama: configState.apiKeys.ollama,
+		lmstudio: configState.apiKeys.lmstudio
+	}
+	const activeProviderSetupPrompt = resolveActiveProviderSetupPrompt({
+		provider,
+		selectedModel,
+		hasKey: hasKeyByProvider[provider],
+		localBaseUrl: localBaseUrlByProvider[provider],
+		probe: activeProviderProbe,
+		byokMessages: t.byok,
+		workspaceCopy
+	})
+	const isProbingActiveProvider =
+		uiSessionState.isRefreshingAllProviders ||
+		uiSessionState.probingProvider === provider
+	const providerSetupPromptNode =
+		activeProviderSetupPrompt !== null ? (
+			<div
+				className={
+					mode === "page" ? "shrink-0 px-5 pt-3" : "shrink-0 px-4 pt-3"
+				}
+			>
+				<div
+					role="status"
+					data-slot="tutor-provider-setup-prompt"
+					data-prompt-kind={activeProviderSetupPrompt.kind}
+					className={
+						activeProviderSetupPrompt.tone === "error"
+							? "mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded border-2 border-destructive/70 bg-destructive/10 px-3.5 py-2.5 text-xs elevate"
+							: "mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded border-2 border-border bg-muted/45 px-3.5 py-2.5 text-xs elevate"
+					}
+				>
+					<div className="flex min-w-0 flex-1 items-start gap-2.5">
+						<div className="relative mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-sm border-2 border-border bg-background">
+							<AiProviderIcon provider={provider} className="size-4" />
+							<StatusDot
+								size="sm"
+								status={activeProviderDotStatus}
+								className="absolute -right-1 -bottom-1"
+							/>
+						</div>
+						<div className="min-w-0 flex-1 space-y-0.5">
+							<p className="font-bold text-foreground">
+								{activeProviderSetupPrompt.title}
+							</p>
+							<p className="text-[11px] leading-snug text-muted-foreground">
+								{activeProviderSetupPrompt.description}
+							</p>
+						</div>
+					</div>
+					<div className="flex shrink-0 flex-wrap items-center gap-1.5">
+						{activeProviderSetupPrompt.canTestInline && (
+							<Button
+								type="button"
+								size="xs"
+								variant="secondary"
+								data-slot="tutor-prompt-test-connection-btn"
+								disabled={isProbingActiveProvider}
+								onClick={() => {
+									void handleProbeConnection(provider)
+								}}
+							>
+								{isProbingActiveProvider
+									? t.byok.testingConnectionButton
+									: activeProviderSetupPrompt.kind === "connection_failed"
+										? workspaceCopy.setupPromptRetryAction
+										: workspaceCopy.setupPromptTestAction}
+							</Button>
+						)}
+						<Button
+							type="button"
+							size="xs"
+							variant="default"
+							data-slot="tutor-prompt-open-settings-btn"
+							onClick={handleOpenProviderSettings}
+						>
+							{workspaceCopy.setupPromptConfigureAction}
+						</Button>
+					</div>
+				</div>
+			</div>
+		) : null
+
+	const providerSettingsDialogNode = (
+		<TutorProviderSettingsDialog
+			open={uiSessionState.providerSettingsDialogOpen}
+			onOpenChange={(nextOpen) =>
+				setUiSessionState((prev) => ({
+					...prev,
+					providerSettingsDialogOpen: nextOpen
+				}))
+			}
+			activeProvider={provider}
+			activeModel={selectedModel}
+			selectedProvider={uiSessionState.providerSettingsSelected}
+			onSelectProviderTab={(nextProv) => {
+				setCustomModelDraft("")
+				setUiSessionState((prev) => ({
+					...prev,
+					providerSettingsSelected: nextProv,
+					providerDialogModelSearch: ""
+				}))
+			}}
+			enabledProviders={enabledProviders}
+			onToggleProviderEnabled={handleToggleProviderEnabled}
+			apiKeyByProvider={apiKeyByProvider}
+			apiKeyLabelByProvider={apiKeyLabelsByProvider}
+			localBaseUrlByProvider={localBaseUrlByProvider}
+			customModelsByProvider={customModelsByProvider}
+			modelsByProvider={modelsByProvider}
+			rememberKeyOnDevice={rememberKeyOnDevice}
+			connectionProbeByProvider={uiSessionState.connectionProbeByProvider}
+			probingProvider={uiSessionState.probingProvider}
+			isRefreshingAll={uiSessionState.isRefreshingAllProviders}
+			hasCheckedAny={uiSessionState.hasCheckedAnyProvider}
+			modelSearchQuery={uiSessionState.providerDialogModelSearch}
+			customModelDraft={customModelDraft}
+			byokMessages={t.byok}
+			workspaceCopy={workspaceCopy}
+			onModelSearchChange={(next) =>
+				setUiSessionState((prev) => ({
+					...prev,
+					providerDialogModelSearch: next
+				}))
+			}
+			onCustomModelDraftChange={setCustomModelDraft}
+			onAddCustomModel={(targetProv) => handleAddCustomModel(targetProv)}
+			onRemoveCustomModel={(targetProv, slug) =>
+				handleRemoveCustomModel(slug, targetProv)
+			}
+			onApiKeyChange={(targetProv, nextKey) =>
+				handleApiKeyChange(nextKey, targetProv)
+			}
+			onClearApiKey={(targetProv) => handleClearApiKey(targetProv)}
+			onLocalBaseUrlChange={(targetProv, nextUrl) =>
+				handleLocalBaseUrlChange(nextUrl, targetProv)
+			}
+			onToggleRememberKeyOnDevice={handleToggleRememberKeyOnDevice}
+			onSelectActiveModel={(targetProv, slug) =>
+				handleSelectDiscoveredModel(slug, targetProv)
+			}
+			onTestConnection={(targetProv) => {
+				void handleProbeConnection(targetProv)
+			}}
+			onRefreshAll={() => {
+				void handleRefreshAllProviders()
+			}}
+		/>
+	)
 
 	if (mode === "page") {
 		const formatTutorSubjectLabel = (scope: TutorSubjectScope): string =>
@@ -6330,38 +5975,6 @@ export function ByokHomeworkSolverDrawer({
 					? prev.expandedSubjectIds
 					: [...prev.expandedSubjectIds, nextSubject]
 			}))
-		}
-		const activeProviderTone = resolveProviderStatusTone(
-			provider,
-			uiSessionState.connectionProbeByProvider[provider],
-			hasKeyByProvider[provider]
-		)
-		const activeProviderDotStatus: "online" | "offline" | "away" | "busy" =
-			activeProviderTone === "ready"
-				? "online"
-				: activeProviderTone === "error"
-					? "busy"
-					: !hasKeyByProvider[provider] &&
-						  doesByokProviderRequireApiKey(provider)
-						? "offline"
-						: "away"
-		const customModelsByProvider: Readonly<
-			Record<ByokProviderKind, ReadonlyArray<string>>
-		> = {
-			gemini: readCustomModelsFor("gemini"),
-			openai: readCustomModelsFor("openai"),
-			anthropic: readCustomModelsFor("anthropic"),
-			openrouter: readCustomModelsFor("openrouter"),
-			ollama: readCustomModelsFor("ollama"),
-			lmstudio: readCustomModelsFor("lmstudio")
-		}
-		const apiKeyByProvider: Readonly<Record<ByokProviderKind, string>> = {
-			gemini: configState.apiKeys.gemini,
-			openai: configState.apiKeys.openai,
-			anthropic: configState.apiKeys.anthropic,
-			openrouter: configState.apiKeys.openrouter,
-			ollama: configState.apiKeys.ollama,
-			lmstudio: configState.apiKeys.lmstudio
 		}
 
 		return (
@@ -6817,75 +6430,14 @@ export function ByokHomeworkSolverDrawer({
 								</div>
 							)}
 
+							{providerSetupPromptNode}
+
 							{followUpChatCardNode}
 						</div>
 					</ResizablePanel>
 				</ResizablePanelGroup>
 
-				<TutorProviderSettingsDialog
-					open={uiSessionState.providerSettingsDialogOpen}
-					onOpenChange={(nextOpen) =>
-						setUiSessionState((prev) => ({
-							...prev,
-							providerSettingsDialogOpen: nextOpen
-						}))
-					}
-					activeProvider={provider}
-					activeModel={selectedModel}
-					selectedProvider={uiSessionState.providerSettingsSelected}
-					onSelectProviderTab={(nextProv) => {
-						setCustomModelDraft("")
-						setUiSessionState((prev) => ({
-							...prev,
-							providerSettingsSelected: nextProv,
-							providerDialogModelSearch: ""
-						}))
-					}}
-					enabledProviders={enabledProviders}
-					onToggleProviderEnabled={handleToggleProviderEnabled}
-					apiKeyByProvider={apiKeyByProvider}
-					apiKeyLabelByProvider={apiKeyLabelsByProvider}
-					localBaseUrlByProvider={localBaseUrlByProvider}
-					customModelsByProvider={customModelsByProvider}
-					modelsByProvider={modelsByProvider}
-					rememberKeyOnDevice={rememberKeyOnDevice}
-					connectionProbeByProvider={uiSessionState.connectionProbeByProvider}
-					probingProvider={uiSessionState.probingProvider}
-					isRefreshingAll={uiSessionState.isRefreshingAllProviders}
-					hasCheckedAny={uiSessionState.hasCheckedAnyProvider}
-					modelSearchQuery={uiSessionState.providerDialogModelSearch}
-					customModelDraft={customModelDraft}
-					byokMessages={t.byok}
-					workspaceCopy={workspaceCopy}
-					onModelSearchChange={(next) =>
-						setUiSessionState((prev) => ({
-							...prev,
-							providerDialogModelSearch: next
-						}))
-					}
-					onCustomModelDraftChange={setCustomModelDraft}
-					onAddCustomModel={(targetProv) => handleAddCustomModel(targetProv)}
-					onRemoveCustomModel={(targetProv, slug) =>
-						handleRemoveCustomModel(slug, targetProv)
-					}
-					onApiKeyChange={(targetProv, nextKey) =>
-						handleApiKeyChange(nextKey, targetProv)
-					}
-					onClearApiKey={(targetProv) => handleClearApiKey(targetProv)}
-					onLocalBaseUrlChange={(targetProv, nextUrl) =>
-						handleLocalBaseUrlChange(nextUrl, targetProv)
-					}
-					onToggleRememberKeyOnDevice={handleToggleRememberKeyOnDevice}
-					onSelectActiveModel={(targetProv, slug) =>
-						handleSelectDiscoveredModel(slug, targetProv)
-					}
-					onTestConnection={(targetProv) => {
-						void handleProbeConnection(targetProv)
-					}}
-					onRefreshAll={() => {
-						void handleRefreshAllProviders()
-					}}
-				/>
+				{providerSettingsDialogNode}
 			</aside>
 		)
 	}
@@ -6896,145 +6448,69 @@ export function ByokHomeworkSolverDrawer({
 			data-slot="byok-tutor-drawer"
 			className="flex h-full min-h-0 flex-col overflow-hidden bg-background"
 		>
-			<header className="shrink-0 space-y-2.5 border-b border-border bg-background px-4 py-3">
-				<div className="flex items-center justify-between gap-2">
-					<div className="flex min-w-0 flex-wrap items-center gap-2">
-						<h2 className="truncate text-sm font-bold text-foreground">
-							{t.byok.title}
-						</h2>
-						{activeItem.examQuestion !== undefined && (
-							<Badge
-								variant="outline"
-								data-slot="byok-grounded-question-badge"
-								className="max-w-[14rem] truncate"
-							>
-								{t.byok.groundedBadgePrefix}{" "}
-								{activeItem.examQuestion.questionId}
-							</Badge>
-						)}
-					</div>
-					<div className="flex shrink-0 items-center gap-1">
-						{onOpenFullPageTutor !== undefined && (
-							<Button
-								type="button"
-								size="xs"
-								variant="ghost"
-								data-slot="byok-open-studio-page"
-								onClick={() => {
-									flushPersistStoreRef.current?.()
-									onOpenFullPageTutor()
-								}}
-							>
-								{t.byok.openStudioButton}
-							</Button>
-						)}
-						{onCloseDrawer !== undefined && (
-							<Button
-								type="button"
-								size="xs"
-								variant="ghost"
-								data-slot="byok-close-drawer-button"
-								aria-label={t.byok.pickerCancelButton}
-								onClick={() => {
-									flushPersistStoreRef.current?.()
-									onCloseDrawer()
-								}}
-							>
-								<X className="size-4" />
-							</Button>
-						)}
-					</div>
+			<header className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b-2 border-border bg-background px-4 py-2">
+				<div className="flex min-w-0 items-center gap-2">
+					<h2 className="truncate text-sm font-bold text-foreground">
+						{t.byok.title}
+					</h2>
+					{activeItem.examQuestion !== undefined && (
+						<Badge
+							variant="outline"
+							data-slot="byok-grounded-question-badge"
+							className="max-w-[13rem] shrink-0 truncate"
+						>
+							{t.byok.groundedBadgePrefix} {activeItem.examQuestion.questionId}
+						</Badge>
+					)}
 				</div>
-
-				<div className="flex flex-wrap items-center justify-between gap-2">
-					<div
-						ref={drawerTablistRef}
-						role="tablist"
-						aria-label={t.byok.title}
-						data-slot="byok-drawer-tabs"
-						className="inline-flex items-center"
+				<div className="flex shrink-0 items-center gap-1">
+					<Button
+						type="button"
+						size="icon"
+						variant="ghost"
+						data-slot="tutor-provider-settings-trigger"
+						aria-label={workspaceCopy.providerSetupToggleLabel}
+						title={workspaceCopy.providerSetupToggleLabel}
+						onClick={handleOpenProviderSettings}
+						className="relative size-8"
 					>
-						<ButtonGroup>
-							<Button
-								id={`${drawerUid}-drawer-tab-chat`}
-								type="button"
-								role="tab"
-								size="xs"
-								tabIndex={uiSessionState.drawerTab === "chat" ? 0 : -1}
-								aria-selected={uiSessionState.drawerTab === "chat"}
-								aria-controls={`${drawerUid}-drawer-panel-chat`}
-								variant={
-									uiSessionState.drawerTab === "chat" ? "default" : "secondary"
-								}
-								data-slot="byok-drawer-tab-chat"
-								onKeyDown={(event) => {
-									if (event.key === "ArrowRight") {
-										event.preventDefault()
-										focusDrawerTabAt(1)
-									} else if (event.key === "ArrowLeft") {
-										event.preventDefault()
-										focusDrawerTabAt(1)
-									} else if (event.key === "Home") {
-										event.preventDefault()
-										focusDrawerTabAt(0)
-									} else if (event.key === "End") {
-										event.preventDefault()
-										focusDrawerTabAt(1)
-									}
-								}}
-								onClick={() =>
-									setUiSessionState((prev) => ({
-										...prev,
-										drawerTab: "chat"
-									}))
-								}
-							>
-								{workspaceCopy.drawerTabChatLabel}
-							</Button>
-							<Button
-								id={`${drawerUid}-drawer-tab-settings`}
-								type="button"
-								role="tab"
-								size="xs"
-								tabIndex={uiSessionState.drawerTab === "settings" ? 0 : -1}
-								aria-selected={uiSessionState.drawerTab === "settings"}
-								aria-controls={`${drawerUid}-drawer-panel-settings`}
-								variant={
-									uiSessionState.drawerTab === "settings"
-										? "default"
-										: "secondary"
-								}
-								data-slot="byok-drawer-tab-settings"
-								onKeyDown={(event) => {
-									if (event.key === "ArrowRight") {
-										event.preventDefault()
-										focusDrawerTabAt(0)
-									} else if (event.key === "ArrowLeft") {
-										event.preventDefault()
-										focusDrawerTabAt(0)
-									} else if (event.key === "Home") {
-										event.preventDefault()
-										focusDrawerTabAt(0)
-									} else if (event.key === "End") {
-										event.preventDefault()
-										focusDrawerTabAt(1)
-									}
-								}}
-								onClick={() =>
-									setUiSessionState((prev) => ({
-										...prev,
-										drawerTab: "settings"
-									}))
-								}
-							>
-								{workspaceCopy.drawerTabSettingsLabel}
-							</Button>
-						</ButtonGroup>
-					</div>
-
-					<span className="text-[11px] font-medium text-muted-foreground">
-						{t.byok.badge}
-					</span>
+						<Settings className="size-4" aria-hidden="true" />
+						<StatusDot
+							size="sm"
+							status={activeProviderDotStatus}
+							className="absolute right-1 bottom-1"
+						/>
+					</Button>
+					{onOpenFullPageTutor !== undefined && (
+						<Button
+							type="button"
+							size="xs"
+							variant="ghost"
+							data-slot="byok-open-studio-page"
+							onClick={() => {
+								flushPersistStoreRef.current?.()
+								onOpenFullPageTutor()
+							}}
+						>
+							{t.byok.openStudioButton}
+						</Button>
+					)}
+					{onCloseDrawer !== undefined && (
+						<Button
+							type="button"
+							size="icon"
+							variant="ghost"
+							data-slot="byok-close-drawer-button"
+							aria-label={t.byok.pickerCancelButton}
+							onClick={() => {
+								flushPersistStoreRef.current?.()
+								onCloseDrawer()
+							}}
+							className="size-8"
+						>
+							<X className="size-4" aria-hidden="true" />
+						</Button>
+					)}
 				</div>
 			</header>
 
@@ -7042,41 +6518,22 @@ export function ByokHomeworkSolverDrawer({
 				<div
 					role="alert"
 					data-slot="byok-drawer-error-banner"
-					className="shrink-0 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-xs font-medium text-destructive"
+					className="shrink-0 border-b-2 border-destructive/40 bg-destructive/10 px-4 py-2 text-xs font-medium text-destructive"
 				>
 					{displayedErrorMessage}
 				</div>
 			)}
 
-			<div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-				<div
-					id={`${drawerUid}-drawer-panel-chat`}
-					role="tabpanel"
-					aria-labelledby={`${drawerUid}-drawer-tab-chat`}
-					data-slot="byok-drawer-chat-panel"
-					className={
-						uiSessionState.drawerTab === "chat"
-							? "flex min-h-0 flex-1 flex-col overflow-hidden"
-							: "hidden"
-					}
-				>
-					{followUpChatCardNode}
-				</div>
+			{providerSetupPromptNode}
 
-				<div
-					id={`${drawerUid}-drawer-panel-settings`}
-					role="tabpanel"
-					aria-labelledby={`${drawerUid}-drawer-tab-settings`}
-					data-slot="byok-drawer-settings-panel"
-					className={
-						uiSessionState.drawerTab === "settings"
-							? "min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain px-5 py-4"
-							: "hidden"
-					}
-				>
-					{providerConfigPanelNode}
-				</div>
+			<div
+				data-slot="byok-drawer-chat-panel"
+				className="flex min-h-0 flex-1 flex-col overflow-hidden"
+			>
+				{followUpChatCardNode}
 			</div>
+
+			{providerSettingsDialogNode}
 		</aside>
 	)
 }
