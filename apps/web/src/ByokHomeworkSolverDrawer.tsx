@@ -80,6 +80,7 @@ import {
 	Badge,
 	Button,
 	ButtonGroup,
+	buttonVariants,
 	Input,
 	InputGroup,
 	Popover,
@@ -2096,7 +2097,12 @@ function ByokFollowUpChatCardBody({
 											type="button"
 											data-slot="composer-model-picker-trigger"
 											aria-label={`${byokMessages.modelLabel}: ${BYOK_PROVIDER_CATALOG[provider].label} ${selectedModel}`}
-											className="group inline-flex h-8 max-w-[16.5rem] items-center gap-1.5 rounded border-2 border-border bg-secondary px-2.5 text-xs font-semibold text-secondary-foreground elevate transition-[color,background-color,border-color,box-shadow,translate] duration-150 ease-out hover:border-primary-border hover:elevate-primary active:translate-y-0.5 focus:outline-none focus-visible:border-primary-border focus-visible:elevate-primary data-popup-open:border-primary-border data-popup-open:bg-background data-popup-open:text-foreground data-popup-open:elevate-primary data-open:border-primary-border data-open:bg-background data-open:text-foreground data-open:elevate-primary"
+											className={buttonVariants({
+												variant: "ghost",
+												size: "xs",
+												className:
+													"group h-8 max-w-[16.5rem] gap-1.5 px-2 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-primary-border data-popup-open:bg-accent data-popup-open:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground"
+											})}
 										>
 											<span
 												aria-hidden="true"
@@ -2490,9 +2496,7 @@ function ByokFollowUpChatCardBody({
 							<Button
 								type="button"
 								size="icon"
-								variant={
-									hasDraftText && !isSendingFollowUp ? "default" : "secondary"
-								}
+								variant="outline"
 								data-slot="byok-followup-send-button"
 								disabled={isSendingFollowUp}
 								aria-label={
@@ -2508,7 +2512,11 @@ function ByokFollowUpChatCardBody({
 								onClick={() => {
 									triggerSendFollowUp()
 								}}
-								className="size-8 shrink-0"
+								className={
+									hasDraftText && !isSendingFollowUp
+										? "size-8 shrink-0 border-primary bg-primary text-primary-foreground hover:not-disabled:bg-primary/90 hover:not-disabled:text-primary-foreground"
+										: "size-8 shrink-0 text-muted-foreground hover:not-disabled:text-foreground"
+								}
 							>
 								<ArrowUp className="size-4" />
 								<span className="sr-only">

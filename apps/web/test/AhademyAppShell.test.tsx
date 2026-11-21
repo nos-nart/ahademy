@@ -1592,7 +1592,10 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			/data-slot="tutor-composer-surface"[^>]*class="[^"]*\brounded\b[^"]*\belevate\b/
 		)
 		expect(drawerChatHtml).toMatch(
-			/data-slot="byok-followup-send-button"[^>]*data-variant="(?:default|secondary)"/
+			/data-slot="byok-followup-send-button"[^>]*data-variant="outline"/
+		)
+		expect(drawerChatHtml).not.toMatch(
+			/data-slot="composer-model-picker-trigger"[^>]*\belevate\b/
 		)
 		expect(drawerChatHtml).toMatch(
 			/data-slot="composer-provider-settings-btn"[^>]*data-variant="ghost"/
