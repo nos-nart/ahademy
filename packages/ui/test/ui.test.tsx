@@ -228,8 +228,8 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		})
 		expect(reportedMessages).toEqual([
 			"Use an approved design-system component instead of <select>.",
-			'Avoid "rounded-2xl" in app UI; use @ahademy/ui radius tokens (rounded, rounded-sm, rounded-md, rounded-lg, or rounded-full for dots/avatars) to match packages/ui.',
-			'Avoid "rounded-xl" in app UI; use @ahademy/ui radius tokens (rounded, rounded-sm, rounded-md, rounded-lg, or rounded-full for dots/avatars) to match packages/ui.',
+			'Avoid "rounded-2xl" in app UI; use @ahademy/ui tokens (rounded, rounded-sm, rounded-full for dots/avatars, and elevate / elevate-muted / elevate-primary for shadows) to match packages/ui.',
+			'Avoid "rounded-xl" in app UI; use @ahademy/ui tokens (rounded, rounded-sm, rounded-full for dots/avatars, and elevate / elevate-muted / elevate-primary for shadows) to match packages/ui.',
 			"Do not override <Card> styling via className or style; use the canonical Card component styling."
 		])
 
@@ -654,6 +654,47 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			"Do not create React context in apps/web/src. Model shared client state with @typeonce/effect-machine and AtomMachine.bind(Atom.runtime(AppLayer)) instead.",
 			"Do not create React context in apps/web/src. Model shared client state with @typeonce/effect-machine and AtomMachine.bind(Atom.runtime(AppLayer)) instead."
 		])
+
+		const uiPrimitiveRule =
+			AHADEMY_OXLINT_RULES["automation/require-approved-ui-primitives"]
+		expect(Array.isArray(uiPrimitiveRule)).toBe(true)
+		const uiPrimitiveOpts = Array.isArray(uiPrimitiveRule)
+			? uiPrimitiveRule[1]
+			: undefined
+		expect(uiPrimitiveOpts?.bannedClassTokens).toContain("rounded-md")
+		expect(uiPrimitiveOpts?.bannedClassTokens).toContain("rounded-lg")
+		expect(uiPrimitiveOpts?.bannedClassTokens).toContain("shadow-xs")
+		expect(uiPrimitiveOpts?.bannedClassTokens).toContain("shadow-lg")
+		expect(
+			Object.keys(uiPrimitiveOpts?.legacyMaxClassTokenViolations ?? {})
+		).not.toContain("apps/web/src/ByokHomeworkSolverDrawer.tsx")
+		const uiPrimitiveReports: Array<string> = []
+		const uiPrimitiveVisitors = ahademyOxlintPlugin.rules[
+			"require-approved-ui-primitives"
+		].create({
+			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
+			options: [uiPrimitiveOpts],
+			sourceCode: {
+				getScope: () => ({ set: new Map(), upper: null })
+			},
+			report: ({ message }) => {
+				uiPrimitiveReports.push(message)
+			}
+		})
+		uiPrimitiveVisitors.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "div" },
+			attributes: [
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "className" },
+					value: { type: "Literal", value: "rounded-lg border-2 shadow-lg" }
+				}
+			]
+		})
+		expect(uiPrimitiveReports).toHaveLength(2)
+		expect(uiPrimitiveReports[0]).toContain('Avoid "rounded-lg"')
+		expect(uiPrimitiveReports[1]).toContain('Avoid "shadow-lg"')
 	})
 
 	it("renders VirtualizedSchoolCombobox with province selector, grade-stage filtering, multi-level K-12 schools, and @tanstack/react-virtual windowing", () => {

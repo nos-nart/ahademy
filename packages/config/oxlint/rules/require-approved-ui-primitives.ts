@@ -4,26 +4,40 @@ interface Options {
   readonly applicationPathMarkers?: ReadonlyArray<string>;
   readonly bannedElements?: ReadonlyArray<string>;
   readonly bannedClassTokens?: ReadonlyArray<string>;
+  readonly legacyMaxClassTokenViolations?: Readonly<Record<string, number>>;
   readonly linkModule?: string;
 }
 
 const _identifierName = (node: { readonly name?: string; readonly type: string }) =>
   node.type === "Identifier" ? node.name : undefined;
 
-const findBannedClassToken = (
+const findBannedClassTokens = (
   rawClassList: string,
   bannedClassTokens: ReadonlySet<string>,
-): string | undefined => {
+): ReadonlyArray<string> => {
+  const hits: Array<string> = [];
   for (const token of rawClassList.split(/\s+/)) {
     if (token.length === 0) {
       continue;
     }
     const baseToken = (token.split(":").pop() ?? "").replace(/^!/, "");
     if (bannedClassTokens.has(baseToken)) {
-      return token;
+      hits.push(token);
     }
   }
-  return undefined;
+  return hits;
+};
+
+const resolveLegacyClassTokenLimit = (
+  filename: string,
+  legacyMaxClassTokenViolations: Readonly<Record<string, number>>,
+): number => {
+  for (const [suffix, maxCount] of Object.entries(legacyMaxClassTokenViolations)) {
+    if (filename.endsWith(suffix)) {
+      return maxCount;
+    }
+  }
+  return 0;
 };
 
 const collectStringNodes = (
@@ -124,6 +138,10 @@ const rule: Rule = {
             type: "array",
             items: { type: "string" },
           },
+          legacyMaxClassTokenViolations: {
+            type: "object",
+            additionalProperties: { type: "number" },
+          },
           linkModule: { type: "string" },
         },
         additionalProperties: false,
@@ -136,6 +154,11 @@ const rule: Rule = {
     const applicationPathMarkers = options.applicationPathMarkers ?? ["/applications/"];
     const bannedIntrinsicElements = new Set(options.bannedElements ?? ["button", "form"]);
     const bannedClassTokens = new Set(options.bannedClassTokens ?? []);
+    const maxClassTokenViolations = resolveLegacyClassTokenLimit(
+      filename,
+      options.legacyMaxClassTokenViolations ?? {},
+    );
+    let classTokenViolationCount = 0;
     const linkModule = options.linkModule ?? "next/link";
 
     if (
@@ -184,12 +207,14 @@ const rule: Rule = {
               attr.name.name === "className"
             ) {
               collectStringNodes(attr["value"], (text, targetNode) => {
-                const hit = findBannedClassToken(text, bannedClassTokens);
-                if (hit !== undefined) {
-                  context.report({
-                    node: targetNode,
-                    message: `Avoid "${hit}" in app UI; use @ahademy/ui radius tokens (rounded, rounded-sm, rounded-md, rounded-lg, or rounded-full for dots/avatars) to match packages/ui.`,
-                  });
+                for (const hit of findBannedClassTokens(text, bannedClassTokens)) {
+                  classTokenViolationCount += 1;
+                  if (classTokenViolationCount > maxClassTokenViolations) {
+                    context.report({
+                      node: targetNode,
+                      message: `Avoid "${hit}" in app UI; use @ahademy/ui tokens (rounded, rounded-sm, rounded-full for dots/avatars, and elevate / elevate-muted / elevate-primary for shadows) to match packages/ui.`,
+                    });
+                  }
                 }
               });
             }
