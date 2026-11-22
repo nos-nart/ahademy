@@ -594,16 +594,19 @@ function makeComarkPreComponent(cache: StemRenderCache) {
 function makeComarkAlertBox(
 	alertKey: string,
 	variantLabel: string,
-	borderClass: string
+	borderClass: string,
+	labelClass: string
 ): (props: { readonly children?: ReactNode }) => ReactNode {
 	return function ComarkAlertBox({ children }) {
 		return (
 			<aside
 				data-slot="comark-callout"
 				data-comark-alert={alertKey}
-				className={`my-4 rounded-none border-l-4 ${borderClass} bg-muted/25 px-4 py-3 text-sm leading-relaxed text-foreground sm:text-base`}
+				className={`my-5 rounded-none border-l-4 ${borderClass} bg-muted/35 px-4 py-3.5 text-sm leading-relaxed text-foreground sm:text-base`}
 			>
-				<p className="mb-1 text-xs font-bold uppercase tracking-wider text-primary">
+				<p
+					className={`mb-1 text-xs font-semibold uppercase tracking-wider ${labelClass}`}
+				>
 					{variantLabel}
 				</p>
 				<div className="space-y-1.5 text-foreground/90">{children}</div>
@@ -645,7 +648,7 @@ export function ComarkReadingTimeBadge({
 	return (
 		<span
 			data-slot="comark-reading-time"
-			className="inline-flex items-center gap-1.5 border border-border bg-muted/30 px-2.5 py-1 text-xs font-semibold tabular-nums text-muted-foreground"
+			className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground"
 		>
 			<svg
 				viewBox="0 0 24 24"
@@ -654,7 +657,7 @@ export function ComarkReadingTimeBadge({
 				strokeWidth="2"
 				strokeLinecap="round"
 				strokeLinejoin="round"
-				className="size-3.5 text-primary"
+				className="size-3.5 text-accent-ink"
 				aria-hidden="true"
 			>
 				<circle cx="12" cy="12" r="10" />
@@ -676,15 +679,15 @@ function renderTocLinksList(links: ReadonlyArray<TocLink>): ReactNode {
 					<a
 						href={link.id.length > 0 ? `#${link.id}` : "#"}
 						data-slot="comark-toc-link"
-						className="inline-flex items-baseline gap-1.5 font-medium text-muted-foreground transition-colors hover:text-primary"
+						className="inline-flex items-baseline gap-1.5 font-medium text-muted-foreground transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 					>
-						<span className="text-xs font-bold tabular-nums text-primary/80">
+						<span className="text-xs font-semibold tabular-nums text-accent-ink/80">
 							§
 						</span>
 						<span>{link.text}</span>
 					</a>
 					{link.children !== undefined && link.children.length > 0 && (
-						<div className="mt-1.5 border-l border-border pl-3">
+						<div className="mt-1.5 border-l border-border/70 pl-3">
 							{renderTocLinksList(link.children)}
 						</div>
 					)}
@@ -709,9 +712,9 @@ export function ComarkTableOfContents({
 		<nav
 			aria-label={copy.tocAriaLabel}
 			data-slot="comark-toc"
-			className="space-y-2.5 border-l-4 border-primary/60 bg-muted/20 p-4 text-sm"
+			className="space-y-3 border-l border-border/80 py-1 pl-4 text-sm"
 		>
-			<p className="text-xs font-bold uppercase tracking-wider text-foreground">
+			<p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
 				{copy.tocHeading}
 			</p>
 			{renderTocLinksList(tocData.links)}
@@ -719,82 +722,111 @@ export function ComarkTableOfContents({
 	)
 }
 
+const SHARED_COMARK_COMPONENTS = {
+	math: ComarkMathComponent,
+	h1: (props: ComponentPropsWithoutRef<"h1">) => (
+		<h2
+			className="mt-7 mb-2.5 text-xl font-bold tracking-tight text-foreground"
+			{...props}
+		/>
+	),
+	h2: (props: ComponentPropsWithoutRef<"h2">) => (
+		<h2
+			className="mt-7 mb-2.5 text-xl font-bold tracking-tight text-foreground"
+			{...props}
+		/>
+	),
+	h3: (props: ComponentPropsWithoutRef<"h3">) => (
+		<h3
+			className="mt-6 mb-2 text-base font-semibold tracking-tight text-accent-ink sm:text-lg"
+			{...props}
+		/>
+	),
+	h4: (props: ComponentPropsWithoutRef<"h4">) => (
+		<h4
+			className="mt-4 mb-1.5 text-base font-semibold text-foreground"
+			{...props}
+		/>
+	),
+	p: (props: ComponentPropsWithoutRef<"p">) => (
+		<p className="leading-7 text-foreground/90" {...props} />
+	),
+	ul: (props: ComponentPropsWithoutRef<"ul">) => (
+		<ul className="my-3 list-disc space-y-2 pl-5 text-foreground/90" {...props} />
+	),
+	ol: (props: ComponentPropsWithoutRef<"ol">) => (
+		<ol
+			className="my-3 list-decimal space-y-2 pl-5 text-foreground/90"
+			{...props}
+		/>
+	),
+	li: (props: ComponentPropsWithoutRef<"li">) => (
+		<li className="leading-7" {...props} />
+	),
+	blockquote: (props: ComponentPropsWithoutRef<"blockquote">) => (
+		<blockquote
+			className="my-4 rounded-none border-l-2 border-accent-ink/50 bg-muted/30 px-4 py-2.5 italic text-muted-foreground"
+			{...props}
+		/>
+	),
+	table: (props: ComponentPropsWithoutRef<"table">) => (
+		<div className="my-4 overflow-x-auto">
+			<table
+				className="w-full border-collapse border border-border text-sm"
+				{...props}
+			/>
+		</div>
+	),
+	th: (props: ComponentPropsWithoutRef<"th">) => (
+		<th
+			className="border border-border bg-muted/40 px-3 py-2 text-left font-semibold text-foreground"
+			{...props}
+		/>
+	),
+	td: (props: ComponentPropsWithoutRef<"td">) => (
+		<td className="border border-border px-3 py-2" {...props} />
+	),
+	code: (props: ComponentPropsWithoutRef<"code">) => (
+		<code
+			className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[13px] font-semibold text-foreground"
+			{...props}
+		/>
+	),
+	tip: makeComarkAlertBox(
+		"tip",
+		"Mẹo ghi nhớ",
+		"border-accent-ink/75",
+		"text-accent-ink"
+	),
+	note: makeComarkAlertBox(
+		"note",
+		"Ghi chú",
+		"border-accent-ink/60",
+		"text-accent-ink"
+	),
+	important: makeComarkAlertBox(
+		"important",
+		"Điểm cần nhớ",
+		"border-accent-ink",
+		"text-accent-ink"
+	),
+	warning: makeComarkAlertBox(
+		"warning",
+		"Lưu ý",
+		"border-destructive/75",
+		"text-destructive"
+	),
+	caution: makeComarkAlertBox(
+		"caution",
+		"Cảnh báo",
+		"border-destructive",
+		"text-destructive"
+	)
+} as const
+
 export const BaseComarkDocumentRenderer = defineMarkdownDocumentComponent({
 	name: "AhademyComarkDocument",
-	components: {
-		math: ComarkMathComponent,
-		h1: (props: ComponentPropsWithoutRef<"h1">) => (
-			<h2
-				className="mt-5 mb-2 text-xl font-bold tracking-tight text-foreground"
-				{...props}
-			/>
-		),
-		h2: (props: ComponentPropsWithoutRef<"h2">) => (
-			<h2
-				className="mt-5 mb-2 text-lg font-bold tracking-tight text-foreground"
-				{...props}
-			/>
-		),
-		h3: (props: ComponentPropsWithoutRef<"h3">) => (
-			<h3
-				className="mt-4 mb-1.5 text-sm font-bold uppercase tracking-wide text-primary sm:text-base"
-				{...props}
-			/>
-		),
-		h4: (props: ComponentPropsWithoutRef<"h4">) => (
-			<h4 className="mt-3 mb-1 text-base font-semibold text-foreground" {...props} />
-		),
-		p: (props: ComponentPropsWithoutRef<"p">) => (
-			<p className="leading-relaxed" {...props} />
-		),
-		ul: (props: ComponentPropsWithoutRef<"ul">) => (
-			<ul className="my-2 list-disc space-y-1.5 pl-5" {...props} />
-		),
-		ol: (props: ComponentPropsWithoutRef<"ol">) => (
-			<ol className="my-2 list-decimal space-y-1.5 pl-5" {...props} />
-		),
-		li: (props: ComponentPropsWithoutRef<"li">) => (
-			<li className="leading-relaxed" {...props} />
-		),
-		blockquote: (props: ComponentPropsWithoutRef<"blockquote">) => (
-			<blockquote
-				className="my-3 rounded-none border-l-2 border-primary/50 bg-muted/20 px-3.5 py-2 italic text-muted-foreground"
-				{...props}
-			/>
-		),
-		table: (props: ComponentPropsWithoutRef<"table">) => (
-			<div className="my-3 overflow-x-auto">
-				<table
-					className="w-full border-collapse border border-border text-sm"
-					{...props}
-				/>
-			</div>
-		),
-		th: (props: ComponentPropsWithoutRef<"th">) => (
-			<th
-				className="border border-border bg-muted/40 px-3 py-2 text-left font-bold text-foreground"
-				{...props}
-			/>
-		),
-		td: (props: ComponentPropsWithoutRef<"td">) => (
-			<td className="border border-border px-3 py-2" {...props} />
-		),
-		code: (props: ComponentPropsWithoutRef<"code">) => (
-			<code
-				className="rounded bg-muted/50 px-1.5 py-0.5 font-mono text-[13px] font-semibold text-foreground"
-				{...props}
-			/>
-		),
-		tip: makeComarkAlertBox("tip", "Mẹo ghi nhớ", "border-primary"),
-		note: makeComarkAlertBox("note", "Ghi chú", "border-primary/70"),
-		important: makeComarkAlertBox(
-			"important",
-			"Điểm cần nhớ",
-			"border-primary"
-		),
-		warning: makeComarkAlertBox("warning", "Lưu ý", "border-destructive/70"),
-		caution: makeComarkAlertBox("caution", "Cảnh báo", "border-destructive")
-	}
+	components: SHARED_COMARK_COMPONENTS
 })
 
 export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
@@ -819,7 +851,7 @@ export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
 		<div
 			data-slot="comark-markdown"
 			className={
-				className ?? "min-w-0 max-w-full space-y-3 break-words leading-relaxed"
+				className ?? "min-w-0 max-w-full space-y-3.5 break-words leading-7"
 			}
 		>
 			{showReadingTime && (
@@ -833,94 +865,8 @@ export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
 			<MarkdownDocument
 				value={doc}
 				components={{
-					math: ComarkMathComponent,
-					pre: PreComponent,
-					h1: (props: ComponentPropsWithoutRef<"h1">) => (
-						<h2
-							className="mt-5 mb-2 text-xl font-bold tracking-tight text-foreground"
-							{...props}
-						/>
-					),
-					h2: (props: ComponentPropsWithoutRef<"h2">) => (
-						<h2
-							className="mt-5 mb-2 text-lg font-bold tracking-tight text-foreground"
-							{...props}
-						/>
-					),
-					h3: (props: ComponentPropsWithoutRef<"h3">) => (
-						<h3
-							className="mt-4 mb-1.5 text-sm font-bold uppercase tracking-wide text-primary sm:text-base"
-							{...props}
-						/>
-					),
-					h4: (props: ComponentPropsWithoutRef<"h4">) => (
-						<h4
-							className="mt-3 mb-1 text-base font-semibold text-foreground"
-							{...props}
-						/>
-					),
-					p: (props: ComponentPropsWithoutRef<"p">) => (
-						<p className="leading-relaxed" {...props} />
-					),
-					ul: (props: ComponentPropsWithoutRef<"ul">) => (
-						<ul className="my-2 list-disc space-y-1.5 pl-5" {...props} />
-					),
-					ol: (props: ComponentPropsWithoutRef<"ol">) => (
-						<ol className="my-2 list-decimal space-y-1.5 pl-5" {...props} />
-					),
-					li: (props: ComponentPropsWithoutRef<"li">) => (
-						<li className="leading-relaxed" {...props} />
-					),
-					blockquote: (props: ComponentPropsWithoutRef<"blockquote">) => (
-						<blockquote
-							className="my-3 rounded-none border-l-2 border-primary/50 bg-muted/20 px-3.5 py-2 italic text-muted-foreground"
-							{...props}
-						/>
-					),
-					table: (props: ComponentPropsWithoutRef<"table">) => (
-						<div className="my-3 overflow-x-auto">
-							<table
-								className="w-full border-collapse border border-border text-sm"
-								{...props}
-							/>
-						</div>
-					),
-					th: (props: ComponentPropsWithoutRef<"th">) => (
-						<th
-							className="border border-border bg-muted/40 px-3 py-2 text-left font-bold text-foreground"
-							{...props}
-						/>
-					),
-					td: (props: ComponentPropsWithoutRef<"td">) => (
-						<td className="border border-border px-3 py-2" {...props} />
-					),
-					code: (props: ComponentPropsWithoutRef<"code">) => (
-						<code
-							className="rounded bg-muted/50 px-1.5 py-0.5 font-mono text-[13px] font-semibold text-foreground"
-							{...props}
-						/>
-					),
-					tip: makeComarkAlertBox("tip", "Mẹo ghi nhớ", "border-primary"),
-					note: makeComarkAlertBox(
-						"note",
-						"Ghi chú",
-						"border-primary/70"
-					),
-					important: makeComarkAlertBox(
-						"important",
-						"Điểm cần nhớ",
-						"border-primary"
-					),
-					warning: makeComarkAlertBox(
-						"warning",
-						"Lưu ý",
-						"border-destructive/70"
-					),
-					caution: makeComarkAlertBox(
-						"caution",
-						"Cảnh báo",
-						"border-destructive"
-					)
+					...SHARED_COMARK_COMPONENTS,
+					pre: PreComponent
 				}}
 			/>
 		</div>
