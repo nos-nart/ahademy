@@ -3,6 +3,7 @@ import { MachineTest } from "@typeonce/effect-machine/testing"
 import { Effect, Schema } from "effect"
 import {
 	addCustomChildToMindMap,
+	applyWhiteboardStrokeStyleToElements,
 	applyWhiteboardZoom,
 	BackwardNodeId,
 	clearAllMindMapPositions,
@@ -692,6 +693,374 @@ describe("Study Studio deterministic derivations and Whiteboard schemas", () => 
 				expect(afterClear?.future).toHaveLength(0)
 			})
 	)
+
+	it("applyWhiteboardStrokeStyleToElements updates selected non-text elements without touching view, background, or unchanged scenes", () => {
+		const lineElement: WhiteboardElement = {
+			id: "edge-1",
+			type: "line",
+			x: 10,
+			y: 20,
+			width: 100,
+			height: 40,
+			angle: 0,
+			stroke: "ink",
+			fill: "none",
+			fillStyle: "solid",
+			strokeWidth: 2,
+			strokeStyle: "solid",
+			roughness: 1,
+			edges: "round",
+			opacity: 100,
+			seed: 11,
+			points: [
+				[0, 0],
+				[100, 40]
+			],
+			startArrowhead: null,
+			endArrowhead: null
+		}
+		const rectElement: WhiteboardElement = {
+			id: "face-1",
+			type: "rectangle",
+			x: 10,
+			y: 20,
+			width: 100,
+			height: 80,
+			angle: 0,
+			stroke: "blue",
+			fill: "none",
+			fillStyle: "solid",
+			strokeWidth: 2,
+			strokeStyle: "solid",
+			roughness: 1,
+			edges: "round",
+			opacity: 100,
+			seed: 12
+		}
+		const textElement: WhiteboardElement = {
+			id: "label-1",
+			type: "text",
+			x: 120,
+			y: 20,
+			width: 40,
+			height: 24,
+			angle: 0,
+			stroke: "ink",
+			fill: "none",
+			fillStyle: "solid",
+			strokeWidth: 2,
+			strokeStyle: "solid",
+			roughness: 0,
+			edges: "round",
+			opacity: 100,
+			seed: 13,
+			text: "S'",
+			fontSize: 18
+		}
+		const scene: WhiteboardScene = {
+			version: 1,
+			elements: [lineElement, rectElement, textElement],
+			background: "grid",
+			view: { x: 25, y: -15, zoom: 1.25 }
+		}
+
+		const noSelection = applyWhiteboardStrokeStyleToElements(
+			scene,
+			[],
+			"dashed"
+		)
+		expect(noSelection.changed).toBe(false)
+		expect(noSelection.scene).toBe(scene)
+
+		const textOnly = applyWhiteboardStrokeStyleToElements(
+			scene,
+			["label-1"],
+			"dashed"
+		)
+		expect(textOnly.changed).toBe(false)
+		expect(textOnly.scene).toBe(scene)
+
+		const sameStyle = applyWhiteboardStrokeStyleToElements(
+			scene,
+			["edge-1"],
+			"solid"
+		)
+		expect(sameStyle.changed).toBe(false)
+		expect(sameStyle.scene).toBe(scene)
+
+		const updated = applyWhiteboardStrokeStyleToElements(
+			scene,
+			["edge-1", "label-1"],
+			"dotted"
+		)
+		expect(updated.changed).toBe(true)
+		expect(updated.scene.view).toEqual({ x: 25, y: -15, zoom: 1.25 })
+		expect(updated.scene.background).toBe("grid")
+		expect(updated.scene.elements[0]?.strokeStyle).toBe("dotted")
+		expect(updated.scene.elements[1]).toBe(rectElement)
+		expect(updated.scene.elements[2]).toBe(textElement)
+	})
+
+	it.effect(
+		"StemWhiteboardMachine defaults strokeStyle to solid, switches strokeStyle without history when unselected, and atomically updates selected non-text elements with undo/redo",
+		() =>
+			Effect.gen(function*() {
+				const lineElement: WhiteboardElement = {
+					id: "edge-back",
+					type: "line",
+					x: 20,
+					y: 40,
+					width: 120,
+					height: 0,
+					angle: 0,
+					stroke: "ink",
+					fill: "none",
+					fillStyle: "solid",
+					strokeWidth: 2,
+					strokeStyle: "solid",
+					roughness: 1,
+					edges: "round",
+					opacity: 100,
+					seed: 21,
+					points: [
+						[0, 0],
+						[120, 0]
+					],
+					startArrowhead: null,
+					endArrowhead: null
+				}
+				const frontFaceElement: WhiteboardElement = {
+					id: "face-front",
+					type: "rectangle",
+					x: 0,
+					y: 0,
+					width: 120,
+					height: 120,
+					angle: 0,
+					stroke: "blue",
+					fill: "none",
+					fillStyle: "solid",
+					strokeWidth: 2,
+					strokeStyle: "solid",
+					roughness: 1,
+					edges: "round",
+					opacity: 100,
+					seed: 22
+				}
+				const curveElement: WhiteboardElement = {
+					id: "arc-back",
+					type: "freedraw",
+					x: 10,
+					y: 80,
+					width: 100,
+					height: 20,
+					angle: 0,
+					stroke: "ink",
+					fill: "none",
+					fillStyle: "solid",
+					strokeWidth: 2,
+					strokeStyle: "solid",
+					roughness: 0,
+					edges: "round",
+					opacity: 100,
+					seed: 23,
+					points: [
+						[0, 10, 0.5],
+						[50, 0, 0.5],
+						[100, 10, 0.5]
+					],
+					simulatePressure: true
+				}
+				const textElement: WhiteboardElement = {
+					id: "label-a",
+					type: "text",
+					x: 130,
+					y: 10,
+					width: 30,
+					height: 24,
+					angle: 0,
+					stroke: "ink",
+					fill: "none",
+					fillStyle: "solid",
+					strokeWidth: 2,
+					strokeStyle: "solid",
+					roughness: 0,
+					edges: "round",
+					opacity: 100,
+					seed: 24,
+					text: "A",
+					fontSize: 18
+				}
+				const initialScene: WhiteboardScene = {
+					version: 1,
+					elements: [lineElement, frontFaceElement, curveElement, textElement],
+					background: "grid",
+					view: { x: 40, y: -20, zoom: 1.5 }
+				}
+
+				const trace = yield* MachineTest.run(StemWhiteboardMachine, {
+					input: initialScene,
+					events: [
+						{ _tag: "SelectStrokeStyle", strokeStyle: "dashed" },
+						{ _tag: "SelectStrokeStyle", strokeStyle: "solid" },
+						{
+							_tag: "SelectElements",
+							ids: ["edge-back", "arc-back", "label-a"]
+						},
+						{ _tag: "SelectStrokeStyle", strokeStyle: "dashed" },
+						{ _tag: "SelectStrokeStyle", strokeStyle: "dashed" },
+						{ _tag: "SelectElements", ids: ["label-a"] },
+						{ _tag: "SelectStrokeStyle", strokeStyle: "dotted" },
+						{ _tag: "UndoScene" },
+						{ _tag: "SelectStrokeStyle", strokeStyle: "dashed" },
+						{ _tag: "RedoScene" }
+					]
+				})
+
+				yield* MachineTest.verify(StemWhiteboardMachine, trace)
+
+				expect(trace.initial.startingState.value.strokeStyle).toBe("solid")
+				expect(trace.initial.startingState.value.past).toHaveLength(0)
+
+				const afterUnselectedDashed = trace.steps[0]?.after.value
+				expect(afterUnselectedDashed?.strokeStyle).toBe("dashed")
+				expect(afterUnselectedDashed?.past).toHaveLength(0)
+				expect(afterUnselectedDashed?.present.elements[0]?.strokeStyle).toBe(
+					"solid"
+				)
+
+				const afterSelectedDashed = trace.steps[3]?.after.value
+				expect(afterSelectedDashed?.strokeStyle).toBe("dashed")
+				expect(afterSelectedDashed?.past).toHaveLength(1)
+				expect(afterSelectedDashed?.future).toHaveLength(0)
+				expect(afterSelectedDashed?.present.view).toEqual({
+					x: 40,
+					y: -20,
+					zoom: 1.5
+				})
+				expect(afterSelectedDashed?.selectedIds).toEqual([
+					"edge-back",
+					"arc-back",
+					"label-a"
+				])
+				expect(
+					afterSelectedDashed?.present.elements.find(
+						(el) => el.id === "edge-back"
+					)?.strokeStyle
+				).toBe("dashed")
+				expect(
+					afterSelectedDashed?.present.elements.find(
+						(el) => el.id === "arc-back"
+					)?.strokeStyle
+				).toBe("dashed")
+				expect(
+					afterSelectedDashed?.present.elements.find(
+						(el) => el.id === "face-front"
+					)?.strokeStyle
+				).toBe("solid")
+				expect(
+					afterSelectedDashed?.present.elements.find(
+						(el) => el.id === "label-a"
+					)?.strokeStyle
+				).toBe("solid")
+
+				const afterRedundantDashed = trace.steps[4]?.after.value
+				expect(afterRedundantDashed?.past).toHaveLength(1)
+				expect(
+					afterRedundantDashed?.present.elements.find(
+						(el) => el.id === "label-a"
+					)?.strokeStyle
+				).toBe("solid")
+
+				const afterTextOnlyDotted = trace.steps[6]?.after.value
+				expect(afterTextOnlyDotted?.strokeStyle).toBe("dotted")
+				expect(afterTextOnlyDotted?.past).toHaveLength(1)
+				expect(
+					afterTextOnlyDotted?.present.elements.find(
+						(el) => el.id === "label-a"
+					)?.strokeStyle
+				).toBe("solid")
+
+				const afterUndo = trace.steps[7]?.after.value
+				expect(afterUndo?.past).toHaveLength(0)
+				expect(afterUndo?.future).toHaveLength(1)
+				expect(afterUndo?.present.view).toEqual({ x: 40, y: -20, zoom: 1.5 })
+				expect(
+					afterUndo?.present.elements.find((el) => el.id === "edge-back")
+						?.strokeStyle
+				).toBe("solid")
+				expect(
+					afterUndo?.present.elements.find((el) => el.id === "arc-back")
+						?.strokeStyle
+				).toBe("solid")
+
+				const afterNoopWithFuture = trace.steps[8]?.after.value
+				expect(afterNoopWithFuture?.strokeStyle).toBe("dashed")
+				expect(afterNoopWithFuture?.past).toHaveLength(0)
+				expect(afterNoopWithFuture?.future).toHaveLength(1)
+
+				const afterRedo = trace.steps[9]?.after.value
+				expect(afterRedo?.past).toHaveLength(1)
+				expect(afterRedo?.future).toHaveLength(0)
+				expect(
+					afterRedo?.present.elements.find((el) => el.id === "edge-back")
+						?.strokeStyle
+				).toBe("dashed")
+				expect(
+					afterRedo?.present.elements.find((el) => el.id === "arc-back")
+						?.strokeStyle
+				).toBe("dashed")
+			})
+	)
+
+	it("renderWhiteboardSceneToSvgMarkup emits stroke-dasharray on dashed and dotted freedraw strokes and omits it on solid freedraw strokes", () => {
+		const makeFreedraw = (
+			id: string,
+			strokeStyle: "solid" | "dashed" | "dotted"
+		): WhiteboardElement => ({
+			id,
+			type: "freedraw",
+			x: 10,
+			y: 20,
+			width: 80,
+			height: 30,
+			angle: 0,
+			stroke: "ink",
+			fill: "none",
+			fillStyle: "solid",
+			strokeWidth: 2,
+			strokeStyle,
+			roughness: 0,
+			edges: "round",
+			opacity: 100,
+			seed: 31,
+			points: [
+				[0, 15, 0.5],
+				[40, 0, 0.6],
+				[80, 15, 0.5]
+			],
+			simulatePressure: true
+		})
+
+		const solidSvg = renderWhiteboardSceneToSvgMarkup({
+			...emptyWhiteboardScene(),
+			elements: [makeFreedraw("fd-solid", "solid")]
+		})
+		expect(solidSvg).toContain("<path")
+		expect(solidSvg).not.toContain("stroke-dasharray")
+
+		const dashedSvg = renderWhiteboardSceneToSvgMarkup({
+			...emptyWhiteboardScene(),
+			elements: [makeFreedraw("fd-dashed", "dashed")]
+		})
+		expect(dashedSvg).toContain('stroke-dasharray="8 10"')
+
+		const dottedSvg = renderWhiteboardSceneToSvgMarkup({
+			...emptyWhiteboardScene(),
+			elements: [makeFreedraw("fd-dotted", "dotted")]
+		})
+		expect(dottedSvg).toContain('stroke-dasharray="1 8"')
+	})
 
 	it("snaps spatial MindMap positions, merges hybrid manual/anchored layout with negative bounds, and routes cross-links cleanly", () => {
 		expect(snapMindMapPosition(13, -19)).toEqual({ x: 16, y: -16 })

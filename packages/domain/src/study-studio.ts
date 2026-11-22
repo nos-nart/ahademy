@@ -1487,6 +1487,47 @@ export function cycleWhiteboardBackground(
 	}
 }
 
+export interface WhiteboardStrokeStyleApplyResult {
+	readonly scene: WhiteboardScene
+	readonly changed: boolean
+}
+
+export function applyWhiteboardStrokeStyleToElements(
+	scene: WhiteboardScene,
+	selectedIds: ReadonlyArray<string>,
+	strokeStyle: WhiteboardStrokeStyle
+): WhiteboardStrokeStyleApplyResult {
+	if (selectedIds.length === 0 || scene.elements.length === 0) {
+		return { scene, changed: false }
+	}
+	const selectedSet = new Set(selectedIds)
+	let changed = false
+	const nextElements = scene.elements.map((element): WhiteboardElement => {
+		if (
+			!selectedSet.has(element.id) ||
+			element.type === "text" ||
+			element.strokeStyle === strokeStyle
+		) {
+			return element
+		}
+		changed = true
+		return {
+			...element,
+			strokeStyle
+		}
+	})
+	if (!changed) {
+		return { scene, changed: false }
+	}
+	return {
+		scene: {
+			...scene,
+			elements: nextElements
+		},
+		changed: true
+	}
+}
+
 export function resolveWhiteboardTextOverlayPosition(
 	draft: Pick<WhiteboardElement, "x" | "y">,
 	view: WhiteboardView | null,
@@ -2096,7 +2137,7 @@ export function renderWhiteboardSceneToSvgMarkup(
 					el,
 					cx,
 					cy,
-					`<path d="${d}" fill="none" stroke="${strokeHex}" stroke-width="${el.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`
+					`<path d="${d}" fill="none" stroke="${strokeHex}" stroke-width="${el.strokeWidth}"${dashAttr} stroke-linecap="round" stroke-linejoin="round" />`
 				)
 			}
 			case "text": {

@@ -7,6 +7,7 @@ import {
 	WhiteboardCanvasOpSchema
 } from "../ai/studio-canvas-ops"
 import {
+	applyWhiteboardStrokeStyleToElements,
 	applyWhiteboardZoom,
 	clearAllMindMapPositions,
 	DEFAULT_WHITEBOARD_STYLE,
@@ -31,7 +32,8 @@ import {
 	WhiteboardBackground,
 	WhiteboardColor,
 	WhiteboardElement,
-	WhiteboardScene
+	WhiteboardScene,
+	WhiteboardStrokeStyle
 } from "../study-studio"
 import { computeWhiteboardFitView } from "../whiteboard-geometry"
 
@@ -1368,6 +1370,7 @@ export const StemWhiteboardRoot = Machine.state({
 		activeTool: WhiteboardToolKindSchema,
 		strokeColor: WhiteboardColor,
 		strokeWidth: Schema.Number,
+		strokeStyle: WhiteboardStrokeStyle,
 		draftElement: Schema.NullOr(WhiteboardElement),
 		selectedIds: Schema.Array(Schema.String)
 	},
@@ -1385,6 +1388,9 @@ export const StemWhiteboardEvents = Machine.events({
 	},
 	SelectStrokeWidth: {
 		width: Schema.Number
+	},
+	SelectStrokeStyle: {
+		strokeStyle: WhiteboardStrokeStyle
 	},
 	UpdateDraft: {
 		draft: Schema.NullOr(WhiteboardElement)
@@ -1450,6 +1456,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 		activeTool: "freedraw",
 		strokeColor: DEFAULT_WHITEBOARD_STYLE.stroke,
 		strokeWidth: DEFAULT_WHITEBOARD_STYLE.strokeWidth,
+		strokeStyle: DEFAULT_WHITEBOARD_STYLE.strokeStyle,
 		draftElement: null,
 		selectedIds: []
 	}),
@@ -1472,11 +1479,12 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: event.tool,
 							strokeColor: root.strokeColor,
 							strokeWidth: root.strokeWidth,
+							strokeStyle: root.strokeStyle,
 							draftElement:
 								event.tool === "text" && root.draftElement?.type === "text"
 									? root.draftElement
 									: null,
-							selectedIds: root.selectedIds
+							selectedIds: event.tool === "select" ? root.selectedIds : []
 						}
 					})
 				},
@@ -1492,6 +1500,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: event.color,
 							strokeWidth: root.strokeWidth,
+							strokeStyle: root.strokeStyle,
 							draftElement: root.draftElement,
 							selectedIds: root.selectedIds
 						}
@@ -1509,10 +1518,62 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: root.strokeColor,
 							strokeWidth: event.width,
+							strokeStyle: root.strokeStyle,
 							draftElement: root.draftElement,
 							selectedIds: root.selectedIds
 						}
 					})
+				},
+				SelectStrokeStyle: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						if (root.selectedIds.length > 0) {
+							const applied = applyWhiteboardStrokeStyleToElements(
+								root.present,
+								root.selectedIds,
+								event.strokeStyle
+							)
+							if (applied.changed) {
+								const nextHistory = pushWhiteboardHistory(
+									{
+										past: root.past,
+										present: root.present,
+										future: root.future
+									},
+									applied.scene
+								)
+								return {
+									target: undefined,
+									update: {
+										past: nextHistory.past,
+										present: nextHistory.present,
+										future: nextHistory.future,
+										activeTool: root.activeTool,
+										strokeColor: root.strokeColor,
+										strokeWidth: root.strokeWidth,
+										strokeStyle: event.strokeStyle,
+										draftElement: root.draftElement,
+										selectedIds: root.selectedIds
+									}
+								}
+							}
+						}
+						return {
+							target: undefined,
+							update: {
+								past: root.past,
+								present: root.present,
+								future: root.future,
+								activeTool: root.activeTool,
+								strokeColor: root.strokeColor,
+								strokeWidth: root.strokeWidth,
+								strokeStyle: event.strokeStyle,
+								draftElement: root.draftElement,
+								selectedIds: root.selectedIds
+							}
+						}
+					}
 				},
 				UpdateDraft: {
 					target: "Active",
@@ -1526,6 +1587,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: root.strokeColor,
 							strokeWidth: root.strokeWidth,
+							strokeStyle: root.strokeStyle,
 							draftElement: event.draft,
 							selectedIds: root.selectedIds
 						}
@@ -1552,6 +1614,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 								activeTool: root.activeTool,
 								strokeColor: root.strokeColor,
 								strokeWidth: root.strokeWidth,
+								strokeStyle: root.strokeStyle,
 								draftElement: null,
 								selectedIds: pruneWhiteboardSelectedIds(
 									nextHistory.present,
@@ -1579,6 +1642,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 								activeTool: root.activeTool,
 								strokeColor: root.strokeColor,
 								strokeWidth: root.strokeWidth,
+								strokeStyle: root.strokeStyle,
 								draftElement: root.draftElement,
 								selectedIds: pruneWhiteboardSelectedIds(
 									nextHistory.present,
@@ -1606,6 +1670,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 								activeTool: root.activeTool,
 								strokeColor: root.strokeColor,
 								strokeWidth: root.strokeWidth,
+								strokeStyle: root.strokeStyle,
 								draftElement: root.draftElement,
 								selectedIds: pruneWhiteboardSelectedIds(
 									nextHistory.present,
@@ -1640,6 +1705,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 								activeTool: root.activeTool,
 								strokeColor: root.strokeColor,
 								strokeWidth: root.strokeWidth,
+								strokeStyle: root.strokeStyle,
 								draftElement: null,
 								selectedIds: []
 							}
@@ -1658,6 +1724,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: root.strokeColor,
 							strokeWidth: root.strokeWidth,
+							strokeStyle: root.strokeStyle,
 							draftElement: root.draftElement,
 							selectedIds: root.selectedIds
 						}
@@ -1680,6 +1747,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: root.strokeColor,
 							strokeWidth: root.strokeWidth,
+							strokeStyle: root.strokeStyle,
 							draftElement: root.draftElement,
 							selectedIds: root.selectedIds
 						}
@@ -1697,6 +1765,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: root.strokeColor,
 							strokeWidth: root.strokeWidth,
+							strokeStyle: root.strokeStyle,
 							draftElement: root.draftElement,
 							selectedIds: root.selectedIds
 						}
@@ -1714,6 +1783,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: root.strokeColor,
 							strokeWidth: root.strokeWidth,
+							strokeStyle: root.strokeStyle,
 							draftElement: root.draftElement,
 							selectedIds: root.selectedIds
 						}
@@ -1762,6 +1832,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 									activeTool: root.activeTool,
 									strokeColor: root.strokeColor,
 									strokeWidth: root.strokeWidth,
+									strokeStyle: root.strokeStyle,
 									draftElement: null,
 									selectedIds: nextSelectedIds
 								}
@@ -1776,6 +1847,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 								activeTool: root.activeTool,
 								strokeColor: root.strokeColor,
 								strokeWidth: root.strokeWidth,
+								strokeStyle: root.strokeStyle,
 								draftElement: root.draftElement,
 								selectedIds: nextSelectedIds
 							}
@@ -1802,6 +1874,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 							activeTool: root.activeTool,
 							strokeColor: root.strokeColor,
 							strokeWidth: root.strokeWidth,
+							strokeStyle: root.strokeStyle,
 							draftElement: root.draftElement,
 							selectedIds: root.selectedIds
 						}
@@ -1824,6 +1897,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 								activeTool: root.activeTool,
 								strokeColor: root.strokeColor,
 								strokeWidth: root.strokeWidth,
+								strokeStyle: root.strokeStyle,
 								draftElement: root.draftElement,
 								selectedIds: uniqueSelected
 							}
