@@ -121,6 +121,30 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(html).toContain("∈")
 	})
 
+	it("renders inline bold, italic, code, equilibrium arrows, and subscripted \\Delta_r without raw Markdown or LaTeX leaks", () => {
+		const html = renderToStaticMarkup(
+			<StemMarkdownRenderer
+				markdown={
+					"Xét **cân bằng động** *thuận nghịch* với mã `Kc`: $N_2 + 3H_2 \\rightleftharpoons 2NH_3$ có $\\Delta_r H^\\circ_{298} = -92\\text{ kJ}$ và hiệu suất $85\\%$."
+				}
+			/>
+		)
+
+		const visibleText = html.replace(/<[^>]+>/g, "")
+		expect(html).toContain(">cân bằng động</strong>")
+		expect(html).toContain(">thuận nghịch</em>")
+		expect(html).toContain("<code")
+		expect(visibleText).toContain("Kc")
+		expect(visibleText).toContain("⇌")
+		expect(visibleText).toContain("Δ")
+		expect(visibleText).toContain("°")
+		expect(visibleText).toContain("85%")
+		expect(visibleText).not.toContain("**")
+		expect(visibleText).not.toContain("\\rightleftharpoons")
+		expect(visibleText).not.toContain("\\Delta")
+		expect(visibleText).not.toContain("\\%")
+	})
+
 	it("renders enriched Markdown articles with headings, bullet lists, digit-leading LaTeX math, TOC, reading time, and rectangular GitHub alerts via ComarkMarkdownRenderer", () => {
 		const markdown = [
 			"### 1. Cơ chế Khoa học & Nguyên lý Kỹ thuật",

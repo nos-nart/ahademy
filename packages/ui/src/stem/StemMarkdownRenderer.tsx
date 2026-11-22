@@ -24,62 +24,80 @@ const PROSE_TOKEN_REGEX =
 
 const LATEX_SYMBOL_MAP: ReadonlyArray<readonly [RegExp, string]> = [
 	[/\\\s+/g, " "],
+	[/\\%/g, "%"],
 	[/\^\\circ/g, "°"],
 	[/\^\{\\circ\}/g, "°"],
+	[/\\circ(?![A-Za-z])/g, "°"],
 	[/\\mathbb\{R\}/g, "ℝ"],
 	[/\\mathbb\{Z\}/g, "ℤ"],
 	[/\\mathbb\{N\}/g, "ℕ"],
 	[/\\mathbb\{Q\}/g, "ℚ"],
 	[/\\mathbb\{C\}/g, "ℂ"],
-	[/\\Phi\b/g, "Φ"],
-	[/\\phi\b/g, "φ"],
-	[/\\Delta\b/g, "Δ"],
-	[/\\delta\b/g, "δ"],
-	[/\\Omega\b/g, "Ω"],
-	[/\\omega\b/g, "ω"],
-	[/\\alpha\b/g, "α"],
-	[/\\beta\b/g, "β"],
-	[/\\gamma\b/g, "γ"],
-	[/\\lambda\b/g, "λ"],
-	[/\\mu\b/g, "μ"],
-	[/\\pi\b/g, "π"],
-	[/\\rho\b/g, "ρ"],
-	[/\\sigma\b/g, "σ"],
-	[/\\tau\b/g, "τ"],
-	[/\\theta\b/g, "θ"],
-	[/\\varepsilon\b/g, "ε"],
-	[/\\epsilon\b/g, "ϵ"],
-	[/\\eta\b/g, "η"],
-	[/\\approx\b/g, " ≈ "],
-	[/\\iff\b/g, " ⇔ "],
-	[/\\Leftrightarrow\b/g, " ⇔ "],
-	[/\\Rightarrow\b/g, " ⇒ "],
-	[/\\rightarrow\b/g, " → "],
-	[/\\to\b/g, " → "],
-	[/\\leftrightarrow\b/g, " ↔ "],
-	[/\\setminus\b/g, " \\ "],
-	[/\\in\b/g, " ∈ "],
-	[/\\notin\b/g, " ∉ "],
-	[/\\subset\b/g, " ⊂ "],
-	[/\\subseteq\b/g, " ⊆ "],
-	[/\\cup\b/g, " ∪ "],
-	[/\\cap\b/g, " ∩ "],
-	[/\\mid\b/g, " | "],
-	[/\\cdot\b/g, "·"],
-	[/\\times\b/g, "×"],
-	[/\\pm\b/g, "±"],
-	[/\\le\b/g, " ≤ "],
-	[/\\leq\b/g, " ≤ "],
-	[/\\ge\b/g, " ≥ "],
-	[/\\geq\b/g, " ≥ "],
-	[/\\neq\b/g, " ≠ "],
-	[/\\ne\b/g, " ≠ "],
-	[/\\infty\b/g, "∞"],
-	[/\\dots\b/g, "…"],
-	[/\\ldots\b/g, "…"],
-	[/\\cdots\b/g, "⋯"],
-	[/\\vdots\b/g, " ⋮ "],
-	[/\\ell\b/g, "ℓ"]
+	[/\\Phi(?![A-Za-z])/g, "Φ"],
+	[/\\phi(?![A-Za-z])/g, "φ"],
+	[/\\Delta(?![A-Za-z])/g, "Δ"],
+	[/\\delta(?![A-Za-z])/g, "δ"],
+	[/\\Omega(?![A-Za-z])/g, "Ω"],
+	[/\\omega(?![A-Za-z])/g, "ω"],
+	[/\\alpha(?![A-Za-z])/g, "α"],
+	[/\\beta(?![A-Za-z])/g, "β"],
+	[/\\gamma(?![A-Za-z])/g, "γ"],
+	[/\\lambda(?![A-Za-z])/g, "λ"],
+	[/\\mu(?![A-Za-z])/g, "μ"],
+	[/\\pi(?![A-Za-z])/g, "π"],
+	[/\\rho(?![A-Za-z])/g, "ρ"],
+	[/\\sigma(?![A-Za-z])/g, "σ"],
+	[/\\tau(?![A-Za-z])/g, "τ"],
+	[/\\theta(?![A-Za-z])/g, "θ"],
+	[/\\varepsilon(?![A-Za-z])/g, "ε"],
+	[/\\epsilon(?![A-Za-z])/g, "ϵ"],
+	[/\\eta(?![A-Za-z])/g, "η"],
+	[/\\rightleftharpoons(?![A-Za-z])/g, " ⇌ "],
+	[/\\leftrightharpoons(?![A-Za-z])/g, " ⇋ "],
+	[/\\approx(?![A-Za-z])/g, " ≈ "],
+	[/\\iff(?![A-Za-z])/g, " ⇔ "],
+	[/\\Leftrightarrow(?![A-Za-z])/g, " ⇔ "],
+	[/\\Rightarrow(?![A-Za-z])/g, " ⇒ "],
+	[/\\rightarrow(?![A-Za-z])/g, " → "],
+	[/\\to(?![A-Za-z])/g, " → "],
+	[/\\leftrightarrow(?![A-Za-z])/g, " ↔ "],
+	[/\\setminus(?![A-Za-z])/g, " \\ "],
+	[/\\in(?![A-Za-z])/g, " ∈ "],
+	[/\\notin(?![A-Za-z])/g, " ∉ "],
+	[/\\subset(?![A-Za-z])/g, " ⊂ "],
+	[/\\subseteq(?![A-Za-z])/g, " ⊆ "],
+	[/\\cup(?![A-Za-z])/g, " ∪ "],
+	[/\\cap(?![A-Za-z])/g, " ∩ "],
+	[/\\mid(?![A-Za-z])/g, " | "],
+	[/\\cdot(?![A-Za-z])/g, "·"],
+	[/\\times(?![A-Za-z])/g, "×"],
+	[/\\div(?![A-Za-z])/g, " ÷ "],
+	[/\\pm(?![A-Za-z])/g, "±"],
+	[/\\mp(?![A-Za-z])/g, "∓"],
+	[/\\le(?![A-Za-z])/g, " ≤ "],
+	[/\\leq(?![A-Za-z])/g, " ≤ "],
+	[/\\ge(?![A-Za-z])/g, " ≥ "],
+	[/\\geq(?![A-Za-z])/g, " ≥ "],
+	[/\\neq(?![A-Za-z])/g, " ≠ "],
+	[/\\ne(?![A-Za-z])/g, " ≠ "],
+	[/\\propto(?![A-Za-z])/g, " ∝ "],
+	[/\\sim(?![A-Za-z])/g, " ∼ "],
+	[/\\equiv(?![A-Za-z])/g, " ≡ "],
+	[/\\sum(?![A-Za-z])/g, "∑"],
+	[/\\prod(?![A-Za-z])/g, "∏"],
+	[/\\int(?![A-Za-z])/g, "∫"],
+	[/\\partial(?![A-Za-z])/g, "∂"],
+	[/\\nabla(?![A-Za-z])/g, "∇"],
+	[/\\angle(?![A-Za-z])/g, "∠"],
+	[/\\perp(?![A-Za-z])/g, " ⊥ "],
+	[/\\parallel(?![A-Za-z])/g, " ∥ "],
+	[/\\triangle(?![A-Za-z])/g, "△"],
+	[/\\infty(?![A-Za-z])/g, "∞"],
+	[/\\dots(?![A-Za-z])/g, "…"],
+	[/\\ldots(?![A-Za-z])/g, "…"],
+	[/\\cdots(?![A-Za-z])/g, "⋯"],
+	[/\\vdots(?![A-Za-z])/g, " ⋮ "],
+	[/\\ell(?![A-Za-z])/g, "ℓ"]
 ]
 
 function readBracedGroup(
@@ -133,7 +151,7 @@ function renderPlainMathRun(
 	const parts: Array<ReactNode> = []
 	let lastIdx = 0
 	let idx = 0
-	for (const match of text.matchAll(/[0-9()+=\-|.,:;<>≈⇔⇒→↔∈∉⊂⊆∪∩·×±≤≥≠∞…⋯⋮°ℝℤℕℚℂ]+/g)) {
+	for (const match of text.matchAll(/[0-9()+=\-|.,:;<>%≈⇔⇒→↔⇌⇋∈∉⊂⊆∪∩·×÷±∓≤≥≠∝∼≡∑∏∫∂∇∠⊥∥△∞…⋯⋮°ℝℤℕℚℂ]+/g)) {
 		const start = match.index ?? 0
 		if (start > lastIdx) {
 			parts.push(text.slice(lastIdx, start))
@@ -616,6 +634,63 @@ export function sanitizeStemMarkdownUrl(
 	return parsed.href
 }
 
+const INLINE_PROSE_FORMAT_REGEX =
+	/(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|`[^`\n]+?`)/g
+
+function renderInlineMarkdownText(
+	plainText: string,
+	keyPrefix: string
+): Array<ReactNode> {
+	if (
+		!plainText.includes("*") &&
+		!plainText.includes("`")
+	) {
+		return [plainText]
+	}
+	const out: Array<ReactNode> = []
+	let cursor = 0
+	let tokenIndex = 0
+	for (const match of plainText.matchAll(INLINE_PROSE_FORMAT_REGEX)) {
+		const start = match.index ?? 0
+		if (start > cursor) {
+			out.push(plainText.slice(cursor, start))
+		}
+		const raw = match[0] ?? ""
+		if (raw.startsWith("**") && raw.endsWith("**") && raw.length > 4) {
+			out.push(
+				<strong
+					key={`${keyPrefix}-b-${tokenIndex++}`}
+					className="font-semibold text-foreground"
+				>
+					{raw.slice(2, -2)}
+				</strong>
+			)
+		} else if (raw.startsWith("*") && raw.endsWith("*") && raw.length > 2) {
+			out.push(
+				<em key={`${keyPrefix}-em-${tokenIndex++}`} className="italic">
+					{raw.slice(1, -1)}
+				</em>
+			)
+		} else if (raw.startsWith("`") && raw.endsWith("`") && raw.length > 2) {
+			out.push(
+				<code
+					key={`${keyPrefix}-code-${tokenIndex++}`}
+					className="rounded-sm border border-border/70 bg-muted/60 px-1 py-0.5 font-mono text-[0.9em] text-foreground"
+				>
+					{raw.slice(1, -1)}
+				</code>
+			)
+		} else {
+			out.push(raw)
+		}
+		cursor = start + raw.length
+	}
+	if (cursor < plainText.length) {
+		out.push(plainText.slice(cursor))
+	}
+	return out
+}
+
 function renderProseWithMathAndImages(
 	text: string,
 	prefix: string
@@ -627,7 +702,12 @@ function renderProseWithMathAndImages(
 	for (const match of text.matchAll(PROSE_TOKEN_REGEX)) {
 		const matchIndex = match.index ?? 0
 		if (matchIndex > lastIndex) {
-			elements.push(text.slice(lastIndex, matchIndex))
+			elements.push(
+				...renderInlineMarkdownText(
+					text.slice(lastIndex, matchIndex),
+					`${prefix}-txt-${count++}`
+				)
+			)
 		}
 		const token = match[0] ?? ""
 		const imgAlt = match[2]
@@ -646,7 +726,7 @@ function renderProseWithMathAndImages(
 							alt={imgAlt ?? "Hình minh họa"}
 							loading="lazy"
 							referrerPolicy="no-referrer"
-							className="max-h-72 max-w-full rounded border border-border bg-white p-2 object-contain"
+							className="max-h-72 max-w-full rounded border border-border bg-card p-2 object-contain"
 						/>
 					</figure>
 				)
@@ -678,7 +758,12 @@ function renderProseWithMathAndImages(
 	}
 
 	if (lastIndex < text.length) {
-		elements.push(text.slice(lastIndex))
+		elements.push(
+			...renderInlineMarkdownText(
+				text.slice(lastIndex),
+				`${prefix}-tail-${count++}`
+			)
+		)
 	}
 
 	return elements

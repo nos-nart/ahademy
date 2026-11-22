@@ -221,6 +221,7 @@ export interface ByokHomeworkSolverDrawerProps {
 	readonly referenceSolutionMarkdown?: string | undefined
 	readonly coachingStyle?: ByokCoachingStyle | undefined
 	readonly initialQuestion?: string | undefined
+	readonly initialStudentAttempt?: string | undefined
 	readonly initialBreakdown?: ByokHomeworkBreakdown | undefined
 	readonly initialFollowUpMessages?:
 		| ReadonlyArray<TutorFollowUpTurn>
@@ -321,6 +322,7 @@ const createDefaultTutorQueueItem = (input: {
 	readonly label: string
 	readonly sectionLabel: string
 	readonly studentQuestion?: string | undefined
+	readonly studentAttemptMarkdown?: string | undefined
 	readonly followUpDraft?: string | undefined
 	readonly examQuestion?: ExamQuestion | undefined
 	readonly referenceSolutionMarkdown?: string | undefined
@@ -341,7 +343,7 @@ const createDefaultTutorQueueItem = (input: {
 			label: input.label,
 			sectionLabel: input.sectionLabel,
 			studentQuestion: input.studentQuestion ?? "",
-			studentAttemptMarkdown: "",
+			studentAttemptMarkdown: input.studentAttemptMarkdown ?? "",
 			followUpDraft: input.followUpDraft ?? "",
 			...(input.examQuestion !== undefined
 				? { examQuestion: input.examQuestion }
@@ -2715,6 +2717,7 @@ export function ByokHomeworkSolverDrawer({
 	referenceSolutionMarkdown,
 	coachingStyle,
 	initialQuestion = "",
+	initialStudentAttempt = "",
 	initialBreakdown,
 	initialFollowUpMessages,
 	onShareAnalogy,
@@ -2898,6 +2901,7 @@ export function ByokHomeworkSolverDrawer({
 			? t.byok.examSectionLabel
 			: t.byok.customSectionLabel,
 		studentQuestion: initialQuestion,
+		studentAttemptMarkdown: initialStudentAttempt,
 		followUpDraft: initialCoachingDraft,
 		...(examQuestion !== undefined ? { examQuestion } : {}),
 		...(referenceSolutionMarkdown !== undefined
@@ -2997,7 +3001,7 @@ export function ByokHomeworkSolverDrawer({
 	const draftSeqRef = useRef(1)
 	const questionQueueRef = useRef(questionQueue)
 	questionQueueRef.current = questionQueue
-	const currentHandoffKey = `${examQuestion?.questionId ?? ""}:${initialQuestion}`
+	const currentHandoffKey = `${examQuestion?.questionId ?? ""}:${initialQuestion}:${initialStudentAttempt}`
 	const prevHandoffKeyRef = useRef(currentHandoffKey)
 
 	const setBannerError = (nextError: string | null) => {
@@ -3450,6 +3454,9 @@ export function ByokHomeworkSolverDrawer({
 									initialQuestion.trim().length > 0
 										? initialQuestion
 										: item.studentQuestion,
+								...(initialStudentAttempt.trim().length > 0
+									? { studentAttemptMarkdown: initialStudentAttempt }
+									: {}),
 								...(examQuestion !== undefined ? { examQuestion } : {}),
 								...(referenceSolutionMarkdown !== undefined
 									? { referenceSolutionMarkdown }
@@ -3470,6 +3477,7 @@ export function ByokHomeworkSolverDrawer({
 				? t.byok.examSectionLabel
 				: t.byok.customSectionLabel,
 			studentQuestion: initialQuestion,
+			studentAttemptMarkdown: initialStudentAttempt,
 			followUpDraft: examQuestion !== undefined ? initialQuestion : "",
 			...(examQuestion !== undefined ? { examQuestion } : {}),
 			...(referenceSolutionMarkdown !== undefined
@@ -3487,6 +3495,7 @@ export function ByokHomeworkSolverDrawer({
 		currentHandoffKey,
 		examQuestion,
 		initialQuestion,
+		initialStudentAttempt,
 		provider,
 		referenceSolutionMarkdown,
 		stickyModelSelectionByProvider,

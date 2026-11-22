@@ -13,8 +13,10 @@ import {
 	type PracticeExercise,
 	type ProblemType,
 	type QuestionAiCoachingRequest,
+	QuestionId,
 	resolveExerciseCounterfactualTwist,
 	ShortResponseAnswer,
+	type ShortResponseQuestion,
 	type SolutionMethod,
 	STAGE_PEDAGOGY_LABELS_EN,
 	STAGE_PEDAGOGY_LABELS_VI,
@@ -162,7 +164,15 @@ function ConceptReaderBody({
 		Record<string, string>
 	>({})
 	const [checkedExercises, setCheckedExercises] = useState<
-		Record<string, { isCorrect: boolean; pointsEarned: number; maxPoints: number }>
+		Record<
+			string,
+			{
+				isCorrect: boolean
+				pointsEarned: number
+				maxPoints: number
+				isEmptyWarning?: boolean | undefined
+			}
+		>
 	>({})
 	const [revealedMethodExerciseIds, setRevealedMethodExerciseIds] = useState<
 		Record<string, boolean>
@@ -267,8 +277,63 @@ function ConceptReaderBody({
 		})
 	}
 
+	const formatAttemptForAi = (
+		exercise: PracticeExercise,
+		answer: ExamQuestionAnswer | undefined
+	): string | undefined => {
+		if (answer === undefined) {
+			return undefined
+		}
+		if (answer._tag === "MultipleChoiceAnswer") {
+			const letter = OPTION_LETTERS[answer.selectedOptionIndex] ?? "A"
+			const optionText =
+				exercise.question._tag === "MultipleChoiceQuestion"
+					? (exercise.question.options[answer.selectedOptionIndex] ?? "")
+					: ""
+			return optionText.length > 0 ? `${letter}. ${optionText}` : letter
+		}
+		if (answer._tag === "ShortResponseAnswer") {
+			const trimmed = answer.rawText.trim()
+			return trimmed.length > 0 ? trimmed : undefined
+		}
+		const labels = ["a", "b", "c", "d"] as const
+		const parts = answer.choices.flatMap((choice, idx) =>
+			choice === null
+				? []
+				: [`${labels[idx] ?? "a"}: ${choice ? t.exam.trueButton : t.exam.falseButton}`]
+		)
+		return parts.length > 0 ? parts.join(", ") : undefined
+	}
+
+	const isPracticeAnswerBlank = (
+		answer: ExamQuestionAnswer | undefined
+	): boolean => {
+		if (answer === undefined) {
+			return true
+		}
+		if (answer._tag === "ShortResponseAnswer") {
+			return answer.rawText.trim().length === 0
+		}
+		if (answer._tag === "TrueFalseClusterAnswer") {
+			return answer.choices.every((choice) => choice === null)
+		}
+		return false
+	}
+
 	const checkExerciseAnswer = (exercise: PracticeExercise) => {
 		const currentAnswer = exerciseAnswers[exercise.exerciseId]
+		if (isPracticeAnswerBlank(currentAnswer)) {
+			setCheckedExercises((prev) => ({
+				...prev,
+				[exercise.exerciseId]: {
+					isCorrect: false,
+					pointsEarned: 0,
+					maxPoints: 0,
+					isEmptyWarning: true
+				}
+			}))
+			return
+		}
 		const detail = scoreExamQuestion(exercise.question, currentAnswer)
 		setCheckedExercises((prev) => ({
 			...prev,
@@ -332,6 +397,35 @@ function ConceptReaderBody({
 					repairHintMarkdown: outcome.hintMessage
 				})
 			}
+			onAskAiAboutStep={
+				onAskAiAboutExercise !== undefined
+					? (stepSummary) => {
+							const backwardQuestion: ShortResponseQuestion = {
+								_tag: "ShortResponseQuestion",
+								questionId: QuestionId.makeUnsafe(
+									`backward-${pack.conceptId}-${activeTree.goalNodeId}`
+								),
+								promptMarkdown: `${pack.title}\n\n${stepSummary}`,
+								expectedNumericAnswer: 0,
+								tolerance: 0.01,
+								explanationMarkdown: activeForwardExecution.finalAnswerText,
+								conceptId: pack.conceptId,
+								backwardTree: activeTree
+							}
+							onAskAiAboutExercise({
+								question: backwardQuestion,
+								referenceSolutionMarkdown: activeForwardExecution.steps
+									.map(
+										(step) =>
+											`${step.stepNumber}. ${step.description}: $$${step.latexExpression}$$`
+									)
+									.join("\n"),
+								coachingStyle: "step_by_step_hint",
+								studentAttemptMarkdown: stepSummary
+							})
+						}
+					: undefined
+			}
 		/>
 	)
 
@@ -375,9 +469,7 @@ function ConceptReaderBody({
 							data-slot="open-applications-route-btn"
 							onClick={onOpenApplications}
 						>
-							{locale === "en"
-								? "View Real-World Applications (/applications)"
-								: "Xem Ứng dụng thực tế (/applications)"}
+							{t.conceptReader.openApplicationsButton}
 						</Button>
 					) : null}
 
@@ -390,7 +482,7 @@ function ConceptReaderBody({
 								<Button
 									type="button"
 									size="xs"
-									variant="default"
+									variant="secondary"
 									data-slot="open-contribute-lesson-modal"
 								/>
 							}
@@ -442,6 +534,16 @@ function ConceptReaderBody({
 									value={draftSolutionSteps}
 									onChange={(e) => setDraftSolutionSteps(e.currentTarget.value)}
 								/>
+								{draftProblemTypeTitle.trim().length === 0 ||
+								draftMethodLabel.trim().length === 0 ||
+								draftSolutionSteps.trim().length === 0 ? (
+									<p
+										data-slot="contribute-required-hint"
+										className="text-xs text-muted-foreground"
+									>
+										{t.conceptReader.contributeRequiredHint}
+									</p>
+								) : null}
 							</div>
 							<Dialog.Footer>
 								<Dialog.Close
@@ -456,6 +558,11 @@ function ConceptReaderBody({
 									size="xs"
 									variant="default"
 									data-slot="submit-contribute-lesson-button"
+									disabled={
+										draftProblemTypeTitle.trim().length === 0 ||
+										draftMethodLabel.trim().length === 0 ||
+										draftSolutionSteps.trim().length === 0
+									}
 									onClick={() => {
 										const trimmedType = draftProblemTypeTitle.trim()
 										const trimmedMethod = draftMethodLabel.trim()
@@ -540,28 +647,18 @@ function ConceptReaderBody({
 									data-slot="topic-mistake-repair-row"
 									className="space-y-2.5 rounded border border-border bg-card p-3"
 								>
-									<div className="flex flex-wrap items-center justify-between gap-2">
-										<div className="space-y-1">
-											<p className="font-bold text-foreground">
-												{mistake.promptSummary}
-											</p>
-											<div className="text-muted-foreground">
-												<StemMarkdownRenderer
-													markdown={mistake.repairHintMarkdown}
-												/>
-											</div>
+									<div className="space-y-1">
+										<p className="font-bold text-foreground">
+											{mistake.promptSummary}
+										</p>
+										<div className="text-muted-foreground">
+											<StemMarkdownRenderer
+												markdown={mistake.repairHintMarkdown}
+											/>
 										</div>
-										<Button
-											type="button"
-											size="xs"
-											variant="secondary"
-											data-slot="mark-topic-mistake-repaired-btn"
-											onClick={() =>
-												markMistakeRepairedInAtoms(registry, mistake.mistakeId)
-											}
-										>
-											{t.conceptReader.markRepairedButton}
-										</Button>
+										<p className="text-[11px] font-medium text-primary-border">
+											{t.conceptReader.transferPriorityHint}
+										</p>
 									</div>
 
 									<div
@@ -615,6 +712,19 @@ function ConceptReaderBody({
 												{t.conceptReader.transferRetryHint}
 											</p>
 										) : null}
+									</div>
+									<div className="flex justify-end">
+										<Button
+											type="button"
+											size="xs"
+											variant="ghost"
+											data-slot="mark-topic-mistake-repaired-btn"
+											onClick={() =>
+												markMistakeRepairedInAtoms(registry, mistake.mistakeId)
+											}
+										>
+											{t.conceptReader.markRepairedButton}
+										</Button>
 									</div>
 								</div>
 							)
@@ -796,6 +906,19 @@ function ConceptReaderBody({
 						</CardContent>
 					</Card>
 				</div>
+				{focusSection === "intuition" ? (
+					<div className="flex justify-end">
+						<Button
+							type="button"
+							size="sm"
+							variant="default"
+							data-slot="lesson-next-step-methods-btn"
+							onClick={() => setFocusSection("methods")}
+						>
+							{t.conceptReader.nextStepMethods}
+						</Button>
+					</div>
+				) : null}
 				</section>
 			) : null}
 
@@ -1084,6 +1207,19 @@ function ConceptReaderBody({
 					</Card>
 
 					{backwardStepperElement}
+					{focusSection === "methods" && allPracticeExercises.length > 0 ? (
+						<div className="flex justify-end">
+							<Button
+								type="button"
+								size="sm"
+								variant="default"
+								data-slot="lesson-next-step-practice-btn"
+								onClick={() => setFocusSection("practice")}
+							>
+								{t.conceptReader.nextStepPractice}
+							</Button>
+						</div>
+					) : null}
 				</section>
 			) : (
 				backwardStepperElement
@@ -1568,14 +1704,21 @@ function ConceptReaderBody({
 													size="xs"
 													variant="secondary"
 													data-slot="practice-ask-ai-btn"
-													onClick={() =>
+													onClick={() => {
+														const attemptMarkdown = formatAttemptForAi(
+															exercise,
+															currentAnswer
+														)
 														onAskAiAboutExercise({
 															question: exercise.question,
 															referenceSolutionMarkdown:
 																exercise.question.explanationMarkdown,
-															coachingStyle: "step_by_step_hint"
+															coachingStyle: "step_by_step_hint",
+															...(attemptMarkdown !== undefined
+																? { studentAttemptMarkdown: attemptMarkdown }
+																: {})
 														})
-													}
+													}}
 												>
 													{t.conceptReader.practiceAskAiButton}
 												</Button>
@@ -1586,21 +1729,64 @@ function ConceptReaderBody({
 											<div
 												role="status"
 												data-slot="practice-verification-feedback"
-												className="rounded border-2 border-primary/40 bg-primary/10 p-3 text-xs"
+												data-outcome={
+													checkResult.isEmptyWarning
+														? "empty"
+														: checkResult.isCorrect
+															? "correct"
+															: "incorrect"
+												}
+												className={`rounded border-2 p-3 text-xs ${
+													checkResult.isEmptyWarning
+														? "border-border bg-muted/40"
+														: checkResult.isCorrect
+															? "border-success-border bg-success/10"
+															: "border-warning-border bg-warning/10"
+												}`}
 											>
-												<p className="font-bold text-foreground">
-													{checkResult.isCorrect
-														? t.conceptReader.practiceCorrectFeedback
-														: t.conceptReader.practiceIncorrectFeedbackFormat(
+												{checkResult.isEmptyWarning ? (
+													<p className="font-semibold text-foreground">
+														{t.conceptReader.practiceEmptyWarning}
+													</p>
+												) : checkResult.isCorrect ? (
+													<>
+														<p className="font-bold text-foreground">
+															{t.conceptReader.practiceCorrectFeedback}
+														</p>
+														<div className="mt-1 text-muted-foreground">
+															<StemMarkdownRenderer
+																markdown={exercise.question.explanationMarkdown}
+															/>
+														</div>
+													</>
+												) : (
+													<div className="space-y-2">
+														<p className="font-bold text-foreground">
+															{t.conceptReader.practiceIncorrectFeedbackFormat(
 																checkResult.pointsEarned,
 																checkResult.maxPoints
 															)}
-												</p>
-												<div className="mt-1 text-muted-foreground">
-													<StemMarkdownRenderer
-														markdown={exercise.question.explanationMarkdown}
-													/>
-												</div>
+														</p>
+														<p className="text-foreground">
+															{t.conceptReader.practiceWrongRecoveryHint}
+														</p>
+														<details
+															data-slot="practice-spoiler-explanation"
+															className="rounded border border-border bg-card/80 p-2"
+														>
+															<summary className="cursor-pointer font-semibold text-primary-border select-none">
+																{t.conceptReader.practiceRevealExplanationToggle}
+															</summary>
+															<div className="mt-2 text-muted-foreground">
+																<StemMarkdownRenderer
+																	markdown={
+																		exercise.question.explanationMarkdown
+																	}
+																/>
+															</div>
+														</details>
+													</div>
+												)}
 											</div>
 										) : null}
 
@@ -1762,6 +1948,19 @@ function ConceptReaderBody({
 							})}
 						</CardContent>
 					</Card>
+					{focusSection === "practice" ? (
+						<div className="flex justify-end">
+							<Button
+								type="button"
+								size="sm"
+								variant="default"
+								data-slot="lesson-next-step-studio-btn"
+								onClick={() => setFocusSection("studio")}
+							>
+								{t.conceptReader.nextStepStudio}
+							</Button>
+						</div>
+					) : null}
 				</section>
 			) : null}
 

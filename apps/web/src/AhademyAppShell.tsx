@@ -210,6 +210,10 @@ const buildByokCoachingProps = (
 				examQuestion: activeAiRequest.question,
 				referenceSolutionMarkdown: activeAiRequest.referenceSolutionMarkdown,
 				coachingStyle: activeAiRequest.coachingStyle,
+				...(activeAiRequest.studentAttemptMarkdown !== undefined &&
+				activeAiRequest.studentAttemptMarkdown.trim().length > 0
+					? { initialStudentAttempt: activeAiRequest.studentAttemptMarkdown }
+					: {}),
 				initialQuestion:
 					activeAiRequest.coachingStyle === "eli5"
 						? byokMessages.coachingPromptEli5Format(

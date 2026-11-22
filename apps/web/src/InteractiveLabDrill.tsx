@@ -16,7 +16,8 @@ import {
 	CardDescription,
 	CardHeader,
 	CardTitle,
-	StemMarkdownRenderer
+	StemMarkdownRenderer,
+	UiSlider
 } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
 import {
@@ -25,7 +26,7 @@ import {
 } from "@typeonce/effect-machine-react"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { useState } from "react"
-import { useI18n } from "./i18n"
+import { type I18nMessages, useI18n } from "./i18n"
 
 const LabContext = createMachineContext(
 	({ input }: { readonly input: InteractiveLabBlock }) =>
@@ -72,7 +73,7 @@ function BarModelEditor({
 	return (
 		<div
 			data-slot="bar-model-manipulative"
-			className="space-y-3 rounded-md border-2 border-border bg-background/80 p-3"
+			className="space-y-3 rounded border-2 border-border bg-background/80 p-3"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
 				<span>
@@ -107,7 +108,7 @@ function BarModelEditor({
 									<Button
 										type="button"
 										size="xs"
-										variant="outline"
+										variant="secondary"
 										data-slot="bar-segment-dec"
 										aria-label={`${locale === "en" ? "Decrease parts for" : "Giảm số phần của"} ${seg.label}`}
 										onClick={() =>
@@ -119,7 +120,7 @@ function BarModelEditor({
 									<Button
 										type="button"
 										size="xs"
-										variant="outline"
+										variant="secondary"
 										data-slot="bar-segment-inc"
 										aria-label={`${locale === "en" ? "Increase parts for" : "Tăng số phần của"} ${seg.label}`}
 										onClick={() =>
@@ -135,7 +136,7 @@ function BarModelEditor({
 									<div
 										key={`${seg.segmentId}-part-${idx}`}
 										data-slot="bar-unit-block"
-										className="flex h-7 min-w-16 items-center justify-center rounded border-2 border-primary bg-primary/15 px-2 text-xs font-bold text-foreground"
+										className="flex h-7 min-w-16 items-center justify-center rounded border-2 border-primary-border bg-primary/15 px-2 text-xs font-bold text-foreground"
 									>
 										{unitValue} {lab.unitNoun}
 									</div>
@@ -153,34 +154,182 @@ function BalanceScaleEditor({
 	lab,
 	rightWeight,
 	onChangeWeight,
-	locale
+	locale,
+	labCopy
 }: {
 	readonly lab: BalanceScaleManipulative
 	readonly rightWeight: number
 	readonly onChangeWeight: (nextWeight: number) => void
 	readonly locale: "vi" | "en"
+	readonly labCopy: I18nMessages["lab"]
 }) {
 	const diff = rightWeight - lab.targetRightWeight
+	const tiltDeg = Math.max(-14, Math.min(14, (diff / Math.max(1, lab.stepWeight)) * 4))
 	const statusText =
 		diff === 0
 			? locale === "en"
 				? "Scale is balanced!"
 				: "Cân đã thăng bằng hoàn hảo!"
 			: diff > 0
-				? locale === "en"
-					? "Right pan is heavier (reduce weight)"
-					: "Đĩa phải đang nặng hơn (hãy bớt quả cân)"
-				: locale === "en"
-					? "Left pan is heavier (add weight)"
-					: "Đĩa trái đang nặng hơn (hãy thêm quả cân)"
+				? labCopy.balanceHintTooHeavy
+				: labCopy.balanceHintTooLight
 
 	return (
 		<div
 			data-slot="balance-scale-manipulative"
-			className="space-y-3 rounded-md border-2 border-border bg-background/80 p-3"
+			className="space-y-3 rounded border-2 border-border bg-background/80 p-3"
 		>
+			<div className="flex justify-center rounded border border-border bg-card px-2 py-3">
+				<svg
+					data-slot="balance-scale-svg"
+					role="img"
+					aria-label={labCopy.balanceSvgAria}
+					viewBox="0 0 320 132"
+					className="h-32 w-full max-w-xs overflow-visible"
+				>
+					<rect
+						x="110"
+						y="112"
+						width="100"
+						height="10"
+						rx="3"
+						style={{ fill: "var(--color-border)" }}
+					/>
+					<polygon
+						points="160,54 140,112 180,112"
+						style={{
+							fill: "var(--color-muted)",
+							stroke: "var(--color-border)",
+							strokeWidth: 2
+						}}
+					/>
+					<g
+						data-slot="balance-scale-beam"
+						style={{
+							transform: `rotate(${tiltDeg}deg)`,
+							transformOrigin: "160px 56px",
+							transition: "transform 240ms ease-out"
+						}}
+					>
+						<line
+							x1="48"
+							y1="56"
+							x2="272"
+							y2="56"
+							style={{
+								stroke:
+									diff === 0
+										? "var(--color-success)"
+										: "var(--color-foreground)",
+								strokeWidth: 5,
+								strokeLinecap: "round"
+							}}
+						/>
+						<line
+							x1="64"
+							y1="56"
+							x2="50"
+							y2="92"
+							style={{ stroke: "var(--color-muted-foreground)", strokeWidth: 2 }}
+						/>
+						<line
+							x1="64"
+							y1="56"
+							x2="78"
+							y2="92"
+							style={{ stroke: "var(--color-muted-foreground)", strokeWidth: 2 }}
+						/>
+						<rect
+							x="34"
+							y="90"
+							width="60"
+							height="14"
+							rx="4"
+							style={{
+								fill: "var(--color-primary)",
+								stroke: "var(--color-primary-border)",
+								strokeWidth: 2
+							}}
+						/>
+						<text
+							x="64"
+							y="101"
+							textAnchor="middle"
+							style={{
+								fill: "var(--color-primary-foreground)",
+								fontSize: "10px",
+								fontWeight: 700
+							}}
+						>
+							{diff === 0 ? `${lab.targetRightWeight}` : "?"}
+						</text>
+
+						<line
+							x1="256"
+							y1="56"
+							x2="242"
+							y2="92"
+							style={{ stroke: "var(--color-muted-foreground)", strokeWidth: 2 }}
+						/>
+						<line
+							x1="256"
+							y1="56"
+							x2="270"
+							y2="92"
+							style={{ stroke: "var(--color-muted-foreground)", strokeWidth: 2 }}
+						/>
+						<rect
+							x="226"
+							y="90"
+							width="60"
+							height="14"
+							rx="4"
+							style={{
+								fill:
+									diff === 0
+										? "var(--color-success)"
+										: "var(--color-secondary)",
+								stroke:
+									diff === 0
+										? "var(--color-success-border)"
+										: "var(--color-border)",
+								strokeWidth: 2
+							}}
+						/>
+						<text
+							x="256"
+							y="101"
+							textAnchor="middle"
+							style={{
+								fill:
+									diff === 0
+										? "var(--color-success-foreground)"
+										: "var(--color-foreground)",
+								fontSize: "10px",
+								fontWeight: 700
+							}}
+						>
+							{rightWeight}
+						</text>
+					</g>
+					<circle
+						cx="160"
+						cy="56"
+						r="6"
+						style={{
+							fill:
+								diff === 0
+									? "var(--color-success)"
+									: "var(--color-primary)",
+							stroke: "var(--color-background)",
+							strokeWidth: 2
+						}}
+					/>
+				</svg>
+			</div>
+
 			<div className="grid gap-3 sm:grid-cols-2">
-				<div className="rounded border-2 border-primary/40 bg-primary/10 p-3 text-xs">
+				<div className="rounded border-2 border-primary-border/50 bg-primary/10 p-3 text-xs">
 					<p className="font-bold text-foreground">{lab.leftPanLabel}</p>
 					<p className="mt-1 text-muted-foreground">
 						{diff === 0
@@ -196,7 +345,7 @@ function BalanceScaleEditor({
 					<p className="font-bold text-foreground">{lab.rightPanLabel}</p>
 					<p
 						data-slot="balance-right-weight-value"
-						className="mt-1 text-sm font-extrabold text-primary"
+						className="mt-1 text-sm font-extrabold text-primary-border tabular-nums"
 					>
 						{rightWeight} {lab.unitLabel}
 					</p>
@@ -204,7 +353,7 @@ function BalanceScaleEditor({
 						<Button
 							type="button"
 							size="xs"
-							variant="outline"
+							variant="secondary"
 							data-slot="balance-weight-dec"
 							onClick={() =>
 								onChangeWeight(Math.max(0, rightWeight - lab.stepWeight))
@@ -215,7 +364,7 @@ function BalanceScaleEditor({
 						<Button
 							type="button"
 							size="xs"
-							variant="outline"
+							variant="secondary"
 							data-slot="balance-weight-inc"
 							onClick={() => onChangeWeight(rightWeight + lab.stepWeight)}
 						>
@@ -226,7 +375,9 @@ function BalanceScaleEditor({
 			</div>
 			<p
 				data-slot="balance-scale-status"
-				className="text-xs font-semibold text-foreground"
+				className={`text-xs font-semibold ${
+					diff === 0 ? "text-success" : "text-foreground"
+				}`}
 			>
 				{statusText}
 			</p>
@@ -238,43 +389,98 @@ function ParameterSandboxEditor({
 	lab,
 	paramValue,
 	onChangeParamValue,
-	locale
+	locale,
+	labCopy
 }: {
 	readonly lab: ParameterSandboxManipulative
 	readonly paramValue: number
 	readonly onChangeParamValue: (nextValue: number) => void
 	readonly locale: "vi" | "en"
+	readonly labCopy: I18nMessages["lab"]
 }) {
 	const computedOutput =
 		Math.round(paramValue * lab.multiplier * 100) / 100
 	const targetOutput =
 		Math.round(lab.targetValue * lab.multiplier * 100) / 100
+	const minOutput = Math.min(
+		lab.minValue * lab.multiplier,
+		lab.maxValue * lab.multiplier
+	)
+	const maxOutput = Math.max(
+		lab.minValue * lab.multiplier,
+		lab.maxValue * lab.multiplier
+	)
+	const outputRange = Math.max(0.0001, maxOutput - minOutput)
+	const outputRatio = Math.max(
+		0,
+		Math.min(1, (computedOutput - minOutput) / outputRange)
+	)
+	const isMatched = paramValue === lab.targetValue
 
 	return (
 		<div
 			data-slot="parameter-sandbox-manipulative"
-			className="space-y-3 rounded-md border-2 border-border bg-background/80 p-3"
+			className="space-y-3 rounded border-2 border-border bg-background/80 p-3"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
 				<span className="font-bold text-foreground">
 					{lab.parameterLabel} ({lab.parameterSymbol}):{" "}
-					<strong data-slot="sandbox-param-readout">
+					<strong data-slot="sandbox-param-readout" className="tabular-nums">
 						{paramValue} {lab.parameterUnit}
 					</strong>
 				</span>
-				<Badge variant="secondary" data-slot="sandbox-output-readout">
+				<Badge variant={isMatched ? "default" : "secondary"} data-slot="sandbox-output-readout">
 					{lab.outputLabel}: {computedOutput} {lab.outputUnit}
-					{paramValue === lab.targetValue
+					{isMatched
 						? ` (${locale === "en" ? "Target reached ✓" : "Đã khớp mục tiêu ✓"}: ${targetOutput} ${lab.outputUnit})`
 						: ""}
 				</Badge>
+			</div>
+
+			<div
+				data-slot="sandbox-visual-gauge"
+				className="space-y-1.5 rounded border border-border bg-card p-2.5"
+			>
+				<div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+					<span>{labCopy.sandboxGaugeLabel}</span>
+					<span className="tabular-nums">
+						{computedOutput} {lab.outputUnit}
+					</span>
+				</div>
+				<svg
+					role="img"
+					aria-label={`${labCopy.sandboxGaugeLabel}: ${computedOutput} ${lab.outputUnit}`}
+					viewBox="0 0 240 20"
+					className="h-5 w-full"
+				>
+					<rect
+						x="0"
+						y="4"
+						width="240"
+						height="12"
+						rx="4"
+						style={{ fill: "var(--color-muted)" }}
+					/>
+					<rect
+						x="0"
+						y="4"
+						width={Math.max(6, Math.round(outputRatio * 240))}
+						height="12"
+						rx="4"
+						style={{
+							fill: isMatched
+								? "var(--color-success)"
+								: "var(--color-primary)"
+						}}
+					/>
+				</svg>
 			</div>
 
 			<div className="flex flex-wrap items-center gap-2">
 				<Button
 					type="button"
 					size="xs"
-					variant="outline"
+					variant="secondary"
 					data-slot="sandbox-dec"
 					onClick={() =>
 						onChangeParamValue(
@@ -284,21 +490,21 @@ function ParameterSandboxEditor({
 				>
 					-{lab.stepValue} {lab.parameterUnit}
 				</Button>
-				<input
-					type="range"
-					data-slot="sandbox-slider"
-					aria-label={lab.parameterLabel}
-					min={lab.minValue}
-					max={lab.maxValue}
-					step={lab.stepValue}
-					value={paramValue}
-					onChange={(e) => onChangeParamValue(Number(e.currentTarget.value))}
-					className="h-2 flex-1 cursor-pointer accent-primary"
-				/>
+				<div className="min-w-36 flex-1">
+					<UiSlider
+						dataSlot="sandbox-slider"
+						aria-label={lab.parameterLabel}
+						min={lab.minValue}
+						max={lab.maxValue}
+						step={lab.stepValue}
+						value={paramValue}
+						onValueChange={onChangeParamValue}
+					/>
+				</div>
 				<Button
 					type="button"
 					size="xs"
-					variant="outline"
+					variant="secondary"
 					data-slot="sandbox-inc"
 					onClick={() =>
 						onChangeParamValue(
@@ -317,17 +523,19 @@ function LogicTileSorterEditor({
 	lab,
 	tileBuckets,
 	onAssignTile,
-	locale
+	locale,
+	labCopy
 }: {
 	readonly lab: LogicTileSorterManipulative
 	readonly tileBuckets: Record<string, string>
 	readonly onAssignTile: (tileId: string, bucketId: string) => void
 	readonly locale: "vi" | "en"
+	readonly labCopy: I18nMessages["lab"]
 }) {
 	return (
 		<div
 			data-slot="logic-tile-sorter-manipulative"
-			className="space-y-3 rounded-md border-2 border-border bg-background/80 p-3"
+			className="space-y-3 rounded border-2 border-border bg-background/80 p-3"
 		>
 			<div className="space-y-2">
 				{lab.tiles.map((tile) => {
@@ -335,6 +543,10 @@ function LogicTileSorterEditor({
 					return (
 						<div
 							key={tile.tileId}
+							draggable
+							onDragStart={(event) => {
+								event.dataTransfer.setData("text/plain", tile.tileId)
+							}}
 							data-slot="logic-tile-row"
 							className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-card p-2 text-xs"
 						>
@@ -349,7 +561,7 @@ function LogicTileSorterEditor({
 										variant={
 											assignedBucketId === bucket.bucketId
 												? "default"
-												: "outline"
+												: "secondary"
 										}
 										onClick={() => onAssignTile(tile.tileId, bucket.bucketId)}
 									>
@@ -361,6 +573,54 @@ function LogicTileSorterEditor({
 					)
 				})}
 			</div>
+
+			<div className="space-y-1.5">
+				<p className="text-[11px] font-semibold text-muted-foreground">
+					{labCopy.sorterBucketsHeading}
+				</p>
+				<div
+					data-slot="logic-tile-buckets-grid"
+					className="grid gap-2 sm:grid-cols-2"
+				>
+					{lab.buckets.map((bucket) => {
+						const assignedTiles = lab.tiles.filter(
+							(tile) => tileBuckets[tile.tileId] === bucket.bucketId
+						)
+						return (
+							<div
+								key={bucket.bucketId}
+								data-slot="logic-tile-bucket-zone"
+								onDragOver={(event) => event.preventDefault()}
+								onDrop={(event) => {
+									event.preventDefault()
+									const draggedTileId =
+										event.dataTransfer.getData("text/plain")
+									if (draggedTileId.trim().length > 0) {
+										onAssignTile(draggedTileId, bucket.bucketId)
+									}
+								}}
+								className="min-h-16 space-y-1.5 rounded border-2 border-dashed border-border bg-card/70 p-2.5 text-xs"
+							>
+								<p className="font-bold text-foreground">{bucket.label}</p>
+								{assignedTiles.length > 0 ? (
+									<div className="flex flex-wrap gap-1">
+										{assignedTiles.map((tile) => (
+											<Badge key={tile.tileId} variant="secondary">
+												{tile.label}
+											</Badge>
+										))}
+									</div>
+								) : (
+									<p className="text-[11px] text-muted-foreground">
+										{labCopy.sorterBucketEmpty}
+									</p>
+								)}
+							</div>
+						)
+					})}
+				</div>
+			</div>
+
 			<p className="text-xs text-muted-foreground">
 				{locale === "en"
 					? `Sorted ${Object.keys(tileBuckets).length}/${lab.tiles.length} items`
@@ -377,7 +637,7 @@ function InteractiveLabDrillBody({
 	readonly resetKey: string
 	readonly lab: InteractiveLabBlock
 }) {
-	const { locale } = useI18n()
+	const { locale, t } = useI18n()
 	const machine = LabContext.useMachine()
 	const send = useAtomSet(machine.send)
 
@@ -414,25 +674,22 @@ function InteractiveLabDrillBody({
 				)
 				return {
 					isGoalReached: allMatched,
-					feedbackMessage:
-						locale === "en"
-							? `Adjust each row so the parts match (${barLab.segments.map((s) => `${s.label}: ${s.targetPartsCount}`).join(", ")}).`
-							: `Hãy chỉnh đúng số phần bằng nhau (${barLab.segments.map((s) => `${s.label}: ${s.targetPartsCount} phần`).join(", ")}).`
+					feedbackMessage: t.lab.barHintUnmatched
 				}
 			},
 			BalanceScaleManipulative: (scaleLab) => ({
 				isGoalReached: rightWeight === scaleLab.targetRightWeight,
 				feedbackMessage:
-					locale === "en"
-						? `Adjust the right pan to reach ${scaleLab.targetRightWeight} ${scaleLab.unitLabel}.`
-						: `Hãy điều chỉnh đĩa cân bên phải về đúng mức ${scaleLab.targetRightWeight} ${scaleLab.unitLabel}.`
+					rightWeight > scaleLab.targetRightWeight
+						? t.lab.balanceHintTooHeavy
+						: t.lab.balanceHintTooLight
 			}),
 			ParameterSandboxManipulative: (sandboxLab) => ({
 				isGoalReached: sandboxValue === sandboxLab.targetValue,
 				feedbackMessage:
-					locale === "en"
-						? `Tune ${sandboxLab.parameterSymbol} to ${sandboxLab.targetValue} ${sandboxLab.parameterUnit}.`
-						: `Hãy điều chỉnh ${sandboxLab.parameterSymbol} tới mức ${sandboxLab.targetValue} ${sandboxLab.parameterUnit}.`
+					sandboxValue < sandboxLab.targetValue
+						? t.lab.sandboxHintTooLow
+						: t.lab.sandboxHintTooHigh
 			}),
 			LogicTileSorterManipulative: (sorterLab) => {
 				const allSorted = sorterLab.tiles.every(
@@ -497,7 +754,7 @@ function InteractiveLabDrillBody({
 						{() => (
 							<div
 								data-slot="interactive-lab-predicting"
-								className="space-y-3 rounded-md border border-border bg-card p-3"
+								className="space-y-3 rounded border border-border bg-card p-3"
 							>
 								<Badge variant="secondary">
 									{locale === "en"
@@ -517,7 +774,7 @@ function InteractiveLabDrillBody({
 												key={optText}
 												type="button"
 												size="xs"
-												variant="outline"
+												variant="secondary"
 												data-slot="interactive-lab-predict-option"
 												className="justify-start text-left"
 												onClick={() =>
@@ -545,7 +802,7 @@ function InteractiveLabDrillBody({
 						{({ value }) => (
 							<div
 								data-slot="interactive-lab-prediction-reviewed"
-								className="space-y-3 rounded-md border border-border bg-card p-3"
+								className="space-y-3 rounded border border-border bg-card p-3"
 							>
 								<Badge variant={value.isCorrect ? "default" : "secondary"}>
 									{value.isCorrect
@@ -605,6 +862,7 @@ function InteractiveLabDrillBody({
 											rightWeight={rightWeight}
 											onChangeWeight={setRightWeight}
 											locale={locale}
+											labCopy={t.lab}
 										/>
 									),
 									ParameterSandboxManipulative: (sandboxLab) => (
@@ -613,6 +871,7 @@ function InteractiveLabDrillBody({
 											paramValue={sandboxValue}
 											onChangeParamValue={setSandboxValue}
 											locale={locale}
+											labCopy={t.lab}
 										/>
 									),
 									LogicTileSorterManipulative: (sorterLab) => (
@@ -626,6 +885,7 @@ function InteractiveLabDrillBody({
 												}))
 											}
 											locale={locale}
+											labCopy={t.lab}
 										/>
 									)
 								})}
@@ -634,7 +894,7 @@ function InteractiveLabDrillBody({
 									<p
 										role="alert"
 										data-slot="interactive-lab-feedback"
-										className="rounded border border-border bg-muted px-3 py-2 text-xs font-semibold text-foreground"
+										className="rounded border-2 border-warning-border bg-warning/10 px-3 py-2 text-xs font-semibold text-foreground"
 									>
 										{value.lastAttemptFeedback}
 									</p>
@@ -669,7 +929,7 @@ function InteractiveLabDrillBody({
 						{() => (
 							<div
 								data-slot="interactive-lab-deduction-card"
-								className="space-y-3 rounded-md border-2 border-primary bg-primary/10 p-3.5"
+								className="space-y-3 rounded border-2 border-success-border bg-success/10 p-3.5"
 							>
 								<Badge variant="default">
 									{locale === "en"

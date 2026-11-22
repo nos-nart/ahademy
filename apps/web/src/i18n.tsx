@@ -141,6 +141,15 @@ export interface I18nMessages {
 		readonly flowAllSteps: string
 		readonly flowStep4Studio: string
 		readonly methodSignalLockedCue: string
+		readonly openApplicationsButton: string
+		readonly contributeRequiredHint: string
+		readonly practiceEmptyWarning: string
+		readonly practiceWrongRecoveryHint: string
+		readonly practiceRevealExplanationToggle: string
+		readonly transferPriorityHint: string
+		readonly nextStepMethods: string
+		readonly nextStepPractice: string
+		readonly nextStepStudio: string
 	}
 	readonly stepper: {
 		readonly sectionAria: string
@@ -153,6 +162,26 @@ export interface I18nMessages {
 		readonly flipToForwardButton: string
 		readonly step4Title: string
 		readonly finalAnswerPrefix: string
+		readonly treeHeading: string
+		readonly badgeGoal: string
+		readonly badgeFormula: string
+		readonly badgeGiven: string
+		readonly badgeActive: string
+		readonly badgeResolved: string
+		readonly replayButton: string
+		readonly askAiButton: string
+		readonly hintHeading: string
+	}
+	readonly lab: {
+		readonly barHintUnmatched: string
+		readonly balanceHintTooHeavy: string
+		readonly balanceHintTooLight: string
+		readonly balanceSvgAria: string
+		readonly sandboxHintTooLow: string
+		readonly sandboxHintTooHigh: string
+		readonly sandboxGaugeLabel: string
+		readonly sorterBucketsHeading: string
+		readonly sorterBucketEmpty: string
 	}
 	readonly exam: {
 		readonly sectionAria: string
@@ -841,7 +870,26 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			transferRetryHint: m.concept_reader_transfer_retry_hint({}, opt),
 			flowAllSteps: m.concept_reader_flow_all_steps({}, opt),
 			flowStep4Studio: m.concept_reader_flow_step4_studio({}, opt),
-			methodSignalLockedCue: m.concept_reader_method_signal_locked_cue({}, opt)
+			methodSignalLockedCue: m.concept_reader_method_signal_locked_cue({}, opt),
+			openApplicationsButton: m.concept_reader_open_applications_button(
+				{},
+				opt
+			),
+			contributeRequiredHint: m.concept_reader_contribute_required_hint(
+				{},
+				opt
+			),
+			practiceEmptyWarning: m.concept_reader_practice_empty_warning({}, opt),
+			practiceWrongRecoveryHint: m.concept_reader_practice_wrong_recovery_hint(
+				{},
+				opt
+			),
+			practiceRevealExplanationToggle:
+				m.concept_reader_practice_reveal_explanation_toggle({}, opt),
+			transferPriorityHint: m.concept_reader_transfer_priority_hint({}, opt),
+			nextStepMethods: m.concept_reader_next_step_methods({}, opt),
+			nextStepPractice: m.concept_reader_next_step_practice({}, opt),
+			nextStepStudio: m.concept_reader_next_step_studio({}, opt)
 		},
 		stepper: {
 			sectionAria: m.stepper_section_aria({}, opt),
@@ -853,7 +901,27 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			completedMessage: m.stepper_completed_message({}, opt),
 			flipToForwardButton: m.stepper_flip_to_forward_button({}, opt),
 			step4Title: m.stepper_step4_title({}, opt),
-			finalAnswerPrefix: m.stepper_final_answer_prefix({}, opt)
+			finalAnswerPrefix: m.stepper_final_answer_prefix({}, opt),
+			treeHeading: m.stepper_tree_heading({}, opt),
+			badgeGoal: m.stepper_badge_goal({}, opt),
+			badgeFormula: m.stepper_badge_formula({}, opt),
+			badgeGiven: m.stepper_badge_given({}, opt),
+			badgeActive: m.stepper_badge_active({}, opt),
+			badgeResolved: m.stepper_badge_resolved({}, opt),
+			replayButton: m.stepper_replay_button({}, opt),
+			askAiButton: m.stepper_ask_ai_button({}, opt),
+			hintHeading: m.stepper_hint_heading({}, opt)
+		},
+		lab: {
+			barHintUnmatched: m.lab_bar_hint_unmatched({}, opt),
+			balanceHintTooHeavy: m.lab_balance_hint_too_heavy({}, opt),
+			balanceHintTooLight: m.lab_balance_hint_too_light({}, opt),
+			balanceSvgAria: m.lab_balance_svg_aria({}, opt),
+			sandboxHintTooLow: m.lab_sandbox_hint_too_low({}, opt),
+			sandboxHintTooHigh: m.lab_sandbox_hint_too_high({}, opt),
+			sandboxGaugeLabel: m.lab_sandbox_gauge_label({}, opt),
+			sorterBucketsHeading: m.lab_sorter_buckets_heading({}, opt),
+			sorterBucketEmpty: m.lab_sorter_bucket_empty({}, opt)
 		},
 		exam: {
 			sectionAria: m.exam_section_aria({}, opt),

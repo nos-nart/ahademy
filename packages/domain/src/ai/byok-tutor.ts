@@ -1305,6 +1305,7 @@ export interface QuestionAiCoachingRequest {
 	readonly question: ExamQuestion
 	readonly referenceSolutionMarkdown: string
 	readonly coachingStyle: TutorCoachingStyle
+	readonly studentAttemptMarkdown?: string | undefined
 }
 
 export interface StudentTutorContext {

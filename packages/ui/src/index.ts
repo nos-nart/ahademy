@@ -88,6 +88,7 @@ export { Checkbox } from "./components/checkbox";
 export { Switch } from "./components/switch";
 
 export { Slider } from "./components/slider";
+export { UiSlider, type UiSliderProps } from "./components/ui-slider";
 
 export { RadioGroup, RadioGroupItem } from "./components/radio-group";
 

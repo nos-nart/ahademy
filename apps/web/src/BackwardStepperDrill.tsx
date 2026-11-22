@@ -1,4 +1,5 @@
 import {
+	type BackwardNode,
 	type BackwardNodeId,
 	BackwardStepperEvents,
 	BackwardStepperMachine,
@@ -19,10 +20,13 @@ import {
 import { useAtomSet } from "@effect/atom-react"
 import {
 	createMachineContext,
-	MachineState
+	MachineState,
+	useMachineResult
 } from "@typeonce/effect-machine-react"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
-import { useI18n } from "./i18n"
+import { AsyncResult } from "effect/reactivity"
+import { ArrowDown, RotateCcw, Sparkles } from "lucide-react"
+import { type I18nMessages, useI18n } from "./i18n"
 
 const StepperContext = createMachineContext(
 	({ input }: { readonly input: BackwardTree }) =>
@@ -36,11 +40,161 @@ export interface BackwardRuleSelectionOutcome {
 	readonly hintMessage: string
 }
 
+function BackwardTreeNodeBranch({
+	nodeId,
+	nodesById,
+	resolvedIds,
+	activeTargetId,
+	visited,
+	stepperCopy
+}: {
+	readonly nodeId: BackwardNodeId
+	readonly nodesById: ReadonlyMap<BackwardNodeId, BackwardNode>
+	readonly resolvedIds: ReadonlySet<BackwardNodeId>
+	readonly activeTargetId: BackwardNodeId | undefined
+	readonly visited: ReadonlySet<BackwardNodeId>
+	readonly stepperCopy: I18nMessages["stepper"]
+}) {
+	if (visited.has(nodeId)) {
+		return null
+	}
+	const node = nodesById.get(nodeId)
+	if (node === undefined) {
+		return null
+	}
+	const nextVisited = new Set(visited)
+	nextVisited.add(nodeId)
+
+	if (node._tag === "GivenFactNode") {
+		const isResolved = resolvedIds.has(node.nodeId)
+		const factValue = node.valueOrExpression ?? node.valueText
+		return (
+			<div
+				data-slot="backward-tree-given-node"
+				className={`rounded border-2 px-3 py-2 text-xs ${
+					isResolved
+						? "border-success-border bg-success/10 text-foreground"
+						: "border-border bg-card text-foreground"
+				}`}
+			>
+				<div className="flex flex-wrap items-center gap-1.5">
+					<Badge variant={isResolved ? "default" : "secondary"}>
+						{stepperCopy.badgeGiven}
+					</Badge>
+					<span className="font-semibold">{node.factLabel}</span>
+				</div>
+				{factValue !== undefined && factValue.trim().length > 0 ? (
+					<div className="mt-1 text-muted-foreground">
+						<StemMarkdownRenderer markdown={factValue} />
+					</div>
+				) : null}
+			</div>
+		)
+	}
+
+	if (node._tag === "FormulaOrRuleNode") {
+		return (
+			<div className="space-y-2">
+				<div
+					data-slot="backward-tree-formula-node"
+					className="rounded border-2 border-primary-border bg-primary/10 px-3 py-2 text-xs text-foreground"
+				>
+					<div className="mb-1 flex flex-wrap items-center gap-1.5">
+						<Badge variant="default">{stepperCopy.badgeFormula}</Badge>
+					</div>
+					<StemMarkdownRenderer
+						markdown={`$${node.formulaLatex}$ — ${node.explanation}`}
+					/>
+				</div>
+				{node.requiredNodeIds.length > 0 ? (
+					<div className="space-y-2 pl-3">
+						<div
+							aria-hidden="true"
+							className="flex items-center gap-1 text-muted-foreground"
+						>
+							<ArrowDown className="size-3.5" />
+						</div>
+						<div className="grid gap-2 sm:grid-cols-2">
+							{node.requiredNodeIds.map((reqId) => (
+								<BackwardTreeNodeBranch
+									key={reqId}
+									nodeId={reqId}
+									nodesById={nodesById}
+									resolvedIds={resolvedIds}
+									activeTargetId={activeTargetId}
+									visited={nextVisited}
+									stepperCopy={stepperCopy}
+								/>
+							))}
+						</div>
+					</div>
+				) : null}
+			</div>
+		)
+	}
+
+	const isResolved = resolvedIds.has(node.nodeId)
+	const isActive = activeTargetId === node.nodeId
+	const connectedRule = isResolved
+		? nodesById.get(node.correctRuleNodeId)
+		: undefined
+
+	return (
+		<div className="space-y-2">
+			<div
+				data-slot="backward-tree-goal-node"
+				data-status={
+					isActive ? "active" : isResolved ? "resolved" : "pending"
+				}
+				className={`rounded border-2 px-3 py-2 text-xs ${
+					isActive
+						? "border-primary-border bg-primary/15 text-foreground elevate"
+						: isResolved
+							? "border-success-border bg-success/10 text-foreground"
+							: "border-dashed border-border bg-card text-foreground"
+				}`}
+			>
+				<div className="flex flex-wrap items-center gap-1.5">
+					<Badge variant={isActive ? "default" : "secondary"}>
+						{isActive
+							? stepperCopy.badgeActive
+							: isResolved
+								? stepperCopy.badgeResolved
+								: stepperCopy.badgeGoal}
+					</Badge>
+					<span className="font-bold">{node.targetSymbol}</span>
+				</div>
+				<p className="mt-1 text-muted-foreground">{node.promptQuestion}</p>
+			</div>
+
+			{connectedRule !== undefined ? (
+				<div className="space-y-2 pl-3">
+					<div
+						aria-hidden="true"
+						className="flex items-center gap-1 text-primary-border"
+					>
+						<ArrowDown className="size-3.5" />
+					</div>
+					<BackwardTreeNodeBranch
+						nodeId={connectedRule.nodeId}
+						nodesById={nodesById}
+						resolvedIds={resolvedIds}
+						activeTargetId={activeTargetId}
+						visited={nextVisited}
+						stepperCopy={stepperCopy}
+					/>
+				</div>
+			) : null}
+		</div>
+	)
+}
+
 function BackwardStepperDrillBody({
 	tree,
 	title,
 	forwardExecution,
-	onSelectRuleOutcome
+	onSelectRuleOutcome,
+	onAskAiAboutStep
 }: {
 	readonly tree: BackwardTree
 	readonly title: string
@@ -48,10 +202,31 @@ function BackwardStepperDrillBody({
 	readonly onSelectRuleOutcome?:
 		| ((outcome: BackwardRuleSelectionOutcome) => void)
 		| undefined
+	readonly onAskAiAboutStep?: ((summary: string) => void) | undefined
 }) {
 	const { locale, t } = useI18n()
 	const machine = StepperContext.useMachine()
 	const send = useAtomSet(machine.send)
+	const machineResult = useMachineResult(machine.result)
+	const rootSnapshot = AsyncResult.isSuccess(machineResult)
+		? machineResult.value.value
+		: undefined
+	const activeState = AsyncResult.isSuccess(machineResult)
+		? machineResult.value.state
+		: undefined
+	const activeTargetId: BackwardNodeId | undefined =
+		activeState !== undefined &&
+		(activeState.path === "SelectingPrerequisite" ||
+			activeState.path === "RevealingHint")
+			? activeState.value.activeTargetId
+			: undefined
+
+	const nodesById = new Map<BackwardNodeId, BackwardNode>(
+		tree.nodes.map((node) => [node.nodeId, node])
+	)
+	const resolvedIds = new Set<BackwardNodeId>(
+		rootSnapshot?.resolvedNodeIds ?? []
+	)
 	const ruleNodes = tree.nodes.filter(
 		(node): node is FormulaOrRuleNode => node._tag === "FormulaOrRuleNode"
 	)
@@ -68,11 +243,28 @@ function BackwardStepperDrillBody({
 				<CardHeader>
 					<CardTitle>{title}</CardTitle>
 				</CardHeader>
-				<CardContent>
+				<CardContent className="space-y-4">
+					<div
+						data-slot="backward-visual-tree"
+						className="space-y-2 rounded border border-border bg-muted/20 p-3"
+					>
+						<p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+							{t.stepper.treeHeading}
+						</p>
+						<BackwardTreeNodeBranch
+							nodeId={tree.goalNodeId}
+							nodesById={nodesById}
+							resolvedIds={resolvedIds}
+							activeTargetId={activeTargetId}
+							visited={new Set()}
+							stepperCopy={t.stepper}
+						/>
+					</div>
+
 					<MachineState machine={machine} path="ViewingGoal" inactive={null}>
 						{() => (
 							<div className="space-y-3">
-								<p>
+								<p className="text-sm text-foreground">
 									{t.stepper.goalPrefix}{" "}
 									{rootGoal
 										? `${rootGoal.targetSymbol} — ${rootGoal.promptQuestion}`
@@ -97,12 +289,30 @@ function BackwardStepperDrillBody({
 							const activeGoal = goalNodesById.get(value.activeTargetId)
 							return (
 								<div className="space-y-3">
-									<p>
-										{t.stepper.findingFormulaPrefix}{" "}
-										{activeGoal
-											? `${activeGoal.targetSymbol} — ${activeGoal.promptQuestion}`
-											: value.activeTargetId}
-									</p>
+									<div className="flex flex-wrap items-center justify-between gap-2">
+										<p className="text-sm font-medium text-foreground">
+											{t.stepper.findingFormulaPrefix}{" "}
+											{activeGoal
+												? `${activeGoal.targetSymbol} — ${activeGoal.promptQuestion}`
+												: value.activeTargetId}
+										</p>
+										{onAskAiAboutStep !== undefined && activeGoal !== undefined ? (
+											<Button
+												type="button"
+												size="xs"
+												variant="secondary"
+												data-slot="backward-ask-ai-step-btn"
+												onClick={() =>
+													onAskAiAboutStep(
+														`${activeGoal.targetSymbol}: ${activeGoal.promptQuestion}`
+													)
+												}
+											>
+												<Sparkles className="size-3.5" aria-hidden="true" />
+												{t.stepper.askAiButton}
+											</Button>
+										) : null}
+									</div>
 									<ul className="space-y-2">
 										{ruleNodes.map((rule) => (
 											<li key={rule.nodeId} className="space-y-1">
@@ -138,7 +348,7 @@ function BackwardStepperDrillBody({
 													type="button"
 													variant="secondary"
 													data-slot="backward-candidate-rule-btn"
-													className="h-auto min-h-9 justify-start py-2 text-left whitespace-normal"
+													className="h-auto min-h-9 w-full justify-start py-2 text-left whitespace-normal"
 													onClick={() => {
 														if (activeGoal !== undefined) {
 															const isCorrect =
@@ -171,32 +381,82 @@ function BackwardStepperDrillBody({
 					</MachineState>
 
 					<MachineState machine={machine} path="RevealingHint" inactive={null}>
-						{({ value }) => (
-							<div role="alert" className="space-y-3">
-								<p>{value.hintMessage}</p>
-								<Button
-									type="button"
-									variant="secondary"
-									onClick={() => send(BackwardStepperEvents.DismissHint())}
+						{({ value }) => {
+							const activeGoal = goalNodesById.get(value.activeTargetId)
+							return (
+								<div
+									role="alert"
+									data-slot="backward-hint-panel"
+									className="space-y-3 rounded border-2 border-warning-border bg-warning/10 p-3 text-sm"
 								>
-									{t.stepper.retryButton}
-								</Button>
-							</div>
-						)}
+									{activeGoal !== undefined ? (
+										<p className="text-xs font-semibold text-muted-foreground">
+											{t.stepper.findingFormulaPrefix}{" "}
+											{`${activeGoal.targetSymbol} — ${activeGoal.promptQuestion}`}
+										</p>
+									) : null}
+									<p className="text-xs font-bold uppercase tracking-wide text-warning">
+										{t.stepper.hintHeading}
+									</p>
+									<div className="text-foreground">
+										<StemMarkdownRenderer markdown={value.hintMessage} />
+									</div>
+									<div className="flex flex-wrap items-center gap-2">
+										<Button
+											type="button"
+											variant="secondary"
+											onClick={() => send(BackwardStepperEvents.DismissHint())}
+										>
+											{t.stepper.retryButton}
+										</Button>
+										{onAskAiAboutStep !== undefined && activeGoal !== undefined ? (
+											<Button
+												type="button"
+												variant="secondary"
+												data-slot="backward-hint-ask-ai-btn"
+												onClick={() =>
+													onAskAiAboutStep(
+														`${activeGoal.targetSymbol}: ${activeGoal.promptQuestion}\n${value.hintMessage}`
+													)
+												}
+											>
+												<Sparkles className="size-3.5" aria-hidden="true" />
+												{t.stepper.askAiButton}
+											</Button>
+										) : null}
+									</div>
+								</div>
+							)
+						}}
 					</MachineState>
 
 					<MachineState machine={machine} path="BackwardComplete" inactive={null}>
 						{() => (
-							<div className="space-y-3">
-								<p>{t.stepper.completedMessage}</p>
-								{forwardExecution ? (
+							<div className="space-y-3 rounded border-2 border-success-border bg-success/10 p-3">
+								<p className="text-sm font-semibold text-foreground">
+									{t.stepper.completedMessage}
+								</p>
+								<div className="flex flex-wrap items-center gap-2">
+									{forwardExecution ? (
+										<Button
+											type="button"
+											onClick={() =>
+												send(BackwardStepperEvents.FlipToForward())
+											}
+										>
+											{t.stepper.flipToForwardButton}
+										</Button>
+									) : null}
 									<Button
 										type="button"
-										onClick={() => send(BackwardStepperEvents.FlipToForward())}
+										variant="secondary"
+										data-slot="backward-replay-btn"
+										onClick={() => send(BackwardStepperEvents.ResetTree())}
 									>
-										{t.stepper.flipToForwardButton}
+										<RotateCcw className="size-3.5" aria-hidden="true" />
+										{t.stepper.replayButton}
 									</Button>
-								) : null}
+								</div>
 							</div>
 						)}
 					</MachineState>
@@ -209,11 +469,18 @@ function BackwardStepperDrillBody({
 						>
 							{() => (
 								<div className="space-y-3">
-									<h3>{t.stepper.step4Title}</h3>
+									<h3 className="text-sm font-bold text-foreground">
+										{t.stepper.step4Title}
+									</h3>
 									<ol className="space-y-2">
 										{forwardExecution.steps.map((step) => (
-											<li key={step.stepNumber} className="space-y-1">
-												<p>{step.description}</p>
+											<li
+												key={step.stepNumber}
+												className="space-y-1 rounded border border-border bg-muted/15 p-2.5 text-sm"
+											>
+												<p className="font-medium text-foreground">
+													{step.description}
+												</p>
 												<div data-slot="forward-step-katex">
 													<StemMarkdownRenderer
 														markdown={`$$${step.latexExpression}$$`}
@@ -222,10 +489,20 @@ function BackwardStepperDrillBody({
 											</li>
 										))}
 									</ol>
-									<p>
+									<p className="text-sm font-bold text-foreground">
 										{t.stepper.finalAnswerPrefix}{" "}
 										{forwardExecution.finalAnswerText}
 									</p>
+									<Button
+										type="button"
+										variant="secondary"
+										size="xs"
+										data-slot="backward-replay-btn"
+										onClick={() => send(BackwardStepperEvents.ResetTree())}
+									>
+										<RotateCcw className="size-3.5" aria-hidden="true" />
+										{t.stepper.replayButton}
+									</Button>
 								</div>
 							)}
 						</MachineState>
@@ -244,6 +521,7 @@ export interface BackwardStepperDrillProps {
 	readonly onSelectRuleOutcome?:
 		| ((outcome: BackwardRuleSelectionOutcome) => void)
 		| undefined
+	readonly onAskAiAboutStep?: ((summary: string) => void) | undefined
 }
 
 export function BackwardStepperDrill({
@@ -251,7 +529,8 @@ export function BackwardStepperDrill({
 	tree,
 	title,
 	forwardExecution,
-	onSelectRuleOutcome
+	onSelectRuleOutcome,
+	onAskAiAboutStep
 }: BackwardStepperDrillProps) {
 	const { t } = useI18n()
 	return (
@@ -261,6 +540,7 @@ export function BackwardStepperDrill({
 				title={title ?? t.stepper.defaultTitle}
 				forwardExecution={forwardExecution}
 				onSelectRuleOutcome={onSelectRuleOutcome}
+				onAskAiAboutStep={onAskAiAboutStep}
 			/>
 		</StepperContext.Provider>
 	)
