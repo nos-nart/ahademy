@@ -20,7 +20,7 @@ import {
 	VirtualizedSchoolCombobox
 } from "@ahademy/ui"
 import { useState } from "react"
-import type { AhademyLocale } from "../../i18n"
+import { type AhademyLocale, useI18n } from "../../i18n"
 
 const ONBOARDING_STEM_SUBJECTS: ReadonlyArray<Subject> = [
 	"math",
@@ -36,7 +36,8 @@ export function OnboardingWizardScreen({
 	locale,
 	profile,
 	onCompleteStudentOnboarding,
-	onCompleteTeacherOnboarding
+	onCompleteTeacherOnboarding,
+	onSkipOnboarding
 }: {
 	readonly locale: AhademyLocale
 	readonly profile: UserAcademicProfile
@@ -56,7 +57,9 @@ export function OnboardingWizardScreen({
 		readonly teacherPortfolioUrl?: string | undefined
 		readonly credentialNote?: string | undefined
 	}) => void
+	readonly onSkipOnboarding?: (() => void) | undefined
 }) {
+	const { t } = useI18n()
 	const [selectedRole, setSelectedRole] = useState<"student" | "teacher">(
 		profile.accountRole === "teacher" ? "teacher" : "student"
 	)
@@ -99,15 +102,6 @@ export function OnboardingWizardScreen({
 			(selectedRole === "teacher" ? "Giáo viên STEM" : "Học sinh Ahademy")
 		const cleanSchool = schoolName.trim()
 
-		if (cleanSchool.length < 2) {
-			setValidationError(
-				locale === "en"
-					? "Please enter your school or institution name."
-					: "Vui lòng nhập tên trường học hoặc đơn vị công tác."
-			)
-			return
-		}
-
 		if (selectedRole === "student") {
 			setValidationError(null)
 			onCompleteStudentOnboarding({
@@ -116,6 +110,15 @@ export function OnboardingWizardScreen({
 				schoolName: cleanSchool,
 				focusSubjects
 			})
+			return
+		}
+
+		if (cleanSchool.length < 2) {
+			setValidationError(
+				locale === "en"
+					? "Please enter your school or institution name."
+					: "Vui lòng nhập tên trường học hoặc đơn vị công tác."
+			)
 			return
 		}
 
@@ -177,8 +180,8 @@ export function OnboardingWizardScreen({
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<Badge variant="secondary">
 							{locale === "en"
-								? "Step 1 of 2 • Academic Identity"
-								: "Bước 1 / 2 • Xác định Vai trò Học thuật"}
+								? "Academic Profile Setup"
+								: "Thiết lập Hồ sơ Học tập"}
 						</Badge>
 						<Badge variant="outline">
 							{selectedRole === "teacher"
@@ -214,7 +217,7 @@ export function OnboardingWizardScreen({
 								setSelectedRole("student")
 								setValidationError(null)
 							}}
-							className={`rounded-md border-2 p-4 text-left transition-colors ${
+							className={`rounded border-2 p-4 text-left transition-colors ${
 								selectedRole === "student"
 									? "border-primary bg-primary/10"
 									: "border-border bg-background hover:bg-muted/30"
@@ -242,7 +245,7 @@ export function OnboardingWizardScreen({
 								setSelectedRole("teacher")
 								setValidationError(null)
 							}}
-							className={`rounded-md border-2 p-4 text-left transition-colors ${
+							className={`rounded border-2 p-4 text-left transition-colors ${
 								selectedRole === "teacher"
 									? "border-primary bg-primary/10"
 									: "border-border bg-background hover:bg-muted/30"
@@ -266,7 +269,7 @@ export function OnboardingWizardScreen({
 						</button>
 					</div>
 
-					<div className="grid gap-3 sm:grid-cols-2">
+					<div className="space-y-4">
 						<div className="space-y-1">
 							<label
 								htmlFor="onboarding-display-name"
@@ -287,7 +290,7 @@ export function OnboardingWizardScreen({
 							/>
 						</div>
 
-						<div className="space-y-1">
+						<div className="min-w-0 space-y-1">
 							<label
 								htmlFor="onboarding-school-name"
 								className="text-xs font-semibold text-foreground"
@@ -297,8 +300,8 @@ export function OnboardingWizardScreen({
 										? "School / Teaching Institution"
 										: "Trường công tác / Đơn vị giảng dạy"
 									: locale === "en"
-										? "School Name (Primary / Secondary / High School)"
-										: "Trường học (Tiểu học / THCS / THPT)"}
+										? "School Name (Optional)"
+										: "Trường học (Không bắt buộc)"}
 							</label>
 							<VirtualizedSchoolCombobox
 								id="onboarding-school-name"
@@ -566,7 +569,20 @@ export function OnboardingWizardScreen({
 						</div>
 					) : null}
 
-					<div className="flex items-center justify-end pt-2">
+					<div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+						{onSkipOnboarding !== undefined ? (
+							<Button
+								type="button"
+								size="sm"
+								variant="ghost"
+								data-slot="onboarding-skip-btn"
+								onClick={onSkipOnboarding}
+							>
+								{t.nav.onboardingSkipButton}
+							</Button>
+						) : (
+							<span />
+						)}
 						<Button
 							type="button"
 							size="sm"

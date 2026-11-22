@@ -13,6 +13,7 @@ import {
 	type TutorCoachingStyle
 } from "@ahademy/domain"
 import {
+	announceStatus,
 	Badge,
 	Button,
 	ButtonGroup,
@@ -21,10 +22,12 @@ import {
 	CardDescription,
 	CardHeader,
 	CardTitle,
+	ConfirmAlertDialog,
 	Empty,
 	Input,
 	Skeleton,
-	StemMarkdownRenderer
+	StemMarkdownRenderer,
+	UiDrawer
 } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
 import {
@@ -34,8 +37,10 @@ import {
 } from "@typeonce/effect-machine-react"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
+import { PenTool, Sparkles } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
+import { ExamWhiteboardScratchpad } from "./domains/curriculum/study-studio/ExamWhiteboardScratchpad"
 import { useI18n } from "./i18n"
 import {
 	formatSubmittedAnswerLabel,
@@ -88,6 +93,7 @@ function QuestionAiCoachingBar({
 		| ((request: ExamQuestionAiRequest) => void)
 		| undefined
 }) {
+	const { t } = useI18n()
 	const [showReferenceSolution, setShowReferenceSolution] = useState(false)
 
 	const triggerAi = (coachingStyle: TutorCoachingStyle) => {
@@ -99,72 +105,77 @@ function QuestionAiCoachingBar({
 	}
 
 	return (
-		<div
+		<details
 			data-slot="question-ai-actions"
-			className="space-y-3 rounded-md border-2 border-primary/30 bg-primary/5 p-3.5"
+			className="group rounded border border-border bg-muted/15 px-3 py-2"
 		>
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<div className="flex items-center gap-2">
-					<Badge variant="default">Hỏi AI về câu này</Badge>
-					<span className="text-xs font-medium text-muted-foreground">
-						Bám sát lời giải tham khảo của giáo viên
-					</span>
-				</div>
-				<Button
-					type="button"
-					size="xs"
-					variant="outline"
-					data-slot="toggle-reference-solution"
-					onClick={() => setShowReferenceSolution((prev) => !prev)}
-				>
-					{showReferenceSolution
-						? "Ẩn lời giải tham khảo"
-						: "Xem lời giải tham khảo"}
-				</Button>
-			</div>
+			<summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-foreground select-none">
+				<span className="inline-flex items-center gap-1.5 text-primary-border">
+					<Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
+					<span>{t.exam.askAiTrigger}</span>
+				</span>
+				<span className="text-[11px] font-normal text-muted-foreground group-open:hidden">
+					Gợi ý từng bước • ELI5 • Lời giải tham khảo
+				</span>
+			</summary>
 
-			<div className="flex flex-wrap gap-2">
-				<Button
-					type="button"
-					size="xs"
-					variant="secondary"
-					data-slot="ask-ai-eli5"
-					onClick={() => triggerAi("eli5")}
-				>
-					Giải thích dễ hiểu (ELI5)
-				</Button>
-				<Button
-					type="button"
-					size="xs"
-					variant="secondary"
-					data-slot="ask-ai-step-hint"
-					onClick={() => triggerAi("step_by_step_hint")}
-				>
-					Gợi ý từng bước (không lộ đáp án)
-				</Button>
-				<Button
-					type="button"
-					size="xs"
-					variant="secondary"
-					data-slot="ask-ai-formula"
-					onClick={() => triggerAi("formula_deep_dive")}
-				>
-					Giải thích chi tiết công thức
-				</Button>
-			</div>
-
-			{showReferenceSolution ? (
-				<div
-					data-slot="question-reference-solution"
-					className="space-y-1.5 rounded border border-border bg-card p-3 text-sm"
-				>
-					<p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-						Lời giải tham khảo của giáo viên
-					</p>
-					<StemMarkdownRenderer markdown={question.explanationMarkdown} />
+			<div className="mt-3 space-y-3 border-t border-border/70 pt-3">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<div className="flex flex-wrap gap-2">
+						<Button
+							type="button"
+							size="xs"
+							variant="secondary"
+							data-slot="ask-ai-step-hint"
+							onClick={() => triggerAi("step_by_step_hint")}
+						>
+							Gợi ý từng bước (không lộ đáp án)
+						</Button>
+						<Button
+							type="button"
+							size="xs"
+							variant="secondary"
+							data-slot="ask-ai-eli5"
+							onClick={() => triggerAi("eli5")}
+						>
+							Giải thích dễ hiểu (ELI5)
+						</Button>
+						<Button
+							type="button"
+							size="xs"
+							variant="secondary"
+							data-slot="ask-ai-formula"
+							onClick={() => triggerAi("formula_deep_dive")}
+						>
+							Giải thích chi tiết công thức
+						</Button>
+					</div>
+					<Button
+						type="button"
+						size="xs"
+						variant="outline"
+						data-slot="toggle-reference-solution"
+						onClick={() => setShowReferenceSolution((prev) => !prev)}
+					>
+						{showReferenceSolution
+							? "Ẩn lời giải tham khảo"
+							: "Xem lời giải tham khảo"}
+					</Button>
 				</div>
-			) : null}
-		</div>
+
+				{showReferenceSolution ? (
+					<div
+						data-slot="question-reference-solution"
+						className="space-y-1.5 rounded border border-border bg-card p-3 text-sm"
+					>
+						<p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+							Lời giải tham khảo của giáo viên
+						</p>
+						<StemMarkdownRenderer markdown={question.explanationMarkdown} />
+					</div>
+				) : null}
+			</div>
+		</details>
 	)
 }
 
@@ -384,12 +395,24 @@ function InProgressView({
 		[answers]
 	)
 
+	const announced5mRef = useRef(false)
+	const announced1mRef = useRef(false)
+
 	useEffect(() => {
 		const interval = setInterval(() => {
 			send(ExamSimulatorEvents.TickTimer({ elapsedSeconds: 1 }))
 		}, 1000)
 		return () => clearInterval(interval)
 	}, [send])
+
+	if (remainingSeconds <= 300 && remainingSeconds > 60 && !announced5mRef.current) {
+		announced5mRef.current = true
+		announceStatus(t.exam.timeWarning5m, "polite")
+	}
+	if (remainingSeconds <= 60 && remainingSeconds > 0 && !announced1mRef.current) {
+		announced1mRef.current = true
+		announceStatus(t.exam.timeWarning1m, "assertive")
+	}
 
 	const activeQuestion =
 		exam.questions.find((q) => q.questionId === activeQuestionId) ??
@@ -401,18 +424,34 @@ function InProgressView({
 
 	const minutes = Math.floor(remainingSeconds / 60)
 	const seconds = remainingSeconds % 60
+	const isLowTime = remainingSeconds <= 300 && remainingSeconds > 60
+	const isCriticalTime = remainingSeconds <= 60
+	const answeredCount = answerByQuestionId.size
 
 	return (
 		<div className="space-y-4">
-			<Card size="sm">
-				<CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-2">
+			<div
+				data-slot="exam-sticky-bar"
+				className="sticky top-14 z-30 rounded border-2 border-border bg-card/95 p-3 backdrop-blur-sm elevate"
+			>
+				<div className="flex flex-wrap items-center justify-between gap-2">
 					<div className="flex flex-wrap items-center gap-2">
-						<CardTitle className="text-sm font-medium">
-							{t.exam.paletteTitle}
-						</CardTitle>
-						<Badge variant="outline">
+						<Badge
+							variant={
+								isCriticalTime
+									? "destructive"
+									: isLowTime
+										? "default"
+										: "outline"
+							}
+							data-slot="exam-countdown-badge"
+							className="font-mono tabular-nums"
+						>
 							{t.exam.timeLabel}: {minutes}:
 							{seconds < 10 ? `0${seconds}` : seconds}
+						</Badge>
+						<Badge variant="secondary" className="tabular-nums">
+							{t.exam.answeredProgressFormat(answeredCount, exam.questions.length)}
 						</Badge>
 						{mode === "challenge" ? (
 							<Badge variant="secondary" data-slot="challenge-mode-notice">
@@ -421,18 +460,60 @@ function InProgressView({
 						) : null}
 					</div>
 					<div className="flex flex-wrap items-center gap-2">
+						<UiDrawer.Root side="right">
+							<UiDrawer.Trigger
+								data-slot="exam-scratchpad-drawer-trigger"
+								className="inline-flex min-h-8 items-center gap-1.5 rounded border-2 border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:border-primary-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+							>
+								<PenTool className="size-3.5 shrink-0" aria-hidden="true" />
+								<span>{t.exam.whiteboardToggleShow}</span>
+							</UiDrawer.Trigger>
+							<UiDrawer.Content className="w-[min(46rem,96vw)]">
+								<UiDrawer.Header>
+									<div>
+										<UiDrawer.Title>{t.exam.whiteboardToggleShow}</UiDrawer.Title>
+										<UiDrawer.Description>
+											{t.exam.questionPrefix}{" "}
+											{Math.max(
+												1,
+												exam.questions.findIndex(
+													(q) => q.questionId === activeQuestion.questionId
+												) + 1
+											)}
+										</UiDrawer.Description>
+									</div>
+									<UiDrawer.Close className="inline-flex min-h-8 items-center rounded border-2 border-border bg-secondary px-2.5 text-xs font-medium text-secondary-foreground hover:border-primary-border">
+										{t.nav.menuClose}
+									</UiDrawer.Close>
+								</UiDrawer.Header>
+								<div className="min-h-0 flex-1 overflow-y-auto p-3">
+									<ExamWhiteboardScratchpad
+										examId={exam.examId}
+										questionId={activeQuestion.questionId}
+									/>
+								</div>
+							</UiDrawer.Content>
+						</UiDrawer.Root>
 						<Button
 							type="button"
 							variant="default"
 							size="sm"
+							data-slot="exam-submit-trigger"
 							onClick={() => send(ExamSimulatorEvents.SubmitExam())}
 						>
 							{t.exam.submitButton}
 						</Button>
 					</div>
-				</CardHeader>
-				<CardContent>
-					<div className="flex flex-wrap gap-2" aria-label={t.exam.paletteTitle}>
+				</div>
+
+				<details open className="mt-2.5 border-t border-border/70 pt-2.5">
+					<summary className="cursor-pointer text-xs font-semibold text-muted-foreground select-none">
+						{t.exam.paletteTitle} ({answeredCount}/{exam.questions.length})
+					</summary>
+					<div
+						className="mt-2 flex flex-wrap gap-1.5"
+						aria-label={t.exam.paletteTitle}
+					>
 						{exam.questions.map((q, idx) => {
 							const isCurrent = q.questionId === activeQuestion.questionId
 							const isQuestionFlagged = flaggedQuestionIdSet.has(q.questionId)
@@ -449,7 +530,7 @@ function InProgressView({
 												? "secondary"
 												: "outline"
 									}
-									size="sm"
+									size="xs"
 									onClick={() => {
 										send(
 											ExamSimulatorEvents.SelectQuestion({
@@ -469,12 +550,12 @@ function InProgressView({
 							)
 						})}
 					</div>
-				</CardContent>
-			</Card>
+				</details>
+			</div>
 
 			<article
 				data-slot="exam-paper-sheet"
-				className="min-w-0 max-w-full rounded-lg border-2 border-border bg-card p-6 shadow-xs sm:p-10"
+				className="min-w-0 max-w-full rounded border-2 border-border bg-card p-5 sm:p-10"
 			>
 				<div className="mb-6 border-b-2 border-border pb-4 text-center">
 					<p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
@@ -830,6 +911,15 @@ function ExamSimulatorInteractive({
 		}
 	})
 
+	const activeMachinePath = AsyncResult.isSuccess(machineResult)
+		? machineResult.value.state.path
+		: undefined
+	const isExamRunning =
+		initialState === "InProgress" ||
+		activeMachinePath === "InProgress" ||
+		activeMachinePath === "SyncingCheckpoint" ||
+		activeMachinePath === "Submitting"
+
 	return (
 		<section aria-label={t.exam.sectionAria} className="space-y-4">
 			<div className="flex flex-wrap items-center justify-between gap-2">
@@ -840,13 +930,19 @@ function ExamSimulatorInteractive({
 					<ButtonGroup
 						aria-label="Chọn chế độ làm đề"
 						data-slot="exam-mode-switcher"
+						className="max-w-full flex-wrap"
 					>
 						<Button
 							type="button"
 							size="xs"
 							variant={mode === "practice" ? "default" : "secondary"}
 							aria-pressed={mode === "practice"}
-							onClick={() => setMode("practice")}
+							disabled={isExamRunning && mode !== "practice"}
+							onClick={() => {
+								if (!isExamRunning) {
+									setMode("practice")
+								}
+							}}
 						>
 							Luyện tập (Có AI hỗ trợ)
 						</Button>
@@ -855,7 +951,12 @@ function ExamSimulatorInteractive({
 							size="xs"
 							variant={mode === "challenge" ? "default" : "secondary"}
 							aria-pressed={mode === "challenge"}
-							onClick={() => setMode("challenge")}
+							disabled={isExamRunning && mode !== "challenge"}
+							onClick={() => {
+								if (!isExamRunning) {
+									setMode("challenge")
+								}
+							}}
 						>
 							Thi thử (Tự thử thách)
 						</Button>
@@ -865,11 +966,24 @@ function ExamSimulatorInteractive({
 							data-slot="toggle-community-voting-mode-btn"
 							variant={mode === "community_voting" ? "default" : "secondary"}
 							aria-pressed={mode === "community_voting"}
-							onClick={() => setMode("community_voting")}
+							disabled={isExamRunning && mode !== "community_voting"}
+							onClick={() => {
+								if (!isExamRunning) {
+									setMode("community_voting")
+								}
+							}}
 						>
 							Đóng góp & Bình chọn đáp án
 						</Button>
 					</ButtonGroup>
+					{isExamRunning ? (
+						<span
+							data-slot="exam-mode-locked-notice"
+							className="text-xs text-muted-foreground"
+						>
+							{t.exam.modeLockedHint}
+						</span>
+					) : null}
 				</div>
 				{exam.hasOfficialAnswerKey === false ? (
 					<Badge variant="secondary" data-slot="no-official-answer-key-badge">
@@ -1047,73 +1161,162 @@ function ExamSimulatorInteractive({
 					</MachineState>
 
 					<MachineState machine={machine} path="Submitting" inactive={null}>
-						{() => (
-							<Card>
-								<CardHeader>
-									<CardTitle>{t.exam.confirmSubmitTitle}</CardTitle>
-								</CardHeader>
-								<CardContent className="space-y-4">
-									<p>{t.exam.confirmSubmitBody}</p>
-									<Button
-										type="button"
-										variant="default"
-										onClick={() => {
-											ensureSubmissionRecorded()
-											send(ExamSimulatorEvents.FinalizeSubmission())
-										}}
-									>
-										{t.exam.confirmSubmitButton}
-									</Button>
-								</CardContent>
-							</Card>
-						)}
+						{() => {
+							const answeredCount = answers.length
+							const totalCount = exam.questions.length
+							const unansweredCount = Math.max(0, totalCount - answeredCount)
+							const flaggedCount = flaggedQuestionIds.length
+							const statsText = t.exam.submitStatsSummaryFormat(
+								answeredCount,
+								totalCount,
+								unansweredCount,
+								flaggedCount
+							)
+							return (
+								<ConfirmAlertDialog
+									open
+									onOpenChange={(nextOpen) => {
+										if (!nextOpen) {
+											send(ExamSimulatorEvents.CancelSubmission())
+										}
+									}}
+									title={t.exam.confirmSubmitTitle}
+									description={`${t.exam.confirmSubmitBody} ${statsText}`}
+									cancelLabel={t.exam.cancelSubmitButton}
+									confirmLabel={t.exam.confirmSubmitButton}
+									confirmVariant="default"
+									agentConfirm="Submits and grades the active mock exam"
+									testSlot="exam-submit-confirm-dialog"
+									onConfirm={() => {
+										ensureSubmissionRecorded()
+										send(ExamSimulatorEvents.FinalizeSubmission())
+									}}
+								/>
+							)
+						}}
 					</MachineState>
 
 					<MachineState machine={machine} path="Completed" inactive={null}>
-						{({ value }) => (
-							<Card>
-								<CardHeader>
-									<CardTitle>
-										{t.exam.scoreResultPrefix} {value.scoreSummary.totalScore} /{" "}
-										{value.scoreSummary.maxScore} {t.exam.scorePointsSuffix}
-									</CardTitle>
-								</CardHeader>
-								<CardContent className="space-y-3">
-									<p>
-										{t.exam.fullyCorrectPrefix}{" "}
-										{value.scoreSummary.correctQuestionCount}
-									</p>
-									<div className="flex flex-wrap gap-2">
-										{value.scoreSummary.missedQuestionIds.map((questionId) => {
-											const questionIndex = exam.questions.findIndex(
-												(q) => q.questionId === questionId
-											)
-											const displayOrder =
-												questionIndex >= 0
-													? `${t.exam.questionPrefix} ${questionIndex + 1} (${questionId})`
-													: questionId
-											return (
-												<Button
-													key={questionId}
-													type="button"
-													variant="outline"
-													size="sm"
-													onClick={() =>
-														send(
-															ExamSimulatorEvents.InspectQuestion({
-																questionId
-															})
-														)
-													}
-												>
-													{t.exam.inspectQuestionPrefix} {displayOrder}
-												</Button>
-											)
-										})}
-									</div>
-								</CardContent>
-							</Card>
-						)}
+						{({ value }) => {
+							const missedSet = new Set(value.scoreSummary.missedQuestionIds)
+							const part1Questions = exam.questions.filter(
+								(q) => q._tag === "MultipleChoiceQuestion"
+							)
+							const part2Questions = exam.questions.filter(
+								(q) => q._tag === "TrueFalseClusterQuestion"
+							)
+							const part3Questions = exam.questions.filter(
+								(q) => q._tag === "ShortResponseQuestion"
+							)
+							const partRows = [
+								{
+									label: t.exam.part1Label,
+									total: part1Questions.length,
+									correct: part1Questions.filter(
+										(q) => !missedSet.has(q.questionId)
+									).length
+								},
+								{
+									label: t.exam.part2Label,
+									total: part2Questions.length,
+									correct: part2Questions.filter(
+										(q) => !missedSet.has(q.questionId)
+									).length
+								},
+								{
+									label: t.exam.part3Label,
+									total: part3Questions.length,
+									correct: part3Questions.filter(
+										(q) => !missedSet.has(q.questionId)
+									).length
+								}
+							].filter((row) => row.total > 0)
+
+							return (
+								<Card>
+									<CardHeader className="flex flex-wrap items-center justify-between gap-3">
+										<CardTitle className="tabular-nums">
+											{t.exam.scoreResultPrefix} {value.scoreSummary.totalScore}{" "}
+											/ {value.scoreSummary.maxScore} {t.exam.scorePointsSuffix}
+										</CardTitle>
+										<div className="flex flex-wrap items-center gap-2">
+											<Button
+												type="button"
+												size="sm"
+												variant="secondary"
+												data-slot="exam-retake-button"
+												onClick={() => {
+													hasRecordedSubmissionRef.current = false
+													send(ExamSimulatorEvents.RetakeExam())
+												}}
+											>
+												{t.exam.retakeButton}
+											</Button>
+										</div>
+									</CardHeader>
+									<CardContent className="space-y-4">
+										<p className="tabular-nums">
+											{t.exam.fullyCorrectPrefix}{" "}
+											{value.scoreSummary.correctQuestionCount} /{" "}
+											{exam.questions.length}
+										</p>
+										{partRows.length > 0 ? (
+											<div
+												data-slot="exam-part-breakdown"
+												className="space-y-2 rounded border border-border bg-muted/20 p-3"
+											>
+												<p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+													{t.exam.partBreakdownHeading}
+												</p>
+												<div className="grid gap-2 sm:grid-cols-3">
+													{partRows.map((row) => (
+														<div
+															key={row.label}
+															className="flex items-center justify-between rounded border border-border bg-card px-3 py-2 text-xs"
+														>
+															<span className="font-medium text-foreground">
+																{row.label}
+															</span>
+															<Badge variant="secondary" className="tabular-nums">
+																{row.correct}/{row.total}
+															</Badge>
+														</div>
+													))}
+												</div>
+											</div>
+										) : null}
+										<div className="flex flex-wrap gap-2">
+											{value.scoreSummary.missedQuestionIds.map((questionId) => {
+												const questionIndex = exam.questions.findIndex(
+													(q) => q.questionId === questionId
+												)
+												const displayOrder =
+													questionIndex >= 0
+														? `${t.exam.questionPrefix} ${questionIndex + 1}`
+														: t.exam.questionPrefix
+												return (
+													<Button
+														key={questionId}
+														type="button"
+														variant="outline"
+														size="sm"
+														onClick={() =>
+															send(
+																ExamSimulatorEvents.InspectQuestion({
+																	questionId
+																})
+															)
+														}
+													>
+														{t.exam.inspectQuestionPrefix} {displayOrder}
+													</Button>
+												)
+											})}
+										</div>
+									</CardContent>
+								</Card>
+							)
+						}}
 					</MachineState>
 
 					<MachineState
@@ -1130,6 +1333,15 @@ function ExamSimulatorInteractive({
 							if (!inspected) {
 								return null
 							}
+							const missedIds =
+								rootSnapshot?.scoreSummary?.missedQuestionIds ?? []
+							const missedPosition = missedIds.indexOf(inspected.questionId)
+							const prevMissedId =
+								missedPosition > 0 ? missedIds[missedPosition - 1] : undefined
+							const nextMissedId =
+								missedPosition >= 0 && missedPosition < missedIds.length - 1
+									? missedIds[missedPosition + 1]
+									: undefined
 							const submittedAnswer = answers.find(
 								(ans) => ans.questionId === inspected.questionId
 							)
@@ -1144,19 +1356,55 @@ function ExamSimulatorInteractive({
 							)
 							return (
 								<Card>
-									<CardHeader className="flex flex-row items-center justify-between">
+									<CardHeader className="flex flex-wrap items-center justify-between gap-2">
 										<CardTitle>
 											{t.exam.reviewDetailPrefix} {t.exam.questionPrefix}{" "}
-											{inspectedIndex + 1} ({inspected.questionId})
+											{inspectedIndex + 1}
 										</CardTitle>
-										<Button
-											type="button"
-											variant="outline"
-											size="sm"
-											onClick={() => send(ExamSimulatorEvents.BackToSummary())}
-										>
-											{t.exam.backToSummaryButton}
-										</Button>
+										<div className="flex flex-wrap items-center gap-2">
+											{prevMissedId !== undefined ? (
+												<Button
+													type="button"
+													variant="outline"
+													size="xs"
+													data-slot="exam-review-prev-missed"
+													onClick={() =>
+														send(
+															ExamSimulatorEvents.InspectQuestion({
+																questionId: prevMissedId
+															})
+														)
+													}
+												>
+													{t.exam.prevMissedButton}
+												</Button>
+											) : null}
+											{nextMissedId !== undefined ? (
+												<Button
+													type="button"
+													variant="outline"
+													size="xs"
+													data-slot="exam-review-next-missed"
+													onClick={() =>
+														send(
+															ExamSimulatorEvents.InspectQuestion({
+																questionId: nextMissedId
+															})
+														)
+													}
+												>
+													{t.exam.nextMissedButton}
+												</Button>
+											) : null}
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												onClick={() => send(ExamSimulatorEvents.BackToSummary())}
+											>
+												{t.exam.backToSummaryButton}
+											</Button>
+										</div>
 									</CardHeader>
 									<CardContent className="space-y-4">
 										<div className="rounded border border-border bg-muted/15 p-3 text-sm">
@@ -1180,7 +1428,7 @@ function ExamSimulatorInteractive({
 												<span className="font-semibold text-muted-foreground">
 													{t.exam.officialAnswerLabel}:{" "}
 												</span>
-												<span className="font-bold text-primary">
+												<span className="font-bold text-primary-border">
 													{officialAnswerText}
 												</span>
 											</div>
@@ -1273,45 +1521,54 @@ export function ExamSimulator({
 	}
 
 	if (exam === null || exam === undefined) {
+		const hasStarterExams =
+			starterExams !== undefined &&
+			starterExams.length > 0 &&
+			onSelectStarterExam !== undefined
 		return (
 			<section aria-label={t.exam.sectionAria} className="space-y-4">
-				<Empty
-					data-slot="public-exam-empty"
-					title="Chưa có đề thi nào được xuất bản"
-					description="Hiện chưa có đề thi thử nào được mở công khai trên hệ thống."
-					actions={
-						onOpenAdmin !== undefined ? (
-							<Button type="button" size="sm" onClick={onOpenAdmin}>
-								Mở trang Quản trị đề thi (/admin)
-							</Button>
-						) : undefined
-					}
-				/>
-				{starterExams !== undefined &&
-				starterExams.length > 0 &&
-				onSelectStarterExam !== undefined ? (
-					<Card size="sm" data-slot="starter-exam-picker">
-						<CardHeader>
-							<CardTitle>{t.exam.starterHeading}</CardTitle>
-							<CardDescription>{t.exam.starterSubheading}</CardDescription>
-						</CardHeader>
-						<CardContent className="flex flex-wrap gap-2">
-							{starterExams.map((starter) => (
-								<Button
-									key={starter.examId}
-									type="button"
-									size="sm"
-									variant="default"
-									data-slot="load-starter-exam-btn"
-									data-exam-id={starter.examId}
-									onClick={() => onSelectStarterExam(starter)}
-								>
-									{starter.title}
+				{!hasStarterExams ? (
+					<Empty
+						data-slot="public-exam-empty"
+						title="Chưa có đề thi nào được xuất bản"
+						description="Hiện chưa có đề thi thử nào được mở công khai trên hệ thống."
+						actions={
+							onOpenAdmin !== undefined ? (
+								<Button type="button" size="sm" onClick={onOpenAdmin}>
+									Mở trang Quản trị đề thi
 								</Button>
-							))}
-						</CardContent>
-					</Card>
-				) : null}
+							) : undefined
+						}
+					/>
+				) : (
+					<div data-slot="public-exam-empty">
+						<Card size="sm" data-slot="starter-exam-picker">
+							<CardHeader>
+								<CardTitle>{t.exam.starterHeading}</CardTitle>
+								<CardDescription>
+									{isGuest
+										? t.exam.starterNoticeGuest
+										: t.exam.starterSubheading}
+								</CardDescription>
+							</CardHeader>
+							<CardContent className="flex flex-wrap gap-2">
+								{starterExams.map((starter) => (
+									<Button
+										key={starter.examId}
+										type="button"
+										size="sm"
+										variant="default"
+										data-slot="load-starter-exam-btn"
+										data-exam-id={starter.examId}
+										onClick={() => onSelectStarterExam(starter)}
+									>
+										{starter.title}
+									</Button>
+								))}
+							</CardContent>
+						</Card>
+					</div>
+				)}
 			</section>
 		)
 	}

@@ -407,13 +407,22 @@ function StudyStudioWorkspaceBody({
 			className="flex h-full w-full overflow-hidden bg-background text-foreground outline-none"
 		>
 			{!panelFolded ? (
-				<aside
-					id="studio-tools-panel"
-					aria-label={t.studio.panelTitle}
-					data-slot="studio-tools-panel"
-					data-state="expanded"
-					className="flex h-full w-[19rem] max-w-[calc(100vw-3rem)] shrink-0 flex-col overflow-hidden border-r-2 border-border bg-background"
-				>
+				<>
+					<button
+						type="button"
+						aria-label={t.studio.foldPanel}
+						onClick={() =>
+							sendChrome(StudyStudioChromeEvents.TogglePanelFold())
+						}
+						className="fixed inset-0 z-30 bg-black/35 lg:hidden"
+					/>
+					<aside
+						id="studio-tools-panel"
+						aria-label={t.studio.panelTitle}
+						data-slot="studio-tools-panel"
+						data-state="expanded"
+						className="fixed inset-y-0 left-0 z-40 flex h-full w-[19rem] max-w-[85vw] shrink-0 flex-col overflow-hidden border-r-2 border-border bg-background lg:static lg:z-auto"
+					>
 					<div className="flex shrink-0 items-start justify-between gap-2 border-b-2 border-border px-4 py-3.5">
 						<div className="min-w-0 space-y-0.5">
 							<div className="flex items-center gap-2">
@@ -478,6 +487,7 @@ function StudyStudioWorkspaceBody({
 						</Kbd>
 					</div>
 				</aside>
+				</>
 			) : null}
 
 			<div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -517,7 +527,7 @@ export function StudyStudioWorkspace({
 	userId = DEFAULT_STUDIO_USER_ID,
 	activeTool,
 	initialTool = "flashcards",
-	initialPanelFolded = false,
+	initialPanelFolded,
 	onSelectTool,
 	onSelectConceptId,
 	onBackToLearn,
@@ -525,10 +535,13 @@ export function StudyStudioWorkspace({
 	onOpenTutorPage,
 	onAskAiAboutExercise
 }: StudyStudioWorkspaceProps) {
+	const resolvedInitialPanelFolded =
+		initialPanelFolded ??
+		(typeof window !== "undefined" && window.innerWidth < 1024)
 	const startingTool = activeTool ?? initialTool
 	const chromeInput: StudyStudioChromeInput = {
 		initialTool: startingTool,
-		initialPanelFolded
+		initialPanelFolded: resolvedInitialPanelFolded
 	}
 	return (
 		<StudyStudioChromeContext.Provider key="studio-chrome" input={chromeInput}>
@@ -540,7 +553,7 @@ export function StudyStudioWorkspace({
 					userId={userId}
 					controlledActiveTool={activeTool}
 					initialTool={startingTool}
-					initialPanelFolded={initialPanelFolded}
+					initialPanelFolded={resolvedInitialPanelFolded}
 					onSelectTool={onSelectTool}
 					onSelectConceptId={onSelectConceptId}
 					onBackToLearn={onBackToLearn}

@@ -12,12 +12,12 @@ export const linkVariants = tv({
 	variants: {
 		variant: {
 			default:
-				"text-primary underline underline-offset-4 decoration-2 decoration-primary/40 hover:decoration-primary",
+				"text-primary-border underline underline-offset-4 decoration-2 decoration-primary-border/40 hover:decoration-primary-border",
 			subtle: "text-foreground/80 hover:text-foreground underline-offset-4 hover:underline",
 			elevated:
 				"px-2.5 py-1 rounded border-2 border-border bg-card elevate text-foreground hover:bg-accent text-sm no-underline active:translate-x-[1px] active:translate-y-[1px]",
 			muted: "text-muted-foreground hover:text-foreground underline-offset-4 hover:underline",
-			plain: "text-foreground hover:text-primary no-underline",
+			plain: "text-foreground hover:text-primary-border no-underline",
 		},
 	},
 	defaultVariants: {

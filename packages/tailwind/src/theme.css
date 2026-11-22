@@ -18,10 +18,25 @@
 		border-color: var(--color-border);
 	}
 
+	:root {
+		color-scheme: light;
+	}
+
+	.dark {
+		color-scheme: dark;
+	}
+
 	body {
 		background-color: var(--color-background);
 		color: var(--color-foreground);
 		font-family: var(--font-sans);
+		caret-color: var(--color-primary-border);
+		scrollbar-color: var(--color-border) transparent;
+	}
+
+	::selection {
+		background-color: color-mix(in oklch, var(--color-primary) 28%, transparent);
+		color: var(--color-foreground);
 	}
 
 	h1,
@@ -100,16 +115,20 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		*,
-		::before,
-		::after,
+		html {
+			scroll-behavior: auto;
+		}
+
+		[data-slot="route-transition-stage"],
+		[data-slot="admin-content"],
 		::view-transition-group(*),
 		::view-transition-old(*),
 		::view-transition-new(*) {
-			animation-duration: 0.01ms !important;
-			animation-iteration-count: 1 !important;
-			transition-duration: 0.01ms !important;
-			scroll-behavior: auto !important;
+			animation: none;
+		}
+
+		[data-slot="button"]:not(:disabled):active {
+			transform: none;
 		}
 	}
 }
@@ -125,7 +144,8 @@
 
 	--color-background: oklch(0.985 0.002 247.839);
 	--color-foreground: oklch(0.205 0.015 255);
-	--color-border: oklch(0.895 0.006 247.839);
+	--color-border: oklch(0.64 0.012 248);
+	--color-ring: oklch(0.5 0.16 240);
 	--color-grid-line: oklch(0.915 0.005 247.839);
 
 	--color-card: oklch(1 0 0);
@@ -135,77 +155,78 @@
 	--color-popover-foreground: oklch(0.205 0 0);
 
 	--color-primary: oklch(0.746 0.16 232.661);
-	--color-primary-foreground: oklch(1 0 0);
-	--color-primary-hover: oklch(0.828 0.111 230.318);
-	--color-primary-border: oklch(0.588 0.158 241.966);
+	--color-primary-foreground: oklch(0.16 0.02 255);
+	--color-primary-hover: oklch(0.69 0.16 232.661);
+	--color-primary-border: oklch(0.49 0.15 242);
 
 	--color-secondary: oklch(0.97 0 0);
 	--color-secondary-foreground: oklch(0.205 0 0);
 
-	--color-destructive: oklch(0.81 0.117 11.638);
-	--color-destructive-foreground: oklch(0.514 0.222 16.935);
-	--color-destructive-hover: oklch(0.712 0.194 13.428);
-	--color-destructive-border: oklch(0.645 0.246 16.439);
-	--color-destructive-elevate: oklch(0.78 0.15 12);
+	--color-destructive: oklch(0.51 0.2 19);
+	--color-destructive-foreground: oklch(0.99 0 0);
+	--color-destructive-hover: oklch(0.45 0.2 19);
+	--color-destructive-border: oklch(0.43 0.2 19);
+	--color-destructive-elevate: oklch(0.68 0.15 16);
 
-	--color-success: oklch(0.72 0.18 145);
-	--color-success-foreground: oklch(0.45 0.22 145);
-	--color-success-border: oklch(0.55 0.22 145);
-	--color-success-elevate: oklch(0.78 0.16 145);
+	--color-success: oklch(0.5 0.15 149);
+	--color-success-foreground: oklch(0.99 0 0);
+	--color-success-border: oklch(0.42 0.15 149);
+	--color-success-elevate: oklch(0.72 0.14 149);
 
-	--color-warning: oklch(0.72 0.16 75);
-	--color-warning-foreground: oklch(0.45 0.2 75);
-	--color-warning-border: oklch(0.55 0.2 75);
-	--color-warning-elevate: oklch(0.78 0.14 75);
+	--color-warning: oklch(0.53 0.15 62);
+	--color-warning-foreground: oklch(0.99 0 0);
+	--color-warning-border: oklch(0.45 0.15 62);
+	--color-warning-elevate: oklch(0.76 0.13 72);
 
-	--color-accent: oklch(0.97 0 0);
-	--color-accent-foreground: oklch(0.205 0 0);
+	--color-accent: oklch(0.955 0.004 248);
+	--color-accent-foreground: oklch(0.205 0.015 255);
 
-	--color-muted: oklch(0.95 0 0);
-	--color-muted-foreground: oklch(0.556 0 0);
+	--color-muted: oklch(0.955 0.003 248);
+	--color-muted-foreground: oklch(0.44 0.012 250);
 }
 
 .dark {
-	--color-background: oklch(0.145 0 0);
+	--color-background: oklch(0.145 0.004 250);
 	--color-foreground: oklch(0.985 0 0);
-	--color-border: oklch(0.32 0.006 247.839);
+	--color-border: oklch(0.55 0.012 248);
+	--color-ring: oklch(0.76 0.16 232);
 	--color-grid-line: oklch(0.23 0.005 247.839);
 
-	--color-card: oklch(0.145 0 0);
+	--color-card: oklch(0.19 0.005 250);
 	--color-card-foreground: oklch(0.985 0 0);
 
-	--color-popover: oklch(0.145 0 0);
+	--color-popover: oklch(0.22 0.006 250);
 	--color-popover-foreground: oklch(0.985 0 0);
 
 	--color-primary: oklch(0.746 0.16 232.661);
-	--color-primary-foreground: oklch(0.145 0 0);
-	--color-primary-hover: oklch(0.828 0.111 230.318);
-	--color-primary-border: oklch(0.588 0.158 241.966);
+	--color-primary-foreground: oklch(0.145 0.015 255);
+	--color-primary-hover: oklch(0.81 0.13 230.318);
+	--color-primary-border: oklch(0.76 0.14 232);
 
-	--color-secondary: oklch(0.269 0 0);
+	--color-secondary: oklch(0.25 0.005 250);
 	--color-secondary-foreground: oklch(0.985 0 0);
 
-	--color-destructive: oklch(0.81 0.117 11.638);
-	--color-destructive-foreground: oklch(0.514 0.222 16.935);
-	--color-destructive-hover: oklch(0.892 0.058 10.001);
-	--color-destructive-border: oklch(0.645 0.246 16.439);
-	--color-destructive-elevate: oklch(0.78 0.15 12);
+	--color-destructive: oklch(0.68 0.18 19);
+	--color-destructive-foreground: oklch(0.14 0.01 250);
+	--color-destructive-hover: oklch(0.75 0.14 16);
+	--color-destructive-border: oklch(0.72 0.18 19);
+	--color-destructive-elevate: oklch(0.45 0.14 18);
 
-	--color-success: oklch(0.72 0.18 145);
-	--color-success-foreground: oklch(0.45 0.22 145);
-	--color-success-border: oklch(0.55 0.22 145);
-	--color-success-elevate: oklch(0.78 0.16 145);
+	--color-success: oklch(0.74 0.16 149);
+	--color-success-foreground: oklch(0.14 0.01 250);
+	--color-success-border: oklch(0.74 0.16 149);
+	--color-success-elevate: oklch(0.44 0.14 149);
 
-	--color-warning: oklch(0.72 0.16 75);
-	--color-warning-foreground: oklch(0.45 0.2 75);
-	--color-warning-border: oklch(0.55 0.2 75);
-	--color-warning-elevate: oklch(0.78 0.14 75);
+	--color-warning: oklch(0.78 0.15 75);
+	--color-warning-foreground: oklch(0.14 0.01 250);
+	--color-warning-border: oklch(0.78 0.15 75);
+	--color-warning-elevate: oklch(0.48 0.13 75);
 
-	--color-accent: oklch(0.269 0 0);
+	--color-accent: oklch(0.269 0.005 250);
 	--color-accent-foreground: oklch(0.985 0 0);
 
-	--color-muted: oklch(0.32 0 0);
-	--color-muted-foreground: oklch(0.708 0 0);
+	--color-muted: oklch(0.25 0.005 250);
+	--color-muted-foreground: oklch(0.76 0.008 248);
 }
 
 @utility elevate {

@@ -368,7 +368,7 @@ function ScheduleEntryForm({
 							onChange={(event) => field.handleChange(event.target.value)}
 						/>
 						{field.state.meta.errors[0] !== undefined ? (
-							<p className="text-xs font-medium text-destructive-foreground">
+							<p className="text-xs font-medium text-destructive">
 								{String(field.state.meta.errors[0])}
 							</p>
 						) : null}
@@ -518,7 +518,7 @@ function ScheduleEntryForm({
 										))}
 									</ToggleGroup>
 									{field.state.value.length === 0 ? (
-										<p className="text-xs font-medium text-destructive-foreground">
+										<p className="text-xs font-medium text-destructive">
 											{t.schedule.dialogWeekdaysRequiredError}
 										</p>
 									) : null}
@@ -665,7 +665,7 @@ function ScheduleEntryForm({
 						<p
 							data-slot="schedule-form-error"
 							role="alert"
-							className="text-xs font-medium text-destructive-foreground"
+							className="text-xs font-medium text-destructive"
 						>
 							{visibleError}
 						</p>

@@ -66,6 +66,12 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 		expect(css).toContain("@custom-variant not-disabled")
 		expect(css).toContain("@keyframes ahademy-route-fade-in")
 		expect(css).toContain("::view-transition-new(root)")
+		expect(css).toContain("--color-ring:")
+		expect(css).toContain("color-scheme: light;")
+		expect(css).toContain("color-scheme: dark;")
+		expect(css).toContain("--color-card: oklch(0.19 0.005 250);")
+		expect(css).toContain("--color-popover: oklch(0.22 0.006 250);")
+		expect(css).not.toContain("transition-duration: 0.01ms !important;")
 	})
 
 	it("resolves every @source directory on disk and scans SCHEDULE_CATEGORY_STYLE_TABLE with valid @theme color tokens", () => {

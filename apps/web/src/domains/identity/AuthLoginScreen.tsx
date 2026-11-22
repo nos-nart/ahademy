@@ -3,10 +3,11 @@ import {
 	Button,
 	Field,
 	Input,
-	PasswordInput
+	PasswordInput,
+	toSvgSafeId
 } from "@ahademy/ui"
 import { useForm } from "@tanstack/react-form"
-import { useState } from "react"
+import { useId, useState } from "react"
 import type { AhademyLocale } from "../../i18n"
 
 export type AuthLoginMode = "signin" | "signup" | "magic_link"
@@ -112,6 +113,9 @@ function MagicWandLinkIcon() {
 }
 
 function StemReasoningIllustration({ locale }: { readonly locale: AhademyLocale }) {
+	const rawWaveId = useId()
+	const waveFillId = toSvgSafeId("stem-wave-fill", rawWaveId)
+
 	return (
 		<div
 			data-slot="auth-login-illustration-canvas"
@@ -130,9 +134,22 @@ function StemReasoningIllustration({ locale }: { readonly locale: AhademyLocale 
 				className="h-auto w-full"
 			>
 				<defs>
-					<linearGradient id="stem-wave-fill" x1="230" y1="58" x2="230" y2="210" gradientUnits="userSpaceOnUse">
-						<stop offset="0%" stopColor="hsl(201, 90%, 48%)" stopOpacity="0.18" />
-						<stop offset="100%" stopColor="hsl(201, 90%, 48%)" stopOpacity="0.0" />
+					<linearGradient
+						id={waveFillId}
+						x1="230"
+						y1="58"
+						x2="230"
+						y2="210"
+						gradientUnits="userSpaceOnUse"
+					>
+						<stop
+							offset="0%"
+							style={{ stopColor: "hsl(201, 90%, 48%)", stopOpacity: 0.18 }}
+						/>
+						<stop
+							offset="100%"
+							style={{ stopColor: "hsl(201, 90%, 48%)", stopOpacity: 0 }}
+						/>
 					</linearGradient>
 				</defs>
 
@@ -142,27 +159,26 @@ function StemReasoningIllustration({ locale }: { readonly locale: AhademyLocale 
 					cy="125"
 					r="96"
 					stroke="hsl(201, 85%, 45%)"
-					strokeOpacity="0.22"
-					strokeWidth="1.5"
+					style={{ strokeOpacity: 0.22, strokeWidth: 1.5 }}
 				/>
 				<circle
 					cx="230"
 					cy="125"
 					r="72"
 					stroke="hsl(201, 85%, 45%)"
-					strokeOpacity="0.35"
-					strokeWidth="1.5"
-					strokeDasharray="5 4"
+					style={{
+						strokeOpacity: 0.35,
+						strokeWidth: 1.5,
+						strokeDasharray: "5 4"
+					}}
 				/>
 				<circle
 					cx="230"
 					cy="125"
 					r="42"
 					fill="hsl(201, 90%, 48%)"
-					fillOpacity="0.07"
 					stroke="hsl(201, 85%, 45%)"
-					strokeOpacity="0.45"
-					strokeWidth="1.5"
+					style={{ fillOpacity: 0.07, strokeOpacity: 0.45, strokeWidth: 1.5 }}
 				/>
 
 				{/* Cardinal Axis Hairlines */}
@@ -172,9 +188,11 @@ function StemReasoningIllustration({ locale }: { readonly locale: AhademyLocale 
 					x2="230"
 					y2="234"
 					stroke="hsl(201, 85%, 45%)"
-					strokeOpacity="0.25"
-					strokeWidth="1.2"
-					strokeDasharray="3 3"
+					style={{
+						strokeOpacity: 0.25,
+						strokeWidth: 1.2,
+						strokeDasharray: "3 3"
+					}}
 				/>
 				<line
 					x1="36"
@@ -182,20 +200,24 @@ function StemReasoningIllustration({ locale }: { readonly locale: AhademyLocale 
 					x2="424"
 					y2="125"
 					stroke="hsl(201, 85%, 45%)"
-					strokeOpacity="0.25"
-					strokeWidth="1.2"
-					strokeDasharray="3 3"
+					style={{
+						strokeOpacity: 0.25,
+						strokeWidth: 1.2,
+						strokeDasharray: "3 3"
+					}}
 				/>
 
 				{/* Inscribed Euler Triangle */}
 				<polygon
 					points="230,53 292,161 168,161"
 					fill="hsl(201, 90%, 50%)"
-					fillOpacity="0.06"
 					stroke="hsl(201, 85%, 42%)"
-					strokeOpacity="0.45"
-					strokeWidth="1.6"
-					strokeLinejoin="round"
+					style={{
+						fillOpacity: 0.06,
+						strokeOpacity: 0.45,
+						strokeWidth: 1.6,
+						strokeLinejoin: "round"
+					}}
 				/>
 
 				{/* Tilted Orbital Ellipse */}
@@ -206,20 +228,18 @@ function StemReasoningIllustration({ locale }: { readonly locale: AhademyLocale 
 					ry="44"
 					transform="rotate(-20 230 125)"
 					stroke="hsl(201, 90%, 42%)"
-					strokeOpacity="0.5"
-					strokeWidth="1.8"
+					style={{ strokeOpacity: 0.5, strokeWidth: 1.8 }}
 				/>
 
 				{/* Harmonic Cubic Function Area & Curve */}
 				<path
 					d="M 42 172 C 112 64, 178 192, 230 125 C 282 58, 348 182, 418 74 L 418 210 L 42 210 Z"
-					fill="url(#stem-wave-fill)"
+					fill={`url(#${waveFillId})`}
 				/>
 				<path
 					d="M 42 172 C 112 64, 178 192, 230 125 C 282 58, 348 182, 418 74"
 					stroke="hsl(201, 90%, 42%)"
-					strokeWidth="3"
-					strokeLinecap="round"
+					style={{ strokeWidth: 3, strokeLinecap: "round" }}
 				/>
 
 				{/* Tangent Vector Line Through Inflection Point */}
@@ -229,9 +249,11 @@ function StemReasoningIllustration({ locale }: { readonly locale: AhademyLocale 
 					x2="284"
 					y2="68"
 					stroke="hsl(38, 92%, 48%)"
-					strokeWidth="2"
-					strokeLinecap="round"
-					strokeDasharray="4 4"
+					style={{
+						strokeWidth: 2,
+						strokeLinecap: "round",
+						strokeDasharray: "4 4"
+					}}
 				/>
 
 				{/* Key Reasoning Nodes Along the Curve */}
@@ -241,7 +263,7 @@ function StemReasoningIllustration({ locale }: { readonly locale: AhademyLocale 
 					r="6"
 					fill="hsl(200, 100%, 98%)"
 					stroke="hsl(201, 90%, 38%)"
-					strokeWidth="2.5"
+					style={{ strokeWidth: 2.5 }}
 				/>
 				<circle
 					cx="230"
@@ -249,7 +271,7 @@ function StemReasoningIllustration({ locale }: { readonly locale: AhademyLocale 
 					r="7.5"
 					fill="hsl(43, 96%, 56%)"
 					stroke="hsl(32, 92%, 34%)"
-					strokeWidth="2.5"
+					style={{ strokeWidth: 2.5 }}
 				/>
 				<circle
 					cx="348"
@@ -257,7 +279,7 @@ function StemReasoningIllustration({ locale }: { readonly locale: AhademyLocale 
 					r="6"
 					fill="hsl(200, 100%, 98%)"
 					stroke="hsl(201, 90%, 38%)"
-					strokeWidth="2.5"
+					style={{ strokeWidth: 2.5 }}
 				/>
 				<circle
 					cx="418"
@@ -273,7 +295,7 @@ function StemReasoningIllustration({ locale }: { readonly locale: AhademyLocale 
 					r="4.5"
 					fill="hsl(199, 89%, 64%)"
 					stroke="hsl(201, 90%, 32%)"
-					strokeWidth="1.8"
+					style={{ strokeWidth: 1.8 }}
 				/>
 			</svg>
 		</div>
@@ -391,9 +413,9 @@ export function AuthLoginScreen({
 			}
 			data-slot="auth-login-screen"
 			data-layout="split-fullscreen"
-			className="grid min-h-screen w-full bg-background text-foreground lg:grid-cols-[1.06fr_0.94fr]"
+			className="grid min-h-dvh w-full bg-background text-foreground lg:grid-cols-[1.06fr_0.94fr]"
 		>
-			{/* Left Column: Full-height STEM Reasoning Illustration */}
+			{/* Left Column: Full-height STEM Reasoning Illustration (desktop only so mobile reaches login form immediately) */}
 			<aside
 				aria-label={
 					locale === "en"
@@ -401,7 +423,7 @@ export function AuthLoginScreen({
 						: "Giới thiệu phương pháp tư duy ngược Ahademy"
 				}
 				data-slot="auth-login-illustration-panel"
-				className="flex flex-col justify-between border-b-2 border-border bg-grid-pattern bg-muted/20 p-6 sm:p-10 lg:min-h-screen lg:border-r-2 lg:border-b-0 lg:p-12"
+				className="order-2 hidden flex-col justify-between border-t-2 border-border bg-grid-pattern bg-muted/20 p-6 sm:p-10 lg:order-1 lg:flex lg:min-h-dvh lg:border-t-0 lg:border-r-2 lg:p-12"
 			>
 				<div className="flex items-center gap-2.5">
 					<span className="flex size-8 shrink-0 items-center justify-center rounded border-2 border-primary-border bg-primary font-serif text-sm font-bold text-primary-foreground elevate elevate-primary">
@@ -453,7 +475,7 @@ export function AuthLoginScreen({
 			{/* Right Column: Full-height Centered Authentication Form */}
 			<div
 				data-slot="auth-login-form-panel"
-				className="flex min-h-screen flex-col justify-between bg-card/50 px-6 py-8 sm:px-12 lg:px-14"
+				className="order-1 flex min-h-dvh flex-col justify-between bg-card/50 px-5 py-6 sm:px-12 sm:py-8 lg:order-2 lg:px-14"
 			>
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					{onCancelToGuest !== undefined ? (

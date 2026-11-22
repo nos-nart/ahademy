@@ -83,7 +83,7 @@ function FieldError({ className, match = true, ...props }: FieldErrorProps) {
 			data-slot="field-error"
 			match={match}
 			className={cn(
-				"text-xs font-semibold text-destructive-foreground dark:text-destructive leading-normal",
+				"text-xs font-semibold text-destructive leading-normal",
 				className,
 			)}
 			{...props}

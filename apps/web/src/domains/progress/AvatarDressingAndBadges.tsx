@@ -675,14 +675,17 @@ export function DressedAvatar({
 	readonly pinnedBadgeId?: AchievementBadgeId | undefined
 	readonly size?: "sm" | "md" | "lg" | undefined
 }) {
+	const cleanedName = displayName.replace(/\([^)]*\)/g, " ").trim()
+	const wordInitials = cleanedName
+		.split(/\s+/)
+		.map((token) => token.replace(/^[^\p{L}\p{N}]+/u, "")[0] ?? "")
+		.filter(Boolean)
+		.join("")
 	const initials =
-		displayName
-			.trim()
-			.split(/\s+/)
-			.map((token) => token[0] ?? "")
-			.join("")
-			.slice(0, 2)
-			.toUpperCase() || "HV"
+		(wordInitials.length >= 2
+			? wordInitials.slice(0, 2)
+			: cleanedName.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2)
+		).toUpperCase() || "HV"
 
 	const containerSize =
 		size === "sm"
@@ -710,7 +713,7 @@ export function DressedAvatar({
 				<div
 					data-slot="avatar-pinned-badge"
 					data-badge-id={pinnedBadgeId}
-					className="absolute -right-1 -bottom-1 z-10 rounded-full bg-background p-0.5 shadow-xs"
+					className="absolute -right-1 -bottom-1 z-10 rounded-full border border-border bg-background p-0.5"
 				>
 					<AchievementBadgeEmblem
 						badgeId={pinnedBadgeId}

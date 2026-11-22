@@ -21,12 +21,10 @@ import {
 	ButtonGroup,
 	Calendar,
 	Checkbox,
-	ResizableHandle,
-	ResizablePanel,
-	ResizablePanelGroup,
 	ScheduleGrid,
 	type ScheduleGridCopy,
-	type ScheduleGridDayColumn
+	type ScheduleGridDayColumn,
+	UiDrawer
 } from "@ahademy/ui"
 import { useAtomMount, useAtomSet } from "@effect/atom-react"
 import { useMachineResult } from "@typeonce/effect-machine-react"
@@ -35,6 +33,7 @@ import {
 	ChevronLeft,
 	ChevronRight,
 	Home,
+	PanelLeftOpen,
 	Plus,
 	Redo2,
 	RefreshCw,
@@ -196,15 +195,29 @@ export function StudentScheduleWorkspace({
 				if (!initializedAnchorMachines.has(machineAtom)) {
 					initializedAnchorMachines.add(machineAtom)
 					const targetAnchor = initialAnchorDate ?? resolvedToday
-					if (current.anchorDate !== targetAnchor) {
+					const shouldShowSunday =
+						initialAnchorDate === undefined &&
+						getIsoWeekdayForDate(targetAnchor) === 7 &&
+						current.weekSpan === 6
+					if (current.anchorDate !== targetAnchor || shouldShowSunday) {
 						queueMicrotask(() => {
 							if (!disposed) {
-								get.set(
-									machineAtom.send,
-									StudentScheduleEvents.SetAnchorDate({
-										anchorDate: targetAnchor
-									})
-								)
+								if (current.anchorDate !== targetAnchor) {
+									get.set(
+										machineAtom.send,
+										StudentScheduleEvents.SetAnchorDate({
+											anchorDate: targetAnchor
+										})
+									)
+								}
+								if (shouldShowSunday) {
+									get.set(
+										machineAtom.send,
+										StudentScheduleEvents.SetWeekSpan({
+											weekSpan: 7
+										})
+									)
+								}
 							}
 						})
 					}
@@ -404,14 +417,22 @@ export function StudentScheduleWorkspace({
 			month: "long",
 			year: "numeric"
 		})
-		const weekdayFormatter = new Intl.DateTimeFormat(intlLocale, {
-			weekday: "short"
-		})
 		return {
 			formatCaption: (month: Date) => captionFormatter.format(month),
-			formatWeekdayName: (date: Date) => weekdayFormatter.format(date)
+			formatWeekdayName: (date: Date) => {
+				const weekday = getIsoWeekdayForDate(localDateToIsoDate(date))
+				return t.schedule.weekdaysShort[weekday]
+			}
 		}
-	}, [locale])
+	}, [locale, t.schedule.weekdaysShort])
+
+	const miniCalendarLabels = useMemo(
+		() => ({
+			labelPrevious: () => t.schedule.prevMonthAria,
+			labelNext: () => t.schedule.nextMonthAria
+		}),
+		[t.schedule.nextMonthAria, t.schedule.prevMonthAria]
+	)
 
 	const anchorDateObject = useMemo(
 		() => isoDateToLocalDate(anchorDate),
@@ -443,244 +464,278 @@ export function StudentScheduleWorkspace({
 				? "default"
 				: "secondary"
 
+	const renderSidebarInner = () => (
+		<>
+			<div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b-2 border-border px-3">
+				<h1 className="truncate font-serif text-base font-bold tracking-tight text-foreground">
+					{t.schedule.workspaceTitle}
+				</h1>
+				<Button
+					type="button"
+					size="icon"
+					variant="default"
+					data-slot="schedule-new-block-btn"
+					aria-label={t.schedule.newBlockAria}
+					className="size-8"
+					onClick={() =>
+						send(
+							StudentScheduleEvents.OpenCreateDialog({
+								date: anchorDate,
+								startMinute: 480,
+								endMinute: 540,
+								defaultCategory: "study_block"
+							})
+						)
+					}
+				>
+					<Plus className="size-4" aria-hidden="true" />
+				</Button>
+			</div>
+
+			<div className="flex-1 space-y-5 overflow-y-auto p-3">
+				<div
+					data-slot="schedule-mini-calendar"
+					aria-label={t.schedule.miniCalendarAria}
+					className="flex justify-center rounded-sm border border-border bg-background p-1"
+				>
+					<Calendar
+						mode="single"
+						weekStartsOn={1}
+						selected={anchorDateObject}
+						month={anchorDateObject}
+						formatters={miniCalendarFormatters}
+						labels={miniCalendarLabels}
+						onMonthChange={(nextMonth) => {
+							send(
+								StudentScheduleEvents.SetAnchorDate({
+									anchorDate: localDateToIsoDate(nextMonth)
+								})
+							)
+						}}
+						onSelect={(selectedDate) => {
+							if (selectedDate !== undefined) {
+								send(
+									StudentScheduleEvents.SetAnchorDate({
+										anchorDate: localDateToIsoDate(selectedDate)
+									})
+								)
+							}
+						}}
+						modifiers={{ scheduled: scheduledMonthDates }}
+						modifiersClassNames={{
+							scheduled:
+								"font-bold underline decoration-primary-border decoration-2 underline-offset-4"
+						}}
+						className="p-1.5 [--cell-size:--spacing(7)]"
+					/>
+				</div>
+
+				<div data-slot="schedule-category-filters" className="space-y-2">
+					<h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+						{t.schedule.categoriesHeading}
+					</h2>
+					<ul className="space-y-1.5">
+						{ALL_SCHEDULE_BLOCK_CATEGORIES.map((category) => {
+							const isChecked = visibleCategorySet.has(category)
+							const styleSpec = SCHEDULE_CATEGORY_STYLE_TABLE[category]
+							const minutes = weeklyMinutesByCategory[category]
+							return (
+								<li
+									key={category}
+									data-slot={`schedule-category-row-${category}`}
+									className="flex items-center justify-between gap-2 rounded-sm px-1.5 py-1 hover:bg-muted/50"
+								>
+									<label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+										<Checkbox
+											checked={isChecked}
+											aria-label={t.schedule.categoryLabels[category]}
+											data-slot={`schedule-category-checkbox-${category}`}
+											onCheckedChange={() =>
+												send(
+													StudentScheduleEvents.ToggleCategoryVisibility({
+														category
+													})
+												)
+											}
+										/>
+										<span
+											aria-hidden="true"
+											className={`size-2 shrink-0 rounded-full ${styleSpec.dotClass}`}
+										/>
+										<span className="truncate">
+											{t.schedule.categoryLabels[category]}
+										</span>
+									</label>
+									<span
+										data-slot={`schedule-category-hours-${category}`}
+										className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground"
+									>
+										{formatCategoryHours(minutes, t.schedule.hoursFormat)}
+									</span>
+								</li>
+							)
+						})}
+					</ul>
+				</div>
+
+				<div data-slot="schedule-next-up" className="space-y-2">
+					<h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+						{t.schedule.nextUpHeading}
+					</h2>
+					{upcomingOccurrences.length === 0 ? (
+						<p className="rounded-sm border border-dashed border-border px-2.5 py-3 text-xs text-muted-foreground">
+							{t.schedule.nextUpEmpty}
+						</p>
+					) : (
+						<ul className="space-y-1.5">
+							{upcomingOccurrences.map((occurrence) => {
+								const styleSpec =
+									SCHEDULE_CATEGORY_STYLE_TABLE[occurrence.category]
+								const weekday = getIsoWeekdayForDate(occurrence.date)
+								return (
+									<li key={occurrence.occurrenceKey}>
+										<button
+											type="button"
+											data-slot="schedule-next-up-item"
+											onClick={() =>
+												send(
+													StudentScheduleEvents.OpenEditOccurrenceDialog({
+														sourceEntryId: occurrence.sourceEntryId,
+														occurrenceDate: occurrence.occurrenceDate,
+														...(occurrence.sourceOverrideId !== undefined
+															? {
+																	sourceOverrideId:
+																		occurrence.sourceOverrideId
+																}
+															: {})
+													})
+												)
+											}
+											className={`flex w-full flex-col gap-0.5 rounded-sm border border-l-4 px-2.5 py-1.5 text-left transition-colors hover:bg-muted/50 ${styleSpec.tintSurfaceClass} ${styleSpec.accentBorderClass}`}
+										>
+											<span className="truncate text-xs font-semibold text-foreground">
+												{occurrence.title}
+											</span>
+											<span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+												{t.schedule.weekdaysShort[weekday]}{" "}
+												{formatScheduleMinute(occurrence.startMinute)}–
+												{formatScheduleMinute(occurrence.endMinute)}
+											</span>
+										</button>
+									</li>
+								)
+							})}
+						</ul>
+					)}
+				</div>
+			</div>
+
+			<div
+				data-slot="schedule-sidebar-footer"
+				className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-border px-3 py-2.5"
+			>
+				<Button
+					type="button"
+					size="icon"
+					variant="secondary"
+					data-slot="schedule-back-home-button"
+					aria-label={t.schedule.homeAria}
+					className="size-8 shrink-0"
+					onClick={onBackToLearn}
+				>
+					<Home className="size-4" aria-hidden="true" />
+				</Button>
+
+				<div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+					<Badge
+						variant={syncBadgeVariant}
+						data-slot="schedule-sync-status"
+						data-sync-status={syncStatus}
+						className="max-w-full truncate text-[11px]"
+					>
+						{formatSyncStatusLabel(syncStatus, t.schedule)}
+					</Badge>
+					{syncStatus === "sync_error" ? (
+						<Button
+							type="button"
+							size="xs"
+							variant="destructive"
+							data-slot="schedule-retry-sync-btn"
+							onClick={() => send(StudentScheduleEvents.RetrySync())}
+						>
+							<RefreshCw className="size-3" aria-hidden="true" />
+							<span>{t.schedule.syncRetryButton}</span>
+						</Button>
+					) : null}
+				</div>
+			</div>
+		</>
+	)
+
 	return (
 		<section
 			aria-label={t.schedule.workspaceAria}
 			data-slot="student-schedule-workspace"
 			className="flex h-full min-h-0 w-full flex-1 overflow-hidden bg-background text-foreground"
 		>
-			<ResizablePanelGroup
-				orientation="horizontal"
+			<div
 				data-slot="schedule-two-pane-layout"
-				className="h-full min-h-0 w-full flex-1 overflow-hidden"
+				className="flex h-full min-h-0 w-full flex-1 overflow-hidden"
 			>
-				<ResizablePanel
-					defaultSize="280px"
-					minSize="240px"
-					maxSize="340px"
-					className="flex h-full min-h-0 flex-col bg-card"
+				<aside
+					data-slot="schedule-left-sidebar"
+					className="hidden h-full min-h-0 w-[280px] shrink-0 flex-col border-r-2 border-border bg-card md:flex"
 				>
-					<aside
-						data-slot="schedule-left-sidebar"
-						className="flex h-full min-h-0 flex-col"
-					>
-						<div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b-2 border-border px-3">
-							<h1 className="truncate font-serif text-base font-bold tracking-tight text-foreground">
-								{t.schedule.workspaceTitle}
-							</h1>
-							<Button
-								type="button"
-								size="icon"
-								variant="default"
-								data-slot="schedule-new-block-btn"
-								aria-label={t.schedule.newBlockAria}
-								className="size-8"
-								onClick={() =>
-									send(
-										StudentScheduleEvents.OpenCreateDialog({
-											date: anchorDate,
-											startMinute: 480,
-											endMinute: 540,
-											defaultCategory: "study_block"
-										})
-									)
-								}
-							>
-								<Plus className="size-4" aria-hidden="true" />
-							</Button>
-						</div>
+					{renderSidebarInner()}
+				</aside>
 
-						<div className="flex-1 space-y-5 overflow-y-auto p-3">
-							<div
-								data-slot="schedule-mini-calendar"
-								aria-label={t.schedule.miniCalendarAria}
-								className="flex justify-center rounded-sm border border-border bg-background p-1"
-							>
-								<Calendar
-									mode="single"
-									weekStartsOn={1}
-									selected={anchorDateObject}
-									month={anchorDateObject}
-									formatters={miniCalendarFormatters}
-									onMonthChange={(nextMonth) => {
-										send(
-											StudentScheduleEvents.SetAnchorDate({
-												anchorDate: localDateToIsoDate(nextMonth)
-											})
-										)
-									}}
-									onSelect={(selectedDate) => {
-										if (selectedDate !== undefined) {
-											send(
-												StudentScheduleEvents.SetAnchorDate({
-													anchorDate: localDateToIsoDate(selectedDate)
-												})
-											)
-										}
-									}}
-									modifiers={{ scheduled: scheduledMonthDates }}
-									modifiersClassNames={{
-										scheduled:
-											"font-bold underline decoration-primary decoration-2 underline-offset-4"
-									}}
-									className="p-1.5 [--cell-size:--spacing(7)]"
-								/>
-							</div>
-
-							<div data-slot="schedule-category-filters" className="space-y-2">
-								<h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-									{t.schedule.categoriesHeading}
-								</h2>
-								<ul className="space-y-1.5">
-									{ALL_SCHEDULE_BLOCK_CATEGORIES.map((category) => {
-										const isChecked = visibleCategorySet.has(category)
-										const styleSpec = SCHEDULE_CATEGORY_STYLE_TABLE[category]
-										const minutes = weeklyMinutesByCategory[category]
-										return (
-											<li
-												key={category}
-												data-slot={`schedule-category-row-${category}`}
-												className="flex items-center justify-between gap-2 rounded-sm px-1.5 py-1 hover:bg-muted/50"
-											>
-												<label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
-													<Checkbox
-														checked={isChecked}
-														aria-label={t.schedule.categoryLabels[category]}
-														data-slot={`schedule-category-checkbox-${category}`}
-														onCheckedChange={() =>
-															send(
-																StudentScheduleEvents.ToggleCategoryVisibility({
-																	category
-																})
-															)
-														}
-													/>
-													<span
-														aria-hidden="true"
-														className={`size-2 shrink-0 rounded-full ${styleSpec.dotClass}`}
-													/>
-													<span className="truncate">
-														{t.schedule.categoryLabels[category]}
-													</span>
-												</label>
-												<span
-													data-slot={`schedule-category-hours-${category}`}
-													className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground"
-												>
-													{formatCategoryHours(minutes, t.schedule.hoursFormat)}
-												</span>
-											</li>
-										)
-									})}
-								</ul>
-							</div>
-
-							<div data-slot="schedule-next-up" className="space-y-2">
-								<h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-									{t.schedule.nextUpHeading}
-								</h2>
-								{upcomingOccurrences.length === 0 ? (
-									<p className="rounded-sm border border-dashed border-border px-2.5 py-3 text-xs text-muted-foreground">
-										{t.schedule.nextUpEmpty}
-									</p>
-								) : (
-									<ul className="space-y-1.5">
-										{upcomingOccurrences.map((occurrence) => {
-											const styleSpec =
-												SCHEDULE_CATEGORY_STYLE_TABLE[occurrence.category]
-											const weekday = getIsoWeekdayForDate(occurrence.date)
-											return (
-												<li key={occurrence.occurrenceKey}>
-													<button
-														type="button"
-														data-slot="schedule-next-up-item"
-														onClick={() =>
-															send(
-																StudentScheduleEvents.OpenEditOccurrenceDialog({
-																	sourceEntryId: occurrence.sourceEntryId,
-																	occurrenceDate: occurrence.occurrenceDate,
-																	...(occurrence.sourceOverrideId !== undefined
-																		? {
-																				sourceOverrideId:
-																					occurrence.sourceOverrideId
-																			}
-																		: {})
-																})
-															)
-														}
-														className={`flex w-full flex-col gap-0.5 rounded-sm border border-l-4 px-2.5 py-1.5 text-left transition-colors hover:bg-muted/50 ${styleSpec.tintSurfaceClass} ${styleSpec.accentBorderClass}`}
-													>
-														<span className="truncate text-xs font-semibold text-foreground">
-															{occurrence.title}
-														</span>
-														<span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-															{t.schedule.weekdaysShort[weekday]}{" "}
-															{formatScheduleMinute(occurrence.startMinute)}–
-															{formatScheduleMinute(occurrence.endMinute)}
-														</span>
-													</button>
-												</li>
-											)
-										})}
-									</ul>
-								)}
-							</div>
-						</div>
-
-						<div
-							data-slot="schedule-sidebar-footer"
-							className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-border px-3 py-2.5"
-						>
-							<Button
-								type="button"
-								size="icon"
-								variant="secondary"
-								data-slot="schedule-back-home-button"
-								aria-label={t.schedule.homeAria}
-								className="size-8 shrink-0"
-								onClick={onBackToLearn}
-							>
-								<Home className="size-4" aria-hidden="true" />
-							</Button>
-
-							<div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
-								<Badge
-									variant={syncBadgeVariant}
-									data-slot="schedule-sync-status"
-									data-sync-status={syncStatus}
-									className="max-w-full truncate text-[11px]"
-								>
-									{formatSyncStatusLabel(syncStatus, t.schedule)}
-								</Badge>
-								{syncStatus === "sync_error" ? (
-									<Button
-										type="button"
-										size="xs"
-										variant="destructive"
-										data-slot="schedule-retry-sync-btn"
-										onClick={() => send(StudentScheduleEvents.RetrySync())}
-									>
-										<RefreshCw className="size-3" aria-hidden="true" />
-										<span>{t.schedule.syncRetryButton}</span>
-									</Button>
-								) : null}
-							</div>
-						</div>
-					</aside>
-				</ResizablePanel>
-
-				<ResizableHandle />
-
-				<ResizablePanel className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
+				<div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
 					<div
 						data-slot="schedule-main-canvas"
 						className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
 					>
 						<header
 							data-slot="schedule-toolbar"
-							className="flex h-12 shrink-0 items-center justify-between gap-3 border-b-2 border-border bg-card px-4"
+							className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-border bg-card px-3 py-1.5 sm:px-4"
 						>
 							<div className="flex min-w-0 items-center gap-2">
+								<UiDrawer.Root side="left">
+									<UiDrawer.Trigger
+										data-slot="schedule-mobile-sidebar-trigger"
+										aria-label={t.schedule.openSidebarAria}
+										className="inline-flex size-8 shrink-0 items-center justify-center rounded border-2 border-border bg-secondary text-secondary-foreground transition-colors hover:border-primary-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+									>
+										<PanelLeftOpen className="size-4" aria-hidden="true" />
+									</UiDrawer.Trigger>
+									<UiDrawer.Content className="w-[min(20rem,90vw)] bg-card">
+										<UiDrawer.Title className="sr-only">
+											{t.schedule.workspaceTitle}
+										</UiDrawer.Title>
+										<UiDrawer.Description className="sr-only">
+											{t.schedule.miniCalendarAria}
+										</UiDrawer.Description>
+										{renderSidebarInner()}
+									</UiDrawer.Content>
+								</UiDrawer.Root>
+								<Button
+									type="button"
+									size="icon"
+									variant="default"
+									aria-label={t.schedule.newBlockAria}
+									className="size-8 shrink-0 md:hidden"
+									onClick={() =>
+										send(
+											StudentScheduleEvents.OpenCreateDialog({
+												date: anchorDate,
+												startMinute: 480,
+												endMinute: 540,
+												defaultCategory: "study_block"
+											})
+										)
+									}
+								>
+									<Plus className="size-4" aria-hidden="true" />
+								</Button>
 								<Button
 									type="button"
 									size="xs"
@@ -730,13 +785,13 @@ export function StudentScheduleWorkspace({
 								</ButtonGroup>
 								<h2
 									data-slot="schedule-active-range-heading"
-									className="truncate font-serif text-base font-bold tracking-tight text-foreground"
+									className="truncate font-serif text-sm font-bold tracking-tight text-foreground sm:text-base"
 								>
 									{activePeriodHeading}
 								</h2>
 							</div>
 
-							<div className="flex shrink-0 items-center gap-2">
+							<div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2">
 								<ButtonGroup aria-label={t.schedule.viewModeAria}>
 									<Button
 										type="button"
@@ -902,22 +957,30 @@ export function StudentScheduleWorkspace({
 							}
 						/>
 					</div>
-				</ResizablePanel>
-			</ResizablePanelGroup>
+				</div>
+			</div>
 
 			<ScheduleEntryDialog
 				editorDialog={editorDialog}
 				entries={entries}
 				overrides={overrides}
 				onClose={() => send(StudentScheduleEvents.CloseEditorDialog())}
-				onSubmit={(submission) =>
+				onSubmit={(submission) => {
+					const includesSunday =
+						submission.recurrenceKind === "OneOffEntry"
+							? getIsoWeekdayForDate(submission.date) === 7
+							: submission.daysOfWeek !== undefined &&
+								submission.daysOfWeek.includes(7)
 					send(
 						StudentScheduleEvents.SubmitEditorDialog({
 							...submission,
 							updatedAtEpochMs: Date.now()
 						})
 					)
-				}
+					if (includesSunday && weekSpan === 6) {
+						send(StudentScheduleEvents.SetWeekSpan({ weekSpan: 7 }))
+					}
+				}}
 				onDelete={({ sourceEntryId, occurrenceDate, sourceOverrideId }) => {
 					send(StudentScheduleEvents.CloseEditorDialog())
 					send(

@@ -1,11 +1,13 @@
 "use client";
 
-import type {
-	Attrs,
-	Part,
-	Primitive,
-	PropSpec,
-	SlotDefinition
+import {
+	announce,
+	type AnnouncePriority,
+	type Attrs,
+	type Part,
+	type Primitive,
+	type PropSpec,
+	type SlotDefinition
 } from "@ui-sdk/core"
 import {
 	attrs,
@@ -321,6 +323,26 @@ function convertAttrsToReactProps(
 	}
 }
 
+function shallowEqualOptions(
+	previous: Record<string, unknown>,
+	next: Record<string, unknown>
+): boolean {
+	const prevKeys = Object.keys(previous)
+	const nextKeys = Object.keys(next)
+	if (prevKeys.length !== nextKeys.length) {
+		return false
+	}
+	for (const key of nextKeys) {
+		if (!Object.prototype.hasOwnProperty.call(previous, key)) {
+			return false
+		}
+		if (!Object.is(previous[key], next[key])) {
+			return false
+		}
+	}
+	return true
+}
+
 export function useUiSdkPrimitive<
 	Options extends object,
 	State extends object,
@@ -363,11 +385,20 @@ export function useUiSdkPrimitive<
 	const hasCommittedMountRef = React.useRef<
 		UiSdkPrimitiveInstance<Options, State, Api, Slots> | null
 	>(null)
+	const lastCommittedOptionsRef = React.useRef<Record<string, unknown>>(
+		fullOptions as Record<string, unknown>
+	)
 	useIsomorphicLayoutEffect(() => {
+		const nextRecord = fullOptions as Record<string, unknown>
 		if (hasCommittedMountRef.current !== instance) {
 			hasCommittedMountRef.current = instance
+			lastCommittedOptionsRef.current = nextRecord
 			return
 		}
+		if (shallowEqualOptions(lastCommittedOptionsRef.current, nextRecord)) {
+			return
+		}
+		lastCommittedOptionsRef.current = nextRecord
 		instance.setOptions(fullOptions)
 	})
 
@@ -409,16 +440,17 @@ export function useUiSdkPart<
 	partProps?: InferSlotProps<Slots[S]>
 ): UiSdkPartResult<InferSlotState<Slots[S]>> {
 	const { instance, state } = handle
-	const part = instance.part(slot, partProps, true)
+	const resolvedPartProps = partProps ?? {}
+	const part = instance.part(slot, resolvedPartProps, true)
 
 	const computed = instance.view(state, () => ({
-		isPresent: present(part, partProps, state),
-		slotState: partState(part, partProps, state),
-		rawAttrs: attrs(part, partProps, state)
+		isPresent: present(part, resolvedPartProps, state),
+		slotState: partState(part, resolvedPartProps, state),
+		rawAttrs: attrs(part, resolvedPartProps, state)
 	}))
 
 	useIsomorphicLayoutEffect(() => {
-		commit(part, partProps)
+		commit(part, resolvedPartProps)
 	})
 
 	// Keep the callback ref identity stable per Part so React does not detach and re-bind DOM listeners on every render.
@@ -486,4 +518,27 @@ export function mergeUiSdkRefs<T>(
 		}
 		return undefined
 	}
+}
+
+export function useMergedUiSdkRef<T>(
+	partRef: React.RefCallback<T>,
+	externalRef: React.Ref<T> | undefined
+): React.RefCallback<T> {
+	return React.useMemo(
+		() =>
+			externalRef === undefined || externalRef === null
+				? partRef
+				: mergeUiSdkRefs(partRef, externalRef),
+		[partRef, externalRef]
+	)
+}
+
+export function announceStatus(
+	text: string,
+	priority: AnnouncePriority = "polite"
+): void {
+	if (typeof document === "undefined" || text.trim().length === 0) {
+		return
+	}
+	announce(text, { priority })
 }

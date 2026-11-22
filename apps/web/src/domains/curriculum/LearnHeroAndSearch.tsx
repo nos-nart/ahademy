@@ -25,10 +25,11 @@ import {
 	Input,
 	InputGroup,
 	Select,
-	Switch
+	Switch,
+	toSvgSafeId
 } from "@ahademy/ui"
 import { useForm } from "@tanstack/react-form"
-import { useState } from "react"
+import { useId, useState } from "react"
 import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
 
 const LEARN_FILTER_STAGES: ReadonlyArray<EducationStage> = [
@@ -66,6 +67,8 @@ function LearnHeroIllustration({
 	readonly profile: UserAcademicProfile
 	readonly isUsingPreferences: boolean
 }) {
+	const rawGradientId = useId()
+	const orbitGlowId = toSvgSafeId("learn-hero-orbit-glow", rawGradientId)
 	const stageLabel =
 		activeConcept !== undefined
 			? formatStageLabel(activeConcept.stage, locale)
@@ -83,7 +86,7 @@ function LearnHeroIllustration({
 		<aside
 			aria-label={learnHero.illustrationPanelAria}
 			data-slot="learn-hero-illustration-panel"
-			className="relative flex flex-col justify-between overflow-hidden rounded-lg border-2 border-border bg-muted/25 p-5"
+			className="relative flex min-w-0 flex-col justify-between overflow-hidden rounded border-2 border-border bg-muted/25 p-4 sm:p-5"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<Badge variant="secondary" data-slot="learn-hero-stage-badge">
@@ -108,7 +111,7 @@ function LearnHeroIllustration({
 				>
 					<defs>
 						<linearGradient
-							id="learn-hero-orbit-glow"
+							id={orbitGlowId}
 							x1="210"
 							y1="18"
 							x2="210"
@@ -117,13 +120,17 @@ function LearnHeroIllustration({
 						>
 							<stop
 								offset="0%"
-								stopColor="hsl(201, 90%, 48%)"
-								stopOpacity="0.18"
+								style={{
+									stopColor: "hsl(201, 90%, 48%)",
+									stopOpacity: 0.18
+								}}
 							/>
 							<stop
 								offset="100%"
-								stopColor="hsl(38, 92%, 50%)"
-								stopOpacity="0.03"
+								style={{
+									stopColor: "hsl(38, 92%, 50%)",
+									stopOpacity: 0.03
+								}}
 							/>
 						</linearGradient>
 					</defs>
@@ -133,45 +140,45 @@ function LearnHeroIllustration({
 						cy="108"
 						rx="168"
 						ry="72"
-						fill="url(#learn-hero-orbit-glow)"
+						fill={`url(#${orbitGlowId})`}
 						stroke="hsl(201, 85%, 45%)"
-						strokeOpacity="0.28"
-						strokeWidth="1.5"
-						strokeDasharray="5 4"
+						style={{
+							strokeOpacity: 0.28,
+							strokeWidth: 1.5,
+							strokeDasharray: "5 4"
+						}}
 					/>
 					<circle
 						cx="210"
 						cy="108"
 						r="54"
 						stroke="hsl(201, 85%, 45%)"
-						strokeOpacity="0.2"
-						strokeWidth="1.2"
+						style={{ strokeOpacity: 0.2, strokeWidth: 1.2 }}
 					/>
 
 					<path
 						d="M 210 52 L 210 88"
 						stroke="hsl(38, 92%, 45%)"
-						strokeWidth="2.5"
-						strokeLinecap="round"
+						style={{ strokeWidth: 2.5, strokeLinecap: "round" }}
 					/>
 					<path
 						d="M 190 120 L 116 158"
 						stroke="hsl(201, 90%, 42%)"
-						strokeWidth="2.2"
-						strokeLinecap="round"
+						style={{ strokeWidth: 2.2, strokeLinecap: "round" }}
 					/>
 					<path
 						d="M 230 120 L 304 158"
 						stroke="hsl(201, 90%, 42%)"
-						strokeWidth="2.2"
-						strokeLinecap="round"
+						style={{ strokeWidth: 2.2, strokeLinecap: "round" }}
 					/>
 					<path
 						d="M 210 52 C 268 58, 322 76, 338 104"
 						stroke="hsl(0, 72%, 52%)"
-						strokeOpacity="0.45"
-						strokeWidth="1.6"
-						strokeDasharray="4 4"
+						style={{
+							strokeOpacity: 0.45,
+							strokeWidth: 1.6,
+							strokeDasharray: "4 4"
+						}}
 					/>
 
 					<rect
@@ -181,17 +188,15 @@ function LearnHeroIllustration({
 						height="32"
 						rx="6"
 						fill="hsl(43, 96%, 56%)"
-						fillOpacity="0.22"
 						stroke="hsl(32, 92%, 38%)"
-						strokeWidth="2"
+						style={{ fillOpacity: 0.22, strokeWidth: 2 }}
 					/>
 					<circle cx="164" cy="36" r="5" fill="hsl(32, 92%, 38%)" />
 					<text
 						x="176"
 						y="40"
 						fill="currentColor"
-						fontSize="11"
-						fontWeight="700"
+						style={{ fontSize: "11px", fontWeight: 700 }}
 					>
 						{learnHero.svgGoalNode}
 					</text>
@@ -203,17 +208,15 @@ function LearnHeroIllustration({
 						height="34"
 						rx="6"
 						fill="hsl(201, 90%, 48%)"
-						fillOpacity="0.16"
 						stroke="hsl(201, 90%, 38%)"
-						strokeWidth="2"
+						style={{ fillOpacity: 0.16, strokeWidth: 2 }}
 					/>
 					<circle cx="154" cy="105" r="5" fill="hsl(201, 90%, 38%)" />
 					<text
 						x="166"
 						y="109"
 						fill="currentColor"
-						fontSize="11"
-						fontWeight="700"
+						style={{ fontSize: "11px", fontWeight: 700 }}
 					>
 						{learnHero.svgFormulaNode}
 					</text>
@@ -225,18 +228,15 @@ function LearnHeroIllustration({
 						height="26"
 						rx="5"
 						fill="hsl(0, 84%, 60%)"
-						fillOpacity="0.1"
 						stroke="hsl(0, 72%, 50%)"
-						strokeOpacity="0.55"
-						strokeWidth="1.4"
+						style={{ fillOpacity: 0.1, strokeOpacity: 0.55, strokeWidth: 1.4 }}
 					/>
 					<text
 						x="314"
 						y="113"
 						fill="currentColor"
-						fontSize="9.5"
-						fontWeight="600"
-						opacity="0.8"
+						opacity="0.85"
+						style={{ fontSize: "9.5px", fontWeight: 600 }}
 					>
 						{learnHero.svgTrapNode}
 					</text>
@@ -248,17 +248,15 @@ function LearnHeroIllustration({
 						height="30"
 						rx="6"
 						fill="hsl(152, 76%, 40%)"
-						fillOpacity="0.14"
 						stroke="hsl(152, 76%, 34%)"
-						strokeWidth="1.8"
+						style={{ fillOpacity: 0.14, strokeWidth: 1.8 }}
 					/>
 					<circle cx="68" cy="171" r="4.5" fill="hsl(152, 76%, 34%)" />
 					<text
 						x="80"
 						y="175"
 						fill="currentColor"
-						fontSize="10"
-						fontWeight="600"
+						style={{ fontSize: "10px", fontWeight: 600 }}
 					>
 						{learnHero.svgFactANode}
 					</text>
@@ -270,17 +268,15 @@ function LearnHeroIllustration({
 						height="30"
 						rx="6"
 						fill="hsl(152, 76%, 40%)"
-						fillOpacity="0.14"
 						stroke="hsl(152, 76%, 34%)"
-						strokeWidth="1.8"
+						style={{ fillOpacity: 0.14, strokeWidth: 1.8 }}
 					/>
 					<circle cx="258" cy="171" r="4.5" fill="hsl(152, 76%, 34%)" />
 					<text
 						x="270"
 						y="175"
 						fill="currentColor"
-						fontSize="10"
-						fontWeight="600"
+						style={{ fontSize: "10px", fontWeight: 600 }}
 					>
 						{learnHero.svgFactBNode}
 					</text>
@@ -457,16 +453,17 @@ export function LearnHeroAndSearch({
 			data-slot="learn-hero-section"
 			className="space-y-4"
 		>
-			<div className="grid gap-6 py-5 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
-					<div data-slot="learn-hero-search-panel" className="space-y-4">
+			<div className="grid min-w-0 gap-6 py-5 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+					<div data-slot="learn-hero-search-panel" className="min-w-0 space-y-4">
 						<div className="flex flex-wrap items-center justify-between gap-2">
-							<div className="flex flex-wrap items-center gap-2">
+							<div className="flex min-w-0 flex-wrap items-center gap-2">
 								<Badge variant="secondary" data-slot="learn-scope-badge">
 									{t.learnHero.badge}
 								</Badge>
 								<ButtonGroup
 									aria-label={t.learnHero.badge}
 									data-slot="learn-preference-scope-toggle"
+									className="max-w-full flex-wrap"
 								>
 									<Button
 										type="button"
@@ -523,7 +520,7 @@ export function LearnHeroAndSearch({
 									setIsAdvancedOpen(nextOpen)
 								}}
 							>
-								<InputGroup className="min-w-[220px] flex-1">
+								<InputGroup className="w-full min-w-0 flex-1 sm:min-w-[220px]">
 									<InputGroup.Input
 										type="search"
 										data-slot="learn-hero-search-input"

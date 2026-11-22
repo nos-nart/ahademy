@@ -35,11 +35,13 @@ import {
 	SidebarInset,
 	SidebarProvider,
 	SidebarTrigger,
+	UiDrawer,
 	VStack
 } from "@ahademy/ui"
 import { useAtomValue } from "@effect/atom-react"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
-import { useEffect, useState } from "react"
+import { Menu } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
 import {
 	AdminExamBuilder,
 	savePublishedExamToStorage
@@ -418,54 +420,51 @@ function AhademyByokDrawerOverlay({
 		return null
 	}
 	return (
-		<div
-			data-slot="byok-chat-drawer-overlay"
-			role="dialog"
-			aria-modal="true"
-			aria-label={t.byok.asideAria}
-			onKeyDown={(event) => {
-				if (event.key === "Escape" && !event.defaultPrevented) {
-					event.preventDefault()
+		<UiDrawer.Root
+			open={isOpen}
+			side="right"
+			onOpenChange={(nextOpen) => {
+				if (!nextOpen) {
 					onClose()
 				}
 			}}
-			className="fixed inset-0 z-50 m-0 flex h-dvh justify-end bg-foreground/25 backdrop-blur-[1px]"
 		>
-			<button
-				type="button"
-				aria-label={t.byok.pickerCancelButton}
-				className="flex-1 cursor-default"
-				onClick={onClose}
-			/>
-			<div
+			<UiDrawer.Content
+				aria-label={t.byok.asideAria}
 				data-slot="byok-chat-drawer-panel"
-				className="relative z-10 flex h-full w-full max-w-2xl flex-col overflow-hidden border-l-2 border-border bg-background"
+				backdropClassName="bg-foreground/25 backdrop-blur-[1px]"
+				className="w-full max-w-2xl overflow-hidden border-l-2 border-border bg-background"
 			>
-				<ByokHomeworkSolverDrawer
-					key={
-						activeAiRequest
-							? `${activeAiRequest.question.questionId}:${activeAiRequest.coachingStyle}`
-							: activeConcept.conceptId
-					}
-					mode="drawer"
-					conceptId={activeConcept.conceptId}
-					conceptPack={activeConcept}
-					onShareAnalogy={(analogy) => {
-						submitCommunityAnalogyInAtoms(registry, {
-							conceptId: activeConcept.conceptId,
-							title: analogy.title,
-							bodyMarkdown: analogy.bodyMarkdown
-						})
-					}}
-					onOpenStudioPage={onOpenStudioPage}
-					activeStudioTool={activeStudioTool}
-					onFocusStudioTool={onFocusStudioTool}
-					onOpenFullPageTutor={onOpenFullPageTutor}
-					onCloseDrawer={onClose}
-					{...buildByokCoachingProps(activeAiRequest, t.byok)}
-				/>
-			</div>
-		</div>
+				<div
+					data-slot="byok-chat-drawer-overlay"
+					className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+				>
+					<ByokHomeworkSolverDrawer
+						key={
+							activeAiRequest
+								? `${activeAiRequest.question.questionId}:${activeAiRequest.coachingStyle}`
+								: activeConcept.conceptId
+						}
+						mode="drawer"
+						conceptId={activeConcept.conceptId}
+						conceptPack={activeConcept}
+						onShareAnalogy={(analogy) => {
+							submitCommunityAnalogyInAtoms(registry, {
+								conceptId: activeConcept.conceptId,
+								title: analogy.title,
+								bodyMarkdown: analogy.bodyMarkdown
+							})
+						}}
+						onOpenStudioPage={onOpenStudioPage}
+						activeStudioTool={activeStudioTool}
+						onFocusStudioTool={onFocusStudioTool}
+						onOpenFullPageTutor={onOpenFullPageTutor}
+						onCloseDrawer={onClose}
+						{...buildByokCoachingProps(activeAiRequest, t.byok)}
+					/>
+				</div>
+			</UiDrawer.Content>
+		</UiDrawer.Root>
 	)
 }
 
@@ -1038,21 +1037,101 @@ function AhademyAppShellBody({
 		)
 	}
 
+	const headerGamification = useMemo(
+		() =>
+			isGuestUser
+				? null
+				: computeStudentGamificationState(
+						{
+							summary: studentProgress.summary,
+							mastery: studentProgress.mastery,
+							leaderboard: studentProgress.leaderboard,
+							mistakeQueue: studentProgress.mistakeQueue ?? [],
+							profile: activeProfile,
+							...(studentProgress.xpCounters !== undefined
+								? { xpCounters: studentProgress.xpCounters }
+								: {})
+						},
+						locale
+					),
+		[
+			activeProfile,
+			isGuestUser,
+			locale,
+			studentProgress.leaderboard,
+			studentProgress.mastery,
+			studentProgress.mistakeQueue,
+			studentProgress.summary,
+			studentProgress.xpCounters
+		]
+	)
+
 	return (
 		<div
 			data-slot="app-shell"
 			data-theme={theme}
-			className={`flex min-h-screen flex-col bg-grid-pattern text-foreground ${resolvedDark ? "dark" : ""}`}
+			className={`flex min-h-dvh flex-col bg-grid-pattern text-foreground ${resolvedDark ? "dark" : ""}`}
 		>
+			<a
+				href="#ahademy-main-content"
+				data-slot="skip-to-content-link"
+				className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:border-2 focus:border-primary-border focus:bg-primary focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-primary-foreground"
+			>
+				{t.nav.skipToContent}
+			</a>
 			<header
 				data-slot="app-header"
 				className="sticky top-0 z-40 border-b border-border/80 bg-card/90 backdrop-blur-md"
 			>
 				<div
 					data-slot="app-container"
-					className={`${SHELL_CONTAINER_CLASS} flex h-14 items-center justify-between gap-3`}
+					className={`${SHELL_CONTAINER_CLASS} flex h-14 min-w-0 items-center justify-between gap-2 sm:gap-3`}
 				>
-					<div className="flex shrink-0 items-center gap-2.5">
+					<div className="flex shrink-0 items-center gap-2">
+						<UiDrawer.Root side="left">
+							<UiDrawer.Trigger
+								data-slot="mobile-nav-drawer-trigger"
+								aria-label={t.nav.menuOpenAria}
+								className="inline-flex size-9 items-center justify-center rounded border-2 border-border bg-secondary text-secondary-foreground transition-colors hover:border-primary-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+							>
+								<Menu className="size-4" aria-hidden="true" />
+							</UiDrawer.Trigger>
+							<UiDrawer.Content className="w-[min(20rem,88vw)]">
+								<UiDrawer.Header>
+									<div className="min-w-0">
+										<UiDrawer.Title>{t.nav.menuTitle}</UiDrawer.Title>
+										<UiDrawer.Description>
+											{t.nav.menuDescription}
+										</UiDrawer.Description>
+									</div>
+									<UiDrawer.Close className="inline-flex min-h-8 items-center rounded border-2 border-border bg-secondary px-2.5 text-xs font-medium text-secondary-foreground hover:border-primary-border">
+										{t.nav.menuClose}
+									</UiDrawer.Close>
+								</UiDrawer.Header>
+								<nav
+									aria-label={t.nav.ariaLabel}
+									className="flex flex-1 flex-col gap-1 overflow-y-auto p-3"
+								>
+									{visibleNavTabs.map((tab) => {
+										const isCurrent = activeTab === tab
+										return (
+											<UiDrawer.Close
+												key={tab}
+												onClick={() => selectTab(tab)}
+												className={`flex min-h-10 w-full items-center justify-between rounded border-2 px-3 py-2 text-left text-sm font-medium transition-colors ${
+													isCurrent
+														? "border-primary-border bg-primary text-primary-foreground"
+														: "border-transparent text-foreground hover:border-border hover:bg-muted/60"
+												}`}
+											>
+												<span>{t.nav[tab]}</span>
+											</UiDrawer.Close>
+										)
+									})}
+								</nav>
+							</UiDrawer.Content>
+						</UiDrawer.Root>
+
 						<button
 							type="button"
 							onClick={() => selectTab("learn")}
@@ -1065,7 +1144,8 @@ function AhademyAppShellBody({
 						</button>
 					</div>
 
-					<div className="flex shrink-0 items-center gap-2">
+					<div className="flex min-w-0 shrink-0 items-center gap-2">
+						<div className="hidden lg:flex">
 						<NavigationMenu aria-label={t.nav.ariaLabel}>
 							<NavigationMenuList className="flex-nowrap">
 								{visibleNavTabs.map((tab) => {
@@ -1080,7 +1160,10 @@ function AhademyAppShellBody({
 													{t.nav.learn}
 												</NavigationMenuTrigger>
 												<NavigationMenuContent>
-													<div data-slot="nav-lessons-grouped" className="grid w-[28rem] gap-3 p-3 sm:grid-cols-2">
+													<div
+														data-slot="nav-lessons-grouped"
+														className="grid w-[min(28rem,calc(100vw-2rem))] gap-3 p-3 sm:grid-cols-2"
+													>
 														{ALL_STEM_SUBJECTS.map((subj) => {
 															const subjectPacks = seedPacks.filter((p) => p.subject === subj)
 															if (subjectPacks.length === 0) return null
@@ -1095,7 +1178,7 @@ function AhademyAppShellBody({
 																		{shown.map((pack) => (
 																			<li key={pack.conceptId}>
 																				<NavigationMenuLink
-																					href="/"
+																					href={`/learn/${pack.conceptId}`}
 																					active={
 																						isCurrent &&
 																						pack.conceptId === activeConcept.conceptId
@@ -1116,7 +1199,7 @@ function AhademyAppShellBody({
 																	{hasMore ? (
 																		<button
 																			type="button"
-																			className="px-1 text-[11px] font-medium text-primary hover:underline"
+																			className="px-1 text-[11px] font-medium text-primary-border hover:underline"
 																			onClick={() => selectTab("learn")}
 																		>
 																			{t.nav.moreLessons}
@@ -1148,6 +1231,7 @@ function AhademyAppShellBody({
 								})}
 							</NavigationMenuList>
 						</NavigationMenu>
+						</div>
 
 						{isGuestUser ? (
 							<Button
@@ -1178,9 +1262,9 @@ function AhademyAppShellBody({
 									: activeProfile.displayName
 							}
 							onClick={() => selectTab("settings")}
-							className={`flex shrink-0 items-center rounded-full p-0.5 transition-opacity hover:opacity-90 ${activeTab === "settings" ? "ring-2 ring-primary" : ""}`}
+							className={`flex shrink-0 items-center rounded-full p-0.5 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeTab === "settings" ? "ring-2 ring-ring" : ""}`}
 						>
-							{isGuestUser ? (
+							{isGuestUser || headerGamification === null ? (
 								<Avatar className="size-8">
 									<Avatar.Fallback
 										data-slot="guest-avatar-fallback"
@@ -1204,51 +1288,9 @@ function AhademyAppShellBody({
 							) : (
 								<DressedAvatar
 									displayName={activeProfile.displayName}
-									frameId={
-										computeStudentGamificationState(
-											{
-												summary: studentProgress.summary,
-												mastery: studentProgress.mastery,
-												leaderboard: studentProgress.leaderboard,
-												mistakeQueue: studentProgress.mistakeQueue ?? [],
-												profile: activeProfile,
-												...(studentProgress.xpCounters !== undefined
-													? { xpCounters: studentProgress.xpCounters }
-													: {})
-											},
-											locale
-										).activeFrameId
-									}
-									accessoryId={
-										computeStudentGamificationState(
-											{
-												summary: studentProgress.summary,
-												mastery: studentProgress.mastery,
-												leaderboard: studentProgress.leaderboard,
-												mistakeQueue: studentProgress.mistakeQueue ?? [],
-												profile: activeProfile,
-												...(studentProgress.xpCounters !== undefined
-													? { xpCounters: studentProgress.xpCounters }
-													: {})
-											},
-											locale
-										).activeAccessoryId
-									}
-									pinnedBadgeId={
-										computeStudentGamificationState(
-											{
-												summary: studentProgress.summary,
-												mastery: studentProgress.mastery,
-												leaderboard: studentProgress.leaderboard,
-												mistakeQueue: studentProgress.mistakeQueue ?? [],
-												profile: activeProfile,
-												...(studentProgress.xpCounters !== undefined
-													? { xpCounters: studentProgress.xpCounters }
-													: {})
-											},
-											locale
-										).activePinnedBadgeId
-									}
+									frameId={headerGamification.activeFrameId}
+									accessoryId={headerGamification.activeAccessoryId}
+									pinnedBadgeId={headerGamification.activePinnedBadgeId}
 									size="sm"
 								/>
 							)}
@@ -1258,8 +1300,9 @@ function AhademyAppShellBody({
 			</header>
 
 			<main
+				id="ahademy-main-content"
 				data-slot="app-container"
-				className={`${SHELL_CONTAINER_CLASS} flex-1 space-y-8 py-8`}
+				className={`${SHELL_CONTAINER_CLASS} flex-1 space-y-8 py-6 sm:py-8`}
 			>
 				<div
 					key={activeTab}
@@ -1486,6 +1529,7 @@ function AhademyAppShellBody({
 								})
 								selectTab("learn")
 							}}
+							onSkipOnboarding={() => selectTab("learn")}
 						/>
 					)}
 				</div>

@@ -65,6 +65,13 @@ export interface I18nMessages {
 		readonly darkLabel: string
 		readonly systemLabel: string
 		readonly moreLessons: string
+		readonly skipToContent: string
+		readonly menuOpenAria: string
+		readonly menuTitle: string
+		readonly menuDescription: string
+		readonly menuClose: string
+		readonly onboardingSkipButton: string
+		readonly tutorOpenSidebarAria: string
 	}
 	readonly learnHero: {
 		readonly ariaLabel: string
@@ -182,6 +189,28 @@ export interface I18nMessages {
 		readonly studentAnswerLabel: string
 		readonly officialAnswerLabel: string
 		readonly unansweredLabel: string
+		readonly cancelSubmitButton: string
+		readonly submitStatsSummaryFormat: (
+			answered: number,
+			total: number,
+			unanswered: number,
+			flagged: number
+		) => string
+		readonly modeLockedHint: string
+		readonly answeredProgressFormat: (answered: number, total: number) => string
+		readonly timeWarning5m: string
+		readonly timeWarning1m: string
+		readonly retakeButton: string
+		readonly prevMissedButton: string
+		readonly nextMissedButton: string
+		readonly partBreakdownHeading: string
+		readonly part1Label: string
+		readonly part2Label: string
+		readonly part3Label: string
+		readonly askAiTrigger: string
+		readonly whiteboardToggleShow: string
+		readonly whiteboardToggleHide: string
+		readonly starterNoticeGuest: string
 	}
 	readonly progress: {
 		readonly sectionAria: string
@@ -615,6 +644,9 @@ export interface I18nMessages {
 		readonly redoAria: string
 		readonly homeAria: string
 		readonly miniCalendarAria: string
+		readonly openSidebarAria: string
+		readonly prevMonthAria: string
+		readonly nextMonthAria: string
 		readonly categoriesHeading: string
 		readonly categoryLabels: {
 			readonly school_class: string
@@ -730,7 +762,14 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			lightLabel: m.nav_light_label({}, opt),
 			darkLabel: m.nav_dark_label({}, opt),
 			systemLabel: m.nav_system_label({}, opt),
-			moreLessons: m.nav_more_lessons({}, opt)
+			moreLessons: m.nav_more_lessons({}, opt),
+			skipToContent: m.nav_skip_to_content({}, opt),
+			menuOpenAria: m.nav_menu_open({}, opt),
+			menuTitle: m.nav_menu_title({}, opt),
+			menuDescription: m.nav_menu_description({}, opt),
+			menuClose: m.nav_menu_close({}, opt),
+			onboardingSkipButton: m.onboarding_skip_button({}, opt),
+			tutorOpenSidebarAria: m.tutor_open_sidebar_aria({}, opt)
 		},
 		learnHero: {
 			ariaLabel: m.learn_hero_aria({}, opt),
@@ -850,7 +889,29 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			switcherLabel: m.exam_switcher_label({}, opt),
 			studentAnswerLabel: m.exam_student_answer_label({}, opt),
 			officialAnswerLabel: m.exam_official_answer_label({}, opt),
-			unansweredLabel: m.exam_unanswered_label({}, opt)
+			unansweredLabel: m.exam_unanswered_label({}, opt),
+			cancelSubmitButton: m.exam_cancel_submit_button({}, opt),
+			submitStatsSummaryFormat: (answered, total, unanswered, flagged) =>
+				m.exam_submit_stats_summary(
+					{ answered, total, unanswered, flagged },
+					opt
+				),
+			modeLockedHint: m.exam_mode_locked_hint({}, opt),
+			answeredProgressFormat: (answered, total) =>
+				m.exam_answered_progress({ answered, total }, opt),
+			timeWarning5m: m.exam_time_warning_5m({}, opt),
+			timeWarning1m: m.exam_time_warning_1m({}, opt),
+			retakeButton: m.exam_retake_button({}, opt),
+			prevMissedButton: m.exam_prev_missed_button({}, opt),
+			nextMissedButton: m.exam_next_missed_button({}, opt),
+			partBreakdownHeading: m.exam_part_breakdown_heading({}, opt),
+			part1Label: m.exam_part1_label({}, opt),
+			part2Label: m.exam_part2_label({}, opt),
+			part3Label: m.exam_part3_label({}, opt),
+			askAiTrigger: m.exam_ask_ai_trigger({}, opt),
+			whiteboardToggleShow: m.exam_whiteboard_toggle_show({}, opt),
+			whiteboardToggleHide: m.exam_whiteboard_toggle_hide({}, opt),
+			starterNoticeGuest: m.exam_starter_notice_guest({}, opt)
 		},
 		progress: {
 			sectionAria: m.progress_section_aria({}, opt),
@@ -1389,6 +1450,9 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			redoAria: m.schedule_redo_aria({}, opt),
 			homeAria: m.schedule_home_aria({}, opt),
 			miniCalendarAria: m.schedule_mini_calendar_aria({}, opt),
+			openSidebarAria: m.schedule_open_sidebar_aria({}, opt),
+			prevMonthAria: m.schedule_prev_month_aria({}, opt),
+			nextMonthAria: m.schedule_next_month_aria({}, opt),
 			categoriesHeading: m.schedule_categories_heading({}, opt),
 			categoryLabels: {
 				school_class: m.schedule_category_school_class({}, opt),

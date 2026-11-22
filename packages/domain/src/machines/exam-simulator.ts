@@ -28,7 +28,11 @@ export const ExamSimulatorRoot = Machine.state({
 				activeQuestionId: QuestionId
 			}
 		},
-		Submitting: {},
+		Submitting: {
+			fields: {
+				activeQuestionId: QuestionId
+			}
+		},
 		Completed: {
 			fields: {
 				scoreSummary: ExamScoreSummary
@@ -59,11 +63,13 @@ export const ExamSimulatorEvents = Machine.events({
 	RequestCheckpointSync: {},
 	CheckpointSynced: {},
 	SubmitExam: {},
+	CancelSubmission: {},
 	FinalizeSubmission: {},
 	InspectQuestion: {
 		questionId: QuestionId
 	},
-	BackToSummary: {}
+	BackToSummary: {},
+	RetakeExam: {}
 })
 
 const upsertAnswer = (
@@ -215,7 +221,10 @@ export const ExamSimulatorMachine = Machine.make({
 					})
 				},
 				SubmitExam: {
-					target: "Submitting"
+					target: "Submitting",
+					data: ({ state }) => ({
+						activeQuestionId: state.activeQuestionId
+					})
 				}
 			}
 		},
@@ -231,6 +240,12 @@ export const ExamSimulatorMachine = Machine.make({
 		},
 		Submitting: {
 			on: {
+				CancelSubmission: {
+					target: "InProgress",
+					data: ({ state }) => ({
+						activeQuestionId: state.activeQuestionId
+					})
+				},
 				FinalizeSubmission: {
 					target: "Completed",
 					update: "root",
@@ -259,6 +274,20 @@ export const ExamSimulatorMachine = Machine.make({
 					data: ({ event }) => ({
 						inspectedQuestionId: event.questionId
 					})
+				},
+				RetakeExam: {
+					target: "Lobby",
+					update: "root",
+					data: ({ root }) => ({
+						target: undefined,
+						update: {
+							exam: root.exam,
+							remainingSeconds: root.exam.durationSeconds,
+							answers: [],
+							flaggedQuestionIds: [],
+							scoreSummary: undefined
+						}
+					})
 				}
 			}
 		},
@@ -275,6 +304,20 @@ export const ExamSimulatorMachine = Machine.make({
 					data: ({ root }) => ({
 						scoreSummary:
 							root.scoreSummary ?? scoreMockExam(root.exam, root.answers)
+					})
+				},
+				RetakeExam: {
+					target: "Lobby",
+					update: "root",
+					data: ({ root }) => ({
+						target: undefined,
+						update: {
+							exam: root.exam,
+							remainingSeconds: root.exam.durationSeconds,
+							answers: [],
+							flaggedQuestionIds: [],
+							scoreSummary: undefined
+						}
 					})
 				}
 			}

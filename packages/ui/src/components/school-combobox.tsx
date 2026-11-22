@@ -108,6 +108,7 @@ export function VirtualizedSchoolCombobox({
 
 	const containerRef = React.useRef<HTMLDivElement>(null)
 	const scrollParentRef = React.useRef<HTMLDivElement>(null)
+	const listboxId = React.useId()
 
 	const derivedStage: VietnamSchoolStage | undefined =
 		stageFilter ??
@@ -213,7 +214,7 @@ export function VirtualizedSchoolCombobox({
 			data-total-schools={filteredSchools.length}
 			className={cn("relative w-full", className)}
 		>
-			<div className="grid gap-2 sm:grid-cols-[170px_1fr]">
+			<div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]">
 				<Select.Root
 					value={selectedProvince}
 					onValueChange={(nextProv) => {
@@ -228,7 +229,7 @@ export function VirtualizedSchoolCombobox({
 					<Select.Trigger
 						data-slot="school-province-select"
 						aria-label={copy.provinceAriaLabel}
-						className="w-full"
+						className="w-full min-w-0 truncate"
 					>
 						<Select.Value>
 							{selectedProvince === ALL_PROVINCES_VALUE
@@ -257,13 +258,19 @@ export function VirtualizedSchoolCombobox({
 					</Select.Portal>
 				</Select.Root>
 
-				<InputGroup className="w-full">
+				<InputGroup className="w-full min-w-0">
 					<InputGroup.Input
 						id={id}
 						type="text"
 						role="combobox"
 						aria-expanded={isOpen}
 						aria-autocomplete="list"
+						aria-controls={isOpen ? listboxId : undefined}
+						aria-activedescendant={
+							isOpen && filteredSchools[highlightedIndex] !== undefined
+								? `${listboxId}-opt-${highlightedIndex}`
+								: undefined
+						}
 						data-slot={inputDataSlot}
 						value={value}
 						placeholder={placeholder}
@@ -349,6 +356,8 @@ export function VirtualizedSchoolCombobox({
 									data-slot="school-stage-filter-badge"
 									onMouseDown={(e) => {
 										e.preventDefault()
+									}}
+									onClick={() => {
 										setShowAllStagesOverride((prev) => !prev)
 									}}
 									className="inline-flex items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:bg-accent"
@@ -378,6 +387,7 @@ export function VirtualizedSchoolCombobox({
 						</div>
 					) : (
 						<div
+							id={listboxId}
 							ref={scrollParentRef}
 							role="listbox"
 							data-slot="school-virtual-scroll"
@@ -405,6 +415,7 @@ export function VirtualizedSchoolCombobox({
 									return (
 										<button
 											key={school.id}
+											id={`${listboxId}-opt-${virtualRow.index}`}
 											type="button"
 											role="option"
 											aria-selected={isSelected}
@@ -414,6 +425,8 @@ export function VirtualizedSchoolCombobox({
 											onMouseEnter={() => setHighlightedIndex(virtualRow.index)}
 											onMouseDown={(e) => {
 												e.preventDefault()
+											}}
+											onClick={() => {
 												handleSelectSchool(school)
 											}}
 											style={{

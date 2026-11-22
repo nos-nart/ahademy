@@ -91,7 +91,8 @@ import {
 	StatusDot,
 	StemMarkdownRenderer,
 	Textarea,
-	Tree
+	Tree,
+	UiDrawer
 } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
 import { useMachineResult } from "@typeonce/effect-machine-react"
@@ -106,6 +107,7 @@ import {
 	Home,
 	Image,
 	ListChecks,
+	PanelLeftOpen,
 	Paperclip,
 	Plus,
 	Search,
@@ -2101,7 +2103,7 @@ function ByokFollowUpChatCardBody({
 												variant: "ghost",
 												size: "xs",
 												className:
-													"group h-8 max-w-[16.5rem] gap-1.5 px-2 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-primary-border data-popup-open:bg-accent data-popup-open:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground"
+													"group h-8 max-w-[10.5rem] gap-1.5 px-2 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-primary-border data-popup-open:bg-accent data-popup-open:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground sm:max-w-[16.5rem]"
 											})}
 										>
 											<span
@@ -5985,27 +5987,11 @@ export function ByokHomeworkSolverDrawer({
 			}))
 		}
 
-		return (
-			<aside
-				aria-label={t.byok.asideAria}
-				data-slot="byok-tutor-page"
-				className="flex h-full w-full flex-1 overflow-hidden bg-background"
+		const tutorSidebarContent = (
+			<div
+				data-slot="tutor-left-sidebar"
+				className="flex h-full min-w-0 flex-col overflow-hidden bg-muted/15"
 			>
-				<ResizablePanelGroup
-					orientation="horizontal"
-					data-slot="tutor-two-pane-layout"
-					className="h-full w-full bg-background"
-				>
-					<ResizablePanel
-						defaultSize="280px"
-						minSize="220px"
-						maxSize="420px"
-						className="h-full"
-					>
-						<div
-							data-slot="tutor-left-sidebar"
-							className="flex h-full min-w-0 flex-col overflow-hidden bg-muted/15"
-						>
 							<div
 								data-slot="tutor-sidebar-header"
 								className="flex h-12 shrink-0 items-center justify-between gap-2 border-b-2 border-border bg-background px-3"
@@ -6279,20 +6265,41 @@ export function ByokHomeworkSolverDrawer({
 								</div>
 							</div>
 						</div>
-					</ResizablePanel>
+		)
 
-					<ResizableHandle withHandle />
+		const isCompactTutorViewport =
+			typeof window !== "undefined" && window.innerWidth < 768
 
-					<ResizablePanel minSize="50%" className="h-full">
-						<div
-							data-slot="tutor-center-chat-canvas"
-							className="flex h-full min-w-0 flex-col overflow-hidden bg-background"
-						>
-							<div
-								data-slot="tutor-center-thread-header"
-								className="flex h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-border bg-background px-5"
-							>
-								<div className="flex min-w-0 flex-wrap items-center gap-2">
+		const tutorCenterCanvas = (
+			<div
+				data-slot="tutor-center-chat-canvas"
+				className="flex h-full min-w-0 flex-col overflow-hidden bg-background"
+			>
+				<div
+					data-slot="tutor-center-thread-header"
+					className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-border bg-background px-3 py-1.5 sm:px-5"
+				>
+					<div className="flex min-w-0 flex-wrap items-center gap-2">
+						{isCompactTutorViewport ? (
+							<UiDrawer.Root side="left">
+								<UiDrawer.Trigger
+									data-slot="tutor-mobile-sidebar-trigger"
+									aria-label={t.nav.tutorOpenSidebarAria}
+									className="inline-flex size-8 shrink-0 items-center justify-center rounded border-2 border-border bg-secondary text-secondary-foreground transition-colors hover:border-primary-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+								>
+									<PanelLeftOpen className="size-4" aria-hidden="true" />
+								</UiDrawer.Trigger>
+								<UiDrawer.Content className="w-[min(20rem,90vw)] bg-background">
+									<UiDrawer.Title className="sr-only">
+										{t.nav.tutor}
+									</UiDrawer.Title>
+									<UiDrawer.Description className="sr-only">
+										{workspaceCopy.subjectTreeHeading}
+									</UiDrawer.Description>
+									{tutorSidebarContent}
+								</UiDrawer.Content>
+							</UiDrawer.Root>
+						) : null}
 									<Badge
 										variant="secondary"
 										data-slot="tutor-active-subject-badge"
@@ -6441,9 +6448,44 @@ export function ByokHomeworkSolverDrawer({
 							{providerSetupPromptNode}
 
 							{followUpChatCardNode}
-						</div>
-					</ResizablePanel>
-				</ResizablePanelGroup>
+			</div>
+		)
+
+		return (
+			<aside
+				aria-label={t.byok.asideAria}
+				data-slot="byok-tutor-page"
+				className="flex h-full w-full flex-1 overflow-hidden bg-background"
+			>
+				{isCompactTutorViewport ? (
+					<div
+						data-slot="tutor-two-pane-layout"
+						className="flex h-full min-w-0 w-full flex-1 flex-col overflow-hidden bg-background"
+					>
+						{tutorCenterCanvas}
+					</div>
+				) : (
+					<ResizablePanelGroup
+						orientation="horizontal"
+						data-slot="tutor-two-pane-layout"
+						className="h-full w-full bg-background"
+					>
+						<ResizablePanel
+							defaultSize="280px"
+							minSize="220px"
+							maxSize="420px"
+							className="h-full"
+						>
+							{tutorSidebarContent}
+						</ResizablePanel>
+
+						<ResizableHandle withHandle />
+
+						<ResizablePanel minSize="50%" className="h-full">
+							{tutorCenterCanvas}
+						</ResizablePanel>
+					</ResizablePanelGroup>
+				)}
 
 				{providerSettingsDialogNode}
 			</aside>

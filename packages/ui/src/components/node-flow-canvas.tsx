@@ -46,6 +46,7 @@ import { ButtonGroup } from "./button-group"
 import { Input } from "./input"
 import {
 	type UiSdkExportedPrimitive,
+	useMergedUiSdkRef,
 	useUiSdkPart,
 	useUiSdkPrimitive
 } from "./ui-sdk-primitive"
@@ -1133,6 +1134,29 @@ export function NodeFlowCanvas({
 	const dotStep = Math.max(12, Math.round(20 * viewport.zoom))
 	const isCanvas = surface === "canvas"
 
+	const hasAutoFittedRef = React.useRef(false)
+	const stageContainerRef = React.useRef<HTMLDivElement | null>(null)
+
+	React.useEffect(() => {
+		if (hasAutoFittedRef.current) {
+			return
+		}
+		const el = stageContainerRef.current
+		if (el === null || el.clientWidth <= 0 || el.clientHeight <= 0) {
+			return
+		}
+		hasAutoFittedRef.current = true
+		handle.api.viewport.fit(
+			{
+				left: layout.minX,
+				top: layout.minY,
+				right: layout.minX + layout.width,
+				bottom: layout.minY + layout.height
+			},
+			{ padding: 48, maxZoom: 1 }
+		)
+	}, [handle.api.viewport, layout.height, layout.minX, layout.minY, layout.width])
+
 	const handleFitToScreen = () => {
 		handle.api.viewport.fit(
 			{
@@ -1152,9 +1176,13 @@ export function NodeFlowCanvas({
 		)
 	}
 
+	const { ref: surfacePartRef, ...surfaceRestProps } = surfacePart.props
+	const mergedSurfaceRef = useMergedUiSdkRef(surfacePartRef, stageContainerRef)
+
 	return (
 		<div
-			{...surfacePart.props}
+			{...surfaceRestProps}
+			ref={mergedSurfaceRef}
 			data-slot="mind-map-canvas-viewport"
 			aria-label={formattedLabels.get(root.id) ?? root.label}
 			data-connect-active={

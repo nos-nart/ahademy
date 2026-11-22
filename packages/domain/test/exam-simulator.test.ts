@@ -166,4 +166,34 @@ describe("ExamSimulatorMachine", () => {
 			expect(unflaggedStep?.after.value.flaggedQuestionIds).toEqual([])
 		})
 	)
+
+	it.effect("allows canceling submission back to InProgress and retaking after completion", () =>
+		Effect.gen(function*() {
+			const trace = yield* MachineTest.run(ExamSimulatorMachine, {
+				input: sampleExam,
+				events: [
+					{ _tag: "StartExam" },
+					{
+						_tag: "SelectQuestion",
+						questionId: QuestionId.makeUnsafe("q-2")
+					},
+					{ _tag: "SubmitExam" },
+					{ _tag: "CancelSubmission" },
+					{ _tag: "SubmitExam" },
+					{ _tag: "FinalizeSubmission" },
+					{ _tag: "RetakeExam" }
+				]
+			})
+
+			yield* MachineTest.verify(ExamSimulatorMachine, trace)
+			expect(trace.steps[2]?.afterConfiguration).toContain("Submitting")
+			expect(trace.steps[3]?.afterConfiguration).toContain("InProgress")
+			expect(trace.steps[5]?.afterConfiguration).toContain("Completed")
+			expect(trace.steps[6]?.afterConfiguration).toContain("Lobby")
+			expect(trace.steps[6]?.after.value.answers).toEqual([])
+			expect(trace.steps[6]?.after.value.remainingSeconds).toBe(
+				sampleExam.durationSeconds
+			)
+		})
+	)
 })

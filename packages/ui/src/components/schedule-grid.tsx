@@ -467,8 +467,13 @@ function ScheduleGridSpanItem({
 			<div
 				data-span-edge="start"
 				title={copy.resizeStartLabel}
-				className="absolute inset-x-0 top-0 h-1.5 cursor-ns-resize opacity-0 transition-opacity group-hover/span:bg-primary-border/35 group-hover/span:opacity-100"
-			/>
+				className="absolute inset-x-0 top-0 flex h-2.5 cursor-ns-resize items-start justify-center opacity-50 transition-opacity group-hover/span:bg-primary-border/25 group-hover/span:opacity-100 group-focus-visible/span:opacity-100 sm:opacity-0"
+			>
+				<span
+					aria-hidden="true"
+					className="mt-0.5 h-0.5 w-6 rounded-full bg-primary-border/60"
+				/>
+			</div>
 
 			{isShort ? (
 				<div className="flex min-w-0 items-baseline justify-between gap-1.5 leading-tight">
@@ -513,8 +518,13 @@ function ScheduleGridSpanItem({
 			<div
 				data-span-edge="end"
 				title={copy.resizeEndLabel}
-				className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize opacity-0 transition-opacity group-hover/span:bg-primary-border/35 group-hover/span:opacity-100"
-			/>
+				className="absolute inset-x-0 bottom-0 flex h-2.5 cursor-ns-resize items-end justify-center opacity-50 transition-opacity group-hover/span:bg-primary-border/25 group-hover/span:opacity-100 group-focus-visible/span:opacity-100 sm:opacity-0"
+			>
+				<span
+					aria-hidden="true"
+					className="mb-0.5 h-0.5 w-6 rounded-full bg-primary-border/60"
+				/>
+			</div>
 		</div>
 	)
 }
@@ -797,90 +807,97 @@ export function ScheduleGrid({
 			data-view-mode={viewMode}
 			aria-label={copy.gridAriaLabel}
 			className={cn(
-				"flex min-h-0 flex-1 flex-col overflow-hidden bg-background",
+				"flex min-h-0 flex-1 flex-col overflow-x-auto overflow-y-hidden bg-background",
 				className
 			)}
 		>
 			<div
-				data-slot="schedule-grid-header"
-				className="flex shrink-0 border-b-2 border-border bg-muted/30"
-			>
-				<div className="w-[52px] shrink-0" aria-hidden="true" />
-				<div className="flex min-w-0 flex-1">
-					{days.map((day) => (
-						<div
-							key={day.date}
-							data-slot="schedule-day-header"
-							data-date={day.date}
-							data-today={day.isToday ? "true" : undefined}
-							className={cn(
-								"flex min-w-0 flex-1 items-center justify-center gap-1.5 border-l border-border px-2 py-2.5 text-xs font-medium",
-								day.isToday
-									? "bg-primary/10 text-foreground"
-									: "text-muted-foreground"
-							)}
-						>
-							<span className="uppercase tracking-wider">{day.weekdayShort}</span>
-							<span
-								className={cn(
-									"inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 py-0.5 font-mono text-xs tabular-nums",
-									day.isToday
-										? "bg-primary font-bold text-primary-foreground"
-										: "font-semibold text-foreground"
-								)}
-							>
-								{day.dayNumber}
-							</span>
-						</div>
-					))}
-				</div>
-			</div>
-
-			<div
-				data-slot="schedule-grid-scroll"
-				className="flex min-h-0 flex-1 overflow-y-auto"
+				className={cn(
+					"flex min-h-0 flex-1 flex-col",
+					viewMode === "week" ? "min-w-[600px]" : "min-w-0"
+				)}
 			>
 				<div
-					data-slot="schedule-hour-gutter"
-					style={{ height: `${totalHeightPx}px` }}
-					className="relative w-[52px] shrink-0 bg-muted/15"
-					aria-hidden="true"
+					data-slot="schedule-grid-header"
+					className="flex shrink-0 border-b-2 border-border bg-muted/30"
 				>
-					{windowBounds.hours.slice(0, -1).map((hourMinute) => {
-						const topPercent =
-							((hourMinute - windowBounds.minMinute) /
-								Math.max(1, windowBounds.maxMinute - windowBounds.minMinute)) *
-							100
-						return (
-							<span
-								key={hourMinute}
-								style={{ top: `${topPercent}%` }}
-								className="absolute right-2 -translate-y-1/2 font-mono text-[11px] tabular-nums text-muted-foreground first:translate-y-0.5"
+					<div className="w-[52px] shrink-0" aria-hidden="true" />
+					<div className="flex min-w-0 flex-1">
+						{days.map((day) => (
+							<div
+								key={day.date}
+								data-slot="schedule-day-header"
+								data-date={day.date}
+								data-today={day.isToday ? "true" : undefined}
+								className={cn(
+									"flex min-w-0 flex-1 items-center justify-center gap-1.5 border-l border-border px-2 py-2.5 text-xs font-medium",
+									day.isToday
+										? "bg-primary/10 text-foreground"
+										: "text-muted-foreground"
+								)}
 							>
-								{formatScheduleMinute(hourMinute)}
-							</span>
-						)
-					})}
+								<span className="uppercase tracking-wider">{day.weekdayShort}</span>
+								<span
+									className={cn(
+										"inline-flex min-w-6 items-center justify-center rounded-sm px-1.5 py-0.5 font-mono text-xs tabular-nums",
+										day.isToday
+											? "bg-primary font-bold text-primary-foreground"
+											: "font-semibold text-foreground"
+									)}
+								>
+									{day.dayNumber}
+								</span>
+							</div>
+						))}
+					</div>
 				</div>
 
-				<div className="flex min-w-0 flex-1">
-					{days.map((day) => (
-						<ScheduleGridDayTrack
-							key={day.date}
-							handle={handle}
-							day={day}
-							hours={windowBounds.hours}
-							minMinute={windowBounds.minMinute}
-							maxMinute={windowBounds.maxMinute}
-							totalHeightPx={totalHeightPx}
-							occurrencesByKey={occurrencesByKey}
-							viewMode={viewMode}
-							currentDate={currentDate}
-							currentMinute={currentMinute}
-							selectedOccurrenceKey={selectedOccurrenceKey}
-							copy={copy}
-						/>
-					))}
+				<div
+					data-slot="schedule-grid-scroll"
+					className="flex min-h-0 flex-1 overflow-y-auto"
+				>
+					<div
+						data-slot="schedule-hour-gutter"
+						style={{ height: `${totalHeightPx}px` }}
+						className="relative w-[52px] shrink-0 bg-muted/15"
+						aria-hidden="true"
+					>
+						{windowBounds.hours.slice(0, -1).map((hourMinute) => {
+							const topPercent =
+								((hourMinute - windowBounds.minMinute) /
+									Math.max(1, windowBounds.maxMinute - windowBounds.minMinute)) *
+								100
+							return (
+								<span
+									key={hourMinute}
+									style={{ top: `${topPercent}%` }}
+									className="absolute right-2 -translate-y-1/2 font-mono text-[11px] tabular-nums text-muted-foreground first:translate-y-0.5"
+								>
+									{formatScheduleMinute(hourMinute)}
+								</span>
+							)
+						})}
+					</div>
+
+					<div className="flex min-w-0 flex-1">
+						{days.map((day) => (
+							<ScheduleGridDayTrack
+								key={day.date}
+								handle={handle}
+								day={day}
+								hours={windowBounds.hours}
+								minMinute={windowBounds.minMinute}
+								maxMinute={windowBounds.maxMinute}
+								totalHeightPx={totalHeightPx}
+								occurrencesByKey={occurrencesByKey}
+								viewMode={viewMode}
+								currentDate={currentDate}
+								currentMinute={currentMinute}
+								selectedOccurrenceKey={selectedOccurrenceKey}
+								copy={copy}
+							/>
+						))}
+					</div>
 				</div>
 			</div>
 		</div>

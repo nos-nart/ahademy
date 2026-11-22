@@ -96,9 +96,9 @@ function ToastIcon({ variant }: { variant?: ToastVariant }) {
 		case "success":
 			return <CheckCircle2 className="size-4 shrink-0 text-success" />;
 		case "destructive":
-			return <AlertOctagon className="size-4 shrink-0 text-destructive-foreground" />;
+			return <AlertOctagon className="size-4 shrink-0 text-destructive" />;
 		case "warning":
-			return <AlertTriangle className="size-4 shrink-0 text-warning-foreground" />;
+			return <AlertTriangle className="size-4 shrink-0 text-warning" />;
 		case "info":
 			return <InfoIcon className="size-4 shrink-0 text-primary-border" />;
 		default:
