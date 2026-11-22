@@ -8,7 +8,8 @@ import {
 	pgTable,
 	primaryKey,
 	text,
-	timestamp
+	timestamp,
+	uniqueIndex
 } from "drizzle-orm/pg-core"
 
 export const users = pgTable("users", {
@@ -322,6 +323,69 @@ export const studioQuizAttempts = pgTable(
 	]
 )
 
+export const scheduleEntries = pgTable(
+	"schedule_entries",
+	{
+		entryId: text("entry_id").primaryKey(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		recurrenceKind: text("recurrence_kind").notNull(),
+		title: text("title").notNull(),
+		category: text("category").notNull(),
+		subject: text("subject"),
+		teacherOrHost: text("teacher_or_host"),
+		locationOrLink: text("location_or_link"),
+		notes: text("notes"),
+		daysOfWeekJson: jsonb("days_of_week_json").$type<ReadonlyArray<number>>(),
+		oneOffDate: text("one_off_date"),
+		effectiveFrom: text("effective_from"),
+		effectiveUntil: text("effective_until"),
+		startMinute: integer("start_minute").notNull(),
+		endMinute: integer("end_minute").notNull(),
+		linkedConceptId: text("linked_concept_id"),
+		linkedExamId: text("linked_exam_id"),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		index("schedule_entries_user_id_idx").on(table.userId),
+		index("schedule_entries_user_recurrence_idx").on(
+			table.userId,
+			table.recurrenceKind
+		)
+	]
+)
+
+export const scheduleOverrides = pgTable(
+	"schedule_overrides",
+	{
+		overrideId: text("override_id").primaryKey(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		entryId: text("entry_id")
+			.notNull()
+			.references(() => scheduleEntries.entryId, { onDelete: "cascade" }),
+		occurrenceDate: text("occurrence_date").notNull(),
+		overrideKind: text("override_kind").notNull(),
+		replacementDate: text("replacement_date"),
+		replacementStartMinute: integer("replacement_start_minute"),
+		replacementEndMinute: integer("replacement_end_minute"),
+		patchedTitle: text("patched_title"),
+		patchedLocationOrLink: text("patched_location_or_link"),
+		patchedNotes: text("patched_notes"),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		uniqueIndex("schedule_overrides_user_entry_date_uidx").on(
+			table.userId,
+			table.entryId,
+			table.occurrenceDate
+		)
+	]
+)
+
 export const authTables = {
 	users,
 	sessions,
@@ -341,10 +405,14 @@ export const ahademySchema = {
 	helpfulVotes,
 	studioFlashcards,
 	studioFlashcardReviews,
-	studioQuizAttempts
+	studioQuizAttempts,
+	scheduleEntries,
+	scheduleOverrides
 } as const
 
 export const ConceptIndexSelectSchema = createSelectSchema(conceptsIndex)
 export const ConceptIndexInsertSchema = createInsertSchema(conceptsIndex)
 export const ExamIndexSelectSchema = createSelectSchema(examsIndex)
 export const ExamIndexInsertSchema = createInsertSchema(examsIndex)
+export const ScheduleEntrySelectSchema = createSelectSchema(scheduleEntries)
+export const ScheduleOverrideSelectSchema = createSelectSchema(scheduleOverrides)

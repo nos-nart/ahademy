@@ -17,6 +17,10 @@ import {
 	r2KeyForAsset,
 	r2KeyForConceptPack,
 	r2KeyForExamPack,
+	scheduleEntries,
+	ScheduleEntrySelectSchema,
+	scheduleOverrides,
+	ScheduleOverrideSelectSchema,
 	sessions,
 	studioFlashcardReviews,
 	studioFlashcards,
@@ -28,7 +32,7 @@ import {
 } from "../src/index"
 
 describe("@ahademy/database schema and R2 key builders", () => {
-	it("defines all fifteen PostgreSQL tables for PlanetScale / Hyperdrive", () => {
+	it("defines all seventeen PostgreSQL tables for PlanetScale / Hyperdrive", () => {
 		expect(getTableName(users)).toBe("users")
 		expect(getTableName(sessions)).toBe("sessions")
 		expect(getTableName(accounts)).toBe("accounts")
@@ -46,13 +50,15 @@ describe("@ahademy/database schema and R2 key builders", () => {
 			"studio_flashcard_reviews"
 		)
 		expect(getTableName(studioQuizAttempts)).toBe("studio_quiz_attempts")
+		expect(getTableName(scheduleEntries)).toBe("schedule_entries")
+		expect(getTableName(scheduleOverrides)).toBe("schedule_overrides")
 		expect(Object.keys(authTables)).toEqual([
 			"users",
 			"sessions",
 			"accounts",
 			"verifications"
 		])
-		expect(Object.keys(ahademySchema).length).toBe(15)
+		expect(Object.keys(ahademySchema).length).toBe(17)
 	})
 
 	it("validates table rows using drizzle-orm/effect-schema", () => {
@@ -75,6 +81,49 @@ describe("@ahademy/database schema and R2 key builders", () => {
 		expect(decoded.conceptId).toBe("chem-10-mol-mass")
 		expect(decoded.version).toBe(1)
 		expect(decoded.articleMarkdown).toContain("### 1. Cơ chế Khoa học")
+
+		const decodedEntry = Schema.decodeUnknownSync(ScheduleEntrySelectSchema)({
+			entryId: "entry-math-mon",
+			userId: "user-1",
+			recurrenceKind: "recurring_weekly",
+			title: "Toán Đại số 12",
+			category: "school_class",
+			subject: "math",
+			teacherOrHost: "Cô Minh",
+			locationOrLink: "Phòng 302",
+			notes: null,
+			daysOfWeekJson: [1, 3, 5],
+			oneOffDate: null,
+			effectiveFrom: "2026-09-05",
+			effectiveUntil: null,
+			startMinute: 450,
+			endMinute: 540,
+			linkedConceptId: null,
+			linkedExamId: null,
+			createdAt: new Date("2026-11-22T01:00:00.000Z"),
+			updatedAt: new Date("2026-11-22T01:00:00.000Z")
+		})
+		expect(decodedEntry.entryId).toBe("entry-math-mon")
+		expect(decodedEntry.daysOfWeekJson).toEqual([1, 3, 5])
+
+		const decodedOverride = Schema.decodeUnknownSync(
+			ScheduleOverrideSelectSchema
+		)({
+			overrideId: "ovr-math-1",
+			userId: "user-1",
+			entryId: "entry-math-mon",
+			occurrenceDate: "2026-11-23",
+			overrideKind: "rescheduled",
+			replacementDate: "2026-11-24",
+			replacementStartMinute: 540,
+			replacementEndMinute: 630,
+			patchedTitle: "Toán Ôn thi",
+			patchedLocationOrLink: null,
+			patchedNotes: "Chuyển phòng",
+			updatedAt: new Date("2026-11-22T01:15:00.000Z")
+		})
+		expect(decodedOverride.overrideId).toBe("ovr-math-1")
+		expect(decodedOverride.replacementDate).toBe("2026-11-24")
 	})
 
 	it("builds deterministic R2 object keys for concepts, exams, and assets", () => {
