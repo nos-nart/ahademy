@@ -24,11 +24,13 @@
 		"@ahademy/config": "workspace:*",
 		"@effect/tsgo": "catalog:",
 		"@effect/vitest": "catalog:",
+		"@oxlint/plugins": "1.94.0",
 		"@typeonce/oxlint-plugin-effect-machine": "catalog:",
 		"@types/node": "catalog:",
 		"effect": "catalog:",
+		"oxlint": "1.94.0",
 		"typescript": "catalog:",
-		"vitest": "catalog:",
-		"vite-plus": "catalog:"
+		"vite-plus": "catalog:",
+		"vitest": "catalog:"
 	}
 }

@@ -1,18 +1,42 @@
 import { defineConfig } from "vite-plus"
 import { AHADEMY_OXLINT_OVERRIDES, AHADEMY_OXLINT_RULES } from "./packages/config/oxlint"
 
+const SHARED_IGNORE_PATTERNS = [
+	".agent/**",
+	".agents/**",
+	".claude/**",
+	".codex/**",
+	".continue/**",
+	".cursor/**",
+	".gemini/**",
+	".opencode/**",
+	".pi/**",
+	".repos/**",
+	".roo/**",
+	".scratch/**",
+	".superpowers/**",
+	".windsurf/**",
+	"**/dist/**",
+	"**/paraglide/**",
+	"tools/oxlint/anti-slop/**"
+]
+
 export default defineConfig({
 	fmt: {
-		ignorePatterns: [".repos/**", "**/dist/**", "**/paraglide/**"]
+		ignorePatterns: [...SHARED_IGNORE_PATTERNS]
 	},
 	lint: {
-		ignorePatterns: [".repos", ".repos/**", "**/dist/**", "**/paraglide/**"],
+		ignorePatterns: [".repos", ...SHARED_IGNORE_PATTERNS],
 		plugins: ["import"],
 		jsPlugins: [
 			"@typeonce/oxlint-plugin-effect-machine",
 			{
 				name: "vite-plus",
 				specifier: "vite-plus/oxlint-plugin"
+			},
+			{
+				name: "anti-slop",
+				specifier: "./tools/oxlint/anti-slop/index.ts"
 			},
 			"./packages/config/oxlint/index.ts"
 		],
@@ -26,6 +50,21 @@ export default defineConfig({
 			"effect-machine/no-nondeterministic-planning": "error",
 			"effect-machine/no-redundant-resolve": "error",
 			"effect-machine/prefer-inline-handle": "error",
+			"anti-slop/no-chained-type-assertions": "error",
+			"anti-slop/no-conditional-empty-object-spread": "error",
+			"anti-slop/no-known-value-widening": "error",
+			"anti-slop/no-module-mocking": "error",
+			"anti-slop/no-object-parameters": "error",
+			"anti-slop/no-reflect-apply": "error",
+			"anti-slop/no-reflect-get": "error",
+			"anti-slop/no-runtime-typeof": "error",
+			"anti-slop/no-shape-in-symbol-names": "error",
+			"anti-slop/no-unknown-parameters": "error",
+			"anti-slop/no-unknown-returns": "error",
+			"anti-slop/no-unknown-type-aliases": "error",
+			"anti-slop/no-unsafe-dictionary-type": "error",
+			"anti-slop/no-widen-then-assert": "error",
+			"anti-slop/require-safety-comment-for-type-assertion": "error",
 			...AHADEMY_OXLINT_RULES
 		},
 		overrides: [...AHADEMY_OXLINT_OVERRIDES],
