@@ -551,6 +551,7 @@ function MindMapTreeViewerBody({
 	const isCanvas = surface === "canvas"
 	const importInputRef = useRef<HTMLInputElement | null>(null)
 	const inspectorTitleInputRef = useRef<HTMLInputElement | null>(null)
+	const crossLinkLabelInputRef = useRef<HTMLInputElement | null>(null)
 	const pendingPatchRef = useRef<PendingNodePatch | null>(null)
 	const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 	const send = useAtomSet(machine.send)
@@ -994,12 +995,22 @@ function MindMapTreeViewerBody({
 	}
 
 	const syncInspectorTitleForTree = (tree: MindMapNode) => {
-		if (inspectorTitleInputRef.current === null) {
-			return
+		if (inspectorTitleInputRef.current !== null) {
+			const restoredTrail = resolveMindMapNodePath(tree, selectedNodeId)
+			const restoredNode = restoredTrail[restoredTrail.length - 1] ?? tree
+			inspectorTitleInputRef.current.value = restoredNode.label
 		}
-		const restoredTrail = resolveMindMapNodePath(tree, selectedNodeId)
-		const restoredNode = restoredTrail[restoredTrail.length - 1] ?? tree
-		inspectorTitleInputRef.current.value = restoredNode.label
+		if (
+			crossLinkLabelInputRef.current !== null &&
+			selectedCrossLinkId !== null
+		) {
+			const restoredLink = (tree.crossLinks ?? []).find(
+				(link) => link.id === selectedCrossLinkId
+			)
+			if (restoredLink !== undefined) {
+				crossLinkLabelInputRef.current.value = restoredLink.label ?? ""
+			}
+		}
 	}
 
 	const handleUndo = () => {
@@ -1177,6 +1188,7 @@ function MindMapTreeViewerBody({
 			breadcrumb={breadcrumb}
 			inspectorViewMode={inspectorViewMode}
 			titleInputRef={inspectorTitleInputRef}
+			crossLinkLabelInputRef={crossLinkLabelInputRef}
 			inspectorFooter={inspectorFooter}
 			onPatchTitle={(nodeId, label) => scheduleNodePatch({ nodeId, label })}
 			onPatchDetail={(nodeId, detailMarkdown) =>

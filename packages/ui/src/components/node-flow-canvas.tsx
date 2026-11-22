@@ -1092,7 +1092,6 @@ export function NodeFlowCanvas({
 				}}
 			>
 				<svg
-					aria-hidden="true"
 					data-slot="mind-map-edges-svg"
 					width={Math.max(layout.width, 360)}
 					height={Math.max(layout.height, 200)}
@@ -1131,6 +1130,7 @@ export function NodeFlowCanvas({
 							return (
 								<path
 									key={edge.id}
+									aria-hidden="true"
 									data-edge-kind="tree"
 									data-from-id={edge.fromId}
 									data-to-id={edge.toId}
@@ -1155,6 +1155,7 @@ export function NodeFlowCanvas({
 								data-selected={isSelectedLink ? "true" : undefined}
 							>
 								<path
+									aria-hidden="true"
 									d={edge.d}
 									fill="none"
 									stroke="var(--color-primary-border)"
@@ -1194,6 +1195,7 @@ export function NodeFlowCanvas({
 
 					{draftWirePath !== null ? (
 						<path
+							aria-hidden="true"
 							data-slot="mind-map-draft-wire"
 							d={draftWirePath}
 							fill="none"

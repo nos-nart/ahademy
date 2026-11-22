@@ -4,9 +4,11 @@ import { Cause, Deferred, Effect, Exit, Layer, Schema } from "effect"
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity"
 import { describe, expect, it } from "vite-plus/test"
 import {
+	ConceptId,
 	decodeStudentScheduleSnapshotJson,
 	DEFAULT_SCHEDULE_ANCHOR_DATE,
 	encodeStudentScheduleSnapshotJson,
+	ExamId,
 	MAX_SCHEDULE_UNDO_HISTORY,
 	PendingRecurringScopeAction,
 	projectScheduleRange,
@@ -3947,5 +3949,130 @@ describe("StudentScheduleMachine", () => {
 			expect(harness.getCloudSnapshot(userId).entries).toEqual([cloudEntry])
 			expect(harness.getLocalSnapshot().entries).toEqual([cloudEntry])
 		}
+	})
+
+	it("preserves linkedConceptId, linkedExamId, effectiveFrom, effectiveUntil on dialog edits and clears locationOrLink/notes on OnlyThisDate overrides", async () => {
+		const seededEntry: ScheduleEntry = {
+			_tag: "RecurringWeeklyEntry",
+			entryId: ScheduleEntryId.make("rec-meta-1"),
+			title: "Ôn thi Vật lí",
+			category: "study_block",
+			daysOfWeek: [1, 3],
+			effectiveFrom: "2026-11-01",
+			effectiveUntil: "2026-12-31",
+			startMinute: 480,
+			endMinute: 570,
+			locationOrLink: "Phòng A201",
+			notes: "Mang máy tính bỏ túi",
+			linkedConceptId: ConceptId.make("phys-osc-01"),
+			linkedExamId: ExamId.make("exam-phys-01"),
+			updatedAtEpochMs: 1_000
+		}
+		const harness = createMockSchedulePersistenceHarness({
+			initialLocalRaw: encodeStudentScheduleSnapshotJson({
+				entries: [seededEntry],
+				overrides: []
+			})
+		})
+
+		const finalState = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function* () {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 1
+					)
+
+					// Edit recurring series without re-supplying linkedConceptId/linkedExamId/effectiveFrom/effectiveUntil
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "edit",
+							entryId: seededEntry.entryId,
+							occurrenceDate: "2026-11-23",
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Ôn thi Vật lí nâng cao",
+							category: "study_block",
+							locationOrLink: "Phòng A201",
+							notes: "Mang máy tính bỏ túi",
+							date: "2026-11-23",
+							daysOfWeek: [1, 3],
+							startMinute: 480,
+							endMinute: 570
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "every_week"
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries[0]?.title === "Ôn thi Vật lí nâng cao"
+					)
+
+					// Clear locationOrLink and notes for ONLY 2026-11-23
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "edit",
+							entryId: seededEntry.entryId,
+							occurrenceDate: "2026-11-23",
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Ôn thi Vật lí nâng cao",
+							category: "study_block",
+							locationOrLink: "",
+							notes: "",
+							date: "2026-11-23",
+							daysOfWeek: [1, 3],
+							startMinute: 480,
+							endMinute: 570
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "only_this_date"
+						})
+					)
+					const settled = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.overrides.length === 1
+					)
+					return settled.state
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+
+		const updated = finalState.value.entries[0]
+		expect(updated?._tag).toBe("RecurringWeeklyEntry")
+		if (updated?._tag === "RecurringWeeklyEntry") {
+			expect(updated.effectiveFrom).toBe("2026-11-01")
+			expect(updated.effectiveUntil).toBe("2026-12-31")
+			expect(updated.linkedConceptId).toBe("phys-osc-01")
+			expect(updated.linkedExamId).toBe("exam-phys-01")
+		}
+
+		const projected = projectScheduleRange(
+			finalState.value.entries,
+			finalState.value.overrides,
+			"2026-11-23",
+			3
+		)
+		const mon = projected.find((occ) => occ.date === "2026-11-23")
+		const wed = projected.find((occ) => occ.date === "2026-11-25")
+		expect(mon).toBeDefined()
+		expect(wed).toBeDefined()
+		expect(mon?.locationOrLink).toBeUndefined()
+		expect(mon?.notes).toBeUndefined()
+		expect(wed?.locationOrLink).toBe("Phòng A201")
+		expect(wed?.notes).toBe("Mang máy tính bỏ túi")
 	})
 })

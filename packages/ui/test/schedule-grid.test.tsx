@@ -188,16 +188,16 @@ describe("ScheduleGrid", () => {
 		)
 
 		const spanA = screen.getByRole("button", {
-			name: "Toán nâng cao, Monday 23 Nov 08:00 to 09:30"
+			name: "Toán nâng cao, Monday 23 Nov 08:00–09:30"
 		})
 		const spanB = screen.getByRole("button", {
-			name: "Họp CLB Robotics, Monday 23 Nov 08:30 to 10:00"
+			name: "Họp CLB Robotics, Monday 23 Nov 08:30–10:00"
 		})
 		const spanShort = screen.getByRole("button", {
-			name: "Kiểm tra 15 phút, Tuesday 24 Nov 10:00 to 10:45"
+			name: "Kiểm tra 15 phút, Tuesday 24 Nov 10:00–10:45"
 		})
 		const spanFull = screen.getByRole("button", {
-			name: "Học thêm Vật lí, Tuesday 24 Nov 18:00 to 19:30"
+			name: "Học thêm Vật lí, Tuesday 24 Nov 18:00–19:30"
 		})
 
 		expect(spanA.getAttribute("data-lanes")).toBe("2")
@@ -246,7 +246,7 @@ describe("ScheduleGrid", () => {
 		)
 
 		const span = screen.getByRole("button", {
-			name: "Hóa học, Monday 23 Nov 08:00 to 09:00"
+			name: "Hóa học, Monday 23 Nov 08:00–09:00"
 		})
 
 		fireEvent.keyDown(span, { key: "ArrowDown" })
@@ -319,7 +319,7 @@ describe("ScheduleGrid", () => {
 			return
 		}
 		const span = screen.getByRole("button", {
-			name: "Tự học Giải tích, Monday 23 Nov 08:00 to 09:00"
+			name: "Tự học Giải tích, Monday 23 Nov 08:00–09:00"
 		})
 		const endEdge = span.querySelector<HTMLElement>('[data-span-edge="end"]')
 		expect(endEdge).not.toBeNull()

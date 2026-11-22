@@ -91,7 +91,7 @@ export const whiteboardApplyOpsToolDef = toolDefinition({
 export const mindmapApplyOpsToolDef = toolDefinition({
 	name: "mindmap_apply_ops",
 	description:
-		"Apply hierarchical tree operations (replace_tree, add_branch, update_node, delete_node, focus_node) to the student's live Study Studio mind map and return the updated compact outline.",
+		"Apply hierarchical and spatial operations (replace_tree, add_branch, update_node, delete_node, focus_node, connect_nodes, disconnect_nodes, move_node, tidy_layout) to the student's live Study Studio mind map and return the updated compact outline.",
 	inputSchema: toolSchema(MindMapApplyOpsInputSchema),
 	outputSchema: toolSchema(MindMapApplyOpsOutputSchema)
 })

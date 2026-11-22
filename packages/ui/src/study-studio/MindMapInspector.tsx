@@ -178,6 +178,7 @@ export interface MindMapInspectorProps {
 	readonly breadcrumb: string
 	readonly inspectorViewMode: MindMapInspectorViewMode
 	readonly titleInputRef: RefObject<HTMLInputElement | null>
+	readonly crossLinkLabelInputRef: RefObject<HTMLInputElement | null>
 	readonly inspectorFooter?: ReactNode | undefined
 	readonly onPatchTitle: (nodeId: string, label: string) => void
 	readonly onPatchDetail: (nodeId: string, detailMarkdown: string) => void
@@ -209,6 +210,7 @@ export function MindMapInspector({
 	breadcrumb,
 	inspectorViewMode,
 	titleInputRef,
+	crossLinkLabelInputRef,
 	inspectorFooter,
 	onPatchTitle,
 	onPatchDetail,
@@ -286,6 +288,22 @@ export function MindMapInspector({
 							{copy.crossLinkLabelHeading}
 						</label>
 						<Input
+							ref={(input) => {
+								crossLinkLabelInputRef.current = input
+								if (input === null) {
+									return
+								}
+								if (
+									typeof document !== "undefined" &&
+									document.activeElement === input
+								) {
+									return
+								}
+								const expected = selectedCrossLink.label ?? ""
+								if (input.value !== expected) {
+									input.value = expected
+								}
+							}}
 							id={`cross-link-label-${selectedCrossLink.id}`}
 							key={selectedCrossLink.id}
 							data-slot="mind-map-cross-link-label-input"

@@ -9,6 +9,7 @@ import {
 	type IsoDateString,
 	parseIsoDateParts,
 	projectScheduleRange,
+	SCHEDULE_CATEGORY_STYLE_TABLE,
 	type ScheduleSyncStatus,
 	selectUpcomingOccurrences,
 	StudentScheduleEvents,
@@ -23,7 +24,6 @@ import {
 	ResizableHandle,
 	ResizablePanel,
 	ResizablePanelGroup,
-	SCHEDULE_CATEGORY_STYLE_CLASSES,
 	ScheduleGrid,
 	type ScheduleGridCopy,
 	type ScheduleGridDayColumn
@@ -61,11 +61,7 @@ export interface StudentScheduleWorkspaceProps {
 const initializedAnchorMachines = new WeakSet<object>()
 
 function getLocalTodayIsoDate(): IsoDateString {
-	const now = new Date()
-	const year = String(now.getFullYear()).padStart(4, "0")
-	const month = String(now.getMonth() + 1).padStart(2, "0")
-	const day = String(now.getDate()).padStart(2, "0")
-	return `${year}-${month}-${day}`
+	return localDateToIsoDate(new Date())
 }
 
 function getLocalCurrentMinute(): number {
@@ -516,7 +512,7 @@ export function StudentScheduleWorkspace({
 								<ul className="space-y-1.5">
 									{ALL_SCHEDULE_BLOCK_CATEGORIES.map((category) => {
 										const isChecked = visibleCategorySet.has(category)
-										const styleSpec = SCHEDULE_CATEGORY_STYLE_CLASSES[category]
+										const styleSpec = SCHEDULE_CATEGORY_STYLE_TABLE[category]
 										const minutes = weeklyMinutesByCategory[category]
 										return (
 											<li
@@ -569,7 +565,7 @@ export function StudentScheduleWorkspace({
 									<ul className="space-y-1.5">
 										{upcomingOccurrences.map((occurrence) => {
 											const styleSpec =
-												SCHEDULE_CATEGORY_STYLE_CLASSES[occurrence.category]
+												SCHEDULE_CATEGORY_STYLE_TABLE[occurrence.category]
 											const weekday = getIsoWeekdayForDate(occurrence.date)
 											return (
 												<li key={occurrence.occurrenceKey}>

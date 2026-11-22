@@ -392,6 +392,12 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			container.querySelector('[data-edge-kind="cross_link"]')
 		).not.toBeNull()
 
+		// SVG container must NOT hide focusable cross-link hit buttons from assistive tech
+		const edgesSvg = container.querySelector(
+			'[data-slot="mind-map-edges-svg"]'
+		) as SVGSVGElement
+		expect(edgesSvg.getAttribute("aria-hidden")).toBeNull()
+
 		// Click cross-link hit path -> MindMapInspector switches to cross-link editor
 		const linkHit = container.querySelector(
 			'[data-slot="mind-map-cross-link-hit"]'
@@ -404,7 +410,7 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			).not.toBeNull()
 		})
 
-		// Update cross-link label
+		// Update cross-link label and verify Undo/Redo syncs the input value
 		const labelInput = container.querySelector(
 			'[data-slot="mind-map-cross-link-label-input"]'
 		) as HTMLInputElement
@@ -415,6 +421,21 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 				'[data-slot="mind-map-cross-link-label"]'
 			)
 			expect(pill?.textContent).toBe("Restoring force")
+		})
+
+		const undoBtn = container.querySelector(
+			'[data-slot="mind-map-undo-btn"]'
+		) as HTMLButtonElement
+		const redoBtn = container.querySelector(
+			'[data-slot="mind-map-redo-btn"]'
+		) as HTMLButtonElement
+		fireEvent.click(undoBtn)
+		await waitFor(() => {
+			expect(labelInput.value).toBe("Physical model")
+		})
+		fireEvent.click(redoBtn)
+		await waitFor(() => {
+			expect(labelInput.value).toBe("Restoring force")
 		})
 
 		// Pressing Delete while a cross-link is selected deletes ONLY the cross-link, keeping both nodes

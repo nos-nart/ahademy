@@ -3,6 +3,7 @@
 @import "@fontsource-variable/space-grotesk";
 
 @source "../../ui/src";
+@source "../../domain/src/domains/schedule";
 @source "../../../apps/web/src";
 
 @custom-variant not-disabled (&:not(:disabled));

@@ -55,10 +55,13 @@ const buildOptionalOccurrenceMetadata = (fields: {
 	...(fields.teacherOrHost !== undefined
 		? { teacherOrHost: fields.teacherOrHost }
 		: {}),
-	...(fields.locationOrLink !== undefined
+	...(fields.locationOrLink !== undefined &&
+	fields.locationOrLink.trim().length > 0
 		? { locationOrLink: fields.locationOrLink }
 		: {}),
-	...(fields.notes !== undefined ? { notes: fields.notes } : {}),
+	...(fields.notes !== undefined && fields.notes.trim().length > 0
+		? { notes: fields.notes }
+		: {}),
 	...(fields.linkedConceptId !== undefined
 		? { linkedConceptId: fields.linkedConceptId }
 		: {}),

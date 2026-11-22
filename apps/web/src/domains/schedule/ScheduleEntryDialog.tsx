@@ -286,10 +286,8 @@ function ScheduleEntryForm({
 				...(value.teacherOrHost.trim().length > 0
 					? { teacherOrHost: value.teacherOrHost.trim() }
 					: {}),
-				...(value.locationOrLink.trim().length > 0
-					? { locationOrLink: value.locationOrLink.trim() }
-					: {}),
-				...(value.notes.trim().length > 0 ? { notes: value.notes.trim() } : {}),
+				locationOrLink: value.locationOrLink.trim(),
+				notes: value.notes.trim(),
 				date: value.date,
 				...(value.recurrenceKind === "RecurringWeeklyEntry" &&
 				nonEmptyDays !== undefined

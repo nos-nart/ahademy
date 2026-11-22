@@ -4,11 +4,10 @@ import {
 	formatScheduleMinute,
 	type IsoDateString,
 	type ProjectedScheduleOccurrence,
+	SCHEDULE_CATEGORY_STYLE_TABLE,
 	SCHEDULE_MAX_MINUTE,
 	SCHEDULE_MIN_MINUTE,
 	SCHEDULE_MINUTE_STEP,
-	type ScheduleBlockCategory,
-	type ScheduleCategoryStyleSpec,
 	type ScheduleMinute
 } from "@ahademy/domain"
 import {
@@ -27,64 +26,6 @@ export const SCHEDULE_DEFAULT_START_MINUTE = 360
 export const SCHEDULE_DEFAULT_END_MINUTE = 1320
 export const SCHEDULE_HOUR_HEIGHT_PX = 52
 export const SCHEDULE_SHORT_SPAN_THRESHOLD_MINUTES = 45
-
-/**
- * Concrete Tailwind utility classes for schedule categories kept inside
- * `packages/ui/src` so Tailwind v4 (`@source "../../ui/src"`) always emits
- * every dot, border, surface tint, and badge class into the stylesheet.
- */
-export const SCHEDULE_CATEGORY_STYLE_CLASSES: Readonly<
-	Record<ScheduleBlockCategory, ScheduleCategoryStyleSpec>
-> = {
-	school_class: {
-		category: "school_class",
-		hueToken: "primary",
-		accentBorderClass: "border-l-primary-border",
-		tintSurfaceClass: "bg-primary/12 border-primary-border/60",
-		dotClass: "bg-primary",
-		badgeClass: "bg-primary/15 text-primary-border border-primary-border/50",
-		inkClass: "text-foreground"
-	},
-	extra_class: {
-		category: "extra_class",
-		hueToken: "warning",
-		accentBorderClass: "border-l-warning-border",
-		tintSurfaceClass: "bg-warning/15 border-warning-border/60",
-		dotClass: "bg-warning",
-		badgeClass:
-			"bg-warning/15 text-warning-foreground border-warning-border/50",
-		inkClass: "text-foreground"
-	},
-	meeting: {
-		category: "meeting",
-		hueToken: "violet",
-		accentBorderClass: "border-l-violet-600",
-		tintSurfaceClass: "bg-violet-500/12 border-violet-600/50",
-		dotClass: "bg-violet-600",
-		badgeClass: "bg-violet-500/15 text-violet-700 border-violet-600/40",
-		inkClass: "text-foreground"
-	},
-	study_block: {
-		category: "study_block",
-		hueToken: "success",
-		accentBorderClass: "border-l-success-border",
-		tintSurfaceClass: "bg-success/12 border-success-border/60",
-		dotClass: "bg-success",
-		badgeClass:
-			"bg-success/15 text-success-foreground border-success-border/50",
-		inkClass: "text-foreground"
-	},
-	exam_deadline: {
-		category: "exam_deadline",
-		hueToken: "destructive",
-		accentBorderClass: "border-l-destructive-border",
-		tintSurfaceClass: "bg-destructive/15 border-destructive-border/60",
-		dotClass: "bg-destructive-border",
-		badgeClass:
-			"bg-destructive/15 text-destructive-foreground border-destructive-border/50",
-		inkClass: "text-foreground"
-	}
-}
 
 export interface ScheduleGridDayColumn {
 	readonly date: IsoDateString
@@ -263,7 +204,7 @@ const scheduleGridPrimitive = definePrimitive({
 					}
 					if (details.action === "delete") {
 						opts.onDeleteCommit(details.id)
-						return false
+						return details.reason === "move-key"
 					}
 					const changed = nextSpans.find((item) => item.id === details.id)
 					if (changed === undefined) {
@@ -271,8 +212,11 @@ const scheduleGridPrimitive = definePrimitive({
 					}
 					if (details.action === "move") {
 						opts.onMoveCommit(changed)
-					} else if (details.action === "resize") {
+						return details.reason === "move-key"
+					}
+					if (details.action === "resize") {
 						opts.onResizeCommit(changed)
+						return details.reason === "move-key"
 					}
 					return false
 				}
@@ -281,6 +225,7 @@ const scheduleGridPrimitive = definePrimitive({
 
 		return {
 			spans,
+			getEventRoleDescription: () => context.options().eventRoleDescription,
 			selectSpan: (spanId: string | null, event?: Event) =>
 				change("selectedSpanId", spanId, {
 					reason: "span-select",
@@ -321,7 +266,7 @@ const scheduleGridPrimitive = definePrimitive({
 					...api.spans.spanAttrs(state, key),
 					role: "button",
 					tabindex: "0",
-					"aria-roledescription": "event",
+					"aria-roledescription": api.getEventRoleDescription(),
 					style
 				}
 			},
@@ -389,12 +334,12 @@ function ScheduleGridSpanItem({
 		)
 	}
 
-	const styleSpec = SCHEDULE_CATEGORY_STYLE_CLASSES[occurrence.category]
+	const styleSpec = SCHEDULE_CATEGORY_STYLE_TABLE[occurrence.category]
 	const laneCount = lane?.lanes ?? 1
 	const isShort =
 		durationMinutes <= SCHEDULE_SHORT_SPAN_THRESHOLD_MINUTES ||
 		(viewMode === "week" && laneCount > 1)
-	const accessibleLabel = `${occurrence.title}, ${day.accessibleLabel} ${formatScheduleMinute(span.start)} to ${formatScheduleMinute(span.end)}`
+	const accessibleLabel = `${occurrence.title}, ${day.accessibleLabel} ${formatScheduleMinute(span.start)}–${formatScheduleMinute(span.end)}`
 	const metaLine = [occurrence.teacherOrHost, occurrence.locationOrLink]
 		.filter((part): part is string => part !== undefined && part.trim().length > 0)
 		.join(" · ")
@@ -679,7 +624,7 @@ export function ScheduleGrid({
 		const occ = current.occurrencesByKey.get(span.id)
 		const dayLabel = current.dayByDate.get(span.track)?.accessibleLabel ?? span.track
 		const title = occ?.title ?? current.copy.draftBlockLabel
-		return `${title}, ${dayLabel} ${formatScheduleMinute(span.start)} to ${formatScheduleMinute(span.end)}`
+		return `${title}, ${dayLabel} ${formatScheduleMinute(span.start)}–${formatScheduleMinute(span.end)}`
 	}, [])
 
 	const handleDrawCommit = React.useCallback((span: InternalScheduleSpan) => {

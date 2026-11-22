@@ -5,7 +5,6 @@ import {
 	SCHEDULE_CATEGORY_STYLE_TABLE
 } from "@ahademy/domain"
 import { describe, expect, it } from "vite-plus/test"
-import { SCHEDULE_CATEGORY_STYLE_CLASSES } from "../src/components/schedule-grid"
 
 describe("@ahademy/tailwind nos-ui theme and typography", () => {
 	it("defines Space Grotesk, Playfair Display, base border-color reset, bg-grid-pattern, and nos-ui elevate utilities", () => {
@@ -36,26 +35,31 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 		expect(css).toContain("::view-transition-new(root)")
 	})
 
-	it("declares every schedule category Tailwind utility class inside Tailwind-scanned UI sources", () => {
-		const scheduleGridPath = resolve(
+	it("scans packages/domain/src/domains/schedule via @source so every SCHEDULE_CATEGORY_STYLE_TABLE utility compiles", () => {
+		const themePath = resolve(
 			import.meta.dirname,
-			"../src/components/schedule-grid.tsx"
+			"../../tailwind/src/theme.css"
 		)
-		const scheduleGridSource = readFileSync(scheduleGridPath, "utf8")
+		const css = readFileSync(themePath, "utf8")
+		expect(css).toContain('@source "../../domain/src/domains/schedule";')
+
+		const scheduleSchemaPath = resolve(
+			import.meta.dirname,
+			"../../domain/src/domains/schedule/schema.ts"
+		)
+		const scheduleSchemaSource = readFileSync(scheduleSchemaPath, "utf8")
 
 		for (const category of ALL_SCHEDULE_BLOCK_CATEGORIES) {
-			const domainSpec = SCHEDULE_CATEGORY_STYLE_TABLE[category]
-			const uiSpec = SCHEDULE_CATEGORY_STYLE_CLASSES[category]
-			expect(uiSpec).toEqual(domainSpec)
+			const spec = SCHEDULE_CATEGORY_STYLE_TABLE[category]
 			for (const classList of [
-				uiSpec.accentBorderClass,
-				uiSpec.tintSurfaceClass,
-				uiSpec.dotClass,
-				uiSpec.badgeClass,
-				uiSpec.inkClass
+				spec.accentBorderClass,
+				spec.tintSurfaceClass,
+				spec.dotClass,
+				spec.badgeClass,
+				spec.inkClass
 			]) {
 				for (const token of classList.split(/\s+/).filter(Boolean)) {
-					expect(scheduleGridSource).toContain(token)
+					expect(scheduleSchemaSource).toContain(token)
 				}
 			}
 		}

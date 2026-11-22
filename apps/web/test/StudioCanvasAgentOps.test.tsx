@@ -4,6 +4,7 @@ import {
 	createStudioCanvasServerTools,
 	emptyWhiteboardScene,
 	makeByokTanStackAdapter,
+	mindmapApplyOpsToolDef,
 	type MindMapNode,
 	MindMapViewerEvents,
 	StemWhiteboardEvents,
@@ -572,26 +573,158 @@ describe("Shared concept studio machine atoms & agent ops", () => {
 		registry.dispose()
 	})
 
-	it("applies AI Tutor spatial MindMap ops (move_node, connect_nodes, tidy_layout) and preserves dragged layout + cross-links across concept reload", () => {
+	it("applies AI Tutor spatial MindMap ops (move_node, connect_nodes, tidy_layout) through createStudioCanvasServerTools and preserves dragged layout + cross-links across concept reload", async () => {
 		const registry = AtomRegistry.make()
+		expect(mindmapApplyOpsToolDef.description).toContain("connect_nodes")
+		expect(mindmapApplyOpsToolDef.description).toContain("move_node")
+		expect(mindmapApplyOpsToolDef.description).toContain("tidy_layout")
 
-		const spatialResult = applyConceptMindMapOps(
-			registry,
-			TEST_CONCEPT_ID,
-			[
-				{ op: "move_node", nodeId: "0.0", x: 185, y: 92 },
-				{
-					op: "connect_nodes",
-					fromNodeId: "0.0",
-					toNodeId: "0.1",
-					label: "Ảnh hưởng mạch ngoài"
+		const controller: StudioCanvasAgentController = {
+			readCanvas: () => {
+				const scene = readConceptWhiteboardScene(
+					registry,
+					TEST_CONCEPT_ID,
+					emptyWhiteboardScene()
+				)
+				const root = readConceptMindMapRoot(
+					registry,
+					TEST_CONCEPT_ID,
+					INITIAL_MINDMAP
+				)
+				const shapes = toFocusedWhiteboardShapes(scene)
+				return {
+					activeTool: "mindmap",
+					viewport: scene.view ?? { x: 0, y: 0, zoom: 1 },
+					shapeCount: shapes.length,
+					shapes,
+					mindmapOutline: toCompactMindMapOutline(root),
+					selectedNodeId: root.id
 				}
-			],
-			INITIAL_MINDMAP
-		)
+			},
+			applyWhiteboardOps: ({ ops }) => {
+				const res = applyConceptWhiteboardOps(registry, TEST_CONCEPT_ID, ops, {
+					fallbackScene: emptyWhiteboardScene()
+				})
+				return {
+					ok: res.ok,
+					appliedCount: res.appliedCount,
+					createdIds: res.createdIds,
+					removedIds: res.removedIds,
+					shapes: res.shapes,
+					adjusted: res.adjusted,
+					lints: res.lints,
+					didFitView: res.didFitView
+				}
+			},
+			applyMindMapOps: ({ ops }) => {
+				const res = applyConceptMindMapOps(
+					registry,
+					TEST_CONCEPT_ID,
+					ops,
+					INITIAL_MINDMAP
+				)
+				return {
+					ok: res.ok,
+					changed: res.changed,
+					focusNodeId: res.focusNodeId,
+					outline: res.outline
+				}
+			},
+			focusTool: () => ({ ok: true, activeTool: "mindmap" })
+		}
 
-		expect(spatialResult.changed).toBe(true)
-		expect(spatialResult.ok).toBe(true)
+		const createSse = (frames: ReadonlyArray<string>): Response => {
+			const encoder = new TextEncoder()
+			const stream = new ReadableStream<Uint8Array>({
+				start(ctrl) {
+					ctrl.enqueue(
+						encoder.encode(frames.map((f) => `data: ${f}\n\n`).join(""))
+					)
+					ctrl.close()
+				}
+			})
+			return new Response(stream, {
+				status: 200,
+				headers: { "Content-Type": "text/event-stream" }
+			})
+		}
+
+		let callCount = 0
+		const mockFetch: typeof globalThis.fetch = async () => {
+			callCount += 1
+			if (callCount === 1) {
+				return createSse([
+					JSON.stringify({
+						choices: [
+							{
+								delta: {
+									tool_calls: [
+										{
+											index: 0,
+											id: "call_mm_spatial",
+											type: "function",
+											function: {
+												name: "mindmap_apply_ops",
+												arguments: JSON.stringify({
+													ops: [
+														{ op: "move_node", nodeId: "0.0", x: 185, y: 92 },
+														{
+															op: "connect_nodes",
+															fromNodeId: "0.0",
+															toNodeId: "0.1",
+															label: "Ảnh hưởng mạch ngoài"
+														}
+													]
+												})
+											}
+										}
+									]
+								},
+								finish_reason: "tool_calls"
+							}
+						]
+					}),
+					"[DONE]"
+				])
+			}
+			return createSse([
+				JSON.stringify({
+					choices: [
+						{
+							delta: {
+								content: "Đã di chuyển nhánh và nối liên kết chéo trên sơ đồ tư duy!"
+							},
+							finish_reason: "stop"
+						}
+					]
+				}),
+				"[DONE]"
+			])
+		}
+
+		const adapter = makeByokTanStackAdapter({
+			provider: "openai",
+			apiKey: "sk-test-mindmap-spatial",
+			model: "gpt-4.1-mini",
+			fetchFn: mockFetch
+		})
+
+		const chunks = await Effect.runPromise(
+			Stream.runCollect(
+				streamByokFollowUpWithTanStackAi({
+					adapter,
+					studentQuestion: "Di chuyển nhánh 0.0 và nối chéo tới 0.1",
+					tools: createStudioCanvasServerTools(controller),
+					extraSystemPrompts: [buildStudentCanvasAgentPrompt("vi")]
+				})
+			)
+		)
+		const replyText = [...chunks]
+			.filter((c) => c.type === EventType.TEXT_MESSAGE_CONTENT)
+			.map((c) => c.delta)
+			.join("")
+		expect(replyText).toContain("liên kết chéo")
+
 		const liveSpatialRoot = readConceptMindMapRoot(
 			registry,
 			TEST_CONCEPT_ID,

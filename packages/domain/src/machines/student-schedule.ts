@@ -11,6 +11,7 @@ import {
 } from "../ids"
 import { SchedulePersistenceService } from "../domains/schedule/persistence-service"
 import {
+	ALL_ISO_WEEKDAYS,
 	ALL_SCHEDULE_BLOCK_CATEGORIES,
 	CancelledOccurrence,
 	compactOptionalScheduleString,
@@ -311,20 +312,10 @@ const sortUniqueWeekdays = (
 	days: ReadonlyArray<IsoWeekday>,
 	fallback: IsoWeekday
 ): readonly [IsoWeekday, ...Array<IsoWeekday>] => {
-	const unique = ALL_ISO_WEEKDAYS_ORDER.filter((day) => days.includes(day))
+	const unique = ALL_ISO_WEEKDAYS.filter((day) => days.includes(day))
 	const [first, ...rest] = unique
 	return first !== undefined ? [first, ...rest] : [fallback]
 }
-
-const ALL_ISO_WEEKDAYS_ORDER: readonly [
-	IsoWeekday,
-	IsoWeekday,
-	IsoWeekday,
-	IsoWeekday,
-	IsoWeekday,
-	IsoWeekday,
-	IsoWeekday
-] = [1, 2, 3, 4, 5, 6, 7]
 
 const resolveEditTargetEntry = (
 	root: StudentScheduleRootData,
@@ -599,6 +590,13 @@ const planSubmitEditorDialog = (
 				? root.editorDialog.sourceOverrideId
 				: undefined)
 		const trimmedTitle = event.title.trim()
+		const preservedEffectiveFrom =
+			event.effectiveFrom ?? existing.effectiveFrom
+		const preservedEffectiveUntil =
+			event.effectiveUntil ?? existing.effectiveUntil
+		const preservedLinkedConceptId =
+			event.linkedConceptId ?? existing.linkedConceptId
+		const preservedLinkedExamId = event.linkedExamId ?? existing.linkedExamId
 		const nextPending: PendingRecurringScopeAction = {
 			_tag: "EditOccurrence",
 			entryId: existing.entryId,
@@ -620,20 +618,20 @@ const planSubmitEditorDialog = (
 				? { daysOfWeek: event.daysOfWeek }
 				: {}),
 			...(event.recurrenceKind === "RecurringWeeklyEntry" &&
-			event.effectiveFrom !== undefined
-				? { effectiveFrom: event.effectiveFrom }
+			preservedEffectiveFrom !== undefined
+				? { effectiveFrom: preservedEffectiveFrom }
 				: {}),
 			...(event.recurrenceKind === "RecurringWeeklyEntry" &&
-			event.effectiveUntil !== undefined
-				? { effectiveUntil: event.effectiveUntil }
+			preservedEffectiveUntil !== undefined
+				? { effectiveUntil: preservedEffectiveUntil }
 				: {}),
 			startMinute: event.startMinute,
 			endMinute: event.endMinute,
-			...(event.linkedConceptId !== undefined
-				? { linkedConceptId: event.linkedConceptId }
+			...(preservedLinkedConceptId !== undefined
+				? { linkedConceptId: preservedLinkedConceptId }
 				: {}),
-			...(event.linkedExamId !== undefined
-				? { linkedExamId: event.linkedExamId }
+			...(preservedLinkedExamId !== undefined
+				? { linkedExamId: preservedLinkedExamId }
 				: {})
 		}
 		return {
@@ -661,8 +659,8 @@ const planSubmitEditorDialog = (
 		effectiveUntil: event.effectiveUntil,
 		startMinute: event.startMinute,
 		endMinute: event.endMinute,
-		linkedConceptId: event.linkedConceptId,
-		linkedExamId: event.linkedExamId,
+		linkedConceptId: event.linkedConceptId ?? existing.linkedConceptId,
+		linkedExamId: event.linkedExamId ?? existing.linkedExamId,
 		updatedAtEpochMs: timestamp
 	})
 	const nextEntries = root.entries.map((item) =>
@@ -1008,8 +1006,8 @@ const planResolveRecurringScope = (
 				effectiveUntil: pending.effectiveUntil,
 				startMinute: pending.startMinute,
 				endMinute: pending.endMinute,
-				linkedConceptId: pending.linkedConceptId,
-				linkedExamId: pending.linkedExamId,
+				linkedConceptId: pending.linkedConceptId ?? parent.linkedConceptId,
+				linkedExamId: pending.linkedExamId ?? parent.linkedExamId,
 				updatedAtEpochMs: timestamp
 			})
 			const nextEntries = [...root.entries, oneOffEntry]
@@ -1241,12 +1239,12 @@ const planResolveRecurringScope = (
 				notes: pending.notes,
 				date: pending.date,
 				daysOfWeek: pending.daysOfWeek ?? parent.daysOfWeek,
-				effectiveFrom: pending.effectiveFrom,
-				effectiveUntil: pending.effectiveUntil,
+				effectiveFrom: pending.effectiveFrom ?? parent.effectiveFrom,
+				effectiveUntil: pending.effectiveUntil ?? parent.effectiveUntil,
 				startMinute: pending.startMinute,
 				endMinute: pending.endMinute,
-				linkedConceptId: pending.linkedConceptId,
-				linkedExamId: pending.linkedExamId,
+				linkedConceptId: pending.linkedConceptId ?? parent.linkedConceptId,
+				linkedExamId: pending.linkedExamId ?? parent.linkedExamId,
 				updatedAtEpochMs: timestamp
 			})
 			break
