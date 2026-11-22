@@ -36,6 +36,10 @@
 			"types": "./src/machines/provider-config.ts",
 			"import": "./src/machines/provider-config.ts"
 		},
+		"./machines/student-schedule": {
+			"types": "./src/machines/student-schedule.ts",
+			"import": "./src/machines/student-schedule.ts"
+		},
 		"./rpc/curriculum-rpcs": {
 			"types": "./src/rpc/curriculum-rpcs.ts",
 			"import": "./src/rpc/curriculum-rpcs.ts"
@@ -55,6 +59,10 @@
 		"./rpc/community-rpcs": {
 			"types": "./src/rpc/community-rpcs.ts",
 			"import": "./src/rpc/community-rpcs.ts"
+		},
+		"./rpc/schedule-rpcs": {
+			"types": "./src/rpc/schedule-rpcs.ts",
+			"import": "./src/rpc/schedule-rpcs.ts"
 		},
 		"./exam-scoring": {
 			"types": "./src/exam-scoring.ts",

@@ -4,6 +4,7 @@ import {
 	ConceptId,
 	ExamAttemptId,
 	ExamId,
+	ScheduleEntryId,
 	ThreadId,
 	UserId
 } from "./ids"
@@ -111,6 +112,30 @@ export class InvalidByokEndpointError extends Schema.TaggedError<InvalidByokEndp
 	{
 		provider: Schema.String,
 		reason: Schema.String,
+		message: Schema.String
+	}
+) {}
+
+export class ScheduleEntryNotFoundError extends Schema.TaggedError<ScheduleEntryNotFoundError>()(
+	"ScheduleEntryNotFoundError",
+	{
+		entryId: ScheduleEntryId
+	}
+) {}
+
+export class InvalidScheduleTimeRangeError extends Schema.TaggedError<InvalidScheduleTimeRangeError>()(
+	"InvalidScheduleTimeRangeError",
+	{
+		startMinute: Schema.Int,
+		endMinute: Schema.Int,
+		reason: Schema.String
+	}
+) {}
+
+export class ScheduleSyncError extends Schema.TaggedError<ScheduleSyncError>()(
+	"ScheduleSyncError",
+	{
+		operation: Schema.String,
 		message: Schema.String
 	}
 ) {}

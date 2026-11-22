@@ -1,0 +1,500 @@
+import { Effect, Option, Schema } from "effect"
+import { Subject } from "../../curriculum"
+import { InvalidScheduleTimeRangeError } from "../../errors"
+import {
+	ConceptId,
+	ExamId,
+	ScheduleEntryId,
+	ScheduleOverrideId
+} from "../../ids"
+
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
+const DAYS_IN_MONTH_COMMON = [
+	31,
+	28,
+	31,
+	30,
+	31,
+	30,
+	31,
+	31,
+	30,
+	31,
+	30,
+	31
+] as const
+
+export function isLeapYear(year: number): boolean {
+	return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+}
+
+export function daysInMonth(year: number, month: number): number {
+	if (month === 2) {
+		return isLeapYear(year) ? 29 : 28
+	}
+	return DAYS_IN_MONTH_COMMON[month - 1] ?? 0
+}
+
+export function parseIsoDateParts(value: string): {
+	readonly year: number
+	readonly month: number
+	readonly day: number
+} | null {
+	const match = ISO_DATE_PATTERN.exec(value)
+	if (match === null) {
+		return null
+	}
+	const year = Number(match[1])
+	const month = Number(match[2])
+	const day = Number(match[3])
+	if (
+		!Number.isInteger(year) ||
+		!Number.isInteger(month) ||
+		!Number.isInteger(day) ||
+		year < 1 ||
+		month < 1 ||
+		month > 12
+	) {
+		return null
+	}
+	const maxDay = daysInMonth(year, month)
+	if (day < 1 || day > maxDay) {
+		return null
+	}
+	return { year, month, day }
+}
+
+export function isValidIsoDateString(value: string): boolean {
+	return parseIsoDateParts(value) !== null
+}
+
+export const IsoDateString = Schema.String.check(
+	Schema.makeFilter(
+		(value) =>
+			isValidIsoDateString(value) ||
+			"Invalid ISO calendar date (expected YYYY-MM-DD)"
+	)
+)
+export type IsoDateString = typeof IsoDateString.Type
+
+export const ALL_ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const
+export const IsoWeekday = Schema.Literals(ALL_ISO_WEEKDAYS)
+export type IsoWeekday = typeof IsoWeekday.Type
+
+const ISO_WEEKDAY_BY_UTC_DAY: readonly [
+	IsoWeekday,
+	IsoWeekday,
+	IsoWeekday,
+	IsoWeekday,
+	IsoWeekday,
+	IsoWeekday,
+	IsoWeekday
+] = [7, 1, 2, 3, 4, 5, 6]
+
+export function addDaysIsoDate(
+	date: IsoDateString,
+	days: number
+): IsoDateString {
+	const parts = parseIsoDateParts(date)
+	if (parts === null) {
+		return date
+	}
+	const dt = new Date(0)
+	dt.setUTCFullYear(parts.year, parts.month - 1, parts.day + Math.trunc(days))
+	const year = String(dt.getUTCFullYear()).padStart(4, "0")
+	const month = String(dt.getUTCMonth() + 1).padStart(2, "0")
+	const day = String(dt.getUTCDate()).padStart(2, "0")
+	return `${year}-${month}-${day}`
+}
+
+export function getIsoWeekdayForDate(date: IsoDateString): IsoWeekday {
+	const parts = parseIsoDateParts(date)
+	if (parts === null) {
+		return 1
+	}
+	const dt = new Date(0)
+	dt.setUTCFullYear(parts.year, parts.month - 1, parts.day)
+	const utcDay = dt.getUTCDay()
+	return ISO_WEEKDAY_BY_UTC_DAY[utcDay] ?? 1
+}
+
+export function getMondayOfWeekIsoDate(date: IsoDateString): IsoDateString {
+	const weekday = getIsoWeekdayForDate(date)
+	return addDaysIsoDate(date, -(weekday - 1))
+}
+
+export function compareIsoDateStrings(
+	a: IsoDateString,
+	b: IsoDateString
+): number {
+	return a < b ? -1 : a > b ? 1 : 0
+}
+
+export const SCHEDULE_MIN_MINUTE = 0
+export const SCHEDULE_MAX_MINUTE = 1440
+export const SCHEDULE_MINUTE_STEP = 15
+export const SCHEDULE_MIN_DURATION_MINUTES = 15
+
+export const ScheduleMinute = Schema.Int.check(
+	Schema.isBetween({
+		minimum: SCHEDULE_MIN_MINUTE,
+		maximum: SCHEDULE_MAX_MINUTE
+	}),
+	Schema.isMultipleOf(SCHEDULE_MINUTE_STEP)
+)
+export type ScheduleMinute = typeof ScheduleMinute.Type
+
+export function formatScheduleMinute(minute: number): string {
+	const clamped = Math.max(
+		SCHEDULE_MIN_MINUTE,
+		Math.min(SCHEDULE_MAX_MINUTE, Math.floor(minute))
+	)
+	const hours = Math.floor(clamped / 60)
+	const mins = clamped % 60
+	return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`
+}
+
+export function getScheduleTimeRangeError(
+	startMinute: number,
+	endMinute: number
+): InvalidScheduleTimeRangeError | null {
+	if (!Number.isInteger(startMinute) || !Number.isInteger(endMinute)) {
+		return new InvalidScheduleTimeRangeError({
+			startMinute: Number.isFinite(startMinute) ? Math.trunc(startMinute) : 0,
+			endMinute: Number.isFinite(endMinute) ? Math.trunc(endMinute) : 0,
+			reason: "Start and end minutes must be integers."
+		})
+	}
+	if (
+		startMinute < SCHEDULE_MIN_MINUTE ||
+		startMinute > SCHEDULE_MAX_MINUTE ||
+		endMinute < SCHEDULE_MIN_MINUTE ||
+		endMinute > SCHEDULE_MAX_MINUTE
+	) {
+		return new InvalidScheduleTimeRangeError({
+			startMinute,
+			endMinute,
+			reason: "Minutes must be within 0 through 1440."
+		})
+	}
+	if (
+		startMinute % SCHEDULE_MINUTE_STEP !== 0 ||
+		endMinute % SCHEDULE_MINUTE_STEP !== 0
+	) {
+		return new InvalidScheduleTimeRangeError({
+			startMinute,
+			endMinute,
+			reason: "Start and end minutes must align to 15-minute increments."
+		})
+	}
+	if (startMinute >= endMinute) {
+		return new InvalidScheduleTimeRangeError({
+			startMinute,
+			endMinute,
+			reason: "Start minute must be strictly before end minute."
+		})
+	}
+	if (endMinute - startMinute < SCHEDULE_MIN_DURATION_MINUTES) {
+		return new InvalidScheduleTimeRangeError({
+			startMinute,
+			endMinute,
+			reason: "Duration must be at least 15 minutes."
+		})
+	}
+	return null
+}
+
+export function validateScheduleTimeRange(
+	startMinute: number,
+	endMinute: number
+): Effect.Effect<
+	{
+		readonly startMinute: ScheduleMinute
+		readonly endMinute: ScheduleMinute
+	},
+	InvalidScheduleTimeRangeError
+> {
+	const error = getScheduleTimeRangeError(startMinute, endMinute)
+	if (error !== null) {
+		return Effect.fail(error)
+	}
+	return Effect.succeed({
+		startMinute,
+		endMinute
+	})
+}
+
+export const ALL_SCHEDULE_BLOCK_CATEGORIES = [
+	"school_class",
+	"extra_class",
+	"meeting",
+	"study_block",
+	"exam_deadline"
+] as const
+
+export const ScheduleBlockCategory = Schema.Literals(
+	ALL_SCHEDULE_BLOCK_CATEGORIES
+)
+export type ScheduleBlockCategory = typeof ScheduleBlockCategory.Type
+
+export interface ScheduleCategoryStyleSpec {
+	readonly category: ScheduleBlockCategory
+	readonly hueToken: string
+	readonly accentBorderClass: string
+	readonly tintSurfaceClass: string
+	readonly dotClass: string
+	readonly badgeClass: string
+	readonly inkClass: string
+}
+
+export const SCHEDULE_CATEGORY_STYLE_TABLE: Readonly<
+	Record<ScheduleBlockCategory, ScheduleCategoryStyleSpec>
+> = {
+	school_class: {
+		category: "school_class",
+		hueToken: "primary",
+		accentBorderClass: "border-l-primary-border",
+		tintSurfaceClass: "bg-primary/12 border-primary-border/60",
+		dotClass: "bg-primary",
+		badgeClass: "bg-primary/15 text-primary-border border-primary-border/50",
+		inkClass: "text-foreground"
+	},
+	extra_class: {
+		category: "extra_class",
+		hueToken: "warning",
+		accentBorderClass: "border-l-warning-border",
+		tintSurfaceClass: "bg-warning/15 border-warning-border/60",
+		dotClass: "bg-warning",
+		badgeClass:
+			"bg-warning/15 text-warning-foreground border-warning-border/50",
+		inkClass: "text-foreground"
+	},
+	meeting: {
+		category: "meeting",
+		hueToken: "violet",
+		accentBorderClass: "border-l-violet-600",
+		tintSurfaceClass: "bg-violet-500/12 border-violet-600/50",
+		dotClass: "bg-violet-600",
+		badgeClass: "bg-violet-500/15 text-violet-700 border-violet-600/40",
+		inkClass: "text-foreground"
+	},
+	study_block: {
+		category: "study_block",
+		hueToken: "success",
+		accentBorderClass: "border-l-success-border",
+		tintSurfaceClass: "bg-success/12 border-success-border/60",
+		dotClass: "bg-success",
+		badgeClass:
+			"bg-success/15 text-success-foreground border-success-border/50",
+		inkClass: "text-foreground"
+	},
+	exam_deadline: {
+		category: "exam_deadline",
+		hueToken: "destructive",
+		accentBorderClass: "border-l-destructive-border",
+		tintSurfaceClass: "bg-destructive/15 border-destructive-border/60",
+		dotClass: "bg-destructive-border",
+		badgeClass:
+			"bg-destructive/15 text-destructive-foreground border-destructive-border/50",
+		inkClass: "text-foreground"
+	}
+}
+
+const SHARED_SCHEDULE_ENTRY_FIELDS = {
+	entryId: ScheduleEntryId,
+	title: Schema.NonEmptyString,
+	category: ScheduleBlockCategory,
+	subject: Schema.optional(Subject),
+	teacherOrHost: Schema.optional(Schema.String),
+	locationOrLink: Schema.optional(Schema.String),
+	notes: Schema.optional(Schema.String),
+	startMinute: ScheduleMinute,
+	endMinute: ScheduleMinute,
+	linkedConceptId: Schema.optional(ConceptId),
+	linkedExamId: Schema.optional(ExamId),
+	updatedAtEpochMs: Schema.Int
+}
+
+export const RecurringWeeklyEntry = Schema.Struct({
+	_tag: Schema.Literal("RecurringWeeklyEntry"),
+	...SHARED_SCHEDULE_ENTRY_FIELDS,
+	daysOfWeek: Schema.NonEmptyArray(IsoWeekday),
+	effectiveFrom: Schema.optional(IsoDateString),
+	effectiveUntil: Schema.optional(IsoDateString)
+})
+export type RecurringWeeklyEntry = typeof RecurringWeeklyEntry.Type
+
+export const OneOffEntry = Schema.Struct({
+	_tag: Schema.Literal("OneOffEntry"),
+	...SHARED_SCHEDULE_ENTRY_FIELDS,
+	date: IsoDateString
+})
+export type OneOffEntry = typeof OneOffEntry.Type
+
+export const ScheduleEntry = Schema.Union([RecurringWeeklyEntry, OneOffEntry])
+export type ScheduleEntry = typeof ScheduleEntry.Type
+
+export const CancelledOccurrence = Schema.Struct({
+	_tag: Schema.Literal("CancelledOccurrence"),
+	overrideId: ScheduleOverrideId,
+	entryId: ScheduleEntryId,
+	occurrenceDate: IsoDateString,
+	updatedAtEpochMs: Schema.Int
+})
+export type CancelledOccurrence = typeof CancelledOccurrence.Type
+
+export const RescheduledOccurrence = Schema.Struct({
+	_tag: Schema.Literal("RescheduledOccurrence"),
+	overrideId: ScheduleOverrideId,
+	entryId: ScheduleEntryId,
+	occurrenceDate: IsoDateString,
+	replacementDate: IsoDateString,
+	replacementStartMinute: ScheduleMinute,
+	replacementEndMinute: ScheduleMinute,
+	patchedTitle: Schema.optional(Schema.NonEmptyString),
+	patchedLocationOrLink: Schema.optional(Schema.String),
+	patchedNotes: Schema.optional(Schema.String),
+	updatedAtEpochMs: Schema.Int
+})
+export type RescheduledOccurrence = typeof RescheduledOccurrence.Type
+
+export const ScheduleOverride = Schema.Union([
+	CancelledOccurrence,
+	RescheduledOccurrence
+])
+export type ScheduleOverride = typeof ScheduleOverride.Type
+
+export const StudentScheduleSnapshot = Schema.Struct({
+	entries: Schema.Array(ScheduleEntry),
+	overrides: Schema.Array(ScheduleOverride)
+})
+export type StudentScheduleSnapshot = typeof StudentScheduleSnapshot.Type
+
+export const EMPTY_STUDENT_SCHEDULE_SNAPSHOT: StudentScheduleSnapshot = {
+	entries: [],
+	overrides: []
+}
+
+export const StudentScheduleSnapshotJson = Schema.fromJsonString(
+	StudentScheduleSnapshot
+)
+
+export function encodeStudentScheduleSnapshotJson(
+	snapshot: StudentScheduleSnapshot
+): string {
+	return Schema.encodeSync(StudentScheduleSnapshotJson)(snapshot)
+}
+
+export function decodeStudentScheduleSnapshotJson(
+	raw: string | null | undefined
+): StudentScheduleSnapshot {
+	if (raw === null || raw === undefined || raw.trim().length === 0) {
+		return EMPTY_STUDENT_SCHEDULE_SNAPSHOT
+	}
+	return Option.getOrElse(
+		Schema.decodeUnknownOption(StudentScheduleSnapshotJson)(raw),
+		() => EMPTY_STUDENT_SCHEDULE_SNAPSHOT
+	)
+}
+
+export const ScheduleViewMode = Schema.Literals(["week", "day"])
+export type ScheduleViewMode = typeof ScheduleViewMode.Type
+
+export const ScheduleWeekSpan = Schema.Literals([6, 7])
+export type ScheduleWeekSpan = typeof ScheduleWeekSpan.Type
+
+export const ScheduleSyncStatus = Schema.Literals([
+	"guest_local",
+	"syncing",
+	"synced",
+	"sync_error"
+])
+export type ScheduleSyncStatus = typeof ScheduleSyncStatus.Type
+
+export const ScheduleRecurringScopeChoice = Schema.Literals([
+	"only_this_date",
+	"every_week",
+	"cancel"
+])
+export type ScheduleRecurringScopeChoice =
+	typeof ScheduleRecurringScopeChoice.Type
+
+export const ScheduleEditorDialogState = Schema.Union([
+	Schema.Struct({
+		_tag: Schema.Literal("Closed")
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("Creating"),
+		date: IsoDateString,
+		startMinute: ScheduleMinute,
+		endMinute: ScheduleMinute,
+		defaultCategory: ScheduleBlockCategory
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("EditingOccurrence"),
+		sourceEntryId: ScheduleEntryId,
+		occurrenceDate: IsoDateString,
+		sourceOverrideId: Schema.optional(ScheduleOverrideId),
+		isRecurring: Schema.Boolean
+	})
+])
+export type ScheduleEditorDialogState = typeof ScheduleEditorDialogState.Type
+
+export const PendingRecurringScopeAction = Schema.Union([
+	Schema.Struct({
+		_tag: Schema.Literal("MoveOccurrence"),
+		entryId: ScheduleEntryId,
+		occurrenceDate: IsoDateString,
+		sourceOverrideId: Schema.optional(ScheduleOverrideId),
+		targetDate: IsoDateString,
+		targetStartMinute: ScheduleMinute,
+		targetEndMinute: ScheduleMinute
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("ResizeOccurrence"),
+		entryId: ScheduleEntryId,
+		occurrenceDate: IsoDateString,
+		sourceOverrideId: Schema.optional(ScheduleOverrideId),
+		targetStartMinute: ScheduleMinute,
+		targetEndMinute: ScheduleMinute
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("DeleteOccurrence"),
+		entryId: ScheduleEntryId,
+		occurrenceDate: IsoDateString,
+		sourceOverrideId: Schema.optional(ScheduleOverrideId)
+	}),
+	Schema.Struct({
+		_tag: Schema.Literal("EditOccurrence"),
+		entryId: ScheduleEntryId,
+		occurrenceDate: IsoDateString,
+		sourceOverrideId: Schema.optional(ScheduleOverrideId),
+		recurrenceKind: Schema.Literals(["RecurringWeeklyEntry", "OneOffEntry"]),
+		title: Schema.NonEmptyString,
+		category: ScheduleBlockCategory,
+		subject: Schema.optional(Subject),
+		teacherOrHost: Schema.optional(Schema.String),
+		locationOrLink: Schema.optional(Schema.String),
+		notes: Schema.optional(Schema.String),
+		date: IsoDateString,
+		daysOfWeek: Schema.optional(Schema.NonEmptyArray(IsoWeekday)),
+		effectiveFrom: Schema.optional(IsoDateString),
+		effectiveUntil: Schema.optional(IsoDateString),
+		startMinute: ScheduleMinute,
+		endMinute: ScheduleMinute,
+		linkedConceptId: Schema.optional(ConceptId),
+		linkedExamId: Schema.optional(ExamId)
+	})
+])
+export type PendingRecurringScopeAction =
+	typeof PendingRecurringScopeAction.Type
+
+export function compactOptionalScheduleString(
+	value: string | undefined
+): string | undefined {
+	if (value === undefined) {
+		return undefined
+	}
+	const trimmed = value.trim()
+	return trimmed.length > 0 ? trimmed : undefined
+}

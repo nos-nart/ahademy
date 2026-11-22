@@ -63,3 +63,13 @@ export const CommunityAnalogyId = Schema.String.pipe(
 	Schema.brand("CommunityAnalogyId")
 )
 export type CommunityAnalogyId = typeof CommunityAnalogyId.Type
+
+export const ScheduleEntryId = Schema.String.pipe(
+	Schema.brand("ScheduleEntryId")
+)
+export type ScheduleEntryId = typeof ScheduleEntryId.Type
+
+export const ScheduleOverrideId = Schema.String.pipe(
+	Schema.brand("ScheduleOverrideId")
+)
+export type ScheduleOverrideId = typeof ScheduleOverrideId.Type
