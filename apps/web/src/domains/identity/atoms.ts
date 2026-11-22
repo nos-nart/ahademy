@@ -3,6 +3,7 @@ import {
 	type AvatarAccessoryId,
 	type AvatarFrameId,
 	type ConceptSearchDifficultyFilter,
+	type CustomExamCountdown,
 	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
 	type IsoDateString,
@@ -79,6 +80,7 @@ interface AcademicProfilePatch {
 	readonly avatarAccessoryId?: AvatarAccessoryId | undefined
 	readonly pinnedBadgeId?: string | undefined
 	readonly birthDate?: IsoDateString | null | undefined
+	readonly customExamCountdown?: CustomExamCountdown | null | undefined
 }
 
 function applyAcademicProfilePatch(
@@ -91,13 +93,23 @@ function applyAcademicProfilePatch(
 		>
 	>
 ): UserAcademicProfile {
-	const { birthDate: prevBirthDate, ...restProfile } = prevProfile
+	const {
+		birthDate: prevBirthDate,
+		customExamCountdown: prevCustomExamCountdown,
+		...restProfile
+	} = prevProfile
 	const nextBirthDate =
 		patch.birthDate === null
 			? undefined
 			: patch.birthDate !== undefined
 				? patch.birthDate
 				: prevBirthDate
+	const nextCustomExamCountdown =
+		patch.customExamCountdown === null
+			? undefined
+			: patch.customExamCountdown !== undefined
+				? patch.customExamCountdown
+				: prevCustomExamCountdown
 	return {
 		...restProfile,
 		...overrides,
@@ -133,8 +145,27 @@ function applyAcademicProfilePatch(
 		...(patch.pinnedBadgeId !== undefined
 			? { pinnedBadgeId: patch.pinnedBadgeId }
 			: {}),
-		...(nextBirthDate !== undefined ? { birthDate: nextBirthDate } : {})
+		...(nextBirthDate !== undefined ? { birthDate: nextBirthDate } : {}),
+		...(nextCustomExamCountdown !== undefined
+			? { customExamCountdown: nextCustomExamCountdown }
+			: {})
 	}
+}
+
+export function updateUserCustomExamCountdownInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	customExamCountdown: CustomExamCountdown | undefined
+): StudentLearningLoopState {
+	return updateStudentLearningLoopAtom(registry, (current) => {
+		const prevProfile =
+			current.profile ?? createDefaultUserAcademicProfile(current.summary.userId)
+		return {
+			...current,
+			profile: applyAcademicProfilePatch(prevProfile, {
+				customExamCountdown: customExamCountdown ?? null
+			})
+		}
+	})
 }
 
 export function updateUserBirthDateInAtoms(

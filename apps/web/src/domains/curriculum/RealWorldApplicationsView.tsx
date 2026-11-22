@@ -8,8 +8,6 @@ import {
 	QuestionId,
 	resolveRealWorldArticleMarkdown,
 	type Subject,
-	SUBJECT_METHODOLOGY_LABELS,
-	SUBJECT_METHODOLOGY_LABELS_EN,
 	SUBJECT_VI_LABELS
 } from "@ahademy/domain"
 import {
@@ -29,16 +27,20 @@ import {
 	Select,
 	Textarea
 } from "@ahademy/ui"
+import { useAtom } from "@effect/atom-react"
+import { Schema } from "effect"
+import { Atom } from "effect/reactivity"
 import {
 	createStore,
 	get as idbGet,
 	set as idbSet,
 	type UseStore
 } from "idb-keyval"
-import { useEffect, useState } from "react"
-import type { AhademyLocale } from "../../i18n"
-import { fetchConceptPackByIdFromRpc } from "./atoms"
+import { Search } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { type AhademyLocale, useI18n } from "../../i18n"
 import { storageServiceImplementation } from "../../shared/storage-service-live"
+import { fetchConceptPackByIdFromRpc } from "./atoms"
 
 const APPLICATION_FILTER_SUBJECTS: ReadonlyArray<Subject> = [
 	"math",
@@ -50,7 +52,11 @@ const APPLICATION_FILTER_SUBJECTS: ReadonlyArray<Subject> = [
 	"technology"
 ]
 
-export type ApplicationsViewMode = "grid" | "stack"
+const ApplicationsViewModeSchema = Schema.Literals(["grid", "stack"])
+export type ApplicationsViewMode = typeof ApplicationsViewModeSchema.Type
+const decodeApplicationsViewMode = Schema.decodeUnknownOption(
+	ApplicationsViewModeSchema
+)
 
 export const APPLICATIONS_PREFERENCES_DB_NAME = "ahademy-preferences-db"
 export const APPLICATIONS_PREFERENCES_STORE_NAME = "ui-preferences"
@@ -61,12 +67,8 @@ const APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY =
 let cachedApplicationsViewMode: ApplicationsViewMode | undefined
 let preferencesIdbStore: UseStore | undefined
 
-function isApplicationsViewMode(value: unknown): value is ApplicationsViewMode {
-	return value === "grid" || value === "stack"
-}
-
 function getPreferencesIdbStore(): UseStore | undefined {
-	if (typeof indexedDB === "undefined") {
+	if (!("indexedDB" in globalThis) || globalThis.indexedDB === undefined) {
 		return undefined
 	}
 	if (preferencesIdbStore === undefined) {
@@ -86,9 +88,10 @@ export function getCachedApplicationsViewModePreference(): ApplicationsViewMode 
 		const stored = storageServiceImplementation.getItem(
 			APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY
 		)
-		if (isApplicationsViewMode(stored)) {
-			cachedApplicationsViewMode = stored
-			return stored
+		const decoded = decodeApplicationsViewMode(stored)
+		if (decoded._tag === "Some") {
+			cachedApplicationsViewMode = decoded.value
+			return decoded.value
 		}
 	} catch {
 		return "grid"
@@ -106,17 +109,18 @@ export async function loadApplicationsViewModePreference(
 				APPLICATIONS_VIEW_MODE_PREF_KEY,
 				targetStore
 			)
-			if (isApplicationsViewMode(stored)) {
-				cachedApplicationsViewMode = stored
+			const decoded = decodeApplicationsViewMode(stored)
+			if (decoded._tag === "Some") {
+				cachedApplicationsViewMode = decoded.value
 				try {
 					storageServiceImplementation.setItem(
 						APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY,
-						stored
+						decoded.value
 					)
 				} catch {
-					return stored
+					return decoded.value
 				}
-				return stored
+				return decoded.value
 			}
 		} catch {
 			return getCachedApplicationsViewModePreference()
@@ -156,29 +160,16 @@ export interface ApplicationArticleReactionState {
 }
 
 const APPLICATION_REACTIONS_STORAGE_KEY =
-	"ahademy:application-reactions:v1"
+	"ahademy:application-reactions:v2"
 
-function computeSeedReactionCounts(
-	conceptId: string
-): Readonly<Record<ApplicationReactionKind, number>> {
-	let hash = 0
-	for (let i = 0; i < conceptId.length; i++) {
-		hash = (hash * 31 + conceptId.charCodeAt(i)) | 0
-	}
-	const base = Math.abs(hash)
+function getDefaultReactionState(): ApplicationArticleReactionState {
 	return {
-		like: 12 + (base % 19),
-		love: 6 + ((base >> 3) % 14),
-		insightful: 9 + ((base >> 5) % 15),
-		helpful: 7 + ((base >> 7) % 11)
-	}
-}
-
-function getDefaultReactionState(
-	conceptId: string
-): ApplicationArticleReactionState {
-	return {
-		counts: computeSeedReactionCounts(conceptId),
+		counts: {
+			like: 0,
+			love: 0,
+			insightful: 0,
+			helpful: 0
+		},
 		userReacted: {
 			like: false,
 			love: false,
@@ -193,10 +184,13 @@ function loadStoredReactionsMap(): Record<
 	ApplicationArticleReactionState
 > {
 	try {
-		const raw = storageServiceImplementation.getItem(APPLICATION_REACTIONS_STORAGE_KEY)
+		const raw = storageServiceImplementation.getItem(
+			APPLICATION_REACTIONS_STORAGE_KEY
+		)
 		if (raw === null || raw.length === 0) {
 			return {}
 		}
+		// SAFETY: Reactions state is written exclusively by saveStoredReactionsMap as a map of ApplicationArticleReactionState.
 		return JSON.parse(raw) as Record<string, ApplicationArticleReactionState>
 	} catch {
 		return {}
@@ -216,16 +210,16 @@ function saveStoredReactionsMap(
 	}
 }
 
-const REACTION_CATALOG: ReadonlyArray<{
+const REACTION_CATALOG = [
+	{ kind: "helpful", viLabel: "Hữu ích", enLabel: "Helpful" },
+	{ kind: "insightful", viLabel: "Sâu sắc", enLabel: "Insightful" },
+	{ kind: "like", viLabel: "Thích", enLabel: "Like" },
+	{ kind: "love", viLabel: "Yêu thích", enLabel: "Love" }
+] as const satisfies ReadonlyArray<{
 	readonly kind: ApplicationReactionKind
 	readonly viLabel: string
 	readonly enLabel: string
-}> = [
-	{ kind: "like", viLabel: "Thích", enLabel: "Like" },
-	{ kind: "love", viLabel: "Yêu thích", enLabel: "Love" },
-	{ kind: "insightful", viLabel: "Sâu sắc", enLabel: "Insightful" },
-	{ kind: "helpful", viLabel: "Hữu ích", enLabel: "Helpful" }
-]
+}>
 
 function ReactionIcon({ kind }: { readonly kind: ApplicationReactionKind }) {
 	switch (kind) {
@@ -330,17 +324,6 @@ function inferStageFromGradeTrack(gradeOrTrack: string): EducationStage {
 	return "high_school"
 }
 
-function formatGradeOrTrackBadge(
-	gradeOrTrack: string,
-	locale: AhademyLocale
-): string {
-	const formatted = formatGradeOrTrackLabel(gradeOrTrack, locale)
-	if (locale === "vi" && /^Lớp \d{1,2}$/.test(formatted)) {
-		return `Chương trình ${formatted}`
-	}
-	return formatted
-}
-
 function makeBlankApplicationBasePack(subject: Subject = "physics"): ConceptPack {
 	const slug = `ung-dung-${subject}-${String(Date.now()).slice(-4)}`
 	const defaultTree = {
@@ -350,7 +333,8 @@ function makeBlankApplicationBasePack(subject: Subject = "physics"): ConceptPack
 				_tag: "GoalNode" as const,
 				nodeId: BackwardNodeId.makeUnsafe("goal-app-default"),
 				targetSymbol: "Y",
-				promptQuestion: "Công thức nào xác định đại lượng mục tiêu Y trong thực tế?",
+				promptQuestion:
+					"Công thức nào xác định đại lượng mục tiêu Y trong thực tế?",
 				correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-app-default"),
 				distractorRuleNodeIds: []
 			},
@@ -358,7 +342,8 @@ function makeBlankApplicationBasePack(subject: Subject = "physics"): ConceptPack
 				_tag: "FormulaOrRuleNode" as const,
 				nodeId: BackwardNodeId.makeUnsafe("rule-app-default"),
 				formulaLatex: "Y = k \\cdot x",
-				explanation: "Mô hình tỉ lệ tuyến tính giữa thông số điều khiển x và đầu ra Y.",
+				explanation:
+					"Mô hình tỉ lệ tuyến tính giữa thông số điều khiển x và đầu ra Y.",
 				requiredNodeIds: [BackwardNodeId.makeUnsafe("given-app-default")]
 			},
 			{
@@ -452,7 +437,8 @@ function makeBlankApplicationBasePack(subject: Subject = "physics"): ConceptPack
 						question: {
 							_tag: "ShortResponseQuestion",
 							questionId: QuestionId.makeUnsafe(`q-${slug}-1`),
-							promptMarkdown: "Cho $k = 2.5$ và $x = 4$. Tính $Y = k \\cdot x$.",
+							promptMarkdown:
+								"Cho $k = 2.5$ và $x = 4$. Tính $Y = k \\cdot x$.",
 							expectedNumericAnswer: 10,
 							tolerance: 0.01,
 							explanationMarkdown: "$Y = 2.5 \\times 4 = 10$."
@@ -581,7 +567,10 @@ export function RealWorldApplicationsView({
 		| undefined
 	readonly onSaveConceptPack?: ((pack: ConceptPack) => void) | undefined
 }) {
+	const { t } = useI18n()
 	const [selectedSubject, setSelectedSubject] = useState<Subject | "all">("all")
+	const searchQueryAtom = useMemo(() => Atom.make(""), [])
+	const [searchQuery, setSearchQuery] = useAtom(searchQueryAtom)
 	const [viewMode, setViewMode] = useState<ApplicationsViewMode>(
 		() => initialViewMode ?? getCachedApplicationsViewModePreference()
 	)
@@ -676,7 +665,7 @@ export function RealWorldApplicationsView({
 	const getReactionStateForConcept = (
 		conceptId: string
 	): ApplicationArticleReactionState => {
-		return reactionsByConceptId[conceptId] ?? getDefaultReactionState(conceptId)
+		return reactionsByConceptId[conceptId] ?? getDefaultReactionState()
 	}
 
 	const handleToggleReaction = (
@@ -684,7 +673,7 @@ export function RealWorldApplicationsView({
 		kind: ApplicationReactionKind
 	) => {
 		setReactionsByConceptId((prev) => {
-			const current = prev[conceptId] ?? getDefaultReactionState(conceptId)
+			const current = prev[conceptId] ?? getDefaultReactionState()
 			const wasReacted = current.userReacted[kind]
 			const nextCount = Math.max(
 				0,
@@ -709,15 +698,37 @@ export function RealWorldApplicationsView({
 		})
 	}
 
-	const filteredPacks = packs
-		.map((pack, index) => ({
-			pack: fetchedPacksById[pack.conceptId] ?? pack,
-			index
-		}))
-		.filter(
-			(item) =>
-				selectedSubject === "all" || item.pack.subject === selectedSubject
+	const hydratedEntries = packs.map((pack, index) => ({
+		pack: fetchedPacksById[pack.conceptId] ?? pack,
+		index
+	}))
+
+	const subjectCounts = new Map<Subject, number>()
+	for (const entry of hydratedEntries) {
+		subjectCounts.set(
+			entry.pack.subject,
+			(subjectCounts.get(entry.pack.subject) ?? 0) + 1
 		)
+	}
+
+	const normalizedSearch = searchQuery.trim().toLowerCase()
+	const filteredPacks = hydratedEntries.filter((item) => {
+		if (selectedSubject !== "all" && item.pack.subject !== selectedSubject) {
+			return false
+		}
+		if (normalizedSearch.length === 0) {
+			return true
+		}
+		return (
+			item.pack.title.toLowerCase().includes(normalizedSearch) ||
+			item.pack.realWorldHook.phenomenonQuestion
+				.toLowerCase()
+				.includes(normalizedSearch) ||
+			item.pack.realWorldHook.explanationMarkdown
+				.toLowerCase()
+				.includes(normalizedSearch)
+		)
+	})
 
 	const activeArticleEntry =
 		selectedArticleConceptId !== undefined
@@ -807,177 +818,199 @@ export function RealWorldApplicationsView({
 		setEditorDraft(undefined)
 	}
 
+	const showFeaturedHero =
+		activeArticleEntry === undefined &&
+		viewMode === "grid" &&
+		selectedSubject === "all" &&
+		normalizedSearch.length === 0 &&
+		filteredPacks.length >= 2
+
+	const featuredEntry = showFeaturedHero ? filteredPacks[0] : undefined
+	const gridEntries = showFeaturedHero ? filteredPacks.slice(1) : filteredPacks
+
 	return (
 		<section
-			aria-label={
-				locale === "en"
-					? "Real-World Science"
-					: "Ứng dụng thực tế"
-			}
+			aria-label={t.applications.breadcrumbRoot}
 			data-slot="real-world-applications-screen"
-			className="w-full space-y-6"
+			className="min-w-0 w-full space-y-8"
 		>
-			<header className="space-y-4">
-				<div className="flex flex-wrap items-start justify-between gap-4">
-					<div className="space-y-1">
-						<h1 className="text-2xl font-bold tracking-tight text-foreground">
-							{locale === "en"
-								? "Science in Everyday Life"
-								: "Khoa học trong Đời sống"}
-						</h1>
-						<p className="text-sm text-muted-foreground">
-							{locale === "en"
-								? "See how Math, Physics, Chemistry, Biology, and Computer Science solve real problems around you."
-								: "Khám phá cách Toán, Lý, Hóa, Sinh và Tin học giải quyết các vấn đề thực tế xung quanh bạn."}
-						</p>
-					</div>
+			{activeArticleEntry === undefined ? (
+				<header
+					data-slot="applications-index-header"
+					className="space-y-5"
+				>
+					<div className="flex flex-wrap items-end justify-between gap-4">
+						<div className="max-w-2xl space-y-1.5">
+							<h1 className="font-serif text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+								{t.applications.pageTitle}
+							</h1>
+							<p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+								{t.applications.pageSubtitle}
+							</p>
+						</div>
 
-					<div className="ml-auto flex flex-wrap items-center gap-2 self-start">
-						{isAdmin && (
-							<Button
-								type="button"
-								size="xs"
-								variant="default"
-								data-slot="admin-add-application-post-btn"
-								onClick={handleStartCreatePost}
-							>
-								{locale === "en"
-									? "+ New Article"
-									: "+ Viết bài mới"}
-							</Button>
-						)}
+						<div className="ml-auto flex flex-wrap items-center gap-2">
+							{isAdmin && (
+								<Button
+									type="button"
+									size="xs"
+									variant="default"
+									data-slot="admin-add-application-post-btn"
+									onClick={handleStartCreatePost}
+								>
+									{t.applications.newArticleButton}
+								</Button>
+							)}
 
-						{activeArticleEntry === undefined && (
 							<ButtonGroup
-								aria-label={
-									locale === "en"
-										? "Layout view"
-										: "Kiểu hiển thị"
-								}
+								aria-label={t.applications.viewModeAria}
 								data-slot="applications-view-mode-switcher"
 							>
-							<Button
-								type="button"
-								size="icon"
-								data-slot="view-mode-grid-btn"
-								aria-label={
-									locale === "en" ? "Grid view" : "Xem dạng lưới"
-								}
-								title={locale === "en" ? "Grid view" : "Xem dạng lưới"}
-								aria-pressed={viewMode === "grid"}
-								variant={viewMode === "grid" ? "default" : "secondary"}
-								onClick={() => handleSelectViewMode("grid")}
-							>
-								<svg
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									strokeWidth="2"
-									strokeLinecap="round"
-									strokeLinejoin="round"
-									className="size-4"
-									data-slot="view-mode-grid-icon"
-									aria-hidden="true"
+								<Button
+									type="button"
+									size="icon"
+									data-slot="view-mode-grid-btn"
+									aria-label={t.applications.viewGridLabel}
+									title={t.applications.viewGridLabel}
+									aria-pressed={viewMode === "grid"}
+									variant={viewMode === "grid" ? "default" : "secondary"}
+									onClick={() => handleSelectViewMode("grid")}
 								>
-									<rect width="7" height="7" x="3" y="3" rx="1" />
-									<rect width="7" height="7" x="14" y="3" rx="1" />
-									<rect width="7" height="7" x="14" y="14" rx="1" />
-									<rect width="7" height="7" x="3" y="14" rx="1" />
-								</svg>
-							</Button>
-							<Button
-								type="button"
-								size="icon"
-								data-slot="view-mode-stack-btn"
-								aria-label={
-									locale === "en"
-										? "List view"
-										: "Xem dạng danh sách"
-								}
-								title={
-									locale === "en"
-										? "List view"
-										: "Xem dạng danh sách"
-								}
-								aria-pressed={viewMode === "stack"}
-								variant={viewMode === "stack" ? "default" : "secondary"}
-								onClick={() => handleSelectViewMode("stack")}
-							>
-								<svg
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									strokeWidth="2"
-									strokeLinecap="round"
-									strokeLinejoin="round"
-									className="size-4"
-									data-slot="view-mode-stack-icon"
-									aria-hidden="true"
+									<svg
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										strokeWidth="2"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+										className="size-4"
+										data-slot="view-mode-grid-icon"
+										aria-hidden="true"
+									>
+										<rect width="7" height="7" x="3" y="3" rx="1" />
+										<rect width="7" height="7" x="14" y="3" rx="1" />
+										<rect width="7" height="7" x="14" y="14" rx="1" />
+										<rect width="7" height="7" x="3" y="14" rx="1" />
+									</svg>
+								</Button>
+								<Button
+									type="button"
+									size="icon"
+									data-slot="view-mode-stack-btn"
+									aria-label={t.applications.viewStackLabel}
+									title={t.applications.viewStackLabel}
+									aria-pressed={viewMode === "stack"}
+									variant={viewMode === "stack" ? "default" : "secondary"}
+									onClick={() => handleSelectViewMode("stack")}
 								>
-									<rect width="18" height="6" x="3" y="4" rx="1" />
-									<rect width="18" height="6" x="3" y="14" rx="1" />
-								</svg>
-							</Button>
+									<svg
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										strokeWidth="2"
+										strokeLinecap="round"
+										strokeLinejoin="round"
+										className="size-4"
+										data-slot="view-mode-stack-icon"
+										aria-hidden="true"
+									>
+										<rect width="18" height="6" x="3" y="4" rx="1" />
+										<rect width="18" height="6" x="3" y="14" rx="1" />
+									</svg>
+								</Button>
 							</ButtonGroup>
-						)}
+						</div>
 					</div>
-				</div>
 
-				<div
-					data-slot="applications-subject-filter"
-					className="flex flex-wrap gap-2"
-				>
-					<Button
-						type="button"
-						size="xs"
-						variant={selectedSubject === "all" ? "default" : "secondary"}
-						onClick={() => {
-							setSelectedSubject("all")
-							selectArticleConceptId(undefined)
-						}}
-					>
-						{locale === "en" ? "All Subjects" : "Tất cả môn học"}
-					</Button>
-					{APPLICATION_FILTER_SUBJECTS.map((subj) => (
-						<Button
-							key={subj}
-							type="button"
-							size="xs"
-							variant={selectedSubject === subj ? "default" : "secondary"}
-							onClick={() => {
-								setSelectedSubject(subj)
-								selectArticleConceptId(undefined)
-							}}
+					<div className="flex flex-col gap-3 border-b border-border/80 pb-3 sm:flex-row sm:items-center sm:justify-between">
+						<nav
+							aria-label={t.applications.breadcrumbRoot}
+							data-slot="applications-subject-filter"
+							className="-mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm"
 						>
-							{formatSubjectLabel(subj, locale)}
-						</Button>
-					))}
-				</div>
+							<button
+								type="button"
+								data-slot="applications-subject-tab"
+								data-active={selectedSubject === "all" ? "true" : "false"}
+								onClick={() => {
+									setSelectedSubject("all")
+									selectArticleConceptId(undefined)
+								}}
+								className={`inline-flex items-baseline gap-1.5 border-b-2 pb-3 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+									selectedSubject === "all"
+										? "border-accent-ink text-accent-ink"
+										: "border-transparent text-muted-foreground hover:text-foreground"
+								}`}
+							>
+								<span>{t.applications.allSubjects}</span>
+								<span className="text-xs tabular-nums opacity-75">
+									{hydratedEntries.length}
+								</span>
+							</button>
+							{APPLICATION_FILTER_SUBJECTS.map((subj) => {
+								const count = subjectCounts.get(subj) ?? 0
+								const isActive = selectedSubject === subj
+								return (
+									<button
+										key={subj}
+										type="button"
+										data-slot="applications-subject-tab"
+										data-subject={subj}
+										data-active={isActive ? "true" : "false"}
+										onClick={() => {
+											setSelectedSubject(subj)
+											selectArticleConceptId(undefined)
+										}}
+										className={`inline-flex items-baseline gap-1.5 border-b-2 pb-3 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+											isActive
+												? "border-accent-ink text-accent-ink"
+												: "border-transparent text-muted-foreground hover:text-foreground"
+										}`}
+									>
+										<span>{formatSubjectLabel(subj, locale)}</span>
+										<span className="text-xs tabular-nums opacity-70">
+											{count}
+										</span>
+									</button>
+								)
+							})}
+						</nav>
 
-				{saveStatusBanner !== undefined && (
-					<div
-						data-slot="app-post-save-banner"
-						className="border-l-4 border-primary bg-primary/10 px-3.5 py-2 text-xs font-medium text-foreground"
-					>
-						{saveStatusBanner}
+						<div className="relative w-full sm:w-60">
+							<Search
+								className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+								aria-hidden="true"
+							/>
+							<Input
+								type="search"
+								data-slot="applications-search-input"
+								value={searchQuery}
+								onChange={(e) => setSearchQuery(e.currentTarget.value)}
+								placeholder={t.applications.searchPlaceholder}
+								className="h-8 pl-8 text-xs"
+							/>
+						</div>
 					</div>
-				)}
-			</header>
+
+					{saveStatusBanner !== undefined && (
+						<div
+							data-slot="app-post-save-banner"
+							className="border-l-4 border-accent-ink bg-muted/35 px-3.5 py-2 text-xs font-medium text-foreground"
+						>
+							{saveStatusBanner}
+						</div>
+					)}
+				</header>
+			) : null}
 
 			{isAdmin && editorDraft !== undefined && (
-				<Card
-					data-slot="admin-application-post-editor"
-				>
+				<Card data-slot="admin-application-post-editor">
 					<CardHeader className="space-y-1">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<Badge variant="default">
 								{editorDraft.mode === "create"
-									? locale === "en"
-										? "New Article"
-										: "Viết bài mới"
-									: locale === "en"
-										? "Edit Article"
-										: "Chỉnh sửa bài viết"}
+									? t.applications.newArticleButton
+									: t.applications.editArticleButton}
 							</Badge>
 							<Button
 								type="button"
@@ -1007,9 +1040,7 @@ export function RealWorldApplicationsView({
 									htmlFor="app-post-title-input"
 									className="text-xs font-semibold text-foreground"
 								>
-									{locale === "en"
-										? "Article Title"
-										: "Tiêu đề bài viết"}
+									{locale === "en" ? "Article Title" : "Tiêu đề bài viết"}
 								</label>
 								<Input
 									id="app-post-title-input"
@@ -1077,9 +1108,7 @@ export function RealWorldApplicationsView({
 									htmlFor="app-post-grade-input"
 									className="text-xs font-semibold text-foreground"
 								>
-									{locale === "en"
-										? "Grade"
-										: "Khối lớp"}
+									{locale === "en" ? "Grade" : "Khối lớp"}
 								</label>
 								<Input
 									id="app-post-grade-input"
@@ -1095,14 +1124,12 @@ export function RealWorldApplicationsView({
 							</div>
 						</div>
 
-						<div className="space-y-2 border border-border bg-muted/15 p-3">
+						<div className="space-y-2 rounded bg-muted/35 p-3">
 							<label
 								htmlFor="app-post-phenomenon-input"
 								className="text-xs font-semibold text-foreground"
 							>
-								{locale === "en"
-									? "1. Opening Question"
-									: "1. Câu hỏi mở đầu"}
+								{locale === "en" ? "1. Opening Question" : "1. Câu hỏi mở đầu"}
 							</label>
 							<Input
 								id="app-post-phenomenon-input"
@@ -1120,9 +1147,7 @@ export function RealWorldApplicationsView({
 								htmlFor="app-post-explanation-textarea"
 								className="block pt-1 text-xs font-semibold text-foreground"
 							>
-								{locale === "en"
-									? "Short Summary"
-									: "Tóm tắt ngắn"}
+								{locale === "en" ? "Short Summary" : "Tóm tắt ngắn"}
 							</label>
 							<Textarea
 								id="app-post-explanation-textarea"
@@ -1144,9 +1169,7 @@ export function RealWorldApplicationsView({
 									htmlFor="app-post-article-markdown-textarea"
 									className="text-xs font-semibold text-foreground"
 								>
-									{locale === "en"
-										? "2. Full Article"
-										: "2. Nội dung chi tiết"}
+									{locale === "en" ? "2. Full Article" : "2. Nội dung chi tiết"}
 								</label>
 								<Textarea
 									id="app-post-article-markdown-textarea"
@@ -1164,13 +1187,11 @@ export function RealWorldApplicationsView({
 
 							<div className="space-y-1.5">
 								<p className="text-xs font-semibold text-foreground">
-									{locale === "en"
-										? "Live Preview"
-										: "Xem trước bài viết"}
+									{locale === "en" ? "Live Preview" : "Xem trước bài viết"}
 								</p>
 								<div
 									data-slot="app-post-comark-preview"
-									className="min-h-[11rem] border border-border bg-muted/20 p-3 text-xs text-muted-foreground"
+									className="min-h-[11rem] rounded bg-muted/35 p-3 text-xs text-muted-foreground"
 								>
 									<ComarkMarkdownRenderer
 										markdown={editorDraft.articleMarkdown}
@@ -1182,7 +1203,7 @@ export function RealWorldApplicationsView({
 							</div>
 						</div>
 
-						<div className="space-y-2 border border-border bg-muted/15 p-3">
+						<div className="space-y-2 rounded bg-muted/35 p-3">
 							<label
 								htmlFor="app-post-analogy-title-input"
 								className="text-xs font-semibold text-foreground"
@@ -1207,9 +1228,7 @@ export function RealWorldApplicationsView({
 								htmlFor="app-post-analogy-markdown-textarea"
 								className="block pt-1 text-xs font-semibold text-foreground"
 							>
-								{locale === "en"
-									? "Analogy Explanation"
-									: "Giải thích ví dụ"}
+								{locale === "en" ? "Analogy Explanation" : "Giải thích ví dụ"}
 							</label>
 							<Textarea
 								id="app-post-analogy-markdown-textarea"
@@ -1241,9 +1260,7 @@ export function RealWorldApplicationsView({
 								data-slot="app-post-save-btn"
 								onClick={handleSavePostDraft}
 							>
-								{locale === "en"
-									? "Save Article"
-									: "Lưu bài viết"}
+								{locale === "en" ? "Save Article" : "Lưu bài viết"}
 							</Button>
 						</div>
 					</CardContent>
@@ -1259,33 +1276,43 @@ export function RealWorldApplicationsView({
 					)
 					const articleMeta = extractComarkArticleMeta(enrichedArticleMarkdown)
 					const reactionState = getReactionStateForConcept(pack.conceptId)
+					const relatedEntries = hydratedEntries
+						.filter((item) => item.pack.conceptId !== pack.conceptId)
+						.sort((a, b) => {
+							const sameA = a.pack.subject === pack.subject ? 1 : 0
+							const sameB = b.pack.subject === pack.subject ? 1 : 0
+							return sameB - sameA
+						})
+						.slice(0, 2)
 
 					return (
 						<article
 							data-slot="application-full-page-article"
 							data-concept-id={pack.conceptId}
-							className="space-y-6"
+							className="min-w-0 space-y-8"
 						>
-							<div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-								<Button
-									type="button"
-									size="xs"
-									variant="secondary"
-									data-slot="back-to-applications-list-btn"
-									onClick={() => selectArticleConceptId(undefined)}
-								>
-									{locale === "en"
-										? "\u2190 Back to articles"
-										: "\u2190 Quay lại danh sách"}
-								</Button>
-
-								<div className="flex flex-wrap items-center gap-2">
-									<Badge variant="secondary">
+							<div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4 text-xs">
+								<div className="flex min-w-0 flex-wrap items-center gap-2">
+									<button
+										type="button"
+										data-slot="back-to-applications-list-btn"
+										onClick={() => selectArticleConceptId(undefined)}
+										className="font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+									>
+										{t.applications.backToList}
+									</button>
+									<span className="text-muted-foreground" aria-hidden="true">
+										/
+									</span>
+									<span className="font-medium text-muted-foreground">
 										{formatSubjectLabel(pack.subject, locale)}
-									</Badge>
-									<Badge variant="outline">
-										{formatGradeOrTrackBadge(pack.gradeOrTrack, locale)}
-									</Badge>
+									</span>
+								</div>
+
+								<div className="flex flex-wrap items-center gap-3">
+									<span className="font-medium text-muted-foreground">
+										{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
+									</span>
 									<ComarkReadingTimeBadge
 										readingTime={articleMeta.readingTime}
 										locale={locale}
@@ -1298,36 +1325,40 @@ export function RealWorldApplicationsView({
 											data-slot="admin-edit-application-post-btn"
 											onClick={() => handleStartEditPost(pack)}
 										>
-											{locale === "en"
-												? "Edit"
-												: "Chỉnh sửa"}
+											{t.applications.editArticleButton}
 										</Button>
 									)}
 								</div>
 							</div>
 
-							<div className="grid gap-8 lg:grid-cols-[1fr_18rem]">
-								<div className="space-y-6">
-									<header className="space-y-3 border-b border-border pb-5">
-										<h2 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-											{pack.title}
-										</h2>
-										<p className="text-base text-muted-foreground">
-											{locale === "en"
-												? SUBJECT_METHODOLOGY_LABELS_EN[pack.subject]
-												: SUBJECT_METHODOLOGY_LABELS[pack.subject]}
-										</p>
+							{saveStatusBanner !== undefined && (
+								<div
+									data-slot="app-post-save-banner"
+									className="border-l-4 border-accent-ink bg-muted/35 px-3.5 py-2 text-xs font-medium text-foreground"
+								>
+									{saveStatusBanner}
+								</div>
+							)}
 
-										<div className="mt-4 rounded-none border-l-4 border-primary bg-muted/20 px-4 py-3.5">
-											<p className="text-xs font-bold uppercase tracking-wider text-primary">
-												{locale === "en"
-													? "Why it matters"
-													: "Câu hỏi thực tế"}
+							<div className="grid min-w-0 gap-10 lg:grid-cols-[minmax(0,44rem)_15rem] lg:justify-between">
+								<div className="min-w-0 max-w-[68ch] space-y-7">
+									<header className="space-y-4">
+										<p className="text-xs font-semibold uppercase tracking-wider text-accent-ink">
+											{formatSubjectLabel(pack.subject, locale)} ·{" "}
+											{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
+										</p>
+										<h1 className="font-serif text-3xl font-bold leading-[1.15] tracking-tight text-foreground sm:text-4xl">
+											{pack.title}
+										</h1>
+
+										<div className="space-y-2 rounded bg-paper-warm px-5 py-4">
+											<p className="text-xs font-semibold uppercase tracking-wider text-accent-ink">
+												{t.applications.whyItMatters}
 											</p>
-											<p className="mt-1 text-base font-semibold text-foreground sm:text-lg">
+											<p className="text-base font-semibold leading-snug text-foreground sm:text-lg">
 												{pack.realWorldHook.phenomenonQuestion}
 											</p>
-											<div className="mt-2 text-sm leading-relaxed text-foreground/90 sm:text-base">
+											<div className="text-sm leading-7 text-foreground/85 sm:text-base">
 												<ComarkMarkdownRenderer
 													markdown={pack.realWorldHook.explanationMarkdown}
 													locale={locale}
@@ -1336,328 +1367,403 @@ export function RealWorldApplicationsView({
 										</div>
 									</header>
 
-									<div className="space-y-6">
-										<div
-											data-slot="real-world-enriched-article"
-											className="space-y-4 text-base leading-relaxed text-foreground"
-										>
+									<div
+										data-slot="real-world-enriched-article"
+										className="min-w-0 space-y-4 text-base leading-7 text-foreground"
+									>
+										<ComarkMarkdownRenderer
+											markdown={enrichedArticleMarkdown}
+											locale={locale}
+										/>
+									</div>
+
+									<div className="space-y-1.5 rounded bg-muted/35 px-5 py-4">
+										<p className="text-xs font-semibold uppercase tracking-wider text-accent-ink">
+											{t.applications.everydayAnalogy}
+										</p>
+										<p className="text-base font-semibold text-foreground">
+											{pack.analogyBlock.title}
+										</p>
+										<div className="text-sm leading-7 text-foreground/85 sm:text-base">
 											<ComarkMarkdownRenderer
-												markdown={enrichedArticleMarkdown}
+												markdown={pack.analogyBlock.bodyMarkdown}
 												locale={locale}
 											/>
 										</div>
+									</div>
 
-										<div className="rounded-none border-l-4 border-border bg-muted/15 px-4 py-3.5">
-											<p className="text-xs font-bold uppercase tracking-wider text-foreground">
-												{locale === "en"
-													? "Everyday Analogy"
-													: "Ví dụ dễ hiểu"}
+									<div
+										data-slot="application-reactions-bar"
+										className="flex min-w-0 flex-col gap-4 border-t border-border/70 pt-6 sm:flex-row sm:items-center sm:justify-between"
+									>
+										<div className="min-w-0 space-y-2">
+											<p className="text-xs font-medium text-muted-foreground">
+												{t.applications.reactionPrompt}
 											</p>
-											<p className="mt-1 text-base font-semibold text-foreground">
-												{pack.analogyBlock.title}
-											</p>
-											<div className="mt-1.5 text-sm leading-relaxed text-foreground/90 sm:text-base">
-												<ComarkMarkdownRenderer
-													markdown={pack.analogyBlock.bodyMarkdown}
-													locale={locale}
-												/>
-											</div>
-										</div>
-
-										<div
-											data-slot="application-reactions-bar"
-											className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"
-										>
-											<div className="flex flex-wrap items-center gap-2">
-												<span className="text-sm font-semibold text-muted-foreground">
-													{locale === "en"
-														? "Your reaction:"
-														: "Cảm nhận của bạn:"}
-												</span>
-												<ButtonGroup
-													aria-label={
-														locale === "en"
-															? "Article reactions"
-															: "Cảm nhận bài viết"
-													}
-												>
-													{REACTION_CATALOG.map((reaction) => {
-														const isActive =
-															reactionState.userReacted[reaction.kind]
-														const count = reactionState.counts[reaction.kind]
-														return (
-															<Button
-																key={reaction.kind}
-																type="button"
-																size="xs"
-																data-slot="application-reaction-btn"
-																data-reaction={reaction.kind}
-																aria-pressed={isActive}
-																variant={isActive ? "default" : "secondary"}
-																onClick={() =>
-																	handleToggleReaction(
-																		pack.conceptId,
-																		reaction.kind
-																	)
-																}
-																className="gap-1.5 tabular-nums"
-															>
-																<ReactionIcon kind={reaction.kind} />
-																<span>
-																	{locale === "en"
-																		? reaction.enLabel
-																		: reaction.viLabel}
-																</span>
+											<div
+												role="group"
+												aria-label={t.applications.reactionPrompt}
+												className="flex flex-wrap items-center gap-2"
+											>
+												{REACTION_CATALOG.map((reaction) => {
+													const isActive =
+														reactionState.userReacted[reaction.kind]
+													const count = reactionState.counts[reaction.kind]
+													return (
+														<Button
+															key={reaction.kind}
+															type="button"
+															size="xs"
+															data-slot="application-reaction-btn"
+															data-reaction={reaction.kind}
+															aria-pressed={isActive}
+															variant={isActive ? "default" : "secondary"}
+															onClick={() =>
+																handleToggleReaction(
+																	pack.conceptId,
+																	reaction.kind
+																)
+															}
+															className="gap-1.5 tabular-nums"
+														>
+															<ReactionIcon kind={reaction.kind} />
+															<span>
+																{locale === "en"
+																	? reaction.enLabel
+																	: reaction.viLabel}
+															</span>
+															{count > 0 ? (
 																<span
 																	data-slot="application-reaction-count"
-																	className="font-bold tabular-nums"
+																	className="font-semibold tabular-nums"
 																>
 																	{count}
 																</span>
-															</Button>
-														)
-													})}
-												</ButtonGroup>
+															) : null}
+														</Button>
+													)
+												})}
 											</div>
-
-											<Button
-												type="button"
-												size="xs"
-												data-slot="application-to-lesson-btn"
-												onClick={() => onOpenConceptLesson(index)}
-											>
-												{locale === "en"
-													? "Practice this topic \u2192"
-													: "Luyện bài tập chủ đề này \u2192"}
-											</Button>
 										</div>
+
+										<Button
+											type="button"
+											size="sm"
+											data-slot="application-to-lesson-btn"
+											onClick={() => onOpenConceptLesson(index)}
+											className="self-start sm:self-end"
+										>
+											{t.applications.practiceTopicFull}
+										</Button>
 									</div>
+
+									{relatedEntries.length > 0 ? (
+										<section
+											aria-label={t.applications.nextStoryHeading}
+											data-slot="application-next-stories"
+											className="space-y-3 border-t border-border/70 pt-6"
+										>
+											<h2 className="font-serif text-lg font-bold text-foreground">
+												{t.applications.nextStoryHeading}
+											</h2>
+											<div className="grid gap-4 sm:grid-cols-2">
+												{relatedEntries.map(({ pack: relatedPack }) => (
+													<button
+														key={relatedPack.conceptId}
+														type="button"
+														onClick={() =>
+															selectArticleConceptId(relatedPack.conceptId)
+														}
+														className="group space-y-1.5 rounded border border-border/80 bg-card p-4 text-left transition-colors hover:border-accent-ink/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+													>
+														<span className="text-xs font-semibold text-accent-ink">
+															{formatSubjectLabel(relatedPack.subject, locale)}
+														</span>
+														<p className="text-sm font-semibold text-foreground group-hover:text-accent-ink">
+															{relatedPack.title}
+														</p>
+														<p className="line-clamp-2 text-xs text-muted-foreground">
+															{relatedPack.realWorldHook.phenomenonQuestion}
+														</p>
+													</button>
+												))}
+											</div>
+										</section>
+									) : null}
 								</div>
 
-								<aside className="space-y-5">
-									<ComarkTableOfContents
-										toc={articleMeta.toc}
-										locale={locale}
-									/>
-
-									<div className="space-y-2.5 border-l-4 border-border bg-muted/15 p-4 text-sm text-muted-foreground">
-										<p className="text-xs font-bold uppercase tracking-wider text-foreground">
-											{locale === "en"
-												? "Reading Info"
-												: "Thông tin bài đọc"}
-										</p>
-										<div className="flex items-center justify-between">
-											<span>
-												{locale === "en"
-													? "Reading time"
-													: "Thời gian đọc"}
-											</span>
-											<span className="font-bold tabular-nums text-foreground">
-												{locale === "en"
-													? `${articleMeta.readingTime.minutes} min`
-													: `${articleMeta.readingTime.minutes} phút`}
-											</span>
-										</div>
-										<div className="flex items-center justify-between">
-											<span>
-												{locale === "en" ? "Words" : "Số từ"}
-											</span>
-											<span className="font-bold tabular-nums text-foreground">
-												{articleMeta.readingTime.words}
-											</span>
-										</div>
-										<div className="flex items-center justify-between">
-											<span>
-												{locale === "en"
-													? "Formulas"
-													: "Số công thức"}
-											</span>
-											<span className="font-bold tabular-nums text-foreground">
-												{articleMeta.readingTime.mathCount}
-											</span>
-										</div>
+								<aside className="hidden lg:block">
+									<div className="sticky top-24">
+										<ComarkTableOfContents
+											toc={articleMeta.toc}
+											locale={locale}
+										/>
 									</div>
 								</aside>
 							</div>
 						</article>
 					)
 				})()
-			) : (
+			) : filteredPacks.length === 0 ? (
 				<div
-					data-slot="applications-posts-container"
-					data-view-mode={viewMode}
-					className={
-						viewMode === "grid"
-							? "grid gap-5 md:grid-cols-2"
-							: "flex flex-col gap-4"
-					}
+					data-slot="applications-empty-state"
+					className="flex flex-col items-start gap-3 rounded bg-paper-warm px-6 py-10 sm:flex-row sm:items-center sm:justify-between"
 				>
-					{filteredPacks.map(({ pack, index }) => {
-						const enrichedArticleMarkdown = resolveRealWorldArticleMarkdown(
-							pack,
-							locale
-						)
-						const articleMeta = extractComarkArticleMeta(
-							enrichedArticleMarkdown
-						)
-						const reactionState = getReactionStateForConcept(pack.conceptId)
+					<div className="max-w-lg space-y-1">
+						<h2 className="font-serif text-xl font-bold text-foreground">
+							{t.applications.emptyTitle}
+						</h2>
+						<p className="text-sm text-muted-foreground">
+							{t.applications.emptyDescription}
+						</p>
+					</div>
+					<Button
+						type="button"
+						size="sm"
+						variant="secondary"
+						data-slot="applications-empty-reset-btn"
+						onClick={() => {
+							setSelectedSubject("all")
+							setSearchQuery("")
+						}}
+					>
+						{t.applications.emptyReset}
+					</Button>
+				</div>
+			) : (
+				<div className="space-y-6">
+					{featuredEntry !== undefined
+						? (() => {
+								const { pack, index } = featuredEntry
+								const enrichedArticleMarkdown = resolveRealWorldArticleMarkdown(
+									pack,
+									locale
+								)
+								const articleMeta = extractComarkArticleMeta(
+									enrichedArticleMarkdown
+								)
+								return (
+									<article
+										data-slot="real-world-application-card"
+										data-featured="true"
+										data-concept-id={pack.conceptId}
+										className="space-y-4 rounded border border-border/80 bg-paper-warm p-6 sm:p-8"
+									>
+										<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+											<div className="flex flex-wrap items-center gap-2.5">
+												<span className="font-semibold uppercase tracking-wider text-accent-ink">
+													{t.applications.featuredLabel}
+												</span>
+												<span
+													className="text-muted-foreground"
+													aria-hidden="true"
+												>
+													•
+												</span>
+												<span className="font-semibold text-foreground">
+													{formatSubjectLabel(pack.subject, locale)}
+												</span>
+												<span
+													className="text-muted-foreground"
+													aria-hidden="true"
+												>
+													•
+												</span>
+												<span className="text-muted-foreground">
+													{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
+												</span>
+												<ComarkReadingTimeBadge
+													readingTime={articleMeta.readingTime}
+													locale={locale}
+												/>
+											</div>
 
-						return (
-							<Card
-								key={pack.conceptId}
-								data-slot="real-world-application-card"
-								data-concept-id={pack.conceptId}
-							>
-								<CardHeader className="space-y-2">
-									<div className="flex flex-wrap items-center justify-between gap-2">
-										<div className="flex flex-wrap items-center gap-2">
-											<Badge variant="secondary">
-												{formatSubjectLabel(pack.subject, locale)}
-											</Badge>
-											<Badge variant="outline">
-												{formatGradeOrTrackBadge(pack.gradeOrTrack, locale)}
-											</Badge>
-											<ComarkReadingTimeBadge
-												readingTime={articleMeta.readingTime}
-												locale={locale}
-											/>
+											{isAdmin && (
+												<Button
+													type="button"
+													size="xs"
+													variant="secondary"
+													data-slot="admin-edit-application-post-btn"
+													onClick={() => handleStartEditPost(pack)}
+												>
+													{t.applications.editArticleButton}
+												</Button>
+											)}
 										</div>
 
-										{isAdmin && (
-											<Button
+										<h2 className="max-w-3xl font-serif text-2xl font-bold leading-snug tracking-tight text-foreground sm:text-3xl">
+											<button
 												type="button"
-												size="xs"
-												variant="secondary"
-												data-slot="admin-edit-application-post-btn"
-												onClick={() => handleStartEditPost(pack)}
+												data-slot="application-card-title-btn"
+												onClick={() => selectArticleConceptId(pack.conceptId)}
+												className="block text-left transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 											>
-												{locale === "en"
-													? "Edit"
-													: "Chỉnh sửa"}
-											</Button>
-										)}
-									</div>
+												{pack.title}
+											</button>
+										</h2>
 
-									<button
-										type="button"
-										data-slot="application-card-title-btn"
-										onClick={() => selectArticleConceptId(pack.conceptId)}
-										className="text-left transition-colors hover:text-primary"
-									>
-										<CardTitle className="text-lg font-bold">
-											{pack.title}
-										</CardTitle>
-									</button>
-
-									<CardDescription className="text-sm">
-										{locale === "en"
-											? SUBJECT_METHODOLOGY_LABELS_EN[pack.subject]
-											: SUBJECT_METHODOLOGY_LABELS[pack.subject]}
-									</CardDescription>
-								</CardHeader>
-
-								<CardContent className="space-y-3">
-									<div
-										role="button"
-										tabIndex={0}
-										data-slot="application-card-summary"
-										onClick={() => selectArticleConceptId(pack.conceptId)}
-										onKeyDown={(e) => {
-											if (e.key === "Enter" || e.key === " ") {
-												e.preventDefault()
-												selectArticleConceptId(pack.conceptId)
-											}
-										}}
-										className="cursor-pointer space-y-2 border-l-4 border-primary/70 bg-muted/20 p-3.5 transition-colors hover:bg-muted/35"
-									>
-										<p className="text-base font-semibold text-foreground">
-											{pack.realWorldHook.phenomenonQuestion}
-										</p>
-										<div className="text-sm leading-relaxed text-muted-foreground">
-											<ComarkMarkdownRenderer
-												markdown={pack.realWorldHook.explanationMarkdown}
-												locale={locale}
-											/>
-										</div>
-										<p className="pt-1 text-xs font-medium text-muted-foreground">
-											<span className="font-bold text-foreground">
-												{locale === "en" ? "Analogy: " : "Ví dụ: "}
-											</span>
-											{pack.analogyBlock.title}
-										</p>
-									</div>
-
-									<div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-										<ButtonGroup
-											aria-label={
-												locale === "en"
-													? "Quick reactions"
-													: "Bình chọn nhanh"
-											}
+										<div
+											role="button"
+											tabIndex={0}
+											data-slot="application-card-summary"
+											onClick={() => selectArticleConceptId(pack.conceptId)}
+											onKeyDown={(e) => {
+												if (e.key === "Enter" || e.key === " ") {
+													e.preventDefault()
+													selectArticleConceptId(pack.conceptId)
+												}
+											}}
+											className="max-w-3xl cursor-pointer space-y-2 text-sm leading-relaxed text-foreground/85 sm:text-base"
 										>
-											{REACTION_CATALOG.map((reaction) => {
-												const isActive =
-													reactionState.userReacted[reaction.kind]
-												const count = reactionState.counts[reaction.kind]
-												return (
-													<Button
-														key={reaction.kind}
-														type="button"
-														size="xs"
-														data-slot="application-reaction-btn"
-														data-reaction={reaction.kind}
-														aria-pressed={isActive}
-														variant={isActive ? "default" : "secondary"}
-														title={
-															locale === "en"
-																? reaction.enLabel
-																: reaction.viLabel
-														}
-														onClick={() =>
-															handleToggleReaction(
-																pack.conceptId,
-																reaction.kind
-															)
-														}
-														className="gap-1 tabular-nums"
-													>
-														<ReactionIcon kind={reaction.kind} />
-														<span className="text-[11px] font-bold tabular-nums">
-															{count}
-														</span>
-													</Button>
-												)
-											})}
-										</ButtonGroup>
+											<p className="font-semibold text-foreground">
+												{pack.realWorldHook.phenomenonQuestion}
+											</p>
+											<div className="line-clamp-2 text-muted-foreground">
+												<ComarkMarkdownRenderer
+													markdown={pack.realWorldHook.explanationMarkdown}
+													locale={locale}
+												/>
+											</div>
+										</div>
 
-										<div className="flex flex-wrap items-center gap-2">
+										<div className="flex flex-wrap items-center gap-4 pt-2">
 											<Button
 												type="button"
-												size="xs"
-												variant="secondary"
+												size="sm"
+												variant="default"
 												data-slot="open-application-article-btn"
 												onClick={() => selectArticleConceptId(pack.conceptId)}
 											>
-												{locale === "en"
-													? "Read article \u2192"
-													: "Đọc bài viết \u2192"}
+												{t.applications.readStory}
 											</Button>
-											<Button
+											<button
 												type="button"
-												size="xs"
 												data-slot="application-to-lesson-btn"
 												onClick={() => onOpenConceptLesson(index)}
+												className="inline-flex items-center gap-1 text-xs font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 											>
-												{locale === "en"
-													? "Practice \u2192"
-													: "Luyện bài tập \u2192"}
-											</Button>
+												<span>{t.applications.practiceTopic}</span>
+											</button>
+										</div>
+									</article>
+								)
+							})()
+						: null}
+
+					<div
+						data-slot="applications-posts-container"
+						data-view-mode={viewMode}
+						className={
+							viewMode === "grid"
+								? "grid gap-6 md:grid-cols-2"
+								: "flex flex-col gap-4"
+						}
+					>
+						{gridEntries.map(({ pack, index }) => {
+							const enrichedArticleMarkdown = resolveRealWorldArticleMarkdown(
+								pack,
+								locale
+							)
+							const articleMeta = extractComarkArticleMeta(
+								enrichedArticleMarkdown
+							)
+
+							return (
+								<article
+									key={pack.conceptId}
+									data-slot="real-world-application-card"
+									data-concept-id={pack.conceptId}
+									className="group flex flex-col justify-between gap-4 rounded border border-border/80 bg-card p-6 transition-colors hover:border-accent-ink/70"
+								>
+									<div className="space-y-3">
+										<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+											<div className="flex flex-wrap items-center gap-2">
+												<span className="font-semibold text-accent-ink">
+													{formatSubjectLabel(pack.subject, locale)}
+												</span>
+												<span
+													className="text-muted-foreground"
+													aria-hidden="true"
+												>
+													·
+												</span>
+												<span className="text-muted-foreground">
+													{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
+												</span>
+												<ComarkReadingTimeBadge
+													readingTime={articleMeta.readingTime}
+													locale={locale}
+												/>
+											</div>
+
+											{isAdmin && (
+												<Button
+													type="button"
+													size="xs"
+													variant="secondary"
+													data-slot="admin-edit-application-post-btn"
+													onClick={() => handleStartEditPost(pack)}
+												>
+													{t.applications.editArticleButton}
+												</Button>
+											)}
+										</div>
+
+										<h2 className="font-serif text-xl font-bold leading-snug tracking-tight text-foreground">
+											<button
+												type="button"
+												data-slot="application-card-title-btn"
+												onClick={() => selectArticleConceptId(pack.conceptId)}
+												className="block text-left transition-colors group-hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+											>
+												{pack.title}
+											</button>
+										</h2>
+
+										<div
+											role="button"
+											tabIndex={0}
+											data-slot="application-card-summary"
+											onClick={() => selectArticleConceptId(pack.conceptId)}
+											onKeyDown={(e) => {
+												if (e.key === "Enter" || e.key === " ") {
+													e.preventDefault()
+													selectArticleConceptId(pack.conceptId)
+												}
+											}}
+											className="cursor-pointer space-y-1.5 text-sm leading-relaxed text-muted-foreground"
+										>
+											<p className="font-medium text-foreground/90">
+												{pack.realWorldHook.phenomenonQuestion}
+											</p>
+											<p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+												{pack.analogyBlock.title}
+											</p>
 										</div>
 									</div>
-								</CardContent>
-							</Card>
-						)
-					})}
+
+									<div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3.5 text-xs">
+										<button
+											type="button"
+											data-slot="open-application-article-btn"
+											onClick={() => selectArticleConceptId(pack.conceptId)}
+											className="inline-flex items-center gap-1 font-semibold text-foreground transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+										>
+											<span>{t.applications.readStory}</span>
+										</button>
+										<button
+											type="button"
+											data-slot="application-to-lesson-btn"
+											onClick={() => onOpenConceptLesson(index)}
+											className="font-medium text-muted-foreground transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+										>
+											{t.applications.practiceTopic}
+										</button>
+									</div>
+								</article>
+							)
+						})}
+					</div>
 				</div>
 			)}
 		</section>

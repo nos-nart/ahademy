@@ -25,6 +25,10 @@ export function localDateToIsoDate(date: Date): IsoDateString {
 	return `${year}-${month}-${day}`
 }
 
+export function getTodayLocalIsoDate(now: Date = new Date()): IsoDateString {
+	return localDateToIsoDate(now)
+}
+
 export function createLocalizedCalendarConfig(
 	locale: AhademyLocale,
 	scheduleCopy: Pick<

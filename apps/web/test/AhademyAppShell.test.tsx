@@ -99,7 +99,11 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(html).toContain('data-slot="app-footer"')
 		expect(html).toContain('data-slot="route-transition-stage"')
 		expect(html).toContain('data-route-tab="learn"')
-		expect(html).toContain("bg-grid-pattern")
+		expect(html).toContain("bg-background")
+		expect(html).not.toContain("bg-grid-pattern")
+		expect(html).toContain("/illustrations/home-stem-hero.webp")
+		expect(html).toContain('data-slot="home-exam-countdown"')
+		expect(html).toContain('data-slot="home-personalized-feed"')
 		expect(html).toContain("Sáng")
 		expect(html).toContain("Tối")
 		expect(html).toContain("Hệ thống")
@@ -136,6 +140,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		const html = renderToStaticMarkup(
 			<AhademyAppShell
 				initialTab="learn"
+				initialSelectedConceptId={HIGH_SCHOOL_SEED_PACKS[0]!.conceptId}
 				initialLocale="en"
 				initialTheme="dark"
 			/>
@@ -148,11 +153,12 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(html).toContain("Community")
 		expect(html).not.toContain("Exam Admin")
 		expect(html).toContain("Sign In")
-		expect(html).toContain("AI Tutor (BYOK)")
+		expect(html).toContain("AI Tutor")
 		expect(html).toContain("Light")
 		expect(html).toContain("Dark")
 		expect(html).toContain("System")
 		expect(html).toContain('data-theme="dark"')
+		expect(html).toContain('data-slot="lesson-back-to-home-btn"')
 		expect(html).toContain(
 			"Calculating Substance Mass from Moles and Stoichiometry"
 		)
@@ -170,16 +176,16 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		const emptyProgressHtml = renderToStaticMarkup(
 			<AhademyAppShell initialTab="progress" />
 		)
+		expect(emptyProgressHtml).toContain("<h1")
 		expect(emptyProgressHtml).toContain("Tiến độ học tập")
-		expect(emptyProgressHtml).toContain(
-			'<h3 class="text-lg font-medium">Chuyên đề cần ôn tập suy luận ngược</h3>'
-		)
-		expect(emptyProgressHtml).toContain(
-			'<h3 class="text-lg font-medium">Bảng xếp hạng phòng thi</h3>'
-		)
+		expect(emptyProgressHtml).toContain("Chuyên đề cần ôn tập suy luận ngược")
+		expect(emptyProgressHtml).toContain("Bảng xếp hạng phòng thi")
+		expect(emptyProgressHtml).toContain('data-slot="progress-summary-rail"')
 		expect(emptyProgressHtml).toContain('data-slot="progress-empty"')
+		expect(emptyProgressHtml).toContain('data-slot="progress-empty-explore-btn"')
 		expect(emptyProgressHtml).toContain('data-slot="leaderboard-empty"')
-		expect(emptyProgressHtml.match(/data-slot="card"/g)?.length).toBe(3)
+		expect(emptyProgressHtml).toContain('data-slot="leaderboard-empty-exam-btn"')
+		expect(emptyProgressHtml).not.toContain('data-slot="card"')
 
 		const emptyCommunityHtml = renderToStaticMarkup(
 			<AhademyAppShell initialTab="community" />
@@ -467,9 +473,8 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			/>
 		)
 
-		expect(chemEqHomeHtml).toContain('data-slot="learn-subject-select"')
 		expect(chemEqHomeHtml).not.toContain("<select")
-		expect(chemEqHomeHtml).toContain('data-slot="learn-topic-selector"')
+		expect(chemEqHomeHtml).toContain('data-slot="lesson-back-to-home-btn"')
 		expect(chemEqHomeHtml).toContain('data-slot="student-lesson-flow-bar"')
 		expect(chemEqHomeHtml).toContain('data-slot="practice-progress-badge"')
 		expect(chemEqHomeHtml).toContain(
@@ -725,10 +730,27 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 	})
 
 	it("adapts the Learn workspace across Primary (Tiểu học), Secondary (THCS), and High School (THPT) stages with interactive labs", () => {
-		const primaryHtml = renderToStaticMarkup(
+		const primaryPack = HIGH_SCHOOL_SEED_PACKS.find(
+			(pack) => pack.stage === "primary"
+		)!
+		const middlePack = HIGH_SCHOOL_SEED_PACKS.find(
+			(pack) => pack.stage === "middle"
+		)!
+
+		const primaryHomeHtml = renderToStaticMarkup(
 			<AhademyAppShell initialTab="learn" initialSelectedStage="primary" />
 		)
-		expect(primaryHtml).toContain('data-slot="learn-stage-filter"')
+		expect(primaryHomeHtml).toContain(
+			"Bài toán Tổng - Tỉ bằng Sơ đồ đoạn thẳng (Ôn thi Lớp 6 CLC)"
+		)
+
+		const primaryHtml = renderToStaticMarkup(
+			<AhademyAppShell
+				initialTab="learn"
+				initialSelectedStage="primary"
+				initialSelectedConceptId={primaryPack.conceptId}
+			/>
+		)
 		expect(primaryHtml).toContain('data-slot="primary-quest-banner"')
 		expect(primaryHtml).toContain("Nhiệm vụ Khám phá 15 phút")
 		expect(primaryHtml).toContain('data-slot="interactive-lab-drill"')
@@ -737,7 +759,11 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 
 		const middleHtml = renderToStaticMarkup(
-			<AhademyAppShell initialTab="learn" initialSelectedStage="middle" />
+			<AhademyAppShell
+				initialTab="learn"
+				initialSelectedStage="middle"
+				initialSelectedConceptId={middlePack.conceptId}
+			/>
 		)
 		expect(middleHtml).toContain("THCS")
 		expect(middleHtml).not.toContain('data-slot="primary-quest-banner"')
@@ -752,6 +778,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			<AhademyAppShell
 				initialTab="learn"
 				initialSelectedStage="primary"
+				initialSelectedConceptId={primaryPack.conceptId}
 				initialLocale="en"
 			/>
 		)
@@ -851,7 +878,9 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(guestAppsHtml).toContain('data-slot="application-card-title-btn"')
 		expect(guestAppsHtml).toContain('data-slot="application-card-summary"')
 		expect(guestAppsHtml).toContain('data-slot="comark-reading-time"')
-		expect(guestAppsHtml).toContain('data-slot="application-reaction-btn"')
+		expect(guestAppsHtml).toContain('data-slot="applications-subject-tab"')
+		expect(guestAppsHtml).toContain('data-featured="true"')
+		expect(guestAppsHtml).not.toContain('data-slot="application-reaction-btn"')
 		expect(guestAppsHtml).toContain('data-slot="open-application-article-btn"')
 		expect(guestAppsHtml).not.toContain('data-slot="admin-add-application-post-btn"')
 		expect(guestAppsHtml).not.toContain('data-slot="admin-edit-application-post-btn"')
@@ -937,6 +966,12 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(updatedFullArticleHtml).toContain('data-slot="comark-toc-link"')
 		expect(updatedFullArticleHtml).toContain(
 			'data-slot="application-reactions-bar"'
+		)
+		expect(updatedFullArticleHtml).toContain(
+			'data-slot="application-reaction-btn"'
+		)
+		expect(updatedFullArticleHtml).not.toContain(
+			'data-slot="applications-index-header"'
 		)
 		expect(updatedFullArticleHtml).toContain(
 			"1. Phân tích định lượng túi khí NaN3 bằng Comark"
@@ -1091,7 +1126,8 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(heroDialogHtml).toContain(
 			'data-slot="learn-hero-illustration-panel"'
 		)
-		expect(heroDialogHtml).toContain('data-slot="learn-hero-illustration-svg"')
+		expect(heroDialogHtml).toContain('data-slot="learn-hero-illustration-img"')
+		expect(heroDialogHtml).toContain("/illustrations/home-stem-hero.webp")
 		expect(heroDialogHtml).toContain(
 			'data-slot="learn-advanced-search-dialog"'
 		)

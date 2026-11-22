@@ -19,6 +19,7 @@ import {
 	recordFlashcardReviewOutcome,
 	recordMockExamAttemptOutcome,
 	recordWhatIfTwistOutcome,
+	reopenRepairedMistake,
 	type SpacedReviewCardState,
 	StudentLearningLoopState,
 	type StudentMistakeItem,
@@ -104,6 +105,9 @@ export function loadStudentProgressFromStorage(): StudentLearningLoopState {
 								preferProfileFilterOnHome:
 									stored.profile.preferProfileFilterOnHome
 							}
+						: {}),
+					...(stored.profile.customExamCountdown !== undefined
+						? { customExamCountdown: stored.profile.customExamCountdown }
 						: {})
 				}
 			}
@@ -197,6 +201,15 @@ export function markMistakeRepairedInAtoms(
 ): StudentLearningLoopState {
 	return updateStudentLearningLoopAtom(registry, (current) =>
 		markMistakeRepaired(current, mistakeId)
+	)
+}
+
+export function reopenMistakeInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	mistakeId: string
+): StudentLearningLoopState {
+	return updateStudentLearningLoopAtom(registry, (current) =>
+		reopenRepairedMistake(current, mistakeId)
 	)
 }
 

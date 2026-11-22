@@ -6,17 +6,19 @@ import {
 import {
 	type AdminGuardActor,
 	ALL_STEM_SUBJECTS,
+	buildPersonalizedHomeFeed,
 	type ConceptPack,
 	computeStudentGamificationState,
 	countActiveConceptSearchFilters,
 	createDefaultUserAcademicProfile,
 	createInitialHomeSearchProfileSyncState,
+	DEFAULT_CONCEPT_SEARCH_CRITERIA,
+	deriveConceptSearchCriteriaFromProfile,
 	type EducationStage,
 	filterAndRankConceptPacks,
 	formatSubjectLabel,
 	type HomeSearchProfileSyncState,
 	isGuestAcademicProfile,
-	listDueSpacedReviewCards,
 	type QuestionAiCoachingRequest,
 	reconcileHomeSearchCriteriaWithProfile,
 	type Subject
@@ -39,7 +41,7 @@ import {
 	UiDrawer,
 	VStack
 } from "@ahademy/ui"
-import { useAtomValue } from "@effect/atom-react"
+import { useAtom, useAtomValue } from "@effect/atom-react"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { Menu } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
@@ -59,9 +61,9 @@ import {
 	type AdminWorkspaceSection,
 	evaluateAdminRouteGuard
 } from "./domains/admin"
+import { HomePersonalizedFeed } from "./domains/curriculum/HomePersonalizedFeed"
 import { LearnHeroAndSearch } from "./domains/curriculum/LearnHeroAndSearch"
 import { RealWorldApplicationsView } from "./domains/curriculum/RealWorldApplicationsView"
-import { StudentMomentumStrip } from "./domains/curriculum/StudentMomentumStrip"
 import {
 	type StudyStudioTab,
 	StudyStudioWorkspace
@@ -81,6 +83,7 @@ import {
 	DEFAULT_LOCALE,
 	useI18n
 } from "./i18n"
+import { getTodayLocalIsoDate } from "./shared/calendar-locale"
 import { StudentProgressDashboard } from "./StudentProgressDashboard"
 import {
 	AhademyAtomRegistryProvider,
@@ -100,6 +103,7 @@ import {
 	mergeConceptCatalogWithSeeds,
 	publishExamToAtoms,
 	removeExamFromAtoms,
+	reopenMistakeInAtoms,
 	replyToCommunityThreadInAtoms,
 	requestTeacherVerificationInAtoms,
 	reviewTeacherVerificationInAtoms,
@@ -112,6 +116,7 @@ import {
 	updateAvatarDressingInAtoms,
 	updateUserAcademicProfileInAtoms,
 	updateUserBirthDateInAtoms,
+	updateUserCustomExamCountdownInAtoms,
 	upsertConceptPackInAtoms,
 	useAhademyAtomRegistry,
 	useCommunityStateResult,
@@ -517,6 +522,13 @@ function AhademyAppShellBody({
 	const { locale, setLocale, t } = useI18n()
 	const registry = useAhademyAtomRegistry()
 	const activeStudioToolOverride = useAtomValue(activeStudioToolOverrideAtom)
+	const standaloneArticleIdAtom = useMemo(
+		() => Atom.make<string | undefined>(initialSelectedConceptId),
+		[]
+	)
+	const [standaloneArticleId, setStandaloneArticleId] = useAtom(
+		standaloneArticleIdAtom
+	)
 	const setActiveStudioTool = (nextTool: StudyStudioTab) => {
 		registry.set(activeStudioToolOverrideAtom, nextTool)
 	}
@@ -555,6 +567,25 @@ function AhademyAppShellBody({
 		if (nextConceptId !== undefined) {
 			onNavigateConcept?.(nextConceptId)
 		}
+	}
+	const openConceptLesson = (conceptId: string) => {
+		setSelectedConceptId(conceptId)
+		if (onNavigateConcept !== undefined) {
+			onNavigateConcept(conceptId)
+			return
+		}
+		setActiveTabState("learn")
+	}
+	const openStudioFlashcards = (targetConceptId?: string) => {
+		if (targetConceptId !== undefined) {
+			setSelectedConceptId(targetConceptId)
+		}
+		setActiveStudioTool("flashcards")
+		if (onNavigateStudioTool !== undefined) {
+			onNavigateStudioTool("flashcards")
+			return
+		}
+		setActiveTabState("studio")
 	}
 	const [byokDrawerMode, setByokDrawerMode] = useState<
 		"closed" | "chat" | "settings"
@@ -689,6 +720,12 @@ function AhademyAppShellBody({
 			onNavigateTab(tab)
 			return
 		}
+		if (tab === "learn") {
+			setSelectedConceptId(undefined)
+		}
+		if (tab === "applications") {
+			setStandaloneArticleId(undefined)
+		}
 		setActiveTabState(tab)
 	}
 
@@ -738,7 +775,7 @@ function AhademyAppShellBody({
 			<div
 				data-slot="admin-layout"
 				data-theme={theme}
-				className={`min-h-screen bg-grid-pattern text-foreground ${resolvedDark ? "dark" : ""}`}
+				className={`min-h-screen bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
 			>
 				<SidebarProvider defaultOpen={defaultSidebarOpen}>
 					<AdminSidebar
@@ -749,7 +786,7 @@ function AhademyAppShellBody({
 						onBackToStudent={() => selectTab("learn")}
 					/>
 
-					<SidebarInset className="bg-grid-pattern">
+					<SidebarInset className="bg-background">
 						<header
 							data-slot="admin-inset-header"
 							className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/90 px-6 backdrop-blur-xs"
@@ -830,8 +867,7 @@ function AhademyAppShellBody({
 										deleteConceptPackFromAtoms(registry, conceptIdToRemove)
 									}
 									onOpenStudentLesson={(conceptIdToOpen) => {
-										selectConceptId(conceptIdToOpen)
-										selectTab("learn")
+										openConceptLesson(conceptIdToOpen)
 									}}
 								/>
 							) : adminSection === "exams" ? (
@@ -1085,11 +1121,49 @@ function AhademyAppShellBody({
 		]
 	)
 
+	const isHomeFeedView =
+		activeTab === "learn" && selectedConceptId === undefined
+
+	const todayLocalIsoDate = getTodayLocalIsoDate()
+
+	const personalizedHomeFeed = useMemo(
+		() =>
+			buildPersonalizedHomeFeed({
+				packs: seedPacks,
+				profile: activeProfile,
+				progress: {
+					summary: studentProgress.summary,
+					mastery: studentProgress.mastery,
+					leaderboard: studentProgress.leaderboard,
+					mistakeQueue: studentProgress.mistakeQueue ?? [],
+					spacedReviews: studentProgress.spacedReviews ?? [],
+					profile: activeProfile,
+					xpCounters: studentProgress.xpCounters
+				},
+				communityThreads: visibleCommunityThreads,
+				todayIsoDate: todayLocalIsoDate,
+				locale
+			}),
+		[
+			activeProfile,
+			locale,
+			seedPacks,
+			studentProgress.leaderboard,
+			studentProgress.mastery,
+			studentProgress.mistakeQueue,
+			studentProgress.spacedReviews,
+			studentProgress.summary,
+			studentProgress.xpCounters,
+			todayLocalIsoDate,
+			visibleCommunityThreads
+		]
+	)
+
 	return (
 		<div
 			data-slot="app-shell"
 			data-theme={theme}
-			className={`flex min-h-dvh flex-col bg-grid-pattern text-foreground ${resolvedDark ? "dark" : ""}`}
+			className={`flex min-h-dvh flex-col bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
 		>
 			<a
 				href="#ahademy-main-content"
@@ -1204,8 +1278,7 @@ function AhademyAppShellBody({
 																					}
 																					onClick={(event) => {
 																						event.preventDefault()
-																						selectConceptId(pack.conceptId)
-																						selectTab("learn")
+																						openConceptLesson(pack.conceptId)
 																					}}
 																				>
 																					<div className="text-xs font-medium leading-snug text-foreground">
@@ -1320,32 +1393,36 @@ function AhademyAppShellBody({
 
 			<main
 				id="ahademy-main-content"
-				data-slot="app-container"
-				className={`${SHELL_CONTAINER_CLASS} flex-1 space-y-8 py-6 sm:py-8`}
+				data-slot={isHomeFeedView ? undefined : "app-container"}
+				className={
+					isHomeFeedView
+						? "w-full flex-1"
+						: `${SHELL_CONTAINER_CLASS} flex-1 space-y-8 py-6 sm:py-8`
+				}
 			>
 				<div
-					key={activeTab}
+					key={
+						activeTab === "learn" && selectedConceptId !== undefined
+							? `learn-${selectedConceptId}`
+							: activeTab
+					}
 					data-slot="route-transition-stage"
 					data-route-tab={activeTab}
 					className="w-full"
 				>
-					{activeTab === "learn" && (
-						<div className="space-y-6">
+					{activeTab === "learn" && isHomeFeedView && (
+						<div>
 							<LearnHeroAndSearch
 								locale={locale}
+								containerClassName={SHELL_CONTAINER_CLASS}
 								allPacks={seedPacks}
-								filteredPacks={filteredLearnPacks}
-								activeConcept={
-									filteredLearnPacks.length > 0 ? activeConcept : undefined
-								}
 								criteria={searchCriteria}
-								matchTier={searchResult.matchTier}
 								activeFilterCount={countActiveConceptSearchFilters(
 									searchCriteria
 								)}
 								profile={activeProfile}
 								isUsingPreferences={isUsingPreferences}
-								isAdminActor={isAdminActor}
+								countdown={personalizedHomeFeed.countdown}
 								initialAdvancedSearchOpen={initialAdvancedSearchOpen}
 								onUpdateCriteria={(nextCriteria, fromPreferences = false) => {
 									setHomeSearchState((prev) => ({
@@ -1354,14 +1431,6 @@ function AhademyAppShellBody({
 										isUsingPreferences: fromPreferences
 									}))
 									setSelectedConceptId(undefined)
-								}}
-								onSelectConceptId={(conceptId) => {
-									selectConceptId(conceptId)
-									if (typeof document !== "undefined") {
-										document
-											.getElementById("ahademy-lesson-reader")
-											?.scrollIntoView({ behavior: "smooth", block: "start" })
-									}
 								}}
 								onSaveDefaultPreferences={(patch) => {
 									const nextLoop = saveLearningPreferencesInAtoms(
@@ -1374,74 +1443,122 @@ function AhademyAppShellBody({
 										syncedProfile: nextLoop.profile ?? prev.syncedProfile
 									}))
 								}}
-								onOpenSettingsPreferences={() => selectTab("settings")}
-								onOpenAdminLessonBuilder={() => {
-									setAdminSection("lessons")
-									selectTab("admin")
+								onSaveCustomExam={(customExam) => {
+									updateUserCustomExamCountdownInAtoms(registry, customExam)
 								}}
 							/>
 
-							{(() => {
-								const mistakeQueue = studentProgress.mistakeQueue ?? []
-								const pendingMistakesCount = mistakeQueue.filter(
-									(m) => m.repairedAtEpochMs === undefined
-								).length
-								const dueCards = listDueSpacedReviewCards({
-									...studentProgress,
-									mistakeQueue
-								})
-								return (
-									<StudentMomentumStrip
-										activeConcept={
-											filteredLearnPacks.length > 0 ? activeConcept : undefined
+							<div
+								data-slot="app-container"
+								className={`${SHELL_CONTAINER_CLASS} py-10 sm:py-12`}
+							>
+								<HomePersonalizedFeed
+									locale={locale}
+									feed={personalizedHomeFeed}
+									profile={activeProfile}
+									criteria={searchCriteria}
+									filteredPacks={filteredLearnPacks}
+									matchTier={searchResult.matchTier}
+									hasExplicitSearch={
+										searchCriteria.query.trim().length > 0 ||
+										(!isUsingPreferences &&
+											countActiveConceptSearchFilters(searchCriteria) > 0)
+									}
+									hasActiveFilters={
+										countActiveConceptSearchFilters(searchCriteria) > 0
+									}
+									isUsingPreferences={isUsingPreferences}
+									isAdminActor={isAdminActor}
+									onResetSearch={() => {
+										setHomeSearchState((prev) => ({
+											...prev,
+											criteria: DEFAULT_CONCEPT_SEARCH_CRITERIA,
+											isUsingPreferences: false
+										}))
+									}}
+									onApplyProfilePreferences={() => {
+										const profileCriteria =
+											deriveConceptSearchCriteriaFromProfile(activeProfile)
+										setHomeSearchState((prev) => ({
+											...prev,
+											criteria: profileCriteria,
+											isUsingPreferences: true
+										}))
+									}}
+									onOpenConcept={(conceptId) => {
+										openConceptLesson(conceptId)
+									}}
+									onOpenApplicationArticle={(conceptId) => {
+										if (onNavigateArticle !== undefined) {
+											onNavigateArticle(conceptId)
+										} else {
+											setStandaloneArticleId(conceptId)
+											setActiveTabState("applications")
 										}
-										pendingMistakesCount={pendingMistakesCount}
-										dueReviewCount={dueCards.length}
-										dueReviewConceptId={dueCards[0]?.conceptId}
-										onJumpToLesson={() => {
-											if (typeof document !== "undefined") {
-												document
-													.getElementById("ahademy-lesson-reader")
-													?.scrollIntoView({
-														behavior: "smooth",
-														block: "start"
-													})
-											}
-										}}
-										onOpenProgress={() => selectTab("progress")}
-										onOpenFlashcards={(targetConceptId) => {
-											if (targetConceptId !== undefined) {
-												selectConceptId(targetConceptId)
-											}
-											setActiveStudioTool("flashcards")
-											onNavigateStudioTool?.("flashcards")
-											selectTab("studio")
-										}}
-										onOpenSchedule={() => selectTab("schedule")}
-									/>
-								)
-							})()}
+									}}
+									onOpenApplications={() => selectTab("applications")}
+									onOpenProgress={() => selectTab("progress")}
+									onOpenFlashcards={(targetConceptId) => {
+										openStudioFlashcards(targetConceptId)
+									}}
+									onOpenSchedule={() => selectTab("schedule")}
+									onOpenCommunity={() => selectTab("community")}
+									onOpenSettingsPreferences={() => selectTab("settings")}
+									onOpenAdminLessonBuilder={() => {
+										setAdminSection("lessons")
+										selectTab("admin")
+									}}
+								/>
+							</div>
+						</div>
+					)}
 
-							{filteredLearnPacks.length > 0 ? (
-								<div id="ahademy-lesson-reader" className="scroll-mt-20">
-									<ConceptReader
-										resetKey={activeConcept.conceptId}
-										pack={activeConcept}
-										onOpenApplications={() => selectTab("applications")}
-										onAskAiAboutExercise={(request) => {
-											setActiveAiRequest(request)
-											setIsByokDrawerOpen(true)
+					{activeTab === "learn" && !isHomeFeedView && (
+						<div id="ahademy-lesson-reader" className="space-y-4">
+							<div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
+								<button
+									type="button"
+									data-slot="lesson-back-to-home-btn"
+									onClick={() => {
+										setSelectedConceptId(undefined)
+										selectTab("learn")
+									}}
+									className="text-xs font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+								>
+									{t.homeFeed.lessonBackToHome}
+								</button>
+								{isAdminActor ? (
+									<Button
+										type="button"
+										size="xs"
+										variant="secondary"
+										data-slot="open-admin-lesson-builder-btn"
+										onClick={() => {
+											setAdminSection("lessons")
+											selectTab("admin")
 										}}
-										onContributeLessonMethod={(contribution) =>
-											createCommunityThreadInAtoms(registry, {
-												category: "concept_question",
-												title: `[Đóng góp Bài học • ${contribution.conceptId}] ${contribution.problemTypeTitle} — ${contribution.methodLabel}`,
-												bodyMarkdown: `**Khi nào nên dùng:** ${contribution.whenToUse}\n\n${contribution.solutionStepsMarkdown}`
-											})
-										}
-									/>
-								</div>
-							) : null}
+									>
+										{t.learnHero.adminTopicsButton}
+									</Button>
+								) : null}
+							</div>
+
+							<ConceptReader
+								resetKey={activeConcept.conceptId}
+								pack={activeConcept}
+								onOpenApplications={() => selectTab("applications")}
+								onAskAiAboutExercise={(request) => {
+									setActiveAiRequest(request)
+									setIsByokDrawerOpen(true)
+								}}
+								onContributeLessonMethod={(contribution) =>
+									createCommunityThreadInAtoms(registry, {
+										category: "concept_question",
+										title: `[Đóng góp Bài học • ${contribution.conceptId}] ${contribution.problemTypeTitle} — ${contribution.methodLabel}`,
+										bodyMarkdown: `**Khi nào nên dùng:** ${contribution.whenToUse}\n\n${contribution.solutionStepsMarkdown}`
+									})
+								}
+							/>
 						</div>
 					)}
 
@@ -1450,17 +1567,25 @@ function AhademyAppShellBody({
 							packs={seedPacks}
 							locale={locale}
 							isAdmin={isAdminActor}
-							initialSelectedConceptId={initialSelectedConceptId}
-							onNavigateArticle={onNavigateArticle}
+							initialSelectedConceptId={
+								onNavigateArticle !== undefined
+									? initialSelectedConceptId
+									: standaloneArticleId
+							}
+							onNavigateArticle={
+								onNavigateArticle ??
+								((nextArticleId) => setStandaloneArticleId(nextArticleId))
+							}
 							onSaveConceptPack={(nextPack) => {
 								upsertConceptPackInAtoms(registry, nextPack)
 							}}
 							onOpenConceptLesson={(conceptIndex) => {
 								const chosen = seedPacks[conceptIndex]
 								if (chosen !== undefined) {
-									selectConceptId(chosen.conceptId)
+									openConceptLesson(chosen.conceptId)
+								} else {
+									selectTab("learn")
 								}
-								selectTab("learn")
 							}}
 						/>
 					)}
@@ -1496,21 +1621,25 @@ function AhademyAppShellBody({
 							xpCounters={studentProgress.xpCounters}
 							isLoading={isAsyncResultLoading(studentProgressResult)}
 							onOpenConceptRepair={(conceptId) => {
-								selectConceptId(conceptId)
-								selectTab("learn")
+								openConceptLesson(conceptId)
 							}}
 							onOpenSpacedReviewStudio={(conceptId) => {
-								selectConceptId(conceptId)
-								setActiveStudioTool("flashcards")
-								onNavigateStudioTool?.("flashcards")
-								selectTab("studio")
+								openStudioFlashcards(conceptId)
 							}}
 							onMarkMistakeRepaired={(mistakeId) => {
 								markMistakeRepairedInAtoms(registry, mistakeId)
 							}}
+							onReopenMistake={(mistakeId) => {
+								reopenMistakeInAtoms(registry, mistakeId)
+							}}
 							onUpdateAvatarDressing={(patch) => {
 								updateAvatarDressingInAtoms(registry, patch)
 							}}
+							onExploreLessons={() => {
+								setSelectedConceptId(undefined)
+								selectTab("learn")
+							}}
+							onOpenExam={() => selectTab("exam")}
 						/>
 					)}
 

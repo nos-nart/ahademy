@@ -243,6 +243,8 @@ export interface I18nMessages {
 	}
 	readonly progress: {
 		readonly sectionAria: string
+		readonly pageHeading: string
+		readonly pageSubtitle: string
 		readonly completedExamsTitle: string
 		readonly averageScoreTitle: string
 		readonly masteredConceptsTitle: string
@@ -262,19 +264,108 @@ export interface I18nMessages {
 		readonly durationSecondsOnlyFormat: (seconds: number) => string
 		readonly avatarStudioSummary: string
 		readonly badgesSectionTitle: string
-	}
-	readonly momentum: {
-		readonly sectionAria: string
-		readonly resumeTitle: string
-		readonly resumeAction: string
-		readonly repairTitle: string
-		readonly repairSummaryFormat: (mistakes: number, reviews: number) => string
+		readonly emptyMasteryTitle: string
+		readonly emptyMasteryDescription: string
+		readonly emptyMasteryCta: string
+		readonly emptyLeaderboardTitle: string
+		readonly emptyLeaderboardDescription: string
+		readonly emptyLeaderboardCta: string
+		readonly undoRepairedBannerFormat: (title: string) => string
+		readonly undoRepairedAction: string
+		readonly xpRulesSummary: string
+		readonly repairHeading: string
+		readonly repairSubtitle: string
 		readonly repairClean: string
-		readonly repairAction: string
-		readonly reviewsAction: string
-		readonly scheduleTitle: string
-		readonly scheduleEmpty: string
-		readonly scheduleAction: string
+		readonly repairStartButton: string
+		readonly repairMarkDoneButton: string
+		readonly repairPriorityButton: string
+	}
+	readonly homeFeed: {
+		readonly greetingSignedInFormat: (name: string) => string
+		readonly greetingGuest: string
+		readonly heroIllustrationAlt: string
+		readonly countdownEyebrow: string
+		readonly countdownDaysLeftFormat: (days: number) => string
+		readonly countdownToday: string
+		readonly countdownPassed: string
+		readonly countdownExamDateFormat: (date: string) => string
+		readonly countdownChangeButton: string
+		readonly countdownResetMilestone: string
+		readonly countdownPromptTitle: string
+		readonly countdownPromptSubtitleFormat: (grade: string) => string
+		readonly countdownGuestPromptTitle: string
+		readonly countdownGuestPromptSubtitle: string
+		readonly countdownCustomButton: string
+		readonly countdownDialogTitle: string
+		readonly countdownDialogDescription: string
+		readonly countdownNameLabel: string
+		readonly countdownNamePlaceholder: string
+		readonly countdownDateLabel: string
+		readonly countdownDatePlaceholder: string
+		readonly countdownValidationError: string
+		readonly countdownSaveButton: string
+		readonly countdownClearButton: string
+		readonly countdownCancelButton: string
+		readonly adviceEyebrow: string
+		readonly adviceRepairTitleFormat: (count: number, title: string) => string
+		readonly adviceRepairCta: string
+		readonly adviceFlashcardsTitleFormat: (
+			count: number,
+			title: string
+		) => string
+		readonly adviceFlashcardsCta: string
+		readonly adviceNextConceptTitleFormat: (title: string) => string
+		readonly adviceNextConceptCta: string
+		readonly adviceStarterTitleFormat: (title: string) => string
+		readonly adviceStarterSubtitle: string
+		readonly adviceStarterCta: string
+		readonly pulseMastered: string
+		readonly pulseMistakes: string
+		readonly pulseDueCards: string
+		readonly pulseExams: string
+		readonly pulseViewProgress: string
+		readonly pulseOpenSchedule: string
+		readonly pulseScheduleEmpty: string
+		readonly focusHeading: string
+		readonly focusSubtitle: string
+		readonly focusEditPrefs: string
+		readonly focusSearchResultsHeadingFormat: (count: number) => string
+		readonly focusExerciseCountFormat: (count: number) => string
+		readonly focusOpenLesson: string
+		readonly trendingHeading: string
+		readonly trendingSubtitle: string
+		readonly trendingThreadMetaFormat: (
+			replies: number,
+			votes: number
+		) => string
+		readonly trendingOpenCommunity: string
+		readonly storiesHeading: string
+		readonly storiesViewAll: string
+		readonly lessonBackToHome: string
+	}
+	readonly applications: {
+		readonly pageTitle: string
+		readonly pageSubtitle: string
+		readonly allSubjects: string
+		readonly featuredLabel: string
+		readonly readStory: string
+		readonly practiceTopic: string
+		readonly practiceTopicFull: string
+		readonly searchPlaceholder: string
+		readonly emptyTitle: string
+		readonly emptyDescription: string
+		readonly emptyReset: string
+		readonly breadcrumbRoot: string
+		readonly backToList: string
+		readonly whyItMatters: string
+		readonly everydayAnalogy: string
+		readonly reactionPrompt: string
+		readonly nextStoryHeading: string
+		readonly viewGridLabel: string
+		readonly viewStackLabel: string
+		readonly viewModeAria: string
+		readonly newArticleButton: string
+		readonly editArticleButton: string
 	}
 	readonly community: {
 		readonly sectionAria: string
@@ -1046,6 +1137,8 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 		},
 		progress: {
 			sectionAria: m.progress_section_aria({}, opt),
+			pageHeading: m.progress_page_heading({}, opt),
+			pageSubtitle: m.progress_page_subtitle({}, opt),
 			completedExamsTitle: m.progress_completed_exams_title({}, opt),
 			averageScoreTitle: m.progress_average_score_title({}, opt),
 			masteredConceptsTitle: m.progress_mastered_concepts_title({}, opt),
@@ -1064,21 +1157,120 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			durationSecondsOnlyFormat: (seconds) =>
 				m.progress_duration_seconds_only({ seconds }, opt),
 			avatarStudioSummary: m.progress_avatar_studio_summary({}, opt),
-			badgesSectionTitle: m.progress_badges_section_title({}, opt)
+			badgesSectionTitle: m.progress_badges_section_title({}, opt),
+			emptyMasteryTitle: m.progress_empty_mastery_title({}, opt),
+			emptyMasteryDescription: m.progress_empty_mastery_description({}, opt),
+			emptyMasteryCta: m.progress_empty_mastery_cta({}, opt),
+			emptyLeaderboardTitle: m.progress_empty_leaderboard_title({}, opt),
+			emptyLeaderboardDescription: m.progress_empty_leaderboard_description(
+				{},
+				opt
+			),
+			emptyLeaderboardCta: m.progress_empty_leaderboard_cta({}, opt),
+			undoRepairedBannerFormat: (title) =>
+				m.progress_undo_repaired_banner({ title }, opt),
+			undoRepairedAction: m.progress_undo_repaired_action({}, opt),
+			xpRulesSummary: m.progress_xp_rules_summary({}, opt),
+			repairHeading: m.progress_repair_heading({}, opt),
+			repairSubtitle: m.progress_repair_subtitle({}, opt),
+			repairClean: m.progress_repair_clean({}, opt),
+			repairStartButton: m.progress_repair_start_btn({}, opt),
+			repairMarkDoneButton: m.progress_repair_mark_done_btn({}, opt),
+			repairPriorityButton: m.progress_repair_priority_btn({}, opt)
 		},
-		momentum: {
-			sectionAria: m.momentum_section_aria({}, opt),
-			resumeTitle: m.momentum_resume_title({}, opt),
-			resumeAction: m.momentum_resume_action({}, opt),
-			repairTitle: m.momentum_repair_title({}, opt),
-			repairSummaryFormat: (mistakes, reviews) =>
-				m.momentum_repair_summary({ mistakes, reviews }, opt),
-			repairClean: m.momentum_repair_clean({}, opt),
-			repairAction: m.momentum_repair_action({}, opt),
-			reviewsAction: m.momentum_reviews_action({}, opt),
-			scheduleTitle: m.momentum_schedule_title({}, opt),
-			scheduleEmpty: m.momentum_schedule_empty({}, opt),
-			scheduleAction: m.momentum_schedule_action({}, opt)
+		homeFeed: {
+			greetingSignedInFormat: (name) => m.home_greeting_signed_in({ name }, opt),
+			greetingGuest: m.home_greeting_guest({}, opt),
+			heroIllustrationAlt: m.home_hero_illustration_alt({}, opt),
+			countdownEyebrow: m.home_countdown_eyebrow({}, opt),
+			countdownDaysLeftFormat: (days) =>
+				m.home_countdown_days_left({ days }, opt),
+			countdownToday: m.home_countdown_today({}, opt),
+			countdownPassed: m.home_countdown_passed({}, opt),
+			countdownExamDateFormat: (date) =>
+				m.home_countdown_exam_date({ date }, opt),
+			countdownChangeButton: m.home_countdown_change_button({}, opt),
+			countdownResetMilestone: m.home_countdown_reset_milestone({}, opt),
+			countdownPromptTitle: m.home_countdown_prompt_title({}, opt),
+			countdownPromptSubtitleFormat: (grade) =>
+				m.home_countdown_prompt_subtitle({ grade }, opt),
+			countdownGuestPromptTitle: m.home_countdown_guest_prompt_title({}, opt),
+			countdownGuestPromptSubtitle: m.home_countdown_guest_prompt_subtitle(
+				{},
+				opt
+			),
+			countdownCustomButton: m.home_countdown_custom_button({}, opt),
+			countdownDialogTitle: m.home_countdown_dialog_title({}, opt),
+			countdownDialogDescription: m.home_countdown_dialog_description({}, opt),
+			countdownNameLabel: m.home_countdown_name_label({}, opt),
+			countdownNamePlaceholder: m.home_countdown_name_placeholder({}, opt),
+			countdownDateLabel: m.home_countdown_date_label({}, opt),
+			countdownDatePlaceholder: m.home_countdown_date_placeholder({}, opt),
+			countdownValidationError: m.home_countdown_validation_error({}, opt),
+			countdownSaveButton: m.home_countdown_save_button({}, opt),
+			countdownClearButton: m.home_countdown_clear_button({}, opt),
+			countdownCancelButton: m.home_countdown_cancel_button({}, opt),
+			adviceEyebrow: m.home_advice_eyebrow({}, opt),
+			adviceRepairTitleFormat: (count, title) =>
+				m.home_advice_repair_title({ count, title }, opt),
+			adviceRepairCta: m.home_advice_repair_cta({}, opt),
+			adviceFlashcardsTitleFormat: (count, title) =>
+				m.home_advice_flashcards_title({ count, title }, opt),
+			adviceFlashcardsCta: m.home_advice_flashcards_cta({}, opt),
+			adviceNextConceptTitleFormat: (title) =>
+				m.home_advice_next_concept_title({ title }, opt),
+			adviceNextConceptCta: m.home_advice_next_concept_cta({}, opt),
+			adviceStarterTitleFormat: (title) =>
+				m.home_advice_starter_title({ title }, opt),
+			adviceStarterSubtitle: m.home_advice_starter_subtitle({}, opt),
+			adviceStarterCta: m.home_advice_starter_cta({}, opt),
+			pulseMastered: m.home_pulse_mastered({}, opt),
+			pulseMistakes: m.home_pulse_mistakes({}, opt),
+			pulseDueCards: m.home_pulse_due_cards({}, opt),
+			pulseExams: m.home_pulse_exams({}, opt),
+			pulseViewProgress: m.home_pulse_view_progress({}, opt),
+			pulseOpenSchedule: m.home_pulse_open_schedule({}, opt),
+			pulseScheduleEmpty: m.home_pulse_schedule_empty({}, opt),
+			focusHeading: m.home_focus_heading({}, opt),
+			focusSubtitle: m.home_focus_subtitle({}, opt),
+			focusEditPrefs: m.home_focus_edit_prefs({}, opt),
+			focusSearchResultsHeadingFormat: (count) =>
+				m.home_focus_search_results_heading({ count }, opt),
+			focusExerciseCountFormat: (count) =>
+				m.home_focus_exercise_count({ count }, opt),
+			focusOpenLesson: m.home_focus_open_lesson({}, opt),
+			trendingHeading: m.home_trending_heading({}, opt),
+			trendingSubtitle: m.home_trending_subtitle({}, opt),
+			trendingThreadMetaFormat: (replies, votes) =>
+				m.home_trending_thread_meta({ replies, votes }, opt),
+			trendingOpenCommunity: m.home_trending_open_community({}, opt),
+			storiesHeading: m.home_stories_heading({}, opt),
+			storiesViewAll: m.home_stories_view_all({}, opt),
+			lessonBackToHome: m.home_lesson_back_to_home({}, opt)
+		},
+		applications: {
+			pageTitle: m.apps_page_title({}, opt),
+			pageSubtitle: m.apps_page_subtitle({}, opt),
+			allSubjects: m.apps_all_subjects({}, opt),
+			featuredLabel: m.apps_featured_label({}, opt),
+			readStory: m.apps_read_story({}, opt),
+			practiceTopic: m.apps_practice_topic({}, opt),
+			practiceTopicFull: m.apps_practice_topic_full({}, opt),
+			searchPlaceholder: m.apps_search_placeholder({}, opt),
+			emptyTitle: m.apps_empty_title({}, opt),
+			emptyDescription: m.apps_empty_description({}, opt),
+			emptyReset: m.apps_empty_reset({}, opt),
+			breadcrumbRoot: m.apps_breadcrumb_root({}, opt),
+			backToList: m.apps_back_to_list({}, opt),
+			whyItMatters: m.apps_why_it_matters({}, opt),
+			everydayAnalogy: m.apps_everyday_analogy({}, opt),
+			reactionPrompt: m.apps_reaction_prompt({}, opt),
+			nextStoryHeading: m.apps_next_story_heading({}, opt),
+			viewGridLabel: m.apps_view_grid_label({}, opt),
+			viewStackLabel: m.apps_view_stack_label({}, opt),
+			viewModeAria: m.apps_view_mode_aria({}, opt),
+			newArticleButton: m.apps_new_article_btn({}, opt),
+			editArticleButton: m.apps_edit_article_btn({}, opt)
 		},
 		community: {
 			sectionAria: m.community_section_aria({}, opt),
