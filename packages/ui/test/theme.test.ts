@@ -45,6 +45,10 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 
 		expect(css).not.toContain("shadcn")
 		expect(css).not.toContain("tw-animate-css")
+		expect(css.indexOf("@layer ui-sdk;")).toBeGreaterThanOrEqual(0)
+		expect(css.indexOf("@layer ui-sdk;")).toBeLessThan(
+			css.indexOf('@import "tailwindcss";')
+		)
 		expect(css).toContain("Space Grotesk")
 		expect(css).toContain("Playfair Display")
 		expect(css).toContain("border-color: var(--color-border);")

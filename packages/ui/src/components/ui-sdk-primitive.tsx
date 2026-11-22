@@ -3,6 +3,7 @@
 import type {
 	Attrs,
 	Part,
+	Primitive,
 	PropSpec,
 	SlotDefinition
 } from "@ui-sdk/core"
@@ -155,6 +156,38 @@ export type UiSdkPrimitiveFactory<
 	options: Record<string, PropSpec> | undefined
 	slots: Slots
 }
+
+export type UiSdkExportedPrimitive<
+	Options extends object,
+	State extends object,
+	SlotNames extends string
+> = Primitive &
+	((options: Options & { id: string }) => {
+		types: {
+			options: Options
+			state: State
+			api: unknown
+			slots: Record<SlotNames, SlotDefinition<any, any, any, any>>
+		}
+		name: string
+		id: string
+		get: () => State
+		subscribe: (listener: () => void) => () => void
+		readonly api: unknown
+		part: (slot: SlotNames, props?: any, rendering?: boolean) => Part
+		use: (feature: any) => void
+		preview: (next: Options & { id: string }) => State | undefined
+		view: <T>(state: State, read: () => T, around?: Record<string, object>) => T
+		setOptions: (next: Options & { id: string }) => void
+		startState: (next: Options & { id: string }) => State
+		follow: (
+			current: () => Options & { id: string }
+		) => (state?: State, before?: Options) => Partial<State> | undefined
+		destroy: () => void
+	}) & {
+		options: Record<string, PropSpec> | undefined
+		slots: Record<SlotNames, object>
+	}
 
 export interface UiSdkPrimitiveHandle<
 	Options extends object,

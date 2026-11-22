@@ -44,7 +44,11 @@ import { cn, toSvgSafeId } from "../lib/utils"
 import { Button } from "./button"
 import { ButtonGroup } from "./button-group"
 import { Input } from "./input"
-import { useUiSdkPart, useUiSdkPrimitive } from "./ui-sdk-primitive"
+import {
+	type UiSdkExportedPrimitive,
+	useUiSdkPart,
+	useUiSdkPrimitive
+} from "./ui-sdk-primitive"
 
 export interface NodeFlowCanvasCopy {
 	readonly zoomIn: string
@@ -109,8 +113,9 @@ export interface NodeFlowCanvasProps {
 	readonly className?: string | undefined
 }
 
-interface NodeFlowPrimitiveOptions {
-	readonly positions: Record<string, MovePoint>
+export interface NodeFlowPrimitiveOptions {
+	readonly positions?: Record<string, MovePoint> | undefined
+	readonly defaultPositions?: Record<string, MovePoint> | undefined
 	readonly canConnectPort: (fromPortKey: string, toPortKey: string) => boolean
 	readonly getSubtreeIds: (nodeId: string) => string[]
 	readonly labelForNode: (nodeId: string) => string
@@ -127,10 +132,11 @@ interface NodeFlowPrimitiveOptions {
 		}>
 	) => void
 	readonly onAddCrossLink: (fromNodeId: string, toNodeId: string) => void
+	readonly onSelectNode: (nodeId: string) => void
 	readonly isEditingNode: (nodeId: string) => boolean
 }
 
-interface NodeFlowPrimitiveState {
+export interface NodeFlowPrimitiveState {
 	viewport: Viewport
 	positions: Record<string, MovePoint>
 	moveDraft: MoveDraft | null
@@ -211,10 +217,11 @@ function isInteractiveCanvasTarget(target: EventTarget | null): boolean {
 	)
 }
 
-const nodeFlowCanvasPrimitive = definePrimitive({
+const internalNodeFlowCanvasPrimitive = definePrimitive({
 	name: "node-flow-canvas",
 	options: {
 		positions: "value",
+		defaultPositions: "value",
 		canConnectPort: "callback",
 		getSubtreeIds: "callback",
 		labelForNode: "callback",
@@ -222,17 +229,20 @@ const nodeFlowCanvasPrimitive = definePrimitive({
 		formatConnectAnnouncement: "callback",
 		onMoveNodes: "callback",
 		onAddCrossLink: "callback",
+		onSelectNode: "callback",
 		isEditingNode: "callback"
 	},
 	controlled: ["positions"],
 	state: (options: NodeFlowPrimitiveOptions): NodeFlowPrimitiveState => ({
 		viewport: { x: 16, y: 72, zoom: 1 },
-		positions: options.positions,
+		positions: options.positions ?? options.defaultPositions ?? {},
 		moveDraft: null,
 		connectDraft: null,
 		liveAnnouncement: ""
 	}),
-	sync: (options) => ({ positions: options.positions }),
+	sync: (options) => ({
+		...(options.positions !== undefined ? { positions: options.positions } : {})
+	}),
 	api: (context) => {
 		const change = createChange(context)
 		let surfaceElement: HTMLElement | null = null
@@ -260,7 +270,7 @@ const nodeFlowCanvasPrimitive = definePrimitive({
 				shiftGroupActive ? context.options().getSubtreeIds(key) : [key],
 			disabled: (key) => context.options().isEditingNode(key),
 			label: (key) => context.options().labelForNode(key),
-			set: (nextPositions) => {
+			set: (nextPositions, details) => {
 				const prevPositions = context.store.get().positions
 				const movedKeys: Array<string> = []
 				for (const [nodeId, nextPt] of Object.entries(nextPositions)) {
@@ -276,6 +286,26 @@ const nodeFlowCanvasPrimitive = definePrimitive({
 				if (movedKeys.length === 0) {
 					return false
 				}
+				const commitMoves = (
+					moves: ReadonlyArray<{
+						readonly nodeId: string
+						readonly x: number
+						readonly y: number
+					}>
+				): boolean => {
+					context.options().onMoveNodes(moves)
+					if (context.options().positions === undefined) {
+						const updated: Record<string, MovePoint> = { ...prevPositions }
+						for (const move of moves) {
+							updated[move.nodeId] = { x: move.x, y: move.y }
+						}
+						return change("positions", updated, {
+							reason: details.reason,
+							...(details.event !== undefined ? { event: details.event } : {})
+						})
+					}
+					return false
+				}
 				if (movedKeys.length === 1) {
 					const onlyId = movedKeys[0]
 					if (onlyId === undefined) {
@@ -286,10 +316,7 @@ const nodeFlowCanvasPrimitive = definePrimitive({
 						return false
 					}
 					const snapped = snapMindMapPosition(nextPt.x, nextPt.y)
-					context
-						.options()
-						.onMoveNodes([{ nodeId: onlyId, x: snapped.x, y: snapped.y }])
-					return false
+					return commitMoves([{ nodeId: onlyId, x: snapped.x, y: snapped.y }])
 				}
 
 				const primaryId = movedKeys[0]
@@ -301,11 +328,10 @@ const nodeFlowCanvasPrimitive = definePrimitive({
 				if (primaryPrev === undefined || primaryNext === undefined) {
 					return false
 				}
-				const snappedDelta = snapMindMapPosition(
-					primaryNext.x - primaryPrev.x,
-					primaryNext.y - primaryPrev.y
-				)
-				if (snappedDelta.x === 0 && snappedDelta.y === 0) {
+				const primaryTarget = snapMindMapPosition(primaryNext.x, primaryNext.y)
+				const deltaX = primaryTarget.x - primaryPrev.x
+				const deltaY = primaryTarget.y - primaryPrev.y
+				if (deltaX === 0 && deltaY === 0) {
 					return false
 				}
 				const moves: Array<{
@@ -319,15 +345,12 @@ const nodeFlowCanvasPrimitive = definePrimitive({
 						continue
 					}
 					const snappedPos = snapMindMapPosition(
-						prevPt.x + snappedDelta.x,
-						prevPt.y + snappedDelta.y
+						prevPt.x + deltaX,
+						prevPt.y + deltaY
 					)
 					moves.push({ nodeId, x: snappedPos.x, y: snappedPos.y })
 				}
-				if (moves.length > 0) {
-					context.options().onMoveNodes(moves)
-				}
-				return false
+				return moves.length > 0 ? commitMoves(moves) : false
 			}
 		})
 
@@ -361,6 +384,9 @@ const nodeFlowCanvasPrimitive = definePrimitive({
 			viewport,
 			move,
 			connect,
+			selectNode: (nodeId: string) => {
+				context.options().onSelectNode(nodeId)
+			},
 			setSurface: (el: HTMLElement | null) => {
 				surfaceElement = el
 			},
@@ -401,8 +427,14 @@ const nodeFlowCanvasPrimitive = definePrimitive({
 			})
 		}),
 		node: slot<{ value: string }>({
+			role: "button",
+			focus: "tab-stop",
+			press: {
+				none: "Click selects or completes active connect in the canvas adapter while Enter bubbles to MindMapTreeViewer to add a sibling"
+			},
 			props: { value: "string" },
 			attrs: (state, { api, key }) => ({
+				tabindex: "0",
 				"data-dragging": api.move.dragging(state, key) ? "" : undefined
 			}),
 			on: {
@@ -443,6 +475,17 @@ const nodeFlowCanvasPrimitive = definePrimitive({
 						event.preventDefault()
 						event.stopPropagation()
 						api.connect.start(`${PORT_OUT_PREFIX}${key}`)
+						return
+					}
+					if (
+						!event.ctrlKey &&
+						!event.metaKey &&
+						!event.altKey &&
+						event.key === " "
+					) {
+						event.preventDefault()
+						event.stopPropagation()
+						api.selectNode(key)
 					}
 				}
 			}
@@ -468,12 +511,18 @@ const nodeFlowCanvasPrimitive = definePrimitive({
 	})
 })
 
+export const nodeFlowCanvasPrimitive: UiSdkExportedPrimitive<
+	NodeFlowPrimitiveOptions,
+	NodeFlowPrimitiveState,
+	"surface" | "world" | "node" | "port"
+> = internalNodeFlowCanvasPrimitive
+
 type NodeFlowHandle = ReturnType<
 	typeof useUiSdkPrimitive<
 		NodeFlowPrimitiveOptions,
 		NodeFlowPrimitiveState,
-		ReturnType<typeof nodeFlowCanvasPrimitive>["api"],
-		typeof nodeFlowCanvasPrimitive.slots
+		ReturnType<typeof internalNodeFlowCanvasPrimitive>["api"],
+		typeof internalNodeFlowCanvasPrimitive.slots
 	>
 >
 
@@ -651,13 +700,12 @@ function NodeFlowCardItem({
 			) : (
 				<div
 					{...nodePart.props}
-					role="button"
-					tabIndex={0}
 					aria-roledescription={copy.nodeRoleDescription}
 					aria-label={copy.nodeAriaLabel(readableLabel, connectionCount)}
 					aria-keyshortcuts="Alt+ArrowRight C F2"
 					aria-pressed={isSelected}
 					data-flow-interactive="true"
+					data-mind-map-node-card="true"
 					data-slot={`mind-map-node-${nodeId}`}
 					data-node-id={nodeId}
 					data-dragging={isDragging ? "" : undefined}
@@ -849,7 +897,8 @@ export function NodeFlowCanvas({
 		formattedLabels,
 		copy,
 		onMoveNodes,
-		onAddCrossLink
+		onAddCrossLink,
+		onSelectNode
 	})
 	callbacksRef.current = {
 		root,
@@ -858,7 +907,8 @@ export function NodeFlowCanvas({
 		formattedLabels,
 		copy,
 		onMoveNodes,
-		onAddCrossLink
+		onAddCrossLink,
+		onSelectNode
 	}
 
 	const canConnectPort = React.useCallback(
@@ -924,11 +974,15 @@ export function NodeFlowCanvas({
 		[]
 	)
 
+	const handleSelectNodeCallback = React.useCallback((nodeId: string) => {
+		callbacksRef.current.onSelectNode(nodeId)
+	}, [])
+
 	const isEditingNode = React.useCallback((nodeId: string): boolean => {
 		return callbacksRef.current.editingDraft?.nodeId === nodeId
 	}, [])
 
-	const handle = useUiSdkPrimitive(nodeFlowCanvasPrimitive, {
+	const handle = useUiSdkPrimitive(internalNodeFlowCanvasPrimitive, {
 		positions,
 		canConnectPort,
 		getSubtreeIds,
@@ -937,6 +991,7 @@ export function NodeFlowCanvas({
 		formatConnectAnnouncement,
 		onMoveNodes: handleMoveNodesCallback,
 		onAddCrossLink: handleAddCrossLinkCallback,
+		onSelectNode: handleSelectNodeCallback,
 		isEditingNode
 	})
 

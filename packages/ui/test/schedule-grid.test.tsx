@@ -5,12 +5,15 @@ import {
 	ScheduleEntryId
 } from "@ahademy/domain"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { checkDirection, checkServer, mount } from "@ui-sdk/core/testing"
+import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import {
 	computeScheduleGridWindow,
 	ScheduleGrid,
 	type ScheduleGridCopy,
-	type ScheduleGridDayColumn
+	type ScheduleGridDayColumn,
+	scheduleGridPrimitive
 } from "../src/components/schedule-grid"
 
 afterEach(() => {
@@ -277,6 +280,9 @@ describe("ScheduleGrid", () => {
 
 		fireEvent.keyDown(span, { key: "Enter" })
 		expect(onSelect).toHaveBeenCalledWith(occ)
+
+		fireEvent.keyDown(span, { key: " " })
+		expect(onSelect).toHaveBeenCalledTimes(2)
 	})
 
 	it("supports pointer drag-to-create on empty track, drag-to-move, and edge resize", async () => {
@@ -383,12 +389,99 @@ describe("ScheduleGrid", () => {
 				targetEndMinute: 570
 			})
 
-			// Post-drag click is suppressed by @ui-sdk/core so dragging never accidentally opens the editor.
 			fireEvent.click(span)
 			expect(onSelect).toHaveBeenCalledTimes(1)
 		} finally {
 			document.elementFromPoint = prevElementFromPoint
 			document.elementsFromPoint = prevElementsFromPoint
 		}
+	})
+
+	it("passes @ui-sdk/core mount, checkServer, checkDirection, draft accessibility, Delete announcements, and React SSR cleanly", async () => {
+		const options = {
+			defaultSpans: [
+				{
+					id: "oneoff:ssr-1",
+					track: "2026-11-24",
+					start: 480,
+					end: 540
+				}
+			],
+			tracks: ["2026-11-23", "2026-11-24", "2026-11-25"],
+			minMinute: 360,
+			maxMinute: 1320,
+			labelForSpan: (span: { readonly id: string; readonly track: string }) =>
+				`Toán ${span.track}`,
+			eventRoleDescription: "scheduled block",
+			onDrawCommit: () => {},
+			onMoveCommit: () => {},
+			onResizeCommit: () => {},
+			onDeleteCommit: () => {}
+		}
+		const markup = `<root><track value="2026-11-23"></track><track value="2026-11-24"><span value="oneoff:ssr-1">Toán</span></track><track value="2026-11-25"></track></root>`
+
+		checkServer(scheduleGridPrimitive, options, markup)
+		await checkDirection(scheduleGridPrimitive, options, markup)
+
+		const view = mount(scheduleGridPrimitive, options, markup)
+		try {
+			await view.keys("Tab", "ArrowRight")
+			expect(view.state.spans[0]?.track).toBe("2026-11-25")
+			await view.keys("Delete")
+			expect(view.state.spans).toHaveLength(0)
+			expect(view.announced.some((msg) => msg.includes("Toán"))).toBe(true)
+		} finally {
+			view.unmount()
+		}
+
+		const draftView = mount(
+			scheduleGridPrimitive,
+			{
+				...options,
+				defaultSpans: [
+					{
+						id: "__schedule_draft__:1",
+						track: "2026-11-23",
+						start: 540,
+						end: 600,
+						isDraftCreate: true
+					}
+				]
+			},
+			`<root><track value="2026-11-23"><span value="__schedule_draft__:1">New</span></track></root>`
+		)
+		try {
+			const draftEl = draftView.part("span", "__schedule_draft__:1")
+			expect(draftEl?.getAttribute("role")).toBeNull()
+			expect(draftEl?.getAttribute("tabindex")).toBeNull()
+			expect(draftEl?.getAttribute("aria-hidden")).toBe("true")
+		} finally {
+			draftView.unmount()
+		}
+
+		const ssrHtml = renderToStaticMarkup(
+			<ScheduleGrid
+				days={DAYS}
+				occurrences={[
+					makeOccurrence({
+						occurrenceKey: "oneoff:ssr-1",
+						title: "Toán 12",
+						date: "2026-11-23",
+						startMinute: 480,
+						endMinute: 540
+					})
+				]}
+				viewMode="week"
+				copy={COPY}
+				onCreateRange={() => {}}
+				onDeleteOccurrence={() => {}}
+				onMoveOccurrence={() => {}}
+				onResizeOccurrence={() => {}}
+				onSelectOccurrence={() => {}}
+			/>
+		)
+		expect(ssrHtml).toContain('data-slot="schedule-grid"')
+		expect(ssrHtml).toContain("Toán 12")
+		expect(ssrHtml).toContain('aria-roledescription="schedule block"')
 	})
 })

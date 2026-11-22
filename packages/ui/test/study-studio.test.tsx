@@ -319,9 +319,31 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 			closest: () => ({ dataset: { slot: "stem-snippet-frac" } })
 		}
 		const nodeButton = {
+			tagName: "DIV",
+			dataset: { slot: "mind-map-node-0.1", mindMapNodeCard: "true" },
+			closest: () => ({
+				dataset: { slot: "mind-map-node-0.1", mindMapNodeCard: "true" }
+			})
+		}
+		const floatingAddChildBtn = {
 			tagName: "BUTTON",
-			dataset: { slot: "mind-map-node-0.1" },
-			closest: () => ({ dataset: { slot: "mind-map-node-0.1" } })
+			dataset: { slot: "mind-map-node-add-child" },
+			closest: () => ({ dataset: { slot: "mind-map-node-add-child" } })
+		}
+		const floatingEditBtn = {
+			tagName: "BUTTON",
+			dataset: { slot: "mind-map-node-edit" },
+			closest: () => ({ dataset: { slot: "mind-map-node-edit" } })
+		}
+		const crossLinkLabelPill = {
+			tagName: "BUTTON",
+			dataset: { slot: "mind-map-cross-link-label" },
+			closest: () => ({ dataset: { slot: "mind-map-cross-link-label" } })
+		}
+		const crossLinkHit = {
+			tagName: "PATH",
+			dataset: { slot: "mind-map-cross-link-hit" },
+			closest: () => ({ dataset: { slot: "mind-map-cross-link-hit" } })
 		}
 		const canvasRoot = {
 			tagName: "DIV",
@@ -340,9 +362,13 @@ describe("Study Studio UI Viewers and StemWhiteboard", () => {
 
 		expect(shouldSkipMindMapShortcut(toolbarButton)).toBe(true)
 		expect(shouldSkipMindMapShortcut(snippetChipIcon)).toBe(true)
+		expect(shouldSkipMindMapShortcut(floatingAddChildBtn)).toBe(true)
+		expect(shouldSkipMindMapShortcut(floatingEditBtn)).toBe(true)
+		expect(shouldSkipMindMapShortcut(crossLinkLabelPill)).toBe(true)
 		expect(shouldSkipMindMapShortcut(titleInput)).toBe(true)
 		expect(shouldSkipMindMapShortcut(codeMirrorEditable)).toBe(true)
 		expect(shouldSkipMindMapShortcut(nodeButton)).toBe(false)
+		expect(shouldSkipMindMapShortcut(crossLinkHit)).toBe(false)
 		expect(shouldSkipMindMapShortcut(canvasRoot)).toBe(false)
 	})
 })

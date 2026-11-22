@@ -297,7 +297,6 @@ describe("ui-sdk-primitive React adapter in jsdom", () => {
 		expect(screen.getByTestId("demo-panel").getAttribute("data-short")).toBe("")
 		expect(rootEl.style.backgroundColor).toBe("rgb(1, 2, 3)")
 
-		// Controlled update via setOptions + preview
 		rerender(
 			<DemoToggleView
 				open={false}
@@ -405,20 +404,17 @@ describe("ui-sdk-primitive React adapter in jsdom", () => {
 			</React.StrictMode>
 		)
 
-		// Child click calls stopPropagation, so root's click handler does not fire
 		await user.click(screen.getByRole("button", { name: "IsolatedChild" }))
 		expect(onChildClick).toHaveBeenCalledTimes(1)
 		expect(screen.getByTestId("strict-root").getAttribute("data-clicks")).toBe(
 			"0"
 		)
 
-		// Direct click on root bubbles to root's handler
 		await user.click(screen.getByTestId("strict-root"))
 		expect(screen.getByTestId("strict-root").getAttribute("data-clicks")).toBe(
 			"1"
 		)
 
-		// Swapping primitive destroys first instance and cleanly mounts second
 		rerender(
 			<React.StrictMode>
 				<StrictBox primitive={strictRootB} onDestroySpy={onDestroySecond} />

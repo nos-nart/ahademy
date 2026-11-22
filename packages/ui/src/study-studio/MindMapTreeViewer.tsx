@@ -198,10 +198,8 @@ export function shouldSkipMindMapShortcut(
 	if (interactive !== null) {
 		const slot = interactive.dataset?.["slot"]
 		if (
-			typeof slot === "string" &&
-			(slot.startsWith("mind-map-node-") ||
-				slot === "mind-map-cross-link-hit" ||
-				slot === "mind-map-cross-link-label")
+			interactive.dataset?.["mindMapNodeCard"] === "true" ||
+			slot === "mind-map-cross-link-hit"
 		) {
 			return false
 		}

@@ -20,7 +20,11 @@ import {
 } from "@ui-sdk/core"
 import * as React from "react"
 import { cn } from "../lib/utils"
-import { useUiSdkPart, useUiSdkPrimitive } from "./ui-sdk-primitive"
+import {
+	type UiSdkExportedPrimitive,
+	useUiSdkPart,
+	useUiSdkPrimitive
+} from "./ui-sdk-primitive"
 
 export const SCHEDULE_DEFAULT_START_MINUTE = 360
 export const SCHEDULE_DEFAULT_END_MINUTE = 1320
@@ -76,12 +80,13 @@ export interface ScheduleGridProps {
 	readonly className?: string | undefined
 }
 
-interface InternalScheduleSpan extends Span {
+export interface InternalScheduleSpan extends Span {
 	readonly isDraftCreate?: boolean | undefined
 }
 
-interface ScheduleGridPrimitiveOptions {
-	readonly spans: InternalScheduleSpan[]
+export interface ScheduleGridPrimitiveOptions {
+	readonly spans?: InternalScheduleSpan[] | undefined
+	readonly defaultSpans?: InternalScheduleSpan[] | undefined
 	readonly tracks: string[]
 	readonly minMinute: number
 	readonly maxMinute: number
@@ -91,12 +96,15 @@ interface ScheduleGridPrimitiveOptions {
 	readonly onMoveCommit: (span: InternalScheduleSpan) => void
 	readonly onResizeCommit: (span: InternalScheduleSpan) => void
 	readonly onDeleteCommit: (spanId: string) => void
+	readonly onSelectSpan?: ((spanId: string) => void) | undefined
 }
 
-interface ScheduleGridPrimitiveState {
+export interface ScheduleGridPrimitiveState {
 	spans: InternalScheduleSpan[]
 	draft: SpansDraft<InternalScheduleSpan> | null
-	selectedSpanId: string | null
+	minMinute: number
+	maxMinute: number
+	eventRoleDescription: string
 }
 
 const DRAFT_CREATE_SPAN_PREFIX = "__schedule_draft__:"
@@ -149,10 +157,11 @@ const clampScheduleMinute = (value: number): ScheduleMinute => {
 
 let draftSpanSequence = 0
 
-const scheduleGridPrimitive = definePrimitive({
+const internalScheduleGridPrimitive = definePrimitive({
 	name: "schedule-grid",
 	options: {
 		spans: "value",
+		defaultSpans: "value",
 		tracks: "list",
 		minMinute: "number",
 		maxMinute: "number",
@@ -161,15 +170,23 @@ const scheduleGridPrimitive = definePrimitive({
 		onDrawCommit: "callback",
 		onMoveCommit: "callback",
 		onResizeCommit: "callback",
-		onDeleteCommit: "callback"
+		onDeleteCommit: "callback",
+		onSelectSpan: "callback"
 	},
-	controlled: ["spans"],
+	controlled: ["spans", "minMinute", "maxMinute", "eventRoleDescription"],
 	state: (options: ScheduleGridPrimitiveOptions): ScheduleGridPrimitiveState => ({
-		spans: options.spans,
+		spans: options.spans ?? options.defaultSpans ?? [],
 		draft: null,
-		selectedSpanId: null
+		minMinute: options.minMinute,
+		maxMinute: options.maxMinute,
+		eventRoleDescription: options.eventRoleDescription
 	}),
-	sync: (options) => ({ spans: options.spans }),
+	sync: (options) => ({
+		...(options.spans !== undefined ? { spans: options.spans } : {}),
+		minMinute: options.minMinute,
+		maxMinute: options.maxMinute,
+		eventRoleDescription: options.eventRoleDescription
+	}),
 	api: (context) => {
 		const change = createChange(context)
 		const spans = createSpans<ScheduleGridPrimitiveState, InternalScheduleSpan>(
@@ -179,8 +196,8 @@ const scheduleGridPrimitive = definePrimitive({
 				draft: "draft",
 				axis: "y",
 				overlap: true,
-				min: () => context.options().minMinute,
-				max: () => context.options().maxMinute,
+				min: () => context.store.get().minMinute,
+				max: () => context.store.get().maxMinute,
 				step: () => SCHEDULE_MINUTE_STEP,
 				minSize: () => SCHEDULE_MINUTE_STEP,
 				tracks: () => context.options().tracks,
@@ -195,6 +212,11 @@ const scheduleGridPrimitive = definePrimitive({
 				label: (span) => context.options().labelForSpan(span),
 				set: (nextSpans, details) => {
 					const opts = context.options()
+					const commitUncontrolled = () =>
+						change("spans", nextSpans, {
+							reason: details.reason,
+							...(details.event !== undefined ? { event: details.event } : {})
+						})
 					if (details.action === "draw") {
 						const drawn = nextSpans.find((item) => item.id === details.id)
 						if (drawn !== undefined) {
@@ -204,7 +226,12 @@ const scheduleGridPrimitive = definePrimitive({
 					}
 					if (details.action === "delete") {
 						opts.onDeleteCommit(details.id)
-						return details.reason === "move-key"
+						if (opts.spans === undefined) {
+							return commitUncontrolled()
+						}
+						return (
+							details.reason === "move-key" || details.reason === "remove-press"
+						)
 					}
 					const changed = nextSpans.find((item) => item.id === details.id)
 					if (changed === undefined) {
@@ -212,10 +239,16 @@ const scheduleGridPrimitive = definePrimitive({
 					}
 					if (details.action === "move") {
 						opts.onMoveCommit(changed)
+						if (opts.spans === undefined) {
+							return commitUncontrolled()
+						}
 						return details.reason === "move-key"
 					}
 					if (details.action === "resize") {
 						opts.onResizeCommit(changed)
+						if (opts.spans === undefined) {
+							return commitUncontrolled()
+						}
 						return details.reason === "move-key"
 					}
 					return false
@@ -225,12 +258,9 @@ const scheduleGridPrimitive = definePrimitive({
 
 		return {
 			spans,
-			getEventRoleDescription: () => context.options().eventRoleDescription,
-			selectSpan: (spanId: string | null, event?: Event) =>
-				change("selectedSpanId", spanId, {
-					reason: "span-select",
-					...(event !== undefined ? { event } : {})
-				})
+			selectSpan: (spanId: string) => {
+				context.options().onSelectSpan?.(spanId)
+			}
 		}
 	},
 	slots: (slot) => ({
@@ -238,9 +268,9 @@ const scheduleGridPrimitive = definePrimitive({
 			attrs: () => ({})
 		}),
 		track: slot<{ value: string }>({
+			role: "group",
 			props: { value: "string" },
 			attrs: (_state, { key }) => ({
-				role: "group",
 				"data-track-date": key
 			}),
 			bind: (el, { api, key }) => api.spans.bindTrack(el, key),
@@ -251,7 +281,34 @@ const scheduleGridPrimitive = definePrimitive({
 			}
 		}),
 		span: slot<{ value: string }>({
+			role: (state, { api, key }) => {
+				const current = api.spans.spans(state).find((item) => item.id === key)
+				return current?.isDraftCreate === true ? undefined : "button"
+			},
+			roles: ["button"],
+			focus: (state, { api, key }) => {
+				const current = api.spans.spans(state).find((item) => item.id === key)
+				return current?.isDraftCreate === true
+					? { none: "Draft preview while pointer draws a new schedule block" }
+					: "tab-stop"
+			},
 			props: { value: "string" },
+			press: ({ api, key, store }, event) => {
+				const current = api.spans
+					.spans(store.get())
+					.find((item) => item.id === key)
+				if (current === undefined || current.isDraftCreate === true) {
+					return
+				}
+				if (
+					event?.target instanceof Element &&
+					event.target.closest("[data-span-edge]") !== null
+				) {
+					return
+				}
+				event?.stopPropagation()
+				api.selectSpan(key)
+			},
 			attrs: (state, { api, key }) => {
 				const allSpans = api.spans.spans(state)
 				const current = allSpans.find((item) => item.id === key)
@@ -262,11 +319,17 @@ const scheduleGridPrimitive = definePrimitive({
 				const lanes = stackSpans(trackSpans)
 				const lane = lanes.get(current.id)
 				const style = api.spans.spanStyle(current, lane)
+				if (current.isDraftCreate === true) {
+					return {
+						...api.spans.spanAttrs(state, key),
+						"aria-hidden": "true",
+						style
+					}
+				}
 				return {
 					...api.spans.spanAttrs(state, key),
-					role: "button",
 					tabindex: "0",
-					"aria-roledescription": api.getEventRoleDescription(),
+					"aria-roledescription": state.eventRoleDescription,
 					style
 				}
 			},
@@ -275,20 +338,39 @@ const scheduleGridPrimitive = definePrimitive({
 				pointerdown: (event, { api, key }) => {
 					api.spans.spanPointerdown(event, key)
 				},
-				keydown: (event, { api, key }) => {
-					api.spans.keydown(event, key)
+				keydown: (event, { api, key, store }) => {
+					if (api.spans.keydown(event, key)) {
+						return
+					}
+					if (event.key === "Enter" || event.key === " ") {
+						const current = api.spans
+							.spans(store.get())
+							.find((item) => item.id === key)
+						if (current === undefined || current.isDraftCreate === true) {
+							return
+						}
+						event.preventDefault()
+						event.stopPropagation()
+						api.selectSpan(key)
+					}
 				}
 			}
 		})
 	})
 })
 
+export const scheduleGridPrimitive: UiSdkExportedPrimitive<
+	ScheduleGridPrimitiveOptions,
+	ScheduleGridPrimitiveState,
+	"root" | "track" | "span"
+> = internalScheduleGridPrimitive
+
 type ScheduleGridHandle = ReturnType<
 	typeof useUiSdkPrimitive<
 		ScheduleGridPrimitiveOptions,
 		ScheduleGridPrimitiveState,
-		ReturnType<typeof scheduleGridPrimitive>["api"],
-		typeof scheduleGridPrimitive.slots
+		ReturnType<typeof internalScheduleGridPrimitive>["api"],
+		typeof internalScheduleGridPrimitive.slots
 	>
 >
 
@@ -300,8 +382,7 @@ function ScheduleGridSpanItem({
 	day,
 	viewMode,
 	isSelected,
-	copy,
-	onSelectOccurrence
+	copy
 }: {
 	readonly handle: ScheduleGridHandle
 	readonly span: InternalScheduleSpan
@@ -311,7 +392,6 @@ function ScheduleGridSpanItem({
 	readonly viewMode: "week" | "day"
 	readonly isSelected: boolean
 	readonly copy: ScheduleGridCopy
-	readonly onSelectOccurrence: (occurrence: ProjectedScheduleOccurrence) => void
 }) {
 	const spanPart = useUiSdkPart(handle, "span", { value: span.id })
 	const durationMinutes = span.end - span.start
@@ -344,11 +424,6 @@ function ScheduleGridSpanItem({
 		.filter((part): part is string => part !== undefined && part.trim().length > 0)
 		.join(" · ")
 
-	const coreKeyDown =
-		typeof spanPart.props.onKeyDown === "function"
-			? spanPart.props.onKeyDown
-			: undefined
-
 	return (
 		<div
 			{...spanPart.props}
@@ -361,31 +436,7 @@ function ScheduleGridSpanItem({
 			data-lanes={String(laneCount)}
 			data-short={isShort ? "" : undefined}
 			data-selected={isSelected ? "true" : undefined}
-			aria-roledescription={copy.eventRoleDescription}
 			aria-label={accessibleLabel}
-			onClick={(event) => {
-				event.stopPropagation()
-				const target = event.target
-				if (
-					target instanceof HTMLElement &&
-					target.closest("[data-span-edge]") !== null
-				) {
-					return
-				}
-				handle.api.selectSpan(occurrence.occurrenceKey, event.nativeEvent)
-				onSelectOccurrence(occurrence)
-			}}
-			onKeyDown={(event) => {
-				coreKeyDown?.(event)
-				if (event.defaultPrevented) {
-					return
-				}
-				if (event.key === "Enter" || event.key === " ") {
-					event.preventDefault()
-					handle.api.selectSpan(occurrence.occurrenceKey, event.nativeEvent)
-					onSelectOccurrence(occurrence)
-				}
-			}}
 			className={cn(
 				"group/span absolute z-10 flex cursor-grab flex-col overflow-hidden rounded-sm border border-l-4 px-2 py-1 text-left transition-colors select-none outline-none active:cursor-grabbing",
 				"focus-visible:z-30 focus-visible:ring-2 focus-visible:ring-primary-border",
@@ -464,8 +515,7 @@ function ScheduleGridDayTrack({
 	currentDate,
 	currentMinute,
 	selectedOccurrenceKey,
-	copy,
-	onSelectOccurrence
+	copy
 }: {
 	readonly handle: ScheduleGridHandle
 	readonly day: ScheduleGridDayColumn
@@ -479,7 +529,6 @@ function ScheduleGridDayTrack({
 	readonly currentMinute?: number | undefined
 	readonly selectedOccurrenceKey?: string | null | undefined
 	readonly copy: ScheduleGridCopy
-	readonly onSelectOccurrence: (occurrence: ProjectedScheduleOccurrence) => void
 }) {
 	const trackPart = useUiSdkPart(handle, "track", { value: day.date })
 	const trackSpans = handle.api.spans.spansOn(handle.state, day.date)
@@ -545,7 +594,6 @@ function ScheduleGridDayTrack({
 					viewMode={viewMode}
 					isSelected={selectedOccurrenceKey === span.id}
 					copy={copy}
-					onSelectOccurrence={onSelectOccurrence}
 				/>
 			))}
 		</div>
@@ -605,6 +653,7 @@ export function ScheduleGrid({
 		onMoveOccurrence,
 		onResizeOccurrence,
 		onDeleteOccurrence,
+		onSelectOccurrence,
 		occurrencesByKey,
 		dayByDate,
 		copy
@@ -614,6 +663,7 @@ export function ScheduleGrid({
 		onMoveOccurrence,
 		onResizeOccurrence,
 		onDeleteOccurrence,
+		onSelectOccurrence,
 		occurrencesByKey,
 		dayByDate,
 		copy
@@ -694,7 +744,15 @@ export function ScheduleGrid({
 		callbacksRef.current.onDeleteOccurrence?.(occ)
 	}, [])
 
-	const handle = useUiSdkPrimitive(scheduleGridPrimitive, {
+	const handleSelectSpan = React.useCallback((spanId: string) => {
+		const occ = callbacksRef.current.occurrencesByKey.get(spanId)
+		if (occ === undefined) {
+			return
+		}
+		callbacksRef.current.onSelectOccurrence(occ)
+	}, [])
+
+	const handle = useUiSdkPrimitive(internalScheduleGridPrimitive, {
 		spans: primitiveSpans,
 		tracks: trackIds,
 		minMinute: windowBounds.minMinute,
@@ -704,7 +762,8 @@ export function ScheduleGrid({
 		onDrawCommit: handleDrawCommit,
 		onMoveCommit: handleMoveCommit,
 		onResizeCommit: handleResizeCommit,
-		onDeleteCommit: handleDeleteCommit
+		onDeleteCommit: handleDeleteCommit,
+		onSelectSpan: handleSelectSpan
 	})
 
 	const rootPart = useUiSdkPart(handle, "root")
@@ -803,7 +862,6 @@ export function ScheduleGrid({
 							currentMinute={currentMinute}
 							selectedOccurrenceKey={selectedOccurrenceKey}
 							copy={copy}
-							onSelectOccurrence={onSelectOccurrence}
 						/>
 					))}
 				</div>

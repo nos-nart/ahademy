@@ -6,20 +6,25 @@ import {
 	ScheduleEntryId,
 	StorageService,
 	STUDENT_SCHEDULE_STORAGE_KEY,
+	StudentScheduleEvents,
 	type StudentScheduleSnapshot,
 	UserId
 } from "@ahademy/domain"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { Effect, Layer } from "effect"
-import { AtomRegistry } from "effect/reactivity"
+import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { signOutUserInAtoms } from "../src/domains/identity/atoms"
 import {
 	createSchedulePersistenceServiceLive,
 	StudentScheduleWorkspace
 } from "../src/domains/schedule"
 import { AhademyI18nProvider } from "../src/i18n"
 import { AhademyAtomRegistryProvider } from "../src/shared/atom-registry"
-import { createStudentScheduleMachineAtom } from "../src/shared/atom-runtime"
+import {
+	createStudentScheduleMachineAtom,
+	StudentScheduleMachineAtom
+} from "../src/shared/atom-runtime"
 
 if (typeof globalThis.ResizeObserver === "undefined") {
 	class StubResizeObserver {
@@ -122,7 +127,6 @@ describe("StudentScheduleWorkspace", () => {
 			</AhademyAtomRegistryProvider>
 		)
 
-		// Default 6-day week (Mon-Sat) + guest local sync status
 		await waitFor(() => {
 			expect(
 				view.container.querySelectorAll('[data-slot="schedule-day-track"]')
@@ -134,7 +138,6 @@ describe("StudentScheduleWorkspace", () => {
 				?.getAttribute("data-sync-status")
 		).toBe("guest_local")
 
-		// Home button triggers onBackToLearn
 		const homeBtn = view.container.querySelector(
 			'[data-slot="schedule-back-home-button"]'
 		)
@@ -142,7 +145,6 @@ describe("StudentScheduleWorkspace", () => {
 		fireEvent.click(homeBtn!)
 		expect(onBackToLearn).toHaveBeenCalledTimes(1)
 
-		// Switch to 7-day span and Day view and back
 		fireEvent.click(
 			view.container.querySelector('[data-slot="schedule-span-7-btn"]')!
 		)
@@ -168,7 +170,6 @@ describe("StudentScheduleWorkspace", () => {
 			).toHaveLength(7)
 		})
 
-		// Open create dialog via sidebar + button and create a one-off block
 		fireEvent.click(
 			view.container.querySelector('[data-slot="schedule-new-block-btn"]')!
 		)
@@ -194,7 +195,6 @@ describe("StudentScheduleWorkspace", () => {
 			expect(spans[0]?.textContent).toContain("Calculus review")
 		})
 
-		// Weekly hours updated for study_block (08:00-09:00 = 1h) and Next Up lists it
 		expect(
 			view.container.querySelector(
 				'[data-slot="schedule-category-hours-study_block"]'
@@ -204,13 +204,11 @@ describe("StudentScheduleWorkspace", () => {
 			view.container.querySelectorAll('[data-slot="schedule-next-up-item"]')
 		).toHaveLength(1)
 
-		// Persisted in StorageService for guest mode
 		await waitFor(() => {
 			expect(storage.getSnapshot().entries).toHaveLength(1)
 			expect(storage.getSnapshot().entries[0]?.title).toBe("Calculus review")
 		})
 
-		// Hide study_block via Checkbox filter -> block disappears from grid without deleting storage
 		const studyCheckbox = view.container.querySelector(
 			'[data-slot="schedule-category-checkbox-study_block"]'
 		)!
@@ -228,7 +226,6 @@ describe("StudentScheduleWorkspace", () => {
 			).toHaveLength(1)
 		})
 
-		// Undo removes block while keeping weekSpan === 7, Redo restores it
 		fireEvent.keyDown(window, { key: "z", ctrlKey: true })
 		await waitFor(() => {
 			expect(
@@ -288,14 +285,12 @@ describe("StudentScheduleWorkspace", () => {
 			</AhademyAtomRegistryProvider>
 		)
 
-		// Both Mon (2026-11-23) and Wed (2026-11-25) occurrences render
 		await waitFor(() => {
 			expect(
 				view.container.querySelectorAll('[data-slot="schedule-span"]')
 			).toHaveLength(2)
 		})
 
-		// Click Monday occurrence to edit -> change title -> submit -> RecurringScopeDialog opens
 		const mondaySpan = view.container.querySelector(
 			'[data-occurrence-key="recurring:rec-math-12:2026-11-23"]'
 		)!
@@ -322,7 +317,6 @@ describe("StudentScheduleWorkspace", () => {
 			).not.toBeNull()
 		})
 
-		// Choose "Only this date" -> Monday becomes patched override, Wednesday stays "Grade 12 Math"
 		fireEvent.click(
 			document.body.querySelector(
 				'[data-slot="schedule-scope-only-this-date"]'
@@ -343,7 +337,6 @@ describe("StudentScheduleWorkspace", () => {
 		})
 		expect(storage.getSnapshot().overrides).toHaveLength(1)
 
-		// Click Wednesday occurrence -> delete -> choose "Every week" -> entire series deleted
 		const wednesdaySpan = view.container.querySelector(
 			'[data-occurrence-key="recurring:rec-math-12:2026-11-25"]'
 		)!
@@ -456,7 +449,6 @@ describe("StudentScheduleWorkspace", () => {
 			</AhademyAtomRegistryProvider>
 		)
 
-		// First SyncGuestSchedule fails -> optimistic guest entry stays visible and Retry button appears
 		await waitFor(() => {
 			expect(
 				view.container
@@ -469,7 +461,6 @@ describe("StudentScheduleWorkspace", () => {
 		).not.toBeNull()
 		expect(view.container.textContent).toContain("Guest Physics Lab")
 
-		// Click Retry -> merges cloud + local data and becomes synced
 		fireEvent.click(
 			view.container.querySelector('[data-slot="schedule-retry-sync-btn"]')!
 		)
@@ -484,7 +475,6 @@ describe("StudentScheduleWorkspace", () => {
 		expect(view.container.textContent).toContain("Guest Physics Lab")
 		expect(view.container.textContent).toContain("Cloud Chemistry Class")
 
-		// Sign out -> workspace clears in memory and browser storage
 		view.rerender(
 			<AhademyAtomRegistryProvider registry={registry}>
 				<AhademyI18nProvider initialLocale="en">
@@ -568,5 +558,66 @@ describe("StudentScheduleWorkspace", () => {
 		expect(saved.entries[0]?.updatedAtEpochMs).toBeGreaterThanOrEqual(
 			beforeCreate
 		)
+	})
+
+	it("detaches a live signed-in StudentScheduleMachineAtom in memory when signOutUserInAtoms runs", async () => {
+		const fetchSpy = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async () =>
+				makeNdjsonSuccessResponse({
+					entries: [
+						{
+							_tag: "OneOffEntry",
+							entryId: ScheduleEntryId.makeUnsafe("signed-in-cloud-1"),
+							title: "Private Signed-In Class",
+							category: "school_class",
+							date: "2026-11-23",
+							startMinute: 480,
+							endMinute: 540,
+							updatedAtEpochMs: Date.now()
+						}
+					],
+					overrides: []
+				})
+			)
+		const registry = AtomRegistry.make()
+		const unmountResult = registry.mount(StudentScheduleMachineAtom.result)
+		try {
+			await waitFor(() => {
+				expect(
+					AsyncResult.isSuccess(registry.get(StudentScheduleMachineAtom.result))
+				).toBe(true)
+			})
+			registry.set(
+				StudentScheduleMachineAtom.send,
+				StudentScheduleEvents.AttachSignedInUser({
+					userId: UserId.makeUnsafe("student-signout-test")
+				})
+			)
+			await waitFor(() => {
+				const stateResult = registry.get(StudentScheduleMachineAtom.result)
+				expect(AsyncResult.isSuccess(stateResult)).toBe(true)
+				if (AsyncResult.isSuccess(stateResult)) {
+					expect(stateResult.value.value.activeUserId).toBe(
+						"student-signout-test"
+					)
+					expect(stateResult.value.value.entries).toHaveLength(1)
+				}
+			})
+
+			signOutUserInAtoms(registry)
+
+			await waitFor(() => {
+				const stateResult = registry.get(StudentScheduleMachineAtom.result)
+				expect(AsyncResult.isSuccess(stateResult)).toBe(true)
+				if (AsyncResult.isSuccess(stateResult)) {
+					expect(stateResult.value.value.entries).toHaveLength(0)
+					expect(stateResult.value.value.activeUserId).toBeNull()
+				}
+			})
+		} finally {
+			unmountResult()
+			fetchSpy.mockRestore()
+		}
 	})
 })

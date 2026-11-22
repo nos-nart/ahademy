@@ -5,8 +5,13 @@ import {
 	type MindMapNode
 } from "@ahademy/domain"
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { checkServer, mount } from "@ui-sdk/core/testing"
+import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
-import { NodeFlowCanvas } from "../src/components/node-flow-canvas"
+import {
+	NodeFlowCanvas,
+	nodeFlowCanvasPrimitive
+} from "../src/components/node-flow-canvas"
 import { MIND_MAP_COPY } from "../src/study-studio/MindMapInspector"
 import { MindMapTreeViewer } from "../src/study-studio/MindMapTreeViewer"
 
@@ -118,7 +123,7 @@ const SAMPLE_ROOT: MindMapNode = {
 
 describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 	it("snaps single-node drags to the 8px grid and shifts visible + collapsed positioned descendants on Shift+drag", () => {
-		const expandedIds = new Set(["0"]) // 0.0 is collapsed, but 0.0.0 & 0.0.1 store manual positions
+		const expandedIds = new Set(["0"])
 		const layout = layoutMindMapTree(SAMPLE_ROOT, expandedIds)
 		const formattedLabels = new Map<string, string>([
 			["0", "Harmonic Oscillator"],
@@ -166,7 +171,6 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 		) as HTMLElement
 		expect(node01).not.toBeNull()
 
-		// Single drag of 0.1 from (240, 240) by (+29, +19) -> snaps to (272, 256)
 		act(() => {
 			node01.dispatchEvent(
 				makePointerEvent("pointerdown", { clientX: 250, clientY: 250 })
@@ -184,14 +188,12 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			{ nodeId: "0.1", x: 272, y: 256 }
 		])
 
-		// Alt+ArrowRight nudges focused block by 8px
 		fireEvent.keyDown(node01, { key: "ArrowRight", altKey: true })
 		expect(onMoveNodes).toHaveBeenCalledTimes(2)
 		expect(onMoveNodes).toHaveBeenLastCalledWith([
 			{ nodeId: "0.1", x: 248, y: 240 }
 		])
 
-		// Shift+drag on collapsed branch 0.0 moves 0.0 AND collapsed positioned descendants 0.0.0 & 0.0.1 by exact same delta (+40, +24)
 		const node00 = container.querySelector(
 			'[data-slot="mind-map-node-0.0"]'
 		) as HTMLElement
@@ -302,7 +304,6 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			makeRect(28, 180, 12, 12)
 		)
 
-		// 1. Pointer drag from out:0.0 to in:0.1 draws live dashed draft wire and commits cross-link
 		act(() => {
 			outPort00.dispatchEvent(
 				makePointerEvent("pointerdown", { clientX: 366, clientY: 106 })
@@ -328,7 +329,6 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 		expect(onAddCrossLink).toHaveBeenCalledTimes(1)
 		expect(onAddCrossLink).toHaveBeenLastCalledWith("0.0", "0.1")
 
-		// 2. Keyboard C connect mode announces start, navigates with ArrowDown, cancels on Escape, then commits on Enter
 		const node00 = container.querySelector(
 			'[data-slot="mind-map-node-0.0"]'
 		) as HTMLElement
@@ -377,7 +377,6 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			/>
 		)
 
-		// Tidy Layout resets manual positions while keeping cross-links intact
 		const tidyBtn = container.querySelector(
 			'[data-slot="mind-map-tidy-layout-btn"]'
 		) as HTMLButtonElement
@@ -392,13 +391,11 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			container.querySelector('[data-edge-kind="cross_link"]')
 		).not.toBeNull()
 
-		// SVG container must NOT hide focusable cross-link hit buttons from assistive tech
 		const edgesSvg = container.querySelector(
 			'[data-slot="mind-map-edges-svg"]'
 		) as SVGSVGElement
 		expect(edgesSvg.getAttribute("aria-hidden")).toBeNull()
 
-		// Click cross-link hit path -> MindMapInspector switches to cross-link editor
 		const linkHit = container.querySelector(
 			'[data-slot="mind-map-cross-link-hit"]'
 		) as Element
@@ -410,7 +407,6 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			).not.toBeNull()
 		})
 
-		// Update cross-link label and verify Undo/Redo syncs the input value
 		const labelInput = container.querySelector(
 			'[data-slot="mind-map-cross-link-label-input"]'
 		) as HTMLInputElement
@@ -438,7 +434,6 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			expect(labelInput.value).toBe("Restoring force")
 		})
 
-		// Pressing Delete while a cross-link is selected deletes ONLY the cross-link, keeping both nodes
 		const viewer = container.querySelector(
 			'[data-slot="mind-map-tree-viewer"]'
 		) as HTMLElement
@@ -455,5 +450,176 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 		expect(
 			container.querySelector('[data-slot="mind-map-node-0.1"]')
 		).not.toBeNull()
+	})
+
+	it("preserves small negative Shift-drags from unaligned auto-layout coordinates, selects on Space, and passes checkServer/checkDirection/SSR", async () => {
+		const unalignedRoot: MindMapNode = {
+			id: "0",
+			label: "Root",
+			category: "root",
+			children: [
+				{
+					id: "0.0",
+					label: "Branch",
+					category: "eli5",
+					children: [
+						{
+							id: "0.0.0",
+							label: "Leaf",
+							category: "step",
+							children: []
+						}
+					]
+				}
+			]
+		}
+		const expandedIds = new Set(["0", "0.0"])
+		const layout = layoutMindMapTree(unalignedRoot, expandedIds)
+		const formattedLabels = new Map<string, string>([
+			["0", "Root"],
+			["0.0", "Branch"],
+			["0.0.0", "Leaf"]
+		])
+		const onMoveNodes = vi.fn()
+		const onSelectNode = vi.fn()
+
+		const { container } = render(
+			<NodeFlowCanvas
+				root={unalignedRoot}
+				layout={layout}
+				expandedIds={expandedIds}
+				selectedNodeId="0"
+				selectedCrossLinkId={null}
+				editingDraft={null}
+				surface="canvas"
+				hasManualPositions={false}
+				formattedLabels={formattedLabels}
+				copy={{
+					...MIND_MAP_COPY.en,
+					expandBranch: MIND_MAP_COPY.en.expandAll,
+					collapseBranch: MIND_MAP_COPY.en.collapseAll
+				}}
+				onSelectNode={onSelectNode}
+				onSelectCrossLink={() => {}}
+				onToggleBranch={() => {}}
+				onMoveNodes={onMoveNodes}
+				onTidyLayout={() => {}}
+				onAddCrossLink={() => {}}
+				onStartEditNode={() => {}}
+				onUpdateEditingDraftLabel={() => {}}
+				onCommitEditingDraft={() => {}}
+				onCancelEditingDraft={() => {}}
+				onCommitAndAddChild={() => {}}
+				onAddChildBlock={() => {}}
+				onDeleteNode={() => {}}
+			/>
+		)
+
+		const rootCard = container.querySelector(
+			'[data-slot="mind-map-node-0"]'
+		) as HTMLElement
+		expect(rootCard.getAttribute("data-mind-map-node-card")).toBe("true")
+		fireEvent.keyDown(rootCard, { key: " " })
+		expect(onSelectNode).toHaveBeenCalledWith("0")
+
+		act(() => {
+			rootCard.dispatchEvent(
+				makePointerEvent("pointerdown", {
+					clientX: 40,
+					clientY: 40,
+					shiftKey: true
+				})
+			)
+			document.dispatchEvent(
+				makePointerEvent("pointermove", {
+					clientX: 35,
+					clientY: 40,
+					shiftKey: true
+				})
+			)
+			document.dispatchEvent(
+				makePointerEvent("pointerup", {
+					clientX: 35,
+					clientY: 40,
+					buttons: 0,
+					shiftKey: true
+				})
+			)
+		})
+		expect(onMoveNodes).toHaveBeenCalledTimes(1)
+		const movedRoot = onMoveNodes.mock.calls[0]?.[0]?.find(
+			(m: { readonly nodeId: string }) => m.nodeId === "0"
+		)
+		expect(movedRoot?.x).toBe(24)
+
+		const primOptions = {
+			defaultPositions: { "0": { x: 24, y: 24 }, "0.0": { x: 240, y: 24 } },
+			canConnectPort: () => true,
+			getSubtreeIds: (id: string) => [id],
+			labelForNode: (id: string) => id,
+			labelForPort: (portKey: string) => portKey,
+			formatConnectAnnouncement: () => "",
+			onMoveNodes: () => {},
+			onAddCrossLink: () => {},
+			onSelectNode: () => {},
+			isEditingNode: () => false
+		}
+		const markup = `<surface><world><node value="0">Root<port value="out:0"></port></node><node value="0.0">Branch<port value="in:0.0"></port></node></world></surface>`
+		checkServer(nodeFlowCanvasPrimitive, primOptions, markup)
+
+		const mountedLtr = mount(nodeFlowCanvasPrimitive, primOptions, markup)
+		try {
+			await mountedLtr.keys("Tab", "Alt+ArrowRight")
+			expect(mountedLtr.state.positions["0"]?.x).toBe(32)
+			expect(mountedLtr.part("node", "0")?.getAttribute("role")).toBe("button")
+		} finally {
+			mountedLtr.unmount()
+		}
+
+		const mountedRtl = mount(
+			nodeFlowCanvasPrimitive,
+			primOptions,
+			`<surface dir="rtl"><world><node value="0">Root<port value="out:0"></port></node><node value="0.0">Branch<port value="in:0.0"></port></node></world></surface>`
+		)
+		try {
+			await mountedRtl.keys("Tab", "Alt+ArrowRight")
+			expect(mountedRtl.state.positions["0"]?.x).toBe(32)
+		} finally {
+			mountedRtl.unmount()
+		}
+
+		const ssrHtml = renderToStaticMarkup(
+			<NodeFlowCanvas
+				root={unalignedRoot}
+				layout={layout}
+				expandedIds={expandedIds}
+				selectedNodeId="0"
+				selectedCrossLinkId={null}
+				editingDraft={null}
+				surface="canvas"
+				hasManualPositions={false}
+				formattedLabels={formattedLabels}
+				copy={{
+					...MIND_MAP_COPY.en,
+					expandBranch: MIND_MAP_COPY.en.expandAll,
+					collapseBranch: MIND_MAP_COPY.en.collapseAll
+				}}
+				onSelectNode={() => {}}
+				onSelectCrossLink={() => {}}
+				onToggleBranch={() => {}}
+				onMoveNodes={() => {}}
+				onTidyLayout={() => {}}
+				onAddCrossLink={() => {}}
+				onStartEditNode={() => {}}
+				onUpdateEditingDraftLabel={() => {}}
+				onCommitEditingDraft={() => {}}
+				onCancelEditingDraft={() => {}}
+				onCommitAndAddChild={() => {}}
+				onAddChildBlock={() => {}}
+				onDeleteNode={() => {}}
+			/>
+		)
+		expect(ssrHtml).toContain('data-slot="mind-map-canvas-viewport"')
+		expect(ssrHtml).toContain('data-mind-map-node-card="true"')
 	})
 })
