@@ -11,6 +11,8 @@ import { CurriculumRpcHandlersLive } from "./domains/curriculum/curriculum-store
 import { ExamRpcHandlersLive } from "./domains/exam/exam-store"
 import { makeInMemoryExamAndProgressLayer } from "./domains/exam/in-memory-exam-progress-layer"
 import { ProgressRpcHandlersLive } from "./domains/progress/progress-store"
+import { makeInMemoryScheduleStoreLayer } from "./domains/schedule/in-memory-schedule-store"
+import { ScheduleRpcHandlersLive } from "./domains/schedule/schedule-store"
 import { paraglideMiddleware } from "./paraglide/server"
 
 export interface AhademyWorkerOptions {
@@ -52,13 +54,17 @@ export const makeDefaultRpcHandlersLayer = () => {
 	const adminLayer = AdminRpcHandlersLive.pipe(
 		Layer.provide(sharedCurriculumAdminStoreLayer)
 	)
+	const scheduleLayer = ScheduleRpcHandlersLive.pipe(
+		Layer.provide(makeInMemoryScheduleStoreLayer())
+	)
 
 	return Layer.mergeAll(
 		curriculumLayer,
 		examLayer,
 		progressLayer,
 		communityLayer,
-		adminLayer
+		adminLayer,
+		scheduleLayer
 	)
 }
 

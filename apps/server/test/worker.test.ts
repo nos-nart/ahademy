@@ -88,6 +88,31 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 			const listPacksText = yield* Effect.promise(() => listPacksResp.text())
 			expect(listPacksText).toContain("chem-11-chemical-equilibrium")
 			expect(listPacksText).toContain("eli5Block")
+
+			const schedulePayload = `${JSON.stringify({
+				_tag: "Request",
+				id: "3",
+				tag: "GetStudentSchedule",
+				payload: {
+					userId: "worker-smoke-user"
+				},
+				headers: []
+			})}\n`
+			const scheduleResp = yield* Effect.promise(() =>
+				worker.fetch(
+					new Request("http://localhost:3000/rpc", {
+						method: "POST",
+						headers: {
+							"content-type": "application/ndjson"
+						},
+						body: schedulePayload
+					})
+				)
+			)
+			expect(scheduleResp.status).toBe(200)
+			const scheduleText = yield* Effect.promise(() => scheduleResp.text())
+			expect(scheduleText).toContain('"entries":[]')
+			expect(scheduleText).toContain('"overrides":[]')
 			yield* Effect.promise(() => worker.dispose())
 		})
 	)
