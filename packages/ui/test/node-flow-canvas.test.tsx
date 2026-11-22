@@ -1,0 +1,438 @@
+// @vitest-environment jsdom
+import {
+	layoutMindMapTree,
+	makeMindMapCrossLinkId,
+	type MindMapNode
+} from "@ahademy/domain"
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
+import { NodeFlowCanvas } from "../src/components/node-flow-canvas"
+import { MIND_MAP_COPY } from "../src/study-studio/MindMapInspector"
+import { MindMapTreeViewer } from "../src/study-studio/MindMapTreeViewer"
+
+afterEach(() => {
+	cleanup()
+	vi.restoreAllMocks()
+})
+
+if (typeof globalThis.ResizeObserver === "undefined") {
+	class StubResizeObserver {
+		observe(): void {}
+		unobserve(): void {}
+		disconnect(): void {}
+	}
+	Object.defineProperty(globalThis, "ResizeObserver", {
+		configurable: true,
+		writable: true,
+		value: StubResizeObserver
+	})
+}
+
+function makePointerEvent(
+	type: string,
+	init: {
+		readonly clientX: number
+		readonly clientY: number
+		readonly pointerId?: number
+		readonly button?: number
+		readonly buttons?: number
+		readonly shiftKey?: boolean
+	}
+): PointerEvent {
+	const EventCtor =
+		typeof window.PointerEvent === "function" ? window.PointerEvent : MouseEvent
+	const event = new EventCtor(type, {
+		bubbles: true,
+		cancelable: true,
+		clientX: init.clientX,
+		clientY: init.clientY,
+		button: init.button ?? 0,
+		buttons: init.buttons ?? (type === "pointerup" ? 0 : 1),
+		shiftKey: init.shiftKey ?? false
+	}) as PointerEvent
+	Object.defineProperty(event, "pointerId", {
+		configurable: true,
+		value: init.pointerId ?? 1
+	})
+	Object.defineProperty(event, "pointerType", {
+		configurable: true,
+		value: "mouse"
+	})
+	Object.defineProperty(event, "isPrimary", {
+		configurable: true,
+		value: true
+	})
+	return event
+}
+
+function makeRect(x: number, y: number, width: number, height: number): DOMRect {
+	return {
+		x,
+		y,
+		left: x,
+		top: y,
+		width,
+		height,
+		right: x + width,
+		bottom: y + height,
+		toJSON: () => ({ x, y, width, height })
+	} as DOMRect
+}
+
+const SAMPLE_ROOT: MindMapNode = {
+	id: "0",
+	label: "Harmonic Oscillator",
+	category: "root",
+	children: [
+		{
+			id: "0.0",
+			label: "Intuition",
+			category: "eli5",
+			position: { x: 240, y: 80 },
+			children: [
+				{
+					id: "0.0.0",
+					label: "Car Shock Absorber",
+					category: "eli5",
+					position: { x: 480, y: 40 },
+					children: []
+				},
+				{
+					id: "0.0.1",
+					label: "Park Swing",
+					category: "eli5",
+					position: { x: 480, y: 120 },
+					children: []
+				}
+			]
+		},
+		{
+			id: "0.1",
+			label: "Angular Frequency",
+			category: "formula",
+			position: { x: 240, y: 240 },
+			children: []
+		}
+	]
+}
+
+describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
+	it("snaps single-node drags to the 8px grid and shifts visible + collapsed positioned descendants on Shift+drag", () => {
+		const expandedIds = new Set(["0"]) // 0.0 is collapsed, but 0.0.0 & 0.0.1 store manual positions
+		const layout = layoutMindMapTree(SAMPLE_ROOT, expandedIds)
+		const formattedLabels = new Map<string, string>([
+			["0", "Harmonic Oscillator"],
+			["0.0", "Intuition"],
+			["0.0.0", "Car Shock Absorber"],
+			["0.0.1", "Park Swing"],
+			["0.1", "Angular Frequency"]
+		])
+		const onMoveNodes = vi.fn()
+
+		const { container } = render(
+			<NodeFlowCanvas
+				root={SAMPLE_ROOT}
+				layout={layout}
+				expandedIds={expandedIds}
+				selectedNodeId="0.0"
+				selectedCrossLinkId={null}
+				editingDraft={null}
+				surface="canvas"
+				hasManualPositions
+				formattedLabels={formattedLabels}
+				copy={{
+					...MIND_MAP_COPY.en,
+					expandBranch: MIND_MAP_COPY.en.expandAll,
+					collapseBranch: MIND_MAP_COPY.en.collapseAll
+				}}
+				onSelectNode={() => {}}
+				onSelectCrossLink={() => {}}
+				onToggleBranch={() => {}}
+				onMoveNodes={onMoveNodes}
+				onTidyLayout={() => {}}
+				onAddCrossLink={() => {}}
+				onStartEditNode={() => {}}
+				onUpdateEditingDraftLabel={() => {}}
+				onCommitEditingDraft={() => {}}
+				onCancelEditingDraft={() => {}}
+				onCommitAndAddChild={() => {}}
+				onAddChildBlock={() => {}}
+				onDeleteNode={() => {}}
+			/>
+		)
+
+		const node01 = container.querySelector(
+			'[data-slot="mind-map-node-0.1"]'
+		) as HTMLElement
+		expect(node01).not.toBeNull()
+
+		// Single drag of 0.1 from (240, 240) by (+29, +19) -> snaps to (272, 256)
+		act(() => {
+			node01.dispatchEvent(
+				makePointerEvent("pointerdown", { clientX: 250, clientY: 250 })
+			)
+			document.dispatchEvent(
+				makePointerEvent("pointermove", { clientX: 279, clientY: 269 })
+			)
+			document.dispatchEvent(
+				makePointerEvent("pointerup", { clientX: 279, clientY: 269, buttons: 0 })
+			)
+		})
+
+		expect(onMoveNodes).toHaveBeenCalledTimes(1)
+		expect(onMoveNodes).toHaveBeenLastCalledWith([
+			{ nodeId: "0.1", x: 272, y: 256 }
+		])
+
+		// Alt+ArrowRight nudges focused block by 8px
+		fireEvent.keyDown(node01, { key: "ArrowRight", altKey: true })
+		expect(onMoveNodes).toHaveBeenCalledTimes(2)
+		expect(onMoveNodes).toHaveBeenLastCalledWith([
+			{ nodeId: "0.1", x: 248, y: 240 }
+		])
+
+		// Shift+drag on collapsed branch 0.0 moves 0.0 AND collapsed positioned descendants 0.0.0 & 0.0.1 by exact same delta (+40, +24)
+		const node00 = container.querySelector(
+			'[data-slot="mind-map-node-0.0"]'
+		) as HTMLElement
+		act(() => {
+			node00.dispatchEvent(
+				makePointerEvent("pointerdown", {
+					clientX: 250,
+					clientY: 100,
+					shiftKey: true
+				})
+			)
+			document.dispatchEvent(
+				makePointerEvent("pointermove", {
+					clientX: 290,
+					clientY: 124,
+					shiftKey: true
+				})
+			)
+			document.dispatchEvent(
+				makePointerEvent("pointerup", {
+					clientX: 290,
+					clientY: 124,
+					buttons: 0,
+					shiftKey: true
+				})
+			)
+		})
+
+		expect(onMoveNodes).toHaveBeenCalledTimes(3)
+		expect(onMoveNodes).toHaveBeenLastCalledWith([
+			{ nodeId: "0.0", x: 280, y: 104 },
+			{ nodeId: "0.0.0", x: 520, y: 64 },
+			{ nodeId: "0.0.1", x: 520, y: 144 }
+		])
+	})
+
+	it("wires cross-links via pointer port dragging with live draft wire and via C keyboard connect mode with live announcements", async () => {
+		const expandedIds = new Set(["0"])
+		const layout = layoutMindMapTree(SAMPLE_ROOT, expandedIds)
+		const formattedLabels = new Map<string, string>([
+			["0", "Harmonic Oscillator"],
+			["0.0", "Intuition"],
+			["0.1", "Angular Frequency"]
+		])
+		const onAddCrossLink = vi.fn()
+
+		const { container } = render(
+			<NodeFlowCanvas
+				root={SAMPLE_ROOT}
+				layout={layout}
+				expandedIds={expandedIds}
+				selectedNodeId="0.0"
+				selectedCrossLinkId={null}
+				editingDraft={null}
+				surface="canvas"
+				hasManualPositions
+				formattedLabels={formattedLabels}
+				copy={{
+					...MIND_MAP_COPY.en,
+					expandBranch: MIND_MAP_COPY.en.expandAll,
+					collapseBranch: MIND_MAP_COPY.en.collapseAll
+				}}
+				onSelectNode={() => {}}
+				onSelectCrossLink={() => {}}
+				onToggleBranch={() => {}}
+				onMoveNodes={() => {}}
+				onTidyLayout={() => {}}
+				onAddCrossLink={onAddCrossLink}
+				onStartEditNode={() => {}}
+				onUpdateEditingDraftLabel={() => {}}
+				onCommitEditingDraft={() => {}}
+				onCancelEditingDraft={() => {}}
+				onCommitAndAddChild={() => {}}
+				onAddChildBlock={() => {}}
+				onDeleteNode={() => {}}
+			/>
+		)
+
+		const surface = container.querySelector(
+			'[data-slot="mind-map-canvas-viewport"]'
+		) as HTMLElement
+		const outPort00 = container.querySelector(
+			'[data-slot="mind-map-port-out-0.0"]'
+		) as HTMLElement
+		const inPort01 = container.querySelector(
+			'[data-slot="mind-map-port-in-0.1"]'
+		) as HTMLElement
+		const inPort00 = container.querySelector(
+			'[data-slot="mind-map-port-in-0.0"]'
+		) as HTMLElement
+		const inPortRoot = container.querySelector(
+			'[data-slot="mind-map-port-in-0"]'
+		) as HTMLElement
+
+		vi.spyOn(surface, "getBoundingClientRect").mockReturnValue(
+			makeRect(0, 0, 900, 600)
+		)
+		vi.spyOn(outPort00, "getBoundingClientRect").mockReturnValue(
+			makeRect(360, 100, 12, 12)
+		)
+		vi.spyOn(inPort00, "getBoundingClientRect").mockReturnValue(
+			makeRect(240, 100, 12, 12)
+		)
+		vi.spyOn(inPort01, "getBoundingClientRect").mockReturnValue(
+			makeRect(240, 260, 12, 12)
+		)
+		vi.spyOn(inPortRoot, "getBoundingClientRect").mockReturnValue(
+			makeRect(28, 180, 12, 12)
+		)
+
+		// 1. Pointer drag from out:0.0 to in:0.1 draws live dashed draft wire and commits cross-link
+		act(() => {
+			outPort00.dispatchEvent(
+				makePointerEvent("pointerdown", { clientX: 366, clientY: 106 })
+			)
+			document.dispatchEvent(
+				makePointerEvent("pointermove", { clientX: 246, clientY: 266 })
+			)
+		})
+
+		expect(
+			container.querySelector('[data-slot="mind-map-draft-wire"]')
+		).not.toBeNull()
+		await waitFor(() => {
+			expect(inPort01.getAttribute("data-connect-role")).toBe("target")
+		})
+
+		act(() => {
+			document.dispatchEvent(
+				makePointerEvent("pointerup", { clientX: 246, clientY: 266, buttons: 0 })
+			)
+		})
+
+		expect(onAddCrossLink).toHaveBeenCalledTimes(1)
+		expect(onAddCrossLink).toHaveBeenLastCalledWith("0.0", "0.1")
+
+		// 2. Keyboard C connect mode announces start, navigates with ArrowDown, cancels on Escape, then commits on Enter
+		const node00 = container.querySelector(
+			'[data-slot="mind-map-node-0.0"]'
+		) as HTMLElement
+		const liveRegion = container.querySelector(
+			'[data-slot="mind-map-live-region"]'
+		) as HTMLElement
+
+		fireEvent.keyDown(node00, { key: "c" })
+		expect(liveRegion.textContent).toContain("Connecting from Intuition")
+		expect(inPort01.getAttribute("data-connect-role")).toBe("candidate")
+
+		fireEvent.keyDown(node00, { key: "Escape" })
+		expect(liveRegion.textContent).toContain("Canceled")
+		expect(inPort01.getAttribute("data-connect-role")).toBeNull()
+
+		fireEvent.keyDown(node00, { key: "c" })
+		fireEvent.keyDown(node00, { key: "ArrowDown" })
+		expect(inPort01.getAttribute("data-connect-role")).toBe("target")
+		fireEvent.keyDown(node00, { key: "Enter" })
+
+		expect(onAddCrossLink).toHaveBeenCalledTimes(2)
+		expect(onAddCrossLink).toHaveBeenLastCalledWith("0.0", "0.1")
+	})
+
+	it("selects cross-links in MindMapInspector, edits labels, deletes cross-link on Delete key, and tidies layout while keeping cross-links", async () => {
+		const rootWithLink: MindMapNode = {
+			...SAMPLE_ROOT,
+			crossLinks: [
+				{
+					id: makeMindMapCrossLinkId("0.0", "0.1"),
+					fromNodeId: "0.0",
+					toNodeId: "0.1",
+					label: "Physical model"
+				}
+			]
+		}
+		const onRootChange = vi.fn()
+
+		const { container } = render(
+			<MindMapTreeViewer
+				resetKey="spatial-mindmap-test"
+				root={rootWithLink}
+				locale="en"
+				surface="canvas"
+				onRootChange={onRootChange}
+			/>
+		)
+
+		// Tidy Layout resets manual positions while keeping cross-links intact
+		const tidyBtn = container.querySelector(
+			'[data-slot="mind-map-tidy-layout-btn"]'
+		) as HTMLButtonElement
+		expect(tidyBtn).not.toBeNull()
+		expect(tidyBtn.disabled).toBe(false)
+		fireEvent.click(tidyBtn)
+
+		await waitFor(() => {
+			expect(tidyBtn.disabled).toBe(true)
+		})
+		expect(
+			container.querySelector('[data-edge-kind="cross_link"]')
+		).not.toBeNull()
+
+		// Click cross-link hit path -> MindMapInspector switches to cross-link editor
+		const linkHit = container.querySelector(
+			'[data-slot="mind-map-cross-link-hit"]'
+		) as Element
+		fireEvent.click(linkHit)
+
+		await waitFor(() => {
+			expect(
+				container.querySelector('[data-slot="mind-map-cross-link-inspector"]')
+			).not.toBeNull()
+		})
+
+		// Update cross-link label
+		const labelInput = container.querySelector(
+			'[data-slot="mind-map-cross-link-label-input"]'
+		) as HTMLInputElement
+		fireEvent.change(labelInput, { target: { value: "Restoring force" } })
+
+		await waitFor(() => {
+			const pill = container.querySelector(
+				'[data-slot="mind-map-cross-link-label"]'
+			)
+			expect(pill?.textContent).toBe("Restoring force")
+		})
+
+		// Pressing Delete while a cross-link is selected deletes ONLY the cross-link, keeping both nodes
+		const viewer = container.querySelector(
+			'[data-slot="mind-map-tree-viewer"]'
+		) as HTMLElement
+		fireEvent.keyDown(viewer, { key: "Delete" })
+
+		await waitFor(() => {
+			expect(
+				container.querySelector('[data-edge-kind="cross_link"]')
+			).toBeNull()
+		})
+		expect(
+			container.querySelector('[data-slot="mind-map-node-0.0"]')
+		).not.toBeNull()
+		expect(
+			container.querySelector('[data-slot="mind-map-node-0.1"]')
+		).not.toBeNull()
+	})
+})

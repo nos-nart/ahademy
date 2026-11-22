@@ -17,6 +17,12 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
 		item: (_index: number): DOMRect | null => null
 	})
 	Element.prototype.getClientRects = () => emptyRectList
+	if (
+		typeof Range !== "undefined" &&
+		typeof Range.prototype.getClientRects !== "function"
+	) {
+		Range.prototype.getClientRects = () => emptyRectList
+	}
 	document.elementFromPoint = () => null
 	document.elementsFromPoint = () => []
 	if (typeof window.requestAnimationFrame !== "function") {
@@ -42,5 +48,7 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
 	afterEach(async () => {
 		const { cleanup } = await import("@testing-library/react")
 		cleanup()
+		// Flush @ui-sdk/core post-drag swallowNextClick macrotasks before the next test.
+		await new Promise((resolve) => setTimeout(resolve, 0))
 	})
 }

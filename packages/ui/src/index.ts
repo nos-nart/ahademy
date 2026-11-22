@@ -583,6 +583,12 @@ export {
 } from "./components/schedule-grid";
 
 export {
+	NodeFlowCanvas,
+	type NodeFlowCanvasProps,
+	type NodeFlowCanvasCopy,
+} from "./components/node-flow-canvas";
+
+export {
 	popupTransitionClasses,
 	overlayTransitionClasses,
 	drawerTransitionClasses,

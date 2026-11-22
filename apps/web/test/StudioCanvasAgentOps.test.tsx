@@ -571,4 +571,73 @@ describe("Shared concept studio machine atoms & agent ops", () => {
 
 		registry.dispose()
 	})
+
+	it("applies AI Tutor spatial MindMap ops (move_node, connect_nodes, tidy_layout) and preserves dragged layout + cross-links across concept reload", () => {
+		const registry = AtomRegistry.make()
+
+		const spatialResult = applyConceptMindMapOps(
+			registry,
+			TEST_CONCEPT_ID,
+			[
+				{ op: "move_node", nodeId: "0.0", x: 185, y: 92 },
+				{
+					op: "connect_nodes",
+					fromNodeId: "0.0",
+					toNodeId: "0.1",
+					label: "Ảnh hưởng mạch ngoài"
+				}
+			],
+			INITIAL_MINDMAP
+		)
+
+		expect(spatialResult.changed).toBe(true)
+		expect(spatialResult.ok).toBe(true)
+		const liveSpatialRoot = readConceptMindMapRoot(
+			registry,
+			TEST_CONCEPT_ID,
+			INITIAL_MINDMAP
+		)
+		expect(liveSpatialRoot.children[0]?.position).toEqual({
+			x: 184,
+			y: 96
+		})
+		expect(liveSpatialRoot.crossLinks).toHaveLength(1)
+		expect(liveSpatialRoot.crossLinks?.[0]?.label).toBe(
+			"Ảnh hưởng mạch ngoài"
+		)
+
+		// Verify persistence in storage and hydration after machine cache reset (simulating concept reload)
+		const stored = loadStoredMindMapForConcept(TEST_CONCEPT_ID)
+		expect(stored?.children[0]?.position).toEqual({ x: 184, y: 96 })
+		expect(stored?.crossLinks).toHaveLength(1)
+
+		resetConceptStudioMachineCache()
+		const reloadedRegistry = AtomRegistry.make()
+		const reloadedRoot = readConceptMindMapRoot(
+			reloadedRegistry,
+			TEST_CONCEPT_ID,
+			INITIAL_MINDMAP
+		)
+		expect(reloadedRoot.children[0]?.position).toEqual({ x: 184, y: 96 })
+		expect(reloadedRoot.crossLinks?.[0]?.id).toBe("cross-link:0.0->0.1")
+
+		// Tidy layout clears manual positions while preserving cross-links
+		const tidied = applyConceptMindMapOps(
+			reloadedRegistry,
+			TEST_CONCEPT_ID,
+			[{ op: "tidy_layout" }],
+			INITIAL_MINDMAP
+		)
+		expect(tidied.changed).toBe(true)
+		const tidiedRoot = readConceptMindMapRoot(
+			reloadedRegistry,
+			TEST_CONCEPT_ID,
+			INITIAL_MINDMAP
+		)
+		expect(tidiedRoot.children[0]?.position).toBeUndefined()
+		expect(tidiedRoot.crossLinks).toHaveLength(1)
+
+		registry.dispose()
+		reloadedRegistry.dispose()
+	})
 })
