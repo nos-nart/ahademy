@@ -2,6 +2,9 @@ import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import {
 	ScheduleEntry,
+	ScheduleNonEmptyEntryId,
+	ScheduleNonEmptyOverrideId,
+	ScheduleNonEmptyUserId,
 	ScheduleOverride,
 	StudentScheduleSnapshot
 } from "../domains/schedule/schema"
@@ -9,18 +12,17 @@ import {
 	InvalidScheduleTimeRangeError,
 	ScheduleEntryNotFoundError
 } from "../errors"
-import { ScheduleEntryId, ScheduleOverrideId, UserId } from "../ids"
 
 export const GetStudentScheduleRpc = Rpc.make("GetStudentSchedule", {
 	payload: {
-		userId: UserId
+		userId: ScheduleNonEmptyUserId
 	},
 	success: StudentScheduleSnapshot
 })
 
 export const UpsertScheduleEntryRpc = Rpc.make("UpsertScheduleEntry", {
 	payload: {
-		userId: UserId,
+		userId: ScheduleNonEmptyUserId,
 		entry: ScheduleEntry
 	},
 	success: ScheduleEntry,
@@ -29,8 +31,8 @@ export const UpsertScheduleEntryRpc = Rpc.make("UpsertScheduleEntry", {
 
 export const DeleteScheduleEntryRpc = Rpc.make("DeleteScheduleEntry", {
 	payload: {
-		userId: UserId,
-		entryId: ScheduleEntryId
+		userId: ScheduleNonEmptyUserId,
+		entryId: ScheduleNonEmptyEntryId
 	},
 	success: Schema.Struct({
 		deleted: Schema.Boolean
@@ -39,7 +41,7 @@ export const DeleteScheduleEntryRpc = Rpc.make("DeleteScheduleEntry", {
 
 export const UpsertScheduleOverrideRpc = Rpc.make("UpsertScheduleOverride", {
 	payload: {
-		userId: UserId,
+		userId: ScheduleNonEmptyUserId,
 		override: ScheduleOverride
 	},
 	success: ScheduleOverride,
@@ -51,8 +53,8 @@ export const UpsertScheduleOverrideRpc = Rpc.make("UpsertScheduleOverride", {
 
 export const DeleteScheduleOverrideRpc = Rpc.make("DeleteScheduleOverride", {
 	payload: {
-		userId: UserId,
-		overrideId: ScheduleOverrideId
+		userId: ScheduleNonEmptyUserId,
+		overrideId: ScheduleNonEmptyOverrideId
 	},
 	success: Schema.Struct({
 		deleted: Schema.Boolean
@@ -61,7 +63,7 @@ export const DeleteScheduleOverrideRpc = Rpc.make("DeleteScheduleOverride", {
 
 export const SyncGuestScheduleRpc = Rpc.make("SyncGuestSchedule", {
 	payload: {
-		userId: UserId,
+		userId: ScheduleNonEmptyUserId,
 		entries: Schema.Array(ScheduleEntry),
 		overrides: Schema.Array(ScheduleOverride)
 	},
@@ -71,7 +73,7 @@ export const SyncGuestScheduleRpc = Rpc.make("SyncGuestSchedule", {
 
 export const ReplaceStudentScheduleRpc = Rpc.make("ReplaceStudentSchedule", {
 	payload: {
-		userId: UserId,
+		userId: ScheduleNonEmptyUserId,
 		entries: Schema.Array(ScheduleEntry),
 		overrides: Schema.Array(ScheduleOverride)
 	},

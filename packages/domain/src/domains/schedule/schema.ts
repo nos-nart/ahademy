@@ -5,7 +5,8 @@ import {
 	ConceptId,
 	ExamId,
 	ScheduleEntryId,
-	ScheduleOverrideId
+	ScheduleOverrideId,
+	UserId
 } from "../../ids"
 
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -300,9 +301,51 @@ export const SCHEDULE_CATEGORY_STYLE_TABLE: Readonly<
 	}
 }
 
+export const SCHEDULE_MIN_UPDATED_AT_EPOCH_MS = 0
+export const SCHEDULE_MAX_UPDATED_AT_EPOCH_MS = 253_402_300_799_999
+
+export const ScheduleTimestampEpochMs = Schema.Int.check(
+	Schema.isBetween({
+		minimum: SCHEDULE_MIN_UPDATED_AT_EPOCH_MS,
+		maximum: SCHEDULE_MAX_UPDATED_AT_EPOCH_MS
+	})
+)
+export type ScheduleTimestampEpochMs = typeof ScheduleTimestampEpochMs.Type
+
+export const ScheduleNonEmptyTrimmedString = Schema.NonEmptyString.check(
+	Schema.makeFilter(
+		(value) =>
+			value.trim().length > 0 || "Value must not be empty or whitespace-only"
+	)
+)
+export type ScheduleNonEmptyTrimmedString =
+	typeof ScheduleNonEmptyTrimmedString.Type
+
+export const ScheduleNonEmptyUserId = UserId.check(
+	Schema.makeFilter(
+		(value) => value.trim().length > 0 || "UserId must not be empty"
+	)
+)
+export type ScheduleNonEmptyUserId = typeof ScheduleNonEmptyUserId.Type
+
+export const ScheduleNonEmptyEntryId = ScheduleEntryId.check(
+	Schema.makeFilter(
+		(value) => value.trim().length > 0 || "ScheduleEntryId must not be empty"
+	)
+)
+export type ScheduleNonEmptyEntryId = typeof ScheduleNonEmptyEntryId.Type
+
+export const ScheduleNonEmptyOverrideId = ScheduleOverrideId.check(
+	Schema.makeFilter(
+		(value) =>
+			value.trim().length > 0 || "ScheduleOverrideId must not be empty"
+	)
+)
+export type ScheduleNonEmptyOverrideId = typeof ScheduleNonEmptyOverrideId.Type
+
 const SHARED_SCHEDULE_ENTRY_FIELDS = {
-	entryId: ScheduleEntryId,
-	title: Schema.NonEmptyString,
+	entryId: ScheduleNonEmptyEntryId,
+	title: ScheduleNonEmptyTrimmedString,
 	category: ScheduleBlockCategory,
 	subject: Schema.optional(Subject),
 	teacherOrHost: Schema.optional(Schema.String),
@@ -312,7 +355,7 @@ const SHARED_SCHEDULE_ENTRY_FIELDS = {
 	endMinute: ScheduleMinute,
 	linkedConceptId: Schema.optional(ConceptId),
 	linkedExamId: Schema.optional(ExamId),
-	updatedAtEpochMs: Schema.Int
+	updatedAtEpochMs: ScheduleTimestampEpochMs
 }
 
 export const RecurringWeeklyEntry = Schema.Struct({
@@ -321,7 +364,15 @@ export const RecurringWeeklyEntry = Schema.Struct({
 	daysOfWeek: Schema.NonEmptyArray(IsoWeekday),
 	effectiveFrom: Schema.optional(IsoDateString),
 	effectiveUntil: Schema.optional(IsoDateString)
-})
+}).check(
+	Schema.makeFilter(
+		(entry) =>
+			entry.effectiveFrom === undefined ||
+			entry.effectiveUntil === undefined ||
+			compareIsoDateStrings(entry.effectiveFrom, entry.effectiveUntil) <= 0 ||
+			"effectiveFrom must be on or before effectiveUntil"
+	)
+)
 export type RecurringWeeklyEntry = typeof RecurringWeeklyEntry.Type
 
 export const OneOffEntry = Schema.Struct({
@@ -336,25 +387,25 @@ export type ScheduleEntry = typeof ScheduleEntry.Type
 
 export const CancelledOccurrence = Schema.Struct({
 	_tag: Schema.Literal("CancelledOccurrence"),
-	overrideId: ScheduleOverrideId,
-	entryId: ScheduleEntryId,
+	overrideId: ScheduleNonEmptyOverrideId,
+	entryId: ScheduleNonEmptyEntryId,
 	occurrenceDate: IsoDateString,
-	updatedAtEpochMs: Schema.Int
+	updatedAtEpochMs: ScheduleTimestampEpochMs
 })
 export type CancelledOccurrence = typeof CancelledOccurrence.Type
 
 export const RescheduledOccurrence = Schema.Struct({
 	_tag: Schema.Literal("RescheduledOccurrence"),
-	overrideId: ScheduleOverrideId,
-	entryId: ScheduleEntryId,
+	overrideId: ScheduleNonEmptyOverrideId,
+	entryId: ScheduleNonEmptyEntryId,
 	occurrenceDate: IsoDateString,
 	replacementDate: IsoDateString,
 	replacementStartMinute: ScheduleMinute,
 	replacementEndMinute: ScheduleMinute,
-	patchedTitle: Schema.optional(Schema.NonEmptyString),
+	patchedTitle: Schema.optional(ScheduleNonEmptyTrimmedString),
 	patchedLocationOrLink: Schema.optional(Schema.String),
 	patchedNotes: Schema.optional(Schema.String),
-	updatedAtEpochMs: Schema.Int
+	updatedAtEpochMs: ScheduleTimestampEpochMs
 })
 export type RescheduledOccurrence = typeof RescheduledOccurrence.Type
 
@@ -432,9 +483,9 @@ export const ScheduleEditorDialogState = Schema.Union([
 	}),
 	Schema.Struct({
 		_tag: Schema.Literal("EditingOccurrence"),
-		sourceEntryId: ScheduleEntryId,
+		sourceEntryId: ScheduleNonEmptyEntryId,
 		occurrenceDate: IsoDateString,
-		sourceOverrideId: Schema.optional(ScheduleOverrideId),
+		sourceOverrideId: Schema.optional(ScheduleNonEmptyOverrideId),
 		isRecurring: Schema.Boolean
 	})
 ])
@@ -443,34 +494,34 @@ export type ScheduleEditorDialogState = typeof ScheduleEditorDialogState.Type
 export const PendingRecurringScopeAction = Schema.Union([
 	Schema.Struct({
 		_tag: Schema.Literal("MoveOccurrence"),
-		entryId: ScheduleEntryId,
+		entryId: ScheduleNonEmptyEntryId,
 		occurrenceDate: IsoDateString,
-		sourceOverrideId: Schema.optional(ScheduleOverrideId),
+		sourceOverrideId: Schema.optional(ScheduleNonEmptyOverrideId),
 		targetDate: IsoDateString,
 		targetStartMinute: ScheduleMinute,
 		targetEndMinute: ScheduleMinute
 	}),
 	Schema.Struct({
 		_tag: Schema.Literal("ResizeOccurrence"),
-		entryId: ScheduleEntryId,
+		entryId: ScheduleNonEmptyEntryId,
 		occurrenceDate: IsoDateString,
-		sourceOverrideId: Schema.optional(ScheduleOverrideId),
+		sourceOverrideId: Schema.optional(ScheduleNonEmptyOverrideId),
 		targetStartMinute: ScheduleMinute,
 		targetEndMinute: ScheduleMinute
 	}),
 	Schema.Struct({
 		_tag: Schema.Literal("DeleteOccurrence"),
-		entryId: ScheduleEntryId,
+		entryId: ScheduleNonEmptyEntryId,
 		occurrenceDate: IsoDateString,
-		sourceOverrideId: Schema.optional(ScheduleOverrideId)
+		sourceOverrideId: Schema.optional(ScheduleNonEmptyOverrideId)
 	}),
 	Schema.Struct({
 		_tag: Schema.Literal("EditOccurrence"),
-		entryId: ScheduleEntryId,
+		entryId: ScheduleNonEmptyEntryId,
 		occurrenceDate: IsoDateString,
-		sourceOverrideId: Schema.optional(ScheduleOverrideId),
+		sourceOverrideId: Schema.optional(ScheduleNonEmptyOverrideId),
 		recurrenceKind: Schema.Literals(["RecurringWeeklyEntry", "OneOffEntry"]),
-		title: Schema.NonEmptyString,
+		title: ScheduleNonEmptyTrimmedString,
 		category: ScheduleBlockCategory,
 		subject: Schema.optional(Subject),
 		teacherOrHost: Schema.optional(Schema.String),
@@ -484,7 +535,17 @@ export const PendingRecurringScopeAction = Schema.Union([
 		endMinute: ScheduleMinute,
 		linkedConceptId: Schema.optional(ConceptId),
 		linkedExamId: Schema.optional(ExamId)
-	})
+	}).check(
+		Schema.makeFilter(
+			(action) =>
+				action.recurrenceKind !== "RecurringWeeklyEntry" ||
+				action.effectiveFrom === undefined ||
+				action.effectiveUntil === undefined ||
+				compareIsoDateStrings(action.effectiveFrom, action.effectiveUntil) <=
+					0 ||
+				"effectiveFrom must be on or before effectiveUntil"
+		)
+	)
 ])
 export type PendingRecurringScopeAction =
 	typeof PendingRecurringScopeAction.Type

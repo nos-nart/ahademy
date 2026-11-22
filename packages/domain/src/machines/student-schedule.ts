@@ -1,5 +1,5 @@
 import { Machine } from "@typeonce/effect-machine"
-import { Effect, Schema } from "effect"
+import { Clock, Effect, Random, Schema } from "effect"
 import { Subject } from "../curriculum"
 import type { ScheduleSyncError } from "../errors"
 import {
@@ -7,13 +7,14 @@ import {
 	ExamId,
 	ScheduleEntryId,
 	ScheduleOverrideId,
-	UserId
+	type UserId
 } from "../ids"
 import { SchedulePersistenceService } from "../domains/schedule/persistence-service"
 import {
 	ALL_SCHEDULE_BLOCK_CATEGORIES,
 	CancelledOccurrence,
 	compactOptionalScheduleString,
+	compareIsoDateStrings,
 	EMPTY_STUDENT_SCHEDULE_SNAPSHOT,
 	getIsoWeekdayForDate,
 	getScheduleTimeRangeError,
@@ -26,9 +27,14 @@ import {
 	ScheduleEditorDialogState,
 	ScheduleEntry,
 	ScheduleMinute,
+	ScheduleNonEmptyEntryId,
+	ScheduleNonEmptyOverrideId,
+	ScheduleNonEmptyTrimmedString,
+	ScheduleNonEmptyUserId,
 	ScheduleOverride,
 	ScheduleRecurringScopeChoice,
 	ScheduleSyncStatus,
+	ScheduleTimestampEpochMs,
 	ScheduleViewMode,
 	ScheduleWeekSpan,
 	StudentScheduleSnapshot,
@@ -47,31 +53,31 @@ export const SchedulePersistenceOp = Schema.Union([
 	}),
 	Schema.Struct({
 		_tag: Schema.Literal("UpsertEntry"),
-		userId: UserId,
+		userId: ScheduleNonEmptyUserId,
 		entry: ScheduleEntry
 	}),
 	Schema.Struct({
 		_tag: Schema.Literal("DeleteEntry"),
-		userId: UserId,
-		entryId: ScheduleEntryId
+		userId: ScheduleNonEmptyUserId,
+		entryId: ScheduleNonEmptyEntryId
 	}),
 	Schema.Struct({
 		_tag: Schema.Literal("UpsertOverride"),
-		userId: UserId,
+		userId: ScheduleNonEmptyUserId,
 		override: ScheduleOverride
 	}),
 	Schema.Struct({
 		_tag: Schema.Literal("DeleteOverride"),
-		userId: UserId,
-		overrideId: ScheduleOverrideId
+		userId: ScheduleNonEmptyUserId,
+		overrideId: ScheduleNonEmptyOverrideId
 	}),
 	Schema.Struct({
 		_tag: Schema.Literal("SyncGuestSchedule"),
-		userId: UserId
+		userId: ScheduleNonEmptyUserId
 	}),
 	Schema.Struct({
 		_tag: Schema.Literal("ReplaceSchedule"),
-		userId: UserId
+		userId: ScheduleNonEmptyUserId
 	})
 ])
 export type SchedulePersistenceOp = typeof SchedulePersistenceOp.Type
@@ -88,10 +94,12 @@ export const StudentScheduleRoot = Machine.state({
 		pendingRecurringScope: Schema.NullOr(PendingRecurringScopeAction),
 		undoStack: Schema.Array(StudentScheduleSnapshot),
 		redoStack: Schema.Array(StudentScheduleSnapshot),
-		activeUserId: Schema.NullOr(UserId),
+		activeUserId: Schema.NullOr(ScheduleNonEmptyUserId),
+		hasCompletedInitialCloudSync: Schema.Boolean,
 		syncStatus: ScheduleSyncStatus,
 		lastSyncError: Schema.NullOr(Schema.String),
 		pendingWriteOps: Schema.Array(SchedulePersistenceOp),
+		clientInstanceId: ScheduleNonEmptyTrimmedString,
 		nextSeq: Schema.Int
 	},
 	states: {
@@ -107,7 +115,7 @@ export const StudentScheduleRoot = Machine.state({
 
 export const StudentScheduleEvents = Machine.events({
 	AttachSignedInUser: {
-		userId: UserId
+		userId: ScheduleNonEmptyUserId
 	},
 	DetachSignedInUser: {},
 	RetrySync: {},
@@ -133,18 +141,18 @@ export const StudentScheduleEvents = Machine.events({
 		defaultCategory: Schema.optional(ScheduleBlockCategory)
 	},
 	OpenEditOccurrenceDialog: {
-		sourceEntryId: ScheduleEntryId,
+		sourceEntryId: ScheduleNonEmptyEntryId,
 		occurrenceDate: IsoDateString,
-		sourceOverrideId: Schema.optional(ScheduleOverrideId)
+		sourceOverrideId: Schema.optional(ScheduleNonEmptyOverrideId)
 	},
 	CloseEditorDialog: {},
 	SubmitEditorDialog: {
 		mode: Schema.Literals(["create", "edit"]),
-		entryId: Schema.optional(ScheduleEntryId),
+		entryId: Schema.optional(ScheduleNonEmptyEntryId),
 		occurrenceDate: Schema.optional(IsoDateString),
-		sourceOverrideId: Schema.optional(ScheduleOverrideId),
+		sourceOverrideId: Schema.optional(ScheduleNonEmptyOverrideId),
 		recurrenceKind: Schema.Literals(["RecurringWeeklyEntry", "OneOffEntry"]),
-		title: Schema.NonEmptyString,
+		title: ScheduleNonEmptyTrimmedString,
 		category: ScheduleBlockCategory,
 		subject: Schema.optional(Subject),
 		teacherOrHost: Schema.optional(Schema.String),
@@ -158,35 +166,35 @@ export const StudentScheduleEvents = Machine.events({
 		endMinute: ScheduleMinute,
 		linkedConceptId: Schema.optional(ConceptId),
 		linkedExamId: Schema.optional(ExamId),
-		updatedAtEpochMs: Schema.optional(Schema.Int)
+		updatedAtEpochMs: Schema.optional(ScheduleTimestampEpochMs)
 	},
 	MoveOccurrence: {
-		sourceEntryId: ScheduleEntryId,
+		sourceEntryId: ScheduleNonEmptyEntryId,
 		occurrenceDate: IsoDateString,
-		sourceOverrideId: Schema.optional(ScheduleOverrideId),
+		sourceOverrideId: Schema.optional(ScheduleNonEmptyOverrideId),
 		targetDate: IsoDateString,
 		targetStartMinute: ScheduleMinute,
 		targetEndMinute: ScheduleMinute,
-		updatedAtEpochMs: Schema.optional(Schema.Int)
+		updatedAtEpochMs: Schema.optional(ScheduleTimestampEpochMs)
 	},
 	ResizeOccurrence: {
-		sourceEntryId: ScheduleEntryId,
+		sourceEntryId: ScheduleNonEmptyEntryId,
 		occurrenceDate: IsoDateString,
-		sourceOverrideId: Schema.optional(ScheduleOverrideId),
+		sourceOverrideId: Schema.optional(ScheduleNonEmptyOverrideId),
 		targetStartMinute: ScheduleMinute,
 		targetEndMinute: ScheduleMinute,
-		updatedAtEpochMs: Schema.optional(Schema.Int)
+		updatedAtEpochMs: Schema.optional(ScheduleTimestampEpochMs)
 	},
 	DeleteOccurrence: {
-		sourceEntryId: ScheduleEntryId,
+		sourceEntryId: ScheduleNonEmptyEntryId,
 		occurrenceDate: IsoDateString,
-		sourceOverrideId: Schema.optional(ScheduleOverrideId),
-		updatedAtEpochMs: Schema.optional(Schema.Int)
+		sourceOverrideId: Schema.optional(ScheduleNonEmptyOverrideId),
+		updatedAtEpochMs: Schema.optional(ScheduleTimestampEpochMs)
 	},
 	ResolveRecurringScope: {
 		choice: ScheduleRecurringScopeChoice,
-		overrideId: Schema.optional(ScheduleOverrideId),
-		updatedAtEpochMs: Schema.optional(Schema.Int)
+		overrideId: Schema.optional(ScheduleNonEmptyOverrideId),
+		updatedAtEpochMs: Schema.optional(ScheduleTimestampEpochMs)
 	},
 	Undo: {},
 	Redo: {}
@@ -204,9 +212,11 @@ interface StudentScheduleRootData {
 	readonly undoStack: ReadonlyArray<StudentScheduleSnapshot>
 	readonly redoStack: ReadonlyArray<StudentScheduleSnapshot>
 	readonly activeUserId: UserId | null
+	readonly hasCompletedInitialCloudSync: boolean
 	readonly syncStatus: ScheduleSyncStatus
 	readonly lastSyncError: string | null
 	readonly pendingWriteOps: ReadonlyArray<SchedulePersistenceOp>
+	readonly clientInstanceId: ScheduleNonEmptyTrimmedString
 	readonly nextSeq: number
 }
 
@@ -257,6 +267,44 @@ const upsertOverrideInList = (
 			) && item.overrideId !== nextOverride.overrideId
 	)
 	return [...filtered, nextOverride]
+}
+
+const allocateNextEntryId = (
+	entries: ReadonlyArray<ScheduleEntry>,
+	clientInstanceId: string,
+	startSeq: number
+): { readonly entryId: ScheduleEntryId; readonly nextSeq: number } => {
+	const existingIds = new Set(entries.map((item) => item.entryId))
+	let seq = startSeq
+	let candidate = ScheduleEntryId.makeUnsafe(
+		`sched-entry-${clientInstanceId}-${seq}`
+	)
+	while (existingIds.has(candidate)) {
+		seq += 1
+		candidate = ScheduleEntryId.makeUnsafe(
+			`sched-entry-${clientInstanceId}-${seq}`
+		)
+	}
+	return { entryId: candidate, nextSeq: seq + 1 }
+}
+
+const allocateNextOverrideId = (
+	overrides: ReadonlyArray<ScheduleOverride>,
+	clientInstanceId: string,
+	startSeq: number
+): { readonly overrideId: ScheduleOverrideId; readonly nextSeq: number } => {
+	const existingIds = new Set(overrides.map((item) => item.overrideId))
+	let seq = startSeq
+	let candidate = ScheduleOverrideId.makeUnsafe(
+		`sched-override-${clientInstanceId}-${seq}`
+	)
+	while (existingIds.has(candidate)) {
+		seq += 1
+		candidate = ScheduleOverrideId.makeUnsafe(
+			`sched-override-${clientInstanceId}-${seq}`
+		)
+	}
+	return { overrideId: candidate, nextSeq: seq + 1 }
 }
 
 const sortUniqueWeekdays = (
@@ -402,6 +450,58 @@ const makeSyncFields = (
 	}
 }
 
+const finalizeSignedInOps = (
+	root: StudentScheduleRootData,
+	ops: ReadonlyArray<SchedulePersistenceOp>
+): ReadonlyArray<SchedulePersistenceOp> => {
+	if (root.activeUserId === null || ops.length === 0) {
+		return ops
+	}
+	if (root.syncStatus === "sync_error") {
+		return [
+			{
+				_tag: root.hasCompletedInitialCloudSync
+					? "ReplaceSchedule"
+					: "SyncGuestSchedule",
+				userId: root.activeUserId
+			}
+		]
+	}
+	return ops
+}
+
+const isNonEmptyTrimmedId = (value: string | undefined): boolean =>
+	value === undefined || value.trim().length > 0
+
+const isValidSubmitEditorDialog = (
+	root: StudentScheduleRootData,
+	event: {
+		readonly mode: "create" | "edit"
+		readonly entryId?: ScheduleEntryId | undefined
+		readonly sourceOverrideId?: ScheduleOverrideId | undefined
+		readonly recurrenceKind: "RecurringWeeklyEntry" | "OneOffEntry"
+		readonly title: string
+		readonly daysOfWeek?: readonly [IsoWeekday, ...Array<IsoWeekday>] | undefined
+		readonly effectiveFrom?: IsoDateString | undefined
+		readonly effectiveUntil?: IsoDateString | undefined
+		readonly startMinute: ScheduleMinute
+		readonly endMinute: ScheduleMinute
+	}
+): boolean =>
+	event.title.trim().length > 0 &&
+	isNonEmptyTrimmedId(event.entryId) &&
+	isNonEmptyTrimmedId(event.sourceOverrideId) &&
+	getScheduleTimeRangeError(event.startMinute, event.endMinute) === null &&
+	(event.recurrenceKind !== "RecurringWeeklyEntry" ||
+		(event.daysOfWeek !== undefined &&
+			event.daysOfWeek.length > 0 &&
+			(event.effectiveFrom === undefined ||
+				event.effectiveUntil === undefined ||
+				compareIsoDateStrings(event.effectiveFrom, event.effectiveUntil) <=
+					0))) &&
+	(event.mode === "create" ||
+		resolveEditTargetEntry(root, event.entryId) !== undefined)
+
 const planSubmitEditorDialog = (
 	root: StudentScheduleRootData,
 	event: {
@@ -433,8 +533,11 @@ const planSubmitEditorDialog = (
 	const timestamp = event.updatedAtEpochMs ?? seq
 
 	if (event.mode === "create") {
-		const entryId =
-			event.entryId ?? ScheduleEntryId.makeUnsafe(`sched-entry-${seq}`)
+		const allocated =
+			event.entryId !== undefined
+				? { entryId: event.entryId, nextSeq: seq + 1 }
+				: allocateNextEntryId(root.entries, root.clientInstanceId, seq)
+		const entryId = allocated.entryId
 		const newEntry = buildScheduleEntryFromSubmission({
 			entryId,
 			recurrenceKind: event.recurrenceKind,
@@ -455,10 +558,12 @@ const planSubmitEditorDialog = (
 			updatedAtEpochMs: timestamp
 		})
 		const nextEntries = [...root.entries, newEntry]
-		const op: SchedulePersistenceOp =
+		const opsToQueue =
 			root.activeUserId !== null
-				? { _tag: "UpsertEntry", userId: root.activeUserId, entry: newEntry }
-				: { _tag: "SaveLocalOnly" }
+				? finalizeSignedInOps(root, [
+						{ _tag: "UpsertEntry", userId: root.activeUserId, entry: newEntry }
+					])
+				: [{ _tag: "SaveLocalOnly" } satisfies SchedulePersistenceOp]
 		return {
 			nextRoot: {
 				...root,
@@ -467,10 +572,10 @@ const planSubmitEditorDialog = (
 				pendingRecurringScope: null,
 				undoStack: pushUndoSnapshot(root.undoStack, takeSnapshot(root)),
 				redoStack: [],
-				nextSeq: seq + 1,
+				nextSeq: allocated.nextSeq,
 				...makeSyncFields(root, true)
 			},
-			opsToQueue: [op]
+			opsToQueue
 		}
 	}
 
@@ -514,10 +619,12 @@ const planSubmitEditorDialog = (
 			...(event.daysOfWeek !== undefined
 				? { daysOfWeek: event.daysOfWeek }
 				: {}),
-			...(event.effectiveFrom !== undefined
+			...(event.recurrenceKind === "RecurringWeeklyEntry" &&
+			event.effectiveFrom !== undefined
 				? { effectiveFrom: event.effectiveFrom }
 				: {}),
-			...(event.effectiveUntil !== undefined
+			...(event.recurrenceKind === "RecurringWeeklyEntry" &&
+			event.effectiveUntil !== undefined
 				? { effectiveUntil: event.effectiveUntil }
 				: {}),
 			startMinute: event.startMinute,
@@ -561,14 +668,16 @@ const planSubmitEditorDialog = (
 	const nextEntries = root.entries.map((item) =>
 		item.entryId === existing.entryId ? updatedEntry : item
 	)
-	const op: SchedulePersistenceOp =
+	const opsToQueue =
 		root.activeUserId !== null
-			? {
-					_tag: "UpsertEntry",
-					userId: root.activeUserId,
-					entry: updatedEntry
-				}
-			: { _tag: "SaveLocalOnly" }
+			? finalizeSignedInOps(root, [
+					{
+						_tag: "UpsertEntry",
+						userId: root.activeUserId,
+						entry: updatedEntry
+					}
+				])
+			: [{ _tag: "SaveLocalOnly" } satisfies SchedulePersistenceOp]
 	return {
 		nextRoot: {
 			...root,
@@ -580,7 +689,7 @@ const planSubmitEditorDialog = (
 			nextSeq: seq + 1,
 			...makeSyncFields(root, true)
 		},
-		opsToQueue: [op]
+		opsToQueue
 	}
 }
 
@@ -631,14 +740,16 @@ const planMoveOccurrence = (
 	const nextEntries = root.entries.map((item) =>
 		item.entryId === existing.entryId ? updatedEntry : item
 	)
-	const op: SchedulePersistenceOp =
+	const opsToQueue =
 		root.activeUserId !== null
-			? {
-					_tag: "UpsertEntry",
-					userId: root.activeUserId,
-					entry: updatedEntry
-				}
-			: { _tag: "SaveLocalOnly" }
+			? finalizeSignedInOps(root, [
+					{
+						_tag: "UpsertEntry",
+						userId: root.activeUserId,
+						entry: updatedEntry
+					}
+				])
+			: [{ _tag: "SaveLocalOnly" } satisfies SchedulePersistenceOp]
 	return {
 		nextRoot: {
 			...root,
@@ -648,7 +759,7 @@ const planMoveOccurrence = (
 			nextSeq: seq + 1,
 			...makeSyncFields(root, true)
 		},
-		opsToQueue: [op]
+		opsToQueue
 	}
 }
 
@@ -696,14 +807,16 @@ const planResizeOccurrence = (
 	const nextEntries = root.entries.map((item) =>
 		item.entryId === existing.entryId ? updatedEntry : item
 	)
-	const op: SchedulePersistenceOp =
+	const opsToQueue =
 		root.activeUserId !== null
-			? {
-					_tag: "UpsertEntry",
-					userId: root.activeUserId,
-					entry: updatedEntry
-				}
-			: { _tag: "SaveLocalOnly" }
+			? finalizeSignedInOps(root, [
+					{
+						_tag: "UpsertEntry",
+						userId: root.activeUserId,
+						entry: updatedEntry
+					}
+				])
+			: [{ _tag: "SaveLocalOnly" } satisfies SchedulePersistenceOp]
 	return {
 		nextRoot: {
 			...root,
@@ -713,7 +826,7 @@ const planResizeOccurrence = (
 			nextSeq: seq + 1,
 			...makeSyncFields(root, true)
 		},
-		opsToQueue: [op]
+		opsToQueue
 	}
 }
 
@@ -762,14 +875,16 @@ const planDeleteOccurrence = (
 	const nextOverrides = root.overrides.filter(
 		(item) => item.entryId !== existing.entryId
 	)
-	const op: SchedulePersistenceOp =
+	const opsToQueue =
 		root.activeUserId !== null
-			? {
-					_tag: "DeleteEntry",
-					userId: root.activeUserId,
-					entryId: existing.entryId
-				}
-			: { _tag: "SaveLocalOnly" }
+			? finalizeSignedInOps(root, [
+					{
+						_tag: "DeleteEntry",
+						userId: root.activeUserId,
+						entryId: existing.entryId
+					}
+				])
+			: [{ _tag: "SaveLocalOnly" } satisfies SchedulePersistenceOp]
 	return {
 		nextRoot: {
 			...root,
@@ -781,7 +896,7 @@ const planDeleteOccurrence = (
 			nextSeq: root.nextSeq + 1,
 			...makeSyncFields(root, true)
 		},
-		opsToQueue: [op]
+		opsToQueue
 	}
 }
 
@@ -818,11 +933,15 @@ const planResolveRecurringScope = (
 	)
 
 	if (event.choice === "only_this_date") {
-		const resolvedOverrideId =
+		const explicitOverrideId =
 			existingOverride?.overrideId ??
 			pending.sourceOverrideId ??
-			event.overrideId ??
-			ScheduleOverrideId.makeUnsafe(`sched-override-${seq}`)
+			event.overrideId
+		const allocatedOverride =
+			explicitOverrideId !== undefined
+				? { overrideId: explicitOverrideId, nextSeq: seq + 1 }
+				: allocateNextOverrideId(root.overrides, root.clientInstanceId, seq)
+		const resolvedOverrideId = allocatedOverride.overrideId
 
 		if (pending._tag === "DeleteOccurrence") {
 			const cancelled: CancelledOccurrence = {
@@ -833,14 +952,16 @@ const planResolveRecurringScope = (
 				updatedAtEpochMs: timestamp
 			}
 			const nextOverrides = upsertOverrideInList(root.overrides, cancelled)
-			const op: SchedulePersistenceOp =
+			const opsToQueue =
 				root.activeUserId !== null
-					? {
-							_tag: "UpsertOverride",
-							userId: root.activeUserId,
-							override: cancelled
-						}
-					: { _tag: "SaveLocalOnly" }
+					? finalizeSignedInOps(root, [
+							{
+								_tag: "UpsertOverride",
+								userId: root.activeUserId,
+								override: cancelled
+							}
+						])
+					: [{ _tag: "SaveLocalOnly" } satisfies SchedulePersistenceOp]
 			return {
 				nextRoot: {
 					...root,
@@ -848,10 +969,77 @@ const planResolveRecurringScope = (
 					pendingRecurringScope: null,
 					undoStack: pushUndoSnapshot(root.undoStack, takeSnapshot(root)),
 					redoStack: [],
-					nextSeq: seq + 1,
+					nextSeq: allocatedOverride.nextSeq,
 					...makeSyncFields(root, true)
 				},
-				opsToQueue: [op]
+				opsToQueue
+			}
+		}
+
+		if (
+			pending._tag === "EditOccurrence" &&
+			pending.recurrenceKind === "OneOffEntry"
+		) {
+			const cancelled: CancelledOccurrence = {
+				_tag: "CancelledOccurrence",
+				overrideId: resolvedOverrideId,
+				entryId: pending.entryId,
+				occurrenceDate: pending.occurrenceDate,
+				updatedAtEpochMs: timestamp
+			}
+			const nextOverrides = upsertOverrideInList(root.overrides, cancelled)
+			const allocatedEntry = allocateNextEntryId(
+				root.entries,
+				root.clientInstanceId,
+				allocatedOverride.nextSeq
+			)
+			const oneOffEntry = buildScheduleEntryFromSubmission({
+				entryId: allocatedEntry.entryId,
+				recurrenceKind: "OneOffEntry",
+				title: pending.title,
+				category: pending.category,
+				subject: pending.subject,
+				teacherOrHost: pending.teacherOrHost,
+				locationOrLink: pending.locationOrLink,
+				notes: pending.notes,
+				date: pending.date,
+				daysOfWeek: pending.daysOfWeek,
+				effectiveFrom: pending.effectiveFrom,
+				effectiveUntil: pending.effectiveUntil,
+				startMinute: pending.startMinute,
+				endMinute: pending.endMinute,
+				linkedConceptId: pending.linkedConceptId,
+				linkedExamId: pending.linkedExamId,
+				updatedAtEpochMs: timestamp
+			})
+			const nextEntries = [...root.entries, oneOffEntry]
+			const opsToQueue =
+				root.activeUserId !== null
+					? finalizeSignedInOps(root, [
+							{
+								_tag: "UpsertOverride",
+								userId: root.activeUserId,
+								override: cancelled
+							},
+							{
+								_tag: "UpsertEntry",
+								userId: root.activeUserId,
+								entry: oneOffEntry
+							}
+						])
+					: [{ _tag: "SaveLocalOnly" } satisfies SchedulePersistenceOp]
+			return {
+				nextRoot: {
+					...root,
+					entries: nextEntries,
+					overrides: nextOverrides,
+					pendingRecurringScope: null,
+					undoStack: pushUndoSnapshot(root.undoStack, takeSnapshot(root)),
+					redoStack: [],
+					nextSeq: allocatedEntry.nextSeq,
+					...makeSyncFields(root, true)
+				},
+				opsToQueue
 			}
 		}
 
@@ -948,14 +1136,16 @@ const planResolveRecurringScope = (
 		}
 
 		const nextOverrides = upsertOverrideInList(root.overrides, rescheduled)
-		const op: SchedulePersistenceOp =
+		const opsToQueue =
 			root.activeUserId !== null
-				? {
-						_tag: "UpsertOverride",
-						userId: root.activeUserId,
-						override: rescheduled
-					}
-				: { _tag: "SaveLocalOnly" }
+				? finalizeSignedInOps(root, [
+						{
+							_tag: "UpsertOverride",
+							userId: root.activeUserId,
+							override: rescheduled
+						}
+					])
+				: [{ _tag: "SaveLocalOnly" } satisfies SchedulePersistenceOp]
 		return {
 			nextRoot: {
 				...root,
@@ -963,10 +1153,10 @@ const planResolveRecurringScope = (
 				pendingRecurringScope: null,
 				undoStack: pushUndoSnapshot(root.undoStack, takeSnapshot(root)),
 				redoStack: [],
-				nextSeq: seq + 1,
+				nextSeq: allocatedOverride.nextSeq,
 				...makeSyncFields(root, true)
 			},
-			opsToQueue: [op]
+			opsToQueue
 		}
 	}
 
@@ -978,14 +1168,16 @@ const planResolveRecurringScope = (
 		const nextOverrides = root.overrides.filter(
 			(item) => item.entryId !== parent.entryId
 		)
-		const op: SchedulePersistenceOp =
+		const opsToQueue =
 			root.activeUserId !== null
-				? {
-						_tag: "DeleteEntry",
-						userId: root.activeUserId,
-						entryId: parent.entryId
-					}
-				: { _tag: "SaveLocalOnly" }
+				? finalizeSignedInOps(root, [
+						{
+							_tag: "DeleteEntry",
+							userId: root.activeUserId,
+							entryId: parent.entryId
+						}
+					])
+				: [{ _tag: "SaveLocalOnly" } satisfies SchedulePersistenceOp]
 		return {
 			nextRoot: {
 				...root,
@@ -997,7 +1189,7 @@ const planResolveRecurringScope = (
 				nextSeq: seq + 1,
 				...makeSyncFields(root, true)
 			},
-			opsToQueue: [op]
+			opsToQueue
 		}
 	}
 
@@ -1063,32 +1255,40 @@ const planResolveRecurringScope = (
 	const nextEntries = root.entries.map((item) =>
 		item.entryId === parent.entryId ? nextEntry : item
 	)
-	const nextOverrides =
+	const removedOverrides =
 		nextEntry._tag === "OneOffEntry"
-			? root.overrides.filter((item) => item.entryId !== parent.entryId)
+			? root.overrides.filter((item) => item.entryId === parent.entryId)
 			: existingOverride !== undefined
-				? root.overrides.filter(
-						(item) => item.overrideId !== existingOverride.overrideId
-					)
-				: root.overrides
+				? [existingOverride]
+				: []
+	const removedOverrideIds = new Set(
+		removedOverrides.map((item) => item.overrideId)
+	)
+	const nextOverrides =
+		removedOverrideIds.size > 0
+			? root.overrides.filter(
+					(item) => !removedOverrideIds.has(item.overrideId)
+				)
+			: root.overrides
 
-	const opsToQueue: Array<SchedulePersistenceOp> = []
+	const rawOps: Array<SchedulePersistenceOp> = []
 	if (root.activeUserId !== null) {
-		if (nextEntry._tag === "RecurringWeeklyEntry" && existingOverride !== undefined) {
-			opsToQueue.push({
+		for (const removed of removedOverrides) {
+			rawOps.push({
 				_tag: "DeleteOverride",
 				userId: root.activeUserId,
-				overrideId: existingOverride.overrideId
+				overrideId: removed.overrideId
 			})
 		}
-		opsToQueue.push({
+		rawOps.push({
 			_tag: "UpsertEntry",
 			userId: root.activeUserId,
 			entry: nextEntry
 		})
 	} else {
-		opsToQueue.push({ _tag: "SaveLocalOnly" })
+		rawOps.push({ _tag: "SaveLocalOnly" })
 	}
+	const opsToQueue = finalizeSignedInOps(root, rawOps)
 
 	return {
 		nextRoot: {
@@ -1105,6 +1305,25 @@ const planResolveRecurringScope = (
 	}
 }
 
+const stripPreSyncIncrementalOps = (
+	pendingWriteOps: ReadonlyArray<SchedulePersistenceOp>,
+	userId: UserId
+): ReadonlyArray<SchedulePersistenceOp> =>
+	pendingWriteOps.filter((op) => {
+		switch (op._tag) {
+			case "UpsertEntry":
+			case "DeleteEntry":
+			case "UpsertOverride":
+			case "DeleteOverride":
+			case "SyncGuestSchedule":
+				return op.userId !== userId
+			case "SaveLocalOnly":
+			case "ClearLocal":
+			case "ReplaceSchedule":
+				return true
+		}
+	})
+
 const planUndo = (root: StudentScheduleRootData): MutationPlanResult => {
 	const previous = root.undoStack[root.undoStack.length - 1]
 	if (previous === undefined) {
@@ -1115,9 +1334,18 @@ const planUndo = (root: StudentScheduleRootData): MutationPlanResult => {
 	const nextRedoStack = [...root.redoStack, current].slice(
 		-MAX_SCHEDULE_UNDO_HISTORY
 	)
+	const nextPendingWriteOps =
+		root.activeUserId !== null && !root.hasCompletedInitialCloudSync
+			? stripPreSyncIncrementalOps(root.pendingWriteOps, root.activeUserId)
+			: root.pendingWriteOps
 	const op: SchedulePersistenceOp =
 		root.activeUserId !== null
-			? { _tag: "ReplaceSchedule", userId: root.activeUserId }
+			? {
+					_tag: root.hasCompletedInitialCloudSync
+						? "ReplaceSchedule"
+						: "SyncGuestSchedule",
+					userId: root.activeUserId
+				}
 			: { _tag: "SaveLocalOnly" }
 	return {
 		nextRoot: {
@@ -1128,6 +1356,7 @@ const planUndo = (root: StudentScheduleRootData): MutationPlanResult => {
 			pendingRecurringScope: null,
 			undoStack: nextUndoStack,
 			redoStack: nextRedoStack,
+			pendingWriteOps: nextPendingWriteOps,
 			...makeSyncFields(root, true)
 		},
 		opsToQueue: [op]
@@ -1142,9 +1371,18 @@ const planRedo = (root: StudentScheduleRootData): MutationPlanResult => {
 	const current = takeSnapshot(root)
 	const nextRedoStack = root.redoStack.slice(0, -1)
 	const nextUndoStack = pushUndoSnapshot(root.undoStack, current)
+	const nextPendingWriteOps =
+		root.activeUserId !== null && !root.hasCompletedInitialCloudSync
+			? stripPreSyncIncrementalOps(root.pendingWriteOps, root.activeUserId)
+			: root.pendingWriteOps
 	const op: SchedulePersistenceOp =
 		root.activeUserId !== null
-			? { _tag: "ReplaceSchedule", userId: root.activeUserId }
+			? {
+					_tag: root.hasCompletedInitialCloudSync
+						? "ReplaceSchedule"
+						: "SyncGuestSchedule",
+					userId: root.activeUserId
+				}
 			: { _tag: "SaveLocalOnly" }
 	return {
 		nextRoot: {
@@ -1155,6 +1393,7 @@ const planRedo = (root: StudentScheduleRootData): MutationPlanResult => {
 			pendingRecurringScope: null,
 			undoStack: nextUndoStack,
 			redoStack: nextRedoStack,
+			pendingWriteOps: nextPendingWriteOps,
 			...makeSyncFields(root, true)
 		},
 		opsToQueue: [op]
@@ -1164,16 +1403,59 @@ const planRedo = (root: StudentScheduleRootData): MutationPlanResult => {
 const queuePlanWhileActive = (
 	root: StudentScheduleRootData,
 	plan: MutationPlanResult
-): StudentScheduleRootData =>
-	plan.opsToQueue.length > 0
+): StudentScheduleRootData => {
+	if (plan.opsToQueue.length === 0) {
+		return plan.nextRoot
+	}
+	const existing = plan.nextRoot.pendingWriteOps
+	const lastExisting = existing[existing.length - 1]
+	const firstNext = plan.opsToQueue[0]
+	const isRedundantSaveLocal =
+		lastExisting?._tag === "SaveLocalOnly" &&
+		plan.opsToQueue.length === 1 &&
+		firstNext?._tag === "SaveLocalOnly"
+	const isRedundantReplace =
+		lastExisting?._tag === "ReplaceSchedule" &&
+		plan.opsToQueue.length === 1 &&
+		firstNext?._tag === "ReplaceSchedule" &&
+		lastExisting.userId === firstNext.userId
+	const opsToAppend =
+		isRedundantSaveLocal || isRedundantReplace ? [] : plan.opsToQueue
+	return opsToAppend.length > 0
 		? {
 				...plan.nextRoot,
-				pendingWriteOps: [...plan.nextRoot.pendingWriteOps, ...plan.opsToQueue]
+				pendingWriteOps: [...existing, ...opsToAppend]
 			}
 		: plan.nextRoot
+}
+
+const upgradeAndCoalesceQueuedGuestSyncOps = (
+	pendingWriteOps: ReadonlyArray<SchedulePersistenceOp>,
+	activeUserId: UserId
+): ReadonlyArray<SchedulePersistenceOp> => {
+	const result: Array<SchedulePersistenceOp> = []
+	for (const op of pendingWriteOps) {
+		const upgraded: SchedulePersistenceOp =
+			op._tag === "SyncGuestSchedule" && op.userId === activeUserId
+				? { _tag: "ReplaceSchedule", userId: op.userId }
+				: op
+		const prev = result[result.length - 1]
+		if (
+			prev?._tag === "ReplaceSchedule" &&
+			upgraded._tag === "ReplaceSchedule" &&
+			prev.userId === upgraded.userId
+		) {
+			continue
+		}
+		result.push(upgraded)
+	}
+	return result
+}
 
 interface ScheduleEffectResult {
 	readonly snapshot: StudentScheduleSnapshot | null
+	readonly baseSnapshot: StudentScheduleSnapshot | null
+	readonly clientInstanceId: ScheduleNonEmptyTrimmedString | null
 	readonly preserveSyncError: boolean
 }
 
@@ -1184,7 +1466,18 @@ const loadLocalSnapshotEffect: Effect.Effect<
 > = Effect.gen(function*() {
 	const service = yield* SchedulePersistenceService
 	const loaded = yield* service.loadLocalSnapshot()
-	return { snapshot: loaded, preserveSyncError: false }
+	const nowMs = yield* Clock.currentTimeMillis
+	const randA = yield* Random.nextIntBetween(0, 2_147_483_647)
+	const randB = yield* Random.nextIntBetween(0, 2_147_483_647)
+	const clientInstanceId = ScheduleNonEmptyTrimmedString.makeUnsafe(
+		`${nowMs.toString(36)}-${randA.toString(36).padStart(6, "0")}${randB.toString(36).padStart(6, "0")}`
+	)
+	return {
+		snapshot: loaded,
+		baseSnapshot: null,
+		clientInstanceId,
+		preserveSyncError: false
+	}
 })
 
 const persistOpEffect = (input: {
@@ -1200,26 +1493,56 @@ const persistOpEffect = (input: {
 		switch (input.op._tag) {
 			case "SaveLocalOnly":
 				yield* service.saveLocalSnapshot(input.snapshot)
-				return { snapshot: null, preserveSyncError: true }
+				return {
+					snapshot: null,
+					baseSnapshot: null,
+					clientInstanceId: null,
+					preserveSyncError: true
+				}
 			case "ClearLocal":
 				yield* service.clearLocalSnapshot()
-				return { snapshot: null, preserveSyncError: false }
+				return {
+					snapshot: null,
+					baseSnapshot: null,
+					clientInstanceId: null,
+					preserveSyncError: false
+				}
 			case "UpsertEntry":
 				yield* service.saveLocalSnapshot(input.snapshot)
 				yield* service.upsertEntry(input.op.userId, input.op.entry)
-				return { snapshot: null, preserveSyncError: false }
+				return {
+					snapshot: null,
+					baseSnapshot: null,
+					clientInstanceId: null,
+					preserveSyncError: false
+				}
 			case "DeleteEntry":
 				yield* service.saveLocalSnapshot(input.snapshot)
 				yield* service.deleteEntry(input.op.userId, input.op.entryId)
-				return { snapshot: null, preserveSyncError: false }
+				return {
+					snapshot: null,
+					baseSnapshot: null,
+					clientInstanceId: null,
+					preserveSyncError: false
+				}
 			case "UpsertOverride":
 				yield* service.saveLocalSnapshot(input.snapshot)
 				yield* service.upsertOverride(input.op.userId, input.op.override)
-				return { snapshot: null, preserveSyncError: false }
+				return {
+					snapshot: null,
+					baseSnapshot: null,
+					clientInstanceId: null,
+					preserveSyncError: false
+				}
 			case "DeleteOverride":
 				yield* service.saveLocalSnapshot(input.snapshot)
 				yield* service.deleteOverride(input.op.userId, input.op.overrideId)
-				return { snapshot: null, preserveSyncError: false }
+				return {
+					snapshot: null,
+					baseSnapshot: null,
+					clientInstanceId: null,
+					preserveSyncError: false
+				}
 			case "SyncGuestSchedule": {
 				yield* service.saveLocalSnapshot(input.snapshot)
 				const merged = yield* service.syncGuestSchedule(
@@ -1227,7 +1550,12 @@ const persistOpEffect = (input: {
 					input.snapshot
 				)
 				yield* service.saveLocalSnapshot(merged)
-				return { snapshot: merged, preserveSyncError: false }
+				return {
+					snapshot: merged,
+					baseSnapshot: input.snapshot,
+					clientInstanceId: null,
+					preserveSyncError: false
+				}
 			}
 			case "ReplaceSchedule": {
 				yield* service.saveLocalSnapshot(input.snapshot)
@@ -1236,10 +1564,178 @@ const persistOpEffect = (input: {
 					input.snapshot
 				)
 				yield* service.saveLocalSnapshot(replaced)
-				return { snapshot: replaced, preserveSyncError: false }
+				return {
+					snapshot: replaced,
+					baseSnapshot: input.snapshot,
+					clientInstanceId: null,
+					preserveSyncError: false
+				}
 			}
 		}
 	})
+
+const reconcileInFlightGuestSyncSnapshot = (args: {
+	readonly currentEntries: ReadonlyArray<ScheduleEntry>
+	readonly currentOverrides: ReadonlyArray<ScheduleOverride>
+	readonly pendingWriteOps: ReadonlyArray<SchedulePersistenceOp>
+	readonly sentSnapshot: StudentScheduleSnapshot | null
+	readonly mergedSnapshot: StudentScheduleSnapshot
+}): StudentScheduleSnapshot => {
+	const deletedEntryIds = new Set<ScheduleEntryId>()
+	const dirtyEntryIds = new Set<ScheduleEntryId>()
+	const deletedOverrideIds = new Set<ScheduleOverrideId>()
+	const dirtyOverrideIds = new Set<ScheduleOverrideId>()
+	const dirtyOverrideCompositeKeys = new Set<string>()
+
+	for (const op of args.pendingWriteOps) {
+		switch (op._tag) {
+			case "UpsertEntry":
+				dirtyEntryIds.add(op.entry.entryId)
+				deletedEntryIds.delete(op.entry.entryId)
+				break
+			case "DeleteEntry":
+				deletedEntryIds.add(op.entryId)
+				dirtyEntryIds.delete(op.entryId)
+				break
+			case "UpsertOverride":
+				dirtyOverrideIds.add(op.override.overrideId)
+				dirtyOverrideCompositeKeys.add(
+					`${op.override.entryId}::${op.override.occurrenceDate}`
+				)
+				deletedOverrideIds.delete(op.override.overrideId)
+				break
+			case "DeleteOverride":
+				deletedOverrideIds.add(op.overrideId)
+				break
+			case "SaveLocalOnly":
+			case "ClearLocal":
+			case "SyncGuestSchedule":
+			case "ReplaceSchedule":
+				break
+		}
+	}
+
+	const sentEntriesById = new Map<ScheduleEntryId, ScheduleEntry>()
+	for (const entry of args.sentSnapshot?.entries ?? []) {
+		sentEntriesById.set(entry.entryId, entry)
+	}
+
+	const mergedEntriesById = new Map<ScheduleEntryId, ScheduleEntry>()
+	for (const entry of args.mergedSnapshot.entries) {
+		mergedEntriesById.set(entry.entryId, entry)
+	}
+
+	const nextEntries: Array<ScheduleEntry> = []
+	const seenEntryIds = new Set<ScheduleEntryId>()
+
+	for (const currentEntry of args.currentEntries) {
+		seenEntryIds.add(currentEntry.entryId)
+		const sentEntry = sentEntriesById.get(currentEntry.entryId)
+		const mergedEntry = mergedEntriesById.get(currentEntry.entryId)
+		const wasMutatedAfterSyncStarted =
+			dirtyEntryIds.has(currentEntry.entryId) ||
+			sentEntry === undefined ||
+			sentEntry !== currentEntry
+		if (wasMutatedAfterSyncStarted || mergedEntry === undefined) {
+			nextEntries.push(currentEntry)
+		} else {
+			nextEntries.push(mergedEntry)
+		}
+	}
+
+	for (const mergedEntry of args.mergedSnapshot.entries) {
+		if (seenEntryIds.has(mergedEntry.entryId)) {
+			continue
+		}
+		if (
+			deletedEntryIds.has(mergedEntry.entryId) ||
+			sentEntriesById.has(mergedEntry.entryId)
+		) {
+			continue
+		}
+		nextEntries.push(mergedEntry)
+	}
+
+	const nextEntryById = new Map<ScheduleEntryId, ScheduleEntry>()
+	for (const entry of nextEntries) {
+		nextEntryById.set(entry.entryId, entry)
+	}
+
+	const sentOverridesById = new Map<ScheduleOverrideId, ScheduleOverride>()
+	const sentOverridesByComposite = new Map<string, ScheduleOverride>()
+	for (const ov of args.sentSnapshot?.overrides ?? []) {
+		sentOverridesById.set(ov.overrideId, ov)
+		sentOverridesByComposite.set(`${ov.entryId}::${ov.occurrenceDate}`, ov)
+	}
+
+	const mergedOverridesById = new Map<ScheduleOverrideId, ScheduleOverride>()
+	const mergedOverridesByComposite = new Map<string, ScheduleOverride>()
+	for (const ov of args.mergedSnapshot.overrides) {
+		mergedOverridesById.set(ov.overrideId, ov)
+		mergedOverridesByComposite.set(`${ov.entryId}::${ov.occurrenceDate}`, ov)
+	}
+
+	const nextOverrides: Array<ScheduleOverride> = []
+	const seenOverrideIds = new Set<ScheduleOverrideId>()
+	const seenOverrideComposites = new Set<string>()
+
+	for (const currentOv of args.currentOverrides) {
+		const parent = nextEntryById.get(currentOv.entryId)
+		if (parent === undefined || parent._tag !== "RecurringWeeklyEntry") {
+			continue
+		}
+		const compositeKey = `${currentOv.entryId}::${currentOv.occurrenceDate}`
+		const sentOv =
+			sentOverridesById.get(currentOv.overrideId) ??
+			sentOverridesByComposite.get(compositeKey)
+		const mergedOv =
+			mergedOverridesByComposite.get(compositeKey) ??
+			mergedOverridesById.get(currentOv.overrideId)
+		const wasMutatedAfterSyncStarted =
+			dirtyOverrideIds.has(currentOv.overrideId) ||
+			dirtyOverrideCompositeKeys.has(compositeKey) ||
+			sentOv === undefined ||
+			sentOv !== currentOv
+
+		const chosen =
+			wasMutatedAfterSyncStarted || mergedOv === undefined
+				? currentOv
+				: mergedOv
+		nextOverrides.push(chosen)
+		seenOverrideIds.add(currentOv.overrideId)
+		seenOverrideIds.add(chosen.overrideId)
+		seenOverrideComposites.add(compositeKey)
+	}
+
+	for (const mergedOv of args.mergedSnapshot.overrides) {
+		const parent = nextEntryById.get(mergedOv.entryId)
+		if (parent === undefined || parent._tag !== "RecurringWeeklyEntry") {
+			continue
+		}
+		const compositeKey = `${mergedOv.entryId}::${mergedOv.occurrenceDate}`
+		if (
+			seenOverrideIds.has(mergedOv.overrideId) ||
+			seenOverrideComposites.has(compositeKey)
+		) {
+			continue
+		}
+		if (
+			deletedOverrideIds.has(mergedOv.overrideId) ||
+			sentOverridesById.has(mergedOv.overrideId) ||
+			sentOverridesByComposite.has(compositeKey)
+		) {
+			continue
+		}
+		nextOverrides.push(mergedOv)
+		seenOverrideIds.add(mergedOv.overrideId)
+		seenOverrideComposites.add(compositeKey)
+	}
+
+	return {
+		entries: nextEntries,
+		overrides: nextOverrides
+	}
+}
 
 type MachineRuntimeService = Effect.Services<
 	ReturnType<typeof Machine.stopChild<never>>
@@ -1294,9 +1790,11 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 		undoStack: [],
 		redoStack: [],
 		activeUserId: null,
+		hasCompletedInitialCloudSync: false,
 		syncStatus: "guest_local",
 		lastSyncError: null,
 		pendingWriteOps: [],
+		clientInstanceId: ScheduleNonEmptyTrimmedString.makeUnsafe("pending"),
 		nextSeq: 1
 	}),
 	initial: {
@@ -1362,6 +1860,7 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 		},
 		OpenEditOccurrenceDialog: {
 			guard: ({ event, root }) =>
+				isNonEmptyTrimmedId(event.sourceOverrideId) &&
 				root.entries.some((item) => item.entryId === event.sourceEntryId),
 			update: "root",
 			data: ({ event, root }) => {
@@ -1397,19 +1896,55 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 		},
 		AttachSignedInUser: {
 			guard: ({ event, root }) =>
-				root.activeUserId !== event.userId ||
-				(root.syncStatus !== "synced" && root.syncStatus !== "syncing"),
+				event.userId.trim().length > 0 &&
+				(root.activeUserId !== event.userId ||
+					(root.syncStatus !== "synced" && root.syncStatus !== "syncing")),
 			update: "root",
-			data: ({ event, root }) => ({
-				...root,
-				activeUserId: event.userId,
-				syncStatus: "syncing",
-				lastSyncError: null,
-				pendingWriteOps: [
-					...root.pendingWriteOps,
-					{ _tag: "SyncGuestSchedule", userId: event.userId }
-				]
-			})
+			data: ({ event, root }) => {
+				const isCrossUserSwitch =
+					root.activeUserId !== null && root.activeUserId !== event.userId
+				if (isCrossUserSwitch) {
+					return {
+						...root,
+						entries: [],
+						overrides: [],
+						editorDialog: { _tag: "Closed" },
+						pendingRecurringScope: null,
+						undoStack: [],
+						redoStack: [],
+						activeUserId: event.userId,
+						hasCompletedInitialCloudSync: false,
+						syncStatus: "syncing",
+						lastSyncError: null,
+						pendingWriteOps: [
+							{ _tag: "ClearLocal" },
+							{ _tag: "SyncGuestSchedule", userId: event.userId }
+						]
+					}
+				}
+				const isSameUserPostInitialSync =
+					root.activeUserId === event.userId &&
+					root.hasCompletedInitialCloudSync
+				return {
+					...root,
+					activeUserId: event.userId,
+					hasCompletedInitialCloudSync:
+						root.activeUserId !== event.userId
+							? false
+							: root.hasCompletedInitialCloudSync,
+					syncStatus: "syncing",
+					lastSyncError: null,
+					pendingWriteOps: [
+						...root.pendingWriteOps,
+						{
+							_tag: isSameUserPostInitialSync
+								? "ReplaceSchedule"
+								: "SyncGuestSchedule",
+							userId: event.userId
+						}
+					]
+				}
+			}
 		},
 		DetachSignedInUser: {
 			guard: ({ root }) => root.activeUserId !== null,
@@ -1423,67 +1958,11 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 				undoStack: [],
 				redoStack: [],
 				activeUserId: null,
+				hasCompletedInitialCloudSync: false,
 				syncStatus: "guest_local",
 				lastSyncError: null,
 				pendingWriteOps: [{ _tag: "ClearLocal" }]
 			})
-		},
-		SubmitEditorDialog: {
-			guard: ({ event, root }) =>
-				event.title.trim().length > 0 &&
-				getScheduleTimeRangeError(event.startMinute, event.endMinute) === null &&
-				(event.recurrenceKind !== "RecurringWeeklyEntry" ||
-					(event.daysOfWeek !== undefined && event.daysOfWeek.length > 0)) &&
-				(event.mode === "create" ||
-					resolveEditTargetEntry(root, event.entryId) !== undefined),
-			update: "root",
-			data: ({ event, root }) =>
-				queuePlanWhileActive(root, planSubmitEditorDialog(root, event))
-		},
-		MoveOccurrence: {
-			guard: ({ event, root }) =>
-				getScheduleTimeRangeError(
-					event.targetStartMinute,
-					event.targetEndMinute
-				) === null &&
-				root.entries.some((item) => item.entryId === event.sourceEntryId),
-			update: "root",
-			data: ({ event, root }) =>
-				queuePlanWhileActive(root, planMoveOccurrence(root, event))
-		},
-		ResizeOccurrence: {
-			guard: ({ event, root }) =>
-				getScheduleTimeRangeError(
-					event.targetStartMinute,
-					event.targetEndMinute
-				) === null &&
-				root.entries.some((item) => item.entryId === event.sourceEntryId),
-			update: "root",
-			data: ({ event, root }) =>
-				queuePlanWhileActive(root, planResizeOccurrence(root, event))
-		},
-		DeleteOccurrence: {
-			guard: ({ event, root }) =>
-				root.entries.some((item) => item.entryId === event.sourceEntryId),
-			update: "root",
-			data: ({ event, root }) =>
-				queuePlanWhileActive(root, planDeleteOccurrence(root, event))
-		},
-		ResolveRecurringScope: {
-			guard: ({ root }) => root.pendingRecurringScope !== null,
-			update: "root",
-			data: ({ event, root }) =>
-				queuePlanWhileActive(root, planResolveRecurringScope(root, event))
-		},
-		Undo: {
-			guard: ({ root }) => root.undoStack.length > 0,
-			update: "root",
-			data: ({ root }) => queuePlanWhileActive(root, planUndo(root))
-		},
-		Redo: {
-			guard: ({ root }) => root.redoStack.length > 0,
-			update: "root",
-			data: ({ root }) => queuePlanWhileActive(root, planRedo(root))
 		}
 	},
 	states: {
@@ -1499,6 +1978,8 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 						const hydrated = wasCleared
 							? EMPTY_STUDENT_SCHEDULE_SNAPSHOT
 							: (output.snapshot ?? EMPTY_STUDENT_SCHEDULE_SNAPSHOT)
+						const clientInstanceId =
+							output.clientInstanceId ?? root.clientInstanceId
 						const [firstOp, ...restOps] = root.pendingWriteOps
 						if (firstOp !== undefined) {
 							return select.syncNext({
@@ -1508,6 +1989,7 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 										...root,
 										entries: hydrated.entries,
 										overrides: hydrated.overrides,
+										clientInstanceId,
 										pendingWriteOps: restOps
 									}
 								}
@@ -1519,6 +2001,7 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 									...root,
 									entries: hydrated.entries,
 									overrides: hydrated.overrides,
+									clientInstanceId,
 									syncStatus:
 										root.activeUserId !== null ? "synced" : "guest_local",
 									pendingWriteOps: []
@@ -1533,22 +2016,62 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 			on: {
 				AttachSignedInUser: {
 					guard: ({ event, root }) =>
-						root.activeUserId !== event.userId ||
-						root.syncStatus !== "synced",
+						event.userId.trim().length > 0 &&
+						(root.activeUserId !== event.userId ||
+							root.syncStatus !== "synced"),
 					target: "Syncing",
 					update: "root",
-					data: ({ event, root }) => ({
-						target: {
-							currentOp: { _tag: "SyncGuestSchedule", userId: event.userId }
-						},
-						update: {
-							...root,
-							activeUserId: event.userId,
-							syncStatus: "syncing",
-							lastSyncError: null,
-							pendingWriteOps: []
+					data: ({ event, root }) => {
+						const isCrossUserSwitch =
+							root.activeUserId !== null && root.activeUserId !== event.userId
+						if (isCrossUserSwitch) {
+							return {
+								target: {
+									currentOp: { _tag: "ClearLocal" }
+								},
+								update: {
+									...root,
+									entries: [],
+									overrides: [],
+									editorDialog: { _tag: "Closed" },
+									pendingRecurringScope: null,
+									undoStack: [],
+									redoStack: [],
+									activeUserId: event.userId,
+									hasCompletedInitialCloudSync: false,
+									syncStatus: "syncing",
+									lastSyncError: null,
+									pendingWriteOps: [
+										{ _tag: "SyncGuestSchedule", userId: event.userId }
+									]
+								}
+							}
 						}
-					})
+						const isSameUserPostInitialSync =
+							root.activeUserId === event.userId &&
+							root.hasCompletedInitialCloudSync
+						return {
+							target: {
+								currentOp: {
+									_tag: isSameUserPostInitialSync
+										? "ReplaceSchedule"
+										: "SyncGuestSchedule",
+									userId: event.userId
+								}
+							},
+							update: {
+								...root,
+								activeUserId: event.userId,
+								hasCompletedInitialCloudSync:
+									root.activeUserId !== event.userId
+										? false
+										: root.hasCompletedInitialCloudSync,
+								syncStatus: "syncing",
+								lastSyncError: null,
+								pendingWriteOps: []
+							}
+						}
+					}
 				},
 				DetachSignedInUser: {
 					guard: ({ root }) => root.activeUserId !== null,
@@ -1565,6 +2088,7 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 							undoStack: [],
 							redoStack: [],
 							activeUserId: null,
+							hasCompletedInitialCloudSync: false,
 							syncStatus: "guest_local",
 							lastSyncError: null,
 							pendingWriteOps: []
@@ -1579,8 +2103,12 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 					data: ({ root }) => ({
 						target: {
 							currentOp: {
-								_tag: "ReplaceSchedule",
-								userId: root.activeUserId ?? UserId.makeUnsafe("")
+								_tag: root.hasCompletedInitialCloudSync
+									? "ReplaceSchedule"
+									: "SyncGuestSchedule",
+								userId:
+									root.activeUserId ??
+									ScheduleNonEmptyUserId.makeUnsafe("unreachable")
 							}
 						},
 						update: {
@@ -1592,15 +2120,7 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 					})
 				},
 				SubmitEditorDialog: {
-					guard: ({ event, root }) =>
-						event.title.trim().length > 0 &&
-						getScheduleTimeRangeError(event.startMinute, event.endMinute) ===
-							null &&
-						(event.recurrenceKind !== "RecurringWeeklyEntry" ||
-							(event.daysOfWeek !== undefined &&
-								event.daysOfWeek.length > 0)) &&
-						(event.mode === "create" ||
-							resolveEditTargetEntry(root, event.entryId) !== undefined),
+					guard: ({ event, root }) => isValidSubmitEditorDialog(root, event),
 					branches: "afterReadyMutation",
 					resolve: ({ event, root, select }) => {
 						const plan = planSubmitEditorDialog(root, event)
@@ -1622,6 +2142,7 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 				},
 				MoveOccurrence: {
 					guard: ({ event, root }) =>
+						isNonEmptyTrimmedId(event.sourceOverrideId) &&
 						getScheduleTimeRangeError(
 							event.targetStartMinute,
 							event.targetEndMinute
@@ -1648,6 +2169,7 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 				},
 				ResizeOccurrence: {
 					guard: ({ event, root }) =>
+						isNonEmptyTrimmedId(event.sourceOverrideId) &&
 						getScheduleTimeRangeError(
 							event.targetStartMinute,
 							event.targetEndMinute
@@ -1674,6 +2196,7 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 				},
 				DeleteOccurrence: {
 					guard: ({ event, root }) =>
+						isNonEmptyTrimmedId(event.sourceOverrideId) &&
 						root.entries.some((item) => item.entryId === event.sourceEntryId),
 					branches: "afterReadyMutation",
 					resolve: ({ event, root, select }) => {
@@ -1695,7 +2218,9 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 					}
 				},
 				ResolveRecurringScope: {
-					guard: ({ root }) => root.pendingRecurringScope !== null,
+					guard: ({ event, root }) =>
+						root.pendingRecurringScope !== null &&
+						isNonEmptyTrimmedId(event.overrideId),
 					branches: "afterReadyMutation",
 					resolve: ({ event, root, select }) => {
 						const plan = planResolveRecurringScope(root, event)
@@ -1760,6 +2285,64 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 			}
 		},
 		Syncing: {
+			on: {
+				SubmitEditorDialog: {
+					guard: ({ event, root }) => isValidSubmitEditorDialog(root, event),
+					update: "root",
+					data: ({ event, root }) =>
+						queuePlanWhileActive(root, planSubmitEditorDialog(root, event))
+				},
+				MoveOccurrence: {
+					guard: ({ event, root }) =>
+						isNonEmptyTrimmedId(event.sourceOverrideId) &&
+						getScheduleTimeRangeError(
+							event.targetStartMinute,
+							event.targetEndMinute
+						) === null &&
+						root.entries.some((item) => item.entryId === event.sourceEntryId),
+					update: "root",
+					data: ({ event, root }) =>
+						queuePlanWhileActive(root, planMoveOccurrence(root, event))
+				},
+				ResizeOccurrence: {
+					guard: ({ event, root }) =>
+						isNonEmptyTrimmedId(event.sourceOverrideId) &&
+						getScheduleTimeRangeError(
+							event.targetStartMinute,
+							event.targetEndMinute
+						) === null &&
+						root.entries.some((item) => item.entryId === event.sourceEntryId),
+					update: "root",
+					data: ({ event, root }) =>
+						queuePlanWhileActive(root, planResizeOccurrence(root, event))
+				},
+				DeleteOccurrence: {
+					guard: ({ event, root }) =>
+						isNonEmptyTrimmedId(event.sourceOverrideId) &&
+						root.entries.some((item) => item.entryId === event.sourceEntryId),
+					update: "root",
+					data: ({ event, root }) =>
+						queuePlanWhileActive(root, planDeleteOccurrence(root, event))
+				},
+				ResolveRecurringScope: {
+					guard: ({ event, root }) =>
+						root.pendingRecurringScope !== null &&
+						isNonEmptyTrimmedId(event.overrideId),
+					update: "root",
+					data: ({ event, root }) =>
+						queuePlanWhileActive(root, planResolveRecurringScope(root, event))
+				},
+				Undo: {
+					guard: ({ root }) => root.undoStack.length > 0,
+					update: "root",
+					data: ({ root }) => queuePlanWhileActive(root, planUndo(root))
+				},
+				Redo: {
+					guard: ({ root }) => root.redoStack.length > 0,
+					update: "root",
+					data: ({ root }) => queuePlanWhileActive(root, planRedo(root))
+				}
+			},
 			invoke: {
 				src: "persistOp",
 				input: ({ root, state }) => ({
@@ -1772,19 +2355,62 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 				onDone: {
 					branches: "afterPersist",
 					reenter: true,
-					resolve: ({ output, root, select }) => {
-						const [nextOp, ...restOps] = root.pendingWriteOps
+					resolve: ({ output, root, select, state }) => {
 						const reconciled = output.snapshot
-						const shouldApplyReconciled =
-							reconciled !== null &&
+						const hasPendingClear = root.pendingWriteOps.some(
+							(op) => op._tag === "ClearLocal"
+						)
+						const isMatchingSyncOp =
 							root.activeUserId !== null &&
-							nextOp === undefined
-						const nextEntries = shouldApplyReconciled
-							? reconciled.entries
-							: root.entries
-						const nextOverrides = shouldApplyReconciled
-							? reconciled.overrides
-							: root.overrides
+							!hasPendingClear &&
+							(state.currentOp._tag === "SyncGuestSchedule" ||
+								state.currentOp._tag === "ReplaceSchedule") &&
+							state.currentOp.userId === root.activeUserId
+						const nextHasCompletedInitialCloudSync =
+							root.hasCompletedInitialCloudSync || isMatchingSyncOp
+						const normalizedPendingWriteOps =
+							root.activeUserId !== null &&
+							!hasPendingClear &&
+							nextHasCompletedInitialCloudSync
+								? upgradeAndCoalesceQueuedGuestSyncOps(
+										root.pendingWriteOps,
+										root.activeUserId
+									)
+								: root.pendingWriteOps
+						const [nextOp, ...restOps] = normalizedPendingWriteOps
+
+						const reconciledSnapshot =
+							reconciled !== null && isMatchingSyncOp
+								? nextOp === undefined
+									? reconciled
+									: state.currentOp._tag === "SyncGuestSchedule"
+										? reconcileInFlightGuestSyncSnapshot({
+												currentEntries: root.entries,
+												currentOverrides: root.overrides,
+												pendingWriteOps: normalizedPendingWriteOps,
+												sentSnapshot: output.baseSnapshot,
+												mergedSnapshot: reconciled
+											})
+										: null
+								: null
+
+						const nextEntries =
+							reconciledSnapshot !== null
+								? reconciledSnapshot.entries
+								: root.entries
+						const nextOverrides =
+							reconciledSnapshot !== null
+								? reconciledSnapshot.overrides
+								: root.overrides
+						const didCompleteInitialCloudSync =
+							!root.hasCompletedInitialCloudSync &&
+							nextHasCompletedInitialCloudSync
+						const nextUndoStack = didCompleteInitialCloudSync
+							? []
+							: root.undoStack
+						const nextRedoStack = didCompleteInitialCloudSync
+							? []
+							: root.redoStack
 
 						if (nextOp !== undefined) {
 							return select.syncNext({
@@ -1794,6 +2420,10 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 										...root,
 										entries: nextEntries,
 										overrides: nextOverrides,
+										undoStack: nextUndoStack,
+										redoStack: nextRedoStack,
+										hasCompletedInitialCloudSync:
+											nextHasCompletedInitialCloudSync,
 										pendingWriteOps: restOps
 									}
 								}
@@ -1815,6 +2445,10 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 									...root,
 									entries: nextEntries,
 									overrides: nextOverrides,
+									undoStack: nextUndoStack,
+									redoStack: nextRedoStack,
+									hasCompletedInitialCloudSync:
+										nextHasCompletedInitialCloudSync,
 									syncStatus: nextSyncStatus,
 									lastSyncError: nextLastSyncError,
 									pendingWriteOps: []
@@ -1826,7 +2460,7 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 				onFailure: {
 					branches: "afterPersist",
 					reenter: true,
-					resolve: ({ error, root, select }) => {
+					resolve: ({ error, root, select, state }) => {
 						if (root.activeUserId === null) {
 							const [nextOp, ...restOps] = root.pendingWriteOps
 							return nextOp !== undefined
@@ -1846,6 +2480,39 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 											data: {
 												...root,
 												syncStatus: "guest_local",
+												lastSyncError: null,
+												pendingWriteOps: []
+											}
+										}
+									})
+						}
+
+						const hasPendingClear = root.pendingWriteOps.some(
+							(op) => op._tag === "ClearLocal"
+						)
+						const isStaleSessionOp =
+							hasPendingClear ||
+							("userId" in state.currentOp &&
+								state.currentOp.userId !== root.activeUserId)
+						if (isStaleSessionOp) {
+							const [nextOp, ...restOps] = root.pendingWriteOps
+							return nextOp !== undefined
+								? select.syncNext({
+										data: { currentOp: nextOp },
+										update: {
+											data: {
+												...root,
+												syncStatus: "syncing",
+												lastSyncError: null,
+												pendingWriteOps: restOps
+											}
+										}
+									})
+								: select.ready({
+										update: {
+											data: {
+												...root,
+												syncStatus: "synced",
 												lastSyncError: null,
 												pendingWriteOps: []
 											}

@@ -8,15 +8,17 @@ import {
 	ScheduleEntryId,
 	ScheduleEntryNotFoundError,
 	ScheduleMinute,
+	ScheduleNonEmptyTrimmedString,
 	type ScheduleOverride,
 	ScheduleOverrideId,
 	type StudentScheduleSnapshot,
 	Subject,
 	type UserId
 } from "@ahademy/domain"
-import { and, asc, eq, ne, or } from "drizzle-orm"
+import { and, asc, eq, inArray, lte, sql } from "drizzle-orm"
 import type * as PgDrizzle from "drizzle-orm/effect-postgres"
-import { Context, Effect, Layer, Schema } from "effect"
+import { Cause, Context, Effect, Layer, Option, Predicate, Schema } from "effect"
+import { SqlError } from "effect/sql"
 import { type AhademyDrizzleDatabase, DatabaseClient } from "./client"
 import { scheduleEntries, scheduleOverrides } from "./schema"
 
@@ -65,7 +67,7 @@ type ScheduleEntryDbInsert = typeof scheduleEntries.$inferInsert
 type ScheduleOverrideDbRow = typeof scheduleOverrides.$inferSelect
 type ScheduleOverrideDbInsert = typeof scheduleOverrides.$inferInsert
 
-const decodeTitle = Schema.decodeUnknownSync(Schema.NonEmptyString)
+const decodeTitle = Schema.decodeUnknownSync(ScheduleNonEmptyTrimmedString)
 const decodeCategory = Schema.decodeUnknownSync(ScheduleBlockCategory)
 const decodeSubject = Schema.decodeUnknownSync(Subject)
 const decodeIsoDate = Schema.decodeUnknownSync(IsoDateString)
@@ -330,26 +332,122 @@ const readStudentScheduleInDb = (
 		} satisfies StudentScheduleSnapshot
 	})
 
+const SCHEDULE_OVERRIDE_PK_CONSTRAINT = "schedule_overrides_pkey"
+const SCHEDULE_OVERRIDE_ENTRY_FK_CONSTRAINT =
+	"schedule_overrides_entry_id_schedule_entries_entry_id_fkey"
+
+const acquireUserScheduleAdvisoryLock = (
+	tx: PgDrizzle.EffectPgDatabase,
+	userId: UserId
+) =>
+	tx.execute(
+		sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`
+	)
+
+const isDrizzlePgError = (
+	err: { readonly cause: unknown },
+	expectedCode: string,
+	expectedConstraint?: string
+): boolean => {
+	if (!Cause.isCause(err.cause)) {
+		return false
+	}
+	const sqlErrOption = Cause.findErrorOption(err.cause)
+	if (Option.isNone(sqlErrOption)) {
+		return false
+	}
+	const sqlErr = sqlErrOption.value
+	if (!SqlError.isSqlError(sqlErr)) {
+		return false
+	}
+	const reason = sqlErr.reason
+	const rawCause = reason.cause
+	const code =
+		Predicate.hasProperty(rawCause, "code") && typeof rawCause.code === "string"
+			? rawCause.code
+			: undefined
+	if (code !== expectedCode) {
+		return false
+	}
+	if (expectedConstraint === undefined) {
+		return true
+	}
+	const constraint =
+		reason._tag === "UniqueViolation"
+			? reason.constraint
+			: Predicate.hasProperty(rawCause, "constraint") &&
+				  typeof rawCause.constraint === "string"
+				? rawCause.constraint
+				: undefined
+	return constraint === expectedConstraint
+}
+
 const upsertOverrideInTx = (
 	tx: PgDrizzle.EffectPgDatabase,
 	userId: UserId,
-	override: ScheduleOverride
+	override: ScheduleOverride,
+	options?: {
+		readonly enforceLww?: boolean
+		readonly onForeignOverrideId?: "die" | "skip"
+	}
 ) =>
 	Effect.gen(function*() {
-		yield* tx
-			.delete(scheduleOverrides)
-			.where(
-				and(
-					eq(scheduleOverrides.overrideId, override.overrideId),
-					eq(scheduleOverrides.userId, userId),
-					or(
-						ne(scheduleOverrides.entryId, override.entryId),
-						ne(scheduleOverrides.occurrenceDate, override.occurrenceDate)
-					)
+		const enforceLww = options?.enforceLww ?? false
+		const onForeignOverrideId = options?.onForeignOverrideId ?? "die"
+		const overrideUpdatedAt = new Date(override.updatedAtEpochMs)
+		const values = overrideToInsertValues(userId, override)
+
+		const existingByIdRows = yield* tx
+			.select({
+				userId: scheduleOverrides.userId,
+				entryId: scheduleOverrides.entryId,
+				occurrenceDate: scheduleOverrides.occurrenceDate,
+				updatedAt: scheduleOverrides.updatedAt
+			})
+			.from(scheduleOverrides)
+			.where(eq(scheduleOverrides.overrideId, override.overrideId))
+			.for("update")
+
+		const priorById = existingByIdRows[0]
+		if (priorById !== undefined && priorById.userId !== userId) {
+			if (onForeignOverrideId === "skip") {
+				return undefined
+			}
+			return yield* Effect.die(
+				new Error(
+					`Schedule override ${override.overrideId} belongs to another user.`
 				)
 			)
+		}
+		if (
+			enforceLww &&
+			priorById !== undefined &&
+			priorById.updatedAt.getTime() > override.updatedAtEpochMs
+		) {
+			return undefined
+		}
 
-		const values = overrideToInsertValues(userId, override)
+		if (
+			priorById !== undefined &&
+			(priorById.entryId !== override.entryId ||
+				priorById.occurrenceDate !== override.occurrenceDate)
+		) {
+			yield* tx
+				.delete(scheduleOverrides)
+				.where(
+					and(
+						eq(scheduleOverrides.overrideId, override.overrideId),
+						eq(scheduleOverrides.userId, userId)
+					)
+				)
+		}
+
+		const overrideLwwWhere =
+			and(
+				eq(scheduleOverrides.userId, userId),
+				lte(scheduleOverrides.updatedAt, overrideUpdatedAt)
+			) ?? eq(scheduleOverrides.userId, userId)
+
 		const rows = yield* tx
 			.insert(scheduleOverrides)
 			.values(values)
@@ -369,12 +467,16 @@ const upsertOverrideInTx = (
 					patchedLocationOrLink: values.patchedLocationOrLink,
 					patchedNotes: values.patchedNotes,
 					updatedAt: values.updatedAt
-				}
+				},
+				...(enforceLww ? { setWhere: overrideLwwWhere } : {})
 			})
 			.returning()
 
 		const row = rows[0]
 		if (row === undefined) {
+			if (enforceLww) {
+				return undefined
+			}
 			return yield* Effect.die(
 				new Error(`Failed to upsert schedule override ${override.overrideId}.`)
 			)
@@ -440,6 +542,7 @@ export const makeDrizzleScheduleRepository = (
 			return yield* db
 				.transaction((tx) =>
 					Effect.gen(function*() {
+						yield* acquireUserScheduleAdvisoryLock(tx, userId)
 						const parentRows = yield* tx
 							.select({ entryId: scheduleEntries.entryId })
 							.from(scheduleEntries)
@@ -449,18 +552,53 @@ export const makeDrizzleScheduleRepository = (
 									eq(scheduleEntries.userId, userId)
 								)
 							)
-							.pipe(Effect.orDie)
+							.for("share")
 						if (parentRows.length === 0) {
 							return yield* new ScheduleEntryNotFoundError({
 								entryId: override.entryId
 							})
 						}
-						return yield* upsertOverrideInTx(tx, userId, override).pipe(
-							Effect.orDie
-						)
+						const saved = yield* upsertOverrideInTx(tx, userId, override)
+						if (saved === undefined) {
+							return yield* Effect.die(
+								new Error(
+									`Failed to upsert schedule override ${override.overrideId}.`
+								)
+							)
+						}
+						return saved
 					})
 				)
-				.pipe(Effect.catchTag("SqlError", (err) => Effect.die(err)))
+				.pipe(
+					Effect.catchTag("EffectDrizzleQueryError", (err) => {
+						if (
+							isDrizzlePgError(
+								err,
+								"23503",
+								SCHEDULE_OVERRIDE_ENTRY_FK_CONSTRAINT
+							)
+						) {
+							return Effect.fail(
+								new ScheduleEntryNotFoundError({ entryId: override.entryId })
+							)
+						}
+						if (
+							isDrizzlePgError(
+								err,
+								"23505",
+								SCHEDULE_OVERRIDE_PK_CONSTRAINT
+							)
+						) {
+							return Effect.die(
+								new Error(
+									`Schedule override ${override.overrideId} belongs to another user.`
+								)
+							)
+						}
+						return Effect.die(err)
+					}),
+					Effect.catchTag("SqlError", (err) => Effect.die(err))
+				)
 		}),
 		deleteScheduleOverride: Effect.fn(
 			"ScheduleRepository.deleteScheduleOverride"
@@ -482,11 +620,14 @@ export const makeDrizzleScheduleRepository = (
 				return yield* db
 					.transaction((tx) =>
 						Effect.gen(function*() {
+							yield* acquireUserScheduleAdvisoryLock(tx, userId)
+
 							const existingEntryRows = yield* tx
 								.select()
 								.from(scheduleEntries)
 								.where(eq(scheduleEntries.userId, userId))
-								.pipe(Effect.orDie)
+								.orderBy(asc(scheduleEntries.entryId))
+								.for("update")
 							const ownedEntriesById = new Map<
 								ScheduleEntryId,
 								ScheduleEntry
@@ -497,7 +638,9 @@ export const makeDrizzleScheduleRepository = (
 								})
 							)
 
-							const dedupedEntries = dedupeEntriesById(payload.entries)
+							const dedupedEntries = [...dedupeEntriesById(payload.entries)].sort((a, b) =>
+								a.entryId < b.entryId ? -1 : a.entryId > b.entryId ? 1 : 0
+							)
 							for (const entry of dedupedEntries) {
 								const existing = ownedEntriesById.get(entry.entryId)
 								if (
@@ -506,6 +649,7 @@ export const makeDrizzleScheduleRepository = (
 								) {
 									continue
 								}
+								const entryUpdatedAt = new Date(entry.updatedAtEpochMs)
 								const values = entryToInsertValues(userId, entry)
 								const {
 									createdAt: _ignoredCreatedAt,
@@ -513,20 +657,43 @@ export const makeDrizzleScheduleRepository = (
 									userId: _ignoredUserId,
 									...updateSet
 								} = values
+								const entryLwwWhere =
+									and(
+										eq(scheduleEntries.userId, userId),
+										lte(scheduleEntries.updatedAt, entryUpdatedAt)
+									) ?? eq(scheduleEntries.userId, userId)
 								const upserted = yield* tx
 									.insert(scheduleEntries)
 									.values(values)
 									.onConflictDoUpdate({
 										target: scheduleEntries.entryId,
 										set: updateSet,
-										setWhere: eq(scheduleEntries.userId, userId)
+										setWhere: entryLwwWhere
 									})
 									.returning()
-									.pipe(Effect.orDie)
 								const savedRow = upserted[0]
 								if (savedRow !== undefined) {
 									const savedEntry = rowToScheduleEntry(savedRow)
 									ownedEntriesById.set(savedEntry.entryId, savedEntry)
+								} else if (!ownedEntriesById.has(entry.entryId)) {
+									const concurrentOwnerRows = yield* tx
+										.select()
+										.from(scheduleEntries)
+										.where(
+											and(
+												eq(scheduleEntries.entryId, entry.entryId),
+												eq(scheduleEntries.userId, userId)
+											)
+										)
+										.for("share")
+									const concurrentRow = concurrentOwnerRows[0]
+									if (concurrentRow !== undefined) {
+										const concurrentEntry = rowToScheduleEntry(concurrentRow)
+										ownedEntriesById.set(
+											concurrentEntry.entryId,
+											concurrentEntry
+										)
+									}
 								}
 							}
 
@@ -534,47 +701,128 @@ export const makeDrizzleScheduleRepository = (
 								.select()
 								.from(scheduleOverrides)
 								.where(eq(scheduleOverrides.userId, userId))
-								.pipe(Effect.orDie)
+								.orderBy(asc(scheduleOverrides.overrideId))
+								.for("update")
+							const existingOverridesById = new Map<
+								ScheduleOverrideId,
+								ScheduleOverride
+							>()
 							const existingOverridesByKey = new Map<
 								string,
 								ScheduleOverride
-							>(
-								existingOverrideRows.map((row) => {
-									const override = rowToScheduleOverride(row)
-									return [
-										overrideCompositeKey(
-											override.entryId,
-											override.occurrenceDate
-										),
-										override
-									]
-								})
-							)
+							>()
+							for (const row of existingOverrideRows) {
+								const override = rowToScheduleOverride(row)
+								existingOverridesById.set(override.overrideId, override)
+								existingOverridesByKey.set(
+									overrideCompositeKey(
+										override.entryId,
+										override.occurrenceDate
+									),
+									override
+								)
+							}
 
-							const dedupedOverrides = dedupeOverrides(payload.overrides)
+							const dedupedOverrides = [...dedupeOverrides(payload.overrides)].sort(
+								(a, b) =>
+									a.overrideId < b.overrideId
+										? -1
+										: a.overrideId > b.overrideId
+											? 1
+											: 0
+							)
+							const candidateOverrideIds = dedupedOverrides.map(
+								(override) => override.overrideId
+							)
+							const foreignOverrideIds = new Set<ScheduleOverrideId>()
+							if (candidateOverrideIds.length > 0) {
+								const matchingOverrideOwners = yield* tx
+									.select({
+										overrideId: scheduleOverrides.overrideId,
+										userId: scheduleOverrides.userId
+									})
+									.from(scheduleOverrides)
+									.where(
+										inArray(
+											scheduleOverrides.overrideId,
+											candidateOverrideIds
+										)
+									)
+								for (const row of matchingOverrideOwners) {
+									if (row.userId !== userId) {
+										foreignOverrideIds.add(
+											ScheduleOverrideId.makeUnsafe(row.overrideId)
+										)
+									}
+								}
+							}
+
 							for (const override of dedupedOverrides) {
 								if (!ownedEntriesById.has(override.entryId)) {
+									continue
+								}
+								if (foreignOverrideIds.has(override.overrideId)) {
+									continue
+								}
+								const existingById = existingOverridesById.get(
+									override.overrideId
+								)
+								if (
+									existingById !== undefined &&
+									existingById.updatedAtEpochMs > override.updatedAtEpochMs
+								) {
 									continue
 								}
 								const key = overrideCompositeKey(
 									override.entryId,
 									override.occurrenceDate
 								)
-								const existing = existingOverridesByKey.get(key)
+								const existingByKey = existingOverridesByKey.get(key)
 								if (
-									existing !== undefined &&
-									existing.updatedAtEpochMs > override.updatedAtEpochMs
+									existingByKey !== undefined &&
+									existingByKey.updatedAtEpochMs > override.updatedAtEpochMs
 								) {
 									continue
 								}
-								yield* upsertOverrideInTx(tx, userId, override).pipe(
-									Effect.orDie
+								yield* tx.execute(sql`savepoint sp_sync_override`)
+								const saved = yield* upsertOverrideInTx(tx, userId, override, {
+									enforceLww: true,
+									onForeignOverrideId: "skip"
+								}).pipe(
+									Effect.catchTag("EffectDrizzleQueryError", (err) => {
+										if (
+											isDrizzlePgError(
+												err,
+												"23505",
+												SCHEDULE_OVERRIDE_PK_CONSTRAINT
+											)
+										) {
+											return tx
+												.execute(sql`rollback to savepoint sp_sync_override`)
+												.pipe(Effect.map(() => undefined))
+										}
+										return Effect.die(err)
+									})
 								)
+								yield* tx.execute(sql`release savepoint sp_sync_override`)
+								if (saved !== undefined) {
+									if (existingById !== undefined) {
+										existingOverridesByKey.delete(
+											overrideCompositeKey(
+												existingById.entryId,
+												existingById.occurrenceDate
+											)
+										)
+									}
+									if (existingByKey !== undefined) {
+										existingOverridesById.delete(existingByKey.overrideId)
+									}
+									existingOverridesById.set(saved.overrideId, saved)
+									existingOverridesByKey.set(key, saved)
+								}
 							}
 
-							return yield* readStudentScheduleInDb(tx, userId).pipe(
-								Effect.orDie
-							)
+							return yield* readStudentScheduleInDb(tx, userId)
 						})
 					)
 					.pipe(Effect.orDie)
@@ -586,14 +834,13 @@ export const makeDrizzleScheduleRepository = (
 			return yield* db
 				.transaction((tx) =>
 					Effect.gen(function*() {
-						yield* tx
-							.delete(scheduleOverrides)
-							.where(eq(scheduleOverrides.userId, userId))
-							.pipe(Effect.orDie)
+						yield* acquireUserScheduleAdvisoryLock(tx, userId)
 						yield* tx
 							.delete(scheduleEntries)
 							.where(eq(scheduleEntries.userId, userId))
-							.pipe(Effect.orDie)
+						yield* tx
+							.delete(scheduleOverrides)
+							.where(eq(scheduleOverrides.userId, userId))
 
 						const dedupedEntries = dedupeEntriesById(payload.entries)
 						if (dedupedEntries.length > 0) {
@@ -808,9 +1055,17 @@ export const makeInMemoryScheduleRepository = (seed?: {
 					ownedEntryIds.add(entry.entryId)
 				}
 
+				const existingOverridesById = new Map<
+					ScheduleOverrideId,
+					ScheduleOverride
+				>()
 				const existingOverridesByKey = new Map<string, ScheduleOverride>()
 				for (const record of overridesById.values()) {
 					if (record.userId === userId) {
+						existingOverridesById.set(
+							record.override.overrideId,
+							record.override
+						)
 						existingOverridesByKey.set(
 							overrideCompositeKey(
 								record.override.entryId,
@@ -825,18 +1080,42 @@ export const makeInMemoryScheduleRepository = (seed?: {
 					if (!ownedEntryIds.has(override.entryId)) {
 						continue
 					}
+					const maybeForeign = overridesById.get(override.overrideId)
+					if (maybeForeign !== undefined && maybeForeign.userId !== userId) {
+						continue
+					}
+					const existingById = existingOverridesById.get(override.overrideId)
+					if (
+						existingById !== undefined &&
+						existingById.updatedAtEpochMs > override.updatedAtEpochMs
+					) {
+						continue
+					}
 					const key = overrideCompositeKey(
 						override.entryId,
 						override.occurrenceDate
 					)
-					const existing = existingOverridesByKey.get(key)
+					const existingByKey = existingOverridesByKey.get(key)
 					if (
-						existing !== undefined &&
-						existing.updatedAtEpochMs > override.updatedAtEpochMs
+						existingByKey !== undefined &&
+						existingByKey.updatedAtEpochMs > override.updatedAtEpochMs
 					) {
 						continue
 					}
 					yield* upsertOverrideInMemory(userId, override)
+					if (existingById !== undefined) {
+						existingOverridesByKey.delete(
+							overrideCompositeKey(
+								existingById.entryId,
+								existingById.occurrenceDate
+							)
+						)
+					}
+					if (existingByKey !== undefined) {
+						existingOverridesById.delete(existingByKey.overrideId)
+					}
+					existingOverridesById.set(override.overrideId, override)
+					existingOverridesByKey.set(key, override)
 				}
 
 				return snapshotForUser(userId)

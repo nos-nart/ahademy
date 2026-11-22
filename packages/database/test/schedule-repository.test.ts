@@ -10,7 +10,7 @@ import {
 } from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
 import { eq } from "drizzle-orm"
-import { Effect, Exit } from "effect"
+import { Cause, Effect, Exit } from "effect"
 import {
 	DatabaseClient,
 	makeDatabaseClientLayer,
@@ -370,61 +370,194 @@ describe("ScheduleRepository", () => {
 			})
 	)
 
+	it.effect(
+		"syncGuestSchedule preserves newer override on stale overrideId reuse across dates and moves overrideId when newer",
+		() =>
+			Effect.gen(function*() {
+				const repo = makeInMemoryScheduleRepository()
+				const parent = makeRecurring("entry-ovr-id-lww", 450, 540, 100)
+				yield* repo.upsertScheduleEntry(userA, parent)
+
+				const reusableOverrideId = ScheduleOverrideId.makeUnsafe("ovr-reused")
+				const fresherOnNov25: ScheduleOverride = {
+					_tag: "CancelledOccurrence",
+					overrideId: reusableOverrideId,
+					entryId: parent.entryId,
+					occurrenceDate: "2026-11-25",
+					updatedAtEpochMs: 9_000
+				}
+				yield* repo.upsertScheduleOverride(userA, fresherOnNov25)
+
+				const staleOnNov23: ScheduleOverride = {
+					_tag: "CancelledOccurrence",
+					overrideId: reusableOverrideId,
+					entryId: parent.entryId,
+					occurrenceDate: "2026-11-23",
+					updatedAtEpochMs: 100
+				}
+				const afterStale = yield* repo.syncGuestSchedule(userA, {
+					entries: [parent],
+					overrides: [staleOnNov23]
+				})
+				expect(afterStale.overrides).toEqual([fresherOnNov25])
+
+				const newerOnNov24: ScheduleOverride = {
+					_tag: "RescheduledOccurrence",
+					overrideId: reusableOverrideId,
+					entryId: parent.entryId,
+					occurrenceDate: "2026-11-24",
+					replacementDate: "2026-11-28",
+					replacementStartMinute: 600,
+					replacementEndMinute: 690,
+					updatedAtEpochMs: 10_000
+				}
+				const afterNewer = yield* repo.syncGuestSchedule(userA, {
+					entries: [parent],
+					overrides: [newerOnNov24]
+				})
+				expect(afterNewer.overrides).toEqual([newerOnNov24])
+			})
+	)
+
+	it.effect(
+		"syncGuestSchedule skips foreign-owned overrideId cleanly and upsertScheduleOverride dies on cross-user overrideId collision",
+		() =>
+			Effect.gen(function*() {
+				const repo = makeInMemoryScheduleRepository()
+				const entryA = makeRecurring("entry-own-a", 450, 540, 100)
+				const entryB = makeRecurring("entry-own-b", 450, 540, 100)
+				yield* repo.upsertScheduleEntry(userA, entryA)
+				yield* repo.upsertScheduleEntry(userB, entryB)
+
+				const foreignOverrideId = ScheduleOverrideId.makeUnsafe("ovr-owned-by-b")
+				const overrideB: ScheduleOverride = {
+					_tag: "CancelledOccurrence",
+					overrideId: foreignOverrideId,
+					entryId: entryB.entryId,
+					occurrenceDate: "2026-11-23",
+					updatedAtEpochMs: 200
+				}
+				yield* repo.upsertScheduleOverride(userB, overrideB)
+
+				const validOverrideA: ScheduleOverride = {
+					_tag: "CancelledOccurrence",
+					overrideId: ScheduleOverrideId.makeUnsafe("ovr-valid-a"),
+					entryId: entryA.entryId,
+					occurrenceDate: "2026-11-25",
+					updatedAtEpochMs: 300
+				}
+
+				const mergedA = yield* repo.syncGuestSchedule(userA, {
+					entries: [entryA],
+					overrides: [
+						{
+							_tag: "CancelledOccurrence",
+							overrideId: foreignOverrideId,
+							entryId: entryA.entryId,
+							occurrenceDate: "2026-11-23",
+							updatedAtEpochMs: 999
+						},
+						validOverrideA
+					]
+				})
+				expect(mergedA.overrides).toEqual([validOverrideA])
+				expect((yield* repo.getStudentSchedule(userB)).overrides).toEqual([
+					overrideB
+				])
+
+				const directCollisionExit = yield* Effect.exit(
+					repo.upsertScheduleOverride(userA, {
+						_tag: "CancelledOccurrence",
+						overrideId: foreignOverrideId,
+						entryId: entryA.entryId,
+						occurrenceDate: "2026-11-23",
+						updatedAtEpochMs: 999
+					})
+				)
+				expect(Exit.isFailure(directCollisionExit)).toBe(true)
+				if (Exit.isFailure(directCollisionExit)) {
+					expect(Cause.hasDies(directCollisionExit.cause)).toBe(true)
+				}
+			})
+	)
+
 	if (process.env.AHADEMY_PG_TEST === "1") {
-		it.effect(
-			"executes DrizzleScheduleRepository against Postgres with cascade, LWW, and composite unique constraints",
+		const dbUrl =
+			process.env.DATABASE_URL ??
+			"postgresql://postgres:postgres@localhost:5432/ahademy"
+
+		const withPgUsers = <A, E>(
+			userIds: ReadonlyArray<UserId>,
+			fn: (
+				repo: ReturnType<typeof makeDrizzleScheduleRepository>
+			) => Effect.Effect<A, E>
+		) =>
+			Effect.gen(function*() {
+				const db = yield* DatabaseClient
+				const repo = makeDrizzleScheduleRepository(db)
+
+				yield* db
+					.insert(users)
+					.values(
+						userIds.map((id, index) => ({
+							id,
+							name: `PG Test ${index} (${id})`,
+							email: `${id}@ahademy.test`
+						}))
+					)
+					.onConflictDoNothing()
+					.pipe(Effect.orDie)
+
+				return yield* Effect.gen(function*() {
+					for (const uid of userIds) {
+						yield* repo.replaceStudentSchedule(uid, {
+							entries: [],
+							overrides: []
+						})
+					}
+					return yield* fn(repo)
+				}).pipe(
+					Effect.ensuring(
+						Effect.all(
+							userIds.map((uid) =>
+								db.delete(users).where(eq(users.id, uid)).pipe(Effect.orDie)
+							),
+							{ concurrency: 1 }
+						)
+					)
+				)
+			}).pipe(Effect.provide(makeDatabaseClientLayer(dbUrl)))
+
+		it.live(
+			"executes DrizzleScheduleRepository CRUD, composite override replacement, LWW syncGuestSchedule, and cascade in Postgres",
 			() =>
-				Effect.gen(function*() {
-					const dbUrl =
-						process.env.DATABASE_URL ??
-						"postgresql://postgres:postgres@localhost:5432/ahademy"
-					const dbLayer = makeDatabaseClientLayer(dbUrl)
-					const pgUserA = UserId.makeUnsafe("pg-test-schedule-user-a")
-					const pgUserB = UserId.makeUnsafe("pg-test-schedule-user-b")
+				withPgUsers(
+					[
+						UserId.makeUnsafe("pg-crud-user-a"),
+						UserId.makeUnsafe("pg-crud-user-b")
+					],
+					(repo) =>
+						Effect.gen(function*() {
+							const pgUserA = UserId.makeUnsafe("pg-crud-user-a")
+							const pgUserB = UserId.makeUnsafe("pg-crud-user-b")
 
-					yield* Effect.gen(function*() {
-						const db = yield* DatabaseClient
-						const repo = makeDrizzleScheduleRepository(db)
-
-						yield* db
-							.insert(users)
-							.values([
-								{
-									id: pgUserA,
-									name: "PG Test A",
-									email: "pg-test-schedule-a@ahademy.test"
-								},
-								{
-									id: pgUserB,
-									name: "PG Test B",
-									email: "pg-test-schedule-b@ahademy.test"
-								}
-							])
-							.onConflictDoNothing()
-							.pipe(Effect.orDie)
-
-						yield* Effect.gen(function*() {
-							yield* repo.replaceStudentSchedule(pgUserA, {
-								entries: [],
-								overrides: []
-							})
-							yield* repo.replaceStudentSchedule(pgUserB, {
-								entries: [],
-								overrides: []
-							})
-
-							const entry1 = makeRecurring("pg-e1", 450, 540, 1_700_000_000_000)
+							const entry1 = makeRecurring(
+								"pg-crud-e1",
+								450,
+								540,
+								1_700_000_000_000
+							)
 							yield* repo.upsertScheduleEntry(pgUserA, entry1)
 							yield* repo.upsertScheduleEntry(
 								pgUserB,
-								makeOneOff("pg-eb", "2026-11-28", 540, 630)
+								makeOneOff("pg-crud-eb", "2026-11-28", 540, 630)
 							)
 
 							const ovrMissing = yield* Effect.flip(
 								repo.upsertScheduleOverride(pgUserA, {
 									_tag: "CancelledOccurrence",
-									overrideId: ScheduleOverrideId.makeUnsafe("pg-ovr-missing"),
-									entryId: ScheduleEntryId.makeUnsafe("pg-eb"),
+									overrideId: ScheduleOverrideId.makeUnsafe("pg-crud-ovr-missing"),
+									entryId: ScheduleEntryId.makeUnsafe("pg-crud-eb"),
 									occurrenceDate: "2026-11-28",
 									updatedAtEpochMs: 1_700_000_000_500
 								})
@@ -433,7 +566,7 @@ describe("ScheduleRepository", () => {
 
 							yield* repo.upsertScheduleOverride(pgUserA, {
 								_tag: "RescheduledOccurrence",
-								overrideId: ScheduleOverrideId.makeUnsafe("pg-ovr-1"),
+								overrideId: ScheduleOverrideId.makeUnsafe("pg-crud-ovr-1"),
 								entryId: entry1.entryId,
 								occurrenceDate: "2026-11-23",
 								replacementDate: "2026-11-24",
@@ -443,7 +576,7 @@ describe("ScheduleRepository", () => {
 							})
 							yield* repo.upsertScheduleOverride(pgUserA, {
 								_tag: "CancelledOccurrence",
-								overrideId: ScheduleOverrideId.makeUnsafe("pg-ovr-2"),
+								overrideId: ScheduleOverrideId.makeUnsafe("pg-crud-ovr-2"),
 								entryId: entry1.entryId,
 								occurrenceDate: "2026-11-23",
 								updatedAtEpochMs: 1_700_000_002_000
@@ -452,13 +585,13 @@ describe("ScheduleRepository", () => {
 							const snap1 = yield* repo.getStudentSchedule(pgUserA)
 							expect(snap1.entries).toHaveLength(1)
 							expect(snap1.overrides).toHaveLength(1)
-							expect(snap1.overrides[0]?.overrideId).toBe("pg-ovr-2")
+							expect(snap1.overrides[0]?.overrideId).toBe("pg-crud-ovr-2")
 
 							const guestSync = yield* repo.syncGuestSchedule(pgUserA, {
 								entries: [
 									{ ...entry1, title: "Stale title", updatedAtEpochMs: 100 },
 									makeOneOff(
-										"pg-e2",
+										"pg-crud-e2",
 										"2026-11-29",
 										720,
 										810,
@@ -468,7 +601,9 @@ describe("ScheduleRepository", () => {
 								overrides: [
 									{
 										_tag: "CancelledOccurrence",
-										overrideId: ScheduleOverrideId.makeUnsafe("pg-ovr-orphan"),
+										overrideId: ScheduleOverrideId.makeUnsafe(
+											"pg-crud-ovr-orphan"
+										),
 										entryId: ScheduleEntryId.makeUnsafe("non-existent"),
 										occurrenceDate: "2026-11-25",
 										updatedAtEpochMs: 1_700_000_003_000
@@ -476,7 +611,7 @@ describe("ScheduleRepository", () => {
 								]
 							})
 							expect(guestSync.entries).toHaveLength(2)
-							expect(guestSync.entries[0]?.title).toBe("Lớp pg-e1")
+							expect(guestSync.entries[0]?.title).toBe("Lớp pg-crud-e1")
 							expect(guestSync.overrides).toHaveLength(1)
 
 							expect(
@@ -484,28 +619,445 @@ describe("ScheduleRepository", () => {
 							).toBe(true)
 							const afterCascade = yield* repo.getStudentSchedule(pgUserA)
 							expect(afterCascade.entries.map((e) => e.entryId)).toEqual([
-								"pg-e2"
+								"pg-crud-e2"
 							])
 							expect(afterCascade.overrides).toHaveLength(0)
 
 							const snapB = yield* repo.getStudentSchedule(pgUserB)
 							expect(snapB.entries).toHaveLength(1)
-						}).pipe(
-							Effect.ensuring(
-								Effect.all([
-									db
-										.delete(users)
-										.where(eq(users.id, pgUserA))
-										.pipe(Effect.orDie),
-									db
-										.delete(users)
-										.where(eq(users.id, pgUserB))
-										.pipe(Effect.orDie)
-								])
+						})
+				),
+			20_000
+		)
+
+		it.live(
+			"converges concurrent syncGuestSchedule calls via LWW in Postgres",
+			() =>
+				withPgUsers([UserId.makeUnsafe("pg-lww-user-a")], (repo) =>
+					Effect.gen(function*() {
+						const pgUserA = UserId.makeUnsafe("pg-lww-user-a")
+						let staleWonCount = 0
+						for (let round = 0; round < 10; round += 1) {
+							const lwwEntryId = ScheduleEntryId.makeUnsafe(
+								`pg-conc-e-${round}`
 							)
+							const sharedOvrId = ScheduleOverrideId.makeUnsafe(
+								`pg-conc-ovr-same-${round}`
+							)
+							const freshEntry = makeRecurring(lwwEntryId, 450, 540, 20_000)
+							const staleEntry = {
+								...makeRecurring(lwwEntryId, 600, 690, 5_000),
+								title: `Stale ${round}`
+							}
+							const freshSameOvr: ScheduleOverride = {
+								_tag: "CancelledOccurrence",
+								overrideId: sharedOvrId,
+								entryId: lwwEntryId,
+								occurrenceDate: "2026-11-23",
+								updatedAtEpochMs: 20_000
+							}
+							const staleSameOvr: ScheduleOverride = {
+								_tag: "RescheduledOccurrence",
+								overrideId: sharedOvrId,
+								entryId: lwwEntryId,
+								occurrenceDate: "2026-11-23",
+								replacementDate: "2026-11-24",
+								replacementStartMinute: 720,
+								replacementEndMinute: 810,
+								updatedAtEpochMs: 5_000
+							}
+							const freshDiffOvr: ScheduleOverride = {
+								_tag: "CancelledOccurrence",
+								overrideId: ScheduleOverrideId.makeUnsafe(
+									`pg-conc-ovr-fresh-${round}`
+								),
+								entryId: lwwEntryId,
+								occurrenceDate: "2026-11-25",
+								updatedAtEpochMs: 20_000
+							}
+							const staleDiffOvr: ScheduleOverride = {
+								_tag: "RescheduledOccurrence",
+								overrideId: ScheduleOverrideId.makeUnsafe(
+									`pg-conc-ovr-stale-${round}`
+								),
+								entryId: lwwEntryId,
+								occurrenceDate: "2026-11-25",
+								replacementDate: "2026-11-26",
+								replacementStartMinute: 840,
+								replacementEndMinute: 930,
+								updatedAtEpochMs: 5_000
+							}
+
+							const freshPayload = {
+								entries: [freshEntry],
+								overrides: [freshSameOvr, freshDiffOvr]
+							}
+							const stalePayload = {
+								entries: [staleEntry],
+								overrides: [staleSameOvr, staleDiffOvr]
+							}
+							yield* Effect.all(
+								round % 2 === 0
+									? [
+											repo.syncGuestSchedule(pgUserA, freshPayload),
+											repo.syncGuestSchedule(pgUserA, stalePayload)
+										]
+									: [
+											repo.syncGuestSchedule(pgUserA, stalePayload),
+											repo.syncGuestSchedule(pgUserA, freshPayload)
+										],
+								{ concurrency: "unbounded" }
+							)
+							const settled = yield* repo.getStudentSchedule(pgUserA)
+							const settledEntry = settled.entries.find(
+								(e) => e.entryId === lwwEntryId
+							)
+							const settledSame = settled.overrides.find(
+								(o) =>
+									o.entryId === lwwEntryId &&
+									o.occurrenceDate === "2026-11-23"
+							)
+							const settledDiff = settled.overrides.find(
+								(o) =>
+									o.entryId === lwwEntryId &&
+									o.occurrenceDate === "2026-11-25"
+							)
+							if (
+								settledEntry?.title !== freshEntry.title ||
+								settledSame?._tag !== "CancelledOccurrence" ||
+								settledDiff?._tag !== "CancelledOccurrence"
+							) {
+								staleWonCount += 1
+							}
+						}
+						expect(staleWonCount).toBe(0)
+					})
+				),
+			20_000
+		)
+
+		it.live(
+			"handles concurrent deleteScheduleEntry and upsertScheduleOverride FK race cleanly in Postgres",
+			() =>
+				withPgUsers([UserId.makeUnsafe("pg-fk-user-a")], (repo) =>
+					Effect.gen(function*() {
+						const pgUserA = UserId.makeUnsafe("pg-fk-user-a")
+						let fkDieCount = 0
+						for (let round = 0; round < 10; round += 1) {
+							const raceEntryId = ScheduleEntryId.makeUnsafe(
+								`pg-fk-race-${round}`
+							)
+							yield* repo.upsertScheduleEntry(
+								pgUserA,
+								makeRecurring(raceEntryId, 450, 540, 1_000)
+							)
+							const raceOvr: ScheduleOverride = {
+								_tag: "CancelledOccurrence",
+								overrideId: ScheduleOverrideId.makeUnsafe(`pg-fk-ovr-${round}`),
+								entryId: raceEntryId,
+								occurrenceDate: "2026-11-23",
+								updatedAtEpochMs: 2_000
+							}
+							const [deleteExit, upsertExit] = yield* Effect.all(
+								[
+									Effect.exit(repo.deleteScheduleEntry(pgUserA, raceEntryId)),
+									Effect.exit(repo.upsertScheduleOverride(pgUserA, raceOvr))
+								],
+								{ concurrency: "unbounded" }
+							)
+							expect(Exit.isSuccess(deleteExit)).toBe(true)
+							if (Exit.isFailure(upsertExit)) {
+								if (Cause.hasDies(upsertExit.cause)) {
+									fkDieCount += 1
+								} else {
+									const failure = yield* Effect.flip(
+										Effect.failCause(upsertExit.cause)
+									)
+									expect(failure._tag).toBe("ScheduleEntryNotFoundError")
+								}
+							}
+						}
+						expect(fkDieCount).toBe(0)
+						const afterFkRaces = yield* repo.getStudentSchedule(pgUserA)
+						const remainingEntryIds = new Set(
+							afterFkRaces.entries.map((e) => e.entryId)
 						)
-					}).pipe(Effect.provide(dbLayer))
-				})
+						expect(
+							afterFkRaces.overrides.filter(
+								(o) => !remainingEntryIds.has(o.entryId)
+							)
+						).toEqual([])
+					})
+				),
+			20_000
+		)
+
+		it.live(
+			"handles concurrent same-overrideId upserts, stale overrideId reuse, and foreign overrideId isolation in Postgres",
+			() =>
+				withPgUsers(
+					[
+						UserId.makeUnsafe("pg-ovr-user-a"),
+						UserId.makeUnsafe("pg-ovr-user-b")
+					],
+					(repo) =>
+						Effect.gen(function*() {
+							const pgUserA = UserId.makeUnsafe("pg-ovr-user-a")
+							const pgUserB = UserId.makeUnsafe("pg-ovr-user-b")
+
+							const sameOvrParent = makeRecurring(
+								"pg-same-ovr-parent",
+								450,
+								540
+							)
+							yield* repo.upsertScheduleEntry(pgUserA, sameOvrParent)
+							yield* repo.upsertScheduleEntry(
+								pgUserB,
+								makeOneOff("pg-ovr-eb", "2026-11-28", 540, 630)
+							)
+
+							const sharedSameUserOvrId = ScheduleOverrideId.makeUnsafe(
+								"pg-shared-same-user-ovr"
+							)
+							const [sameOvrExit1, sameOvrExit2] = yield* Effect.all(
+								[
+									Effect.exit(
+										repo.upsertScheduleOverride(pgUserA, {
+											_tag: "CancelledOccurrence",
+											overrideId: sharedSameUserOvrId,
+											entryId: sameOvrParent.entryId,
+											occurrenceDate: "2026-11-23",
+											updatedAtEpochMs: 30_000
+										})
+									),
+									Effect.exit(
+										repo.upsertScheduleOverride(pgUserA, {
+											_tag: "CancelledOccurrence",
+											overrideId: sharedSameUserOvrId,
+											entryId: sameOvrParent.entryId,
+											occurrenceDate: "2026-11-25",
+											updatedAtEpochMs: 30_001
+										})
+									)
+								],
+								{ concurrency: "unbounded" }
+							)
+							expect(Exit.isSuccess(sameOvrExit1)).toBe(true)
+							expect(Exit.isSuccess(sameOvrExit2)).toBe(true)
+							const afterSameOvrId = yield* repo.getStudentSchedule(pgUserA)
+							expect(
+								afterSameOvrId.overrides.filter(
+									(o) => o.overrideId === sharedSameUserOvrId
+								)
+							).toHaveLength(1)
+
+							const reuseParent = makeRecurring(
+								"pg-reuse-parent",
+								450,
+								540,
+								100
+							)
+							yield* repo.upsertScheduleEntry(pgUserA, reuseParent)
+							const reusablePgOvrId =
+								ScheduleOverrideId.makeUnsafe("pg-reused-ovr")
+							const fresherPgOvr: ScheduleOverride = {
+								_tag: "CancelledOccurrence",
+								overrideId: reusablePgOvrId,
+								entryId: reuseParent.entryId,
+								occurrenceDate: "2026-11-25",
+								updatedAtEpochMs: 9_000
+							}
+							yield* repo.upsertScheduleOverride(pgUserA, fresherPgOvr)
+
+							const foreignPgOvrId =
+								ScheduleOverrideId.makeUnsafe("pg-foreign-ovr")
+							const foreignPgOvr: ScheduleOverride = {
+								_tag: "CancelledOccurrence",
+								overrideId: foreignPgOvrId,
+								entryId: ScheduleEntryId.makeUnsafe("pg-ovr-eb"),
+								occurrenceDate: "2026-11-28",
+								updatedAtEpochMs: 500
+							}
+							yield* repo.upsertScheduleOverride(pgUserB, foreignPgOvr)
+
+							const validPgOvr: ScheduleOverride = {
+								_tag: "CancelledOccurrence",
+								overrideId: ScheduleOverrideId.makeUnsafe("pg-valid-extra"),
+								entryId: reuseParent.entryId,
+								occurrenceDate: "2026-11-27",
+								updatedAtEpochMs: 500
+							}
+							const syncedReuse = yield* repo.syncGuestSchedule(pgUserA, {
+								entries: [reuseParent],
+								overrides: [
+									{
+										_tag: "CancelledOccurrence",
+										overrideId: reusablePgOvrId,
+										entryId: reuseParent.entryId,
+										occurrenceDate: "2026-11-23",
+										updatedAtEpochMs: 100
+									},
+									{
+										_tag: "CancelledOccurrence",
+										overrideId: foreignPgOvrId,
+										entryId: reuseParent.entryId,
+										occurrenceDate: "2026-11-24",
+										updatedAtEpochMs: 999_999
+									},
+									validPgOvr
+								]
+							})
+							expect(
+								syncedReuse.overrides.find(
+									(o) => o.overrideId === reusablePgOvrId
+								)
+							).toEqual(fresherPgOvr)
+							expect(
+								syncedReuse.overrides.find(
+									(o) => o.overrideId === foreignPgOvrId
+								)
+							).toBeUndefined()
+							expect(
+								syncedReuse.overrides.find(
+									(o) => o.overrideId === validPgOvr.overrideId
+								)
+							).toEqual(validPgOvr)
+							expect((yield* repo.getStudentSchedule(pgUserB)).overrides).toEqual(
+								[foreignPgOvr]
+							)
+
+							const directCrossUserExit = yield* Effect.exit(
+								repo.upsertScheduleOverride(pgUserA, {
+									_tag: "CancelledOccurrence",
+									overrideId: foreignPgOvrId,
+									entryId: reuseParent.entryId,
+									occurrenceDate: "2026-11-24",
+									updatedAtEpochMs: 999_999
+								})
+							)
+							expect(Exit.isFailure(directCrossUserExit)).toBe(true)
+							if (Exit.isFailure(directCrossUserExit)) {
+								expect(Cause.hasDies(directCrossUserExit.cause)).toBe(true)
+							}
+						})
+				),
+			20_000
+		)
+
+		it.live(
+			"skips concurrent cross-user syncGuestSchedule same-overrideId PK collision cleanly via savepoint in Postgres",
+			() =>
+				withPgUsers(
+					[
+						UserId.makeUnsafe("pg-cross-user-a"),
+						UserId.makeUnsafe("pg-cross-user-b")
+					],
+					(repo) =>
+						Effect.gen(function*() {
+							const pgUserA = UserId.makeUnsafe("pg-cross-user-a")
+							const pgUserB = UserId.makeUnsafe("pg-cross-user-b")
+							let crashCount = 0
+							let ownerCountValid = 0
+
+							for (let round = 0; round < 5; round += 1) {
+								const entryA = makeRecurring(
+									`pg-cross-ea-${round}`,
+									450,
+									540,
+									100
+								)
+								const entryB = makeRecurring(
+									`pg-cross-eb-${round}`,
+									600,
+									690,
+									100
+								)
+								const sharedOvrId = ScheduleOverrideId.makeUnsafe(
+									`pg-cross-ovr-${round}`
+								)
+								const extraOvrA: ScheduleOverride = {
+									_tag: "CancelledOccurrence",
+									overrideId: ScheduleOverrideId.makeUnsafe(
+										`pg-cross-extra-a-${round}`
+									),
+									entryId: entryA.entryId,
+									occurrenceDate: "2026-11-25",
+									updatedAtEpochMs: 200
+								}
+								const extraOvrB: ScheduleOverride = {
+									_tag: "CancelledOccurrence",
+									overrideId: ScheduleOverrideId.makeUnsafe(
+										`pg-cross-extra-b-${round}`
+									),
+									entryId: entryB.entryId,
+									occurrenceDate: "2026-11-25",
+									updatedAtEpochMs: 200
+								}
+
+								const [exitA, exitB] = yield* Effect.all(
+									[
+										Effect.exit(
+											repo.syncGuestSchedule(pgUserA, {
+												entries: [entryA],
+												overrides: [
+													{
+														_tag: "CancelledOccurrence",
+														overrideId: sharedOvrId,
+														entryId: entryA.entryId,
+														occurrenceDate: "2026-11-23",
+														updatedAtEpochMs: 200
+													},
+													extraOvrA
+												]
+											})
+										),
+										Effect.exit(
+											repo.syncGuestSchedule(pgUserB, {
+												entries: [entryB],
+												overrides: [
+													{
+														_tag: "CancelledOccurrence",
+														overrideId: sharedOvrId,
+														entryId: entryB.entryId,
+														occurrenceDate: "2026-11-23",
+														updatedAtEpochMs: 200
+													},
+													extraOvrB
+												]
+											})
+										)
+									],
+									{ concurrency: "unbounded" }
+								)
+
+								if (Exit.isFailure(exitA) || Exit.isFailure(exitB)) {
+									crashCount += 1
+									continue
+								}
+								const hasSharedA = exitA.value.overrides.some(
+									(o) => o.overrideId === sharedOvrId
+								)
+								const hasSharedB = exitB.value.overrides.some(
+									(o) => o.overrideId === sharedOvrId
+								)
+								if (
+									hasSharedA !== hasSharedB &&
+									exitA.value.overrides.some(
+										(o) => o.overrideId === extraOvrA.overrideId
+									) &&
+									exitB.value.overrides.some(
+										(o) => o.overrideId === extraOvrB.overrideId
+									)
+								) {
+									ownerCountValid += 1
+								}
+							}
+
+							expect(crashCount).toBe(0)
+							expect(ownerCountValid).toBe(5)
+						})
+				),
+			20_000
 		)
 	}
 })

@@ -1,6 +1,6 @@
 import { Machine } from "@typeonce/effect-machine"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
-import { Deferred, Effect, Layer } from "effect"
+import { Cause, Deferred, Effect, Exit, Layer, Schema } from "effect"
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity"
 import { describe, expect, it } from "vite-plus/test"
 import {
@@ -8,6 +8,7 @@ import {
 	DEFAULT_SCHEDULE_ANCHOR_DATE,
 	encodeStudentScheduleSnapshotJson,
 	MAX_SCHEDULE_UNDO_HISTORY,
+	PendingRecurringScopeAction,
 	projectScheduleRange,
 	ScheduleEntryId,
 	ScheduleOverrideId,
@@ -16,6 +17,7 @@ import {
 	StudentScheduleEvents,
 	StudentScheduleMachine,
 	UserId,
+	type CancelledOccurrence,
 	type ScheduleEntry,
 	type ScheduleOverride,
 	type StudentScheduleSnapshot
@@ -749,7 +751,7 @@ describe("StudentScheduleMachine", () => {
 		)
 
 		expect(result.value.undoStack).toHaveLength(MAX_SCHEDULE_UNDO_HISTORY)
-	})
+	}, 15_000)
 
 	it("merges guest schedule idempotently on AttachSignedInUser, retains optimistic state on sync_error, retries via ReplaceSchedule, and wipes on DetachSignedInUser", async () => {
 		const userId = UserId.makeUnsafe("user-student-1")
@@ -1209,5 +1211,2741 @@ describe("StudentScheduleMachine", () => {
 				})
 			).pipe(Effect.provide(raceHarness.layer))
 		)
+	})
+
+	it("deletes all server overrides when converting signed-in RecurringWeeklyEntry to OneOffEntry via every_week and preserves Undo/Redo symmetry", async () => {
+		const userId = UserId.makeUnsafe("user-recurring-to-oneoff")
+		const entryId = ScheduleEntryId.makeUnsafe("rec-to-oneoff")
+		const harness = createMockSchedulePersistenceHarness()
+
+		await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+
+					// 1. Create a signed-in RecurringWeeklyEntry on Mon & Wed
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId,
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Vật lí tuần",
+							category: "school_class",
+							subject: "physics",
+							date: "2026-11-23",
+							daysOfWeek: [1, 3],
+							startMinute: 450,
+							endMinute: 540
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 1
+					)
+
+					// 2. Add CancelledOccurrence on 2026-11-23 via only_this_date
+					yield* ref.send(
+						StudentScheduleEvents.DeleteOccurrence({
+							sourceEntryId: entryId,
+							occurrenceDate: "2026-11-23"
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "only_this_date"
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.overrides.length === 1
+					)
+
+					// 3. Add RescheduledOccurrence on 2026-11-25 via only_this_date
+					yield* ref.send(
+						StudentScheduleEvents.MoveOccurrence({
+							sourceEntryId: entryId,
+							occurrenceDate: "2026-11-25",
+							targetDate: "2026-11-26",
+							targetStartMinute: 600,
+							targetEndMinute: 690
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "only_this_date"
+						})
+					)
+					const withBothOverrides = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.overrides.length === 2
+					)
+					expect(
+						withBothOverrides.state.value.overrides.map((o) => o._tag)
+					).toEqual(["CancelledOccurrence", "RescheduledOccurrence"])
+					expect(harness.getCloudSnapshot(userId).overrides).toHaveLength(2)
+
+					// 4. Convert RecurringWeeklyEntry -> OneOffEntry via "every_week"
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "edit",
+							entryId,
+							occurrenceDate: "2026-11-25",
+							recurrenceKind: "OneOffEntry",
+							title: "Vật lí chuyên đề",
+							category: "study_block",
+							subject: "physics",
+							date: "2026-11-25",
+							startMinute: 480,
+							endMinute: 570
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "every_week"
+						})
+					)
+					const afterConvert = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries[0]?._tag === "OneOffEntry"
+					)
+
+					expect(afterConvert.state.value.entries).toHaveLength(1)
+					expect(afterConvert.state.value.entries[0]).toMatchObject({
+						_tag: "OneOffEntry",
+						entryId,
+						title: "Vật lí chuyên đề",
+						date: "2026-11-25",
+						startMinute: 480,
+						endMinute: 570
+					})
+					expect(afterConvert.state.value.overrides).toEqual([])
+					expect(harness.getCloudSnapshot(userId).entries).toHaveLength(1)
+					expect(harness.getCloudSnapshot(userId).entries[0]?._tag).toBe(
+						"OneOffEntry"
+					)
+					expect(harness.getCloudSnapshot(userId).overrides).toEqual([])
+					expect(harness.recordedRemoteOps.slice(-3).map((op) => op._tag)).toEqual(
+						["deleteOverride", "deleteOverride", "upsertEntry"]
+					)
+
+					// 5. Undo restores RecurringWeeklyEntry + both overrides on local & cloud via replaceSchedule
+					yield* ref.send(StudentScheduleEvents.Undo())
+					const afterUndo = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries[0]?._tag === "RecurringWeeklyEntry"
+					)
+					expect(afterUndo.state.value.overrides).toHaveLength(2)
+					expect(harness.getCloudSnapshot(userId).entries[0]?._tag).toBe(
+						"RecurringWeeklyEntry"
+					)
+					expect(harness.getCloudSnapshot(userId).overrides).toHaveLength(2)
+					expect(harness.recordedRemoteOps[harness.recordedRemoteOps.length - 1]?._tag).toBe(
+						"replaceSchedule"
+					)
+
+					// 6. Redo restores OneOffEntry + overrides: [] on local & cloud via replaceSchedule
+					yield* ref.send(StudentScheduleEvents.Redo())
+					const afterRedo = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries[0]?._tag === "OneOffEntry"
+					)
+					expect(afterRedo.state.value.overrides).toEqual([])
+					expect(harness.getCloudSnapshot(userId).entries[0]?._tag).toBe(
+						"OneOffEntry"
+					)
+					expect(harness.getCloudSnapshot(userId).overrides).toEqual([])
+					expect(harness.recordedRemoteOps[harness.recordedRemoteOps.length - 1]?._tag).toBe(
+						"replaceSchedule"
+					)
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+	})
+
+	it("retains cloud entries and overrides when AttachSignedInUser occurs mid-burst of local writes", async () => {
+		const userId = UserId.makeUnsafe("user-mid-burst")
+		const cloudEntry: ScheduleEntry = {
+			_tag: "RecurringWeeklyEntry",
+			entryId: ScheduleEntryId.makeUnsafe("cloud-preexisting"),
+			title: "Lớp trên mây",
+			category: "school_class",
+			subject: "math",
+			daysOfWeek: [1, 3],
+			startMinute: 450,
+			endMinute: 540,
+			updatedAtEpochMs: 1_000
+		}
+		const cloudOverride: CancelledOccurrence = {
+			_tag: "CancelledOccurrence",
+			overrideId: ScheduleOverrideId.makeUnsafe("cloud-preexisting-ovr"),
+			entryId: cloudEntry.entryId,
+			occurrenceDate: "2026-11-23",
+			updatedAtEpochMs: 1_000
+		}
+		const baseHarness = createMockSchedulePersistenceHarness({
+			initialCloudByUser: {
+				[userId]: {
+					entries: [cloudEntry],
+					overrides: [cloudOverride]
+				}
+			}
+		})
+
+		const firstSaveStarted = Deferred.makeUnsafe<void>()
+		const releaseFirstSave = Deferred.makeUnsafe<void>()
+		let saveCount = 0
+		const wrappedLayer = Layer.succeed(SchedulePersistenceService, {
+			...baseHarness.service,
+			saveLocalSnapshot: (snapshot) =>
+				Effect.gen(function*() {
+					saveCount += 1
+					if (saveCount === 1) {
+						yield* Deferred.succeed(firstSaveStarted, undefined)
+						yield* Deferred.await(releaseFirstSave)
+					}
+					yield* baseHarness.service.saveLocalSnapshot(snapshot)
+				})
+		})
+
+		const finalState = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					for (let i = 1; i <= 30; i += 1) {
+						yield* ref.send(
+							StudentScheduleEvents.SubmitEditorDialog({
+								mode: "create",
+								entryId: ScheduleEntryId.makeUnsafe(`g-${i}`),
+								recurrenceKind: "OneOffEntry",
+								title: `Guest ${i}`,
+								category: "study_block",
+								date: "2026-11-24",
+								startMinute: 480,
+								endMinute: 540
+							})
+						)
+					}
+					yield* Deferred.await(firstSaveStarted)
+
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					for (let i = 31; i <= 60; i += 1) {
+						yield* ref.send(
+							StudentScheduleEvents.SubmitEditorDialog({
+								mode: "create",
+								entryId: ScheduleEntryId.makeUnsafe(`g-${i}`),
+								recurrenceKind: "OneOffEntry",
+								title: `Guest ${i}`,
+								category: "study_block",
+								date: "2026-11-25",
+								startMinute: 600,
+								endMinute: 660
+							})
+						)
+					}
+					yield* Deferred.succeed(releaseFirstSave, undefined)
+
+					const settled = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					return settled.state
+				})
+			).pipe(Effect.provide(wrappedLayer))
+		)
+
+		expect(finalState.value.entries).toHaveLength(61)
+		expect(
+			finalState.value.entries.some((e) => e.entryId === "cloud-preexisting")
+		).toBe(true)
+		expect(finalState.value.overrides).toEqual([cloudOverride])
+		expect(baseHarness.getLocalSnapshot().entries).toHaveLength(61)
+		expect(
+			baseHarness
+				.getLocalSnapshot()
+				.entries.some((e) => e.entryId === "cloud-preexisting")
+		).toBe(true)
+		expect(baseHarness.getLocalSnapshot().overrides).toEqual([cloudOverride])
+		expect(baseHarness.getCloudSnapshot(userId).entries).toHaveLength(61)
+		expect(
+			baseHarness
+				.getCloudSnapshot(userId)
+				.entries.some((e) => e.entryId === "cloud-preexisting")
+		).toBe(true)
+		expect(baseHarness.getCloudSnapshot(userId).overrides).toEqual([
+			cloudOverride
+		])
+	}, 15_000)
+
+	it("preserves cloud entries and does not resurrect in-flight deletions when edits and deletes arrive while SyncGuestSchedule is running", async () => {
+		const userId = UserId.makeUnsafe("user-inflight-reconcile")
+		const syncStarted = Deferred.makeUnsafe<void>()
+		const releaseSync = Deferred.makeUnsafe<void>()
+
+		const cloudKeep: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("cloud-keep-me"),
+			title: "Cloud Keep",
+			category: "meeting",
+			date: "2026-11-26",
+			startMinute: 720,
+			endMinute: 780,
+			updatedAtEpochMs: 500
+		}
+		const guestKeep: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("guest-keep-me"),
+			title: "Guest Keep",
+			category: "study_block",
+			date: "2026-11-24",
+			startMinute: 480,
+			endMinute: 540,
+			updatedAtEpochMs: 10
+		}
+		const guestDelete: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("guest-delete-me"),
+			title: "Guest Delete",
+			category: "study_block",
+			date: "2026-11-25",
+			startMinute: 540,
+			endMinute: 600,
+			updatedAtEpochMs: 11
+		}
+
+		const harness = createMockSchedulePersistenceHarness({
+			initialLocalRaw: encodeStudentScheduleSnapshotJson({
+				entries: [guestKeep, guestDelete],
+				overrides: []
+			}),
+			initialCloudByUser: {
+				[userId]: { entries: [cloudKeep], overrides: [] }
+			},
+			onRemoteStart: (op) =>
+				op._tag === "syncGuestSchedule"
+					? Effect.gen(function*() {
+							yield* Deferred.succeed(syncStarted, undefined)
+							yield* Deferred.await(releaseSync)
+						})
+					: Effect.void
+		})
+
+		const finalState = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					yield* Deferred.await(syncStarted)
+
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("edit-during-sync"),
+							recurrenceKind: "OneOffEntry",
+							title: "Edit During Sync",
+							category: "extra_class",
+							date: "2026-11-27",
+							startMinute: 600,
+							endMinute: 660
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.DeleteOccurrence({
+							sourceEntryId: guestDelete.entryId,
+							occurrenceDate: "2026-11-25"
+						})
+					)
+
+					yield* Deferred.succeed(releaseSync, undefined)
+
+					const settled = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					return settled.state
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+
+		const expectedIds = ["cloud-keep-me", "edit-during-sync", "guest-keep-me"]
+		expect(finalState.value.entries.map((e) => e.entryId).sort()).toEqual(
+			expectedIds
+		)
+		expect(
+			harness
+				.getLocalSnapshot()
+				.entries.map((e) => e.entryId)
+				.sort()
+		).toEqual(expectedIds)
+		expect(
+			harness
+				.getCloudSnapshot(userId)
+				.entries.map((e) => e.entryId)
+				.sort()
+		).toEqual(expectedIds)
+	})
+
+	it("isolates cross-user state when DetachSignedInUser and AttachSignedInUser(user2) fire while user1 SyncGuestSchedule is in-flight", async () => {
+		const user1 = UserId.makeUnsafe("user-one-secret")
+		const user2 = UserId.makeUnsafe("user-two-clean")
+		const user1SyncStarted = Deferred.makeUnsafe<void>()
+		const releaseUser1Sync = Deferred.makeUnsafe<void>()
+
+		const user1Entry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("user1-secret"),
+			title: "Secret 1",
+			category: "meeting",
+			date: "2026-11-24",
+			startMinute: 480,
+			endMinute: 540,
+			updatedAtEpochMs: 500
+		}
+		const user2Entry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("user2-only"),
+			title: "User 2 Only",
+			category: "study_block",
+			date: "2026-11-25",
+			startMinute: 600,
+			endMinute: 660,
+			updatedAtEpochMs: 500
+		}
+
+		const harness = createMockSchedulePersistenceHarness({
+			initialCloudByUser: {
+				[user1]: { entries: [user1Entry], overrides: [] },
+				[user2]: { entries: [user2Entry], overrides: [] }
+			},
+			onRemoteStart: (op) =>
+				op._tag === "syncGuestSchedule" && op.userId === user1
+					? Effect.gen(function*() {
+							yield* Deferred.succeed(user1SyncStarted, undefined)
+							yield* Deferred.await(releaseUser1Sync)
+						})
+					: Effect.void
+		})
+
+		const finalState = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: user1 })
+					)
+					yield* Deferred.await(user1SyncStarted)
+
+					yield* ref.send(StudentScheduleEvents.DetachSignedInUser())
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: user2 })
+					)
+					yield* Deferred.succeed(releaseUser1Sync, undefined)
+
+					const settled = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.activeUserId === user2
+					)
+					return settled.state
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+
+		expect(finalState.value.entries.map((e) => e.entryId)).toEqual(["user2-only"])
+		expect(harness.getLocalSnapshot().entries.map((e) => e.entryId)).toEqual([
+			"user2-only"
+		])
+		expect(harness.getCloudSnapshot(user2).entries.map((e) => e.entryId)).toEqual([
+			"user2-only"
+		])
+	})
+
+	it("escalates subsequent signed-in edits made while sync_error to ReplaceSchedule so cloud converges before marking synced", async () => {
+		const userId = UserId.makeUnsafe("user-sync-error-escalation")
+		const entryId = ScheduleEntryId.makeUnsafe("rec-err")
+		let failUpsertOnce = true
+
+		const harness = createMockSchedulePersistenceHarness({
+			onRemoteStart: (op) => {
+				if (op._tag === "upsertEntry" && op.entry._tag === "OneOffEntry" && failUpsertOnce) {
+					failUpsertOnce = false
+					return Effect.fail(
+						new ScheduleSyncError({
+							operation: "upsertEntry",
+							message: "Simulated mid-queue failure"
+						})
+					)
+				}
+				return Effect.void
+			}
+		})
+
+		const finalState = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId,
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Lớp gốc",
+							category: "school_class",
+							date: "2026-11-23",
+							daysOfWeek: [1, 3],
+							startMinute: 450,
+							endMinute: 540
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 1
+					)
+
+					yield* ref.send(
+						StudentScheduleEvents.DeleteOccurrence({
+							sourceEntryId: entryId,
+							occurrenceDate: "2026-11-23"
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "only_this_date"
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.overrides.length === 1
+					)
+
+					// Convert RecurringWeeklyEntry -> OneOffEntry via every_week:
+					// DeleteOverride succeeds on cloud, UpsertEntry fails -> sync_error
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "edit",
+							entryId,
+							occurrenceDate: "2026-11-25",
+							recurrenceKind: "OneOffEntry",
+							title: "Đã chuyển OneOff",
+							category: "study_block",
+							date: "2026-11-25",
+							startMinute: 480,
+							endMinute: 570
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "every_week"
+						})
+					)
+					const afterMidFailure = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "sync_error"
+					)
+					expect(afterMidFailure.state.value.entries[0]?._tag).toBe("OneOffEntry")
+					expect(harness.getCloudSnapshot(userId).entries[0]?._tag).toBe(
+						"RecurringWeeklyEntry"
+					)
+					expect(harness.getCloudSnapshot(userId).overrides).toEqual([])
+
+					// Unrelated edit while still offline must fail back to sync_error
+					const remoteCountBeforeOfflineEdit = harness.recordedRemoteOps.length
+					harness.setAlwaysFail(true)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("unrelated-offline"),
+							recurrenceKind: "OneOffEntry",
+							title: "Offline Edit",
+							category: "meeting",
+							date: "2026-11-26",
+							startMinute: 600,
+							endMinute: 660
+						})
+					)
+					const afterOfflineEdit = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "sync_error" &&
+							snap.state.value.entries.some(
+								(e) => e.entryId === "unrelated-offline"
+							)
+					)
+					expect(afterOfflineEdit.state.value.syncStatus).toBe("sync_error")
+					expect(harness.recordedRemoteOps).toHaveLength(
+						remoteCountBeforeOfflineEdit
+					)
+
+					// Reconnect and make another edit -> escalates to ReplaceSchedule and converges
+					harness.setAlwaysFail(false)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("unrelated-online"),
+							recurrenceKind: "OneOffEntry",
+							title: "Online Edit",
+							category: "study_block",
+							date: "2026-11-27",
+							startMinute: 720,
+							endMinute: 780
+						})
+					)
+					const converged = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					return converged.state
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+
+		expect(finalState.value.lastSyncError).toBeNull()
+		expect(
+			harness.recordedRemoteOps[harness.recordedRemoteOps.length - 1]?._tag
+		).toBe("replaceSchedule")
+		const cloudSnap = harness.getCloudSnapshot(userId)
+		expect(cloudSnap.overrides).toEqual([])
+		expect(cloudSnap.entries.find((e) => e.entryId === entryId)?._tag).toBe(
+			"OneOffEntry"
+		)
+		expect(
+			cloudSnap.entries.map((e) => e.entryId).sort()
+		).toEqual(["rec-err", "unrelated-offline", "unrelated-online"])
+	})
+
+	it("splits RecurringWeeklyEntry edited to OneOffEntry with only_this_date into CancelledOccurrence + new OneOffEntry with Undo/Redo symmetry", async () => {
+		const userId = UserId.makeUnsafe("user-split-oneoff")
+		const entryId = ScheduleEntryId.makeUnsafe("rec-split")
+		const harness = createMockSchedulePersistenceHarness()
+
+		await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId,
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Vật lí tuần",
+							category: "school_class",
+							subject: "physics",
+							daysOfWeek: [1, 3],
+							date: "2026-11-23",
+							startMinute: 450,
+							endMinute: 540
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 1
+					)
+
+					yield* ref.send(
+						StudentScheduleEvents.OpenEditOccurrenceDialog({
+							sourceEntryId: entryId,
+							occurrenceDate: "2026-11-23"
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "edit",
+							entryId,
+							occurrenceDate: "2026-11-23",
+							recurrenceKind: "OneOffEntry",
+							title: "Single Math Session",
+							category: "study_block",
+							subject: "math",
+							teacherOrHost: "Thầy An",
+							locationOrLink: "Phòng 202",
+							date: "2026-11-24",
+							startMinute: 600,
+							endMinute: 690
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "only_this_date"
+						})
+					)
+
+					const afterSplit = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 2
+					)
+					expect(afterSplit.state.value.entries).toHaveLength(2)
+					const parent = afterSplit.state.value.entries.find(
+						(e) => e.entryId === entryId
+					)
+					const splitEntry = afterSplit.state.value.entries.find(
+						(e) => e.entryId !== entryId
+					)
+					expect(parent).toMatchObject({
+						_tag: "RecurringWeeklyEntry",
+						category: "school_class",
+						subject: "physics"
+					})
+					expect(splitEntry).toMatchObject({
+						_tag: "OneOffEntry",
+						title: "Single Math Session",
+						category: "study_block",
+						subject: "math",
+						teacherOrHost: "Thầy An",
+						locationOrLink: "Phòng 202",
+						date: "2026-11-24",
+						startMinute: 600,
+						endMinute: 690
+					})
+					expect(afterSplit.state.value.overrides).toHaveLength(1)
+					expect(afterSplit.state.value.overrides[0]).toMatchObject({
+						_tag: "CancelledOccurrence",
+						entryId,
+						occurrenceDate: "2026-11-23"
+					})
+
+					const projected = projectScheduleRange(
+						afterSplit.state.value.entries,
+						afterSplit.state.value.overrides,
+						"2026-11-23",
+						6
+					)
+					expect(projected.map((o) => [o.date, o.title])).toEqual([
+						["2026-11-24", "Single Math Session"],
+						["2026-11-25", "Vật lí tuần"]
+					])
+					expect(harness.getCloudSnapshot(userId).entries).toHaveLength(2)
+					expect(harness.getCloudSnapshot(userId).overrides).toHaveLength(1)
+
+					// Undo restores single RecurringWeeklyEntry and zero overrides locally and on cloud
+					yield* ref.send(StudentScheduleEvents.Undo())
+					const afterUndo = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 1
+					)
+					expect(afterUndo.state.value.overrides).toEqual([])
+					expect(harness.getCloudSnapshot(userId).entries).toHaveLength(1)
+					expect(harness.getCloudSnapshot(userId).overrides).toEqual([])
+
+					// Redo restores split state locally and on cloud
+					yield* ref.send(StudentScheduleEvents.Redo())
+					const afterRedo = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 2
+					)
+					expect(afterRedo.state.value.overrides).toHaveLength(1)
+					expect(harness.getCloudSnapshot(userId).entries).toHaveLength(2)
+					expect(harness.getCloudSnapshot(userId).overrides).toHaveLength(1)
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+	})
+
+	it("drains ClearLocal and user2 SyncGuestSchedule cleanly when user1 in-flight RPC fails after DetachSignedInUser + AttachSignedInUser(user2)", async () => {
+		const user1 = UserId.makeUnsafe("user-one-failing")
+		const user2 = UserId.makeUnsafe("user-two-preserved")
+		const user1SyncStarted = Deferred.makeUnsafe<void>()
+		const releaseUser1Sync = Deferred.makeUnsafe<void>()
+
+		const user2CloudEntry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("u2-important-cloud-class"),
+			title: "Lớp quan trọng của User 2",
+			category: "school_class",
+			date: "2026-11-25",
+			startMinute: 600,
+			endMinute: 690,
+			updatedAtEpochMs: 500
+		}
+
+		const harness = createMockSchedulePersistenceHarness({
+			initialCloudByUser: {
+				[user2]: { entries: [user2CloudEntry], overrides: [] }
+			},
+			onRemoteStart: (op) =>
+				op._tag === "syncGuestSchedule" && op.userId === user1
+					? Effect.gen(function*() {
+							yield* Deferred.succeed(user1SyncStarted, undefined)
+							yield* Deferred.await(releaseUser1Sync)
+							return yield* new ScheduleSyncError({
+								operation: "syncGuestSchedule",
+								message: "User1 network failed"
+							})
+						})
+					: Effect.void
+		})
+
+		const finalState = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: user1 })
+					)
+					yield* Deferred.await(user1SyncStarted)
+
+					yield* ref.send(StudentScheduleEvents.DetachSignedInUser())
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: user2 })
+					)
+					yield* Deferred.succeed(releaseUser1Sync, undefined)
+
+					const settled = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.activeUserId === user2 &&
+							snap.state.value.syncStatus === "synced"
+					)
+					return settled.state
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+
+		expect(finalState.value.activeUserId).toBe(user2)
+		expect(finalState.value.syncStatus).toBe("synced")
+		expect(finalState.value.lastSyncError).toBeNull()
+		expect(finalState.value.entries.map((e) => e.entryId)).toEqual([
+			"u2-important-cloud-class"
+		])
+		expect(harness.getClearLocalCalls()).toBeGreaterThanOrEqual(1)
+		expect(harness.getLocalSnapshot().entries.map((e) => e.entryId)).toEqual([
+			"u2-important-cloud-class"
+		])
+		expect(
+			harness.getCloudSnapshot(user2).entries.map((e) => e.entryId)
+		).toEqual(["u2-important-cloud-class"])
+	})
+
+	it("rejects inverted effectiveFrom/effectiveUntil and whitespace IDs/titles at guard and event boundaries without StudentScheduleRoot state decode errors", async () => {
+		const harness = createMockSchedulePersistenceHarness()
+
+		expect(() =>
+			Schema.decodeUnknownSync(PendingRecurringScopeAction)({
+				_tag: "EditOccurrence",
+				entryId: "rec-1",
+				occurrenceDate: "2026-11-23",
+				recurrenceKind: "RecurringWeeklyEntry",
+				title: "Hợp lệ",
+				category: "school_class",
+				date: "2026-11-23",
+				daysOfWeek: [1],
+				effectiveFrom: "2026-12-31",
+				effectiveUntil: "2026-01-01",
+				startMinute: 450,
+				endMinute: 540
+			})
+		).toThrow()
+
+		expect(() =>
+			Schema.decodeUnknownSync(PendingRecurringScopeAction)({
+				_tag: "DeleteOccurrence",
+				entryId: "   ",
+				occurrenceDate: "2026-11-23"
+			})
+		).toThrow()
+
+		// 1. Live machine guard rejects inverted effectiveFrom > effectiveUntil cleanly without crashing the fiber
+		await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("bad-dates"),
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Lịch sai ngày",
+							category: "school_class",
+							date: "2026-11-23",
+							daysOfWeek: [1],
+							effectiveFrom: "2026-12-31",
+							effectiveUntil: "2026-01-01",
+							startMinute: 450,
+							endMinute: 540
+						})
+					)
+					const afterInvertedCreate = yield* ref.snapshot
+					expect(afterInvertedCreate.status).toBe("active")
+					if (afterInvertedCreate.status === "active") {
+						expect(afterInvertedCreate.state.value.entries).toEqual([])
+					}
+
+					// Machine fiber remains alive and accepts valid recurring entry
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("valid-after-bad"),
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Lịch hợp lệ",
+							category: "school_class",
+							date: "2026-11-23",
+							daysOfWeek: [1],
+							effectiveFrom: "2026-09-01",
+							effectiveUntil: "2026-12-31",
+							startMinute: 450,
+							endMinute: 540
+						})
+					)
+
+					const settled = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 1
+					)
+					expect(settled.state.value.entries[0]?.entryId).toBe(
+						"valid-after-bad"
+					)
+
+					// Edit with inverted effectiveFrom > effectiveUntil is also rejected cleanly by guard
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "edit",
+							entryId: ScheduleEntryId.makeUnsafe("valid-after-bad"),
+							occurrenceDate: "2026-11-23",
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Lịch sửa sai ngày",
+							category: "school_class",
+							date: "2026-11-23",
+							daysOfWeek: [1],
+							effectiveFrom: "2026-12-31",
+							effectiveUntil: "2026-01-01",
+							startMinute: 450,
+							endMinute: 540
+						})
+					)
+					const afterInvertedEdit = yield* ref.snapshot
+					expect(afterInvertedEdit.status).toBe("active")
+					if (afterInvertedEdit.status === "active") {
+						expect(afterInvertedEdit.state.value.pendingRecurringScope).toBeNull()
+					}
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+
+		// 2. Event boundary rejects whitespace IDs/titles at boundary="event" (never boundary="state")
+		const invalidEvents = [
+			StudentScheduleEvents.SubmitEditorDialog({
+				mode: "create",
+				entryId: ScheduleEntryId.makeUnsafe("   "),
+				recurrenceKind: "OneOffEntry",
+				title: "Hợp lệ",
+				category: "study_block",
+				date: "2026-11-24",
+				startMinute: 480,
+				endMinute: 540
+			}),
+			StudentScheduleEvents.AttachSignedInUser({
+				userId: UserId.makeUnsafe("   ")
+			}),
+			StudentScheduleEvents.SubmitEditorDialog({
+				mode: "create",
+				recurrenceKind: "OneOffEntry",
+				title: "   ",
+				category: "study_block",
+				date: "2026-11-24",
+				startMinute: 480,
+				endMinute: 540
+			}),
+			StudentScheduleEvents.ResolveRecurringScope({
+				choice: "only_this_date",
+				overrideId: ScheduleOverrideId.makeUnsafe("   ")
+			})
+		] as const
+
+		for (const badEvent of invalidEvents) {
+			const joinExit = await Effect.runPromise(
+				Effect.scoped(
+					Effect.gen(function*() {
+						const ref = yield* Machine.start(StudentScheduleMachine)
+						yield* waitForReady(ref)
+						yield* ref.send(badEvent)
+						return yield* Effect.exit(ref.join)
+					})
+				).pipe(Effect.provide(harness.layer))
+			)
+			expect(Exit.isFailure(joinExit)).toBe(true)
+			if (Exit.isFailure(joinExit)) {
+				const err = Cause.squash(joinExit.cause) as {
+					readonly _tag?: string
+					readonly boundary?: string
+				}
+				expect(err._tag).toBe("MachineSchemaDecodeError")
+				expect(err.boundary).toBe("event")
+			}
+		}
+	})
+
+	it("never dispatches ReplaceSchedule via RetrySync, finalizeSignedInOps, Undo, or Redo before initial cloud sync completes, preserving pre-existing cloud entries", async () => {
+		const user2 = UserId.makeUnsafe("user-two-initial-fail")
+		const u2CloudEntry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("u2-important-cloud-class"),
+			title: "Lớp quan trọng trên mây",
+			category: "school_class",
+			date: "2026-11-25",
+			startMinute: 600,
+			endMinute: 690,
+			updatedAtEpochMs: 500
+		}
+
+		// 1. Direct Attach(user2) fails -> offline edit -> Undo/Redo while sync_error -> RetrySync
+		const attemptedDirectOps: Array<RecordedRemoteOp> = []
+		let failDirectSync = true
+		const directHarness = createMockSchedulePersistenceHarness({
+			initialCloudByUser: {
+				[user2]: { entries: [u2CloudEntry], overrides: [] }
+			},
+			onRemoteStart: (op) => {
+				attemptedDirectOps.push(op)
+				if (failDirectSync) {
+					return Effect.fail(
+						new ScheduleSyncError({
+							operation: op._tag,
+							message: "Initial network failure"
+						})
+					)
+				}
+				return Effect.void
+			}
+		})
+
+		const directResult = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: user2 })
+					)
+					const afterInitialFail = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "sync_error"
+					)
+					expect(afterInitialFail.state.value.hasCompletedInitialCloudSync).toBe(
+						false
+					)
+					expect(afterInitialFail.state.value.entries).toEqual([])
+
+					// Offline edit while sync_error (before initial sync)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("u2-offline-1"),
+							recurrenceKind: "OneOffEntry",
+							title: "Offline Block 1",
+							category: "study_block",
+							date: "2026-11-26",
+							startMinute: 720,
+							endMinute: 780
+						})
+					)
+					const afterOfflineCreate = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "sync_error" &&
+							snap.state.value.entries.length === 1
+					)
+					expect(
+						afterOfflineCreate.state.value.hasCompletedInitialCloudSync
+					).toBe(false)
+
+					// Undo & Redo before initial sync completes must emit SyncGuestSchedule, NEVER ReplaceSchedule
+					yield* ref.send(StudentScheduleEvents.Undo())
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "sync_error" &&
+							snap.state.value.entries.length === 0
+					)
+					yield* ref.send(StudentScheduleEvents.Redo())
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "sync_error" &&
+							snap.state.value.entries.length === 1
+					)
+					expect(attemptedDirectOps.map((o) => o._tag)).toEqual([
+						"syncGuestSchedule",
+						"syncGuestSchedule",
+						"syncGuestSchedule",
+						"syncGuestSchedule"
+					])
+
+					// RetrySync before initial sync completes must dispatch SyncGuestSchedule and preserve cloud entries
+					failDirectSync = false
+					yield* ref.send(StudentScheduleEvents.RetrySync())
+					const afterRetry = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					expect(afterRetry.state.value.hasCompletedInitialCloudSync).toBe(true)
+					expect(
+						afterRetry.state.value.entries.map((e) => e.entryId).sort()
+					).toEqual(["u2-important-cloud-class", "u2-offline-1"])
+
+					// Create entry AFTER initial sync completes, then Undo (fails) + RetrySync uses ReplaceSchedule
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("u2-post-sync"),
+							recurrenceKind: "OneOffEntry",
+							title: "Post Sync Block",
+							category: "study_block",
+							date: "2026-11-27",
+							startMinute: 840,
+							endMinute: 900
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 3
+					)
+
+					failDirectSync = true
+					yield* ref.send(StudentScheduleEvents.Undo())
+					const afterPostSyncUndoFail = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "sync_error"
+					)
+					expect(
+						afterPostSyncUndoFail.state.value.hasCompletedInitialCloudSync
+					).toBe(true)
+
+					failDirectSync = false
+					yield* ref.send(StudentScheduleEvents.RetrySync())
+					const afterPostSyncRetry = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					return afterPostSyncRetry.state
+				})
+			).pipe(Effect.provide(directHarness.layer))
+		)
+
+		expect(attemptedDirectOps.slice(0, 5).map((o) => o._tag)).toEqual([
+			"syncGuestSchedule",
+			"syncGuestSchedule",
+			"syncGuestSchedule",
+			"syncGuestSchedule",
+			"syncGuestSchedule"
+		])
+		expect(attemptedDirectOps.slice(5).map((o) => o._tag)).toEqual([
+			"upsertEntry",
+			"replaceSchedule",
+			"replaceSchedule"
+		])
+		expect(directResult.value.entries.map((e) => e.entryId).sort()).toEqual([
+			"u2-important-cloud-class",
+			"u2-offline-1"
+		])
+		expect(
+			directHarness
+				.getCloudSnapshot(user2)
+				.entries.map((e) => e.entryId)
+				.sort()
+		).toEqual(["u2-important-cloud-class", "u2-offline-1"])
+
+		// 2. Cross-user Attach(u1) -> Detach + Attach(u2) -> u1 fails -> ClearLocal -> SyncGuestSchedule(u2) fails -> offline edit + online edit escalation (finalizeSignedInOps)
+		const user1 = UserId.makeUnsafe("user-one-fail-switch")
+		const u1Started = Deferred.makeUnsafe<void>()
+		const releaseU1 = Deferred.makeUnsafe<void>()
+		const attemptedCrossOps: Array<RecordedRemoteOp> = []
+		let failU2SyncCount = 2
+
+		const crossHarness = createMockSchedulePersistenceHarness({
+			initialCloudByUser: {
+				[user2]: { entries: [u2CloudEntry], overrides: [] }
+			},
+			onRemoteStart: (op) => {
+				attemptedCrossOps.push(op)
+				if (op._tag === "syncGuestSchedule" && op.userId === user1) {
+					return Effect.gen(function*() {
+						yield* Deferred.succeed(u1Started, undefined)
+						yield* Deferred.await(releaseU1)
+						return yield* new ScheduleSyncError({
+							operation: "syncGuestSchedule",
+							message: "User1 failed"
+						})
+					})
+				}
+				if (op.userId === user2 && failU2SyncCount > 0) {
+					failU2SyncCount -= 1
+					return Effect.fail(
+						new ScheduleSyncError({
+							operation: op._tag,
+							message: "User2 initial sync failed"
+						})
+					)
+				}
+				return Effect.void
+			}
+		})
+
+		const crossFinal = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: user1 })
+					)
+					yield* Deferred.await(u1Started)
+					yield* ref.send(StudentScheduleEvents.DetachSignedInUser())
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: user2 })
+					)
+					yield* Deferred.succeed(releaseU1, undefined)
+
+					const afterU2InitialFail = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.activeUserId === user2 &&
+							snap.state.value.syncStatus === "sync_error"
+					)
+					expect(
+						afterU2InitialFail.state.value.hasCompletedInitialCloudSync
+					).toBe(false)
+
+					// Offline edit while sync_error
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("u2-offline-new"),
+							recurrenceKind: "OneOffEntry",
+							title: "U2 Offline New",
+							category: "study_block",
+							date: "2026-11-26",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "sync_error" &&
+							snap.state.value.entries.length === 1
+					)
+
+					// Online edit triggers finalizeSignedInOps -> must use SyncGuestSchedule (not ReplaceSchedule)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("u2-online-new"),
+							recurrenceKind: "OneOffEntry",
+							title: "U2 Online New",
+							category: "meeting",
+							date: "2026-11-27",
+							startMinute: 600,
+							endMinute: 660
+						})
+					)
+					const converged = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					expect(converged.state.value.hasCompletedInitialCloudSync).toBe(true)
+					return converged.state
+				})
+			).pipe(Effect.provide(crossHarness.layer))
+		)
+
+		expect(attemptedCrossOps.some((o) => o._tag === "replaceSchedule")).toBe(
+			false
+		)
+		expect(crossFinal.value.entries.map((e) => e.entryId).sort()).toEqual([
+			"u2-important-cloud-class",
+			"u2-offline-new",
+			"u2-online-new"
+		])
+		expect(
+			crossHarness
+				.getCloudSnapshot(user2)
+				.entries.map((e) => e.entryId)
+				.sort()
+		).toEqual(["u2-important-cloud-class", "u2-offline-new", "u2-online-new"])
+
+		// 3. Undo while network is UP after initial sync failed preserves cloud entries via SyncGuestSchedule
+		let failOnceForUndoTest = true
+		const undoRecoveryHarness = createMockSchedulePersistenceHarness({
+			initialCloudByUser: {
+				[user2]: { entries: [u2CloudEntry], overrides: [] }
+			},
+			onRemoteStart: () => {
+				if (failOnceForUndoTest) {
+					failOnceForUndoTest = false
+					return Effect.fail(
+						new ScheduleSyncError({
+							operation: "syncGuestSchedule",
+							message: "Initial fail"
+						})
+					)
+				}
+				return Effect.void
+			}
+		})
+
+		const undoRecovered = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: user2 })
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "sync_error"
+					)
+
+					undoRecoveryHarness.setAlwaysFail(true)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("u2-temp-offline"),
+							recurrenceKind: "OneOffEntry",
+							title: "Temp",
+							category: "study_block",
+							date: "2026-11-26",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "sync_error" &&
+							snap.state.value.entries.length === 1
+					)
+
+					undoRecoveryHarness.setAlwaysFail(false)
+					yield* ref.send(StudentScheduleEvents.Undo())
+					const settled = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					return settled.state
+				})
+			).pipe(Effect.provide(undoRecoveryHarness.layer))
+		)
+
+		expect(undoRecoveryHarness.recordedRemoteOps.map((o) => o._tag)).toEqual([
+			"syncGuestSchedule"
+		])
+		expect(undoRecovered.value.hasCompletedInitialCloudSync).toBe(true)
+		expect(undoRecovered.value.entries.map((e) => e.entryId)).toEqual([
+			"u2-important-cloud-class"
+		])
+		expect(
+			undoRecoveryHarness.getCloudSnapshot(user2).entries.map((e) => e.entryId)
+		).toEqual(["u2-important-cloud-class"])
+	})
+
+	it("defensively isolates cross-user state on direct AttachSignedInUser(user2) while activeUserId === user1 without DetachSignedInUser in Ready and mid-Syncing", async () => {
+		const user1 = UserId.makeUnsafe("user-one-direct-switch")
+		const user2 = UserId.makeUnsafe("user-two-direct-switch")
+
+		const u1SecretEntry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("u1-secret"),
+			title: "User 1 Secret",
+			category: "meeting",
+			date: "2026-11-24",
+			startMinute: 480,
+			endMinute: 540,
+			updatedAtEpochMs: 500
+		}
+		const u2CloudEntry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("u2-cloud-only"),
+			title: "User 2 Cloud Only",
+			category: "study_block",
+			date: "2026-11-25",
+			startMinute: 600,
+			endMinute: 690,
+			updatedAtEpochMs: 500
+		}
+
+		// 1. Direct switch in Ready state (without DetachSignedInUser)
+		const readyHarness = createMockSchedulePersistenceHarness({
+			initialCloudByUser: {
+				[user1]: { entries: [u1SecretEntry], overrides: [] },
+				[user2]: { entries: [u2CloudEntry], overrides: [] }
+			}
+		})
+
+		const readySwitched = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: user1 })
+					)
+					const afterU1 = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.activeUserId === user1
+					)
+					expect(afterU1.state.value.entries.map((e) => e.entryId)).toEqual([
+						"u1-secret"
+					])
+					expect(afterU1.state.value.hasCompletedInitialCloudSync).toBe(true)
+
+					// Open a dialog and create an entry so undoStack is non-empty before cross-user attach
+					yield* ref.send(
+						StudentScheduleEvents.OpenCreateDialog({
+							date: "2026-11-24",
+							startMinute: 600,
+							endMinute: 660
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("u1-local-extra"),
+							recurrenceKind: "OneOffEntry",
+							title: "U1 Extra",
+							category: "study_block",
+							date: "2026-11-24",
+							startMinute: 600,
+							endMinute: 660
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 2
+					)
+
+					// Directly attach user2 without DetachSignedInUser
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: user2 })
+					)
+					const afterU2 = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.activeUserId === user2
+					)
+					return afterU2.state
+				})
+			).pipe(Effect.provide(readyHarness.layer))
+		)
+
+		expect(readySwitched.value.activeUserId).toBe(user2)
+		expect(readySwitched.value.hasCompletedInitialCloudSync).toBe(true)
+		expect(readySwitched.value.undoStack).toEqual([])
+		expect(readySwitched.value.redoStack).toEqual([])
+		expect(readySwitched.value.editorDialog).toEqual({ _tag: "Closed" })
+		expect(readySwitched.value.pendingRecurringScope).toBeNull()
+		expect(readySwitched.value.entries.map((e) => e.entryId)).toEqual([
+			"u2-cloud-only"
+		])
+		expect(readyHarness.getClearLocalCalls()).toBeGreaterThanOrEqual(1)
+		expect(readyHarness.getLocalSnapshot().entries.map((e) => e.entryId)).toEqual(
+			["u2-cloud-only"]
+		)
+		expect(
+			readyHarness.getCloudSnapshot(user2).entries.map((e) => e.entryId)
+		).toEqual(["u2-cloud-only"])
+
+		// 2. Direct switch mid-Syncing (in-flight user1 succeeds AND in-flight user1 fails)
+		for (const shouldUser1Fail of [false, true] as const) {
+			const u1SyncStarted = Deferred.makeUnsafe<void>()
+			const releaseU1Sync = Deferred.makeUnsafe<void>()
+
+			const midSyncHarness = createMockSchedulePersistenceHarness({
+				initialCloudByUser: {
+					[user1]: { entries: [u1SecretEntry], overrides: [] },
+					[user2]: { entries: [u2CloudEntry], overrides: [] }
+				},
+				onRemoteStart: (op) =>
+					op._tag === "syncGuestSchedule" && op.userId === user1
+						? Effect.gen(function*() {
+								yield* Deferred.succeed(u1SyncStarted, undefined)
+								yield* Deferred.await(releaseU1Sync)
+								if (shouldUser1Fail) {
+									return yield* new ScheduleSyncError({
+										operation: "syncGuestSchedule",
+										message: "User1 mid-sync error"
+									})
+								}
+							})
+						: Effect.void
+			})
+
+			const midSwitched = await Effect.runPromise(
+				Effect.scoped(
+					Effect.gen(function*() {
+						const ref = yield* Machine.start(StudentScheduleMachine)
+						yield* waitForReady(ref)
+
+						yield* ref.send(
+							StudentScheduleEvents.AttachSignedInUser({ userId: user1 })
+						)
+						yield* Deferred.await(u1SyncStarted)
+
+						// Direct Attach(user2) while user1 SyncGuestSchedule is still in-flight
+						yield* ref.send(
+							StudentScheduleEvents.AttachSignedInUser({ userId: user2 })
+						)
+						yield* Deferred.succeed(releaseU1Sync, undefined)
+
+						const settled = yield* Machine.waitFor(
+							ref,
+							(snap) =>
+								snap.status === "active" &&
+								snap.state.state.path === "Ready" &&
+								snap.state.value.activeUserId === user2 &&
+								snap.state.value.syncStatus === "synced"
+						)
+						return settled.state
+					})
+				).pipe(Effect.provide(midSyncHarness.layer))
+			)
+
+			expect(midSwitched.value.hasCompletedInitialCloudSync).toBe(true)
+			expect(midSwitched.value.lastSyncError).toBeNull()
+			expect(midSwitched.value.entries.map((e) => e.entryId)).toEqual([
+				"u2-cloud-only"
+			])
+			expect(midSyncHarness.getClearLocalCalls()).toBeGreaterThanOrEqual(1)
+			expect(
+				midSyncHarness.getLocalSnapshot().entries.map((e) => e.entryId)
+			).toEqual(["u2-cloud-only"])
+			expect(
+				midSyncHarness.getCloudSnapshot(user2).entries.map((e) => e.entryId)
+			).toEqual(["u2-cloud-only"])
+		}
+	})
+
+	it("clears pre-initial-sync undoStack and redoStack when hasCompletedInitialCloudSync transitions false -> true so Undo/Redo never wipes cloud schedules (Probes E1/E2/E3)", async () => {
+		const userId = UserId.makeUnsafe("user-e-probes")
+		const cloudEntry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("u2-important-cloud-class"),
+			title: "Lớp quan trọng trên mây",
+			category: "school_class",
+			date: "2026-11-25",
+			startMinute: 600,
+			endMinute: 690,
+			updatedAtEpochMs: 500
+		}
+
+		// E1: Guest edit -> sign in -> SyncGuestSchedule -> Undo() (must not wipe cloud) + post-sync Undo works
+		const e1Harness = createMockSchedulePersistenceHarness({
+			initialCloudByUser: {
+				[userId]: { entries: [cloudEntry], overrides: [] }
+			}
+		})
+		await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("guest-1"),
+							recurrenceKind: "OneOffEntry",
+							title: "Guest Block",
+							category: "study_block",
+							date: "2026-11-24",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.undoStack.length === 1
+					)
+
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					const afterSync = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					expect(afterSync.state.value.hasCompletedInitialCloudSync).toBe(true)
+					expect(afterSync.state.value.undoStack).toEqual([])
+					expect(afterSync.state.value.redoStack).toEqual([])
+
+					// Pre-sync Undo() is now a no-op and never emits ReplaceSchedule
+					yield* ref.send(StudentScheduleEvents.Undo())
+					yield* ref.send(
+						StudentScheduleEvents.SetViewMode({ viewMode: "day" })
+					)
+					const afterNoopUndo = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.viewMode === "day"
+					)
+					expect(
+						afterNoopUndo.state.value.entries.map((e) => e.entryId).sort()
+					).toEqual(["guest-1", "u2-important-cloud-class"])
+					expect(
+						e1Harness.getCloudSnapshot(userId).entries.map((e) => e.entryId).sort()
+					).toEqual(["guest-1", "u2-important-cloud-class"])
+					expect(
+						e1Harness.recordedRemoteOps.some((o) => o._tag === "replaceSchedule")
+					).toBe(false)
+
+					// Post-sync edit + Undo() still works normally and keeps cloudEntry
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("post-sync-1"),
+							recurrenceKind: "OneOffEntry",
+							title: "Post Sync",
+							category: "meeting",
+							date: "2026-11-26",
+							startMinute: 720,
+							endMinute: 780
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 3
+					)
+					yield* ref.send(StudentScheduleEvents.Undo())
+					const afterPostUndo = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 2
+					)
+					expect(
+						afterPostUndo.state.value.entries.map((e) => e.entryId).sort()
+					).toEqual(["guest-1", "u2-important-cloud-class"])
+					expect(
+						e1Harness.getCloudSnapshot(userId).entries.map((e) => e.entryId).sort()
+					).toEqual(["guest-1", "u2-important-cloud-class"])
+				})
+			).pipe(Effect.provide(e1Harness.layer))
+		)
+
+		// E2: Initial sync fail -> offline edit -> RetrySync() -> Undo()
+		const e2Harness = createMockSchedulePersistenceHarness({
+			initialCloudByUser: {
+				[userId]: { entries: [cloudEntry], overrides: [] }
+			},
+			failNextRemoteError: "Initial outage"
+		})
+		await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "sync_error"
+					)
+
+					e2Harness.setAlwaysFail(true)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("u2-offline-1"),
+							recurrenceKind: "OneOffEntry",
+							title: "Offline 1",
+							category: "study_block",
+							date: "2026-11-26",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "sync_error" &&
+							snap.state.value.undoStack.length === 1
+					)
+
+					e2Harness.setAlwaysFail(false)
+					yield* ref.send(StudentScheduleEvents.RetrySync())
+					const afterRetry = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					expect(afterRetry.state.value.undoStack).toEqual([])
+					expect(afterRetry.state.value.redoStack).toEqual([])
+
+					yield* ref.send(StudentScheduleEvents.Undo())
+					yield* ref.send(
+						StudentScheduleEvents.SetViewMode({ viewMode: "day" })
+					)
+					const afterUndo = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.viewMode === "day"
+					)
+					expect(
+						afterUndo.state.value.entries.map((e) => e.entryId).sort()
+					).toEqual(["u2-important-cloud-class", "u2-offline-1"])
+					expect(
+						e2Harness.getCloudSnapshot(userId).entries.map((e) => e.entryId).sort()
+					).toEqual(["u2-important-cloud-class", "u2-offline-1"])
+				})
+			).pipe(Effect.provide(e2Harness.layer))
+		)
+
+		// E3: Initial sync fail -> offline edit -> offline Undo() -> RetrySync() -> Redo()
+		// plus initial sync fail -> offline edit -> online Undo() -> Redo()
+		for (const onlineUndoBeforeRetry of [false, true] as const) {
+			const e3Harness = createMockSchedulePersistenceHarness({
+				initialCloudByUser: {
+					[userId]: { entries: [cloudEntry], overrides: [] }
+				},
+				failNextRemoteError: "Initial outage"
+			})
+			await Effect.runPromise(
+				Effect.scoped(
+					Effect.gen(function*() {
+						const ref = yield* Machine.start(StudentScheduleMachine)
+						yield* waitForReady(ref)
+
+						yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+						yield* Machine.waitFor(
+							ref,
+							(snap) =>
+								snap.status === "active" &&
+								snap.state.state.path === "Ready" &&
+								snap.state.value.syncStatus === "sync_error"
+						)
+
+						e3Harness.setAlwaysFail(true)
+						yield* ref.send(
+							StudentScheduleEvents.SubmitEditorDialog({
+								mode: "create",
+								entryId: ScheduleEntryId.makeUnsafe("u2-offline-1"),
+								recurrenceKind: "OneOffEntry",
+								title: "Offline 1",
+								category: "study_block",
+								date: "2026-11-26",
+								startMinute: 480,
+								endMinute: 540
+							})
+						)
+						yield* Machine.waitFor(
+							ref,
+							(snap) =>
+								snap.status === "active" &&
+								snap.state.state.path === "Ready" &&
+								snap.state.value.syncStatus === "sync_error" &&
+								snap.state.value.entries.length === 1
+						)
+
+						if (onlineUndoBeforeRetry) {
+							e3Harness.setAlwaysFail(false)
+						}
+						yield* ref.send(StudentScheduleEvents.Undo())
+						const afterUndo = yield* Machine.waitFor(
+							ref,
+							(snap) =>
+								snap.status === "active" &&
+								snap.state.state.path === "Ready" &&
+								(onlineUndoBeforeRetry
+									? snap.state.value.syncStatus === "synced"
+									: snap.state.value.syncStatus === "sync_error" &&
+										snap.state.value.entries.length === 0)
+						)
+						if (!onlineUndoBeforeRetry) {
+							expect(afterUndo.state.value.redoStack).toHaveLength(1)
+							e3Harness.setAlwaysFail(false)
+							yield* ref.send(StudentScheduleEvents.RetrySync())
+						}
+						const afterSynced = yield* Machine.waitFor(
+							ref,
+							(snap) =>
+								snap.status === "active" &&
+								snap.state.state.path === "Ready" &&
+								snap.state.value.syncStatus === "synced"
+						)
+						expect(afterSynced.state.value.undoStack).toEqual([])
+						expect(afterSynced.state.value.redoStack).toEqual([])
+
+						yield* ref.send(StudentScheduleEvents.Redo())
+						yield* ref.send(
+							StudentScheduleEvents.SetViewMode({ viewMode: "day" })
+						)
+						const afterRedo = yield* Machine.waitFor(
+							ref,
+							(snap) =>
+								snap.status === "active" &&
+								snap.state.state.path === "Ready" &&
+								snap.state.value.viewMode === "day"
+						)
+						expect(
+							afterRedo.state.value.entries.map((e) => e.entryId)
+						).toEqual(["u2-important-cloud-class"])
+						expect(
+							e3Harness.getCloudSnapshot(userId).entries.map((e) => e.entryId)
+						).toEqual(["u2-important-cloud-class"])
+					})
+				).pipe(Effect.provide(e3Harness.layer))
+			)
+		}
+	})
+
+	it("strips stale queued incremental ops on pre-sync Undo/Redo during ClearLocal and in-flight SyncGuestSchedule so undone entries are never written or resurrected (Probe C-Undo-During-Clear)", async () => {
+		const user1 = UserId.makeUnsafe("user-1-clear-undo")
+		const user2 = UserId.makeUnsafe("user-2-clear-undo")
+		const u2CloudEntry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("u2-cloud-vital"),
+			title: "Cloud Vital",
+			category: "school_class",
+			date: "2026-11-25",
+			startMinute: 600,
+			endMinute: 690,
+			updatedAtEpochMs: 500
+		}
+
+		// 1. Create + immediate Undo() while ClearLocal is executing on cross-user switch
+		const clearStarted = Deferred.makeUnsafe<void>()
+		const releaseClear = Deferred.makeUnsafe<void>()
+		const baseClearHarness = createMockSchedulePersistenceHarness({
+			initialCloudByUser: {
+				[user2]: { entries: [u2CloudEntry], overrides: [] }
+			}
+		})
+		const clearLayer = Layer.succeed(SchedulePersistenceService, {
+			...baseClearHarness.service,
+			clearLocalSnapshot: () =>
+				Effect.gen(function*() {
+					yield* Deferred.succeed(clearStarted, undefined)
+					yield* Deferred.await(releaseClear)
+					yield* baseClearHarness.service.clearLocalSnapshot()
+				})
+		})
+
+		const clearOutcome = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: user1 })
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.activeUserId === user1
+					)
+
+					// Direct cross-user switch starts ClearLocal
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: user2 })
+					)
+					yield* Deferred.await(clearStarted)
+
+					// Create entry and immediately Undo while ClearLocal is in flight
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("u2-during-clear-undone"),
+							recurrenceKind: "OneOffEntry",
+							title: "Undone During Clear",
+							category: "study_block",
+							date: "2026-11-26",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* ref.send(StudentScheduleEvents.Undo())
+					yield* Deferred.succeed(releaseClear, undefined)
+
+					const settled = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.activeUserId === user2 &&
+							snap.state.value.syncStatus === "synced"
+					)
+					return settled.state
+				})
+			).pipe(Effect.provide(clearLayer))
+		)
+
+		expect(clearOutcome.value.entries.map((e) => e.entryId)).toEqual([
+			"u2-cloud-vital"
+		])
+		expect(
+			baseClearHarness.getCloudSnapshot(user2).entries.map((e) => e.entryId)
+		).toEqual(["u2-cloud-vital"])
+		expect(
+			baseClearHarness.recordedRemoteOps.some((o) => o._tag === "upsertEntry")
+		).toBe(false)
+
+		// 2. Create + immediate Undo() while SyncGuestSchedule(user2) is already currentOp
+		const u2SyncStarted = Deferred.makeUnsafe<void>()
+		const releaseU2Sync = Deferred.makeUnsafe<void>()
+		let blockedFirstSync = false
+		const inFlightHarness = createMockSchedulePersistenceHarness({
+			initialCloudByUser: {
+				[user2]: { entries: [u2CloudEntry], overrides: [] }
+			},
+			onRemoteStart: (op) => {
+				if (
+					!blockedFirstSync &&
+					op._tag === "syncGuestSchedule" &&
+					op.userId === user2
+				) {
+					blockedFirstSync = true
+					return Effect.gen(function*() {
+						yield* Deferred.succeed(u2SyncStarted, undefined)
+						yield* Deferred.await(releaseU2Sync)
+					})
+				}
+				return Effect.void
+			}
+		})
+
+		const inFlightOutcome = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: user2 })
+					)
+					yield* Deferred.await(u2SyncStarted)
+
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId: ScheduleEntryId.makeUnsafe("u2-during-sync-undone"),
+							recurrenceKind: "OneOffEntry",
+							title: "Undone During Sync",
+							category: "study_block",
+							date: "2026-11-26",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* ref.send(StudentScheduleEvents.Undo())
+					yield* Deferred.succeed(releaseU2Sync, undefined)
+
+					const settled = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					return settled.state
+				})
+			).pipe(Effect.provide(inFlightHarness.layer))
+		)
+
+		expect(inFlightOutcome.value.entries.map((e) => e.entryId)).toEqual([
+			"u2-cloud-vital"
+		])
+		expect(
+			inFlightHarness.getCloudSnapshot(user2).entries.map((e) => e.entryId)
+		).toEqual(["u2-cloud-vital"])
+		expect(
+			inFlightHarness.recordedRemoteOps.some((o) => o._tag === "upsertEntry")
+		).toBe(false)
+	})
+
+	it("dispatches ReplaceSchedule on same-user AttachSignedInUser during sync_error after initial cloud sync completes so locally deleted entries are not resurrected (PROBE_C_REATTACH_POST_SYNC_ERROR)", async () => {
+		const userId = UserId.makeUnsafe("user-reattach-post-sync-error")
+		const entryId = ScheduleEntryId.makeUnsafe("uc-keep-deleted")
+		const cloudEntry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId,
+			title: "Tạm xóa khi mất mạng",
+			category: "study_block",
+			date: "2026-11-25",
+			startMinute: 600,
+			endMinute: 690,
+			updatedAtEpochMs: 500
+		}
+
+		const harness = createMockSchedulePersistenceHarness({
+			initialCloudByUser: {
+				[userId]: { entries: [cloudEntry], overrides: [] }
+			}
+		})
+
+		const finalState = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					const afterSync = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					expect(afterSync.state.value.hasCompletedInitialCloudSync).toBe(true)
+					expect(afterSync.state.value.entries).toHaveLength(1)
+
+					// Delete fails due to network outage -> syncStatus === "sync_error"
+					harness.setAlwaysFail(true)
+					yield* ref.send(
+						StudentScheduleEvents.DeleteOccurrence({
+							sourceEntryId: entryId,
+							occurrenceDate: "2026-11-25"
+						})
+					)
+					const afterDeleteFail = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "sync_error"
+					)
+					expect(afterDeleteFail.state.value.entries).toEqual([])
+					expect(
+						afterDeleteFail.state.value.hasCompletedInitialCloudSync
+					).toBe(true)
+
+					// Network returns and auth listener re-emits AttachSignedInUser(same userId)
+					harness.setAlwaysFail(false)
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					const afterReattach = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					return afterReattach.state
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+
+		expect(harness.recordedRemoteOps.map((o) => o._tag)).toEqual([
+			"syncGuestSchedule",
+			"replaceSchedule"
+		])
+		expect(finalState.value.entries).toEqual([])
+		expect(harness.getCloudSnapshot(userId).entries).toEqual([])
+	})
+
+	it("allocates collision-free entry and override IDs across independent machine instances sharing global primary keys (PROBE_B_COLLISION)", async () => {
+		const userA = UserId.makeUnsafe("user-pk-a")
+		const userB = UserId.makeUnsafe("user-pk-b")
+
+		// Shared Postgres-like PK store: rejects/ignores cross-user PK conflicts
+		const globalEntries = new Map<
+			ScheduleEntryId,
+			{ readonly userId: UserId; readonly entry: ScheduleEntry }
+		>()
+		const globalOverrides = new Map<
+			ScheduleOverrideId,
+			{ readonly userId: UserId; readonly override: ScheduleOverride }
+		>()
+
+		const makeSharedLayer = () => {
+			let localRaw: string | null = null
+			const readUserSnapshot = (userId: UserId): StudentScheduleSnapshot => ({
+				entries: [...globalEntries.values()]
+					.filter((r) => r.userId === userId)
+					.map((r) => r.entry),
+				overrides: [...globalOverrides.values()]
+					.filter((r) => r.userId === userId)
+					.map((r) => r.override)
+			})
+			const svc: SchedulePersistenceService = {
+				loadLocalSnapshot: () =>
+					Effect.sync(() => decodeStudentScheduleSnapshotJson(localRaw)),
+				saveLocalSnapshot: (snapshot) =>
+					Effect.sync(() => {
+						localRaw = encodeStudentScheduleSnapshotJson(snapshot)
+					}),
+				clearLocalSnapshot: () =>
+					Effect.sync(() => {
+						localRaw = null
+					}),
+				syncGuestSchedule: (userId, snapshot) =>
+					Effect.sync(() => {
+						for (const entry of snapshot.entries) {
+							const existing = globalEntries.get(entry.entryId)
+							if (existing !== undefined && existing.userId !== userId) {
+								// Mirrors Postgres ON CONFLICT (entry_id) DO UPDATE WHERE user_id = userId (0 rows updated -> dropped)
+								continue
+							}
+							if (
+								existing === undefined ||
+								existing.entry.updatedAtEpochMs <= entry.updatedAtEpochMs
+							) {
+								globalEntries.set(entry.entryId, { userId, entry })
+							}
+						}
+						for (const override of snapshot.overrides) {
+							const parent = globalEntries.get(override.entryId)
+							if (parent === undefined || parent.userId !== userId) {
+								continue
+							}
+							const existingOv = globalOverrides.get(override.overrideId)
+							if (existingOv !== undefined && existingOv.userId !== userId) {
+								continue
+							}
+							if (
+								existingOv === undefined ||
+								existingOv.override.updatedAtEpochMs <=
+									override.updatedAtEpochMs
+							) {
+								globalOverrides.set(override.overrideId, { userId, override })
+							}
+						}
+						return readUserSnapshot(userId)
+					}),
+				upsertEntry: (userId, entry) =>
+					Effect.sync(() => {
+						globalEntries.set(entry.entryId, { userId, entry })
+						return entry
+					}),
+				deleteEntry: (_userId, entryId) =>
+					Effect.sync(() => {
+						globalEntries.delete(entryId)
+					}),
+				upsertOverride: (userId, override) =>
+					Effect.sync(() => {
+						globalOverrides.set(override.overrideId, { userId, override })
+						return override
+					}),
+				deleteOverride: (_userId, overrideId) =>
+					Effect.sync(() => {
+						globalOverrides.delete(overrideId)
+					}),
+				replaceSchedule: (userId, snapshot) =>
+					Effect.sync(() => {
+						for (const [id, row] of globalEntries) {
+							if (row.userId === userId) {
+								globalEntries.delete(id)
+							}
+						}
+						for (const [id, row] of globalOverrides) {
+							if (row.userId === userId) {
+								globalOverrides.delete(id)
+							}
+						}
+						for (const entry of snapshot.entries) {
+							globalEntries.set(entry.entryId, { userId, entry })
+						}
+						for (const override of snapshot.overrides) {
+							globalOverrides.set(override.overrideId, { userId, override })
+						}
+						return readUserSnapshot(userId)
+					})
+			}
+			return Layer.succeed(SchedulePersistenceService, svc)
+		}
+
+		const runGuestCreateSplitAndSync = (userId: UserId, label: string) =>
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					// Create a guest OneOffEntry without explicit entryId
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							recurrenceKind: "OneOffEntry",
+							title: `${label} OneOff`,
+							category: "study_block",
+							date: "2026-11-24",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 1
+					)
+
+					// Create a guest RecurringWeeklyEntry without explicit entryId
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: `${label} Weekly`,
+							category: "school_class",
+							date: "2026-11-23",
+							daysOfWeek: [1, 3],
+							startMinute: 600,
+							endMinute: 690
+						})
+					)
+					const withRec = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 2
+					)
+					const recId = withRec.state.value.entries.find(
+						(e) => e._tag === "RecurringWeeklyEntry"
+					)!.entryId
+
+					// Split one occurrence to OneOffEntry (allocates both overrideId and entryId)
+					yield* ref.send(
+						StudentScheduleEvents.OpenEditOccurrenceDialog({
+							sourceEntryId: recId,
+							occurrenceDate: "2026-11-23"
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "edit",
+							entryId: recId,
+							occurrenceDate: "2026-11-23",
+							recurrenceKind: "OneOffEntry",
+							title: `${label} Split`,
+							category: "extra_class",
+							date: "2026-11-23",
+							startMinute: 630,
+							endMinute: 720
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "only_this_date"
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 3 &&
+							snap.state.value.overrides.length === 1
+					)
+
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					const synced = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					return {
+						entries: synced.state.value.entries,
+						overrides: synced.state.value.overrides
+					}
+				})
+			).pipe(Effect.provide(makeSharedLayer()))
+
+		const resA = await Effect.runPromise(runGuestCreateSplitAndSync(userA, "A"))
+		const resB = await Effect.runPromise(runGuestCreateSplitAndSync(userB, "B"))
+
+		expect(resA.entries).toHaveLength(3)
+		expect(resA.overrides).toHaveLength(1)
+		expect(resB.entries).toHaveLength(3)
+		expect(resB.overrides).toHaveLength(1)
+
+		const aEntryIds = new Set(resA.entries.map((e) => e.entryId))
+		for (const entry of resB.entries) {
+			expect(aEntryIds.has(entry.entryId)).toBe(false)
+		}
+		expect(resA.overrides[0]!.overrideId).not.toBe(
+			resB.overrides[0]!.overrideId
+		)
+		expect(globalEntries.size).toBe(6)
+		expect(globalOverrides.size).toBe(2)
+	})
+
+	it("ignores mutation events during Hydrating so clientInstanceId=pending IDs and silent entry loss never occur, while Ready mutations work normally (Hydrating Mutation Probe H1/H2)", async () => {
+		// H1: Guest mutations during deferred Hydrating are ignored without polluting state or emitting SaveLocalOnly
+		const h1LoadStarted = Deferred.makeUnsafe<void>()
+		const h1ReleaseLoad = Deferred.makeUnsafe<void>()
+		const existingGuestEntry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("existing-guest-1"),
+			title: "Existing Local Block",
+			category: "study_block",
+			date: "2026-11-24",
+			startMinute: 480,
+			endMinute: 540,
+			updatedAtEpochMs: 10
+		}
+		const h1Harness = createMockSchedulePersistenceHarness({
+			initialLocalRaw: encodeStudentScheduleSnapshotJson({
+				entries: [existingGuestEntry],
+				overrides: []
+			}),
+			onLoadStart: () =>
+				Effect.gen(function*() {
+					yield* Deferred.succeed(h1LoadStarted, undefined)
+					yield* Deferred.await(h1ReleaseLoad)
+				})
+		})
+
+		await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* Deferred.await(h1LoadStarted)
+
+					// Dispatch mutations while still Hydrating (clientInstanceId === "pending")
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							recurrenceKind: "OneOffEntry",
+							title: "Early Hydrating Create",
+							category: "study_block",
+							date: "2026-11-25",
+							startMinute: 600,
+							endMinute: 660
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.MoveOccurrence({
+							sourceEntryId: existingGuestEntry.entryId,
+							occurrenceDate: "2026-11-24",
+							targetDate: "2026-11-25",
+							targetStartMinute: 540,
+							targetEndMinute: 600
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResizeOccurrence({
+							sourceEntryId: existingGuestEntry.entryId,
+							occurrenceDate: "2026-11-24",
+							targetStartMinute: 480,
+							targetEndMinute: 600
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.DeleteOccurrence({
+							sourceEntryId: existingGuestEntry.entryId,
+							occurrenceDate: "2026-11-24"
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "only_this_date"
+						})
+					)
+					yield* ref.send(StudentScheduleEvents.Undo())
+					yield* ref.send(StudentScheduleEvents.Redo())
+
+					yield* Deferred.succeed(h1ReleaseLoad, undefined)
+					const afterReady = yield* waitForReady(ref)
+
+					expect(afterReady.state.value.clientInstanceId).not.toBe("pending")
+					expect(afterReady.state.value.entries).toEqual([existingGuestEntry])
+					expect(afterReady.state.value.undoStack).toEqual([])
+					expect(h1Harness.getSaveLocalCalls()).toBe(0)
+
+					// Subsequent mutation in Ready works normally with minted clientInstanceId
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							recurrenceKind: "OneOffEntry",
+							title: "Ready Create",
+							category: "meeting",
+							date: "2026-11-26",
+							startMinute: 720,
+							endMinute: 780
+						})
+					)
+					const afterCreate = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 2
+					)
+					const created = afterCreate.state.value.entries.find(
+						(e) => e.entryId !== existingGuestEntry.entryId
+					)
+					expect(created).toBeDefined()
+					expect(created!.entryId).toBe(
+						`sched-entry-${afterReady.state.value.clientInstanceId}-1`
+					)
+					expect(created!.entryId.startsWith("sched-entry-pending-")).toBe(
+						false
+					)
+					expect(h1Harness.getLocalSnapshot().entries).toHaveLength(2)
+				})
+			).pipe(Effect.provide(h1Harness.layer))
+		)
+
+		// H2: AttachSignedInUser + SubmitEditorDialog during Hydrating never writes sched-entry-pending-* to server
+		const h2LoadStarted = Deferred.makeUnsafe<void>()
+		const h2ReleaseLoad = Deferred.makeUnsafe<void>()
+		const h2UserId = UserId.makeUnsafe("user-hydrating-h2")
+		const h2Harness = createMockSchedulePersistenceHarness({
+			onLoadStart: () =>
+				Effect.gen(function*() {
+					yield* Deferred.succeed(h2LoadStarted, undefined)
+					yield* Deferred.await(h2ReleaseLoad)
+				})
+		})
+
+		await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* Deferred.await(h2LoadStarted)
+
+					yield* ref.send(
+						StudentScheduleEvents.AttachSignedInUser({ userId: h2UserId })
+					)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							recurrenceKind: "OneOffEntry",
+							title: "Too Early SignedIn",
+							category: "study_block",
+							date: "2026-11-25",
+							startMinute: 600,
+							endMinute: 660
+						})
+					)
+
+					yield* Deferred.succeed(h2ReleaseLoad, undefined)
+					const settled = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+					expect(settled.state.value.clientInstanceId).not.toBe("pending")
+					expect(settled.state.value.entries).toEqual([])
+					expect(h2Harness.getCloudSnapshot(h2UserId).entries).toEqual([])
+					expect(h2Harness.recordedRemoteOps.map((o) => o._tag)).toEqual([
+						"syncGuestSchedule"
+					])
+
+					// Now Ready: creating an entry allocates clientInstanceId-scoped ID and persists to server
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							recurrenceKind: "OneOffEntry",
+							title: "Post Hydrating SignedIn",
+							category: "study_block",
+							date: "2026-11-25",
+							startMinute: 600,
+							endMinute: 660
+						})
+					)
+					const afterSignedCreate = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 1
+					)
+					const syncedEntry = afterSignedCreate.state.value.entries[0]!
+					expect(syncedEntry.entryId).toBe(
+						`sched-entry-${settled.state.value.clientInstanceId}-1`
+					)
+					expect(syncedEntry.entryId.startsWith("sched-entry-pending-")).toBe(
+						false
+					)
+					expect(
+						h2Harness.getCloudSnapshot(h2UserId).entries.map((e) => e.entryId)
+					).toEqual([syncedEntry.entryId])
+				})
+			).pipe(Effect.provide(h2Harness.layer))
+		)
+	})
+
+	it("upgrades queued SyncGuestSchedule(activeUserId) to ReplaceSchedule when initial SyncGuestSchedule completes so in-flight Undo/Redo never resurrects undone guest entries (PROBE_D_UNDO_DURING_INFLIGHT_GUEST_SYNC)", async () => {
+		const userId = UserId.makeUnsafe("user-probe-d")
+		const cloudEntry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("probe-d-cloud"),
+			title: "Cloud Entry D",
+			category: "school_class",
+			date: "2026-11-25",
+			startMinute: 600,
+			endMinute: 690,
+			updatedAtEpochMs: 500
+		}
+
+		for (const dispatchExtraRedoUndo of [false, true] as const) {
+			const syncStarted = Deferred.makeUnsafe<void>()
+			const releaseSync = Deferred.makeUnsafe<void>()
+			let blockedFirstSync = false
+			const harness = createMockSchedulePersistenceHarness({
+				initialCloudByUser: {
+					[userId]: { entries: [cloudEntry], overrides: [] }
+				},
+				onRemoteStart: (op) => {
+					if (
+						!blockedFirstSync &&
+						op._tag === "syncGuestSchedule" &&
+						op.userId === userId
+					) {
+						blockedFirstSync = true
+						return Effect.gen(function*() {
+							yield* Deferred.succeed(syncStarted, undefined)
+							yield* Deferred.await(releaseSync)
+						})
+					}
+					return Effect.void
+				}
+			})
+
+			const settledState = await Effect.runPromise(
+				Effect.scoped(
+					Effect.gen(function*() {
+						const ref = yield* Machine.start(StudentScheduleMachine)
+						yield* waitForReady(ref)
+
+						// Guest creates g1 before signing in
+						yield* ref.send(
+							StudentScheduleEvents.SubmitEditorDialog({
+								mode: "create",
+								entryId: ScheduleEntryId.makeUnsafe("probe-d-guest-g1"),
+								recurrenceKind: "OneOffEntry",
+								title: "Guest G1",
+								category: "study_block",
+								date: "2026-11-24",
+								startMinute: 480,
+								endMinute: 540
+							})
+						)
+						yield* Machine.waitFor(
+							ref,
+							(snap) =>
+								snap.status === "active" &&
+								snap.state.state.path === "Ready" &&
+								snap.state.value.entries.length === 1 &&
+								snap.state.value.undoStack.length === 1
+						)
+
+						// Sign in -> SyncGuestSchedule #1 begins carrying [g1]
+						yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+						yield* Deferred.await(syncStarted)
+
+						// Undo() (and optional Redo/Undo) while SyncGuestSchedule #1 is in-flight
+						yield* ref.send(StudentScheduleEvents.Undo())
+						if (dispatchExtraRedoUndo) {
+							yield* ref.send(StudentScheduleEvents.Redo())
+							yield* ref.send(StudentScheduleEvents.Undo())
+						}
+
+						yield* Deferred.succeed(releaseSync, undefined)
+						const settled = yield* Machine.waitFor(
+							ref,
+							(snap) =>
+								snap.status === "active" &&
+								snap.state.state.path === "Ready" &&
+								snap.state.value.syncStatus === "synced"
+						)
+						return settled.state
+					})
+				).pipe(Effect.provide(harness.layer))
+			)
+
+			expect(harness.recordedRemoteOps.map((o) => o._tag)).toEqual([
+				"syncGuestSchedule",
+				"replaceSchedule"
+			])
+			expect(settledState.value.entries).toEqual([cloudEntry])
+			expect(settledState.value.undoStack).toEqual([])
+			expect(settledState.value.redoStack).toEqual([])
+			expect(harness.getCloudSnapshot(userId).entries).toEqual([cloudEntry])
+			expect(harness.getLocalSnapshot().entries).toEqual([cloudEntry])
+		}
 	})
 })

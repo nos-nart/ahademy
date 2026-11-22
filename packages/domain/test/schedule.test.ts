@@ -16,19 +16,27 @@ import {
 	getScheduleTimeRangeError,
 	IsoDateString,
 	projectScheduleRange,
+	RecurringWeeklyEntry,
 	SCHEDULE_CATEGORY_STYLE_TABLE,
+	SCHEDULE_MAX_UPDATED_AT_EPOCH_MS,
+	SCHEDULE_MIN_UPDATED_AT_EPOCH_MS,
+	ScheduleEntry,
 	ScheduleEntryId,
 	ScheduleEntryNotFoundError,
 	ScheduleMinute,
+	ScheduleNonEmptyEntryId,
+	ScheduleNonEmptyOverrideId,
+	ScheduleNonEmptyTrimmedString,
+	ScheduleNonEmptyUserId,
+	ScheduleOverride,
 	ScheduleOverrideId,
 	ScheduleRpcs,
 	ScheduleSyncError,
+	ScheduleTimestampEpochMs,
 	selectUpcomingOccurrences,
 	UpsertScheduleEntryRpc,
 	UserId,
-	validateScheduleTimeRange,
-	type ScheduleEntry,
-	type ScheduleOverride
+	validateScheduleTimeRange
 } from "../src/index"
 
 const makeEntryId = (raw: string) => ScheduleEntryId.makeUnsafe(raw)
@@ -413,5 +421,102 @@ describe("projectScheduleRange, category totals, and Next Up selection", () => {
 			new ScheduleSyncError({ operation: "upsertEntry", message: "offline" })
 				._tag
 		).toBe("ScheduleSyncError")
+	})
+
+	it("validates updatedAtEpochMs bounds, non-whitespace titles/IDs, and effectiveFrom <= effectiveUntil", () => {
+		const decodeEpoch = Schema.decodeUnknownSync(ScheduleTimestampEpochMs)
+		const decodeTrimmed = Schema.decodeUnknownSync(ScheduleNonEmptyTrimmedString)
+		const decodeUserId = Schema.decodeUnknownSync(ScheduleNonEmptyUserId)
+		const decodeEntryId = Schema.decodeUnknownSync(ScheduleNonEmptyEntryId)
+		const decodeOverrideId = Schema.decodeUnknownSync(
+			ScheduleNonEmptyOverrideId
+		)
+		const decodeEntry = Schema.decodeUnknownSync(ScheduleEntry)
+		const decodeOverride = Schema.decodeUnknownSync(ScheduleOverride)
+		const decodeRecurring = Schema.decodeUnknownSync(RecurringWeeklyEntry)
+
+		expect(decodeEpoch(0)).toBe(SCHEDULE_MIN_UPDATED_AT_EPOCH_MS)
+		expect(decodeEpoch(253_402_300_799_999)).toBe(
+			SCHEDULE_MAX_UPDATED_AT_EPOCH_MS
+		)
+		expect(() => decodeEpoch(-1)).toThrow()
+		expect(() => decodeEpoch(8_640_000_000_000_000)).toThrow()
+		expect(() => decodeEpoch(9_000_000_000_000_000)).toThrow()
+		expect(() => decodeEpoch(1.5)).toThrow()
+
+		expect(decodeTrimmed("Toán 12")).toBe("Toán 12")
+		expect(() => decodeTrimmed("")).toThrow()
+		expect(() => decodeTrimmed("   ")).toThrow()
+		expect(() => decodeTrimmed("\t\n")).toThrow()
+
+		expect(decodeUserId("user-1")).toBe("user-1")
+		expect(() => decodeUserId("")).toThrow()
+		expect(() => decodeUserId("   ")).toThrow()
+
+		expect(decodeEntryId("entry-1")).toBe("entry-1")
+		expect(() => decodeEntryId("")).toThrow()
+		expect(() => decodeEntryId("   ")).toThrow()
+
+		expect(decodeOverrideId("ovr-1")).toBe("ovr-1")
+		expect(() => decodeOverrideId("")).toThrow()
+		expect(() => decodeOverrideId("   ")).toThrow()
+
+		expect(() =>
+			decodeEntry({
+				_tag: "OneOffEntry",
+				entryId: "e-ws-title",
+				title: "   ",
+				category: "study_block",
+				date: "2026-11-24",
+				startMinute: 480,
+				endMinute: 540,
+				updatedAtEpochMs: 100
+			})
+		).toThrow()
+
+		expect(() =>
+			decodeOverride({
+				_tag: "RescheduledOccurrence",
+				overrideId: "ovr-ws-title",
+				entryId: "e-1",
+				occurrenceDate: "2026-11-24",
+				replacementDate: "2026-11-25",
+				replacementStartMinute: 480,
+				replacementEndMinute: 540,
+				patchedTitle: "   ",
+				updatedAtEpochMs: 100
+			})
+		).toThrow()
+
+		expect(() =>
+			decodeRecurring({
+				_tag: "RecurringWeeklyEntry",
+				entryId: "rec-bad-dates",
+				title: "Hóa 12",
+				category: "school_class",
+				daysOfWeek: [1, 3],
+				effectiveFrom: "2026-12-31",
+				effectiveUntil: "2026-01-01",
+				startMinute: 450,
+				endMinute: 540,
+				updatedAtEpochMs: 100
+			})
+		).toThrow()
+
+		const sameDayBounds = decodeRecurring({
+			_tag: "RecurringWeeklyEntry",
+			entryId: "rec-same-day",
+			title: "Hóa 12",
+			category: "school_class",
+			daysOfWeek: [1],
+			effectiveFrom: "2026-11-23",
+			effectiveUntil: "2026-11-23",
+			startMinute: 450,
+			endMinute: 540,
+			updatedAtEpochMs: 0
+		})
+		expect(sameDayBounds.effectiveFrom).toBe("2026-11-23")
+		expect(sameDayBounds.effectiveUntil).toBe("2026-11-23")
+		expect(sameDayBounds.updatedAtEpochMs).toBe(0)
 	})
 })
