@@ -131,8 +131,10 @@ const rule: Rule = {
       filename.endsWith(suffix),
     );
     const legacyCeiling = matchedCeilingEntry?.[1];
-    const forbidsVietnameseLiterals = forbidVietnameseLiteralsInFiles.some((suffix) =>
-      filename.endsWith(suffix),
+    const forbidsVietnameseLiterals = forbidVietnameseLiteralsInFiles.some((entry) =>
+      entry.endsWith("/")
+        ? filename.includes(`/${entry}`) || filename.startsWith(entry)
+        : filename.endsWith(entry),
     );
 
     let ternaryViolationCount = 0;

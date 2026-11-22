@@ -412,6 +412,7 @@ export const AHADEMY_OXLINT_RULES = {
         "apps/web/src/i18n.tsx",
         "apps/web/src/domains/curriculum/LearnHeroAndSearch.tsx",
         "apps/web/src/domains/identity/UserSettingsScreen.tsx",
+        "apps/web/src/domains/schedule/",
       ],
       legacyMaxViolations: {
         "apps/web/src/AhademyAppShell.tsx": 4,

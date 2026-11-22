@@ -348,6 +348,30 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(localeReports).toHaveLength(1)
 		expect(localeReports[0]).toContain("messages/vi.json and messages/en.json")
 
+		const scheduleLocaleReports: Array<string> = []
+		const scheduleLocaleVisitor = ahademyOxlintPlugin.rules[
+			"no-inline-locale-ternary"
+		].create({
+			filename:
+				"/repo/apps/web/src/domains/schedule/StudentScheduleWorkspace.tsx",
+			options: [
+				{
+					applicationPathMarkers: ["/apps/web/src/"],
+					forbidVietnameseLiteralsInFiles: ["apps/web/src/domains/schedule/"]
+				}
+			],
+			sourceCode: { getScope: () => ({ set: new Map(), upper: null }) },
+			report: ({ message }) => {
+				scheduleLocaleReports.push(message)
+			}
+		})
+		scheduleLocaleVisitor.Literal?.({
+			type: "Literal",
+			value: "Hôm nay"
+		})
+		expect(scheduleLocaleReports).toHaveLength(1)
+		expect(scheduleLocaleReports[0]).toContain("messages/vi.json")
+
 		const legacyReports: Array<string> = []
 		const legacyVisitors = ahademyOxlintPlugin.rules[
 			"no-inline-locale-ternary"
