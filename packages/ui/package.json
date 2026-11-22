@@ -46,6 +46,7 @@
 		"@tanstack/redact": "catalog:",
 		"@typeonce/effect-machine": "catalog:",
 		"@typeonce/effect-machine-react": "catalog:",
+		"@ui-sdk/core": "catalog:",
 		"@hookform/resolvers": "catalog:",
 		"clsx": "catalog:",
 		"cmdk": "catalog:",
@@ -64,8 +65,12 @@
 	"devDependencies": {
 		"@ahademy/config": "workspace:*",
 		"@effect/vitest": "catalog:",
+		"@testing-library/dom": "catalog:",
+		"@testing-library/react": "catalog:",
+		"@testing-library/user-event": "catalog:",
 		"@types/react": "catalog:",
 		"@types/react-dom": "catalog:",
+		"jsdom": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:",
 		"vite-plus": "catalog:"

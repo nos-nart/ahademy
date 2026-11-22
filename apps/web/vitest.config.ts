@@ -9,6 +9,7 @@ export default defineConfig({
 	plugins: [...ahademyRedactPlugins(), varlockVitePlugin()],
 	test: {
 		environment: "node",
+		setupFiles: ["./test/setup.ts"],
 		include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
 		server: {
 			deps: {

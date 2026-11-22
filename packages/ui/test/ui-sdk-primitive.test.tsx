@@ -1,0 +1,468 @@
+// @vitest-environment jsdom
+import { isRedactRuntimeActive } from "@ahademy/config/redact"
+import { render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import {
+	createChange,
+	createRovingFocus,
+	css,
+	definePrimitive,
+	live
+} from "@ui-sdk/core"
+import { checkDirection, checkPattern, mount } from "@ui-sdk/core/testing"
+import * as React from "react"
+import { describe, expect, it, vi } from "vite-plus/test"
+import {
+	mergeUiSdkRefs,
+	useUiSdkPart,
+	useUiSdkPrimitive
+} from "../src/components/ui-sdk-primitive"
+
+interface DemoToggleOptions {
+	open?: boolean
+	defaultOpen?: boolean
+	onOpenChange?: (
+		open: boolean,
+		details: { reason: string; event?: Event }
+	) => void
+	disabled?: boolean
+	onDestroySpy?: () => void
+	onWheelSpy?: (defaultPrevented: boolean) => void
+	onLivePing?: (count: number) => void
+}
+
+const demoTogglePrimitive = definePrimitive({
+	name: "demo-toggle",
+	options: {
+		open: "boolean",
+		defaultOpen: "boolean",
+		onOpenChange: "callback",
+		disabled: "boolean",
+		onDestroySpy: "callback",
+		onWheelSpy: "callback",
+		onLivePing: "callback"
+	},
+	live: ["liveCount"],
+	state: (options: DemoToggleOptions) => ({
+		open: options.open ?? options.defaultOpen ?? false,
+		liveCount: 0
+	}),
+	sync: (options) => (options.open === undefined ? {} : { open: options.open }),
+	api: (context) => {
+		const change = createChange(context)
+		context.onDestroy(() => {
+			context.options().onDestroySpy?.()
+		})
+		return {
+			toggle: (event?: Event) => {
+				if (context.options().disabled) {
+					return
+				}
+				change("open", !context.store.get().open, {
+					reason: "trigger-press",
+					...(event !== undefined ? { event } : {})
+				})
+			},
+			bumpLive: () => {
+				const nextCount = context.store.get().liveCount + 1
+				context.store.set({ liveCount: nextCount })
+				context.options().onLivePing?.(nextCount)
+			},
+			notifyWheel: (defaultPrevented: boolean) => {
+				context.options().onWheelSpy?.(defaultPrevented)
+			}
+		}
+	},
+	slots: (slot) => ({
+		root: slot({
+			attrs: (state) => ({
+				class: "root-box",
+				style: css({
+					"--demo-open": state.open ? "1" : "0",
+					backgroundColor: state.open ? "rgb(1, 2, 3)" : "rgb(4, 5, 6)"
+				})
+			}),
+			live: live((state) => ({
+				"data-live-count": String(state.liveCount)
+			})),
+			on: {
+				wheel: (event, ctx) => {
+					event.preventDefault()
+					ctx.api.bumpLive()
+				}
+			},
+			bind: (el, part) => {
+				const onWheel = (event: WheelEvent) => {
+					part.api.notifyWheel(event.defaultPrevented)
+				}
+				el.addEventListener("wheel", onWheel)
+				return () => {
+					el.removeEventListener("wheel", onWheel)
+				}
+			}
+		}),
+		trigger: slot({
+			role: "button",
+			focus: "native",
+			attrs: (state) => ({
+				type: "button",
+				"aria-expanded": String(state.open),
+				tabindex: "0",
+				for: "demo-input"
+			}),
+			press: ({ api }, event) => {
+				api.toggle(event)
+			}
+		}),
+		panel: slot({
+			present: (state) => state.open,
+			attrs: () => ({
+				"data-short": ""
+			})
+		}),
+		disabledBtn: slot({
+			attrs: () => ({
+				type: "button",
+				disabled: ""
+			})
+		})
+	})
+})
+
+function DemoToggleView(
+	props: DemoToggleOptions & {
+		onRender?: () => void
+		onChildClick?: (event: React.MouseEvent<HTMLButtonElement>) => void
+		extraRootRef?: React.Ref<HTMLDivElement>
+	}
+) {
+	props.onRender?.()
+	const handle = useUiSdkPrimitive(demoTogglePrimitive, props)
+
+	const rootPart = useUiSdkPart(handle, "root", {})
+	const triggerPart = useUiSdkPart(handle, "trigger", {})
+	const panelPart = useUiSdkPart(handle, "panel", {})
+	const disabledBtnPart = useUiSdkPart(handle, "disabledBtn", {})
+
+	const mergedRootRef = React.useMemo(
+		() => mergeUiSdkRefs(rootPart.props.ref, props.extraRootRef),
+		[rootPart.props.ref, props.extraRootRef]
+	)
+
+	return (
+		<div {...rootPart.props} ref={mergedRootRef} data-testid="demo-root">
+			<button {...triggerPart.props}>Toggle</button>
+			<button
+				type="button"
+				onClick={(event) => {
+					event.stopPropagation()
+					props.onChildClick?.(event)
+				}}
+			>
+				Inner
+			</button>
+			<button {...disabledBtnPart.props}>Disabled</button>
+			{panelPart.present ? (
+				<div {...panelPart.props} data-testid="demo-panel">
+					Panel Body
+				</div>
+			) : null}
+			<button
+				type="button"
+				onClick={() => {
+					handle.api.bumpLive()
+				}}
+			>
+				LivePing
+			</button>
+		</div>
+	)
+}
+
+const sampleTabList = definePrimitive({
+	name: "sample-tabs",
+	options: {
+		defaultValue: "string"
+	},
+	state: (options: {
+		defaultValue?: string
+	}): { value: string; focused: string | null } => ({
+		value: options.defaultValue ?? "a",
+		focused: null
+	}),
+	api: (context) => {
+		const roving = createRovingFocus(context, {
+			slot: "tab",
+			key: "focused",
+			orientation: () => "horizontal",
+			loop: () => true,
+			remember: false,
+			preferred: (item) => item.key === context.store.get().value,
+			claims: (state, item) =>
+				state.value === null || item.key === state.value
+		})
+		return {
+			roving,
+			select: (value: string) => {
+				context.store.set({ value })
+				roving.check()
+			}
+		}
+	},
+	slots: (slot) => ({
+		root: slot({}),
+		list: slot({
+			role: "tablist",
+			keys: { none: "each tab handles ArrowLeft and ArrowRight" },
+			attrs: () => ({
+				"aria-label": "Sample tabs"
+			})
+		}),
+		tab: slot<{ value: string }>({
+			props: { value: "string" },
+			role: "tab",
+			focus: "roving",
+			keys: ["ArrowLeft", "ArrowRight", "Home", "End"],
+			attrs: (state, ctx) => ({
+				"aria-selected": String(state.value === ctx.props.value),
+				"aria-controls": `${ctx.id}-panel-${ctx.props.value}`,
+				id: `${ctx.id}-tab-${ctx.props.value}`,
+				tabindex: ctx.api.roving.tabIndex(state, ctx)
+			}),
+			press: ({ api, props }) => api.select(props.value),
+			on: {
+				keydown: (event, ctx) => {
+					if (ctx.el) {
+						const moved = ctx.api.roving.keydown(event, ctx.el)
+						if (moved) {
+							ctx.api.select(moved.key)
+						}
+					}
+				}
+			},
+			bind: (el, part) => part.api.roving.bind(el, part)
+		}),
+		panel: slot<{ value: string }>({
+			props: { value: "string" },
+			role: "tabpanel",
+			attrs: (state, ctx) => ({
+				id: `${ctx.id}-panel-${ctx.props.value}`,
+				"aria-labelledby": `${ctx.id}-tab-${ctx.props.value}`,
+				...(state.value !== ctx.props.value ? { hidden: "" } : {})
+			})
+		})
+	})
+})
+
+describe("ui-sdk-primitive React adapter in jsdom", () => {
+	it("runs with @tanstack/redact active and __UI_SDK_STRICT__ enabled", () => {
+		expect(isRedactRuntimeActive(React)).toBe(true)
+		expect(globalThis.__UI_SDK_STRICT__).toBe(true)
+	})
+
+	it("mounts, converts attrs/styles/booleans, handles click & controlled setOptions, and cleans up on unmount", async () => {
+		const user = userEvent.setup()
+		const onDestroySpy = vi.fn()
+		const onOpenChange = vi.fn()
+		const extraRef = React.createRef<HTMLDivElement>()
+
+		const { rerender, unmount } = render(
+			<DemoToggleView
+				defaultOpen={false}
+				onOpenChange={onOpenChange}
+				onDestroySpy={onDestroySpy}
+				extraRootRef={extraRef}
+			/>
+		)
+
+		const rootEl = screen.getByTestId("demo-root")
+		expect(extraRef.current).toBe(rootEl)
+		expect(rootEl.getAttribute("data-slot")).toBe("demo-toggle")
+		expect(rootEl.className).toContain("root-box")
+		expect(rootEl.style.backgroundColor).toBe("rgb(4, 5, 6)")
+		expect(rootEl.style.getPropertyValue("--demo-open")).toBe("0")
+
+		const triggerBtn = screen.getByRole("button", { name: "Toggle" })
+		expect(triggerBtn.getAttribute("aria-expanded")).toBe("false")
+		expect(triggerBtn.getAttribute("for")).toBe("demo-input")
+		expect(triggerBtn.tabIndex).toBe(0)
+
+		const disabledBtn = screen.getByRole("button", { name: "Disabled" })
+		expect(disabledBtn.hasAttribute("disabled")).toBe(true)
+
+		expect(screen.queryByTestId("demo-panel")).toBeNull()
+
+		await user.click(triggerBtn)
+		expect(onOpenChange).toHaveBeenCalledTimes(1)
+		expect(screen.getByTestId("demo-panel").getAttribute("data-short")).toBe("")
+		expect(rootEl.style.backgroundColor).toBe("rgb(1, 2, 3)")
+
+		// Controlled update via setOptions + preview
+		rerender(
+			<DemoToggleView
+				open={false}
+				onOpenChange={onOpenChange}
+				onDestroySpy={onDestroySpy}
+			/>
+		)
+		expect(screen.queryByTestId("demo-panel")).toBeNull()
+
+		unmount()
+		expect(onDestroySpy).toHaveBeenCalledTimes(1)
+	})
+
+	it("skips React re-renders on live store updates while updating DOM live attributes and keeps wheel unbound for native preventDefault", async () => {
+		const user = userEvent.setup()
+		const onRender = vi.fn()
+		const onWheelSpy = vi.fn()
+
+		render(<DemoToggleView onRender={onRender} onWheelSpy={onWheelSpy} />)
+		const initialRenders = onRender.mock.calls.length
+
+		const rootEl = screen.getByTestId("demo-root")
+		expect(rootEl.getAttribute("data-live-count")).toBe("0")
+
+		await user.click(screen.getByRole("button", { name: "LivePing" }))
+		expect(rootEl.getAttribute("data-live-count")).toBe("1")
+		expect(onRender).toHaveBeenCalledTimes(initialRenders)
+
+		const wheelEvent = new WheelEvent("wheel", {
+			bubbles: true,
+			cancelable: true,
+			deltaY: 120
+		})
+		rootEl.dispatchEvent(wheelEvent)
+		expect(wheelEvent.defaultPrevented).toBe(true)
+		expect(onWheelSpy).toHaveBeenCalledWith(true)
+		expect(rootEl.getAttribute("data-live-count")).toBe("2")
+		expect(onRender).toHaveBeenCalledTimes(initialRenders)
+	})
+
+	it("preserves React StrictMode lifecycle, re-creation on primitive swap, and stopPropagation isolation", async () => {
+		const user = userEvent.setup()
+		const onDestroyFirst = vi.fn()
+		const onDestroySecond = vi.fn()
+		const onChildClick = vi.fn()
+
+		const makeStrictRoot = (name: string) =>
+			definePrimitive({
+				name,
+				options: { onDestroySpy: "callback" },
+				state: (_options: { onDestroySpy?: () => void }) => ({ clicks: 0 }),
+				api: (context) => {
+					context.onDestroy(() => {
+						context.options().onDestroySpy?.()
+					})
+					return {
+						inc: () =>
+							context.store.set({ clicks: context.store.get().clicks + 1 })
+					}
+				},
+				slots: (slot) => ({
+					root: slot({
+						on: {
+							click: (_event, ctx) => {
+								ctx.api.inc()
+							}
+						}
+					})
+				})
+			})
+
+		const strictRootA = makeStrictRoot("strict-box-a")
+		const strictRootB = makeStrictRoot("strict-box-b")
+
+		function StrictBox(props: {
+			primitive: typeof strictRootA
+			onDestroySpy: () => void
+		}) {
+			const handle = useUiSdkPrimitive(props.primitive, {
+				onDestroySpy: props.onDestroySpy
+			})
+			const rootPart = useUiSdkPart(handle, "root", {})
+			return (
+				<div
+					{...rootPart.props}
+					data-testid="strict-root"
+					data-clicks={handle.state.clicks}
+				>
+					<button
+						type="button"
+						onClick={(event) => {
+							event.stopPropagation()
+							onChildClick()
+						}}
+					>
+						IsolatedChild
+					</button>
+				</div>
+			)
+		}
+
+		const { rerender, unmount } = render(
+			<React.StrictMode>
+				<StrictBox primitive={strictRootA} onDestroySpy={onDestroyFirst} />
+			</React.StrictMode>
+		)
+
+		// Child click calls stopPropagation, so root's click handler does not fire
+		await user.click(screen.getByRole("button", { name: "IsolatedChild" }))
+		expect(onChildClick).toHaveBeenCalledTimes(1)
+		expect(screen.getByTestId("strict-root").getAttribute("data-clicks")).toBe(
+			"0"
+		)
+
+		// Direct click on root bubbles to root's handler
+		await user.click(screen.getByTestId("strict-root"))
+		expect(screen.getByTestId("strict-root").getAttribute("data-clicks")).toBe(
+			"1"
+		)
+
+		// Swapping primitive destroys first instance and cleanly mounts second
+		rerender(
+			<React.StrictMode>
+				<StrictBox primitive={strictRootB} onDestroySpy={onDestroySecond} />
+			</React.StrictMode>
+		)
+		expect(onDestroyFirst).toHaveBeenCalled()
+		expect(screen.getByTestId("strict-root").getAttribute("data-slot")).toBe(
+			"strict-box-b"
+		)
+		expect(screen.getByTestId("strict-root").getAttribute("data-clicks")).toBe(
+			"0"
+		)
+
+		await user.click(screen.getByTestId("strict-root"))
+		expect(screen.getByTestId("strict-root").getAttribute("data-clicks")).toBe(
+			"1"
+		)
+
+		unmount()
+		expect(onDestroySecond).toHaveBeenCalled()
+	})
+
+	it("supports @ui-sdk/core/testing mount, checkPattern, and checkDirection in jsdom", async () => {
+		const view = mount(
+			sampleTabList,
+			{ defaultValue: "a" },
+			`<root><list><tab value="a">Tab A</tab><tab value="b">Tab B</tab></list><panel value="a">Panel A</panel><panel value="b">Panel B</panel></root>`
+		)
+		try {
+			await view.keys("Tab", "ArrowRight")
+			expect(view.state.value).toBe("b")
+			const rootEl = view.part("root")
+			expect(rootEl).toBeDefined()
+			if (rootEl) {
+				await checkPattern(rootEl, "tabs")
+			}
+		} finally {
+			view.unmount()
+		}
+
+		await checkDirection(
+			sampleTabList,
+			{ defaultValue: "a" },
+			`<root><list><tab value="a">Tab A</tab><tab value="b">Tab B</tab></list><panel value="a">Panel A</panel><panel value="b">Panel B</panel></root>`
+		)
+	})
+})

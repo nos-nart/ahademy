@@ -8,6 +8,7 @@ export default defineConfig({
 	plugins: [...ahademyRedactPlugins()],
 	test: {
 		environment: "node",
+		setupFiles: ["./test/setup.ts"],
 		include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
 		server: {
 			deps: {

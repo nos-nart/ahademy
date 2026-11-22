@@ -1,0 +1,462 @@
+"use client";
+
+import type {
+	Attrs,
+	Part,
+	PropSpec,
+	SlotDefinition
+} from "@ui-sdk/core"
+import {
+	attrs,
+	commit,
+	handlers,
+	partState,
+	present,
+	ref
+} from "@ui-sdk/core/renderer"
+import * as React from "react"
+
+const useIsomorphicLayoutEffect =
+	typeof window !== "undefined" && typeof document !== "undefined"
+		? React.useLayoutEffect
+		: React.useEffect
+
+const ATTACHED_REACT_EVENTS = [
+	"click",
+	"keydown",
+	"keyup",
+	"pointerdown",
+	"pointermove",
+	"pointerup",
+	"pointercancel",
+	"focus",
+	"blur",
+	"input",
+	"change"
+] as const
+
+type AttachedReactEvent = (typeof ATTACHED_REACT_EVENTS)[number]
+
+type ReactEventPropName =
+	| "onClick"
+	| "onKeyDown"
+	| "onKeyUp"
+	| "onPointerDown"
+	| "onPointerMove"
+	| "onPointerUp"
+	| "onPointerCancel"
+	| "onFocus"
+	| "onBlur"
+	| "onInput"
+	| "onChange"
+
+const REACT_EVENT_PROP_MAP: Record<AttachedReactEvent, ReactEventPropName> = {
+	click: "onClick",
+	keydown: "onKeyDown",
+	keyup: "onKeyUp",
+	pointerdown: "onPointerDown",
+	pointermove: "onPointerMove",
+	pointerup: "onPointerUp",
+	pointercancel: "onPointerCancel",
+	focus: "onFocus",
+	blur: "onBlur",
+	input: "onInput",
+	change: "onChange"
+}
+
+const BOOLEAN_HTML_ATTRS: Record<string, string> = {
+	autofocus: "autoFocus",
+	checked: "checked",
+	controls: "controls",
+	default: "default",
+	disabled: "disabled",
+	formnovalidate: "formNoValidate",
+	inert: "inert",
+	loop: "loop",
+	multiple: "multiple",
+	muted: "muted",
+	novalidate: "noValidate",
+	open: "open",
+	playsinline: "playsInline",
+	readonly: "readOnly",
+	required: "required",
+	reversed: "reversed",
+	selected: "selected"
+}
+
+const CAMEL_CASE_HTML_ATTRS: Record<string, string> = {
+	autocomplete: "autoComplete",
+	colspan: "colSpan",
+	contenteditable: "contentEditable",
+	enterkeyhint: "enterKeyHint",
+	inputmode: "inputMode",
+	maxlength: "maxLength",
+	minlength: "minLength",
+	rowspan: "rowSpan",
+	spellcheck: "spellCheck"
+}
+
+type InferSlotProps<Slot> = Slot extends SlotDefinition<
+	infer _State,
+	infer _Api,
+	infer Props,
+	infer _Public
+>
+	? Props
+	: never
+
+type InferSlotState<Slot> = Slot extends SlotDefinition<
+	infer _State,
+	infer _Api,
+	infer _Props,
+	infer Public
+>
+	? Public
+	: never
+
+export type UiSdkStoreListener = (
+	liveOnly: boolean,
+	delivered: boolean,
+	changed: readonly string[]
+) => void
+
+export interface UiSdkPrimitiveInstance<
+	Options extends object,
+	State extends object,
+	Api,
+	Slots extends object
+> {
+	readonly types: {
+		options: Options
+		state: State
+		api: Api
+		slots: Slots
+	}
+	readonly name: string
+	readonly id: string
+	readonly get: () => State
+	readonly subscribe: (listener: UiSdkStoreListener) => () => void
+	readonly api: Api
+	readonly part: (
+		slot: keyof Slots & string,
+		props?: any,
+		rendering?: boolean
+	) => Part<State, Api, any>
+	readonly preview: (next: Options & { id: string }) => State | undefined
+	readonly view: <T>(
+		state: State,
+		read: () => T,
+		around?: Record<string, object>
+	) => T
+	readonly setOptions: (next: Options & { id: string }) => void
+	readonly destroy: () => void
+}
+
+export type UiSdkPrimitiveFactory<
+	Options extends object,
+	State extends object,
+	Api,
+	Slots extends object
+> = ((initialOptions: Options & { id: string }) => UiSdkPrimitiveInstance<
+	Options,
+	State,
+	Api,
+	Slots
+>) & {
+	options: Record<string, PropSpec> | undefined
+	slots: Slots
+}
+
+export interface UiSdkPrimitiveHandle<
+	Options extends object,
+	State extends object,
+	Api,
+	Slots extends object
+> {
+	readonly instance: UiSdkPrimitiveInstance<Options, State, Api, Slots>
+	readonly state: State
+	readonly api: Api
+}
+
+export type UiSdkPartElementProps = Record<string, unknown> & {
+	readonly ref: (el: HTMLElement | null) => void
+	readonly style?: React.CSSProperties | undefined
+	readonly className?: string | undefined
+	readonly htmlFor?: string | undefined
+	readonly tabIndex?: number | undefined
+}
+
+export interface UiSdkPartResult<SlotPublicState> {
+	readonly present: boolean
+	readonly state: SlotPublicState
+	readonly props: UiSdkPartElementProps
+}
+
+function toReactStyleKey(property: string): string {
+	if (property.startsWith("--")) {
+		return property
+	}
+	const normalized = property.startsWith("-ms-")
+		? property.slice(1)
+		: property
+	return normalized.replace(/-([a-z])/g, (_match, letter: string) =>
+		letter.toUpperCase()
+	)
+}
+
+function parseInlineStyle(styleText: string): React.CSSProperties | undefined {
+	const styleObject: React.CSSProperties = {}
+	let hasEntries = false
+	let start = 0
+	let parenDepth = 0
+	let quoteChar: string | null = null
+
+	const pushDeclaration = (raw: string) => {
+		const colonIndex = raw.indexOf(":")
+		if (colonIndex <= 0) {
+			return
+		}
+		const property = raw.slice(0, colonIndex).trim()
+		const value = raw.slice(colonIndex + 1).trim()
+		if (!property || !value) {
+			return
+		}
+		Reflect.set(styleObject, toReactStyleKey(property), value)
+		hasEntries = true
+	}
+
+	for (let i = 0; i < styleText.length; i++) {
+		const ch = styleText[i]
+		if (quoteChar !== null) {
+			if (ch === quoteChar && styleText[i - 1] !== "\\") {
+				quoteChar = null
+			}
+			continue
+		}
+		if (ch === '"' || ch === "'") {
+			quoteChar = ch
+		} else if (ch === "(") {
+			parenDepth++
+		} else if (ch === ")" && parenDepth > 0) {
+			parenDepth--
+		} else if (ch === ";" && parenDepth === 0) {
+			pushDeclaration(styleText.slice(start, i))
+			start = i + 1
+		}
+	}
+	if (start < styleText.length) {
+		pushDeclaration(styleText.slice(start))
+	}
+	return hasEntries ? styleObject : undefined
+}
+
+function convertAttrsToReactProps(
+	rawAttrs: Attrs,
+	target: Record<string, unknown>
+): void {
+	for (const [key, value] of Object.entries(rawAttrs)) {
+		if (value === undefined) {
+			continue
+		}
+		if (key === "class") {
+			target.className = value
+			continue
+		}
+		if (key === "for") {
+			target.htmlFor = value
+			continue
+		}
+		if (key === "tabindex") {
+			const parsed = Number(value)
+			if (value !== "" && Number.isFinite(parsed)) {
+				target.tabIndex = parsed
+			}
+			continue
+		}
+		if (key === "style") {
+			const parsedStyle = parseInlineStyle(value)
+			if (parsedStyle !== undefined) {
+				target.style = parsedStyle
+			}
+			continue
+		}
+		if (key === "hidden") {
+			target.hidden = value === "" ? true : value
+			continue
+		}
+		const booleanPropName = BOOLEAN_HTML_ATTRS[key]
+		if (booleanPropName !== undefined) {
+			target[booleanPropName] =
+				value === "" ? true : value === "false" ? false : Boolean(value)
+			continue
+		}
+		const camelPropName = CAMEL_CASE_HTML_ATTRS[key]
+		if (camelPropName !== undefined) {
+			target[camelPropName] = value
+			continue
+		}
+		target[key] = value
+	}
+}
+
+export function useUiSdkPrimitive<
+	Options extends object,
+	State extends object,
+	Api,
+	Slots extends object
+>(
+	primitive: UiSdkPrimitiveFactory<Options, State, Api, Slots>,
+	options: Options & { id?: string | undefined }
+): UiSdkPrimitiveHandle<Options, State, Api, Slots> {
+	const generatedId = React.useId()
+	const resolvedId = options.id ?? generatedId
+	const fullOptions: Options & { id: string } = {
+		...options,
+		id: resolvedId
+	}
+
+	const [instance, setInstance] = React.useState(() => primitive(fullOptions))
+	const destroyedRef = React.useRef(false)
+	const initializedInstanceRef = React.useRef(instance)
+	const fullOptionsRef = React.useRef(fullOptions)
+	fullOptionsRef.current = fullOptions
+
+	useIsomorphicLayoutEffect(() => {
+		if (destroyedRef.current || initializedInstanceRef.current !== instance) {
+			const fresh = primitive(fullOptionsRef.current)
+			initializedInstanceRef.current = fresh
+			destroyedRef.current = false
+			setInstance(fresh)
+			return () => {
+				destroyedRef.current = true
+				fresh.destroy()
+			}
+		}
+		return () => {
+			destroyedRef.current = true
+			instance.destroy()
+		}
+	}, [primitive])
+
+	const hasCommittedMountRef = React.useRef<
+		UiSdkPrimitiveInstance<Options, State, Api, Slots> | null
+	>(null)
+	useIsomorphicLayoutEffect(() => {
+		if (hasCommittedMountRef.current !== instance) {
+			hasCommittedMountRef.current = instance
+			return
+		}
+		instance.setOptions(fullOptions)
+	})
+
+	const subscribe = React.useCallback(
+		(onStoreChange: () => void) =>
+			instance.subscribe((liveOnly) => {
+				if (!liveOnly) {
+					onStoreChange()
+				}
+			}),
+		[instance]
+	)
+	const getSnapshot = React.useCallback(() => instance.get(), [instance])
+	const storeState = React.useSyncExternalStore(
+		subscribe,
+		getSnapshot,
+		getSnapshot
+	)
+
+	const previewState = instance.preview(fullOptions)
+	const state = previewState ?? storeState
+
+	return {
+		instance,
+		state,
+		api: instance.api
+	}
+}
+
+export function useUiSdkPart<
+	Options extends object,
+	State extends object,
+	Api,
+	Slots extends object,
+	S extends keyof Slots & string
+>(
+	handle: UiSdkPrimitiveHandle<Options, State, Api, Slots>,
+	slot: S,
+	partProps?: InferSlotProps<Slots[S]>
+): UiSdkPartResult<InferSlotState<Slots[S]>> {
+	const { instance, state } = handle
+	const part = instance.part(slot, partProps, true)
+
+	const computed = instance.view(state, () => ({
+		isPresent: present(part, partProps, state),
+		slotState: partState(part, partProps, state),
+		rawAttrs: attrs(part, partProps, state)
+	}))
+
+	useIsomorphicLayoutEffect(() => {
+		commit(part, partProps)
+	})
+
+	const partRef = ref(part, {
+		by: "framework",
+		attaches: ATTACHED_REACT_EVENTS
+	})
+	const partHandlers = handlers(part)
+
+	const elementProps: UiSdkPartElementProps = {
+		ref: partRef
+	}
+	convertAttrsToReactProps(computed.rawAttrs, elementProps)
+
+	for (const eventName of ATTACHED_REACT_EVENTS) {
+		const coreHandler = partHandlers[eventName]
+		if (!coreHandler) {
+			continue
+		}
+		const reactPropName = REACT_EVENT_PROP_MAP[eventName]
+		elementProps[reactPropName] = (
+			reactEvent: React.SyntheticEvent<HTMLElement>
+		) => {
+			if (!reactEvent.isDefaultPrevented()) {
+				coreHandler(reactEvent.nativeEvent)
+			}
+		}
+	}
+
+	return {
+		present: computed.isPresent,
+		state: computed.slotState,
+		props: elementProps
+	}
+}
+
+export function mergeUiSdkRefs<T>(
+	...refs: ReadonlyArray<React.Ref<T> | undefined>
+): React.RefCallback<T> {
+	return (value: T | null) => {
+		const cleanups: Array<() => void> = []
+		for (const refItem of refs) {
+			if (!refItem) {
+				continue
+			}
+			if (typeof refItem === "function") {
+				const cleanup = refItem(value)
+				if (typeof cleanup === "function") {
+					cleanups.push(cleanup)
+				}
+			} else {
+				refItem.current = value
+			}
+		}
+		if (cleanups.length > 0) {
+			return () => {
+				for (const cleanup of cleanups) {
+					cleanup()
+				}
+			}
+		}
+		return undefined
+	}
+}

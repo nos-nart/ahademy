@@ -31,7 +31,7 @@ export const AHADEMY_REDACT_OPTIONS = {
 // Matching `/_react@/` covers every pnpm virtual-store package with a react peer dependency.
 export const AHADEMY_REDACT_VITEST_INLINE_DEPS: ReadonlyArray<RegExp> = [
 	/_react@/,
-	/(@base-ui|@comark\/react|@effect\/atom-react|@floating-ui|@hookform|@radix-ui|@tanstack\/react-|@typeonce\/effect-machine-react|cmdk|embla-carousel-react|lucide-react|react-day-picker|react-hook-form|react-remove-scroll|react-resizable-panels|react-style-singleton|use-callback-ref|use-sidecar|use-sync-external-store)/
+	/(@base-ui|@comark\/react|@effect\/atom-react|@floating-ui|@hookform|@radix-ui|@tanstack\/react-|@testing-library\/react|@typeonce\/effect-machine-react|cmdk|embla-carousel-react|lucide-react|react-day-picker|react-hook-form|react-remove-scroll|react-resizable-panels|react-style-singleton|use-callback-ref|use-sidecar|use-sync-external-store)/
 ]
 
 const REDACT_SHARED_INTERNALS_SYMBOL = Symbol.for(
@@ -115,12 +115,35 @@ export function transformRedactSvgAttributesSource(
 function redactVitestAndSsrParityPlugin() {
 	return {
 		name: "ahademy:redact-vitest-and-ssr-parity",
-		config() {
+		config(userConfig: { readonly test?: unknown }) {
+			const ssrMainFields = ["module", "jsnext:main", "jsnext", "main"]
 			return {
+				...(userConfig.test !== undefined
+					? {
+							environments: {
+								client: {
+									resolve: {
+										mainFields: [
+											"browser",
+											"module",
+											"jsnext:main",
+											"jsnext",
+											"main"
+										]
+									}
+								},
+								ssr: {
+									resolve: {
+										mainFields: ssrMainFields
+									}
+								}
+							}
+						}
+					: {}),
 				ssr: {
 					noExternal: [...AHADEMY_REDACT_VITEST_INLINE_DEPS],
 					resolve: {
-						mainFields: ["module", "jsnext:main", "jsnext", "main"]
+						mainFields: ssrMainFields
 					}
 				}
 			}
