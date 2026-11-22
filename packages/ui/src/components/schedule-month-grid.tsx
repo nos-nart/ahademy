@@ -227,7 +227,7 @@ export function ScheduleMonthGrid({
 												onSelectDate(date)
 											}}
 											className={cn(
-												"inline-flex h-6 min-w-6 items-center justify-center rounded-sm px-1.5 font-mono text-xs tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+												"inline-flex h-6 min-w-6 max-w-full items-center justify-center whitespace-nowrap rounded-sm px-1 font-mono text-xs tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-1.5",
 												isToday
 													? "bg-primary font-bold text-primary-foreground hover:bg-primary-hover"
 													: isOutside
@@ -235,7 +235,16 @@ export function ScheduleMonthGrid({
 														: "font-semibold text-foreground hover:bg-muted"
 											)}
 										>
-											{dayLabel}
+											{parts !== null && parts.day === 1 ? (
+												<>
+													<span className="sm:hidden">
+														{`${parts.day}/${parts.month}`}
+													</span>
+													<span className="hidden sm:inline">{dayLabel}</span>
+												</>
+											) : (
+												dayLabel
+											)}
 										</button>
 
 										<button
@@ -246,7 +255,7 @@ export function ScheduleMonthGrid({
 												event.stopPropagation()
 												onCreateOnDate(date)
 											}}
-											className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/cell:opacity-100"
+											className="hidden size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/cell:opacity-100 sm:inline-flex"
 										>
 											<Plus className="size-3" aria-hidden="true" />
 										</button>

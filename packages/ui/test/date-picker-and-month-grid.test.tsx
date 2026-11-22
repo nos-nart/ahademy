@@ -281,7 +281,10 @@ describe("ScheduleMonthGrid", () => {
 		const dec1DayBtn = dec1Cell?.querySelector<HTMLButtonElement>(
 			'[data-slot="schedule-month-day-btn"]'
 		)
-		expect(dec1DayBtn?.textContent).toBe("1 thg 12")
+		expect(dec1DayBtn?.querySelector(".sm\\:hidden")?.textContent).toBe("1/12")
+		expect(dec1DayBtn?.querySelector(".hidden.sm\\:inline")?.textContent).toBe(
+			"1 thg 12"
+		)
 
 		const nov20Cell = document.querySelector<HTMLElement>(
 			'[data-slot="schedule-month-cell"][data-date="2026-11-20"]'
@@ -401,6 +404,9 @@ describe("ScheduleMonthGrid", () => {
 		const dec1DayBtn = document.querySelector<HTMLButtonElement>(
 			'[data-slot="schedule-month-cell"][data-date="2026-12-01"] [data-slot="schedule-month-day-btn"]'
 		)
-		expect(dec1DayBtn?.textContent).toBe("Dec 1")
+		expect(dec1DayBtn?.querySelector(".sm\\:hidden")?.textContent).toBe("1/12")
+		expect(dec1DayBtn?.querySelector(".hidden.sm\\:inline")?.textContent).toBe(
+			"Dec 1"
+		)
 	})
 })
