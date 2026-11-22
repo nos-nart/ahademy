@@ -1282,7 +1282,8 @@ export function NodeFlowCanvas({
 
 			<div
 				data-slot="mind-map-shortcut-hint"
-				className="pointer-events-none absolute bottom-3 left-3 z-20 hidden max-w-[50%] truncate rounded-sm border border-border/80 bg-background/90 px-2 py-1 font-mono text-[11px] text-muted-foreground sm:block"
+				title={copy.shortcutHint}
+				className="pointer-events-none absolute bottom-3 left-3 z-20 hidden max-w-[calc(100%-19rem)] truncate rounded-sm border border-border/80 bg-background/90 px-2 py-1 font-mono text-[11px] text-muted-foreground sm:block"
 			>
 				{copy.shortcutHint}
 			</div>

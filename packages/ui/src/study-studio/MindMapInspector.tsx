@@ -54,7 +54,7 @@ export const MIND_MAP_COPY = {
 		emptyDetailHint:
 			"Chưa có ghi chú. Chuyển sang Soạn thảo để thêm Markdown và công thức toán học.",
 		shortcutHint:
-			"Kéo khối (lưới 8px) · Shift+kéo cả nhánh · Kéo cổng tròn hoặc nhấn C để nối chéo",
+			"Kéo khối · Shift+kéo nhánh · Kéo cổng hoặc C để nối",
 		nodeRoleDescription: "khối sơ đồ tư duy",
 		nodeAriaLabel: (title: string, connectionCount: number) =>
 			`${title}, ${connectionCount} kết nối`,
@@ -129,7 +129,7 @@ export const MIND_MAP_COPY = {
 		emptyDetailHint:
 			"No notes yet. Switch to Write to add Markdown and STEM formulas.",
 		shortcutHint:
-			"Drag blocks (8px grid) · Shift+drag subtree · Drag ports or press C to connect",
+			"Drag blocks · Shift+drag subtree · Drag ports or C to connect",
 		nodeRoleDescription: "mind map block",
 		nodeAriaLabel: (title: string, connectionCount: number) =>
 			`${title}, ${connectionCount} ${connectionCount === 1 ? "connection" : "connections"}`,
