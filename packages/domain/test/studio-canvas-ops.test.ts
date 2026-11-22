@@ -915,4 +915,62 @@ describe("Studio Canvas Ops compiler, focused serializer, linter, and upgraded m
 				expect(afterWriteMode?.inspectorViewMode).toBe("write")
 			})
 	)
+
+	it("compiles connect_nodes, disconnect_nodes, move_node, tidy_layout, and delete_node orphan pruning via compileMindMapOps", () => {
+		const initial: MindMapNode = {
+			id: "0",
+			label: "Định luật Ôm",
+			category: "root",
+			children: [
+				{ id: "0.0", label: "Suất điện động", category: "formula", children: [] },
+				{ id: "0.1", label: "Điện trở ngoài", category: "method", children: [] }
+			]
+		}
+
+		const compiled = compileMindMapOps(initial, [
+			{ op: "move_node", nodeId: "0.0", x: 123, y: 77 },
+			{
+				op: "connect_nodes",
+				fromNodeId: "0.0",
+				toNodeId: "0.1",
+				label: "Quyết định cường độ I"
+			},
+			{ op: "connect_nodes", fromNodeId: "0.0", toNodeId: "0.0" },
+			{ op: "connect_nodes", fromNodeId: "0", toNodeId: "0.0" }
+		])
+
+		expect(compiled.changed).toBe(true)
+		expect(compiled.results[0]?.ok).toBe(true)
+		expect(compiled.results[1]?.ok).toBe(true)
+		expect(compiled.results[2]?.ok).toBe(false)
+		expect(compiled.results[3]?.ok).toBe(false)
+		expect(compiled.nextRoot.children[0]?.position).toEqual({ x: 120, y: 80 })
+		expect(compiled.nextRoot.crossLinks).toEqual([
+			{
+				id: "cross-link:0.0->0.1",
+				fromNodeId: "0.0",
+				toNodeId: "0.1",
+				label: "Quyết định cường độ I"
+			}
+		])
+		expect(compiled.outline).toContain("Cross-links:")
+		expect(compiled.outline).toContain("[0.0] -> [0.1] (Quyết định cường độ I)")
+
+		const tidied = compileMindMapOps(compiled.nextRoot, [{ op: "tidy_layout" }])
+		expect(tidied.changed).toBe(true)
+		expect(tidied.nextRoot.children[0]?.position).toBeUndefined()
+		expect(tidied.nextRoot.crossLinks).toHaveLength(1)
+
+		const disconnected = compileMindMapOps(tidied.nextRoot, [
+			{ op: "disconnect_nodes", fromNodeId: "0.0", toNodeId: "0.1" }
+		])
+		expect(disconnected.changed).toBe(true)
+		expect(disconnected.nextRoot.crossLinks).toBeUndefined()
+
+		const reconnected = compileMindMapOps(disconnected.nextRoot, [
+			{ op: "connect_nodes", fromNodeId: "0.0", toNodeId: "0.1" },
+			{ op: "delete_node", nodeId: "0.1" }
+		])
+		expect(reconnected.nextRoot.crossLinks).toBeUndefined()
+	})
 })

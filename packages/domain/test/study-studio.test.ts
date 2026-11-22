@@ -5,6 +5,8 @@ import {
 	addCustomChildToMindMap,
 	applyWhiteboardZoom,
 	BackwardNodeId,
+	clearAllMindMapPositions,
+	collectShiftDragSubtreeNodeIds,
 	ConceptId,
 	type ConceptPack,
 	createWhiteboardHistoryState,
@@ -22,9 +24,16 @@ import {
 	encodeQuizExportPayload,
 	encodeWhiteboardExportPayload,
 	encodeWhiteboardScene,
+	hasAnyManualMindMapPosition,
 	layoutMindMapTree,
+	makeMindMapCrossLinkId,
+	MIND_MAP_H_GAP,
+	MIND_MAP_TOGGLE_SIZE,
+	type MindMapNode,
+	MindMapViewerMachine,
 	mergeFlashcardDeckWithCustomCards,
 	panWhiteboardView,
+	pruneOrphanMindMapCrossLinks,
 	pushWhiteboardHistory,
 	QuestionId,
 	redoWhiteboardHistory,
@@ -32,6 +41,7 @@ import {
 	resetWhiteboardView,
 	resolveWhiteboardTextOverlayPosition,
 	setWhiteboardBackground,
+	snapMindMapPosition,
 	StemWhiteboardMachine,
 	StudioCustomFlashcard,
 	StudyStudioChromeMachine,
@@ -40,6 +50,7 @@ import {
 	StudyStudioTabSchema,
 	undoWhiteboardHistory,
 	UserId,
+	validateMindMapCrossLink,
 	WHITEBOARD_ZOOM_MAX,
 	WHITEBOARD_ZOOM_MIN,
 	WHITEBOARD_ZOOM_STEP,
@@ -679,6 +690,315 @@ describe("Study Studio deterministic derivations and Whiteboard schemas", () => 
 				expect(afterClear?.present.view).toEqual({ x: 50, y: 30, zoom: 1.25 })
 				expect(afterClear?.past).toHaveLength(2)
 				expect(afterClear?.future).toHaveLength(0)
+			})
+	)
+
+	it("snaps spatial MindMap positions, merges hybrid manual/anchored layout with negative bounds, and routes cross-links cleanly", () => {
+		expect(snapMindMapPosition(13, -19)).toEqual({ x: 16, y: -16 })
+		expect(Object.is(snapMindMapPosition(-2, 0).x, -0)).toBe(false)
+
+		const root: MindMapNode = {
+			id: "0",
+			label: "Con lắc lò xo",
+			category: "root",
+			crossLinks: [
+				{
+					id: makeMindMapCrossLinkId("0.1", "0.0"),
+					fromNodeId: "0.1",
+					toNodeId: "0.0",
+					label: "Giải thích trực quan"
+				},
+				{
+					id: makeMindMapCrossLinkId("0.0.0", "0.1"),
+					fromNodeId: "0.0.0",
+					toNodeId: "0.1",
+					label: "Ẩn khi thu gọn"
+				}
+			],
+			children: [
+				{
+					id: "0.0",
+					label: "Trực giác",
+					category: "eli5",
+					position: { x: -160, y: -96 },
+					children: [
+						{
+							id: "0.0.0",
+							label: "Giảm xóc xe",
+							category: "eli5",
+							children: []
+						},
+						{
+							id: "0.0.1",
+							label: "Xích đu",
+							category: "eli5",
+							position: { x: 40, y: 200 },
+							children: []
+						}
+					]
+				},
+				{
+					id: "0.1",
+					label: "Công thức",
+					category: "formula",
+					position: { x: 480, y: 120 },
+					children: []
+				}
+			]
+		}
+
+		expect(hasAnyManualMindMapPosition(root)).toBe(true)
+		expect(hasAnyManualMindMapPosition(clearAllMindMapPositions(root))).toBe(
+			false
+		)
+
+		// Collapsed branch 0.0: 0.0.0 is hidden, so 0.0.0 -> 0.1 cross-link is hidden, while 0.1 -> 0.0 is visible
+		const collapsedLayout = layoutMindMapTree(root, new Set(["0"]))
+		expect(collapsedLayout.minX).toBeLessThan(0)
+		expect(collapsedLayout.minY).toBeLessThan(0)
+		const collapsedCrossLinks = collapsedLayout.edges.filter(
+			(edge) => edge.kind === "cross_link"
+		)
+		expect(collapsedCrossLinks).toHaveLength(1)
+		expect(collapsedCrossLinks[0]?.linkId).toBe("cross-link:0.1->0.0")
+		expect(collapsedCrossLinks[0]?.label).toBe("Giải thích trực quan")
+		expect(collapsedCrossLinks[0]?.d).toContain("C")
+
+		// Shift subtree drag includes 0.0 and collapsed manually positioned descendant 0.0.1, but skips unpositioned collapsed 0.0.0
+		expect(
+			collectShiftDragSubtreeNodeIds(root, "0.0", new Set(["0"]))
+		).toEqual(["0.0", "0.0.1"])
+		expect(
+			collectShiftDragSubtreeNodeIds(root, "0.0", new Set(["0", "0.0"]))
+		).toEqual(["0.0", "0.0.0", "0.0.1"])
+
+		// Expanded branch 0.0: unpositioned child 0.0.0 anchors to 0.0's right edge while positioned 0.0.1 keeps (40, 200)
+		const expandedLayout = layoutMindMapTree(root, new Set(["0", "0.0"]))
+		const placed00 = expandedLayout.nodes.find((n) => n.node.id === "0.0")!
+		const placed000 = expandedLayout.nodes.find((n) => n.node.id === "0.0.0")!
+		const placed001 = expandedLayout.nodes.find((n) => n.node.id === "0.0.1")!
+		expect(placed000.x).toBe(
+			placed00.x + placed00.width + MIND_MAP_TOGGLE_SIZE + MIND_MAP_H_GAP
+		)
+		expect(placed001.x).toBe(40)
+		expect(placed001.y).toBe(200)
+		expect(
+			expandedLayout.edges.filter((edge) => edge.kind === "cross_link")
+		).toHaveLength(2)
+	})
+
+	it("validates cross-links, prunes orphans, and round-trips legacy + spatial v1 JSON payloads safely", () => {
+		const tree: MindMapNode = {
+			id: "0",
+			label: "Root",
+			category: "root",
+			crossLinks: [
+				{
+					id: "cross-link:0.0->0.1",
+					fromNodeId: "0.0",
+					toNodeId: "0.1",
+					label: "Related"
+				}
+			],
+			children: [
+				{ id: "0.0", label: "Branch A", category: "eli5", children: [] },
+				{ id: "0.1", label: "Branch B", category: "formula", children: [] }
+			]
+		}
+
+		expect(validateMindMapCrossLink(tree, "0.0", "0.0")).toEqual({
+			valid: false,
+			reason: "self_link"
+		})
+		expect(validateMindMapCrossLink(tree, "0.9", "0.1")).toEqual({
+			valid: false,
+			reason: "missing_source"
+		})
+		expect(validateMindMapCrossLink(tree, "0.0", "0.9")).toEqual({
+			valid: false,
+			reason: "missing_target"
+		})
+		expect(validateMindMapCrossLink(tree, "0", "0.0")).toEqual({
+			valid: false,
+			reason: "direct_tree_edge"
+		})
+		expect(validateMindMapCrossLink(tree, "0.0", "0.1")).toEqual({
+			valid: false,
+			reason: "duplicate_link"
+		})
+		expect(validateMindMapCrossLink(tree, "0.1", "0.0")).toEqual({
+			valid: true,
+			linkId: "cross-link:0.1->0.0"
+		})
+
+		// Hand-edited JSON import strips self-links, duplicates, direct tree edges, and dangling targets
+		const dirtyPayload = JSON.stringify({
+			format: "ahademy.mindmap.v1",
+			root: {
+				id: "0",
+				label: "Root",
+				category: "root",
+				position: { x: 32, y: 40 },
+				crossLinks: [
+					{ id: "bad-self", fromNodeId: "0.0", toNodeId: "0.0" },
+					{ id: "bad-tree", fromNodeId: "0", toNodeId: "0.0" },
+					{ id: "bad-dangling", fromNodeId: "0.0", toNodeId: "missing" },
+					{
+						id: "custom-id",
+						fromNodeId: "0.0",
+						toNodeId: "0.1",
+						label: "  Valid link  "
+					},
+					{ id: "dup", fromNodeId: "0.0", toNodeId: "0.1" }
+				],
+				children: [
+					{
+						id: "0.0",
+						label: "A",
+						category: "eli5",
+						position: { x: 160, y: 80 },
+						children: []
+					},
+					{ id: "0.1", label: "B", category: "formula", children: [] }
+				]
+			}
+		})
+
+		const decodedSpatial = decodeMindMapImportPayload(dirtyPayload)
+		expect(decodedSpatial.ok).toBe(true)
+		if (decodedSpatial.ok) {
+			expect(decodedSpatial.root.position).toEqual({ x: 32, y: 40 })
+			expect(decodedSpatial.root.children[0]?.position).toEqual({
+				x: 160,
+				y: 80
+			})
+			expect(decodedSpatial.root.crossLinks).toEqual([
+				{
+					id: "cross-link:0.0->0.1",
+					fromNodeId: "0.0",
+					toNodeId: "0.1",
+					label: "Valid link"
+				}
+			])
+		}
+
+		// Legacy JSON without position or crossLinks decodes cleanly
+		const legacyPayload = JSON.stringify({
+			format: "ahademy.mindmap.v1",
+			root: {
+				id: "0",
+				label: "Legacy Root",
+				category: "root",
+				children: [
+					{ id: "0.0", label: "Legacy Child", category: "step", children: [] }
+				]
+			}
+		})
+		const decodedLegacy = decodeMindMapImportPayload(legacyPayload)
+		expect(decodedLegacy.ok).toBe(true)
+		if (decodedLegacy.ok) {
+			expect(decodedLegacy.root.position).toBeUndefined()
+			expect(decodedLegacy.root.crossLinks).toBeUndefined()
+		}
+
+		// pruneOrphanMindMapCrossLinks removes links after node removal
+		const withoutB: MindMapNode = {
+			...tree,
+			children: tree.children.filter((c) => c.id !== "0.1")
+		}
+		expect(pruneOrphanMindMapCrossLinks(withoutB).crossLinks).toBeUndefined()
+	})
+
+	it.effect(
+		"executes MoveNodes, TidyLayout, AddCrossLink, UpdateCrossLinkLabel, DeleteCrossLink, and orphan pruning on MindMapViewerMachine with full undo/redo",
+		() =>
+			Effect.gen(function*() {
+				const initialRoot: MindMapNode = {
+					id: "0",
+					label: "Root",
+					category: "root",
+					children: [
+						{ id: "0.0", label: "Branch A", category: "eli5", children: [] },
+						{ id: "0.1", label: "Branch B", category: "formula", children: [] }
+					]
+				}
+
+				const trace = yield* MachineTest.run(MindMapViewerMachine, {
+					input: initialRoot,
+					events: [
+						{
+							_tag: "MoveNodes",
+							moves: [
+								{ nodeId: "0.0", x: 103, y: 59 },
+								{ nodeId: "0.1", x: 301, y: 141 }
+							]
+						},
+						{
+							_tag: "AddCrossLink",
+							fromNodeId: "0.0",
+							toNodeId: "0.1",
+							label: "Links to"
+						},
+						{
+							_tag: "UpdateCrossLinkLabel",
+							linkId: "cross-link:0.0->0.1",
+							label: "Updated link"
+						},
+						{ _tag: "TidyLayout" },
+						{ _tag: "UndoTree" },
+						{ _tag: "DeleteSelectedBlock", nodeId: "0.1" },
+						{ _tag: "UndoTree" },
+						{ _tag: "SelectNode", nodeId: "0.0" },
+						{ _tag: "SelectCrossLink", linkId: "cross-link:0.0->0.1" },
+						{ _tag: "DeleteCrossLink", linkId: "cross-link:0.0->0.1" }
+					]
+				})
+
+				yield* MachineTest.verify(MindMapViewerMachine, trace)
+
+				const afterMove = trace.steps[0]?.after.value
+				expect(afterMove?.rootNode.children[0]?.position).toEqual({
+					x: 104,
+					y: 56
+				})
+				expect(afterMove?.rootNode.children[1]?.position).toEqual({
+					x: 304,
+					y: 144
+				})
+				expect(afterMove?.past).toHaveLength(1)
+
+				const afterAddLink = trace.steps[1]?.after.value
+				expect(afterAddLink?.selectedCrossLinkId).toBe("cross-link:0.0->0.1")
+				expect(afterAddLink?.rootNode.crossLinks).toHaveLength(1)
+
+				const afterRenameLink = trace.steps[2]?.after.value
+				expect(afterRenameLink?.rootNode.crossLinks?.[0]?.label).toBe(
+					"Updated link"
+				)
+
+				const afterTidy = trace.steps[3]?.after.value
+				expect(afterTidy?.rootNode.children[0]?.position).toBeUndefined()
+				expect(afterTidy?.rootNode.crossLinks).toHaveLength(1)
+
+				const afterUndoTidy = trace.steps[4]?.after.value
+				expect(afterUndoTidy?.rootNode.children[0]?.position).toEqual({
+					x: 104,
+					y: 56
+				})
+
+				const afterDeleteNode = trace.steps[5]?.after.value
+				expect(afterDeleteNode?.rootNode.crossLinks).toBeUndefined()
+				expect(afterDeleteNode?.selectedCrossLinkId).toBeNull()
+
+				const afterSelectNode = trace.steps[7]?.after.value
+				expect(afterSelectNode?.selectedCrossLinkId).toBeNull()
+
+				const afterSelectLink = trace.steps[8]?.after.value
+				expect(afterSelectLink?.selectedCrossLinkId).toBe("cross-link:0.0->0.1")
+
+				const afterDeleteLink = trace.steps[9]?.after.value
+				expect(afterDeleteLink?.rootNode.crossLinks).toBeUndefined()
+				expect(afterDeleteLink?.selectedCrossLinkId).toBeNull()
 			})
 	)
 })

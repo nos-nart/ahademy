@@ -1,8 +1,14 @@
 import { Schema } from "effect"
 import {
+	clearAllMindMapPositions,
 	DEFAULT_WHITEBOARD_STYLE,
+	makeMindMapCrossLinkId,
+	type MindMapCrossLink,
 	type MindMapNode,
 	MindMapNodeCategory,
+	pruneOrphanMindMapCrossLinks,
+	snapMindMapPosition,
+	validateMindMapCrossLink,
 	WHITEBOARD_COLORS,
 	type WhiteboardArrowBinding,
 	WhiteboardArrowhead,
@@ -324,6 +330,17 @@ export function toCompactMindMapOutline(root: MindMapNode): string {
 		}
 	}
 	visit(root, 0)
+	const crossLinks = root.crossLinks ?? []
+	if (crossLinks.length > 0) {
+		lines.push("Cross-links:")
+		for (const link of crossLinks) {
+			const labelSuffix =
+				link.label !== undefined && link.label.trim().length > 0
+					? ` (${link.label.trim()})`
+					: ""
+			lines.push(`- [${link.fromNodeId}] -> [${link.toNodeId}]${labelSuffix}`)
+		}
+	}
 	return lines.join("\n")
 }
 
@@ -2332,12 +2349,40 @@ export const MindMapFocusNodeOpSchema = Schema.Struct({
 	nodeId: Schema.String
 })
 
+export const MindMapConnectNodesOpSchema = Schema.Struct({
+	op: Schema.Literal("connect_nodes"),
+	fromNodeId: Schema.String,
+	toNodeId: Schema.String,
+	label: Schema.optional(Schema.String)
+})
+
+export const MindMapDisconnectNodesOpSchema = Schema.Struct({
+	op: Schema.Literal("disconnect_nodes"),
+	fromNodeId: Schema.String,
+	toNodeId: Schema.String
+})
+
+export const MindMapMoveNodeOpSchema = Schema.Struct({
+	op: Schema.Literal("move_node"),
+	nodeId: Schema.String,
+	x: Schema.Finite,
+	y: Schema.Finite
+})
+
+export const MindMapTidyLayoutOpSchema = Schema.Struct({
+	op: Schema.Literal("tidy_layout")
+})
+
 export const MindMapOpSchema = Schema.Union([
 	MindMapReplaceTreeOpSchema,
 	MindMapAddBranchOpSchema,
 	MindMapUpdateNodeOpSchema,
 	MindMapDeleteNodeOpSchema,
-	MindMapFocusNodeOpSchema
+	MindMapFocusNodeOpSchema,
+	MindMapConnectNodesOpSchema,
+	MindMapDisconnectNodesOpSchema,
+	MindMapMoveNodeOpSchema,
+	MindMapTidyLayoutOpSchema
 ])
 export type MindMapOp = typeof MindMapOpSchema.Type
 
@@ -2621,7 +2666,7 @@ export function compileMindMapOps(
 						children: node.children.map(pruneNode)
 					}
 				}
-				currentRoot = pruneNode(currentRoot)
+				currentRoot = pruneOrphanMindMapCrossLinks(pruneNode(currentRoot))
 				changed = true
 				const parentNode = trail[trail.length - 2]
 				if (
@@ -2655,6 +2700,137 @@ export function compileMindMapOps(
 					}
 				}
 				results.push({ index, op: "focus_node", ok: true, nodeId: op.nodeId })
+				break
+			}
+
+			case "connect_nodes": {
+				const validation = validateMindMapCrossLink(
+					currentRoot,
+					op.fromNodeId,
+					op.toNodeId
+				)
+				if (!validation.valid) {
+					results.push({
+						index,
+						op: "connect_nodes",
+						ok: false,
+						nodeId: op.toNodeId,
+						message: `Cannot connect "${op.fromNodeId}" to "${op.toNodeId}": ${validation.reason}.`
+					})
+					break
+				}
+				const trimmedLabel = op.label?.trim()
+				const nextLink: MindMapCrossLink = {
+					id: validation.linkId,
+					fromNodeId: op.fromNodeId,
+					toNodeId: op.toNodeId,
+					...(trimmedLabel !== undefined && trimmedLabel.length > 0
+						? { label: trimmedLabel }
+						: {})
+				}
+				currentRoot = {
+					...currentRoot,
+					crossLinks: [...(currentRoot.crossLinks ?? []), nextLink]
+				}
+				changed = true
+				const fromTrail = findMindMapNodeTrail(currentRoot, op.fromNodeId)
+				const toTrail = findMindMapNodeTrail(currentRoot, op.toNodeId)
+				for (const trail of [fromTrail, toTrail]) {
+					if (trail === null) continue
+					for (let i = 0; i < trail.length - 1; i++) {
+						const anc = trail[i]
+						if (anc !== undefined) {
+							expandedSet.add(anc.id)
+						}
+					}
+				}
+				results.push({
+					index,
+					op: "connect_nodes",
+					ok: true,
+					nodeId: validation.linkId
+				})
+				break
+			}
+
+			case "disconnect_nodes": {
+				const targetId = makeMindMapCrossLinkId(op.fromNodeId, op.toNodeId)
+				const existingLinks = currentRoot.crossLinks ?? []
+				const nextLinks = existingLinks.filter(
+					(link) =>
+						link.id !== targetId &&
+						!(
+							link.fromNodeId === op.fromNodeId &&
+							link.toNodeId === op.toNodeId
+						)
+				)
+				if (nextLinks.length === existingLinks.length) {
+					results.push({
+						index,
+						op: "disconnect_nodes",
+						ok: false,
+						nodeId: targetId,
+						message: `Cross-link "${targetId}" not found.`
+					})
+					break
+				}
+				const { crossLinks: _prevLinks, ...restRoot } = currentRoot
+				currentRoot = {
+					...restRoot,
+					...(nextLinks.length > 0 ? { crossLinks: nextLinks } : {})
+				}
+				changed = true
+				results.push({
+					index,
+					op: "disconnect_nodes",
+					ok: true,
+					nodeId: targetId
+				})
+				break
+			}
+
+			case "move_node": {
+				const trail = findMindMapNodeTrail(currentRoot, op.nodeId)
+				if (trail === null) {
+					results.push({
+						index,
+						op: "move_node",
+						ok: false,
+						nodeId: op.nodeId,
+						message: `Node "${op.nodeId}" not found.`
+					})
+					break
+				}
+				const snapped = snapMindMapPosition(op.x, op.y)
+				const updatePos = (node: MindMapNode): MindMapNode => {
+					if (node.id === op.nodeId) {
+						return {
+							...node,
+							position: snapped
+						}
+					}
+					if (node.children.length === 0) {
+						return node
+					}
+					return {
+						...node,
+						children: node.children.map(updatePos)
+					}
+				}
+				currentRoot = updatePos(currentRoot)
+				changed = true
+				focusNodeId = op.nodeId
+				results.push({ index, op: "move_node", ok: true, nodeId: op.nodeId })
+				break
+			}
+
+			case "tidy_layout": {
+				const tidied = clearAllMindMapPositions(currentRoot)
+				if (tidied !== currentRoot) {
+					currentRoot = tidied
+					changed = true
+				}
+				results.push({ index, op: "tidy_layout", ok: true, nodeId: currentRoot.id })
 				break
 			}
 		}

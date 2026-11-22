@@ -8,21 +8,26 @@ import {
 } from "../ai/studio-canvas-ops"
 import {
 	applyWhiteboardZoom,
+	clearAllMindMapPositions,
 	DEFAULT_WHITEBOARD_STYLE,
 	emptyWhiteboardScene,
 	FlashcardCategory,
 	FlashcardDeck,
+	type MindMapCrossLink,
 	type MindMapNode,
 	MindMapNodeCategory,
 	MindMapNodeSchema,
 	panWhiteboardView,
+	pruneOrphanMindMapCrossLinks,
 	pushWhiteboardHistory,
 	RapidQuizDeck,
 	redoWhiteboardHistory,
 	resetWhiteboardView,
 	resolveMindMapNodePath,
 	setWhiteboardBackground,
+	snapMindMapPosition,
 	undoWhiteboardHistory,
+	validateMindMapCrossLink,
 	WhiteboardBackground,
 	WhiteboardColor,
 	WhiteboardElement,
@@ -42,6 +47,62 @@ const mindMapContainsNode = (root: MindMapNode, targetId: string): boolean => {
 		}
 	}
 	return false
+}
+
+const mindMapContainsCrossLink = (
+	root: MindMapNode,
+	linkId: string
+): boolean => (root.crossLinks ?? []).some((link) => link.id === linkId)
+
+const resolveSurvivingCrossLinkId = (
+	root: MindMapNode,
+	selectedCrossLinkId: string | null
+): string | null =>
+	selectedCrossLinkId !== null &&
+	mindMapContainsCrossLink(root, selectedCrossLinkId)
+		? selectedCrossLinkId
+		: null
+
+const applyMindMapNodeMoves = (
+	root: MindMapNode,
+	moves: ReadonlyArray<{
+		readonly nodeId: string
+		readonly x: number
+		readonly y: number
+	}>
+): { readonly nextRoot: MindMapNode; readonly changed: boolean } => {
+	if (moves.length === 0) {
+		return { nextRoot: root, changed: false }
+	}
+	const moveById = new Map<string, { readonly x: number; readonly y: number }>()
+	for (const move of moves) {
+		moveById.set(move.nodeId, snapMindMapPosition(move.x, move.y))
+	}
+	let changed = false
+	const visit = (node: MindMapNode): MindMapNode => {
+		const nextPos = moveById.get(node.id)
+		const nextChildren =
+			node.children.length > 0 ? node.children.map(visit) : node.children
+		const childrenChanged = nextChildren.some(
+			(child, idx) => child !== node.children[idx]
+		)
+		const posChanged =
+			nextPos !== undefined &&
+			(node.position?.x !== nextPos.x || node.position?.y !== nextPos.y)
+		if (!posChanged && !childrenChanged) {
+			return node
+		}
+		if (posChanged) {
+			changed = true
+		}
+		return {
+			...node,
+			...(posChanged && nextPos !== undefined ? { position: nextPos } : {}),
+			children: childrenChanged ? nextChildren : node.children
+		}
+	}
+	const nextRoot = visit(root)
+	return { nextRoot, changed }
 }
 
 const pruneWhiteboardSelectedIds = (
@@ -379,6 +440,7 @@ export const MindMapViewerRoot = Machine.state({
 		rootNode: MindMapNodeSchema,
 		expandedIds: Schema.Array(Schema.String),
 		selectedNodeId: Schema.String,
+		selectedCrossLinkId: Schema.NullOr(Schema.String),
 		zoom: Schema.Number,
 		panX: Schema.Number,
 		panY: Schema.Number,
@@ -392,9 +454,19 @@ export const MindMapViewerRoot = Machine.state({
 	}
 })
 
+export const MindMapNodeMoveSchema = Schema.Struct({
+	nodeId: Schema.String,
+	x: Schema.Finite,
+	y: Schema.Finite
+})
+export type MindMapNodeMove = typeof MindMapNodeMoveSchema.Type
+
 export const MindMapViewerEvents = Machine.events({
 	SelectNode: {
 		nodeId: Schema.String
+	},
+	SelectCrossLink: {
+		linkId: Schema.NullOr(Schema.String)
 	},
 	ToggleBranch: {
 		nodeId: Schema.String
@@ -410,6 +482,22 @@ export const MindMapViewerEvents = Machine.events({
 	PanBy: {
 		dx: Schema.Number,
 		dy: Schema.Number
+	},
+	MoveNodes: {
+		moves: Schema.Array(MindMapNodeMoveSchema)
+	},
+	TidyLayout: {},
+	AddCrossLink: {
+		fromNodeId: Schema.String,
+		toNodeId: Schema.String,
+		label: Schema.optional(Schema.String)
+	},
+	UpdateCrossLinkLabel: {
+		linkId: Schema.String,
+		label: Schema.String
+	},
+	DeleteCrossLink: {
+		linkId: Schema.String
 	},
 	ApplyTreeOps: {
 		ops: Schema.Array(MindMapOpSchema)
@@ -474,9 +562,10 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 	events: MindMapViewerEvents
 }).handle({
 	root: ({ input }) => ({
-		rootNode: input,
+		rootNode: pruneOrphanMindMapCrossLinks(input),
 		expandedIds: ["0", "0.0", "0.1"],
 		selectedNodeId: "0",
+		selectedCrossLinkId: null,
 		zoom: 1,
 		panX: 0,
 		panY: 0,
@@ -498,19 +587,28 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					data: ({ event, root }) => ({
 						target: undefined,
 						update: {
-							rootNode: root.rootNode,
-							expandedIds: root.expandedIds,
+							...root,
 							selectedNodeId: event.nodeId,
-							zoom: root.zoom,
-							panX: root.panX,
-							panY: root.panY,
-							past: root.past,
-							future: root.future,
+							selectedCrossLinkId: null,
 							editingDraft:
 								root.editingDraft?.nodeId === event.nodeId
 									? root.editingDraft
-									: null,
-							inspectorViewMode: root.inspectorViewMode
+									: null
+						}
+					})
+				},
+				SelectCrossLink: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => ({
+						target: undefined,
+						update: {
+							...root,
+							selectedCrossLinkId: resolveSurvivingCrossLinkId(
+								root.rootNode,
+								event.linkId
+							),
+							editingDraft: null
 						}
 					})
 				},
@@ -534,16 +632,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						return {
 							target: undefined,
 							update: {
-								rootNode: root.rootNode,
-								expandedIds: [...next],
-								selectedNodeId: root.selectedNodeId,
-								zoom: root.zoom,
-								panX: root.panX,
-								panY: root.panY,
-								past: root.past,
-								future: root.future,
-								editingDraft: root.editingDraft,
-								inspectorViewMode: root.inspectorViewMode
+								...root,
+								expandedIds: [...next]
 							}
 						}
 					}
@@ -554,16 +644,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					data: ({ event, root }) => ({
 						target: undefined,
 						update: {
-							rootNode: root.rootNode,
-							expandedIds: [...event.allBranchIds],
-							selectedNodeId: root.selectedNodeId,
-							zoom: root.zoom,
-							panX: root.panX,
-							panY: root.panY,
-							past: root.past,
-							future: root.future,
-							editingDraft: root.editingDraft,
-							inspectorViewMode: root.inspectorViewMode
+							...root,
+							expandedIds: [...event.allBranchIds]
 						}
 					})
 				},
@@ -573,16 +655,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					data: ({ root }) => ({
 						target: undefined,
 						update: {
-							rootNode: root.rootNode,
-							expandedIds: ["0"],
-							selectedNodeId: root.selectedNodeId,
-							zoom: root.zoom,
-							panX: root.panX,
-							panY: root.panY,
-							past: root.past,
-							future: root.future,
-							editingDraft: root.editingDraft,
-							inspectorViewMode: root.inspectorViewMode
+							...root,
+							expandedIds: ["0"]
 						}
 					})
 				},
@@ -592,16 +666,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					data: ({ event, root }) => ({
 						target: undefined,
 						update: {
-							rootNode: root.rootNode,
-							expandedIds: root.expandedIds,
-							selectedNodeId: root.selectedNodeId,
-							zoom: Math.max(0.6, Math.min(1.6, root.zoom + event.delta)),
-							panX: root.panX,
-							panY: root.panY,
-							past: root.past,
-							future: root.future,
-							editingDraft: root.editingDraft,
-							inspectorViewMode: root.inspectorViewMode
+							...root,
+							zoom: Math.max(0.4, Math.min(2.2, root.zoom + event.delta))
 						}
 					})
 				},
@@ -611,16 +677,10 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					data: ({ root }) => ({
 						target: undefined,
 						update: {
-							rootNode: root.rootNode,
-							expandedIds: root.expandedIds,
-							selectedNodeId: root.selectedNodeId,
+							...root,
 							zoom: 1,
 							panX: 0,
-							panY: 0,
-							past: root.past,
-							future: root.future,
-							editingDraft: root.editingDraft,
-							inspectorViewMode: root.inspectorViewMode
+							panY: 0
 						}
 					})
 				},
@@ -630,18 +690,160 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					data: ({ event, root }) => ({
 						target: undefined,
 						update: {
-							rootNode: root.rootNode,
-							expandedIds: root.expandedIds,
-							selectedNodeId: root.selectedNodeId,
-							zoom: root.zoom,
+							...root,
 							panX: root.panX + event.dx,
-							panY: root.panY + event.dy,
-							past: root.past,
-							future: root.future,
-							editingDraft: root.editingDraft,
-							inspectorViewMode: root.inspectorViewMode
+							panY: root.panY + event.dy
 						}
 					})
+				},
+				MoveNodes: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						const moved = applyMindMapNodeMoves(root.rootNode, event.moves)
+						if (!moved.changed) {
+							return { target: undefined, update: root }
+						}
+						return {
+							target: undefined,
+							update: {
+								...root,
+								rootNode: moved.nextRoot,
+								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
+								future: []
+							}
+						}
+					}
+				},
+				TidyLayout: {
+					target: "Active",
+					update: "root",
+					data: ({ root }) => {
+						const tidied = clearAllMindMapPositions(root.rootNode)
+						if (tidied === root.rootNode) {
+							return { target: undefined, update: root }
+						}
+						return {
+							target: undefined,
+							update: {
+								...root,
+								rootNode: tidied,
+								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
+								future: []
+							}
+						}
+					}
+				},
+				AddCrossLink: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						const validation = validateMindMapCrossLink(
+							root.rootNode,
+							event.fromNodeId,
+							event.toNodeId
+						)
+						if (!validation.valid) {
+							return { target: undefined, update: root }
+						}
+						const trimmedLabel = event.label?.trim()
+						const nextLink: MindMapCrossLink = {
+							id: validation.linkId,
+							fromNodeId: event.fromNodeId,
+							toNodeId: event.toNodeId,
+							...(trimmedLabel !== undefined && trimmedLabel.length > 0
+								? { label: trimmedLabel }
+								: {})
+						}
+						const nextRoot: MindMapNode = {
+							...root.rootNode,
+							crossLinks: [...(root.rootNode.crossLinks ?? []), nextLink]
+						}
+						return {
+							target: undefined,
+							update: {
+								...root,
+								rootNode: nextRoot,
+								selectedCrossLinkId: nextLink.id,
+								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
+								future: [],
+								editingDraft: null
+							}
+						}
+					}
+				},
+				UpdateCrossLinkLabel: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						const existingLinks = root.rootNode.crossLinks ?? []
+						const idx = existingLinks.findIndex(
+							(link) => link.id === event.linkId
+						)
+						const targetLink = idx >= 0 ? existingLinks[idx] : undefined
+						if (targetLink === undefined) {
+							return { target: undefined, update: root }
+						}
+						const trimmed = event.label.trim()
+						if ((targetLink.label ?? "") === trimmed) {
+							return { target: undefined, update: root }
+						}
+						const updatedLink: MindMapCrossLink = {
+							id: targetLink.id,
+							fromNodeId: targetLink.fromNodeId,
+							toNodeId: targetLink.toNodeId,
+							...(trimmed.length > 0 ? { label: trimmed } : {})
+						}
+						const nextLinks = existingLinks.map((link) =>
+							link.id === event.linkId ? updatedLink : link
+						)
+						return {
+							target: undefined,
+							update: {
+								...root,
+								rootNode: {
+									...root.rootNode,
+									crossLinks: nextLinks
+								},
+								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
+								future: []
+							}
+						}
+					}
+				},
+				DeleteCrossLink: {
+					target: "Active",
+					update: "root",
+					data: ({ event, root }) => {
+						const existingLinks = root.rootNode.crossLinks ?? []
+						const nextLinks = existingLinks.filter(
+							(link) => link.id !== event.linkId
+						)
+						if (nextLinks.length === existingLinks.length) {
+							return { target: undefined, update: root }
+						}
+						const { crossLinks: _prev, ...rootRest } = root.rootNode
+						const nextRoot: MindMapNode = {
+							...rootRest,
+							...(nextLinks.length > 0 ? { crossLinks: nextLinks } : {})
+						}
+						return {
+							target: undefined,
+							update: {
+								...root,
+								rootNode: nextRoot,
+								selectedCrossLinkId:
+									root.selectedCrossLinkId === event.linkId
+										? null
+										: resolveSurvivingCrossLinkId(
+												nextRoot,
+												root.selectedCrossLinkId
+											),
+								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
+								future: []
+							}
+						}
+					}
 				},
 				ApplyTreeOps: {
 					target: "Active",
@@ -662,18 +864,19 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						return {
 							target: undefined,
 							update: {
+								...root,
 								rootNode: compiled.nextRoot,
 								expandedIds: [...nextExpanded],
 								selectedNodeId: nextSelectedNodeId,
-								zoom: root.zoom,
-								panX: root.panX,
-								panY: root.panY,
+								selectedCrossLinkId: resolveSurvivingCrossLinkId(
+									compiled.nextRoot,
+									root.selectedCrossLinkId
+								),
 								past: compiled.changed
 									? [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY)
 									: root.past,
 								future: compiled.changed ? [] : root.future,
-								editingDraft: null,
-								inspectorViewMode: root.inspectorViewMode
+								editingDraft: null
 							}
 						}
 					}
@@ -682,27 +885,29 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					target: "Active",
 					update: "root",
 					data: ({ event, root }) => {
+						const sanitizedRoot = pruneOrphanMindMapCrossLinks(event.rootNode)
 						const nextExpanded = new Set(root.expandedIds)
-						nextExpanded.add(event.rootNode.id)
+						nextExpanded.add(sanitizedRoot.id)
 						const nextSelectedNodeId = mindMapContainsNode(
-							event.rootNode,
+							sanitizedRoot,
 							root.selectedNodeId
 						)
 							? root.selectedNodeId
-							: event.rootNode.id
+							: sanitizedRoot.id
 						return {
 							target: undefined,
 							update: {
-								rootNode: event.rootNode,
+								...root,
+								rootNode: sanitizedRoot,
 								expandedIds: [...nextExpanded],
 								selectedNodeId: nextSelectedNodeId,
-								zoom: root.zoom,
-								panX: root.panX,
-								panY: root.panY,
+								selectedCrossLinkId: resolveSurvivingCrossLinkId(
+									sanitizedRoot,
+									root.selectedCrossLinkId
+								),
 								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
 								future: [],
-								editingDraft: null,
-								inspectorViewMode: root.inspectorViewMode
+								editingDraft: null
 							}
 						}
 					}
@@ -716,16 +921,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							return {
 								target: undefined,
 								update: {
-									rootNode: root.rootNode,
-									expandedIds: root.expandedIds,
-									selectedNodeId: root.selectedNodeId,
-									zoom: root.zoom,
-									panX: root.panX,
-									panY: root.panY,
-									past: root.past,
-									future: root.future,
-									editingDraft: null,
-									inspectorViewMode: root.inspectorViewMode
+									...root,
+									editingDraft: null
 								}
 							}
 						}
@@ -738,19 +935,19 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						return {
 							target: undefined,
 							update: {
+								...root,
 								rootNode: previous,
-								expandedIds: root.expandedIds,
 								selectedNodeId: nextSelectedNodeId,
-								zoom: root.zoom,
-								panX: root.panX,
-								panY: root.panY,
+								selectedCrossLinkId: resolveSurvivingCrossLinkId(
+									previous,
+									root.selectedCrossLinkId
+								),
 								past: root.past.slice(0, -1),
 								future: [root.rootNode, ...root.future].slice(
 									0,
 									MAX_MINDMAP_HISTORY
 								),
-								editingDraft: null,
-								inspectorViewMode: root.inspectorViewMode
+								editingDraft: null
 							}
 						}
 					}
@@ -764,16 +961,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							return {
 								target: undefined,
 								update: {
-									rootNode: root.rootNode,
-									expandedIds: root.expandedIds,
-									selectedNodeId: root.selectedNodeId,
-									zoom: root.zoom,
-									panX: root.panX,
-									panY: root.panY,
-									past: root.past,
-									future: root.future,
-									editingDraft: null,
-									inspectorViewMode: root.inspectorViewMode
+									...root,
+									editingDraft: null
 								}
 							}
 						}
@@ -786,16 +975,16 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						return {
 							target: undefined,
 							update: {
+								...root,
 								rootNode: next,
-								expandedIds: root.expandedIds,
 								selectedNodeId: nextSelectedNodeId,
-								zoom: root.zoom,
-								panX: root.panX,
-								panY: root.panY,
+								selectedCrossLinkId: resolveSurvivingCrossLinkId(
+									next,
+									root.selectedCrossLinkId
+								),
 								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
 								future: root.future.slice(1),
-								editingDraft: null,
-								inspectorViewMode: root.inspectorViewMode
+								editingDraft: null
 							}
 						}
 					}
@@ -810,30 +999,17 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							return {
 								target: undefined,
 								update: {
-									rootNode: root.rootNode,
-									expandedIds: root.expandedIds,
-									selectedNodeId: root.selectedNodeId,
-									zoom: root.zoom,
-									panX: root.panX,
-									panY: root.panY,
-									past: root.past,
-									future: root.future,
-									editingDraft: null,
-									inspectorViewMode: root.inspectorViewMode
+									...root,
+									editingDraft: null
 								}
 							}
 						}
 						return {
 							target: undefined,
 							update: {
-								rootNode: root.rootNode,
-								expandedIds: root.expandedIds,
+								...root,
 								selectedNodeId: target.id,
-								zoom: root.zoom,
-								panX: root.panX,
-								panY: root.panY,
-								past: root.past,
-								future: root.future,
+								selectedCrossLinkId: null,
 								editingDraft: {
 									nodeId: target.id,
 									label: target.label,
@@ -853,38 +1029,22 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							return {
 								target: undefined,
 								update: {
-									rootNode: root.rootNode,
-									expandedIds: root.expandedIds,
-									selectedNodeId: root.selectedNodeId,
-									zoom: root.zoom,
-									panX: root.panX,
-									panY: root.panY,
-									past: root.past,
-									future: root.future,
-									editingDraft: null,
-									inspectorViewMode: root.inspectorViewMode
+									...root,
+									editingDraft: null
 								}
 							}
 						}
 						return {
 							target: undefined,
 							update: {
-								rootNode: root.rootNode,
-								expandedIds: root.expandedIds,
-								selectedNodeId: root.selectedNodeId,
-								zoom: root.zoom,
-								panX: root.panX,
-								panY: root.panY,
-								past: root.past,
-								future: root.future,
+								...root,
 								editingDraft: {
 									nodeId: root.editingDraft.nodeId,
 									label: event.label ?? root.editingDraft.label,
 									detailMarkdown:
 										event.detailMarkdown ?? root.editingDraft.detailMarkdown,
 									category: event.category ?? root.editingDraft.category
-								},
-								inspectorViewMode: root.inspectorViewMode
+								}
 							}
 						}
 					}
@@ -898,16 +1058,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							return {
 								target: undefined,
 								update: {
-									rootNode: root.rootNode,
-									expandedIds: root.expandedIds,
-									selectedNodeId: root.selectedNodeId,
-									zoom: root.zoom,
-									panX: root.panX,
-									panY: root.panY,
-									past: root.past,
-									future: root.future,
-									editingDraft: null,
-									inspectorViewMode: root.inspectorViewMode
+									...root,
+									editingDraft: null
 								}
 							}
 						}
@@ -916,16 +1068,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							return {
 								target: undefined,
 								update: {
-									rootNode: root.rootNode,
-									expandedIds: root.expandedIds,
-									selectedNodeId: root.selectedNodeId,
-									zoom: root.zoom,
-									panX: root.panX,
-									panY: root.panY,
-									past: root.past,
-									future: root.future,
-									editingDraft: null,
-									inspectorViewMode: root.inspectorViewMode
+									...root,
+									editingDraft: null
 								}
 							}
 						}
@@ -942,16 +1086,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							return {
 								target: undefined,
 								update: {
-									rootNode: root.rootNode,
-									expandedIds: root.expandedIds,
-									selectedNodeId: root.selectedNodeId,
-									zoom: root.zoom,
-									panX: root.panX,
-									panY: root.panY,
-									past: root.past,
-									future: root.future,
-									editingDraft: null,
-									inspectorViewMode: root.inspectorViewMode
+									...root,
+									editingDraft: null
 								}
 							}
 						}
@@ -967,18 +1103,14 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						return {
 							target: undefined,
 							update: {
+								...root,
 								rootNode: compiled.nextRoot,
-								expandedIds: root.expandedIds,
 								selectedNodeId: draft.nodeId,
-								zoom: root.zoom,
-								panX: root.panX,
-								panY: root.panY,
 								past: compiled.changed
 									? [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY)
 									: root.past,
 								future: compiled.changed ? [] : root.future,
-								editingDraft: null,
-								inspectorViewMode: root.inspectorViewMode
+								editingDraft: null
 							}
 						}
 					}
@@ -989,16 +1121,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					data: ({ root }) => ({
 						target: undefined,
 						update: {
-							rootNode: root.rootNode,
-							expandedIds: root.expandedIds,
-							selectedNodeId: root.selectedNodeId,
-							zoom: root.zoom,
-							panX: root.panX,
-							panY: root.panY,
-							past: root.past,
-							future: root.future,
-							editingDraft: null,
-							inspectorViewMode: root.inspectorViewMode
+							...root,
+							editingDraft: null
 						}
 					})
 				},
@@ -1027,13 +1151,12 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						return {
 							target: undefined,
 							update: {
+								...root,
 								rootNode: compiled.nextRoot,
 								expandedIds: [...nextExpanded],
 								selectedNodeId:
 									newNodeId !== null ? newNodeId : root.selectedNodeId,
-								zoom: root.zoom,
-								panX: root.panX,
-								panY: root.panY,
+								selectedCrossLinkId: null,
 								past: compiled.changed
 									? [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY)
 									: root.past,
@@ -1087,13 +1210,12 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						return {
 							target: undefined,
 							update: {
+								...root,
 								rootNode: compiled.nextRoot,
 								expandedIds: [...nextExpanded],
 								selectedNodeId:
 									newNodeId !== null ? newNodeId : root.selectedNodeId,
-								zoom: root.zoom,
-								panX: root.panX,
-								panY: root.panY,
+								selectedCrossLinkId: null,
 								past: compiled.changed
 									? [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY)
 									: root.past,
@@ -1125,39 +1247,33 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							return {
 								target: undefined,
 								update: {
-									rootNode: root.rootNode,
-									expandedIds: root.expandedIds,
-									selectedNodeId: root.selectedNodeId,
-									zoom: root.zoom,
-									panX: root.panX,
-									panY: root.panY,
-									past: root.past,
-									future: root.future,
-									editingDraft: null,
-									inspectorViewMode: root.inspectorViewMode
+									...root,
+									editingDraft: null
 								}
 							}
 						}
+						const prunedRoot = pruneOrphanMindMapCrossLinks(compiled.nextRoot)
 						const nextSelectedNodeId =
 							compiled.focusNodeId !== null &&
-							mindMapContainsNode(compiled.nextRoot, compiled.focusNodeId)
+							mindMapContainsNode(prunedRoot, compiled.focusNodeId)
 								? compiled.focusNodeId
-								: compiled.nextRoot.id
+								: prunedRoot.id
 						return {
 							target: undefined,
 							update: {
-								rootNode: compiled.nextRoot,
+								...root,
+								rootNode: prunedRoot,
 								expandedIds: root.expandedIds.filter((id) =>
-									mindMapContainsNode(compiled.nextRoot, id)
+									mindMapContainsNode(prunedRoot, id)
 								),
 								selectedNodeId: nextSelectedNodeId,
-								zoom: root.zoom,
-								panX: root.panX,
-								panY: root.panY,
+								selectedCrossLinkId: resolveSurvivingCrossLinkId(
+									prunedRoot,
+									root.selectedCrossLinkId
+								),
 								past: [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY),
 								future: [],
-								editingDraft: null,
-								inspectorViewMode: root.inspectorViewMode
+								editingDraft: null
 							}
 						}
 					}
@@ -1168,15 +1284,7 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					data: ({ event, root }) => ({
 						target: undefined,
 						update: {
-							rootNode: root.rootNode,
-							expandedIds: root.expandedIds,
-							selectedNodeId: root.selectedNodeId,
-							zoom: root.zoom,
-							panX: root.panX,
-							panY: root.panY,
-							past: root.past,
-							future: root.future,
-							editingDraft: root.editingDraft,
+							...root,
 							inspectorViewMode: event.mode
 						}
 					})
@@ -1188,40 +1296,12 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						const trail = resolveMindMapNodePath(root.rootNode, event.nodeId)
 						const existing = trail[trail.length - 1]
 						if (existing === undefined || existing.id !== event.nodeId) {
-							return {
-								target: undefined,
-								update: {
-									rootNode: root.rootNode,
-									expandedIds: root.expandedIds,
-									selectedNodeId: root.selectedNodeId,
-									zoom: root.zoom,
-									panX: root.panX,
-									panY: root.panY,
-									past: root.past,
-									future: root.future,
-									editingDraft: root.editingDraft,
-									inspectorViewMode: root.inspectorViewMode
-								}
-							}
+							return { target: undefined, update: root }
 						}
 						const nextLabel =
 							event.label !== undefined ? event.label.trim() : existing.label
 						if (nextLabel.length === 0) {
-							return {
-								target: undefined,
-								update: {
-									rootNode: root.rootNode,
-									expandedIds: root.expandedIds,
-									selectedNodeId: root.selectedNodeId,
-									zoom: root.zoom,
-									panX: root.panX,
-									panY: root.panY,
-									past: root.past,
-									future: root.future,
-									editingDraft: root.editingDraft,
-									inspectorViewMode: root.inspectorViewMode
-								}
-							}
+							return { target: undefined, update: root }
 						}
 						const nextDetail =
 							event.detailMarkdown !== undefined
@@ -1236,21 +1316,7 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							(existing.detailMarkdown ?? "") === nextDetail &&
 							existing.category === nextCategory
 						if (unchanged) {
-							return {
-								target: undefined,
-								update: {
-									rootNode: root.rootNode,
-									expandedIds: root.expandedIds,
-									selectedNodeId: root.selectedNodeId,
-									zoom: root.zoom,
-									panX: root.panX,
-									panY: root.panY,
-									past: root.past,
-									future: root.future,
-									editingDraft: root.editingDraft,
-									inspectorViewMode: root.inspectorViewMode
-								}
-							}
+							return { target: undefined, update: root }
 						}
 						const compiled = compileMindMapOps(root.rootNode, [
 							{
@@ -1264,18 +1330,13 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						return {
 							target: undefined,
 							update: {
+								...root,
 								rootNode: compiled.nextRoot,
-								expandedIds: root.expandedIds,
-								selectedNodeId: root.selectedNodeId,
-								zoom: root.zoom,
-								panX: root.panX,
-								panY: root.panY,
 								past: compiled.changed
 									? [...root.past, root.rootNode].slice(-MAX_MINDMAP_HISTORY)
 									: root.past,
 								future: compiled.changed ? [] : root.future,
-								editingDraft: null,
-								inspectorViewMode: root.inspectorViewMode
+								editingDraft: null
 							}
 						}
 					}

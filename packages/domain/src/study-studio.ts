@@ -415,11 +415,50 @@ export const MindMapNodeCategory = Schema.Literals([
 ])
 export type MindMapNodeCategory = typeof MindMapNodeCategory.Type
 
+export const MIND_MAP_GRID_STEP = 8
+
+export const MindMapNodePositionSchema = Schema.Struct({
+	x: Schema.Finite,
+	y: Schema.Finite
+})
+export type MindMapNodePosition = typeof MindMapNodePositionSchema.Type
+
+export function snapMindMapPosition(x: number, y: number): MindMapNodePosition {
+	const snapAxis = (value: number): number => {
+		if (!Number.isFinite(value)) {
+			return 0
+		}
+		const snapped = Math.round(value / MIND_MAP_GRID_STEP) * MIND_MAP_GRID_STEP
+		return Object.is(snapped, -0) ? 0 : snapped
+	}
+	return {
+		x: snapAxis(x),
+		y: snapAxis(y)
+	}
+}
+
+export const MindMapCrossLinkSchema = Schema.Struct({
+	id: Schema.NonEmptyString,
+	fromNodeId: Schema.NonEmptyString,
+	toNodeId: Schema.NonEmptyString,
+	label: Schema.optional(Schema.String)
+})
+export type MindMapCrossLink = typeof MindMapCrossLinkSchema.Type
+
+export function makeMindMapCrossLinkId(
+	fromNodeId: string,
+	toNodeId: string
+): string {
+	return `cross-link:${fromNodeId}->${toNodeId}`
+}
+
 export interface MindMapNode {
 	readonly id: string
 	readonly label: string
 	readonly detailMarkdown?: string | undefined
 	readonly category: MindMapNodeCategory
+	readonly position?: MindMapNodePosition | undefined
+	readonly crossLinks?: ReadonlyArray<MindMapCrossLink> | undefined
 	readonly children: ReadonlyArray<MindMapNode>
 }
 
@@ -428,15 +467,16 @@ export const MindMapNodeSchema: Schema.Codec<
 	MindMapNode,
 	never,
 	never
-> = Schema.suspend(
-	() =>
-		Schema.Struct({
-			id: Schema.NonEmptyString,
-			label: Schema.NonEmptyString,
-			detailMarkdown: Schema.optional(Schema.String),
-			category: MindMapNodeCategory,
-			children: Schema.Array(MindMapNodeSchema)
-		})
+> = Schema.suspend(() =>
+	Schema.Struct({
+		id: Schema.NonEmptyString,
+		label: Schema.NonEmptyString,
+		detailMarkdown: Schema.optional(Schema.String),
+		category: MindMapNodeCategory,
+		position: Schema.optional(MindMapNodePositionSchema),
+		crossLinks: Schema.optional(Schema.Array(MindMapCrossLinkSchema)),
+		children: Schema.Array(MindMapNodeSchema)
+	})
 )
 
 export interface PlacedMindMapNode {
@@ -453,21 +493,274 @@ export interface MindMapEdge {
 	readonly id: string
 	readonly fromId: string
 	readonly toId: string
+	readonly kind: "tree" | "cross_link"
+	readonly linkId?: string | undefined
+	readonly label?: string | undefined
 	readonly d: string
+	readonly midX?: number | undefined
+	readonly midY?: number | undefined
 }
 
 export interface MindMapLayout {
 	readonly nodes: ReadonlyArray<PlacedMindMapNode>
 	readonly edges: ReadonlyArray<MindMapEdge>
+	readonly minX: number
+	readonly minY: number
 	readonly width: number
 	readonly height: number
 }
 
 export const MIND_MAP_NODE_HEIGHT = 40
 export const MIND_MAP_TOGGLE_SIZE = 24
-const MIND_MAP_H_GAP = 68
+export const MIND_MAP_H_GAP = 68
 const MIND_MAP_V_GAP = 16
 const MIND_MAP_PAD = 28
+
+export type MindMapCrossLinkValidationResult =
+	| {
+			readonly valid: true
+			readonly linkId: string
+	  }
+	| {
+			readonly valid: false
+			readonly reason:
+				| "self_link"
+				| "missing_source"
+				| "missing_target"
+				| "duplicate_link"
+				| "direct_tree_edge"
+	  }
+
+function collectMindMapNodeIndex(root: MindMapNode): {
+	readonly byId: ReadonlyMap<string, MindMapNode>
+	readonly directTreeEdges: ReadonlySet<string>
+} {
+	const byId = new Map<string, MindMapNode>()
+	const directTreeEdges = new Set<string>()
+	const visit = (node: MindMapNode): void => {
+		byId.set(node.id, node)
+		for (const child of node.children) {
+			directTreeEdges.add(`${node.id}->${child.id}`)
+			visit(child)
+		}
+	}
+	visit(root)
+	return { byId, directTreeEdges }
+}
+
+export function validateMindMapCrossLink(
+	root: MindMapNode,
+	fromNodeId: string,
+	toNodeId: string
+): MindMapCrossLinkValidationResult {
+	if (fromNodeId === toNodeId) {
+		return { valid: false, reason: "self_link" }
+	}
+	const { byId, directTreeEdges } = collectMindMapNodeIndex(root)
+	if (!byId.has(fromNodeId)) {
+		return { valid: false, reason: "missing_source" }
+	}
+	if (!byId.has(toNodeId)) {
+		return { valid: false, reason: "missing_target" }
+	}
+	if (directTreeEdges.has(`${fromNodeId}->${toNodeId}`)) {
+		return { valid: false, reason: "direct_tree_edge" }
+	}
+	const existingLinks = root.crossLinks ?? []
+	if (
+		existingLinks.some(
+			(link) => link.fromNodeId === fromNodeId && link.toNodeId === toNodeId
+		)
+	) {
+		return { valid: false, reason: "duplicate_link" }
+	}
+	return {
+		valid: true,
+		linkId: makeMindMapCrossLinkId(fromNodeId, toNodeId)
+	}
+}
+
+export function pruneOrphanMindMapCrossLinks(root: MindMapNode): MindMapNode {
+	const { byId, directTreeEdges } = collectMindMapNodeIndex(root)
+
+	let childrenChanged = false
+	const stripNonRootCrossLinks = (node: MindMapNode): MindMapNode => {
+		const mappedChildren = node.children.map(stripNonRootCrossLinks)
+		const hasChildDiff = mappedChildren.some(
+			(child, index) => child !== node.children[index]
+		)
+		if (node.crossLinks !== undefined) {
+			childrenChanged = true
+			const { crossLinks: _ignored, ...rest } = node
+			return {
+				...rest,
+				children: hasChildDiff ? mappedChildren : node.children
+			}
+		}
+		if (hasChildDiff) {
+			childrenChanged = true
+			return {
+				...node,
+				children: mappedChildren
+			}
+		}
+		return node
+	}
+
+	const sanitizedChildren = root.children.map(stripNonRootCrossLinks)
+	const existingLinks = root.crossLinks ?? []
+	const seenPairs = new Set<string>()
+	const validLinks: Array<MindMapCrossLink> = []
+	let linksChanged = false
+
+	for (const link of existingLinks) {
+		const pairKey = `${link.fromNodeId}->${link.toNodeId}`
+		if (
+			link.fromNodeId === link.toNodeId ||
+			!byId.has(link.fromNodeId) ||
+			!byId.has(link.toNodeId) ||
+			directTreeEdges.has(pairKey) ||
+			seenPairs.has(pairKey)
+		) {
+			linksChanged = true
+			continue
+		}
+		seenPairs.add(pairKey)
+		const canonicalId = makeMindMapCrossLinkId(link.fromNodeId, link.toNodeId)
+		const trimmedLabel = link.label?.trim()
+		if (
+			link.id !== canonicalId ||
+			(link.label !== undefined &&
+				(trimmedLabel === undefined ||
+					trimmedLabel.length === 0 ||
+					trimmedLabel !== link.label))
+		) {
+			linksChanged = true
+		}
+		validLinks.push({
+			id: canonicalId,
+			fromNodeId: link.fromNodeId,
+			toNodeId: link.toNodeId,
+			...(trimmedLabel !== undefined && trimmedLabel.length > 0
+				? { label: trimmedLabel }
+				: {})
+		})
+	}
+
+	if (!childrenChanged && !linksChanged) {
+		return root
+	}
+
+	const { crossLinks: _prevCrossLinks, ...rootRest } = root
+	return {
+		...rootRest,
+		...(validLinks.length > 0 ? { crossLinks: validLinks } : {}),
+		children: childrenChanged ? sanitizedChildren : root.children
+	}
+}
+
+export function hasAnyManualMindMapPosition(root: MindMapNode): boolean {
+	if (root.position !== undefined) {
+		return true
+	}
+	for (const child of root.children) {
+		if (hasAnyManualMindMapPosition(child)) {
+			return true
+		}
+	}
+	return false
+}
+
+export function clearAllMindMapPositions(root: MindMapNode): MindMapNode {
+	const strip = (node: MindMapNode): MindMapNode => {
+		const nextChildren = node.children.map(strip)
+		const childrenChanged = nextChildren.some(
+			(child, idx) => child !== node.children[idx]
+		)
+		if (node.position === undefined && !childrenChanged) {
+			return node
+		}
+		const { position: _removed, ...rest } = node
+		return {
+			...rest,
+			children: childrenChanged ? nextChildren : node.children
+		}
+	}
+	return strip(root)
+}
+
+export function collectShiftDragSubtreeNodeIds(
+	root: MindMapNode,
+	targetNodeId: string,
+	expandedIds: ReadonlySet<string>
+): ReadonlyArray<string> {
+	const findNode = (current: MindMapNode): MindMapNode | null => {
+		if (current.id === targetNodeId) {
+			return current
+		}
+		for (const child of current.children) {
+			const found = findNode(child)
+			if (found !== null) {
+				return found
+			}
+		}
+		return null
+	}
+
+	const target = findNode(root)
+	if (target === null) {
+		return []
+	}
+
+	const collected: Array<string> = [target.id]
+	const visitDescendants = (
+		parent: MindMapNode,
+		ancestorsExpanded: boolean
+	): void => {
+		const childrenVisible = ancestorsExpanded && expandedIds.has(parent.id)
+		for (const child of parent.children) {
+			if (childrenVisible || child.position !== undefined) {
+				collected.push(child.id)
+			}
+			visitDescendants(child, childrenVisible)
+		}
+	}
+	visitDescendants(target, true)
+	return collected
+}
+
+export function buildMindMapBezierPath(
+	startX: number,
+	startY: number,
+	endX: number,
+	endY: number
+): {
+	readonly d: string
+	readonly midX: number
+	readonly midY: number
+} {
+	const dx = endX - startX
+	const dy = endY - startY
+	const dist = Math.hypot(dx, dy)
+	const cpOffset =
+		dx >= 0
+			? Math.max(36, dx * 0.5)
+			: Math.max(64, Math.min(220, dist * 0.45))
+
+	const c1x = startX + cpOffset
+	const c1y = startY
+	const c2x = endX - cpOffset
+	const c2y = endY
+
+	const midX = 0.125 * startX + 0.375 * c1x + 0.375 * c2x + 0.125 * endX
+	const midY = 0.125 * startY + 0.375 * c1y + 0.375 * c2y + 0.125 * endY
+
+	return {
+		d: `M ${startX} ${startY} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${endX} ${endY}`,
+		midX,
+		midY
+	}
+}
 
 export function deriveMindMapFromConceptPack(
 	pack: ConceptPack,
@@ -697,11 +990,28 @@ export function layoutMindMapTree(
 	}
 
 	const placedNodes: Array<PlacedMindMapNode> = []
+	const placedById = new Map<string, PlacedMindMapNode>()
 	const edges: Array<MindMapEdge> = []
 
-	const place = (item: SubtreeItem, topY: number): PlacedMindMapNode => {
-		const x = depthX.get(item.depth) ?? MIND_MAP_PAD
-		const y = topY + (item.subtreeHeight - MIND_MAP_NODE_HEIGHT) / 2
+	const getRightPortX = (placed: PlacedMindMapNode): number =>
+		placed.x +
+		placed.width +
+		(placed.node.children.length > 0 ? MIND_MAP_TOGGLE_SIZE + 8 : 0)
+
+	const place = (
+		item: SubtreeItem,
+		autoTopY: number,
+		anchoredPos?: { readonly x: number; readonly y: number } | undefined
+	): PlacedMindMapNode => {
+		const autoX = depthX.get(item.depth) ?? MIND_MAP_PAD
+		const autoY = autoTopY + (item.subtreeHeight - MIND_MAP_NODE_HEIGHT) / 2
+		const hasManualPosition = item.node.position !== undefined
+		const x = hasManualPosition
+			? item.node.position.x
+			: (anchoredPos?.x ?? autoX)
+		const y = hasManualPosition
+			? item.node.position.y
+			: (anchoredPos?.y ?? autoY)
 		const currentPlaced: PlacedMindMapNode = {
 			node: item.node,
 			depth: item.depth,
@@ -712,32 +1022,58 @@ export function layoutMindMapTree(
 			expanded: item.expanded
 		}
 		placedNodes.push(currentPlaced)
+		placedById.set(currentPlaced.node.id, currentPlaced)
+
+		const shouldAnchorChildren = hasManualPosition || anchoredPos !== undefined
+		const unpositionedChildren = shouldAnchorChildren
+			? item.children.filter((child) => child.node.position === undefined)
+			: []
+		const anchoredChildBandHeight =
+			unpositionedChildren.length > 0
+				? unpositionedChildren.reduce((acc, c) => acc + c.subtreeHeight, 0) +
+					Math.max(0, unpositionedChildren.length - 1) * MIND_MAP_V_GAP
+				: 0
+		const parentCenterY = currentPlaced.y + MIND_MAP_NODE_HEIGHT / 2
+		let anchoredChildTop = parentCenterY - anchoredChildBandHeight / 2
+		const anchoredChildX =
+			currentPlaced.x +
+			currentPlaced.width +
+			MIND_MAP_TOGGLE_SIZE +
+			MIND_MAP_H_GAP
 
 		let childTop =
-			topY +
+			autoTopY +
 			(item.subtreeHeight -
 				(item.children.reduce((acc, c) => acc + c.subtreeHeight, 0) +
 					Math.max(0, item.children.length - 1) * MIND_MAP_V_GAP)) /
 				2
 
 		for (const child of item.children) {
-			const placedChild = place(child, childTop)
+			let childAnchor: { readonly x: number; readonly y: number } | undefined
+			if (shouldAnchorChildren && child.node.position === undefined) {
+				childAnchor = {
+					x: anchoredChildX,
+					y: anchoredChildTop + (child.subtreeHeight - MIND_MAP_NODE_HEIGHT) / 2
+				}
+				anchoredChildTop += child.subtreeHeight + MIND_MAP_V_GAP
+			}
+			const placedChild = place(child, childTop, childAnchor)
 			childTop += child.subtreeHeight + MIND_MAP_V_GAP
 
-			const startX =
-				currentPlaced.x +
-				currentPlaced.width +
-				(currentPlaced.node.children.length > 0 ? MIND_MAP_TOGGLE_SIZE + 8 : 0)
+			const startX = getRightPortX(currentPlaced)
 			const startY = currentPlaced.y + MIND_MAP_NODE_HEIGHT / 2
 			const endX = placedChild.x
 			const endY = placedChild.y + MIND_MAP_NODE_HEIGHT / 2
-			const midX = (startX + endX) / 2
+			const bezier = buildMindMapBezierPath(startX, startY, endX, endY)
 
 			edges.push({
 				id: `${currentPlaced.node.id}->${placedChild.node.id}`,
 				fromId: currentPlaced.node.id,
 				toId: placedChild.node.id,
-				d: `M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`
+				kind: "tree",
+				d: bezier.d,
+				midX: bezier.midX,
+				midY: bezier.midY
 			})
 		}
 
@@ -746,15 +1082,53 @@ export function layoutMindMapTree(
 
 	place(tree, MIND_MAP_PAD)
 
-	const totalWidth = Math.max(
-		360,
-		...placedNodes.map((n) => n.x + n.width + MIND_MAP_TOGGLE_SIZE + MIND_MAP_PAD)
+	for (const link of root.crossLinks ?? []) {
+		const fromPlaced = placedById.get(link.fromNodeId)
+		const toPlaced = placedById.get(link.toNodeId)
+		if (fromPlaced === undefined || toPlaced === undefined) {
+			continue
+		}
+		const startX = getRightPortX(fromPlaced)
+		const startY = fromPlaced.y + MIND_MAP_NODE_HEIGHT / 2
+		const endX = toPlaced.x
+		const endY = toPlaced.y + MIND_MAP_NODE_HEIGHT / 2
+		const bezier = buildMindMapBezierPath(startX, startY, endX, endY)
+		const trimmedLabel = link.label?.trim()
+		edges.push({
+			id: link.id,
+			fromId: link.fromNodeId,
+			toId: link.toNodeId,
+			kind: "cross_link",
+			linkId: link.id,
+			...(trimmedLabel !== undefined && trimmedLabel.length > 0
+				? { label: trimmedLabel }
+				: {}),
+			d: bezier.d,
+			midX: bezier.midX,
+			midY: bezier.midY
+		})
+	}
+
+	const rawMinX = Math.min(...placedNodes.map((n) => n.x))
+	const rawMinY = Math.min(...placedNodes.map((n) => n.y))
+	const rawMaxX = Math.max(
+		...placedNodes.map(
+			(n) => n.x + n.width + MIND_MAP_TOGGLE_SIZE + MIND_MAP_PAD
+		)
 	)
-	const totalHeight = Math.max(200, tree.subtreeHeight + MIND_MAP_PAD * 2)
+	const rawMaxY = Math.max(
+		...placedNodes.map((n) => n.y + n.height + MIND_MAP_PAD)
+	)
+	const minX = rawMinX - MIND_MAP_PAD
+	const minY = rawMinY - MIND_MAP_PAD
+	const totalWidth = Math.max(360, rawMaxX - minX)
+	const totalHeight = Math.max(200, rawMaxY - minY)
 
 	return {
 		nodes: placedNodes,
 		edges,
+		minX,
+		minY,
 		width: totalWidth,
 		height: totalHeight
 	}
@@ -1879,7 +2253,7 @@ export function decodeMindMapImportPayload(
 				: undefined
 		return {
 			ok: true,
-			root: decodedRoot.value,
+			root: pruneOrphanMindMapCrossLinks(decodedRoot.value),
 			...(conceptIdOpt !== undefined ? { conceptId: conceptIdOpt } : {}),
 			...(titleOpt !== undefined ? { title: titleOpt } : {})
 		}
