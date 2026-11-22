@@ -144,7 +144,8 @@
 
 	--color-background: oklch(0.985 0.002 247.839);
 	--color-foreground: oklch(0.205 0.015 255);
-	--color-border: oklch(0.64 0.012 248);
+	--color-border: oklch(0.84 0.008 248);
+	--color-elevate: oklch(0.9 0.006 248);
 	--color-ring: oklch(0.5 0.16 240);
 	--color-grid-line: oklch(0.915 0.005 247.839);
 
@@ -157,7 +158,8 @@
 	--color-primary: oklch(0.746 0.16 232.661);
 	--color-primary-foreground: oklch(0.16 0.02 255);
 	--color-primary-hover: oklch(0.69 0.16 232.661);
-	--color-primary-border: oklch(0.49 0.15 242);
+	--color-primary-border: oklch(0.56 0.15 238);
+	--color-primary-elevate: oklch(0.68 0.13 234);
 
 	--color-secondary: oklch(0.97 0 0);
 	--color-secondary-foreground: oklch(0.205 0 0);
@@ -188,7 +190,8 @@
 .dark {
 	--color-background: oklch(0.145 0.004 250);
 	--color-foreground: oklch(0.985 0 0);
-	--color-border: oklch(0.55 0.012 248);
+	--color-border: oklch(0.35 0.009 248);
+	--color-elevate: oklch(0.1 0.004 250);
 	--color-ring: oklch(0.76 0.16 232);
 	--color-grid-line: oklch(0.23 0.005 247.839);
 
@@ -202,6 +205,7 @@
 	--color-primary-foreground: oklch(0.145 0.015 255);
 	--color-primary-hover: oklch(0.81 0.13 230.318);
 	--color-primary-border: oklch(0.76 0.14 232);
+	--color-primary-elevate: oklch(0.42 0.11 236);
 
 	--color-secondary: oklch(0.25 0.005 250);
 	--color-secondary-foreground: oklch(0.985 0 0);
@@ -230,17 +234,17 @@
 }
 
 @utility elevate {
-	--elevate-color: var(--color-border);
+	--elevate-color: var(--color-elevate);
 	box-shadow: 2px 2px 0 0 var(--elevate-color);
 }
 
 @utility elevate-primary {
-	--elevate-color: var(--color-primary-border);
+	--elevate-color: var(--color-primary-elevate);
 	box-shadow: 2px 2px 0 0 var(--elevate-color);
 }
 
 @utility elevate-destructive {
-	--elevate-color: var(--color-destructive-border);
+	--elevate-color: var(--color-destructive-elevate);
 	box-shadow: 2px 2px 0 0 var(--elevate-color);
 }
 

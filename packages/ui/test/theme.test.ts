@@ -54,10 +54,43 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 		expect(css).toContain("border-color: var(--color-border);")
 		expect(css).toContain("@utility bg-grid-pattern")
 		expect(css).toContain("background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;")
+		expect(css).toContain("--color-elevate:")
+		expect(css).toContain("--color-primary-elevate:")
+		expect(css).toContain("--color-destructive-elevate:")
+		expect(css.match(/--color-elevate:/g)).toHaveLength(2)
+		expect(css.match(/--color-primary-elevate:/g)).toHaveLength(2)
 		expect(css).toContain("@utility elevate")
-		for (const variant of ["elevate-primary", "elevate-destructive", "elevate-muted"]) {
+		const elevateUtilities = [
+			{
+				name: "elevate",
+				token: "--color-elevate",
+				disallowedToken: "--color-border"
+			},
+			{
+				name: "elevate-primary",
+				token: "--color-primary-elevate",
+				disallowedToken: "--color-primary-border"
+			},
+			{
+				name: "elevate-destructive",
+				token: "--color-destructive-elevate",
+				disallowedToken: "--color-destructive-border"
+			},
+			{
+				name: "elevate-muted",
+				token: "--color-muted",
+				disallowedToken: "--color-border"
+			}
+		] as const
+		for (const utility of elevateUtilities) {
 			const blockMatch = css.match(
-				new RegExp(`@utility ${variant}\\s*\\{([^}]*)\\}`)
+				new RegExp(`@utility ${utility.name}\\s*\\{([^}]*)\\}`)
+			)
+			expect(blockMatch?.[1]).toContain(
+				`--elevate-color: var(${utility.token});`
+			)
+			expect(blockMatch?.[1]).not.toContain(
+				`--elevate-color: var(${utility.disallowedToken});`
 			)
 			expect(blockMatch?.[1]).toContain(
 				"box-shadow: 2px 2px 0 0 var(--elevate-color);"
