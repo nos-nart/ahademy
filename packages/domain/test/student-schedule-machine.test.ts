@@ -4154,4 +4154,114 @@ describe("StudentScheduleMachine", () => {
 			"Edited After Reload"
 		)
 	})
+
+	it("clamps clock-skewed explicit updatedAtEpochMs strictly above hydrated timestamps and replaces original weekday on every_week move of a rescheduled occurrence", async () => {
+		const futureCloudEpochMs = 1_900_000_000_000
+		const skewedClientEpochMs = 1_700_000_000_000
+		const recEntryId = ScheduleEntryId.make("rec-mon-wed")
+		const reschedOverrideId = ScheduleOverrideId.make("ov-mon-to-tue")
+		const seededEntry: ScheduleEntry = {
+			_tag: "RecurringWeeklyEntry",
+			entryId: recEntryId,
+			title: "Physics Seminar",
+			category: "school_class",
+			daysOfWeek: [1, 3],
+			startMinute: 480,
+			endMinute: 540,
+			updatedAtEpochMs: futureCloudEpochMs
+		}
+		const seededOverride: ScheduleOverride = {
+			_tag: "RescheduledOccurrence",
+			overrideId: reschedOverrideId,
+			entryId: recEntryId,
+			occurrenceDate: "2026-11-23",
+			replacementDate: "2026-11-24",
+			replacementStartMinute: 600,
+			replacementEndMinute: 660,
+			updatedAtEpochMs: futureCloudEpochMs
+		}
+		const userId = UserId.makeUnsafe("user-skew-and-every-week")
+		const harness = createMockSchedulePersistenceHarness({
+			initialLocalRaw: encodeStudentScheduleSnapshotJson({
+				entries: [seededEntry],
+				overrides: [seededOverride]
+			}),
+			initialCloudByUser: {
+				[userId]: {
+					entries: [seededEntry],
+					overrides: [seededOverride]
+				}
+			}
+		})
+
+		const settled = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function* () {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 1
+					)
+
+					yield* ref.send(
+						StudentScheduleEvents.MoveOccurrence({
+							sourceEntryId: recEntryId,
+							occurrenceDate: "2026-11-23",
+							sourceOverrideId: reschedOverrideId,
+							targetDate: "2026-11-26",
+							targetStartMinute: 660,
+							targetEndMinute: 720,
+							updatedAtEpochMs: skewedClientEpochMs
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.value.pendingRecurringScope !== null
+					)
+
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "every_week",
+							updatedAtEpochMs: skewedClientEpochMs
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.pendingRecurringScope === null
+					)
+
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					return yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+
+		const entry = settled.state.value.entries[0]
+		expect(entry?._tag).toBe("RecurringWeeklyEntry")
+		if (entry?._tag === "RecurringWeeklyEntry") {
+			expect(entry.daysOfWeek).toEqual([3, 4])
+			expect(entry.startMinute).toBe(660)
+			expect(entry.endMinute).toBe(720)
+			expect(entry.updatedAtEpochMs).toBeGreaterThan(futureCloudEpochMs)
+		}
+		const cloudEntry = harness.getCloudSnapshot(userId).entries[0]
+		expect(cloudEntry?._tag).toBe("RecurringWeeklyEntry")
+		if (cloudEntry?._tag === "RecurringWeeklyEntry") {
+			expect(cloudEntry.daysOfWeek).toEqual([3, 4])
+		}
+	})
 })

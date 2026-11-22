@@ -497,9 +497,6 @@ const resolveMonotonicTimestamp = (
 	root: StudentScheduleRootData,
 	explicitTimestamp: number | undefined
 ): number => {
-	if (explicitTimestamp !== undefined) {
-		return explicitTimestamp
-	}
 	let floor = root.nextSeq
 	for (const entry of root.entries) {
 		if (entry.updatedAtEpochMs >= floor) {
@@ -511,7 +508,9 @@ const resolveMonotonicTimestamp = (
 			floor = override.updatedAtEpochMs + 1
 		}
 	}
-	return floor
+	return explicitTimestamp !== undefined
+		? Math.max(explicitTimestamp, floor)
+		: floor
 }
 
 const planSubmitEditorDialog = (
@@ -1222,11 +1221,7 @@ const planResolveRecurringScope = (
 	let nextEntry: ScheduleEntry
 	switch (pending._tag) {
 		case "MoveOccurrence": {
-			const previousDate =
-				existingOverride?._tag === "RescheduledOccurrence"
-					? existingOverride.replacementDate
-					: pending.occurrenceDate
-			const oldWeekday = getIsoWeekdayForDate(previousDate)
+			const oldWeekday = getIsoWeekdayForDate(pending.occurrenceDate)
 			const newWeekday = getIsoWeekdayForDate(pending.targetDate)
 			const mappedDays = parent.daysOfWeek.includes(oldWeekday)
 				? parent.daysOfWeek.map((day) => (day === oldWeekday ? newWeekday : day))
