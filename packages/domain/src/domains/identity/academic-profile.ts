@@ -15,6 +15,7 @@ import {
 } from "../../curriculum"
 import { UserId } from "../../ids"
 import { TeacherVerificationStatus } from "../../rpc/admin-rpcs"
+import { IsoDateString } from "../schedule/schema"
 
 export {
 	ALL_STUDENT_GRADE_TRACKS,
@@ -76,7 +77,8 @@ export const UserAcademicProfile = Schema.Struct({
 	pinnedBadgeId: Schema.optional(Schema.String),
 	focusedTopicSlugs: Schema.optional(Schema.Array(Schema.String)),
 	preferredDifficulty: Schema.optional(PreferredDifficultyFilter),
-	preferProfileFilterOnHome: Schema.optional(Schema.Boolean)
+	preferProfileFilterOnHome: Schema.optional(Schema.Boolean),
+	birthDate: Schema.optional(IsoDateString)
 })
 export type UserAcademicProfile = typeof UserAcademicProfile.Type
 

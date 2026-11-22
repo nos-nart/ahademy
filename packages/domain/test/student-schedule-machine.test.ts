@@ -4264,4 +4264,150 @@ describe("StudentScheduleMachine", () => {
 			expect(cloudEntry.daysOfWeek).toEqual([3, 4])
 		}
 	})
+
+	it("steps anchorDate by 1 month in month view and toggles special-day layers without touching undo history or persistence", async () => {
+		const userId = UserId.makeUnsafe("user-month-layer-toggles")
+		const harness = createMockSchedulePersistenceHarness()
+
+		const outcome = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function* () {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					const ready = yield* waitForReady(ref)
+					expect(ready.state.value.showVietnamHolidays).toBe(true)
+					expect(ready.state.value.showBirthdays).toBe(true)
+
+					// Attach signed-in user and create an entry so undoStack is non-empty and cloud ops are tracked
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							recurrenceKind: "OneOffEntry",
+							title: "Ôn thi giữa kì",
+							category: "study_block",
+							date: "2026-01-31",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					const afterCreate = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 1
+					)
+					const undoLenBefore = afterCreate.state.value.undoStack.length
+					const remoteOpsBefore = harness.recordedRemoteOps.length
+					const saveCallsBefore = harness.getSaveLocalCalls()
+
+					// Month mode: StepAnchorDate shifts cleanly by 1 month with month-end clamping
+					yield* ref.send(
+						StudentScheduleEvents.SetViewMode({ viewMode: "month" })
+					)
+					yield* ref.send(
+						StudentScheduleEvents.SetAnchorDate({ anchorDate: "2026-01-31" })
+					)
+					yield* ref.send(StudentScheduleEvents.StepAnchorDate({ direction: 1 }))
+					const febClamped = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.value.viewMode === "month" &&
+							snap.state.value.anchorDate === "2026-02-28"
+					)
+					expect(febClamped.state.value.anchorDate).toBe("2026-02-28")
+
+					yield* ref.send(
+						StudentScheduleEvents.StepAnchorDate({ direction: -1 })
+					)
+					const backJan = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.value.anchorDate === "2026-01-28"
+					)
+					expect(backJan.state.value.anchorDate).toBe("2026-01-28")
+
+					// Year rollover forward and backward in month mode
+					yield* ref.send(
+						StudentScheduleEvents.SetAnchorDate({ anchorDate: "2026-12-15" })
+					)
+					yield* ref.send(StudentScheduleEvents.StepAnchorDate({ direction: 1 }))
+					const nextYearJan = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.value.anchorDate === "2027-01-15"
+					)
+					expect(nextYearJan.state.value.anchorDate).toBe("2027-01-15")
+
+					// Toggle special-day layers off without modifying undoStack, redoStack, or firing persistence ops
+					yield* ref.send(StudentScheduleEvents.ToggleVietnamHolidays())
+					const afterHolidaysOff = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.value.showVietnamHolidays === false
+					)
+					expect(afterHolidaysOff.state.value.showVietnamHolidays).toBe(false)
+					expect(afterHolidaysOff.state.value.showBirthdays).toBe(true)
+
+					yield* ref.send(StudentScheduleEvents.ToggleBirthdays())
+					const afterBirthdaysOff = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.value.showBirthdays === false
+					)
+					expect(afterBirthdaysOff.state.value.showVietnamHolidays).toBe(false)
+					expect(afterBirthdaysOff.state.value.showBirthdays).toBe(false)
+					expect(afterBirthdaysOff.state.state.path).toBe("Ready")
+					expect(afterBirthdaysOff.state.value.undoStack).toHaveLength(
+						undoLenBefore
+					)
+					expect(afterBirthdaysOff.state.value.redoStack).toHaveLength(0)
+					expect(afterBirthdaysOff.state.value.pendingWriteOps).toEqual([])
+					expect(harness.recordedRemoteOps).toHaveLength(remoteOpsBefore)
+					expect(harness.getSaveLocalCalls()).toBe(saveCallsBefore)
+
+					// Preserved across Undo/Redo
+					yield* ref.send(StudentScheduleEvents.Undo())
+					const afterUndo = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 0
+					)
+					expect(afterUndo.state.value.viewMode).toBe("month")
+					expect(afterUndo.state.value.showVietnamHolidays).toBe(false)
+					expect(afterUndo.state.value.showBirthdays).toBe(false)
+
+					// Toggle back on cleanly
+					yield* ref.send(StudentScheduleEvents.ToggleVietnamHolidays())
+					yield* ref.send(StudentScheduleEvents.ToggleBirthdays())
+					return yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.value.showVietnamHolidays === true &&
+							snap.state.value.showBirthdays === true
+					)
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+
+		expect(outcome.state.value.viewMode).toBe("month")
+		expect(outcome.state.value.showVietnamHolidays).toBe(true)
+		expect(outcome.state.value.showBirthdays).toBe(true)
+	})
 })

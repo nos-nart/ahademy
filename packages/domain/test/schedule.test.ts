@@ -6,6 +6,7 @@ import {
 	ALL_SCHEDULE_BLOCK_CATEGORIES,
 	compareIsoDateStrings,
 	computeCategoryWeeklyMinutes,
+	createDefaultUserAcademicProfile,
 	decodeStudentScheduleSnapshotJson,
 	EMPTY_STUDENT_SCHEDULE_SNAPSHOT,
 	encodeStudentScheduleSnapshotJson,
@@ -13,10 +14,13 @@ import {
 	formatScheduleMinute,
 	getIsoWeekdayForDate,
 	getMondayOfWeekIsoDate,
+	getMonthGridRange,
 	getScheduleTimeRangeError,
+	groupSpecialDaysByDate,
 	IsoDateString,
 	projectScheduleRange,
 	RecurringWeeklyEntry,
+	resolveSpecialDaysInRange,
 	SCHEDULE_CATEGORY_STYLE_TABLE,
 	SCHEDULE_MAX_UPDATED_AT_EPOCH_MS,
 	SCHEDULE_MIN_UPDATED_AT_EPOCH_MS,
@@ -33,10 +37,15 @@ import {
 	ScheduleRpcs,
 	ScheduleSyncError,
 	ScheduleTimestampEpochMs,
+	ScheduleViewMode,
 	selectUpcomingOccurrences,
+	shiftIsoDateByMonths,
 	UpsertScheduleEntryRpc,
+	UserAcademicProfile,
 	UserId,
-	validateScheduleTimeRange
+	validateScheduleTimeRange,
+	VIETNAM_LUNAR_SPECIAL_DAYS,
+	VIETNAM_SOLAR_SPECIAL_DAYS
 } from "../src/index"
 
 const makeEntryId = (raw: string) => ScheduleEntryId.makeUnsafe(raw)
@@ -591,5 +600,318 @@ describe("projectScheduleRange, category totals, and Next Up selection", () => {
 		expect(projected).toHaveLength(1)
 		expect(projected[0]?.sourceOverrideId).toBe("ovr-valid-wed")
 		expect(projected[0]?.date).toBe("2026-11-26")
+	})
+})
+
+describe("Month grid helpers, UserAcademicProfile.birthDate, and Vietnamese special days", () => {
+	it("supports day, week, and month in ScheduleViewMode and optional birthDate on UserAcademicProfile", () => {
+		const decodeViewMode = Schema.decodeUnknownSync(ScheduleViewMode)
+		expect(decodeViewMode("day")).toBe("day")
+		expect(decodeViewMode("week")).toBe("week")
+		expect(decodeViewMode("month")).toBe("month")
+		expect(() => decodeViewMode("year")).toThrow()
+
+		const decodeProfile = Schema.decodeUnknownSync(UserAcademicProfile)
+		const baseProfile = createDefaultUserAcademicProfile(
+			UserId.makeUnsafe("user-bday-1")
+		)
+		const withoutBirthDate = decodeProfile(baseProfile)
+		expect(withoutBirthDate.birthDate).toBeUndefined()
+
+		const withBirthDate = decodeProfile({
+			...baseProfile,
+			birthDate: "2008-02-29"
+		})
+		expect(withBirthDate.birthDate).toBe("2008-02-29")
+
+		expect(() =>
+			decodeProfile({
+				...baseProfile,
+				birthDate: "2026-02-29"
+			})
+		).toThrow()
+		expect(() =>
+			decodeProfile({
+				...baseProfile,
+				birthDate: "29/02/2008"
+			})
+		).toThrow()
+	})
+
+	it("shifts ISO dates by months with clean month-end clamping and year rollover", () => {
+		expect(shiftIsoDateByMonths("2026-01-31", 1)).toBe("2026-02-28")
+		expect(shiftIsoDateByMonths("2024-01-31", 1)).toBe("2024-02-29")
+		expect(shiftIsoDateByMonths("2026-03-31", -1)).toBe("2026-02-28")
+		expect(shiftIsoDateByMonths("2024-03-31", -1)).toBe("2024-02-29")
+		expect(shiftIsoDateByMonths("2026-05-31", -1)).toBe("2026-04-30")
+		expect(shiftIsoDateByMonths("2026-12-31", 1)).toBe("2027-01-31")
+		expect(shiftIsoDateByMonths("2026-01-15", -1)).toBe("2025-12-15")
+		expect(shiftIsoDateByMonths("2026-01-31", 13)).toBe("2027-02-28")
+		expect(shiftIsoDateByMonths("2026-01-31", -13)).toBe("2024-12-31")
+		expect(shiftIsoDateByMonths("2024-02-29", 12)).toBe("2025-02-28")
+		expect(shiftIsoDateByMonths("2024-02-29", 48)).toBe("2028-02-29")
+		expect(shiftIsoDateByMonths("2026-11-23", 0)).toBe("2026-11-23")
+	})
+
+	it("computes Monday-aligned MonthGridRange for fixed 6-week and exact-coverage modes", () => {
+		// November 2026 starts on Sunday (2026-11-01) -> 6 leading days + 30 days = 36 -> 6 weeks (42 days)
+		const novFixed = getMonthGridRange("2026-11-23")
+		expect(novFixed.monthYear).toBe(2026)
+		expect(novFixed.monthIndex).toBe(10)
+		expect(novFixed.startDate).toBe("2026-10-26")
+		expect(novFixed.dayCount).toBe(42)
+		expect(novFixed.dates).toHaveLength(42)
+		expect(getIsoWeekdayForDate(novFixed.startDate)).toBe(1)
+		expect(novFixed.dates[0]).toBe("2026-10-26")
+		expect(novFixed.dates[41]).toBe("2026-12-06")
+		expect(getIsoWeekdayForDate(novFixed.dates[41]!)).toBe(7)
+		expect(getMonthGridRange("2026-11-23", false)).toEqual(novFixed)
+
+		// October 2026 starts on Thursday (2026-10-01) -> 3 leading days + 31 days = 34 -> 5 weeks (35 days)
+		const octDynamic = getMonthGridRange("2026-10-15", false)
+		expect(octDynamic.monthYear).toBe(2026)
+		expect(octDynamic.monthIndex).toBe(9)
+		expect(octDynamic.startDate).toBe("2026-09-28")
+		expect(octDynamic.dayCount).toBe(35)
+		expect(octDynamic.dates).toHaveLength(35)
+		expect(getIsoWeekdayForDate(octDynamic.startDate)).toBe(1)
+		expect(octDynamic.dates[34]).toBe("2026-11-01")
+		expect(getIsoWeekdayForDate(octDynamic.dates[34]!)).toBe(7)
+
+		const octFixed = getMonthGridRange("2026-10-15", true)
+		expect(octFixed.dayCount).toBe(42)
+		expect(octFixed.dates).toHaveLength(42)
+		expect(octFixed.dates[41]).toBe("2026-11-08")
+
+		// February 2027 starts on Monday (2027-02-01) and has 28 days -> exact 4 weeks (28 days) when dynamic
+		const feb2027Dynamic = getMonthGridRange("2027-02-14", false)
+		expect(feb2027Dynamic.monthYear).toBe(2027)
+		expect(feb2027Dynamic.monthIndex).toBe(1)
+		expect(feb2027Dynamic.startDate).toBe("2027-02-01")
+		expect(feb2027Dynamic.dayCount).toBe(28)
+		expect(feb2027Dynamic.dates[27]).toBe("2027-02-28")
+
+		const feb2027Fixed = getMonthGridRange("2027-02-14", true)
+		expect(feb2027Fixed.dayCount).toBe(42)
+		expect(feb2027Fixed.dates[41]).toBe("2027-03-14")
+	})
+
+	it("resolves solar & lunar Vietnamese special days across 2025-2032 and honors toggle flags", () => {
+		expect(VIETNAM_SOLAR_SPECIAL_DAYS).toHaveLength(12)
+		expect(VIETNAM_LUNAR_SPECIAL_DAYS).toHaveLength(24)
+
+		const fullYear2026 = resolveSpecialDaysInRange({
+			startDate: "2026-01-01",
+			dayCount: 365,
+			showVietnamHolidays: true,
+			showBirthdays: false
+		})
+
+		const byDate2026 = groupSpecialDaysByDate(fullYear2026)
+
+		expect(byDate2026.get("2026-01-01")?.[0]).toMatchObject({
+			kind: "vietnam_holiday",
+			labelVi: "Tết Dương lịch",
+			isPublicHoliday: true
+		})
+		expect(byDate2026.get("2026-02-17")?.[0]).toMatchObject({
+			kind: "vietnam_holiday",
+			labelVi: "Tết Nguyên Đán (Mùng 1 Tết)",
+			isPublicHoliday: true
+		})
+		expect(byDate2026.get("2026-03-08")?.[0]).toMatchObject({
+			kind: "vietnam_holiday",
+			labelVi: "Ngày Quốc tế Phụ nữ (8/3)",
+			isPublicHoliday: false
+		})
+		expect(byDate2026.get("2026-03-26")?.[0]).toMatchObject({
+			kind: "student_milestone",
+			labelVi: "Ngày thành lập Đoàn TNCS HCM (26/3)",
+			isPublicHoliday: false
+		})
+		expect(byDate2026.get("2026-04-26")?.[0]).toMatchObject({
+			kind: "vietnam_holiday",
+			labelVi: "Giỗ Tổ Hùng Vương (10/3 ÂL)",
+			isPublicHoliday: true
+		})
+		expect(byDate2026.get("2026-04-30")?.[0]).toMatchObject({
+			kind: "vietnam_holiday",
+			labelVi: "Ngày Giải phóng miền Nam (30/4)",
+			isPublicHoliday: true
+		})
+		expect(byDate2026.get("2026-05-01")?.[0]).toMatchObject({
+			kind: "vietnam_holiday",
+			labelVi: "Ngày Quốc tế Lao động (1/5)",
+			isPublicHoliday: true
+		})
+		expect(byDate2026.get("2026-06-01")?.[0]).toMatchObject({
+			kind: "student_milestone",
+			labelVi: "Ngày Quốc tế Thiếu nhi (1/6)",
+			isPublicHoliday: false
+		})
+		expect(byDate2026.get("2026-09-02")?.[0]).toMatchObject({
+			kind: "vietnam_holiday",
+			labelVi: "Ngày Quốc khánh (2/9)",
+			isPublicHoliday: true
+		})
+		expect(byDate2026.get("2026-09-05")?.[0]).toMatchObject({
+			kind: "student_milestone",
+			labelVi: "Ngày Khai giảng năm học mới (5/9)",
+			isPublicHoliday: false
+		})
+		expect(byDate2026.get("2026-09-25")?.[0]).toMatchObject({
+			kind: "student_milestone",
+			labelVi: "Tết Trung Thu (15/8 ÂL)",
+			isPublicHoliday: false
+		})
+		expect(byDate2026.get("2026-10-20")?.[0]).toMatchObject({
+			kind: "vietnam_holiday",
+			labelVi: "Ngày Phụ nữ Việt Nam (20/10)",
+			isPublicHoliday: false
+		})
+		expect(byDate2026.get("2026-11-20")?.[0]).toMatchObject({
+			kind: "student_milestone",
+			labelVi: "Ngày Nhà giáo Việt Nam (20/11)",
+			isPublicHoliday: false
+		})
+		expect(byDate2026.get("2026-12-22")?.[0]).toMatchObject({
+			kind: "vietnam_holiday",
+			labelVi: "Ngày thành lập QĐND Việt Nam (22/12)",
+			isPublicHoliday: false
+		})
+		expect(byDate2026.get("2026-12-25")?.[0]).toMatchObject({
+			kind: "vietnam_holiday",
+			labelVi: "Lễ Giáng sinh (25/12)",
+			isPublicHoliday: false
+		})
+
+		// Verify 2025 and 2032 boundary lunar dates
+		const lunar2025 = resolveSpecialDaysInRange({
+			startDate: "2025-01-29",
+			dayCount: 1,
+			showVietnamHolidays: true,
+			showBirthdays: false
+		})
+		expect(lunar2025).toHaveLength(1)
+		expect(lunar2025[0]?.labelVi).toBe("Tết Nguyên Đán (Mùng 1 Tết)")
+
+		const lunar2032 = resolveSpecialDaysInRange({
+			startDate: "2032-09-19",
+			dayCount: 1,
+			showVietnamHolidays: true,
+			showBirthdays: false
+		})
+		expect(lunar2032).toHaveLength(1)
+		expect(lunar2032[0]?.labelVi).toBe("Tết Trung Thu (15/8 ÂL)")
+
+		// Year-boundary range includes Dec 25 and Jan 1 in chronological order
+		const crossYear = resolveSpecialDaysInRange({
+			startDate: "2026-12-24",
+			dayCount: 10,
+			showVietnamHolidays: true,
+			showBirthdays: false
+		})
+		expect(crossYear.map((item) => item.date)).toEqual([
+			"2026-12-25",
+			"2027-01-01"
+		])
+
+		// Disabling Vietnam holidays returns empty when birthdays are also disabled
+		expect(
+			resolveSpecialDaysInRange({
+				startDate: "2026-01-01",
+				dayCount: 365,
+				showVietnamHolidays: false,
+				showBirthdays: false
+			})
+		).toEqual([])
+		expect(
+			resolveSpecialDaysInRange({
+				startDate: "2026-11-20",
+				dayCount: 0,
+				showVietnamHolidays: true,
+				showBirthdays: true,
+				userBirthDate: "2009-11-20"
+			})
+		).toEqual([])
+	})
+
+	it("resolves user birthdays including Feb 29 non-leap fallback and sorts birthday before holidays on shared dates", () => {
+		// Leap-day birthday (2008-02-29) falls on Feb 28 in non-leap 2026 and Feb 29 in leap 2028
+		const nonLeapFeb = resolveSpecialDaysInRange({
+			startDate: "2026-02-01",
+			dayCount: 28,
+			showVietnamHolidays: false,
+			showBirthdays: true,
+			userBirthDate: "2008-02-29",
+			userDisplayName: "Minh Anh"
+		})
+		expect(nonLeapFeb).toHaveLength(1)
+		expect(nonLeapFeb[0]).toMatchObject({
+			date: "2026-02-28",
+			kind: "birthday",
+			labelVi: "Sinh nhật của Minh Anh",
+			labelEn: "Minh Anh's Birthday",
+			isPublicHoliday: false
+		})
+
+		const leapFeb = resolveSpecialDaysInRange({
+			startDate: "2028-02-01",
+			dayCount: 29,
+			showVietnamHolidays: false,
+			showBirthdays: true,
+			userBirthDate: "2008-02-29"
+		})
+		expect(leapFeb).toHaveLength(1)
+		expect(leapFeb[0]).toMatchObject({
+			date: "2028-02-29",
+			kind: "birthday",
+			labelVi: "Sinh nhật của bạn",
+			labelEn: "Your Birthday",
+			isPublicHoliday: false
+		})
+
+		// Same day as 20/11 Teachers' Day: birthday sorts first, then student_milestone
+		const sharedNov20 = resolveSpecialDaysInRange({
+			startDate: "2026-11-20",
+			dayCount: 1,
+			showVietnamHolidays: true,
+			showBirthdays: true,
+			userBirthDate: "2009-11-20",
+			userDisplayName: "An"
+		})
+		expect(sharedNov20.map((item) => item.kind)).toEqual([
+			"birthday",
+			"student_milestone"
+		])
+		const groupedNov20 = groupSpecialDaysByDate(sharedNov20)
+		expect(groupedNov20.get("2026-11-20")?.map((item) => item.kind)).toEqual([
+			"birthday",
+			"student_milestone"
+		])
+
+		// Same day as 2/9 National Day: birthday sorts before vietnam_holiday
+		const sharedSep2 = resolveSpecialDaysInRange({
+			startDate: "2026-09-02",
+			dayCount: 1,
+			showVietnamHolidays: true,
+			showBirthdays: true,
+			userBirthDate: "2009-09-02"
+		})
+		expect(sharedSep2.map((item) => item.kind)).toEqual([
+			"birthday",
+			"vietnam_holiday"
+		])
+
+		// Disabling birthdays hides birthday even when userBirthDate is provided
+		const holidaysOnly = resolveSpecialDaysInRange({
+			startDate: "2026-11-20",
+			dayCount: 1,
+			showVietnamHolidays: true,
+			showBirthdays: false,
+			userBirthDate: "2009-11-20",
+			userDisplayName: "An"
+		})
+		expect(holidaysOnly.map((item) => item.kind)).toEqual(["student_milestone"])
 	})
 })

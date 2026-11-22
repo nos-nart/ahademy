@@ -124,6 +124,73 @@ export function getMondayOfWeekIsoDate(date: IsoDateString): IsoDateString {
 	return addDaysIsoDate(date, -(weekday - 1))
 }
 
+function formatIsoDateParts(
+	year: number,
+	month: number,
+	day: number
+): IsoDateString {
+	const y = String(year).padStart(4, "0")
+	const m = String(month).padStart(2, "0")
+	const d = String(day).padStart(2, "0")
+	return `${y}-${m}-${d}`
+}
+
+export function shiftIsoDateByMonths(
+	date: IsoDateString,
+	monthDelta: number
+): IsoDateString {
+	const parts = parseIsoDateParts(date)
+	if (parts === null || !Number.isFinite(monthDelta)) {
+		return date
+	}
+	const totalMonths =
+		parts.year * 12 + (parts.month - 1) + Math.trunc(monthDelta)
+	const targetYear = Math.floor(totalMonths / 12)
+	if (targetYear < 1) {
+		return formatIsoDateParts(1, 1, Math.min(parts.day, daysInMonth(1, 1)))
+	}
+	const targetMonth = totalMonths - targetYear * 12 + 1
+	const clampedDay = Math.min(parts.day, daysInMonth(targetYear, targetMonth))
+	return formatIsoDateParts(targetYear, targetMonth, clampedDay)
+}
+
+export interface MonthGridRange {
+	readonly monthYear: number
+	readonly monthIndex: number
+	readonly startDate: IsoDateString
+	readonly dayCount: number
+	readonly dates: ReadonlyArray<IsoDateString>
+}
+
+export function getMonthGridRange(
+	anchorDate: IsoDateString,
+	fixedSixWeeks = true
+): MonthGridRange {
+	const parts = parseIsoDateParts(anchorDate) ?? {
+		year: 2026,
+		month: 1,
+		day: 1
+	}
+	const firstOfMonth = formatIsoDateParts(parts.year, parts.month, 1)
+	const leadingDays = getIsoWeekdayForDate(firstOfMonth) - 1
+	const startDate = addDaysIsoDate(firstOfMonth, -leadingDays)
+	const monthDays = daysInMonth(parts.year, parts.month)
+	const dayCount = fixedSixWeeks
+		? 42
+		: Math.ceil((leadingDays + monthDays) / 7) * 7
+	const dates: Array<IsoDateString> = []
+	for (let offset = 0; offset < dayCount; offset += 1) {
+		dates.push(addDaysIsoDate(startDate, offset))
+	}
+	return {
+		monthYear: parts.year,
+		monthIndex: parts.month - 1,
+		startDate,
+		dayCount,
+		dates
+	}
+}
+
 export function compareIsoDateStrings(
 	a: IsoDateString,
 	b: IsoDateString
@@ -448,7 +515,7 @@ export function decodeStudentScheduleSnapshotJson(
 	)
 }
 
-export const ScheduleViewMode = Schema.Literals(["week", "day"])
+export const ScheduleViewMode = Schema.Literals(["day", "week", "month"])
 export type ScheduleViewMode = typeof ScheduleViewMode.Type
 
 export const ScheduleWeekSpan = Schema.Literals([6, 7])

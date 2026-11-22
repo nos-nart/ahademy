@@ -39,7 +39,8 @@ import {
 	ScheduleViewMode,
 	ScheduleWeekSpan,
 	StudentScheduleSnapshot,
-	addDaysIsoDate
+	addDaysIsoDate,
+	shiftIsoDateByMonths
 } from "../domains/schedule/schema"
 
 export const MAX_SCHEDULE_UNDO_HISTORY = 50
@@ -91,6 +92,8 @@ export const StudentScheduleRoot = Machine.state({
 		weekSpan: ScheduleWeekSpan,
 		anchorDate: IsoDateString,
 		visibleCategories: Schema.Array(ScheduleBlockCategory),
+		showVietnamHolidays: Schema.Boolean,
+		showBirthdays: Schema.Boolean,
 		editorDialog: ScheduleEditorDialogState,
 		pendingRecurringScope: Schema.NullOr(PendingRecurringScopeAction),
 		undoStack: Schema.Array(StudentScheduleSnapshot),
@@ -135,6 +138,8 @@ export const StudentScheduleEvents = Machine.events({
 	ToggleCategoryVisibility: {
 		category: ScheduleBlockCategory
 	},
+	ToggleVietnamHolidays: {},
+	ToggleBirthdays: {},
 	OpenCreateDialog: {
 		date: IsoDateString,
 		startMinute: ScheduleMinute,
@@ -208,6 +213,8 @@ interface StudentScheduleRootData {
 	readonly weekSpan: ScheduleWeekSpan
 	readonly anchorDate: IsoDateString
 	readonly visibleCategories: ReadonlyArray<ScheduleBlockCategory>
+	readonly showVietnamHolidays: boolean
+	readonly showBirthdays: boolean
 	readonly editorDialog: ScheduleEditorDialogState
 	readonly pendingRecurringScope: PendingRecurringScopeAction | null
 	readonly undoStack: ReadonlyArray<StudentScheduleSnapshot>
@@ -1799,6 +1806,8 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 		weekSpan: 6,
 		anchorDate: DEFAULT_SCHEDULE_ANCHOR_DATE,
 		visibleCategories: [...ALL_SCHEDULE_BLOCK_CATEGORIES],
+		showVietnamHolidays: true,
+		showBirthdays: true,
 		editorDialog: { _tag: "Closed" },
 		pendingRecurringScope: null,
 		undoStack: [],
@@ -1839,11 +1848,18 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 		StepAnchorDate: {
 			update: "root",
 			data: ({ event, root }) => {
-				const stepDays =
-					root.viewMode === "week" ? event.direction * 7 : event.direction
+				const nextAnchorDate =
+					root.viewMode === "month"
+						? shiftIsoDateByMonths(root.anchorDate, event.direction)
+						: addDaysIsoDate(
+								root.anchorDate,
+								root.viewMode === "week"
+									? event.direction * 7
+									: event.direction
+							)
 				return {
 					...root,
-					anchorDate: addDaysIsoDate(root.anchorDate, stepDays)
+					anchorDate: nextAnchorDate
 				}
 			}
 		},
@@ -1855,6 +1871,20 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 					root.visibleCategories,
 					event.category
 				)
+			})
+		},
+		ToggleVietnamHolidays: {
+			update: "root",
+			data: ({ root }) => ({
+				...root,
+				showVietnamHolidays: !root.showVietnamHolidays
+			})
+		},
+		ToggleBirthdays: {
+			update: "root",
+			data: ({ root }) => ({
+				...root,
+				showBirthdays: !root.showBirthdays
 			})
 		},
 		OpenCreateDialog: {
