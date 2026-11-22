@@ -55,6 +55,12 @@ export const AvatarAccessoryId = Schema.Literals([
 ])
 export type AvatarAccessoryId = typeof AvatarAccessoryId.Type
 
+export const CustomExamCountdown = Schema.Struct({
+	title: Schema.String,
+	examDate: IsoDateString
+})
+export type CustomExamCountdown = typeof CustomExamCountdown.Type
+
 export const UserAcademicProfile = Schema.Struct({
 	userId: UserId,
 	displayName: Schema.String,
@@ -78,7 +84,8 @@ export const UserAcademicProfile = Schema.Struct({
 	focusedTopicSlugs: Schema.optional(Schema.Array(Schema.String)),
 	preferredDifficulty: Schema.optional(PreferredDifficultyFilter),
 	preferProfileFilterOnHome: Schema.optional(Schema.Boolean),
-	birthDate: Schema.optional(IsoDateString)
+	birthDate: Schema.optional(IsoDateString),
+	customExamCountdown: Schema.optional(CustomExamCountdown)
 })
 export type UserAcademicProfile = typeof UserAcademicProfile.Type
 

@@ -198,6 +198,26 @@ export function compareIsoDateStrings(
 	return a < b ? -1 : a > b ? 1 : 0
 }
 
+const MS_PER_UTC_DAY = 86_400_000
+
+export function diffIsoDatesInDays(
+	fromDate: IsoDateString,
+	toDate: IsoDateString
+): number {
+	const fromParts = parseIsoDateParts(fromDate)
+	const toParts = parseIsoDateParts(toDate)
+	if (fromParts === null || toParts === null) {
+		return 0
+	}
+	const fromUtcMs = Date.UTC(
+		fromParts.year,
+		fromParts.month - 1,
+		fromParts.day
+	)
+	const toUtcMs = Date.UTC(toParts.year, toParts.month - 1, toParts.day)
+	return Math.round((toUtcMs - fromUtcMs) / MS_PER_UTC_DAY)
+}
+
 export const SCHEDULE_MIN_MINUTE = 0
 export const SCHEDULE_MAX_MINUTE = 1440
 export const SCHEDULE_MINUTE_STEP = 15

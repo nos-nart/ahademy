@@ -389,6 +389,50 @@ export function markMistakeRepaired(
 	}
 }
 
+export function reopenRepairedMistake(
+	state: StudentLearningLoopState,
+	mistakeId: string
+): StudentLearningLoopState {
+	const target = state.mistakeQueue.find((m) => m.mistakeId === mistakeId)
+	if (target === undefined || target.status !== "repaired") {
+		return state
+	}
+	const nextMistakeQueue = state.mistakeQueue.map((item) => {
+		if (item.mistakeId !== mistakeId) {
+			return item
+		}
+		const { repairedAtEpochMs: _removed, ...rest } = item
+		return {
+			...rest,
+			status: "needs_repair" as const
+		}
+	})
+	const nextMastery = state.mastery.map((m) =>
+		m.conceptId === target.conceptId
+			? {
+					...m,
+					attemptsCount: Math.max(1, m.attemptsCount - 1),
+					correctCount: Math.max(0, m.correctCount - 1),
+					lastFailedNodeId: target.failedNodeId ?? m.lastFailedNodeId
+				}
+			: m
+	)
+	const prevCounters = ensureXpCounters(state)
+	const nextCounters: XpActivityCounterState = {
+		...prevCounters,
+		repairedMistakeIds: prevCounters.repairedMistakeIds.filter(
+			(id) => id !== mistakeId
+		)
+	}
+	return {
+		...state,
+		summary: recomputeSummary(state.summary, nextMastery, nextMistakeQueue),
+		mastery: nextMastery,
+		mistakeQueue: nextMistakeQueue,
+		xpCounters: nextCounters
+	}
+}
+
 export function recordWhatIfTwistOutcome(
 	state: StudentLearningLoopState,
 	exerciseId: string,
