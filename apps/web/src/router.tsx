@@ -97,6 +97,7 @@ const TAB_TO_PATH: Record<
 	| "/progress"
 	| "/community"
 	| "/studio"
+	| "/schedule"
 	| "/tutor"
 	| "/admin"
 	| "/settings"
@@ -109,6 +110,7 @@ const TAB_TO_PATH: Record<
 	progress: "/progress",
 	community: "/community",
 	studio: "/studio",
+	schedule: "/schedule",
 	tutor: "/tutor",
 	admin: "/admin",
 	settings: "/settings",
@@ -299,6 +301,12 @@ const studioToolRoute = createRoute({
 	component: () => null
 })
 
+const scheduleRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/schedule",
+	component: () => <RoutedAhademyShell initialTab="schedule" />
+})
+
 const tutorRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/tutor",
@@ -379,6 +387,7 @@ export const ahademyRouteTree = rootRoute.addChildren([
 	progressRoute,
 	communityRoute,
 	studioRoute.addChildren([studioIndexRoute, studioToolRoute]),
+	scheduleRoute,
 	tutorRoute,
 	adminRoute.addChildren([
 		adminIndexRoute,

@@ -1936,4 +1936,29 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(progressHtml).toContain('data-slot="due-spaced-reviews-badge"')
 	})
+
+	it("renders Schedule nav link and fullscreen /schedule workspace without an auth gate", async () => {
+		const learnHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="learn" />
+		)
+		expect(learnHtml).toContain("Lịch học")
+		expect(learnHtml).toContain('href="/schedule"')
+
+		const scheduleHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="schedule" />
+		)
+		expect(scheduleHtml).toContain('data-layout="schedule-fullscreen"')
+		expect(scheduleHtml).toContain('data-slot="student-schedule-workspace"')
+		expect(scheduleHtml).toContain('data-slot="schedule-two-pane-layout"')
+		expect(scheduleHtml).toContain('data-slot="schedule-left-sidebar"')
+		expect(scheduleHtml).toContain('data-slot="schedule-main-canvas"')
+		expect(scheduleHtml).toContain('data-slot="schedule-grid"')
+		expect(scheduleHtml).toContain('data-slot="schedule-back-home-button"')
+		expect(scheduleHtml).not.toContain('data-slot="app-header"')
+		expect(scheduleHtml).not.toContain('data-slot="app-footer"')
+
+		const scheduleRouter = createAhademyMemoryRouter("/schedule")
+		await scheduleRouter.load()
+		expect(scheduleRouter.state.location.pathname).toBe("/schedule")
+	})
 })

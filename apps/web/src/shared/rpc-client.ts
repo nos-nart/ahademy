@@ -22,6 +22,13 @@ export type AhademyRpcTag =
 	| "DeleteStudioCustomFlashcard"
 	| "RecordStudioQuizAttempt"
 	| "ListStudioQuizAttempts"
+	| "GetStudentSchedule"
+	| "UpsertScheduleEntry"
+	| "DeleteScheduleEntry"
+	| "UpsertScheduleOverride"
+	| "DeleteScheduleOverride"
+	| "SyncGuestSchedule"
+	| "ReplaceStudentSchedule"
 
 export interface AhademyRpcCallOptions {
 	readonly endpoint?: string | undefined

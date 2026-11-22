@@ -53,6 +53,7 @@ export interface I18nMessages {
 		readonly progress: string
 		readonly community: string
 		readonly studio: string
+		readonly schedule: string
 		readonly tutor: string
 		readonly admin: string
 		readonly byok: string
@@ -596,6 +597,110 @@ export interface I18nMessages {
 		readonly examWhiteboardShow: string
 		readonly examWhiteboardHide: string
 	}
+	readonly schedule: {
+		readonly workspaceTitle: string
+		readonly workspaceAria: string
+		readonly newBlockButton: string
+		readonly newBlockAria: string
+		readonly todayButton: string
+		readonly prevPeriodAria: string
+		readonly nextPeriodAria: string
+		readonly viewWeek: string
+		readonly viewDay: string
+		readonly viewModeAria: string
+		readonly span6Days: string
+		readonly span7Days: string
+		readonly weekSpanAria: string
+		readonly undoAria: string
+		readonly redoAria: string
+		readonly homeAria: string
+		readonly miniCalendarAria: string
+		readonly categoriesHeading: string
+		readonly categoryLabels: {
+			readonly school_class: string
+			readonly extra_class: string
+			readonly meeting: string
+			readonly study_block: string
+			readonly exam_deadline: string
+		}
+		readonly hoursFormat: (hours: string) => string
+		readonly nextUpHeading: string
+		readonly nextUpEmpty: string
+		readonly syncGuestLocal: string
+		readonly syncSyncing: string
+		readonly syncSynced: string
+		readonly syncError: string
+		readonly syncRetryButton: string
+		readonly weekdaysShort: {
+			readonly 1: string
+			readonly 2: string
+			readonly 3: string
+			readonly 4: string
+			readonly 5: string
+			readonly 6: string
+			readonly 7: string
+		}
+		readonly weekdaysChip: {
+			readonly 1: string
+			readonly 2: string
+			readonly 3: string
+			readonly 4: string
+			readonly 5: string
+			readonly 6: string
+			readonly 7: string
+		}
+		readonly weekdaysFull: {
+			readonly 1: string
+			readonly 2: string
+			readonly 3: string
+			readonly 4: string
+			readonly 5: string
+			readonly 6: string
+			readonly 7: string
+		}
+		readonly gridAria: string
+		readonly gridEventRoleDescription: string
+		readonly gridResizeStartLabel: string
+		readonly gridResizeEndLabel: string
+		readonly gridDraftBlockLabel: string
+		readonly gridRecurringBadge: string
+		readonly gridOverrideBadge: string
+		readonly dialogCreateTitle: string
+		readonly dialogEditTitle: string
+		readonly dialogDescription: string
+		readonly dialogRecurrenceLabel: string
+		readonly dialogRecurrenceWeekly: string
+		readonly dialogRecurrenceOneOff: string
+		readonly dialogTitleLabel: string
+		readonly dialogTitlePlaceholder: string
+		readonly dialogCategoryLabel: string
+		readonly dialogSubjectLabel: string
+		readonly dialogSubjectNone: string
+		readonly dialogWeekdaysLabel: string
+		readonly dialogDateLabel: string
+		readonly dialogStartTimeLabel: string
+		readonly dialogEndTimeLabel: string
+		readonly dialogTeacherLabel: string
+		readonly dialogTeacherPlaceholder: string
+		readonly dialogLocationLabel: string
+		readonly dialogLocationPlaceholder: string
+		readonly dialogNotesLabel: string
+		readonly dialogNotesPlaceholder: string
+		readonly dialogTitleRequiredError: string
+		readonly dialogWeekdaysRequiredError: string
+		readonly dialogTimeRangeError: string
+		readonly dialogSaveButton: string
+		readonly dialogDeleteButton: string
+		readonly dialogCancelButton: string
+		readonly scopeDialogTitle: string
+		readonly scopeMoveDescriptionFormat: (date: string) => string
+		readonly scopeResizeDescriptionFormat: (date: string) => string
+		readonly scopeEditDescriptionFormat: (date: string) => string
+		readonly scopeDeleteDescriptionFormat: (date: string) => string
+		readonly scopeOnlyThisDate: string
+		readonly scopeEveryWeek: string
+		readonly scopeCancel: string
+	}
 }
 
 export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => {
@@ -614,6 +719,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			progress: m.nav_progress({}, opt),
 			community: m.nav_community({}, opt),
 			studio: m.nav_studio({}, opt),
+			schedule: m.nav_schedule({}, opt),
 			tutor: m.nav_tutor({}, opt),
 			admin: m.nav_admin({}, opt),
 			byok: m.nav_byok({}, opt),
@@ -1264,6 +1370,120 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			mindmapResetDefaultBtn: m.studio_mindmap_reset_default_btn({}, opt),
 			examWhiteboardShow: m.exam_whiteboard_show({}, opt),
 			examWhiteboardHide: m.exam_whiteboard_hide({}, opt)
+		},
+		schedule: {
+			workspaceTitle: m.schedule_workspace_title({}, opt),
+			workspaceAria: m.schedule_workspace_aria({}, opt),
+			newBlockButton: m.schedule_new_block_button({}, opt),
+			newBlockAria: m.schedule_new_block_aria({}, opt),
+			todayButton: m.schedule_today_button({}, opt),
+			prevPeriodAria: m.schedule_prev_period_aria({}, opt),
+			nextPeriodAria: m.schedule_next_period_aria({}, opt),
+			viewWeek: m.schedule_view_week({}, opt),
+			viewDay: m.schedule_view_day({}, opt),
+			viewModeAria: m.schedule_view_mode_aria({}, opt),
+			span6Days: m.schedule_span_6_days({}, opt),
+			span7Days: m.schedule_span_7_days({}, opt),
+			weekSpanAria: m.schedule_week_span_aria({}, opt),
+			undoAria: m.schedule_undo_aria({}, opt),
+			redoAria: m.schedule_redo_aria({}, opt),
+			homeAria: m.schedule_home_aria({}, opt),
+			miniCalendarAria: m.schedule_mini_calendar_aria({}, opt),
+			categoriesHeading: m.schedule_categories_heading({}, opt),
+			categoryLabels: {
+				school_class: m.schedule_category_school_class({}, opt),
+				extra_class: m.schedule_category_extra_class({}, opt),
+				meeting: m.schedule_category_meeting({}, opt),
+				study_block: m.schedule_category_study_block({}, opt),
+				exam_deadline: m.schedule_category_exam_deadline({}, opt)
+			},
+			hoursFormat: (hours) => m.schedule_hours_format({ hours }, opt),
+			nextUpHeading: m.schedule_next_up_heading({}, opt),
+			nextUpEmpty: m.schedule_next_up_empty({}, opt),
+			syncGuestLocal: m.schedule_sync_guest_local({}, opt),
+			syncSyncing: m.schedule_sync_syncing({}, opt),
+			syncSynced: m.schedule_sync_synced({}, opt),
+			syncError: m.schedule_sync_error({}, opt),
+			syncRetryButton: m.schedule_sync_retry_button({}, opt),
+			weekdaysShort: {
+				1: m.schedule_weekday_short_1({}, opt),
+				2: m.schedule_weekday_short_2({}, opt),
+				3: m.schedule_weekday_short_3({}, opt),
+				4: m.schedule_weekday_short_4({}, opt),
+				5: m.schedule_weekday_short_5({}, opt),
+				6: m.schedule_weekday_short_6({}, opt),
+				7: m.schedule_weekday_short_7({}, opt)
+			},
+			weekdaysChip: {
+				1: m.schedule_weekday_chip_1({}, opt),
+				2: m.schedule_weekday_chip_2({}, opt),
+				3: m.schedule_weekday_chip_3({}, opt),
+				4: m.schedule_weekday_chip_4({}, opt),
+				5: m.schedule_weekday_chip_5({}, opt),
+				6: m.schedule_weekday_chip_6({}, opt),
+				7: m.schedule_weekday_chip_7({}, opt)
+			},
+			weekdaysFull: {
+				1: m.schedule_weekday_full_1({}, opt),
+				2: m.schedule_weekday_full_2({}, opt),
+				3: m.schedule_weekday_full_3({}, opt),
+				4: m.schedule_weekday_full_4({}, opt),
+				5: m.schedule_weekday_full_5({}, opt),
+				6: m.schedule_weekday_full_6({}, opt),
+				7: m.schedule_weekday_full_7({}, opt)
+			},
+			gridAria: m.schedule_grid_aria({}, opt),
+			gridEventRoleDescription: m.schedule_grid_event_role_description({}, opt),
+			gridResizeStartLabel: m.schedule_grid_resize_start_label({}, opt),
+			gridResizeEndLabel: m.schedule_grid_resize_end_label({}, opt),
+			gridDraftBlockLabel: m.schedule_grid_draft_block_label({}, opt),
+			gridRecurringBadge: m.schedule_grid_recurring_badge({}, opt),
+			gridOverrideBadge: m.schedule_grid_override_badge({}, opt),
+			dialogCreateTitle: m.schedule_dialog_create_title({}, opt),
+			dialogEditTitle: m.schedule_dialog_edit_title({}, opt),
+			dialogDescription: m.schedule_dialog_description({}, opt),
+			dialogRecurrenceLabel: m.schedule_dialog_recurrence_label({}, opt),
+			dialogRecurrenceWeekly: m.schedule_dialog_recurrence_weekly({}, opt),
+			dialogRecurrenceOneOff: m.schedule_dialog_recurrence_oneoff({}, opt),
+			dialogTitleLabel: m.schedule_dialog_title_label({}, opt),
+			dialogTitlePlaceholder: m.schedule_dialog_title_placeholder({}, opt),
+			dialogCategoryLabel: m.schedule_dialog_category_label({}, opt),
+			dialogSubjectLabel: m.schedule_dialog_subject_label({}, opt),
+			dialogSubjectNone: m.schedule_dialog_subject_none({}, opt),
+			dialogWeekdaysLabel: m.schedule_dialog_weekdays_label({}, opt),
+			dialogDateLabel: m.schedule_dialog_date_label({}, opt),
+			dialogStartTimeLabel: m.schedule_dialog_start_time_label({}, opt),
+			dialogEndTimeLabel: m.schedule_dialog_end_time_label({}, opt),
+			dialogTeacherLabel: m.schedule_dialog_teacher_label({}, opt),
+			dialogTeacherPlaceholder: m.schedule_dialog_teacher_placeholder({}, opt),
+			dialogLocationLabel: m.schedule_dialog_location_label({}, opt),
+			dialogLocationPlaceholder: m.schedule_dialog_location_placeholder(
+				{},
+				opt
+			),
+			dialogNotesLabel: m.schedule_dialog_notes_label({}, opt),
+			dialogNotesPlaceholder: m.schedule_dialog_notes_placeholder({}, opt),
+			dialogTitleRequiredError: m.schedule_dialog_title_required_error({}, opt),
+			dialogWeekdaysRequiredError: m.schedule_dialog_weekdays_required_error(
+				{},
+				opt
+			),
+			dialogTimeRangeError: m.schedule_dialog_time_range_error({}, opt),
+			dialogSaveButton: m.schedule_dialog_save_button({}, opt),
+			dialogDeleteButton: m.schedule_dialog_delete_button({}, opt),
+			dialogCancelButton: m.schedule_dialog_cancel_button({}, opt),
+			scopeDialogTitle: m.schedule_scope_dialog_title({}, opt),
+			scopeMoveDescriptionFormat: (date) =>
+				m.schedule_scope_move_description({ date }, opt),
+			scopeResizeDescriptionFormat: (date) =>
+				m.schedule_scope_resize_description({ date }, opt),
+			scopeEditDescriptionFormat: (date) =>
+				m.schedule_scope_edit_description({ date }, opt),
+			scopeDeleteDescriptionFormat: (date) =>
+				m.schedule_scope_delete_description({ date }, opt),
+			scopeOnlyThisDate: m.schedule_scope_only_this_date({}, opt),
+			scopeEveryWeek: m.schedule_scope_every_week({}, opt),
+			scopeCancel: m.schedule_scope_cancel({}, opt)
 		}
 	}
 }

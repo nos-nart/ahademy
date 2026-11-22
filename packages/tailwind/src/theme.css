@@ -84,7 +84,8 @@
 
 	/* Keep fullscreen workspaces free of transform containing blocks so fixed chrome stays viewport-anchored. */
 	[data-layout="studio-fullscreen"] [data-slot="route-transition-stage"],
-	[data-layout="tutor-fullscreen"] [data-slot="route-transition-stage"] {
+	[data-layout="tutor-fullscreen"] [data-slot="route-transition-stage"],
+	[data-layout="schedule-fullscreen"] [data-slot="route-transition-stage"] {
 		animation: 180ms var(--ease-out) backwards ahademy-route-opacity-in;
 	}
 

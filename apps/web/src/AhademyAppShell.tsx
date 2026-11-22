@@ -69,6 +69,7 @@ import {
 	UserSettingsScreen
 } from "./domains/identity/UserSettingsScreen"
 import { DressedAvatar } from "./domains/progress/AvatarDressingAndBadges"
+import { StudentScheduleWorkspace } from "./domains/schedule"
 import { ExamSimulator } from "./ExamSimulator"
 import {
 	type AhademyLocale,
@@ -139,6 +140,7 @@ export type AhademyNavTab =
 	| "progress"
 	| "community"
 	| "studio"
+	| "schedule"
 	| "tutor"
 	| "admin"
 	| "settings"
@@ -177,6 +179,7 @@ type PrimaryNavTab =
 	| "progress"
 	| "community"
 	| "studio"
+	| "schedule"
 	| "tutor"
 	| "admin"
 
@@ -187,6 +190,7 @@ const NAV_TABS: ReadonlyArray<PrimaryNavTab> = [
 	"progress",
 	"community",
 	"studio",
+	"schedule",
 	"tutor",
 	"admin"
 ]
@@ -228,6 +232,7 @@ const TAB_HREFS: Record<AhademyNavTab, string> = {
 	progress: "/progress",
 	community: "/community",
 	studio: "/studio",
+	schedule: "/schedule",
 	tutor: "/tutor",
 	admin: "/admin",
 	settings: "/settings",
@@ -906,6 +911,28 @@ function AhademyAppShellBody({
 					}}
 					onCancelToGuest={() => selectTab("learn")}
 				/>
+			</div>
+		)
+	}
+
+	if (activeTab === "schedule") {
+		return (
+			<div
+				data-slot="app-shell"
+				data-layout="schedule-fullscreen"
+				data-theme={theme}
+				className={`flex h-[100dvh] w-screen flex-col overflow-hidden bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
+			>
+				<div
+					data-slot="route-transition-stage"
+					data-route-tab="schedule"
+					className="flex h-full w-full flex-1 overflow-hidden"
+				>
+					<StudentScheduleWorkspace
+						signedInUserId={isGuestUser ? null : activeProfile.userId}
+						onBackToLearn={() => selectTab("learn")}
+					/>
+				</div>
 			</div>
 		)
 	}

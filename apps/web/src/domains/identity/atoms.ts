@@ -7,6 +7,7 @@ import {
 	createEmptyLearningLoopState,
 	type StudentGradeTrack,
 	type StudentLearningLoopState,
+	STUDENT_SCHEDULE_STORAGE_KEY,
 	type Subject,
 	type TeacherVerificationRequestRecord,
 	type UserAcademicProfile,
@@ -15,6 +16,7 @@ import {
 import { AsyncResult, type AtomRegistry } from "effect/reactivity"
 import { clearByokBrowserStorage } from "../../shared/byok-storage"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
+import { storageServiceImplementation } from "../../shared/storage-service-live"
 import {
 	communityStateAtom,
 	EMPTY_COMMUNITY_VIEW_DATA
@@ -291,6 +293,7 @@ export function signOutUserInAtoms(
 	registry: AtomRegistry.AtomRegistry
 ): StudentLearningLoopState {
 	clearByokBrowserStorage()
+	storageServiceImplementation.removeItem(STUDENT_SCHEDULE_STORAGE_KEY)
 	const guestId = UserId.makeUnsafe("guest")
 	return updateStudentLearningLoopAtom(registry, () =>
 		createEmptyLearningLoopState(guestId)

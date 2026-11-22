@@ -1,17 +1,21 @@
 import {
 	ProviderConfigMachine,
-	type ProviderConfigService
+	type ProviderConfigService,
+	type SchedulePersistenceService,
+	StudentScheduleMachine
 } from "@ahademy/domain"
 import type { Machine } from "@typeonce/effect-machine"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { Layer } from "effect"
 import { Atom } from "effect/reactivity"
+import { SchedulePersistenceServiceLive } from "../domains/schedule/schedule-persistence-live"
 import { ProviderConfigServiceLive } from "./provider-config-service-live"
 import { StorageServiceLive } from "./storage-service-live"
 
-export const AppLayer = ProviderConfigServiceLive.pipe(
-	Layer.provideMerge(StorageServiceLive)
-)
+export const AppLayer = Layer.mergeAll(
+	ProviderConfigServiceLive,
+	SchedulePersistenceServiceLive
+).pipe(Layer.provideMerge(StorageServiceLive))
 
 export const appAtomRuntime = Atom.runtime(AppLayer)
 
@@ -58,3 +62,45 @@ export const createProviderConfigMachineAtom = (
 	layer: Layer.Layer<ProviderConfigService>
 ): ProviderConfigMachineBridge =>
 	AtomMachine.bind(Atom.runtime(layer)).make(ProviderConfigMachine)
+
+type StudentScheduleMachineType = typeof StudentScheduleMachine
+type StudentScheduleMachineState = Machine.Machine.Snapshot<
+	Machine.Machine.States<StudentScheduleMachineType>
+>
+type StudentScheduleMachineEvent = Machine.Machine.EventInput<
+	Machine.Machine.InputEvent<StudentScheduleMachineType>
+>
+type StudentScheduleMachineRuntimeError =
+	| Machine.Machine.Error<StudentScheduleMachineType>
+	| Machine.ActionError<Machine.Machine.Services<StudentScheduleMachineType>>
+	| Machine.InfiniteTransitionError
+	| Machine.MachineSchemaDecodeError
+	| Machine.StoppedError
+type StudentScheduleMachineStartError =
+	| Machine.Machine.InitialError<StudentScheduleMachineType>
+	| Machine.Machine.Error<StudentScheduleMachineType>
+	| Machine.ActionError<
+			| Machine.Machine.InitialServices<StudentScheduleMachineType>
+			| Machine.Machine.Services<StudentScheduleMachineType>
+	  >
+	| Machine.InfiniteTransitionError
+	| Machine.MachineSchemaDecodeError
+	| Machine.StartupError
+	| Machine.StoppedError
+
+export type StudentScheduleMachineBridge = AtomMachine.MachineAtom<
+	StudentScheduleMachineState,
+	StudentScheduleMachineEvent,
+	StudentScheduleMachineRuntimeError,
+	Machine.Machine.Output<StudentScheduleMachineType>,
+	StudentScheduleMachineStartError,
+	Machine.Machine.EmittedEvent<StudentScheduleMachineType>
+>
+
+export const StudentScheduleMachineAtom: StudentScheduleMachineBridge =
+	MachineAtoms.make(StudentScheduleMachine)
+
+export const createStudentScheduleMachineAtom = (
+	layer: Layer.Layer<SchedulePersistenceService>
+): StudentScheduleMachineBridge =>
+	AtomMachine.bind(Atom.runtime(layer)).make(StudentScheduleMachine)
