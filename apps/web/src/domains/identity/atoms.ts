@@ -5,6 +5,7 @@ import {
 	type ConceptSearchDifficultyFilter,
 	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
+	type IsoDateString,
 	type StudentGradeTrack,
 	type StudentLearningLoopState,
 	STUDENT_SCHEDULE_STORAGE_KEY,
@@ -77,6 +78,7 @@ interface AcademicProfilePatch {
 	readonly avatarFrameId?: AvatarFrameId | undefined
 	readonly avatarAccessoryId?: AvatarAccessoryId | undefined
 	readonly pinnedBadgeId?: string | undefined
+	readonly birthDate?: IsoDateString | null | undefined
 }
 
 function applyAcademicProfilePatch(
@@ -89,8 +91,15 @@ function applyAcademicProfilePatch(
 		>
 	>
 ): UserAcademicProfile {
+	const { birthDate: prevBirthDate, ...restProfile } = prevProfile
+	const nextBirthDate =
+		patch.birthDate === null
+			? undefined
+			: patch.birthDate !== undefined
+				? patch.birthDate
+				: prevBirthDate
 	return {
-		...prevProfile,
+		...restProfile,
 		...overrides,
 		...(patch.displayName !== undefined
 			? { displayName: patch.displayName }
@@ -123,8 +132,25 @@ function applyAcademicProfilePatch(
 			: {}),
 		...(patch.pinnedBadgeId !== undefined
 			? { pinnedBadgeId: patch.pinnedBadgeId }
-			: {})
+			: {}),
+		...(nextBirthDate !== undefined ? { birthDate: nextBirthDate } : {})
 	}
+}
+
+export function updateUserBirthDateInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	birthDate: IsoDateString | undefined
+): StudentLearningLoopState {
+	return updateStudentLearningLoopAtom(registry, (current) => {
+		const prevProfile =
+			current.profile ?? createDefaultUserAcademicProfile(current.summary.userId)
+		return {
+			...current,
+			profile: applyAcademicProfilePatch(prevProfile, {
+				birthDate: birthDate ?? null
+			})
+		}
+	})
 }
 
 export function updateUserAcademicProfileInAtoms(

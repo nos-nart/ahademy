@@ -688,5 +688,20 @@
 	"tutor_workspace_delete_confirm_title": "Delete this conversation?",
 	"tutor_workspace_delete_confirm_description": "All messages in this conversation will be permanently removed from this browser.",
 	"tutor_workspace_delete_confirm_action": "Delete Conversation",
-	"tutor_workspace_delete_cancel_action": "Keep"
+	"tutor_workspace_delete_cancel_action": "Keep",
+	"schedule_view_month": "Month",
+	"schedule_other_calendars_heading": "Other calendars",
+	"schedule_vietnam_holidays_label": "Vietnam holidays",
+	"schedule_birthdays_calendar_label": "Birthdays",
+	"schedule_birthday_field_placeholder": "Set your birthday",
+	"schedule_birthday_clear_aria": "Clear birthday",
+	"schedule_month_grid_aria": "Monthly study calendar",
+	"schedule_month_more_events": "+{count} more",
+	"schedule_month_create_on_date_aria": "Add study session on {date}",
+	"schedule_month_open_day_aria": "Open day view for {date}",
+	"schedule_dialog_date_placeholder": "Pick a date",
+	"settings_birth_date_label": "Birthday (optional)",
+	"settings_birth_date_helper": "Shows your birthday on the Study Schedule calendar.",
+	"settings_birth_date_placeholder": "Pick your birthday",
+	"settings_birth_date_clear_aria": "Clear birthday"
 }

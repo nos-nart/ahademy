@@ -688,5 +688,20 @@
 	"tutor_workspace_delete_confirm_title": "Xóa cuộc trò chuyện này?",
 	"tutor_workspace_delete_confirm_description": "Toàn bộ lịch sử hỏi đáp trong cuộc trò chuyện này sẽ bị xóa khỏi trình duyệt.",
 	"tutor_workspace_delete_confirm_action": "Xóa cuộc trò chuyện",
-	"tutor_workspace_delete_cancel_action": "Giữ lại"
+	"tutor_workspace_delete_cancel_action": "Giữ lại",
+	"schedule_view_month": "Tháng",
+	"schedule_other_calendars_heading": "Lịch khác",
+	"schedule_vietnam_holidays_label": "Ngày lễ ở Việt Nam",
+	"schedule_birthdays_calendar_label": "Ngày sinh",
+	"schedule_birthday_field_placeholder": "Chọn ngày sinh của bạn",
+	"schedule_birthday_clear_aria": "Xóa ngày sinh",
+	"schedule_month_grid_aria": "Lịch học theo tháng",
+	"schedule_month_more_events": "+{count} nữa",
+	"schedule_month_create_on_date_aria": "Thêm buổi học vào {date}",
+	"schedule_month_open_day_aria": "Xem chi tiết ngày {date}",
+	"schedule_dialog_date_placeholder": "Chọn ngày",
+	"settings_birth_date_label": "Ngày sinh (tùy chọn)",
+	"settings_birth_date_helper": "Hiển thị ngày sinh nhật của bạn trên Lịch học.",
+	"settings_birth_date_placeholder": "Chọn ngày sinh",
+	"settings_birth_date_clear_aria": "Xóa ngày sinh"
 }

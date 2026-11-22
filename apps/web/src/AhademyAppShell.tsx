@@ -111,6 +111,7 @@ import {
 	unbanUserAccountInAtoms,
 	updateAvatarDressingInAtoms,
 	updateUserAcademicProfileInAtoms,
+	updateUserBirthDateInAtoms,
 	upsertConceptPackInAtoms,
 	useAhademyAtomRegistry,
 	useCommunityStateResult,
@@ -942,6 +943,11 @@ function AhademyAppShellBody({
 				>
 					<StudentScheduleWorkspace
 						signedInUserId={isGuestUser ? null : activeProfile.userId}
+						userBirthDate={activeProfile.birthDate}
+						userDisplayName={isGuestUser ? undefined : activeProfile.displayName}
+						onUpdateBirthDate={(birthDate) =>
+							updateUserBirthDateInAtoms(registry, birthDate)
+						}
 						onBackToLearn={() => selectTab("learn")}
 					/>
 				</div>
@@ -1562,6 +1568,9 @@ function AhademyAppShellBody({
 							}
 							onSaveLearningPreferences={(patch) =>
 								saveLearningPreferencesInAtoms(registry, patch)
+							}
+							onSaveBirthDate={(birthDate) =>
+								updateUserBirthDateInAtoms(registry, birthDate)
 							}
 							onSubmitTeacherVerification={(input) =>
 								requestTeacherVerificationInAtoms(registry, input)

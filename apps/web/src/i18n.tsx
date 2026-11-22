@@ -658,6 +658,10 @@ export interface I18nMessages {
 		readonly signOutConfirmDescription: string
 		readonly signOutConfirmAction: string
 		readonly signOutCancelAction: string
+		readonly birthDateLabel: string
+		readonly birthDateHelper: string
+		readonly birthDatePlaceholder: string
+		readonly birthDateClearAria: string
 	}
 	readonly studio: {
 		readonly sectionTitle: string
@@ -713,6 +717,7 @@ export interface I18nMessages {
 		readonly nextPeriodAria: string
 		readonly viewWeek: string
 		readonly viewDay: string
+		readonly viewMonth: string
 		readonly viewModeAria: string
 		readonly span6Days: string
 		readonly span7Days: string
@@ -725,6 +730,11 @@ export interface I18nMessages {
 		readonly prevMonthAria: string
 		readonly nextMonthAria: string
 		readonly categoriesHeading: string
+		readonly otherCalendarsHeading: string
+		readonly vietnamHolidaysLabel: string
+		readonly birthdaysCalendarLabel: string
+		readonly birthdayFieldPlaceholder: string
+		readonly birthdayClearAria: string
 		readonly categoryLabels: {
 			readonly school_class: string
 			readonly extra_class: string
@@ -774,6 +784,10 @@ export interface I18nMessages {
 		readonly gridDraftBlockLabel: string
 		readonly gridRecurringBadge: string
 		readonly gridOverrideBadge: string
+		readonly monthGridAria: string
+		readonly monthMoreEventsFormat: (count: number) => string
+		readonly monthCreateOnDateAriaFormat: (date: string) => string
+		readonly monthOpenDayAriaFormat: (date: string) => string
 		readonly dialogCreateTitle: string
 		readonly dialogEditTitle: string
 		readonly dialogDescription: string
@@ -787,6 +801,7 @@ export interface I18nMessages {
 		readonly dialogSubjectNone: string
 		readonly dialogWeekdaysLabel: string
 		readonly dialogDateLabel: string
+		readonly dialogDatePlaceholder: string
 		readonly dialogStartTimeLabel: string
 		readonly dialogEndTimeLabel: string
 		readonly dialogTeacherLabel: string
@@ -1559,7 +1574,11 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 				opt
 			),
 			signOutConfirmAction: m.settings_signout_confirm_action({}, opt),
-			signOutCancelAction: m.settings_signout_cancel_action({}, opt)
+			signOutCancelAction: m.settings_signout_cancel_action({}, opt),
+			birthDateLabel: m.settings_birth_date_label({}, opt),
+			birthDateHelper: m.settings_birth_date_helper({}, opt),
+			birthDatePlaceholder: m.settings_birth_date_placeholder({}, opt),
+			birthDateClearAria: m.settings_birth_date_clear_aria({}, opt)
 		},
 		studio: {
 			sectionTitle: m.studio_section_title({}, opt),
@@ -1615,6 +1634,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			nextPeriodAria: m.schedule_next_period_aria({}, opt),
 			viewWeek: m.schedule_view_week({}, opt),
 			viewDay: m.schedule_view_day({}, opt),
+			viewMonth: m.schedule_view_month({}, opt),
 			viewModeAria: m.schedule_view_mode_aria({}, opt),
 			span6Days: m.schedule_span_6_days({}, opt),
 			span7Days: m.schedule_span_7_days({}, opt),
@@ -1627,6 +1647,11 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			prevMonthAria: m.schedule_prev_month_aria({}, opt),
 			nextMonthAria: m.schedule_next_month_aria({}, opt),
 			categoriesHeading: m.schedule_categories_heading({}, opt),
+			otherCalendarsHeading: m.schedule_other_calendars_heading({}, opt),
+			vietnamHolidaysLabel: m.schedule_vietnam_holidays_label({}, opt),
+			birthdaysCalendarLabel: m.schedule_birthdays_calendar_label({}, opt),
+			birthdayFieldPlaceholder: m.schedule_birthday_field_placeholder({}, opt),
+			birthdayClearAria: m.schedule_birthday_clear_aria({}, opt),
 			categoryLabels: {
 				school_class: m.schedule_category_school_class({}, opt),
 				extra_class: m.schedule_category_extra_class({}, opt),
@@ -1676,6 +1701,13 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			gridDraftBlockLabel: m.schedule_grid_draft_block_label({}, opt),
 			gridRecurringBadge: m.schedule_grid_recurring_badge({}, opt),
 			gridOverrideBadge: m.schedule_grid_override_badge({}, opt),
+			monthGridAria: m.schedule_month_grid_aria({}, opt),
+			monthMoreEventsFormat: (count) =>
+				m.schedule_month_more_events({ count }, opt),
+			monthCreateOnDateAriaFormat: (date) =>
+				m.schedule_month_create_on_date_aria({ date }, opt),
+			monthOpenDayAriaFormat: (date) =>
+				m.schedule_month_open_day_aria({ date }, opt),
 			dialogCreateTitle: m.schedule_dialog_create_title({}, opt),
 			dialogEditTitle: m.schedule_dialog_edit_title({}, opt),
 			dialogDescription: m.schedule_dialog_description({}, opt),
@@ -1689,6 +1721,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			dialogSubjectNone: m.schedule_dialog_subject_none({}, opt),
 			dialogWeekdaysLabel: m.schedule_dialog_weekdays_label({}, opt),
 			dialogDateLabel: m.schedule_dialog_date_label({}, opt),
+			dialogDatePlaceholder: m.schedule_dialog_date_placeholder({}, opt),
 			dialogStartTimeLabel: m.schedule_dialog_start_time_label({}, opt),
 			dialogEndTimeLabel: m.schedule_dialog_end_time_label({}, opt),
 			dialogTeacherLabel: m.schedule_dialog_teacher_label({}, opt),

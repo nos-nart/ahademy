@@ -8,6 +8,7 @@ import {
 	formatGradeOrTrackLabel,
 	formatSubjectLabel,
 	isGuestAcademicProfile,
+	type IsoDateString,
 	type StudentGradeTrack,
 	type Subject,
 	type TeacherVerificationStatus,
@@ -25,6 +26,7 @@ import {
 	CardHeader,
 	CardTitle,
 	ConfirmAlertDialog,
+	DatePicker,
 	Input,
 	Select,
 	Separator,
@@ -32,8 +34,13 @@ import {
 	VirtualizedSchoolCombobox
 } from "@ahademy/ui"
 import { useForm } from "@tanstack/react-form"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
+import {
+	createLocalizedCalendarConfig,
+	isoDateToLocalDate,
+	localDateToIsoDate
+} from "../../shared/calendar-locale"
 import { DressedAvatar } from "../progress/AvatarDressingAndBadges"
 import { EMPTY_PROGRESS_VIEW_DATA } from "../progress/atoms"
 
@@ -65,6 +72,7 @@ export function UserSettingsScreen({
 	availableCatalogPacks = [],
 	onSaveAcademicProfile,
 	onSaveLearningPreferences,
+	onSaveBirthDate,
 	onSubmitTeacherVerification,
 	onSelectLocale,
 	onSelectTheme,
@@ -96,6 +104,9 @@ export function UserSettingsScreen({
 				readonly preferProfileFilterOnHome: boolean
 		  }) => void)
 		| undefined
+	readonly onSaveBirthDate?:
+		| ((birthDate: IsoDateString | undefined) => void)
+		| undefined
 	readonly onSubmitTeacherVerification: (input: {
 		readonly displayName: string
 		readonly email: string
@@ -112,6 +123,10 @@ export function UserSettingsScreen({
 }) {
 	const { t } = useI18n()
 	const isGuest = isGuestAcademicProfile(profile)
+	const calendarConfig = useMemo(
+		() => createLocalizedCalendarConfig(locale, t.schedule),
+		[locale, t.schedule]
+	)
 	const [draftName, setDraftName] = useState(profile.displayName)
 	const [draftSchool, setDraftSchool] = useState(profile.schoolName)
 	const [draftTeacherEmail, setDraftTeacherEmail] = useState(profile.email)
@@ -508,7 +523,7 @@ export function UserSettingsScreen({
 						{t.settings.preferencesCardDescription}
 					</CardDescription>
 				</CardHeader>
-				<CardContent>
+				<CardContent className="space-y-6">
 					<form
 						data-slot="learning-preferences-tanstack-form"
 						noValidate
@@ -746,6 +761,48 @@ export function UserSettingsScreen({
 							</Button>
 						</div>
 					</form>
+
+					<Separator />
+
+					<div
+						data-slot="settings-birthday-section"
+						className="flex flex-wrap items-center justify-between gap-4"
+					>
+						<div className="space-y-1">
+							<p className="text-xs font-semibold text-foreground">
+								{t.settings.birthDateLabel}
+							</p>
+							<p className="text-xs text-muted-foreground">
+								{t.settings.birthDateHelper}
+							</p>
+						</div>
+						<div className="w-full sm:w-64">
+							<DatePicker
+								dataSlot="settings-birth-date-picker"
+								ariaLabel={t.settings.birthDateLabel}
+								placeholder={t.settings.birthDatePlaceholder}
+								clearLabel={t.settings.birthDateClearAria}
+								locale={calendarConfig.intlLocale}
+								formatDisplayDate={calendarConfig.formatDisplayDate}
+								weekStartsOn={1}
+								fixedWeeks
+								formatters={calendarConfig.formatters}
+								labels={calendarConfig.labels}
+								value={
+									profile.birthDate !== undefined
+										? isoDateToLocalDate(profile.birthDate)
+										: undefined
+								}
+								onChange={(nextDate) => {
+									onSaveBirthDate?.(
+										nextDate !== undefined
+											? localDateToIsoDate(nextDate)
+											: undefined
+									)
+								}}
+							/>
+						</div>
+					</div>
 				</CardContent>
 			</Card>
 

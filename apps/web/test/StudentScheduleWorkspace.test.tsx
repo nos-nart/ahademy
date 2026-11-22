@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 
 import {
+	createDefaultUserAcademicProfile,
 	decodeStudentScheduleSnapshotJson,
 	encodeStudentScheduleSnapshotJson,
+	isGuestAcademicProfile,
 	ScheduleEntryId,
 	StorageService,
 	STUDENT_SCHEDULE_STORAGE_KEY,
@@ -14,7 +16,12 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { Effect, Layer } from "effect"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
-import { signOutUserInAtoms } from "../src/domains/identity/atoms"
+import {
+	signOutUserInAtoms,
+	updateUserBirthDateInAtoms
+} from "../src/domains/identity/atoms"
+import { UserSettingsScreen } from "../src/domains/identity/UserSettingsScreen"
+import { studentProgressAtom } from "../src/domains/progress/atoms"
 import {
 	createSchedulePersistenceServiceLive,
 	StudentScheduleWorkspace
@@ -619,5 +626,312 @@ describe("StudentScheduleWorkspace", () => {
 			unmountResult()
 			fetchSpy.mockRestore()
 		}
+	})
+
+	it("renders a borderless full-width 6-row mini-calendar and uses localized DatePicker in ScheduleEntryDialog", async () => {
+		const storage = createMemoryStorageLayer()
+		const persistenceLayer = createSchedulePersistenceServiceLive().pipe(
+			Layer.provide(storage.layer)
+		)
+		const machineAtom = createStudentScheduleMachineAtom(persistenceLayer)
+		const registry = AtomRegistry.make()
+
+		const view = render(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<AhademyI18nProvider initialLocale="vi">
+					<StudentScheduleWorkspace
+						signedInUserId={null}
+						onBackToLearn={() => {}}
+						machineAtom={machineAtom}
+						todayIsoDate="2026-11-23"
+						currentMinute={420}
+						initialAnchorDate="2026-11-23"
+					/>
+				</AhademyI18nProvider>
+			</AhademyAtomRegistryProvider>
+		)
+
+		const miniCalendar = view.container.querySelector(
+			'[data-slot="schedule-mini-calendar"]'
+		) as HTMLElement
+		expect(miniCalendar).not.toBeNull()
+		expect(miniCalendar.className).toContain("w-full")
+		expect(miniCalendar.className.split(/\s+/)).not.toContain("border")
+		expect(miniCalendar.querySelectorAll("tbody tr")).toHaveLength(6)
+
+		fireEvent.click(
+			view.container.querySelector('[data-slot="schedule-new-block-btn"]')!
+		)
+		await waitFor(() => {
+			expect(
+				document.body.querySelector('[data-slot="schedule-entry-dialog"]')
+			).not.toBeNull()
+		})
+
+		const dateTrigger = document.body.querySelector(
+			'[data-slot="schedule-form-date-input"]'
+		) as HTMLElement
+		expect(dateTrigger).not.toBeNull()
+		expect(dateTrigger.tagName).toBe("BUTTON")
+		expect(
+			document.body.querySelector(
+				'[data-slot="schedule-entry-dialog"] input[type="date"]'
+			)
+		).toBeNull()
+
+		fireEvent.click(dateTrigger)
+		await waitFor(() => {
+			const popovers = document.body.querySelectorAll(
+				'[data-slot="popover-popup"] [data-slot="calendar"]'
+			)
+			expect(popovers.length).toBeGreaterThan(0)
+		})
+
+		const popoverCalendar = document.body.querySelector(
+			'[data-slot="popover-popup"] [data-slot="calendar"]'
+		) as HTMLElement
+		expect(popoverCalendar.textContent).toContain("T2")
+		expect(popoverCalendar.textContent).toContain("CN")
+		expect(popoverCalendar.querySelectorAll("tbody tr")).toHaveLength(6)
+
+		const day25Button = Array.from(
+			popoverCalendar.querySelectorAll("button")
+		).find((button) => button.textContent?.trim() === "25")
+		expect(day25Button).toBeDefined()
+		fireEvent.click(day25Button!)
+
+		const titleInput = document.body.querySelector(
+			'[data-slot="schedule-form-title-input"]'
+		) as HTMLInputElement
+		fireEvent.change(titleInput, { target: { value: "Ôn Vật lý 12" } })
+		fireEvent.click(
+			document.body.querySelector('[data-slot="schedule-form-save-btn"]')!
+		)
+
+		await waitFor(() => {
+			const saved = storage.getSnapshot()
+			expect(saved.entries).toHaveLength(1)
+			const entry = saved.entries[0]
+			expect(entry?._tag).toBe("OneOffEntry")
+			if (entry?._tag === "OneOffEntry") {
+				expect(entry.date).toBe("2026-11-25")
+			}
+		})
+	})
+
+	it("renders Month view with 42 cells, Vietnam holidays and birthdays, supports toggling without undo pollution, steps months, and opens Day view on day click", async () => {
+		const storage = createMemoryStorageLayer()
+		const persistenceLayer = createSchedulePersistenceServiceLive().pipe(
+			Layer.provide(storage.layer)
+		)
+		const machineAtom = createStudentScheduleMachineAtom(persistenceLayer)
+		const registry = AtomRegistry.make()
+
+		const view = render(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<AhademyI18nProvider initialLocale="vi">
+					<StudentScheduleWorkspace
+						signedInUserId={null}
+						userBirthDate="2009-11-25"
+						userDisplayName="Minh An"
+						onUpdateBirthDate={() => {}}
+						onBackToLearn={() => {}}
+						machineAtom={machineAtom}
+						todayIsoDate="2026-11-23"
+						currentMinute={420}
+						initialAnchorDate="2026-11-23"
+					/>
+				</AhademyI18nProvider>
+			</AhademyAtomRegistryProvider>
+		)
+
+		await waitFor(() => {
+			expect(
+				view.container.querySelector('[data-slot="schedule-all-day-row"]')
+			).not.toBeNull()
+		})
+		expect(
+			view.container.querySelector('[data-slot="schedule-all-day-row"]')
+				?.textContent
+		).toContain("Sinh nhật của Minh An")
+
+		fireEvent.click(
+			view.container.querySelector('[data-slot="schedule-view-month-btn"]')!
+		)
+		await waitFor(() => {
+			expect(
+				view.container.querySelectorAll('[data-slot="schedule-month-cell"]')
+			).toHaveLength(42)
+		})
+		expect(
+			view.container.querySelector('[data-slot="schedule-span-6-btn"]')
+		).toBeNull()
+
+		const nov20Cell = view.container.querySelector(
+			'[data-slot="schedule-month-cell"][data-date="2026-11-20"]'
+		) as HTMLElement
+		expect(nov20Cell.textContent).toContain("Ngày Nhà giáo Việt Nam (20/11)")
+
+		const nov25Cell = view.container.querySelector(
+			'[data-slot="schedule-month-cell"][data-date="2026-11-25"]'
+		) as HTMLElement
+		expect(nov25Cell.textContent).toContain("Sinh nhật của Minh An")
+
+		const holidaysCheckbox = view.container.querySelector(
+			'[data-slot="schedule-toggle-holidays-checkbox"]'
+		)!
+		const birthdaysCheckbox = view.container.querySelector(
+			'[data-slot="schedule-toggle-birthdays-checkbox"]'
+		)!
+		const undoBtn = view.container.querySelector(
+			'[data-slot="schedule-undo-btn"]'
+		) as HTMLButtonElement
+		expect(undoBtn.disabled).toBe(true)
+
+		fireEvent.click(holidaysCheckbox)
+		await waitFor(() => {
+			expect(nov20Cell.textContent).not.toContain(
+				"Ngày Nhà giáo Việt Nam (20/11)"
+			)
+		})
+		expect(nov25Cell.textContent).toContain("Sinh nhật của Minh An")
+		expect(undoBtn.disabled).toBe(true)
+
+		fireEvent.click(birthdaysCheckbox)
+		await waitFor(() => {
+			expect(nov25Cell.textContent).not.toContain("Sinh nhật của Minh An")
+		})
+		expect(undoBtn.disabled).toBe(true)
+
+		fireEvent.click(holidaysCheckbox)
+		fireEvent.click(birthdaysCheckbox)
+		await waitFor(() => {
+			expect(nov20Cell.textContent).toContain("Ngày Nhà giáo Việt Nam (20/11)")
+			expect(nov25Cell.textContent).toContain("Sinh nhật của Minh An")
+		})
+
+		fireEvent.click(
+			view.container.querySelector('[data-slot="schedule-next-btn"]')!
+		)
+		await waitFor(() => {
+			const dec25Cell = view.container.querySelector(
+				'[data-slot="schedule-month-cell"][data-date="2026-12-25"]'
+			)
+			expect(dec25Cell).not.toBeNull()
+			expect(dec25Cell?.textContent).toContain("Lễ Giáng sinh (25/12)")
+		})
+
+		fireEvent.click(
+			view.container.querySelector('[data-slot="schedule-prev-btn"]')!
+		)
+		await waitFor(() => {
+			expect(
+				view.container.querySelector(
+					'[data-slot="schedule-month-cell"][data-date="2026-11-20"]'
+				)
+			).not.toBeNull()
+		})
+
+		const nov25DayBtn = view.container.querySelector(
+			'[data-slot="schedule-month-cell"][data-date="2026-11-25"] [data-slot="schedule-month-day-btn"]'
+		)!
+		fireEvent.click(nov25DayBtn)
+		await waitFor(() => {
+			const tracks = view.container.querySelectorAll(
+				'[data-slot="schedule-day-track"]'
+			)
+			expect(tracks).toHaveLength(1)
+			expect(tracks[0]?.getAttribute("data-date")).toBe("2026-11-25")
+		})
+	})
+
+	it("updates and clears UserAcademicProfile.birthDate without elevating guests and wires birthday pickers in /schedule and /settings", async () => {
+		const registry = AtomRegistry.make()
+		const afterSet = updateUserBirthDateInAtoms(registry, "2008-05-19")
+		expect(afterSet.profile?.birthDate).toBe("2008-05-19")
+		expect(isGuestAcademicProfile(afterSet.profile)).toBe(true)
+
+		const afterClear = updateUserBirthDateInAtoms(registry, undefined)
+		expect(afterClear.profile?.birthDate).toBeUndefined()
+		expect(isGuestAcademicProfile(afterClear.profile)).toBe(true)
+
+		const currentLoop = AsyncResult.getOrElse(
+			registry.get(studentProgressAtom),
+			() => undefined
+		)
+		expect(currentLoop?.profile?.birthDate).toBeUndefined()
+
+		const onUpdateScheduleBirthDate = vi.fn()
+		const scheduleStorage = createMemoryStorageLayer()
+		const schedulePersistenceLayer = createSchedulePersistenceServiceLive().pipe(
+			Layer.provide(scheduleStorage.layer)
+		)
+		const scheduleMachineAtom = createStudentScheduleMachineAtom(
+			schedulePersistenceLayer
+		)
+		const scheduleView = render(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<AhademyI18nProvider initialLocale="vi">
+					<StudentScheduleWorkspace
+						signedInUserId={null}
+						userBirthDate="2009-11-25"
+						onUpdateBirthDate={onUpdateScheduleBirthDate}
+						onBackToLearn={() => {}}
+						machineAtom={scheduleMachineAtom}
+						todayIsoDate="2026-11-23"
+						currentMinute={420}
+						initialAnchorDate="2026-11-23"
+					/>
+				</AhademyI18nProvider>
+			</AhademyAtomRegistryProvider>
+		)
+
+		const sidebarBirthdayPicker = scheduleView.container.querySelector(
+			'[data-slot="schedule-sidebar-birthday-picker"]'
+		) as HTMLElement
+		expect(sidebarBirthdayPicker).not.toBeNull()
+		expect(sidebarBirthdayPicker.textContent).toContain("25/11/2009")
+
+		const sidebarClearBtn = scheduleView.container.querySelector(
+			'[data-slot="schedule-other-calendars"] button[aria-label="Xóa ngày sinh"]'
+		) as HTMLButtonElement
+		expect(sidebarClearBtn).not.toBeNull()
+		fireEvent.click(sidebarClearBtn)
+		expect(onUpdateScheduleBirthDate).toHaveBeenCalledWith(undefined)
+		scheduleView.unmount()
+
+		const onSaveBirthDate = vi.fn()
+		const profile = {
+			...createDefaultUserAcademicProfile(UserId.makeUnsafe("guest")),
+			birthDate: "2008-11-15"
+		}
+		const settingsView = render(
+			<AhademyI18nProvider initialLocale="vi">
+				<UserSettingsScreen
+					locale="vi"
+					theme="light"
+					profile={profile}
+					onSaveAcademicProfile={vi.fn()}
+					onSaveBirthDate={onSaveBirthDate}
+					onSubmitTeacherVerification={vi.fn()}
+					onSelectLocale={vi.fn()}
+					onSelectTheme={vi.fn()}
+					onOpenByokDrawer={vi.fn()}
+				/>
+			</AhademyI18nProvider>
+		)
+
+		const settingsPicker = settingsView.container.querySelector(
+			'[data-slot="settings-birth-date-picker"]'
+		) as HTMLElement
+		expect(settingsPicker).not.toBeNull()
+		expect(settingsPicker.textContent).toContain("15/11/2008")
+
+		const clearBtn = settingsView.container.querySelector(
+			'button[aria-label="Xóa ngày sinh"]'
+		) as HTMLButtonElement
+		expect(clearBtn).not.toBeNull()
+		fireEvent.click(clearBtn)
+		expect(onSaveBirthDate).toHaveBeenCalledWith(undefined)
 	})
 })

@@ -24,6 +24,7 @@ import {
 import {
 	Button,
 	ButtonGroup,
+	DatePicker,
 	Dialog,
 	Field,
 	Input,
@@ -34,7 +35,13 @@ import {
 } from "@ahademy/ui"
 import { useForm } from "@tanstack/react-form"
 import { Trash2 } from "lucide-react"
+import { useMemo } from "react"
 import { useI18n } from "../../i18n"
+import {
+	createLocalizedCalendarConfig,
+	isoDateToLocalDate,
+	localDateToIsoDate
+} from "../../shared/calendar-locale"
 
 const NO_SUBJECT_SENTINEL = "__none__"
 
@@ -223,6 +230,10 @@ function ScheduleEntryForm({
 }) {
 	const { locale, t } = useI18n()
 	const initial = buildInitialFormValues(editorDialog, entries, overrides)
+	const calendarConfig = useMemo(
+		() => createLocalizedCalendarConfig(locale, t.schedule),
+		[locale, t.schedule]
+	)
 
 	const form = useForm({
 		defaultValues: initial.values,
@@ -254,6 +265,9 @@ function ScheduleEntryForm({
 			if (
 				getScheduleTimeRangeError(value.startMinute, value.endMinute) !== null
 			) {
+				return
+			}
+			if (!isValidIsoDateString(value.date)) {
 				return
 			}
 			const nonEmptyDays = toNonEmptyWeekdays(value.daysOfWeek)
@@ -530,14 +544,21 @@ function ScheduleEntryForm({
 							{(field) => (
 								<Field.Root>
 									<Field.Label required>{t.schedule.dialogDateLabel}</Field.Label>
-									<Input
-										type="date"
-										data-slot="schedule-form-date-input"
-										value={field.state.value}
-										onChange={(event) => {
-											const nextDate = event.target.value
-											if (isValidIsoDateString(nextDate)) {
-												field.handleChange(nextDate)
+									<DatePicker
+										dataSlot="schedule-form-date-input"
+										ariaLabel={t.schedule.dialogDateLabel}
+										placeholder={t.schedule.dialogDatePlaceholder}
+										locale={calendarConfig.intlLocale}
+										formatDisplayDate={calendarConfig.formatDisplayDate}
+										clearable={false}
+										weekStartsOn={1}
+										fixedWeeks
+										formatters={calendarConfig.formatters}
+										labels={calendarConfig.labels}
+										value={isoDateToLocalDate(field.state.value)}
+										onChange={(nextDate) => {
+											if (nextDate !== undefined) {
+												field.handleChange(localDateToIsoDate(nextDate))
 											}
 										}}
 									/>

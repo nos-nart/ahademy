@@ -1,16 +1,21 @@
 import {
 	addDaysIsoDate,
+	ALL_ISO_WEEKDAYS,
 	ALL_SCHEDULE_BLOCK_CATEGORIES,
 	computeCategoryWeeklyMinutes,
 	DEFAULT_SCHEDULE_ANCHOR_DATE,
 	formatScheduleMinute,
 	getIsoWeekdayForDate,
 	getMondayOfWeekIsoDate,
+	getMonthGridRange,
+	groupSpecialDaysByDate,
 	type IsoDateString,
 	parseIsoDateParts,
 	projectScheduleRange,
+	resolveSpecialDaysInRange,
 	SCHEDULE_CATEGORY_STYLE_TABLE,
 	type ScheduleSyncStatus,
+	type ScheduleViewMode,
 	selectUpcomingOccurrences,
 	StudentScheduleEvents,
 	type UserId
@@ -21,9 +26,12 @@ import {
 	ButtonGroup,
 	Calendar,
 	Checkbox,
+	DatePicker,
 	ScheduleGrid,
 	type ScheduleGridCopy,
 	type ScheduleGridDayColumn,
+	ScheduleMonthGrid,
+	type ScheduleMonthGridCopy,
 	UiDrawer
 } from "@ahademy/ui"
 import { useAtomMount, useAtomSet } from "@effect/atom-react"
@@ -45,11 +53,22 @@ import {
 	StudentScheduleMachineAtom,
 	type StudentScheduleMachineBridge
 } from "../../shared/atom-runtime"
+import {
+	createLocalizedCalendarConfig,
+	INTL_LOCALE_BY_LOCALE,
+	isoDateToLocalDate,
+	localDateToIsoDate
+} from "../../shared/calendar-locale"
 import { RecurringScopeDialog } from "./RecurringScopeDialog"
 import { ScheduleEntryDialog } from "./ScheduleEntryDialog"
 
 export interface StudentScheduleWorkspaceProps {
 	readonly signedInUserId?: UserId | null | undefined
+	readonly userBirthDate?: IsoDateString | undefined
+	readonly userDisplayName?: string | undefined
+	readonly onUpdateBirthDate?:
+		| ((birthDate: IsoDateString | undefined) => void)
+		| undefined
 	readonly onBackToLearn: () => void
 	readonly machineAtom?: StudentScheduleMachineBridge | undefined
 	readonly todayIsoDate?: IsoDateString | undefined
@@ -68,21 +87,6 @@ function getLocalCurrentMinute(): number {
 	return now.getHours() * 60 + now.getMinutes()
 }
 
-function isoDateToLocalDate(isoDate: IsoDateString): Date {
-	const parts = parseIsoDateParts(isoDate)
-	if (parts === null) {
-		return new Date()
-	}
-	return new Date(parts.year, parts.month - 1, parts.day)
-}
-
-function localDateToIsoDate(date: Date): IsoDateString {
-	const year = String(date.getFullYear()).padStart(4, "0")
-	const month = String(date.getMonth() + 1).padStart(2, "0")
-	const day = String(date.getDate()).padStart(2, "0")
-	return `${year}-${month}-${day}`
-}
-
 function formatCategoryHours(
 	totalMinutes: number,
 	hoursFormat: (hours: string) => string
@@ -95,18 +99,28 @@ function formatCategoryHours(
 	return hoursFormat(formatted)
 }
 
-const INTL_LOCALE_BY_LOCALE: Readonly<Record<AhademyLocale, string>> = {
-	vi: "vi-VN",
-	en: "en-US"
+function capitalizeFirstLetter(text: string, intlLocale: string): string {
+	if (text.length === 0) {
+		return text
+	}
+	return text.charAt(0).toLocaleUpperCase(intlLocale) + text.slice(1)
 }
 
 function formatPeriodHeading(
-	viewMode: "week" | "day",
+	viewMode: ScheduleViewMode,
 	anchorDate: IsoDateString,
 	weekSpan: 6 | 7,
 	locale: AhademyLocale
 ): string {
 	const intlLocale = INTL_LOCALE_BY_LOCALE[locale]
+	if (viewMode === "month") {
+		const dateObj = isoDateToLocalDate(anchorDate)
+		const formatted = new Intl.DateTimeFormat(intlLocale, {
+			month: "long",
+			year: "numeric"
+		}).format(dateObj)
+		return capitalizeFirstLetter(formatted, intlLocale)
+	}
 	if (viewMode === "day") {
 		const dateObj = isoDateToLocalDate(anchorDate)
 		return new Intl.DateTimeFormat(intlLocale, {
@@ -163,6 +177,9 @@ function isEditableElementFocused(target: EventTarget | null): boolean {
 
 export function StudentScheduleWorkspace({
 	signedInUserId = null,
+	userBirthDate,
+	userDisplayName,
+	onUpdateBirthDate,
 	onBackToLearn,
 	machineAtom = StudentScheduleMachineAtom,
 	todayIsoDate,
@@ -299,6 +316,8 @@ export function StudentScheduleWorkspace({
 	const anchorDate = root?.anchorDate ?? initialAnchorDate ?? DEFAULT_SCHEDULE_ANCHOR_DATE
 	const visibleCategories =
 		root?.visibleCategories ?? ALL_SCHEDULE_BLOCK_CATEGORIES
+	const showVietnamHolidays = root?.showVietnamHolidays ?? true
+	const showBirthdays = root?.showBirthdays ?? true
 	const editorDialog = root?.editorDialog ?? { _tag: "Closed" as const }
 	const pendingRecurringScope = root?.pendingRecurringScope ?? null
 	const canUndo = (root?.undoStack.length ?? 0) > 0
@@ -310,7 +329,15 @@ export function StudentScheduleWorkspace({
 		[anchorDate]
 	)
 
+	const monthGrid = useMemo(
+		() => getMonthGridRange(anchorDate, true),
+		[anchorDate]
+	)
+
 	const visibleDays = useMemo<ReadonlyArray<ScheduleGridDayColumn>>(() => {
+		if (viewMode === "month") {
+			return []
+		}
 		const startDate = viewMode === "week" ? weekMonday : anchorDate
 		const count = viewMode === "week" ? weekSpan : 1
 		const columns: Array<ScheduleGridDayColumn> = []
@@ -353,6 +380,9 @@ export function StudentScheduleWorkspace({
 	)
 
 	const projectedGridOccurrences = useMemo(() => {
+		if (viewMode === "month") {
+			return []
+		}
 		const startDate = viewMode === "week" ? weekMonday : anchorDate
 		const count = viewMode === "week" ? weekSpan : 1
 		return projectScheduleRange(entries, overrides, startDate, count).filter(
@@ -364,6 +394,55 @@ export function StudentScheduleWorkspace({
 		overrides,
 		viewMode,
 		visibleCategorySet,
+		weekMonday,
+		weekSpan
+	])
+
+	const monthOccurrences = useMemo(() => {
+		if (viewMode !== "month") {
+			return []
+		}
+		return projectScheduleRange(
+			entries,
+			overrides,
+			monthGrid.startDate,
+			monthGrid.dayCount
+		).filter((item) => visibleCategorySet.has(item.category))
+	}, [
+		entries,
+		monthGrid.dayCount,
+		monthGrid.startDate,
+		overrides,
+		viewMode,
+		visibleCategorySet
+	])
+
+	const specialDaysByDate = useMemo(() => {
+		const range =
+			viewMode === "month"
+				? { startDate: monthGrid.startDate, dayCount: monthGrid.dayCount }
+				: viewMode === "week"
+					? { startDate: weekMonday, dayCount: weekSpan }
+					: { startDate: anchorDate, dayCount: 1 }
+		return groupSpecialDaysByDate(
+			resolveSpecialDaysInRange({
+				startDate: range.startDate,
+				dayCount: range.dayCount,
+				showVietnamHolidays,
+				showBirthdays,
+				userBirthDate,
+				userDisplayName
+			})
+		)
+	}, [
+		anchorDate,
+		monthGrid.dayCount,
+		monthGrid.startDate,
+		showBirthdays,
+		showVietnamHolidays,
+		userBirthDate,
+		userDisplayName,
+		viewMode,
 		weekMonday,
 		weekSpan
 	])
@@ -411,27 +490,24 @@ export function StudentScheduleWorkspace({
 		return [...uniqueDates].map((iso) => isoDateToLocalDate(iso))
 	}, [anchorDate, entries, overrides, visibleCategorySet])
 
-	const miniCalendarFormatters = useMemo(() => {
-		const intlLocale = INTL_LOCALE_BY_LOCALE[locale]
-		const captionFormatter = new Intl.DateTimeFormat(intlLocale, {
-			month: "long",
-			year: "numeric"
-		})
-		return {
-			formatCaption: (month: Date) => captionFormatter.format(month),
-			formatWeekdayName: (date: Date) => {
-				const weekday = getIsoWeekdayForDate(localDateToIsoDate(date))
-				return t.schedule.weekdaysShort[weekday]
-			}
-		}
-	}, [locale, t.schedule.weekdaysShort])
+	const calendarConfig = useMemo(
+		() => createLocalizedCalendarConfig(locale, t.schedule),
+		[locale, t.schedule]
+	)
 
-	const miniCalendarLabels = useMemo(
+	const monthWeekdayHeaders = useMemo(
+		() => ALL_ISO_WEEKDAYS.map((day) => t.schedule.weekdaysShort[day]),
+		[t.schedule.weekdaysShort]
+	)
+
+	const monthGridCopy = useMemo<ScheduleMonthGridCopy>(
 		() => ({
-			labelPrevious: () => t.schedule.prevMonthAria,
-			labelNext: () => t.schedule.nextMonthAria
+			gridAriaLabel: t.schedule.monthGridAria,
+			moreEventsFormat: t.schedule.monthMoreEventsFormat,
+			createOnDateAria: t.schedule.monthCreateOnDateAriaFormat,
+			openDayAria: t.schedule.monthOpenDayAriaFormat
 		}),
-		[t.schedule.nextMonthAria, t.schedule.prevMonthAria]
+		[t.schedule]
 	)
 
 	const anchorDateObject = useMemo(
@@ -496,15 +572,16 @@ export function StudentScheduleWorkspace({
 				<div
 					data-slot="schedule-mini-calendar"
 					aria-label={t.schedule.miniCalendarAria}
-					className="flex justify-center rounded-sm border border-border bg-background p-1"
+					className="w-full"
 				>
 					<Calendar
 						mode="single"
 						weekStartsOn={1}
+						fixedWeeks
 						selected={anchorDateObject}
 						month={anchorDateObject}
-						formatters={miniCalendarFormatters}
-						labels={miniCalendarLabels}
+						formatters={calendarConfig.formatters}
+						labels={calendarConfig.labels}
 						onMonthChange={(nextMonth) => {
 							send(
 								StudentScheduleEvents.SetAnchorDate({
@@ -526,7 +603,14 @@ export function StudentScheduleWorkspace({
 							scheduled:
 								"font-bold underline decoration-primary-border decoration-2 underline-offset-4"
 						}}
-						className="p-1.5 [--cell-size:--spacing(7)]"
+						className="w-full bg-transparent p-0 [--cell-size:--spacing(7)]"
+						classNames={{
+							root: "w-full",
+							months: "w-full",
+							month: "w-full gap-2",
+							weekdays: "flex w-full",
+							week: "flex w-full mt-1"
+						}}
 					/>
 				</div>
 
@@ -575,6 +659,81 @@ export function StudentScheduleWorkspace({
 								</li>
 							)
 						})}
+					</ul>
+				</div>
+
+				<div data-slot="schedule-other-calendars" className="space-y-2">
+					<h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+						{t.schedule.otherCalendarsHeading}
+					</h2>
+					<ul className="space-y-1.5">
+						<li className="flex items-center justify-between gap-2 rounded-sm px-1.5 py-1 hover:bg-muted/50">
+							<label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+								<Checkbox
+									checked={showVietnamHolidays}
+									aria-label={t.schedule.vietnamHolidaysLabel}
+									data-slot="schedule-toggle-holidays-checkbox"
+									onCheckedChange={() =>
+										send(StudentScheduleEvents.ToggleVietnamHolidays())
+									}
+								/>
+								<span
+									aria-hidden="true"
+									className="size-2 shrink-0 rounded-full bg-success"
+								/>
+								<span className="truncate">
+									{t.schedule.vietnamHolidaysLabel}
+								</span>
+							</label>
+						</li>
+						<li className="space-y-1.5 rounded-sm px-1.5 py-1 hover:bg-muted/50">
+							<label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+								<Checkbox
+									checked={showBirthdays}
+									aria-label={t.schedule.birthdaysCalendarLabel}
+									data-slot="schedule-toggle-birthdays-checkbox"
+									onCheckedChange={() =>
+										send(StudentScheduleEvents.ToggleBirthdays())
+									}
+								/>
+								<span
+									aria-hidden="true"
+									className="size-2 shrink-0 rounded-full bg-warning"
+								/>
+								<span className="truncate">
+									{t.schedule.birthdaysCalendarLabel}
+								</span>
+							</label>
+							{onUpdateBirthDate !== undefined ? (
+								<div className="pl-6">
+									<DatePicker
+										dataSlot="schedule-sidebar-birthday-picker"
+										ariaLabel={t.schedule.birthdaysCalendarLabel}
+										placeholder={t.schedule.birthdayFieldPlaceholder}
+										clearLabel={t.schedule.birthdayClearAria}
+										locale={calendarConfig.intlLocale}
+										formatDisplayDate={calendarConfig.formatDisplayDate}
+										weekStartsOn={1}
+										fixedWeeks
+										formatters={calendarConfig.formatters}
+										labels={calendarConfig.labels}
+										className="h-8 text-xs"
+										value={
+											userBirthDate !== undefined
+												? isoDateToLocalDate(userBirthDate)
+												: undefined
+										}
+										onChange={(nextDate) =>
+											onUpdateBirthDate(
+												nextDate !== undefined
+													? localDateToIsoDate(nextDate)
+													: undefined
+											)
+										}
+									/>
+								</div>
+							) : null}
+						</li>
 					</ul>
 				</div>
 
@@ -796,6 +955,19 @@ export function StudentScheduleWorkspace({
 									<Button
 										type="button"
 										size="xs"
+										variant={viewMode === "day" ? "default" : "secondary"}
+										data-slot="schedule-view-day-btn"
+										onClick={() =>
+											send(
+												StudentScheduleEvents.SetViewMode({ viewMode: "day" })
+											)
+										}
+									>
+										{t.schedule.viewDay}
+									</Button>
+									<Button
+										type="button"
+										size="xs"
 										variant={viewMode === "week" ? "default" : "secondary"}
 										data-slot="schedule-view-week-btn"
 										onClick={() =>
@@ -809,15 +981,15 @@ export function StudentScheduleWorkspace({
 									<Button
 										type="button"
 										size="xs"
-										variant={viewMode === "day" ? "default" : "secondary"}
-										data-slot="schedule-view-day-btn"
+										variant={viewMode === "month" ? "default" : "secondary"}
+										data-slot="schedule-view-month-btn"
 										onClick={() =>
 											send(
-												StudentScheduleEvents.SetViewMode({ viewMode: "day" })
+												StudentScheduleEvents.SetViewMode({ viewMode: "month" })
 											)
 										}
 									>
-										{t.schedule.viewDay}
+										{t.schedule.viewMonth}
 									</Button>
 								</ButtonGroup>
 
@@ -877,85 +1049,127 @@ export function StudentScheduleWorkspace({
 							</div>
 						</header>
 
-						<ScheduleGrid
-							days={visibleDays}
-							occurrences={projectedGridOccurrences}
-							viewMode={viewMode}
-							currentDate={resolvedToday}
-							currentMinute={resolvedCurrentMinute}
-							copy={gridCopy}
-							onCreateRange={({ date, startMinute, endMinute }) =>
-								send(
-									StudentScheduleEvents.OpenCreateDialog({
-										date,
-										startMinute,
-										endMinute,
-										defaultCategory: "study_block"
-									})
-								)
-							}
-							onMoveOccurrence={({
-								occurrence,
-								targetDate,
-								targetStartMinute,
-								targetEndMinute
-							}) =>
-								send(
-									StudentScheduleEvents.MoveOccurrence({
-										sourceEntryId: occurrence.sourceEntryId,
-										occurrenceDate: occurrence.occurrenceDate,
-										...(occurrence.sourceOverrideId !== undefined
-											? { sourceOverrideId: occurrence.sourceOverrideId }
-											: {}),
-										targetDate,
-										targetStartMinute,
-										targetEndMinute,
-										updatedAtEpochMs: Date.now()
-									})
-								)
-							}
-							onResizeOccurrence={({
-								occurrence,
-								targetStartMinute,
-								targetEndMinute
-							}) =>
-								send(
-									StudentScheduleEvents.ResizeOccurrence({
-										sourceEntryId: occurrence.sourceEntryId,
-										occurrenceDate: occurrence.occurrenceDate,
-										...(occurrence.sourceOverrideId !== undefined
-											? { sourceOverrideId: occurrence.sourceOverrideId }
-											: {}),
-										targetStartMinute,
-										targetEndMinute,
-										updatedAtEpochMs: Date.now()
-									})
-								)
-							}
-							onDeleteOccurrence={(occurrence) =>
-								send(
-									StudentScheduleEvents.DeleteOccurrence({
-										sourceEntryId: occurrence.sourceEntryId,
-										occurrenceDate: occurrence.occurrenceDate,
-										...(occurrence.sourceOverrideId !== undefined
-											? { sourceOverrideId: occurrence.sourceOverrideId }
-											: {}),
-										updatedAtEpochMs: Date.now()
-									})
-								)
-							}
-							onSelectOccurrence={(occurrence) =>
-								send(
-									StudentScheduleEvents.OpenEditOccurrenceDialog({
-										sourceEntryId: occurrence.sourceEntryId,
-										occurrenceDate: occurrence.occurrenceDate,
-										...(occurrence.sourceOverrideId !== undefined
-											? { sourceOverrideId: occurrence.sourceOverrideId }
-											: {})
-									})
-								)
-							}
-						/>
+						{viewMode === "month" ? (
+							<ScheduleMonthGrid
+								monthYear={monthGrid.monthYear}
+								monthIndex={monthGrid.monthIndex}
+								dates={monthGrid.dates}
+								weekdayHeaders={monthWeekdayHeaders}
+								occurrences={monthOccurrences}
+								specialDaysByDate={specialDaysByDate}
+								todayIsoDate={resolvedToday}
+								selectedDate={anchorDate}
+								locale={locale}
+								copy={monthGridCopy}
+								onSelectDate={(date) => {
+									send(StudentScheduleEvents.SetAnchorDate({ anchorDate: date }))
+									send(StudentScheduleEvents.SetViewMode({ viewMode: "day" }))
+								}}
+								onCreateOnDate={(date) =>
+									send(
+										StudentScheduleEvents.OpenCreateDialog({
+											date,
+											startMinute: 480,
+											endMinute: 540,
+											defaultCategory: "study_block"
+										})
+									)
+								}
+								onSelectOccurrence={(occurrence) =>
+									send(
+										StudentScheduleEvents.OpenEditOccurrenceDialog({
+											sourceEntryId: occurrence.sourceEntryId,
+											occurrenceDate: occurrence.occurrenceDate,
+											...(occurrence.sourceOverrideId !== undefined
+												? { sourceOverrideId: occurrence.sourceOverrideId }
+												: {})
+										})
+									)
+								}
+							/>
+						) : (
+							<ScheduleGrid
+								days={visibleDays}
+								occurrences={projectedGridOccurrences}
+								specialDaysByDate={specialDaysByDate}
+								locale={locale}
+								viewMode={viewMode}
+								currentDate={resolvedToday}
+								currentMinute={resolvedCurrentMinute}
+								copy={gridCopy}
+								onCreateRange={({ date, startMinute, endMinute }) =>
+									send(
+										StudentScheduleEvents.OpenCreateDialog({
+											date,
+											startMinute,
+											endMinute,
+											defaultCategory: "study_block"
+										})
+									)
+								}
+								onMoveOccurrence={({
+									occurrence,
+									targetDate,
+									targetStartMinute,
+									targetEndMinute
+								}) =>
+									send(
+										StudentScheduleEvents.MoveOccurrence({
+											sourceEntryId: occurrence.sourceEntryId,
+											occurrenceDate: occurrence.occurrenceDate,
+											...(occurrence.sourceOverrideId !== undefined
+												? { sourceOverrideId: occurrence.sourceOverrideId }
+												: {}),
+											targetDate,
+											targetStartMinute,
+											targetEndMinute,
+											updatedAtEpochMs: Date.now()
+										})
+									)
+								}
+								onResizeOccurrence={({
+									occurrence,
+									targetStartMinute,
+									targetEndMinute
+								}) =>
+									send(
+										StudentScheduleEvents.ResizeOccurrence({
+											sourceEntryId: occurrence.sourceEntryId,
+											occurrenceDate: occurrence.occurrenceDate,
+											...(occurrence.sourceOverrideId !== undefined
+												? { sourceOverrideId: occurrence.sourceOverrideId }
+												: {}),
+											targetStartMinute,
+											targetEndMinute,
+											updatedAtEpochMs: Date.now()
+										})
+									)
+								}
+								onDeleteOccurrence={(occurrence) =>
+									send(
+										StudentScheduleEvents.DeleteOccurrence({
+											sourceEntryId: occurrence.sourceEntryId,
+											occurrenceDate: occurrence.occurrenceDate,
+											...(occurrence.sourceOverrideId !== undefined
+												? { sourceOverrideId: occurrence.sourceOverrideId }
+												: {}),
+											updatedAtEpochMs: Date.now()
+										})
+									)
+								}
+								onSelectOccurrence={(occurrence) =>
+									send(
+										StudentScheduleEvents.OpenEditOccurrenceDialog({
+											sourceEntryId: occurrence.sourceEntryId,
+											occurrenceDate: occurrence.occurrenceDate,
+											...(occurrence.sourceOverrideId !== undefined
+												? { sourceOverrideId: occurrence.sourceOverrideId }
+												: {})
+										})
+									)
+								}
+							/>
+						)}
 					</div>
 				</div>
 			</div>
