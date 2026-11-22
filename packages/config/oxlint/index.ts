@@ -5,6 +5,7 @@ import noCascadingLayerProvide from "#oxlint-rules/no-cascading-layer-provide";
 import noCssModules from "#oxlint-rules/no-css-modules";
 import noDirectBrowserStorage from "#oxlint-rules/no-direct-browser-storage";
 import noDirectFetch from "#oxlint-rules/no-direct-fetch";
+import noDirectUiSdkImports from "#oxlint-rules/no-direct-ui-sdk-imports";
 import noDisableValidation from "#oxlint-rules/no-disable-validation";
 import noEffectAsvoid from "#oxlint-rules/no-effect-asvoid";
 import noGlobalJson from "#oxlint-rules/no-global-json";
@@ -52,6 +53,7 @@ export type AhademyOxlintRuleName =
   | "no-try-catch"
   | "no-global-json"
   | "no-direct-browser-storage"
+  | "no-direct-ui-sdk-imports"
   | "no-ambient-nondeterminism";
 
 export type AhademyOxlintRuleProfile =
@@ -281,6 +283,15 @@ export const AHADEMY_OXLINT_RULE_CATALOG: ReadonlyArray<AhademyOxlintRuleEntry> 
     description: "Disallow direct browser storage APIs in favor of Effect storage modules.",
   },
   {
+    name: "no-direct-ui-sdk-imports",
+    profile: "architecture",
+    tier: 1,
+    scope: "repo-wide",
+    severity: "error",
+    description:
+      "Isolate @ui-sdk/core imports inside packages/ui/src/components/ behind useUiSdkPrimitive.",
+  },
+  {
     name: "no-ambient-nondeterminism",
     profile: "effect",
     tier: 2,
@@ -319,6 +330,7 @@ export const ahademyOxlintPlugin = {
     "no-try-catch": noTryCatch,
     "no-global-json": noGlobalJson,
     "no-direct-browser-storage": noDirectBrowserStorage,
+    "no-direct-ui-sdk-imports": noDirectUiSdkImports,
     "no-ambient-nondeterminism": noAmbientNondeterminism,
   } satisfies Record<AhademyOxlintRuleName, OxlintRule>,
 };
@@ -444,6 +456,12 @@ export const AHADEMY_OXLINT_RULES = {
         "apps/web/src/domains/identity/OnboardingWizardScreen.tsx": 11,
         "apps/web/src/domains/identity/UserSettingsScreen.tsx": 7,
       },
+    },
+  ],
+  "automation/no-direct-ui-sdk-imports": [
+    "error",
+    {
+      allowedPathMarkers: ["/packages/ui/src/components/", "/packages/ui/test/"],
     },
   ],
   "automation/no-banned-type-assertions": "error",

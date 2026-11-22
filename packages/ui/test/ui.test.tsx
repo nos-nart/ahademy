@@ -151,18 +151,67 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		).toThrow(/Failed to patch @tanstack\/redact server escape module/)
 	})
 
-	it("exports the 25-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
+	it("exports the 26-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
 		expect(ahademyOxlintPlugin.meta.name).toBe(AHADEMY_OXLINT_PLUGIN_NAME)
-		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(25)
-		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(25)
+		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(26)
+		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(26)
 		for (const entry of AHADEMY_OXLINT_RULE_CATALOG) {
 			expect(ahademyOxlintPlugin.rules[entry.name]).toBeDefined()
 			expect(typeof ahademyOxlintPlugin.rules[entry.name].create).toBe("function")
 		}
-		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(21)
+		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(22)
 		expect(AHADEMY_OXLINT_OVERRIDES).toHaveLength(2)
 		expect(AHADEMY_OXLINT_OVERRIDES[0]?.files).toContain("apps/server/src/**/*.ts")
 		expect(AHADEMY_OXLINT_OVERRIDES[1]?.files).toContain("packages/*/src/**/*.ts")
+
+		const uiSdkReports: Array<string> = []
+		const disallowedUiSdkVisitor = ahademyOxlintPlugin.rules[
+			"no-direct-ui-sdk-imports"
+		].create({
+			filename: "/repo/packages/ui/src/study-studio/MindMapInspector.tsx",
+			options: [
+				{
+					allowedPathMarkers: [
+						"/packages/ui/src/components/",
+						"/packages/ui/test/"
+					]
+				}
+			],
+			sourceCode: { getScope: () => ({ set: new Map(), upper: null }) },
+			report: ({ message }) => {
+				uiSdkReports.push(message)
+			}
+		})
+		disallowedUiSdkVisitor.ImportDeclaration?.({
+			type: "ImportDeclaration",
+			source: { type: "Literal", value: "@ui-sdk/core" },
+			specifiers: []
+		})
+		const allowedUiSdkVisitor = ahademyOxlintPlugin.rules[
+			"no-direct-ui-sdk-imports"
+		].create({
+			filename: "/repo/packages/ui/src/components/node-flow-canvas.tsx",
+			options: [
+				{
+					allowedPathMarkers: [
+						"/packages/ui/src/components/",
+						"/packages/ui/test/"
+					]
+				}
+			],
+			sourceCode: { getScope: () => ({ set: new Map(), upper: null }) },
+			report: ({ message }) => {
+				uiSdkReports.push(message)
+			}
+		})
+		allowedUiSdkVisitor.ImportDeclaration?.({
+			type: "ImportDeclaration",
+			source: { type: "Literal", value: "@ui-sdk/core" },
+			specifiers: []
+		})
+		expect(uiSdkReports).toEqual([
+			"Import @ui-sdk/core only inside packages/ui/src/components/ using useUiSdkPrimitive / useUiSdkPart from ./ui-sdk-primitive; consume wrapped components from @ahademy/ui instead."
+		])
 
 		const reportedMessages: Array<string> = []
 		const primitivesVisitors = ahademyOxlintPlugin.rules[
