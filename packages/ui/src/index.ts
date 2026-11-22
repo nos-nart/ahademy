@@ -571,6 +571,18 @@ export {
 } from "./components/file-upload";
 
 export {
+	ScheduleGrid,
+	computeScheduleGridWindow,
+	SCHEDULE_DEFAULT_START_MINUTE,
+	SCHEDULE_DEFAULT_END_MINUTE,
+	SCHEDULE_HOUR_HEIGHT_PX,
+	SCHEDULE_SHORT_SPAN_THRESHOLD_MINUTES,
+	type ScheduleGridProps,
+	type ScheduleGridDayColumn,
+	type ScheduleGridCopy,
+} from "./components/schedule-grid";
+
+export {
 	popupTransitionClasses,
 	overlayTransitionClasses,
 	drawerTransitionClasses,

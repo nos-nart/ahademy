@@ -21,14 +21,11 @@ const useIsomorphicLayoutEffect =
 		? React.useLayoutEffect
 		: React.useEffect
 
+// Keep pointer* and wheel listeners attached natively by @ui-sdk/core so gestures work under @tanstack/redact and jsdom.
 const ATTACHED_REACT_EVENTS = [
 	"click",
 	"keydown",
 	"keyup",
-	"pointerdown",
-	"pointermove",
-	"pointerup",
-	"pointercancel",
 	"focus",
 	"blur",
 	"input",
@@ -41,10 +38,6 @@ type ReactEventPropName =
 	| "onClick"
 	| "onKeyDown"
 	| "onKeyUp"
-	| "onPointerDown"
-	| "onPointerMove"
-	| "onPointerUp"
-	| "onPointerCancel"
 	| "onFocus"
 	| "onBlur"
 	| "onInput"
@@ -54,10 +47,6 @@ const REACT_EVENT_PROP_MAP: Record<AttachedReactEvent, ReactEventPropName> = {
 	click: "onClick",
 	keydown: "onKeyDown",
 	keyup: "onKeyUp",
-	pointerdown: "onPointerDown",
-	pointermove: "onPointerMove",
-	pointerup: "onPointerUp",
-	pointercancel: "onPointerCancel",
 	focus: "onFocus",
 	blur: "onBlur",
 	input: "onInput",
@@ -399,10 +388,15 @@ export function useUiSdkPart<
 		commit(part, partProps)
 	})
 
-	const partRef = ref(part, {
-		by: "framework",
-		attaches: ATTACHED_REACT_EVENTS
-	})
+	// Keep the callback ref identity stable per Part so React does not detach and re-bind DOM listeners on every render.
+	const partRef = React.useMemo(
+		() =>
+			ref(part, {
+				by: "framework",
+				attaches: ATTACHED_REACT_EVENTS
+			}),
+		[part]
+	)
 	const partHandlers = handlers(part)
 
 	const elementProps: UiSdkPartElementProps = {

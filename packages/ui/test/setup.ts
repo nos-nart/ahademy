@@ -19,6 +19,15 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
 	Element.prototype.getClientRects = () => emptyRectList
 	document.elementFromPoint = () => null
 	document.elementsFromPoint = () => []
+	if (typeof window.requestAnimationFrame !== "function") {
+		let rafId = 0
+		window.requestAnimationFrame = (callback: FrameRequestCallback): number => {
+			rafId += 1
+			callback(Date.now())
+			return rafId
+		}
+		window.cancelAnimationFrame = () => {}
+	}
 	if (typeof globalThis.ResizeObserver === "undefined") {
 		globalThis.ResizeObserver = class {
 			observe() {}

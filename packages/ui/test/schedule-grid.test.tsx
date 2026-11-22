@@ -1,0 +1,394 @@
+// @vitest-environment jsdom
+import {
+	type IsoDateString,
+	type ProjectedScheduleOccurrence,
+	ScheduleEntryId
+} from "@ahademy/domain"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
+import {
+	computeScheduleGridWindow,
+	ScheduleGrid,
+	type ScheduleGridCopy,
+	type ScheduleGridDayColumn
+} from "../src/components/schedule-grid"
+
+afterEach(() => {
+	cleanup()
+})
+
+const DAYS: ReadonlyArray<ScheduleGridDayColumn> = [
+	{
+		date: "2026-11-23",
+		weekdayShort: "T2",
+		dayNumber: "23",
+		accessibleLabel: "Monday 23 Nov",
+		isToday: true
+	},
+	{
+		date: "2026-11-24",
+		weekdayShort: "T3",
+		dayNumber: "24",
+		accessibleLabel: "Tuesday 24 Nov"
+	},
+	{
+		date: "2026-11-25",
+		weekdayShort: "T4",
+		dayNumber: "25",
+		accessibleLabel: "Wednesday 25 Nov"
+	}
+]
+
+const COPY: ScheduleGridCopy = {
+	gridAriaLabel: "Student weekly timetable",
+	eventRoleDescription: "schedule block",
+	resizeStartLabel: "Resize start time",
+	resizeEndLabel: "Resize end time",
+	draftBlockLabel: "New block",
+	recurringBadge: "Weekly",
+	overrideBadge: "Adjusted"
+}
+
+const makeOccurrence = (
+	overrides: Partial<ProjectedScheduleOccurrence> & {
+		readonly occurrenceKey: string
+		readonly title: string
+		readonly date: IsoDateString
+		readonly startMinute: number
+		readonly endMinute: number
+	}
+): ProjectedScheduleOccurrence => ({
+	sourceEntryId: ScheduleEntryId.makeUnsafe(overrides.occurrenceKey),
+	isRecurring: false,
+	isOverride: false,
+	occurrenceDate: overrides.date,
+	dayOfWeek: 1,
+	category: "school_class",
+	...overrides
+})
+
+function mockTrackGeometry(
+	element: HTMLElement,
+	left: number,
+	width = 200,
+	top = 0,
+	height = 960
+): void {
+	Object.defineProperty(element, "getBoundingClientRect", {
+		configurable: true,
+		value: () => ({
+			left,
+			top,
+			right: left + width,
+			bottom: top + height,
+			width,
+			height,
+			x: left,
+			y: top,
+			toJSON: () => ({})
+		})
+	})
+}
+
+function dispatchPointer(
+	target: Element | Document | Window,
+	type: "pointerdown" | "pointermove" | "pointerup",
+	init: {
+		readonly clientX: number
+		readonly clientY: number
+		readonly pointerId?: number
+		readonly button?: number
+	}
+): void {
+	const Ctor =
+		typeof window.PointerEvent === "function"
+			? window.PointerEvent
+			: window.MouseEvent
+	const event = new Ctor(type, {
+		bubbles: true,
+		cancelable: true,
+		clientX: init.clientX,
+		clientY: init.clientY,
+		button: init.button ?? 0,
+		buttons: type === "pointerup" ? 0 : 1,
+		pointerId: init.pointerId ?? 1,
+		isPrimary: true,
+		pointerType: "mouse"
+	})
+	fireEvent(target, event)
+}
+
+describe("ScheduleGrid", () => {
+	it("computes default 06:00-22:00 window and expands for earlier or later blocks", () => {
+		const defaults = computeScheduleGridWindow([])
+		expect(defaults.minMinute).toBe(360)
+		expect(defaults.maxMinute).toBe(1320)
+		expect(defaults.hours[0]).toBe(360)
+		expect(defaults.hours[defaults.hours.length - 1]).toBe(1320)
+
+		const expanded = computeScheduleGridWindow([
+			{ startMinute: 315, endMinute: 420 },
+			{ startMinute: 1290, endMinute: 1365 }
+		])
+		expect(expanded.minMinute).toBe(300)
+		expect(expanded.maxMinute).toBe(1380)
+	})
+
+	it("splits overlapping spans side by side via stackSpans and collapses short blocks", () => {
+		const occA = makeOccurrence({
+			occurrenceKey: "occ-a",
+			title: "Toán nâng cao",
+			date: "2026-11-23",
+			startMinute: 480,
+			endMinute: 570,
+			category: "school_class",
+			teacherOrHost: "Thầy Minh",
+			locationOrLink: "Phòng 302"
+		})
+		const occB = makeOccurrence({
+			occurrenceKey: "occ-b",
+			title: "Họp CLB Robotics",
+			date: "2026-11-23",
+			startMinute: 510,
+			endMinute: 600,
+			category: "meeting"
+		})
+		const occShort = makeOccurrence({
+			occurrenceKey: "occ-short",
+			title: "Kiểm tra 15 phút",
+			date: "2026-11-24",
+			startMinute: 600,
+			endMinute: 645,
+			category: "exam_deadline"
+		})
+		const occFull = makeOccurrence({
+			occurrenceKey: "occ-full",
+			title: "Học thêm Vật lí",
+			date: "2026-11-24",
+			startMinute: 1080,
+			endMinute: 1170,
+			category: "extra_class",
+			teacherOrHost: "Cô Lan",
+			locationOrLink: "Trung tâm A"
+		})
+
+		render(
+			<ScheduleGrid
+				days={DAYS}
+				occurrences={[occA, occB, occShort, occFull]}
+				viewMode="week"
+				currentDate="2026-11-23"
+				currentMinute={540}
+				copy={COPY}
+				onCreateRange={vi.fn()}
+				onMoveOccurrence={vi.fn()}
+				onResizeOccurrence={vi.fn()}
+				onSelectOccurrence={vi.fn()}
+			/>
+		)
+
+		const spanA = screen.getByRole("button", {
+			name: "Toán nâng cao, Monday 23 Nov 08:00 to 09:30"
+		})
+		const spanB = screen.getByRole("button", {
+			name: "Họp CLB Robotics, Monday 23 Nov 08:30 to 10:00"
+		})
+		const spanShort = screen.getByRole("button", {
+			name: "Kiểm tra 15 phút, Tuesday 24 Nov 10:00 to 10:45"
+		})
+		const spanFull = screen.getByRole("button", {
+			name: "Học thêm Vật lí, Tuesday 24 Nov 18:00 to 19:30"
+		})
+
+		expect(spanA.getAttribute("data-lanes")).toBe("2")
+		expect(spanB.getAttribute("data-lanes")).toBe("2")
+		expect(spanA.getAttribute("data-lane")).not.toBe(
+			spanB.getAttribute("data-lane")
+		)
+		expect(spanA.style.width).toBe("50%")
+		expect(spanB.style.width).toBe("50%")
+		expect(spanA.hasAttribute("data-short")).toBe(true)
+		expect(spanShort.hasAttribute("data-short")).toBe(true)
+		expect(spanFull.hasAttribute("data-short")).toBe(false)
+		expect(spanFull.textContent).toContain("Cô Lan · Trung tâm A")
+		expect(
+			document.querySelector('[data-slot="schedule-current-time-line"]')
+		).not.toBeNull()
+	})
+
+	it("supports keyboard move, cross-day move, Shift resize, Delete, and Enter selection", () => {
+		const onMove = vi.fn()
+		const onResize = vi.fn()
+		const onDelete = vi.fn()
+		const onSelect = vi.fn()
+
+		const occ = makeOccurrence({
+			occurrenceKey: "occ-kb",
+			title: "Hóa học",
+			date: "2026-11-23",
+			startMinute: 480,
+			endMinute: 540,
+			category: "school_class"
+		})
+
+		render(
+			<ScheduleGrid
+				days={DAYS}
+				occurrences={[occ]}
+				viewMode="week"
+				copy={COPY}
+				onCreateRange={vi.fn()}
+				onMoveOccurrence={onMove}
+				onResizeOccurrence={onResize}
+				onDeleteOccurrence={onDelete}
+				onSelectOccurrence={onSelect}
+			/>
+		)
+
+		const span = screen.getByRole("button", {
+			name: "Hóa học, Monday 23 Nov 08:00 to 09:00"
+		})
+
+		fireEvent.keyDown(span, { key: "ArrowDown" })
+		expect(onMove).toHaveBeenCalledWith({
+			occurrence: occ,
+			targetDate: "2026-11-23",
+			targetStartMinute: 495,
+			targetEndMinute: 555
+		})
+
+		fireEvent.keyDown(span, { key: "ArrowRight" })
+		expect(onMove).toHaveBeenCalledWith({
+			occurrence: occ,
+			targetDate: "2026-11-24",
+			targetStartMinute: 480,
+			targetEndMinute: 540
+		})
+
+		fireEvent.keyDown(span, { key: "ArrowDown", shiftKey: true })
+		expect(onResize).toHaveBeenCalledWith({
+			occurrence: occ,
+			targetStartMinute: 480,
+			targetEndMinute: 555
+		})
+
+		fireEvent.keyDown(span, { key: "Delete" })
+		expect(onDelete).toHaveBeenCalledWith(occ)
+
+		fireEvent.keyDown(span, { key: "Enter" })
+		expect(onSelect).toHaveBeenCalledWith(occ)
+	})
+
+	it("supports pointer drag-to-create on empty track, drag-to-move, and edge resize", async () => {
+		const onCreate = vi.fn()
+		const onMoveReact = vi.fn()
+		const onResizeReact = vi.fn()
+		const onSelect = vi.fn()
+
+		const occ = makeOccurrence({
+			occurrenceKey: "occ-ptr",
+			title: "Tự học Giải tích",
+			date: "2026-11-23",
+			startMinute: 480,
+			endMinute: 540,
+			category: "study_block"
+		})
+
+		render(
+			<ScheduleGrid
+				days={DAYS}
+				occurrences={[occ]}
+				viewMode="week"
+				copy={COPY}
+				onCreateRange={onCreate}
+				onMoveOccurrence={onMoveReact}
+				onResizeOccurrence={onResizeReact}
+				onSelectOccurrence={onSelect}
+			/>
+		)
+
+		const trackMon = document.querySelector<HTMLElement>(
+			'[data-slot="schedule-day-track"][data-date="2026-11-23"]'
+		)
+		const trackTue = document.querySelector<HTMLElement>(
+			'[data-slot="schedule-day-track"][data-date="2026-11-24"]'
+		)
+		expect(trackMon).not.toBeNull()
+		expect(trackTue).not.toBeNull()
+		if (trackMon === null || trackTue === null) {
+			return
+		}
+		const span = screen.getByRole("button", {
+			name: "Tự học Giải tích, Monday 23 Nov 08:00 to 09:00"
+		})
+		const endEdge = span.querySelector<HTMLElement>('[data-span-edge="end"]')
+		expect(endEdge).not.toBeNull()
+		if (endEdge === null) {
+			return
+		}
+		mockTrackGeometry(trackMon, 0, 200, 0, 960)
+		mockTrackGeometry(trackTue, 200, 200, 0, 960)
+		mockTrackGeometry(span, 0, 200, 120, 60)
+		mockTrackGeometry(endEdge, 0, 200, 174, 6)
+
+		const hitCandidates = [endEdge, span, trackTue, trackMon]
+		const hitTest = (x: number, y: number): Element[] =>
+			hitCandidates.filter((el) => {
+				const rect = el.getBoundingClientRect()
+				return (
+					x >= rect.left &&
+					x <= rect.right &&
+					y >= rect.top &&
+					y <= rect.bottom
+				)
+			})
+		const prevElementFromPoint = document.elementFromPoint
+		const prevElementsFromPoint = document.elementsFromPoint
+		document.elementFromPoint = (x, y) => hitTest(x, y)[0] ?? null
+		document.elementsFromPoint = (x, y) => hitTest(x, y)
+
+		try {
+			fireEvent.click(span)
+			expect(onSelect).toHaveBeenCalledTimes(1)
+			expect(onSelect).toHaveBeenLastCalledWith(occ)
+
+			dispatchPointer(trackTue, "pointerdown", { clientX: 250, clientY: 240 })
+			dispatchPointer(document, "pointermove", { clientX: 250, clientY: 260 })
+			dispatchPointer(document, "pointermove", { clientX: 250, clientY: 330 })
+			dispatchPointer(document, "pointerup", { clientX: 250, clientY: 330 })
+			expect(onCreate).toHaveBeenCalledWith({
+				date: "2026-11-24",
+				startMinute: 600,
+				endMinute: 690
+			})
+
+			dispatchPointer(span, "pointerdown", { clientX: 80, clientY: 140 })
+			dispatchPointer(document, "pointermove", { clientX: 120, clientY: 160 })
+			dispatchPointer(document, "pointermove", { clientX: 250, clientY: 200 })
+			dispatchPointer(document, "pointerup", { clientX: 250, clientY: 200 })
+			expect(onMoveReact).toHaveBeenCalledWith({
+				occurrence: occ,
+				targetDate: "2026-11-24",
+				targetStartMinute: 540,
+				targetEndMinute: 600
+			})
+
+			dispatchPointer(endEdge, "pointerdown", { clientX: 80, clientY: 177 })
+			dispatchPointer(document, "pointermove", { clientX: 80, clientY: 192 })
+			dispatchPointer(document, "pointermove", { clientX: 80, clientY: 207 })
+			dispatchPointer(document, "pointerup", { clientX: 80, clientY: 207 })
+			expect(onResizeReact).toHaveBeenCalledWith({
+				occurrence: occ,
+				targetStartMinute: 480,
+				targetEndMinute: 570
+			})
+
+			// Post-drag click is suppressed by @ui-sdk/core so dragging never accidentally opens the editor.
+			fireEvent.click(span)
+			expect(onSelect).toHaveBeenCalledTimes(1)
+		} finally {
+			document.elementFromPoint = prevElementFromPoint
+			document.elementsFromPoint = prevElementsFromPoint
+		}
+	})
+})
