@@ -109,12 +109,12 @@ const LoaderDots = React.forwardRef<HTMLDivElement, LoaderDotsProps>(
 				{...props}
 			>
 				<span
-					className={cn("rounded-full bg-current animate-bounce [animation-delay:-0.3s]", dotSize)}
+					className={cn("rounded-full bg-current animate-pulse [animation-delay:-0.3s]", dotSize)}
 				/>
 				<span
-					className={cn("rounded-full bg-current animate-bounce [animation-delay:-0.15s]", dotSize)}
+					className={cn("rounded-full bg-current animate-pulse [animation-delay:-0.15s]", dotSize)}
 				/>
-				<span className={cn("rounded-full bg-current animate-bounce", dotSize)} />
+				<span className={cn("rounded-full bg-current animate-pulse", dotSize)} />
 			</div>
 		);
 	},

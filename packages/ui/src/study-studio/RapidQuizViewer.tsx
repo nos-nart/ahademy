@@ -21,6 +21,8 @@ import {
 } from "lucide-react"
 import { Badge } from "../components/badge"
 import { Button } from "../components/button"
+import { UiProgress } from "../components/ui-progress"
+import { UiRadioGroup } from "../components/ui-radio-group"
 import { cn } from "../lib/utils"
 import { StemMarkdownRenderer } from "../stem/StemMarkdownRenderer"
 
@@ -30,6 +32,12 @@ export interface RapidQuizViewerProps {
 	readonly locale?: "vi" | "en" | undefined
 	readonly surface?: StudyStudioSurface | undefined
 	readonly onAskAi?: ((item: RapidQuizItem) => void) | undefined
+	readonly onAnswerQuestion?:
+		| ((payload: {
+				readonly item: RapidQuizItem
+				readonly isCorrect: boolean
+		  }) => void)
+		| undefined
 	readonly onCompleteQuiz?:
 		| ((payload: { readonly score: number; readonly total: number }) => void)
 		| undefined
@@ -54,7 +62,8 @@ const COPY = {
 		finish: "Xem kết quả",
 		retry: "Làm lại bài trắc nghiệm nhanh",
 		scoreLabel: (score: number, total: number) =>
-			`Bạn trả lời đúng ${score} / ${total} câu hỏi nhanh.`
+			`Bạn trả lời đúng ${score} / ${total} câu hỏi nhanh.`,
+		missedHeading: "Các câu cần ôn kỹ lại:"
 	},
 	en: {
 		progress: (current: number, total: number) =>
@@ -68,7 +77,8 @@ const COPY = {
 		finish: "Finish quiz",
 		retry: "Retry rapid quiz",
 		scoreLabel: (score: number, total: number) =>
-			`You answered ${score} / ${total} rapid checks correctly.`
+			`You answered ${score} / ${total} rapid checks correctly.`,
+		missedHeading: "Questions to review:"
 	}
 } as const
 
@@ -77,14 +87,18 @@ type RapidQuizCopy = (typeof COPY)[keyof typeof COPY]
 function RapidQuizCompletedView({
 	score,
 	total,
+	missedItems,
 	copy,
 	surface,
+	onAskAi,
 	onRetry
 }: {
 	readonly score: number
 	readonly total: number
+	readonly missedItems: ReadonlyArray<RapidQuizItem>
 	readonly copy: RapidQuizCopy
 	readonly surface: StudyStudioSurface
+	readonly onAskAi?: ((item: RapidQuizItem) => void) | undefined
 	readonly onRetry: () => void
 }) {
 	return (
@@ -94,8 +108,8 @@ function RapidQuizCompletedView({
 			data-surface={surface}
 			className={
 				surface === "canvas"
-					? "mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded border-2 border-border bg-background p-8 text-center elevate elevate-muted"
-					: "mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded border-2 border-border bg-card p-8 text-center"
+					? "mx-auto flex w-full max-w-2xl flex-col items-center gap-4 rounded border-2 border-border bg-background p-7 text-center elevate elevate-muted"
+					: "mx-auto flex w-full max-w-2xl flex-col items-center gap-4 rounded border-2 border-border bg-card p-6 text-center"
 			}
 		>
 			<p
@@ -107,6 +121,42 @@ function RapidQuizCompletedView({
 			<p className="text-sm text-muted-foreground">
 				{copy.scoreLabel(score, total)}
 			</p>
+
+			{missedItems.length > 0 ? (
+				<div
+					data-slot="rapid-quiz-missed-review"
+					className="w-full space-y-2.5 text-left"
+				>
+					<p className="text-xs font-bold uppercase tracking-wide text-foreground">
+						{copy.missedHeading}
+					</p>
+					{missedItems.map((item) => (
+						<div
+							key={item.id}
+							className="space-y-1.5 rounded border-2 border-warning-border bg-warning/10 p-3 text-xs"
+						>
+							<div className="font-semibold text-foreground">
+								<StemMarkdownRenderer markdown={item.promptMarkdown} />
+							</div>
+							<div className="text-muted-foreground">
+								<StemMarkdownRenderer markdown={item.explanationMarkdown} />
+							</div>
+							{onAskAi !== undefined ? (
+								<Button
+									type="button"
+									size="xs"
+									variant="secondary"
+									onClick={() => onAskAi(item)}
+								>
+									<Sparkles className="mr-1 size-3.5" aria-hidden="true" />
+									{copy.askAi}
+								</Button>
+							) : null}
+						</div>
+					))}
+				</div>
+			) : null}
+
 			<Button
 				type="button"
 				variant="default"
@@ -114,72 +164,10 @@ function RapidQuizCompletedView({
 				data-slot="rapid-quiz-retry"
 				onClick={onRetry}
 			>
-				<RotateCcw className="mr-1.5 size-4" />
+				<RotateCcw className="mr-1.5 size-4" aria-hidden="true" />
 				{copy.retry}
 			</Button>
 		</div>
-	)
-}
-
-function RapidQuizOptionRow({
-	letter,
-	optIdx,
-	optionText,
-	answered,
-	isRight,
-	isPicked,
-	onSelect
-}: {
-	readonly letter: string
-	readonly optIdx: number
-	readonly optionText: string
-	readonly answered: boolean
-	readonly isRight: boolean
-	readonly isPicked: boolean
-	readonly onSelect: () => void
-}) {
-	const stateClass = !answered
-		? "border-border bg-background"
-		: isRight
-			? "border-emerald-500/60 bg-emerald-500/10 text-foreground"
-			: isPicked
-				? "border-destructive/60 bg-destructive/10 text-foreground"
-				: "border-border bg-background"
-
-	const badgeVariant =
-		answered && isRight
-			? "default"
-			: answered && isPicked
-				? "destructive"
-				: "outline"
-
-	return (
-		<button
-			type="button"
-			role="radio"
-			aria-checked={isPicked}
-			disabled={answered}
-			data-slot={`rapid-quiz-option-${optIdx}`}
-			onClick={onSelect}
-			className={cn(
-				"flex cursor-pointer items-start gap-3 rounded border-2 px-4 py-3 text-left transition-colors outline-none",
-				"hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
-				stateClass
-			)}
-		>
-			<Badge variant={badgeVariant} className="mt-0.5 shrink-0">
-				{letter}
-			</Badge>
-			<div className="min-w-0 flex-1 text-sm leading-relaxed">
-				<StemMarkdownRenderer markdown={optionText} />
-			</div>
-			{answered && isRight ? (
-				<CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-			) : null}
-			{answered && isPicked && !isRight ? (
-				<XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
-			) : null}
-		</button>
 	)
 }
 
@@ -204,12 +192,17 @@ function RapidQuizFeedbackOrHint({
 		return (
 			<div
 				data-slot="rapid-quiz-explanation"
-				className="space-y-1.5 rounded border-2 border-border bg-muted/50 p-3.5 text-sm"
+				className={cn(
+					"space-y-1.5 rounded border-2 p-3.5 text-sm",
+					isChoiceCorrect
+						? "border-success-border bg-success/10"
+						: "border-warning-border bg-warning/10"
+				)}
 			>
 				<p
 					className={cn(
 						"font-bold",
-						isChoiceCorrect ? "text-emerald-600" : "text-destructive"
+						isChoiceCorrect ? "text-success" : "text-destructive"
 					)}
 				>
 					{isChoiceCorrect ? copy.correct : copy.incorrect}
@@ -230,13 +223,16 @@ function RapidQuizFeedbackOrHint({
 				data-slot="rapid-quiz-hint-trigger"
 				onClick={onToggleHint}
 			>
-				<Lightbulb className="mr-1.5 size-3.5 text-amber-500" />
+				<Lightbulb
+					className="mr-1.5 size-3.5 text-warning"
+					aria-hidden="true"
+				/>
 				{showHint ? copy.hideHint : copy.showHint}
 			</Button>
 			{showHint ? (
 				<div
 					data-slot="rapid-quiz-hint-box"
-					className="rounded border-2 border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-foreground"
+					className="rounded border-2 border-warning-border bg-warning/10 p-3 text-xs leading-relaxed text-foreground"
 				>
 					<StemMarkdownRenderer markdown={hintMarkdown} />
 				</div>
@@ -250,12 +246,19 @@ function RapidQuizViewerBody({
 	locale,
 	surface,
 	onAskAi,
+	onAnswerQuestion,
 	onCompleteQuiz
 }: {
 	readonly quiz: RapidQuizDeck
 	readonly locale: "vi" | "en"
 	readonly surface: StudyStudioSurface
 	readonly onAskAi?: ((item: RapidQuizItem) => void) | undefined
+	readonly onAnswerQuestion?:
+		| ((payload: {
+				readonly item: RapidQuizItem
+				readonly isCorrect: boolean
+		  }) => void)
+		| undefined
 	readonly onCompleteQuiz?:
 		| ((payload: { readonly score: number; readonly total: number }) => void)
 		| undefined
@@ -279,12 +282,17 @@ function RapidQuizViewerBody({
 		const score = answers.filter(
 			(ans, idx) => ans !== null && ans === quiz.questions[idx]?.correctIndex
 		).length
+		const missedItems = quiz.questions.filter(
+			(item, idx) => answers[idx] !== null && answers[idx] !== item.correctIndex
+		)
 		return (
 			<RapidQuizCompletedView
 				score={score}
 				total={total}
+				missedItems={missedItems}
 				copy={copy}
 				surface={surface}
+				onAskAi={onAskAi}
 				onRetry={() => send(RapidQuizEvents.RestartQuiz())}
 			/>
 		)
@@ -317,48 +325,93 @@ function RapidQuizViewerBody({
 							data-slot="rapid-quiz-ask-ai"
 							onClick={() => onAskAi(currentQuestion)}
 						>
-							<Sparkles className="mr-1 size-3.5" />
+							<Sparkles className="mr-1 size-3.5" aria-hidden="true" />
 							{copy.askAi}
 						</Button>
 					) : null}
 				</div>
-				<div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-					<div
-						className="h-full rounded-full bg-primary transition-[width] duration-300"
-						style={{
-							width: `${Math.round(((index + 1) / Math.max(1, total)) * 100)}%`
-						}}
-					/>
-				</div>
+				<UiProgress
+					value={Math.round(((index + 1) / Math.max(1, total)) * 100)}
+					aria-label={copy.progress(index + 1, total)}
+					trackClassName="h-1.5 border-0"
+				/>
 			</div>
 
 			<div className="text-base font-semibold leading-snug text-foreground">
 				<StemMarkdownRenderer markdown={currentQuestion.promptMarkdown} />
 			</div>
 
-			<div
-				role="radiogroup"
+			<UiRadioGroup.Root
 				aria-label={currentQuestion.promptMarkdown}
+				value={chosen !== null ? String(chosen) : null}
+				readOnly={answered}
+				onValueChange={(nextValue) => {
+					if (answered || nextValue === null) {
+						return
+					}
+					const optIdx = Number(nextValue)
+					if (!Number.isInteger(optIdx) || optIdx < 0) {
+						return
+					}
+					onAnswerQuestion?.({
+						item: currentQuestion,
+						isCorrect: optIdx === currentQuestion.correctIndex
+					})
+					send(RapidQuizEvents.SelectOption({ optionIndex: optIdx }))
+				}}
 				className="flex flex-col gap-2"
 			>
 				{currentQuestion.options.map((optionText, optIdx) => {
 					const letter = LETTERS[optIdx] ?? String(optIdx + 1)
+					const isRight = optIdx === currentQuestion.correctIndex
+					const isPicked = optIdx === chosen
+					const stateClass = !answered
+						? "border-border bg-background"
+						: isRight
+							? "border-success-border bg-success/10 text-foreground"
+							: isPicked
+								? "border-destructive-border bg-destructive/10 text-foreground"
+								: "border-border bg-background"
+					const badgeVariant =
+						answered && isRight
+							? "default"
+							: answered && isPicked
+								? "destructive"
+								: "outline"
 					return (
-						<RapidQuizOptionRow
+						<UiRadioGroup.Item
 							key={letter}
-							letter={letter}
-							optIdx={optIdx}
-							optionText={optionText}
-							answered={answered}
-							isRight={optIdx === currentQuestion.correctIndex}
-							isPicked={optIdx === chosen}
-							onSelect={() =>
-								send(RapidQuizEvents.SelectOption({ optionIndex: optIdx }))
-							}
-						/>
+							value={String(optIdx)}
+							disabled={answered}
+							dataSlot={`rapid-quiz-option-${optIdx}`}
+							className={cn(
+								"flex cursor-pointer items-start gap-3 rounded border-2 px-4 py-3 text-left transition-colors outline-none",
+								"hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
+								stateClass
+							)}
+						>
+							<Badge variant={badgeVariant} className="mt-0.5 shrink-0">
+								{letter}
+							</Badge>
+							<div className="min-w-0 flex-1 text-sm leading-relaxed">
+								<StemMarkdownRenderer markdown={optionText} />
+							</div>
+							{answered && isRight ? (
+								<CheckCircle2
+									className="mt-0.5 size-4 shrink-0 text-success"
+									aria-hidden="true"
+								/>
+							) : null}
+							{answered && isPicked && !isRight ? (
+								<XCircle
+									className="mt-0.5 size-4 shrink-0 text-destructive"
+									aria-hidden="true"
+								/>
+							) : null}
+						</UiRadioGroup.Item>
 					)
 				})}
-			</div>
+			</UiRadioGroup.Root>
 
 			<RapidQuizFeedbackOrHint
 				answered={answered}
@@ -401,6 +454,7 @@ export function RapidQuizViewer({
 	locale = "vi",
 	surface = "embedded",
 	onAskAi,
+	onAnswerQuestion,
 	onCompleteQuiz
 }: RapidQuizViewerProps) {
 	return (
@@ -410,6 +464,7 @@ export function RapidQuizViewer({
 				locale={locale}
 				surface={surface}
 				onAskAi={onAskAi}
+				onAnswerQuestion={onAnswerQuestion}
 				onCompleteQuiz={onCompleteQuiz}
 			/>
 		</RapidQuizMachineContext.Provider>

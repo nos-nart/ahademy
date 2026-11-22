@@ -211,7 +211,7 @@ function StudyStudioWorkspaceBody({
 	const floatingChromeElement = (
 		<div
 			data-slot="studio-floating-chrome"
-			className="pointer-events-none relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 p-3 md:flex-nowrap"
+			className="pointer-events-none relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 p-2.5 sm:p-3 md:flex-nowrap"
 		>
 			{panelFolded ? (
 				<div className="pointer-events-auto flex shrink-0 items-center gap-2">
@@ -262,7 +262,7 @@ function StudyStudioWorkspaceBody({
 
 			<div
 				data-slot="studio-source-switcher-island"
-				className="pointer-events-auto min-w-0 max-w-[16rem] sm:max-w-[20rem]"
+				className="pointer-events-auto min-w-0 flex-1 max-w-[14rem] sm:flex-initial sm:max-w-[20rem]"
 			>
 				{availableConceptPacks !== undefined &&
 				availableConceptPacks.length > 0 &&
@@ -337,7 +337,7 @@ function StudyStudioWorkspaceBody({
 								type="button"
 								variant="secondary"
 								size="xs"
-								className="h-9 px-3"
+								className="hidden h-9 px-3 sm:inline-flex"
 								data-slot="studio-open-tutor-page-btn"
 								onClick={onOpenTutorPage}
 							>

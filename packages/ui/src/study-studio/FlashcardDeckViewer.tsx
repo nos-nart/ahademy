@@ -24,6 +24,8 @@ import {
 import { Badge } from "../components/badge"
 import { Button } from "../components/button"
 import { ButtonGroup } from "../components/button-group"
+import { UiProgress } from "../components/ui-progress"
+import { UiSwipeDeckCard } from "../components/ui-swipe-card"
 import { cn } from "../lib/utils"
 import { StemMarkdownRenderer } from "../stem/StemMarkdownRenderer"
 
@@ -166,7 +168,7 @@ function FlashcardFlipSurface({
 						!flipped && "pointer-events-none opacity-0"
 					)}
 				>
-					<span className="text-[11px] font-bold tracking-wider text-primary uppercase">
+					<span className="text-[11px] font-bold tracking-wider text-primary-border uppercase">
 						{copy.backLabel}
 					</span>
 					<div className="my-auto py-4 text-sm leading-relaxed text-foreground sm:text-base">
@@ -345,22 +347,39 @@ function FlashcardDeckViewerBody({
 				)}
 			</div>
 
-			<div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-				<div
-					className="h-full rounded-full bg-primary transition-[width] duration-300"
-					style={{
-						width: `${Math.round(((position + 1) / Math.max(1, order.length)) * 100)}%`
-					}}
-				/>
-			</div>
-
-			<FlashcardFlipSurface
-				card={card}
-				flipped={flipped}
-				copy={copy}
-				surface={surface}
-				onToggleFlip={() => send(FlashcardDeckEvents.ToggleFlip())}
+			<UiProgress
+				value={Math.round(((position + 1) / Math.max(1, order.length)) * 100)}
+				aria-label={copy.progress(position + 1, order.length)}
+				trackClassName="h-1.5 border-0"
 			/>
+
+			<UiSwipeDeckCard
+				onFlip={() => send(FlashcardDeckEvents.ToggleFlip())}
+				onSwipeLeft={() => {
+					onReviewCard?.({ card, knewIt: false })
+					send(FlashcardDeckEvents.MarkCard({ knewIt: false }))
+				}}
+				onSwipeRight={() => {
+					onReviewCard?.({ card, knewIt: true })
+					send(FlashcardDeckEvents.MarkCard({ knewIt: true }))
+				}}
+				onPrev={() => {
+					if (position > 0) {
+						send(FlashcardDeckEvents.GoToPosition({ position: position - 1 }))
+					}
+				}}
+				onNext={() =>
+					send(FlashcardDeckEvents.GoToPosition({ position: position + 1 }))
+				}
+			>
+				<FlashcardFlipSurface
+					card={card}
+					flipped={flipped}
+					copy={copy}
+					surface={surface}
+					onToggleFlip={() => send(FlashcardDeckEvents.ToggleFlip())}
+				/>
+			</UiSwipeDeckCard>
 
 			{isCanvas ? (
 				<div

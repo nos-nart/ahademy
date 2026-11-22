@@ -298,8 +298,8 @@ function MindMapControlsBar({
 				onPointerDown={(event) => event.stopPropagation()}
 				className={
 					hasHeaderSlot
-						? "pointer-events-none absolute inset-x-0 top-14 z-20 flex justify-center px-4"
-						: "pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4"
+						? "pointer-events-none flex justify-center px-2 sm:px-4"
+						: "pointer-events-none flex justify-center px-2 pt-3 sm:px-4"
 				}
 			>
 				<ButtonGroup className="pointer-events-auto max-w-full flex-wrap">
@@ -307,7 +307,7 @@ function MindMapControlsBar({
 						type="button"
 						variant="default"
 						size="xs"
-						className="h-8"
+						className="h-8 px-2 sm:px-2.5"
 						data-slot="mind-map-add-child-btn"
 						title={copy.addChildShortcut}
 						onClick={onAddChild}
@@ -319,7 +319,7 @@ function MindMapControlsBar({
 						type="button"
 						variant="secondary"
 						size="xs"
-						className="h-8"
+						className="h-8 px-2 sm:px-2.5"
 						data-slot="mind-map-add-sibling-btn"
 						aria-label={copy.addSibling}
 						title={copy.addSibling}
@@ -331,7 +331,7 @@ function MindMapControlsBar({
 						type="button"
 						variant="secondary"
 						size="xs"
-						className="h-8"
+						className="h-8 px-2 sm:px-2.5"
 						data-slot="mind-map-edit-node-btn"
 						aria-label={copy.editNode}
 						title={copy.editNode}
@@ -343,7 +343,7 @@ function MindMapControlsBar({
 						type="button"
 						variant="secondary"
 						size="xs"
-						className="h-8"
+						className="h-8 px-2 sm:px-2.5"
 						data-slot="mind-map-delete-node-btn"
 						aria-label={copy.deleteNode}
 						title={copy.deleteNode}
@@ -356,7 +356,7 @@ function MindMapControlsBar({
 						type="button"
 						variant="secondary"
 						size="xs"
-						className="h-8"
+						className="h-8 px-2 sm:px-2.5"
 						data-slot="mind-map-undo-btn"
 						aria-label={copy.undo}
 						title={copy.undo}
@@ -369,7 +369,7 @@ function MindMapControlsBar({
 						type="button"
 						variant="secondary"
 						size="xs"
-						className="h-8"
+						className="h-8 px-2 sm:px-2.5"
 						data-slot="mind-map-redo-btn"
 						aria-label={copy.redo}
 						title={copy.redo}
@@ -382,7 +382,7 @@ function MindMapControlsBar({
 						type="button"
 						variant="secondary"
 						size="xs"
-						className="h-8"
+						className="h-8 px-2 sm:px-2.5"
 						data-slot="mind-map-expand-all"
 						aria-label={allOpen ? copy.collapseAll : copy.expandAll}
 						title={allOpen ? copy.collapseAll : copy.expandAll}
@@ -398,7 +398,7 @@ function MindMapControlsBar({
 						type="button"
 						variant="secondary"
 						size="xs"
-						className="h-8"
+						className="h-8 px-2 sm:px-2.5"
 						data-slot="mindmap-export-json-btn"
 						aria-label={copy.exportJson}
 						title={copy.exportJson}
@@ -411,7 +411,7 @@ function MindMapControlsBar({
 							type="button"
 							variant="secondary"
 							size="xs"
-							className="h-8"
+							className="h-8 px-2 sm:px-2.5"
 							data-slot="mindmap-import-json-btn"
 							aria-label={copy.importJson}
 							title={copy.importJson}
@@ -1150,14 +1150,14 @@ function MindMapTreeViewerBody({
 			copy={canvasCopy}
 			topOverlay={
 				isCanvas ? (
-					<>
+					<div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-1.5">
 						{canvasHeaderSlot !== undefined ? (
-							<div className="pointer-events-none absolute inset-x-0 top-0 z-20">
+							<div className="pointer-events-none w-full">
 								{canvasHeaderSlot}
 							</div>
 						) : null}
 						{controlsBar}
-					</>
+					</div>
 				) : undefined
 			}
 			onSelectNode={(nodeId) => {

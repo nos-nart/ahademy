@@ -89,7 +89,22 @@ export const WHITEBOARD_COPY = {
 		backgroundDots: "Nền chấm",
 		backgroundGrid: "Nền ô ly",
 		backgroundNone: "Nền trống",
-		cycleBackground: "Đổi kiểu nền"
+		cycleBackground: "Đổi kiểu nền",
+		toolbarAria: "Thanh công cụ Bảng nháp STEM",
+		clearConfirmTitle: "Xóa toàn bộ nét vẽ trên bảng?",
+		clearConfirmDescription:
+			"Hành động này sẽ làm trống toàn bộ bảng nháp hiện tại. Bạn có thể bấm Hoàn tác nếu muốn khôi phục.",
+		clearConfirmAction: "Xóa bảng nháp",
+		clearCancelAction: "Giữ lại",
+		colors: {
+			ink: "Mực đen",
+			grey: "Xám",
+			red: "Đỏ",
+			green: "Xanh lá",
+			blue: "Xanh dương",
+			amber: "Vàng cam",
+			violet: "Tím"
+		} satisfies Readonly<Record<WhiteboardColor, string>>
 	},
 	en: {
 		tools: {
@@ -119,7 +134,22 @@ export const WHITEBOARD_COPY = {
 		backgroundDots: "Dot grid",
 		backgroundGrid: "Square grid",
 		backgroundNone: "Plain background",
-		cycleBackground: "Cycle canvas grid"
+		cycleBackground: "Cycle canvas grid",
+		toolbarAria: "STEM Whiteboard tools",
+		clearConfirmTitle: "Clear all drawings on this board?",
+		clearConfirmDescription:
+			"This clears all shapes from the current board. You can still click Undo afterward.",
+		clearConfirmAction: "Clear board",
+		clearCancelAction: "Keep drawings",
+		colors: {
+			ink: "Ink",
+			grey: "Grey",
+			red: "Red",
+			green: "Green",
+			blue: "Blue",
+			amber: "Amber",
+			violet: "Violet"
+		} satisfies Readonly<Record<WhiteboardColor, string>>
 	}
 } as const
 

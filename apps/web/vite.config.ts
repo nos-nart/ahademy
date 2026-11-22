@@ -18,6 +18,36 @@ export default defineConfig({
 		varlockVitePlugin(),
 		tailwindcss()
 	]) ?? [],
+	build: {
+		rolldownOptions: {
+			output: {
+				codeSplitting: {
+					groups: [
+						{
+							name: "vendor-effect",
+							test: /node_modules\/(@effect|effect|@typeonce)\//
+						},
+						{
+							name: "vendor-codemirror",
+							test: /node_modules\/(@codemirror|@lezer|codemirror)\//
+						},
+						{
+							name: "vendor-tanstack",
+							test: /node_modules\/@tanstack\//
+						},
+						{
+							name: "vendor-ui",
+							test: /node_modules\/(@base-ui|@ui-sdk|lucide-react|roughjs|perfect-freehand|comark)\//
+						},
+						{
+							name: "content-seed-packs",
+							test: /packages\/content-cli\//
+						}
+					]
+				}
+			}
+		}
+	},
 	server: {
 		host: "0.0.0.0",
 		port: 3001

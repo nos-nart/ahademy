@@ -36,6 +36,7 @@ import {
 	clearStoredMindMapForConcept,
 	deleteStudioCustomFlashcardInAtoms,
 	recordFlashcardReviewInAtoms,
+	recordLearningAttemptInAtoms,
 	recordStudioQuizAttemptInAtoms,
 	saveStoredMindMapForConcept,
 	saveStoredWhiteboardForConcept,
@@ -481,6 +482,21 @@ export function StudyStudioStage({
 						quiz={effectiveQuizDeck}
 						locale={locale}
 						surface={surface}
+						onAnswerQuestion={({ item, isCorrect }) => {
+							recordLearningAttemptInAtoms(registry, {
+								conceptId: pack.conceptId,
+								conceptTitle: pack.title,
+								subject: pack.subject,
+								exerciseId: item.id,
+								source: "practice_exercise",
+								isCorrect,
+								promptSummary: item.promptMarkdown
+									.replace(/\s+/g, " ")
+									.trim()
+									.slice(0, 140),
+								repairHintMarkdown: item.explanationMarkdown
+							})
+						}}
 						onCompleteQuiz={({ score, total }) => {
 							const nextAttemptIdx = conceptQuizAttempts.length + 1
 							recordStudioQuizAttemptInAtoms(

@@ -479,6 +479,9 @@ export function FileUploadDropzone({
 
 	return (
 		<div
+			role="button"
+			aria-label={typeof title === "string" ? title : "Upload files"}
+			aria-disabled={disabled}
 			data-slot="file-upload-dropzone"
 			data-dragging={state.isDragging}
 			data-disabled={disabled}
@@ -489,9 +492,9 @@ export function FileUploadDropzone({
 			onDrop={actions.handleDrop}
 			className={cn(
 				"relative flex flex-col items-center justify-center gap-2 rounded border-2 border-dashed border-border bg-muted/20 p-6 text-center transition-colors duration-150 ease-out cursor-pointer select-none",
-				"hover:border-primary/60 hover:bg-muted/40",
+				"hover:border-primary-border hover:bg-muted/40",
 				"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-				state.isDragging && "border-primary bg-primary/10",
+				state.isDragging && "border-primary-border bg-primary/10",
 				disabled && "cursor-not-allowed opacity-50 pointer-events-none",
 				className,
 			)}
@@ -506,7 +509,7 @@ export function FileUploadDropzone({
 		>
 			{children || (
 				<>
-					<div className="flex size-10 items-center justify-center rounded-full bg-background border-2 border-border shadow-xs">
+					<div className="flex size-10 items-center justify-center rounded-full bg-background border-2 border-border elevate">
 						{icon || <UploadCloud className="size-5 text-muted-foreground" />}
 					</div>
 					<div className="flex flex-col gap-1">

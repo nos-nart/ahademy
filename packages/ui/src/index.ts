@@ -90,7 +90,10 @@ export { Switch } from "./components/switch";
 export { Slider } from "./components/slider";
 export { UiChatScrollArea, type UiChatScrollAreaProps } from "./components/ui-chat-scroll-area";
 export { UiProgress, type UiProgressProps } from "./components/ui-progress";
+export { UiRadioGroup } from "./components/ui-radio-group";
 export { UiSlider, type UiSliderProps } from "./components/ui-slider";
+export { UiSwipeDeckCard, type UiSwipeDeckCardProps } from "./components/ui-swipe-card";
+export { UiToolbar } from "./components/ui-toolbar";
 
 export { RadioGroup, RadioGroupItem } from "./components/radio-group";
 

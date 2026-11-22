@@ -1,0 +1,153 @@
+"use client"
+
+import * as React from "react"
+import { cn } from "../lib/utils"
+
+export interface UiSwipeDeckCardProps {
+	readonly children: React.ReactNode
+	readonly className?: string | undefined
+	readonly onFlip?: (() => void) | undefined
+	readonly onSwipeLeft?: (() => void) | undefined
+	readonly onSwipeRight?: (() => void) | undefined
+	readonly onPrev?: (() => void) | undefined
+	readonly onNext?: (() => void) | undefined
+	readonly swipeThresholdPx?: number | undefined
+	readonly enableGlobalShortcuts?: boolean | undefined
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+	if (!(target instanceof HTMLElement)) {
+		return false
+	}
+	const tag = target.tagName
+	return (
+		tag === "INPUT" ||
+		tag === "TEXTAREA" ||
+		tag === "SELECT" ||
+		target.isContentEditable
+	)
+}
+
+export function UiSwipeDeckCard({
+	children,
+	className,
+	onFlip,
+	onSwipeLeft,
+	onSwipeRight,
+	onPrev,
+	onNext,
+	swipeThresholdPx = 72,
+	enableGlobalShortcuts = true
+}: UiSwipeDeckCardProps) {
+	const dragStartRef = React.useRef<{ readonly x: number; readonly y: number } | null>(null)
+	const [dragOffsetX, setDragOffsetX] = React.useState(0)
+
+	const handlersRef = React.useRef({
+		onFlip,
+		onSwipeLeft,
+		onSwipeRight,
+		onPrev,
+		onNext
+	})
+	handlersRef.current = {
+		onFlip,
+		onSwipeLeft,
+		onSwipeRight,
+		onPrev,
+		onNext
+	}
+
+	React.useEffect(() => {
+		if (!enableGlobalShortcuts || typeof window === "undefined") {
+			return
+		}
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.metaKey || event.ctrlKey || event.altKey) {
+				return
+			}
+			if (isEditableTarget(event.target)) {
+				return
+			}
+			const {
+				onFlip: flip,
+				onSwipeLeft: markMissed,
+				onSwipeRight: markKnew,
+				onPrev: goPrev,
+				onNext: goNext
+			} = handlersRef.current
+
+			if (event.code === "Space" || event.key === " ") {
+				if (
+					event.target instanceof HTMLButtonElement &&
+					event.target.getAttribute("data-slot") !== "flashcard-flip-surface"
+				) {
+					return
+				}
+				event.preventDefault()
+				flip?.()
+			} else if (event.key === "1") {
+				event.preventDefault()
+				markMissed?.()
+			} else if (event.key === "2") {
+				event.preventDefault()
+				markKnew?.()
+			} else if (event.key === "ArrowLeft") {
+				event.preventDefault()
+				goPrev?.()
+			} else if (event.key === "ArrowRight") {
+				event.preventDefault()
+				goNext?.()
+			}
+		}
+		window.addEventListener("keydown", handleKeyDown)
+		return () => window.removeEventListener("keydown", handleKeyDown)
+	}, [enableGlobalShortcuts])
+
+	return (
+		<div
+			data-slot="ui-swipe-deck-card"
+			data-swiping={dragOffsetX !== 0 ? "true" : undefined}
+			onPointerDown={(event) => {
+				if (event.pointerType === "mouse" && event.button !== 0) {
+					return
+				}
+				dragStartRef.current = { x: event.clientX, y: event.clientY }
+			}}
+			onPointerMove={(event) => {
+				const start = dragStartRef.current
+				if (start === null) {
+					return
+				}
+				const dx = event.clientX - start.x
+				const dy = event.clientY - start.y
+				if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+					setDragOffsetX(Math.max(-140, Math.min(140, dx)))
+				}
+			}}
+			onPointerUp={() => {
+				const offset = dragOffsetX
+				dragStartRef.current = null
+				setDragOffsetX(0)
+				if (offset >= swipeThresholdPx) {
+					onSwipeRight?.()
+				} else if (offset <= -swipeThresholdPx) {
+					onSwipeLeft?.()
+				}
+			}}
+			onPointerCancel={() => {
+				dragStartRef.current = null
+				setDragOffsetX(0)
+			}}
+			style={
+				dragOffsetX !== 0
+					? {
+							transform: `translateX(${dragOffsetX}px) rotate(${(dragOffsetX / 24).toFixed(2)}deg)`
+						}
+					: undefined
+			}
+			className={cn("w-full touch-pan-y transition-transform duration-150", className)}
+		>
+			{children}
+		</div>
+	)
+}

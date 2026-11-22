@@ -1159,7 +1159,7 @@ export function LearnHeroAndSearch({
 							{filteredPacks.length > 0 ? (
 								<div
 									data-slot="learn-topic-selector"
-									className="flex flex-wrap gap-1.5"
+									className="flex min-w-0 flex-wrap gap-1.5"
 								>
 									{filteredPacks.map((pack) => (
 										<Button
@@ -1167,6 +1167,7 @@ export function LearnHeroAndSearch({
 											type="button"
 											size="xs"
 											data-slot="learn-topic-pill"
+											className="h-auto max-w-full whitespace-normal py-1.5 text-left leading-snug"
 											variant={
 												activeConcept !== undefined &&
 												pack.conceptId === activeConcept.conceptId

@@ -1117,7 +1117,7 @@ function AhademyAppShellBody({
 											{t.nav.menuDescription}
 										</UiDrawer.Description>
 									</div>
-									<UiDrawer.Close className="inline-flex min-h-8 items-center rounded border-2 border-border bg-secondary px-2.5 text-xs font-medium text-secondary-foreground hover:border-primary-border">
+									<UiDrawer.Close className="inline-flex min-h-8 shrink-0 whitespace-nowrap items-center rounded border-2 border-border bg-secondary px-2.5 text-xs font-medium text-secondary-foreground hover:border-primary-border">
 										{t.nav.menuClose}
 									</UiDrawer.Close>
 								</UiDrawer.Header>
