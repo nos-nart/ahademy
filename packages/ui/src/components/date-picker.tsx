@@ -4,31 +4,79 @@ import * as React from "react";
 import type { DateRange } from "react-day-picker";
 import { Popover } from "./popover";
 import { Calendar } from "./calendar";
+import { usePortalContainer } from "../lib/portal-provider";
 import { cn } from "../lib/utils";
 
-export interface DatePickerProps {
-	value?: Date;
-	defaultValue?: Date;
-	onChange?: (date: Date | undefined) => void;
-	placeholder?: string;
-	className?: string;
-	disabled?: boolean;
-	clearable?: boolean;
+type CalendarComponentProps = React.ComponentProps<typeof Calendar>;
+type CalendarSingleOptionalProps = Pick<
+	CalendarComponentProps,
+	| "fixedWeeks"
+	| "weekStartsOn"
+	| "formatters"
+	| "labels"
+	| "defaultMonth"
+	| "className"
+	| "classNames"
+>;
+
+interface TriggerDataSlotProps {
+	"data-slot"?: string;
 }
 
-export function DatePicker({
-	value: controlledValue,
-	defaultValue,
-	onChange,
-	placeholder = "Pick a date",
-	className,
-	disabled = false,
-	clearable = true,
-}: DatePickerProps) {
+interface TriggerButtonExtraProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+	"data-slot"?: string;
+}
+
+export interface DatePickerProps {
+	value?: Date | undefined;
+	defaultValue?: Date | undefined;
+	onChange?: ((date: Date | undefined) => void) | undefined;
+	placeholder?: string | undefined;
+	className?: string | undefined;
+	disabled?: boolean | undefined;
+	clearable?: boolean | undefined;
+	locale?: string | undefined;
+	formatDisplayDate?: ((date: Date) => string) | undefined;
+	weekStartsOn?: CalendarComponentProps["weekStartsOn"] | undefined;
+	fixedWeeks?: boolean | undefined;
+	formatters?: CalendarComponentProps["formatters"] | undefined;
+	labels?: CalendarComponentProps["labels"] | undefined;
+	ariaLabel?: string | undefined;
+	clearLabel?: string | undefined;
+	dataSlot?: string | undefined;
+	calendarClassName?: string | undefined;
+	calendarClassNames?: CalendarComponentProps["classNames"] | undefined;
+	defaultMonth?: Date | undefined;
+}
+
+export function DatePicker(props: DatePickerProps) {
+	const {
+		value: controlledValue,
+		defaultValue,
+		onChange,
+		placeholder = "Pick a date",
+		className,
+		disabled = false,
+		clearable = true,
+		locale,
+		formatDisplayDate,
+		weekStartsOn,
+		fixedWeeks,
+		formatters,
+		labels,
+		ariaLabel,
+		clearLabel = "Clear date",
+		dataSlot,
+		calendarClassName,
+		calendarClassNames,
+		defaultMonth,
+	} = props;
+
 	const [uncontrolledValue, setUncontrolledValue] = React.useState<Date | undefined>(defaultValue);
 	const [open, setOpen] = React.useState(false);
+	const portalContainer = usePortalContainer();
 
-	const isControlled = controlledValue !== undefined;
+	const isControlled = "value" in props;
 	const selectedDate = isControlled ? controlledValue : uncontrolledValue;
 
 	const handleSelect = (date: Date | undefined) => {
@@ -50,23 +98,68 @@ export function DatePicker({
 	};
 
 	const formattedDate = selectedDate
-		? selectedDate.toLocaleDateString("en-US", {
+		? (formatDisplayDate?.(selectedDate) ??
+			selectedDate.toLocaleDateString(locale ?? "en-US", {
 				month: "short",
 				day: "numeric",
 				year: "numeric",
-			})
+			}))
 		: null;
 
 	const showClearButton = Boolean(clearable && selectedDate && !disabled);
+	const resolvedDefaultMonth = selectedDate ?? defaultMonth;
+
+	const calendarOptionalProps: CalendarSingleOptionalProps = {};
+	if (fixedWeeks !== undefined) {
+		calendarOptionalProps.fixedWeeks = fixedWeeks;
+	}
+	if (weekStartsOn !== undefined) {
+		calendarOptionalProps.weekStartsOn = weekStartsOn;
+	}
+	if (formatters !== undefined) {
+		calendarOptionalProps.formatters = formatters;
+	}
+	if (labels !== undefined) {
+		calendarOptionalProps.labels = labels;
+	}
+	if (resolvedDefaultMonth !== undefined) {
+		calendarOptionalProps.defaultMonth = resolvedDefaultMonth;
+	}
+	if (calendarClassName !== undefined) {
+		calendarOptionalProps.className = calendarClassName;
+	}
+	if (calendarClassNames !== undefined) {
+		calendarOptionalProps.classNames = calendarClassNames;
+	}
+
+	const triggerProps: TriggerButtonExtraProps = {};
+	if (dataSlot !== undefined) {
+		triggerProps["data-slot"] = dataSlot;
+	}
+	if (ariaLabel !== undefined) {
+		triggerProps["aria-label"] = ariaLabel;
+	}
+
+	const triggerSlotProps: TriggerDataSlotProps = {};
+	if (dataSlot !== undefined) {
+		triggerSlotProps["data-slot"] = dataSlot;
+	}
+
+	const portalProps: React.ComponentProps<typeof Popover.Portal> = {};
+	if (portalContainer !== undefined) {
+		portalProps.container = portalContainer;
+	}
 
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
-			<div className="relative inline-flex w-full min-w-48 items-center">
+			<div className="relative inline-flex w-full min-w-0 items-center">
 				<Popover.Trigger
+					{...triggerSlotProps}
 					render={
 						<button
 							type="button"
 							disabled={disabled}
+							{...triggerProps}
 							className={cn(
 								"inline-flex h-9 w-full items-center justify-between gap-2 rounded border-2 border-border bg-background px-3 py-1.5 text-sm font-medium",
 								"elevate",
@@ -105,7 +198,7 @@ export function DatePicker({
 						type="button"
 						onClick={handleClear}
 						className="absolute right-2 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-						aria-label="Clear date"
+						aria-label={clearLabel}
 					>
 						<svg
 							viewBox="0 0 24 24"
@@ -123,10 +216,16 @@ export function DatePicker({
 					</button>
 				)}
 			</div>
-			<Popover.Portal>
-				<Popover.Positioner sideOffset={4}>
-					<Popover.Popup className="w-fit rounded border-2 border-border bg-background elevate-muted">
-						<Calendar mode="single" selected={selectedDate} onSelect={handleSelect} autoFocus />
+			<Popover.Portal {...portalProps}>
+				<Popover.Positioner sideOffset={4} className="z-[60]">
+					<Popover.Popup className="w-fit rounded border-2 border-border bg-popover p-0 elevate">
+						<Calendar
+							mode="single"
+							selected={selectedDate}
+							onSelect={handleSelect}
+							autoFocus
+							{...calendarOptionalProps}
+						/>
 					</Popover.Popup>
 				</Popover.Positioner>
 			</Popover.Portal>
@@ -259,8 +358,8 @@ export function DateRangePicker({
 				)}
 			</div>
 			<Popover.Portal>
-				<Popover.Positioner sideOffset={4}>
-					<Popover.Popup className="w-fit rounded border-2 border-border bg-background elevate-muted">
+				<Popover.Positioner sideOffset={4} className="z-[60]">
+					<Popover.Popup className="w-fit rounded border-2 border-border bg-popover p-0 elevate">
 						<Calendar
 							mode="range"
 							selected={selectedRange}

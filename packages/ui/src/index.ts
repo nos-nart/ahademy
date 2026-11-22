@@ -637,6 +637,12 @@ export {
 } from "./components/schedule-grid";
 
 export {
+	ScheduleMonthGrid,
+	type ScheduleMonthGridProps,
+	type ScheduleMonthGridCopy,
+} from "./components/schedule-month-grid";
+
+export {
 	NodeFlowCanvas,
 	type NodeFlowCanvasProps,
 	type NodeFlowCanvasCopy,

@@ -25,8 +25,8 @@ function PopoverPopup({ className, ...props }: BasePopover.Popup.Props) {
 		<BasePopover.Popup
 			data-slot="popover-popup"
 			className={cn(
-				"z-50 w-72 rounded border-2 border-border bg-background p-4 text-foreground outline-none",
-				"elevate elevate-muted",
+				"z-50 w-72 rounded border-2 border-border bg-popover p-4 text-popover-foreground outline-none",
+				"elevate",
 				"origin-[var(--transform-origin)] transition-[scale,opacity] duration-150 ease-out",
 				"data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
 				className,

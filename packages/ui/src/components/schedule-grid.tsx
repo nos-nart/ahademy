@@ -8,7 +8,9 @@ import {
 	SCHEDULE_MAX_MINUTE,
 	SCHEDULE_MIN_MINUTE,
 	SCHEDULE_MINUTE_STEP,
-	type ScheduleMinute
+	type ScheduleMinute,
+	type ScheduleSpecialDay,
+	type ScheduleSpecialDayKind
 } from "@ahademy/domain"
 import {
 	createChange,
@@ -52,6 +54,10 @@ export interface ScheduleGridCopy {
 export interface ScheduleGridProps {
 	readonly days: ReadonlyArray<ScheduleGridDayColumn>
 	readonly occurrences: ReadonlyArray<ProjectedScheduleOccurrence>
+	readonly specialDaysByDate?:
+		| ReadonlyMap<IsoDateString, ReadonlyArray<ScheduleSpecialDay>>
+		| undefined
+	readonly locale?: "vi" | "en" | undefined
 	readonly viewMode: "week" | "day"
 	readonly currentDate?: IsoDateString | undefined
 	readonly currentMinute?: number | undefined
@@ -109,6 +115,17 @@ export interface ScheduleGridPrimitiveState {
 }
 
 const DRAFT_CREATE_SPAN_PREFIX = "__schedule_draft__:"
+
+const SPECIAL_DAY_LABEL_FIELD = {
+	vi: "labelVi",
+	en: "labelEn"
+} as const satisfies Readonly<Record<"vi" | "en", "labelVi" | "labelEn">>
+
+const SPECIAL_DAY_PILL_CLASSES = {
+	vietnam_holiday: "bg-success text-success-foreground",
+	student_milestone: "bg-success text-success-foreground",
+	birthday: "bg-warning text-warning-foreground"
+} as const satisfies Readonly<Record<ScheduleSpecialDayKind, string>>
 
 export function computeScheduleGridWindow(
 	occurrences: ReadonlyArray<
@@ -577,7 +594,7 @@ function ScheduleGridDayTrack({
 			aria-label={day.accessibleLabel}
 			style={{
 				...(trackPart.props.style ?? {}),
-				height: `${totalHeightPx}px`
+				height: `max(100%, ${totalHeightPx}px)`
 			}}
 			className={cn(
 				"relative min-w-0 flex-1 touch-none border-l border-border bg-background select-none",
@@ -629,6 +646,8 @@ function ScheduleGridDayTrack({
 export function ScheduleGrid({
 	days,
 	occurrences,
+	specialDaysByDate,
+	locale = "vi",
 	viewMode,
 	currentDate,
 	currentMinute,
@@ -799,6 +818,20 @@ export function ScheduleGrid({
 		(windowBounds.maxMinute - windowBounds.minMinute) / 60
 	)
 	const totalHeightPx = hourCount * SCHEDULE_HOUR_HEIGHT_PX
+	const trackHeightCss = `max(100%, ${totalHeightPx}px)`
+	const specialDayLabelField = SPECIAL_DAY_LABEL_FIELD[locale]
+	const hasVisibleSpecialDays = React.useMemo(() => {
+		if (specialDaysByDate === undefined || specialDaysByDate.size === 0) {
+			return false
+		}
+		for (const day of days) {
+			const daySpecials = specialDaysByDate.get(day.date)
+			if (daySpecials !== undefined && daySpecials.length > 0) {
+				return true
+			}
+		}
+		return false
+	}, [days, specialDaysByDate])
 
 	return (
 		<div
@@ -852,13 +885,55 @@ export function ScheduleGrid({
 					</div>
 				</div>
 
+				{hasVisibleSpecialDays ? (
+					<div
+						data-slot="schedule-all-day-row"
+						className="flex shrink-0 border-b border-border bg-background"
+					>
+						<div className="w-[52px] shrink-0 bg-muted/15" aria-hidden="true" />
+						<div className="flex min-w-0 flex-1">
+							{days.map((day) => {
+								const daySpecials = specialDaysByDate?.get(day.date) ?? []
+								return (
+									<div
+										key={day.date}
+										data-date={day.date}
+										className={cn(
+											"flex min-w-0 flex-1 flex-col gap-1 border-l border-border px-1.5 py-1",
+											day.isToday && "bg-primary/[0.03]"
+										)}
+									>
+										{daySpecials.map((specialDay) => {
+											const label = specialDay[specialDayLabelField]
+											return (
+												<span
+													key={specialDay.id}
+													data-slot="schedule-special-day-pill"
+													data-special-day-kind={specialDay.kind}
+													title={label}
+													className={cn(
+														"block truncate rounded-sm px-1.5 py-0.5 text-[11px] leading-tight font-medium",
+														SPECIAL_DAY_PILL_CLASSES[specialDay.kind]
+													)}
+												>
+													{label}
+												</span>
+											)
+										})}
+									</div>
+								)
+							})}
+						</div>
+					</div>
+				) : null}
+
 				<div
 					data-slot="schedule-grid-scroll"
 					className="flex min-h-0 flex-1 overflow-y-auto"
 				>
 					<div
 						data-slot="schedule-hour-gutter"
-						style={{ height: `${totalHeightPx}px` }}
+						style={{ height: trackHeightCss }}
 						className="relative w-[52px] shrink-0 bg-muted/15"
 						aria-hidden="true"
 					>
@@ -879,7 +954,10 @@ export function ScheduleGrid({
 						})}
 					</div>
 
-					<div className="flex min-w-0 flex-1">
+					<div
+						className="flex min-h-full min-w-0 flex-1"
+						style={{ height: trackHeightCss }}
+					>
 						{days.map((day) => (
 							<ScheduleGridDayTrack
 								key={day.date}

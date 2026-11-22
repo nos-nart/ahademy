@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import {
+	groupSpecialDaysByDate,
 	type IsoDateString,
 	type ProjectedScheduleOccurrence,
+	resolveSpecialDaysInRange,
 	ScheduleEntryId
 } from "@ahademy/domain"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
@@ -559,5 +561,144 @@ describe("ScheduleGrid", () => {
 		})
 		expect(actResult.ok).toBe(true)
 		expect(onSelect).toHaveBeenCalledWith(occ)
+	})
+
+	it("stretches hour gutter and day tracks with max(100%, totalHeightPx) and renders all-day special-days row only when visible days match", () => {
+		const view = render(
+			<ScheduleGrid
+				days={DAYS}
+				occurrences={[]}
+				viewMode="week"
+				copy={COPY}
+				onCreateRange={vi.fn()}
+				onMoveOccurrence={vi.fn()}
+				onResizeOccurrence={vi.fn()}
+				onSelectOccurrence={vi.fn()}
+			/>
+		)
+
+		const gutter = document.querySelector<HTMLElement>(
+			'[data-slot="schedule-hour-gutter"]'
+		)
+		const tracks = document.querySelectorAll<HTMLElement>(
+			'[data-slot="schedule-day-track"]'
+		)
+		expect(gutter?.style.height).toBe("max(100%, 832px)")
+		expect(tracks).toHaveLength(DAYS.length)
+		for (const track of tracks) {
+			expect(track.style.height).toBe("max(100%, 832px)")
+		}
+		expect(
+			document.querySelector('[data-slot="schedule-all-day-row"]')
+		).toBeNull()
+
+		const nonVisibleSpecials = groupSpecialDaysByDate(
+			resolveSpecialDaysInRange({
+				startDate: "2026-11-20",
+				dayCount: 1,
+				showVietnamHolidays: true,
+				showBirthdays: false
+			})
+		)
+		view.rerender(
+			<ScheduleGrid
+				days={DAYS}
+				occurrences={[]}
+				specialDaysByDate={nonVisibleSpecials}
+				locale="vi"
+				viewMode="week"
+				copy={COPY}
+				onCreateRange={vi.fn()}
+				onMoveOccurrence={vi.fn()}
+				onResizeOccurrence={vi.fn()}
+				onSelectOccurrence={vi.fn()}
+			/>
+		)
+		expect(
+			document.querySelector('[data-slot="schedule-all-day-row"]')
+		).toBeNull()
+
+		const holidayWeekDays: ReadonlyArray<ScheduleGridDayColumn> = [
+			{
+				date: "2026-11-20",
+				weekdayShort: "T6",
+				dayNumber: "20",
+				accessibleLabel: "Friday 20 Nov"
+			},
+			{
+				date: "2026-11-21",
+				weekdayShort: "T7",
+				dayNumber: "21",
+				accessibleLabel: "Saturday 21 Nov"
+			}
+		]
+		const visibleSpecials = groupSpecialDaysByDate(
+			resolveSpecialDaysInRange({
+				startDate: "2026-11-20",
+				dayCount: 2,
+				showVietnamHolidays: true,
+				showBirthdays: true,
+				userBirthDate: "2009-11-21",
+				userDisplayName: "An"
+			})
+		)
+
+		view.rerender(
+			<ScheduleGrid
+				days={holidayWeekDays}
+				occurrences={[]}
+				specialDaysByDate={visibleSpecials}
+				locale="vi"
+				viewMode="week"
+				copy={COPY}
+				onCreateRange={vi.fn()}
+				onMoveOccurrence={vi.fn()}
+				onResizeOccurrence={vi.fn()}
+				onSelectOccurrence={vi.fn()}
+			/>
+		)
+
+		const allDayRow = document.querySelector(
+			'[data-slot="schedule-all-day-row"]'
+		)
+		expect(allDayRow).not.toBeNull()
+
+		const pills = document.querySelectorAll<HTMLElement>(
+			'[data-slot="schedule-special-day-pill"]'
+		)
+		expect(pills).toHaveLength(2)
+
+		const teachersDayPill = document.querySelector<HTMLElement>(
+			'[data-slot="schedule-special-day-pill"][data-special-day-kind="student_milestone"]'
+		)
+		expect(teachersDayPill?.textContent).toContain("20/11")
+		expect(teachersDayPill?.className).toContain("bg-success")
+		expect(teachersDayPill?.className).toContain("text-success-foreground")
+
+		const birthdayPill = document.querySelector<HTMLElement>(
+			'[data-slot="schedule-special-day-pill"][data-special-day-kind="birthday"]'
+		)
+		expect(birthdayPill?.textContent).toContain("Sinh nhật của An")
+		expect(birthdayPill?.className).toContain("bg-warning")
+		expect(birthdayPill?.className).toContain("text-warning-foreground")
+
+		view.rerender(
+			<ScheduleGrid
+				days={holidayWeekDays}
+				occurrences={[]}
+				specialDaysByDate={visibleSpecials}
+				locale="en"
+				viewMode="week"
+				copy={COPY}
+				onCreateRange={vi.fn()}
+				onMoveOccurrence={vi.fn()}
+				onResizeOccurrence={vi.fn()}
+				onSelectOccurrence={vi.fn()}
+			/>
+		)
+		const englishTeachersPill = document.querySelector<HTMLElement>(
+			'[data-slot="schedule-special-day-pill"][data-special-day-kind="student_milestone"]'
+		)
+		expect(englishTeachersPill?.textContent).toBe("Vietnamese Teachers' Day")
 	})
 })
