@@ -16,6 +16,7 @@ import {
 	formatSubjectLabel,
 	type HomeSearchProfileSyncState,
 	isGuestAcademicProfile,
+	listDueSpacedReviewCards,
 	type QuestionAiCoachingRequest,
 	reconcileHomeSearchCriteriaWithProfile,
 	type Subject
@@ -60,6 +61,7 @@ import {
 } from "./domains/admin"
 import { LearnHeroAndSearch } from "./domains/curriculum/LearnHeroAndSearch"
 import { RealWorldApplicationsView } from "./domains/curriculum/RealWorldApplicationsView"
+import { StudentMomentumStrip } from "./domains/curriculum/StudentMomentumStrip"
 import {
 	type StudyStudioTab,
 	StudyStudioWorkspace
@@ -309,12 +311,11 @@ export function AhademyFooter({
 										onClick={() => onSelectTab(tab)}
 										className={
 											activeTab === tab
-												? "font-semibold text-primary underline underline-offset-4"
+												? "font-semibold text-primary-border underline underline-offset-4"
 												: "text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground"
 										}
 									>
 										{t.nav[tab]}
-										{tab === "admin" ? " (/admin)" : ""}
 									</button>
 								</li>
 							))}
@@ -398,6 +399,7 @@ const activeStudioToolOverrideAtom = Atom.make<StudyStudioTab | null>(null)
 
 function AhademyByokDrawerOverlay({
 	isOpen,
+	defaultProviderSettingsOpen = false,
 	activeConcept,
 	activeAiRequest,
 	registry,
@@ -408,6 +410,7 @@ function AhademyByokDrawerOverlay({
 	onOpenFullPageTutor
 }: {
 	readonly isOpen: boolean
+	readonly defaultProviderSettingsOpen?: boolean | undefined
 	readonly activeConcept: ConceptPack
 	readonly activeAiRequest: QuestionAiCoachingRequest | null
 	readonly registry: AtomRegistry.AtomRegistry
@@ -447,9 +450,10 @@ function AhademyByokDrawerOverlay({
 						key={
 							activeAiRequest
 								? `${activeAiRequest.question.questionId}:${activeAiRequest.coachingStyle}`
-								: activeConcept.conceptId
+								: `${activeConcept.conceptId}:${defaultProviderSettingsOpen ? "settings" : "chat"}`
 						}
 						mode="drawer"
+						defaultProviderSettingsOpen={defaultProviderSettingsOpen}
 						conceptId={activeConcept.conceptId}
 						conceptPack={activeConcept}
 						onShareAnalogy={(analogy) => {
@@ -551,7 +555,12 @@ function AhademyAppShellBody({
 			onNavigateConcept?.(nextConceptId)
 		}
 	}
-	const [isByokDrawerOpen, setIsByokDrawerOpen] = useState(false)
+	const [byokDrawerMode, setByokDrawerMode] = useState<
+		"closed" | "chat" | "settings"
+	>("closed")
+	const isByokDrawerOpen = byokDrawerMode !== "closed"
+	const setIsByokDrawerOpen = (open: boolean) =>
+		setByokDrawerMode(open ? "chat" : "closed")
 	const [activeAiRequest, setActiveAiRequest] =
 		useState<QuestionAiCoachingRequest | null>(null)
 
@@ -1342,6 +1351,11 @@ function AhademyAppShellBody({
 								}}
 								onSelectConceptId={(conceptId) => {
 									selectConceptId(conceptId)
+									if (typeof document !== "undefined") {
+										document
+											.getElementById("ahademy-lesson-reader")
+											?.scrollIntoView({ behavior: "smooth", block: "start" })
+									}
 								}}
 								onSaveDefaultPreferences={(patch) => {
 									const nextLoop = saveLearningPreferencesInAtoms(
@@ -1361,23 +1375,66 @@ function AhademyAppShellBody({
 								}}
 							/>
 
+							{(() => {
+								const mistakeQueue = studentProgress.mistakeQueue ?? []
+								const pendingMistakesCount = mistakeQueue.filter(
+									(m) => m.repairedAtEpochMs === undefined
+								).length
+								const dueCards = listDueSpacedReviewCards({
+									...studentProgress,
+									mistakeQueue
+								})
+								return (
+									<StudentMomentumStrip
+										activeConcept={
+											filteredLearnPacks.length > 0 ? activeConcept : undefined
+										}
+										pendingMistakesCount={pendingMistakesCount}
+										dueReviewCount={dueCards.length}
+										dueReviewConceptId={dueCards[0]?.conceptId}
+										onJumpToLesson={() => {
+											if (typeof document !== "undefined") {
+												document
+													.getElementById("ahademy-lesson-reader")
+													?.scrollIntoView({
+														behavior: "smooth",
+														block: "start"
+													})
+											}
+										}}
+										onOpenProgress={() => selectTab("progress")}
+										onOpenFlashcards={(targetConceptId) => {
+											if (targetConceptId !== undefined) {
+												selectConceptId(targetConceptId)
+											}
+											setActiveStudioTool("flashcards")
+											onNavigateStudioTool?.("flashcards")
+											selectTab("studio")
+										}}
+										onOpenSchedule={() => selectTab("schedule")}
+									/>
+								)
+							})()}
+
 							{filteredLearnPacks.length > 0 ? (
-								<ConceptReader
-									resetKey={activeConcept.conceptId}
-									pack={activeConcept}
-									onOpenApplications={() => selectTab("applications")}
-									onAskAiAboutExercise={(request) => {
-										setActiveAiRequest(request)
-										setIsByokDrawerOpen(true)
-									}}
-									onContributeLessonMethod={(contribution) =>
-										createCommunityThreadInAtoms(registry, {
-											category: "concept_question",
-											title: `[Đóng góp Bài học • ${contribution.conceptId}] ${contribution.problemTypeTitle} — ${contribution.methodLabel}`,
-											bodyMarkdown: `**Khi nào nên dùng:** ${contribution.whenToUse}\n\n${contribution.solutionStepsMarkdown}`
-										})
-									}
-								/>
+								<div id="ahademy-lesson-reader" className="scroll-mt-20">
+									<ConceptReader
+										resetKey={activeConcept.conceptId}
+										pack={activeConcept}
+										onOpenApplications={() => selectTab("applications")}
+										onAskAiAboutExercise={(request) => {
+											setActiveAiRequest(request)
+											setIsByokDrawerOpen(true)
+										}}
+										onContributeLessonMethod={(contribution) =>
+											createCommunityThreadInAtoms(registry, {
+												category: "concept_question",
+												title: `[Đóng góp Bài học • ${contribution.conceptId}] ${contribution.problemTypeTitle} — ${contribution.methodLabel}`,
+												bodyMarkdown: `**Khi nào nên dùng:** ${contribution.whenToUse}\n\n${contribution.solutionStepsMarkdown}`
+											})
+										}
+									/>
+								</div>
 							) : null}
 						</div>
 					)}
@@ -1435,6 +1492,12 @@ function AhademyAppShellBody({
 							onOpenConceptRepair={(conceptId) => {
 								selectConceptId(conceptId)
 								selectTab("learn")
+							}}
+							onOpenSpacedReviewStudio={(conceptId) => {
+								selectConceptId(conceptId)
+								setActiveStudioTool("flashcards")
+								onNavigateStudioTool?.("flashcards")
+								selectTab("studio")
 							}}
 							onMarkMistakeRepaired={(mistakeId) => {
 								markMistakeRepairedInAtoms(registry, mistakeId)
@@ -1510,7 +1573,7 @@ function AhademyAppShellBody({
 							onSelectTheme={setTheme}
 							onOpenByokDrawer={() => {
 								setActiveAiRequest(null)
-								setIsByokDrawerOpen(true)
+								setByokDrawerMode("settings")
 							}}
 						/>
 					)}
@@ -1549,6 +1612,7 @@ function AhademyAppShellBody({
 
 			<AhademyByokDrawerOverlay
 				isOpen={isByokDrawerOpen}
+				defaultProviderSettingsOpen={byokDrawerMode === "settings"}
 				activeConcept={activeConcept}
 				activeAiRequest={activeAiRequest}
 				registry={registry}

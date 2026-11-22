@@ -88,6 +88,8 @@ export { Checkbox } from "./components/checkbox";
 export { Switch } from "./components/switch";
 
 export { Slider } from "./components/slider";
+export { UiChatScrollArea, type UiChatScrollAreaProps } from "./components/ui-chat-scroll-area";
+export { UiProgress, type UiProgressProps } from "./components/ui-progress";
 export { UiSlider, type UiSliderProps } from "./components/ui-slider";
 
 export { RadioGroup, RadioGroupItem } from "./components/radio-group";

@@ -93,9 +93,21 @@ export function CommunityForum({
 		locale
 	)
 	const canEndorseAsVerifiedTeacher =
-		activeProfile.accountRole === "admin" ||
-		(activeProfile.accountRole === "teacher" &&
-			activeProfile.teacherVerificationStatus === "verified")
+		!isGuest &&
+		(activeProfile.accountRole === "admin" ||
+			(activeProfile.accountRole === "teacher" &&
+				activeProfile.teacherVerificationStatus === "verified"))
+
+	const formatThreadCategory = (category: ThreadCategory): string => {
+		switch (category) {
+			case "concept_question":
+				return t.community.categoryConcept
+			case "exam_question":
+				return t.community.categoryExam
+			case "general":
+				return t.community.categoryAnalogy
+		}
+	}
 
 	const resolveAuthorIdentityLabel = (authorId: string): string => {
 		if (
@@ -107,13 +119,12 @@ export function CommunityForum({
 		}
 		if (authorId.includes("teacher")) {
 			return locale === "en"
-				? "✓ Verified STEM Teacher • Lv.4"
-				: "✓ Giáo viên STEM Xác thực • Lv.4"
+				? "✓ Verified STEM Teacher"
+				: "✓ Giáo viên STEM Xác thực"
 		}
-		return locale === "en"
-			? "Grade 12 • STEM Student • Lv.2"
-			: "Lớp 12 • Học sinh THPT • Lv.2"
+		return t.community.memberDefaultBadge
 	}
+
 	const [isQuestionModalOpen, setIsQuestionModalOpen] = useState(
 		defaultQuestionModalOpen
 	)
@@ -194,60 +205,63 @@ export function CommunityForum({
 							data-slot="post-question-dialog"
 							className="max-w-lg space-y-4"
 						>
-						<Dialog.Header>
-							<Dialog.Title>{t.community.newQuestionTitle}</Dialog.Title>
-							<Dialog.Description>
-								{t.community.newQuestionDescription} • Câu hỏi mới sẽ được Quản
-								trị viên duyệt trước khi hiển thị công khai.
-							</Dialog.Description>
-						</Dialog.Header>
-						<div className="space-y-3">
-							<Input
-								aria-label={t.community.titleInputAria}
-								placeholder={t.community.titleInputPlaceholder}
-								value={draftTitle}
-								onChange={(e) => setDraftTitle(e.currentTarget.value)}
-							/>
-							<Textarea
-								aria-label={t.community.bodyInputAria}
-								placeholder={t.community.bodyInputPlaceholder}
-								value={draftBody}
-								onChange={(e) => setDraftBody(e.currentTarget.value)}
-							/>
-						</div>
-						<Dialog.Footer>
-							<Dialog.Close
-								render={
-									<Button type="button" size="sm" variant="secondary" />
-								}
-							>
-								Hủy
-							</Dialog.Close>
-							<Button
-								type="button"
-								size="sm"
-								data-slot="submit-question-modal-button"
-								onClick={() => {
-									const trimmedTitle = draftTitle.trim()
-									const trimmedBody = draftBody.trim()
-									if (trimmedTitle.length > 0 && trimmedBody.length > 0) {
-										onCreateThread?.({
-											category: "concept_question",
-											title: trimmedTitle,
-											bodyMarkdown: trimmedBody
-										})
-										setPendingReviewTitle(trimmedTitle)
-										setDraftTitle("")
-										setDraftBody("")
-										setIsQuestionModalOpen(false)
+							<Dialog.Header>
+								<Dialog.Title>{t.community.newQuestionTitle}</Dialog.Title>
+								<Dialog.Description>
+									{t.community.newQuestionDescription}
+								</Dialog.Description>
+							</Dialog.Header>
+							<div className="space-y-3">
+								<Input
+									aria-label={t.community.titleInputAria}
+									placeholder={t.community.titleInputPlaceholder}
+									value={draftTitle}
+									onChange={(e) => setDraftTitle(e.currentTarget.value)}
+								/>
+								<Textarea
+									aria-label={t.community.bodyInputAria}
+									placeholder={t.community.bodyInputPlaceholder}
+									value={draftBody}
+									onChange={(e) => setDraftBody(e.currentTarget.value)}
+								/>
+							</div>
+							<Dialog.Footer>
+								<Dialog.Close
+									render={
+										<Button type="button" size="sm" variant="secondary" />
 									}
-								}}
-							>
-								{t.community.postQuestionButton}
-							</Button>
-						</Dialog.Footer>
-					</Dialog.Content>
-				</Dialog>
+								>
+									{t.community.cancelButton}
+								</Dialog.Close>
+								<Button
+									type="button"
+									size="sm"
+									data-slot="submit-question-modal-button"
+									disabled={
+										draftTitle.trim().length === 0 ||
+										draftBody.trim().length === 0
+									}
+									onClick={() => {
+										const trimmedTitle = draftTitle.trim()
+										const trimmedBody = draftBody.trim()
+										if (trimmedTitle.length > 0 && trimmedBody.length > 0) {
+											onCreateThread?.({
+												category: "concept_question",
+												title: trimmedTitle,
+												bodyMarkdown: trimmedBody
+											})
+											setPendingReviewTitle(trimmedTitle)
+											setDraftTitle("")
+											setDraftBody("")
+											setIsQuestionModalOpen(false)
+										}
+									}}
+								>
+									{t.community.postQuestionButton}
+								</Button>
+							</Dialog.Footer>
+						</Dialog.Content>
+					</Dialog>
 				)}
 			</header>
 
@@ -255,7 +269,7 @@ export function CommunityForum({
 				<div
 					role="status"
 					data-slot="community-pending-review-banner"
-					className="rounded border-2 border-primary/40 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
+					className="rounded border-2 border-primary-border/50 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
 				>
 					{t.community.pendingReviewBannerFormat(pendingReviewTitle)}
 				</div>
@@ -273,26 +287,32 @@ export function CommunityForum({
 					<div className="grid gap-3 md:grid-cols-2">
 						{communityAnalogies.map((analogy) => (
 							<Card key={analogy.analogyId} size="sm">
-								<CardHeader className="flex flex-row items-center justify-between">
+								<CardHeader className="flex flex-row items-center justify-between gap-2">
 									<div>
 										<CardTitle>{analogy.title}</CardTitle>
 										<CardDescription>
 											{t.community.byAuthorPrefix} {analogy.authorId}
 										</CardDescription>
 									</div>
-									<Button
-										type="button"
-										variant="outline"
-										size="xs"
-										onClick={() =>
-											onCastHelpfulVote?.(
-												"community_analogy",
-												analogy.analogyId
-											)
-										}
-									>
-										{t.community.helpfulButtonFormat(analogy.helpfulCount)}
-									</Button>
+									{isGuest ? (
+										<Badge variant="outline" className="tabular-nums">
+											{t.community.helpfulButtonFormat(analogy.helpfulCount)}
+										</Badge>
+									) : (
+										<Button
+											type="button"
+											variant="outline"
+											size="xs"
+											onClick={() =>
+												onCastHelpfulVote?.(
+													"community_analogy",
+													analogy.analogyId
+												)
+											}
+										>
+											{t.community.helpfulButtonFormat(analogy.helpfulCount)}
+										</Button>
+									)}
 								</CardHeader>
 								<CardContent>
 									<StemMarkdownRenderer markdown={analogy.bodyMarkdown} />
@@ -308,206 +328,260 @@ export function CommunityForum({
 				{threads.length === 0 ? (
 					<Empty
 						data-slot="community-threads-empty"
-						title="Chưa có chủ đề thảo luận nào"
-						description="Hãy đặt câu hỏi đầu tiên ở khung phía trên để cùng thảo luận cách suy luận ngược."
+						title={t.community.emptyThreadsTitle}
+						description={t.community.emptyThreadsDescription}
 					/>
 				) : (
-					threads.map(({ thread, replies }) => (
-						<Card key={thread.threadId}>
-							<CardHeader>
-								<div className="flex flex-wrap items-center gap-2">
-									<Badge variant="secondary">{thread.category}</Badge>
-									<span className="text-xs font-semibold text-foreground">
-										{thread.authorId}
-									</span>
-									<Badge
-										variant="outline"
-										data-slot="author-identity-badge"
-									>
-										{resolveAuthorIdentityLabel(thread.authorId)}
-									</Badge>
-								</div>
-								<CardTitle>{thread.title}</CardTitle>
-							</CardHeader>
-							<CardContent className="space-y-4">
-								<StemMarkdownRenderer markdown={thread.bodyMarkdown} />
-
-								<div className="space-y-3 border-t border-border pt-3">
-									{replies.map((reply) => {
-										const isEndorsed = endorsedReplyIds.includes(reply.replyId)
-										return (
-											<div
-												key={reply.replyId}
-												data-slot="community-reply-item"
-												className={`space-y-2 rounded border p-3 ${
-													isEndorsed
-														? "border-2 border-primary bg-primary/5"
-														: "border-border"
-												}`}
-											>
-												<div className="flex flex-wrap items-center justify-between gap-2">
-													<div className="flex flex-wrap items-center gap-2">
-														<span className="text-xs font-medium">
-															{t.community.explainedByPrefix} {reply.authorId}
-														</span>
-														<Badge
-															variant="outline"
-															data-slot="author-identity-badge"
-														>
-															{resolveAuthorIdentityLabel(reply.authorId)}
-														</Badge>
-														{isEndorsed ? (
-															<Badge
-																variant="default"
-																data-slot="teacher-endorsed-reply-badge"
-															>
-																{locale === "en"
-																	? "✓ Endorsed by Verified Teacher (+50 XP)"
-																	: "✓ Giáo viên Xác thực khuyên dùng (+50 XP)"}
-															</Badge>
-														) : null}
-													</div>
-													<div className="flex flex-wrap items-center gap-1.5">
-														{canEndorseAsVerifiedTeacher &&
-														onEndorseReplyAsTeacher !== undefined &&
-														!isEndorsed ? (
-															<Button
-																type="button"
-																variant="secondary"
-																size="xs"
-																data-slot="endorse-reply-teacher-btn"
-																onClick={() =>
-																	onEndorseReplyAsTeacher(reply.replyId)
-																}
-															>
-																{locale === "en"
-																	? "✓ Endorse (+50 XP)"
-																	: "✓ Vinh danh lời giải (+50 XP)"}
-															</Button>
-														) : null}
-														<Button
-															type="button"
-															variant="outline"
-															size="xs"
-															onClick={() =>
-																onCastHelpfulVote?.(
-																	"thread_reply",
-																	reply.replyId
-																)
-															}
-														>
-															{t.community.helpfulButtonFormat(
-																reply.helpfulCount
-															)}
-														</Button>
-													</div>
-												</div>
-												<div>
-													<p className="text-xs font-semibold text-muted-foreground">
-														{t.community.everydayAnalogyLabel}
-													</p>
-													<StemMarkdownRenderer
-														markdown={reply.analogyMarkdown}
-													/>
-												</div>
-												<div>
-													<p className="text-xs font-semibold text-muted-foreground">
-														{t.community.backwardHintLabel}
-													</p>
-													<StemMarkdownRenderer
-														markdown={reply.backwardHintMarkdown}
-													/>
-												</div>
-											</div>
-										)
-									})}
-								</div>
-
-								{onReplyToThread !== undefined && (
-									<div className="space-y-2 border-t border-border pt-3">
-										<div className="flex flex-wrap items-center justify-between gap-2">
-											<p className="text-xs font-medium">
-												{t.community.replyFormHeading}
-											</p>
-											<Badge
-												variant="secondary"
-												data-slot="community-xp-scoring-note"
-											>
-												{locale === "en"
-													? "Backward Hint +15 XP • Helpful Vote +20 XP • Teacher Endorsement +50 XP"
-													: "Gợi ý ngược +15 XP • Bình chọn Hữu ích +20 XP • Giáo viên khuyên dùng +50 XP"}
-											</Badge>
-										</div>
-										<Textarea
-											aria-label={`${t.community.replyAnalogyAriaPrefix} ${thread.threadId}`}
-											placeholder={t.community.replyAnalogyPlaceholder}
-											value={
-												replyDrafts[thread.threadId]?.analogyMarkdown ?? ""
-											}
-											onChange={(e) => {
-												const value = e.currentTarget.value
-												setReplyDrafts((prev) => ({
-													...prev,
-													[thread.threadId]: {
-														analogyMarkdown: value,
-														backwardHintMarkdown:
-															prev[thread.threadId]?.backwardHintMarkdown ?? ""
-													}
-												}))
-											}}
-										/>
-										<Textarea
-											aria-label={`${t.community.replyHintAriaPrefix} ${thread.threadId}`}
-											placeholder={t.community.replyHintPlaceholder}
-											value={
-												replyDrafts[thread.threadId]?.backwardHintMarkdown ?? ""
-											}
-											onChange={(e) => {
-												const value = e.currentTarget.value
-												setReplyDrafts((prev) => ({
-													...prev,
-													[thread.threadId]: {
-														analogyMarkdown:
-															prev[thread.threadId]?.analogyMarkdown ?? "",
-														backwardHintMarkdown: value
-													}
-												}))
-											}}
-										/>
-										<Button
-											type="button"
-											size="xs"
-											variant="secondary"
-											onClick={() => {
-												const current = replyDrafts[thread.threadId]
-												if (
-													current !== undefined &&
-													current.analogyMarkdown.trim().length > 0 &&
-													current.backwardHintMarkdown.trim().length > 0
-												) {
-													onReplyToThread({
-														threadId: thread.threadId,
-														analogyMarkdown: current.analogyMarkdown.trim(),
-														backwardHintMarkdown:
-															current.backwardHintMarkdown.trim()
-													})
-													setReplyDrafts((prev) => ({
-														...prev,
-														[thread.threadId]: {
-															analogyMarkdown: "",
-															backwardHintMarkdown: ""
-														}
-													}))
-												}
-											}}
+					threads.map(({ thread, replies }) => {
+						const currentReplyDraft = replyDrafts[thread.threadId]
+						const isReplyEmpty =
+							currentReplyDraft === undefined ||
+							currentReplyDraft.analogyMarkdown.trim().length === 0 ||
+							currentReplyDraft.backwardHintMarkdown.trim().length === 0
+						return (
+							<Card key={thread.threadId}>
+								<CardHeader>
+									<div className="flex flex-wrap items-center gap-2">
+										<Badge variant="secondary">
+											{formatThreadCategory(thread.category)}
+										</Badge>
+										<span className="text-xs font-semibold text-foreground">
+											{thread.authorId}
+										</span>
+										<Badge
+											variant="outline"
+											data-slot="author-identity-badge"
 										>
-											{t.community.sendExplanationButton}
-										</Button>
+											{resolveAuthorIdentityLabel(thread.authorId)}
+										</Badge>
 									</div>
-								)}
-							</CardContent>
-						</Card>
-					))
+									<CardTitle>{thread.title}</CardTitle>
+								</CardHeader>
+								<CardContent className="space-y-4">
+									<StemMarkdownRenderer markdown={thread.bodyMarkdown} />
+
+									<div className="space-y-3 border-t border-border pt-3">
+										{replies.map((reply) => {
+											const isEndorsed = endorsedReplyIds.includes(
+												reply.replyId
+											)
+											return (
+												<div
+													key={reply.replyId}
+													data-slot="community-reply-item"
+													className={`space-y-2 rounded border p-3 ${
+														isEndorsed
+															? "border-2 border-primary-border bg-primary/5"
+															: "border-border"
+													}`}
+												>
+													<div className="flex flex-wrap items-center justify-between gap-2">
+														<div className="flex flex-wrap items-center gap-2">
+															<span className="text-xs font-medium">
+																{t.community.explainedByPrefix} {reply.authorId}
+															</span>
+															<Badge
+																variant="outline"
+																data-slot="author-identity-badge"
+															>
+																{resolveAuthorIdentityLabel(reply.authorId)}
+															</Badge>
+															{isEndorsed ? (
+																<Badge
+																	variant="default"
+																	data-slot="teacher-endorsed-reply-badge"
+																>
+																	{locale === "en"
+																		? "✓ Endorsed by Verified Teacher (+50 XP)"
+																		: "✓ Giáo viên Xác thực khuyên dùng (+50 XP)"}
+																</Badge>
+															) : null}
+														</div>
+														<div className="flex flex-wrap items-center gap-1.5">
+															{canEndorseAsVerifiedTeacher &&
+															onEndorseReplyAsTeacher !== undefined &&
+															!isEndorsed ? (
+																<Button
+																	type="button"
+																	variant="secondary"
+																	size="xs"
+																	data-slot="endorse-reply-teacher-btn"
+																	onClick={() =>
+																		onEndorseReplyAsTeacher(reply.replyId)
+																	}
+																>
+																	{locale === "en"
+																		? "✓ Endorse (+50 XP)"
+																		: "✓ Vinh danh lời giải (+50 XP)"}
+																</Button>
+															) : null}
+															{isGuest ? (
+																<Badge
+																	variant="outline"
+																	className="tabular-nums"
+																>
+																	{t.community.helpfulButtonFormat(
+																		reply.helpfulCount
+																	)}
+																</Badge>
+															) : (
+																<Button
+																	type="button"
+																	variant="outline"
+																	size="xs"
+																	onClick={() =>
+																		onCastHelpfulVote?.(
+																			"thread_reply",
+																			reply.replyId
+																		)
+																	}
+																>
+																	{t.community.helpfulButtonFormat(
+																		reply.helpfulCount
+																	)}
+																</Button>
+															)}
+														</div>
+													</div>
+													<div>
+														<p className="text-xs font-semibold text-muted-foreground">
+															{t.community.everydayAnalogyLabel}
+														</p>
+														<StemMarkdownRenderer
+															markdown={reply.analogyMarkdown}
+														/>
+													</div>
+													<div>
+														<p className="text-xs font-semibold text-muted-foreground">
+															{t.community.backwardHintLabel}
+														</p>
+														<StemMarkdownRenderer
+															markdown={reply.backwardHintMarkdown}
+														/>
+													</div>
+												</div>
+											)
+										})}
+									</div>
+
+									{isGuest ? (
+										onRequireLogin !== undefined ? (
+											<div
+												data-slot="community-guest-reply-gate"
+												className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs"
+											>
+												<span className="text-muted-foreground">
+													{t.community.guestReplyCta}
+												</span>
+												<Button
+													type="button"
+													size="xs"
+													variant="secondary"
+													onClick={onRequireLogin}
+												>
+													{locale === "en"
+														? "Sign in"
+														: "Đăng nhập"}
+												</Button>
+											</div>
+										) : null
+									) : onReplyToThread !== undefined ? (
+										<details
+											data-slot="community-reply-disclosure"
+											className="border-t border-border pt-3"
+										>
+											<summary className="cursor-pointer text-xs font-semibold text-primary-border select-none">
+												{t.community.replyToggleSummary}
+											</summary>
+											<div className="mt-3 space-y-2">
+												<div className="flex flex-wrap items-center justify-between gap-2">
+													<p className="text-xs font-medium">
+														{t.community.replyFormHeading}
+													</p>
+													<Badge
+														variant="secondary"
+														data-slot="community-xp-scoring-note"
+													>
+														{locale === "en"
+															? "Backward Hint +15 XP • Helpful Vote +20 XP • Teacher Endorsement +50 XP"
+															: "Gợi ý ngược +15 XP • Bình chọn Hữu ích +20 XP • Giáo viên khuyên dùng +50 XP"}
+													</Badge>
+												</div>
+												<Textarea
+													aria-label={`${t.community.replyAnalogyAriaPrefix} ${thread.threadId}`}
+													placeholder={t.community.replyAnalogyPlaceholder}
+													value={
+														replyDrafts[thread.threadId]?.analogyMarkdown ?? ""
+													}
+													onChange={(e) => {
+														const value = e.currentTarget.value
+														setReplyDrafts((prev) => ({
+															...prev,
+															[thread.threadId]: {
+																analogyMarkdown: value,
+																backwardHintMarkdown:
+																	prev[thread.threadId]?.backwardHintMarkdown ??
+																	""
+															}
+														}))
+													}}
+												/>
+												<Textarea
+													aria-label={`${t.community.replyHintAriaPrefix} ${thread.threadId}`}
+													placeholder={t.community.replyHintPlaceholder}
+													value={
+														replyDrafts[thread.threadId]
+															?.backwardHintMarkdown ?? ""
+													}
+													onChange={(e) => {
+														const value = e.currentTarget.value
+														setReplyDrafts((prev) => ({
+															...prev,
+															[thread.threadId]: {
+																analogyMarkdown:
+																	prev[thread.threadId]?.analogyMarkdown ?? "",
+																backwardHintMarkdown: value
+															}
+														}))
+													}}
+												/>
+												<Button
+													type="button"
+													size="xs"
+													variant="secondary"
+													disabled={isReplyEmpty}
+													onClick={() => {
+														const current = replyDrafts[thread.threadId]
+														if (
+															current !== undefined &&
+															current.analogyMarkdown.trim().length > 0 &&
+															current.backwardHintMarkdown.trim().length > 0
+														) {
+															onReplyToThread({
+																threadId: thread.threadId,
+																analogyMarkdown: current.analogyMarkdown.trim(),
+																backwardHintMarkdown:
+																	current.backwardHintMarkdown.trim()
+															})
+															setReplyDrafts((prev) => ({
+																...prev,
+																[thread.threadId]: {
+																	analogyMarkdown: "",
+																	backwardHintMarkdown: ""
+																}
+															}))
+														}
+													}}
+												>
+													{t.community.sendExplanationButton}
+												</Button>
+											</div>
+										</details>
+									) : null}
+								</CardContent>
+							</Card>
+						)
+					})
 				)}
 			</div>
 
@@ -523,8 +597,8 @@ export function CommunityForum({
 				{topExplainers.length === 0 ? (
 					<Empty
 						data-slot="community-explainers-empty"
-						title="Chưa có dữ liệu xếp hạng"
-						description="Các thành viên có câu trả lời được bình chọn Hữu ích sẽ xuất hiện tại đây."
+						title={t.community.emptyExplainersTitle}
+						description={t.community.emptyExplainersDescription}
 					/>
 				) : (
 					<Card>
@@ -542,11 +616,19 @@ export function CommunityForum({
 								<TableBody>
 									{topExplainers.map((entry) => (
 										<TableRow key={entry.userId}>
-											<TableCell>#{entry.rank}</TableCell>
+											<TableCell className="tabular-nums">
+												#{entry.rank}
+											</TableCell>
 											<TableCell>{entry.userId}</TableCell>
-											<TableCell>{entry.totalHelpfulVotes}</TableCell>
-											<TableCell>{entry.approvedAnalogyCount}</TableCell>
-											<TableCell>{entry.replyCount}</TableCell>
+											<TableCell className="tabular-nums">
+												{entry.totalHelpfulVotes}
+											</TableCell>
+											<TableCell className="tabular-nums">
+												{entry.approvedAnalogyCount}
+											</TableCell>
+											<TableCell className="tabular-nums">
+												{entry.replyCount}
+											</TableCell>
 										</TableRow>
 									))}
 								</TableBody>

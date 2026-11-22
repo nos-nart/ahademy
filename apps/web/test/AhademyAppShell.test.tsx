@@ -592,7 +592,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			<AhademyAppShell initialTab="settings" atomRegistry={registry} />
 		)
 		expect(settingsHtml).toContain('data-slot="academic-profile-settings-card"')
-		expect(settingsHtml).toContain('data-slot="profile-grade-select"')
+		expect(settingsHtml).toContain('data-slot="preferences-grade-select"')
 		expect(settingsHtml).not.toContain("<select")
 		expect(settingsHtml).toContain(
 			'data-slot="teacher-verification-settings-card"'

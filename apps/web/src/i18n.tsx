@@ -253,6 +253,28 @@ export interface I18nMessages {
 		readonly colStudent: string
 		readonly colBestScore: string
 		readonly colDuration: string
+		readonly reviewFlashcardsButton: string
+		readonly openLessonButton: string
+		readonly durationMinutesSecondsFormat: (
+			minutes: number,
+			seconds: number
+		) => string
+		readonly durationSecondsOnlyFormat: (seconds: number) => string
+		readonly avatarStudioSummary: string
+		readonly badgesSectionTitle: string
+	}
+	readonly momentum: {
+		readonly sectionAria: string
+		readonly resumeTitle: string
+		readonly resumeAction: string
+		readonly repairTitle: string
+		readonly repairSummaryFormat: (mistakes: number, reviews: number) => string
+		readonly repairClean: string
+		readonly repairAction: string
+		readonly reviewsAction: string
+		readonly scheduleTitle: string
+		readonly scheduleEmpty: string
+		readonly scheduleAction: string
 	}
 	readonly community: {
 		readonly sectionAria: string
@@ -287,6 +309,17 @@ export interface I18nMessages {
 		readonly pendingReviewBannerFormat: (title: string) => string
 		readonly analogiesEmptyTitle: string
 		readonly analogiesEmptyDescription: string
+		readonly memberDefaultBadge: string
+		readonly categoryConcept: string
+		readonly categoryExam: string
+		readonly categoryAnalogy: string
+		readonly guestReplyCta: string
+		readonly replyToggleSummary: string
+		readonly emptyThreadsTitle: string
+		readonly emptyThreadsDescription: string
+		readonly emptyExplainersTitle: string
+		readonly emptyExplainersDescription: string
+		readonly cancelButton: string
 	}
 	readonly byok: {
 		readonly asideAria: string
@@ -521,6 +554,16 @@ export interface I18nMessages {
 		readonly setupPromptConfigureAction: string
 		readonly setupPromptTestAction: string
 		readonly setupPromptRetryAction: string
+		readonly jumpToLatestLabel: string
+		readonly starterPrompt1: string
+		readonly starterPrompt2: string
+		readonly starterPrompt3: string
+		readonly freeGeminiTitle: string
+		readonly freeGeminiSteps: string
+		readonly deleteConfirmTitle: string
+		readonly deleteConfirmDescription: string
+		readonly deleteConfirmAction: string
+		readonly deleteCancelAction: string
 	}
 	readonly admin: {
 		readonly sectionAria: string
@@ -610,6 +653,11 @@ export interface I18nMessages {
 		readonly appearanceCardDescription: string
 		readonly themeDescription: string
 		readonly languageDescription: string
+		readonly teacherDisclosureSummary: string
+		readonly signOutConfirmTitle: string
+		readonly signOutConfirmDescription: string
+		readonly signOutConfirmAction: string
+		readonly signOutCancelAction: string
 	}
 	readonly studio: {
 		readonly sectionTitle: string
@@ -993,7 +1041,29 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			colRank: m.progress_col_rank({}, opt),
 			colStudent: m.progress_col_student({}, opt),
 			colBestScore: m.progress_col_best_score({}, opt),
-			colDuration: m.progress_col_duration({}, opt)
+			colDuration: m.progress_col_duration({}, opt),
+			reviewFlashcardsButton: m.progress_review_flashcards_button({}, opt),
+			openLessonButton: m.progress_open_lesson_button({}, opt),
+			durationMinutesSecondsFormat: (minutes, seconds) =>
+				m.progress_duration_minutes_seconds({ minutes, seconds }, opt),
+			durationSecondsOnlyFormat: (seconds) =>
+				m.progress_duration_seconds_only({ seconds }, opt),
+			avatarStudioSummary: m.progress_avatar_studio_summary({}, opt),
+			badgesSectionTitle: m.progress_badges_section_title({}, opt)
+		},
+		momentum: {
+			sectionAria: m.momentum_section_aria({}, opt),
+			resumeTitle: m.momentum_resume_title({}, opt),
+			resumeAction: m.momentum_resume_action({}, opt),
+			repairTitle: m.momentum_repair_title({}, opt),
+			repairSummaryFormat: (mistakes, reviews) =>
+				m.momentum_repair_summary({ mistakes, reviews }, opt),
+			repairClean: m.momentum_repair_clean({}, opt),
+			repairAction: m.momentum_repair_action({}, opt),
+			reviewsAction: m.momentum_reviews_action({}, opt),
+			scheduleTitle: m.momentum_schedule_title({}, opt),
+			scheduleEmpty: m.momentum_schedule_empty({}, opt),
+			scheduleAction: m.momentum_schedule_action({}, opt)
 		},
 		community: {
 			sectionAria: m.community_section_aria({}, opt),
@@ -1031,7 +1101,21 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			analogiesEmptyDescription: m.community_analogies_empty_description(
 				{},
 				opt
-			)
+			),
+			memberDefaultBadge: m.community_member_default_badge({}, opt),
+			categoryConcept: m.community_category_concept({}, opt),
+			categoryExam: m.community_category_exam({}, opt),
+			categoryAnalogy: m.community_category_analogy({}, opt),
+			guestReplyCta: m.community_guest_reply_cta({}, opt),
+			replyToggleSummary: m.community_reply_toggle_summary({}, opt),
+			emptyThreadsTitle: m.community_empty_threads_title({}, opt),
+			emptyThreadsDescription: m.community_empty_threads_description({}, opt),
+			emptyExplainersTitle: m.community_empty_explainers_title({}, opt),
+			emptyExplainersDescription: m.community_empty_explainers_description(
+				{},
+				opt
+			),
+			cancelButton: m.community_cancel_button({}, opt)
 		},
 		byok: {
 			asideAria: m.byok_aside_aria({}, opt),
@@ -1354,7 +1438,20 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			setupPromptRetryAction: m.tutor_workspace_setup_prompt_retry_action(
 				{},
 				opt
-			)
+			),
+			jumpToLatestLabel: m.tutor_workspace_jump_to_latest({}, opt),
+			starterPrompt1: m.tutor_workspace_starter_prompt_1({}, opt),
+			starterPrompt2: m.tutor_workspace_starter_prompt_2({}, opt),
+			starterPrompt3: m.tutor_workspace_starter_prompt_3({}, opt),
+			freeGeminiTitle: m.tutor_workspace_free_gemini_title({}, opt),
+			freeGeminiSteps: m.tutor_workspace_free_gemini_steps({}, opt),
+			deleteConfirmTitle: m.tutor_workspace_delete_confirm_title({}, opt),
+			deleteConfirmDescription: m.tutor_workspace_delete_confirm_description(
+				{},
+				opt
+			),
+			deleteConfirmAction: m.tutor_workspace_delete_confirm_action({}, opt),
+			deleteCancelAction: m.tutor_workspace_delete_cancel_action({}, opt)
 		},
 		admin: {
 			sectionAria: m.admin_section_aria({}, opt),
@@ -1454,7 +1551,15 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 				opt
 			),
 			themeDescription: m.settings_theme_description({}, opt),
-			languageDescription: m.settings_language_description({}, opt)
+			languageDescription: m.settings_language_description({}, opt),
+			teacherDisclosureSummary: m.settings_teacher_disclosure_summary({}, opt),
+			signOutConfirmTitle: m.settings_signout_confirm_title({}, opt),
+			signOutConfirmDescription: m.settings_signout_confirm_description(
+				{},
+				opt
+			),
+			signOutConfirmAction: m.settings_signout_confirm_action({}, opt),
+			signOutCancelAction: m.settings_signout_cancel_action({}, opt)
 		},
 		studio: {
 			sectionTitle: m.studio_section_title({}, opt),

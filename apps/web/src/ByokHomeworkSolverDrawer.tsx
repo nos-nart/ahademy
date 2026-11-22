@@ -81,6 +81,7 @@ import {
 	Button,
 	ButtonGroup,
 	buttonVariants,
+	ConfirmAlertDialog,
 	Input,
 	InputGroup,
 	Popover,
@@ -92,6 +93,7 @@ import {
 	StemMarkdownRenderer,
 	Textarea,
 	Tree,
+	UiChatScrollArea,
 	UiDrawer
 } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
@@ -2607,20 +2609,26 @@ function ByokFollowUpChatCardBody({
 		canvasActionBarNode === null
 
 	if (variant === "canvas") {
+		const starterPrompts = [
+			workspaceCopy.starterPrompt1,
+			workspaceCopy.starterPrompt2,
+			workspaceCopy.starterPrompt3
+		]
 		return (
 			<div
 				data-slot="byok-followup-chat"
 				onKeyDown={handleRootKeyDown}
 				className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
 			>
-				<div
-					data-slot="tutor-chat-scroll-viewport"
-					className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain px-5 py-4"
+				<UiChatScrollArea
+					dataSlot="tutor-chat-scroll-viewport"
+					jumpToLatestLabel={workspaceCopy.jumpToLatestLabel}
+					className="flex flex-col overscroll-y-contain px-5 py-4"
 				>
 					{isEmptyCanvas ? (
 						<div
 							data-slot="tutor-chat-empty-state"
-							className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-2 py-12 text-center"
+							className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center gap-3 py-10 text-center"
 						>
 							<h2 className="text-base font-bold tracking-tight text-foreground">
 								{workspaceCopy.emptyChatHeading}
@@ -2628,6 +2636,26 @@ function ByokFollowUpChatCardBody({
 							<p className="text-xs leading-relaxed text-muted-foreground">
 								{workspaceCopy.emptyChatHint}
 							</p>
+							<div
+								data-slot="tutor-starter-prompt-chips"
+								className="mt-1 flex flex-wrap justify-center gap-2"
+							>
+								{starterPrompts.map((promptText) => (
+									<Button
+										key={promptText}
+										type="button"
+										size="xs"
+										variant="secondary"
+										data-slot="tutor-starter-prompt-chip"
+										onClick={() => {
+											onFollowUpDraftChange(promptText)
+											followUpInputRef.current?.focus()
+										}}
+									>
+										{promptText}
+									</Button>
+								))}
+							</div>
 						</div>
 					) : (
 						<div className="mx-auto w-full max-w-3xl space-y-5">
@@ -2636,7 +2664,7 @@ function ByokFollowUpChatCardBody({
 							{canvasActionBarNode}
 						</div>
 					)}
-				</div>
+				</UiChatScrollArea>
 
 				<div
 					data-slot="tutor-chat-composer-dock"
@@ -2700,6 +2728,7 @@ interface ByokUiSessionState {
 	readonly showExerciseToolsPanel: boolean
 	readonly expandedSubjectIds: ReadonlyArray<TutorSubjectScope>
 	readonly lessonPickerOpen: boolean
+	readonly pendingDeleteQueueItemId: string | null
 }
 
 export function ByokHomeworkSolverDrawer({
@@ -2983,7 +3012,8 @@ export function ByokHomeworkSolverDrawer({
 			providerDialogModelSearch: "",
 			showExerciseToolsPanel: initialIntakeMode !== "fast_paste",
 			expandedSubjectIds: computeInitialExpandedSubjects(initialHydratedQueue),
-			lessonPickerOpen: false
+			lessonPickerOpen: false,
+			pendingDeleteQueueItemId: null
 		})
 	)
 	const [threadRunsByItemId, setThreadRunsByItemId] = useState<
@@ -5697,9 +5727,7 @@ export function ByokHomeworkSolverDrawer({
 					)
 				}))
 			}
-			onUploadImageFile={
-				mode === "page" ? handleImageAttachmentUpload : undefined
-			}
+			onUploadImageFile={handleImageAttachmentUpload}
 			onUploadExerciseFile={
 				mode === "page"
 					? (file) => {
@@ -5718,13 +5746,9 @@ export function ByokHomeworkSolverDrawer({
 						}
 					: undefined
 			}
-			onGenerateBreakdown={
-				mode === "page"
-					? () => {
-							void handleGenerate()
-						}
-					: undefined
-			}
+			onGenerateBreakdown={() => {
+				void handleGenerate()
+			}}
 			isGeneratingBreakdown={isGenerating}
 			composerOverlaySlot={composerOverlayNode}
 			onSelectProvider={handleSelectProvider}
@@ -5835,13 +5859,24 @@ export function ByokHomeworkSolverDrawer({
 								className="absolute -right-1 -bottom-1"
 							/>
 						</div>
-						<div className="min-w-0 flex-1 space-y-0.5">
+						<div className="min-w-0 flex-1 space-y-1">
 							<p className="font-bold text-foreground">
 								{activeProviderSetupPrompt.title}
 							</p>
 							<p className="text-[11px] leading-snug text-muted-foreground">
 								{activeProviderSetupPrompt.description}
 							</p>
+							{activeProviderSetupPrompt.kind === "missing_api_key" ? (
+								<div
+									data-slot="tutor-free-gemini-guide"
+									className="rounded border border-border bg-card/80 px-2.5 py-1.5 text-[11px] leading-relaxed text-foreground"
+								>
+									<span className="font-semibold">
+										{workspaceCopy.freeGeminiTitle}
+									</span>{" "}
+									<span>{workspaceCopy.freeGeminiSteps}</span>
+								</div>
+							) : null}
 						</div>
 					</div>
 					<div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -6196,9 +6231,11 @@ export function ByokHomeworkSolverDrawer({
 																				aria-label={`${workspaceCopy.deleteThreadAria}: ${itemDisplayLabel}`}
 																				title={workspaceCopy.deleteThreadAria}
 																				onClick={() =>
-																					handleDeleteQueueItem(
-																						qItem.queueItemId
-																					)
+																					setUiSessionState((prev) => ({
+																						...prev,
+																						pendingDeleteQueueItemId:
+																							qItem.queueItemId
+																					}))
 																				}
 																				className="mt-0.5 size-6 shrink-0 opacity-60 hover:text-destructive hover:opacity-100"
 																			>
@@ -6325,9 +6362,13 @@ export function ByokHomeworkSolverDrawer({
 										<Badge
 											variant="outline"
 											data-slot="byok-grounded-question-badge"
+											className="max-w-[16rem] truncate"
 										>
-											{t.byok.groundedBadgePrefix}{" "}
-											{activeItem.examQuestion.questionId}
+											{t.byok.groundedBadgePrefix}:{" "}
+											{activeItem.examQuestion.promptMarkdown
+												.replace(/\s+/g, " ")
+												.trim()
+												.slice(0, 36)}
 										</Badge>
 									)}
 									{availableConceptPacks !== undefined &&
@@ -6497,6 +6538,33 @@ export function ByokHomeworkSolverDrawer({
 				)}
 
 				{providerSettingsDialogNode}
+				<ConfirmAlertDialog
+					open={uiSessionState.pendingDeleteQueueItemId !== null}
+					onOpenChange={(nextOpen) => {
+						if (!nextOpen) {
+							setUiSessionState((prev) => ({
+								...prev,
+								pendingDeleteQueueItemId: null
+							}))
+						}
+					}}
+					title={workspaceCopy.deleteConfirmTitle}
+					description={workspaceCopy.deleteConfirmDescription}
+					cancelLabel={workspaceCopy.deleteCancelAction}
+					confirmLabel={workspaceCopy.deleteConfirmAction}
+					confirmVariant="destructive"
+					agentConfirm="Permanently deletes the selected AI Tutor conversation from browser storage"
+					onConfirm={() => {
+						const targetId = uiSessionState.pendingDeleteQueueItemId
+						setUiSessionState((prev) => ({
+							...prev,
+							pendingDeleteQueueItemId: null
+						}))
+						if (targetId !== null) {
+							handleDeleteQueueItem(targetId)
+						}
+					}}
+				/>
 			</aside>
 		)
 	}
@@ -6518,7 +6586,11 @@ export function ByokHomeworkSolverDrawer({
 							data-slot="byok-grounded-question-badge"
 							className="max-w-[13rem] shrink-0 truncate"
 						>
-							{t.byok.groundedBadgePrefix} {activeItem.examQuestion.questionId}
+							{t.byok.groundedBadgePrefix}:{" "}
+							{activeItem.examQuestion.promptMarkdown
+								.replace(/\s+/g, " ")
+								.trim()
+								.slice(0, 30)}
 						</Badge>
 					)}
 				</div>

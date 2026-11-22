@@ -1,0 +1,196 @@
+// @vitest-environment jsdom
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
+import {
+	ConceptId,
+	createDefaultUserAcademicProfile,
+	ExamId,
+	ThreadId,
+	UserId
+} from "@ahademy/domain"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
+import { ByokHomeworkSolverDrawer } from "../src/ByokHomeworkSolverDrawer"
+import { CommunityForum } from "../src/CommunityForum"
+import { UserSettingsScreen } from "../src/domains/identity/UserSettingsScreen"
+import { StudentProgressDashboard } from "../src/StudentProgressDashboard"
+
+afterEach(() => {
+	cleanup()
+})
+
+describe("Wave 3 Connected Student Momentum, Plain Copy, and Friendly Tutor", () => {
+	it("orders /progress repair-first with UiProgress bars, human durations, and collapsed avatar studio", () => {
+		const pack = HIGH_SCHOOL_SEED_PACKS[0]!
+		const onOpenStudio = vi.fn()
+		const view = render(
+			<StudentProgressDashboard
+				summary={{
+					userId: UserId.makeUnsafe("user-minh-an"),
+					completedExamCount: 2,
+					averageScore: 8.5,
+					masteredConceptCount: 1,
+					needsReviewConceptIds: [pack.conceptId]
+				}}
+				mastery={[
+					{
+						userId: UserId.makeUnsafe("user-minh-an"),
+						conceptId: pack.conceptId,
+						attemptsCount: 4,
+						correctCount: 3,
+						lastFailedNodeId: undefined,
+						updatedAtEpochMs: Date.now()
+					}
+				]}
+				leaderboard={[
+					{
+						examId: ExamId.makeUnsafe("exam-1"),
+						userId: UserId.makeUnsafe("user-minh-an"),
+						rank: 1,
+						bestScore: 9.2,
+						durationSecondsUsed: 2430
+					}
+				]}
+				spacedReviews={[
+					{
+						cardId: "card-1",
+						conceptId: pack.conceptId,
+						conceptTitle: pack.title,
+						subject: pack.subject,
+						intervalDays: 1,
+						repetitions: 1,
+						lapses: 0,
+						easeFactor: 2.5,
+						dueAtEpochMs: Date.now() - 10_000,
+						lastReviewedAtEpochMs: Date.now() - 86_400_000
+					}
+				]}
+				conceptCatalog={[pack]}
+				onOpenSpacedReviewStudio={onOpenStudio}
+			/>
+		)
+
+		const html = view.container.innerHTML
+		expect(html.indexOf('data-slot="mistake-repair-brief-card"')).toBeLessThan(
+			html.indexOf('data-slot="avatar-dressing-studio"')
+		)
+		expect(html).toContain("40 phút 30 giây")
+		expect(html).not.toContain("2430s")
+		expect(
+			view.container.querySelectorAll('[role="progressbar"]').length
+		).toBeGreaterThanOrEqual(2)
+
+		const disclosure = view.container.querySelector(
+			'[data-slot="avatar-dressing-disclosure"]'
+		)
+		expect(disclosure?.hasAttribute("open")).toBe(false)
+
+		const dueBtn = view.container.querySelector<HTMLButtonElement>(
+			'[data-slot="open-due-spaced-review-btn"]'
+		)
+		expect(dueBtn).toBeTruthy()
+		if (dueBtn !== null) {
+			fireEvent.click(dueBtn)
+			expect(onOpenStudio).toHaveBeenCalledWith(pack.conceptId)
+		}
+	})
+
+	it("enforces read-only guest mode in CommunityForum and localizes thread category", () => {
+		const onRequireLogin = vi.fn()
+		const view = render(
+			<CommunityForum
+				isGuest={true}
+				onRequireLogin={onRequireLogin}
+				onReplyToThread={vi.fn()}
+				communityAnalogies={[]}
+				topExplainers={[]}
+				threads={[
+					{
+						thread: {
+							threadId: ThreadId.makeUnsafe("thread-1"),
+							authorId: UserId.makeUnsafe("user-hoc-sinh"),
+							category: "concept_question",
+							title: "Làm sao nhớ định luật bảo toàn mol?",
+							bodyMarkdown: "Em hay nhầm hệ số cân bằng.",
+							replyCount: 0,
+							isHidden: false,
+							createdAtEpochMs: Date.now()
+						},
+						replies: []
+					}
+				]}
+			/>
+		)
+
+		expect(view.container.textContent).toContain("Câu hỏi bài học")
+		expect(view.container.textContent).not.toContain("concept_question")
+		expect(view.container.querySelectorAll("textarea").length).toBe(0)
+		expect(
+			view.container.querySelector('[data-slot="community-guest-reply-gate"]')
+		).toBeTruthy()
+	})
+
+	it("requires ConfirmAlertDialog before signing out in UserSettingsScreen and removes duplicate grade fields", () => {
+		const profile = {
+			...createDefaultUserAcademicProfile(UserId.makeUnsafe("user-student-1")),
+			displayName: "Nguyễn Minh An",
+			email: "an@school.edu.vn",
+			onboardingCompleted: true
+		}
+		const onSignOut = vi.fn()
+		const view = render(
+			<UserSettingsScreen
+				locale="vi"
+				theme="light"
+				profile={profile}
+				onSaveAcademicProfile={vi.fn()}
+				onSubmitTeacherVerification={vi.fn()}
+				onSelectLocale={vi.fn()}
+				onSelectTheme={vi.fn()}
+				onOpenByokDrawer={vi.fn()}
+				onSignOut={onSignOut}
+			/>
+		)
+
+		expect(
+			view.container.querySelector('[data-slot="profile-grade-select"]')
+		).toBeNull()
+		expect(
+			view.container.querySelector('[data-slot="preferences-grade-select"]')
+		).toBeTruthy()
+
+		fireEvent.click(
+			view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="settings-signout-button"]'
+			)!
+		)
+		expect(onSignOut).not.toHaveBeenCalled()
+		const confirmDialog = screen.getByRole("alertdialog")
+		expect(confirmDialog).toBeTruthy()
+		fireEvent.click(
+			screen.getByRole("button", { name: "Xác nhận đăng xuất" })
+		)
+		expect(onSignOut).toHaveBeenCalledTimes(1)
+	})
+
+	it("shows inline 30s Gemini guide and clickable starter prompt chips in ByokHomeworkSolverDrawer", () => {
+		const view = render(
+			<ByokHomeworkSolverDrawer
+				mode="page"
+				conceptId={ConceptId.makeUnsafe("chem-10-mol-mass")}
+			/>
+		)
+
+		expect(
+			view.container.querySelector('[data-slot="tutor-free-gemini-guide"]')
+		).toBeTruthy()
+		const chips = view.container.querySelectorAll<HTMLButtonElement>(
+			'[data-slot="tutor-starter-prompt-chip"]'
+		)
+		expect(chips.length).toBe(3)
+		fireEvent.click(chips[0]!)
+		const input = view.container.querySelector<HTMLTextAreaElement>(
+			'[data-slot="byok-followup-input"]'
+		)
+		expect(input?.value.length ?? 0).toBeGreaterThan(0)
+	})
+})

@@ -24,6 +24,7 @@ import {
 	CardDescription,
 	CardHeader,
 	CardTitle,
+	ConfirmAlertDialog,
 	Input,
 	Select,
 	Separator,
@@ -112,13 +113,7 @@ export function UserSettingsScreen({
 	const { t } = useI18n()
 	const isGuest = isGuestAcademicProfile(profile)
 	const [draftName, setDraftName] = useState(profile.displayName)
-	const [draftGrade, setDraftGrade] = useState<StudentGradeTrack>(
-		profile.gradeOrTrack
-	)
 	const [draftSchool, setDraftSchool] = useState(profile.schoolName)
-	const [draftSubjects, setDraftSubjects] = useState<ReadonlyArray<Subject>>(
-		profile.focusSubjects.length > 0 ? profile.focusSubjects : ["math"]
-	)
 	const [draftTeacherEmail, setDraftTeacherEmail] = useState(profile.email)
 	const [draftCredentialNote, setDraftCredentialNote] = useState(
 		profile.verificationCredentialNote ?? ""
@@ -126,6 +121,7 @@ export function UserSettingsScreen({
 	const [profileStatusMessage, setProfileStatusMessage] = useState<
 		string | null
 	>(null)
+	const [isSignOutDialogOpen, setIsSignOutDialogOpen] = useState(false)
 
 	const gamification = computeStudentGamificationState(
 		{
@@ -143,15 +139,6 @@ export function UserSettingsScreen({
 		gamification.level,
 		locale
 	)
-
-	const toggleDraftSubject = (subj: Subject) => {
-		setDraftSubjects((prev) => {
-			if (prev.includes(subj)) {
-				return prev.length > 1 ? prev.filter((item) => item !== subj) : prev
-			}
-			return [...prev, subj]
-		})
-	}
 
 	const catalogTopics = Array.from(
 		new Map(
@@ -182,8 +169,6 @@ export function UserSettingsScreen({
 		onSubmit: ({ value }) => {
 			const cleanSubjects: ReadonlyArray<Subject> =
 				value.focusSubjects.length > 0 ? value.focusSubjects : ["math"]
-			setDraftGrade(value.gradeOrTrack)
-			setDraftSubjects(cleanSubjects)
 			if (onSaveLearningPreferences !== undefined) {
 				onSaveLearningPreferences({
 					gradeOrTrack: value.gradeOrTrack,
@@ -212,6 +197,9 @@ export function UserSettingsScreen({
 		}
 	})
 
+	const activeProfileSubjects: ReadonlyArray<Subject> =
+		profile.focusSubjects.length > 0 ? profile.focusSubjects : ["math"]
+
 	return (
 		<section
 			aria-label={t.settings.sectionAria}
@@ -229,16 +217,14 @@ export function UserSettingsScreen({
 				<div
 					role="status"
 					data-slot="academic-profile-saved-banner"
-					className="rounded border-2 border-primary/40 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
+					className="rounded border-2 border-primary-border/50 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
 				>
 					{profileStatusMessage}
 				</div>
 			) : null}
 
 			{isGuest ? (
-				<Card
-					data-slot="guest-account-card"
-				>
+				<Card data-slot="guest-account-card">
 					<CardHeader className="flex flex-wrap items-center justify-between gap-4">
 						<div className="flex items-center gap-4">
 							<Avatar className="size-12">
@@ -273,75 +259,75 @@ export function UserSettingsScreen({
 					</CardHeader>
 				</Card>
 			) : (
-				<>
-					<Card
-						data-slot="authenticated-account-card"
-					>
-						<CardHeader className="flex flex-wrap items-center justify-between gap-4">
-							<div className="flex items-center gap-4">
-								<DressedAvatar
-									displayName={profile.displayName}
-									frameId={gamification.activeFrameId}
-									accessoryId={gamification.activeAccessoryId}
-									pinnedBadgeId={gamification.activePinnedBadgeId}
-									size="md"
-								/>
-								<div className="space-y-1.5">
-									<div className="flex flex-wrap items-center gap-2">
-										<CardTitle>{profile.displayName}</CardTitle>
-										<Badge
-											variant={
-												profile.accountRole === "teacher" &&
-												profile.teacherVerificationStatus === "verified"
-													? "default"
-													: "secondary"
-											}
-											data-slot="settings-identity-badge"
-										>
-											{identityBadge}
-										</Badge>
-										<Badge variant="outline">
-											{gamification.totalXp} XP •{" "}
-											{gamification.unlockedBadgeCount}/
-											{gamification.badges.length} {t.settings.badgesSuffix}
-										</Badge>
-									</div>
-									<CardDescription>
-										{profile.email.length > 0 ? `${profile.email} • ` : ""}
-										{t.settings.authenticatedDescription}
-									</CardDescription>
+				<Card data-slot="authenticated-account-card">
+					<CardHeader className="flex flex-wrap items-center justify-between gap-4">
+						<div className="flex items-center gap-4">
+							<DressedAvatar
+								displayName={profile.displayName}
+								frameId={gamification.activeFrameId}
+								accessoryId={gamification.activeAccessoryId}
+								pinnedBadgeId={gamification.activePinnedBadgeId}
+								size="md"
+							/>
+							<div className="space-y-1.5">
+								<div className="flex flex-wrap items-center gap-2">
+									<CardTitle>{profile.displayName}</CardTitle>
+									<Badge
+										variant={
+											profile.accountRole === "teacher" &&
+											profile.teacherVerificationStatus === "verified"
+												? "default"
+												: "secondary"
+										}
+										data-slot="settings-identity-badge"
+									>
+										{identityBadge}
+									</Badge>
+									<Badge variant="outline">
+										{gamification.totalXp} XP •{" "}
+										{gamification.unlockedBadgeCount}/
+										{gamification.badges.length} {t.settings.badgesSuffix}
+									</Badge>
 								</div>
+								<CardDescription>
+									{profile.email.length > 0 ? `${profile.email} • ` : ""}
+									{t.settings.authenticatedDescription}
+								</CardDescription>
 							</div>
+						</div>
 
-							<div className="flex flex-wrap items-center gap-2.5">
-								{onOpenOnboarding !== undefined ? (
-									<Button
-										type="button"
-										size="xs"
-										variant="secondary"
-										data-slot="settings-reopen-onboarding-button"
-										onClick={onOpenOnboarding}
-									>
-										{t.settings.reopenOnboardingButton}
-									</Button>
-								) : null}
-								{onSignOut !== undefined ? (
-									<Button
-										type="button"
-										size="xs"
-										variant="secondary"
-										data-slot="settings-signout-button"
-										onClick={onSignOut}
-									>
-										{t.settings.signOutButton}
-									</Button>
-								) : null}
-							</div>
-						</CardHeader>
-						<CardContent className="space-y-6">
-							<Separator />
-							<div className="space-y-6" data-slot="academic-profile-settings-card">
-							<div className="grid gap-5 lg:grid-cols-[1fr_200px_1.6fr]">
+						<div className="flex flex-wrap items-center gap-2.5">
+							{onOpenOnboarding !== undefined ? (
+								<Button
+									type="button"
+									size="xs"
+									variant="secondary"
+									data-slot="settings-reopen-onboarding-button"
+									onClick={onOpenOnboarding}
+								>
+									{t.settings.reopenOnboardingButton}
+								</Button>
+							) : null}
+							{onSignOut !== undefined ? (
+								<Button
+									type="button"
+									size="xs"
+									variant="secondary"
+									data-slot="settings-signout-button"
+									onClick={() => setIsSignOutDialogOpen(true)}
+								>
+									{t.settings.signOutButton}
+								</Button>
+							) : null}
+						</div>
+					</CardHeader>
+					<CardContent className="space-y-6">
+						<Separator />
+						<div
+							className="space-y-5"
+							data-slot="academic-profile-settings-card"
+						>
+							<div className="grid gap-5 sm:grid-cols-2">
 								<div className="space-y-2">
 									<label
 										htmlFor="settings-profile-name"
@@ -360,51 +346,6 @@ export function UserSettingsScreen({
 
 								<div className="space-y-2">
 									<label
-										htmlFor="settings-profile-grade"
-										className="text-xs font-semibold text-foreground"
-									>
-										{t.settings.gradeTrackLabel}
-									</label>
-									<Select.Root
-										value={draftGrade}
-										onValueChange={(nextGrade) => {
-											if (nextGrade !== null) {
-												setDraftGrade(nextGrade)
-											}
-										}}
-									>
-										<Select.Trigger
-											id="settings-profile-grade"
-											data-slot="profile-grade-select"
-											aria-label={t.settings.gradeTrackLabel}
-											className="w-full"
-										>
-											<Select.Value>
-												{formatGradeOrTrackLabel(draftGrade, locale)}
-											</Select.Value>
-											<Select.Icon />
-										</Select.Trigger>
-										<Select.Portal>
-											<Select.Positioner>
-												<Select.Popup>
-													<Select.List>
-														{ALL_STUDENT_GRADE_TRACKS.map((grade) => (
-															<Select.Item key={grade} value={grade}>
-																<Select.ItemText>
-																	{formatGradeOrTrackLabel(grade, locale)}
-																</Select.ItemText>
-																<Select.ItemIndicator>✓</Select.ItemIndicator>
-															</Select.Item>
-														))}
-													</Select.List>
-												</Select.Popup>
-											</Select.Positioner>
-										</Select.Portal>
-									</Select.Root>
-								</div>
-
-								<div className="space-y-2">
-									<label
 										htmlFor="settings-profile-school"
 										className="text-xs font-semibold text-foreground"
 									>
@@ -415,35 +356,14 @@ export function UserSettingsScreen({
 										inputDataSlot="profile-school-input"
 										value={draftSchool}
 										onValueChange={setDraftSchool}
-										gradeOrTrack={draftGrade}
+										gradeOrTrack={profile.gradeOrTrack}
 										locale={locale}
 										placeholder={t.settings.schoolPlaceholder}
 									/>
 								</div>
 							</div>
 
-							<div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-								<div className="flex flex-wrap items-center gap-2.5">
-									<span className="text-xs font-semibold text-foreground">
-										{t.settings.focusSubjectsPrefix}
-									</span>
-									{PROFILE_FOCUS_SUBJECTS.map((subj) => {
-										const isSelected = draftSubjects.includes(subj)
-										return (
-											<Button
-												key={subj}
-												type="button"
-												size="xs"
-												data-slot="profile-subject-toggle"
-												variant={isSelected ? "default" : "secondary"}
-												onClick={() => toggleDraftSubject(subj)}
-											>
-												{formatSubjectLabel(subj, locale)}
-											</Button>
-										)
-									})}
-								</div>
-
+							<div className="flex justify-end">
 								<Button
 									type="button"
 									size="sm"
@@ -452,20 +372,16 @@ export function UserSettingsScreen({
 									onClick={() => {
 										const cleanName = draftName.trim() || profile.displayName
 										const cleanSchool = draftSchool.trim() || profile.schoolName
-										preferencesForm.setFieldValue("gradeOrTrack", draftGrade)
-										preferencesForm.setFieldValue("focusSubjects", [
-											...draftSubjects
-										])
 										onSaveAcademicProfile({
 											displayName: cleanName,
-											gradeOrTrack: draftGrade,
+											gradeOrTrack: profile.gradeOrTrack,
 											schoolName: cleanSchool,
-											focusSubjects: draftSubjects
+											focusSubjects: activeProfileSubjects
 										})
 										setProfileStatusMessage(
 											t.settings.savedAcademicStatusFormat(
 												cleanName,
-												formatGradeOrTrackLabel(draftGrade, locale),
+												formatGradeOrTrackLabel(profile.gradeOrTrack, locale),
 												cleanSchool
 											)
 										)
@@ -474,13 +390,19 @@ export function UserSettingsScreen({
 									{t.settings.saveAcademicButton}
 								</Button>
 							</div>
-							</div>
-							<Separator />
-							<div className="space-y-5" data-slot="teacher-verification-settings-card">
-							<div className="flex flex-wrap items-center justify-between gap-2">
-								<h3 className="text-sm font-semibold text-foreground">
-									{t.settings.teacherCardTitle}
-								</h3>
+						</div>
+
+						<Separator />
+
+						<details
+							open={
+								profile.accountRole === "teacher" ||
+								profile.teacherVerificationStatus !== "none"
+							}
+							className="rounded border border-border bg-muted/15 p-3.5"
+						>
+							<summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-xs font-semibold text-foreground select-none">
+								<span>{t.settings.teacherDisclosureSummary}</span>
 								<Badge
 									variant={
 										profile.teacherVerificationStatus === "verified"
@@ -494,88 +416,92 @@ export function UserSettingsScreen({
 										t.settings
 									)}
 								</Badge>
-							</div>
-							<p className="text-xs leading-relaxed text-muted-foreground">
-								{t.settings.teacherCardDescription}
-							</p>
-							<div className="grid gap-5 sm:grid-cols-2">
-								<div className="space-y-2">
-									<label
-										htmlFor="settings-teacher-email"
-										className="text-xs font-semibold text-foreground"
-									>
-										{t.settings.teacherEmailLabel}
-									</label>
-									<Input
-										id="settings-teacher-email"
-										data-slot="teacher-email-input"
-										value={draftTeacherEmail}
-										onChange={(e) =>
-											setDraftTeacherEmail(e.currentTarget.value)
-										}
-										placeholder={t.settings.teacherEmailPlaceholder}
-									/>
+							</summary>
+							<div
+								className="mt-4 space-y-5"
+								data-slot="teacher-verification-settings-card"
+							>
+								<p className="text-xs leading-relaxed text-muted-foreground">
+									{t.settings.teacherCardDescription}
+								</p>
+								<div className="grid gap-5 sm:grid-cols-2">
+									<div className="space-y-2">
+										<label
+											htmlFor="settings-teacher-email"
+											className="text-xs font-semibold text-foreground"
+										>
+											{t.settings.teacherEmailLabel}
+										</label>
+										<Input
+											id="settings-teacher-email"
+											data-slot="teacher-email-input"
+											value={draftTeacherEmail}
+											onChange={(e) =>
+												setDraftTeacherEmail(e.currentTarget.value)
+											}
+											placeholder={t.settings.teacherEmailPlaceholder}
+										/>
+									</div>
+
+									<div className="space-y-2">
+										<label
+											htmlFor="settings-teacher-credential"
+											className="text-xs font-semibold text-foreground"
+										>
+											{t.settings.teacherCredentialLabel}
+										</label>
+										<Input
+											id="settings-teacher-credential"
+											data-slot="teacher-credential-input"
+											value={draftCredentialNote}
+											onChange={(e) =>
+												setDraftCredentialNote(e.currentTarget.value)
+											}
+											placeholder={t.settings.teacherCredentialPlaceholder}
+										/>
+									</div>
 								</div>
 
-								<div className="space-y-2">
-									<label
-										htmlFor="settings-teacher-credential"
-										className="text-xs font-semibold text-foreground"
+								<div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+									<span className="text-xs text-muted-foreground">
+										{t.settings.teacherEndorsementHint}
+									</span>
+									<Button
+										type="button"
+										size="sm"
+										variant="secondary"
+										data-slot="submit-teacher-verification-button"
+										onClick={() => {
+											const cleanName = draftName.trim() || profile.displayName
+											const cleanEmail =
+												draftTeacherEmail.trim() || profile.email
+											const cleanSchool =
+												draftSchool.trim() || profile.schoolName
+											const cleanCredential =
+												draftCredentialNote.trim() ||
+												t.settings.teacherDefaultCredentialNote
+											onSubmitTeacherVerification({
+												displayName: cleanName,
+												email: cleanEmail,
+												schoolName: cleanSchool,
+												focusSubjects: activeProfileSubjects,
+												credentialNote: cleanCredential
+											})
+											setProfileStatusMessage(
+												t.settings.teacherSubmittedStatusFormat(cleanName)
+											)
+										}}
 									>
-										{t.settings.teacherCredentialLabel}
-									</label>
-									<Input
-										id="settings-teacher-credential"
-										data-slot="teacher-credential-input"
-										value={draftCredentialNote}
-										onChange={(e) =>
-											setDraftCredentialNote(e.currentTarget.value)
-										}
-										placeholder={t.settings.teacherCredentialPlaceholder}
-									/>
+										{t.settings.teacherSubmitButton}
+									</Button>
 								</div>
 							</div>
-
-							<div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-								<span className="text-xs text-muted-foreground">
-									{t.settings.teacherEndorsementHint}
-								</span>
-								<Button
-									type="button"
-									size="sm"
-									variant="secondary"
-									data-slot="submit-teacher-verification-button"
-									onClick={() => {
-										const cleanName = draftName.trim() || profile.displayName
-										const cleanEmail = draftTeacherEmail.trim() || profile.email
-										const cleanSchool = draftSchool.trim() || profile.schoolName
-										const cleanCredential =
-											draftCredentialNote.trim() ||
-											t.settings.teacherDefaultCredentialNote
-										onSubmitTeacherVerification({
-											displayName: cleanName,
-											email: cleanEmail,
-											schoolName: cleanSchool,
-											focusSubjects: draftSubjects,
-											credentialNote: cleanCredential
-										})
-										setProfileStatusMessage(
-											t.settings.teacherSubmittedStatusFormat(cleanName)
-										)
-									}}
-								>
-									{t.settings.teacherSubmitButton}
-								</Button>
-							</div>
-							</div>
-						</CardContent>
-					</Card>
-				</>
+						</details>
+					</CardContent>
+				</Card>
 			)}
 
-			<Card
-				data-slot="learning-preferences-settings-card"
-			>
+			<Card data-slot="learning-preferences-settings-card">
 				<CardHeader>
 					<CardTitle>{t.settings.preferencesCardTitle}</CardTitle>
 					<CardDescription>
@@ -916,6 +842,7 @@ export function UserSettingsScreen({
 							type="button"
 							size="sm"
 							variant="secondary"
+							data-slot="settings-open-ai-setup-button"
 							onClick={onOpenByokDrawer}
 						>
 							{t.nav.byok}
@@ -923,6 +850,22 @@ export function UserSettingsScreen({
 					</div>
 				</CardContent>
 			</Card>
+
+			{onSignOut !== undefined ? (
+				<ConfirmAlertDialog
+					open={isSignOutDialogOpen}
+					onOpenChange={setIsSignOutDialogOpen}
+					title={t.settings.signOutConfirmTitle}
+					description={t.settings.signOutConfirmDescription}
+					cancelLabel={t.settings.signOutCancelAction}
+					confirmLabel={t.settings.signOutConfirmAction}
+					confirmVariant="destructive"
+					agentConfirm="Signs out of the student account and clears stored AI Tutor keys"
+					onConfirm={() => {
+						onSignOut()
+					}}
+				/>
+			) : null}
 		</section>
 	)
 }
