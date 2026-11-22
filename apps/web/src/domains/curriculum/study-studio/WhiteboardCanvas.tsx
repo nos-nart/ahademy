@@ -177,6 +177,7 @@ export interface WhiteboardCanvasProps {
 	readonly view?: WhiteboardScene["view"] | undefined
 	readonly surface?: StudyStudioSurface | undefined
 	readonly draftElementId?: string | null | undefined
+	readonly selectedIds?: ReadonlyArray<string> | undefined
 	readonly erasingIds?: ReadonlySet<string> | undefined
 	readonly eraserTrailPoints?:
 		| ReadonlyArray<readonly [number, number]>
@@ -211,6 +212,7 @@ export function WhiteboardCanvas({
 	view,
 	surface = "embedded",
 	draftElementId,
+	selectedIds,
 	erasingIds,
 	eraserTrailPoints,
 	eraserTrailPathRef,
@@ -230,6 +232,10 @@ export function WhiteboardCanvas({
 	const viewY = view?.y ?? 0
 	const viewZoom = view?.zoom ?? 1
 	const elementsById = createWhiteboardElementsMap(elements)
+	const selectedIdSet =
+		selectedIds !== undefined && selectedIds.length > 0
+			? new Set(selectedIds)
+			: null
 	const resolvedContainerRef = containerRef ?? canvasContainerRef
 	const trailD = buildTrailPathD(eraserTrailPoints)
 
@@ -516,6 +522,34 @@ export function WhiteboardCanvas({
 							</g>
 						)
 					})}
+
+					{selectedIdSet !== null
+						? elements.map((el) => {
+								if (!selectedIdSet.has(el.id) || erasingIds?.has(el.id)) {
+									return null
+								}
+								const bounds = getWhiteboardElementBounds(el, elementsById)
+								const zoom = viewZoom || 1
+								const pad = 6 / zoom
+								return (
+									<rect
+										key={`selection-${el.id}`}
+										data-slot="whiteboard-selection-box"
+										data-selected-element={el.id}
+										x={bounds.x - pad}
+										y={bounds.y - pad}
+										width={bounds.width + pad * 2}
+										height={bounds.height + pad * 2}
+										rx={2 / zoom}
+										fill="none"
+										stroke="var(--color-primary-border)"
+										strokeWidth={1.5 / zoom}
+										strokeDasharray={`${5 / zoom} ${3 / zoom}`}
+										className="pointer-events-none"
+									/>
+								)
+							})
+						: null}
 
 					<path
 						ref={eraserTrailPathRef}

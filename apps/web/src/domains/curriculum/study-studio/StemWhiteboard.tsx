@@ -1,4 +1,5 @@
 import {
+	applyWhiteboardStrokeStyleToElements,
 	applyWhiteboardZoom,
 	createWhiteboardElementsMap,
 	cycleWhiteboardBackground,
@@ -18,7 +19,8 @@ import {
 	StemWhiteboardMachine,
 	type StudyStudioSurface,
 	WHITEBOARD_ZOOM_STEP,
-	type WhiteboardScene
+	type WhiteboardScene,
+	type WhiteboardStrokeStyle
 } from "@ahademy/domain"
 import { Button, Input } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
@@ -215,7 +217,18 @@ function StemWhiteboardBody({
 	const strokeColor = rootSnapshot?.strokeColor ?? DEFAULT_WHITEBOARD_STYLE.stroke
 	const strokeWidth =
 		rootSnapshot?.strokeWidth ?? DEFAULT_WHITEBOARD_STYLE.strokeWidth
+	const strokeStyle =
+		rootSnapshot?.strokeStyle ?? DEFAULT_WHITEBOARD_STYLE.strokeStyle
+	const selectedIds = rootSnapshot?.selectedIds ?? []
 	const draftElement = rootSnapshot?.draftElement ?? null
+	const selectedSingleElement =
+		selectedIds.length === 1
+			? present.elements.find((el) => el.id === selectedIds[0])
+			: undefined
+	const displayedStrokeStyle: WhiteboardStrokeStyle =
+		selectedSingleElement !== undefined && selectedSingleElement.type !== "text"
+			? selectedSingleElement.strokeStyle
+			: strokeStyle
 
 	const nextSeqRef = useRef(1)
 	const whiteboardRootRef = useRef<HTMLDivElement | null>(null)
@@ -298,6 +311,18 @@ function StemWhiteboardBody({
 	const commitScene = (nextScene: WhiteboardScene) => {
 		send(StemWhiteboardEvents.PushScene({ scene: nextScene }))
 		onSceneChange?.(nextScene)
+	}
+
+	const handleSelectStrokeStyle = (nextStyle: WhiteboardStrokeStyle) => {
+		const applied = applyWhiteboardStrokeStyleToElements(
+			present,
+			selectedIds,
+			nextStyle
+		)
+		send(StemWhiteboardEvents.SelectStrokeStyle({ strokeStyle: nextStyle }))
+		if (applied.changed) {
+			onSceneChange?.(applied.scene)
+		}
 	}
 
 	const handleCycleBackground = () => {
@@ -524,8 +549,26 @@ function StemWhiteboardBody({
 		})
 	}
 
+	const isComposingNewText =
+		draftElement !== null &&
+		draftElement.type === "text" &&
+		moveTargetRef.current === null
+
 	const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
 		if (isEditableEventTarget(event.target)) {
+			return
+		}
+		if (
+			!event.metaKey &&
+			!event.ctrlKey &&
+			!event.altKey &&
+			event.key.toLowerCase() === "d" &&
+			!isComposingNewText
+		) {
+			event.preventDefault()
+			handleSelectStrokeStyle(
+				displayedStrokeStyle === "dashed" ? "solid" : "dashed"
+			)
 			return
 		}
 		if (event.code === "Space" || event.key === " ") {
@@ -646,6 +689,8 @@ function StemWhiteboardBody({
 					origY: hit.y
 				}
 				send(StemWhiteboardEvents.UpdateDraft({ draft: hit }))
+			} else if (selectedIds.length > 0) {
+				send(StemWhiteboardEvents.SelectElements({ ids: [] }))
 			}
 			return
 		}
@@ -718,7 +763,7 @@ function StemWhiteboardBody({
 						fill: "none",
 						fillStyle: "solid",
 						strokeWidth,
-						strokeStyle: "solid",
+						strokeStyle,
 						roughness: 1,
 						edges: "round",
 						opacity: 100,
@@ -750,7 +795,7 @@ function StemWhiteboardBody({
 				fill: "none" as const,
 				fillStyle: "hachure" as const,
 				strokeWidth,
-				strokeStyle: "solid" as const,
+				strokeStyle,
 				roughness: 1,
 				edges: "round" as const,
 				opacity: 100,
@@ -1058,10 +1103,6 @@ function StemWhiteboardBody({
 		draftElement !== null && moveTargetRef.current === null
 			? draftElement.id
 			: null
-	const isComposingNewText =
-		draftElement !== null &&
-		draftElement.type === "text" &&
-		moveTargetRef.current === null
 
 	const textComposerControls = isComposingNewText ? (
 		<>
@@ -1149,6 +1190,7 @@ function StemWhiteboardBody({
 			activeTool={activeTool}
 			strokeColor={strokeColor}
 			strokeWidth={strokeWidth}
+			strokeStyle={displayedStrokeStyle}
 			background={present.background}
 			zoom={activeView.zoom}
 			canUndo={past.length > 0}
@@ -1163,6 +1205,7 @@ function StemWhiteboardBody({
 			onSelectStrokeWidth={(width) =>
 				send(StemWhiteboardEvents.SelectStrokeWidth({ width }))
 			}
+			onSelectStrokeStyle={handleSelectStrokeStyle}
 			onCycleBackground={handleCycleBackground}
 			onZoomIn={() =>
 				handleAdjustZoom({
@@ -1212,6 +1255,7 @@ function StemWhiteboardBody({
 					elements={allElements}
 					view={present.view}
 					draftElementId={activeDraftId}
+					selectedIds={selectedIds}
 					eraserTrailPathRef={eraserTrailPathRef}
 					viewportGroupRef={viewportGroupRef}
 					containerRef={attachCanvasContainer}
@@ -1262,6 +1306,7 @@ function StemWhiteboardBody({
 				elements={allElements}
 				view={present.view}
 				draftElementId={activeDraftId}
+				selectedIds={selectedIds}
 				eraserTrailPathRef={eraserTrailPathRef}
 				viewportGroupRef={viewportGroupRef}
 				containerRef={attachCanvasContainer}

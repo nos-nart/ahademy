@@ -5,6 +5,7 @@ import {
 	type WhiteboardColor,
 	type WhiteboardElement,
 	type WhiteboardElementType,
+	type WhiteboardStrokeStyle,
 	type WhiteboardToolKindSchema
 } from "@ahademy/domain"
 import { getStroke } from "perfect-freehand"
@@ -91,6 +92,12 @@ export const WHITEBOARD_COPY = {
 		backgroundNone: "Nền trống",
 		cycleBackground: "Đổi kiểu nền",
 		toolbarAria: "Thanh công cụ Bảng nháp STEM",
+		strokeStyleGroupAria: "Kiểu nét vẽ",
+		strokeStyles: {
+			solid: "Nét liền",
+			dashed: "Nét đứt",
+			dotted: "Nét chấm"
+		} satisfies Readonly<Record<WhiteboardStrokeStyle, string>>,
 		clearConfirmTitle: "Xóa toàn bộ nét vẽ trên bảng?",
 		clearConfirmDescription:
 			"Hành động này sẽ làm trống toàn bộ bảng nháp hiện tại. Bạn có thể bấm Hoàn tác nếu muốn khôi phục.",
@@ -136,6 +143,12 @@ export const WHITEBOARD_COPY = {
 		backgroundNone: "Plain background",
 		cycleBackground: "Cycle canvas grid",
 		toolbarAria: "STEM Whiteboard tools",
+		strokeStyleGroupAria: "Stroke style",
+		strokeStyles: {
+			solid: "Solid",
+			dashed: "Dashed",
+			dotted: "Dotted"
+		} satisfies Readonly<Record<WhiteboardStrokeStyle, string>>,
 		clearConfirmTitle: "Clear all drawings on this board?",
 		clearConfirmDescription:
 			"This clears all shapes from the current board. You can still click Undo afterward.",
@@ -267,6 +280,48 @@ function buildFreehandPaths(
 	return [{ role: "ink", d: dString }]
 }
 
+const roundPathCoord = (value: number): number => Math.round(value * 100) / 100
+
+export function buildDashedFreehandCenterlinePath(
+	element: Extract<WhiteboardElement, { readonly type: "freedraw" }>
+): ReadonlyArray<WhiteboardShapePath> {
+	if (element.points.length === 0) {
+		return []
+	}
+	const first = element.points[0]
+	if (first === undefined) {
+		return []
+	}
+	if (element.points.length === 1) {
+		return [buildFreehandDotPath(first[0], first[1], element.strokeWidth)]
+	}
+	const parts: Array<string> = [
+		`M ${roundPathCoord(first[0])} ${roundPathCoord(first[1])}`
+	]
+	for (let i = 1; i < element.points.length - 1; i++) {
+		const curr = element.points[i]
+		const next = element.points[i + 1]
+		if (curr !== undefined && next !== undefined) {
+			const midX = roundPathCoord((curr[0] + next[0]) / 2)
+			const midY = roundPathCoord((curr[1] + next[1]) / 2)
+			parts.push(
+				`Q ${roundPathCoord(curr[0])} ${roundPathCoord(curr[1])} ${midX} ${midY}`
+			)
+		}
+	}
+	const last = element.points[element.points.length - 1]
+	if (last !== undefined) {
+		parts.push(`L ${roundPathCoord(last[0])} ${roundPathCoord(last[1])}`)
+	}
+	return [
+		{
+			role: "stroke",
+			d: parts.join(" "),
+			width: element.strokeWidth
+		}
+	]
+}
+
 export function describeWhiteboardElementPaths(
 	element: WhiteboardElement,
 	elementsById?: ReadonlyMap<string, WhiteboardElement>,
@@ -282,6 +337,10 @@ export function describeWhiteboardElementPaths(
 
 	switch (element.type) {
 		case "freedraw":
+			if (element.strokeStyle !== "solid" && element.points.length >= 2) {
+				const paths = buildDashedFreehandCenterlinePath(element)
+				return dash !== undefined ? { dash, paths } : { paths }
+			}
 			return { paths: buildFreehandPaths(element, isDraft) }
 		case "rectangle":
 			return {

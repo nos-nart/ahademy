@@ -1,14 +1,17 @@
 import {
 	type StudyStudioSurface,
 	WHITEBOARD_COLORS,
+	WHITEBOARD_STROKE_STYLES,
 	type WhiteboardBackground,
-	type WhiteboardColor
+	type WhiteboardColor,
+	type WhiteboardStrokeStyle
 } from "@ahademy/domain"
 import {
 	Button,
 	ButtonGroup,
 	buttonVariants,
 	UiAlertDialog,
+	UiSegmentedControl,
 	UiToolbar
 } from "@ahademy/ui"
 import {
@@ -126,12 +129,87 @@ function WhiteboardClearAction({
 	)
 }
 
+function parseWhiteboardStrokeStyle(
+	value: string | null
+): WhiteboardStrokeStyle | undefined {
+	if (value === "solid" || value === "dashed" || value === "dotted") {
+		return value
+	}
+	return undefined
+}
+
+function StrokeStyleControl({
+	copy,
+	surface,
+	strokeStyle,
+	onSelectStrokeStyle
+}: {
+	readonly copy: WhiteboardCopy
+	readonly surface: StudyStudioSurface
+	readonly strokeStyle: WhiteboardStrokeStyle
+	readonly onSelectStrokeStyle: (strokeStyle: WhiteboardStrokeStyle) => void
+}) {
+	return (
+		<UiSegmentedControl.Root
+			aria-label={copy.strokeStyleGroupAria}
+			dataControlId="whiteboard-stroke-style"
+			value={strokeStyle}
+			onValueChange={(nextValue) => {
+				const parsed = parseWhiteboardStrokeStyle(nextValue)
+				if (parsed !== undefined) {
+					onSelectStrokeStyle(parsed)
+				}
+			}}
+			className={surface === "canvas" ? "h-8" : "h-7"}
+		>
+			{WHITEBOARD_STROKE_STYLES.map((style) => (
+				<UiSegmentedControl.Item
+					key={style}
+					value={style}
+					dataItemId={`whiteboard-stroke-style-${style}`}
+					title={
+						style === "dashed"
+							? `${copy.strokeStyles[style]} (D)`
+							: copy.strokeStyles[style]
+					}
+					className="h-full px-2"
+				>
+					<svg
+						viewBox="0 0 18 14"
+						className="h-3.5 w-4.5"
+						aria-hidden="true"
+					>
+						<line
+							x1="1.5"
+							y1="7"
+							x2="16.5"
+							y2="7"
+							stroke="currentColor"
+							strokeWidth="2"
+							strokeLinecap="round"
+							strokeDasharray={
+								style === "dashed"
+									? "4 3.5"
+									: style === "dotted"
+										? "1 3.5"
+										: undefined
+							}
+						/>
+					</svg>
+					<span className="sr-only">{copy.strokeStyles[style]}</span>
+				</UiSegmentedControl.Item>
+			))}
+		</UiSegmentedControl.Root>
+	)
+}
+
 export interface WhiteboardToolbarProps {
 	readonly copy: WhiteboardCopy
 	readonly surface?: StudyStudioSurface | undefined
 	readonly activeTool: WhiteboardToolKind
 	readonly strokeColor: WhiteboardColor
 	readonly strokeWidth: number
+	readonly strokeStyle: WhiteboardStrokeStyle
 	readonly background: WhiteboardBackground
 	readonly zoom: number
 	readonly canUndo: boolean
@@ -139,6 +217,7 @@ export interface WhiteboardToolbarProps {
 	readonly onSelectTool: (tool: WhiteboardToolKind) => void
 	readonly onSelectColor: (color: WhiteboardColor) => void
 	readonly onSelectStrokeWidth: (width: number) => void
+	readonly onSelectStrokeStyle: (strokeStyle: WhiteboardStrokeStyle) => void
 	readonly onCycleBackground: () => void
 	readonly onZoomIn: () => void
 	readonly onZoomOut: () => void
@@ -157,6 +236,7 @@ export function WhiteboardToolbar({
 	activeTool,
 	strokeColor,
 	strokeWidth,
+	strokeStyle,
 	background,
 	zoom,
 	canUndo,
@@ -164,6 +244,7 @@ export function WhiteboardToolbar({
 	onSelectTool,
 	onSelectColor,
 	onSelectStrokeWidth,
+	onSelectStrokeStyle,
 	onCycleBackground,
 	onZoomIn,
 	onZoomOut,
@@ -251,6 +332,13 @@ export function WhiteboardToolbar({
 							</ButtonGroup>
 						</div>
 					</UiToolbar.Root>
+
+					<StrokeStyleControl
+						copy={copy}
+						surface={surface}
+						strokeStyle={strokeStyle}
+						onSelectStrokeStyle={onSelectStrokeStyle}
+					/>
 
 					<div data-slot="whiteboard-viewport-controls" className="max-w-full">
 						<ButtonGroup className="max-w-full flex-wrap">
@@ -441,6 +529,15 @@ export function WhiteboardToolbar({
 						{w}px
 					</Button>
 				))}
+
+				<div className="mx-1 h-4 w-px bg-border" />
+
+				<StrokeStyleControl
+					copy={copy}
+					surface={surface}
+					strokeStyle={strokeStyle}
+					onSelectStrokeStyle={onSelectStrokeStyle}
+				/>
 
 				<div className="mx-1 h-4 w-px bg-border" />
 
