@@ -202,12 +202,27 @@ export interface UiSdkPrimitiveHandle<
 	readonly api: Api
 }
 
+export type UiSdkPartEventHandler = (
+	event: React.SyntheticEvent<HTMLElement>
+) => void
+
 export type UiSdkPartElementProps = Record<string, unknown> & {
 	readonly ref: (el: HTMLElement | null) => void
 	readonly style?: React.CSSProperties | undefined
 	readonly className?: string | undefined
 	readonly htmlFor?: string | undefined
 	readonly tabIndex?: number | undefined
+	readonly onClick?: UiSdkPartEventHandler | undefined
+	readonly onKeyDown?: UiSdkPartEventHandler | undefined
+	readonly onKeyUp?: UiSdkPartEventHandler | undefined
+	readonly onFocus?: UiSdkPartEventHandler | undefined
+	readonly onBlur?: UiSdkPartEventHandler | undefined
+	readonly onInput?: UiSdkPartEventHandler | undefined
+	readonly onChange?: UiSdkPartEventHandler | undefined
+}
+
+type MutableUiSdkPartElementProps = {
+	-readonly [K in keyof UiSdkPartElementProps]: UiSdkPartElementProps[K]
 }
 
 export interface UiSdkPartResult<SlotPublicState> {
@@ -464,7 +479,7 @@ export function useUiSdkPart<
 	)
 	const partHandlers = handlers(part)
 
-	const elementProps: UiSdkPartElementProps = {
+	const elementProps: MutableUiSdkPartElementProps = {
 		ref: partRef
 	}
 	convertAttrsToReactProps(computed.rawAttrs, elementProps)
