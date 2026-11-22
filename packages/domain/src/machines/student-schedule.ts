@@ -493,6 +493,27 @@ const isValidSubmitEditorDialog = (
 	(event.mode === "create" ||
 		resolveEditTargetEntry(root, event.entryId) !== undefined)
 
+const resolveMonotonicTimestamp = (
+	root: StudentScheduleRootData,
+	explicitTimestamp: number | undefined
+): number => {
+	if (explicitTimestamp !== undefined) {
+		return explicitTimestamp
+	}
+	let floor = root.nextSeq
+	for (const entry of root.entries) {
+		if (entry.updatedAtEpochMs >= floor) {
+			floor = entry.updatedAtEpochMs + 1
+		}
+	}
+	for (const override of root.overrides) {
+		if (override.updatedAtEpochMs >= floor) {
+			floor = override.updatedAtEpochMs + 1
+		}
+	}
+	return floor
+}
+
 const planSubmitEditorDialog = (
 	root: StudentScheduleRootData,
 	event: {
@@ -521,7 +542,7 @@ const planSubmitEditorDialog = (
 	}
 ): MutationPlanResult => {
 	const seq = root.nextSeq
-	const timestamp = event.updatedAtEpochMs ?? seq
+	const timestamp = resolveMonotonicTimestamp(root, event.updatedAtEpochMs)
 
 	if (event.mode === "create") {
 		const allocated =
@@ -733,7 +754,7 @@ const planMoveOccurrence = (
 		date: event.targetDate,
 		startMinute: event.targetStartMinute,
 		endMinute: event.targetEndMinute,
-		updatedAtEpochMs: event.updatedAtEpochMs ?? seq
+		updatedAtEpochMs: resolveMonotonicTimestamp(root, event.updatedAtEpochMs)
 	}
 	const nextEntries = root.entries.map((item) =>
 		item.entryId === existing.entryId ? updatedEntry : item
@@ -800,7 +821,7 @@ const planResizeOccurrence = (
 		...existing,
 		startMinute: event.targetStartMinute,
 		endMinute: event.targetEndMinute,
-		updatedAtEpochMs: event.updatedAtEpochMs ?? seq
+		updatedAtEpochMs: resolveMonotonicTimestamp(root, event.updatedAtEpochMs)
 	}
 	const nextEntries = root.entries.map((item) =>
 		item.entryId === existing.entryId ? updatedEntry : item
@@ -923,7 +944,7 @@ const planResolveRecurringScope = (
 	}
 
 	const seq = root.nextSeq
-	const timestamp = event.updatedAtEpochMs ?? seq
+	const timestamp = resolveMonotonicTimestamp(root, event.updatedAtEpochMs)
 	const existingOverride = findOverrideForOccurrence(
 		root.overrides,
 		pending.entryId,

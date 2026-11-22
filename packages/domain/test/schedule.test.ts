@@ -519,4 +519,77 @@ describe("projectScheduleRange, category totals, and Next Up selection", () => {
 		expect(sameDayBounds.effectiveUntil).toBe("2026-11-23")
 		expect(sameDayBounds.updatedAtEpochMs).toBe(0)
 	})
+
+	it("keeps one-off occurrenceKey stable across day moves and skips orphaned reschedules outside series bounds or weekdays", () => {
+		const oneOffMon: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.make("oneoff-stable-1"),
+			title: "Ôn Toán",
+			category: "study_block",
+			date: "2026-11-23",
+			startMinute: 480,
+			endMinute: 540,
+			updatedAtEpochMs: 100
+		}
+		const oneOffTue: ScheduleEntry = { ...oneOffMon, date: "2026-11-24" }
+		const monProjected = projectScheduleRange([oneOffMon], [], "2026-11-23", 6)
+		const tueProjected = projectScheduleRange([oneOffTue], [], "2026-11-23", 6)
+		expect(monProjected[0]?.occurrenceKey).toBe("oneoff:oneoff-stable-1")
+		expect(tueProjected[0]?.occurrenceKey).toBe(monProjected[0]?.occurrenceKey)
+
+		const wedOnlySeries: ScheduleEntry = {
+			_tag: "RecurringWeeklyEntry",
+			entryId: ScheduleEntryId.make("rec-wed-only"),
+			title: "Lý thuyết Hóa",
+			category: "school_class",
+			daysOfWeek: [3],
+			effectiveFrom: "2026-11-24",
+			effectiveUntil: "2026-11-28",
+			startMinute: 480,
+			endMinute: 540,
+			updatedAtEpochMs: 200
+		}
+		const orphanedOverrides: ReadonlyArray<ScheduleOverride> = [
+			{
+				_tag: "RescheduledOccurrence",
+				overrideId: ScheduleOverrideId.make("ovr-orphan-weekday"),
+				entryId: wedOnlySeries.entryId,
+				occurrenceDate: "2026-11-23",
+				replacementDate: "2026-11-26",
+				replacementStartMinute: 600,
+				replacementEndMinute: 660,
+				updatedAtEpochMs: 150
+			},
+			{
+				_tag: "RescheduledOccurrence",
+				overrideId: ScheduleOverrideId.make("ovr-orphan-until"),
+				entryId: wedOnlySeries.entryId,
+				occurrenceDate: "2026-12-02",
+				replacementDate: "2026-11-27",
+				replacementStartMinute: 600,
+				replacementEndMinute: 660,
+				updatedAtEpochMs: 151
+			},
+			{
+				_tag: "RescheduledOccurrence",
+				overrideId: ScheduleOverrideId.make("ovr-valid-wed"),
+				entryId: wedOnlySeries.entryId,
+				occurrenceDate: "2026-11-25",
+				replacementDate: "2026-11-26",
+				replacementStartMinute: 720,
+				replacementEndMinute: 780,
+				updatedAtEpochMs: 152
+			}
+		]
+
+		const projected = projectScheduleRange(
+			[wedOnlySeries],
+			orphanedOverrides,
+			"2026-11-23",
+			7
+		)
+		expect(projected).toHaveLength(1)
+		expect(projected[0]?.sourceOverrideId).toBe("ovr-valid-wed")
+		expect(projected[0]?.date).toBe("2026-11-26")
+	})
 })

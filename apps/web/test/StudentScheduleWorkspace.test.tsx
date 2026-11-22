@@ -512,4 +512,61 @@ describe("StudentScheduleWorkspace", () => {
 		})
 		expect(storage.getRaw()).toBeNull()
 	})
+
+	it("localizes mini-calendar headers in Vietnamese and records real epoch timestamps on created entries", async () => {
+		const storage = createMemoryStorageLayer()
+		const persistenceLayer = createSchedulePersistenceServiceLive().pipe(
+			Layer.provide(storage.layer)
+		)
+		const machineAtom = createStudentScheduleMachineAtom(persistenceLayer)
+		const registry = AtomRegistry.make()
+
+		const view = render(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<AhademyI18nProvider initialLocale="vi">
+					<StudentScheduleWorkspace
+						signedInUserId={null}
+						onBackToLearn={() => {}}
+						machineAtom={machineAtom}
+						todayIsoDate="2026-11-23"
+						currentMinute={420}
+						initialAnchorDate="2026-11-23"
+					/>
+				</AhademyI18nProvider>
+			</AhademyAtomRegistryProvider>
+		)
+
+		const miniCalendar = view.container.querySelector(
+			'[data-slot="schedule-mini-calendar"]'
+		) as HTMLElement
+		expect(miniCalendar.textContent).toMatch(/tháng 11/i)
+		expect(miniCalendar.textContent).not.toContain("November")
+
+		const beforeCreate = Date.now()
+		fireEvent.click(
+			view.container.querySelector('[data-slot="schedule-new-block-btn"]')!
+		)
+		await waitFor(() => {
+			expect(
+				document.body.querySelector('[data-slot="schedule-entry-dialog"]')
+			).not.toBeNull()
+		})
+		const titleInput = document.body.querySelector(
+			'[data-slot="schedule-form-title-input"]'
+		) as HTMLInputElement
+		fireEvent.change(titleInput, { target: { value: "Ôn tập Chương 1" } })
+		fireEvent.click(
+			document.body.querySelector('[data-slot="schedule-form-save-btn"]')!
+		)
+
+		await waitFor(() => {
+			expect(
+				view.container.querySelectorAll('[data-slot="schedule-span"]')
+			).toHaveLength(1)
+		})
+		const saved = storage.getSnapshot()
+		expect(saved.entries[0]?.updatedAtEpochMs).toBeGreaterThanOrEqual(
+			beforeCreate
+		)
+	})
 })

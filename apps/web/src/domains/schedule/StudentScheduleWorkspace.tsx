@@ -382,7 +382,13 @@ export function StudentScheduleWorkspace({
 			return []
 		}
 		const monthStart: IsoDateString = `${String(parts.year).padStart(4, "0")}-${String(parts.month).padStart(2, "0")}-01`
-		const monthProjected = projectScheduleRange(entries, overrides, monthStart, 35)
+		const calendarWindowStart = addDaysIsoDate(monthStart, -7)
+		const monthProjected = projectScheduleRange(
+			entries,
+			overrides,
+			calendarWindowStart,
+			46
+		)
 		const uniqueDates = new Set<IsoDateString>()
 		for (const item of monthProjected) {
 			if (visibleCategorySet.has(item.category)) {
@@ -391,6 +397,21 @@ export function StudentScheduleWorkspace({
 		}
 		return [...uniqueDates].map((iso) => isoDateToLocalDate(iso))
 	}, [anchorDate, entries, overrides, visibleCategorySet])
+
+	const miniCalendarFormatters = useMemo(() => {
+		const intlLocale = INTL_LOCALE_BY_LOCALE[locale]
+		const captionFormatter = new Intl.DateTimeFormat(intlLocale, {
+			month: "long",
+			year: "numeric"
+		})
+		const weekdayFormatter = new Intl.DateTimeFormat(intlLocale, {
+			weekday: "short"
+		})
+		return {
+			formatCaption: (month: Date) => captionFormatter.format(month),
+			formatWeekdayName: (date: Date) => weekdayFormatter.format(date)
+		}
+	}, [locale])
 
 	const anchorDateObject = useMemo(
 		() => isoDateToLocalDate(anchorDate),
@@ -480,6 +501,7 @@ export function StudentScheduleWorkspace({
 									weekStartsOn={1}
 									selected={anchorDateObject}
 									month={anchorDateObject}
+									formatters={miniCalendarFormatters}
 									onMonthChange={(nextMonth) => {
 										send(
 											StudentScheduleEvents.SetAnchorDate({
@@ -832,7 +854,8 @@ export function StudentScheduleWorkspace({
 											: {}),
 										targetDate,
 										targetStartMinute,
-										targetEndMinute
+										targetEndMinute,
+										updatedAtEpochMs: Date.now()
 									})
 								)
 							}
@@ -849,7 +872,8 @@ export function StudentScheduleWorkspace({
 											? { sourceOverrideId: occurrence.sourceOverrideId }
 											: {}),
 										targetStartMinute,
-										targetEndMinute
+										targetEndMinute,
+										updatedAtEpochMs: Date.now()
 									})
 								)
 							}
@@ -860,7 +884,8 @@ export function StudentScheduleWorkspace({
 										occurrenceDate: occurrence.occurrenceDate,
 										...(occurrence.sourceOverrideId !== undefined
 											? { sourceOverrideId: occurrence.sourceOverrideId }
-											: {})
+											: {}),
+										updatedAtEpochMs: Date.now()
 									})
 								)
 							}
@@ -886,7 +911,12 @@ export function StudentScheduleWorkspace({
 				overrides={overrides}
 				onClose={() => send(StudentScheduleEvents.CloseEditorDialog())}
 				onSubmit={(submission) =>
-					send(StudentScheduleEvents.SubmitEditorDialog(submission))
+					send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							...submission,
+							updatedAtEpochMs: Date.now()
+						})
+					)
 				}
 				onDelete={({ sourceEntryId, occurrenceDate, sourceOverrideId }) => {
 					send(StudentScheduleEvents.CloseEditorDialog())
@@ -894,7 +924,8 @@ export function StudentScheduleWorkspace({
 						StudentScheduleEvents.DeleteOccurrence({
 							sourceEntryId,
 							occurrenceDate,
-							...(sourceOverrideId !== undefined ? { sourceOverrideId } : {})
+							...(sourceOverrideId !== undefined ? { sourceOverrideId } : {}),
+							updatedAtEpochMs: Date.now()
 						})
 					)
 				}}
@@ -903,7 +934,12 @@ export function StudentScheduleWorkspace({
 			<RecurringScopeDialog
 				pendingAction={pendingRecurringScope}
 				onResolve={(choice) =>
-					send(StudentScheduleEvents.ResolveRecurringScope({ choice }))
+					send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice,
+							updatedAtEpochMs: Date.now()
+						})
+					)
 				}
 			/>
 		</section>

@@ -4075,4 +4075,83 @@ describe("StudentScheduleMachine", () => {
 		expect(wed?.locationOrLink).toBe("Phòng A201")
 		expect(wed?.notes).toBe("Mang máy tính bỏ túi")
 	})
+
+	it("advances fallback updatedAtEpochMs strictly above hydrated timestamps so post-reload edits win LWW cloud sync", async () => {
+		const originalEpochMs = 1_795_300_000_000
+		const seededEntry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.make("oneoff-lww-reload"),
+			title: "Original Study Block",
+			category: "study_block",
+			date: "2026-11-23",
+			startMinute: 480,
+			endMinute: 540,
+			updatedAtEpochMs: originalEpochMs
+		}
+		const userId = UserId.makeUnsafe("user-lww-reload")
+		const harness = createMockSchedulePersistenceHarness({
+			initialLocalRaw: encodeStudentScheduleSnapshotJson({
+				entries: [seededEntry],
+				overrides: []
+			}),
+			initialCloudByUser: {
+				[userId]: {
+					entries: [seededEntry],
+					overrides: []
+				}
+			}
+		})
+
+		const settled = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function* () {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 1
+					)
+
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "edit",
+							entryId: seededEntry.entryId,
+							occurrenceDate: "2026-11-23",
+							recurrenceKind: "OneOffEntry",
+							title: "Edited After Reload",
+							category: "study_block",
+							date: "2026-11-23",
+							startMinute: 480,
+							endMinute: 600
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries[0]?.title === "Edited After Reload"
+					)
+
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					return yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+
+		const merged = settled.state.value.entries[0]
+		expect(merged?.title).toBe("Edited After Reload")
+		expect(merged?.updatedAtEpochMs).toBeGreaterThan(originalEpochMs)
+		expect(harness.getCloudSnapshot(userId).entries[0]?.title).toBe(
+			"Edited After Reload"
+		)
+	})
 })

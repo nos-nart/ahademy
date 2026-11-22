@@ -109,7 +109,6 @@ export function projectScheduleRange(
 
 	const projected: Array<ProjectedScheduleOccurrence> = []
 
-	// Pass 1: expand base OneOffEntry and un-overridden RecurringWeeklyEntry occurrences in window
 	for (const date of windowDates) {
 		const dayOfWeek = getIsoWeekdayForDate(date)
 		for (const entry of entries) {
@@ -118,7 +117,7 @@ export function projectScheduleRange(
 					continue
 				}
 				projected.push({
-					occurrenceKey: `oneoff:${entry.entryId}:${date}`,
+					occurrenceKey: `oneoff:${entry.entryId}`,
 					sourceEntryId: entry.entryId,
 					isRecurring: false,
 					isOverride: false,
@@ -159,7 +158,6 @@ export function projectScheduleRange(
 
 			const override = overrideByKey.get(makeOverrideKey(entry.entryId, date))
 			if (override !== undefined) {
-				// CancelledOccurrence removes it; RescheduledOccurrence is placed in Pass 2
 				continue
 			}
 
@@ -187,7 +185,6 @@ export function projectScheduleRange(
 		}
 	}
 
-	// Pass 2: place RescheduledOccurrence overrides whose replacementDate lands in [startDate, endDate]
 	for (const override of overrideByKey.values()) {
 		if (override._tag !== "RescheduledOccurrence") {
 			continue
@@ -200,6 +197,23 @@ export function projectScheduleRange(
 		}
 		const parent = entryById.get(override.entryId)
 		if (parent === undefined || parent._tag !== "RecurringWeeklyEntry") {
+			continue
+		}
+		if (
+			parent.effectiveFrom !== undefined &&
+			compareIsoDateStrings(override.occurrenceDate, parent.effectiveFrom) < 0
+		) {
+			continue
+		}
+		if (
+			parent.effectiveUntil !== undefined &&
+			compareIsoDateStrings(override.occurrenceDate, parent.effectiveUntil) > 0
+		) {
+			continue
+		}
+		if (
+			!parent.daysOfWeek.includes(getIsoWeekdayForDate(override.occurrenceDate))
+		) {
 			continue
 		}
 

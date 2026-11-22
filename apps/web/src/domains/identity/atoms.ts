@@ -8,12 +8,14 @@ import {
 	type StudentGradeTrack,
 	type StudentLearningLoopState,
 	STUDENT_SCHEDULE_STORAGE_KEY,
+	StudentScheduleEvents,
 	type Subject,
 	type TeacherVerificationRequestRecord,
 	type UserAcademicProfile,
 	UserId
 } from "@ahademy/domain"
 import { AsyncResult, type AtomRegistry } from "effect/reactivity"
+import { StudentScheduleMachineAtom } from "../../shared/atom-runtime"
 import { clearByokBrowserStorage } from "../../shared/byok-storage"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
 import { storageServiceImplementation } from "../../shared/storage-service-live"
@@ -294,6 +296,12 @@ export function signOutUserInAtoms(
 ): StudentLearningLoopState {
 	clearByokBrowserStorage()
 	storageServiceImplementation.removeItem(STUDENT_SCHEDULE_STORAGE_KEY)
+	if (AsyncResult.isSuccess(registry.get(StudentScheduleMachineAtom.ref))) {
+		registry.set(
+			StudentScheduleMachineAtom.send,
+			StudentScheduleEvents.DetachSignedInUser()
+		)
+	}
 	const guestId = UserId.makeUnsafe("guest")
 	return updateStudentLearningLoopAtom(registry, () =>
 		createEmptyLearningLoopState(guestId)
