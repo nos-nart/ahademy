@@ -82,6 +82,7 @@ export interface ScheduleGridProps {
 
 export interface InternalScheduleSpan extends Span {
 	readonly isDraftCreate?: boolean | undefined
+	readonly isRecurring?: boolean | undefined
 }
 
 export interface ScheduleGridPrimitiveOptions {
@@ -173,7 +174,7 @@ const internalScheduleGridPrimitive = definePrimitive({
 		onDeleteCommit: "callback",
 		onSelectSpan: "callback"
 	},
-	controlled: ["spans", "minMinute", "maxMinute", "eventRoleDescription"],
+	controlled: ["spans"],
 	state: (options: ScheduleGridPrimitiveOptions): ScheduleGridPrimitiveState => ({
 		spans: options.spans ?? options.defaultSpans ?? [],
 		draft: null,
@@ -212,7 +213,10 @@ const internalScheduleGridPrimitive = definePrimitive({
 				label: (span) => context.options().labelForSpan(span),
 				set: (nextSpans, details) => {
 					const opts = context.options()
-					const commitUncontrolled = () =>
+					const prevSpan = context.store
+						.get()
+						.spans.find((item) => item.id === details.id)
+					const commitChange = () =>
 						change("spans", nextSpans, {
 							reason: details.reason,
 							...(details.event !== undefined ? { event: details.event } : {})
@@ -227,11 +231,15 @@ const internalScheduleGridPrimitive = definePrimitive({
 					if (details.action === "delete") {
 						opts.onDeleteCommit(details.id)
 						if (opts.spans === undefined) {
-							return commitUncontrolled()
+							return commitChange()
 						}
-						return (
-							details.reason === "move-key" || details.reason === "remove-press"
-						)
+						if (prevSpan?.isRecurring === true) {
+							return false
+						}
+						return details.reason === "move-key" ||
+							details.reason === "remove-press"
+							? commitChange()
+							: false
 					}
 					const changed = nextSpans.find((item) => item.id === details.id)
 					if (changed === undefined) {
@@ -240,16 +248,22 @@ const internalScheduleGridPrimitive = definePrimitive({
 					if (details.action === "move") {
 						opts.onMoveCommit(changed)
 						if (opts.spans === undefined) {
-							return commitUncontrolled()
+							return commitChange()
 						}
-						return details.reason === "move-key"
+						if (prevSpan?.isRecurring === true) {
+							return false
+						}
+						return details.reason === "move-key" ? commitChange() : false
 					}
 					if (details.action === "resize") {
 						opts.onResizeCommit(changed)
 						if (opts.spans === undefined) {
-							return commitUncontrolled()
+							return commitChange()
 						}
-						return details.reason === "move-key"
+						if (prevSpan?.isRecurring === true) {
+							return false
+						}
+						return details.reason === "move-key" ? commitChange() : false
 					}
 					return false
 				}
@@ -262,6 +276,9 @@ const internalScheduleGridPrimitive = definePrimitive({
 				context.options().onSelectSpan?.(spanId)
 			}
 		}
+	},
+	agent: {
+		actions: ["selectSpan"]
 	},
 	slots: (slot) => ({
 		root: slot({
@@ -403,7 +420,6 @@ function ScheduleGridSpanItem({
 			<div
 				{...spanPart.props}
 				data-slot="schedule-draft-block"
-				aria-label={`${copy.draftBlockLabel}, ${day.accessibleLabel} ${timeRangeLabel}`}
 				className="pointer-events-none absolute inset-x-0.5 z-20 flex flex-col justify-between overflow-hidden rounded-sm border-2 border-dashed border-primary-border bg-primary/15 px-2 py-1 text-xs font-medium text-foreground"
 			>
 				<span className="truncate font-semibold">{copy.draftBlockLabel}</span>
@@ -450,7 +466,7 @@ function ScheduleGridSpanItem({
 		>
 			<div
 				data-span-edge="start"
-				aria-label={copy.resizeStartLabel}
+				title={copy.resizeStartLabel}
 				className="absolute inset-x-0 top-0 h-1.5 cursor-ns-resize opacity-0 transition-opacity group-hover/span:bg-primary-border/35 group-hover/span:opacity-100"
 			/>
 
@@ -496,7 +512,7 @@ function ScheduleGridSpanItem({
 
 			<div
 				data-span-edge="end"
-				aria-label={copy.resizeEndLabel}
+				title={copy.resizeEndLabel}
 				className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize opacity-0 transition-opacity group-hover/span:bg-primary-border/35 group-hover/span:opacity-100"
 			/>
 		</div>
@@ -641,7 +657,8 @@ export function ScheduleGrid({
 				id: occurrence.occurrenceKey,
 				track: occurrence.date,
 				start: occurrence.startMinute,
-				end: occurrence.endMinute
+				end: occurrence.endMinute,
+				isRecurring: occurrence.isRecurring
 			})),
 		[occurrences]
 	)

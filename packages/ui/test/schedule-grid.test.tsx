@@ -5,6 +5,7 @@ import {
 	ScheduleEntryId
 } from "@ahademy/domain"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { createAgent } from "@ui-sdk/core/agent"
 import { checkDirection, checkServer, mount } from "@ui-sdk/core/testing"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
@@ -483,5 +484,80 @@ describe("ScheduleGrid", () => {
 		expect(ssrHtml).toContain('data-slot="schedule-grid"')
 		expect(ssrHtml).toContain("Toán 12")
 		expect(ssrHtml).toContain('aria-roledescription="schedule block"')
+	})
+
+	it("avoids premature deletion announcements for recurring spans and exposes selectSpan via @ui-sdk/core/agent", async () => {
+		const recurringDelete = vi.fn()
+		const recurringView = mount(
+			scheduleGridPrimitive,
+			{
+				spans: [
+					{
+						id: "recurring:rec-1:2026-11-23",
+						track: "2026-11-23",
+						start: 480,
+						end: 540,
+						isRecurring: true
+					}
+				],
+				tracks: ["2026-11-23", "2026-11-24"],
+				minMinute: 360,
+				maxMinute: 1320,
+				labelForSpan: () => "Vật lí tuần",
+				eventRoleDescription: "schedule block",
+				onDrawCommit: () => {},
+				onMoveCommit: () => {},
+				onResizeCommit: () => {},
+				onDeleteCommit: recurringDelete
+			},
+			`<root><track value="2026-11-23"><span value="recurring:rec-1:2026-11-23">Vật lí tuần</span></track><track value="2026-11-24"></track></root>`
+		)
+		try {
+			await recurringView.keys("Tab", "Delete")
+			expect(recurringDelete).toHaveBeenCalledWith("recurring:rec-1:2026-11-23")
+			expect(recurringView.announced).toHaveLength(0)
+		} finally {
+			recurringView.unmount()
+		}
+
+		const agent = createAgent()
+		const onSelect = vi.fn()
+		const occ = makeOccurrence({
+			occurrenceKey: "oneoff:agent-1",
+			title: "Giải tích 12",
+			date: "2026-11-23",
+			startMinute: 480,
+			endMinute: 540
+		})
+		render(
+			<ScheduleGrid
+				days={DAYS}
+				occurrences={[occ]}
+				viewMode="week"
+				copy={COPY}
+				onCreateRange={vi.fn()}
+				onMoveOccurrence={vi.fn()}
+				onResizeOccurrence={vi.fn()}
+				onSelectOccurrence={onSelect}
+			/>
+		)
+		const gridEntry = agent
+			.snapshot()
+			.find((entry) => entry.component === "schedule-grid" && !entry.offPage)
+		expect(gridEntry).toBeDefined()
+		expect(gridEntry?.label).toBe("Student weekly timetable")
+		expect(gridEntry?.actions).toContain("selectSpan")
+
+		const actResult = await agent.act({
+			steps: [
+				{
+					ref: "Student weekly timetable",
+					action: "selectSpan",
+					args: ["oneoff:agent-1"]
+				}
+			]
+		})
+		expect(actResult.ok).toBe(true)
+		expect(onSelect).toHaveBeenCalledWith(occ)
 	})
 })

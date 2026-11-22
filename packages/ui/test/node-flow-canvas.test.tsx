@@ -5,6 +5,7 @@ import {
 	type MindMapNode
 } from "@ahademy/domain"
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { createAgent } from "@ui-sdk/core/agent"
 import { checkServer, mount } from "@ui-sdk/core/testing"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
@@ -452,7 +453,7 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 		).not.toBeNull()
 	})
 
-	it("preserves small negative Shift-drags from unaligned auto-layout coordinates, selects on Space, and passes checkServer/checkDirection/SSR", async () => {
+	it("preserves small negative Shift-drags from unaligned auto-layout coordinates, selects on Space, and passes checkServer/LTR-RTL mount/SSR", async () => {
 		const unalignedRoot: MindMapNode = {
 			id: "0",
 			label: "Root",
@@ -621,5 +622,162 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 		)
 		expect(ssrHtml).toContain('data-slot="mind-map-canvas-viewport"')
 		expect(ssrHtml).toContain('data-mind-map-node-card="true"')
+	})
+
+	it("keeps off-grid children fixed on sub-grid parent Shift-drags, supports Delete from focused cross-link pill without Tab node side effects, and exposes @ui-sdk/core/agent actions", async () => {
+		const mixedRoot: MindMapNode = {
+			id: "0",
+			label: "Root",
+			category: "root",
+			position: { x: 240, y: 80 },
+			crossLinks: [
+				{
+					id: makeMindMapCrossLinkId("0.0", "0.1"),
+					fromNodeId: "0.0",
+					toNodeId: "0.1",
+					label: "Coupled link"
+				}
+			],
+			children: [
+				{
+					id: "0.0",
+					label: "Branch",
+					category: "eli5",
+					children: []
+				},
+				{
+					id: "0.1",
+					label: "Formula",
+					category: "formula",
+					position: { x: 480, y: 200 },
+					children: []
+				}
+			]
+		}
+		const expandedIds = new Set(["0"])
+		const layout = layoutMindMapTree(mixedRoot, expandedIds)
+		const formattedLabels = new Map<string, string>([
+			["0", "Root"],
+			["0.0", "Branch"],
+			["0.1", "Formula"]
+		])
+		const onMoveNodes = vi.fn()
+		const onSelectNode = vi.fn()
+		const onAddCrossLink = vi.fn()
+		const agent = createAgent()
+
+		const { container, unmount } = render(
+			<NodeFlowCanvas
+				root={mixedRoot}
+				layout={layout}
+				expandedIds={expandedIds}
+				selectedNodeId="0"
+				selectedCrossLinkId={null}
+				editingDraft={null}
+				surface="canvas"
+				hasManualPositions
+				formattedLabels={formattedLabels}
+				copy={{
+					...MIND_MAP_COPY.en,
+					expandBranch: MIND_MAP_COPY.en.expandAll,
+					collapseBranch: MIND_MAP_COPY.en.collapseAll
+				}}
+				onSelectNode={onSelectNode}
+				onSelectCrossLink={() => {}}
+				onToggleBranch={() => {}}
+				onMoveNodes={onMoveNodes}
+				onTidyLayout={() => {}}
+				onAddCrossLink={onAddCrossLink}
+				onStartEditNode={() => {}}
+				onUpdateEditingDraftLabel={() => {}}
+				onCommitEditingDraft={() => {}}
+				onCancelEditingDraft={() => {}}
+				onCommitAndAddChild={() => {}}
+				onAddChildBlock={() => {}}
+				onDeleteNode={() => {}}
+			/>
+		)
+
+		const rootCard = container.querySelector(
+			'[data-slot="mind-map-node-0"]'
+		) as HTMLElement
+		act(() => {
+			rootCard.dispatchEvent(
+				makePointerEvent("pointerdown", {
+					clientX: 250,
+					clientY: 90,
+					shiftKey: true
+				})
+			)
+			document.dispatchEvent(
+				makePointerEvent("pointermove", {
+					clientX: 253.5,
+					clientY: 90,
+					shiftKey: true
+				})
+			)
+			document.dispatchEvent(
+				makePointerEvent("pointerup", {
+					clientX: 253.5,
+					clientY: 90,
+					buttons: 0,
+					shiftKey: true
+				})
+			)
+		})
+		expect(onMoveNodes).not.toHaveBeenCalled()
+
+		const canvasEntry = agent
+			.snapshot()
+			.find((entry) => entry.component === "node-flow-canvas" && !entry.offPage)
+		expect(canvasEntry).toBeDefined()
+		expect(canvasEntry?.label).toBe("Root")
+		expect(canvasEntry?.actions).toEqual(
+			expect.arrayContaining(["selectNode", "moveNode", "connectNodes"])
+		)
+
+		const actResult = await agent.act({
+			steps: [
+				{ ref: "Root", action: "selectNode", args: ["0.1"] },
+				{ ref: "Root", action: "moveNode", args: ["0.1", 491, 205] },
+				{ ref: "Root", action: "connectNodes", args: ["0.1", "0.0"] }
+			]
+		})
+		expect(actResult.ok).toBe(true)
+		expect(onSelectNode).toHaveBeenCalledWith("0.1")
+		expect(onMoveNodes).toHaveBeenCalledWith([{ nodeId: "0.1", x: 488, y: 208 }])
+		expect(onAddCrossLink).toHaveBeenCalledWith("0.1", "0.0")
+		unmount()
+
+		const viewerRender = render(
+			<MindMapTreeViewer
+				resetKey="pill-delete-and-tab-guard"
+				root={mixedRoot}
+				locale="en"
+				surface="canvas"
+			/>
+		)
+		const pill = viewerRender.container.querySelector(
+			'[data-slot="mind-map-cross-link-label"]'
+		) as HTMLButtonElement
+		const hit = viewerRender.container.querySelector(
+			'[data-slot="mind-map-cross-link-hit"]'
+		) as Element
+		fireEvent.click(pill)
+		const countBeforeTab = viewerRender.container.querySelectorAll(
+			'[data-mind-map-node-card="true"]'
+		).length
+		fireEvent.keyDown(hit, { key: "Tab" })
+		expect(
+			viewerRender.container.querySelectorAll(
+				'[data-mind-map-node-card="true"]'
+			).length
+		).toBe(countBeforeTab)
+		fireEvent.keyDown(pill, { key: "Delete" })
+		await waitFor(() => {
+			expect(
+				viewerRender.container.querySelector('[data-edge-kind="cross_link"]')
+			).toBeNull()
+		})
 	})
 })

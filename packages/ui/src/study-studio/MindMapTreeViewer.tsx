@@ -173,8 +173,16 @@ export interface MindMapShortcutTargetLike {
 	} | null
 }
 
+const CROSS_LINK_ALLOWED_SHORTCUT_KEYS = new Set([
+	"delete",
+	"backspace",
+	"z",
+	"y"
+])
+
 export function shouldSkipMindMapShortcut(
-	target: EventTarget | MindMapShortcutTargetLike | null
+	target: EventTarget | MindMapShortcutTargetLike | null,
+	key?: string
 ): boolean {
 	if (target === null || typeof target !== "object") {
 		return false
@@ -196,12 +204,18 @@ export function shouldSkipMindMapShortcut(
 				)
 			: null
 	if (interactive !== null) {
+		if (interactive.dataset?.["mindMapNodeCard"] === "true") {
+			return false
+		}
 		const slot = interactive.dataset?.["slot"]
 		if (
-			interactive.dataset?.["mindMapNodeCard"] === "true" ||
-			slot === "mind-map-cross-link-hit"
+			slot === "mind-map-cross-link-hit" ||
+			slot === "mind-map-cross-link-label"
 		) {
-			return false
+			if (key !== undefined) {
+				return !CROSS_LINK_ALLOWED_SHORTCUT_KEYS.has(key.toLowerCase())
+			}
+			return slot === "mind-map-cross-link-label"
 		}
 		return true
 	}
@@ -1221,7 +1235,7 @@ function MindMapTreeViewerBody({
 			data-surface={surface}
 			tabIndex={0}
 			onKeyDown={(event) => {
-				if (shouldSkipMindMapShortcut(event.target)) {
+				if (shouldSkipMindMapShortcut(event.target, event.key)) {
 					return
 				}
 				const lowerKey = event.key.toLowerCase()

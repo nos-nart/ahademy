@@ -247,6 +247,27 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 		const change = createChange(context)
 		let surfaceElement: HTMLElement | null = null
 		let shiftGroupActive = false
+		let activeDraggedNodeId: string | null = null
+
+		const resolveGridDelta = (
+			prevCoord: number,
+			snappedPrevCoord: number,
+			targetCoord: number
+		): number => {
+			const gridDiff = targetCoord - snappedPrevCoord
+			if (gridDiff !== 0) {
+				return gridDiff
+			}
+			const rawDiff = targetCoord - prevCoord
+			if (rawDiff === 0) {
+				return 0
+			}
+			return (
+				Math.sign(rawDiff) *
+				Math.max(1, Math.round(Math.abs(rawDiff) / MIND_MAP_GRID_STEP)) *
+				MIND_MAP_GRID_STEP
+			)
+		}
 
 		const viewport = createViewport<NodeFlowPrimitiveState>(context, {
 			key: "viewport",
@@ -283,43 +304,8 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 						movedKeys.push(nodeId)
 					}
 				}
-				if (movedKeys.length === 0) {
-					return false
-				}
-				const commitMoves = (
-					moves: ReadonlyArray<{
-						readonly nodeId: string
-						readonly x: number
-						readonly y: number
-					}>
-				): boolean => {
-					context.options().onMoveNodes(moves)
-					if (context.options().positions === undefined) {
-						const updated: Record<string, MovePoint> = { ...prevPositions }
-						for (const move of moves) {
-							updated[move.nodeId] = { x: move.x, y: move.y }
-						}
-						return change("positions", updated, {
-							reason: details.reason,
-							...(details.event !== undefined ? { event: details.event } : {})
-						})
-					}
-					return false
-				}
-				if (movedKeys.length === 1) {
-					const onlyId = movedKeys[0]
-					if (onlyId === undefined) {
-						return false
-					}
-					const nextPt = nextPositions[onlyId]
-					if (nextPt === undefined) {
-						return false
-					}
-					const snapped = snapMindMapPosition(nextPt.x, nextPt.y)
-					return commitMoves([{ nodeId: onlyId, x: snapped.x, y: snapped.y }])
-				}
-
-				const primaryId = movedKeys[0]
+				const primaryId = activeDraggedNodeId ?? movedKeys[0]
+				activeDraggedNodeId = null
 				if (primaryId === undefined) {
 					return false
 				}
@@ -329,26 +315,71 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 					return false
 				}
 				const primaryTarget = snapMindMapPosition(primaryNext.x, primaryNext.y)
-				const deltaX = primaryTarget.x - primaryPrev.x
-				const deltaY = primaryTarget.y - primaryPrev.y
+				if (
+					primaryTarget.x === primaryPrev.x &&
+					primaryTarget.y === primaryPrev.y
+				) {
+					return false
+				}
+
+				const commitMoves = (
+					moves: ReadonlyArray<{
+						readonly nodeId: string
+						readonly x: number
+						readonly y: number
+					}>
+				): boolean => {
+					context.options().onMoveNodes(moves)
+					const updated: Record<string, MovePoint> = { ...prevPositions }
+					for (const item of moves) {
+						updated[item.nodeId] = { x: item.x, y: item.y }
+					}
+					return change("positions", updated, {
+						reason: details.reason,
+						...(details.event !== undefined ? { event: details.event } : {})
+					})
+				}
+
+				if (!shiftGroupActive) {
+					return commitMoves([
+						{ nodeId: primaryId, x: primaryTarget.x, y: primaryTarget.y }
+					])
+				}
+
+				const snappedPrimaryPrev = snapMindMapPosition(
+					primaryPrev.x,
+					primaryPrev.y
+				)
+				const deltaX = resolveGridDelta(
+					primaryPrev.x,
+					snappedPrimaryPrev.x,
+					primaryTarget.x
+				)
+				const deltaY = resolveGridDelta(
+					primaryPrev.y,
+					snappedPrimaryPrev.y,
+					primaryTarget.y
+				)
 				if (deltaX === 0 && deltaY === 0) {
 					return false
 				}
+				const groupIds = context.options().getSubtreeIds(primaryId)
 				const moves: Array<{
 					readonly nodeId: string
 					readonly x: number
 					readonly y: number
 				}> = []
-				for (const nodeId of movedKeys) {
+				for (const nodeId of groupIds) {
 					const prevPt = prevPositions[nodeId]
 					if (prevPt === undefined) {
 						continue
 					}
-					const snappedPos = snapMindMapPosition(
-						prevPt.x + deltaX,
-						prevPt.y + deltaY
-					)
-					moves.push({ nodeId, x: snappedPos.x, y: snappedPos.y })
+					const snappedNodePrev = snapMindMapPosition(prevPt.x, prevPt.y)
+					moves.push({
+						nodeId,
+						x: snappedNodePrev.x + deltaX,
+						y: snappedNodePrev.y + deltaY
+					})
 				}
 				return moves.length > 0 ? commitMoves(moves) : false
 			}
@@ -387,13 +418,35 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 			selectNode: (nodeId: string) => {
 				context.options().onSelectNode(nodeId)
 			},
+			moveNode: (nodeId: string, x: number, y: number) => {
+				const snapped = snapMindMapPosition(x, y)
+				context
+					.options()
+					.onMoveNodes([{ nodeId, x: snapped.x, y: snapped.y }])
+			},
+			connectNodes: (fromNodeId: string, toNodeId: string) => {
+				if (
+					context
+						.options()
+						.canConnectPort(
+							`${PORT_OUT_PREFIX}${fromNodeId}`,
+							`${PORT_IN_PREFIX}${toNodeId}`
+						)
+				) {
+					context.options().onAddCrossLink(fromNodeId, toNodeId)
+				}
+			},
 			setSurface: (el: HTMLElement | null) => {
 				surfaceElement = el
 			},
-			setShiftGroupActive: (active: boolean) => {
-				shiftGroupActive = active
+			beginMoveContext: (nodeId: string, shiftActive: boolean) => {
+				activeDraggedNodeId = nodeId
+				shiftGroupActive = shiftActive
 			}
 		}
+	},
+	agent: {
+		actions: ["selectNode", "moveNode", "connectNodes"]
 	},
 	slots: (slot) => ({
 		surface: slot({
@@ -449,7 +502,7 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 						return
 					}
 					event.stopPropagation()
-					api.setShiftGroupActive(event.shiftKey)
+					api.beginMoveContext(key, event.shiftKey)
 					api.move.pointerdown(event, key, el)
 				},
 				keydown: (event, { api, key }) => {
@@ -460,7 +513,7 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 						return
 					}
 					if (event.altKey) {
-						api.setShiftGroupActive(event.shiftKey)
+						api.beginMoveContext(key, event.shiftKey)
 						if (api.move.keydown(event, key)) {
 							event.stopPropagation()
 						}
@@ -1025,12 +1078,11 @@ export function NodeFlowCanvas({
 			if (fromEntry === undefined || toEntry === undefined) {
 				return edge
 			}
-			const startX =
-				fromEntry.x +
-				fromEntry.placed.width +
-				(fromEntry.placed.node.children.length > 0
-					? MIND_MAP_TOGGLE_SIZE + 8
-					: 0)
+			const startX = getPlacedRightPortX({
+				...fromEntry.placed,
+				x: fromEntry.x,
+				y: fromEntry.y
+			})
 			const startY = fromEntry.y + MIND_MAP_NODE_HEIGHT / 2
 			const endX = toEntry.x
 			const endY = toEntry.y + MIND_MAP_NODE_HEIGHT / 2
@@ -1104,6 +1156,7 @@ export function NodeFlowCanvas({
 		<div
 			{...surfacePart.props}
 			data-slot="mind-map-canvas-viewport"
+			aria-label={formattedLabels.get(root.id) ?? root.label}
 			data-connect-active={
 				handle.state.connectDraft !== null ? "true" : undefined
 			}
