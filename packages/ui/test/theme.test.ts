@@ -1,10 +1,39 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
+import { existsSync, readFileSync, statSync } from "node:fs"
+import { dirname, resolve } from "node:path"
 import {
 	ALL_SCHEDULE_BLOCK_CATEGORIES,
 	SCHEDULE_CATEGORY_STYLE_TABLE
 } from "@ahademy/domain"
 import { describe, expect, it } from "vite-plus/test"
+
+const TAILWIND_BUILTIN_PALETTE_PREFIXES = new Set([
+	"slate",
+	"gray",
+	"zinc",
+	"neutral",
+	"stone",
+	"red",
+	"orange",
+	"amber",
+	"yellow",
+	"lime",
+	"green",
+	"emerald",
+	"teal",
+	"cyan",
+	"sky",
+	"blue",
+	"indigo",
+	"violet",
+	"purple",
+	"fuchsia",
+	"pink",
+	"rose",
+	"black",
+	"white",
+	"transparent",
+	"current"
+])
 
 describe("@ahademy/tailwind nos-ui theme and typography", () => {
 	it("defines Space Grotesk, Playfair Display, base border-color reset, bg-grid-pattern, and nos-ui elevate utilities", () => {
@@ -35,12 +64,26 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 		expect(css).toContain("::view-transition-new(root)")
 	})
 
-	it("scans packages/domain/src/domains/schedule via @source so every SCHEDULE_CATEGORY_STYLE_TABLE utility compiles", () => {
+	it("resolves every @source directory on disk and scans SCHEDULE_CATEGORY_STYLE_TABLE with valid @theme color tokens", () => {
 		const themePath = resolve(
 			import.meta.dirname,
 			"../../tailwind/src/theme.css"
 		)
+		const themeDir = dirname(themePath)
 		const css = readFileSync(themePath, "utf8")
+
+		const sourceMatches = [...css.matchAll(/@source\s+"([^"]+)";/g)]
+		expect(sourceMatches.length).toBeGreaterThanOrEqual(3)
+		for (const match of sourceMatches) {
+			const relPath = match[1]
+			expect(relPath).toBeDefined()
+			if (relPath !== undefined) {
+				const absDir = resolve(themeDir, relPath)
+				expect(existsSync(absDir)).toBe(true)
+				expect(statSync(absDir).isDirectory()).toBe(true)
+			}
+		}
+
 		expect(css).toContain('@source "../../domain/src/domains/schedule";')
 
 		const scheduleSchemaPath = resolve(
@@ -60,6 +103,16 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 			]) {
 				for (const token of classList.split(/\s+/).filter(Boolean)) {
 					expect(scheduleSchemaSource).toContain(token)
+					const colorMatch = token.match(
+						/^(?:bg|text|border-l|border)-([a-z-]+?)(?:\/\d+)?$/
+					)
+					const colorToken = colorMatch?.[1]
+					if (colorToken !== undefined) {
+						const paletteHead = colorToken.split("-")[0] ?? ""
+						if (!TAILWIND_BUILTIN_PALETTE_PREFIXES.has(paletteHead)) {
+							expect(css).toContain(`--color-${colorToken}:`)
+						}
+					}
 				}
 			}
 		}

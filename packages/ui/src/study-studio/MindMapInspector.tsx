@@ -199,6 +199,27 @@ export interface MindMapInspectorProps {
 		| undefined
 }
 
+function useSyncedInputRef(
+	targetRef: RefObject<HTMLInputElement | null>,
+	expectedValue: string
+): (input: HTMLInputElement | null) => void {
+	return useMemo(
+		() => (input: HTMLInputElement | null) => {
+			targetRef.current = input
+			if (input === null) {
+				return
+			}
+			if (typeof document !== "undefined" && document.activeElement === input) {
+				return
+			}
+			if (input.value !== expectedValue) {
+				input.value = expectedValue
+			}
+		},
+		[targetRef, expectedValue]
+	)
+}
+
 export function MindMapInspector({
 	copy,
 	locale,
@@ -223,20 +244,13 @@ export function MindMapInspector({
 	onSelectNodeForAi
 }: MindMapInspectorProps) {
 	const isRootNode = activeNode.id === "0"
-	const titleInputRefCallback = useMemo(
-		() => (input: HTMLInputElement | null) => {
-			titleInputRef.current = input
-			if (input === null) {
-				return
-			}
-			if (typeof document !== "undefined" && document.activeElement === input) {
-				return
-			}
-			if (input.value !== activeNode.label) {
-				input.value = activeNode.label
-			}
-		},
-		[titleInputRef, activeNode.label]
+	const titleInputRefCallback = useSyncedInputRef(
+		titleInputRef,
+		activeNode.label
+	)
+	const crossLinkInputRefCallback = useSyncedInputRef(
+		crossLinkLabelInputRef,
+		selectedCrossLink?.label ?? ""
 	)
 
 	if (selectedCrossLink !== null) {
@@ -288,22 +302,7 @@ export function MindMapInspector({
 							{copy.crossLinkLabelHeading}
 						</label>
 						<Input
-							ref={(input) => {
-								crossLinkLabelInputRef.current = input
-								if (input === null) {
-									return
-								}
-								if (
-									typeof document !== "undefined" &&
-									document.activeElement === input
-								) {
-									return
-								}
-								const expected = selectedCrossLink.label ?? ""
-								if (input.value !== expected) {
-									input.value = expected
-								}
-							}}
+							ref={crossLinkInputRefCallback}
 							id={`cross-link-label-${selectedCrossLink.id}`}
 							key={selectedCrossLink.id}
 							data-slot="mind-map-cross-link-label-input"
