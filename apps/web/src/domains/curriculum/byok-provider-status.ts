@@ -10,14 +10,21 @@ import {
 } from "@ahademy/domain"
 import type { I18nMessages } from "../../i18n"
 
+export const formatByokMissingKeyError = (
+	provider: ByokProviderKind,
+	byokMessages: I18nMessages["byok"]
+): string =>
+	byokMessages.missingKeyErrorFormat(BYOK_PROVIDER_CATALOG[provider].label)
+
 export const formatByokProviderFailureMessage = (
 	failure: ByokProviderFailure,
+	provider: ByokProviderKind,
 	model: string,
 	byokMessages: I18nMessages["byok"]
 ): string => {
 	switch (failure.class) {
 		case "missing_api_key":
-			return byokMessages.missingKeyError
+			return formatByokMissingKeyError(provider, byokMessages)
 		case "invalid_api_key":
 			return byokMessages.errorInvalidApiKey
 		case "rate_limited":
@@ -37,14 +44,16 @@ export const formatByokProviderFailureMessage = (
 	}
 }
 
+export interface ConnectionProbeBadge {
+	readonly label: string
+	readonly variant: "default" | "secondary" | "outline" | "destructive"
+}
+
 export const formatConnectionProbeBadge = (
 	probe: ByokProviderProbeResult,
 	selectedModel: string,
 	byokMessages: I18nMessages["byok"]
-): {
-	readonly label: string
-	readonly variant: "default" | "secondary" | "outline" | "destructive"
-} => {
+): ConnectionProbeBadge => {
 	switch (probe.status) {
 		case "ready":
 			return {
@@ -130,18 +139,52 @@ export type ActiveProviderSetupPromptKind =
 	| "local_not_connected"
 	| "connection_failed"
 
+export interface ActiveProviderQuickGuide {
+	readonly slot: "tutor-free-gemini-guide" | "tutor-openrouter-free-guide"
+	readonly title: string
+	readonly steps: string
+	readonly keyPortalUrl: string
+	readonly keyPortalLabel: string
+}
+
 export interface ActiveProviderSetupPrompt {
 	readonly kind: ActiveProviderSetupPromptKind
 	readonly tone: "warning" | "error"
 	readonly title: string
 	readonly description: string
 	readonly canTestInline: boolean
+	readonly quickGuide?: ActiveProviderQuickGuide | undefined
 }
 
-/**
- * Derives whether the active provider/model requires immediate user setup or connection
- * attention when opening `/tutor` or the slide-over AI drawer.
- */
+const resolveProviderMissingKeyQuickGuide = (
+	provider: ByokProviderKind,
+	workspaceCopy: I18nMessages["tutorWorkspace"]
+): ActiveProviderQuickGuide | undefined => {
+	switch (provider) {
+		case "gemini":
+			return {
+				slot: "tutor-free-gemini-guide",
+				title: workspaceCopy.freeGeminiTitle,
+				steps: workspaceCopy.freeGeminiSteps,
+				keyPortalUrl: "https://aistudio.google.com/apikey",
+				keyPortalLabel: "aistudio.google.com/apikey"
+			}
+		case "openrouter":
+			return {
+				slot: "tutor-openrouter-free-guide",
+				title: workspaceCopy.freeOpenRouterTitle,
+				steps: workspaceCopy.freeOpenRouterSteps,
+				keyPortalUrl: "https://openrouter.ai/keys",
+				keyPortalLabel: "openrouter.ai/keys"
+			}
+		case "openai":
+		case "anthropic":
+		case "ollama":
+		case "lmstudio":
+			return undefined
+	}
+}
+
 export const resolveActiveProviderSetupPrompt = (input: {
 	readonly provider: ByokProviderKind
 	readonly selectedModel: string
@@ -157,6 +200,7 @@ export const resolveActiveProviderSetupPrompt = (input: {
 			input.probe.failure !== null
 				? formatByokProviderFailureMessage(
 						input.probe.failure,
+						input.provider,
 						input.selectedModel,
 						input.byokMessages
 					)
@@ -181,6 +225,10 @@ export const resolveActiveProviderSetupPrompt = (input: {
 		}
 	}
 	if (doesByokProviderRequireApiKey(input.provider) && !input.hasKey) {
+		const quickGuide = resolveProviderMissingKeyQuickGuide(
+			input.provider,
+			input.workspaceCopy
+		)
 		return {
 			kind: "missing_api_key",
 			tone: "warning",
@@ -189,7 +237,8 @@ export const resolveActiveProviderSetupPrompt = (input: {
 				catalog.label,
 				input.selectedModel
 			),
-			canTestInline: false
+			canTestInline: false,
+			quickGuide
 		}
 	}
 	if (isByokLocalProvider(input.provider) && input.probe === undefined) {

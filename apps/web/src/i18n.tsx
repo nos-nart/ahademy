@@ -421,7 +421,7 @@ export interface I18nMessages {
 		readonly questionLabel: string
 		readonly questionPlaceholder: string
 		readonly defaultPromptPlaceholder: string
-		readonly missingKeyError: string
+		readonly missingKeyErrorFormat: (providerLabel: string) => string
 		readonly missingQuestionError: string
 		readonly generatingButton: string
 		readonly generateButton: string
@@ -651,6 +651,8 @@ export interface I18nMessages {
 		readonly starterPrompt3: string
 		readonly freeGeminiTitle: string
 		readonly freeGeminiSteps: string
+		readonly freeOpenRouterTitle: string
+		readonly freeOpenRouterSteps: string
 		readonly deleteConfirmTitle: string
 		readonly deleteConfirmDescription: string
 		readonly deleteConfirmAction: string
@@ -1333,7 +1335,8 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			questionLabel: m.byok_question_label({}, opt),
 			questionPlaceholder: m.byok_question_placeholder({}, opt),
 			defaultPromptPlaceholder: m.byok_default_prompt_placeholder({}, opt),
-			missingKeyError: m.byok_missing_key_error({}, opt),
+			missingKeyErrorFormat: (providerLabel) =>
+				m.byok_missing_key_error({ providerLabel }, opt),
 			missingQuestionError: m.byok_missing_question_error({}, opt),
 			generatingButton: m.byok_generating_button({}, opt),
 			generateButton: m.byok_generate_button({}, opt),
@@ -1652,6 +1655,8 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			starterPrompt3: m.tutor_workspace_starter_prompt_3({}, opt),
 			freeGeminiTitle: m.tutor_workspace_free_gemini_title({}, opt),
 			freeGeminiSteps: m.tutor_workspace_free_gemini_steps({}, opt),
+			freeOpenRouterTitle: m.tutor_workspace_free_openrouter_title({}, opt),
+			freeOpenRouterSteps: m.tutor_workspace_free_openrouter_steps({}, opt),
 			deleteConfirmTitle: m.tutor_workspace_delete_confirm_title({}, opt),
 			deleteConfirmDescription: m.tutor_workspace_delete_confirm_description(
 				{},

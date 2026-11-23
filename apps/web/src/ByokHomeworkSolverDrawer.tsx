@@ -91,6 +91,7 @@ import {
 	Select,
 	StatusDot,
 	StemMarkdownRenderer,
+	SubjectIcon,
 	Textarea,
 	Tree,
 	UiChatScrollArea,
@@ -101,13 +102,16 @@ import { useMachineResult } from "@typeonce/effect-machine-react"
 import { Effect, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import {
+	AlertCircle,
 	ArrowUp,
 	BookOpen,
 	Check,
 	ChevronDown,
+	ExternalLink,
 	FileText,
 	Home,
 	Image,
+	KeyRound,
 	ListChecks,
 	PanelLeftOpen,
 	Paperclip,
@@ -130,6 +134,7 @@ import {
 } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import {
+	formatByokMissingKeyError,
 	formatByokProviderFailureMessage,
 	reconcileProbeAfterModelSelection,
 	resolveActiveProviderSetupPrompt,
@@ -3718,6 +3723,7 @@ export function ByokHomeworkSolverDrawer({
 			probeResult.failure !== null
 				? formatByokProviderFailureMessage(
 						probeResult.failure,
+						probeProvider,
 						probeModel,
 						t.byok
 					)
@@ -4510,7 +4516,7 @@ export function ByokHomeworkSolverDrawer({
 		) {
 			setThreadRunState(currentQueueItemId, {
 				...IDLE_THREAD_RUN_STATE,
-				errorMessage: t.byok.missingKeyError
+				errorMessage: formatByokMissingKeyError(targetProvider, t.byok)
 			})
 			return
 		}
@@ -4641,6 +4647,7 @@ export function ByokHomeworkSolverDrawer({
 			})
 			const formattedError = formatByokProviderFailureMessage(
 				failure,
+				targetProvider,
 				targetModel,
 				t.byok
 			)
@@ -4694,7 +4701,7 @@ export function ByokHomeworkSolverDrawer({
 		) {
 			setThreadRunState(currentQueueItemId, {
 				...IDLE_THREAD_RUN_STATE,
-				errorMessage: t.byok.missingKeyError
+				errorMessage: formatByokMissingKeyError(targetProvider, t.byok)
 			})
 			return
 		}
@@ -5040,6 +5047,7 @@ export function ByokHomeworkSolverDrawer({
 			})
 			const formattedError = formatByokProviderFailureMessage(
 				failure,
+				targetProvider,
 				targetModel,
 				t.byok
 			)
@@ -5334,7 +5342,7 @@ export function ByokHomeworkSolverDrawer({
 						className="block w-full text-xs"
 					/>
 					{importSourceStatus !== null && (
-						<p className="text-xs font-medium text-primary">
+						<p className="text-xs font-medium text-accent-ink">
 							{importSourceStatus}
 						</p>
 					)}
@@ -5837,7 +5845,9 @@ export function ByokHomeworkSolverDrawer({
 		activeProviderSetupPrompt !== null ? (
 			<div
 				className={
-					mode === "page" ? "shrink-0 px-5 pt-3" : "shrink-0 px-4 pt-3"
+					mode === "page"
+						? "shrink-0 px-4 pt-3 sm:px-5"
+						: "shrink-0 px-4 pt-3"
 				}
 			>
 				<div
@@ -5846,68 +5856,103 @@ export function ByokHomeworkSolverDrawer({
 					data-prompt-kind={activeProviderSetupPrompt.kind}
 					className={
 						activeProviderSetupPrompt.tone === "error"
-							? "mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded border-2 border-destructive/70 bg-destructive/10 px-3.5 py-2.5 text-xs elevate"
-							: "mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded border-2 border-border bg-muted/45 px-3.5 py-2.5 text-xs elevate"
+							? "@container mx-auto w-full max-w-3xl overflow-hidden rounded border-2 border-destructive/75 bg-card text-foreground elevate-destructive"
+							: "@container mx-auto w-full max-w-3xl overflow-hidden rounded border-2 border-border bg-card text-foreground elevate"
 					}
 				>
-					<div className="flex min-w-0 flex-1 items-start gap-2.5">
-						<div className="relative mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-sm border-2 border-border bg-background">
-							<AiProviderIcon provider={provider} className="size-4" />
-							<StatusDot
-								size="sm"
-								status={activeProviderDotStatus}
-								className="absolute -right-1 -bottom-1"
-							/>
+					<div
+						className={
+							activeProviderSetupPrompt.tone === "error"
+								? "flex flex-col gap-3 bg-destructive/5 px-4 py-3.5 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4"
+								: "flex flex-col gap-3 px-4 py-3.5 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4"
+						}
+					>
+						<div className="flex min-w-0 flex-1 items-start gap-3">
+							<div className="relative flex size-9 shrink-0 items-center justify-center rounded-sm border-2 border-border bg-muted/45">
+								<AiProviderIcon provider={provider} className="size-5" />
+								<StatusDot
+									size="sm"
+									status={activeProviderDotStatus}
+									className="absolute -right-1 -bottom-1 ring-2 ring-card"
+								/>
+							</div>
+							<div className="min-w-0 flex-1 space-y-0.5">
+								<p className="text-[13px] font-bold leading-snug tracking-[-0.01em] text-foreground">
+									{activeProviderSetupPrompt.title}
+								</p>
+								<p className="text-xs leading-relaxed text-muted-foreground">
+									{activeProviderSetupPrompt.description}
+								</p>
+							</div>
 						</div>
-						<div className="min-w-0 flex-1 space-y-1">
-							<p className="font-bold text-foreground">
-								{activeProviderSetupPrompt.title}
-							</p>
-							<p className="text-[11px] leading-snug text-muted-foreground">
-								{activeProviderSetupPrompt.description}
-							</p>
-							{activeProviderSetupPrompt.kind === "missing_api_key" ? (
-								<div
-									data-slot="tutor-free-gemini-guide"
-									className="rounded border border-border bg-card/80 px-2.5 py-1.5 text-[11px] leading-relaxed text-foreground"
+						<div className="flex shrink-0 flex-wrap items-center gap-2 pl-12 @lg:pl-0">
+							{activeProviderSetupPrompt.canTestInline && (
+								<Button
+									type="button"
+									size="sm"
+									variant="secondary"
+									data-slot="tutor-prompt-test-connection-btn"
+									disabled={isProbingActiveProvider}
+									onClick={() => {
+										void handleProbeConnection(provider)
+									}}
 								>
-									<span className="font-semibold">
-										{workspaceCopy.freeGeminiTitle}
-									</span>{" "}
-									<span>{workspaceCopy.freeGeminiSteps}</span>
-								</div>
-							) : null}
-						</div>
-					</div>
-					<div className="flex shrink-0 flex-wrap items-center gap-1.5">
-						{activeProviderSetupPrompt.canTestInline && (
+									{isProbingActiveProvider
+										? t.byok.testingConnectionButton
+										: activeProviderSetupPrompt.kind === "connection_failed"
+											? workspaceCopy.setupPromptRetryAction
+											: workspaceCopy.setupPromptTestAction}
+								</Button>
+							)}
 							<Button
 								type="button"
-								size="xs"
-								variant="secondary"
-								data-slot="tutor-prompt-test-connection-btn"
-								disabled={isProbingActiveProvider}
-								onClick={() => {
-									void handleProbeConnection(provider)
-								}}
+								size="sm"
+								variant="default"
+								data-slot="tutor-prompt-open-settings-btn"
+								onClick={handleOpenProviderSettings}
 							>
-								{isProbingActiveProvider
-									? t.byok.testingConnectionButton
-									: activeProviderSetupPrompt.kind === "connection_failed"
-										? workspaceCopy.setupPromptRetryAction
-										: workspaceCopy.setupPromptTestAction}
+								{workspaceCopy.setupPromptConfigureAction}
 							</Button>
-						)}
-						<Button
-							type="button"
-							size="xs"
-							variant="default"
-							data-slot="tutor-prompt-open-settings-btn"
-							onClick={handleOpenProviderSettings}
-						>
-							{workspaceCopy.setupPromptConfigureAction}
-						</Button>
+						</div>
 					</div>
+					{activeProviderSetupPrompt.quickGuide !== undefined ? (
+						<div
+							data-slot={activeProviderSetupPrompt.quickGuide.slot}
+							className="flex items-start gap-3 border-t border-border bg-muted/35 px-4 py-2.5 text-xs"
+						>
+							<div className="flex w-9 shrink-0 items-center justify-center pt-0.5">
+								<KeyRound
+									className="size-3.5 text-accent-ink"
+									aria-hidden="true"
+								/>
+							</div>
+							<div className="min-w-0 flex-1 space-y-1">
+								<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+									<p className="font-semibold leading-snug text-foreground">
+										{activeProviderSetupPrompt.quickGuide.title}
+									</p>
+									<a
+										href={activeProviderSetupPrompt.quickGuide.keyPortalUrl}
+										target="_blank"
+										rel="noopener noreferrer"
+										data-slot="tutor-quick-guide-portal-link"
+										className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-semibold text-accent-ink underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+									>
+										<span>
+											{activeProviderSetupPrompt.quickGuide.keyPortalLabel}
+										</span>
+										<ExternalLink
+											className="size-3 shrink-0"
+											aria-hidden="true"
+										/>
+									</a>
+								</div>
+								<p className="text-xs leading-relaxed text-muted-foreground">
+									{activeProviderSetupPrompt.quickGuide.steps}
+								</p>
+							</div>
+						</div>
+					) : null}
 				</div>
 			</div>
 		) : null
@@ -6105,6 +6150,7 @@ export function ByokHomeworkSolverDrawer({
 														data-slot="tutor-subject-branch-trigger"
 														data-subject={subjectScope}
 													>
+														<SubjectIcon subject={subjectScope} size="sm" />
 														<span className="min-w-0 flex-1 truncate">
 															{subjectLabel}
 														</span>
@@ -6211,7 +6257,7 @@ export function ByokHomeworkSolverDrawer({
 																					t.byok.queueEmptyQuestion}
 																			</span>
 																			{threadConcept !== undefined && (
-																				<span className="inline-flex max-w-full items-center gap-1 truncate text-[10px] font-medium text-primary">
+																				<span className="inline-flex max-w-full items-center gap-1 truncate text-[10px] font-medium text-accent-ink">
 																					<BookOpen
 																						className="size-2.5 shrink-0"
 																						aria-hidden="true"
@@ -6489,9 +6535,15 @@ export function ByokHomeworkSolverDrawer({
 								<div
 									role="alert"
 									data-slot="byok-page-error-banner"
-									className="shrink-0 border-b-2 border-destructive/40 bg-destructive/10 px-5 py-2 text-xs font-medium text-destructive"
+									className="shrink-0 border-b-2 border-destructive/40 bg-destructive/10 px-4 py-2 sm:px-5"
 								>
-									{displayedErrorMessage}
+									<div className="mx-auto flex w-full max-w-3xl items-center gap-2 text-xs font-medium text-destructive">
+										<AlertCircle
+											className="size-3.5 shrink-0"
+											aria-hidden="true"
+										/>
+										<span>{displayedErrorMessage}</span>
+									</div>
 								</div>
 							)}
 
@@ -6577,7 +6629,7 @@ export function ByokHomeworkSolverDrawer({
 		>
 			<header className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b-2 border-border bg-background px-4 py-2">
 				<div className="flex min-w-0 items-center gap-2">
-					<h2 className="truncate text-sm font-bold text-foreground">
+					<h2 className="truncate font-sans text-sm font-bold text-foreground">
 						{t.byok.title}
 					</h2>
 					{activeItem.examQuestion !== undefined && (
@@ -6651,7 +6703,10 @@ export function ByokHomeworkSolverDrawer({
 					data-slot="byok-drawer-error-banner"
 					className="shrink-0 border-b-2 border-destructive/40 bg-destructive/10 px-4 py-2 text-xs font-medium text-destructive"
 				>
-					{displayedErrorMessage}
+					<div className="flex items-center gap-2">
+						<AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+						<span>{displayedErrorMessage}</span>
+					</div>
 				</div>
 			)}
 

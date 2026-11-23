@@ -18,21 +18,32 @@ import {
 	StatusDot,
 	Switch
 } from "@ahademy/ui"
-import { Check, RefreshCw } from "lucide-react"
+import {
+	AlertCircle,
+	Check,
+	ChevronRight,
+	ExternalLink,
+	KeyRound,
+	Plus,
+	RefreshCw,
+	Search,
+	ShieldCheck,
+	X
+} from "lucide-react"
 import type { I18nMessages } from "../../i18n"
 import {
 	formatByokProviderFailureMessage,
 	formatConnectionProbeBadge
 } from "./byok-provider-status"
 
-const PROVIDER_SHORT_LABELS: Readonly<Record<ByokProviderKind, string>> = {
+const PROVIDER_SHORT_LABELS = {
 	gemini: "Gemini",
 	openai: "OpenAI",
 	anthropic: "Anthropic",
 	openrouter: "OpenRouter",
 	ollama: "Ollama",
 	lmstudio: "LM Studio"
-}
+} as const satisfies Readonly<Record<ByokProviderKind, string>>
 
 interface DialogModelEntry {
 	readonly slug: string
@@ -42,16 +53,18 @@ interface DialogModelEntry {
 	readonly isDiscovered: boolean
 }
 
+interface MasterRowStatus {
+	readonly dotStatus: "online" | "offline" | "away" | "busy"
+	readonly label: string
+}
+
 const resolveMasterRowStatus = (input: {
 	readonly provider: ByokProviderKind
 	readonly isEnabled: boolean
 	readonly hasKey: boolean
 	readonly probe: ByokProviderProbeResult | undefined
 	readonly workspaceCopy: I18nMessages["tutorWorkspace"]
-}): {
-	readonly dotStatus: "online" | "offline" | "away" | "busy"
-	readonly label: string
-} => {
+}): MasterRowStatus => {
 	if (!input.isEnabled) {
 		return {
 			dotStatus: "offline",
@@ -252,6 +265,7 @@ export function TutorProviderSettingsDialog({
 		selectedProbe !== undefined && selectedProbe.failure !== null
 			? formatByokProviderFailureMessage(
 					selectedProbe.failure,
+					selectedProvider,
 					modelForProbeDisplay,
 					byokMessages
 				)
@@ -261,8 +275,8 @@ export function TutorProviderSettingsDialog({
 		<div
 			className={
 				selectedIsLocal
-					? "space-y-1.5 border-t border-border pt-3"
-					: "space-y-1.5"
+					? "space-y-2 border-t border-border/75 pt-4"
+					: "space-y-2"
 			}
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
@@ -308,345 +322,409 @@ export function TutorProviderSettingsDialog({
 	return (
 		<Dialog.Root open={open} onOpenChange={onOpenChange}>
 			<Dialog.Content
+				showCloseButton={false}
 				data-slot="tutor-provider-settings-dialog"
 				onKeyDown={(event) => {
 					if (event.key === "Escape") {
 						event.stopPropagation()
 					}
 				}}
-				className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-4xl flex-col overflow-hidden p-0"
+				className="flex h-[min(42rem,calc(100dvh-2rem))] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-4xl flex-col overflow-hidden p-0"
 			>
-				<div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b-2 border-border bg-background px-5 py-3.5 pr-14">
+				<div className="flex shrink-0 items-start justify-between gap-4 border-b border-border bg-card px-5 py-4 sm:items-center">
 					<div className="min-w-0 space-y-0.5">
-						<Dialog.Title className="text-base font-bold text-foreground">
+						<Dialog.Title className="font-serif text-lg font-bold leading-tight text-foreground">
 							{workspaceCopy.providerDialogTitle}
 						</Dialog.Title>
-						<Dialog.Description className="text-xs text-muted-foreground">
+						<Dialog.Description className="text-xs leading-relaxed text-muted-foreground">
 							{workspaceCopy.providerDialogDescription}
 						</Dialog.Description>
 					</div>
-					<Button
-						type="button"
-						size="xs"
-						variant="secondary"
-						data-slot="provider-dialog-refresh-all"
-						disabled={isRefreshingAll}
-						onClick={onRefreshAll}
-					>
-						<RefreshCw
-							className={
-								isRefreshingAll ? "size-3.5 animate-spin" : "size-3.5"
-							}
-							aria-hidden="true"
-						/>
-						<span>
-							{isRefreshingAll
-								? workspaceCopy.refreshingProvidersLabel
-								: hasCheckedAny
-									? workspaceCopy.checkedJustNowLabel
-									: workspaceCopy.refreshAllProvidersAction}
-						</span>
-					</Button>
+					<div className="flex shrink-0 items-center gap-2">
+						<Button
+							type="button"
+							size="sm"
+							variant="secondary"
+							data-slot="provider-dialog-refresh-all"
+							disabled={isRefreshingAll}
+							onClick={onRefreshAll}
+						>
+							<RefreshCw
+								className={
+									isRefreshingAll ? "size-3.5 animate-spin" : "size-3.5"
+								}
+								aria-hidden="true"
+							/>
+							<span className="hidden sm:inline">
+								{isRefreshingAll
+									? workspaceCopy.refreshingProvidersLabel
+									: hasCheckedAny
+										? workspaceCopy.checkedJustNowLabel
+										: workspaceCopy.refreshAllProvidersAction}
+							</span>
+						</Button>
+						<Dialog.Close className="inline-flex size-8 shrink-0 items-center justify-center rounded border-2 border-border bg-background text-muted-foreground transition-[color,background-color,border-color,transform] duration-150 ease-out hover:border-primary-border hover:bg-accent hover:text-foreground active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+							<X className="size-4" aria-hidden="true" />
+							<span className="sr-only">Close</span>
+						</Dialog.Close>
+					</div>
 				</div>
 
-				<div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden sm:h-[min(36rem,calc(100dvh-9rem))] sm:grid-cols-[15.5rem_minmax(0,1fr)]">
-					<div
-						data-slot="provider-dialog-master-list"
-						className="max-h-48 min-h-0 divide-y divide-border/70 overflow-y-auto border-b-2 border-border bg-muted/20 sm:max-h-none sm:border-r-2 sm:border-b-0"
-					>
-						{BYOK_PROVIDER_IDS.map((provId) => {
-							const isSelected = provId === selectedProvider
-							const isEnabled = enabledProviders[provId]
-							const hasKey = apiKeyByProvider[provId].trim().length > 0
-							const shortName = PROVIDER_SHORT_LABELS[provId]
-							const rowStatus = resolveMasterRowStatus({
-								provider: provId,
-								isEnabled,
-								hasKey,
-								probe: connectionProbeByProvider[provId],
-								workspaceCopy
-							})
-							const showFreeBadge =
-								provId === "gemini" || provId === "openrouter"
-							const showLocalBadge =
-								provId === "ollama" || provId === "lmstudio"
+				<div className="flex min-h-0 flex-1 flex-col overflow-hidden sm:flex-row">
+					<div className="flex shrink-0 flex-col border-b border-border bg-muted/25 sm:w-72 sm:border-r sm:border-b-0">
+						<div
+							data-slot="provider-dialog-master-list"
+							className="max-h-40 min-h-0 space-y-1 overflow-y-auto p-2 sm:max-h-none sm:flex-1"
+						>
+							{BYOK_PROVIDER_IDS.map((provId) => {
+								const isSelected = provId === selectedProvider
+								const isEnabled = enabledProviders[provId]
+								const hasKey = apiKeyByProvider[provId].trim().length > 0
+								const shortName = PROVIDER_SHORT_LABELS[provId]
+								const rowStatus = resolveMasterRowStatus({
+									provider: provId,
+									isEnabled,
+									hasKey,
+									probe: connectionProbeByProvider[provId],
+									workspaceCopy
+								})
+								const showFreeBadge =
+									provId === "gemini" || provId === "openrouter"
+								const showLocalBadge =
+									provId === "ollama" || provId === "lmstudio"
 
-							return (
-								<div
-									key={provId}
-									data-slot="provider-dialog-row"
-									data-provider={provId}
-									className={`relative flex items-center justify-between gap-2 px-3 py-2.5 transition-colors duration-150 ${
-										isSelected
-											? "bg-background text-foreground ring-2 ring-inset ring-primary-border"
-											: "hover:bg-accent/70"
-									} ${!isEnabled ? "opacity-60" : ""}`}
-								>
-									<button
-										type="button"
-										aria-pressed={isSelected}
-										onClick={() => onSelectProviderTab(provId)}
-										className="flex min-w-0 flex-1 flex-col items-start gap-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+								return (
+									<div
+										key={provId}
+										data-slot="provider-dialog-row"
+										data-provider={provId}
+										className={`relative flex items-center justify-between gap-2 rounded border-2 px-2.5 py-2 transition-[color,background-color,border-color] duration-150 ${
+											isSelected
+												? "border-primary-border bg-card text-foreground"
+												: "border-transparent hover:bg-accent/65"
+										} ${!isEnabled ? "opacity-60" : ""}`}
 									>
-										<div className="flex w-full items-center gap-1.5">
-											<AiProviderIcon
-												provider={provId}
-												className="size-4 shrink-0"
-											/>
-											<span className="truncate text-xs font-bold text-foreground">
-												{shortName}
+										<button
+											type="button"
+											aria-pressed={isSelected}
+											onClick={() => onSelectProviderTab(provId)}
+											className="flex min-w-0 flex-1 items-center gap-2.5 text-left focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-primary-border"
+										>
+											<span className="flex size-7 shrink-0 items-center justify-center rounded-sm border border-border/80 bg-background">
+												<AiProviderIcon provider={provId} className="size-4" />
 											</span>
-											{showFreeBadge && (
-												<Badge
-													variant="secondary"
-													className="shrink-0 px-1.5 py-0 text-[10px]"
-												>
-													{workspaceCopy.providerFreeBadge}
-												</Badge>
-											)}
-											{showLocalBadge && (
-												<Badge
-													variant="secondary"
-													className="shrink-0 px-1.5 py-0 text-[10px]"
-												>
-													{workspaceCopy.providerLocalBadge}
-												</Badge>
-											)}
-										</div>
-										<div className="flex items-center gap-1.5 pl-0.5 text-[11px] text-muted-foreground">
-											<StatusDot size="sm" status={rowStatus.dotStatus} />
-											<span className="truncate">{rowStatus.label}</span>
-										</div>
-									</button>
-									<Switch
-										data-slot="provider-dialog-enable-switch"
-										checked={isEnabled}
-										disabled={isEnabled && enabledCount <= 1}
-										onCheckedChange={(checked) =>
-											onToggleProviderEnabled(provId, checked)
-										}
-										aria-label={`${workspaceCopy.providerEnabledToggleAria}: ${shortName}`}
-										className="relative z-10 shrink-0 scale-90"
-									/>
-								</div>
-							)
-						})}
+											<span className="min-w-0 flex-1 space-y-0.5">
+												<span className="flex items-center gap-1.5">
+													<span className="truncate text-xs font-bold text-foreground">
+														{shortName}
+													</span>
+													{showFreeBadge && (
+														<Badge
+															variant="success"
+															className="shrink-0 px-1.5 py-0 text-[10px] leading-4"
+														>
+															{workspaceCopy.providerFreeBadge}
+														</Badge>
+													)}
+													{showLocalBadge && (
+														<Badge
+															variant="info"
+															className="shrink-0 px-1.5 py-0 text-[10px] leading-4"
+														>
+															{workspaceCopy.providerLocalBadge}
+														</Badge>
+													)}
+												</span>
+												<span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+													<StatusDot size="sm" status={rowStatus.dotStatus} />
+													<span className="truncate">{rowStatus.label}</span>
+												</span>
+											</span>
+										</button>
+										<Switch
+											data-slot="provider-dialog-enable-switch"
+											checked={isEnabled}
+											disabled={isEnabled && enabledCount <= 1}
+											onCheckedChange={(checked) =>
+												onToggleProviderEnabled(provId, checked)
+											}
+											aria-label={`${workspaceCopy.providerEnabledToggleAria}: ${shortName}`}
+											className="relative z-10 shrink-0 scale-90"
+										/>
+									</div>
+								)
+							})}
+						</div>
+						<div className="hidden shrink-0 items-center justify-between gap-2 border-t border-border/80 bg-muted/35 px-3.5 py-2.5 text-[11px] text-muted-foreground sm:flex">
+							<span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+								<ShieldCheck
+									className="size-3.5 shrink-0 text-accent-ink"
+									aria-hidden="true"
+								/>
+								<span className="truncate">
+									{workspaceCopy.providerDialogTitle}
+								</span>
+							</span>
+							<span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-foreground">
+								{enabledCount}/{BYOK_PROVIDER_IDS.length}
+							</span>
+						</div>
 					</div>
 
-					<div
-						data-slot="provider-dialog-detail"
-						className="min-h-0 space-y-5 overflow-y-auto bg-background p-5"
-					>
-						<div className="flex flex-wrap items-center justify-between gap-3">
-							<div className="flex min-w-0 items-center gap-2.5">
-								<div className="flex size-9 shrink-0 items-center justify-center rounded border-2 border-border bg-muted/25">
-									<AiProviderIcon
-										provider={selectedProvider}
-										className="size-5"
-									/>
-								</div>
-								<div className="min-w-0 space-y-0.5">
-									<div className="flex flex-wrap items-center gap-2">
-										<h3 className="truncate text-sm font-bold text-foreground">
-											{selectedCatalog.label}
-										</h3>
-										{probeBadge !== null && selectedProbe !== undefined && (
-											<Badge
-												variant={probeBadge.variant}
-												data-slot="byok-connection-status-badge"
-												data-probe-status={selectedProbe.status}
-											>
-												{probeBadge.label}
-											</Badge>
-										)}
-									</div>
-									{probeFailureMessage.length > 0 && (
-										<p
-											role="alert"
-											className="text-xs font-medium text-destructive"
-										>
-											{probeFailureMessage}
-										</p>
-									)}
-								</div>
-							</div>
-
-							<Button
-								type="button"
-								size="xs"
-								variant="secondary"
-								data-slot="byok-test-connection-button"
-								disabled={isProbingSelected}
-								onClick={() => onTestConnection(selectedProvider)}
-							>
-								{isProbingSelected
-									? byokMessages.testingConnectionButton
-									: byokMessages.testConnectionButton}
-							</Button>
-						</div>
-
-						<div className="divide-y divide-border rounded border-2 border-border bg-muted/15">
-							<div className="px-3.5 py-2">
-								<span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-									{workspaceCopy.providerConnectionSectionHeading}
-								</span>
-							</div>
-
-							{selectedIsLocal ? (
-								<div
-									data-slot="byok-local-server-panel"
-									className="space-y-3 p-3.5"
-								>
-									<div className="space-y-1.5">
-										<div className="flex flex-wrap items-center justify-between gap-2">
-											<label
-												htmlFor="dialog-byok-local-base-url"
-												className="text-xs font-semibold text-foreground"
-											>
-												{byokMessages.localBaseUrlLabel}
-											</label>
-											<Badge
-												variant="secondary"
-												data-slot="byok-local-keyless-badge"
-											>
-												{byokMessages.localKeylessBadge}
-											</Badge>
-										</div>
-										<Input
-											id="dialog-byok-local-base-url"
-											data-slot="byok-local-base-url-input"
-											value={selectedLocalBaseUrl}
-											onChange={(e) =>
-												onLocalBaseUrlChange(selectedProvider, e.target.value)
-											}
-											placeholder={selectedCatalog.defaultBaseUrl}
-											className="h-9 font-mono text-xs"
+					<div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+						<div className="shrink-0 border-b border-border/80 bg-card/70 px-5 py-3.5">
+							<div className="flex flex-wrap items-center justify-between gap-3">
+								<div className="flex min-w-0 items-center gap-3">
+									<div className="flex size-9 shrink-0 items-center justify-center rounded-sm border-2 border-border bg-muted/40">
+										<AiProviderIcon
+											provider={selectedProvider}
+											className="size-5"
 										/>
-										<p className="text-[11px] text-muted-foreground">
-											{byokMessages.localBaseUrlHint}
-										</p>
-										{selectedProvider === "ollama" && (
-											<p
-												data-slot="byok-ollama-cors-hint"
-												className="font-mono text-[11px] text-muted-foreground"
-											>
-												{byokMessages.ollamaCorsCommandHint}
-											</p>
-										)}
 									</div>
-
-									{apiKeyFieldBlock}
-								</div>
-							) : (
-								<div className="space-y-3 p-3.5">
-									{apiKeyFieldBlock}
-
-									<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-										<div className="flex items-center gap-2">
-											<Switch
-												data-slot="byok-remember-key-checkbox"
-												checked={rememberKeyOnDevice}
-												onCheckedChange={onToggleRememberKeyOnDevice}
-												aria-label={byokMessages.rememberKeyLabel}
-												className="scale-90"
-											/>
-											<span className="text-[11px] font-medium text-muted-foreground">
-												{byokMessages.rememberKeyLabel}
-											</span>
-										</div>
-										{!rememberKeyOnDevice && (
-											<Badge
-												variant="outline"
-												data-slot="byok-session-only-badge"
-											>
-												{byokMessages.sessionOnlyBadge}
-											</Badge>
-										)}
-									</div>
-
-									{selectedProvider === "gemini" && (
-										<details className="group rounded-sm border border-border bg-background text-xs">
-											<summary
-												data-slot="byok-free-key-guide-toggle"
-												className="cursor-pointer select-none px-3 py-2 font-semibold text-foreground"
-											>
-												<span className="group-open:hidden">
-													{byokMessages.freeKeyGuideToggle}
-												</span>
-												<span className="hidden group-open:inline">
-													{byokMessages.freeKeyGuideHide}
-												</span>
-											</summary>
-											<div
-												data-slot="byok-free-key-guide"
-												className="space-y-1.5 border-t border-border p-3"
-											>
-												<ol className="list-inside list-decimal space-y-1 text-muted-foreground">
-													<li>{byokMessages.freeKeyGuideStep1}</li>
-													<li>{byokMessages.freeKeyGuideStep2}</li>
-													<li>{byokMessages.freeKeyGuideStep3}</li>
-												</ol>
-												<a
-													href="https://aistudio.google.com/apikey"
-													target="_blank"
-													rel="noopener noreferrer"
-													data-slot="byok-free-key-guide-link"
-													className="inline-block font-semibold text-primary underline"
+									<div className="min-w-0">
+										<div className="flex flex-wrap items-center gap-2">
+											<h3 className="truncate text-sm font-bold text-foreground">
+												{selectedCatalog.label}
+											</h3>
+											{probeBadge !== null && selectedProbe !== undefined && (
+												<Badge
+													variant={probeBadge.variant}
+													data-slot="byok-connection-status-badge"
+													data-probe-status={selectedProbe.status}
 												>
-													{byokMessages.freeKeyGuideLinkLabel}
-												</a>
-											</div>
-										</details>
-									)}
-
-									{selectedProvider === "openrouter" && (
-										<div
-											data-slot="byok-openrouter-free-guide"
-											className="space-y-1 rounded-sm border border-border bg-background p-3 text-xs"
-										>
-											<p className="font-semibold text-foreground">
-												{workspaceCopy.providerOpenRouterFreeGuideTitle}
-											</p>
-											<p className="text-[11px] leading-relaxed text-muted-foreground">
-												{workspaceCopy.providerOpenRouterFreeGuideBody}
-											</p>
-											<a
-												href="https://openrouter.ai/keys"
-												target="_blank"
-												rel="noopener noreferrer"
-												className="inline-block font-mono text-[11px] font-semibold text-primary underline"
-											>
-												openrouter.ai/keys
-											</a>
+													{probeBadge.label}
+												</Badge>
+											)}
 										</div>
-									)}
+									</div>
+								</div>
+
+								<Button
+									type="button"
+									size="sm"
+									variant="secondary"
+									data-slot="byok-test-connection-button"
+									disabled={isProbingSelected}
+									onClick={() => onTestConnection(selectedProvider)}
+								>
+									{isProbingSelected
+										? byokMessages.testingConnectionButton
+										: byokMessages.testConnectionButton}
+								</Button>
+							</div>
+
+							{probeFailureMessage.length > 0 && (
+								<div
+									role="alert"
+									className="mt-3 flex items-start gap-2 rounded-sm border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+								>
+									<AlertCircle
+										className="mt-0.5 size-3.5 shrink-0"
+										aria-hidden="true"
+									/>
+									<span>{probeFailureMessage}</span>
 								</div>
 							)}
 						</div>
 
 						<div
-							data-slot="provider-dialog-models-section"
-							className="overflow-hidden rounded border-2 border-border bg-background"
+							key={selectedProvider}
+							data-slot="provider-dialog-detail"
+							className="min-h-0 flex-1 overflow-y-auto px-5 py-5"
 						>
-							<div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-border bg-muted/20 px-3.5 py-2.5">
-								<div className="flex items-center gap-2">
-									<span className="text-xs font-bold text-foreground">
-										{workspaceCopy.providerModelsHeading}
-									</span>
-									<Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-										{filteredModelRows.length}
-									</Badge>
+							<section className="space-y-4">
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<h4 className="text-xs font-bold text-foreground">
+										{workspaceCopy.providerConnectionSectionHeading}
+									</h4>
+									{selectedIsLocal ? (
+										<Badge
+											variant="info"
+											data-slot="byok-local-keyless-badge"
+										>
+											{byokMessages.localKeylessBadge}
+										</Badge>
+									) : !rememberKeyOnDevice ? (
+										<Badge
+											variant="subtle"
+											data-slot="byok-session-only-badge"
+										>
+											{byokMessages.sessionOnlyBadge}
+										</Badge>
+									) : null}
 								</div>
-								<Input
-									data-slot="provider-dialog-model-search"
-									value={modelSearchQuery}
-									onChange={(e) => onModelSearchChange(e.target.value)}
-									placeholder={workspaceCopy.providerSearchModelsPlaceholder}
-									className="h-8 w-44 text-xs"
-								/>
-							</div>
 
-							<div className="border-b border-border px-3.5 py-2">
+								{selectedIsLocal ? (
+									<div
+										data-slot="byok-local-server-panel"
+										className="space-y-4"
+									>
+										<div className="space-y-2">
+											<label
+												htmlFor="dialog-byok-local-base-url"
+												className="block text-xs font-semibold text-foreground"
+											>
+												{byokMessages.localBaseUrlLabel}
+											</label>
+											<Input
+												id="dialog-byok-local-base-url"
+												data-slot="byok-local-base-url-input"
+												value={selectedLocalBaseUrl}
+												onChange={(e) =>
+													onLocalBaseUrlChange(selectedProvider, e.target.value)
+												}
+												placeholder={selectedCatalog.defaultBaseUrl}
+												className="h-9 font-mono text-xs"
+											/>
+											<p className="text-xs leading-relaxed text-muted-foreground">
+												{byokMessages.localBaseUrlHint}
+											</p>
+											{selectedProvider === "ollama" && (
+												<p
+													data-slot="byok-ollama-cors-hint"
+													className="rounded-sm border border-border bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] text-foreground"
+												>
+													{byokMessages.ollamaCorsCommandHint}
+												</p>
+											)}
+										</div>
+
+										{apiKeyFieldBlock}
+									</div>
+								) : (
+									<div className="space-y-4">
+										{apiKeyFieldBlock}
+
+										<label className="flex cursor-pointer items-center gap-2.5 rounded-sm bg-muted/35 px-3 py-2 text-xs">
+											<Switch
+												data-slot="byok-remember-key-checkbox"
+												checked={rememberKeyOnDevice}
+												onCheckedChange={onToggleRememberKeyOnDevice}
+												aria-label={byokMessages.rememberKeyLabel}
+												className="shrink-0 scale-90"
+											/>
+											<span className="text-xs font-medium text-muted-foreground">
+												{byokMessages.rememberKeyLabel}
+											</span>
+										</label>
+
+										{selectedProvider === "gemini" && (
+											<details className="group overflow-hidden rounded-sm border border-border bg-muted/25 text-xs">
+												<summary
+													data-slot="byok-free-key-guide-toggle"
+													className="flex cursor-pointer list-none items-center justify-between gap-2 select-none px-3 py-2.5 font-semibold text-foreground transition-colors hover:bg-muted/50"
+												>
+													<span className="flex min-w-0 items-center gap-2">
+														<KeyRound
+															className="size-3.5 shrink-0 text-accent-ink"
+															aria-hidden="true"
+														/>
+														<span className="truncate group-open:hidden">
+															{byokMessages.freeKeyGuideToggle}
+														</span>
+														<span className="hidden truncate group-open:inline">
+															{byokMessages.freeKeyGuideHide}
+														</span>
+													</span>
+													<ChevronRight
+														className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-90"
+														aria-hidden="true"
+													/>
+												</summary>
+												<div
+													data-slot="byok-free-key-guide"
+													className="space-y-2 border-t border-border bg-card px-3.5 py-3"
+												>
+													<ol className="list-inside list-decimal space-y-1 text-xs leading-relaxed text-muted-foreground">
+														<li>{byokMessages.freeKeyGuideStep1}</li>
+														<li>{byokMessages.freeKeyGuideStep2}</li>
+														<li>{byokMessages.freeKeyGuideStep3}</li>
+													</ol>
+													<a
+														href="https://aistudio.google.com/apikey"
+														target="_blank"
+														rel="noopener noreferrer"
+														data-slot="byok-free-key-guide-link"
+														className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-accent-ink underline-offset-4 hover:underline"
+													>
+														{byokMessages.freeKeyGuideLinkLabel}
+													</a>
+												</div>
+											</details>
+										)}
+
+										{selectedProvider === "openrouter" && (
+											<div
+												data-slot="byok-openrouter-free-guide"
+												className="flex items-start gap-2.5 rounded-sm border border-border bg-muted/30 px-3.5 py-3 text-xs"
+											>
+												<KeyRound
+													className="mt-0.5 size-3.5 shrink-0 text-accent-ink"
+													aria-hidden="true"
+												/>
+												<div className="min-w-0 flex-1 space-y-1">
+													<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+														<p className="font-semibold text-foreground">
+															{workspaceCopy.providerOpenRouterFreeGuideTitle}
+														</p>
+														<a
+															href="https://openrouter.ai/keys"
+															target="_blank"
+															rel="noopener noreferrer"
+															className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] font-semibold text-accent-ink underline-offset-4 hover:underline"
+														>
+															<span>openrouter.ai/keys</span>
+															<ExternalLink
+																className="size-3 shrink-0"
+																aria-hidden="true"
+															/>
+														</a>
+													</div>
+													<p className="text-xs leading-relaxed text-muted-foreground">
+														{workspaceCopy.providerOpenRouterFreeGuideBody}
+													</p>
+												</div>
+											</div>
+										)}
+									</div>
+								)}
+							</section>
+
+							<section
+								data-slot="provider-dialog-models-section"
+								className="mt-6 space-y-3 border-t border-border pt-5"
+							>
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<div className="flex items-center gap-2">
+										<h4 className="text-xs font-bold text-foreground">
+											{workspaceCopy.providerModelsHeading}
+										</h4>
+										<Badge
+											variant="subtle"
+											className="px-1.5 py-0 text-[10px] tabular-nums"
+										>
+											{filteredModelRows.length}
+										</Badge>
+									</div>
+									<InputGroup className="h-8 w-full sm:w-52">
+										<InputGroup.Addon className="border-r-0 bg-transparent pr-1 pl-2.5">
+											<Search
+												className="size-3.5 text-muted-foreground"
+												aria-hidden="true"
+											/>
+										</InputGroup.Addon>
+										<InputGroup.Input
+											data-slot="provider-dialog-model-search"
+											value={modelSearchQuery}
+											onChange={(e) => onModelSearchChange(e.target.value)}
+											placeholder={
+												workspaceCopy.providerSearchModelsPlaceholder
+											}
+											className="h-full px-1.5 py-0 text-xs"
+										/>
+									</InputGroup>
+								</div>
+
 								<InputGroup className="h-8">
 									<InputGroup.Input
 										data-slot="byok-custom-model-input"
@@ -670,98 +748,97 @@ export function TutorProviderSettingsDialog({
 										aria-label={byokMessages.customModelLabel}
 										disabled={customModelDraft.trim().length === 0}
 										onClick={() => onAddCustomModel(selectedProvider)}
-										className="h-full px-3 text-sm font-bold"
+										className="h-full px-3"
 									>
-										+
+										<Plus className="size-3.5" aria-hidden="true" />
 									</InputGroup.Button>
 								</InputGroup>
-							</div>
 
-							<div className="max-h-60 divide-y divide-border/60 overflow-y-auto">
-								{filteredModelRows.length === 0 ? (
-									<p className="px-3.5 py-6 text-center text-xs text-muted-foreground">
-										{workspaceCopy.modelSearchEmpty}
-									</p>
-								) : (
-									filteredModelRows.map((entry) => {
-										const isActiveModel =
-											selectedProvider === activeProvider &&
-											entry.slug === activeModel
-										return (
-											<div
-												key={entry.slug}
-												data-slot="provider-dialog-model-row"
-												data-model={entry.slug}
-												className={`flex items-center justify-between gap-2 px-3.5 py-2 text-xs transition-colors duration-150 ${
-													isActiveModel
-														? "bg-primary/10 text-foreground"
-														: "hover:bg-accent/60"
-												}`}
-											>
-												<button
-													type="button"
-													onClick={() =>
-														onSelectActiveModel(selectedProvider, entry.slug)
-													}
-													className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+								<div className="divide-y divide-border/60 overflow-hidden rounded border border-border/80 bg-card">
+									{filteredModelRows.length === 0 ? (
+										<p className="px-4 py-8 text-center text-xs text-muted-foreground">
+											{workspaceCopy.modelSearchEmpty}
+										</p>
+									) : (
+										filteredModelRows.map((entry) => {
+											const isActiveModel =
+												selectedProvider === activeProvider &&
+												entry.slug === activeModel
+											return (
+												<div
+													key={entry.slug}
+													data-slot="provider-dialog-model-row"
+													data-model={entry.slug}
+													className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs transition-colors duration-150 ${
+														isActiveModel
+															? "bg-primary/10 text-foreground"
+															: "hover:bg-accent/55"
+													}`}
 												>
-													<div className="min-w-0 flex-1">
-														<div className="flex flex-wrap items-center gap-1.5">
-															<span className="truncate font-semibold text-foreground">
-																{entry.label}
-															</span>
-															{entry.isFree && (
-																<Badge
-																	variant="secondary"
-																	className="shrink-0 px-1.5 py-0 text-[10px]"
-																>
-																	{workspaceCopy.providerFreeBadge}
-																</Badge>
-															)}
+													<button
+														type="button"
+														onClick={() =>
+															onSelectActiveModel(selectedProvider, entry.slug)
+														}
+														className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-primary-border"
+													>
+														<div className="min-w-0 flex-1 space-y-0.5">
+															<div className="flex flex-wrap items-center gap-1.5">
+																<span className="truncate font-semibold text-foreground">
+																	{entry.label}
+																</span>
+																{entry.isFree && (
+																	<Badge
+																		variant="success"
+																		className="shrink-0 px-1.5 py-0 text-[10px] leading-4"
+																	>
+																		{workspaceCopy.providerFreeBadge}
+																	</Badge>
+																)}
+															</div>
+															<p className="truncate font-mono text-[11px] text-muted-foreground">
+																{entry.slug}
+															</p>
 														</div>
-														<p className="truncate font-mono text-[11px] text-muted-foreground">
-															{entry.slug}
-														</p>
-													</div>
-													{isActiveModel && (
-														<Check
-															className="size-3.5 shrink-0 text-primary"
-															aria-hidden="true"
-														/>
-													)}
-												</button>
-												{entry.isCustom && (
-													<div className="flex shrink-0 items-center gap-1">
-														<Badge
-															variant="outline"
-															data-slot="byok-custom-model-chip"
-															className="px-1.5 py-0 text-[10px]"
-														>
-															{entry.slug}
-														</Badge>
-														<button
-															type="button"
-															data-slot="byok-remove-custom-model-btn"
-															aria-label={byokMessages.removeCustomModelAriaFormat(
-																entry.slug
-															)}
-															onClick={() =>
-																onRemoveCustomModel(
-																	selectedProvider,
+														{isActiveModel && (
+															<span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-accent-ink">
+																<Check className="size-3.5" aria-hidden="true" />
+															</span>
+														)}
+													</button>
+													{entry.isCustom && (
+														<div className="flex shrink-0 items-center gap-1.5">
+															<Badge
+																variant="outline"
+																data-slot="byok-custom-model-chip"
+																className="px-1.5 py-0 text-[10px]"
+															>
+																{entry.slug}
+															</Badge>
+															<button
+																type="button"
+																data-slot="byok-remove-custom-model-btn"
+																aria-label={byokMessages.removeCustomModelAriaFormat(
 																	entry.slug
-																)
-															}
-															className="inline-flex size-5 items-center justify-center rounded-sm text-xs font-bold text-muted-foreground hover:bg-muted hover:text-destructive"
-														>
-															×
-														</button>
-													</div>
-												)}
-											</div>
-										)
-									})
-								)}
-							</div>
+																)}
+																onClick={() =>
+																	onRemoveCustomModel(
+																		selectedProvider,
+																		entry.slug
+																	)
+																}
+																className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+															>
+																<X className="size-3.5" aria-hidden="true" />
+															</button>
+														</div>
+													)}
+												</div>
+											)
+										})
+									)}
+								</div>
+							</section>
 						</div>
 					</div>
 				</div>
