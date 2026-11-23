@@ -77,7 +77,9 @@ const BOOLEAN_HTML_ATTRS: Record<string, string> = {
 }
 
 const CAMEL_CASE_HTML_ATTRS: Record<string, string> = {
+	autocapitalize: "autoCapitalize",
 	autocomplete: "autoComplete",
+	autocorrect: "autoCorrect",
 	colspan: "colSpan",
 	contenteditable: "contentEditable",
 	enterkeyhint: "enterKeyHint",
@@ -452,7 +454,7 @@ export function useUiSdkPart<
 >(
 	handle: UiSdkPrimitiveHandle<Options, State, Api, Slots>,
 	slot: S,
-	partProps?: InferSlotProps<Slots[S]>
+	partProps?: InferSlotProps<Slots[S]> & { readonly id?: string | undefined }
 ): UiSdkPartResult<InferSlotState<Slots[S]>> {
 	const { instance, state } = handle
 	const resolvedPartProps = partProps ?? {}

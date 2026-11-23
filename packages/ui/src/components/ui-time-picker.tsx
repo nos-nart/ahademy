@@ -1,0 +1,664 @@
+"use client"
+
+import {
+	createTimeInputController,
+	type TimeInputController,
+	type TimeInputOptions,
+	type TimeInputSegmentData,
+	timeInput
+} from "@ui-sdk/core/time-input"
+import { Check, Clock } from "lucide-react"
+import * as React from "react"
+import { usePortalContainer } from "../lib/portal-provider"
+import { cn } from "../lib/utils"
+import { Popover } from "./popover"
+import {
+	type UiSdkPrimitiveHandle,
+	useMergedUiSdkRef,
+	useUiSdkPart,
+	useUiSdkPrimitive
+} from "./ui-sdk-primitive"
+
+const MINUTES_PER_DAY = 24 * 60
+const MAX_CLOCK_MINUTE = MINUTES_PER_DAY - 1
+const TIME_VALUE_PATTERN = /^(\d{2}):(\d{2})(?::\d{2})?$/
+
+type TimeInputHandle = UiSdkPrimitiveHandle<
+	TimeInputOptions,
+	ReturnType<typeof timeInput>["types"]["state"],
+	ReturnType<typeof timeInput>["types"]["api"],
+	ReturnType<typeof timeInput>["types"]["slots"]
+>
+
+export interface GenerateTimePickerOptionsInput {
+	readonly step?: number | undefined
+	readonly min?: string | undefined
+	readonly max?: string | undefined
+	readonly includeValue?: string | null | undefined
+}
+
+export function parseTimeStringToMinutes(
+	value: string | null | undefined
+): number | null {
+	if (value === null || value === undefined) {
+		return null
+	}
+	const match = TIME_VALUE_PATTERN.exec(value.trim())
+	if (match === null) {
+		return null
+	}
+	const hour = Number(match[1])
+	const minute = Number(match[2])
+	if (
+		!Number.isInteger(hour) ||
+		!Number.isInteger(minute) ||
+		hour < 0 ||
+		hour > 23 ||
+		minute < 0 ||
+		minute > 59
+	) {
+		return null
+	}
+	return hour * 60 + minute
+}
+
+export function formatMinutesToTimeString(minutes: number): string {
+	const clamped = Math.max(0, Math.min(MAX_CLOCK_MINUTE, Math.floor(minutes)))
+	const hour = Math.floor(clamped / 60)
+	const minute = clamped % 60
+	return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`
+}
+
+function normalizeStepMinutes(step: number | undefined): number {
+	if (step === undefined || !Number.isFinite(step) || step <= 0) {
+		return 15
+	}
+	return Math.min(720, Math.max(1, Math.floor(step)))
+}
+
+export function snapTimeStringToStep(value: string, step: number): string {
+	const parsed = parseTimeStringToMinutes(value)
+	if (parsed === null) {
+		return value
+	}
+	const safeStep = normalizeStepMinutes(step)
+	const maxSteppedMinute = Math.floor(MAX_CLOCK_MINUTE / safeStep) * safeStep
+	const snapped = Math.round(parsed / safeStep) * safeStep
+	return formatMinutesToTimeString(
+		Math.max(0, Math.min(maxSteppedMinute, snapped))
+	)
+}
+
+export function generateTimePickerOptions(
+	input: GenerateTimePickerOptionsInput = {}
+): ReadonlyArray<string> {
+	const safeStep = normalizeStepMinutes(input.step)
+	const minMinutes = parseTimeStringToMinutes(input.min) ?? 0
+	const maxMinutes = parseTimeStringToMinutes(input.max) ?? MAX_CLOCK_MINUTE
+	if (minMinutes > maxMinutes) {
+		return []
+	}
+
+	const options: Array<string> = []
+	const firstMinute = Math.ceil(minMinutes / safeStep) * safeStep
+	for (let minute = firstMinute; minute <= maxMinutes; minute += safeStep) {
+		options.push(formatMinutesToTimeString(minute))
+	}
+
+	const includeMinutes = parseTimeStringToMinutes(input.includeValue)
+	if (
+		includeMinutes !== null &&
+		includeMinutes >= minMinutes &&
+		includeMinutes <= maxMinutes
+	) {
+		const normalized = formatMinutesToTimeString(includeMinutes)
+		if (!options.includes(normalized)) {
+			const insertIndex = options.findIndex((item) => item > normalized)
+			if (insertIndex === -1) {
+				options.push(normalized)
+			} else {
+				options.splice(insertIndex, 0, normalized)
+			}
+		}
+	}
+
+	return options
+}
+
+function stepMinuteValue(
+	currentValue: string | null,
+	direction: 1 | -1,
+	step: number
+): string {
+	const parsed = parseTimeStringToMinutes(currentValue)
+	const hour = parsed !== null ? Math.floor(parsed / 60) : 0
+	const minute = parsed !== null ? parsed % 60 : 0
+
+	if (step >= 60) {
+		const nextHour = (hour + direction + 24) % 24
+		return formatMinutesToTimeString(nextHour * 60)
+	}
+
+	let nextMinute: number
+	if (direction === 1) {
+		const remainder = minute % step
+		nextMinute =
+			remainder === 0 ? (minute + step) % 60 : (minute + (step - remainder)) % 60
+	} else {
+		const remainder = minute % step
+		nextMinute =
+			remainder === 0
+				? (minute - step + 60) % 60
+				: Math.max(0, minute - remainder)
+	}
+
+	return formatMinutesToTimeString(hour * 60 + nextMinute)
+}
+
+function noopChange(): void {}
+
+interface TimeInputSegmentItemProps {
+	readonly handle: TimeInputHandle
+	readonly segment: TimeInputSegmentData
+	readonly step: number
+	readonly snapToStep: boolean
+	readonly onOpenQuickPick: () => void
+}
+
+function TimeInputSegmentItem({
+	handle,
+	segment,
+	step,
+	snapToStep,
+	onOpenQuickPick
+}: TimeInputSegmentItemProps) {
+	// Key each segment part by segment.key so hour, literal, and minute do not collide in @ui-sdk/core's part map.
+	const segmentPart = useUiSdkPart(handle, "segment", {
+		id: segment.key,
+		segment
+	})
+
+	if (!segmentPart.state.editable) {
+		return (
+			<span
+				{...segmentPart.props}
+				className="select-none font-mono text-sm font-medium text-muted-foreground"
+			>
+				{segmentPart.state.text}
+			</span>
+		)
+	}
+
+	const {
+		onKeyDown: partOnKeyDown,
+		onChange: _ignoredOnChange,
+		...restSegmentProps
+	} = segmentPart.props
+
+	const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+		if (
+			event.altKey &&
+			event.key === "ArrowDown" &&
+			!segmentPart.state.disabled &&
+			!segmentPart.state.readOnly
+		) {
+			event.preventDefault()
+			onOpenQuickPick()
+			return
+		}
+		if (
+			snapToStep &&
+			step > 1 &&
+			segmentPart.state.type === "minute" &&
+			!event.altKey &&
+			!event.ctrlKey &&
+			!event.metaKey &&
+			!segmentPart.state.disabled &&
+			!segmentPart.state.readOnly &&
+			(event.key === "ArrowUp" || event.key === "ArrowDown")
+		) {
+			event.preventDefault()
+			const direction = event.key === "ArrowUp" ? 1 : -1
+			const nextTime = stepMinuteValue(handle.api.getValue(), direction, step)
+			handle.api.setValue(nextTime, {
+				reason: "step-key",
+				event: event.nativeEvent
+			})
+			return
+		}
+		partOnKeyDown?.(event)
+	}
+
+	return (
+		<input
+			{...restSegmentProps}
+			onKeyDown={handleKeyDown}
+			onChange={noopChange}
+			className={cn(
+				"h-6 rounded-sm border-0 bg-transparent p-0 text-center font-mono text-sm font-medium tabular-nums text-foreground caret-transparent outline-none",
+				"placeholder:text-muted-foreground selection:bg-transparent",
+				"focus:bg-primary focus:text-primary-foreground",
+				segmentPart.state.type === "dayPeriod" ? "w-[3.2ch]" : "w-[2.2ch]"
+			)}
+		/>
+	)
+}
+
+interface TimeInputHiddenSlotProps {
+	readonly handle: TimeInputHandle
+}
+
+function TimeInputHiddenSlot({ handle }: TimeInputHiddenSlotProps) {
+	const hiddenPart = useUiSdkPart(handle, "hidden-input")
+	const { onChange: _ignoredOnChange, ...restHiddenProps } = hiddenPart.props
+	return <input {...restHiddenProps} readOnly />
+}
+
+interface TimePickerRootAriaProps {
+	"aria-label"?: string | undefined
+	"aria-labelledby"?: string | undefined
+	"aria-invalid"?: "true" | undefined
+}
+
+export interface TimePickerProps {
+	readonly value?: string | null | undefined
+	readonly defaultValue?: string | null | undefined
+	readonly onValueChange?: ((value: string | null) => void) | undefined
+	readonly min?: string | undefined
+	readonly max?: string | undefined
+	readonly step?: number | undefined
+	readonly snapToStep?: boolean | undefined
+	readonly hourCycle?: 12 | 24 | undefined
+	readonly locale?: string | undefined
+	readonly disabled?: boolean | undefined
+	readonly readOnly?: boolean | undefined
+	readonly required?: boolean | undefined
+	readonly hasError?: boolean | undefined
+	readonly name?: string | undefined
+	readonly form?: string | undefined
+	readonly id?: string | undefined
+	readonly ariaLabel?: string | undefined
+	readonly ariaLabelledBy?: string | undefined
+	readonly quickPickLabel?: string | undefined
+	readonly quickPickEmptyLabel?: string | undefined
+	readonly showQuickPick?: boolean | undefined
+	readonly formatOptionMeta?: ((time: string) => string | undefined) | undefined
+	readonly controller?: TimeInputController | undefined
+	readonly dataSlot?: string | undefined
+	readonly className?: string | undefined
+}
+
+export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
+	function TimePicker(props, externalRef) {
+		const {
+			value,
+			defaultValue,
+			onValueChange,
+			min,
+			max,
+			step = 15,
+			snapToStep = false,
+			hourCycle = 24,
+			locale,
+			disabled = false,
+			readOnly = false,
+			required = false,
+			hasError = false,
+			name,
+			form,
+			id,
+			ariaLabel,
+			ariaLabelledBy,
+			quickPickLabel,
+			quickPickEmptyLabel = "No times available",
+			showQuickPick = true,
+			formatOptionMeta,
+			controller,
+			dataSlot,
+			className
+		} = props
+
+		const safeStep = normalizeStepMinutes(step)
+		const [open, setOpen] = React.useState(false)
+		const portalContainer = usePortalContainer()
+		const containerRef = React.useRef<HTMLDivElement>(null)
+		const optionButtonRefs = React.useRef<Map<string, HTMLButtonElement>>(
+			new Map()
+		)
+		const onValueChangeRef = React.useRef(onValueChange)
+		onValueChangeRef.current = onValueChange
+		const handleRef = React.useRef<TimeInputHandle | null>(null)
+
+		const handleCoreValueChange = React.useCallback(
+			(nextValue: string | null) => {
+				if (nextValue !== null && snapToStep && safeStep > 1) {
+					const snapped = snapTimeStringToStep(nextValue, safeStep)
+					if (snapped !== nextValue) {
+						handleRef.current?.api.setValue(snapped, { reason: "imperative" })
+						return
+					}
+				}
+				onValueChangeRef.current?.(nextValue)
+			},
+			[snapToStep, safeStep]
+		)
+
+		const options: TimeInputOptions & { id?: string | undefined } = {
+			granularity: "minute",
+			hourCycle,
+			disabled,
+			readOnly,
+			required,
+			onValueChange: handleCoreValueChange
+		}
+		if (value !== undefined) {
+			options.value = value
+		}
+		if (defaultValue !== undefined) {
+			options.defaultValue = defaultValue
+		}
+		if (min !== undefined) {
+			options.min = min
+		}
+		if (max !== undefined) {
+			options.max = max
+		}
+		if (locale !== undefined) {
+			options.locale = locale
+		}
+		if (name !== undefined) {
+			options.name = name
+		}
+		if (form !== undefined) {
+			options.form = form
+		}
+		if (controller !== undefined) {
+			options.controller = controller
+		}
+		if (id !== undefined) {
+			options.id = id
+		}
+
+		const handle = useUiSdkPrimitive(timeInput, options)
+		handleRef.current = handle
+
+		const rootPart = useUiSdkPart(handle, "root")
+		const mergedRootRef = useMergedUiSdkRef(rootPart.props.ref, externalRef)
+
+		const currentValue = rootPart.state.value
+		const isInvalid = hasError || rootPart.state.invalid
+		const isInteractive = !rootPart.state.disabled && !rootPart.state.readOnly
+
+		const quickPickOptions = React.useMemo(
+			() =>
+				generateTimePickerOptions({
+					step: safeStep,
+					min,
+					max,
+					includeValue: currentValue
+				}),
+			[safeStep, min, max, currentValue]
+		)
+
+		const scrollTargetOption = React.useMemo(() => {
+			if (quickPickOptions.length === 0) {
+				return undefined
+			}
+			if (currentValue !== null && quickPickOptions.includes(currentValue)) {
+				return currentValue
+			}
+			const currentMinutes = parseTimeStringToMinutes(currentValue)
+			if (currentMinutes === null) {
+				return quickPickOptions[0]
+			}
+			let closest = quickPickOptions[0]
+			let bestDistance = Number.POSITIVE_INFINITY
+			for (const option of quickPickOptions) {
+				const optionMinutes = parseTimeStringToMinutes(option)
+				if (optionMinutes === null) {
+					continue
+				}
+				const distance = Math.abs(optionMinutes - currentMinutes)
+				if (distance < bestDistance) {
+					bestDistance = distance
+					closest = option
+				}
+			}
+			return closest
+		}, [quickPickOptions, currentValue])
+
+		React.useEffect(() => {
+			if (!open || scrollTargetOption === undefined) {
+				return
+			}
+			// Scroll the active or nearest time slot into view after the popover mounts.
+			const frame = window.requestAnimationFrame(() => {
+				const button = optionButtonRefs.current.get(scrollTargetOption)
+				if (button !== undefined) {
+					button.scrollIntoView({ block: "center" })
+				}
+			})
+			return () => {
+				window.cancelAnimationFrame(frame)
+			}
+		}, [open, scrollTargetOption])
+
+		const handleSelectQuickPick = (
+			option: string,
+			event: React.MouseEvent<HTMLButtonElement>
+		) => {
+			handle.api.setValue(option, {
+				reason: "input-change",
+				event: event.nativeEvent
+			})
+			setOpen(false)
+		}
+
+		const handleOptionKeyDown = (
+			event: React.KeyboardEvent<HTMLButtonElement>,
+			index: number
+		) => {
+			if (quickPickOptions.length === 0) {
+				return
+			}
+			let nextIndex: number | null = null
+			if (event.key === "ArrowDown") {
+				nextIndex = (index + 1) % quickPickOptions.length
+			} else if (event.key === "ArrowUp") {
+				nextIndex =
+					(index - 1 + quickPickOptions.length) % quickPickOptions.length
+			} else if (event.key === "Home") {
+				nextIndex = 0
+			} else if (event.key === "End") {
+				nextIndex = quickPickOptions.length - 1
+			}
+			if (nextIndex === null) {
+				return
+			}
+			event.preventDefault()
+			const targetOption = quickPickOptions[nextIndex]
+			if (targetOption === undefined) {
+				return
+			}
+			const targetButton = optionButtonRefs.current.get(targetOption)
+			targetButton?.focus()
+		}
+
+		const resolvedQuickPickLabel =
+			quickPickLabel ??
+			(ariaLabel !== undefined ? `${ariaLabel} presets` : "Choose time")
+
+		const rootAriaProps: TimePickerRootAriaProps = {}
+		if (ariaLabel !== undefined) {
+			rootAriaProps["aria-label"] = ariaLabel
+		}
+		if (ariaLabelledBy !== undefined) {
+			rootAriaProps["aria-labelledby"] = ariaLabelledBy
+		}
+		if (isInvalid) {
+			rootAriaProps["aria-invalid"] = "true"
+		}
+
+		const portalProps: React.ComponentProps<typeof Popover.Portal> = {}
+		if (portalContainer !== undefined) {
+			portalProps.container = portalContainer
+		}
+
+		const rootSlot = dataSlot ?? "time-picker"
+
+		return (
+			<Popover
+				open={open}
+				onOpenChange={(nextOpen) => {
+					if (isInteractive || !nextOpen) {
+						setOpen(nextOpen)
+					}
+				}}
+			>
+				<div
+					ref={containerRef}
+					data-slot={`${rootSlot}-container`}
+					data-invalid={isInvalid ? "" : undefined}
+					data-disabled={rootPart.state.disabled ? "" : undefined}
+					className={cn(
+						"relative flex h-9 w-full min-w-0 items-center rounded border-2 border-border bg-background",
+						"elevate transition-[color,background-color,border-color,box-shadow] duration-150 ease-out",
+						"focus-within:border-primary-border focus-within:ring-2 focus-within:ring-ring focus-within:elevate-primary",
+						isInvalid &&
+							"border-destructive elevate-destructive focus-within:border-destructive focus-within:ring-destructive",
+						rootPart.state.disabled && "pointer-events-none opacity-50",
+						className
+					)}
+				>
+					<div
+						{...rootPart.props}
+						{...rootAriaProps}
+						ref={mergedRootRef}
+						data-slot={rootSlot}
+						className="flex h-full min-w-0 flex-1 items-center gap-0 pl-3 pr-1"
+					>
+						{rootPart.state.segments.map((segment) => (
+							<TimeInputSegmentItem
+								key={segment.key}
+								handle={handle}
+								segment={segment}
+								step={safeStep}
+								snapToStep={snapToStep}
+								onOpenQuickPick={() => {
+									if (showQuickPick && isInteractive) {
+										setOpen(true)
+									}
+								}}
+							/>
+						))}
+					</div>
+
+					{name !== undefined ? <TimeInputHiddenSlot handle={handle} /> : null}
+
+					{showQuickPick ? (
+						<Popover.Trigger
+							render={
+								<button
+									type="button"
+									disabled={!isInteractive}
+									data-slot={`${rootSlot}-trigger`}
+									aria-label={resolvedQuickPickLabel}
+									className={cn(
+										"inline-flex h-full shrink-0 cursor-pointer items-center justify-center rounded-r px-2.5 text-muted-foreground transition-colors",
+										"hover:text-foreground focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+										"disabled:pointer-events-none disabled:opacity-50",
+										"data-open:text-foreground"
+									)}
+								/>
+							}
+						>
+							<Clock className="size-4" aria-hidden="true" />
+						</Popover.Trigger>
+					) : null}
+				</div>
+
+				{showQuickPick ? (
+					<Popover.Portal {...portalProps}>
+						<Popover.Positioner
+							anchor={containerRef}
+							align="start"
+							sideOffset={6}
+							collisionPadding={12}
+							className="z-[60]"
+						>
+							<Popover.Popup
+								data-slot={`${rootSlot}-popover`}
+								className="w-[var(--anchor-width)] min-w-44 max-h-60 overflow-y-auto rounded border-2 border-border bg-popover p-1 text-popover-foreground elevate"
+							>
+								{quickPickOptions.length === 0 ? (
+									<p className="px-2.5 py-2 text-xs text-muted-foreground">
+										{quickPickEmptyLabel}
+									</p>
+								) : (
+									<div
+										role="listbox"
+										aria-label={resolvedQuickPickLabel}
+										className="flex flex-col gap-0.5"
+									>
+										{quickPickOptions.map((option, index) => {
+											const isSelected = currentValue === option
+											const meta = formatOptionMeta?.(option)
+											return (
+												<button
+													key={option}
+													ref={(node) => {
+														if (node !== null) {
+															optionButtonRefs.current.set(option, node)
+														} else {
+															optionButtonRefs.current.delete(option)
+														}
+													}}
+													type="button"
+													role="option"
+													aria-selected={isSelected}
+													data-slot={`${rootSlot}-option`}
+													data-value={option}
+													onClick={(event) => handleSelectQuickPick(option, event)}
+													onKeyDown={(event) => handleOptionKeyDown(event, index)}
+													className={cn(
+														"flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm transition-colors",
+														"hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none",
+														isSelected
+															? "bg-primary/15 font-semibold text-foreground"
+															: "font-medium text-foreground"
+													)}
+												>
+													<span className="flex items-center gap-2 font-mono tabular-nums">
+														<Check
+															className={cn(
+																"size-3.5 shrink-0 text-primary",
+																isSelected ? "opacity-100" : "opacity-0"
+															)}
+															aria-hidden="true"
+														/>
+														<span>{option}</span>
+													</span>
+													{meta !== undefined ? (
+														<span className="text-xs font-normal tabular-nums text-muted-foreground">
+															{meta}
+														</span>
+													) : null}
+												</button>
+											)
+										})}
+									</div>
+								)}
+							</Popover.Popup>
+						</Popover.Positioner>
+					</Popover.Portal>
+				) : null}
+			</Popover>
+		)
+	}
+)
+
+export {
+	createTimeInputController,
+	TimePicker as UiTimePicker,
+	type TimeInputController
+}

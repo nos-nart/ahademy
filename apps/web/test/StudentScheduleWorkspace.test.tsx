@@ -967,4 +967,124 @@ describe("StudentScheduleWorkspace", () => {
 		expect(onSaveBirthDate).toHaveBeenCalledWith(undefined)
 	})
 
+	it("uses TimePicker in ScheduleEntryDialog with auto-shifted end time, filtered end presets, and duration hints", async () => {
+		Element.prototype.scrollIntoView = () => {}
+
+		const storage = createMemoryStorageLayer()
+		const persistenceLayer = createSchedulePersistenceServiceLive().pipe(
+			Layer.provide(storage.layer)
+		)
+		const machineAtom = createStudentScheduleMachineAtom(persistenceLayer)
+		const registry = AtomRegistry.make()
+
+		const view = render(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<AhademyI18nProvider initialLocale="en">
+					<StudentScheduleWorkspace
+						signedInUserId={null}
+						onBackToLearn={() => {}}
+						machineAtom={machineAtom}
+						todayIsoDate="2026-11-23"
+						currentMinute={420}
+						initialAnchorDate="2026-11-23"
+					/>
+				</AhademyI18nProvider>
+			</AhademyAtomRegistryProvider>
+		)
+
+		await waitFor(() => {
+			expect(
+				view.container.querySelector('[data-slot="schedule-new-block-btn"]')
+			).not.toBeNull()
+		})
+
+		fireEvent.click(
+			view.container.querySelector('[data-slot="schedule-new-block-btn"]')!
+		)
+		await waitFor(() => {
+			expect(
+				document.body.querySelector('[data-slot="schedule-entry-dialog"]')
+			).not.toBeNull()
+		})
+
+		const startGroup = document.body.querySelector<HTMLElement>(
+			'[data-slot="schedule-form-start-select"]'
+		)!
+		const endGroup = document.body.querySelector<HTMLElement>(
+			'[data-slot="schedule-form-end-select"]'
+		)!
+		expect(startGroup.getAttribute("role")).toBe("group")
+		expect(endGroup.getAttribute("role")).toBe("group")
+
+		const startTrigger = document.body.querySelector<HTMLButtonElement>(
+			'[data-slot="schedule-form-start-select-trigger"]'
+		)!
+		fireEvent.click(startTrigger)
+
+		await waitFor(() => {
+			expect(
+				document.body.querySelector(
+					'[data-slot="schedule-form-start-select-option"][data-value="14:00"]'
+				)
+			).not.toBeNull()
+		})
+		fireEvent.click(
+			document.body.querySelector(
+				'[data-slot="schedule-form-start-select-option"][data-value="14:00"]'
+			)!
+		)
+
+		const endInputs = endGroup.querySelectorAll<HTMLInputElement>(
+			'input[role="spinbutton"]'
+		)
+		await waitFor(() => {
+			expect(endInputs[0]?.value).toBe("15")
+			expect(endInputs[1]?.value).toBe("00")
+		})
+		expect(
+			document.body.querySelector('[data-slot="schedule-form-error"]')
+		).toBeNull()
+
+		const endTrigger = document.body.querySelector<HTMLButtonElement>(
+			'[data-slot="schedule-form-end-select-trigger"]'
+		)!
+		fireEvent.click(endTrigger)
+
+		await waitFor(() => {
+			expect(
+				document.body.querySelectorAll(
+					'[data-slot="schedule-form-end-select-option"]'
+				).length
+			).toBeGreaterThan(0)
+		})
+
+		const endOptions = Array.from(
+			document.body.querySelectorAll<HTMLButtonElement>(
+				'[data-slot="schedule-form-end-select-option"]'
+			)
+		)
+		expect(endOptions[0]?.dataset.value).toBe("14:15")
+		expect(endOptions[0]?.textContent).toContain("15m")
+
+		const endOption1530 = endOptions.find(
+			(item) => item.dataset.value === "15:30"
+		)
+		expect(endOption1530).toBeDefined()
+		expect(endOption1530?.textContent).toContain("1h 30m")
+		fireEvent.click(endOption1530!)
+
+		const titleInput = document.body.querySelector<HTMLInputElement>(
+			'[data-slot="schedule-form-title-input"]'
+		)!
+		fireEvent.change(titleInput, { target: { value: "Physics lab" } })
+		fireEvent.click(
+			document.body.querySelector('[data-slot="schedule-form-save-btn"]')!
+		)
+
+		await waitFor(() => {
+			expect(storage.getSnapshot().entries).toHaveLength(1)
+			expect(storage.getSnapshot().entries[0]?.startMinute).toBe(840)
+			expect(storage.getSnapshot().entries[0]?.endMinute).toBe(930)
+		})
+	})
 })

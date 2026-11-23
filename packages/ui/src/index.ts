@@ -508,6 +508,19 @@ export {
 } from "./components/date-picker";
 
 export {
+	TimePicker,
+	UiTimePicker,
+	createTimeInputController,
+	generateTimePickerOptions,
+	parseTimeStringToMinutes,
+	formatMinutesToTimeString,
+	snapTimeStringToStep,
+	type TimePickerProps,
+	type GenerateTimePickerOptionsInput,
+	type TimeInputController,
+} from "./components/ui-time-picker";
+
+export {
 	Sidebar,
 	SidebarProvider,
 	SidebarHeader,

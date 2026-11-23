@@ -28,15 +28,17 @@ import {
 	Dialog,
 	Field,
 	Input,
+	parseTimeStringToMinutes,
 	Select,
 	Textarea,
+	TimePicker,
 	ToggleGroup,
 	ToggleGroupItem
 } from "@ahademy/ui"
 import { useForm } from "@tanstack/react-form"
 import { Trash2 } from "lucide-react"
 import { useMemo } from "react"
-import { useI18n } from "../../i18n"
+import { type AhademyLocale, useI18n } from "../../i18n"
 import {
 	createLocalizedCalendarConfig,
 	isoDateToLocalDate,
@@ -45,25 +47,36 @@ import {
 } from "../../shared/calendar-locale"
 
 const NO_SUBJECT_SENTINEL = "__none__"
+const TIME_LOCALE_TAG = {
+	vi: "vi-VN",
+	en: "en-US"
+} as const satisfies Record<AhademyLocale, string>
 
-const ALL_TIME_SLOTS: ReadonlyArray<ScheduleMinute> = (() => {
-	const list: Array<ScheduleMinute> = []
-	for (
-		let minute = SCHEDULE_MIN_MINUTE;
-		minute <= SCHEDULE_MAX_MINUTE;
-		minute += SCHEDULE_MINUTE_STEP
-	) {
-		list.push(minute)
+function formatScheduleTimePickerValue(minute: ScheduleMinute): string {
+	if (minute >= SCHEDULE_MAX_MINUTE) {
+		return "23:59"
 	}
-	return list
-})()
+	return formatScheduleMinute(minute)
+}
 
-const START_TIME_SLOTS = ALL_TIME_SLOTS.slice(0, -1)
-const END_TIME_SLOTS = ALL_TIME_SLOTS.slice(1)
-
-const MINUTE_BY_STRING = new Map<string, ScheduleMinute>(
-	ALL_TIME_SLOTS.map((minute) => [String(minute), minute])
-)
+function resolveScheduleMinuteFromTimeString(
+	time: string,
+	mode: "start" | "end"
+): ScheduleMinute | null {
+	if (mode === "end" && time === "23:59") {
+		return SCHEDULE_MAX_MINUTE
+	}
+	const parsed = parseTimeStringToMinutes(time)
+	if (parsed === null) {
+		return null
+	}
+	const snapped = Math.round(parsed / SCHEDULE_MINUTE_STEP) * SCHEDULE_MINUTE_STEP
+	const upperBound =
+		mode === "start"
+			? SCHEDULE_MAX_MINUTE - SCHEDULE_MINUTE_STEP
+			: SCHEDULE_MAX_MINUTE
+	return Math.max(SCHEDULE_MIN_MINUTE, Math.min(upperBound, snapped))
+}
 
 const CATEGORY_BY_STRING = new Map<string, ScheduleBlockCategory>(
 	ALL_SCHEDULE_BLOCK_CATEGORIES.map((category) => [category, category])
@@ -573,103 +586,139 @@ function ScheduleEntryForm({
 				}
 			</form.Subscribe>
 
-			<div className="grid grid-cols-2 gap-3">
-				<form.Field name="startMinute">
-					{(field) => (
-						<Field.Root>
-							<Field.Label required>
-								{t.schedule.dialogStartTimeLabel}
-							</Field.Label>
-							<Select.Root
-								value={String(field.state.value)}
-								onValueChange={(nextValue) => {
-									if (typeof nextValue !== "string") {
-										return
-									}
-									const resolved = MINUTE_BY_STRING.get(nextValue)
-									if (resolved !== undefined) {
-										field.handleChange(resolved)
-									}
-								}}
-							>
-								<Select.Trigger
-									data-slot="schedule-form-start-select"
-									aria-label={t.schedule.dialogStartTimeLabel}
-									className="w-full font-mono tabular-nums"
-								>
-									<Select.Value>
-										{formatScheduleMinute(field.state.value)}
-									</Select.Value>
-									<Select.Icon />
-								</Select.Trigger>
-								<Select.Portal>
-									<Select.Positioner>
-										<Select.Popup className="max-h-60 overflow-y-auto">
-											<Select.List>
-												{START_TIME_SLOTS.map((minute) => (
-													<Select.Item key={minute} value={String(minute)}>
-														<Select.ItemText className="font-mono tabular-nums">
-															{formatScheduleMinute(minute)}
-														</Select.ItemText>
-													</Select.Item>
-												))}
-											</Select.List>
-										</Select.Popup>
-									</Select.Positioner>
-								</Select.Portal>
-							</Select.Root>
-						</Field.Root>
-					)}
-				</form.Field>
+			<form.Subscribe
+				selector={(state) => ({
+					startMinute: state.values.startMinute,
+					endMinute: state.values.endMinute
+				})}
+			>
+				{({ startMinute, endMinute }) => {
+					const timeLocale = TIME_LOCALE_TAG[locale]
+					const hasTimeRangeError =
+						getScheduleTimeRangeError(startMinute, endMinute) !== null
+					const endMinTime =
+						startMinute + SCHEDULE_MINUTE_STEP >= SCHEDULE_MAX_MINUTE
+							? "23:59"
+							: formatScheduleMinute(startMinute + SCHEDULE_MINUTE_STEP)
 
-				<form.Field name="endMinute">
-					{(field) => (
-						<Field.Root>
-							<Field.Label required>
-								{t.schedule.dialogEndTimeLabel}
-							</Field.Label>
-							<Select.Root
-								value={String(field.state.value)}
-								onValueChange={(nextValue) => {
-									if (typeof nextValue !== "string") {
-										return
-									}
-									const resolved = MINUTE_BY_STRING.get(nextValue)
-									if (resolved !== undefined) {
-										field.handleChange(resolved)
-									}
-								}}
-							>
-								<Select.Trigger
-									data-slot="schedule-form-end-select"
-									aria-label={t.schedule.dialogEndTimeLabel}
-									className="w-full font-mono tabular-nums"
-								>
-									<Select.Value>
-										{formatScheduleMinute(field.state.value)}
-									</Select.Value>
-									<Select.Icon />
-								</Select.Trigger>
-								<Select.Portal>
-									<Select.Positioner>
-										<Select.Popup className="max-h-60 overflow-y-auto">
-											<Select.List>
-												{END_TIME_SLOTS.map((minute) => (
-													<Select.Item key={minute} value={String(minute)}>
-														<Select.ItemText className="font-mono tabular-nums">
-															{formatScheduleMinute(minute)}
-														</Select.ItemText>
-													</Select.Item>
-												))}
-											</Select.List>
-										</Select.Popup>
-									</Select.Positioner>
-								</Select.Portal>
-							</Select.Root>
-						</Field.Root>
-					)}
-				</form.Field>
-			</div>
+					const formatEndOptionMeta = (time: string): string | undefined => {
+						const optionMinutes = parseTimeStringToMinutes(time)
+						if (optionMinutes === null || optionMinutes <= startMinute) {
+							return undefined
+						}
+						const diffMinutes = optionMinutes - startMinute
+						const hours = Math.floor(diffMinutes / 60)
+						const remainingMinutes = diffMinutes % 60
+						if (hours === 0) {
+							return t.schedule.dialogDurationMinutesFormat(remainingMinutes)
+						}
+						if (remainingMinutes === 0) {
+							return t.schedule.dialogDurationHoursFormat(hours)
+						}
+						return t.schedule.dialogDurationHoursMinutesFormat(
+							hours,
+							remainingMinutes
+						)
+					}
+
+					return (
+						<div className="grid grid-cols-2 gap-3">
+							<form.Field name="startMinute">
+								{(field) => (
+									<Field.Root>
+										<Field.Label required>
+											{t.schedule.dialogStartTimeLabel}
+										</Field.Label>
+										<TimePicker
+											dataSlot="schedule-form-start-select"
+											ariaLabel={t.schedule.dialogStartTimeLabel}
+											quickPickLabel={t.schedule.dialogTimeQuickPickAriaFormat(
+												t.schedule.dialogStartTimeLabel
+											)}
+											locale={timeLocale}
+											step={SCHEDULE_MINUTE_STEP}
+											snapToStep
+											min="00:00"
+											max="23:45"
+											required
+											value={formatScheduleTimePickerValue(field.state.value)}
+											onValueChange={(nextValue) => {
+												if (nextValue === null) {
+													return
+												}
+												const resolvedStart = resolveScheduleMinuteFromTimeString(
+													nextValue,
+													"start"
+												)
+												if (resolvedStart === null) {
+													return
+												}
+												const prevStart = field.state.value
+												const prevEnd = form.getFieldValue("endMinute")
+												field.handleChange(resolvedStart)
+												if (resolvedStart >= prevEnd) {
+													const previousDuration =
+														prevEnd > prevStart ? prevEnd - prevStart : 60
+													const nextEnd = Math.min(
+														SCHEDULE_MAX_MINUTE,
+														Math.max(
+															resolvedStart + SCHEDULE_MINUTE_STEP,
+															resolvedStart + previousDuration
+														)
+													)
+													form.setFieldValue("endMinute", nextEnd)
+												}
+											}}
+										/>
+									</Field.Root>
+								)}
+							</form.Field>
+
+							<form.Field name="endMinute">
+								{(field) => (
+									<Field.Root>
+										<Field.Label required>
+											{t.schedule.dialogEndTimeLabel}
+										</Field.Label>
+										<TimePicker
+											dataSlot="schedule-form-end-select"
+											ariaLabel={t.schedule.dialogEndTimeLabel}
+											quickPickLabel={t.schedule.dialogTimeQuickPickAriaFormat(
+												t.schedule.dialogEndTimeLabel
+											)}
+											locale={timeLocale}
+											step={SCHEDULE_MINUTE_STEP}
+											snapToStep
+											min={endMinTime}
+											max={
+												field.state.value >= SCHEDULE_MAX_MINUTE
+													? "23:59"
+													: "23:45"
+											}
+											required
+											hasError={hasTimeRangeError}
+											formatOptionMeta={formatEndOptionMeta}
+											value={formatScheduleTimePickerValue(field.state.value)}
+											onValueChange={(nextValue) => {
+												if (nextValue === null) {
+													return
+												}
+												const resolvedEnd = resolveScheduleMinuteFromTimeString(
+													nextValue,
+													"end"
+												)
+												if (resolvedEnd !== null) {
+													field.handleChange(resolvedEnd)
+												}
+											}}
+										/>
+									</Field.Root>
+								)}
+							</form.Field>
+						</div>
+					)
+				}}
+			</form.Subscribe>
 
 			<form.Subscribe
 				selector={(state) => ({

@@ -934,6 +934,13 @@ export interface I18nMessages {
 		readonly dialogDatePlaceholder: string
 		readonly dialogStartTimeLabel: string
 		readonly dialogEndTimeLabel: string
+		readonly dialogTimeQuickPickAriaFormat: (label: string) => string
+		readonly dialogDurationMinutesFormat: (minutes: number) => string
+		readonly dialogDurationHoursFormat: (hours: number) => string
+		readonly dialogDurationHoursMinutesFormat: (
+			hours: number,
+			minutes: number
+		) => string
 		readonly dialogTeacherLabel: string
 		readonly dialogTeacherPlaceholder: string
 		readonly dialogLocationLabel: string
@@ -2008,6 +2015,14 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			dialogDatePlaceholder: m.schedule_dialog_date_placeholder({}, opt),
 			dialogStartTimeLabel: m.schedule_dialog_start_time_label({}, opt),
 			dialogEndTimeLabel: m.schedule_dialog_end_time_label({}, opt),
+			dialogTimeQuickPickAriaFormat: (label) =>
+				m.schedule_dialog_time_quick_pick_aria({ label }, opt),
+			dialogDurationMinutesFormat: (minutes) =>
+				m.schedule_dialog_duration_minutes({ minutes }, opt),
+			dialogDurationHoursFormat: (hours) =>
+				m.schedule_dialog_duration_hours({ hours }, opt),
+			dialogDurationHoursMinutesFormat: (hours, minutes) =>
+				m.schedule_dialog_duration_hours_minutes({ hours, minutes }, opt),
 			dialogTeacherLabel: m.schedule_dialog_teacher_label({}, opt),
 			dialogTeacherPlaceholder: m.schedule_dialog_teacher_placeholder({}, opt),
 			dialogLocationLabel: m.schedule_dialog_location_label({}, opt),
