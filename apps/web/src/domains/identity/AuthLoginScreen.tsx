@@ -3,12 +3,13 @@ import {
 	Button,
 	Field,
 	Input,
-	PasswordInput,
-	toSvgSafeId
+	PasswordInput
 } from "@ahademy/ui"
 import { useForm } from "@tanstack/react-form"
-import { useId, useState } from "react"
-import type { AhademyLocale } from "../../i18n"
+import { Moon, Sun } from "lucide-react"
+import { useState } from "react"
+import { type AhademyLocale, useI18n } from "../../i18n"
+import type { AhademyTheme } from "./UserSettingsScreen"
 
 export type AuthLoginMode = "signin" | "signup" | "magic_link"
 
@@ -104,7 +105,7 @@ function MagicWandLinkIcon() {
 			strokeWidth="2"
 			strokeLinecap="round"
 			strokeLinejoin="round"
-			className="size-4 shrink-0 text-primary"
+			className="size-4 shrink-0 text-current"
 		>
 			<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2Z" />
 			<polyline points="22,6 12,13 2,6" />
@@ -112,192 +113,39 @@ function MagicWandLinkIcon() {
 	)
 }
 
-function StemReasoningIllustration({ locale }: { readonly locale: AhademyLocale }) {
-	const rawWaveId = useId()
-	const waveFillId = toSvgSafeId("stem-wave-fill", rawWaveId)
-
+function StemAtelierIllustration({ locale }: { readonly locale: AhademyLocale }) {
 	return (
 		<div
 			data-slot="auth-login-illustration-canvas"
-			className="relative mx-auto w-full max-w-lg py-2"
+			className="relative mx-auto aspect-[4/3] w-full max-w-md overflow-hidden lg:max-w-[30rem] xl:max-w-[34rem]"
 		>
-			<svg
-				data-slot="auth-login-illustration-svg"
-				viewBox="0 0 460 250"
-				fill="none"
-				role="img"
-				aria-label={
+			<img
+				src="/illustrations/auth-stem-atelier.webp"
+				alt={
 					locale === "en"
-						? "Geometric compass, harmonic function curve, and orbital nodes"
-						: "Minh họa hình học, đồ thị hàm số và quỹ đạo tư duy STEM"
+						? "Hand-painted study desk with open geometry notebook, brass drafting compass, books, and glass prism"
+						: "Bàn học STEM vẽ màu bột với vở hình học mở, compa đồng, sách giáo khoa và lăng kính tán sắc"
 				}
-				className="h-auto w-full"
+				data-slot="auth-login-illustration-img"
+				className="size-full object-cover opacity-100 transition-opacity duration-300 dark:opacity-0"
+			/>
+			<img
+				src="/illustrations/auth-stem-atelier-dark.webp"
+				alt=""
+				aria-hidden="true"
+				data-slot="auth-login-illustration-dark-img"
+				className="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-300 dark:opacity-100"
+			/>
+			<div
+				aria-hidden="true"
+				data-slot="auth-login-illustration-edge-feather"
+				className="pointer-events-none absolute inset-0"
 			>
-				<defs>
-					<linearGradient
-						id={waveFillId}
-						x1="230"
-						y1="58"
-						x2="230"
-						y2="210"
-						gradientUnits="userSpaceOnUse"
-					>
-						<stop
-							offset="0%"
-							style={{ stopColor: "hsl(201, 90%, 48%)", stopOpacity: 0.18 }}
-						/>
-						<stop
-							offset="100%"
-							style={{ stopColor: "hsl(201, 90%, 48%)", stopOpacity: 0 }}
-						/>
-					</linearGradient>
-				</defs>
-
-				{/* Outer Concentric Compass Dial */}
-				<circle
-					cx="230"
-					cy="125"
-					r="96"
-					stroke="hsl(201, 85%, 45%)"
-					style={{ strokeOpacity: 0.22, strokeWidth: 1.5 }}
-				/>
-				<circle
-					cx="230"
-					cy="125"
-					r="72"
-					stroke="hsl(201, 85%, 45%)"
-					style={{
-						strokeOpacity: 0.35,
-						strokeWidth: 1.5,
-						strokeDasharray: "5 4"
-					}}
-				/>
-				<circle
-					cx="230"
-					cy="125"
-					r="42"
-					fill="hsl(201, 90%, 48%)"
-					stroke="hsl(201, 85%, 45%)"
-					style={{ fillOpacity: 0.07, strokeOpacity: 0.45, strokeWidth: 1.5 }}
-				/>
-
-				{/* Cardinal Axis Hairlines */}
-				<line
-					x1="230"
-					y1="16"
-					x2="230"
-					y2="234"
-					stroke="hsl(201, 85%, 45%)"
-					style={{
-						strokeOpacity: 0.25,
-						strokeWidth: 1.2,
-						strokeDasharray: "3 3"
-					}}
-				/>
-				<line
-					x1="36"
-					y1="125"
-					x2="424"
-					y2="125"
-					stroke="hsl(201, 85%, 45%)"
-					style={{
-						strokeOpacity: 0.25,
-						strokeWidth: 1.2,
-						strokeDasharray: "3 3"
-					}}
-				/>
-
-				{/* Inscribed Euler Triangle */}
-				<polygon
-					points="230,53 292,161 168,161"
-					fill="hsl(201, 90%, 50%)"
-					stroke="hsl(201, 85%, 42%)"
-					style={{
-						fillOpacity: 0.06,
-						strokeOpacity: 0.45,
-						strokeWidth: 1.6,
-						strokeLinejoin: "round"
-					}}
-				/>
-
-				{/* Tilted Orbital Ellipse */}
-				<ellipse
-					cx="230"
-					cy="125"
-					rx="132"
-					ry="44"
-					transform="rotate(-20 230 125)"
-					stroke="hsl(201, 90%, 42%)"
-					style={{ strokeOpacity: 0.5, strokeWidth: 1.8 }}
-				/>
-
-				{/* Harmonic Cubic Function Area & Curve */}
-				<path
-					d="M 42 172 C 112 64, 178 192, 230 125 C 282 58, 348 182, 418 74 L 418 210 L 42 210 Z"
-					fill={`url(#${waveFillId})`}
-				/>
-				<path
-					d="M 42 172 C 112 64, 178 192, 230 125 C 282 58, 348 182, 418 74"
-					stroke="hsl(201, 90%, 42%)"
-					style={{ strokeWidth: 3, strokeLinecap: "round" }}
-				/>
-
-				{/* Tangent Vector Line Through Inflection Point */}
-				<line
-					x1="176"
-					y1="182"
-					x2="284"
-					y2="68"
-					stroke="hsl(38, 92%, 48%)"
-					style={{
-						strokeWidth: 2,
-						strokeLinecap: "round",
-						strokeDasharray: "4 4"
-					}}
-				/>
-
-				{/* Key Reasoning Nodes Along the Curve */}
-				<circle
-					cx="112"
-					cy="118"
-					r="6"
-					fill="hsl(200, 100%, 98%)"
-					stroke="hsl(201, 90%, 38%)"
-					style={{ strokeWidth: 2.5 }}
-				/>
-				<circle
-					cx="230"
-					cy="125"
-					r="7.5"
-					fill="hsl(43, 96%, 56%)"
-					stroke="hsl(32, 92%, 34%)"
-					style={{ strokeWidth: 2.5 }}
-				/>
-				<circle
-					cx="348"
-					cy="130"
-					r="6"
-					fill="hsl(200, 100%, 98%)"
-					stroke="hsl(201, 90%, 38%)"
-					style={{ strokeWidth: 2.5 }}
-				/>
-				<circle
-					cx="418"
-					cy="74"
-					r="5"
-					fill="hsl(201, 90%, 42%)"
-				/>
-
-				{/* Orbital Satellite Node */}
-				<circle
-					cx="344"
-					cy="84"
-					r="4.5"
-					fill="hsl(199, 89%, 64%)"
-					stroke="hsl(201, 90%, 32%)"
-					style={{ strokeWidth: 1.8 }}
-				/>
-			</svg>
+				<div className="absolute inset-x-0 top-0 h-7 bg-gradient-to-b from-paper-warm via-paper-warm/45 to-transparent" />
+				<div className="absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-paper-warm via-paper-warm/45 to-transparent" />
+				<div className="absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-paper-warm via-paper-warm/45 to-transparent" />
+				<div className="absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-paper-warm via-paper-warm/45 to-transparent" />
+			</div>
 		</div>
 	)
 }
@@ -306,12 +154,18 @@ export function AuthLoginScreen({
 	locale,
 	redirectTarget,
 	initialMode = "signin",
+	theme,
+	isDark = false,
+	onSelectTheme,
 	onSignInSuccess,
 	onCancelToGuest
 }: {
 	readonly locale: AhademyLocale
 	readonly redirectTarget?: string | undefined
 	readonly initialMode?: AuthLoginMode | undefined
+	readonly theme?: AhademyTheme | undefined
+	readonly isDark?: boolean | undefined
+	readonly onSelectTheme?: ((nextTheme: AhademyTheme) => void) | undefined
 	readonly onSignInSuccess: (input: {
 		readonly email: string
 		readonly displayName: string
@@ -319,6 +173,7 @@ export function AuthLoginScreen({
 	}) => void
 	readonly onCancelToGuest?: (() => void) | undefined
 }) {
+	const { t } = useI18n()
 	const [mode, setMode] = useState<AuthLoginMode>(initialMode)
 	const [formErrorMessage, setFormErrorMessage] = useState<string | null>(null)
 	const [magicLinkSentMessage, setMagicLinkSentMessage] = useState<
@@ -376,18 +231,21 @@ export function AuthLoginScreen({
 
 	const handleInstantMagicLink = () => {
 		const currentEmail = form.getFieldValue("email").trim().toLowerCase()
+		setFormErrorMessage(null)
 		if (mode !== "magic_link") {
 			setMode("magic_link")
+			if (!currentEmail.includes("@") || currentEmail.length < 5) {
+				return
+			}
 		}
 		if (!currentEmail.includes("@") || currentEmail.length < 5) {
 			setFormErrorMessage(
 				locale === "en"
 					? "Enter your email address above to receive an instant Magic Link."
-					: "Vui lòng nhập địa chỉ Email ở ô bên dưới để nhận liên kết đăng nhập Magic Link."
+					: "Vui lòng nhập địa chỉ Email ở ô bên trên để nhận liên kết đăng nhập Magic Link."
 			)
 			return
 		}
-		setFormErrorMessage(null)
 		setMagicLinkSentMessage(
 			locale === "en"
 				? `Magic sign-in link sent to ${currentEmail}.`
@@ -415,7 +273,6 @@ export function AuthLoginScreen({
 			data-layout="split-fullscreen"
 			className="grid min-h-dvh w-full bg-background text-foreground lg:grid-cols-[1.06fr_0.94fr]"
 		>
-			{/* Left Column: Full-height STEM Reasoning Illustration (desktop only so mobile reaches login form immediately) */}
 			<aside
 				aria-label={
 					locale === "en"
@@ -423,7 +280,7 @@ export function AuthLoginScreen({
 						: "Giới thiệu phương pháp tư duy ngược Ahademy"
 				}
 				data-slot="auth-login-illustration-panel"
-				className="order-2 hidden flex-col justify-between border-t-2 border-border bg-grid-pattern bg-muted/20 p-6 sm:p-10 lg:order-1 lg:flex lg:min-h-dvh lg:border-t-0 lg:border-r-2 lg:p-12"
+				className="order-2 hidden flex-col justify-between border-t border-border/80 bg-paper-warm p-6 sm:p-10 lg:order-1 lg:flex lg:min-h-dvh lg:border-t-0 lg:border-r lg:p-12"
 			>
 				<div className="flex items-center gap-2.5">
 					<span className="flex size-8 shrink-0 items-center justify-center rounded border-2 border-primary-border bg-primary font-serif text-sm font-bold text-primary-foreground elevate elevate-primary">
@@ -441,30 +298,30 @@ export function AuthLoginScreen({
 					</div>
 				</div>
 
-				<div className="my-8 space-y-5 lg:my-auto">
-					<div className="max-w-lg space-y-2">
-						<h2 className="font-serif text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+				<div className="my-8 space-y-6 lg:my-auto">
+					<div className="max-w-lg space-y-2.5">
+						<h2 className="font-serif text-2xl font-bold leading-snug tracking-tight text-foreground sm:text-3xl">
 							{locale === "en"
 								? "Start from the question to find the right formula."
 								: "Bắt đầu từ câu hỏi để tìm ra công thức cần dùng."}
 						</h2>
 						<p className="text-sm leading-relaxed text-muted-foreground">
 							{locale === "en"
-								? "Master Math, Physics, Chemistry, Biology, and Informatics from Grade 4 through the 2025 National High School Graduation Exam."
-								: "Rèn luyện Toán, Vật lí, Hóa học, Sinh học, Khoa học tự nhiên và Tin học từ Tiểu học, THCS đến kỳ thi Tốt nghiệp THPT 2025."}
+								? "Master Math, Physics, Chemistry, Biology, and Informatics from Grade 4 through the National High School Graduation Exam."
+								: "Rèn luyện Toán, Vật lí, Hóa học, Sinh học, Khoa học tự nhiên và Tin học từ Tiểu học, THCS đến kỳ thi Tốt nghiệp THPT."}
 						</p>
 					</div>
 
-					<StemReasoningIllustration locale={locale} />
+					<StemAtelierIllustration locale={locale} />
 				</div>
 
-				<div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/80 pt-4 text-xs text-muted-foreground">
+				<div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4 text-xs text-muted-foreground">
 					<span>
 						{locale === "en"
 							? "10 K-12 Tracks • Primary, Middle & High School"
 							: "10 Lộ trình K-12 • Tiểu học, THCS & THPT"}
 					</span>
-					<span className="font-medium text-foreground">
+					<span className="font-medium text-muted-foreground">
 						{locale === "en"
 							? "Zero-ID-Card Educator Verification"
 							: "Xác thực Giáo viên không cần CCCD"}
@@ -472,10 +329,9 @@ export function AuthLoginScreen({
 				</div>
 			</aside>
 
-			{/* Right Column: Full-height Centered Authentication Form */}
 			<div
 				data-slot="auth-login-form-panel"
-				className="order-1 flex min-h-dvh flex-col justify-between bg-card/50 px-5 py-6 sm:px-12 sm:py-8 lg:order-2 lg:px-14"
+				className="order-1 flex min-h-dvh flex-col justify-between bg-background px-5 py-6 sm:px-12 sm:py-8 lg:order-2 lg:px-14"
 			>
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					{onCancelToGuest !== undefined ? (
@@ -494,13 +350,41 @@ export function AuthLoginScreen({
 						<span />
 					)}
 
-					{redirectTarget !== undefined && redirectTarget.length > 0 ? (
-						<Badge variant="outline" data-slot="auth-redirect-badge">
-							{locale === "en"
-								? `Continue to ${redirectTarget}`
-								: `Tiếp tục tới ${redirectTarget}`}
-						</Badge>
-					) : null}
+					<div className="flex items-center gap-2">
+						{redirectTarget !== undefined && redirectTarget.length > 0 ? (
+							<Badge variant="outline" data-slot="auth-redirect-badge">
+								{locale === "en"
+									? `Continue to ${redirectTarget}`
+									: `Tiếp tục tới ${redirectTarget}`}
+							</Badge>
+						) : null}
+						{onSelectTheme !== undefined ? (
+							<Button
+								type="button"
+								size="xs"
+								variant="outline"
+								data-slot="auth-theme-toggle-btn"
+								aria-label={t.nav.themeLabel}
+								onClick={() =>
+									onSelectTheme(
+										isDark || theme === "dark" ? "light" : "dark"
+									)
+								}
+								className="gap-1.5"
+							>
+								{isDark || theme === "dark" ? (
+									<Sun className="size-3.5" aria-hidden="true" />
+								) : (
+									<Moon className="size-3.5" aria-hidden="true" />
+								)}
+								<span>
+									{isDark || theme === "dark"
+										? t.nav.lightLabel
+										: t.nav.darkLabel}
+								</span>
+							</Button>
+						) : null}
+					</div>
 				</div>
 
 				<div className="mx-auto my-8 w-full max-w-[420px] space-y-6">
@@ -625,6 +509,7 @@ export function AuthLoginScreen({
 									return (
 										<Field
 											label={locale === "en" ? "Full Name" : "Họ và tên"}
+											required
 											error={fieldError}
 										>
 											<Input
@@ -671,6 +556,7 @@ export function AuthLoginScreen({
 												? "Email Address (Personal or School .edu.vn)"
 												: "Địa chỉ Email (Cá nhân hoặc Email trường .edu.vn)"
 										}
+										required
 										error={fieldError}
 									>
 										<Input
@@ -738,7 +624,7 @@ export function AuthLoginScreen({
 						) : (
 							<div
 								data-slot="auth-magic-link-hint"
-								className="rounded-lg border border-border bg-muted/25 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground"
+								className="rounded border border-border bg-muted/25 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground"
 							>
 								{locale === "en"
 									? "We will email you a sign-in link. No password needed."
@@ -751,7 +637,7 @@ export function AuthLoginScreen({
 								role="alert"
 								aria-live="polite"
 								data-slot="auth-error-alert"
-								className="rounded-md border-2 border-destructive/60 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive"
+								className="rounded border border-destructive-border/60 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive"
 							>
 								{formErrorMessage}
 							</div>
@@ -762,7 +648,7 @@ export function AuthLoginScreen({
 								role="status"
 								aria-live="polite"
 								data-slot="auth-magic-link-status"
-								className="rounded-md border-2 border-primary/40 bg-primary/10 px-3 py-2 text-xs font-semibold text-foreground"
+								className="rounded border border-primary-border/40 bg-primary/10 px-3 py-2 text-xs font-semibold text-foreground"
 							>
 								{magicLinkSentMessage}
 							</div>
@@ -815,7 +701,7 @@ export function AuthLoginScreen({
 											setMode("signin")
 											setFormErrorMessage(null)
 										}}
-										className="font-semibold text-primary underline-offset-4 hover:underline"
+										className="font-semibold text-accent-ink underline-offset-4 hover:underline"
 									>
 										{locale === "en" ? "Sign in" : "Đăng nhập ngay"}
 									</button>
@@ -834,7 +720,7 @@ export function AuthLoginScreen({
 											setMode("signup")
 											setFormErrorMessage(null)
 										}}
-										className="font-semibold text-primary underline-offset-4 hover:underline"
+										className="font-semibold text-accent-ink underline-offset-4 hover:underline"
 									>
 										{locale === "en"
 											? "Create an account"

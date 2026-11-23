@@ -26,6 +26,7 @@ import {
 	Empty,
 	Skeleton,
 	StemMarkdownRenderer,
+	SubjectIcon,
 	Table,
 	TableBody,
 	TableCell,
@@ -277,13 +278,11 @@ export function StudentProgressDashboard({
 												: "secondary"
 										}
 										data-slot="student-academic-identity-badge"
+										className="max-w-full whitespace-normal text-left leading-tight"
 									>
 										{identityBadgeText}
 									</Badge>
 								</div>
-								<p className="text-xs text-muted-foreground">
-									{gamification.levelTitle}
-								</p>
 							</div>
 						</div>
 
@@ -507,8 +506,9 @@ export function StudentProgressDashboard({
 							>
 								<div className="flex flex-wrap items-center justify-between gap-2">
 									<div className="flex flex-wrap items-center gap-2">
-										<span className="font-semibold text-accent-ink">
-											{formatSubjectLabel(mistake.subject, locale)}
+										<span className="inline-flex items-center gap-1.5 font-semibold text-accent-ink">
+											<SubjectIcon subject={mistake.subject} size="xs" />
+											<span>{formatSubjectLabel(mistake.subject, locale)}</span>
 										</span>
 										<Badge
 											variant="secondary"
@@ -823,11 +823,20 @@ export function StudentProgressDashboard({
 							data-slot="avatar-dressing-studio"
 							className="mt-4 space-y-4"
 						>
-							<p className="text-xs text-muted-foreground">
-								{locale === "en"
-									? "Pick a frame, accessory, and pin your favorite badge to your avatar."
-									: "Chọn khung viền, phụ kiện và ghim huy hiệu yêu thích lên ảnh đại diện của bạn."}
-							</p>
+							<div className="flex flex-wrap items-center gap-4 rounded border border-border/70 bg-card/80 px-4 py-3">
+								<DressedAvatar
+									displayName={resolvedProfile.displayName}
+									frameId={gamification.activeFrameId}
+									accessoryId={gamification.activeAccessoryId}
+									pinnedBadgeId={gamification.activePinnedBadgeId}
+									size="md"
+								/>
+								<p className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">
+									{locale === "en"
+										? "Pick a frame, accessory, and pin your favorite badge to preview your avatar live."
+										: "Chọn khung viền, phụ kiện và ghim huy hiệu yêu thích để xem trước ảnh đại diện ngay tại đây."}
+								</p>
+							</div>
 
 							<div className="grid gap-4 md:grid-cols-3">
 								<div className="space-y-2">
@@ -855,18 +864,20 @@ export function StudentProgressDashboard({
 															})
 														}
 													}}
-													className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-														isActive
-															? "bg-primary text-primary-foreground"
-															: frame.unlocked
-																? "bg-card text-foreground hover:bg-muted"
-																: "cursor-not-allowed bg-muted/40 text-muted-foreground opacity-65"
-													}`}
+													className={
+														frame.unlocked
+															? `inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+																	isActive
+																		? "bg-primary text-primary-foreground"
+																		: "bg-card text-foreground hover:bg-muted"
+																}`
+															: "flex w-full cursor-not-allowed flex-col items-start gap-0.5 rounded bg-muted/40 px-2.5 py-1.5 text-left text-xs font-medium text-muted-foreground opacity-70"
+													}
 												>
 													<span>{frame.title}</span>
 													{!frame.unlocked && (
-														<span className="text-[10px] opacity-80">
-															({frame.unlockRequirementLabel})
+														<span className="text-[11px] font-normal leading-snug opacity-85">
+															{frame.unlockRequirementLabel}
 														</span>
 													)}
 												</button>
@@ -900,18 +911,20 @@ export function StudentProgressDashboard({
 															})
 														}
 													}}
-													className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-														isActive
-															? "bg-primary text-primary-foreground"
-															: acc.unlocked
-																? "bg-card text-foreground hover:bg-muted"
-																: "cursor-not-allowed bg-muted/40 text-muted-foreground opacity-65"
-													}`}
+													className={
+														acc.unlocked
+															? `inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+																	isActive
+																		? "bg-primary text-primary-foreground"
+																		: "bg-card text-foreground hover:bg-muted"
+																}`
+															: "flex w-full cursor-not-allowed flex-col items-start gap-0.5 rounded bg-muted/40 px-2.5 py-1.5 text-left text-xs font-medium text-muted-foreground opacity-70"
+													}
 												>
 													<span>{acc.title}</span>
 													{!acc.unlocked && (
-														<span className="text-[10px] opacity-80">
-															({acc.unlockRequirementLabel})
+														<span className="text-[11px] font-normal leading-snug opacity-85">
+															{acc.unlockRequirementLabel}
 														</span>
 													)}
 												</button>

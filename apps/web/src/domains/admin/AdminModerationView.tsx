@@ -126,7 +126,7 @@ export function AdminModerationView({
 				<div
 					role="status"
 					data-slot="moderation-rpc-status"
-					className="rounded-md border-2 border-primary/40 bg-primary/10 px-4 py-2.5 text-xs font-semibold text-foreground"
+					className="rounded border border-primary-border/60 bg-primary/10 px-4 py-2.5 text-xs font-semibold text-foreground dark:bg-primary/15"
 				>
 					{rpcStatusBanner}
 				</div>
@@ -185,13 +185,13 @@ export function AdminModerationView({
 										<TableCell>
 											{thread.isHidden ? (
 												<Badge
-													variant="outline"
+													variant="warning"
 													data-slot="thread-hidden-badge"
 												>
 													Chờ duyệt / Đã ẩn (Kiểm duyệt)
 												</Badge>
 											) : (
-												<Badge variant="default">Hiển thị công khai</Badge>
+												<Badge variant="success">Hiển thị công khai</Badge>
 											)}
 										</TableCell>
 										<TableCell>
@@ -232,7 +232,7 @@ export function AdminModerationView({
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
-					<div className="grid gap-3 rounded-md border border-border bg-muted/20 p-3 sm:grid-cols-3">
+					<div className="grid gap-3 rounded border border-border/80 bg-muted/25 p-3.5 dark:bg-muted/20 sm:grid-cols-3">
 						<div className="space-y-1">
 							<label
 								htmlFor="moderation-ban-user-id"
@@ -320,11 +320,11 @@ export function AdminModerationView({
 										</TableCell>
 										<TableCell>
 											{user.isBanned ? (
-												<Badge variant="outline" data-slot="user-banned-badge">
+												<Badge variant="destructive" data-slot="user-banned-badge">
 													Đã khóa tài khoản
 												</Badge>
 											) : (
-												<Badge variant="default">Đang hoạt động</Badge>
+												<Badge variant="success">Đang hoạt động</Badge>
 											)}
 										</TableCell>
 										<TableCell className="text-xs text-muted-foreground">
@@ -439,21 +439,21 @@ export function AdminModerationView({
 										<TableCell>
 											{req.status === "verified" ? (
 												<Badge
-													variant="default"
+													variant="success"
 													data-slot="admin-teacher-status-badge"
 												>
 													Đã cấp tích xanh Giáo viên ✓
 												</Badge>
 											) : req.status === "rejected" ? (
 												<Badge
-													variant="outline"
+													variant="destructive"
 													data-slot="admin-teacher-status-badge"
 												>
 													Đã từ chối
 												</Badge>
 											) : (
 												<Badge
-													variant="secondary"
+													variant="warning"
 													data-slot="admin-teacher-status-badge"
 												>
 													Chờ Admin duyệt

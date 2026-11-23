@@ -118,7 +118,7 @@ function WhiteboardClearAction({
 					<UiAlertDialog.Close
 						value="confirm"
 						variant="destructive"
-						data-agent-confirm="Clears all shapes from the whiteboard"
+						agentConfirm="Clears all shapes from the whiteboard"
 						action={onClear}
 					>
 						{copy.clearConfirmAction}

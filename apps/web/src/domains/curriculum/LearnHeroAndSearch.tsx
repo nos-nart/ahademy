@@ -26,6 +26,7 @@ import {
 	Input,
 	InputGroup,
 	Select,
+	SubjectIcon,
 	Switch
 } from "@ahademy/ui"
 import { useForm } from "@tanstack/react-form"
@@ -230,9 +231,15 @@ export function LearnHeroAndSearch({
 					src="/illustrations/home-stem-hero.webp"
 					alt={t.homeFeed.heroIllustrationAlt}
 					data-slot="learn-hero-illustration-img"
-					className="h-full w-full object-cover object-right opacity-95 dark:opacity-45"
+					className="h-full w-full object-cover object-right opacity-95 transition-opacity duration-300 dark:opacity-0"
 				/>
-				<div className="absolute inset-0 bg-gradient-to-r from-paper-warm/95 via-paper-warm/88 to-paper-warm/65 sm:from-paper-warm sm:via-paper-warm/92 sm:via-52% sm:to-paper-warm/15 dark:from-background/95 dark:via-background/90 dark:to-background/70 sm:dark:from-background sm:dark:via-background/90 sm:dark:via-55% sm:dark:to-background/45" />
+				<img
+					src="/illustrations/home-stem-hero-dark.webp"
+					alt=""
+					data-slot="learn-hero-illustration-dark-img"
+					className="absolute inset-0 h-full w-full object-cover object-right opacity-0 transition-opacity duration-300 dark:opacity-95"
+				/>
+				<div className="absolute inset-0 bg-gradient-to-r from-paper-warm/95 via-paper-warm/88 to-paper-warm/65 sm:from-paper-warm sm:via-paper-warm/92 sm:via-52% sm:to-paper-warm/15 dark:from-background/95 dark:via-background/85 dark:to-background/35 sm:dark:from-background sm:dark:via-background/85 sm:dark:via-48% sm:dark:to-transparent" />
 			</div>
 
 			<div
@@ -534,6 +541,7 @@ export function LearnHeroAndSearch({
 																variant={
 																	isSelected ? "default" : "secondary"
 																}
+																className="gap-1.5"
 																onClick={() => {
 																	const next = isSelected
 																		? field.state.value.filter(
@@ -543,7 +551,16 @@ export function LearnHeroAndSearch({
 																	field.handleChange(next)
 																}}
 															>
-																{formatSubjectLabel(subj, locale)}
+																<span
+																	className={
+																		isSelected
+																			? "inline-flex items-center justify-center rounded-sm bg-background/90 p-0.5"
+																			: "inline-flex items-center justify-center"
+																	}
+																>
+																	<SubjectIcon subject={subj} size="xs" />
+																</span>
+																<span>{formatSubjectLabel(subj, locale)}</span>
 															</Button>
 														)
 													})}
@@ -558,7 +575,7 @@ export function LearnHeroAndSearch({
 												<span className="text-xs font-semibold text-foreground">
 													{t.learnHero.topicsLabel}
 												</span>
-												<div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto rounded bg-muted/35 p-2.5">
+												<div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto rounded border border-border/60 bg-muted/35 p-3">
 													{availableTopics.map((topic) => {
 														const isSelected = field.state.value.includes(
 															topic.topicSlug
@@ -705,7 +722,7 @@ export function LearnHeroAndSearch({
 										<div className="flex flex-wrap items-center gap-2">
 											<Button
 												type="button"
-												size="xs"
+												size="sm"
 												variant="secondary"
 												data-slot="advanced-search-use-profile-btn"
 												onClick={() => {
@@ -718,8 +735,8 @@ export function LearnHeroAndSearch({
 											</Button>
 											<Button
 												type="button"
-												size="xs"
-												variant="secondary"
+												size="sm"
+												variant="outline"
 												data-slot="advanced-search-reset-btn"
 												onClick={() =>
 													syncFormWithCriteria(DEFAULT_CONCEPT_SEARCH_CRITERIA)

@@ -370,7 +370,7 @@ export function AdminExamPaperSkeleton() {
 	return (
 		<div
 			data-slot="admin-exam-loading-skeleton"
-			className="space-y-4 rounded-lg border-2 border-border bg-card p-6 sm:p-10"
+			className="space-y-4 rounded border border-border/80 bg-card p-6 sm:p-10"
 		>
 			<div className="mx-auto flex max-w-md flex-col items-center gap-2 border-b border-border pb-4">
 				<Skeleton className="h-4 w-48" />
@@ -739,7 +739,7 @@ export function AdminExamBuilder({
 				<div
 					role="status"
 					data-slot="duplicate-exam-warning"
-					className="flex flex-wrap items-center justify-between gap-2 rounded-md border-2 border-amber-500/60 bg-amber-500/10 px-4 py-3 text-xs font-medium text-foreground"
+					className="flex flex-wrap items-center justify-between gap-2 rounded border border-warning-border/70 bg-warning/12 px-4 py-3 text-xs font-medium text-foreground dark:bg-warning/18"
 				>
 					<div className="space-y-0.5">
 						<p className="font-bold">
@@ -755,7 +755,7 @@ export function AdminExamBuilder({
 							{duplicateCatalogEntry.exam.version + 1}.
 						</p>
 					</div>
-					<Badge variant="outline">Trùng mã định danh</Badge>
+					<Badge variant="warning">Trùng mã định danh</Badge>
 				</div>
 			) : null}
 
@@ -789,7 +789,7 @@ export function AdminExamBuilder({
 					{importedState !== null && activeExam !== null ? (
 						<div
 							data-slot="docx-import-summary"
-							className="flex flex-wrap items-center justify-between gap-2 rounded-md border-2 border-primary/40 bg-primary/10 px-3 py-2 text-xs font-medium text-foreground"
+							className="flex flex-wrap items-center justify-between gap-2 rounded border border-primary-border/60 bg-primary/10 px-3 py-2 text-xs font-medium text-foreground dark:bg-primary/15"
 						>
 							<div className="flex flex-wrap items-center gap-2">
 								<Badge variant="default">Đã đọc tệp đề thi thành công</Badge>
@@ -832,7 +832,7 @@ export function AdminExamBuilder({
 						<div
 							role="alert"
 							data-slot="exam-import-error"
-							className="rounded-md border-2 border-destructive/60 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive"
+							className="rounded border border-destructive-border/70 bg-destructive/12 px-3 py-2 text-xs font-semibold text-destructive-border dark:bg-destructive/18"
 						>
 							{docxError}
 						</div>
@@ -1300,7 +1300,7 @@ export function AdminExamBuilder({
 
 							<div
 								data-slot="admin-section-counts"
-								className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted/15 px-3 py-2 text-xs"
+								className="flex flex-wrap items-center justify-between gap-3 rounded border border-border/80 bg-muted/20 px-3 py-2 text-xs dark:bg-muted/15"
 							>
 								<span className="font-semibold text-foreground">
 									Cấu trúc số câu hỏi theo phần (tổng{" "}
@@ -1392,7 +1392,7 @@ export function AdminExamBuilder({
 							{answerKeySavedMessage !== null ? (
 								<p
 									data-slot="answer-key-saved-message"
-									className="text-xs font-semibold text-primary"
+									className="text-xs font-semibold text-accent-ink"
 								>
 									{answerKeySavedMessage}
 								</p>
@@ -1402,7 +1402,7 @@ export function AdminExamBuilder({
 
 					<article
 						data-slot="exam-paper-sheet"
-						className="min-w-0 max-w-full rounded-lg border-2 border-border bg-card p-6 shadow-xs sm:p-10"
+						className="min-w-0 max-w-full rounded border border-border/80 bg-card p-6 sm:p-10"
 					>
 						<div className="mb-6 border-b-2 border-border pb-4 text-center">
 							<p

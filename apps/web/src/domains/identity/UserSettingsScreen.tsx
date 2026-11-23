@@ -30,6 +30,7 @@ import {
 	Input,
 	Select,
 	Separator,
+	SubjectIcon,
 	Switch,
 	VirtualizedSchoolCombobox
 } from "@ahademy/ui"
@@ -675,6 +676,7 @@ export function UserSettingsScreen({
 													size="xs"
 													data-slot="preferences-subject-toggle"
 													variant={isSelected ? "default" : "secondary"}
+													className="gap-1.5"
 													onClick={() => {
 														const next = isSelected
 															? field.state.value.length > 1
@@ -686,7 +688,16 @@ export function UserSettingsScreen({
 														field.handleChange(next)
 													}}
 												>
-													{formatSubjectLabel(subj, locale)}
+													<span
+														className={
+															isSelected
+																? "inline-flex items-center justify-center rounded-sm bg-background/90 p-0.5"
+																: "inline-flex items-center justify-center"
+														}
+													>
+														<SubjectIcon subject={subj} size="xs" />
+													</span>
+													<span>{formatSubjectLabel(subj, locale)}</span>
 												</Button>
 											)
 										})}

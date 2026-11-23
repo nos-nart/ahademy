@@ -27,6 +27,7 @@ import {
 	Input,
 	Skeleton,
 	StemMarkdownRenderer,
+	SubjectIcon,
 	UiDrawer
 } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
@@ -227,7 +228,7 @@ function QuestionCommunityAnswerVotingBox({
 	return (
 		<div
 			data-slot="question-community-votes"
-			className="space-y-3 rounded-md border-2 border-border bg-muted/20 p-3.5"
+			className="space-y-3 rounded border border-border bg-muted/20 p-3.5"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex flex-wrap items-center gap-2">
@@ -1038,7 +1039,7 @@ function ExamSimulatorInteractive({
 									onSelectStarterExam !== undefined ? (
 										<div
 											data-slot="exam-starter-switcher"
-											className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/20 p-2.5 text-xs"
+											className="flex flex-wrap items-center gap-2 rounded border border-border bg-muted/20 p-2.5 text-xs"
 										>
 											<span className="font-semibold text-muted-foreground">
 												{t.exam.switcherLabel}
@@ -1065,7 +1066,7 @@ function ExamSimulatorInteractive({
 									{isGuest ? (
 										<div
 											data-slot="exam-login-required-gate"
-											className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-2.5 text-xs text-foreground"
+											className="flex flex-wrap items-center justify-between gap-3 rounded border border-primary-border/40 bg-primary/8 px-3.5 py-3 text-xs text-foreground"
 										>
 											<span>
 												Phòng thi thử bấm giờ Tốt nghiệp THPT / Đại học yêu cầu
@@ -1541,32 +1542,67 @@ export function ExamSimulator({
 						}
 					/>
 				) : (
-					<div data-slot="public-exam-empty">
-						<Card size="sm" data-slot="starter-exam-picker">
-							<CardHeader>
-								<CardTitle>{t.exam.starterHeading}</CardTitle>
-								<CardDescription>
-									{isGuest
-										? t.exam.starterNoticeGuest
-										: t.exam.starterSubheading}
-								</CardDescription>
-							</CardHeader>
-							<CardContent className="flex flex-wrap gap-2">
-								{starterExams.map((starter) => (
+					<div data-slot="public-exam-empty" className="space-y-6">
+						<header className="space-y-1.5">
+							<h1 className="font-serif text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+								{t.exam.starterHeading}
+							</h1>
+							<p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+								{isGuest
+									? t.exam.starterNoticeGuest
+									: t.exam.starterSubheading}
+							</p>
+						</header>
+
+						<div
+							data-slot="starter-exam-picker"
+							className="grid gap-3 md:grid-cols-3"
+						>
+							{starterExams.map((starter) => (
+								<div
+									key={starter.examId}
+									className="flex flex-col justify-between gap-4 rounded border border-border/80 bg-card p-5 transition-colors hover:border-accent-ink/70"
+								>
+									<div className="space-y-2">
+										<div className="flex flex-wrap items-center gap-2 text-xs">
+											<Badge variant="info" className="gap-1.5">
+												<SubjectIcon subject={starter.subject} size="xs" />
+												<span>{SUBJECT_VI_LABELS[starter.subject]}</span>
+											</Badge>
+											<span className="font-medium tabular-nums text-muted-foreground">
+												{Math.round(starter.durationSeconds / 60)}{" "}
+												{t.exam.minutesSuffix}
+											</span>
+											<span
+												className="text-muted-foreground"
+												aria-hidden="true"
+											>
+												•
+											</span>
+											<span className="font-medium tabular-nums text-muted-foreground">
+												{starter.questions.length} {t.exam.questionCountSuffix}
+											</span>
+										</div>
+										<h2 className="font-serif text-lg font-bold leading-snug text-foreground">
+											{starter.title}
+										</h2>
+									</div>
+
 									<Button
-										key={starter.examId}
 										type="button"
 										size="sm"
 										variant="default"
 										data-slot="load-starter-exam-btn"
 										data-exam-id={starter.examId}
+										className="h-auto w-full justify-between whitespace-normal py-2 text-left"
 										onClick={() => onSelectStarterExam(starter)}
 									>
-										{starter.title}
+										<span>{t.exam.startExamButton}</span>
+										<span aria-hidden="true">→</span>
 									</Button>
-								))}
-							</CardContent>
-						</Card>
+								</div>
+							))}
+						</div>
 					</div>
 				)}
 			</section>

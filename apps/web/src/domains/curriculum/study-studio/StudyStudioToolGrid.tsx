@@ -117,7 +117,7 @@ export function StudyStudioToolGrid({
 								</span>
 							) : null}
 							{item.isNew ? (
-								<span className="rounded-sm bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+								<span className="rounded-sm bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-accent-ink">
 									{t.studio.newBadge}
 								</span>
 							) : null}

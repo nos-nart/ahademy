@@ -610,7 +610,7 @@ export function AdminLessonBuilder({
 				<div
 					role="status"
 					data-slot="admin-lesson-status-banner"
-					className="rounded-md border-2 border-primary/40 bg-primary/10 px-4 py-2.5 text-xs font-semibold text-foreground"
+					className="rounded border border-primary-border/60 bg-primary/10 px-4 py-2.5 text-xs font-semibold text-foreground dark:bg-primary/15"
 				>
 					{statusBanner.message}
 				</div>

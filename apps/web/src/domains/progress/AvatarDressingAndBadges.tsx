@@ -4,6 +4,51 @@ import type {
 	AvatarFrameId
 } from "@ahademy/domain"
 
+const BADGE_SURFACE_CLASSES = {
+	"backward-chain-initiate": {
+		padBg: "bg-sky-50 dark:bg-sky-950/55",
+		unlockedRing: "ring-2 ring-sky-500/70 dark:ring-sky-400/70",
+		lockedRing: "ring-1 ring-sky-300/70 dark:ring-sky-800/70"
+	},
+	"counterfactual-thinker": {
+		padBg: "bg-violet-50 dark:bg-violet-950/55",
+		unlockedRing: "ring-2 ring-violet-500/70 dark:ring-violet-400/70",
+		lockedRing: "ring-1 ring-violet-300/70 dark:ring-violet-800/70"
+	},
+	"mistake-repair-champion": {
+		padBg: "bg-emerald-50 dark:bg-emerald-950/55",
+		unlockedRing: "ring-2 ring-emerald-500/70 dark:ring-emerald-400/70",
+		lockedRing: "ring-1 ring-emerald-300/70 dark:ring-emerald-800/70"
+	},
+	"mock-exam-finisher": {
+		padBg: "bg-amber-50 dark:bg-amber-950/55",
+		unlockedRing: "ring-2 ring-amber-500/80 dark:ring-amber-400/75",
+		lockedRing: "ring-1 ring-amber-300/70 dark:ring-amber-800/70"
+	},
+	"backward-hint-mentor": {
+		padBg: "bg-orange-50 dark:bg-orange-950/55",
+		unlockedRing: "ring-2 ring-orange-500/75 dark:ring-orange-400/70",
+		lockedRing: "ring-1 ring-orange-300/70 dark:ring-orange-800/70"
+	},
+	"approved-analogy-author": {
+		padBg: "bg-rose-50 dark:bg-rose-950/55",
+		unlockedRing: "ring-2 ring-rose-500/75 dark:ring-rose-400/70",
+		lockedRing: "ring-1 ring-rose-300/70 dark:ring-rose-800/70"
+	},
+	"verified-teacher": {
+		padBg: "bg-blue-50 dark:bg-blue-950/55",
+		unlockedRing: "ring-2 ring-blue-600/75 dark:ring-blue-400/75",
+		lockedRing: "ring-1 ring-blue-300/70 dark:ring-blue-800/70"
+	}
+} as const satisfies Record<
+	AchievementBadgeId,
+	{
+		readonly padBg: string
+		readonly unlockedRing: string
+		readonly lockedRing: string
+	}
+>
+
 export function AchievementBadgeEmblem({
 	badgeId,
 	unlocked,
@@ -14,293 +59,292 @@ export function AchievementBadgeEmblem({
 	readonly size?: "xs" | "sm" | "md" | undefined
 }) {
 	const sizeClass =
-		size === "xs" ? "size-5" : size === "sm" ? "size-8" : "size-11"
-
-	const palette = (() => {
-		if (!unlocked) {
-			return {
-				outerRing: "hsl(215, 16%, 72%)",
-				outerFill: "hsl(215, 20%, 93%)",
-				innerRing: "hsl(215, 16%, 82%)",
-				coreFill: "hsl(215, 18%, 88%)",
-				glyphStroke: "hsl(215, 16%, 46%)",
-				glyphFill: "hsla(215, 16%, 46%, 0.14)"
-			}
-		}
-		switch (badgeId) {
-			case "backward-chain-initiate":
-				return {
-					outerRing: "hsl(201, 90%, 38%)",
-					outerFill: "hsl(200, 92%, 92%)",
-					innerRing: "hsl(199, 89%, 68%)",
-					coreFill: "hsl(201, 96%, 32%)",
-					glyphStroke: "hsl(200, 100%, 98%)",
-					glyphFill: "hsla(199, 95%, 74%, 0.28)"
-				}
-			case "counterfactual-thinker":
-				return {
-					outerRing: "hsl(262, 76%, 46%)",
-					outerFill: "hsl(263, 88%, 94%)",
-					innerRing: "hsl(263, 82%, 74%)",
-					coreFill: "hsl(263, 70%, 40%)",
-					glyphStroke: "hsl(260, 100%, 98%)",
-					glyphFill: "hsla(263, 90%, 78%, 0.28)"
-				}
-			case "mistake-repair-champion":
-				return {
-					outerRing: "hsl(160, 84%, 32%)",
-					outerFill: "hsl(152, 81%, 92%)",
-					innerRing: "hsl(156, 72%, 62%)",
-					coreFill: "hsl(161, 90%, 26%)",
-					glyphStroke: "hsl(152, 100%, 98%)",
-					glyphFill: "hsla(156, 80%, 70%, 0.28)"
-				}
-			case "mock-exam-finisher":
-				return {
-					outerRing: "hsl(36, 92%, 40%)",
-					outerFill: "hsl(45, 96%, 91%)",
-					innerRing: "hsl(43, 94%, 64%)",
-					coreFill: "hsl(32, 92%, 34%)",
-					glyphStroke: "hsl(48, 100%, 97%)",
-					glyphFill: "hsla(45, 96%, 72%, 0.3)"
-				}
-			case "backward-hint-mentor":
-				return {
-					outerRing: "hsl(21, 88%, 42%)",
-					outerFill: "hsl(28, 96%, 92%)",
-					innerRing: "hsl(25, 92%, 68%)",
-					coreFill: "hsl(19, 88%, 35%)",
-					glyphStroke: "hsl(30, 100%, 98%)",
-					glyphFill: "hsla(27, 96%, 74%, 0.28)"
-				}
-			case "approved-analogy-author":
-				return {
-					outerRing: "hsl(346, 80%, 44%)",
-					outerFill: "hsl(348, 92%, 93%)",
-					innerRing: "hsl(347, 84%, 72%)",
-					coreFill: "hsl(345, 82%, 36%)",
-					glyphStroke: "hsl(350, 100%, 98%)",
-					glyphFill: "hsla(348, 92%, 78%, 0.28)"
-				}
-			case "verified-teacher":
-				return {
-					outerRing: "hsl(221, 83%, 46%)",
-					outerFill: "hsl(218, 94%, 93%)",
-					innerRing: "hsl(217, 88%, 72%)",
-					coreFill: "hsl(222, 84%, 36%)",
-					glyphStroke: "hsl(216, 100%, 98%)",
-					glyphFill: "hsla(217, 92%, 76%, 0.28)"
-				}
-		}
-	})()
+		size === "xs" ? "size-5" : size === "sm" ? "size-9" : "size-12"
+	const surface = BADGE_SURFACE_CLASSES[badgeId]
 
 	return (
 		<div
 			data-slot="achievement-badge-emblem"
 			data-badge-id={badgeId}
 			data-unlocked={unlocked ? "true" : "false"}
-			data-style="precision-medallion"
-			className={`relative inline-flex shrink-0 items-center justify-center rounded-full ${sizeClass}`}
+			data-style="illustrated-emblem"
+			className={`relative inline-flex shrink-0 items-center justify-center rounded-full ${sizeClass} ${surface.padBg} ${
+				unlocked ? surface.unlockedRing : surface.lockedRing
+			}`}
 		>
 			<svg
-				viewBox="0 0 48 48"
+				viewBox="0 0 56 56"
 				fill="none"
-				className="size-full"
+				className={`size-[86%] transition-opacity duration-200 ${
+					unlocked ? "opacity-100" : "opacity-85 saturate-[0.86]"
+				}`}
 				aria-hidden="true"
 			>
-				{/* Unified Shape Lock: Precision Circular Medallion */}
-				<circle
-					cx="24"
-					cy="24"
-					r="22"
-					fill={palette.outerFill}
-					stroke={palette.outerRing}
-					strokeWidth="2"
-					strokeDasharray={unlocked ? undefined : "3 2.5"}
-				/>
-				{/* 4 Cardinal Instrument Micro-Ticks on the Outer Bezel */}
-				<line
-					x1="24"
-					y1="2.5"
-					x2="24"
-					y2="5.5"
-					stroke={palette.outerRing}
-					strokeWidth="1.5"
-					strokeLinecap="round"
-				/>
-				<line
-					x1="24"
-					y1="42.5"
-					x2="24"
-					y2="45.5"
-					stroke={palette.outerRing}
-					strokeWidth="1.5"
-					strokeLinecap="round"
-				/>
-				<line
-					x1="2.5"
-					y1="24"
-					x2="5.5"
-					y2="24"
-					stroke={palette.outerRing}
-					strokeWidth="1.5"
-					strokeLinecap="round"
-				/>
-				<line
-					x1="42.5"
-					y1="24"
-					x2="45.5"
-					y2="24"
-					stroke={palette.outerRing}
-					strokeWidth="1.5"
-					strokeLinecap="round"
-				/>
-
-				{/* Inner Medallion Core Disc */}
-				<circle
-					cx="24"
-					cy="24"
-					r="17.5"
-					fill={palette.coreFill}
-					stroke={palette.innerRing}
-					strokeWidth="1.5"
-				/>
-
 				{badgeId === "backward-chain-initiate" && (
-					<g
-						stroke={palette.glyphStroke}
-						strokeWidth="2"
-						strokeLinecap="round"
-						strokeLinejoin="round"
-					>
-						<circle cx="24" cy="14.5" r="3.2" fill={palette.glyphFill} />
-						<circle cx="24" cy="14.5" r="1" fill={palette.glyphStroke} />
-						<path d="M17 28.5 L22 19.5" />
-						<path d="M19.5 20.2 L22 19.5 L22.5 22" />
-						<path d="M31 28.5 L26 19.5" />
-						<path d="M25.5 22 L26 19.5 L28.5 20.2" />
-						<rect
-							x="13.5"
-							y="28.5"
-							width="6"
-							height="4.5"
-							rx="1"
-							fill={palette.glyphFill}
+					<g>
+						<path
+							d="M28 19 L17.5 34.5"
+							stroke="#2563EB"
+							strokeWidth="3.2"
+							strokeLinecap="round"
+						/>
+						<path
+							d="M28 19 L38.5 34.5"
+							stroke="#0EA5E9"
+							strokeWidth="3.2"
+							strokeLinecap="round"
+						/>
+						<path
+							d="M21 25.5 L28 18 L30 27"
+							stroke="#2563EB"
+							strokeWidth="2.4"
+							strokeLinecap="round"
+							strokeLinejoin="round"
 						/>
 						<rect
-							x="28.5"
-							y="28.5"
-							width="6"
-							height="4.5"
-							rx="1"
-							fill={palette.glyphFill}
+							x="9.5"
+							y="33.5"
+							width="14.5"
+							height="11.5"
+							rx="3.5"
+							fill="#10B981"
+						/>
+						<path
+							d="M17 33.5 H20.5 A3.5 3.5 0 0 1 24 37 V41.5 A3.5 3.5 0 0 1 20.5 45 H17 V33.5 Z"
+							fill="#059669"
+						/>
+						<circle cx="14" cy="39.2" r="2" fill="#ECFDF5" />
+						<rect
+							x="32"
+							y="33.5"
+							width="14.5"
+							height="11.5"
+							rx="3.5"
+							fill="#8B5CF6"
+						/>
+						<path
+							d="M39.5 33.5 H43 A3.5 3.5 0 0 1 46.5 37 V41.5 A3.5 3.5 0 0 1 43 45 H39.5 V33.5 Z"
+							fill="#7C3AED"
+						/>
+						<circle cx="36.5" cy="39.2" r="2" fill="#F5F3FF" />
+						<circle cx="28" cy="17.5" r="8.5" fill="#F97316" />
+						<path
+							d="M28 9 A8.5 8.5 0 0 1 28 26 Z"
+							fill="#EA580C"
+						/>
+						<polygon
+							points="28,11.8 29.7,15.3 33.6,15.8 30.8,18.5 31.5,22.3 28,20.5 24.5,22.3 25.2,18.5 22.4,15.8 26.3,15.3"
+							fill="#FEF08A"
 						/>
 					</g>
 				)}
 
 				{badgeId === "counterfactual-thinker" && (
-					<g
-						stroke={palette.glyphStroke}
-						strokeWidth="2"
-						strokeLinecap="round"
-						strokeLinejoin="round"
-					>
-						<path d="M24 33 V24" />
-						<path d="M24 24 L16.5 16.5" />
-						<path d="M16.5 20.5 V16.5 H20.5" />
+					<g>
 						<path
-							d="M24 24 L30.5 17.5"
-							strokeDasharray="2.5 2.5"
+							d="M28 45 V29"
+							stroke="#6D28D9"
+							strokeWidth="4"
+							strokeLinecap="round"
 						/>
-						<path d="M27 17.5 H30.5 V21" />
-						<circle cx="24" cy="33" r="2.2" fill={palette.glyphFill} />
+						<path
+							d="M28 29 L15 16.5"
+							stroke="#F97316"
+							strokeWidth="3.8"
+							strokeLinecap="round"
+						/>
+						<path
+							d="M14.5 23.5 V16 H22"
+							stroke="#EA580C"
+							strokeWidth="3.4"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+						/>
+						<path
+							d="M28 29 L41 16.5"
+							stroke="#06B6D4"
+							strokeWidth="3.8"
+							strokeLinecap="round"
+						/>
+						<path
+							d="M34 16 H41.5 V23.5"
+							stroke="#0284C7"
+							strokeWidth="3.4"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+						/>
+						<polygon
+							points="28,20 36.5,33.5 19.5,33.5"
+							fill="#A78BFA"
+						/>
+						<polygon
+							points="28,20 36.5,33.5 28,33.5"
+							fill="#7C3AED"
+						/>
+						<circle cx="28" cy="45" r="3.6" fill="#FBBF24" />
+						<circle cx="15" cy="11" r="2.2" fill="#FDE047" />
+						<circle cx="42" cy="11" r="2.2" fill="#F472B6" />
 					</g>
 				)}
 
 				{badgeId === "mistake-repair-champion" && (
-					<g
-						stroke={palette.glyphStroke}
-						strokeWidth="2"
-						strokeLinecap="round"
-						strokeLinejoin="round"
-					>
+					<g>
 						<path
-							d="M24 13.5 L32.5 17 V24 C32.5 29 28.8 32.5 24 34.2 C19.2 32.5 15.5 29 15.5 24 V17 L24 13.5 Z"
-							fill={palette.glyphFill}
+							d="M28 9.5 L42.5 15 V26.5 C42.5 35.8 36.2 42.5 28 46.2 C19.8 42.5 13.5 35.8 13.5 26.5 V15 L28 9.5 Z"
+							fill="#10B981"
 						/>
-						<path d="M19.5 24 L22.5 27 L28.5 20.5" />
+						<path
+							d="M28 9.5 L42.5 15 V26.5 C42.5 35.8 36.2 42.5 28 46.2 V9.5 Z"
+							fill="#059669"
+						/>
+						<path
+							d="M28 12.2 L39.8 16.8 V26.3 C39.8 34.1 34.7 39.8 28 43.1 C21.3 39.8 16.2 34.1 16.2 26.3 V16.8 L28 12.2 Z"
+							stroke="#FCD34D"
+							strokeWidth="2"
+						/>
+						<path
+							d="M21 27.5 L26 32.5 L36.2 21.5"
+							stroke="#FFFFFF"
+							strokeWidth="4"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+						/>
+						<circle cx="42.5" cy="13.5" r="3" fill="#FBBF24" />
 					</g>
 				)}
 
 				{badgeId === "mock-exam-finisher" && (
-					<g
-						stroke={palette.glyphStroke}
-						strokeWidth="2"
-						strokeLinecap="round"
-						strokeLinejoin="round"
-					>
+					<g>
 						<path
-							d="M18 15 H30 V21.5 C30 25 27.3 27.5 24 27.5 C20.7 27.5 18 25 18 21.5 V15 Z"
-							fill={palette.glyphFill}
+							d="M17.5 15.5 H12.5 C12.5 22 14.8 26 19 26.5"
+							stroke="#D97706"
+							strokeWidth="3.2"
+							strokeLinecap="round"
 						/>
-						<path d="M18 17 H15.2 V20 C15.2 21.8 16.4 23 18 23" />
-						<path d="M30 17 H32.8 V20 C32.8 21.8 31.6 23 30 23" />
-						<circle cx="24" cy="20.5" r="1.5" fill={palette.glyphStroke} />
-						<line x1="24" y1="27.5" x2="24" y2="32.5" />
-						<line x1="19.5" y1="32.5" x2="28.5" y2="32.5" />
+						<path
+							d="M38.5 15.5 H43.5 C43.5 22 41.2 26 37 26.5"
+							stroke="#B45309"
+							strokeWidth="3.2"
+							strokeLinecap="round"
+						/>
+						<path
+							d="M17 12.5 H39 V22 C39 28.5 34.2 33.5 28 33.5 C21.8 33.5 17 28.5 17 22 V12.5 Z"
+							fill="#FBBF24"
+						/>
+						<path
+							d="M28 12.5 H39 V22 C39 28.5 34.2 33.5 28 33.5 V12.5 Z"
+							fill="#F59E0B"
+						/>
+						<rect x="25.5" y="33" width="5" height="6.5" fill="#D97706" />
+						<rect x="19" y="39" width="18" height="5.5" rx="2" fill="#EF4444" />
+						<rect x="28" y="39" width="9" height="5.5" rx="2" fill="#DC2626" />
+						<polygon
+							points="28,16.2 29.5,19.4 33,19.9 30.5,22.3 31.1,25.8 28,24.1 24.9,25.8 25.5,22.3 23,19.9 26.5,19.4"
+							fill="#FEF9C3"
+						/>
 					</g>
 				)}
 
 				{badgeId === "backward-hint-mentor" && (
-					<g
-						stroke={palette.glyphStroke}
-						strokeWidth="2"
-						strokeLinecap="round"
-						strokeLinejoin="round"
-					>
+					<g>
 						<path
-							d="M15.5 17.5 C15.5 15.8 16.8 14.5 18.5 14.5 H29.5 C31.2 14.5 32.5 15.8 32.5 17.5 V25.5 C32.5 27.2 31.2 28.5 29.5 28.5 H22.5 L18 32.5 V28.5 H18.5 C16.8 28.5 15.5 27.2 15.5 25.5 V17.5 Z"
-							fill={palette.glyphFill}
+							d="M23 23 C23 20.5 25 18.5 27.5 18.5 H42.5 C45 18.5 47 20.5 47 23 V33.5 C47 36 45 38 42.5 38 H39.5 L41 44 L34 38 H27.5 C25 38 23 36 23 33.5 V23 Z"
+							fill="#38BDF8"
 						/>
-						<path d="M21 21.5 L23.2 23.7 L27.5 19.5" />
+						<path
+							d="M10 15.5 C10 12.8 12.2 10.5 15 10.5 H33.5 C36.3 10.5 38.5 12.8 38.5 15.5 V27 C38.5 29.8 36.3 32 33.5 32 H21.5 L14.5 38 V32 H15 C12.2 32 10 29.8 10 27 V15.5 Z"
+							fill="#FB923C"
+						/>
+						<path
+							d="M24.2 10.5 H33.5 C36.3 10.5 38.5 12.8 38.5 15.5 V27 C38.5 29.8 36.3 32 33.5 32 H24.2 V10.5 Z"
+							fill="#F97316"
+						/>
+						<path
+							d="M19 21.5 L22.5 25 L30.2 17.2"
+							stroke="#FFFBEB"
+							strokeWidth="3.4"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+						/>
+						<circle cx="42" cy="13" r="3" fill="#FACC15" />
 					</g>
 				)}
 
 				{badgeId === "approved-analogy-author" && (
-					<g
-						stroke={palette.glyphStroke}
-						strokeWidth="2"
-						strokeLinecap="round"
-						strokeLinejoin="round"
-					>
+					<g>
 						<path
-							d="M20.5 27 C18.8 25.6 17.8 23.6 17.8 21.3 A6.2 6.2 0 1 1 30.2 21.3 C30.2 23.6 29.2 25.6 27.5 27 L27 29.5 H21 L20.5 27 Z"
-							fill={palette.glyphFill}
+							d="M11 33.5 C16 31.5 22.5 32 28 35.5 C33.5 32 40 31.5 45 33.5 V43.5 C40 41.5 33.5 42 28 45 C22.5 42 16 41.5 11 43.5 V33.5 Z"
+							fill="#0EA5E9"
 						/>
-						<line x1="21.5" y1="32.5" x2="26.5" y2="32.5" />
-						<line x1="24" y1="12" x2="24" y2="13.2" />
-						<line x1="15.2" y1="15.8" x2="16.4" y2="16.8" />
-						<line x1="32.8" y1="15.8" x2="31.6" y2="16.8" />
+						<path
+							d="M13 32 C17.5 30.5 23 31 28 34.2 C33 31 38.5 30.5 43 32 V40.5 C38.5 39 33 39.5 28 42.5 C23 39.5 17.5 39 13 40.5 V32 Z"
+							fill="#FFFBEB"
+						/>
+						<path
+							d="M28 34.2 V42.5"
+							stroke="#BAE6FD"
+							strokeWidth="1.8"
+						/>
+						<path
+							d="M23 26.5 C20.5 24.7 19 21.8 19 18.7 A9 9 0 1 1 37 18.7 C37 21.8 35.5 24.7 33 26.5 L32 30 H24 L23 26.5 Z"
+							fill="#FACC15"
+						/>
+						<path
+							d="M28 9.7 A9 9 0 0 1 37 18.7 C37 21.8 35.5 24.7 33 26.5 L32 30 H28 V9.7 Z"
+							fill="#F59E0B"
+						/>
+						<rect x="24.2" y="29.5" width="7.6" height="3.2" rx="1.4" fill="#FB7185" />
+						<circle cx="25" cy="16.5" r="2.2" fill="#FEF9C3" />
+						<line x1="28" y1="5.5" x2="28" y2="7.5" stroke="#FB7185" strokeWidth="2.4" strokeLinecap="round" />
+						<line x1="15" y1="10.8" x2="16.8" y2="12.5" stroke="#FB7185" strokeWidth="2.4" strokeLinecap="round" />
+						<line x1="41" y1="10.8" x2="39.2" y2="12.5" stroke="#FB7185" strokeWidth="2.4" strokeLinecap="round" />
 					</g>
 				)}
 
 				{badgeId === "verified-teacher" && (
-					<g
-						stroke={palette.glyphStroke}
-						strokeWidth="2"
-						strokeLinecap="round"
-						strokeLinejoin="round"
-					>
+					<g>
 						<path
-							d="M24 14 L33 18.5 L24 23 L15 18.5 L24 14 Z"
-							fill={palette.glyphFill}
+							d="M17.5 25 V35.5 C17.5 39 22.2 41.5 28 41.5 C33.8 41.5 38.5 39 38.5 35.5 V25"
+							fill="#1D4ED8"
 						/>
-						<path d="M18.5 20.5 V26.5 C18.5 28.8 21 30.5 24 30.5 C27 30.5 29.5 28.8 29.5 26.5 V20.5" />
-						<line x1="33" y1="18.5" x2="33" y2="25.5" />
-						<path d="M21.8 26 L23.5 27.6 L26.8 24.2" />
+						<path
+							d="M28 25 H38.5 V35.5 C38.5 39 33.8 41.5 28 41.5 V25 Z"
+							fill="#1E40AF"
+						/>
+						<polygon
+							points="28,12.5 46.5,21.5 28,30.5 9.5,21.5"
+							fill="#3B82F6"
+						/>
+						<polygon
+							points="28,12.5 46.5,21.5 28,30.5"
+							fill="#2563EB"
+						/>
+						<path
+							d="M42.5 23.5 V34"
+							stroke="#FBBF24"
+							strokeWidth="2.8"
+							strokeLinecap="round"
+						/>
+						<circle cx="42.5" cy="35.5" r="2.8" fill="#F59E0B" />
+						<circle cx="38.5" cy="38.5" r="7" fill="#10B981" />
+						<path
+							d="M35.4 38.6 L37.6 40.8 L41.8 36.4"
+							stroke="#FFFFFF"
+							strokeWidth="2.4"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+						/>
 					</g>
 				)}
 			</svg>
+			{size === "md" && unlocked ? (
+				<span
+					aria-hidden="true"
+					className="absolute -right-0.5 -bottom-0.5 inline-flex size-4 items-center justify-center rounded-full border border-background bg-success text-[9px] font-bold text-success-foreground"
+				>
+					✓
+				</span>
+			) : null}
 		</div>
 	)
 }
@@ -644,18 +688,18 @@ function AvatarAccessoryTopperSvg({
 				>
 					<polygon
 						points="20,2.5 36.5,9 20,15.5 3.5,9"
-						fill="hsl(221, 68%, 28%)"
-						stroke="hsl(222, 84%, 18%)"
-						strokeWidth="1.8"
+						fill="#2563EB"
+						stroke="#93C5FD"
+						strokeWidth="1.5"
 						strokeLinejoin="round"
 					/>
 					<path
 						d="M32.5 10.5v7"
-						stroke="hsl(43, 96%, 52%)"
+						stroke="#FBBF24"
 						strokeWidth="2"
 						strokeLinecap="round"
 					/>
-					<circle cx="32.5" cy="18" r="1.6" fill="hsl(43, 96%, 52%)" />
+					<circle cx="32.5" cy="18" r="1.8" fill="#F59E0B" />
 				</svg>
 			)}
 		</div>

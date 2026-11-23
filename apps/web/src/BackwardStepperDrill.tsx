@@ -168,10 +168,10 @@ function BackwardTreeNodeBranch({
 			</div>
 
 			{connectedRule !== undefined ? (
-				<div className="space-y-2 pl-3">
+				<div className="space-y-2 pl-3 transition-[transform,opacity] duration-200 ease-[var(--ease-out)] starting:-translate-y-1.5 starting:scale-[0.98] starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100">
 					<div
 						aria-hidden="true"
-						className="flex items-center gap-1 text-primary-border"
+						className="flex items-center gap-1 text-accent-ink"
 					>
 						<ArrowDown className="size-3.5" />
 					</div>
@@ -432,7 +432,7 @@ function BackwardStepperDrillBody({
 
 					<MachineState machine={machine} path="BackwardComplete" inactive={null}>
 						{() => (
-							<div className="space-y-3 rounded border-2 border-success-border bg-success/10 p-3">
+							<div className="space-y-3 rounded border border-success-border bg-success/10 p-3.5 transition-[transform,opacity] duration-[240ms] ease-[var(--ease-out)] starting:translate-y-1 starting:scale-[0.97] starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100">
 								<p className="text-sm font-semibold text-foreground">
 									{t.stepper.completedMessage}
 								</p>

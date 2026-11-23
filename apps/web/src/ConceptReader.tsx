@@ -35,8 +35,10 @@ import {
 	CardHeader,
 	CardTitle,
 	Dialog,
+	Field,
 	Input,
 	StemMarkdownRenderer,
+	SubjectIcon,
 	Textarea
 } from "@ahademy/ui"
 import { AsyncResult } from "effect/reactivity"
@@ -440,8 +442,9 @@ function ConceptReaderBody({
 						<Badge variant="secondary">
 							{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
 						</Badge>
-						<Badge variant="outline">
-							{formatSubjectLabel(pack.subject, locale)}
+						<Badge variant="outline" className="gap-1.5">
+							<SubjectIcon subject={pack.subject} size="xs" />
+							<span>{formatSubjectLabel(pack.subject, locale)}</span>
 						</Badge>
 						<Badge variant="outline" data-slot="stage-pedagogy-badge">
 							{locale === "en"
@@ -507,33 +510,41 @@ function ConceptReaderBody({
 										: "Chia sẻ thêm dạng bài tập hoặc cách giải khác (ví dụ: Bảo toàn e, Ghép trục, Quy hoạch động...). Nội dung sẽ được Admin duyệt trước khi xuất bản."}
 								</Dialog.Description>
 							</Dialog.Header>
-							<div className="space-y-3">
-								<Input
-									aria-label="Tên dạng bài tập"
-									placeholder="Ví dụ: Dạng 2: Tìm tham số m để hàm số có 3 điểm cực trị"
-									value={draftProblemTypeTitle}
-									onChange={(e) =>
-										setDraftProblemTypeTitle(e.currentTarget.value)
-									}
-								/>
-								<Input
-									aria-label="Tên cách giải"
-									placeholder="Ví dụ: Cách 2: Cô lập tham số m và khảo sát bảng biến thiên"
-									value={draftMethodLabel}
-									onChange={(e) => setDraftMethodLabel(e.currentTarget.value)}
-								/>
-								<Input
-									aria-label="Dấu hiệu nhận biết khi nào nên dùng"
-									placeholder="Khi nào nên dùng cách này? (Dấu hiệu nhận biết)"
-									value={draftWhenToUse}
-									onChange={(e) => setDraftWhenToUse(e.currentTarget.value)}
-								/>
-								<Textarea
-									aria-label="Các bước tư duy ngược và lời giải"
-									placeholder="Mô tả bước suy luận ngược từ mục tiêu cần tìm và các bước giải chi tiết (hỗ trợ KaTeX $...$)..."
-									value={draftSolutionSteps}
-									onChange={(e) => setDraftSolutionSteps(e.currentTarget.value)}
-								/>
+							<div className="space-y-3.5">
+								<Field label="Tên dạng bài tập" required>
+									<Input
+										aria-label="Tên dạng bài tập"
+										placeholder="Ví dụ: Dạng 2: Tìm tham số m để hàm số có 3 điểm cực trị"
+										value={draftProblemTypeTitle}
+										onChange={(e) =>
+											setDraftProblemTypeTitle(e.currentTarget.value)
+										}
+									/>
+								</Field>
+								<Field label="Tên cách giải" required>
+									<Input
+										aria-label="Tên cách giải"
+										placeholder="Ví dụ: Cách 2: Cô lập tham số m và khảo sát bảng biến thiên"
+										value={draftMethodLabel}
+										onChange={(e) => setDraftMethodLabel(e.currentTarget.value)}
+									/>
+								</Field>
+								<Field label="Dấu hiệu nhận biết khi nào nên dùng">
+									<Input
+										aria-label="Dấu hiệu nhận biết khi nào nên dùng"
+										placeholder="Khi nào nên dùng cách này?"
+										value={draftWhenToUse}
+										onChange={(e) => setDraftWhenToUse(e.currentTarget.value)}
+									/>
+								</Field>
+								<Field label="Các bước tư duy ngược và lời giải" required>
+									<Textarea
+										aria-label="Các bước tư duy ngược và lời giải"
+										placeholder="Mô tả bước suy luận ngược và lời giải chi tiết (hỗ trợ KaTeX $...$)..."
+										value={draftSolutionSteps}
+										onChange={(e) => setDraftSolutionSteps(e.currentTarget.value)}
+									/>
+								</Field>
 								{draftProblemTypeTitle.trim().length === 0 ||
 								draftMethodLabel.trim().length === 0 ||
 								draftSolutionSteps.trim().length === 0 ? (
@@ -548,14 +559,14 @@ function ConceptReaderBody({
 							<Dialog.Footer>
 								<Dialog.Close
 									render={
-										<Button type="button" size="xs" variant="secondary" />
+										<Button type="button" size="sm" variant="secondary" />
 									}
 								>
 									{locale === "en" ? "Cancel" : "Hủy"}
 								</Dialog.Close>
 								<Button
 									type="button"
-									size="xs"
+									size="sm"
 									variant="default"
 									data-slot="submit-contribute-lesson-button"
 									disabled={

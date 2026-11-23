@@ -59,6 +59,14 @@ export interface StudyStudioWorkspaceProps {
 }
 
 const DEFAULT_STUDIO_USER_ID = UserId.make("student-local")
+const STUDIO_MOBILE_BREAKPOINT_PX = 1024
+
+function isStudioMobileViewport(): boolean {
+	return (
+		typeof window !== "undefined" &&
+		window.innerWidth < STUDIO_MOBILE_BREAKPOINT_PX
+	)
+}
 
 const CARD_CANVAS_DOT_BACKGROUND_STYLE = {
 	backgroundImage:
@@ -185,6 +193,9 @@ function StudyStudioWorkspaceBody({
 
 	const handleSelectTool = (nextTool: StudyStudioTab) => {
 		sendChrome(StudyStudioChromeEvents.SelectTool({ tool: nextTool }))
+		if (isStudioMobileViewport() && !panelFolded) {
+			sendChrome(StudyStudioChromeEvents.SetPanelFolded({ folded: true }))
+		}
 		onSelectTool?.(nextTool)
 	}
 
@@ -328,7 +339,7 @@ function StudyStudioWorkspaceBody({
 								data-slot="studio-open-tutor-drawer-btn"
 								onClick={onOpenTutorDrawer}
 							>
-								<Sparkles className="mr-1 size-3.5 text-primary" />
+								<Sparkles className="mr-1 size-3.5 text-accent-ink" />
 								{t.studio.openTutorDrawer}
 							</Button>
 						) : null}
@@ -536,8 +547,7 @@ export function StudyStudioWorkspace({
 	onAskAiAboutExercise
 }: StudyStudioWorkspaceProps) {
 	const resolvedInitialPanelFolded =
-		initialPanelFolded ??
-		(typeof window !== "undefined" && window.innerWidth < 1024)
+		initialPanelFolded ?? isStudioMobileViewport()
 	const startingTool = activeTool ?? initialTool
 	const chromeInput: StudyStudioChromeInput = {
 		initialTool: startingTool,

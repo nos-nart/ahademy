@@ -615,7 +615,7 @@ export function StudentScheduleWorkspace({
 				</div>
 
 				<div data-slot="schedule-category-filters" className="space-y-2">
-					<h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+					<h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">
 						{t.schedule.categoriesHeading}
 					</h2>
 					<ul className="space-y-1.5">
@@ -663,7 +663,7 @@ export function StudentScheduleWorkspace({
 				</div>
 
 				<div data-slot="schedule-other-calendars" className="space-y-2">
-					<h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+					<h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">
 						{t.schedule.otherCalendarsHeading}
 					</h2>
 					<ul className="space-y-1.5">
@@ -738,7 +738,7 @@ export function StudentScheduleWorkspace({
 				</div>
 
 				<div data-slot="schedule-next-up" className="space-y-2">
-					<h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+					<h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">
 						{t.schedule.nextUpHeading}
 					</h2>
 					{upcomingOccurrences.length === 0 ? (
@@ -775,7 +775,7 @@ export function StudentScheduleWorkspace({
 											<span className="truncate text-xs font-semibold text-foreground">
 												{occurrence.title}
 											</span>
-											<span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+											<span className="font-mono text-[11px] tabular-nums text-foreground/75">
 												{t.schedule.weekdaysShort[weekday]}{" "}
 												{formatScheduleMinute(occurrence.startMinute)}–
 												{formatScheduleMinute(occurrence.endMinute)}

@@ -51,7 +51,10 @@ export function createLocalizedCalendarConfig(
 		intlLocale,
 		formatDisplayDate: (date: Date) => displayDateFormatter.format(date),
 		formatters: {
-			formatCaption: (month: Date) => captionFormatter.format(month),
+			formatCaption: (month: Date) => {
+				const raw = captionFormatter.format(month)
+				return raw.length > 0 ? `${raw.charAt(0).toUpperCase()}${raw.slice(1)}` : raw
+			},
 			formatWeekdayName: (date: Date) => {
 				const weekday = getIsoWeekdayForDate(localDateToIsoDate(date))
 				return scheduleCopy.weekdaysShort[weekday]

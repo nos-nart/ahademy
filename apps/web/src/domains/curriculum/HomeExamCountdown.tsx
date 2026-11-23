@@ -292,8 +292,8 @@ export function HomeExamCountdown({
 							{countdown.kind === "custom_exam" ? (
 								<Button
 									type="button"
-									size="xs"
-									variant="secondary"
+									size="sm"
+									variant="outline"
 									data-slot="home-countdown-clear-btn"
 									onClick={() => {
 										onSaveCustomExam(undefined)
@@ -309,7 +309,7 @@ export function HomeExamCountdown({
 							<div className="flex items-center gap-2">
 								<Button
 									type="button"
-									size="xs"
+									size="sm"
 									variant="secondary"
 									onClick={() => setIsDialogOpen(false)}
 								>
@@ -317,7 +317,7 @@ export function HomeExamCountdown({
 								</Button>
 								<Button
 									type="submit"
-									size="xs"
+									size="sm"
 									variant="default"
 									data-slot="home-countdown-save-btn"
 								>

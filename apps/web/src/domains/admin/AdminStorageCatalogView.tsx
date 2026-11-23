@@ -60,7 +60,7 @@ export function AdminStorageCatalogView({
 			{isLoading ? (
 				<div
 					data-slot="admin-storage-loading-skeleton"
-					className="space-y-3 rounded-lg border-2 border-border bg-card p-6"
+					className="space-y-3 rounded border border-border/80 bg-card p-6"
 				>
 					<Skeleton className="h-6 w-56" />
 					<Skeleton className="h-10 w-full" />
@@ -120,7 +120,7 @@ export function AdminStorageCatalogView({
 													{SUBJECT_VI_LABELS[entry.exam.subject]}
 												</Badge>
 											</TableCell>
-											<TableCell>
+											<TableCell className="tabular-nums">
 												{entry.exam.questions.length} câu (v{entry.exam.version}
 												)
 											</TableCell>
@@ -129,9 +129,9 @@ export function AdminStorageCatalogView({
 											</TableCell>
 											<TableCell>
 												{isCurrentPublic ? (
-													<Badge variant="default">Đang mở công khai</Badge>
+													<Badge variant="success">Đang mở công khai</Badge>
 												) : (
-													<Badge variant="outline">Đã lưu kho R2</Badge>
+													<Badge variant="subtle">Đã lưu kho R2</Badge>
 												)}
 											</TableCell>
 											<TableCell>

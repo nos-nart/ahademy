@@ -38,6 +38,7 @@ import {
 	SidebarInset,
 	SidebarProvider,
 	SidebarTrigger,
+	SubjectIcon,
 	UiDrawer,
 	VStack
 } from "@ahademy/ui"
@@ -84,6 +85,7 @@ import {
 	useI18n
 } from "./i18n"
 import { getTodayLocalIsoDate } from "./shared/calendar-locale"
+import { storageServiceImplementation } from "./shared/storage-service-live"
 import { StudentProgressDashboard } from "./StudentProgressDashboard"
 import {
 	AhademyAtomRegistryProvider,
@@ -317,7 +319,7 @@ export function AhademyFooter({
 										onClick={() => onSelectTab(tab)}
 										className={
 											activeTab === tab
-												? "font-semibold text-primary-border underline underline-offset-4"
+												? "font-semibold text-accent-ink underline underline-offset-4"
 												: "text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground"
 										}
 									>
@@ -403,6 +405,20 @@ export function AhademyFooter({
 
 const activeStudioToolOverrideAtom = Atom.make<StudyStudioTab | null>(null)
 
+const AHADEMY_THEME_STORAGE_KEY = "ahademy:ui-theme:v1"
+
+function readStoredThemePreference(): AhademyTheme | undefined {
+	const raw = storageServiceImplementation.getItem(AHADEMY_THEME_STORAGE_KEY)
+	if (raw === "light" || raw === "dark" || raw === "system") {
+		return raw
+	}
+	return undefined
+}
+
+function persistThemePreference(nextTheme: AhademyTheme): void {
+	storageServiceImplementation.setItem(AHADEMY_THEME_STORAGE_KEY, nextTheme)
+}
+
 function AhademyByokDrawerOverlay({
 	isOpen,
 	defaultProviderSettingsOpen = false,
@@ -429,9 +445,6 @@ function AhademyByokDrawerOverlay({
 	readonly onOpenFullPageTutor: () => void
 }) {
 	const { t } = useI18n()
-	if (!isOpen) {
-		return null
-	}
 	return (
 		<UiDrawer.Root
 			open={isOpen}
@@ -445,7 +458,7 @@ function AhademyByokDrawerOverlay({
 			<UiDrawer.Content
 				aria-label={t.byok.asideAria}
 				data-slot="byok-chat-drawer-panel"
-				backdropClassName="bg-foreground/25 backdrop-blur-[1px]"
+				backdropClassName="bg-black/45 backdrop-blur-[1px]"
 				className="w-full max-w-2xl overflow-hidden border-l-2 border-border bg-background"
 			>
 				<div
@@ -490,7 +503,7 @@ function AhademyAppShellBody({
 	initialSelectedSubject = "all",
 	initialSelectedConceptId,
 	initialAdvancedSearchOpen = false,
-	initialTheme = "light",
+	initialTheme,
 	defaultSidebarOpen = true,
 	adminGuardActor,
 	onNavigateTab,
@@ -541,9 +554,15 @@ function AhademyAppShellBody({
 		setActiveTabState(initialTab)
 	}
 	const activeTab = onNavigateTab !== undefined ? initialTab : activeTabState
-	const [theme, setTheme] = useState<AhademyTheme>(initialTheme)
+	const resolvedInitialTheme: AhademyTheme =
+		initialTheme ?? readStoredThemePreference() ?? "light"
+	const [theme, setThemeState] = useState<AhademyTheme>(resolvedInitialTheme)
+	const setTheme = (nextTheme: AhademyTheme) => {
+		setThemeState(nextTheme)
+		persistThemePreference(nextTheme)
+	}
 	const [resolvedDark, setResolvedDark] = useState<boolean>(
-		initialTheme === "dark"
+		resolvedInitialTheme === "dark"
 	)
 	const [adminSection, setAdminSection] =
 		useState<AdminWorkspaceSection>(initialAdminSection)
@@ -950,6 +969,9 @@ function AhademyAppShellBody({
 			>
 				<AuthLoginScreen
 					locale={locale}
+					theme={theme}
+					isDark={resolvedDark}
+					onSelectTheme={setTheme}
 					onSignInSuccess={(input) => {
 						const nextLoop = signInUserInAtoms(registry, input)
 						selectTab(
@@ -1264,8 +1286,9 @@ function AhademyAppShellBody({
 															const hasMore = subjectPacks.length > 4
 															return (
 																<div key={subj} className="space-y-1">
-																	<div className="px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-																		{formatSubjectLabel(subj, locale)}
+																	<div className="flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+																		<SubjectIcon subject={subj} size="xs" />
+																		<span>{formatSubjectLabel(subj, locale)}</span>
 																	</div>
 																	<ul className="space-y-0.5">
 																		{shown.map((pack) => (
@@ -1291,7 +1314,7 @@ function AhademyAppShellBody({
 																	{hasMore ? (
 																		<button
 																			type="button"
-																			className="px-1 text-[11px] font-medium text-primary-border hover:underline"
+																			className="px-1 text-[11px] font-medium text-accent-ink hover:underline"
 																			onClick={() => selectTab("learn")}
 																		>
 																			{t.nav.moreLessons}
@@ -1787,7 +1810,7 @@ export function AhademyAppShell({
 	initialSelectedConceptId,
 	initialAdvancedSearchOpen = false,
 	initialLocale = DEFAULT_LOCALE,
-	initialTheme = "light",
+	initialTheme,
 	defaultSidebarOpen = true,
 	adminGuardActor,
 	atomRegistry,

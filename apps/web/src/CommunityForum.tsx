@@ -20,6 +20,7 @@ import {
 	CardTitle,
 	Dialog,
 	Empty,
+	Field,
 	Input,
 	Skeleton,
 	StemMarkdownRenderer,
@@ -157,10 +158,12 @@ export function CommunityForum({
 
 	return (
 		<section aria-label={t.community.sectionAria} className="space-y-6">
-			<header className="flex flex-wrap items-center justify-between gap-3">
-				<div className="space-y-1">
-					<h2 className="text-xl font-semibold">{t.community.heading}</h2>
-					<p className="text-sm text-muted-foreground">
+			<header className="flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-5">
+				<div className="space-y-1.5">
+					<h1 className="font-serif text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+						{t.community.heading}
+					</h1>
+					<p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
 						{t.community.subheading}
 					</p>
 				</div>
@@ -211,19 +214,23 @@ export function CommunityForum({
 									{t.community.newQuestionDescription}
 								</Dialog.Description>
 							</Dialog.Header>
-							<div className="space-y-3">
-								<Input
-									aria-label={t.community.titleInputAria}
-									placeholder={t.community.titleInputPlaceholder}
-									value={draftTitle}
-									onChange={(e) => setDraftTitle(e.currentTarget.value)}
-								/>
-								<Textarea
-									aria-label={t.community.bodyInputAria}
-									placeholder={t.community.bodyInputPlaceholder}
-									value={draftBody}
-									onChange={(e) => setDraftBody(e.currentTarget.value)}
-								/>
+							<div className="space-y-3.5">
+								<Field label={t.community.titleInputAria} required>
+									<Input
+										aria-label={t.community.titleInputAria}
+										placeholder={t.community.titleInputPlaceholder}
+										value={draftTitle}
+										onChange={(e) => setDraftTitle(e.currentTarget.value)}
+									/>
+								</Field>
+								<Field label={t.community.bodyInputAria} required>
+									<Textarea
+										aria-label={t.community.bodyInputAria}
+										placeholder={t.community.bodyInputPlaceholder}
+										value={draftBody}
+										onChange={(e) => setDraftBody(e.currentTarget.value)}
+									/>
+								</Field>
 							</div>
 							<Dialog.Footer>
 								<Dialog.Close
@@ -269,14 +276,16 @@ export function CommunityForum({
 				<div
 					role="status"
 					data-slot="community-pending-review-banner"
-					className="rounded border-2 border-primary-border/50 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
+					className="rounded border border-primary-border/60 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground dark:bg-primary/15"
 				>
 					{t.community.pendingReviewBannerFormat(pendingReviewTitle)}
 				</div>
 			) : null}
 
 			<div className="space-y-4">
-				<h3 className="text-lg font-medium">{t.community.analogiesHeading}</h3>
+				<h2 className="font-serif text-xl font-bold tracking-tight text-foreground">
+					{t.community.analogiesHeading}
+				</h2>
 				{communityAnalogies.length === 0 ? (
 					<Empty
 						data-slot="community-analogies-empty"
@@ -324,7 +333,9 @@ export function CommunityForum({
 			</div>
 
 			<div className="space-y-4">
-				<h3 className="text-lg font-medium">{t.community.threadsHeading}</h3>
+				<h2 className="font-serif text-xl font-bold tracking-tight text-foreground">
+					{t.community.threadsHeading}
+				</h2>
 				{threads.length === 0 ? (
 					<Empty
 						data-slot="community-threads-empty"
@@ -369,10 +380,10 @@ export function CommunityForum({
 												<div
 													key={reply.replyId}
 													data-slot="community-reply-item"
-													className={`space-y-2 rounded border p-3 ${
+													className={`space-y-2 rounded border p-3.5 ${
 														isEndorsed
-															? "border-2 border-primary-border bg-primary/5"
-															: "border-border"
+															? "border-2 border-primary-border/80 bg-primary/8 dark:bg-primary/15"
+															: "border-border/80 bg-background/70 dark:bg-background/45"
 													}`}
 												>
 													<div className="flex flex-wrap items-center justify-between gap-2">
@@ -488,18 +499,21 @@ export function CommunityForum({
 									) : onReplyToThread !== undefined ? (
 										<details
 											data-slot="community-reply-disclosure"
-											className="border-t border-border pt-3"
+											className="border-t border-border/80 pt-3"
 										>
-											<summary className="cursor-pointer text-xs font-semibold text-primary-border select-none">
+											<summary className="cursor-pointer rounded-sm text-xs font-semibold text-accent-ink select-none hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
 												{t.community.replyToggleSummary}
 											</summary>
-											<div className="mt-3 space-y-2">
+											<div
+												data-slot="community-reply-composer"
+												className="mt-3 space-y-3 rounded border border-border/80 bg-muted/25 p-3.5 dark:bg-muted/20"
+											>
 												<div className="flex flex-wrap items-center justify-between gap-2">
-													<p className="text-xs font-medium">
+													<p className="text-xs font-semibold text-foreground">
 														{t.community.replyFormHeading}
 													</p>
 													<Badge
-														variant="secondary"
+														variant="subtle"
 														data-slot="community-xp-scoring-note"
 													>
 														{locale === "en"
@@ -507,74 +521,81 @@ export function CommunityForum({
 															: "Gợi ý ngược +15 XP • Bình chọn Hữu ích +20 XP • Giáo viên khuyên dùng +50 XP"}
 													</Badge>
 												</div>
-												<Textarea
-													aria-label={`${t.community.replyAnalogyAriaPrefix} ${thread.threadId}`}
-													placeholder={t.community.replyAnalogyPlaceholder}
-													value={
-														replyDrafts[thread.threadId]?.analogyMarkdown ?? ""
-													}
-													onChange={(e) => {
-														const value = e.currentTarget.value
-														setReplyDrafts((prev) => ({
-															...prev,
-															[thread.threadId]: {
-																analogyMarkdown: value,
-																backwardHintMarkdown:
-																	prev[thread.threadId]?.backwardHintMarkdown ??
-																	""
-															}
-														}))
-													}}
-												/>
-												<Textarea
-													aria-label={`${t.community.replyHintAriaPrefix} ${thread.threadId}`}
-													placeholder={t.community.replyHintPlaceholder}
-													value={
-														replyDrafts[thread.threadId]
-															?.backwardHintMarkdown ?? ""
-													}
-													onChange={(e) => {
-														const value = e.currentTarget.value
-														setReplyDrafts((prev) => ({
-															...prev,
-															[thread.threadId]: {
-																analogyMarkdown:
-																	prev[thread.threadId]?.analogyMarkdown ?? "",
-																backwardHintMarkdown: value
-															}
-														}))
-													}}
-												/>
-												<Button
-													type="button"
-													size="xs"
-													variant="secondary"
-													disabled={isReplyEmpty}
-													onClick={() => {
-														const current = replyDrafts[thread.threadId]
-														if (
-															current !== undefined &&
-															current.analogyMarkdown.trim().length > 0 &&
-															current.backwardHintMarkdown.trim().length > 0
-														) {
-															onReplyToThread({
-																threadId: thread.threadId,
-																analogyMarkdown: current.analogyMarkdown.trim(),
-																backwardHintMarkdown:
-																	current.backwardHintMarkdown.trim()
-															})
+												<Field label={t.community.everydayAnalogyLabel} required>
+													<Textarea
+														aria-label={`${t.community.replyAnalogyAriaPrefix} ${thread.threadId}`}
+														placeholder={t.community.replyAnalogyPlaceholder}
+														value={
+															replyDrafts[thread.threadId]?.analogyMarkdown ?? ""
+														}
+														onChange={(e) => {
+															const value = e.currentTarget.value
 															setReplyDrafts((prev) => ({
 																...prev,
 																[thread.threadId]: {
-																	analogyMarkdown: "",
-																	backwardHintMarkdown: ""
+																	analogyMarkdown: value,
+																	backwardHintMarkdown:
+																		prev[thread.threadId]
+																			?.backwardHintMarkdown ?? ""
 																}
 															}))
+														}}
+													/>
+												</Field>
+												<Field label={t.community.backwardHintLabel} required>
+													<Textarea
+														aria-label={`${t.community.replyHintAriaPrefix} ${thread.threadId}`}
+														placeholder={t.community.replyHintPlaceholder}
+														value={
+															replyDrafts[thread.threadId]
+																?.backwardHintMarkdown ?? ""
 														}
-													}}
-												>
-													{t.community.sendExplanationButton}
-												</Button>
+														onChange={(e) => {
+															const value = e.currentTarget.value
+															setReplyDrafts((prev) => ({
+																...prev,
+																[thread.threadId]: {
+																	analogyMarkdown:
+																		prev[thread.threadId]?.analogyMarkdown ?? "",
+																	backwardHintMarkdown: value
+																}
+															}))
+														}}
+													/>
+												</Field>
+												<div className="flex justify-end">
+													<Button
+														type="button"
+														size="sm"
+														variant="default"
+														disabled={isReplyEmpty}
+														onClick={() => {
+															const current = replyDrafts[thread.threadId]
+															if (
+																current !== undefined &&
+																current.analogyMarkdown.trim().length > 0 &&
+																current.backwardHintMarkdown.trim().length > 0
+															) {
+																onReplyToThread({
+																	threadId: thread.threadId,
+																	analogyMarkdown:
+																		current.analogyMarkdown.trim(),
+																	backwardHintMarkdown:
+																		current.backwardHintMarkdown.trim()
+																})
+																setReplyDrafts((prev) => ({
+																	...prev,
+																	[thread.threadId]: {
+																		analogyMarkdown: "",
+																		backwardHintMarkdown: ""
+																	}
+																}))
+															}
+														}}
+													>
+														{t.community.sendExplanationButton}
+													</Button>
+												</div>
 											</div>
 										</details>
 									) : null}
@@ -587,9 +608,9 @@ export function CommunityForum({
 
 			<div className="space-y-3">
 				<div className="space-y-1">
-					<h3 className="text-lg font-medium">
+					<h2 className="font-serif text-xl font-bold tracking-tight text-foreground">
 						{t.community.topExplainersTitle}
-					</h3>
+					</h2>
 					<p className="text-sm text-muted-foreground">
 						{t.community.topExplainersDescription}
 					</p>

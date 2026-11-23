@@ -25,6 +25,7 @@ import {
 	extractComarkArticleMeta,
 	Input,
 	Select,
+	SubjectIcon,
 	Textarea
 } from "@ahademy/ui"
 import { useAtom } from "@effect/atom-react"
@@ -922,63 +923,73 @@ export function RealWorldApplicationsView({
 						</div>
 					</div>
 
-					<div className="flex flex-col gap-3 border-b border-border/80 pb-3 sm:flex-row sm:items-center sm:justify-between">
-						<nav
-							aria-label={t.applications.breadcrumbRoot}
-							data-slot="applications-subject-filter"
-							className="-mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm"
-						>
-							<button
-								type="button"
-								data-slot="applications-subject-tab"
-								data-active={selectedSubject === "all" ? "true" : "false"}
-								onClick={() => {
-									setSelectedSubject("all")
-									selectArticleConceptId(undefined)
-								}}
-								className={`inline-flex items-baseline gap-1.5 border-b-2 pb-3 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-									selectedSubject === "all"
-										? "border-accent-ink text-accent-ink"
-										: "border-transparent text-muted-foreground hover:text-foreground"
-								}`}
+					<div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:border-b sm:border-border/80">
+						<div className="relative min-w-0 flex-1">
+							<nav
+								aria-label={t.applications.breadcrumbRoot}
+								data-slot="applications-subject-filter"
+								className="flex flex-nowrap items-center gap-x-3.5 overflow-x-auto border-b border-border/80 pr-8 text-sm sm:border-b-0 xl:gap-x-4 xl:pr-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 							>
-								<span>{t.applications.allSubjects}</span>
-								<span className="text-xs tabular-nums opacity-75">
-									{hydratedEntries.length}
-								</span>
-							</button>
-							{APPLICATION_FILTER_SUBJECTS.map((subj) => {
-								const count = subjectCounts.get(subj) ?? 0
-								const isActive = selectedSubject === subj
-								return (
-									<button
-										key={subj}
-										type="button"
-										data-slot="applications-subject-tab"
-										data-subject={subj}
-										data-active={isActive ? "true" : "false"}
-										onClick={() => {
-											setSelectedSubject(subj)
-											selectArticleConceptId(undefined)
-										}}
-										className={`inline-flex items-baseline gap-1.5 border-b-2 pb-3 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-											isActive
-												? "border-accent-ink text-accent-ink"
-												: "border-transparent text-muted-foreground hover:text-foreground"
-										}`}
-									>
-										<span>{formatSubjectLabel(subj, locale)}</span>
-										<span className="text-xs tabular-nums opacity-70">
-											{count}
-										</span>
-									</button>
-								)
-							})}
-						</nav>
+								<button
+									type="button"
+									data-slot="applications-subject-tab"
+									data-active={selectedSubject === "all" ? "true" : "false"}
+									aria-current={selectedSubject === "all" ? "true" : undefined}
+									onClick={() => {
+										setSelectedSubject("all")
+										selectArticleConceptId(undefined)
+									}}
+									className={`relative -mb-px inline-flex shrink-0 items-baseline gap-1.5 whitespace-nowrap border-b-2 pt-1 pb-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+										selectedSubject === "all"
+											? "border-accent-ink text-accent-ink"
+											: "border-transparent text-muted-foreground hover:text-foreground"
+									}`}
+								>
+									<span>{t.applications.allSubjects}</span>
+									<span className="text-xs tabular-nums opacity-75">
+										{hydratedEntries.length}
+									</span>
+								</button>
+								{APPLICATION_FILTER_SUBJECTS.map((subj) => {
+									const count = subjectCounts.get(subj) ?? 0
+									const isActive = selectedSubject === subj
+									return (
+										<button
+											key={subj}
+											type="button"
+											data-slot="applications-subject-tab"
+											data-subject={subj}
+											data-active={isActive ? "true" : "false"}
+											aria-current={isActive ? "true" : undefined}
+											onClick={() => {
+												setSelectedSubject(subj)
+												selectArticleConceptId(undefined)
+											}}
+											className={`relative -mb-px inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 pt-1 pb-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+												isActive
+													? "border-accent-ink text-accent-ink"
+													: "border-transparent text-muted-foreground hover:text-foreground"
+											}`}
+										>
+											<SubjectIcon subject={subj} size="xs" />
+											<span>{formatSubjectLabel(subj, locale)}</span>
+											<span className="text-xs tabular-nums opacity-70">
+												{count}
+											</span>
+										</button>
+									)
+								})}
+							</nav>
+							<div
+								aria-hidden="true"
+								data-slot="applications-subject-scroll-fade"
+								className="pointer-events-none absolute inset-y-0 right-0 bottom-px w-10 bg-gradient-to-l from-background via-background/85 to-transparent xl:hidden"
+							/>
+						</div>
 
-						<div className="relative w-full sm:w-60">
+						<div className="relative w-full shrink-0 sm:w-52 md:w-56 sm:pb-2">
 							<Search
-								className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+								className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground sm:top-[calc(50%-0.25rem)]"
 								aria-hidden="true"
 							/>
 							<Input
@@ -1304,8 +1315,9 @@ export function RealWorldApplicationsView({
 									<span className="text-muted-foreground" aria-hidden="true">
 										/
 									</span>
-									<span className="font-medium text-muted-foreground">
-										{formatSubjectLabel(pack.subject, locale)}
+									<span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
+										<SubjectIcon subject={pack.subject} size="xs" />
+										<span>{formatSubjectLabel(pack.subject, locale)}</span>
 									</span>
 								</div>
 
@@ -1343,9 +1355,12 @@ export function RealWorldApplicationsView({
 							<div className="grid min-w-0 gap-10 lg:grid-cols-[minmax(0,44rem)_15rem] lg:justify-between">
 								<div className="min-w-0 max-w-[68ch] space-y-7">
 									<header className="space-y-4">
-										<p className="text-xs font-semibold uppercase tracking-wider text-accent-ink">
-											{formatSubjectLabel(pack.subject, locale)} ·{" "}
-											{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
+										<p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-accent-ink">
+											<SubjectIcon subject={pack.subject} size="sm" />
+											<span>
+												{formatSubjectLabel(pack.subject, locale)} ·{" "}
+												{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
+											</span>
 										</p>
 										<h1 className="font-serif text-3xl font-bold leading-[1.15] tracking-tight text-foreground sm:text-4xl">
 											{pack.title}
@@ -1560,8 +1575,9 @@ export function RealWorldApplicationsView({
 												>
 													•
 												</span>
-												<span className="font-semibold text-foreground">
-													{formatSubjectLabel(pack.subject, locale)}
+												<span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+													<SubjectIcon subject={pack.subject} size="sm" />
+													<span>{formatSubjectLabel(pack.subject, locale)}</span>
 												</span>
 												<span
 													className="text-muted-foreground"
@@ -1678,8 +1694,9 @@ export function RealWorldApplicationsView({
 									<div className="space-y-3">
 										<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
 											<div className="flex flex-wrap items-center gap-2">
-												<span className="font-semibold text-accent-ink">
-													{formatSubjectLabel(pack.subject, locale)}
+												<span className="inline-flex items-center gap-1.5 font-semibold text-accent-ink">
+													<SubjectIcon subject={pack.subject} size="sm" />
+													<span>{formatSubjectLabel(pack.subject, locale)}</span>
 												</span>
 												<span
 													className="text-muted-foreground"

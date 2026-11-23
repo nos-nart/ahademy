@@ -12,14 +12,12 @@ import {
 	selectUpcomingOccurrences,
 	type UserAcademicProfile
 } from "@ahademy/domain"
-import { Button } from "@ahademy/ui"
+import { Button, SubjectIcon } from "@ahademy/ui"
 import { useMachineResult } from "@typeonce/effect-machine-react"
 import { AsyncResult } from "effect/reactivity"
 import {
 	ArrowRight,
-	BookOpen,
 	CalendarClock,
-	Compass,
 	FlaskConical,
 	MessageSquareText,
 	Sparkles
@@ -323,19 +321,20 @@ export function HomePersonalizedFeed({
 						</p>
 					</div>
 
-					<div className="flex flex-wrap items-center gap-3">
+					<div className="flex flex-wrap items-end gap-4 border-b border-border/80">
 						<div
 							data-slot="learn-preference-scope-toggle"
-							className="inline-flex items-center gap-1 border-b border-border/80 pb-1 text-xs"
+							className="inline-flex items-center gap-4 text-xs"
 						>
 							<button
 								type="button"
 								data-slot="learn-scope-all-btn"
+								aria-pressed={!isUsingPreferences}
 								onClick={onResetSearch}
-								className={`px-2 py-1 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+								className={`relative -mb-px border-b-2 px-1 py-2 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
 									!isUsingPreferences
-										? "border-b-2 border-accent-ink text-accent-ink"
-										: "text-muted-foreground hover:text-foreground"
+										? "border-accent-ink text-accent-ink"
+										: "border-transparent text-muted-foreground hover:text-foreground"
 								}`}
 							>
 								{t.learnHero.scopeAll}
@@ -343,11 +342,12 @@ export function HomePersonalizedFeed({
 							<button
 								type="button"
 								data-slot="learn-scope-prefs-btn"
+								aria-pressed={isUsingPreferences}
 								onClick={onApplyProfilePreferences}
-								className={`px-2 py-1 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+								className={`relative -mb-px border-b-2 px-1 py-2 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
 									isUsingPreferences
-										? "border-b-2 border-accent-ink text-accent-ink"
-										: "text-muted-foreground hover:text-foreground"
+										? "border-accent-ink text-accent-ink"
+										: "border-transparent text-muted-foreground hover:text-foreground"
 								}`}
 							>
 								{t.learnHero.scopePreferences} ·{" "}
@@ -359,21 +359,23 @@ export function HomePersonalizedFeed({
 							type="button"
 							data-slot="learn-open-preferences-btn"
 							onClick={onOpenSettingsPreferences}
-							className="text-xs font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+							className="pb-2 text-xs font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 						>
 							{t.homeFeed.focusEditPrefs}
 						</button>
 
 						{isAdminActor ? (
-							<Button
-								type="button"
-								size="xs"
-								variant="secondary"
-								data-slot="open-admin-lesson-builder-btn"
-								onClick={onOpenAdminLessonBuilder}
-							>
-								{t.learnHero.adminTopicsButton}
-							</Button>
+							<div className="pb-1.5">
+								<Button
+									type="button"
+									size="xs"
+									variant="secondary"
+									data-slot="open-admin-lesson-builder-btn"
+									onClick={onOpenAdminLessonBuilder}
+								>
+									{t.learnHero.adminTopicsButton}
+								</Button>
+							</div>
 						) : null}
 					</div>
 				</div>
@@ -392,9 +394,10 @@ export function HomePersonalizedFeed({
 							<span
 								key={subj}
 								data-slot="learn-active-filter-chip"
-								className="rounded bg-muted/50 px-2.5 py-0.5 font-medium text-foreground"
+								className="inline-flex items-center gap-1.5 rounded bg-muted/50 px-2.5 py-0.5 font-medium text-foreground"
 							>
-								{formatSubjectLabel(subj, locale)}
+								<SubjectIcon subject={subj} size="xs" />
+								<span>{formatSubjectLabel(subj, locale)}</span>
 							</span>
 						))}
 						{criteria.difficulty !== "all" ? (
@@ -459,8 +462,9 @@ export function HomePersonalizedFeed({
 								>
 									<div className="space-y-2.5">
 										<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-											<span className="font-semibold text-accent-ink">
-												{formatSubjectLabel(pack.subject, locale)}
+											<span className="inline-flex items-center gap-1.5 font-semibold text-accent-ink">
+												<SubjectIcon subject={pack.subject} size="sm" />
+												<span>{formatSubjectLabel(pack.subject, locale)}</span>
 											</span>
 											<span className="text-muted-foreground">
 												{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
@@ -550,11 +554,15 @@ export function HomePersonalizedFeed({
 								</span>
 								{item.kind === "community_thread" ? (
 									<div className="min-w-0 flex-1 space-y-1">
-										<div className="flex items-center gap-2 text-xs text-accent-ink">
-											<MessageSquareText
-												className="size-3.5"
-												aria-hidden="true"
-											/>
+										<div className="flex items-center gap-1.5 text-xs text-accent-ink">
+											{item.subject !== undefined ? (
+												<SubjectIcon subject={item.subject} size="sm" />
+											) : (
+												<MessageSquareText
+													className="size-3.5"
+													aria-hidden="true"
+												/>
+											)}
 											<span className="font-semibold">
 												{item.subject !== undefined
 													? formatSubjectLabel(item.subject, locale)
@@ -578,8 +586,8 @@ export function HomePersonalizedFeed({
 								) : (
 									<div className="min-w-0 flex-1 space-y-1">
 										<div className="flex flex-wrap items-center gap-2 text-xs">
-											<span className="inline-flex items-center gap-1 font-semibold text-accent-ink">
-												<Compass className="size-3.5" aria-hidden="true" />
+											<span className="inline-flex items-center gap-1.5 font-semibold text-accent-ink">
+												<SubjectIcon subject={item.subject} size="sm" />
 												<span>{formatSubjectLabel(item.subject, locale)}</span>
 											</span>
 											<span className="text-muted-foreground">·</span>
@@ -631,11 +639,8 @@ export function HomePersonalizedFeed({
 								key={story.conceptId}
 								className="space-y-1.5 py-4"
 							>
-								<div className="flex items-center gap-2 text-xs">
-									<BookOpen
-										className="size-3.5 text-accent-ink"
-										aria-hidden="true"
-									/>
+								<div className="flex items-center gap-1.5 text-xs">
+									<SubjectIcon subject={story.subject} size="sm" />
 									<span className="font-semibold text-accent-ink">
 										{formatSubjectLabel(story.subject, locale)}
 									</span>
