@@ -1,4 +1,5 @@
 import {
+	AhademyBrandMark,
 	Badge,
 	Button,
 	Sidebar,
@@ -46,17 +47,15 @@ export function AdminSidebar({
 					<div className="flex w-full items-center justify-center">
 						<span
 							title={`${t.brand.name} Admin • Studio`}
-							className="flex size-8 shrink-0 items-center justify-center rounded border-2 border-primary-border bg-primary font-serif text-xs font-bold text-primary-foreground elevate elevate-primary"
+							className="inline-flex"
 						>
-							A
+							<AhademyBrandMark size="lg" />
 						</span>
 					</div>
 				) : (
 					<div className="flex w-full items-center justify-between gap-2">
 						<div className="flex items-center gap-2 overflow-hidden">
-							<span className="flex size-7 shrink-0 items-center justify-center rounded border-2 border-primary-border bg-primary font-serif text-xs font-bold text-primary-foreground elevate elevate-primary">
-								A
-							</span>
+							<AhademyBrandMark size="md" />
 							<span className="truncate font-serif text-sm font-bold tracking-tight text-foreground">
 								{t.brand.name} Admin
 							</span>

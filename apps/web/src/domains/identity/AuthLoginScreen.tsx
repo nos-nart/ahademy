@@ -1,4 +1,5 @@
 import {
+	AhademyBrandMark,
 	Badge,
 	Button,
 	Field,
@@ -283,9 +284,7 @@ export function AuthLoginScreen({
 				className="order-2 hidden flex-col justify-between border-t border-border/80 bg-paper-warm p-6 sm:p-10 lg:order-1 lg:flex lg:min-h-dvh lg:border-t-0 lg:border-r lg:p-12"
 			>
 				<div className="flex items-center gap-2.5">
-					<span className="flex size-8 shrink-0 items-center justify-center rounded border-2 border-primary-border bg-primary font-serif text-sm font-bold text-primary-foreground elevate elevate-primary">
-						A
-					</span>
+					<AhademyBrandMark size="lg" />
 					<div>
 						<p className="font-serif text-xl font-bold tracking-tight text-foreground">
 							Ahademy
@@ -388,6 +387,12 @@ export function AuthLoginScreen({
 				</div>
 
 				<div className="mx-auto my-8 w-full max-w-[420px] space-y-6">
+					<div className="flex items-center gap-2 lg:hidden">
+						<AhademyBrandMark size="md" />
+						<span className="font-serif text-lg font-bold tracking-tight text-foreground">
+							Ahademy
+						</span>
+					</div>
 					<header className="space-y-2">
 						<h1 className="font-serif text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
 							{mode === "signup"
