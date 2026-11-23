@@ -375,16 +375,24 @@ function makeBlankApplicationBasePack(subject: Subject = "physics"): ConceptPack
 			explanationMarkdown:
 				"Trong dây chuyền tự động hóa, cảm biến đo trực tiếp đại lượng $x$ và bộ điều khiển tính toán tức thời $Y = k \\cdot x$.",
 			articleMarkdown: [
-				"### 1. Cơ chế Khoa học & Nguyên lý Kỹ thuật",
-				"- **Quy luật cốt lõi**: $Y = k \\cdot x$ — chuẩn hóa tín hiệu đầu vào thành công suất đầu ra.",
-				"- **Thông số thực tế**: Hệ số khuếch đại $k = 2.5$ và tín hiệu cảm biến $x = 4$.",
+				"## Cơ chế khoa học",
 				"",
-				"### 2. Phân tích Định lượng & Quy trình Tính toán",
-				"1. **Đo tín hiệu đầu vào**: $x = 4$",
-				"2. **Nhân hệ số hiệu chuẩn**: $Y = 2.5 \\times 4 = 10$",
+				"Tín hiệu đầu vào $x$ được bộ điều khiển quy đổi tuyến tính thành công suất đầu ra $Y$ theo hệ số chuẩn hóa $k$.",
+				"",
+				"$$",
+				"Y = k \\cdot x",
+				"$$",
+				"",
+				"- **Hệ số khuếch đại**: $k = 2.5$",
+				"- **Tín hiệu cảm biến đo được**: $x = 4$",
+				"",
+				"## Phân tích định lượng trong thực tế",
+				"",
+				"1. **Đo tín hiệu đầu vào** — $x = 4$",
+				"2. **Nhân hệ số hiệu chuẩn** — $Y = 2.5 \\times 4 = 10$",
 				"",
 				"> [!TIP]",
-				"> **Điểm cốt lõi cần nhớ**: Luôn kiểm tra đơn vị đo của hệ số $k$ trước khi thay số vào mô hình."
+				"> Luôn kiểm tra đơn vị đo của hệ số $k$ trước khi thay số vào mô hình."
 			].join("\n")
 		},
 		analogyBlock: {
@@ -1006,7 +1014,7 @@ export function RealWorldApplicationsView({
 					{saveStatusBanner !== undefined && (
 						<div
 							data-slot="app-post-save-banner"
-							className="border-l-4 border-accent-ink bg-muted/35 px-3.5 py-2 text-xs font-medium text-foreground"
+							className="border-l-2 border-accent-ink pl-3.5 py-1 text-xs font-medium text-foreground"
 						>
 							{saveStatusBanner}
 						</div>
@@ -1312,19 +1320,22 @@ export function RealWorldApplicationsView({
 									>
 										{t.applications.backToList}
 									</button>
-									<span className="text-muted-foreground" aria-hidden="true">
+									<span className="text-muted-foreground/70" aria-hidden="true">
 										/
 									</span>
-									<span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
+									<span className="inline-flex items-center gap-1.5 font-medium text-foreground/85">
 										<SubjectIcon subject={pack.subject} size="xs" />
 										<span>{formatSubjectLabel(pack.subject, locale)}</span>
+									</span>
+									<span className="text-muted-foreground/70" aria-hidden="true">
+										·
+									</span>
+									<span className="font-medium text-muted-foreground">
+										{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
 									</span>
 								</div>
 
 								<div className="flex flex-wrap items-center gap-3">
-									<span className="font-medium text-muted-foreground">
-										{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
-									</span>
 									<ComarkReadingTimeBadge
 										readingTime={articleMeta.readingTime}
 										locale={locale}
@@ -1346,45 +1357,34 @@ export function RealWorldApplicationsView({
 							{saveStatusBanner !== undefined && (
 								<div
 									data-slot="app-post-save-banner"
-									className="border-l-4 border-accent-ink bg-muted/35 px-3.5 py-2 text-xs font-medium text-foreground"
+									className="border-l-2 border-accent-ink pl-3.5 py-1 text-xs font-medium text-foreground"
 								>
 									{saveStatusBanner}
 								</div>
 							)}
 
-							<div className="grid min-w-0 gap-10 lg:grid-cols-[minmax(0,44rem)_15rem] lg:justify-between">
-								<div className="min-w-0 max-w-[68ch] space-y-7">
-									<header className="space-y-4">
-										<p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-accent-ink">
-											<SubjectIcon subject={pack.subject} size="sm" />
-											<span>
-												{formatSubjectLabel(pack.subject, locale)} ·{" "}
-												{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
-											</span>
-										</p>
-										<h1 className="font-serif text-3xl font-bold leading-[1.15] tracking-tight text-foreground sm:text-4xl">
+							<div className="grid min-w-0 gap-12 lg:grid-cols-[minmax(0,42rem)_15rem] lg:justify-between">
+								<div className="min-w-0 max-w-[65ch] space-y-8">
+									<header className="space-y-5 border-b border-border/70 pb-7">
+										<h1 className="font-serif text-3xl font-bold leading-[1.24] tracking-[-0.015em] text-foreground sm:text-[2.4rem] sm:leading-[1.18]">
 											{pack.title}
 										</h1>
 
-										<div className="space-y-2 rounded bg-paper-warm px-5 py-4">
-											<p className="text-xs font-semibold uppercase tracking-wider text-accent-ink">
-												{t.applications.whyItMatters}
-											</p>
-											<p className="text-base font-semibold leading-snug text-foreground sm:text-lg">
+										<div className="space-y-3">
+											<p className="text-lg font-medium leading-[1.58] text-foreground/95 [text-wrap:pretty] sm:text-[1.22rem]">
 												{pack.realWorldHook.phenomenonQuestion}
 											</p>
-											<div className="text-sm leading-7 text-foreground/85 sm:text-base">
-												<ComarkMarkdownRenderer
-													markdown={pack.realWorldHook.explanationMarkdown}
-													locale={locale}
-												/>
-											</div>
+											<ComarkMarkdownRenderer
+												markdown={pack.realWorldHook.explanationMarkdown}
+												locale={locale}
+												className="min-w-0 max-w-full space-y-3 break-words text-[1.03125rem] leading-[1.82] text-muted-foreground"
+											/>
 										</div>
 									</header>
 
 									<div
 										data-slot="real-world-enriched-article"
-										className="min-w-0 space-y-4 text-base leading-7 text-foreground"
+										className="min-w-0"
 									>
 										<ComarkMarkdownRenderer
 											markdown={enrichedArticleMarkdown}
@@ -1392,26 +1392,28 @@ export function RealWorldApplicationsView({
 										/>
 									</div>
 
-									<div className="space-y-1.5 rounded bg-muted/35 px-5 py-4">
-										<p className="text-xs font-semibold uppercase tracking-wider text-accent-ink">
+									<section
+										aria-label={t.applications.everydayAnalogy}
+										className="space-y-2.5 rounded border border-border/70 bg-paper-warm px-6 py-5"
+									>
+										<p className="text-xs font-semibold text-accent-ink">
 											{t.applications.everydayAnalogy}
 										</p>
-										<p className="text-base font-semibold text-foreground">
+										<h3 className="font-serif text-lg font-bold leading-snug text-foreground">
 											{pack.analogyBlock.title}
-										</p>
-										<div className="text-sm leading-7 text-foreground/85 sm:text-base">
-											<ComarkMarkdownRenderer
-												markdown={pack.analogyBlock.bodyMarkdown}
-												locale={locale}
-											/>
-										</div>
-									</div>
+										</h3>
+										<ComarkMarkdownRenderer
+											markdown={pack.analogyBlock.bodyMarkdown}
+											locale={locale}
+											className="min-w-0 max-w-full space-y-2.5 break-words text-[0.985rem] leading-[1.78] text-foreground/85"
+										/>
+									</section>
 
 									<div
 										data-slot="application-reactions-bar"
-										className="flex min-w-0 flex-col gap-4 border-t border-border/70 pt-6 sm:flex-row sm:items-center sm:justify-between"
+										className="flex min-w-0 flex-col gap-4 border-t border-border/70 pt-6 sm:flex-row sm:items-end sm:justify-between"
 									>
-										<div className="min-w-0 space-y-2">
+										<div className="min-w-0 space-y-2.5">
 											<p className="text-xs font-medium text-muted-foreground">
 												{t.applications.reactionPrompt}
 											</p>
@@ -1428,7 +1430,7 @@ export function RealWorldApplicationsView({
 														<Button
 															key={reaction.kind}
 															type="button"
-															size="xs"
+															size="sm"
 															data-slot="application-reaction-btn"
 															data-reaction={reaction.kind}
 															aria-pressed={isActive}
@@ -1439,7 +1441,7 @@ export function RealWorldApplicationsView({
 																	reaction.kind
 																)
 															}
-															className="gap-1.5 tabular-nums"
+															className="gap-1.5 text-xs tabular-nums"
 														>
 															<ReactionIcon kind={reaction.kind} />
 															<span>
@@ -1476,9 +1478,9 @@ export function RealWorldApplicationsView({
 										<section
 											aria-label={t.applications.nextStoryHeading}
 											data-slot="application-next-stories"
-											className="space-y-3 border-t border-border/70 pt-6"
+											className="space-y-4 border-t border-border/70 pt-7"
 										>
-											<h2 className="font-serif text-lg font-bold text-foreground">
+											<h2 className="font-serif text-xl font-bold text-foreground">
 												{t.applications.nextStoryHeading}
 											</h2>
 											<div className="grid gap-4 sm:grid-cols-2">
@@ -1489,15 +1491,18 @@ export function RealWorldApplicationsView({
 														onClick={() =>
 															selectArticleConceptId(relatedPack.conceptId)
 														}
-														className="group space-y-1.5 rounded border border-border/80 bg-card p-4 text-left transition-colors hover:border-accent-ink/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+														className="group space-y-2 rounded border border-border/75 bg-card p-5 text-left transition-colors hover:border-accent-ink/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 													>
-														<span className="text-xs font-semibold text-accent-ink">
-															{formatSubjectLabel(relatedPack.subject, locale)}
-														</span>
-														<p className="text-sm font-semibold text-foreground group-hover:text-accent-ink">
+														<div className="flex items-center gap-1.5 text-xs font-semibold text-accent-ink">
+															<SubjectIcon subject={relatedPack.subject} size="xs" />
+															<span>
+																{formatSubjectLabel(relatedPack.subject, locale)}
+															</span>
+														</div>
+														<p className="text-sm font-semibold leading-snug text-foreground group-hover:text-accent-ink">
 															{relatedPack.title}
 														</p>
-														<p className="line-clamp-2 text-xs text-muted-foreground">
+														<p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
 															{relatedPack.realWorldHook.phenomenonQuestion}
 														</p>
 													</button>

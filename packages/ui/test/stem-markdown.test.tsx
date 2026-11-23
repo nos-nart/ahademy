@@ -178,9 +178,26 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(html).toContain('data-math-inline="6.022 \\times 10^{23}"')
 		expect(html).not.toContain("$6.022 \\times 10^{23}$")
 		expect(html).toContain('data-comark-alert="tip"')
-		expect(html).toContain("rounded-none border-l-4")
-		expect(html).not.toContain("rounded-md border-l-4")
+		expect(html).toContain("rounded-none border-l-2")
+		expect(html).not.toContain("border-l-4")
+		expect(html).not.toContain("bg-muted/35")
 		expect(html).toContain("Điểm cốt lõi cần nhớ")
+
+		const quadAndQuoteHtml = renderToStaticMarkup(
+			<ComarkMarkdownRenderer
+				markdown={[
+					"Cho $g = 9.8\\text{ m/s}^2, \\quad t = 3\\text{ s}$.",
+					"",
+					"> Trong chân không, mọi vật rơi cùng gia tốc $g \\approx 9.8\\text{ m/s}^2$."
+				].join("\n")}
+			/>
+		)
+		const quadVisibleText = quadAndQuoteHtml.replace(/<[^>]+>/g, "")
+		expect(quadVisibleText).not.toContain("quad")
+		expect(quadVisibleText).toContain("9.8 m/s2,")
+		expect(quadAndQuoteHtml).toContain("<blockquote")
+		expect(quadAndQuoteHtml).toContain("rounded-none border-l-2")
+		expect(quadAndQuoteHtml).not.toContain("bg-muted/30")
 
 		const airbagHookHtml = renderToStaticMarkup(
 			<ComarkMarkdownRenderer

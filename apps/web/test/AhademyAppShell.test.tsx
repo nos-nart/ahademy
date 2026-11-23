@@ -1013,7 +1013,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(updatedFullArticleHtml).toContain("Kiểm định an toàn")
 		expect(updatedFullArticleHtml).toContain('data-comark-alert="tip"')
-		expect(updatedFullArticleHtml).toContain("rounded-none border-l-4")
+		expect(updatedFullArticleHtml).toContain("rounded-none border-l-2")
 		expect(updatedFullArticleHtml).toContain(
 			'data-math-inline="6.022 \\times 10^{23}"'
 		)

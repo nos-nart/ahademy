@@ -524,7 +524,7 @@ function ComarkMathComponent(props: {
 	if (isBlock) {
 		return (
 			<div
-				className="my-2 overflow-x-auto rounded border border-border/60 bg-muted/25 px-3 py-2 font-sans font-bold not-italic text-foreground"
+				className="my-5 overflow-x-auto rounded border border-border/65 bg-paper-warm px-5 py-4 text-center font-sans text-lg font-semibold not-italic text-foreground"
 				data-comark-math="block"
 				data-math-display={formula}
 			>
@@ -535,7 +535,7 @@ function ComarkMathComponent(props: {
 
 	return (
 		<span
-			className="font-sans font-bold not-italic text-foreground"
+			className="font-sans font-semibold not-italic text-foreground"
 			data-comark-math="inline"
 			data-math-inline={formula}
 		>
@@ -602,14 +602,12 @@ function makeComarkAlertBox(
 			<aside
 				data-slot="comark-callout"
 				data-comark-alert={alertKey}
-				className={`my-5 rounded-none border-l-4 ${borderClass} bg-muted/35 px-4 py-3.5 text-sm leading-relaxed text-foreground sm:text-base`}
+				className={`my-7 rounded-none border-l-2 ${borderClass} pl-5 py-0.5 text-[0.985rem] leading-[1.8] text-foreground/90`}
 			>
-				<p
-					className={`mb-1 text-xs font-semibold uppercase tracking-wider ${labelClass}`}
-				>
+				<p className={`mb-1.5 text-xs font-semibold tracking-tight ${labelClass}`}>
 					{variantLabel}
 				</p>
-				<div className="space-y-1.5 text-foreground/90">{children}</div>
+				<div className="space-y-2 text-foreground/90">{children}</div>
 			</aside>
 		)
 	}
@@ -626,12 +624,12 @@ const COMARK_LOCALE_COPY: Readonly<
 	>
 > = {
 	vi: {
-		formatReadingTime: (rt) => `${rt.minutes} phút đọc • ${rt.words} từ`,
+		formatReadingTime: (rt) => `${rt.minutes} phút đọc · ${rt.words} từ`,
 		tocAriaLabel: "Mục lục bài viết",
 		tocHeading: "Mục lục"
 	},
 	en: {
-		formatReadingTime: (rt) => `${rt.minutes} min read • ${rt.words} words`,
+		formatReadingTime: (rt) => `${rt.minutes} min read · ${rt.words} words`,
 		tocAriaLabel: "Table of Contents",
 		tocHeading: "On this page"
 	}
@@ -673,21 +671,18 @@ function renderTocLinksList(links: ReadonlyArray<TocLink>): ReactNode {
 		return null
 	}
 	return (
-		<ol className="space-y-2 text-sm">
+		<ol className="space-y-2.5 text-[0.84rem]">
 			{links.map((link, index) => (
 				<li key={`${link.id || "sec"}-${index}`} className="leading-snug">
 					<a
 						href={link.id.length > 0 ? `#${link.id}` : "#"}
 						data-slot="comark-toc-link"
-						className="inline-flex items-baseline gap-1.5 font-medium text-muted-foreground transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						className="block font-medium text-muted-foreground transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 					>
-						<span className="text-xs font-semibold tabular-nums text-accent-ink/80">
-							§
-						</span>
-						<span>{link.text}</span>
+						{link.text}
 					</a>
 					{link.children !== undefined && link.children.length > 0 && (
-						<div className="mt-1.5 border-l border-border/70 pl-3">
+						<div className="mt-2 border-l border-border/60 pl-3">
 							{renderTocLinksList(link.children)}
 						</div>
 					)}
@@ -712,9 +707,9 @@ export function ComarkTableOfContents({
 		<nav
 			aria-label={copy.tocAriaLabel}
 			data-slot="comark-toc"
-			className="space-y-3 border-l border-border/80 py-1 pl-4 text-sm"
+			className="space-y-3 border-l border-border/75 py-0.5 pl-4 text-sm"
 		>
-			<p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+			<p className="text-xs font-semibold text-foreground/75">
 				{copy.tocHeading}
 			</p>
 			{renderTocLinksList(tocData.links)}
@@ -722,69 +717,157 @@ export function ComarkTableOfContents({
 	)
 }
 
+const COMARK_ALERT_COMPONENTS_BY_LOCALE = {
+	vi: {
+		tip: makeComarkAlertBox(
+			"tip",
+			"Mẹo ghi nhớ",
+			"border-accent-ink/75",
+			"text-accent-ink"
+		),
+		note: makeComarkAlertBox(
+			"note",
+			"Ghi chú",
+			"border-accent-ink/60",
+			"text-accent-ink"
+		),
+		important: makeComarkAlertBox(
+			"important",
+			"Điểm cần nhớ",
+			"border-accent-ink",
+			"text-accent-ink"
+		),
+		warning: makeComarkAlertBox(
+			"warning",
+			"Lưu ý",
+			"border-destructive/75",
+			"text-destructive"
+		),
+		caution: makeComarkAlertBox(
+			"caution",
+			"Cảnh báo",
+			"border-destructive",
+			"text-destructive"
+		)
+	},
+	en: {
+		tip: makeComarkAlertBox(
+			"tip",
+			"Key takeaway",
+			"border-accent-ink/75",
+			"text-accent-ink"
+		),
+		note: makeComarkAlertBox(
+			"note",
+			"Note",
+			"border-accent-ink/60",
+			"text-accent-ink"
+		),
+		important: makeComarkAlertBox(
+			"important",
+			"Important",
+			"border-accent-ink",
+			"text-accent-ink"
+		),
+		warning: makeComarkAlertBox(
+			"warning",
+			"Warning",
+			"border-destructive/75",
+			"text-destructive"
+		),
+		caution: makeComarkAlertBox(
+			"caution",
+			"Caution",
+			"border-destructive",
+			"text-destructive"
+		)
+	}
+} as const
+
 const SHARED_COMARK_COMPONENTS = {
 	math: ComarkMathComponent,
 	h1: (props: ComponentPropsWithoutRef<"h1">) => (
 		<h2
-			className="mt-7 mb-2.5 text-xl font-bold tracking-tight text-foreground"
+			className="mt-11 mb-3.5 scroll-mt-24 border-t border-border/55 pt-6 font-serif text-[1.4rem] font-bold leading-[1.3] tracking-[-0.012em] text-foreground first:mt-0 first:border-t-0 first:pt-0 sm:text-[1.55rem]"
 			{...props}
 		/>
 	),
 	h2: (props: ComponentPropsWithoutRef<"h2">) => (
 		<h2
-			className="mt-7 mb-2.5 text-xl font-bold tracking-tight text-foreground"
+			className="mt-11 mb-3.5 scroll-mt-24 border-t border-border/55 pt-6 font-serif text-[1.4rem] font-bold leading-[1.3] tracking-[-0.012em] text-foreground first:mt-0 first:border-t-0 first:pt-0 sm:text-[1.55rem]"
 			{...props}
 		/>
 	),
 	h3: (props: ComponentPropsWithoutRef<"h3">) => (
 		<h3
-			className="mt-6 mb-2 text-base font-semibold tracking-tight text-accent-ink sm:text-lg"
+			className="mt-7 mb-2 scroll-mt-24 text-[1.0625rem] font-semibold leading-snug tracking-[-0.01em] text-accent-ink sm:text-[1.125rem]"
 			{...props}
 		/>
 	),
 	h4: (props: ComponentPropsWithoutRef<"h4">) => (
 		<h4
-			className="mt-4 mb-1.5 text-base font-semibold text-foreground"
+			className="mt-5 mb-1.5 scroll-mt-24 text-base font-semibold text-foreground"
 			{...props}
 		/>
 	),
 	p: (props: ComponentPropsWithoutRef<"p">) => (
-		<p className="leading-7 text-foreground/90" {...props} />
+		<p className="leading-[1.82] text-foreground/90 [text-wrap:pretty]" {...props} />
+	),
+	strong: (props: ComponentPropsWithoutRef<"strong">) => (
+		<strong className="font-semibold text-foreground" {...props} />
+	),
+	a: (props: ComponentPropsWithoutRef<"a">) => (
+		<a
+			className="font-medium text-accent-ink underline decoration-accent-ink/35 underline-offset-[3px] transition-colors hover:decoration-accent-ink"
+			{...props}
+		/>
+	),
+	hr: (props: ComponentPropsWithoutRef<"hr">) => (
+		<hr className="my-8 border-border/70" {...props} />
 	),
 	ul: (props: ComponentPropsWithoutRef<"ul">) => (
-		<ul className="my-3 list-disc space-y-2 pl-5 text-foreground/90" {...props} />
+		<ul
+			className="my-4 list-disc space-y-2.5 pl-6 text-foreground/90 marker:text-accent-ink/70"
+			{...props}
+		/>
 	),
 	ol: (props: ComponentPropsWithoutRef<"ol">) => (
 		<ol
-			className="my-3 list-decimal space-y-2 pl-5 text-foreground/90"
+			className="my-4 list-decimal space-y-2.5 pl-6 text-foreground/90 marker:font-medium marker:text-accent-ink/80"
 			{...props}
 		/>
 	),
 	li: (props: ComponentPropsWithoutRef<"li">) => (
-		<li className="leading-7" {...props} />
+		<li className="pl-1 leading-[1.82]" {...props} />
 	),
 	blockquote: (props: ComponentPropsWithoutRef<"blockquote">) => (
 		<blockquote
-			className="my-4 rounded-none border-l-2 border-accent-ink/50 bg-muted/30 px-4 py-2.5 italic text-muted-foreground"
+			className="my-6 rounded-none border-l-2 border-accent-ink/55 pl-5 py-0.5 italic leading-[1.82] text-foreground/80"
 			{...props}
 		/>
 	),
 	table: (props: ComponentPropsWithoutRef<"table">) => (
-		<div className="my-4 overflow-x-auto">
+		<div className="my-6 overflow-x-auto">
 			<table
-				className="w-full border-collapse border border-border text-sm"
+				className="w-full border-collapse border-y border-border/80 text-sm tabular-nums"
 				{...props}
 			/>
 		</div>
 	),
+	thead: (props: ComponentPropsWithoutRef<"thead">) => (
+		<thead className="border-b border-border/80 bg-paper-warm/70" {...props} />
+	),
+	tbody: (props: ComponentPropsWithoutRef<"tbody">) => (
+		<tbody className="divide-y divide-border/55" {...props} />
+	),
 	th: (props: ComponentPropsWithoutRef<"th">) => (
 		<th
-			className="border border-border bg-muted/40 px-3 py-2 text-left font-semibold text-foreground"
+			className="px-3.5 py-2.5 text-left text-xs font-semibold text-foreground"
 			{...props}
 		/>
 	),
 	td: (props: ComponentPropsWithoutRef<"td">) => (
-		<td className="border border-border px-3 py-2" {...props} />
+		<td className="px-3.5 py-2.5 text-foreground/90" {...props} />
 	),
 	code: (props: ComponentPropsWithoutRef<"code">) => (
 		<code
@@ -792,36 +875,7 @@ const SHARED_COMARK_COMPONENTS = {
 			{...props}
 		/>
 	),
-	tip: makeComarkAlertBox(
-		"tip",
-		"Mẹo ghi nhớ",
-		"border-accent-ink/75",
-		"text-accent-ink"
-	),
-	note: makeComarkAlertBox(
-		"note",
-		"Ghi chú",
-		"border-accent-ink/60",
-		"text-accent-ink"
-	),
-	important: makeComarkAlertBox(
-		"important",
-		"Điểm cần nhớ",
-		"border-accent-ink",
-		"text-accent-ink"
-	),
-	warning: makeComarkAlertBox(
-		"warning",
-		"Lưu ý",
-		"border-destructive/75",
-		"text-destructive"
-	),
-	caution: makeComarkAlertBox(
-		"caution",
-		"Cảnh báo",
-		"border-destructive",
-		"text-destructive"
-	)
+	...COMARK_ALERT_COMPONENTS_BY_LOCALE.vi
 } as const
 
 export const BaseComarkDocumentRenderer = defineMarkdownDocumentComponent({
@@ -846,12 +900,14 @@ export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
 }) {
 	const { doc, toc: tocData, readingTime } = extractComarkArticleMeta(markdown)
 	const PreComponent = makeComarkPreComponent(cache)
+	const localizedAlerts = COMARK_ALERT_COMPONENTS_BY_LOCALE[locale]
 
 	return (
 		<div
 			data-slot="comark-markdown"
 			className={
-				className ?? "min-w-0 max-w-full space-y-3.5 break-words leading-7"
+				className ??
+				"min-w-0 max-w-full space-y-4 break-words text-[1.03125rem] leading-[1.82] text-foreground/90"
 			}
 		>
 			{showReadingTime && (
@@ -866,6 +922,7 @@ export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
 				value={doc}
 				components={{
 					...SHARED_COMARK_COMPONENTS,
+					...localizedAlerts,
 					pre: PreComponent
 				}}
 			/>

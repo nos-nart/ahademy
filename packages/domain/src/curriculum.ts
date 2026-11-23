@@ -447,6 +447,28 @@ export const ConceptPack = Schema.Struct({
 })
 export type ConceptPack = typeof ConceptPack.Type
 
+function formatGivenFactArticleBullet(fact: GivenFactNode): string {
+	const rawLabel = fact.factLabel.trim()
+	const rawVal = (fact.valueOrExpression ?? fact.valueText)?.trim()
+	const assignmentMatch = rawLabel.match(/^(.+?)\s+([A-Za-z][A-Za-z0-9_]*\s*=\s*.+)$/)
+	if (assignmentMatch !== null) {
+		const desc = (assignmentMatch[1] ?? "").replace(/[:\s]+$/, "")
+		const expr = (assignmentMatch[2] ?? "").trim()
+		if (desc.length > 0 && expr.length > 0) {
+			return `- **${desc}**: $${expr}$`
+		}
+	}
+	if (rawVal !== undefined && rawVal.length > 0) {
+		const normalizedLabel = rawLabel.replace(/\s+/g, " ")
+		if (normalizedLabel.toLowerCase().includes(rawVal.toLowerCase())) {
+			const cleaned = normalizedLabel.replace(/(\w)\^(\d+)/g, "$$$1^$2$$")
+			return `- ${cleaned}`
+		}
+		return `- **${rawLabel}**: $${rawVal}$`
+	}
+	return `- ${rawLabel}`
+}
+
 export function resolveRealWorldArticleMarkdown(
 	pack: ConceptPack,
 	locale: "vi" | "en" = "vi"
@@ -466,82 +488,76 @@ export function resolveRealWorldArticleMarkdown(
 	const steps = pack.forwardExecution.steps.slice(0, 3)
 
 	if (locale === "en") {
-		const ruleBullet =
+		const mechanismParagraph =
 			primaryRule !== undefined
-				? `- **Core Mathematical / Physical Law**: $${primaryRule.formulaLatex}$ — ${primaryRule.explanation}`
-				: `- **Core Principle**: ${pack.realWorldHook.phenomenonQuestion}`
+				? `${primaryRule.explanation}\n\n$$\n${primaryRule.formulaLatex}\n$$`
+				: pack.realWorldHook.phenomenonQuestion
 		const factBullets = factNodes
-			.map((fact) => {
-				const val = fact.valueOrExpression ?? fact.valueText
-				return val !== undefined
-					? `- **Measured Parameter (${fact.factLabel})**: $${val}$`
-					: `- **Observed Parameter**: ${fact.factLabel}`
-			})
+			.map((fact) => formatGivenFactArticleBullet(fact))
 			.join("\n")
+		const parametersBlock =
+			factBullets.length > 0
+				? `Typical measurements observed in practice:\n\n${factBullets}`
+				: ""
 		const stepBullets = steps
 			.map(
 				(step, idx) =>
-					`${idx + 1}. **${step.description.replace(/\.+$/, "")}**: $${step.latexExpression}$`
+					`${idx + 1}. **${step.description.replace(/\.+$/, "")}** — $${step.latexExpression}$`
 			)
 			.join("\n")
+		const resultSummary = `Putting these values together gives a verified result of **${pack.forwardExecution.finalAnswerText}**.`
 		const takeaway =
 			pack.eli5Block !== undefined
 				? pack.eli5Block.bodyMarkdown
 				: pack.analogyBlock.bodyMarkdown
 
 		return [
-			"### 1. Engineering & Scientific Mechanism",
-			ruleBullet,
-			factBullets,
-			"",
-			"### 2. Quantitative Breakdown in Practice",
+			"## Scientific Mechanism",
+			mechanismParagraph,
+			parametersBlock,
+			"## Quantitative Breakdown",
 			stepBullets,
-			`- **Verified Result**: **${pack.forwardExecution.finalAnswerText}**`,
-			"",
-			"> [!TIP]",
-			`> **Practical Takeaway**: ${takeaway}`
+			resultSummary,
+			`> [!TIP]\n> ${takeaway}`
 		]
 			.filter((section) => section.length > 0)
-			.join("\n")
+			.join("\n\n")
 	}
 
-	const ruleBullet =
+	const mechanismParagraph =
 		primaryRule !== undefined
-			? `- **Quy luật / Công thức cốt lõi**: $${primaryRule.formulaLatex}$ — ${primaryRule.explanation}`
-			: `- **Bản chất hiện tượng**: ${pack.realWorldHook.phenomenonQuestion}`
+			? `${primaryRule.explanation}\n\n$$\n${primaryRule.formulaLatex}\n$$`
+			: pack.realWorldHook.phenomenonQuestion
 	const factBullets = factNodes
-		.map((fact) => {
-			const val = fact.valueOrExpression ?? fact.valueText
-			return val !== undefined
-				? `- **Thông số đầu vào (${fact.factLabel})**: $${val}$`
-				: `- **Dữ kiện thực tế**: ${fact.factLabel}`
-		})
+		.map((fact) => formatGivenFactArticleBullet(fact))
 		.join("\n")
+	const parametersBlock =
+		factBullets.length > 0
+			? `Các đại lượng đo được trong tình huống thực tế:\n\n${factBullets}`
+			: ""
 	const stepBullets = steps
 		.map(
 			(step, idx) =>
-				`${idx + 1}. **${step.description.replace(/\.+$/, "")}**: $${step.latexExpression}$`
+				`${idx + 1}. **${step.description.replace(/\.+$/, "")}** — $${step.latexExpression}$`
 		)
 		.join("\n")
+	const resultSummary = `Từ mô hình trên, kết quả kiểm chứng thu được là **${pack.forwardExecution.finalAnswerText}**.`
 	const takeaway =
 		pack.eli5Block !== undefined
 			? pack.eli5Block.bodyMarkdown
 			: pack.analogyBlock.bodyMarkdown
 
 	return [
-		"### 1. Cơ chế Khoa học & Nguyên lý Kỹ thuật",
-		ruleBullet,
-		factBullets,
-		"",
-		"### 2. Phân tích Định lượng & Quy trình Tính toán",
+		"## Cơ chế khoa học",
+		mechanismParagraph,
+		parametersBlock,
+		"## Phân tích định lượng trong thực tế",
 		stepBullets,
-		`- **Kết quả kiểm chứng**: **${pack.forwardExecution.finalAnswerText}**`,
-		"",
-		"> [!TIP]",
-		`> **Điểm cốt lõi cần nhớ**: ${takeaway}`
+		resultSummary,
+		`> [!TIP]\n> ${takeaway}`
 	]
 		.filter((section) => section.length > 0)
-		.join("\n")
+		.join("\n\n")
 }
 
 export const validateBackwardTree = (

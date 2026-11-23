@@ -97,7 +97,10 @@ const LATEX_SYMBOL_MAP: ReadonlyArray<readonly [RegExp, string]> = [
 	[/\\ldots(?![A-Za-z])/g, "…"],
 	[/\\cdots(?![A-Za-z])/g, "⋯"],
 	[/\\vdots(?![A-Za-z])/g, " ⋮ "],
-	[/\\ell(?![A-Za-z])/g, "ℓ"]
+	[/\\ell(?![A-Za-z])/g, "ℓ"],
+	[/\\qquad(?![A-Za-z])/g, "\u2003\u2003"],
+	[/\\quad(?![A-Za-z])/g, "\u2003"],
+	[/\\[,;:!]/g, "\u2009"]
 ]
 
 function readBracedGroup(
@@ -141,6 +144,7 @@ function normalizeLatexCommands(raw: string): string {
 	for (const [pattern, replacement] of LATEX_SYMBOL_MAP) {
 		out = out.replace(pattern, replacement)
 	}
+	out = out.replace(/ {2,}/g, " ")
 	return out
 }
 
