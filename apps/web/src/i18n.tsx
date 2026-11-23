@@ -279,6 +279,27 @@ export interface I18nMessages {
 		readonly repairStartButton: string
 		readonly repairMarkDoneButton: string
 		readonly repairPriorityButton: string
+		readonly avatarStudioMetaFormat: (
+			frame: string,
+			unlocked: number,
+			total: number
+		) => string
+		readonly avatarStageHint: string
+		readonly avatarPreviewingBannerFormat: (requirement: string) => string
+		readonly avatarResetPreviewButton: string
+		readonly avatarFramesLabel: string
+		readonly avatarAccessoriesLabel: string
+		readonly avatarPinsLabel: string
+		readonly avatarPinNone: string
+		readonly avatarPinEmptyHint: string
+		readonly avatarEquippedLabel: string
+		readonly avatarPreviewLabel: string
+		readonly xpSelfStudyTitle: string
+		readonly xpSelfStudyDesc: string
+		readonly xpExamTitle: string
+		readonly xpExamDesc: string
+		readonly xpCommunityTitle: string
+		readonly xpCommunityDesc: string
 	}
 	readonly homeFeed: {
 		readonly greetingSignedInFormat: (name: string) => string
@@ -1209,7 +1230,26 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			repairClean: m.progress_repair_clean({}, opt),
 			repairStartButton: m.progress_repair_start_btn({}, opt),
 			repairMarkDoneButton: m.progress_repair_mark_done_btn({}, opt),
-			repairPriorityButton: m.progress_repair_priority_btn({}, opt)
+			repairPriorityButton: m.progress_repair_priority_btn({}, opt),
+			avatarStudioMetaFormat: (frame, unlocked, total) =>
+				m.progress_avatar_studio_meta({ frame, unlocked, total }, opt),
+			avatarStageHint: m.progress_avatar_stage_hint({}, opt),
+			avatarPreviewingBannerFormat: (requirement) =>
+				m.progress_avatar_previewing_banner({ requirement }, opt),
+			avatarResetPreviewButton: m.progress_avatar_reset_preview_btn({}, opt),
+			avatarFramesLabel: m.progress_avatar_frames_label({}, opt),
+			avatarAccessoriesLabel: m.progress_avatar_accessories_label({}, opt),
+			avatarPinsLabel: m.progress_avatar_pins_label({}, opt),
+			avatarPinNone: m.progress_avatar_pin_none({}, opt),
+			avatarPinEmptyHint: m.progress_avatar_pin_empty_hint({}, opt),
+			avatarEquippedLabel: m.progress_avatar_equipped_label({}, opt),
+			avatarPreviewLabel: m.progress_avatar_preview_label({}, opt),
+			xpSelfStudyTitle: m.progress_xp_self_study_title({}, opt),
+			xpSelfStudyDesc: m.progress_xp_self_study_desc({}, opt),
+			xpExamTitle: m.progress_xp_exam_title({}, opt),
+			xpExamDesc: m.progress_xp_exam_desc({}, opt),
+			xpCommunityTitle: m.progress_xp_community_title({}, opt),
+			xpCommunityDesc: m.progress_xp_community_desc({}, opt)
 		},
 		homeFeed: {
 			greetingSignedInFormat: (name) => m.home_greeting_signed_in({ name }, opt),

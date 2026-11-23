@@ -817,5 +817,22 @@
 	"auth_error_network": "Không thể kết nối máy chủ xác thực. Hãy đảm bảo máy chủ API đang chạy và thử lại.",
 	"auth_error_generic": "Không thể hoàn tất đăng nhập lúc này. Vui lòng thử lại.",
 	"auth_submitting_label": "Đang xử lý…",
-	"admin_guard_unauthenticated_badge": "Cần đăng nhập Quản trị"
+	"admin_guard_unauthenticated_badge": "Cần đăng nhập Quản trị",
+	"progress_avatar_studio_meta": "{frame} · {unlocked}/{total} khung",
+	"progress_avatar_stage_hint": "Chọn mục đã mở để trang bị ngay, hoặc nhấn mục đang khóa để ướm thử.",
+	"progress_avatar_previewing_banner": "Đang ướm thử · Mở khóa: {requirement}",
+	"progress_avatar_reset_preview_btn": "Về trang bị hiện tại",
+	"progress_avatar_frames_label": "Khung viền",
+	"progress_avatar_accessories_label": "Phụ kiện",
+	"progress_avatar_pins_label": "Huy hiệu ghim góc",
+	"progress_avatar_pin_none": "Không ghim",
+	"progress_avatar_pin_empty_hint": "Đạt huy hiệu đầu tiên để ghim biểu tượng vào góc ảnh đại diện.",
+	"progress_avatar_equipped_label": "Đang dùng",
+	"progress_avatar_preview_label": "Đang thử",
+	"progress_xp_self_study_title": "Tự học & Sửa lỗi",
+	"progress_xp_self_study_desc": "Bài tập 3 cấp (+15/+25/+40), What-If (+20), Sửa lỗi (+30)",
+	"progress_xp_exam_title": "Thi thử & Đề xuất đáp án",
+	"progress_xp_exam_desc": "Nộp đề (+40 cơ bản + tối đa +60 theo điểm), Đóng góp lời giải (+15)",
+	"progress_xp_community_title": "Cộng đồng & Giải thích",
+	"progress_xp_community_desc": "Gợi ý ngược (+15), Bình chọn Hữu ích (+20), Giáo viên khuyên dùng (+50)"
 }

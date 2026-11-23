@@ -21,6 +21,10 @@ import {
 	type XpActivityCounterState
 } from "@ahademy/domain"
 import {
+	Accordion,
+	AccordionContent,
+	AccordionItem,
+	AccordionTrigger,
 	Badge,
 	Button,
 	Empty,
@@ -37,11 +41,14 @@ import {
 } from "@ahademy/ui"
 import { useAtom } from "@effect/atom-react"
 import { Atom } from "effect/reactivity"
-import { RotateCcw } from "lucide-react"
+import { Check, Lock, RotateCcw } from "lucide-react"
 import { useMemo, useState } from "react"
 import {
 	AchievementBadgeEmblem,
-	DressedAvatar
+	AvatarAccessoryPreviewSwatch,
+	AvatarFramePreviewSwatch,
+	DressedAvatar,
+	extractAvatarInitials
 } from "./domains/progress/AvatarDressingAndBadges"
 import { useI18n } from "./i18n"
 
@@ -130,6 +137,15 @@ export function StudentProgressDashboard({
 		[]
 	)
 	const [lastRepaired, setLastRepaired] = useAtom(lastRepairedMistakeAtom)
+	const previewDressingAtom = useMemo(
+		() =>
+			Atom.make<{
+				readonly frameId?: AvatarFrameId | undefined
+				readonly accessoryId?: AvatarAccessoryId | undefined
+			} | null>(null),
+		[]
+	)
+	const [previewDressing, setPreviewDressing] = useAtom(previewDressingAtom)
 	const baseProfile =
 		profile ?? createDefaultUserAcademicProfile(summary.userId)
 	const [localDressingOverride, setLocalDressingOverride] = useState<{
@@ -201,6 +217,39 @@ export function StudentProgressDashboard({
 		(conceptCatalog ?? []).map((pack) => [pack.conceptId, pack.title] as const)
 	)
 	const gamification = computeStudentGamificationState(loopState, locale)
+	const avatarInitials = extractAvatarInitials(resolvedProfile.displayName)
+	const unlockedFrameCount = gamification.avatarFrames.filter(
+		(frame) => frame.unlocked
+	).length
+	const unlockedAccessoryCount = gamification.avatarAccessories.filter(
+		(acc) => acc.unlocked
+	).length
+	const unlockedBadges = gamification.badges.filter((badge) => badge.unlocked)
+	const activeFrameMeta = gamification.avatarFrames.find(
+		(frame) => frame.frameId === gamification.activeFrameId
+	)
+	const stageFrameId = previewDressing?.frameId ?? gamification.activeFrameId
+	const stageAccessoryId =
+		previewDressing?.accessoryId ?? gamification.activeAccessoryId
+	const stageFrameMeta = gamification.avatarFrames.find(
+		(frame) => frame.frameId === stageFrameId
+	)
+	const stageAccessoryMeta = gamification.avatarAccessories.find(
+		(acc) => acc.accessoryId === stageAccessoryId
+	)
+	const activePinnedBadgeMeta =
+		gamification.activePinnedBadgeId !== undefined
+			? gamification.badges.find(
+					(badge) => badge.badgeId === gamification.activePinnedBadgeId
+				)
+			: undefined
+	const previewRequirementLabel =
+		previewDressing?.frameId !== undefined
+			? stageFrameMeta?.unlockRequirementLabel
+			: previewDressing?.accessoryId !== undefined
+				? stageAccessoryMeta?.unlockRequirementLabel
+				: undefined
+	const isPreviewingLockedItem = previewRequirementLabel !== undefined
 	const identityBadgeText = formatAcademicIdentityBadge(
 		resolvedProfile,
 		gamification.level,
@@ -251,10 +300,10 @@ export function StudentProgressDashboard({
 
 				<div
 					data-slot="student-gamification-card"
-					className="space-y-5 rounded border border-border/80 bg-paper-warm px-6 py-5"
+					className="space-y-5 rounded border border-border/80 bg-paper-warm px-6 py-6"
 				>
 					<div className="flex flex-wrap items-center justify-between gap-4">
-						<div className="flex items-center gap-4">
+						<div className="flex items-center gap-5 pl-1">
 							<DressedAvatar
 								displayName={resolvedProfile.displayName}
 								frameId={gamification.activeFrameId}
@@ -808,165 +857,343 @@ export function StudentProgressDashboard({
 					})}
 				</div>
 
-				<div className="space-y-3">
-					<details
+				<Accordion
+					multiple
+					data-slot="progress-customization-accordion"
+					className="divide-y divide-border/75 rounded border border-border/80 bg-card"
+				>
+					<AccordionItem
+						value="avatar-dressing"
 						data-slot="avatar-dressing-disclosure"
-						className="rounded bg-muted/30 px-5 py-3.5"
+						className="border-b-0"
 					>
-						<summary
+						<AccordionTrigger
 							data-slot="toggle-avatar-dressing-btn"
-							className="cursor-pointer text-sm font-semibold text-foreground select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+							className="gap-4 px-5 py-4 text-left hover:bg-muted/35 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
 						>
-							{t.progress.avatarStudioSummary}
-						</summary>
-						<div
-							data-slot="avatar-dressing-studio"
-							className="mt-4 space-y-4"
-						>
-							<div className="flex flex-wrap items-center gap-4 rounded border border-border/70 bg-card/80 px-4 py-3">
-								<DressedAvatar
-									displayName={resolvedProfile.displayName}
-									frameId={gamification.activeFrameId}
-									accessoryId={gamification.activeAccessoryId}
-									pinnedBadgeId={gamification.activePinnedBadgeId}
-									size="md"
-								/>
-								<p className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">
-									{locale === "en"
-										? "Pick a frame, accessory, and pin your favorite badge to preview your avatar live."
-										: "Chọn khung viền, phụ kiện và ghim huy hiệu yêu thích để xem trước ảnh đại diện ngay tại đây."}
-								</p>
+							<div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 pr-2">
+								<span className="text-sm font-semibold text-foreground">
+									{t.progress.avatarStudioSummary}
+								</span>
+								<span className="text-xs font-medium tabular-nums text-muted-foreground">
+									{t.progress.avatarStudioMetaFormat(
+										activeFrameMeta?.title ?? gamification.activeFrameId,
+										unlockedFrameCount,
+										gamification.avatarFrames.length
+									)}
+								</span>
 							</div>
+						</AccordionTrigger>
+						<AccordionContent keepMounted className="px-5">
+							<div
+								data-slot="avatar-dressing-studio"
+								className="grid gap-6 border-t border-border/60 pt-5 pb-2 lg:grid-cols-[264px_minmax(0,1fr)]"
+							>
+								<div
+									data-slot="avatar-dressing-live-stage"
+									className="flex flex-col justify-between gap-5 rounded bg-paper-warm px-5 pt-9 pb-5"
+								>
+									<div className="flex flex-col items-center gap-4 text-center">
+										<div className="py-1">
+											<DressedAvatar
+												displayName={resolvedProfile.displayName}
+												frameId={stageFrameId}
+												accessoryId={stageAccessoryId}
+												pinnedBadgeId={gamification.activePinnedBadgeId}
+												size="xl"
+											/>
+										</div>
+										<div className="space-y-1">
+											<p className="text-sm font-semibold text-foreground">
+												{resolvedProfile.displayName}
+											</p>
+											<p className="text-xs leading-relaxed text-muted-foreground">
+												{t.progress.avatarStageHint}
+											</p>
+										</div>
+									</div>
 
-							<div className="grid gap-4 md:grid-cols-3">
-								<div className="space-y-2">
-									<p className="text-xs font-semibold text-foreground">
-										{locale === "en" ? "Frame" : "Khung viền"}
-									</p>
-									<div className="flex flex-wrap gap-1.5">
-										{gamification.avatarFrames.map((frame) => {
-											const isActive =
-												gamification.activeFrameId === frame.frameId
-											return (
-												<button
-													key={frame.frameId}
-													type="button"
-													disabled={!frame.unlocked}
-													data-slot="avatar-frame-option"
-													data-frame-id={frame.frameId}
-													data-active={isActive ? "true" : "false"}
-													data-unlocked={frame.unlocked ? "true" : "false"}
-													title={`${frame.title} (${frame.unlockRequirementLabel})`}
-													onClick={() => {
-														if (frame.unlocked) {
-															applyAvatarDressingPatch({
-																avatarFrameId: frame.frameId
-															})
-														}
-													}}
-													className={
-														frame.unlocked
-															? `inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-																	isActive
-																		? "bg-primary text-primary-foreground"
-																		: "bg-card text-foreground hover:bg-muted"
-																}`
-															: "flex w-full cursor-not-allowed flex-col items-start gap-0.5 rounded bg-muted/40 px-2.5 py-1.5 text-left text-xs font-medium text-muted-foreground opacity-70"
-													}
-												>
-													<span>{frame.title}</span>
-													{!frame.unlocked && (
-														<span className="text-[11px] font-normal leading-snug opacity-85">
-															{frame.unlockRequirementLabel}
-														</span>
+									<div className="space-y-3">
+										{isPreviewingLockedItem ? (
+											<div
+												data-slot="avatar-preview-lock-notice"
+												className="space-y-2 rounded border border-border/80 bg-card px-3 py-2.5 text-left"
+											>
+												<p className="text-xs font-medium leading-snug text-accent-ink">
+													{t.progress.avatarPreviewingBannerFormat(
+														previewRequirementLabel
 													)}
-												</button>
-											)
-										})}
+												</p>
+												<Button
+													type="button"
+													size="xs"
+													variant="secondary"
+													data-slot="avatar-reset-preview-btn"
+													onClick={() => setPreviewDressing(null)}
+												>
+													{t.progress.avatarResetPreviewButton}
+												</Button>
+											</div>
+										) : null}
+
+										<dl className="divide-y divide-border/60 border-t border-border/60 pt-2 text-xs">
+											<div className="flex items-center justify-between gap-3 py-1.5">
+												<dt className="text-muted-foreground">
+													{t.progress.avatarFramesLabel}
+												</dt>
+												<dd className="truncate font-medium text-foreground">
+													{stageFrameMeta?.title ?? stageFrameId}
+												</dd>
+											</div>
+											<div className="flex items-center justify-between gap-3 py-1.5">
+												<dt className="text-muted-foreground">
+													{t.progress.avatarAccessoriesLabel}
+												</dt>
+												<dd className="truncate font-medium text-foreground">
+													{stageAccessoryMeta?.title ?? stageAccessoryId}
+												</dd>
+											</div>
+											<div className="flex items-center justify-between gap-3 py-1.5">
+												<dt className="text-muted-foreground">
+													{t.progress.avatarPinsLabel}
+												</dt>
+												<dd className="truncate font-medium text-foreground">
+													{activePinnedBadgeMeta?.title ??
+														t.progress.avatarPinNone}
+												</dd>
+											</div>
+										</dl>
 									</div>
 								</div>
 
-								<div className="space-y-2">
-									<p className="text-xs font-semibold text-foreground">
-										{locale === "en" ? "Accessory" : "Phụ kiện"}
-									</p>
-									<div className="flex flex-wrap gap-1.5">
-										{gamification.avatarAccessories.map((acc) => {
-											const isActive =
-												gamification.activeAccessoryId === acc.accessoryId
-											return (
-												<button
-													key={acc.accessoryId}
-													type="button"
-													disabled={!acc.unlocked}
-													data-slot="avatar-accessory-option"
-													data-accessory-id={acc.accessoryId}
-													data-active={isActive ? "true" : "false"}
-													data-unlocked={acc.unlocked ? "true" : "false"}
-													title={`${acc.title} (${acc.unlockRequirementLabel})`}
-													onClick={() => {
-														if (acc.unlocked) {
-															applyAvatarDressingPatch({
-																avatarAccessoryId: acc.accessoryId
-															})
-														}
-													}}
-													className={
-														acc.unlocked
-															? `inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-																	isActive
-																		? "bg-primary text-primary-foreground"
-																		: "bg-card text-foreground hover:bg-muted"
-																}`
-															: "flex w-full cursor-not-allowed flex-col items-start gap-0.5 rounded bg-muted/40 px-2.5 py-1.5 text-left text-xs font-medium text-muted-foreground opacity-70"
-													}
-												>
-													<span>{acc.title}</span>
-													{!acc.unlocked && (
-														<span className="text-[11px] font-normal leading-snug opacity-85">
-															{acc.unlockRequirementLabel}
-														</span>
-													)}
-												</button>
-											)
-										})}
+								<div className="space-y-6">
+									<div className="space-y-3">
+										<div className="flex items-baseline justify-between gap-2">
+											<h3 className="text-xs font-semibold text-foreground">
+												{t.progress.avatarFramesLabel}
+											</h3>
+											<span className="text-xs font-medium tabular-nums text-muted-foreground">
+												{unlockedFrameCount}/{gamification.avatarFrames.length}
+											</span>
+										</div>
+										<div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+											{gamification.avatarFrames.map((frame) => {
+												const isActive =
+													gamification.activeFrameId === frame.frameId
+												const isPreviewing =
+													previewDressing?.frameId === frame.frameId
+												return (
+													<button
+														key={frame.frameId}
+														type="button"
+														aria-pressed={isActive}
+														data-slot="avatar-frame-option"
+														data-frame-id={frame.frameId}
+														data-active={isActive ? "true" : "false"}
+														data-unlocked={frame.unlocked ? "true" : "false"}
+														data-previewing={isPreviewing ? "true" : "false"}
+														title={`${frame.title} (${frame.unlockRequirementLabel})`}
+														onClick={() => {
+															if (frame.unlocked) {
+																applyAvatarDressingPatch({
+																	avatarFrameId: frame.frameId
+																})
+																setPreviewDressing((prev) =>
+																	prev?.accessoryId !== undefined
+																		? { accessoryId: prev.accessoryId }
+																		: null
+																)
+															} else {
+																setPreviewDressing((prev) => ({
+																	frameId: frame.frameId,
+																	accessoryId: prev?.accessoryId
+																}))
+															}
+														}}
+														className={`flex items-center gap-3.5 rounded border px-3.5 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+															isActive
+																? "border-primary-border bg-paper-warm text-foreground"
+																: isPreviewing
+																	? "border-dashed border-accent-ink bg-paper-warm/70 text-foreground"
+																	: frame.unlocked
+																		? "border-border/75 bg-background text-foreground hover:bg-muted/45"
+																		: "border-border/60 bg-muted/25 text-foreground/85 hover:border-border hover:bg-muted/45"
+														}`}
+													>
+														<div className="shrink-0 p-1.5">
+															<AvatarFramePreviewSwatch
+																frameId={frame.frameId}
+																initials={avatarInitials}
+																unlocked={frame.unlocked}
+															/>
+														</div>
+														<div className="min-w-0 flex-1 space-y-0.5">
+															<div className="flex items-center justify-between gap-1.5">
+																<span className="truncate text-xs font-semibold">
+																	{frame.title}
+																</span>
+																{isActive ? (
+																	<Check
+																		className="size-3.5 shrink-0 text-accent-ink"
+																		aria-hidden="true"
+																	/>
+																) : !frame.unlocked ? (
+																	<Lock
+																		className="size-3 shrink-0 text-muted-foreground"
+																		aria-hidden="true"
+																	/>
+																) : null}
+															</div>
+															<p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+																{isActive
+																	? t.progress.avatarEquippedLabel
+																	: isPreviewing
+																		? t.progress.avatarPreviewLabel
+																		: frame.unlockRequirementLabel}
+															</p>
+														</div>
+													</button>
+												)
+											})}
+										</div>
 									</div>
-								</div>
 
-								<div className="space-y-2">
-									<p className="text-xs font-semibold text-foreground">
-										{locale === "en" ? "Corner Pin" : "Huy hiệu ghim góc"}
-									</p>
-									<div className="flex flex-wrap gap-1.5">
-										<button
-											type="button"
-											data-slot="avatar-pin-option"
-											data-badge-id="none"
-											data-active={
-												gamification.activePinnedBadgeId === undefined
-													? "true"
-													: "false"
-											}
-											onClick={() =>
-												applyAvatarDressingPatch({ pinnedBadgeId: null })
-											}
-											className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-												gamification.activePinnedBadgeId === undefined
-													? "bg-primary text-primary-foreground"
-													: "bg-card text-foreground hover:bg-muted"
-											}`}
-										>
-											<span>{locale === "en" ? "None" : "Không ghim"}</span>
-										</button>
-										{gamification.badges
-											.filter((b) => b.unlocked)
-											.map((badge) => {
+									<div className="space-y-3 border-t border-border/60 pt-5">
+										<div className="flex items-baseline justify-between gap-2">
+											<h3 className="text-xs font-semibold text-foreground">
+												{t.progress.avatarAccessoriesLabel}
+											</h3>
+											<span className="text-xs font-medium tabular-nums text-muted-foreground">
+												{unlockedAccessoryCount}/
+												{gamification.avatarAccessories.length}
+											</span>
+										</div>
+										<div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+											{gamification.avatarAccessories.map((acc) => {
+												const isActive =
+													gamification.activeAccessoryId === acc.accessoryId
+												const isPreviewing =
+													previewDressing?.accessoryId === acc.accessoryId
+												return (
+													<button
+														key={acc.accessoryId}
+														type="button"
+														aria-pressed={isActive}
+														data-slot="avatar-accessory-option"
+														data-accessory-id={acc.accessoryId}
+														data-active={isActive ? "true" : "false"}
+														data-unlocked={acc.unlocked ? "true" : "false"}
+														data-previewing={isPreviewing ? "true" : "false"}
+														title={`${acc.title} (${acc.unlockRequirementLabel})`}
+														onClick={() => {
+															if (acc.unlocked) {
+																applyAvatarDressingPatch({
+																	avatarAccessoryId: acc.accessoryId
+																})
+																setPreviewDressing((prev) =>
+																	prev?.frameId !== undefined
+																		? { frameId: prev.frameId }
+																		: null
+																)
+															} else {
+																setPreviewDressing((prev) => ({
+																	frameId: prev?.frameId,
+																	accessoryId: acc.accessoryId
+																}))
+															}
+														}}
+														className={`flex items-center gap-3 rounded border px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+															isActive
+																? "border-primary-border bg-paper-warm text-foreground"
+																: isPreviewing
+																	? "border-dashed border-accent-ink bg-paper-warm/70 text-foreground"
+																	: acc.unlocked
+																		? "border-border/75 bg-background text-foreground hover:bg-muted/45"
+																		: "border-border/60 bg-muted/25 text-foreground/85 hover:border-border hover:bg-muted/45"
+														}`}
+													>
+														<AvatarAccessoryPreviewSwatch
+															accessoryId={acc.accessoryId}
+															unlocked={acc.unlocked}
+														/>
+														<div className="min-w-0 flex-1 space-y-0.5">
+															<div className="flex items-center justify-between gap-1.5">
+																<span className="truncate text-xs font-semibold">
+																	{acc.title}
+																</span>
+																{isActive ? (
+																	<Check
+																		className="size-3.5 shrink-0 text-accent-ink"
+																		aria-hidden="true"
+																	/>
+																) : !acc.unlocked ? (
+																	<Lock
+																		className="size-3 shrink-0 text-muted-foreground"
+																		aria-hidden="true"
+																	/>
+																) : null}
+															</div>
+															<p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+																{isActive
+																	? t.progress.avatarEquippedLabel
+																	: isPreviewing
+																		? t.progress.avatarPreviewLabel
+																		: acc.unlockRequirementLabel}
+															</p>
+														</div>
+													</button>
+												)
+											})}
+										</div>
+									</div>
+
+									<div className="space-y-2.5 border-t border-border/60 pt-5">
+										<div className="flex items-baseline justify-between gap-2">
+											<h3 className="text-xs font-semibold text-foreground">
+												{t.progress.avatarPinsLabel}
+											</h3>
+											<span className="text-xs font-medium tabular-nums text-muted-foreground">
+												{unlockedBadges.length}/{gamification.badges.length}
+											</span>
+										</div>
+										<div className="flex flex-wrap items-center gap-2">
+											<button
+												type="button"
+												aria-pressed={
+													gamification.activePinnedBadgeId === undefined
+												}
+												data-slot="avatar-pin-option"
+												data-badge-id="none"
+												data-active={
+													gamification.activePinnedBadgeId === undefined
+														? "true"
+														: "false"
+												}
+												onClick={() =>
+													applyAvatarDressingPatch({ pinnedBadgeId: null })
+												}
+												className={`inline-flex items-center gap-1.5 rounded border px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+													gamification.activePinnedBadgeId === undefined
+														? "border-primary-border bg-paper-warm text-foreground"
+														: "border-border/75 bg-background text-foreground hover:bg-muted/45"
+												}`}
+											>
+												{gamification.activePinnedBadgeId === undefined ? (
+													<Check
+														className="size-3.5 text-accent-ink"
+														aria-hidden="true"
+													/>
+												) : null}
+												<span>{t.progress.avatarPinNone}</span>
+											</button>
+											{unlockedBadges.map((badge) => {
 												const isPinned =
 													gamification.activePinnedBadgeId === badge.badgeId
 												return (
 													<button
 														key={badge.badgeId}
 														type="button"
+														aria-pressed={isPinned}
 														data-slot="avatar-pin-option"
 														data-badge-id={badge.badgeId}
 														data-active={isPinned ? "true" : "false"}
@@ -975,69 +1202,102 @@ export function StudentProgressDashboard({
 																pinnedBadgeId: isPinned ? null : badge.badgeId
 															})
 														}
-														className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+														className={`inline-flex items-center gap-2 rounded border px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
 															isPinned
-																? "bg-primary text-primary-foreground"
-																: "bg-card text-foreground hover:bg-muted"
+																? "border-primary-border bg-paper-warm text-foreground"
+																: "border-border/75 bg-background text-foreground hover:bg-muted/45"
 														}`}
 													>
+														<AchievementBadgeEmblem
+															badgeId={badge.badgeId}
+															unlocked={true}
+															size="xs"
+														/>
 														<span>{badge.title}</span>
+														{isPinned ? (
+															<Check
+																className="size-3.5 text-accent-ink"
+																aria-hidden="true"
+															/>
+														) : null}
 													</button>
 												)
 											})}
+											{unlockedBadges.length === 0 ? (
+												<p className="text-xs leading-relaxed text-muted-foreground">
+													{t.progress.avatarPinEmptyHint}
+												</p>
+											) : null}
+										</div>
 									</div>
 								</div>
 							</div>
-						</div>
-					</details>
+						</AccordionContent>
+					</AccordionItem>
 
-					<details
+					<AccordionItem
+						value="xp-rules"
 						data-slot="xp-rules-disclosure"
-						className="rounded bg-muted/30 px-5 py-3.5"
+						className="border-b-0"
 					>
-						<summary className="cursor-pointer text-xs font-semibold text-muted-foreground select-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-							{t.progress.xpRulesSummary}
-						</summary>
-						<div className="mt-3 grid gap-3 text-xs sm:grid-cols-3">
-							<div className="space-y-1">
-								<p className="font-semibold text-foreground">
-									{locale === "en"
-										? `Self-Study & Repair: ${gamification.selfStudyXp} XP`
-										: `Tự học & Sửa lỗi: ${gamification.selfStudyXp} XP`}
-								</p>
-								<p className="text-muted-foreground">
-									{locale === "en"
-										? "3-tier exercises (+15/+25/+40), What-If (+20), Mistake repair (+30)"
-										: "Bài tập 3 cấp (+15/+25/+40), What-If (+20), Sửa lỗi (+30)"}
-								</p>
+						<AccordionTrigger
+							data-slot="toggle-xp-rules-btn"
+							className="gap-4 px-5 py-4 text-left hover:bg-muted/35 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+						>
+							<div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 pr-2">
+								<span className="text-sm font-semibold text-foreground">
+									{t.progress.xpRulesSummary}
+								</span>
+								<span className="text-xs font-semibold tabular-nums text-muted-foreground">
+									{gamification.totalXp} XP
+								</span>
 							</div>
-							<div className="space-y-1">
-								<p className="font-semibold text-foreground">
-									{locale === "en"
-										? `Mock Exams & Keys: ${gamification.examXp} XP`
-										: `Thi thử & Đề xuất đáp án: ${gamification.examXp} XP`}
-								</p>
-								<p className="text-muted-foreground">
-									{locale === "en"
-										? "Full paper (+40 base + up to +60 score bonus), Key proposals (+15)"
-										: "Nộp đề (+40 cơ bản + tối đa +60 theo điểm), Đóng góp lời giải (+15)"}
-								</p>
+						</AccordionTrigger>
+						<AccordionContent keepMounted className="px-5">
+							<div className="grid gap-4 border-t border-border/60 pt-4 pb-2 text-xs sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border/60">
+								<div className="space-y-1.5 sm:pr-5">
+									<div className="flex items-baseline justify-between gap-2">
+										<p className="font-semibold text-foreground">
+											{t.progress.xpSelfStudyTitle}
+										</p>
+										<span className="font-semibold tabular-nums text-accent-ink">
+											{gamification.selfStudyXp} XP
+										</span>
+									</div>
+									<p className="leading-relaxed text-muted-foreground">
+										{t.progress.xpSelfStudyDesc}
+									</p>
+								</div>
+								<div className="space-y-1.5 sm:px-5">
+									<div className="flex items-baseline justify-between gap-2">
+										<p className="font-semibold text-foreground">
+											{t.progress.xpExamTitle}
+										</p>
+										<span className="font-semibold tabular-nums text-accent-ink">
+											{gamification.examXp} XP
+										</span>
+									</div>
+									<p className="leading-relaxed text-muted-foreground">
+										{t.progress.xpExamDesc}
+									</p>
+								</div>
+								<div className="space-y-1.5 sm:pl-5">
+									<div className="flex items-baseline justify-between gap-2">
+										<p className="font-semibold text-foreground">
+											{t.progress.xpCommunityTitle}
+										</p>
+										<span className="font-semibold tabular-nums text-accent-ink">
+											{gamification.communityXp} XP
+										</span>
+									</div>
+									<p className="leading-relaxed text-muted-foreground">
+										{t.progress.xpCommunityDesc}
+									</p>
+								</div>
 							</div>
-							<div className="space-y-1">
-								<p className="font-semibold text-foreground">
-									{locale === "en"
-										? `Community & Mentoring: ${gamification.communityXp} XP`
-										: `Cộng đồng & Giải thích: ${gamification.communityXp} XP`}
-								</p>
-								<p className="text-muted-foreground">
-									{locale === "en"
-										? "Backward hint (+15), Helpful vote (+20), Teacher endorsement (+50)"
-										: "Gợi ý ngược (+15), Bình chọn Hữu ích (+20), Giáo viên khuyên dùng (+50)"}
-								</p>
-							</div>
-						</div>
-					</details>
-				</div>
+						</AccordionContent>
+					</AccordionItem>
+				</Accordion>
 			</section>
 		</section>
 	)

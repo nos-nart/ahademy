@@ -412,7 +412,7 @@ export const AHADEMY_OXLINT_RULES = {
         "apps/web/src/CommunityForum.tsx": 7,
         "apps/web/src/ConceptReader.tsx": 57,
         "apps/web/src/InteractiveLabDrill.tsx": 25,
-        "apps/web/src/StudentProgressDashboard.tsx": 23,
+        "apps/web/src/StudentProgressDashboard.tsx": 12,
         "apps/web/src/domains/admin/AdminRouteGuard.tsx": 5,
         "apps/web/src/domains/curriculum/RealWorldApplicationsView.tsx": 17,
         "apps/web/src/domains/identity/AuthLoginScreen.tsx": 43,

@@ -817,5 +817,22 @@
 	"auth_error_network": "Unable to reach the authentication server. Make sure the API server is running and try again.",
 	"auth_error_generic": "Could not complete sign-in right now. Please try again.",
 	"auth_submitting_label": "Working…",
-	"admin_guard_unauthenticated_badge": "Admin Sign-In Required"
+	"admin_guard_unauthenticated_badge": "Admin Sign-In Required",
+	"progress_avatar_studio_meta": "{frame} · {unlocked}/{total} frames",
+	"progress_avatar_stage_hint": "Select any unlocked item to equip it, or click a locked item to try it on.",
+	"progress_avatar_previewing_banner": "Previewing · Unlock: {requirement}",
+	"progress_avatar_reset_preview_btn": "Return to equipped",
+	"progress_avatar_frames_label": "Frames",
+	"progress_avatar_accessories_label": "Accessories",
+	"progress_avatar_pins_label": "Corner Pin",
+	"progress_avatar_pin_none": "None",
+	"progress_avatar_pin_empty_hint": "Earn your first achievement badge to pin it to your avatar corner.",
+	"progress_avatar_equipped_label": "Equipped",
+	"progress_avatar_preview_label": "Preview",
+	"progress_xp_self_study_title": "Self-Study & Repair",
+	"progress_xp_self_study_desc": "3-tier exercises (+15/+25/+40), What-If (+20), Mistake repair (+30)",
+	"progress_xp_exam_title": "Mock Exams & Keys",
+	"progress_xp_exam_desc": "Full paper (+40 base + up to +60 score bonus), Key proposals (+15)",
+	"progress_xp_community_title": "Community & Mentoring",
+	"progress_xp_community_desc": "Backward hint (+15), Helpful vote (+20), Teacher endorsement (+50)"
 }

@@ -193,4 +193,94 @@ describe("Wave 3 Connected Student Momentum, Plain Copy, and Friendly Tutor", ()
 		)
 		expect(input?.value.length ?? 0).toBeGreaterThan(0)
 	})
+
+	it("opens Avatar Dressing and XP Rules through Accordion, previews locked frames live without equipping, and renders all 6 regenerated SVG frames", () => {
+		const pack = HIGH_SCHOOL_SEED_PACKS[0]!
+		const onUpdateAvatarDressing = vi.fn()
+		const view = render(
+			<StudentProgressDashboard
+				summary={{
+					userId: UserId.makeUnsafe("user-minh"),
+					completedExamCount: 0,
+					averageScore: 0,
+					masteredConceptCount: 0,
+					needsReviewConceptIds: []
+				}}
+				mastery={[]}
+				leaderboard={[]}
+				mistakeQueue={[]}
+				conceptCatalog={[pack]}
+				onUpdateAvatarDressing={onUpdateAvatarDressing}
+			/>
+		)
+
+		const dressingTrigger = view.container.querySelector<HTMLButtonElement>(
+			'[data-slot="toggle-avatar-dressing-btn"]'
+		)
+		const xpTrigger = view.container.querySelector<HTMLButtonElement>(
+			'[data-slot="toggle-xp-rules-btn"]'
+		)
+		expect(dressingTrigger?.getAttribute("aria-expanded")).toBe("false")
+		expect(xpTrigger?.getAttribute("aria-expanded")).toBe("false")
+
+		fireEvent.click(dressingTrigger!)
+		expect(dressingTrigger?.getAttribute("aria-expanded")).toBe("true")
+
+		const frameButtons = view.container.querySelectorAll<HTMLButtonElement>(
+			'[data-slot="avatar-frame-option"]'
+		)
+		expect(frameButtons.length).toBe(6)
+		const frameSvgs = view.container.querySelectorAll(
+			'[data-slot="avatar-dressing-studio"] [data-slot="avatar-frame-svg"]'
+		)
+		expect(frameSvgs.length).toBeGreaterThanOrEqual(7)
+
+		// Click locked Solar Laurel frame -> live stage previews it without equipping
+		const lockedLaurelBtn = view.container.querySelector<HTMLButtonElement>(
+			'[data-slot="avatar-frame-option"][data-frame-id="solar-laurel"]'
+		)
+		expect(lockedLaurelBtn?.getAttribute("data-unlocked")).toBe("false")
+		fireEvent.click(lockedLaurelBtn!)
+		expect(onUpdateAvatarDressing).not.toHaveBeenCalled()
+		expect(
+			view.container.querySelector('[data-slot="avatar-preview-lock-notice"]')
+		).toBeTruthy()
+		expect(
+			view.container
+				.querySelector(
+					'[data-slot="avatar-dressing-live-stage"] [data-slot="dressed-avatar"]'
+				)
+				?.getAttribute("data-frame-id")
+		).toBe("solar-laurel")
+
+		// Reset preview returns live stage to equipped frame
+		const resetBtn = view.container.querySelector<HTMLButtonElement>(
+			'[data-slot="avatar-reset-preview-btn"]'
+		)
+		fireEvent.click(resetBtn!)
+		expect(
+			view.container.querySelector('[data-slot="avatar-preview-lock-notice"]')
+		).toBeNull()
+		expect(
+			view.container
+				.querySelector(
+					'[data-slot="avatar-dressing-live-stage"] [data-slot="dressed-avatar"]'
+				)
+				?.getAttribute("data-frame-id")
+		).toBe("blueprint-starter")
+
+		// Clicking an unlocked accessory equips immediately
+		const noneAccessoryBtn = view.container.querySelector<HTMLButtonElement>(
+			'[data-slot="avatar-accessory-option"][data-accessory-id="none"]'
+		)
+		fireEvent.click(noneAccessoryBtn!)
+		expect(onUpdateAvatarDressing).toHaveBeenCalledWith({
+			avatarAccessoryId: "none"
+		})
+
+		// Opening XP Rules accordion expands independently
+		fireEvent.click(xpTrigger!)
+		expect(xpTrigger?.getAttribute("aria-expanded")).toBe("true")
+		expect(dressingTrigger?.getAttribute("aria-expanded")).toBe("true")
+	})
 })
