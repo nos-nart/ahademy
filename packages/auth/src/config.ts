@@ -2,7 +2,7 @@ import { authTables } from "@ahademy/database"
 import {
 	ForbiddenAdminError,
 	UserBannedError,
-	type UserId
+	UserId
 } from "@ahademy/domain"
 import { ServerEnv } from "@ahademy/env/server"
 import {
@@ -14,7 +14,9 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { admin } from "better-auth/plugins/admin"
 import { magicLink } from "better-auth/plugins/magic-link"
 import { emailHarmony } from "better-auth-harmony"
-import { Context, Effect, Layer } from "effect"
+import { Context, Effect, Layer, Option, Schema } from "effect"
+import { AuthPgDatabase, type AuthNodePgDatabase } from "./auth-db"
+import { MailService } from "./mail-service"
 
 export interface SendMailOptions {
 	readonly to: string
@@ -27,6 +29,10 @@ export interface SendMailFn {
 	(options: SendMailOptions): Promise<void>
 }
 
+export type AuthDrizzleDatabaseInput =
+	| AuthNodePgDatabase
+	| Parameters<typeof drizzleAdapter>[0]
+
 export interface AuthConfig {
 	readonly BETTER_AUTH_URL: string
 	readonly BETTER_AUTH_SECRET: string
@@ -38,7 +44,7 @@ export interface AuthConfig {
 	readonly FACEBOOK_CLIENT_ID?: string | undefined
 	readonly FACEBOOK_CLIENT_SECRET?: string | undefined
 	readonly EMAIL_FROM?: string | undefined
-	readonly drizzleDb?: Record<string, unknown> | undefined
+	readonly drizzleDb?: AuthDrizzleDatabaseInput | undefined
 	readonly sendMail?: SendMailFn | undefined
 }
 
@@ -50,6 +56,7 @@ export interface AuthUserActor {
 	readonly role?: "admin" | "user" | null | undefined
 	readonly gradeOrTrack?: string | null | undefined
 	readonly schoolName?: string | null | undefined
+	readonly onboardingCompleted?: boolean | null | undefined
 	readonly teacherVerificationStatus?: string | null | undefined
 	readonly banned?: boolean | null | undefined
 	readonly banReason?: string | null | undefined
@@ -81,6 +88,12 @@ export const AHADEMY_USER_ADDITIONAL_FIELDS = {
 		type: "string",
 		required: false,
 		defaultValue: "",
+		input: true
+	},
+	onboardingCompleted: {
+		type: "boolean",
+		required: false,
+		defaultValue: false,
 		input: true
 	},
 	teacherVerificationStatus: {
@@ -116,7 +129,7 @@ export const resolveWebOrigin = (
 	config: Pick<AuthConfig, "BETTER_AUTH_URL" | "CORS_ORIGIN" | "WEB_ORIGIN">
 ): string => {
 	const explicitWebOrigin = config.WEB_ORIGIN?.trim()
-	if (explicitWebOrigin && explicitWebOrigin.length > 0) {
+	if (explicitWebOrigin !== undefined && explicitWebOrigin.length > 0) {
 		return explicitWebOrigin
 	}
 	const firstCorsOrigin = splitOrigins(config.CORS_ORIGIN)[0]
@@ -127,10 +140,11 @@ export const parseTrustedOrigins = (
 	corsOrigin: string,
 	webOrigin?: string | undefined
 ): ReadonlyArray<string> => {
-	const rawList = [
-		...(webOrigin !== undefined ? splitOrigins(webOrigin) : []),
-		...splitOrigins(corsOrigin)
-	]
+	const rawList: Array<string> = []
+	if (webOrigin !== undefined) {
+		rawList.push(...splitOrigins(webOrigin))
+	}
+	rawList.push(...splitOrigins(corsOrigin))
 	const deduplicated = new Set<string>()
 	for (const origin of rawList) {
 		deduplicated.add(origin)
@@ -142,7 +156,7 @@ export const parseTrustedOrigins = (
 }
 
 const isNonEmptyCredential = (value: string | undefined): value is string =>
-	typeof value === "string" && value.trim().length > 0
+	value !== undefined && value.trim().length > 0
 
 export const resolveSocialProviders = (
 	config: Pick<
@@ -164,24 +178,20 @@ export const resolveSocialProviders = (
 		return undefined
 	}
 
-	return {
-		...(hasGoogle
-			? {
-					google: {
-						clientId: config.GOOGLE_CLIENT_ID,
-						clientSecret: config.GOOGLE_CLIENT_SECRET
-					}
-			  }
-			: {}),
-		...(hasFacebook
-			? {
-					facebook: {
-						clientId: config.FACEBOOK_CLIENT_ID,
-						clientSecret: config.FACEBOOK_CLIENT_SECRET
-					}
-			  }
-			: {})
+	const providers: NonNullable<BetterAuthOptions["socialProviders"]> = {}
+	if (hasGoogle) {
+		providers.google = {
+			clientId: config.GOOGLE_CLIENT_ID,
+			clientSecret: config.GOOGLE_CLIENT_SECRET
+		}
 	}
+	if (hasFacebook) {
+		providers.facebook = {
+			clientId: config.FACEBOOK_CLIENT_ID,
+			clientSecret: config.FACEBOOK_CLIENT_SECRET
+		}
+	}
+	return providers
 }
 
 export const createAhademyAuthPlugins = (
@@ -200,9 +210,7 @@ export const createAhademyAuthPlugins = (
 	const webOrigin = resolveWebOrigin({
 		BETTER_AUTH_URL: baseUrl,
 		CORS_ORIGIN: config?.CORS_ORIGIN ?? baseUrl,
-		...(config?.WEB_ORIGIN !== undefined
-			? { WEB_ORIGIN: config.WEB_ORIGIN }
-			: {})
+		WEB_ORIGIN: config?.WEB_ORIGIN
 	})
 
 	return [
@@ -214,14 +222,16 @@ export const createAhademyAuthPlugins = (
 			sendMagicLink: async ({ email, url }) => {
 				const magicLinkUrl = url.replace(baseUrl, webOrigin)
 				if (config?.sendMail !== undefined) {
-					await config.sendMail({
+					const baseMail = {
 						to: email,
 						subject: "Sign in to Ahademy",
-						html: `<p>Click the link to sign in: <a href="${magicLinkUrl}">${magicLinkUrl}</a></p>`,
-						...(config.EMAIL_FROM !== undefined
-							? { from: config.EMAIL_FROM }
-							: {})
-					})
+						html: `<p>Click the link to sign in: <a href="${magicLinkUrl}">${magicLinkUrl}</a></p>`
+					}
+					const mailPayload: SendMailOptions =
+						config.EMAIL_FROM !== undefined
+							? { ...baseMail, from: config.EMAIL_FROM }
+							: baseMail
+					await config.sendMail(mailPayload)
 				}
 			}
 		})
@@ -257,19 +267,10 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 	const webOrigin = resolveWebOrigin(config)
 	const socialProviders = resolveSocialProviders(config)
 
-	return {
+	const options: BetterAuthOptions = {
 		appName: "Ahademy",
 		baseURL: config.BETTER_AUTH_URL,
 		secret: config.BETTER_AUTH_SECRET,
-		...(config.drizzleDb !== undefined
-			? {
-					database: drizzleAdapter(config.drizzleDb, {
-						provider: "pg",
-						usePlural: true,
-						schema: authTables
-					})
-			  }
-			: {}),
 		trustedOrigins: [
 			...parseTrustedOrigins(config.CORS_ORIGIN, config.WEB_ORIGIN)
 		],
@@ -277,7 +278,6 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 			enabled: true,
 			minPasswordLength: 8
 		},
-		...(socialProviders !== undefined ? { socialProviders } : {}),
 		plugins: createAhademyAuthPlugins(config),
 		session: {
 			expiresIn: 60 * 60 * 24 * 30,
@@ -324,12 +324,147 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 		},
 		databaseHooks: {}
 	}
+
+	if (config.drizzleDb !== undefined) {
+		options.database = drizzleAdapter(config.drizzleDb, {
+			provider: "pg",
+			usePlural: true,
+			schema: authTables
+		})
+	}
+	if (socialProviders !== undefined) {
+		options.socialProviders = socialProviders
+	}
+
+	return options
 }
 
 export const makeAuth = (config: AuthConfig): Auth =>
 	betterAuth(makeAuthOptions(config))
 
 export const createAuth = makeAuth
+
+const RawAuthSessionResponseSchema = Schema.Struct({
+	session: Schema.Struct({
+		id: Schema.String,
+		userId: Schema.String,
+		expiresAt: Schema.Union([Schema.String, Schema.Date])
+	}),
+	user: Schema.Struct({
+		id: Schema.String,
+		email: Schema.String,
+		name: Schema.optional(Schema.NullOr(Schema.String)),
+		image: Schema.optional(Schema.NullOr(Schema.String)),
+		role: Schema.optional(Schema.NullOr(Schema.String)),
+		gradeOrTrack: Schema.optional(Schema.NullOr(Schema.String)),
+		schoolName: Schema.optional(Schema.NullOr(Schema.String)),
+		onboardingCompleted: Schema.optional(Schema.NullOr(Schema.Boolean)),
+		teacherVerificationStatus: Schema.optional(Schema.NullOr(Schema.String)),
+		banned: Schema.optional(Schema.NullOr(Schema.Boolean)),
+		banReason: Schema.optional(Schema.NullOr(Schema.String)),
+		banExpires: Schema.optional(
+			Schema.NullOr(Schema.Union([Schema.String, Schema.Date]))
+		)
+	})
+})
+
+const parseSessionDate = (value: string | Date): Date =>
+	value instanceof Date ? value : new Date(value)
+
+const normalizeAuthRole = (
+	value: string | null | undefined
+): "admin" | "user" | null | undefined => {
+	if (value === "admin" || value === "user") {
+		return value
+	}
+	return value === null ? null : undefined
+}
+
+export const resolveAuthSessionFromHeaders = (
+	auth: Auth,
+	headers: Headers,
+	baseUrl: string
+): Effect.Effect<Option.Option<AuthSessionRecord>> =>
+	Effect.gen(function*() {
+		const cookieHeader = headers.get("cookie")
+		const authHeader = headers.get("authorization")
+		if (
+			(cookieHeader === null || cookieHeader.trim().length === 0) &&
+			(authHeader === null || authHeader.trim().length === 0)
+		) {
+			return Option.none()
+		}
+
+		const forwardHeaders = new Headers()
+		if (cookieHeader !== null && cookieHeader.trim().length > 0) {
+			forwardHeaders.set("cookie", cookieHeader)
+		}
+		if (authHeader !== null && authHeader.trim().length > 0) {
+			forwardHeaders.set("authorization", authHeader)
+		}
+
+		const sessionUrl = new URL("/api/auth/get-session", baseUrl).toString()
+		const response = yield* Effect.tryPromise(() =>
+			auth.handler(
+				new Request(sessionUrl, {
+					method: "GET",
+					headers: forwardHeaders
+				})
+			)
+		).pipe(Effect.option)
+
+		if (Option.isNone(response) || !response.value.ok) {
+			return Option.none()
+		}
+
+		const rawBody = yield* Effect.tryPromise(() =>
+			response.value.json()
+		).pipe(Effect.option)
+
+		if (Option.isNone(rawBody) || rawBody.value === null) {
+			return Option.none()
+		}
+
+		const decoded = yield* Schema.decodeUnknownEffect(
+			RawAuthSessionResponseSchema
+		)(rawBody.value).pipe(Effect.option)
+
+		if (Option.isNone(decoded)) {
+			return Option.none()
+		}
+
+		const { session, user } = decoded.value
+		const actor: AuthUserActor = {
+			id: UserId.make(user.id),
+			email: user.email,
+			name: user.name,
+			image: user.image,
+			role: normalizeAuthRole(user.role),
+			gradeOrTrack: user.gradeOrTrack,
+			schoolName: user.schoolName,
+			onboardingCompleted: user.onboardingCompleted,
+			teacherVerificationStatus: user.teacherVerificationStatus,
+			banned: user.banned,
+			banReason: user.banReason,
+			banExpires:
+				user.banExpires === undefined
+					? undefined
+					: user.banExpires === null
+						? null
+						: parseSessionDate(user.banExpires)
+		}
+
+		const record: AuthSessionRecord = {
+			session: {
+				id: session.id,
+				userId: session.userId,
+				expiresAt: parseSessionDate(session.expiresAt)
+			},
+			user: actor
+		}
+
+		return Option.some(record)
+	})
 
 export class AuthService extends Context.Service<AuthService, Auth>()(
 	"@ahademy/auth/AuthService"
@@ -345,20 +480,51 @@ export const AuthServiceLive: Layer.Layer<AuthService, never, ServerEnv> =
 				BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET,
 				CORS_ORIGIN: env.CORS_ORIGIN,
 				NODE_ENV: env.NODE_ENV,
-				...(env.WEB_ORIGIN !== undefined ? { WEB_ORIGIN: env.WEB_ORIGIN } : {}),
-				...(env.GOOGLE_CLIENT_ID !== undefined
-					? { GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID }
-					: {}),
-				...(env.GOOGLE_CLIENT_SECRET !== undefined
-					? { GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET }
-					: {}),
-				...(env.FACEBOOK_CLIENT_ID !== undefined
-					? { FACEBOOK_CLIENT_ID: env.FACEBOOK_CLIENT_ID }
-					: {}),
-				...(env.FACEBOOK_CLIENT_SECRET !== undefined
-					? { FACEBOOK_CLIENT_SECRET: env.FACEBOOK_CLIENT_SECRET }
-					: {}),
-				...(env.EMAIL_FROM !== undefined ? { EMAIL_FROM: env.EMAIL_FROM } : {})
+				WEB_ORIGIN: env.WEB_ORIGIN,
+				GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID,
+				GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET,
+				FACEBOOK_CLIENT_ID: env.FACEBOOK_CLIENT_ID,
+				FACEBOOK_CLIENT_SECRET: env.FACEBOOK_CLIENT_SECRET,
+				EMAIL_FROM: env.EMAIL_FROM
 			})
 		})
 	)
+
+export const AuthServiceManagedLive: Layer.Layer<
+	AuthService,
+	never,
+	ServerEnv | MailService | AuthPgDatabase
+> = Layer.effect(
+	AuthService,
+	Effect.gen(function*() {
+		const env = yield* ServerEnv
+		const mailer = yield* MailService
+		const drizzleDb = yield* AuthPgDatabase
+
+		return makeAuth({
+			BETTER_AUTH_URL: env.BETTER_AUTH_URL,
+			BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET,
+			CORS_ORIGIN: env.CORS_ORIGIN,
+			NODE_ENV: env.NODE_ENV,
+			drizzleDb,
+			sendMail: async (options) => {
+				const baseMail = {
+					to: options.to,
+					subject: options.subject,
+					html: options.html
+				}
+				const message =
+					options.from !== undefined
+						? { ...baseMail, from: options.from }
+						: baseMail
+				await Effect.runPromise(mailer.sendMail(message))
+			},
+			WEB_ORIGIN: env.WEB_ORIGIN,
+			GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID,
+			GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET,
+			FACEBOOK_CLIENT_ID: env.FACEBOOK_CLIENT_ID,
+			FACEBOOK_CLIENT_SECRET: env.FACEBOOK_CLIENT_SECRET,
+			EMAIL_FROM: env.EMAIL_FROM
+		})
+	})
+)

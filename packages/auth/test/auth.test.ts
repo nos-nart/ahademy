@@ -190,6 +190,12 @@ describe("@ahademy/auth", () => {
 			expect(options.user?.additionalFields).toEqual(
 				AHADEMY_USER_ADDITIONAL_FIELDS
 			)
+			expect(AHADEMY_USER_ADDITIONAL_FIELDS.onboardingCompleted).toEqual({
+				type: "boolean",
+				required: false,
+				defaultValue: false,
+				input: true
+			})
 			expect(
 				resolveWebOrigin({
 					BETTER_AUTH_URL: "https://api.ahademy.vn",

@@ -23,11 +23,16 @@
 		"@ahademy/env": "workspace:*",
 		"better-auth": "catalog:",
 		"better-auth-harmony": "catalog:",
-		"effect": "catalog:"
+		"drizzle-orm": "catalog:",
+		"effect": "catalog:",
+		"nodemailer": "catalog:",
+		"pg": "catalog:"
 	},
 	"devDependencies": {
 		"@ahademy/config": "workspace:*",
 		"@effect/vitest": "catalog:",
+		"@types/nodemailer": "catalog:",
+		"@types/pg": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:",
 		"vite-plus": "catalog:"

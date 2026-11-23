@@ -75,12 +75,22 @@ describe("@ahademy/env with Varlock", () => {
 				GOOGLE_CLIENT_ID: "google-client-id",
 				GOOGLE_CLIENT_SECRET: "google-client-secret",
 				FACEBOOK_CLIENT_ID: "   ",
-				EMAIL_FROM: "noreply@ahademy.vn"
+				EMAIL_FROM: "noreply@ahademy.vn",
+				SMTP_HOST: " smtp.ethereal.email ",
+				SMTP_PORT: "587",
+				SMTP_USER: "ethereal-user",
+				SMTP_PASS: "ethereal-pass",
+				SMTP_SECURE: "false"
 			})
 			expect(decoded.WEB_ORIGIN).toBe("https://ahademy.vn")
 			expect(decoded.GOOGLE_CLIENT_ID).toBe("google-client-id")
 			expect(decoded.FACEBOOK_CLIENT_ID).toBeUndefined()
 			expect(decoded.EMAIL_FROM).toBe("noreply@ahademy.vn")
+			expect(decoded.SMTP_HOST).toBe("smtp.ethereal.email")
+			expect(decoded.SMTP_PORT).toBe(587)
+			expect(decoded.SMTP_USER).toBe("ethereal-user")
+			expect(decoded.SMTP_PASS).toBe("ethereal-pass")
+			expect(decoded.SMTP_SECURE).toBe(false)
 		})
 	)
 })

@@ -33,7 +33,12 @@ export const ServerEnvSchema = Schema.Struct({
 	GOOGLE_CLIENT_SECRET: Schema.optional(Schema.NonEmptyString),
 	FACEBOOK_CLIENT_ID: Schema.optional(Schema.NonEmptyString),
 	FACEBOOK_CLIENT_SECRET: Schema.optional(Schema.NonEmptyString),
-	EMAIL_FROM: Schema.optional(Schema.NonEmptyString)
+	EMAIL_FROM: Schema.optional(Schema.NonEmptyString),
+	SMTP_HOST: Schema.optional(Schema.NonEmptyString),
+	SMTP_PORT: Schema.optional(Schema.Number),
+	SMTP_USER: Schema.optional(Schema.NonEmptyString),
+	SMTP_PASS: Schema.optional(Schema.NonEmptyString),
+	SMTP_SECURE: Schema.optional(Schema.Boolean)
 })
 export type ServerEnvShape = typeof ServerEnvSchema.Type
 
@@ -68,6 +73,36 @@ const normalizeOptionalEnvString = (rawValue: unknown): unknown => {
 	return rawValue
 }
 
+const normalizeOptionalPort = (rawPort: unknown): unknown => {
+	const normalized = normalizeOptionalEnvString(rawPort)
+	if (normalized === undefined) {
+		return undefined
+	}
+	return normalizePort(normalized)
+}
+
+const normalizeOptionalBoolean = (rawValue: unknown): unknown => {
+	if (rawValue === undefined || rawValue === null) {
+		return undefined
+	}
+	if (typeof rawValue === "boolean") {
+		return rawValue
+	}
+	if (typeof rawValue === "string") {
+		const trimmed = rawValue.trim().toLowerCase()
+		if (trimmed.length === 0) {
+			return undefined
+		}
+		if (trimmed === "true" || trimmed === "1") {
+			return true
+		}
+		if (trimmed === "false" || trimmed === "0") {
+			return false
+		}
+	}
+	return rawValue
+}
+
 export const decodeServerEnv = (
 	raw: Record<string, unknown>
 ): Effect.Effect<ServerEnvShape, InvalidEnvConfigError> =>
@@ -81,7 +116,12 @@ export const decodeServerEnv = (
 		FACEBOOK_CLIENT_SECRET: normalizeOptionalEnvString(
 			raw.FACEBOOK_CLIENT_SECRET
 		),
-		EMAIL_FROM: normalizeOptionalEnvString(raw.EMAIL_FROM)
+		EMAIL_FROM: normalizeOptionalEnvString(raw.EMAIL_FROM),
+		SMTP_HOST: normalizeOptionalEnvString(raw.SMTP_HOST),
+		SMTP_PORT: normalizeOptionalPort(raw.SMTP_PORT),
+		SMTP_USER: normalizeOptionalEnvString(raw.SMTP_USER),
+		SMTP_PASS: normalizeOptionalEnvString(raw.SMTP_PASS),
+		SMTP_SECURE: normalizeOptionalBoolean(raw.SMTP_SECURE)
 	}).pipe(
 		Effect.mapError(
 			(error) =>
@@ -123,7 +163,12 @@ const readRawVarlockServerEnv = (): Record<string, unknown> => {
 			varlockRecord,
 			"FACEBOOK_CLIENT_SECRET"
 		),
-		EMAIL_FROM: readOptionalVarlockKey(varlockRecord, "EMAIL_FROM")
+		EMAIL_FROM: readOptionalVarlockKey(varlockRecord, "EMAIL_FROM"),
+		SMTP_HOST: readOptionalVarlockKey(varlockRecord, "SMTP_HOST"),
+		SMTP_PORT: readOptionalVarlockKey(varlockRecord, "SMTP_PORT"),
+		SMTP_USER: readOptionalVarlockKey(varlockRecord, "SMTP_USER"),
+		SMTP_PASS: readOptionalVarlockKey(varlockRecord, "SMTP_PASS"),
+		SMTP_SECURE: readOptionalVarlockKey(varlockRecord, "SMTP_SECURE")
 	}
 }
 
