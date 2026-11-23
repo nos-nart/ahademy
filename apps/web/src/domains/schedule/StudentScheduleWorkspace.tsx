@@ -57,7 +57,8 @@ import {
 	createLocalizedCalendarConfig,
 	INTL_LOCALE_BY_LOCALE,
 	isoDateToLocalDate,
-	localDateToIsoDate
+	localDateToIsoDate,
+	resolveCalendarYearRangeBounds
 } from "../../shared/calendar-locale"
 import { RecurringScopeDialog } from "./RecurringScopeDialog"
 import { ScheduleEntryDialog } from "./ScheduleEntryDialog"
@@ -578,9 +579,12 @@ export function StudentScheduleWorkspace({
 						mode="single"
 						weekStartsOn={1}
 						fixedWeeks
+						captionLayout="dropdown"
+						startMonth={resolveCalendarYearRangeBounds("planning").startMonth}
+						endMonth={resolveCalendarYearRangeBounds("planning").endMonth}
 						selected={anchorDateObject}
 						month={anchorDateObject}
-						formatters={calendarConfig.formatters}
+						formatters={calendarConfig.compactFormatters}
 						labels={calendarConfig.labels}
 						onMonthChange={(nextMonth) => {
 							send(
@@ -715,6 +719,10 @@ export function StudentScheduleWorkspace({
 										formatDisplayDate={calendarConfig.formatDisplayDate}
 										weekStartsOn={1}
 										fixedWeeks
+										captionLayout="dropdown"
+										startMonth={resolveCalendarYearRangeBounds("birth_date").startMonth}
+										endMonth={resolveCalendarYearRangeBounds("birth_date").endMonth}
+										reverseYears={resolveCalendarYearRangeBounds("birth_date").reverseYears}
 										formatters={calendarConfig.formatters}
 										labels={calendarConfig.labels}
 										className="h-8 text-xs"

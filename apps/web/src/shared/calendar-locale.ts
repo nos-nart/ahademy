@@ -10,6 +10,55 @@ export const INTL_LOCALE_BY_LOCALE = {
 	en: "en-US"
 } as const satisfies Readonly<Record<AhademyLocale, string>>
 
+const CALENDAR_DROPDOWN_LABELS = {
+	vi: {
+		month: "Chọn tháng",
+		year: "Chọn năm"
+	},
+	en: {
+		month: "Choose month",
+		year: "Choose year"
+	}
+} as const satisfies Readonly<
+	Record<AhademyLocale, { readonly month: string; readonly year: string }>
+>
+
+export type CalendarYearRangeKind = "birth_date" | "planning"
+
+export interface CalendarYearRangeBounds {
+	readonly startMonth: Date
+	readonly endMonth: Date
+	readonly reverseYears: boolean
+}
+
+export function resolveCalendarYearRangeBounds(
+	kind: CalendarYearRangeKind,
+	now: Date = new Date()
+): CalendarYearRangeBounds {
+	const currentYear = now.getFullYear()
+	if (kind === "birth_date") {
+		return {
+			startMonth: new Date(1950, 0),
+			endMonth: new Date(currentYear, 11),
+			reverseYears: true
+		}
+	}
+	return {
+		startMonth: new Date(currentYear - 1, 0),
+		endMonth: new Date(currentYear + 5, 11),
+		reverseYears: false
+	}
+}
+
+const MONTH_DROPDOWN_STYLE_BY_LOCALE = {
+	vi: "long",
+	en: "short"
+} as const satisfies Readonly<Record<AhademyLocale, "long" | "short">>
+
+function capitalizeLabel(raw: string): string {
+	return raw.length > 0 ? `${raw.charAt(0).toUpperCase()}${raw.slice(1)}` : raw
+}
+
 export function isoDateToLocalDate(isoDate: IsoDateString): Date {
 	const parts = parseIsoDateParts(isoDate)
 	if (parts === null) {
@@ -37,9 +86,16 @@ export function createLocalizedCalendarConfig(
 	>
 ) {
 	const intlLocale = INTL_LOCALE_BY_LOCALE[locale]
+	const dropdownLabels = CALENDAR_DROPDOWN_LABELS[locale]
 	const captionFormatter = new Intl.DateTimeFormat(intlLocale, {
 		month: "long",
 		year: "numeric"
+	})
+	const monthDropdownFormatter = new Intl.DateTimeFormat(intlLocale, {
+		month: MONTH_DROPDOWN_STYLE_BY_LOCALE[locale]
+	})
+	const compactMonthDropdownFormatter = new Intl.DateTimeFormat(intlLocale, {
+		month: "short"
 	})
 	const displayDateFormatter = new Intl.DateTimeFormat(intlLocale, {
 		day: "2-digit",
@@ -51,10 +107,20 @@ export function createLocalizedCalendarConfig(
 		intlLocale,
 		formatDisplayDate: (date: Date) => displayDateFormatter.format(date),
 		formatters: {
-			formatCaption: (month: Date) => {
-				const raw = captionFormatter.format(month)
-				return raw.length > 0 ? `${raw.charAt(0).toUpperCase()}${raw.slice(1)}` : raw
-			},
+			formatCaption: (month: Date) =>
+				capitalizeLabel(captionFormatter.format(month)),
+			formatMonthDropdown: (month: Date) =>
+				capitalizeLabel(monthDropdownFormatter.format(month)),
+			formatWeekdayName: (date: Date) => {
+				const weekday = getIsoWeekdayForDate(localDateToIsoDate(date))
+				return scheduleCopy.weekdaysShort[weekday]
+			}
+		},
+		compactFormatters: {
+			formatCaption: (month: Date) =>
+				capitalizeLabel(captionFormatter.format(month)),
+			formatMonthDropdown: (month: Date) =>
+				capitalizeLabel(compactMonthDropdownFormatter.format(month)),
 			formatWeekdayName: (date: Date) => {
 				const weekday = getIsoWeekdayForDate(localDateToIsoDate(date))
 				return scheduleCopy.weekdaysShort[weekday]
@@ -62,7 +128,9 @@ export function createLocalizedCalendarConfig(
 		},
 		labels: {
 			labelPrevious: () => scheduleCopy.prevMonthAria,
-			labelNext: () => scheduleCopy.nextMonthAria
+			labelNext: () => scheduleCopy.nextMonthAria,
+			labelMonthDropdown: () => dropdownLabels.month,
+			labelYearDropdown: () => dropdownLabels.year
 		}
 	}
 }

@@ -40,7 +40,8 @@ import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
 import {
 	createLocalizedCalendarConfig,
 	isoDateToLocalDate,
-	localDateToIsoDate
+	localDateToIsoDate,
+	resolveCalendarYearRangeBounds
 } from "../../shared/calendar-locale"
 import { DressedAvatar } from "../progress/AvatarDressingAndBadges"
 import { EMPTY_PROGRESS_VIEW_DATA } from "../progress/atoms"
@@ -797,6 +798,10 @@ export function UserSettingsScreen({
 								formatDisplayDate={calendarConfig.formatDisplayDate}
 								weekStartsOn={1}
 								fixedWeeks
+								captionLayout="dropdown"
+								startMonth={resolveCalendarYearRangeBounds("birth_date").startMonth}
+								endMonth={resolveCalendarYearRangeBounds("birth_date").endMonth}
+								reverseYears={resolveCalendarYearRangeBounds("birth_date").reverseYears}
 								formatters={calendarConfig.formatters}
 								labels={calendarConfig.labels}
 								value={

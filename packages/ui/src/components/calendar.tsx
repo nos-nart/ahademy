@@ -41,19 +41,19 @@ function Calendar({
 				months: cn("flex w-full gap-4 flex-col md:flex-row relative", defaultClassNames.months, classNames?.months),
 				month: cn("flex flex-col w-full gap-4", defaultClassNames.month, classNames?.month),
 				nav: cn(
-					"flex items-center gap-1 w-full absolute top-0 inset-x-0 justify-between",
+					"pointer-events-none flex items-center gap-1 w-full absolute top-0 inset-x-0 justify-between",
 					defaultClassNames.nav,
 					classNames?.nav,
 				),
 				button_previous: cn(
 					buttonVariants({ variant: buttonVariant }),
-					"size-(--cell-size) aria-disabled:opacity-50 p-0 select-none",
+					"pointer-events-auto size-(--cell-size) aria-disabled:opacity-50 p-0 select-none",
 					defaultClassNames.button_previous,
 					classNames?.button_previous,
 				),
 				button_next: cn(
 					buttonVariants({ variant: buttonVariant }),
-					"size-(--cell-size) aria-disabled:opacity-50 p-0 select-none",
+					"pointer-events-auto size-(--cell-size) aria-disabled:opacity-50 p-0 select-none",
 					defaultClassNames.button_next,
 					classNames?.button_next,
 				),
@@ -63,17 +63,17 @@ function Calendar({
 					classNames?.month_caption,
 				),
 				dropdowns: cn(
-					"w-full flex items-center text-sm font-medium justify-center h-(--cell-size) gap-1.5",
+					"relative z-10 w-full flex items-center text-sm font-medium justify-center h-(--cell-size) gap-1.5",
 					defaultClassNames.dropdowns,
 					classNames?.dropdowns,
 				),
 				dropdown_root: cn(
-					"relative cn-calendar-dropdown-root rounded-(--cell-radius)",
+					"relative rounded-(--cell-radius) border border-border bg-background transition-colors hover:bg-muted/60 has-focus:border-primary-border has-focus:ring-2 has-focus:ring-ring",
 					defaultClassNames.dropdown_root,
 					classNames?.dropdown_root,
 				),
 				dropdown: cn(
-					"absolute bg-background inset-0 opacity-0",
+					"absolute inset-0 cursor-pointer bg-popover opacity-0",
 					defaultClassNames.dropdown,
 					classNames?.dropdown,
 				),
@@ -81,7 +81,7 @@ function Calendar({
 					"select-none font-medium",
 					captionLayout === "label"
 						? "text-sm"
-						: "cn-calendar-caption-label rounded-(--cell-radius) flex items-center gap-1 text-sm [&>svg]:text-muted-foreground [&>svg]:size-3.5",
+						: "flex h-(--cell-size) items-center gap-1 rounded-(--cell-radius) pr-1.5 pl-2 text-xs font-semibold text-foreground [&>svg]:size-3.5 [&>svg]:text-muted-foreground",
 					defaultClassNames.caption_label,
 					classNames?.caption_label,
 				),

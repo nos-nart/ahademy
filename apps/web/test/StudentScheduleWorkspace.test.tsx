@@ -892,6 +892,38 @@ describe("StudentScheduleWorkspace", () => {
 		expect(sidebarBirthdayPicker).not.toBeNull()
 		expect(sidebarBirthdayPicker.textContent).toContain("25/11/2009")
 
+		const miniMonthDropdown = scheduleView.container.querySelector<HTMLSelectElement>(
+			'[data-slot="schedule-mini-calendar"] select[aria-label="Chọn tháng"]'
+		)
+		const miniYearDropdown = scheduleView.container.querySelector<HTMLSelectElement>(
+			'[data-slot="schedule-mini-calendar"] select[aria-label="Chọn năm"]'
+		)
+		expect(miniMonthDropdown).not.toBeNull()
+		expect(miniYearDropdown).not.toBeNull()
+
+		fireEvent.click(sidebarBirthdayPicker)
+		await waitFor(() => {
+			expect(
+				document.body.querySelector(
+					'[data-slot="popover-popup"] select[aria-label="Chọn năm"]'
+				)
+			).not.toBeNull()
+		})
+		const birthdayYearSelect = document.body.querySelector<HTMLSelectElement>(
+			'[data-slot="popover-popup"] select[aria-label="Chọn năm"]'
+		)
+		const birthdayMonthSelect = document.body.querySelector<HTMLSelectElement>(
+			'[data-slot="popover-popup"] select[aria-label="Chọn tháng"]'
+		)
+		expect(birthdayYearSelect).not.toBeNull()
+		expect(birthdayMonthSelect).not.toBeNull()
+		expect(
+			Array.from(birthdayYearSelect?.options ?? []).some(
+				(opt) => opt.value === "2008"
+			)
+		).toBe(true)
+		fireEvent.click(sidebarBirthdayPicker)
+
 		const sidebarClearBtn = scheduleView.container.querySelector(
 			'[data-slot="schedule-other-calendars"] button[aria-label="Xóa ngày sinh"]'
 		) as HTMLButtonElement
@@ -934,4 +966,5 @@ describe("StudentScheduleWorkspace", () => {
 		fireEvent.click(clearBtn)
 		expect(onSaveBirthDate).toHaveBeenCalledWith(undefined)
 	})
+
 })

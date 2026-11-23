@@ -40,7 +40,8 @@ import { useI18n } from "../../i18n"
 import {
 	createLocalizedCalendarConfig,
 	isoDateToLocalDate,
-	localDateToIsoDate
+	localDateToIsoDate,
+	resolveCalendarYearRangeBounds
 } from "../../shared/calendar-locale"
 
 const NO_SUBJECT_SENTINEL = "__none__"
@@ -553,6 +554,9 @@ function ScheduleEntryForm({
 										clearable={false}
 										weekStartsOn={1}
 										fixedWeeks
+										captionLayout="dropdown"
+										startMonth={resolveCalendarYearRangeBounds("planning").startMonth}
+										endMonth={resolveCalendarYearRangeBounds("planning").endMonth}
 										formatters={calendarConfig.formatters}
 										labels={calendarConfig.labels}
 										value={isoDateToLocalDate(field.state.value)}

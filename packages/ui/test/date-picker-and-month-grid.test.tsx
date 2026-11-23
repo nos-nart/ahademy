@@ -162,6 +162,63 @@ describe("DatePicker & Calendar upgrades", () => {
 		expect(firstWeekRow?.className).toContain("flex")
 		expect(firstWeekRow?.className).toContain("mt-1")
 	})
+
+	it("renders month and year dropdowns by default in DatePicker and jumps directly to any birth year", () => {
+		const onChange = vi.fn()
+		render(
+			<DatePicker
+				onChange={onChange}
+				defaultMonth={new Date(2026, 10, 1)}
+				startMonth={new Date(1950, 0)}
+				endMonth={new Date(2026, 11)}
+				reverseYears
+				ariaLabel="Ngày sinh"
+				dataSlot="birthday-dropdown-picker"
+				labels={{
+					labelMonthDropdown: () => "Chọn tháng",
+					labelYearDropdown: () => "Chọn năm"
+				}}
+			/>
+		)
+
+		const trigger = document.querySelector<HTMLButtonElement>(
+			'[data-slot="birthday-dropdown-picker"]'
+		)
+		expect(trigger).not.toBeNull()
+		if (trigger !== null) {
+			fireEvent.click(trigger)
+		}
+
+		const monthSelect = screen.getByLabelText("Chọn tháng") as HTMLSelectElement
+		const yearSelect = screen.getByLabelText("Chọn năm") as HTMLSelectElement
+		expect(monthSelect.tagName).toBe("SELECT")
+		expect(yearSelect.tagName).toBe("SELECT")
+		expect(yearSelect.options[0]?.value).toBe("2026")
+		expect(yearSelect.options[yearSelect.options.length - 1]?.value).toBe("1950")
+
+		fireEvent.change(yearSelect, { target: { value: "2009" } })
+		fireEvent.change(monthSelect, { target: { value: "4" } })
+
+		const day15Button = Array.from(
+			document.querySelectorAll<HTMLButtonElement>(
+				'[data-slot="calendar"] tbody button[data-day]'
+			)
+		).find(
+			(btn) =>
+				btn.textContent?.trim() === "15" &&
+				btn.getAttribute("data-outside") !== "true"
+		)
+		expect(day15Button).toBeDefined()
+		if (day15Button !== undefined) {
+			fireEvent.click(day15Button)
+		}
+
+		expect(onChange).toHaveBeenCalledTimes(1)
+		const pickedDate = onChange.mock.calls[0]?.[0] as Date | undefined
+		expect(pickedDate?.getFullYear()).toBe(2009)
+		expect(pickedDate?.getMonth()).toBe(4)
+		expect(pickedDate?.getDate()).toBe(15)
+	})
 })
 
 describe("ScheduleMonthGrid", () => {

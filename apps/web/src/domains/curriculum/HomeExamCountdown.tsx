@@ -14,7 +14,8 @@ import { type AhademyLocale, useI18n } from "../../i18n"
 import {
 	createLocalizedCalendarConfig,
 	isoDateToLocalDate,
-	localDateToIsoDate
+	localDateToIsoDate,
+	resolveCalendarYearRangeBounds
 } from "../../shared/calendar-locale"
 
 export interface HomeExamCountdownProps {
@@ -259,6 +260,9 @@ export function HomeExamCountdown({
 										labels={calendarConfig.labels}
 										weekStartsOn={1}
 										fixedWeeks
+										captionLayout="dropdown"
+										startMonth={resolveCalendarYearRangeBounds("planning").startMonth}
+										endMonth={resolveCalendarYearRangeBounds("planning").endMonth}
 										value={
 											field.state.value !== undefined
 												? isoDateToLocalDate(field.state.value)
