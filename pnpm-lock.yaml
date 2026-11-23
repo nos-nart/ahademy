@@ -200,7 +200,7 @@ catalogs:
     '@fontsource-variable/playfair-display':
       specifier: ^5.3.0
       version: 5.3.0
-    '@fontsource-variable/space-grotesk':
+    '@fontsource-variable/work-sans':
       specifier: ^5.3.0
       version: 5.3.0
     '@hookform/resolvers':
@@ -757,7 +757,7 @@ importers:
       '@fontsource-variable/playfair-display':
         specifier: 'catalog:'
         version: 5.3.0
-      '@fontsource-variable/space-grotesk':
+      '@fontsource-variable/work-sans':
         specifier: 'catalog:'
         version: 5.3.0
       tailwindcss:
@@ -1237,8 +1237,8 @@ packages:
   '@fontsource-variable/playfair-display@5.3.0':
     resolution: {integrity: sha512-IHdzTvE8eGIXHteZql7KXoqdc3Gfm+Zs1u4XlSC3MeplkwviT3sx/P6gI0tLwg/xIYLF4ZJYveZ5V+bl9cnDwA==}
 
-  '@fontsource-variable/space-grotesk@5.3.0':
-    resolution: {integrity: sha512-2IxmvfB08i9vnGB3Ym/AXvhRE+8XOjWMXIyDum03c+tPwH0FUoMNQfGpU8NXPxjbws0Vvss3AH0Zqt4oJBBAdw==}
+  '@fontsource-variable/work-sans@5.3.0':
+    resolution: {integrity: sha512-le8h/OIIuhm5Z7TdvuMw0yKg2gaCZUiMec8zaumsVVjzeJRBPEF0bQI/MkaZDHCVzZDvZoP/O2LiGOSfDLSbaw==}
 
   '@hookform/resolvers@3.10.0':
     resolution: {integrity: sha512-79Dv+3mDF7i+2ajj7SkypSKHhl1cbln1OGavqrsF7p6mbUv11xpqpacPsGDCTRvCSjEEIez2ef1NveSVL3b0Ag==}
@@ -4032,7 +4032,7 @@ snapshots:
 
   '@fontsource-variable/playfair-display@5.3.0': {}
 
-  '@fontsource-variable/space-grotesk@5.3.0': {}
+  '@fontsource-variable/work-sans@5.3.0': {}
 
   '@hookform/resolvers@3.10.0(react-hook-form@7.91.0(@types/react@19.3.0)(react@19.3.1))':
     dependencies:

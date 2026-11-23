@@ -182,7 +182,7 @@ export function renderFormattedLatexNodes(
 	while (i < cleaned.length) {
 		const rem = cleaned.slice(i)
 
-		// Handle \mathrm{...} or \text{...} as upright bold Space Grotesk text
+		// Handle \mathrm{...} or \text{...} as upright bold sans-serif text
 		const uprightMatch = rem.match(/^\\(?:mathrm|text)\s*\{/)
 		if (uprightMatch !== null) {
 			const braceIdx = i + uprightMatch[0].length - 1

@@ -8,7 +8,7 @@
 	},
 	"dependencies": {
 		"@fontsource-variable/playfair-display": "catalog:",
-		"@fontsource-variable/space-grotesk": "catalog:",
+		"@fontsource-variable/work-sans": "catalog:",
 		"tailwindcss": "catalog:"
 	}
 }

@@ -36,7 +36,7 @@ const TAILWIND_BUILTIN_PALETTE_PREFIXES = new Set([
 ])
 
 describe("@ahademy/tailwind nos-ui theme and typography", () => {
-	it("defines Space Grotesk, Playfair Display, base border-color reset, bg-grid-pattern, and nos-ui elevate utilities", () => {
+	it("defines Work Sans, Playfair Display, base border-color reset, bg-grid-pattern, and nos-ui elevate utilities", () => {
 		const themePath = resolve(
 			import.meta.dirname,
 			"../../tailwind/src/theme.css"
@@ -49,7 +49,7 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 		expect(css.indexOf("@layer ui-sdk;")).toBeLessThan(
 			css.indexOf('@import "tailwindcss";')
 		)
-		expect(css).toContain("Space Grotesk")
+		expect(css).toContain("Work Sans")
 		expect(css).toContain("Playfair Display")
 		expect(css).toContain("border-color: var(--color-border);")
 		expect(css).toContain("@utility bg-grid-pattern")

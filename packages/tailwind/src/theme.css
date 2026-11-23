@@ -1,7 +1,7 @@
 @layer ui-sdk;
 @import "tailwindcss";
 @import "@fontsource-variable/playfair-display";
-@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/work-sans";
 
 @source "../../ui/src";
 @source "../../domain/src/domains/schedule";
@@ -137,7 +137,7 @@
 }
 
 @theme {
-	--font-sans: "Space Grotesk Variable", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+	--font-sans: "Work Sans Variable", "Work Sans", ui-sans-serif, system-ui, sans-serif;
 	--font-display: "Playfair Display Variable", "Playfair Display", Georgia, serif;
 	--font-serif: "Playfair Display Variable", "Playfair Display", Georgia, serif;
 
