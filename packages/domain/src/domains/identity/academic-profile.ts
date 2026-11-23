@@ -121,6 +121,11 @@ export type AdminRouteGuardDecision =
 	  }
 	| {
 			readonly allowed: false
+			readonly reason: "unauthenticated"
+			readonly message: string
+	  }
+	| {
+			readonly allowed: false
 			readonly reason: "banned"
 			readonly message: string
 	  }
@@ -136,7 +141,14 @@ export function evaluateAdminRouteGuard(
 	locale: "vi" | "en" = "vi"
 ): AdminRouteGuardDecision {
 	if (actor === undefined) {
-		return { allowed: true }
+		return {
+			allowed: false,
+			reason: "unauthenticated",
+			message:
+				locale === "en"
+					? "Please sign in with an administrator account to access Ahademy Studio."
+					: "Vui lòng đăng nhập bằng tài khoản Quản trị viên để truy cập Ahademy Studio."
+		}
 	}
 	if (actor.banned === true) {
 		return {

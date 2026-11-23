@@ -1,9 +1,26 @@
-import { type AuthConfig, makeAuth } from "@ahademy/auth"
+import {
+	type AuthConfig,
+	AuthPgDatabase,
+	type AuthUserActor,
+	MailService,
+	type MailTransportConfig,
+	makeAuth,
+	makeAuthPgDatabaseLayer,
+	makeMailServiceLayer,
+	resolveAuthSessionFromHeaders,
+	resolveSocialProviders,
+	resolveWebOrigin
+} from "@ahademy/auth"
 import { AhademyRpcs } from "@ahademy/domain"
-import { Layer } from "effect"
+import { ServerEnv, ServerEnvLive } from "@ahademy/env/server"
+import { Effect, Exit, Layer, Option, Schema, Scope } from "effect"
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { AdminRpcHandlersLive } from "./domains/admin/admin-store"
+import {
+	makeRpcSessionAuthLayer,
+	type RpcSessionAuth
+} from "./domains/admin/current-auth-actor"
 import { makeSharedCurriculumAndAdminStoreLayers } from "./domains/admin/curriculum-admin-layers"
 import { CommunityRpcHandlersLive } from "./domains/community/community-store"
 import { makeInMemoryCommunityStoreLayer } from "./domains/community/in-memory-community-store"
@@ -17,6 +34,12 @@ import { paraglideMiddleware } from "./paraglide/server"
 
 export interface AhademyWorkerOptions {
 	readonly authConfig?: AuthConfig | undefined
+	readonly databaseUrl?: string | undefined
+	readonly mailConfig?: MailTransportConfig | undefined
+	readonly mailLayer?: Layer.Layer<MailService> | undefined
+	readonly resolveSessionActor?:
+		| ((headers: Headers) => Effect.Effect<Option.Option<AuthUserActor>>)
+		| undefined
 }
 
 const DEFAULT_WORKER_AUTH_CONFIG: AuthConfig = {
@@ -25,6 +48,10 @@ const DEFAULT_WORKER_AUTH_CONFIG: AuthConfig = {
 	CORS_ORIGIN: "http://localhost:3001,http://localhost:5173",
 	NODE_ENV: "development"
 }
+
+const DEFAULT_UNAUTHENTICATED_SESSION_AUTH_LAYER = makeRpcSessionAuthLayer(() =>
+	Effect.succeed(Option.none())
+)
 
 export const HealthHttpRouteLayer = HttpRouter.add(
 	"GET",
@@ -35,7 +62,9 @@ export const HealthHttpRouteLayer = HttpRouter.add(
 	})
 )
 
-export const makeDefaultRpcHandlersLayer = () => {
+export const makeDefaultRpcHandlersLayer = (
+	sessionAuthLayer: Layer.Layer<RpcSessionAuth> = DEFAULT_UNAUTHENTICATED_SESSION_AUTH_LAYER
+) => {
 	const sharedCurriculumAdminStoreLayer =
 		makeSharedCurriculumAndAdminStoreLayers()
 	const curriculumLayer = CurriculumRpcHandlersLive.pipe(
@@ -52,7 +81,9 @@ export const makeDefaultRpcHandlersLayer = () => {
 		Layer.provide(makeInMemoryCommunityStoreLayer())
 	)
 	const adminLayer = AdminRpcHandlersLive.pipe(
-		Layer.provide(sharedCurriculumAdminStoreLayer)
+		Layer.provide(
+			Layer.merge(sharedCurriculumAdminStoreLayer, sessionAuthLayer)
+		)
 	)
 	const scheduleLayer = ScheduleRpcHandlersLive.pipe(
 		Layer.provide(makeInMemoryScheduleStoreLayer())
@@ -85,66 +116,344 @@ export interface AhademyWorkerHandler {
 	readonly dispose: () => Promise<void>
 }
 
+const AuthProvidersResponseSchema = Schema.Struct({
+	google: Schema.Boolean,
+	magicLink: Schema.Boolean,
+	devMailPreview: Schema.Boolean
+})
+
+const DevMagicLinkPreviewResponseSchema = Schema.Struct({
+	messageId: Schema.String,
+	previewUrl: Schema.NullOr(Schema.String),
+	sentAtIso: Schema.String
+})
+
+const AuthRouteErrorResponseSchema = Schema.Struct({
+	error: Schema.String
+})
+
+const encodeAuthProvidersJson = Schema.encodeSync(
+	Schema.fromJsonString(AuthProvidersResponseSchema)
+)
+const encodeDevMagicLinkPreviewJson = Schema.encodeSync(
+	Schema.fromJsonString(DevMagicLinkPreviewResponseSchema)
+)
+const encodeAuthRouteErrorJson = Schema.encodeSync(
+	Schema.fromJsonString(AuthRouteErrorResponseSchema)
+)
+
+const jsonTextResponse = (jsonBody: string, status = 200): Response =>
+	new Response(jsonBody, {
+		status,
+		headers: {
+			"content-type": "application/json; charset=utf-8",
+			"cache-control": "no-store"
+		}
+	})
+
+const isNonEmptyString = (value: string | undefined): value is string =>
+	value !== undefined && value.trim().length > 0
+
 export const makeAhademyWorkerHandler = (
 	options: AhademyWorkerOptions = {}
 ): AhademyWorkerHandler => {
-	const auth = makeAuth(options.authConfig ?? DEFAULT_WORKER_AUTH_CONFIG)
-	const rpcWebHandler = HttpRouter.toWebHandler(makeAhademyRpcRouterLayer(), {
-		disableLogger: true
-	})
+	const baseAuthConfig = options.authConfig ?? DEFAULT_WORKER_AUTH_CONFIG
+	const workerScope = Effect.runSync(Scope.make())
+
+	const effectiveMailLayer =
+		options.mailLayer ??
+		makeMailServiceLayer(
+			options.mailConfig ?? {
+				NODE_ENV: baseAuthConfig.NODE_ENV,
+				EMAIL_FROM: baseAuthConfig.EMAIL_FROM
+			}
+		)
+	const mailServices = Effect.runSync(
+		Layer.buildWithScope(effectiveMailLayer, workerScope)
+	)
+	const mailer = Effect.runSync(
+		Effect.gen(function*() {
+			return yield* MailService
+		}).pipe(Effect.provide(mailServices))
+	)
+
+	let drizzleDb = baseAuthConfig.drizzleDb
+	if (drizzleDb === undefined && isNonEmptyString(options.databaseUrl)) {
+		const dbServices = Effect.runSync(
+			Layer.buildWithScope(
+				makeAuthPgDatabaseLayer(options.databaseUrl),
+				workerScope
+			)
+		)
+		drizzleDb = Effect.runSync(
+			Effect.gen(function*() {
+				return yield* AuthPgDatabase
+			}).pipe(Effect.provide(dbServices))
+		)
+	}
+
+	const sendMail =
+		baseAuthConfig.sendMail ??
+		(async (mailOptions) => {
+			const baseMessage = {
+				to: mailOptions.to,
+				subject: mailOptions.subject,
+				html: mailOptions.html
+			}
+			const message =
+				mailOptions.from !== undefined
+					? { ...baseMessage, from: mailOptions.from }
+					: baseMessage
+			await Effect.runPromise(mailer.sendMail(message))
+		})
+
+	const effectiveAuthConfig: AuthConfig = {
+		...baseAuthConfig,
+		drizzleDb,
+		sendMail
+	}
+	const auth = makeAuth(effectiveAuthConfig)
+	const socialProviders = resolveSocialProviders(effectiveAuthConfig)
+	const isDevelopment = effectiveAuthConfig.NODE_ENV === "development"
+	const betterAuthOrigin = new URL(effectiveAuthConfig.BETTER_AUTH_URL).origin
+	const webOrigin = new URL(resolveWebOrigin(effectiveAuthConfig)).origin
+
+	const rewriteAuthRedirectResponse = (response: Response): Response => {
+		if (
+			betterAuthOrigin === webOrigin ||
+			response.status < 300 ||
+			response.status >= 400
+		) {
+			return response
+		}
+		const location = response.headers.get("location")
+		if (location === null || !location.startsWith(betterAuthOrigin)) {
+			return response
+		}
+		const nextHeaders = new Headers()
+		for (const cookie of response.headers.getSetCookie()) {
+			nextHeaders.append("set-cookie", cookie)
+		}
+		response.headers.forEach((value, key) => {
+			const lower = key.toLowerCase()
+			if (lower === "set-cookie") {
+				return
+			}
+			if (lower === "location") {
+				nextHeaders.set(
+					"location",
+					`${webOrigin}${location.slice(betterAuthOrigin.length)}`
+				)
+				return
+			}
+			nextHeaders.set(key, value)
+		})
+		return new Response(response.body, {
+			status: response.status,
+			statusText: response.statusText,
+			headers: nextHeaders
+		})
+	}
+
+	const resolveActor =
+		options.resolveSessionActor ??
+		((headers: Headers) =>
+			resolveAuthSessionFromHeaders(
+				auth,
+				headers,
+				effectiveAuthConfig.BETTER_AUTH_URL
+			).pipe(Effect.map(Option.map((record) => record.user))))
+
+	const rpcWebHandler = HttpRouter.toWebHandler(
+		makeAhademyRpcRouterLayer(
+			makeDefaultRpcHandlersLayer(makeRpcSessionAuthLayer(resolveActor))
+		),
+		{
+			disableLogger: true
+		}
+	)
 
 	return {
 		fetch: async (request: Request): Promise<Response> => {
 			const url = new URL(request.url)
+
+			if (
+				request.method === "GET" &&
+				url.pathname === "/api/auth/providers"
+			) {
+				return jsonTextResponse(
+					encodeAuthProvidersJson({
+						google: socialProviders?.google !== undefined,
+						magicLink: true,
+						devMailPreview: isDevelopment
+					})
+				)
+			}
+
+			if (
+				request.method === "GET" &&
+				url.pathname === "/api/auth/dev/magic-link-preview"
+			) {
+				if (!isDevelopment) {
+					return jsonTextResponse(
+						encodeAuthRouteErrorJson({ error: "Not found" }),
+						404
+					)
+				}
+				const emailParam = url.searchParams.get("email")?.trim() ?? ""
+				if (emailParam.length === 0) {
+					return jsonTextResponse(
+						encodeAuthRouteErrorJson({
+							error: "Missing email query parameter"
+						}),
+						400
+					)
+				}
+				const previewOpt = await Effect.runPromise(
+					mailer.getLatestDevPreview(emailParam)
+				)
+				if (Option.isNone(previewOpt)) {
+					return jsonTextResponse(
+						encodeAuthRouteErrorJson({
+							error: "No development email preview found for this address"
+						}),
+						404
+					)
+				}
+				return jsonTextResponse(
+					encodeDevMagicLinkPreviewJson({
+						messageId: previewOpt.value.messageId,
+						previewUrl: previewOpt.value.previewUrl ?? null,
+						sentAtIso: previewOpt.value.sentAtIso
+					})
+				)
+			}
+
 			if (url.pathname.startsWith("/api/auth")) {
-				return auth.handler(request)
+				const authResponse = await auth.handler(request)
+				return rewriteAuthRedirectResponse(authResponse)
 			}
 
 			return rpcWebHandler.handler(request)
 		},
-		dispose: () => rpcWebHandler.dispose()
+		dispose: async () => {
+			await rpcWebHandler.dispose()
+			await Effect.runPromise(Scope.close(workerScope, Exit.void))
+		}
 	}
 }
 
 export interface AhademyWorkerEnv {
+	readonly DATABASE_URL?: string | undefined
 	readonly BETTER_AUTH_URL?: string | undefined
 	readonly BETTER_AUTH_SECRET?: string | undefined
 	readonly CORS_ORIGIN?: string | undefined
+	readonly WEB_ORIGIN?: string | undefined
+	readonly GOOGLE_CLIENT_ID?: string | undefined
+	readonly GOOGLE_CLIENT_SECRET?: string | undefined
+	readonly FACEBOOK_CLIENT_ID?: string | undefined
+	readonly FACEBOOK_CLIENT_SECRET?: string | undefined
+	readonly EMAIL_FROM?: string | undefined
+	readonly SMTP_HOST?: string | undefined
+	readonly SMTP_PORT?: number | undefined
+	readonly SMTP_USER?: string | undefined
+	readonly SMTP_PASS?: string | undefined
+	readonly SMTP_SECURE?: boolean | undefined
 	readonly NODE_ENV?: "development" | "production" | "test" | undefined
 }
 
-const resolveWorkerAuthConfig = (
+interface ResolvedWorkerOptions {
+	readonly authConfig: AuthConfig
+	readonly mailConfig: MailTransportConfig
+	readonly databaseUrl?: string | undefined
+}
+
+const readLocalVarlockServerEnv = () =>
+	Effect.runSync(
+		Effect.gen(function*() {
+			return yield* ServerEnv
+		}).pipe(Effect.provide(ServerEnvLive), Effect.option)
+	)
+
+const resolveWorkerOptionsFromEnv = (
 	env?: AhademyWorkerEnv | undefined
-): AuthConfig => ({
-	BETTER_AUTH_URL:
-		env?.BETTER_AUTH_URL !== undefined && env.BETTER_AUTH_URL.trim().length > 0
-			? env.BETTER_AUTH_URL
+): ResolvedWorkerOptions => {
+	const varlockEnv =
+		env === undefined ? Option.getOrUndefined(readLocalVarlockServerEnv()) : undefined
+	const source = env ?? varlockEnv
+
+	const nodeEnv = source?.NODE_ENV ?? DEFAULT_WORKER_AUTH_CONFIG.NODE_ENV
+	const authConfig: AuthConfig = {
+		BETTER_AUTH_URL: isNonEmptyString(source?.BETTER_AUTH_URL)
+			? source.BETTER_AUTH_URL
 			: DEFAULT_WORKER_AUTH_CONFIG.BETTER_AUTH_URL,
-	BETTER_AUTH_SECRET:
-		env?.BETTER_AUTH_SECRET !== undefined &&
-		env.BETTER_AUTH_SECRET.trim().length >= 32
-			? env.BETTER_AUTH_SECRET
-			: DEFAULT_WORKER_AUTH_CONFIG.BETTER_AUTH_SECRET,
-	CORS_ORIGIN:
-		env?.CORS_ORIGIN !== undefined && env.CORS_ORIGIN.trim().length > 0
-			? env.CORS_ORIGIN
+		BETTER_AUTH_SECRET:
+			source?.BETTER_AUTH_SECRET !== undefined &&
+			source.BETTER_AUTH_SECRET.trim().length >= 32
+				? source.BETTER_AUTH_SECRET
+				: DEFAULT_WORKER_AUTH_CONFIG.BETTER_AUTH_SECRET,
+		CORS_ORIGIN: isNonEmptyString(source?.CORS_ORIGIN)
+			? source.CORS_ORIGIN
 			: DEFAULT_WORKER_AUTH_CONFIG.CORS_ORIGIN,
-	NODE_ENV: env?.NODE_ENV ?? DEFAULT_WORKER_AUTH_CONFIG.NODE_ENV
-})
+		NODE_ENV: nodeEnv,
+		WEB_ORIGIN: source?.WEB_ORIGIN,
+		GOOGLE_CLIENT_ID: source?.GOOGLE_CLIENT_ID,
+		GOOGLE_CLIENT_SECRET: source?.GOOGLE_CLIENT_SECRET,
+		FACEBOOK_CLIENT_ID: source?.FACEBOOK_CLIENT_ID,
+		FACEBOOK_CLIENT_SECRET: source?.FACEBOOK_CLIENT_SECRET,
+		EMAIL_FROM: source?.EMAIL_FROM
+	}
+
+	const mailConfig: MailTransportConfig = {
+		NODE_ENV: nodeEnv,
+		EMAIL_FROM: source?.EMAIL_FROM,
+		SMTP_HOST: source?.SMTP_HOST,
+		SMTP_PORT: source?.SMTP_PORT,
+		SMTP_USER: source?.SMTP_USER,
+		SMTP_PASS: source?.SMTP_PASS,
+		SMTP_SECURE: source?.SMTP_SECURE
+	}
+
+	const rawDatabaseUrl = source?.DATABASE_URL
+	const databaseUrl =
+		nodeEnv !== "test" && isNonEmptyString(rawDatabaseUrl)
+			? rawDatabaseUrl
+			: undefined
+
+	return {
+		authConfig,
+		mailConfig,
+		databaseUrl
+	}
+}
 
 let defaultWorkerHandler: AhademyWorkerHandler | undefined
 let defaultWorkerConfigKey: string | undefined
 
 export default {
 	fetch(req: Request, env?: AhademyWorkerEnv): Promise<Response> {
-		const resolvedConfig = resolveWorkerAuthConfig(env)
-		const configKey = `${resolvedConfig.BETTER_AUTH_URL}|${resolvedConfig.CORS_ORIGIN}|${resolvedConfig.NODE_ENV}|${resolvedConfig.BETTER_AUTH_SECRET}`
+		const resolved = resolveWorkerOptionsFromEnv(env)
+		const configKey = [
+			resolved.authConfig.BETTER_AUTH_URL,
+			resolved.authConfig.CORS_ORIGIN,
+			resolved.authConfig.WEB_ORIGIN ?? "",
+			resolved.authConfig.NODE_ENV,
+			resolved.authConfig.BETTER_AUTH_SECRET,
+			resolved.authConfig.GOOGLE_CLIENT_ID ?? "",
+			resolved.mailConfig.SMTP_HOST ?? "",
+			resolved.databaseUrl ?? ""
+		].join("|")
 		if (
 			defaultWorkerHandler === undefined ||
 			defaultWorkerConfigKey !== configKey
 		) {
+			if (defaultWorkerHandler !== undefined) {
+				void defaultWorkerHandler.dispose()
+			}
 			defaultWorkerHandler = makeAhademyWorkerHandler({
-				authConfig: resolvedConfig
+				authConfig: resolved.authConfig,
+				mailConfig: resolved.mailConfig,
+				databaseUrl: resolved.databaseUrl
 			})
 			defaultWorkerConfigKey = configKey
 		}

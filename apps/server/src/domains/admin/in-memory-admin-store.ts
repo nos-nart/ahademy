@@ -15,9 +15,10 @@ import {
 	validateBackwardTree,
 	validateMarkdownStemBlocks
 } from "@ahademy/domain"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { toConceptSummary } from "../curriculum/curriculum-store"
 import { type AdminSeedState, AdminStore } from "./admin-store"
+import { CurrentAuthActor } from "./current-auth-actor"
 
 export const makeInMemoryAdminStoreLayer = (
 	seed: AdminSeedState = {}
@@ -46,7 +47,15 @@ export const makeInMemoryAdminStoreLayer = (
 		>()
 
 		const verifyAdmin = (actorUserId: UserId) =>
-			requireAdminActor(usersById.get(actorUserId))
+			Effect.gen(function*() {
+				const currentActor = yield* CurrentAuthActor
+				if (currentActor._tag === "VerifiedSession") {
+					return yield* requireAdminActor(
+						Option.getOrUndefined(currentActor.actor)
+					)
+				}
+				return yield* requireAdminActor(usersById.get(actorUserId))
+			})
 
 		return AdminStore.of({
 			upsertConceptPack: Effect.fn("AdminStore.upsertConceptPack")(function*(
@@ -310,7 +319,7 @@ export const makeInMemoryAdminStoreLayer = (
 			)(function*(input) {
 				yield* verifyAdmin(input.actorUserId)
 				const existing = teacherRequestsByUserId.get(input.targetUserId)
-				const updated: TeacherVerificationRequestRecord = {
+				const baseRecord = {
 					userId: input.targetUserId,
 					displayName: existing?.displayName ?? input.targetUserId,
 					email:
@@ -323,11 +332,12 @@ export const makeInMemoryAdminStoreLayer = (
 					submittedAtEpochMs:
 						existing?.submittedAtEpochMs ?? input.reviewedAtEpochMs,
 					reviewedByAdminId: input.actorUserId,
-					reviewedAtEpochMs: input.reviewedAtEpochMs,
-					...(input.reviewNote !== undefined
-						? { reviewNote: input.reviewNote }
-						: {})
+					reviewedAtEpochMs: input.reviewedAtEpochMs
 				}
+				const updated: TeacherVerificationRequestRecord =
+					input.reviewNote !== undefined
+						? { ...baseRecord, reviewNote: input.reviewNote }
+						: baseRecord
 				teacherRequestsByUserId.set(input.targetUserId, updated)
 				return updated
 			}),

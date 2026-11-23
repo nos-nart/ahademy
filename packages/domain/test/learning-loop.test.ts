@@ -714,8 +714,19 @@ describe("Learning Loop Domain Model", () => {
 		).toContain("✓")
 	})
 
-	it("evaluates the admin route guard across admin, student, teacher, and banned actors", () => {
-		expect(evaluateAdminRouteGuard(undefined, "vi")).toEqual({ allowed: true })
+	it("evaluates the admin route guard across unauthenticated, admin, student, teacher, and banned actors", () => {
+		const guestDecision = evaluateAdminRouteGuard(undefined, "vi")
+		expect(guestDecision.allowed).toBe(false)
+		if (!guestDecision.allowed) {
+			expect(guestDecision.reason).toBe("unauthenticated")
+			expect(guestDecision.message).toContain("đăng nhập")
+		}
+		const guestDecisionEn = evaluateAdminRouteGuard(undefined, "en")
+		expect(guestDecisionEn.allowed).toBe(false)
+		if (!guestDecisionEn.allowed) {
+			expect(guestDecisionEn.reason).toBe("unauthenticated")
+			expect(guestDecisionEn.message).toContain("sign in")
+		}
 		expect(evaluateAdminRouteGuard({ role: "admin" }, "vi")).toEqual({
 			allowed: true
 		})

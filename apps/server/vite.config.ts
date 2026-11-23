@@ -43,9 +43,15 @@ const sendWebResponse = async (
 	webResponse: Response
 ): Promise<void> => {
 	res.statusCode = webResponse.status
+	const setCookies = webResponse.headers.getSetCookie()
 	webResponse.headers.forEach((value, key) => {
-		res.setHeader(key, value)
+		if (key.toLowerCase() !== "set-cookie") {
+			res.setHeader(key, value)
+		}
 	})
+	if (setCookies.length > 0) {
+		res.setHeader("set-cookie", setCookies)
+	}
 	const arrayBuffer = await webResponse.arrayBuffer()
 	res.end(Buffer.from(arrayBuffer))
 }

@@ -1,4 +1,4 @@
-import type { AuthUserActor } from "@ahademy/auth"
+import { type AuthUserActor, requireAdminActor } from "@ahademy/auth"
 import type { CurriculumIndexRepositoryService } from "@ahademy/database"
 import {
 	AdminRpcs,
@@ -17,11 +17,16 @@ import {
 	type TeacherVerificationDecision,
 	type TeacherVerificationRequestRecord,
 	type ThreadId,
-	type UserBannedError,
+	UserBannedError,
 	UserId
 } from "@ahademy/domain"
-import { Context, Effect } from "effect"
+import { Context, Effect, Option } from "effect"
 import type { R2ContentPackReader } from "../storage/r2-pack-reader"
+import {
+	CurrentAuthActor,
+	RpcSessionAuth,
+	toWebHeadersFromRpcHeaders
+} from "./current-auth-actor"
 
 export const DEFAULT_SERVER_ADMIN_ACTOR: AuthUserActor = {
 	id: UserId.makeUnsafe("user-admin-1"),
@@ -124,22 +129,92 @@ export class AdminStore extends Context.Service<
 export const AdminRpcHandlersLive = AdminRpcs.toLayer(
 	Effect.gen(function*() {
 		const store = yield* AdminStore
+		const sessionAuth = yield* RpcSessionAuth
+
+		const withVerifiedAdmin = <A, E>(
+			rpcHeaders: Readonly<Record<string, string>>,
+			run: (verifiedAdmin: AuthUserActor) => Effect.Effect<A, E>
+		): Effect.Effect<A, E | ForbiddenAdminError | UserBannedError> =>
+			Effect.gen(function*() {
+				const actorOpt = yield* sessionAuth.resolveSessionActor(
+					toWebHeadersFromRpcHeaders(rpcHeaders)
+				)
+				const verifiedAdmin = yield* requireAdminActor(
+					Option.getOrUndefined(actorOpt)
+				)
+				return yield* run(verifiedAdmin).pipe(
+					Effect.provideService(CurrentAuthActor, {
+						_tag: "VerifiedSession",
+						actor: Option.some(verifiedAdmin)
+					})
+				)
+			})
+
 		return {
-			UpsertConceptPack: ({ actorUserId, pack }) =>
-				store.upsertConceptPack(actorUserId, pack),
-			DeleteConceptPack: ({ actorUserId, conceptId }) =>
-				store.deleteConceptPack(actorUserId, conceptId),
-			UpsertMockExam: ({ actorUserId, exam }) =>
-				store.upsertMockExam(actorUserId, exam),
-			UpdateCommunityPost: (payload) => store.updateCommunityPost(payload),
-			BanUserAccount: (payload) => store.banUserAccount(payload),
-			UnbanUserAccount: (payload) => store.unbanUserAccount(payload),
-			RequestTeacherVerification: (payload) =>
-				store.requestTeacherVerification(payload),
-			ReviewTeacherVerification: (payload) =>
-				store.reviewTeacherVerification(payload),
-			ListTeacherVerificationRequests: ({ actorUserId }) =>
-				store.listTeacherVerificationRequests(actorUserId)
+			UpsertConceptPack: ({ pack }, { headers }) =>
+				withVerifiedAdmin(headers, (admin) =>
+					store.upsertConceptPack(admin.id, pack)
+				),
+			DeleteConceptPack: ({ conceptId }, { headers }) =>
+				withVerifiedAdmin(headers, (admin) =>
+					store.deleteConceptPack(admin.id, conceptId)
+				),
+			UpsertMockExam: ({ exam }, { headers }) =>
+				withVerifiedAdmin(headers, (admin) =>
+					store.upsertMockExam(admin.id, exam)
+				),
+			UpdateCommunityPost: (payload, { headers }) =>
+				withVerifiedAdmin(headers, (admin) =>
+					store.updateCommunityPost({
+						...payload,
+						actorUserId: admin.id
+					})
+				),
+			BanUserAccount: (payload, { headers }) =>
+				withVerifiedAdmin(headers, (admin) =>
+					store.banUserAccount({
+						...payload,
+						actorUserId: admin.id
+					})
+				),
+			UnbanUserAccount: (payload, { headers }) =>
+				withVerifiedAdmin(headers, (admin) =>
+					store.unbanUserAccount({
+						...payload,
+						actorUserId: admin.id
+					})
+				),
+			RequestTeacherVerification: (payload, { headers }) =>
+				Effect.gen(function*() {
+					const actorOpt = yield* sessionAuth.resolveSessionActor(
+						toWebHeadersFromRpcHeaders(headers)
+					)
+					if (Option.isSome(actorOpt)) {
+						const actor = actorOpt.value
+						if (actor.banned === true) {
+							return yield* new UserBannedError({
+								userId: actor.id,
+								banReason: actor.banReason ?? "Account is banned"
+							})
+						}
+						return yield* store.requestTeacherVerification({
+							...payload,
+							userId: actor.id
+						})
+					}
+					return yield* store.requestTeacherVerification(payload)
+				}),
+			ReviewTeacherVerification: (payload, { headers }) =>
+				withVerifiedAdmin(headers, (admin) =>
+					store.reviewTeacherVerification({
+						...payload,
+						actorUserId: admin.id
+					})
+				),
+			ListTeacherVerificationRequests: (_payload, { headers }) =>
+				withVerifiedAdmin(headers, (admin) =>
+					store.listTeacherVerificationRequests(admin.id)
+				)
 		}
 	})
 )
