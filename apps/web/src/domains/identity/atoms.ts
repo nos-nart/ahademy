@@ -425,6 +425,25 @@ export function signInUserInAtoms(
 	})
 }
 
+export function dismissUserOnboardingInAtoms(
+	registry: AtomRegistry.AtomRegistry
+): StudentLearningLoopState {
+	return updateStudentLearningLoopAtom(registry, (current) => {
+		const prevProfile =
+			current.profile ?? createDefaultUserAcademicProfile(current.summary.userId)
+		return {
+			...current,
+			profile: applyAcademicProfilePatch(
+				prevProfile,
+				{},
+				{
+					onboardingCompleted: true
+				}
+			)
+		}
+	})
+}
+
 export function completeUserOnboardingInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	input:

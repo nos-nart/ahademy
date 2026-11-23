@@ -1,618 +1,730 @@
 import {
 	ALL_STUDENT_GRADE_TRACKS,
 	formatGradeOrTrackLabel,
+	formatStageLabel,
 	formatSubjectLabel,
-	type StudentGradeTrack,
-	type Subject,
+	resolveEducationStageForGradeTrack,
 	type UserAcademicProfile
 } from "@ahademy/domain"
 import {
-	Badge,
 	Button,
 	ButtonGroup,
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
+	Dialog,
 	Input,
 	Select,
+	Stepper,
 	SubjectIcon,
 	VirtualizedSchoolCombobox
 } from "@ahademy/ui"
-import { useState } from "react"
-import { type AhademyLocale, useI18n } from "../../i18n"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { Atom } from "effect/reactivity"
+import { Check, GraduationCap, School, ShieldCheck } from "lucide-react"
+import { useMemo } from "react"
+import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
+import {
+	advanceOnboardingStep,
+	buildOnboardingSubmission,
+	createInitialOnboardingDraft,
+	DEFAULT_ONBOARDING_SUBJECTS_BY_STAGE,
+	goBackOnboardingStep,
+	navigateOnboardingStep,
+	ONBOARDING_STEM_SUBJECTS,
+	type OnboardingValidationIssue,
+	type StudentOnboardingPayload,
+	selectOnboardingGradeTrack,
+	selectOnboardingRole,
+	type TeacherOnboardingPayload,
+	toggleOnboardingSubject
+} from "./onboarding-model"
 
-const ONBOARDING_STEM_SUBJECTS: ReadonlyArray<Subject> = [
-	"math",
-	"physics",
-	"chemistry",
-	"biology",
-	"natural_science",
-	"informatics",
-	"technology"
-]
+export interface OnboardingStepperDialogProps {
+	readonly open: boolean
+	readonly locale: AhademyLocale
+	readonly profile: UserAcademicProfile
+	readonly onCompleteStudentOnboarding: (
+		input: StudentOnboardingPayload
+	) => void
+	readonly onCompleteTeacherOnboarding: (
+		input: TeacherOnboardingPayload
+	) => void
+	readonly onSkipOnboarding?: (() => void) | undefined
+}
 
-export function OnboardingWizardScreen({
+function resolveValidationMessage(
+	issue: OnboardingValidationIssue | null,
+	copy: I18nMessages["onboarding"]
+): string | null {
+	if (issue === null) {
+		return null
+	}
+	switch (issue) {
+		case "teacher_school_required":
+			return copy.errorTeacherSchoolRequired
+		case "teacher_edu_email_required":
+			return copy.errorTeacherEduEmailRequired
+		case "teacher_portfolio_required":
+			return copy.errorTeacherPortfolioRequired
+	}
+}
+
+export function OnboardingStepperDialog({
+	open,
 	locale,
 	profile,
 	onCompleteStudentOnboarding,
 	onCompleteTeacherOnboarding,
 	onSkipOnboarding
-}: {
-	readonly locale: AhademyLocale
-	readonly profile: UserAcademicProfile
-	readonly onCompleteStudentOnboarding: (input: {
-		readonly displayName: string
-		readonly gradeOrTrack: StudentGradeTrack
-		readonly schoolName: string
-		readonly focusSubjects: ReadonlyArray<Subject>
-	}) => void
-	readonly onCompleteTeacherOnboarding: (input: {
-		readonly displayName: string
-		readonly email: string
-		readonly schoolName: string
-		readonly teacherDepartment: string
-		readonly focusSubjects: ReadonlyArray<Subject>
-		readonly verificationTrack: "institutional_email" | "portfolio_proof"
-		readonly teacherPortfolioUrl?: string | undefined
-		readonly credentialNote?: string | undefined
-	}) => void
-	readonly onSkipOnboarding?: (() => void) | undefined
-}) {
+}: OnboardingStepperDialogProps) {
 	const { t } = useI18n()
-	const [selectedRole, setSelectedRole] = useState<"student" | "teacher">(
-		profile.accountRole === "teacher" ? "teacher" : "student"
+	const copy = t.onboarding
+	const draftAtom = useMemo(
+		() => Atom.make(createInitialOnboardingDraft(profile)),
+		[open, profile.userId]
 	)
-	const [displayName, setDisplayName] = useState(
-		profile.displayName === "Khách (Chưa đăng nhập)" ? "" : profile.displayName
-	)
-	const [gradeOrTrack, setGradeOrTrack] = useState<StudentGradeTrack>(
-		profile.gradeOrTrack
-	)
-	const [schoolName, setSchoolName] = useState(profile.schoolName)
-	const [focusSubjects, setFocusSubjects] = useState<ReadonlyArray<Subject>>(
-		profile.focusSubjects.length > 0 ? profile.focusSubjects : ["math"]
-	)
-	const [verificationTrack, setVerificationTrack] = useState<
-		"institutional_email" | "portfolio_proof"
-	>(profile.email.endsWith(".edu.vn") ? "institutional_email" : "portfolio_proof")
-	const [teacherEmail, setTeacherEmail] = useState(profile.email)
-	const [teacherDepartment, setTeacherDepartment] = useState(
-		profile.teacherDepartment ?? "Tổ Toán - Tin"
-	)
-	const [teacherPortfolioUrl, setTeacherPortfolioUrl] = useState(
-		profile.teacherPortfolioUrl ?? ""
-	)
-	const [credentialNote, setCredentialNote] = useState("")
-	const [validationError, setValidationError] = useState<string | null>(null)
+	const draft = useAtomValue(draftAtom)
+	const setDraft = useAtomSet(draftAtom)
 
-	const toggleSubject = (subject: Subject) => {
-		setFocusSubjects((prev) => {
-			if (prev.includes(subject)) {
-				return prev.length > 1 ? prev.filter((item) => item !== subject) : prev
-			}
-			return [...prev, subject]
-		})
+	const activeStage = resolveEducationStageForGradeTrack(draft.gradeOrTrack)
+	const stageLabel = formatStageLabel(activeStage, locale)
+	const stageDefaultSubjectList = DEFAULT_ONBOARDING_SUBJECTS_BY_STAGE[
+		activeStage
+	]
+		.map((subject) => formatSubjectLabel(subject, locale))
+		.join(", ")
+	const validationMessage = resolveValidationMessage(
+		draft.validationIssue,
+		copy
+	)
+
+	const handleStepperChange = (nextStep: number) => {
+		if (nextStep === 1 || nextStep === 2 || nextStep === 3) {
+			setDraft((prev) => navigateOnboardingStep(prev, nextStep))
+		}
+	}
+
+	const handleNext = () => {
+		setDraft((prev) => advanceOnboardingStep(prev))
+	}
+
+	const handleBack = () => {
+		setDraft((prev) => goBackOnboardingStep(prev))
 	}
 
 	const handleSubmit = () => {
-		const cleanName =
-			displayName.trim() ||
-			profile.displayName ||
-			(selectedRole === "teacher" ? "Giáo viên STEM" : "Học sinh Ahademy")
-		const cleanSchool = schoolName.trim()
-
-		if (selectedRole === "student") {
-			setValidationError(null)
-			onCompleteStudentOnboarding({
-				displayName: cleanName,
-				gradeOrTrack,
-				schoolName: cleanSchool,
-				focusSubjects
-			})
+		const result = buildOnboardingSubmission(draft, profile)
+		if (!result.ok) {
+			setDraft((prev) => ({
+				...prev,
+				step: result.step,
+				validationIssue: result.issue
+			}))
 			return
 		}
-
-		if (cleanSchool.length < 2) {
-			setValidationError(
-				locale === "en"
-					? "Please enter your school or institution name."
-					: "Vui lòng nhập tên trường học hoặc đơn vị công tác."
-			)
+		setDraft((prev) => ({
+			...prev,
+			validationIssue: null
+		}))
+		if (result.role === "student") {
+			onCompleteStudentOnboarding(result.payload)
 			return
 		}
-
-		const cleanEmail = teacherEmail.trim().toLowerCase() || profile.email
-		if (
-			verificationTrack === "institutional_email" &&
-			!cleanEmail.endsWith(".edu.vn")
-		) {
-			setValidationError(
-				locale === "en"
-					? "Institutional verification requires a school email ending in .edu.vn, or switch to Public Faculty / Portfolio Link."
-					: "Xác thực qua email trường cần đuôi .edu.vn, hoặc chọn phương thức Liên kết danh sách GV / Học liệu công khai."
-			)
-			return
-		}
-
-		if (
-			verificationTrack === "portfolio_proof" &&
-			teacherPortfolioUrl.trim().length < 4 &&
-			credentialNote.trim().length < 4
-		) {
-			setValidationError(
-				locale === "en"
-					? "Please provide a public school directory link, teaching portfolio link, or department introduction."
-					: "Vui lòng nhập liên kết danh sách giáo viên trường, trang học liệu công khai hoặc giới thiệu Tổ bộ môn."
-			)
-			return
-		}
-
-		setValidationError(null)
-		onCompleteTeacherOnboarding({
-			displayName: cleanName,
-			email: cleanEmail,
-			schoolName: cleanSchool,
-			teacherDepartment: teacherDepartment.trim() || "Tổ STEM",
-			focusSubjects,
-			verificationTrack,
-			...(teacherPortfolioUrl.trim().length > 0
-				? { teacherPortfolioUrl: teacherPortfolioUrl.trim() }
-				: {}),
-			...(credentialNote.trim().length > 0
-				? { credentialNote: credentialNote.trim() }
-				: {})
-		})
+		onCompleteTeacherOnboarding(result.payload)
 	}
 
 	return (
-		<section
-			aria-label={
-				locale === "en"
-					? "Academic Role & School Onboarding"
-					: "Thiết lập Vai trò & Hồ sơ Học tập"
-			}
-			data-slot="onboarding-wizard-screen"
-			className="mx-auto w-full max-w-2xl space-y-6"
+		<Dialog.Root
+			open={open}
+			onOpenChange={(nextOpen) => {
+				if (!nextOpen) {
+					onSkipOnboarding?.()
+				}
+			}}
 		>
-			<Card size="sm">
-				<CardHeader className="space-y-2">
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<Badge variant="secondary">
-							{locale === "en"
-								? "Academic Profile Setup"
-								: "Thiết lập Hồ sơ Học tập"}
-						</Badge>
-						<Badge variant="outline">
-							{selectedRole === "teacher"
-								? locale === "en"
-									? "Educator Track"
-									: "Lộ trình Giáo viên / Gia sư"
-								: locale === "en"
-									? "K-12 Student Track"
-									: "Lộ trình Học sinh Phổ thông"}
-						</Badge>
-					</div>
-					<CardTitle className="text-xl font-bold">
-						{locale === "en"
-							? "How are you using Ahademy?"
-							: "Bạn tham gia Ahademy với vai trò nào?"}
-					</CardTitle>
-					<CardDescription>
-						{locale === "en"
-							? "Choose Student to personalize your K-12 stage (Primary, Secondary, or High School) or Teacher to contribute verified STEM solutions."
-							: "Chọn Học sinh để cá nhân hóa lộ trình theo cấp học (Tiểu học, THCS, THPT) hoặc Giáo viên để đóng góp lời giải chuẩn và nhận tích xanh xác thực."}
-					</CardDescription>
-				</CardHeader>
+			<Dialog.Content
+				aria-label={copy.dialogAria}
+				data-slot="onboarding-wizard-screen"
+				className="flex max-h-[88dvh] max-w-xl flex-col overflow-hidden p-0"
+			>
+				<Stepper
+					value={draft.step}
+					onValueChange={handleStepperChange}
+					className="flex min-h-0 flex-1 flex-col space-y-0"
+				>
+					<div className="shrink-0 space-y-4 border-b border-border/70 px-6 pt-6 pb-4">
+						<Dialog.Header>
+							<Dialog.Title>{copy.dialogTitle}</Dialog.Title>
+							<Dialog.Description>{copy.dialogDescription}</Dialog.Description>
+						</Dialog.Header>
 
-				<CardContent className="space-y-5">
-					<div
-						data-slot="onboarding-role-step"
-						className="grid gap-3 sm:grid-cols-2"
-					>
-						<button
-							type="button"
-							data-slot="onboarding-role-student-btn"
-							onClick={() => {
-								setSelectedRole("student")
-								setValidationError(null)
-							}}
-							className={`rounded border-2 p-4 text-left transition-colors ${
-								selectedRole === "student"
-									? "border-primary bg-primary/10"
-									: "border-border bg-background hover:bg-muted/30"
-							}`}
-						>
-							<div className="flex items-center justify-between gap-2">
-								<span className="text-sm font-bold text-foreground">
-									{locale === "en" ? "Student (K-12)" : "Học sinh (Lớp 4 - 12)"}
-								</span>
-								{selectedRole === "student" ? (
-									<Badge variant="default">✓</Badge>
-								) : null}
-							</div>
-							<p className="mt-1 text-xs text-muted-foreground">
-								{locale === "en"
-									? "Interactive labs for Primary & Secondary, plus timed THPT University Entrance Mock Exams."
-									: "Khám phá Mô hình tương tác (Tiểu học & THCS), Suy luận ngược và Phòng thi thử Tốt nghiệp THPT."}
-							</p>
-						</button>
+						<Stepper.Nav aria-label={copy.dialogAria}>
+							<Stepper.Item step={1}>
+								<Stepper.Trigger className="gap-2 px-1 py-0.5">
+									<Stepper.Indicator className="size-7 text-xs">
+										1
+									</Stepper.Indicator>
+									<Stepper.Title className="text-xs sm:text-sm">
+										{copy.stepRole}
+									</Stepper.Title>
+								</Stepper.Trigger>
+								<Stepper.Separator className="min-w-3 sm:min-w-6" />
+							</Stepper.Item>
 
-						<button
-							type="button"
-							data-slot="onboarding-role-teacher-btn"
-							onClick={() => {
-								setSelectedRole("teacher")
-								setValidationError(null)
-							}}
-							className={`rounded border-2 p-4 text-left transition-colors ${
-								selectedRole === "teacher"
-									? "border-primary bg-primary/10"
-									: "border-border bg-background hover:bg-muted/30"
-							}`}
-						>
-							<div className="flex items-center justify-between gap-2">
-								<span className="text-sm font-bold text-foreground">
-									{locale === "en"
-										? "Teacher / Educator"
-										: "Giáo viên / Gia sư STEM"}
-								</span>
-								{selectedRole === "teacher" ? (
-									<Badge variant="default">✓</Badge>
-								) : null}
-							</div>
-							<p className="mt-1 text-xs text-muted-foreground">
-								{locale === "en"
-									? "Verify via school email (.edu.vn) or public teaching portfolio. Never asks for ID cards."
-									: "Xác thực qua email trường (.edu.vn) hoặc hồ sơ học liệu công khai (tuyệt đối không thu thập CCCD)."}
-							</p>
-						</button>
+							<Stepper.Item step={2}>
+								<Stepper.Trigger className="gap-2 px-1 py-0.5">
+									<Stepper.Indicator className="size-7 text-xs">
+										2
+									</Stepper.Indicator>
+									<Stepper.Title className="text-xs sm:text-sm">
+										{draft.role === "teacher"
+											? copy.stepTeacherVerify
+											: copy.stepStudentSchool}
+									</Stepper.Title>
+								</Stepper.Trigger>
+								<Stepper.Separator className="min-w-3 sm:min-w-6" />
+							</Stepper.Item>
+
+							<Stepper.Item step={3}>
+								<Stepper.Trigger className="gap-2 px-1 py-0.5">
+									<Stepper.Indicator className="size-7 text-xs">
+										3
+									</Stepper.Indicator>
+									<Stepper.Title className="text-xs sm:text-sm">
+										{copy.stepSubjects}
+									</Stepper.Title>
+								</Stepper.Trigger>
+							</Stepper.Item>
+						</Stepper.Nav>
 					</div>
 
-					<div className="space-y-4">
-						<div className="space-y-1">
-							<label
-								htmlFor="onboarding-display-name"
-								className="text-xs font-semibold text-foreground"
-							>
-								{locale === "en" ? "Display Name" : "Họ và tên hiển thị"}
-							</label>
-							<Input
-								id="onboarding-display-name"
-								data-slot="onboarding-name-input"
-								value={displayName}
-								onChange={(e) => setDisplayName(e.currentTarget.value)}
-								placeholder={
-									selectedRole === "teacher"
-										? "Ví dụ: Thầy Đỗ Quang Minh"
-										: "Ví dụ: Nguyễn Minh Anh"
-								}
-							/>
-						</div>
-
-						<div className="min-w-0 space-y-1">
-							<label
-								htmlFor="onboarding-school-name"
-								className="text-xs font-semibold text-foreground"
-							>
-								{selectedRole === "teacher"
-									? locale === "en"
-										? "School / Teaching Institution"
-										: "Trường công tác / Đơn vị giảng dạy"
-									: locale === "en"
-										? "School Name (Optional)"
-										: "Trường học (Không bắt buộc)"}
-							</label>
-							<VirtualizedSchoolCombobox
-								id="onboarding-school-name"
-								inputDataSlot="onboarding-school-input"
-								value={schoolName}
-								onValueChange={setSchoolName}
-								gradeOrTrack={
-									selectedRole === "student" ? gradeOrTrack : undefined
-								}
-								locale={locale}
-								placeholder="Ví dụ: THPT Chuyên Bắc Ninh / THCS Cầu Giấy"
-							/>
-						</div>
-					</div>
-
-					{selectedRole === "student" ? (
-						<div data-slot="onboarding-student-step" className="space-y-3">
-							<div className="space-y-1">
-								<label
-									htmlFor="onboarding-grade-select"
-									className="text-xs font-semibold text-foreground"
+					<div className="h-[340px] max-h-[54dvh] overflow-y-auto px-6 py-5">
+						<Stepper.Panel className="pt-0">
+							<Stepper.Content value={1} className="space-y-5">
+								<div
+									data-slot="onboarding-role-step"
+									className="grid gap-3 sm:grid-cols-2"
 								>
-									{locale === "en"
-										? "Current Grade / Exam Prep Track"
-										: "Khối lớp / Lộ trình học tập hiện tại"}
-								</label>
-								<Select.Root
-									value={gradeOrTrack}
-									onValueChange={(nextGrade) => {
-										if (nextGrade !== null) {
-											setGradeOrTrack(nextGrade)
-										}
-									}}
-								>
-									<Select.Trigger
-										id="onboarding-grade-select"
-										data-slot="onboarding-grade-select"
-										aria-label={
-											locale === "en"
-												? "Current Grade / Exam Prep Track"
-												: "Khối lớp / Lộ trình học tập hiện tại"
-										}
-										className="w-full"
-									>
-										<Select.Value>
-											{formatGradeOrTrackLabel(gradeOrTrack, locale)}
-										</Select.Value>
-										<Select.Icon />
-									</Select.Trigger>
-									<Select.Portal>
-										<Select.Positioner>
-											<Select.Popup>
-												<Select.List>
-													{ALL_STUDENT_GRADE_TRACKS.map((grade) => (
-														<Select.Item key={grade} value={grade}>
-															<Select.ItemText>
-																{formatGradeOrTrackLabel(grade, locale)}
-															</Select.ItemText>
-															<Select.ItemIndicator>✓</Select.ItemIndicator>
-														</Select.Item>
-													))}
-												</Select.List>
-											</Select.Popup>
-										</Select.Positioner>
-									</Select.Portal>
-								</Select.Root>
-							</div>
-						</div>
-					) : (
-						<div data-slot="onboarding-teacher-step" className="space-y-4">
-							<div
-								data-slot="teacher-zero-id-notice"
-								className="rounded border border-primary-border/40 bg-primary/10 px-3.5 py-2.5 text-xs text-foreground"
-							>
-								<p className="font-bold">
-									{locale === "en"
-										? "Privacy First • No Government ID Card Required"
-										: "Bảo mật thông tin cá nhân • Không yêu cầu chụp CCCD/CMND"}
-								</p>
-								<p className="mt-0.5 text-muted-foreground">
-									{locale === "en"
-										? "We verify educators via institutional (.edu.vn) email or a public school directory / teaching portfolio link reviewed by Admin."
-										: "Ahademy tuyệt đối không thu thập ảnh chụp CCCD hay giấy tờ định danh cá nhân. Hệ thống xác thực qua email trường (.edu.vn) hoặc liên kết danh sách giáo viên / trang học liệu công khai."}
-								</p>
-							</div>
-
-							<div className="space-y-1.5">
-								<span className="text-xs font-semibold text-foreground">
-									{locale === "en"
-										? "Verification Method:"
-										: "Chọn phương thức xác thực Giáo viên:"}
-								</span>
-								<ButtonGroup
-									aria-label={
-										locale === "en"
-											? "Teacher verification track"
-											: "Phương thức xác thực giáo viên"
-									}
-								>
-									<Button
+									<button
 										type="button"
-										size="xs"
-										data-slot="teacher-track-edu-btn"
-										variant={
-											verificationTrack === "institutional_email"
-												? "default"
-												: "secondary"
-										}
+										data-slot="onboarding-role-student-btn"
+										aria-pressed={draft.role === "student"}
 										onClick={() => {
-											setVerificationTrack("institutional_email")
-											setValidationError(null)
+											setDraft((prev) => selectOnboardingRole(prev, "student"))
 										}}
+										className={`rounded border-2 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+											draft.role === "student"
+												? "border-primary-border bg-primary/10 elevate-primary"
+												: "border-border bg-background hover:bg-muted/30"
+										}`}
 									>
-										{locale === "en"
-											? "1. School Email (.edu.vn)"
-											: "1. Có Email trường học (.edu.vn)"}
-									</Button>
-									<Button
-										type="button"
-										size="xs"
-										data-slot="teacher-track-portfolio-btn"
-										variant={
-											verificationTrack === "portfolio_proof"
-												? "default"
-												: "secondary"
-										}
-										onClick={() => {
-											setVerificationTrack("portfolio_proof")
-											setValidationError(null)
-										}}
-									>
-										{locale === "en"
-											? "2. Personal Email + Public Faculty/Portfolio Link"
-											: "2. Dùng Gmail cá nhân + Liên kết học liệu / Danh sách GV"}
-									</Button>
-								</ButtonGroup>
-							</div>
+										<div className="flex items-start justify-between gap-2">
+											<span className="inline-flex items-center gap-2 text-sm font-bold text-foreground">
+												<GraduationCap
+													className="size-4 shrink-0 text-accent-ink"
+													aria-hidden="true"
+												/>
+												<span>{copy.roleStudentTitle}</span>
+											</span>
+											{draft.role === "student" ? (
+												<span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+													<Check
+														className="size-3 stroke-[3]"
+														aria-hidden="true"
+													/>
+												</span>
+											) : null}
+										</div>
+										<p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+											{copy.roleStudentDesc}
+										</p>
+									</button>
 
-							<div className="grid gap-3 sm:grid-cols-2">
-								<div className="space-y-1">
-									<label
-										htmlFor="onboarding-teacher-dept"
-										className="text-xs font-semibold text-foreground"
+									<button
+										type="button"
+										data-slot="onboarding-role-teacher-btn"
+										aria-pressed={draft.role === "teacher"}
+										onClick={() => {
+											setDraft((prev) => selectOnboardingRole(prev, "teacher"))
+										}}
+										className={`rounded border-2 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+											draft.role === "teacher"
+												? "border-primary-border bg-primary/10 elevate-primary"
+												: "border-border bg-background hover:bg-muted/30"
+										}`}
 									>
-										{locale === "en"
-											? "Subject Department (Tổ bộ môn)"
-											: "Tổ bộ môn phụ trách"}
-									</label>
-									<Input
-										id="onboarding-teacher-dept"
-										data-slot="onboarding-teacher-dept-input"
-										value={teacherDepartment}
-										onChange={(e) =>
-											setTeacherDepartment(e.currentTarget.value)
-										}
-										placeholder="Ví dụ: Tổ Vật lí - Công nghệ / Tổ Toán"
-									/>
+										<div className="flex items-start justify-between gap-2">
+											<span className="inline-flex items-center gap-2 text-sm font-bold text-foreground">
+												<School
+													className="size-4 shrink-0 text-accent-ink"
+													aria-hidden="true"
+												/>
+												<span>{copy.roleTeacherTitle}</span>
+											</span>
+											{draft.role === "teacher" ? (
+												<span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+													<Check
+														className="size-3 stroke-[3]"
+														aria-hidden="true"
+													/>
+												</span>
+											) : null}
+										</div>
+										<p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+											{copy.roleTeacherDesc}
+										</p>
+									</button>
 								</div>
 
-								<div className="space-y-1">
+								<div className="space-y-1.5">
 									<label
-										htmlFor="onboarding-teacher-email"
+										htmlFor="onboarding-display-name"
 										className="text-xs font-semibold text-foreground"
 									>
-										{verificationTrack === "institutional_email"
-											? locale === "en"
-												? "Institutional Email (.edu.vn)"
-												: "Email công vụ của trường (.edu.vn)"
-											: locale === "en"
-												? "Contact Email"
-												: "Email liên hệ"}
+										{copy.displayNameLabel}
 									</label>
 									<Input
-										id="onboarding-teacher-email"
-										data-slot="onboarding-teacher-email-input"
-										value={teacherEmail}
-										onChange={(e) => setTeacherEmail(e.currentTarget.value)}
+										id="onboarding-display-name"
+										data-slot="onboarding-name-input"
+										value={draft.displayName}
+										onChange={(e) => {
+											const nextValue = e.currentTarget.value
+											setDraft((prev) => ({
+												...prev,
+												displayName: nextValue,
+												validationIssue: null
+											}))
+										}}
 										placeholder={
-											verificationTrack === "institutional_email"
-												? "minh.dq@chuyenbacninh.edu.vn"
-												: "minh.teacher@gmail.com"
+											draft.role === "teacher"
+												? copy.displayNamePlaceholderTeacher
+												: copy.displayNamePlaceholderStudent
 										}
 									/>
 								</div>
-							</div>
+							</Stepper.Content>
 
-							{verificationTrack === "portfolio_proof" ? (
-								<div className="space-y-1">
-									<label
-										htmlFor="onboarding-teacher-portfolio"
-										className="text-xs font-semibold text-foreground"
+							<Stepper.Content value={2} className="space-y-4">
+								{draft.role === "student" ? (
+									<div
+										data-slot="onboarding-student-step"
+										className="space-y-4"
 									>
-										{locale === "en"
-											? "Public School Faculty Directory or Teaching Portfolio Link"
-											: "Liên kết danh sách Giáo viên trên web trường / Trang học liệu công khai"}
-									</label>
-									<Input
-										id="onboarding-teacher-portfolio"
-										data-slot="onboarding-teacher-portfolio-input"
-										value={teacherPortfolioUrl}
-										onChange={(e) =>
-											setTeacherPortfolioUrl(e.currentTarget.value)
-										}
-										placeholder="Ví dụ: https://thptchuyenbacninh.edu.vn/co-cau-to-chuc/to-vat-li"
-									/>
-								</div>
-							) : null}
+										<div className="space-y-1.5">
+											<label
+												htmlFor="onboarding-grade-select"
+												className="text-xs font-semibold text-foreground"
+											>
+												{copy.gradeLabel}
+											</label>
+											<Select.Root
+												value={draft.gradeOrTrack}
+												onValueChange={(nextGrade) => {
+													if (nextGrade !== null) {
+														setDraft((prev) =>
+															selectOnboardingGradeTrack(prev, nextGrade)
+														)
+													}
+												}}
+											>
+												<Select.Trigger
+													id="onboarding-grade-select"
+													data-slot="onboarding-grade-select"
+													aria-label={copy.gradeLabel}
+													className="w-full"
+												>
+													<Select.Value>
+														{formatGradeOrTrackLabel(
+															draft.gradeOrTrack,
+															locale
+														)}
+													</Select.Value>
+													<Select.Icon />
+												</Select.Trigger>
+												<Select.Portal>
+													<Select.Positioner className="z-[100]">
+														<Select.Popup>
+															<Select.List>
+																{ALL_STUDENT_GRADE_TRACKS.map((grade) => (
+																	<Select.Item key={grade} value={grade}>
+																		<Select.ItemText>
+																			{formatGradeOrTrackLabel(grade, locale)}
+																		</Select.ItemText>
+																		<Select.ItemIndicator>
+																			✓
+																		</Select.ItemIndicator>
+																	</Select.Item>
+																))}
+															</Select.List>
+														</Select.Popup>
+													</Select.Positioner>
+												</Select.Portal>
+											</Select.Root>
+											<p
+												data-slot="onboarding-stage-preview"
+												className="rounded border border-border/70 bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
+											>
+												{copy.stagePreviewHintFormat(
+													stageLabel,
+													stageDefaultSubjectList
+												)}
+											</p>
+										</div>
 
-							<div className="space-y-1">
-								<label
-									htmlFor="onboarding-teacher-note"
-									className="text-xs font-semibold text-foreground"
-								>
-									{locale === "en"
-										? "Brief Professional Introduction (Optional)"
-										: "Ghi chú giới thiệu chuyên môn cho Admin (Tùy chọn)"}
-								</label>
-								<Input
-									id="onboarding-teacher-note"
-									data-slot="onboarding-teacher-note-input"
-									value={credentialNote}
-									onChange={(e) => setCredentialNote(e.currentTarget.value)}
-									placeholder="Ví dụ: Giáo viên ôn thi HSG & Tốt nghiệp THPT môn Vật lí"
-								/>
-							</div>
-						</div>
-					)}
-
-					<div className="space-y-1.5">
-						<span className="text-xs font-semibold text-foreground">
-							{selectedRole === "teacher"
-								? locale === "en"
-									? "Subjects you teach:"
-									: "Môn học giảng dạy:"
-								: locale === "en"
-									? "Focus STEM Subjects:"
-									: "Môn học trọng tâm:"}
-						</span>
-						<div className="flex flex-wrap items-center gap-1.5">
-							{ONBOARDING_STEM_SUBJECTS.map((subj) => {
-								const isSelected = focusSubjects.includes(subj)
-								return (
-									<Button
-										key={subj}
-										type="button"
-										size="xs"
-										data-slot="onboarding-subject-pill"
-										variant={isSelected ? "default" : "secondary"}
-										className="gap-1.5"
-										onClick={() => toggleSubject(subj)}
+										<div className="min-w-0 space-y-1.5">
+											<label
+												htmlFor="onboarding-school-name"
+												className="text-xs font-semibold text-foreground"
+											>
+												{copy.studentSchoolLabel}
+											</label>
+											<VirtualizedSchoolCombobox
+												id="onboarding-school-name"
+												inputDataSlot="onboarding-school-input"
+												value={draft.schoolName}
+												onValueChange={(nextSchool) => {
+													setDraft((prev) => ({
+														...prev,
+														schoolName: nextSchool,
+														validationIssue: null
+													}))
+												}}
+												gradeOrTrack={draft.gradeOrTrack}
+												locale={locale}
+												placeholder={copy.schoolPlaceholder}
+											/>
+										</div>
+									</div>
+								) : (
+									<div
+										data-slot="onboarding-teacher-step"
+										className="space-y-4"
 									>
-										<span
-											className={
-												isSelected
-													? "inline-flex items-center justify-center rounded-sm bg-background/90 p-0.5"
-													: "inline-flex items-center justify-center"
-											}
+										<div
+											data-slot="teacher-zero-id-notice"
+											className="flex items-start gap-2.5 rounded border border-primary-border/40 bg-primary/10 px-3.5 py-2.5 text-xs text-foreground"
 										>
-											<SubjectIcon subject={subj} size="xs" />
-										</span>
-										<span>{formatSubjectLabel(subj, locale)}</span>
-									</Button>
-								)
-							})}
-						</div>
+											<ShieldCheck
+												className="mt-0.5 size-4 shrink-0 text-accent-ink"
+												aria-hidden="true"
+											/>
+											<div className="space-y-0.5">
+												<p className="font-bold">{copy.teacherPrivacyTitle}</p>
+												<p className="text-muted-foreground">
+													{copy.teacherPrivacyBody}
+												</p>
+											</div>
+										</div>
+
+										<div className="min-w-0 space-y-1.5">
+											<label
+												htmlFor="onboarding-school-name"
+												className="text-xs font-semibold text-foreground"
+											>
+												{copy.teacherSchoolLabel}
+											</label>
+											<VirtualizedSchoolCombobox
+												id="onboarding-school-name"
+												inputDataSlot="onboarding-school-input"
+												value={draft.schoolName}
+												onValueChange={(nextSchool) => {
+													setDraft((prev) => ({
+														...prev,
+														schoolName: nextSchool,
+														validationIssue: null
+													}))
+												}}
+												locale={locale}
+												placeholder={copy.schoolPlaceholder}
+											/>
+										</div>
+
+										<div className="space-y-1.5">
+											<span className="text-xs font-semibold text-foreground">
+												{copy.teacherTrackLabel}
+											</span>
+											<ButtonGroup aria-label={copy.teacherTrackAria}>
+												<Button
+													type="button"
+													size="xs"
+													data-slot="teacher-track-edu-btn"
+													variant={
+														draft.verificationTrack === "institutional_email"
+															? "default"
+															: "secondary"
+													}
+													onClick={() => {
+														setDraft((prev) => ({
+															...prev,
+															verificationTrack: "institutional_email",
+															validationIssue: null
+														}))
+													}}
+												>
+													{copy.teacherTrackEdu}
+												</Button>
+												<Button
+													type="button"
+													size="xs"
+													data-slot="teacher-track-portfolio-btn"
+													variant={
+														draft.verificationTrack === "portfolio_proof"
+															? "default"
+															: "secondary"
+													}
+													onClick={() => {
+														setDraft((prev) => ({
+															...prev,
+															verificationTrack: "portfolio_proof",
+															validationIssue: null
+														}))
+													}}
+												>
+													{copy.teacherTrackPortfolio}
+												</Button>
+											</ButtonGroup>
+										</div>
+
+										<div className="grid gap-3 sm:grid-cols-2">
+											<div className="space-y-1.5">
+												<label
+													htmlFor="onboarding-teacher-dept"
+													className="text-xs font-semibold text-foreground"
+												>
+													{copy.teacherDeptLabel}
+												</label>
+												<Input
+													id="onboarding-teacher-dept"
+													data-slot="onboarding-teacher-dept-input"
+													value={draft.teacherDepartment}
+													onChange={(e) => {
+														const nextDept = e.currentTarget.value
+														setDraft((prev) => ({
+															...prev,
+															teacherDepartment: nextDept,
+															validationIssue: null
+														}))
+													}}
+													placeholder={copy.teacherDeptPlaceholder}
+												/>
+											</div>
+
+											<div className="space-y-1.5">
+												<label
+													htmlFor="onboarding-teacher-email"
+													className="text-xs font-semibold text-foreground"
+												>
+													{draft.verificationTrack === "institutional_email"
+														? copy.teacherEmailEduLabel
+														: copy.teacherEmailContactLabel}
+												</label>
+												<Input
+													id="onboarding-teacher-email"
+													data-slot="onboarding-teacher-email-input"
+													value={draft.teacherEmail}
+													onChange={(e) => {
+														const nextEmail = e.currentTarget.value
+														setDraft((prev) => ({
+															...prev,
+															teacherEmail: nextEmail,
+															validationIssue: null
+														}))
+													}}
+													placeholder={
+														draft.verificationTrack === "institutional_email"
+															? copy.teacherEmailEduPlaceholder
+															: copy.teacherEmailContactPlaceholder
+													}
+												/>
+											</div>
+										</div>
+
+										{draft.verificationTrack === "portfolio_proof" ? (
+											<div className="space-y-1.5">
+												<label
+													htmlFor="onboarding-teacher-portfolio"
+													className="text-xs font-semibold text-foreground"
+												>
+													{copy.teacherPortfolioLabel}
+												</label>
+												<Input
+													id="onboarding-teacher-portfolio"
+													data-slot="onboarding-teacher-portfolio-input"
+													value={draft.teacherPortfolioUrl}
+													onChange={(e) => {
+														const nextUrl = e.currentTarget.value
+														setDraft((prev) => ({
+															...prev,
+															teacherPortfolioUrl: nextUrl,
+															validationIssue: null
+														}))
+													}}
+													placeholder={copy.teacherPortfolioPlaceholder}
+												/>
+											</div>
+										) : null}
+
+										<div className="space-y-1.5">
+											<label
+												htmlFor="onboarding-teacher-note"
+												className="text-xs font-semibold text-foreground"
+											>
+												{copy.teacherNoteLabel}
+											</label>
+											<Input
+												id="onboarding-teacher-note"
+												data-slot="onboarding-teacher-note-input"
+												value={draft.credentialNote}
+												onChange={(e) => {
+													const nextNote = e.currentTarget.value
+													setDraft((prev) => ({
+														...prev,
+														credentialNote: nextNote,
+														validationIssue: null
+													}))
+												}}
+												placeholder={copy.teacherNotePlaceholder}
+											/>
+										</div>
+									</div>
+								)}
+							</Stepper.Content>
+
+							<Stepper.Content value={3} className="space-y-4">
+								<div
+									data-slot="onboarding-subjects-step"
+									className="space-y-4"
+								>
+									<div className="space-y-1">
+										<p className="text-sm font-semibold text-foreground">
+											{draft.role === "teacher"
+												? copy.subjectsHeadingTeacher
+												: copy.subjectsHeadingStudent}
+										</p>
+										<p className="text-xs text-muted-foreground">
+											{copy.subjectsHelper}
+										</p>
+									</div>
+
+									<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+										{ONBOARDING_STEM_SUBJECTS.map((subject) => {
+											const isSelected = draft.focusSubjects.includes(subject)
+											return (
+												<button
+													key={subject}
+													type="button"
+													data-slot="onboarding-subject-pill"
+													data-subject={subject}
+													aria-pressed={isSelected}
+													onClick={() => {
+														setDraft((prev) =>
+															toggleOnboardingSubject(prev, subject)
+														)
+													}}
+													className={`flex items-center justify-between gap-2 rounded border-2 px-3 py-2.5 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+														isSelected
+															? "border-primary-border bg-primary/10 text-foreground elevate-primary"
+															: "border-border bg-background text-foreground hover:bg-muted/30"
+													}`}
+												>
+													<span className="flex min-w-0 items-center gap-2">
+														<SubjectIcon subject={subject} size="sm" />
+														<span className="truncate">
+															{formatSubjectLabel(subject, locale)}
+														</span>
+													</span>
+													{isSelected ? (
+														<Check
+															className="size-3.5 shrink-0 text-accent-ink stroke-[2.5]"
+															aria-hidden="true"
+														/>
+													) : null}
+												</button>
+											)
+										})}
+									</div>
+
+									<p
+										data-slot="onboarding-setup-summary"
+										className="rounded border border-border/70 bg-muted/30 px-3 py-2 text-xs font-medium text-muted-foreground"
+									>
+										{draft.role === "teacher"
+											? copy.summaryTeacherFormat(
+													draft.schoolName.trim() || copy.roleTeacherTitle,
+													draft.focusSubjects.length
+												)
+											: copy.summaryStudentFormat(
+													formatGradeOrTrackLabel(draft.gradeOrTrack, locale),
+													draft.focusSubjects.length
+												)}
+									</p>
+								</div>
+							</Stepper.Content>
+						</Stepper.Panel>
+
+						{validationMessage !== null ? (
+							<div
+								role="alert"
+								data-slot="onboarding-validation-error"
+								className="mt-4 rounded border border-destructive-border/60 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive"
+							>
+								{validationMessage}
+							</div>
+						) : null}
 					</div>
 
-					{validationError !== null ? (
-						<div
-							role="alert"
-							data-slot="onboarding-validation-error"
-							className="rounded border border-destructive-border/60 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive"
-						>
-							{validationError}
+					<Dialog.Footer className="mt-0 flex shrink-0 flex-row items-center justify-between gap-2 border-t border-border/70 bg-muted/20 px-6 py-3.5 sm:flex-row sm:justify-between">
+						<div className="flex items-center gap-2">
+							{draft.step > 1 ? (
+								<Button
+									type="button"
+									size="sm"
+									variant="secondary"
+									data-slot="onboarding-back-btn"
+									onClick={handleBack}
+								>
+									{copy.backButton}
+								</Button>
+							) : null}
+							{onSkipOnboarding !== undefined ? (
+								<Button
+									type="button"
+									size="sm"
+									variant="ghost"
+									data-slot="onboarding-skip-btn"
+									onClick={onSkipOnboarding}
+								>
+									{copy.skipButton}
+								</Button>
+							) : null}
 						</div>
-					) : null}
 
-					<div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-						{onSkipOnboarding !== undefined ? (
+						{draft.step < 3 ? (
 							<Button
 								type="button"
 								size="sm"
-								variant="ghost"
-								data-slot="onboarding-skip-btn"
-								className="-ml-3"
-								onClick={onSkipOnboarding}
+								variant="default"
+								data-slot="onboarding-next-btn"
+								onClick={handleNext}
 							>
-								{t.nav.onboardingSkipButton}
+								{copy.nextButton}
 							</Button>
 						) : (
-							<span />
+							<Button
+								type="button"
+								size="sm"
+								variant="default"
+								data-slot="onboarding-submit-btn"
+								onClick={handleSubmit}
+							>
+								{draft.role === "teacher"
+									? copy.submitTeacherButton
+									: copy.submitStudentButton}
+							</Button>
 						)}
-						<Button
-							type="button"
-							size="sm"
-							variant="default"
-							data-slot="onboarding-submit-btn"
-							onClick={handleSubmit}
-						>
-							{selectedRole === "teacher"
-								? locale === "en"
-									? "Complete Setup & Request Teacher Badge"
-									: "Hoàn tất & Gửi xác thực Giáo viên"
-								: locale === "en"
-									? "Complete Student Setup"
-									: "Hoàn tất thiết lập Học sinh"}
-						</Button>
-					</div>
-				</CardContent>
-			</Card>
-		</section>
+					</Dialog.Footer>
+				</Stepper>
+			</Dialog.Content>
+		</Dialog.Root>
 	)
 }
+
+export const OnboardingWizardScreen = OnboardingStepperDialog

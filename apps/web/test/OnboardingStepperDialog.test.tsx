@@ -1,0 +1,500 @@
+// @vitest-environment jsdom
+import {
+	createDefaultUserAcademicProfile,
+	isGuestAcademicProfile,
+	UserId
+} from "@ahademy/domain"
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { AsyncResult, AtomRegistry } from "effect/reactivity"
+import { afterEach, describe, expect, it } from "vite-plus/test"
+import { AhademyAppShell } from "../src/AhademyAppShell"
+import {
+	advanceOnboardingStep,
+	buildOnboardingSubmission,
+	createInitialOnboardingDraft,
+	DEFAULT_ONBOARDING_SUBJECTS_BY_STAGE,
+	goBackOnboardingStep,
+	navigateOnboardingStep,
+	selectOnboardingGradeTrack,
+	selectOnboardingRole,
+	toggleOnboardingSubject,
+	validateOnboardingStep
+} from "../src/domains/identity/onboarding-model"
+import {
+	completeUserOnboardingInAtoms,
+	dismissUserOnboardingInAtoms,
+	EMPTY_PROGRESS_VIEW_DATA,
+	signInUserInAtoms,
+	studentProgressAtom
+} from "../src/state/ahademy-atoms"
+
+afterEach(() => {
+	cleanup()
+})
+
+function readProfileFromRegistry(registry: AtomRegistry.AtomRegistry) {
+	return AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => EMPTY_PROGRESS_VIEW_DATA
+	).profile
+}
+
+describe("Onboarding Stepper Dialog", () => {
+	it("drives pure model transitions, stage-aware subject defaults, and teacher step validation", () => {
+		const guestProfile = createDefaultUserAcademicProfile(
+			UserId.makeUnsafe("guest")
+		)
+		const initial = createInitialOnboardingDraft(guestProfile)
+		expect(initial.step).toBe(1)
+		expect(initial.displayName).toBe("")
+		expect(initial.hasCustomizedSubjects).toBe(false)
+
+		const primaryDraft = selectOnboardingGradeTrack(initial, "grade_5")
+		expect(primaryDraft.focusSubjects).toEqual(
+			DEFAULT_ONBOARDING_SUBJECTS_BY_STAGE.primary
+		)
+
+		const middleDraft = selectOnboardingGradeTrack(primaryDraft, "grade_8")
+		expect(middleDraft.focusSubjects).toEqual(
+			DEFAULT_ONBOARDING_SUBJECTS_BY_STAGE.middle
+		)
+
+		const customizedDraft = toggleOnboardingSubject(middleDraft, "biology")
+		expect(customizedDraft.hasCustomizedSubjects).toBe(true)
+		expect(customizedDraft.focusSubjects).toContain("biology")
+
+		const afterGradeChange = selectOnboardingGradeTrack(
+			customizedDraft,
+			"grade_12"
+		)
+		expect(afterGradeChange.focusSubjects).toEqual(customizedDraft.focusSubjects)
+
+		const singleSubjectDraft = {
+			...customizedDraft,
+			focusSubjects: ["math"] as const
+		}
+		expect(toggleOnboardingSubject(singleSubjectDraft, "math").focusSubjects).toEqual([
+			"math"
+		])
+
+		const teacherStep1 = selectOnboardingRole(initial, "teacher")
+		const teacherStep2 = advanceOnboardingStep(teacherStep1)
+		expect(teacherStep2.step).toBe(2)
+		expect(teacherStep2.validationIssue).toBeNull()
+
+		const blockedMissingSchool = advanceOnboardingStep(teacherStep2)
+		expect(blockedMissingSchool.step).toBe(2)
+		expect(blockedMissingSchool.validationIssue).toBe("teacher_school_required")
+
+		const jumpBlocked = navigateOnboardingStep(teacherStep1, 3)
+		expect(jumpBlocked.step).toBe(2)
+		expect(jumpBlocked.validationIssue).toBe("teacher_school_required")
+
+		const eduEmailDraft = {
+			...teacherStep2,
+			schoolName: "THPT Chuyên Bắc Ninh",
+			verificationTrack: "institutional_email" as const,
+			teacherEmail: "teacher@gmail.com"
+		}
+		expect(validateOnboardingStep(eduEmailDraft, 2)).toBe(
+			"teacher_edu_email_required"
+		)
+
+		const portfolioDraft = {
+			...teacherStep2,
+			schoolName: "THPT Chuyên Bắc Ninh",
+			verificationTrack: "portfolio_proof" as const,
+			teacherPortfolioUrl: "",
+			credentialNote: ""
+		}
+		expect(validateOnboardingStep(portfolioDraft, 2)).toBe(
+			"teacher_portfolio_required"
+		)
+
+		const backToStep1 = goBackOnboardingStep(blockedMissingSchool)
+		expect(backToStep1.step).toBe(1)
+		expect(backToStep1.validationIssue).toBeNull()
+
+		const validTeacherDraft = {
+			...eduEmailDraft,
+			displayName: "Thầy Đỗ Quang Minh",
+			teacherEmail: "minh.dq@chuyenbacninh.edu.vn"
+		}
+		const teacherStep3 = advanceOnboardingStep(validTeacherDraft)
+		expect(teacherStep3.step).toBe(3)
+		const submission = buildOnboardingSubmission(teacherStep3, guestProfile)
+		expect(submission.ok).toBe(true)
+		if (submission.ok && submission.role === "teacher") {
+			expect(submission.payload.schoolName).toBe("THPT Chuyên Bắc Ninh")
+			expect(submission.payload.email).toBe("minh.dq@chuyenbacninh.edu.vn")
+		}
+	})
+
+	it("completes the 3-step student onboarding dialog over live Home with stage defaults and portaled school selection", async () => {
+		const registry = AtomRegistry.make()
+		signInUserInAtoms(registry, {
+			email: "chau.student@school.edu.vn",
+			displayName: "Châu",
+			isNewUser: true
+		})
+
+		const view = render(
+			<AhademyAppShell initialTab="onboarding" atomRegistry={registry} />
+		)
+
+		expect(
+			view.container.querySelector('[data-slot="learn-hero-section"]')
+		).toBeTruthy()
+		expect(
+			document.querySelector('[data-slot="onboarding-wizard-screen"]')
+		).toBeTruthy()
+		expect(
+			document
+				.querySelector('[data-slot="onboarding-role-student-btn"]')
+				?.getAttribute("aria-pressed")
+		).toBe("true")
+
+		const nameInput = document.querySelector<HTMLInputElement>(
+			'[data-slot="onboarding-name-input"]'
+		)
+		expect(nameInput).toBeTruthy()
+		if (nameInput !== null) {
+			fireEvent.change(nameInput, { target: { value: "Nguyễn Minh Châu" } })
+		}
+
+		const nextBtnStep1 = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-next-btn"]'
+		)
+		expect(nextBtnStep1).toBeTruthy()
+		if (nextBtnStep1 !== null) {
+			fireEvent.click(nextBtnStep1)
+		}
+
+		expect(
+			document.querySelector('[data-slot="onboarding-student-step"]')
+		).toBeTruthy()
+
+		const gradeTrigger = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-grade-select"]'
+		)
+		expect(gradeTrigger).toBeTruthy()
+		if (gradeTrigger !== null) {
+			fireEvent.click(gradeTrigger)
+		}
+
+		await waitFor(() => {
+			const gradeOption = Array.from(
+				document.querySelectorAll<HTMLElement>('[role="option"]')
+			).find((el) => el.textContent?.includes("Tiểu học • Lớp 5"))
+			expect(gradeOption).toBeTruthy()
+			if (gradeOption !== undefined) {
+				fireEvent.pointerDown(gradeOption)
+				fireEvent.click(gradeOption)
+			}
+		})
+
+		await waitFor(() => {
+			expect(
+				document.querySelector('[data-slot="onboarding-stage-preview"]')
+					?.textContent
+			).toContain("Tiểu học")
+		})
+
+		const schoolInput = document.querySelector<HTMLInputElement>(
+			'[data-slot="onboarding-school-input"]'
+		)
+		expect(schoolInput).toBeTruthy()
+		if (schoolInput !== null) {
+			fireEvent.focus(schoolInput)
+			fireEvent.change(schoolInput, { target: { value: "Đoàn Thị Điểm" } })
+		}
+
+		const comboboxPopup = document.querySelector<HTMLElement>(
+			'[data-slot="school-combobox-popup"]'
+		)
+		expect(comboboxPopup).toBeTruthy()
+		expect(comboboxPopup?.parentElement).toBe(document.body)
+		expect(comboboxPopup?.style.position).toBe("fixed")
+
+		const schoolOption = document.querySelector<HTMLButtonElement>(
+			'[data-slot="school-virtual-item"]'
+		)
+		expect(schoolOption).toBeTruthy()
+		const chosenSchoolName =
+			schoolOption?.querySelector("span")?.textContent ?? ""
+		if (schoolOption !== null) {
+			fireEvent.click(schoolOption)
+		}
+
+		expect(
+			document.querySelector('[data-slot="onboarding-wizard-screen"]')
+		).toBeTruthy()
+		expect(schoolInput?.value).toBe(chosenSchoolName)
+
+		const nextBtnStep2 = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-next-btn"]'
+		)
+		expect(nextBtnStep2).toBeTruthy()
+		if (nextBtnStep2 !== null) {
+			fireEvent.click(nextBtnStep2)
+		}
+
+		expect(
+			document.querySelector('[data-slot="onboarding-subjects-step"]')
+		).toBeTruthy()
+		expect(
+			document
+				.querySelector('[data-slot="onboarding-subject-pill"][data-subject="math"]')
+				?.getAttribute("aria-pressed")
+		).toBe("true")
+		expect(
+			document
+				.querySelector(
+					'[data-slot="onboarding-subject-pill"][data-subject="natural_science"]'
+				)
+				?.getAttribute("aria-pressed")
+		).toBe("true")
+		expect(
+			document
+				.querySelector(
+					'[data-slot="onboarding-subject-pill"][data-subject="physics"]'
+				)
+				?.getAttribute("aria-pressed")
+		).toBe("false")
+
+		const informaticsBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-subject-pill"][data-subject="informatics"]'
+		)
+		expect(informaticsBtn).toBeTruthy()
+		if (informaticsBtn !== null) {
+			fireEvent.click(informaticsBtn)
+		}
+
+		const submitBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-submit-btn"]'
+		)
+		expect(submitBtn).toBeTruthy()
+		if (submitBtn !== null) {
+			fireEvent.click(submitBtn)
+		}
+
+		await waitFor(() => {
+			expect(
+				document.querySelector('[data-slot="onboarding-wizard-screen"]')
+			).toBeNull()
+		})
+
+		expect(
+			view.container.querySelector('[data-slot="learn-hero-section"]')
+		).toBeTruthy()
+
+		const updatedProfile = readProfileFromRegistry(registry)
+		expect(updatedProfile?.displayName).toBe("Nguyễn Minh Châu")
+		expect(updatedProfile?.gradeOrTrack).toBe("grade_5")
+		expect(updatedProfile?.schoolName).toBe(chosenSchoolName)
+		expect(updatedProfile?.focusSubjects).toEqual([
+			"math",
+			"natural_science",
+			"informatics"
+		])
+		expect(updatedProfile?.onboardingCompleted).toBe(true)
+	})
+
+	it("validates teacher fields on Step 2 and submits pending teacher verification on Step 3", async () => {
+		const registry = AtomRegistry.make()
+		signInUserInAtoms(registry, {
+			email: "minh.teacher@gmail.com",
+			displayName: "Đỗ Quang Minh",
+			isNewUser: true
+		})
+
+		render(<AhademyAppShell initialTab="onboarding" atomRegistry={registry} />)
+
+		const teacherRoleBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-role-teacher-btn"]'
+		)
+		expect(teacherRoleBtn).toBeTruthy()
+		if (teacherRoleBtn !== null) {
+			fireEvent.click(teacherRoleBtn)
+		}
+
+		const nextStep1 = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-next-btn"]'
+		)
+		if (nextStep1 !== null) {
+			fireEvent.click(nextStep1)
+		}
+
+		expect(
+			document.querySelector('[data-slot="onboarding-teacher-step"]')
+		).toBeTruthy()
+		expect(
+			document.querySelector('[data-slot="teacher-zero-id-notice"]')
+		).toBeTruthy()
+
+		const nextMissingSchool = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-next-btn"]'
+		)
+		if (nextMissingSchool !== null) {
+			fireEvent.click(nextMissingSchool)
+		}
+
+		expect(
+			document.querySelector('[data-slot="onboarding-validation-error"]')
+		).toBeTruthy()
+		expect(
+			document.querySelector('[data-slot="onboarding-teacher-step"]')
+		).toBeTruthy()
+
+		const schoolInput = document.querySelector<HTMLInputElement>(
+			'[data-slot="onboarding-school-input"]'
+		)
+		if (schoolInput !== null) {
+			fireEvent.change(schoolInput, {
+				target: { value: "THPT Chuyên Bắc Ninh" }
+			})
+		}
+
+		const eduTrackBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="teacher-track-edu-btn"]'
+		)
+		if (eduTrackBtn !== null) {
+			fireEvent.click(eduTrackBtn)
+		}
+
+		const emailInput = document.querySelector<HTMLInputElement>(
+			'[data-slot="onboarding-teacher-email-input"]'
+		)
+		if (emailInput !== null) {
+			fireEvent.change(emailInput, {
+				target: { value: "minh.dq@chuyenbacninh.edu.vn" }
+			})
+		}
+
+		const nextStep2 = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-next-btn"]'
+		)
+		if (nextStep2 !== null) {
+			fireEvent.click(nextStep2)
+		}
+
+		expect(
+			document.querySelector('[data-slot="onboarding-subjects-step"]')
+		).toBeTruthy()
+
+		const submitBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-submit-btn"]'
+		)
+		if (submitBtn !== null) {
+			fireEvent.click(submitBtn)
+		}
+
+		await waitFor(() => {
+			expect(
+				document.querySelector('[data-slot="onboarding-wizard-screen"]')
+			).toBeNull()
+		})
+
+		const teacherProfile = readProfileFromRegistry(registry)
+		expect(teacherProfile?.accountRole).toBe("teacher")
+		expect(teacherProfile?.teacherVerificationStatus).toBe("pending")
+		expect(teacherProfile?.schoolName).toBe("THPT Chuyên Bắc Ninh")
+		expect(teacherProfile?.onboardingCompleted).toBe(true)
+	})
+
+	it("auto-opens on Home for new signed-up users, persists Skip, and never elevates guests", async () => {
+		const guestRegistry = AtomRegistry.make()
+		render(<AhademyAppShell initialTab="learn" atomRegistry={guestRegistry} />)
+		expect(
+			document.querySelector('[data-slot="onboarding-wizard-screen"]')
+		).toBeNull()
+
+		dismissUserOnboardingInAtoms(guestRegistry)
+		const guestAfterDismiss = readProfileFromRegistry(guestRegistry)
+		expect(guestAfterDismiss?.onboardingCompleted).toBe(true)
+		expect(guestAfterDismiss?.authStatus).toBe("guest")
+		expect(String(guestAfterDismiss?.userId)).toBe("guest")
+		expect(isGuestAcademicProfile(guestAfterDismiss)).toBe(true)
+		cleanup()
+
+		const newUserRegistry = AtomRegistry.make()
+		signInUserInAtoms(newUserRegistry, {
+			email: "new.student@school.edu.vn",
+			displayName: "Lan Anh",
+			isNewUser: true
+		})
+
+		const view = render(
+			<AhademyAppShell initialTab="learn" atomRegistry={newUserRegistry} />
+		)
+		expect(
+			view.container.querySelector('[data-slot="learn-hero-section"]')
+		).toBeTruthy()
+		expect(
+			document.querySelector('[data-slot="onboarding-wizard-screen"]')
+		).toBeTruthy()
+
+		const skipBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-skip-btn"]'
+		)
+		expect(skipBtn).toBeTruthy()
+		if (skipBtn !== null) {
+			fireEvent.click(skipBtn)
+		}
+
+		await waitFor(() => {
+			expect(
+				document.querySelector('[data-slot="onboarding-wizard-screen"]')
+			).toBeNull()
+		})
+
+		const skippedProfile = readProfileFromRegistry(newUserRegistry)
+		expect(skippedProfile?.onboardingCompleted).toBe(true)
+
+		cleanup()
+		render(<AhademyAppShell initialTab="learn" atomRegistry={newUserRegistry} />)
+		expect(
+			document.querySelector('[data-slot="onboarding-wizard-screen"]')
+		).toBeNull()
+	})
+
+	it("reopens the onboarding stepper dialog over Home from Settings", async () => {
+		const registry = AtomRegistry.make()
+		signInUserInAtoms(registry, {
+			email: "returning@school.edu.vn",
+			displayName: "Trần Gia Bảo",
+			isNewUser: false
+		})
+		completeUserOnboardingInAtoms(registry, {
+			role: "student",
+			displayName: "Trần Gia Bảo",
+			gradeOrTrack: "grade_11",
+			schoolName: "THPT Chu Văn An",
+			focusSubjects: ["math", "physics"]
+		})
+
+		const view = render(
+			<AhademyAppShell initialTab="settings" atomRegistry={registry} />
+		)
+		expect(
+			document.querySelector('[data-slot="onboarding-wizard-screen"]')
+		).toBeNull()
+
+		const reopenBtn = view.container.querySelector<HTMLButtonElement>(
+			'[data-slot="settings-reopen-onboarding-button"]'
+		)
+		expect(reopenBtn).toBeTruthy()
+		if (reopenBtn !== null) {
+			fireEvent.click(reopenBtn)
+		}
+
+		await waitFor(() => {
+			expect(
+				view.container.querySelector('[data-slot="learn-hero-section"]')
+			).toBeTruthy()
+			expect(
+				document.querySelector('[data-slot="onboarding-wizard-screen"]')
+			).toBeTruthy()
+		})
+	})
+})

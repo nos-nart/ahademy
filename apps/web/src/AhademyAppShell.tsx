@@ -70,7 +70,10 @@ import {
 	StudyStudioWorkspace
 } from "./domains/curriculum/study-studio"
 import { AuthLoginScreen } from "./domains/identity/AuthLoginScreen"
-import { OnboardingWizardScreen } from "./domains/identity/OnboardingWizardScreen"
+import {
+	OnboardingStepperDialog,
+	OnboardingWizardScreen
+} from "./domains/identity/OnboardingWizardScreen"
 import {
 	type AhademyTheme,
 	UserSettingsScreen
@@ -95,6 +98,7 @@ import {
 	completeUserOnboardingInAtoms,
 	createCommunityThreadInAtoms,
 	deleteConceptPackFromAtoms,
+	dismissUserOnboardingInAtoms,
 	draftAdminExamAtom,
 	EMPTY_COMMUNITY_VIEW_DATA,
 	EMPTY_PROGRESS_VIEW_DATA,
@@ -144,6 +148,7 @@ export {
 	AuthLoginScreen,
 	evaluateAdminRouteGuard,
 	LearnHeroAndSearch,
+	OnboardingStepperDialog,
 	OnboardingWizardScreen,
 	RealWorldApplicationsView,
 	UserSettingsScreen
@@ -599,7 +604,7 @@ function AhademyAppShellBody({
 			onNavigateTab(tab)
 			return
 		}
-		if (tab === "learn") {
+		if (tab === "learn" || tab === "onboarding") {
 			setSelectedConceptId(undefined)
 		}
 		if (tab === "applications") {
@@ -1013,7 +1018,14 @@ function AhademyAppShellBody({
 	)
 
 	const isHomeFeedView =
-		activeTab === "learn" && selectedConceptId === undefined
+		(activeTab === "learn" || activeTab === "onboarding") &&
+		selectedConceptId === undefined
+
+	const isOnboardingDialogOpen =
+		activeTab === "onboarding" ||
+		(activeTab === "learn" &&
+			!isGuestUser &&
+			activeProfile.onboardingCompleted !== true)
 
 	const todayLocalIsoDate = getTodayLocalIsoDate()
 
@@ -1300,7 +1312,8 @@ function AhademyAppShellBody({
 					data-route-tab={activeTab}
 					className="w-full"
 				>
-					{activeTab === "learn" && isHomeFeedView && (
+					{(activeTab === "learn" || activeTab === "onboarding") &&
+						isHomeFeedView && (
 						<div>
 							<LearnHeroAndSearch
 								locale={locale}
@@ -1615,39 +1628,6 @@ function AhademyAppShellBody({
 							}}
 						/>
 					)}
-
-					{activeTab === "onboarding" && (
-						<OnboardingWizardScreen
-							locale={locale}
-							profile={activeProfile}
-							onCompleteStudentOnboarding={(input) => {
-								completeUserOnboardingInAtoms(registry, {
-									role: "student",
-									...input
-								})
-								void syncOnboardingProfileToAuthServer({
-									name: input.displayName,
-									gradeOrTrack: input.gradeOrTrack,
-									schoolName: input.schoolName,
-									onboardingCompleted: true
-								})
-								selectTab("learn")
-							}}
-							onCompleteTeacherOnboarding={(input) => {
-								completeUserOnboardingInAtoms(registry, {
-									role: "teacher",
-									...input
-								})
-								void syncOnboardingProfileToAuthServer({
-									name: input.displayName,
-									schoolName: input.schoolName,
-									onboardingCompleted: true
-								})
-								selectTab("learn")
-							}}
-							onSkipOnboarding={() => selectTab("learn")}
-						/>
-					)}
 				</div>
 			</main>
 
@@ -1657,6 +1637,48 @@ function AhademyAppShellBody({
 				showAdminNav={isAdminActor}
 				onSelectTab={selectTab}
 				onSelectTheme={setTheme}
+			/>
+
+			<OnboardingStepperDialog
+				open={isOnboardingDialogOpen}
+				locale={locale}
+				profile={activeProfile}
+				onCompleteStudentOnboarding={(input) => {
+					completeUserOnboardingInAtoms(registry, {
+						role: "student",
+						...input
+					})
+					void syncOnboardingProfileToAuthServer({
+						name: input.displayName,
+						gradeOrTrack: input.gradeOrTrack,
+						schoolName: input.schoolName,
+						onboardingCompleted: true
+					})
+					selectTab("learn")
+				}}
+				onCompleteTeacherOnboarding={(input) => {
+					completeUserOnboardingInAtoms(registry, {
+						role: "teacher",
+						...input
+					})
+					void syncOnboardingProfileToAuthServer({
+						name: input.displayName,
+						schoolName: input.schoolName,
+						onboardingCompleted: true
+					})
+					selectTab("learn")
+				}}
+				onSkipOnboarding={() => {
+					dismissUserOnboardingInAtoms(registry)
+					if (!isGuestUser) {
+						void syncOnboardingProfileToAuthServer({
+							onboardingCompleted: true
+						})
+					}
+					if (activeTab === "onboarding") {
+						selectTab("learn")
+					}
+				}}
 			/>
 
 			<AhademyByokDrawerOverlay

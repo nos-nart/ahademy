@@ -977,6 +977,56 @@ export interface I18nMessages {
 		readonly errorGeneric: string
 		readonly submittingLabel: string
 	}
+	readonly onboarding: {
+		readonly dialogAria: string
+		readonly dialogTitle: string
+		readonly dialogDescription: string
+		readonly stepRole: string
+		readonly stepStudentSchool: string
+		readonly stepTeacherVerify: string
+		readonly stepSubjects: string
+		readonly roleStudentTitle: string
+		readonly roleStudentDesc: string
+		readonly roleTeacherTitle: string
+		readonly roleTeacherDesc: string
+		readonly displayNameLabel: string
+		readonly displayNamePlaceholderStudent: string
+		readonly displayNamePlaceholderTeacher: string
+		readonly gradeLabel: string
+		readonly stagePreviewHintFormat: (stage: string, subjects: string) => string
+		readonly studentSchoolLabel: string
+		readonly schoolPlaceholder: string
+		readonly teacherPrivacyTitle: string
+		readonly teacherPrivacyBody: string
+		readonly teacherSchoolLabel: string
+		readonly teacherTrackLabel: string
+		readonly teacherTrackAria: string
+		readonly teacherTrackEdu: string
+		readonly teacherTrackPortfolio: string
+		readonly teacherDeptLabel: string
+		readonly teacherDeptPlaceholder: string
+		readonly teacherEmailEduLabel: string
+		readonly teacherEmailContactLabel: string
+		readonly teacherEmailEduPlaceholder: string
+		readonly teacherEmailContactPlaceholder: string
+		readonly teacherPortfolioLabel: string
+		readonly teacherPortfolioPlaceholder: string
+		readonly teacherNoteLabel: string
+		readonly teacherNotePlaceholder: string
+		readonly subjectsHeadingStudent: string
+		readonly subjectsHeadingTeacher: string
+		readonly subjectsHelper: string
+		readonly summaryStudentFormat: (grade: string, count: number) => string
+		readonly summaryTeacherFormat: (school: string, count: number) => string
+		readonly errorTeacherSchoolRequired: string
+		readonly errorTeacherEduEmailRequired: string
+		readonly errorTeacherPortfolioRequired: string
+		readonly skipButton: string
+		readonly backButton: string
+		readonly nextButton: string
+		readonly submitStudentButton: string
+		readonly submitTeacherButton: string
+	}
 }
 
 export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => {
@@ -2069,6 +2119,76 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			errorNetwork: m.auth_error_network({}, opt),
 			errorGeneric: m.auth_error_generic({}, opt),
 			submittingLabel: m.auth_submitting_label({}, opt)
+		},
+		onboarding: {
+			dialogAria: m.onboarding_dialog_aria({}, opt),
+			dialogTitle: m.onboarding_dialog_title({}, opt),
+			dialogDescription: m.onboarding_dialog_description({}, opt),
+			stepRole: m.onboarding_step_role({}, opt),
+			stepStudentSchool: m.onboarding_step_student_school({}, opt),
+			stepTeacherVerify: m.onboarding_step_teacher_verify({}, opt),
+			stepSubjects: m.onboarding_step_subjects({}, opt),
+			roleStudentTitle: m.onboarding_role_student_title({}, opt),
+			roleStudentDesc: m.onboarding_role_student_desc({}, opt),
+			roleTeacherTitle: m.onboarding_role_teacher_title({}, opt),
+			roleTeacherDesc: m.onboarding_role_teacher_desc({}, opt),
+			displayNameLabel: m.onboarding_display_name_label({}, opt),
+			displayNamePlaceholderStudent:
+				m.onboarding_display_name_placeholder_student({}, opt),
+			displayNamePlaceholderTeacher:
+				m.onboarding_display_name_placeholder_teacher({}, opt),
+			gradeLabel: m.onboarding_grade_label({}, opt),
+			stagePreviewHintFormat: (stage, subjects) =>
+				m.onboarding_stage_preview_hint({ stage, subjects }, opt),
+			studentSchoolLabel: m.onboarding_student_school_label({}, opt),
+			schoolPlaceholder: m.onboarding_school_placeholder({}, opt),
+			teacherPrivacyTitle: m.onboarding_teacher_privacy_title({}, opt),
+			teacherPrivacyBody: m.onboarding_teacher_privacy_body({}, opt),
+			teacherSchoolLabel: m.onboarding_teacher_school_label({}, opt),
+			teacherTrackLabel: m.onboarding_teacher_track_label({}, opt),
+			teacherTrackAria: m.onboarding_teacher_track_aria({}, opt),
+			teacherTrackEdu: m.onboarding_teacher_track_edu({}, opt),
+			teacherTrackPortfolio: m.onboarding_teacher_track_portfolio({}, opt),
+			teacherDeptLabel: m.onboarding_teacher_dept_label({}, opt),
+			teacherDeptPlaceholder: m.onboarding_teacher_dept_placeholder({}, opt),
+			teacherEmailEduLabel: m.onboarding_teacher_email_edu_label({}, opt),
+			teacherEmailContactLabel: m.onboarding_teacher_email_contact_label(
+				{},
+				opt
+			),
+			teacherEmailEduPlaceholder: m.onboarding_teacher_email_edu_placeholder(
+				{},
+				opt
+			),
+			teacherEmailContactPlaceholder:
+				m.onboarding_teacher_email_contact_placeholder({}, opt),
+			teacherPortfolioLabel: m.onboarding_teacher_portfolio_label({}, opt),
+			teacherPortfolioPlaceholder: m.onboarding_teacher_portfolio_placeholder(
+				{},
+				opt
+			),
+			teacherNoteLabel: m.onboarding_teacher_note_label({}, opt),
+			teacherNotePlaceholder: m.onboarding_teacher_note_placeholder({}, opt),
+			subjectsHeadingStudent: m.onboarding_subjects_heading_student({}, opt),
+			subjectsHeadingTeacher: m.onboarding_subjects_heading_teacher({}, opt),
+			subjectsHelper: m.onboarding_subjects_helper({}, opt),
+			summaryStudentFormat: (grade, count) =>
+				m.onboarding_summary_student({ grade, count }, opt),
+			summaryTeacherFormat: (school, count) =>
+				m.onboarding_summary_teacher({ school, count }, opt),
+			errorTeacherSchoolRequired: m.onboarding_error_teacher_school_required(
+				{},
+				opt
+			),
+			errorTeacherEduEmailRequired:
+				m.onboarding_error_teacher_edu_email_required({}, opt),
+			errorTeacherPortfolioRequired:
+				m.onboarding_error_teacher_portfolio_required({}, opt),
+			skipButton: m.onboarding_skip_button({}, opt),
+			backButton: m.onboarding_back_button({}, opt),
+			nextButton: m.onboarding_next_button({}, opt),
+			submitStudentButton: m.onboarding_submit_student_button({}, opt),
+			submitTeacherButton: m.onboarding_submit_teacher_button({}, opt)
 		}
 	}
 }

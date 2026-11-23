@@ -11,8 +11,14 @@ import {
 	type VietnamSchoolEntry,
 	type VietnamSchoolStage
 } from "@ahademy/domain"
-import { useVirtualizer } from "@tanstack/react-virtual"
+import {
+	type Rect,
+	useVirtualizer,
+	type Virtualizer
+} from "@tanstack/react-virtual"
 import * as React from "react"
+import { createPortal } from "react-dom"
+import { type PortalContainer, usePortalContainer } from "../lib/portal-provider"
 import { cn } from "../lib/utils"
 import { Badge } from "./badge"
 import { InputGroup } from "./input-group"
@@ -37,6 +43,88 @@ export interface VirtualizedSchoolComboboxProps {
 const ALL_PROVINCES_VALUE = "__all__"
 const ROW_HEIGHT_PX = 40
 const VIEWPORT_HEIGHT_PX = 240
+const FLIP_THRESHOLD_PX = 220
+const POPUP_OFFSET_PX = 6
+
+const useIsomorphicLayoutEffect =
+	globalThis.document !== undefined ? React.useLayoutEffect : React.useEffect
+
+interface SchoolSearchFilterOptions {
+	province?: string
+	stage?: VietnamSchoolStage
+}
+
+interface ComboboxPopupPosition {
+	readonly top?: number | undefined
+	readonly bottom?: number | undefined
+	readonly left: number
+	readonly width: number
+	readonly placement: "bottom" | "top"
+}
+
+function computeComboboxPopupPosition(
+	container: HTMLElement | null
+): ComboboxPopupPosition | null {
+	if (container === null || globalThis.window === undefined) {
+		return null
+	}
+	const rect = container.getBoundingClientRect()
+	const viewportHeight = globalThis.window.innerHeight
+	const spaceBelow = viewportHeight - rect.bottom
+	const spaceAbove = rect.top
+	if (spaceBelow < FLIP_THRESHOLD_PX && spaceAbove > spaceBelow) {
+		return {
+			bottom: Math.max(8, viewportHeight - rect.top + POPUP_OFFSET_PX),
+			left: rect.left,
+			width: rect.width,
+			placement: "top"
+		}
+	}
+	return {
+		top: rect.bottom + POPUP_OFFSET_PX,
+		left: rect.left,
+		width: rect.width,
+		placement: "bottom"
+	}
+}
+
+function resolvePortalHost(portalContainer: PortalContainer): HTMLElement {
+	if (portalContainer === undefined || portalContainer === null) {
+		return document.body
+	}
+	if ("current" in portalContainer) {
+		return portalContainer.current ?? document.body
+	}
+	return portalContainer
+}
+
+// Fall back to viewport height when a newly portaled scroll host has not been laid out yet.
+function observeComboboxScrollRect(
+	instance: Virtualizer<HTMLDivElement, Element>,
+	cb: (rect: Rect) => void
+): (() => void) | undefined {
+	const element = instance.scrollElement
+	if (element === null) {
+		cb({ width: 320, height: VIEWPORT_HEIGHT_PX })
+		return undefined
+	}
+	const reportRect = () => {
+		const rect = element.getBoundingClientRect()
+		cb({
+			width: rect.width > 0 ? rect.width : 320,
+			height: rect.height > 0 ? rect.height : VIEWPORT_HEIGHT_PX
+		})
+	}
+	reportRect()
+	if (globalThis.ResizeObserver === undefined) {
+		return undefined
+	}
+	const observer = new globalThis.ResizeObserver(reportRect)
+	observer.observe(element)
+	return () => {
+		observer.disconnect()
+	}
+}
 
 interface SchoolComboboxCopy {
 	readonly allProvincesLabel: string
@@ -48,35 +136,34 @@ interface SchoolComboboxCopy {
 	readonly matchingCountFormat: (count: number) => string
 }
 
-const SCHOOL_COMBOBOX_COPY: Readonly<Record<"vi" | "en", SchoolComboboxCopy>> =
-	{
-		vi: {
-			allProvincesLabel: "Tất cả 63 tỉnh / thành",
-			provinceAriaLabel: "Chọn tỉnh hoặc thành phố",
-			emptyText: "Không tìm thấy trường phù hợp",
-			multiLevelBadge: "Liên cấp",
-			allStagesBadge: "Mọi cấp học",
-			stageFilterLabels: {
-				primary: "Tiểu học + Liên cấp",
-				middle: "THCS + Liên cấp",
-				high_school: "THPT + Liên cấp"
-			},
-			matchingCountFormat: (count) => `${count} trường`
+const SCHOOL_COMBOBOX_COPY = {
+	vi: {
+		allProvincesLabel: "Tất cả 63 tỉnh / thành",
+		provinceAriaLabel: "Chọn tỉnh hoặc thành phố",
+		emptyText: "Không tìm thấy trường phù hợp",
+		multiLevelBadge: "Liên cấp",
+		allStagesBadge: "Mọi cấp học",
+		stageFilterLabels: {
+			primary: "Tiểu học + Liên cấp",
+			middle: "THCS + Liên cấp",
+			high_school: "THPT + Liên cấp"
 		},
-		en: {
-			allProvincesLabel: "All 63 provinces / cities",
-			provinceAriaLabel: "Select province or city",
-			emptyText: "No matching schools found",
-			multiLevelBadge: "K-12 / Multi-level",
-			allStagesBadge: "All stages",
-			stageFilterLabels: {
-				primary: "Primary + Multi-level",
-				middle: "Middle + Multi-level",
-				high_school: "High School + Multi-level"
-			},
-			matchingCountFormat: (count) => `${count} schools`
-		}
+		matchingCountFormat: (count: number) => `${count} trường`
+	},
+	en: {
+		allProvincesLabel: "All 63 provinces / cities",
+		provinceAriaLabel: "Select province or city",
+		emptyText: "No matching schools found",
+		multiLevelBadge: "K-12 / Multi-level",
+		allStagesBadge: "All stages",
+		stageFilterLabels: {
+			primary: "Primary + Multi-level",
+			middle: "Middle + Multi-level",
+			high_school: "High School + Multi-level"
+		},
+		matchingCountFormat: (count: number) => `${count} schools`
 	}
+} as const satisfies Record<"vi" | "en", SchoolComboboxCopy>
 
 export function VirtualizedSchoolCombobox({
 	id,
@@ -105,8 +192,12 @@ export function VirtualizedSchoolCombobox({
 	})
 	const [showAllStagesOverride, setShowAllStagesOverride] =
 		React.useState(false)
+	const [popupPosition, setPopupPosition] =
+		React.useState<ComboboxPopupPosition | null>(null)
 
+	const portalContainer = usePortalContainer()
 	const containerRef = React.useRef<HTMLDivElement>(null)
+	const popupRef = React.useRef<HTMLDivElement>(null)
 	const scrollParentRef = React.useRef<HTMLDivElement>(null)
 	const listboxId = React.useId()
 
@@ -158,12 +249,14 @@ export function VirtualizedSchoolCombobox({
 				)
 			})
 		}
-		return searchVietnamSchools(effectiveSearchQuery, {
-			...(activeProvinceFilter !== undefined
-				? { province: activeProvinceFilter }
-				: {}),
-			...(activeStageFilter !== undefined ? { stage: activeStageFilter } : {})
-		})
+		const searchOptions: SchoolSearchFilterOptions = {}
+		if (activeProvinceFilter !== undefined) {
+			searchOptions.province = activeProvinceFilter
+		}
+		if (activeStageFilter !== undefined) {
+			searchOptions.stage = activeStageFilter
+		}
+		return searchVietnamSchools(effectiveSearchQuery, searchOptions)
 	}, [schools, effectiveSearchQuery, activeProvinceFilter, activeStageFilter])
 
 	const rowVirtualizer = useVirtualizer({
@@ -171,27 +264,51 @@ export function VirtualizedSchoolCombobox({
 		getScrollElement: () => scrollParentRef.current,
 		estimateSize: () => ROW_HEIGHT_PX,
 		overscan: 5,
-		initialRect: { width: 320, height: VIEWPORT_HEIGHT_PX }
+		initialRect: { width: 320, height: VIEWPORT_HEIGHT_PX },
+		observeElementRect: observeComboboxScrollRect
 	})
 
+	const updatePopupPosition = React.useCallback(() => {
+		setPopupPosition(computeComboboxPopupPosition(containerRef.current))
+	}, [])
+
+	useIsomorphicLayoutEffect(() => {
+		if (!isOpen || globalThis.window === undefined) {
+			return
+		}
+		updatePopupPosition()
+		globalThis.window.addEventListener("resize", updatePopupPosition)
+		globalThis.window.addEventListener("scroll", updatePopupPosition, true)
+		return () => {
+			globalThis.window.removeEventListener("resize", updatePopupPosition)
+			globalThis.window.removeEventListener("scroll", updatePopupPosition, true)
+		}
+	}, [isOpen, updatePopupPosition])
+
 	React.useEffect(() => {
-		if (!isOpen) {
+		if (!isOpen || globalThis.document === undefined) {
 			return
 		}
 		const handlePointerDownOutside = (event: MouseEvent) => {
 			const target = event.target
-			if (
-				containerRef.current !== null &&
-				target instanceof Node &&
-				!containerRef.current.contains(target)
-			) {
+			if (!(target instanceof Node)) {
+				return
+			}
+			const insideContainer =
+				containerRef.current !== null && containerRef.current.contains(target)
+			const insidePopup =
+				popupRef.current !== null && popupRef.current.contains(target)
+			if (!insideContainer && !insidePopup) {
 				setIsOpen(false)
 				setIsTypingQuery(false)
 			}
 		}
-		document.addEventListener("mousedown", handlePointerDownOutside)
+		globalThis.document.addEventListener("mousedown", handlePointerDownOutside)
 		return () => {
-			document.removeEventListener("mousedown", handlePointerDownOutside)
+			globalThis.document.removeEventListener(
+				"mousedown",
+				handlePointerDownOutside
+			)
 		}
 	}, [isOpen])
 
@@ -203,6 +320,189 @@ export function VirtualizedSchoolCombobox({
 	}
 
 	const virtualItems = rowVirtualizer.getVirtualItems()
+	const canPortal = globalThis.document !== undefined
+	const activePopupPosition = canPortal
+		? (popupPosition ?? computeComboboxPopupPosition(containerRef.current))
+		: null
+
+	let portalStyle: React.CSSProperties | undefined
+	if (canPortal && activePopupPosition !== null) {
+		portalStyle = {
+			position: "fixed",
+			left: `${activePopupPosition.left}px`,
+			width: `${activePopupPosition.width}px`
+		}
+		if (activePopupPosition.top !== undefined) {
+			portalStyle.top = `${activePopupPosition.top}px`
+		}
+		if (activePopupPosition.bottom !== undefined) {
+			portalStyle.bottom = `${activePopupPosition.bottom}px`
+		}
+	}
+
+	const provinceSelectContent = (
+		<Select.Positioner>
+			<Select.Popup className="max-h-64 overflow-y-auto">
+				<Select.List>
+					<Select.Item value={ALL_PROVINCES_VALUE}>
+						<Select.ItemText>{copy.allProvincesLabel}</Select.ItemText>
+						<Select.ItemIndicator>✓</Select.ItemIndicator>
+					</Select.Item>
+					{VIETNAM_PROVINCES.map((prov) => (
+						<Select.Item key={prov} value={prov}>
+							<Select.ItemText>{prov}</Select.ItemText>
+							<Select.ItemIndicator>✓</Select.ItemIndicator>
+						</Select.Item>
+					))}
+				</Select.List>
+			</Select.Popup>
+		</Select.Positioner>
+	)
+
+	const popupNode = isOpen ? (
+		<div
+			ref={popupRef}
+			data-slot="school-combobox-popup"
+			data-placement={activePopupPosition?.placement ?? "bottom"}
+			style={portalStyle}
+			className={cn(
+				canPortal
+					? "pointer-events-auto fixed z-[120]"
+					: "absolute top-full left-0 z-[100] mt-1.5 w-full",
+				activePopupPosition?.placement === "top" ? "origin-bottom" : "origin-top",
+				"overflow-hidden rounded border border-border bg-popover text-popover-foreground elevate-muted transition-[transform,opacity] duration-150 ease-[var(--ease-out)] starting:-translate-y-0.5 starting:scale-[0.96] starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100"
+			)}
+		>
+			<div
+				data-slot="school-combobox-filter-bar"
+				className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-2.5 py-1.5 text-[11px]"
+			>
+				<div className="flex flex-wrap items-center gap-1.5">
+					{activeProvinceFilter !== undefined ? (
+						<Badge variant="secondary" className="text-[10px]">
+							{activeProvinceFilter}
+						</Badge>
+					) : null}
+					{derivedStage !== undefined ? (
+						<button
+							type="button"
+							data-slot="school-stage-filter-badge"
+							onMouseDown={(e) => {
+								e.preventDefault()
+							}}
+							onClick={() => {
+								setShowAllStagesOverride((prev) => !prev)
+							}}
+							className="inline-flex items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:bg-accent"
+						>
+							<span>
+								{activeStageFilter !== undefined
+									? copy.stageFilterLabels[activeStageFilter]
+									: copy.allStagesBadge}
+							</span>
+						</button>
+					) : null}
+				</div>
+				<span
+					data-slot="school-combobox-count"
+					className="text-[10px] font-medium text-muted-foreground"
+				>
+					{copy.matchingCountFormat(filteredSchools.length)}
+				</span>
+			</div>
+
+			{filteredSchools.length === 0 ? (
+				<div
+					data-slot="school-combobox-empty"
+					className="px-3 py-4 text-center text-xs text-muted-foreground"
+				>
+					{emptyText ?? copy.emptyText}
+				</div>
+			) : (
+				<div
+					id={listboxId}
+					ref={scrollParentRef}
+					role="listbox"
+					data-slot="school-virtual-scroll"
+					style={{
+						maxHeight: `${VIEWPORT_HEIGHT_PX}px`,
+						overflowY: "auto"
+					}}
+					className="w-full p-1"
+				>
+					<div
+						data-slot="school-virtual-list"
+						style={{
+							height: `${rowVirtualizer.getTotalSize()}px`,
+							width: "100%",
+							position: "relative"
+						}}
+					>
+						{virtualItems.map((virtualRow) => {
+							const school = filteredSchools[virtualRow.index]
+							if (school === undefined) {
+								return null
+							}
+							const isSelected = school.name === value
+							const isHighlighted = virtualRow.index === highlightedIndex
+							return (
+								<button
+									key={school.id}
+									id={`${listboxId}-opt-${virtualRow.index}`}
+									type="button"
+									role="option"
+									aria-selected={isSelected}
+									data-slot="school-virtual-item"
+									data-index={virtualRow.index}
+									data-multi-level={school.isMultiLevel ? "true" : "false"}
+									onMouseEnter={() => setHighlightedIndex(virtualRow.index)}
+									onMouseDown={(e) => {
+										e.preventDefault()
+									}}
+									onClick={() => {
+										handleSelectSchool(school)
+									}}
+									style={{
+										position: "absolute",
+										top: 0,
+										left: 0,
+										width: "100%",
+										height: `${virtualRow.size}px`,
+										transform: `translateY(${virtualRow.start}px)`
+									}}
+									className={cn(
+										"flex items-center justify-between gap-2 rounded-sm px-2.5 text-left text-xs transition-colors",
+										isHighlighted || isSelected
+											? "bg-accent font-semibold text-accent-foreground"
+											: "text-foreground hover:bg-accent/60"
+									)}
+								>
+									<span className="truncate">{school.name}</span>
+									<div className="flex shrink-0 items-center gap-1">
+										{school.isMultiLevel ? (
+											<Badge
+												variant="secondary"
+												data-slot="school-multilevel-badge"
+												className="text-[10px] font-normal"
+											>
+												{copy.multiLevelBadge}
+											</Badge>
+										) : null}
+										<Badge
+											variant="outline"
+											className="text-[10px] font-normal"
+										>
+											{school.province}
+										</Badge>
+									</div>
+								</button>
+							)
+						})}
+					</div>
+				</div>
+			)}
+		</div>
+	) : null
 
 	return (
 		<div
@@ -238,24 +538,13 @@ export function VirtualizedSchoolCombobox({
 						</Select.Value>
 						<Select.Icon />
 					</Select.Trigger>
-					<Select.Portal>
-						<Select.Positioner>
-							<Select.Popup className="max-h-64 overflow-y-auto">
-								<Select.List>
-									<Select.Item value={ALL_PROVINCES_VALUE}>
-										<Select.ItemText>{copy.allProvincesLabel}</Select.ItemText>
-										<Select.ItemIndicator>✓</Select.ItemIndicator>
-									</Select.Item>
-									{VIETNAM_PROVINCES.map((prov) => (
-										<Select.Item key={prov} value={prov}>
-											<Select.ItemText>{prov}</Select.ItemText>
-											<Select.ItemIndicator>✓</Select.ItemIndicator>
-										</Select.Item>
-									))}
-								</Select.List>
-							</Select.Popup>
-						</Select.Positioner>
-					</Select.Portal>
+					{portalContainer !== undefined ? (
+						<Select.Portal container={portalContainer}>
+							{provinceSelectContent}
+						</Select.Portal>
+					) : (
+						<Select.Portal>{provinceSelectContent}</Select.Portal>
+					)}
 				</Select.Root>
 
 				<InputGroup className="w-full min-w-0">
@@ -308,6 +597,7 @@ export function VirtualizedSchoolCombobox({
 								}
 							} else if (e.key === "Escape" && isOpen) {
 								e.preventDefault()
+								e.stopPropagation()
 								setIsOpen(false)
 								setIsTypingQuery(false)
 							}
@@ -335,141 +625,11 @@ export function VirtualizedSchoolCombobox({
 				</InputGroup>
 			</div>
 
-			{isOpen ? (
-				<div
-					data-slot="school-combobox-popup"
-					className="absolute top-full left-0 z-[100] mt-1.5 w-full origin-top overflow-hidden rounded border border-border bg-popover text-popover-foreground elevate-muted transition-[transform,opacity] duration-150 ease-[var(--ease-out)] starting:-translate-y-0.5 starting:scale-[0.96] starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100"
-				>
-					<div
-						data-slot="school-combobox-filter-bar"
-						className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-2.5 py-1.5 text-[11px]"
-					>
-						<div className="flex flex-wrap items-center gap-1.5">
-							{activeProvinceFilter !== undefined ? (
-								<Badge variant="secondary" className="text-[10px]">
-									{activeProvinceFilter}
-								</Badge>
-							) : null}
-							{derivedStage !== undefined ? (
-								<button
-									type="button"
-									data-slot="school-stage-filter-badge"
-									onMouseDown={(e) => {
-										e.preventDefault()
-									}}
-									onClick={() => {
-										setShowAllStagesOverride((prev) => !prev)
-									}}
-									className="inline-flex items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:bg-accent"
-								>
-									<span>
-										{activeStageFilter !== undefined
-											? copy.stageFilterLabels[activeStageFilter]
-											: copy.allStagesBadge}
-									</span>
-								</button>
-							) : null}
-						</div>
-						<span
-							data-slot="school-combobox-count"
-							className="text-[10px] font-medium text-muted-foreground"
-						>
-							{copy.matchingCountFormat(filteredSchools.length)}
-						</span>
-					</div>
-
-					{filteredSchools.length === 0 ? (
-						<div
-							data-slot="school-combobox-empty"
-							className="px-3 py-4 text-center text-xs text-muted-foreground"
-						>
-							{emptyText ?? copy.emptyText}
-						</div>
-					) : (
-						<div
-							id={listboxId}
-							ref={scrollParentRef}
-							role="listbox"
-							data-slot="school-virtual-scroll"
-							style={{
-								maxHeight: `${VIEWPORT_HEIGHT_PX}px`,
-								overflowY: "auto"
-							}}
-							className="w-full p-1"
-						>
-							<div
-								data-slot="school-virtual-list"
-								style={{
-									height: `${rowVirtualizer.getTotalSize()}px`,
-									width: "100%",
-									position: "relative"
-								}}
-							>
-								{virtualItems.map((virtualRow) => {
-									const school = filteredSchools[virtualRow.index]
-									if (school === undefined) {
-										return null
-									}
-									const isSelected = school.name === value
-									const isHighlighted = virtualRow.index === highlightedIndex
-									return (
-										<button
-											key={school.id}
-											id={`${listboxId}-opt-${virtualRow.index}`}
-											type="button"
-											role="option"
-											aria-selected={isSelected}
-											data-slot="school-virtual-item"
-											data-index={virtualRow.index}
-											data-multi-level={school.isMultiLevel ? "true" : "false"}
-											onMouseEnter={() => setHighlightedIndex(virtualRow.index)}
-											onMouseDown={(e) => {
-												e.preventDefault()
-											}}
-											onClick={() => {
-												handleSelectSchool(school)
-											}}
-											style={{
-												position: "absolute",
-												top: 0,
-												left: 0,
-												width: "100%",
-												height: `${virtualRow.size}px`,
-												transform: `translateY(${virtualRow.start}px)`
-											}}
-											className={cn(
-												"flex items-center justify-between gap-2 rounded-sm px-2.5 text-left text-xs transition-colors",
-												isHighlighted || isSelected
-													? "bg-accent font-semibold text-accent-foreground"
-													: "text-foreground hover:bg-accent/60"
-											)}
-										>
-											<span className="truncate">{school.name}</span>
-											<div className="flex shrink-0 items-center gap-1">
-												{school.isMultiLevel ? (
-													<Badge
-														variant="secondary"
-														data-slot="school-multilevel-badge"
-														className="text-[10px] font-normal"
-													>
-														{copy.multiLevelBadge}
-													</Badge>
-												) : null}
-												<Badge
-													variant="outline"
-													className="text-[10px] font-normal"
-												>
-													{school.province}
-												</Badge>
-											</div>
-										</button>
-									)
-								})}
-							</div>
-						</div>
-					)}
-				</div>
-			) : null}
+			{popupNode !== null
+				? canPortal
+					? createPortal(popupNode, resolvePortalHost(portalContainer))
+					: popupNode
+				: null}
 		</div>
 	)
 }

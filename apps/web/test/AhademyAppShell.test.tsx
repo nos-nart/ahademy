@@ -859,11 +859,12 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		const onboardingHtml = renderToStaticMarkup(
 			<AhademyAppShell initialTab="onboarding" atomRegistry={registry} />
 		)
+		expect(onboardingHtml).toContain('data-slot="learn-hero-section"')
 		expect(onboardingHtml).toContain('data-slot="onboarding-wizard-screen"')
 		expect(onboardingHtml).toContain('data-slot="onboarding-role-student-btn"')
 		expect(onboardingHtml).toContain('data-slot="onboarding-role-teacher-btn"')
-		expect(onboardingHtml).toContain('data-slot="onboarding-student-step"')
-		expect(onboardingHtml).toContain('data-slot="onboarding-grade-select"')
+		expect(onboardingHtml).toContain('data-slot="onboarding-next-btn"')
+		expect(onboardingHtml).toContain('data-slot="onboarding-skip-btn"')
 
 		completeUserOnboardingInAtoms(registry, {
 			role: "student",

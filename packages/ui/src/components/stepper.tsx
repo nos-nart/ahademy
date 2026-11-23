@@ -266,7 +266,20 @@ const StepperTrigger = React.forwardRef<HTMLButtonElement, StepperTriggerProps>(
 
 		const btnRef = React.useRef<HTMLButtonElement | null>(null);
 
-		React.useImperativeHandle(ref, () => btnRef.current as HTMLButtonElement);
+		const handleButtonRef = React.useCallback(
+			(node: HTMLButtonElement | null) => {
+				btnRef.current = node;
+				if (ref === null) {
+					return;
+				}
+				if ("current" in ref) {
+					ref.current = node;
+				} else {
+					ref(node);
+				}
+			},
+			[ref],
+		);
 
 		React.useEffect(() => {
 			if (btnRef.current) {
@@ -315,13 +328,13 @@ const StepperTrigger = React.forwardRef<HTMLButtonElement, StepperTriggerProps>(
 
 		return (
 			<button
-				ref={btnRef}
+				ref={handleButtonRef}
 				type="button"
 				role="tab"
 				id={id}
 				aria-selected={isSelected}
 				aria-controls={panelId}
-				tabIndex={typeof tabIndex === "number" ? tabIndex : isSelected ? 0 : -1}
+				tabIndex={tabIndex !== undefined ? tabIndex : isSelected ? 0 : -1}
 				data-slot="stepper-trigger"
 				data-state={state}
 				data-loading={isLoading ? "true" : undefined}
@@ -335,7 +348,7 @@ const StepperTrigger = React.forwardRef<HTMLButtonElement, StepperTriggerProps>(
 				onKeyDown={handleKeyDown}
 				className={cn(
 					"inline-flex cursor-pointer items-center gap-3 rounded text-left transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out outline-none",
-					"focus-visible:border-primary-border focus-visible:elevate-primary",
+					"focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
 					"disabled:cursor-not-allowed disabled:opacity-50",
 					className,
 				)}
