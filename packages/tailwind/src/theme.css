@@ -7,6 +7,7 @@
 @source "../../domain/src/domains/schedule";
 @source "../../../apps/web/src";
 
+@custom-variant dark (&:where(.dark, .dark *));
 @custom-variant not-disabled (&:not(:disabled));
 
 @layer base {
@@ -42,6 +43,11 @@
 	h1,
 	h2 {
 		font-family: var(--font-display);
+		text-wrap: balance;
+	}
+
+	p {
+		text-wrap: pretty;
 	}
 
 	button:not(:disabled),

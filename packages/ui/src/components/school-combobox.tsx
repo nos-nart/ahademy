@@ -338,7 +338,7 @@ export function VirtualizedSchoolCombobox({
 			{isOpen ? (
 				<div
 					data-slot="school-combobox-popup"
-					className="absolute top-full left-0 z-[100] mt-1.5 w-full overflow-hidden rounded border-2 border-border bg-background text-foreground elevate-muted"
+					className="absolute top-full left-0 z-[100] mt-1.5 w-full origin-top overflow-hidden rounded border border-border bg-popover text-popover-foreground elevate-muted transition-[transform,opacity] duration-150 ease-[var(--ease-out)] starting:-translate-y-0.5 starting:scale-[0.96] starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100"
 				>
 					<div
 						data-slot="school-combobox-filter-bar"

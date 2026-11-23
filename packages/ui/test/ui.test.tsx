@@ -40,6 +40,8 @@ import {
 	ResizablePanelGroup,
 	resolveTreeKeyCommand,
 	Stack,
+	SubjectIcon,
+	type SubjectIconKind,
 	Text,
 	Textarea,
 	Tree,
@@ -1003,6 +1005,32 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			renderedPaths.add(html)
 		}
 		expect(renderedPaths.size).toBe(6)
+	})
+
+	it("renders distinct multi-color SVG icons for all 7 STEM subjects plus general with aria-hidden and size presets", () => {
+		const subjects: ReadonlyArray<SubjectIconKind> = [
+			"math",
+			"physics",
+			"chemistry",
+			"biology",
+			"natural_science",
+			"informatics",
+			"technology",
+			"general"
+		]
+		const renderedSvgs = new Set<string>()
+		for (const subject of subjects) {
+			const html = renderToStaticMarkup(
+				<SubjectIcon subject={subject} size="md" />
+			)
+			expect(html).toContain('data-slot="subject-icon"')
+			expect(html).toContain(`data-subject="${subject}"`)
+			expect(html).toContain('aria-hidden="true"')
+			expect(html).toContain("size-5")
+			expect(html).toMatch(/#[0-9A-Fa-f]{6}/)
+			renderedSvgs.add(html)
+		}
+		expect(renderedSvgs.size).toBe(8)
 	})
 
 	it("sanitizes React 19 / Redact guillemet useId values via toSvgSafeId and prevents colon-only useId stripping in SVG callers", () => {

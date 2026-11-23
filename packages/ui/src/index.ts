@@ -1,6 +1,12 @@
 export { toSvgSafeId } from "./lib/utils";
 export { AiProviderIcon } from "./components/ai-provider-icon";
 export type { AiProviderIconKind, AiProviderIconProps } from "./components/ai-provider-icon";
+export { SubjectIcon } from "./components/subject-icon";
+export type {
+	SubjectIconKind,
+	SubjectIconProps,
+	SubjectIconSize,
+} from "./components/subject-icon";
 
 export { Button, buttonVariants } from "./components/button";
 export type { ButtonProps } from "./components/button";

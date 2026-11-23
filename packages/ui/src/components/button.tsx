@@ -51,7 +51,7 @@ export const buttonVariants = tv({
 				"focus:not-hover:not-disabled:bg-accent focus:not-hover:not-disabled:text-accent-foreground",
 			],
 			link: [
-				"text-primary-border underline-offset-4",
+				"text-accent-ink underline-offset-4",
 				"hover:not-disabled:underline",
 				"focus:not-hover:not-disabled:underline",
 				"border-transparent",

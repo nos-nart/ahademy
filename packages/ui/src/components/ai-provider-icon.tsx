@@ -49,17 +49,10 @@ export function AiProviderIcon({ provider, className, ...props }: AiProviderIcon
 					{...props}
 				>
 					<defs>
-						<linearGradient
-							id={gradientId}
-							x1="2"
-							y1="2"
-							x2="22"
-							y2="22"
-							gradientUnits="userSpaceOnUse"
-						>
-							<stop offset="0%" stopColor="#4285F4" />
-							<stop offset="52%" stopColor="#9B72CB" />
-							<stop offset="100%" stopColor="#D96570" />
+						<linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+							<stop offset="0%" style={{ stopColor: "#4285F4" }} />
+							<stop offset="52%" style={{ stopColor: "#9B72CB" }} />
+							<stop offset="100%" style={{ stopColor: "#D96570" }} />
 						</linearGradient>
 					</defs>
 					<path d={GEMINI_PATH} fill={`url(#${gradientId})`} />

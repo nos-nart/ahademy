@@ -237,9 +237,9 @@ export function StemMarkdownEditor({
 							focusToolbarButtonAt(STEM_MARKDOWN_SNIPPETS.length - 1)
 						}
 					}}
-					className="flex shrink-0 items-center overflow-x-auto border-b border-border/80 bg-background px-5 pb-2.5 pt-0.5"
+					className="flex shrink-0 items-center border-b border-border/80 bg-background px-5 pb-2.5 pt-0.5"
 				>
-					<ButtonGroup className="shrink-0">
+					<ButtonGroup className="flex-wrap gap-y-1 max-w-full">
 						{STEM_MARKDOWN_SNIPPETS.map((snippet, index) => (
 							<Button
 								key={snippet.id}

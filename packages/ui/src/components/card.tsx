@@ -13,7 +13,7 @@ function Card({
 			data-slot="card"
 			data-size={size}
 			className={cn(
-				"group/card flex flex-col gap-6 overflow-hidden rounded border-2 border-border bg-background py-6 text-sm text-foreground",
+				"group/card flex flex-col gap-6 overflow-hidden rounded border border-border/80 bg-card py-6 text-sm text-card-foreground",
 				"has-[>img:first-child]:pt-0 *:[img:first-child]:rounded-t *:[img:last-child]:rounded-b",
 				"data-[size=sm]:gap-4 data-[size=sm]:py-4",
 				"elevate elevate-muted",

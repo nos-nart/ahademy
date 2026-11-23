@@ -39,7 +39,11 @@ export function UiSwipeDeckCard({
 	swipeThresholdPx = 72,
 	enableGlobalShortcuts = true
 }: UiSwipeDeckCardProps) {
-	const dragStartRef = React.useRef<{ readonly x: number; readonly y: number } | null>(null)
+	const dragStartRef = React.useRef<{
+		readonly x: number
+		readonly y: number
+		readonly timeStamp: number
+	} | null>(null)
 	const [dragOffsetX, setDragOffsetX] = React.useState(0)
 
 	const handlersRef = React.useRef({
@@ -111,7 +115,11 @@ export function UiSwipeDeckCard({
 				if (event.pointerType === "mouse" && event.button !== 0) {
 					return
 				}
-				dragStartRef.current = { x: event.clientX, y: event.clientY }
+				dragStartRef.current = {
+					x: event.clientX,
+					y: event.clientY,
+					timeStamp: event.timeStamp
+				}
 			}}
 			onPointerMove={(event) => {
 				const start = dragStartRef.current
@@ -121,16 +129,28 @@ export function UiSwipeDeckCard({
 				const dx = event.clientX - start.x
 				const dy = event.clientY - start.y
 				if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-					setDragOffsetX(Math.max(-140, Math.min(140, dx)))
+					const absDx = Math.abs(dx)
+					const damped =
+						absDx > swipeThresholdPx
+							? Math.sign(dx) *
+								(swipeThresholdPx + (absDx - swipeThresholdPx) * 0.28)
+							: dx
+					setDragOffsetX(Math.max(-160, Math.min(160, damped)))
 				}
 			}}
-			onPointerUp={() => {
+			onPointerUp={(event) => {
+				const start = dragStartRef.current
 				const offset = dragOffsetX
 				dragStartRef.current = null
 				setDragOffsetX(0)
-				if (offset >= swipeThresholdPx) {
+				const elapsedMs =
+					start !== null ? Math.max(1, event.timeStamp - start.timeStamp) : 999
+				const velocity = Math.abs(offset) / elapsedMs
+				const isFlickRight = offset > 28 && velocity > 0.14
+				const isFlickLeft = offset < -28 && velocity > 0.14
+				if (offset >= swipeThresholdPx || isFlickRight) {
 					onSwipeRight?.()
-				} else if (offset <= -swipeThresholdPx) {
+				} else if (offset <= -swipeThresholdPx || isFlickLeft) {
 					onSwipeLeft?.()
 				}
 			}}
@@ -145,7 +165,10 @@ export function UiSwipeDeckCard({
 						}
 					: undefined
 			}
-			className={cn("w-full touch-pan-y transition-transform duration-150", className)}
+			className={cn(
+				"w-full touch-pan-y transition-transform duration-[220ms] ease-[var(--ease-out)] data-[swiping=true]:transition-none motion-reduce:transition-none",
+				className
+			)}
 		>
 			{children}
 		</div>

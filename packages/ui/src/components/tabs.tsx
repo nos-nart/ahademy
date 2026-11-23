@@ -13,7 +13,10 @@ const TabsList = React.forwardRef<
 >(({ className, ...props }, ref) => (
 	<TabsPrimitive.List
 		ref={ref}
-		className={cn("flex w-full items-stretch bg-muted/30 border-b-2 border-border", className)}
+		className={cn(
+			"flex w-full items-stretch border-b border-border/80 bg-transparent",
+			className,
+		)}
 		{...props}
 	/>
 ));
@@ -26,13 +29,11 @@ const TabsTrigger = React.forwardRef<
 	<TabsPrimitive.Tab
 		ref={ref}
 		className={cn(
-			"relative inline-flex flex-1 items-center justify-center whitespace-nowrap px-4 py-3 text-sm font-medium transition-colors",
+			"relative -mb-px inline-flex flex-1 items-center justify-center whitespace-nowrap border-b-2 border-transparent px-4 py-2.5 text-sm font-medium transition-colors",
 			"focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 z-10",
 			"disabled:pointer-events-none disabled:opacity-50",
-			"border-r-2 border-border last:border-r-0",
-			"text-muted-foreground hover:bg-muted/80",
-			"data-active:bg-background data-active:text-foreground",
-			"data-active:after:absolute data-active:after:bottom-[-2px] data-active:after:left-0 data-active:after:right-0 data-active:after:h-[2px] data-active:after:bg-background",
+			"text-muted-foreground hover:text-foreground",
+			"data-active:border-accent-ink data-active:text-accent-ink data-active:font-semibold",
 			className,
 		)}
 		{...props}

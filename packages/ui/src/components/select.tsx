@@ -17,13 +17,14 @@ function Trigger({
 	return (
 		<SelectPrimitive.Trigger
 			className={cn(
-				"inline-flex h-10 min-w-36 items-center justify-between gap-2",
-				"rounded border-2 border-border elevate bg-background px-3 py-2 whitespace-nowrap text-sm font-medium text-foreground",
+				"inline-flex h-10 min-w-0 max-w-full items-center justify-between gap-2 overflow-hidden",
+				"rounded border border-border bg-background px-3 py-2 whitespace-nowrap text-sm font-medium text-foreground",
 				"transition-[color,background-color,border-color,box-shadow,translate,scale] duration-150 ease-out",
+				"hover:not-disabled:border-primary-border/70",
 				"active:not-disabled:translate-y-0.5 active:not-disabled:scale-[0.98]",
 				"disabled:pointer-events-none disabled:opacity-50",
-				"focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
-				"data-open:elevate-primary data-open:border-primary-border",
+				"focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-primary-border",
+				"data-open:border-primary-border data-open:elevate-primary",
 				className,
 			)}
 			{...props}
@@ -32,7 +33,12 @@ function Trigger({
 }
 
 function Value({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Value>) {
-	return <SelectPrimitive.Value className={cn(className)} {...props} />;
+	return (
+		<SelectPrimitive.Value
+			className={cn("min-w-0 flex-1 truncate text-left", className)}
+			{...props}
+		/>
+	);
 }
 
 function Icon({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Icon>) {
@@ -132,7 +138,10 @@ function ItemIndicator({
 	...props
 }: React.ComponentProps<typeof SelectPrimitive.ItemIndicator>) {
 	return (
-		<SelectPrimitive.ItemIndicator className={cn("size-4 text-primary", className)} {...props} />
+		<SelectPrimitive.ItemIndicator
+			className={cn("size-4 text-accent-ink", className)}
+			{...props}
+		/>
 	);
 }
 

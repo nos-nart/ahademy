@@ -176,7 +176,7 @@ const UiAlertDialogContent = React.forwardRef<
 					{...backdropRest}
 					ref={backdropRef}
 					className={cn(
-						"fixed inset-0 z-50 bg-black/45 transition-opacity duration-150 ease-out",
+						"fixed inset-0 z-50 bg-black/45 transition-opacity duration-150 ease-[var(--ease-out)] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
 						backdropPartClassName
 					)}
 				/>
@@ -186,8 +186,11 @@ const UiAlertDialogContent = React.forwardRef<
 				{...props}
 				ref={mergedContentRef}
 				className={cn(
-					"fixed top-1/2 left-1/2 z-50 w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2",
-					"rounded border-2 border-border bg-background p-6 text-foreground outline-none elevate",
+					"fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto",
+					"rounded border border-border bg-card p-6 text-card-foreground outline-none elevate",
+					"transition-[scale,opacity] duration-[180ms] ease-[var(--ease-out)]",
+					"data-[starting-style]:scale-[0.96] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.96] data-[ending-style]:opacity-0",
+					"motion-reduce:data-[starting-style]:scale-100 motion-reduce:data-[ending-style]:scale-100",
 					"focus-visible:ring-2 focus-visible:ring-ring",
 					contentPartClassName,
 					className
@@ -291,6 +294,7 @@ export interface UiAlertDialogCloseProps
 		| undefined
 	readonly size?: "xs" | "sm" | "md" | "lg" | undefined
 	readonly agentConfirm?: string | undefined
+	readonly "data-agent-confirm"?: string | undefined
 }
 
 const UiAlertDialogClose = React.forwardRef<
@@ -304,6 +308,7 @@ const UiAlertDialogClose = React.forwardRef<
 		variant,
 		size = "sm",
 		agentConfirm,
+		"data-agent-confirm": dataAgentConfirm,
 		onClick,
 		...props
 	},
@@ -322,13 +327,15 @@ const UiAlertDialogClose = React.forwardRef<
 	} = part.props
 	const mergedRef = useMergedUiSdkRef(partRef, ref)
 
+	const resolvedAgentConfirm = agentConfirm ?? dataAgentConfirm
+
 	return (
 		<button
 			{...partRest}
 			{...props}
 			ref={mergedRef}
 			type={props.type ?? "button"}
-			data-agent-confirm={agentConfirm}
+			data-agent-confirm={resolvedAgentConfirm}
 			className={cn(
 				variant !== undefined ? buttonVariants({ variant, size }) : undefined,
 				partClassName,

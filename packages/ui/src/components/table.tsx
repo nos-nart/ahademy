@@ -5,7 +5,7 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
 	({ className, ...props }, ref) => (
 		<div
 			data-slot="table-container"
-			className="relative w-full overflow-auto rounded border-2 border-border elevate elevate-muted bg-background"
+			className="relative w-full overflow-auto rounded border border-border/80 bg-card"
 		>
 			<table
 				data-slot="table"
@@ -25,7 +25,7 @@ const TableHeader = React.forwardRef<
 	<thead
 		data-slot="table-header"
 		ref={ref}
-		className={cn("[&_tr]:border-b [&_tr]:border-border bg-muted/50", className)}
+		className={cn("[&_tr]:border-b [&_tr]:border-border/80 bg-muted/45 dark:bg-muted/35", className)}
 		{...props}
 	/>
 ));
@@ -66,7 +66,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
 			data-slot="table-row"
 			ref={ref}
 			className={cn(
-				"border-b border-border transition-colors duration-150 ease-out hover:bg-muted/50 data-[state=selected]:bg-muted",
+				"border-b border-border/75 transition-colors duration-150 ease-out hover:bg-muted/40 dark:hover:bg-muted/30 data-[state=selected]:bg-muted",
 				className,
 			)}
 			{...props}

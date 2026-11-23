@@ -161,10 +161,11 @@ export const ColorPicker = React.forwardRef<HTMLDivElement, ColorPickerProps>(
 											<InputGroup.Button
 												type="button"
 												onClick={handleEyeDropper}
+												aria-label="Pick color from screen"
 												title="Pick color from screen"
 												className="px-2.5"
 											>
-												<Pipette className="size-3.5" />
+												<Pipette className="size-3.5" aria-hidden="true" />
 											</InputGroup.Button>
 										)}
 									</InputGroup>

@@ -193,7 +193,7 @@ function RapidQuizFeedbackOrHint({
 			<div
 				data-slot="rapid-quiz-explanation"
 				className={cn(
-					"space-y-1.5 rounded border-2 p-3.5 text-sm",
+					"space-y-1.5 rounded border p-3.5 text-sm transition-[transform,opacity] duration-150 ease-[var(--ease-out)] starting:translate-y-1 starting:scale-[0.98] starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100",
 					isChoiceCorrect
 						? "border-success-border bg-success/10"
 						: "border-warning-border bg-warning/10"
@@ -385,8 +385,8 @@ function RapidQuizViewerBody({
 							disabled={answered}
 							dataSlot={`rapid-quiz-option-${optIdx}`}
 							className={cn(
-								"flex cursor-pointer items-start gap-3 rounded border-2 px-4 py-3 text-left transition-colors outline-none",
-								"hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
+								"flex cursor-pointer items-start gap-3 rounded border px-4 py-3 text-left transition-[color,background-color,border-color,transform] duration-[120ms] ease-[var(--ease-out)] outline-none",
+								"hover:bg-muted/60 active:not-disabled:scale-[0.985] motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
 								stateClass
 							)}
 						>

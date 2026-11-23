@@ -150,8 +150,8 @@ const SIDE_LAYOUT_CLASSES: Record<string, string> = {
 	right: "inset-y-0 right-0 h-dvh w-[min(28rem,94vw)] border-l-2",
 	end: "inset-y-0 right-0 h-dvh w-[min(28rem,94vw)] border-l-2",
 	bottom:
-		"inset-x-0 bottom-0 max-h-[90dvh] w-full rounded-t border-t-2",
-	top: "inset-x-0 top-0 max-h-[90dvh] w-full rounded-b border-b-2"
+		"inset-x-0 bottom-0 max-h-[90dvh] w-full rounded-none border-t-2",
+	top: "inset-x-0 top-0 max-h-[90dvh] w-full rounded-none border-b-2"
 }
 
 const UiDrawerContent = React.forwardRef<HTMLDivElement, UiDrawerContentProps>(

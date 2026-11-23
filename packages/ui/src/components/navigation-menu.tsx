@@ -100,7 +100,7 @@ function NavigationMenuContent({
 				"data-ending-style:data-activation-direction=left:translate-x-[50%] data-ending-style:data-activation-direction=right:translate-x-[-50%] data-starting-style:data-activation-direction=left:translate-x-[-50%] data-starting-style:data-activation-direction=right:translate-x-[50%] h-full w-auto p-1.5 transition-[opacity,transform,translate] duration-[0.35s] ease-[cubic-bezier(0.22,1,0.36,1)]",
 				"group-data-[viewport=false]/navigation-menu:rounded group-data-[viewport=false]/navigation-menu:border-2 group-data-[viewport=false]/navigation-menu:border-border group-data-[viewport=false]/navigation-menu:bg-popover group-data-[viewport=false]/navigation-menu:text-popover-foreground group-data-[viewport=false]/navigation-menu:elevate group-data-[viewport=false]/navigation-menu:elevate-muted group-data-[viewport=false]/navigation-menu:duration-300",
 				"data-ending-style:opacity-0 data-starting-style:opacity-0",
-				"**:data-[slot=navigation-menu-link]:focus:ring-0 **:data-[slot=navigation-menu-link]:focus:outline-none",
+				"**:data-[slot=navigation-menu-link]:focus-visible:outline-none **:data-[slot=navigation-menu-link]:focus-visible:ring-2 **:data-[slot=navigation-menu-link]:focus-visible:ring-ring",
 				className,
 			)}
 			{...props}

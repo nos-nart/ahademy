@@ -142,32 +142,32 @@ function Content({
 
 	const contentClasses = cn(
 		"fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50",
-		"w-full max-w-lg",
+		"w-[calc(100vw-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto",
 		"rounded border-2 border-border",
 		"elevate",
-		"bg-background text-foreground",
+		"bg-card text-card-foreground",
 		"p-6",
-		"focus:outline-none",
-		"transition-[scale,opacity] duration-150 ease-out",
+		"focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+		"transition-[scale,opacity] duration-[180ms] ease-[var(--ease-out)]",
 		"data-ending-style:opacity-0 data-ending-style:scale-95",
 		"data-starting-style:opacity-0 data-starting-style:scale-95",
+		"motion-reduce:data-starting-style:scale-100 motion-reduce:data-ending-style:scale-100",
 		className,
 	);
 
 	const closeButton = showCloseButton && (
 		<Close
 			className={cn(
-				"absolute top-3 right-3 size-6 inline-flex items-center justify-center",
-				"rounded border-2 border-border",
-				"bg-secondary text-secondary-foreground",
-				"elevate",
-				"hover:not-disabled:border-primary-border hover:not-disabled:elevate-primary",
-				"active:not-disabled:translate-y-0.5 active:not-disabled:scale-[0.98]",
-				"focus:outline-none",
-				"transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out",
+				"absolute top-3.5 right-3.5 size-8 inline-flex items-center justify-center",
+				"rounded border border-border/80",
+				"bg-background text-muted-foreground",
+				"hover:not-disabled:border-primary-border hover:not-disabled:bg-accent hover:not-disabled:text-foreground",
+				"active:not-disabled:scale-[0.96]",
+				"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+				"transition-[color,background-color,border-color,transform] duration-150 ease-out",
 			)}
 		>
-			<svg viewBox="0 0 24 24" fill="none" className="size-4">
+			<svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden="true">
 				<path
 					d="M18 6L6 18M6 6l12 12"
 					stroke="currentColor"
@@ -222,13 +222,16 @@ function Content({
 }
 
 function Header({ className, ...props }: React.ComponentProps<"div">) {
-	return <div className={cn("flex flex-col gap-1", className)} {...props} />;
+	return <div className={cn("flex flex-col gap-1.5 pr-10", className)} {...props} />;
 }
 
 function Footer({ className, ...props }: React.ComponentProps<"div">) {
 	return (
 		<div
-			className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end mt-6", className)}
+			className={cn(
+				"mt-6 flex flex-col-reverse gap-2 border-t border-border/70 pt-4 sm:flex-row sm:justify-end",
+				className,
+			)}
 			{...props}
 		/>
 	);
@@ -239,12 +242,17 @@ function Title({ className, ...props }: React.ComponentProps<typeof DialogPrimit
 	if (role === "alertdialog") {
 		return (
 			<AlertDialogPrimitive.Title
-				className={cn("text-lg font-semibold", className)}
+				className={cn("font-serif text-xl font-bold tracking-tight text-foreground", className)}
 				{...(props as React.ComponentProps<typeof AlertDialogPrimitive.Title>)}
 			/>
 		);
 	}
-	return <DialogPrimitive.Title className={cn("text-lg font-semibold", className)} {...props} />;
+	return (
+		<DialogPrimitive.Title
+			className={cn("font-serif text-xl font-bold tracking-tight text-foreground", className)}
+			{...props}
+		/>
+	);
 }
 
 function Description({

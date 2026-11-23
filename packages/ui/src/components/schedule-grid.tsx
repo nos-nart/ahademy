@@ -495,7 +495,7 @@ function ScheduleGridSpanItem({
 			{isShort ? (
 				<div className="flex min-w-0 items-baseline justify-between gap-1.5 leading-tight">
 					<span className="truncate text-xs font-semibold">{occurrence.title}</span>
-					<span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">
+					<span className="shrink-0 font-mono text-[10px] tabular-nums text-foreground/75">
 						{formatScheduleMinute(span.start)}
 					</span>
 				</div>
@@ -508,24 +508,24 @@ function ScheduleGridSpanItem({
 						{occurrence.isOverride ? (
 							<span
 								data-slot="schedule-override-indicator"
-								className="shrink-0 rounded-sm border border-border bg-background/80 px-1 text-[10px] font-medium text-muted-foreground"
+								className="shrink-0 rounded-sm border border-border bg-background/85 px-1 text-[10px] font-medium text-foreground/80 dark:bg-background/90"
 							>
 								{copy.overrideBadge}
 							</span>
 						) : null}
 					</div>
-					<span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+					<span className="font-mono text-[11px] tabular-nums text-foreground/75">
 						{timeRangeLabel}
 					</span>
 					{metaLine.length > 0 ? (
-						<span className="mt-0.5 truncate text-[11px] text-muted-foreground">
+						<span className="mt-0.5 truncate text-[11px] text-foreground/75">
 							{metaLine}
 						</span>
 					) : null}
 					{viewMode === "day" &&
 					occurrence.notes !== undefined &&
 					occurrence.notes.trim().length > 0 ? (
-						<p className="mt-1 line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+						<p className="mt-1 line-clamp-2 text-[11px] leading-snug text-foreground/75">
 							{occurrence.notes}
 						</p>
 					) : null}
@@ -598,7 +598,7 @@ function ScheduleGridDayTrack({
 			}}
 			className={cn(
 				"relative min-w-0 flex-1 touch-none border-l border-border bg-background select-none",
-				day.isToday && "bg-primary/[0.03]"
+				day.isToday && "bg-primary/[0.04] dark:bg-primary/[0.08]"
 			)}
 		>
 			{hours.slice(0, -1).map((hourMinute) => {
@@ -609,7 +609,7 @@ function ScheduleGridDayTrack({
 						key={hourMinute}
 						aria-hidden="true"
 						style={{ top: `${topPercent}%` }}
-						className="pointer-events-none absolute inset-x-0 border-t border-border/60"
+						className="pointer-events-none absolute inset-x-0 border-t border-border/55 dark:border-border/70"
 					/>
 				)
 			})}
@@ -900,7 +900,7 @@ export function ScheduleGrid({
 										data-date={day.date}
 										className={cn(
 											"flex min-w-0 flex-1 flex-col gap-1 border-l border-border px-1.5 py-1",
-											day.isToday && "bg-primary/[0.03]"
+											day.isToday && "bg-primary/[0.04] dark:bg-primary/[0.08]"
 										)}
 									>
 										{daySpecials.map((specialDay) => {

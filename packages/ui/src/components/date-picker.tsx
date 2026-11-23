@@ -217,8 +217,12 @@ export function DatePicker(props: DatePickerProps) {
 				)}
 			</div>
 			<Popover.Portal {...portalProps}>
-				<Popover.Positioner sideOffset={4} className="z-[60]">
-					<Popover.Popup className="w-fit rounded border-2 border-border bg-popover p-0 elevate">
+				<Popover.Positioner
+					sideOffset={6}
+					collisionPadding={12}
+					className="z-[60]"
+				>
+					<Popover.Popup className="w-fit rounded border border-border bg-popover p-0 elevate">
 						<Calendar
 							mode="single"
 							selected={selectedDate}

@@ -211,9 +211,9 @@ export function ScheduleMonthGrid({
 										colIndex > 0 && "border-l border-border",
 										rowIndex < rowCount - 1 && "border-b border-border",
 										isOutside
-											? "bg-muted/25 text-muted-foreground"
+											? "bg-muted/25 text-muted-foreground/75 dark:bg-muted/20"
 											: "bg-background text-foreground",
-										isToday && "bg-primary/[0.04]",
+										isToday && "bg-primary/[0.05] dark:bg-primary/[0.09]",
 										isSelected && "ring-1 ring-inset ring-primary-border/60"
 									)}
 								>
@@ -313,7 +313,7 @@ export function ScheduleMonthGrid({
 																styleSpec.dotClass
 															)}
 														/>
-														<span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">
+														<span className="shrink-0 font-mono text-[10px] tabular-nums text-foreground/75">
 															{formatScheduleMinute(occurrence.startMinute)}
 														</span>
 														<span className="min-w-0 flex-1 truncate font-medium">
@@ -331,7 +331,7 @@ export function ScheduleMonthGrid({
 														event.stopPropagation()
 														onSelectDate(date)
 													}}
-													className="w-fit rounded-sm px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-primary-border transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+													className="w-fit rounded-sm px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-accent-ink transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 												>
 													{copy.moreEventsFormat(hiddenCount)}
 												</button>

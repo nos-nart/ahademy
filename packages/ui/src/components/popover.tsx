@@ -16,7 +16,11 @@ function PopoverPortal({ ...props }: BasePopover.Portal.Props) {
 
 function PopoverPositioner({ className, ...props }: BasePopover.Positioner.Props) {
 	return (
-		<BasePopover.Positioner data-slot="popover-positioner" className={cn(className)} {...props} />
+		<BasePopover.Positioner
+			data-slot="popover-positioner"
+			className={cn("isolate z-[100]", className)}
+			{...props}
+		/>
 	);
 }
 

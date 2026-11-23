@@ -342,48 +342,55 @@ export const SCHEDULE_CATEGORY_STYLE_TABLE: Readonly<
 		category: "school_class",
 		hueToken: "primary",
 		accentBorderClass: "border-l-primary-border",
-		tintSurfaceClass: "bg-primary/12 border-primary-border/60",
+		tintSurfaceClass:
+			"bg-primary/12 border-primary-border/60 dark:bg-primary/20 dark:border-primary-border/75",
 		dotClass: "bg-primary",
-		badgeClass: "bg-primary/15 text-primary-border border-primary-border/50",
+		badgeClass:
+			"bg-primary/15 text-accent-ink border-primary-border/50 dark:bg-primary/22 dark:border-primary-border/70",
 		inkClass: "text-foreground"
 	},
 	extra_class: {
 		category: "extra_class",
 		hueToken: "warning",
 		accentBorderClass: "border-l-warning-border",
-		tintSurfaceClass: "bg-warning/15 border-warning-border/60",
+		tintSurfaceClass:
+			"bg-warning/15 border-warning-border/60 dark:bg-warning/20 dark:border-warning-border/75",
 		dotClass: "bg-warning",
 		badgeClass:
-			"bg-warning/15 text-warning-foreground border-warning-border/50",
+			"bg-warning/15 text-warning-border border-warning-border/50 dark:bg-warning/22 dark:border-warning-border/70",
 		inkClass: "text-foreground"
 	},
 	meeting: {
 		category: "meeting",
 		hueToken: "violet",
-		accentBorderClass: "border-l-violet-600",
-		tintSurfaceClass: "bg-violet-500/12 border-violet-600/50",
-		dotClass: "bg-violet-600",
-		badgeClass: "bg-violet-500/15 text-violet-700 border-violet-600/40",
+		accentBorderClass: "border-l-violet-600 dark:border-l-violet-400",
+		tintSurfaceClass:
+			"bg-violet-500/12 border-violet-600/50 dark:bg-violet-500/22 dark:border-violet-400/65",
+		dotClass: "bg-violet-600 dark:bg-violet-400",
+		badgeClass:
+			"bg-violet-500/15 text-violet-700 dark:bg-violet-500/22 dark:text-violet-300 border-violet-600/40 dark:border-violet-400/60",
 		inkClass: "text-foreground"
 	},
 	study_block: {
 		category: "study_block",
 		hueToken: "success",
 		accentBorderClass: "border-l-success-border",
-		tintSurfaceClass: "bg-success/12 border-success-border/60",
+		tintSurfaceClass:
+			"bg-success/12 border-success-border/60 dark:bg-success/20 dark:border-success-border/75",
 		dotClass: "bg-success",
 		badgeClass:
-			"bg-success/15 text-success-foreground border-success-border/50",
+			"bg-success/15 text-success-border border-success-border/50 dark:bg-success/22 dark:border-success-border/70",
 		inkClass: "text-foreground"
 	},
 	exam_deadline: {
 		category: "exam_deadline",
 		hueToken: "destructive",
 		accentBorderClass: "border-l-destructive-border",
-		tintSurfaceClass: "bg-destructive/15 border-destructive-border/60",
-		dotClass: "bg-destructive-border",
+		tintSurfaceClass:
+			"bg-destructive/15 border-destructive-border/60 dark:bg-destructive/22 dark:border-destructive-border/75",
+		dotClass: "bg-destructive-border dark:bg-destructive",
 		badgeClass:
-			"bg-destructive/15 text-destructive-foreground border-destructive-border/50",
+			"bg-destructive/15 text-destructive-border border-destructive-border/50 dark:bg-destructive/22 dark:border-destructive-border/70",
 		inkClass: "text-foreground"
 	}
 }

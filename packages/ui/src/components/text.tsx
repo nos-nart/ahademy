@@ -14,7 +14,7 @@ export const textVariants = tv({
 			heading4: "text-lg font-semibold text-foreground",
 			body: "text-base text-foreground",
 			muted: "text-sm text-muted-foreground",
-			accent: "text-sm font-medium text-primary",
+			accent: "text-sm font-medium text-accent-ink",
 			destructive: "text-sm font-medium text-destructive",
 			mono: "font-mono text-sm text-foreground",
 			lead: "text-lg text-muted-foreground",

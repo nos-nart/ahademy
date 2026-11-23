@@ -386,7 +386,7 @@ function FlashcardDeckViewerBody({
 					data-slot="flashcard-canvas-controls"
 					className="flex w-full justify-center"
 				>
-					<ButtonGroup className="flex-wrap justify-center">
+					<ButtonGroup className="hidden sm:inline-flex">
 						<Button
 							type="button"
 							variant="secondary"
@@ -443,6 +443,61 @@ function FlashcardDeckViewerBody({
 							<ArrowRight className="ml-1 size-4" />
 						</Button>
 					</ButtonGroup>
+					<div className="grid w-full grid-cols-2 gap-2 sm:hidden">
+						<Button
+							type="button"
+							variant="secondary"
+							size="md"
+							data-slot="flashcard-missed-button-mobile"
+							onClick={() => {
+								onReviewCard?.({ card, knewIt: false })
+								send(FlashcardDeckEvents.MarkCard({ knewIt: false }))
+							}}
+						>
+							<XCircle className="mr-1.5 size-4 text-destructive" />
+							{copy.missed}
+						</Button>
+						<Button
+							type="button"
+							variant="default"
+							size="md"
+							data-slot="flashcard-knew-button-mobile"
+							onClick={() => {
+								onReviewCard?.({ card, knewIt: true })
+								send(FlashcardDeckEvents.MarkCard({ knewIt: true }))
+							}}
+						>
+							<CheckCircle2 className="mr-1.5 size-4" />
+							{copy.knew}
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							disabled={position === 0}
+							onClick={() =>
+								send(
+									FlashcardDeckEvents.GoToPosition({ position: position - 1 })
+								)
+							}
+						>
+							<ArrowLeft className="mr-1 size-4" />
+							{copy.previous}
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={() =>
+								send(
+									FlashcardDeckEvents.GoToPosition({ position: position + 1 })
+								)
+							}
+						>
+							{copy.next}
+							<ArrowRight className="ml-1 size-4" />
+						</Button>
+					</div>
 				</div>
 			) : (
 				<div className="flex w-full flex-wrap items-center justify-between gap-2">

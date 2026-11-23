@@ -69,7 +69,7 @@ export function UiChatScrollArea({
 						onClick={() =>
 							stickRef.current?.scrollToBottom({ behavior: "smooth" })
 						}
-						className="pointer-events-auto inline-flex min-h-8 items-center gap-1 rounded-full border-2 border-primary-border bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground elevate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+						className="pointer-events-auto inline-flex min-h-8 items-center gap-1 rounded-full border border-primary-border bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground elevate transition-[transform,opacity] duration-[180ms] ease-[var(--ease-out)] active:scale-[0.97] starting:translate-y-2 starting:scale-95 starting:opacity-0 motion-reduce:transition-opacity motion-reduce:active:scale-100 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 					>
 						{jumpToLatestLabel} ↓
 					</button>
