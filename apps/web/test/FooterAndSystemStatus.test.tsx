@@ -61,7 +61,7 @@ describe("checkAhademySystemHealth and responsive illustrative AhademyFooter", (
 		expect(offlineSnapshot.browserOnline).toBe(false)
 	})
 
-	it("renders day/night footer illustrations, live system status pill, and interactive recheck popover", async () => {
+	it("renders full-bleed day/night footer illustrations, live system status pill, and interactive recheck popover", async () => {
 		let callCount = 0
 		const fetchMock = vi.fn(async () => {
 			callCount += 1
@@ -92,6 +92,15 @@ describe("checkAhademySystemHealth and responsive illustrative AhademyFooter", (
 			</AhademyAtomRegistryProvider>
 		)
 
+		const backdrop = container.querySelector(
+			'[data-slot="footer-illustration-backdrop"]'
+		)
+		expect(backdrop).not.toBeNull()
+		expect(backdrop?.className ?? "").toContain("absolute inset-0")
+		expect(
+			container.querySelector('[data-slot="footer-illustration-band"]')
+		).toBeNull()
+
 		const dayImg = container.querySelector<HTMLImageElement>(
 			'[data-slot="footer-illustration-day"]'
 		)
@@ -101,9 +110,13 @@ describe("checkAhademySystemHealth and responsive illustrative AhademyFooter", (
 		expect(dayImg?.getAttribute("src")).toBe(
 			"/illustrations/footer-stem-funny.webp"
 		)
+		expect(dayImg?.className ?? "").toContain("w-full object-cover")
+		expect(dayImg?.className ?? "").toContain("lg:h-full")
 		expect(nightImg?.getAttribute("src")).toBe(
 			"/illustrations/footer-stem-funny-dark.webp"
 		)
+		expect(nightImg?.className ?? "").toContain("w-full object-cover")
+		expect(nightImg?.className ?? "").toContain("lg:h-full")
 
 		await waitFor(() => {
 			const statusTrigger = container.querySelector(
@@ -135,7 +148,10 @@ describe("checkAhademySystemHealth and responsive illustrative AhademyFooter", (
 		})
 
 		const publicDir = resolve(import.meta.dirname, "../public/illustrations")
-		for (const file of ["footer-stem-funny.webp", "footer-stem-funny-dark.webp"]) {
+		for (const file of [
+			"footer-stem-funny.webp",
+			"footer-stem-funny-dark.webp"
+		]) {
 			const fullPath = resolve(publicDir, file)
 			expect(existsSync(fullPath)).toBe(true)
 			expect(statSync(fullPath).size).toBeGreaterThan(10_000)

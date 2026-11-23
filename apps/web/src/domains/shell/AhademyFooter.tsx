@@ -176,13 +176,45 @@ export function AhademyFooter({
 		<footer
 			aria-label={t.footer.ariaLabel}
 			data-slot="app-footer"
-			className="relative mt-auto overflow-hidden border-t border-border/80 bg-[linear-gradient(180deg,var(--color-background)_0%,var(--color-paper-warm)_36%,#e8f4f6_72%,#dff0f5_100%)] dark:bg-[linear-gradient(180deg,var(--color-background)_0%,#131822_38%,#18212f_74%,#151d2b_100%)]"
+			className="relative mt-auto overflow-hidden border-t border-border/80 bg-paper-warm dark:bg-background"
 		>
 			<div
-				data-slot="app-container"
-				className={`${containerClassName} relative z-10 pt-10 pb-4 sm:pt-12`}
+				data-slot="footer-illustration-backdrop"
+				className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[linear-gradient(180deg,var(--color-background)_0%,#f2f3ed_46%,#ecefe9_100%)] select-none dark:bg-[linear-gradient(180deg,var(--color-background)_0%,#0b1724_46%,#142538_100%)]"
 			>
-				<div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-12">
+				<img
+					src="/illustrations/footer-stem-funny.webp"
+					alt={t.footer.illustrationAlt}
+					width={1376}
+					height={768}
+					loading="lazy"
+					decoding="async"
+					data-slot="footer-illustration-day"
+					className="absolute inset-x-0 bottom-0 h-[580px] w-full object-cover object-[4%_100%] [mask-image:linear-gradient(to_bottom,transparent_0%,transparent_24%,black_44%,black_100%)] sm:h-[470px] sm:object-bottom sm:[mask-image:linear-gradient(to_bottom,transparent_0%,black_24%,black_100%)] lg:h-full lg:object-bottom lg:[mask-image:none] dark:hidden"
+				/>
+				<img
+					src="/illustrations/footer-stem-funny-dark.webp"
+					alt={t.footer.illustrationAlt}
+					width={1376}
+					height={768}
+					loading="lazy"
+					decoding="async"
+					data-slot="footer-illustration-night"
+					className="absolute inset-x-0 bottom-0 hidden h-[580px] w-full object-cover object-[4%_100%] [mask-image:linear-gradient(to_bottom,transparent_0%,transparent_24%,black_44%,black_100%)] sm:h-[470px] sm:object-bottom sm:[mask-image:linear-gradient(to_bottom,transparent_0%,black_24%,black_100%)] lg:h-full lg:object-bottom lg:[mask-image:none] dark:block"
+				/>
+			</div>
+
+			<div
+				aria-hidden="true"
+				data-slot="footer-linear-scrim"
+				className="pointer-events-none absolute inset-0 z-[1] bg-[linear-gradient(180deg,var(--color-background)_0%,color-mix(in_oklch,var(--color-paper-warm)_58%,transparent)_24%,transparent_52%,transparent_84%,color-mix(in_oklch,var(--color-background)_26%,transparent)_100%)] dark:bg-[linear-gradient(180deg,var(--color-background)_0%,color-mix(in_oklch,#0a1522_64%,transparent)_26%,transparent_56%,transparent_84%,color-mix(in_oklch,#0c1520_34%,transparent)_100%)]"
+			/>
+
+			<div
+				data-slot="app-container"
+				className={`${containerClassName} relative z-10 flex flex-col pt-12 pb-5 md:pb-6`}
+			>
+				<div className="grid grid-cols-1 gap-8 pb-56 sm:grid-cols-2 sm:pb-52 lg:grid-cols-12 lg:pb-[clamp(17rem,23vw,28rem)]">
 					<div className="space-y-4 lg:col-span-4">
 						<div className="flex flex-wrap items-center gap-2.5">
 							<AhademyBrandMark size="md" />
@@ -349,7 +381,10 @@ export function AhademyFooter({
 					</div>
 				</div>
 
-				<div className="mt-8 flex flex-col gap-4 border-t border-border/70 pt-5 text-xs text-muted-foreground md:flex-row md:flex-wrap md:items-center md:justify-between">
+				<div
+					data-slot="footer-utility-bar"
+					className="flex flex-col gap-3 border-t border-foreground/15 pt-3 text-xs font-medium text-foreground/90 md:flex-row md:flex-wrap md:items-center md:justify-between md:pt-4"
+				>
 					<p>{t.footer.copyright}</p>
 
 					<div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
@@ -405,40 +440,6 @@ export function AhademyFooter({
 							</ButtonGroup>
 						</div>
 					</div>
-				</div>
-			</div>
-
-			<div
-				data-slot="footer-illustration-band"
-				className="relative mx-auto w-full max-w-5xl px-2 pt-3 sm:px-6 lg:px-8"
-			>
-				<p
-					data-slot="footer-illustration-caption"
-					className="mb-1 text-center text-[11px] font-medium italic text-muted-foreground"
-				>
-					{t.footer.illustrationCaption}
-				</p>
-				<div className="relative overflow-hidden">
-					<img
-						src="/illustrations/footer-stem-funny.webp"
-						alt={t.footer.illustrationAlt}
-						width={1440}
-						height={660}
-						loading="lazy"
-						decoding="async"
-						data-slot="footer-illustration-day"
-						className="pointer-events-none mx-auto block h-auto w-full max-w-4xl select-none object-contain object-bottom [mask-image:linear-gradient(to_bottom,transparent_0%,black_20%,black_100%),linear-gradient(to_right,transparent_0%,black_5%,black_95%,transparent_100%)] [mask-composite:intersect] dark:hidden"
-					/>
-					<img
-						src="/illustrations/footer-stem-funny-dark.webp"
-						alt={t.footer.illustrationAlt}
-						width={1440}
-						height={660}
-						loading="lazy"
-						decoding="async"
-						data-slot="footer-illustration-night"
-						className="pointer-events-none mx-auto hidden h-auto w-full max-w-4xl select-none object-contain object-bottom [mask-image:linear-gradient(to_bottom,transparent_0%,black_20%,black_100%),linear-gradient(to_right,transparent_0%,black_5%,black_95%,transparent_100%)] [mask-composite:intersect] dark:block"
-					/>
 				</div>
 			</div>
 		</footer>

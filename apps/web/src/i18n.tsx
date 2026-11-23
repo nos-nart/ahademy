@@ -708,7 +708,6 @@ export interface I18nMessages {
 		readonly statusStateByok: string
 		readonly statusRecheck: string
 		readonly illustrationAlt: string
-		readonly illustrationCaption: string
 	}
 	readonly settings: {
 		readonly sectionAria: string
@@ -1730,8 +1729,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			statusStateLocal: m.footer_status_state_local({}, opt),
 			statusStateByok: m.footer_status_state_byok({}, opt),
 			statusRecheck: m.footer_status_recheck({}, opt),
-			illustrationAlt: m.footer_illustration_alt({}, opt),
-			illustrationCaption: m.footer_illustration_caption({}, opt)
+			illustrationAlt: m.footer_illustration_alt({}, opt)
 		},
 		settings: {
 			sectionAria: m.settings_section_aria({}, opt),
