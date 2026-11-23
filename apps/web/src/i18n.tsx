@@ -679,6 +679,7 @@ export interface I18nMessages {
 		readonly sidebarNavModeration: string
 		readonly sidebarBackToStudent: string
 		readonly livePreviewLabel: string
+		readonly guardUnauthenticatedBadge: string
 	}
 	readonly footer: {
 		readonly ariaLabel: string
@@ -932,6 +933,21 @@ export interface I18nMessages {
 		readonly scopeOnlyThisDate: string
 		readonly scopeEveryWeek: string
 		readonly scopeCancel: string
+	}
+	readonly auth: {
+		readonly magicLinkCheckInboxTitle: string
+		readonly magicLinkCheckInboxBodyFormat: (email: string) => string
+		readonly magicLinkResendBtn: string
+		readonly magicLinkDevPreviewBtn: string
+		readonly magicLinkDevPreviewHint: string
+		readonly googleUnconfiguredNotice: string
+		readonly errorInvalidCredentials: string
+		readonly errorUserExists: string
+		readonly errorDisposableEmail: string
+		readonly errorInvalidToken: string
+		readonly errorNetwork: string
+		readonly errorGeneric: string
+		readonly submittingLabel: string
 	}
 }
 
@@ -1700,7 +1716,8 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			sidebarNavStorage: m.admin_sidebar_nav_storage({}, opt),
 			sidebarNavModeration: m.admin_sidebar_nav_moderation({}, opt),
 			sidebarBackToStudent: m.admin_sidebar_back_to_student({}, opt),
-			livePreviewLabel: m.admin_live_preview_label({}, opt)
+			livePreviewLabel: m.admin_live_preview_label({}, opt),
+			guardUnauthenticatedBadge: m.admin_guard_unauthenticated_badge({}, opt)
 		},
 		footer: {
 			ariaLabel: m.footer_aria_label({}, opt),
@@ -1981,6 +1998,22 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			scopeOnlyThisDate: m.schedule_scope_only_this_date({}, opt),
 			scopeEveryWeek: m.schedule_scope_every_week({}, opt),
 			scopeCancel: m.schedule_scope_cancel({}, opt)
+		},
+		auth: {
+			magicLinkCheckInboxTitle: m.auth_magic_link_check_inbox_title({}, opt),
+			magicLinkCheckInboxBodyFormat: (email) =>
+				m.auth_magic_link_check_inbox_body({ email }, opt),
+			magicLinkResendBtn: m.auth_magic_link_resend_btn({}, opt),
+			magicLinkDevPreviewBtn: m.auth_magic_link_dev_preview_btn({}, opt),
+			magicLinkDevPreviewHint: m.auth_magic_link_dev_preview_hint({}, opt),
+			googleUnconfiguredNotice: m.auth_google_unconfigured_notice({}, opt),
+			errorInvalidCredentials: m.auth_error_invalid_credentials({}, opt),
+			errorUserExists: m.auth_error_user_exists({}, opt),
+			errorDisposableEmail: m.auth_error_disposable_email({}, opt),
+			errorInvalidToken: m.auth_error_invalid_token({}, opt),
+			errorNetwork: m.auth_error_network({}, opt),
+			errorGeneric: m.auth_error_generic({}, opt),
+			submittingLabel: m.auth_submitting_label({}, opt)
 		}
 	}
 }

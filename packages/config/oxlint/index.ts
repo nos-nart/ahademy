@@ -352,6 +352,7 @@ export const AHADEMY_OXLINT_RULES = {
     {
       allowedFiles: [
         "apps/web/src/shared/rpc-client.ts",
+        "apps/web/src/shared/auth-client.ts",
         "packages/domain/src/ai/byok-tutor.ts",
       ],
     },

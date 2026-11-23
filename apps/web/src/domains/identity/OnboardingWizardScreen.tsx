@@ -587,6 +587,7 @@ export function OnboardingWizardScreen({
 								size="sm"
 								variant="ghost"
 								data-slot="onboarding-skip-btn"
+								className="-ml-3"
 								onClick={onSkipOnboarding}
 							>
 								{t.nav.onboardingSkipButton}

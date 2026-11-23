@@ -12,7 +12,7 @@ import {
 	CardHeader,
 	CardTitle
 } from "@ahademy/ui"
-import type { AhademyLocale } from "../../i18n"
+import { type AhademyLocale, useI18n } from "../../i18n"
 
 export {
 	type AdminGuardActor,
@@ -29,6 +29,7 @@ export function AdminAccessDeniedView({
 	readonly locale: AhademyLocale
 	readonly onBackToStudent: () => void
 }) {
+	const { t } = useI18n()
 	return (
 		<main
 			aria-label={
@@ -44,13 +45,15 @@ export function AdminAccessDeniedView({
 					<CardHeader className="space-y-2">
 						<div className="flex items-center gap-2">
 							<Badge variant="outline" data-slot="admin-guard-reason-badge">
-								{decision.reason === "banned"
-									? locale === "en"
-										? "Account Restricted"
-										: "Tài khoản bị khóa"
-									: locale === "en"
-										? "Admin Role Required"
-										: "Yêu cầu quyền Quản trị"}
+								{decision.reason === "unauthenticated"
+									? t.admin.guardUnauthenticatedBadge
+									: decision.reason === "banned"
+										? locale === "en"
+											? "Account Restricted"
+											: "Tài khoản bị khóa"
+										: locale === "en"
+											? "Admin Role Required"
+											: "Yêu cầu quyền Quản trị"}
 							</Badge>
 						</div>
 						<CardTitle>

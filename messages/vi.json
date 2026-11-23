@@ -803,5 +803,19 @@
 	"progress_repair_clean": "Chưa có lỗi sai tồn đọng. Bạn đang giữ nhịp học rất tốt.",
 	"progress_repair_start_btn": "Ôn lại & Sửa lỗi ngay",
 	"progress_repair_mark_done_btn": "Đánh dấu đã hiểu",
-	"progress_repair_priority_btn": "Bắt đầu sửa lỗi ưu tiên"
+	"progress_repair_priority_btn": "Bắt đầu sửa lỗi ưu tiên",
+	"auth_magic_link_check_inbox_title": "Kiểm tra hộp thư của bạn",
+	"auth_magic_link_check_inbox_body": "Chúng tôi đã gửi liên kết đăng nhập một lần tới {email}. Mở email và nhấn vào liên kết để vào Ahademy ngay.",
+	"auth_magic_link_resend_btn": "Gửi lại liên kết",
+	"auth_magic_link_dev_preview_btn": "Mở hộp thư thử nghiệm Ethereal (Dev) →",
+	"auth_magic_link_dev_preview_hint": "Chế độ phát triển cục bộ: email được bắt bởi hộp thư tạm Ethereal Mail.",
+	"auth_google_unconfigured_notice": "Đăng nhập Google chưa được cấu hình trên máy chủ này. Vui lòng dùng Email & Mật khẩu hoặc Magic Link.",
+	"auth_error_invalid_credentials": "Email hoặc mật khẩu chưa chính xác. Vui lòng kiểm tra lại.",
+	"auth_error_user_exists": "Email này đã có tài khoản Ahademy. Hãy chuyển sang đăng nhập hoặc dùng Magic Link.",
+	"auth_error_disposable_email": "Hệ thống không hỗ trợ email dùng một lần. Vui lòng dùng email cá nhân hoặc email trường (.edu.vn).",
+	"auth_error_invalid_token": "Liên kết đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng yêu cầu một liên kết mới.",
+	"auth_error_network": "Không thể kết nối máy chủ xác thực. Hãy đảm bảo máy chủ API đang chạy và thử lại.",
+	"auth_error_generic": "Không thể hoàn tất đăng nhập lúc này. Vui lòng thử lại.",
+	"auth_submitting_label": "Đang xử lý…",
+	"admin_guard_unauthenticated_badge": "Cần đăng nhập Quản trị"
 }

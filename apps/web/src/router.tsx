@@ -31,12 +31,18 @@ import { deLocalizeUrl, localizeUrl } from "./paraglide/runtime"
 
 export interface AhademyRouterContext {
 	readonly auth?: AdminGuardActor | undefined
+	readonly resolveAuth?:
+		| (() => Promise<AdminGuardActor | undefined>)
+		| undefined
 	readonly locale: AhademyLocale
 }
 
 export interface AhademyRouterOptions {
 	readonly auth?: AdminGuardActor | undefined
 	readonly adminGuardActor?: AdminGuardActor | undefined
+	readonly resolveAuth?:
+		| (() => Promise<AdminGuardActor | undefined>)
+		| undefined
 }
 
 export interface LearnRouteSearch {
@@ -69,14 +75,23 @@ export function validateLearnRouteSearch(
 	}
 }
 
-export function enforceAdminRouteBeforeLoad({
+export async function enforceAdminRouteBeforeLoad({
 	context,
 	location
 }: {
 	readonly context: AhademyRouterContext
 	readonly location: { readonly href: string }
-}): { readonly adminGuardDecision: { readonly allowed: true } } {
-	const decision = evaluateAdminRouteGuard(context.auth, context.locale)
+}): Promise<{
+	readonly adminGuardDecision: { readonly allowed: true }
+	readonly resolvedAuth: AdminGuardActor | undefined
+}> {
+	const effectiveActor =
+		context.auth !== undefined
+			? context.auth
+			: context.resolveAuth !== undefined
+				? await context.resolveAuth()
+				: undefined
+	const decision = evaluateAdminRouteGuard(effectiveActor, context.locale)
 	if (!decision.allowed) {
 		throw redirect({
 			to: "/",
@@ -86,7 +101,10 @@ export function enforceAdminRouteBeforeLoad({
 			}
 		})
 	}
-	return { adminGuardDecision: decision }
+	return {
+		adminGuardDecision: decision,
+		resolvedAuth: effectiveActor
+	}
 }
 
 const TAB_TO_PATH: Record<
@@ -155,6 +173,11 @@ function RoutedAhademyShell({
 	const navigate = useNavigate()
 	const location = useLocation()
 	const { auth, locale: contextLocale } = rootRoute.useRouteContext()
+	const adminMatch = useMatch({
+		from: adminRoute.id,
+		shouldThrow: false
+	})
+	const effectiveAdminGuardActor = adminMatch?.context.resolvedAuth ?? auth
 	const urlLocale =
 		extractLocaleFromPathname(location.publicHref) ?? contextLocale
 
@@ -165,7 +188,7 @@ function RoutedAhademyShell({
 			initialStudioTool={initialStudioTool}
 			initialSelectedConceptId={initialSelectedConceptId}
 			initialLocale={urlLocale}
-			adminGuardActor={auth}
+			adminGuardActor={effectiveAdminGuardActor}
 			onNavigateTab={(tab) => {
 				void navigate({ to: TAB_TO_PATH[tab], viewTransition: true })
 			}}
@@ -408,7 +431,8 @@ function resolveRouterContext(
 	const auth = options?.auth ?? options?.adminGuardActor
 	return {
 		locale,
-		...(auth !== undefined ? { auth } : {})
+		auth,
+		resolveAuth: options?.resolveAuth
 	}
 }
 

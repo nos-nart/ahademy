@@ -99,6 +99,8 @@ import {
 	EMPTY_COMMUNITY_VIEW_DATA,
 	EMPTY_PROGRESS_VIEW_DATA,
 	endorseCommunityReplyAsTeacherInAtoms,
+	hydrateAuthenticatedSessionInAtoms,
+	hydrateAuthenticatedSessionOnceFromServer,
 	hydrateConceptCatalogFromRpc,
 	isAsyncResultLoading,
 	loadStoredCustomConceptPacks,
@@ -112,8 +114,9 @@ import {
 	reviewTeacherVerificationInAtoms,
 	saveLearningPreferencesInAtoms,
 	signInUserInAtoms,
-	signOutUserInAtoms,
+	signOutSessionWithServer,
 	submitCommunityAnalogyInAtoms,
+	syncOnboardingProfileToAuthServer,
 	toggleCommunityThreadHiddenInAtoms,
 	unbanUserAccountInAtoms,
 	updateAvatarDressingInAtoms,
@@ -548,6 +551,7 @@ function AhademyAppShellBody({
 		if (typeof window === "undefined") {
 			return
 		}
+		void hydrateAuthenticatedSessionOnceFromServer(registry)
 		const trimmedQuery = searchQuery.trim()
 		void hydrateConceptCatalogFromRpc(registry, undefined, {
 			...(searchStage !== "all" ? { stage: searchStage } : {}),
@@ -630,7 +634,10 @@ function AhademyAppShellBody({
 					: t.admin.sidebarNavModeration
 
 	if (activeTab === "admin") {
-		const guardDecision = evaluateAdminRouteGuard(adminGuardActor, locale)
+		const effectiveAdminActor: AdminGuardActor | undefined =
+			adminGuardActor ??
+			(!isGuestUser ? { role: activeProfile.accountRole } : undefined)
+		const guardDecision = evaluateAdminRouteGuard(effectiveAdminActor, locale)
 		if (!guardDecision.allowed) {
 			return (
 				<div
@@ -829,7 +836,13 @@ function AhademyAppShellBody({
 					isDark={resolvedDark}
 					onSelectTheme={setTheme}
 					onSignInSuccess={(input) => {
-						const nextLoop = signInUserInAtoms(registry, input)
+						const nextLoop =
+							input.sessionUser !== undefined
+								? hydrateAuthenticatedSessionInAtoms(
+										registry,
+										input.sessionUser
+									)
+								: signInUserInAtoms(registry, input)
 						selectTab(
 							nextLoop.profile?.onboardingCompleted === true
 								? "learn"
@@ -1569,9 +1582,17 @@ function AhademyAppShellBody({
 							profile={activeProfile}
 							xpCounters={studentProgress.xpCounters}
 							availableCatalogPacks={seedPacks}
-							onSaveAcademicProfile={(patch) =>
+							onSaveAcademicProfile={(patch) => {
 								updateUserAcademicProfileInAtoms(registry, patch)
-							}
+								if (!isGuestUser) {
+									void syncOnboardingProfileToAuthServer({
+										name: patch.displayName,
+										gradeOrTrack: patch.gradeOrTrack,
+										schoolName: patch.schoolName,
+										onboardingCompleted: true
+									})
+								}
+							}}
 							onSaveLearningPreferences={(patch) =>
 								saveLearningPreferencesInAtoms(registry, patch)
 							}
@@ -1583,7 +1604,9 @@ function AhademyAppShellBody({
 							}
 							onOpenLogin={() => selectTab("login")}
 							onOpenOnboarding={() => selectTab("onboarding")}
-							onSignOut={() => signOutUserInAtoms(registry)}
+							onSignOut={() => {
+								void signOutSessionWithServer(registry)
+							}}
 							onSelectLocale={setLocale}
 							onSelectTheme={setTheme}
 							onOpenByokDrawer={() => {
@@ -1602,12 +1625,23 @@ function AhademyAppShellBody({
 									role: "student",
 									...input
 								})
+								void syncOnboardingProfileToAuthServer({
+									name: input.displayName,
+									gradeOrTrack: input.gradeOrTrack,
+									schoolName: input.schoolName,
+									onboardingCompleted: true
+								})
 								selectTab("learn")
 							}}
 							onCompleteTeacherOnboarding={(input) => {
 								completeUserOnboardingInAtoms(registry, {
 									role: "teacher",
 									...input
+								})
+								void syncOnboardingProfileToAuthServer({
+									name: input.displayName,
+									schoolName: input.schoolName,
+									onboardingCompleted: true
 								})
 								selectTab("learn")
 							}}

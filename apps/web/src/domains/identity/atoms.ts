@@ -1,5 +1,6 @@
 import {
 	type AccountRole,
+	type AdminGuardActor,
 	type AvatarAccessoryId,
 	type AvatarFrameId,
 	type ConceptSearchDifficultyFilter,
@@ -7,17 +8,24 @@ import {
 	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
 	type IsoDateString,
-	type StudentGradeTrack,
+	StudentGradeTrack,
 	type StudentLearningLoopState,
 	STUDENT_SCHEDULE_STORAGE_KEY,
 	StudentScheduleEvents,
 	type Subject,
 	type TeacherVerificationRequestRecord,
+	TeacherVerificationStatus,
 	type UserAcademicProfile,
 	UserId
 } from "@ahademy/domain"
+import { Effect, Option, Schema } from "effect"
 import { AsyncResult, type AtomRegistry } from "effect/reactivity"
 import { StudentScheduleMachineAtom } from "../../shared/atom-runtime"
+import {
+	AuthApiClient,
+	type AuthApiClientOptions,
+	type AuthSessionUser
+} from "../../shared/auth-client"
 import { clearByokBrowserStorage } from "../../shared/byok-storage"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
 import { storageServiceImplementation } from "../../shared/storage-service-live"
@@ -222,6 +230,154 @@ export function saveLearningPreferencesInAtoms(
 			})
 		}
 	})
+}
+
+const decodeGradeTrackOption = Schema.decodeUnknownOption(StudentGradeTrack)
+const decodeTeacherVerificationStatusOption = Schema.decodeUnknownOption(
+	TeacherVerificationStatus
+)
+
+const resolveAccountRoleFromSessionUser = (
+	user: AuthSessionUser,
+	fallbackRole: AccountRole = "student"
+): AccountRole => {
+	if (user.role === "admin") {
+		return "admin"
+	}
+	if (
+		user.teacherVerificationStatus === "verified" ||
+		user.teacherVerificationStatus === "pending"
+	) {
+		return "teacher"
+	}
+	return fallbackRole === "teacher" ? "teacher" : "student"
+}
+
+export function mapAuthSessionUserToGuardActor(
+	user: AuthSessionUser
+): AdminGuardActor {
+	const role = resolveAccountRoleFromSessionUser(user)
+	return {
+		role,
+		banned: user.banned === true,
+		banReason: user.banReason ?? undefined
+	}
+}
+
+export function hydrateAuthenticatedSessionInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	user: AuthSessionUser
+): StudentLearningLoopState {
+	const userId = UserId.makeUnsafe(user.id)
+	const cleanEmail = user.email.trim().toLowerCase()
+	const fallbackName =
+		cleanEmail.split("@")[0]?.replace(/[._-]+/g, " ") || "Học sinh Ahademy"
+	const displayName =
+		user.name !== undefined && user.name !== null && user.name.trim().length > 0
+			? user.name.trim()
+			: fallbackName
+	const decodedGrade = decodeGradeTrackOption(user.gradeOrTrack)
+	const decodedTeacherStatus = decodeTeacherVerificationStatusOption(
+		user.teacherVerificationStatus
+	)
+
+	return updateStudentLearningLoopAtom(registry, (current) => {
+		const isSameUser =
+			current.profile !== undefined &&
+			String(current.profile.userId) === String(userId)
+		const baseProfile = isSameUser
+			? current.profile
+			: createDefaultUserAcademicProfile(userId)
+
+		const nextGradeOrTrack = Option.isSome(decodedGrade)
+			? decodedGrade.value
+			: baseProfile.gradeOrTrack
+		const nextTeacherStatus = Option.isSome(decodedTeacherStatus)
+			? decodedTeacherStatus.value
+			: baseProfile.teacherVerificationStatus
+		const nextSchoolName =
+			user.schoolName !== undefined && user.schoolName !== null
+				? user.schoolName
+				: baseProfile.schoolName
+		const nextAccountRole = resolveAccountRoleFromSessionUser(
+			user,
+			baseProfile.accountRole
+		)
+		const nextProfile: UserAcademicProfile = {
+			...baseProfile,
+			userId,
+			displayName,
+			email: cleanEmail,
+			accountRole: nextAccountRole,
+			gradeOrTrack: nextGradeOrTrack,
+			schoolName: nextSchoolName,
+			teacherVerificationStatus: nextTeacherStatus,
+			authStatus: "authenticated",
+			onboardingCompleted: user.onboardingCompleted === true
+		}
+		return {
+			...current,
+			summary: {
+				...current.summary,
+				userId
+			},
+			profile: nextProfile
+		}
+	})
+}
+
+export function syncOnboardingProfileToAuthServer(
+	input: {
+		readonly name?: string | undefined
+		readonly gradeOrTrack?: StudentGradeTrack | undefined
+		readonly schoolName?: string | undefined
+		readonly onboardingCompleted?: boolean | undefined
+	},
+	options?: AuthApiClientOptions | undefined
+): Promise<void> {
+	return Effect.runPromise(
+		AuthApiClient.updateUserProfile(input, options).pipe(Effect.ignore)
+	)
+}
+
+const hydratedSessionRegistries = new WeakSet<AtomRegistry.AtomRegistry>()
+
+export function hydrateAuthenticatedSessionOnceFromServer(
+	registry: AtomRegistry.AtomRegistry,
+	options?: AuthApiClientOptions | undefined
+): Promise<void> {
+	if (
+		globalThis.window === undefined ||
+		hydratedSessionRegistries.has(registry)
+	) {
+		return Promise.resolve()
+	}
+	hydratedSessionRegistries.add(registry)
+	return Effect.runPromise(
+		AuthApiClient.getSession(options).pipe(
+			Effect.option,
+			Effect.map((outerOpt) => {
+				const sessionOpt = Option.flatten(outerOpt)
+				if (Option.isSome(sessionOpt)) {
+					hydrateAuthenticatedSessionInAtoms(registry, sessionOpt.value.user)
+				}
+			})
+		)
+	)
+}
+
+export function signOutSessionWithServer(
+	registry: AtomRegistry.AtomRegistry,
+	options?: AuthApiClientOptions | undefined
+): Promise<StudentLearningLoopState> {
+	hydratedSessionRegistries.delete(registry)
+	const nextGuestState = signOutUserInAtoms(registry)
+	return Effect.runPromise(
+		AuthApiClient.signOut(options).pipe(
+			Effect.ignore,
+			Effect.as(nextGuestState)
+		)
+	)
 }
 
 export function signInUserInAtoms(

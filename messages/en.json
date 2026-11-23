@@ -803,5 +803,19 @@
 	"progress_repair_clean": "No pending mistakes right now. You are right on track.",
 	"progress_repair_start_btn": "Review & Repair",
 	"progress_repair_mark_done_btn": "Mark Repaired",
-	"progress_repair_priority_btn": "Start Priority Repair"
+	"progress_repair_priority_btn": "Start Priority Repair",
+	"auth_magic_link_check_inbox_title": "Check your inbox",
+	"auth_magic_link_check_inbox_body": "We sent a one-time sign-in link to {email}. Open the email and click the link to sign in right away.",
+	"auth_magic_link_resend_btn": "Resend link",
+	"auth_magic_link_dev_preview_btn": "Open Ethereal Test Inbox (Dev) →",
+	"auth_magic_link_dev_preview_hint": "Local development mode: this email was captured by a temporary Ethereal Mail inbox.",
+	"auth_google_unconfigured_notice": "Google sign-in is not configured on this server. Please use Email & Password or Magic Link instead.",
+	"auth_error_invalid_credentials": "Invalid email or password. Please try again.",
+	"auth_error_user_exists": "An Ahademy account already exists for this email. Switch to Sign In or use Magic Link.",
+	"auth_error_disposable_email": "Disposable email addresses are not supported. Please use a personal or school (.edu.vn) email.",
+	"auth_error_invalid_token": "This sign-in link is invalid or has expired. Please request a fresh Magic Link.",
+	"auth_error_network": "Unable to reach the authentication server. Make sure the API server is running and try again.",
+	"auth_error_generic": "Could not complete sign-in right now. Please try again.",
+	"auth_submitting_label": "Working…",
+	"admin_guard_unauthenticated_badge": "Admin Sign-In Required"
 }

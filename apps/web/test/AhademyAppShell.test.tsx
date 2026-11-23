@@ -197,7 +197,11 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 
 		const emptyAdminHtml = renderToStaticMarkup(
-			<AhademyAppShell initialTab="admin" initialTheme="system" />
+			<AhademyAppShell
+				initialTab="admin"
+				initialTheme="system"
+				adminGuardActor={{ role: "admin" }}
+			/>
 		)
 		expect(emptyAdminHtml).toContain('data-slot="admin-layout"')
 		expect(emptyAdminHtml).toContain('data-theme="system"')
@@ -211,6 +215,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 				initialTab="admin"
 				initialAdminSection="storage"
 				initialTheme="light"
+				adminGuardActor={{ role: "admin" }}
 			/>
 		)
 		expect(emptyStorageHtml).toContain('data-slot="admin-storage-view"')
@@ -221,6 +226,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 				initialTab="admin"
 				initialAdminSection="moderation"
 				initialTheme="light"
+				adminGuardActor={{ role: "admin" }}
 			/>
 		)
 		expect(emptyModerationHtml).toContain('data-slot="admin-moderation-view"')
@@ -260,7 +266,11 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		).toContain('data-slot="community-loading-skeleton"')
 		expect(
 			renderToStaticMarkup(
-				<AhademyAppShell initialTab="admin" atomRegistry={waitingRegistry} />
+				<AhademyAppShell
+					initialTab="admin"
+					adminGuardActor={{ role: "admin" }}
+					atomRegistry={waitingRegistry}
+				/>
 			)
 		).toContain('data-slot="admin-exam-loading-skeleton"')
 		expect(
@@ -268,6 +278,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 				<AhademyAppShell
 					initialTab="admin"
 					initialAdminSection="storage"
+					adminGuardActor={{ role: "admin" }}
 					atomRegistry={waitingRegistry}
 				/>
 			)
@@ -277,6 +288,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 				<AhademyAppShell
 					initialTab="admin"
 					initialAdminSection="moderation"
+					adminGuardActor={{ role: "admin" }}
 					atomRegistry={waitingRegistry}
 				/>
 			)
@@ -321,6 +333,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			<AhademyAppShell
 				initialTab="admin"
 				initialTheme="system"
+				adminGuardActor={{ role: "admin" }}
 				atomRegistry={registry}
 			/>
 		)
@@ -351,6 +364,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			<AhademyAppShell
 				initialTab="admin"
 				initialAdminSection="storage"
+				adminGuardActor={{ role: "admin" }}
 				atomRegistry={registry}
 			/>
 		)
@@ -362,6 +376,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			<AhademyAppShell
 				initialTab="admin"
 				initialAdminSection="moderation"
+				adminGuardActor={{ role: "admin" }}
 				atomRegistry={registry}
 			/>
 		)
@@ -416,6 +431,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 				initialTab="admin"
 				initialTheme="light"
 				defaultSidebarOpen={false}
+				adminGuardActor={{ role: "admin" }}
 				atomRegistry={registry}
 			/>
 		)
@@ -491,6 +507,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			<AhademyAppShell
 				initialTab="admin"
 				initialAdminSection="lessons"
+				adminGuardActor={{ role: "admin" }}
 				atomRegistry={registry}
 			/>
 		)
@@ -537,6 +554,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 				<AhademyAppShell
 					initialTab="admin"
 					initialAdminSection="lessons"
+					adminGuardActor={{ role: "admin" }}
 					atomRegistry={waitingRegistry}
 				/>
 			)
@@ -628,6 +646,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			<AhademyAppShell
 				initialTab="admin"
 				initialAdminSection="moderation"
+				adminGuardActor={{ role: "admin" }}
 				atomRegistry={registry}
 			/>
 		)
@@ -655,7 +674,22 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(verifiedProgressHtml).toContain("✓ Giáo viên Vật lí Xác thực")
 	})
 
-	it("enforces the admin route guard for non-admin or banned actors and resolves nested /admin/* routes", async () => {
+	it("enforces the admin route guard fail-closed for guests, non-admin, or banned actors and resolves nested /admin/* routes", async () => {
+		const deniedGuestHtml = renderToStaticMarkup(
+			<AhademyAppShell initialTab="admin" />
+		)
+		expect(deniedGuestHtml).toContain('data-slot="admin-guard-denied"')
+		expect(deniedGuestHtml).toContain("Cần đăng nhập Quản trị")
+		expect(deniedGuestHtml).not.toContain('data-slot="admin-layout"')
+
+		const deniedGuestRouter = createAhademyMemoryRouter("/admin/lessons", "vi")
+		await deniedGuestRouter.load()
+		expect(deniedGuestRouter.state.location.pathname).toBe("/")
+		expect(deniedGuestRouter.state.location.search).toEqual({
+			adminDenied: "unauthenticated",
+			redirect: "/admin/lessons"
+		})
+
 		const deniedStudentHtml = renderToStaticMarkup(
 			<AhademyAppShell
 				initialTab="admin"

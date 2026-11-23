@@ -1,0 +1,169 @@
+import { Effect, Option } from "effect"
+import { describe, expect, it } from "vite-plus/test"
+import { AuthApiClient } from "../src/shared/auth-client"
+
+const jsonResp = (jsonText: string, status = 200): Response =>
+	new Response(jsonText, {
+		status,
+		headers: { "content-type": "application/json" }
+	})
+
+describe("AuthApiClient", () => {
+	it("decodes active sessions and returns Option.none on unauthenticated null responses", async () => {
+		const loggedOutFetch: typeof fetch = async () => jsonResp("null")
+		const noneSession = await Effect.runPromise(
+			AuthApiClient.getSession({ fetchImpl: loggedOutFetch })
+		)
+		expect(Option.isNone(noneSession)).toBe(true)
+
+		let capturedCredentials: RequestCredentials | undefined
+		const activeFetch: typeof fetch = async (_input, init) => {
+			capturedCredentials = init?.credentials
+			return jsonResp(
+				JSON.stringify({
+					session: {
+						id: "sess-1",
+						userId: "user-123",
+						expiresAt: "2026-12-23T00:00:00.000Z"
+					},
+					user: {
+						id: "user-123",
+						email: "minh@ahademy.vn",
+						name: "Nguyễn Minh",
+						role: "user",
+						gradeOrTrack: "grade_12",
+						schoolName: "THPT Chu Văn An",
+						onboardingCompleted: true,
+						teacherVerificationStatus: "none",
+						banned: false
+					}
+				})
+			)
+		}
+
+		const someSession = await Effect.runPromise(
+			AuthApiClient.getSession({ fetchImpl: activeFetch })
+		)
+		expect(capturedCredentials).toBe("include")
+		expect(Option.isSome(someSession)).toBe(true)
+		if (Option.isSome(someSession)) {
+			expect(someSession.value.user.email).toBe("minh@ahademy.vn")
+			expect(someSession.value.user.onboardingCompleted).toBe(true)
+		}
+	})
+
+	it("surfaces structured AuthApiError codes including disposable email blocks from better-auth-harmony", async () => {
+		const harmonyBlockedFetch: typeof fetch = async () =>
+			jsonResp(
+				JSON.stringify({
+					code: "INVALID_EMAIL",
+					message: "Disposable email addresses are not allowed."
+				}),
+				400
+			)
+
+		const error = await Effect.runPromise(
+			Effect.flip(
+				AuthApiClient.signUpWithEmail(
+					{
+						name: "Tester",
+						email: "spam@mailinator.com",
+						password: "password123"
+					},
+					{ fetchImpl: harmonyBlockedFetch }
+				)
+			)
+		)
+
+		expect(error._tag).toBe("AuthApiError")
+		expect(error.status).toBe(400)
+		expect(error.code).toBe("INVALID_EMAIL")
+		expect(error.message).toContain("Disposable email")
+	})
+
+	it("dispatches magic link requests and fetches dev Ethereal previews with 404 handled as Option.none", async () => {
+		const calls: Array<string> = []
+		const fakeFetch: typeof fetch = async (input) => {
+			const url = String(input)
+			calls.push(url)
+			if (url.includes("/api/auth/sign-in/magic-link")) {
+				return jsonResp(JSON.stringify({ status: true }))
+			}
+			if (decodeURIComponent(url).includes("missing@ahademy.vn")) {
+				return jsonResp(JSON.stringify({ error: "Not found" }), 404)
+			}
+			return jsonResp(
+				JSON.stringify({
+					messageId: "msg-eth-9",
+					previewUrl: "https://ethereal.email/message/msg-eth-9",
+					sentAtIso: "2026-11-23T12:00:00.000Z"
+				})
+			)
+		}
+
+		const dispatched = await Effect.runPromise(
+			AuthApiClient.requestMagicLink(
+				{
+					email: "student@ahademy.vn",
+					callbackURL: "/",
+					newUserCallbackURL: "/onboarding"
+				},
+				{ fetchImpl: fakeFetch }
+			)
+		)
+		expect(dispatched.status).toBe(true)
+
+		const foundPreview = await Effect.runPromise(
+			AuthApiClient.getDevMagicLinkPreview("student@ahademy.vn", {
+				fetchImpl: fakeFetch
+			})
+		)
+		expect(Option.isSome(foundPreview)).toBe(true)
+		if (Option.isSome(foundPreview)) {
+			expect(foundPreview.value.previewUrl).toBe(
+				"https://ethereal.email/message/msg-eth-9"
+			)
+		}
+
+		const missingPreview = await Effect.runPromise(
+			AuthApiClient.getDevMagicLinkPreview("missing@ahademy.vn", {
+				fetchImpl: fakeFetch
+			})
+		)
+		expect(Option.isNone(missingPreview)).toBe(true)
+		expect(calls).toHaveLength(3)
+	})
+
+	it("fetches provider capabilities and signs out with credentials included", async () => {
+		let signOutCredentials: RequestCredentials | undefined
+		const fakeFetch: typeof fetch = async (input, init) => {
+			const url = String(input)
+			if (url.endsWith("/api/auth/providers")) {
+				return jsonResp(
+					JSON.stringify({
+						google: false,
+						magicLink: true,
+						devMailPreview: true
+					})
+				)
+			}
+			signOutCredentials = init?.credentials
+			return jsonResp(JSON.stringify({ success: true }))
+		}
+
+		const caps = await Effect.runPromise(
+			AuthApiClient.getAuthCapabilities({ fetchImpl: fakeFetch })
+		)
+		expect(caps).toEqual({
+			google: false,
+			magicLink: true,
+			devMailPreview: true
+		})
+
+		const out = await Effect.runPromise(
+			AuthApiClient.signOut({ fetchImpl: fakeFetch })
+		)
+		expect(out.success).toBe(true)
+		expect(signOutCredentials).toBe("include")
+	})
+})

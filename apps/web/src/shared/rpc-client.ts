@@ -61,6 +61,7 @@ export async function callAhademyRpc<R = unknown>(
 	try {
 		const response = await fetchFn(endpoint, {
 			method: "POST",
+			credentials: "include",
 			headers: {
 				"content-type": "application/ndjson"
 			},

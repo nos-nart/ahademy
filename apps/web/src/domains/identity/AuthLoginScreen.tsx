@@ -6,13 +6,105 @@ import {
 	Input,
 	PasswordInput
 } from "@ahademy/ui"
+import { useAtom } from "@effect/atom-react"
 import { useForm } from "@tanstack/react-form"
-import { Moon, Sun } from "lucide-react"
-import { useState } from "react"
-import { type AhademyLocale, useI18n } from "../../i18n"
+import { Effect, Option } from "effect"
+import { Atom } from "effect/reactivity"
+import { ExternalLink, Moon, Sun } from "lucide-react"
+import { useEffect, useMemo } from "react"
+import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
+import {
+	AuthApiClient,
+	type AuthApiClientOptions,
+	type AuthApiError,
+	type AuthCapabilities,
+	type AuthSessionUser
+} from "../../shared/auth-client"
 import type { AhademyTheme } from "./UserSettingsScreen"
 
 export type AuthLoginMode = "signin" | "signup" | "magic_link"
+
+interface AuthUiState {
+	readonly mode: AuthLoginMode
+	readonly formErrorMessage: string | null
+	readonly magicLinkSentMessage: string | null
+	readonly capabilities: AuthCapabilities | null
+	readonly sentMagicLinkEmail: string | null
+	readonly devPreviewUrl: string | null
+	readonly googleNotice: string | null
+	readonly isMagicLinkSending: boolean
+}
+
+const createInitialAuthUiState = (
+	initialMode: AuthLoginMode,
+	invalidTokenMessage: string
+): AuthUiState => {
+	let initialError: string | null = null
+	if (globalThis.window !== undefined) {
+		const searchParams = new URLSearchParams(globalThis.window.location.search)
+		const urlError = searchParams.get("error")
+		if (urlError !== null && urlError.trim().length > 0) {
+			initialError = invalidTokenMessage
+		}
+	}
+	return {
+		mode: initialMode,
+		formErrorMessage: initialError,
+		magicLinkSentMessage: null,
+		capabilities: null,
+		sentMagicLinkEmail: null,
+		devPreviewUrl: null,
+		googleNotice: null,
+		isMagicLinkSending: false
+	}
+}
+
+function formatAuthApiErrorMessage(
+	error: AuthApiError,
+	messages: I18nMessages["auth"]
+): string {
+	const codeUpper = error.code.toUpperCase()
+	const msgLower = error.message.toLowerCase()
+	if (
+		codeUpper === "INVALID_EMAIL" ||
+		msgLower === "invalid email" ||
+		msgLower.includes("disposable") ||
+		msgLower.includes("temporary") ||
+		msgLower.includes("burner") ||
+		codeUpper.includes("DISPOSABLE")
+	) {
+		return messages.errorDisposableEmail
+	}
+	if (
+		codeUpper === "INVALID_EMAIL_OR_PASSWORD" ||
+		codeUpper === "INVALID_CREDENTIALS" ||
+		error.status === 401
+	) {
+		return messages.errorInvalidCredentials
+	}
+	if (codeUpper.includes("USER_ALREADY_EXISTS")) {
+		return messages.errorUserExists
+	}
+	if (
+		codeUpper.includes("INVALID_TOKEN") ||
+		codeUpper.includes("EXPIRED_TOKEN") ||
+		codeUpper.includes("TOKEN_EXPIRED")
+	) {
+		return messages.errorInvalidToken
+	}
+	if (codeUpper === "NETWORK_ERROR" || error.status === 0) {
+		return messages.errorNetwork
+	}
+	const trimmedMessage = error.message.trim()
+	if (
+		trimmedMessage.length === 0 ||
+		trimmedMessage.startsWith("{") ||
+		trimmedMessage.startsWith("<")
+	) {
+		return messages.errorGeneric
+	}
+	return trimmedMessage
+}
 
 function validateEmailAddress(
 	rawEmail: string,
@@ -157,6 +249,7 @@ export function AuthLoginScreen({
 	initialMode = "signin",
 	theme,
 	isDark = false,
+	authClientOptions,
 	onSelectTheme,
 	onSignInSuccess,
 	onCancelToGuest
@@ -166,20 +259,127 @@ export function AuthLoginScreen({
 	readonly initialMode?: AuthLoginMode | undefined
 	readonly theme?: AhademyTheme | undefined
 	readonly isDark?: boolean | undefined
+	readonly authClientOptions?: AuthApiClientOptions | undefined
 	readonly onSelectTheme?: ((nextTheme: AhademyTheme) => void) | undefined
 	readonly onSignInSuccess: (input: {
 		readonly email: string
 		readonly displayName: string
 		readonly isNewUser: boolean
+		readonly sessionUser?: AuthSessionUser | undefined
 	}) => void
 	readonly onCancelToGuest?: (() => void) | undefined
 }) {
 	const { t } = useI18n()
-	const [mode, setMode] = useState<AuthLoginMode>(initialMode)
-	const [formErrorMessage, setFormErrorMessage] = useState<string | null>(null)
-	const [magicLinkSentMessage, setMagicLinkSentMessage] = useState<
-		string | null
-	>(null)
+	const authUiStateAtom = useMemo(
+		() =>
+			Atom.make<AuthUiState>(
+				createInitialAuthUiState(initialMode, t.auth.errorInvalidToken)
+			),
+		[initialMode, t.auth.errorInvalidToken]
+	)
+	const [authUiState, setAuthUiState] = useAtom(authUiStateAtom)
+	const {
+		mode,
+		formErrorMessage,
+		magicLinkSentMessage,
+		capabilities,
+		sentMagicLinkEmail,
+		devPreviewUrl,
+		googleNotice,
+		isMagicLinkSending
+	} = authUiState
+
+	const setMode = (nextMode: AuthLoginMode) =>
+		setAuthUiState((prev) => ({ ...prev, mode: nextMode }))
+	const setFormErrorMessage = (nextError: string | null) =>
+		setAuthUiState((prev) => ({ ...prev, formErrorMessage: nextError }))
+
+	useEffect(() => {
+		let cancelled = false
+		void Effect.runPromise(
+			AuthApiClient.getAuthCapabilities(authClientOptions).pipe(Effect.option)
+		).then((capsOpt) => {
+			if (!cancelled && Option.isSome(capsOpt)) {
+				setAuthUiState((prev) => ({
+					...prev,
+					capabilities: capsOpt.value
+				}))
+			}
+		})
+		return () => {
+			cancelled = true
+		}
+	}, [authClientOptions, setAuthUiState])
+
+	const dispatchRealMagicLink = async (
+		cleanEmail: string,
+		displayNameRaw: string
+	) => {
+		setAuthUiState((prev) => ({
+			...prev,
+			formErrorMessage: null,
+			googleNotice: null,
+			isMagicLinkSending: true
+		}))
+		const derivedName =
+			displayNameRaw.trim().length > 0 ? displayNameRaw.trim() : undefined
+		const webOrigin =
+			globalThis.window !== undefined ? globalThis.window.location.origin : ""
+		const callbackPath =
+			redirectTarget !== undefined && redirectTarget.length > 0
+				? redirectTarget
+				: "/"
+		const callbackURL = callbackPath.startsWith("http")
+			? callbackPath
+			: `${webOrigin}${callbackPath}`
+		const newUserCallbackURL = `${webOrigin}/onboarding`
+		const sendExit = await Effect.runPromiseExit(
+			AuthApiClient.requestMagicLink(
+				{
+					email: cleanEmail,
+					name: derivedName,
+					callbackURL,
+					newUserCallbackURL
+				},
+				authClientOptions
+			)
+		)
+		if (sendExit._tag === "Failure") {
+			const failureOpt = sendExit.cause.reasons.find(
+				(reason) => reason._tag === "Fail"
+			)
+			const message =
+				failureOpt !== undefined && failureOpt._tag === "Fail"
+					? formatAuthApiErrorMessage(failureOpt.error, t.auth)
+					: t.auth.errorGeneric
+			setAuthUiState((prev) => ({
+				...prev,
+				formErrorMessage: message,
+				isMagicLinkSending: false
+			}))
+			return
+		}
+
+		let nextDevPreviewUrl: string | null = null
+		if (capabilities?.devMailPreview !== false) {
+			const previewOpt = await Effect.runPromise(
+				AuthApiClient.getDevMagicLinkPreview(cleanEmail, authClientOptions).pipe(
+					Effect.option
+				)
+			)
+			if (Option.isSome(previewOpt) && Option.isSome(previewOpt.value)) {
+				nextDevPreviewUrl = previewOpt.value.value.previewUrl
+			}
+		}
+
+		setAuthUiState((prev) => ({
+			...prev,
+			magicLinkSentMessage: t.auth.magicLinkCheckInboxBodyFormat(cleanEmail),
+			sentMagicLinkEmail: cleanEmail,
+			devPreviewUrl: nextDevPreviewUrl,
+			isMagicLinkSending: false
+		}))
+	}
 
 	const form = useForm({
 		defaultValues: {
@@ -187,7 +387,7 @@ export function AuthLoginScreen({
 			email: "",
 			password: ""
 		},
-		onSubmit: ({ value }) => {
+		onSubmit: async ({ value }) => {
 			const cleanEmail = value.email.trim().toLowerCase()
 			const emailErr = validateEmailAddress(cleanEmail, locale)
 			if (emailErr !== undefined) {
@@ -207,32 +407,79 @@ export function AuthLoginScreen({
 				return
 			}
 
-			setFormErrorMessage(null)
+			setAuthUiState((prev) => ({
+				...prev,
+				formErrorMessage: null,
+				googleNotice: null
+			}))
 
 			if (mode === "magic_link") {
-				setMagicLinkSentMessage(
-					locale === "en"
-						? `Magic sign-in link sent to ${cleanEmail}.`
-						: `Đã gửi liên kết đăng nhập nhanh (Magic Link) tới ${cleanEmail}.`
-				)
+				await dispatchRealMagicLink(cleanEmail, value.displayName)
+				return
 			}
 
-			const derivedName =
+			const authEffect =
+				mode === "signup"
+					? AuthApiClient.signUpWithEmail(
+							{
+								name: value.displayName.trim(),
+								email: cleanEmail,
+								password: value.password,
+								onboardingCompleted: false
+							},
+							authClientOptions
+						)
+					: AuthApiClient.signInWithEmail(
+							{
+								email: cleanEmail,
+								password: value.password,
+								rememberMe: true
+							},
+							authClientOptions
+						)
+
+			const exit = await Effect.runPromiseExit(authEffect)
+			if (exit._tag === "Failure") {
+				const failureOpt = exit.cause.reasons.find(
+					(reason) => reason._tag === "Fail"
+				)
+				const message =
+					failureOpt !== undefined && failureOpt._tag === "Fail"
+						? formatAuthApiErrorMessage(failureOpt.error, t.auth)
+						: t.auth.errorGeneric
+				setFormErrorMessage(message)
+				return
+			}
+
+			const sessionUser = exit.value
+			const fallbackName =
 				value.displayName.trim() ||
 				cleanEmail.split("@")[0]?.replace(/[._-]+/g, " ") ||
 				(locale === "en" ? "Ahademy Learner" : "Học viên Ahademy")
+			const resolvedDisplayName =
+				sessionUser.name !== undefined &&
+				sessionUser.name !== null &&
+				sessionUser.name.trim().length > 0
+					? sessionUser.name.trim()
+					: fallbackName
 
 			onSignInSuccess({
-				email: cleanEmail,
-				displayName: derivedName,
-				isNewUser: mode === "signup"
+				email: sessionUser.email,
+				displayName: resolvedDisplayName,
+				isNewUser:
+					mode === "signup" || sessionUser.onboardingCompleted !== true,
+				sessionUser
 			})
 		}
 	})
 
 	const handleInstantMagicLink = () => {
 		const currentEmail = form.getFieldValue("email").trim().toLowerCase()
-		setFormErrorMessage(null)
+		setAuthUiState((prev) => ({
+			...prev,
+			formErrorMessage: null,
+			googleNotice: null
+		}))
 		if (mode !== "magic_link") {
 			setMode("magic_link")
 			if (!currentEmail.includes("@") || currentEmail.length < 5) {
@@ -247,20 +494,41 @@ export function AuthLoginScreen({
 			)
 			return
 		}
-		setMagicLinkSentMessage(
-			locale === "en"
-				? `Magic sign-in link sent to ${currentEmail}.`
-				: `Đã gửi liên kết đăng nhập nhanh (Magic Link) tới ${currentEmail}.`
+		void dispatchRealMagicLink(currentEmail, form.getFieldValue("displayName"))
+	}
+
+	const handleGoogleSignIn = async () => {
+		setFormErrorMessage(null)
+		if (capabilities !== null && !capabilities.google) {
+			setAuthUiState((prev) => ({
+				...prev,
+				googleNotice: t.auth.googleUnconfiguredNotice
+			}))
+			return
+		}
+		const callbackURL =
+			redirectTarget !== undefined && redirectTarget.length > 0
+				? redirectTarget
+				: "/"
+		const exit = await Effect.runPromiseExit(
+			AuthApiClient.signInWithGoogle(
+				{
+					callbackURL,
+					newUserCallbackURL: "/onboarding"
+				},
+				authClientOptions
+			)
 		)
-		const derivedName =
-			form.getFieldValue("displayName").trim() ||
-			currentEmail.split("@")[0]?.replace(/[._-]+/g, " ") ||
-			(locale === "en" ? "Ahademy Learner" : "Học viên Ahademy")
-		onSignInSuccess({
-			email: currentEmail,
-			displayName: derivedName,
-			isNewUser: false
-		})
+		if (exit._tag === "Failure") {
+			setAuthUiState((prev) => ({
+				...prev,
+				googleNotice: t.auth.googleUnconfiguredNotice
+			}))
+			return
+		}
+		if (globalThis.window !== undefined) {
+			globalThis.window.location.assign(exit.value.url)
+		}
 	}
 
 	return (
@@ -423,16 +691,7 @@ export function AuthLoginScreen({
 							data-slot="auth-oauth-google-btn"
 							className="h-10 w-full justify-center gap-2 text-xs font-semibold"
 							onClick={() => {
-								const emailVal =
-									form.getFieldValue("email").trim() || "hoc.sinh@gmail.com"
-								const nameVal =
-									form.getFieldValue("displayName").trim() ||
-									(locale === "en" ? "Google Learner" : "Học sinh Google")
-								onSignInSuccess({
-									email: emailVal,
-									displayName: nameVal,
-									isNewUser: true
-								})
+								void handleGoogleSignIn()
 							}}
 						>
 							<GoogleMarkIcon />
@@ -470,6 +729,17 @@ export function AuthLoginScreen({
 							</span>
 						</Button>
 					</div>
+
+					{googleNotice !== null ? (
+						<div
+							role="status"
+							aria-live="polite"
+							data-slot="auth-google-notice"
+							className="rounded border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground"
+						>
+							{googleNotice}
+						</div>
+					) : null}
 
 					<div className="relative flex items-center py-1">
 						<div className="grow border-t border-border" />
@@ -653,9 +923,53 @@ export function AuthLoginScreen({
 								role="status"
 								aria-live="polite"
 								data-slot="auth-magic-link-status"
-								className="rounded border border-primary-border/40 bg-primary/10 px-3 py-2 text-xs font-semibold text-foreground"
+								className="space-y-2.5 rounded border border-primary-border/40 bg-primary/10 px-3.5 py-3 text-xs text-foreground"
 							>
-								{magicLinkSentMessage}
+								<p className="font-semibold">
+									{t.auth.magicLinkCheckInboxTitle}
+								</p>
+								<p className="leading-relaxed text-muted-foreground">
+									{magicLinkSentMessage}
+								</p>
+								{devPreviewUrl !== null ? (
+									<div className="space-y-1.5 pt-0.5">
+										<a
+											href={devPreviewUrl}
+											target="_blank"
+											rel="noopener noreferrer"
+											data-slot="auth-ethereal-preview-link"
+											className="inline-flex items-center gap-1.5 rounded border border-primary-border bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:opacity-90"
+										>
+											<span>{t.auth.magicLinkDevPreviewBtn}</span>
+											<ExternalLink className="size-3.5" aria-hidden="true" />
+										</a>
+										<p className="text-[11px] text-muted-foreground">
+											{t.auth.magicLinkDevPreviewHint}
+										</p>
+									</div>
+								) : null}
+								{sentMagicLinkEmail !== null ? (
+									<div className="pt-0.5">
+										<Button
+											type="button"
+											size="xs"
+											variant="secondary"
+											disabled={isMagicLinkSending}
+											data-slot="auth-magic-link-resend-btn"
+											onClick={() => {
+												const targetEmail = sentMagicLinkEmail
+												if (targetEmail !== null) {
+													void dispatchRealMagicLink(
+														targetEmail,
+														form.getFieldValue("displayName")
+													)
+												}
+											}}
+										>
+											{t.auth.magicLinkResendBtn}
+										</Button>
+									</div>
+								) : null}
 							</div>
 						) : null}
 
@@ -669,21 +983,23 @@ export function AuthLoginScreen({
 									type="submit"
 									size="md"
 									variant="default"
-									disabled={isSubmitting}
+									disabled={isSubmitting || isMagicLinkSending}
 									data-slot="auth-submit-btn"
 									className="h-10 w-full justify-center font-semibold"
 								>
-									{mode === "signup"
-										? locale === "en"
-											? "Create Account & Choose Role →"
-											: "Tạo tài khoản & Chọn vai trò →"
-										: mode === "magic_link"
+									{isSubmitting || isMagicLinkSending
+										? t.auth.submittingLabel
+										: mode === "signup"
 											? locale === "en"
-												? "Send Magic Sign-In Link →"
-												: "Gửi liên kết đăng nhập (Magic Link) →"
-											: locale === "en"
-												? "Sign In to Ahademy →"
-												: "Đăng nhập vào Ahademy →"}
+												? "Create Account & Choose Role →"
+												: "Tạo tài khoản & Chọn vai trò →"
+											: mode === "magic_link"
+												? locale === "en"
+													? "Send Magic Sign-In Link →"
+													: "Gửi liên kết đăng nhập (Magic Link) →"
+												: locale === "en"
+													? "Sign In to Ahademy →"
+													: "Đăng nhập vào Ahademy →"}
 								</Button>
 							)}
 						</form.Subscribe>
