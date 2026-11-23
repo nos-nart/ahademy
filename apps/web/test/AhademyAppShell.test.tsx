@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync, statSync } from "node:fs"
 import { resolve } from "node:path"
 import { isRedactRuntimeActive } from "@ahademy/config/redact"
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
@@ -1997,5 +1997,60 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		const scheduleRouter = createAhademyMemoryRouter("/schedule")
 		await scheduleRouter.load()
 		expect(scheduleRouter.state.location.pathname).toBe("/schedule")
+	})
+
+	it("renders AhademyBrandMark in navbar, footer, and login lockups and ships linked browser/PWA icon assets", () => {
+		const shellHtml = renderToStaticMarkup(<AhademyAppShell initialTab="learn" />)
+		const headerMatch = shellHtml.match(
+			/<header data-slot="app-header"[\s\S]*?<\/header>/
+		)
+		const footerMatch = shellHtml.match(
+			/<footer[\s\S]*?data-slot="app-footer"[\s\S]*?<\/footer>/
+		)
+		expect(headerMatch?.[0]).toContain('data-slot="ahademy-brand-mark"')
+		expect(footerMatch?.[0]).toContain('data-slot="ahademy-brand-mark"')
+
+		const loginHtml = renderToStaticMarkup(<AhademyAppShell initialTab="login" />)
+		const loginMarks = loginHtml.match(/data-slot="ahademy-brand-mark"/g) ?? []
+		expect(loginMarks.length).toBe(2)
+
+		const webRoot = resolve(import.meta.dirname, "..")
+		const indexHtml = readFileSync(resolve(webRoot, "index.html"), "utf8")
+		expect(indexHtml).toContain(
+			'<link rel="icon" type="image/svg+xml" href="/favicon.svg" />'
+		)
+		expect(indexHtml).toContain(
+			'<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />'
+		)
+		expect(indexHtml).toContain(
+			'<link rel="manifest" href="/site.webmanifest" />'
+		)
+		expect(indexHtml).toContain('<meta name="theme-color" content="#0F1A2B" />')
+
+		const publicDir = resolve(webRoot, "public")
+		const faviconPath = resolve(publicDir, "favicon.svg")
+		const appleTouchPath = resolve(publicDir, "apple-touch-icon.png")
+		const manifestPath = resolve(publicDir, "site.webmanifest")
+		expect(existsSync(faviconPath)).toBe(true)
+		expect(existsSync(appleTouchPath)).toBe(true)
+		expect(existsSync(manifestPath)).toBe(true)
+		expect(readFileSync(faviconPath, "utf8")).toContain('viewBox="0 0 64 64"')
+		expect(statSync(appleTouchPath).size).toBeGreaterThan(0)
+
+		const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+			readonly icons?: ReadonlyArray<{
+				readonly src: string
+				readonly sizes: string
+				readonly type: string
+			}>
+		}
+		const manifestSrcs = (manifest.icons ?? []).map((icon) => icon.src)
+		expect(manifestSrcs).toContain("/icon-192.png")
+		expect(manifestSrcs).toContain("/icon-512.png")
+		for (const src of manifestSrcs) {
+			const iconFilePath = resolve(publicDir, src.replace(/^\//, ""))
+			expect(existsSync(iconFilePath)).toBe(true)
+			expect(statSync(iconFilePath).size).toBeGreaterThan(0)
+		}
 	})
 })

@@ -1,3 +1,5 @@
+import { Option, Schema } from "effect"
+
 export type AhademyRpcTag =
 	| "ListConcepts"
 	| "ListConceptPacks"
@@ -96,4 +98,128 @@ export function dispatchAhademyRpc(
 	options?: AhademyRpcCallOptions | undefined
 ): void {
 	void callAhademyRpc(tag, payload, options)
+}
+
+export type AhademySystemStatusKind =
+	| "checking"
+	| "operational"
+	| "local_only"
+	| "offline"
+
+export interface AhademySystemHealthSnapshot {
+	readonly status: AhademySystemStatusKind
+	readonly apiReachable: boolean
+	readonly browserOnline: boolean
+	readonly serviceName: string | null
+	readonly latencyMs: number | null
+	readonly checkedAtIso: string | null
+}
+
+export interface AhademySystemHealthOptions {
+	readonly endpoint?: string | undefined
+	readonly fetchImpl?: typeof fetch | undefined
+	readonly timeoutMs?: number | undefined
+	readonly isBrowserOnline?: boolean | undefined
+}
+
+const HealthPayloadSchema = Schema.Struct({
+	status: Schema.Literal("ok"),
+	service: Schema.optional(Schema.String)
+})
+
+const decodeHealthPayloadJson = Schema.decodeUnknownOption(
+	Schema.fromJsonString(HealthPayloadSchema)
+)
+
+export async function checkAhademySystemHealth(
+	options?: AhademySystemHealthOptions | undefined
+): Promise<AhademySystemHealthSnapshot> {
+	const checkedAtIso = new Date().toISOString()
+	const browserOnline =
+		options?.isBrowserOnline ??
+		(globalThis.navigator?.onLine !== false)
+
+	if (!browserOnline) {
+		return {
+			status: "offline",
+			apiReachable: false,
+			browserOnline: false,
+			serviceName: null,
+			latencyMs: null,
+			checkedAtIso
+		}
+	}
+
+	const fetchFn = options?.fetchImpl ?? globalThis.fetch
+	if (fetchFn === undefined) {
+		return {
+			status: "local_only",
+			apiReachable: false,
+			browserOnline: true,
+			serviceName: null,
+			latencyMs: null,
+			checkedAtIso
+		}
+	}
+
+	const endpoint = options?.endpoint ?? "/health"
+	const timeoutMs = options?.timeoutMs ?? 3500
+	const controller = new AbortController()
+	const timerId = globalThis.setTimeout(() => controller.abort(), timeoutMs)
+	const startedAt = Date.now()
+
+	try {
+		const response = await fetchFn(endpoint, {
+			method: "GET",
+			headers: {
+				accept: "application/json"
+			},
+			signal: controller.signal
+		})
+		const latencyMs = Math.max(1, Date.now() - startedAt)
+		const contentType = response.headers.get("content-type") ?? ""
+		if (!response.ok || !contentType.toLowerCase().includes("json")) {
+			return {
+				status: "local_only",
+				apiReachable: false,
+				browserOnline: true,
+				serviceName: null,
+				latencyMs: null,
+				checkedAtIso
+			}
+		}
+
+		const rawText = await response.text()
+		const decoded = decodeHealthPayloadJson(rawText)
+		if (Option.isNone(decoded)) {
+			return {
+				status: "local_only",
+				apiReachable: false,
+				browserOnline: true,
+				serviceName: null,
+				latencyMs: null,
+				checkedAtIso
+			}
+		}
+
+		return {
+			status: "operational",
+			apiReachable: true,
+			browserOnline: true,
+			serviceName: decoded.value.service ?? "@ahademy/server",
+			latencyMs,
+			checkedAtIso
+		}
+	} catch {
+		return {
+			status: "local_only",
+			apiReachable: false,
+			browserOnline: true,
+			serviceName: null,
+			latencyMs: null,
+			checkedAtIso
+		}
+	} finally {
+		globalThis.clearTimeout(timerId)
+	}
 }

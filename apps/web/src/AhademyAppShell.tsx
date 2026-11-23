@@ -24,6 +24,7 @@ import {
 	type Subject
 } from "@ahademy/domain"
 import {
+	AhademyBrandMark,
 	Avatar,
 	Badge,
 	Button,
@@ -39,8 +40,7 @@ import {
 	SidebarProvider,
 	SidebarTrigger,
 	SubjectIcon,
-	UiDrawer,
-	VStack
+	UiDrawer
 } from "@ahademy/ui"
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
@@ -77,6 +77,7 @@ import {
 } from "./domains/identity/UserSettingsScreen"
 import { DressedAvatar } from "./domains/progress/AvatarDressingAndBadges"
 import { StudentScheduleWorkspace } from "./domains/schedule"
+import { AhademyFooter } from "./domains/shell/AhademyFooter"
 import { ExamSimulator } from "./ExamSimulator"
 import {
 	type AhademyLocale,
@@ -256,152 +257,7 @@ const TAB_HREFS: Record<AhademyNavTab, string> = {
 	onboarding: "/onboarding"
 }
 
-export function AhademyFooter({
-	activeTab,
-	theme,
-	showAdminNav = false,
-	onSelectTab,
-	onSelectTheme
-}: {
-	readonly activeTab: AhademyNavTab
-	readonly theme: AhademyTheme
-	readonly showAdminNav?: boolean | undefined
-	readonly onSelectTab: (tab: AhademyNavTab) => void
-	readonly onSelectTheme: (theme: AhademyTheme) => void
-}) {
-	const { locale, setLocale, t } = useI18n()
-	const footerTabs = NAV_TABS.filter((tab) => tab !== "admin" || showAdminNav)
-
-	return (
-		<footer
-			aria-label={t.footer.ariaLabel}
-			data-slot="app-footer"
-			className="mt-auto border-t border-border/80 bg-card/90 backdrop-blur-xs"
-		>
-			<div
-				data-slot="app-container"
-				className={`${SHELL_CONTAINER_CLASS} py-10`}
-			>
-				<div className="grid gap-8 md:grid-cols-4">
-					<div className="space-y-3 md:col-span-1">
-						<div className="flex items-center gap-2.5">
-							<span className="font-serif text-xl font-bold tracking-tight text-foreground">
-								{t.brand.name}
-							</span>
-							<Badge variant="secondary">{t.brand.badge}</Badge>
-						</div>
-						<p className="text-xs leading-relaxed text-muted-foreground">
-							{t.brand.tagline}
-						</p>
-					</div>
-
-					<div className="space-y-2.5">
-						<h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-							{t.footer.methodologyTitle}
-						</h3>
-						<ul className="space-y-1.5 text-xs text-muted-foreground">
-							<li>{t.footer.step1}</li>
-							<li>{t.footer.step2}</li>
-							<li>{t.footer.step3}</li>
-							<li>{t.footer.step4}</li>
-						</ul>
-					</div>
-
-					<div className="space-y-2.5">
-						<h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-							{t.footer.navigationTitle}
-						</h3>
-						<ul className="space-y-1.5 text-xs">
-							{footerTabs.map((tab) => (
-								<li key={tab}>
-									<button
-										type="button"
-										onClick={() => onSelectTab(tab)}
-										className={
-											activeTab === tab
-												? "font-semibold text-accent-ink underline underline-offset-4"
-												: "text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground"
-										}
-									>
-										{t.nav[tab]}
-									</button>
-								</li>
-							))}
-						</ul>
-					</div>
-
-					<div className="space-y-2.5">
-						<h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-							{t.footer.stackTitle}
-						</h3>
-						<ul className="space-y-1.5 text-xs text-muted-foreground">
-							<li>{t.footer.stackR2}</li>
-							<li>{t.footer.stackDb}</li>
-							<li>{t.footer.stackByok}</li>
-						</ul>
-					</div>
-				</div>
-
-				<div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-border/70 pt-6 text-xs text-muted-foreground">
-					<p>{t.footer.copyright}</p>
-					<VStack gap="sm" align="end">
-						<div className="flex items-center gap-2">
-							<span>{t.nav.languageLabel}:</span>
-							<ButtonGroup aria-label={t.nav.languageLabel}>
-								<Button
-									type="button"
-									size="xs"
-									variant={locale === "vi" ? "default" : "secondary"}
-									onClick={() => setLocale("vi")}
-								>
-									VI • {t.nav.viLabel}
-								</Button>
-								<Button
-									type="button"
-									size="xs"
-									variant={locale === "en" ? "default" : "secondary"}
-									onClick={() => setLocale("en")}
-								>
-									EN • {t.nav.enLabel}
-								</Button>
-							</ButtonGroup>
-						</div>
-
-						<div className="flex items-center gap-2">
-							<span>{t.nav.themeLabel}:</span>
-							<ButtonGroup aria-label={t.nav.themeLabel}>
-								<Button
-									type="button"
-									size="xs"
-									variant={theme === "light" ? "default" : "secondary"}
-									onClick={() => onSelectTheme("light")}
-								>
-									{t.nav.lightLabel}
-								</Button>
-								<Button
-									type="button"
-									size="xs"
-									variant={theme === "dark" ? "default" : "secondary"}
-									onClick={() => onSelectTheme("dark")}
-								>
-									{t.nav.darkLabel}
-								</Button>
-								<Button
-									type="button"
-									size="xs"
-									variant={theme === "system" ? "default" : "secondary"}
-									onClick={() => onSelectTheme("system")}
-								>
-									{t.nav.systemLabel}
-								</Button>
-							</ButtonGroup>
-						</div>
-					</VStack>
-				</div>
-			</div>
-		</footer>
-	)
-}
+export { AhademyFooter }
 
 const activeStudioToolOverrideAtom = Atom.make<StudyStudioTab | null>(null)
 
@@ -1252,9 +1108,7 @@ function AhademyAppShellBody({
 							onClick={() => selectTab("learn")}
 							className="flex items-center gap-2 font-serif text-xl font-bold tracking-tight text-foreground transition-opacity duration-150 ease-out hover:opacity-80"
 						>
-							<span className="flex size-7 shrink-0 items-center justify-center rounded border-2 border-primary-border bg-primary font-serif text-xs font-bold text-primary-foreground elevate elevate-primary">
-								A
-							</span>
+							<AhademyBrandMark size="md" />
 							<span>{t.brand.name}</span>
 						</button>
 					</div>

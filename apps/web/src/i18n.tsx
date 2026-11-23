@@ -693,6 +693,22 @@ export interface I18nMessages {
 		readonly stackDb: string
 		readonly stackByok: string
 		readonly copyright: string
+		readonly statusAria: string
+		readonly statusChecking: string
+		readonly statusOperational: string
+		readonly statusLocalOnly: string
+		readonly statusOffline: string
+		readonly statusPanelTitle: string
+		readonly statusWebLabel: string
+		readonly statusApiLabel: string
+		readonly statusAiLabel: string
+		readonly statusStateOnline: string
+		readonly statusStateOffline: string
+		readonly statusStateLocal: string
+		readonly statusStateByok: string
+		readonly statusRecheck: string
+		readonly illustrationAlt: string
+		readonly illustrationCaption: string
 	}
 	readonly settings: {
 		readonly sectionAria: string
@@ -1699,7 +1715,23 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			stackR2: m.footer_stack_r2({}, opt),
 			stackDb: m.footer_stack_db({}, opt),
 			stackByok: m.footer_stack_byok({}, opt),
-			copyright: m.footer_copyright({}, opt)
+			copyright: m.footer_copyright({}, opt),
+			statusAria: m.footer_status_aria({}, opt),
+			statusChecking: m.footer_status_checking({}, opt),
+			statusOperational: m.footer_status_operational({}, opt),
+			statusLocalOnly: m.footer_status_local_only({}, opt),
+			statusOffline: m.footer_status_offline({}, opt),
+			statusPanelTitle: m.footer_status_panel_title({}, opt),
+			statusWebLabel: m.footer_status_web_label({}, opt),
+			statusApiLabel: m.footer_status_api_label({}, opt),
+			statusAiLabel: m.footer_status_ai_label({}, opt),
+			statusStateOnline: m.footer_status_state_online({}, opt),
+			statusStateOffline: m.footer_status_state_offline({}, opt),
+			statusStateLocal: m.footer_status_state_local({}, opt),
+			statusStateByok: m.footer_status_state_byok({}, opt),
+			statusRecheck: m.footer_status_recheck({}, opt),
+			illustrationAlt: m.footer_illustration_alt({}, opt),
+			illustrationCaption: m.footer_illustration_caption({}, opt)
 		},
 		settings: {
 			sectionAria: m.settings_section_aria({}, opt),
