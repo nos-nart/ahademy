@@ -1,4 +1,11 @@
 export { toSvgSafeId } from "./lib/utils";
+export { AhademyBrandMark } from "./components/ahademy-brand-mark";
+export type {
+	AhademyBrandMarkFrame,
+	AhademyBrandMarkProps,
+	AhademyBrandMarkSize,
+	AhademyBrandMarkTone,
+} from "./components/ahademy-brand-mark";
 export { AiProviderIcon } from "./components/ai-provider-icon";
 export type { AiProviderIconKind, AiProviderIconProps } from "./components/ai-provider-icon";
 export { SubjectIcon } from "./components/subject-icon";

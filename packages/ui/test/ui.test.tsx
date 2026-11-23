@@ -19,6 +19,10 @@ import * as ReactDOM from "react-dom"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
 import {
+	AhademyBrandMark,
+	type AhademyBrandMarkFrame,
+	type AhademyBrandMarkSize,
+	type AhademyBrandMarkTone,
 	toSvgSafeId,
 	AiProviderIcon,
 	type AiProviderIconKind,
@@ -1053,5 +1057,56 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(whiteboardSource).not.toMatch(/useId\(\)\.replace\(\/:\/g/)
 		expect(whiteboardSource).toContain("toSvgSafeId(")
 		expect(aiIconSource).toContain("toSvgSafeId(")
+	})
+
+	it("renders AhademyBrandMark across all 4 tones, both frames, size presets, and decorative vs labeled accessibility modes", () => {
+		const tones: ReadonlyArray<AhademyBrandMarkTone> = [
+			"ink",
+			"sky",
+			"paper",
+			"monochrome"
+		]
+		const renderedByTone = new Set<string>()
+		for (const tone of tones) {
+			const html = renderToStaticMarkup(<AhademyBrandMark tone={tone} />)
+			expect(html).toContain('data-slot="ahademy-brand-mark"')
+			expect(html).toContain(`data-tone="${tone}"`)
+			expect(html).toContain('aria-hidden="true"')
+			expect(html).not.toContain('role="img"')
+			expect(html).toContain('viewBox="0 0 64 64"')
+			renderedByTone.add(html)
+		}
+		expect(renderedByTone.size).toBe(4)
+
+		const labeledHtml = renderToStaticMarkup(
+			<AhademyBrandMark label="Ahademy" />
+		)
+		expect(labeledHtml).toContain('role="img"')
+		expect(labeledHtml).toContain('aria-label="Ahademy"')
+		expect(labeledHtml).not.toContain('aria-hidden="true"')
+
+		const frames: ReadonlyArray<readonly [AhademyBrandMarkFrame, string]> = [
+			["rounded", 'rx="11"'],
+			["squircle", 'rx="15"']
+		]
+		for (const [frame, expectedRx] of frames) {
+			const frameHtml = renderToStaticMarkup(
+				<AhademyBrandMark frame={frame} />
+			)
+			expect(frameHtml).toContain(`data-frame="${frame}"`)
+			expect(frameHtml).toContain(expectedRx)
+		}
+
+		const sizes: ReadonlyArray<readonly [AhademyBrandMarkSize, string]> = [
+			["sm", "size-6"],
+			["md", "size-7"],
+			["lg", "size-8"],
+			["xl", "size-12"]
+		]
+		for (const [size, expectedClass] of sizes) {
+			const sizeHtml = renderToStaticMarkup(<AhademyBrandMark size={size} />)
+			expect(sizeHtml).toContain(`data-size="${size}"`)
+			expect(sizeHtml).toContain(expectedClass)
+		}
 	})
 })
