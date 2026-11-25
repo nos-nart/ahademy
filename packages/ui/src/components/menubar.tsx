@@ -19,7 +19,7 @@ function Menubar({ className, ...props }: MenubarPrimitive.Props) {
 			data-slot="menubar"
 			className={cn(
 				"flex h-9 items-center space-x-1 rounded border-2 border-border bg-background p-1",
-				"elevate elevate-muted",
+				"elevate",
 				className,
 			)}
 			{...props}
@@ -73,8 +73,8 @@ function MenubarSubContent({ className, ...props }: MenuPrimitive.Popup.Props) {
 				<MenuPrimitive.Popup
 					data-slot="menubar-sub-content"
 					className={cn(
-						"z-50 min-w-[8rem] overflow-hidden rounded border-2 border-border bg-background p-1 text-foreground",
-						"elevate elevate-muted",
+						"z-50 min-w-[8rem] overflow-hidden rounded border-2 border-border bg-popover p-1 text-popover-foreground",
+						"elevate",
 						"origin-[var(--transform-origin)] transition-[scale,opacity] duration-150 ease-out",
 						"data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
 						className,
@@ -101,8 +101,8 @@ function MenubarContent({
 				<MenuPrimitive.Popup
 					data-slot="menubar-content"
 					className={cn(
-						"z-50 min-w-[12rem] overflow-hidden rounded border-2 border-border bg-background p-1 text-foreground",
-						"elevate elevate-muted",
+						"z-50 min-w-[12rem] overflow-hidden rounded border-2 border-border bg-popover p-1 text-popover-foreground",
+						"elevate",
 						"origin-[var(--transform-origin)] transition-[scale,opacity] duration-150 ease-out",
 						"data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
 						className,

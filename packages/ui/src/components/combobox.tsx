@@ -127,8 +127,8 @@ function Popup({ className, ...props }: React.ComponentProps<typeof ComboboxPrim
 		<ComboboxPrimitive.Popup
 			className={cn(
 				"min-w-(--anchor-width) max-h-60 overflow-auto rounded",
-				"border-2 border-border bg-background text-foreground",
-				"elevate-muted py-1",
+				"border-2 border-border bg-popover text-popover-foreground",
+				"elevate py-1",
 				"focus:outline-none",
 				"origin-[var(--transform-origin)]",
 				"transition-[scale,opacity] duration-150 ease-out",

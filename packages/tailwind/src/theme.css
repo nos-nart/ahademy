@@ -149,7 +149,7 @@
 	--color-paper-warm: oklch(0.978 0.008 82);
 	--color-foreground: oklch(0.205 0.015 255);
 	--color-border: oklch(0.84 0.008 248);
-	--color-elevate: oklch(0.9 0.006 248);
+	--color-elevate: oklch(0.205 0.015 255 / 0.16);
 	--color-ring: oklch(0.5 0.16 240);
 	--color-accent-ink: oklch(0.42 0.13 242);
 	--color-grid-line: oklch(0.915 0.005 247.839);
@@ -196,8 +196,8 @@
 	--color-background: oklch(0.145 0.004 250);
 	--color-paper-warm: oklch(0.175 0.006 250);
 	--color-foreground: oklch(0.985 0 0);
-	--color-border: oklch(0.35 0.009 248);
-	--color-elevate: oklch(0.1 0.004 250);
+	--color-border: oklch(0.38 0.01 248);
+	--color-elevate: oklch(0.76 0.015 248 / 0.22);
 	--color-ring: oklch(0.76 0.16 232);
 	--color-accent-ink: oklch(0.78 0.14 232);
 	--color-grid-line: oklch(0.23 0.005 247.839);

@@ -31,6 +31,15 @@ interface UiAlertDialogContextValue {
 	readonly container?: PortalContainer | undefined
 }
 
+interface AlertDialogTriggerPartProps {
+	disabled?: boolean
+}
+
+interface AlertDialogClosePartProps {
+	value?: string
+	action?: () => void | Promise<void>
+}
+
 const UiAlertDialogContext =
 	React.createContext<UiAlertDialogContextValue | null>(null)
 
@@ -66,12 +75,22 @@ function UiAlertDialogRoot({
 	children
 }: UiAlertDialogRootProps) {
 	const options: AlertDialogOptions & { id?: string | undefined } = {
-		dismissible,
-		...(id !== undefined ? { id } : {}),
-		...(open !== undefined ? { open } : {}),
-		...(defaultOpen !== undefined ? { defaultOpen } : {}),
-		...(onOpenChange !== undefined ? { onOpenChange } : {}),
-		...(controller !== undefined ? { controller } : {})
+		dismissible
+	}
+	if (id !== undefined) {
+		options.id = id
+	}
+	if (open !== undefined) {
+		options.open = open
+	}
+	if (defaultOpen !== undefined) {
+		options.defaultOpen = defaultOpen
+	}
+	if (onOpenChange !== undefined) {
+		options.onOpenChange = onOpenChange
+	}
+	if (controller !== undefined) {
+		options.controller = controller
 	}
 	const handle = useUiSdkPrimitive(alertDialog, options)
 
@@ -103,9 +122,11 @@ const UiAlertDialogTrigger = React.forwardRef<
 	ref
 ) {
 	const { handle } = useUiAlertDialogContext("Trigger")
-	const part = useUiSdkPart(handle, "trigger", {
-		...(disabled !== undefined ? { disabled } : {})
-	})
+	const triggerPartProps: AlertDialogTriggerPartProps = {}
+	if (disabled !== undefined) {
+		triggerPartProps.disabled = disabled
+	}
+	const part = useUiSdkPart(handle, "trigger", triggerPartProps)
 	const {
 		ref: partRef,
 		className: partClassName,
@@ -123,9 +144,7 @@ const UiAlertDialogTrigger = React.forwardRef<
 			className={cn(partClassName, className)}
 			onClick={(event) => {
 				onClick?.(event)
-				if (typeof partOnClick === "function") {
-					partOnClick(event)
-				}
+				partOnClick?.(event)
 			}}
 		/>
 	)
@@ -187,7 +206,7 @@ const UiAlertDialogContent = React.forwardRef<
 				ref={mergedContentRef}
 				className={cn(
 					"fixed top-1/2 left-1/2 z-50 max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto",
-					"rounded border border-border bg-card p-6 text-card-foreground outline-none elevate",
+					"rounded border-2 border-border bg-card p-6 text-card-foreground outline-none elevate",
 					"transition-[scale,opacity] duration-[180ms] ease-[var(--ease-out)]",
 					"data-[starting-style]:scale-[0.96] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.96] data-[ending-style]:opacity-0",
 					"motion-reduce:data-[starting-style]:scale-100 motion-reduce:data-[ending-style]:scale-100",
@@ -201,7 +220,7 @@ const UiAlertDialogContent = React.forwardRef<
 		</>
 	)
 
-	if (inline || typeof document === "undefined") {
+	if (inline || globalThis.document === undefined) {
 		return rendered
 	}
 	const portalHost =
@@ -315,10 +334,14 @@ const UiAlertDialogClose = React.forwardRef<
 	ref
 ) {
 	const { handle } = useUiAlertDialogContext("Close")
-	const part = useUiSdkPart(handle, "close", {
-		...(value !== undefined ? { value } : {}),
-		...(action !== undefined ? { action } : {})
-	})
+	const closePartProps: AlertDialogClosePartProps = {}
+	if (value !== undefined) {
+		closePartProps.value = value
+	}
+	if (action !== undefined) {
+		closePartProps.action = action
+	}
+	const part = useUiSdkPart(handle, "close", closePartProps)
 	const {
 		ref: partRef,
 		className: partClassName,
@@ -343,9 +366,7 @@ const UiAlertDialogClose = React.forwardRef<
 			)}
 			onClick={(event) => {
 				onClick?.(event)
-				if (typeof partOnClick === "function") {
-					partOnClick(event)
-				}
+				partOnClick?.(event)
 			}}
 		/>
 	)

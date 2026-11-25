@@ -7,7 +7,7 @@ import { cn } from "../lib/utils";
 import { usePortalContainer, type PortalContainer } from "../lib/portal-provider";
 
 const sheetVariants = tv({
-	base: "fixed z-50 gap-4 bg-background p-6 elevate-muted transition-transform ease-[cubic-bezier(0.32,0.72,0,1)] duration-300 data-starting-style:duration-300 data-ending-style:duration-300",
+	base: "fixed z-50 gap-4 bg-background p-6 elevate transition-transform ease-[cubic-bezier(0.32,0.72,0,1)] duration-300 data-starting-style:duration-300 data-ending-style:duration-300",
 	variants: {
 		side: {
 			top: "inset-x-0 top-0 border-b-2 border-border data-ending-style:-translate-y-full data-starting-style:-translate-y-full",

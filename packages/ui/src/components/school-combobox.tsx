@@ -370,7 +370,7 @@ export function VirtualizedSchoolCombobox({
 					? "pointer-events-auto fixed z-[120]"
 					: "absolute top-full left-0 z-[100] mt-1.5 w-full",
 				activePopupPosition?.placement === "top" ? "origin-bottom" : "origin-top",
-				"overflow-hidden rounded border border-border bg-popover text-popover-foreground elevate-muted transition-[transform,opacity] duration-150 ease-[var(--ease-out)] starting:-translate-y-0.5 starting:scale-[0.96] starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100"
+				"overflow-hidden rounded border-2 border-border bg-popover text-popover-foreground elevate transition-[transform,opacity] duration-150 ease-[var(--ease-out)] starting:-translate-y-0.5 starting:scale-[0.96] starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100"
 			)}
 		>
 			<div

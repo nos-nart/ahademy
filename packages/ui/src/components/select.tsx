@@ -10,21 +10,32 @@ function Root<Value, Multiple extends boolean | undefined = false>(
 	return <SelectPrimitive.Root<Value, Multiple> {...props} />;
 }
 
-function Trigger({
-	className,
-	...props
-}: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+export type SelectTriggerVariant = "default" | "outline";
+
+export interface SelectTriggerProps
+	extends React.ComponentProps<typeof SelectPrimitive.Trigger> {
+	variant?: SelectTriggerVariant | undefined;
+}
+
+const SELECT_TRIGGER_VARIANT_CLASSES = {
+	default:
+		"rounded border-2 border-border bg-background elevate hover:not-disabled:border-primary-border/70 focus-visible:border-primary-border focus-visible:elevate-primary data-open:border-primary-border data-open:elevate-primary",
+	outline:
+		"rounded border border-border bg-background hover:not-disabled:border-primary-border/70 hover:not-disabled:bg-accent focus-visible:border-primary-border data-open:border-primary-border",
+} as const satisfies Record<SelectTriggerVariant, string>;
+
+function Trigger({ className, variant = "default", ...props }: SelectTriggerProps) {
 	return (
 		<SelectPrimitive.Trigger
+			data-variant={variant}
 			className={cn(
 				"inline-flex h-10 min-w-0 max-w-full items-center justify-between gap-2 overflow-hidden",
-				"rounded border border-border bg-background px-3 py-2 whitespace-nowrap text-sm font-medium text-foreground",
+				"px-3 py-2 whitespace-nowrap text-sm font-medium text-foreground",
 				"transition-[color,background-color,border-color,box-shadow,translate,scale] duration-150 ease-out",
-				"hover:not-disabled:border-primary-border/70",
 				"active:not-disabled:translate-y-0.5 active:not-disabled:scale-[0.98]",
 				"disabled:pointer-events-none disabled:opacity-50",
-				"focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-primary-border",
-				"data-open:border-primary-border data-open:elevate-primary",
+				"focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+				SELECT_TRIGGER_VARIANT_CLASSES[variant],
 				className,
 			)}
 			{...props}
@@ -92,8 +103,8 @@ function Popup({ className, ...props }: React.ComponentProps<typeof SelectPrimit
 			className={cn(
 				"min-w-(--anchor-width) rounded",
 				"border-2 border-border",
-				"elevate-muted",
-				"bg-background text-foreground",
+				"elevate",
+				"bg-popover text-popover-foreground",
 				"py-1",
 				"focus:outline-none",
 				"origin-[var(--transform-origin)]",

@@ -133,7 +133,7 @@ export const ColorPicker = React.forwardRef<HTMLDivElement, ColorPickerProps>(
 
 					<Popover.Portal>
 						<Popover.Positioner sideOffset={8} side="bottom" align="start">
-							<Popover.Popup className="z-50 w-72 rounded border-2 border-border bg-background p-3 text-foreground shadow-lg elevate focus:outline-none">
+							<Popover.Popup className="z-50 w-72 rounded border-2 border-border bg-popover p-3 text-popover-foreground elevate focus:outline-none">
 								<div className="space-y-3">
 									{/* Unified InputGroup for Swatch, Hex text, and Eyedropper */}
 									<InputGroup disabled={disabled} className="h-9">

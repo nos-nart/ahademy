@@ -43,12 +43,14 @@ import {
 	ResizablePanel,
 	ResizablePanelGroup,
 	resolveTreeKeyCommand,
+	Select,
 	Stack,
 	SubjectIcon,
 	type SubjectIconKind,
 	Text,
 	Textarea,
 	Tree,
+	UiAlertDialog,
 	VirtualizedSchoolCombobox
 } from "../src/index"
 import * as Primitives from "../src/primitives/index"
@@ -111,6 +113,121 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(emptyHtml).not.toContain("bg-muted/50")
 	})
 
+	it("unifies Select.Trigger with tactile Input styling, supports outline Select.Trigger, and keeps Select.Popup, Dialog.Content, and UiAlertDialog.Content on border-2 elevate without elevate-muted", () => {
+		const inputHtml = renderToStaticMarkup(
+			<Input aria-label="Email" defaultValue="" />
+		)
+		expect(inputHtml).toContain("border-2 border-border")
+		expect(inputHtml).toContain("elevate")
+
+		const defaultSelectHtml = renderToStaticMarkup(
+			<Select.Root defaultOpen defaultValue="math">
+				<Select.Trigger aria-label="Môn học">
+					<Select.Value>Toán học</Select.Value>
+					<Select.Icon />
+				</Select.Trigger>
+				<Select.Positioner>
+					<Select.Popup data-slot="test-select-popup">
+						<Select.List>
+							<Select.Item value="math">
+								<Select.ItemText>Toán học</Select.ItemText>
+							</Select.Item>
+						</Select.List>
+					</Select.Popup>
+				</Select.Positioner>
+			</Select.Root>
+		)
+		const defaultTriggerClass =
+			defaultSelectHtml.match(/<button[^>]*class="([^"]*)"/)?.[1] ?? ""
+		expect(defaultSelectHtml).toContain('data-variant="default"')
+		expect(defaultTriggerClass).toContain("border-2")
+		expect(defaultTriggerClass).toContain("border-border")
+		expect(defaultTriggerClass.split(/\s+/)).toContain("elevate")
+
+		const popupTag =
+			defaultSelectHtml.match(
+				/<div[^>]*data-slot="test-select-popup"[^>]*>/
+			)?.[0] ?? ""
+		expect(popupTag).toContain("border-2")
+		expect(popupTag).toContain("border-border")
+		expect(popupTag).toContain("bg-popover")
+		expect(popupTag).toContain("text-popover-foreground")
+		expect(popupTag).toContain("elevate")
+		expect(popupTag).not.toContain("elevate-muted")
+
+		const outlineSelectHtml = renderToStaticMarkup(
+			<Select.Root defaultValue="math">
+				<Select.Trigger variant="outline" aria-label="Bộ lọc">
+					<Select.Value>Toán học</Select.Value>
+					<Select.Icon />
+				</Select.Trigger>
+			</Select.Root>
+		)
+		const outlineTriggerClass =
+			outlineSelectHtml.match(/<button[^>]*class="([^"]*)"/)?.[1] ?? ""
+		const outlineTokens = outlineTriggerClass.split(/\s+/)
+		expect(outlineSelectHtml).toContain('data-variant="outline"')
+		expect(outlineTokens).toContain("border")
+		expect(outlineTokens).toContain("border-border")
+		expect(outlineTokens).not.toContain("border-2")
+		expect(outlineTokens).not.toContain("elevate")
+		expect(outlineTriggerClass).not.toContain("elevate-primary")
+
+		const dialogHtml = renderToStaticMarkup(
+			<Dialog.Root open>
+				<Dialog.Content>
+					<Dialog.Title>Xác nhận</Dialog.Title>
+				</Dialog.Content>
+			</Dialog.Root>
+		)
+		expect(dialogHtml).toContain("border-2 border-border")
+		expect(dialogHtml).toContain("elevate")
+		expect(dialogHtml).not.toContain("elevate-muted")
+
+		const alertDialogHtml = renderToStaticMarkup(
+			<UiAlertDialog.Root defaultOpen>
+				<UiAlertDialog.Content inline>
+					<UiAlertDialog.Title>Cảnh báo</UiAlertDialog.Title>
+					<UiAlertDialog.Description>
+						Kiểm tra lại trước khi nộp.
+					</UiAlertDialog.Description>
+				</UiAlertDialog.Content>
+			</UiAlertDialog.Root>
+		)
+		expect(alertDialogHtml).toContain("border-2 border-border")
+		expect(alertDialogHtml).toContain("elevate")
+		expect(alertDialogHtml).not.toContain("elevate-muted")
+
+		const overlayComponentFiles = [
+			"select.tsx",
+			"combobox.tsx",
+			"date-picker.tsx",
+			"dropdown-menu.tsx",
+			"context-menu.tsx",
+			"hover-card.tsx",
+			"navigation-menu.tsx",
+			"menubar.tsx",
+			"color-picker.tsx",
+			"popover.tsx",
+			"sheet.tsx",
+			"ui-alert-dialog.tsx"
+		] as const
+		for (const file of overlayComponentFiles) {
+			const source = readFileSync(
+				resolve(import.meta.dirname, "../src/components", file),
+				"utf8"
+			)
+			expect(source, `${file} must use canonical elevate`).toContain("elevate")
+			expect(
+				source,
+				`${file} must not regress to elevate-muted`
+			).not.toContain("elevate-muted")
+			expect(source, `${file} must not use blurred shadow-lg`).not.toContain(
+				"shadow-lg"
+			)
+		}
+	})
+
 	it("renders Field with required red asterisk and PasswordInput with SensitiveInput reveal toggle", () => {
 		const html = renderToStaticMarkup(
 			<div>
@@ -163,7 +280,9 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(26)
 		for (const entry of AHADEMY_OXLINT_RULE_CATALOG) {
 			expect(ahademyOxlintPlugin.rules[entry.name]).toBeDefined()
-			expect(typeof ahademyOxlintPlugin.rules[entry.name].create).toBe("function")
+			expect(ahademyOxlintPlugin.rules[entry.name].create).toBeInstanceOf(
+				Function
+			)
 		}
 		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(22)
 		expect(AHADEMY_OXLINT_OVERRIDES).toHaveLength(2)
@@ -787,6 +906,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(uiPrimitiveReports).toHaveLength(2)
 		expect(uiPrimitiveReports[0]).toContain('Avoid "rounded-lg"')
 		expect(uiPrimitiveReports[1]).toContain('Avoid "shadow-lg"')
+
 	})
 
 	it("renders VirtualizedSchoolCombobox with province selector, grade-stage filtering, multi-level K-12 schools, and @tanstack/react-virtual windowing", () => {
@@ -800,6 +920,14 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		)
 		expect(openAllHtml).toContain('data-slot="school-combobox"')
 		expect(openAllHtml).toContain('data-slot="school-province-select"')
+		const schoolPopupTag =
+			openAllHtml.match(
+				/<div[^>]*data-slot="school-combobox-popup"[^>]*>/
+			)?.[0] ?? ""
+		expect(schoolPopupTag).toContain("border-2 border-border")
+		expect(schoolPopupTag).toContain("bg-popover")
+		expect(schoolPopupTag).toContain("elevate")
+		expect(schoolPopupTag).not.toContain("elevate-muted")
 		expect(openAllHtml).toContain('data-total-schools="3178"')
 		expect(openAllHtml).toContain('data-slot="school-virtual-list"')
 		expect(openAllHtml).toContain('data-slot="school-virtual-item"')
@@ -850,7 +978,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			// @ts-expect-error ResizablePanel requires explicit unit strings (%, px, rem)
 			void (<ResizablePanel defaultSize={22} />)
 		}
-		expect(typeof verifyNumericSizeRejected).toBe("function")
+		expect(verifyNumericSizeRejected).toBeInstanceOf(Function)
 		expect(resizableHtml).toContain('data-slot="resizable-panel-group"')
 		expect(resizableHtml).toContain('data-slot="resizable-panel"')
 		expect(resizableHtml).toContain('data-slot="resizable-handle"')
