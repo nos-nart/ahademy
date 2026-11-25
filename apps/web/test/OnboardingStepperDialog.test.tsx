@@ -497,4 +497,157 @@ describe("Onboarding Stepper Dialog", () => {
 			).toBeTruthy()
 		})
 	})
+
+	it("switches Step 2 target school picker by grade track, shows it in Step 3 summary, and edits/clears it in Settings", async () => {
+		const registry = AtomRegistry.make()
+		signInUserInAtoms(registry, {
+			email: "dreamer@school.edu.vn",
+			displayName: "Trần Hải Đăng",
+			isNewUser: true
+		})
+
+		render(<AhademyAppShell initialTab="onboarding" atomRegistry={registry} />)
+
+		const nextBtn1 = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-next-btn"]'
+		)
+		expect(nextBtn1).toBeTruthy()
+		if (nextBtn1 !== null) {
+			fireEvent.click(nextBtn1)
+		}
+
+		// Default grade_12 uses university free-text input without school-combobox wrapper
+		const grade12TargetInput = document.querySelector<HTMLInputElement>(
+			'[data-slot="onboarding-target-school-input"]'
+		)
+		expect(grade12TargetInput).toBeTruthy()
+		expect(
+			grade12TargetInput?.closest('[data-slot="school-combobox"]')
+		).toBeNull()
+
+		const selectGradeOption = async (labelSubstring: string) => {
+			const trigger = document.querySelector<HTMLButtonElement>(
+				'[data-slot="onboarding-grade-select"]'
+			)
+			expect(trigger).toBeTruthy()
+			if (trigger !== null) {
+				fireEvent.click(trigger)
+			}
+			await waitFor(() => {
+				const opt = Array.from(
+					document.querySelectorAll<HTMLElement>('[role="option"]')
+				).find((el) => el.textContent?.includes(labelSubstring))
+				expect(opt).toBeTruthy()
+				if (opt !== undefined) {
+					fireEvent.pointerDown(opt)
+					fireEvent.click(opt)
+				}
+			})
+		}
+
+		await selectGradeOption("Tiểu học • Lớp 5")
+		await waitFor(() => {
+			const targetInput = document.querySelector<HTMLInputElement>(
+				'[data-slot="onboarding-target-school-input"]'
+			)
+			expect(
+				targetInput
+					?.closest('[data-slot="school-combobox"]')
+					?.getAttribute("data-stage-filter")
+			).toBe("middle")
+		})
+
+		await selectGradeOption("THCS • Lớp 9")
+		await waitFor(() => {
+			const targetInput = document.querySelector<HTMLInputElement>(
+				'[data-slot="onboarding-target-school-input"]'
+			)
+			expect(
+				targetInput
+					?.closest('[data-slot="school-combobox"]')
+					?.getAttribute("data-stage-filter")
+			).toBe("high_school")
+		})
+
+		const middleTargetInput = document.querySelector<HTMLInputElement>(
+			'[data-slot="onboarding-target-school-input"]'
+		)
+		expect(middleTargetInput).toBeTruthy()
+		if (middleTargetInput !== null) {
+			fireEvent.change(middleTargetInput, {
+				target: { value: "THPT Chuyên Hà Nội - Amsterdam" }
+			})
+		}
+
+		const nextBtn2 = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-next-btn"]'
+		)
+		if (nextBtn2 !== null) {
+			fireEvent.click(nextBtn2)
+		}
+
+		expect(
+			document.querySelector('[data-slot="onboarding-setup-summary"]')
+				?.textContent
+		).toContain("THPT Chuyên Hà Nội - Amsterdam")
+
+		const submitBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-submit-btn"]'
+		)
+		if (submitBtn !== null) {
+			fireEvent.click(submitBtn)
+		}
+
+		await waitFor(() => {
+			expect(
+				document.querySelector('[data-slot="onboarding-wizard-screen"]')
+			).toBeNull()
+		})
+		expect(readProfileFromRegistry(registry)?.targetSchoolName).toBe(
+			"THPT Chuyên Hà Nội - Amsterdam"
+		)
+
+		cleanup()
+		const settingsView = render(
+			<AhademyAppShell initialTab="settings" atomRegistry={registry} />
+		)
+		const settingsTargetInput =
+			settingsView.container.querySelector<HTMLInputElement>(
+				'[data-slot="profile-target-school-input"]'
+			)
+		expect(settingsTargetInput?.value).toBe("THPT Chuyên Hà Nội - Amsterdam")
+		expect(
+			settingsTargetInput
+				?.closest('[data-slot="school-combobox"]')
+				?.getAttribute("data-stage-filter")
+		).toBe("high_school")
+
+		if (settingsTargetInput !== null) {
+			fireEvent.change(settingsTargetInput, {
+				target: { value: "THPT Chuyên Khoa học Tự nhiên" }
+			})
+		}
+		const saveBtn = settingsView.container.querySelector<HTMLButtonElement>(
+			'[data-slot="save-academic-profile-button"]'
+		)
+		expect(saveBtn).toBeTruthy()
+		if (saveBtn !== null) {
+			fireEvent.click(saveBtn)
+		}
+		expect(readProfileFromRegistry(registry)?.targetSchoolName).toBe(
+			"THPT Chuyên Khoa học Tự nhiên"
+		)
+
+		const refreshedTargetInput =
+			settingsView.container.querySelector<HTMLInputElement>(
+				'[data-slot="profile-target-school-input"]'
+			)
+		if (refreshedTargetInput !== null) {
+			fireEvent.change(refreshedTargetInput, { target: { value: "" } })
+		}
+		if (saveBtn !== null) {
+			fireEvent.click(saveBtn)
+		}
+		expect(readProfileFromRegistry(registry)?.targetSchoolName).toBeUndefined()
+	})
 })

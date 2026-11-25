@@ -21,6 +21,7 @@ import {
 	isGuestAcademicProfile,
 	type QuestionAiCoachingRequest,
 	reconcileHomeSearchCriteriaWithProfile,
+	type StudentGradeTrack,
 	type Subject
 } from "@ahademy/domain"
 import {
@@ -216,6 +217,35 @@ const NAV_TABS: ReadonlyArray<PrimaryNavTab> = [
 	"admin"
 ]
 
+interface ByokCoachingProps {
+	examQuestion: QuestionAiCoachingRequest["question"]
+	referenceSolutionMarkdown: string
+	coachingStyle: QuestionAiCoachingRequest["coachingStyle"]
+	initialStudentAttempt?: string
+	initialQuestion: string
+}
+
+interface ConceptCatalogHydrationQuery {
+	stage?: EducationStage
+	gradeOrTrack?: StudentGradeTrack
+	subject?: Subject
+	query?: string
+}
+
+interface MutableAuthProfileSyncPayload {
+	name: string
+	gradeOrTrack: StudentGradeTrack
+	schoolName: string
+	targetSchoolName?: string
+	onboardingCompleted: boolean
+}
+
+type MutableGamificationStateInput = {
+	-readonly [K in keyof Parameters<
+		typeof computeStudentGamificationState
+	>[0]]: Parameters<typeof computeStudentGamificationState>[0][K]
+}
+
 const buildByokCoachingProps = (
 	activeAiRequest: QuestionAiCoachingRequest | null,
 	byokMessages: {
@@ -223,34 +253,39 @@ const buildByokCoachingProps = (
 		readonly coachingPromptStepHintFormat: (questionId: string) => string
 		readonly coachingPromptDeepFormulaFormat: (questionId: string) => string
 	}
-) =>
-	activeAiRequest !== null
-		? {
-				examQuestion: activeAiRequest.question,
-				referenceSolutionMarkdown: activeAiRequest.referenceSolutionMarkdown,
-				coachingStyle: activeAiRequest.coachingStyle,
-				...(activeAiRequest.studentAttemptMarkdown !== undefined &&
-				activeAiRequest.studentAttemptMarkdown.trim().length > 0
-					? { initialStudentAttempt: activeAiRequest.studentAttemptMarkdown }
-					: {}),
-				initialQuestion:
-					activeAiRequest.coachingStyle === "eli5"
-						? byokMessages.coachingPromptEli5Format(
-								activeAiRequest.question.questionId
-							)
-						: activeAiRequest.coachingStyle === "step_by_step_hint"
-							? byokMessages.coachingPromptStepHintFormat(
-									activeAiRequest.question.questionId
-								)
-							: byokMessages.coachingPromptDeepFormulaFormat(
-									activeAiRequest.question.questionId
-								)
-			}
-		: {}
+) => {
+	if (activeAiRequest === null) {
+		return {}
+	}
+	const props: ByokCoachingProps = {
+		examQuestion: activeAiRequest.question,
+		referenceSolutionMarkdown: activeAiRequest.referenceSolutionMarkdown,
+		coachingStyle: activeAiRequest.coachingStyle,
+		initialQuestion:
+			activeAiRequest.coachingStyle === "eli5"
+				? byokMessages.coachingPromptEli5Format(
+						activeAiRequest.question.questionId
+					)
+				: activeAiRequest.coachingStyle === "step_by_step_hint"
+					? byokMessages.coachingPromptStepHintFormat(
+							activeAiRequest.question.questionId
+						)
+					: byokMessages.coachingPromptDeepFormulaFormat(
+							activeAiRequest.question.questionId
+						)
+	}
+	if (
+		activeAiRequest.studentAttemptMarkdown !== undefined &&
+		activeAiRequest.studentAttemptMarkdown.trim().length > 0
+	) {
+		props.initialStudentAttempt = activeAiRequest.studentAttemptMarkdown
+	}
+	return props
+}
 
 export const SHELL_CONTAINER_CLASS = "mx-auto w-full max-w-6xl px-6"
 
-const TAB_HREFS: Record<AhademyNavTab, string> = {
+const TAB_HREFS = {
 	learn: "/",
 	applications: "/applications",
 	exam: "/exam",
@@ -263,7 +298,7 @@ const TAB_HREFS: Record<AhademyNavTab, string> = {
 	settings: "/settings",
 	login: "/login",
 	onboarding: "/onboarding"
-}
+} as const satisfies Record<AhademyNavTab, string>
 
 export { AhademyFooter }
 
@@ -445,12 +480,6 @@ function AhademyAppShellBody({
 		setPrevInitialSelectedConceptId(initialSelectedConceptId)
 		setSelectedConceptId(initialSelectedConceptId)
 	}
-	const selectConceptId = (nextConceptId: string | undefined) => {
-		setSelectedConceptId(nextConceptId)
-		if (nextConceptId !== undefined) {
-			onNavigateConcept?.(nextConceptId)
-		}
-	}
 	const openConceptLesson = (conceptId: string) => {
 		setSelectedConceptId(conceptId)
 		if (onNavigateConcept !== undefined) {
@@ -526,19 +555,22 @@ function AhademyAppShellBody({
 	const isUsingPreferences = reconciledHomeSearchState.isUsingPreferences
 
 	useEffect(() => {
-		if (typeof document === "undefined" || typeof window === "undefined") {
+		if (
+			globalThis.document === undefined ||
+			globalThis.window === undefined
+		) {
 			return
 		}
 		const mediaQuery =
-			typeof window.matchMedia === "function"
-				? window.matchMedia("(prefers-color-scheme: dark)")
+			globalThis.window.matchMedia !== undefined
+				? globalThis.window.matchMedia("(prefers-color-scheme: dark)")
 				: undefined
 		const applyTheme = () => {
 			const isDark =
 				theme === "dark" ||
 				(theme === "system" && Boolean(mediaQuery?.matches))
 			setResolvedDark(isDark)
-			document.documentElement.classList.toggle("dark", isDark)
+			globalThis.document.documentElement.classList.toggle("dark", isDark)
 		}
 		applyTheme()
 		if (theme === "system" && mediaQuery) {
@@ -553,21 +585,25 @@ function AhademyAppShellBody({
 	const searchGradeOrTrack = searchCriteria.gradeOrTrack
 	const searchQuery = searchCriteria.query
 	useEffect(() => {
-		if (typeof window === "undefined") {
+		if (globalThis.window === undefined) {
 			return
 		}
 		void hydrateAuthenticatedSessionOnceFromServer(registry)
 		const trimmedQuery = searchQuery.trim()
-		void hydrateConceptCatalogFromRpc(registry, undefined, {
-			...(searchStage !== "all" ? { stage: searchStage } : {}),
-			...(searchGradeOrTrack !== "all"
-				? { gradeOrTrack: searchGradeOrTrack }
-				: {}),
-			...(primarySearchSubject !== undefined
-				? { subject: primarySearchSubject }
-				: {}),
-			...(trimmedQuery.length > 0 ? { query: trimmedQuery } : {})
-		})
+		const catalogQuery: ConceptCatalogHydrationQuery = {}
+		if (searchStage !== "all") {
+			catalogQuery.stage = searchStage
+		}
+		if (searchGradeOrTrack !== "all") {
+			catalogQuery.gradeOrTrack = searchGradeOrTrack
+		}
+		if (primarySearchSubject !== undefined) {
+			catalogQuery.subject = primarySearchSubject
+		}
+		if (trimmedQuery.length > 0) {
+			catalogQuery.query = trimmedQuery
+		}
+		void hydrateConceptCatalogFromRpc(registry, undefined, catalogQuery)
 	}, [
 		registry,
 		searchStage,
@@ -988,24 +1024,30 @@ function AhademyAppShellBody({
 		)
 	}
 
-	const headerGamification = useMemo(
-		() =>
-			isGuestUser
-				? null
-				: computeStudentGamificationState(
-						{
-							summary: studentProgress.summary,
-							mastery: studentProgress.mastery,
-							leaderboard: studentProgress.leaderboard,
-							mistakeQueue: studentProgress.mistakeQueue ?? [],
-							profile: activeProfile,
-							...(studentProgress.xpCounters !== undefined
-								? { xpCounters: studentProgress.xpCounters }
-								: {})
-						},
-						locale
-					),
-		[
+	const headerGamification = useMemo(() => {
+		if (isGuestUser) {
+			return null
+		}
+		const gamificationInput: Parameters<
+			typeof computeStudentGamificationState
+		>[0] = {
+			summary: studentProgress.summary,
+			mastery: studentProgress.mastery,
+			leaderboard: studentProgress.leaderboard,
+			mistakeQueue: studentProgress.mistakeQueue ?? [],
+			profile: activeProfile
+		}
+		if (studentProgress.xpCounters !== undefined) {
+			return computeStudentGamificationState(
+				{
+					...gamificationInput,
+					xpCounters: studentProgress.xpCounters
+				},
+				locale
+			)
+		}
+		return computeStudentGamificationState(gamificationInput, locale)
+	}, [
 			activeProfile,
 			isGuestUser,
 			locale,
@@ -1552,23 +1594,21 @@ function AhademyAppShellBody({
 							communityAnalogies={communityState.communityAnalogies}
 							topExplainers={communityState.topExplainers}
 							currentUserProfile={studentProgress.profile}
-							currentUserLevel={
-								computeStudentGamificationState(
-									{
-										summary: studentProgress.summary,
-										mastery: studentProgress.mastery,
-										leaderboard: studentProgress.leaderboard,
-										mistakeQueue: studentProgress.mistakeQueue ?? [],
-										...(studentProgress.profile !== undefined
-											? { profile: studentProgress.profile }
-											: {}),
-										...(studentProgress.xpCounters !== undefined
-											? { xpCounters: studentProgress.xpCounters }
-											: {})
-									},
-									locale
-								).level
-							}
+							currentUserLevel={(() => {
+								const baseInput: MutableGamificationStateInput = {
+									summary: studentProgress.summary,
+									mastery: studentProgress.mastery,
+									leaderboard: studentProgress.leaderboard,
+									mistakeQueue: studentProgress.mistakeQueue ?? []
+								}
+								if (studentProgress.profile !== undefined) {
+									baseInput.profile = studentProgress.profile
+								}
+								if (studentProgress.xpCounters !== undefined) {
+									baseInput.xpCounters = studentProgress.xpCounters
+								}
+								return computeStudentGamificationState(baseInput, locale).level
+							})()}
 							endorsedReplyIds={communityState.endorsedReplyIds}
 							isLoading={isAsyncResultLoading(communityStateResult)}
 							isGuest={isGuestUser}
@@ -1598,12 +1638,16 @@ function AhademyAppShellBody({
 							onSaveAcademicProfile={(patch) => {
 								updateUserAcademicProfileInAtoms(registry, patch)
 								if (!isGuestUser) {
-									void syncOnboardingProfileToAuthServer({
+									const syncPayload: MutableAuthProfileSyncPayload = {
 										name: patch.displayName,
 										gradeOrTrack: patch.gradeOrTrack,
 										schoolName: patch.schoolName,
 										onboardingCompleted: true
-									})
+									}
+									if (patch.targetSchoolName !== undefined) {
+										syncPayload.targetSchoolName = patch.targetSchoolName ?? ""
+									}
+									void syncOnboardingProfileToAuthServer(syncPayload)
 								}
 							}}
 							onSaveLearningPreferences={(patch) =>
@@ -1652,6 +1696,7 @@ function AhademyAppShellBody({
 						name: input.displayName,
 						gradeOrTrack: input.gradeOrTrack,
 						schoolName: input.schoolName,
+						targetSchoolName: input.targetSchoolName,
 						onboardingCompleted: true
 					})
 					selectTab("learn")

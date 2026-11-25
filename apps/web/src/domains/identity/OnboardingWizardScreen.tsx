@@ -4,6 +4,7 @@ import {
 	formatStageLabel,
 	formatSubjectLabel,
 	resolveEducationStageForGradeTrack,
+	resolveTargetSchoolPickerMode,
 	type UserAcademicProfile
 } from "@ahademy/domain"
 import {
@@ -85,6 +86,7 @@ export function OnboardingStepperDialog({
 	const setDraft = useAtomSet(draftAtom)
 
 	const activeStage = resolveEducationStageForGradeTrack(draft.gradeOrTrack)
+	const targetPickerMode = resolveTargetSchoolPickerMode(draft.gradeOrTrack)
 	const stageLabel = formatStageLabel(activeStage, locale)
 	const stageDefaultSubjectList = DEFAULT_ONBOARDING_SUBJECTS_BY_STAGE[
 		activeStage
@@ -196,7 +198,7 @@ export function OnboardingStepperDialog({
 						</Stepper.Nav>
 					</div>
 
-					<div className="h-[340px] max-h-[54dvh] overflow-y-auto px-6 py-5">
+					<div className="h-[390px] max-h-[58dvh] overflow-y-auto px-6 py-5">
 						<Stepper.Panel className="pt-0">
 							<Stepper.Content value={1} className="space-y-5">
 								<div
@@ -391,6 +393,54 @@ export function OnboardingStepperDialog({
 												locale={locale}
 												placeholder={copy.schoolPlaceholder}
 											/>
+										</div>
+
+										<div className="min-w-0 space-y-1.5">
+											<label
+												htmlFor="onboarding-target-school-name"
+												className="text-xs font-semibold text-foreground"
+											>
+												{copy.studentTargetSchoolLabel}
+											</label>
+											{targetPickerMode.kind === "k12_catalog" ? (
+												<VirtualizedSchoolCombobox
+													id="onboarding-target-school-name"
+													inputDataSlot="onboarding-target-school-input"
+													value={draft.targetSchoolName}
+													onValueChange={(nextTargetSchool) => {
+														setDraft((prev) => ({
+															...prev,
+															targetSchoolName: nextTargetSchool,
+															validationIssue: null
+														}))
+													}}
+													stageFilter={targetPickerMode.targetStage}
+													locale={locale}
+													placeholder={
+														targetPickerMode.targetStage === "middle"
+															? copy.targetSchoolPlaceholderMiddle
+															: copy.targetSchoolPlaceholderHigh
+													}
+												/>
+											) : (
+												<Input
+													id="onboarding-target-school-name"
+													data-slot="onboarding-target-school-input"
+													value={draft.targetSchoolName}
+													onChange={(e) => {
+														const nextTargetSchool = e.currentTarget.value
+														setDraft((prev) => ({
+															...prev,
+															targetSchoolName: nextTargetSchool,
+															validationIssue: null
+														}))
+													}}
+													placeholder={copy.targetSchoolPlaceholderUniversity}
+												/>
+											)}
+											<p className="text-[11px] text-muted-foreground">
+												{copy.studentTargetSchoolHint}
+											</p>
 										</div>
 									</div>
 								) : (
@@ -651,10 +701,16 @@ export function OnboardingStepperDialog({
 													draft.schoolName.trim() || copy.roleTeacherTitle,
 													draft.focusSubjects.length
 												)
-											: copy.summaryStudentFormat(
-													formatGradeOrTrackLabel(draft.gradeOrTrack, locale),
-													draft.focusSubjects.length
-												)}
+											: draft.targetSchoolName.trim().length > 0
+												? copy.summaryStudentWithTargetFormat(
+														formatGradeOrTrackLabel(draft.gradeOrTrack, locale),
+														draft.focusSubjects.length,
+														draft.targetSchoolName.trim()
+													)
+												: copy.summaryStudentFormat(
+														formatGradeOrTrackLabel(draft.gradeOrTrack, locale),
+														draft.focusSubjects.length
+													)}
 									</p>
 								</div>
 							</Stepper.Content>

@@ -8,6 +8,7 @@ import {
 	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
 	type IsoDateString,
+	normalizeOptionalSchoolName,
 	StudentGradeTrack,
 	type StudentLearningLoopState,
 	STUDENT_SCHEDULE_STORAGE_KEY,
@@ -39,6 +40,10 @@ import {
 	updateStudentLearningLoopAtom
 } from "../progress/atoms"
 
+type MutableAcademicProfile = {
+	-readonly [K in keyof UserAcademicProfile]: UserAcademicProfile[K]
+}
+
 export function updateAvatarDressingInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	patch: {
@@ -55,17 +60,17 @@ export function updateAvatarDressingInAtoms(
 			patch.pinnedBadgeId === null
 				? undefined
 				: (patch.pinnedBadgeId ?? prevPinnedBadgeId)
-		const nextProfile: UserAcademicProfile = {
-			...restProfile,
-			...(patch.avatarFrameId !== undefined
-				? { avatarFrameId: patch.avatarFrameId }
-				: {}),
-			...(patch.avatarAccessoryId !== undefined
-				? { avatarAccessoryId: patch.avatarAccessoryId }
-				: {}),
-			...(nextPinnedBadgeId !== undefined
-				? { pinnedBadgeId: nextPinnedBadgeId }
-				: {})
+		const nextProfile: MutableAcademicProfile = {
+			...restProfile
+		}
+		if (patch.avatarFrameId !== undefined) {
+			nextProfile.avatarFrameId = patch.avatarFrameId
+		}
+		if (patch.avatarAccessoryId !== undefined) {
+			nextProfile.avatarAccessoryId = patch.avatarAccessoryId
+		}
+		if (nextPinnedBadgeId !== undefined) {
+			nextProfile.pinnedBadgeId = nextPinnedBadgeId
 		}
 		return {
 			...current,
@@ -80,6 +85,7 @@ interface AcademicProfilePatch {
 	readonly accountRole?: AccountRole | undefined
 	readonly gradeOrTrack?: StudentGradeTrack | undefined
 	readonly schoolName?: string | undefined
+	readonly targetSchoolName?: string | null | undefined
 	readonly focusSubjects?: ReadonlyArray<Subject> | undefined
 	readonly focusedTopicSlugs?: ReadonlyArray<string> | undefined
 	readonly preferredDifficulty?: ConceptSearchDifficultyFilter | undefined
@@ -104,6 +110,7 @@ function applyAcademicProfilePatch(
 	const {
 		birthDate: prevBirthDate,
 		customExamCountdown: prevCustomExamCountdown,
+		targetSchoolName: prevTargetSchoolName,
 		...restProfile
 	} = prevProfile
 	const nextBirthDate =
@@ -118,46 +125,62 @@ function applyAcademicProfilePatch(
 			: patch.customExamCountdown !== undefined
 				? patch.customExamCountdown
 				: prevCustomExamCountdown
-	return {
+	const nextTargetSchoolName =
+		patch.targetSchoolName === null
+			? undefined
+			: patch.targetSchoolName !== undefined
+				? normalizeOptionalSchoolName(patch.targetSchoolName)
+				: prevTargetSchoolName
+	const nextProfile: MutableAcademicProfile = {
 		...restProfile,
-		...overrides,
-		...(patch.displayName !== undefined
-			? { displayName: patch.displayName }
-			: {}),
-		...(patch.email !== undefined ? { email: patch.email } : {}),
-		...(patch.accountRole !== undefined
-			? { accountRole: patch.accountRole }
-			: {}),
-		...(patch.gradeOrTrack !== undefined
-			? { gradeOrTrack: patch.gradeOrTrack }
-			: {}),
-		...(patch.schoolName !== undefined ? { schoolName: patch.schoolName } : {}),
-		...(patch.focusSubjects !== undefined
-			? { focusSubjects: [...patch.focusSubjects] }
-			: {}),
-		...(patch.focusedTopicSlugs !== undefined
-			? { focusedTopicSlugs: [...patch.focusedTopicSlugs] }
-			: {}),
-		...(patch.preferredDifficulty !== undefined
-			? { preferredDifficulty: patch.preferredDifficulty }
-			: {}),
-		...(patch.preferProfileFilterOnHome !== undefined
-			? { preferProfileFilterOnHome: patch.preferProfileFilterOnHome }
-			: {}),
-		...(patch.avatarFrameId !== undefined
-			? { avatarFrameId: patch.avatarFrameId }
-			: {}),
-		...(patch.avatarAccessoryId !== undefined
-			? { avatarAccessoryId: patch.avatarAccessoryId }
-			: {}),
-		...(patch.pinnedBadgeId !== undefined
-			? { pinnedBadgeId: patch.pinnedBadgeId }
-			: {}),
-		...(nextBirthDate !== undefined ? { birthDate: nextBirthDate } : {}),
-		...(nextCustomExamCountdown !== undefined
-			? { customExamCountdown: nextCustomExamCountdown }
-			: {})
+		...overrides
 	}
+	if (patch.displayName !== undefined) {
+		nextProfile.displayName = patch.displayName
+	}
+	if (patch.email !== undefined) {
+		nextProfile.email = patch.email
+	}
+	if (patch.accountRole !== undefined) {
+		nextProfile.accountRole = patch.accountRole
+	}
+	if (patch.gradeOrTrack !== undefined) {
+		nextProfile.gradeOrTrack = patch.gradeOrTrack
+	}
+	if (patch.schoolName !== undefined) {
+		nextProfile.schoolName = patch.schoolName
+	}
+	if (nextTargetSchoolName !== undefined) {
+		nextProfile.targetSchoolName = nextTargetSchoolName
+	}
+	if (patch.focusSubjects !== undefined) {
+		nextProfile.focusSubjects = [...patch.focusSubjects]
+	}
+	if (patch.focusedTopicSlugs !== undefined) {
+		nextProfile.focusedTopicSlugs = [...patch.focusedTopicSlugs]
+	}
+	if (patch.preferredDifficulty !== undefined) {
+		nextProfile.preferredDifficulty = patch.preferredDifficulty
+	}
+	if (patch.preferProfileFilterOnHome !== undefined) {
+		nextProfile.preferProfileFilterOnHome = patch.preferProfileFilterOnHome
+	}
+	if (patch.avatarFrameId !== undefined) {
+		nextProfile.avatarFrameId = patch.avatarFrameId
+	}
+	if (patch.avatarAccessoryId !== undefined) {
+		nextProfile.avatarAccessoryId = patch.avatarAccessoryId
+	}
+	if (patch.pinnedBadgeId !== undefined) {
+		nextProfile.pinnedBadgeId = patch.pinnedBadgeId
+	}
+	if (nextBirthDate !== undefined) {
+		nextProfile.birthDate = nextBirthDate
+	}
+	if (nextCustomExamCountdown !== undefined) {
+		nextProfile.customExamCountdown = nextCustomExamCountdown
+	}
+	return nextProfile
 }
 
 export function updateUserCustomExamCountdownInAtoms(
@@ -299,12 +322,20 @@ export function hydrateAuthenticatedSessionInAtoms(
 			user.schoolName !== undefined && user.schoolName !== null
 				? user.schoolName
 				: baseProfile.schoolName
+		const {
+			targetSchoolName: prevTargetSchoolName,
+			...restBaseProfile
+		} = baseProfile
+		const nextTargetSchoolName =
+			user.targetSchoolName !== undefined && user.targetSchoolName !== null
+				? normalizeOptionalSchoolName(user.targetSchoolName)
+				: prevTargetSchoolName
 		const nextAccountRole = resolveAccountRoleFromSessionUser(
 			user,
 			baseProfile.accountRole
 		)
-		const nextProfile: UserAcademicProfile = {
-			...baseProfile,
+		const nextProfile: MutableAcademicProfile = {
+			...restBaseProfile,
 			userId,
 			displayName,
 			email: cleanEmail,
@@ -314,6 +345,9 @@ export function hydrateAuthenticatedSessionInAtoms(
 			teacherVerificationStatus: nextTeacherStatus,
 			authStatus: "authenticated",
 			onboardingCompleted: user.onboardingCompleted === true
+		}
+		if (nextTargetSchoolName !== undefined) {
+			nextProfile.targetSchoolName = nextTargetSchoolName
 		}
 		return {
 			...current,
@@ -331,6 +365,7 @@ export function syncOnboardingProfileToAuthServer(
 		readonly name?: string | undefined
 		readonly gradeOrTrack?: StudentGradeTrack | undefined
 		readonly schoolName?: string | undefined
+		readonly targetSchoolName?: string | undefined
 		readonly onboardingCompleted?: boolean | undefined
 	},
 	options?: AuthApiClientOptions | undefined
@@ -444,6 +479,16 @@ export function dismissUserOnboardingInAtoms(
 	})
 }
 
+interface MutableTeacherVerificationInput {
+	displayName: string
+	email: string
+	schoolName: string
+	focusSubjects: ReadonlyArray<Subject>
+	credentialNote: string
+	teacherDepartment: string
+	teacherPortfolioUrl?: string
+}
+
 export function completeUserOnboardingInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	input:
@@ -452,6 +497,7 @@ export function completeUserOnboardingInAtoms(
 				readonly displayName: string
 				readonly gradeOrTrack: StudentGradeTrack
 				readonly schoolName: string
+				readonly targetSchoolName?: string | undefined
 				readonly focusSubjects: ReadonlyArray<Subject>
 		  }
 		| {
@@ -477,21 +523,27 @@ export function completeUserOnboardingInAtoms(
 			.filter((part) => part.length > 0)
 			.join(" • ")
 
-		requestTeacherVerificationInAtoms(registry, {
+		const verificationInput: MutableTeacherVerificationInput = {
 			displayName: input.displayName,
 			email: input.email,
 			schoolName: input.schoolName,
 			focusSubjects: input.focusSubjects,
 			credentialNote: combinedCredentialNote,
-			teacherDepartment: input.teacherDepartment,
-			...(input.teacherPortfolioUrl !== undefined
-				? { teacherPortfolioUrl: input.teacherPortfolioUrl }
-				: {})
-		})
-		return AsyncResult.getOrElse(
+			teacherDepartment: input.teacherDepartment
+		}
+		if (input.teacherPortfolioUrl !== undefined) {
+			verificationInput.teacherPortfolioUrl = input.teacherPortfolioUrl
+		}
+		requestTeacherVerificationInAtoms(registry, verificationInput)
+		const currentProgress = AsyncResult.getOrElse(
 			registry.get(studentProgressAtom),
 			() => EMPTY_PROGRESS_VIEW_DATA
-		) as StudentLearningLoopState
+		)
+		return {
+			...EMPTY_PROGRESS_VIEW_DATA,
+			...currentProgress,
+			mistakeQueue: currentProgress.mistakeQueue ?? []
+		}
 	}
 
 	return updateStudentLearningLoopAtom(registry, (current) => {
@@ -501,8 +553,13 @@ export function completeUserOnboardingInAtoms(
 			String(prevProfile.userId) === "guest"
 				? UserId.makeUnsafe("student-member")
 				: prevProfile.userId
-		const nextProfile: UserAcademicProfile = {
-			...prevProfile,
+		const { targetSchoolName: _prevTargetSchoolName, ...restPrevProfile } =
+			prevProfile
+		const cleanTargetSchoolName = normalizeOptionalSchoolName(
+			input.targetSchoolName
+		)
+		const nextProfile: MutableAcademicProfile = {
+			...restPrevProfile,
 			userId,
 			displayName: input.displayName.trim() || prevProfile.displayName,
 			accountRole: "student",
@@ -511,6 +568,9 @@ export function completeUserOnboardingInAtoms(
 			focusSubjects: [...input.focusSubjects],
 			authStatus: "authenticated",
 			onboardingCompleted: true
+		}
+		if (cleanTargetSchoolName !== undefined) {
+			nextProfile.targetSchoolName = cleanTargetSchoolName
 		}
 		return {
 			...current,
@@ -556,7 +616,7 @@ export function requestTeacherVerificationInAtoms(
 	const updatedState = updateStudentLearningLoopAtom(registry, (current) => {
 		const prevProfile =
 			current.profile ?? createDefaultUserAcademicProfile(current.summary.userId)
-		const nextProfile: UserAcademicProfile = {
+		const nextProfile: MutableAcademicProfile = {
 			...prevProfile,
 			displayName: input.displayName,
 			email: input.email,
@@ -566,13 +626,13 @@ export function requestTeacherVerificationInAtoms(
 			teacherVerificationStatus: "pending",
 			authStatus: "authenticated",
 			onboardingCompleted: true,
-			verificationCredentialNote: input.credentialNote,
-			...(input.teacherDepartment !== undefined
-				? { teacherDepartment: input.teacherDepartment }
-				: {}),
-			...(input.teacherPortfolioUrl !== undefined
-				? { teacherPortfolioUrl: input.teacherPortfolioUrl }
-				: {})
+			verificationCredentialNote: input.credentialNote
+		}
+		if (input.teacherDepartment !== undefined) {
+			nextProfile.teacherDepartment = input.teacherDepartment
+		}
+		if (input.teacherPortfolioUrl !== undefined) {
+			nextProfile.teacherPortfolioUrl = input.teacherPortfolioUrl
 		}
 		return {
 			...current,

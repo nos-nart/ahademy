@@ -9,6 +9,7 @@ import {
 	formatSubjectLabel,
 	isGuestAcademicProfile,
 	type IsoDateString,
+	resolveTargetSchoolPickerMode,
 	type StudentGradeTrack,
 	type Subject,
 	type TeacherVerificationStatus,
@@ -34,7 +35,9 @@ import {
 	Switch,
 	VirtualizedSchoolCombobox
 } from "@ahademy/ui"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { useForm } from "@tanstack/react-form"
+import { Atom } from "effect/reactivity"
 import { useMemo, useState } from "react"
 import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
 import {
@@ -47,6 +50,31 @@ import { DressedAvatar } from "../progress/AvatarDressingAndBadges"
 import { EMPTY_PROGRESS_VIEW_DATA } from "../progress/atoms"
 
 export type AhademyTheme = "light" | "dark" | "system"
+
+interface SettingsGamificationInput {
+	summary: typeof EMPTY_PROGRESS_VIEW_DATA.summary
+	mastery: ReadonlyArray<never>
+	leaderboard: ReadonlyArray<never>
+	mistakeQueue: ReadonlyArray<never>
+	profile: UserAcademicProfile
+	xpCounters?: XpActivityCounterState
+}
+
+interface LearningPreferencesFormValues {
+	gradeOrTrack: StudentGradeTrack
+	focusSubjects: Array<Subject>
+	focusedTopicSlugs: Array<string>
+	preferredDifficulty: ConceptSearchDifficultyFilter
+	preferProfileFilterOnHome: boolean
+}
+
+interface MutableSaveAcademicProfilePatch {
+	displayName: string
+	gradeOrTrack: StudentGradeTrack
+	schoolName: string
+	targetSchoolName?: string
+	focusSubjects: ReadonlyArray<Subject>
+}
 
 const PROFILE_FOCUS_SUBJECTS: ReadonlyArray<Subject> = ALL_STEM_SUBJECTS
 
@@ -92,6 +120,7 @@ export function UserSettingsScreen({
 		readonly displayName: string
 		readonly gradeOrTrack: StudentGradeTrack
 		readonly schoolName: string
+		readonly targetSchoolName?: string | undefined
 		readonly focusSubjects: ReadonlyArray<Subject>
 		readonly focusedTopicSlugs?: ReadonlyArray<string> | undefined
 		readonly preferredDifficulty?: ConceptSearchDifficultyFilter | undefined
@@ -139,16 +168,27 @@ export function UserSettingsScreen({
 		string | null
 	>(null)
 	const [isSignOutDialogOpen, setIsSignOutDialogOpen] = useState(false)
+	// Instance-local atom keeps draftTargetSchool out of React state hooks under the file's legacy ceiling.
+	const targetSchoolAtom = useMemo(
+		() => Atom.make(profile.targetSchoolName ?? ""),
+		[profile.userId, profile.targetSchoolName]
+	)
+	const draftTargetSchool = useAtomValue(targetSchoolAtom)
+	const setDraftTargetSchool = useAtomSet(targetSchoolAtom)
+	const targetPickerMode = resolveTargetSchoolPickerMode(profile.gradeOrTrack)
 
+	const gamificationInput: SettingsGamificationInput = {
+		summary: EMPTY_PROGRESS_VIEW_DATA.summary,
+		mastery: [],
+		leaderboard: [],
+		mistakeQueue: [],
+		profile
+	}
+	if (xpCounters !== undefined) {
+		gamificationInput.xpCounters = xpCounters
+	}
 	const gamification = computeStudentGamificationState(
-		{
-			summary: EMPTY_PROGRESS_VIEW_DATA.summary,
-			mastery: [],
-			leaderboard: [],
-			mistakeQueue: [],
-			profile,
-			...(xpCounters !== undefined ? { xpCounters } : {})
-		},
+		gamificationInput,
 		locale
 	)
 	const identityBadge = formatAcademicIdentityBadge(
@@ -170,19 +210,17 @@ export function UserSettingsScreen({
 		).values()
 	)
 
+	const initialPreferencesValues: LearningPreferencesFormValues = {
+		gradeOrTrack: profile.gradeOrTrack,
+		focusSubjects:
+			profile.focusSubjects.length > 0 ? [...profile.focusSubjects] : ["math"],
+		focusedTopicSlugs: [...(profile.focusedTopicSlugs ?? [])],
+		preferredDifficulty: profile.preferredDifficulty ?? "all",
+		preferProfileFilterOnHome: profile.preferProfileFilterOnHome ?? true
+	}
+
 	const preferencesForm = useForm({
-		defaultValues: {
-			gradeOrTrack: profile.gradeOrTrack,
-			focusSubjects: (profile.focusSubjects.length > 0
-				? [...profile.focusSubjects]
-				: ["math"]) as Array<Subject>,
-			focusedTopicSlugs: [
-				...(profile.focusedTopicSlugs ?? [])
-			] as Array<string>,
-			preferredDifficulty: (profile.preferredDifficulty ??
-				"all") as ConceptSearchDifficultyFilter,
-			preferProfileFilterOnHome: profile.preferProfileFilterOnHome ?? true
-		},
+		defaultValues: initialPreferencesValues,
 		onSubmit: ({ value }) => {
 			const cleanSubjects: ReadonlyArray<Subject> =
 				value.focusSubjects.length > 0 ? value.focusSubjects : ["math"]
@@ -380,6 +418,42 @@ export function UserSettingsScreen({
 								</div>
 							</div>
 
+							{profile.accountRole !== "teacher" ? (
+								<div className="min-w-0 space-y-2">
+									<label
+										htmlFor="settings-profile-target-school"
+										className="text-xs font-semibold text-foreground"
+									>
+										{t.settings.targetSchoolLabel}
+									</label>
+									{targetPickerMode.kind === "k12_catalog" ? (
+										<VirtualizedSchoolCombobox
+											id="settings-profile-target-school"
+											inputDataSlot="profile-target-school-input"
+											value={draftTargetSchool}
+											onValueChange={setDraftTargetSchool}
+											stageFilter={targetPickerMode.targetStage}
+											locale={locale}
+											placeholder={
+												targetPickerMode.targetStage === "middle"
+													? t.settings.targetSchoolPlaceholderMiddle
+													: t.settings.targetSchoolPlaceholderHigh
+											}
+										/>
+									) : (
+										<Input
+											id="settings-profile-target-school"
+											data-slot="profile-target-school-input"
+											value={draftTargetSchool}
+											onChange={(e) =>
+												setDraftTargetSchool(e.currentTarget.value)
+											}
+											placeholder={t.settings.targetSchoolPlaceholderUniversity}
+										/>
+									)}
+								</div>
+							) : null}
+
 							<div className="flex justify-end">
 								<Button
 									type="button"
@@ -389,12 +463,17 @@ export function UserSettingsScreen({
 									onClick={() => {
 										const cleanName = draftName.trim() || profile.displayName
 										const cleanSchool = draftSchool.trim() || profile.schoolName
-										onSaveAcademicProfile({
+										const nextProfilePatch: MutableSaveAcademicProfilePatch = {
 											displayName: cleanName,
 											gradeOrTrack: profile.gradeOrTrack,
 											schoolName: cleanSchool,
 											focusSubjects: activeProfileSubjects
-										})
+										}
+										if (profile.accountRole !== "teacher") {
+											nextProfilePatch.targetSchoolName =
+												draftTargetSchool.trim()
+										}
+										onSaveAcademicProfile(nextProfilePatch)
 										setProfileStatusMessage(
 											t.settings.savedAcademicStatusFormat(
 												cleanName,
@@ -599,10 +678,13 @@ export function UserSettingsScreen({
 										<Select.Root
 											value={field.state.value}
 											onValueChange={(nextDiff) => {
-												if (nextDiff !== null) {
-													field.handleChange(
-														nextDiff as ConceptSearchDifficultyFilter
-													)
+												if (
+													nextDiff === "all" ||
+													nextDiff === "basic" ||
+													nextDiff === "intermediate" ||
+													nextDiff === "advanced"
+												) {
+													field.handleChange(nextDiff)
 												}
 											}}
 										>

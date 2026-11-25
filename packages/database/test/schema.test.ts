@@ -59,6 +59,9 @@ describe("@ahademy/database schema and R2 key builders", () => {
 			"verifications"
 		])
 		expect(Object.keys(ahademySchema).length).toBe(17)
+		expect(users.targetSchoolName.name).toBe("target_school_name")
+		expect(users.targetSchoolName.default).toBe("")
+		expect(users.targetSchoolName.notNull).toBe(true)
 	})
 
 	it("validates table rows using drizzle-orm/effect-schema", () => {

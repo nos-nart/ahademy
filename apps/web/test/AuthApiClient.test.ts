@@ -33,6 +33,7 @@ describe("AuthApiClient", () => {
 						role: "user",
 						gradeOrTrack: "grade_12",
 						schoolName: "THPT Chu Văn An",
+						targetSchoolName: "Đại học Bách khoa Hà Nội",
 						onboardingCompleted: true,
 						teacherVerificationStatus: "none",
 						banned: false
@@ -48,8 +49,55 @@ describe("AuthApiClient", () => {
 		expect(Option.isSome(someSession)).toBe(true)
 		if (Option.isSome(someSession)) {
 			expect(someSession.value.user.email).toBe("minh@ahademy.vn")
+			expect(someSession.value.user.targetSchoolName).toBe(
+				"Đại học Bách khoa Hà Nội"
+			)
 			expect(someSession.value.user.onboardingCompleted).toBe(true)
 		}
+	})
+
+	it("sends targetSchoolName when updating user profile via /api/auth/update-user", async () => {
+		const capturedBodies: Array<string> = []
+		const updateFetch: typeof fetch = async (input, init) => {
+			expect(String(input)).toBe("/api/auth/update-user")
+			expect(init?.method).toBe("POST")
+			expect(init?.credentials).toBe("include")
+			capturedBodies.push(String(init?.body ?? ""))
+			return jsonResp(JSON.stringify({ status: true }))
+		}
+
+		const setResult = await Effect.runPromise(
+			AuthApiClient.updateUserProfile(
+				{
+					name: "Nguyễn Minh",
+					gradeOrTrack: "grade_9",
+					schoolName: "THCS Cầu Giấy",
+					targetSchoolName: "THPT Chuyên Hà Nội - Amsterdam",
+					onboardingCompleted: true
+				},
+				{ fetchImpl: updateFetch }
+			)
+		)
+		expect(setResult.status).toBe(true)
+		expect(JSON.parse(capturedBodies[0] ?? "{}")).toMatchObject({
+			name: "Nguyễn Minh",
+			gradeOrTrack: "grade_9",
+			schoolName: "THCS Cầu Giấy",
+			targetSchoolName: "THPT Chuyên Hà Nội - Amsterdam",
+			onboardingCompleted: true
+		})
+
+		await Effect.runPromise(
+			AuthApiClient.updateUserProfile(
+				{
+					targetSchoolName: ""
+				},
+				{ fetchImpl: updateFetch }
+			)
+		)
+		expect(JSON.parse(capturedBodies[1] ?? "{}")).toMatchObject({
+			targetSchoolName: ""
+		})
 	})
 
 	it("surfaces structured AuthApiError codes including disposable email blocks from better-auth-harmony", async () => {

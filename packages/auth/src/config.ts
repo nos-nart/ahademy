@@ -56,6 +56,7 @@ export interface AuthUserActor {
 	readonly role?: "admin" | "user" | null | undefined
 	readonly gradeOrTrack?: string | null | undefined
 	readonly schoolName?: string | null | undefined
+	readonly targetSchoolName?: string | null | undefined
 	readonly onboardingCompleted?: boolean | null | undefined
 	readonly teacherVerificationStatus?: string | null | undefined
 	readonly banned?: boolean | null | undefined
@@ -85,6 +86,12 @@ export const AHADEMY_USER_ADDITIONAL_FIELDS = {
 		input: true
 	},
 	schoolName: {
+		type: "string",
+		required: false,
+		defaultValue: "",
+		input: true
+	},
+	targetSchoolName: {
 		type: "string",
 		required: false,
 		defaultValue: "",
@@ -358,6 +365,7 @@ const RawAuthSessionResponseSchema = Schema.Struct({
 		role: Schema.optional(Schema.NullOr(Schema.String)),
 		gradeOrTrack: Schema.optional(Schema.NullOr(Schema.String)),
 		schoolName: Schema.optional(Schema.NullOr(Schema.String)),
+		targetSchoolName: Schema.optional(Schema.NullOr(Schema.String)),
 		onboardingCompleted: Schema.optional(Schema.NullOr(Schema.Boolean)),
 		teacherVerificationStatus: Schema.optional(Schema.NullOr(Schema.String)),
 		banned: Schema.optional(Schema.NullOr(Schema.Boolean)),
@@ -442,6 +450,7 @@ export const resolveAuthSessionFromHeaders = (
 			role: normalizeAuthRole(user.role),
 			gradeOrTrack: user.gradeOrTrack,
 			schoolName: user.schoolName,
+			targetSchoolName: user.targetSchoolName,
 			onboardingCompleted: user.onboardingCompleted,
 			teacherVerificationStatus: user.teacherVerificationStatus,
 			banned: user.banned,

@@ -21,6 +21,7 @@ export interface OnboardingDraftState {
 	readonly displayName: string
 	readonly gradeOrTrack: StudentGradeTrack
 	readonly schoolName: string
+	readonly targetSchoolName: string
 	readonly focusSubjects: ReadonlyArray<Subject>
 	readonly hasCustomizedSubjects: boolean
 	readonly verificationTrack: TeacherVerificationTrack
@@ -35,6 +36,7 @@ export interface StudentOnboardingPayload {
 	readonly displayName: string
 	readonly gradeOrTrack: StudentGradeTrack
 	readonly schoolName: string
+	readonly targetSchoolName: string
 	readonly focusSubjects: ReadonlyArray<Subject>
 }
 
@@ -120,6 +122,7 @@ export function createInitialOnboardingDraft(
 		displayName,
 		gradeOrTrack: profile.gradeOrTrack,
 		schoolName: profile.schoolName,
+		targetSchoolName: profile.targetSchoolName ?? "",
 		focusSubjects,
 		hasCustomizedSubjects: false,
 		verificationTrack,
@@ -293,6 +296,7 @@ export function buildOnboardingSubmission(
 				displayName: cleanName,
 				gradeOrTrack: draft.gradeOrTrack,
 				schoolName: cleanSchool,
+				targetSchoolName: draft.targetSchoolName.trim(),
 				focusSubjects: cleanSubjects
 			}
 		}

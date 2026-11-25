@@ -48,6 +48,7 @@ describe("@ahademy/auth", () => {
 				sentEmails.push(mail)
 			}
 		})
+		// SAFETY: Better Auth magicLink plugin stores sendMagicLink on its options object.
 		const magicLinkPlugin = plugins.find((p) => p.id === "magic-link") as
 			| {
 					readonly options: {
@@ -143,7 +144,7 @@ describe("@ahademy/auth", () => {
 	it.effect("constructs AuthService from ServerEnv layer with production session, cookie, rateLimit, and user policies", () =>
 		Effect.gen(function*() {
 			const auth = yield* AuthService
-			expect(typeof auth.handler).toBe("function")
+			expect(auth.handler).toBeInstanceOf(Function)
 			const options = makeAuthOptions({
 				BETTER_AUTH_URL: "https://api.ahademy.vn",
 				BETTER_AUTH_SECRET: "production-secret-at-least-32-characters-long",
@@ -190,6 +191,12 @@ describe("@ahademy/auth", () => {
 			expect(options.user?.additionalFields).toEqual(
 				AHADEMY_USER_ADDITIONAL_FIELDS
 			)
+			expect(AHADEMY_USER_ADDITIONAL_FIELDS.targetSchoolName).toEqual({
+				type: "string",
+				required: false,
+				defaultValue: "",
+				input: true
+			})
 			expect(AHADEMY_USER_ADDITIONAL_FIELDS.onboardingCompleted).toEqual({
 				type: "boolean",
 				required: false,
@@ -233,11 +240,15 @@ describe("@ahademy/auth", () => {
 			drizzleDb: fakeDb
 		})
 		expect(options.database).toBeDefined()
-		if (typeof options.database === "function") {
-			const adapter = (options.database as (ctx: { options: unknown }) => {
+		if (options.database instanceof Function) {
+			// SAFETY: Better Auth drizzleAdapter returns an adapter factory taking a context options object.
+			const adapterFactory = options.database as (ctx: {
+				options: Record<string, never>
+			}) => {
 				id: string
-				options: { schema: unknown; provider: string; usePlural: boolean }
-			})({ options: {} })
+				options: { schema: object; provider: string; usePlural: boolean }
+			}
+			const adapter = adapterFactory({ options: {} })
 			expect(adapter.id).toBe("drizzle")
 			expect(adapter.options.schema).toBe(authTables)
 			expect(adapter.options.provider).toBe("pg")

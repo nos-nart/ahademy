@@ -35466,6 +35466,29 @@ export function deriveSchoolStageFromGradeTrack(
 	return stage === "university" ? "high_school" : stage
 }
 
+export type TargetSchoolPickerMode =
+	| {
+			readonly kind: "k12_catalog"
+			readonly targetStage: VietnamSchoolStage
+	  }
+	| {
+			readonly kind: "university_free_text"
+	  }
+
+export function resolveTargetSchoolPickerMode(
+	gradeOrTrack: StudentGradeTrack
+): TargetSchoolPickerMode {
+	const stage = resolveEducationStageForGradeTrack(gradeOrTrack)
+	if (stage === "primary") {
+		return { kind: "k12_catalog", targetStage: "middle" }
+	}
+	if (stage === "middle") {
+		return { kind: "k12_catalog", targetStage: "high_school" }
+	}
+	// VIETNAM_SCHOOL_CATALOG only lists K-12 schools, so high school / university tracks use free text.
+	return { kind: "university_free_text" }
+}
+
 export function doesVietnamSchoolMatchStage(
 	school: VietnamSchoolEntry,
 	stage: VietnamSchoolStage

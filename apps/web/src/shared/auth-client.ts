@@ -17,6 +17,7 @@ export const AuthSessionUserSchema = Schema.Struct({
 	role: Schema.optional(Schema.NullOr(Schema.String)),
 	gradeOrTrack: Schema.optional(Schema.NullOr(Schema.String)),
 	schoolName: Schema.optional(Schema.NullOr(Schema.String)),
+	targetSchoolName: Schema.optional(Schema.NullOr(Schema.String)),
 	onboardingCompleted: Schema.optional(Schema.NullOr(Schema.Boolean)),
 	teacherVerificationStatus: Schema.optional(Schema.NullOr(Schema.String)),
 	banned: Schema.optional(Schema.NullOr(Schema.Boolean)),
@@ -87,6 +88,7 @@ const SignUpEmailRequestSchema = Schema.Struct({
 	password: Schema.String,
 	gradeOrTrack: Schema.optional(Schema.String),
 	schoolName: Schema.optional(Schema.String),
+	targetSchoolName: Schema.optional(Schema.String),
 	onboardingCompleted: Schema.optional(Schema.Boolean)
 })
 
@@ -109,6 +111,7 @@ const UpdateUserRequestSchema = Schema.Struct({
 	image: Schema.optional(Schema.String),
 	gradeOrTrack: Schema.optional(Schema.String),
 	schoolName: Schema.optional(Schema.String),
+	targetSchoolName: Schema.optional(Schema.String),
 	onboardingCompleted: Schema.optional(Schema.Boolean)
 })
 
@@ -178,6 +181,7 @@ export interface EmailSignUpInput {
 	readonly password: string
 	readonly gradeOrTrack?: string | undefined
 	readonly schoolName?: string | undefined
+	readonly targetSchoolName?: string | undefined
 	readonly onboardingCompleted?: boolean | undefined
 }
 
@@ -207,6 +211,7 @@ export interface UpdateUserProfileInput {
 	readonly image?: string | undefined
 	readonly gradeOrTrack?: string | undefined
 	readonly schoolName?: string | undefined
+	readonly targetSchoolName?: string | undefined
 	readonly onboardingCompleted?: boolean | undefined
 }
 
@@ -409,6 +414,7 @@ export const AuthApiClient = {
 			password: input.password,
 			gradeOrTrack: input.gradeOrTrack,
 			schoolName: input.schoolName,
+			targetSchoolName: input.targetSchoolName,
 			onboardingCompleted: input.onboardingCompleted
 		}
 		const response = yield* executeAuthFetch(
@@ -553,6 +559,7 @@ export const AuthApiClient = {
 			image: input.image,
 			gradeOrTrack: input.gradeOrTrack,
 			schoolName: input.schoolName,
+			targetSchoolName: input.targetSchoolName,
 			onboardingCompleted: input.onboardingCompleted
 		}
 		const response = yield* executeAuthFetch(

@@ -14,11 +14,13 @@ import { beforeEach, describe, expect, it } from "vite-plus/test"
 import {
 	castCommunityHelpfulVoteInAtoms,
 	communityStateAtom,
+	completeUserOnboardingInAtoms,
 	createCommunityThreadInAtoms,
 	EMPTY_COMMUNITY_VIEW_DATA,
 	EMPTY_PROGRESS_VIEW_DATA,
 	endorseCommunityReplyAsTeacherInAtoms,
 	examAnswerProposalsAtom,
+	hydrateAuthenticatedSessionInAtoms,
 	loadStudentProgressFromStorage,
 	markMistakeRepairedInAtoms,
 	recordFlashcardReviewInAtoms,
@@ -37,13 +39,19 @@ import {
 	updateUserAcademicProfileInAtoms
 } from "../src/state/ahademy-atoms"
 
+type MutableGamificationTestInput = {
+	-readonly [K in keyof Parameters<
+		typeof computeStudentGamificationState
+	>[0]]: Parameters<typeof computeStudentGamificationState>[0][K]
+}
+
 describe("Student Learning Loop Atoms & Persistence", () => {
 	beforeEach(() => {
 		if (
-			typeof window !== "undefined" &&
-			typeof window.localStorage !== "undefined"
+			globalThis.window !== undefined &&
+			globalThis.window.localStorage !== undefined
 		) {
-			window.localStorage.removeItem(STUDENT_PROGRESS_STORAGE_KEY)
+			globalThis.window.localStorage.removeItem(STUDENT_PROGRESS_STORAGE_KEY)
 		}
 	})
 
@@ -195,21 +203,19 @@ describe("Student Learning Loop Atoms & Persistence", () => {
 			registry.get(studentProgressAtom),
 			() => EMPTY_PROGRESS_VIEW_DATA
 		)
-		const gamification = computeStudentGamificationState(
-			{
-				summary: afterCommunityXp.summary,
-				mastery: afterCommunityXp.mastery,
-				leaderboard: afterCommunityXp.leaderboard,
-				mistakeQueue: afterCommunityXp.mistakeQueue ?? [],
-				...(afterCommunityXp.profile !== undefined
-					? { profile: afterCommunityXp.profile }
-					: {}),
-				...(afterCommunityXp.xpCounters !== undefined
-					? { xpCounters: afterCommunityXp.xpCounters }
-					: {})
-			},
-			"vi"
-		)
+		const gamificationInput: MutableGamificationTestInput = {
+			summary: afterCommunityXp.summary,
+			mastery: afterCommunityXp.mastery,
+			leaderboard: afterCommunityXp.leaderboard,
+			mistakeQueue: afterCommunityXp.mistakeQueue ?? []
+		}
+		if (afterCommunityXp.profile !== undefined) {
+			gamificationInput.profile = afterCommunityXp.profile
+		}
+		if (afterCommunityXp.xpCounters !== undefined) {
+			gamificationInput.xpCounters = afterCommunityXp.xpCounters
+		}
+		const gamification = computeStudentGamificationState(gamificationInput, "vi")
 		expect(gamification.selfStudyXp).toBe(20)
 		// Question (+5) + First reply (+5) + Backward hint (+15) + Helpful vote (+20) + Teacher endorsement (+50) = 95 XP
 		expect(gamification.communityXp).toBe(95)
@@ -342,5 +348,99 @@ describe("Student Learning Loop Atoms & Persistence", () => {
 		expect(afterSignOut.mistakeQueue).toHaveLength(0)
 		expect(afterSignOut.xpCounters?.analogyUpvotesReceived ?? 0).toBe(0)
 		expect(computeStudentGamificationState(afterSignOut, "vi").totalXp).toBe(0)
+	})
+
+	it("saves, updates, clears, and hydrates targetSchoolName across profile patches, onboarding, and auth session hydration", () => {
+		const registry = AtomRegistry.make()
+		registry.set(
+			studentProgressAtom,
+			AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA)
+		)
+
+		const afterOnboard = completeUserOnboardingInAtoms(registry, {
+			role: "student",
+			displayName: "Nguyễn Minh Khôi",
+			gradeOrTrack: "grade_9",
+			schoolName: "THCS Cầu Giấy",
+			targetSchoolName: "  THPT Chuyên Hà Nội - Amsterdam  ",
+			focusSubjects: ["math", "physics"]
+		})
+		expect(afterOnboard.profile?.targetSchoolName).toBe(
+			"THPT Chuyên Hà Nội - Amsterdam"
+		)
+
+		const afterUpdateUnrelated = updateUserAcademicProfileInAtoms(registry, {
+			displayName: "Nguyễn Minh Khôi (9A)"
+		})
+		expect(afterUpdateUnrelated.profile?.targetSchoolName).toBe(
+			"THPT Chuyên Hà Nội - Amsterdam"
+		)
+
+		const afterUpdateTarget = updateUserAcademicProfileInAtoms(registry, {
+			targetSchoolName: "  THPT Chuyên Khoa học Tự nhiên  "
+		})
+		expect(afterUpdateTarget.profile?.targetSchoolName).toBe(
+			"THPT Chuyên Khoa học Tự nhiên"
+		)
+
+		const afterClearBlank = updateUserAcademicProfileInAtoms(registry, {
+			targetSchoolName: "   "
+		})
+		expect(afterClearBlank.profile?.targetSchoolName).toBeUndefined()
+		expect("targetSchoolName" in (afterClearBlank.profile ?? {})).toBe(false)
+
+		updateUserAcademicProfileInAtoms(registry, {
+			targetSchoolName: "Đại học Bách khoa Hà Nội"
+		})
+		const afterClearNull = updateUserAcademicProfileInAtoms(registry, {
+			targetSchoolName: null
+		})
+		expect(afterClearNull.profile?.targetSchoolName).toBeUndefined()
+
+		const hydratedWithTarget = hydrateAuthenticatedSessionInAtoms(registry, {
+			id: "user-dream-1",
+			email: "khoi@ahademy.vn",
+			name: "Nguyễn Minh Khôi",
+			gradeOrTrack: "grade_12",
+			schoolName: "THPT Chu Văn An",
+			targetSchoolName: "  Đại học Y Hà Nội ",
+			onboardingCompleted: true
+		})
+		expect(hydratedWithTarget.profile?.targetSchoolName).toBe(
+			"Đại học Y Hà Nội"
+		)
+
+		const hydratedPreserve = hydrateAuthenticatedSessionInAtoms(registry, {
+			id: "user-dream-1",
+			email: "khoi@ahademy.vn",
+			name: "Nguyễn Minh Khôi",
+			gradeOrTrack: "grade_12",
+			schoolName: "THPT Chu Văn An",
+			targetSchoolName: null,
+			onboardingCompleted: true
+		})
+		expect(hydratedPreserve.profile?.targetSchoolName).toBe("Đại học Y Hà Nội")
+
+		const hydratedClear = hydrateAuthenticatedSessionInAtoms(registry, {
+			id: "user-dream-1",
+			email: "khoi@ahademy.vn",
+			name: "Nguyễn Minh Khôi",
+			gradeOrTrack: "grade_12",
+			schoolName: "THPT Chu Văn An",
+			targetSchoolName: "",
+			onboardingCompleted: true
+		})
+		expect(hydratedClear.profile?.targetSchoolName).toBeUndefined()
+		expect("targetSchoolName" in (hydratedClear.profile ?? {})).toBe(false)
+
+		const afterOnboardBlank = completeUserOnboardingInAtoms(registry, {
+			role: "student",
+			displayName: "Nguyễn Minh Khôi",
+			gradeOrTrack: "grade_12",
+			schoolName: "THPT Chu Văn An",
+			targetSchoolName: "   ",
+			focusSubjects: ["math"]
+		})
+		expect(afterOnboardBlank.profile?.targetSchoolName).toBeUndefined()
 	})
 })

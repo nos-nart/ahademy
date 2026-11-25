@@ -30,7 +30,7 @@ export const localizeUrl = (
 	inputUrl: URL,
 	localeOrOptions?: AhademyLocale | { readonly locale?: AhademyLocale }
 ): URL => {
-	if (typeof localeOrOptions === "string") {
+	if (localeOrOptions === "vi" || localeOrOptions === "en") {
 		return paraglideLocalizeUrl(inputUrl, { locale: localeOrOptions })
 	}
 	if (localeOrOptions?.locale !== undefined) {
@@ -750,6 +750,10 @@ export interface I18nMessages {
 		readonly gradeTrackLabel: string
 		readonly schoolLabel: string
 		readonly schoolPlaceholder: string
+		readonly targetSchoolLabel: string
+		readonly targetSchoolPlaceholderMiddle: string
+		readonly targetSchoolPlaceholderHigh: string
+		readonly targetSchoolPlaceholderUniversity: string
 		readonly focusSubjectsPrefix: string
 		readonly saveAcademicButton: string
 		readonly savedAcademicStatusFormat: (
@@ -996,6 +1000,11 @@ export interface I18nMessages {
 		readonly stagePreviewHintFormat: (stage: string, subjects: string) => string
 		readonly studentSchoolLabel: string
 		readonly schoolPlaceholder: string
+		readonly studentTargetSchoolLabel: string
+		readonly studentTargetSchoolHint: string
+		readonly targetSchoolPlaceholderMiddle: string
+		readonly targetSchoolPlaceholderHigh: string
+		readonly targetSchoolPlaceholderUniversity: string
 		readonly teacherPrivacyTitle: string
 		readonly teacherPrivacyBody: string
 		readonly teacherSchoolLabel: string
@@ -1017,6 +1026,11 @@ export interface I18nMessages {
 		readonly subjectsHeadingTeacher: string
 		readonly subjectsHelper: string
 		readonly summaryStudentFormat: (grade: string, count: number) => string
+		readonly summaryStudentWithTargetFormat: (
+			grade: string,
+			count: number,
+			targetSchool: string
+		) => string
 		readonly summaryTeacherFormat: (school: string, count: number) => string
 		readonly errorTeacherSchoolRequired: string
 		readonly errorTeacherEduEmailRequired: string
@@ -1864,6 +1878,15 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			gradeTrackLabel: m.settings_grade_track_label({}, opt),
 			schoolLabel: m.settings_school_label({}, opt),
 			schoolPlaceholder: m.settings_school_placeholder({}, opt),
+			targetSchoolLabel: m.settings_target_school_label({}, opt),
+			targetSchoolPlaceholderMiddle:
+				m.onboarding_target_school_placeholder_middle({}, opt),
+			targetSchoolPlaceholderHigh: m.onboarding_target_school_placeholder_high(
+				{},
+				opt
+			),
+			targetSchoolPlaceholderUniversity:
+				m.onboarding_target_school_placeholder_university({}, opt),
 			focusSubjectsPrefix: m.settings_focus_subjects_prefix({}, opt),
 			saveAcademicButton: m.settings_save_academic_button({}, opt),
 			savedAcademicStatusFormat: (name, grade, school) =>
@@ -2142,6 +2165,19 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 				m.onboarding_stage_preview_hint({ stage, subjects }, opt),
 			studentSchoolLabel: m.onboarding_student_school_label({}, opt),
 			schoolPlaceholder: m.onboarding_school_placeholder({}, opt),
+			studentTargetSchoolLabel: m.onboarding_student_target_school_label(
+				{},
+				opt
+			),
+			studentTargetSchoolHint: m.onboarding_student_target_school_hint({}, opt),
+			targetSchoolPlaceholderMiddle:
+				m.onboarding_target_school_placeholder_middle({}, opt),
+			targetSchoolPlaceholderHigh: m.onboarding_target_school_placeholder_high(
+				{},
+				opt
+			),
+			targetSchoolPlaceholderUniversity:
+				m.onboarding_target_school_placeholder_university({}, opt),
 			teacherPrivacyTitle: m.onboarding_teacher_privacy_title({}, opt),
 			teacherPrivacyBody: m.onboarding_teacher_privacy_body({}, opt),
 			teacherSchoolLabel: m.onboarding_teacher_school_label({}, opt),
@@ -2174,6 +2210,11 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			subjectsHelper: m.onboarding_subjects_helper({}, opt),
 			summaryStudentFormat: (grade, count) =>
 				m.onboarding_summary_student({ grade, count }, opt),
+			summaryStudentWithTargetFormat: (grade, count, targetSchool) =>
+				m.onboarding_summary_student_with_target(
+					{ grade, count, targetSchool },
+					opt
+				),
 			summaryTeacherFormat: (school, count) =>
 				m.onboarding_summary_teacher({ school, count }, opt),
 			errorTeacherSchoolRequired: m.onboarding_error_teacher_school_required(
@@ -2193,10 +2234,10 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 	}
 }
 
-export const MESSAGES: Record<AhademyLocale, I18nMessages> = {
+export const MESSAGES = {
 	vi: createMessagesForLocale("vi"),
 	en: createMessagesForLocale("en")
-}
+} as const satisfies Record<AhademyLocale, I18nMessages>
 
 export interface AhademyI18nContextValue {
 	readonly locale: AhademyLocale

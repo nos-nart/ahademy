@@ -22,6 +22,7 @@ export const users = pgTable("users", {
 	role: text("role").notNull().default("user"),
 	gradeOrTrack: text("grade_or_track").notNull().default("grade_12"),
 	schoolName: text("school_name").notNull().default(""),
+	targetSchoolName: text("target_school_name").notNull().default(""),
 	onboardingCompleted: boolean("onboarding_completed").notNull().default(false),
 	focusSubjectsJson: jsonb("focus_subjects_json").notNull().default([]),
 	teacherVerificationStatus: text("teacher_verification_status")

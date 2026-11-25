@@ -1,3 +1,4 @@
+import { Schema } from "effect"
 import { describe, expect, it } from "vite-plus/test"
 import {
 	ALL_STEM_SUBJECTS,
@@ -26,6 +27,7 @@ import {
 	type MockExam,
 	MultipleChoiceAnswer,
 	normalizeAvatarFrameId,
+	normalizeOptionalSchoolName,
 	QuestionId,
 	reconcileHomeSearchCriteriaWithProfile,
 	recordCommunityXpActivity,
@@ -35,6 +37,8 @@ import {
 	recordWhatIfTwistOutcome,
 	resolveEducationStageForGradeTrack,
 	resolveExerciseCounterfactualTwist,
+	resolveTargetSchoolPickerMode,
+	UserAcademicProfile,
 	UserId
 } from "../src/index"
 
@@ -1023,5 +1027,72 @@ describe("Learning Loop Domain Model", () => {
 		expect(masteryRec.correctCount).toBe(1)
 		expect(masteryRec.attemptsCount).toBe(4)
 		expect(multiFailState.summary.masteredConceptCount).toBe(1)
+	})
+
+	it("resolves target school picker modes across K-12 tracks, normalizes optional school names, and decodes UserAcademicProfile with or without targetSchoolName", () => {
+		expect(resolveTargetSchoolPickerMode("grade_4")).toEqual({
+			kind: "k12_catalog",
+			targetStage: "middle"
+		})
+		expect(resolveTargetSchoolPickerMode("grade_5")).toEqual({
+			kind: "k12_catalog",
+			targetStage: "middle"
+		})
+		expect(resolveTargetSchoolPickerMode("grade_6_clc_prep")).toEqual({
+			kind: "k12_catalog",
+			targetStage: "middle"
+		})
+		expect(resolveTargetSchoolPickerMode("grade_8")).toEqual({
+			kind: "k12_catalog",
+			targetStage: "high_school"
+		})
+		expect(resolveTargetSchoolPickerMode("grade_9")).toEqual({
+			kind: "k12_catalog",
+			targetStage: "high_school"
+		})
+		expect(resolveTargetSchoolPickerMode("grade_10_entrance_prep")).toEqual({
+			kind: "k12_catalog",
+			targetStage: "high_school"
+		})
+		expect(resolveTargetSchoolPickerMode("grade_10")).toEqual({
+			kind: "university_free_text"
+		})
+		expect(resolveTargetSchoolPickerMode("grade_11")).toEqual({
+			kind: "university_free_text"
+		})
+		expect(resolveTargetSchoolPickerMode("grade_12")).toEqual({
+			kind: "university_free_text"
+		})
+		expect(resolveTargetSchoolPickerMode("university_prep")).toEqual({
+			kind: "university_free_text"
+		})
+
+		expect(normalizeOptionalSchoolName(undefined)).toBeUndefined()
+		expect(normalizeOptionalSchoolName(null)).toBeUndefined()
+		expect(normalizeOptionalSchoolName("")).toBeUndefined()
+		expect(normalizeOptionalSchoolName("   \t  ")).toBeUndefined()
+		expect(
+			normalizeOptionalSchoolName("  THPT Chuyên Hà Nội - Amsterdam  ")
+		).toBe("THPT Chuyên Hà Nội - Amsterdam")
+
+		const decodeProfile = Schema.decodeUnknownSync(UserAcademicProfile)
+		const baseRaw = {
+			userId: "student-dream-1",
+			displayName: "Lê Minh Quân",
+			email: "quan@ahademy.vn",
+			accountRole: "student",
+			gradeOrTrack: "grade_9",
+			schoolName: "THCS Cầu Giấy",
+			focusSubjects: ["math", "physics"],
+			teacherVerificationStatus: "none"
+		}
+		const withoutTarget = decodeProfile(baseRaw)
+		expect(withoutTarget.targetSchoolName).toBeUndefined()
+
+		const withTarget = decodeProfile({
+			...baseRaw,
+			targetSchoolName: "THPT Chuyên Khoa học Tự nhiên"
+		})
+		expect(withTarget.targetSchoolName).toBe("THPT Chuyên Khoa học Tự nhiên")
 	})
 })
