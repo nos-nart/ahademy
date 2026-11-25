@@ -108,11 +108,22 @@ export interface AchievementBadgeProgress {
 	readonly progressPercent: number
 }
 
+export type AvatarFrameRankTier =
+	| "I"
+	| "II"
+	| "III"
+	| "IV"
+	| "V"
+	| "VI"
+	| "VII"
+	| "educator"
+
 export interface AvatarFrameOption {
 	readonly frameId: AvatarFrameId
 	readonly title: string
 	readonly unlockRequirementLabel: string
 	readonly unlocked: boolean
+	readonly rankTier?: AvatarFrameRankTier | undefined
 }
 
 export interface AvatarAccessoryOption {
@@ -127,7 +138,7 @@ export interface StudentGamificationState {
 	readonly selfStudyXp: number
 	readonly examXp: number
 	readonly communityXp: number
-	readonly level: 1 | 2 | 3 | 4 | 5
+	readonly level: 1 | 2 | 3 | 4 | 5 | 6 | 7
 	readonly levelTitle: string
 	readonly currentLevelFloorXp: number
 	readonly nextLevelThresholdXp: number | null

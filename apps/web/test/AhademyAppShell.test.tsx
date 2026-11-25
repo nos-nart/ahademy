@@ -1053,7 +1053,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 
 		expect(progressHtml).toContain('data-slot="dressed-avatar"')
-		expect(progressHtml).toContain('data-frame-id="copper-circuit"')
+		expect(progressHtml).toContain('data-frame-id="rank-bronze"')
 		expect(progressHtml).toContain('data-accessory-id="stem-sprout"')
 		expect(progressHtml).toContain(
 			'data-pinned-badge-id="backward-chain-initiate"'

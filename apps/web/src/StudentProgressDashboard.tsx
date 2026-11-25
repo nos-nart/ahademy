@@ -303,7 +303,7 @@ export function StudentProgressDashboard({
 					className="space-y-5 rounded border border-border/80 bg-paper-warm px-6 py-6"
 				>
 					<div className="flex flex-wrap items-center justify-between gap-4">
-						<div className="flex items-center gap-5 pl-1">
+						<div className="flex items-center gap-6 py-2.5 pl-3">
 							<DressedAvatar
 								displayName={resolvedProfile.displayName}
 								frameId={gamification.activeFrameId}
@@ -891,10 +891,10 @@ export function StudentProgressDashboard({
 							>
 								<div
 									data-slot="avatar-dressing-live-stage"
-									className="flex flex-col justify-between gap-5 rounded bg-paper-warm px-5 pt-9 pb-5"
+									className="flex flex-col justify-between gap-5 rounded bg-paper-warm px-5 pt-11 pb-5"
 								>
-									<div className="flex flex-col items-center gap-4 text-center">
-										<div className="py-1">
+									<div className="flex flex-col items-center gap-5 text-center">
+										<div className="py-4">
 											<DressedAvatar
 												displayName={resolvedProfile.displayName}
 												frameId={stageFrameId}
@@ -942,6 +942,10 @@ export function StudentProgressDashboard({
 													{t.progress.avatarFramesLabel}
 												</dt>
 												<dd className="truncate font-medium text-foreground">
+													{stageFrameMeta?.rankTier !== undefined &&
+													stageFrameMeta.rankTier !== "educator"
+														? `${stageFrameMeta.rankTier} · `
+														: ""}
 													{stageFrameMeta?.title ?? stageFrameId}
 												</dd>
 											</div>
@@ -976,7 +980,7 @@ export function StudentProgressDashboard({
 												{unlockedFrameCount}/{gamification.avatarFrames.length}
 											</span>
 										</div>
-										<div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+										<div className="grid gap-2.5 sm:grid-cols-2">
 											{gamification.avatarFrames.map((frame) => {
 												const isActive =
 													gamification.activeFrameId === frame.frameId
@@ -989,6 +993,7 @@ export function StudentProgressDashboard({
 														aria-pressed={isActive}
 														data-slot="avatar-frame-option"
 														data-frame-id={frame.frameId}
+														data-rank-tier={frame.rankTier}
 														data-active={isActive ? "true" : "false"}
 														data-unlocked={frame.unlocked ? "true" : "false"}
 														data-previewing={isPreviewing ? "true" : "false"}
@@ -1010,7 +1015,7 @@ export function StudentProgressDashboard({
 																}))
 															}
 														}}
-														className={`flex items-center gap-3.5 rounded border px-3.5 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+														className={`flex items-center gap-3 rounded border px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
 															isActive
 																? "border-primary-border bg-paper-warm text-foreground"
 																: isPreviewing
@@ -1020,17 +1025,26 @@ export function StudentProgressDashboard({
 																		: "border-border/60 bg-muted/25 text-foreground/85 hover:border-border hover:bg-muted/45"
 														}`}
 													>
-														<div className="shrink-0 p-1.5">
-															<AvatarFramePreviewSwatch
-																frameId={frame.frameId}
-																initials={avatarInitials}
-																unlocked={frame.unlocked}
-															/>
-														</div>
+														<AvatarFramePreviewSwatch
+															frameId={frame.frameId}
+															initials={avatarInitials}
+															unlocked={frame.unlocked}
+														/>
 														<div className="min-w-0 flex-1 space-y-0.5">
 															<div className="flex items-center justify-between gap-1.5">
-																<span className="truncate text-xs font-semibold">
-																	{frame.title}
+																<span className="flex min-w-0 items-center gap-1.5">
+																	{frame.rankTier !== undefined &&
+																	frame.rankTier !== "educator" ? (
+																		<span
+																			data-slot="avatar-rank-tier"
+																			className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-sm border border-border/80 bg-muted/60 px-1 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-muted-foreground"
+																		>
+																			{frame.rankTier}
+																		</span>
+																	) : null}
+																	<span className="truncate text-xs font-semibold">
+																		{frame.title}
+																	</span>
 																</span>
 																{isActive ? (
 																	<Check

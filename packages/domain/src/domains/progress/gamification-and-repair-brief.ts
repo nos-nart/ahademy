@@ -1,7 +1,8 @@
 import {
 	type AvatarAccessoryId,
 	type AvatarFrameId,
-	createDefaultUserAcademicProfile
+	createDefaultUserAcademicProfile,
+	normalizeAvatarFrameId
 } from "../identity/academic-profile"
 import {
 	type AchievementBadgeId,
@@ -19,36 +20,50 @@ const LEVEL_THRESHOLDS = [
 		level: 1 as const,
 		minXp: 0,
 		nextXp: 100,
-		viTitle: "Lv.1 • Tân binh STEM",
-		enTitle: "Lv.1 • STEM Rookie"
+		viTitle: "Lv.1 • Hạng Sắt · Tân binh STEM",
+		enTitle: "Lv.1 • Iron · STEM Rookie"
 	},
 	{
 		level: 2 as const,
 		minXp: 100,
 		nextXp: 250,
-		viTitle: "Lv.2 • Thợ săn Công thức",
-		enTitle: "Lv.2 • Formula Hunter"
+		viTitle: "Lv.2 • Hạng Đồng · Thợ săn Công thức",
+		enTitle: "Lv.2 • Bronze · Formula Hunter"
 	},
 	{
 		level: 3 as const,
 		minXp: 250,
 		nextXp: 500,
-		viTitle: "Lv.3 • Bậc thầy Suy luận ngược",
-		enTitle: "Lv.3 • Backward-Chaining Adept"
+		viTitle: "Lv.3 • Hạng Bạc · Bậc thầy Suy luận ngược",
+		enTitle: "Lv.3 • Silver · Backward-Chaining Adept"
 	},
 	{
 		level: 4 as const,
 		minXp: 500,
-		nextXp: 1000,
-		viTitle: "Lv.4 • Chuyên gia Đa phương pháp",
-		enTitle: "Lv.4 • Multi-Method Specialist"
+		nextXp: 900,
+		viTitle: "Lv.4 • Hạng Vàng · Chuyên gia Đa phương pháp",
+		enTitle: "Lv.4 • Gold · Multi-Method Specialist"
 	},
 	{
 		level: 5 as const,
-		minXp: 1000,
+		minXp: 900,
+		nextXp: 1500,
+		viTitle: "Lv.5 • Hạng Bạch kim · Học giả Mở đường",
+		enTitle: "Lv.5 • Platinum · Pathfinding Scholar"
+	},
+	{
+		level: 6 as const,
+		minXp: 1500,
+		nextXp: 2400,
+		viTitle: "Lv.6 • Hạng Kim cương · Kiến trúc sư STEM",
+		enTitle: "Lv.6 • Diamond · STEM Architect"
+	},
+	{
+		level: 7 as const,
+		minXp: 2400,
 		nextXp: null,
-		viTitle: "Lv.5 • Học giả Mở đường",
-		enTitle: "Lv.5 • Pathfinding Scholar"
+		viTitle: "Lv.7 • Hạng Cao thủ · Huyền thoại Ahademy",
+		enTitle: "Lv.7 • Master · Ahademy Legend"
 	}
 ] as const
 
@@ -304,33 +319,24 @@ export function computeStudentGamificationState(
 
 	const avatarFrames: ReadonlyArray<AvatarFrameOption> = [
 		{
-			frameId: "blueprint-starter",
-			title:
-				locale === "en"
-					? "Compass Ring"
-					: "Khung La bàn",
-			unlockRequirementLabel:
-				locale === "en" ? "Default" : "Mặc định",
+			frameId: "rank-iron",
+			rankTier: "I",
+			title: locale === "en" ? "Iron" : "Hạng Sắt",
+			unlockRequirementLabel: locale === "en" ? "Default · Lv.1" : "Mặc định · Lv.1",
 			unlocked: true
 		},
 		{
-			frameId: "copper-circuit",
-			title:
-				locale === "en"
-					? "Circuit Ring"
-					: "Khung Mạch điện",
+			frameId: "rank-bronze",
+			rankTier: "II",
+			title: locale === "en" ? "Bronze" : "Hạng Đồng",
 			unlockRequirementLabel:
-				locale === "en"
-					? "Lv.2 or 1 badge"
-					: "Đạt Lv.2 hoặc 1 huy hiệu",
+				locale === "en" ? "Lv.2 or 1 badge" : "Đạt Lv.2 hoặc 1 huy hiệu",
 			unlocked: activeLevel.level >= 2 || unlockedBadgeCount >= 1
 		},
 		{
-			frameId: "emerald-prism",
-			title:
-				locale === "en"
-					? "Prism Ring"
-					: "Khung Lăng kính",
+			frameId: "rank-silver",
+			rankTier: "III",
+			title: locale === "en" ? "Silver" : "Hạng Bạc",
 			unlockRequirementLabel:
 				locale === "en"
 					? "Lv.3 or Backward Starter"
@@ -339,36 +345,43 @@ export function computeStudentGamificationState(
 				activeLevel.level >= 3 || isBadgeUnlocked("backward-chain-initiate")
 		},
 		{
-			frameId: "solar-laurel",
-			title:
-				locale === "en"
-					? "Laurel Wreath"
-					: "Vòng Nguyệt quế",
+			frameId: "rank-gold",
+			rankTier: "IV",
+			title: locale === "en" ? "Gold" : "Hạng Vàng",
 			unlockRequirementLabel:
 				locale === "en"
 					? "Lv.4 or Exam Finisher"
 					: "Đạt Lv.4 hoặc Vượt vũ môn Phòng thi",
-			unlocked:
-				activeLevel.level >= 4 || isBadgeUnlocked("mock-exam-finisher")
+			unlocked: activeLevel.level >= 4 || isBadgeUnlocked("mock-exam-finisher")
 		},
 		{
-			frameId: "celestial-scholar",
-			title:
-				locale === "en"
-					? "Scholar Halo"
-					: "Khung Học giả",
+			frameId: "rank-platinum",
+			rankTier: "V",
+			title: locale === "en" ? "Platinum" : "Hạng Bạch kim",
 			unlockRequirementLabel:
-				locale === "en"
-					? "Lv.5 or 4 badges"
-					: "Đạt Lv.5 hoặc 4 huy hiệu",
-			unlocked: activeLevel.level >= 5 || unlockedBadgeCount >= 4
+				locale === "en" ? "Lv.5 or 3 badges" : "Đạt Lv.5 hoặc 3 huy hiệu",
+			unlocked: activeLevel.level >= 5 || unlockedBadgeCount >= 3
+		},
+		{
+			frameId: "rank-diamond",
+			rankTier: "VI",
+			title: locale === "en" ? "Diamond" : "Hạng Kim cương",
+			unlockRequirementLabel:
+				locale === "en" ? "Lv.6 or 4 badges" : "Đạt Lv.6 hoặc 4 huy hiệu",
+			unlocked: activeLevel.level >= 6 || unlockedBadgeCount >= 4
+		},
+		{
+			frameId: "rank-master",
+			rankTier: "VII",
+			title: locale === "en" ? "Master" : "Hạng Cao thủ",
+			unlockRequirementLabel:
+				locale === "en" ? "Lv.7 or 5 badges" : "Đạt Lv.7 hoặc 5 huy hiệu",
+			unlocked: activeLevel.level >= 7 || unlockedBadgeCount >= 5
 		},
 		{
 			frameId: "verified-educator-seal",
-			title:
-				locale === "en"
-					? "Educator Seal ✓"
-					: "Khung Giáo viên ✓",
+			rankTier: "educator",
+			title: locale === "en" ? "Educator Seal ✓" : "Khung Giáo viên ✓",
 			unlockRequirementLabel:
 				locale === "en" ? "Verified Teacher ✓" : "Giáo viên Xác thực ✓",
 			unlocked: isVerifiedTeacher
@@ -440,22 +453,31 @@ export function computeStudentGamificationState(
 
 	const defaultFrameId: AvatarFrameId = isVerifiedTeacher
 		? "verified-educator-seal"
-		: activeLevel.level >= 5
-			? "celestial-scholar"
-			: activeLevel.level >= 4
-				? "solar-laurel"
-				: activeLevel.level >= 3
-					? "emerald-prism"
-					: activeLevel.level >= 2
-						? "copper-circuit"
-						: "blueprint-starter"
+		: activeLevel.level >= 7
+			? "rank-master"
+			: activeLevel.level >= 6
+				? "rank-diamond"
+				: activeLevel.level >= 5
+					? "rank-platinum"
+					: activeLevel.level >= 4
+						? "rank-gold"
+						: activeLevel.level >= 3
+							? "rank-silver"
+							: activeLevel.level >= 2
+								? "rank-bronze"
+								: "rank-iron"
+
+	const normalizedRequestedFrameId =
+		profile.avatarFrameId !== undefined
+			? normalizeAvatarFrameId(profile.avatarFrameId)
+			: undefined
 
 	const activeFrameId: AvatarFrameId =
-		profile.avatarFrameId !== undefined &&
+		normalizedRequestedFrameId !== undefined &&
 		avatarFrames.some(
-			(f) => f.frameId === profile.avatarFrameId && f.unlocked
+			(f) => f.frameId === normalizedRequestedFrameId && f.unlocked
 		)
-			? profile.avatarFrameId
+			? normalizedRequestedFrameId
 			: defaultFrameId
 
 	const defaultAccessoryId: AvatarAccessoryId = isVerifiedTeacher

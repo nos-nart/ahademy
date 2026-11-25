@@ -194,7 +194,7 @@ describe("Wave 3 Connected Student Momentum, Plain Copy, and Friendly Tutor", ()
 		expect(input?.value.length ?? 0).toBeGreaterThan(0)
 	})
 
-	it("opens Avatar Dressing and XP Rules through Accordion, previews locked frames live without equipping, and renders all 6 regenerated SVG frames", () => {
+	it("opens Avatar Dressing and XP Rules through Accordion, previews locked frames live without equipping, and renders all 8 progressive rank SVG frames", () => {
 		const pack = HIGH_SCHOOL_SEED_PACKS[0]!
 		const onUpdateAvatarDressing = vi.fn()
 		const view = render(
@@ -229,18 +229,19 @@ describe("Wave 3 Connected Student Momentum, Plain Copy, and Friendly Tutor", ()
 		const frameButtons = view.container.querySelectorAll<HTMLButtonElement>(
 			'[data-slot="avatar-frame-option"]'
 		)
-		expect(frameButtons.length).toBe(6)
+		expect(frameButtons.length).toBe(8)
 		const frameSvgs = view.container.querySelectorAll(
 			'[data-slot="avatar-dressing-studio"] [data-slot="avatar-frame-svg"]'
 		)
-		expect(frameSvgs.length).toBeGreaterThanOrEqual(7)
+		expect(frameSvgs.length).toBeGreaterThanOrEqual(9)
 
-		// Click locked Solar Laurel frame -> live stage previews it without equipping
-		const lockedLaurelBtn = view.container.querySelector<HTMLButtonElement>(
-			'[data-slot="avatar-frame-option"][data-frame-id="solar-laurel"]'
+		// Click locked Gold Rank frame -> live stage previews it without equipping
+		const lockedGoldBtn = view.container.querySelector<HTMLButtonElement>(
+			'[data-slot="avatar-frame-option"][data-frame-id="rank-gold"]'
 		)
-		expect(lockedLaurelBtn?.getAttribute("data-unlocked")).toBe("false")
-		fireEvent.click(lockedLaurelBtn!)
+		expect(lockedGoldBtn?.getAttribute("data-unlocked")).toBe("false")
+		expect(lockedGoldBtn?.getAttribute("data-rank-tier")).toBe("IV")
+		fireEvent.click(lockedGoldBtn!)
 		expect(onUpdateAvatarDressing).not.toHaveBeenCalled()
 		expect(
 			view.container.querySelector('[data-slot="avatar-preview-lock-notice"]')
@@ -251,9 +252,9 @@ describe("Wave 3 Connected Student Momentum, Plain Copy, and Friendly Tutor", ()
 					'[data-slot="avatar-dressing-live-stage"] [data-slot="dressed-avatar"]'
 				)
 				?.getAttribute("data-frame-id")
-		).toBe("solar-laurel")
+		).toBe("rank-gold")
 
-		// Reset preview returns live stage to equipped frame
+		// Reset preview returns live stage to equipped Iron Rank frame
 		const resetBtn = view.container.querySelector<HTMLButtonElement>(
 			'[data-slot="avatar-reset-preview-btn"]'
 		)
@@ -267,7 +268,7 @@ describe("Wave 3 Connected Student Momentum, Plain Copy, and Friendly Tutor", ()
 					'[data-slot="avatar-dressing-live-stage"] [data-slot="dressed-avatar"]'
 				)
 				?.getAttribute("data-frame-id")
-		).toBe("blueprint-starter")
+		).toBe("rank-iron")
 
 		// Clicking an unlocked accessory equips immediately
 		const noneAccessoryBtn = view.container.querySelector<HTMLButtonElement>(

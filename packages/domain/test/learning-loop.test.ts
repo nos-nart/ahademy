@@ -25,6 +25,7 @@ import {
 	markMistakeRepaired,
 	type MockExam,
 	MultipleChoiceAnswer,
+	normalizeAvatarFrameId,
 	QuestionId,
 	reconcileHomeSearchCriteriaWithProfile,
 	recordCommunityXpActivity,
@@ -611,7 +612,32 @@ describe("Learning Loop Domain Model", () => {
 			afterCommunity.badges.find((b) => b.badgeId === "approved-analogy-author")
 				?.progressPercent
 		).toBe(100)
-		expect(afterCommunity.avatarFrames).toHaveLength(6)
+		expect(afterCommunity.avatarFrames).toHaveLength(8)
+		expect(afterCommunity.avatarFrames.map((f) => f.frameId)).toEqual([
+			"rank-iron",
+			"rank-bronze",
+			"rank-silver",
+			"rank-gold",
+			"rank-platinum",
+			"rank-diamond",
+			"rank-master",
+			"verified-educator-seal"
+		])
+		expect(afterCommunity.avatarFrames.map((f) => f.rankTier)).toEqual([
+			"I",
+			"II",
+			"III",
+			"IV",
+			"V",
+			"VI",
+			"VII",
+			"educator"
+		])
+		expect(normalizeAvatarFrameId("blueprint-starter")).toBe("rank-iron")
+		expect(normalizeAvatarFrameId("copper-circuit")).toBe("rank-bronze")
+		expect(normalizeAvatarFrameId("emerald-prism")).toBe("rank-silver")
+		expect(normalizeAvatarFrameId("solar-laurel")).toBe("rank-gold")
+		expect(normalizeAvatarFrameId("celestial-scholar")).toBe("rank-master")
 		expect(afterCommunity.avatarAccessories).toHaveLength(6)
 		expect(afterCommunity.activeFrameId).toBeDefined()
 		expect(afterCommunity.activeAccessoryId).toBeDefined()

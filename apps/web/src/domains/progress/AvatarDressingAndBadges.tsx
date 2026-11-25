@@ -1,7 +1,8 @@
-import type {
-	AchievementBadgeId,
-	AvatarAccessoryId,
-	AvatarFrameId
+import {
+	type AchievementBadgeId,
+	type AvatarAccessoryId,
+	type AvatarFrameId,
+	normalizeAvatarFrameId
 } from "@ahademy/domain"
 import { toSvgSafeId } from "@ahademy/ui"
 import { useId } from "react"
@@ -373,19 +374,6 @@ function polarPoint(
 	}
 }
 
-function buildRegularPolygonPoints(
-	cx: number,
-	cy: number,
-	radius: number,
-	sides: number,
-	startAngleDeg: number
-): string {
-	return Array.from({ length: sides }, (_, idx) => {
-		const pt = polarPoint(cx, cy, radius, startAngleDeg + (idx * 360) / sides)
-		return `${pt.x},${pt.y}`
-	}).join(" ")
-}
-
 function buildScallopedRosettePath(
 	cx: number,
 	cy: number,
@@ -405,73 +393,596 @@ function buildScallopedRosettePath(
 	return commands.join(" ")
 }
 
-const COMPASS_PROTRACTOR_TICKS = Array.from({ length: 24 }, (_, idx) => {
-	const angleDeg = idx * 15
-	const isCardinal = angleDeg % 90 === 0
-	const isMajor = angleDeg % 30 === 0
-	const inner = polarPoint(64, 64, isMajor ? 47.2 : 48.8, angleDeg)
-	const outer = polarPoint(64, 64, isMajor ? 54.0 : 52.6, angleDeg)
-	return {
-		angleDeg,
-		isCardinal,
-		isMajor,
-		x1: inner.x,
-		y1: inner.y,
-		x2: outer.x,
-		y2: outer.y
+interface WingBladeSpec {
+	readonly angleDeg: number
+	readonly radius: number
+	readonly length: number
+	readonly width: number
+	readonly sweep: number
+	readonly rotOffsetDeg: number
+	readonly variant?: "laurel" | "crystal" | "plume" | undefined
+}
+
+interface WingPalette {
+	readonly litFill: string
+	readonly shadeFill: string
+	readonly stroke: string
+	readonly ridgeHighlight: string
+	readonly strokeWidth?: number | undefined
+}
+
+interface BladeFacetPaths {
+	readonly litPath: string
+	readonly shadePath: string
+	readonly ridgePath: string
+}
+
+function buildBladeFacetPaths(spec: WingBladeSpec): BladeFacetPaths {
+	const l = spec.length
+	const w = spec.width
+	const s = spec.sweep
+
+	if (spec.variant === "crystal") {
+		const mx = roundSvgCoord(s * 0.34)
+		const my = roundSvgCoord(-l * 0.48)
+		const lx1 = roundSvgCoord(w * 0.96)
+		const ly1 = roundSvgCoord(-l * 0.34)
+		const lx2 = roundSvgCoord(s + w * 0.5)
+		const ly2 = roundSvgCoord(-l * 0.72)
+		const sx1 = roundSvgCoord(-w * 1.04)
+		const sy1 = roundSvgCoord(-l * 0.36)
+		const sx2 = roundSvgCoord(s - w * 0.58)
+		const sy2 = roundSvgCoord(-l * 0.74)
+		return {
+			litPath: `M 0 0 L ${lx1} ${ly1} L ${lx2} ${ly2} L ${s} ${-l} L ${mx} ${my} Z`,
+			shadePath: `M 0 0 L ${sx1} ${sy1} L ${sx2} ${sy2} L ${s} ${-l} L ${mx} ${my} Z`,
+			ridgePath: `M 0 -1 L ${mx} ${my} L ${s} ${-l}`
+		}
 	}
-})
 
-const CIRCUIT_VIA_ANGLES = [28, 62, 118, 152, 208, 242, 298, 332] as const
-const CIRCUIT_VIA_POINTS = CIRCUIT_VIA_ANGLES.map((angleDeg) => ({
+	if (spec.variant === "plume") {
+		const rx = roundSvgCoord(s * 0.24)
+		const ry = roundSvgCoord(-l * 0.5)
+		const lx1 = roundSvgCoord(w * 1.08)
+		const ly1 = roundSvgCoord(-l * 0.22)
+		const lx2 = roundSvgCoord(s + w * 0.72)
+		const ly2 = roundSvgCoord(-l * 0.62)
+		const sx1 = roundSvgCoord(-w * 1.2)
+		const sy1 = roundSvgCoord(-l * 0.28)
+		const sx2 = roundSvgCoord(s - w * 0.92)
+		const sy2 = roundSvgCoord(-l * 0.66)
+		return {
+			litPath: `M 0 0 C ${lx1} ${ly1} ${lx2} ${ly2} ${s} ${-l} Q ${rx} ${ry} 0 0 Z`,
+			shadePath: `M 0 0 C ${sx1} ${sy1} ${sx2} ${sy2} ${s} ${-l} Q ${rx} ${ry} 0 0 Z`,
+			ridgePath: `M 0 ${roundSvgCoord(-l * 0.08)} Q ${rx} ${ry} ${roundSvgCoord(s * 0.92)} ${roundSvgCoord(-l * 0.92)}`
+		}
+	}
+
+	const rx = roundSvgCoord(s * 0.3)
+	const ry = roundSvgCoord(-l * 0.52)
+	const lx1 = roundSvgCoord(w * 1.04)
+	const ly1 = roundSvgCoord(-l * 0.26)
+	const lx2 = roundSvgCoord(s + w * 0.84)
+	const ly2 = roundSvgCoord(-l * 0.66)
+	const sx1 = roundSvgCoord(-w * 1.12)
+	const sy1 = roundSvgCoord(-l * 0.3)
+	const sx2 = roundSvgCoord(s - w * 0.86)
+	const sy2 = roundSvgCoord(-l * 0.68)
+	return {
+		litPath: `M 0 0 C ${lx1} ${ly1} ${lx2} ${ly2} ${s} ${-l} Q ${rx} ${ry} 0 0 Z`,
+		shadePath: `M 0 0 C ${sx1} ${sy1} ${sx2} ${sy2} ${s} ${-l} Q ${rx} ${ry} 0 0 Z`,
+		ridgePath: `M 0 ${roundSvgCoord(-l * 0.1)} Q ${rx} ${ry} ${roundSvgCoord(s * 0.9)} ${roundSvgCoord(-l * 0.9)}`
+	}
+}
+
+function MirroredWingLayer({
+	blades,
+	palette
+}: {
+	readonly blades: ReadonlyArray<WingBladeSpec>
+	readonly palette: WingPalette
+}) {
+	const strokeWidth = palette.strokeWidth ?? 1.05
+	return (
+		<g>
+			{blades.map((blade) => {
+				const leftPt = polarPoint(80, 80, blade.radius, blade.angleDeg)
+				const rightX = roundSvgCoord(160 - leftPt.x)
+				const rotDeg = roundSvgCoord(blade.angleDeg - 180 + blade.rotOffsetDeg)
+				const paths = buildBladeFacetPaths(blade)
+				return (
+					<g key={`${blade.angleDeg}-${blade.radius}-${blade.length}`}>
+						<g transform={`translate(${leftPt.x} ${leftPt.y}) rotate(${rotDeg})`}>
+							<path
+								d={paths.shadePath}
+								fill={palette.shadeFill}
+								stroke={palette.stroke}
+								strokeWidth={strokeWidth}
+								strokeLinejoin="round"
+							/>
+							<path
+								d={paths.litPath}
+								fill={palette.litFill}
+								stroke={palette.stroke}
+								strokeWidth={strokeWidth}
+								strokeLinejoin="round"
+							/>
+							<path
+								d={paths.ridgePath}
+								stroke={palette.ridgeHighlight}
+								strokeOpacity="0.82"
+								strokeWidth="0.95"
+								strokeLinecap="round"
+							/>
+						</g>
+						<g
+							transform={`translate(${rightX} ${leftPt.y}) scale(-1 1) rotate(${rotDeg})`}
+						>
+							<path
+								d={paths.shadePath}
+								fill={palette.shadeFill}
+								stroke={palette.stroke}
+								strokeWidth={strokeWidth}
+								strokeLinejoin="round"
+							/>
+							<path
+								d={paths.litPath}
+								fill={palette.litFill}
+								stroke={palette.stroke}
+								strokeWidth={strokeWidth}
+								strokeLinejoin="round"
+							/>
+							<path
+								d={paths.ridgePath}
+								stroke={palette.ridgeHighlight}
+								strokeOpacity="0.82"
+								strokeWidth="0.95"
+								strokeLinecap="round"
+							/>
+						</g>
+					</g>
+				)
+			})}
+		</g>
+	)
+}
+
+function StarGlint({
+	cx,
+	cy,
+	size,
+	fill = "#FFFFFF",
+	opacity = 0.96
+}: {
+	readonly cx: number
+	readonly cy: number
+	readonly size: number
+	readonly fill?: string | undefined
+	readonly opacity?: number | undefined
+}) {
+	const r = roundSvgCoord(size)
+	const inner = roundSvgCoord(size * 0.24)
+	return (
+		<g opacity={opacity}>
+			<polygon
+				points={`${cx},${roundSvgCoord(cy - r)} ${roundSvgCoord(cx + inner)},${roundSvgCoord(cy - inner)} ${roundSvgCoord(cx + r)},${cy} ${roundSvgCoord(cx + inner)},${roundSvgCoord(cy + inner)} ${cx},${roundSvgCoord(cy + r)} ${roundSvgCoord(cx - inner)},${roundSvgCoord(cy + inner)} ${roundSvgCoord(cx - r)},${cy} ${roundSvgCoord(cx - inner)},${roundSvgCoord(cy - inner)}`}
+				fill={fill}
+			/>
+			<circle cx={cx} cy={cy} r={roundSvgCoord(size * 0.18)} fill="#FFFFFF" />
+		</g>
+	)
+}
+
+const IRON_RIVET_POINTS = [45, 135, 225, 315].map((angleDeg) => ({
 	angleDeg,
-	...polarPoint(64, 64, 51.2, angleDeg)
+	...polarPoint(80, 80, 50.8, angleDeg)
 }))
 
-const EMERALD_OUTER_DODECAGON = buildRegularPolygonPoints(64, 64, 59.8, 12, -75)
-const EMERALD_INNER_DODECAGON = buildRegularPolygonPoints(64, 64, 54.4, 12, -75)
-const EMERALD_FACET_SPOKES = Array.from({ length: 12 }, (_, idx) => {
-	const angleDeg = -75 + idx * 30
-	const inner = polarPoint(64, 64, 54.4, angleDeg)
-	const outer = polarPoint(64, 64, 59.8, angleDeg)
-	return { angleDeg, x1: inner.x, y1: inner.y, x2: outer.x, y2: outer.y }
-})
+const BRONZE_WING_BLADES: ReadonlyArray<WingBladeSpec> = [
+	{
+		angleDeg: 158,
+		radius: 52.6,
+		length: 31.5,
+		width: 7.0,
+		sweep: -5.0,
+		rotOffsetDeg: -18,
+		variant: "laurel"
+	},
+	{
+		angleDeg: 136,
+		radius: 52.8,
+		length: 27.5,
+		width: 6.6,
+		sweep: -3.8,
+		rotOffsetDeg: -16,
+		variant: "laurel"
+	},
+	{
+		angleDeg: 115,
+		radius: 52.4,
+		length: 21.5,
+		width: 5.8,
+		sweep: -2.4,
+		rotOffsetDeg: -14,
+		variant: "laurel"
+	}
+]
 
-const LAUREL_LEAF_SPECS = [
-	{ angleDeg: 118, scale: 0.94 },
-	{ angleDeg: 138, scale: 1.0 },
-	{ angleDeg: 158, scale: 1.04 },
-	{ angleDeg: 178, scale: 1.02 },
-	{ angleDeg: 198, scale: 0.96 },
-	{ angleDeg: 218, scale: 0.88 },
-	{ angleDeg: 238, scale: 0.78 }
-] as const
+const SILVER_WING_BLADES: ReadonlyArray<WingBladeSpec> = [
+	{
+		angleDeg: 174,
+		radius: 52.8,
+		length: 30,
+		width: 6.5,
+		sweep: -4.4,
+		rotOffsetDeg: -14,
+		variant: "laurel"
+	},
+	{
+		angleDeg: 154,
+		radius: 53.0,
+		length: 28,
+		width: 6.5,
+		sweep: -3.8,
+		rotOffsetDeg: -15,
+		variant: "laurel"
+	},
+	{
+		angleDeg: 134,
+		radius: 53.0,
+		length: 25,
+		width: 6.2,
+		sweep: -3.0,
+		rotOffsetDeg: -14,
+		variant: "laurel"
+	},
+	{
+		angleDeg: 114,
+		radius: 52.4,
+		length: 20.5,
+		width: 5.6,
+		sweep: -2.2,
+		rotOffsetDeg: -12,
+		variant: "laurel"
+	}
+]
 
-const LAUREL_BERRY_ANGLES = [128, 168, 208, 332, 12, 52] as const
-const LAUREL_BERRIES = LAUREL_BERRY_ANGLES.map((angleDeg) => ({
-	angleDeg,
-	...polarPoint(64, 64, 54.6, angleDeg)
-}))
+const GOLD_WING_BLADES: ReadonlyArray<WingBladeSpec> = [
+	{
+		angleDeg: 218,
+		radius: 52.6,
+		length: 24.5,
+		width: 6.2,
+		sweep: -3.2,
+		rotOffsetDeg: -15,
+		variant: "laurel"
+	},
+	{
+		angleDeg: 192,
+		radius: 53.2,
+		length: 29.5,
+		width: 6.8,
+		sweep: -4.2,
+		rotOffsetDeg: -16,
+		variant: "laurel"
+	},
+	{
+		angleDeg: 166,
+		radius: 53.4,
+		length: 30.5,
+		width: 7.0,
+		sweep: -4.2,
+		rotOffsetDeg: -16,
+		variant: "laurel"
+	},
+	{
+		angleDeg: 140,
+		radius: 53.2,
+		length: 27,
+		width: 6.6,
+		sweep: -3.2,
+		rotOffsetDeg: -14,
+		variant: "laurel"
+	},
+	{
+		angleDeg: 115,
+		radius: 52.6,
+		length: 21.5,
+		width: 5.8,
+		sweep: -2.2,
+		rotOffsetDeg: -11,
+		variant: "laurel"
+	}
+]
 
-const CELESTIAL_MERIDIAN_TICKS = Array.from({ length: 12 }, (_, idx) => {
-	const angleDeg = idx * 30
-	const inner = polarPoint(64, 64, 46.8, angleDeg)
-	const outer = polarPoint(64, 64, 50.2, angleDeg)
-	return { angleDeg, x1: inner.x, y1: inner.y, x2: outer.x, y2: outer.y }
-})
+const PLATINUM_TEAL_PLUMES: ReadonlyArray<WingBladeSpec> = [
+	{
+		angleDeg: 206,
+		radius: 53.2,
+		length: 30,
+		width: 5.8,
+		sweep: -4.5,
+		rotOffsetDeg: -22,
+		variant: "crystal"
+	},
+	{
+		angleDeg: 174,
+		radius: 53.6,
+		length: 33,
+		width: 6.2,
+		sweep: -4.8,
+		rotOffsetDeg: -24,
+		variant: "crystal"
+	},
+	{
+		angleDeg: 142,
+		radius: 53.4,
+		length: 29,
+		width: 6.0,
+		sweep: -3.6,
+		rotOffsetDeg: -22,
+		variant: "crystal"
+	}
+]
 
-const CELESTIAL_DIAGONAL_STARS = [-45, 45, 135, 225].map((angleDeg) => ({
-	angleDeg,
-	...polarPoint(64, 64, 57.6, angleDeg)
-}))
+const PLATINUM_ARMOR_VANES: ReadonlyArray<WingBladeSpec> = [
+	{
+		angleDeg: 216,
+		radius: 52.8,
+		length: 25,
+		width: 6.0,
+		sweep: -3.0,
+		rotOffsetDeg: -14,
+		variant: "crystal"
+	},
+	{
+		angleDeg: 188,
+		radius: 53.2,
+		length: 29.5,
+		width: 6.6,
+		sweep: -3.8,
+		rotOffsetDeg: -15,
+		variant: "crystal"
+	},
+	{
+		angleDeg: 162,
+		radius: 53.4,
+		length: 30.5,
+		width: 6.8,
+		sweep: -3.8,
+		rotOffsetDeg: -15,
+		variant: "crystal"
+	},
+	{
+		angleDeg: 136,
+		radius: 53.0,
+		length: 26.5,
+		width: 6.4,
+		sweep: -3.0,
+		rotOffsetDeg: -13,
+		variant: "crystal"
+	},
+	{
+		angleDeg: 113,
+		radius: 52.4,
+		length: 21.5,
+		width: 5.6,
+		sweep: -2.0,
+		rotOffsetDeg: -10,
+		variant: "crystal"
+	}
+]
 
-const EDUCATOR_ROSETTE_PATH = buildScallopedRosettePath(64, 64, 56.6, 60.4, 24)
+const DIAMOND_OUTER_SHARDS: ReadonlyArray<WingBladeSpec> = [
+	{
+		angleDeg: 224,
+		radius: 53.0,
+		length: 29,
+		width: 5.6,
+		sweep: -4.2,
+		rotOffsetDeg: -24,
+		variant: "crystal"
+	},
+	{
+		angleDeg: 196,
+		radius: 53.6,
+		length: 33.5,
+		width: 6.2,
+		sweep: -5.0,
+		rotOffsetDeg: -26,
+		variant: "crystal"
+	},
+	{
+		angleDeg: 168,
+		radius: 53.8,
+		length: 34.5,
+		width: 6.5,
+		sweep: -5.2,
+		rotOffsetDeg: -25,
+		variant: "crystal"
+	},
+	{
+		angleDeg: 140,
+		radius: 53.4,
+		length: 30,
+		width: 6.2,
+		sweep: -4.0,
+		rotOffsetDeg: -22,
+		variant: "crystal"
+	}
+]
+
+const DIAMOND_INNER_FACETS: ReadonlyArray<WingBladeSpec> = [
+	{
+		angleDeg: 212,
+		radius: 52.6,
+		length: 24,
+		width: 5.8,
+		sweep: -2.8,
+		rotOffsetDeg: -13,
+		variant: "crystal"
+	},
+	{
+		angleDeg: 184,
+		radius: 53.2,
+		length: 28,
+		width: 6.4,
+		sweep: -3.4,
+		rotOffsetDeg: -14,
+		variant: "crystal"
+	},
+	{
+		angleDeg: 156,
+		radius: 53.2,
+		length: 28.5,
+		width: 6.4,
+		sweep: -3.4,
+		rotOffsetDeg: -14,
+		variant: "crystal"
+	},
+	{
+		angleDeg: 130,
+		radius: 52.8,
+		length: 25,
+		width: 6.0,
+		sweep: -2.6,
+		rotOffsetDeg: -12,
+		variant: "crystal"
+	},
+	{
+		angleDeg: 111,
+		radius: 52.2,
+		length: 20.5,
+		width: 5.4,
+		sweep: -1.8,
+		rotOffsetDeg: -9,
+		variant: "crystal"
+	}
+]
+
+const MASTER_AMETHYST_PLUMES: ReadonlyArray<WingBladeSpec> = [
+	{
+		angleDeg: 230,
+		radius: 53.0,
+		length: 29,
+		width: 6.2,
+		sweep: -4.5,
+		rotOffsetDeg: -22,
+		variant: "plume"
+	},
+	{
+		angleDeg: 204,
+		radius: 53.6,
+		length: 34,
+		width: 6.8,
+		sweep: -5.4,
+		rotOffsetDeg: -24,
+		variant: "plume"
+	},
+	{
+		angleDeg: 178,
+		radius: 54.0,
+		length: 35.5,
+		width: 7.2,
+		sweep: -5.6,
+		rotOffsetDeg: -24,
+		variant: "plume"
+	},
+	{
+		angleDeg: 152,
+		radius: 53.8,
+		length: 33.5,
+		width: 7.0,
+		sweep: -4.8,
+		rotOffsetDeg: -22,
+		variant: "plume"
+	},
+	{
+		angleDeg: 128,
+		radius: 53.2,
+		length: 28.5,
+		width: 6.4,
+		sweep: -3.8,
+		rotOffsetDeg: -18,
+		variant: "plume"
+	},
+	{
+		angleDeg: 109,
+		radius: 52.4,
+		length: 22.5,
+		width: 5.6,
+		sweep: -2.4,
+		rotOffsetDeg: -12,
+		variant: "plume"
+	}
+]
+
+const MASTER_GOLD_GUARD_BLADES: ReadonlyArray<WingBladeSpec> = [
+	{
+		angleDeg: 194,
+		radius: 52.4,
+		length: 25.5,
+		width: 5.6,
+		sweep: -3.2,
+		rotOffsetDeg: -14,
+		variant: "laurel"
+	},
+	{
+		angleDeg: 166,
+		radius: 52.8,
+		length: 27.5,
+		width: 6.0,
+		sweep: -3.4,
+		rotOffsetDeg: -14,
+		variant: "laurel"
+	},
+	{
+		angleDeg: 138,
+		radius: 52.6,
+		length: 24.5,
+		width: 5.8,
+		sweep: -2.8,
+		rotOffsetDeg: -13,
+		variant: "laurel"
+	},
+	{
+		angleDeg: 114,
+		radius: 52.0,
+		length: 19.5,
+		width: 5.2,
+		sweep: -2.0,
+		rotOffsetDeg: -10,
+		variant: "laurel"
+	}
+]
+
+const EDUCATOR_ROSETTE_PATH = buildScallopedRosettePath(80, 80, 56.2, 59.8, 24)
 const EDUCATOR_CROWN_DOTS = Array.from({ length: 16 }, (_, idx) => {
 	const angleDeg = -67.5 + idx * 22.5
-	const pt = polarPoint(64, 64, 51.4, angleDeg)
+	const pt = polarPoint(80, 80, 51.4, angleDeg)
 	const isBottomGap = angleDeg > 65 && angleDeg < 115
 	return { angleDeg, isBottomGap, x: pt.x, y: pt.y }
 })
+const EDUCATOR_WING_BLADES: ReadonlyArray<WingBladeSpec> = [
+	{
+		angleDeg: 152,
+		radius: 55.6,
+		length: 22,
+		width: 5.2,
+		sweep: -2.8,
+		rotOffsetDeg: -12,
+		variant: "laurel"
+	},
+	{
+		angleDeg: 128,
+		radius: 55.2,
+		length: 19.5,
+		width: 5.0,
+		sweep: -2.2,
+		rotOffsetDeg: -12,
+		variant: "laurel"
+	}
+]
 
 export function AvatarFrameOverlaySvg({
 	frameId,
@@ -480,362 +991,649 @@ export function AvatarFrameOverlaySvg({
 	readonly frameId: AvatarFrameId
 	readonly className?: string | undefined
 }) {
+	const canonicalFrameId = normalizeAvatarFrameId(frameId)
 	const rawId = useId()
-	const idBase = toSvgSafeId(`avatar-frame-${frameId}`, rawId)
+	const idBase = toSvgSafeId(`avatar-frame-${canonicalFrameId}`, rawId)
 	const sharedClass =
 		className ??
-		"pointer-events-none absolute -inset-[22%] size-[144%]"
+		"pointer-events-none absolute -inset-[33%] size-[166%]"
 
-	switch (frameId) {
-		case "blueprint-starter": {
+	switch (canonicalFrameId) {
+		case "rank-iron": {
 			const metalId = `${idBase}-metal`
-			const enamelId = `${idBase}-enamel`
-			const goldId = `${idBase}-gold`
+			const grooveId = `${idBase}-groove`
+			const studId = `${idBase}-stud`
 			return (
 				<svg
-					viewBox="0 0 128 128"
+					viewBox="0 0 160 160"
 					fill="none"
 					data-slot="avatar-frame-svg"
-					data-frame-id={frameId}
+					data-frame-id={canonicalFrameId}
 					className={sharedClass}
 					aria-hidden="true"
 				>
 					<defs>
-						<linearGradient id={metalId} x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#7DD3FC" }} />
-							<stop offset="32%" style={{ stopColor: "#0284C7" }} />
-							<stop offset="68%" style={{ stopColor: "#0369A1" }} />
-							<stop offset="100%" style={{ stopColor: "#38BDF8" }} />
+						<linearGradient id={metalId} x1="28" y1="24" x2="132" y2="136" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#E2E8F0" }} />
+							<stop offset="28%" style={{ stopColor: "#94A3B8" }} />
+							<stop offset="66%" style={{ stopColor: "#475569" }} />
+							<stop offset="100%" style={{ stopColor: "#94A3B8" }} />
 						</linearGradient>
-						<linearGradient id={enamelId} x1="20" y1="18" x2="108" y2="110" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#164E78" }} />
-							<stop offset="50%" style={{ stopColor: "#0F2942" }} />
-							<stop offset="100%" style={{ stopColor: "#133B5C" }} />
+						<linearGradient id={grooveId} x1="34" y1="30" x2="126" y2="130" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#334155" }} />
+							<stop offset="50%" style={{ stopColor: "#1E293B" }} />
+							<stop offset="100%" style={{ stopColor: "#334155" }} />
 						</linearGradient>
-						<linearGradient id={goldId} x1="58" y1="4" x2="70" y2="124" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FEF08A" }} />
-							<stop offset="55%" style={{ stopColor: "#F5B73B" }} />
-							<stop offset="100%" style={{ stopColor: "#B45309" }} />
-						</linearGradient>
-					</defs>
-					<circle cx="64" cy="64" r="56.2" stroke={`url(#${metalId})`} strokeWidth="4.2" />
-					<circle cx="64" cy="64" r="50.6" stroke={`url(#${enamelId})`} strokeWidth="7.8" />
-					<circle cx="64" cy="64" r="57.9" stroke="#E0F2FE" strokeOpacity="0.65" strokeWidth="0.9" />
-					<circle cx="64" cy="64" r="46.2" stroke="#BAE6FD" strokeWidth="1.5" />
-					{COMPASS_PROTRACTOR_TICKS.map((tick) =>
-						tick.isCardinal ? null : (
-							<line
-								key={tick.angleDeg}
-								x1={tick.x1}
-								y1={tick.y1}
-								x2={tick.x2}
-								y2={tick.y2}
-								stroke={tick.isMajor ? "#E0F2FE" : "#38BDF8"}
-								strokeOpacity={tick.isMajor ? 0.92 : 0.65}
-								strokeWidth={tick.isMajor ? 1.45 : 0.9}
-								strokeLinecap="round"
-							/>
-						)
-					)}
-					{/* North vernier bezel notch (low-profile so accessories sit cleanly above) */}
-					<polygon points="64,6.4 68.2,13.6 59.8,13.6" fill={`url(#${goldId})`} stroke="#0F2942" strokeWidth="1.1" strokeLinejoin="round" />
-					{/* South compass pointer */}
-					<polygon points="64,122.4 68.5,114.2 64,116.5 59.5,114.2" fill={`url(#${goldId})`} stroke="#0F2942" strokeWidth="1.1" strokeLinejoin="round" />
-					{/* East & West cardinal compass clasps */}
-					<polygon points="122.4,64 114.2,59.5 116.5,64 114.2,68.5" fill={`url(#${goldId})`} stroke="#0F2942" strokeWidth="1.1" strokeLinejoin="round" />
-					<polygon points="5.6,64 13.8,59.5 11.5,64 13.8,68.5" fill={`url(#${goldId})`} stroke="#0F2942" strokeWidth="1.1" strokeLinejoin="round" />
-					<circle cx="64" cy="113.2" r="2.1" fill="#FEF08A" stroke="#0C4A6E" strokeWidth="0.9" />
-				</svg>
-			)
-		}
-
-		case "copper-circuit": {
-			const copperId = `${idBase}-copper`
-			const boardId = `${idBase}-board`
-			const goldTraceId = `${idBase}-trace`
-			return (
-				<svg
-					viewBox="0 0 128 128"
-					fill="none"
-					data-slot="avatar-frame-svg"
-					data-frame-id={frameId}
-					className={sharedClass}
-					aria-hidden="true"
-				>
-					<defs>
-						<linearGradient id={copperId} x1="14" y1="10" x2="114" y2="118" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FDE68A" }} />
-							<stop offset="30%" style={{ stopColor: "#D97706" }} />
-							<stop offset="68%" style={{ stopColor: "#92400E" }} />
-							<stop offset="100%" style={{ stopColor: "#F59E0B" }} />
-						</linearGradient>
-						<linearGradient id={boardId} x1="18" y1="18" x2="110" y2="110" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#5C280B" }} />
-							<stop offset="50%" style={{ stopColor: "#3B1907" }} />
-							<stop offset="100%" style={{ stopColor: "#4C2109" }} />
-						</linearGradient>
-						<linearGradient id={goldTraceId} x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FEF3C7" }} />
-							<stop offset="55%" style={{ stopColor: "#F59E0B" }} />
-							<stop offset="100%" style={{ stopColor: "#FDE68A" }} />
+						<linearGradient id={studId} x1="72" y1="124" x2="88" y2="140" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#CBD5E1" }} />
+							<stop offset="55%" style={{ stopColor: "#64748B" }} />
+							<stop offset="100%" style={{ stopColor: "#334155" }} />
 						</linearGradient>
 					</defs>
-					<circle cx="64" cy="64" r="56.4" stroke={`url(#${copperId})`} strokeWidth="4.4" />
-					<circle cx="64" cy="64" r="50.6" stroke={`url(#${boardId})`} strokeWidth="8.0" />
-					<circle cx="64" cy="64" r="46.1" stroke={`url(#${goldTraceId})`} strokeWidth="1.8" />
-					{/* Etched PCB quadrant traces */}
-					<path d="M 88 20 A 50.8 50.8 0 0 1 108 40" stroke={`url(#${goldTraceId})`} strokeWidth="1.8" strokeLinecap="round" />
-					<path d="M 108 88 A 50.8 50.8 0 0 1 88 108" stroke={`url(#${goldTraceId})`} strokeWidth="1.8" strokeLinecap="round" />
-					<path d="M 40 108 A 50.8 50.8 0 0 1 20 88" stroke={`url(#${goldTraceId})`} strokeWidth="1.8" strokeLinecap="round" />
-					<path d="M 20 40 A 50.8 50.8 0 0 1 40 20" stroke={`url(#${goldTraceId})`} strokeWidth="1.8" strokeLinecap="round" />
-					{/* 8 drilled copper solder-pad vias */}
-					{CIRCUIT_VIA_POINTS.map((via) => (
-						<g key={via.angleDeg}>
-							<circle cx={via.x} cy={via.y} r="2.8" fill="#FDE68A" stroke="#92400E" strokeWidth="1" />
-							<circle cx={via.x} cy={via.y} r="1.05" fill="#3B1907" />
+					<circle cx="80" cy="80" r="55.2" stroke="#1E293B" strokeWidth="1.8" />
+					<circle cx="80" cy="80" r="53.6" stroke={`url(#${metalId})`} strokeWidth="3.2" />
+					<circle cx="80" cy="80" r="50.4" stroke={`url(#${grooveId})`} strokeWidth="5.4" />
+					<circle cx="80" cy="80" r="47.2" stroke={`url(#${metalId})`} strokeWidth="1.9" />
+					<circle cx="80" cy="80" r="54.2" stroke="#F8FAFC" strokeOpacity="0.45" strokeWidth="0.85" />
+					{IRON_RIVET_POINTS.map((rivet) => (
+						<g key={rivet.angleDeg}>
+							<circle cx={rivet.x} cy={rivet.y} r="2.6" fill="#CBD5E1" stroke="#1E293B" strokeWidth="1.05" />
+							<circle cx={rivet.x} cy={rivet.y} r="0.95" fill="#475569" />
 						</g>
 					))}
-					{/* East & West machined copper bus connectors */}
-					<rect x="112.5" y="57.5" width="9.5" height="13" rx="2.5" fill={`url(#${copperId})`} stroke="#451A03" strokeWidth="1.2" />
-					<line x1="115.6" y1="61" x2="119" y2="61" stroke="#FEF3C7" strokeWidth="1.4" strokeLinecap="round" />
-					<line x1="115.6" y1="67" x2="119" y2="67" stroke="#FEF3C7" strokeWidth="1.4" strokeLinecap="round" />
-					<rect x="6" y="57.5" width="9.5" height="13" rx="2.5" fill={`url(#${copperId})`} stroke="#451A03" strokeWidth="1.2" />
-					<line x1="9" y1="61" x2="12.4" y2="61" stroke="#FEF3C7" strokeWidth="1.4" strokeLinecap="round" />
-					<line x1="9" y1="67" x2="12.4" y2="67" stroke="#FEF3C7" strokeWidth="1.4" strokeLinecap="round" />
-					{/* South micro-chip gold emblem */}
-					<rect x="58.5" y="112.2" width="11" height="9.2" rx="2" fill={`url(#${copperId})`} stroke="#451A03" strokeWidth="1.2" />
-					<circle cx="64" cy="116.8" r="2" fill="#FEF3C7" />
+					<polygon points="80,23.2 84.5,28.8 75.5,28.8" fill={`url(#${studId})`} stroke="#1E293B" strokeWidth="1.1" strokeLinejoin="round" />
+					<polygon
+						points="80,124.2 86.4,127.8 86.4,135.2 80,138.8 73.6,135.2 73.6,127.8"
+						fill={`url(#${studId})`}
+						stroke="#1E293B"
+						strokeWidth="1.4"
+						strokeLinejoin="round"
+					/>
+					<polygon
+						points="80,126.8 83.8,129 83.8,134 80,136.2 76.2,134 76.2,129"
+						fill="#475569"
+						stroke="#CBD5E1"
+						strokeOpacity="0.6"
+						strokeWidth="0.8"
+					/>
 				</svg>
 			)
 		}
 
-		case "emerald-prism": {
-			const outerFacetId = `${idBase}-facet`
-			const jadeBandId = `${idBase}-jade`
-			const prismArcId = `${idBase}-prism`
+		case "rank-bronze": {
+			const ringId = `${idBase}-ring`
+			const innerId = `${idBase}-inner`
+			const bladeLitId = `${idBase}-blade-lit`
+			const bladeShadeId = `${idBase}-blade-shade`
+			const claspId = `${idBase}-clasp`
 			return (
 				<svg
-					viewBox="0 0 128 128"
+					viewBox="0 0 160 160"
 					fill="none"
 					data-slot="avatar-frame-svg"
-					data-frame-id={frameId}
+					data-frame-id={canonicalFrameId}
 					className={sharedClass}
 					aria-hidden="true"
 				>
 					<defs>
-						<linearGradient id={outerFacetId} x1="12" y1="12" x2="116" y2="116" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#A7F3D0" }} />
-							<stop offset="30%" style={{ stopColor: "#10B981" }} />
-							<stop offset="68%" style={{ stopColor: "#047857" }} />
-							<stop offset="100%" style={{ stopColor: "#34D399" }} />
+						<linearGradient id={ringId} x1="26" y1="22" x2="134" y2="138" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#FDE6C4" }} />
+							<stop offset="26%" style={{ stopColor: "#E0914E" }} />
+							<stop offset="68%" style={{ stopColor: "#9A4A18" }} />
+							<stop offset="100%" style={{ stopColor: "#D97F3E" }} />
 						</linearGradient>
-						<linearGradient id={jadeBandId} x1="20" y1="16" x2="108" y2="112" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#065F46" }} />
-							<stop offset="50%" style={{ stopColor: "#022C22" }} />
-							<stop offset="100%" style={{ stopColor: "#064E3B" }} />
+						<linearGradient id={innerId} x1="32" y1="30" x2="128" y2="130" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#7C3510" }} />
+							<stop offset="50%" style={{ stopColor: "#4C1D07" }} />
+							<stop offset="100%" style={{ stopColor: "#6B2C0D" }} />
 						</linearGradient>
-						<linearGradient id={prismArcId} x1="22" y1="22" x2="106" y2="106" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#67E8F9" }} />
-							<stop offset="48%" style={{ stopColor: "#34D399" }} />
-							<stop offset="100%" style={{ stopColor: "#FEF08A" }} />
+						<linearGradient id={bladeLitId} x1="0" y1="0" x2="0" y2="-28" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#C97538" }} />
+							<stop offset="55%" style={{ stopColor: "#F2B578" }} />
+							<stop offset="100%" style={{ stopColor: "#FFF1DC" }} />
+						</linearGradient>
+						<linearGradient id={bladeShadeId} x1="0" y1="0" x2="0" y2="-28" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#6B2B0C" }} />
+							<stop offset="60%" style={{ stopColor: "#A6531E" }} />
+							<stop offset="100%" style={{ stopColor: "#D8894B" }} />
+						</linearGradient>
+						<linearGradient id={claspId} x1="72" y1="123" x2="88" y2="141" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#FDE6C4" }} />
+							<stop offset="45%" style={{ stopColor: "#C97538" }} />
+							<stop offset="100%" style={{ stopColor: "#6E2E0E" }} />
 						</linearGradient>
 					</defs>
-					{/* 12-sided faceted crystal bezel */}
-					<polygon points={EMERALD_OUTER_DODECAGON} stroke={`url(#${outerFacetId})`} strokeWidth="3.8" strokeLinejoin="round" />
-					<polygon points={EMERALD_INNER_DODECAGON} stroke="#6EE7B7" strokeOpacity="0.6" strokeWidth="1.1" strokeLinejoin="round" />
-					{EMERALD_FACET_SPOKES.map((spoke) => (
-						<line
-							key={spoke.angleDeg}
-							x1={spoke.x1}
-							y1={spoke.y1}
-							x2={spoke.x2}
-							y2={spoke.y2}
-							stroke="#A7F3D0"
-							strokeOpacity="0.65"
-							strokeWidth="1.1"
-						/>
-					))}
-					<circle cx="64" cy="64" r="50.4" stroke={`url(#${jadeBandId})`} strokeWidth="7.4" />
-					{/* Inner spectral optical dispersion bevel */}
-					<circle cx="64" cy="64" r="46.2" stroke={`url(#${prismArcId})`} strokeWidth="2.1" />
-					{/* East, West, South faceted emerald kite gems */}
-					<g>
-						<polygon points="122.5,64 115.2,58.5 110.8,64 115.2,69.5" fill="#10B981" stroke="#022C22" strokeWidth="1.1" strokeLinejoin="round" />
-						<polygon points="122.5,64 115.2,58.5 115.2,64" fill="#A7F3D0" />
-					</g>
-					<g>
-						<polygon points="5.5,64 12.8,58.5 17.2,64 12.8,69.5" fill="#10B981" stroke="#022C22" strokeWidth="1.1" strokeLinejoin="round" />
-						<polygon points="5.5,64 12.8,58.5 12.8,64" fill="#A7F3D0" />
-					</g>
-					<g>
-						<polygon points="64,122.8 69.8,115.2 64,110.6 58.2,115.2" fill="#10B981" stroke="#022C22" strokeWidth="1.1" strokeLinejoin="round" />
-						<polygon points="64,122.8 64,110.6 58.2,115.2" fill="#6EE7B7" />
-					</g>
-					{/* Low-profile North prism facet clasp */}
-					<polygon points="64,7.4 68.4,13.2 64,15.6 59.6,13.2" fill="#6EE7B7" stroke="#064E3B" strokeWidth="1.05" strokeLinejoin="round" />
+					<circle cx="80" cy="80" r="55.6" stroke="#431A05" strokeWidth="1.9" />
+					<circle cx="80" cy="80" r="53.6" stroke={`url(#${ringId})`} strokeWidth="3.8" />
+					<circle cx="80" cy="80" r="50.2" stroke={`url(#${innerId})`} strokeWidth="4.6" />
+					<circle cx="80" cy="80" r="47.2" stroke={`url(#${ringId})`} strokeWidth="2.1" />
+					<MirroredWingLayer
+						blades={BRONZE_WING_BLADES}
+						palette={{
+							litFill: `url(#${bladeLitId})`,
+							shadeFill: `url(#${bladeShadeId})`,
+							stroke: "#431A05",
+							ridgeHighlight: "#FFF4E4"
+						}}
+					/>
+					<circle cx="80" cy="131.8" r="8.8" fill={`url(#${claspId})`} stroke="#431A05" strokeWidth="1.5" />
+					<circle cx="80" cy="131.8" r="5.4" fill={`url(#${innerId})`} stroke="#F5BD82" strokeWidth="1.15" />
+					<StarGlint cx={46} cy={40} size={6.5} fill="#FFF7ED" />
 				</svg>
 			)
 		}
 
-		case "solar-laurel": {
-			const goldRingId = `${idBase}-ring`
-			const leafLightId = `${idBase}-leaf-light`
-			const leafShadeId = `${idBase}-leaf-shade`
+		case "rank-silver": {
+			const ringId = `${idBase}-ring`
+			const grooveId = `${idBase}-groove`
+			const bladeLitId = `${idBase}-blade-lit`
+			const bladeShadeId = `${idBase}-blade-shade`
+			const crestLitId = `${idBase}-crest-lit`
+			const crestShadeId = `${idBase}-crest-shade`
 			return (
 				<svg
-					viewBox="0 0 128 128"
+					viewBox="0 0 160 160"
 					fill="none"
 					data-slot="avatar-frame-svg"
-					data-frame-id={frameId}
+					data-frame-id={canonicalFrameId}
 					className={sharedClass}
 					aria-hidden="true"
 				>
 					<defs>
-						<linearGradient id={goldRingId} x1="16" y1="10" x2="112" y2="118" gradientUnits="userSpaceOnUse">
+						<linearGradient id={ringId} x1="26" y1="20" x2="134" y2="140" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#FFFFFF" }} />
+							<stop offset="28%" style={{ stopColor: "#CBD5E1" }} />
+							<stop offset="68%" style={{ stopColor: "#64748B" }} />
+							<stop offset="100%" style={{ stopColor: "#E2E8F0" }} />
+						</linearGradient>
+						<linearGradient id={grooveId} x1="34" y1="28" x2="126" y2="132" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#475569" }} />
+							<stop offset="50%" style={{ stopColor: "#1E293B" }} />
+							<stop offset="100%" style={{ stopColor: "#334155" }} />
+						</linearGradient>
+						<linearGradient id={bladeLitId} x1="0" y1="0" x2="0" y2="-30" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#94A3B8" }} />
+							<stop offset="52%" style={{ stopColor: "#E2E8F0" }} />
+							<stop offset="100%" style={{ stopColor: "#FFFFFF" }} />
+						</linearGradient>
+						<linearGradient id={bladeShadeId} x1="0" y1="0" x2="0" y2="-30" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#334155" }} />
+							<stop offset="60%" style={{ stopColor: "#64748B" }} />
+							<stop offset="100%" style={{ stopColor: "#CBD5E1" }} />
+						</linearGradient>
+						<linearGradient id={crestLitId} x1="60" y1="14" x2="80" y2="34" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#FFFFFF" }} />
+							<stop offset="100%" style={{ stopColor: "#CBD5E1" }} />
+						</linearGradient>
+						<linearGradient id={crestShadeId} x1="80" y1="14" x2="100" y2="34" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#CBD5E1" }} />
+							<stop offset="100%" style={{ stopColor: "#64748B" }} />
+						</linearGradient>
+					</defs>
+					<circle cx="80" cy="80" r="55.8" stroke="#1E293B" strokeWidth="1.9" />
+					<circle cx="80" cy="80" r="53.6" stroke={`url(#${ringId})`} strokeWidth="4.0" />
+					<circle cx="80" cy="80" r="50.2" stroke={`url(#${grooveId})`} strokeWidth="4.6" />
+					<circle cx="80" cy="80" r="47.2" stroke={`url(#${ringId})`} strokeWidth="2.1" />
+					<path
+						d="M 55 32.5 Q 68 25 80 14 L 80 28.5 Q 69 29 58 35 Z"
+						fill={`url(#${crestLitId})`}
+						stroke="#1E293B"
+						strokeWidth="1.25"
+						strokeLinejoin="round"
+					/>
+					<path
+						d="M 105 32.5 Q 92 25 80 14 L 80 28.5 Q 91 29 102 35 Z"
+						fill={`url(#${crestShadeId})`}
+						stroke="#1E293B"
+						strokeWidth="1.25"
+						strokeLinejoin="round"
+					/>
+					<line x1="80" y1="15.5" x2="80" y2="27.5" stroke="#FFFFFF" strokeWidth="1.15" strokeLinecap="round" />
+					<MirroredWingLayer
+						blades={SILVER_WING_BLADES}
+						palette={{
+							litFill: `url(#${bladeLitId})`,
+							shadeFill: `url(#${bladeShadeId})`,
+							stroke: "#1E293B",
+							ridgeHighlight: "#FFFFFF"
+						}}
+					/>
+					<circle cx="80" cy="132" r="9.2" fill={`url(#${ringId})`} stroke="#1E293B" strokeWidth="1.5" />
+					<circle cx="80" cy="132" r="5.8" fill={`url(#${grooveId})`} stroke="#E2E8F0" strokeWidth="1.2" />
+					<StarGlint cx={47} cy={42} size={7.2} fill="#FFFFFF" />
+					<StarGlint cx={80} cy={14.8} size={5.2} fill="#F8FAFC" />
+				</svg>
+			)
+		}
+
+		case "rank-gold": {
+			const ringId = `${idBase}-ring`
+			const grooveId = `${idBase}-groove`
+			const bladeLitId = `${idBase}-blade-lit`
+			const bladeShadeId = `${idBase}-blade-shade`
+			const crestLitId = `${idBase}-crest-lit`
+			const crestShadeId = `${idBase}-crest-shade`
+			return (
+				<svg
+					viewBox="0 0 160 160"
+					fill="none"
+					data-slot="avatar-frame-svg"
+					data-frame-id={canonicalFrameId}
+					className={sharedClass}
+					aria-hidden="true"
+				>
+					<defs>
+						<linearGradient id={ringId} x1="24" y1="18" x2="136" y2="142" gradientUnits="userSpaceOnUse">
 							<stop offset="0%" style={{ stopColor: "#FEF9C3" }} />
-							<stop offset="35%" style={{ stopColor: "#F59E0B" }} />
-							<stop offset="70%" style={{ stopColor: "#B45309" }} />
+							<stop offset="28%" style={{ stopColor: "#FACC15" }} />
+							<stop offset="68%" style={{ stopColor: "#B45309" }} />
 							<stop offset="100%" style={{ stopColor: "#FDE047" }} />
 						</linearGradient>
-						<linearGradient id={leafLightId} x1="0" y1="0" x2="0" y2="1">
-							<stop offset="0%" style={{ stopColor: "#FEF08A" }} />
+						<linearGradient id={grooveId} x1="34" y1="28" x2="126" y2="132" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#92400E" }} />
+							<stop offset="50%" style={{ stopColor: "#451A03" }} />
+							<stop offset="100%" style={{ stopColor: "#78350F" }} />
+						</linearGradient>
+						<linearGradient id={bladeLitId} x1="0" y1="0" x2="0" y2="-31" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#D97706" }} />
+							<stop offset="50%" style={{ stopColor: "#FACC15" }} />
+							<stop offset="100%" style={{ stopColor: "#FEF9C3" }} />
+						</linearGradient>
+						<linearGradient id={bladeShadeId} x1="0" y1="0" x2="0" y2="-31" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#78350F" }} />
+							<stop offset="55%" style={{ stopColor: "#B45309" }} />
 							<stop offset="100%" style={{ stopColor: "#F59E0B" }} />
 						</linearGradient>
-						<linearGradient id={leafShadeId} x1="0" y1="0" x2="0" y2="1">
-							<stop offset="0%" style={{ stopColor: "#D97706" }} />
+						<linearGradient id={crestLitId} x1="56" y1="11" x2="80" y2="32" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#FEF9C3" }} />
+							<stop offset="100%" style={{ stopColor: "#FACC15" }} />
+						</linearGradient>
+						<linearGradient id={crestShadeId} x1="80" y1="11" x2="104" y2="32" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#F59E0B" }} />
 							<stop offset="100%" style={{ stopColor: "#92400E" }} />
 						</linearGradient>
 					</defs>
-					{/* Sculpted inner gold medallion core */}
-					<circle cx="64" cy="64" r="46.4" stroke={`url(#${goldRingId})`} strokeWidth="2.8" />
-					<circle cx="64" cy="64" r="49.2" stroke="#FEF08A" strokeOpacity="0.6" strokeWidth="0.9" />
-					{/* Twin curving golden wreath stems */}
-					<path d="M 59 116.5 A 53 53 0 0 1 40 16.5" stroke={`url(#${goldRingId})`} strokeWidth="2.2" strokeLinecap="round" />
-					<path d="M 69 116.5 A 53 53 0 0 0 88 16.5" stroke={`url(#${goldRingId})`} strokeWidth="2.2" strokeLinecap="round" />
-					{/* Left & right sculpted paired bay leaves */}
-					{LAUREL_LEAF_SPECS.map((leaf) => {
-						const leftPt = polarPoint(64, 64, 53.6, leaf.angleDeg)
-						const rightAngle = 540 - leaf.angleDeg
-						const rightPt = polarPoint(64, 64, 53.6, rightAngle)
-						const leftRot = leaf.angleDeg + 180
-						const rightRot = rightAngle
-						return (
-							<g key={leaf.angleDeg}>
-								<g transform={`translate(${leftPt.x} ${leftPt.y}) rotate(${leftRot}) scale(${leaf.scale})`}>
-									<path d="M 0 0 C -5 -3 -6.5 -9.5 -2.5 -14 C 1.5 -10.5 2.5 -4.5 0 0 Z" fill={`url(#${leafLightId})`} stroke="#78350F" strokeWidth="0.85" strokeLinejoin="round" />
-									<path d="M 0 0 C 5 -2.5 6.8 -8.5 3.4 -13.2 C 0 -9.5 -1.4 -4.2 0 0 Z" fill={`url(#${leafShadeId})`} stroke="#78350F" strokeWidth="0.85" strokeLinejoin="round" />
-								</g>
-								<g transform={`translate(${rightPt.x} ${rightPt.y}) rotate(${rightRot}) scale(${leaf.scale})`}>
-									<path d="M 0 0 C 5 -3 6.5 -9.5 2.5 -14 C -1.5 -10.5 -2.5 -4.5 0 0 Z" fill={`url(#${leafLightId})`} stroke="#78350F" strokeWidth="0.85" strokeLinejoin="round" />
-									<path d="M 0 0 C -5 -2.5 -6.8 -8.5 -3.4 -13.2 C 0 -9.5 1.4 -4.2 0 0 Z" fill={`url(#${leafShadeId})`} stroke="#78350F" strokeWidth="0.85" strokeLinejoin="round" />
-								</g>
-							</g>
-						)
-					})}
-					{/* Gilded laurel berries */}
-					{LAUREL_BERRIES.map((berry) => (
-						<circle key={berry.angleDeg} cx={berry.x} cy={berry.y} r="1.8" fill="#FEF9C3" stroke="#B45309" strokeWidth="0.8" />
-					))}
-					{/* Crossed ribbon bow at 6 o'clock */}
-					<path d="M 55 114.5 Q 64 119 73 114.5 L 70.5 121.5 Q 64 118.5 57.5 121.5 Z" fill={`url(#${goldRingId})`} stroke="#78350F" strokeWidth="1" strokeLinejoin="round" />
-					<circle cx="64" cy="116.8" r="3.4" fill="#FEF08A" stroke="#92400E" strokeWidth="1.15" />
-					{/* Small solar star crest at 12 o'clock */}
-					<polygon points="64,6.2 65.8,10 69.6,11.2 65.8,12.4 64,16.2 62.2,12.4 58.4,11.2 62.2,10" fill="#FEF08A" stroke="#B45309" strokeWidth="0.85" strokeLinejoin="round" />
+					<circle cx="80" cy="80" r="56.0" stroke="#451A03" strokeWidth="2.0" />
+					<circle cx="80" cy="80" r="53.6" stroke={`url(#${ringId})`} strokeWidth="4.2" />
+					<circle cx="80" cy="80" r="50.1" stroke={`url(#${grooveId})`} strokeWidth="4.5" />
+					<circle cx="80" cy="80" r="47.1" stroke={`url(#${ringId})`} strokeWidth="2.2" />
+					<path
+						d="M 52 34 Q 67 24 80 11 L 80 28 Q 68 28.5 56 36 Z"
+						fill={`url(#${crestLitId})`}
+						stroke="#451A03"
+						strokeWidth="1.3"
+						strokeLinejoin="round"
+					/>
+					<path
+						d="M 108 34 Q 93 24 80 11 L 80 28 Q 92 28.5 104 36 Z"
+						fill={`url(#${crestShadeId})`}
+						stroke="#451A03"
+						strokeWidth="1.3"
+						strokeLinejoin="round"
+					/>
+					<line x1="80" y1="13" x2="80" y2="27" stroke="#FEF9C3" strokeWidth="1.25" strokeLinecap="round" />
+					<MirroredWingLayer
+						blades={GOLD_WING_BLADES}
+						palette={{
+							litFill: `url(#${bladeLitId})`,
+							shadeFill: `url(#${bladeShadeId})`,
+							stroke: "#451A03",
+							ridgeHighlight: "#FEF9C3"
+						}}
+					/>
+					<circle cx="80" cy="132.5" r="9.6" fill={`url(#${ringId})`} stroke="#451A03" strokeWidth="1.55" />
+					<circle cx="80" cy="132.5" r="6.2" fill={`url(#${bladeShadeId})`} stroke="#FEF08A" strokeWidth="1.25" />
+					<circle cx="80" cy="132.5" r="2.6" fill="#FEF9C3" />
+					<StarGlint cx={47} cy={41} size={7.6} fill="#FEF9C3" />
+					<StarGlint cx={113} cy={41} size={5.2} fill="#FEF08A" opacity={0.85} />
+					<StarGlint cx={80} cy={12} size={5.8} fill="#FFFFFF" />
 				</svg>
 			)
 		}
 
-		case "celestial-scholar": {
-			const rimId = `${idBase}-rim`
-			const cosmosId = `${idBase}-cosmos`
-			const starGoldId = `${idBase}-star`
-			const orbitMaskId = `${idBase}-orbit-mask`
+		case "rank-platinum": {
+			const platRingId = `${idBase}-plat-ring`
+			const tealChannelId = `${idBase}-teal-channel`
+			const platLitId = `${idBase}-plat-lit`
+			const platShadeId = `${idBase}-plat-shade`
+			const tealLitId = `${idBase}-teal-lit`
+			const tealShadeId = `${idBase}-teal-shade`
+			const gemId = `${idBase}-gem`
 			return (
 				<svg
-					viewBox="0 0 128 128"
+					viewBox="0 0 160 160"
 					fill="none"
 					data-slot="avatar-frame-svg"
-					data-frame-id={frameId}
+					data-frame-id={canonicalFrameId}
 					className={sharedClass}
 					aria-hidden="true"
 				>
 					<defs>
-						<linearGradient id={rimId} x1="14" y1="10" x2="114" y2="118" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#F5F3FF" }} />
-							<stop offset="30%" style={{ stopColor: "#A78BFA" }} />
-							<stop offset="68%" style={{ stopColor: "#5B21B6" }} />
-							<stop offset="100%" style={{ stopColor: "#FDE68A" }} />
+						<linearGradient id={platRingId} x1="24" y1="18" x2="136" y2="142" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#FFFFFF" }} />
+							<stop offset="30%" style={{ stopColor: "#CCFBF1" }} />
+							<stop offset="68%" style={{ stopColor: "#0F766E" }} />
+							<stop offset="100%" style={{ stopColor: "#99F6E4" }} />
 						</linearGradient>
-						<linearGradient id={cosmosId} x1="18" y1="18" x2="110" y2="110" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#312E81" }} />
-							<stop offset="50%" style={{ stopColor: "#1E1B4B" }} />
-							<stop offset="100%" style={{ stopColor: "#3B0764" }} />
+						<linearGradient id={tealChannelId} x1="30" y1="24" x2="130" y2="136" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#115E59" }} />
+							<stop offset="50%" style={{ stopColor: "#042F2E" }} />
+							<stop offset="100%" style={{ stopColor: "#134E4A" }} />
 						</linearGradient>
-						<linearGradient id={starGoldId} x1="20" y1="12" x2="108" y2="116" gradientUnits="userSpaceOnUse">
-							<stop offset="0%" style={{ stopColor: "#FEF9C3" }} />
-							<stop offset="100%" style={{ stopColor: "#F59E0B" }} />
+						<linearGradient id={platLitId} x1="0" y1="0" x2="0" y2="-32" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#94A3B8" }} />
+							<stop offset="48%" style={{ stopColor: "#E2E8F0" }} />
+							<stop offset="100%" style={{ stopColor: "#FFFFFF" }} />
 						</linearGradient>
-						<mask id={orbitMaskId} maskUnits="userSpaceOnUse">
-							<rect x="0" y="0" width="128" height="128" fill="#FFFFFF" />
-							<circle cx="64" cy="64" r="53.5" fill="#000000" />
-						</mask>
+						<linearGradient id={platShadeId} x1="0" y1="0" x2="0" y2="-32" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#334155" }} />
+							<stop offset="55%" style={{ stopColor: "#64748B" }} />
+							<stop offset="100%" style={{ stopColor: "#CBD5E1" }} />
+						</linearGradient>
+						<linearGradient id={tealLitId} x1="0" y1="0" x2="0" y2="-34" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#0F766E" }} />
+							<stop offset="55%" style={{ stopColor: "#2DD4BF" }} />
+							<stop offset="100%" style={{ stopColor: "#CCFBF1" }} />
+						</linearGradient>
+						<linearGradient id={tealShadeId} x1="0" y1="0" x2="0" y2="-34" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#042F2E" }} />
+							<stop offset="55%" style={{ stopColor: "#0D9488" }} />
+							<stop offset="100%" style={{ stopColor: "#5EEAD4" }} />
+						</linearGradient>
+						<linearGradient id={gemId} x1="72" y1="12" x2="88" y2="34" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#CCFBF1" }} />
+							<stop offset="45%" style={{ stopColor: "#14B8A6" }} />
+							<stop offset="100%" style={{ stopColor: "#0F766E" }} />
+						</linearGradient>
 					</defs>
-					{/* Sweeping armillary orbital arc masked outside the inner portrait */}
-					<ellipse
-						cx="64"
-						cy="64"
-						rx="62.2"
-						ry="24.5"
-						transform="rotate(-24 64 64)"
-						mask={`url(#${orbitMaskId})`}
-						stroke={`url(#${starGoldId})`}
-						strokeOpacity="0.88"
-						strokeWidth="1.8"
+					<MirroredWingLayer
+						blades={PLATINUM_TEAL_PLUMES}
+						palette={{
+							litFill: `url(#${tealLitId})`,
+							shadeFill: `url(#${tealShadeId})`,
+							stroke: "#042F2E",
+							ridgeHighlight: "#CCFBF1"
+						}}
 					/>
-					<circle cx="64" cy="64" r="56.2" stroke={`url(#${rimId})`} strokeWidth="4.0" />
-					<circle cx="64" cy="64" r="50.6" stroke={`url(#${cosmosId})`} strokeWidth="8.0" />
-					<circle cx="64" cy="64" r="46.1" stroke="#DDD6FE" strokeWidth="1.45" />
-					{/* Fine astrolabe house ticks */}
-					{CELESTIAL_MERIDIAN_TICKS.map((tick) => (
-						<line
-							key={tick.angleDeg}
-							x1={tick.x1}
-							y1={tick.y1}
-							x2={tick.x2}
-							y2={tick.y2}
-							stroke="#C4B5FD"
-							strokeOpacity="0.5"
-							strokeWidth="0.9"
-						/>
-					))}
-					{/* Constellation star dots inlaid in midnight track */}
-					<path d="M 22 40 L 29 29 L 41 21" stroke="#DDD6FE" strokeOpacity="0.5" strokeWidth="0.8" />
-					<circle cx="22" cy="40" r="1.4" fill="#FEF08A" />
-					<circle cx="29" cy="29" r="1.6" fill="#FFFFFF" />
-					<circle cx="41" cy="21" r="1.3" fill="#DDD6FE" />
-					<path d="M 106 88 L 99 99 L 87 107" stroke="#DDD6FE" strokeOpacity="0.5" strokeWidth="0.8" />
-					<circle cx="106" cy="88" r="1.4" fill="#FEF08A" />
-					<circle cx="99" cy="99" r="1.6" fill="#FFFFFF" />
-					<circle cx="87" cy="107" r="1.3" fill="#DDD6FE" />
-					{/* Four diagonal astrolabe star glints */}
-					{CELESTIAL_DIAGONAL_STARS.map((star) => (
-						<polygon
-							key={star.angleDeg}
-							points={`${star.x},${star.y - 4.4} ${star.x + 1.4},${star.y - 1.4} ${star.x + 4.4},${star.y} ${star.x + 1.4},${star.y + 1.4} ${star.x},${star.y + 4.4} ${star.x - 1.4},${star.y + 1.4} ${star.x - 4.4},${star.y} ${star.x - 1.4},${star.y - 1.4}`}
-							fill={`url(#${starGoldId})`}
-							stroke="#312E81"
-							strokeWidth="0.7"
-							strokeLinejoin="round"
-						/>
-					))}
-					{/* Sculpted golden crescent moon at 6 o'clock */}
-					<path
-						d="M 58.2 114.6 A 6.6 6.6 0 1 0 69.8 114.6 A 5.0 5.0 0 1 1 58.2 114.6 Z"
-						fill={`url(#${starGoldId})`}
-						stroke="#312E81"
-						strokeWidth="0.9"
+					<circle cx="80" cy="80" r="56.0" stroke="#042F2E" strokeWidth="2.0" />
+					<circle cx="80" cy="80" r="53.6" stroke={`url(#${platRingId})`} strokeWidth="4.2" />
+					<circle cx="80" cy="80" r="50.1" stroke={`url(#${tealChannelId})`} strokeWidth="4.8" />
+					<circle cx="80" cy="80" r="47.1" stroke={`url(#${platRingId})`} strokeWidth="2.2" />
+					<MirroredWingLayer
+						blades={PLATINUM_ARMOR_VANES}
+						palette={{
+							litFill: `url(#${platLitId})`,
+							shadeFill: `url(#${platShadeId})`,
+							stroke: "#0F2933",
+							ridgeHighlight: "#FFFFFF"
+						}}
+					/>
+					<polygon
+						points="49,35 66,22 72,27 80,10 88,27 94,22 111,35 98,35 80,27 62,35"
+						fill={`url(#${platRingId})`}
+						stroke="#042F2E"
+						strokeWidth="1.35"
 						strokeLinejoin="round"
 					/>
+					<polygon
+						points="80,12.5 85.4,21.5 80,29 74.6,21.5"
+						fill={`url(#${gemId})`}
+						stroke="#042F2E"
+						strokeWidth="1.2"
+						strokeLinejoin="round"
+					/>
+					<polygon points="80,12.5 85.4,21.5 80,21.5" fill="#CCFBF1" fillOpacity="0.85" />
+					<polygon
+						points="80,122.2 90.2,127.6 88,137.4 80,143.2 72,137.4 69.8,127.6"
+						fill={`url(#${platRingId})`}
+						stroke="#042F2E"
+						strokeWidth="1.5"
+						strokeLinejoin="round"
+					/>
+					<polygon
+						points="80,125.6 86,129.4 84.5,135.8 80,139.6 75.5,135.8 74,129.4"
+						fill={`url(#${gemId})`}
+						stroke="#CCFBF1"
+						strokeWidth="1.05"
+						strokeLinejoin="round"
+					/>
+					<polygon points="80,125.6 86,129.4 80,132.5 74,129.4" fill="#99F6E4" fillOpacity="0.7" />
+					<StarGlint cx={44} cy={38} size={7.2} fill="#CCFBF1" />
+					<StarGlint cx={116} cy={38} size={5.4} fill="#99F6E4" />
+					<StarGlint cx={80} cy={12} size={5.8} fill="#FFFFFF" />
+				</svg>
+			)
+		}
+
+		case "rank-diamond": {
+			const cobaltRingId = `${idBase}-cobalt-ring`
+			const abyssId = `${idBase}-abyss`
+			const iceLitId = `${idBase}-ice-lit`
+			const iceShadeId = `${idBase}-ice-shade`
+			const sapphLitId = `${idBase}-sapph-lit`
+			const sapphShadeId = `${idBase}-sapph-shade`
+			const diamondGemId = `${idBase}-diamond-gem`
+			return (
+				<svg
+					viewBox="0 0 160 160"
+					fill="none"
+					data-slot="avatar-frame-svg"
+					data-frame-id={canonicalFrameId}
+					className={sharedClass}
+					aria-hidden="true"
+				>
+					<defs>
+						<linearGradient id={cobaltRingId} x1="22" y1="16" x2="138" y2="144" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#F0F9FF" }} />
+							<stop offset="28%" style={{ stopColor: "#38BDF8" }} />
+							<stop offset="68%" style={{ stopColor: "#1D4ED8" }} />
+							<stop offset="100%" style={{ stopColor: "#7DD3FC" }} />
+						</linearGradient>
+						<linearGradient id={abyssId} x1="30" y1="24" x2="130" y2="136" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#1E3A8A" }} />
+							<stop offset="50%" style={{ stopColor: "#0F172A" }} />
+							<stop offset="100%" style={{ stopColor: "#172554" }} />
+						</linearGradient>
+						<linearGradient id={iceLitId} x1="0" y1="0" x2="0" y2="-35" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#38BDF8" }} />
+							<stop offset="52%" style={{ stopColor: "#BAE6FD" }} />
+							<stop offset="100%" style={{ stopColor: "#FFFFFF" }} />
+						</linearGradient>
+						<linearGradient id={iceShadeId} x1="0" y1="0" x2="0" y2="-35" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#1D4ED8" }} />
+							<stop offset="58%" style={{ stopColor: "#0284C7" }} />
+							<stop offset="100%" style={{ stopColor: "#7DD3FC" }} />
+						</linearGradient>
+						<linearGradient id={sapphLitId} x1="0" y1="0" x2="0" y2="-30" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#1E40AF" }} />
+							<stop offset="55%" style={{ stopColor: "#60A5FA" }} />
+							<stop offset="100%" style={{ stopColor: "#E0F2FE" }} />
+						</linearGradient>
+						<linearGradient id={sapphShadeId} x1="0" y1="0" x2="0" y2="-30" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#0F172A" }} />
+							<stop offset="55%" style={{ stopColor: "#1D4ED8" }} />
+							<stop offset="100%" style={{ stopColor: "#38BDF8" }} />
+						</linearGradient>
+						<linearGradient id={diamondGemId} x1="70" y1="122" x2="90" y2="145" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#FFFFFF" }} />
+							<stop offset="35%" style={{ stopColor: "#67E8F9" }} />
+							<stop offset="75%" style={{ stopColor: "#2563EB" }} />
+							<stop offset="100%" style={{ stopColor: "#1E3A8A" }} />
+						</linearGradient>
+					</defs>
+					<MirroredWingLayer
+						blades={DIAMOND_OUTER_SHARDS}
+						palette={{
+							litFill: `url(#${iceLitId})`,
+							shadeFill: `url(#${iceShadeId})`,
+							stroke: "#0F172A",
+							ridgeHighlight: "#FFFFFF"
+						}}
+					/>
+					<circle cx="80" cy="80" r="56.2" stroke="#0F172A" strokeWidth="2.0" />
+					<circle cx="80" cy="80" r="53.6" stroke={`url(#${cobaltRingId})`} strokeWidth="4.4" />
+					<circle cx="80" cy="80" r="50.0" stroke={`url(#${abyssId})`} strokeWidth="4.8" />
+					<circle cx="80" cy="80" r="47.0" stroke="#BAE6FD" strokeWidth="2.2" />
+					<MirroredWingLayer
+						blades={DIAMOND_INNER_FACETS}
+						palette={{
+							litFill: `url(#${sapphLitId})`,
+							shadeFill: `url(#${sapphShadeId})`,
+							stroke: "#0F172A",
+							ridgeHighlight: "#E0F2FE"
+						}}
+					/>
+					<polygon
+						points="56,34 62,15 73,26 80,6.5 87,26 98,15 104,34 89,29 80,32 71,29"
+						fill={`url(#${cobaltRingId})`}
+						stroke="#0F172A"
+						strokeWidth="1.4"
+						strokeLinejoin="round"
+					/>
+					<polygon points="80,6.5 86.2,23 80,29.5 73.8,23" fill="#E0F2FE" stroke="#1E3A8A" strokeWidth="1.05" strokeLinejoin="round" />
+					<polygon points="80,6.5 80,29.5 73.8,23" fill="#FFFFFF" />
+					<polygon points="62,15 69,27 60,31" fill="#BAE6FD" fillOpacity="0.85" />
+					<polygon points="98,15 91,27 100,31" fill="#38BDF8" fillOpacity="0.85" />
+					<polygon
+						points="74,122.5 86,122.5 92.2,128.8 92.2,138.2 86,144.5 74,144.5 67.8,138.2 67.8,128.8"
+						fill={`url(#${diamondGemId})`}
+						stroke="#0F172A"
+						strokeWidth="1.55"
+						strokeLinejoin="round"
+					/>
+					<polygon
+						points="76.5,127 83.5,127 87.2,130.6 87.2,136.4 83.5,140 76.5,140 72.8,136.4 72.8,130.6"
+						fill="#E0F2FE"
+						fillOpacity="0.72"
+						stroke="#FFFFFF"
+						strokeWidth="0.95"
+					/>
+					<line x1="74" y1="122.5" x2="76.5" y2="127" stroke="#FFFFFF" strokeWidth="0.95" />
+					<line x1="86" y1="122.5" x2="83.5" y2="127" stroke="#FFFFFF" strokeWidth="0.95" />
+					<line x1="67.8" y1="128.8" x2="72.8" y2="130.6" stroke="#BAE6FD" strokeWidth="0.9" />
+					<line x1="92.2" y1="128.8" x2="87.2" y2="130.6" stroke="#BAE6FD" strokeWidth="0.9" />
+					<StarGlint cx={80} cy={7.5} size={7.0} fill="#FFFFFF" />
+					<StarGlint cx={41} cy={38} size={6.8} fill="#E0F2FE" />
+					<StarGlint cx={119} cy={38} size={5.8} fill="#67E8F9" />
+					<StarGlint cx={80} cy={133.5} size={5.2} fill="#FFFFFF" />
+				</svg>
+			)
+		}
+
+		case "rank-master": {
+			const goldRingId = `${idBase}-gold-ring`
+			const plumTrackId = `${idBase}-plum-track`
+			const purpleLitId = `${idBase}-purple-lit`
+			const purpleShadeId = `${idBase}-purple-shade`
+			const goldLitId = `${idBase}-gold-lit`
+			const goldShadeId = `${idBase}-gold-shade`
+			const orbId = `${idBase}-orb`
+			return (
+				<svg
+					viewBox="0 0 160 160"
+					fill="none"
+					data-slot="avatar-frame-svg"
+					data-frame-id={canonicalFrameId}
+					className={sharedClass}
+					aria-hidden="true"
+				>
+					<defs>
+						<linearGradient id={goldRingId} x1="20" y1="14" x2="140" y2="146" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#FEF9C3" }} />
+							<stop offset="28%" style={{ stopColor: "#FACC15" }} />
+							<stop offset="68%" style={{ stopColor: "#A16207" }} />
+							<stop offset="100%" style={{ stopColor: "#FDE047" }} />
+						</linearGradient>
+						<linearGradient id={plumTrackId} x1="28" y1="22" x2="132" y2="138" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#581C87" }} />
+							<stop offset="50%" style={{ stopColor: "#2E1065" }} />
+							<stop offset="100%" style={{ stopColor: "#4C1D95" }} />
+						</linearGradient>
+						<linearGradient id={purpleLitId} x1="0" y1="0" x2="0" y2="-36" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#7E22CE" }} />
+							<stop offset="48%" style={{ stopColor: "#C084FC" }} />
+							<stop offset="100%" style={{ stopColor: "#FAE8FF" }} />
+						</linearGradient>
+						<linearGradient id={purpleShadeId} x1="0" y1="0" x2="0" y2="-36" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#3B0764" }} />
+							<stop offset="55%" style={{ stopColor: "#6B21A8" }} />
+							<stop offset="100%" style={{ stopColor: "#A855F7" }} />
+						</linearGradient>
+						<linearGradient id={goldLitId} x1="0" y1="0" x2="0" y2="-28" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#CA8A04" }} />
+							<stop offset="50%" style={{ stopColor: "#FDE047" }} />
+							<stop offset="100%" style={{ stopColor: "#FEF9C3" }} />
+						</linearGradient>
+						<linearGradient id={goldShadeId} x1="0" y1="0" x2="0" y2="-28" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#713F12" }} />
+							<stop offset="58%" style={{ stopColor: "#B45309" }} />
+							<stop offset="100%" style={{ stopColor: "#F59E0B" }} />
+						</linearGradient>
+						<radialGradient id={orbId} cx="38%" cy="32%" r="65%">
+							<stop offset="0%" style={{ stopColor: "#FDF4FF" }} />
+							<stop offset="32%" style={{ stopColor: "#D946EF" }} />
+							<stop offset="72%" style={{ stopColor: "#7E22CE" }} />
+							<stop offset="100%" style={{ stopColor: "#3B0764" }} />
+						</radialGradient>
+					</defs>
+					<MirroredWingLayer
+						blades={MASTER_AMETHYST_PLUMES}
+						palette={{
+							litFill: `url(#${purpleLitId})`,
+							shadeFill: `url(#${purpleShadeId})`,
+							stroke: "#2E1065",
+							ridgeHighlight: "#FAE8FF"
+						}}
+					/>
+					<circle cx="80" cy="80" r="56.4" stroke="#2E1065" strokeWidth="2.1" />
+					<circle cx="80" cy="80" r="53.6" stroke={`url(#${goldRingId})`} strokeWidth="4.6" />
+					<circle cx="80" cy="80" r="49.9" stroke={`url(#${plumTrackId})`} strokeWidth="4.8" />
+					<circle cx="80" cy="80" r="46.9" stroke={`url(#${goldRingId})`} strokeWidth="2.3" />
+					<MirroredWingLayer
+						blades={MASTER_GOLD_GUARD_BLADES}
+						palette={{
+							litFill: `url(#${goldLitId})`,
+							shadeFill: `url(#${goldShadeId})`,
+							stroke: "#451A03",
+							ridgeHighlight: "#FEF9C3"
+						}}
+					/>
+					<path
+						d="M 48 37 Q 55 21 59 13 L 69 24 L 80 5 L 91 24 L 101 13 Q 105 21 112 37 Q 96 29 80 30 Q 64 29 48 37 Z"
+						fill={`url(#${goldRingId})`}
+						stroke="#2E1065"
+						strokeWidth="1.45"
+						strokeLinejoin="round"
+					/>
+					<polygon
+						points="80,9.5 85.4,19.5 80,27.5 74.6,19.5"
+						fill={`url(#${orbId})`}
+						stroke="#2E1065"
+						strokeWidth="1.15"
+						strokeLinejoin="round"
+					/>
+					<polygon points="80,9.5 80,27.5 74.6,19.5" fill="#F5D0FE" fillOpacity="0.6" />
+					<circle cx="60.5" cy="18.2" r="2.3" fill="#F0ABFC" stroke="#2E1065" strokeWidth="0.95" />
+					<circle cx="99.5" cy="18.2" r="2.3" fill="#F0ABFC" stroke="#2E1065" strokeWidth="0.95" />
+					<path
+						d="M 60 132 Q 68 124 80 123 Q 92 124 100 132 L 94 140 Q 87 136 80 144 Q 73 136 66 140 Z"
+						fill={`url(#${goldRingId})`}
+						stroke="#2E1065"
+						strokeWidth="1.4"
+						strokeLinejoin="round"
+					/>
+					<circle cx="80" cy="133.5" r="9.0" fill={`url(#${orbId})`} stroke="#FEF08A" strokeWidth="1.8" />
+					<polygon
+						points="80,126.5 85.2,133.5 80,140.5 74.8,133.5"
+						fill="#FAE8FF"
+						fillOpacity="0.32"
+						stroke="#F5D0FE"
+						strokeWidth="0.85"
+					/>
+					<StarGlint cx={80} cy={6.2} size={7.4} fill="#FEF9C3" />
+					<StarGlint cx={39} cy={36} size={6.6} fill="#FAE8FF" />
+					<StarGlint cx={121} cy={36} size={6.2} fill="#FEF08A" />
+					<StarGlint cx={77.2} cy={130.5} size={4.8} fill="#FFFFFF" />
 				</svg>
 			)
 		}
@@ -844,39 +1642,56 @@ export function AvatarFrameOverlaySvg({
 			const royalGoldId = `${idBase}-gold`
 			const sapphireId = `${idBase}-sapphire`
 			const sealEmeraldId = `${idBase}-emerald`
+			const wingLitId = `${idBase}-wing-lit`
+			const wingShadeId = `${idBase}-wing-shade`
 			return (
 				<svg
-					viewBox="0 0 128 128"
+					viewBox="0 0 160 160"
 					fill="none"
 					data-slot="avatar-frame-svg"
-					data-frame-id={frameId}
+					data-frame-id={canonicalFrameId}
 					className={sharedClass}
 					aria-hidden="true"
 				>
 					<defs>
-						<linearGradient id={royalGoldId} x1="12" y1="10" x2="116" y2="118" gradientUnits="userSpaceOnUse">
+						<linearGradient id={royalGoldId} x1="22" y1="18" x2="138" y2="142" gradientUnits="userSpaceOnUse">
 							<stop offset="0%" style={{ stopColor: "#FEF9C3" }} />
 							<stop offset="32%" style={{ stopColor: "#EAB308" }} />
 							<stop offset="68%" style={{ stopColor: "#92400E" }} />
 							<stop offset="100%" style={{ stopColor: "#FDE047" }} />
 						</linearGradient>
-						<linearGradient id={sapphireId} x1="20" y1="16" x2="108" y2="112" gradientUnits="userSpaceOnUse">
+						<linearGradient id={sapphireId} x1="28" y1="24" x2="132" y2="136" gradientUnits="userSpaceOnUse">
 							<stop offset="0%" style={{ stopColor: "#2563EB" }} />
 							<stop offset="50%" style={{ stopColor: "#1E3A8A" }} />
 							<stop offset="100%" style={{ stopColor: "#172554" }} />
 						</linearGradient>
-						<linearGradient id={sealEmeraldId} x1="56" y1="108" x2="72" y2="126" gradientUnits="userSpaceOnUse">
+						<linearGradient id={sealEmeraldId} x1="70" y1="122" x2="90" y2="144" gradientUnits="userSpaceOnUse">
 							<stop offset="0%" style={{ stopColor: "#34D399" }} />
 							<stop offset="100%" style={{ stopColor: "#047857" }} />
 						</linearGradient>
+						<linearGradient id={wingLitId} x1="0" y1="0" x2="0" y2="-24" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#D97706" }} />
+							<stop offset="55%" style={{ stopColor: "#FACC15" }} />
+							<stop offset="100%" style={{ stopColor: "#FEF9C3" }} />
+						</linearGradient>
+						<linearGradient id={wingShadeId} x1="0" y1="0" x2="0" y2="-24" gradientUnits="userSpaceOnUse">
+							<stop offset="0%" style={{ stopColor: "#78350F" }} />
+							<stop offset="60%" style={{ stopColor: "#B45309" }} />
+							<stop offset="100%" style={{ stopColor: "#F59E0B" }} />
+						</linearGradient>
 					</defs>
-					{/* 24-flute ceremonial milled gold coin edge */}
-					<path d={EDUCATOR_ROSETTE_PATH} stroke={`url(#${royalGoldId})`} strokeWidth="3.6" strokeLinejoin="round" />
-					{/* Deep sapphire academic enamel ring */}
-					<circle cx="64" cy="64" r="51.2" stroke={`url(#${sapphireId})`} strokeWidth="8.6" />
-					{/* Inner gold bezel lip */}
-					<circle cx="64" cy="64" r="46.2" stroke={`url(#${royalGoldId})`} strokeWidth="2.0" />
-					{/* Gold crest studs around sapphire band */}
+					<MirroredWingLayer
+						blades={EDUCATOR_WING_BLADES}
+						palette={{
+							litFill: `url(#${wingLitId})`,
+							shadeFill: `url(#${wingShadeId})`,
+							stroke: "#451A03",
+							ridgeHighlight: "#FEF9C3"
+						}}
+					/>
+					<path d={EDUCATOR_ROSETTE_PATH} stroke={`url(#${royalGoldId})`} strokeWidth="3.8" strokeLinejoin="round" />
+					<circle cx="80" cy="80" r="51.4" stroke={`url(#${sapphireId})`} strokeWidth="8.2" />
+					<circle cx="80" cy="80" r="46.9" stroke={`url(#${royalGoldId})`} strokeWidth="2.1" />
 					{EDUCATOR_CROWN_DOTS.map((dot) =>
 						dot.isBottomGap ? null : (
 							<circle
@@ -885,18 +1700,16 @@ export function AvatarFrameOverlaySvg({
 								cy={dot.y}
 								r="1.45"
 								fill="#FEF08A"
-								fillOpacity="0.88"
+								fillOpacity="0.9"
 							/>
 						)
 					)}
-					{/* North crest diamond pip */}
-					<polygon points="64,7.8 68.4,12.2 64,16.6 59.6,12.2" fill={`url(#${royalGoldId})`} stroke="#172554" strokeWidth="1" strokeLinejoin="round" />
-					{/* Bottom ceremonial verification seal */}
-					<circle cx="64" cy="117.2" r="8.6" fill={`url(#${sealEmeraldId})`} stroke={`url(#${royalGoldId})`} strokeWidth="2.2" />
+					<polygon points="80,17.8 84.8,23.2 80,28.6 75.2,23.2" fill={`url(#${royalGoldId})`} stroke="#172554" strokeWidth="1.1" strokeLinejoin="round" />
+					<circle cx="80" cy="132.5" r="10.2" fill={`url(#${sealEmeraldId})`} stroke={`url(#${royalGoldId})`} strokeWidth="2.4" />
 					<path
-						d="M 59.8 117.3 L 62.8 120.2 L 68.6 114.2"
+						d="M 75.2 132.7 L 78.7 136.0 L 85.4 129.0"
 						stroke="#FFFFFF"
-						strokeWidth="2.4"
+						strokeWidth="2.6"
 						strokeLinecap="round"
 						strokeLinejoin="round"
 					/>
@@ -909,10 +1722,10 @@ export function AvatarFrameOverlaySvg({
 type DressedAvatarSize = "sm" | "md" | "lg" | "xl"
 
 const TOPPER_LAYOUT_BY_SIZE = {
-	sm: { offset: "-top-3.5", sprout: "h-3.5 w-5", goggles: "h-3 w-6", prism: "h-3.5 w-5", crown: "h-3.5 w-6", mortarboard: "h-3.5 w-7" },
+	sm: { offset: "-top-2.5", sprout: "h-3.5 w-5", goggles: "h-3 w-6", prism: "h-3.5 w-5", crown: "h-3.5 w-6", mortarboard: "h-3.5 w-7" },
 	md: { offset: "-top-4.5", sprout: "h-4.5 w-6.5", goggles: "h-3.5 w-7.5", prism: "h-4.5 w-6.5", crown: "h-4.5 w-7.5", mortarboard: "h-4.5 w-8.5" },
-	lg: { offset: "-top-5.5", sprout: "h-5.5 w-8", goggles: "h-4.5 w-9", prism: "h-5.5 w-8", crown: "h-5.5 w-9", mortarboard: "h-5.5 w-10" },
-	xl: { offset: "-top-7", sprout: "h-6.5 w-9.5", goggles: "h-5.5 w-11", prism: "h-6.5 w-9.5", crown: "h-6.5 w-11", mortarboard: "h-6.5 w-12" }
+	lg: { offset: "-top-6", sprout: "h-5.5 w-8", goggles: "h-4.5 w-9", prism: "h-5.5 w-8", crown: "h-5.5 w-9", mortarboard: "h-5.5 w-10" },
+	xl: { offset: "-top-9", sprout: "h-6.5 w-9.5", goggles: "h-5.5 w-11", prism: "h-6.5 w-9.5", crown: "h-6.5 w-11", mortarboard: "h-6.5 w-12" }
 } as const satisfies Record<
 	DressedAvatarSize,
 	{
@@ -1088,16 +1901,19 @@ export function AvatarFramePreviewSwatch({
 	readonly initials: string
 	readonly unlocked: boolean
 }) {
+	const canonicalFrameId = normalizeAvatarFrameId(frameId)
 	return (
 		<div
-			className={`relative inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-card font-semibold text-foreground ring-1 ring-inset ring-foreground/10 transition-opacity ${
-				unlocked ? "opacity-100" : "opacity-80 saturate-[0.72]"
+			className={`inline-flex size-15 shrink-0 items-center justify-center transition-opacity ${
+				unlocked ? "opacity-100" : "opacity-85 saturate-[0.78]"
 			}`}
 		>
-			<AvatarFrameOverlaySvg frameId={frameId} />
-			<span className="select-none text-[11px] font-bold tracking-tight text-muted-foreground">
-				{initials}
-			</span>
+			<div className="relative inline-flex size-9 items-center justify-center rounded-full bg-card font-semibold text-foreground ring-1 ring-inset ring-foreground/10">
+				<AvatarFrameOverlaySvg frameId={canonicalFrameId} />
+				<span className="select-none text-[10px] font-bold tracking-tight text-muted-foreground">
+					{initials}
+				</span>
+			</div>
 		</div>
 	)
 }
@@ -1157,6 +1973,7 @@ export function DressedAvatar({
 	readonly pinnedBadgeId?: AchievementBadgeId | undefined
 	readonly size?: DressedAvatarSize | undefined
 }) {
+	const canonicalFrameId = normalizeAvatarFrameId(frameId)
 	const initials = extractAvatarInitials(displayName)
 
 	const containerSize =
@@ -1171,14 +1988,14 @@ export function DressedAvatar({
 	return (
 		<div
 			data-slot="dressed-avatar"
-			data-frame-id={frameId}
+			data-frame-id={canonicalFrameId}
 			data-accessory-id={accessoryId}
-			data-style="precision-medallion"
+			data-style="progressive-rank"
 			data-pinned-badge-id={pinnedBadgeId}
 			className={`relative inline-flex shrink-0 items-center justify-center rounded-full bg-card font-bold text-foreground ring-1 ring-inset ring-foreground/10 ${containerSize}`}
 		>
 			<AvatarAccessoryTopperSvg accessoryId={accessoryId} size={size} />
-			<AvatarFrameOverlaySvg frameId={frameId} />
+			<AvatarFrameOverlaySvg frameId={canonicalFrameId} />
 			<span className="select-none tracking-tight">{initials}</span>
 
 			{pinnedBadgeId !== undefined && (

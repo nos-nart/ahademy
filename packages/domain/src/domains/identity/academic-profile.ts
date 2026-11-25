@@ -35,15 +35,72 @@ export type ProfileAuthStatus = typeof ProfileAuthStatus.Type
 export const PreferredDifficultyFilter = ConceptSearchDifficultyFilter
 export type PreferredDifficultyFilter = ConceptSearchDifficultyFilter
 
+export const CanonicalAvatarFrameId = Schema.Literals([
+	"rank-iron",
+	"rank-bronze",
+	"rank-silver",
+	"rank-gold",
+	"rank-platinum",
+	"rank-diamond",
+	"rank-master",
+	"verified-educator-seal"
+])
+export type CanonicalAvatarFrameId = typeof CanonicalAvatarFrameId.Type
+
+export const ALL_CANONICAL_AVATAR_FRAME_IDS: ReadonlyArray<CanonicalAvatarFrameId> =
+	[
+		"rank-iron",
+		"rank-bronze",
+		"rank-silver",
+		"rank-gold",
+		"rank-platinum",
+		"rank-diamond",
+		"rank-master",
+		"verified-educator-seal"
+	]
+
 export const AvatarFrameId = Schema.Literals([
+	"rank-iron",
+	"rank-bronze",
+	"rank-silver",
+	"rank-gold",
+	"rank-platinum",
+	"rank-diamond",
+	"rank-master",
+	"verified-educator-seal",
 	"blueprint-starter",
 	"copper-circuit",
 	"emerald-prism",
 	"solar-laurel",
-	"celestial-scholar",
-	"verified-educator-seal"
+	"celestial-scholar"
 ])
 export type AvatarFrameId = typeof AvatarFrameId.Type
+
+const LEGACY_FRAME_UPGRADE_MAP = {
+	"blueprint-starter": "rank-iron",
+	"copper-circuit": "rank-bronze",
+	"emerald-prism": "rank-silver",
+	"solar-laurel": "rank-gold",
+	"celestial-scholar": "rank-master"
+} as const satisfies Record<
+	Exclude<AvatarFrameId, CanonicalAvatarFrameId>,
+	CanonicalAvatarFrameId
+>
+
+export function normalizeAvatarFrameId(
+	frameId: AvatarFrameId
+): CanonicalAvatarFrameId {
+	switch (frameId) {
+		case "blueprint-starter":
+		case "copper-circuit":
+		case "emerald-prism":
+		case "solar-laurel":
+		case "celestial-scholar":
+			return LEGACY_FRAME_UPGRADE_MAP[frameId]
+		default:
+			return frameId
+	}
+}
 
 export const AvatarAccessoryId = Schema.Literals([
 	"none",
