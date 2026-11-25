@@ -1,0 +1,646 @@
+export const STEM_LATEX_SYMBOL_MAP: ReadonlyArray<readonly [RegExp, string]> = [
+	[/(?<!\\)\\\s+/g, " "],
+	[/\\%/g, "%"],
+	[/\^\\circ/g, "°"],
+	[/\^\{\\circ\}/g, "°"],
+	[/\\circ(?![A-Za-z])/g, "°"],
+	[/\\top(?![A-Za-z])/g, "⊤"],
+	[/\\mathbb\{R\}/g, "ℝ"],
+	[/\\mathbb\{Z\}/g, "ℤ"],
+	[/\\mathbb\{N\}/g, "ℕ"],
+	[/\\mathbb\{Q\}/g, "ℚ"],
+	[/\\mathbb\{C\}/g, "ℂ"],
+	[/\\Gamma(?![A-Za-z])/g, "Γ"],
+	[/\\Delta(?![A-Za-z])/g, "Δ"],
+	[/\\Theta(?![A-Za-z])/g, "Θ"],
+	[/\\Lambda(?![A-Za-z])/g, "Λ"],
+	[/\\Pi(?![A-Za-z])/g, "Π"],
+	[/\\Sigma(?![A-Za-z])/g, "Σ"],
+	[/\\Phi(?![A-Za-z])/g, "Φ"],
+	[/\\Psi(?![A-Za-z])/g, "Ψ"],
+	[/\\Omega(?![A-Za-z])/g, "Ω"],
+	[/\\alpha(?![A-Za-z])/g, "α"],
+	[/\\beta(?![A-Za-z])/g, "β"],
+	[/\\gamma(?![A-Za-z])/g, "γ"],
+	[/\\delta(?![A-Za-z])/g, "δ"],
+	[/\\varepsilon(?![A-Za-z])/g, "ε"],
+	[/\\epsilon(?![A-Za-z])/g, "ϵ"],
+	[/\\zeta(?![A-Za-z])/g, "ζ"],
+	[/\\eta(?![A-Za-z])/g, "η"],
+	[/\\theta(?![A-Za-z])/g, "θ"],
+	[/\\iota(?![A-Za-z])/g, "ι"],
+	[/\\kappa(?![A-Za-z])/g, "κ"],
+	[/\\lambda(?![A-Za-z])/g, "λ"],
+	[/\\mu(?![A-Za-z])/g, "μ"],
+	[/\\nu(?![A-Za-z])/g, "ν"],
+	[/\\xi(?![A-Za-z])/g, "ξ"],
+	[/\\pi(?![A-Za-z])/g, "π"],
+	[/\\rho(?![A-Za-z])/g, "ρ"],
+	[/\\sigma(?![A-Za-z])/g, "σ"],
+	[/\\tau(?![A-Za-z])/g, "τ"],
+	[/\\upsilon(?![A-Za-z])/g, "υ"],
+	[/\\varphi(?![A-Za-z])/g, "φ"],
+	[/\\phi(?![A-Za-z])/g, "φ"],
+	[/\\chi(?![A-Za-z])/g, "χ"],
+	[/\\psi(?![A-Za-z])/g, "ψ"],
+	[/\\omega(?![A-Za-z])/g, "ω"],
+	[/\\rightleftharpoons(?![A-Za-z])/g, " ⇌ "],
+	[/\\leftrightharpoons(?![A-Za-z])/g, " ⇋ "],
+	[/\\approx(?![A-Za-z])/g, " ≈ "],
+	[/\\iff(?![A-Za-z])/g, " ⇔ "],
+	[/\\Leftrightarrow(?![A-Za-z])/g, " ⇔ "],
+	[/\\Rightarrow(?![A-Za-z])/g, " ⇒ "],
+	[/\\rightarrow(?![A-Za-z])/g, " → "],
+	[/\\to(?![A-Za-z])/g, " → "],
+	[/\\leftrightarrow(?![A-Za-z])/g, " ↔ "],
+	[/\\setminus(?![A-Za-z])/g, " \\ "],
+	[/\\in(?![A-Za-z])/g, " ∈ "],
+	[/\\notin(?![A-Za-z])/g, " ∉ "],
+	[/\\subset(?![A-Za-z])/g, " ⊂ "],
+	[/\\subseteq(?![A-Za-z])/g, " ⊆ "],
+	[/\\cup(?![A-Za-z])/g, " ∪ "],
+	[/\\cap(?![A-Za-z])/g, " ∩ "],
+	[/\\forall(?![A-Za-z])/g, "∀"],
+	[/\\exists(?![A-Za-z])/g, "∃"],
+	[/\\mid(?![A-Za-z])/g, " | "],
+	[/\\cdot(?![A-Za-z])/g, "·"],
+	[/\\times(?![A-Za-z])/g, "×"],
+	[/\\div(?![A-Za-z])/g, " ÷ "],
+	[/\\pm(?![A-Za-z])/g, "±"],
+	[/\\mp(?![A-Za-z])/g, "∓"],
+	[/\\le(?![A-Za-z])/g, " ≤ "],
+	[/\\leq(?![A-Za-z])/g, " ≤ "],
+	[/\\ge(?![A-Za-z])/g, " ≥ "],
+	[/\\geq(?![A-Za-z])/g, " ≥ "],
+	[/\\neq(?![A-Za-z])/g, " ≠ "],
+	[/\\ne(?![A-Za-z])/g, " ≠ "],
+	[/\\propto(?![A-Za-z])/g, " ∝ "],
+	[/\\sim(?![A-Za-z])/g, " ∼ "],
+	[/\\equiv(?![A-Za-z])/g, " ≡ "],
+	[/\\partial(?![A-Za-z])/g, "∂"],
+	[/\\nabla(?![A-Za-z])/g, "∇"],
+	[/\\angle(?![A-Za-z])/g, "∠"],
+	[/\\perp(?![A-Za-z])/g, " ⊥ "],
+	[/\\parallel(?![A-Za-z])/g, " ∥ "],
+	[/\\triangle(?![A-Za-z])/g, "△"],
+	[/\\infty(?![A-Za-z])/g, "∞"],
+	[/\\dots(?![A-Za-z])/g, "…"],
+	[/\\ldots(?![A-Za-z])/g, "…"],
+	[/\\cdots(?![A-Za-z])/g, "⋯"],
+	[/\\vdots(?![A-Za-z])/g, " ⋮ "],
+	[/\\ell(?![A-Za-z])/g, "ℓ"],
+	[/\\qquad(?![A-Za-z])/g, "\u2003\u2003"],
+	[/\\quad(?![A-Za-z])/g, "\u2003"],
+	[/\\[,;:!]/g, "\u2009"]
+]
+
+export const STEM_BIG_OP_GLYPHS: ReadonlyMap<string, string> = new Map<
+	string,
+	string
+>([
+	["int", "∫"],
+	["oint", "∮"],
+	["iint", "∬"],
+	["iiint", "∭"],
+	["sum", "∑"],
+	["prod", "∏"],
+	["lim", "lim"]
+])
+
+export const STEM_UPRIGHT_FUNCTIONS: ReadonlySet<string> = new Set<string>([
+	"sin",
+	"cos",
+	"tan",
+	"cot",
+	"sec",
+	"csc",
+	"sinh",
+	"cosh",
+	"tanh",
+	"arcsin",
+	"arccos",
+	"arctan",
+	"ln",
+	"log",
+	"exp",
+	"det",
+	"max",
+	"min",
+	"sup",
+	"inf",
+	"tr",
+	"rank"
+])
+
+export type StemMatrixEnv =
+	| "pmatrix"
+	| "bmatrix"
+	| "Bmatrix"
+	| "vmatrix"
+	| "cases"
+	| "matrix"
+
+export interface ParsedBigOpLimits {
+	readonly lower: string | null
+	readonly upper: string | null
+	readonly nextIndex: number
+}
+
+export interface ParsedStemMatrix {
+	readonly env: StemMatrixEnv
+	readonly rows: ReadonlyArray<ReadonlyArray<string>>
+	readonly nextIndex: number
+}
+
+export function isStemMatrixEnv(value: string): value is StemMatrixEnv {
+	return (
+		value === "pmatrix" ||
+		value === "bmatrix" ||
+		value === "Bmatrix" ||
+		value === "vmatrix" ||
+		value === "cases" ||
+		value === "matrix"
+	)
+}
+
+export function getMatrixBracketPath(
+	env: StemMatrixEnv,
+	side: "left" | "right"
+): string | null {
+	if (env === "matrix") {
+		return null
+	}
+	if (env === "cases") {
+		return side === "left"
+			? "M7 2 C4 2 4 6 4 12 L4 16 C4 19 2 20 1 20 C2 20 4 21 4 24 L4 28 C4 34 4 38 7 38"
+			: null
+	}
+	if (env === "pmatrix") {
+		return side === "left"
+			? "M6.5 2 C1.5 10 1.5 30 6.5 38"
+			: "M1.5 2 C6.5 10 6.5 30 1.5 38"
+	}
+	if (env === "bmatrix") {
+		return side === "left" ? "M7 2 H2 V38 H7" : "M1 2 H6 V38 H1"
+	}
+	if (env === "Bmatrix") {
+		return side === "left"
+			? "M7 2 C4 2 4 6 4 12 L4 16 C4 19 2 20 1 20 C2 20 4 21 4 24 L4 28 C4 34 4 38 7 38"
+			: "M1 2 C4 2 4 6 4 12 L4 16 C4 19 6 20 7 20 C6 20 4 21 4 24 L4 28 C4 34 4 38 1 38"
+	}
+	return "M4 2 V38"
+}
+
+export function readBracedGroup(
+	input: string,
+	openBraceIdx: number
+): readonly [string, number] {
+	if (input[openBraceIdx] !== "{") {
+		return [input[openBraceIdx] ?? "", openBraceIdx + 1]
+	}
+	let depth = 0
+	for (let i = openBraceIdx; i < input.length; i += 1) {
+		const ch = input[i]
+		const prev = i > openBraceIdx ? input[i - 1] : ""
+		if (ch === "{" && prev !== "\\") {
+			depth += 1
+		} else if (ch === "}" && prev !== "\\") {
+			depth -= 1
+			if (depth === 0) {
+				return [input.slice(openBraceIdx + 1, i), i + 1]
+			}
+		}
+	}
+	return [input.slice(openBraceIdx + 1), input.length]
+}
+
+export function readScriptOperand(
+	input: string,
+	idx: number
+): readonly [string, number] {
+	if (input[idx] === "{") {
+		return readBracedGroup(input, idx)
+	}
+	return [input[idx] ?? "", idx + 1]
+}
+
+export function readBigOpLimits(
+	input: string,
+	startIdx: number
+): ParsedBigOpLimits {
+	let idx = startIdx
+	let lower: string | null = null
+	let upper: string | null = null
+
+	for (let pass = 0; pass < 2; pass += 1) {
+		let scan = idx
+		while (scan < input.length && input[scan] === " ") {
+			scan += 1
+		}
+		const ch = input[scan]
+		if (ch === "_" && lower === null && scan + 1 < input.length) {
+			const [val, after] = readScriptOperand(input, scan + 1)
+			lower = val
+			idx = after
+		} else if (ch === "^" && upper === null && scan + 1 < input.length) {
+			const [val, after] = readScriptOperand(input, scan + 1)
+			upper = val
+			idx = after
+		} else {
+			break
+		}
+	}
+
+	return { lower, upper, nextIndex: idx }
+}
+
+function splitMatrixBodyToCells(
+	body: string
+): ReadonlyArray<ReadonlyArray<string>> {
+	const rawRows: Array<string> = []
+	let start = 0
+	let depth = 0
+	let i = 0
+	while (i < body.length) {
+		const ch = body[i]
+		const prev = i > 0 ? body[i - 1] : ""
+		if (ch === "{" && prev !== "\\") {
+			depth += 1
+		} else if (ch === "}" && prev !== "\\") {
+			depth = Math.max(0, depth - 1)
+		} else if (depth === 0 && ch === "\\" && body[i + 1] === "\\") {
+			rawRows.push(body.slice(start, i))
+			i += 2
+			start = i
+			continue
+		}
+		i += 1
+	}
+	rawRows.push(body.slice(start))
+
+	return rawRows.map((row) => {
+		const cells: Array<string> = []
+		let cellStart = 0
+		let cellDepth = 0
+		for (let j = 0; j < row.length; j += 1) {
+			const ch = row[j]
+			const prev = j > 0 ? row[j - 1] : ""
+			if (ch === "{" && prev !== "\\") {
+				cellDepth += 1
+			} else if (ch === "}" && prev !== "\\") {
+				cellDepth = Math.max(0, cellDepth - 1)
+			} else if (cellDepth === 0 && ch === "&" && prev !== "\\") {
+				cells.push(row.slice(cellStart, j).trim())
+				cellStart = j + 1
+			}
+		}
+		cells.push(row.slice(cellStart).trim())
+		return cells
+	})
+}
+
+export function parseMatrixEnvAt(
+	input: string,
+	startIdx: number
+): ParsedStemMatrix | null {
+	const beginMatch = input
+		.slice(startIdx)
+		.match(/^\\begin\{(pmatrix|bmatrix|Bmatrix|vmatrix|cases|matrix)\}/)
+	if (beginMatch === null) {
+		return null
+	}
+	const envName = beginMatch[1]
+	if (envName === undefined || !isStemMatrixEnv(envName)) {
+		return null
+	}
+	const bodyStart = startIdx + beginMatch[0].length
+	const endTag = `\\end{${envName}}`
+	const endIdx = input.indexOf(endTag, bodyStart)
+	const body =
+		endIdx === -1 ? input.slice(bodyStart) : input.slice(bodyStart, endIdx)
+	const nextIndex = endIdx === -1 ? input.length : endIdx + endTag.length
+	return {
+		env: envName,
+		rows: splitMatrixBodyToCells(body),
+		nextIndex
+	}
+}
+
+export function normalizeStemLatexCommands(raw: string): string {
+	let out = raw
+	out = out.replace(/\\left\s*([|()[\]])/g, "$1")
+	out = out.replace(/\\right\s*([|()[\]])/g, "$1")
+	out = out.replace(/\\left\s*\\([{}])/g, "\\$1")
+	out = out.replace(/\\right\s*\\([{}])/g, "\\$1")
+	out = out.replace(/\\(?:left|right)\s*\./g, "")
+	out = out.replace(/\\vec\s+([A-Za-z0-9])/g, "\\vec{$1}")
+	for (const [pattern, replacement] of STEM_LATEX_SYMBOL_MAP) {
+		out = out.replace(pattern, replacement)
+	}
+	out = out.replace(/ {2,}/g, " ")
+	return out
+}
+
+export type LatexSourceTokenKind = "delim" | "cmd" | "fn" | "var" | "num" | "op"
+
+export interface LatexSourceToken {
+	readonly from: number
+	readonly to: number
+	readonly kind: LatexSourceTokenKind
+}
+
+const SOURCE_FN_COMMANDS = new Set<string>([
+	"sin",
+	"cos",
+	"tan",
+	"cot",
+	"sec",
+	"csc",
+	"sinh",
+	"cosh",
+	"tanh",
+	"arcsin",
+	"arccos",
+	"arctan",
+	"ln",
+	"log",
+	"exp",
+	"det",
+	"max",
+	"min",
+	"sup",
+	"inf",
+	"operatorname"
+])
+
+const SOURCE_NUM_COMMANDS = new Set<string>(["infty", "pi"])
+
+const SOURCE_VAR_COMMANDS = new Set<string>([
+	"alpha",
+	"beta",
+	"gamma",
+	"delta",
+	"epsilon",
+	"varepsilon",
+	"zeta",
+	"eta",
+	"theta",
+	"iota",
+	"kappa",
+	"lambda",
+	"mu",
+	"nu",
+	"xi",
+	"rho",
+	"sigma",
+	"tau",
+	"upsilon",
+	"phi",
+	"varphi",
+	"chi",
+	"psi",
+	"omega",
+	"Gamma",
+	"Delta",
+	"Theta",
+	"Lambda",
+	"Pi",
+	"Sigma",
+	"Phi",
+	"Psi",
+	"Omega",
+	"ell"
+])
+
+const SOURCE_OP_COMMANDS = new Set<string>([
+	"to",
+	"rightarrow",
+	"leftarrow",
+	"leftrightarrow",
+	"rightleftharpoons",
+	"leftrightharpoons",
+	"Rightarrow",
+	"Leftarrow",
+	"Leftrightarrow",
+	"iff",
+	"le",
+	"leq",
+	"ge",
+	"geq",
+	"neq",
+	"ne",
+	"approx",
+	"equiv",
+	"sim",
+	"propto",
+	"pm",
+	"mp",
+	"times",
+	"cdot",
+	"div",
+	"in",
+	"notin",
+	"subset",
+	"subseteq",
+	"cup",
+	"cap",
+	"setminus",
+	"mid",
+	"forall",
+	"exists",
+	"partial",
+	"nabla",
+	"perp",
+	"parallel",
+	"angle",
+	"triangle",
+	"top",
+	"circ"
+])
+
+function isAsciiLetter(ch: string | undefined): boolean {
+	if (ch === undefined) {
+		return false
+	}
+	return (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z")
+}
+
+function isAsciiDigit(ch: string | undefined): boolean {
+	if (ch === undefined) {
+		return false
+	}
+	return ch >= "0" && ch <= "9"
+}
+
+export function tokenizeLatexSource(
+	source: string
+): ReadonlyArray<LatexSourceToken> {
+	const tokens: Array<LatexSourceToken> = []
+	let i = 0
+	const len = source.length
+
+	while (i < len) {
+		const ch = source[i]
+		if (ch === undefined || /\s/.test(ch)) {
+			i += 1
+			continue
+		}
+
+		if (ch === "$") {
+			const to = source[i + 1] === "$" ? i + 2 : i + 1
+			tokens.push({ from: i, to, kind: "delim" })
+			i = to
+			continue
+		}
+
+		if (ch === "\\") {
+			const next = source[i + 1]
+			if (next === "\\") {
+				tokens.push({ from: i, to: i + 2, kind: "delim" })
+				i += 2
+				continue
+			}
+			if (isAsciiLetter(next)) {
+				let end = i + 2
+				while (end < len && isAsciiLetter(source[end])) {
+					end += 1
+				}
+				const cmdName = source.slice(i + 1, end)
+				let kind: LatexSourceTokenKind = "cmd"
+				if (SOURCE_FN_COMMANDS.has(cmdName)) {
+					kind = "fn"
+				} else if (SOURCE_NUM_COMMANDS.has(cmdName)) {
+					kind = "num"
+				} else if (SOURCE_VAR_COMMANDS.has(cmdName)) {
+					kind = "var"
+				} else if (SOURCE_OP_COMMANDS.has(cmdName)) {
+					kind = "op"
+				}
+				tokens.push({ from: i, to: end, kind })
+				i = end
+				continue
+			}
+			if (next !== undefined) {
+				tokens.push({ from: i, to: i + 2, kind: "delim" })
+				i += 2
+				continue
+			}
+			tokens.push({ from: i, to: i + 1, kind: "cmd" })
+			i += 1
+			continue
+		}
+
+		if (
+			ch === "{" ||
+			ch === "}" ||
+			ch === "(" ||
+			ch === ")" ||
+			ch === "[" ||
+			ch === "]" ||
+			ch === "&" ||
+			ch === "," ||
+			ch === ";"
+		) {
+			tokens.push({ from: i, to: i + 1, kind: "delim" })
+			i += 1
+			continue
+		}
+
+		if (isAsciiDigit(ch)) {
+			let end = i + 1
+			while (end < len && isAsciiDigit(source[end])) {
+				end += 1
+			}
+			if (source[end] === "." && isAsciiDigit(source[end + 1])) {
+				end += 2
+				while (end < len && isAsciiDigit(source[end])) {
+					end += 1
+				}
+			}
+			tokens.push({ from: i, to: end, kind: "num" })
+			i = end
+			continue
+		}
+
+		if (
+			ch === "+" ||
+			ch === "-" ||
+			ch === "=" ||
+			ch === "<" ||
+			ch === ">" ||
+			ch === "^" ||
+			ch === "_" ||
+			ch === "/" ||
+			ch === "*" ||
+			ch === "|" ||
+			ch === "!" ||
+			ch === "'"
+		) {
+			tokens.push({ from: i, to: i + 1, kind: "op" })
+			i += 1
+			continue
+		}
+
+		if (isAsciiLetter(ch)) {
+			let end = i + 1
+			while (end < len && isAsciiLetter(source[end])) {
+				end += 1
+			}
+			tokens.push({ from: i, to: end, kind: "var" })
+			i = end
+			continue
+		}
+
+		i += 1
+	}
+
+	return tokens
+}
+
+export type RenderedMathRunKind = "num" | "var" | "op" | "delim" | "plain"
+
+export interface RenderedMathRunToken {
+	readonly text: string
+	readonly kind: RenderedMathRunKind
+}
+
+const PLAIN_MATH_RUN_REGEX =
+	/(\d+(?:\.\d+)?|[∞°]+|[()[\]{},|;]+|[+\-=<>/*≈⇔⇒→↔⇌⇋∈∉⊂⊆∪∩∀∃·×÷±∓≤≥≠∝∼≡∂∇∠⊥∥△…⋯⋮⊤'!]+|[A-Za-z]+|[α-ωΑ-Ωϵεφℓℝℤℕℚℂ]+)/g
+
+const RENDERED_NUM_START = /^[0-9∞°]/
+const RENDERED_DELIM_START = /^[()[\]{},|;]/
+const RENDERED_VAR_START = /^[A-Za-zα-ωΑ-Ωϵεφℓℝℤℕℚℂ]/
+
+export function tokenizePlainMathRun(
+	text: string
+): ReadonlyArray<RenderedMathRunToken> {
+	if (text.length === 0) {
+		return []
+	}
+	const tokens: Array<RenderedMathRunToken> = []
+	let lastIdx = 0
+
+	for (const match of text.matchAll(PLAIN_MATH_RUN_REGEX)) {
+		const start = match.index ?? 0
+		if (start > lastIdx) {
+			tokens.push({ text: text.slice(lastIdx, start), kind: "plain" })
+		}
+		const chunk = match[0] ?? ""
+		let kind: RenderedMathRunKind = "op"
+		if (RENDERED_NUM_START.test(chunk)) {
+			kind = "num"
+		} else if (RENDERED_DELIM_START.test(chunk)) {
+			kind = "delim"
+		} else if (RENDERED_VAR_START.test(chunk)) {
+			kind = "var"
+		}
+		tokens.push({ text: chunk, kind })
+		lastIdx = start + chunk.length
+	}
+
+	if (lastIdx < text.length) {
+		tokens.push({ text: text.slice(lastIdx), kind: "plain" })
+	}
+
+	return tokens
+}

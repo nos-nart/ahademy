@@ -83,6 +83,8 @@ export const stemEditorTheme = EditorView.theme({
 		display: "inline-flex",
 		alignItems: "center",
 		gap: "1px",
+		maxWidth: "100%",
+		overflowX: "auto",
 		padding: "0 5px",
 		marginInline: "1px",
 		borderRadius: "4px",
@@ -100,6 +102,9 @@ export const stemEditorTheme = EditorView.theme({
 	".cm-stem-math-block": {
 		display: "block",
 		width: "100%",
+		maxWidth: "100%",
+		boxSizing: "border-box",
+		overflowX: "auto",
 		marginBlock: "6px",
 		padding: "10px 14px",
 		borderRadius: "4px",
@@ -116,9 +121,38 @@ export const stemEditorTheme = EditorView.theme({
 		cursor: "text"
 	},
 	".cm-stem-math-source": {
-		color: "var(--color-primary-border)",
 		fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-		fontSize: "0.9em"
+		fontSize: "0.9em",
+		fontStyle: "normal"
+	},
+	".cm-math-cmd": {
+		color: "var(--color-math-command)",
+		fontStyle: "normal"
+	},
+	".cm-math-fn": {
+		color: "var(--color-math-fn)",
+		fontStyle: "normal"
+	},
+	".cm-math-var": {
+		color: "var(--color-math-var)"
+	},
+	".cm-math-var-italic": {
+		fontStyle: "italic"
+	},
+	".cm-math-var-upright": {
+		fontStyle: "normal"
+	},
+	".cm-math-num": {
+		color: "var(--color-math-num)",
+		fontStyle: "normal"
+	},
+	".cm-math-op": {
+		color: "var(--color-math-op)",
+		fontStyle: "normal"
+	},
+	".cm-math-delim": {
+		color: "var(--color-math-delim)",
+		fontStyle: "normal"
 	},
 	".cm-stem-frac": {
 		display: "inline-flex",
@@ -131,7 +165,7 @@ export const stemEditorTheme = EditorView.theme({
 		fontStyle: "normal"
 	},
 	".cm-stem-frac-num": {
-		borderBottom: "1px solid currentColor",
+		borderBottom: "1px solid var(--color-math-delim)",
 		paddingInline: "3px"
 	},
 	".cm-stem-frac-den": {
@@ -142,15 +176,99 @@ export const stemEditorTheme = EditorView.theme({
 		alignItems: "baseline",
 		fontStyle: "normal"
 	},
+	".cm-stem-sqrt-index": {
+		fontSize: "0.68em",
+		lineHeight: "1",
+		marginRight: "-0.1em",
+		verticalAlign: "super"
+	},
 	".cm-stem-sqrt-radicand": {
-		borderTop: "1px solid currentColor",
+		borderTop: "1px solid var(--color-math-delim)",
 		paddingInline: "2px",
 		marginLeft: "1px"
+	},
+	".cm-stem-bigop": {
+		display: "inline-flex",
+		flexDirection: "column",
+		alignItems: "center",
+		justifyContent: "center",
+		verticalAlign: "middle",
+		lineHeight: "1.02",
+		marginInline: "3px",
+		fontStyle: "normal"
+	},
+	".cm-stem-bigop-glyph": {
+		fontSize: "1.3em",
+		lineHeight: "1",
+		fontStyle: "normal"
+	},
+	".cm-stem-bigop-lim": {
+		fontFamily: "var(--font-sans)",
+		fontSize: "0.92em",
+		fontWeight: "600",
+		lineHeight: "1.05",
+		fontStyle: "normal"
+	},
+	".cm-stem-bigop-upper, .cm-stem-bigop-lower": {
+		fontSize: "0.66em",
+		lineHeight: "1.08",
+		fontStyle: "normal"
+	},
+	".cm-stem-binom": {
+		display: "inline-flex",
+		alignItems: "center",
+		verticalAlign: "middle",
+		marginInline: "2px",
+		fontStyle: "normal"
+	},
+	".cm-stem-binom-paren": {
+		fontSize: "1.35em",
+		lineHeight: "1",
+		fontWeight: "400"
+	},
+	".cm-stem-binom-stack": {
+		display: "inline-flex",
+		flexDirection: "column",
+		alignItems: "center",
+		fontSize: "0.82em",
+		lineHeight: "1.1",
+		paddingInline: "2px"
+	},
+	".cm-stem-matrix": {
+		display: "inline-flex",
+		alignItems: "stretch",
+		verticalAlign: "middle",
+		marginInline: "3px",
+		maxWidth: "100%",
+		fontStyle: "normal"
+	},
+	".cm-stem-matrix-bracket": {
+		width: "7px",
+		flexShrink: "0",
+		display: "block",
+		color: "var(--color-math-delim)"
+	},
+	".cm-stem-matrix-grid": {
+		display: "inline-grid",
+		alignItems: "center",
+		justifyItems: "center",
+		columnGap: "10px",
+		rowGap: "3px",
+		padding: "2px 6px"
+	},
+	".cm-stem-matrix-grid-cases": {
+		justifyItems: "start"
+	},
+	".cm-stem-matrix-cell": {
+		whiteSpace: "nowrap"
 	},
 	".cm-stem-upright": {
 		fontStyle: "normal",
 		fontFamily: "var(--font-sans)",
 		fontWeight: "600"
+	},
+	".cm-stem-upright-text": {
+		color: "var(--color-foreground)"
 	},
 	".cm-bullet": {
 		color: "var(--color-muted-foreground)",

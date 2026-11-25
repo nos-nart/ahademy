@@ -15,6 +15,18 @@ import {
 	defaultStemRenderCache,
 	type StemRenderCache
 } from "./stem-lru-cache"
+import {
+	getMatrixBracketPath,
+	normalizeStemLatexCommands,
+	parseMatrixEnvAt,
+	readBigOpLimits,
+	readBracedGroup,
+	readScriptOperand,
+	STEM_BIG_OP_GLYPHS,
+	STEM_UPRIGHT_FUNCTIONS,
+	type StemMatrixEnv,
+	tokenizePlainMathRun
+} from "./stem-math-tokens"
 
 const FENCE_SPLIT_REGEX =
 	/```(math-2d|math-3d|chem-2d|bio-diagram|cs-graph)\s*\n([\s\S]*?)```/g
@@ -22,169 +34,215 @@ const FENCE_SPLIT_REGEX =
 const PROSE_TOKEN_REGEX =
 	/(!\[([^\]]*)\]\(([^)\s]+)\)|\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g
 
-const LATEX_SYMBOL_MAP: ReadonlyArray<readonly [RegExp, string]> = [
-	[/\\\s+/g, " "],
-	[/\\%/g, "%"],
-	[/\^\\circ/g, "°"],
-	[/\^\{\\circ\}/g, "°"],
-	[/\\circ(?![A-Za-z])/g, "°"],
-	[/\\mathbb\{R\}/g, "ℝ"],
-	[/\\mathbb\{Z\}/g, "ℤ"],
-	[/\\mathbb\{N\}/g, "ℕ"],
-	[/\\mathbb\{Q\}/g, "ℚ"],
-	[/\\mathbb\{C\}/g, "ℂ"],
-	[/\\Phi(?![A-Za-z])/g, "Φ"],
-	[/\\phi(?![A-Za-z])/g, "φ"],
-	[/\\Delta(?![A-Za-z])/g, "Δ"],
-	[/\\delta(?![A-Za-z])/g, "δ"],
-	[/\\Omega(?![A-Za-z])/g, "Ω"],
-	[/\\omega(?![A-Za-z])/g, "ω"],
-	[/\\alpha(?![A-Za-z])/g, "α"],
-	[/\\beta(?![A-Za-z])/g, "β"],
-	[/\\gamma(?![A-Za-z])/g, "γ"],
-	[/\\lambda(?![A-Za-z])/g, "λ"],
-	[/\\mu(?![A-Za-z])/g, "μ"],
-	[/\\pi(?![A-Za-z])/g, "π"],
-	[/\\rho(?![A-Za-z])/g, "ρ"],
-	[/\\sigma(?![A-Za-z])/g, "σ"],
-	[/\\tau(?![A-Za-z])/g, "τ"],
-	[/\\theta(?![A-Za-z])/g, "θ"],
-	[/\\varepsilon(?![A-Za-z])/g, "ε"],
-	[/\\epsilon(?![A-Za-z])/g, "ϵ"],
-	[/\\eta(?![A-Za-z])/g, "η"],
-	[/\\rightleftharpoons(?![A-Za-z])/g, " ⇌ "],
-	[/\\leftrightharpoons(?![A-Za-z])/g, " ⇋ "],
-	[/\\approx(?![A-Za-z])/g, " ≈ "],
-	[/\\iff(?![A-Za-z])/g, " ⇔ "],
-	[/\\Leftrightarrow(?![A-Za-z])/g, " ⇔ "],
-	[/\\Rightarrow(?![A-Za-z])/g, " ⇒ "],
-	[/\\rightarrow(?![A-Za-z])/g, " → "],
-	[/\\to(?![A-Za-z])/g, " → "],
-	[/\\leftrightarrow(?![A-Za-z])/g, " ↔ "],
-	[/\\setminus(?![A-Za-z])/g, " \\ "],
-	[/\\in(?![A-Za-z])/g, " ∈ "],
-	[/\\notin(?![A-Za-z])/g, " ∉ "],
-	[/\\subset(?![A-Za-z])/g, " ⊂ "],
-	[/\\subseteq(?![A-Za-z])/g, " ⊆ "],
-	[/\\cup(?![A-Za-z])/g, " ∪ "],
-	[/\\cap(?![A-Za-z])/g, " ∩ "],
-	[/\\mid(?![A-Za-z])/g, " | "],
-	[/\\cdot(?![A-Za-z])/g, "·"],
-	[/\\times(?![A-Za-z])/g, "×"],
-	[/\\div(?![A-Za-z])/g, " ÷ "],
-	[/\\pm(?![A-Za-z])/g, "±"],
-	[/\\mp(?![A-Za-z])/g, "∓"],
-	[/\\le(?![A-Za-z])/g, " ≤ "],
-	[/\\leq(?![A-Za-z])/g, " ≤ "],
-	[/\\ge(?![A-Za-z])/g, " ≥ "],
-	[/\\geq(?![A-Za-z])/g, " ≥ "],
-	[/\\neq(?![A-Za-z])/g, " ≠ "],
-	[/\\ne(?![A-Za-z])/g, " ≠ "],
-	[/\\propto(?![A-Za-z])/g, " ∝ "],
-	[/\\sim(?![A-Za-z])/g, " ∼ "],
-	[/\\equiv(?![A-Za-z])/g, " ≡ "],
-	[/\\sum(?![A-Za-z])/g, "∑"],
-	[/\\prod(?![A-Za-z])/g, "∏"],
-	[/\\int(?![A-Za-z])/g, "∫"],
-	[/\\partial(?![A-Za-z])/g, "∂"],
-	[/\\nabla(?![A-Za-z])/g, "∇"],
-	[/\\angle(?![A-Za-z])/g, "∠"],
-	[/\\perp(?![A-Za-z])/g, " ⊥ "],
-	[/\\parallel(?![A-Za-z])/g, " ∥ "],
-	[/\\triangle(?![A-Za-z])/g, "△"],
-	[/\\infty(?![A-Za-z])/g, "∞"],
-	[/\\dots(?![A-Za-z])/g, "…"],
-	[/\\ldots(?![A-Za-z])/g, "…"],
-	[/\\cdots(?![A-Za-z])/g, "⋯"],
-	[/\\vdots(?![A-Za-z])/g, " ⋮ "],
-	[/\\ell(?![A-Za-z])/g, "ℓ"],
-	[/\\qquad(?![A-Za-z])/g, "\u2003\u2003"],
-	[/\\quad(?![A-Za-z])/g, "\u2003"],
-	[/\\[,;:!]/g, "\u2009"]
-]
+const LATIN_VAR_REGEX = /^[A-Za-z]+$/
 
-function readBracedGroup(
-	input: string,
-	openBraceIdx: number
-): readonly [string, number] {
-	if (input[openBraceIdx] !== "{") {
-		return [input[openBraceIdx] ?? "", openBraceIdx + 1]
+function renderMatrixBracketSvg(
+	env: StemMatrixEnv,
+	side: "left" | "right",
+	key: string
+): ReactNode {
+	const d = getMatrixBracketPath(env, side)
+	if (d === null) {
+		return null
 	}
-	let depth = 0
-	for (let i = openBraceIdx; i < input.length; i += 1) {
-		const ch = input[i]
-		const prev = i > openBraceIdx ? input[i - 1] : ""
-		if (ch === "{" && prev !== "\\") {
-			depth += 1
-		} else if (ch === "}" && prev !== "\\") {
-			depth -= 1
-			if (depth === 0) {
-				return [input.slice(openBraceIdx + 1, i), i + 1]
-			}
-		}
-	}
-	return [input.slice(openBraceIdx + 1), input.length]
-}
-
-function readScriptOperand(
-	input: string,
-	idx: number
-): readonly [string, number] {
-	if (input[idx] === "{") {
-		return readBracedGroup(input, idx)
-	}
-	return [input[idx] ?? "", idx + 1]
-}
-
-function normalizeLatexCommands(raw: string): string {
-	let out = raw
-	out = out.replace(/\\left\s*([|()[\]])/g, "$1")
-	out = out.replace(/\\right\s*([|()[\]])/g, "$1")
-	out = out.replace(/\\vec\s+([A-Za-z0-9])/g, "\\vec{$1}")
-	for (const [pattern, replacement] of LATEX_SYMBOL_MAP) {
-		out = out.replace(pattern, replacement)
-	}
-	out = out.replace(/ {2,}/g, " ")
-	return out
+	return (
+		<svg
+			key={key}
+			aria-hidden="true"
+			viewBox="0 0 8 40"
+			preserveAspectRatio="none"
+			className="block w-[7px] shrink-0 text-math-delim"
+		>
+			<path
+				d={d}
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="1.6"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+			/>
+		</svg>
+	)
 }
 
 function renderPlainMathRun(
 	text: string,
-	keyPrefix: string
+	keyPrefix: string,
+	inUprightText: boolean
 ): Array<ReactNode> {
-	const parts: Array<ReactNode> = []
-	let lastIdx = 0
-	let idx = 0
-	for (const match of text.matchAll(/[0-9()+=\-|.,:;<>%≈⇔⇒→↔⇌⇋∈∉⊂⊆∪∩·×÷±∓≤≥≠∝∼≡∑∏∫∂∇∠⊥∥△∞…⋯⋮°ℝℤℕℚℂ]+/g)) {
-		const start = match.index ?? 0
-		if (start > lastIdx) {
-			parts.push(text.slice(lastIdx, start))
-		}
-		const token = match[0] ?? ""
-		parts.push(
-			<span key={`${keyPrefix}-rom-${idx++}`} className="not-italic">
-				{token}
-			</span>
-		)
-		lastIdx = start + token.length
+	if (inUprightText) {
+		return [text]
 	}
-	if (lastIdx < text.length) {
-		parts.push(text.slice(lastIdx))
+	const parts: Array<ReactNode> = []
+	let idx = 0
+	for (const token of tokenizePlainMathRun(text)) {
+		if (token.kind === "plain") {
+			parts.push(token.text)
+			continue
+		}
+		if (token.kind === "num") {
+			parts.push(
+				<span
+					key={`${keyPrefix}-num-${idx++}`}
+					className="not-italic text-math-num"
+				>
+					{token.text}
+				</span>
+			)
+		} else if (token.kind === "var") {
+			parts.push(
+				<span
+					key={`${keyPrefix}-var-${idx++}`}
+					className={
+						LATIN_VAR_REGEX.test(token.text)
+							? "italic text-math-var"
+							: "not-italic text-math-var"
+					}
+				>
+					{token.text}
+				</span>
+			)
+		} else if (token.kind === "op") {
+			parts.push(
+				<span
+					key={`${keyPrefix}-op-${idx++}`}
+					className="not-italic text-math-op"
+				>
+					{token.text}
+				</span>
+			)
+		} else {
+			parts.push(
+				<span
+					key={`${keyPrefix}-del-${idx++}`}
+					className="not-italic text-math-delim"
+				>
+					{token.text}
+				</span>
+			)
+		}
 	}
 	return parts
 }
 
 export function renderFormattedLatexNodes(
 	formula: string,
-	keyPrefix: string
+	keyPrefix: string,
+	inUprightText = false
 ): Array<ReactNode> {
-	const cleaned = normalizeLatexCommands(formula)
+	const cleaned = normalizeStemLatexCommands(formula)
 	const nodes: Array<ReactNode> = []
 	let i = 0
 	let keyCounter = 0
 
 	while (i < cleaned.length) {
 		const rem = cleaned.slice(i)
+
+		const envParsed = parseMatrixEnvAt(cleaned, i)
+		if (envParsed !== null) {
+			const colCount = Math.max(
+				1,
+				...envParsed.rows.map((row) => row.length)
+			)
+			const matrixKey = `${keyPrefix}-mat-${keyCounter++}`
+			nodes.push(
+				<span
+					key={matrixKey}
+					data-math-matrix={envParsed.env}
+					className="mx-1 inline-flex max-w-full items-stretch align-middle not-italic"
+				>
+					{renderMatrixBracketSvg(envParsed.env, "left", `${matrixKey}-lb`)}
+					<span
+						className={
+							envParsed.env === "cases"
+								? "inline-grid items-center justify-items-start gap-x-3 gap-y-1 px-1.5 py-0.5"
+								: "inline-grid items-center justify-items-center gap-x-2.5 gap-y-1 px-1.5 py-0.5"
+						}
+						style={{
+							gridTemplateColumns: `repeat(${colCount}, minmax(0, auto))`
+						}}
+					>
+						{envParsed.rows.flatMap((row, rIdx) =>
+							Array.from({ length: colCount }, (_, cIdx) => (
+								<span
+									key={`${matrixKey}-r${rIdx}-c${cIdx}`}
+									className="whitespace-nowrap"
+								>
+									{renderFormattedLatexNodes(
+										row[cIdx] ?? "",
+										`${matrixKey}-cell-${rIdx}-${cIdx}`,
+										inUprightText
+									)}
+								</span>
+							))
+						)}
+					</span>
+					{renderMatrixBracketSvg(envParsed.env, "right", `${matrixKey}-rb`)}
+				</span>
+			)
+			i = envParsed.nextIndex
+			continue
+		}
+
+		const bigOpMatch = rem.match(
+			/^\\(iiint|iint|oint|int|sum|prod|lim)(?![A-Za-z])/
+		)
+		if (bigOpMatch !== null) {
+			const opName = bigOpMatch[1] ?? ""
+			const glyph = STEM_BIG_OP_GLYPHS.get(opName) ?? opName
+			const limits = readBigOpLimits(cleaned, i + bigOpMatch[0].length)
+			const opKey = `${keyPrefix}-bigop-${keyCounter++}`
+			nodes.push(
+				<span
+					key={opKey}
+					data-math-bigop={opName}
+					className="mx-0.5 inline-flex flex-col items-center justify-center align-middle leading-none not-italic"
+				>
+					{limits.upper !== null ? (
+						<span className="text-[0.68em] leading-tight">
+							{renderFormattedLatexNodes(limits.upper, `${opKey}-up`, false)}
+						</span>
+					) : null}
+					<span
+						className={
+							opName === "lim"
+								? "font-sans text-[0.95em] font-semibold not-italic text-math-command"
+								: "text-[1.25em] leading-none not-italic text-math-command"
+						}
+					>
+						{glyph}
+					</span>
+					{limits.lower !== null ? (
+						<span className="text-[0.68em] leading-tight">
+							{renderFormattedLatexNodes(limits.lower, `${opKey}-lo`, false)}
+						</span>
+					) : null}
+				</span>
+			)
+			i = limits.nextIndex
+			continue
+		}
+
+		const opNameMatch = rem.match(/^\\operatorname\s*\{/)
+		if (opNameMatch !== null) {
+			const braceIdx = i + opNameMatch[0].length - 1
+			const [innerStr, afterIdx] = readBracedGroup(cleaned, braceIdx)
+			nodes.push(
+				<span
+					key={`${keyPrefix}-op-${keyCounter++}`}
+					data-math-fn={innerStr}
+					className="not-italic text-math-fn"
+				>
+					{renderFormattedLatexNodes(
+						innerStr,
+						`${keyPrefix}-opi-${keyCounter}`,
+						true
+					)}
+				</span>
+			)
+			i = afterIdx
+			continue
+		}
 
 		// Handle \mathrm{...} or \text{...} as upright bold sans-serif text
 		const uprightMatch = rem.match(/^\\(?:mathrm|text)\s*\{/)
@@ -194,9 +252,13 @@ export function renderFormattedLatexNodes(
 			nodes.push(
 				<span
 					key={`${keyPrefix}-rm-${keyCounter++}`}
-					className="not-italic font-bold"
+					className="not-italic font-bold text-foreground"
 				>
-					{renderFormattedLatexNodes(innerStr, `${keyPrefix}-rmi-${keyCounter}`)}
+					{renderFormattedLatexNodes(
+						innerStr,
+						`${keyPrefix}-rmi-${keyCounter}`,
+						true
+					)}
 				</span>
 			)
 			i = afterIdx
@@ -211,9 +273,13 @@ export function renderFormattedLatexNodes(
 			nodes.push(
 				<span
 					key={`${keyPrefix}-bf-${keyCounter++}`}
-					className="not-italic font-bold"
+					className="not-italic font-bold text-foreground"
 				>
-					{renderFormattedLatexNodes(innerStr, `${keyPrefix}-bfi-${keyCounter}`)}
+					{renderFormattedLatexNodes(
+						innerStr,
+						`${keyPrefix}-bfi-${keyCounter}`,
+						true
+					)}
 				</span>
 			)
 			i = afterIdx
@@ -230,7 +296,11 @@ export function renderFormattedLatexNodes(
 					key={`${keyPrefix}-ovl-${keyCounter++}`}
 					className="overline"
 				>
-					{renderFormattedLatexNodes(innerStr, `${keyPrefix}-ovli-${keyCounter}`)}
+					{renderFormattedLatexNodes(
+						innerStr,
+						`${keyPrefix}-ovli-${keyCounter}`,
+						inUprightText
+					)}
 				</span>
 			)
 			i = afterIdx
@@ -264,7 +334,11 @@ export function renderFormattedLatexNodes(
 						/>
 					</svg>
 					<span>
-						{renderFormattedLatexNodes(innerStr, `${keyPrefix}-veci-${keyCounter}`)}
+						{renderFormattedLatexNodes(
+							innerStr,
+							`${keyPrefix}-veci-${keyCounter}`,
+							inUprightText
+						)}
 					</span>
 				</span>
 			)
@@ -299,7 +373,11 @@ export function renderFormattedLatexNodes(
 						/>
 					</svg>
 					<span>
-						{renderFormattedLatexNodes(innerStr, `${keyPrefix}-hati-${keyCounter}`)}
+						{renderFormattedLatexNodes(
+							innerStr,
+							`${keyPrefix}-hati-${keyCounter}`,
+							inUprightText
+						)}
 					</span>
 				</span>
 			)
@@ -313,7 +391,7 @@ export function renderFormattedLatexNodes(
 			nodes.push(
 				<span
 					key={`${keyPrefix}-ebr-${keyCounter++}`}
-					className="not-italic"
+					className="not-italic text-math-delim"
 				>
 					{escapedBraceMatch[1] ?? ""}
 				</span>
@@ -338,11 +416,19 @@ export function renderFormattedLatexNodes(
 						key={`${keyPrefix}-frac-${keyCounter++}`}
 						className="mx-0.5 inline-flex flex-col items-center align-middle text-[0.88em] leading-tight not-italic"
 					>
-						<span className="border-b border-current px-1">
-							{renderFormattedLatexNodes(numStr, `${keyPrefix}-fn-${keyCounter}`)}
+						<span className="border-b border-math-delim px-1">
+							{renderFormattedLatexNodes(
+								numStr,
+								`${keyPrefix}-fn-${keyCounter}`,
+								inUprightText
+							)}
 						</span>
 						<span className="px-1">
-							{renderFormattedLatexNodes(denStr, `${keyPrefix}-fd-${keyCounter}`)}
+							{renderFormattedLatexNodes(
+								denStr,
+								`${keyPrefix}-fd-${keyCounter}`,
+								inUprightText
+							)}
 						</span>
 					</span>
 				)
@@ -351,7 +437,81 @@ export function renderFormattedLatexNodes(
 			}
 		}
 
-		// Handle \sqrt{...}
+		const binomMatch = rem.match(/^\\binom\s*\{/)
+		if (binomMatch !== null) {
+			const firstBraceIdx = i + binomMatch[0].length - 1
+			const [topStr, afterTopIdx] = readBracedGroup(cleaned, firstBraceIdx)
+			let botStart = afterTopIdx
+			while (botStart < cleaned.length && cleaned[botStart] === " ") {
+				botStart += 1
+			}
+			if (cleaned[botStart] === "{") {
+				const [botStr, afterBotIdx] = readBracedGroup(cleaned, botStart)
+				const binomKey = `${keyPrefix}-binom-${keyCounter++}`
+				nodes.push(
+					<span
+						key={binomKey}
+						data-math-binom="true"
+						className="mx-0.5 inline-flex items-center align-middle not-italic"
+					>
+						<span className="text-[1.35em] leading-none text-math-delim">(</span>
+						<span className="inline-flex flex-col items-center px-0.5 text-[0.82em] leading-tight">
+							<span>
+								{renderFormattedLatexNodes(
+									topStr,
+									`${binomKey}-top`,
+									inUprightText
+								)}
+							</span>
+							<span>
+								{renderFormattedLatexNodes(
+									botStr,
+									`${binomKey}-bot`,
+									inUprightText
+								)}
+							</span>
+						</span>
+						<span className="text-[1.35em] leading-none text-math-delim">)</span>
+					</span>
+				)
+				i = afterBotIdx
+				continue
+			}
+		}
+
+		const nthSqrtMatch = rem.match(/^\\sqrt\s*\[([^\]]*)\]\s*\{/)
+		if (nthSqrtMatch !== null) {
+			const indexStr = nthSqrtMatch[1] ?? ""
+			const braceIdx = i + nthSqrtMatch[0].length - 1
+			const [radStr, afterRadIdx] = readBracedGroup(cleaned, braceIdx)
+			const rootKey = `${keyPrefix}-nroot-${keyCounter++}`
+			nodes.push(
+				<span
+					key={rootKey}
+					data-math-nthroot={indexStr}
+					className="inline-flex items-baseline not-italic"
+				>
+					<sup className="-mr-[0.12em] text-[0.68em] leading-none">
+						{renderFormattedLatexNodes(
+							indexStr,
+							`${rootKey}-idx`,
+							inUprightText
+						)}
+					</sup>
+					<span className="text-math-command">√</span>
+					<span className="border-t border-math-delim px-0.5 leading-tight">
+						{renderFormattedLatexNodes(
+							radStr,
+							`${rootKey}-rad`,
+							inUprightText
+						)}
+					</span>
+				</span>
+			)
+			i = afterRadIdx
+			continue
+		}
+
 		const sqrtMatch = rem.match(/^\\sqrt\s*\{/)
 		if (sqrtMatch !== null) {
 			const braceIdx = i + sqrtMatch[0].length - 1
@@ -359,15 +519,38 @@ export function renderFormattedLatexNodes(
 			nodes.push(
 				<span
 					key={`${keyPrefix}-sqrt-${keyCounter++}`}
-					className="inline-flex items-baseline"
+					className="inline-flex items-baseline not-italic"
 				>
-					<span className="not-italic">√(</span>
-					{renderFormattedLatexNodes(radStr, `${keyPrefix}-sq-${keyCounter}`)}
-					<span className="not-italic">)</span>
+					<span className="text-math-command">√</span>
+					<span className="border-t border-math-delim px-0.5 leading-tight">
+						{renderFormattedLatexNodes(
+							radStr,
+							`${keyPrefix}-sq-${keyCounter}`,
+							inUprightText
+						)}
+					</span>
 				</span>
 			)
 			i = afterRadIdx
 			continue
+		}
+
+		const fnMatch = rem.match(/^\\([a-zA-Z]+)(?![A-Za-z])/)
+		if (fnMatch !== null) {
+			const fnName = fnMatch[1] ?? ""
+			if (STEM_UPRIGHT_FUNCTIONS.has(fnName)) {
+				nodes.push(
+					<span
+						key={`${keyPrefix}-fn-${keyCounter++}`}
+						data-math-fn={fnName}
+						className="not-italic text-math-fn"
+					>
+						{fnName}
+					</span>
+				)
+				i += fnMatch[0].length
+				continue
+			}
 		}
 
 		// Handle empty base "{}" before subscript/superscript (e.g. {}_Z^AX)
@@ -380,27 +563,42 @@ export function renderFormattedLatexNodes(
 		if (cleaned[i] === "{") {
 			const [inner, nextIdx] = readBracedGroup(cleaned, i)
 			nodes.push(
-				...renderFormattedLatexNodes(inner, `${keyPrefix}-grp-${keyCounter++}`)
+				...renderFormattedLatexNodes(
+					inner,
+					`${keyPrefix}-grp-${keyCounter++}`,
+					inUprightText
+				)
 			)
 			i = nextIdx
 			continue
 		}
 
 		// Handle subscript _ (including vertically stacked _{sub}^{sup})
-		if (cleaned[i] === "_") {
+		if (cleaned[i] === "_" && i + 1 < cleaned.length) {
 			const [subStr, afterSubIdx] = readScriptOperand(cleaned, i + 1)
-			if (cleaned[afterSubIdx] === "^") {
-				const [supStr, afterSupIdx] = readScriptOperand(cleaned, afterSubIdx + 1)
+			if (cleaned[afterSubIdx] === "^" && afterSubIdx + 1 < cleaned.length) {
+				const [supStr, afterSupIdx] = readScriptOperand(
+					cleaned,
+					afterSubIdx + 1
+				)
 				nodes.push(
 					<span
 						key={`${keyPrefix}-subsup-${keyCounter++}`}
 						className="mx-[0.05em] inline-flex flex-col items-end justify-center align-middle text-[0.72em] leading-[1.05] not-italic"
 					>
 						<span>
-							{renderFormattedLatexNodes(supStr, `${keyPrefix}-sp-${keyCounter}`)}
+							{renderFormattedLatexNodes(
+								supStr,
+								`${keyPrefix}-sp-${keyCounter}`,
+								inUprightText
+							)}
 						</span>
 						<span>
-							{renderFormattedLatexNodes(subStr, `${keyPrefix}-sb-${keyCounter}`)}
+							{renderFormattedLatexNodes(
+								subStr,
+								`${keyPrefix}-sb-${keyCounter}`,
+								inUprightText
+							)}
 						</span>
 					</span>
 				)
@@ -409,7 +607,11 @@ export function renderFormattedLatexNodes(
 			}
 			nodes.push(
 				<sub key={`${keyPrefix}-sub-${keyCounter++}`} className="not-italic">
-					{renderFormattedLatexNodes(subStr, `${keyPrefix}-sb-${keyCounter}`)}
+					{renderFormattedLatexNodes(
+						subStr,
+						`${keyPrefix}-sb-${keyCounter}`,
+						inUprightText
+					)}
 				</sub>
 			)
 			i = afterSubIdx
@@ -417,20 +619,31 @@ export function renderFormattedLatexNodes(
 		}
 
 		// Handle superscript ^ (including vertically stacked ^{sup}_{sub})
-		if (cleaned[i] === "^") {
+		if (cleaned[i] === "^" && i + 1 < cleaned.length) {
 			const [supStr, afterSupIdx] = readScriptOperand(cleaned, i + 1)
-			if (cleaned[afterSupIdx] === "_") {
-				const [subStr, afterSubIdx] = readScriptOperand(cleaned, afterSupIdx + 1)
+			if (cleaned[afterSupIdx] === "_" && afterSupIdx + 1 < cleaned.length) {
+				const [subStr, afterSubIdx] = readScriptOperand(
+					cleaned,
+					afterSupIdx + 1
+				)
 				nodes.push(
 					<span
 						key={`${keyPrefix}-supsub-${keyCounter++}`}
 						className="mx-[0.05em] inline-flex flex-col items-end justify-center align-middle text-[0.72em] leading-[1.05] not-italic"
 					>
 						<span>
-							{renderFormattedLatexNodes(supStr, `${keyPrefix}-sp-${keyCounter}`)}
+							{renderFormattedLatexNodes(
+								supStr,
+								`${keyPrefix}-sp-${keyCounter}`,
+								inUprightText
+							)}
 						</span>
 						<span>
-							{renderFormattedLatexNodes(subStr, `${keyPrefix}-sb-${keyCounter}`)}
+							{renderFormattedLatexNodes(
+								subStr,
+								`${keyPrefix}-sb-${keyCounter}`,
+								inUprightText
+							)}
 						</span>
 					</span>
 				)
@@ -439,7 +652,11 @@ export function renderFormattedLatexNodes(
 			}
 			nodes.push(
 				<sup key={`${keyPrefix}-sup-${keyCounter++}`} className="not-italic">
-					{renderFormattedLatexNodes(supStr, `${keyPrefix}-sp-${keyCounter}`)}
+					{renderFormattedLatexNodes(
+						supStr,
+						`${keyPrefix}-sp-${keyCounter}`,
+						inUprightText
+					)}
 				</sup>
 			)
 			i = afterSupIdx
@@ -463,7 +680,7 @@ export function renderFormattedLatexNodes(
 				nodes.push(
 					<span
 						key={`${keyPrefix}-cmd-${keyCounter++}`}
-						className="not-italic"
+						className="not-italic text-math-command"
 					>
 						{cmdMatch[1] ?? ""}
 					</span>
@@ -475,7 +692,8 @@ export function renderFormattedLatexNodes(
 		nodes.push(
 			...renderPlainMathRun(
 				cleaned.slice(i, runEnd),
-				`${keyPrefix}-run-${keyCounter++}`
+				`${keyPrefix}-run-${keyCounter++}`,
+				inUprightText
 			)
 		)
 		i = runEnd
@@ -484,18 +702,18 @@ export function renderFormattedLatexNodes(
 	return nodes
 }
 
-const HTML_ENTITY_DECODE_MAP: Readonly<Record<string, string>> = {
-	amp: "&",
-	lt: "<",
-	gt: ">",
-	quot: '"',
-	apos: "'",
-	colon: ":",
-	sol: "/",
-	bsol: "\\",
-	tab: "\t",
-	newline: "\n"
-}
+const HTML_ENTITY_DECODE_MAP = new Map<string, string>([
+	["amp", "&"],
+	["lt", "<"],
+	["gt", ">"],
+	["quot", '"'],
+	["apos", "'"],
+	["colon", ":"],
+	["sol", "/"],
+	["bsol", "\\"],
+	["tab", "\t"],
+	["newline", "\n"]
+])
 
 const decodeMarkdownUrlEntities = (raw: string): string => {
 	let current = raw
@@ -514,7 +732,7 @@ const decodeMarkdownUrlEntities = (raw: string): string => {
 					: match
 			})
 			.replace(/&([a-z]+);?/gi, (match, name: string) => {
-				const mapped = HTML_ENTITY_DECODE_MAP[name.toLowerCase()]
+				const mapped = HTML_ENTITY_DECODE_MAP.get(name.toLowerCase())
 				return mapped ?? match
 			})
 		if (next === current) {
@@ -740,7 +958,7 @@ function renderProseWithMathAndImages(
 			elements.push(
 				<div
 					key={`${prefix}-disp-${count++}`}
-					className="my-2 overflow-x-auto font-sans font-bold not-italic text-foreground"
+					className="my-2 max-w-full overflow-x-auto font-serif text-[1.05em] font-semibold not-italic text-foreground"
 					data-math-display={formula}
 				>
 					{renderFormattedLatexNodes(formula, `${prefix}-d-${count}`)}
@@ -751,7 +969,7 @@ function renderProseWithMathAndImages(
 			elements.push(
 				<span
 					key={`${prefix}-inl-${count++}`}
-					className="font-sans font-bold not-italic text-foreground"
+					className="inline-flex max-w-full items-center overflow-x-auto align-middle font-sans font-bold not-italic text-foreground"
 					data-math-inline={formula}
 				>
 					{renderFormattedLatexNodes(formula, `${prefix}-i-${count}`)}
@@ -1200,12 +1418,12 @@ interface Chem2DBondSegment {
 	readonly order: 1 | 2 | 3
 }
 
-const parseSmilesTo2DLayout = (
-	smiles: string
-): {
+interface Smiles2DLayout {
 	readonly atoms: ReadonlyArray<Chem2DAtomPoint>
 	readonly bonds: ReadonlyArray<Chem2DBondSegment>
-} => {
+}
+
+const parseSmilesTo2DLayout = (smiles: string): Smiles2DLayout => {
 	const rawAtoms: Array<{ symbol: string; x: number; y: number }> = []
 	const rawBonds: Array<{ from: number; to: number; order: 1 | 2 | 3 }> = []
 	const branchStack: Array<{ atomIdx: number; angleDeg: number }> = []

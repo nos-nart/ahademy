@@ -63,6 +63,13 @@ describe("@ahademy/tailwind nos-ui theme and typography", () => {
 		expect(css.match(/--color-primary-elevate:/g)).toHaveLength(2)
 		expect(css.match(/--color-accent-ink:/g)).toHaveLength(2)
 		expect(css.match(/--color-paper-warm:/g)).toHaveLength(2)
+		expect(css.match(/--color-math-command:/g)).toHaveLength(2)
+		expect(css.match(/--color-math-fn:/g)).toHaveLength(2)
+		expect(css.match(/--color-math-var:/g)).toHaveLength(2)
+		expect(css.match(/--color-math-num:/g)).toHaveLength(2)
+		expect(css.match(/--color-math-op:/g)).toHaveLength(2)
+		expect(css.match(/--color-math-delim:/g)).toHaveLength(2)
+
 		const elevateDeclarations = [
 			...css.matchAll(/--color-elevate:\s*([^;]+);/g)
 		].map((match) => match[1]?.trim() ?? "")

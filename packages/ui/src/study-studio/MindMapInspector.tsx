@@ -209,7 +209,7 @@ function useSyncedInputRef(
 			if (input === null) {
 				return
 			}
-			if (typeof document !== "undefined" && document.activeElement === input) {
+			if (globalThis.document !== undefined && globalThis.document.activeElement === input) {
 				return
 			}
 			if (input.value !== expectedValue) {
@@ -430,14 +430,15 @@ export function MindMapInspector({
 
 	const editorBody = (
 		<div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-			<div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/80 bg-background px-5 pt-3 pb-2">
-				<span className="shrink-0 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+			<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border/80 bg-background px-4 pt-3 pb-2">
+				<span className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
 					{copy.notesHeading}
 				</span>
 				<ButtonGroup
 					role="group"
 					aria-label={copy.notesHeading}
 					data-slot="mind-map-inspector-mode-toggle"
+					className="shrink-0"
 				>
 					<Button
 						type="button"
@@ -445,7 +446,7 @@ export function MindMapInspector({
 						aria-pressed={inspectorViewMode === "write"}
 						variant="outline"
 						className={cn(
-							"h-7 gap-1.5 px-2.5 text-[11px] active:not-disabled:translate-y-0",
+							"h-7 gap-1 px-2 text-[11px] whitespace-nowrap active:not-disabled:translate-y-0",
 							inspectorViewMode === "write"
 								? "z-10 border-primary-border/80 bg-primary/12 font-semibold text-foreground hover:not-disabled:bg-primary/15 hover:not-disabled:text-foreground"
 								: "font-medium text-muted-foreground hover:not-disabled:text-foreground"
@@ -469,7 +470,7 @@ export function MindMapInspector({
 						aria-pressed={inspectorViewMode === "preview"}
 						variant="outline"
 						className={cn(
-							"h-7 gap-1.5 px-2.5 text-[11px] active:not-disabled:translate-y-0",
+							"h-7 gap-1 px-2 text-[11px] whitespace-nowrap active:not-disabled:translate-y-0",
 							inspectorViewMode === "preview"
 								? "z-10 border-primary-border/80 bg-primary/12 font-semibold text-foreground hover:not-disabled:bg-primary/15 hover:not-disabled:text-foreground"
 								: "font-medium text-muted-foreground hover:not-disabled:text-foreground"
