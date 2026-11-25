@@ -368,8 +368,16 @@ export const AHADEMY_OXLINT_RULES = {
   "automation/require-approved-ui-primitives": [
     "error",
     {
-      applicationPathMarkers: ["/apps/web/src/", "/packages/ui/src/study-studio/"],
+      applicationPathMarkers: [
+        "/apps/web/src/",
+        "/packages/ui/src/study-studio/",
+        "/packages/ui/src/stem/",
+      ],
       bannedElements: ["select"],
+      bannedRoles: {
+        toolbar: "UiToolbar from @ahademy/ui",
+        radiogroup: "UiRadioGroup or UiSegmentedControl from @ahademy/ui",
+      },
       bannedClassTokens: [
         "rounded-md",
         "rounded-lg",

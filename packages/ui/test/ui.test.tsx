@@ -907,6 +907,54 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(uiPrimitiveReports[0]).toContain('Avoid "rounded-lg"')
 		expect(uiPrimitiveReports[1]).toContain('Avoid "shadow-lg"')
 
+		expect(uiPrimitiveOpts?.applicationPathMarkers).toContain(
+			"/packages/ui/src/stem/"
+		)
+		const stemRoleReports: Array<string> = []
+		const stemRoleVisitors = ahademyOxlintPlugin.rules[
+			"require-approved-ui-primitives"
+		].create({
+			filename: "/repo/packages/ui/src/stem/StemMarkdownEditor.tsx",
+			options: [uiPrimitiveOpts],
+			sourceCode: {
+				getScope: () => ({ set: new Map(), upper: null })
+			},
+			report: ({ message }) => {
+				stemRoleReports.push(message)
+			}
+		})
+		stemRoleVisitors.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "div" },
+			attributes: [
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "role" },
+					value: { type: "Literal", value: "toolbar" }
+				},
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "className" },
+					value: { type: "Literal", value: "rounded-lg" }
+				}
+			]
+		})
+		stemRoleVisitors.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "div" },
+			attributes: [
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "role" },
+					value: { type: "Literal", value: "radiogroup" }
+				}
+			]
+		})
+		expect(stemRoleReports).toEqual([
+			'Avoid "rounded-lg" in app UI; use @ahademy/ui tokens (rounded, rounded-sm, rounded-full for dots/avatars, and elevate / elevate-muted / elevate-primary for shadows) to match packages/ui.',
+			'Avoid hand-rolling role="toolbar" on <div>; use UiToolbar from @ahademy/ui instead.',
+			'Avoid hand-rolling role="radiogroup" on <div>; use UiRadioGroup or UiSegmentedControl from @ahademy/ui instead.'
+		])
 	})
 
 	it("renders VirtualizedSchoolCombobox with province selector, grade-stage filtering, multi-level K-12 schools, and @tanstack/react-virtual windowing", () => {

@@ -3,6 +3,7 @@ import { isOxlintNode as isNode, type OxlintRule as Rule } from "#oxlint-types";
 interface Options {
   readonly applicationPathMarkers?: ReadonlyArray<string>;
   readonly bannedElements?: ReadonlyArray<string>;
+  readonly bannedRoles?: Readonly<Record<string, string>>;
   readonly bannedClassTokens?: ReadonlyArray<string>;
   readonly legacyMaxClassTokenViolations?: Readonly<Record<string, number>>;
   readonly linkModule?: string;
@@ -134,6 +135,10 @@ const rule: Rule = {
             type: "array",
             items: { type: "string" },
           },
+          bannedRoles: {
+            type: "object",
+            additionalProperties: { type: "string" },
+          },
           bannedClassTokens: {
             type: "array",
             items: { type: "string" },
@@ -153,6 +158,7 @@ const rule: Rule = {
     const options = (context.options[0] ?? {}) as Options;
     const applicationPathMarkers = options.applicationPathMarkers ?? ["/applications/"];
     const bannedIntrinsicElements = new Set(options.bannedElements ?? ["button", "form"]);
+    const bannedRoles = options.bannedRoles ?? {};
     const bannedClassTokens = new Set(options.bannedClassTokens ?? []);
     const maxClassTokenViolations = resolveLegacyClassTokenLimit(
       filename,
@@ -223,6 +229,36 @@ const rule: Rule = {
 
         if (node.name.type !== "JSXIdentifier") {
           return;
+        }
+
+        const isIntrinsicElement =
+          node.name.name.length > 0 && node.name.name[0] === node.name.name[0]?.toLowerCase();
+        if (isIntrinsicElement && Array.isArray(node.attributes)) {
+          for (const attr of node.attributes) {
+            if (
+              attr.type === "JSXAttribute" &&
+              "name" in attr &&
+              typeof attr.name === "object" &&
+              attr.name !== null &&
+              "type" in attr.name &&
+              attr.name.type === "JSXIdentifier" &&
+              "name" in attr.name &&
+              attr.name.name === "role" &&
+              "value" in attr &&
+              isNode(attr["value"]) &&
+              attr["value"].type === "Literal" &&
+              typeof attr["value"]["value"] === "string"
+            ) {
+              const roleName = attr["value"]["value"];
+              const replacement = bannedRoles[roleName];
+              if (replacement !== undefined) {
+                context.report({
+                  node: attr,
+                  message: `Avoid hand-rolling role="${roleName}" on <${node.name.name}>; use ${replacement} instead.`,
+                });
+              }
+            }
+          }
         }
 
         if (node.name.name === "Card" && Array.isArray(node.attributes)) {
