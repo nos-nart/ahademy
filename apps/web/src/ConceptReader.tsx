@@ -41,8 +41,7 @@ import {
 	Field,
 	Input,
 	StemMarkdownRenderer,
-	SubjectIcon,
-	Textarea
+	SubjectIcon
 } from "@ahademy/ui"
 import { useAtom } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
@@ -54,6 +53,7 @@ import {
 } from "./domains/curriculum/study-studio"
 import { useI18n } from "./i18n"
 import { InteractiveLabDrill } from "./InteractiveLabDrill"
+import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
 import {
 	EMPTY_COMMUNITY_VIEW_DATA,
 	EMPTY_PROGRESS_VIEW_DATA,
@@ -574,11 +574,14 @@ function ConceptReaderBody({
 									/>
 								</Field>
 								<Field label="Các bước tư duy ngược và lời giải" required>
-									<Textarea
-										aria-label="Các bước tư duy ngược và lời giải"
-										placeholder="Mô tả bước suy luận ngược và lời giải chi tiết (hỗ trợ KaTeX $...$)..."
+									<LazyStemMarkdownEditor
+										docId={`contribute-method-${pack.conceptId}`}
+										variant="composer"
+										locale={locale}
+										ariaLabel="Các bước tư duy ngược và lời giải"
+										placeholder="Mô tả bước suy luận ngược và lời giải chi tiết (hỗ trợ $...$)..."
 										value={draftSolutionSteps}
-										onChange={(e) => setDraftSolutionSteps(e.currentTarget.value)}
+										onChange={setDraftSolutionSteps}
 									/>
 								</Field>
 								{draftProblemTypeTitle.trim().length === 0 ||
@@ -1682,6 +1685,7 @@ function ConceptReaderBody({
 													>
 														<Input
 															data-slot="practice-short-answer-input"
+															inputMode="decimal"
 															aria-label={`Nhập đáp số cho ${exercise.title}`}
 															placeholder={t.exam.shortAnswerPlaceholder}
 															className="max-w-xs"
@@ -2137,11 +2141,22 @@ function ConceptReaderBody({
 										</Button>
 									))}
 								</div>
-								<Textarea
-									aria-label={t.conceptReader.feedbackCommentPlaceholder}
+								<LazyStemMarkdownEditor
+									docId={`lesson-feedback-${pack.conceptId}`}
+									variant="composer"
+									deferUntilFocus
+									locale={locale}
+									mentionItems={(pack.problemTypes ?? []).map((pt) => ({
+										id: pt.typeId,
+										label: pt.title,
+										insertText: `**${pt.title}**`,
+										badge: pack.conceptId,
+										keywords: [pt.typeId, pt.title]
+									}))}
+									ariaLabel={t.conceptReader.feedbackCommentPlaceholder}
 									placeholder={t.conceptReader.feedbackCommentPlaceholder}
 									value={feedbackComment}
-									onChange={(e) => setFeedbackComment(e.currentTarget.value)}
+									onChange={setFeedbackComment}
 								/>
 								<Button
 									type="button"

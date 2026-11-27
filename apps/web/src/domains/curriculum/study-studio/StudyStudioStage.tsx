@@ -23,15 +23,16 @@ import {
 	Badge,
 	Button,
 	FlashcardDeckViewer,
-	Input,
 	InputGroup,
 	MindMapTreeViewer,
-	RapidQuizViewer
+	RapidQuizViewer,
+	StemMarkdownRenderer
 } from "@ahademy/ui"
 import { AsyncResult } from "effect/reactivity"
 import { type ReactNode, useMemo, useRef } from "react"
 import { useI18n } from "../../../i18n"
 import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
+import { LazyStemMarkdownEditor } from "../../../shared/LazyStemMarkdownEditor"
 import {
 	clearStoredMindMapForConcept,
 	deleteStudioCustomFlashcardInAtoms,
@@ -261,20 +262,59 @@ export function StudyStudioStage({
 							<Badge variant="outline">{t.studio.storageDb}</Badge>
 						</div>
 
-						<div className="grid gap-2 sm:grid-cols-2">
-							<Input
-								data-slot="studio-custom-flashcard-front"
-								value={customCardFront}
-								onChange={(e) => onUpdateCustomCardFront(e.target.value)}
-								placeholder={t.studio.customFrontPlaceholder}
-							/>
-							<Input
-								data-slot="studio-custom-flashcard-back"
-								value={customCardBack}
-								onChange={(e) => onUpdateCustomCardBack(e.target.value)}
-								placeholder={t.studio.customBackPlaceholder}
-							/>
+						<div className="grid gap-2.5 sm:grid-cols-2">
+							<div className="space-y-1">
+								<p className="text-[11px] font-semibold text-muted-foreground">
+									{t.editor.flashcardFrontLabel}
+								</p>
+								<LazyStemMarkdownEditor
+									docId={`studio-flashcard-front-${pack.conceptId}`}
+									dataSlot="studio-custom-flashcard-front"
+									variant="inline"
+									locale={locale}
+									value={customCardFront}
+									onChange={onUpdateCustomCardFront}
+									placeholder={t.studio.customFrontPlaceholder}
+									ariaLabel={t.editor.flashcardFrontLabel}
+								/>
+							</div>
+							<div className="space-y-1">
+								<p className="text-[11px] font-semibold text-muted-foreground">
+									{t.editor.flashcardBackLabel}
+								</p>
+								<LazyStemMarkdownEditor
+									docId={`studio-flashcard-back-${pack.conceptId}`}
+									dataSlot="studio-custom-flashcard-back"
+									variant="inline"
+									locale={locale}
+									value={customCardBack}
+									onChange={onUpdateCustomCardBack}
+									placeholder={t.studio.customBackPlaceholder}
+									ariaLabel={t.editor.flashcardBackLabel}
+								/>
+							</div>
 						</div>
+
+						{customCardFront.trim().length > 0 ||
+						customCardBack.trim().length > 0 ? (
+							<div
+								data-slot="studio-custom-flashcard-preview"
+								className="grid gap-2 rounded border border-border/80 bg-background p-2.5 text-xs sm:grid-cols-2"
+							>
+								<div className="space-y-0.5">
+									<p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+										{t.editor.flashcardPreviewHeading} · {t.editor.flashcardFrontLabel}
+									</p>
+									<StemMarkdownRenderer markdown={customCardFront} />
+								</div>
+								<div className="space-y-0.5 border-t border-border/60 pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-2.5">
+									<p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+										{t.editor.flashcardBackLabel}
+									</p>
+									<StemMarkdownRenderer markdown={customCardBack} />
+								</div>
+							</div>
+						) : null}
 
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div className="flex flex-wrap items-center gap-1.5">
@@ -347,14 +387,13 @@ export function StudyStudioStage({
 											key={card.cardId}
 											className="flex items-center justify-between gap-2 rounded border border-border bg-background px-2.5 py-1.5 text-xs"
 										>
-											<div className="min-w-0 flex-1 truncate">
-												<span className="font-semibold text-foreground">
-													{card.frontMarkdown}
-												</span>
-												<span className="mx-1.5 text-muted-foreground">•</span>
-												<span className="text-muted-foreground">
-													{card.backMarkdown}
-												</span>
+											<div className="min-w-0 flex-1 space-y-0.5">
+												<div className="font-semibold text-foreground">
+													<StemMarkdownRenderer markdown={card.frontMarkdown} />
+												</div>
+												<div className="text-muted-foreground">
+													<StemMarkdownRenderer markdown={card.backMarkdown} />
+												</div>
 											</div>
 											<Button
 												type="button"

@@ -43,6 +43,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { ExamWhiteboardScratchpad } from "./domains/curriculum/study-studio/ExamWhiteboardScratchpad"
 import { useI18n } from "./i18n"
+import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
 import {
 	formatSubmittedAnswerLabel,
 	recordSubmittedExamAsCommunityVotesInAtoms,
@@ -193,6 +194,7 @@ function QuestionCommunityAnswerVotingBox({
 	readonly proposals: ReadonlyArray<ExamQuestionAnswerProposal>
 }) {
 	const registry = useAhademyAtomRegistry()
+	const { locale, t } = useI18n()
 	const [answerInput, setAnswerInput] = useState(() =>
 		ExamQuestion.match(question, {
 			MultipleChoiceQuestion: () => "A",
@@ -273,9 +275,11 @@ function QuestionCommunityAnswerVotingBox({
 										</span>
 									</div>
 									{prop.explanationMarkdown.trim().length > 0 ? (
-										<p className="text-muted-foreground">
-											{prop.explanationMarkdown}
-										</p>
+										<div className="text-muted-foreground">
+											<StemMarkdownRenderer
+												markdown={prop.explanationMarkdown}
+											/>
+										</div>
 									) : null}
 								</div>
 								<Button
@@ -321,6 +325,9 @@ function QuestionCommunityAnswerVotingBox({
 				) : (
 					<Input
 						className="h-8 w-44 text-xs"
+						inputMode={
+							question._tag === "ShortResponseQuestion" ? "decimal" : undefined
+						}
 						placeholder={
 							question._tag === "TrueFalseClusterQuestion"
 								? "a:Đ, b:S, c:Đ, d:S"
@@ -330,12 +337,19 @@ function QuestionCommunityAnswerVotingBox({
 						onChange={(e) => setAnswerInput(e.target.value)}
 					/>
 				)}
-				<Input
-					className="h-8 min-w-48 flex-1 text-xs"
-					placeholder="Giải thích ngắn / cách bấm máy (tùy chọn)..."
-					value={explanationInput}
-					onChange={(e) => setExplanationInput(e.target.value)}
-				/>
+				<div className="min-w-48 flex-1">
+					<LazyStemMarkdownEditor
+						docId={`exam-proposal-${question.questionId}`}
+						variant="composer"
+						deferUntilFocus
+						locale={locale}
+						value={explanationInput}
+						onChange={setExplanationInput}
+						onSubmit={handleSubmitProposal}
+						placeholder={t.editor.examProposalExplanationPlaceholder}
+						ariaLabel={t.editor.examProposalExplanationAria}
+					/>
+				</div>
 				<Button
 					type="button"
 					size="xs"
@@ -818,6 +832,7 @@ function InProgressView({
 													<Input
 														key={sr.questionId}
 														data-slot="exam-short-answer-input"
+														inputMode="decimal"
 														aria-label={t.exam.shortAnswerAria}
 														placeholder={t.exam.shortAnswerPlaceholder}
 														defaultValue={rawVal}

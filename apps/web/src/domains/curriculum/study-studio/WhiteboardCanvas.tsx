@@ -6,8 +6,8 @@ import {
 	type WhiteboardElement,
 	type WhiteboardScene
 } from "@ahademy/domain"
-import { toSvgSafeId } from "@ahademy/ui"
-import { type ReactNode, useId } from "react"
+import { hasRenderableMath, StemMarkdownRenderer, toSvgSafeId } from "@ahademy/ui"
+import { memo, type ReactNode, useId } from "react"
 import {
 	COLOR_LABEL_CSS,
 	COLOR_STROKE_CSS,
@@ -41,6 +41,43 @@ function getCachedWhiteboardElementPaths(
 	elementPathsCache.set(element, described)
 	return described
 }
+
+const WhiteboardMathLabel = memo(function WhiteboardMathLabel({
+	text,
+	width,
+	height,
+	fontSize,
+	stroke
+}: {
+	readonly text: string
+	readonly width: number
+	readonly height: number
+	readonly fontSize: number
+	readonly stroke: string
+}) {
+	return (
+		<foreignObject
+			x={0}
+			y={0}
+			width={Math.max(width + 48, 220)}
+			height={Math.max(height + 32, fontSize * 2.4)}
+			className="pointer-events-none select-none overflow-visible"
+		>
+			<div
+				data-slot="whiteboard-math-label"
+				style={{
+					color: stroke,
+					fontSize: `${fontSize}px`,
+					lineHeight: 1.25,
+					contain: "layout style"
+				}}
+				className="pointer-events-none inline-block select-none font-semibold"
+			>
+				<StemMarkdownRenderer markdown={text} />
+			</div>
+		</foreignObject>
+	)
+})
 
 const DOT_GRID_TIERS = [
 	{ multiplier: 1, radius: 1.05, maxOpacity: 0.22 },
@@ -381,6 +418,12 @@ export function WhiteboardCanvas({
 									? `rotate(${element.angle} ${cx} ${cy}) translate(${element.x} ${element.y})`
 									: `translate(${element.x} ${element.y})`
 							const lines = element.text.split("\n")
+							const isDraftText =
+								draftElementId !== undefined &&
+								draftElementId !== null &&
+								element.id === draftElementId
+							const showMathLabel =
+								!isDraftText && hasRenderableMath(element.text)
 							return (
 								<g
 									key={element.id}
@@ -388,28 +431,38 @@ export function WhiteboardCanvas({
 									transform={textTransform}
 									opacity={effectiveOpacity}
 								>
-									<text
-										x={0}
-										y={element.fontSize}
-										fontSize={element.fontSize}
-										fill={stroke}
-										className="font-mono font-semibold"
-									>
-										{lines.length === 1
-											? element.text
-											: lines.map((line, idx) => (
-													<tspan
-														key={`${idx}-${line}`}
-														x={0}
-														y={
-															element.fontSize +
-															idx * element.fontSize * 1.25
-														}
-													>
-														{line}
-													</tspan>
-												))}
-									</text>
+									{showMathLabel ? (
+										<WhiteboardMathLabel
+											text={element.text}
+											width={w}
+											height={h}
+											fontSize={element.fontSize}
+											stroke={stroke}
+										/>
+									) : (
+										<text
+											x={0}
+											y={element.fontSize}
+											fontSize={element.fontSize}
+											fill={stroke}
+											className="font-mono font-semibold"
+										>
+											{lines.length === 1
+												? element.text
+												: lines.map((line, idx) => (
+														<tspan
+															key={`${idx}-${line}`}
+															x={0}
+															y={
+																element.fontSize +
+																idx * element.fontSize * 1.25
+															}
+														>
+															{line}
+														</tspan>
+													))}
+										</text>
+									)}
 								</g>
 							)
 						}

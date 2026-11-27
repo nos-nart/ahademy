@@ -29,11 +29,11 @@ import {
 	TableCell,
 	TableHead,
 	TableHeader,
-	TableRow,
-	Textarea
+	TableRow
 } from "@ahademy/ui"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useI18n } from "./i18n"
+import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
 
 export interface CommunityForumProps {
 	readonly threads: ReadonlyArray<ThreadWithReplies>
@@ -85,6 +85,25 @@ export function CommunityForum({
 	onReplyToThread
 }: CommunityForumProps) {
 	const { locale, t } = useI18n()
+	const mentionItems = useMemo(
+		() => [
+			...topExplainers.map((entry) => ({
+				id: `user-${entry.userId}`,
+				label: entry.userId,
+				insertText: `@${entry.userId}`,
+				badge: `#${entry.rank}`,
+				keywords: [entry.userId, `rank ${entry.rank}`]
+			})),
+			...communityAnalogies.slice(0, 8).map((analogy) => ({
+				id: `analogy-${analogy.analogyId}`,
+				label: analogy.title,
+				insertText: `**${analogy.title}**`,
+				badge: analogy.conceptId,
+				keywords: [analogy.conceptId, analogy.title]
+			}))
+		],
+		[topExplainers, communityAnalogies]
+	)
 	const activeProfile =
 		currentUserProfile ??
 		createDefaultUserAcademicProfile(UserId.makeUnsafe("guest"))
@@ -224,11 +243,15 @@ export function CommunityForum({
 									/>
 								</Field>
 								<Field label={t.community.bodyInputAria} required>
-									<Textarea
-										aria-label={t.community.bodyInputAria}
+									<LazyStemMarkdownEditor
+										docId="community-new-question"
+										variant="composer"
+										locale={locale}
+										mentionItems={mentionItems}
+										ariaLabel={t.community.bodyInputAria}
 										placeholder={t.community.bodyInputPlaceholder}
 										value={draftBody}
-										onChange={(e) => setDraftBody(e.currentTarget.value)}
+										onChange={setDraftBody}
 									/>
 								</Field>
 							</div>
@@ -522,14 +545,18 @@ export function CommunityForum({
 													</Badge>
 												</div>
 												<Field label={t.community.everydayAnalogyLabel} required>
-													<Textarea
-														aria-label={`${t.community.replyAnalogyAriaPrefix} ${thread.threadId}`}
+													<LazyStemMarkdownEditor
+														docId={`community-reply-analogy-${thread.threadId}`}
+														variant="composer"
+														deferUntilFocus
+														locale={locale}
+														mentionItems={mentionItems}
+														ariaLabel={`${t.community.replyAnalogyAriaPrefix} ${thread.threadId}`}
 														placeholder={t.community.replyAnalogyPlaceholder}
 														value={
 															replyDrafts[thread.threadId]?.analogyMarkdown ?? ""
 														}
-														onChange={(e) => {
-															const value = e.currentTarget.value
+														onChange={(value) => {
 															setReplyDrafts((prev) => ({
 																...prev,
 																[thread.threadId]: {
@@ -543,15 +570,19 @@ export function CommunityForum({
 													/>
 												</Field>
 												<Field label={t.community.backwardHintLabel} required>
-													<Textarea
-														aria-label={`${t.community.replyHintAriaPrefix} ${thread.threadId}`}
+													<LazyStemMarkdownEditor
+														docId={`community-reply-hint-${thread.threadId}`}
+														variant="composer"
+														deferUntilFocus
+														locale={locale}
+														mentionItems={mentionItems}
+														ariaLabel={`${t.community.replyHintAriaPrefix} ${thread.threadId}`}
 														placeholder={t.community.replyHintPlaceholder}
 														value={
 															replyDrafts[thread.threadId]
 																?.backwardHintMarkdown ?? ""
 														}
-														onChange={(e) => {
-															const value = e.currentTarget.value
+														onChange={(value) => {
 															setReplyDrafts((prev) => ({
 																...prev,
 																[thread.threadId]: {

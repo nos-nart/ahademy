@@ -1067,6 +1067,31 @@ export interface I18nMessages {
 		readonly submitStudentButton: string
 		readonly submitTeacherButton: string
 	}
+	readonly editor: {
+		readonly insertMathAria: string
+		readonly flashcardFrontLabel: string
+		readonly flashcardBackLabel: string
+		readonly flashcardPreviewHeading: string
+		readonly examEditQuestionBtn: string
+		readonly examSaveQuestionBtn: string
+		readonly examCancelEditBtn: string
+		readonly examQuestionPromptLabel: string
+		readonly examQuestionExplanationLabel: string
+		readonly examOptionLabelFormat: (letter: string) => string
+		readonly examStatementLabelFormat: (letter: string) => string
+		readonly examExpectedNumericLabel: string
+		readonly examToleranceLabel: string
+		readonly examQuestionSavedBanner: string
+		readonly examProposalExplanationAria: string
+		readonly examProposalExplanationPlaceholder: string
+		readonly lessonMcqOptionsLabel: string
+		readonly lessonTfStatementsLabel: string
+		readonly paletteSearchPlaceholder: string
+		readonly paletteSearchAria: string
+		readonly paletteCategoryAria: string
+		readonly paletteRecentLabel: string
+		readonly paletteEmptyLabel: string
+	}
 }
 
 export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => {
@@ -2291,6 +2316,40 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			nextButton: m.onboarding_next_button({}, opt),
 			submitStudentButton: m.onboarding_submit_student_button({}, opt),
 			submitTeacherButton: m.onboarding_submit_teacher_button({}, opt)
+		},
+		editor: {
+			insertMathAria: m.editor_insert_math_aria({}, opt),
+			flashcardFrontLabel: m.editor_flashcard_front_label({}, opt),
+			flashcardBackLabel: m.editor_flashcard_back_label({}, opt),
+			flashcardPreviewHeading: m.editor_flashcard_preview_heading({}, opt),
+			examEditQuestionBtn: m.editor_exam_edit_question_btn({}, opt),
+			examSaveQuestionBtn: m.editor_exam_save_question_btn({}, opt),
+			examCancelEditBtn: m.editor_exam_cancel_edit_btn({}, opt),
+			examQuestionPromptLabel: m.editor_exam_question_prompt_label({}, opt),
+			examQuestionExplanationLabel: m.editor_exam_question_explanation_label(
+				{},
+				opt
+			),
+			examOptionLabelFormat: (letter) =>
+				m.editor_exam_option_label({ letter }, opt),
+			examStatementLabelFormat: (letter) =>
+				m.editor_exam_statement_label({ letter }, opt),
+			examExpectedNumericLabel: m.editor_exam_expected_numeric_label({}, opt),
+			examToleranceLabel: m.editor_exam_tolerance_label({}, opt),
+			examQuestionSavedBanner: m.editor_exam_question_saved_banner({}, opt),
+			examProposalExplanationAria: m.editor_exam_proposal_explanation_aria(
+				{},
+				opt
+			),
+			examProposalExplanationPlaceholder:
+				m.editor_exam_proposal_explanation_placeholder({}, opt),
+			lessonMcqOptionsLabel: m.editor_lesson_mcq_options_label({}, opt),
+			lessonTfStatementsLabel: m.editor_lesson_tf_statements_label({}, opt),
+			paletteSearchPlaceholder: m.editor_palette_search_placeholder({}, opt),
+			paletteSearchAria: m.editor_palette_search_aria({}, opt),
+			paletteCategoryAria: m.editor_palette_category_aria({}, opt),
+			paletteRecentLabel: m.editor_palette_recent_label({}, opt),
+			paletteEmptyLabel: m.editor_palette_empty_label({}, opt)
 		}
 	}
 }

@@ -22,7 +22,7 @@ import {
 	type WhiteboardScene,
 	type WhiteboardStrokeStyle
 } from "@ahademy/domain"
-import { Button, Input } from "@ahademy/ui"
+import { Button, hasRenderableMath, Input, StemMarkdownRenderer } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
 import type { Machine } from "@typeonce/effect-machine"
 import {
@@ -33,6 +33,7 @@ import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
 import { X } from "lucide-react"
 import { useCallback, useRef } from "react"
+import { InlineMathQuickPicker } from "../../../shared/InlineMathQuickPicker"
 import { WhiteboardCanvas } from "./WhiteboardCanvas"
 import { WhiteboardToolbar } from "./WhiteboardToolbar"
 import { WHITEBOARD_COPY } from "./whiteboard-paths"
@@ -233,7 +234,12 @@ function StemWhiteboardBody({
 	const nextSeqRef = useRef(1)
 	const whiteboardRootRef = useRef<HTMLDivElement | null>(null)
 	const importFileInputRef = useRef<HTMLInputElement | null>(null)
+	const textInputRef = useRef<HTMLInputElement | null>(null)
 	const canvasContainerRef = useRef<HTMLDivElement | null>(null)
+	const canvasViewportSizeRef = useRef<{ width: number; height: number }>({
+		width: 960,
+		height: 640
+	})
 	const wheelCleanupRef = useRef<(() => void) | null>(null)
 	const latestWheelHandlerRef = useRef<((event: WheelEvent) => void) | null>(
 		null
@@ -438,12 +444,28 @@ function StemWhiteboardBody({
 		if (node === null) {
 			return
 		}
+		const updateSize = () => {
+			const rect = node.getBoundingClientRect()
+			if (rect.width > 0 && rect.height > 0) {
+				canvasViewportSizeRef.current = {
+					width: rect.width,
+					height: rect.height
+				}
+			}
+		}
+		updateSize()
+		let resizeObserver: ResizeObserver | null = null
+		if (typeof ResizeObserver !== "undefined") {
+			resizeObserver = new ResizeObserver(updateSize)
+			resizeObserver.observe(node)
+		}
 		const onNativeWheel = (event: WheelEvent) => {
 			latestWheelHandlerRef.current?.(event)
 		}
 		node.addEventListener("wheel", onNativeWheel, { passive: false })
 		wheelCleanupRef.current = () => {
 			node.removeEventListener("wheel", onNativeWheel)
+			resizeObserver?.disconnect()
 		}
 	}, [])
 
@@ -1105,71 +1127,108 @@ function StemWhiteboardBody({
 			: null
 
 	const textComposerControls = isComposingNewText ? (
-		<>
-			<Input
-				data-slot="whiteboard-text-input"
-				autoFocus
-				className="min-w-0 flex-1"
-				value={draftElement.text}
-				placeholder={copy.textPlaceholder}
-				onChange={(event) =>
-					send(
-						StemWhiteboardEvents.UpdateDraft({
-							draft: {
-								...draftElement,
-								text: event.target.value
+		<div className="flex min-w-0 flex-1 flex-col gap-1.5">
+			<div className="flex items-center gap-1.5">
+				<Input
+					ref={textInputRef}
+					data-slot="whiteboard-text-input"
+					autoFocus
+					className="min-w-0 flex-1"
+					value={draftElement.text}
+					placeholder={copy.textPlaceholder}
+					onChange={(event) =>
+						send(
+							StemWhiteboardEvents.UpdateDraft({
+								draft: {
+									...draftElement,
+									text: event.target.value
+								}
+							})
+						)
+					}
+					onKeyDown={(event) => {
+						if (event.key === "Enter") {
+							event.preventDefault()
+							commitTextDraft()
+						} else if (event.key === "Escape") {
+							event.preventDefault()
+							send(StemWhiteboardEvents.UpdateDraft({ draft: null }))
+						}
+					}}
+				/>
+				<InlineMathQuickPicker
+					dataSlot="whiteboard-text-math-picker"
+					side="bottom"
+					onInsertLatex={(snippet) => {
+						const inputEl = textInputRef.current
+						const start = inputEl?.selectionStart ?? draftElement.text.length
+						const end = inputEl?.selectionEnd ?? draftElement.text.length
+						const before = draftElement.text.slice(0, start)
+						const after = draftElement.text.slice(end)
+						const spacer =
+							before.length > 0 && !before.endsWith(" ") ? " " : ""
+						const nextText = `${before}${spacer}${snippet}${after}`
+						send(
+							StemWhiteboardEvents.UpdateDraft({
+								draft: {
+									...draftElement,
+									text: nextText
+								}
+							})
+						)
+						requestAnimationFrame(() => {
+							const target = textInputRef.current
+							if (target !== null) {
+								const nextCursor = start + spacer.length + snippet.length
+								target.focus()
+								target.setSelectionRange(nextCursor, nextCursor)
 							}
 						})
-					)
-				}
-				onKeyDown={(event) => {
-					if (event.key === "Enter") {
-						event.preventDefault()
-						commitTextDraft()
-					} else if (event.key === "Escape") {
-						event.preventDefault()
+					}}
+				/>
+				<Button
+					type="button"
+					size="xs"
+					variant="default"
+					className="shrink-0"
+					data-slot="whiteboard-text-commit"
+					onClick={commitTextDraft}
+				>
+					{copy.textCommit}
+				</Button>
+				<Button
+					type="button"
+					size="xs"
+					variant="ghost"
+					className="shrink-0"
+					data-slot="whiteboard-text-cancel"
+					aria-label={copy.textCancel}
+					title={`${copy.textCancel} (Esc)`}
+					onClick={() =>
 						send(StemWhiteboardEvents.UpdateDraft({ draft: null }))
 					}
-				}}
-			/>
-			<Button
-				type="button"
-				size="xs"
-				variant="default"
-				className="shrink-0"
-				data-slot="whiteboard-text-commit"
-				onClick={commitTextDraft}
-			>
-				{copy.textCommit}
-			</Button>
-			<Button
-				type="button"
-				size="xs"
-				variant="ghost"
-				className="shrink-0"
-				data-slot="whiteboard-text-cancel"
-				aria-label={copy.textCancel}
-				title={`${copy.textCancel} (Esc)`}
-				onClick={() =>
-					send(StemWhiteboardEvents.UpdateDraft({ draft: null }))
-				}
-			>
-				<X className="size-3.5" />
-			</Button>
-		</>
+				>
+					<X className="size-3.5" />
+				</Button>
+			</div>
+			{hasRenderableMath(draftElement.text) ? (
+				<div
+					data-slot="whiteboard-text-math-preview"
+					className="rounded-sm border border-border/70 bg-muted/30 px-2 py-1 text-xs text-foreground"
+				>
+					<StemMarkdownRenderer markdown={draftElement.text} />
+				</div>
+			) : null}
+		</div>
 	) : null
 
 	const canvasTextComposerOverlay =
 		isCanvas && isComposingNewText
 			? (() => {
-					const rect = canvasContainerRef.current?.getBoundingClientRect()
 					const pos = resolveWhiteboardTextOverlayPosition(
 						draftElement,
 						present.view,
-						{
-							width: rect?.width ?? 960,
-							height: rect?.height ?? 640
-						}
+						canvasViewportSizeRef.current
 					)
 					return (
 						<div
@@ -1291,30 +1350,32 @@ function StemWhiteboardBody({
 			/>
 			{toolbar}
 
-			{isComposingNewText ? (
-				<div
-					data-slot="whiteboard-text-composer"
-					className="flex items-center gap-2 rounded border border-border bg-muted/30 p-2"
-				>
-					{textComposerControls}
-				</div>
-			) : null}
+			<div className="relative">
+				{isComposingNewText ? (
+					<div
+						data-slot="whiteboard-text-composer"
+						className="absolute top-2 right-2 left-2 z-30 flex items-center gap-2 rounded border-2 border-border bg-popover p-2 text-popover-foreground elevate"
+					>
+						{textComposerControls}
+					</div>
+				) : null}
 
-			<WhiteboardCanvas
-				surface="embedded"
-				background={present.background}
-				elements={allElements}
-				view={present.view}
-				draftElementId={activeDraftId}
-				selectedIds={selectedIds}
-				eraserTrailPathRef={eraserTrailPathRef}
-				viewportGroupRef={viewportGroupRef}
-				containerRef={attachCanvasContainer}
-				onPointerDown={handlePointerDown}
-				onPointerMove={handlePointerMove}
-				onPointerUp={handlePointerUp}
-				onPointerCancel={handlePointerCancel}
-			/>
+				<WhiteboardCanvas
+					surface="embedded"
+					background={present.background}
+					elements={allElements}
+					view={present.view}
+					draftElementId={activeDraftId}
+					selectedIds={selectedIds}
+					eraserTrailPathRef={eraserTrailPathRef}
+					viewportGroupRef={viewportGroupRef}
+					containerRef={attachCanvasContainer}
+					onPointerDown={handlePointerDown}
+					onPointerMove={handlePointerMove}
+					onPointerUp={handlePointerUp}
+					onPointerCancel={handlePointerCancel}
+				/>
+			</div>
 		</div>
 	)
 }

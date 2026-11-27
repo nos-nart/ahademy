@@ -83,6 +83,7 @@ import {
 	ButtonGroup,
 	buttonVariants,
 	ConfirmAlertDialog,
+	hasRenderableMath,
 	Input,
 	InputGroup,
 	Popover,
@@ -93,10 +94,10 @@ import {
 	StatusDot,
 	StemMarkdownRenderer,
 	SubjectIcon,
-	Textarea,
 	Tree,
 	UiChatScrollArea,
-	UiDrawer
+	UiDrawer,
+	UiEditorTriggerListbox
 } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
 import { useMachineResult } from "@typeonce/effect-machine-react"
@@ -135,6 +136,8 @@ import {
 	useState
 } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
+import { InlineMathQuickPicker } from "./shared/InlineMathQuickPicker"
+import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
 import {
 	formatByokMissingKeyError,
 	formatByokProviderFailureMessage,
@@ -706,6 +709,7 @@ function ByokManualQuestionBuilderPanel({
 	onChangeDraft,
 	onLoadManualQuestion
 }: ByokManualQuestionBuilderPanelProps) {
+	const { locale } = useI18n()
 	return (
 		<div
 			data-slot="byok-manual-question-builder"
@@ -818,16 +822,21 @@ function ByokManualQuestionBuilderPanel({
 				)}
 			</div>
 
-			<Textarea
+			<LazyStemMarkdownEditor
+				docId="byok-manual-prompt"
+				variant="composer"
+				deferUntilFocus
+				locale={locale}
 				value={manualDraft.prompt}
-				onChange={(e) =>
+				onChange={(nextPrompt) =>
 					onChangeDraft((prev) => ({
 						...prev,
-						prompt: e.target.value
+						prompt: nextPrompt
 					}))
 				}
 				placeholder={byokMessages.manualPromptPlaceholder}
-				rows={2}
+				ariaLabel={byokMessages.manualPromptPlaceholder}
+				fallbackRows={2}
 			/>
 
 			{manualDraft.questionType === "multiple_choice" ? (
@@ -906,6 +915,7 @@ function ByokManualQuestionBuilderPanel({
 			) : (
 				<div className="grid gap-2 sm:grid-cols-2">
 					<Input
+						inputMode="decimal"
 						value={manualDraft.expectedNumeric}
 						onChange={(e) =>
 							onChangeDraft((prev) => ({
@@ -917,6 +927,7 @@ function ByokManualQuestionBuilderPanel({
 						className="h-8 text-xs"
 					/>
 					<Input
+						inputMode="decimal"
 						value={manualDraft.tolerance}
 						onChange={(e) =>
 							onChangeDraft((prev) => ({
@@ -930,16 +941,19 @@ function ByokManualQuestionBuilderPanel({
 				</div>
 			)}
 
-			<Input
+			<LazyStemMarkdownEditor
+				docId="byok-manual-explanation"
+				variant="inline"
+				locale={locale}
 				value={manualDraft.explanation}
-				onChange={(e) =>
+				onChange={(nextExplanation) =>
 					onChangeDraft((prev) => ({
 						...prev,
-						explanation: e.target.value
+						explanation: nextExplanation
 					}))
 				}
 				placeholder={byokMessages.manualExplanationPlaceholder}
-				className="h-8 text-xs"
+				ariaLabel={byokMessages.manualExplanationPlaceholder}
 			/>
 
 			<Button
@@ -1688,67 +1702,44 @@ function ByokFollowUpChatCardBody({
 					}}
 				/>
 			)}
-			{isSkillMenuOpen && (
-				<div
-					id={skillMenuId}
-					data-slot="composer-skill-menu"
-					role="listbox"
-					aria-label={workspaceCopy.skillMenuTitle}
-					className="absolute right-0 bottom-full left-0 z-30 mb-2 max-h-64 overflow-y-auto rounded border-2 border-border bg-background p-1.5 elevate elevate-muted"
-				>
-					<p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-						{workspaceCopy.skillMenuTitle}
-					</p>
-					<div className="space-y-0.5">
-						{matchingSkills.map((skill, idx) => {
-							const isHighlighted = idx === clampedSkillIndex
-							return (
-								<button
-									key={skill.id}
-									id={`${composerUid}-skill-opt-${skill.id}`}
-									type="button"
-									role="option"
-									tabIndex={-1}
-									aria-selected={isHighlighted}
-									data-highlighted={isHighlighted ? "" : undefined}
-									data-slot="composer-skill-option"
-									data-skill-id={skill.id}
-									onMouseDown={(event) => {
-										event.preventDefault()
-									}}
-									onMouseEnter={() =>
-										setLocalState((prev) => ({
-											...prev,
-											highlightedSkillIndex: idx
-										}))
-									}
-									onClick={() => handlePickSkill(skill)}
-									className={`flex w-full items-center gap-2 rounded-sm border px-2.5 py-1.5 text-left text-xs ${
-										isHighlighted
-											? "border-primary-border bg-primary/12 text-foreground"
-											: "border-transparent text-foreground hover:bg-accent hover:text-accent-foreground"
-									}`}
-								>
-									<span className="shrink-0 font-mono font-bold text-primary">
-										{skill.mentionToken}
-									</span>
-									<span className="shrink-0 font-semibold">
-										{skill.label[locale]}
-									</span>
-									<span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
-										{skill.description[locale]}
-									</span>
-									<span className="shrink-0 text-[10px] font-medium text-muted-foreground">
-										{skill.kind === "studio"
-											? workspaceCopy.skillKindStudioBadge
-											: workspaceCopy.skillKindCoachingBadge}
-									</span>
-								</button>
-							)
-						})}
-					</div>
-				</div>
-			)}
+			<UiEditorTriggerListbox
+				open={isSkillMenuOpen}
+				inline
+				id={skillMenuId}
+				optionIdPrefix={`${composerUid}-skill-opt`}
+				dataSlot="composer-skill-menu"
+				itemDataSlot="composer-skill-option"
+				ariaLabel={workspaceCopy.skillMenuTitle}
+				header={workspaceCopy.skillMenuTitle}
+				className="absolute right-0 bottom-full left-0 z-30 mb-2"
+				items={matchingSkills}
+				activeIndex={clampedSkillIndex}
+				getItemKey={(skill) => skill.id}
+				getItemAttributes={(skill) => ({ "data-skill-id": skill.id })}
+				onActiveIndexChange={(idx) =>
+					setLocalState((prev) => ({
+						...prev,
+						highlightedSkillIndex: idx
+					}))
+				}
+				onSelect={handlePickSkill}
+				renderItem={(skill) => (
+					<>
+						<span className="shrink-0 font-mono font-bold text-primary">
+							{skill.mentionToken}
+						</span>
+						<span className="shrink-0 font-semibold">{skill.label[locale]}</span>
+						<span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+							{skill.description[locale]}
+						</span>
+						<span className="shrink-0 text-[10px] font-medium text-muted-foreground">
+							{skill.kind === "studio"
+								? workspaceCopy.skillKindStudioBadge
+								: workspaceCopy.skillKindCoachingBadge}
+						</span>
+					</>
+				)}
+			/>
 
 			{draftSkills.length > 0 && (
 				<div
@@ -1938,11 +1929,44 @@ function ByokFollowUpChatCardBody({
 					className="block max-h-40 min-h-[4.25rem] w-full resize-none bg-transparent px-3.5 pt-3 pb-1.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
 				/>
 
+				{hasRenderableMath(followUpDraft) && (
+					<div
+						data-slot="composer-live-math-preview"
+						className="mx-3 mb-1.5 rounded-sm border border-primary-border/40 bg-primary/5 px-2.5 py-1.5 text-xs text-foreground"
+					>
+						<StemMarkdownRenderer markdown={followUpDraft} />
+					</div>
+				)}
+
 				<div
 					data-slot="composer-controls-bar"
 					className="flex items-center justify-between gap-2 px-3 pt-1 pb-2.5"
 				>
 					<div className="flex min-w-0 items-center gap-1.5">
+						<InlineMathQuickPicker
+							dataSlot="composer-math-palette-trigger"
+							side="top"
+							onInsertLatex={(snippet) => {
+								const el = followUpInputRef.current
+								const start = el?.selectionStart ?? followUpDraft.length
+								const end = el?.selectionEnd ?? followUpDraft.length
+								const before = followUpDraft.slice(0, start)
+								const after = followUpDraft.slice(end)
+								const spacer =
+									before.length > 0 && !before.endsWith(" ") ? " " : ""
+								const nextDraft = `${before}${spacer}${snippet}${after}`
+								onFollowUpDraftChange(nextDraft)
+								requestAnimationFrame(() => {
+									const target = followUpInputRef.current
+									if (target !== null) {
+										const nextCursor =
+											start + spacer.length + snippet.length
+										target.focus()
+										target.setSelectionRange(nextCursor, nextCursor)
+									}
+								})
+							}}
+						/>
 						{hasAttachMenuActions && (
 							<Popover.Root
 								open={attachMenuOpen}
@@ -5427,18 +5451,20 @@ export function ByokHomeworkSolverDrawer({
 						</label>
 					</div>
 				</div>
-				<Textarea
-					aria-label={t.byok.questionLabel}
+				<LazyStemMarkdownEditor
+					docId={`byok-question-${activeItem.queueItemId}`}
+					variant="composer"
+					locale={locale}
+					ariaLabel={t.byok.questionLabel}
 					placeholder={t.byok.questionPlaceholder}
 					value={activeItem.studentQuestion}
-					onChange={(e) => {
-						const nextVal = e.target.value
+					onChange={(nextVal) => {
 						updateActiveItem((curr) => ({
 							...curr,
 							studentQuestion: nextVal
 						}))
 					}}
-					rows={3}
+					fallbackRows={3}
 				/>
 			</div>
 
@@ -5446,18 +5472,21 @@ export function ByokHomeworkSolverDrawer({
 				<label className="text-xs font-medium text-muted-foreground">
 					{t.byok.attemptLabel}
 				</label>
-				<Input
-					data-slot="byok-student-attempt-input"
+				<LazyStemMarkdownEditor
+					docId={`byok-attempt-${activeItem.queueItemId}`}
+					dataSlot="byok-student-attempt-input"
+					variant="composer"
+					deferUntilFocus
+					locale={locale}
+					ariaLabel={t.byok.attemptLabel}
 					value={activeItem.studentAttemptMarkdown}
-					onChange={(e) => {
-						const nextAttempt = e.target.value
+					onChange={(nextAttempt) => {
 						updateActiveItem((curr) => ({
 							...curr,
 							studentAttemptMarkdown: nextAttempt
 						}))
 					}}
 					placeholder={t.byok.attemptPlaceholder}
-					className="h-8 text-xs"
 				/>
 			</div>
 
