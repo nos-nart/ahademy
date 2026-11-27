@@ -1,0 +1,33 @@
+{
+	"name": "@ahademy/infra",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"deploy": "pnpm --filter @ahademy/web build && alchemy deploy",
+		"deploy:prod": "pnpm --filter @ahademy/web build && alchemy deploy --stage prod",
+		"destroy": "alchemy destroy",
+		"typecheck": "tsc --noEmit",
+		"test": "vp test run"
+	},
+	"dependencies": {
+		"@ahademy/auth": "workspace:*",
+		"@ahademy/database": "workspace:*",
+		"@ahademy/server": "workspace:*",
+		"@effect/sql-pg": "catalog:",
+		"alchemy": "catalog:",
+		"drizzle-orm": "catalog:",
+		"effect": "catalog:",
+		"pg": "catalog:"
+	},
+	"devDependencies": {
+		"@ahademy/config": "workspace:*",
+		"@cloudflare/workers-types": "catalog:",
+		"@effect/vitest": "catalog:",
+		"@types/node": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:",
+		"vitest": "catalog:",
+		"vite-plus": "catalog:"
+	}
+}

@@ -1,0 +1,9 @@
+{
+	"extends": "@ahademy/config/tsconfig.base.json",
+	"compilerOptions": {
+		"rootDir": ".",
+		"lib": ["ES2023", "WebWorker"],
+		"types": ["@cloudflare/workers-types", "node"]
+	},
+	"include": ["alchemy.run.ts", "src/**/*.ts", "test/**/*.ts"]
+}

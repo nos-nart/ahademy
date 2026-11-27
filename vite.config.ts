@@ -4,6 +4,7 @@ import { AHADEMY_OXLINT_OVERRIDES, AHADEMY_OXLINT_RULES } from "./packages/confi
 const SHARED_IGNORE_PATTERNS = [
 	".agent/**",
 	".agents/**",
+	"**/.alchemy/**",
 	".claude/**",
 	".codex/**",
 	".continue/**",
@@ -67,15 +68,13 @@ export default defineConfig({
 			{
 				files: [
 					"apps/server/src/**/*.ts",
+					"infra/ahademy/src/**/*.ts",
 					"packages/auth/src/**/*.ts",
 					"packages/content-cli/src/**/*.ts"
 				],
 				rules: {
 					"anti-slop/no-known-value-widening": "error",
-					"anti-slop/no-runtime-typeof": [
-						"error",
-						{ allowInTypeGuards: true }
-					],
+					"anti-slop/no-runtime-typeof": ["error", { allowInTypeGuards: true }],
 					"anti-slop/no-unknown-parameters": "error",
 					"anti-slop/no-unknown-returns": "error",
 					"anti-slop/no-unsafe-dictionary-type": "error",

@@ -18,6 +18,9 @@
 		"fmt": "vp fmt",
 		"check": "vp check",
 		"test": "vp run -r test",
+		"deploy:dev": "pnpm --filter @ahademy/infra deploy",
+		"deploy:prod": "pnpm --filter @ahademy/infra deploy:prod",
+		"deploy:destroy": "pnpm --filter @ahademy/infra destroy",
 		"docker:up": "docker compose up -d",
 		"docker:down": "docker compose down"
 	},
