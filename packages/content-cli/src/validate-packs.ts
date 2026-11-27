@@ -1,7 +1,7 @@
 import {
 	ConceptPack,
 	InvalidBackwardGraphError,
-	validateBackwardTree
+	validateConceptPackDeep
 } from "@ahademy/domain"
 import { Effect, Schema } from "effect"
 
@@ -10,6 +10,7 @@ export const validateAllConceptPacks = (
 ): Effect.Effect<ReadonlyArray<ConceptPack>, InvalidBackwardGraphError> =>
 	Effect.gen(function*() {
 		const decodePack = Schema.decodeUnknownEffect(ConceptPack)
+		const seenConceptIds = new Set<string>()
 		const results: Array<ConceptPack> = []
 
 		for (const raw of packs) {
@@ -21,13 +22,24 @@ export const validateAllConceptPacks = (
 						})
 				)
 			)
-			yield* validateBackwardTree(decoded.backwardTree)
-			for (const problemType of decoded.problemTypes ?? []) {
-				for (const method of problemType.methods) {
-					yield* validateBackwardTree(method.backwardTree)
-				}
+			if (seenConceptIds.has(decoded.conceptId)) {
+				return yield* new InvalidBackwardGraphError({
+					reason: `Duplicate conceptId ${decoded.conceptId} found in concept packs.`
+				})
 			}
-			results.push(decoded)
+			seenConceptIds.add(decoded.conceptId)
+
+			const validated = yield* validateConceptPackDeep(decoded).pipe(
+				Effect.mapError((err) =>
+					err._tag === "InvalidBackwardGraphError"
+						? err
+						: new InvalidBackwardGraphError({
+								reason: `Invalid STEM block in ${decoded.conceptId}: ${err.message}`
+							})
+				)
+			)
+
+			results.push(validated)
 		}
 
 		return results
@@ -54,8 +66,11 @@ export const validateBilingualSeedPacks = (
 		}
 
 		for (let i = 0; i < vi.length; i++) {
-			const viPack = vi[i]!
-			const enPack = en[i]!
+			const viPack = vi[i]
+			const enPack = en[i]
+			if (viPack === undefined || enPack === undefined) {
+				continue
+			}
 
 			if (
 				viPack.conceptId !== enPack.conceptId ||
@@ -104,6 +119,62 @@ export const validateBilingualSeedPacks = (
 				return yield* new InvalidBackwardGraphError({
 					reason: `Seed pack ${viPack.conceptId} problemTypes count mismatch: VI (${viTypes.length}) vs EN (${enTypes.length}).`
 				})
+			}
+
+			for (let j = 0; j < viTypes.length; j++) {
+				const viPt = viTypes[j]
+				const enPt = enTypes[j]
+				if (viPt === undefined || enPt === undefined) {
+					continue
+				}
+				if (viPt.typeId !== enPt.typeId) {
+					return yield* new InvalidBackwardGraphError({
+						reason: `Seed pack ${viPack.conceptId} problemType[${j}] typeId mismatch: VI (${viPt.typeId}) vs EN (${enPt.typeId}).`
+					})
+				}
+				if (viPt.methods.length !== enPt.methods.length) {
+					return yield* new InvalidBackwardGraphError({
+						reason: `Seed pack ${viPack.conceptId} problemType ${viPt.typeId} methods.length mismatch: VI (${viPt.methods.length}) vs EN (${enPt.methods.length}).`
+					})
+				}
+				for (let m = 0; m < viPt.methods.length; m++) {
+					const viMethod = viPt.methods[m]
+					const enMethod = enPt.methods[m]
+					if (
+						viMethod !== undefined &&
+						enMethod !== undefined &&
+						viMethod.methodId !== enMethod.methodId
+					) {
+						return yield* new InvalidBackwardGraphError({
+							reason: `Seed pack ${viPack.conceptId} problemType ${viPt.typeId} method[${m}] methodId mismatch: VI (${viMethod.methodId}) vs EN (${enMethod.methodId}).`
+						})
+					}
+				}
+
+				const viExercises = viPt.practiceExercises ?? []
+				const enExercises = enPt.practiceExercises ?? []
+				if (viExercises.length !== enExercises.length) {
+					return yield* new InvalidBackwardGraphError({
+						reason: `Seed pack ${viPack.conceptId} problemType ${viPt.typeId} practiceExercises.length mismatch: VI (${viExercises.length}) vs EN (${enExercises.length}).`
+					})
+				}
+				for (let k = 0; k < viExercises.length; k++) {
+					const viEx = viExercises[k]
+					const enEx = enExercises[k]
+					if (viEx === undefined || enEx === undefined) {
+						continue
+					}
+					if (
+						viEx.exerciseId !== enEx.exerciseId ||
+						viEx.difficulty !== enEx.difficulty ||
+						viEx.question._tag !== enEx.question._tag ||
+						viEx.question.questionId !== enEx.question.questionId
+					) {
+						return yield* new InvalidBackwardGraphError({
+							reason: `Seed pack ${viPack.conceptId} problemType ${viPt.typeId} practiceExercises[${k}] parity mismatch: VI (${viEx.exerciseId}, ${viEx.difficulty}, ${viEx.question._tag}, ${viEx.question.questionId}) vs EN (${enEx.exerciseId}, ${enEx.difficulty}, ${enEx.question._tag}, ${enEx.question.questionId}).`
+						})
+					}
+				}
 			}
 		}
 

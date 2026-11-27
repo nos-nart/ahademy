@@ -502,38 +502,52 @@ export const makeDrizzleScheduleRepository = (
 					userId: _ignoredUserId,
 					...updateSet
 				} = values
-				const rows = yield* db
-					.insert(scheduleEntries)
-					.values(values)
-					.onConflictDoUpdate({
-						target: scheduleEntries.entryId,
-						set: updateSet,
-						setWhere: eq(scheduleEntries.userId, userId)
-					})
-					.returning()
-					.pipe(Effect.orDie)
-				const saved = rows[0]
-				if (saved === undefined) {
-					return yield* Effect.die(
-						new Error(`Schedule entry ${entry.entryId} belongs to another user.`)
+				return yield* db
+					.transaction((tx) =>
+						Effect.gen(function*() {
+							yield* acquireUserScheduleAdvisoryLock(tx, userId)
+							const rows = yield* tx
+								.insert(scheduleEntries)
+								.values(values)
+								.onConflictDoUpdate({
+									target: scheduleEntries.entryId,
+									set: updateSet,
+									setWhere: eq(scheduleEntries.userId, userId)
+								})
+								.returning()
+							const saved = rows[0]
+							if (saved === undefined) {
+								return yield* Effect.die(
+									new Error(
+										`Schedule entry ${entry.entryId} belongs to another user.`
+									)
+								)
+							}
+							return rowToScheduleEntry(saved)
+						})
 					)
-				}
-				return rowToScheduleEntry(saved)
+					.pipe(Effect.orDie)
 			}
 		),
 		deleteScheduleEntry: Effect.fn("ScheduleRepository.deleteScheduleEntry")(
 			function*(userId, entryId) {
-				const deleted = yield* db
-					.delete(scheduleEntries)
-					.where(
-						and(
-							eq(scheduleEntries.entryId, entryId),
-							eq(scheduleEntries.userId, userId)
-						)
+				return yield* db
+					.transaction((tx) =>
+						Effect.gen(function*() {
+							yield* acquireUserScheduleAdvisoryLock(tx, userId)
+							const deleted = yield* tx
+								.delete(scheduleEntries)
+								.where(
+									and(
+										eq(scheduleEntries.entryId, entryId),
+										eq(scheduleEntries.userId, userId)
+									)
+								)
+								.returning({ entryId: scheduleEntries.entryId })
+							return deleted.length > 0
+						})
 					)
-					.returning({ entryId: scheduleEntries.entryId })
 					.pipe(Effect.orDie)
-				return deleted.length > 0
 			}
 		),
 		upsertScheduleOverride: Effect.fn(

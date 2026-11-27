@@ -1,6 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
-import { parsePromoteAdminArgs } from "../src/promote-admin"
+import {
+	parsePromoteAdminArgs,
+	PROMOTE_USER_ROLE_SQL,
+	setUserRoleByEmail
+} from "../src/promote-admin"
 
 describe("parsePromoteAdminArgs", () => {
 	it.effect("parses email for admin promotion and normalizes case", () =>
@@ -35,5 +39,66 @@ describe("parsePromoteAdminArgs", () => {
 			const invalid = yield* Effect.flip(parsePromoteAdminArgs(["not-an-email"]))
 			expect(invalid.reason).toBe("MISSING_EMAIL")
 		})
+	)
+
+	it.effect(
+		"matches both email and normalized_email in SQL when promoting or revoking admin role",
+		() =>
+			Effect.gen(function*() {
+				expect(PROMOTE_USER_ROLE_SQL).toContain(
+					"WHERE LOWER(email) = LOWER($2) OR LOWER(COALESCE(normalized_email, '')) = LOWER($2)"
+				)
+
+				const capturedCalls: Array<{
+					readonly sql: string
+					readonly values: ReadonlyArray<string>
+				}> = []
+
+				const promoted = yield* setUserRoleByEmail(
+					"postgresql://unused/ahademy",
+					"  BossName@gmail.com ",
+					"admin",
+					{
+						query: async (sqlText, values) => {
+							capturedCalls.push({ sql: sqlText, values })
+							return {
+								rows: [
+									{
+										id: "u-harmony-1",
+										email: "boss.name@gmail.com",
+										name: "Boss Admin",
+										role: "admin"
+									}
+								]
+							}
+						}
+					}
+				)
+
+				expect(capturedCalls).toEqual([
+					{
+						sql: PROMOTE_USER_ROLE_SQL,
+						values: ["admin", "bossname@gmail.com"]
+					}
+				])
+				expect(promoted).toEqual({
+					id: "u-harmony-1",
+					email: "boss.name@gmail.com",
+					name: "Boss Admin",
+					role: "admin"
+				})
+
+				const notFound = yield* Effect.flip(
+					setUserRoleByEmail(
+						"postgresql://unused/ahademy",
+						"nobody@ahademy.vn",
+						"admin",
+						{
+							query: async () => ({ rows: [] })
+						}
+					)
+				)
+				expect(notFound.reason).toBe("USER_NOT_FOUND")
+			})
 	)
 })

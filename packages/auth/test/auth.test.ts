@@ -37,7 +37,7 @@ describe("@ahademy/auth", () => {
 		])
 	})
 
-	it("rewrites magic-link verification URLs to WEB_ORIGIN and dispatches sendMail", async () => {
+	it("keeps magic-link verification endpoint on BETTER_AUTH_URL while resolving callbackURL to WEB_ORIGIN and dispatching sendMail", async () => {
 		const sentEmails: Array<SendMailOptions> = []
 		const plugins = createAhademyAuthPlugins({
 			BETTER_AUTH_URL: "https://api.ahademy.vn",
@@ -67,12 +67,28 @@ describe("@ahademy/auth", () => {
 			url: "https://api.ahademy.vn/api/auth/magic-link/verify?token=tok_123",
 			token: "tok_123"
 		})
+		await magicLinkPlugin?.options.sendMagicLink({
+			email: "student@ahademy.vn",
+			url: "https://api.ahademy.vn/api/auth/magic-link/verify?token=tok_456&callbackURL=%2Fonboarding",
+			token: "tok_456"
+		})
+
+		const expectedDefaultUrl =
+			"https://api.ahademy.vn/api/auth/magic-link/verify?token=tok_123&callbackURL=https%3A%2F%2Fapp.ahademy.vn%2F"
+		const expectedRelativeUrl =
+			"https://api.ahademy.vn/api/auth/magic-link/verify?token=tok_456&callbackURL=https%3A%2F%2Fapp.ahademy.vn%2Fonboarding"
 
 		expect(sentEmails).toEqual([
 			{
 				to: "student@ahademy.vn",
 				subject: "Sign in to Ahademy",
-				html: '<p>Click the link to sign in: <a href="https://app.ahademy.vn/api/auth/magic-link/verify?token=tok_123">https://app.ahademy.vn/api/auth/magic-link/verify?token=tok_123</a></p>',
+				html: `<p>Click the link to sign in: <a href="${expectedDefaultUrl}">${expectedDefaultUrl}</a></p>`,
+				from: "noreply@ahademy.vn"
+			},
+			{
+				to: "student@ahademy.vn",
+				subject: "Sign in to Ahademy",
+				html: `<p>Click the link to sign in: <a href="${expectedRelativeUrl}">${expectedRelativeUrl}</a></p>`,
 				from: "noreply@ahademy.vn"
 			}
 		])
@@ -138,8 +154,107 @@ describe("@ahademy/auth", () => {
 				})
 			)
 			expect(banned._tag).toBe("UserBannedError")
+
+			const futureBan = yield* Effect.flip(
+				requireAdminActor({
+					id: UserId.make("u-future-banned-admin"),
+					email: "tempbanned@ahademy.vn",
+					role: "admin",
+					banned: true,
+					banReason: "Temporary lockout",
+					banExpires: new Date(Date.now() + 60_000)
+				})
+			)
+			expect(futureBan._tag).toBe("UserBannedError")
+
+			const expiredBanAdmin = yield* requireAdminActor({
+				id: UserId.make("u-expired-ban-admin"),
+				email: "restored@ahademy.vn",
+				role: "admin",
+				banned: true,
+				banReason: "Expired cooldown",
+				banExpires: new Date(Date.now() - 60_000)
+			})
+			expect(expiredBanAdmin.id).toBe(UserId.make("u-expired-ban-admin"))
 		})
 	)
+
+	it("fails closed in production when BETTER_AUTH_SECRET is short or uses the dev fallback, and wires emailVerification + sendResetPassword when sendMail is provided", async () => {
+		expect(() =>
+			makeAuthOptions({
+				BETTER_AUTH_URL: "https://api.ahademy.vn",
+				BETTER_AUTH_SECRET: "ahademy-development-secret-at-least-32-characters",
+				CORS_ORIGIN: "https://ahademy.vn",
+				NODE_ENV: "production"
+			})
+		).toThrow(/BETTER_AUTH_SECRET/)
+
+		expect(() =>
+			makeAuthOptions({
+				BETTER_AUTH_URL: "https://api.ahademy.vn",
+				BETTER_AUTH_SECRET: "short-secret",
+				CORS_ORIGIN: "https://ahademy.vn",
+				NODE_ENV: "production"
+			})
+		).toThrow(/BETTER_AUTH_SECRET/)
+
+		const sentEmails: Array<SendMailOptions> = []
+		const options = makeAuthOptions({
+			BETTER_AUTH_URL: "https://api.ahademy.vn",
+			BETTER_AUTH_SECRET: "production-secret-at-least-32-characters-long",
+			CORS_ORIGIN: "https://ahademy.vn",
+			WEB_ORIGIN: "https://app.ahademy.vn",
+			EMAIL_FROM: "noreply@ahademy.vn",
+			NODE_ENV: "production",
+			sendMail: async (mail) => {
+				sentEmails.push(mail)
+			}
+		})
+
+		expect(options.emailVerification?.sendVerificationEmail).toBeInstanceOf(
+			Function
+		)
+		expect(options.emailAndPassword?.sendResetPassword).toBeInstanceOf(Function)
+
+		await options.emailVerification?.sendVerificationEmail?.(
+			{
+				user: {
+					id: "u-1",
+					email: "learner@ahademy.vn",
+					name: "Learner",
+					emailVerified: false,
+					createdAt: new Date(),
+					updatedAt: new Date()
+				},
+				url: "https://api.ahademy.vn/api/auth/verify-email?token=ver_1&callbackURL=%2Fsettings",
+				token: "ver_1"
+			},
+			undefined
+		)
+		await options.emailAndPassword?.sendResetPassword?.(
+			{
+				user: {
+					id: "u-1",
+					email: "learner@ahademy.vn",
+					name: "Learner",
+					emailVerified: true,
+					createdAt: new Date(),
+					updatedAt: new Date()
+				},
+				url: "https://api.ahademy.vn/api/auth/reset-password/rst_1?callbackURL=",
+				token: "rst_1"
+			},
+			undefined
+		)
+
+		expect(sentEmails).toHaveLength(2)
+		expect(sentEmails[0]?.html).toContain(
+			"https://api.ahademy.vn/api/auth/verify-email?token=ver_1&callbackURL=https%3A%2F%2Fapp.ahademy.vn%2Fsettings"
+		)
+		expect(sentEmails[1]?.html).toContain(
+			"https://api.ahademy.vn/api/auth/reset-password/rst_1?callbackURL=https%3A%2F%2Fapp.ahademy.vn%2Flogin"
+		)
+	})
 
 	it.effect("constructs AuthService from ServerEnv layer with production session, cookie, rateLimit, and user policies", () =>
 		Effect.gen(function*() {

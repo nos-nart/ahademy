@@ -1,5 +1,5 @@
 import { ServerEnv } from "@ahademy/env/server"
-import { Context, Effect, Layer, Option, Ref, Schema } from "effect"
+import { Context, Effect, Layer, Option, Ref, Schema, Semaphore } from "effect"
 import nodemailer from "nodemailer"
 
 export const DEFAULT_EMAIL_FROM = "Ahademy <no-reply@ahademy.local>"
@@ -211,56 +211,66 @@ export const makeMailServiceLayer = (
 				)
 			)
 
-			const resolveTransporter = yield* Effect.cached(
-				Effect.gen(function*() {
-					if (isExplicitSmtpConfigured(config)) {
-						const port = config.SMTP_PORT ?? 587
-						const secure = config.SMTP_SECURE ?? port === 465
-						const handle = adapter.createTransport({
-							host: config.SMTP_HOST.trim(),
-							port,
-							secure,
-							auth: {
-								user: config.SMTP_USER.trim(),
-								pass: config.SMTP_PASS
-							}
-						})
-						yield* Ref.set(activeTransporterRef, Option.some(handle))
-						return handle
-					}
+			const transporterSemaphore = yield* Semaphore.make(1)
 
-					if (config.NODE_ENV !== "development") {
-						return yield* new MailDeliveryError({
-							reason: "SMTP_NOT_CONFIGURED",
-							message:
-								"SMTP_HOST, SMTP_USER, and SMTP_PASS must be configured outside development."
-						})
-					}
-
-					const etherealAccount = yield* Effect.tryPromise({
-						try: () => adapter.createTestAccount(),
-						catch: (cause) =>
-							new MailDeliveryError({
-								reason: "ETHEREAL_ACCOUNT_ERROR",
-								message: `Failed to create Ethereal Mail test account: ${String(cause)}`
-							})
-					})
-
-					yield* Effect.logInfo(
-						`[Ahademy Mail] Auto-created Ethereal Mail dev inbox: ${etherealAccount.user}`
-					)
-
+			const createFreshTransporter = Effect.gen(function*() {
+				if (isExplicitSmtpConfigured(config)) {
+					const port = config.SMTP_PORT ?? 587
+					const secure = config.SMTP_SECURE ?? port === 465
 					const handle = adapter.createTransport({
-						host: etherealAccount.smtp.host,
-						port: etherealAccount.smtp.port,
-						secure: etherealAccount.smtp.secure,
+						host: config.SMTP_HOST.trim(),
+						port,
+						secure,
 						auth: {
-							user: etherealAccount.user,
-							pass: etherealAccount.pass
+							user: config.SMTP_USER.trim(),
+							pass: config.SMTP_PASS
 						}
 					})
 					yield* Ref.set(activeTransporterRef, Option.some(handle))
 					return handle
+				}
+
+				if (config.NODE_ENV !== "development") {
+					return yield* new MailDeliveryError({
+						reason: "SMTP_NOT_CONFIGURED",
+						message:
+							"SMTP_HOST, SMTP_USER, and SMTP_PASS must be configured outside development."
+					})
+				}
+
+				const etherealAccount = yield* Effect.tryPromise({
+					try: () => adapter.createTestAccount(),
+					catch: (cause) =>
+						new MailDeliveryError({
+							reason: "ETHEREAL_ACCOUNT_ERROR",
+							message: `Failed to create Ethereal Mail test account: ${String(cause)}`
+						})
+				})
+
+				yield* Effect.logInfo(
+					`[Ahademy Mail] Auto-created Ethereal Mail dev inbox: ${etherealAccount.user}`
+				)
+
+				const handle = adapter.createTransport({
+					host: etherealAccount.smtp.host,
+					port: etherealAccount.smtp.port,
+					secure: etherealAccount.smtp.secure,
+					auth: {
+						user: etherealAccount.user,
+						pass: etherealAccount.pass
+					}
+				})
+				yield* Ref.set(activeTransporterRef, Option.some(handle))
+				return handle
+			})
+
+			const resolveTransporter = transporterSemaphore.withPermits(1)(
+				Effect.gen(function*() {
+					const cached = yield* Ref.get(activeTransporterRef)
+					if (Option.isSome(cached)) {
+						return cached.value
+					}
+					return yield* createFreshTransporter
 				})
 			)
 

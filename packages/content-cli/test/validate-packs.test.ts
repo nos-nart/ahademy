@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import { describe, expect, it } from "@effect/vitest"
 import { MockExam, scoreMockExam } from "@ahademy/domain"
 import { Effect, Schema } from "effect"
@@ -114,4 +116,150 @@ describe("Offline content-cli seed pack validator", () => {
 			}
 		})
 	)
+
+	it.effect("rejects duplicate conceptIds, invalid exercise backwardTree, invalid markdown STEM fences, and VI/EN methods or practiceExercises parity mismatches", () =>
+		Effect.gen(function*() {
+			const duplicateVi = [
+				HIGH_SCHOOL_SEED_PACKS[0]!,
+				HIGH_SCHOOL_SEED_PACKS[0]!,
+				...HIGH_SCHOOL_SEED_PACKS.slice(2)
+			]
+			const duplicateReason = yield* validateBilingualSeedPacks(
+				duplicateVi,
+				HIGH_SCHOOL_SEED_PACKS_EN
+			).pipe(
+				Effect.map(() => "ok"),
+				Effect.catchTag("InvalidBackwardGraphError", (err) =>
+					Effect.succeed(err.reason)
+				)
+			)
+			expect(duplicateReason).toContain("Duplicate conceptId")
+
+			const badStemVi = HIGH_SCHOOL_SEED_PACKS.map((pack, idx) =>
+				idx === 0
+					? {
+							...pack,
+							eli5Block: {
+								summaryQuestion: pack.eli5Block!.summaryQuestion,
+								bodyMarkdown:
+									'```math-2d\n{"_tag":"math-2d","xDomain":[10,-10],"yDomain":[-5,5],"functions":[{"id":"f1","expression":"x"}],"vectors":[]}\n```'
+							}
+						}
+					: pack
+			)
+			const badStemReason = yield* validateBilingualSeedPacks(
+				badStemVi,
+				HIGH_SCHOOL_SEED_PACKS_EN
+			).pipe(
+				Effect.map(() => "ok"),
+				Effect.catchTag("InvalidBackwardGraphError", (err) =>
+					Effect.succeed(err.reason)
+				)
+			)
+			expect(badStemReason).toContain("Invalid STEM block in")
+
+			const mismatchedMethodsEn = HIGH_SCHOOL_SEED_PACKS_EN.map((pack, idx) =>
+				idx === 0
+					? {
+							...pack,
+							problemTypes: pack.problemTypes?.map((pt, ptIdx) =>
+								ptIdx === 0 ? { ...pt, methods: pt.methods.slice(0, 1) } : pt
+							)
+						}
+					: pack
+			)
+			const methodParityReason = yield* validateBilingualSeedPacks(
+				HIGH_SCHOOL_SEED_PACKS,
+				mismatchedMethodsEn
+			).pipe(
+				Effect.map(() => "ok"),
+				Effect.catchTag("InvalidBackwardGraphError", (err) =>
+					Effect.succeed(err.reason)
+				)
+			)
+			expect(methodParityReason).toContain("methods.length mismatch")
+
+			const mismatchedExercisesEn = HIGH_SCHOOL_SEED_PACKS_EN.map((pack, idx) =>
+				idx === 0
+					? {
+							...pack,
+							problemTypes: pack.problemTypes?.map((pt, ptIdx) =>
+								ptIdx === 0
+									? {
+											...pt,
+											practiceExercises: pt.practiceExercises?.map(
+												(ex, exIdx) =>
+													exIdx === 0
+														? { ...ex, exerciseId: "ex-mismatched-id" }
+														: ex
+											)
+										}
+									: pt
+							)
+						}
+					: pack
+			)
+			const exerciseParityReason = yield* validateBilingualSeedPacks(
+				HIGH_SCHOOL_SEED_PACKS,
+				mismatchedExercisesEn
+			).pipe(
+				Effect.map(() => "ok"),
+				Effect.catchTag("InvalidBackwardGraphError", (err) =>
+					Effect.succeed(err.reason)
+				)
+			)
+			expect(exerciseParityReason).toContain("practiceExercises[0] parity mismatch")
+
+			const badExerciseTreeVi = HIGH_SCHOOL_SEED_PACKS.map((pack, idx) =>
+				idx === 0
+					? {
+							...pack,
+							problemTypes: pack.problemTypes?.map((pt, ptIdx) =>
+								ptIdx === 0
+									? {
+											...pt,
+											practiceExercises: pt.practiceExercises?.map(
+												(ex, exIdx) =>
+													exIdx === 0
+														? {
+																...ex,
+																question: {
+																	...ex.question,
+																	backwardTree: {
+																		goalNodeId: pack.backwardTree.goalNodeId,
+																		nodes: []
+																	}
+																}
+															}
+														: ex
+											)
+										}
+									: pt
+							)
+						}
+					: pack
+			)
+			const badExTreeReason = yield* validateBilingualSeedPacks(
+				badExerciseTreeVi,
+				HIGH_SCHOOL_SEED_PACKS_EN
+			).pipe(
+				Effect.map(() => "ok"),
+				Effect.catchTag("InvalidBackwardGraphError", (err) =>
+					Effect.succeed(err.reason)
+				)
+			)
+			expect(badExTreeReason).toContain("GoalNode")
+		})
+	)
+
+	it("keeps messages/vi.json and messages/en.json key sets in exact 1:1 parity", () => {
+		const repoRoot = resolve(import.meta.dirname, "../../..")
+		const viMessages = JSON.parse(
+			readFileSync(resolve(repoRoot, "messages/vi.json"), "utf8")
+		) as Record<string, unknown>
+		const enMessages = JSON.parse(
+			readFileSync(resolve(repoRoot, "messages/en.json"), "utf8")
+		) as Record<string, unknown>
+		expect(Object.keys(viMessages).sort()).toEqual(Object.keys(enMessages).sort())
+	})
 })

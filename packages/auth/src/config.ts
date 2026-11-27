@@ -201,6 +201,110 @@ export const resolveSocialProviders = (
 	return providers
 }
 
+export const DEVELOPMENT_FALLBACK_AUTH_SECRET =
+	"ahademy-development-secret-at-least-32-characters"
+
+export const assertProductionAuthSecret = (
+	nodeEnv: AuthConfig["NODE_ENV"],
+	secret: string | undefined
+): void => {
+	if (nodeEnv !== "production") {
+		return
+	}
+	const trimmed = secret?.trim() ?? ""
+	if (
+		trimmed.length < 32 ||
+		trimmed === DEVELOPMENT_FALLBACK_AUTH_SECRET
+	) {
+		throw new Error(
+			"BETTER_AUTH_SECRET must be explicitly configured with at least 32 characters in production and must not use the development fallback secret."
+		)
+	}
+}
+
+const parseUrlOption = (input: string): Option.Option<URL> =>
+	Effect.runSync(Effect.try(() => new URL(input)).pipe(Effect.option))
+
+export const resolveAuthActionUrl = (
+	rawUrl: string,
+	baseUrl: string,
+	webOrigin: string,
+	defaultCallbackPath = "/"
+): string => {
+	const parsedRawOpt = parseUrlOption(rawUrl)
+	const parsedBaseOpt = parseUrlOption(baseUrl)
+	const parsedWebOpt = parseUrlOption(webOrigin)
+	if (
+		Option.isNone(parsedRawOpt) ||
+		Option.isNone(parsedBaseOpt) ||
+		Option.isNone(parsedWebOpt)
+	) {
+		return rawUrl
+	}
+	const parsedRaw = parsedRawOpt.value
+	const baseOrigin = parsedBaseOpt.value.origin
+	const targetWebOrigin = parsedWebOpt.value.origin
+
+	if (baseOrigin === targetWebOrigin) {
+		return rawUrl
+	}
+
+	const isApiAuthEndpoint =
+		parsedRaw.pathname === "/api/auth" ||
+		parsedRaw.pathname.startsWith("/api/auth/") ||
+		rawUrl.includes("/api/auth/magic-link/verify")
+
+	if (isApiAuthEndpoint) {
+		const existingCallback = parsedRaw.searchParams.get("callbackURL")
+		if (existingCallback === null || existingCallback.trim().length === 0) {
+			parsedRaw.searchParams.set(
+				"callbackURL",
+				`${targetWebOrigin}${defaultCallbackPath}`
+			)
+		} else if (
+			existingCallback.startsWith("/") &&
+			!existingCallback.startsWith("//")
+		) {
+			parsedRaw.searchParams.set(
+				"callbackURL",
+				`${targetWebOrigin}${existingCallback}`
+			)
+		} else if (existingCallback.startsWith(baseOrigin)) {
+			const suffix = existingCallback.slice(baseOrigin.length)
+			const normalizedSuffix = suffix.length > 0 ? suffix : defaultCallbackPath
+			if (!normalizedSuffix.startsWith("/api/auth")) {
+				parsedRaw.searchParams.set(
+					"callbackURL",
+					`${targetWebOrigin}${normalizedSuffix}`
+				)
+			}
+		}
+		return parsedRaw.toString()
+	}
+
+	if (rawUrl.startsWith(baseUrl)) {
+		return `${targetWebOrigin}${rawUrl.slice(baseUrl.length)}`
+	}
+	return rawUrl
+}
+
+const dispatchConfiguredEmail = async (
+	sendMail: SendMailFn,
+	emailFrom: string | undefined,
+	to: string,
+	subject: string,
+	html: string
+): Promise<void> => {
+	const baseMail = {
+		to,
+		subject,
+		html
+	}
+	const mailPayload: SendMailOptions =
+		emailFrom !== undefined ? { ...baseMail, from: emailFrom } : baseMail
+	await sendMail(mailPayload)
+}
+
 export const createAhademyAuthPlugins = (
 	config?: Partial<
 		Pick<
@@ -227,22 +331,35 @@ export const createAhademyAuthPlugins = (
 		}),
 		magicLink({
 			sendMagicLink: async ({ email, url }) => {
-				const magicLinkUrl = url.replace(baseUrl, webOrigin)
+				const magicLinkUrl = resolveAuthActionUrl(url, baseUrl, webOrigin, "/")
 				if (config?.sendMail !== undefined) {
-					const baseMail = {
-						to: email,
-						subject: "Sign in to Ahademy",
-						html: `<p>Click the link to sign in: <a href="${magicLinkUrl}">${magicLinkUrl}</a></p>`
-					}
-					const mailPayload: SendMailOptions =
-						config.EMAIL_FROM !== undefined
-							? { ...baseMail, from: config.EMAIL_FROM }
-							: baseMail
-					await config.sendMail(mailPayload)
+					await dispatchConfiguredEmail(
+						config.sendMail,
+						config.EMAIL_FROM,
+						email,
+						"Sign in to Ahademy",
+						`<p>Click the link to sign in: <a href="${magicLinkUrl}">${magicLinkUrl}</a></p>`
+					)
 				}
 			}
 		})
 	]
+}
+
+export const isActorCurrentlyBanned = (
+	actor: Pick<AuthUserActor, "banned" | "banExpires">,
+	nowEpochMs: number = Date.now()
+): boolean => {
+	if (actor.banned !== true) {
+		return false
+	}
+	if (actor.banExpires instanceof Date) {
+		const expiresAtMs = actor.banExpires.getTime()
+		if (Number.isFinite(expiresAtMs) && expiresAtMs <= nowEpochMs) {
+			return false
+		}
+	}
+	return true
 }
 
 export const requireAdminActor = (
@@ -254,7 +371,7 @@ export const requireAdminActor = (
 				message: "Authentication required for admin operation"
 			})
 		}
-		if (actor.banned === true) {
+		if (isActorCurrentlyBanned(actor)) {
 			return yield* new UserBannedError({
 				userId: actor.id,
 				banReason: actor.banReason ?? "Account is banned"
@@ -270,6 +387,7 @@ export const requireAdminActor = (
 	})
 
 export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
+	assertProductionAuthSecret(config.NODE_ENV, config.BETTER_AUTH_SECRET)
 	const isProduction = config.NODE_ENV === "production"
 	const webOrigin = resolveWebOrigin(config)
 	const socialProviders = resolveSocialProviders(config)
@@ -341,6 +459,45 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 	}
 	if (socialProviders !== undefined) {
 		options.socialProviders = socialProviders
+	}
+	if (config.sendMail !== undefined) {
+		const sendMail = config.sendMail
+		options.emailAndPassword = {
+			enabled: true,
+			minPasswordLength: 8,
+			sendResetPassword: async ({ user, url }) => {
+				const resetUrl = resolveAuthActionUrl(
+					url,
+					config.BETTER_AUTH_URL,
+					webOrigin,
+					"/login"
+				)
+				await dispatchConfiguredEmail(
+					sendMail,
+					config.EMAIL_FROM,
+					user.email,
+					"Reset your Ahademy password",
+					`<p>Click the link to reset your password: <a href="${resetUrl}">${resetUrl}</a></p>`
+				)
+			}
+		}
+		options.emailVerification = {
+			sendVerificationEmail: async ({ user, url }) => {
+				const verifyUrl = resolveAuthActionUrl(
+					url,
+					config.BETTER_AUTH_URL,
+					webOrigin,
+					"/"
+				)
+				await dispatchConfiguredEmail(
+					sendMail,
+					config.EMAIL_FROM,
+					user.email,
+					"Verify your Ahademy email",
+					`<p>Click the link to verify your email address: <a href="${verifyUrl}">${verifyUrl}</a></p>`
+				)
+			}
+		}
 	}
 
 	return options

@@ -1,18 +1,24 @@
 import { describe, expect, it } from "@effect/vitest"
-import { ConceptId, ExamId } from "@ahademy/domain"
+import { ConceptId, ExamId, QuestionId } from "@ahademy/domain"
 import { getTableName } from "drizzle-orm"
+import { getTableConfig, PgDialect } from "drizzle-orm/pg-core"
 import { Effect, Schema } from "effect"
 import {
 	accounts,
 	ahademySchema,
 	authTables,
+	buildConceptIndexWhereClause,
+	buildExamIndexWhereClause,
 	communityAnalogies,
 	conceptMastery,
+	conceptRevisions,
 	conceptsIndex,
 	ConceptIndexSelectSchema,
 	examAttempts,
+	examQuestionsIndex,
 	examsIndex,
 	helpfulVotes,
+	lessonFeedback,
 	makeInMemoryCurriculumIndexRepository,
 	r2KeyForAsset,
 	r2KeyForConceptPack,
@@ -32,19 +38,22 @@ import {
 } from "../src/index"
 
 describe("@ahademy/database schema and R2 key builders", () => {
-	it("defines all seventeen PostgreSQL tables for PlanetScale / Hyperdrive", () => {
+	it("defines all twenty PostgreSQL tables for PlanetScale / Hyperdrive", () => {
 		expect(getTableName(users)).toBe("users")
 		expect(getTableName(sessions)).toBe("sessions")
 		expect(getTableName(accounts)).toBe("accounts")
 		expect(getTableName(verifications)).toBe("verifications")
 		expect(getTableName(conceptsIndex)).toBe("concepts_index")
+		expect(getTableName(conceptRevisions)).toBe("concept_revisions")
 		expect(getTableName(examsIndex)).toBe("exams_index")
+		expect(getTableName(examQuestionsIndex)).toBe("exam_questions_index")
 		expect(getTableName(examAttempts)).toBe("exam_attempts")
 		expect(getTableName(conceptMastery)).toBe("concept_mastery")
 		expect(getTableName(threads)).toBe("threads")
 		expect(getTableName(threadReplies)).toBe("thread_replies")
 		expect(getTableName(communityAnalogies)).toBe("community_analogies")
 		expect(getTableName(helpfulVotes)).toBe("helpful_votes")
+		expect(getTableName(lessonFeedback)).toBe("lesson_feedback")
 		expect(getTableName(studioFlashcards)).toBe("studio_flashcards")
 		expect(getTableName(studioFlashcardReviews)).toBe(
 			"studio_flashcard_reviews"
@@ -58,7 +67,7 @@ describe("@ahademy/database schema and R2 key builders", () => {
 			"accounts",
 			"verifications"
 		])
-		expect(Object.keys(ahademySchema).length).toBe(17)
+		expect(Object.keys(ahademySchema).length).toBe(20)
 		expect(users.targetSchoolName.name).toBe("target_school_name")
 		expect(users.targetSchoolName.default).toBe("")
 		expect(users.targetSchoolName.notNull).toBe(true)
@@ -77,6 +86,15 @@ describe("@ahademy/database schema and R2 key builders", () => {
 			analogyTitle: "Thùng nước ngọt 24 lon",
 			analogyMarkdown: "1 mol luôn chứa 6.022e23 hạt.",
 			articleMarkdown: "### 1. Cơ chế Khoa học\n- Bảo toàn nguyên tố.",
+			status: "published",
+			locale: "vi",
+			chapterSlug: "chuong-1",
+			chapterOrder: 1,
+			lessonOrder: 1,
+			curriculumStream: "core",
+			track: "common",
+			helpfulCount: 0,
+			publishedAt: null,
 			r2Key: "concepts/chem-10-mol-mass/v1.json",
 			version: 1,
 			updatedAt: new Date("2026-10-26T00:00:00.000Z")
@@ -166,6 +184,80 @@ describe("@ahademy/database schema and R2 key builders", () => {
 			expect(deleted).toBe(true)
 			const afterDelete = yield* repo.listConceptIndexRows()
 			expect(afterDelete.length).toBe(0)
+		})
+	)
+
+	it("defines accounts_provider_account_uidx and verifications_identifier_idx and pushes curriculum structural filters into SQL WHERE clauses", () => {
+		const accountsConfig = getTableConfig(accounts)
+		const providerAccountIdx = accountsConfig.indexes.find(
+			(idx) => idx.config.name === "accounts_provider_account_uidx"
+		)
+		expect(providerAccountIdx).toBeDefined()
+		expect(providerAccountIdx?.config.unique).toBe(true)
+
+		const verificationsConfig = getTableConfig(verifications)
+		const identifierIdx = verificationsConfig.indexes.find(
+			(idx) => idx.config.name === "verifications_identifier_idx"
+		)
+		expect(identifierIdx).toBeDefined()
+
+		const dialect = new PgDialect()
+		const conceptWhere = buildConceptIndexWhereClause({
+			stage: "high_school",
+			gradeOrTrack: "grade_11",
+			subject: "chemistry"
+		})
+		expect(conceptWhere).toBeDefined()
+		if (conceptWhere !== undefined) {
+			const compiledConcept = dialect.sqlToQuery(conceptWhere)
+			expect(compiledConcept.sql).toContain('"concepts_index"."stage" = $1')
+			expect(compiledConcept.sql).toContain(
+				'"concepts_index"."grade_or_track" = $2'
+			)
+			expect(compiledConcept.sql).toContain('"concepts_index"."subject" = $3')
+			expect(compiledConcept.params).toEqual([
+				"high_school",
+				"grade_11",
+				"chemistry"
+			])
+		}
+
+		const examWhere = buildExamIndexWhereClause({
+			stage: "high_school",
+			subject: "math"
+		})
+		expect(examWhere).toBeDefined()
+		if (examWhere !== undefined) {
+			const compiledExam = dialect.sqlToQuery(examWhere)
+			expect(compiledExam.sql).toContain('"exams_index"."stage" = $1')
+			expect(compiledExam.sql).toContain('"exams_index"."subject" = $2')
+			expect(compiledExam.params).toEqual(["high_school", "math"])
+		}
+
+		expect(buildConceptIndexWhereClause({ query: "mol" })).toBeUndefined()
+	})
+
+	it.effect("syncs and queries exam_questions_index by conceptId in memory repository", () =>
+		Effect.gen(function*() {
+			const repo = makeInMemoryCurriculumIndexRepository()
+			yield* repo.syncExamQuestionsForExam(ExamId.makeUnsafe("exam-1"), [
+				{
+					questionId: QuestionId.makeUnsafe("q-1"),
+					examId: ExamId.makeUnsafe("exam-1"),
+					conceptId: ConceptId.makeUnsafe("math-12-extrema"),
+					partKind: "mcq",
+					examSource: "Đề Minh họa Bộ GDĐT",
+					examYear: 2025,
+					difficultyTier: "vd",
+					promptPreview: "Cho hàm số y = x^3 - 3x"
+				}
+			])
+			const matches =
+				yield* repo.listExamQuestionsByConcept(
+					ConceptId.makeUnsafe("math-12-extrema")
+				)
+			expect(matches).toHaveLength(1)
+			expect(matches[0]?.examSource).toBe("Đề Minh họa Bộ GDĐT")
 		})
 	)
 })

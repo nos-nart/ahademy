@@ -69,27 +69,41 @@ export const parsePromoteAdminArgs = (
 	})
 }
 
+export const PROMOTE_USER_ROLE_SQL =
+	"UPDATE users SET role = $1, updated_at = NOW() WHERE LOWER(email) = LOWER($2) OR LOWER(COALESCE(normalized_email, '')) = LOWER($2) RETURNING id, email, name, role"
+
+export interface SqlRoleUpdateExecutor {
+	readonly query: (
+		sqlText: string,
+		values: ReadonlyArray<string>
+	) => Promise<{ readonly rows: ReadonlyArray<unknown> }>
+}
+
 export const setUserRoleByEmail = Effect.fn(
 	"Database.setUserRoleByEmail"
 )(function*(
 	databaseUrl: string,
 	email: string,
-	targetRole: UserRoleTarget
+	targetRole: UserRoleTarget,
+	executor?: SqlRoleUpdateExecutor | undefined
 ) {
 	return yield* Effect.scoped(
 		Effect.gen(function*() {
-			const pool = yield* Effect.acquireRelease(
-				Effect.sync(() => new Pool({ connectionString: databaseUrl })),
-				(activePool) =>
-					Effect.promise(() => activePool.end()).pipe(Effect.ignore)
-			)
+			const activeExecutor: SqlRoleUpdateExecutor =
+				executor !== undefined
+					? executor
+					: yield* Effect.acquireRelease(
+							Effect.sync(() => new Pool({ connectionString: databaseUrl })),
+							(activePool) =>
+								Effect.promise(() => activePool.end()).pipe(Effect.ignore)
+						)
 
 			const queryResult = yield* Effect.tryPromise({
 				try: () =>
-					pool.query(
-						"UPDATE users SET role = $1, updated_at = NOW() WHERE LOWER(email) = LOWER($2) RETURNING id, email, name, role",
-						[targetRole, email.trim().toLowerCase()]
-					),
+					activeExecutor.query(PROMOTE_USER_ROLE_SQL, [
+						targetRole,
+						email.trim().toLowerCase()
+					]),
 				catch: (cause) =>
 					new PromoteAdminError({
 						reason: "DATABASE_ERROR",

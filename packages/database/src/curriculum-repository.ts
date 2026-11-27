@@ -1,14 +1,20 @@
 import {
 	ConceptId,
+	type ConceptLocale,
+	type ConceptPublicationStatus,
+	type CurriculumStream,
 	type EducationStage,
 	ExamId,
+	type InformaticsTrack,
 	normalizeConceptSearchToken,
+	QuestionId,
+	type QuestionDifficultyTier,
 	type Subject
 } from "@ahademy/domain"
-import { eq } from "drizzle-orm"
+import { and, eq, type SQL } from "drizzle-orm"
 import { Context, Effect, Layer } from "effect"
 import { type AhademyDrizzleDatabase, DatabaseClient } from "./client"
-import { conceptsIndex, examsIndex } from "./schema"
+import { conceptsIndex, examQuestionsIndex, examsIndex } from "./schema"
 
 export interface ConceptIndexRow {
 	readonly conceptId: ConceptId
@@ -25,6 +31,15 @@ export interface ConceptIndexRow {
 	readonly analogyTitle?: string | undefined
 	readonly analogyMarkdown?: string | undefined
 	readonly articleMarkdown?: string | undefined
+	readonly status?: ConceptPublicationStatus | undefined
+	readonly locale?: ConceptLocale | undefined
+	readonly chapterSlug?: string | undefined
+	readonly chapterOrder?: number | undefined
+	readonly lessonOrder?: number | undefined
+	readonly curriculumStream?: CurriculumStream | undefined
+	readonly track?: InformaticsTrack | undefined
+	readonly helpfulCount?: number | undefined
+	readonly publishedAt?: Date | null | undefined
 }
 
 export interface ExamIndexRow {
@@ -40,11 +55,24 @@ export interface ExamIndexRow {
 	readonly updatedAt: Date
 }
 
+export interface ExamQuestionIndexRow {
+	readonly questionId: QuestionId
+	readonly examId: ExamId
+	readonly conceptId?: ConceptId | undefined
+	readonly partKind: "mcq" | "tf" | "short"
+	readonly examSource?: string | undefined
+	readonly examYear?: number | undefined
+	readonly difficultyTier?: QuestionDifficultyTier | undefined
+	readonly promptPreview: string
+	readonly createdAt: Date
+}
+
 export interface CurriculumIndexFilter {
 	readonly stage?: EducationStage | undefined
 	readonly gradeOrTrack?: string | undefined
 	readonly subject?: Subject | undefined
 	readonly query?: string | undefined
+	readonly includeUnpublished?: boolean | undefined
 }
 
 export interface CurriculumIndexRepositoryService {
@@ -70,6 +98,13 @@ export interface CurriculumIndexRepositoryService {
 			readonly updatedAt?: Date | undefined
 		}
 	) => Effect.Effect<ExamIndexRow>
+	readonly syncExamQuestionsForExam: (
+		examId: ExamId,
+		questions: ReadonlyArray<Omit<ExamQuestionIndexRow, "createdAt">>
+	) => Effect.Effect<void>
+	readonly listExamQuestionsByConcept: (
+		conceptId: ConceptId
+	) => Effect.Effect<ReadonlyArray<ExamQuestionIndexRow>>
 }
 
 export class CurriculumIndexRepository extends Context.Service<
@@ -84,12 +119,22 @@ const matchesFilter = (
 		readonly subject: Subject
 		readonly title: string
 		readonly topicSlug?: string | undefined
+		readonly status?: ConceptPublicationStatus | undefined
 		readonly phenomenonQuestion?: string | undefined
 		readonly realWorldMarkdown?: string | undefined
 		readonly articleMarkdown?: string | undefined
 	},
-	filter?: CurriculumIndexFilter | undefined
+	filter?: CurriculumIndexFilter & {
+		readonly includeUnpublished?: boolean | undefined
+	} | undefined
 ): boolean => {
+	if (
+		filter?.includeUnpublished !== true &&
+		row.status !== undefined &&
+		row.status !== "published"
+	) {
+		return false
+	}
 	if (filter?.stage !== undefined && row.stage !== filter.stage) {
 		return false
 	}
@@ -124,6 +169,38 @@ const matchesFilter = (
 	return true
 }
 
+export const buildConceptIndexWhereClause = (
+	filter?: CurriculumIndexFilter | undefined
+): SQL | undefined => {
+	const conditions: Array<SQL> = []
+	if (filter?.stage !== undefined) {
+		conditions.push(eq(conceptsIndex.stage, filter.stage))
+	}
+	if (filter?.gradeOrTrack !== undefined) {
+		conditions.push(eq(conceptsIndex.gradeOrTrack, filter.gradeOrTrack))
+	}
+	if (filter?.subject !== undefined) {
+		conditions.push(eq(conceptsIndex.subject, filter.subject))
+	}
+	return conditions.length > 0 ? and(...conditions) : undefined
+}
+
+export const buildExamIndexWhereClause = (
+	filter?: CurriculumIndexFilter | undefined
+): SQL | undefined => {
+	const conditions: Array<SQL> = []
+	if (filter?.stage !== undefined) {
+		conditions.push(eq(examsIndex.stage, filter.stage))
+	}
+	if (filter?.gradeOrTrack !== undefined) {
+		conditions.push(eq(examsIndex.gradeOrTrack, filter.gradeOrTrack))
+	}
+	if (filter?.subject !== undefined) {
+		conditions.push(eq(examsIndex.subject, filter.subject))
+	}
+	return conditions.length > 0 ? and(...conditions) : undefined
+}
+
 export const makeDrizzleCurriculumIndexRepository = (
 	db: AhademyDrizzleDatabase
 ): CurriculumIndexRepositoryService =>
@@ -131,7 +208,11 @@ export const makeDrizzleCurriculumIndexRepository = (
 		listConceptIndexRows: Effect.fn(
 			"CurriculumIndexRepository.listConceptIndexRows"
 		)(function*(filter) {
-			const rows = yield* db.select().from(conceptsIndex).pipe(Effect.orDie)
+			const whereClause = buildConceptIndexWhereClause(filter)
+			const baseQuery = db.select().from(conceptsIndex)
+			const rows = yield* (
+				whereClause !== undefined ? baseQuery.where(whereClause) : baseQuery
+			).pipe(Effect.orDie)
 			return rows
 				.map(
 					(r): ConceptIndexRow => ({
@@ -148,7 +229,16 @@ export const makeDrizzleCurriculumIndexRepository = (
 						realWorldMarkdown: r.realWorldMarkdown,
 						analogyTitle: r.analogyTitle,
 						analogyMarkdown: r.analogyMarkdown,
-						articleMarkdown: r.articleMarkdown
+						articleMarkdown: r.articleMarkdown,
+						status: r.status as ConceptPublicationStatus,
+						locale: r.locale as ConceptLocale,
+						chapterSlug: r.chapterSlug,
+						chapterOrder: r.chapterOrder,
+						lessonOrder: r.lessonOrder,
+						curriculumStream: r.curriculumStream as CurriculumStream,
+						track: r.track as InformaticsTrack,
+						helpfulCount: r.helpfulCount,
+						publishedAt: r.publishedAt
 					})
 				)
 				.filter((row) => matchesFilter(row, filter))
@@ -179,7 +269,16 @@ export const makeDrizzleCurriculumIndexRepository = (
 				realWorldMarkdown: r.realWorldMarkdown,
 				analogyTitle: r.analogyTitle,
 				analogyMarkdown: r.analogyMarkdown,
-				articleMarkdown: r.articleMarkdown
+				articleMarkdown: r.articleMarkdown,
+				status: r.status as ConceptPublicationStatus,
+				locale: r.locale as ConceptLocale,
+				chapterSlug: r.chapterSlug,
+				chapterOrder: r.chapterOrder,
+				lessonOrder: r.lessonOrder,
+				curriculumStream: r.curriculumStream as CurriculumStream,
+				track: r.track as InformaticsTrack,
+				helpfulCount: r.helpfulCount,
+				publishedAt: r.publishedAt
 			} satisfies ConceptIndexRow
 		}),
 		upsertConceptIndexRow: Effect.fn(
@@ -191,6 +290,15 @@ export const makeDrizzleCurriculumIndexRepository = (
 			const analogyTitle = row.analogyTitle ?? ""
 			const analogyMarkdown = row.analogyMarkdown ?? ""
 			const articleMarkdown = row.articleMarkdown ?? ""
+			const status = row.status ?? "published"
+			const locale = row.locale ?? "vi"
+			const chapterSlug = row.chapterSlug ?? ""
+			const chapterOrder = row.chapterOrder ?? 0
+			const lessonOrder = row.lessonOrder ?? 0
+			const curriculumStream = row.curriculumStream ?? "core"
+			const track = row.track ?? "common"
+			const helpfulCount = row.helpfulCount ?? 0
+			const publishedAt = row.publishedAt ?? null
 			yield* db
 				.insert(conceptsIndex)
 				.values({
@@ -205,6 +313,15 @@ export const makeDrizzleCurriculumIndexRepository = (
 					analogyTitle,
 					analogyMarkdown,
 					articleMarkdown,
+					status,
+					locale,
+					chapterSlug,
+					chapterOrder,
+					lessonOrder,
+					curriculumStream,
+					track,
+					helpfulCount,
+					publishedAt,
 					r2Key: row.r2Key,
 					version: row.version,
 					updatedAt
@@ -222,6 +339,15 @@ export const makeDrizzleCurriculumIndexRepository = (
 						analogyTitle,
 						analogyMarkdown,
 						articleMarkdown,
+						status,
+						locale,
+						chapterSlug,
+						chapterOrder,
+						lessonOrder,
+						curriculumStream,
+						track,
+						helpfulCount,
+						publishedAt,
 						r2Key: row.r2Key,
 						version: row.version,
 						updatedAt
@@ -235,6 +361,15 @@ export const makeDrizzleCurriculumIndexRepository = (
 				analogyTitle,
 				analogyMarkdown,
 				articleMarkdown,
+				status,
+				locale,
+				chapterSlug,
+				chapterOrder,
+				lessonOrder,
+				curriculumStream,
+				track,
+				helpfulCount,
+				publishedAt,
 				updatedAt
 			}
 		}),
@@ -258,7 +393,11 @@ export const makeDrizzleCurriculumIndexRepository = (
 		listExamIndexRows: Effect.fn(
 			"CurriculumIndexRepository.listExamIndexRows"
 		)(function*(filter) {
-			const rows = yield* db.select().from(examsIndex).pipe(Effect.orDie)
+			const whereClause = buildExamIndexWhereClause(filter)
+			const baseQuery = db.select().from(examsIndex)
+			const rows = yield* (
+				whereClause !== undefined ? baseQuery.where(whereClause) : baseQuery
+			).pipe(Effect.orDie)
 			return rows
 				.map(
 					(r): ExamIndexRow => ({
@@ -313,6 +452,56 @@ export const makeDrizzleCurriculumIndexRepository = (
 				...row,
 				updatedAt
 			}
+		}),
+		syncExamQuestionsForExam: Effect.fn(
+			"CurriculumIndexRepository.syncExamQuestionsForExam"
+		)(function*(examId, questions) {
+			yield* db
+				.delete(examQuestionsIndex)
+				.where(eq(examQuestionsIndex.examId, examId))
+				.pipe(Effect.orDie)
+			if (questions.length === 0) {
+				return
+			}
+			yield* db
+				.insert(examQuestionsIndex)
+				.values(
+					questions.map((q) => ({
+						questionId: q.questionId,
+						examId: q.examId,
+						conceptId: q.conceptId ?? null,
+						partKind: q.partKind,
+						examSource: q.examSource ?? "",
+						examYear: q.examYear ?? null,
+						difficultyTier: q.difficultyTier ?? null,
+						promptPreview: q.promptPreview
+					}))
+				)
+				.pipe(Effect.orDie)
+		}),
+		listExamQuestionsByConcept: Effect.fn(
+			"CurriculumIndexRepository.listExamQuestionsByConcept"
+		)(function*(conceptId) {
+			const rows = yield* db
+				.select()
+				.from(examQuestionsIndex)
+				.where(eq(examQuestionsIndex.conceptId, conceptId))
+				.pipe(Effect.orDie)
+			return rows.map((r) => ({
+				questionId: QuestionId.makeUnsafe(r.questionId),
+				examId: ExamId.makeUnsafe(r.examId),
+				...(r.conceptId !== null
+					? { conceptId: ConceptId.makeUnsafe(r.conceptId) }
+					: {}),
+				partKind: r.partKind as "mcq" | "tf" | "short",
+				examSource: r.examSource,
+				...(r.examYear !== null ? { examYear: r.examYear } : {}),
+				...(r.difficultyTier !== null
+					? { difficultyTier: r.difficultyTier as QuestionDifficultyTier }
+					: {}),
+				promptPreview: r.promptPreview,
+				createdAt: r.createdAt
+			}))
 		})
 	})
 
@@ -338,6 +527,7 @@ export const makeInMemoryCurriculumIndexRepository = (seed?: {
 	const examsById = new Map<ExamId, ExamIndexRow>(
 		(seed?.exams ?? []).map((row) => [row.examId, row])
 	)
+	const examQuestionsById = new Map<QuestionId, ExamQuestionIndexRow>()
 
 	return CurriculumIndexRepository.of({
 		listConceptIndexRows: Effect.fn(
@@ -391,6 +581,30 @@ export const makeInMemoryCurriculumIndexRepository = (seed?: {
 				examsById.set(row.examId, record)
 				return record
 			})
+		}),
+		syncExamQuestionsForExam: Effect.fn(
+			"CurriculumIndexRepository.syncExamQuestionsForExam"
+		)(function*(examId, questions) {
+			yield* Effect.sync(() => {
+				for (const [qid, existing] of examQuestionsById.entries()) {
+					if (existing.examId === examId) {
+						examQuestionsById.delete(qid)
+					}
+				}
+				const now = new Date()
+				for (const q of questions) {
+					examQuestionsById.set(q.questionId, { ...q, createdAt: now })
+				}
+			})
+		}),
+		listExamQuestionsByConcept: Effect.fn(
+			"CurriculumIndexRepository.listExamQuestionsByConcept"
+		)(function*(conceptId) {
+			return yield* Effect.sync(() =>
+				Array.from(examQuestionsById.values()).filter(
+					(q) => q.conceptId === conceptId
+				)
+			)
 		})
 	})
 }

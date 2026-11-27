@@ -4,6 +4,8 @@ import { ENV } from "varlock/env"
 import {
 	decodeServerEnv,
 	decodeWebEnv,
+	readOptionalVarlockKey,
+	readRawServerEnvFromVarlockProxy,
 	ServerEnv,
 	ServerEnvLive,
 	WebEnv,
@@ -92,5 +94,63 @@ describe("@ahademy/env with Varlock", () => {
 			expect(decoded.SMTP_PASS).toBe("ethereal-pass")
 			expect(decoded.SMTP_SECURE).toBe(false)
 		})
+	)
+
+	it.effect(
+		"preserves optional OAuth and SMTP keys from a Varlock-style Proxy over {} with no has trap",
+		() =>
+			Effect.gen(function*() {
+				const backingValues: Record<string, unknown> = {
+					APP_ENV: "production",
+					NODE_ENV: "production",
+					PORT: 3000,
+					HOST: "0.0.0.0",
+					DATABASE_URL: "postgresql://localhost:5432/ahademy",
+					BETTER_AUTH_SECRET: "production-secret-at-least-32-characters-long",
+					BETTER_AUTH_URL: "https://api.ahademy.vn",
+					CORS_ORIGIN: "https://ahademy.vn",
+					R2_BUCKET_NAME: "ahademy-packs",
+					R2_PUBLIC_URL: "https://packs.ahademy.vn",
+					GOOGLE_CLIENT_ID: "google-proxy-client-id",
+					GOOGLE_CLIENT_SECRET: "google-proxy-client-secret",
+					SMTP_HOST: "smtp.ahademy.vn",
+					SMTP_PORT: 465,
+					SMTP_USER: "mailer@ahademy.vn",
+					SMTP_PASS: "smtp-secret-password",
+					SMTP_SECURE: true
+				}
+
+				const varlockLikeProxy = new Proxy<Record<string, unknown>>(
+					{},
+					{
+						get(_target, prop) {
+							if (typeof prop !== "string") {
+								return undefined
+							}
+							if (prop === "UNDECLARED_THROWING_KEY") {
+								throw new Error("Undeclared Varlock key")
+							}
+							return backingValues[prop]
+						}
+					}
+				)
+
+				expect("GOOGLE_CLIENT_ID" in varlockLikeProxy).toBe(false)
+				expect("SMTP_HOST" in varlockLikeProxy).toBe(false)
+				expect(
+					readOptionalVarlockKey(varlockLikeProxy, "UNDECLARED_THROWING_KEY")
+				).toBeUndefined()
+
+				const rawExtracted = readRawServerEnvFromVarlockProxy(varlockLikeProxy)
+				const decoded = yield* decodeServerEnv(rawExtracted)
+
+				expect(decoded.GOOGLE_CLIENT_ID).toBe("google-proxy-client-id")
+				expect(decoded.GOOGLE_CLIENT_SECRET).toBe("google-proxy-client-secret")
+				expect(decoded.SMTP_HOST).toBe("smtp.ahademy.vn")
+				expect(decoded.SMTP_PORT).toBe(465)
+				expect(decoded.SMTP_USER).toBe("mailer@ahademy.vn")
+				expect(decoded.SMTP_PASS).toBe("smtp-secret-password")
+				expect(decoded.SMTP_SECURE).toBe(true)
+			})
 	)
 })

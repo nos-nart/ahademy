@@ -79,17 +79,27 @@ export const accounts = pgTable(
 		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
 	},
-	(table) => [index("accounts_user_id_idx").on(table.userId)]
+	(table) => [
+		index("accounts_user_id_idx").on(table.userId),
+		uniqueIndex("accounts_provider_account_uidx").on(
+			table.providerId,
+			table.accountId
+		)
+	]
 )
 
-export const verifications = pgTable("verifications", {
-	id: text("id").primaryKey(),
-	identifier: text("identifier").notNull(),
-	value: text("value").notNull(),
-	expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-	updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
-})
+export const verifications = pgTable(
+	"verifications",
+	{
+		id: text("id").primaryKey(),
+		identifier: text("identifier").notNull(),
+		value: text("value").notNull(),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [index("verifications_identifier_idx").on(table.identifier)]
+)
 
 export const conceptsIndex = pgTable(
 	"concepts_index",
@@ -105,6 +115,15 @@ export const conceptsIndex = pgTable(
 		analogyTitle: text("analogy_title").notNull().default(""),
 		analogyMarkdown: text("analogy_markdown").notNull().default(""),
 		articleMarkdown: text("article_markdown").notNull().default(""),
+		status: text("status").notNull().default("published"),
+		locale: text("locale").notNull().default("vi"),
+		chapterSlug: text("chapter_slug").notNull().default(""),
+		chapterOrder: integer("chapter_order").notNull().default(0),
+		lessonOrder: integer("lesson_order").notNull().default(0),
+		curriculumStream: text("curriculum_stream").notNull().default("core"),
+		track: text("track").notNull().default("common"),
+		helpfulCount: integer("helpful_count").notNull().default(0),
+		publishedAt: timestamp("published_at", { withTimezone: true }),
 		r2Key: text("r2_key").notNull(),
 		version: integer("version").notNull().default(1),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
@@ -114,6 +133,28 @@ export const conceptsIndex = pgTable(
 			table.stage,
 			table.gradeOrTrack,
 			table.subject
+		)
+	]
+)
+
+export const conceptRevisions = pgTable(
+	"concept_revisions",
+	{
+		revisionId: text("revision_id").primaryKey(),
+		conceptId: text("concept_id")
+			.notNull()
+			.references(() => conceptsIndex.conceptId, { onDelete: "cascade" }),
+		version: integer("version").notNull(),
+		status: text("status").notNull().default("draft"),
+		editorUserId: text("editor_user_id").notNull(),
+		r2Key: text("r2_key").notNull(),
+		changeSummary: text("change_summary").notNull().default(""),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		index("concept_revisions_concept_version_idx").on(
+			table.conceptId,
+			table.version
 		)
 	]
 )
@@ -138,6 +179,27 @@ export const examsIndex = pgTable(
 			table.gradeOrTrack,
 			table.subject
 		)
+	]
+)
+
+export const examQuestionsIndex = pgTable(
+	"exam_questions_index",
+	{
+		questionId: text("question_id").primaryKey(),
+		examId: text("exam_id")
+			.notNull()
+			.references(() => examsIndex.examId, { onDelete: "cascade" }),
+		conceptId: text("concept_id"),
+		partKind: text("part_kind").notNull(),
+		examSource: text("exam_source").notNull().default(""),
+		examYear: integer("exam_year"),
+		difficultyTier: text("difficulty_tier"),
+		promptPreview: text("prompt_preview").notNull().default(""),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		index("exam_questions_index_concept_idx").on(table.conceptId),
+		index("exam_questions_index_exam_idx").on(table.examId)
 	]
 )
 
@@ -254,6 +316,22 @@ export const helpfulVotes = pgTable(
 	(table) => [
 		primaryKey({ columns: [table.voterId, table.targetType, table.targetId] })
 	]
+)
+
+export const lessonFeedback = pgTable(
+	"lesson_feedback",
+	{
+		feedbackId: text("feedback_id").primaryKey(),
+		conceptId: text("concept_id").notNull(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		isHelpful: boolean("is_helpful").notNull(),
+		reason: text("reason"),
+		commentMarkdown: text("comment_markdown"),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [index("lesson_feedback_concept_id_idx").on(table.conceptId)]
 )
 
 export const studioFlashcards = pgTable(
@@ -398,13 +476,16 @@ export const authTables = {
 export const ahademySchema = {
 	...authTables,
 	conceptsIndex,
+	conceptRevisions,
 	examsIndex,
+	examQuestionsIndex,
 	examAttempts,
 	conceptMastery,
 	threads,
 	threadReplies,
 	communityAnalogies,
 	helpfulVotes,
+	lessonFeedback,
 	studioFlashcards,
 	studioFlashcardReviews,
 	studioQuizAttempts,
@@ -414,7 +495,11 @@ export const ahademySchema = {
 
 export const ConceptIndexSelectSchema = createSelectSchema(conceptsIndex)
 export const ConceptIndexInsertSchema = createInsertSchema(conceptsIndex)
+export const ConceptRevisionSelectSchema = createSelectSchema(conceptRevisions)
 export const ExamIndexSelectSchema = createSelectSchema(examsIndex)
 export const ExamIndexInsertSchema = createInsertSchema(examsIndex)
+export const ExamQuestionIndexSelectSchema =
+	createSelectSchema(examQuestionsIndex)
+export const LessonFeedbackSelectSchema = createSelectSchema(lessonFeedback)
 export const ScheduleEntrySelectSchema = createSelectSchema(scheduleEntries)
 export const ScheduleOverrideSelectSchema = createSelectSchema(scheduleOverrides)

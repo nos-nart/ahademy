@@ -131,46 +131,54 @@ export const decodeServerEnv = (
 		)
 	)
 
-const readOptionalVarlockKey = (
+export const readOptionalVarlockKey = (
 	record: Record<string, unknown>,
 	key: string
-): unknown => (key in record ? record[key] : undefined)
-
-const readRawVarlockServerEnv = (): Record<string, unknown> => {
-	const varlockRecord = ENV as Record<string, unknown>
-	return {
-		APP_ENV: varlockRecord.APP_ENV,
-		NODE_ENV: varlockRecord.NODE_ENV,
-		PORT: varlockRecord.PORT,
-		HOST: varlockRecord.HOST,
-		DATABASE_URL: varlockRecord.DATABASE_URL,
-		BETTER_AUTH_SECRET: varlockRecord.BETTER_AUTH_SECRET,
-		BETTER_AUTH_URL: varlockRecord.BETTER_AUTH_URL,
-		CORS_ORIGIN: varlockRecord.CORS_ORIGIN,
-		R2_BUCKET_NAME: varlockRecord.R2_BUCKET_NAME,
-		R2_PUBLIC_URL: varlockRecord.R2_PUBLIC_URL,
-		WEB_ORIGIN: readOptionalVarlockKey(varlockRecord, "WEB_ORIGIN"),
-		GOOGLE_CLIENT_ID: readOptionalVarlockKey(varlockRecord, "GOOGLE_CLIENT_ID"),
-		GOOGLE_CLIENT_SECRET: readOptionalVarlockKey(
-			varlockRecord,
-			"GOOGLE_CLIENT_SECRET"
-		),
-		FACEBOOK_CLIENT_ID: readOptionalVarlockKey(
-			varlockRecord,
-			"FACEBOOK_CLIENT_ID"
-		),
-		FACEBOOK_CLIENT_SECRET: readOptionalVarlockKey(
-			varlockRecord,
-			"FACEBOOK_CLIENT_SECRET"
-		),
-		EMAIL_FROM: readOptionalVarlockKey(varlockRecord, "EMAIL_FROM"),
-		SMTP_HOST: readOptionalVarlockKey(varlockRecord, "SMTP_HOST"),
-		SMTP_PORT: readOptionalVarlockKey(varlockRecord, "SMTP_PORT"),
-		SMTP_USER: readOptionalVarlockKey(varlockRecord, "SMTP_USER"),
-		SMTP_PASS: readOptionalVarlockKey(varlockRecord, "SMTP_PASS"),
-		SMTP_SECURE: readOptionalVarlockKey(varlockRecord, "SMTP_SECURE")
+): unknown => {
+	try {
+		return record[key]
+	} catch {
+		return undefined
 	}
 }
+
+export const readRawServerEnvFromVarlockProxy = (
+	varlockRecord: Record<string, unknown>
+): Record<string, unknown> => ({
+	APP_ENV: varlockRecord.APP_ENV,
+	NODE_ENV: varlockRecord.NODE_ENV,
+	PORT: varlockRecord.PORT,
+	HOST: varlockRecord.HOST,
+	DATABASE_URL: varlockRecord.DATABASE_URL,
+	BETTER_AUTH_SECRET: varlockRecord.BETTER_AUTH_SECRET,
+	BETTER_AUTH_URL: varlockRecord.BETTER_AUTH_URL,
+	CORS_ORIGIN: varlockRecord.CORS_ORIGIN,
+	R2_BUCKET_NAME: varlockRecord.R2_BUCKET_NAME,
+	R2_PUBLIC_URL: varlockRecord.R2_PUBLIC_URL,
+	WEB_ORIGIN: readOptionalVarlockKey(varlockRecord, "WEB_ORIGIN"),
+	GOOGLE_CLIENT_ID: readOptionalVarlockKey(varlockRecord, "GOOGLE_CLIENT_ID"),
+	GOOGLE_CLIENT_SECRET: readOptionalVarlockKey(
+		varlockRecord,
+		"GOOGLE_CLIENT_SECRET"
+	),
+	FACEBOOK_CLIENT_ID: readOptionalVarlockKey(
+		varlockRecord,
+		"FACEBOOK_CLIENT_ID"
+	),
+	FACEBOOK_CLIENT_SECRET: readOptionalVarlockKey(
+		varlockRecord,
+		"FACEBOOK_CLIENT_SECRET"
+	),
+	EMAIL_FROM: readOptionalVarlockKey(varlockRecord, "EMAIL_FROM"),
+	SMTP_HOST: readOptionalVarlockKey(varlockRecord, "SMTP_HOST"),
+	SMTP_PORT: readOptionalVarlockKey(varlockRecord, "SMTP_PORT"),
+	SMTP_USER: readOptionalVarlockKey(varlockRecord, "SMTP_USER"),
+	SMTP_PASS: readOptionalVarlockKey(varlockRecord, "SMTP_PASS"),
+	SMTP_SECURE: readOptionalVarlockKey(varlockRecord, "SMTP_SECURE")
+})
+
+const readRawVarlockServerEnv = (): Record<string, unknown> =>
+	readRawServerEnvFromVarlockProxy(ENV as Record<string, unknown>)
 
 export class ServerEnv extends Context.Service<ServerEnv, ServerEnvShape>()(
 	"@ahademy/env/ServerEnv"

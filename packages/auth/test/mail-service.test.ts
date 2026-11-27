@@ -178,4 +178,76 @@ describe("@ahademy/auth MailService", () => {
 			expect(allSent[0]?.to).toBe("demo@ahademy.vn")
 		})
 	)
+
+	it.effect(
+		"does not permanently cache transient ETHEREAL_ACCOUNT_ERROR and recovers on subsequent sendMail",
+		() =>
+			Effect.gen(function*() {
+				let createTestAccountCalls = 0
+				let sendCalls = 0
+
+				const flakyAdapter: NodemailerAdapter = {
+					createTestAccount: async () => {
+						createTestAccountCalls += 1
+						if (createTestAccountCalls === 1) {
+							throw new Error("Ethereal upstream timeout")
+						}
+						return {
+							user: "recovered@ethereal.email",
+							pass: "secret",
+							smtp: {
+								host: "smtp.ethereal.email",
+								port: 587,
+								secure: false
+							}
+						}
+					},
+					createTransport: () => ({
+						sendMail: async () => {
+							sendCalls += 1
+							return {
+								messageId: `recovered-msg-${String(sendCalls)}`,
+								previewUrl: `https://ethereal.email/message/recovered-${String(sendCalls)}`
+							}
+						},
+						close: () => {}
+					})
+				}
+
+				const layer = makeMailServiceLayer(
+					{ NODE_ENV: "development" },
+					flakyAdapter
+				)
+
+				yield* Effect.gen(function*() {
+					const mailer = yield* MailService
+					const firstError = yield* Effect.flip(
+						mailer.sendMail({
+							to: "retry@ahademy.vn",
+							subject: "Attempt 1",
+							html: "<p>Try 1</p>"
+						})
+					)
+					expect(firstError._tag).toBe("MailDeliveryError")
+					expect(firstError.reason).toBe("ETHEREAL_ACCOUNT_ERROR")
+
+					const secondReceipt = yield* mailer.sendMail({
+						to: "retry@ahademy.vn",
+						subject: "Attempt 2",
+						html: "<p>Try 2</p>"
+					})
+					expect(secondReceipt.messageId).toBe("recovered-msg-1")
+
+					const thirdReceipt = yield* mailer.sendMail({
+						to: "retry@ahademy.vn",
+						subject: "Attempt 3",
+						html: "<p>Try 3</p>"
+					})
+					expect(thirdReceipt.messageId).toBe("recovered-msg-2")
+				}).pipe(Effect.provide(layer))
+
+				expect(createTestAccountCalls).toBe(2)
+				expect(sendCalls).toBe(2)
+			})
+	)
 })
