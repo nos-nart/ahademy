@@ -14,28 +14,40 @@ import {
 	resolveSocialProviders,
 	resolveWebOrigin
 } from "@ahademy/auth"
+import {
+	type AhademyDrizzleDatabase,
+	DatabaseClient,
+	DrizzleScheduleRepositoryLive
+} from "@ahademy/database"
 import { AhademyRpcs, type ExamId, type MockExam } from "@ahademy/domain"
 import { ServerEnv, ServerEnvLive } from "@ahademy/env/server"
 import { Effect, Exit, Layer, Option, Schema, Scope } from "effect"
-import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
+import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { AdminRpcHandlersLive } from "./domains/admin/admin-store"
+import { makeRpcSessionAuthLayer, type RpcSessionAuth } from "./domains/admin/current-auth-actor"
 import {
-	makeRpcSessionAuthLayer,
-	type RpcSessionAuth
-} from "./domains/admin/current-auth-actor"
-import { makeSharedCurriculumAndAdminStoreLayers } from "./domains/admin/curriculum-admin-layers"
+	makeDrizzleAndR2CurriculumAdminLayers,
+	makeSharedCurriculumAndAdminStoreLayers
+} from "./domains/admin/curriculum-admin-layers"
 import { CommunityRpcHandlersLive } from "./domains/community/community-store"
 import { makeInMemoryCommunityStoreLayer } from "./domains/community/in-memory-community-store"
 import { CurriculumRpcHandlersLive } from "./domains/curriculum/curriculum-store"
 import { ExamRpcHandlersLive } from "./domains/exam/exam-store"
 import { makeInMemoryExamAndProgressLayer } from "./domains/exam/in-memory-exam-progress-layer"
 import { ProgressRpcHandlersLive } from "./domains/progress/progress-store"
+import { BackedScheduleStoreLive } from "./domains/schedule/backed-schedule-store"
 import { makeInMemoryScheduleStoreLayer } from "./domains/schedule/in-memory-schedule-store"
 import { ScheduleRpcHandlersLive } from "./domains/schedule/schedule-store"
+import type { R2BucketLike } from "./domains/storage/r2-pack-reader"
 import { paraglideMiddleware } from "./paraglide/server"
 
-export interface AhademyWorkerOptions {
+export interface AhademyRpcPersistenceOptions {
+	readonly databaseClient?: AhademyDrizzleDatabase | undefined
+	readonly r2Bucket?: R2BucketLike | undefined
+}
+
+export interface AhademyWorkerOptions extends AhademyRpcPersistenceOptions {
 	readonly authConfig?: AuthConfig | undefined
 	readonly databaseUrl?: string | undefined
 	readonly mailConfig?: MailTransportConfig | undefined
@@ -66,52 +78,48 @@ export const HealthHttpRouteLayer = HttpRouter.add(
 )
 
 export const makeDefaultRpcHandlersLayer = (
-	sessionAuthLayer: Layer.Layer<RpcSessionAuth> = DEFAULT_UNAUTHENTICATED_SESSION_AUTH_LAYER
+	sessionAuthLayer: Layer.Layer<RpcSessionAuth> = DEFAULT_UNAUTHENTICATED_SESSION_AUTH_LAYER,
+	persistence?: AhademyRpcPersistenceOptions | undefined
 ) =>
 	Layer.unwrap(
 		Effect.sync(() => {
 			const sharedExamsMap = new Map<ExamId, MockExam>()
+			const databaseClientLayer =
+				persistence?.databaseClient !== undefined
+					? Layer.succeed(DatabaseClient, persistence.databaseClient)
+					: undefined
 			const sharedCurriculumAdminStoreLayer =
-				makeSharedCurriculumAndAdminStoreLayers({
-					sharedExamsMap
-				})
+				databaseClientLayer !== undefined && persistence?.r2Bucket !== undefined
+					? makeDrizzleAndR2CurriculumAdminLayers(persistence.r2Bucket, {
+							sharedExamsMap
+						}).pipe(Layer.provide(databaseClientLayer))
+					: makeSharedCurriculumAndAdminStoreLayers({
+							sharedExamsMap
+						})
 			const curriculumLayer = CurriculumRpcHandlersLive.pipe(
 				Layer.provide(sharedCurriculumAdminStoreLayer)
 			)
 			const examAndProgressStoreLayer = makeInMemoryExamAndProgressLayer({
 				sharedExamsMap
 			})
-			const examAndProgressDepsLayer = Layer.merge(
-				examAndProgressStoreLayer,
-				sessionAuthLayer
-			)
-			const examLayer = ExamRpcHandlersLive.pipe(
-				Layer.provide(examAndProgressDepsLayer)
-			)
-			const progressLayer = ProgressRpcHandlersLive.pipe(
-				Layer.provide(examAndProgressDepsLayer)
-			)
-			const communityDepsLayer = Layer.merge(
-				makeInMemoryCommunityStoreLayer(),
-				sessionAuthLayer
-			)
-			const communityLayer = CommunityRpcHandlersLive.pipe(
-				Layer.provide(communityDepsLayer)
-			)
-			const adminDepsLayer = Layer.merge(
-				sharedCurriculumAdminStoreLayer,
-				sessionAuthLayer
-			)
-			const adminLayer = AdminRpcHandlersLive.pipe(
-				Layer.provide(adminDepsLayer)
-			)
-			const scheduleDepsLayer = Layer.merge(
-				makeInMemoryScheduleStoreLayer(),
-				sessionAuthLayer
-			)
-			const scheduleLayer = ScheduleRpcHandlersLive.pipe(
-				Layer.provide(scheduleDepsLayer)
-			)
+			const examAndProgressDepsLayer = Layer.merge(examAndProgressStoreLayer, sessionAuthLayer)
+			const examLayer = ExamRpcHandlersLive.pipe(Layer.provide(examAndProgressDepsLayer))
+			const progressLayer = ProgressRpcHandlersLive.pipe(Layer.provide(examAndProgressDepsLayer))
+			const communityDepsLayer = Layer.merge(makeInMemoryCommunityStoreLayer(), sessionAuthLayer)
+			const communityLayer = CommunityRpcHandlersLive.pipe(Layer.provide(communityDepsLayer))
+			const adminDepsLayer = Layer.merge(sharedCurriculumAdminStoreLayer, sessionAuthLayer)
+			const adminLayer = AdminRpcHandlersLive.pipe(Layer.provide(adminDepsLayer))
+			const scheduleStoreLayer =
+				databaseClientLayer !== undefined
+					? (() => {
+							const configuredScheduleRepoLayer = DrizzleScheduleRepositoryLive.pipe(
+								Layer.provide(databaseClientLayer)
+							)
+							return BackedScheduleStoreLive.pipe(Layer.provide(configuredScheduleRepoLayer))
+						})()
+					: makeInMemoryScheduleStoreLayer()
+			const scheduleDepsLayer = Layer.merge(scheduleStoreLayer, sessionAuthLayer)
+			const scheduleLayer = ScheduleRpcHandlersLive.pipe(Layer.provide(scheduleDepsLayer))
 
 			return Layer.mergeAll(
 				curriculumLayer,
@@ -124,9 +132,7 @@ export const makeDefaultRpcHandlersLayer = (
 		})
 	)
 
-export const makeAhademyRpcRouterLayer = (
-	handlersLayer = makeDefaultRpcHandlersLayer()
-) =>
+export const makeAhademyRpcRouterLayer = (handlersLayer = makeDefaultRpcHandlersLayer()) =>
 	Layer.mergeAll(
 		HealthHttpRouteLayer,
 		RpcServer.layerHttp({
@@ -192,28 +198,42 @@ const cloneHeadersPreservingSetCookie = (source: Headers): Headers => {
 	return nextHeaders
 }
 
+const CORS_ALLOW_METHODS = "GET, POST, PUT, DELETE, OPTIONS"
+const CORS_ALLOW_HEADERS = "content-type, authorization"
+
+const mergeVaryOriginHeader = (existingVary: string | null | undefined): string => {
+	if (existingVary === null || existingVary === undefined || existingVary.trim().length === 0) {
+		return "Origin"
+	}
+	const hasOriginVary = existingVary
+		.split(",")
+		.some((token) => token.trim().toLowerCase() === "origin")
+	return hasOriginVary ? existingVary : `${existingVary}, Origin`
+}
+
 const applyCorsHeaders = (target: Headers, matchedOrigin: string): void => {
 	target.set("Access-Control-Allow-Origin", matchedOrigin)
 	target.set("Access-Control-Allow-Credentials", "true")
-	target.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-	target.set("Access-Control-Allow-Headers", "content-type, authorization")
-	const existingVary = target.get("vary")
-	if (existingVary === null || existingVary.trim().length === 0) {
-		target.set("Vary", "Origin")
-	} else {
-		const hasOriginVary = existingVary
-			.split(",")
-			.some((token) => token.trim().toLowerCase() === "origin")
-		if (!hasOriginVary) {
-			target.set("Vary", `${existingVary}, Origin`)
-		}
-	}
+	target.set("Access-Control-Allow-Methods", CORS_ALLOW_METHODS)
+	target.set("Access-Control-Allow-Headers", CORS_ALLOW_HEADERS)
+	target.set("Vary", mergeVaryOriginHeader(target.get("vary")))
 }
 
-const attachCorsHeaders = (
-	response: Response,
-	matchedOrigin: string | undefined
-): Response => {
+const toMailMessage = (mailOptions: {
+	readonly to: string
+	readonly subject: string
+	readonly html: string
+	readonly from?: string | undefined
+}) => {
+	const baseMessage = {
+		to: mailOptions.to,
+		subject: mailOptions.subject,
+		html: mailOptions.html
+	}
+	return mailOptions.from !== undefined ? { ...baseMessage, from: mailOptions.from } : baseMessage
+}
+
+const attachCorsHeaders = (response: Response, matchedOrigin: string | undefined): Response => {
 	if (matchedOrigin === undefined) {
 		return response
 	}
@@ -231,11 +251,7 @@ export const rewriteAuthRedirectResponseForOrigins = (
 	betterAuthOrigin: string,
 	webOrigin: string
 ): Response => {
-	if (
-		betterAuthOrigin === webOrigin ||
-		response.status < 300 ||
-		response.status >= 400
-	) {
+	if (betterAuthOrigin === webOrigin || response.status < 300 || response.status >= 400) {
 		return response
 	}
 	const location = response.headers.get("location")
@@ -270,10 +286,7 @@ export const makeAhademyWorkerHandler = (
 	options: AhademyWorkerOptions = {}
 ): AhademyWorkerHandler => {
 	const baseAuthConfig = options.authConfig ?? DEFAULT_WORKER_AUTH_CONFIG
-	assertProductionAuthSecret(
-		baseAuthConfig.NODE_ENV,
-		baseAuthConfig.BETTER_AUTH_SECRET
-	)
+	assertProductionAuthSecret(baseAuthConfig.NODE_ENV, baseAuthConfig.BETTER_AUTH_SECRET)
 	const workerScope = Effect.runSync(Scope.make())
 
 	const effectiveMailLayer =
@@ -284,11 +297,9 @@ export const makeAhademyWorkerHandler = (
 				EMAIL_FROM: baseAuthConfig.EMAIL_FROM
 			}
 		)
-	const mailServices = Effect.runSync(
-		Layer.buildWithScope(effectiveMailLayer, workerScope)
-	)
+	const mailServices = Effect.runSync(Layer.buildWithScope(effectiveMailLayer, workerScope))
 	const mailer = Effect.runSync(
-		Effect.gen(function*() {
+		Effect.gen(function* () {
 			return yield* MailService
 		}).pipe(Effect.provide(mailServices))
 	)
@@ -296,13 +307,10 @@ export const makeAhademyWorkerHandler = (
 	let drizzleDb = baseAuthConfig.drizzleDb
 	if (drizzleDb === undefined && isNonEmptyString(options.databaseUrl)) {
 		const dbServices = Effect.runSync(
-			Layer.buildWithScope(
-				makeAuthPgDatabaseLayer(options.databaseUrl),
-				workerScope
-			)
+			Layer.buildWithScope(makeAuthPgDatabaseLayer(options.databaseUrl), workerScope)
 		)
 		drizzleDb = Effect.runSync(
-			Effect.gen(function*() {
+			Effect.gen(function* () {
 				return yield* AuthPgDatabase
 			}).pipe(Effect.provide(dbServices))
 		)
@@ -311,16 +319,7 @@ export const makeAhademyWorkerHandler = (
 	const sendMail =
 		baseAuthConfig.sendMail ??
 		(async (mailOptions) => {
-			const baseMessage = {
-				to: mailOptions.to,
-				subject: mailOptions.subject,
-				html: mailOptions.html
-			}
-			const message =
-				mailOptions.from !== undefined
-					? { ...baseMessage, from: mailOptions.from }
-					: baseMessage
-			await Effect.runPromise(mailer.sendMail(message))
+			await Effect.runPromise(mailer.sendMail(toMailMessage(mailOptions)))
 		})
 
 	const effectiveAuthConfig: AuthConfig = {
@@ -334,31 +333,25 @@ export const makeAhademyWorkerHandler = (
 	const betterAuthOrigin = new URL(effectiveAuthConfig.BETTER_AUTH_URL).origin
 	const webOrigin = new URL(resolveWebOrigin(effectiveAuthConfig)).origin
 	const trustedOrigins = new Set(
-		parseTrustedOrigins(
-			effectiveAuthConfig.CORS_ORIGIN,
-			effectiveAuthConfig.WEB_ORIGIN
-		)
+		parseTrustedOrigins(effectiveAuthConfig.CORS_ORIGIN, effectiveAuthConfig.WEB_ORIGIN)
 	)
 
 	const rewriteAuthRedirectResponse = (response: Response): Response =>
-		rewriteAuthRedirectResponseForOrigins(
-			response,
-			betterAuthOrigin,
-			webOrigin
-		)
+		rewriteAuthRedirectResponseForOrigins(response, betterAuthOrigin, webOrigin)
 
 	const resolveActor =
 		options.resolveSessionActor ??
 		((headers: Headers) =>
-			resolveAuthSessionFromHeaders(
-				auth,
-				headers,
-				effectiveAuthConfig.BETTER_AUTH_URL
-			).pipe(Effect.map(Option.map((record) => record.user))))
+			resolveAuthSessionFromHeaders(auth, headers, effectiveAuthConfig.BETTER_AUTH_URL).pipe(
+				Effect.map(Option.map((record) => record.user))
+			))
 
 	const rpcWebHandler = HttpRouter.toWebHandler(
 		makeAhademyRpcRouterLayer(
-			makeDefaultRpcHandlersLayer(makeRpcSessionAuthLayer(resolveActor))
+			makeDefaultRpcHandlersLayer(makeRpcSessionAuthLayer(resolveActor), {
+				databaseClient: options.databaseClient,
+				r2Bucket: options.r2Bucket
+			})
 		),
 		{
 			disableLogger: true
@@ -369,9 +362,7 @@ export const makeAhademyWorkerHandler = (
 		fetch: async (request: Request): Promise<Response> => {
 			const rawOrigin = request.headers.get("origin")?.trim()
 			const matchedOrigin =
-				rawOrigin !== undefined && trustedOrigins.has(rawOrigin)
-					? rawOrigin
-					: undefined
+				rawOrigin !== undefined && trustedOrigins.has(rawOrigin) ? rawOrigin : undefined
 
 			if (request.method === "OPTIONS") {
 				const preflightHeaders = new Headers()
@@ -387,10 +378,7 @@ export const makeAhademyWorkerHandler = (
 
 			const url = new URL(request.url)
 
-			if (
-				request.method === "GET" &&
-				url.pathname === "/api/auth/providers"
-			) {
+			if (request.method === "GET" && url.pathname === "/api/auth/providers") {
 				return attachCorsHeaders(
 					jsonTextResponse(
 						encodeAuthProvidersJson({
@@ -403,16 +391,10 @@ export const makeAhademyWorkerHandler = (
 				)
 			}
 
-			if (
-				request.method === "GET" &&
-				url.pathname === "/api/auth/dev/magic-link-preview"
-			) {
+			if (request.method === "GET" && url.pathname === "/api/auth/dev/magic-link-preview") {
 				if (!isDevelopment) {
 					return attachCorsHeaders(
-						jsonTextResponse(
-							encodeAuthRouteErrorJson({ error: "Not found" }),
-							404
-						),
+						jsonTextResponse(encodeAuthRouteErrorJson({ error: "Not found" }), 404),
 						matchedOrigin
 					)
 				}
@@ -428,9 +410,7 @@ export const makeAhademyWorkerHandler = (
 						matchedOrigin
 					)
 				}
-				const previewOpt = await Effect.runPromise(
-					mailer.getLatestDevPreview(emailParam)
-				)
+				const previewOpt = await Effect.runPromise(mailer.getLatestDevPreview(emailParam))
 				if (Option.isNone(previewOpt)) {
 					return attachCorsHeaders(
 						jsonTextResponse(
@@ -456,10 +436,7 @@ export const makeAhademyWorkerHandler = (
 
 			if (url.pathname.startsWith("/api/auth")) {
 				const authResponse = await auth.handler(request)
-				return attachCorsHeaders(
-					rewriteAuthRedirectResponse(authResponse),
-					matchedOrigin
-				)
+				return attachCorsHeaders(rewriteAuthRedirectResponse(authResponse), matchedOrigin)
 			}
 
 			const rpcResponse = await rpcWebHandler.handler(request)
@@ -470,6 +447,227 @@ export const makeAhademyWorkerHandler = (
 			await Effect.runPromise(Scope.close(workerScope, Exit.void))
 		}
 	}
+}
+
+export interface AhademyEdgeRuntimeOptions extends AhademyRpcPersistenceOptions {
+	readonly getPublicUrl: Effect.Effect<string>
+	readonly getDatabaseUrl: Effect.Effect<string>
+	readonly getBetterAuthSecret: Effect.Effect<string>
+	readonly mailConfig: MailTransportConfig
+	readonly extraCorsOrigins?: ReadonlyArray<string> | undefined
+	readonly socialCredentials?:
+		| Pick<
+				AuthConfig,
+				| "GOOGLE_CLIENT_ID"
+				| "GOOGLE_CLIENT_SECRET"
+				| "FACEBOOK_CLIENT_ID"
+				| "FACEBOOK_CLIENT_SECRET"
+		  >
+		| undefined
+}
+
+const buildEdgeAuthConfig = (
+	publicOrigin: string,
+	secret: string,
+	options: AhademyEdgeRuntimeOptions
+): AuthConfig => {
+	assertProductionAuthSecret("production", secret)
+	const corsOrigins = [publicOrigin, ...(options.extraCorsOrigins ?? [])]
+		.map((origin) => origin.trim())
+		.filter((origin) => origin.length > 0)
+	return {
+		BETTER_AUTH_URL: publicOrigin,
+		BETTER_AUTH_SECRET: secret,
+		CORS_ORIGIN: corsOrigins.join(","),
+		WEB_ORIGIN: publicOrigin,
+		NODE_ENV: "production",
+		GOOGLE_CLIENT_ID: options.socialCredentials?.GOOGLE_CLIENT_ID,
+		GOOGLE_CLIENT_SECRET: options.socialCredentials?.GOOGLE_CLIENT_SECRET,
+		FACEBOOK_CLIENT_ID: options.socialCredentials?.FACEBOOK_CLIENT_ID,
+		FACEBOOK_CLIENT_SECRET: options.socialCredentials?.FACEBOOK_CLIENT_SECRET,
+		EMAIL_FROM: options.mailConfig.EMAIL_FROM
+	}
+}
+
+const applyCorsToServerResponse = (
+	response: HttpServerResponse.HttpServerResponse,
+	matchedOrigin: string | undefined
+): HttpServerResponse.HttpServerResponse => {
+	if (matchedOrigin === undefined) {
+		return response
+	}
+	return HttpServerResponse.setHeaders(response, {
+		"access-control-allow-origin": matchedOrigin,
+		"access-control-allow-credentials": "true",
+		"access-control-allow-methods": CORS_ALLOW_METHODS,
+		"access-control-allow-headers": CORS_ALLOW_HEADERS,
+		vary: mergeVaryOriginHeader(response.headers["vary"])
+	})
+}
+
+const toWebRequestFromServerRequest = (
+	serverRequest: HttpServerRequest.HttpServerRequest,
+	publicOrigin: string
+) =>
+	Effect.gen(function* () {
+		const targetUrl = new URL(serverRequest.url, publicOrigin).toString()
+		const headers = new Headers()
+		for (const [key, value] of Object.entries(serverRequest.headers)) {
+			if (value !== undefined) {
+				headers.set(key, value)
+			}
+		}
+		if (serverRequest.method === "GET" || serverRequest.method === "HEAD") {
+			return new Request(targetUrl, {
+				method: serverRequest.method,
+				headers
+			})
+		}
+		const body = yield* serverRequest.arrayBuffer
+		return new Request(targetUrl, {
+			method: serverRequest.method,
+			headers,
+			...(body.byteLength > 0 ? { body } : {})
+		})
+	})
+
+const withEdgeRequestAuth = <A, E>(
+	databaseUrl: string,
+	authConfig: AuthConfig,
+	sendMail: NonNullable<AuthConfig["sendMail"]>,
+	use: (auth: ReturnType<typeof makeAuth>) => Effect.Effect<A, E>
+): Effect.Effect<A, E> =>
+	Effect.gen(function* () {
+		const drizzleDb = yield* AuthPgDatabase
+		const auth = makeAuth({ ...authConfig, drizzleDb, sendMail })
+		return yield* use(auth)
+	}).pipe(Effect.provide(makeAuthPgDatabaseLayer(databaseUrl, { max: 1 })))
+
+export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions) => {
+	const sendMail: NonNullable<AuthConfig["sendMail"]> = async (mailOptions) => {
+		const message = toMailMessage(mailOptions)
+		await Effect.runPromise(
+			Effect.gen(function* () {
+				const mailer = yield* MailService
+				return yield* mailer.sendMail(message)
+			}).pipe(Effect.provide(makeMailServiceLayer(options.mailConfig)))
+		)
+	}
+
+	const resolveSessionActor = (headers: Headers): Effect.Effect<Option.Option<AuthUserActor>> =>
+		Effect.gen(function* () {
+			const cookieHeader = headers.get("cookie")
+			const authHeader = headers.get("authorization")
+			if (
+				(cookieHeader === null || cookieHeader.trim().length === 0) &&
+				(authHeader === null || authHeader.trim().length === 0)
+			) {
+				return Option.none<AuthUserActor>()
+			}
+			const [publicUrl, databaseUrl, secret] = yield* Effect.all([
+				options.getPublicUrl,
+				options.getDatabaseUrl,
+				options.getBetterAuthSecret
+			])
+			const publicOrigin = new URL(publicUrl).origin
+			const authConfig = buildEdgeAuthConfig(publicOrigin, secret, options)
+			return yield* withEdgeRequestAuth(databaseUrl, authConfig, sendMail, (auth) =>
+				resolveAuthSessionFromHeaders(auth, headers, authConfig.BETTER_AUTH_URL).pipe(
+					Effect.map(Option.map((record) => record.user))
+				)
+			)
+		})
+
+	return Effect.gen(function* () {
+		// Build the stateless RPC router once per isolate; each request still
+		// supplies its own per-request Scope so Drizzle.Postgres acquires and
+		// closes Hyperdrive pools per request.
+		const routerScope = yield* Scope.make()
+		const rpcRouterHttpEffect = yield* HttpRouter.toHttpEffect(
+			makeAhademyRpcRouterLayer(
+				makeDefaultRpcHandlersLayer(makeRpcSessionAuthLayer(resolveSessionActor), {
+					databaseClient: options.databaseClient,
+					r2Bucket: options.r2Bucket
+				})
+			)
+		).pipe(Effect.provideService(Scope.Scope, routerScope))
+
+		return Effect.gen(function* () {
+			const serverRequest = yield* HttpServerRequest.HttpServerRequest
+			const publicUrl = yield* options.getPublicUrl
+			const publicOrigin = new URL(publicUrl).origin
+			const secret = yield* options.getBetterAuthSecret
+			const authConfig = buildEdgeAuthConfig(publicOrigin, secret, options)
+			const socialProviders = resolveSocialProviders(authConfig)
+			const trustedOrigins = new Set(
+				parseTrustedOrigins(authConfig.CORS_ORIGIN, authConfig.WEB_ORIGIN)
+			)
+			const rawOrigin = serverRequest.headers["origin"]?.trim()
+			const matchedOrigin =
+				rawOrigin !== undefined && trustedOrigins.has(rawOrigin) ? rawOrigin : undefined
+
+			if (serverRequest.method === "OPTIONS") {
+				const preflightHeaders = new Headers()
+				preflightHeaders.set("Vary", "Origin")
+				if (matchedOrigin !== undefined) {
+					applyCorsHeaders(preflightHeaders, matchedOrigin)
+				}
+				return HttpServerResponse.fromWeb(
+					new Response(null, {
+						status: 204,
+						headers: preflightHeaders
+					})
+				)
+			}
+
+			const parsedUrl = new URL(serverRequest.url, publicOrigin)
+			if (serverRequest.method === "GET" && parsedUrl.pathname === "/api/auth/providers") {
+				return HttpServerResponse.fromWeb(
+					attachCorsHeaders(
+						jsonTextResponse(
+							encodeAuthProvidersJson({
+								google: socialProviders?.google !== undefined,
+								magicLink: true,
+								devMailPreview: false
+							})
+						),
+						matchedOrigin
+					)
+				)
+			}
+
+			if (
+				serverRequest.method === "GET" &&
+				parsedUrl.pathname === "/api/auth/dev/magic-link-preview"
+			) {
+				return HttpServerResponse.fromWeb(
+					attachCorsHeaders(
+						jsonTextResponse(encodeAuthRouteErrorJson({ error: "Not found" }), 404),
+						matchedOrigin
+					)
+				)
+			}
+
+			if (parsedUrl.pathname.startsWith("/api/auth")) {
+				const webRequest = yield* toWebRequestFromServerRequest(serverRequest, publicOrigin)
+				const databaseUrl = yield* options.getDatabaseUrl
+				const authResponse = yield* withEdgeRequestAuth(databaseUrl, authConfig, sendMail, (auth) =>
+					Effect.promise(() => auth.handler(webRequest))
+				)
+
+				const webOrigin = new URL(resolveWebOrigin(authConfig)).origin
+				return HttpServerResponse.fromWeb(
+					attachCorsHeaders(
+						rewriteAuthRedirectResponseForOrigins(authResponse, publicOrigin, webOrigin),
+						matchedOrigin
+					)
+				)
+			}
+
+			const rpcResponse = yield* rpcRouterHttpEffect
+			return applyCorsToServerResponse(rpcResponse, matchedOrigin)
+		})
+	})
 }
 
 export interface AhademyWorkerEnv {
@@ -499,7 +697,7 @@ interface ResolvedWorkerOptions {
 
 const readLocalVarlockServerEnv = () =>
 	Effect.runSync(
-		Effect.gen(function*() {
+		Effect.gen(function* () {
 			return yield* ServerEnv
 		}).pipe(Effect.provide(ServerEnvLive), Effect.option)
 	)
@@ -521,8 +719,7 @@ export const resolveWorkerOptionsFromEnv = (
 			? source.BETTER_AUTH_URL
 			: DEFAULT_WORKER_AUTH_CONFIG.BETTER_AUTH_URL,
 		BETTER_AUTH_SECRET:
-			source?.BETTER_AUTH_SECRET !== undefined &&
-			source.BETTER_AUTH_SECRET.trim().length >= 32
+			source?.BETTER_AUTH_SECRET !== undefined && source.BETTER_AUTH_SECRET.trim().length >= 32
 				? source.BETTER_AUTH_SECRET
 				: DEFAULT_WORKER_AUTH_CONFIG.BETTER_AUTH_SECRET,
 		CORS_ORIGIN: isNonEmptyString(source?.CORS_ORIGIN)
@@ -549,9 +746,7 @@ export const resolveWorkerOptionsFromEnv = (
 
 	const rawDatabaseUrl = source?.DATABASE_URL
 	const databaseUrl =
-		nodeEnv !== "test" && isNonEmptyString(rawDatabaseUrl)
-			? rawDatabaseUrl
-			: undefined
+		nodeEnv !== "test" && isNonEmptyString(rawDatabaseUrl) ? rawDatabaseUrl : undefined
 
 	return {
 		authConfig,
@@ -576,10 +771,7 @@ export default {
 			resolved.mailConfig.SMTP_HOST ?? "",
 			resolved.databaseUrl ?? ""
 		].join("|")
-		if (
-			defaultWorkerHandler === undefined ||
-			defaultWorkerConfigKey !== configKey
-		) {
+		if (defaultWorkerHandler === undefined || defaultWorkerConfigKey !== configKey) {
 			if (defaultWorkerHandler !== undefined) {
 				void defaultWorkerHandler.dispose()
 			}

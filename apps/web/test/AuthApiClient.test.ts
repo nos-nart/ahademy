@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test"
 import { AuthApiClient } from "../src/shared/auth-client"
 import {
 	callAhademyRpc,
+	getDefaultRpcServerBaseUrl,
 	resolveAhademyServerPath
 } from "../src/shared/rpc-client"
 
@@ -53,9 +54,7 @@ describe("AuthApiClient", () => {
 		expect(Option.isSome(someSession)).toBe(true)
 		if (Option.isSome(someSession)) {
 			expect(someSession.value.user.email).toBe("minh@ahademy.vn")
-			expect(someSession.value.user.targetSchoolName).toBe(
-				"Đại học Bách khoa Hà Nội"
-			)
+			expect(someSession.value.user.targetSchoolName).toBe("Đại học Bách khoa Hà Nội")
 			expect(someSession.value.user.onboardingCompleted).toBe(true)
 		}
 	})
@@ -172,9 +171,7 @@ describe("AuthApiClient", () => {
 		)
 		expect(Option.isSome(foundPreview)).toBe(true)
 		if (Option.isSome(foundPreview)) {
-			expect(foundPreview.value.previewUrl).toBe(
-				"https://ethereal.email/message/msg-eth-9"
-			)
+			expect(foundPreview.value.previewUrl).toBe("https://ethereal.email/message/msg-eth-9")
 		}
 
 		const missingPreview = await Effect.runPromise(
@@ -212,9 +209,7 @@ describe("AuthApiClient", () => {
 			devMailPreview: true
 		})
 
-		const out = await Effect.runPromise(
-			AuthApiClient.signOut({ fetchImpl: fakeFetch })
-		)
+		const out = await Effect.runPromise(AuthApiClient.signOut({ fetchImpl: fakeFetch }))
 		expect(out.success).toBe(true)
 		expect(signOutCredentials).toBe("include")
 	})
@@ -247,13 +242,9 @@ describe("AuthApiClient", () => {
 
 		try {
 			vi.stubEnv(envKey, "  https://api.ahademy.vn///  ")
-			expect(resolveAhademyServerPath("/rpc")).toBe(
-				"https://api.ahademy.vn/rpc"
-			)
+			expect(resolveAhademyServerPath("/rpc")).toBe("https://api.ahademy.vn/rpc")
 
-			await Effect.runPromise(
-				AuthApiClient.getAuthCapabilities({ fetchImpl: fakeFetch })
-			)
+			await Effect.runPromise(AuthApiClient.getAuthCapabilities({ fetchImpl: fakeFetch }))
 			await callAhademyRpc("ListConcepts", {}, { fetchImpl: fakeFetch })
 
 			expect(seenUrls).toEqual([
@@ -265,5 +256,18 @@ describe("AuthApiClient", () => {
 		}
 
 		expect(resolveAhademyServerPath("/rpc")).toBe("/rpc")
+	})
+
+	it("falls back to same-origin paths on deployed hosts when VITE_SERVER_URL still holds a localhost dev default", () => {
+		expect(getDefaultRpcServerBaseUrl("http://localhost:3000", "ahademy.example.workers.dev")).toBe(
+			""
+		)
+		expect(getDefaultRpcServerBaseUrl("http://127.0.0.1:3000/", "ahademy.vn")).toBe("")
+		expect(getDefaultRpcServerBaseUrl("http://localhost:3000", "localhost")).toBe(
+			"http://localhost:3000"
+		)
+		expect(getDefaultRpcServerBaseUrl("https://api.ahademy.vn/", "ahademy.vn")).toBe(
+			"https://api.ahademy.vn"
+		)
 	})
 })

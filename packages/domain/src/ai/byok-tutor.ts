@@ -45,10 +45,7 @@ import {
 	type Subject,
 	validateBackwardTree
 } from "../curriculum"
-import {
-	InvalidByokEndpointError,
-	MissingByokApiKeyError
-} from "../errors"
+import { InvalidByokEndpointError, MissingByokApiKeyError } from "../errors"
 import { makeFetchHttpClient } from "../http-client"
 import { ConceptId, QuestionId } from "../ids"
 import {
@@ -86,20 +83,13 @@ export const STUDENT_TUTOR_BASE_SYSTEM_PROMPT = [
 	'  + ```cs-graph: {"_tag":"cs-graph","directed":true,"nodes":[{"id":"A","label":"A","x":60,"y":80},{"id":"B","label":"B","x":220,"y":80}],"edges":[{"from":"A","to":"B","weight":5}]}'
 ].join("\n")
 
-export const TUTOR_SUBJECT_SCOPES = [
-	...SELECTABLE_STEM_SUBJECTS,
-	"general"
-] as const
+export const TUTOR_SUBJECT_SCOPES = [...SELECTABLE_STEM_SUBJECTS, "general"] as const
 
-export const TutorSubjectScope = Schema.Literals([
-	...ALL_STEM_SUBJECTS,
-	"general"
-])
+export const TutorSubjectScope = Schema.Literals([...ALL_STEM_SUBJECTS, "general"])
 export type TutorSubjectScope = typeof TutorSubjectScope.Type
 
-export const isStemSubjectScope = (
-	scope: TutorSubjectScope | undefined
-): scope is Subject => scope !== undefined && scope !== "general"
+export const isStemSubjectScope = (scope: TutorSubjectScope | undefined): scope is Subject =>
+	scope !== undefined && scope !== "general"
 
 export const SUBJECT_TUTOR_PROMPT_OVERLAYS: Readonly<Record<Subject, string>> = {
 	math: [
@@ -143,9 +133,7 @@ export const SUBJECT_TUTOR_PROMPT_OVERLAYS: Readonly<Record<Subject, string>> = 
 	].join("\n")
 }
 
-export const buildStudentTutorSystemPrompt = (
-	subject?: TutorSubjectScope | undefined
-): string => {
+export const buildStudentTutorSystemPrompt = (subject?: TutorSubjectScope | undefined): string => {
 	if (!isStemSubjectScope(subject)) {
 		return STUDENT_TUTOR_BASE_SYSTEM_PROMPT
 	}
@@ -157,8 +145,7 @@ export const buildStudentTutorSystemPrompt = (
 
 const resolveTutorContextSubject = (
 	context: Pick<StudentTutorContext, "subject" | "conceptPack">
-): TutorSubjectScope | undefined =>
-	context.subject ?? context.conceptPack?.subject
+): TutorSubjectScope | undefined => context.subject ?? context.conceptPack?.subject
 
 export const TutorCoachingStyle = Schema.Literals([
 	"eli5",
@@ -170,11 +157,7 @@ export type TutorCoachingStyle = typeof TutorCoachingStyle.Type
 export const ByokCoachingStyle = TutorCoachingStyle
 export type ByokCoachingStyle = TutorCoachingStyle
 
-export const SOCRATIC_HINT_STAGES = [
-	"orientation",
-	"bridge",
-	"verification"
-] as const
+export const SOCRATIC_HINT_STAGES = ["orientation", "bridge", "verification"] as const
 
 export const SocraticHintStage = Schema.Literals(SOCRATIC_HINT_STAGES)
 export type SocraticHintStage = typeof SocraticHintStage.Type
@@ -203,8 +186,7 @@ export const ALLOWED_BYOK_IMAGE_MIME_TYPES = [
 	"image/webp",
 	"image/gif"
 ] as const
-export type AllowedByokImageMimeType =
-	(typeof ALLOWED_BYOK_IMAGE_MIME_TYPES)[number]
+export type AllowedByokImageMimeType = (typeof ALLOWED_BYOK_IMAGE_MIME_TYPES)[number]
 
 export type ByokAttachmentValidationResult =
 	| {
@@ -260,11 +242,7 @@ export const validateByokAttachmentInput = (input: {
 		return { ok: false, reason: "too_many_attachments" }
 	}
 	const normalizedMime = input.mimeType.trim().toLowerCase()
-	if (
-		!(ALLOWED_BYOK_IMAGE_MIME_TYPES as ReadonlyArray<string>).includes(
-			normalizedMime
-		)
-	) {
+	if (!(ALLOWED_BYOK_IMAGE_MIME_TYPES as ReadonlyArray<string>).includes(normalizedMime)) {
 		return { ok: false, reason: "unsupported_mime_type" }
 	}
 	const expectedPrefix = `data:${normalizedMime};base64,`
@@ -310,11 +288,8 @@ export const BYOK_PROVIDER_IDS: ReadonlyArray<ByokProviderKind> = [
 	"lmstudio"
 ]
 
-export const isByokProviderKind = (
-	value: unknown
-): value is ByokProviderKind =>
-	typeof value === "string" &&
-	(BYOK_PROVIDER_IDS as ReadonlyArray<string>).includes(value)
+export const isByokProviderKind = (value: unknown): value is ByokProviderKind =>
+	typeof value === "string" && (BYOK_PROVIDER_IDS as ReadonlyArray<string>).includes(value)
 
 export interface ByokModelOption {
 	readonly slug: string
@@ -336,9 +311,7 @@ export interface ByokProviderCatalogEntry {
 	readonly builtInModels: ReadonlyArray<ByokModelOption>
 }
 
-export const BYOK_PROVIDER_CATALOG: Readonly<
-	Record<ByokProviderKind, ByokProviderCatalogEntry>
-> = {
+export const BYOK_PROVIDER_CATALOG: Readonly<Record<ByokProviderKind, ByokProviderCatalogEntry>> = {
 	gemini: {
 		id: "gemini",
 		label: "Google Gemini",
@@ -585,9 +558,8 @@ export const BYOK_PROVIDER_CATALOG: Readonly<
 	}
 }
 
-export const doesByokProviderRequireApiKey = (
-	provider: ByokProviderKind
-): boolean => BYOK_PROVIDER_CATALOG[provider].requiresApiKey
+export const doesByokProviderRequireApiKey = (provider: ByokProviderKind): boolean =>
+	BYOK_PROVIDER_CATALOG[provider].requiresApiKey
 
 export const isByokLocalProvider = (provider: ByokProviderKind): boolean =>
 	BYOK_PROVIDER_CATALOG[provider].isLocal
@@ -612,9 +584,7 @@ export type ByokBaseUrlValidationResult =
 			readonly fallbackBaseUrl: string
 	  }
 
-const parseIpv4Octets = (
-	raw: string
-): readonly [number, number, number, number] | null => {
+const parseIpv4Octets = (raw: string): readonly [number, number, number, number] | null => {
 	const match = raw.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
 	if (match === null) {
 		return null
@@ -623,16 +593,7 @@ const parseIpv4Octets = (
 	const o1 = Number.parseInt(match[2] ?? "", 10)
 	const o2 = Number.parseInt(match[3] ?? "", 10)
 	const o3 = Number.parseInt(match[4] ?? "", 10)
-	if (
-		o0 < 0 ||
-		o0 > 255 ||
-		o1 < 0 ||
-		o1 > 255 ||
-		o2 < 0 ||
-		o2 > 255 ||
-		o3 < 0 ||
-		o3 > 255
-	) {
+	if (o0 < 0 || o0 > 255 || o1 < 0 || o1 > 255 || o2 < 0 || o2 > 255 || o3 < 0 || o3 > 255) {
 		return null
 	}
 	return [o0, o1, o2, o3]
@@ -640,16 +601,7 @@ const parseIpv4Octets = (
 
 const parseIpv6Hextets = (
 	raw: string
-): readonly [
-	number,
-	number,
-	number,
-	number,
-	number,
-	number,
-	number,
-	number
-] | null => {
+): readonly [number, number, number, number, number, number, number, number] | null => {
 	const withoutZone = raw.split("%")[0] ?? ""
 	if (!withoutZone.includes(":")) {
 		return null
@@ -719,16 +671,7 @@ const parseIpv6Hextets = (
 
 const extractMappedOrDirectIpv4 = (
 	cleanHost: string,
-	ipv6: readonly [
-		number,
-		number,
-		number,
-		number,
-		number,
-		number,
-		number,
-		number
-	] | null
+	ipv6: readonly [number, number, number, number, number, number, number, number] | null
 ): readonly [number, number, number, number] | null => {
 	const direct = parseIpv4Octets(cleanHost)
 	if (direct !== null) {
@@ -743,12 +686,7 @@ const extractMappedOrDirectIpv4 = (
 		ipv6[4] === 0 &&
 		ipv6[5] === 0xffff
 	) {
-		return [
-			(ipv6[6] >> 8) & 0xff,
-			ipv6[6] & 0xff,
-			(ipv6[7] >> 8) & 0xff,
-			ipv6[7] & 0xff
-		]
+		return [(ipv6[6] >> 8) & 0xff, ipv6[6] & 0xff, (ipv6[7] >> 8) & 0xff, ipv6[7] & 0xff]
 	}
 	return null
 }
@@ -760,7 +698,7 @@ const normalizeEndpointHostname = (hostname: string): string =>
 		.replace(/^\[|\]$/g, "")
 		.replace(/\.+$/, "")
 
-const isLoopbackHostname = (hostname: string): boolean => {
+export const isLoopbackHostname = (hostname: string): boolean => {
 	const clean = normalizeEndpointHostname(hostname)
 	if (clean === "localhost") {
 		return true
@@ -816,10 +754,7 @@ export const validateByokProviderBaseUrl = (
 	provider: ByokProviderKind,
 	customBaseUrl?: string | null | undefined
 ): ByokBaseUrlValidationResult => {
-	const fallbackBaseUrl = BYOK_PROVIDER_CATALOG[provider].defaultBaseUrl.replace(
-		/\/+$/,
-		""
-	)
+	const fallbackBaseUrl = BYOK_PROVIDER_CATALOG[provider].defaultBaseUrl.replace(/\/+$/, "")
 	if (typeof customBaseUrl !== "string" || customBaseUrl.trim().length === 0) {
 		return { ok: true, baseUrl: fallbackBaseUrl }
 	}
@@ -928,8 +863,7 @@ export interface ByokProviderFailure {
 const redactUrlCredentialsAndQuery = (rawUrl: string): string => {
 	try {
 		const parsed = new URL(rawUrl)
-		const hadCredentials =
-			parsed.username.length > 0 || parsed.password.length > 0
+		const hadCredentials = parsed.username.length > 0 || parsed.password.length > 0
 		const hadQuery = parsed.search.length > 0
 		const hadHash = parsed.hash.length > 0
 		parsed.username = ""
@@ -1037,10 +971,7 @@ const collectErrorCauseDetails = (
 						? record.message
 						: "The operation was aborted."
 				messages.push(`AbortError: ${abortMsg}`)
-			} else if (
-				typeof record.message === "string" &&
-				record.message.trim().length > 0
-			) {
+			} else if (typeof record.message === "string" && record.message.trim().length > 0) {
 				messages.push(record.message)
 			}
 			current = record.cause
@@ -1062,8 +993,7 @@ export const classifyByokProviderError = (
 	}
 ): ByokProviderFailure => {
 	const { messages: chainMessages, tags } = collectErrorCauseDetails(cause)
-	const combinedRaw =
-		chainMessages.length > 0 ? chainMessages.join(" | ") : String(cause)
+	const combinedRaw = chainMessages.length > 0 ? chainMessages.join(" | ") : String(cause)
 	const message = redactByokFailureText(
 		chainMessages[0] ?? String(cause),
 		options?.explicitSecrets ?? []
@@ -1086,10 +1016,7 @@ export const classifyByokProviderError = (
 		}
 	}
 
-	if (
-		tags.has("MissingByokApiKeyError") ||
-		lower.includes("missingbyokapikeyerror")
-	) {
+	if (tags.has("MissingByokApiKeyError") || lower.includes("missingbyokapikeyerror")) {
 		return {
 			class: "missing_api_key",
 			message,
@@ -1098,10 +1025,7 @@ export const classifyByokProviderError = (
 		}
 	}
 
-	if (
-		tags.has("InvalidByokEndpointError") ||
-		lower.includes("invalidbyokendpointerror")
-	) {
+	if (tags.has("InvalidByokEndpointError") || lower.includes("invalidbyokendpointerror")) {
 		return {
 			class: "endpoint_blocked",
 			message,
@@ -1111,8 +1035,7 @@ export const classifyByokProviderError = (
 	}
 
 	const statusMatch = combinedRaw.match(/\bHTTP\s+(\d{3})\b/i)
-	const statusCode =
-		statusMatch?.[1] !== undefined ? Number.parseInt(statusMatch[1], 10) : null
+	const statusCode = statusMatch?.[1] !== undefined ? Number.parseInt(statusMatch[1], 10) : null
 
 	if (
 		statusCode === 401 ||
@@ -1307,10 +1230,7 @@ export const normalizeByokModelSlug = (
 	rawSlug: string,
 	provider?: ByokProviderKind | undefined
 ): string => {
-	const cleaned = rawSlug
-		.trim()
-		.replace(/\s+/g, "")
-		.slice(0, MAX_CUSTOM_BYOK_MODEL_LENGTH)
+	const cleaned = rawSlug.trim().replace(/\s+/g, "").slice(0, MAX_CUSTOM_BYOK_MODEL_LENGTH)
 	if (cleaned.length === 0 || provider === undefined) {
 		return cleaned
 	}
@@ -1364,19 +1284,12 @@ export const validateCustomByokModelSlug = (
 	}
 	const expanded = normalizeByokModelSlug(trimmed, provider)
 	const builtInSlugs = new Set(
-		BYOK_PROVIDER_CATALOG[provider].builtInModels.map((entry) =>
-			entry.slug.toLowerCase()
-		)
+		BYOK_PROVIDER_CATALOG[provider].builtInModels.map((entry) => entry.slug.toLowerCase())
 	)
-	if (
-		builtInSlugs.has(slug.toLowerCase()) ||
-		builtInSlugs.has(expanded.toLowerCase())
-	) {
+	if (builtInSlugs.has(slug.toLowerCase()) || builtInSlugs.has(expanded.toLowerCase())) {
 		return { ok: false, reason: "builtin" }
 	}
-	const normalizedExisting = new Set(
-		existingCustomSlugs.map((item) => item.trim().toLowerCase())
-	)
+	const normalizedExisting = new Set(existingCustomSlugs.map((item) => item.trim().toLowerCase()))
 	if (normalizedExisting.has(slug.toLowerCase())) {
 		return { ok: false, reason: "duplicate" }
 	}
@@ -1400,9 +1313,7 @@ export const readCustomByokModelEntries = (
 	const builtInSet =
 		provider !== undefined
 			? new Set(
-					BYOK_PROVIDER_CATALOG[provider].builtInModels.map((entry) =>
-						entry.slug.toLowerCase()
-					)
+					BYOK_PROVIDER_CATALOG[provider].builtInModels.map((entry) => entry.slug.toLowerCase())
 				)
 			: null
 	const entries: Array<CustomByokModelEntry> = []
@@ -1474,9 +1385,7 @@ export const resolveSelectableByokModel = (
 	if (direct !== undefined) {
 		return direct.slug
 	}
-	const byLabel = allOptions.find(
-		(opt) => opt.label.toLowerCase() === trimmed.toLowerCase()
-	)
+	const byLabel = allOptions.find((opt) => opt.label.toLowerCase() === trimmed.toLowerCase())
 	if (byLabel !== undefined) {
 		return byLabel.slug
 	}
@@ -1512,10 +1421,8 @@ export const maskByokApiKey = (apiKey: string): string => {
 	return tail.startsWith("...") ? tail : `...${tail}`
 }
 
-export const scrubByokSecrets = (
-	text: string,
-	secrets: ReadonlyArray<string>
-): string => scrubSecrets(text, secrets)
+export const scrubByokSecrets = (text: string, secrets: ReadonlyArray<string>): string =>
+	scrubSecrets(text, secrets)
 
 export interface QuestionAiCoachingRequest {
 	readonly question: ExamQuestion
@@ -1607,10 +1514,9 @@ export const buildUserMessageText = (context: StudentTutorContext): string => {
 		context.studentAttemptMarkdown.trim().length > 0
 	) {
 		sections.push(
-			[
-				"[PHẦN NHÁP / CÁCH LÀM HIỆN TẠI CỦA HỌC SINH]",
-				context.studentAttemptMarkdown.trim()
-			].join("\n")
+			["[PHẦN NHÁP / CÁCH LÀM HIỆN TẠI CỦA HỌC SINH]", context.studentAttemptMarkdown.trim()].join(
+				"\n"
+			)
 		)
 	}
 
@@ -1628,9 +1534,7 @@ export const buildUserMessageText = (context: StudentTutorContext): string => {
 	return sections.join("\n\n")
 }
 
-export const formatCopyableStudentPrompt = (
-	context: StudentTutorContext
-): string =>
+export const formatCopyableStudentPrompt = (context: StudentTutorContext): string =>
 	`${buildStudentTutorSystemPrompt(resolveTutorContextSubject(context))}\n\n${buildUserMessageText(context)}`
 
 export const ByokHomeworkBreakdown = Schema.Struct({
@@ -1661,13 +1565,9 @@ export const ByokHomeworkBreakdownSchema = ByokHomeworkBreakdown
  * Closed StandardJSONSchemaV1 produced by `@tanstack/ai-effect`'s `toolSchema`
  * for strict structured output generation across TanStack AI adapters.
  */
-export const ByokHomeworkBreakdownToolSchema = toolSchema(
-	ByokHomeworkBreakdownSchema
-)
+export const ByokHomeworkBreakdownToolSchema = toolSchema(ByokHomeworkBreakdownSchema)
 
-export const buildTanStackTutorUserMessage = (
-	context: StudentTutorContext
-): ModelMessage => {
+export const buildTanStackTutorUserMessage = (context: StudentTutorContext): ModelMessage => {
 	const promptText = buildUserMessageText(context)
 	const attachments = context.attachments ?? []
 	if (attachments.length === 0) {
@@ -1682,16 +1582,14 @@ export const buildTanStackTutorUserMessage = (
 			type: "text",
 			content: promptText
 		},
-		...attachments.map(
-			(attachment): ContentPart => ({
-				type: "image",
-				source: {
-					type: "data",
-					value: attachment.dataUrl,
-					mimeType: attachment.mimeType
-				}
-			})
-		)
+		...attachments.map((attachment): ContentPart => ({
+			type: "image",
+			source: {
+				type: "data",
+				value: attachment.dataUrl,
+				mimeType: attachment.mimeType
+			}
+		}))
 	]
 
 	return {
@@ -1745,9 +1643,7 @@ const extractImagePartsFromModelMessage = (
 					: "image/png"
 			const commaIdx = rawValue.indexOf(",")
 			const base64Data =
-				rawValue.startsWith("data:") && commaIdx >= 0
-					? rawValue.slice(commaIdx + 1)
-					: rawValue
+				rawValue.startsWith("data:") && commaIdx >= 0 ? rawValue.slice(commaIdx + 1) : rawValue
 			const dataUrl = rawValue.startsWith("data:")
 				? rawValue
 				: `data:${mimeType};base64,${rawValue}`
@@ -1833,11 +1729,7 @@ const combineAbortSignals = (
 	if (primary === undefined || primary === null) {
 		return secondary ?? undefined
 	}
-	if (
-		secondary === undefined ||
-		secondary === null ||
-		primary === secondary
-	) {
+	if (secondary === undefined || secondary === null || primary === secondary) {
 		return primary
 	}
 	if (typeof AbortSignal.any === "function") {
@@ -1866,10 +1758,7 @@ const combineAbortSignals = (
 	return merged.signal
 }
 
-const appendJsonInstructionIfNeeded = (
-	text: string,
-	shouldAppend: boolean
-): string =>
+const appendJsonInstructionIfNeeded = (text: string, shouldAppend: boolean): string =>
 	shouldAppend
 		? text.length > 0
 			? `${text}\n\n${JSON_OUTPUT_INSTRUCTION_SUFFIX}`
@@ -1905,16 +1794,12 @@ function mergeGeminiObjectBranches(
 
 	for (const branch of branches) {
 		const branchRequired = Array.isArray(branch["required"])
-			? branch["required"].filter(
-					(entry): entry is string => typeof entry === "string"
-				)
+			? branch["required"].filter((entry): entry is string => typeof entry === "string")
 			: []
 		if (commonRequired === null) {
 			commonRequired = branchRequired
 		} else {
-			commonRequired = commonRequired.filter((key) =>
-				branchRequired.includes(key)
-			)
+			commonRequired = commonRequired.filter((key) => branchRequired.includes(key))
 		}
 		const props = isPlainRecord(branch["properties"]) ? branch["properties"] : {}
 		for (const [propKey, propSchemaRaw] of Object.entries(props)) {
@@ -1982,9 +1867,7 @@ export function sanitizeJsonSchemaForGemini(schema: unknown): unknown {
 			.filter(isPlainRecord)
 
 		const description =
-			typeof schema["description"] === "string"
-				? { description: schema["description"] }
-				: {}
+			typeof schema["description"] === "string" ? { description: schema["description"] } : {}
 
 		if (nonNullBranches.length === 0) {
 			return { type: "string", nullable: true, ...description }
@@ -1998,8 +1881,7 @@ export function sanitizeJsonSchemaForGemini(schema: unknown): unknown {
 		}
 		if (
 			nonNullBranches.every(
-				(branch) =>
-					branch["type"] === "string" && Array.isArray(branch["enum"])
+				(branch) => branch["type"] === "string" && Array.isArray(branch["enum"])
 			)
 		) {
 			const combinedEnum: Array<unknown> = []
@@ -2046,11 +1928,7 @@ export function sanitizeJsonSchemaForGemini(schema: unknown): unknown {
 				cleaned["enum"] = [value]
 				if (cleaned["type"] === undefined) {
 					const inferredType =
-						typeof value === "boolean"
-							? "boolean"
-							: typeof value === "number"
-								? "number"
-								: "string"
+						typeof value === "boolean" ? "boolean" : typeof value === "number" ? "number" : "string"
 					cleaned["type"] = inferredType
 				}
 			}
@@ -2094,11 +1972,7 @@ const parseJsonObjectOrEmpty = (raw: string): Record<string, unknown> => {
 	}
 	try {
 		const parsed: unknown = JSON.parse(trimmed)
-		if (
-			parsed !== null &&
-			typeof parsed === "object" &&
-			!Array.isArray(parsed)
-		) {
+		if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
 			return parsed as Record<string, unknown>
 		}
 		return {}
@@ -2173,9 +2047,7 @@ interface ProviderStreamParser {
 	readonly flush: () => ReadonlyArray<ProviderStreamEvent>
 }
 
-const extractStreamErrorPayloadMessage = (
-	parsed: Record<string, unknown>
-): string | null => {
+const extractStreamErrorPayloadMessage = (parsed: Record<string, unknown>): string | null => {
 	const rawErr = parsed.error
 	if (typeof rawErr === "string" && rawErr.trim().length > 0) {
 		return rawErr.trim()
@@ -2193,8 +2065,8 @@ const extractStreamErrorPayloadMessage = (
 				: typeof rawErr.status === "string" && rawErr.status.trim().length > 0
 					? `${rawErr.status.trim()}: `
 					: typeof rawErr.type === "string" &&
-							rawErr.type.trim().length > 0 &&
-							msg !== rawErr.type.trim()
+						  rawErr.type.trim().length > 0 &&
+						  msg !== rawErr.type.trim()
 						? `${rawErr.type.trim()}: `
 						: ""
 		return `${codePrefix}${msg}`
@@ -2210,8 +2082,7 @@ const extractStreamErrorPayloadMessage = (
 
 const createProviderStreamParser = (
 	provider: ByokProviderKind,
-	scrubError: (rawMessage: string) => string = (msg) =>
-		redactByokFailureText(msg)
+	scrubError: (rawMessage: string) => string = (msg) => redactByokFailureText(msg)
 ): ProviderStreamParser => {
 	const openAiToolCalls = new Map<
 		number,
@@ -2275,9 +2146,7 @@ const createProviderStreamParser = (
 
 	const flushAnthropicToolBlocks = (): Array<ProviderStreamEvent> => {
 		const out: Array<ProviderStreamEvent> = []
-		const ordered = [...anthropicToolBlocks.entries()].sort(
-			(a, b) => a[0] - b[0]
-		)
+		const ordered = [...anthropicToolBlocks.entries()].sort((a, b) => a[0] - b[0])
 		for (const [, entry] of ordered) {
 			if (entry.ended) {
 				continue
@@ -2300,11 +2169,7 @@ const createProviderStreamParser = (
 		let parsed: Record<string, unknown>
 		try {
 			const rawParsed: unknown = JSON.parse(rawData)
-			if (
-				rawParsed === null ||
-				typeof rawParsed !== "object" ||
-				Array.isArray(rawParsed)
-			) {
+			if (rawParsed === null || typeof rawParsed !== "object" || Array.isArray(rawParsed)) {
 				return []
 			}
 			parsed = rawParsed as Record<string, unknown>
@@ -2314,9 +2179,7 @@ const createProviderStreamParser = (
 
 		const streamErrorMessage = extractStreamErrorPayloadMessage(parsed)
 		if (streamErrorMessage !== null) {
-			throw new Error(
-				scrubError(`${provider} stream error: ${streamErrorMessage}`)
-			)
+			throw new Error(scrubError(`${provider} stream error: ${streamErrorMessage}`))
 		}
 
 		const events: Array<ProviderStreamEvent> = []
@@ -2379,13 +2242,9 @@ const createProviderStreamParser = (
 		}
 
 		if (provider === "anthropic") {
-			const eventType =
-				typeof parsed.type === "string" ? parsed.type : undefined
+			const eventType = typeof parsed.type === "string" ? parsed.type : undefined
 			if (eventType === "content_block_start") {
-				const idx =
-					typeof parsed.index === "number"
-						? parsed.index
-						: anthropicToolBlocks.size
+				const idx = typeof parsed.index === "number" ? parsed.index : anthropicToolBlocks.size
 				const block = parsed.content_block as
 					| {
 							readonly type?: string
@@ -2397,11 +2256,8 @@ const createProviderStreamParser = (
 					| undefined
 				if (block?.type === "tool_use") {
 					const toolCallId =
-						typeof block.id === "string" && block.id.length > 0
-							? block.id
-							: `anthropic-call-${idx}`
-					const toolCallName =
-						typeof block.name === "string" ? block.name : ""
+						typeof block.id === "string" && block.id.length > 0 ? block.id : `anthropic-call-${idx}`
+					const toolCallName = typeof block.name === "string" ? block.name : ""
 					const entry = {
 						id: toolCallId,
 						name: toolCallName,
@@ -2572,19 +2428,13 @@ const createProviderStreamParser = (
 			return events
 		}
 
-		if (
-			typeof choice.delta?.content === "string" &&
-			choice.delta.content.length > 0
-		) {
+		if (typeof choice.delta?.content === "string" && choice.delta.content.length > 0) {
 			events.push({ kind: "text", delta: choice.delta.content })
 		}
 
 		if (Array.isArray(choice.delta?.tool_calls)) {
 			for (const tcDelta of choice.delta.tool_calls) {
-				const idx =
-					typeof tcDelta.index === "number"
-						? tcDelta.index
-						: openAiToolCalls.size
+				const idx = typeof tcDelta.index === "number" ? tcDelta.index : openAiToolCalls.size
 				let entry = openAiToolCalls.get(idx)
 				if (entry === undefined) {
 					entry = {
@@ -2599,10 +2449,7 @@ const createProviderStreamParser = (
 				if (typeof tcDelta.id === "string" && tcDelta.id.length > 0) {
 					entry.id = tcDelta.id
 				}
-				if (
-					typeof tcDelta.function?.name === "string" &&
-					tcDelta.function.name.length > 0
-				) {
+				if (typeof tcDelta.function?.name === "string" && tcDelta.function.name.length > 0) {
 					entry.name = tcDelta.function.name
 				}
 				if (!entry.started && entry.name.length > 0) {
@@ -2644,10 +2491,7 @@ const createProviderStreamParser = (
 			events.push(...flushOpenAiToolCalls())
 		}
 
-		if (
-			typeof choice.message?.content === "string" &&
-			choice.message.content.length > 0
-		) {
+		if (typeof choice.message?.content === "string" && choice.message.content.length > 0) {
 			events.push({ kind: "text", delta: choice.message.content })
 		}
 		if (Array.isArray(choice.message?.tool_calls)) {
@@ -2657,9 +2501,7 @@ const createProviderStreamParser = (
 					continue
 				}
 				const toolCallId =
-					typeof tc.id === "string" && tc.id.length > 0
-						? tc.id
-						: `openai-call-${idx}`
+					typeof tc.id === "string" && tc.id.length > 0 ? tc.id : `openai-call-${idx}`
 				const rawArgs = tc.function?.arguments ?? "{}"
 				events.push({
 					kind: "tool_call_start",
@@ -2694,25 +2536,20 @@ const createProviderStreamParser = (
 	return { consume, flush }
 }
 
-const isSignalAborted = (signal: AbortSignal | undefined): boolean =>
-	signal?.aborted === true
+const isSignalAborted = (signal: AbortSignal | undefined): boolean => signal?.aborted === true
 
 const extractHttpClientFailureMessage = (cause: unknown): string => {
 	if (HttpClientError.isHttpClientError(cause)) {
 		const reason = cause.reason
 		if ("cause" in reason && reason.cause !== undefined) {
-			return reason.cause instanceof Error
-				? reason.cause.message
-				: String(reason.cause)
+			return reason.cause instanceof Error ? reason.cause.message : String(reason.cause)
 		}
 		return reason.message
 	}
 	return cause instanceof Error ? cause.message : String(cause)
 }
 
-export class AhademyByokTextAdapter<
-	TModel extends string = string
-> extends BaseTextAdapter<
+export class AhademyByokTextAdapter<TModel extends string = string> extends BaseTextAdapter<
 	TModel,
 	Record<string, unknown>,
 	readonly ["text", "image"],
@@ -2734,10 +2571,7 @@ export class AhademyByokTextAdapter<
 
 	constructor(options: ByokTanStackAdapterOptions, model: TModel) {
 		const rawKey = options.apiKey ?? ""
-		const baseUrlValidation = validateByokProviderBaseUrl(
-			options.provider,
-			options.baseUrl
-		)
+		const baseUrlValidation = validateByokProviderBaseUrl(options.provider, options.baseUrl)
 		const resolvedBaseUrl = baseUrlValidation.ok
 			? baseUrlValidation.baseUrl
 			: baseUrlValidation.fallbackBaseUrl
@@ -2757,10 +2591,7 @@ export class AhademyByokTextAdapter<
 	}
 
 	private scrubErrorText(rawMessage: string): string {
-		return redactByokFailureText(
-			rawMessage,
-			this.apiKey.length > 0 ? [this.apiKey] : []
-		)
+		return redactByokFailureText(rawMessage, this.apiKey.length > 0 ? [this.apiKey] : [])
 	}
 
 	private assertValidEndpointAndKey(): void {
@@ -2771,10 +2602,7 @@ export class AhademyByokTextAdapter<
 				message: `Custom endpoint rejected for ${this.provider} (${this.baseUrlValidation.reason}).`
 			})
 		}
-		if (
-			doesByokProviderRequireApiKey(this.provider) &&
-			this.apiKey.length === 0
-		) {
+		if (doesByokProviderRequireApiKey(this.provider) && this.apiKey.length === 0) {
 			throw new MissingByokApiKeyError({
 				message: `Missing BYOK API key for ${this.provider}.`
 			})
@@ -2808,9 +2636,7 @@ export class AhademyByokTextAdapter<
 				throw new DOMException("The operation was aborted.", "AbortError")
 			}
 			const raw = extractHttpClientFailureMessage(cause)
-			throw new Error(
-				this.scrubErrorText(`${providerLabel} network error: ${raw}`)
-			)
+			throw new Error(this.scrubErrorText(`${providerLabel} network error: ${raw}`))
 		}
 
 		if (response.status < 200 || response.status >= 300) {
@@ -2824,9 +2650,7 @@ export class AhademyByokTextAdapter<
 				throw cause
 			})
 			throw new Error(
-				this.scrubErrorText(
-					`${providerLabel} API returned HTTP ${response.status}: ${errBody}`
-				)
+				this.scrubErrorText(`${providerLabel} API returned HTTP ${response.status}: ${errBody}`)
 			)
 		}
 
@@ -2971,9 +2795,7 @@ export class AhademyByokTextAdapter<
 			},
 			signal
 		)
-		const text = payload.content?.find(
-			(block) => typeof block.text === "string"
-		)?.text
+		const text = payload.content?.find((block) => typeof block.text === "string")?.text
 		if (typeof text !== "string" || text.trim().length === 0) {
 			throw new Error("Anthropic API returned an empty content block.")
 		}
@@ -3052,9 +2874,7 @@ export class AhademyByokTextAdapter<
 		)
 		const text = payload.choices?.[0]?.message?.content
 		if (typeof text !== "string" || text.trim().length === 0) {
-			throw new Error(
-				`${this.provider} API returned an empty completion choice.`
-			)
+			throw new Error(`${this.provider} API returned an empty completion choice.`)
 		}
 		return text
 	}
@@ -3066,29 +2886,14 @@ export class AhademyByokTextAdapter<
 		this.assertValidEndpointAndKey()
 
 		const systemText = (options.systemPrompts ?? []).join("\n\n").trim()
-		const signal = combineAbortSignals(
-			options.request?.signal,
-			options.abortController?.signal
-		)
+		const signal = combineAbortSignals(options.request?.signal, options.abortController?.signal)
 		const lastMessageIdx = Math.max(0, options.messages.length - 1)
 
 		if (this.provider === "gemini") {
-			return this.executeGeminiRequest(
-				options,
-				systemText,
-				expectJson,
-				lastMessageIdx,
-				signal
-			)
+			return this.executeGeminiRequest(options, systemText, expectJson, lastMessageIdx, signal)
 		}
 		if (this.provider === "anthropic") {
-			return this.executeAnthropicRequest(
-				options,
-				systemText,
-				expectJson,
-				lastMessageIdx,
-				signal
-			)
+			return this.executeAnthropicRequest(options, systemText, expectJson, lastMessageIdx, signal)
 		}
 		return this.executeOpenAiCompatibleRequest(
 			options,
@@ -3114,9 +2919,7 @@ export class AhademyByokTextAdapter<
 		})
 		const requestScope = Scope.makeUnsafe()
 		const closeRequestScope = () => {
-			void Effect.runPromise(Scope.close(requestScope, Exit.void)).catch(
-				() => {}
-			)
+			void Effect.runPromise(Scope.close(requestScope, Exit.void)).catch(() => {})
 		}
 		const onSignalAbort = () => {
 			closeRequestScope()
@@ -3133,9 +2936,7 @@ export class AhademyByokTextAdapter<
 		try {
 			const scopedHttpClient = HttpClient.withScope(this.httpClient)
 			response = await Effect.runPromise(
-				scopedHttpClient
-					.execute(request)
-					.pipe(Effect.provideService(Scope.Scope, requestScope)),
+				scopedHttpClient.execute(request).pipe(Effect.provideService(Scope.Scope, requestScope)),
 				signal !== undefined ? { signal } : undefined
 			)
 		} catch (cause) {
@@ -3145,9 +2946,7 @@ export class AhademyByokTextAdapter<
 				throw new DOMException("The operation was aborted.", "AbortError")
 			}
 			const raw = extractHttpClientFailureMessage(cause)
-			throw new Error(
-				this.scrubErrorText(`${providerLabel} network error: ${raw}`)
-			)
+			throw new Error(this.scrubErrorText(`${providerLabel} network error: ${raw}`))
 		}
 
 		try {
@@ -3157,15 +2956,11 @@ export class AhademyByokTextAdapter<
 					signal !== undefined ? { signal } : undefined
 				)
 				throw new Error(
-					this.scrubErrorText(
-						`${providerLabel} API returned HTTP ${response.status}: ${errBody}`
-					)
+					this.scrubErrorText(`${providerLabel} API returned HTTP ${response.status}: ${errBody}`)
 				)
 			}
 
-			const parser = createProviderStreamParser(this.provider, (msg) =>
-				this.scrubErrorText(msg)
-			)
+			const parser = createProviderStreamParser(this.provider, (msg) => this.scrubErrorText(msg))
 			const contentType = (response.headers["content-type"] ?? "").toLowerCase()
 			if (contentType.includes("text/event-stream")) {
 				const webResponse = HttpClientResponse.toWeb(response)
@@ -3186,10 +2981,7 @@ export class AhademyByokTextAdapter<
 					try {
 						while (true) {
 							if (isSignalAborted(signal)) {
-								throw new DOMException(
-									"The operation was aborted.",
-									"AbortError"
-								)
+								throw new DOMException("The operation was aborted.", "AbortError")
 							}
 							const { done, value } = await reader.read()
 							if (done) {
@@ -3248,9 +3040,7 @@ export class AhademyByokTextAdapter<
 					yield flushed
 				}
 				if (!emittedAny) {
-					throw new Error(
-						`${providerLabel} SSE stream completed without content.`
-					)
+					throw new Error(`${providerLabel} SSE stream completed without content.`)
 				}
 				return
 			}
@@ -3259,19 +3049,14 @@ export class AhademyByokTextAdapter<
 				response.text,
 				signal !== undefined ? { signal } : undefined
 			)
-			const directEvents = [
-				...parser.consume(rawBody.trim()),
-				...parser.flush()
-			]
+			const directEvents = [...parser.consume(rawBody.trim()), ...parser.flush()]
 			if (directEvents.length > 0) {
 				for (const event of directEvents) {
 					yield event
 				}
 				return
 			}
-			throw new Error(
-				`${providerLabel} API returned an empty completion response.`
-			)
+			throw new Error(`${providerLabel} API returned an empty completion response.`)
 		} catch (cause) {
 			if (signal?.aborted) {
 				throw new DOMException("The operation was aborted.", "AbortError")
@@ -3289,10 +3074,7 @@ export class AhademyByokTextAdapter<
 		this.assertValidEndpointAndKey()
 
 		const systemText = (options.systemPrompts ?? []).join("\n\n").trim()
-		const signal = combineAbortSignals(
-			options.request?.signal,
-			options.abortController?.signal
-		)
+		const signal = combineAbortSignals(options.request?.signal, options.abortController?.signal)
 		const tools = options.tools ?? []
 
 		if (this.provider === "gemini") {
@@ -3307,9 +3089,7 @@ export class AhademyByokTextAdapter<
 			for (const msg of options.messages) {
 				if (msg.role === "tool") {
 					const toolName =
-						(msg.toolCallId !== undefined
-							? toolNameByCallId.get(msg.toolCallId)
-							: undefined) ??
+						(msg.toolCallId !== undefined ? toolNameByCallId.get(msg.toolCallId) : undefined) ??
 						msg.name ??
 						"tool"
 					const responsePart: Record<string, unknown> = {
@@ -3321,11 +3101,7 @@ export class AhademyByokTextAdapter<
 						}
 					}
 					const prevTurn = geminiContents[geminiContents.length - 1]
-					if (
-						lastWasToolResponseTurn &&
-						prevTurn !== undefined &&
-						prevTurn.role === "user"
-					) {
+					if (lastWasToolResponseTurn && prevTurn !== undefined && prevTurn.role === "user") {
 						prevTurn.parts.push(responsePart)
 					} else {
 						geminiContents.push({
@@ -3351,11 +3127,7 @@ export class AhademyByokTextAdapter<
 						}
 					})
 				}
-				if (
-					msg.role === "assistant" &&
-					Array.isArray(msg.toolCalls) &&
-					msg.toolCalls.length > 0
-				) {
+				if (msg.role === "assistant" && Array.isArray(msg.toolCalls) && msg.toolCalls.length > 0) {
 					for (const tc of msg.toolCalls) {
 						parts.push({
 							functionCall: {
@@ -3394,9 +3166,7 @@ export class AhademyByokTextAdapter<
 										functionDeclarations: tools.map((tool) => ({
 											name: tool.name,
 											description: tool.description,
-											parameters: sanitizeJsonSchemaForGemini(
-												serializeToolParameters(tool)
-											)
+											parameters: sanitizeJsonSchemaForGemini(serializeToolParameters(tool))
 										}))
 									}
 								]
@@ -3444,11 +3214,7 @@ export class AhademyByokTextAdapter<
 				lastWasToolResultTurn = false
 				const images = extractImagePartsFromModelMessage(msg)
 				const finalText = extractTextFromModelMessage(msg)
-				if (
-					msg.role === "assistant" &&
-					Array.isArray(msg.toolCalls) &&
-					msg.toolCalls.length > 0
-				) {
+				if (msg.role === "assistant" && Array.isArray(msg.toolCalls) && msg.toolCalls.length > 0) {
 					const blocks: Array<Record<string, unknown>> = []
 					if (finalText.length > 0) {
 						blocks.push({ type: "text", text: finalText })
@@ -3539,11 +3305,7 @@ export class AhademyByokTextAdapter<
 			}
 			const images = extractImagePartsFromModelMessage(msg)
 			const finalText = extractTextFromModelMessage(msg)
-			if (
-				msg.role === "assistant" &&
-				Array.isArray(msg.toolCalls) &&
-				msg.toolCalls.length > 0
-			) {
+			if (msg.role === "assistant" && Array.isArray(msg.toolCalls) && msg.toolCalls.length > 0) {
 				openAiMessages.push({
 					role: "assistant",
 					content: finalText.length > 0 ? finalText : null,
@@ -3611,9 +3373,7 @@ export class AhademyByokTextAdapter<
 		)
 	}
 
-	async *chatStream(
-		options: TextOptions<Record<string, unknown>>
-	): AsyncIterable<StreamChunk> {
+	async *chatStream(options: TextOptions<Record<string, unknown>>): AsyncIterable<StreamChunk> {
 		const runId = options.runId ?? this.generateId()
 		const threadId = options.threadId ?? runId
 		const messageId = `${runId}-msg`
@@ -3716,10 +3476,7 @@ export class AhademyByokTextAdapter<
 	async structuredOutput(
 		options: StructuredOutputOptions<Record<string, unknown>>
 	): Promise<StructuredOutputResult<unknown>> {
-		const rawText = await this.executeProviderRequest(
-			options.chatOptions,
-			true
-		)
+		const rawText = await this.executeProviderRequest(options.chatOptions, true)
 		const cleaned = stripMarkdownJsonFence(rawText)
 		const parsed: unknown = JSON.parse(cleaned)
 		return {
@@ -3740,10 +3497,7 @@ export type ByokProviderProbeStatus =
 	| "invalid_endpoint"
 	| "error"
 
-export type ByokProviderAuthStatus =
-	| "authenticated"
-	| "unauthenticated"
-	| "unknown"
+export type ByokProviderAuthStatus = "authenticated" | "unauthenticated" | "unknown"
 
 export interface ByokProviderProbeRequest {
 	readonly provider: ByokProviderKind
@@ -3780,10 +3534,7 @@ const extractDiscoveredModelSlugs = (
 		if (typeof raw !== "string") {
 			return
 		}
-		const cleaned =
-			provider === "gemini"
-				? raw.trim().replace(/^models\//i, "")
-				: raw.trim()
+		const cleaned = provider === "gemini" ? raw.trim().replace(/^models\//i, "") : raw.trim()
 		if (cleaned.length === 0) {
 			return
 		}
@@ -3827,234 +3578,252 @@ const matchesDiscoveredModel = (
 		if (lower === target) {
 			return true
 		}
-		if (
-			provider === "ollama" &&
-			!target.includes(":") &&
-			lower === `${target}:latest`
-		) {
+		if (provider === "ollama" && !target.includes(":") && lower === `${target}:latest`) {
 			return true
 		}
 	}
 	return false
 }
 
-export const probeByokProviderConnection = Effect.fn(
-	"ByokTutor.probeByokProviderConnection"
-)(function*(
-	request: ByokProviderProbeRequest
-): Effect.fn.Return<ByokProviderProbeResult> {
-	const startedAt = Date.now()
-	const apiKey = (request.apiKey ?? "").trim()
-	const explicitSecrets = apiKey.length > 0 ? [apiKey] : []
-	const urlValidation = validateByokProviderBaseUrl(
-		request.provider,
-		request.baseUrl
-	)
-	if (!urlValidation.ok) {
-		const failure = classifyByokProviderError(
-			new InvalidByokEndpointError({
-				provider: request.provider,
-				reason: urlValidation.reason,
-				message: `Custom endpoint rejected for ${request.provider} (${urlValidation.reason}).`
-			}),
-			{ provider: request.provider, explicitSecrets }
-		)
-		return {
-			provider: request.provider,
-			status: "invalid_endpoint",
-			authStatus: "unknown",
-			endpoint: urlValidation.fallbackBaseUrl,
-			discoveredModels: [],
-			selectedModelAvailable: null,
-			latencyMs: Math.max(0, Date.now() - startedAt),
-			failure
-		}
-	}
-
-	const baseUrl = urlValidation.baseUrl
-	if (doesByokProviderRequireApiKey(request.provider) && apiKey.length === 0) {
-		const failure = classifyByokProviderError(
-			new MissingByokApiKeyError({
-				message: `Missing BYOK API key for ${request.provider}.`
-			}),
-			{ provider: request.provider, explicitSecrets }
-		)
-		return {
-			provider: request.provider,
-			status: "unauthenticated",
-			authStatus: "unauthenticated",
-			endpoint: baseUrl,
-			discoveredModels: [],
-			selectedModelAvailable: null,
-			latencyMs: Math.max(0, Date.now() - startedAt),
-			failure
-		}
-	}
-
-	const endpoint =
-		request.provider === "gemini"
-			? `${baseUrl}?pageSize=1000`
-			: `${baseUrl}/models`
-
-	const headers: Record<string, string> = {
-		Accept: "application/json"
-	}
-	if (request.provider === "gemini") {
-		headers["x-goog-api-key"] = apiKey
-	} else if (request.provider === "anthropic") {
-		headers["x-api-key"] = apiKey
-		headers["anthropic-version"] = "2023-06-01"
-		headers["anthropic-dangerous-direct-browser-access"] = "true"
-	} else if (apiKey.length > 0) {
-		headers.Authorization = `Bearer ${apiKey}`
-	}
-	if (request.provider === "openrouter") {
-		headers["HTTP-Referer"] = "https://ahademy.edu.vn"
-		headers["X-Title"] = "Ahademy STEM Tutor"
-	}
-
-	const httpClient = request.httpClient ?? makeFetchHttpClient()
-	const timeoutMs = Math.max(
-		250,
-		request.timeoutMs ?? DEFAULT_BYOK_PROBE_TIMEOUT_MS
-	)
-
-	const executeProbeGet = (url: string) =>
-		request.signal !== undefined
-			? Effect.tryPromise({
-					try: () => {
-						if (request.signal?.aborted) {
-							return Promise.reject(
-								new DOMException("The operation was aborted.", "AbortError")
-							)
-						}
-						return Effect.runPromise(
-							httpClient.execute(HttpClientRequest.get(url, { headers })),
-							{ signal: request.signal }
-						)
-					},
-					catch: (cause) =>
-						request.signal?.aborted
-							? new DOMException("The operation was aborted.", "AbortError")
-							: cause
-				})
-			: httpClient.execute(HttpClientRequest.get(url, { headers }))
-
-	const probeProgram = Effect.gen(function* () {
-		let response = yield* executeProbeGet(endpoint)
-
-		if (
-			request.provider === "ollama" &&
-			response.status === 404 &&
-			baseUrl.endsWith("/v1")
-		) {
-			const tagsEndpoint = `${baseUrl.slice(0, -3)}/api/tags`
-			response = yield* executeProbeGet(tagsEndpoint)
-		}
-
-		const latencyMs = Math.max(0, Date.now() - startedAt)
-		if (response.status < 200 || response.status >= 300) {
-			const errBody = yield* response.text
+export const probeByokProviderConnection = Effect.fn("ByokTutor.probeByokProviderConnection")(
+	function* (request: ByokProviderProbeRequest): Effect.fn.Return<ByokProviderProbeResult> {
+		const startedAt = Date.now()
+		const apiKey = (request.apiKey ?? "").trim()
+		const explicitSecrets = apiKey.length > 0 ? [apiKey] : []
+		const urlValidation = validateByokProviderBaseUrl(request.provider, request.baseUrl)
+		if (!urlValidation.ok) {
 			const failure = classifyByokProviderError(
-				`${request.provider} API returned HTTP ${response.status}: ${errBody}`,
+				new InvalidByokEndpointError({
+					provider: request.provider,
+					reason: urlValidation.reason,
+					message: `Custom endpoint rejected for ${request.provider} (${urlValidation.reason}).`
+				}),
 				{ provider: request.provider, explicitSecrets }
 			)
-			const status: ByokProviderProbeStatus =
-				failure.class === "invalid_api_key"
-					? "unauthenticated"
-					: failure.class === "rate_limited"
-						? "rate_limited"
-						: "error"
-			const authStatus: ByokProviderAuthStatus =
-				failure.class === "invalid_api_key" ? "unauthenticated" : "unknown"
 			return {
 				provider: request.provider,
-				status,
-				authStatus,
-				endpoint,
+				status: "invalid_endpoint",
+				authStatus: "unknown",
+				endpoint: urlValidation.fallbackBaseUrl,
 				discoveredModels: [],
 				selectedModelAvailable: null,
-				latencyMs,
+				latencyMs: Math.max(0, Date.now() - startedAt),
 				failure
-			} satisfies ByokProviderProbeResult
-		}
-
-		const rawText = yield* response.text
-		let parsedPayload: unknown = null
-		if (rawText.trim().length > 0) {
-			try {
-				parsedPayload = JSON.parse(rawText)
-			} catch {
-				parsedPayload = null
 			}
 		}
-		const discoveredModels = extractDiscoveredModelSlugs(
-			request.provider,
-			parsedPayload
-		)
-		const selectedModel =
-			request.model !== undefined && request.model.trim().length > 0
-				? normalizeByokModelSlug(request.model, request.provider)
-				: BYOK_PROVIDER_CATALOG[request.provider].defaultModel
 
-		let authStatus: ByokProviderAuthStatus = isByokLocalProvider(
-			request.provider
-		)
-			? "unknown"
-			: request.provider === "openrouter"
-				? "unknown"
-				: "authenticated"
+		const baseUrl = urlValidation.baseUrl
+		if (doesByokProviderRequireApiKey(request.provider) && apiKey.length === 0) {
+			const failure = classifyByokProviderError(
+				new MissingByokApiKeyError({
+					message: `Missing BYOK API key for ${request.provider}.`
+				}),
+				{ provider: request.provider, explicitSecrets }
+			)
+			return {
+				provider: request.provider,
+				status: "unauthenticated",
+				authStatus: "unauthenticated",
+				endpoint: baseUrl,
+				discoveredModels: [],
+				selectedModelAvailable: null,
+				latencyMs: Math.max(0, Date.now() - startedAt),
+				failure
+			}
+		}
 
+		const endpoint =
+			request.provider === "gemini" ? `${baseUrl}?pageSize=1000` : `${baseUrl}/models`
+
+		const headers: Record<string, string> = {
+			Accept: "application/json"
+		}
+		if (request.provider === "gemini") {
+			headers["x-goog-api-key"] = apiKey
+		} else if (request.provider === "anthropic") {
+			headers["x-api-key"] = apiKey
+			headers["anthropic-version"] = "2023-06-01"
+			headers["anthropic-dangerous-direct-browser-access"] = "true"
+		} else if (apiKey.length > 0) {
+			headers.Authorization = `Bearer ${apiKey}`
+		}
 		if (request.provider === "openrouter") {
-			const authResponse = yield* executeProbeGet(`${baseUrl}/auth/key`)
-			if (authResponse.status < 200 || authResponse.status >= 300) {
-				const authErrBody = yield* authResponse.text
-				const authFailure = classifyByokProviderError(
-					`${request.provider} API returned HTTP ${authResponse.status}: ${authErrBody}`,
+			headers["HTTP-Referer"] = "https://ahademy.edu.vn"
+			headers["X-Title"] = "Ahademy STEM Tutor"
+		}
+
+		const httpClient = request.httpClient ?? makeFetchHttpClient()
+		const timeoutMs = Math.max(250, request.timeoutMs ?? DEFAULT_BYOK_PROBE_TIMEOUT_MS)
+
+		const executeProbeGet = (url: string) =>
+			request.signal !== undefined
+				? Effect.tryPromise({
+						try: () => {
+							if (request.signal?.aborted) {
+								return Promise.reject(new DOMException("The operation was aborted.", "AbortError"))
+							}
+							return Effect.runPromise(
+								httpClient.execute(HttpClientRequest.get(url, { headers })),
+								{ signal: request.signal }
+							)
+						},
+						catch: (cause) =>
+							request.signal?.aborted
+								? new DOMException("The operation was aborted.", "AbortError")
+								: cause
+					})
+				: httpClient.execute(HttpClientRequest.get(url, { headers }))
+
+		const probeProgram = Effect.gen(function* () {
+			let response = yield* executeProbeGet(endpoint)
+
+			if (request.provider === "ollama" && response.status === 404 && baseUrl.endsWith("/v1")) {
+				const tagsEndpoint = `${baseUrl.slice(0, -3)}/api/tags`
+				response = yield* executeProbeGet(tagsEndpoint)
+			}
+
+			const latencyMs = Math.max(0, Date.now() - startedAt)
+			if (response.status < 200 || response.status >= 300) {
+				const errBody = yield* response.text
+				const failure = classifyByokProviderError(
+					`${request.provider} API returned HTTP ${response.status}: ${errBody}`,
 					{ provider: request.provider, explicitSecrets }
 				)
-				const authProbeStatus: ByokProviderProbeStatus =
-					authFailure.class === "invalid_api_key"
+				const status: ByokProviderProbeStatus =
+					failure.class === "invalid_api_key"
 						? "unauthenticated"
-						: authFailure.class === "rate_limited"
+						: failure.class === "rate_limited"
 							? "rate_limited"
 							: "error"
+				const authStatus: ByokProviderAuthStatus =
+					failure.class === "invalid_api_key" ? "unauthenticated" : "unknown"
 				return {
 					provider: request.provider,
-					status: authProbeStatus,
-					authStatus:
+					status,
+					authStatus,
+					endpoint,
+					discoveredModels: [],
+					selectedModelAvailable: null,
+					latencyMs,
+					failure
+				} satisfies ByokProviderProbeResult
+			}
+
+			const rawText = yield* response.text
+			let parsedPayload: unknown = null
+			if (rawText.trim().length > 0) {
+				try {
+					parsedPayload = JSON.parse(rawText)
+				} catch {
+					parsedPayload = null
+				}
+			}
+			const discoveredModels = extractDiscoveredModelSlugs(request.provider, parsedPayload)
+			const selectedModel =
+				request.model !== undefined && request.model.trim().length > 0
+					? normalizeByokModelSlug(request.model, request.provider)
+					: BYOK_PROVIDER_CATALOG[request.provider].defaultModel
+
+			let authStatus: ByokProviderAuthStatus = isByokLocalProvider(request.provider)
+				? "unknown"
+				: request.provider === "openrouter"
+					? "unknown"
+					: "authenticated"
+
+			if (request.provider === "openrouter") {
+				const authResponse = yield* executeProbeGet(`${baseUrl}/auth/key`)
+				if (authResponse.status < 200 || authResponse.status >= 300) {
+					const authErrBody = yield* authResponse.text
+					const authFailure = classifyByokProviderError(
+						`${request.provider} API returned HTTP ${authResponse.status}: ${authErrBody}`,
+						{ provider: request.provider, explicitSecrets }
+					)
+					const authProbeStatus: ByokProviderProbeStatus =
 						authFailure.class === "invalid_api_key"
 							? "unauthenticated"
-							: "unknown",
+							: authFailure.class === "rate_limited"
+								? "rate_limited"
+								: "error"
+					return {
+						provider: request.provider,
+						status: authProbeStatus,
+						authStatus: authFailure.class === "invalid_api_key" ? "unauthenticated" : "unknown",
+						endpoint,
+						discoveredModels,
+						selectedModelAvailable: null,
+						latencyMs: Math.max(0, Date.now() - startedAt),
+						failure: authFailure
+					} satisfies ByokProviderProbeResult
+				}
+				const authText = yield* authResponse.text
+				if (authText.trim().length > 0) {
+					try {
+						const authJson = JSON.parse(authText) as Record<string, unknown>
+						if (
+							typeof authJson === "object" &&
+							authJson !== null &&
+							typeof authJson.data === "object" &&
+							authJson.data !== null &&
+							!Array.isArray(authJson.data) &&
+							Object.keys(authJson.data).length > 0
+						) {
+							authStatus = "authenticated"
+						}
+					} catch {
+						authStatus = "unknown"
+					}
+				}
+			}
+
+			if (isByokLocalProvider(request.provider)) {
+				if (discoveredModels.length === 0) {
+					return {
+						provider: request.provider,
+						status: "model_missing",
+						authStatus,
+						endpoint,
+						discoveredModels,
+						selectedModelAvailable: false,
+						latencyMs,
+						failure: null
+					} satisfies ByokProviderProbeResult
+				}
+				const available = matchesDiscoveredModel(request.provider, selectedModel, discoveredModels)
+				return {
+					provider: request.provider,
+					status: available ? "ready" : "model_missing",
+					authStatus,
+					endpoint,
+					discoveredModels,
+					selectedModelAvailable: available,
+					latencyMs,
+					failure: null
+				} satisfies ByokProviderProbeResult
+			}
+
+			if (authStatus !== "authenticated") {
+				const unverifiedFailure = classifyByokProviderError(
+					`${request.provider} authentication check did not confirm API key validity.`,
+					{ provider: request.provider, explicitSecrets }
+				)
+				return {
+					provider: request.provider,
+					status: "error",
+					authStatus,
 					endpoint,
 					discoveredModels,
 					selectedModelAvailable: null,
 					latencyMs: Math.max(0, Date.now() - startedAt),
-					failure: authFailure
+					failure: unverifiedFailure
 				} satisfies ByokProviderProbeResult
 			}
-			const authText = yield* authResponse.text
-			if (authText.trim().length > 0) {
-				try {
-					const authJson = JSON.parse(authText) as Record<string, unknown>
-					if (
-						typeof authJson === "object" &&
-						authJson !== null &&
-						typeof authJson.data === "object" &&
-						authJson.data !== null &&
-						!Array.isArray(authJson.data) &&
-						Object.keys(authJson.data).length > 0
-					) {
-						authStatus = "authenticated"
-					}
-				} catch {
-					authStatus = "unknown"
-				}
-			}
-		}
 
-		if (isByokLocalProvider(request.provider)) {
-			if (discoveredModels.length === 0) {
+			const selectedModelAvailable =
+				discoveredModels.length > 0
+					? matchesDiscoveredModel(request.provider, selectedModel, discoveredModels)
+					: null
+
+			if (discoveredModels.length > 0 && !selectedModelAvailable) {
 				return {
 					provider: request.provider,
 					status: "model_missing",
@@ -4066,111 +3835,54 @@ export const probeByokProviderConnection = Effect.fn(
 					failure: null
 				} satisfies ByokProviderProbeResult
 			}
-			const available = matchesDiscoveredModel(
-				request.provider,
-				selectedModel,
-				discoveredModels
-			)
+
 			return {
 				provider: request.provider,
-				status: available ? "ready" : "model_missing",
+				status: "ready",
 				authStatus,
 				endpoint,
 				discoveredModels,
-				selectedModelAvailable: available,
+				selectedModelAvailable,
 				latencyMs,
 				failure: null
 			} satisfies ByokProviderProbeResult
-		}
-
-		if (authStatus !== "authenticated") {
-			const unverifiedFailure = classifyByokProviderError(
-				`${request.provider} authentication check did not confirm API key validity.`,
-				{ provider: request.provider, explicitSecrets }
-			)
-			return {
-				provider: request.provider,
-				status: "error",
-				authStatus,
-				endpoint,
-				discoveredModels,
-				selectedModelAvailable: null,
-				latencyMs: Math.max(0, Date.now() - startedAt),
-				failure: unverifiedFailure
-			} satisfies ByokProviderProbeResult
-		}
-
-		const selectedModelAvailable =
-			discoveredModels.length > 0
-				? matchesDiscoveredModel(
-						request.provider,
-						selectedModel,
-						discoveredModels
-					)
-				: null
-
-		if (discoveredModels.length > 0 && !selectedModelAvailable) {
-			return {
-				provider: request.provider,
-				status: "model_missing",
-				authStatus,
-				endpoint,
-				discoveredModels,
-				selectedModelAvailable: false,
-				latencyMs,
-				failure: null
-			} satisfies ByokProviderProbeResult
-		}
-
-		return {
-			provider: request.provider,
-			status: "ready",
-			authStatus,
-			endpoint,
-			discoveredModels,
-			selectedModelAvailable,
-			latencyMs,
-			failure: null
-		} satisfies ByokProviderProbeResult
-	})
-
-	const signalAwareProgram =
-		request.signal !== undefined
-			? Effect.raceFirst(probeProgram, failOnAbortSignal(request.signal))
-			: probeProgram
-
-	return yield* signalAwareProgram.pipe(
-		Effect.timeout(Duration.millis(timeoutMs)),
-		Effect.catch((cause) => {
-			const failure = request.signal?.aborted
-				? classifyByokProviderError(
-						new DOMException("The operation was aborted.", "AbortError"),
-						{ provider: request.provider, explicitSecrets }
-					)
-				: classifyByokProviderError(
-						`${request.provider} network error: ${
-							cause instanceof Error && cause.name === "TimeoutError"
-								? `Connection probe timed out after ${timeoutMs}ms.`
-								: extractHttpClientFailureMessage(cause)
-						}`,
-						{ provider: request.provider, explicitSecrets }
-					)
-			return Effect.succeed({
-				provider: request.provider,
-				status:
-					failure.class === "local_unreachable_or_cors"
-						? "unreachable"
-						: "error",
-				authStatus: "unknown",
-				endpoint,
-				discoveredModels: [],
-				selectedModelAvailable: null,
-				latencyMs: Math.max(0, Date.now() - startedAt),
-				failure
-			} satisfies ByokProviderProbeResult)
 		})
-	)
-})
+
+		const signalAwareProgram =
+			request.signal !== undefined
+				? Effect.raceFirst(probeProgram, failOnAbortSignal(request.signal))
+				: probeProgram
+
+		return yield* signalAwareProgram.pipe(
+			Effect.timeout(Duration.millis(timeoutMs)),
+			Effect.catch((cause) => {
+				const failure = request.signal?.aborted
+					? classifyByokProviderError(
+							new DOMException("The operation was aborted.", "AbortError"),
+							{ provider: request.provider, explicitSecrets }
+						)
+					: classifyByokProviderError(
+							`${request.provider} network error: ${
+								cause instanceof Error && cause.name === "TimeoutError"
+									? `Connection probe timed out after ${timeoutMs}ms.`
+									: extractHttpClientFailureMessage(cause)
+							}`,
+							{ provider: request.provider, explicitSecrets }
+						)
+				return Effect.succeed({
+					provider: request.provider,
+					status: failure.class === "local_unreachable_or_cors" ? "unreachable" : "error",
+					authStatus: "unknown",
+					endpoint,
+					discoveredModels: [],
+					selectedModelAvailable: null,
+					latencyMs: Math.max(0, Date.now() - startedAt),
+					failure
+				} satisfies ByokProviderProbeResult)
+			})
+		)
+	}
+)
 
 export const ahademyKeyedByokAdapters = keyedAdapters({
 	gemini: keyedAdapter(
@@ -4223,25 +3935,17 @@ export const ahademyKeyedByokAdapters = keyedAdapters({
 	)
 })
 
-export const makeByokTanStackAdapter = <
-	const TModel extends string = string
->(
+export const makeByokTanStackAdapter = <const TModel extends string = string>(
 	options: ByokTanStackAdapterOptions & { readonly model?: TModel | undefined }
 ): AhademyByokTextAdapter<TModel> => {
 	const resolvedKey = options.apiKey ?? ""
-	const hasCustomModel =
-		options.model !== undefined && options.model.trim().length > 0
-	if (
-		!hasCustomModel &&
-		options.baseUrl === undefined &&
-		options.httpClient === undefined
-	) {
+	const hasCustomModel = options.model !== undefined && options.model.trim().length > 0
+	if (!hasCustomModel && options.baseUrl === undefined && options.httpClient === undefined) {
 		return ahademyKeyedByokAdapters[options.provider].create(
 			resolvedKey
 		) as AhademyByokTextAdapter<TModel>
 	}
-	const fallbackModel = BYOK_PROVIDER_CATALOG[options.provider]
-		.defaultModel as TModel
+	const fallbackModel = BYOK_PROVIDER_CATALOG[options.provider].defaultModel as TModel
 	const resolvedModel = hasCustomModel
 		? (normalizeByokModelSlug(options.model, options.provider) as TModel)
 		: fallbackModel
@@ -4261,21 +3965,15 @@ export const resolveTutorThreadId = (
 		return TutorThreadId.makeUnsafe(request.threadId.trim())
 	}
 	if (request.examQuestion !== undefined) {
-		return TutorThreadId.makeUnsafe(
-			`ahademy-byok-question-${request.examQuestion.questionId}`
-		)
+		return TutorThreadId.makeUnsafe(`ahademy-byok-question-${request.examQuestion.questionId}`)
 	}
 	if (request.conceptId !== undefined) {
-		return TutorThreadId.makeUnsafe(
-			`ahademy-byok-concept-${request.conceptId}`
-		)
+		return TutorThreadId.makeUnsafe(`ahademy-byok-concept-${request.conceptId}`)
 	}
 	return TutorThreadId.makeUnsafe("ahademy-byok-tutor-session")
 }
 
-const failOnAbortSignal = (
-	signal: AbortSignal
-): Effect.Effect<never, AIError> =>
+const failOnAbortSignal = (signal: AbortSignal): Effect.Effect<never, AIError> =>
 	Effect.callback<never, AIError>((resume) => {
 		const onAbort = () => {
 			resume(
@@ -4299,13 +3997,11 @@ const failOnAbortSignal = (
 
 export const generateByokHomeworkBreakdownWithTanStackAi = Effect.fn(
 	"ByokTutor.generateByokHomeworkBreakdownWithTanStackAi"
-)(function*(request: TanStackTutorBreakdownRequest) {
+)(function* (request: TanStackTutorBreakdownRequest) {
 	const chatCall = chat({
 		adapter: request.adapter,
 		threadId: resolveTutorThreadId(request),
-		systemPrompts: [
-			buildStudentTutorSystemPrompt(resolveTutorContextSubject(request))
-		],
+		systemPrompts: [buildStudentTutorSystemPrompt(resolveTutorContextSubject(request))],
 		messages: [buildTanStackTutorUserMessage(request)],
 		outputSchema: ByokHomeworkBreakdownToolSchema,
 		stream: false
@@ -4315,9 +4011,9 @@ export const generateByokHomeworkBreakdownWithTanStackAi = Effect.fn(
 			? yield* Effect.raceFirst(chatCall, failOnAbortSignal(request.signal))
 			: yield* chatCall
 
-	const breakdown = yield* Schema.decodeUnknownEffect(
-		ByokHomeworkBreakdownSchema
-	)(normalizeRawBreakdownPayload(rawResult)).pipe(
+	const breakdown = yield* Schema.decodeUnknownEffect(ByokHomeworkBreakdownSchema)(
+		normalizeRawBreakdownPayload(rawResult)
+	).pipe(
 		Effect.mapError(
 			(schemaError) =>
 				new AIError({
@@ -4351,9 +4047,7 @@ export const generateByokHomeworkBreakdownWithTanStackAi = Effect.fn(
 		breakdown.realWorldHook.explanationMarkdown,
 		breakdown.analogyBlock.bodyMarkdown,
 		...(breakdown.socraticHints ?? []).map((hint) => hint.hintMarkdown),
-		...(breakdown.commonTrapWarning !== undefined
-			? [breakdown.commonTrapWarning]
-			: [])
+		...(breakdown.commonTrapWarning !== undefined ? [breakdown.commonTrapWarning] : [])
 	]
 	for (const markdownField of stemMarkdownFields) {
 		yield* validateBreakdownStemField(markdownField)
@@ -4362,19 +4056,14 @@ export const generateByokHomeworkBreakdownWithTanStackAi = Effect.fn(
 	return breakdown
 })
 
-export const formatBreakdownForFollowUpHistory = (
-	breakdown: ByokHomeworkBreakdown
-): string => {
+export const formatBreakdownForFollowUpHistory = (breakdown: ByokHomeworkBreakdown): string => {
 	const parts: Array<string> = [
 		`### ${breakdown.title}`,
 		breakdown.realWorldHook.explanationMarkdown,
 		`#### ${breakdown.analogyBlock.title}`,
 		breakdown.analogyBlock.bodyMarkdown
 	]
-	if (
-		breakdown.socraticHints !== undefined &&
-		breakdown.socraticHints.length > 0
-	) {
+	if (breakdown.socraticHints !== undefined && breakdown.socraticHints.length > 0) {
 		parts.push(
 			"#### Gợi ý Socratic:",
 			...breakdown.socraticHints.map(
@@ -4389,16 +4078,13 @@ export const formatBreakdownForFollowUpHistory = (
 	) {
 		parts.push(
 			"#### Câu hỏi gợi mở tiếp theo:",
-			...breakdown.suggestedFollowUpQuestions.map(
-				(question, idx) => `${idx + 1}. ${question}`
-			)
+			...breakdown.suggestedFollowUpQuestions.map((question, idx) => `${idx + 1}. ${question}`)
 		)
 	}
 	parts.push(
 		"#### Trình bày xuôi:",
 		...breakdown.forwardExecution.steps.map(
-			(step) =>
-				`Bước ${step.stepNumber}: ${step.description} ($${step.latexExpression}$)`
+			(step) => `Bước ${step.stepNumber}: ${step.description} ($${step.latexExpression}$)`
 		),
 		`Đáp số: ${breakdown.forwardExecution.finalAnswerText}`
 	)
@@ -4440,8 +4126,7 @@ export const buildTutorFollowUpHistoryMessages = (
 
 	const skipAnchoredHead =
 		input.breakdown === null &&
-		(firstFollowUpDuplicatesQuestion ||
-			(trimmedStudentQuestion.length === 0 && !hasRichContext))
+		(firstFollowUpDuplicatesQuestion || (trimmedStudentQuestion.length === 0 && !hasRichContext))
 
 	const effectiveFollowUps: ReadonlyArray<TutorFollowUpTurn> =
 		firstFollowUpDuplicatesQuestion && hasRichContext && firstFollowUp !== undefined
@@ -4481,10 +4166,7 @@ export const buildTutorFollowUpHistoryMessages = (
 
 	if (anchoredHead.length > 0) {
 		const maxHeadChars = Math.floor(budgetChars * 0.6)
-		const rawHeadChars = anchoredHead.reduce(
-			(acc, msg) => acc + msg.content.length,
-			0
-		)
+		const rawHeadChars = anchoredHead.reduce((acc, msg) => acc + msg.content.length, 0)
 		if (rawHeadChars > maxHeadChars) {
 			if (anchoredHead.length === 1) {
 				const only = anchoredHead[0]
@@ -4500,10 +4182,7 @@ export const buildTutorFollowUpHistoryMessages = (
 				const first = anchoredHead[0]
 				const second = anchoredHead[1]
 				if (first !== undefined && second !== undefined) {
-					const firstCap = Math.min(
-						first.content.length,
-						Math.floor(maxHeadChars / 2)
-					)
+					const firstCap = Math.min(first.content.length, Math.floor(maxHeadChars / 2))
 					const secondCap = Math.max(0, maxHeadChars - firstCap)
 					anchoredHead = [
 						{
@@ -4520,10 +4199,7 @@ export const buildTutorFollowUpHistoryMessages = (
 		}
 	}
 
-	const headChars = anchoredHead.reduce(
-		(acc, msg) => acc + msg.content.length,
-		0
-	)
+	const headChars = anchoredHead.reduce((acc, msg) => acc + msg.content.length, 0)
 	const remainingBudget = Math.max(0, budgetChars - headChars)
 
 	let suffixStartIdx = effectiveFollowUps.length
@@ -4576,9 +4252,7 @@ export interface StreamingStemMarkdownSplit {
 	readonly pendingFenceRaw: string | null
 }
 
-export const splitStreamingStemMarkdown = (
-	markdown: string
-): StreamingStemMarkdownSplit => {
+export const splitStreamingStemMarkdown = (markdown: string): StreamingStemMarkdownSplit => {
 	const lines = markdown.split("\n")
 	let openFenceIdx: number | null = null
 	let openFenceLang = ""
@@ -4610,10 +4284,7 @@ export const splitStreamingStemMarkdown = (
 }
 
 type BivariantEffectToolExecute = {
-	bivarianceHack(
-		input: unknown,
-		ctx: ToolExecutionContext
-	): Effect.Effect<unknown, unknown, never>
+	bivarianceHack(input: unknown, ctx: ToolExecutionContext): Effect.Effect<unknown, unknown, never>
 }["bivarianceHack"]
 
 export interface ByokTutorEffectTool {
@@ -4629,9 +4300,7 @@ export interface ByokTutorEffectTool {
 
 export type ByokFollowUpTool = ByokTutorEffectTool | AnyTool
 
-const isByokTutorEffectTool = (
-	tool: ByokFollowUpTool
-): tool is ByokTutorEffectTool =>
+const isByokTutorEffectTool = (tool: ByokFollowUpTool): tool is ByokTutorEffectTool =>
 	"_tag" in tool && tool._tag === "EffectServerTool"
 
 const adaptByokFollowUpTool = (tool: ByokFollowUpTool): AnyTool => {
@@ -4640,12 +4309,8 @@ const adaptByokFollowUpTool = (tool: ByokFollowUpTool): AnyTool => {
 		return {
 			name: def.name,
 			description: def.description,
-			...(def.inputSchema !== undefined
-				? { inputSchema: def.inputSchema }
-				: {}),
-			...(def.outputSchema !== undefined
-				? { outputSchema: def.outputSchema }
-				: {}),
+			...(def.inputSchema !== undefined ? { inputSchema: def.inputSchema } : {}),
+			...(def.outputSchema !== undefined ? { outputSchema: def.outputSchema } : {}),
 			execute: (args, ctx) =>
 				Effect.runPromise(
 					execute(args, ctx ?? { emitCustomEvent: () => {} }),
@@ -4674,9 +4339,7 @@ export interface TanStackTutorFollowUpRequest extends StudentTutorContext {
 export const streamByokFollowUpWithTanStackAi = (
 	request: TanStackTutorFollowUpRequest
 ): Stream.Stream<StreamChunk, AIError> => {
-	const historyMessages: Array<ModelMessage> = (
-		request.priorMessages ?? []
-	).map((msg) => ({
+	const historyMessages: Array<ModelMessage> = (request.priorMessages ?? []).map((msg) => ({
 		role: msg.role,
 		content: msg.content
 	}))
@@ -4691,9 +4354,7 @@ export const streamByokFollowUpWithTanStackAi = (
 
 	const systemPrompts = [
 		buildStudentTutorSystemPrompt(resolveTutorContextSubject(request)),
-		...(request.extraSystemPrompts ?? []).filter(
-			(prompt) => prompt.trim().length > 0
-		)
+		...(request.extraSystemPrompts ?? []).filter((prompt) => prompt.trim().length > 0)
 	]
 	const adaptedTools =
 		request.tools !== undefined && request.tools.length > 0
@@ -4717,13 +4378,10 @@ export const streamByokFollowUpWithTanStackAi = (
 				const rawErrorMessage =
 					typeof chunk.message === "string" && chunk.message.trim().length > 0
 						? chunk.message
-						: typeof chunk.error?.message === "string" &&
-								chunk.error.message.trim().length > 0
+						: typeof chunk.error?.message === "string" && chunk.error.message.trim().length > 0
 							? chunk.error.message
 							: "BYOK follow-up stream failed."
-				return Effect.fail(
-					new AIError({ message: rawErrorMessage, cause: chunk })
-				)
+				return Effect.fail(new AIError({ message: rawErrorMessage, cause: chunk }))
 			}
 			return Effect.succeed(chunk)
 		})
@@ -4734,43 +4392,32 @@ export const streamByokFollowUpWithTanStackAi = (
 		: baseStream
 }
 
-export const askByokFollowUpWithTanStackAi = Effect.fn(
-	"ByokTutor.askByokFollowUpWithTanStackAi"
-)(function*(request: TanStackTutorFollowUpRequest) {
-	const chunks = yield* Stream.runCollect(
-		streamByokFollowUpWithTanStackAi(request)
-	)
-	const deltas: Array<string> = []
-	for (const chunk of chunks) {
-		if (
-			chunk.type === EventType.TEXT_MESSAGE_CONTENT &&
-			typeof chunk.delta === "string"
-		) {
-			deltas.push(chunk.delta)
+export const askByokFollowUpWithTanStackAi = Effect.fn("ByokTutor.askByokFollowUpWithTanStackAi")(
+	function* (request: TanStackTutorFollowUpRequest) {
+		const chunks = yield* Stream.runCollect(streamByokFollowUpWithTanStackAi(request))
+		const deltas: Array<string> = []
+		for (const chunk of chunks) {
+			if (chunk.type === EventType.TEXT_MESSAGE_CONTENT && typeof chunk.delta === "string") {
+				deltas.push(chunk.delta)
+			}
 		}
+		return deltas.join("").trim()
 	}
-	return deltas.join("").trim()
-})
+)
 
 export interface ImportedExerciseCandidate {
 	readonly candidateId: string
 	readonly label: string
 	readonly sectionLabel: string
-	readonly questionType:
-		| "multiple_choice"
-		| "true_false_cluster"
-		| "short_response"
-		| "freeform"
+	readonly questionType: "multiple_choice" | "true_false_cluster" | "short_response" | "freeform"
 	readonly promptMarkdown: string
 	readonly examQuestion?: ExamQuestion | undefined
 	readonly referenceSolutionMarkdown?: string | undefined
 }
 
-const QUESTION_SPLIT_REGEX =
-	/(?:^|\n)(?=(?:Câu|Bài|Question|Problem)\s+\d+\s*[.:)-])/giu
+const QUESTION_SPLIT_REGEX = /(?:^|\n)(?=(?:Câu|Bài|Question|Problem)\s+\d+\s*[.:)-])/giu
 
-const QUESTION_HEADER_PREFIX_REGEX =
-	/^((?:Câu|Bài|Question|Problem)\s+\d+)\s*[.:)-]?\s*/iu
+const QUESTION_HEADER_PREFIX_REGEX = /^((?:Câu|Bài|Question|Problem)\s+\d+)\s*[.:)-]?\s*/iu
 
 export const splitMultiQuestionExerciseText = (
 	rawText: string
@@ -4808,15 +4455,11 @@ export const splitMultiQuestionExerciseText = (
 		const headerMatch = segment.match(QUESTION_HEADER_PREFIX_REGEX)
 		const label = headerMatch?.[1]?.trim() ?? `Câu ${idx + 1}`
 		const hasMcqOptions =
-			/\bA\s*[.)]/u.test(segment) &&
-			/\bB\s*[.)]/u.test(segment) &&
-			/\bC\s*[.)]/u.test(segment)
+			/\bA\s*[.)]/u.test(segment) && /\bB\s*[.)]/u.test(segment) && /\bC\s*[.)]/u.test(segment)
 		return {
 			candidateId: `import-text-${idx + 1}`,
 			label,
-			sectionLabel: hasMcqOptions
-				? "PHẦN I — Trắc nghiệm"
-				: "Tự luận / Trả lời ngắn",
+			sectionLabel: hasMcqOptions ? "PHẦN I — Trắc nghiệm" : "Tự luận / Trả lời ngắn",
 			questionType: hasMcqOptions ? "multiple_choice" : "freeform",
 			promptMarkdown: segment
 		}
@@ -4835,9 +4478,7 @@ export const examQuestionsToImportCandidates = (
 				questionType: "multiple_choice",
 				promptMarkdown: [
 					mcq.promptMarkdown,
-					...mcq.options.map(
-						(choice, cIdx) => `${String.fromCharCode(65 + cIdx)}. ${choice}`
-					)
+					...mcq.options.map((choice, cIdx) => `${String.fromCharCode(65 + cIdx)}. ${choice}`)
 				].join("\n"),
 				examQuestion: mcq,
 				referenceSolutionMarkdown: mcq.explanationMarkdown
@@ -4850,8 +4491,7 @@ export const examQuestionsToImportCandidates = (
 				promptMarkdown: [
 					tf.promptMarkdown,
 					...tf.statements.map(
-						(stmt, sIdx) =>
-							`${String.fromCharCode(97 + sIdx)}) ${stmt.textMarkdown}`
+						(stmt, sIdx) => `${String.fromCharCode(97 + sIdx)}) ${stmt.textMarkdown}`
 					)
 				].join("\n"),
 				examQuestion: tf,
@@ -4934,8 +4574,7 @@ export const buildStructuredManualExamQuestion = (
 				],
 				correctOptionIndex: input.correctChoiceIndex,
 				explanationMarkdown:
-					input.explanationMarkdown?.trim() ||
-					"Học sinh tự nhập câu hỏi trắc nghiệm."
+					input.explanationMarkdown?.trim() || "Học sinh tự nhập câu hỏi trắc nghiệm."
 			}
 			return result
 		}
@@ -4961,8 +4600,7 @@ export const buildStructuredManualExamQuestion = (
 					makeStmt(input.statements[3], "d")
 				],
 				explanationMarkdown:
-					input.explanationMarkdown?.trim() ||
-					"Học sinh tự nhập câu hỏi Đúng/Sai."
+					input.explanationMarkdown?.trim() || "Học sinh tự nhập câu hỏi Đúng/Sai."
 			}
 			return result
 		}
@@ -4979,8 +4617,7 @@ export const buildStructuredManualExamQuestion = (
 						? input.tolerance
 						: 0.01,
 				explanationMarkdown:
-					input.explanationMarkdown?.trim() ||
-					"Học sinh tự nhập câu hỏi trả lời ngắn."
+					input.explanationMarkdown?.trim() || "Học sinh tự nhập câu hỏi trả lời ngắn."
 			}
 			return result
 		}
@@ -5003,9 +4640,7 @@ export interface DeriveTutorSuggestedFollowUpsInput {
 	readonly fallbackQuestions?: ReadonlyArray<string> | undefined
 }
 
-export const extractQuestionsFromAssistantMarkdown = (
-	markdown: string
-): ReadonlyArray<string> => {
+export const extractQuestionsFromAssistantMarkdown = (markdown: string): ReadonlyArray<string> => {
 	const results: Array<string> = []
 	const lines = markdown.split(/\r?\n/u)
 	for (const rawLine of lines) {
@@ -5025,11 +4660,7 @@ export const extractQuestionsFromAssistantMarkdown = (
 				.replace(/^(?:[#>*+-]+|\d+[.)])\s*/u, "")
 				.replace(/^\*{1,2}|\*{1,2}$/gu, "")
 				.trim()
-			if (
-				cleaned.endsWith("?") &&
-				cleaned.length >= 12 &&
-				cleaned.length <= 180
-			) {
+			if (cleaned.endsWith("?") && cleaned.length >= 12 && cleaned.length <= 180) {
 				results.push(cleaned)
 			}
 		}
@@ -5061,8 +4692,7 @@ export const deriveTutorSuggestedFollowUps = (
 	const candidates: Array<string> = [
 		...assistantFollowUpCandidates,
 		...(input.breakdown?.suggestedFollowUpQuestions ?? []),
-		...(input.breakdown?.socraticHints?.map((hint) => hint.guidingQuestion) ??
-			[]),
+		...(input.breakdown?.socraticHints?.map((hint) => hint.guidingQuestion) ?? []),
 		...(input.fallbackQuestions ?? [])
 	]
 	const result: Array<string> = []
@@ -5115,11 +4745,7 @@ export const deriveTutorTimelineMinimapItems = (
 			continue
 		}
 		const assistantSegments: Array<string> = []
-		for (
-			let nextIdx = index + 1;
-			nextIdx < followUpMessages.length;
-			nextIdx += 1
-		) {
+		for (let nextIdx = index + 1; nextIdx < followUpMessages.length; nextIdx += 1) {
 			const nextTurn = followUpMessages[nextIdx]
 			if (nextTurn === undefined) {
 				continue
@@ -5168,9 +4794,7 @@ export const rewindTutorFollowUpToMessage = (input: {
 	const recalledDraft = targetTurn.content.trim()
 	const trimmedCurrent = (input.currentDraft ?? "").trim()
 	const displacedDraft =
-		trimmedCurrent.length > 0 && trimmedCurrent !== recalledDraft
-			? trimmedCurrent
-			: null
+		trimmedCurrent.length > 0 && trimmedCurrent !== recalledDraft ? trimmedCurrent : null
 	return {
 		followUpMessages: input.followUpMessages.slice(0, targetIndex),
 		recalledDraft,
@@ -5298,9 +4922,7 @@ export const PersistedTutorThreadDraftSchema = Schema.Struct({
 	unlockedHintCount: Schema.Number,
 	isSolutionRevealed: Schema.Boolean,
 	followUpMessages: Schema.Array(TutorFollowUpTurnSchema),
-	modelSelectionByProvider: Schema.optional(
-		Schema.Record(Schema.String, ByokModelSelectionSchema)
-	),
+	modelSelectionByProvider: Schema.optional(Schema.Record(Schema.String, ByokModelSelectionSchema)),
 	activeProvider: Schema.optional(ByokProviderKind),
 	modelSelectionExplicit: Schema.optional(Schema.Boolean)
 })
@@ -5314,10 +4936,7 @@ export type PersistedTutorThreadDraft = Omit<
 export const PersistedTutorThreadStoreStateSchema = Schema.Struct({
 	threads: Schema.Array(PersistedTutorThreadDraftSchema),
 	activeQueueItemId: Schema.String,
-	stickyModelSelectionByProvider: Schema.Record(
-		Schema.String,
-		ByokModelSelectionSchema
-	),
+	stickyModelSelectionByProvider: Schema.Record(Schema.String, ByokModelSelectionSchema),
 	stickyActiveProvider: ByokProviderKind
 })
 export type PersistedTutorThreadStoreState = Omit<
@@ -5331,8 +4950,7 @@ export const PersistedTutorThreadStoreStorageSchema = Schema.Struct({
 	version: Schema.Number,
 	state: PersistedTutorThreadStoreStateSchema
 })
-export type PersistedTutorThreadStoreStorage =
-	typeof PersistedTutorThreadStoreStorageSchema.Type
+export type PersistedTutorThreadStoreStorage = typeof PersistedTutorThreadStoreStorageSchema.Type
 
 const decodeTutorThreadStorageOption = Schema.decodeUnknownOption(
 	PersistedTutorThreadStoreStorageSchema
@@ -5343,9 +4961,7 @@ export const isPersistedTutorThread = (thread: {
 	readonly breakdown: ByokHomeworkBreakdown | null
 	readonly followUpMessages: ReadonlyArray<TutorFollowUpTurn>
 }): boolean =>
-	thread.followUpMessages.length > 0 ||
-	thread.breakdown !== null ||
-	thread.attachments.length > 0
+	thread.followUpMessages.length > 0 || thread.breakdown !== null || thread.attachments.length > 0
 
 export const tutorThreadHasUserContent = (thread: {
 	readonly studentQuestion: string
@@ -5405,10 +5021,7 @@ export const setTutorThreadModelSelection = <
 		readonly explicit?: boolean | undefined
 	}
 ): T => {
-	const normalized = createByokModelSelection(
-		selection.provider,
-		selection.model
-	)
+	const normalized = createByokModelSelection(selection.provider, selection.model)
 	const nextMap: Partial<Record<ByokProviderKind, ByokModelSelection>> = {
 		...thread.modelSelectionByProvider,
 		[normalized.provider]: normalized
@@ -5471,9 +5084,7 @@ export const decodePersistedTutorThreadStore = (
 	}
 }
 
-export const encodePersistedTutorThreadStore = (
-	state: PersistedTutorThreadStoreState
-): string =>
+export const encodePersistedTutorThreadStore = (state: PersistedTutorThreadStoreState): string =>
 	JSON.stringify({
 		version: TUTOR_THREADS_STORAGE_VERSION,
 		state
@@ -5486,8 +5097,7 @@ export const validateByokApiKey = (
 	if (trimmed.length === 0) {
 		return Effect.fail(
 			new MissingByokApiKeyError({
-				message:
-					"Vui lòng dán Google AI Studio Gemini API key của bạn trước khi giải bài."
+				message: "Vui lòng dán Google AI Studio Gemini API key của bạn trước khi giải bài."
 			})
 		)
 	}

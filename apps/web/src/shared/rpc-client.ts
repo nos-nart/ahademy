@@ -1,6 +1,7 @@
 import {
 	type AhademyRpcs,
 	isBrowserFetchAvailable,
+	isLoopbackHostname,
 	makeFetchHttpClient
 } from "@ahademy/domain"
 import { Duration, Effect, Option, Schema } from "effect"
@@ -18,28 +19,58 @@ let rpcRequestCounter = 0
 
 const RUNTIME_SERVER_URL_KEY = ["VITE", "SERVER", "URL"].join("_")
 
+const isLoopbackServerUrl = (rawUrl: string): boolean => {
+	try {
+		return isLoopbackHostname(new URL(rawUrl).hostname)
+	} catch {
+		return false
+	}
+}
+
+const getBrowserHostname = (): string | undefined => {
+	const hostname = globalThis.window?.location?.hostname
+	return typeof hostname === "string" && hostname.trim().length > 0 ? hostname : undefined
+}
+
+const normalizeBaseUrlForHost = (rawUrl: string, currentHostname?: string | undefined): string => {
+	const trimmed = rawUrl.trim().replace(/\/+$/, "")
+	if (trimmed.length === 0) {
+		return ""
+	}
+	// When the SPA is hosted on a non-local domain (for example, a single
+	// Cloudflare Worker serving both static assets and API routes), ignore any
+	// baked-in localhost dev default so requests stay same-origin.
+	if (
+		currentHostname !== undefined &&
+		currentHostname.trim().length > 0 &&
+		!isLoopbackHostname(currentHostname) &&
+		isLoopbackServerUrl(trimmed)
+	) {
+		return ""
+	}
+	return trimmed
+}
+
 export const getDefaultRpcServerBaseUrl = (
-	envServerUrl?: string | undefined
+	envServerUrl?: string | undefined,
+	currentHostname?: string | undefined
 ): string => {
 	if (envServerUrl !== undefined) {
-		return envServerUrl.trim().replace(/\/+$/, "")
+		return normalizeBaseUrlForHost(envServerUrl, currentHostname)
 	}
 	const isVitest =
-		Boolean(
-			(import.meta as { readonly env?: Record<string, unknown> }).env?.[
-				"VITEST"
-			]
-		) ||
-		(typeof globalThis.process !== "undefined" &&
-			Boolean(globalThis.process.env?.["VITEST"]))
+		Boolean((import.meta as { readonly env?: Record<string, unknown> }).env?.["VITEST"]) ||
+		(typeof globalThis.process !== "undefined" && Boolean(globalThis.process.env?.["VITEST"]))
 	if (isVitest) {
 		const runtimeOverride = globalThis.process?.env?.[RUNTIME_SERVER_URL_KEY]
 		return typeof runtimeOverride === "string"
-			? runtimeOverride.trim().replace(/\/+$/, "")
+			? normalizeBaseUrlForHost(runtimeOverride, currentHostname)
 			: ""
 	}
 	const raw = import.meta.env?.VITE_SERVER_URL
-	return typeof raw === "string" ? raw.trim().replace(/\/+$/, "") : ""
+	return typeof raw === "string"
+		? normalizeBaseUrlForHost(raw, currentHostname ?? getBrowserHostname())
+		: ""
 }
 
 export const resolveAhademyServerPath = (
@@ -120,11 +151,7 @@ export function dispatchAhademyRpc(
 	void callAhademyRpc(tag, payload, options)
 }
 
-export type AhademySystemStatusKind =
-	| "checking"
-	| "operational"
-	| "local_only"
-	| "offline"
+export type AhademySystemStatusKind = "checking" | "operational" | "local_only" | "offline"
 
 export interface AhademySystemHealthSnapshot {
 	readonly status: AhademySystemStatusKind
@@ -155,9 +182,7 @@ export async function checkAhademySystemHealth(
 	options?: AhademySystemHealthOptions | undefined
 ): Promise<AhademySystemHealthSnapshot> {
 	const checkedAtIso = new Date().toISOString()
-	const browserOnline =
-		options?.isBrowserOnline ??
-		(globalThis.navigator?.onLine !== false)
+	const browserOnline = options?.isBrowserOnline ?? globalThis.navigator?.onLine !== false
 
 	if (!browserOnline) {
 		return {

@@ -7,30 +7,38 @@ export type AuthNodePgDatabase = NodePgDatabase & {
 	readonly $client: Pool
 }
 
-export class AuthPgDatabase extends Context.Service<
-	AuthPgDatabase,
-	AuthNodePgDatabase
->()("@ahademy/auth/AuthPgDatabase") {}
+export class AuthPgDatabase extends Context.Service<AuthPgDatabase, AuthNodePgDatabase>()(
+	"@ahademy/auth/AuthPgDatabase"
+) {}
+
+export interface AuthPgDatabaseOptions {
+	readonly max?: number | undefined
+}
 
 export const makeAuthPgDatabaseLayer = (
-	databaseUrl: string
+	databaseUrl: string,
+	options?: AuthPgDatabaseOptions | undefined
 ): Layer.Layer<AuthPgDatabase> =>
 	Layer.effect(
 		AuthPgDatabase,
-		Effect.gen(function*() {
+		Effect.gen(function* () {
 			const pool = yield* Effect.acquireRelease(
-				Effect.sync(() => new Pool({ connectionString: databaseUrl })),
-				(activePool) =>
-					Effect.promise(() => activePool.end()).pipe(Effect.ignore)
+				Effect.sync(
+					() =>
+						new Pool({
+							connectionString: databaseUrl,
+							...(options?.max !== undefined ? { max: options.max } : {})
+						})
+				),
+				(activePool) => Effect.promise(() => activePool.end()).pipe(Effect.ignore)
 			)
 			return drizzle({ client: pool })
 		})
 	)
 
-export const AuthPgDatabaseLive: Layer.Layer<AuthPgDatabase, never, ServerEnv> =
-	Layer.unwrap(
-		Effect.gen(function*() {
-			const env = yield* ServerEnv
-			return makeAuthPgDatabaseLayer(env.DATABASE_URL)
-		})
-	)
+export const AuthPgDatabaseLive: Layer.Layer<AuthPgDatabase, never, ServerEnv> = Layer.unwrap(
+	Effect.gen(function* () {
+		const env = yield* ServerEnv
+		return makeAuthPgDatabaseLayer(env.DATABASE_URL)
+	})
+)

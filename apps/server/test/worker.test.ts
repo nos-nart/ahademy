@@ -1,16 +1,18 @@
 import { describe, expect, it } from "@effect/vitest"
 import { UserId } from "@ahademy/domain"
 import { Effect, Layer, Option } from "effect"
+import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { CommunityStore } from "../src/domains/community/community-store"
 import { makeInMemoryCommunityStoreLayer } from "../src/domains/community/in-memory-community-store"
 import workerDefault, {
+	createAhademyEdgeFetchEffect,
 	makeAhademyWorkerHandler,
 	resolveWorkerOptionsFromEnv
 } from "../src/worker"
 
 describe("Cloudflare Worker HTTP entrypoint", () => {
 	it.effect("responds to GET /health with service status", () =>
-		Effect.gen(function*() {
+		Effect.gen(function* () {
 			const worker = makeAhademyWorkerHandler()
 			const response = yield* Effect.promise(() =>
 				worker.fetch(new Request("http://localhost:3000/health"))
@@ -29,7 +31,7 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 	)
 
 	it.effect("routes /api/auth/ok to Better Auth handler", () =>
-		Effect.gen(function*() {
+		Effect.gen(function* () {
 			const worker = makeAhademyWorkerHandler()
 			const response = yield* Effect.promise(() =>
 				worker.fetch(new Request("http://localhost:3000/api/auth/ok"))
@@ -40,7 +42,7 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 	)
 
 	it.effect("serves POST /rpc for AhademyRpcs over NDJSON HTTP protocol", () =>
-		Effect.gen(function*() {
+		Effect.gen(function* () {
 			const worker = makeAhademyWorkerHandler()
 			const rpcPayload = `${JSON.stringify({
 				_tag: "Request",
@@ -113,9 +115,7 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 				)
 			)
 			expect(unauthScheduleResp.status).toBe(200)
-			const unauthScheduleText = yield* Effect.promise(() =>
-				unauthScheduleResp.text()
-			)
+			const unauthScheduleText = yield* Effect.promise(() => unauthScheduleResp.text())
 			expect(unauthScheduleText).toContain("UnauthorizedError")
 			yield* Effect.promise(() => worker.dispose())
 
@@ -150,7 +150,7 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 	)
 
 	it.effect("runs default worker fetch through paraglideMiddleware", () =>
-		Effect.gen(function*() {
+		Effect.gen(function* () {
 			const response = yield* Effect.promise(() =>
 				workerDefault.fetch(new Request("http://localhost:3000/health"))
 			)
@@ -159,28 +159,24 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 	)
 
 	it.effect("configures Better Auth from Cloudflare Worker env bindings", () =>
-		Effect.gen(function*() {
+		Effect.gen(function* () {
 			const response = yield* Effect.promise(() =>
-				workerDefault.fetch(
-					new Request("https://api.ahademy.edu.vn/api/auth/ok"),
-					{
-						BETTER_AUTH_URL: "https://api.ahademy.edu.vn",
-						BETTER_AUTH_SECRET:
-							"production-worker-secret-with-at-least-32-chars",
-						CORS_ORIGIN: "https://ahademy.edu.vn",
-						NODE_ENV: "production"
-					}
-				)
+				workerDefault.fetch(new Request("https://api.ahademy.edu.vn/api/auth/ok"), {
+					BETTER_AUTH_URL: "https://api.ahademy.edu.vn",
+					BETTER_AUTH_SECRET: "production-worker-secret-with-at-least-32-chars",
+					CORS_ORIGIN: "https://ahademy.edu.vn",
+					NODE_ENV: "production"
+				})
 			)
 			expect(response.status).toBe(200)
 		})
 	)
 
 	it.effect("allocates fresh state per layer acquisition with Layer.fresh", () =>
-		Effect.gen(function*() {
+		Effect.gen(function* () {
 			const sharedLayerDef = makeInMemoryCommunityStoreLayer()
 
-			yield* Effect.gen(function*() {
+			yield* Effect.gen(function* () {
 				const store = yield* CommunityStore
 				yield* store.createThread({
 					authorId: UserId.makeUnsafe("user-1"),
@@ -193,7 +189,7 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 				expect(threads).toHaveLength(1)
 			}).pipe(Effect.provide(Layer.fresh(sharedLayerDef)))
 
-			yield* Effect.gen(function*() {
+			yield* Effect.gen(function* () {
 				const store = yield* CommunityStore
 				const threads = yield* store.listThreads()
 				expect(threads).toHaveLength(0)
@@ -204,9 +200,9 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 	it.effect(
 		"handles CORS OPTIONS preflight and attaches trusted CORS headers across /health, /rpc, and /api/auth/*",
 		() =>
-			Effect.gen(function*() {
+			Effect.gen(function* () {
 				const worker = makeAhademyWorkerHandler()
-				yield* Effect.gen(function*() {
+				yield* Effect.gen(function* () {
 					const preflight = yield* Effect.promise(() =>
 						worker.fetch(
 							new Request("http://localhost:3000/rpc", {
@@ -218,12 +214,8 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 						)
 					)
 					expect(preflight.status).toBe(204)
-					expect(preflight.headers.get("access-control-allow-origin")).toBe(
-						"http://localhost:3001"
-					)
-					expect(
-						preflight.headers.get("access-control-allow-credentials")
-					).toBe("true")
+					expect(preflight.headers.get("access-control-allow-origin")).toBe("http://localhost:3001")
+					expect(preflight.headers.get("access-control-allow-credentials")).toBe("true")
 					expect(preflight.headers.get("access-control-allow-methods")).toBe(
 						"GET, POST, PUT, DELETE, OPTIONS"
 					)
@@ -243,9 +235,7 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 						)
 					)
 					expect(untrustedPreflight.status).toBe(204)
-					expect(
-						untrustedPreflight.headers.get("access-control-allow-origin")
-					).toBeNull()
+					expect(untrustedPreflight.headers.get("access-control-allow-origin")).toBeNull()
 
 					const healthWithOrigin = yield* Effect.promise(() =>
 						worker.fetch(
@@ -257,9 +247,9 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 						)
 					)
 					expect(healthWithOrigin.status).toBe(200)
-					expect(
-						healthWithOrigin.headers.get("access-control-allow-origin")
-					).toBe("http://127.0.0.1:3001")
+					expect(healthWithOrigin.headers.get("access-control-allow-origin")).toBe(
+						"http://127.0.0.1:3001"
+					)
 
 					const authWithOrigin = yield* Effect.promise(() =>
 						worker.fetch(
@@ -271,9 +261,9 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 						)
 					)
 					expect(authWithOrigin.status).toBe(200)
-					expect(
-						authWithOrigin.headers.get("access-control-allow-origin")
-					).toBe("http://localhost:5173")
+					expect(authWithOrigin.headers.get("access-control-allow-origin")).toBe(
+						"http://localhost:5173"
+					)
 				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
 			})
 	)
@@ -299,4 +289,121 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 		})
 		expect(validProd.authConfig.NODE_ENV).toBe("production")
 	})
+
+	it.effect(
+		"serves /health, OPTIONS preflight, POST /rpc, /api/auth/providers, and fails closed on weak secrets via createAhademyEdgeFetchEffect",
+		() =>
+			Effect.scoped(
+				Effect.gen(function* () {
+					const fetchEffect = yield* createAhademyEdgeFetchEffect({
+						getPublicUrl: Effect.succeed("https://ahademy.example.workers.dev"),
+						getDatabaseUrl: Effect.succeed("postgres://user:pass@localhost:5432/ahademy"),
+						getBetterAuthSecret: Effect.succeed("edge-production-secret-with-at-least-32-chars"),
+						mailConfig: {
+							NODE_ENV: "production"
+						},
+						socialCredentials: {
+							GOOGLE_CLIENT_ID: "google-id",
+							GOOGLE_CLIENT_SECRET: "google-secret"
+						}
+					})
+
+					const runRequest = (request: Request) =>
+						fetchEffect.pipe(
+							Effect.provideService(
+								HttpServerRequest.HttpServerRequest,
+								HttpServerRequest.fromWeb(request)
+							),
+							Effect.map((response) => HttpServerResponse.toWeb(response))
+						)
+
+					const preflightRes = yield* runRequest(
+						new Request("https://ahademy.example.workers.dev/rpc", {
+							method: "OPTIONS",
+							headers: {
+								Origin: "https://ahademy.example.workers.dev"
+							}
+						})
+					)
+					expect(preflightRes.status).toBe(204)
+					expect(preflightRes.headers.get("access-control-allow-origin")).toBe(
+						"https://ahademy.example.workers.dev"
+					)
+
+					const healthRes = yield* runRequest(
+						new Request("https://ahademy.example.workers.dev/health")
+					)
+					expect(healthRes.status).toBe(200)
+					expect(yield* Effect.promise(() => healthRes.json())).toEqual({
+						status: "ok",
+						service: "@ahademy/server"
+					})
+
+					const rpcPayload = `${JSON.stringify({
+						_tag: "Request",
+						id: "1",
+						tag: "SearchConcepts",
+						payload: { query: "" },
+						headers: []
+					})}\n`
+					const rpcRes = yield* runRequest(
+						new Request("https://ahademy.example.workers.dev/rpc", {
+							method: "POST",
+							headers: {
+								"content-type": "application/ndjson",
+								Origin: "https://ahademy.example.workers.dev"
+							},
+							body: rpcPayload
+						})
+					)
+					expect(rpcRes.status).toBe(200)
+					expect(rpcRes.headers.get("access-control-allow-origin")).toBe(
+						"https://ahademy.example.workers.dev"
+					)
+					expect(yield* Effect.promise(() => rpcRes.text())).toContain("chem-10-mol-mass")
+
+					const providersRes = yield* runRequest(
+						new Request("https://ahademy.example.workers.dev/api/auth/providers", {
+							headers: {
+								Origin: "https://ahademy.example.workers.dev"
+							}
+						})
+					)
+					expect(providersRes.status).toBe(200)
+					expect(providersRes.headers.get("access-control-allow-origin")).toBe(
+						"https://ahademy.example.workers.dev"
+					)
+					expect(yield* Effect.promise(() => providersRes.json())).toEqual({
+						google: true,
+						magicLink: true,
+						devMailPreview: false
+					})
+
+					const devPreviewRes = yield* runRequest(
+						new Request(
+							"https://ahademy.example.workers.dev/api/auth/dev/magic-link-preview?email=test@ahademy.vn"
+						)
+					)
+					expect(devPreviewRes.status).toBe(404)
+
+					const weakSecretFetch = yield* createAhademyEdgeFetchEffect({
+						getPublicUrl: Effect.succeed("https://ahademy.example.workers.dev"),
+						getDatabaseUrl: Effect.succeed("postgres://user:pass@localhost:5432/ahademy"),
+						getBetterAuthSecret: Effect.succeed("too-short"),
+						mailConfig: {
+							NODE_ENV: "production"
+						}
+					})
+					const weakExit = yield* Effect.exit(
+						weakSecretFetch.pipe(
+							Effect.provideService(
+								HttpServerRequest.HttpServerRequest,
+								HttpServerRequest.fromWeb(new Request("https://ahademy.example.workers.dev/health"))
+							)
+						)
+					)
+					expect(weakExit._tag).toBe("Failure")
+				})
+			)
+	)
 })

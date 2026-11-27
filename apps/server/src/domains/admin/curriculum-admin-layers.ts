@@ -17,16 +17,10 @@ import {
 	type R2BucketLike,
 	R2PackStorage
 } from "../storage/r2-pack-reader"
-import {
-	type AdminSeedState,
-	type AdminStore,
-	DEFAULT_SERVER_ADMIN_ACTOR
-} from "./admin-store"
+import { type AdminSeedState, type AdminStore, DEFAULT_SERVER_ADMIN_ACTOR } from "./admin-store"
 import { makeInMemoryAdminStoreLayer } from "./in-memory-admin-store"
 
-const encodeSeedConceptPack = Schema.encodeSync(
-	Schema.fromJsonString(ConceptPack)
-)
+const encodeSeedConceptPack = Schema.encodeSync(Schema.fromJsonString(ConceptPack))
 
 export const makeSharedCurriculumAndAdminStoreLayers = (
 	seed: AdminSeedState = {}
@@ -36,17 +30,17 @@ export const makeSharedCurriculumAndAdminStoreLayers = (
 			const initialPacks = seed.packs ?? HIGH_SCHOOL_SEED_PACKS
 			const sharedPacksMap =
 				seed.sharedPacksMap ??
-				new Map<ConceptId, ConceptPack>(
-					initialPacks.map((pack) => [pack.conceptId, pack])
-				)
-			const initialR2Objects: Record<string, string> = {}
-			for (const pack of initialPacks) {
-				initialR2Objects[r2KeyForConceptPack(pack.conceptId, pack.version)] =
-					encodeSeedConceptPack(pack)
-			}
+				new Map<ConceptId, ConceptPack>(initialPacks.map((pack) => [pack.conceptId, pack]))
 			const r2Reader =
 				seed.r2Reader ??
-				makeR2ContentPackReader(makeInMemoryR2Bucket(initialR2Objects))
+				(() => {
+					const initialR2Objects: Record<string, string> = {}
+					for (const pack of initialPacks) {
+						initialR2Objects[r2KeyForConceptPack(pack.conceptId, pack.version)] =
+							encodeSeedConceptPack(pack)
+					}
+					return makeR2ContentPackReader(makeInMemoryR2Bucket(initialR2Objects))
+				})()
 			const indexRepo =
 				seed.indexRepo ??
 				makeInMemoryCurriculumIndexRepository({
@@ -92,7 +86,7 @@ export const makeDrizzleAndR2CurriculumAdminLayers = (
 	seed: AdminSeedState = {}
 ): Layer.Layer<AdminStore | CurriculumStore, never, DatabaseClient> =>
 	Layer.unwrap(
-		Effect.gen(function*() {
+		Effect.gen(function* () {
 			const indexRepo = yield* CurriculumIndexRepository
 			const r2Reader = yield* R2PackStorage
 			return makeSharedCurriculumAndAdminStoreLayers({
@@ -103,9 +97,6 @@ export const makeDrizzleAndR2CurriculumAdminLayers = (
 		})
 	).pipe(
 		Layer.provide(
-			Layer.merge(
-				DrizzleCurriculumIndexRepositoryLive,
-				makeR2PackStorageLayer(r2Bucket)
-			)
+			Layer.merge(DrizzleCurriculumIndexRepositoryLive, makeR2PackStorageLayer(r2Bucket))
 		)
 	)
