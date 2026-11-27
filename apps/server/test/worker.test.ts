@@ -1,9 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import { UserId } from "@ahademy/domain"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { CommunityStore } from "../src/domains/community/community-store"
 import { makeInMemoryCommunityStoreLayer } from "../src/domains/community/in-memory-community-store"
-import workerDefault, { makeAhademyWorkerHandler } from "../src/worker"
+import workerDefault, {
+	makeAhademyWorkerHandler,
+	resolveWorkerOptionsFromEnv
+} from "../src/worker"
 
 describe("Cloudflare Worker HTTP entrypoint", () => {
 	it.effect("responds to GET /health with service status", () =>
@@ -98,8 +101,37 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 				},
 				headers: []
 			})}\n`
-			const scheduleResp = yield* Effect.promise(() =>
+			const unauthScheduleResp = yield* Effect.promise(() =>
 				worker.fetch(
+					new Request("http://localhost:3000/rpc", {
+						method: "POST",
+						headers: {
+							"content-type": "application/ndjson"
+						},
+						body: schedulePayload
+					})
+				)
+			)
+			expect(unauthScheduleResp.status).toBe(200)
+			const unauthScheduleText = yield* Effect.promise(() =>
+				unauthScheduleResp.text()
+			)
+			expect(unauthScheduleText).toContain("UnauthorizedError")
+			yield* Effect.promise(() => worker.dispose())
+
+			const authedWorker = makeAhademyWorkerHandler({
+				resolveSessionActor: () =>
+					Effect.succeed(
+						Option.some({
+							id: UserId.makeUnsafe("worker-smoke-user"),
+							email: "smoke@ahademy.vn",
+							role: "user",
+							banned: false
+						})
+					)
+			})
+			const scheduleResp = yield* Effect.promise(() =>
+				authedWorker.fetch(
 					new Request("http://localhost:3000/rpc", {
 						method: "POST",
 						headers: {
@@ -113,7 +145,7 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 			const scheduleText = yield* Effect.promise(() => scheduleResp.text())
 			expect(scheduleText).toContain('"entries":[]')
 			expect(scheduleText).toContain('"overrides":[]')
-			yield* Effect.promise(() => worker.dispose())
+			yield* Effect.promise(() => authedWorker.dispose())
 		})
 	)
 
@@ -168,4 +200,103 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 			}).pipe(Effect.provide(Layer.fresh(sharedLayerDef)))
 		})
 	)
+
+	it.effect(
+		"handles CORS OPTIONS preflight and attaches trusted CORS headers across /health, /rpc, and /api/auth/*",
+		() =>
+			Effect.gen(function*() {
+				const worker = makeAhademyWorkerHandler()
+				yield* Effect.gen(function*() {
+					const preflight = yield* Effect.promise(() =>
+						worker.fetch(
+							new Request("http://localhost:3000/rpc", {
+								method: "OPTIONS",
+								headers: {
+									Origin: "http://localhost:3001"
+								}
+							})
+						)
+					)
+					expect(preflight.status).toBe(204)
+					expect(preflight.headers.get("access-control-allow-origin")).toBe(
+						"http://localhost:3001"
+					)
+					expect(
+						preflight.headers.get("access-control-allow-credentials")
+					).toBe("true")
+					expect(preflight.headers.get("access-control-allow-methods")).toBe(
+						"GET, POST, PUT, DELETE, OPTIONS"
+					)
+					expect(preflight.headers.get("access-control-allow-headers")).toBe(
+						"content-type, authorization"
+					)
+					expect(preflight.headers.get("vary")).toContain("Origin")
+
+					const untrustedPreflight = yield* Effect.promise(() =>
+						worker.fetch(
+							new Request("http://localhost:3000/rpc", {
+								method: "OPTIONS",
+								headers: {
+									Origin: "https://evil.example"
+								}
+							})
+						)
+					)
+					expect(untrustedPreflight.status).toBe(204)
+					expect(
+						untrustedPreflight.headers.get("access-control-allow-origin")
+					).toBeNull()
+
+					const healthWithOrigin = yield* Effect.promise(() =>
+						worker.fetch(
+							new Request("http://localhost:3000/health", {
+								headers: {
+									Origin: "http://127.0.0.1:3001"
+								}
+							})
+						)
+					)
+					expect(healthWithOrigin.status).toBe(200)
+					expect(
+						healthWithOrigin.headers.get("access-control-allow-origin")
+					).toBe("http://127.0.0.1:3001")
+
+					const authWithOrigin = yield* Effect.promise(() =>
+						worker.fetch(
+							new Request("http://localhost:3000/api/auth/providers", {
+								headers: {
+									Origin: "http://localhost:5173"
+								}
+							})
+						)
+					)
+					expect(authWithOrigin.status).toBe(200)
+					expect(
+						authWithOrigin.headers.get("access-control-allow-origin")
+					).toBe("http://localhost:5173")
+				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
+			})
+	)
+
+	it("defaults Cloudflare Worker runtime env to production and fails closed on missing or development BETTER_AUTH_SECRET", () => {
+		expect(() => resolveWorkerOptionsFromEnv({})).toThrow(/BETTER_AUTH_SECRET/)
+		expect(() =>
+			resolveWorkerOptionsFromEnv({
+				BETTER_AUTH_SECRET: "ahademy-development-secret-at-least-32-characters"
+			})
+		).toThrow(/BETTER_AUTH_SECRET/)
+		expect(() =>
+			resolveWorkerOptionsFromEnv({
+				NODE_ENV: "production",
+				BETTER_AUTH_SECRET: "too-short"
+			})
+		).toThrow(/BETTER_AUTH_SECRET/)
+
+		const validProd = resolveWorkerOptionsFromEnv({
+			BETTER_AUTH_URL: "https://api.ahademy.vn",
+			BETTER_AUTH_SECRET: "real-production-secret-at-least-32-characters",
+			CORS_ORIGIN: "https://ahademy.vn"
+		})
+		expect(validProd.authConfig.NODE_ENV).toBe("production")
+	})
 })

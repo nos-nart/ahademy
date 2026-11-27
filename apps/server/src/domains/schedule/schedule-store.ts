@@ -3,6 +3,7 @@ import {
 	type ScheduleEntry,
 	type ScheduleEntryId,
 	type ScheduleEntryNotFoundError,
+	ScheduleNonEmptyUserId,
 	type ScheduleOverride,
 	type ScheduleOverrideId,
 	ScheduleRpcs,
@@ -10,6 +11,10 @@ import {
 	type UserId
 } from "@ahademy/domain"
 import { Context, Effect } from "effect"
+import {
+	requireVerifiedRpcUserActor,
+	RpcSessionAuth
+} from "../admin/current-auth-actor"
 
 export class ScheduleStore extends Context.Service<
 	ScheduleStore,
@@ -52,16 +57,65 @@ export class ScheduleStore extends Context.Service<
 export const ScheduleRpcHandlersLive = ScheduleRpcs.toLayer(
 	Effect.gen(function*() {
 		const store = yield* ScheduleStore
+		const sessionAuth = yield* RpcSessionAuth
 		return {
-			GetStudentSchedule: ({ userId }) => store.getStudentSchedule(userId),
-			UpsertScheduleEntry: (payload) => store.upsertScheduleEntry(payload),
-			DeleteScheduleEntry: (payload) => store.deleteScheduleEntry(payload),
-			UpsertScheduleOverride: (payload) =>
-				store.upsertScheduleOverride(payload),
-			DeleteScheduleOverride: (payload) =>
-				store.deleteScheduleOverride(payload),
-			SyncGuestSchedule: (payload) => store.syncGuestSchedule(payload),
-			ReplaceStudentSchedule: (payload) => store.replaceStudentSchedule(payload)
+			GetStudentSchedule: (_payload, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.getStudentSchedule(
+						ScheduleNonEmptyUserId.makeUnsafe(actor.id)
+					)
+				}),
+			UpsertScheduleEntry: ({ entry }, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.upsertScheduleEntry({
+						userId: ScheduleNonEmptyUserId.makeUnsafe(actor.id),
+						entry
+					})
+				}),
+			DeleteScheduleEntry: ({ entryId }, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.deleteScheduleEntry({
+						userId: ScheduleNonEmptyUserId.makeUnsafe(actor.id),
+						entryId
+					})
+				}),
+			UpsertScheduleOverride: ({ override }, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.upsertScheduleOverride({
+						userId: ScheduleNonEmptyUserId.makeUnsafe(actor.id),
+						override
+					})
+				}),
+			DeleteScheduleOverride: ({ overrideId }, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.deleteScheduleOverride({
+						userId: ScheduleNonEmptyUserId.makeUnsafe(actor.id),
+						overrideId
+					})
+				}),
+			SyncGuestSchedule: ({ entries, overrides }, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.syncGuestSchedule({
+						userId: ScheduleNonEmptyUserId.makeUnsafe(actor.id),
+						entries,
+						overrides
+					})
+				}),
+			ReplaceStudentSchedule: ({ entries, overrides }, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.replaceStudentSchedule({
+						userId: ScheduleNonEmptyUserId.makeUnsafe(actor.id),
+						entries,
+						overrides
+					})
+				})
 		}
 	})
 )

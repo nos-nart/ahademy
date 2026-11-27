@@ -1,6 +1,9 @@
 import type { ConceptId, UserId } from "@ahademy/domain"
 import { Effect } from "effect"
-import type { ExamProgressMemoryState } from "../exam/exam-attempt-state"
+import {
+	conceptMasteryKey,
+	type ExamProgressMemoryState
+} from "../exam/exam-attempt-state"
 import { ProgressStore } from "./progress-store"
 
 export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
@@ -145,7 +148,7 @@ export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
 		)(function*(record) {
 			return yield* Effect.sync(() => {
 				state.studioQuizAttemptsById.set(record.attemptId, record)
-				const masteryKey = `${record.userId}::${record.conceptId}`
+				const masteryKey = conceptMasteryKey(record.userId, record.conceptId)
 				const existingMastery = state.masteryByKey.get(masteryKey)
 				const isFullScore =
 					record.totalQuestions > 0 && record.score === record.totalQuestions

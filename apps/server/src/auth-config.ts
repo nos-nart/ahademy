@@ -1,5 +1,6 @@
 export {
 	AHADEMY_USER_ADDITIONAL_FIELDS,
+	assertProductionAuthSecret,
 	type Auth,
 	type AuthConfig,
 	type AuthNodePgDatabase,
@@ -13,6 +14,8 @@ export {
 	createAhademyAuthPlugins,
 	createAuth,
 	DEFAULT_EMAIL_FROM,
+	DEVELOPMENT_FALLBACK_AUTH_SECRET,
+	isActorCurrentlyBanned,
 	MailDeliveryError,
 	type MailDeliveryFailureReason,
 	type MailMessage,
@@ -27,6 +30,7 @@ export {
 	makeTestMailServiceLayer,
 	parseTrustedOrigins,
 	requireAdminActor,
+	resolveAuthActionUrl,
 	resolveAuthSessionFromHeaders,
 	resolveSocialProviders,
 	resolveWebOrigin,

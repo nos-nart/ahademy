@@ -1,5 +1,13 @@
-import { type AuthUserActor, requireAdminActor } from "@ahademy/auth"
-import type { ForbiddenAdminError, UserBannedError } from "@ahademy/domain"
+import {
+	type AuthUserActor,
+	isActorCurrentlyBanned,
+	requireAdminActor
+} from "@ahademy/auth"
+import {
+	type ForbiddenAdminError,
+	UnauthorizedError,
+	UserBannedError
+} from "@ahademy/domain"
 import { Context, Effect, Layer, Option } from "effect"
 
 export type CurrentAuthActorState =
@@ -63,4 +71,27 @@ export const requireVerifiedRpcAdminActor = (
 			toWebHeadersFromRpcHeaders(rpcHeaders)
 		)
 		return yield* requireAdminActor(Option.getOrUndefined(actorOpt))
+	})
+
+export const requireVerifiedRpcUserActor = (
+	sessionAuth: RpcSessionAuthenticator,
+	rpcHeaders: Readonly<Record<string, string>>
+): Effect.Effect<AuthUserActor, UnauthorizedError | UserBannedError> =>
+	Effect.gen(function*() {
+		const actorOpt = yield* sessionAuth.resolveSessionActor(
+			toWebHeadersFromRpcHeaders(rpcHeaders)
+		)
+		if (Option.isNone(actorOpt)) {
+			return yield* new UnauthorizedError({
+				message: "Authentication required"
+			})
+		}
+		const actor = actorOpt.value
+		if (isActorCurrentlyBanned(actor)) {
+			return yield* new UserBannedError({
+				userId: actor.id,
+				banReason: actor.banReason ?? "Account is banned"
+			})
+		}
+		return actor
 	})

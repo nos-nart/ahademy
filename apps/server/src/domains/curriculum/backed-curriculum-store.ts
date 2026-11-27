@@ -10,12 +10,16 @@ import {
 	type ConceptSummary,
 	matchesConceptPackQuery
 } from "@ahademy/domain"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Option } from "effect"
 import {
 	type R2ContentPackReader,
 	R2PackStorage
 } from "../storage/r2-pack-reader"
-import { CurriculumStore, toConceptSummary } from "./curriculum-store"
+import {
+	CurriculumStore,
+	isConceptPublished,
+	toConceptSummary
+} from "./curriculum-store"
 
 const mergeDbMarkdownIntoPack = (
 	pack: ConceptPack,
@@ -50,6 +54,21 @@ const mergeDbMarkdownIntoPack = (
 		stage: row.stage,
 		topicSlug: row.topicSlug,
 		version: row.version,
+		...(row.status !== undefined ? { status: row.status } : {}),
+		...(row.locale !== undefined ? { locale: row.locale } : {}),
+		...(row.chapterSlug !== undefined && row.chapterSlug.length > 0
+			? { chapterSlug: row.chapterSlug }
+			: {}),
+		...(row.chapterOrder !== undefined && row.chapterOrder > 0
+			? { chapterOrder: row.chapterOrder }
+			: {}),
+		...(row.lessonOrder !== undefined && row.lessonOrder > 0
+			? { lessonOrder: row.lessonOrder }
+			: {}),
+		...(row.curriculumStream !== undefined
+			? { curriculumStream: row.curriculumStream }
+			: {}),
+		...(row.track !== undefined ? { track: row.track } : {}),
 		realWorldHook: {
 			phenomenonQuestion,
 			explanationMarkdown,
@@ -81,7 +100,13 @@ const makeBackedCurriculumStoreService = (options: {
 	return CurriculumStore.of({
 		listConcepts: Effect.fn("CurriculumStore.listConcepts")(function*(filter) {
 			const rows = yield* options.indexRepo.listConceptIndexRows(filter)
-			return rows.map(toConceptSummary)
+			return rows
+				.filter(
+					(row) =>
+						filter.includeUnpublished === true ||
+						isConceptPublished(row.status)
+				)
+				.map(toConceptSummary)
 		}),
 		listConceptPacks: Effect.fn("CurriculumStore.listConceptPacks")(function*(
 			filter
@@ -91,14 +116,28 @@ const makeBackedCurriculumStoreService = (options: {
 				...(filter.gradeOrTrack !== undefined
 					? { gradeOrTrack: filter.gradeOrTrack }
 					: {}),
-				...(filter.subject !== undefined ? { subject: filter.subject } : {})
+				...(filter.subject !== undefined ? { subject: filter.subject } : {}),
+				...(filter.includeUnpublished !== undefined
+					? { includeUnpublished: filter.includeUnpublished }
+					: {})
 			}
-			const rows = yield* options.indexRepo.listConceptIndexRows(structuralFilter)
+			const rows = (
+				yield* options.indexRepo.listConceptIndexRows(structuralFilter)
+			).filter(
+				(row) =>
+					filter.includeUnpublished === true || isConceptPublished(row.status)
+			)
+			const loadedOptions = yield* Effect.forEach(
+				rows,
+				(row) => readPackWithFallback(row).pipe(Effect.option),
+				{ concurrency: 8 }
+			)
 			const packs: Array<ConceptPack> = []
-			for (const row of rows) {
-				const loaded = yield* readPackWithFallback(row).pipe(Effect.option)
+			for (const loaded of loadedOptions) {
 				if (
-					loaded._tag === "Some" &&
+					Option.isSome(loaded) &&
+					(filter.includeUnpublished === true ||
+						isConceptPublished(loaded.value.status)) &&
 					(filter.query === undefined ||
 						matchesConceptPackQuery(loaded.value, filter.query))
 				) {
@@ -123,32 +162,45 @@ const makeBackedCurriculumStoreService = (options: {
 		searchConcepts: Effect.fn("CurriculumStore.searchConcepts")(function*(
 			query
 		) {
-			const rows = yield* options.indexRepo.listConceptIndexRows()
+			const rows = (yield* options.indexRepo.listConceptIndexRows()).filter(
+				(row) => isConceptPublished(row.status)
+			)
 			const normalized = query.trim().toLowerCase()
 			if (normalized.length === 0) {
 				return rows.map(toConceptSummary)
 			}
+			const matchedOptions = yield* Effect.forEach(
+				rows,
+				(row) =>
+					Effect.gen(function*() {
+						const titleMatch = row.title.toLowerCase().includes(normalized)
+						const dbPhenomenonMatch =
+							row.phenomenonQuestion?.toLowerCase().includes(normalized) ??
+							false
+						const dbArticleMatch =
+							row.articleMarkdown?.toLowerCase().includes(normalized) ?? false
+						if (titleMatch || dbPhenomenonMatch || dbArticleMatch) {
+							return Option.some(toConceptSummary(row))
+						}
+						const packOpt = yield* options.r2Reader
+							.readConceptPack(row.conceptId, row.version)
+							.pipe(Effect.option)
+						if (
+							Option.isSome(packOpt) &&
+							packOpt.value.realWorldHook.phenomenonQuestion
+								.toLowerCase()
+								.includes(normalized)
+						) {
+							return Option.some(toConceptSummary(packOpt.value))
+						}
+						return Option.none()
+					}),
+				{ concurrency: 8 }
+			)
 			const matched: Array<ConceptSummary> = []
-			for (const row of rows) {
-				const titleMatch = row.title.toLowerCase().includes(normalized)
-				const dbPhenomenonMatch =
-					row.phenomenonQuestion?.toLowerCase().includes(normalized) ?? false
-				const dbArticleMatch =
-					row.articleMarkdown?.toLowerCase().includes(normalized) ?? false
-				if (titleMatch || dbPhenomenonMatch || dbArticleMatch) {
-					matched.push(toConceptSummary(row))
-					continue
-				}
-				const packOpt = yield* options.r2Reader
-					.readConceptPack(row.conceptId, row.version)
-					.pipe(Effect.option)
-				if (
-					packOpt._tag === "Some" &&
-					packOpt.value.realWorldHook.phenomenonQuestion
-						.toLowerCase()
-						.includes(normalized)
-				) {
-					matched.push(toConceptSummary(packOpt.value))
+			for (const item of matchedOptions) {
+				if (Option.isSome(item)) {
+					matched.push(item.value)
 				}
 			}
 			return matched

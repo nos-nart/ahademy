@@ -8,6 +8,7 @@ import { Effect, Layer } from "effect"
 import {
 	CurriculumStore,
 	filterConceptPacks,
+	isConceptPublished,
 	toConceptSummary
 } from "./curriculum-store"
 
@@ -43,7 +44,9 @@ export const makeCurriculumStoreFromMapLayer = (
 				query
 			) {
 				return yield* Effect.sync(() => {
-					const allPacks = Array.from(byId.values())
+					const allPacks = Array.from(byId.values()).filter((pack) =>
+						isConceptPublished(pack.status)
+					)
 					const normalized = query.trim().toLowerCase()
 					if (normalized.length === 0) {
 						return allPacks.map(toConceptSummary)

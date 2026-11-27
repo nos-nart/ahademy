@@ -1,8 +1,10 @@
 import { describe, expect, it } from "@effect/vitest"
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import { ConceptId } from "@ahademy/domain"
 import { Effect, Exit } from "effect"
 import {
 	CurriculumStore,
+	makeInMemoryCurriculumStoreLayer,
 	makeSeedCurriculumStoreLayer
 } from "../src/index"
 
@@ -45,5 +47,41 @@ describe("CurriculumStore service and RPC backing store", () => {
 			})
 			expect(noMatchSummaries).toHaveLength(0)
 		}).pipe(Effect.provide(makeSeedCurriculumStoreLayer()))
+	)
+
+	it.effect("excludes draft and archived concepts from student browse and search unless includeUnpublished is true", () =>
+		Effect.gen(function*() {
+			const basePack = HIGH_SCHOOL_SEED_PACKS[0]!
+			const draftId = ConceptId.makeUnsafe("draft-concept-hidden")
+			const archivedId = ConceptId.makeUnsafe("archived-concept-hidden")
+			const layer = makeInMemoryCurriculumStoreLayer([
+				basePack,
+				{
+					...basePack,
+					conceptId: draftId,
+					title: "Draft Hidden Lesson",
+					status: "draft"
+				},
+				{
+					...basePack,
+					conceptId: archivedId,
+					title: "Archived Hidden Lesson",
+					status: "archived"
+				}
+			])
+			const store = yield* CurriculumStore.pipe(Effect.provide(layer))
+
+			const studentList = yield* store.listConcepts({})
+			expect(studentList.map((c) => c.conceptId)).toEqual([basePack.conceptId])
+
+			const studentPacks = yield* store.listConceptPacks({})
+			expect(studentPacks.map((p) => p.conceptId)).toEqual([basePack.conceptId])
+
+			const searchHidden = yield* store.searchConcepts("Hidden Lesson")
+			expect(searchHidden).toHaveLength(0)
+
+			const adminList = yield* store.listConcepts({ includeUnpublished: true })
+			expect(adminList).toHaveLength(3)
+		})
 	)
 })

@@ -1,5 +1,6 @@
 import {
 	type EducationStage,
+	type ExamAlreadySubmittedError,
 	type ExamAttemptId,
 	type ExamAttemptNotFoundError,
 	type ExamAttemptRecord,
@@ -15,6 +16,10 @@ import {
 	type UserId
 } from "@ahademy/domain"
 import { Context, Effect } from "effect"
+import {
+	requireVerifiedRpcUserActor,
+	RpcSessionAuth
+} from "../admin/current-auth-actor"
 
 export interface ExamFilter {
 	readonly stage?: EducationStage | undefined
@@ -39,17 +44,26 @@ export class ExamStore extends Context.Service<
 		readonly saveExamCheckpoint: (input: {
 			readonly attemptId: ExamAttemptId
 			readonly answers: ReadonlyArray<ExamQuestionAnswer>
-		}) => Effect.Effect<ExamAttemptRecord, ExamAttemptNotFoundError>
+			readonly userId?: UserId | undefined
+		}) => Effect.Effect<
+			ExamAttemptRecord,
+			ExamAttemptNotFoundError | ExamAlreadySubmittedError
+		>
 		readonly submitExamAttempt: (input: {
 			readonly attemptId: ExamAttemptId
 			readonly submittedAtEpochMs: number
 			readonly answers: ReadonlyArray<ExamQuestionAnswer>
+			readonly userId?: UserId | undefined
 		}) => Effect.Effect<
 			ExamAttemptReview,
-			ExamAttemptNotFoundError | ExamNotFoundError | ExamTimeExpiredError
+			| ExamAttemptNotFoundError
+			| ExamAlreadySubmittedError
+			| ExamNotFoundError
+			| ExamTimeExpiredError
 		>
 		readonly getExamAttemptReview: (
-			attemptId: ExamAttemptId
+			attemptId: ExamAttemptId,
+			userId?: UserId | undefined
 		) => Effect.Effect<
 			ExamAttemptReview,
 			ExamAttemptNotFoundError | ExamNotFoundError
@@ -59,18 +73,45 @@ export class ExamStore extends Context.Service<
 
 export interface ExamSeedState {
 	readonly exams?: ReadonlyArray<MockExam> | undefined
+	readonly sharedExamsMap?: Map<ExamId, MockExam> | undefined
 }
 
 export const ExamRpcHandlersLive = ExamRpcs.toLayer(
 	Effect.gen(function*() {
 		const store = yield* ExamStore
+		const sessionAuth = yield* RpcSessionAuth
 		return {
 			ListMockExams: (filter) => store.listMockExams(filter),
-			StartExamAttempt: (payload) => store.startExamAttempt(payload),
-			SaveExamCheckpoint: (payload) => store.saveExamCheckpoint(payload),
-			SubmitExamAttempt: (payload) => store.submitExamAttempt(payload),
-			GetExamAttemptReview: ({ attemptId }) =>
-				store.getExamAttemptReview(attemptId)
+			StartExamAttempt: ({ examId, startedAtEpochMs }, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.startExamAttempt({
+						userId: actor.id,
+						examId,
+						startedAtEpochMs
+					})
+				}),
+			SaveExamCheckpoint: (payload, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.saveExamCheckpoint({
+						...payload,
+						userId: actor.id
+					})
+				}),
+			SubmitExamAttempt: (payload, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.submitExamAttempt({
+						...payload,
+						userId: actor.id
+					})
+				}),
+			GetExamAttemptReview: ({ attemptId }, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.getExamAttemptReview(attemptId, actor.id)
+				})
 		}
 	})
 )

@@ -12,7 +12,7 @@ import { Effect, Schema } from "effect"
 import {
 	makeInMemoryR2Bucket,
 	makeR2ContentPackReader
-} from "../src/r2-pack-reader"
+} from "../src/domains/storage/r2-pack-reader"
 
 const sampleExam: MockExam = {
 	examId: ExamId.makeUnsafe("exam-chem-10"),

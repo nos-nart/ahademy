@@ -1,4 +1,8 @@
-import { type AuthUserActor, requireAdminActor } from "@ahademy/auth"
+import {
+	type AuthUserActor,
+	isActorCurrentlyBanned,
+	requireAdminActor
+} from "@ahademy/auth"
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import { r2KeyForConceptPack, r2KeyForExamPack } from "@ahademy/database"
 import {
@@ -12,7 +16,7 @@ import {
 	type ThreadId,
 	UserBannedError,
 	type UserId,
-	validateBackwardTree,
+	validateConceptPackDeep,
 	validateMarkdownStemBlocks
 } from "@ahademy/domain"
 import { Effect, Layer, Option } from "effect"
@@ -35,9 +39,14 @@ export const makeInMemoryAdminStoreLayer = (
 		for (const pack of seed.packs ?? []) {
 			packsById.set(pack.conceptId, pack)
 		}
-		const examsById = new Map<ExamId, MockExam>(
-			(seed.exams ?? []).map((exam) => [exam.examId, exam])
-		)
+		const examsById =
+			seed.sharedExamsMap ??
+			new Map<ExamId, MockExam>(
+				(seed.exams ?? []).map((exam) => [exam.examId, exam])
+			)
+		for (const exam of seed.exams ?? []) {
+			examsById.set(exam.examId, exam)
+		}
 		const postsById = new Map<ThreadId, CommunityPostRecord>(
 			(seed.posts ?? []).map((post) => [post.threadId, post])
 		)
@@ -63,53 +72,49 @@ export const makeInMemoryAdminStoreLayer = (
 				pack
 			) {
 				yield* verifyAdmin(actorUserId)
-				yield* validateBackwardTree(pack.backwardTree)
-				yield* validateMarkdownStemBlocks(
-					pack.realWorldHook.explanationMarkdown
-				)
-				if (pack.realWorldHook.articleMarkdown !== undefined) {
-					yield* validateMarkdownStemBlocks(pack.realWorldHook.articleMarkdown)
-				}
-				yield* validateMarkdownStemBlocks(pack.analogyBlock.bodyMarkdown)
-				if (pack.eli5Block !== undefined) {
-					yield* validateMarkdownStemBlocks(pack.eli5Block.bodyMarkdown)
-				}
+				yield* validateConceptPackDeep(pack)
 				packsById.set(pack.conceptId, pack)
+				const buildIndexPayload = (r2Key: string) => ({
+					conceptId: pack.conceptId,
+					stage: pack.stage,
+					gradeOrTrack: pack.gradeOrTrack,
+					subject: pack.subject,
+					topicSlug: pack.topicSlug,
+					title: pack.title,
+					phenomenonQuestion: pack.realWorldHook.phenomenonQuestion,
+					realWorldMarkdown: pack.realWorldHook.explanationMarkdown,
+					analogyTitle: pack.analogyBlock.title,
+					analogyMarkdown: pack.analogyBlock.bodyMarkdown,
+					articleMarkdown: pack.realWorldHook.articleMarkdown ?? "",
+					...(pack.status !== undefined ? { status: pack.status } : {}),
+					...(pack.locale !== undefined ? { locale: pack.locale } : {}),
+					...(pack.chapterSlug !== undefined
+						? { chapterSlug: pack.chapterSlug }
+						: {}),
+					...(pack.chapterOrder !== undefined
+						? { chapterOrder: pack.chapterOrder }
+						: {}),
+					...(pack.lessonOrder !== undefined
+						? { lessonOrder: pack.lessonOrder }
+						: {}),
+					...(pack.curriculumStream !== undefined
+						? { curriculumStream: pack.curriculumStream }
+						: {}),
+					...(pack.track !== undefined ? { track: pack.track } : {}),
+					r2Key,
+					version: pack.version
+				})
 				if (seed.r2Reader !== undefined) {
 					const r2Key = yield* seed.r2Reader.writeConceptPack(pack)
 					if (seed.indexRepo !== undefined) {
-						yield* seed.indexRepo.upsertConceptIndexRow({
-							conceptId: pack.conceptId,
-							stage: pack.stage,
-							gradeOrTrack: pack.gradeOrTrack,
-							subject: pack.subject,
-							topicSlug: pack.topicSlug,
-							title: pack.title,
-							phenomenonQuestion: pack.realWorldHook.phenomenonQuestion,
-							realWorldMarkdown: pack.realWorldHook.explanationMarkdown,
-							analogyTitle: pack.analogyBlock.title,
-							analogyMarkdown: pack.analogyBlock.bodyMarkdown,
-							articleMarkdown: pack.realWorldHook.articleMarkdown ?? "",
-							r2Key,
-							version: pack.version
-						})
+						yield* seed.indexRepo.upsertConceptIndexRow(buildIndexPayload(r2Key))
 					}
 				} else if (seed.indexRepo !== undefined) {
-					yield* seed.indexRepo.upsertConceptIndexRow({
-						conceptId: pack.conceptId,
-						stage: pack.stage,
-						gradeOrTrack: pack.gradeOrTrack,
-						subject: pack.subject,
-						topicSlug: pack.topicSlug,
-						title: pack.title,
-						phenomenonQuestion: pack.realWorldHook.phenomenonQuestion,
-						realWorldMarkdown: pack.realWorldHook.explanationMarkdown,
-						analogyTitle: pack.analogyBlock.title,
-						analogyMarkdown: pack.analogyBlock.bodyMarkdown,
-						articleMarkdown: pack.realWorldHook.articleMarkdown ?? "",
-						r2Key: r2KeyForConceptPack(pack.conceptId, pack.version),
-						version: pack.version
-					})
+					yield* seed.indexRepo.upsertConceptIndexRow(
+						buildIndexPayload(
+							r2KeyForConceptPack(pack.conceptId, pack.version)
+						)
+					)
 				}
 				return toConceptSummary(pack)
 			}),
@@ -182,13 +187,40 @@ export const makeInMemoryAdminStoreLayer = (
 							Effect.forEach(
 								cluster.statements,
 								(statement) =>
-									validateMarkdownStemBlocks(statement.textMarkdown),
+									Effect.gen(function*() {
+										yield* validateMarkdownStemBlocks(statement.textMarkdown)
+										if (statement.explanationMarkdown !== undefined) {
+											yield* validateMarkdownStemBlocks(
+												statement.explanationMarkdown
+											)
+										}
+									}),
 								{ discard: true }
 							),
 						ShortResponseQuestion: () => Effect.void
 					})
 				}
 				examsById.set(exam.examId, exam)
+				const questionIndexRows = exam.questions.map((question) => ({
+					questionId: question.questionId,
+					examId: exam.examId,
+					...(question.conceptId !== undefined
+						? { conceptId: question.conceptId }
+						: {}),
+					partKind: matchExamQuestion<"mcq" | "tf" | "short">(question, {
+						MultipleChoiceQuestion: () => "mcq",
+						TrueFalseClusterQuestion: () => "tf",
+						ShortResponseQuestion: () => "short"
+					}),
+					examSource: question.examSource ?? exam.title,
+					...(question.examYear !== undefined
+						? { examYear: question.examYear }
+						: {}),
+					...(question.difficultyTier !== undefined
+						? { difficultyTier: question.difficultyTier }
+						: {}),
+					promptPreview: question.promptMarkdown.slice(0, 180)
+				}))
 				if (seed.r2Reader !== undefined) {
 					const r2Key = yield* seed.r2Reader.writeExamPack(exam)
 					if (seed.indexRepo !== undefined) {
@@ -203,6 +235,10 @@ export const makeInMemoryAdminStoreLayer = (
 							r2Key,
 							version: exam.version
 						})
+						yield* seed.indexRepo.syncExamQuestionsForExam(
+							exam.examId,
+							questionIndexRows
+						)
 					}
 				} else if (seed.indexRepo !== undefined) {
 					yield* seed.indexRepo.upsertExamIndexRow({
@@ -216,6 +252,10 @@ export const makeInMemoryAdminStoreLayer = (
 						r2Key: r2KeyForExamPack(exam.examId, exam.version),
 						version: exam.version
 					})
+					yield* seed.indexRepo.syncExamQuestionsForExam(
+						exam.examId,
+						questionIndexRows
+					)
 				}
 				return {
 					examId: exam.examId,
@@ -295,7 +335,7 @@ export const makeInMemoryAdminStoreLayer = (
 				"AdminStore.requestTeacherVerification"
 			)(function*(input) {
 				const existingUser = usersById.get(input.userId)
-				if (existingUser?.banned) {
+				if (existingUser !== undefined && isActorCurrentlyBanned(existingUser)) {
 					return yield* new UserBannedError({
 						userId: input.userId,
 						banReason: existingUser.banReason ?? "Tai khoan da bi khoa"

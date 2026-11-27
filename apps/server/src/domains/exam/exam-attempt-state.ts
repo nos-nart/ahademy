@@ -1,13 +1,20 @@
 import type {
+	ConceptId,
 	ConceptMasteryRecord,
 	ExamAttemptId,
 	ExamAttemptRecord,
 	ExamId,
 	MockExam,
 	StudioCustomFlashcard,
-	StudioQuizAttemptRecord
+	StudioQuizAttemptRecord,
+	UserId
 } from "@ahademy/domain"
 import type { ExamSeedState } from "./exam-store"
+
+export const conceptMasteryKey = (
+	userId: UserId,
+	conceptId: ConceptId
+): string => `${userId}::${conceptId}`
 
 export interface ExamProgressMemoryState {
 	readonly examsById: Map<ExamId, MockExam>
@@ -22,10 +29,16 @@ export const createExamProgressMemoryState = (
 	seed: ExamSeedState = {}
 ): ExamProgressMemoryState => {
 	let attemptCounter = 0
-	return {
-		examsById: new Map<ExamId, MockExam>(
+	const examsById =
+		seed.sharedExamsMap ??
+		new Map<ExamId, MockExam>(
 			(seed.exams ?? []).map((exam) => [exam.examId, exam])
-		),
+		)
+	for (const exam of seed.exams ?? []) {
+		examsById.set(exam.examId, exam)
+	}
+	return {
+		examsById,
 		attemptsById: new Map<ExamAttemptId, ExamAttemptRecord>(),
 		masteryByKey: new Map<string, ConceptMasteryRecord>(),
 		studioFlashcardsByKey: new Map<string, StudioCustomFlashcard>(),

@@ -1,17 +1,20 @@
 import {
+	assertProductionAuthSecret,
 	type AuthConfig,
 	AuthPgDatabase,
 	type AuthUserActor,
+	DEVELOPMENT_FALLBACK_AUTH_SECRET,
 	MailService,
 	type MailTransportConfig,
 	makeAuth,
 	makeAuthPgDatabaseLayer,
 	makeMailServiceLayer,
+	parseTrustedOrigins,
 	resolveAuthSessionFromHeaders,
 	resolveSocialProviders,
 	resolveWebOrigin
 } from "@ahademy/auth"
-import { AhademyRpcs } from "@ahademy/domain"
+import { AhademyRpcs, type ExamId, type MockExam } from "@ahademy/domain"
 import { ServerEnv, ServerEnvLive } from "@ahademy/env/server"
 import { Effect, Exit, Layer, Option, Schema, Scope } from "effect"
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
@@ -44,7 +47,7 @@ export interface AhademyWorkerOptions {
 
 const DEFAULT_WORKER_AUTH_CONFIG: AuthConfig = {
 	BETTER_AUTH_URL: "http://localhost:3000",
-	BETTER_AUTH_SECRET: "ahademy-development-secret-at-least-32-characters",
+	BETTER_AUTH_SECRET: DEVELOPMENT_FALLBACK_AUTH_SECRET,
 	CORS_ORIGIN: "http://localhost:3001,http://localhost:5173",
 	NODE_ENV: "development"
 }
@@ -64,40 +67,62 @@ export const HealthHttpRouteLayer = HttpRouter.add(
 
 export const makeDefaultRpcHandlersLayer = (
 	sessionAuthLayer: Layer.Layer<RpcSessionAuth> = DEFAULT_UNAUTHENTICATED_SESSION_AUTH_LAYER
-) => {
-	const sharedCurriculumAdminStoreLayer =
-		makeSharedCurriculumAndAdminStoreLayers()
-	const curriculumLayer = CurriculumRpcHandlersLive.pipe(
-		Layer.provide(sharedCurriculumAdminStoreLayer)
-	)
-	const examAndProgressStoreLayer = makeInMemoryExamAndProgressLayer()
-	const examLayer = ExamRpcHandlersLive.pipe(
-		Layer.provide(examAndProgressStoreLayer)
-	)
-	const progressLayer = ProgressRpcHandlersLive.pipe(
-		Layer.provide(examAndProgressStoreLayer)
-	)
-	const communityLayer = CommunityRpcHandlersLive.pipe(
-		Layer.provide(makeInMemoryCommunityStoreLayer())
-	)
-	const adminLayer = AdminRpcHandlersLive.pipe(
-		Layer.provide(
-			Layer.merge(sharedCurriculumAdminStoreLayer, sessionAuthLayer)
-		)
-	)
-	const scheduleLayer = ScheduleRpcHandlersLive.pipe(
-		Layer.provide(makeInMemoryScheduleStoreLayer())
-	)
+) =>
+	Layer.unwrap(
+		Effect.sync(() => {
+			const sharedExamsMap = new Map<ExamId, MockExam>()
+			const sharedCurriculumAdminStoreLayer =
+				makeSharedCurriculumAndAdminStoreLayers({
+					sharedExamsMap
+				})
+			const curriculumLayer = CurriculumRpcHandlersLive.pipe(
+				Layer.provide(sharedCurriculumAdminStoreLayer)
+			)
+			const examAndProgressStoreLayer = makeInMemoryExamAndProgressLayer({
+				sharedExamsMap
+			})
+			const examAndProgressDepsLayer = Layer.merge(
+				examAndProgressStoreLayer,
+				sessionAuthLayer
+			)
+			const examLayer = ExamRpcHandlersLive.pipe(
+				Layer.provide(examAndProgressDepsLayer)
+			)
+			const progressLayer = ProgressRpcHandlersLive.pipe(
+				Layer.provide(examAndProgressDepsLayer)
+			)
+			const communityDepsLayer = Layer.merge(
+				makeInMemoryCommunityStoreLayer(),
+				sessionAuthLayer
+			)
+			const communityLayer = CommunityRpcHandlersLive.pipe(
+				Layer.provide(communityDepsLayer)
+			)
+			const adminDepsLayer = Layer.merge(
+				sharedCurriculumAdminStoreLayer,
+				sessionAuthLayer
+			)
+			const adminLayer = AdminRpcHandlersLive.pipe(
+				Layer.provide(adminDepsLayer)
+			)
+			const scheduleDepsLayer = Layer.merge(
+				makeInMemoryScheduleStoreLayer(),
+				sessionAuthLayer
+			)
+			const scheduleLayer = ScheduleRpcHandlersLive.pipe(
+				Layer.provide(scheduleDepsLayer)
+			)
 
-	return Layer.mergeAll(
-		curriculumLayer,
-		examLayer,
-		progressLayer,
-		communityLayer,
-		adminLayer,
-		scheduleLayer
+			return Layer.mergeAll(
+				curriculumLayer,
+				examLayer,
+				progressLayer,
+				communityLayer,
+				adminLayer,
+				scheduleLayer
+			)
+		})
 	)
-}
 
 export const makeAhademyRpcRouterLayer = (
 	handlersLayer = makeDefaultRpcHandlersLayer()
@@ -154,10 +179,101 @@ const jsonTextResponse = (jsonBody: string, status = 200): Response =>
 const isNonEmptyString = (value: string | undefined): value is string =>
 	value !== undefined && value.trim().length > 0
 
+const cloneHeadersPreservingSetCookie = (source: Headers): Headers => {
+	const nextHeaders = new Headers()
+	for (const cookie of source.getSetCookie()) {
+		nextHeaders.append("set-cookie", cookie)
+	}
+	source.forEach((value, key) => {
+		if (key.toLowerCase() !== "set-cookie") {
+			nextHeaders.set(key, value)
+		}
+	})
+	return nextHeaders
+}
+
+const applyCorsHeaders = (target: Headers, matchedOrigin: string): void => {
+	target.set("Access-Control-Allow-Origin", matchedOrigin)
+	target.set("Access-Control-Allow-Credentials", "true")
+	target.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+	target.set("Access-Control-Allow-Headers", "content-type, authorization")
+	const existingVary = target.get("vary")
+	if (existingVary === null || existingVary.trim().length === 0) {
+		target.set("Vary", "Origin")
+	} else {
+		const hasOriginVary = existingVary
+			.split(",")
+			.some((token) => token.trim().toLowerCase() === "origin")
+		if (!hasOriginVary) {
+			target.set("Vary", `${existingVary}, Origin`)
+		}
+	}
+}
+
+const attachCorsHeaders = (
+	response: Response,
+	matchedOrigin: string | undefined
+): Response => {
+	if (matchedOrigin === undefined) {
+		return response
+	}
+	const nextHeaders = cloneHeadersPreservingSetCookie(response.headers)
+	applyCorsHeaders(nextHeaders, matchedOrigin)
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers: nextHeaders
+	})
+}
+
+export const rewriteAuthRedirectResponseForOrigins = (
+	response: Response,
+	betterAuthOrigin: string,
+	webOrigin: string
+): Response => {
+	if (
+		betterAuthOrigin === webOrigin ||
+		response.status < 300 ||
+		response.status >= 400
+	) {
+		return response
+	}
+	const location = response.headers.get("location")
+	if (location === null) {
+		return response
+	}
+	let relativeTarget: string | undefined
+	if (location.startsWith(betterAuthOrigin)) {
+		const sliced = location.slice(betterAuthOrigin.length)
+		relativeTarget = sliced.length > 0 ? sliced : "/"
+	} else if (location.startsWith("/") && !location.startsWith("//")) {
+		relativeTarget = location
+	}
+	if (
+		relativeTarget === undefined ||
+		relativeTarget === "/api/auth" ||
+		relativeTarget.startsWith("/api/auth/") ||
+		relativeTarget.startsWith("/api/auth?")
+	) {
+		return response
+	}
+	const nextHeaders = cloneHeadersPreservingSetCookie(response.headers)
+	nextHeaders.set("location", `${webOrigin}${relativeTarget}`)
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers: nextHeaders
+	})
+}
+
 export const makeAhademyWorkerHandler = (
 	options: AhademyWorkerOptions = {}
 ): AhademyWorkerHandler => {
 	const baseAuthConfig = options.authConfig ?? DEFAULT_WORKER_AUTH_CONFIG
+	assertProductionAuthSecret(
+		baseAuthConfig.NODE_ENV,
+		baseAuthConfig.BETTER_AUTH_SECRET
+	)
 	const workerScope = Effect.runSync(Scope.make())
 
 	const effectiveMailLayer =
@@ -217,43 +333,19 @@ export const makeAhademyWorkerHandler = (
 	const isDevelopment = effectiveAuthConfig.NODE_ENV === "development"
 	const betterAuthOrigin = new URL(effectiveAuthConfig.BETTER_AUTH_URL).origin
 	const webOrigin = new URL(resolveWebOrigin(effectiveAuthConfig)).origin
+	const trustedOrigins = new Set(
+		parseTrustedOrigins(
+			effectiveAuthConfig.CORS_ORIGIN,
+			effectiveAuthConfig.WEB_ORIGIN
+		)
+	)
 
-	const rewriteAuthRedirectResponse = (response: Response): Response => {
-		if (
-			betterAuthOrigin === webOrigin ||
-			response.status < 300 ||
-			response.status >= 400
-		) {
-			return response
-		}
-		const location = response.headers.get("location")
-		if (location === null || !location.startsWith(betterAuthOrigin)) {
-			return response
-		}
-		const nextHeaders = new Headers()
-		for (const cookie of response.headers.getSetCookie()) {
-			nextHeaders.append("set-cookie", cookie)
-		}
-		response.headers.forEach((value, key) => {
-			const lower = key.toLowerCase()
-			if (lower === "set-cookie") {
-				return
-			}
-			if (lower === "location") {
-				nextHeaders.set(
-					"location",
-					`${webOrigin}${location.slice(betterAuthOrigin.length)}`
-				)
-				return
-			}
-			nextHeaders.set(key, value)
-		})
-		return new Response(response.body, {
-			status: response.status,
-			statusText: response.statusText,
-			headers: nextHeaders
-		})
-	}
+	const rewriteAuthRedirectResponse = (response: Response): Response =>
+		rewriteAuthRedirectResponseForOrigins(
+			response,
+			betterAuthOrigin,
+			webOrigin
+		)
 
 	const resolveActor =
 		options.resolveSessionActor ??
@@ -275,18 +367,39 @@ export const makeAhademyWorkerHandler = (
 
 	return {
 		fetch: async (request: Request): Promise<Response> => {
+			const rawOrigin = request.headers.get("origin")?.trim()
+			const matchedOrigin =
+				rawOrigin !== undefined && trustedOrigins.has(rawOrigin)
+					? rawOrigin
+					: undefined
+
+			if (request.method === "OPTIONS") {
+				const preflightHeaders = new Headers()
+				preflightHeaders.set("Vary", "Origin")
+				if (matchedOrigin !== undefined) {
+					applyCorsHeaders(preflightHeaders, matchedOrigin)
+				}
+				return new Response(null, {
+					status: 204,
+					headers: preflightHeaders
+				})
+			}
+
 			const url = new URL(request.url)
 
 			if (
 				request.method === "GET" &&
 				url.pathname === "/api/auth/providers"
 			) {
-				return jsonTextResponse(
-					encodeAuthProvidersJson({
-						google: socialProviders?.google !== undefined,
-						magicLink: true,
-						devMailPreview: isDevelopment
-					})
+				return attachCorsHeaders(
+					jsonTextResponse(
+						encodeAuthProvidersJson({
+							google: socialProviders?.google !== undefined,
+							magicLink: true,
+							devMailPreview: isDevelopment
+						})
+					),
+					matchedOrigin
 				)
 			}
 
@@ -295,46 +408,62 @@ export const makeAhademyWorkerHandler = (
 				url.pathname === "/api/auth/dev/magic-link-preview"
 			) {
 				if (!isDevelopment) {
-					return jsonTextResponse(
-						encodeAuthRouteErrorJson({ error: "Not found" }),
-						404
+					return attachCorsHeaders(
+						jsonTextResponse(
+							encodeAuthRouteErrorJson({ error: "Not found" }),
+							404
+						),
+						matchedOrigin
 					)
 				}
 				const emailParam = url.searchParams.get("email")?.trim() ?? ""
 				if (emailParam.length === 0) {
-					return jsonTextResponse(
-						encodeAuthRouteErrorJson({
-							error: "Missing email query parameter"
-						}),
-						400
+					return attachCorsHeaders(
+						jsonTextResponse(
+							encodeAuthRouteErrorJson({
+								error: "Missing email query parameter"
+							}),
+							400
+						),
+						matchedOrigin
 					)
 				}
 				const previewOpt = await Effect.runPromise(
 					mailer.getLatestDevPreview(emailParam)
 				)
 				if (Option.isNone(previewOpt)) {
-					return jsonTextResponse(
-						encodeAuthRouteErrorJson({
-							error: "No development email preview found for this address"
-						}),
-						404
+					return attachCorsHeaders(
+						jsonTextResponse(
+							encodeAuthRouteErrorJson({
+								error: "No development email preview found for this address"
+							}),
+							404
+						),
+						matchedOrigin
 					)
 				}
-				return jsonTextResponse(
-					encodeDevMagicLinkPreviewJson({
-						messageId: previewOpt.value.messageId,
-						previewUrl: previewOpt.value.previewUrl ?? null,
-						sentAtIso: previewOpt.value.sentAtIso
-					})
+				return attachCorsHeaders(
+					jsonTextResponse(
+						encodeDevMagicLinkPreviewJson({
+							messageId: previewOpt.value.messageId,
+							previewUrl: previewOpt.value.previewUrl ?? null,
+							sentAtIso: previewOpt.value.sentAtIso
+						})
+					),
+					matchedOrigin
 				)
 			}
 
 			if (url.pathname.startsWith("/api/auth")) {
 				const authResponse = await auth.handler(request)
-				return rewriteAuthRedirectResponse(authResponse)
+				return attachCorsHeaders(
+					rewriteAuthRedirectResponse(authResponse),
+					matchedOrigin
+				)
 			}
 
-			return rpcWebHandler.handler(request)
+			const rpcResponse = await rpcWebHandler.handler(request)
+			return attachCorsHeaders(rpcResponse, matchedOrigin)
 		},
 		dispose: async () => {
 			await rpcWebHandler.dispose()
@@ -375,14 +504,18 @@ const readLocalVarlockServerEnv = () =>
 		}).pipe(Effect.provide(ServerEnvLive), Effect.option)
 	)
 
-const resolveWorkerOptionsFromEnv = (
+export const resolveWorkerOptionsFromEnv = (
 	env?: AhademyWorkerEnv | undefined
 ): ResolvedWorkerOptions => {
 	const varlockEnv =
 		env === undefined ? Option.getOrUndefined(readLocalVarlockServerEnv()) : undefined
 	const source = env ?? varlockEnv
 
-	const nodeEnv = source?.NODE_ENV ?? DEFAULT_WORKER_AUTH_CONFIG.NODE_ENV
+	const nodeEnv =
+		env !== undefined
+			? (source?.NODE_ENV ?? "production")
+			: (source?.NODE_ENV ?? DEFAULT_WORKER_AUTH_CONFIG.NODE_ENV)
+	assertProductionAuthSecret(nodeEnv, source?.BETTER_AUTH_SECRET)
 	const authConfig: AuthConfig = {
 		BETTER_AUTH_URL: isNonEmptyString(source?.BETTER_AUTH_URL)
 			? source.BETTER_AUTH_URL

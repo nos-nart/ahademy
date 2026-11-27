@@ -1,10 +1,14 @@
-import type { AuthUserActor } from "@ahademy/auth"
+import { type AuthUserActor, isActorCurrentlyBanned } from "@ahademy/auth"
 import {
 	CommunityAnalogyId,
 	CommunityAnalogyNotFoundError,
 	type CommunityAnalogyRecord,
+	type ConceptId,
 	DuplicateVoteError,
 	type ForumThread,
+	LessonFeedbackId,
+	type LessonFeedbackRecord,
+	type LessonFeedbackSummary,
 	ReplyId,
 	ThreadId,
 	ThreadNotFoundError,
@@ -13,7 +17,7 @@ import {
 	type UserId,
 	validateMarkdownStemBlocks
 } from "@ahademy/domain"
-import { Effect, Layer } from "effect"
+import { Clock, Effect, Layer } from "effect"
 import { type CommunitySeedState, CommunityStore } from "./community-store"
 
 export const makeInMemoryCommunityStoreLayer = (
@@ -33,11 +37,13 @@ export const makeInMemoryCommunityStoreLayer = (
 			(seed.analogies ?? []).map((a) => [a.analogyId, a])
 		)
 		const voteCompositeKeys = new Set<string>()
+		const lessonHelpfulCounts = new Map<string, number>()
+		const lessonFeedbackByConcept = new Map<ConceptId, Array<LessonFeedbackRecord>>()
 		let nextSeq = 1
 
 		const ensureNotBanned = Effect.fnUntraced(function*(userId: UserId) {
 			const user = usersById.get(userId)
-			if (user?.banned) {
+			if (user !== undefined && isActorCurrentlyBanned(user)) {
 				return yield* new UserBannedError({
 					userId,
 					banReason: user.banReason ?? "Tai khoan da bi khoa"
@@ -152,7 +158,7 @@ export const makeInMemoryCommunityStoreLayer = (
 					title: input.title,
 					bodyMarkdown: input.bodyMarkdown,
 					helpfulCount: 0,
-					status: "approved",
+					status: "pending",
 					createdAtEpochMs: input.createdAtEpochMs
 				}
 				analogiesById.set(analogyId, record)
@@ -184,6 +190,18 @@ export const makeInMemoryCommunityStoreLayer = (
 						...existingReply,
 						helpfulCount: updatedCount
 					})
+					voteCompositeKeys.add(compositeKey)
+					return {
+						voterId: input.voterId,
+						targetType: input.targetType,
+						targetId: input.targetId,
+						updatedHelpfulCount: updatedCount
+					}
+				}
+
+				if (input.targetType === "concept_lesson") {
+					const updatedCount = (lessonHelpfulCounts.get(input.targetId) ?? 0) + 1
+					lessonHelpfulCounts.set(input.targetId, updatedCount)
 					voteCompositeKeys.add(compositeKey)
 					return {
 						voterId: input.voterId,
@@ -270,6 +288,71 @@ export const makeInMemoryCommunityStoreLayer = (
 						approvedAnalogyCount: stats.approvedAnalogyCount,
 						replyCount: stats.replyCount
 					}))
+				})
+			}),
+			submitLessonFeedback: Effect.fn("CommunityStore.submitLessonFeedback")(
+				function*(input) {
+					yield* ensureNotBanned(input.userId)
+					const nowMs = yield* Clock.currentTimeMillis
+					const record: LessonFeedbackRecord = {
+						feedbackId: LessonFeedbackId.makeUnsafe(`lf-${nextSeq++}`),
+						conceptId: input.conceptId,
+						userId: input.userId,
+						isHelpful: input.isHelpful,
+						...(input.reason !== undefined ? { reason: input.reason } : {}),
+						...(input.commentMarkdown !== undefined &&
+						input.commentMarkdown.trim().length > 0
+							? { commentMarkdown: input.commentMarkdown.trim() }
+							: {}),
+						createdAtEpochMs: Number(nowMs)
+					}
+					const existing = lessonFeedbackByConcept.get(input.conceptId) ?? []
+					const priorForUser = existing.find((r) => r.userId === input.userId)
+					const withoutPrior = existing.filter((r) => r.userId !== input.userId)
+					const updated = [record, ...withoutPrior]
+					lessonFeedbackByConcept.set(input.conceptId, updated)
+					const prevHelpfulCount = lessonHelpfulCounts.get(input.conceptId) ?? 0
+					if (input.isHelpful && priorForUser?.isHelpful !== true) {
+						lessonHelpfulCounts.set(input.conceptId, prevHelpfulCount + 1)
+					} else if (!input.isHelpful && priorForUser?.isHelpful === true) {
+						lessonHelpfulCounts.set(
+							input.conceptId,
+							Math.max(0, prevHelpfulCount - 1)
+						)
+					}
+					const helpfulCount = Math.max(
+						lessonHelpfulCounts.get(input.conceptId) ?? 0,
+						updated.filter((r) => r.isHelpful).length
+					)
+					const unhelpfulCount = updated.filter((r) => !r.isHelpful).length
+					return {
+						conceptId: input.conceptId,
+						helpfulCount,
+						unhelpfulCount,
+						recentComments: updated
+							.filter((r) => r.commentMarkdown !== undefined)
+							.slice(0, 10)
+					} satisfies LessonFeedbackSummary
+				}
+			),
+			getLessonFeedbackSummary: Effect.fn(
+				"CommunityStore.getLessonFeedbackSummary"
+			)(function*(conceptId) {
+				return yield* Effect.sync(() => {
+					const items = lessonFeedbackByConcept.get(conceptId) ?? []
+					const helpfulCount = Math.max(
+						lessonHelpfulCounts.get(conceptId) ?? 0,
+						items.filter((r) => r.isHelpful).length
+					)
+					const unhelpfulCount = items.filter((r) => !r.isHelpful).length
+					return {
+						conceptId,
+						helpfulCount,
+						unhelpfulCount,
+						recentComments: items
+							.filter((r) => r.commentMarkdown !== undefined)
+							.slice(0, 10)
+					} satisfies LessonFeedbackSummary
 				})
 			})
 		})

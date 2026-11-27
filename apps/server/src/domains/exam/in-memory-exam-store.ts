@@ -1,4 +1,5 @@
 import {
+	ExamAlreadySubmittedError,
 	ExamAttemptId,
 	ExamAttemptNotFoundError,
 	type ExamAttemptRecord,
@@ -9,8 +10,11 @@ import {
 	scoreExamQuestion,
 	scoreMockExam
 } from "@ahademy/domain"
-import { Effect } from "effect"
-import type { ExamProgressMemoryState } from "./exam-attempt-state"
+import { Effect, Random } from "effect"
+import {
+	conceptMasteryKey,
+	type ExamProgressMemoryState
+} from "./exam-attempt-state"
 import { ExamStore } from "./exam-store"
 
 const NETWORK_GRACE_SECONDS = 30
@@ -62,8 +66,9 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) =>
 				return yield* new ExamNotFoundError({ examId })
 			}
 			const attemptNumber = state.nextAttemptNumber()
+			const randomSuffix = yield* Random.nextIntBetween(0x10000000, 0xffffffff)
 			const attemptId = ExamAttemptId.makeUnsafe(
-				`attempt-${examId}-${attemptNumber}`
+				`attempt-${examId}-${attemptNumber}-${randomSuffix.toString(16)}`
 			)
 			const attempt: ExamAttemptRecord = {
 				attemptId,
@@ -79,11 +84,15 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) =>
 		}),
 		saveExamCheckpoint: Effect.fn("ExamStore.saveExamCheckpoint")(function*({
 			answers,
-			attemptId
+			attemptId,
+			userId
 		}) {
 			const existing = state.attemptsById.get(attemptId)
-			if (!existing) {
+			if (!existing || (userId !== undefined && existing.userId !== userId)) {
 				return yield* new ExamAttemptNotFoundError({ attemptId })
+			}
+			if (existing.submittedAtEpochMs !== undefined) {
+				return yield* new ExamAlreadySubmittedError({ attemptId })
 			}
 			const updated: ExamAttemptRecord = {
 				...existing,
@@ -95,28 +104,33 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) =>
 		submitExamAttempt: Effect.fn("ExamStore.submitExamAttempt")(function*({
 			answers,
 			attemptId,
-			submittedAtEpochMs
+			submittedAtEpochMs,
+			userId
 		}) {
 			const existing = state.attemptsById.get(attemptId)
-			if (!existing) {
+			if (!existing || (userId !== undefined && existing.userId !== userId)) {
 				return yield* new ExamAttemptNotFoundError({ attemptId })
+			}
+			if (existing.submittedAtEpochMs !== undefined) {
+				return yield* new ExamAlreadySubmittedError({ attemptId })
 			}
 			const exam = state.examsById.get(existing.examId)
 			if (!exam) {
 				return yield* new ExamNotFoundError({ examId: existing.examId })
 			}
 
-			const elapsedSeconds = Math.max(
-				0,
+			const rawElapsedSeconds =
 				(submittedAtEpochMs - existing.startedAtEpochMs) / 1000
-			)
 			const allowedSecondsWithGrace =
 				exam.durationSeconds + NETWORK_GRACE_SECONDS
-			if (elapsedSeconds > allowedSecondsWithGrace) {
+			if (
+				submittedAtEpochMs < existing.startedAtEpochMs ||
+				rawElapsedSeconds > allowedSecondsWithGrace
+			) {
 				return yield* new ExamTimeExpiredError({
 					attemptId,
 					allowedSecondsWithGrace,
-					elapsedSeconds
+					elapsedSeconds: rawElapsedSeconds
 				})
 			}
 
@@ -136,9 +150,10 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) =>
 				}
 				const detail = scoreExamQuestion(
 					question,
-					answersById.get(question.questionId)
+					answersById.get(question.questionId),
+					{ subject: exam.subject }
 				)
-				const key = `${existing.userId}:${question.conceptId}`
+				const key = conceptMasteryKey(existing.userId, question.conceptId)
 				const prev = state.masteryByKey.get(key)
 				const failedNodeId = !detail.isFullyCorrect
 					? question.backwardTree?.goalNodeId
@@ -161,10 +176,11 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) =>
 			}
 		}),
 		getExamAttemptReview: Effect.fn("ExamStore.getExamAttemptReview")(function*(
-			attemptId
+			attemptId,
+			userId
 		) {
 			const attempt = state.attemptsById.get(attemptId)
-			if (!attempt) {
+			if (!attempt || (userId !== undefined && attempt.userId !== userId)) {
 				return yield* new ExamAttemptNotFoundError({ attemptId })
 			}
 			const exam = state.examsById.get(attempt.examId)

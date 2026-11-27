@@ -10,6 +10,10 @@ import {
 	type UserId
 } from "@ahademy/domain"
 import { Context, Effect } from "effect"
+import {
+	requireVerifiedRpcUserActor,
+	RpcSessionAuth
+} from "../admin/current-auth-actor"
 
 export class ProgressStore extends Context.Service<
 	ProgressStore,
@@ -47,21 +51,50 @@ export class ProgressStore extends Context.Service<
 export const ProgressRpcHandlersLive = ProgressRpcs.toLayer(
 	Effect.gen(function*() {
 		const store = yield* ProgressStore
+		const sessionAuth = yield* RpcSessionAuth
 		return {
-			GetStudentProgressSummary: ({ userId }) =>
-				store.getStudentProgressSummary(userId),
-			ListConceptMastery: ({ userId }) => store.listConceptMastery(userId),
+			GetStudentProgressSummary: (_payload, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.getStudentProgressSummary(actor.id)
+				}),
+			ListConceptMastery: (_payload, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.listConceptMastery(actor.id)
+				}),
 			GetLeaderboard: ({ examId }) => store.getLeaderboard(examId),
-			ListStudioCustomFlashcards: ({ userId, conceptId }) =>
-				store.listStudioCustomFlashcards(userId, conceptId),
-			UpsertStudioCustomFlashcard: (card) =>
-				store.upsertStudioCustomFlashcard(card),
-			DeleteStudioCustomFlashcard: ({ userId, cardId }) =>
-				store.deleteStudioCustomFlashcard(userId, cardId),
-			RecordStudioQuizAttempt: (record) =>
-				store.recordStudioQuizAttempt(record),
-			ListStudioQuizAttempts: ({ userId, conceptId }) =>
-				store.listStudioQuizAttempts(userId, conceptId)
+			ListStudioCustomFlashcards: ({ conceptId }, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.listStudioCustomFlashcards(actor.id, conceptId)
+				}),
+			UpsertStudioCustomFlashcard: (card, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.upsertStudioCustomFlashcard({
+						...card,
+						userId: actor.id
+					})
+				}),
+			DeleteStudioCustomFlashcard: ({ cardId }, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.deleteStudioCustomFlashcard(actor.id, cardId)
+				}),
+			RecordStudioQuizAttempt: (record, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.recordStudioQuizAttempt({
+						...record,
+						userId: actor.id
+					})
+				}),
+			ListStudioQuizAttempts: ({ conceptId }, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.listStudioQuizAttempts(actor.id, conceptId)
+				})
 		}
 	})
 )

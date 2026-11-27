@@ -8,6 +8,7 @@ import {
 	type ConceptPack,
 	type ConceptSummary,
 	type DeleteConceptPackResult,
+	type ExamId,
 	type ForbiddenAdminError,
 	type InvalidBackwardGraphError,
 	type InvalidStemBlockError,
@@ -17,13 +18,14 @@ import {
 	type TeacherVerificationDecision,
 	type TeacherVerificationRequestRecord,
 	type ThreadId,
-	UserBannedError,
+	type UserBannedError,
 	UserId
 } from "@ahademy/domain"
 import { Context, Effect, Option } from "effect"
 import type { R2ContentPackReader } from "../storage/r2-pack-reader"
 import {
 	CurrentAuthActor,
+	requireVerifiedRpcUserActor,
 	RpcSessionAuth,
 	toWebHeadersFromRpcHeaders
 } from "./current-auth-actor"
@@ -40,6 +42,7 @@ export interface AdminSeedState {
 	readonly packs?: ReadonlyArray<ConceptPack> | undefined
 	readonly sharedPacksMap?: Map<ConceptId, ConceptPack> | undefined
 	readonly exams?: ReadonlyArray<MockExam> | undefined
+	readonly sharedExamsMap?: Map<ExamId, MockExam> | undefined
 	readonly posts?: ReadonlyArray<CommunityPostRecord> | undefined
 	readonly indexRepo?: CurriculumIndexRepositoryService | undefined
 	readonly r2Reader?: R2ContentPackReader | undefined
@@ -186,23 +189,11 @@ export const AdminRpcHandlersLive = AdminRpcs.toLayer(
 				),
 			RequestTeacherVerification: (payload, { headers }) =>
 				Effect.gen(function*() {
-					const actorOpt = yield* sessionAuth.resolveSessionActor(
-						toWebHeadersFromRpcHeaders(headers)
-					)
-					if (Option.isSome(actorOpt)) {
-						const actor = actorOpt.value
-						if (actor.banned === true) {
-							return yield* new UserBannedError({
-								userId: actor.id,
-								banReason: actor.banReason ?? "Account is banned"
-							})
-						}
-						return yield* store.requestTeacherVerification({
-							...payload,
-							userId: actor.id
-						})
-					}
-					return yield* store.requestTeacherVerification(payload)
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.requestTeacherVerification({
+						...payload,
+						userId: actor.id
+					})
 				}),
 			ReviewTeacherVerification: (payload, { headers }) =>
 				withVerifiedAdmin(headers, (admin) =>

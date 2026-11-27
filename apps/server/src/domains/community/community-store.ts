@@ -9,6 +9,8 @@ import {
 	type HelpfulVoteResult,
 	type HelpfulVoteTargetType,
 	type InvalidStemBlockError,
+	type LessonFeedbackReason,
+	type LessonFeedbackSummary,
 	type QuestionId,
 	type ThreadCategory,
 	type ThreadId,
@@ -20,6 +22,10 @@ import {
 	type UserId
 } from "@ahademy/domain"
 import { Context, Effect } from "effect"
+import {
+	requireVerifiedRpcUserActor,
+	RpcSessionAuth
+} from "../admin/current-auth-actor"
 
 export interface CommunitySeedState {
 	readonly users?: ReadonlyArray<AuthUserActor> | undefined
@@ -82,22 +88,71 @@ export class CommunityStore extends Context.Service<
 		readonly getTopExplainersLeaderboard: (
 			limit?: number | undefined
 		) => Effect.Effect<ReadonlyArray<TopExplainerEntry>>
+		readonly submitLessonFeedback: (input: {
+			readonly conceptId: ConceptId
+			readonly userId: UserId
+			readonly isHelpful: boolean
+			readonly reason?: LessonFeedbackReason | undefined
+			readonly commentMarkdown?: string | undefined
+		}) => Effect.Effect<LessonFeedbackSummary, UserBannedError>
+		readonly getLessonFeedbackSummary: (
+			conceptId: ConceptId
+		) => Effect.Effect<LessonFeedbackSummary>
 	}
 >()("@ahademy/server/CommunityStore") {}
 
 export const CommunityRpcHandlersLive = CommunityRpcs.toLayer(
 	Effect.gen(function*() {
 		const store = yield* CommunityStore
+		const sessionAuth = yield* RpcSessionAuth
 		return {
 			ListThreads: (filter) => store.listThreads(filter),
-			CreateThread: (payload) => store.createThread(payload),
-			ReplyToThread: (payload) => store.replyToThread(payload),
+			CreateThread: (payload, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.createThread({
+						...payload,
+						authorId: actor.id
+					})
+				}),
+			ReplyToThread: (payload, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.replyToThread({
+						...payload,
+						authorId: actor.id
+					})
+				}),
 			ListCommunityAnalogies: ({ conceptId }) =>
 				store.listCommunityAnalogies(conceptId),
-			SubmitCommunityAnalogy: (payload) => store.submitCommunityAnalogy(payload),
-			CastHelpfulVote: (payload) => store.castHelpfulVote(payload),
+			SubmitCommunityAnalogy: (payload, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.submitCommunityAnalogy({
+						...payload,
+						authorId: actor.id
+					})
+				}),
+			CastHelpfulVote: (payload, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.castHelpfulVote({
+						...payload,
+						voterId: actor.id
+					})
+				}),
 			GetTopExplainersLeaderboard: ({ limit }) =>
-				store.getTopExplainersLeaderboard(limit)
+				store.getTopExplainersLeaderboard(limit),
+			SubmitLessonFeedback: (payload, { headers }) =>
+				Effect.gen(function*() {
+					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					return yield* store.submitLessonFeedback({
+						...payload,
+						userId: actor.id
+					})
+				}),
+			GetLessonFeedbackSummary: ({ conceptId }) =>
+				store.getLessonFeedbackSummary(conceptId)
 		}
 	})
 )

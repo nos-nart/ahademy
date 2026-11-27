@@ -7,12 +7,13 @@ import {
 	UserId
 } from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Option } from "effect"
 import {
 	ExamRpcHandlersLive,
 	ExamRpcLive,
 	ExamStore,
 	makeInMemoryExamAndProgressLayer,
+	makeRpcSessionAuthLayer,
 	ProgressRpcHandlersLive,
 	ProgressRpcLive,
 	ProgressStore
@@ -229,7 +230,12 @@ describe("ExamStore and ProgressStore", () => {
 		}).pipe(
 			Effect.provide(
 				Layer.mergeAll(ExamRpcHandlersLive, ProgressRpcHandlersLive).pipe(
-					Layer.provide(makeInMemoryExamAndProgressLayer({ exams: [seedExam] }))
+					Layer.provide(
+						Layer.merge(
+							makeInMemoryExamAndProgressLayer({ exams: [seedExam] }),
+							makeRpcSessionAuthLayer(() => Effect.succeed(Option.none()))
+						)
+					)
 				)
 			)
 		)
@@ -288,6 +294,104 @@ describe("ExamStore and ProgressStore", () => {
 				)
 				expect(listedAttempts).toHaveLength(1)
 				expect(listedAttempts[0]?.totalQuestions).toBe(10)
+			}).pipe(
+				Effect.provide(makeInMemoryExamAndProgressLayer({ exams: [seedExam] }))
+			)
+	)
+
+	it.effect(
+		"rejects duplicate submissions with ExamAlreadySubmittedError, rejects negative elapsed time, isolates cross-user attempts, and shares ConceptMastery keys with ProgressStore",
+		() =>
+			Effect.gen(function*() {
+				const examStore = yield* ExamStore
+				const progressStore = yield* ProgressStore
+				const otherStudentId = UserId.makeUnsafe("student-2")
+				const sharedConceptId = ConceptId.makeUnsafe("chem-10-mol-mass")
+
+				const started = yield* examStore.startExamAttempt({
+					userId: studentId,
+					examId: seedExam.examId,
+					startedAtEpochMs: 2_000_000
+				})
+				expect(started.attempt.attemptId).toMatch(
+					/^attempt-exam-chem-10-1-[0-9a-f]{8}$/
+				)
+
+				const crossUserCheckpoint = yield* Effect.flip(
+					examStore.saveExamCheckpoint({
+						attemptId: started.attempt.attemptId,
+						answers: [],
+						userId: otherStudentId
+					})
+				)
+				expect(crossUserCheckpoint._tag).toBe("ExamAttemptNotFoundError")
+
+				const negativeElapsed = yield* Effect.flip(
+					examStore.submitExamAttempt({
+						attemptId: started.attempt.attemptId,
+						submittedAtEpochMs: 1_999_000,
+						answers: [],
+						userId: studentId
+					})
+				)
+				expect(negativeElapsed._tag).toBe("ExamTimeExpiredError")
+
+				yield* examStore.submitExamAttempt({
+					attemptId: started.attempt.attemptId,
+					submittedAtEpochMs: 2_000_000 + 120 * 1000,
+					answers: [
+						{
+							_tag: "MultipleChoiceAnswer",
+							questionId: QuestionId.makeUnsafe("q-1"),
+							selectedOptionIndex: 0
+						}
+					],
+					userId: studentId
+				})
+
+				const duplicateSubmit = yield* Effect.flip(
+					examStore.submitExamAttempt({
+						attemptId: started.attempt.attemptId,
+						submittedAtEpochMs: 2_000_000 + 130 * 1000,
+						answers: [],
+						userId: studentId
+					})
+				)
+				expect(duplicateSubmit._tag).toBe("ExamAlreadySubmittedError")
+
+				const postSubmitCheckpoint = yield* Effect.flip(
+					examStore.saveExamCheckpoint({
+						attemptId: started.attempt.attemptId,
+						answers: [],
+						userId: studentId
+					})
+				)
+				expect(postSubmitCheckpoint._tag).toBe("ExamAlreadySubmittedError")
+
+				const crossUserReview = yield* Effect.flip(
+					examStore.getExamAttemptReview(
+						started.attempt.attemptId,
+						otherStudentId
+					)
+				)
+				expect(crossUserReview._tag).toBe("ExamAttemptNotFoundError")
+
+				yield* progressStore.recordStudioQuizAttempt({
+					attemptId: "quiz-shared-key-1",
+					userId: studentId,
+					conceptId: sharedConceptId,
+					score: 5,
+					totalQuestions: 5,
+					completedAtEpochMs: 2_500_000
+				})
+
+				const mastery = yield* progressStore.listConceptMastery(studentId)
+				const molMassRecords = mastery.filter(
+					(item) => item.conceptId === sharedConceptId
+				)
+				expect(molMassRecords).toHaveLength(1)
+				expect(molMassRecords[0]?.attemptsCount).toBe(2)
+				expect(molMassRecords[0]?.correctCount).toBe(2)
 			}).pipe(
 				Effect.provide(makeInMemoryExamAndProgressLayer({ exams: [seedExam] }))
 			)

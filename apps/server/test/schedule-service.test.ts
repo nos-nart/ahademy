@@ -19,11 +19,12 @@ import {
 	StudentScheduleSnapshot,
 	UserId
 } from "@ahademy/domain"
-import { Cause, Effect, Exit, Layer, Schema } from "effect"
+import { Cause, Effect, Exit, Layer, Option, Schema } from "effect"
 import {
 	BackedScheduleStoreLive,
 	makeBackedScheduleStoreLayer,
 	makeInMemoryScheduleStoreLayer,
+	makeRpcSessionAuthLayer,
 	ScheduleRpcHandlersLive,
 	ScheduleStore
 } from "../src/index"
@@ -31,6 +32,19 @@ import { makeAhademyWorkerHandler } from "../src/worker"
 
 const userA = UserId.makeUnsafe("user-schedule-a")
 const userB = UserId.makeUnsafe("user-schedule-b")
+
+const makeAuthenticatedScheduleWorker = (activeUserId: UserId = userA) =>
+	makeAhademyWorkerHandler({
+		resolveSessionActor: () =>
+			Effect.succeed(
+				Option.some({
+					id: activeUserId,
+					email: `${activeUserId}@ahademy.vn`,
+					role: "user",
+					banned: false
+				})
+			)
+	})
 
 const makeRecurringEntry = (
 	overrides: Partial<RecurringWeeklyEntry> & {
@@ -1034,7 +1048,12 @@ describe("ScheduleStore and ScheduleRpcs", () => {
 				)
 
 				const handlersLayer = ScheduleRpcHandlersLive.pipe(
-					Layer.provide(makeInMemoryScheduleStoreLayer())
+					Layer.provide(
+						Layer.merge(
+							makeInMemoryScheduleStoreLayer(),
+							makeRpcSessionAuthLayer(() => Effect.succeed(Option.none()))
+						)
+					)
 				)
 				yield* Effect.scoped(Layer.build(handlersLayer))
 			})
@@ -1044,7 +1063,7 @@ describe("ScheduleStore and ScheduleRpcs", () => {
 		"13. executes all 7 ScheduleRpcs happy paths end-to-end over POST /rpc NDJSON via makeAhademyWorkerHandler()",
 		() =>
 			Effect.gen(function*() {
-				const worker = makeAhademyWorkerHandler()
+				const worker = makeAuthenticatedScheduleWorker(userA)
 				yield* Effect.gen(function*() {
 					const emptyRes = yield* postScheduleRpc(
 						worker,
@@ -1181,10 +1200,10 @@ describe("ScheduleStore and ScheduleRpcs", () => {
 	)
 
 	it.effect(
-		"14. encodes InvalidScheduleTimeRangeError and ScheduleEntryNotFoundError over POST /rpc NDJSON",
+		"14. rejects inverted time ranges at /rpc schema decode and encodes ScheduleEntryNotFoundError over POST /rpc NDJSON",
 		() =>
 			Effect.gen(function*() {
-				const worker = makeAhademyWorkerHandler()
+				const worker = makeAuthenticatedScheduleWorker(userA)
 				yield* Effect.gen(function*() {
 					const badRangeEntry = yield* postScheduleRpc(
 						worker,
@@ -1201,10 +1220,7 @@ describe("ScheduleStore and ScheduleRpcs", () => {
 					)
 					expect(badRangeEntry.exit?._tag).toBe("Failure")
 					if (badRangeEntry.exit?._tag === "Failure") {
-						expect(badRangeEntry.exit.cause[0]?._tag).toBe("Fail")
-						expect(badRangeEntry.exit.cause[0]?.error?._tag).toBe(
-							"InvalidScheduleTimeRangeError"
-						)
+						expect(badRangeEntry.exit.cause[0]?._tag).toBe("Die")
 					}
 
 					const missingParentOvr = yield* postScheduleRpc(
@@ -1246,10 +1262,7 @@ describe("ScheduleStore and ScheduleRpcs", () => {
 					)
 					expect(badRangeSync.exit?._tag).toBe("Failure")
 					if (badRangeSync.exit?._tag === "Failure") {
-						expect(badRangeSync.exit.cause[0]?._tag).toBe("Fail")
-						expect(badRangeSync.exit.cause[0]?.error?._tag).toBe(
-							"InvalidScheduleTimeRangeError"
-						)
+						expect(badRangeSync.exit.cause[0]?._tag).toBe("Die")
 					}
 				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
 			})
@@ -1259,7 +1272,7 @@ describe("ScheduleStore and ScheduleRpcs", () => {
 		"15. rejects out-of-range updatedAtEpochMs, whitespace titles/IDs, and inverted effectiveFrom/effectiveUntil at /rpc decode while accepting 0 and 253_402_300_799_999",
 		() =>
 			Effect.gen(function*() {
-				const worker = makeAhademyWorkerHandler()
+				const worker = makeAuthenticatedScheduleWorker(userA)
 				yield* Effect.gen(function*() {
 					const minRes = yield* postScheduleRpc(
 						worker,
@@ -1601,6 +1614,92 @@ describe("ScheduleStore and ScheduleRpcs", () => {
 							Layer.provide(makeInMemoryScheduleRepositoryLayer())
 						)
 					)
+				)
+			})
+	)
+
+	it.effect(
+		"18. rejects unauthenticated ScheduleRpcs with UnauthorizedError and overrides spoofed payload.userId with verified actor.id",
+		() =>
+			Effect.gen(function*() {
+				const unauthenticatedWorker = makeAhademyWorkerHandler()
+				yield* Effect.gen(function*() {
+					const unauthGet = yield* postScheduleRpc(
+						unauthenticatedWorker,
+						"unauth-1",
+						"GetStudentSchedule",
+						{ userId: userA }
+					)
+					expect(unauthGet.exit?._tag).toBe("Failure")
+					if (unauthGet.exit?._tag === "Failure") {
+						expect(unauthGet.exit.cause[0]?._tag).toBe("Fail")
+						expect(unauthGet.exit.cause[0]?.error?._tag).toBe(
+							"UnauthorizedError"
+						)
+					}
+				}).pipe(
+					Effect.ensuring(
+						Effect.promise(() => unauthenticatedWorker.dispose())
+					)
+				)
+
+				let activeSessionUser: UserId = userA
+				const multiUserWorker = makeAhademyWorkerHandler({
+					resolveSessionActor: () =>
+						Effect.succeed(
+							Option.some({
+								id: activeSessionUser,
+								email: `${activeSessionUser}@ahademy.vn`,
+								role: "user",
+								banned: false
+							})
+						)
+				})
+
+				yield* Effect.gen(function*() {
+					const spoofedEntry = makeOneOffEntry({
+						entryId: ScheduleEntryId.makeUnsafe("spoofed-target-entry")
+					})
+					const writeAsAWithSpoofedB = yield* postScheduleRpc(
+						multiUserWorker,
+						"spoof-1",
+						"UpsertScheduleEntry",
+						{ userId: userB, entry: spoofedEntry }
+					)
+					expect(writeAsAWithSpoofedB.exit?._tag).toBe("Success")
+
+					const readAsA = yield* postScheduleRpc(
+						multiUserWorker,
+						"spoof-2",
+						"GetStudentSchedule",
+						{ userId: userB }
+					)
+					expect(readAsA.exit?._tag).toBe("Success")
+					if (readAsA.exit?._tag === "Success") {
+						const snapA = Schema.decodeUnknownSync(StudentScheduleSnapshot)(
+							readAsA.exit.value
+						)
+						expect(snapA.entries.map((e) => e.entryId)).toEqual([
+							"spoofed-target-entry"
+						])
+					}
+
+					activeSessionUser = userB
+					const readAsB = yield* postScheduleRpc(
+						multiUserWorker,
+						"spoof-3",
+						"GetStudentSchedule",
+						{ userId: userB }
+					)
+					expect(readAsB.exit?._tag).toBe("Success")
+					if (readAsB.exit?._tag === "Success") {
+						const snapB = Schema.decodeUnknownSync(StudentScheduleSnapshot)(
+							readAsB.exit.value
+						)
+						expect(snapB.entries).toEqual([])
+					}
+				}).pipe(
+					Effect.ensuring(Effect.promise(() => multiUserWorker.dispose()))
 				)
 			})
 	)
