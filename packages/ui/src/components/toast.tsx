@@ -27,7 +27,7 @@ const toastVariants = tv({
 				"bg-destructive/10 border-destructive-border text-foreground [--elevate-color:var(--color-destructive-elevate)]",
 			warning:
 				"bg-warning/10 border-warning-border text-foreground [--elevate-color:var(--color-warning-elevate)]",
-			info: "bg-primary/10 border-primary-border text-foreground [--elevate-color:var(--color-primary-border)]",
+			info: "bg-primary/10 border-primary-border text-foreground [--elevate-color:var(--color-primary-elevate)]",
 		},
 	},
 	defaultVariants: {

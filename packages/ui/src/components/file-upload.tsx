@@ -84,6 +84,16 @@ function createPreview(file: File | FileMetadata): string | undefined {
 	return file.url;
 }
 
+function revokeFilePreview(item: FileWithPreview): void {
+	if (
+		typeof item.preview === "string" &&
+		item.preview.startsWith("blob:") &&
+		item.file instanceof File
+	) {
+		URL.revokeObjectURL(item.preview);
+	}
+}
+
 function generateUniqueId(file: File | FileMetadata): string {
 	return `${file.name}-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 }
@@ -143,6 +153,8 @@ export function useFileUpload(
 	}));
 
 	const inputRef = React.useRef<HTMLInputElement | null>(null);
+	const filesRef = React.useRef<FileWithPreview[]>(state.files);
+	filesRef.current = state.files;
 
 	// Store consumer callbacks in refs for stable references (advanced-event-handler-refs)
 	const onFilesChangeRef = React.useRef(onFilesChange);
@@ -157,6 +169,7 @@ export function useFileUpload(
 	// Fire onFilesChange reactively instead of as side effect inside setState (rerender-move-effect-to-event)
 	const prevFilesRef = React.useRef(state.files);
 	React.useEffect(() => {
+		filesRef.current = state.files;
 		if (prevFilesRef.current !== state.files) {
 			prevFilesRef.current = state.files;
 			onFilesChangeRef.current?.(state.files);
@@ -166,31 +179,25 @@ export function useFileUpload(
 	// Cleanup blob URLs on unmount to prevent memory leaks
 	React.useEffect(() => {
 		return () => {
-			for (const f of state.files) {
-				if (f.preview && f.file instanceof File && f.file.type.startsWith("image/")) {
-					URL.revokeObjectURL(f.preview);
-				}
+			for (const f of filesRef.current) {
+				revokeFilePreview(f);
 			}
 		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- cleanup only on unmount
 	}, []);
 
 	const clearFiles = React.useCallback(() => {
-		setState((prev) => {
-			for (const f of prev.files) {
-				if (f.preview && f.file instanceof File && f.file.type.startsWith("image/")) {
-					URL.revokeObjectURL(f.preview);
-				}
-			}
-			if (inputRef.current) {
-				inputRef.current.value = "";
-			}
-			return {
-				...prev,
-				files: [],
-				errors: [],
-			};
-		});
+		for (const f of filesRef.current) {
+			revokeFilePreview(f);
+		}
+		filesRef.current = [];
+		if (inputRef.current) {
+			inputRef.current.value = "";
+		}
+		setState((prev) => ({
+			...prev,
+			files: [],
+			errors: [],
+		}));
 	}, []);
 
 	const addFiles = React.useCallback(
@@ -199,67 +206,72 @@ export function useFileUpload(
 
 			const incoming = Array.from(newFiles);
 
-			// For single-file mode, clear first
 			if (!multiple) {
 				clearFiles();
 			}
 
-			setState((prev) => {
-				const currentFiles = multiple ? prev.files : [];
-				const errors: string[] = [];
+			const currentFiles = multiple ? filesRef.current : [];
 
-				// Check max files limit using prev state (rerender-functional-setstate)
-				if (
-					multiple &&
-					maxFiles !== Number.POSITIVE_INFINITY &&
-					currentFiles.length + incoming.length > maxFiles
-				) {
-					const maxErrors = [`You can only upload a maximum of ${maxFiles} files.`];
-					onErrorRef.current?.(maxErrors);
-					return { ...prev, errors: maxErrors };
+			if (
+				multiple &&
+				maxFiles !== Number.POSITIVE_INFINITY &&
+				currentFiles.length + incoming.length > maxFiles
+			) {
+				const maxErrors = [`You can only upload a maximum of ${maxFiles} files.`];
+				setState((prev) => ({ ...prev, errors: maxErrors }));
+				onErrorRef.current?.(maxErrors);
+				if (inputRef.current) {
+					inputRef.current.value = "";
 				}
+				return;
+			}
 
-				const validFiles: FileWithPreview[] = [];
+			const errors: string[] = [];
+			const validFiles: FileWithPreview[] = [];
 
-				for (const file of incoming) {
-					// Deduplicate against current files from prev state
-					if (multiple) {
-						const isDuplicate = currentFiles.some(
+			for (const file of incoming) {
+				if (multiple) {
+					const isDuplicate =
+						currentFiles.some(
 							(existing) =>
-								existing.file.name === file.name && existing.file.size === file.size,
+								existing.file.name === file.name &&
+								existing.file.size === file.size,
+						) ||
+						validFiles.some(
+							(added) =>
+								added.file.name === file.name && added.file.size === file.size,
 						);
-						if (isDuplicate) continue;
-					}
-
-					const error = validateFile(file, accept, maxSize);
-					if (error) {
-						errors.push(error);
-					} else {
-						validFiles.push({
-							file,
-							id: generateUniqueId(file),
-							preview: createPreview(file),
-						});
-					}
+					if (isDuplicate) continue;
 				}
 
-				if (validFiles.length > 0) {
-					onFilesAddedRef.current?.(validFiles);
-					const nextFiles = multiple ? [...currentFiles, ...validFiles] : validFiles;
-					return {
-						...prev,
-						files: nextFiles,
-						errors,
-					};
+				const error = validateFile(file, accept, maxSize);
+				if (error) {
+					errors.push(error);
+				} else {
+					validFiles.push({
+						file,
+						id: generateUniqueId(file),
+						preview: createPreview(file),
+					});
 				}
+			}
 
+			if (validFiles.length > 0) {
+				const nextFiles = multiple ? [...currentFiles, ...validFiles] : validFiles;
+				filesRef.current = nextFiles;
+				setState((prev) => ({
+					...prev,
+					files: nextFiles,
+					errors,
+				}));
+				onFilesAddedRef.current?.(validFiles);
 				if (errors.length > 0) {
 					onErrorRef.current?.(errors);
-					return { ...prev, errors };
 				}
-
-				return prev;
-			});
+			} else if (errors.length > 0) {
+				setState((prev) => ({ ...prev, errors }));
+				onErrorRef.current?.(errors);
+			}
 
 			if (inputRef.current) {
 				inputRef.current.value = "";
@@ -269,22 +281,17 @@ export function useFileUpload(
 	);
 
 	const removeFile = React.useCallback((id: string) => {
-		setState((prev) => {
-			const toRemove = prev.files.find((f) => f.id === id);
-			if (
-				toRemove?.preview &&
-				toRemove.file instanceof File &&
-				toRemove.file.type.startsWith("image/")
-			) {
-				URL.revokeObjectURL(toRemove.preview);
-			}
-			const nextFiles = prev.files.filter((f) => f.id !== id);
-			return {
-				...prev,
-				files: nextFiles,
-				errors: [],
-			};
-		});
+		const toRemove = filesRef.current.find((f) => f.id === id);
+		if (toRemove !== undefined) {
+			revokeFilePreview(toRemove);
+		}
+		const nextFiles = filesRef.current.filter((f) => f.id !== id);
+		filesRef.current = nextFiles;
+		setState((prev) => ({
+			...prev,
+			files: nextFiles,
+			errors: [],
+		}));
 	}, []);
 
 	const clearErrors = React.useCallback(() => {
@@ -541,7 +548,7 @@ export function FileUploadTrigger({
 				actions.openFileDialog();
 			}}
 			className={cn(
-				"inline-flex items-center justify-center rounded text-sm font-medium border-2 border-border bg-background px-3 py-1.5 shadow-xs transition-colors duration-150 ease-out hover:bg-accent hover:text-accent-foreground disabled:opacity-50 disabled:cursor-not-allowed",
+				"inline-flex items-center justify-center rounded text-sm font-medium border-2 border-border bg-background px-3 py-1.5 elevate transition-colors duration-150 ease-out hover:bg-accent hover:text-accent-foreground disabled:opacity-50 disabled:cursor-not-allowed",
 				className,
 			)}
 			{...props}

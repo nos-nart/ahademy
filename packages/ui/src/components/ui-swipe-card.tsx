@@ -15,17 +15,25 @@ export interface UiSwipeDeckCardProps {
 	readonly enableGlobalShortcuts?: boolean | undefined
 }
 
-function isEditableTarget(target: EventTarget | null): boolean {
-	if (!(target instanceof HTMLElement)) {
+const INTERACTIVE_OVERLAY_OR_WIDGET_SELECTOR =
+	'[role="dialog"], [role="alertdialog"], [role="slider"], [role="radiogroup"], [role="toolbar"]'
+
+function isEditableOrCompositeTarget(target: EventTarget | null): boolean {
+	if (!(target instanceof Element)) {
 		return false
 	}
-	const tag = target.tagName
-	return (
-		tag === "INPUT" ||
-		tag === "TEXTAREA" ||
-		tag === "SELECT" ||
-		target.isContentEditable
-	)
+	if (target instanceof HTMLElement) {
+		const tag = target.tagName
+		if (
+			tag === "INPUT" ||
+			tag === "TEXTAREA" ||
+			tag === "SELECT" ||
+			target.isContentEditable
+		) {
+			return true
+		}
+	}
+	return target.closest(INTERACTIVE_OVERLAY_OR_WIDGET_SELECTOR) !== null
 }
 
 export function UiSwipeDeckCard({
@@ -69,7 +77,7 @@ export function UiSwipeDeckCard({
 			if (event.metaKey || event.ctrlKey || event.altKey) {
 				return
 			}
-			if (isEditableTarget(event.target)) {
+			if (isEditableOrCompositeTarget(event.target)) {
 				return
 			}
 			const {

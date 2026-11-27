@@ -3,8 +3,10 @@ export const STEM_LATEX_SYMBOL_MAP: ReadonlyArray<readonly [RegExp, string]> = [
 	[/\\%/g, "%"],
 	[/\^\\circ/g, "°"],
 	[/\^\{\\circ\}/g, "°"],
-	[/\\circ(?![A-Za-z])/g, "°"],
+	[/\\circ(?![A-Za-z])/g, "∘"],
 	[/\\top(?![A-Za-z])/g, "⊤"],
+	[/\\varnothing(?![A-Za-z])/g, "∅"],
+	[/\\emptyset(?![A-Za-z])/g, "∅"],
 	[/\\mathbb\{R\}/g, "ℝ"],
 	[/\\mathbb\{Z\}/g, "ℤ"],
 	[/\\mathbb\{N\}/g, "ℕ"],
@@ -53,15 +55,24 @@ export const STEM_LATEX_SYMBOL_MAP: ReadonlyArray<readonly [RegExp, string]> = [
 	[/\\rightarrow(?![A-Za-z])/g, " → "],
 	[/\\to(?![A-Za-z])/g, " → "],
 	[/\\leftrightarrow(?![A-Za-z])/g, " ↔ "],
+	[/\\longrightarrow(?![A-Za-z])/g, " ⟶ "],
+	[/\\longleftrightarrow(?![A-Za-z])/g, " ⟷ "],
+	[/\\implies(?![A-Za-z])/g, " ⇒ "],
 	[/\\setminus(?![A-Za-z])/g, " \\ "],
 	[/\\in(?![A-Za-z])/g, " ∈ "],
 	[/\\notin(?![A-Za-z])/g, " ∉ "],
 	[/\\subset(?![A-Za-z])/g, " ⊂ "],
-	[/\\subseteq(?![A-Za-z])/g, " ⊆ "],
+	[/\\subseteqq?(?![A-Za-z])/g, " ⊆ "],
+	[/\\supset(?![A-Za-z])/g, " ⊃ "],
+	[/\\supseteqq?(?![A-Za-z])/g, " ⊇ "],
 	[/\\cup(?![A-Za-z])/g, " ∪ "],
 	[/\\cap(?![A-Za-z])/g, " ∩ "],
+	[/\\(?:land|wedge)(?![A-Za-z])/g, " ∧ "],
+	[/\\(?:lor|vee)(?![A-Za-z])/g, " ∨ "],
+	[/\\neg(?![A-Za-z])/g, "¬"],
 	[/\\forall(?![A-Za-z])/g, "∀"],
 	[/\\exists(?![A-Za-z])/g, "∃"],
+	[/\\cong(?![A-Za-z])/g, " ≅ "],
 	[/\\mid(?![A-Za-z])/g, " | "],
 	[/\\cdot(?![A-Za-z])/g, "·"],
 	[/\\times(?![A-Za-z])/g, "×"],
@@ -120,14 +131,24 @@ export const STEM_UPRIGHT_FUNCTIONS: ReadonlySet<string> = new Set<string>([
 	"arcsin",
 	"arccos",
 	"arctan",
+	"arccot",
 	"ln",
 	"log",
+	"lg",
 	"exp",
 	"det",
 	"max",
 	"min",
 	"sup",
 	"inf",
+	"limsup",
+	"liminf",
+	"gcd",
+	"lcm",
+	"arg",
+	"Re",
+	"Im",
+	"sgn",
 	"tr",
 	"rank"
 ])
@@ -138,6 +159,10 @@ export type StemMatrixEnv =
 	| "Bmatrix"
 	| "vmatrix"
 	| "cases"
+	| "orcases"
+	| "aligned"
+	| "align"
+	| "array"
 	| "matrix"
 
 export interface ParsedBigOpLimits {
@@ -159,6 +184,10 @@ export function isStemMatrixEnv(value: string): value is StemMatrixEnv {
 		value === "Bmatrix" ||
 		value === "vmatrix" ||
 		value === "cases" ||
+		value === "orcases" ||
+		value === "aligned" ||
+		value === "align" ||
+		value === "array" ||
 		value === "matrix"
 	)
 }
@@ -167,12 +196,14 @@ export function getMatrixBracketPath(
 	env: StemMatrixEnv,
 	side: "left" | "right"
 ): string | null {
-	if (env === "matrix") {
+	if (env === "matrix" || env === "aligned" || env === "align" || env === "array") {
 		return null
 	}
-	if (env === "cases") {
+	if (env === "cases" || env === "orcases") {
 		return side === "left"
-			? "M7 2 C4 2 4 6 4 12 L4 16 C4 19 2 20 1 20 C2 20 4 21 4 24 L4 28 C4 34 4 38 7 38"
+			? env === "orcases"
+				? "M7 2 L2 2 L2 38 L7 38"
+				: "M7 2 C4 2 4 6 4 12 L4 16 C4 19 2 20 1 20 C2 20 4 21 4 24 L4 28 C4 34 4 38 7 38"
 			: null
 	}
 	if (env === "pmatrix") {
@@ -305,22 +336,57 @@ export function parseMatrixEnvAt(
 ): ParsedStemMatrix | null {
 	const beginMatch = input
 		.slice(startIdx)
-		.match(/^\\begin\{(pmatrix|bmatrix|Bmatrix|vmatrix|cases|matrix)\}/)
+		.match(
+			/^\\begin\{(pmatrix|bmatrix|Bmatrix|vmatrix|cases|orcases|aligned|align\*?|array|matrix)\}/
+		)
 	if (beginMatch === null) {
 		return null
 	}
-	const envName = beginMatch[1]
-	if (envName === undefined || !isStemMatrixEnv(envName)) {
+	const rawEnvName = beginMatch[1]
+	const normalizedEnv = rawEnvName === "align*" ? "align" : rawEnvName
+	if (normalizedEnv === undefined || !isStemMatrixEnv(normalizedEnv)) {
 		return null
 	}
-	const bodyStart = startIdx + beginMatch[0].length
-	const endTag = `\\end{${envName}}`
-	const endIdx = input.indexOf(endTag, bodyStart)
+	let bodyStart = startIdx + beginMatch[0].length
+	if (normalizedEnv === "array") {
+		while (bodyStart < input.length && input[bodyStart] === " ") {
+			bodyStart += 1
+		}
+		if (input[bodyStart] === "{") {
+			const [, afterColSpec] = readBracedGroup(input, bodyStart)
+			bodyStart = afterColSpec
+		}
+	}
+
+	const beginTag = `\\begin{${rawEnvName}}`
+	const endTag = `\\end{${rawEnvName}}`
+	let depth = 1
+	let cursor = bodyStart
+	let endIdx = -1
+	while (cursor < input.length) {
+		const nextBegin = input.indexOf(beginTag, cursor)
+		const nextEnd = input.indexOf(endTag, cursor)
+		if (nextEnd === -1) {
+			break
+		}
+		if (nextBegin !== -1 && nextBegin < nextEnd) {
+			depth += 1
+			cursor = nextBegin + beginTag.length
+		} else {
+			depth -= 1
+			if (depth === 0) {
+				endIdx = nextEnd
+				break
+			}
+			cursor = nextEnd + endTag.length
+		}
+	}
+
 	const body =
 		endIdx === -1 ? input.slice(bodyStart) : input.slice(bodyStart, endIdx)
 	const nextIndex = endIdx === -1 ? input.length : endIdx + endTag.length
 	return {
-		env: envName,
+		env: normalizedEnv,
 		rows: splitMatrixBodyToCells(body),
 		nextIndex
 	}
@@ -605,7 +671,7 @@ export interface RenderedMathRunToken {
 }
 
 const PLAIN_MATH_RUN_REGEX =
-	/(\d+(?:\.\d+)?|[∞°]+|[()[\]{},|;]+|[+\-=<>/*≈⇔⇒→↔⇌⇋∈∉⊂⊆∪∩∀∃·×÷±∓≤≥≠∝∼≡∂∇∠⊥∥△…⋯⋮⊤'!]+|[A-Za-z]+|[α-ωΑ-Ωϵεφℓℝℤℕℚℂ]+)/g
+	/(\d+(?:[.,]\d+)?|[∞°∘]+|[()[\]{},|;]+|[+\-=<>/*≈⇔⇒→↔⇌⇋⟶⟷∈∉⊂⊆⊃⊇∪∩∀∃∧∨¬·×÷±∓≤≥≠∝∼≡≅∂∇∠⊥∥△…⋯⋮⊤∅'!]+|[A-Za-z]+|[α-ωΑ-Ωϵεφℓℝℤℕℚℂ]+)/g
 
 const RENDERED_NUM_START = /^[0-9∞°]/
 const RENDERED_DELIM_START = /^[()[\]{},|;]/

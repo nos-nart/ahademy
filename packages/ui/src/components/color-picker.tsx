@@ -125,7 +125,7 @@ export const ColorPicker = React.forwardRef<HTMLDivElement, ColorPickerProps>(
 						className="inline-flex items-center gap-2.5 rounded border-2 border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground elevate transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out hover:border-primary-border hover:elevate-primary active:scale-95 disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 					>
 						<div
-							className="size-5 rounded border border-border shrink-0 shadow-xs"
+							className="size-5 rounded border border-border shrink-0"
 							style={{ backgroundColor: currentColor }}
 						/>
 						<span className="font-mono text-xs uppercase">{currentColor}</span>

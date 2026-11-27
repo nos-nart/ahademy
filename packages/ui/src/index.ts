@@ -346,16 +346,6 @@ export {
 	CarouselPrevious,
 	CarouselNext,
 } from "./components/carousel";
-export {
-	useFormField,
-	Form,
-	FormItem,
-	FormLabel,
-	FormControl,
-	FormDescription,
-	FormMessage,
-	FormField,
-} from "./components/form";
 
 export {
 	LinkProvider,
@@ -515,6 +505,8 @@ export {
 	parseTimeStringToMinutes,
 	formatMinutesToTimeString,
 	snapTimeStringToStep,
+	stepTimeByMinutes,
+	type TimeBoundsInput,
 	type TimePickerProps,
 	type GenerateTimePickerOptionsInput,
 	type TimeInputController,
@@ -541,8 +533,6 @@ export {
 	type SidebarProviderProps,
 	type SidebarMenuButtonProps,
 } from "./components/sidebar";
-
-export { Rating, ratingVariants, type RatingProps } from "./components/rating";
 
 export {
 	TagsInput,
@@ -682,6 +672,7 @@ export {
 
 export * from "./stem/stem-lru-cache";
 export * from "./stem/math-3d-projector";
+export * from "./stem/chem-2d-layout";
 export * from "./stem/StemMarkdownRenderer";
 export * from "./stem/ComarkMarkdownRenderer";
 export {
@@ -690,6 +681,9 @@ export {
 } from "./stem/StemMarkdownEditor";
 export {
 	STEM_MARKDOWN_SNIPPETS,
+	PRIMARY_STEM_MARKDOWN_SNIPPETS,
+	type StemToolbarTier,
+	type StemToolbarGroup,
 	type StemMarkdownSnippet,
 	formatStemMathFormulaToDomText,
 	appendFormattedMathNodes,
@@ -767,5 +761,13 @@ export {
 	type RenderedMathRunKind,
 	type RenderedMathRunToken,
 } from "./stem/stem-math-tokens";
+export { highlightCodeTokens, type CodeHighlightToken, type CodeHighlightTokenKind } from "./stem/code-highlight"
+export {
+	VariationTableCard,
+	LogicTreeCard,
+	DataChartCard,
+	PhysicsDiagramCard,
+	ChemDiagramCard
+} from "./stem/StemExtendedBlockRenderers"
 export * from "./study-studio";
 

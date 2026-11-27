@@ -674,42 +674,39 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		])
 
 		const fetchReports: Array<string> = []
-		const blockedFetchVisitors = ahademyOxlintPlugin.rules[
-			"no-direct-fetch"
-		].create({
-			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
-			options: [
-				{
-					allowedFiles: [
-						"apps/web/src/shared/rpc-client.ts",
-						"packages/domain/src/ai/byok-tutor.ts"
-					]
+		const noDirectFetchConfig = AHADEMY_OXLINT_RULES["automation/no-direct-fetch"]
+		const noDirectFetchOptions = Array.isArray(noDirectFetchConfig)
+			? [noDirectFetchConfig[1]]
+			: []
+		for (const disallowedPath of [
+			"/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
+			"/repo/packages/domain/src/ai/byok-tutor.ts",
+			"/repo/apps/web/src/shared/auth-client.ts",
+			"/repo/apps/web/src/shared/rpc-client.ts"
+		]) {
+			const blockedVisitors = ahademyOxlintPlugin.rules[
+				"no-direct-fetch"
+			].create({
+				filename: disallowedPath,
+				options: noDirectFetchOptions,
+				sourceCode: {
+					getScope: () => ({ set: new Map(), upper: null })
+				},
+				report: ({ message }) => {
+					fetchReports.push(`${disallowedPath}: ${message}`)
 				}
-			],
-			sourceCode: {
-				getScope: () => ({ set: new Map(), upper: null })
-			},
-			report: ({ message }) => {
-				fetchReports.push(message)
-			}
-		})
-		blockedFetchVisitors.MemberExpression?.({
-			type: "MemberExpression",
-			object: { type: "Identifier", name: "globalThis" },
-			property: { type: "Identifier", name: "fetch" }
-		})
+			})
+			blockedVisitors.MemberExpression?.({
+				type: "MemberExpression",
+				object: { type: "Identifier", name: "globalThis" },
+				property: { type: "Identifier", name: "fetch" }
+			})
+		}
 		const allowedFetchVisitors = ahademyOxlintPlugin.rules[
 			"no-direct-fetch"
 		].create({
-			filename: "/repo/packages/domain/src/ai/byok-tutor.ts",
-			options: [
-				{
-					allowedFiles: [
-						"apps/web/src/shared/rpc-client.ts",
-						"packages/domain/src/ai/byok-tutor.ts"
-					]
-				}
-			],
+			filename: "/repo/packages/domain/src/http-client.ts",
+			options: noDirectFetchOptions,
 			sourceCode: {
 				getScope: () => ({ set: new Map(), upper: null })
 			},
@@ -722,8 +719,13 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			object: { type: "Identifier", name: "globalThis" },
 			property: { type: "Identifier", name: "fetch" }
 		})
+		const expectedNoDirectFetchMessage =
+			"Do not call or alias fetch directly. Yield HttpClient.HttpClient from effect/http (provided by BrowserHttpClientLive in packages/domain/src/http-client.ts)."
 		expect(fetchReports).toEqual([
-			"Do not call or alias fetch directly. Route HTTP calls through apps/web/src/shared/rpc-client.ts or packages/domain/src/ai/byok-tutor.ts."
+			`/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx: ${expectedNoDirectFetchMessage}`,
+			`/repo/packages/domain/src/ai/byok-tutor.ts: ${expectedNoDirectFetchMessage}`,
+			`/repo/apps/web/src/shared/auth-client.ts: ${expectedNoDirectFetchMessage}`,
+			`/repo/apps/web/src/shared/rpc-client.ts: ${expectedNoDirectFetchMessage}`
 		])
 
 		const storageReports: Array<string> = []

@@ -14,15 +14,12 @@ import {
 import { GFM } from "@lezer/markdown"
 import {
 	ArrowLeftRight,
-	ChevronLeft,
-	ChevronRight,
+	ChevronDown,
 	Minus,
 	Plus
 } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { buttonVariants } from "../components/button"
-import { ButtonGroup } from "../components/button-group"
 import { Kbd } from "../components/kbd"
 import {
 	Popover,
@@ -42,13 +39,14 @@ import {
 	applyMatrixTransform,
 	insertStemMathCommand,
 	insertStemSnippet,
-	STEM_MARKDOWN_SNIPPETS,
+	PRIMARY_STEM_MARKDOWN_SNIPPETS,
 	type StemMarkdownSnippet,
 	stemLivePreview,
 	stemMarkdownKeymap
 } from "./stem-live-preview"
 import {
 	filterStemMathCommands,
+	getStemMathCommandById,
 	type MathCompletionMatch,
 	STEM_MATH_CATEGORY_ACCENT,
 	STEM_MATH_CATEGORY_LABELS,
@@ -88,8 +86,6 @@ interface EditorLocaleCopy {
 	readonly defaultPlaceholder: string
 	readonly editorAriaLabel: string
 	readonly toolbarAriaLabel: string
-	readonly toolbarScrollLeft: string
-	readonly toolbarScrollRight: string
 	readonly formulasButton: string
 	readonly formulasAriaLabel: string
 	readonly autocompleteAriaLabel: string
@@ -110,8 +106,6 @@ const EDITOR_COPY = {
 			"Viết ghi chú Markdown, gõ tên hàm (sin, int, frac...) hoặc \\ để chèn nhanh...",
 		editorAriaLabel: "Trình soạn thảo ghi chú Markdown và công thức STEM",
 		toolbarAriaLabel: "Chèn nhanh công thức toán và STEM",
-		toolbarScrollLeft: "Cuộn thanh công thức sang trái",
-		toolbarScrollRight: "Cuộn thanh công thức sang phải",
 		formulasButton: "Công thức",
 		formulasAriaLabel: "Mở bảng chọn công thức STEM theo chuyên đề",
 		autocompleteAriaLabel: "Gợi ý lệnh công thức toán học",
@@ -131,8 +125,6 @@ const EDITOR_COPY = {
 			"Write Markdown notes, type math words (sin, int, frac...), or \\ to insert...",
 		editorAriaLabel: "STEM Markdown and math formula editor",
 		toolbarAriaLabel: "Quick insert math and STEM snippets",
-		toolbarScrollLeft: "Scroll formula toolbar left",
-		toolbarScrollRight: "Scroll formula toolbar right",
 		formulasButton: "Formulas",
 		formulasAriaLabel: "Open categorized STEM formula palette",
 		autocompleteAriaLabel: "Math command suggestions",
@@ -291,8 +283,8 @@ function computePopupPosition(
 		globalThis.window !== undefined && globalThis.window.innerHeight > 0
 			? globalThis.window.innerHeight
 			: 768
-	const width = Math.min(340, Math.max(220, viewportWidth - 16))
-	const estimatedHeight = Math.min(itemCount, 8) * 46 + 12
+	const width = Math.min(368, Math.max(260, viewportWidth - 16))
+	const estimatedHeight = Math.min(itemCount, 8) * 48 + 12
 
 	const coords = view.coordsAtPos(headPos)
 	const fallbackRect = view.dom.getBoundingClientRect()
@@ -328,6 +320,74 @@ function DashedSlot({ tiny = false }: { readonly tiny?: boolean }) {
 	)
 }
 
+function renderToolbarSnippetLabel(snippet: StemMarkdownSnippet) {
+	if (snippet.id === "inline-math") {
+		return (
+			<span className="inline-flex items-baseline gap-px font-mono text-[10.5px] leading-none">
+				<span className="text-muted-foreground/75">$</span>
+				<span className="font-serif text-[13px] italic font-medium text-math-var">
+					x
+				</span>
+				<span className="text-muted-foreground/75">$</span>
+			</span>
+		)
+	}
+	if (snippet.id === "frac") {
+		return (
+			<span className="inline-flex flex-col items-center font-serif text-[9px] italic leading-[0.92]">
+				<span className="border-b border-current px-0.5 pb-px">a</span>
+				<span className="px-0.5 pt-px">b</span>
+			</span>
+		)
+	}
+	if (snippet.id === "sqrt") {
+		return (
+			<span className="inline-flex items-baseline font-serif text-[12.5px] leading-none">
+				<span>√</span>
+				<span className="border-t border-current/80 px-px italic">x</span>
+			</span>
+		)
+	}
+	if (snippet.id === "power") {
+		return (
+			<span className="inline-flex items-baseline font-serif text-[13px] leading-none">
+				<span className="italic">x</span>
+				<sup className="ml-px font-sans text-[8.5px] font-semibold">2</sup>
+			</span>
+		)
+	}
+	if (snippet.id === "integral") {
+		return <span className="font-serif text-[14px] leading-none">∫</span>
+	}
+	if (snippet.id === "derivative") {
+		return (
+			<span className="inline-flex flex-col items-center font-serif text-[8.5px] leading-[0.92]">
+				<span className="border-b border-current px-0.5 pb-px">d</span>
+				<span className="px-0.5 pt-px italic">dx</span>
+			</span>
+		)
+	}
+	if (snippet.id === "matrix") {
+		return (
+			<span className="inline-flex items-center gap-0.5 font-mono text-[11px] leading-none">
+				<span>[</span>
+				<span className="inline-grid grid-cols-2 gap-0.5">
+					<span className="size-1 rounded-full bg-current/70" />
+					<span className="size-1 rounded-full bg-current/70" />
+					<span className="size-1 rounded-full bg-current/70" />
+					<span className="size-1 rounded-full bg-current/70" />
+				</span>
+				<span>]</span>
+			</span>
+		)
+	}
+	return (
+		<span className="font-mono text-[11px] font-medium leading-none">
+			{snippet.label}
+		</span>
+	)
+}
+
 function StemMathPreviewGlyph({
 	command
 }: {
@@ -343,9 +403,9 @@ function StemMathPreviewGlyph({
 			return (
 				<span
 					data-slot="stem-math-preview-glyph"
-					className="inline-flex flex-col items-center leading-none text-[10px] font-medium"
+					className="inline-flex max-w-full flex-col items-center whitespace-nowrap text-[9.5px] font-medium leading-[1.05] text-math-command"
 				>
-					<span className="border-b border-current px-0.5 pb-px">
+					<span className="border-b border-math-delim px-0.5 pb-px">
 						{parts[0] ?? "d"}
 					</span>
 					<span className="px-0.5 pt-px">{parts[1] ?? "dx"}</span>
@@ -355,10 +415,10 @@ function StemMathPreviewGlyph({
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex flex-col items-center gap-0.5 leading-none"
+				className="inline-flex max-w-full flex-col items-center gap-0.5 leading-none"
 			>
 				<DashedSlot tiny={true} />
-				<span className="block h-px w-4 bg-foreground/80" />
+				<span className="block h-px w-3.5 bg-math-delim" />
 				<DashedSlot tiny={true} />
 			</span>
 		)
@@ -369,10 +429,10 @@ function StemMathPreviewGlyph({
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex items-baseline gap-0.5 font-serif text-xs leading-none"
+				className="inline-flex max-w-full items-baseline gap-0.5 whitespace-nowrap font-serif text-xs leading-none"
 			>
 				<DashedSlot />
-				<sup className="text-[9px] font-semibold leading-none">
+				<sup className="text-[9px] font-semibold leading-none text-math-num">
 					{isGeneric ? <DashedSlot tiny={true} /> : command.previewGlyph}
 				</sup>
 			</span>
@@ -383,7 +443,7 @@ function StemMathPreviewGlyph({
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex items-baseline gap-0.5 leading-none"
+				className="inline-flex max-w-full items-baseline gap-0.5 whitespace-nowrap leading-none"
 			>
 				<DashedSlot />
 				<sub className="leading-none">
@@ -397,15 +457,15 @@ function StemMathPreviewGlyph({
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex items-center gap-0.5 leading-none"
+				className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap leading-none"
 			>
 				<span className="inline-flex flex-col items-center leading-none">
 					<DashedSlot tiny={true} />
 					<span
 						className={
 							command.id === "lim"
-								? "font-sans text-[10px] font-semibold leading-tight"
-								: "font-serif text-sm leading-none"
+								? "font-sans text-[9px] font-semibold leading-[1.05] text-math-command"
+								: "font-serif text-xs leading-none text-math-command"
 						}
 					>
 						{command.previewGlyph}
@@ -421,9 +481,9 @@ function StemMathPreviewGlyph({
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex items-center gap-0.5 font-serif text-sm leading-none"
+				className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap font-serif text-xs leading-none"
 			>
-				<span>{command.previewGlyph}</span>
+				<span className="text-math-command">{command.previewGlyph}</span>
 				<DashedSlot tiny={true} />
 			</span>
 		)
@@ -433,13 +493,13 @@ function StemMathPreviewGlyph({
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex items-baseline leading-none text-xs"
+				className="inline-flex max-w-full items-baseline whitespace-nowrap text-xs leading-none"
 			>
 				{command.previewKind === "nthroot" ? (
-					<sup className="-mr-0.5 text-[8px] leading-none">n</sup>
+					<sup className="-mr-0.5 text-[8px] leading-none text-math-var">n</sup>
 				) : null}
-				<span>√</span>
-				<span className="border-t border-current px-0.5 pt-px">
+				<span className="text-math-command">√</span>
+				<span className="border-t border-math-delim px-0.5 pt-px">
 					<DashedSlot tiny={true} />
 				</span>
 			</span>
@@ -454,16 +514,16 @@ function StemMathPreviewGlyph({
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex items-center gap-0.5 leading-none text-xs"
+				className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
 			>
-				<span>{isSquare ? "[" : "("}</span>
+				<span className="text-math-delim">{isSquare ? "[" : "("}</span>
 				<span className="inline-grid grid-cols-2 gap-0.5">
 					<DashedSlot tiny={true} />
 					<DashedSlot tiny={true} />
 					<DashedSlot tiny={true} />
 					<DashedSlot tiny={true} />
 				</span>
-				<span>{isSquare ? "]" : ")"}</span>
+				<span className="text-math-delim">{isSquare ? "]" : ")"}</span>
 			</span>
 		)
 	}
@@ -472,9 +532,9 @@ function StemMathPreviewGlyph({
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex items-center gap-0.5 leading-none text-xs"
+				className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
 			>
-				<span>(</span>
+				<span className="text-math-delim">(</span>
 				<span
 					className={
 						command.previewKind === "vec-row"
@@ -485,7 +545,7 @@ function StemMathPreviewGlyph({
 					<DashedSlot tiny={true} />
 					<DashedSlot tiny={true} />
 				</span>
-				<span>)</span>
+				<span className="text-math-delim">)</span>
 			</span>
 		)
 	}
@@ -494,9 +554,9 @@ function StemMathPreviewGlyph({
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex items-center gap-0.5 leading-none text-xs"
+				className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
 			>
-				<span>{"{"}</span>
+				<span className="text-math-delim">{"{"}</span>
 				<span className="inline-flex flex-col gap-0.5">
 					<DashedSlot tiny={true} />
 					<DashedSlot tiny={true} />
@@ -509,14 +569,14 @@ function StemMathPreviewGlyph({
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex items-center gap-0.5 leading-none text-xs"
+				className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
 			>
-				<span>(</span>
+				<span className="text-math-delim">(</span>
 				<span className="inline-flex flex-col gap-0.5">
 					<DashedSlot tiny={true} />
 					<DashedSlot tiny={true} />
 				</span>
-				<span>)</span>
+				<span className="text-math-delim">)</span>
 			</span>
 		)
 	}
@@ -525,9 +585,9 @@ function StemMathPreviewGlyph({
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex flex-col items-center leading-none"
+				className="inline-flex max-w-full flex-col items-center whitespace-nowrap leading-none"
 			>
-				<span className="text-[9px] leading-none">→</span>
+				<span className="text-[9px] leading-none text-math-command">→</span>
 				<DashedSlot tiny={true} />
 			</span>
 		)
@@ -537,24 +597,35 @@ function StemMathPreviewGlyph({
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex items-center gap-0.5 text-xs leading-none"
+				className="inline-flex max-w-full items-center gap-0.5 whitespace-nowrap text-xs leading-none"
 			>
-				<span>|</span>
+				<span className="text-math-delim">|</span>
 				<DashedSlot tiny={true} />
-				<span>|</span>
+				<span className="text-math-delim">|</span>
 			</span>
 		)
 	}
 
 	if (command.previewKind === "fn-arg") {
+		const glyphLen = command.previewGlyph.length
+		const sizeClass =
+			glyphLen >= 6
+				? "text-[9px] tracking-[-0.03em]"
+				: glyphLen >= 4
+					? "text-[10px] tracking-[-0.02em]"
+					: "text-[11px]"
 		return (
 			<span
 				data-slot="stem-math-preview-glyph"
-				className="inline-flex items-center gap-0.5 font-sans text-[11px] font-medium leading-none"
+				className={cn(
+					"inline-flex max-w-full items-center whitespace-nowrap font-sans font-semibold leading-none",
+					sizeClass
+				)}
 			>
-				<span>{command.previewGlyph}(</span>
+				<span className="text-math-fn">{command.previewGlyph}</span>
+				<span className="text-math-delim">(</span>
 				<DashedSlot tiny={true} />
-				<span>)</span>
+				<span className="text-math-delim">)</span>
 			</span>
 		)
 	}
@@ -562,7 +633,10 @@ function StemMathPreviewGlyph({
 	return (
 		<span
 			data-slot="stem-math-preview-glyph"
-			className="font-mono text-xs font-semibold leading-none"
+			className={cn(
+				"max-w-full whitespace-nowrap font-mono font-semibold leading-none",
+				command.previewGlyph.length >= 4 ? "text-[10px]" : "text-xs"
+			)}
 		>
 			{command.previewGlyph}
 		</span>
@@ -656,13 +730,8 @@ export function StemMarkdownEditor({
 	)
 	const [autocomplete, setAutocomplete] =
 		useState<AutocompletePopupState | null>(null)
-	const [toolbarScrollState, setToolbarScrollState] = useState<{
-		readonly canScrollLeft: boolean
-		readonly canScrollRight: boolean
-	}>({ canScrollLeft: false, canScrollRight: false })
 
 	const mountRef = useRef<HTMLDivElement | null>(null)
-	const toolbarScrollRef = useRef<HTMLDivElement | null>(null)
 	const paletteTriggerRef = useRef<HTMLButtonElement | null>(null)
 	const viewRef = useRef<EditorView | null>(null)
 	const onChangeRef = useRef(onChange)
@@ -1005,47 +1074,6 @@ export function StemMarkdownEditor({
 		}
 	}, [autocomplete, autocompleteBaseId, listboxId])
 
-	useEffect(() => {
-		if (readOnly) {
-			return
-		}
-		const track = toolbarScrollRef.current
-		if (track === null) {
-			return
-		}
-		const updateScrollAffordance = () => {
-			const canScrollLeft = track.scrollLeft > 2
-			const canScrollRight =
-				track.scrollLeft + track.clientWidth < track.scrollWidth - 2
-			setToolbarScrollState((prev) =>
-				prev.canScrollLeft === canScrollLeft &&
-				prev.canScrollRight === canScrollRight
-					? prev
-					: { canScrollLeft, canScrollRight }
-			)
-		}
-		const handleFocusIn = (event: FocusEvent) => {
-			if (event.target instanceof HTMLElement) {
-				event.target.scrollIntoView?.({ block: "nearest", inline: "nearest" })
-			}
-		}
-		updateScrollAffordance()
-		track.addEventListener("scroll", updateScrollAffordance, { passive: true })
-		track.addEventListener("focusin", handleFocusIn)
-		let observer: ResizeObserver | null = null
-		if (globalThis.ResizeObserver !== undefined) {
-			observer = new globalThis.ResizeObserver(updateScrollAffordance)
-			observer.observe(track)
-		}
-		globalThis.window?.addEventListener("resize", updateScrollAffordance)
-		return () => {
-			track.removeEventListener("scroll", updateScrollAffordance)
-			track.removeEventListener("focusin", handleFocusIn)
-			observer?.disconnect()
-			globalThis.window?.removeEventListener("resize", updateScrollAffordance)
-		}
-	}, [readOnly, isEditorMounted])
-
 	const handleSnippetClick = (snippet: StemMarkdownSnippet) => {
 		const view = viewRef.current
 		if (view === null || readOnly) {
@@ -1087,6 +1115,14 @@ export function StemMarkdownEditor({
 		(cmd) =>
 			cmd.category === paletteCategory && cmd.excludeFromPalette !== true
 	)
+	const displayMathCommand = getStemMathCommandById("display-math")
+
+	const primaryMathSnippets = PRIMARY_STEM_MARKDOWN_SNIPPETS.filter(
+		(snippet) => snippet.toolbarGroup === "math"
+	)
+	const primaryCalculusSnippets = PRIMARY_STEM_MARKDOWN_SNIPPETS.filter(
+		(snippet) => snippet.toolbarGroup !== "math"
+	)
 
 	const autocompletePortalTarget = isEditorMounted
 		? (resolvePortalElement(portalContainer) ??
@@ -1106,86 +1142,58 @@ export function StemMarkdownEditor({
 			{!readOnly ? (
 				<div
 					data-slot="stem-markdown-editor-toolbar"
-					className="flex shrink-0 items-center gap-1.5 border-b border-border/80 bg-background px-4 pb-2 pt-1"
+					className="flex shrink-0 items-center border-y border-border/70 bg-muted/25 px-2.5 py-1.5"
 				>
 					<UiToolbar.Root
 						orientation="horizontal"
 						aria-label={copy.toolbarAriaLabel}
 						dataSlot="stem-markdown-editor-toolbar"
-						className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5"
+						className="flex w-full flex-wrap items-center gap-0.5"
 					>
-						{toolbarScrollState.canScrollLeft ? (
-							<button
-								type="button"
-								tabIndex={-1}
-								data-slot="stem-toolbar-scroll-left"
-								aria-label={copy.toolbarScrollLeft}
-								onMouseDown={(event) => {
-									event.preventDefault()
-								}}
-								onClick={() => {
-									toolbarScrollRef.current?.scrollBy({
-										left: -140,
-										behavior: "smooth"
-									})
-								}}
-								className="flex h-7 w-5 shrink-0 items-center justify-center rounded-sm border border-border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-							>
-								<ChevronLeft className="size-3.5" />
-							</button>
-						) : null}
+						{primaryMathSnippets.map((snippet) => {
+							const snippetTitle = getSnippetTitle(snippet, locale)
+							return (
+								<UiToolbar.Button
+									key={snippet.id}
+									dataSlot={`stem-snippet-${snippet.id}`}
+									title={snippetTitle}
+									aria-label={snippetTitle}
+									onMouseDown={(event) => {
+										event.preventDefault()
+									}}
+									onClick={() => handleSnippetClick(snippet)}
+									className="inline-flex h-7 w-[26px] shrink-0 items-center justify-center rounded-sm border border-transparent px-0 text-muted-foreground transition-colors hover:border-border/80 hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border active:bg-muted/70"
+								>
+									{renderToolbarSnippetLabel(snippet)}
+								</UiToolbar.Button>
+							)
+						})}
 
-						<div
-							ref={toolbarScrollRef}
-							className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-						>
-							<ButtonGroup className="shrink-0">
-								{STEM_MARKDOWN_SNIPPETS.map((snippet) => (
-									<UiToolbar.Button
-										key={snippet.id}
-										dataSlot={`stem-snippet-${snippet.id}`}
-										data-variant="outline"
-										title={getSnippetTitle(snippet, locale)}
-										onMouseDown={(event) => {
-											event.preventDefault()
-										}}
-										onClick={() => handleSnippetClick(snippet)}
-										className={cn(
-											buttonVariants({ variant: "outline", size: "xs" }),
-											"h-7 shrink-0 px-2 font-mono text-[11px] font-medium text-muted-foreground hover:not-disabled:bg-accent hover:not-disabled:text-foreground focus-visible:border-primary-border active:not-disabled:translate-y-0"
-										)}
-									>
-										{snippet.label}
-									</UiToolbar.Button>
-								))}
-							</ButtonGroup>
-						</div>
+						<UiToolbar.Separator className="mx-0.5 h-3.5 w-px bg-border/80" />
 
-						{toolbarScrollState.canScrollRight ? (
-							<button
-								type="button"
-								tabIndex={-1}
-								data-slot="stem-toolbar-scroll-right"
-								aria-label={copy.toolbarScrollRight}
-								onMouseDown={(event) => {
-									event.preventDefault()
-								}}
-								onClick={() => {
-									toolbarScrollRef.current?.scrollBy({
-										left: 140,
-										behavior: "smooth"
-									})
-								}}
-								className="flex h-7 w-5 shrink-0 items-center justify-center rounded-sm border border-border bg-background text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-							>
-								<ChevronRight className="size-3.5" />
-							</button>
-						) : null}
+						{primaryCalculusSnippets.map((snippet) => {
+							const snippetTitle = getSnippetTitle(snippet, locale)
+							return (
+								<UiToolbar.Button
+									key={snippet.id}
+									dataSlot={`stem-snippet-${snippet.id}`}
+									title={snippetTitle}
+									aria-label={snippetTitle}
+									onMouseDown={(event) => {
+										event.preventDefault()
+									}}
+									onClick={() => handleSnippetClick(snippet)}
+									className="inline-flex h-7 w-[26px] shrink-0 items-center justify-center rounded-sm border border-transparent px-0 text-muted-foreground transition-colors hover:border-border/80 hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border active:bg-muted/70"
+								>
+									{renderToolbarSnippetLabel(snippet)}
+								</UiToolbar.Button>
+							)
+						})}
 
 						<UiToolbar.Button
 							ref={paletteTriggerRef}
 							dataSlot="stem-formula-palette-trigger"
-							data-variant="outline"
+							data-open={isFormulaPaletteOpen ? "true" : "false"}
 							aria-label={copy.formulasAriaLabel}
 							aria-expanded={isFormulaPaletteOpen}
 							aria-haspopup="dialog"
@@ -1194,12 +1202,21 @@ export function StemMarkdownEditor({
 							}}
 							onClick={() => setIsFormulaPaletteOpen((open) => !open)}
 							className={cn(
-								buttonVariants({ variant: "outline", size: "xs" }),
-								"h-7 shrink-0 gap-1 border-primary-border/60 bg-primary/10 px-2 text-[11px] font-semibold text-foreground hover:not-disabled:bg-primary/15 active:not-disabled:translate-y-0"
+								"ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-sm border px-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
+								isFormulaPaletteOpen
+									? "border-primary-border bg-primary/12 font-semibold text-foreground"
+									: "border-border/90 bg-background font-medium text-foreground hover:border-primary-border/60 hover:bg-primary/6"
 							)}
 						>
-							<Plus className="size-3" />
+							<Plus className="size-3 text-primary-border" aria-hidden="true" />
 							<span>{copy.formulasButton}</span>
+							<ChevronDown
+								aria-hidden="true"
+								className={cn(
+									"size-2.5 text-muted-foreground transition-transform duration-150",
+									isFormulaPaletteOpen && "rotate-180 text-foreground"
+								)}
+							/>
 						</UiToolbar.Button>
 					</UiToolbar.Root>
 
@@ -1217,7 +1234,7 @@ export function StemMarkdownEditor({
 								>
 									<PopoverPopup
 										data-slot="stem-formula-palette-popover"
-										className="w-[min(340px,calc(100vw-16px))] p-0"
+										className="w-[min(400px,calc(100vw-20px))] overflow-hidden p-0"
 									>
 										<UiSegmentedControl.Root
 											aria-label={copy.formulasButton}
@@ -1231,17 +1248,14 @@ export function StemMarkdownEditor({
 													setPaletteCategory(nextCategory)
 												}
 											}}
-											className="flex flex-wrap gap-1 rounded-none border-0 border-b border-border bg-muted/30 p-2 shadow-none"
+											className="flex w-full flex-wrap gap-1 rounded-none border-0 border-b border-border/80 bg-muted/35 p-2 shadow-none"
 										>
 											{STEM_MATH_CATEGORY_ORDER.map((category) => (
 												<UiSegmentedControl.Item
 													key={category}
 													value={category}
 													dataItemId={`stem-palette-category-${category}`}
-													onMouseDown={(event) => {
-														event.preventDefault()
-													}}
-													className="inline-flex items-center gap-1 rounded-sm border border-transparent px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-border hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border focus-visible:ring-offset-0 data-[checked]:border-primary-border data-[checked]:bg-primary/15 data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:hover:bg-primary/20"
+													className="inline-flex items-center gap-1.5 rounded-sm border border-transparent bg-transparent px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-offset-0 data-[checked]:border-border data-[checked]:bg-background data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:hover:bg-background"
 												>
 													<span
 														aria-hidden="true"
@@ -1254,7 +1268,39 @@ export function StemMarkdownEditor({
 												</UiSegmentedControl.Item>
 											))}
 										</UiSegmentedControl.Root>
-										<div className="grid max-h-64 grid-cols-2 gap-1.5 overflow-y-auto p-2.5">
+										{displayMathCommand !== undefined ? (
+											<div className="border-b border-border/80 bg-muted/20 px-2.5 py-2">
+												<button
+													type="button"
+													data-slot="stem-palette-cmd-display-math"
+													onMouseDown={(event) => {
+														event.preventDefault()
+													}}
+													onClick={() =>
+														handlePaletteInsert(displayMathCommand)
+													}
+													className="flex w-full min-w-0 items-center gap-2 rounded-sm border border-border/75 bg-background px-2 py-1.5 text-left transition-colors hover:border-primary-border/70 hover:bg-primary/6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+												>
+													<span
+														data-slot="stem-palette-glyph-box"
+														className="flex h-7 w-[4rem] shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border/60 bg-muted/35 px-1 text-foreground"
+													>
+														<StemMathPreviewGlyph
+															command={displayMathCommand}
+														/>
+													</span>
+													<span className="min-w-0 flex-1">
+														<span className="block truncate text-[11px] font-medium text-foreground">
+															{displayMathCommand.label[locale]}
+														</span>
+														<span className="block truncate font-mono text-[10px] text-muted-foreground">
+															{displayMathCommand.signature}
+														</span>
+													</span>
+												</button>
+											</div>
+										) : null}
+										<div className="grid max-h-68 grid-cols-2 gap-1.5 overflow-y-auto p-2.5">
 											{paletteCommands.map((cmd) => (
 												<button
 													key={cmd.id}
@@ -1264,9 +1310,12 @@ export function StemMarkdownEditor({
 														event.preventDefault()
 													}}
 													onClick={() => handlePaletteInsert(cmd)}
-													className="flex min-w-0 items-center gap-2 rounded-sm border border-border/80 bg-background px-2 py-1.5 text-left transition-colors hover:border-primary-border hover:bg-primary/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+													className="flex min-w-0 items-center gap-2 rounded-sm border border-border/75 bg-background px-2 py-1.5 text-left transition-colors hover:border-primary-border/70 hover:bg-primary/6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
 												>
-													<span className="flex h-7 w-9 shrink-0 items-center justify-center rounded-sm bg-muted/50 text-foreground">
+													<span
+														data-slot="stem-palette-glyph-box"
+														className="flex h-8 w-[4rem] shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border/60 bg-muted/35 px-1 text-foreground"
+													>
 														<StemMathPreviewGlyph command={cmd} />
 													</span>
 													<span className="min-w-0 flex-1">
@@ -1495,7 +1544,10 @@ export function StemMarkdownEditor({
 												: "text-popover-foreground hover:bg-muted/60"
 										)}
 									>
-										<span className="flex h-7 w-11 shrink-0 items-center justify-center rounded-sm border border-border/60 bg-background text-foreground">
+										<span
+											data-slot="stem-autocomplete-glyph-box"
+											className="flex h-8 w-[4.25rem] shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border/70 bg-muted/35 px-1.5 text-foreground"
+										>
 											<StemMathPreviewGlyph command={cmd} />
 										</span>
 										<span className="min-w-0 flex-1">

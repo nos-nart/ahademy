@@ -81,6 +81,7 @@ interface TreeRootContextValue {
 	readonly expandedIds: ReadonlySet<string>;
 	readonly selectedId: string | null;
 	readonly focusedId: string | null;
+	readonly activeTabStopId: string | null;
 	readonly firstRenderedIdRef: React.MutableRefObject<string | null>;
 	readonly setExpanded: (itemId: string, open: boolean) => void;
 	readonly toggleExpanded: (itemId: string) => void;
@@ -97,6 +98,7 @@ interface TreeItemContextValue {
 	readonly isExpanded: boolean;
 	readonly isSelected: boolean;
 	readonly parentItemId: string | null;
+	readonly isVisibleInTree: boolean;
 }
 
 const TreeItemContext = React.createContext<TreeItemContextValue | null>(null);
@@ -127,6 +129,35 @@ export interface TreeRootProps extends React.HTMLAttributes<HTMLDivElement> {
 	readonly onSelectedIdChange?: ((itemId: string) => void) | undefined;
 }
 
+function collectVisibleTreeItemIds(
+	nodes: React.ReactNode,
+	expandedIds: ReadonlySet<string>,
+	out: Array<string>,
+): void {
+	React.Children.forEach(nodes, (child) => {
+		if (
+			!React.isValidElement<{
+				readonly itemId?: unknown;
+				readonly isBranch?: unknown;
+				readonly children?: React.ReactNode;
+			}>(child)
+		) {
+			return;
+		}
+		const candidateId =
+			typeof child.props.itemId === "string" ? child.props.itemId : null;
+		if (candidateId !== null) {
+			out.push(candidateId);
+			if (child.props.isBranch === true && !expandedIds.has(candidateId)) {
+				return;
+			}
+		}
+		if (child.props.children !== undefined) {
+			collectVisibleTreeItemIds(child.props.children, expandedIds, out);
+		}
+	});
+}
+
 function TreeRoot({
 	expandedIds: controlledExpandedIds,
 	defaultExpandedIds,
@@ -147,6 +178,32 @@ function TreeRoot({
 	const [focusedId, setFocusedId] = React.useState<string | null>(selectedId);
 
 	const expandedIds = controlledExpandedIds ?? uncontrolledExpanded;
+
+	const visibleIds: Array<string> = [];
+	collectVisibleTreeItemIds(children, expandedIds, visibleIds);
+	const visibleIdSet = new Set(visibleIds);
+	const activeTabStopId =
+		visibleIds.length > 0
+			? focusedId !== null && visibleIdSet.has(focusedId)
+				? focusedId
+				: selectedId !== null && visibleIdSet.has(selectedId)
+					? selectedId
+					: (visibleIds[0] ?? null)
+			: null;
+
+	React.useEffect(() => {
+		const visibleTriggers = getVisibleTreeTriggers(rootRef.current);
+		if (visibleTriggers.length === 0) {
+			return;
+		}
+		const hasRovingTabStop = visibleTriggers.some((btn) => btn.tabIndex === 0);
+		if (!hasRovingTabStop) {
+			const fallbackId = visibleTriggers[0]?.dataset["treeItemId"] ?? null;
+			if (fallbackId !== null && fallbackId !== focusedId) {
+				setFocusedId(fallbackId);
+			}
+		}
+	});
 
 	const setExpanded = React.useCallback(
 		(itemId: string, open: boolean) => {
@@ -185,13 +242,22 @@ function TreeRoot({
 			expandedIds,
 			selectedId,
 			focusedId,
+			activeTabStopId,
 			firstRenderedIdRef,
 			setExpanded,
 			toggleExpanded,
 			selectItem,
 			setFocusedId,
 		}),
-		[expandedIds, selectedId, focusedId, setExpanded, toggleExpanded, selectItem],
+		[
+			expandedIds,
+			selectedId,
+			focusedId,
+			activeTabStopId,
+			setExpanded,
+			toggleExpanded,
+			selectItem,
+		],
 	);
 
 	return (
@@ -229,8 +295,12 @@ function TreeItem({
 	const parentItemId = parentItem?.itemId ?? null;
 	const isExpanded = isBranch && root.expandedIds.has(itemId);
 	const isSelected = selected ?? root.selectedId === itemId;
+	const isVisibleInTree =
+		parentItem === null
+			? true
+			: parentItem.isVisibleInTree && parentItem.isExpanded;
 
-	if (root.firstRenderedIdRef.current === null) {
+	if (isVisibleInTree && root.firstRenderedIdRef.current === null) {
 		root.firstRenderedIdRef.current = itemId;
 	}
 
@@ -242,8 +312,17 @@ function TreeItem({
 			isExpanded,
 			isSelected,
 			parentItemId,
+			isVisibleInTree,
 		}),
-		[itemId, level, isBranch, isExpanded, isSelected, parentItemId],
+		[
+			itemId,
+			level,
+			isBranch,
+			isExpanded,
+			isSelected,
+			parentItemId,
+			isVisibleInTree,
+		],
 	);
 
 	const sharedAttrs = {
@@ -338,11 +417,14 @@ function TreeItemTrigger({
 	const shouldShowChevron = showChevron ?? item.isBranch;
 
 	const isRovingTabStop =
-		root.focusedId !== null
-			? root.focusedId === item.itemId
-			: root.selectedId !== null
-				? root.selectedId === item.itemId
-				: root.firstRenderedIdRef.current === item.itemId;
+		item.isVisibleInTree &&
+		(root.activeTabStopId !== null
+			? root.activeTabStopId === item.itemId
+			: root.focusedId !== null
+				? root.focusedId === item.itemId
+				: root.selectedId !== null
+					? root.selectedId === item.itemId
+					: root.firstRenderedIdRef.current === item.itemId);
 
 	const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
 		onKeyDown?.(event);

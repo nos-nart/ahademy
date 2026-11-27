@@ -12,6 +12,7 @@ import {
 	generateTimePickerOptions,
 	parseTimeStringToMinutes,
 	snapTimeStringToStep,
+	stepTimeByMinutes,
 	TimePicker
 } from "../src"
 
@@ -350,5 +351,77 @@ describe("TimePicker (@ui-sdk/core/time-input)", () => {
 		)
 		expect(startInputs[0]?.value).toBe("09")
 		expect(startInputs[1]?.value).toBe("30")
+	})
+
+	it("carries minute stepping across hours in total day minutes (0..1439) and clamps stepped/snapped values to [min, max]", async () => {
+		expect(stepTimeByMinutes("07:45", 1, 15)).toBe("08:00")
+		expect(stepTimeByMinutes("08:00", -1, 15)).toBe("07:45")
+		expect(stepTimeByMinutes("07:00", 1, 45)).toBe("07:30")
+		expect(stepTimeByMinutes("07:30", 1, 45)).toBe("08:15")
+		expect(stepTimeByMinutes("23:45", 1, 15)).toBe("23:45")
+		expect(stepTimeByMinutes("00:00", -1, 15)).toBe("00:00")
+		expect(
+			stepTimeByMinutes("09:30", 1, 15, { min: "08:00", max: "09:30" })
+		).toBe("09:30")
+		expect(
+			stepTimeByMinutes("08:00", -1, 15, { min: "08:00", max: "09:30" })
+		).toBe("08:00")
+		expect(
+			snapTimeStringToStep("06:10", 15, { min: "08:00", max: "09:30" })
+		).toBe("08:00")
+		expect(
+			snapTimeStringToStep("11:20", 15, { min: "08:00", max: "09:30" })
+		).toBe("09:30")
+
+		const user = userEvent.setup()
+		const onValueChange = vi.fn()
+		const renderBounded = (val: string | null) => (
+			<TimePicker
+				ariaLabel="Bounded class slot"
+				locale="en-US"
+				step={15}
+				snapToStep
+				min="07:30"
+				max="08:15"
+				value={val}
+				onValueChange={(next) => {
+					onValueChange(next)
+					view.rerender(renderBounded(next))
+				}}
+			/>
+		)
+		const view = render(renderBounded("07:45"))
+		const hourInput = screen.getByRole<HTMLInputElement>("spinbutton", {
+			name: /hour/i
+		})
+		const minuteInput = screen.getByRole<HTMLInputElement>("spinbutton", {
+			name: /minute/i
+		})
+
+		minuteInput.focus()
+		fireEvent.keyDown(minuteInput, { key: "ArrowUp" })
+		expect(hourInput.value).toBe("08")
+		expect(minuteInput.value).toBe("00")
+		expect(onValueChange).toHaveBeenLastCalledWith("08:00")
+
+		fireEvent.keyDown(minuteInput, { key: "ArrowDown" })
+		expect(hourInput.value).toBe("07")
+		expect(minuteInput.value).toBe("45")
+		expect(onValueChange).toHaveBeenLastCalledWith("07:45")
+
+		fireEvent.keyDown(minuteInput, { key: "ArrowUp" })
+		fireEvent.keyDown(minuteInput, { key: "ArrowUp" })
+		fireEvent.keyDown(minuteInput, { key: "ArrowUp" })
+		expect(hourInput.value).toBe("08")
+		expect(minuteInput.value).toBe("15")
+		expect(onValueChange).toHaveBeenLastCalledWith("08:15")
+
+		hourInput.focus()
+		await user.keyboard("0600")
+		await waitFor(() => {
+			expect(hourInput.value).toBe("07")
+			expect(minuteInput.value).toBe("30")
+		})
+		expect(onValueChange).toHaveBeenLastCalledWith("07:30")
 	})
 })

@@ -10,6 +10,9 @@ import {
 	analyzeMathSpanAt,
 	appendFormattedMathNodes,
 	ComarkMarkdownRenderer,
+	computeAutoFitMath2DViewport,
+	computeCartesianAxisTicks,
+	computeInitialMath2DViewport,
 	detectMathCompletionTrigger,
 	evaluateMath2DExpression,
 	evaluateMath3DSurfaceExpression,
@@ -24,12 +27,15 @@ import {
 	insertStemSnippet,
 	jumpNextMathTabstop,
 	jumpPrevMathTabstop,
+	layoutChem2D,
 	mathTabstopField,
 	parseMatrixAtCursor,
 	parseStemMathTemplate,
+	PRIMARY_STEM_MARKDOWN_SNIPPETS,
 	projectMath3DToSvg,
 	removeMatrixLastColumn,
 	removeMatrixLastRow,
+	resolveChemInput,
 	sanitizeStemMarkdownUrl,
 	setMatrixBracketStyle,
 	STEM_MARKDOWN_SNIPPETS,
@@ -433,8 +439,9 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(editorHtml).toContain('data-doc-id="node-0.1"')
 		expect(editorHtml).toContain('data-slot="stem-markdown-editor-toolbar"')
 		expect(editorHtml).toContain('role="toolbar"')
-		expect(editorHtml).toContain('data-slot="button-group"')
-		expect(editorHtml).toContain('data-variant="outline"')
+		expect(editorHtml).toContain('role="separator"')
+		expect(editorHtml).not.toContain('data-slot="stem-toolbar-scroll-left"')
+		expect(editorHtml).not.toContain('data-slot="stem-toolbar-scroll-right"')
 		expect(editorHtml).not.toContain("elevate")
 		expect(editorHtml).toContain('data-slot="stem-markdown-editor-surface"')
 		expect(editorHtml).toContain('data-slot="stem-markdown-editor-ssr-fallback"')
@@ -443,9 +450,10 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		const tabIndexZeroMatches = editorHtml.match(/tabIndex="0"|tabindex="0"/g)
 		expect(tabIndexZeroMatches).toHaveLength(1)
 		const tabIndexNegMatches = editorHtml.match(/tabIndex="-1"|tabindex="-1"/g)
-		// Remaining snippet buttons plus the formula palette button participate in UiToolbar roving focus.
-		expect(tabIndexNegMatches).toHaveLength(STEM_MARKDOWN_SNIPPETS.length)
-		for (const snippet of STEM_MARKDOWN_SNIPPETS) {
+		expect(tabIndexNegMatches).toHaveLength(
+			PRIMARY_STEM_MARKDOWN_SNIPPETS.length
+		)
+		for (const snippet of PRIMARY_STEM_MARKDOWN_SNIPPETS) {
 			expect(editorHtml).toContain(`data-slot="stem-snippet-${snippet.id}"`)
 		}
 		expect(editorHtml).not.toContain("rounded-xl")
@@ -1558,10 +1566,10 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			}
 
 			const firstSnippet = rendered.container.querySelector<HTMLButtonElement>(
-				`[data-slot="stem-snippet-${STEM_MARKDOWN_SNIPPETS[0]?.id}"]`
+				`[data-slot="stem-snippet-${PRIMARY_STEM_MARKDOWN_SNIPPETS[0]?.id}"]`
 			)
 			const secondSnippet = rendered.container.querySelector<HTMLButtonElement>(
-				`[data-slot="stem-snippet-${STEM_MARKDOWN_SNIPPETS[1]?.id}"]`
+				`[data-slot="stem-snippet-${PRIMARY_STEM_MARKDOWN_SNIPPETS[1]?.id}"]`
 			)
 			const paletteTrigger = rendered.container.querySelector<HTMLButtonElement>(
 				'[data-slot="stem-formula-palette-trigger"]'
@@ -1675,5 +1683,562 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		} finally {
 			rendered.unmount()
 		}
+	})
+
+	it("renders numeric Cartesian coordinates (0, 1, 2, 3...) and clipped unclamped curves on math-2d charts", () => {
+		const defaultTicks = computeCartesianAxisTicks(-5, 5, 10)
+		expect(defaultTicks.step).toBe(1)
+		expect(defaultTicks.ticks).toEqual([
+			-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5
+		])
+
+		const wideTicks = computeCartesianAxisTicks(-10, 10, 10)
+		expect(wideTicks.step).toBe(2)
+		expect(wideTicks.ticks).toEqual([-10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10])
+
+		const html = renderToStaticMarkup(
+			<StemMarkdownRenderer
+				markdown={
+					'```math-2d\n{"_tag":"math-2d","functions":[{"id":"f1","expression":"x^2 - 2*x"}]}\n```'
+				}
+			/>
+		)
+		expect(html).toContain('data-math2d-grid="true"')
+		expect(html).toContain('data-math2d-ticks="true"')
+		expect(html).toContain('data-math2d-origin="0"')
+		for (const n of ["-4", "-3", "-2", "-1", "1", "2", "3", "4"]) {
+			expect(html).toContain(`data-math2d-x-tick="${n}"`)
+			expect(html).toContain(`data-math2d-y-tick="${n}"`)
+		}
+		expect(html).toContain("paint-order:stroke fill")
+		expect(html).toContain("text-anchor:middle")
+		expect(html).toContain("text-anchor:end")
+		expect(html).toContain("<clipPath")
+		expect(html).toContain("clip-path=")
+
+		const curveMatch = html.match(/data-math2d-curve="f1"[^>]*points="([^"]+)"/)
+		expect(curveMatch).not.toBeNull()
+		const yCoords = (curveMatch?.[1] ?? "")
+			.split(" ")
+			.map((pair) => Number(pair.split(",")[1]))
+		const clampedAtTop = yCoords.filter((y) => Math.abs(y - 18) < 0.01)
+		expect(clampedAtTop.length).toBeLessThanOrEqual(2)
+		expect(yCoords.some((y) => y < 18)).toBe(true)
+	})
+
+	it("keeps long function glyphs contained in autocomplete and palette boxes and switches palette categories cleanly", async () => {
+		const rendered = render(
+			<StemMarkdownEditor
+				docId="glyph-box-containment"
+				value=""
+				locale="vi"
+				onChange={() => {}}
+			/>
+		)
+		try {
+			const cmRoot = rendered.container.querySelector(".cm-editor")
+			const view =
+				cmRoot instanceof HTMLElement ? EditorView.findFromDOM(cmRoot) : null
+			expect(view).not.toBeNull()
+			if (view === null) {
+				return
+			}
+
+			view.dispatch({
+				changes: { from: 0, to: 0, insert: "sin" },
+				selection: EditorSelection.cursor(3)
+			})
+			await waitFor(() => {
+				expect(
+					document.querySelector('[data-slot="stem-math-autocomplete-popup"]')
+				).not.toBeNull()
+			})
+
+			const arcsinItem = document.querySelector<HTMLElement>(
+				'[data-slot="stem-math-autocomplete-item"][data-command-id="asin"]'
+			)
+			expect(arcsinItem).not.toBeNull()
+			const autoGlyphBox = arcsinItem?.querySelector<HTMLElement>(
+				'[data-slot="stem-autocomplete-glyph-box"]'
+			)
+			expect(autoGlyphBox?.className).toContain("overflow-hidden")
+			expect(autoGlyphBox?.className).toContain("w-[4.25rem]")
+			const autoGlyph = autoGlyphBox?.querySelector<HTMLElement>(
+				'[data-slot="stem-math-preview-glyph"]'
+			)
+			expect(autoGlyph?.className).toContain("text-[9px]")
+			expect(autoGlyph?.className).toContain("whitespace-nowrap")
+
+			const paletteTrigger = rendered.container.querySelector<HTMLButtonElement>(
+				'[data-slot="stem-formula-palette-trigger"]'
+			)
+			expect(paletteTrigger).not.toBeNull()
+			if (paletteTrigger !== null) {
+				fireEvent.click(paletteTrigger)
+			}
+			await waitFor(() => {
+				expect(
+					document.querySelector('[data-slot="stem-formula-palette-popover"]')
+				).not.toBeNull()
+			})
+
+			const trigTab = document.querySelector<HTMLButtonElement>(
+				'[data-item-id="stem-palette-category-trigonometry"]'
+			)
+			const calcTab = document.querySelector<HTMLButtonElement>(
+				'[data-item-id="stem-palette-category-calculus"]'
+			)
+			expect(trigTab).not.toBeNull()
+			expect(calcTab).not.toBeNull()
+			if (trigTab !== null) {
+				fireEvent.click(trigTab)
+			}
+			await waitFor(() => {
+				expect(trigTab?.getAttribute("data-checked")).toBe("")
+				expect(calcTab?.getAttribute("data-checked")).toBeNull()
+			})
+
+			const paletteArcsin = document.querySelector<HTMLButtonElement>(
+				'[data-slot="stem-palette-cmd-asin"]'
+			)
+			const paletteGlyphBox = paletteArcsin?.querySelector<HTMLElement>(
+				'[data-slot="stem-palette-glyph-box"]'
+			)
+			expect(paletteGlyphBox?.className).toContain("overflow-hidden")
+			expect(paletteGlyphBox?.className).toContain("w-[4rem]")
+		} finally {
+			rendered.unmount()
+		}
+	})
+
+	it("auto-fits out-of-range math-2d expressions (10, 20, -30) and supports interactive zoom and reset controls", () => {
+		const highParabola = computeInitialMath2DViewport({
+			functions: [{ id: "f1", expression: "x^2 + 20" }],
+			vectors: [],
+			baseXDomain: [-5, 5],
+			baseYDomain: [-5, 5]
+		})
+		expect(highParabola.yMax).toBeGreaterThanOrEqual(25)
+
+		const shiftedLine = computeInitialMath2DViewport({
+			functions: [{ id: "f1", expression: "2*x - 30" }],
+			vectors: [],
+			baseXDomain: [-5, 5],
+			baseYDomain: [-5, 5]
+		})
+		expect(shiftedLine.xMax).toBeGreaterThanOrEqual(15)
+		expect(shiftedLine.yMin).toBeLessThanOrEqual(-30)
+
+		const bigVector = computeAutoFitMath2DViewport({
+			functions: [],
+			vectors: [{ id: "v1", tail: [0, 0], tip: [20, -30] }],
+			baseXDomain: [-5, 5],
+			baseYDomain: [-5, 5]
+		})
+		expect(bigVector.xMax).toBeGreaterThanOrEqual(20)
+		expect(bigVector.yMin).toBeLessThanOrEqual(-30)
+
+		const rendered = render(
+			<StemMarkdownRenderer
+				markdown={
+					'```math-2d\n{"_tag":"math-2d","functions":[{"id":"f1","expression":"x^2 - 2*x"}]}\n```'
+				}
+			/>
+		)
+		try {
+			const figure = rendered.container.querySelector<HTMLElement>(
+				'[data-stem-block="math-2d"]'
+			)
+			expect(figure?.getAttribute("data-math2d-x-domain")).toBe("-5,5")
+
+			const zoomOutBtn = rendered.container.querySelector<HTMLButtonElement>(
+				'[data-slot="math2d-zoom-out"]'
+			)
+			const zoomInBtn = rendered.container.querySelector<HTMLButtonElement>(
+				'[data-slot="math2d-zoom-in"]'
+			)
+			const resetBtn = rendered.container.querySelector<HTMLButtonElement>(
+				'[data-slot="math2d-reset"]'
+			)
+			expect(zoomOutBtn).not.toBeNull()
+			expect(resetBtn?.getAttribute("aria-disabled")).toBe("true")
+
+			if (zoomOutBtn !== null) {
+				fireEvent.click(zoomOutBtn)
+				fireEvent.click(zoomOutBtn)
+			}
+			expect(figure?.getAttribute("data-math2d-x-domain")).toBe("-20,20")
+			expect(resetBtn?.getAttribute("aria-disabled")).not.toBe("true")
+			expect(
+				rendered.container.querySelector('[data-math2d-x-tick="10"]')
+			).not.toBeNull()
+			expect(
+				rendered.container.querySelector('[data-math2d-x-tick="-10"]')
+			).not.toBeNull()
+
+			if (zoomInBtn !== null) {
+				fireEvent.click(zoomInBtn)
+			}
+			expect(figure?.getAttribute("data-math2d-x-domain")).toBe("-10,10")
+
+			if (resetBtn !== null) {
+				fireEvent.click(resetBtn)
+			}
+			expect(figure?.getAttribute("data-math2d-x-domain")).toBe("-5,5")
+		} finally {
+			rendered.unmount()
+		}
+	})
+
+	it("resolves LaTeX and condensed chemical formulas (C_2H_5OH, C6H6, C2H2, H2O) into accurate 2D molecular structures with centered labels and captions", () => {
+		const ethanolLatex = resolveChemInput("C_2H_5OH")
+		expect(ethanolLatex.resolvedSmiles).toBe("CCO")
+		expect(ethanolLatex.displayFormula).toBe("C₂H₅OH")
+
+		const ethanolPlain = resolveChemInput("C2H5OH")
+		expect(ethanolPlain.resolvedSmiles).toBe("CCO")
+
+		const pentanol = resolveChemInput("C_5H_{11}OH")
+		expect(pentanol.resolvedSmiles).toBe("CCCCCO")
+		expect(pentanol.displayFormula).toBe("C₅H₁₁OH")
+
+		const ethanolLayout = layoutChem2D("C_2H_5OH")
+		expect(ethanolLayout.atoms.map((a) => a.symbol)).toEqual(["C", "C", "O"])
+		expect(ethanolLayout.atoms.map((a) => a.displayLabel)).toEqual([
+			"H₃C",
+			"CH₂",
+			"OH"
+		])
+		expect(ethanolLayout.bonds).toHaveLength(2)
+
+		const benzeneLayout = layoutChem2D("C_6H_6")
+		expect(benzeneLayout.resolved.resolvedSmiles).toBe("c1ccccc1")
+		expect(benzeneLayout.atoms).toHaveLength(6)
+		expect(benzeneLayout.bonds.filter((b) => b.order === 2)).toHaveLength(3)
+		expect(benzeneLayout.bonds.filter((b) => b.inRing)).toHaveLength(6)
+
+		const ethyneLayout = layoutChem2D("C_2H_2")
+		expect(ethyneLayout.bonds).toHaveLength(1)
+		expect(ethyneLayout.bonds[0]?.order).toBe(3)
+
+		const waterLayout = layoutChem2D("H_2O")
+		expect(waterLayout.atoms.map((a) => a.symbol)).toEqual(["O", "H", "H"])
+		expect(waterLayout.bonds).toHaveLength(2)
+
+		const html = renderToStaticMarkup(
+			<StemMarkdownRenderer
+				markdown={
+					'```chem-2d\n{"_tag":"chem-2d","smiles":"C_2H_5OH","label":"Ethanol"}\n```'
+				}
+			/>
+		)
+		expect(html).toContain('data-chem-resolved-smiles="CCO"')
+		expect(html).toContain("C₂H₅OH")
+		expect(html).toContain('data-slot="chem-2d-caption"')
+		expect(html).toContain("Ethanol")
+		expect(html).toContain('data-chem-label="H₃C"')
+		expect(html).toContain('data-chem-label="CH₂"')
+		expect(html).toContain('data-chem-label="OH"')
+		expect(html).toContain("text-anchor:middle")
+		expect(html).toContain("dominant-baseline:central")
+	})
+
+	it("hardens ComarkMarkdownRenderer against :prop dynamic bindings, blocked tags, ping/children, and fixed/sticky viewport hijacking while keeping <pre> mounted across re-renders", () => {
+		const hostileMarkdown = [
+			'<div class="fixed inset-0 z-50 sm:sticky !fixed table-fixed text-foreground" :href="javascript:alert(1)" :is="script" ping="https://evil.example/ping" children="injected">Nội dung an toàn</div>',
+			'<a href="https://example.com/safe" ping="https://tracker.example/ping" :to="javascript:alert(1)">Liên kết</a>',
+			"<dialog open>Giả mạo hộp thoại</dialog>",
+			"<portal src=\"https://evil.example\"></portal>",
+			"<fencedframe src=\"https://evil.example\"></fencedframe>",
+			"<area href=\"javascript:alert(1)\" />",
+			"```ts",
+			"const answer = 42",
+			"```"
+		].join("\n\n")
+
+		const html = renderToStaticMarkup(
+			<ComarkMarkdownRenderer markdown={hostileMarkdown} />
+		)
+		expect(html).toContain("Nội dung an toàn")
+		expect(html).toContain("table-fixed")
+		expect(html).not.toMatch(/(?<![\w-])fixed(?![\w-])/)
+		expect(html).not.toContain("sticky")
+		expect(html).not.toContain("ping=")
+		expect(html).not.toContain(":href")
+		expect(html).not.toContain(":is")
+		expect(html).not.toContain(":to")
+		expect(html).not.toContain("injected")
+		expect(html).not.toContain("<dialog")
+		expect(html).not.toContain("<portal")
+		expect(html).not.toContain("<fencedframe")
+		expect(html).not.toContain("<area")
+
+		const sharedCache = new StemRenderCache(16)
+		const codeDoc = "```ts\nconst stable = true\n```"
+		const mounted = render(
+			<ComarkMarkdownRenderer
+				markdown={codeDoc}
+				cache={sharedCache}
+				locale="vi"
+			/>
+		)
+		try {
+			const preBefore = mounted.container.querySelector(
+				'[data-slot="comark-code-block"]'
+			)
+			expect(preBefore).not.toBeNull()
+			mounted.rerender(
+				<ComarkMarkdownRenderer
+					markdown={codeDoc}
+					cache={sharedCache}
+					locale="en"
+				/>
+			)
+			const preAfter = mounted.container.querySelector(
+				'[data-slot="comark-code-block"]'
+			)
+			expect(preAfter).toBe(preBefore)
+		} finally {
+			mounted.unmount()
+		}
+	})
+
+	it("blocks trailing-dot, 127.0.0.0/8, fc00::/7, and IPv4-mapped IPv6 image hosts, caps deep LaTeX recursion, auto-fits Y on explicit math-2d X domains, and inserts $$ from Formula Palette", async () => {
+		const blockedImageUrls = [
+			"https://localhost./probe.png",
+			"https://sub.localhost/probe.png",
+			"https://127.0.0.1./probe.png",
+			"https://127.0.0.2/probe.png",
+			"https://127.255.255.254/probe.png",
+			"https://metadata.google.internal./probe.png",
+			"https://[fc00::1]/probe.png",
+			"https://[fd12:3456:789a::1]/probe.png",
+			"https://[::ffff:127.0.0.1]/probe.png",
+			"https://[::ffff:7f00:1]/probe.png",
+			"https://[::ffff:a9fe:a9fe]/probe.png",
+			"https://[::ffff:a00:1]/probe.png",
+			"https://[::ffff:c0a8:1]/probe.png",
+			"https://[::ffff:ac10:1]/probe.png",
+			"https://[::ffff:0:0]/probe.png"
+		]
+		for (const url of blockedImageUrls) {
+			expect(sanitizeStemMarkdownUrl(url, "image"), url).toBeNull()
+		}
+		expect(
+			sanitizeStemMarkdownUrl("https://cdn.ahademy.vn/fig-1.png", "image")
+		).toBe("https://cdn.ahademy.vn/fig-1.png")
+
+		const deepBraces = `${"{".repeat(80)}x + 1${"}".repeat(80)}`
+		const deepFracs = Array.from({ length: 35 }).reduce<string>(
+			(acc) => `\\frac{${acc}}{2}`,
+			"x"
+		)
+		const deepHtml = renderToStaticMarkup(
+			<StemMarkdownRenderer markdown={`$${deepBraces}$ và $$${deepFracs}$$`} />
+		)
+		expect(deepHtml).toContain("x + 1")
+
+		const explicitDomainViewport = computeInitialMath2DViewport({
+			functions: [{ id: "f1", expression: "x^2 + 10" }],
+			vectors: [],
+			baseXDomain: [0, 20],
+			baseYDomain: [-5, 5]
+		})
+		expect(explicitDomainViewport.xMin).toBe(0)
+		expect(explicitDomainViewport.xMax).toBe(20)
+		expect(explicitDomainViewport.yMin).toBeLessThanOrEqual(10)
+		expect(explicitDomainViewport.yMax).toBeGreaterThanOrEqual(410)
+
+		const changes: Array<string> = []
+		const rendered = render(
+			<StemMarkdownEditor
+				docId="palette-display-math-test"
+				value=""
+				locale="vi"
+				onChange={(next) => {
+					changes.push(next)
+				}}
+			/>
+		)
+		try {
+			const paletteTrigger = rendered.container.querySelector<HTMLButtonElement>(
+				'[data-slot="stem-formula-palette-trigger"]'
+			)
+			expect(paletteTrigger).not.toBeNull()
+			fireEvent.click(paletteTrigger!)
+
+			const displayMathBtn = await waitFor(() => {
+				const el = document.querySelector<HTMLButtonElement>(
+					'[data-slot="stem-palette-cmd-display-math"]'
+				)
+				expect(el).not.toBeNull()
+				return el!
+			})
+			fireEvent.click(displayMathBtn)
+
+			await waitFor(() => {
+				expect(changes.at(-1)).toContain("$$")
+			})
+			expect(changes.at(-1)).toBe("$$\nn = \\frac{m}{M}\n$$")
+		} finally {
+			rendered.unmount()
+		}
+	})
+
+	it("renders \\circ vs degree, \\ce equations, \\xrightarrow, \\cancel, \\boxed, \\underbrace, aligned/orcases, odd roots, code highlighting, MDC blocks, and all 5 P0 STEM fences", () => {
+		expect(evaluateMath2DExpression("x^(1/3)", -8)).toBeCloseTo(-2, 5)
+		expect(evaluateMath2DExpression("cbrt(x)", -27)).toBeCloseTo(-3, 5)
+
+		const formulaHtml = renderToStaticMarkup(
+			<StemMarkdownRenderer
+				markdown={[
+					"Hàm hợp $(f \\circ g)(x)$ và góc $90^\\circ$.",
+					"Phương trình hóa học: $\\ce{2H2 + O2 -> 2H2O}$ và $\\xrightarrow[t^\\circ]{\\text{xt}} \\cancel{x} + \\boxed{y} + \\underbrace{a + b}_{n}$",
+					"$$\\begin{aligned}x &= 1 \\\\ y &= 2\\end{aligned}$$"
+				].join("\n\n")}
+			/>
+		)
+		expect(formulaHtml).toContain("∘")
+		expect(formulaHtml.replace(/<[^>]+>/g, "")).toContain("90°")
+		expect(formulaHtml).toContain('data-math-ce="2H2 + O2 -&gt; 2H2O"')
+		expect(formulaHtml).toContain('data-math-matrix="aligned"')
+		expect(formulaHtml).toContain("line-through")
+
+		const richMd = [
+			"```python",
+			"def solve(n):\n  return n * 2 # double",
+			"```",
+			"",
+			'::spoiler{title="Gợi ý giải nhanh"}',
+			"Dùng bất đẳng thức Cauchy.",
+			"::",
+			"",
+			"::trap-alert{title=\"Sai dấu\"}",
+			"Nhớ đổi chiều bất đẳng thức khi nhân số âm.",
+			"::",
+			"",
+			"```variation-table",
+			JSON.stringify({
+				xValues: ["-\\infty", "0", "+\\infty"],
+				derivativeRow: ["-", "0", "+"],
+				functionRow: [
+					{ text: "+\\infty", trend: "down" },
+					{ text: "-1", trend: "up" },
+					{ text: "+\\infty", trend: "none" }
+				]
+			}),
+			"```",
+			"```logic-tree",
+			JSON.stringify({
+				treeKind: "probability",
+				branches: [{ id: "A", label: "A", weight: "0.5" }]
+			}),
+			"```",
+			"```data-chart",
+			JSON.stringify({
+				categories: ["A", "B"],
+				series: [{ name: "S", values: [3, 7] }]
+			}),
+			"```",
+			"```physics-diagram",
+			JSON.stringify({
+				diagramKind: "free_body",
+				elements: [{ id: "m", kind: "block", label: "m", x: 100, y: 100 }]
+			}),
+			"```",
+			"```chem-diagram",
+			JSON.stringify({
+				diagramKind: "energy_profile",
+				species: [
+					{ id: "R", label: "R", y: 60 },
+					{ id: "P", label: "P", y: 20 }
+				]
+			}),
+			"```"
+		].join("\n")
+
+		const comarkHtml = renderToStaticMarkup(
+			<ComarkMarkdownRenderer markdown={richMd} variant="compact" />
+		)
+		expect(comarkHtml).toContain('data-comark-variant="compact"')
+		expect(comarkHtml).toContain('data-language="python"')
+		expect(comarkHtml).toContain('data-comark-mdc="spoiler"')
+		expect(comarkHtml).toContain('data-comark-mdc="trap-alert"')
+		expect(comarkHtml).toContain('data-stem-block="variation-table"')
+		expect(comarkHtml).toContain('data-stem-block="logic-tree"')
+		expect(comarkHtml).toContain('data-stem-block="data-chart"')
+		expect(comarkHtml).toContain('data-stem-block="physics-diagram"')
+		expect(comarkHtml).toContain('data-stem-block="chem-diagram"')
+	})
+
+	it("aligns mismatched VariationTable rows with asymptotes caption, localizes Comark MDC blocks with prop aliases, formats math-2d legend LaTeX, and renders dihybrid Punnett squares", () => {
+		const vtAndPunnettMd = [
+			"```variation-table",
+			JSON.stringify({
+				xValues: ["-\\infty", "0", "2", "+\\infty"],
+				derivativeRow: ["+", "0", "-", "0", "+"],
+				functionRow: [
+					{ text: "-\\infty", trend: "up" },
+					{ text: "4", trend: "down" },
+					{ text: "0", trend: "up" },
+					{ text: "+\\infty", trend: "none" }
+				],
+				asymptotes: ["TCĐ: x = 1"]
+			}),
+			"```",
+			"```math-2d",
+			JSON.stringify({
+				xDomain: [-2, 2],
+				yDomain: [-1, 5],
+				functions: [{ id: "f1", expression: "x^2", labelLatex: "y = x^2" }],
+				vectors: []
+			}),
+			"```",
+			"```bio-diagram",
+			JSON.stringify({
+				diagramKind: "punnett_square",
+				nodes: [],
+				punnett: { parentA: "AaBb", parentB: "AaBb" }
+			}),
+			"```"
+		].join("\n")
+
+		const stemHtml = renderToStaticMarkup(
+			<StemMarkdownRenderer markdown={vtAndPunnettMd} locale="en" />
+		)
+		expect(stemHtml).toContain("Variation Table")
+		expect(stemHtml).toContain('data-slot="variation-table-asymptotes"')
+		expect(stemHtml).toContain("TCĐ: x = 1")
+		expect(stemHtml).toContain("colspan=")
+		expect(stemHtml).toContain("<sup")
+		expect(stemHtml).not.toContain("y = x^2")
+		expect(stemHtml).toContain('data-bio-punnett="true"')
+		expect(stemHtml).toContain("AABB")
+		expect(stemHtml).toContain("AaBb")
+		expect(stemHtml).toContain("aabb")
+
+		const mdcAliasesMd = [
+			"::spoiler{label=\"Expand walkthrough\"}",
+			"Hidden answer",
+			"::",
+			"",
+			"::step-walkthrough",
+			"::step{n=\"2\" label=\"Simplify\"}",
+			"Cancel terms.",
+			"::",
+			"::",
+			"",
+			"::trap-alert{when=\"Denominator zero\"}",
+			"Check domain first.",
+			"::"
+		].join("\n")
+
+		const comarkEnHtml = renderToStaticMarkup(
+			<ComarkMarkdownRenderer markdown={mdcAliasesMd} locale="en" />
+		)
+		expect(comarkEnHtml).toContain("Expand walkthrough")
+		expect(comarkEnHtml).toContain("Step 2")
+		expect(comarkEnHtml).toContain("Simplify")
+		expect(comarkEnHtml).toContain("Denominator zero")
 	})
 })

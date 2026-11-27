@@ -1476,11 +1476,16 @@ export function stemMarkdownKeymap(): ReadonlyArray<KeyBinding> {
 	]
 }
 
+export type StemToolbarTier = "primary" | "palette"
+export type StemToolbarGroup = "math" | "calculus" | "blocks"
+
 export interface StemMarkdownSnippet {
 	readonly id: string
 	readonly label: string
 	readonly title: Readonly<Record<"vi" | "en", string>>
 	readonly kind: "inline-math" | "display-math" | "math-atom" | "matrix" | "block"
+	readonly toolbarTier: StemToolbarTier
+	readonly toolbarGroup: StemToolbarGroup
 	readonly template: string
 	readonly cursorOffset?: number | undefined
 	readonly commandId?: string | undefined
@@ -1495,6 +1500,8 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 			en: "Inline formula (⌘M)"
 		},
 		kind: "inline-math",
+		toolbarTier: "primary",
+		toolbarGroup: "math",
 		template: "$x$",
 		cursorOffset: 1
 	},
@@ -1506,8 +1513,11 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 			en: "Display math block (⇧⌘M)"
 		},
 		kind: "display-math",
+		toolbarTier: "palette",
+		toolbarGroup: "math",
 		template: "$$x$$",
-		cursorOffset: 2
+		cursorOffset: 2,
+		commandId: "display-math"
 	},
 	{
 		id: "frac",
@@ -1517,31 +1527,11 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 			en: "Insert fraction (a/b)"
 		},
 		kind: "math-atom",
+		toolbarTier: "primary",
+		toolbarGroup: "math",
 		template: "\\frac{a}{b}",
 		cursorOffset: 6,
 		commandId: "frac"
-	},
-	{
-		id: "integral",
-		label: "∫",
-		title: {
-			vi: "Chèn tích phân xác định (∫)",
-			en: "Insert definite integral (∫)"
-		},
-		kind: "math-atom",
-		template: "\\int_{a}^{b} f(x)\\,dx",
-		commandId: "int"
-	},
-	{
-		id: "derivative",
-		label: "d/dx",
-		title: {
-			vi: "Chèn đạo hàm (dy/dx)",
-			en: "Insert derivative (dy/dx)"
-		},
-		kind: "math-atom",
-		template: "\\frac{dy}{dx}",
-		commandId: "diff"
 	},
 	{
 		id: "sqrt",
@@ -1551,6 +1541,8 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 			en: "Insert square root (√x)"
 		},
 		kind: "math-atom",
+		toolbarTier: "primary",
+		toolbarGroup: "math",
 		template: "\\sqrt{x}",
 		cursorOffset: 6,
 		commandId: "sqrt"
@@ -1563,8 +1555,36 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 			en: "Insert exponent (xⁿ)"
 		},
 		kind: "math-atom",
+		toolbarTier: "primary",
+		toolbarGroup: "math",
 		template: "x^{2}",
 		cursorOffset: 3
+	},
+	{
+		id: "integral",
+		label: "∫",
+		title: {
+			vi: "Chèn tích phân xác định (∫)",
+			en: "Insert definite integral (∫)"
+		},
+		kind: "math-atom",
+		toolbarTier: "primary",
+		toolbarGroup: "calculus",
+		template: "\\int_{a}^{b} f(x)\\,dx",
+		commandId: "int"
+	},
+	{
+		id: "derivative",
+		label: "d/dx",
+		title: {
+			vi: "Chèn đạo hàm (dy/dx)",
+			en: "Insert derivative (dy/dx)"
+		},
+		kind: "math-atom",
+		toolbarTier: "primary",
+		toolbarGroup: "calculus",
+		template: "\\frac{dy}{dx}",
+		commandId: "diff"
 	},
 	{
 		id: "summation",
@@ -1574,6 +1594,8 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 			en: "Insert summation (Σ)"
 		},
 		kind: "math-atom",
+		toolbarTier: "palette",
+		toolbarGroup: "calculus",
 		template: "\\sum_{i=1}^{n} a_i",
 		commandId: "sum"
 	},
@@ -1585,6 +1607,8 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 			en: "Insert 2×2 matrix"
 		},
 		kind: "matrix",
+		toolbarTier: "primary",
+		toolbarGroup: "calculus",
 		template: "\\begin{pmatrix} 1 & 0 \\\\ 0 & 1 \\end{pmatrix}",
 		commandId: "matrix"
 	},
@@ -1596,6 +1620,8 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 			en: "Insert chemical formula (H₂O)"
 		},
 		kind: "math-atom",
+		toolbarTier: "palette",
+		toolbarGroup: "blocks",
 		template: "\\mathrm{H_2O}",
 		cursorOffset: 8,
 		commandId: "chem"
@@ -1608,6 +1634,8 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 			en: "Insert reaction arrow (→)"
 		},
 		kind: "math-atom",
+		toolbarTier: "palette",
+		toolbarGroup: "blocks",
 		template: "\\rightarrow",
 		cursorOffset: 11,
 		commandId: "arrow"
@@ -1620,6 +1648,8 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 			en: "Insert 2D math graph block"
 		},
 		kind: "block",
+		toolbarTier: "palette",
+		toolbarGroup: "blocks",
 		template:
 			'```math-2d\n{"_tag":"math-2d","functions":[{"id":"f1","expression":"x^2 - 2*x"}]}\n```',
 		commandId: "math-2d"
@@ -1632,11 +1662,16 @@ export const STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> = [
 			en: "Insert 2D chemical structure block"
 		},
 		kind: "block",
+		toolbarTier: "palette",
+		toolbarGroup: "blocks",
 		template:
 			'```chem-2d\n{"_tag":"chem-2d","smiles":"CCO","label":"Ethanol"}\n```',
 		commandId: "chem-2d"
 	}
 ]
+
+export const PRIMARY_STEM_MARKDOWN_SNIPPETS: ReadonlyArray<StemMarkdownSnippet> =
+	STEM_MARKDOWN_SNIPPETS.filter((snippet) => snippet.toolbarTier === "primary")
 
 function shouldPrependSpaceInMath(
 	doc: string,

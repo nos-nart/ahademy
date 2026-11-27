@@ -211,6 +211,18 @@ export function parseStemMathTemplate(
 
 export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 	{
+		id: "display-math",
+		label: { vi: "Khối công thức (⇧⌘M)", en: "Display Math Block (⇧⌘M)" },
+		category: "algebra",
+		triggers: ["display", "display-math", "equation", "blockmath"],
+		previewKind: "glyph",
+		previewGlyph: "$$",
+		signature: "$$...$$",
+		kind: "display-math",
+		rawTemplate: "${1:n = \\frac{m}{M}}",
+		excludeFromPalette: true
+	},
+	{
 		id: "divide",
 		label: { vi: "Chia", en: "Divide" },
 		category: "algebra",
