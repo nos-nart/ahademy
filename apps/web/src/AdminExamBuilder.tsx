@@ -8,6 +8,7 @@ import {
 	parseDocxMockExam,
 	parsePdfExamArchive,
 	resizeExamQuestionSections,
+	SELECTABLE_STEM_SUBJECTS,
 	type Subject,
 	SUBJECT_VI_LABELS
 } from "@ahademy/domain"
@@ -28,6 +29,7 @@ import {
 	FileUploadList,
 	type FileWithPreview,
 	Input,
+	sanitizeStemMarkdownUrl,
 	Select,
 	Skeleton,
 	StemMarkdownRenderer
@@ -56,15 +58,7 @@ export {
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const
 const STATEMENT_KEYS = ["a", "b", "c", "d"] as const
-const ALL_SUBJECTS: ReadonlyArray<Subject> = [
-	"math",
-	"physics",
-	"chemistry",
-	"biology",
-	"informatics",
-	"technology",
-	"natural_science"
-]
+const ALL_SUBJECTS: ReadonlyArray<Subject> = SELECTABLE_STEM_SUBJECTS
 
 function estimateBase64Bytes(dataUrl: string): number {
 	const commaIdx = dataUrl.indexOf(",")
@@ -147,16 +141,7 @@ async function cropDataUrlRegionToWebp(
 		typeof Image === "undefined" ||
 		!pageDataUrl.startsWith("data:image/")
 	) {
-		const svgW = Math.max(1, Math.round(normW * 1000))
-		const svgH = Math.max(1, Math.round(normH * 1414))
-		const svgX = Math.round(normX * 1000)
-		const svgY = Math.round(normY * 1414)
-		const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${String(svgX)} ${String(svgY)} ${String(svgW)} ${String(svgH)}"><image href="${pageDataUrl}" width="1000" height="1414"/></svg>`
-		const encoded =
-			typeof Buffer !== "undefined"
-				? Buffer.from(svg, "utf8").toString("base64")
-				: btoa(svg)
-		return `data:image/svg+xml;base64,${encoded}`
+		return pageDataUrl.startsWith("data:image/") ? pageDataUrl : ""
 	}
 
 	return new Promise((resolve) => {
@@ -1447,14 +1432,20 @@ export function AdminExamBuilder({
 								data-slot="pdf-exam-pages"
 								className="mb-6 space-y-4 border-b-2 border-border pb-6"
 							>
-								{activeExam.pageImages.map((pageUrl, pageIdx) => (
-									<img
-										key={`pdf-page-${String(pageIdx + 1)}`}
-										src={pageUrl}
-										alt={`Trang đề thi PDF ${String(pageIdx + 1)}`}
-										className="mx-auto max-w-full rounded border border-border"
-									/>
-								))}
+								{activeExam.pageImages.map((pageUrl, pageIdx) => {
+									const safePageUrl = sanitizeStemMarkdownUrl(pageUrl, "image")
+									if (safePageUrl === null) {
+										return null
+									}
+									return (
+										<img
+											key={`pdf-page-${String(pageIdx + 1)}`}
+											src={safePageUrl}
+											alt={`Trang đề thi PDF ${String(pageIdx + 1)}`}
+											className="mx-auto max-w-full rounded border border-border"
+										/>
+									)
+								})}
 							</div>
 						) : null}
 

@@ -127,10 +127,19 @@ describe("AdminExamBuilder .docx ingestion, publish action, and seamless paper s
 				sectionCounts: { part1Count: 12, part2Count: 4, part3Count: 6 }
 			}
 		)
+		const firstQuestion = rawPdfExam.questions[0]!
 		const resolved = await resolvePdfCropPlaceholdersInExam({
 			...rawPdfExam,
+			questions: [
+				{
+					...firstQuestion,
+					promptMarkdown: `${firstQuestion.promptMarkdown}\n\n{{PDF_CROP:0:0.1:0.2:0.8:0.3}}`
+				},
+				...rawPdfExam.questions.slice(1)
+			],
 			pageImages: ["data:image/jpeg;base64,/9j/4AAQSkZJRg=="]
 		})
+		expect(resolved.croppedFigureCount).toBe(1)
 
 		const html = renderToStaticMarkup(
 			<AdminExamBuilder exam={resolved.exam} defaultAnswerKeyDialogOpen />
@@ -145,6 +154,10 @@ describe("AdminExamBuilder .docx ingestion, publish action, and seamless paper s
 		expect(html).toContain('data-slot="save-answer-key-dialog-button"')
 		expect(html).not.toContain('data-slot="answer-key-textarea"')
 		expect(html).toContain('data-slot="toggle-pdf-pages-preview"')
+		expect(html).toContain("<img")
+		expect(html).toContain('src="data:image/jpeg;base64,/9j/4AAQSkZJRg=="')
+		expect(html).not.toContain("data:image/svg+xml")
+		expect(html).not.toContain("stem-markdown-blocked-image")
 		expect(
 			html.match(/data-slot="paper-question-item"/g) ?? []
 		).toHaveLength(22)

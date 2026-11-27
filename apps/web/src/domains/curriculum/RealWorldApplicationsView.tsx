@@ -7,6 +7,7 @@ import {
 	formatSubjectLabel,
 	QuestionId,
 	resolveRealWorldArticleMarkdown,
+	SELECTABLE_STEM_SUBJECTS,
 	type Subject,
 	SUBJECT_VI_LABELS
 } from "@ahademy/domain"
@@ -38,20 +39,16 @@ import {
 	type UseStore
 } from "idb-keyval"
 import { Search } from "lucide-react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { type AhademyLocale, useI18n } from "../../i18n"
-import { storageServiceImplementation } from "../../shared/storage-service-live"
+import {
+	isBrowserIndexedDbAvailable,
+	storageServiceImplementation
+} from "../../shared/storage-service-live"
 import { fetchConceptPackByIdFromRpc } from "./atoms"
 
-const APPLICATION_FILTER_SUBJECTS: ReadonlyArray<Subject> = [
-	"math",
-	"physics",
-	"chemistry",
-	"biology",
-	"natural_science",
-	"informatics",
-	"technology"
-]
+const APPLICATION_FILTER_SUBJECTS: ReadonlyArray<Subject> =
+	SELECTABLE_STEM_SUBJECTS
 
 const ApplicationsViewModeSchema = Schema.Literals(["grid", "stack"])
 export type ApplicationsViewMode = typeof ApplicationsViewModeSchema.Type
@@ -69,7 +66,7 @@ let cachedApplicationsViewMode: ApplicationsViewMode | undefined
 let preferencesIdbStore: UseStore | undefined
 
 function getPreferencesIdbStore(): UseStore | undefined {
-	if (!("indexedDB" in globalThis) || globalThis.indexedDB === undefined) {
+	if (!isBrowserIndexedDbAvailable()) {
 		return undefined
 	}
 	if (preferencesIdbStore === undefined) {
@@ -160,7 +157,7 @@ export interface ApplicationArticleReactionState {
 	readonly userReacted: Readonly<Record<ApplicationReactionKind, boolean>>
 }
 
-const APPLICATION_REACTIONS_STORAGE_KEY =
+export const APPLICATION_REACTIONS_STORAGE_KEY =
 	"ahademy:application-reactions:v2"
 
 function getDefaultReactionState(): ApplicationArticleReactionState {
@@ -647,12 +644,15 @@ export function RealWorldApplicationsView({
 		void saveApplicationsViewModePreference(nextMode)
 	}
 
+	const packsRef = useRef(packs)
+	packsRef.current = packs
+
 	useEffect(() => {
 		if (selectedArticleConceptId === undefined) {
 			return
 		}
 		let cancelled = false
-		const fallbackPack = packs.find(
+		const fallbackPack = packsRef.current.find(
 			(item) => item.conceptId === selectedArticleConceptId
 		)
 		void fetchConceptPackByIdFromRpc(
@@ -660,16 +660,22 @@ export function RealWorldApplicationsView({
 			fallbackPack
 		).then((resolved) => {
 			if (!cancelled && resolved !== undefined) {
-				setFetchedPacksById((prev) => ({
-					...prev,
-					[resolved.conceptId]: resolved
-				}))
+				setFetchedPacksById((prev) => {
+					const existing = prev[resolved.conceptId]
+					if (existing !== undefined && existing.version > resolved.version) {
+						return prev
+					}
+					return {
+						...prev,
+						[resolved.conceptId]: resolved
+					}
+				})
 			}
 		})
 		return () => {
 			cancelled = true
 		}
-	}, [selectedArticleConceptId, packs])
+	}, [selectedArticleConceptId])
 
 	const getReactionStateForConcept = (
 		conceptId: string
@@ -752,8 +758,12 @@ export function RealWorldApplicationsView({
 					if (basePack === undefined) {
 						return undefined
 					}
+					const fetchedPack = fetchedPacksById[selectedArticleConceptId]
 					return {
-						pack: fetchedPacksById[selectedArticleConceptId] ?? basePack,
+						pack:
+							fetchedPack !== undefined && fetchedPack.version >= basePack.version
+								? fetchedPack
+								: basePack,
 						index: idx
 					}
 				})()

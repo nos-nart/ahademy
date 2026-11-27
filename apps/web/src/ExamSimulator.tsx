@@ -10,7 +10,8 @@ import {
 	type QuestionAiCoachingRequest,
 	QuestionId,
 	SUBJECT_VI_LABELS,
-	type TutorCoachingStyle
+	type TutorCoachingStyle,
+	validateThptPart3GridInput
 } from "@ahademy/domain"
 import {
 	announceStatus,
@@ -19,25 +20,25 @@ import {
 	ButtonGroup,
 	Card,
 	CardContent,
-	CardDescription,
 	CardHeader,
 	CardTitle,
 	ConfirmAlertDialog,
 	Empty,
 	Input,
 	Skeleton,
+	sanitizeStemMarkdownUrl,
 	StemMarkdownRenderer,
 	SubjectIcon,
 	UiDrawer
 } from "@ahademy/ui"
-import { useAtomSet } from "@effect/atom-react"
+import { useAtom, useAtomSet } from "@effect/atom-react"
 import {
 	createMachineContext,
 	MachineState,
 	useMachineResult
 } from "@typeonce/effect-machine-react"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
-import { AsyncResult } from "effect/reactivity"
+import { AsyncResult, Atom } from "effect/reactivity"
 import { PenTool, Sparkles } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
@@ -398,13 +399,13 @@ function InProgressView({
 
 	const announced5mRef = useRef(false)
 	const announced1mRef = useRef(false)
-
-	useEffect(() => {
-		const interval = setInterval(() => {
-			send(ExamSimulatorEvents.TickTimer({ elapsedSeconds: 1 }))
-		}, 1000)
-		return () => clearInterval(interval)
-	}, [send])
+	const sanitizedPageImages = useMemo(
+		() =>
+			(exam.pageImages ?? [])
+				.map((pageUrl) => sanitizeStemMarkdownUrl(pageUrl, "image"))
+				.filter((url): url is string => url !== null),
+		[exam.pageImages]
+	)
 
 	if (remainingSeconds <= 300 && remainingSeconds > 60 && !announced5mRef.current) {
 		announced5mRef.current = true
@@ -568,7 +569,7 @@ function InProgressView({
 					<p className="mt-1 text-xs text-muted-foreground">
 						Thời gian làm bài: {Math.round(exam.durationSeconds / 60)} phút
 					</p>
-					{exam.pageImages !== undefined && exam.pageImages.length > 0 ? (
+					{sanitizedPageImages.length > 0 ? (
 						<div className="mt-3 flex justify-center">
 							<Button
 								type="button"
@@ -579,20 +580,18 @@ function InProgressView({
 							>
 								{showPdfPages
 									? "Ẩn trang đề gốc PDF"
-									: `Xem trang đề gốc PDF (${String(exam.pageImages.length)} trang)`}
+									: `Xem trang đề gốc PDF (${String(sanitizedPageImages.length)} trang)`}
 							</Button>
 						</div>
 					) : null}
 				</div>
 
-				{exam.pageImages !== undefined &&
-				exam.pageImages.length > 0 &&
-				showPdfPages ? (
+				{sanitizedPageImages.length > 0 && showPdfPages ? (
 					<div
 						data-slot="pdf-exam-pages"
 						className="mb-6 space-y-4 border-b-2 border-border pb-6"
 					>
-						{exam.pageImages.map((pageUrl, pageIdx) => (
+						{sanitizedPageImages.map((pageUrl, pageIdx) => (
 							<img
 								key={`student-pdf-page-${String(pageIdx + 1)}`}
 								src={pageUrl}
@@ -813,13 +812,16 @@ function InProgressView({
 														}
 													})
 												)
+											const rawVal = shortAnswer?.rawText ?? ""
+											const gridValidation = validateThptPart3GridInput(rawVal)
 											return (
-												<div className="max-w-xs">
+												<div className="max-w-xs space-y-1.5">
 													<Input
 														key={sr.questionId}
+														data-slot="exam-short-answer-input"
 														aria-label={t.exam.shortAnswerAria}
 														placeholder={t.exam.shortAnswerPlaceholder}
-														defaultValue={shortAnswer?.rawText ?? ""}
+														defaultValue={rawVal}
 														onChange={(event) =>
 															dispatchShortAnswer(event.currentTarget.value)
 														}
@@ -827,6 +829,22 @@ function InProgressView({
 															dispatchShortAnswer(event.currentTarget.value)
 														}
 													/>
+													{rawVal.trim().length > 0 ? (
+														<p
+															data-slot="part3-grid-hint"
+															className={
+																gridValidation.isValid
+																	? "text-[11px] text-muted-foreground"
+																	: "text-[11px] font-medium text-destructive"
+															}
+														>
+															{gridValidation.isValid
+																? t.conceptReader.part3GridValid
+																: gridValidation.reason === "exceeds_4_chars"
+																	? t.conceptReader.part3GridTooLong
+																	: t.conceptReader.part3GridInvalid}
+														</p>
+													) : null}
 												</div>
 											)
 										}
@@ -896,6 +914,17 @@ function ExamSimulatorInteractive({
 	const answers = rootSnapshot?.answers ?? []
 	const flaggedQuestionIds = rootSnapshot?.flaggedQuestionIds ?? []
 	const remainingSeconds = rootSnapshot?.remainingSeconds ?? exam.durationSeconds
+	const wallRemainingOverrideAtom = useMemo(
+		() => Atom.make<number | null>(null),
+		[]
+	)
+	const [wallRemainingOverride, setWallRemainingOverride] = useAtom(
+		wallRemainingOverrideAtom
+	)
+	const effectiveRemainingSeconds =
+		wallRemainingOverride !== null
+			? Math.min(remainingSeconds, wallRemainingOverride)
+			: remainingSeconds
 
 	const ensureSubmissionRecorded = () => {
 		if (hasRecordedSubmissionRef.current) {
@@ -905,6 +934,8 @@ function ExamSimulatorInteractive({
 		recordSubmittedExamAsCommunityVotesInAtoms(registry, exam, answers)
 		recordSubmittedExamInProgressAtoms(registry, exam, answers)
 	}
+	const ensureSubmissionRecordedRef = useRef(ensureSubmissionRecorded)
+	ensureSubmissionRecordedRef.current = ensureSubmissionRecorded
 
 	useEffect(() => {
 		if (rootSnapshot?.scoreSummary !== undefined) {
@@ -915,6 +946,84 @@ function ExamSimulatorInteractive({
 	const activeMachinePath = AsyncResult.isSuccess(machineResult)
 		? machineResult.value.state.path
 		: undefined
+	const isTimerActive =
+		initialState === "InProgress" ||
+		activeMachinePath === "InProgress" ||
+		activeMachinePath === "Submitting"
+	const segmentStartMsRef = useRef<number | null>(null)
+	const segmentStartRemainingRef = useRef<number>(remainingSeconds)
+	const lastSentTargetRemainingRef = useRef<number>(remainingSeconds)
+	const activePathRef = useRef<string | undefined>(activeMachinePath)
+	const prevPathRef = useRef<string | undefined>(activeMachinePath)
+	const latestMachineRemainingRef = useRef<number>(remainingSeconds)
+	activePathRef.current = activeMachinePath
+	latestMachineRemainingRef.current = remainingSeconds
+
+	useEffect(() => {
+		if (!isTimerActive) {
+			segmentStartMsRef.current = null
+			prevPathRef.current = activeMachinePath
+			setWallRemainingOverride(null)
+			return
+		}
+
+		if (segmentStartMsRef.current === null) {
+			segmentStartMsRef.current = Date.now()
+			segmentStartRemainingRef.current = latestMachineRemainingRef.current
+			lastSentTargetRemainingRef.current = latestMachineRemainingRef.current
+		}
+
+		const syncTick = () => {
+			if (segmentStartMsRef.current === null) {
+				return
+			}
+			const now = Date.now()
+			const wallElapsed = Math.max(
+				0,
+				Math.floor((now - segmentStartMsRef.current) / 1000)
+			)
+			const targetRemaining = Math.max(
+				0,
+				segmentStartRemainingRef.current - wallElapsed
+			)
+			const currentPath =
+				initialState === "InProgress" ? "InProgress" : activePathRef.current
+			if (currentPath === "InProgress") {
+				const delta = lastSentTargetRemainingRef.current - targetRemaining
+				if (delta > 0) {
+					lastSentTargetRemainingRef.current = targetRemaining
+					send(ExamSimulatorEvents.TickTimer({ elapsedSeconds: delta }))
+				}
+				return
+			}
+			if (currentPath === "Submitting") {
+				const delta = lastSentTargetRemainingRef.current - targetRemaining
+				if (delta > 0) {
+					lastSentTargetRemainingRef.current = targetRemaining
+					send(ExamSimulatorEvents.TickTimer({ elapsedSeconds: delta }))
+				}
+				setWallRemainingOverride(targetRemaining)
+				if (targetRemaining === 0) {
+					ensureSubmissionRecordedRef.current()
+					send(ExamSimulatorEvents.FinalizeSubmission())
+				}
+			}
+		}
+
+		if (
+			prevPathRef.current === "Submitting" &&
+			activeMachinePath === "InProgress"
+		) {
+			lastSentTargetRemainingRef.current = latestMachineRemainingRef.current
+			setWallRemainingOverride(null)
+			syncTick()
+		}
+		prevPathRef.current = activeMachinePath
+
+		const interval = setInterval(syncTick, 1000)
+		return () => clearInterval(interval)
+	}, [isTimerActive, activeMachinePath, initialState, send, setWallRemainingOverride])
+
 	const isExamRunning =
 		initialState === "InProgress" ||
 		activeMachinePath === "InProgress" ||
@@ -1004,7 +1113,7 @@ function ExamSimulatorInteractive({
 					}
 					answers={answers}
 					flaggedQuestionIds={flaggedQuestionIds}
-					remainingSeconds={remainingSeconds}
+					remainingSeconds={effectiveRemainingSeconds}
 					onAskAiAboutQuestion={onAskAiAboutQuestion}
 				/>
 			) : (
@@ -1130,7 +1239,7 @@ function ExamSimulatorInteractive({
 								activeQuestionId={value.activeQuestionId}
 								answers={answers}
 								flaggedQuestionIds={flaggedQuestionIds}
-								remainingSeconds={remainingSeconds}
+								remainingSeconds={effectiveRemainingSeconds}
 								onAskAiAboutQuestion={onAskAiAboutQuestion}
 							/>
 						)}
@@ -1162,7 +1271,7 @@ function ExamSimulatorInteractive({
 					</MachineState>
 
 					<MachineState machine={machine} path="Submitting" inactive={null}>
-						{() => {
+						{({ value }) => {
 							const answeredCount = answers.length
 							const totalCount = exam.questions.length
 							const unansweredCount = Math.max(0, totalCount - answeredCount)
@@ -1174,25 +1283,36 @@ function ExamSimulatorInteractive({
 								flaggedCount
 							)
 							return (
-								<ConfirmAlertDialog
-									open
-									onOpenChange={(nextOpen) => {
-										if (!nextOpen) {
-											send(ExamSimulatorEvents.CancelSubmission())
-										}
-									}}
-									title={t.exam.confirmSubmitTitle}
-									description={`${t.exam.confirmSubmitBody} ${statsText}`}
-									cancelLabel={t.exam.cancelSubmitButton}
-									confirmLabel={t.exam.confirmSubmitButton}
-									confirmVariant="default"
-									agentConfirm="Submits and grades the active mock exam"
-									testSlot="exam-submit-confirm-dialog"
-									onConfirm={() => {
-										ensureSubmissionRecorded()
-										send(ExamSimulatorEvents.FinalizeSubmission())
-									}}
-								/>
+								<>
+									<InProgressView
+										exam={exam}
+										mode={mode}
+										activeQuestionId={value.activeQuestionId}
+										answers={answers}
+										flaggedQuestionIds={flaggedQuestionIds}
+										remainingSeconds={effectiveRemainingSeconds}
+										onAskAiAboutQuestion={onAskAiAboutQuestion}
+									/>
+									<ConfirmAlertDialog
+										open
+										onOpenChange={(nextOpen) => {
+											if (!nextOpen) {
+												send(ExamSimulatorEvents.CancelSubmission())
+											}
+										}}
+										title={t.exam.confirmSubmitTitle}
+										description={`${t.exam.confirmSubmitBody} ${statsText}`}
+										cancelLabel={t.exam.cancelSubmitButton}
+										confirmLabel={t.exam.confirmSubmitButton}
+										confirmVariant="default"
+										agentConfirm="Submits and grades the active mock exam"
+										testSlot="exam-submit-confirm-dialog"
+										onConfirm={() => {
+											ensureSubmissionRecorded()
+											send(ExamSimulatorEvents.FinalizeSubmission())
+										}}
+									/>
+								</>
 							)
 						}}
 					</MachineState>
@@ -1437,6 +1557,40 @@ function ExamSimulatorInteractive({
 										<StemMarkdownRenderer
 											markdown={inspected.explanationMarkdown}
 										/>
+										{inspected._tag === "TrueFalseClusterQuestion" ? (
+											<div
+												data-slot="exam-tf-statement-explanations"
+												className="space-y-2 rounded border border-border bg-muted/15 p-3 text-xs"
+											>
+												{inspected.statements.map((stmt, stmtIdx) => {
+													const stmtKey = STATEMENT_KEYS[stmtIdx] ?? "a"
+													return (
+														<div
+															key={`${inspected.questionId}-review-stmt-${stmtIdx}`}
+															className="space-y-1 border-b border-border/50 pb-2 last:border-b-0 last:pb-0"
+														>
+															<div className="flex items-center gap-2 font-semibold text-foreground">
+																<span>{stmtKey})</span>
+																<Badge variant="outline">
+																	{stmt.isTrue
+																		? t.exam.trueButton
+																		: t.exam.falseButton}
+																</Badge>
+															</div>
+															<StemMarkdownRenderer markdown={stmt.textMarkdown} />
+															{stmt.explanationMarkdown !== undefined &&
+															stmt.explanationMarkdown.trim().length > 0 ? (
+																<div className="pl-3 text-muted-foreground">
+																	<StemMarkdownRenderer
+																		markdown={stmt.explanationMarkdown}
+																	/>
+																</div>
+															) : null}
+														</div>
+													)
+												})}
+											</div>
+										) : null}
 										<QuestionAiCoachingBar
 											key={inspected.questionId}
 											question={inspected}

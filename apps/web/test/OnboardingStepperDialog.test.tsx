@@ -250,7 +250,7 @@ describe("Onboarding Stepper Dialog", () => {
 		expect(
 			document
 				.querySelector(
-					'[data-slot="onboarding-subject-pill"][data-subject="natural_science"]'
+					'[data-slot="onboarding-subject-pill"][data-subject="informatics"]'
 				)
 				?.getAttribute("aria-pressed")
 		).toBe("true")
@@ -261,13 +261,23 @@ describe("Onboarding Stepper Dialog", () => {
 				)
 				?.getAttribute("aria-pressed")
 		).toBe("false")
+		expect(
+			document.querySelector(
+				'[data-slot="onboarding-subject-pill"][data-subject="natural_science"]'
+			)
+		).toBeNull()
+		expect(
+			document.querySelector(
+				'[data-slot="onboarding-subject-pill"][data-subject="technology"]'
+			)
+		).toBeNull()
 
-		const informaticsBtn = document.querySelector<HTMLButtonElement>(
-			'[data-slot="onboarding-subject-pill"][data-subject="informatics"]'
+		const physicsBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="onboarding-subject-pill"][data-subject="physics"]'
 		)
-		expect(informaticsBtn).toBeTruthy()
-		if (informaticsBtn !== null) {
-			fireEvent.click(informaticsBtn)
+		expect(physicsBtn).toBeTruthy()
+		if (physicsBtn !== null) {
+			fireEvent.click(physicsBtn)
 		}
 
 		const submitBtn = document.querySelector<HTMLButtonElement>(
@@ -294,8 +304,8 @@ describe("Onboarding Stepper Dialog", () => {
 		expect(updatedProfile?.schoolName).toBe(chosenSchoolName)
 		expect(updatedProfile?.focusSubjects).toEqual([
 			"math",
-			"natural_science",
-			"informatics"
+			"informatics",
+			"physics"
 		])
 		expect(updatedProfile?.onboardingCompleted).toBe(true)
 	})

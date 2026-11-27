@@ -293,6 +293,14 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		expect(html).toContain('data-slot="byok-import-selected-questions"')
 		expect(html).toContain('data-slot="byok-import-all-questions"')
 		expect(html).toContain('data-slot="byok-question-queue"')
+		expect(html).toContain('data-tree-item-id="subject:math"')
+		expect(html).toContain('data-tree-item-id="subject:physics"')
+		expect(html).toContain('data-tree-item-id="subject:chemistry"')
+		expect(html).toContain('data-tree-item-id="subject:biology"')
+		expect(html).toContain('data-tree-item-id="subject:informatics"')
+		expect(html).toContain('data-tree-item-id="subject:general"')
+		expect(html).not.toContain('data-subject="natural_science"')
+		expect(html).not.toContain('data-subject="technology"')
 		expect(html).toContain('data-slot="byok-delete-thread-button"')
 		expect(html).toContain('data-slot="byok-socratic-hints"')
 		expect(html).toContain('data-slot="byok-common-trap-warning"')
@@ -314,10 +322,13 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 			/>
 		)
 		expect(openRouterDialogHtml).toContain("openrouter/free")
-		expect(openRouterDialogHtml).toContain("google/gemma-4-31b-it:free")
 		expect(openRouterDialogHtml).toContain(
-			"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+			"nvidia/nemotron-3-ultra-550b-a55b:free"
 		)
+		expect(openRouterDialogHtml).toContain("nvidia/nemotron-3.5-super-vl:free")
+		expect(openRouterDialogHtml).toContain("google/gemma-4-31b-it:free")
+		expect(openRouterDialogHtml).toContain("inclusionai/ling-3.2-flash:free")
+		expect(openRouterDialogHtml).toContain("particle-ai/particle-1:free")
 		expect(openRouterDialogHtml).toContain('data-slot="byok-openrouter-free-guide"')
 		expect(openRouterDialogHtml).not.toContain("rounded-lg")
 		expect(openRouterDialogHtml).not.toContain("rounded-md")

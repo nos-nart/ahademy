@@ -3,6 +3,7 @@ import {
 	type CommunityAnalogyRecord,
 	type ConceptId,
 	type HelpfulVoteTargetType,
+	type LessonFeedbackReason,
 	ReplyId,
 	recordCommunityXpActivity,
 	type TeacherVerificationRequestRecord,
@@ -42,6 +43,17 @@ export interface CommunityViewData {
 		| undefined
 	readonly endorsedReplyIds?: ReadonlyArray<string> | undefined
 	readonly votedHelpfulKeys?: ReadonlyArray<string> | undefined
+	readonly lessonHelpfulCountsById?:
+		| Readonly<Record<string, number>>
+		| undefined
+	readonly lessonFeedbackByConceptId?:
+		| Readonly<
+				Record<
+					string,
+					{ readonly helpfulCount: number; readonly unhelpfulCount: number }
+				>
+		  >
+		| undefined
 }
 
 export const COMMUNITY_STATE_STORAGE_KEY = "ahademy:community-state:v1"
@@ -53,7 +65,9 @@ export const EMPTY_COMMUNITY_VIEW_DATA: CommunityViewData = {
 	moderationUsers: [],
 	teacherVerificationRequests: [],
 	endorsedReplyIds: [],
-	votedHelpfulKeys: []
+	votedHelpfulKeys: [],
+	lessonHelpfulCountsById: {},
+	lessonFeedbackByConceptId: {}
 }
 
 export function loadCommunityStateFromStorage(): CommunityViewData {
@@ -127,6 +141,7 @@ export function createCommunityThreadInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	input: {
 		readonly category: ThreadCategory
+		readonly conceptId?: ConceptId | undefined
 		readonly title: string
 		readonly bodyMarkdown: string
 	}
@@ -148,6 +163,7 @@ export function createCommunityThreadInAtoms(
 			threadId: ThreadId.makeUnsafe(`thread-${createdAtEpochMs}`),
 			authorId,
 			category: input.category,
+			...(input.conceptId !== undefined ? { conceptId: input.conceptId } : {}),
 			title: input.title,
 			bodyMarkdown: input.bodyMarkdown,
 			replyCount: 0,
@@ -159,6 +175,7 @@ export function createCommunityThreadInAtoms(
 	dispatchAhademyRpc("CreateThread", {
 		authorId,
 		category: input.category,
+		...(input.conceptId !== undefined ? { conceptId: input.conceptId } : {}),
 		title: input.title,
 		bodyMarkdown: input.bodyMarkdown,
 		createdAtEpochMs
@@ -341,6 +358,21 @@ export function castCommunityHelpfulVoteInAtoms(
 		return
 	}
 
+	if (targetType === "concept_lesson") {
+		const prevCounts = current.lessonHelpfulCountsById ?? {}
+		const nextState: CommunityViewData = {
+			...current,
+			votedHelpfulKeys: [...existingVotes, voteKey],
+			lessonHelpfulCountsById: {
+				...prevCounts,
+				[targetId]: (prevCounts[targetId] ?? 0) + 1
+			}
+		}
+		saveCommunityStateToStorage(nextState)
+		registry.set(communityStateAtom, AsyncResult.success(nextState))
+		return
+	}
+
 	const nextState: CommunityViewData = {
 		...current,
 		votedHelpfulKeys: [...existingVotes, voteKey],
@@ -358,6 +390,89 @@ export function castCommunityHelpfulVoteInAtoms(
 			count: 1
 		})
 	)
+}
+
+export function getLessonHelpfulCountFromCommunity(
+	data: CommunityViewData,
+	conceptId: string
+): number {
+	return (
+		data.lessonHelpfulCountsById?.[conceptId] ??
+		data.lessonFeedbackByConceptId?.[conceptId]?.helpfulCount ??
+		0
+	)
+}
+
+export const EMPTY_LESSON_FOOTER_UI_STATE = {
+	voteState: "idle" as "idle" | "helpful" | "unhelpful",
+	selectedReason: "unclear_explanation" as LessonFeedbackReason,
+	comment: "",
+	submitted: false
+}
+
+export const lessonFooterUiAtomFamily = Atom.family((_resetKey: string) =>
+	Atom.make(EMPTY_LESSON_FOOTER_UI_STATE)
+)
+
+export function submitLessonFeedbackInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	input: {
+		readonly conceptId: ConceptId
+		readonly isHelpful: boolean
+		readonly reason?: LessonFeedbackReason | undefined
+		readonly commentMarkdown?: string | undefined
+	}
+): void {
+	const current = AsyncResult.getOrElse(
+		registry.get(communityStateAtom),
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	const existingVotes = current.votedHelpfulKeys ?? []
+	const helpfulVoteKey = `concept_lesson:${input.conceptId}`
+	if (input.isHelpful && existingVotes.includes(helpfulVoteKey)) {
+		return
+	}
+	const prevFeedback = current.lessonFeedbackByConceptId?.[input.conceptId] ?? {
+		helpfulCount: current.lessonHelpfulCountsById?.[input.conceptId] ?? 0,
+		unhelpfulCount: 0
+	}
+	const prevHelpfulCounts = current.lessonHelpfulCountsById ?? {}
+	const nextHelpfulCount = input.isHelpful
+		? prevFeedback.helpfulCount + 1
+		: prevFeedback.helpfulCount
+	const nextUnhelpfulCount = input.isHelpful
+		? prevFeedback.unhelpfulCount
+		: prevFeedback.unhelpfulCount + 1
+
+	const nextState: CommunityViewData = {
+		...current,
+		...(input.isHelpful
+			? {
+					votedHelpfulKeys: [...existingVotes, helpfulVoteKey],
+					lessonHelpfulCountsById: {
+						...prevHelpfulCounts,
+						[input.conceptId]: (prevHelpfulCounts[input.conceptId] ?? 0) + 1
+					}
+				}
+			: {}),
+		lessonFeedbackByConceptId: {
+			...(current.lessonFeedbackByConceptId ?? {}),
+			[input.conceptId]: {
+				helpfulCount: nextHelpfulCount,
+				unhelpfulCount: nextUnhelpfulCount
+			}
+		}
+	}
+	saveCommunityStateToStorage(nextState)
+	registry.set(communityStateAtom, AsyncResult.success(nextState))
+	dispatchAhademyRpc("SubmitLessonFeedback", {
+		conceptId: input.conceptId,
+		isHelpful: input.isHelpful,
+		...(input.reason !== undefined ? { reason: input.reason } : {}),
+		...(input.commentMarkdown !== undefined
+			? { commentMarkdown: input.commentMarkdown }
+			: {})
+	})
 }
 
 export function endorseCommunityReplyAsTeacherInAtoms(

@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vite-plus/test"
-import { AuthLoginScreen } from "../src/domains/identity/AuthLoginScreen"
+import {
+	AuthLoginScreen,
+	sanitizeInternalRedirectPath
+} from "../src/domains/identity/AuthLoginScreen"
 import { AhademyI18nProvider } from "../src/i18n"
 import { createAhademyMemoryRouter } from "../src/router"
 
@@ -240,5 +243,132 @@ describe("AuthLoginScreen real AuthApiClient wiring and fail-closed async admin 
 		})
 		await adminRouter.load()
 		expect(adminRouter.state.location.pathname).toBe("/admin/lessons")
+	})
+
+	it("blocks external, protocol-relative, backslash, and control-character redirect targets across sanitizeInternalRedirectPath, AuthLoginScreen, and /login router search", async () => {
+		expect(sanitizeInternalRedirectPath("https://evil.example/steal")).toBe("/")
+		expect(sanitizeInternalRedirectPath("//evil.example/steal")).toBe("/")
+		expect(sanitizeInternalRedirectPath("/\\evil.example")).toBe("/")
+		expect(sanitizeInternalRedirectPath("javascript:alert(1)")).toBe("/")
+		expect(sanitizeInternalRedirectPath("/exam\r\nSet-Cookie:evil=1")).toBe("/")
+		expect(sanitizeInternalRedirectPath(null)).toBe("/")
+		expect(sanitizeInternalRedirectPath("  /exam?mode=challenge  ")).toBe(
+			"/exam?mode=challenge"
+		)
+		expect(sanitizeInternalRedirectPath("/studio/mindmap")).toBe(
+			"/studio/mindmap"
+		)
+
+		const hostileLoginRouter = createAhademyMemoryRouter(
+			"/login?redirect=https://evil.example/phish"
+		)
+		await hostileLoginRouter.load()
+		expect(hostileLoginRouter.state.location.pathname).toBe("/login")
+		expect(hostileLoginRouter.state.location.search).toEqual({
+			redirect: "/"
+		})
+
+		const protocolRelativeLoginRouter = createAhademyMemoryRouter(
+			"/login?redirect=//evil.example/phish"
+		)
+		await protocolRelativeLoginRouter.load()
+		expect(protocolRelativeLoginRouter.state.location.search).toEqual({
+			redirect: "/"
+		})
+
+		const validLoginRouter = createAhademyMemoryRouter("/login?redirect=/exam")
+		await validLoginRouter.load()
+		expect(validLoginRouter.state.location.search).toEqual({
+			redirect: "/exam"
+		})
+
+		const magicLinkBodies: Array<Record<string, unknown>> = []
+		const googleSocialBodies: Array<Record<string, unknown>> = []
+		const fakeFetch: typeof fetch = async (input, init) => {
+			const url = String(input)
+			if (url.endsWith("/api/auth/providers")) {
+				return jsonResp(
+					JSON.stringify({
+						google: true,
+						magicLink: true,
+						devMailPreview: false
+					})
+				)
+			}
+			if (url.endsWith("/api/auth/sign-in/magic-link")) {
+				magicLinkBodies.push(
+					JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>
+				)
+				return jsonResp(JSON.stringify({ status: true }))
+			}
+			if (url.endsWith("/api/auth/sign-in/social")) {
+				googleSocialBodies.push(
+					JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>
+				)
+				return jsonResp(JSON.stringify({ url: "#google-oauth-redirect" }))
+			}
+			return jsonResp(JSON.stringify({ error: "Not found" }), 404)
+		}
+
+		const rendered = render(
+			<AhademyI18nProvider initialLocale="vi">
+				<AuthLoginScreen
+					locale="vi"
+					initialMode="magic_link"
+					redirectTarget="https://evil.example/steal"
+					authClientOptions={{ fetchImpl: fakeFetch }}
+					onSignInSuccess={() => {}}
+				/>
+			</AhademyI18nProvider>
+		)
+
+		const emailInput = rendered.container.querySelector(
+			'[data-slot="auth-email-input"]'
+		)
+		const form = rendered.container.querySelector(
+			'[data-slot="auth-tanstack-form"]'
+		)
+		fireEvent.change(emailInput!, { target: { value: "safe@ahademy.vn" } })
+		fireEvent.submit(form!)
+
+		await waitFor(() => {
+			expect(magicLinkBodies).toHaveLength(1)
+		})
+		expect(String(magicLinkBodies[0]?.["callbackURL"] ?? "")).not.toContain(
+			"evil.example"
+		)
+		expect(String(magicLinkBodies[0]?.["callbackURL"] ?? "")).toBe(
+			`${window.location.origin}/`
+		)
+
+		const googleBtn = rendered.container.querySelector(
+			'[data-slot="auth-oauth-google-btn"]'
+		)
+		fireEvent.click(googleBtn!)
+		await waitFor(() => {
+			expect(googleSocialBodies).toHaveLength(1)
+		})
+		expect(googleSocialBodies[0]?.["callbackURL"]).toBe("/")
+		rendered.unmount()
+
+		const renderedProtocolRelative = render(
+			<AhademyI18nProvider initialLocale="vi">
+				<AuthLoginScreen
+					locale="vi"
+					redirectTarget="//evil.example/steal"
+					authClientOptions={{ fetchImpl: fakeFetch }}
+					onSignInSuccess={() => {}}
+				/>
+			</AhademyI18nProvider>
+		)
+		const googleBtnSecond = renderedProtocolRelative.container.querySelector(
+			'[data-slot="auth-oauth-google-btn"]'
+		)
+		fireEvent.click(googleBtnSecond!)
+		await waitFor(() => {
+			expect(googleSocialBodies).toHaveLength(2)
+		})
+		expect(googleSocialBodies[1]?.["callbackURL"]).toBe("/")
+		renderedProtocolRelative.unmount()
 	})
 })

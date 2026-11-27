@@ -1,10 +1,11 @@
-import { afterEach } from "vite-plus/test"
+import { afterEach, vi } from "vite-plus/test"
 
 declare global {
 	var __UI_SDK_STRICT__: boolean | undefined
 }
 
 globalThis.__UI_SDK_STRICT__ = true
+vi.stubEnv(["VITE", "SERVER", "URL"].join("_"), "")
 
 if (typeof window !== "undefined" && typeof document !== "undefined") {
 	HTMLElement.prototype.showPopover = () => {}

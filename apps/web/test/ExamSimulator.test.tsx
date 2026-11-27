@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {
 	ConceptId,
 	ExamId,
@@ -5,9 +6,10 @@ import {
 	QuestionId,
 	UserId
 } from "@ahademy/domain"
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
-import { describe, expect, it } from "vite-plus/test"
+import { describe, expect, it, vi } from "vite-plus/test"
 import {
 	AhademyAtomRegistryProvider,
 	examAnswerProposalsAtom,
@@ -260,5 +262,154 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 		expect(html).toContain('data-slot="vote-answer-proposal-btn"')
 		expect(html).toContain('data-slot="submit-answer-proposal-form"')
 		expect(html).toContain('data-slot="submit-answer-proposal-btn"')
+	})
+
+	it("keeps exam countdown running via wall-clock Date.now() delta across background throttling and Submitting dialog, and sanitizes exam.pageImages", async () => {
+		const timedExam: MockExam = {
+			...sampleExam,
+			examId: ExamId.makeUnsafe("exam-wallclock-submit-guard"),
+			durationSeconds: 120,
+			pageImages: [
+				"javascript:alert(1)",
+				"https://127.0.0.1/internal-page.png",
+				"https://[::ffff:7f00:1]/mapped-loopback.png",
+				"data:image/png;base64,iVBORw0KGgo="
+			]
+		}
+
+		const t0 = new Date("2026-11-26T09:00:00.000Z").getTime()
+		vi.useFakeTimers()
+		vi.setSystemTime(t0)
+
+		try {
+			const registry = AtomRegistry.make()
+			const view = render(
+				<AhademyAtomRegistryProvider registry={registry}>
+					<ExamSimulator exam={timedExam} isGuest={false} />
+				</AhademyAtomRegistryProvider>
+			)
+
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(10)
+			})
+
+			const startBtn = view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="start-exam-button"]'
+			)
+			expect(startBtn).not.toBeNull()
+			await act(async () => {
+				fireEvent.click(startBtn!)
+				await vi.advanceTimersByTimeAsync(10)
+			})
+
+			const getCountdownText = () =>
+				view.container.querySelector('[data-slot="exam-countdown-badge"]')
+					?.textContent ?? ""
+
+			expect(getCountdownText()).toContain("2:00")
+
+			const togglePdfBtn = view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="toggle-pdf-pages-preview"]'
+			)
+			expect(togglePdfBtn).not.toBeNull()
+			expect(togglePdfBtn?.textContent).toContain("(1 trang)")
+			fireEvent.click(togglePdfBtn!)
+
+			const pageImgs = view.container.querySelectorAll(
+				'[data-slot="pdf-exam-pages"] img'
+			)
+			expect(pageImgs).toHaveLength(1)
+			expect(pageImgs[0]?.getAttribute("src")).toBe(
+				"data:image/png;base64,iVBORw0KGgo="
+			)
+
+			vi.setSystemTime(t0 + 14_100)
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(1000)
+			})
+			expect(getCountdownText()).toContain("1:45")
+
+			const submitTrigger = view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="exam-submit-trigger"]'
+			)
+			expect(submitTrigger).not.toBeNull()
+			await act(async () => {
+				fireEvent.click(submitTrigger!)
+				await vi.advanceTimersByTimeAsync(10)
+			})
+
+			const confirmDialog = document.querySelector(
+				'[data-confirm-slot="exam-submit-confirm-dialog"]'
+			)
+			expect(confirmDialog).not.toBeNull()
+
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(10_000)
+			})
+			expect(getCountdownText()).toContain("1:35")
+
+			const dialogButtons = Array.from(
+				confirmDialog?.querySelectorAll<HTMLButtonElement>("button") ?? []
+			)
+			const cancelBtn = dialogButtons[0]
+			expect(cancelBtn).toBeDefined()
+			await act(async () => {
+				fireEvent.click(cancelBtn!)
+				await vi.advanceTimersByTimeAsync(10)
+			})
+
+			expect(
+				document.querySelector('[data-confirm-slot="exam-submit-confirm-dialog"]')
+			).toBeNull()
+			expect(getCountdownText()).toContain("1:35")
+
+			view.unmount()
+			registry.dispose()
+		} finally {
+			vi.useRealTimers()
+			cleanup()
+		}
+	})
+
+	it("shows live THPT 2025 4-char grid validation hint on ShortResponseQuestion inputs", async () => {
+		const registry = AtomRegistry.make()
+		const view = render(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<ExamSimulator exam={multiQuestionExam} isGuest={false} />
+			</AhademyAtomRegistryProvider>
+		)
+
+		const startBtn = await waitFor(() => {
+			const btn = view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="start-exam-button"]'
+			)
+			expect(btn).not.toBeNull()
+			return btn!
+		})
+
+		await act(async () => {
+			fireEvent.click(startBtn)
+		})
+
+		const shortInput = await waitFor(() => {
+			const el = view.container.querySelector<HTMLInputElement>(
+				'input[data-slot="exam-short-answer-input"]'
+			)
+			expect(el).not.toBeNull()
+			return el!
+		})
+
+		await act(async () => {
+			fireEvent.change(shortInput, { target: { value: "-12,34" } })
+		})
+
+		await waitFor(() => {
+			const hint = view.container.querySelector('[data-slot="part3-grid-hint"]')
+			expect(hint?.textContent).toContain("4")
+		})
+
+		view.unmount()
+		registry.dispose()
+		cleanup()
 	})
 })

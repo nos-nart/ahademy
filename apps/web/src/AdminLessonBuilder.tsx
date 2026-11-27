@@ -2,15 +2,19 @@ import {
 	BackwardNodeId,
 	ConceptId,
 	ConceptPack,
+	type ConceptPublicationStatus,
+	type CurriculumStream,
 	formatGradeOrTrackLabel,
+	type InformaticsTrack,
 	type PracticeDifficulty,
 	type PracticeExercise,
 	type ProblemType,
 	QuestionId,
+	SELECTABLE_STEM_SUBJECTS,
 	type SolutionMethod,
 	type Subject,
 	SUBJECT_VI_LABELS,
-	validateBackwardTree
+	validateConceptPackDeep
 } from "@ahademy/domain"
 import {
 	Badge,
@@ -20,9 +24,11 @@ import {
 	CardDescription,
 	CardHeader,
 	CardTitle,
+	ComarkMarkdownRenderer,
 	Input,
 	Select,
 	Skeleton,
+	StemMarkdownEditor,
 	StemMarkdownRenderer,
 	Table,
 	TableBody,
@@ -35,15 +41,7 @@ import {
 import { Effect, Exit, Schema } from "effect"
 import { useState } from "react"
 
-const ALL_SUBJECTS: ReadonlyArray<Subject> = [
-	"chemistry",
-	"math",
-	"physics",
-	"biology",
-	"informatics",
-	"natural_science",
-	"technology"
-]
+const ALL_SUBJECTS: ReadonlyArray<Subject> = SELECTABLE_STEM_SUBJECTS
 
 const decodeConceptPackJson = Schema.decodeUnknownOption(
 	Schema.fromJsonString(ConceptPack)
@@ -273,31 +271,43 @@ export function AdminLessonBuilder({
 		setJsonInputText(encodeConceptPackJson(next))
 	}
 
-	const handleSaveDraft = () => {
-		if (draftPack.title.trim().length === 0) {
+	const savePackWithStatus = (nextStatus: ConceptPublicationStatus) => {
+		const candidatePack: ConceptPack = {
+			...draftPack,
+			status: nextStatus,
+			...(nextStatus === "published" ? { publishedAtMs: Date.now() } : {}),
+			updatedAtMs: Date.now()
+		}
+		if (candidatePack.title.trim().length === 0) {
 			setStatusBanner({
 				kind: "error",
 				message: "Tiêu đề chuyên đề không được để trống."
 			})
 			return
 		}
-		const treeValidation = Effect.runSyncExit(
-			validateBackwardTree(draftPack.backwardTree)
+		const deepValidation = Effect.runSyncExit(
+			validateConceptPackDeep(candidatePack)
 		)
-		if (Exit.isFailure(treeValidation)) {
+		if (Exit.isFailure(deepValidation)) {
 			setStatusBanner({
 				kind: "error",
-				message: `Cây suy luận ngược chưa hợp lệ: ${String(treeValidation.cause)}`
+				message: `Nội dung hoặc cây suy luận ngược chưa hợp lệ: ${String(deepValidation.cause)}`
 			})
 			return
 		}
 
-		onSaveConceptPack(draftPack)
+		updateDraft(candidatePack)
+		onSaveConceptPack(candidatePack)
 		setStatusBanner({
 			kind: "success",
-			message: `Đã lưu và xuất bản chuyên đề "${draftPack.title}" (${draftPack.conceptId}) qua UpsertConceptPackRpc.`
+			message:
+				nextStatus === "draft"
+					? `Đã lưu bản nháp chuyên đề "${candidatePack.title}" (${candidatePack.conceptId}).`
+					: `Đã xuất bản chuyên đề "${candidatePack.title}" (${candidatePack.conceptId}) qua UpsertConceptPackRpc.`
 		})
 	}
+
+	const handleSaveDraft = () => savePackWithStatus("published")
 
 	const handleImportJson = () => {
 		const decoded = decodeConceptPackJson(jsonInputText)
@@ -309,13 +319,13 @@ export function AdminLessonBuilder({
 			})
 			return
 		}
-		const treeCheck = Effect.runSyncExit(
-			validateBackwardTree(decoded.value.backwardTree)
+		const deepCheck = Effect.runSyncExit(
+			validateConceptPackDeep(decoded.value)
 		)
-		if (Exit.isFailure(treeCheck)) {
+		if (Exit.isFailure(deepCheck)) {
 			setStatusBanner({
 				kind: "error",
-				message: `BackwardTree trong JSON không hợp lệ: ${String(treeCheck.cause)}`
+				message: `Dữ liệu trong JSON không hợp lệ: ${String(deepCheck.cause)}`
 			})
 			return
 		}
@@ -858,6 +868,148 @@ export function AdminLessonBuilder({
 							</div>
 						</div>
 
+						<div className="grid gap-3 sm:grid-cols-3">
+							<div className="space-y-1">
+								<label htmlFor="admin-lesson-status" className="text-xs font-semibold">
+									Trạng thái phát hành
+								</label>
+								<Select.Root
+									value={draftPack.status ?? "published"}
+									onValueChange={(nextStatus) => {
+										if (nextStatus !== null) {
+											updateDraft({
+												...draftPack,
+												status: nextStatus as ConceptPublicationStatus
+											})
+										}
+									}}
+								>
+									<Select.Trigger
+										id="admin-lesson-status"
+										data-slot="admin-lesson-status-select"
+										aria-label="Trạng thái phát hành"
+										className="w-full text-xs font-semibold"
+									>
+										<Select.Value>{draftPack.status ?? "published"}</Select.Value>
+										<Select.Icon />
+									</Select.Trigger>
+									<Select.Portal>
+										<Select.Positioner>
+											<Select.Popup>
+												<Select.List>
+													{(["draft", "published", "archived"] as const).map((st) => (
+														<Select.Item key={st} value={st}>
+															<Select.ItemText>{st}</Select.ItemText>
+															<Select.ItemIndicator>✓</Select.ItemIndicator>
+														</Select.Item>
+													))}
+												</Select.List>
+											</Select.Popup>
+										</Select.Positioner>
+									</Select.Portal>
+								</Select.Root>
+							</div>
+
+							<div className="space-y-1">
+								<label htmlFor="admin-lesson-stream" className="text-xs font-semibold">
+									Luồng chương trình
+								</label>
+								<Select.Root
+									value={draftPack.curriculumStream ?? "core"}
+									onValueChange={(nextStream) => {
+										if (nextStream !== null) {
+											updateDraft({
+												...draftPack,
+												curriculumStream: nextStream as CurriculumStream
+											})
+										}
+									}}
+								>
+									<Select.Trigger
+										id="admin-lesson-stream"
+										aria-label="Luồng chương trình"
+										className="w-full text-xs font-semibold"
+									>
+										<Select.Value>{draftPack.curriculumStream ?? "core"}</Select.Value>
+										<Select.Icon />
+									</Select.Trigger>
+									<Select.Portal>
+										<Select.Positioner>
+											<Select.Popup>
+												<Select.List>
+													{(["core", "chuyen_de", "advanced", "extracurricular"] as const).map((stream) => (
+														<Select.Item key={stream} value={stream}>
+															<Select.ItemText>{stream}</Select.ItemText>
+															<Select.ItemIndicator>✓</Select.ItemIndicator>
+														</Select.Item>
+													))}
+												</Select.List>
+											</Select.Popup>
+										</Select.Positioner>
+									</Select.Portal>
+								</Select.Root>
+							</div>
+
+							<div className="space-y-1">
+								<label htmlFor="admin-lesson-chapter" className="text-xs font-semibold">
+									Chương (chapterSlug)
+								</label>
+								<Input
+									id="admin-lesson-chapter"
+									placeholder="chuong-1-ham-so"
+									value={draftPack.chapterSlug ?? ""}
+									onChange={(e) =>
+										updateDraft({
+											...draftPack,
+											chapterSlug: e.currentTarget.value
+										})
+									}
+								/>
+							</div>
+						</div>
+
+						{draftPack.subject === "informatics" ? (
+							<div className="space-y-1">
+								<label htmlFor="admin-lesson-track" className="text-xs font-semibold">
+									Định hướng Tin học (GDPT 2018)
+								</label>
+								<Select.Root
+									value={draftPack.track ?? "common"}
+									onValueChange={(nextTrack) => {
+										if (nextTrack !== null) {
+											updateDraft({
+												...draftPack,
+												track: nextTrack as InformaticsTrack
+											})
+										}
+									}}
+								>
+									<Select.Trigger
+										id="admin-lesson-track"
+										aria-label="Định hướng Tin học"
+										className="w-full text-xs font-semibold"
+									>
+										<Select.Value>{draftPack.track ?? "common"}</Select.Value>
+										<Select.Icon />
+									</Select.Trigger>
+									<Select.Portal>
+										<Select.Positioner>
+											<Select.Popup>
+												<Select.List>
+													{(["common", "cs", "ict"] as const).map((tr) => (
+														<Select.Item key={tr} value={tr}>
+															<Select.ItemText>{tr}</Select.ItemText>
+															<Select.ItemIndicator>✓</Select.ItemIndicator>
+														</Select.Item>
+													))}
+												</Select.List>
+											</Select.Popup>
+										</Select.Positioner>
+									</Select.Portal>
+								</Select.Root>
+							</div>
+						) : null}
+
 						<div className="space-y-1">
 							<label
 								htmlFor="admin-lesson-title"
@@ -989,17 +1141,15 @@ export function AdminLessonBuilder({
 								htmlFor="admin-lesson-realworld-article"
 								className="block pt-1 text-xs font-semibold"
 							>
-								Bài viết Phân tích Chuyên sâu (Markdown • Comark)
+								Bài viết Phân tích Chuyên sâu (Markdown • Comark • STEM Blocks)
 							</label>
-							<Textarea
-								id="admin-lesson-realworld-article"
-								aria-label="Bài viết phân tích chuyên sâu Markdown"
-								data-slot="admin-lesson-realworld-article-input"
-								rows={4}
+							<StemMarkdownEditor
+								docId={`admin-article-${draftPack.conceptId}`}
+								ariaLabel="Bài viết phân tích chuyên sâu Markdown"
+								locale="vi"
 								placeholder="### 1. Cơ chế Khoa học & Nguyên lý Kỹ thuật&#10;- Quy luật cốt lõi: $F = m \cdot a$"
 								value={draftPack.realWorldHook.articleMarkdown ?? ""}
-								onChange={(e) => {
-									const nextArticle = e.currentTarget.value
+								onChange={(nextArticle) => {
 									updateDraft({
 										...draftPack,
 										realWorldHook: {
@@ -1016,7 +1166,16 @@ export function AdminLessonBuilder({
 							/>
 						</div>
 
-						<div className="pt-2">
+						<div className="flex flex-wrap items-center gap-2 pt-2">
+							<Button
+								type="button"
+								size="sm"
+								variant="secondary"
+								data-slot="admin-save-draft-lesson-btn"
+								onClick={() => savePackWithStatus("draft")}
+							>
+								Lưu bản nháp
+							</Button>
 							<Button
 								type="button"
 								size="sm"
@@ -1451,6 +1610,19 @@ export function AdminLessonBuilder({
 								</p>
 								<StemMarkdownRenderer
 									markdown={draftPack.eli5Block.bodyMarkdown}
+								/>
+							</div>
+						) : null}
+						{draftPack.realWorldHook.articleMarkdown !== undefined &&
+						draftPack.realWorldHook.articleMarkdown.trim().length > 0 ? (
+							<div className="space-y-1 border-t border-border pt-2">
+								<p className="font-semibold text-foreground">
+									Xem trước Bài viết chuyên sâu (Comark)
+								</p>
+								<ComarkMarkdownRenderer
+									markdown={draftPack.realWorldHook.articleMarkdown}
+									showReadingTime
+									showToc
 								/>
 							</div>
 						) : null}

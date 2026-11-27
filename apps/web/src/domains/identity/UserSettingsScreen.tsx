@@ -1,5 +1,4 @@
 import {
-	ALL_STEM_SUBJECTS,
 	ALL_STUDENT_GRADE_TRACKS,
 	type ConceptPack,
 	type ConceptSearchDifficultyFilter,
@@ -9,7 +8,9 @@ import {
 	formatSubjectLabel,
 	isGuestAcademicProfile,
 	type IsoDateString,
+	isSelectableStemSubject,
 	resolveTargetSchoolPickerMode,
+	SELECTABLE_STEM_SUBJECTS,
 	type StudentGradeTrack,
 	type Subject,
 	type TeacherVerificationStatus,
@@ -76,7 +77,7 @@ interface MutableSaveAcademicProfilePatch {
 	focusSubjects: ReadonlyArray<Subject>
 }
 
-const PROFILE_FOCUS_SUBJECTS: ReadonlyArray<Subject> = ALL_STEM_SUBJECTS
+const PROFILE_FOCUS_SUBJECTS: ReadonlyArray<Subject> = SELECTABLE_STEM_SUBJECTS
 
 function formatTeacherVerificationBadgeText(
 	status: TeacherVerificationStatus,
@@ -210,10 +211,16 @@ export function UserSettingsScreen({
 		).values()
 	)
 
+	const selectableProfileSubjects = profile.focusSubjects.filter(
+		isSelectableStemSubject
+	)
+
 	const initialPreferencesValues: LearningPreferencesFormValues = {
 		gradeOrTrack: profile.gradeOrTrack,
 		focusSubjects:
-			profile.focusSubjects.length > 0 ? [...profile.focusSubjects] : ["math"],
+			selectableProfileSubjects.length > 0
+				? [...selectableProfileSubjects]
+				: ["math"],
 		focusedTopicSlugs: [...(profile.focusedTopicSlugs ?? [])],
 		preferredDifficulty: profile.preferredDifficulty ?? "all",
 		preferProfileFilterOnHome: profile.preferProfileFilterOnHome ?? true
@@ -253,7 +260,7 @@ export function UserSettingsScreen({
 	})
 
 	const activeProfileSubjects: ReadonlyArray<Subject> =
-		profile.focusSubjects.length > 0 ? profile.focusSubjects : ["math"]
+		selectableProfileSubjects.length > 0 ? selectableProfileSubjects : ["math"]
 
 	return (
 		<section
@@ -771,15 +778,7 @@ export function UserSettingsScreen({
 														field.handleChange(next)
 													}}
 												>
-													<span
-														className={
-															isSelected
-																? "inline-flex items-center justify-center rounded-sm bg-background/90 p-0.5"
-																: "inline-flex items-center justify-center"
-														}
-													>
-														<SubjectIcon subject={subj} size="xs" />
-													</span>
+													<SubjectIcon subject={subj} size="xs" />
 													<span>{formatSubjectLabel(subj, locale)}</span>
 												</Button>
 											)

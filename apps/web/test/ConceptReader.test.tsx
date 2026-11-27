@@ -1,14 +1,19 @@
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
-import { ConceptId } from "@ahademy/domain"
+import { ConceptId, ExamId, QuestionId, type MockExam } from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { renderToString } from "react-dom/server"
 import {
 	callAhademyRpc,
+	castCommunityHelpfulVoteInAtoms,
+	communityStateAtom,
 	ConceptReader,
 	conceptCatalogAtom,
 	deleteConceptPackFromAtoms,
+	EMPTY_COMMUNITY_VIEW_DATA,
+	getLessonHelpfulCountFromCommunity,
 	hydrateConceptCatalogFromRpc,
+	submitLessonFeedbackInAtoms,
 	upsertConceptPackInAtoms
 } from "../src/index"
 
@@ -232,5 +237,70 @@ describe("ConceptReader SSR and multi-method problem-solving rendering", () => {
 		expect(middleHtml).toContain(
 			"Cân thăng bằng Đại số Lớp 9: Khớp biểu thức x₁² + x₂² = S² - 2P"
 		)
+	})
+
+	it("renders end-of-lesson helpful/feedback footer, 4 contribution actions, related university exam questions, and tracks concept_lesson feedback atoms", () => {
+		const pack = HIGH_SCHOOL_SEED_PACKS[0]!
+		const registry = AtomRegistry.make()
+		castCommunityHelpfulVoteInAtoms(registry, "concept_lesson", pack.conceptId)
+		submitLessonFeedbackInAtoms(registry, {
+			conceptId: pack.conceptId,
+			isHelpful: false,
+			reason: "missing_example",
+			commentMarkdown: "Cần thêm ví dụ vận dụng cao"
+		})
+		const communitySnapshot = AsyncResult.getOrElse(
+			registry.get(communityStateAtom),
+			() => EMPTY_COMMUNITY_VIEW_DATA
+		)
+		expect(
+			getLessonHelpfulCountFromCommunity(communitySnapshot, pack.conceptId)
+		).toBe(1)
+
+		const relatedExam: MockExam = {
+			examId: ExamId.makeUnsafe("exam-thpt-2025-ref"),
+			title: "Đề Minh họa THPT 2025",
+			stage: "high_school",
+			gradeOrTrack: "grade_12",
+			subject: pack.subject,
+			durationSeconds: 3000,
+			version: 1,
+			questions: [
+				{
+					_tag: "MultipleChoiceQuestion",
+					questionId: QuestionId.makeUnsafe("q-ref-1"),
+					promptMarkdown: "Câu hỏi trích từ đề thi THPT 2025 gắn chuyên đề.",
+					options: ["A", "B", "C", "D"],
+					correctOptionIndex: 1,
+					explanationMarkdown: "Giải thích chuẩn.",
+					conceptId: pack.conceptId,
+					examSource: "Đề Minh họa Bộ GDĐT",
+					examYear: 2025
+				}
+			]
+		}
+
+		const html = renderToString(
+			<ConceptReader
+				resetKey={pack.conceptId}
+				pack={pack}
+				relatedExams={[relatedExam]}
+				onOpenExamForQuestion={() => undefined}
+				onOpenCommunityForConcept={() => undefined}
+			/>
+		)
+		expect(html).toContain('data-slot="lesson-feedback-footer"')
+		expect(html).toContain('data-slot="lesson-helpful-yes-btn"')
+		expect(html).toContain('data-slot="lesson-helpful-no-btn"')
+		expect(html).toContain('data-slot="lesson-contrib-quick-actions"')
+		expect(html).toContain('data-slot="contrib-alt-method-btn"')
+		expect(html).toContain('data-slot="contrib-similar-exercise-btn"')
+		expect(html).toContain('data-slot="contrib-report-error-btn"')
+		expect(html).toContain('data-slot="contrib-real-world-btn"')
+		expect(html).toContain('data-slot="lesson-related-exams"')
+		expect(html).toContain("Đề Minh họa Bộ GDĐT")
+		expect(html).toContain('data-slot="lesson-open-exam-question-btn"')
+		expect(html).toContain('data-slot="lesson-open-qa-btn"')
+		expect(html).not.toContain('data-slot="button" data-variant="outline"')
 	})
 })

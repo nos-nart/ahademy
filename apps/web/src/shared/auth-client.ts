@@ -1,4 +1,15 @@
+import {
+	isBrowserFetchAvailable,
+	makeFetchHttpClient
+} from "@ahademy/domain"
 import { Effect, Option, Schema } from "effect"
+import {
+	FetchHttpClient,
+	HttpBody,
+	HttpClientRequest,
+	type HttpClientResponse
+} from "effect/http"
+import { getDefaultRpcServerBaseUrl } from "./rpc-client"
 
 export class AuthApiError extends Schema.TaggedError<AuthApiError>()(
 	"AuthApiError",
@@ -223,25 +234,82 @@ export interface SignOutResult {
 	readonly success: boolean
 }
 
-const resolveAuthEndpoint = (
+export const getDefaultAuthServerBaseUrl = getDefaultRpcServerBaseUrl
+
+export const resolveAuthEndpoint = (
 	path: string,
-	options?: AuthApiClientOptions | undefined
+	options?: AuthApiClientOptions | undefined,
+	envServerUrl?: string | undefined
 ): string => {
-	const base = options?.baseUrl?.trim()
-	if (base !== undefined && base.length > 0) {
-		return `${base.replace(/\/+$/, "")}${path}`
+	const base =
+		options?.baseUrl !== undefined
+			? options.baseUrl.trim().replace(/\/+$/, "")
+			: getDefaultAuthServerBaseUrl(envServerUrl)
+	if (base.length > 0) {
+		return `${base}${path}`
 	}
 	return path
+}
+
+interface AuthHttpResponse {
+	readonly status: number
+	readonly ok: boolean
+	readonly raw: HttpClientResponse.HttpClientResponse
+}
+
+const buildAuthHttpRequest = (
+	endpoint: string,
+	init: RequestInit
+): HttpClientRequest.HttpClientRequest => {
+	const method = (init.method ?? "GET").toUpperCase()
+	const headers: Record<string, string> = {}
+	if (init.headers instanceof Headers) {
+		init.headers.forEach((value, key) => {
+			headers[key] = value
+		})
+	} else if (Array.isArray(init.headers)) {
+		for (const [key, value] of init.headers) {
+			headers[key] = value
+		}
+	} else if (init.headers !== undefined) {
+		for (const [key, value] of Object.entries(init.headers)) {
+			if (value !== undefined) {
+				headers[key] = String(value)
+			}
+		}
+	}
+	const body =
+		typeof init.body === "string"
+			? HttpBody.raw(init.body, {
+					contentType:
+						headers["content-type"] ??
+						headers["Content-Type"] ??
+						"application/json"
+				})
+			: undefined
+	const baseRequest =
+		method === "POST"
+			? HttpClientRequest.post(endpoint, { headers })
+			: method === "PUT"
+				? HttpClientRequest.put(endpoint, { headers })
+				: method === "PATCH"
+					? HttpClientRequest.patch(endpoint, { headers })
+					: method === "DELETE"
+						? HttpClientRequest.make("DELETE")(endpoint, { headers })
+						: HttpClientRequest.get(endpoint, { headers })
+	return body !== undefined
+		? HttpClientRequest.setBody(baseRequest, body)
+		: baseRequest
 }
 
 const executeAuthFetch = (
 	path: string,
 	init: RequestInit,
 	options?: AuthApiClientOptions | undefined
-): Effect.Effect<Response, AuthApiError> =>
-	Effect.gen(function*() {
-		const fetchFn = options?.fetchImpl ?? globalThis.fetch
-		if (fetchFn === undefined) {
+): Effect.Effect<AuthHttpResponse, AuthApiError> =>
+	Effect.gen(function* () {
+		const customFetch = options?.fetchImpl
+		if (customFetch === undefined && !isBrowserFetchAvailable()) {
 			return yield* new AuthApiError({
 				status: 0,
 				code: "FETCH_UNAVAILABLE",
@@ -249,33 +317,41 @@ const executeAuthFetch = (
 			})
 		}
 		const endpoint = resolveAuthEndpoint(path, options)
-		return yield* Effect.tryPromise({
-			try: () =>
-				fetchFn(endpoint, {
-					...init,
-					credentials: "include"
-				}),
-			catch: (cause) =>
-				new AuthApiError({
-					status: 0,
-					code: "NETWORK_ERROR",
-					message: `Unable to reach authentication server: ${String(cause)}`
-				})
-		})
+		const httpClient = makeFetchHttpClient(customFetch)
+		const request = buildAuthHttpRequest(endpoint, init)
+		const raw = yield* httpClient.execute(request).pipe(
+			Effect.provideService(FetchHttpClient.RequestInit, {
+				credentials: "include"
+			}),
+			Effect.mapError(
+				(cause) =>
+					new AuthApiError({
+						status: 0,
+						code: "NETWORK_ERROR",
+						message: `Unable to reach authentication server: ${String(cause)}`
+					})
+			)
+		)
+		return {
+			status: raw.status,
+			ok: raw.status >= 200 && raw.status < 300,
+			raw
+		}
 	})
 
 const readResponseText = (
-	response: Response
+	response: AuthHttpResponse
 ): Effect.Effect<string, AuthApiError> =>
-	Effect.tryPromise({
-		try: () => response.text(),
-		catch: (cause) =>
-			new AuthApiError({
-				status: response.status,
-				code: "RESPONSE_READ_ERROR",
-				message: `Failed to read authentication response: ${String(cause)}`
-			})
-	})
+	response.raw.text.pipe(
+		Effect.mapError(
+			(cause) =>
+				new AuthApiError({
+					status: response.status,
+					code: "RESPONSE_READ_ERROR",
+					message: `Failed to read authentication response: ${String(cause)}`
+				})
+		)
+	)
 
 const failWithHttpError = (
 	status: number,

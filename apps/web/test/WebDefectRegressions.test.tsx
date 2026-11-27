@@ -1,0 +1,673 @@
+// @vitest-environment jsdom
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
+import {
+	BYOK_PROVIDER_CATALOG,
+	BYOK_PROVIDER_IDS,
+	ConceptId,
+	encodePersistedTutorThreadStore,
+	makeFetchHttpClient,
+	ProviderConfigEvents,
+	ProviderConfigRoot,
+	STUDENT_SCHEDULE_STORAGE_KEY,
+	TUTOR_THREADS_STORAGE_KEY
+} from "@ahademy/domain"
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity"
+import { renderToStaticMarkup } from "react-dom/server"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
+import { AhademyAppShell } from "../src/AhademyAppShell"
+import { ByokHomeworkSolverDrawer } from "../src/ByokHomeworkSolverDrawer"
+import {
+	COMMUNITY_STATE_STORAGE_KEY,
+	communityStateAtom,
+	EMPTY_COMMUNITY_VIEW_DATA,
+	getLessonHelpfulCountFromCommunity,
+	submitLessonFeedbackInAtoms
+} from "../src/domains/community/atoms"
+import {
+	APPLICATION_REACTIONS_STORAGE_KEY,
+	RealWorldApplicationsView
+} from "../src/domains/curriculum/RealWorldApplicationsView"
+import { EXAM_ANSWER_PROPOSALS_STORAGE_KEY } from "../src/domains/exam/atoms"
+import {
+	hydrateAuthenticatedSessionInAtoms,
+	hydrateAuthenticatedSessionOnceFromServer,
+	signInUserInAtoms,
+	signOutUserInAtoms
+} from "../src/domains/identity/atoms"
+import {
+	recordLearningAttemptInAtoms,
+	STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY,
+	STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY,
+	studentProgressAtom
+} from "../src/domains/progress/atoms"
+import { AhademyI18nProvider } from "../src/i18n"
+import { AhademyAtomRegistryProvider } from "../src/shared/atom-registry"
+import { ProviderConfigMachineAtom } from "../src/shared/atom-runtime"
+import {
+	BYOK_GEMINI_KEY_STORAGE_KEY,
+	clearByokBrowserStorage,
+	getProviderBaseUrlStorageKey,
+	getProviderCustomModelsStorageKey
+} from "../src/shared/byok-storage"
+import { isBrowserIndexedDbAvailable } from "../src/shared/storage-service-live"
+
+function waitForAtomValue<A>(
+	registry: AtomRegistry.AtomRegistry,
+	atom: Atom.Atom<A>,
+	predicate: (value: A) => boolean
+): Promise<A> {
+	return new Promise((resolve) => {
+		let settled = false
+		let unsubscribe: (() => void) | undefined
+		const check = (value: A) => {
+			if (!settled && predicate(value)) {
+				settled = true
+				unsubscribe?.()
+				resolve(value)
+			}
+		}
+		unsubscribe = registry.subscribe(atom, check, { immediate: true })
+		if (settled) {
+			unsubscribe()
+		}
+	})
+}
+
+afterEach(() => {
+	cleanup()
+	window.localStorage.clear()
+	window.sessionStorage.clear()
+})
+
+describe("Web security, BYOK sign-out isolation, banned-admin UI, and studio navigation regressions", () => {
+	it("clears BYOK custom models, base URLs, API keys, user-scoped storage keys, and unmounted ProviderConfigMachineAtom memory on signOutUserInAtoms", async () => {
+		expect(typeof isBrowserIndexedDbAvailable()).toBe("boolean")
+
+		for (const providerId of BYOK_PROVIDER_IDS) {
+			window.localStorage.setItem(
+				getProviderCustomModelsStorageKey(providerId),
+				JSON.stringify([`${providerId}-private-model`])
+			)
+			window.localStorage.setItem(
+				getProviderBaseUrlStorageKey(providerId),
+				`http://127.0.0.1:11434/${providerId}`
+			)
+		}
+		clearByokBrowserStorage()
+		for (const providerId of BYOK_PROVIDER_IDS) {
+			expect(
+				window.localStorage.getItem(
+					getProviderCustomModelsStorageKey(providerId)
+				)
+			).toBeNull()
+			expect(
+				window.localStorage.getItem(getProviderBaseUrlStorageKey(providerId))
+			).toBeNull()
+		}
+
+		const registry = AtomRegistry.make()
+		const unmountMachine = registry.mount(ProviderConfigMachineAtom.result)
+
+		try {
+			await waitForAtomValue(
+				registry,
+				ProviderConfigMachineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) &&
+					ProviderConfigRoot.matches(res.value, "Ready")
+			)
+
+			const userScopedKeys = [
+				STUDENT_SCHEDULE_STORAGE_KEY,
+				STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY,
+				STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY,
+				COMMUNITY_STATE_STORAGE_KEY,
+				EXAM_ANSWER_PROPOSALS_STORAGE_KEY,
+				APPLICATION_REACTIONS_STORAGE_KEY,
+				"ahademy:mindmap:concept:chem-10-mole-mass-calculation",
+				"ahademy:whiteboard:concept:phys-10-free-fall"
+			]
+			for (const key of userScopedKeys) {
+				window.localStorage.setItem(key, JSON.stringify({ user: "user-a" }))
+			}
+			window.localStorage.setItem("ahademy:unrelated:keep", "preserved")
+
+			const seededThreads = encodePersistedTutorThreadStore({
+				threads: [],
+				activeQueueItemId: "user-a-thread",
+				stickyModelSelectionByProvider: {},
+				stickyActiveProvider: "gemini"
+			})
+			registry.set(
+				ProviderConfigMachineAtom.send,
+				ProviderConfigEvents.SetApiKey({
+					provider: "gemini",
+					key: "AIza-user-a-secret",
+					remember: true
+				})
+			)
+			registry.set(
+				ProviderConfigMachineAtom.send,
+				ProviderConfigEvents.SetTutorThreadStore({
+					encoded: seededThreads
+				})
+			)
+			registry.set(
+				ProviderConfigMachineAtom.send,
+				ProviderConfigEvents.SetCustomModels({
+					provider: "gemini",
+					models: ["gemini-user-a-model"]
+				})
+			)
+			registry.set(
+				ProviderConfigMachineAtom.send,
+				ProviderConfigEvents.SetBaseUrl({
+					provider: "ollama",
+					url: "http://127.0.0.1:11435/v1"
+				})
+			)
+
+			await waitForAtomValue(
+				registry,
+				ProviderConfigMachineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) &&
+					ProviderConfigRoot.matches(res.value, "Ready") &&
+					res.value.value.apiKeys.gemini === "AIza-user-a-secret" &&
+					res.value.value.tutorThreadStoreEncoded === seededThreads &&
+					res.value.value.customModels.gemini.includes("gemini-user-a-model") &&
+					res.value.value.baseUrls.ollama === "http://127.0.0.1:11435/v1" &&
+					res.value.value.pendingOps.length === 0
+			)
+
+			signOutUserInAtoms(registry)
+
+			const refreshed = await waitForAtomValue(
+				registry,
+				ProviderConfigMachineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) &&
+					ProviderConfigRoot.matches(res.value, "Ready") &&
+					res.value.value.apiKeys.gemini === "" &&
+					res.value.value.tutorThreadStoreEncoded === null &&
+					res.value.value.customModels.gemini.length === 0 &&
+					res.value.value.baseUrls.ollama ===
+						BYOK_PROVIDER_CATALOG.ollama.defaultBaseUrl
+			)
+			expect(AsyncResult.isSuccess(refreshed)).toBe(true)
+			expect(window.localStorage.getItem(BYOK_GEMINI_KEY_STORAGE_KEY)).toBeNull()
+			expect(window.localStorage.getItem(TUTOR_THREADS_STORAGE_KEY)).toBeNull()
+
+			for (const key of userScopedKeys) {
+				expect(window.localStorage.getItem(key), key).toBeNull()
+			}
+			expect(window.localStorage.getItem("ahademy:unrelated:keep")).toBe(
+				"preserved"
+			)
+		} finally {
+			unmountMachine()
+			registry.dispose()
+		}
+	})
+
+	it("isolates learning progress across non-guest account switches and clears expired local auth when server getSession returns null", async () => {
+		const registry = AtomRegistry.make()
+		try {
+			signInUserInAtoms(registry, {
+				email: "alice@ahademy.vn",
+				displayName: "Alice"
+			})
+			recordLearningAttemptInAtoms(registry, {
+				conceptId: ConceptId.make("chem-10-mole-mass-calculation"),
+				conceptTitle: "Tính khối lượng chất",
+				subject: "chemistry",
+				source: "backward_stepper",
+				promptSummary: "Câu sai của Alice",
+				repairHintMarkdown: "Ôn lại n = m/M",
+				isCorrect: false
+			})
+			const aliceState = AsyncResult.getOrThrow(
+				registry.get(studentProgressAtom)
+			)
+			expect(aliceState.mastery.length).toBeGreaterThan(0)
+			expect(aliceState.mistakeQueue?.length ?? 0).toBeGreaterThan(0)
+
+			const bobSignInState = signInUserInAtoms(registry, {
+				email: "bob@ahademy.vn",
+				displayName: "Bob"
+			})
+			expect(String(bobSignInState.profile?.userId)).not.toBe(
+				String(aliceState.profile?.userId)
+			)
+			expect(bobSignInState.mastery).toEqual([])
+			expect(bobSignInState.mistakeQueue).toEqual([])
+			expect(bobSignInState.summary.completedExamCount).toBe(0)
+
+			recordLearningAttemptInAtoms(registry, {
+				conceptId: ConceptId.make("phys-10-free-fall"),
+				conceptTitle: "Sự rơi tự do",
+				subject: "physics",
+				source: "practice_exercise",
+				promptSummary: "Câu sai của Bob",
+				repairHintMarkdown: "Ôn lại g*t",
+				isCorrect: false
+			})
+			const carolHydrated = hydrateAuthenticatedSessionInAtoms(registry, {
+				id: "server-user-carol",
+				email: "carol@ahademy.vn",
+				name: "Carol",
+				role: "user",
+				gradeOrTrack: "grade_12",
+				schoolName: "THPT Chu Văn An",
+				targetSchoolName: null,
+				onboardingCompleted: true,
+				teacherVerificationStatus: "none",
+				banned: false
+			})
+			expect(String(carolHydrated.profile?.userId)).toBe("server-user-carol")
+			expect(carolHydrated.mastery).toEqual([])
+			expect(carolHydrated.mistakeQueue).toEqual([])
+
+			const networkFailRegistry = AtomRegistry.make()
+			signInUserInAtoms(networkFailRegistry, {
+				email: "offline@ahademy.vn",
+				displayName: "Offline Learner"
+			})
+			await hydrateAuthenticatedSessionOnceFromServer(networkFailRegistry, {
+				fetchImpl: async () => {
+					throw new TypeError("Failed to fetch")
+				}
+			})
+			const afterNetworkFail = AsyncResult.getOrThrow(
+				networkFailRegistry.get(studentProgressAtom)
+			)
+			expect(afterNetworkFail.profile?.authStatus).toBe("authenticated")
+			networkFailRegistry.dispose()
+
+			const expiredCookieRegistry = AtomRegistry.make()
+			signInUserInAtoms(expiredCookieRegistry, {
+				email: "expired@ahademy.vn",
+				displayName: "Expired Session"
+			})
+			window.localStorage.setItem(
+				STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY,
+				JSON.stringify([{ id: "stale-card" }])
+			)
+			await hydrateAuthenticatedSessionOnceFromServer(expiredCookieRegistry, {
+				fetchImpl: async () =>
+					new Response("null", {
+						status: 200,
+						headers: { "content-type": "application/json" }
+					})
+			})
+			const afterExpiredSession = AsyncResult.getOrThrow(
+				expiredCookieRegistry.get(studentProgressAtom)
+			)
+			expect(afterExpiredSession.profile?.authStatus).toBe("guest")
+			expect(String(afterExpiredSession.profile?.userId)).toBe("guest")
+			expect(
+				window.localStorage.getItem(STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY)
+			).toBeNull()
+			expiredCookieRegistry.dispose()
+		} finally {
+			registry.dispose()
+		}
+	})
+
+	it("computes isAdminActor strictly from adminGuardActor when defined while keeping standalone fallback when undefined", () => {
+		const registry = AtomRegistry.make()
+		try {
+			signInUserInAtoms(registry, {
+				email: "admin@ahademy.vn",
+				displayName: "Admin Account",
+				accountRole: "admin"
+			})
+
+			const bannedAdminHtml = renderToStaticMarkup(
+				<AhademyAppShell
+					initialTab="learn"
+					atomRegistry={registry}
+					adminGuardActor={{ role: "admin", banned: true }}
+				/>
+			)
+			expect(bannedAdminHtml).not.toContain("Quản trị")
+			expect(bannedAdminHtml).not.toContain('href="/admin"')
+
+			const demotedRoleHtml = renderToStaticMarkup(
+				<AhademyAppShell
+					initialTab="learn"
+					atomRegistry={registry}
+					adminGuardActor={{ role: "student", banned: false }}
+				/>
+			)
+			expect(demotedRoleHtml).not.toContain("Quản trị")
+			expect(demotedRoleHtml).not.toContain('href="/admin"')
+
+			const verifiedAdminHtml = renderToStaticMarkup(
+				<AhademyAppShell
+					initialTab="learn"
+					atomRegistry={registry}
+					adminGuardActor={{ role: "admin", banned: false }}
+				/>
+			)
+			expect(verifiedAdminHtml).toContain("Quản trị")
+
+			const standaloneFallbackHtml = renderToStaticMarkup(
+				<AhademyAppShell initialTab="learn" atomRegistry={registry} />
+			)
+			expect(standaloneFallbackHtml).toContain("Quản trị")
+		} finally {
+			registry.dispose()
+		}
+	})
+
+	it("omits canvasTools on standalone /tutor and exposes canvasTools bound to conceptPack when onFocusStudioTool is provided", async () => {
+		const seedPack = HIGH_SCHOOL_SEED_PACKS[0]!
+		const capturedRequestBodies: Array<Record<string, unknown>> = []
+		const fakeFetch: typeof fetch = async (_input, init) => {
+			capturedRequestBodies.push(
+				JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>
+			)
+			const sseStream = [
+				`data: ${JSON.stringify({
+					id: "chatcmpl-test",
+					object: "chat.completion.chunk",
+					created: 1_700_000_000,
+					model: "qwen2.5-math-7b-instruct",
+					choices: [
+						{
+							index: 0,
+							delta: { role: "assistant", content: "Đã phân tích xong." },
+							finish_reason: null
+						}
+					]
+				})}\n\n`,
+				`data: ${JSON.stringify({
+					id: "chatcmpl-test",
+					object: "chat.completion.chunk",
+					created: 1_700_000_000,
+					model: "qwen2.5-math-7b-instruct",
+					choices: [{ index: 0, delta: {}, finish_reason: "stop" }]
+				})}\n\n`,
+				"data: [DONE]\n\n"
+			].join("")
+			return new Response(sseStream, {
+				status: 200,
+				headers: { "content-type": "text/event-stream" }
+			})
+		}
+		const mockHttpClient = makeFetchHttpClient(fakeFetch)
+		const standaloneRegistry = AtomRegistry.make()
+		const studioRegistry = AtomRegistry.make()
+
+		try {
+			const standaloneView = render(
+				<AhademyAtomRegistryProvider registry={standaloneRegistry}>
+					<ByokHomeworkSolverDrawer
+						mode="page"
+						initialProvider="lmstudio"
+						conceptPack={seedPack}
+						httpClient={mockHttpClient}
+					/>
+				</AhademyAtomRegistryProvider>
+			)
+
+			const standaloneInput =
+				standaloneView.container.querySelector<HTMLTextAreaElement>(
+					'[data-slot="byok-followup-input"]'
+				)
+			const standaloneSend =
+				standaloneView.container.querySelector<HTMLButtonElement>(
+					'[data-slot="byok-followup-send-button"]'
+				)
+			fireEvent.change(standaloneInput!, {
+				target: { value: "Giải thích định luật bảo toàn khối lượng" }
+			})
+			fireEvent.click(standaloneSend!)
+
+			await waitFor(() => {
+				expect(capturedRequestBodies).toHaveLength(1)
+			})
+			expect(capturedRequestBodies[0]?.["tools"]).toBeUndefined()
+			await act(async () => {
+				standaloneView.unmount()
+			})
+
+			window.localStorage.clear()
+			const onFocusStudioTool = vi.fn()
+			const studioView = render(
+				<AhademyAtomRegistryProvider registry={studioRegistry}>
+					<ByokHomeworkSolverDrawer
+						mode="page"
+						initialProvider="lmstudio"
+						conceptPack={seedPack}
+						onFocusStudioTool={onFocusStudioTool}
+						httpClient={mockHttpClient}
+					/>
+				</AhademyAtomRegistryProvider>
+			)
+
+			const studioInput =
+				studioView.container.querySelector<HTMLTextAreaElement>(
+					'[data-slot="byok-followup-input"]'
+				)
+			const studioSend = studioView.container.querySelector<HTMLButtonElement>(
+				'[data-slot="byok-followup-send-button"]'
+			)
+			fireEvent.change(studioInput!, {
+				target: { value: "Vẽ sơ đồ tư duy cho bài học này" }
+			})
+			fireEvent.click(studioSend!)
+
+			await waitFor(() => {
+				expect(capturedRequestBodies).toHaveLength(2)
+			})
+			const studioTools = capturedRequestBodies[1]?.["tools"] as
+				| ReadonlyArray<{
+						readonly function?: { readonly name?: string }
+						readonly name?: string
+				  }>
+				| undefined
+			expect(Array.isArray(studioTools)).toBe(true)
+			const toolNames = (studioTools ?? []).map(
+				(tool) => tool.function?.name ?? tool.name ?? ""
+			)
+			expect(toolNames).toContain("read_studio_canvas")
+			expect(toolNames).toContain("whiteboard_apply_ops")
+			expect(toolNames).toContain("mindmap_apply_ops")
+			expect(toolNames).toContain("studio_focus_tool")
+			await act(async () => {
+				studioView.unmount()
+			})
+		} finally {
+			cleanup()
+			standaloneRegistry.dispose()
+			studioRegistry.dispose()
+		}
+	})
+
+	it("routes onFocusStudioTool directly through onNavigateStudioTool without double-navigating via onNavigateTab, and avoids re-fetching GetConceptPack when packs prop updates", async () => {
+		const onNavigateTab = vi.fn()
+		const onNavigateStudioTool = vi.fn()
+		const registry = AtomRegistry.make()
+		const basePack = HIGH_SCHOOL_SEED_PACKS[0]!
+
+		let getConceptPackRpcCalls = 0
+		const fetchSpy = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async (_input, init) => {
+				const bodyStr = String(init?.body ?? "")
+				if (bodyStr.includes('"GetConceptPack"')) {
+					getConceptPackRpcCalls += 1
+				}
+				return new Response(
+					JSON.stringify([
+						{
+							_tag: "Exit",
+							requestId: "1",
+							exit: { _tag: "Success", value: null }
+						}
+					]),
+					{
+						status: 200,
+						headers: { "content-type": "application/json" }
+					}
+				)
+			})
+
+		try {
+			const shellView = render(
+				<AhademyAppShell
+					initialTab="learn"
+					initialSelectedConceptId={basePack.conceptId}
+					atomRegistry={registry}
+					onNavigateTab={onNavigateTab}
+					onNavigateStudioTool={onNavigateStudioTool}
+				/>
+			)
+
+			await act(async () => {
+				await Promise.resolve()
+			})
+
+			const askAiBtn = await waitFor(() => {
+				const btn = shellView.container.querySelector<HTMLButtonElement>(
+					'[data-slot="practice-ask-ai-btn"]'
+				)
+				expect(btn).not.toBeNull()
+				return btn!
+			})
+			fireEvent.click(askAiBtn)
+
+			const drawerInput = await waitFor(() => {
+				const el = document.querySelector<HTMLTextAreaElement>(
+					'[data-slot="byok-followup-input"]'
+				)
+				expect(el).not.toBeNull()
+				return el!
+			})
+			const drawerSend = document.querySelector<HTMLButtonElement>(
+				'[data-slot="byok-followup-send-button"]'
+			)
+			expect(drawerSend).not.toBeNull()
+
+			fireEvent.change(drawerInput, {
+				target: { value: "@mindmap tóm tắt bài học" }
+			})
+			fireEvent.click(drawerSend!)
+
+			expect(onNavigateStudioTool).toHaveBeenCalledTimes(1)
+			expect(onNavigateStudioTool).toHaveBeenCalledWith("mindmap")
+			expect(onNavigateTab).not.toHaveBeenCalledWith("studio")
+			await act(async () => {
+				shellView.unmount()
+				await new Promise((resolve) => setTimeout(resolve, 0))
+			})
+
+			getConceptPackRpcCalls = 0
+			const articleView = render(
+				<AhademyI18nProvider initialLocale="vi">
+					<RealWorldApplicationsView
+						packs={HIGH_SCHOOL_SEED_PACKS}
+						locale="vi"
+						initialSelectedConceptId={basePack.conceptId}
+						onOpenConceptLesson={() => {}}
+					/>
+				</AhademyI18nProvider>
+			)
+
+			await waitFor(() => {
+				expect(getConceptPackRpcCalls).toBe(1)
+			})
+
+			const editedPacks = [
+				{
+					...basePack,
+					version: basePack.version + 1,
+					realWorldHook: {
+						...basePack.realWorldHook,
+						articleMarkdown: "### Bản chỉnh sửa mới không bị ghi đè bởi server cũ"
+					}
+				},
+				...HIGH_SCHOOL_SEED_PACKS.slice(1)
+			]
+			articleView.rerender(
+				<AhademyI18nProvider initialLocale="vi">
+					<RealWorldApplicationsView
+						packs={editedPacks}
+						locale="vi"
+						initialSelectedConceptId={basePack.conceptId}
+						onOpenConceptLesson={() => {}}
+					/>
+				</AhademyI18nProvider>
+			)
+
+			await act(async () => {
+				await Promise.resolve()
+			})
+			expect(getConceptPackRpcCalls).toBe(1)
+			expect(articleView.container.textContent).toContain(
+				"Bản chỉnh sửa mới không bị ghi đè bởi server cũ"
+			)
+			await act(async () => {
+				articleView.unmount()
+			})
+		} finally {
+			fetchSpy.mockRestore()
+			cleanup()
+			registry.dispose()
+		}
+	})
+
+	it("wipes user-scoped state when switching between non-guest accounts and keeps concept_lesson helpful clicks idempotent", () => {
+		const registry = AtomRegistry.make()
+		try {
+			signInUserInAtoms(registry, {
+				email: "alice@ahademy.vn",
+				displayName: "Alice"
+			})
+			window.localStorage.setItem(BYOK_GEMINI_KEY_STORAGE_KEY, "secret-alice")
+			window.localStorage.setItem(
+				APPLICATION_REACTIONS_STORAGE_KEY,
+				'{"concept-a":{"helpful":true}}'
+			)
+
+			const conceptId = ConceptId.makeUnsafe("math-12-extrema")
+			submitLessonFeedbackInAtoms(registry, {
+				conceptId,
+				isHelpful: true
+			})
+			submitLessonFeedbackInAtoms(registry, {
+				conceptId,
+				isHelpful: true
+			})
+			const afterVotes = AsyncResult.getOrElse(
+				registry.get(communityStateAtom),
+				() => EMPTY_COMMUNITY_VIEW_DATA
+			)
+			expect(
+				getLessonHelpfulCountFromCommunity(afterVotes, conceptId)
+			).toBe(1)
+
+			signInUserInAtoms(registry, {
+				email: "bob@ahademy.vn",
+				displayName: "Bob"
+			})
+			expect(window.localStorage.getItem(BYOK_GEMINI_KEY_STORAGE_KEY)).toBeNull()
+			expect(
+				window.localStorage.getItem(APPLICATION_REACTIONS_STORAGE_KEY)
+			).toBeNull()
+			const bobCommunity = AsyncResult.getOrElse(
+				registry.get(communityStateAtom),
+				() => ({
+					...EMPTY_COMMUNITY_VIEW_DATA,
+					votedHelpfulKeys: ["stale"]
+				})
+			)
+			expect(bobCommunity.votedHelpfulKeys).toEqual([])
+		} finally {
+			registry.dispose()
+		}
+	})
+})

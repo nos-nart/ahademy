@@ -24,6 +24,27 @@ import type { AhademyTheme } from "./UserSettingsScreen"
 
 export type AuthLoginMode = "signin" | "signup" | "magic_link"
 
+export function sanitizeInternalRedirectPath(raw: unknown): string {
+	if (typeof raw !== "string") {
+		return "/"
+	}
+	const trimmed = raw.trim()
+	if (
+		trimmed.length === 0 ||
+		!/^\/(?!\/)/.test(trimmed) ||
+		trimmed.includes("\\")
+	) {
+		return "/"
+	}
+	for (let idx = 0; idx < trimmed.length; idx += 1) {
+		const code = trimmed.charCodeAt(idx)
+		if (code <= 31 || code === 127) {
+			return "/"
+		}
+	}
+	return trimmed
+}
+
 interface AuthUiState {
 	readonly mode: AuthLoginMode
 	readonly formErrorMessage: string | null
@@ -325,13 +346,8 @@ export function AuthLoginScreen({
 			displayNameRaw.trim().length > 0 ? displayNameRaw.trim() : undefined
 		const webOrigin =
 			globalThis.window !== undefined ? globalThis.window.location.origin : ""
-		const callbackPath =
-			redirectTarget !== undefined && redirectTarget.length > 0
-				? redirectTarget
-				: "/"
-		const callbackURL = callbackPath.startsWith("http")
-			? callbackPath
-			: `${webOrigin}${callbackPath}`
+		const callbackPath = sanitizeInternalRedirectPath(redirectTarget)
+		const callbackURL = `${webOrigin}${callbackPath}`
 		const newUserCallbackURL = `${webOrigin}/onboarding`
 		const sendExit = await Effect.runPromiseExit(
 			AuthApiClient.requestMagicLink(
@@ -506,10 +522,7 @@ export function AuthLoginScreen({
 			}))
 			return
 		}
-		const callbackURL =
-			redirectTarget !== undefined && redirectTarget.length > 0
-				? redirectTarget
-				: "/"
+		const callbackURL = sanitizeInternalRedirectPath(redirectTarget)
 		const exit = await Effect.runPromiseExit(
 			AuthApiClient.signInWithGoogle(
 				{
@@ -575,7 +588,7 @@ export function AuthLoginScreen({
 						<p className="text-sm leading-relaxed text-muted-foreground">
 							{locale === "en"
 								? "Master Math, Physics, Chemistry, Biology, and Informatics from Grade 4 through the National High School Graduation Exam."
-								: "Rèn luyện Toán, Vật lí, Hóa học, Sinh học, Khoa học tự nhiên và Tin học từ Tiểu học, THCS đến kỳ thi Tốt nghiệp THPT."}
+								: "Rèn luyện Toán, Vật lí, Hóa học, Sinh học và Tin học từ Tiểu học, THCS đến kỳ thi Tốt nghiệp THPT."}
 						</p>
 					</div>
 
@@ -621,8 +634,8 @@ export function AuthLoginScreen({
 						{redirectTarget !== undefined && redirectTarget.length > 0 ? (
 							<Badge variant="outline" data-slot="auth-redirect-badge">
 								{locale === "en"
-									? `Continue to ${redirectTarget}`
-									: `Tiếp tục tới ${redirectTarget}`}
+									? `Continue to ${sanitizeInternalRedirectPath(redirectTarget)}`
+									: `Tiếp tục tới ${sanitizeInternalRedirectPath(redirectTarget)}`}
 							</Badge>
 						) : null}
 						{onSelectTheme !== undefined ? (

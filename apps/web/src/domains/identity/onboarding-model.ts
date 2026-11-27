@@ -1,7 +1,8 @@
 import {
-	ALL_STEM_SUBJECTS,
 	type EducationStage,
+	isSelectableStemSubject,
 	resolveEducationStageForGradeTrack,
+	SELECTABLE_STEM_SUBJECTS,
 	type StudentGradeTrack,
 	type Subject,
 	type UserAcademicProfile
@@ -79,11 +80,12 @@ export type OnboardingSubmissionResult =
 			readonly issue: OnboardingValidationIssue
 	  }
 
-export const ONBOARDING_STEM_SUBJECTS: ReadonlyArray<Subject> = ALL_STEM_SUBJECTS
+export const ONBOARDING_STEM_SUBJECTS: ReadonlyArray<Subject> =
+	SELECTABLE_STEM_SUBJECTS
 
 export const DEFAULT_ONBOARDING_SUBJECTS_BY_STAGE = {
-	primary: ["math", "natural_science"],
-	middle: ["math", "natural_science", "informatics"],
+	primary: ["math", "informatics"],
+	middle: ["math", "physics", "informatics"],
 	high_school: ["math", "physics", "chemistry"],
 	university: ["math", "physics", "informatics"]
 } as const satisfies Record<EducationStage, ReadonlyArray<Subject>>
@@ -105,9 +107,12 @@ export function createInitialOnboardingDraft(
 		? ""
 		: trimmedName
 	const stage = resolveEducationStageForGradeTrack(profile.gradeOrTrack)
+	const selectableFocusSubjects = profile.focusSubjects.filter(
+		isSelectableStemSubject
+	)
 	const focusSubjects: ReadonlyArray<Subject> =
-		profile.focusSubjects.length > 0
-			? [...profile.focusSubjects]
+		selectableFocusSubjects.length > 0
+			? [...selectableFocusSubjects]
 			: [...DEFAULT_ONBOARDING_SUBJECTS_BY_STAGE[stage]]
 	const verificationTrack: TeacherVerificationTrack = profile.email
 		.trim()

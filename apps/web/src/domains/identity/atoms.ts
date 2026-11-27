@@ -9,6 +9,7 @@ import {
 	createEmptyLearningLoopState,
 	type IsoDateString,
 	normalizeOptionalSchoolName,
+	ProviderConfigEvents,
 	StudentGradeTrack,
 	type StudentLearningLoopState,
 	STUDENT_SCHEDULE_STORAGE_KEY,
@@ -21,7 +22,10 @@ import {
 } from "@ahademy/domain"
 import { Effect, Option, Schema } from "effect"
 import { AsyncResult, type AtomRegistry } from "effect/reactivity"
-import { StudentScheduleMachineAtom } from "../../shared/atom-runtime"
+import {
+	ProviderConfigMachineAtom,
+	StudentScheduleMachineAtom
+} from "../../shared/atom-runtime"
 import {
 	AuthApiClient,
 	type AuthApiClientOptions,
@@ -29,16 +33,61 @@ import {
 } from "../../shared/auth-client"
 import { clearByokBrowserStorage } from "../../shared/byok-storage"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
-import { storageServiceImplementation } from "../../shared/storage-service-live"
 import {
+	clearUserScopedConceptCanvasStorage,
+	storageServiceImplementation
+} from "../../shared/storage-service-live"
+import {
+	COMMUNITY_STATE_STORAGE_KEY,
 	communityStateAtom,
 	EMPTY_COMMUNITY_VIEW_DATA
 } from "../community/atoms"
+import { APPLICATION_REACTIONS_STORAGE_KEY } from "../curriculum/RealWorldApplicationsView"
+import {
+	EXAM_ANSWER_PROPOSALS_STORAGE_KEY,
+	examAnswerProposalsAtom
+} from "../exam/atoms"
 import {
 	EMPTY_PROGRESS_VIEW_DATA,
+	STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY,
+	STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY,
 	studentProgressAtom,
+	studioCustomFlashcardsAtom,
+	studioQuizAttemptsAtom,
 	updateStudentLearningLoopAtom
 } from "../progress/atoms"
+
+export function wipeUserScopedSessionState(
+	registry: AtomRegistry.AtomRegistry
+): void {
+	clearByokBrowserStorage()
+	storageServiceImplementation.removeItem(STUDENT_SCHEDULE_STORAGE_KEY)
+	storageServiceImplementation.removeItem(STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY)
+	storageServiceImplementation.removeItem(STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY)
+	storageServiceImplementation.removeItem(COMMUNITY_STATE_STORAGE_KEY)
+	storageServiceImplementation.removeItem(EXAM_ANSWER_PROPOSALS_STORAGE_KEY)
+	storageServiceImplementation.removeItem(APPLICATION_REACTIONS_STORAGE_KEY)
+	clearUserScopedConceptCanvasStorage()
+	registry.set(studioCustomFlashcardsAtom, [])
+	registry.set(studioQuizAttemptsAtom, [])
+	registry.set(
+		communityStateAtom,
+		AsyncResult.success(EMPTY_COMMUNITY_VIEW_DATA)
+	)
+	registry.set(examAnswerProposalsAtom, AsyncResult.success([]))
+	if (AsyncResult.isSuccess(registry.get(ProviderConfigMachineAtom.ref))) {
+		registry.set(
+			ProviderConfigMachineAtom.send,
+			ProviderConfigEvents.RefreshConfig()
+		)
+	}
+	if (AsyncResult.isSuccess(registry.get(StudentScheduleMachineAtom.ref))) {
+		registry.set(
+			StudentScheduleMachineAtom.send,
+			StudentScheduleEvents.DetachSignedInUser()
+		)
+	}
+}
 
 type MutableAcademicProfile = {
 	-readonly [K in keyof UserAcademicProfile]: UserAcademicProfile[K]
@@ -303,13 +352,33 @@ export function hydrateAuthenticatedSessionInAtoms(
 	const decodedTeacherStatus = decodeTeacherVerificationStatusOption(
 		user.teacherVerificationStatus
 	)
+	const existingProgress = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => EMPTY_PROGRESS_VIEW_DATA
+	)
+	const prevActiveUserId = existingProgress.profile?.userId
+	if (
+		prevActiveUserId !== undefined &&
+		String(prevActiveUserId) !== "guest" &&
+		String(prevActiveUserId) !== String(userId)
+	) {
+		wipeUserScopedSessionState(registry)
+	}
 
 	return updateStudentLearningLoopAtom(registry, (current) => {
+		const prevUserId = current.profile?.userId
+		const isDifferentNonGuestUser =
+			prevUserId !== undefined &&
+			String(prevUserId) !== "guest" &&
+			String(prevUserId) !== String(userId)
+		const baseState = isDifferentNonGuestUser
+			? createEmptyLearningLoopState(userId)
+			: current
 		const isSameUser =
-			current.profile !== undefined &&
-			String(current.profile.userId) === String(userId)
+			baseState.profile !== undefined &&
+			String(baseState.profile.userId) === String(userId)
 		const baseProfile = isSameUser
-			? current.profile
+			? baseState.profile
 			: createDefaultUserAcademicProfile(userId)
 
 		const nextGradeOrTrack = Option.isSome(decodedGrade)
@@ -350,9 +419,9 @@ export function hydrateAuthenticatedSessionInAtoms(
 			nextProfile.targetSchoolName = nextTargetSchoolName
 		}
 		return {
-			...current,
+			...baseState,
 			summary: {
-				...current.summary,
+				...baseState.summary,
 				userId
 			},
 			profile: nextProfile
@@ -392,9 +461,20 @@ export function hydrateAuthenticatedSessionOnceFromServer(
 		AuthApiClient.getSession(options).pipe(
 			Effect.option,
 			Effect.map((outerOpt) => {
-				const sessionOpt = Option.flatten(outerOpt)
+				if (Option.isNone(outerOpt)) {
+					return
+				}
+				const sessionOpt = outerOpt.value
 				if (Option.isSome(sessionOpt)) {
 					hydrateAuthenticatedSessionInAtoms(registry, sessionOpt.value.user)
+					return
+				}
+				const currentProgress = AsyncResult.getOrElse(
+					registry.get(studentProgressAtom),
+					() => EMPTY_PROGRESS_VIEW_DATA
+				)
+				if (currentProgress.profile?.authStatus === "authenticated") {
+					signOutUserInAtoms(registry)
 				}
 			})
 		)
@@ -432,10 +512,31 @@ export function signInUserInAtoms(
 	const userId = UserId.makeUnsafe(
 		`user-${cleanEmail.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "student"}`
 	)
+	const existingProgress = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => EMPTY_PROGRESS_VIEW_DATA
+	)
+	const prevActiveUserId = existingProgress.profile?.userId
+	if (
+		prevActiveUserId !== undefined &&
+		String(prevActiveUserId) !== "guest" &&
+		String(prevActiveUserId) !== String(userId)
+	) {
+		wipeUserScopedSessionState(registry)
+	}
 
 	return updateStudentLearningLoopAtom(registry, (current) => {
-		const prevProfile =
-			current.profile ?? createDefaultUserAcademicProfile(userId)
+		const prevUserId = current.profile?.userId
+		const isDifferentNonGuestUser =
+			prevUserId !== undefined &&
+			String(prevUserId) !== "guest" &&
+			String(prevUserId) !== String(userId)
+		const baseState = isDifferentNonGuestUser
+			? createEmptyLearningLoopState(userId)
+			: current
+		const prevProfile = isDifferentNonGuestUser
+			? createDefaultUserAcademicProfile(userId)
+			: (baseState.profile ?? createDefaultUserAcademicProfile(userId))
 		const onboardingCompleted =
 			input.isNewUser === true
 				? false
@@ -450,9 +551,9 @@ export function signInUserInAtoms(
 			onboardingCompleted
 		}
 		return {
-			...current,
+			...baseState,
 			summary: {
-				...current.summary,
+				...baseState.summary,
 				userId
 			},
 			profile: nextProfile
@@ -586,14 +687,7 @@ export function completeUserOnboardingInAtoms(
 export function signOutUserInAtoms(
 	registry: AtomRegistry.AtomRegistry
 ): StudentLearningLoopState {
-	clearByokBrowserStorage()
-	storageServiceImplementation.removeItem(STUDENT_SCHEDULE_STORAGE_KEY)
-	if (AsyncResult.isSuccess(registry.get(StudentScheduleMachineAtom.ref))) {
-		registry.set(
-			StudentScheduleMachineAtom.send,
-			StudentScheduleEvents.DetachSignedInUser()
-		)
-	}
+	wipeUserScopedSessionState(registry)
 	const guestId = UserId.makeUnsafe("guest")
 	return updateStudentLearningLoopAtom(registry, () =>
 		createEmptyLearningLoopState(guestId)

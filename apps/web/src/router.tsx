@@ -22,12 +22,15 @@ import {
 	type AhademyNavTab
 } from "./AhademyAppShell"
 import type { StudyStudioTab } from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
+import { sanitizeInternalRedirectPath } from "./domains/identity/AuthLoginScreen"
 import {
 	type AhademyLocale,
 	DEFAULT_LOCALE,
 	extractLocaleFromPathname
 } from "./i18n"
 import { deLocalizeUrl, localizeUrl } from "./paraglide/runtime"
+
+export { sanitizeInternalRedirectPath }
 
 export interface AhademyRouterContext {
 	readonly auth?: AdminGuardActor | undefined
@@ -54,6 +57,23 @@ export interface LearnRouteSearch {
 	readonly redirect?: string | undefined
 }
 
+export interface LoginRouteSearch {
+	readonly redirect?: string | undefined
+}
+
+export function validateLoginRouteSearch(
+	search: Record<string, unknown>
+): LoginRouteSearch {
+	const rawRedirect = search["redirect"]
+	if (rawRedirect === undefined) {
+		return {}
+	}
+	if (typeof rawRedirect === "string" && rawRedirect.trim().length === 0) {
+		return {}
+	}
+	return { redirect: sanitizeInternalRedirectPath(rawRedirect) }
+}
+
 export function validateLearnRouteSearch(
 	search: Record<string, unknown>
 ): LearnRouteSearch {
@@ -66,8 +86,8 @@ export function validateLearnRouteSearch(
 			: undefined
 	const rawRedirect = search["redirect"]
 	const redirectTarget =
-		typeof rawRedirect === "string" && rawRedirect.length > 0
-			? rawRedirect
+		typeof rawRedirect === "string" && rawRedirect.trim().length > 0
+			? sanitizeInternalRedirectPath(rawRedirect)
 			: undefined
 	return {
 		...(adminDenied !== undefined ? { adminDenied } : {}),
@@ -163,12 +183,14 @@ function RoutedAhademyShell({
 	initialTab,
 	initialAdminSection = "exams",
 	initialStudioTool = "flashcards",
-	initialSelectedConceptId
+	initialSelectedConceptId,
+	loginRedirectTarget
 }: {
 	readonly initialTab: AhademyNavTab
 	readonly initialAdminSection?: AdminWorkspaceSection | undefined
 	readonly initialStudioTool?: StudyStudioTab | undefined
 	readonly initialSelectedConceptId?: string | undefined
+	readonly loginRedirectTarget?: string | undefined
 }) {
 	const navigate = useNavigate()
 	const location = useLocation()
@@ -188,9 +210,14 @@ function RoutedAhademyShell({
 			initialStudioTool={initialStudioTool}
 			initialSelectedConceptId={initialSelectedConceptId}
 			initialLocale={urlLocale}
+			loginRedirectTarget={loginRedirectTarget}
 			adminGuardActor={effectiveAdminGuardActor}
 			onNavigateTab={(tab) => {
 				void navigate({ to: TAB_TO_PATH[tab], viewTransition: true })
+			}}
+			onNavigateInternalPath={(targetPath) => {
+				const safePath = sanitizeInternalRedirectPath(targetPath)
+				void navigate({ to: safePath, viewTransition: true })
 			}}
 			onNavigateStudioTool={(tool) => {
 				void navigate({
@@ -392,7 +419,30 @@ const settingsRoute = createRoute({
 const loginRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/login",
-	component: () => <RoutedAhademyShell initialTab="login" />
+	validateSearch: validateLoginRouteSearch,
+	beforeLoad: ({ location, search }) => {
+		const rawRedirect = (location.search as Record<string, unknown>)["redirect"]
+		if (
+			typeof rawRedirect === "string" &&
+			rawRedirect.trim().length > 0 &&
+			rawRedirect !== search.redirect
+		) {
+			throw redirect({
+				to: "/login",
+				search: { redirect: search.redirect ?? "/" },
+				replace: true
+			})
+		}
+	},
+	component: () => {
+		const { redirect: loginRedirect } = loginRoute.useSearch()
+		return (
+			<RoutedAhademyShell
+				initialTab="login"
+				loginRedirectTarget={loginRedirect}
+			/>
+		)
+	}
 })
 
 const onboardingRoute = createRoute({
@@ -436,20 +486,95 @@ function resolveRouterContext(
 	}
 }
 
+interface SafeViewTransitionRouter {
+	isServer?: boolean | undefined
+	shouldViewTransition?: unknown
+	readonly options: {
+		readonly defaultViewTransition?: unknown
+	}
+	startViewTransition: (fn: () => Promise<void>) => Promise<void>
+}
+
+interface DocumentViewTransitionHandle {
+	readonly updateCallbackDone: Promise<void>
+	readonly ready?: Promise<void> | undefined
+	readonly finished?: Promise<void> | undefined
+}
+
+function isIgnorableViewTransitionAbort(cause: Error | DOMException): boolean {
+	return cause.name === "InvalidStateError" || cause.name === "AbortError"
+}
+
+function attachSafeViewTransition<TRouter extends SafeViewTransitionRouter>(
+	router: TRouter
+): TRouter {
+	const baseStartViewTransition = router.startViewTransition.bind(router)
+	router.startViewTransition = (fn: () => Promise<void>): Promise<void> => {
+		const shouldViewTransition =
+			router.shouldViewTransition ?? router.options.defaultViewTransition
+		const doc = globalThis.document
+		if (
+			router.isServer === true ||
+			!shouldViewTransition ||
+			doc === undefined ||
+			doc.visibilityState !== "visible" ||
+			doc.hidden ||
+			doc.startViewTransition === undefined
+		) {
+			router.shouldViewTransition = undefined
+			return fn()
+		}
+
+		const ignoreAbortError = (cause: unknown) => {
+			if (
+				(cause instanceof Error ||
+					(globalThis.DOMException !== undefined &&
+						cause instanceof globalThis.DOMException)) &&
+				isIgnorableViewTransitionAbort(cause)
+			) {
+				return undefined
+			}
+			throw cause
+		}
+
+		const originalDocStart = doc.startViewTransition.bind(doc)
+		doc.startViewTransition = ((arg: unknown) => {
+			const transition = (
+				originalDocStart as (input: unknown) => DocumentViewTransitionHandle
+			)(arg)
+			void transition.ready?.catch(ignoreAbortError)
+			void transition.finished?.catch(ignoreAbortError)
+			return transition
+		}) as typeof doc.startViewTransition
+
+		try {
+			return baseStartViewTransition(fn).catch(ignoreAbortError)
+		} catch (cause) {
+			ignoreAbortError(cause)
+			return fn()
+		} finally {
+			doc.startViewTransition = originalDocStart
+		}
+	}
+	return router
+}
+
 export const createAhademyBrowserRouter = (
 	locale?: AhademyLocale,
 	options?: AhademyRouterOptions
 ) =>
-	createRouter({
-		routeTree: ahademyRouteTree,
-		context: resolveRouterContext(locale ?? DEFAULT_LOCALE, options),
-		defaultViewTransition: true,
-		rewrite: {
-			input: ({ url }) => deLocalizeUrl(url),
-			output: ({ url }) =>
-				localizeUrl(url, locale !== undefined ? { locale } : undefined)
-		}
-	})
+	attachSafeViewTransition(
+		createRouter({
+			routeTree: ahademyRouteTree,
+			context: resolveRouterContext(locale ?? DEFAULT_LOCALE, options),
+			defaultViewTransition: true,
+			rewrite: {
+				input: ({ url }) => deLocalizeUrl(url),
+				output: ({ url }) =>
+					localizeUrl(url, locale !== undefined ? { locale } : undefined)
+			}
+		})
+	)
 
 export const createAhademyMemoryRouter = (
 	initialPath = "/",
@@ -457,20 +582,22 @@ export const createAhademyMemoryRouter = (
 		DEFAULT_LOCALE,
 	options?: AhademyRouterOptions
 ) =>
-	createRouter({
-		routeTree: ahademyRouteTree,
-		context: resolveRouterContext(locale, options),
-		isServer: false,
-		origin: "http://localhost",
-		defaultViewTransition: true,
-		history: createMemoryHistory({
-			initialEntries: [initialPath]
-		}),
-		rewrite: {
-			input: ({ url }) => deLocalizeUrl(url),
-			output: ({ url }) => localizeUrl(url, { locale })
-		}
-	})
+	attachSafeViewTransition(
+		createRouter({
+			routeTree: ahademyRouteTree,
+			context: resolveRouterContext(locale, options),
+			isServer: false,
+			origin: "http://localhost",
+			defaultViewTransition: true,
+			history: createMemoryHistory({
+				initialEntries: [initialPath]
+			}),
+			rewrite: {
+				input: ({ url }) => deLocalizeUrl(url),
+				output: ({ url }) => localizeUrl(url, { locale })
+			}
+		})
+	)
 
 export type AhademyRouter = ReturnType<typeof createAhademyBrowserRouter>
 

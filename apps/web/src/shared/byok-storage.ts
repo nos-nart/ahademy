@@ -310,7 +310,9 @@ export const clearByokBrowserStorage = (): void => {
 		BYOK_REMEMBER_KEY_STORAGE_KEY,
 		BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
 		TUTOR_THREADS_STORAGE_KEY,
-		...BYOK_PROVIDER_IDS.map(getProviderKeyStorageKey)
+		...BYOK_PROVIDER_IDS.map(getProviderKeyStorageKey),
+		...BYOK_PROVIDER_IDS.map(getProviderCustomModelsStorageKey),
+		...BYOK_PROVIDER_IDS.map(getProviderBaseUrlStorageKey)
 	]
 	for (const key of keysToClear) {
 		try {

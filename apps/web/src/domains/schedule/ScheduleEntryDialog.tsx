@@ -19,6 +19,7 @@ import {
 	type ScheduleMinute,
 	type ScheduleOverride,
 	type ScheduleOverrideId,
+	SELECTABLE_STEM_SUBJECTS,
 	type Subject
 } from "@ahademy/domain"
 import {
@@ -486,7 +487,7 @@ function ScheduleEntryForm({
 															{t.schedule.dialogSubjectNone}
 														</Select.ItemText>
 													</Select.Item>
-													{ALL_STEM_SUBJECTS.map((subject) => (
+													{SELECTABLE_STEM_SUBJECTS.map((subject) => (
 														<Select.Item key={subject} value={subject}>
 															<Select.ItemText>
 																{formatSubjectLabel(subject, locale)}

@@ -150,6 +150,32 @@ export interface I18nMessages {
 		readonly nextStepMethods: string
 		readonly nextStepPractice: string
 		readonly nextStepStudio: string
+		readonly footerHeading: string
+		readonly footerHelpfulPrompt: string
+		readonly footerHelpfulYes: string
+		readonly footerHelpfulNo: string
+		readonly footerVotedBadge: string
+		readonly footerThanks: string
+		readonly feedbackReasonUnclear: string
+		readonly feedbackReasonTypo: string
+		readonly feedbackReasonExample: string
+		readonly feedbackReasonJump: string
+		readonly feedbackReasonOther: string
+		readonly feedbackCommentPlaceholder: string
+		readonly feedbackSubmitButton: string
+		readonly contribHeading: string
+		readonly contribAltMethod: string
+		readonly contribSimilarExercise: string
+		readonly contribReportError: string
+		readonly contribRealWorld: string
+		readonly examArchiveHeading: string
+		readonly examArchiveEmpty: string
+		readonly examArchiveOpenButton: string
+		readonly lessonQaButton: string
+		readonly part3GridValid: string
+		readonly part3GridTooLong: string
+		readonly part3GridInvalid: string
+		readonly tfStatementExplainPrefix: string
 	}
 	readonly stepper: {
 		readonly sectionAria: string
@@ -1168,7 +1194,42 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			transferPriorityHint: m.concept_reader_transfer_priority_hint({}, opt),
 			nextStepMethods: m.concept_reader_next_step_methods({}, opt),
 			nextStepPractice: m.concept_reader_next_step_practice({}, opt),
-			nextStepStudio: m.concept_reader_next_step_studio({}, opt)
+			nextStepStudio: m.concept_reader_next_step_studio({}, opt),
+			footerHeading: m.concept_reader_footer_heading({}, opt),
+			footerHelpfulPrompt: m.concept_reader_footer_helpful_prompt({}, opt),
+			footerHelpfulYes: m.concept_reader_footer_helpful_yes({}, opt),
+			footerHelpfulNo: m.concept_reader_footer_helpful_no({}, opt),
+			footerVotedBadge: m.concept_reader_footer_voted_badge({}, opt),
+			footerThanks: m.concept_reader_footer_thanks({}, opt),
+			feedbackReasonUnclear: m.concept_reader_feedback_reason_unclear({}, opt),
+			feedbackReasonTypo: m.concept_reader_feedback_reason_typo({}, opt),
+			feedbackReasonExample: m.concept_reader_feedback_reason_example({}, opt),
+			feedbackReasonJump: m.concept_reader_feedback_reason_jump({}, opt),
+			feedbackReasonOther: m.concept_reader_feedback_reason_other({}, opt),
+			feedbackCommentPlaceholder: m.concept_reader_feedback_comment_placeholder(
+				{},
+				opt
+			),
+			feedbackSubmitButton: m.concept_reader_feedback_submit_btn({}, opt),
+			contribHeading: m.concept_reader_contrib_heading({}, opt),
+			contribAltMethod: m.concept_reader_contrib_alt_method({}, opt),
+			contribSimilarExercise: m.concept_reader_contrib_similar_exercise(
+				{},
+				opt
+			),
+			contribReportError: m.concept_reader_contrib_report_error({}, opt),
+			contribRealWorld: m.concept_reader_contrib_real_world({}, opt),
+			examArchiveHeading: m.concept_reader_exam_archive_heading({}, opt),
+			examArchiveEmpty: m.concept_reader_exam_archive_empty({}, opt),
+			examArchiveOpenButton: m.concept_reader_exam_archive_open_btn({}, opt),
+			lessonQaButton: m.concept_reader_lesson_qa_btn({}, opt),
+			part3GridValid: m.concept_reader_part3_grid_valid({}, opt),
+			part3GridTooLong: m.concept_reader_part3_grid_too_long({}, opt),
+			part3GridInvalid: m.concept_reader_part3_grid_invalid({}, opt),
+			tfStatementExplainPrefix: m.concept_reader_tf_statement_explain_prefix(
+				{},
+				opt
+			)
 		},
 		stepper: {
 			sectionAria: m.stepper_section_aria({}, opt),

@@ -4,6 +4,7 @@ import {
 	createStudioCanvasServerTools,
 	emptyWhiteboardScene,
 	makeByokTanStackAdapter,
+	makeFetchHttpClient,
 	mindmapApplyOpsToolDef,
 	type MindMapNode,
 	MindMapViewerEvents,
@@ -484,7 +485,7 @@ describe("Shared concept studio machine atoms & agent ops", () => {
 			provider: "openai",
 			apiKey: "sk-test-studio-integration",
 			model: "gpt-4.1-mini",
-			fetchFn: mockFetch
+			httpClient: makeFetchHttpClient(mockFetch)
 		})
 
 		const chunks = await Effect.runPromise(
@@ -706,7 +707,7 @@ describe("Shared concept studio machine atoms & agent ops", () => {
 			provider: "openai",
 			apiKey: "sk-test-mindmap-spatial",
 			model: "gpt-4.1-mini",
-			fetchFn: mockFetch
+			httpClient: makeFetchHttpClient(mockFetch)
 		})
 
 		const chunks = await Effect.runPromise(

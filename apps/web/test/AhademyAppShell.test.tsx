@@ -477,6 +477,84 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		expect(m.nav_learn({}, { locale: "en" })).toBe("Lessons")
 	})
 
+	it("skips ViewTransition when document is hidden and suppresses InvalidStateError aborts on ready/finished", async () => {
+		const router = createAhademyMemoryRouter("/learn/math-12-cubic-extrema")
+		const originalDocument = globalThis.document
+		let startTransitionCalls = 0
+		let updateRan = false
+
+		const hiddenDoc = {
+			visibilityState: "hidden",
+			hidden: true,
+			startViewTransition: () => {
+				startTransitionCalls += 1
+				throw new Error("should not call startViewTransition while hidden")
+			}
+		}
+		Object.defineProperty(globalThis, "document", {
+			configurable: true,
+			value: hiddenDoc
+		})
+		try {
+			await router.startViewTransition(async () => {
+				updateRan = true
+			})
+			expect(startTransitionCalls).toBe(0)
+			expect(updateRan).toBe(true)
+
+			let visibleUpdateRan = false
+			const abortedErr = new DOMException(
+				"Transition was aborted because of invalid state. Document hidden",
+				"InvalidStateError"
+			)
+			interface MockVisibleDocument {
+				readonly visibilityState: "visible"
+				readonly hidden: false
+				startViewTransition: (
+					this: MockVisibleDocument,
+					cb: () => Promise<void>
+				) => {
+					readonly updateCallbackDone: Promise<void>
+					readonly ready: Promise<void>
+					readonly finished: Promise<void>
+				}
+			}
+			const visibleDoc: MockVisibleDocument = {
+				visibilityState: "visible",
+				hidden: false,
+				startViewTransition(
+					this: MockVisibleDocument,
+					cb: () => Promise<void>
+				) {
+					if (this !== visibleDoc) {
+						throw new TypeError("Illegal invocation on Document")
+					}
+					startTransitionCalls += 1
+					return {
+						updateCallbackDone: Promise.resolve().then(cb),
+						ready: Promise.reject(abortedErr),
+						finished: Promise.reject(abortedErr)
+					}
+				}
+			}
+			Object.defineProperty(globalThis, "document", {
+				configurable: true,
+				value: visibleDoc
+			})
+			await router.startViewTransition(async () => {
+				visibleUpdateRan = true
+			})
+			await new Promise((resolve) => setTimeout(resolve, 0))
+			expect(startTransitionCalls).toBe(1)
+			expect(visibleUpdateRan).toBe(true)
+		} finally {
+			Object.defineProperty(globalThis, "document", {
+				configurable: true,
+				value: originalDocument
+			})
+		}
+	})
+
 	it("renders Subject dropdown, Topic explorer with Cân bằng hóa học, and AdminLessonBuilder CMS synced via conceptCatalogAtom", () => {
 		const registry = AtomRegistry.make()
 
@@ -1214,6 +1292,10 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(settingsHtml).toContain('data-slot="preferences-grade-select"')
 		expect(settingsHtml).toContain('data-slot="preferences-subject-toggle"')
+		expect(settingsHtml).not.toContain('data-subject="natural_science"')
+		expect(settingsHtml).not.toContain('data-subject="technology"')
+		expect(settingsHtml).not.toContain("Công nghệ")
+		expect(settingsHtml).not.toContain("bg-background/90")
 		expect(settingsHtml).toContain('data-slot="preferences-topic-toggle"')
 		expect(settingsHtml).toContain(
 			'data-slot="preferences-difficulty-select"'
@@ -1277,7 +1359,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 			displayName: "Minh Anh",
 			gradeOrTrack: "grade_8",
 			schoolName: "THCS Cầu Giấy",
-			focusSubjects: ["natural_science"]
+			focusSubjects: ["chemistry"]
 		})
 		const englishSettingsHtml = renderToStaticMarkup(
 			<AhademyAppShell
@@ -1286,8 +1368,12 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 				atomRegistry={authRegistry}
 			/>
 		)
-		expect(englishSettingsHtml).toContain("Natural Science")
+		expect(englishSettingsHtml).toContain("Chemistry")
+		expect(englishSettingsHtml).not.toContain('data-subject="natural_science"')
+		expect(englishSettingsHtml).not.toContain('data-subject="technology"')
+		expect(englishSettingsHtml).not.toContain("Technology")
 		expect(englishSettingsHtml).not.toContain(">natural_science<")
+		expect(englishSettingsHtml).not.toContain("bg-background/90")
 		expect(englishSettingsHtml).not.toContain("(TanStack Form)")
 		expect(englishSettingsHtml).toContain('data-slot="school-combobox"')
 		expect(englishSettingsHtml).toContain('data-slot="profile-school-input"')

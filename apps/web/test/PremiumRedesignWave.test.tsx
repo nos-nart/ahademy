@@ -93,7 +93,7 @@ describe("Premium 4-screen redesign behavior (Home, Applications, Article Reader
 		const grade9Registry = AtomRegistry.make()
 		saveLearningPreferencesInAtoms(grade9Registry, {
 			gradeOrTrack: "grade_9",
-			focusSubjects: ["math", "natural_science"],
+			focusSubjects: ["math", "physics"],
 			focusedTopicSlugs: [],
 			preferredDifficulty: "all",
 			preferProfileFilterOnHome: true
@@ -135,21 +135,34 @@ describe("Premium 4-screen redesign behavior (Home, Applications, Article Reader
 		).toBe("custom_exam")
 	})
 
-	it("renders empty state when filtering Công nghệ on /applications and opens distraction-free article reader with wrapping reactions", () => {
+	it("omits removed subjects, renders empty state when filtering an empty subject on /applications, and opens distraction-free article reader with wrapping reactions", () => {
 		const view = render(
 			<RealWorldApplicationsView
-				packs={HIGH_SCHOOL_SEED_PACKS}
+				packs={HIGH_SCHOOL_SEED_PACKS.filter(
+					(pack) => pack.subject !== "informatics"
+				)}
 				locale="vi"
 				onOpenConceptLesson={vi.fn()}
 			/>
 		)
 
-		const techTab = view.container.querySelector<HTMLButtonElement>(
-			'[data-slot="applications-subject-tab"][data-subject="technology"]'
+		expect(
+			view.container.querySelector(
+				'[data-slot="applications-subject-tab"][data-subject="natural_science"]'
+			)
+		).toBeNull()
+		expect(
+			view.container.querySelector(
+				'[data-slot="applications-subject-tab"][data-subject="technology"]'
+			)
+		).toBeNull()
+
+		const informaticsTab = view.container.querySelector<HTMLButtonElement>(
+			'[data-slot="applications-subject-tab"][data-subject="informatics"]'
 		)
-		expect(techTab).toBeTruthy()
-		if (techTab !== null) {
-			fireEvent.click(techTab)
+		expect(informaticsTab).toBeTruthy()
+		if (informaticsTab !== null) {
+			fireEvent.click(informaticsTab)
 		}
 		expect(
 			view.container.querySelector('[data-slot="applications-empty-state"]')

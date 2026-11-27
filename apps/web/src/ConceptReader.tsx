@@ -7,7 +7,9 @@ import {
 	formatGradeOrTrackLabel,
 	formatStageLabel,
 	formatSubjectLabel,
+	type LessonFeedbackReason,
 	matchExamQuestion,
+	type MockExam,
 	MultipleChoiceAnswer,
 	type PracticeDifficulty,
 	type PracticeExercise,
@@ -24,7 +26,8 @@ import {
 	SUBJECT_METHODOLOGY_LABELS,
 	SUBJECT_METHODOLOGY_LABELS_EN,
 	scoreExamQuestion,
-	TrueFalseClusterAnswer
+	TrueFalseClusterAnswer,
+	validateThptPart3GridInput
 } from "@ahademy/domain"
 import {
 	Badge,
@@ -41,6 +44,7 @@ import {
 	SubjectIcon,
 	Textarea
 } from "@ahademy/ui"
+import { useAtom } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
@@ -51,11 +55,16 @@ import {
 import { useI18n } from "./i18n"
 import { InteractiveLabDrill } from "./InteractiveLabDrill"
 import {
+	EMPTY_COMMUNITY_VIEW_DATA,
 	EMPTY_PROGRESS_VIEW_DATA,
+	getLessonHelpfulCountFromCommunity,
+	lessonFooterUiAtomFamily,
 	markMistakeRepairedInAtoms,
 	recordLearningAttemptInAtoms,
 	recordWhatIfTwistInAtoms,
+	submitLessonFeedbackInAtoms,
 	useAhademyAtomRegistry,
+	useCommunityStateResult,
 	useStudentProgressResult
 } from "./state/ahademy-atoms"
 
@@ -87,11 +96,14 @@ const DIFFICULTY_LABELS_EN: Readonly<Record<PracticeDifficulty, string>> = {
 export interface ConceptReaderProps {
 	readonly resetKey: string
 	readonly pack: ConceptPack
+	readonly relatedExams?: ReadonlyArray<MockExam> | undefined
 	readonly defaultContributeModalOpen?: boolean | undefined
 	readonly defaultOpenCheckpoints?: boolean | undefined
 	readonly defaultRevealedSolutions?: boolean | undefined
 	readonly defaultStudioTab?: StudyStudioTab | undefined
 	readonly onOpenApplications?: (() => void) | undefined
+	readonly onOpenExamForQuestion?: ((exam: MockExam) => void) | undefined
+	readonly onOpenCommunityForConcept?: (() => void) | undefined
 	readonly onContributeLessonMethod?:
 		| ((input: LessonMethodContributionInput) => void)
 		| undefined
@@ -103,17 +115,29 @@ export interface ConceptReaderProps {
 function ConceptReaderBody({
 	resetKey,
 	pack,
+	relatedExams,
 	defaultContributeModalOpen = false,
 	defaultOpenCheckpoints = false,
 	defaultRevealedSolutions = false,
 	defaultStudioTab = "flashcards",
 	onOpenApplications,
+	onOpenExamForQuestion,
+	onOpenCommunityForConcept,
 	onContributeLessonMethod,
 	onAskAiAboutExercise
 }: ConceptReaderProps) {
 	const { locale, t } = useI18n()
 	const registry = useAhademyAtomRegistry()
 	const studentProgressResult = useStudentProgressResult()
+	const communityResult = useCommunityStateResult()
+	const communityData = AsyncResult.getOrElse(
+		communityResult,
+		() => EMPTY_COMMUNITY_VIEW_DATA
+	)
+	const lessonHelpfulCount = getLessonHelpfulCountFromCommunity(
+		communityData,
+		pack.conceptId
+	)
 	const studentProgress = AsyncResult.getOrElse(
 		studentProgressResult,
 		() => EMPTY_PROGRESS_VIEW_DATA
@@ -122,7 +146,6 @@ function ConceptReaderBody({
 		(m) => m.conceptId === pack.conceptId && m.status === "needs_repair"
 	)
 
-	const [prevResetKey, setPrevResetKey] = useState(resetKey)
 	const [selectedTypeIndex, setSelectedTypeIndex] = useState(0)
 	const [selectedMethodIndex, setSelectedMethodIndex] = useState(0)
 	const [selectedDifficultyFilter, setSelectedDifficultyFilter] = useState<
@@ -142,17 +165,6 @@ function ConceptReaderBody({
 	const [repairTransferSelections, setRepairTransferSelections] = useState<
 		Record<string, 0 | 1 | 2>
 	>({})
-	if (prevResetKey !== resetKey) {
-		setPrevResetKey(resetKey)
-		setSelectedTypeIndex(0)
-		setSelectedMethodIndex(0)
-		setSelectedDifficultyFilter("all")
-		setSelectedMethodRecognitionId(null)
-		setSelectedTrapRuleId(null)
-		setWhatIfTwistSelections({})
-		setFocusSection("all")
-		setRepairTransferSelections({})
-	}
 	const [openCheckpointExerciseIds, setOpenCheckpointExerciseIds] = useState<
 		Record<string, boolean>
 	>({})
@@ -192,6 +204,28 @@ function ConceptReaderBody({
 	const [submittedContributionLabel, setSubmittedContributionLabel] = useState<
 		string | null
 	>(null)
+	const [footerUiState, setFooterUiState] = useAtom(
+		lessonFooterUiAtomFamily(resetKey)
+	)
+	const lessonHelpfulVoteState = footerUiState.voteState
+	const selectedFeedbackReason = footerUiState.selectedReason
+	const feedbackComment = footerUiState.comment
+	const feedbackSubmitted = footerUiState.submitted
+	const setLessonHelpfulVoteState = (
+		voteState: "idle" | "helpful" | "unhelpful"
+	) => setFooterUiState((prev) => ({ ...prev, voteState }))
+	const setSelectedFeedbackReason = (selectedReason: LessonFeedbackReason) =>
+		setFooterUiState((prev) => ({ ...prev, selectedReason }))
+	const setFeedbackComment = (comment: string) =>
+		setFooterUiState((prev) => ({ ...prev, comment }))
+	const setFeedbackSubmitted = (submitted: boolean) =>
+		setFooterUiState((prev) => ({ ...prev, submitted }))
+
+	const openContributePreset = (prefix: string) => {
+		setDraftProblemTypeTitle(activeProblemType?.title ?? pack.title)
+		setDraftMethodLabel(prefix)
+		setIsContributeModalOpen(true)
+	}
 
 	const problemTypes: ReadonlyArray<ProblemType> = pack.problemTypes ?? []
 	const activeProblemType: ProblemType | undefined =
@@ -336,7 +370,9 @@ function ConceptReaderBody({
 			}))
 			return
 		}
-		const detail = scoreExamQuestion(exercise.question, currentAnswer)
+		const detail = scoreExamQuestion(exercise.question, currentAnswer, {
+			subject: pack.subject
+		})
 		setCheckedExercises((prev) => ({
 			...prev,
 			[exercise.exerciseId]: {
@@ -1575,39 +1611,60 @@ function ConceptReaderBody({
 															return (
 																<div
 																	key={`${tf.questionId}-${keyLetter}`}
-																	className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-muted/10 p-2 text-xs"
+																	className="space-y-1.5 rounded border border-border bg-muted/10 p-2 text-xs"
 																>
-																	<div className="flex-1">
-																		<StemMarkdownRenderer
-																			markdown={stmt.textMarkdown}
-																		/>
+																	<div className="flex flex-wrap items-center justify-between gap-2">
+																		<div className="flex-1">
+																			<StemMarkdownRenderer
+																				markdown={stmt.textMarkdown}
+																			/>
+																		</div>
+																		<div className="flex items-center gap-1.5">
+																			<Button
+																				type="button"
+																				size="xs"
+																				variant={
+																					selectedVal === true
+																						? "default"
+																						: "secondary"
+																				}
+																				onClick={() => updateTf(true)}
+																			>
+																				{t.exam.trueButton}
+																			</Button>
+																			<Button
+																				type="button"
+																				size="xs"
+																				variant={
+																					selectedVal === false
+																						? "default"
+																						: "secondary"
+																				}
+																				onClick={() => updateTf(false)}
+																			>
+																				{t.exam.falseButton}
+																			</Button>
+																		</div>
 																	</div>
-																	<div className="flex items-center gap-1.5">
-																		<Button
-																			type="button"
-																			size="xs"
-																			variant={
-																				selectedVal === true
-																					? "default"
-																					: "secondary"
-																			}
-																			onClick={() => updateTf(true)}
+																	{checkResult !== undefined &&
+																	!checkResult.isEmptyWarning &&
+																	stmt.explanationMarkdown !== undefined ? (
+																		<div
+																			data-slot="practice-tf-statement-explanation"
+																			className="border-t border-border/60 pt-1.5 text-[11px] text-muted-foreground"
 																		>
-																			{locale === "en" ? "True" : "Đúng"}
-																		</Button>
-																		<Button
-																			type="button"
-																			size="xs"
-																			variant={
-																				selectedVal === false
-																					? "default"
-																					: "secondary"
-																			}
-																			onClick={() => updateTf(false)}
-																		>
-																			{locale === "en" ? "False" : "Sai"}
-																		</Button>
-																	</div>
+																			<span className="font-semibold text-foreground">
+																				{t.conceptReader.tfStatementExplainPrefix}{" "}
+																				{stmt.isTrue
+																					? t.exam.trueButton
+																					: t.exam.falseButton}
+																				{" — "}
+																			</span>
+																			<StemMarkdownRenderer
+																				markdown={stmt.explanationMarkdown}
+																			/>
+																		</div>
+																	) : null}
 																</div>
 															)
 														})}
@@ -1617,19 +1674,16 @@ function ConceptReaderBody({
 											ShortResponseQuestion: (sr) => {
 												const rawVal =
 													exerciseShortInputs[exercise.exerciseId] ?? ""
+												const gridCheck = validateThptPart3GridInput(rawVal)
 												return (
 													<div
 														data-slot="practice-short-response"
-														className="flex flex-wrap items-center gap-2"
+														className="space-y-1.5"
 													>
 														<Input
 															data-slot="practice-short-answer-input"
 															aria-label={`Nhập đáp số cho ${exercise.title}`}
-															placeholder={
-																locale === "en"
-																	? "Enter numeric answer (e.g. 64 or 0.5)..."
-																	: "Nhập đáp số (ví dụ: 64 hoặc 0,5)..."
-															}
+															placeholder={t.exam.shortAnswerPlaceholder}
 															className="max-w-xs"
 															value={rawVal}
 															onKeyDown={(e) => {
@@ -1656,6 +1710,22 @@ function ConceptReaderBody({
 																}))
 															}}
 														/>
+														{rawVal.trim().length > 0 ? (
+															<p
+																data-slot="practice-part3-grid-hint"
+																className={
+																	gridCheck.isValid
+																		? "text-[11px] text-muted-foreground"
+																		: "text-[11px] font-medium text-destructive"
+																}
+															>
+																{gridCheck.isValid
+																	? t.conceptReader.part3GridValid
+																	: gridCheck.reason === "exceeds_4_chars"
+																		? t.conceptReader.part3GridTooLong
+																		: t.conceptReader.part3GridInvalid}
+															</p>
+														) : null}
 													</div>
 												)
 											}
@@ -1983,6 +2053,250 @@ function ConceptReaderBody({
 					onAskAiAboutExercise={onAskAiAboutExercise}
 				/>
 			) : null}
+
+			<footer data-slot="lesson-feedback-footer" className="space-y-4 pt-2">
+				<Card size="sm">
+					<CardHeader>
+						<CardTitle>{t.conceptReader.footerHeading}</CardTitle>
+						<CardDescription>
+							{t.conceptReader.footerHelpfulPrompt}
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="space-y-4">
+						<div className="flex flex-wrap items-center gap-2">
+							<Button
+								type="button"
+								size="xs"
+								variant={
+									lessonHelpfulVoteState === "helpful" ? "default" : "secondary"
+								}
+								data-slot="lesson-helpful-yes-btn"
+								onClick={() => {
+									setLessonHelpfulVoteState("helpful")
+									setFeedbackSubmitted(true)
+									submitLessonFeedbackInAtoms(registry, {
+										conceptId: pack.conceptId,
+										isHelpful: true
+									})
+								}}
+							>
+								{t.conceptReader.footerHelpfulYes} ({lessonHelpfulCount})
+							</Button>
+							<Button
+								type="button"
+								size="xs"
+								variant={
+									lessonHelpfulVoteState === "unhelpful" ? "default" : "secondary"
+								}
+								data-slot="lesson-helpful-no-btn"
+								onClick={() => {
+									setLessonHelpfulVoteState("unhelpful")
+									setFeedbackSubmitted(false)
+								}}
+							>
+								{t.conceptReader.footerHelpfulNo}
+							</Button>
+							{feedbackSubmitted ? (
+								<Badge variant="secondary" data-slot="lesson-feedback-thanks">
+									{t.conceptReader.footerThanks}
+								</Badge>
+							) : null}
+						</div>
+
+						{lessonHelpfulVoteState === "unhelpful" && !feedbackSubmitted ? (
+							<div
+								data-slot="lesson-feedback-reason-panel"
+								className="space-y-2.5 rounded border border-border bg-muted/20 p-3"
+							>
+								<div className="flex flex-wrap gap-1.5">
+									{(
+										[
+											[
+												"unclear_explanation",
+												t.conceptReader.feedbackReasonUnclear
+											],
+											["formula_or_typo", t.conceptReader.feedbackReasonTypo],
+											["missing_example", t.conceptReader.feedbackReasonExample],
+											["hard_difficulty_jump", t.conceptReader.feedbackReasonJump],
+											["other", t.conceptReader.feedbackReasonOther]
+										] as const
+									).map(([reasonKey, reasonLabel]) => (
+										<Button
+											key={reasonKey}
+											type="button"
+											size="xs"
+											variant={
+												selectedFeedbackReason === reasonKey
+													? "default"
+													: "secondary"
+											}
+											data-slot={`lesson-feedback-reason-${reasonKey}`}
+											onClick={() => setSelectedFeedbackReason(reasonKey)}
+										>
+											{reasonLabel}
+										</Button>
+									))}
+								</div>
+								<Textarea
+									aria-label={t.conceptReader.feedbackCommentPlaceholder}
+									placeholder={t.conceptReader.feedbackCommentPlaceholder}
+									value={feedbackComment}
+									onChange={(e) => setFeedbackComment(e.currentTarget.value)}
+								/>
+								<Button
+									type="button"
+									size="xs"
+									variant="default"
+									data-slot="lesson-feedback-submit-btn"
+									onClick={() => {
+										submitLessonFeedbackInAtoms(registry, {
+											conceptId: pack.conceptId,
+											isHelpful: false,
+											reason: selectedFeedbackReason,
+											...(feedbackComment.trim().length > 0
+												? { commentMarkdown: feedbackComment.trim() }
+												: {})
+										})
+										setFeedbackSubmitted(true)
+									}}
+								>
+									{t.conceptReader.feedbackSubmitButton}
+								</Button>
+							</div>
+						) : null}
+
+						<div className="space-y-2 border-t border-border pt-3">
+							<p className="text-xs font-semibold text-foreground">
+								{t.conceptReader.contribHeading}
+							</p>
+							<div
+								data-slot="lesson-contrib-quick-actions"
+								className="flex flex-wrap gap-1.5"
+							>
+								<Button
+									type="button"
+									size="xs"
+									variant="secondary"
+									data-slot="contrib-alt-method-btn"
+									onClick={() =>
+										openContributePreset(t.conceptReader.contribAltMethod)
+									}
+								>
+									{t.conceptReader.contribAltMethod}
+								</Button>
+								<Button
+									type="button"
+									size="xs"
+									variant="secondary"
+									data-slot="contrib-similar-exercise-btn"
+									onClick={() =>
+										openContributePreset(
+											t.conceptReader.contribSimilarExercise
+										)
+									}
+								>
+									{t.conceptReader.contribSimilarExercise}
+								</Button>
+								<Button
+									type="button"
+									size="xs"
+									variant="secondary"
+									data-slot="contrib-report-error-btn"
+									onClick={() =>
+										openContributePreset(t.conceptReader.contribReportError)
+									}
+								>
+									{t.conceptReader.contribReportError}
+								</Button>
+								<Button
+									type="button"
+									size="xs"
+									variant="secondary"
+									data-slot="contrib-real-world-btn"
+									onClick={() =>
+										openContributePreset(t.conceptReader.contribRealWorld)
+									}
+								>
+									{t.conceptReader.contribRealWorld}
+								</Button>
+								{onOpenCommunityForConcept !== undefined ? (
+									<Button
+										type="button"
+										size="xs"
+										variant="secondary"
+										data-slot="lesson-open-qa-btn"
+										onClick={onOpenCommunityForConcept}
+									>
+										{t.conceptReader.lessonQaButton}
+									</Button>
+								) : null}
+							</div>
+						</div>
+
+						<div
+							data-slot="lesson-related-exams"
+							className="space-y-2 border-t border-border pt-3"
+						>
+							<p className="text-xs font-semibold text-foreground">
+								{t.conceptReader.examArchiveHeading}
+							</p>
+							{(() => {
+								const matchedEntries = (relatedExams ?? []).flatMap((exam) =>
+									exam.questions
+										.filter(
+											(q) =>
+												q.conceptId === pack.conceptId ||
+												(q.relatedConceptIds?.includes(pack.conceptId) ?? false)
+										)
+										.map((q) => ({ exam, question: q }))
+								)
+								if (matchedEntries.length === 0) {
+									return (
+										<p className="text-xs text-muted-foreground">
+											{t.conceptReader.examArchiveEmpty}
+										</p>
+									)
+								}
+								return (
+									<ul className="space-y-2">
+										{matchedEntries.slice(0, 4).map(({ exam, question }) => (
+											<li
+												key={question.questionId}
+												className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-muted/15 px-3 py-2 text-xs"
+											>
+												<div className="min-w-0 flex-1 space-y-1">
+													<div className="flex flex-wrap items-center gap-1.5">
+														<Badge variant="secondary">
+															{question.examSource ?? exam.title}
+														</Badge>
+														{question.examYear !== undefined ? (
+															<Badge variant="outline">{question.examYear}</Badge>
+														) : null}
+													</div>
+													<p className="truncate text-muted-foreground">
+														{question.promptMarkdown}
+													</p>
+												</div>
+												{onOpenExamForQuestion !== undefined ? (
+													<Button
+														type="button"
+														size="xs"
+														variant="secondary"
+														data-slot="lesson-open-exam-question-btn"
+														onClick={() => onOpenExamForQuestion(exam)}
+													>
+														{t.conceptReader.examArchiveOpenButton}
+													</Button>
+												) : null}
+											</li>
+										))}
+									</ul>
+								)
+							})()}
+						</div>
+					</CardContent>
+				</Card>
+			</footer>
 		</article>
 	)
 }

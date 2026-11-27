@@ -1,6 +1,47 @@
 import { Effect, Layer } from "effect";
 import { StorageService } from "@ahademy/domain";
 
+export const isBrowserIndexedDbAvailable = (): boolean =>
+    typeof globalThis !== "undefined" &&
+    "indexedDB" in globalThis &&
+    globalThis.indexedDB !== undefined;
+
+export const removeLocalStorageKeysByPrefix = (
+    prefixes: ReadonlyArray<string>
+): void => {
+    if (
+        typeof window === "undefined" ||
+        !("localStorage" in window) ||
+        prefixes.length === 0
+    ) {
+        return;
+    }
+    try {
+        const keysToRemove: Array<string> = [];
+        for (let idx = 0; idx < window.localStorage.length; idx += 1) {
+            const candidate = window.localStorage.key(idx);
+            if (
+                candidate !== null &&
+                prefixes.some((prefix) => candidate.startsWith(prefix))
+            ) {
+                keysToRemove.push(candidate);
+            }
+        }
+        for (const key of keysToRemove) {
+            window.localStorage.removeItem(key);
+        }
+    } catch {
+        return;
+    }
+};
+
+export const clearUserScopedConceptCanvasStorage = (): void => {
+    removeLocalStorageKeysByPrefix([
+        "ahademy:mindmap:concept:",
+        "ahademy:whiteboard:concept:"
+    ]);
+};
+
 export const storageServiceImplementation = {
     getItem: (key: string): string | null => {
         if (typeof window === "undefined" || !("localStorage" in window)) {

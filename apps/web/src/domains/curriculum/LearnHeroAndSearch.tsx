@@ -1,5 +1,4 @@
 import {
-	ALL_STEM_SUBJECTS,
 	ALL_STUDENT_GRADE_TRACKS,
 	type ConceptPack,
 	type ConceptSearchCriteria,
@@ -12,6 +11,7 @@ import {
 	formatStageLabel,
 	formatSubjectLabel,
 	isGuestAcademicProfile,
+	SELECTABLE_STEM_SUBJECTS,
 	type StudentExamCountdown,
 	type StudentGradeTrack,
 	type Subject,
@@ -529,7 +529,7 @@ export function LearnHeroAndSearch({
 													{t.learnHero.subjectsLabel}
 												</span>
 												<div className="flex flex-wrap gap-1.5">
-													{ALL_STEM_SUBJECTS.map((subj) => {
+													{SELECTABLE_STEM_SUBJECTS.map((subj) => {
 														const isSelected =
 															field.state.value.includes(subj)
 														return (
@@ -551,15 +551,7 @@ export function LearnHeroAndSearch({
 																	field.handleChange(next)
 																}}
 															>
-																<span
-																	className={
-																		isSelected
-																			? "inline-flex items-center justify-center rounded-sm bg-background/90 p-0.5"
-																			: "inline-flex items-center justify-center"
-																	}
-																>
-																	<SubjectIcon subject={subj} size="xs" />
-																</span>
+																<SubjectIcon subject={subj} size="xs" />
 																<span>{formatSubjectLabel(subj, locale)}</span>
 															</Button>
 														)

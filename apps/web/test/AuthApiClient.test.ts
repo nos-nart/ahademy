@@ -1,6 +1,10 @@
 import { Effect, Option } from "effect"
-import { describe, expect, it } from "vite-plus/test"
+import { describe, expect, it, vi } from "vite-plus/test"
 import { AuthApiClient } from "../src/shared/auth-client"
+import {
+	callAhademyRpc,
+	resolveAhademyServerPath
+} from "../src/shared/rpc-client"
 
 const jsonResp = (jsonText: string, status = 200): Response =>
 	new Response(jsonText, {
@@ -213,5 +217,53 @@ describe("AuthApiClient", () => {
 		)
 		expect(out.success).toBe(true)
 		expect(signOutCredentials).toBe("include")
+	})
+
+	it("prefixes AuthApiClient and RPC requests with trimmed VITE_SERVER_URL when configured and defaults to relative paths when unset", async () => {
+		const envKey = ["VITE", "SERVER", "URL"].join("_")
+		const seenUrls: Array<string> = []
+		const fakeFetch: typeof fetch = async (input) => {
+			const url = String(input)
+			seenUrls.push(url)
+			if (url.endsWith("/api/auth/providers")) {
+				return jsonResp(
+					JSON.stringify({
+						google: true,
+						magicLink: true,
+						devMailPreview: false
+					})
+				)
+			}
+			return jsonResp(
+				JSON.stringify([
+					{
+						_tag: "Exit",
+						requestId: "1",
+						exit: { _tag: "Success", value: [] }
+					}
+				])
+			)
+		}
+
+		try {
+			vi.stubEnv(envKey, "  https://api.ahademy.vn///  ")
+			expect(resolveAhademyServerPath("/rpc")).toBe(
+				"https://api.ahademy.vn/rpc"
+			)
+
+			await Effect.runPromise(
+				AuthApiClient.getAuthCapabilities({ fetchImpl: fakeFetch })
+			)
+			await callAhademyRpc("ListConcepts", {}, { fetchImpl: fakeFetch })
+
+			expect(seenUrls).toEqual([
+				"https://api.ahademy.vn/api/auth/providers",
+				"https://api.ahademy.vn/rpc"
+			])
+		} finally {
+			vi.stubEnv(envKey, "")
+		}
+
+		expect(resolveAhademyServerPath("/rpc")).toBe("/rpc")
 	})
 })

@@ -1,36 +1,13 @@
-import { Option, Schema } from "effect"
+import {
+	type AhademyRpcs,
+	isBrowserFetchAvailable,
+	makeFetchHttpClient
+} from "@ahademy/domain"
+import { Duration, Effect, Option, Schema } from "effect"
+import { FetchHttpClient, HttpBody, HttpClientRequest } from "effect/http"
+import type { Rpc, RpcGroup } from "effect/rpc"
 
-export type AhademyRpcTag =
-	| "ListConcepts"
-	| "ListConceptPacks"
-	| "GetConceptPack"
-	| "SearchConcepts"
-	| "UpsertConceptPack"
-	| "DeleteConceptPack"
-	| "UpsertMockExam"
-	| "UpdateCommunityPost"
-	| "BanUserAccount"
-	| "UnbanUserAccount"
-	| "RequestTeacherVerification"
-	| "ReviewTeacherVerification"
-	| "ListTeacherVerificationRequests"
-	| "CreateThread"
-	| "ReplyToThread"
-	| "SubmitCommunityAnalogy"
-	| "CastHelpfulVote"
-	| "ListThreads"
-	| "ListStudioCustomFlashcards"
-	| "UpsertStudioCustomFlashcard"
-	| "DeleteStudioCustomFlashcard"
-	| "RecordStudioQuizAttempt"
-	| "ListStudioQuizAttempts"
-	| "GetStudentSchedule"
-	| "UpsertScheduleEntry"
-	| "DeleteScheduleEntry"
-	| "UpsertScheduleOverride"
-	| "DeleteScheduleOverride"
-	| "SyncGuestSchedule"
-	| "ReplaceStudentSchedule"
+export type AhademyRpcTag = Rpc.Tag<RpcGroup.Rpcs<typeof AhademyRpcs>>
 
 export interface AhademyRpcCallOptions {
 	readonly endpoint?: string | undefined
@@ -39,17 +16,54 @@ export interface AhademyRpcCallOptions {
 
 let rpcRequestCounter = 0
 
+const RUNTIME_SERVER_URL_KEY = ["VITE", "SERVER", "URL"].join("_")
+
+export const getDefaultRpcServerBaseUrl = (
+	envServerUrl?: string | undefined
+): string => {
+	if (envServerUrl !== undefined) {
+		return envServerUrl.trim().replace(/\/+$/, "")
+	}
+	const isVitest =
+		Boolean(
+			(import.meta as { readonly env?: Record<string, unknown> }).env?.[
+				"VITEST"
+			]
+		) ||
+		(typeof globalThis.process !== "undefined" &&
+			Boolean(globalThis.process.env?.["VITEST"]))
+	if (isVitest) {
+		const runtimeOverride = globalThis.process?.env?.[RUNTIME_SERVER_URL_KEY]
+		return typeof runtimeOverride === "string"
+			? runtimeOverride.trim().replace(/\/+$/, "")
+			: ""
+	}
+	const raw = import.meta.env?.VITE_SERVER_URL
+	return typeof raw === "string" ? raw.trim().replace(/\/+$/, "") : ""
+}
+
+export const resolveAhademyServerPath = (
+	path: string,
+	overrideEndpoint?: string | undefined,
+	envServerUrl?: string | undefined
+): string => {
+	if (overrideEndpoint !== undefined) {
+		return overrideEndpoint
+	}
+	const base = getDefaultRpcServerBaseUrl(envServerUrl)
+	return base.length > 0 ? `${base}${path}` : path
+}
+
 export async function callAhademyRpc<R = unknown>(
 	tag: AhademyRpcTag,
 	payload: Record<string, unknown>,
 	options?: AhademyRpcCallOptions | undefined
 ): Promise<R | null> {
-	const fetchFn =
-		options?.fetchImpl ?? (typeof fetch !== "undefined" ? fetch : undefined)
-	if (fetchFn === undefined) {
+	const customFetch = options?.fetchImpl
+	if (customFetch === undefined && !isBrowserFetchAvailable()) {
 		return null
 	}
-	const endpoint = options?.endpoint ?? "/rpc"
+	const endpoint = resolveAhademyServerPath("/rpc", options?.endpoint)
 	const requestId = String(++rpcRequestCounter)
 	const body = `${JSON.stringify({
 		_tag: "Request",
@@ -58,39 +72,44 @@ export async function callAhademyRpc<R = unknown>(
 		payload,
 		headers: []
 	})}\n`
-	try {
-		const response = await fetchFn(endpoint, {
-			method: "POST",
-			credentials: "include",
-			headers: {
-				"content-type": "application/ndjson"
-			},
-			body
-		})
-		if (!response.ok) {
-			return null
-		}
-		const text = await response.text()
-		for (const rawLine of text.split("\n")) {
-			const trimmed = rawLine.trim()
-			if (trimmed.length === 0) {
-				continue
+	const httpClient = makeFetchHttpClient(customFetch)
+	const request = HttpClientRequest.post(endpoint, {
+		headers: {
+			"content-type": "application/ndjson"
+		},
+		body: HttpBody.raw(body, { contentType: "application/ndjson" })
+	})
+
+	return Effect.runPromise(
+		Effect.gen(function* () {
+			const response = yield* httpClient.execute(request).pipe(
+				Effect.provideService(FetchHttpClient.RequestInit, {
+					credentials: "include"
+				})
+			)
+			if (response.status < 200 || response.status >= 300) {
+				return null
 			}
-			const parsed = JSON.parse(trimmed) as {
-				readonly _tag?: string
-				readonly exit?: {
+			const text = yield* response.text
+			for (const rawLine of text.split("\n")) {
+				const trimmed = rawLine.trim()
+				if (trimmed.length === 0) {
+					continue
+				}
+				const parsed = JSON.parse(trimmed) as {
 					readonly _tag?: string
-					readonly value?: R
+					readonly exit?: {
+						readonly _tag?: string
+						readonly value?: R
+					}
+				}
+				if (parsed._tag === "Exit" && parsed.exit?._tag === "Success") {
+					return (parsed.exit.value ?? null) as R | null
 				}
 			}
-			if (parsed._tag === "Exit" && parsed.exit?._tag === "Success") {
-				return (parsed.exit.value ?? null) as R | null
-			}
-		}
-		return null
-	} catch {
-		return null
-	}
+			return null
+		}).pipe(Effect.catch(() => Effect.succeed(null)))
+	)
 }
 
 export function dispatchAhademyRpc(
@@ -151,8 +170,8 @@ export async function checkAhademySystemHealth(
 		}
 	}
 
-	const fetchFn = options?.fetchImpl ?? globalThis.fetch
-	if (fetchFn === undefined) {
+	const customFetch = options?.fetchImpl
+	if (customFetch === undefined && !isBrowserFetchAvailable()) {
 		return {
 			status: "local_only",
 			apiReachable: false,
@@ -163,64 +182,55 @@ export async function checkAhademySystemHealth(
 		}
 	}
 
-	const endpoint = options?.endpoint ?? "/health"
+	const endpoint = resolveAhademyServerPath("/health", options?.endpoint)
 	const timeoutMs = options?.timeoutMs ?? 3500
-	const controller = new AbortController()
-	const timerId = globalThis.setTimeout(() => controller.abort(), timeoutMs)
 	const startedAt = Date.now()
-
-	try {
-		const response = await fetchFn(endpoint, {
-			method: "GET",
-			headers: {
-				accept: "application/json"
-			},
-			signal: controller.signal
-		})
-		const latencyMs = Math.max(1, Date.now() - startedAt)
-		const contentType = response.headers.get("content-type") ?? ""
-		if (!response.ok || !contentType.toLowerCase().includes("json")) {
-			return {
-				status: "local_only",
-				apiReachable: false,
-				browserOnline: true,
-				serviceName: null,
-				latencyMs: null,
-				checkedAtIso
-			}
-		}
-
-		const rawText = await response.text()
-		const decoded = decodeHealthPayloadJson(rawText)
-		if (Option.isNone(decoded)) {
-			return {
-				status: "local_only",
-				apiReachable: false,
-				browserOnline: true,
-				serviceName: null,
-				latencyMs: null,
-				checkedAtIso
-			}
-		}
-
-		return {
-			status: "operational",
-			apiReachable: true,
-			browserOnline: true,
-			serviceName: decoded.value.service ?? "@ahademy/server",
-			latencyMs,
-			checkedAtIso
-		}
-	} catch {
-		return {
-			status: "local_only",
-			apiReachable: false,
-			browserOnline: true,
-			serviceName: null,
-			latencyMs: null,
-			checkedAtIso
-		}
-	} finally {
-		globalThis.clearTimeout(timerId)
+	const httpClient = makeFetchHttpClient(customFetch)
+	const localOnlySnapshot: AhademySystemHealthSnapshot = {
+		status: "local_only",
+		apiReachable: false,
+		browserOnline: true,
+		serviceName: null,
+		latencyMs: null,
+		checkedAtIso
 	}
+
+	return Effect.runPromise(
+		Effect.gen(function* () {
+			const response = yield* httpClient.execute(
+				HttpClientRequest.get(endpoint, {
+					headers: {
+						accept: "application/json"
+					}
+				})
+			)
+			const latencyMs = Math.max(1, Date.now() - startedAt)
+			const contentType = response.headers["content-type"] ?? ""
+			if (
+				response.status < 200 ||
+				response.status >= 300 ||
+				!contentType.toLowerCase().includes("json")
+			) {
+				return localOnlySnapshot
+			}
+
+			const rawText = yield* response.text
+			const decoded = decodeHealthPayloadJson(rawText)
+			if (Option.isNone(decoded)) {
+				return localOnlySnapshot
+			}
+
+			return {
+				status: "operational",
+				apiReachable: true,
+				browserOnline: true,
+				serviceName: decoded.value.service ?? "@ahademy/server",
+				latencyMs,
+				checkedAtIso
+			} satisfies AhademySystemHealthSnapshot
+		}).pipe(
+			Effect.timeout(Duration.millis(timeoutMs)),
+			Effect.catch(() => Effect.succeed(localOnlySnapshot))
+		)
+	)
 }

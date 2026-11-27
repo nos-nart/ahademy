@@ -9,7 +9,11 @@ import {
 	type ByokModelSelection,
 	type ByokProviderKind,
 	type ByokProviderProbeResult,
+	ByokProviderService,
+	ByokProviderServiceLive,
 	type ByokQuestionAttachment,
+	type ByokServiceAdapterInput,
+	type ByokServiceProbeInput,
 	buildStructuredManualExamQuestion,
 	buildStudentCanvasAgentPrompt,
 	buildTutorFollowUpHistoryMessages,
@@ -35,22 +39,20 @@ import {
 	filterLocalTutorSkills,
 	formatCopyableStudentPrompt,
 	formatSubjectLabel,
-	generateByokHomeworkBreakdownWithTanStackAi,
 	type ImportedExerciseCandidate,
 	isByokLocalProvider,
 	isPersistedTutorThread,
+	isSelectableStemSubject,
 	isStudioCanvasToolName,
 	type LocalTutorSkillDefinition,
 	MAX_BYOK_ATTACHMENT_BYTES,
 	MAX_BYOK_ATTACHMENTS_PER_QUESTION,
-	makeByokTanStackAdapter,
 	MindMapViewerEvents,
 	type PersistedTutorThreadStoreState,
 	parseDocxMockExam,
 	parsePdfExamArchive,
 	ProviderConfigEvents,
 	ProviderConfigRoot,
-	probeByokProviderConnection,
 	readCustomByokModelEntries,
 	resolveByokProviderBaseUrl,
 	resolveSelectableByokModel,
@@ -62,7 +64,6 @@ import {
 	setTutorThreadModelSelection,
 	splitMultiQuestionExerciseText,
 	stepTutorPromptHistory,
-	streamByokFollowUpWithTanStackAi,
 	TUTOR_SUBJECT_SCOPES,
 	toCompactMindMapOutline,
 	toFocusedWhiteboardShapes,
@@ -99,7 +100,8 @@ import {
 } from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
 import { useMachineResult } from "@typeonce/effect-machine-react"
-import { Effect, Stream } from "effect"
+import { Effect, Layer, Stream } from "effect"
+import { HttpClient } from "effect/http"
 import { AsyncResult } from "effect/reactivity"
 import {
 	AlertCircle,
@@ -158,7 +160,8 @@ import { type I18nMessages, MESSAGES, useI18n } from "./i18n"
 import { useAhademyAtomRegistry } from "./shared/atom-registry"
 import {
 	ProviderConfigMachineAtom,
-	type ProviderConfigMachineBridge
+	type ProviderConfigMachineBridge,
+	runAppEffect
 } from "./shared/atom-runtime"
 import { subscribeByokStorageCleared } from "./shared/byok-storage"
 
@@ -248,7 +251,7 @@ export interface ByokHomeworkSolverDrawerProps {
 	readonly onOpenFullPageTutor?: (() => void) | undefined
 	readonly onCloseDrawer?: (() => void) | undefined
 	readonly defaultProviderSettingsOpen?: boolean | undefined
-	readonly fetchFn?: typeof globalThis.fetch | undefined
+	readonly httpClient?: HttpClient.HttpClient | undefined
 	readonly providerConfigMachine?: ProviderConfigMachineBridge | undefined
 }
 
@@ -2762,7 +2765,7 @@ export function ByokHomeworkSolverDrawer({
 	onOpenFullPageTutor,
 	onCloseDrawer,
 	defaultProviderSettingsOpen = false,
-	fetchFn,
+	httpClient,
 	providerConfigMachine = ProviderConfigMachineAtom
 }: ByokHomeworkSolverDrawerProps) {
 	const { locale, t } = useI18n()
@@ -3682,6 +3685,25 @@ export function ByokHomeworkSolverDrawer({
 		setBannerError(null)
 	}
 
+	const runByokProviderEffect = <A, E>(
+		effect: Effect.Effect<A, E, ByokProviderService>,
+		options?: { readonly signal?: AbortSignal | undefined }
+	): Promise<A> => {
+		if (httpClient !== undefined) {
+			return Effect.runPromise(
+				effect.pipe(
+					Effect.provide(
+						ByokProviderServiceLive.pipe(
+							Layer.provide(Layer.succeed(HttpClient.HttpClient, httpClient))
+						)
+					)
+				),
+				options
+			)
+		}
+		return runAppEffect(effect, options)
+	}
+
 	const handleProbeConnection = async (
 		targetProvider: ByokProviderKind = provider
 	) => {
@@ -3706,13 +3728,16 @@ export function ByokHomeworkSolverDrawer({
 			bannerErrorMessage: null
 		}))
 
-		const probeResult = await Effect.runPromise(
-			probeByokProviderConnection({
-				provider: probeProvider,
-				apiKey: probeApiKey,
-				model: probeModel,
-				...(probeBaseUrl !== undefined ? { baseUrl: probeBaseUrl } : {}),
-				...(fetchFn !== undefined ? { fetchFn } : {})
+		const probeInput: ByokServiceProbeInput = {
+			provider: probeProvider,
+			apiKey: probeApiKey,
+			model: probeModel,
+			...(probeBaseUrl !== undefined ? { baseUrl: probeBaseUrl } : {})
+		}
+		const probeResult = await runByokProviderEffect(
+			Effect.gen(function* () {
+				const service = yield* ByokProviderService
+				return yield* service.probeProvider(probeInput)
 			})
 		)
 
@@ -3756,8 +3781,8 @@ export function ByokHomeworkSolverDrawer({
 			bannerErrorMessage: null
 		}))
 
-		const probeEntries = await Promise.all(
-			providersToCheck.map(async (provId) => {
+		const probeInputs: ReadonlyArray<ByokServiceProbeInput> =
+			providersToCheck.map((provId) => {
 				const probeModel =
 					provId === provider
 						? selectedModel
@@ -3769,16 +3794,18 @@ export function ByokHomeworkSolverDrawer({
 				const probeBaseUrl = isByokLocalProvider(provId)
 					? localBaseUrlByProvider[provId]
 					: undefined
-				const result = await Effect.runPromise(
-					probeByokProviderConnection({
-						provider: provId,
-						apiKey: configState.apiKeys[provId],
-						model: probeModel,
-						...(probeBaseUrl !== undefined ? { baseUrl: probeBaseUrl } : {}),
-						...(fetchFn !== undefined ? { fetchFn } : {})
-					})
-				)
-				return [provId, result] as const
+				return {
+					provider: provId,
+					apiKey: configState.apiKeys[provId],
+					model: probeModel,
+					...(probeBaseUrl !== undefined ? { baseUrl: probeBaseUrl } : {})
+				}
+			})
+
+		const probeEntries = await runByokProviderEffect(
+			Effect.gen(function* () {
+				const service = yield* ByokProviderService
+				return yield* service.probeProviders(probeInputs)
 			})
 		)
 
@@ -4432,24 +4459,23 @@ export function ByokHomeworkSolverDrawer({
 		}
 	}
 
-	const createByokAdapterForRun = (
+	const buildByokProviderConfigForRun = (
 		targetProvider: ByokProviderKind,
 		targetModel: string,
 		targetApiKey: string
-	) => {
+	): ByokServiceAdapterInput => {
 		const resolvedBaseUrl = isByokLocalProvider(targetProvider)
 			? resolveByokProviderBaseUrl(
 					targetProvider,
 					localBaseUrlByProvider[targetProvider]
 				)
 			: undefined
-		return makeByokTanStackAdapter({
+		return {
 			provider: targetProvider,
 			apiKey: targetApiKey.trim(),
 			model: targetModel,
-			...(resolvedBaseUrl !== undefined ? { baseUrl: resolvedBaseUrl } : {}),
-			...(fetchFn !== undefined ? { fetchFn } : {})
-		})
+			...(resolvedBaseUrl !== undefined ? { baseUrl: resolvedBaseUrl } : {})
+		}
 	}
 
 	const handleStopTurn = (targetQueueItemId: string) => {
@@ -4592,24 +4618,29 @@ export function ByokHomeworkSolverDrawer({
 					})
 				)
 			}
-			const adapter = createByokAdapterForRun(
+			const providerConfig = buildByokProviderConfigForRun(
 				targetProvider,
 				targetModel,
 				targetApiKey
 			)
 			const targetConceptPack = resolveConceptPackForItem(targetItem)
-			const program = generateByokHomeworkBreakdownWithTanStackAi({
-				adapter,
-				threadId: targetItem.threadId,
-				signal: controller.signal,
-				...buildStudentTutorContextFromItem(targetItem, {
-					studentQuestion: effectiveStudentQuestion,
-					conceptId: targetConceptPack?.conceptId ?? targetItem.conceptId,
-					conceptPack: targetConceptPack,
-					coachingStyle
-				})
-			})
-			const result = await Effect.runPromise(program)
+			const result = await runByokProviderEffect(
+				Effect.gen(function* () {
+					const service = yield* ByokProviderService
+					return yield* service.generateBreakdown({
+						providerConfig,
+						threadId: targetItem.threadId,
+						signal: controller.signal,
+						...buildStudentTutorContextFromItem(targetItem, {
+							studentQuestion: effectiveStudentQuestion,
+							conceptId: targetConceptPack?.conceptId ?? targetItem.conceptId,
+							conceptPack: targetConceptPack,
+							coachingStyle
+						})
+					})
+				}),
+				{ signal: controller.signal }
+			)
 			if (
 				inFlightControllersRef.current.get(targetQueueItemId)?.generation !==
 				generation
@@ -4801,14 +4832,16 @@ export function ByokHomeworkSolverDrawer({
 
 		let activeStudioToolInTurn: StudyStudioTabSchema =
 			activeStudioTool ?? "whiteboard"
-		const activeConceptPack = conceptPack
+		const activeConceptPack = currentConceptPack ?? conceptPack
 		const fallbackMindMapRoot =
-			activeConceptPack !== undefined
+			onFocusStudioTool !== undefined && activeConceptPack !== undefined
 				? deriveStudyStudioFromConceptPack(activeConceptPack, locale).mindMap
 				: undefined
 
 		const studioController: StudioCanvasAgentController | undefined =
-			activeConceptPack !== undefined && fallbackMindMapRoot !== undefined
+			onFocusStudioTool !== undefined &&
+			activeConceptPack !== undefined &&
+			fallbackMindMapRoot !== undefined
 				? {
 						readCanvas: () => {
 							const wbScene = readConceptWhiteboardScene(
@@ -4917,80 +4950,84 @@ export function ByokHomeworkSolverDrawer({
 		}
 
 		try {
-			const adapter = createByokAdapterForRun(
+			const providerConfig = buildByokProviderConfigForRun(
 				targetProvider,
 				targetModel,
 				targetApiKey
 			)
-			await Effect.runPromise(
-				Stream.runForEach(
-					streamByokFollowUpWithTanStackAi({
-						adapter,
-						threadId: targetItem.threadId,
-						...baseContext,
-						studentQuestion: skillEnrichment.enrichedQuestion,
-						priorMessages,
-						signal: controller.signal,
-						...(canvasTools !== undefined
-							? {
-									tools: canvasTools,
-									extraSystemPrompts: [
-										buildStudentCanvasAgentPrompt(locale, {
-											allowFencedFallback: isByokLocalProvider(targetProvider)
-										})
-									]
+			await runByokProviderEffect(
+				Effect.gen(function* () {
+					const service = yield* ByokProviderService
+					return yield* Stream.runForEach(
+						service.streamFollowUp({
+							providerConfig,
+							threadId: targetItem.threadId,
+							...baseContext,
+							studentQuestion: skillEnrichment.enrichedQuestion,
+							priorMessages,
+							signal: controller.signal,
+							...(canvasTools !== undefined
+								? {
+										tools: canvasTools,
+										extraSystemPrompts: [
+											buildStudentCanvasAgentPrompt(locale, {
+												allowFencedFallback: isByokLocalProvider(targetProvider)
+											})
+										]
+									}
+								: {})
+						}),
+						(chunk) =>
+							Effect.sync(() => {
+								if (
+									inFlightControllersRef.current.get(targetQueueItemId)
+										?.generation !== generation
+								) {
+									return
 								}
-							: {})
-					}),
-					(chunk) =>
-						Effect.sync(() => {
-							if (
-								inFlightControllersRef.current.get(targetQueueItemId)
-									?.generation !== generation
-							) {
-								return
-							}
-							if (
-								chunk.type === "TOOL_CALL_START" &&
-								isStudioCanvasToolName(chunk.toolCallName)
-							) {
-								setUiSessionState((prev) =>
-									prev.isDrawingOnCanvas
-										? prev
-										: { ...prev, isDrawingOnCanvas: true }
-								)
-								return
-							}
-							if (
-								chunk.type === "TOOL_CALL_END" ||
-								chunk.type === "TOOL_CALL_RESULT"
-							) {
-								setUiSessionState((prev) =>
-									prev.isDrawingOnCanvas
-										? { ...prev, isDrawingOnCanvas: false }
-										: prev
-								)
-								return
-							}
-							if (
-								chunk.type !== "TEXT_MESSAGE_CONTENT" ||
-								typeof chunk.delta !== "string" ||
-								chunk.delta.length === 0
-							) {
-								return
-							}
-							accumulatedMarkdown += chunk.delta
-							emittedChars += chunk.delta.length
-							updateQueueItemById(targetQueueItemId, (curr) => ({
-								...curr,
-								followUpMessages: curr.followUpMessages.map((msg) =>
-									msg.id === assistantTurn.id
-										? { ...msg, content: accumulatedMarkdown }
-										: msg
-								)
-							}))
-						})
-				)
+								if (
+									chunk.type === "TOOL_CALL_START" &&
+									isStudioCanvasToolName(chunk.toolCallName)
+								) {
+									setUiSessionState((prev) =>
+										prev.isDrawingOnCanvas
+											? prev
+											: { ...prev, isDrawingOnCanvas: true }
+									)
+									return
+								}
+								if (
+									chunk.type === "TOOL_CALL_END" ||
+									chunk.type === "TOOL_CALL_RESULT"
+								) {
+									setUiSessionState((prev) =>
+										prev.isDrawingOnCanvas
+											? { ...prev, isDrawingOnCanvas: false }
+											: prev
+									)
+									return
+								}
+								if (
+									chunk.type !== "TEXT_MESSAGE_CONTENT" ||
+									typeof chunk.delta !== "string" ||
+									chunk.delta.length === 0
+								) {
+									return
+								}
+								accumulatedMarkdown += chunk.delta
+								emittedChars += chunk.delta.length
+								updateQueueItemById(targetQueueItemId, (curr) => ({
+									...curr,
+									followUpMessages: curr.followUpMessages.map((msg) =>
+										msg.id === assistantTurn.id
+											? { ...msg, content: accumulatedMarkdown }
+											: msg
+									)
+								}))
+							})
+					)
+				}),
+				{ signal: controller.signal }
 			)
 			if (
 				inFlightControllersRef.current.get(targetQueueItemId)?.generation !==
@@ -6053,7 +6090,9 @@ export function ByokHomeworkSolverDrawer({
 		const activeSubjectLabel = formatTutorSubjectLabel(activeItem.subject)
 		const handleLinkLessonToActiveThread = (nextPack: ConceptPack | null) => {
 			const nextSubject: TutorSubjectScope =
-				nextPack !== null && activeItem.subject === "general"
+				nextPack !== null &&
+				activeItem.subject === "general" &&
+				isSelectableStemSubject(nextPack.subject)
 					? nextPack.subject
 					: activeItem.subject
 			updateActiveItem((curr) => {

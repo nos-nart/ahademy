@@ -19,6 +19,7 @@ import {
 	resolveInitialActiveQueueItemId,
 	sanitizePersistedFollowUpMessages
 } from "../src/domains/curriculum/byok-provider-status"
+import { signOutUserInAtoms } from "../src/domains/identity/atoms"
 import { MESSAGES } from "../src/i18n"
 import { AhademyAtomRegistryProvider } from "../src/shared/atom-registry"
 import {
@@ -553,5 +554,68 @@ describe("ByokHomeworkSolverDrawer behavior", () => {
 		)
 		expect(drawerHtml).toContain('data-slot="tutor-chat-empty-state"')
 		expect(drawerHtml).toContain('data-slot="tutor-provider-setup-prompt"')
+	})
+
+	it("dispatches RefreshConfig to ProviderConfigMachineAtom on signOutUserInAtoms to wipe in-memory API keys and tutor threads while unmounted", async () => {
+		const registry = AtomRegistry.make()
+		const unmountMachine = registry.mount(ProviderConfigMachineAtom.result)
+
+		try {
+			await waitForAtomValue(
+				registry,
+				ProviderConfigMachineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) &&
+					ProviderConfigRoot.matches(res.value, "Ready")
+			)
+
+			const seededThreads = encodePersistedTutorThreadStore({
+				threads: [],
+				activeQueueItemId: "session-only-thread",
+				stickyModelSelectionByProvider: {},
+				stickyActiveProvider: "gemini"
+			})
+			registry.set(
+				ProviderConfigMachineAtom.send,
+				ProviderConfigEvents.SetApiKey({
+					provider: "gemini",
+					key: "AIza-session-memory-secret",
+					remember: false
+				})
+			)
+			registry.set(
+				ProviderConfigMachineAtom.send,
+				ProviderConfigEvents.SetTutorThreadStore({
+					encoded: seededThreads
+				})
+			)
+
+			await waitForAtomValue(
+				registry,
+				ProviderConfigMachineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) &&
+					ProviderConfigRoot.matches(res.value, "Ready") &&
+					res.value.value.apiKeys.gemini === "AIza-session-memory-secret" &&
+					res.value.value.tutorThreadStoreEncoded === seededThreads &&
+					res.value.value.pendingOps.length === 0
+			)
+
+			signOutUserInAtoms(registry)
+
+			const refreshed = await waitForAtomValue(
+				registry,
+				ProviderConfigMachineAtom.result,
+				(res) =>
+					AsyncResult.isSuccess(res) &&
+					ProviderConfigRoot.matches(res.value, "Ready") &&
+					res.value.value.apiKeys.gemini === "" &&
+					res.value.value.tutorThreadStoreEncoded === null
+			)
+			expect(AsyncResult.isSuccess(refreshed)).toBe(true)
+		} finally {
+			unmountMachine()
+			registry.dispose()
+		}
 	})
 })
