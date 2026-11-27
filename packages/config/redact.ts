@@ -38,12 +38,21 @@ const REDACT_SHARED_INTERNALS_SYMBOL = Symbol.for(
 	"@tanstack/redact.ReactSharedInternals"
 )
 
-export function isRedactRuntimeActive(reactNamespace: object): boolean {
-	const globalInternals = Reflect.get(
-		globalThis,
-		REDACT_SHARED_INTERNALS_SYMBOL
-	)
-	const moduleInternals = Reflect.get(reactNamespace, "ReactSharedInternals")
+interface RedactNamespaceCandidate {
+	readonly useState?: unknown
+	readonly ReactSharedInternals?: unknown
+}
+
+interface RedactGlobalHost extends Pick<typeof globalThis, "Object"> {
+	readonly [REDACT_SHARED_INTERNALS_SYMBOL]?: unknown
+}
+
+export function isRedactRuntimeActive(
+	reactNamespace: RedactNamespaceCandidate
+): boolean {
+	const globalHost: RedactGlobalHost = globalThis
+	const globalInternals = globalHost[REDACT_SHARED_INTERNALS_SYMBOL]
+	const moduleInternals = reactNamespace.ReactSharedInternals
 	return (
 		typeof globalInternals === "object" &&
 		globalInternals !== null &&
@@ -102,7 +111,7 @@ export function transformRedactSvgAttributesSource(
 	}
 	const patched = code.replace(
 		"/^(clip|fill|stroke)/",
-		"/^(clip|fill|stroke|stop|font|text|dominant|alignment|baseline|letter|word|marker|paint|shape|vector|pointer|color|flood|lighting)/"
+		"/^(clip|fill|stroke|stop|font|text|dominant|alignment|baseline|letter|word|marker|paint|shape|vector|pointer|color|flood|lighting|image|unicode|writing|overline|underline|strikethrough|glyph|horiz|vert|rendering|units|cap|xHeight)/"
 	)
 	if (!patched.includes("stop|font|text")) {
 		throw new Error(

@@ -4,7 +4,7 @@ services:
     container_name: ahademy-postgres
     restart: unless-stopped
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -22,8 +22,8 @@ services:
     container_name: ahademy-rustfs
     restart: unless-stopped
     ports:
-      - "9000:9000" # S3 / R2-compatible API
-      - "9001:9001" # RustFS Web Console UI
+      - "127.0.0.1:9000:9000" # S3 / R2-compatible API
+      - "127.0.0.1:9001:9001" # RustFS Web Console UI
     environment:
       RUSTFS_VOLUMES: /data
       RUSTFS_ADDRESS: 0.0.0.0:9000

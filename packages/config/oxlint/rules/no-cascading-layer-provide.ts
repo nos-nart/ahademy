@@ -38,14 +38,23 @@ const rule: Rule = {
 
     const isEffectLayerIdentifier = ({ node }: { node: IdentifierNode }) => {
       const definition = findImportDefinition({ node });
+      if (definition?.parent?.type !== "ImportDeclaration") {
+        return false;
+      }
 
-      return (
-        definition?.parent?.type === "ImportDeclaration" &&
+      if (
         definition.parent.source.value === "effect" &&
         definition.node.type === "ImportSpecifier" &&
         (definition.node.imported.type === "Identifier"
           ? definition.node.imported.name
           : definition.node.imported.value) === "Layer"
+      ) {
+        return true;
+      }
+
+      return (
+        definition.parent.source.value === "effect/Layer" &&
+        definition.node.type === "ImportNamespaceSpecifier"
       );
     };
 

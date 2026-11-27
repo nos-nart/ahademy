@@ -5,7 +5,7 @@ interface Options {
 }
 
 const message =
-  "Do not call or alias fetch directly. Route HTTP calls through apps/web/src/shared/rpc-client.ts or packages/domain/src/ai/byok-tutor.ts.";
+  "Do not call or alias fetch directly. Yield HttpClient.HttpClient from effect/http (provided by BrowserHttpClientLive in packages/domain/src/http-client.ts).";
 
 const isGlobalFetchMember = (node: {
   readonly object: { readonly type: string; readonly name?: string };

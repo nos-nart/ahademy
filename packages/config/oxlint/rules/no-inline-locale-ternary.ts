@@ -4,6 +4,7 @@ interface Options {
   readonly allowedJsxAttributes?: ReadonlyArray<string>;
   readonly applicationPathMarkers?: ReadonlyArray<string>;
   readonly legacyMaxViolations?: Readonly<Record<string, number>>;
+  readonly legacyMaxVietnameseLiteralViolations?: Readonly<Record<string, number>>;
   readonly forbidVietnameseLiteralsInFiles?: ReadonlyArray<string>;
 }
 
@@ -96,6 +97,10 @@ const rule: Rule = {
             type: "object",
             additionalProperties: { type: "number" },
           },
+          legacyMaxVietnameseLiteralViolations: {
+            type: "object",
+            additionalProperties: { type: "number" },
+          },
           forbidVietnameseLiteralsInFiles: {
             type: "array",
             items: { type: "string" },
@@ -116,6 +121,8 @@ const rule: Rule = {
       typeof rawOptions === "object" && rawOptions !== null ? (rawOptions as Options) : {};
     const applicationPathMarkers = options.applicationPathMarkers ?? ["/apps/web/src/"];
     const legacyMaxViolations = options.legacyMaxViolations ?? {};
+    const legacyMaxViLiteralViolations =
+      options.legacyMaxVietnameseLiteralViolations ?? {};
     const forbidVietnameseLiteralsInFiles = options.forbidVietnameseLiteralsInFiles ?? [];
     const allowedAttributes = new Set(options.allowedJsxAttributes ?? ["variant"]);
 
@@ -131,6 +138,10 @@ const rule: Rule = {
       filename.endsWith(suffix),
     );
     const legacyCeiling = matchedCeilingEntry?.[1];
+    const matchedViLiteralCeilingEntry = Object.entries(legacyMaxViLiteralViolations).find(
+      ([suffix]) => filename.endsWith(suffix),
+    );
+    const legacyViLiteralCeiling = matchedViLiteralCeilingEntry?.[1];
     const forbidsVietnameseLiterals = forbidVietnameseLiteralsInFiles.some((entry) =>
       entry.endsWith("/")
         ? filename.includes(`/${entry}`) || filename.startsWith(entry)
@@ -138,6 +149,24 @@ const rule: Rule = {
     );
 
     let ternaryViolationCount = 0;
+    let viLiteralViolationCount = 0;
+
+    const reportViLiteralIfOverCeiling = (node: unknown) => {
+      viLiteralViolationCount += 1;
+      if (
+        legacyViLiteralCeiling !== undefined &&
+        viLiteralViolationCount <= legacyViLiteralCeiling
+      ) {
+        return;
+      }
+      context.report({
+        node,
+        message:
+          legacyViLiteralCeiling !== undefined
+            ? `${VIETNAMESE_LITERAL_MESSAGE} (Exceeded legacy ceiling of ${legacyViLiteralCeiling}.)`
+            : VIETNAMESE_LITERAL_MESSAGE,
+      });
+    };
 
     return {
       ConditionalExpression(node) {
@@ -172,27 +201,18 @@ const rule: Rule = {
         ? {
             Literal(node) {
               if (typeof node.value === "string" && VIETNAMESE_DIACRITIC_REGEX.test(node.value)) {
-                context.report({
-                  node,
-                  message: VIETNAMESE_LITERAL_MESSAGE,
-                });
+                reportViLiteralIfOverCeiling(node);
               }
             },
             TemplateElement(node) {
               const text = node.value.cooked ?? node.value.raw;
               if (VIETNAMESE_DIACRITIC_REGEX.test(text)) {
-                context.report({
-                  node,
-                  message: VIETNAMESE_LITERAL_MESSAGE,
-                });
+                reportViLiteralIfOverCeiling(node);
               }
             },
             JSXText(node) {
               if (VIETNAMESE_DIACRITIC_REGEX.test(node.value)) {
-                context.report({
-                  node,
-                  message: VIETNAMESE_LITERAL_MESSAGE,
-                });
+                reportViLiteralIfOverCeiling(node);
               }
             },
           }
