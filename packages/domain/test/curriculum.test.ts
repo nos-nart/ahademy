@@ -190,4 +190,39 @@ describe("Curriculum domain schemas and BackwardTree validation", () => {
 			expect(Exit.isFailure(exit)).toBe(true)
 		})
 	)
+
+	it.effect("rejects a BackwardTree when GoalNode.distractorRuleNodeIds contains correctRuleNodeId", () =>
+		Effect.gen(function*() {
+			const brokenTree = {
+				goalNodeId: BackwardNodeId.makeUnsafe("goal-1"),
+				nodes: [
+					{
+						_tag: "GoalNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("goal-1"),
+						targetSymbol: "x",
+						promptQuestion: "Find x",
+						correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-1"),
+						distractorRuleNodeIds: [BackwardNodeId.makeUnsafe("rule-1")]
+					},
+					{
+						_tag: "FormulaOrRuleNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("rule-1"),
+						formulaLatex: "x = 2y",
+						explanation: "Valid formula",
+						requiredNodeIds: [BackwardNodeId.makeUnsafe("given-y")],
+						distractorHint: undefined
+					},
+					{
+						_tag: "GivenFactNode" as const,
+						nodeId: BackwardNodeId.makeUnsafe("given-y"),
+						factLabel: "y = 3",
+						valueText: "3"
+					}
+				]
+			}
+
+			const exit = yield* Effect.exit(validateBackwardTree(brokenTree))
+			expect(Exit.isFailure(exit)).toBe(true)
+		})
+	)
 })

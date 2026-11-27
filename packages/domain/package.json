@@ -80,9 +80,17 @@
 			"types": "./src/ai/byok-tutor.ts",
 			"import": "./src/ai/byok-tutor.ts"
 		},
+		"./ai/byok-provider-service": {
+			"types": "./src/ai/byok-provider-service.ts",
+			"import": "./src/ai/byok-provider-service.ts"
+		},
 		"./ai/provider-config-service": {
 			"types": "./src/ai/provider-config-service.ts",
 			"import": "./src/ai/provider-config-service.ts"
+		},
+		"./http-client": {
+			"types": "./src/http-client.ts",
+			"import": "./src/http-client.ts"
 		}
 	},
 	"scripts": {

@@ -51,6 +51,33 @@ const mindMapContainsNode = (root: MindMapNode, targetId: string): boolean => {
 	return false
 }
 
+const collectMindMapSubtreeIds = (
+	root: MindMapNode,
+	targetId: string
+): ReadonlySet<string> => {
+	const collected = new Set<string>([targetId])
+	const collectAll = (node: MindMapNode): void => {
+		collected.add(node.id)
+		for (const child of node.children) {
+			collectAll(child)
+		}
+	}
+	const findTarget = (node: MindMapNode): boolean => {
+		if (node.id === targetId) {
+			collectAll(node)
+			return true
+		}
+		for (const child of node.children) {
+			if (findTarget(child)) {
+				return true
+			}
+		}
+		return false
+	}
+	findTarget(root)
+	return collected
+}
+
 const mindMapContainsCrossLink = (
 	root: MindMapNode,
 	linkId: string
@@ -397,7 +424,12 @@ export const RapidQuizMachine = Machine.make({
 							quiz: root.quiz,
 							index: Math.max(
 								0,
-								Math.min(root.quiz.questions.length, event.index)
+								Math.min(
+									Math.max(0, root.quiz.questions.length - 1),
+									Number.isFinite(event.index)
+										? Math.trunc(event.index)
+										: root.index
+								)
 							),
 							answers: root.answers,
 							showHint: false
@@ -620,8 +652,13 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					data: ({ event, root }) => {
 						const next = new Set(root.expandedIds)
 						if (next.has(event.nodeId)) {
+							const subtreeIds = collectMindMapSubtreeIds(
+								root.rootNode,
+								event.nodeId
+							)
 							for (const openId of root.expandedIds) {
 								if (
+									subtreeIds.has(openId) ||
 									openId === event.nodeId ||
 									openId.startsWith(`${event.nodeId}.`)
 								) {
@@ -1036,6 +1073,10 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 								}
 							}
 						}
+						const nextCategory =
+							root.editingDraft.nodeId === root.rootNode.id
+								? "root"
+								: (event.category ?? root.editingDraft.category)
 						return {
 							target: undefined,
 							update: {
@@ -1045,7 +1086,7 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									label: event.label ?? root.editingDraft.label,
 									detailMarkdown:
 										event.detailMarkdown ?? root.editingDraft.detailMarkdown,
-									category: event.category ?? root.editingDraft.category
+									category: nextCategory
 								}
 							}
 						}
@@ -1078,12 +1119,16 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						const trail = resolveMindMapNodePath(root.rootNode, draft.nodeId)
 						const existing = trail[trail.length - 1]
 						const trimmedDetail = draft.detailMarkdown.trim()
+						const nextCategory =
+							draft.nodeId === root.rootNode.id || existing?.category === "root"
+								? "root"
+								: draft.category
 						const unchanged =
 							existing !== undefined &&
 							existing.id === draft.nodeId &&
 							existing.label === trimmedLabel &&
 							(existing.detailMarkdown ?? "") === trimmedDetail &&
-							existing.category === draft.category
+							existing.category === nextCategory
 						if (unchanged) {
 							return {
 								target: undefined,
@@ -1099,7 +1144,7 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 								nodeId: draft.nodeId,
 								label: trimmedLabel,
 								detailMarkdown: trimmedDetail,
-								category: draft.category
+								category: nextCategory
 							}
 						])
 						return {

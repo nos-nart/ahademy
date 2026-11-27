@@ -142,7 +142,8 @@ describe("ConceptPack ELI5 and PracticeExercise schemas", () => {
 				_tag: "ShortResponseAnswer",
 				questionId: QuestionId.makeUnsafe("q-kc-basic-1"),
 				rawText: "64,0"
-			})
+			}),
+			{ subject: decoded.subject }
 		)
 		expect(correctScore.isFullyCorrect).toBe(true)
 
@@ -152,7 +153,8 @@ describe("ConceptPack ELI5 and PracticeExercise schemas", () => {
 				_tag: "MultipleChoiceAnswer",
 				questionId: QuestionId.makeUnsafe("q-kc-basic-1"),
 				selectedOptionIndex: 0
-			})
+			}),
+			{ subject: decoded.subject }
 		)
 		expect(wrongScore.isFullyCorrect).toBe(false)
 	})

@@ -11,6 +11,7 @@ import {
 import {
 	CommunityAnalogyId,
 	ConceptId,
+	LessonFeedbackId,
 	QuestionId,
 	ReplyId,
 	ThreadId,
@@ -76,9 +77,38 @@ export type CommunityAnalogyRecord = typeof CommunityAnalogyRecord.Type
 
 export const HelpfulVoteTargetType = Schema.Literals([
 	"thread_reply",
-	"community_analogy"
+	"community_analogy",
+	"concept_lesson"
 ])
 export type HelpfulVoteTargetType = typeof HelpfulVoteTargetType.Type
+
+export const LessonFeedbackReason = Schema.Literals([
+	"unclear_explanation",
+	"formula_or_typo",
+	"missing_example",
+	"hard_difficulty_jump",
+	"other"
+])
+export type LessonFeedbackReason = typeof LessonFeedbackReason.Type
+
+export const LessonFeedbackRecord = Schema.Struct({
+	feedbackId: LessonFeedbackId,
+	conceptId: ConceptId,
+	userId: UserId,
+	isHelpful: Schema.Boolean,
+	reason: Schema.optional(LessonFeedbackReason),
+	commentMarkdown: Schema.optional(Schema.String),
+	createdAtEpochMs: Schema.Int
+})
+export type LessonFeedbackRecord = typeof LessonFeedbackRecord.Type
+
+export const LessonFeedbackSummary = Schema.Struct({
+	conceptId: ConceptId,
+	helpfulCount: Schema.Int,
+	unhelpfulCount: Schema.Int,
+	recentComments: Schema.Array(LessonFeedbackRecord)
+})
+export type LessonFeedbackSummary = typeof LessonFeedbackSummary.Type
 
 export const HelpfulVoteResult = Schema.Struct({
 	voterId: UserId,
@@ -190,6 +220,27 @@ export const GetTopExplainersLeaderboardRpc = Rpc.make(
 	}
 )
 
+export const SubmitLessonFeedbackRpc = Rpc.make("SubmitLessonFeedback", {
+	payload: {
+		conceptId: ConceptId,
+		isHelpful: Schema.Boolean,
+		reason: Schema.optional(LessonFeedbackReason),
+		commentMarkdown: Schema.optional(Schema.String)
+	},
+	success: LessonFeedbackSummary,
+	error: Schema.Union([UnauthorizedError, UserBannedError])
+})
+
+export const GetLessonFeedbackSummaryRpc = Rpc.make(
+	"GetLessonFeedbackSummary",
+	{
+		payload: {
+			conceptId: ConceptId
+		},
+		success: LessonFeedbackSummary
+	}
+)
+
 export const CommunityRpcs = RpcGroup.make(
 	ListThreadsRpc,
 	CreateThreadRpc,
@@ -197,6 +248,8 @@ export const CommunityRpcs = RpcGroup.make(
 	ListCommunityAnalogiesRpc,
 	SubmitCommunityAnalogyRpc,
 	CastHelpfulVoteRpc,
-	GetTopExplainersLeaderboardRpc
+	GetTopExplainersLeaderboardRpc,
+	SubmitLessonFeedbackRpc,
+	GetLessonFeedbackSummaryRpc
 )
 export type CommunityRpcs = typeof CommunityRpcs

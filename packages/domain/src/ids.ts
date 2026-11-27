@@ -73,3 +73,8 @@ export const ScheduleOverrideId = Schema.String.pipe(
 	Schema.brand("ScheduleOverrideId")
 )
 export type ScheduleOverrideId = typeof ScheduleOverrideId.Type
+
+export const LessonFeedbackId = Schema.String.pipe(
+	Schema.brand("LessonFeedbackId")
+)
+export type LessonFeedbackId = typeof LessonFeedbackId.Type

@@ -973,4 +973,75 @@ describe("Studio Canvas Ops compiler, focused serializer, linter, and upgraded m
 		])
 		expect(reconnected.nextRoot.crossLinks).toBeUndefined()
 	})
+
+	it.effect(
+		"preserves root category on update_node and CommitEditingDraft, and collapses custom non-dot-prefixed descendants on ToggleBranch",
+		() =>
+			Effect.gen(function*() {
+				const rootUpdated = compileMindMapOps(SAMPLE_MINDMAP_ROOT, [
+					{
+						op: "update_node",
+						nodeId: "0",
+						label: "Chủ đề gốc mới",
+						category: "formula"
+					}
+				])
+				expect(rootUpdated.nextRoot.label).toBe("Chủ đề gốc mới")
+				expect(rootUpdated.nextRoot.category).toBe("root")
+
+				const customIdTree: MindMapNode = {
+					id: "root-custom",
+					label: "Root Custom",
+					category: "root",
+					children: [
+						{
+							id: "branch-alpha",
+							label: "Alpha",
+							category: "method",
+							children: [
+								{
+									id: "leaf-beta",
+									label: "Beta",
+									category: "step",
+									children: []
+								}
+							]
+						}
+					]
+				}
+
+				const trace = yield* MachineTest.run(MindMapViewerMachine, {
+					input: customIdTree,
+					events: [
+						{ _tag: "StartEditingNode", nodeId: "root-custom" },
+						{
+							_tag: "UpdateEditingDraft",
+							label: "Edited Root",
+							category: "formula"
+						},
+						{ _tag: "CommitEditingDraft" },
+						{
+							_tag: "ExpandAll",
+							allBranchIds: ["root-custom", "branch-alpha", "leaf-beta"]
+						},
+						{ _tag: "ToggleBranch", nodeId: "branch-alpha" }
+					]
+				})
+
+				yield* MachineTest.verify(MindMapViewerMachine, trace)
+
+				const afterRootEdit = trace.steps[2]?.after.value
+				expect(afterRootEdit?.rootNode.label).toBe("Edited Root")
+				expect(afterRootEdit?.rootNode.category).toBe("root")
+
+				const afterExpandAll = trace.steps[3]?.after.value
+				expect(afterExpandAll?.expandedIds).toContain("branch-alpha")
+				expect(afterExpandAll?.expandedIds).toContain("leaf-beta")
+
+				const afterCollapseBranch = trace.steps[4]?.after.value
+				expect(afterCollapseBranch?.expandedIds).not.toContain("branch-alpha")
+				expect(afterCollapseBranch?.expandedIds).not.toContain("leaf-beta")
+				expect(afterCollapseBranch?.expandedIds).toContain("root-custom")
+			})
+	)
 })

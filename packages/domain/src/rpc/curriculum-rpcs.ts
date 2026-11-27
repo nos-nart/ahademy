@@ -14,7 +14,8 @@ export const ListConceptsRpc = Rpc.make("ListConcepts", {
 		stage: Schema.optional(EducationStage),
 		gradeOrTrack: Schema.optional(Schema.String),
 		subject: Schema.optional(Subject),
-		query: Schema.optional(Schema.String)
+		query: Schema.optional(Schema.String),
+		includeUnpublished: Schema.optional(Schema.Boolean)
 	},
 	success: Schema.Array(ConceptSummary)
 })
@@ -24,7 +25,8 @@ export const ListConceptPacksRpc = Rpc.make("ListConceptPacks", {
 		stage: Schema.optional(EducationStage),
 		gradeOrTrack: Schema.optional(Schema.String),
 		subject: Schema.optional(Subject),
-		query: Schema.optional(Schema.String)
+		query: Schema.optional(Schema.String),
+		includeUnpublished: Schema.optional(Schema.Boolean)
 	},
 	success: Schema.Array(ConceptPack)
 })

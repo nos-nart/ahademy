@@ -196,4 +196,29 @@ describe("ExamSimulatorMachine", () => {
 			)
 		})
 	)
+
+	it.effect("continues counting down TickTimer during SyncingCheckpoint and Submitting and auto-submits at zero", () =>
+		Effect.gen(function*() {
+			const trace = yield* MachineTest.run(ExamSimulatorMachine, {
+				input: sampleExam,
+				events: [
+					{ _tag: "StartExam" },
+					{ _tag: "RequestCheckpointSync" },
+					{ _tag: "TickTimer", elapsedSeconds: 20 },
+					{ _tag: "CheckpointSynced" },
+					{ _tag: "SubmitExam" },
+					{ _tag: "TickTimer", elapsedSeconds: 30 },
+					{ _tag: "TickTimer", elapsedSeconds: 550 }
+				]
+			})
+
+			yield* MachineTest.verify(ExamSimulatorMachine, trace)
+			expect(trace.steps[2]?.afterConfiguration).toContain("SyncingCheckpoint")
+			expect(trace.steps[2]?.after.value.remainingSeconds).toBe(580)
+			expect(trace.steps[5]?.afterConfiguration).toContain("Submitting")
+			expect(trace.steps[5]?.after.value.remainingSeconds).toBe(550)
+			expect(trace.steps[6]?.afterConfiguration).toContain("Completed")
+			expect(trace.steps[6]?.after.value.remainingSeconds).toBe(0)
+		})
+	)
 })

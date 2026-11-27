@@ -1,7 +1,13 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
+import { UnauthorizedError, UserBannedError } from "../errors"
 import { BackwardNodeId, ConceptId, ExamId, UserId } from "../ids"
 import { StudioCustomFlashcard, StudioQuizAttemptRecord } from "../study-studio"
+
+export const ProgressAuthError = Schema.Union([
+	UnauthorizedError,
+	UserBannedError
+])
 
 export const ConceptMasteryRecord = Schema.Struct({
 	userId: UserId,
@@ -37,7 +43,8 @@ export const GetStudentProgressSummaryRpc = Rpc.make(
 		payload: {
 			userId: UserId
 		},
-		success: StudentProgressSummary
+		success: StudentProgressSummary,
+		error: ProgressAuthError
 	}
 )
 
@@ -45,7 +52,8 @@ export const ListConceptMasteryRpc = Rpc.make("ListConceptMastery", {
 	payload: {
 		userId: UserId
 	},
-	success: Schema.Array(ConceptMasteryRecord)
+	success: Schema.Array(ConceptMasteryRecord),
+	error: ProgressAuthError
 })
 
 export const GetLeaderboardRpc = Rpc.make("GetLeaderboard", {
@@ -62,7 +70,8 @@ export const ListStudioCustomFlashcardsRpc = Rpc.make(
 			userId: UserId,
 			conceptId: Schema.optional(ConceptId)
 		},
-		success: Schema.Array(StudioCustomFlashcard)
+		success: Schema.Array(StudioCustomFlashcard),
+		error: ProgressAuthError
 	}
 )
 
@@ -70,7 +79,8 @@ export const UpsertStudioCustomFlashcardRpc = Rpc.make(
 	"UpsertStudioCustomFlashcard",
 	{
 		payload: StudioCustomFlashcard,
-		success: StudioCustomFlashcard
+		success: StudioCustomFlashcard,
+		error: ProgressAuthError
 	}
 )
 
@@ -83,7 +93,8 @@ export const DeleteStudioCustomFlashcardRpc = Rpc.make(
 		},
 		success: Schema.Struct({
 			deleted: Schema.Boolean
-		})
+		}),
+		error: ProgressAuthError
 	}
 )
 
@@ -91,7 +102,8 @@ export const RecordStudioQuizAttemptRpc = Rpc.make(
 	"RecordStudioQuizAttempt",
 	{
 		payload: StudioQuizAttemptRecord,
-		success: StudioQuizAttemptRecord
+		success: StudioQuizAttemptRecord,
+		error: ProgressAuthError
 	}
 )
 
@@ -102,7 +114,8 @@ export const ListStudioQuizAttemptsRpc = Rpc.make(
 			userId: UserId,
 			conceptId: Schema.optional(ConceptId)
 		},
-		success: Schema.Array(StudioQuizAttemptRecord)
+		success: Schema.Array(StudioQuizAttemptRecord),
+		error: ProgressAuthError
 	}
 )
 

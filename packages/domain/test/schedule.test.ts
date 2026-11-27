@@ -187,6 +187,63 @@ describe("Schedule domain schemas and date/time helpers", () => {
 		expect(
 			decodeStudentScheduleSnapshotJson('{"entries":[{"bad":true}]}')
 		).toEqual(EMPTY_STUDENT_SCHEDULE_SNAPSHOT)
+
+		const invertedOneOffJson = JSON.stringify({
+			entries: [
+				{
+					_tag: "OneOffEntry",
+					entryId: "entry-inverted",
+					title: "Inverted block",
+					category: "study_block",
+					date: "2026-11-24",
+					startMinute: 600,
+					endMinute: 540,
+					updatedAtEpochMs: 100
+				}
+			],
+			overrides: []
+		})
+		expect(decodeStudentScheduleSnapshotJson(invertedOneOffJson)).toEqual(
+			EMPTY_STUDENT_SCHEDULE_SNAPSHOT
+		)
+
+		const zeroLengthRecurringJson = JSON.stringify({
+			entries: [
+				{
+					_tag: "RecurringWeeklyEntry",
+					entryId: "entry-zero",
+					title: "Zero block",
+					category: "school_class",
+					daysOfWeek: [1],
+					startMinute: 480,
+					endMinute: 480,
+					updatedAtEpochMs: 100
+				}
+			],
+			overrides: []
+		})
+		expect(decodeStudentScheduleSnapshotJson(zeroLengthRecurringJson)).toEqual(
+			EMPTY_STUDENT_SCHEDULE_SNAPSHOT
+		)
+
+		const invertedRescheduleJson = JSON.stringify({
+			entries: [],
+			overrides: [
+				{
+					_tag: "RescheduledOccurrence",
+					overrideId: "ov-inverted",
+					entryId: "entry-math",
+					occurrenceDate: "2026-11-25",
+					replacementDate: "2026-11-26",
+					replacementStartMinute: 720,
+					replacementEndMinute: 660,
+					updatedAtEpochMs: 100
+				}
+			]
+		})
+		expect(decodeStudentScheduleSnapshotJson(invertedRescheduleJson)).toEqual(
+			EMPTY_STUDENT_SCHEDULE_SNAPSHOT
+		)
 	})
 })
 

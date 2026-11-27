@@ -88,6 +88,80 @@ const toggleFlagged = (
 		? existing.filter((id) => id !== questionId)
 		: [...existing, questionId]
 
+const resolveExamTickTimer = <RRunning, RExpired>(args: {
+	readonly elapsedSeconds: number
+	readonly root: {
+		readonly exam: typeof MockExam.Type
+		readonly remainingSeconds: number
+		readonly answers: ReadonlyArray<typeof ExamQuestionAnswer.Type>
+		readonly flaggedQuestionIds: ReadonlyArray<typeof QuestionId.Type>
+		readonly scoreSummary: typeof ExamScoreSummary.Type | undefined
+	}
+	readonly activeQuestionId: typeof QuestionId.Type
+	readonly select: {
+		readonly running: (payload: {
+			readonly data: { readonly activeQuestionId: typeof QuestionId.Type }
+			readonly update: {
+				readonly data: {
+					readonly exam: typeof MockExam.Type
+					readonly remainingSeconds: number
+					readonly answers: ReadonlyArray<typeof ExamQuestionAnswer.Type>
+					readonly flaggedQuestionIds: ReadonlyArray<typeof QuestionId.Type>
+					readonly scoreSummary: typeof ExamScoreSummary.Type | undefined
+				}
+			}
+		}) => RRunning
+		readonly expired: (payload: {
+			readonly data: { readonly scoreSummary: typeof ExamScoreSummary.Type }
+			readonly update: {
+				readonly data: {
+					readonly exam: typeof MockExam.Type
+					readonly remainingSeconds: number
+					readonly answers: ReadonlyArray<typeof ExamQuestionAnswer.Type>
+					readonly flaggedQuestionIds: ReadonlyArray<typeof QuestionId.Type>
+					readonly scoreSummary: typeof ExamScoreSummary.Type | undefined
+				}
+			}
+		}) => RExpired
+	}
+}): RRunning | RExpired => {
+	const nextRemaining = Math.max(
+		0,
+		args.root.remainingSeconds - Math.max(0, args.elapsedSeconds)
+	)
+	if (nextRemaining === 0) {
+		const summary = scoreMockExam(args.root.exam, args.root.answers)
+		return args.select.expired({
+			data: {
+				scoreSummary: summary
+			},
+			update: {
+				data: {
+					exam: args.root.exam,
+					remainingSeconds: 0,
+					answers: args.root.answers,
+					flaggedQuestionIds: args.root.flaggedQuestionIds,
+					scoreSummary: summary
+				}
+			}
+		})
+	}
+	return args.select.running({
+		data: {
+			activeQuestionId: args.activeQuestionId
+		},
+		update: {
+			data: {
+				exam: args.root.exam,
+				remainingSeconds: nextRemaining,
+				answers: args.root.answers,
+				flaggedQuestionIds: args.root.flaggedQuestionIds,
+				scoreSummary: args.root.scoreSummary
+			}
+		}
+	})
+}
+
 export const ExamSimulatorMachine = Machine.make({
 	root: ExamSimulatorRoot,
 	input: MockExam,
@@ -103,6 +177,30 @@ export const ExamSimulatorMachine = Machine.make({
 				target: "Completed",
 				update: "root",
 				title: "Timer reached zero and auto-submitted"
+			}
+		},
+		syncingTickOutcome: {
+			running: {
+				target: "SyncingCheckpoint",
+				update: "root",
+				title: "Timer continues while syncing checkpoint"
+			},
+			expired: {
+				target: "Completed",
+				update: "root",
+				title: "Timer reached zero during checkpoint sync and auto-submitted"
+			}
+		},
+		submittingTickOutcome: {
+			running: {
+				target: "Submitting",
+				update: "root",
+				title: "Timer continues while submit confirmation dialog is open"
+			},
+			expired: {
+				target: "Completed",
+				update: "root",
+				title: "Timer reached zero during submission confirmation and auto-submitted"
 			}
 		}
 	}
@@ -176,43 +274,13 @@ export const ExamSimulatorMachine = Machine.make({
 				},
 				TickTimer: {
 					branches: "tickOutcome",
-					resolve: ({ event, root, select, state }) => {
-						const nextRemaining = Math.max(
-							0,
-							root.remainingSeconds - Math.max(0, event.elapsedSeconds)
-						)
-						if (nextRemaining === 0) {
-							const summary = scoreMockExam(root.exam, root.answers)
-							return select.expired({
-								data: {
-									scoreSummary: summary
-								},
-								update: {
-									data: {
-										exam: root.exam,
-										remainingSeconds: 0,
-										answers: root.answers,
-										flaggedQuestionIds: root.flaggedQuestionIds,
-										scoreSummary: summary
-									}
-								}
-							})
-						}
-						return select.running({
-							data: {
-								activeQuestionId: state.activeQuestionId
-							},
-							update: {
-								data: {
-									exam: root.exam,
-									remainingSeconds: nextRemaining,
-									answers: root.answers,
-									flaggedQuestionIds: root.flaggedQuestionIds,
-									scoreSummary: root.scoreSummary
-								}
-							}
+					resolve: ({ event, root, select, state }) =>
+						resolveExamTickTimer({
+							elapsedSeconds: event.elapsedSeconds,
+							root,
+							activeQuestionId: state.activeQuestionId,
+							select
 						})
-					}
 				},
 				RequestCheckpointSync: {
 					target: "SyncingCheckpoint",
@@ -235,6 +303,16 @@ export const ExamSimulatorMachine = Machine.make({
 					data: ({ state }) => ({
 						activeQuestionId: state.activeQuestionId
 					})
+				},
+				TickTimer: {
+					branches: "syncingTickOutcome",
+					resolve: ({ event, root, select, state }) =>
+						resolveExamTickTimer({
+							elapsedSeconds: event.elapsedSeconds,
+							root,
+							activeQuestionId: state.activeQuestionId,
+							select
+						})
 				}
 			}
 		},
@@ -245,6 +323,16 @@ export const ExamSimulatorMachine = Machine.make({
 					data: ({ state }) => ({
 						activeQuestionId: state.activeQuestionId
 					})
+				},
+				TickTimer: {
+					branches: "submittingTickOutcome",
+					resolve: ({ event, root, select, state }) =>
+						resolveExamTickTimer({
+							elapsedSeconds: event.elapsedSeconds,
+							root,
+							activeQuestionId: state.activeQuestionId,
+							select
+						})
 				},
 				FinalizeSubmission: {
 					target: "Completed",

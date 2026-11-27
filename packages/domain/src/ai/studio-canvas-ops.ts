@@ -2591,6 +2591,7 @@ export function compileMindMapOps(
 					})
 					break
 				}
+				const rootId = currentRoot.id
 				const patchNode = (node: MindMapNode): MindMapNode => {
 					if (node.id === op.nodeId) {
 						const { detailMarkdown: prevDetail, ...rest } = node
@@ -2598,10 +2599,14 @@ export function compileMindMapOps(
 							op.detailMarkdown !== undefined
 								? op.detailMarkdown.trim()
 								: prevDetail
+						const nextCategory =
+							node.id === rootId || node.category === "root"
+								? "root"
+								: (op.category ?? node.category)
 						return {
 							...rest,
 							label: op.label !== undefined ? op.label.trim() : node.label,
-							category: op.category ?? node.category,
+							category: nextCategory,
 							...(nextDetail !== undefined && nextDetail.length > 0
 								? { detailMarkdown: nextDetail }
 								: {})

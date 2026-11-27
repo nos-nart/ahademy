@@ -1,7 +1,8 @@
 import { Effect, Schema } from "effect"
-import { InvalidBackwardGraphError } from "./errors"
+import { InvalidBackwardGraphError, InvalidStemBlockError } from "./errors"
 import { BackwardNodeId, ConceptId, QuestionId } from "./ids"
 import { InteractiveLabBlock, NodeRepresentationMode } from "./interactive-lab"
+import { validateMarkdownStemBlocks } from "./stem-blocks"
 
 export const EducationStage = Schema.Literals([
 	"primary",
@@ -53,8 +54,28 @@ export const ALL_STEM_SUBJECTS = [
 	"technology"
 ] as const
 
+export const SELECTABLE_STEM_SUBJECTS = [
+	"math",
+	"physics",
+	"chemistry",
+	"biology",
+	"informatics"
+] as const
+
+export type SelectableStemSubject = (typeof SELECTABLE_STEM_SUBJECTS)[number]
+
 export const Subject = Schema.Literals(ALL_STEM_SUBJECTS)
 export type Subject = typeof Subject.Type
+
+const SELECTABLE_STEM_SUBJECT_SET: ReadonlySet<Subject> = new Set(
+	SELECTABLE_STEM_SUBJECTS
+)
+
+export function isSelectableStemSubject(
+	subject: Subject
+): subject is SelectableStemSubject {
+	return SELECTABLE_STEM_SUBJECT_SET.has(subject)
+}
 
 export const SUBJECT_VI_LABELS: Readonly<Record<Subject, string>> = {
 	math: "Toán",
@@ -295,6 +316,30 @@ export const SolutionMethod = Schema.Struct({
 })
 export type SolutionMethod = typeof SolutionMethod.Type
 
+export const QuestionDifficultyTier = Schema.Literals([
+	"nb",
+	"th",
+	"vd",
+	"vdc"
+])
+export type QuestionDifficultyTier = typeof QuestionDifficultyTier.Type
+
+export const TrueFalseStatement = Schema.Struct({
+	textMarkdown: Schema.NonEmptyString,
+	isTrue: Schema.Boolean,
+	explanationMarkdown: Schema.optional(Schema.NonEmptyString)
+})
+export type TrueFalseStatement = typeof TrueFalseStatement.Type
+
+const QuestionProvenanceFields = {
+	conceptId: Schema.optional(ConceptId),
+	backwardTree: Schema.optional(BackwardTree),
+	examSource: Schema.optional(Schema.String),
+	examYear: Schema.optional(Schema.Int),
+	difficultyTier: Schema.optional(QuestionDifficultyTier),
+	relatedConceptIds: Schema.optional(Schema.Array(ConceptId))
+} as const
+
 export const MultipleChoiceQuestion = Schema.Struct({
 	_tag: Schema.Literal("MultipleChoiceQuestion"),
 	questionId: QuestionId,
@@ -307,8 +352,7 @@ export const MultipleChoiceQuestion = Schema.Struct({
 	]),
 	correctOptionIndex: Schema.Literals([0, 1, 2, 3]),
 	explanationMarkdown: Schema.NonEmptyString,
-	conceptId: Schema.optional(ConceptId),
-	backwardTree: Schema.optional(BackwardTree)
+	...QuestionProvenanceFields
 })
 export type MultipleChoiceQuestion = typeof MultipleChoiceQuestion.Type
 
@@ -317,26 +361,13 @@ export const TrueFalseClusterQuestion = Schema.Struct({
 	questionId: QuestionId,
 	promptMarkdown: Schema.NonEmptyString,
 	statements: Schema.Tuple([
-		Schema.Struct({
-			textMarkdown: Schema.NonEmptyString,
-			isTrue: Schema.Boolean
-		}),
-		Schema.Struct({
-			textMarkdown: Schema.NonEmptyString,
-			isTrue: Schema.Boolean
-		}),
-		Schema.Struct({
-			textMarkdown: Schema.NonEmptyString,
-			isTrue: Schema.Boolean
-		}),
-		Schema.Struct({
-			textMarkdown: Schema.NonEmptyString,
-			isTrue: Schema.Boolean
-		})
+		TrueFalseStatement,
+		TrueFalseStatement,
+		TrueFalseStatement,
+		TrueFalseStatement
 	]),
 	explanationMarkdown: Schema.NonEmptyString,
-	conceptId: Schema.optional(ConceptId),
-	backwardTree: Schema.optional(BackwardTree)
+	...QuestionProvenanceFields
 })
 export type TrueFalseClusterQuestion = typeof TrueFalseClusterQuestion.Type
 
@@ -346,9 +377,10 @@ export const ShortResponseQuestion = Schema.Struct({
 	promptMarkdown: Schema.NonEmptyString,
 	expectedNumericAnswer: Schema.Number,
 	tolerance: Schema.Number,
+	unitLabel: Schema.optional(Schema.String),
+	maxPoints: Schema.optional(Schema.Number),
 	explanationMarkdown: Schema.NonEmptyString,
-	conceptId: Schema.optional(ConceptId),
-	backwardTree: Schema.optional(BackwardTree)
+	...QuestionProvenanceFields
 })
 export type ShortResponseQuestion = typeof ShortResponseQuestion.Type
 
@@ -358,6 +390,26 @@ export const ExamQuestion = Schema.Union([
 	ShortResponseQuestion
 ])
 export type ExamQuestion = typeof ExamQuestion.Type
+
+export interface ExamQuestionMatcher<R> {
+	readonly MultipleChoiceQuestion: (question: MultipleChoiceQuestion) => R
+	readonly TrueFalseClusterQuestion: (question: TrueFalseClusterQuestion) => R
+	readonly ShortResponseQuestion: (question: ShortResponseQuestion) => R
+}
+
+export const matchExamQuestion = <R>(
+	question: ExamQuestion,
+	matcher: ExamQuestionMatcher<R>
+): R => {
+	switch (question._tag) {
+		case "MultipleChoiceQuestion":
+			return matcher.MultipleChoiceQuestion(question)
+		case "TrueFalseClusterQuestion":
+			return matcher.TrueFalseClusterQuestion(question)
+		case "ShortResponseQuestion":
+			return matcher.ShortResponseQuestion(question)
+	}
+}
 
 export const PracticeDifficulty = Schema.Literals([
 	"basic",
@@ -408,11 +460,48 @@ export const PracticeExercise = Schema.Struct({
 })
 export type PracticeExercise = typeof PracticeExercise.Type
 
+export const ConceptPublicationStatus = Schema.Literals([
+	"draft",
+	"published",
+	"archived"
+])
+export type ConceptPublicationStatus = typeof ConceptPublicationStatus.Type
+
+export const ConceptLocale = Schema.Literals(["vi", "en"])
+export type ConceptLocale = typeof ConceptLocale.Type
+
+export const CurriculumStream = Schema.Literals([
+	"core",
+	"chuyen_de",
+	"advanced",
+	"extracurricular"
+])
+export type CurriculumStream = typeof CurriculumStream.Type
+
+export const InformaticsTrack = Schema.Literals(["common", "cs", "ict"])
+export type InformaticsTrack = typeof InformaticsTrack.Type
+
+const ConceptCurriculumMetadataFields = {
+	status: Schema.optional(ConceptPublicationStatus),
+	locale: Schema.optional(ConceptLocale),
+	chapterSlug: Schema.optional(Schema.String),
+	chapterOrder: Schema.optional(Schema.Int),
+	lessonOrder: Schema.optional(Schema.Int),
+	curriculumStream: Schema.optional(CurriculumStream),
+	track: Schema.optional(InformaticsTrack),
+	prerequisiteConceptIds: Schema.optional(Schema.Array(ConceptId)),
+	publishedAtMs: Schema.optional(Schema.Number),
+	updatedAtMs: Schema.optional(Schema.Number)
+} as const
+
 export const ProblemType = Schema.Struct({
 	typeId: Schema.String,
 	title: Schema.String,
 	recognitionSignals: Schema.String,
 	problemStatementMarkdown: Schema.String,
+	examFrequency: Schema.optional(Schema.String),
+	commonTraps: Schema.optional(Schema.Array(Schema.String)),
+	casioGuideMarkdown: Schema.optional(Schema.String),
 	methods: Schema.Array(SolutionMethod),
 	practiceExercises: Schema.optional(Schema.Array(PracticeExercise))
 })
@@ -425,7 +514,8 @@ export const ConceptSummary = Schema.Struct({
 	subject: Subject,
 	topicSlug: Schema.String,
 	title: Schema.String,
-	version: Schema.Number
+	version: Schema.Number,
+	...ConceptCurriculumMetadataFields
 })
 export type ConceptSummary = typeof ConceptSummary.Type
 
@@ -437,6 +527,7 @@ export const ConceptPack = Schema.Struct({
 	subject: Subject,
 	topicSlug: Schema.String,
 	title: Schema.String,
+	...ConceptCurriculumMetadataFields,
 	eli5Block: Schema.optional(Eli5Block),
 	realWorldHook: RealWorldHook,
 	analogyBlock: AnalogyBlock,
@@ -571,6 +662,14 @@ export const validateBackwardTree = (
 					reason: `Duplicate nodeId ${node.nodeId}`
 				})
 			}
+			if (
+				node._tag === "GoalNode" &&
+				node.distractorRuleNodeIds.includes(node.correctRuleNodeId)
+			) {
+				return yield* new InvalidBackwardGraphError({
+					reason: `GoalNode ${node.nodeId} distractorRuleNodeIds must not contain correctRuleNodeId ${node.correctRuleNodeId}`
+				})
+			}
 			byId.set(node.nodeId, node)
 		}
 
@@ -646,6 +745,90 @@ export const validateBackwardTree = (
 
 		yield* walkActiveChain(tree.goalNodeId)
 		return tree
+	})
+
+export function collectConceptPackMarkdownFields(
+	pack: ConceptPack
+): ReadonlyArray<string> {
+	const fields: Array<string> = [
+		pack.realWorldHook.explanationMarkdown,
+		pack.analogyBlock.bodyMarkdown
+	]
+	if (pack.eli5Block !== undefined) {
+		fields.push(pack.eli5Block.bodyMarkdown)
+	}
+	if (pack.realWorldHook.articleMarkdown !== undefined) {
+		fields.push(pack.realWorldHook.articleMarkdown)
+	}
+	if (pack.interactiveLab !== undefined) {
+		fields.push(
+			pack.interactiveLab.instructionMarkdown,
+			pack.interactiveLab.deductionTakeawayMarkdown,
+			pack.interactiveLab.prediction.questionMarkdown,
+			pack.interactiveLab.prediction.explanationMarkdown
+		)
+	}
+	for (const pt of pack.problemTypes ?? []) {
+		fields.push(pt.problemStatementMarkdown)
+		if (pt.casioGuideMarkdown !== undefined) {
+			fields.push(pt.casioGuideMarkdown)
+		}
+		for (const trap of pt.commonTraps ?? []) {
+			fields.push(trap)
+		}
+		for (const ex of pt.practiceExercises ?? []) {
+			fields.push(
+				ex.question.promptMarkdown,
+				ex.question.explanationMarkdown
+			)
+			matchExamQuestion(ex.question, {
+				MultipleChoiceQuestion: (mc) => {
+					fields.push(...mc.options)
+				},
+				TrueFalseClusterQuestion: (tf) => {
+					for (const stmt of tf.statements) {
+						fields.push(stmt.textMarkdown)
+						if (stmt.explanationMarkdown !== undefined) {
+							fields.push(stmt.explanationMarkdown)
+						}
+					}
+				},
+				ShortResponseQuestion: () => {}
+			})
+			for (const cp of ex.checkpointSteps ?? []) {
+				fields.push(cp.promptMarkdown, cp.explanationMarkdown, ...cp.options)
+			}
+			if (ex.whatIfTwist !== undefined) {
+				fields.push(
+					ex.whatIfTwist.promptMarkdown,
+					ex.whatIfTwist.explanationMarkdown,
+					...ex.whatIfTwist.options
+				)
+			}
+		}
+	}
+	return fields
+}
+
+export const validateConceptPackDeep = (
+	pack: ConceptPack
+): Effect.Effect<ConceptPack, InvalidBackwardGraphError | InvalidStemBlockError> =>
+	Effect.gen(function*() {
+		yield* validateBackwardTree(pack.backwardTree)
+		for (const pt of pack.problemTypes ?? []) {
+			for (const method of pt.methods) {
+				yield* validateBackwardTree(method.backwardTree)
+			}
+			for (const exercise of pt.practiceExercises ?? []) {
+				if (exercise.question.backwardTree !== undefined) {
+					yield* validateBackwardTree(exercise.question.backwardTree)
+				}
+			}
+		}
+		for (const markdown of collectConceptPackMarkdownFields(pack)) {
+			yield* validateMarkdownStemBlocks(markdown)
+		}
+		return pack
 	})
 
 export const ConceptSearchDifficultyFilter = Schema.Literals([

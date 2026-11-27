@@ -14,6 +14,7 @@ import {
 	ForbiddenAdminError,
 	InvalidBackwardGraphError,
 	InvalidStemBlockError,
+	UnauthorizedError,
 	UserBannedError
 } from "../errors"
 import { ConceptId, ExamId, ThreadId, UserId } from "../ids"
@@ -195,7 +196,7 @@ export const RequestTeacherVerificationRpc = Rpc.make(
 			submittedAtEpochMs: Schema.Int
 		},
 		success: TeacherVerificationRequestRecord,
-		error: UserBannedError
+		error: Schema.Union([UnauthorizedError, UserBannedError])
 	}
 )
 

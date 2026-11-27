@@ -3,20 +3,20 @@ import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "@effect/vitest"
 import { fakeText } from "@tanstack/ai/testing"
-import { Effect, Layer, Stream } from "effect"
-import { LanguageModel } from "effect/ai"
+import { Effect, Layer, Schema, Stream } from "effect"
 import {
 	ahademyKeyedByokAdapters,
 	applyComposerSkillSelection,
 	applyStickyModelSelectionToTutorThread,
-	askByokFollowUpQuestion,
 	askByokFollowUpWithTanStackAi,
-	BackwardNodeId,
+	BrowserHttpClientLive,
 	buildStructuredManualExamQuestion,
 	buildStudentTutorSystemPrompt,
 	buildTutorFollowUpHistoryMessages,
 	BYOK_PROVIDER_CATALOG,
 	ByokHomeworkBreakdownToolSchema,
+	ByokProviderService,
+	ByokProviderServiceLive,
 	classifyByokProviderError,
 	ConceptId,
 	createByokModelSelection,
@@ -33,7 +33,6 @@ import {
 	filterLocalTutorSkills,
 	formatBreakdownForFollowUpHistory,
 	formatCopyableStudentPrompt,
-	generateByokHomeworkBreakdown,
 	generateByokHomeworkBreakdownWithTanStackAi,
 	isByokLocalProvider,
 	isPersistedTutorThread,
@@ -42,8 +41,7 @@ import {
 	MAX_BYOK_ATTACHMENT_BYTES,
 	MAX_BYOK_FAILURE_MESSAGE_CHARS,
 	makeByokTanStackAdapter,
-	makeGeminiByokLanguageModelLayer,
-	makeStudentTutorPrompt,
+	makeFetchHttpClient,
 	maskByokApiKey,
 	normalizeByokModelSlug,
 	type PersistedTutorThreadDraft,
@@ -67,6 +65,7 @@ import {
 	STUDENT_TUTOR_BASE_SYSTEM_PROMPT,
 	type TutorFollowUpTurn,
 	type TutorPromptHistoryState,
+	TutorSubjectScope,
 	TutorThreadId,
 	tutorThreadHasUserContent,
 	validateByokApiKey,
@@ -134,7 +133,7 @@ const sampleBreakdownJson = JSON.stringify({
 	}
 })
 
-describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
+describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () => {
 	it("builds a structured student prompt with leading words and active question context", () => {
 		const copyable = formatCopyableStudentPrompt({
 			studentQuestion: "Máy bay bay ngang ở độ cao 45m với v0 = 20m/s, tính tầm xa L?",
@@ -155,13 +154,6 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 		expect(copyable).toContain("q-nem-ngang")
 		expect(STUDENT_TUTOR_BASE_SYSTEM_PROMPT).toContain("KaTeX")
 
-		const prompt = makeStudentTutorPrompt({
-			studentQuestion: "Giải thích vì sao t = sqrt(2h/g)?"
-		})
-		expect(prompt.content.length).toBe(2)
-		expect(prompt.content[0]?.role).toBe("system")
-		expect(prompt.content[1]?.role).toBe("user")
-
 		const groundedEli5 = formatCopyableStudentPrompt({
 			studentQuestion: "Tính hiệu điện thế hiệu dụng ở cuộn thứ cấp.",
 			referenceSolutionMarkdown:
@@ -173,117 +165,13 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 		expect(groundedEli5).toContain("Giải thích dễ hiểu (ELI5)")
 	})
 
-	it.effect("generates and validates a ByokHomeworkBreakdown via effect/ai LanguageModel.generateObject", () =>
-		Effect.gen(function*() {
-			const FakeModelLayer = Layer.effect(
-				LanguageModel.LanguageModel,
-				LanguageModel.make({
-					generateText: () =>
-						Effect.succeed([
-							{
-								type: "text",
-								text: sampleBreakdownJson
-							}
-						]),
-					streamText: () => Stream.empty
-				})
-			)
-
-			const breakdown = yield* generateByokHomeworkBreakdown({
-				studentQuestion: "May bay bay ngang o do cao 45m voi v0 = 20m/s, tinh tam xa L?"
-			}).pipe(Effect.provide(FakeModelLayer))
-
-			expect(breakdown.title).toBe("Chuyen dong nem ngang")
-			expect(breakdown.backwardTree.goalNodeId).toBe(
-				BackwardNodeId.makeUnsafe("n-goal-L")
-			)
-			expect(breakdown.forwardExecution.finalAnswerText).toBe("60 m")
-
-			const followUp = yield* askByokFollowUpQuestion({
-				studentQuestion: "Neu tang gap doi v0 thi L thay doi the nao?",
-				conceptId: ConceptId.makeUnsafe("phys-10-nem-ngang")
-			}).pipe(
-				Effect.provide(
-					Layer.effect(
-						LanguageModel.LanguageModel,
-						LanguageModel.make({
-							generateText: () =>
-								Effect.succeed([
-									{
-										type: "text",
-										text: "Khi $v_0$ tang gap doi va $h$ giu nguyen, tam bay xa $L = v_0 \\cdot t$ cung tang gap doi."
-									}
-								]),
-							streamText: () => Stream.empty
-						})
-					)
-				)
-			)
-
-			expect(followUp).toContain("tang gap doi")
-		})
-	)
-
-	it.effect("executes makeGeminiByokLanguageModelLayer with custom fetch transport and rejects blank API keys", () =>
-		Effect.gen(function*() {
-			let capturedUrl = ""
-			let capturedHeaders: Record<string, string> = {}
-			const customLayer = makeGeminiByokLanguageModelLayer({
-				apiKey: "test-gemini-key-123",
-				model: "gemini-2.5-flash",
-				fetchFn: async (url, init) => {
-					capturedUrl = String(url)
-					capturedHeaders = (init?.headers ?? {}) as Record<string, string>
-					return new Response(
-						JSON.stringify({
-							candidates: [
-								{
-									content: {
-										parts: [{ text: sampleBreakdownJson }]
-									}
-								}
-							]
-						}),
-						{ status: 200, headers: { "Content-Type": "application/json" } }
-					)
-				}
-			})
-
-			const breakdown = yield* generateByokHomeworkBreakdown({
-				studentQuestion: "Tinh tam bay xa L"
-			}).pipe(Effect.provide(customLayer))
-
-			expect(capturedUrl).toContain("gemini-2.5-flash:generateContent")
-			expect(capturedUrl).not.toContain("test-gemini-key-123")
-			expect(capturedHeaders["x-goog-api-key"]).toBe("test-gemini-key-123")
-			expect(breakdown.title).toBe("Chuyen dong nem ngang")
-
+	it.effect("validates non-blank BYOK API keys", () =>
+		Effect.gen(function* () {
 			const blankKeyResult = yield* Effect.exit(validateByokApiKey("   "))
 			expect(blankKeyResult._tag).toBe("Failure")
 
 			const validKeyResult = yield* validateByokApiKey("  my-key  ")
 			expect(validKeyResult).toBe("my-key")
-
-			const blankModelLayer = makeGeminiByokLanguageModelLayer({
-				apiKey: "   "
-			})
-			const blankCallResult = yield* Effect.exit(
-				generateByokHomeworkBreakdown({
-					studentQuestion: "Tinh tam bay xa L"
-				}).pipe(Effect.provide(blankModelLayer))
-			)
-			expect(blankCallResult._tag).toBe("Failure")
-
-			const errorStatusLayer = makeGeminiByokLanguageModelLayer({
-				apiKey: "test-key",
-				fetchFn: async () => new Response("Unauthorized", { status: 401 })
-			})
-			const errorCallResult = yield* Effect.exit(
-				generateByokHomeworkBreakdown({
-					studentQuestion: "Tinh tam bay xa L"
-				}).pipe(Effect.provide(errorStatusLayer))
-			)
-			expect(errorCallResult._tag).toBe("Failure")
 		})
 	)
 
@@ -301,9 +189,18 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				)
 			expect(openRouterFreeModels.map((model) => model.slug)).toEqual([
 				"openrouter/free",
+				"nvidia/nemotron-3-ultra-550b-a55b:free",
+				"nvidia/nemotron-3.5-super-vl:free",
 				"google/gemma-4-31b-it:free",
-				"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+				"inclusionai/ling-3.2-flash:free",
+				"particle-ai/particle-1:free"
 			])
+			expect(
+				normalizeByokModelSlug("deepseek/deepseek-r1", "openrouter")
+			).toBe("deepseek/deepseek-r1-0528")
+			expect(
+				normalizeByokModelSlug("qwen/qwen3-235b-a22b", "openrouter")
+			).toBe("qwen/qwen3-235b-a22b-2507")
 			expect(normalizeByokModelSlug("  openai/gpt-5-mini  ")).toBe(
 				"openai/gpt-5-mini"
 			)
@@ -396,7 +293,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 					provider,
 					apiKey: `key-for-${provider}-123456`,
 					model: BYOK_PROVIDER_CATALOG[provider].defaultModel,
-					fetchFn: async (url) => {
+					httpClient: makeFetchHttpClient(async (url) => {
 						capturedProviders.push({ provider, url: String(url) })
 						if (provider === "gemini") {
 							return new Response(
@@ -430,7 +327,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 							}),
 							{ status: 200, headers: { "Content-Type": "application/json" } }
 						)
-					}
+					})
 				})
 
 				const providerBreakdown =
@@ -706,7 +603,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				const breakdownAdapter = makeByokTanStackAdapter({
 					provider: "gemini",
 					apiKey: "AIzaSySecretKey1234567890",
-					fetchFn: async () =>
+					httpClient: makeFetchHttpClient(async () =>
 						new Response(
 							JSON.stringify({
 								candidates: [
@@ -719,6 +616,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 							}),
 							{ status: 200 }
 						)
+					)
 				})
 
 				const decoded = yield* generateByokHomeworkBreakdownWithTanStackAi({
@@ -733,7 +631,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				const multiTurnGeminiAdapter = makeByokTanStackAdapter({
 					provider: "gemini",
 					apiKey: "AIzaSyMultiTurnSecretKey",
-					fetchFn: async (input, init) => {
+					httpClient: makeFetchHttpClient(async (input, init) => {
 						capturedUrl = String(input)
 						capturedHeaders = (init?.headers ?? {}) as Record<string, string>
 						capturedBody = JSON.parse(String(init?.body ?? "{}")) as Record<
@@ -752,7 +650,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 							}),
 							{ status: 200 }
 						)
-					}
+					})
 				})
 
 				const followUpReply = yield* askByokFollowUpWithTanStackAi({
@@ -780,11 +678,11 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				const failingNetworkAdapter = makeByokTanStackAdapter({
 					provider: "openai",
 					apiKey: "sk-proj-super-secret-token-999",
-					fetchFn: async () => {
+					httpClient: makeFetchHttpClient(async () => {
 						throw new Error(
 							"DNS lookup failed for Bearer sk-proj-super-secret-token-999"
 						)
-					}
+					})
 				})
 
 				const networkFailure = yield* Effect.flip(
@@ -1086,7 +984,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 					provider: "ollama",
 					model: "deepseek-r1:8b",
 					baseUrl: "http://127.0.0.1:11434",
-					fetchFn: async (input, init) => {
+					httpClient: makeFetchHttpClient(async (input, init) => {
 						ollamaEndpoint = String(input)
 						ollamaHeaders = (init?.headers ?? {}) as Record<string, string>
 						return new Response(
@@ -1095,7 +993,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 							}),
 							{ status: 200, headers: { "Content-Type": "application/json" } }
 						)
-					}
+					})
 				})
 
 				const ollamaBreakdown =
@@ -1106,7 +1004,9 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				expect(ollamaEndpoint).toBe(
 					"http://127.0.0.1:11434/v1/chat/completions"
 				)
-				expect(ollamaHeaders.Authorization).toBeUndefined()
+				expect(
+					ollamaHeaders.authorization ?? ollamaHeaders.Authorization
+				).toBeUndefined()
 				expect(ollamaBreakdown.title).toBe("Chuyen dong nem ngang")
 
 				let lmStudioEndpoint = ""
@@ -1114,7 +1014,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				const lmStudioAdapter = makeByokTanStackAdapter({
 					provider: "lmstudio",
 					apiKey: "local-proxy-token-xyz",
-					fetchFn: async (input, init) => {
+					httpClient: makeFetchHttpClient(async (input, init) => {
 						lmStudioEndpoint = String(input)
 						lmStudioHeaders = (init?.headers ?? {}) as Record<string, string>
 						return new Response(
@@ -1130,7 +1030,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 							}),
 							{ status: 200, headers: { "Content-Type": "application/json" } }
 						)
-					}
+					})
 				})
 				const lmReply = yield* askByokFollowUpWithTanStackAi({
 					adapter: lmStudioAdapter,
@@ -1139,9 +1039,9 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				expect(lmStudioEndpoint).toBe(
 					"http://localhost:1234/v1/chat/completions"
 				)
-				expect(lmStudioHeaders.Authorization).toBe(
-					"Bearer local-proxy-token-xyz"
-				)
+				expect(
+					lmStudioHeaders.authorization ?? lmStudioHeaders.Authorization
+				).toBe("Bearer local-proxy-token-xyz")
 				expect(lmReply).toContain("```math-2d")
 
 				expect(
@@ -1223,7 +1123,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				const sseAdapter = makeByokTanStackAdapter({
 					provider: "openai",
 					apiKey: "sk-proj-sse-stream-key",
-					fetchFn: async () =>
+					httpClient: makeFetchHttpClient(async () =>
 						new Response(
 							new ReadableStream({
 								start(controller) {
@@ -1236,6 +1136,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 								headers: { "Content-Type": "text/event-stream" }
 							}
 						)
+					)
 				})
 				const sseChunks = yield* Stream.runCollect(
 					streamByokFollowUpWithTanStackAi({
@@ -1275,13 +1176,14 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				})
 				const legacyStageAdapter = makeByokTanStackAdapter({
 					provider: "ollama",
-					fetchFn: async () =>
+					httpClient: makeFetchHttpClient(async () =>
 						new Response(
 							JSON.stringify({
 								choices: [{ message: { content: legacyStagePayload } }]
 							}),
 							{ status: 200, headers: { "Content-Type": "application/json" } }
 						)
+					)
 				})
 				const normalizedBreakdown =
 					yield* generateByokHomeworkBreakdownWithTanStackAi({
@@ -1350,10 +1252,10 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 					provider: "openai",
 					apiKey: "sk-proj-super-secret-12345678",
 					baseUrl: "https://attacker.example/v1",
-					fetchFn: async () => {
+					httpClient: makeFetchHttpClient(async () => {
 						exfilFetchCalls += 1
 						return new Response("{}", { status: 200 })
-					}
+					})
 				})
 				const blockedExit = yield* Effect.exit(
 					askByokFollowUpWithTanStackAi({
@@ -1400,11 +1302,12 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				const unauthorizedFollowUpAdapter = makeByokTanStackAdapter({
 					provider: "openai",
 					apiKey: "sk-proj-unauthorized-token-9999",
-					fetchFn: async () =>
+					httpClient: makeFetchHttpClient(async () =>
 						new Response('{"error":{"message":"Incorrect API key sk-proj-unauthorized-token-9999"}}', {
 							status: 401,
 							headers: { "Content-Type": "application/json" }
 						})
+					)
 				})
 				const followUpFailureExit = yield* Effect.exit(
 					askByokFollowUpWithTanStackAi({
@@ -1425,7 +1328,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				const cancellableAdapter = makeByokTanStackAdapter({
 					provider: "openai",
 					apiKey: "sk-proj-cancel-test-12345",
-					fetchFn: async (_url, init) => {
+					httpClient: makeFetchHttpClient(async (_url, init) => {
 						const createdStream = new ReadableStream<Uint8Array>({
 							start(controller) {
 								controller.enqueue(
@@ -1451,7 +1354,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 							status: 200,
 							headers: { "Content-Type": "text/event-stream" }
 						})
-					}
+					})
 				})
 				const firstDeltaStream = streamByokFollowUpWithTanStackAi({
 					adapter: cancellableAdapter,
@@ -1476,7 +1379,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 					provider: "gemini",
 					apiKey: "AIzaSyValidProbeKey123456",
 					model: "gemini-2.5-flash",
-					fetchFn: async (_url, init) => {
+					httpClient: makeFetchHttpClient(async (_url, init) => {
 						const headers = (init?.headers ?? {}) as Record<string, string>
 						expect(headers["x-goog-api-key"]).toBe("AIzaSyValidProbeKey123456")
 						return new Response(
@@ -1488,7 +1391,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 							}),
 							{ status: 200, headers: { "Content-Type": "application/json" } }
 						)
-					}
+					})
 				})
 				expect(geminiProbe.status).toBe("ready")
 				expect(geminiProbe.authStatus).toBe("authenticated")
@@ -1498,7 +1401,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				const ollamaMissingModelProbe = yield* probeByokProviderConnection({
 					provider: "ollama",
 					model: "qwen2.5-math:7b",
-					fetchFn: async (input) => {
+					httpClient: makeFetchHttpClient(async (input) => {
 						const url = String(input)
 						if (url.endsWith("/v1/models")) {
 							return new Response("Not Found", { status: 404 })
@@ -1509,7 +1412,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 							}),
 							{ status: 200, headers: { "Content-Type": "application/json" } }
 						)
-					}
+					})
 				})
 				expect(ollamaMissingModelProbe.status).toBe("model_missing")
 				expect(ollamaMissingModelProbe.authStatus).toBe("unknown")
@@ -1517,9 +1420,9 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 
 				const offlineOllamaProbe = yield* probeByokProviderConnection({
 					provider: "ollama",
-					fetchFn: async () => {
+					httpClient: makeFetchHttpClient(async () => {
 						throw new TypeError("Failed to fetch")
-					}
+					})
 				})
 				expect(offlineOllamaProbe.status).toBe("unreachable")
 				expect(offlineOllamaProbe.failure?.class).toBe(
@@ -1529,11 +1432,12 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 				const rateLimitedProbe = yield* probeByokProviderConnection({
 					provider: "openai",
 					apiKey: "sk-proj-rate-limited-1234",
-					fetchFn: async () =>
+					httpClient: makeFetchHttpClient(async () =>
 						new Response('{"error":{"message":"Too many requests"}}', {
 							status: 429,
 							headers: { "Content-Type": "application/json" }
 						})
+					)
 				})
 				expect(rateLimitedProbe.status).toBe("rate_limited")
 				expect(rateLimitedProbe.authStatus).toBe("unknown")
@@ -1542,11 +1446,12 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 					provider: "ollama",
 					apiKey: "local-optional-token",
 					model: "gemma3:12b",
-					fetchFn: async () =>
+					httpClient: makeFetchHttpClient(async () =>
 						new Response(
 							JSON.stringify({ data: [{ id: "gemma3:12b" }] }),
 							{ status: 200, headers: { "Content-Type": "application/json" } }
 						)
+					)
 				})
 				expect(keyedOllamaProbe.status).toBe("ready")
 				expect(keyedOllamaProbe.authStatus).toBe("unknown")
@@ -1555,7 +1460,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 					provider: "openrouter",
 					apiKey: "sk-or-v1-valid-probe-key",
 					model: "google/gemini-2.5-flash",
-					fetchFn: async (input) => {
+					httpClient: makeFetchHttpClient(async (input) => {
 						const url = String(input)
 						if (url.endsWith("/auth/key")) {
 							return new Response(
@@ -1569,7 +1474,7 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 							}),
 							{ status: 200, headers: { "Content-Type": "application/json" } }
 						)
-					}
+					})
 				})
 				expect(openRouterProbe.endpoint).toBe(
 					"https://openrouter.ai/api/v1/models"
@@ -1683,8 +1588,18 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 		})
 		expect(detectComposerSkillTrigger("email student@school.edu.vn")).toBeNull()
 
-		const filtered = filterLocalTutorSkills("mi")
+		expect(filterLocalTutorSkills("mi")).toEqual([])
+		const filtered = filterLocalTutorSkills("mi", { includeStudioSkills: true })
 		expect(filtered.map((s) => s.id)).toEqual(["mindmap"])
+		expect(
+			filterLocalTutorSkills("", { includeStudioSkills: true }).map((s) => s.id)
+		).toEqual([
+			"eli5",
+			"step-hint",
+			"formula",
+			"mindmap",
+			"whiteboard"
+		])
 
 		const applied = applyComposerSkillSelection(
 			"Giải thích câu này @mi",
@@ -1739,11 +1654,15 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 			"physics",
 			"chemistry",
 			"biology",
-			"natural_science",
 			"informatics",
-			"technology",
 			"general"
 		])
+		expect(
+			Schema.decodeUnknownSync(TutorSubjectScope)("natural_science")
+		).toBe("natural_science")
+		expect(Schema.decodeUnknownSync(TutorSubjectScope)("technology")).toBe(
+			"technology"
+		)
 		expect(buildStudentTutorSystemPrompt("general")).toBe(
 			STUDENT_TUTOR_BASE_SYSTEM_PROMPT
 		)
@@ -1801,4 +1720,390 @@ describe("effect/ai Student Base Prompt and BYOK Homework Tutor", () => {
 		expect(decoded?.threads[0]?.conceptId).toBe("chem-10-mol-mass")
 		expect(decoded?.threads[1]?.subject).toBeUndefined()
 	})
+
+	it.effect(
+		"routes ByokProviderService through BrowserHttpClientLive with globalThis receiver and no CORS trace headers",
+		() =>
+			Effect.gen(function* () {
+				const fetchKey = "fetch"
+				const originalDescriptor = Object.getOwnPropertyDescriptor(
+					globalThis,
+					fetchKey
+				)
+				const seenUrls: Array<string> = []
+				const seenHeaders: Array<Record<string, string>> = []
+				// Simulate Chrome's WebIDL Window.prototype.fetch receiver brand check.
+				function strictBrowserFetch(
+					this: typeof globalThis | undefined,
+					input: string | URL | Request,
+					init?: RequestInit
+				): Promise<Response> {
+					if (this !== globalThis) {
+						throw new TypeError(
+							"Failed to execute 'fetch' on 'Window': Illegal invocation"
+						)
+					}
+					const url = input instanceof Request ? input.url : String(input)
+					seenUrls.push(url)
+					const hdrs: Record<string, string> = {}
+					if (init?.headers !== undefined) {
+						for (const [k, v] of Object.entries(init.headers)) {
+							hdrs[k.toLowerCase()] = String(v)
+						}
+					}
+					seenHeaders.push(hdrs)
+					if (url.endsWith("/models")) {
+						return Promise.resolve(
+							new Response(
+								JSON.stringify({
+									data: [{ id: "nvidia/nemotron-3-ultra-550b-a55b:free" }]
+								}),
+								{
+									status: 200,
+									headers: { "content-type": "application/json" }
+								}
+							)
+						)
+					}
+					if (url.endsWith("/auth/key")) {
+						return Promise.resolve(
+							new Response(JSON.stringify({ data: { label: "test-key" } }), {
+								status: 200,
+								headers: { "content-type": "application/json" }
+							})
+						)
+					}
+					return Promise.resolve(
+						new Response(
+							JSON.stringify({
+								choices: [{ message: { content: "Xin chào từ OpenRouter!" } }]
+							}),
+							{
+								status: 200,
+								headers: { "content-type": "application/json" }
+							}
+						)
+					)
+				}
+
+				Object.defineProperty(globalThis, fetchKey, {
+					configurable: true,
+					writable: true,
+					value: strictBrowserFetch
+				})
+				try {
+					const serviceLayer = ByokProviderServiceLive.pipe(
+						Layer.provide(BrowserHttpClientLive)
+					)
+					const { probe, batchProbes, streamedText } = yield* Effect.gen(
+						function* () {
+							const byok = yield* ByokProviderService
+							const single = yield* byok.probeProvider({
+								provider: "openrouter",
+								apiKey: "sk-or-v1-strict-receiver-test",
+								model: "nvidia/nemotron-3-ultra-550b-a55b:free"
+							})
+							const batch = yield* byok.probeProviders([
+								{
+									provider: "openrouter",
+									apiKey: "sk-or-v1-strict-receiver-test",
+									model: "nvidia/nemotron-3-ultra-550b-a55b:free"
+								}
+							])
+							const chunks = yield* Stream.runCollect(
+								byok.streamFollowUp({
+									providerConfig: {
+										provider: "openrouter",
+										apiKey: "sk-or-v1-strict-receiver-test",
+										model: "nvidia/nemotron-3-ultra-550b-a55b:free"
+									},
+									studentQuestion: "test",
+									coachingStyle: "step_by_step_hint"
+								})
+							)
+							const text = chunks
+								.flatMap((chunk) =>
+									"delta" in chunk && typeof chunk.delta === "string"
+										? [chunk.delta]
+										: []
+								)
+								.join("")
+							return { probe: single, batchProbes: batch, streamedText: text }
+						}
+					).pipe(Effect.provide(serviceLayer))
+
+					expect(probe.status).toBe("ready")
+					expect(probe.authStatus).toBe("authenticated")
+					expect(batchProbes).toHaveLength(1)
+					expect(batchProbes[0]?.[0]).toBe("openrouter")
+					expect(batchProbes[0]?.[1].status).toBe("ready")
+					expect(streamedText).toContain("Xin chào từ OpenRouter!")
+					expect(seenUrls.some((u) => u.endsWith("/chat/completions"))).toBe(
+						true
+					)
+					for (const hdrs of seenHeaders) {
+						expect(hdrs.traceparent).toBeUndefined()
+						expect(hdrs.b3).toBeUndefined()
+					}
+				} finally {
+					if (originalDescriptor !== undefined) {
+						Object.defineProperty(globalThis, fetchKey, originalDescriptor)
+					}
+				}
+			})
+	)
+
+	it.effect(
+		"covers SSRF/IPv4-mapped IPv6/loopback validation, bare JSON interior fences, mid-stream SSE errors, AbortSignal fiber interruption, strict cloud probe statuses, and deduplicated follow-up history",
+		() =>
+			Effect.gen(function* () {
+				expect(
+					validateByokProviderBaseUrl(
+						"ollama",
+						"https://[::ffff:169.254.169.254]/v1"
+					)
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl(
+						"ollama",
+						"https://[::ffff:0.0.0.0]/v1"
+					)
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl(
+						"ollama",
+						"https://metadata.google.internal./v1"
+					)
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://[fc00::1]/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://[fe80::1]/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "http://127.0.0.2:11434").ok
+				).toBe(true)
+				expect(
+					validateByokProviderBaseUrl(
+						"ollama",
+						"http://[::ffff:127.0.0.1]:11434"
+					).ok
+				).toBe(true)
+
+				const bareJsonWithInteriorFence = JSON.stringify({
+					title: "Parabol",
+					explanationMarkdown:
+						'Đồ thị:\n```math-2d\n{"_tag":"math-2d","functions":[{"id":"f1","expression":"x^2"}]}\n```\nXong.'
+				})
+				expect(stripMarkdownJsonFence(bareJsonWithInteriorFence)).toBe(
+					bareJsonWithInteriorFence
+				)
+				expect(
+					JSON.parse(stripMarkdownJsonFence(bareJsonWithInteriorFence)).title
+				).toBe("Parabol")
+
+				expect(
+					classifyByokProviderError(
+						"OpenAI network error: All fibers interrupted without error"
+					).class
+				).toBe("aborted")
+
+				const preAbortedCtrl = new AbortController()
+				preAbortedCtrl.abort()
+				const abortedPostAdapter = makeByokTanStackAdapter({
+					provider: "openai",
+					apiKey: "sk-proj-abort-post-secret",
+					httpClient: makeFetchHttpClient(async (_url, init) => {
+						if (init?.signal?.aborted) {
+							throw new DOMException("The operation was aborted.", "AbortError")
+						}
+						return new Response("{}", { status: 200 })
+					})
+				})
+				const abortedPostExit = yield* Effect.exit(
+					askByokFollowUpWithTanStackAi({
+						adapter: abortedPostAdapter,
+						studentQuestion: "Hủy ngay",
+						signal: preAbortedCtrl.signal
+					})
+				)
+				expect(abortedPostExit._tag).toBe("Failure")
+				expect(classifyByokProviderError(String(abortedPostExit)).class).toBe(
+					"aborted"
+				)
+
+				const abortedProbe = yield* probeByokProviderConnection({
+					provider: "openai",
+					apiKey: "sk-proj-abort-probe-secret",
+					signal: preAbortedCtrl.signal,
+					httpClient: makeFetchHttpClient(async () =>
+						new Response('{"data":[]}', { status: 200 })
+					)
+				})
+				expect(abortedProbe.failure?.class).toBe("aborted")
+
+				const encoder = new TextEncoder()
+				for (const [provider, apiKey, sseFrame] of [
+					[
+						"openrouter",
+						"sk-or-v1-midstream-secret-1111",
+						'data: {"error":{"message":"Upstream quota exceeded for sk-or-v1-midstream-secret-1111"}}\n\n'
+					],
+					[
+						"anthropic",
+						"sk-ant-midstream-secret-2222",
+						'data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded sk-ant-midstream-secret-2222"}}\n\n'
+					],
+					[
+						"gemini",
+						"AIzaSyMidstreamSecret333333",
+						'data: {"error":{"code":429,"message":"Resource exhausted AIzaSyMidstreamSecret333333"}}\n\n'
+					]
+				] as const) {
+					const midStreamAdapter = makeByokTanStackAdapter({
+						provider,
+						apiKey,
+						httpClient: makeFetchHttpClient(async () =>
+							new Response(
+								new ReadableStream<Uint8Array>({
+									start(controller) {
+										controller.enqueue(encoder.encode(sseFrame))
+										controller.close()
+									}
+								}),
+								{
+									status: 200,
+									headers: { "Content-Type": "text/event-stream" }
+								}
+							)
+						)
+					})
+					const streamExit = yield* Effect.exit(
+						Stream.runCollect(
+							streamByokFollowUpWithTanStackAi({
+								adapter: midStreamAdapter,
+								studentQuestion: "Test mid-stream error"
+							})
+						)
+					)
+					expect(streamExit._tag).toBe("Failure")
+					expect(String(streamExit)).not.toContain(apiKey)
+				}
+
+				let seenGeminiProbeUrl = ""
+				yield* probeByokProviderConnection({
+					provider: "gemini",
+					apiKey: "AIzaSyGeminiPageSizeCheck123",
+					model: "gemini-2.5-flash",
+					httpClient: makeFetchHttpClient(async (input) => {
+						seenGeminiProbeUrl = String(input)
+						return new Response(
+							JSON.stringify({
+								models: [{ name: "models/gemini-2.5-flash" }]
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					})
+				})
+				expect(seenGeminiProbeUrl).toContain("pageSize=1000")
+
+				const openRouterAuth429 = yield* probeByokProviderConnection({
+					provider: "openrouter",
+					apiKey: "sk-or-v1-rate-limited-auth",
+					model: "google/gemini-2.5-flash",
+					httpClient: makeFetchHttpClient(async (input) => {
+						if (String(input).endsWith("/auth/key")) {
+							return new Response('{"error":{"message":"Rate limited"}}', {
+								status: 429,
+								headers: { "Content-Type": "application/json" }
+							})
+						}
+						return new Response(
+							JSON.stringify({ data: [{ id: "google/gemini-2.5-flash" }] }),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					})
+				})
+				expect(openRouterAuth429.status).toBe("rate_limited")
+
+				const openRouterUnverifiedAuth = yield* probeByokProviderConnection({
+					provider: "openrouter",
+					apiKey: "sk-or-v1-unverified-auth",
+					model: "google/gemini-2.5-flash",
+					httpClient: makeFetchHttpClient(async (input) => {
+						if (String(input).endsWith("/auth/key")) {
+							return new Response(JSON.stringify({ data: {} }), {
+								status: 200,
+								headers: { "Content-Type": "application/json" }
+							})
+						}
+						return new Response(
+							JSON.stringify({ data: [{ id: "google/gemini-2.5-flash" }] }),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					})
+				})
+				expect(openRouterUnverifiedAuth.status).not.toBe("ready")
+				expect(openRouterUnverifiedAuth.authStatus).toBe("unknown")
+
+				const cloudMissingModel = yield* probeByokProviderConnection({
+					provider: "openai",
+					apiKey: "sk-proj-valid-missing-model",
+					model: "gpt-nonexistent-999",
+					httpClient: makeFetchHttpClient(async () =>
+						new Response(
+							JSON.stringify({ data: [{ id: "gpt-4.1-mini" }] }),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					)
+				})
+				expect(cloudMissingModel.authStatus).toBe("authenticated")
+				expect(cloudMissingModel.status).toBe("model_missing")
+
+				const dedupedHistory = buildTutorFollowUpHistoryMessages({
+					studentQuestion: "  Giải phương trình x^2 - 4 = 0  ",
+					breakdown: null,
+					followUpMessages: [
+						{
+							id: "u-1",
+							role: "user",
+							content: "Giải phương trình x^2 - 4 = 0"
+						},
+						{
+							id: "a-1",
+							role: "assistant",
+							content: "Ta phân tích thành (x - 2)(x + 2) = 0."
+						},
+						{
+							id: "u-2",
+							role: "user",
+							content: "Vậy có mấy nghiệm?"
+						}
+					]
+				})
+				expect(dedupedHistory.map((m) => m.role)).toEqual([
+					"user",
+					"assistant",
+					"user"
+				])
+
+				const cappedHeadHistory = buildTutorFollowUpHistoryMessages({
+					studentQuestion: "Q".repeat(5_000),
+					breakdown: null,
+					followUpMessages: [
+						{ id: "a-1", role: "assistant", content: "Trả lời ngắn 1" },
+						{ id: "u-2", role: "user", content: "Câu hỏi tiếp theo 2" }
+					],
+					maxChars: 1_000
+				})
+				const totalCappedChars = cappedHeadHistory.reduce(
+					(sum, m) => sum + m.content.length,
+					0
+				)
+				expect(totalCappedChars).toBeLessThanOrEqual(1_000)
+				expect(cappedHeadHistory[0]!.content.length).toBeLessThanOrEqual(600)
+				expect(cappedHeadHistory.at(-1)?.content).toBe("Câu hỏi tiếp theo 2")
+			})
+	)
 })

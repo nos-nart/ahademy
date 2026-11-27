@@ -10,14 +10,22 @@ import {
 } from "../domains/schedule/schema"
 import {
 	InvalidScheduleTimeRangeError,
-	ScheduleEntryNotFoundError
+	ScheduleEntryNotFoundError,
+	UnauthorizedError,
+	UserBannedError
 } from "../errors"
+
+export const ScheduleAuthError = Schema.Union([
+	UnauthorizedError,
+	UserBannedError
+])
 
 export const GetStudentScheduleRpc = Rpc.make("GetStudentSchedule", {
 	payload: {
 		userId: ScheduleNonEmptyUserId
 	},
-	success: StudentScheduleSnapshot
+	success: StudentScheduleSnapshot,
+	error: ScheduleAuthError
 })
 
 export const UpsertScheduleEntryRpc = Rpc.make("UpsertScheduleEntry", {
@@ -26,7 +34,11 @@ export const UpsertScheduleEntryRpc = Rpc.make("UpsertScheduleEntry", {
 		entry: ScheduleEntry
 	},
 	success: ScheduleEntry,
-	error: InvalidScheduleTimeRangeError
+	error: Schema.Union([
+		UnauthorizedError,
+		UserBannedError,
+		InvalidScheduleTimeRangeError
+	])
 })
 
 export const DeleteScheduleEntryRpc = Rpc.make("DeleteScheduleEntry", {
@@ -36,7 +48,8 @@ export const DeleteScheduleEntryRpc = Rpc.make("DeleteScheduleEntry", {
 	},
 	success: Schema.Struct({
 		deleted: Schema.Boolean
-	})
+	}),
+	error: ScheduleAuthError
 })
 
 export const UpsertScheduleOverrideRpc = Rpc.make("UpsertScheduleOverride", {
@@ -46,6 +59,8 @@ export const UpsertScheduleOverrideRpc = Rpc.make("UpsertScheduleOverride", {
 	},
 	success: ScheduleOverride,
 	error: Schema.Union([
+		UnauthorizedError,
+		UserBannedError,
 		ScheduleEntryNotFoundError,
 		InvalidScheduleTimeRangeError
 	])
@@ -58,7 +73,8 @@ export const DeleteScheduleOverrideRpc = Rpc.make("DeleteScheduleOverride", {
 	},
 	success: Schema.Struct({
 		deleted: Schema.Boolean
-	})
+	}),
+	error: ScheduleAuthError
 })
 
 export const SyncGuestScheduleRpc = Rpc.make("SyncGuestSchedule", {
@@ -68,7 +84,11 @@ export const SyncGuestScheduleRpc = Rpc.make("SyncGuestSchedule", {
 		overrides: Schema.Array(ScheduleOverride)
 	},
 	success: StudentScheduleSnapshot,
-	error: InvalidScheduleTimeRangeError
+	error: Schema.Union([
+		UnauthorizedError,
+		UserBannedError,
+		InvalidScheduleTimeRangeError
+	])
 })
 
 export const ReplaceStudentScheduleRpc = Rpc.make("ReplaceStudentSchedule", {
@@ -78,7 +98,11 @@ export const ReplaceStudentScheduleRpc = Rpc.make("ReplaceStudentSchedule", {
 		overrides: Schema.Array(ScheduleOverride)
 	},
 	success: StudentScheduleSnapshot,
-	error: InvalidScheduleTimeRangeError
+	error: Schema.Union([
+		UnauthorizedError,
+		UserBannedError,
+		InvalidScheduleTimeRangeError
+	])
 })
 
 export const ScheduleRpcs = RpcGroup.make(

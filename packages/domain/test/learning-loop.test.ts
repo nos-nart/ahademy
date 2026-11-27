@@ -22,6 +22,7 @@ import {
 	formatAcademicIdentityBadge,
 	hasSavedLearningPreferences,
 	isGuestAcademicProfile,
+	isSelectableStemSubject,
 	listDueSpacedReviewCards,
 	markMistakeRepaired,
 	type MockExam,
@@ -35,9 +36,11 @@ import {
 	recordFlashcardReviewOutcome,
 	recordMockExamAttemptOutcome,
 	recordWhatIfTwistOutcome,
+	reopenRepairedMistake,
 	resolveEducationStageForGradeTrack,
 	resolveExerciseCounterfactualTwist,
 	resolveTargetSchoolPickerMode,
+	SELECTABLE_STEM_SUBJECTS,
 	UserAcademicProfile,
 	UserId
 } from "../src/index"
@@ -787,6 +790,16 @@ describe("Learning Loop Domain Model", () => {
 
 	it("derives ConceptSearchCriteria from UserAcademicProfile and filters/ranks ConceptPacks with stage fallback", () => {
 		expect(ALL_STEM_SUBJECTS).toHaveLength(7)
+		expect(SELECTABLE_STEM_SUBJECTS).toEqual([
+			"math",
+			"physics",
+			"chemistry",
+			"biology",
+			"informatics"
+		])
+		expect(isSelectableStemSubject("math")).toBe(true)
+		expect(isSelectableStemSubject("natural_science")).toBe(false)
+		expect(isSelectableStemSubject("technology")).toBe(false)
 
 		const guestProfile = createDefaultUserAcademicProfile(
 			UserId.makeUnsafe("guest")
@@ -1094,5 +1107,162 @@ describe("Learning Loop Domain Model", () => {
 			targetSchoolName: "THPT Chuyên Khoa học Tự nhiên"
 		})
 		expect(withTarget.targetSchoolName).toBe("THPT Chuyên Khoa học Tự nhiên")
+	})
+
+	it("normalizes mock exam averageScore out of 10, upgrades retake score for mock-exam-finisher, preserves mastery.correctCount when reopening backward_stepper mistakes, and guards spaced-repetition conceptId + early review", () => {
+		const singleMcqExam: MockExam = {
+			examId: ExamId.makeUnsafe("exam-retake-10"),
+			version: 1,
+			title: "Đề thử thách 1 câu",
+			stage: "high_school",
+			gradeOrTrack: "Lớp 12",
+			subject: "chemistry",
+			durationSeconds: 600,
+			questions: [
+				{
+					_tag: "MultipleChoiceQuestion",
+					questionId: QuestionId.makeUnsafe("q-retake-1"),
+					promptMarkdown: "Chọn đáp án A",
+					options: ["A", "B", "C", "D"],
+					correctOptionIndex: 0,
+					explanationMarkdown: "Đáp án A.",
+					conceptId: SAMPLE_PACK.conceptId
+				}
+			]
+		}
+
+		let state = createEmptyLearningLoopState(UserId.makeUnsafe("student-retake"))
+		state = recordMockExamAttemptOutcome(
+			state,
+			singleMcqExam,
+			[
+				MultipleChoiceAnswer.makeUnsafe({
+					_tag: "MultipleChoiceAnswer",
+					questionId: QuestionId.makeUnsafe("q-retake-1"),
+					selectedOptionIndex: 1
+				})
+			],
+			[SAMPLE_PACK],
+			1_700_000_000_000
+		)
+		expect(state.summary.averageScore).toBe(0)
+		expect(
+			computeStudentGamificationState(state, "vi").badges.find(
+				(b) => b.badgeId === "mock-exam-finisher"
+			)?.unlocked
+		).toBe(false)
+
+		state = recordMockExamAttemptOutcome(
+			state,
+			singleMcqExam,
+			[
+				MultipleChoiceAnswer.makeUnsafe({
+					_tag: "MultipleChoiceAnswer",
+					questionId: QuestionId.makeUnsafe("q-retake-1"),
+					selectedOptionIndex: 0
+				})
+			],
+			[SAMPLE_PACK],
+			1_700_000_100_000
+		)
+		expect(state.summary.averageScore).toBe(5)
+		expect(
+			state.xpCounters?.completedMockExamScores.find(
+				(e) => e.examId === singleMcqExam.examId
+			)?.scoreOutOf10
+		).toBe(10)
+		expect(
+			computeStudentGamificationState(state, "vi").badges.find(
+				(b) => b.badgeId === "mock-exam-finisher"
+			)?.unlocked
+		).toBe(true)
+
+		let stepperState = createEmptyLearningLoopState(
+			UserId.makeUnsafe("student-stepper")
+		)
+		stepperState = recordConceptAttemptOutcome(stepperState, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			exerciseId: "ex-1",
+			source: "practice_exercise",
+			isCorrect: true,
+			promptSummary: "Bài thực hành đúng",
+			repairHintMarkdown: "Gợi ý",
+			timestampEpochMs: 1_700_000_000_000
+		})
+		expect(stepperState.mastery[0]?.correctCount).toBe(1)
+
+		stepperState = recordConceptAttemptOutcome(stepperState, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			failedNodeId: BackwardNodeId.makeUnsafe("rule-kc-trap"),
+			source: "backward_stepper",
+			isCorrect: false,
+			promptSummary: "Bước suy luận ngược bị bẫy",
+			repairHintMarkdown: "Gợi ý bẫy",
+			timestampEpochMs: 1_700_000_010_000
+		})
+		stepperState = recordConceptAttemptOutcome(stepperState, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			source: "backward_stepper",
+			isCorrect: true,
+			promptSummary: "Sửa xong suy luận ngược",
+			repairHintMarkdown: "Gợi ý bẫy",
+			timestampEpochMs: 1_700_000_050_000
+		})
+		expect(stepperState.mastery[0]?.correctCount).toBe(1)
+		const stepperMistakeId = stepperState.mistakeQueue[0]!.mistakeId
+		stepperState = reopenRepairedMistake(stepperState, stepperMistakeId)
+		expect(stepperState.mistakeQueue[0]?.status).toBe("needs_repair")
+		expect(stepperState.mastery[0]?.correctCount).toBe(1)
+
+		const tBase = 1_700_000_000_000
+		const otherConceptId = ConceptId.makeUnsafe("phys-12-pendulum")
+		let srState = createEmptyLearningLoopState(UserId.makeUnsafe("student-sr"))
+		srState = recordFlashcardReviewOutcome(srState, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			cardId: "card-eli5",
+			knewIt: true,
+			reviewedAtEpochMs: tBase
+		})
+		srState = recordFlashcardReviewOutcome(srState, {
+			conceptId: otherConceptId,
+			conceptTitle: "Con lắc đơn",
+			subject: "physics",
+			cardId: "card-eli5",
+			knewIt: false,
+			reviewedAtEpochMs: tBase + 1_000
+		})
+		expect(srState.spacedReviews).toHaveLength(2)
+		const firstConceptRec = srState.spacedReviews?.find(
+			(r) => r.conceptId === SAMPLE_PACK.conceptId
+		)
+		const secondConceptRec = srState.spacedReviews?.find(
+			(r) => r.conceptId === otherConceptId
+		)
+		expect(firstConceptRec?.repetitions).toBe(1)
+		expect(firstConceptRec?.intervalDays).toBe(1)
+		expect(secondConceptRec?.repetitions).toBe(0)
+		expect(secondConceptRec?.intervalDays).toBe(0)
+
+		srState = recordFlashcardReviewOutcome(srState, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			cardId: "card-eli5",
+			knewIt: true,
+			reviewedAtEpochMs: tBase + 5_000
+		})
+		const afterEarlyReview = srState.spacedReviews?.find(
+			(r) => r.conceptId === SAMPLE_PACK.conceptId
+		)
+		expect(afterEarlyReview?.repetitions).toBe(1)
+		expect(afterEarlyReview?.intervalDays).toBe(1)
 	})
 })

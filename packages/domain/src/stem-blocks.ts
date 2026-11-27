@@ -6,29 +6,86 @@ export const STEM_FENCE_LANGUAGES = [
 	"math-3d",
 	"chem-2d",
 	"bio-diagram",
-	"cs-graph"
+	"cs-graph",
+	"variation-table",
+	"logic-tree",
+	"data-chart",
+	"physics-diagram",
+	"chem-diagram"
 ] as const
 
 export type StemFenceLanguage = (typeof STEM_FENCE_LANGUAGES)[number]
 
+const Math2DDomainTuple = Schema.Tuple([Schema.Finite, Schema.Finite]).check(
+	Schema.makeFilter(
+		(domain) =>
+			(Number.isFinite(domain[0]) &&
+				Number.isFinite(domain[1]) &&
+				domain[0] < domain[1]) ||
+			"Domain bounds must be finite with domain[0] < domain[1]"
+	)
+)
+
+const Math2DFunctionExpression = Schema.NonEmptyString.check(
+	Schema.makeFilter(
+		(expr) =>
+			expr.trim().length > 0 ||
+			"Function expression must be a non-empty trimmed string"
+	)
+)
+
 export const Math2DBlockSpec = Schema.Struct({
 	_tag: Schema.Literal("math-2d"),
-	xDomain: Schema.Tuple([Schema.Number, Schema.Number]),
-	yDomain: Schema.Tuple([Schema.Number, Schema.Number]),
+	xDomain: Math2DDomainTuple,
+	yDomain: Math2DDomainTuple,
 	functions: Schema.Array(
 		Schema.Struct({
 			id: Schema.NonEmptyString,
-			expression: Schema.NonEmptyString,
+			expression: Math2DFunctionExpression,
 			labelLatex: Schema.optional(Schema.String)
 		})
 	),
 	vectors: Schema.Array(
 		Schema.Struct({
 			id: Schema.NonEmptyString,
-			tail: Schema.Tuple([Schema.Number, Schema.Number]),
-			tip: Schema.Tuple([Schema.Number, Schema.Number]),
+			tail: Schema.Tuple([Schema.Finite, Schema.Finite]),
+			tip: Schema.Tuple([Schema.Finite, Schema.Finite]),
 			labelLatex: Schema.optional(Schema.String)
 		})
+	),
+	asymptotes: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				axis: Schema.Literals(["x", "y", "oblique"]),
+				value: Schema.optional(Schema.Finite),
+				slope: Schema.optional(Schema.Finite),
+				intercept: Schema.optional(Schema.Finite),
+				label: Schema.optional(Schema.String)
+			})
+		)
+	),
+	shadedRegions: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				lowerFnId: Schema.optional(Schema.String),
+				upperFnId: Schema.optional(Schema.String),
+				fromX: Schema.Finite,
+				toX: Schema.Finite,
+				label: Schema.optional(Schema.String)
+			})
+		)
+	),
+	points: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				x: Schema.Finite,
+				y: Schema.Finite,
+				label: Schema.optional(Schema.String),
+				kind: Schema.optional(
+					Schema.Literals(["open", "closed", "extrema", "inflection"])
+				)
+			})
+		)
 	)
 })
 export type Math2DBlockSpec = typeof Math2DBlockSpec.Type
@@ -63,14 +120,45 @@ export const Math3DBlockSpec = Schema.Struct({
 	edges: Schema.Array(Math3DEdge),
 	cameraAzimuthDeg: Schema.Number,
 	cameraElevationDeg: Schema.Number,
-	surfaceExpression: Schema.optional(Schema.NonEmptyString)
+	surfaceExpression: Schema.optional(Schema.NonEmptyString),
+	angles: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				vertexId: Schema.NonEmptyString,
+				fromId: Schema.NonEmptyString,
+				toId: Schema.NonEmptyString,
+				label: Schema.optional(Schema.String)
+			})
+		)
+	),
+	heights: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				apexId: Schema.NonEmptyString,
+				footId: Schema.NonEmptyString,
+				label: Schema.optional(Schema.String)
+			})
+		)
+	),
+	crossSection: Schema.optional(Schema.Array(Schema.NonEmptyString)),
+	interactiveRotation: Schema.optional(Schema.Boolean)
 })
 export type Math3DBlockSpec = typeof Math3DBlockSpec.Type
 
 export const Chem2DBlockSpec = Schema.Struct({
 	_tag: Schema.Literal("chem-2d"),
 	smiles: Schema.NonEmptyString,
-	caption: Schema.optional(Schema.String)
+	caption: Schema.optional(Schema.String),
+	highlightGroup: Schema.optional(Schema.String),
+	oxidationStates: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				atom: Schema.NonEmptyString,
+				state: Schema.String
+			})
+		)
+	),
+	iupacName: Schema.optional(Schema.String)
 })
 export type Chem2DBlockSpec = typeof Chem2DBlockSpec.Type
 
@@ -91,7 +179,30 @@ export const BioDiagramBlockSpec = Schema.Struct({
 			label: Schema.String
 		})
 	),
-	sequenceTemplate: Schema.optional(Schema.String)
+	sequenceTemplate: Schema.optional(Schema.String),
+	mrnaSequence: Schema.optional(Schema.String),
+	edges: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				from: Schema.NonEmptyString,
+				to: Schema.NonEmptyString,
+				kind: Schema.Literals([
+					"marriage",
+					"parent_child",
+					"twin",
+					"regulatory",
+					"catalysis"
+				])
+			})
+		)
+	),
+	punnett: Schema.optional(
+		Schema.Struct({
+			parentA: Schema.NonEmptyString,
+			parentB: Schema.NonEmptyString,
+			traitLabel: Schema.optional(Schema.String)
+		})
+	)
 })
 export type BioDiagramBlockSpec = typeof BioDiagramBlockSpec.Type
 
@@ -112,16 +223,203 @@ export const CsGraphBlockSpec = Schema.Struct({
 			to: Schema.NonEmptyString,
 			weight: Schema.optional(Schema.Number)
 		})
+	),
+	algorithmKind: Schema.optional(
+		Schema.Literals([
+			"bfs",
+			"dfs",
+			"dijkstra",
+			"mst",
+			"bst",
+			"flow",
+			"state_machine"
+		])
+	),
+	highlightedPath: Schema.optional(Schema.Array(Schema.NonEmptyString)),
+	visitedOrder: Schema.optional(Schema.Array(Schema.NonEmptyString)),
+	edgeLabels: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				from: Schema.NonEmptyString,
+				to: Schema.NonEmptyString,
+				label: Schema.String
+			})
+		)
 	)
 })
 export type CsGraphBlockSpec = typeof CsGraphBlockSpec.Type
+
+export const VariationTableBlockSpec = Schema.Struct({
+	_tag: Schema.Literal("variation-table"),
+	title: Schema.optional(Schema.String),
+	variableName: Schema.NonEmptyString,
+	derivativeLabel: Schema.optional(Schema.String),
+	functionLabel: Schema.optional(Schema.String),
+	xValues: Schema.Array(Schema.NonEmptyString),
+	derivativeRow: Schema.Array(Schema.String),
+	functionRow: Schema.Array(
+		Schema.Struct({
+			text: Schema.String,
+			trend: Schema.optional(
+				Schema.Literals(["up", "down", "flat", "asymptote", "none"])
+			)
+		})
+	),
+	asymptotes: Schema.optional(Schema.Array(Schema.String))
+})
+export type VariationTableBlockSpec = typeof VariationTableBlockSpec.Type
+
+export const LogicTreeBlockSpec = Schema.Struct({
+	_tag: Schema.Literal("logic-tree"),
+	treeKind: Schema.Literals([
+		"counting",
+		"probability",
+		"venn",
+		"implication",
+		"truth_table"
+	]),
+	title: Schema.optional(Schema.String),
+	rootLabel: Schema.optional(Schema.String),
+	branches: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				id: Schema.NonEmptyString,
+				parentId: Schema.optional(Schema.String),
+				label: Schema.NonEmptyString,
+				weight: Schema.optional(Schema.String),
+				leafOutcome: Schema.optional(Schema.String)
+			})
+		)
+	),
+	sets: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				label: Schema.NonEmptyString,
+				count: Schema.optional(Schema.Number),
+				items: Schema.optional(Schema.Array(Schema.String))
+			})
+		)
+	),
+	columns: Schema.optional(Schema.Array(Schema.String)),
+	rows: Schema.optional(Schema.Array(Schema.Array(Schema.String)))
+})
+export type LogicTreeBlockSpec = typeof LogicTreeBlockSpec.Type
+
+export const DataChartBlockSpec = Schema.Struct({
+	_tag: Schema.Literal("data-chart"),
+	chartKind: Schema.Literals([
+		"bar",
+		"grouped_bar",
+		"line",
+		"scatter",
+		"box_plot",
+		"histogram",
+		"pie"
+	]),
+	title: Schema.optional(Schema.String),
+	xLabel: Schema.optional(Schema.String),
+	yLabel: Schema.optional(Schema.String),
+	categories: Schema.Array(Schema.String),
+	series: Schema.Array(
+		Schema.Struct({
+			name: Schema.String,
+			values: Schema.Array(Schema.Finite),
+			unit: Schema.optional(Schema.String)
+		})
+	),
+	annotations: Schema.optional(Schema.Array(Schema.String))
+})
+export type DataChartBlockSpec = typeof DataChartBlockSpec.Type
+
+export const PhysicsDiagramBlockSpec = Schema.Struct({
+	_tag: Schema.Literal("physics-diagram"),
+	diagramKind: Schema.Literals([
+		"free_body",
+		"circuit",
+		"optics",
+		"wave",
+		"thermodynamics",
+		"nuclear_decay"
+	]),
+	title: Schema.optional(Schema.String),
+	elements: Schema.Array(
+		Schema.Struct({
+			id: Schema.NonEmptyString,
+			kind: Schema.NonEmptyString,
+			label: Schema.String,
+			x: Schema.Finite,
+			y: Schema.Finite,
+			dx: Schema.optional(Schema.Finite),
+			dy: Schema.optional(Schema.Finite),
+			magnitude: Schema.optional(Schema.String)
+		})
+	),
+	connections: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				from: Schema.NonEmptyString,
+				to: Schema.NonEmptyString,
+				label: Schema.optional(Schema.String)
+			})
+		)
+	),
+	notes: Schema.optional(Schema.String)
+})
+export type PhysicsDiagramBlockSpec = typeof PhysicsDiagramBlockSpec.Type
+
+export const ChemDiagramBlockSpec = Schema.Struct({
+	_tag: Schema.Literal("chem-diagram"),
+	diagramKind: Schema.Literals([
+		"galvanic_cell",
+		"titration_curve",
+		"energy_profile",
+		"reaction_scheme",
+		"phase_diagram"
+	]),
+	title: Schema.optional(Schema.String),
+	species: Schema.Array(
+		Schema.Struct({
+			id: Schema.NonEmptyString,
+			label: Schema.String,
+			role: Schema.optional(Schema.String),
+			value: Schema.optional(Schema.Finite),
+			x: Schema.optional(Schema.Finite),
+			y: Schema.optional(Schema.Finite)
+		})
+	),
+	steps: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				from: Schema.optional(Schema.String),
+				to: Schema.optional(Schema.String),
+				condition: Schema.optional(Schema.String),
+				label: Schema.String
+			})
+		)
+	),
+	points: Schema.optional(
+		Schema.Array(
+			Schema.Struct({
+				x: Schema.Finite,
+				y: Schema.Finite,
+				label: Schema.optional(Schema.String)
+			})
+		)
+	)
+})
+export type ChemDiagramBlockSpec = typeof ChemDiagramBlockSpec.Type
 
 export const StemBlockSpec = Schema.Union([
 	Math2DBlockSpec,
 	Math3DBlockSpec,
 	Chem2DBlockSpec,
 	BioDiagramBlockSpec,
-	CsGraphBlockSpec
+	CsGraphBlockSpec,
+	VariationTableBlockSpec,
+	LogicTreeBlockSpec,
+	DataChartBlockSpec,
+	PhysicsDiagramBlockSpec,
+	ChemDiagramBlockSpec
 ])
 export type StemBlockSpec = typeof StemBlockSpec.Type
 
@@ -252,7 +550,7 @@ export const makeDefaultStemBlock = (
 			return {
 				_tag: "chem-2d",
 				smiles: "CC(=O)OC1=CC=CC=C1C(=O)O",
-				caption: "Axit axetylsalixylic (Aspirin)"
+				caption: "Acetylsalicylic acid (Aspirin)"
 			}
 		case "bio-diagram":
 			return {
@@ -298,6 +596,88 @@ export const makeDefaultStemBlock = (
 					{ from: "A", to: "C", weight: 7 }
 				]
 			}
+		case "variation-table":
+			return {
+				_tag: "variation-table",
+				title: "Bảng biến thiên hàm số bậc ba",
+				variableName: "x",
+				derivativeLabel: "y'",
+				functionLabel: "y",
+				xValues: ["-\\infty", "-1", "1", "+\\infty"],
+				derivativeRow: ["+", "0", "-", "0", "+"],
+				functionRow: [
+					{ text: "-\\infty", trend: "up" },
+					{ text: "2", trend: "down" },
+					{ text: "-2", trend: "up" },
+					{ text: "+\\infty", trend: "none" }
+				]
+			}
+		case "logic-tree":
+			return {
+				_tag: "logic-tree",
+				treeKind: "probability",
+				title: "Sơ đồ cây xác suất",
+				rootLabel: "Ω",
+				branches: [
+					{ id: "A", label: "A", weight: "0.6" },
+					{
+						id: "AB",
+						parentId: "A",
+						label: "B|A",
+						weight: "0.5",
+						leafOutcome: "P(AB) = 0.3"
+					},
+					{ id: "nA", label: "\\bar{A}", weight: "0.4" }
+				]
+			}
+		case "data-chart":
+			return {
+				_tag: "data-chart",
+				chartKind: "bar",
+				title: "Mẫu số liệu thống kê",
+				xLabel: "Nhóm giá trị",
+				yLabel: "Tần số",
+				categories: ["[10;20)", "[20;30)", "[30;40)", "[40;50)"],
+				series: [{ name: "Tần số", values: [4, 9, 11, 6] }]
+			}
+		case "physics-diagram":
+			return {
+				_tag: "physics-diagram",
+				diagramKind: "free_body",
+				title: "Phân tích lực tác dụng lên vật",
+				elements: [
+					{ id: "body", kind: "block", label: "m", x: 160, y: 110 },
+					{
+						id: "P",
+						kind: "force",
+						label: "\\vec{P}",
+						x: 160,
+						y: 110,
+						dx: 0,
+						dy: 55
+					},
+					{
+						id: "N",
+						kind: "force",
+						label: "\\vec{N}",
+						x: 160,
+						y: 110,
+						dx: 0,
+						dy: -55
+					}
+				]
+			}
+		case "chem-diagram":
+			return {
+				_tag: "chem-diagram",
+				diagramKind: "energy_profile",
+				title: "Giản đồ năng lượng phản ứng tỏa nhiệt",
+				species: [
+					{ id: "R", label: "Chất đầu", role: "reactant", y: 65 },
+					{ id: "TS", label: "Trạng thái chuyển tiếp", role: "transition", y: 100 },
+					{ id: "P", label: "Sản phẩm", role: "product", y: 30 }
+				]
+			}
 	}
 }
 
@@ -329,11 +709,32 @@ const normalizeStemBlockPayload = (
 	}
 
 	if (language === "math-2d" && record._tag === "math-2d") {
+		const rawRange =
+			typeof record.range === "number" &&
+			Number.isFinite(record.range) &&
+			record.range > 0
+				? record.range
+				: typeof record.radius === "number" &&
+						Number.isFinite(record.radius) &&
+						record.radius > 0
+					? record.radius
+					: undefined
 		if (record.xDomain === undefined) {
-			record.xDomain = [-5, 5]
+			if (
+				Array.isArray(record.domain) &&
+				record.domain.length === 2 &&
+				typeof record.domain[0] === "number" &&
+				typeof record.domain[1] === "number"
+			) {
+				record.xDomain = [record.domain[0], record.domain[1]]
+			} else if (rawRange !== undefined) {
+				record.xDomain = [-rawRange, rawRange]
+			} else {
+				record.xDomain = [-5, 5]
+			}
 		}
 		if (record.yDomain === undefined) {
-			record.yDomain = [-5, 5]
+			record.yDomain = rawRange !== undefined ? [-rawRange, rawRange] : [-5, 5]
 		}
 		if (record.functions === undefined) {
 			const topExpr =
@@ -393,6 +794,30 @@ const normalizeStemBlockPayload = (
 					...(resolvedTip !== undefined ? { tip: resolvedTip } : {})
 				}
 			})
+		}
+	} else if (language === "chem-2d" && record._tag === "chem-2d") {
+		if (
+			(typeof record.smiles !== "string" || record.smiles.trim().length === 0) &&
+			typeof record.formula === "string" &&
+			record.formula.trim().length > 0
+		) {
+			record.smiles = record.formula.trim()
+		}
+		if (
+			typeof record.caption !== "string" ||
+			record.caption.trim().length === 0
+		) {
+			const fallbackCaption =
+				typeof record.label === "string" && record.label.trim().length > 0
+					? record.label.trim()
+					: typeof record.name === "string" && record.name.trim().length > 0
+						? record.name.trim()
+						: typeof record.title === "string" && record.title.trim().length > 0
+							? record.title.trim()
+							: undefined
+			if (fallbackCaption !== undefined) {
+				record.caption = fallbackCaption
+			}
 		}
 	} else if (language === "math-3d" && record._tag === "math-3d") {
 		const rawSurface =
@@ -593,6 +1018,171 @@ const normalizeStemBlockPayload = (
 				y: typeof node.y === "number" ? node.y : defaultY
 			}
 		})
+	} else if (language === "variation-table" && record._tag === "variation-table") {
+		if (typeof record.variableName !== "string" || record.variableName.trim().length === 0) {
+			record.variableName = "x"
+		}
+		if (!Array.isArray(record.xValues)) {
+			record.xValues = Array.isArray(record.x)
+				? record.x.map((item) => String(item))
+				: ["-\\infty", "+\\infty"]
+		} else {
+			record.xValues = record.xValues.map((item) => String(item))
+		}
+		if (!Array.isArray(record.derivativeRow)) {
+			const altDeriv = Array.isArray(record.derivative)
+				? record.derivative
+				: Array.isArray(record.signs)
+					? record.signs
+					: []
+			record.derivativeRow = altDeriv.map((item) => String(item))
+		} else {
+			record.derivativeRow = record.derivativeRow.map((item) => String(item))
+		}
+		const rawFunctionRow = Array.isArray(record.functionRow)
+			? record.functionRow
+			: Array.isArray(record.y)
+				? record.y
+				: []
+		record.functionRow = rawFunctionRow.map((item) => {
+			if (typeof item === "string" || typeof item === "number") {
+				return { text: String(item), trend: "none" }
+			}
+			if (!isPlainRecord(item)) {
+				return { text: "", trend: "none" }
+			}
+			return {
+				...item,
+				text: typeof item.text === "string" ? item.text : String(item.value ?? ""),
+				trend:
+					item.trend === "up" ||
+					item.trend === "down" ||
+					item.trend === "flat" ||
+					item.trend === "asymptote" ||
+					item.trend === "none"
+						? item.trend
+						: "none"
+			}
+		})
+	} else if (language === "logic-tree" && record._tag === "logic-tree") {
+		if (
+			record.treeKind !== "counting" &&
+			record.treeKind !== "probability" &&
+			record.treeKind !== "venn" &&
+			record.treeKind !== "implication" &&
+			record.treeKind !== "truth_table"
+		) {
+			record.treeKind = Array.isArray(record.sets)
+				? "venn"
+				: Array.isArray(record.columns)
+					? "truth_table"
+					: "counting"
+		}
+		if (Array.isArray(record.branches)) {
+			record.branches = record.branches.map((branch, idx) => {
+				if (typeof branch === "string") {
+					return { id: `B${idx + 1}`, label: branch }
+				}
+				if (!isPlainRecord(branch)) {
+					return branch
+				}
+				const id =
+					typeof branch.id === "string" && branch.id.trim().length > 0
+						? branch.id.trim()
+						: `B${idx + 1}`
+				const label =
+					typeof branch.label === "string" && branch.label.trim().length > 0
+						? branch.label.trim()
+						: id
+				return { ...branch, id, label }
+			})
+		}
+	} else if (language === "data-chart" && record._tag === "data-chart") {
+		if (
+			record.chartKind !== "bar" &&
+			record.chartKind !== "grouped_bar" &&
+			record.chartKind !== "line" &&
+			record.chartKind !== "scatter" &&
+			record.chartKind !== "box_plot" &&
+			record.chartKind !== "histogram" &&
+			record.chartKind !== "pie"
+		) {
+			record.chartKind = "bar"
+		}
+		if (!Array.isArray(record.categories)) {
+			record.categories = []
+		} else {
+			record.categories = record.categories.map((c) => String(c))
+		}
+		if (!Array.isArray(record.series)) {
+			record.series = []
+		}
+	} else if (language === "physics-diagram" && record._tag === "physics-diagram") {
+		if (
+			record.diagramKind !== "free_body" &&
+			record.diagramKind !== "circuit" &&
+			record.diagramKind !== "optics" &&
+			record.diagramKind !== "wave" &&
+			record.diagramKind !== "thermodynamics" &&
+			record.diagramKind !== "nuclear_decay"
+		) {
+			record.diagramKind = "free_body"
+		}
+		if (!Array.isArray(record.elements)) {
+			record.elements = []
+		} else {
+			record.elements = record.elements.map((el, idx) => {
+				if (!isPlainRecord(el)) {
+					return el
+				}
+				const id =
+					typeof el.id === "string" && el.id.trim().length > 0
+						? el.id.trim()
+						: `E${idx + 1}`
+				return {
+					...el,
+					id,
+					kind:
+						typeof el.kind === "string" && el.kind.trim().length > 0
+							? el.kind.trim()
+							: "node",
+					label: typeof el.label === "string" ? el.label : id,
+					x: typeof el.x === "number" ? el.x : 80 + idx * 50,
+					y: typeof el.y === "number" ? el.y : 100
+				}
+			})
+		}
+	} else if (language === "chem-diagram" && record._tag === "chem-diagram") {
+		if (
+			record.diagramKind !== "galvanic_cell" &&
+			record.diagramKind !== "titration_curve" &&
+			record.diagramKind !== "energy_profile" &&
+			record.diagramKind !== "reaction_scheme" &&
+			record.diagramKind !== "phase_diagram"
+		) {
+			record.diagramKind = "energy_profile"
+		}
+		if (!Array.isArray(record.species)) {
+			record.species = []
+		} else {
+			record.species = record.species.map((sp, idx) => {
+				if (typeof sp === "string") {
+					return { id: `S${idx + 1}`, label: sp }
+				}
+				if (!isPlainRecord(sp)) {
+					return sp
+				}
+				const id =
+					typeof sp.id === "string" && sp.id.trim().length > 0
+						? sp.id.trim()
+						: `S${idx + 1}`
+				return {
+					...sp,
+					id,
+					label: typeof sp.label === "string" ? sp.label : id
+				}
+			})
+		}
 	}
 
 	return record
@@ -639,7 +1229,10 @@ export const decodeStemBlockFence = (
 		return decoded
 	})
 
-const FENCE_REGEX = /```(math-2d|math-3d|chem-2d|bio-diagram|cs-graph)\s*\n([\s\S]*?)```/g
+const FENCE_REGEX = new RegExp(
+	`\`\`\`(${STEM_FENCE_LANGUAGES.join("|")})\\s*\\n([\\s\\S]*?)\`\`\``,
+	"g"
+)
 
 export const extractStemFencesFromMarkdown = (
 	markdown: string
@@ -673,3 +1266,44 @@ export const validateMarkdownStemBlocks = (
 		}
 		return results
 	})
+
+export interface StemBlockSpecMatcher<R> {
+	readonly "math-2d": (spec: Math2DBlockSpec) => R
+	readonly "math-3d": (spec: Math3DBlockSpec) => R
+	readonly "chem-2d": (spec: Chem2DBlockSpec) => R
+	readonly "bio-diagram": (spec: BioDiagramBlockSpec) => R
+	readonly "cs-graph": (spec: CsGraphBlockSpec) => R
+	readonly "variation-table": (spec: VariationTableBlockSpec) => R
+	readonly "logic-tree": (spec: LogicTreeBlockSpec) => R
+	readonly "data-chart": (spec: DataChartBlockSpec) => R
+	readonly "physics-diagram": (spec: PhysicsDiagramBlockSpec) => R
+	readonly "chem-diagram": (spec: ChemDiagramBlockSpec) => R
+}
+
+export const matchStemBlockSpec = <R>(
+	spec: StemBlockSpec,
+	matcher: StemBlockSpecMatcher<R>
+): R => {
+	switch (spec._tag) {
+		case "math-2d":
+			return matcher["math-2d"](spec)
+		case "math-3d":
+			return matcher["math-3d"](spec)
+		case "chem-2d":
+			return matcher["chem-2d"](spec)
+		case "bio-diagram":
+			return matcher["bio-diagram"](spec)
+		case "cs-graph":
+			return matcher["cs-graph"](spec)
+		case "variation-table":
+			return matcher["variation-table"](spec)
+		case "logic-tree":
+			return matcher["logic-tree"](spec)
+		case "data-chart":
+			return matcher["data-chart"](spec)
+		case "physics-diagram":
+			return matcher["physics-diagram"](spec)
+		case "chem-diagram":
+			return matcher["chem-diagram"](spec)
+	}
+}

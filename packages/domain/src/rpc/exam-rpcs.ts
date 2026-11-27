@@ -2,9 +2,12 @@ import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 import { EducationStage, Subject } from "../curriculum"
 import {
+	ExamAlreadySubmittedError,
 	ExamAttemptNotFoundError,
 	ExamNotFoundError,
-	ExamTimeExpiredError
+	ExamTimeExpiredError,
+	UnauthorizedError,
+	UserBannedError
 } from "../errors"
 import { ExamQuestionAnswer, ExamScoreSummary } from "../exam-scoring"
 import { ExamAttemptId, ExamId, QuestionId, UserId } from "../ids"
@@ -60,7 +63,11 @@ export const StartExamAttemptRpc = Rpc.make("StartExamAttempt", {
 		attempt: ExamAttemptRecord,
 		exam: MockExam
 	}),
-	error: ExamNotFoundError
+	error: Schema.Union([
+		UnauthorizedError,
+		UserBannedError,
+		ExamNotFoundError
+	])
 })
 
 export const SaveExamCheckpointRpc = Rpc.make("SaveExamCheckpoint", {
@@ -69,7 +76,12 @@ export const SaveExamCheckpointRpc = Rpc.make("SaveExamCheckpoint", {
 		answers: Schema.Array(ExamQuestionAnswer)
 	},
 	success: ExamAttemptRecord,
-	error: ExamAttemptNotFoundError
+	error: Schema.Union([
+		UnauthorizedError,
+		UserBannedError,
+		ExamAttemptNotFoundError,
+		ExamAlreadySubmittedError
+	])
 })
 
 export const SubmitExamAttemptRpc = Rpc.make("SubmitExamAttempt", {
@@ -80,7 +92,10 @@ export const SubmitExamAttemptRpc = Rpc.make("SubmitExamAttempt", {
 	},
 	success: ExamAttemptReview,
 	error: Schema.Union([
+		UnauthorizedError,
+		UserBannedError,
 		ExamAttemptNotFoundError,
+		ExamAlreadySubmittedError,
 		ExamNotFoundError,
 		ExamTimeExpiredError
 	])
@@ -91,7 +106,12 @@ export const GetExamAttemptReviewRpc = Rpc.make("GetExamAttemptReview", {
 		attemptId: ExamAttemptId
 	},
 	success: ExamAttemptReview,
-	error: Schema.Union([ExamAttemptNotFoundError, ExamNotFoundError])
+	error: Schema.Union([
+		UnauthorizedError,
+		UserBannedError,
+		ExamAttemptNotFoundError,
+		ExamNotFoundError
+	])
 })
 
 export const ExamRpcs = RpcGroup.make(

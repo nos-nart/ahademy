@@ -9,6 +9,7 @@ import {
 	emptyWhiteboardScene,
 	extractFencedCanvasOpsBlocks,
 	makeByokTanStackAdapter,
+	makeFetchHttpClient,
 	type MindMapNode,
 	sanitizeJsonSchemaForGemini,
 	STUDENT_CANVAS_AGENT_PROMPT_EN,
@@ -373,7 +374,7 @@ describe("Studio Canvas Agent Prompt, Tools & Fenced Fallback", () => {
 			provider: "openai",
 			apiKey: "sk-test-openai-canvas-123",
 			model: "gpt-4.1-mini",
-			fetchFn: mockFetch
+			httpClient: makeFetchHttpClient(mockFetch)
 		})
 
 		const chunks = await Effect.runPromise(
@@ -533,7 +534,7 @@ describe("Studio Canvas Agent Prompt, Tools & Fenced Fallback", () => {
 			provider: "anthropic",
 			apiKey: "sk-ant-test-canvas-456",
 			model: "claude-sonnet-4-5",
-			fetchFn: mockFetch
+			httpClient: makeFetchHttpClient(mockFetch)
 		})
 
 		const chunks = await Effect.runPromise(
@@ -674,7 +675,7 @@ describe("Studio Canvas Agent Prompt, Tools & Fenced Fallback", () => {
 			provider: "gemini",
 			apiKey: "AIza-test-gemini-canvas-789",
 			model: "gemini-2.5-flash",
-			fetchFn: mockFetch
+			httpClient: makeFetchHttpClient(mockFetch)
 		})
 
 		const chunks = await Effect.runPromise(

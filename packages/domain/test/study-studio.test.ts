@@ -37,6 +37,7 @@ import {
 	pruneOrphanMindMapCrossLinks,
 	pushWhiteboardHistory,
 	QuestionId,
+	RapidQuizMachine,
 	redoWhiteboardHistory,
 	renderWhiteboardSceneToSvgMarkup,
 	resetWhiteboardView,
@@ -1368,6 +1369,137 @@ describe("Study Studio deterministic derivations and Whiteboard schemas", () => 
 				const afterDeleteLink = trace.steps[9]?.after.value
 				expect(afterDeleteLink?.rootNode.crossLinks).toBeUndefined()
 				expect(afterDeleteLink?.selectedCrossLinkId).toBeNull()
+			})
+	)
+
+	it.effect(
+		"classifies multi-hop sub-goal rules as formula cards (not trap cards), deduplicates ShortResponseQuestion quiz options, and clamps RapidQuizMachine GoToQuestion",
+		() =>
+			Effect.gen(function*() {
+				const multiHopAndNumericPack: ConceptPack = {
+					...SAMPLE_STUDIO_PACK,
+					backwardTree: {
+						goalNodeId: BackwardNodeId.makeUnsafe("goal-mass"),
+						nodes: [
+							{
+								_tag: "GoalNode",
+								nodeId: BackwardNodeId.makeUnsafe("goal-mass"),
+								targetSymbol: "m",
+								promptQuestion: "Tính khối lượng m",
+								correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-mass"),
+								distractorRuleNodeIds: [
+									BackwardNodeId.makeUnsafe("rule-volume-trap")
+								]
+							},
+							{
+								_tag: "FormulaOrRuleNode",
+								nodeId: BackwardNodeId.makeUnsafe("rule-mass"),
+								formulaLatex: "m = n \\times M",
+								explanation: "Khối lượng bằng số mol nhân khối lượng mol.",
+								requiredNodeIds: [
+									BackwardNodeId.makeUnsafe("fact-mol"),
+									BackwardNodeId.makeUnsafe("subgoal-molar-mass")
+								]
+							},
+							{
+								_tag: "GoalNode",
+								nodeId: BackwardNodeId.makeUnsafe("subgoal-molar-mass"),
+								targetSymbol: "M",
+								promptQuestion: "Tính khối lượng mol M",
+								correctRuleNodeId: BackwardNodeId.makeUnsafe(
+									"rule-molar-mass-sum"
+								),
+								distractorRuleNodeIds: []
+							},
+							{
+								_tag: "FormulaOrRuleNode",
+								nodeId: BackwardNodeId.makeUnsafe("rule-molar-mass-sum"),
+								formulaLatex: "M = 2 \\times 56 + 3 \\times 16",
+								explanation: "Tổng khối lượng mol nguyên tử.",
+								requiredNodeIds: [BackwardNodeId.makeUnsafe("fact-atoms")]
+							},
+							{
+								_tag: "FormulaOrRuleNode",
+								nodeId: BackwardNodeId.makeUnsafe("rule-volume-trap"),
+								formulaLatex: "n = V / 24,79",
+								explanation: "Bẫy thể tích chất khí.",
+								requiredNodeIds: [],
+								distractorHint: "Đề không cho chất khí."
+							},
+							{
+								_tag: "GivenFactNode",
+								nodeId: BackwardNodeId.makeUnsafe("fact-mol"),
+								factLabel: "n",
+								valueText: "0,2 mol"
+							},
+							{
+								_tag: "GivenFactNode",
+								nodeId: BackwardNodeId.makeUnsafe("fact-atoms"),
+								factLabel: "Fe, O",
+								valueText: "Fe=56, O=16"
+							}
+						]
+					},
+					problemTypes: [
+						{
+							...SAMPLE_STUDIO_PACK.problemTypes![0]!,
+							practiceExercises: ([-1, 4, -11] as const).map((ans, idx) => ({
+								exerciseId: `ex-sr-${idx}`,
+								difficulty: "basic" as const,
+								title: `Bài số ${idx + 1}`,
+								question: {
+									_tag: "ShortResponseQuestion" as const,
+									questionId: QuestionId.makeUnsafe(`q-sr-dedup-${idx}`),
+									promptMarkdown: `Tìm giá trị x = ${ans}`,
+									expectedNumericAnswer: ans,
+									tolerance: 0,
+									explanationMarkdown: `Đáp án đúng là ${ans}.`
+								},
+								solutionMethods: []
+							}))
+						}
+					]
+				}
+
+				const deck = deriveFlashcardDeckFromConceptPack(
+					multiHopAndNumericPack,
+					"vi"
+				)
+				const subGoalCard = deck.cards.find((c) =>
+					c.id.includes("rule-molar-mass-sum")
+				)
+				expect(subGoalCard?.category).toBe("formula")
+				const trapCards = deck.cards.filter((c) => c.category === "trap")
+				expect(
+					trapCards.some((c) => c.id.includes("rule-molar-mass-sum"))
+				).toBe(false)
+				expect(
+					trapCards.some((c) => c.id.includes("rule-volume-trap"))
+				).toBe(true)
+
+				const quiz = deriveRapidQuizFromConceptPack(
+					multiHopAndNumericPack,
+					"vi"
+				)
+				for (const q of quiz.questions) {
+					expect(q.options).toHaveLength(4)
+					expect(new Set(q.options).size).toBe(4)
+				}
+
+				const quizTrace = yield* MachineTest.run(RapidQuizMachine, {
+					input: quiz,
+					events: [
+						{ _tag: "GoToQuestion", index: 999 },
+						{ _tag: "GoToQuestion", index: -5 },
+						{ _tag: "GoToQuestion", index: 1.9 }
+					]
+				})
+				yield* MachineTest.verify(RapidQuizMachine, quizTrace)
+				expect(quizTrace.steps[0]?.after.value.index).toBe(
+					quiz.questions.length - 1
+				)
+				expect(quizTrace.steps[1]?.after.value.index).toBe(0)
+				expect(quizTrace.steps[2]?.after.value.index).toBe(1)
 			})
 	)
 })

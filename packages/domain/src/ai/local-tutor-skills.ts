@@ -219,13 +219,19 @@ export interface FilterLocalTutorSkillsOptions {
 	readonly studioTools?: ReadonlyArray<StudyStudioTabSchema> | undefined
 }
 
+const DEFAULT_STUDIO_SKILL_TOOLS: ReadonlyArray<StudyStudioTabSchema> = [
+	"mindmap",
+	"whiteboard"
+]
+
 export const filterLocalTutorSkills = (
 	query: string,
 	options?: FilterLocalTutorSkillsOptions
 ): ReadonlyArray<LocalTutorSkillDefinition> => {
-	const includeStudioSkills = options?.includeStudioSkills ?? true
-	const allowedStudioTools =
-		options?.studioTools !== undefined ? new Set(options.studioTools) : null
+	const includeStudioSkills = options?.includeStudioSkills ?? false
+	const allowedStudioTools = new Set(
+		options?.studioTools ?? DEFAULT_STUDIO_SKILL_TOOLS
+	)
 	const pool = LOCAL_TUTOR_SKILLS.filter((skill) => {
 		if (skill.kind !== "studio") {
 			return true
@@ -233,13 +239,10 @@ export const filterLocalTutorSkills = (
 		if (!includeStudioSkills) {
 			return false
 		}
-		if (allowedStudioTools !== null) {
-			return (
-				skill.studioTab !== undefined &&
-				allowedStudioTools.has(skill.studioTab)
-			)
-		}
-		return true
+		return (
+			skill.studioTab !== undefined &&
+			allowedStudioTools.has(skill.studioTab)
+		)
 	})
 	const normalized = query.trim().toLowerCase()
 	if (normalized.length === 0) {

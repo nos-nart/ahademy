@@ -6,8 +6,10 @@ import {
 	type MockExam,
 	normalizeShortResponseNumber,
 	QuestionId,
+	resolveShortResponseMaxPoints,
 	scoreMockExam,
-	scoreTrueFalseCluster
+	scoreTrueFalseCluster,
+	validateThptPart3GridInput
 } from "../src/index"
 
 describe("THPT Quoc Gia three-part exam scoring engine", () => {
@@ -23,6 +25,15 @@ describe("THPT Quoc Gia three-part exam scoring engine", () => {
 	it("normalizes Vietnamese comma and period decimal inputs for ShortResponseQuestion", () => {
 		expect(normalizeShortResponseNumber("  12,5 ")).toBe(12.5)
 		expect(normalizeShortResponseNumber("-0.75")).toBe(-0.75)
+		expect(normalizeShortResponseNumber("\u22122,5")).toBe(-2.5)
+		expect(normalizeShortResponseNumber("\u20130,5")).toBe(-0.5)
+		expect(normalizeShortResponseNumber("30,2 V")).toBe(30.2)
+		expect(normalizeShortResponseNumber("242 m³")).toBe(242)
+		expect(normalizeShortResponseNumber("0,44 µT")).toBe(0.44)
+		expect(normalizeShortResponseNumber("9,15 năm")).toBe(9.15)
+		expect(normalizeShortResponseNumber("0x10")).toBeNull()
+		expect(normalizeShortResponseNumber("0xff")).toBeNull()
+		expect(normalizeShortResponseNumber("1e3")).toBeNull()
 		expect(normalizeShortResponseNumber("abc")).toBeNull()
 	})
 
@@ -94,11 +105,95 @@ describe("THPT Quoc Gia three-part exam scoring engine", () => {
 				}
 			])
 
-			expect(summary.totalScore).toBeCloseTo(0.25 + 0.5 + 0.5, 5)
-			expect(summary.maxScore).toBeCloseTo(0.25 + 1.0 + 0.5, 5)
+			expect(summary.totalScore).toBeCloseTo(0.25 + 0.5 + 0.25, 5)
+			expect(summary.maxScore).toBeCloseTo(0.25 + 1.0 + 0.25, 5)
 			expect(summary.correctQuestionCount).toBe(2)
 			expect(summary.missedQuestionIds).toEqual([QuestionId.makeUnsafe("q-tf-1")])
 			expect(summary.missedConceptIds).toEqual([ConceptId.makeUnsafe("phys-12-wave")])
+		})
+	)
+
+	it.effect("computes exact 10.0 maxScore for THPT 2025 Math (12+4+6 = 22) and Physics/Chemistry/Biology (18+4+6 = 28)", () =>
+		Effect.sync(() => {
+			expect(resolveShortResponseMaxPoints("math")).toBe(0.5)
+			expect(resolveShortResponseMaxPoints("physics")).toBe(0.25)
+			expect(resolveShortResponseMaxPoints("chemistry")).toBe(0.25)
+			expect(resolveShortResponseMaxPoints("biology")).toBe(0.25)
+
+			const makeQuestions = (
+				mcCount: number,
+				tfCount: number,
+				srCount: number
+			): MockExam["questions"] => [
+				...Array.from({ length: mcCount }, (_, i) => ({
+					_tag: "MultipleChoiceQuestion" as const,
+					questionId: QuestionId.makeUnsafe(`mc-${i}`),
+					promptMarkdown: `MC ${i}`,
+					options: ["A", "B", "C", "D"] as [string, string, string, string],
+					correctOptionIndex: 0 as const,
+					explanationMarkdown: "Exp"
+				})),
+				...Array.from({ length: tfCount }, (_, i) => ({
+					_tag: "TrueFalseClusterQuestion" as const,
+					questionId: QuestionId.makeUnsafe(`tf-${i}`),
+					promptMarkdown: `TF ${i}`,
+					statements: [
+						{ textMarkdown: "a", isTrue: true },
+						{ textMarkdown: "b", isTrue: false },
+						{ textMarkdown: "c", isTrue: true },
+						{ textMarkdown: "d", isTrue: false }
+					] as [
+						{ textMarkdown: string; isTrue: boolean },
+						{ textMarkdown: string; isTrue: boolean },
+						{ textMarkdown: string; isTrue: boolean },
+						{ textMarkdown: string; isTrue: boolean }
+					],
+					explanationMarkdown: "Exp"
+				})),
+				...Array.from({ length: srCount }, (_, i) => ({
+					_tag: "ShortResponseQuestion" as const,
+					questionId: QuestionId.makeUnsafe(`sr-${i}`),
+					promptMarkdown: `SR ${i}`,
+					expectedNumericAnswer: 12,
+					tolerance: 0.01,
+					explanationMarkdown: "Exp"
+				}))
+			]
+
+			const mathExam: MockExam = {
+				examId: ExamId.makeUnsafe("exam-math-2025"),
+				title: "Toán 2025",
+				stage: "high_school",
+				gradeOrTrack: "12",
+				subject: "math",
+				durationSeconds: 5400,
+				version: 1,
+				questions: makeQuestions(12, 4, 6)
+			}
+			const mathSummary = scoreMockExam(mathExam, [])
+			expect(mathSummary.maxScore).toBeCloseTo(10.0, 5)
+
+			for (const subject of ["physics", "chemistry", "biology"] as const) {
+				const scienceExam: MockExam = {
+					examId: ExamId.makeUnsafe(`exam-${subject}-2025`),
+					title: `${subject} 2025`,
+					stage: "high_school",
+					gradeOrTrack: "12",
+					subject,
+					durationSeconds: 3000,
+					version: 1,
+					questions: makeQuestions(18, 4, 6)
+				}
+				const sciSummary = scoreMockExam(scienceExam, [])
+				expect(sciSummary.maxScore).toBeCloseTo(10.0, 5)
+			}
+
+			expect(validateThptPart3GridInput("-1,5").isValid).toBe(true)
+			expect(validateThptPart3GridInput("9,15").isValid).toBe(true)
+			expect(validateThptPart3GridInput("1234").isValid).toBe(true)
+			expect(validateThptPart3GridInput("-1234").reason).toBe("exceeds_4_chars")
+			expect(validateThptPart3GridInput("").reason).toBe("empty")
+			expect(validateThptPart3GridInput("1..2").reason).toBe("invalid_format")
 		})
 	)
 })

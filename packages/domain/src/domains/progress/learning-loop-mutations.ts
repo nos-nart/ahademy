@@ -251,10 +251,16 @@ export function recordMockExamAttemptOutcome(
 	submittedAtEpochMs = Date.now()
 ): StudentLearningLoopState {
 	const scoreSummary = scoreMockExam(exam, answers)
+	const normalizedScoreOutOf10 =
+		scoreSummary.maxScore > 0
+			? Number(
+					((scoreSummary.totalScore / scoreSummary.maxScore) * 10).toFixed(2)
+				)
+			: scoreSummary.totalScore
 	const prevExamCount = state.summary.completedExamCount
 	const nextExamCount = prevExamCount + 1
 	const totalScorePoints =
-		state.summary.averageScore * prevExamCount + scoreSummary.totalScore
+		state.summary.averageScore * prevExamCount + normalizedScoreOutOf10
 	const nextAverageScore = Number(
 		(totalScorePoints / nextExamCount).toFixed(2)
 	)
@@ -275,21 +281,27 @@ export function recordMockExamAttemptOutcome(
 	const alreadyScoredExam = prevCounters.completedMockExamScores.some(
 		(entry) => entry.examId === exam.examId
 	)
-	const normalizedScoreOutOf10 =
-		scoreSummary.maxScore > 0
-			? Number(
-					((scoreSummary.totalScore / scoreSummary.maxScore) * 10).toFixed(2)
-				)
-			: scoreSummary.totalScore
 	const nextMockExamScores =
-		answeredRatio >= 0.5 && !alreadyScoredExam
-			? [
-					...prevCounters.completedMockExamScores,
-					{
-						examId: exam.examId,
-						scoreOutOf10: normalizedScoreOutOf10
-					}
-				]
+		answeredRatio >= 0.5
+			? alreadyScoredExam
+				? prevCounters.completedMockExamScores.map((entry) =>
+						entry.examId === exam.examId
+							? {
+									...entry,
+									scoreOutOf10: Math.max(
+										entry.scoreOutOf10,
+										normalizedScoreOutOf10
+									)
+								}
+							: entry
+					)
+				: [
+						...prevCounters.completedMockExamScores,
+						{
+							examId: exam.examId,
+							scoreOutOf10: normalizedScoreOutOf10
+						}
+					]
 			: prevCounters.completedMockExamScores
 
 	let nextState: StudentLearningLoopState = {
@@ -316,7 +328,8 @@ export function recordMockExamAttemptOutcome(
 		const pack = catalogById.get(conceptId)
 		const detail = scoreExamQuestion(
 			question,
-			answersById.get(question.questionId)
+			answersById.get(question.questionId),
+			{ subject: pack?.subject ?? exam.subject }
 		)
 		nextState = recordConceptAttemptOutcome(nextState, {
 			conceptId,
@@ -407,12 +420,17 @@ export function reopenRepairedMistake(
 			status: "needs_repair" as const
 		}
 	})
+	const shouldDecrementPracticeMastery = target.source === "practice_exercise"
 	const nextMastery = state.mastery.map((m) =>
 		m.conceptId === target.conceptId
 			? {
 					...m,
-					attemptsCount: Math.max(1, m.attemptsCount - 1),
-					correctCount: Math.max(0, m.correctCount - 1),
+					attemptsCount: shouldDecrementPracticeMastery
+						? Math.max(1, m.attemptsCount - 1)
+						: m.attemptsCount,
+					correctCount: shouldDecrementPracticeMastery
+						? Math.max(0, m.correctCount - 1)
+						: m.correctCount,
 					lastFailedNodeId: target.failedNodeId ?? m.lastFailedNodeId
 				}
 			: m

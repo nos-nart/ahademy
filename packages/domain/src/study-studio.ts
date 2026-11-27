@@ -76,12 +76,17 @@ export function deriveFlashcardDeckFromConceptPack(
 		(node): node is FormulaOrRuleNode => node._tag === "FormulaOrRuleNode"
 	)
 	const primaryGoal = goalNodes[0]
-	const correctRuleId = primaryGoal?.correctRuleNodeId
+	const allCorrectRuleIds = new Set(goalNodes.map((g) => g.correctRuleNodeId))
+	const allDistractorRuleIds = new Set(
+		goalNodes.flatMap((g) => g.distractorRuleNodeIds)
+	)
 
 	for (const rule of ruleNodes) {
 		const isTrap =
-			rule.distractorHint !== undefined ||
-			(correctRuleId !== undefined && rule.nodeId !== correctRuleId)
+			!allCorrectRuleIds.has(rule.nodeId) &&
+			(rule.distractorHint !== undefined ||
+				allDistractorRuleIds.has(rule.nodeId) ||
+				allCorrectRuleIds.size > 0)
 
 		if (isTrap) {
 			cards.push({
@@ -97,12 +102,15 @@ export function deriveFlashcardDeckFromConceptPack(
 				hintText: rule.explanation
 			})
 		} else {
+			const matchingGoal =
+				goalNodes.find((g) => g.correctRuleNodeId === rule.nodeId) ??
+				primaryGoal
 			cards.push({
 				id: `${pack.conceptId}:card:formula:${rule.nodeId}`,
 				category: "formula",
 				frontMarkdown:
-					primaryGoal !== undefined
-						? `${primaryGoal.promptQuestion} ($${primaryGoal.targetSymbol}$)`
+					matchingGoal !== undefined
+						? `${matchingGoal.promptQuestion} ($${matchingGoal.targetSymbol}$)`
 						: locale === "en"
 							? `Core law / formula for "${pack.title}"`
 							: `Công thức / quy tắc cốt lõi của "${pack.title}"`,
@@ -198,18 +206,84 @@ function buildFormulaDistractors(
 	const lhs = eqIdx > 0 ? cleaned.slice(0, eqIdx).trim() : ""
 	const rhs = eqIdx > 0 ? cleaned.slice(eqIdx + 1).trim() : cleaned
 
-	const fallback1 =
-		lhs.length > 0 ? `${lhs} = 2 \\cdot (${rhs})` : `2 \\cdot (${rhs})`
-	const fallback2 =
+	const fallbacks = [
+		lhs.length > 0 ? `${lhs} = 2 \\cdot (${rhs})` : `2 \\cdot (${rhs})`,
 		lhs.length > 0
 			? `${lhs} = \\frac{1}{2} \\cdot (${rhs})`
-			: `\\frac{1}{${rhs}}`
-	const fallback3 = lhs.length > 0 ? `${lhs} = (${rhs})^2` : `(${rhs})^2`
-
+			: `\\frac{1}{${rhs}}`,
+		lhs.length > 0 ? `${lhs} = (${rhs})^2` : `(${rhs})^2`,
+		lhs.length > 0 ? `${lhs} = -(${rhs})` : `-(${rhs})`,
+		lhs.length > 0 ? `${lhs} = 3 \\cdot (${rhs})` : `3 \\cdot (${rhs})`
+	]
+	const chosen: Array<string> = []
+	const seen = new Set<string>([cleaned])
+	for (const candidate of [
+		...trapRules.map((r) => r.formulaLatex.replace(/^\$|\$$/g, "").trim()),
+		...fallbacks
+	]) {
+		if (chosen.length >= 3) {
+			break
+		}
+		if (candidate.length > 0 && !seen.has(candidate)) {
+			seen.add(candidate)
+			chosen.push(candidate)
+		}
+	}
 	return [
-		trapRules[0]?.formulaLatex ?? fallback1,
-		trapRules[1]?.formulaLatex ?? fallback2,
-		trapRules[2]?.formulaLatex ?? fallback3
+		chosen[0] ?? fallbacks[0]!,
+		chosen[1] ?? fallbacks[1]!,
+		chosen[2] ?? fallbacks[2]!
+	]
+}
+
+function buildDistinctNumericQuizOptions(
+	ans: number
+): readonly [string, string, string, string] {
+	const normalizeKey = (val: number): string =>
+		String(Object.is(val, -0) ? 0 : Number(val.toFixed(4)))
+	const chosen: Array<string> = [String(ans)]
+	const seenStrings = new Set<string>(chosen)
+	const seenNumeric = new Set<string>([normalizeKey(ans)])
+
+	const candidates: ReadonlyArray<number> = [
+		Number((ans * 2 + 1).toFixed(2)),
+		Number((ans / 2 - 0.5).toFixed(2)),
+		Number((ans + 5).toFixed(2)),
+		Number((ans - 2).toFixed(2)),
+		Number((ans + 2).toFixed(2)),
+		Number((ans - 4).toFixed(2)),
+		Number((ans + 7).toFixed(2)),
+		Number((ans + 10).toFixed(2))
+	]
+	for (const candidate of candidates) {
+		if (chosen.length >= 4) {
+			break
+		}
+		const text = String(candidate)
+		const numKey = normalizeKey(candidate)
+		if (!seenStrings.has(text) && !seenNumeric.has(numKey)) {
+			seenStrings.add(text)
+			seenNumeric.add(numKey)
+			chosen.push(text)
+		}
+	}
+	let step = 1
+	while (chosen.length < 4) {
+		const fallback = Number((ans + step * 3).toFixed(2))
+		const text = String(fallback)
+		const numKey = normalizeKey(fallback)
+		if (!seenStrings.has(text) && !seenNumeric.has(numKey)) {
+			seenStrings.add(text)
+			seenNumeric.add(numKey)
+			chosen.push(text)
+		}
+		step += 1
+	}
+	return [
+		chosen[0] ?? String(ans),
+		chosen[1] ?? String(ans + 1),
+		chosen[2] ?? String(ans + 2),
+		chosen[3] ?? String(ans + 3)
 	]
 }
 
@@ -223,6 +297,10 @@ export function deriveRapidQuizFromConceptPack(
 	)
 	const goalNodes = pack.backwardTree.nodes.filter(
 		(node): node is GoalNode => node._tag === "GoalNode"
+	)
+	const allCorrectRuleIds = new Set(goalNodes.map((g) => g.correctRuleNodeId))
+	const allDistractorRuleIds = new Set(
+		goalNodes.flatMap((g) => g.distractorRuleNodeIds)
 	)
 	const primaryGoal = goalNodes[0]
 	const correctRule =
@@ -255,12 +333,7 @@ export function deriveRapidQuizFromConceptPack(
 			} else if (exercise.question._tag === "ShortResponseQuestion") {
 				const ans = exercise.question.expectedNumericAnswer
 				const permuted = permuteFourOptions(
-					[
-						String(ans),
-						String(Number((ans * 2 + 1).toFixed(2))),
-						String(Number((ans / 2 - 0.5).toFixed(2))),
-						String(Number((ans + 5).toFixed(2)))
-					],
+					buildDistinctNumericQuizOptions(ans),
 					0,
 					`${pack.conceptId}:quiz:ex:${exercise.exerciseId}`
 				)
@@ -294,7 +367,14 @@ export function deriveRapidQuizFromConceptPack(
 	}
 
 	if (correctRule !== undefined) {
-		const trapRules = ruleNodes.filter((r) => r.nodeId !== correctRule.nodeId)
+		const trapRules = ruleNodes.filter(
+			(r) =>
+				!allCorrectRuleIds.has(r.nodeId) &&
+				r.nodeId !== correctRule.nodeId &&
+				(allDistractorRuleIds.has(r.nodeId) ||
+					r.distractorHint !== undefined ||
+					allDistractorRuleIds.size === 0)
+		)
 		const [trap1, trap2, trap3] = buildFormulaDistractors(
 			correctRule.formulaLatex,
 			trapRules

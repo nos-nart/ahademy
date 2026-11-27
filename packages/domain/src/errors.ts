@@ -77,11 +77,22 @@ export class ExamTimeExpiredError extends Schema.TaggedError<ExamTimeExpiredErro
 	}
 ) {}
 
+export class ExamAlreadySubmittedError extends Schema.TaggedError<ExamAlreadySubmittedError>()(
+	"ExamAlreadySubmittedError",
+	{
+		attemptId: ExamAttemptId
+	}
+) {}
+
 export class DuplicateVoteError extends Schema.TaggedError<DuplicateVoteError>()(
 	"DuplicateVoteError",
 	{
 		voterId: UserId,
-		targetType: Schema.Literals(["thread_reply", "community_analogy"]),
+		targetType: Schema.Literals([
+			"thread_reply",
+			"community_analogy",
+			"concept_lesson"
+		]),
 		targetId: Schema.String
 	}
 ) {}

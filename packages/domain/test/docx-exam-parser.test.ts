@@ -10,6 +10,7 @@ import {
 	formatExamAnswerKeyText,
 	parseAnswerKeyText,
 	parseDocxMockExam,
+	parseExpectedNumericAnswer,
 } from "../src/docx-exam-parser";
 import { QuestionId } from "../src/ids";
 import { scoreMockExam } from "../src/exam-scoring";
@@ -331,6 +332,25 @@ describe("parseDocxMockExam", () => {
 
 		const omml = `<m:oMath><m:r><m:t>f</m:t></m:r><m:d><m:e><m:r><m:t>x</m:t></m:r></m:e></m:d><m:r><m:t>=2</m:t></m:r><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>3</m:t></m:r></m:sup></m:sSup><m:r><m:t>\u221218</m:t></m:r><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup><m:r><m:t>+48x+3</m:t></m:r></m:oMath>`;
 		expect(convertOmmlToLatex(omml)).toBe("f(x)=2x^{3}-18x^{2}+48x+3");
+
+		const nestedOmml = `<m:oMath><m:f><m:num><m:rad><m:e><m:sSup><m:e><m:r><m:t>e</m:t></m:r></m:e><m:sup><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:sup></m:sSup></m:e></m:rad></m:num><m:den><m:sSub><m:e><m:r><m:t>y</m:t></m:r></m:e><m:sub><m:sSub><m:e><m:r><m:t>i</m:t></m:r></m:e><m:sub><m:r><m:t>1</m:t></m:r></m:sub></m:sSub></m:sub></m:sSub></m:den></m:f></m:oMath>`;
+		expect(convertOmmlToLatex(nestedOmml)).toBe(
+			"\\dfrac{\\sqrt{e^{x^{2}}}}{y_{i_{1}}}",
+		);
+
+		expect(parseExpectedNumericAnswer("\u22122,5")).toBe(-2.5);
+		expect(parseExpectedNumericAnswer("30,2 V")).toBe(30.2);
+		expect(parseExpectedNumericAnswer("0x10")).toBeNull();
+
+		const keyWithUnitsAndHex = parseAnswerKeyText(
+			[
+				"PHẦN III",
+				"Câu 1: \u22122,5; Câu 2: 30,2 V; Câu 3: 0x10",
+			].join("\n"),
+		);
+		expect(keyWithUnitsAndHex.part3.get(1)).toBe(-2.5);
+		expect(keyWithUnitsAndHex.part3.get(2)).toBe(30.2);
+		expect(keyWithUnitsAndHex.part3.has(3)).toBe(false);
 	});
 
 	it("rejects non-ZIP bytes when importing a .docx exam archive", async () => {

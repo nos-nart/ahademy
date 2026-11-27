@@ -1,4 +1,5 @@
 import type { EducationStage, Subject } from "./curriculum";
+import { normalizeShortResponseNumber } from "./exam-scoring";
 import { ExamId, QuestionId } from "./ids";
 import type {
 	ExamQuestion,
@@ -398,19 +399,21 @@ function decodeXmlEntities(text: string): string {
 		.replace(/<\/?u>/gi, "");
 }
 
+const INNER_OMML_TAG_REGEX = /<m:(?:d|sSup|sSub|sSubSup|f|rad)\b/;
+
 export function convertOmmlToLatex(ommlXml: string): string {
 	let xml = ommlXml;
 
 	// Iteratively reduce innermost OMML structures from inside out
-	for (let pass = 0; pass < 8; pass += 1) {
+	for (let pass = 0; pass < 16; pass += 1) {
 		const prev = xml;
 
 		// Delimiters <m:d>...</m:d> -> (inner)
 		xml = xml.replace(
-			/<m:d\b[^>]*>([\s\S]*?)<\/m:d>/g,
-			(_match, inner: string) => {
-				if (/<m:d\b/.test(inner)) {
-					return _match;
+			/<m:d\b[^>]*>((?:(?!<\/?m:d\b)[\s\S])*?)<\/m:d>/g,
+			(match, inner: string) => {
+				if (INNER_OMML_TAG_REGEX.test(inner)) {
+					return match;
 				}
 				const dPr = inner.match(/<m:dPr\b[^>]*>([\s\S]*?)<\/m:dPr>/)?.[1] ?? "";
 				const beg = dPr.match(/<m:begChr[^>]*m:val="([^"]*)"/)?.[1] ?? "(";
@@ -425,32 +428,96 @@ export function convertOmmlToLatex(ommlXml: string): string {
 
 		// Superscripts <m:sSup><m:e>base</m:e><m:sup>sup</m:sup></m:sSup>
 		xml = xml.replace(
-			/<m:sSup\b[^>]*>[\s\S]*?<m:e\b[^>]*>([\s\S]*?)<\/m:e>[\s\S]*?<m:sup\b[^>]*>([\s\S]*?)<\/m:sup>[\s\S]*?<\/m:sSup>/g,
-			"$1^{<m:t>$2</m:t>}",
+			/<m:sSup\b[^>]*>((?:(?!<\/?m:sSup\b)[\s\S])*?)<\/m:sSup>/g,
+			(match, inner: string) => {
+				if (INNER_OMML_TAG_REGEX.test(inner)) {
+					return match;
+				}
+				const parts = inner.match(
+					/<m:e\b[^>]*>([\s\S]*?)<\/m:e>[\s\S]*?<m:sup\b[^>]*>([\s\S]*?)<\/m:sup>/,
+				);
+				if (parts === null) {
+					return match;
+				}
+				return `${parts[1] ?? ""}^{<m:t>${parts[2] ?? ""}</m:t>}`;
+			},
 		);
 
 		// Subscripts <m:sSub><m:e>base</m:e><m:sub>sub</m:sub></m:sSub>
 		xml = xml.replace(
-			/<m:sSub\b[^>]*>[\s\S]*?<m:e\b[^>]*>([\s\S]*?)<\/m:e>[\s\S]*?<m:sub\b[^>]*>([\s\S]*?)<\/m:sub>[\s\S]*?<\/m:sSub>/g,
-			"$1_{<m:t>$2</m:t>}",
+			/<m:sSub\b[^>]*>((?:(?!<\/?m:sSub\b)[\s\S])*?)<\/m:sSub>/g,
+			(match, inner: string) => {
+				if (INNER_OMML_TAG_REGEX.test(inner)) {
+					return match;
+				}
+				const parts = inner.match(
+					/<m:e\b[^>]*>([\s\S]*?)<\/m:e>[\s\S]*?<m:sub\b[^>]*>([\s\S]*?)<\/m:sub>/,
+				);
+				if (parts === null) {
+					return match;
+				}
+				return `${parts[1] ?? ""}_{<m:t>${parts[2] ?? ""}</m:t>}`;
+			},
 		);
 
 		// Sub-superscripts <m:sSubSup>
 		xml = xml.replace(
-			/<m:sSubSup\b[^>]*>[\s\S]*?<m:e\b[^>]*>([\s\S]*?)<\/m:e>[\s\S]*?<m:sub\b[^>]*>([\s\S]*?)<\/m:sub>[\s\S]*?<m:sup\b[^>]*>([\s\S]*?)<\/m:sup>[\s\S]*?<\/m:sSubSup>/g,
-			"$1_{<m:t>$2</m:t>}^{<m:t>$3</m:t>}",
+			/<m:sSubSup\b[^>]*>((?:(?!<\/?m:sSubSup\b)[\s\S])*?)<\/m:sSubSup>/g,
+			(match, inner: string) => {
+				if (INNER_OMML_TAG_REGEX.test(inner)) {
+					return match;
+				}
+				const parts = inner.match(
+					/<m:e\b[^>]*>([\s\S]*?)<\/m:e>[\s\S]*?<m:sub\b[^>]*>([\s\S]*?)<\/m:sub>[\s\S]*?<m:sup\b[^>]*>([\s\S]*?)<\/m:sup>/,
+				);
+				if (parts === null) {
+					return match;
+				}
+				return `${parts[1] ?? ""}_{<m:t>${parts[2] ?? ""}</m:t>}^{<m:t>${parts[3] ?? ""}</m:t>}`;
+			},
 		);
 
 		// Fractions <m:f><m:num>num</m:num><m:den>den</m:den></m:f>
 		xml = xml.replace(
-			/<m:f\b[^>]*>[\s\S]*?<m:num\b[^>]*>([\s\S]*?)<\/m:num>[\s\S]*?<m:den\b[^>]*>([\s\S]*?)<\/m:den>[\s\S]*?<\/m:f>/g,
-			"<m:t>\\dfrac{</m:t>$1<m:t>}{</m:t>$2<m:t>}</m:t>",
+			/<m:f\b[^>]*>((?:(?!<\/?m:f\b)[\s\S])*?)<\/m:f>/g,
+			(match, inner: string) => {
+				if (INNER_OMML_TAG_REGEX.test(inner)) {
+					return match;
+				}
+				const parts = inner.match(
+					/<m:num\b[^>]*>([\s\S]*?)<\/m:num>[\s\S]*?<m:den\b[^>]*>([\s\S]*?)<\/m:den>/,
+				);
+				if (parts === null) {
+					return match;
+				}
+				return `<m:t>\\dfrac{</m:t>${parts[1] ?? ""}<m:t>}{</m:t>${parts[2] ?? ""}<m:t>}</m:t>`;
+			},
 		);
 
 		// Radicals <m:rad>...<m:e>rad</m:e></m:rad>
 		xml = xml.replace(
-			/<m:rad\b[^>]*>[\s\S]*?<m:e\b[^>]*>([\s\S]*?)<\/m:e>[\s\S]*?<\/m:rad>/g,
-			"<m:t>\\sqrt{</m:t>$1<m:t>}</m:t>",
+			/<m:rad\b[^>]*>((?:(?!<\/?m:rad\b)[\s\S])*?)<\/m:rad>/g,
+			(match, inner: string) => {
+				if (INNER_OMML_TAG_REGEX.test(inner)) {
+					return match;
+				}
+				const ePart = inner.match(/<m:e\b[^>]*>([\s\S]*?)<\/m:e>/)?.[1];
+				if (ePart === undefined) {
+					return match;
+				}
+				const degRaw = inner.match(/<m:deg\b[^>]*>([\s\S]*?)<\/m:deg>/)?.[1];
+				const degClean =
+					degRaw !== undefined
+						? degRaw
+								.replace(/<m:[^>]+>/g, "")
+								.replace(/<\/m:[^>]+>/g, "")
+								.trim()
+						: "";
+				if (degClean.length > 0) {
+					return `<m:t>\\sqrt[${degClean}]{</m:t>${ePart}<m:t>}</m:t>`;
+				}
+				return `<m:t>\\sqrt{</m:t>${ePart}<m:t>}</m:t>`;
+			},
 		);
 
 		if (xml === prev) {
@@ -462,7 +529,7 @@ export function convertOmmlToLatex(ommlXml: string): string {
 		.replace(/<m:[^>]+>/g, "")
 		.replace(/<\/m:[^>]+>/g, "");
 	return decodeXmlEntities(stripped)
-		.replace(/[\u2212\u2013]/g, "-")
+		.replace(/[\u2212\u2013\u2014]/g, "-")
 		.trim();
 }
 
@@ -552,16 +619,8 @@ function parseTableCells(tblXml: string): ReadonlyArray<ReadonlyArray<string>> {
 	return rows;
 }
 
-function parseExpectedNumericAnswer(rawAnswer: string): number {
-	const trimmed = rawAnswer.trim();
-	const numericMatch = trimmed.match(/[-+]?\d+(?:[.,]\d+)?/);
-	if (numericMatch?.[0] !== undefined) {
-		const parsed = Number(numericMatch[0].replace(",", "."));
-		if (Number.isFinite(parsed)) {
-			return parsed;
-		}
-	}
-	return 0;
+export function parseExpectedNumericAnswer(rawAnswer: string): number | null {
+	return normalizeShortResponseNumber(rawAnswer);
 }
 
 function splitMcqOptionsFromLines(lines: ReadonlyArray<string>): {
@@ -809,11 +868,13 @@ export function parseAnswerKeyText(rawText: string): ParsedAnswerKey {
 
 		if (currentSection === 3) {
 			for (const numPair of line.matchAll(
-				/(?:Câu\s*)?(\d+)\s*[.:=-]\s*([-+]?\d+(?:[.,]\d+)?)/gi,
+				/(?:^|[\s;|]+)(?:Câu\s*)?(\d+)\s*[.:=-]\s*([^;|]+?)(?=(?:[\s;|]+(?:Câu\s*)?\d+\s*[.:=-])|$)/giu,
 			)) {
 				const qNum = Number.parseInt(numPair[1] ?? "1", 10);
-				const val = parseExpectedNumericAnswer(numPair[2] ?? "0");
-				part3.set(qNum, val);
+				const val = parseExpectedNumericAnswer(numPair[2] ?? "");
+				if (val !== null) {
+					part3.set(qNum, val);
+				}
 			}
 			continue;
 		}
@@ -1410,7 +1471,7 @@ export async function parseDocxMockExam(
 			_tag: "ShortResponseQuestion",
 			questionId: QuestionId.makeUnsafe(`p3-cau-${block.number}`),
 			promptMarkdown: promptParts.join("\n\n") || `Câu ${block.number}`,
-			expectedNumericAnswer: parseExpectedNumericAnswer(rawAnswer),
+			expectedNumericAnswer: parseExpectedNumericAnswer(rawAnswer) ?? 0,
 			tolerance: 0.05,
 			explanationMarkdown:
 				explanationLines.length > 0

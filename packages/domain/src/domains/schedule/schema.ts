@@ -461,6 +461,11 @@ export const RecurringWeeklyEntry = Schema.Struct({
 }).check(
 	Schema.makeFilter(
 		(entry) =>
+			entry.startMinute < entry.endMinute ||
+			"startMinute must be strictly before endMinute"
+	),
+	Schema.makeFilter(
+		(entry) =>
 			entry.effectiveFrom === undefined ||
 			entry.effectiveUntil === undefined ||
 			compareIsoDateStrings(entry.effectiveFrom, entry.effectiveUntil) <= 0 ||
@@ -473,7 +478,13 @@ export const OneOffEntry = Schema.Struct({
 	_tag: Schema.Literal("OneOffEntry"),
 	...SHARED_SCHEDULE_ENTRY_FIELDS,
 	date: IsoDateString
-})
+}).check(
+	Schema.makeFilter(
+		(entry) =>
+			entry.startMinute < entry.endMinute ||
+			"startMinute must be strictly before endMinute"
+	)
+)
 export type OneOffEntry = typeof OneOffEntry.Type
 
 export const ScheduleEntry = Schema.Union([RecurringWeeklyEntry, OneOffEntry])
@@ -500,7 +511,13 @@ export const RescheduledOccurrence = Schema.Struct({
 	patchedLocationOrLink: Schema.optional(Schema.String),
 	patchedNotes: Schema.optional(Schema.String),
 	updatedAtEpochMs: ScheduleTimestampEpochMs
-})
+}).check(
+	Schema.makeFilter(
+		(override) =>
+			override.replacementStartMinute < override.replacementEndMinute ||
+			"replacementStartMinute must be strictly before replacementEndMinute"
+	)
+)
 export type RescheduledOccurrence = typeof RescheduledOccurrence.Type
 
 export const ScheduleOverride = Schema.Union([

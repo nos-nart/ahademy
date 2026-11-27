@@ -10,7 +10,14 @@ import {
 export { SpacedReviewCardState }
 
 export const RELEARNING_DELAY_MS = 10 * 60 * 1000
+export const EARLY_REVIEW_COMPACT_GUARD_MS = 12 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
+
+const matchesReviewCard = (
+	r: SpacedReviewCardState,
+	conceptId: ConceptId,
+	cardId: string
+): boolean => r.cardId === cardId && (r.conceptId === conceptId || !r.conceptId)
 
 export function scheduleSpacedReviewCard(
 	prev: SpacedReviewCardState | undefined,
@@ -42,6 +49,25 @@ export function scheduleSpacedReviewCard(
 			lapses: prevLapses + 1,
 			lastReviewedAtEpochMs: now,
 			dueAtEpochMs: now + RELEARNING_DELAY_MS
+		}
+	}
+
+	if (
+		prev !== undefined &&
+		prev.repetitions >= 1 &&
+		prev.dueAtEpochMs - now > EARLY_REVIEW_COMPACT_GUARD_MS
+	) {
+		return {
+			cardId: input.cardId,
+			conceptId: input.conceptId,
+			conceptTitle: input.conceptTitle,
+			subject: input.subject,
+			intervalDays: Math.max(1, prevInterval),
+			easeFactor: prevEase,
+			repetitions: prevReps,
+			lapses: prevLapses,
+			lastReviewedAtEpochMs: now,
+			dueAtEpochMs: prev.dueAtEpochMs
 		}
 	}
 
@@ -81,7 +107,9 @@ export function recordFlashcardReviewOutcome(
 ): StudentLearningLoopState {
 	const reviewedAtEpochMs = input.reviewedAtEpochMs ?? Date.now()
 	const existingList = state.spacedReviews ?? []
-	const prev = existingList.find((item) => item.cardId === input.cardId)
+	const prev = existingList.find((r) =>
+		matchesReviewCard(r, input.conceptId, input.cardId)
+	)
 	const updated = scheduleSpacedReviewCard(prev, {
 		cardId: input.cardId,
 		conceptId: input.conceptId,
@@ -92,8 +120,8 @@ export function recordFlashcardReviewOutcome(
 	})
 	const nextReviews =
 		prev !== undefined
-			? existingList.map((item) =>
-					item.cardId === input.cardId ? updated : item
+			? existingList.map((r) =>
+					matchesReviewCard(r, input.conceptId, input.cardId) ? updated : r
 				)
 			: [...existingList, updated]
 	return {

@@ -2,6 +2,7 @@ import { Machine } from "@typeonce/effect-machine"
 import { Effect, Schema } from "effect"
 import {
 	BYOK_PROVIDER_CATALOG,
+	BYOK_PROVIDER_IDS,
 	ByokProviderKind,
 	encodePersistedTutorThreadStore
 } from "../ai/byok-tutor"
@@ -130,16 +131,8 @@ const normalizeBaseUrl = (provider: ByokProviderKind, url: string): string => {
 const normalizeEnabledProviders = (
 	candidate: ProviderBooleanMap,
 	fallback: ProviderBooleanMap
-): ProviderBooleanMap => {
-	const hasAny =
-		candidate.gemini ||
-		candidate.openai ||
-		candidate.anthropic ||
-		candidate.openrouter ||
-		candidate.ollama ||
-		candidate.lmstudio
-	return hasAny ? { ...candidate } : fallback
-}
+): ProviderBooleanMap =>
+	BYOK_PROVIDER_IDS.some((id) => candidate[id]) ? { ...candidate } : fallback
 
 export const applyProviderConfigWriteOp = (
 	snapshot: ProviderConfigSnapshot,

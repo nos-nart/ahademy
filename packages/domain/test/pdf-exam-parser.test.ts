@@ -118,4 +118,61 @@ describe("parsePdfExamArchive", () => {
 			/không đúng định dạng đề thi THPT/i
 		)
 	})
+
+	it("parses Chọn and Đáp án markers without false-matching words like góc nhọn A", async () => {
+		const cmapStream = [
+			"/CIDInit /ProcSet findresource begin",
+			"12 dict begin",
+			"begincmap",
+			"8 beginbfchar",
+			"<0001> <005000481EA6004E>",
+			"<0002> <004300E20075>",
+			"<0003> <006700F30063>",
+			"<0004> <006E00681ECD006E>",
+			"<0005> <004300681ECD006E>",
+			"<0006> <011000E10070>",
+			"<0007> <00E1006E>",
+			"<0008> <0020>",
+			"endbfchar",
+			"endcmap"
+		].join("\n")
+		const zlib = await import("node:zlib")
+		const cmapCompressed = zlib.deflateSync(Buffer.from(cmapStream, "latin1"))
+		const contentText = [
+			"BT /F1 12 Tf",
+			"<0001> Tj ( I. ) Tj",
+			"<0002> Tj ( 1. Xet ) Tj <0003> Tj ( ) Tj <0004> Tj ( A trong tam giac. ) Tj <0005> Tj ( D. ) Tj",
+			"<0002> Tj ( 2. Ta co ket qua. ) Tj <0006> Tj ( ) Tj <0007> Tj (: C.) Tj",
+			"ET"
+		].join("\n")
+		const contentCompressed = zlib.deflateSync(Buffer.from(contentText, "latin1"))
+
+		const header = Buffer.from(
+			[
+				"%PDF-1.4",
+				"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+				"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj",
+				"3 0 obj << /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >> endobj",
+				"5 0 obj << /Type /Font /Subtype /Type0 /ToUnicode 7 0 R >> endobj",
+				`6 0 obj << /Filter /FlateDecode /Length ${contentCompressed.length} >>\nstream\n`
+			].join("\n"),
+			"latin1"
+		)
+		const mid = Buffer.from(
+			`\nendstream\nendobj\n7 0 obj << /Filter /FlateDecode /Length ${cmapCompressed.length} >>\nstream\n`,
+			"latin1"
+		)
+		const footer = Buffer.from("\nendstream\nendobj\n%%EOF", "latin1")
+		const pdfBytes = new Uint8Array(
+			Buffer.concat([header, contentCompressed, mid, cmapCompressed, footer])
+		)
+
+		const exam = await parsePdfExamArchive(pdfBytes, {
+			sectionCounts: { part1Count: 2, part2Count: 0, part3Count: 0 }
+		})
+		const mcqs = exam.questions.filter(
+			(q) => q._tag === "MultipleChoiceQuestion"
+		)
+		expect(mcqs.map((q) => q.correctOptionIndex)).toEqual([3, 2])
+	})
 })

@@ -1,32 +1,7 @@
 import { Schema } from "effect"
+import { matchExamQuestion, type Subject } from "./curriculum"
 import { ConceptId, QuestionId } from "./ids"
-import type {
-	ExamQuestion,
-	MockExam,
-	MultipleChoiceQuestion,
-	ShortResponseQuestion,
-	TrueFalseClusterQuestion
-} from "./rpc/admin-rpcs"
-
-export interface ExamQuestionMatcher<R> {
-	readonly MultipleChoiceQuestion: (question: MultipleChoiceQuestion) => R
-	readonly TrueFalseClusterQuestion: (question: TrueFalseClusterQuestion) => R
-	readonly ShortResponseQuestion: (question: ShortResponseQuestion) => R
-}
-
-export const matchExamQuestion = <R>(
-	question: ExamQuestion,
-	matcher: ExamQuestionMatcher<R>
-): R => {
-	switch (question._tag) {
-		case "MultipleChoiceQuestion":
-			return matcher.MultipleChoiceQuestion(question)
-		case "TrueFalseClusterQuestion":
-			return matcher.TrueFalseClusterQuestion(question)
-		case "ShortResponseQuestion":
-			return matcher.ShortResponseQuestion(question)
-	}
-}
+import type { ExamQuestion, MockExam, ShortResponseQuestion } from "./rpc/admin-rpcs"
 
 export const MultipleChoiceAnswer = Schema.Struct({
 	_tag: Schema.Literal("MultipleChoiceAnswer"),
@@ -110,18 +85,85 @@ export const scoreTrueFalseCluster = (
 	return TRUE_FALSE_POINTS_BY_CORRECT_COUNT[correctCount] ?? 0
 }
 
+const STRICT_DECIMAL_NUMBER_REGEX = /^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/
+
 export const normalizeShortResponseNumber = (raw: string): number | null => {
-	const trimmed = raw.trim().replaceAll(",", ".")
-	if (trimmed.length === 0) {
+	const normalizedMinus = raw.replace(/[\u2212\u2013\u2014]/g, "-").trim()
+	if (
+		normalizedMinus.length === 0 ||
+		/^[+-]?0[xbo]/i.test(normalizedMinus) ||
+		/\d[eE][+-]?\d+$/.test(normalizedMinus)
+	) {
 		return null
 	}
-	const parsed = Number(trimmed)
-	return Number.isFinite(parsed) ? parsed : null
+	const withoutTrailingUnit = normalizedMinus
+		.replace(/\s*[\p{L}%°ΩΩμµ/⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻^]+(?:\d+)?\s*$/u, "")
+		.trim()
+	if (!STRICT_DECIMAL_NUMBER_REGEX.test(withoutTrailingUnit)) {
+		return null
+	}
+	const parsed = Number(withoutTrailingUnit.replaceAll(",", "."))
+	if (!Number.isFinite(parsed)) {
+		return null
+	}
+	return Object.is(parsed, -0) ? 0 : parsed
+}
+
+export const resolveShortResponseMaxPoints = (
+	subject: Subject,
+	question?: Pick<ShortResponseQuestion, "maxPoints"> | undefined
+): number => {
+	if (
+		question?.maxPoints !== undefined &&
+		Number.isFinite(question.maxPoints) &&
+		question.maxPoints > 0
+	) {
+		return question.maxPoints
+	}
+	if (
+		subject === "physics" ||
+		subject === "chemistry" ||
+		subject === "biology"
+	) {
+		return 0.25
+	}
+	return 0.5
+}
+
+export interface ThptPart3GridValidation {
+	readonly isValid: boolean
+	readonly normalizedText: string
+	readonly reason?: "empty" | "exceeds_4_chars" | "invalid_format"
+}
+
+export const validateThptPart3GridInput = (
+	rawText: string
+): ThptPart3GridValidation => {
+	const trimmed = rawText.trim().replace(/,/g, ".")
+	if (trimmed.length === 0) {
+		return { isValid: false, normalizedText: "", reason: "empty" }
+	}
+	if (trimmed.length > 4) {
+		return {
+			isValid: false,
+			normalizedText: trimmed,
+			reason: "exceeds_4_chars"
+		}
+	}
+	if (!/^-?\d+(?:\.\d+)?$/.test(trimmed)) {
+		return {
+			isValid: false,
+			normalizedText: trimmed,
+			reason: "invalid_format"
+		}
+	}
+	return { isValid: true, normalizedText: trimmed }
 }
 
 export const scoreExamQuestion = (
 	question: ExamQuestion,
-	answer: ExamQuestionAnswer | undefined
+	answer: ExamQuestionAnswer | undefined,
+	options: { readonly subject: Subject }
 ): QuestionScoreDetail => {
 	const baseConcept =
 		question.conceptId !== undefined ? { conceptId: question.conceptId } : {}
@@ -161,7 +203,7 @@ export const scoreExamQuestion = (
 			}
 		},
 		ShortResponseQuestion: (sr) => {
-			const maxPoints = 0.5
+			const maxPoints = resolveShortResponseMaxPoints(options.subject, sr)
 			const parsed =
 				answer?._tag === "ShortResponseAnswer"
 					? normalizeShortResponseNumber(answer.rawText)
@@ -199,7 +241,8 @@ export const scoreMockExam = (
 	for (const question of exam.questions) {
 		const detail = scoreExamQuestion(
 			question,
-			answersById.get(question.questionId)
+			answersById.get(question.questionId),
+			{ subject: exam.subject }
 		)
 		details.push(detail)
 		totalScore = Number((totalScore + detail.pointsEarned).toFixed(4))

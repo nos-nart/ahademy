@@ -374,22 +374,33 @@ export async function extractPdfDecodedText(bytes: Uint8Array): Promise<string> 
 		}
 		const contentStream = buffers.map((b) => uint8ToLatin1(b)).join("\n")
 		let currentFont: Map<string, string> | null = null
+		const fontStack: Array<Map<string, string> | null> = []
 		let pageOut = ""
 		const tokenRegex =
-			/\/([A-Za-z0-9_]+)\s+[-0-9.]+\s+Tf|<([0-9A-Fa-f]+)>|\(([^)\\]*(?:\\.[^)\\]*)*)\)|ET/g
+			/\/([A-Za-z0-9_]+)\s+[-0-9.]+\s+Tf|<([0-9A-Fa-f]+)>|\(([^)\\]*(?:\\.[^)\\]*)*)\)|\b(ET|q|Q)\b/g
 		for (const tk of contentStream.matchAll(tokenRegex)) {
 			const tfFont = tk[1]
 			const hexToken = tk[2]
 			const literalToken = tk[3]
+			const stateOp = tk[4]
 			if (tfFont !== undefined) {
 				currentFont = fontMap.get(tfFont) ?? null
-			} else if (hexToken !== undefined && currentFont !== null) {
+			} else if (hexToken !== undefined) {
 				const hex = hexToken.toUpperCase()
-				const firstKey = currentFont.keys().next().value ?? ""
-				const step = firstKey.length > 0 ? firstKey.length : 4
-				for (let i = 0; i < hex.length; i += step) {
-					const code = hex.slice(i, i + step)
-					pageOut += currentFont.get(code) ?? ""
+				if (currentFont !== null) {
+					const firstKey = currentFont.keys().next().value ?? ""
+					const step = firstKey.length > 0 ? firstKey.length : 4
+					for (let i = 0; i < hex.length; i += step) {
+						const code = hex.slice(i, i + step)
+						pageOut += currentFont.get(code) ?? ""
+					}
+				} else if (hex.length % 2 === 0) {
+					for (let i = 0; i < hex.length; i += 2) {
+						const byte = Number.parseInt(hex.slice(i, i + 2), 16)
+						if (byte >= 0x20 && byte <= 0x7e) {
+							pageOut += String.fromCharCode(byte)
+						}
+					}
 				}
 			} else if (literalToken !== undefined) {
 				pageOut += literalToken
@@ -397,8 +408,15 @@ export async function extractPdfDecodedText(bytes: Uint8Array): Promise<string> 
 						String.fromCharCode(Number.parseInt(oct, 8))
 					)
 					.replace(/\\([()\\])/g, "$1")
-			} else if (tk[0] === "ET") {
+			} else if (stateOp === "ET") {
 				pageOut += " "
+			} else if (stateOp === "q") {
+				fontStack.push(currentFont)
+			} else if (stateOp === "Q") {
+				currentFont =
+					fontStack.length > 0
+						? (fontStack.pop() ?? null)
+						: currentFont
 			}
 		}
 		const cleaned = pageOut.replace(/\s+/g, " ").trim()
@@ -468,7 +486,7 @@ function parsePdfSolutionKey(decodedText: string): ParsedSolutionKey {
 	for (const item of p1Items) {
 		const num = Number(item[1])
 		const body = (item[2] ?? "").trim()
-		const choiceMatch = /(?:Ch|ọ)n\s*([ABCD])\b/i.exec(body)
+		const choiceMatch = /(?:Chọn|Đáp\s*án)\s*[:.]?\s*([ABCD])\b/iu.exec(body)
 		const letter = (choiceMatch?.[1] ?? "A").toUpperCase()
 		const idx: 0 | 1 | 2 | 3 =
 			letter === "B" ? 1 : letter === "C" ? 2 : letter === "D" ? 3 : 0
@@ -534,10 +552,15 @@ function parsePdfSolutionKey(decodedText: string): ParsedSolutionKey {
 	for (const item of p3Items) {
 		const num = Number(item[1])
 		const body = (item[2] ?? "").trim()
-		const ansMatch = /Đáp\s*(?:số|án)\s*:\s*([+-]?\d+(?:[.,]\d+)?)/i.exec(body)
+		const ansMatch =
+			/Đáp\s*(?:số|án)\s*:\s*([+-\u2212\u2013\u2014]?\d+(?:[.,]\d+)?)/iu.exec(
+				body
+			)
 		const numericVal =
 			ansMatch?.[1] !== undefined
-				? Number.parseFloat(ansMatch[1].replace(",", "."))
+				? Number.parseFloat(
+						ansMatch[1].replace(/[\u2212\u2013\u2014]/g, "-").replace(",", ".")
+					)
 				: 0
 		part3.push({
 			number: num,
