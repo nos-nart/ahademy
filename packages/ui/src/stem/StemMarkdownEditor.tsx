@@ -13,13 +13,26 @@ import {
 } from "@codemirror/view"
 import { GFM } from "@lezer/markdown"
 import {
+	AlertTriangle,
 	ArrowLeftRight,
 	ChevronDown,
+	Columns2,
+	Eye,
 	Minus,
-	Plus
+	PenLine,
+	Plus,
+	Sparkles
 } from "lucide-react"
-import { useEffect, useId, useRef, useState } from "react"
-import { createPortal } from "react-dom"
+import {
+	type ReactNode,
+	useDeferredValue,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState
+} from "react"
 import { Kbd } from "../components/kbd"
 import {
 	Popover,
@@ -27,16 +40,35 @@ import {
 	PopoverPortal,
 	PopoverPositioner
 } from "../components/popover"
+import {
+	ResizableHandle,
+	ResizablePanel,
+	ResizablePanelGroup
+} from "../components/resizable"
+import {
+	type EditorOverlayPosition,
+	scoreEditorSearchCandidate,
+	UiEditorCommandMenu,
+	type UiEditorCommandItem,
+	UiEditorTriggerListbox,
+	UiMathPalette,
+	type UiMathPaletteItem
+} from "../components/ui-editor-overlays"
 import { UiSegmentedControl } from "../components/ui-segmented-control"
 import { UiToolbar } from "../components/ui-toolbar"
-import {
-	type PortalContainer,
-	usePortalContainer
-} from "../lib/portal-provider"
+import { usePortalContainer } from "../lib/portal-provider"
 import { cn } from "../lib/utils"
+import { ComarkMarkdownRenderer } from "./ComarkMarkdownRenderer"
+import {
+	renderFormattedLatexNodes,
+	StemMarkdownRenderer
+} from "./StemMarkdownRenderer"
 import { stemEditorTheme, stemHighlightStyle } from "./stem-editor-theme"
 import {
 	applyMatrixTransform,
+	applyStemContextTransform,
+	createCorcaMathInputHandler,
+	getCachedDocAnalysis,
 	insertStemMathCommand,
 	insertStemSnippet,
 	PRIMARY_STEM_MARKDOWN_SNIPPETS,
@@ -48,10 +80,12 @@ import {
 	filterStemMathCommands,
 	getStemMathCommandById,
 	type MathCompletionMatch,
+	STEM_EDITOR_CONTEXT_ACTIONS,
 	STEM_MATH_CATEGORY_ACCENT,
 	STEM_MATH_CATEGORY_LABELS,
 	STEM_MATH_CATEGORY_ORDER,
 	STEM_MATH_COMMANDS,
+	type StemEditorContextActionId,
 	type StemLocale,
 	type StemMathCategory,
 	type StemMathCommand
@@ -67,29 +101,69 @@ import {
 	removeMatrixLastColumn,
 	removeMatrixLastRow,
 	setMatrixBracketStyle,
+	type StemEditorDiagnostic,
 	transposeMatrix
 } from "./stem-math-context"
+
+export type StemEditorVariant = "inline" | "composer" | "document"
+
+export interface StemEditorMentionItem {
+	readonly id: string
+	readonly label: string
+	readonly insertText: string
+	readonly description?: string | undefined
+	readonly badge?: string | undefined
+	readonly keywords?: ReadonlyArray<string> | undefined
+}
 
 export interface StemMarkdownEditorProps {
 	readonly docId: string
 	readonly value: string
 	readonly onChange: (nextValue: string) => void
 	readonly onBlur?: (() => void) | undefined
+	readonly onSubmit?: (() => void) | undefined
+	readonly submitOnEnter?: boolean | undefined
 	readonly placeholder?: string | undefined
 	readonly locale?: StemLocale | undefined
 	readonly readOnly?: boolean | undefined
+	readonly variant?: StemEditorVariant | undefined
+	readonly enableSlashBlocks?: boolean | undefined
+	readonly enableSplitPreview?: boolean | undefined
+	readonly defaultSplitPreview?: boolean | undefined
+	readonly previewMode?: "stem" | "comark" | undefined
+	readonly mentionItems?: ReadonlyArray<StemEditorMentionItem> | undefined
+	readonly onMentionSelect?: ((item: StemEditorMentionItem) => void) | undefined
+	readonly footerExtra?: ReactNode | undefined
+	readonly autoFocus?: boolean | undefined
 	readonly className?: string | undefined
+	readonly surfaceClassName?: string | undefined
 	readonly ariaLabel?: string | undefined
 }
 
 interface EditorLocaleCopy {
 	readonly defaultPlaceholder: string
+	readonly inlinePlaceholder: string
+	readonly composerPlaceholder: string
 	readonly editorAriaLabel: string
 	readonly toolbarAriaLabel: string
 	readonly formulasButton: string
 	readonly formulasAriaLabel: string
+	readonly paletteSearchPlaceholder: string
+	readonly paletteSearchAriaLabel: string
+	readonly paletteRecentLabel: string
+	readonly paletteEmptyLabel: string
+	readonly contextMenuAriaLabel: string
+	readonly contextMenuPlaceholder: string
+	readonly contextMenuEmpty: string
+	readonly contextMenuButtonTitle: string
 	readonly autocompleteAriaLabel: string
+	readonly mentionAriaLabel: string
 	readonly shortcutHint: string
+	readonly livePreviewLabel: string
+	readonly writeTab: string
+	readonly previewTab: string
+	readonly splitPreviewLabel: string
+	readonly previewEmptyLabel: string
 	readonly matrixRows: string
 	readonly matrixCols: string
 	readonly matrixAddRowTitle: string
@@ -103,14 +177,31 @@ interface EditorLocaleCopy {
 const EDITOR_COPY = {
 	vi: {
 		defaultPlaceholder:
-			"Viết ghi chú Markdown, gõ tên hàm (sin, int, frac...) hoặc \\ để chèn nhanh...",
+			"Viết ghi chú Markdown, gõ / chèn khối STEM, tên hàm (sin, int, frac...) hoặc \\...",
+		inlinePlaceholder: "Nhập biểu thức hoặc công thức $...$ (nhấn fx để chọn nhanh)",
+		composerPlaceholder:
+			"Viết nội dung, gõ $x^2$, \\frac, / để chèn khối STEM...",
 		editorAriaLabel: "Trình soạn thảo ghi chú Markdown và công thức STEM",
 		toolbarAriaLabel: "Chèn nhanh công thức toán và STEM",
 		formulasButton: "Công thức",
 		formulasAriaLabel: "Mở bảng chọn công thức STEM theo chuyên đề",
+		paletteSearchPlaceholder: "Tìm nhanh công thức (VD: phân số, tích phân, bảng biến thiên)...",
+		paletteSearchAriaLabel: "Tìm công thức toán và khối STEM",
+		paletteRecentLabel: "Dùng gần đây",
+		paletteEmptyLabel: "Không tìm thấy công thức phù hợp",
+		contextMenuAriaLabel: "Lệnh biến đổi công thức và khối",
+		contextMenuPlaceholder: "Tìm lệnh biến đổi (đóng khung, rút gọn, lưu ý)...",
+		contextMenuEmpty: "Không có lệnh phù hợp",
+		contextMenuButtonTitle: "Biến đổi vùng chọn (Ctrl+Space)",
 		autocompleteAriaLabel: "Gợi ý lệnh công thức toán học",
+		mentionAriaLabel: "Gợi ý gắn thẻ",
 		shortcutHint:
-			"Gõ tên hàm (sin, int, frac...), \\ hoặc / ^ trong công thức · Tab chuyển ô",
+			"Gõ \\ công thức · / khối STEM · Ctrl+Space biến đổi · Alt+V √ · Tab chuyển ô",
+		livePreviewLabel: "Xem trước công thức",
+		writeTab: "Soạn thảo",
+		previewTab: "Xem trước",
+		splitPreviewLabel: "Chia đôi xem trước",
+		previewEmptyLabel: "Chưa có nội dung để xem trước.",
 		matrixRows: "Hàng",
 		matrixCols: "Cột",
 		matrixAddRowTitle: "Thêm hàng dưới (Shift+Enter)",
@@ -122,14 +213,31 @@ const EDITOR_COPY = {
 	},
 	en: {
 		defaultPlaceholder:
-			"Write Markdown notes, type math words (sin, int, frac...), or \\ to insert...",
+			"Write Markdown notes, type / for STEM blocks, math words (sin, int, frac...), or \\...",
+		inlinePlaceholder: "Enter expression or $...$ math (click fx to browse)",
+		composerPlaceholder:
+			"Write with $x^2$, \\frac, or / to insert STEM blocks...",
 		editorAriaLabel: "STEM Markdown and math formula editor",
 		toolbarAriaLabel: "Quick insert math and STEM snippets",
 		formulasButton: "Formulas",
 		formulasAriaLabel: "Open categorized STEM formula palette",
+		paletteSearchPlaceholder: "Search formulas or blocks (e.g. fraction, integral, table)...",
+		paletteSearchAriaLabel: "Search STEM formulas and blocks",
+		paletteRecentLabel: "Recent",
+		paletteEmptyLabel: "No matching formulas found",
+		contextMenuAriaLabel: "Formula and block transform commands",
+		contextMenuPlaceholder: "Search transform (boxed, cancel, trap alert)...",
+		contextMenuEmpty: "No matching commands",
+		contextMenuButtonTitle: "Transform selection (Ctrl+Space)",
 		autocompleteAriaLabel: "Math command suggestions",
+		mentionAriaLabel: "Mention suggestions",
 		shortcutHint:
-			"Type math words (sin, int, frac...), \\ or / ^ in math · Tab next slot",
+			"Type \\ formulas · / STEM blocks · Ctrl+Space transforms · Alt+V √ · Tab next slot",
+		livePreviewLabel: "Formula preview",
+		writeTab: "Write",
+		previewTab: "Preview",
+		splitPreviewLabel: "Split preview",
+		previewEmptyLabel: "Nothing to preview yet.",
 		matrixRows: "Rows",
 		matrixCols: "Cols",
 		matrixAddRowTitle: "Add row below (Shift+Enter)",
@@ -163,8 +271,24 @@ interface AutocompletePopupState {
 	readonly triggerKey: string
 	readonly match: MathCompletionMatch
 	readonly items: ReadonlyArray<StemMathCommand>
+	readonly mentionItems: ReadonlyArray<StemEditorMentionItem>
 	readonly activeIndex: number
 	readonly position: AutocompletePosition
+}
+
+const RECENT_PALETTE_MAX = 6
+let recentFormulaIdsMemory: Array<string> = []
+
+function recordRecentFormulaId(id: string): ReadonlyArray<string> {
+	recentFormulaIdsMemory = [
+		id,
+		...recentFormulaIdsMemory.filter((existing) => existing !== id)
+	].slice(0, RECENT_PALETTE_MAX)
+	return recentFormulaIdsMemory
+}
+
+function isContextActionId(value: string): value is StemEditorContextActionId {
+	return STEM_EDITOR_CONTEXT_ACTIONS.some((action) => action.id === value)
 }
 
 type PendingInputGuardKind = "newline" | "space" | "shortcut-char"
@@ -254,17 +378,13 @@ function getSnippetTitle(
 	return snippet.title[locale]
 }
 
-function resolvePortalElement(
-	container: PortalContainer | undefined
-): HTMLElement | null {
-	if (container === null || container === undefined) {
-		return null
-	}
-	if (container instanceof HTMLElement) {
-		return container
-	}
-	return container.current
-}
+const DISPLAY_MATH_COMMAND = getStemMathCommandById("display-math")
+const PRIMARY_MATH_SNIPPETS = PRIMARY_STEM_MARKDOWN_SNIPPETS.filter(
+	(snippet) => snippet.toolbarGroup === "math"
+)
+const PRIMARY_CALCULUS_SNIPPETS = PRIMARY_STEM_MARKDOWN_SNIPPETS.filter(
+	(snippet) => snippet.toolbarGroup !== "math"
+)
 
 function getTriggerKey(match: MathCompletionMatch): string {
 	return `${match.kind}:${match.replaceFrom}:${match.replaceTo}:${match.query}:${match.operator ?? ""}`
@@ -707,16 +827,37 @@ export function StemMarkdownEditor({
 	value,
 	onChange,
 	onBlur,
+	onSubmit,
+	submitOnEnter,
 	placeholder,
 	locale = "vi",
 	readOnly = false,
+	variant = "document",
+	enableSlashBlocks,
+	enableSplitPreview = false,
+	defaultSplitPreview = false,
+	previewMode = "stem",
+	mentionItems,
+	onMentionSelect,
+	footerExtra,
+	autoFocus = false,
 	className,
+	surfaceClassName,
 	ariaLabel
 }: StemMarkdownEditorProps) {
 	const copy = EDITOR_COPY[locale]
 	const categoryLabels = STEM_MATH_CATEGORY_LABELS[locale]
-	const resolvedPlaceholder = placeholder ?? copy.defaultPlaceholder
+	const resolvedPlaceholder =
+		placeholder ??
+		(variant === "inline"
+			? copy.inlinePlaceholder
+			: variant === "composer"
+				? copy.composerPlaceholder
+				: copy.defaultPlaceholder)
 	const resolvedAriaLabel = ariaLabel ?? copy.editorAriaLabel
+	const resolvedEnableSlashBlocks =
+		enableSlashBlocks ?? variant !== "inline"
+	const resolvedSubmitOnEnter = submitOnEnter ?? variant === "inline"
 	const portalContainer = usePortalContainer()
 	const autocompleteBaseId = useId()
 	const listboxId = `${autocompleteBaseId}-listbox`
@@ -725,17 +866,35 @@ export function StemMarkdownEditor({
 	const [isFormulaPaletteOpen, setIsFormulaPaletteOpen] = useState(false)
 	const [paletteCategory, setPaletteCategory] =
 		useState<StemMathCategory>("calculus")
+	const [recentFormulaIds, setRecentFormulaIds] = useState<
+		ReadonlyArray<string>
+	>(() => recentFormulaIdsMemory)
 	const [activeMatrix, setActiveMatrix] = useState<ActiveMatrixContext | null>(
 		null
 	)
+	const [activeFormula, setActiveFormula] = useState<string | null>(null)
+	const [activeDiagnostic, setActiveDiagnostic] =
+		useState<StemEditorDiagnostic | null>(null)
 	const [autocomplete, setAutocomplete] =
 		useState<AutocompletePopupState | null>(null)
+	const [contextMenuPosition, setContextMenuPosition] =
+		useState<EditorOverlayPosition | null>(null)
+	const [composerTab, setComposerTab] = useState<"write" | "preview">("write")
+	const [isSplitPreviewOpen, setIsSplitPreviewOpen] = useState(
+		enableSplitPreview && defaultSplitPreview
+	)
 
 	const mountRef = useRef<HTMLDivElement | null>(null)
 	const paletteTriggerRef = useRef<HTMLButtonElement | null>(null)
 	const viewRef = useRef<EditorView | null>(null)
 	const onChangeRef = useRef(onChange)
 	const onBlurRef = useRef(onBlur)
+	const onSubmitRef = useRef(onSubmit)
+	const onMentionSelectRef = useRef(onMentionSelect)
+	const mentionItemsRef = useRef(mentionItems)
+	const enableSlashBlocksRef = useRef(resolvedEnableSlashBlocks)
+	const submitOnEnterRef = useRef(resolvedSubmitOnEnter)
+	const variantRef = useRef(variant)
 	const lastEmittedRef = useRef(value)
 	const suppressChangeRef = useRef(false)
 	const mountedDocIdRef = useRef<string | null>(null)
@@ -746,7 +905,36 @@ export function StemMarkdownEditor({
 
 	onChangeRef.current = onChange
 	onBlurRef.current = onBlur
+	onSubmitRef.current = onSubmit
+	onMentionSelectRef.current = onMentionSelect
+	mentionItemsRef.current = mentionItems
+	enableSlashBlocksRef.current = resolvedEnableSlashBlocks
+	submitOnEnterRef.current = resolvedSubmitOnEnter
+	variantRef.current = variant
 	autocompleteStateRef.current = autocomplete
+
+	const openContextMenuAtCursor = (
+		view: EditorView,
+		explicitPosition?: EditorOverlayPosition
+	): boolean => {
+		if (readOnly) {
+			return false
+		}
+		if (explicitPosition) {
+			setContextMenuPosition(explicitPosition)
+			return true
+		}
+		const coords = view.coordsAtPos(view.state.selection.main.head)
+		const rect = view.dom.getBoundingClientRect()
+		setContextMenuPosition({
+			left: coords?.left ?? rect.left + 16,
+			top: (coords?.bottom ?? rect.top + 36) + 6
+		})
+		return true
+	}
+
+	const openContextMenuRef = useRef(openContextMenuAtCursor)
+	openContextMenuRef.current = openContextMenuAtCursor
 
 	const armInputGuard = (kind: PendingInputGuardKind) => {
 		pendingInputGuardRef.current = {
@@ -758,55 +946,190 @@ export function StemMarkdownEditor({
 	const syncEditorContext = (view: EditorView) => {
 		if (readOnly) {
 			setActiveMatrix(null)
+			setActiveFormula(null)
+			setActiveDiagnostic(null)
 			setAutocomplete(null)
 			return
 		}
-		const doc = view.state.doc.toString()
+		const cachedDoc = getCachedDocAnalysis(view.state.doc)
+		const doc = cachedDoc.text
 		const mainRange = view.state.selection.main
-		const { activeMatrix: nextMatrix, completionMatch: match } =
-			analyzeEditorCursorContext(doc, mainRange.head, !mainRange.empty)
+		const hasMentions = (mentionItemsRef.current?.length ?? 0) > 0
+		const {
+			activeMatrix: nextMatrix,
+			completionMatch: match,
+			activeFormula: nextFormula,
+			activeDiagnostic: nextDiagnostic
+		} = analyzeEditorCursorContext(
+			doc,
+			mainRange.head,
+			!mainRange.empty,
+			{
+				enableSlashBlocks: enableSlashBlocksRef.current,
+				enableMentions: hasMentions
+			},
+			cachedDoc.scan
+		)
 		setActiveMatrix((prev) =>
 			isSameMatrixContext(prev, nextMatrix) ? prev : nextMatrix
+		)
+		setActiveFormula((prev) => (prev === nextFormula ? prev : nextFormula))
+		setActiveDiagnostic((prev) =>
+			prev?.code === nextDiagnostic?.code &&
+			prev?.from === nextDiagnostic?.from &&
+			prev?.to === nextDiagnostic?.to
+				? prev
+				: nextDiagnostic
 		)
 
 		if (match === null) {
 			suppressImmediateRetriggerRef.current = false
 			dismissedTriggerKeyRef.current = null
-			setAutocomplete(null)
+			setAutocomplete((prev) => (prev === null ? prev : null))
 			return
 		}
 		const triggerKey = getTriggerKey(match)
 		if (suppressImmediateRetriggerRef.current) {
 			suppressImmediateRetriggerRef.current = false
 			dismissedTriggerKeyRef.current = triggerKey
-			setAutocomplete(null)
+			setAutocomplete((prev) => (prev === null ? prev : null))
 			return
 		}
 		if (triggerKey === dismissedTriggerKeyRef.current) {
-			setAutocomplete(null)
+			setAutocomplete((prev) => (prev === null ? prev : null))
 			return
 		}
 		dismissedTriggerKeyRef.current = null
+
+		if (match.kind === "mention") {
+			const pool = mentionItemsRef.current ?? []
+			const q = match.query.trim()
+			const filteredMentions =
+				q.length === 0
+					? pool.slice(0, 8)
+					: pool
+							.map((item) => ({
+								item,
+								score: scoreEditorSearchCandidate(
+									{
+										label: item.label,
+										keywords: [
+											item.id,
+											item.insertText,
+											...(item.description ? [item.description] : []),
+											...(item.keywords ?? [])
+										]
+									},
+									q
+								)
+							}))
+							.filter((entry) => entry.score > 0)
+							.sort((a, b) => b.score - a.score)
+							.slice(0, 8)
+							.map((entry) => entry.item)
+
+			if (filteredMentions.length === 0) {
+				setAutocomplete((prev) => (prev === null ? prev : null))
+				return
+			}
+			const position = computePopupPosition(
+				view,
+				mainRange.head,
+				filteredMentions.length
+			)
+			setAutocomplete((prev) => {
+				const preserveIndex = prev !== null && prev.triggerKey === triggerKey
+				const nextIndex = preserveIndex
+					? Math.min(prev.activeIndex, filteredMentions.length - 1)
+					: 0
+				if (
+					prev !== null &&
+					prev.triggerKey === triggerKey &&
+					prev.activeIndex === nextIndex &&
+					prev.position.left === position.left &&
+					prev.position.top === position.top &&
+					prev.mentionItems.length === filteredMentions.length
+				) {
+					return prev
+				}
+				return {
+					triggerKey,
+					match,
+					items: [],
+					mentionItems: filteredMentions,
+					activeIndex: nextIndex,
+					position
+				}
+			})
+			return
+		}
+
 		const items = filterStemMathCommands(match, 8)
 		if (items.length === 0) {
-			setAutocomplete(null)
+			setAutocomplete((prev) => (prev === null ? prev : null))
 			return
 		}
 		const position = computePopupPosition(view, mainRange.head, items.length)
 		setAutocomplete((prev) => {
-			// Reset to the top-ranked match whenever the typed trigger or query changes.
 			const preserveIndex = prev !== null && prev.triggerKey === triggerKey
 			const nextIndex = preserveIndex
 				? Math.min(prev.activeIndex, items.length - 1)
 				: 0
+			if (
+				prev !== null &&
+				prev.triggerKey === triggerKey &&
+				prev.activeIndex === nextIndex &&
+				prev.position.left === position.left &&
+				prev.position.top === position.top &&
+				prev.items.length === items.length
+			) {
+				return prev
+			}
 			return {
 				triggerKey,
 				match,
 				items,
+				mentionItems: [],
 				activeIndex: nextIndex,
 				position
 			}
 		})
+	}
+
+	const acceptAutocompleteMention = (
+		item: StemEditorMentionItem,
+		match: MathCompletionMatch,
+		guardKind?: PendingInputGuardKind
+	) => {
+		const view = viewRef.current
+		if (view === null || readOnly) {
+			return
+		}
+		if (guardKind !== undefined) {
+			armInputGuard(guardKind)
+		}
+		dismissedTriggerKeyRef.current = null
+		setAutocomplete(null)
+		suppressImmediateRetriggerRef.current = true
+		try {
+			const insertText = item.insertText.endsWith(" ")
+				? item.insertText
+				: `${item.insertText} `
+			view.dispatch({
+				changes: {
+					from: match.replaceFrom,
+					to: match.replaceTo,
+					insert: insertText
+				},
+				selection: { anchor: match.replaceFrom + insertText.length },
+				scrollIntoView: true,
+				userEvent: "input"
+			})
+			view.focus()
+			onMentionSelectRef.current?.(item)
+		} finally {
+			suppressImmediateRetriggerRef.current = false
+		}
 	}
 
 	const acceptAutocompleteCommand = (
@@ -823,6 +1146,7 @@ export function StemMarkdownEditor({
 		}
 		dismissedTriggerKeyRef.current = null
 		setAutocomplete(null)
+		setRecentFormulaIds(recordRecentFormulaId(command.id))
 		// Prevent a just-accepted 0-slot command (e.g. \infty) from re-opening its own popup.
 		suppressImmediateRetriggerRef.current = true
 		try {
@@ -844,10 +1168,16 @@ export function StemMarkdownEditor({
 		isOpen: () => autocompleteStateRef.current !== null,
 		move: (delta) => {
 			setAutocomplete((prev) => {
-				if (prev === null || prev.items.length === 0) {
+				if (prev === null) {
 					return prev
 				}
-				const count = prev.items.length
+				const count =
+					prev.match.kind === "mention"
+						? prev.mentionItems.length
+						: prev.items.length
+				if (count === 0) {
+					return prev
+				}
 				const nextIndex = (((prev.activeIndex + delta) % count) + count) % count
 				return { ...prev, activeIndex: nextIndex }
 			})
@@ -856,6 +1186,14 @@ export function StemMarkdownEditor({
 			const current = autocompleteStateRef.current
 			if (current === null) {
 				return false
+			}
+			if (current.match.kind === "mention") {
+				const pickedMention = current.mentionItems[current.activeIndex]
+				if (pickedMention === undefined) {
+					return false
+				}
+				acceptAutocompleteMention(pickedMention, current.match, guardKind)
+				return true
 			}
 			const picked = current.items[current.activeIndex]
 			if (picked === undefined) {
@@ -868,6 +1206,14 @@ export function StemMarkdownEditor({
 			const current = autocompleteStateRef.current
 			if (current === null) {
 				return false
+			}
+			if (current.match.kind === "mention") {
+				const pickedMention = current.mentionItems[index]
+				if (pickedMention === undefined) {
+					return false
+				}
+				acceptAutocompleteMention(pickedMention, current.match, guardKind)
+				return true
 			}
 			const picked = current.items[index]
 			if (picked === undefined) {
@@ -885,18 +1231,59 @@ export function StemMarkdownEditor({
 		}
 	}
 
-	const buildGuardedStemKeymap = (): ReadonlyArray<KeyBinding> =>
-		stemMarkdownKeymap().map((binding) => {
+	const buildGuardedStemKeymap = (): ReadonlyArray<KeyBinding> => {
+		const extraBindings: Array<KeyBinding> = [
+			{
+				key: "Ctrl-Space",
+				run: (target) => openContextMenuRef.current(target)
+			},
+			{
+				key: "Alt-Space",
+				run: (target) => openContextMenuRef.current(target)
+			},
+			{
+				key: "Mod-Enter",
+				run: () => {
+					if (onSubmitRef.current !== undefined) {
+						onSubmitRef.current()
+						return true
+					}
+					return false
+				}
+			},
+			{
+				key: "Enter",
+				run: () => {
+					if (autocompleteKeyControllerRef.current.isOpen()) {
+						return false
+					}
+					if (submitOnEnterRef.current) {
+						onSubmitRef.current?.()
+						return true
+					}
+					return variantRef.current === "inline"
+				}
+			}
+		]
+		const guarded = stemMarkdownKeymap().map((binding) => {
 			if (
-				(binding.key === "Shift-Enter" || binding.key === "Shift-Space") &&
+				(binding.key === "Shift-Enter" ||
+					binding.key === "Shift-Space" ||
+					binding.key === "Alt-v" ||
+					binding.key === "Alt-w" ||
+					binding.key === "Alt-b") &&
 				binding.run !== undefined
 			) {
 				const originalRun = binding.run
 				const guardKind: PendingInputGuardKind =
-					binding.key === "Shift-Enter" ? "newline" : "space"
+					binding.key === "Shift-Enter"
+						? "newline"
+						: binding.key === "Shift-Space"
+							? "space"
+							: "shortcut-char"
 				return {
 					...binding,
-					run: (target) => {
+					run: (target: EditorView) => {
 						const handled = originalRun(target)
 						if (handled) {
 							armInputGuard(guardKind)
@@ -907,6 +1294,8 @@ export function StemMarkdownEditor({
 			}
 			return binding
 		})
+		return [...extraBindings, ...guarded]
+	}
 
 	const buildState = (doc: string): EditorState =>
 		EditorState.create({
@@ -931,8 +1320,6 @@ export function StemMarkdownEditor({
 				),
 				Prec.high(keymap.of(buildGuardedStemKeymap())),
 				keymap.of([...defaultKeymap, ...historyKeymap]),
-				// Webviews and macOS Option+digit can still emit trailing beforeinput/DOM edits
-				// after handled Enter/Shift+Enter/Shift+Space keydown; swallow that single edit.
 				Prec.highest(
 					EditorView.domEventHandlers({
 						beforeinput: (event) => {
@@ -970,15 +1357,24 @@ export function StemMarkdownEditor({
 					pendingInputGuardRef.current = null
 					return false
 				}),
+				createCorcaMathInputHandler(),
 				EditorView.editable.of(!readOnly),
 				EditorState.readOnly.of(readOnly),
+				EditorView.editorAttributes.of({
+					class:
+						variant === "inline"
+							? "cm-stem-inline-variant"
+							: variant === "composer"
+								? "cm-stem-composer-variant"
+								: "cm-stem-document-variant"
+				}),
 				EditorView.contentAttributes.of({
 					"aria-label": resolvedAriaLabel,
 					spellcheck: "false"
 				}),
 				EditorView.updateListener.of((update) => {
 					if (update.docChanged && !suppressChangeRef.current) {
-						const next = update.state.doc.toString()
+						const next = getCachedDocAnalysis(update.state.doc).text
 						lastEmittedRef.current = next
 						onChangeRef.current(next)
 					}
@@ -987,6 +1383,17 @@ export function StemMarkdownEditor({
 					}
 				}),
 				EditorView.domEventHandlers({
+					contextmenu: (event, view) => {
+						if (readOnly) {
+							return false
+						}
+						event.preventDefault()
+						openContextMenuRef.current(view, {
+							left: event.clientX,
+							top: event.clientY
+						})
+						return true
+					},
 					blur: () => {
 						setAutocomplete(null)
 						onBlurRef.current?.()
@@ -1011,6 +1418,9 @@ export function StemMarkdownEditor({
 		viewRef.current = view
 		setIsEditorMounted(true)
 		syncEditorContext(view)
+		if (autoFocus && !readOnly) {
+			view.focus()
+		}
 
 		return () => {
 			view.destroy()
@@ -1018,21 +1428,37 @@ export function StemMarkdownEditor({
 			mountedDocIdRef.current = null
 			setIsEditorMounted(false)
 			setActiveMatrix(null)
+			setActiveFormula(null)
+			setActiveDiagnostic(null)
 			setAutocomplete(null)
+			setContextMenuPosition(null)
 		}
-	}, [docId, readOnly, resolvedPlaceholder, resolvedAriaLabel])
+	}, [docId, readOnly, resolvedPlaceholder, resolvedAriaLabel, variant])
+
+	useLayoutEffect(() => {
+		const view = viewRef.current
+		const container = mountRef.current
+		if (view === null || container === null) {
+			return
+		}
+		if (view.dom.parentNode !== container) {
+			container.appendChild(view.dom)
+		}
+	}, [isSplitPreviewOpen, composerTab, variant])
 
 	useEffect(() => {
 		const view = viewRef.current
 		if (view === null || mountedDocIdRef.current !== docId) {
 			return
 		}
-		const currentDoc = view.state.doc.toString()
 		if (
-			value === currentDoc ||
 			value === lastEmittedRef.current ||
 			value.trim() === lastEmittedRef.current.trim()
 		) {
+			return
+		}
+		const currentDoc = getCachedDocAnalysis(view.state.doc).text
+		if (value === currentDoc) {
 			return
 		}
 		suppressChangeRef.current = true
@@ -1061,13 +1487,16 @@ export function StemMarkdownEditor({
 			contentDom.removeAttribute("aria-expanded")
 			return
 		}
-		const activeCmd = autocomplete.items[autocomplete.activeIndex]
+		const activeId =
+			autocomplete.match.kind === "mention"
+				? autocomplete.mentionItems[autocomplete.activeIndex]?.id
+				: autocomplete.items[autocomplete.activeIndex]?.id
 		contentDom.setAttribute("aria-controls", listboxId)
 		contentDom.setAttribute("aria-expanded", "true")
-		if (activeCmd !== undefined) {
+		if (activeId !== undefined) {
 			contentDom.setAttribute(
 				"aria-activedescendant",
-				`${autocompleteBaseId}-opt-${activeCmd.id}`
+				`${autocompleteBaseId}-opt-${activeId}`
 			)
 		} else {
 			contentDom.removeAttribute("aria-activedescendant")
@@ -1079,6 +1508,9 @@ export function StemMarkdownEditor({
 		if (view === null || readOnly) {
 			return
 		}
+		if (snippet.commandId !== undefined) {
+			setRecentFormulaIds(recordRecentFormulaId(snippet.commandId))
+		}
 		insertStemSnippet(view, snippet)
 	}
 
@@ -1088,6 +1520,7 @@ export function StemMarkdownEditor({
 			return
 		}
 		setIsFormulaPaletteOpen(false)
+		setRecentFormulaIds(recordRecentFormulaId(command.id))
 		insertStemMathCommand(view, command)
 	}
 
@@ -1102,7 +1535,7 @@ export function StemMarkdownEditor({
 			return
 		}
 		const liveCtx = parseMatrixAtCursor(
-			view.state.doc.toString(),
+			getCachedDocAnalysis(view.state.doc).text,
 			view.state.selection.main.head
 		)
 		if (liveCtx === null) {
@@ -1111,35 +1544,295 @@ export function StemMarkdownEditor({
 		applyMatrixTransform(view, transform(liveCtx), focusEditor)
 	}
 
-	const paletteCommands = STEM_MATH_COMMANDS.filter(
-		(cmd) =>
-			cmd.category === paletteCategory && cmd.excludeFromPalette !== true
-	)
-	const displayMathCommand = getStemMathCommandById("display-math")
+	const handleContextMenuAction = (actionId: string) => {
+		const view = viewRef.current
+		if (view === null || readOnly || !isContextActionId(actionId)) {
+			return
+		}
+		applyStemContextTransform(view, actionId, locale)
+	}
 
-	const primaryMathSnippets = PRIMARY_STEM_MARKDOWN_SNIPPETS.filter(
-		(snippet) => snippet.toolbarGroup === "math"
-	)
-	const primaryCalculusSnippets = PRIMARY_STEM_MARKDOWN_SNIPPETS.filter(
-		(snippet) => snippet.toolbarGroup !== "math"
+	const contextMenuItems = useMemo<ReadonlyArray<UiEditorCommandItem>>(
+		() =>
+			STEM_EDITOR_CONTEXT_ACTIONS.map((action) => ({
+				id: action.id,
+				group: action.group[locale],
+				label: action.label[locale],
+				description: action.description[locale],
+				badge: action.badge,
+				shortcut: action.shortcut,
+				keywords: action.keywords
+			})),
+		[locale]
 	)
 
-	const autocompletePortalTarget = isEditorMounted
-		? (resolvePortalElement(portalContainer) ??
-			globalThis.document?.body ??
-			null)
-		: null
+	const paletteCategories = useMemo(
+		() =>
+			STEM_MATH_CATEGORY_ORDER.map((category) => ({
+				id: category,
+				label: categoryLabels[category],
+				accentClassName: STEM_MATH_CATEGORY_ACCENT[category]
+			})),
+		[categoryLabels]
+	)
+
+	const paletteItems = useMemo<ReadonlyArray<UiMathPaletteItem>>(
+		() =>
+			STEM_MATH_COMMANDS.filter((cmd) => cmd.excludeFromPalette !== true).map(
+				(cmd) => ({
+					id: cmd.id,
+					category: cmd.category,
+					label: cmd.label[locale],
+					badge: cmd.previewGlyph,
+					description: cmd.signature,
+					keywords: [
+						cmd.id,
+						cmd.label.vi,
+						cmd.label.en,
+						cmd.signature,
+						cmd.previewGlyph,
+						...cmd.triggers,
+						...(cmd.keywords ?? [])
+					]
+				})
+			),
+		[locale]
+	)
+
+	const deferredPreviewValue = useDeferredValue(value)
+	const renderedActiveFormula = useMemo(
+		() =>
+			activeFormula !== null && activeFormula.length > 0
+				? renderFormattedLatexNodes(activeFormula, "live-bar")
+				: null,
+		[activeFormula]
+	)
+
+	const renderPreviewPane = () => (
+		<div
+			data-slot="stem-editor-live-preview"
+			className="min-h-0 flex-1 overflow-auto bg-background px-4 py-3 text-sm"
+		>
+			{deferredPreviewValue.trim().length === 0 ? (
+				<p className="text-xs text-muted-foreground">{copy.previewEmptyLabel}</p>
+			) : previewMode === "comark" ? (
+				<ComarkMarkdownRenderer markdown={deferredPreviewValue} locale={locale} />
+			) : (
+				<StemMarkdownRenderer markdown={deferredPreviewValue} />
+			)}
+		</div>
+	)
+
+	const renderPalettePopover = () =>
+		isFormulaPaletteOpen ? (
+			<Popover
+				open={isFormulaPaletteOpen}
+				onOpenChange={(nextOpen) => {
+					setIsFormulaPaletteOpen(nextOpen)
+				}}
+			>
+				<PopoverPortal container={portalContainer ?? undefined}>
+					<PopoverPositioner
+						anchor={paletteTriggerRef.current}
+						align="end"
+						side="bottom"
+						sideOffset={6}
+					>
+						<PopoverPopup
+							data-slot="stem-formula-palette-popover"
+							className="w-[min(420px,calc(100vw-20px))] overflow-hidden p-2.5"
+						>
+							<UiMathPalette
+								categories={paletteCategories}
+								items={paletteItems}
+								recentIds={recentFormulaIds}
+								activeCategory={paletteCategory}
+								onCategoryChange={(nextCategory) => {
+									if (isStemMathCategory(nextCategory)) {
+										setPaletteCategory(nextCategory)
+									}
+								}}
+								onSelect={(item) => {
+									const cmd = getStemMathCommandById(item.id)
+									if (cmd !== undefined) {
+										handlePaletteInsert(cmd)
+									}
+								}}
+								onClose={() => setIsFormulaPaletteOpen(false)}
+								searchPlaceholder={copy.paletteSearchPlaceholder}
+								searchAriaLabel={copy.paletteSearchAriaLabel}
+								categoryAriaLabel={copy.formulasButton}
+								recentLabel={copy.paletteRecentLabel}
+								emptyLabel={copy.paletteEmptyLabel}
+								columns={2}
+								searchDataSlot="stem-math-palette-search"
+								categoryControlId="stem-palette-categories"
+								getCategoryDataItemId={(categoryId) =>
+									`stem-palette-category-${categoryId}`
+								}
+								getItemDataSlot={(item) => `stem-palette-cmd-${item.id}`}
+								pinnedHeader={
+									DISPLAY_MATH_COMMAND !== undefined ? (
+										<button
+											type="button"
+											data-slot="stem-palette-cmd-display-math"
+											onMouseDown={(event) => {
+												event.preventDefault()
+											}}
+											onClick={() => handlePaletteInsert(DISPLAY_MATH_COMMAND)}
+											className="flex w-full min-w-0 items-center gap-2 rounded-sm border border-border/75 bg-background px-2 py-1.5 text-left transition-colors hover:border-primary-border/70 hover:bg-primary/6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+										>
+											<span
+												data-slot="stem-palette-glyph-box"
+												className="flex h-7 w-[4rem] shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border/60 bg-muted/35 px-1 text-foreground"
+											>
+												<StemMathPreviewGlyph command={DISPLAY_MATH_COMMAND} />
+											</span>
+											<span className="min-w-0 flex-1">
+												<span className="block truncate text-[11px] font-medium text-foreground">
+													{DISPLAY_MATH_COMMAND.label[locale]}
+												</span>
+												<span className="block truncate font-mono text-[10px] text-muted-foreground">
+													{DISPLAY_MATH_COMMAND.signature}
+												</span>
+											</span>
+										</button>
+									) : undefined
+								}
+								renderItemContent={(item) => {
+									const cmd = getStemMathCommandById(item.id)
+									if (cmd === undefined) {
+										return <span>{item.label}</span>
+									}
+									return (
+										<>
+											<span
+												data-slot="stem-palette-glyph-box"
+												className="flex h-8 w-[4rem] shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border/60 bg-muted/35 px-1 text-foreground"
+											>
+												<StemMathPreviewGlyph command={cmd} />
+											</span>
+											<span className="min-w-0 flex-1">
+												<span className="block truncate text-[11px] font-medium text-foreground">
+													{cmd.label[locale]}
+												</span>
+												<span className="block truncate font-mono text-[10px] text-muted-foreground">
+													{cmd.signature}
+												</span>
+											</span>
+										</>
+									)
+								}}
+							/>
+						</PopoverPopup>
+					</PopoverPositioner>
+				</PopoverPortal>
+			</Popover>
+		) : null
+
+	const renderLiveFormulaBar = () =>
+		!readOnly &&
+		(activeDiagnostic !== null || renderedActiveFormula !== null) ? (
+			<div
+				data-slot="stem-live-formula-bar"
+				className={cn(
+					"pointer-events-none absolute z-20 flex flex-wrap items-center gap-2 rounded border-2 px-2.5 py-1 text-xs elevate",
+					variant === "document"
+						? "right-3 bottom-8 max-w-[min(92%,36rem)]"
+						: "top-full right-0 left-0 mt-1",
+					activeDiagnostic !== null
+						? "border-destructive bg-popover text-destructive"
+						: "border-primary-border bg-popover text-popover-foreground"
+				)}
+			>
+				{activeDiagnostic !== null ? (
+					<span className="inline-flex items-center gap-1.5 font-medium">
+						<AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+						<span>{activeDiagnostic.message[locale]}</span>
+					</span>
+				) : (
+					<span className="inline-flex min-w-0 items-center gap-2">
+						<span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+							{copy.livePreviewLabel}
+						</span>
+						<span className="overflow-x-auto font-serif text-sm font-medium">
+							{renderedActiveFormula}
+						</span>
+					</span>
+				)}
+			</div>
+		) : null
+
+	const editorMountElement = (
+		<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+			{!isEditorMounted ? (
+				<pre
+					data-slot="stem-markdown-editor-ssr-fallback"
+					aria-label={resolvedAriaLabel}
+					className={cn(
+						"m-0 flex-1 overflow-auto font-sans text-sm leading-relaxed whitespace-pre-wrap",
+						variant === "inline"
+							? "min-h-[36px] px-2.5 py-2"
+							: variant === "composer"
+								? "min-h-[96px] px-3.5 py-2.5"
+								: "px-5 py-4",
+						value.length > 0 ? "text-foreground" : "text-muted-foreground"
+					)}
+				>
+					{value.length > 0 ? value : resolvedPlaceholder}
+				</pre>
+			) : null}
+
+			<div
+				ref={mountRef}
+				data-slot="stem-markdown-editor-surface"
+				data-variant={variant}
+				data-has-value={value.length > 0 ? "true" : "false"}
+				className={cn(
+					"min-h-0 flex-1 overflow-hidden",
+					variant === "inline" && "cm-stem-inline-variant min-h-[36px] pr-9",
+					variant === "composer" && "cm-stem-composer-variant min-h-[96px]",
+					!isEditorMounted && "hidden",
+					surfaceClassName
+				)}
+			/>
+
+			{variant === "inline" && !readOnly ? (
+				<button
+					ref={paletteTriggerRef}
+					type="button"
+					data-slot="stem-formula-palette-trigger"
+					data-open={isFormulaPaletteOpen ? "true" : "false"}
+					aria-label={copy.formulasAriaLabel}
+					aria-expanded={isFormulaPaletteOpen}
+					aria-haspopup="dialog"
+					onMouseDown={(event) => event.preventDefault()}
+					onClick={() => setIsFormulaPaletteOpen((open) => !open)}
+					className={cn(
+						"absolute top-1.5 right-1.5 inline-flex h-6 items-center justify-center rounded-sm border px-1.5 font-serif text-[11px] font-semibold italic transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
+						isFormulaPaletteOpen
+							? "border-primary-border bg-primary/15 text-foreground"
+							: "border-border bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground"
+					)}
+				>
+					fx
+				</button>
+			) : null}
+		</div>
+	)
 
 	return (
 		<div
 			data-slot="stem-markdown-editor"
 			data-doc-id={docId}
+			data-variant={variant}
 			className={cn(
-				"flex min-h-0 flex-1 flex-col overflow-hidden bg-background",
+				"relative flex min-h-0 flex-1 flex-col bg-background",
+				variant !== "document" && "rounded border-2 border-border",
 				className
 			)}
 		>
-			{!readOnly ? (
+			{!readOnly && variant !== "inline" ? (
 				<div
 					data-slot="stem-markdown-editor-toolbar"
 					className="flex shrink-0 items-center border-y border-border/70 bg-muted/25 px-2.5 py-1.5"
@@ -1150,7 +1843,7 @@ export function StemMarkdownEditor({
 						dataSlot="stem-markdown-editor-toolbar"
 						className="flex w-full flex-wrap items-center gap-0.5"
 					>
-						{primaryMathSnippets.map((snippet) => {
+						{PRIMARY_MATH_SNIPPETS.map((snippet) => {
 							const snippetTitle = getSnippetTitle(snippet, locale)
 							return (
 								<UiToolbar.Button
@@ -1169,173 +1862,131 @@ export function StemMarkdownEditor({
 							)
 						})}
 
-						<UiToolbar.Separator className="mx-0.5 h-3.5 w-px bg-border/80" />
-
-						{primaryCalculusSnippets.map((snippet) => {
-							const snippetTitle = getSnippetTitle(snippet, locale)
-							return (
-								<UiToolbar.Button
-									key={snippet.id}
-									dataSlot={`stem-snippet-${snippet.id}`}
-									title={snippetTitle}
-									aria-label={snippetTitle}
-									onMouseDown={(event) => {
-										event.preventDefault()
-									}}
-									onClick={() => handleSnippetClick(snippet)}
-									className="inline-flex h-7 w-[26px] shrink-0 items-center justify-center rounded-sm border border-transparent px-0 text-muted-foreground transition-colors hover:border-border/80 hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border active:bg-muted/70"
-								>
-									{renderToolbarSnippetLabel(snippet)}
-								</UiToolbar.Button>
-							)
-						})}
+						{variant === "document" ? (
+							<>
+								<UiToolbar.Separator className="mx-0.5 h-3.5 w-px bg-border/80" />
+								{PRIMARY_CALCULUS_SNIPPETS.map((snippet) => {
+									const snippetTitle = getSnippetTitle(snippet, locale)
+									return (
+										<UiToolbar.Button
+											key={snippet.id}
+											dataSlot={`stem-snippet-${snippet.id}`}
+											title={snippetTitle}
+											aria-label={snippetTitle}
+											onMouseDown={(event) => {
+												event.preventDefault()
+											}}
+											onClick={() => handleSnippetClick(snippet)}
+											className="inline-flex h-7 w-[26px] shrink-0 items-center justify-center rounded-sm border border-transparent px-0 text-muted-foreground transition-colors hover:border-border/80 hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border active:bg-muted/70"
+										>
+											{renderToolbarSnippetLabel(snippet)}
+										</UiToolbar.Button>
+									)
+								})}
+							</>
+						) : null}
 
 						<UiToolbar.Button
-							ref={paletteTriggerRef}
-							dataSlot="stem-formula-palette-trigger"
-							data-open={isFormulaPaletteOpen ? "true" : "false"}
-							aria-label={copy.formulasAriaLabel}
-							aria-expanded={isFormulaPaletteOpen}
-							aria-haspopup="dialog"
+							dataSlot="stem-context-menu-trigger"
+							title={copy.contextMenuButtonTitle}
+							aria-label={copy.contextMenuButtonTitle}
 							onMouseDown={(event) => {
 								event.preventDefault()
 							}}
-							onClick={() => setIsFormulaPaletteOpen((open) => !open)}
-							className={cn(
-								"ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-sm border px-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
-								isFormulaPaletteOpen
-									? "border-primary-border bg-primary/12 font-semibold text-foreground"
-									: "border-border/90 bg-background font-medium text-foreground hover:border-primary-border/60 hover:bg-primary/6"
-							)}
+							onClick={() => {
+								if (viewRef.current) {
+									openContextMenuAtCursor(viewRef.current)
+								}
+							}}
+							className="inline-flex h-7 w-[26px] shrink-0 items-center justify-center rounded-sm border border-transparent px-0 text-muted-foreground transition-colors hover:border-border/80 hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
 						>
-							<Plus className="size-3 text-primary-border" aria-hidden="true" />
-							<span>{copy.formulasButton}</span>
-							<ChevronDown
-								aria-hidden="true"
-								className={cn(
-									"size-2.5 text-muted-foreground transition-transform duration-150",
-									isFormulaPaletteOpen && "rotate-180 text-foreground"
-								)}
-							/>
+							<Sparkles className="size-3.5" aria-hidden="true" />
 						</UiToolbar.Button>
-					</UiToolbar.Root>
 
-					{isFormulaPaletteOpen ? (
-						<Popover
-							open={isFormulaPaletteOpen}
-							onOpenChange={setIsFormulaPaletteOpen}
-						>
-							<PopoverPortal container={portalContainer ?? undefined}>
-								<PopoverPositioner
-									anchor={paletteTriggerRef.current}
-									align="end"
-									side="bottom"
-									sideOffset={6}
+						<div className="ml-auto flex items-center gap-1.5">
+							{variant === "composer" ? (
+								<UiSegmentedControl.Root
+									aria-label={copy.previewTab}
+									value={composerTab}
+									onValueChange={(next) => {
+										if (next === "write" || next === "preview") {
+											setComposerTab(next)
+										}
+									}}
+									className="border border-border bg-background p-0.5 shadow-none"
 								>
-									<PopoverPopup
-										data-slot="stem-formula-palette-popover"
-										className="w-[min(400px,calc(100vw-20px))] overflow-hidden p-0"
+									<UiSegmentedControl.Item
+										value="write"
+										className="h-5 px-2 py-0 text-[10px]"
 									>
-										<UiSegmentedControl.Root
-											aria-label={copy.formulasButton}
-											dataControlId="stem-palette-categories"
-											value={paletteCategory}
-											onValueChange={(nextCategory) => {
-												if (
-													nextCategory !== null &&
-													isStemMathCategory(nextCategory)
-												) {
-													setPaletteCategory(nextCategory)
-												}
-											}}
-											className="flex w-full flex-wrap gap-1 rounded-none border-0 border-b border-border/80 bg-muted/35 p-2 shadow-none"
-										>
-											{STEM_MATH_CATEGORY_ORDER.map((category) => (
-												<UiSegmentedControl.Item
-													key={category}
-													value={category}
-													dataItemId={`stem-palette-category-${category}`}
-													className="inline-flex items-center gap-1.5 rounded-sm border border-transparent bg-transparent px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-offset-0 data-[checked]:border-border data-[checked]:bg-background data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:hover:bg-background"
-												>
-													<span
-														aria-hidden="true"
-														className={cn(
-															"inline-block size-1.5 rounded-full",
-															STEM_MATH_CATEGORY_ACCENT[category]
-														)}
-													/>
-													<span>{categoryLabels[category]}</span>
-												</UiSegmentedControl.Item>
-											))}
-										</UiSegmentedControl.Root>
-										{displayMathCommand !== undefined ? (
-											<div className="border-b border-border/80 bg-muted/20 px-2.5 py-2">
-												<button
-													type="button"
-													data-slot="stem-palette-cmd-display-math"
-													onMouseDown={(event) => {
-														event.preventDefault()
-													}}
-													onClick={() =>
-														handlePaletteInsert(displayMathCommand)
-													}
-													className="flex w-full min-w-0 items-center gap-2 rounded-sm border border-border/75 bg-background px-2 py-1.5 text-left transition-colors hover:border-primary-border/70 hover:bg-primary/6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
-												>
-													<span
-														data-slot="stem-palette-glyph-box"
-														className="flex h-7 w-[4rem] shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border/60 bg-muted/35 px-1 text-foreground"
-													>
-														<StemMathPreviewGlyph
-															command={displayMathCommand}
-														/>
-													</span>
-													<span className="min-w-0 flex-1">
-														<span className="block truncate text-[11px] font-medium text-foreground">
-															{displayMathCommand.label[locale]}
-														</span>
-														<span className="block truncate font-mono text-[10px] text-muted-foreground">
-															{displayMathCommand.signature}
-														</span>
-													</span>
-												</button>
-											</div>
-										) : null}
-										<div className="grid max-h-68 grid-cols-2 gap-1.5 overflow-y-auto p-2.5">
-											{paletteCommands.map((cmd) => (
-												<button
-													key={cmd.id}
-													type="button"
-													data-slot={`stem-palette-cmd-${cmd.id}`}
-													onMouseDown={(event) => {
-														event.preventDefault()
-													}}
-													onClick={() => handlePaletteInsert(cmd)}
-													className="flex min-w-0 items-center gap-2 rounded-sm border border-border/75 bg-background px-2 py-1.5 text-left transition-colors hover:border-primary-border/70 hover:bg-primary/6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
-												>
-													<span
-														data-slot="stem-palette-glyph-box"
-														className="flex h-8 w-[4rem] shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border/60 bg-muted/35 px-1 text-foreground"
-													>
-														<StemMathPreviewGlyph command={cmd} />
-													</span>
-													<span className="min-w-0 flex-1">
-														<span className="block truncate text-[11px] font-medium text-foreground">
-															{cmd.label[locale]}
-														</span>
-														<span className="block truncate font-mono text-[10px] text-muted-foreground">
-															{cmd.signature}
-														</span>
-													</span>
-												</button>
-											))}
-										</div>
-									</PopoverPopup>
-								</PopoverPositioner>
-							</PopoverPortal>
-						</Popover>
-					) : null}
+										<PenLine className="size-2.5" aria-hidden="true" />
+										<span>{copy.writeTab}</span>
+									</UiSegmentedControl.Item>
+									<UiSegmentedControl.Item
+										value="preview"
+										className="h-5 px-2 py-0 text-[10px]"
+									>
+										<Eye className="size-2.5" aria-hidden="true" />
+										<span>{copy.previewTab}</span>
+									</UiSegmentedControl.Item>
+								</UiSegmentedControl.Root>
+							) : null}
+
+							{variant === "document" && enableSplitPreview ? (
+								<UiToolbar.Button
+									dataSlot="stem-split-preview-toggle"
+									aria-pressed={isSplitPreviewOpen}
+									title={copy.splitPreviewLabel}
+									aria-label={copy.splitPreviewLabel}
+									onMouseDown={(event) => event.preventDefault()}
+									onClick={() => setIsSplitPreviewOpen((open) => !open)}
+									className={cn(
+										"inline-flex h-7 shrink-0 items-center gap-1 rounded-sm border px-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
+										isSplitPreviewOpen
+											? "border-primary-border bg-primary/12 font-semibold text-foreground"
+											: "border-border/90 bg-background font-medium text-foreground hover:border-primary-border/60"
+									)}
+								>
+									<Columns2 className="size-3" aria-hidden="true" />
+									<span>{copy.previewTab}</span>
+								</UiToolbar.Button>
+							) : null}
+
+							<UiToolbar.Button
+								ref={paletteTriggerRef}
+								dataSlot="stem-formula-palette-trigger"
+								data-open={isFormulaPaletteOpen ? "true" : "false"}
+								aria-label={copy.formulasAriaLabel}
+								aria-expanded={isFormulaPaletteOpen}
+								aria-haspopup="dialog"
+								onMouseDown={(event) => {
+									event.preventDefault()
+								}}
+								onClick={() => setIsFormulaPaletteOpen((open) => !open)}
+								className={cn(
+									"inline-flex h-7 shrink-0 items-center gap-1 rounded-sm border px-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
+									isFormulaPaletteOpen
+										? "border-primary-border bg-primary/12 font-semibold text-foreground"
+										: "border-border/90 bg-background font-medium text-foreground hover:border-primary-border/60 hover:bg-primary/6"
+								)}
+							>
+								<Plus className="size-3 text-primary-border" aria-hidden="true" />
+								<span>{copy.formulasButton}</span>
+								<ChevronDown
+									aria-hidden="true"
+									className={cn(
+										"size-2.5 text-muted-foreground transition-transform duration-150",
+										isFormulaPaletteOpen && "rotate-180 text-foreground"
+									)}
+								/>
+							</UiToolbar.Button>
+						</div>
+					</UiToolbar.Root>
 				</div>
 			) : null}
+
+			{renderPalettePopover()}
+			{renderLiveFormulaBar()}
 
 			{!readOnly && activeMatrix !== null ? (
 				<div
@@ -1461,30 +2112,53 @@ export function StemMarkdownEditor({
 				</div>
 			) : null}
 
-			{!isEditorMounted ? (
-				<pre
-					data-slot="stem-markdown-editor-ssr-fallback"
-					aria-label={resolvedAriaLabel}
-					className={cn(
-						"m-0 flex-1 overflow-auto px-5 py-4 font-sans text-sm leading-relaxed whitespace-pre-wrap",
-						value.length > 0 ? "text-foreground" : "text-muted-foreground"
-					)}
+			{variant === "composer" ? (
+				<>
+					<div
+						className={cn(
+							"flex min-h-0 flex-1 flex-col",
+							composerTab === "preview" && "hidden"
+						)}
+					>
+						{editorMountElement}
+					</div>
+					{composerTab === "preview" ? renderPreviewPane() : null}
+				</>
+			) : variant === "document" && isSplitPreviewOpen ? (
+				<ResizablePanelGroup
+					orientation="horizontal"
+					className="min-h-0 flex-1"
 				>
-					{value.length > 0 ? value : resolvedPlaceholder}
-				</pre>
+					<ResizablePanel
+						defaultSize="52%"
+						minSize="30%"
+						className="flex min-h-0 flex-col"
+					>
+						{editorMountElement}
+					</ResizablePanel>
+					<ResizableHandle withHandle />
+					<ResizablePanel
+						defaultSize="48%"
+						minSize="28%"
+						className="flex min-h-0 flex-col"
+					>
+						{renderPreviewPane()}
+					</ResizablePanel>
+				</ResizablePanelGroup>
+			) : (
+				editorMountElement
+			)}
+
+			{footerExtra ? (
+				<div
+					data-slot="stem-editor-footer-extra"
+					className="shrink-0 border-t border-border/60 bg-muted/15 px-2.5 py-1.5"
+				>
+					{footerExtra}
+				</div>
 			) : null}
 
-			<div
-				ref={mountRef}
-				data-slot="stem-markdown-editor-surface"
-				data-has-value={value.length > 0 ? "true" : "false"}
-				className={cn(
-					"min-h-0 flex-1 overflow-hidden",
-					!isEditorMounted && "hidden"
-				)}
-			/>
-
-			{!readOnly ? (
+			{!readOnly && variant === "document" ? (
 				<div
 					data-slot="stem-editor-shortcut-hint"
 					className="min-w-0 shrink-0 truncate border-t border-border/60 bg-muted/20 px-4 py-1 text-[11px] text-muted-foreground"
@@ -1493,107 +2167,158 @@ export function StemMarkdownEditor({
 				</div>
 			) : null}
 
-			{autocomplete !== null && autocompletePortalTarget !== null
-				? createPortal(
-						<div
-							id={listboxId}
-							data-slot="stem-math-autocomplete-popup"
-							role="listbox"
-							aria-label={copy.autocompleteAriaLabel}
-							style={{
-								position: "fixed",
-								left: `${autocomplete.position.left}px`,
-								top: `${autocomplete.position.top}px`,
-								width: `${autocomplete.position.width}px`
-							}}
-							className="z-[130] max-h-72 overflow-y-auto rounded border-2 border-border bg-popover p-1 text-popover-foreground elevate"
-						>
-							{autocomplete.items.map((cmd, index) => {
-								const isActive = index === autocomplete.activeIndex
-								const shortcutLabel = isActive
-									? "Enter"
-									: index >= 1 && index <= 5
-										? `Alt+${index + 1}`
-										: null
-								return (
-									<div
-										key={cmd.id}
-										id={`${autocompleteBaseId}-opt-${cmd.id}`}
-										role="option"
-										tabIndex={-1}
-										aria-selected={isActive}
-										data-slot="stem-math-autocomplete-item"
-										data-command-id={cmd.id}
-										onMouseMove={() => {
-											setAutocomplete((prev) =>
-												prev !== null && prev.activeIndex !== index
-													? { ...prev, activeIndex: index }
-													: prev
-											)
-										}}
-										onMouseDown={(event) => {
-											event.preventDefault()
-										}}
-										onClick={() =>
-											acceptAutocompleteCommand(cmd, autocomplete.match)
-										}
-										className={cn(
-											"flex w-full min-w-0 cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1.5 text-left transition-colors",
-											isActive
-												? "bg-primary/15 text-foreground"
-												: "text-popover-foreground hover:bg-muted/60"
-										)}
-									>
-										<span
-											data-slot="stem-autocomplete-glyph-box"
-											className="flex h-8 w-[4.25rem] shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border/70 bg-muted/35 px-1.5 text-foreground"
-										>
-											<StemMathPreviewGlyph command={cmd} />
-										</span>
-										<span className="min-w-0 flex-1">
-											<span className="flex min-w-0 items-center gap-1.5 text-xs leading-tight">
-												<span
-													aria-hidden="true"
-													className={cn(
-														"inline-block size-1.5 shrink-0 rounded-full",
-														STEM_MATH_CATEGORY_ACCENT[cmd.category]
-													)}
-												/>
-												<span className="truncate font-medium text-foreground">
-													{cmd.label[locale]}
-												</span>
-												<span className="shrink-0 text-[10px] text-muted-foreground">
-													· {categoryLabels[cmd.category]}
-												</span>
-											</span>
-											<span
-												data-slot="stem-math-autocomplete-signature"
-												className="mt-0.5 block truncate font-mono text-[10px] text-muted-foreground"
-											>
-												{cmd.signature}
-											</span>
-										</span>
-										{shortcutLabel !== null ? (
-											<Kbd
-												variant="outline"
-												size="sm"
-												className={cn(
-													"h-5 shrink-0 border px-1.5 font-mono text-[10px] shadow-none",
-													isActive
-														? "border-primary-border/70 bg-background font-semibold text-foreground"
-														: "border-border bg-muted/40 font-medium text-muted-foreground"
-												)}
-											>
-												{shortcutLabel}
-											</Kbd>
-										) : null}
+			<UiEditorCommandMenu
+				open={contextMenuPosition !== null}
+				position={contextMenuPosition ?? undefined}
+				items={contextMenuItems}
+				ariaLabel={copy.contextMenuAriaLabel}
+				searchPlaceholder={copy.contextMenuPlaceholder}
+				emptyLabel={copy.contextMenuEmpty}
+				onAction={handleContextMenuAction}
+				onClose={() => {
+					setContextMenuPosition(null)
+					viewRef.current?.focus()
+				}}
+				dataTestId="stem-editor-context-menu"
+			/>
+
+			{autocomplete !== null && isEditorMounted ? (
+				autocomplete.match.kind === "mention" ? (
+					<UiEditorTriggerListbox
+						open
+						id={listboxId}
+						optionIdPrefix={`${autocompleteBaseId}-opt`}
+						dataSlot="stem-math-autocomplete-popup"
+						itemDataSlot="stem-math-autocomplete-item"
+						position={{
+							top: autocomplete.position.top,
+							left: autocomplete.position.left
+						}}
+						widthPx={autocomplete.position.width}
+						ariaLabel={copy.mentionAriaLabel}
+						items={autocomplete.mentionItems}
+						activeIndex={autocomplete.activeIndex}
+						getItemKey={(mention) => mention.id}
+						getItemAttributes={(mention) => ({
+							"data-mention-id": mention.id
+						})}
+						onActiveIndexChange={(index) =>
+							setAutocomplete((prev) =>
+								prev !== null && prev.activeIndex !== index
+									? { ...prev, activeIndex: index }
+									: prev
+							)
+						}
+						onSelect={(mention) =>
+							acceptAutocompleteMention(mention, autocomplete.match)
+						}
+						renderItem={(mention) => (
+							<>
+								<div className="min-w-0">
+									<div className="truncate font-semibold text-foreground">
+										{mention.label}
 									</div>
-								)
-							})}
-						</div>,
-						autocompletePortalTarget
-					)
-				: null}
+									{mention.description ? (
+										<div className="truncate text-[10px] text-muted-foreground">
+											{mention.description}
+										</div>
+									) : null}
+								</div>
+								{mention.badge ? (
+									<span className="shrink-0 rounded-sm border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] font-semibold text-secondary-foreground">
+										{mention.badge}
+									</span>
+								) : null}
+							</>
+						)}
+					/>
+				) : (
+					<UiEditorTriggerListbox
+						open
+						id={listboxId}
+						optionIdPrefix={`${autocompleteBaseId}-opt`}
+						dataSlot="stem-math-autocomplete-popup"
+						itemDataSlot="stem-math-autocomplete-item"
+						position={{
+							top: autocomplete.position.top,
+							left: autocomplete.position.left
+						}}
+						widthPx={autocomplete.position.width}
+						ariaLabel={copy.autocompleteAriaLabel}
+						items={autocomplete.items}
+						activeIndex={autocomplete.activeIndex}
+						getItemKey={(cmd) => cmd.id}
+						getItemAttributes={(cmd) => ({
+							"data-command-id": cmd.id
+						})}
+						onActiveIndexChange={(index) =>
+							setAutocomplete((prev) =>
+								prev !== null && prev.activeIndex !== index
+									? { ...prev, activeIndex: index }
+									: prev
+							)
+						}
+						onSelect={(cmd) =>
+							acceptAutocompleteCommand(cmd, autocomplete.match)
+						}
+						renderItem={(cmd, isActive) => {
+							const itemIndex = autocomplete.items.indexOf(cmd)
+							const shortcutLabel = isActive
+								? "Enter"
+								: itemIndex >= 1 && itemIndex <= 5
+									? `Alt+${itemIndex + 1}`
+									: null
+							return (
+								<>
+									<span
+										data-slot="stem-autocomplete-glyph-box"
+										className="flex h-8 w-[4.25rem] shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border/70 bg-muted/35 px-1.5 text-foreground"
+									>
+										<StemMathPreviewGlyph command={cmd} />
+									</span>
+									<span className="min-w-0 flex-1">
+										<span className="flex min-w-0 items-center gap-1.5 text-xs leading-tight">
+											<span
+												aria-hidden="true"
+												className={cn(
+													"inline-block size-1.5 shrink-0 rounded-full",
+													STEM_MATH_CATEGORY_ACCENT[cmd.category]
+												)}
+											/>
+											<span className="truncate font-medium text-foreground">
+												{cmd.label[locale]}
+											</span>
+											<span className="shrink-0 text-[10px] text-muted-foreground">
+												· {categoryLabels[cmd.category]}
+											</span>
+										</span>
+										<span
+											data-slot="stem-math-autocomplete-signature"
+											className="mt-0.5 block truncate font-mono text-[10px] text-muted-foreground"
+										>
+											{cmd.signature}
+										</span>
+									</span>
+									{shortcutLabel !== null ? (
+										<Kbd
+											variant="outline"
+											size="sm"
+											className={cn(
+												"h-5 shrink-0 border px-1.5 font-mono text-[10px] shadow-none",
+												isActive
+													? "border-primary-border/70 bg-background font-semibold text-foreground"
+													: "border-border bg-muted/40 font-medium text-muted-foreground"
+											)}
+										>
+											{shortcutLabel}
+										</Kbd>
+									) : null}
+								</>
+							)
+						}}
+					/>
+				)
+			) : null}
 		</div>
 	)
 }

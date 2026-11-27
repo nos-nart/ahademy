@@ -292,6 +292,102 @@ export const stemEditorTheme = EditorView.theme({
 		borderInlineStart: "3px solid var(--color-border)",
 		paddingInlineStart: "0.75em",
 		color: "var(--color-muted-foreground)"
+	},
+	".cm-stem-math-valid": {
+		textDecorationLine: "underline",
+		textDecorationStyle: "solid",
+		textDecorationColor:
+			"color-mix(in oklab, var(--color-primary) 55%, transparent)",
+		textUnderlineOffset: "3px"
+	},
+	".cm-stem-math-error": {
+		textDecorationLine: "underline",
+		textDecorationStyle: "wavy",
+		textDecorationColor: "var(--color-destructive)",
+		textUnderlineOffset: "3px"
+	},
+	".cm-stem-boxed": {
+		display: "inline-block",
+		border: "1px solid currentColor",
+		padding: "0 4px",
+		marginInline: "2px",
+		fontStyle: "normal"
+	},
+	".cm-stem-cancel": {
+		textDecorationLine: "line-through",
+		textDecorationColor: "var(--color-destructive)"
+	},
+	".cm-stem-overline": {
+		textDecorationLine: "overline"
+	},
+	".cm-stem-hat": {
+		display: "inline-flex",
+		flexDirection: "column",
+		alignItems: "center",
+		verticalAlign: "baseline",
+		lineHeight: "1"
+	},
+	".cm-stem-hat-mark": {
+		fontSize: "0.68em",
+		lineHeight: "0.65",
+		fontStyle: "normal"
+	},
+	".cm-stem-xarrow": {
+		display: "inline-flex",
+		flexDirection: "column",
+		alignItems: "center",
+		justifyContent: "center",
+		verticalAlign: "middle",
+		marginInline: "3px",
+		lineHeight: "1",
+		fontStyle: "normal"
+	},
+	".cm-stem-xarrow-label": {
+		fontSize: "0.68em",
+		lineHeight: "1.1"
+	},
+	".cm-stem-brace-group": {
+		display: "inline-flex",
+		flexDirection: "column",
+		alignItems: "center",
+		verticalAlign: "middle",
+		marginInline: "2px",
+		fontStyle: "normal"
+	},
+	".cm-stem-brace-over": {
+		borderBottom: "1px solid var(--color-math-delim)",
+		paddingInline: "4px",
+		fontSize: "0.68em",
+		lineHeight: "1.1",
+		color: "var(--color-muted-foreground)"
+	},
+	".cm-stem-brace-under": {
+		borderTop: "1px solid var(--color-math-delim)",
+		paddingInline: "4px",
+		fontSize: "0.68em",
+		lineHeight: "1.1",
+		color: "var(--color-muted-foreground)"
+	},
+	".cm-stem-ce": {
+		fontStyle: "normal",
+		fontWeight: "600",
+		color: "var(--color-foreground)"
+	},
+	".cm-stem-stacked-scripts": {
+		display: "inline-flex",
+		flexDirection: "column",
+		alignItems: "flex-start",
+		verticalAlign: "middle",
+		lineHeight: "0.95",
+		marginInlineStart: "1px",
+		fontSize: "0.7em",
+		fontStyle: "normal"
+	},
+	"&.cm-stem-inline-variant .cm-content": {
+		padding: "7px 10px"
+	},
+	"&.cm-stem-composer-variant .cm-content": {
+		padding: "10px 14px 20px"
 	}
 })
 

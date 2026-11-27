@@ -1,3 +1,5 @@
+import { scoreEditorSearchCandidate } from "../components/ui-editor-overlays"
+
 export type StemLocale = "vi" | "en"
 
 export type StemMathCategory =
@@ -8,6 +10,7 @@ export type StemMathCategory =
 	| "chemistry"
 	| "symbols"
 	| "visual_blocks"
+	| "lesson_blocks"
 
 export type StemMathCommandKind =
 	| "inline-math"
@@ -23,6 +26,8 @@ export type MathCompletionTriggerKind =
 	| "keyword"
 	| "prose-keyword"
 	| "operator"
+	| "slash-block"
+	| "mention"
 
 export interface MathCompletionMatch {
 	readonly kind: MathCompletionTriggerKind
@@ -69,6 +74,7 @@ export interface StemMathCommand {
 	readonly label: Readonly<Record<StemLocale, string>>
 	readonly category: StemMathCategory
 	readonly triggers: ReadonlyArray<string>
+	readonly keywords?: ReadonlyArray<string> | undefined
 	readonly bareProseTriggers?: ReadonlyArray<string> | undefined
 	readonly operatorTrigger?: StemMathOperatorTrigger | undefined
 	readonly previewKind: StemMathPreviewKind
@@ -78,6 +84,7 @@ export interface StemMathCommand {
 	readonly rawTemplate: string
 	readonly wrapBaseToken?: boolean | undefined
 	readonly excludeFromPalette?: boolean | undefined
+	readonly slashBlockOnly?: boolean | undefined
 }
 
 export const STEM_MATH_CATEGORY_ORDER: ReadonlyArray<StemMathCategory> = [
@@ -87,7 +94,8 @@ export const STEM_MATH_CATEGORY_ORDER: ReadonlyArray<StemMathCategory> = [
 	"linear_algebra",
 	"chemistry",
 	"symbols",
-	"visual_blocks"
+	"visual_blocks",
+	"lesson_blocks"
 ]
 
 export const STEM_MATH_CATEGORY_LABELS = {
@@ -98,7 +106,8 @@ export const STEM_MATH_CATEGORY_LABELS = {
 		linear_algebra: "Ma trận",
 		chemistry: "Hóa học",
 		symbols: "Ký hiệu",
-		visual_blocks: "Đồ thị"
+		visual_blocks: "Đồ thị",
+		lesson_blocks: "Khối bài học"
 	},
 	en: {
 		calculus: "Calculus",
@@ -107,7 +116,8 @@ export const STEM_MATH_CATEGORY_LABELS = {
 		linear_algebra: "Linear Algebra",
 		chemistry: "Chemistry",
 		symbols: "Symbols",
-		visual_blocks: "Visual Blocks"
+		visual_blocks: "Visual Blocks",
+		lesson_blocks: "Lesson Blocks"
 	}
 } as const satisfies Record<StemLocale, Record<StemMathCategory, string>>
 
@@ -118,7 +128,8 @@ export const STEM_MATH_CATEGORY_ACCENT = {
 	linear_algebra: "bg-math-var",
 	chemistry: "bg-success",
 	symbols: "bg-math-delim",
-	visual_blocks: "bg-accent-ink"
+	visual_blocks: "bg-accent-ink",
+	lesson_blocks: "bg-primary"
 } as const satisfies Record<StemMathCategory, string>
 
 export const BARE_PROSE_EXCLUDED_WORDS: ReadonlySet<string> = new Set<string>([
@@ -1002,11 +1013,324 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 		triggers: ["chem-2d", "molecule", "smiles"],
 		bareProseTriggers: ["chem-2d"],
 		previewKind: "glyph",
-		previewGlyph: "2D",
+		previewGlyph: "C₂H₅",
 		signature: "```chem-2d",
 		kind: "block",
 		rawTemplate:
 			'```chem-2d\n{"_tag":"chem-2d","smiles":"CCO","label":"Ethanol"}\n```'
+	},
+	{
+		id: "ce",
+		label: { vi: "Phương trình hóa học", en: "Chemical Equation (\\ce)" },
+		category: "chemistry",
+		triggers: ["ce", "chemeq", "reaction"],
+		keywords: ["phương trình hóa học", "phản ứng", "ce"],
+		bareProseTriggers: ["chemeq"],
+		previewKind: "glyph",
+		previewGlyph: "H₂O→",
+		signature: "\\ce{H2O + CO2 -> H2CO3}",
+		kind: "math-atom",
+		rawTemplate: "\\ce{${1:2H2 + O2 -> 2H2O}}"
+	},
+	{
+		id: "xrightarrow",
+		label: { vi: "Mũi tên có điều kiện", en: "Labeled Reaction Arrow" },
+		category: "chemistry",
+		triggers: ["xrightarrow", "xarrow", "rxnarrow"],
+		keywords: ["mũi tên", "xúc tác", "nhiệt độ", "điều kiện"],
+		previewKind: "glyph",
+		previewGlyph: "⟶",
+		signature: "\\xrightarrow[t^\\circ]{xt}",
+		kind: "math-atom",
+		rawTemplate: "\\xrightarrow[${1:t^\\circ}]{${2:\\text{xt}}}"
+	},
+	{
+		id: "boxed",
+		label: { vi: "Đóng khung kết quả", en: "Boxed Answer" },
+		category: "algebra",
+		triggers: ["boxed", "box"],
+		keywords: ["đóng khung", "kết quả", "đáp số"],
+		previewKind: "glyph",
+		previewGlyph: "□",
+		signature: "\\boxed{x = 2}",
+		kind: "math-atom",
+		rawTemplate: "\\boxed{${1:x = 2}}"
+	},
+	{
+		id: "cancel",
+		label: { vi: "Gạch rút gọn", en: "Cancel Term" },
+		category: "algebra",
+		triggers: ["cancel", "strike"],
+		keywords: ["gạch", "rút gọn", "triệt tiêu"],
+		previewKind: "glyph",
+		previewGlyph: "x̸",
+		signature: "\\cancel{x}",
+		kind: "math-atom",
+		rawTemplate: "\\cancel{${1:x}}"
+	},
+	{
+		id: "overline",
+		label: { vi: "Gạch ngang trên", en: "Overline / Segment" },
+		category: "algebra",
+		triggers: ["overline", "bar", "conjugate"],
+		keywords: ["gạch ngang", "liên hợp", "đoạn thẳng", "số phức"],
+		previewKind: "glyph",
+		previewGlyph: "z̄",
+		signature: "\\overline{z}",
+		kind: "math-atom",
+		rawTemplate: "\\overline{${1:z}}"
+	},
+	{
+		id: "widehat",
+		label: { vi: "Góc / Mũ nhọn", en: "Angle Hat" },
+		category: "symbols",
+		triggers: ["widehat", "hat", "anglehat"],
+		keywords: ["góc", "mũ", "tam giác"],
+		previewKind: "glyph",
+		previewGlyph: "Â",
+		signature: "\\widehat{ABC}",
+		kind: "math-atom",
+		rawTemplate: "\\widehat{${1:ABC}}"
+	},
+	{
+		id: "underbrace",
+		label: { vi: "Chú thích dưới ngoặc", en: "Underbrace Annotation" },
+		category: "algebra",
+		triggers: ["underbrace", "overbrace"],
+		keywords: ["chú thích", "ngoặc nhọn", "giải thích"],
+		previewKind: "glyph",
+		previewGlyph: "a+b︸",
+		signature: "\\underbrace{a+b}_{\\text{tổng}}",
+		kind: "math-atom",
+		rawTemplate: "\\underbrace{${1:a + b}}_{${2:\\text{tổng}}}"
+	},
+	{
+		id: "aligned",
+		label: { vi: "Biến đổi nhiều dòng", en: "Aligned Equations" },
+		category: "algebra",
+		triggers: ["aligned", "align", "steps"],
+		keywords: ["nhiều dòng", "căn dấu bằng", "biến đổi", "hệ"],
+		previewKind: "cases",
+		previewGlyph: "=&",
+		signature: "\\begin{aligned}...\\end{aligned}",
+		kind: "display-math",
+		rawTemplate:
+			"\\begin{aligned} ${1:x + y} &= ${2:3} \\\\ ${3:2x - y} &= ${4:0} \\end{aligned}"
+	},
+	{
+		id: "orcases",
+		label: { vi: "Hoặc nghiệm [ ]", en: "Or-Cases Bracket" },
+		category: "algebra",
+		triggers: ["orcases", "hoac", "either"],
+		keywords: ["hoặc", "nghiệm", "ngoặc vuông"],
+		previewKind: "cases",
+		previewGlyph: "[ ",
+		signature: "\\begin{orcases}...\\end{orcases}",
+		kind: "display-math",
+		rawTemplate: "\\begin{orcases} ${1:x = 1} \\\\ ${2:x = -1} \\end{orcases}"
+	},
+	{
+		id: "variation-table",
+		label: { vi: "Bảng biến thiên", en: "Variation Table" },
+		category: "visual_blocks",
+		triggers: ["variation-table", "bbt", "bảng biến thiên"],
+		keywords: ["bảng biến thiên", "cực trị", "đơn điệu", "khảo sát"],
+		previewKind: "glyph",
+		previewGlyph: "BBT",
+		signature: "```variation-table",
+		kind: "block",
+		rawTemplate:
+			'```variation-table\n{"_tag":"variation-table","title":"Bảng biến thiên","variableName":"x","derivativeLabel":"y\'","functionLabel":"y","xValues":["-\\\\infty","0","2","+\\\\infty"],"derivativeRow":["+","0","-","0","+"],"functionRow":[{"text":"-\\\\infty","trend":"up"},{"text":"4","trend":"down"},{"text":"0","trend":"up"},{"text":"+\\\\infty","trend":"none"}]}\n```'
+	},
+	{
+		id: "logic-tree",
+		label: { vi: "Cây xác suất / Logic", en: "Logic & Probability Tree" },
+		category: "visual_blocks",
+		triggers: ["logic-tree", "tree", "xacsuat"],
+		keywords: ["cây xác suất", "đếm", "biểu đồ ven", "bảng chân trị"],
+		previewKind: "glyph",
+		previewGlyph: "Tree",
+		signature: "```logic-tree",
+		kind: "block",
+		rawTemplate:
+			'```logic-tree\n{"_tag":"logic-tree","treeKind":"probability","title":"Sơ đồ cây xác suất","rootLabel":"Phép thử","branches":[{"id":"b1","label":"A","weight":"0.6","leafOutcome":"P(A)=0.6"},{"id":"b2","label":"B","weight":"0.4","leafOutcome":"P(B)=0.4"}]}\n```'
+	},
+	{
+		id: "data-chart",
+		label: { vi: "Biểu đồ thống kê", en: "Data Chart" },
+		category: "visual_blocks",
+		triggers: ["data-chart", "chart", "bieudo"],
+		keywords: ["biểu đồ", "thống kê", "cột", "đường"],
+		previewKind: "glyph",
+		previewGlyph: "Bar",
+		signature: "```data-chart",
+		kind: "block",
+		rawTemplate:
+			'```data-chart\n{"_tag":"data-chart","chartKind":"bar","title":"Phân bố tần số","xLabel":"Nhóm","yLabel":"Tần số","categories":["[0;2)","[2;4)","[4;6)"],"series":[{"name":"Mẫu A","values":[4,9,6]}]}\n```'
+	},
+	{
+		id: "physics-diagram",
+		label: { vi: "Sơ đồ vật lý", en: "Physics Diagram" },
+		category: "visual_blocks",
+		triggers: ["physics-diagram", "vatly", "force", "circuit"],
+		keywords: ["vật lý", "lực", "mạch điện", "quang học"],
+		previewKind: "glyph",
+		previewGlyph: "F⃗",
+		signature: "```physics-diagram",
+		kind: "block",
+		rawTemplate:
+			'```physics-diagram\n{"_tag":"physics-diagram","diagramKind":"free_body","title":"Phân tích lực","elements":[{"id":"m","kind":"block","label":"m","x":160,"y":120},{"id":"P","kind":"vector","label":"P","x":160,"y":120,"dx":0,"dy":65,"magnitude":"mg"}]}\n```'
+	},
+	{
+		id: "chem-diagram",
+		label: { vi: "Sơ đồ năng lượng / Hóa", en: "Chemistry Diagram" },
+		category: "visual_blocks",
+		triggers: ["chem-diagram", "hoahoc", "titration", "galvanic"],
+		keywords: ["hóa học", "pin điện", "chuẩn độ", "năng lượng"],
+		previewKind: "glyph",
+		previewGlyph: "ΔH",
+		signature: "```chem-diagram",
+		kind: "block",
+		rawTemplate:
+			'```chem-diagram\n{"_tag":"chem-diagram","diagramKind":"energy_profile","title":"Biểu đồ năng lượng phản ứng","species":[{"id":"R","label":"Chất phản ứng","value":120},{"id":"P","label":"Sản phẩm","value":60}]}\n```'
+	},
+	{
+		id: "bio-diagram",
+		label: { vi: "Sơ đồ sinh học", en: "Biology Diagram" },
+		category: "visual_blocks",
+		triggers: ["bio-diagram", "sinhhoc", "punnett", "pedigree"],
+		keywords: ["sinh học", "phả hệ", "di truyền", "punnett"],
+		previewKind: "glyph",
+		previewGlyph: "DNA",
+		signature: "```bio-diagram",
+		kind: "block",
+		rawTemplate:
+			'```bio-diagram\n{"_tag":"bio-diagram","diagramKind":"punnett_square","nodes":[],"punnett":{"parentA":"Aa","parentB":"Aa","traitLabel":"Tính trạng trội hoàn toàn"}}\n```'
+	},
+	{
+		id: "cs-graph",
+		label: { vi: "Đồ thị tin học", en: "CS Graph / Algorithm" },
+		category: "visual_blocks",
+		triggers: ["cs-graph", "tinhoc", "bfs", "dijkstra"],
+		keywords: ["tin học", "đồ thị", "thuật toán", "bfs", "dfs"],
+		previewKind: "glyph",
+		previewGlyph: "G(V)",
+		signature: "```cs-graph",
+		kind: "block",
+		rawTemplate:
+			'```cs-graph\n{"_tag":"cs-graph","directed":true,"algorithmKind":"bfs","nodes":[{"id":"A","label":"A","x":60,"y":90},{"id":"B","label":"B","x":180,"y":60},{"id":"C","label":"C","x":180,"y":130}],"edges":[{"from":"A","to":"B","weight":2},{"from":"A","to":"C","weight":5}]}\n```'
+	},
+	{
+		id: "mdc-trap-alert",
+		label: { vi: "Khối lưu ý dễ nhầm", en: "Trap Alert Callout" },
+		category: "lesson_blocks",
+		triggers: ["trap-alert", "trap", "luuy", "warning"],
+		keywords: ["lưu ý", "bẫy", "cảnh báo", "hay sai"],
+		previewKind: "glyph",
+		previewGlyph: "!",
+		signature: "::trap-alert",
+		kind: "block",
+		slashBlockOnly: true,
+		rawTemplate:
+			'::trap-alert{title="Lưu ý dễ nhầm"}\nKiểm tra điều kiện xác định trước khi rút gọn hoặc bình phương hai vế.\n::'
+	},
+	{
+		id: "mdc-step-walkthrough",
+		label: { vi: "Khối hướng dẫn từng bước", en: "Step Walkthrough" },
+		category: "lesson_blocks",
+		triggers: ["step-walkthrough", "steps", "buocgiai"],
+		keywords: ["các bước giải", "từng bước", "hướng dẫn"],
+		previewKind: "glyph",
+		previewGlyph: "1→2",
+		signature: ":::step-walkthrough",
+		kind: "block",
+		slashBlockOnly: true,
+		rawTemplate:
+			':::step-walkthrough\n::step{number="1" title="Xác định điều kiện"}\nNêu điều kiện xác định và dữ kiện của bài toán.\n::\n::step{number="2" title="Biến đổi và giải"}\nThiết lập phương trình liên hệ rồi giải tìm ẩn.\n::\n:::'
+	},
+	{
+		id: "mdc-problem-type-tabs",
+		label: { vi: "Tab dạng bài tập", en: "Problem Type Tabs" },
+		category: "lesson_blocks",
+		triggers: ["problem-type-tabs", "tabs", "dangbai"],
+		keywords: ["tab", "dạng bài", "ví dụ minh họa"],
+		previewKind: "glyph",
+		previewGlyph: "Tabs",
+		signature: ":::::problem-type-tabs",
+		kind: "block",
+		slashBlockOnly: true,
+		rawTemplate:
+			':::::problem-type-tabs\n::::problem-type-tab{title="Dạng 1: Nhận diện và tính trực tiếp"}\n**Ví dụ 1:** Tính giá trị của $f(x) = x^2 - 2x + 3$ tại $x = 2$.\n::::\n:::::'
+	},
+	{
+		id: "mdc-casio-steps",
+		label: { vi: "Khối bấm máy Casio", en: "Casio Calculator Steps" },
+		category: "lesson_blocks",
+		triggers: ["casio-steps", "casio", "maytinh"],
+		keywords: ["casio", "bấm máy", "kiểm tra nhanh"],
+		previewKind: "glyph",
+		previewGlyph: "580",
+		signature: "::casio-steps",
+		kind: "block",
+		slashBlockOnly: true,
+		rawTemplate:
+			'::casio-steps{title="Kiểm tra nhanh bằng Casio"}\n- Nhấn `MENU` `9` `2` `2` để giải phương trình bậc hai.\n- Nhập hệ số $a, b, c$ rồi nhấn `=` để kiểm tra nghiệm.\n::'
+	},
+	{
+		id: "mdc-method-compare",
+		label: { vi: "So sánh cách giải", en: "Method Compare" },
+		category: "lesson_blocks",
+		triggers: ["method-compare", "compare", "sosanh"],
+		keywords: ["so sánh", "hai cách", "tự luận", "trắc nghiệm"],
+		previewKind: "glyph",
+		previewGlyph: "A|B",
+		signature: ":::method-compare",
+		kind: "block",
+		slashBlockOnly: true,
+		rawTemplate:
+			':::method-compare\n::method-tab{title="Cách đại số"}\nBiến đổi trực tiếp từ định nghĩa và điều kiện bài toán.\n::\n::method-tab{title="Cách hình học"}\nMinh họa trên trục số hoặc đồ thị hàm số.\n::\n:::'
+	},
+	{
+		id: "mdc-spoiler",
+		label: { vi: "Khối gợi ý đóng mở", en: "Collapsible Spoiler Hint" },
+		category: "lesson_blocks",
+		triggers: ["spoiler", "hint", "goiy", "toggle"],
+		keywords: ["gợi ý", "ẩn hiện", "đóng mở", "lời giải"],
+		previewKind: "glyph",
+		previewGlyph: "▸",
+		signature: "::spoiler",
+		kind: "block",
+		slashBlockOnly: true,
+		rawTemplate:
+			'::spoiler{title="Xem gợi ý"}\nThử đặt ẩn phụ $t = x^2$ với điều kiện $t \\ge 0$.\n::'
+	},
+	{
+		id: "mdc-prerequisite-chip",
+		label: { vi: "Thẻ kiến thức nền", en: "Prerequisite Chip" },
+		category: "lesson_blocks",
+		triggers: ["prerequisite-chip", "prereq", "kienthucnen"],
+		keywords: ["kiến thức nền", "ôn tập", "liên kết bài"],
+		previewKind: "glyph",
+		previewGlyph: "Link",
+		signature: "::prerequisite-chip",
+		kind: "block",
+		slashBlockOnly: true,
+		rawTemplate:
+			'::prerequisite-chip{conceptId="ham-so-bac-hai" grade="10"}\nÔn tập hàm số bậc hai\n::'
+	},
+	{
+		id: "mdc-exam-question-ref",
+		label: { vi: "Liên kết câu đề thi", en: "Exam Question Reference" },
+		category: "lesson_blocks",
+		triggers: ["exam-question-ref", "examref", "dethi"],
+		keywords: ["đề thi", "câu hỏi", "minh họa"],
+		previewKind: "glyph",
+		previewGlyph: "Exam",
+		signature: "::exam-question-ref",
+		kind: "block",
+		slashBlockOnly: true,
+		rawTemplate:
+			'::exam-question-ref{source="Đề minh họa" year="2025" question="Câu 1"}\nXem câu vận dụng tương ứng trong bộ đề luyện tập.\n::'
 	}
 ]
 
@@ -1024,6 +1348,37 @@ const POPULAR_BACKSLASH_IDS: ReadonlyArray<string> = [
 const COMMAND_BY_ID: ReadonlyMap<string, StemMathCommand> = new Map(
 	STEM_MATH_COMMANDS.map((cmd) => [cmd.id, cmd])
 )
+
+const BARE_PROSE_COMMANDS: ReadonlyArray<StemMathCommand> =
+	STEM_MATH_COMMANDS.filter(
+		(cmd) =>
+			cmd.slashBlockOnly !== true &&
+			cmd.bareProseTriggers !== undefined &&
+			cmd.bareProseTriggers.length > 0
+	)
+
+const BARE_PROSE_EXACT_SET: ReadonlySet<string> = new Set(
+	BARE_PROSE_COMMANDS.flatMap((cmd) =>
+		(cmd.bareProseTriggers ?? []).map((t) => t.toLowerCase())
+	)
+)
+
+const BARE_PROSE_PREFIX4_SET: ReadonlySet<string> = new Set(
+	BARE_PROSE_COMMANDS.flatMap((cmd) =>
+		(cmd.bareProseTriggers ?? [])
+			.filter((t) => t.length >= 4)
+			.map((t) => t.slice(0, 4).toLowerCase())
+	)
+)
+
+const SLASH_BLOCK_COMMANDS: ReadonlyArray<StemMathCommand> =
+	STEM_MATH_COMMANDS.filter(
+		(cmd) =>
+			cmd.kind === "block" ||
+			cmd.kind === "display-math" ||
+			cmd.id === "matrix" ||
+			cmd.id === "bmatrix"
+	)
 
 export function getStemMathCommandById(
 	id: string
@@ -1126,6 +1481,41 @@ export function filterStemMathCommands(
 	}
 
 	const q = trigger.query.trim().toLowerCase()
+	if (trigger.kind === "slash-block") {
+		if (q.length === 0) {
+			return SLASH_BLOCK_COMMANDS.slice(0, limit)
+		}
+		const scored: Array<{ command: StemMathCommand; score: number; order: number }> =
+			[]
+		for (let order = 0; order < SLASH_BLOCK_COMMANDS.length; order += 1) {
+			const command = SLASH_BLOCK_COMMANDS[order]
+			if (command === undefined) {
+				continue
+			}
+			const fuzzy = scoreEditorSearchCandidate(
+				{
+					label: `${command.label.vi} ${command.label.en}`,
+					keywords: [
+						command.id,
+						command.signature,
+						...command.triggers,
+						...(command.keywords ?? [])
+					]
+				},
+				q
+			)
+			if (fuzzy > 0) {
+				scored.push({ command, score: fuzzy, order })
+			}
+		}
+		scored.sort((a, b) => b.score - a.score || a.order - b.order)
+		return scored.slice(0, limit).map((entry) => entry.command)
+	}
+
+	if (trigger.kind === "mention") {
+		return []
+	}
+
 	if (q.length === 0) {
 		if (trigger.kind !== "backslash") {
 			return []
@@ -1141,9 +1531,15 @@ export function filterStemMathCommands(
 	}
 
 	if (trigger.kind === "prose-keyword") {
+		if (
+			!BARE_PROSE_EXACT_SET.has(q) &&
+			(q.length < 4 || !BARE_PROSE_PREFIX4_SET.has(q.slice(0, 4)))
+		) {
+			return []
+		}
 		const ranked: Array<RankedCommand> = []
-		for (let order = 0; order < STEM_MATH_COMMANDS.length; order += 1) {
-			const command = STEM_MATH_COMMANDS[order]
+		for (let order = 0; order < BARE_PROSE_COMMANDS.length; order += 1) {
+			const command = BARE_PROSE_COMMANDS[order]
 			if (command === undefined) {
 				continue
 			}
@@ -1166,6 +1562,9 @@ export function filterStemMathCommands(
 		if (trigger.insideMath && command.kind === "block") {
 			continue
 		}
+		if (command.slashBlockOnly === true && trigger.kind !== "backslash") {
+			continue
+		}
 		const score = rankCommandForQuery(command, q, allowSubstring)
 		if (score !== null) {
 			ranked.push({ command, score, order })
@@ -1175,3 +1574,217 @@ export function filterStemMathCommands(
 	ranked.sort((a, b) => a.score - b.score || a.order - b.order)
 	return ranked.slice(0, limit).map((entry) => entry.command)
 }
+
+export type StemEditorContextActionId =
+	| "wrap-boxed"
+	| "wrap-cancel"
+	| "wrap-overline"
+	| "wrap-widehat"
+	| "wrap-vec"
+	| "wrap-sqrt"
+	| "wrap-underbrace"
+	| "wrap-inline-math"
+	| "wrap-display-math"
+	| "convert-aligned"
+	| "convert-cases"
+	| "wrap-parens"
+	| "wrap-brackets"
+	| "wrap-braces"
+	| "wrap-trap-alert"
+	| "wrap-spoiler"
+	| "wrap-step-walkthrough"
+
+export interface StemEditorContextAction {
+	readonly id: StemEditorContextActionId
+	readonly group: Readonly<Record<StemLocale, string>>
+	readonly label: Readonly<Record<StemLocale, string>>
+	readonly description: Readonly<Record<StemLocale, string>>
+	readonly badge: string
+	readonly shortcut?: string | undefined
+	readonly keywords: ReadonlyArray<string>
+}
+
+export const STEM_EDITOR_CONTEXT_ACTIONS: ReadonlyArray<StemEditorContextAction> =
+	[
+		{
+			id: "wrap-boxed",
+			group: { vi: "Biến đổi công thức", en: "Math transforms" },
+			label: { vi: "Đóng khung kết quả (\\boxed)", en: "Box result (\\boxed)" },
+			description: {
+				vi: "Bọc biểu thức đang chọn trong khung đáp số",
+				en: "Wrap selection in a boxed answer frame"
+			},
+			badge: "□",
+			keywords: ["boxed", "khung", "đáp số", "box"]
+		},
+		{
+			id: "wrap-cancel",
+			group: { vi: "Biến đổi công thức", en: "Math transforms" },
+			label: { vi: "Gạch rút gọn (\\cancel)", en: "Cancel term (\\cancel)" },
+			description: {
+				vi: "Gạch chéo nhân tử triệt tiêu",
+				en: "Strike through canceled factor"
+			},
+			badge: "x̸",
+			keywords: ["cancel", "rút gọn", "triệt tiêu", "gạch"]
+		},
+		{
+			id: "wrap-overline",
+			group: { vi: "Biến đổi công thức", en: "Math transforms" },
+			label: { vi: "Gạch ngang trên (\\overline)", en: "Overline (\\overline)" },
+			description: {
+				vi: "Số phức liên hợp hoặc đoạn thẳng",
+				en: "Complex conjugate or bar notation"
+			},
+			badge: "z̄",
+			keywords: ["overline", "bar", "liên hợp", "gạch ngang"]
+		},
+		{
+			id: "wrap-widehat",
+			group: { vi: "Biến đổi công thức", en: "Math transforms" },
+			label: { vi: "Ký hiệu góc (\\widehat)", en: "Angle hat (\\widehat)" },
+			description: {
+				vi: "Đặt mũ góc trên tên ba điểm",
+				en: "Place angle hat over vertex letters"
+			},
+			badge: "Â",
+			keywords: ["widehat", "hat", "góc", "angle"]
+		},
+		{
+			id: "wrap-vec",
+			group: { vi: "Biến đổi công thức", en: "Math transforms" },
+			label: { vi: "Mũi tên vectơ (\\vec)", en: "Vector arrow (\\vec)" },
+			description: {
+				vi: "Đặt mũi tên vectơ trên biểu thức",
+				en: "Wrap selection with vector arrow"
+			},
+			badge: "v⃗",
+			keywords: ["vec", "vector", "vectơ"]
+		},
+		{
+			id: "wrap-sqrt",
+			group: { vi: "Biến đổi công thức", en: "Math transforms" },
+			label: { vi: "Bọc căn bậc hai (\\sqrt)", en: "Wrap square root (\\sqrt)" },
+			description: {
+				vi: "Đưa biểu thức đang chọn vào trong dấu căn",
+				en: "Wrap selection inside a square root"
+			},
+			badge: "√",
+			shortcut: "Alt+V",
+			keywords: ["sqrt", "căn", "root"]
+		},
+		{
+			id: "wrap-underbrace",
+			group: { vi: "Biến đổi công thức", en: "Math transforms" },
+			label: { vi: "Chú thích dưới ngoặc", en: "Add underbrace note" },
+			description: {
+				vi: "Giải thích ý nghĩa phần biểu thức bên dưới",
+				en: "Annotate expression with an underbrace"
+			},
+			badge: "︸",
+			keywords: ["underbrace", "chú thích", "ngoặc nhọn"]
+		},
+		{
+			id: "wrap-inline-math",
+			group: { vi: "Định dạng toán", en: "Math framing" },
+			label: { vi: "Chuyển sang công thức nội dòng", en: "Wrap inline math ($...$)" },
+			description: {
+				vi: "Bọc bằng cặp dấu $...$",
+				en: "Wrap selection in $...$"
+			},
+			badge: "$x$",
+			shortcut: "⌘M",
+			keywords: ["inline", "math", "công thức"]
+		},
+		{
+			id: "wrap-display-math",
+			group: { vi: "Định dạng toán", en: "Math framing" },
+			label: { vi: "Chuyển sang khối công thức", en: "Wrap display math ($$...$$)" },
+			description: {
+				vi: "Bọc thành công thức căn giữa riêng dòng",
+				en: "Promote selection to display math block"
+			},
+			badge: "$$",
+			shortcut: "⇧⌘M",
+			keywords: ["display", "block", "khối công thức"]
+		},
+		{
+			id: "convert-aligned",
+			group: { vi: "Định dạng toán", en: "Math framing" },
+			label: { vi: "Chuyển sang căn thẳng dấu =", en: "Convert to aligned equations" },
+			description: {
+				vi: "Bọc thành khối \\begin{aligned} nhiều dòng",
+				en: "Wrap lines in a multi-line \\begin{aligned} block"
+			},
+			badge: "=",
+			keywords: ["aligned", "align", "căn bằng", "nhiều dòng"]
+		},
+		{
+			id: "convert-cases",
+			group: { vi: "Định dạng toán", en: "Math framing" },
+			label: { vi: "Chuyển sang hệ phương trình (cases)", en: "Convert to system (cases)" },
+			description: {
+				vi: "Bọc thành hệ ngoặc nhọn \\begin{cases}",
+				en: "Wrap equations in a \\begin{cases} system"
+			},
+			badge: "{",
+			keywords: ["cases", "hệ", "ngoặc nhọn", "system"]
+		},
+		{
+			id: "wrap-parens",
+			group: { vi: "Dấu ngoặc", en: "Delimiters" },
+			label: { vi: "Bọc ngoặc tròn ( )", en: "Wrap parentheses ( )" },
+			description: { vi: "Thêm cặp ngoặc ( )", en: "Surround with ( )" },
+			badge: "( )",
+			keywords: ["ngoặc tròn", "parens", "()"]
+		},
+		{
+			id: "wrap-brackets",
+			group: { vi: "Dấu ngoặc", en: "Delimiters" },
+			label: { vi: "Bọc ngoặc vuông [ ]", en: "Wrap brackets [ ]" },
+			description: { vi: "Thêm cặp ngoặc [ ]", en: "Surround with [ ]" },
+			badge: "[ ]",
+			keywords: ["ngoặc vuông", "brackets", "[]"]
+		},
+		{
+			id: "wrap-braces",
+			group: { vi: "Dấu ngoặc", en: "Delimiters" },
+			label: { vi: "Bọc ngoặc nhọn { }", en: "Wrap braces { }" },
+			description: { vi: "Thêm cặp ngoặc tập hợp", en: "Surround with set braces" },
+			badge: "{ }",
+			keywords: ["ngoặc nhọn", "braces", "tập hợp"]
+		},
+		{
+			id: "wrap-trap-alert",
+			group: { vi: "Khối bài học", en: "Lesson callouts" },
+			label: { vi: "Bọc khối lưu ý dễ nhầm", en: "Wrap in Trap Alert" },
+			description: {
+				vi: "Tạo hộp ::trap-alert cho đoạn đang chọn",
+				en: "Wrap selection in ::trap-alert"
+			},
+			badge: "!",
+			keywords: ["trap", "lưu ý", "cảnh báo"]
+		},
+		{
+			id: "wrap-spoiler",
+			group: { vi: "Khối bài học", en: "Lesson callouts" },
+			label: { vi: "Bọc khối gợi ý đóng mở", en: "Wrap in Spoiler Hint" },
+			description: {
+				vi: "Ẩn lời giải hoặc gợi ý trong ::spoiler",
+				en: "Hide hint inside collapsible ::spoiler"
+			},
+			badge: "▸",
+			keywords: ["spoiler", "gợi ý", "ẩn hiện"]
+		},
+		{
+			id: "wrap-step-walkthrough",
+			group: { vi: "Khối bài học", en: "Lesson callouts" },
+			label: { vi: "Bọc hướng dẫn từng bước", en: "Wrap in Step Walkthrough" },
+			description: {
+				vi: "Định dạng thành ::step-walkthrough",
+				en: "Format selection as ::step-walkthrough"
+			},
+			badge: "1→2",
+			keywords: ["steps", "bước giải", "walkthrough"]
+		}
+	]

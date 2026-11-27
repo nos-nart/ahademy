@@ -1,10 +1,72 @@
 import {
+	decodeStemBlockFence,
+	STEM_FENCE_LANGUAGES
+} from "@ahademy/domain"
+import { Effect } from "effect"
+import {
 	filterStemMathCommands,
 	type MathCompletionMatch,
+	type StemLocale,
 	type StemMathOperatorTrigger
 } from "./stem-math-catalog"
+import { isLikelyCurrencyDollar } from "./stem-math-tokens"
 
+export { isLikelyCurrencyDollar }
 export type { MathCompletionMatch }
+
+export interface InlineMathLineSpan {
+	readonly from: number
+	readonly to: number
+	readonly contentFrom: number
+	readonly contentTo: number
+}
+
+const MAX_STEM_BLOCK_VALIDATION_CACHE = 256
+const stemBlockValidationCache = new Map<string, boolean>()
+
+function isStemBlockFenceValid(lang: string, payload: string): boolean {
+	const key = `${lang}\0${payload}`
+	const cached = stemBlockValidationCache.get(key)
+	if (cached !== undefined) {
+		return cached
+	}
+	const decoded = Effect.runSync(
+		decodeStemBlockFence(lang, payload).pipe(
+			Effect.match({
+				onFailure: () => false,
+				onSuccess: () => true
+			})
+		)
+	)
+	if (stemBlockValidationCache.size >= MAX_STEM_BLOCK_VALIDATION_CACHE) {
+		const oldest = stemBlockValidationCache.keys().next().value
+		if (oldest !== undefined) {
+			stemBlockValidationCache.delete(oldest)
+		}
+	}
+	stemBlockValidationCache.set(key, decoded)
+	return decoded
+}
+
+export type StemDiagnosticCode =
+	| "unclosed-inline-math"
+	| "unclosed-display-math"
+	| "unbalanced-braces"
+	| "incomplete-frac"
+	| "unclosed-environment"
+	| "invalid-stem-block"
+
+export interface StemEditorDiagnostic {
+	readonly from: number
+	readonly to: number
+	readonly code: StemDiagnosticCode
+	readonly message: Readonly<Record<StemLocale, string>>
+}
+
+export interface EditorTriggerOptions {
+	readonly enableSlashBlocks?: boolean | undefined
+	readonly enableMentions?: boolean | undefined
+}
 
 export type MathSpanKind =
 	| "prose"
@@ -40,6 +102,8 @@ export interface EditorCursorContext {
 	readonly analysis: MathSpanAnalysis
 	readonly activeMatrix: ActiveMatrixContext | null
 	readonly completionMatch: MathCompletionMatch | null
+	readonly activeFormula: string | null
+	readonly activeDiagnostic: StemEditorDiagnostic | null
 }
 
 export interface MatrixTransformResult {
@@ -56,7 +120,7 @@ interface TextRange {
 	readonly isFence: boolean
 }
 
-interface PrecomputedDocScan {
+export interface PrecomputedDocScan {
 	readonly codeRanges: ReadonlyArray<TextRange>
 	readonly masked: string
 }
@@ -155,20 +219,24 @@ function findCodeRanges(text: string): ReadonlyArray<TextRange> {
 	return ranges
 }
 
-function scanDocCodeRanges(text: string): PrecomputedDocScan {
+export function scanDocCodeRanges(text: string): PrecomputedDocScan {
 	const codeRanges = findCodeRanges(text)
 	if (codeRanges.length === 0) {
 		return { codeRanges, masked: text }
 	}
-	const chars = Array.from(text)
+	const parts: Array<string> = []
+	let cursor = 0
 	for (const range of codeRanges) {
-		for (let i = range.from; i < range.to; i += 1) {
-			if (chars[i] !== "\n") {
-				chars[i] = " "
-			}
+		if (range.from > cursor) {
+			parts.push(text.slice(cursor, range.from))
 		}
+		parts.push(text.slice(range.from, range.to).replace(/[^\n]/g, " "))
+		cursor = range.to
 	}
-	return { codeRanges, masked: chars.join("") }
+	if (cursor < text.length) {
+		parts.push(text.slice(cursor))
+	}
+	return { codeRanges, masked: parts.join("") }
 }
 
 export function maskCodeRanges(text: string): string {
@@ -197,6 +265,91 @@ function findDoubleDollarPositions(masked: string): ReadonlyArray<number> {
 		i += 1
 	}
 	return positions
+}
+
+export function collectMatchedDisplayMathSpans(
+	masked: string
+): ReadonlyArray<{ readonly from: number; readonly to: number }> {
+	const doublePositions = findDoubleDollarPositions(masked)
+	const spans: Array<{ readonly from: number; readonly to: number }> = []
+	for (let i = 0; i + 1 < doublePositions.length; i += 2) {
+		const open = doublePositions[i]
+		const close = doublePositions[i + 1]
+		if (open !== undefined && close !== undefined) {
+			spans.push({ from: open, to: close + 2 })
+		}
+	}
+	return spans
+}
+
+function collectLineMathDollars(
+	masked: string,
+	lineStart: number,
+	lineEnd: number,
+	matchedDisplaySpans: ReadonlyArray<{ readonly from: number; readonly to: number }>
+): ReadonlyArray<number> {
+	const rawDollars: Array<number> = []
+	for (let i = lineStart; i < lineEnd; i += 1) {
+		if (masked[i] !== "$" || isEscaped(masked, i)) {
+			continue
+		}
+		if (masked[i + 1] === "$") {
+			i += 1
+			continue
+		}
+		const insideDisplay = matchedDisplaySpans.some(
+			(span) => i >= span.from && i < span.to
+		)
+		if (insideDisplay) {
+			continue
+		}
+		rawDollars.push(i)
+	}
+	const lineText = masked.slice(lineStart, lineEnd)
+	const filtered: Array<number> = []
+	for (let idx = 0; idx < rawDollars.length; idx += 1) {
+		const absPos = rawDollars[idx]
+		if (absPos === undefined) {
+			continue
+		}
+		if (filtered.length % 2 === 0) {
+			const remaining = rawDollars.length - 1 - idx
+			if (isLikelyCurrencyDollar(lineText, absPos - lineStart, remaining)) {
+				continue
+			}
+		}
+		filtered.push(absPos)
+	}
+	return filtered
+}
+
+export function collectLineInlineMathSpans(
+	masked: string,
+	lineStart: number,
+	lineEnd: number,
+	matchedDisplaySpans: ReadonlyArray<{ readonly from: number; readonly to: number }>
+): ReadonlyArray<InlineMathLineSpan> {
+	const dollars = collectLineMathDollars(
+		masked,
+		lineStart,
+		lineEnd,
+		matchedDisplaySpans
+	)
+	const spans: Array<InlineMathLineSpan> = []
+	for (let i = 0; i + 1 < dollars.length; i += 2) {
+		const open = dollars[i]
+		const close = dollars[i + 1]
+		if (open === undefined || close === undefined) {
+			continue
+		}
+		spans.push({
+			from: open,
+			to: close + 1,
+			contentFrom: open + 1,
+			contentTo: close
+		})
+	}
+	return spans
 }
 
 function analyzeMathSpanAtWithScan(
@@ -271,23 +424,12 @@ function analyzeMathSpanAtWithScan(
 	const nextNl = doc.indexOf("\n", clamped)
 	const lineEnd = nextNl === -1 ? doc.length : nextNl
 
-	const singleDollars: Array<number> = []
-	for (let i = lineStart; i < lineEnd; i += 1) {
-		if (masked[i] !== "$" || isEscaped(masked, i)) {
-			continue
-		}
-		if (masked[i + 1] === "$") {
-			i += 1
-			continue
-		}
-		const insideDisplay = matchedDisplaySpans.some(
-			(span) => i >= span.from && i < span.to
-		)
-		if (insideDisplay) {
-			continue
-		}
-		singleDollars.push(i)
-	}
+	const singleDollars = collectLineMathDollars(
+		masked,
+		lineStart,
+		lineEnd,
+		matchedDisplaySpans
+	)
 
 	for (let i = 0; i + 1 < singleDollars.length; i += 2) {
 		const open = singleDollars[i]
@@ -473,7 +615,8 @@ function detectMathCompletionTriggerWithAnalysis(
 	doc: string,
 	clamped: number,
 	analysis: MathSpanAnalysis,
-	hasSelection: boolean
+	hasSelection: boolean,
+	options: EditorTriggerOptions = {}
 ): MathCompletionMatch | null {
 	if (hasSelection || analysis.kind === "code") {
 		return null
@@ -549,6 +692,44 @@ function detectMathCompletionTriggerWithAnalysis(
 	}
 
 	const beforeProse = doc.slice(lineStart, clamped)
+
+	if (options.enableSlashBlocks === true) {
+		const slashBlockMatch = beforeProse.match(
+			/^[ \t]*\/([\p{L}0-9_-]{0,24})$/u
+		)
+		if (slashBlockMatch !== null) {
+			const slashRelIdx = beforeProse.indexOf("/")
+			const candidate: MathCompletionMatch = {
+				kind: "slash-block",
+				query: slashBlockMatch[1] ?? "",
+				replaceFrom: lineStart + slashRelIdx,
+				replaceTo: clamped,
+				insideMath: false
+			}
+			if (filterStemMathCommands(candidate, 1).length > 0) {
+				return candidate
+			}
+		}
+	}
+
+	if (options.enableMentions === true) {
+		const mentionMatch = beforeProse.match(
+			/(?:^|[\s([{])@([\p{L}0-9_.-]{0,32})$/u
+		)
+		if (mentionMatch !== null) {
+			const rawMatch = mentionMatch[0]
+			const atOffsetInMatch = rawMatch.indexOf("@")
+			const atRelIdx = beforeProse.length - rawMatch.length + atOffsetInMatch
+			return {
+				kind: "mention",
+				query: mentionMatch[1] ?? "",
+				replaceFrom: lineStart + atRelIdx,
+				replaceTo: clamped,
+				insideMath: false
+			}
+		}
+	}
+
 	const proseSlash = beforeProse.match(
 		/(?:^|[\s([{])\\([a-zA-Z][a-zA-Z0-9-]{0,19})?$/
 	)
@@ -611,7 +792,8 @@ function detectMathCompletionTriggerWithAnalysis(
 export function detectMathCompletionTrigger(
 	doc: string,
 	pos: number,
-	hasSelection = false
+	hasSelection = false,
+	options: EditorTriggerOptions = {}
 ): MathCompletionMatch | null {
 	const clamped = Math.max(0, Math.min(pos, doc.length))
 	const analysis = analyzeMathSpanAtWithScan(
@@ -623,8 +805,310 @@ export function detectMathCompletionTrigger(
 		doc,
 		clamped,
 		analysis,
-		hasSelection
+		hasSelection,
+		options
 	)
+}
+
+const STEM_FENCE_LANGUAGE_SET = new Set<string>(STEM_FENCE_LANGUAGES)
+
+function findMatchingBraceEnd(input: string, openIdx: number): number {
+	if (input[openIdx] !== "{") {
+		return -1
+	}
+	let depth = 0
+	for (let i = openIdx; i < input.length; i += 1) {
+		if (input[i] === "{" && !isEscaped(input, i)) {
+			depth += 1
+		} else if (input[i] === "}" && !isEscaped(input, i)) {
+			depth -= 1
+			if (depth === 0) {
+				return i + 1
+			}
+		}
+	}
+	return -1
+}
+
+export function validateStemMathFormula(
+	formula: string,
+	docFrom: number,
+	docTo: number
+): StemEditorDiagnostic | null {
+	let braceDepth = 0
+	for (let i = 0; i < formula.length; i += 1) {
+		const ch = formula[i]
+		if (ch === "{" && !isEscaped(formula, i)) {
+			braceDepth += 1
+		} else if (ch === "}" && !isEscaped(formula, i)) {
+			braceDepth -= 1
+			if (braceDepth < 0) {
+				return {
+					from: docFrom,
+					to: docTo,
+					code: "unbalanced-braces",
+					message: {
+						vi: "Ngoặc nhọn } thừa hoặc thiếu cặp { } trong công thức.",
+						en: "Unbalanced curly braces { } in math formula."
+					}
+				}
+			}
+		}
+	}
+	if (braceDepth !== 0) {
+		return {
+			from: docFrom,
+			to: docTo,
+			code: "unbalanced-braces",
+			message: {
+				vi: "Thiếu dấu } đóng ngoặc nhọn trong công thức.",
+				en: "Missing closing } brace in math formula."
+			}
+		}
+	}
+
+	const envStack: Array<string> = []
+	for (const match of formula.matchAll(/\\(begin|end)\{([A-Za-z*]+)\}/g)) {
+		const kind = match[1]
+		const env = match[2] ?? ""
+		if (kind === "begin") {
+			envStack.push(env)
+		} else {
+			const top = envStack.pop()
+			if (top !== env) {
+				return {
+					from: docFrom,
+					to: docTo,
+					code: "unclosed-environment",
+					message: {
+						vi: `Cặp \\begin{${top ?? env}} ... \\end{${env}} chưa khớp.`,
+						en: `Mismatched \\begin{${top ?? env}} ... \\end{${env}} environment.`
+					}
+				}
+			}
+		}
+	}
+	if (envStack.length > 0) {
+		const missing = envStack[envStack.length - 1] ?? ""
+		return {
+			from: docFrom,
+			to: docTo,
+			code: "unclosed-environment",
+			message: {
+				vi: `Thiếu \\end{${missing}} để đóng khối công thức.`,
+				en: `Missing \\end{${missing}} for math environment.`
+			}
+		}
+	}
+
+	for (const match of formula.matchAll(/\\d?frac(?![A-Za-z])/g)) {
+		const afterCmd = (match.index ?? 0) + match[0].length
+		let cursor = afterCmd
+		while (cursor < formula.length && formula[cursor] === " ") {
+			cursor += 1
+		}
+		if (formula[cursor] !== "{") {
+			return {
+				from: docFrom,
+				to: docTo,
+				code: "incomplete-frac",
+				message: {
+					vi: "Phân số \\frac cần đủ tử số và mẫu số: \\frac{tử}{mẫu}.",
+					en: "Fraction \\frac requires both numerator and denominator: \\frac{a}{b}."
+				}
+			}
+		}
+		const afterNum = findMatchingBraceEnd(formula, cursor)
+		let denStart = afterNum
+		while (denStart < formula.length && formula[denStart] === " ") {
+			denStart += 1
+		}
+		if (formula[denStart] !== "{") {
+			return {
+				from: docFrom,
+				to: docTo,
+				code: "incomplete-frac",
+				message: {
+					vi: "Thiếu mẫu số {mẫu} cho \\frac.",
+					en: "Missing denominator {b} for \\frac."
+				}
+			}
+		}
+	}
+
+	return null
+}
+
+function validateStemFenceRange(
+	doc: string,
+	range: { readonly from: number; readonly to: number; readonly isFence: boolean }
+): StemEditorDiagnostic | null {
+	if (!range.isFence) {
+		return null
+	}
+	const blockText = doc.slice(range.from, range.to)
+	const headerMatch = blockText.match(
+		/^[ \t]{0,3}`{3,}([a-z0-9-]+)[ \t]*\n([\s\S]*?)\n[ \t]{0,3}`{3,}[ \t]*$/
+	)
+	if (headerMatch === null) {
+		return null
+	}
+	const lang = headerMatch[1] ?? ""
+	const payload = headerMatch[2] ?? ""
+	if (!STEM_FENCE_LANGUAGE_SET.has(lang)) {
+		return null
+	}
+	if (!isStemBlockFenceValid(lang, payload)) {
+		return {
+			from: range.from,
+			to: range.to,
+			code: "invalid-stem-block",
+			message: {
+				vi: `Khối ${lang} chưa đúng định dạng JSON chuẩn.`,
+				en: `Invalid JSON payload in ${lang} block.`
+			}
+		}
+	}
+	return null
+}
+
+export function validateStemEditorDiagnostics(
+	doc: string,
+	precomputedScan?: PrecomputedDocScan
+): ReadonlyArray<StemEditorDiagnostic> {
+	const diagnostics: Array<StemEditorDiagnostic> = []
+	const scan = precomputedScan ?? scanDocCodeRanges(doc)
+	const { codeRanges, masked } = scan
+
+	const doublePositions = findDoubleDollarPositions(masked)
+	const matchedDisplaySpans: Array<{ readonly from: number; readonly to: number }> =
+		[]
+	for (let i = 0; i + 1 < doublePositions.length; i += 2) {
+		const open = doublePositions[i]
+		const close = doublePositions[i + 1]
+		if (open === undefined || close === undefined) {
+			continue
+		}
+		matchedDisplaySpans.push({ from: open, to: close + 2 })
+		const formula = doc.slice(open + 2, close)
+		const diag = validateStemMathFormula(formula, open, close + 2)
+		if (diag !== null) {
+			diagnostics.push(diag)
+		}
+	}
+	if (doublePositions.length % 2 === 1) {
+		const trailingOpen = doublePositions[doublePositions.length - 1]
+		if (trailingOpen !== undefined) {
+			diagnostics.push({
+				from: trailingOpen,
+				to: Math.min(doc.length, trailingOpen + 2),
+				code: "unclosed-display-math",
+				message: {
+					vi: "Thiếu dấu $$ đóng cho khối công thức.",
+					en: "Unclosed $$ display math delimiter."
+				}
+			})
+		}
+	}
+
+	let lineStart = 0
+	while (lineStart <= doc.length) {
+		const nlIdx = doc.indexOf("\n", lineStart)
+		const lineEnd = nlIdx === -1 ? doc.length : nlIdx
+		const dollars = collectLineMathDollars(
+			masked,
+			lineStart,
+			lineEnd,
+			matchedDisplaySpans
+		)
+		for (let i = 0; i + 1 < dollars.length; i += 2) {
+			const open = dollars[i]
+			const close = dollars[i + 1]
+			if (open === undefined || close === undefined) {
+				continue
+			}
+			const formula = doc.slice(open + 1, close)
+			const diag = validateStemMathFormula(formula, open, close + 1)
+			if (diag !== null) {
+				diagnostics.push(diag)
+			}
+		}
+		if (dollars.length % 2 === 1) {
+			const open = dollars[dollars.length - 1]
+			if (open !== undefined) {
+				diagnostics.push({
+					from: open,
+					to: Math.max(open + 1, lineEnd),
+					code: "unclosed-inline-math",
+					message: {
+						vi: "Thiếu dấu $ đóng công thức trên dòng này.",
+						en: "Unclosed $ inline math delimiter on this line."
+					}
+				})
+			}
+		}
+		if (nlIdx === -1) {
+			break
+		}
+		lineStart = nlIdx + 1
+	}
+
+	for (const range of codeRanges) {
+		const fenceDiag = validateStemFenceRange(doc, range)
+		if (fenceDiag !== null) {
+			diagnostics.push(fenceDiag)
+		}
+	}
+
+	return diagnostics
+}
+
+export interface ActiveMultiLineMathEnv {
+	readonly env: "aligned" | "align" | "align*" | "cases" | "orcases"
+	readonly from: number
+	readonly to: number
+}
+
+function isMultiLineMathEnv(
+	value: string
+): value is ActiveMultiLineMathEnv["env"] {
+	return (
+		value === "aligned" ||
+		value === "align" ||
+		value === "align*" ||
+		value === "cases" ||
+		value === "orcases"
+	)
+}
+
+export function parseAlignedOrCasesAtCursor(
+	doc: string,
+	pos: number
+): ActiveMultiLineMathEnv | null {
+	const clamped = Math.max(0, Math.min(pos, doc.length))
+	const scan = scanDocCodeRanges(doc)
+	const analysis = analyzeMathSpanAtWithScan(doc, clamped, scan)
+	if (!analysis.insideMath || !doc.includes("\\begin{")) {
+		return null
+	}
+	const envRegex =
+		/\\begin\{(aligned|align\*?|cases|orcases)\}([\s\S]*?)\\end\{\1\}/g
+	let best: ActiveMultiLineMathEnv | null = null
+	for (const match of scan.masked.matchAll(envRegex)) {
+		const env = match[1]
+		if (env === undefined || !isMultiLineMathEnv(env)) {
+			continue
+		}
+		const from = match.index ?? 0
+		const to = from + match[0].length
+		if (clamped < from || clamped > to) {
+			continue
+		}
+		if (best === null || to - from < best.to - best.from) {
+			best = { env, from, to }
+		}
+	}
+	return best
 }
 
 export function isMatrixBracketEnv(value: string): value is MatrixBracketEnv {
@@ -798,19 +1282,75 @@ export function parseMatrixAtCursor(
 export function analyzeEditorCursorContext(
 	doc: string,
 	pos: number,
-	hasSelection = false
+	hasSelection = false,
+	options: EditorTriggerOptions = {},
+	precomputedScan?: PrecomputedDocScan
 ): EditorCursorContext {
 	const clamped = Math.max(0, Math.min(pos, doc.length))
-	const scan = scanDocCodeRanges(doc)
+	const scan = precomputedScan ?? scanDocCodeRanges(doc)
 	const analysis = analyzeMathSpanAtWithScan(doc, clamped, scan)
 	const activeMatrix = parseMatrixAtCursorWithScan(doc, clamped, analysis, scan)
 	const completionMatch = detectMathCompletionTriggerWithAnalysis(
 		doc,
 		clamped,
 		analysis,
-		hasSelection
+		hasSelection,
+		options
 	)
-	return { analysis, activeMatrix, completionMatch }
+	let activeFormula: string | null = null
+	let activeDiagnostic: StemEditorDiagnostic | null = null
+	if (analysis.insideMath && analysis.contentFrom !== undefined) {
+		const contentEnd =
+			analysis.contentTo ??
+			(analysis.kind === "unclosed-inline-math"
+				? (() => {
+						const nl = doc.indexOf("\n", analysis.contentFrom)
+						return nl === -1 ? doc.length : nl
+					})()
+				: doc.length)
+		activeFormula = doc.slice(analysis.contentFrom, contentEnd).trim()
+		if (analysis.kind === "unclosed-inline-math") {
+			activeDiagnostic = {
+				from: analysis.spanFrom ?? clamped,
+				to: contentEnd,
+				code: "unclosed-inline-math",
+				message: {
+					vi: "Thiếu dấu $ đóng công thức.",
+					en: "Unclosed $ inline math delimiter."
+				}
+			}
+		} else if (analysis.unclosedDelimiterFrom !== undefined) {
+			activeDiagnostic = {
+				from: analysis.unclosedDelimiterFrom,
+				to: Math.min(doc.length, analysis.unclosedDelimiterFrom + 2),
+				code: "unclosed-display-math",
+				message: {
+					vi: "Thiếu dấu $$ đóng cho khối công thức.",
+					en: "Unclosed $$ display math delimiter."
+				}
+			}
+		} else {
+			activeDiagnostic = validateStemMathFormula(
+				activeFormula,
+				analysis.spanFrom ?? clamped,
+				analysis.spanTo ?? contentEnd
+			)
+		}
+	} else if (analysis.kind === "code") {
+		for (const range of scan.codeRanges) {
+			if (range.isFence && clamped >= range.from && clamped <= range.to) {
+				activeDiagnostic = validateStemFenceRange(doc, range)
+				break
+			}
+		}
+	}
+	return {
+		analysis,
+		activeMatrix,
+		completionMatch,
+		activeFormula,
+		activeDiagnostic
+	}
 }
 
 function normalizeRowsGrid(

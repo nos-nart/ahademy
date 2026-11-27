@@ -9,6 +9,10 @@
 			"types": "./src/index.ts",
 			"import": "./src/index.ts"
 		},
+		"./editor": {
+			"types": "./src/editor.ts",
+			"import": "./src/editor.ts"
+		},
 		"./primitives": {
 			"types": "./src/primitives/index.ts",
 			"import": "./src/primitives/index.ts"

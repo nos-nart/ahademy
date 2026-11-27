@@ -1,52 +1,68 @@
 // @vitest-environment jsdom
 import { EditorSelection, EditorState } from "@codemirror/state"
 import { EditorView, keymap } from "@codemirror/view"
-import { makeMath3DPreset } from "@ahademy/domain"
+import {
+	decodeStemBlockFence,
+	makeMath3DPreset,
+	STEM_FENCE_LANGUAGES
+} from "@ahademy/domain"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { Effect } from "effect"
 import { renderToStaticMarkup } from "react-dom/server"
-import { beforeAll, describe, expect, it } from "vite-plus/test"
+import { beforeAll, describe, expect, it, vi } from "vite-plus/test"
 import {
 	analyzeEditorCursorContext,
 	analyzeMathSpanAt,
 	appendFormattedMathNodes,
-	ComarkMarkdownRenderer,
-	computeAutoFitMath2DViewport,
-	computeCartesianAxisTicks,
-	computeInitialMath2DViewport,
+	applyStemContextTransform,
+	createCorcaMathInputHandler,
 	detectMathCompletionTrigger,
-	evaluateMath2DExpression,
-	evaluateMath3DSurfaceExpression,
-	filterStemMathCommands,
 	formatStemMathFormulaToDomText,
-	getStemMathCommandById,
 	handleMatrixAddCol,
 	handleMatrixAddRow,
+	handleSmartMathBackspace,
 	insertMatrixColumnRight,
 	insertMatrixRowBelow,
 	insertStemMathCommand,
 	insertStemSnippet,
 	jumpNextMathTabstop,
 	jumpPrevMathTabstop,
-	layoutChem2D,
 	mathTabstopField,
+	normalizeUnicodeToLatexMath,
 	parseMatrixAtCursor,
-	parseStemMathTemplate,
 	PRIMARY_STEM_MARKDOWN_SNIPPETS,
-	projectMath3DToSvg,
 	removeMatrixLastColumn,
 	removeMatrixLastRow,
-	resolveChemInput,
-	sanitizeStemMarkdownUrl,
 	setMatrixBracketStyle,
 	STEM_MARKDOWN_SNIPPETS,
 	StemMarkdownEditor,
-	StemMarkdownRenderer,
-	StemRenderCache,
 	stemLivePreview,
 	stemMarkdownKeymap,
+	transposeMatrix,
+	validateStemEditorDiagnostics,
+	validateStemMathFormula
+} from "../src/editor"
+import {
+	ComarkMarkdownRenderer,
+	computeAutoFitMath2DViewport,
+	computeCartesianAxisTicks,
+	computeInitialMath2DViewport,
+	evaluateMath2DExpression,
+	evaluateMath3DSurfaceExpression,
+	filterStemMathCommands,
+	getStemMathCommandById,
+	hasRenderableMath,
+	isLikelyCurrencyDollar,
+	layoutChem2D,
+	parseStemMathTemplate,
+	projectMath3DToSvg,
+	resolveChemInput,
+	sanitizeStemMarkdownUrl,
+	STEM_MATH_COMMANDS,
+	StemMarkdownRenderer,
+	StemRenderCache,
 	tokenizeLatexSource,
-	tokenizePlainMathRun,
-	transposeMatrix
+	tokenizePlainMathRun
 } from "../src/index"
 
 beforeAll(() => {
@@ -451,8 +467,9 @@ describe("3D-to-2D axonometric projector, LRU cache, and StemMarkdownRenderer", 
 		expect(tabIndexZeroMatches).toHaveLength(1)
 		const tabIndexNegMatches = editorHtml.match(/tabIndex="-1"|tabindex="-1"/g)
 		expect(tabIndexNegMatches).toHaveLength(
-			PRIMARY_STEM_MARKDOWN_SNIPPETS.length
+			PRIMARY_STEM_MARKDOWN_SNIPPETS.length + 1
 		)
+		expect(editorHtml).toContain('data-slot="stem-context-menu-trigger"')
 		for (const snippet of PRIMARY_STEM_MARKDOWN_SNIPPETS) {
 			expect(editorHtml).toContain(`data-slot="stem-snippet-${snippet.id}"`)
 		}
@@ -2377,5 +2394,287 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		)
 		expect(emptyTabsHtml).toContain('data-comark-mdc="problem-type-tabs"')
 		expect(emptyTabsHtml).toContain("Empty wrapper.")
+	})
+
+	it("matches renderer parity in live preview widgets for \\ce, \\xrightarrow, \\cancel, \\boxed, \\overline, \\widehat, \\underbrace, orcases, aligned, and stacked scripts", () => {
+		const host = document.createElement("div")
+		appendFormattedMathNodes(
+			host,
+			"\\ce{2H2 + O2 -> 2H2O} + \\xrightarrow[t^\\circ]{xt} + \\cancel{x} + \\boxed{2} + \\overline{z} + \\widehat{ABC} + \\underbrace{a+b}_{t} + X_{1}^{2} + \\begin{orcases} x=1 \\\\ x=-1 \\end{orcases}"
+		)
+		expect(host.querySelector("[data-math-ce]")).not.toBeNull()
+		expect(host.querySelector("[data-math-xarrow]")).not.toBeNull()
+		expect(host.querySelector("[data-math-cancel]")).not.toBeNull()
+		expect(host.querySelector("[data-math-boxed]")).not.toBeNull()
+		expect(host.querySelector("[data-math-overline]")).not.toBeNull()
+		expect(host.querySelector("[data-math-hat]")).not.toBeNull()
+		expect(host.querySelector("[data-math-brace]")).not.toBeNull()
+		expect(host.querySelector("[data-math-stacked-scripts]")).not.toBeNull()
+		expect(host.querySelector('[data-math-matrix="orcases"]')).not.toBeNull()
+		expect(formatStemMathFormulaToDomText("\\ce{H2O} + \\boxed{42}")).toContain(
+			"42"
+		)
+	})
+
+	it("guards currency dollars, reports syntax diagnostics, and validates all 10 STEM slash block templates against schema", () => {
+		expect(isLikelyCurrencyDollar("Giá $123 mỗi cuốn", 4, 0)).toBe(true)
+		expect(analyzeMathSpanAt("Giá $123 mỗi cuốn", 10).insideMath).toBe(false)
+		expect(
+			analyzeMathSpanAt("Giá $10 và $20 hôm nay", 10).insideMath
+		).toBe(false)
+		expect(analyzeMathSpanAt("Ta có $x + 1 = 2$", 10).insideMath).toBe(true)
+
+		expect(validateStemMathFormula("\\frac{1}", 0, 10)?.code).toBe(
+			"incomplete-frac"
+		)
+		expect(validateStemMathFormula("x^{2 + 1", 0, 10)?.code).toBe(
+			"unbalanced-braces"
+		)
+		expect(
+			validateStemMathFormula("\\begin{cases} x \\\\ y", 0, 20)?.code
+		).toBe("unclosed-environment")
+
+		const docDiags = validateStemEditorDiagnostics(
+			"Thiếu đóng $x + 1\n\n```math-2d\n{broken json}\n```"
+		)
+		expect(docDiags.some((d) => d.code === "unclosed-inline-math")).toBe(true)
+		expect(docDiags.some((d) => d.code === "invalid-stem-block")).toBe(true)
+
+		for (const lang of STEM_FENCE_LANGUAGES) {
+			const cmd = STEM_MATH_COMMANDS.find((entry) => entry.id === lang)
+			expect(cmd, `Missing slash block command for ${lang}`).toBeDefined()
+			const raw = parseStemMathTemplate(cmd!.rawTemplate).text
+			const bodyMatch = raw.match(/^```[a-z0-9-]+\n([\s\S]*?)\n```$/)
+			expect(bodyMatch, `Malformed fence for ${lang}`).not.toBeNull()
+			const valid = Effect.runSync(
+				decodeStemBlockFence(lang, bodyMatch![1]!).pipe(
+					Effect.match({ onFailure: () => false, onSuccess: () => true })
+				)
+			)
+			expect(valid, `Template for ${lang} failed StemBlockSpec schema`).toBe(
+				true
+			)
+		}
+	})
+
+	it("detects / slash blocks, @ mentions, normalizes Unicode math, handles smart backspace, aligned Shift+Enter, and context transforms", () => {
+		const slashMatch = detectMathCompletionTrigger("/bbt", 4, false, {
+			enableSlashBlocks: true
+		})
+		expect(slashMatch?.kind).toBe("slash-block")
+		const slashItems = slashMatch ? filterStemMathCommands(slashMatch, 8) : []
+		expect(slashItems.some((c) => c.id === "variation-table")).toBe(true)
+
+		const mentionMatch = detectMathCompletionTrigger("Xem @ham-so", 11, false, {
+			enableMentions: true
+		})
+		expect(mentionMatch?.kind).toBe("mention")
+		expect(mentionMatch?.query).toBe("ham-so")
+		expect(
+			detectMathCompletionTrigger("user@ahademy.vn", 15, false, {
+				enableMentions: true
+			})
+		).toBeNull()
+
+		expect(normalizeUnicodeToLatexMath("x² + α ≤ ∞")).toBe(
+			"x^{2} + \\alpha  \\le  \\infty "
+		)
+
+		const view = createHeadlessStemView("$\\alpha + \\frac{1}{2}$", 7)
+		try {
+			expect(handleSmartMathBackspace(view)).toBe(true)
+			expect(view.state.doc.toString()).toBe("$ + \\frac{1}{2}$")
+
+			view.dispatch({
+				changes: {
+					from: 0,
+					to: view.state.doc.length,
+					insert: "$\\begin{aligned} x &= 1 \\end{aligned}$"
+				},
+				selection: EditorSelection.cursor(23)
+			})
+			expect(handleMatrixAddRow(view)).toBe(true)
+			expect(view.state.doc.toString()).toContain("\\\\ &= ")
+
+			view.dispatch({
+				changes: { from: 0, to: view.state.doc.length, insert: "$x = 2$" },
+				selection: EditorSelection.range(1, 6)
+			})
+			applyStemContextTransform(view, "wrap-boxed")
+			expect(view.state.doc.toString()).toBe("$\\boxed{x = 2}$")
+		} finally {
+			view.destroy()
+		}
+	})
+
+	it("renders inline, composer (write/preview), and document (split preview + live formula bar + searchable palette) variants", async () => {
+		cleanup()
+		const onSubmit = vi.fn()
+		const inlineView = render(
+			<StemMarkdownEditor
+				docId="inline-test"
+				variant="inline"
+				value="$x^2 + 1$"
+				onChange={() => {}}
+				onSubmit={onSubmit}
+			/>
+		)
+		expect(
+			inlineView.container.querySelector('[data-variant="inline"]')
+		).not.toBeNull()
+		expect(
+			inlineView.container.querySelector('[data-slot="stem-editor-shortcut-hint"]')
+		).toBeNull()
+		inlineView.unmount()
+
+		const composerView = render(
+			<StemMarkdownEditor
+				docId="composer-test"
+				variant="composer"
+				value="Kết quả $\\boxed{42}$"
+				onChange={() => {}}
+			/>
+		)
+		expect(
+			composerView.container.querySelector(".cm-editor.cm-stem-composer-variant")
+		).not.toBeNull()
+		fireEvent.click(composerView.getByRole("radio", { name: "Xem trước" }))
+		expect(
+			composerView.container.querySelector('[data-slot="stem-editor-live-preview"]')
+		).not.toBeNull()
+		fireEvent.click(composerView.getByRole("radio", { name: "Soạn thảo" }))
+		expect(
+			composerView.container.querySelector(
+				'[data-slot="stem-markdown-editor-surface"] .cm-editor'
+			)
+		).not.toBeNull()
+		composerView.unmount()
+
+		const docView = render(
+			<StemMarkdownEditor
+				docId="doc-split-test"
+				variant="document"
+				enableSplitPreview
+				defaultSplitPreview
+				previewMode="comark"
+				value="$\\frac{a}{b}$"
+				onChange={() => {}}
+			/>
+		)
+		expect(
+			docView.container.querySelector('[data-slot="stem-editor-live-preview"]')
+		).not.toBeNull()
+		const splitToggle = docView.container.querySelector<HTMLButtonElement>(
+			'[data-slot="stem-split-preview-toggle"]'
+		)
+		expect(splitToggle).not.toBeNull()
+		fireEvent.click(splitToggle!)
+		expect(
+			docView.container.querySelector(
+				'[data-slot="stem-markdown-editor-surface"] .cm-editor'
+			)
+		).not.toBeNull()
+		fireEvent.click(splitToggle!)
+		expect(
+			docView.container.querySelector(
+				'[data-slot="stem-markdown-editor-surface"] .cm-editor'
+			)
+		).not.toBeNull()
+
+		const paletteTrigger = docView.container.querySelector<HTMLButtonElement>(
+			'[data-slot="stem-formula-palette-trigger"]'
+		)
+		expect(paletteTrigger).not.toBeNull()
+		fireEvent.click(paletteTrigger!)
+		await waitFor(() => {
+			expect(
+				document.querySelector('[data-slot="stem-formula-palette-popover"]')
+			).not.toBeNull()
+		})
+		const searchBox = document.querySelector<HTMLInputElement>(
+			'input[role="searchbox"]'
+		)
+		expect(searchBox).not.toBeNull()
+		fireEvent.change(searchBox!, { target: { value: "bảng biến thiên" } })
+		expect(
+			document.querySelector('[data-slot="stem-palette-cmd-variation-table"]')
+		).not.toBeNull()
+		docView.unmount()
+	})
+
+	it("handles <=> interactive typing, smart backspace on \\frac{1}{2}, currency alongside math, and Comark MDC templates", () => {
+		expect(hasRenderableMath("Giá $10 và $20 không phải toán")).toBe(false)
+		expect(hasRenderableMath("Giá $50 và $x^2 + 1$")).toBe(true)
+		expect(hasRenderableMath("$$\nx^2 + 1\n$$")).toBe(true)
+		expect(formatStemMathFormulaToDomText("{}_{26}^{56}\\mathrm{Fe}")).not.toContain(
+			"{}"
+		)
+
+		const parent = document.createElement("div")
+		document.body.appendChild(parent)
+		const view = new EditorView({
+			state: EditorState.create({
+				doc: "$\\frac{1}{2}$",
+				selection: EditorSelection.cursor(12),
+				extensions: [
+					stemLivePreview(),
+					createCorcaMathInputHandler(),
+					keymap.of([...stemMarkdownKeymap()])
+				]
+			}),
+			parent
+		})
+		try {
+			expect(handleSmartMathBackspace(view)).toBe(true)
+			expect(view.state.doc.toString()).toBe("$$")
+
+			view.dispatch({
+				changes: { from: 0, to: view.state.doc.length, insert: "$a <=$" },
+				selection: EditorSelection.cursor(5)
+			})
+			const inputHandlers = view.state.facet(EditorView.inputHandler)
+			const docBefore = "$a \\le $"
+			view.dispatch({
+				changes: { from: 0, to: view.state.doc.length, insert: docBefore },
+				selection: EditorSelection.cursor(7)
+			})
+			let handled = false
+			for (const handler of inputHandlers) {
+				if (handler(view, 7, 7, ">", () => view.state.update({}))) {
+					handled = true
+					break
+				}
+			}
+			expect(handled).toBe(true)
+			expect(view.state.doc.toString()).toBe("$a \\Leftrightarrow $")
+
+			view.dispatch({
+				changes: {
+					from: 0,
+					to: view.state.doc.length,
+					insert: "Giá $50 và $x^2$"
+				},
+				selection: EditorSelection.cursor(0)
+			})
+			const renderedMath = parent.querySelector(
+				'[data-slot="cm-stem-math-inline"]'
+			)
+			expect(renderedMath).not.toBeNull()
+			expect(renderedMath?.textContent).toContain("x")
+		} finally {
+			view.destroy()
+			parent.remove()
+		}
+
+		const mdcTemplates = STEM_MATH_COMMANDS.filter(
+			(cmd) => cmd.category === "lesson_blocks"
+		)
+		expect(mdcTemplates.length).toBeGreaterThanOrEqual(8)
+		for (const cmd of mdcTemplates) {
+			const html = renderToStaticMarkup(
+				<ComarkMarkdownRenderer markdown={cmd.rawTemplate} />
+			)
+			expect(html.length).toBeGreaterThan(20)
+		}
 	})
 })

@@ -22,18 +22,28 @@ import {
 	getStemMathCommandById,
 	type MathCompletionMatch,
 	parseStemMathTemplate,
+	type StemEditorContextActionId,
+	type StemLocale,
 	type StemMathCommand,
 	type StemMathTemplateSlot
 } from "./stem-math-catalog"
 import {
 	analyzeMathSpanAt,
+	collectLineInlineMathSpans,
+	collectMatchedDisplayMathSpans,
 	insertMatrixColumnRight,
 	insertMatrixRowBelow,
-	maskCodeRanges,
 	type MatrixTransformResult,
-	parseMatrixAtCursor
+	parseAlignedOrCasesAtCursor,
+	parseMatrixAtCursor,
+	type PrecomputedDocScan,
+	scanDocCodeRanges,
+	type StemEditorDiagnostic,
+	validateStemEditorDiagnostics,
+	validateStemMathFormula
 } from "./stem-math-context"
 import {
+	formatChemEquationBodyToLatex,
 	getMatrixBracketPath,
 	type LatexSourceTokenKind,
 	normalizeStemLatexCommands,
@@ -120,7 +130,120 @@ function toScriptUnicode(
 	return out
 }
 
-export function formatStemMathFormulaToDomText(rawLatex: string): string {
+const MAX_LATEX_RECURSION_DEPTH = 24
+
+interface CachedDocAnalysis {
+	readonly text: string
+	readonly scan: PrecomputedDocScan
+	readonly displaySpans: ReadonlyArray<{
+		readonly from: number
+		readonly to: number
+	}>
+	diagnostics?: ReadonlyArray<StemEditorDiagnostic>
+}
+
+const docAnalysisCache = new WeakMap<EditorState["doc"], CachedDocAnalysis>()
+
+export function getCachedDocAnalysis(
+	doc: EditorState["doc"]
+): CachedDocAnalysis {
+	const existing = docAnalysisCache.get(doc)
+	if (existing !== undefined) {
+		return existing
+	}
+	const text = doc.toString()
+	const scan = scanDocCodeRanges(text)
+	const displaySpans = collectMatchedDisplayMathSpans(scan.masked)
+	const entry: CachedDocAnalysis = { text, scan, displaySpans }
+	docAnalysisCache.set(doc, entry)
+	return entry
+}
+
+function getCachedDiagnostics(
+	doc: EditorState["doc"]
+): ReadonlyArray<StemEditorDiagnostic> {
+	const entry = getCachedDocAnalysis(doc)
+	if (entry.diagnostics === undefined) {
+		entry.diagnostics = validateStemEditorDiagnostics(entry.text, entry.scan)
+	}
+	return entry.diagnostics
+}
+
+function isEscapedInText(text: string, index: number): boolean {
+	let slashes = 0
+	let scan = index - 1
+	while (scan >= 0 && text[scan] === "\\") {
+		slashes += 1
+		scan -= 1
+	}
+	return slashes % 2 === 1
+}
+
+const UNICODE_TO_LATEX_ENTRIES: ReadonlyArray<readonly [string, string]> = [
+	["²", "^{2}"],
+	["³", "^{3}"],
+	["¹", "^{1}"],
+	["⁰", "^{0}"],
+	["⁴", "^{4}"],
+	["⁵", "^{5}"],
+	["⁶", "^{6}"],
+	["⁷", "^{7}"],
+	["⁸", "^{8}"],
+	["⁹", "^{9}"],
+	["₀", "_{0}"],
+	["₁", "_{1}"],
+	["₂", "_{2}"],
+	["₃", "_{3}"],
+	["₄", "_{4}"],
+	["₅", "_{5}"],
+	["₆", "_{6}"],
+	["₇", "_{7}"],
+	["₈", "_{8}"],
+	["₉", "_{9}"],
+	["≤", "\\le "],
+	["≥", "\\ge "],
+	["≠", "\\neq "],
+	["≈", "\\approx "],
+	["∞", "\\infty "],
+	["±", "\\pm "],
+	["×", "\\times "],
+	["÷", "\\div "],
+	["→", "\\to "],
+	["↔", "\\leftrightarrow "],
+	["⇒", "\\Rightarrow "],
+	["⇔", "\\Leftrightarrow "],
+	["α", "\\alpha "],
+	["β", "\\beta "],
+	["γ", "\\gamma "],
+	["δ", "\\delta "],
+	["Δ", "\\Delta "],
+	["θ", "\\theta "],
+	["λ", "\\lambda "],
+	["μ", "\\mu "],
+	["π", "\\pi "],
+	["σ", "\\sigma "],
+	["φ", "\\varphi "],
+	["ω", "\\omega "],
+	["Ω", "\\Omega "]
+]
+
+export function normalizeUnicodeToLatexMath(input: string): string {
+	let out = input
+	for (const [glyph, latex] of UNICODE_TO_LATEX_ENTRIES) {
+		if (out.includes(glyph)) {
+			out = out.split(glyph).join(latex)
+		}
+	}
+	return out
+}
+
+export function formatStemMathFormulaToDomText(
+	rawLatex: string,
+	depth = 0
+): string {
+	if (depth >= MAX_LATEX_RECURSION_DEPTH) {
+		return rawLatex.trim()
+	}
 	const cleaned = normalizeStemLatexCommands(rawLatex.trim())
 	let out = ""
 	let i = 0
@@ -131,10 +254,14 @@ export function formatStemMathFormulaToDomText(rawLatex: string): string {
 		const envParsed = parseMatrixEnvAt(cleaned, i)
 		if (envParsed !== null) {
 			const formattedRows = envParsed.rows.map((row) =>
-				row.map((cell) => formatStemMathFormulaToDomText(cell))
+				row.map((cell) => formatStemMathFormulaToDomText(cell, depth + 1))
 			)
 			if (envParsed.env === "cases") {
 				out += `{ ${formattedRows.map((row) => row.join(", ")).join("; ")} }`
+			} else if (envParsed.env === "orcases") {
+				out += `[ ${formattedRows.map((row) => row.join(", ")).join("; ")} ]`
+			} else if (envParsed.env === "aligned" || envParsed.env === "align") {
+				out += formattedRows.map((row) => row.join(" ")).join(" ; ")
 			} else if (envParsed.env === "bmatrix") {
 				out += `[${formattedRows.map((row) => `[${row.join(", ")}]`).join(", ")}]`
 			} else if (envParsed.env === "Bmatrix") {
@@ -187,6 +314,79 @@ export function formatStemMathFormulaToDomText(rawLatex: string): string {
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			out += formatStemMathFormulaToDomText(inner)
 			i = after
+			continue
+		}
+
+		const ceTextMatch = rem.match(/^\\ce\s*\{/)
+		if (ceTextMatch !== null) {
+			const braceIdx = i + ceTextMatch[0].length - 1
+			const [inner, after] = readBracedGroup(cleaned, braceIdx)
+			out += formatStemMathFormulaToDomText(
+				formatChemEquationBodyToLatex(inner)
+			)
+			i = after
+			continue
+		}
+
+		const xArrowTextMatch = rem.match(
+			/^\\x(right|left)arrow\s*(\[[^\]]*\])?\s*\{/
+		)
+		if (xArrowTextMatch !== null) {
+			const direction = xArrowTextMatch[1]
+			const belowRaw = xArrowTextMatch[2]
+				? xArrowTextMatch[2].slice(1, -1).trim()
+				: ""
+			const braceIdx = i + xArrowTextMatch[0].length - 1
+			const [aboveRaw, after] = readBracedGroup(cleaned, braceIdx)
+			const arrow = direction === "left" ? "⟵" : "⟶"
+			const labels = [
+				aboveRaw.trim().length > 0
+					? formatStemMathFormulaToDomText(aboveRaw)
+					: "",
+				belowRaw.length > 0 ? formatStemMathFormulaToDomText(belowRaw) : ""
+			].filter((label) => label.length > 0)
+			out += labels.length > 0 ? ` ${arrow}(${labels.join(", ")}) ` : ` ${arrow} `
+			i = after
+			continue
+		}
+
+		const boxedOrCancelOrBarTextMatch = rem.match(
+			/^\\(?:boxed|cancel|overline|bar|widehat|hat|widetilde|tilde)\s*\{/
+		)
+		if (boxedOrCancelOrBarTextMatch !== null) {
+			const braceIdx = i + boxedOrCancelOrBarTextMatch[0].length - 1
+			const [inner, after] = readBracedGroup(cleaned, braceIdx)
+			out += formatStemMathFormulaToDomText(inner)
+			i = after
+			continue
+		}
+
+		const braceAnnTextMatch = rem.match(/^\\(under|over)brace\s*\{/)
+		if (braceAnnTextMatch !== null) {
+			const kind = braceAnnTextMatch[1]
+			const braceIdx = i + braceAnnTextMatch[0].length - 1
+			const [inner, afterInner] = readBracedGroup(cleaned, braceIdx)
+			let cursor = afterInner
+			while (cursor < cleaned.length && cleaned[cursor] === " ") {
+				cursor += 1
+			}
+			let labelStr = ""
+			if (
+				(kind === "under" && cleaned[cursor] === "_") ||
+				(kind === "over" && cleaned[cursor] === "^")
+			) {
+				const [parsedLabel, afterLabel] = readScriptOperand(
+					cleaned,
+					cursor + 1
+				)
+				labelStr = parsedLabel
+				cursor = afterLabel
+			}
+			out += formatStemMathFormulaToDomText(inner)
+			if (labelStr.length > 0) {
+				out += ` (${formatStemMathFormulaToDomText(labelStr)})`
+			}
+			i = cursor
 			continue
 		}
 
@@ -270,9 +470,18 @@ export function formatStemMathFormulaToDomText(rawLatex: string): string {
 		}
 
 		const ch = cleaned[i]
+		if (ch === "{") {
+			const [inner, after] = readBracedGroup(cleaned, i)
+			if (inner.length > 0) {
+				out += formatStemMathFormulaToDomText(inner, depth + 1)
+			}
+			i = after
+			continue
+		}
+
 		if (ch === "^" && i + 1 < cleaned.length) {
 			const [operand, after] = readScriptOperand(cleaned, i + 1)
-			const formatted = formatStemMathFormulaToDomText(operand)
+			const formatted = formatStemMathFormulaToDomText(operand, depth + 1)
 			out += toScriptUnicode(formatted, SUPERSCRIPT_MAP) ?? `^(${formatted})`
 			i = after
 			continue
@@ -280,7 +489,7 @@ export function formatStemMathFormulaToDomText(rawLatex: string): string {
 
 		if (ch === "_" && i + 1 < cleaned.length) {
 			const [operand, after] = readScriptOperand(cleaned, i + 1)
-			const formatted = formatStemMathFormulaToDomText(operand)
+			const formatted = formatStemMathFormulaToDomText(operand, depth + 1)
 			out += toScriptUnicode(formatted, SUBSCRIPT_MAP) ?? `_${formatted}`
 			i = after
 			continue
@@ -351,8 +560,13 @@ function appendColorizedPlainRun(
 export function appendFormattedMathNodes(
 	container: HTMLElement,
 	rawLatex: string,
-	inUprightText = false
+	inUprightText = false,
+	depth = 0
 ): void {
+	if (depth >= MAX_LATEX_RECURSION_DEPTH) {
+		appendColorizedPlainRun(container, rawLatex, inUprightText)
+		return
+	}
 	const cleaned = normalizeStemLatexCommands(rawLatex)
 	let i = 0
 	let buffer = ""
@@ -382,7 +596,10 @@ export function appendFormattedMathNodes(
 			const colCount = Math.max(1, ...envParsed.rows.map((row) => row.length))
 			const grid = document.createElement("span")
 			grid.className =
-				envParsed.env === "cases"
+				envParsed.env === "cases" ||
+				envParsed.env === "orcases" ||
+				envParsed.env === "aligned" ||
+				envParsed.env === "align"
 					? "cm-stem-matrix-grid cm-stem-matrix-grid-cases"
 					: "cm-stem-matrix-grid"
 			grid.style.gridTemplateColumns = `repeat(${colCount}, minmax(0, auto))`
@@ -466,6 +683,164 @@ export function appendFormattedMathNodes(
 			appendFormattedMathNodes(span, inner, true)
 			container.appendChild(span)
 			i = after
+			continue
+		}
+
+		const ceMatch = rem.match(/^\\ce\s*\{/)
+		if (ceMatch !== null) {
+			flushBuffer()
+			const braceIdx = i + ceMatch[0].length - 1
+			const [inner, after] = readBracedGroup(cleaned, braceIdx)
+			const span = document.createElement("span")
+			span.className = "cm-stem-ce"
+			span.dataset.mathCe = inner
+			appendFormattedMathNodes(span, formatChemEquationBodyToLatex(inner), true)
+			container.appendChild(span)
+			i = after
+			continue
+		}
+
+		const xArrowMatch = rem.match(/^\\x(right|left)arrow\s*(\[[^\]]*\])?\s*\{/)
+		if (xArrowMatch !== null) {
+			flushBuffer()
+			const direction = xArrowMatch[1]
+			const belowRaw = xArrowMatch[2]
+				? xArrowMatch[2].slice(1, -1).trim()
+				: ""
+			const braceIdx = i + xArrowMatch[0].length - 1
+			const [aboveRaw, after] = readBracedGroup(cleaned, braceIdx)
+			const wrap = document.createElement("span")
+			wrap.className = "cm-stem-xarrow"
+			wrap.dataset.mathXarrow = direction ?? "right"
+			if (aboveRaw.trim().length > 0) {
+				const aboveEl = document.createElement("span")
+				aboveEl.className = "cm-stem-xarrow-label"
+				appendFormattedMathNodes(aboveEl, aboveRaw.trim(), inUprightText)
+				wrap.appendChild(aboveEl)
+			}
+			const arrowEl = document.createElement("span")
+			arrowEl.className = "cm-math-op"
+			arrowEl.textContent = direction === "left" ? "⟵" : "⟶"
+			wrap.appendChild(arrowEl)
+			if (belowRaw.length > 0) {
+				const belowEl = document.createElement("span")
+				belowEl.className = "cm-stem-xarrow-label"
+				appendFormattedMathNodes(belowEl, belowRaw, inUprightText)
+				wrap.appendChild(belowEl)
+			}
+			container.appendChild(wrap)
+			i = after
+			continue
+		}
+
+		const overlineMatch = rem.match(/^\\(?:overline|bar)\s*\{/)
+		if (overlineMatch !== null) {
+			flushBuffer()
+			const braceIdx = i + overlineMatch[0].length - 1
+			const [inner, after] = readBracedGroup(cleaned, braceIdx)
+			const span = document.createElement("span")
+			span.className = "cm-stem-overline"
+			span.dataset.mathOverline = inner
+			appendFormattedMathNodes(span, inner, inUprightText)
+			container.appendChild(span)
+			i = after
+			continue
+		}
+
+		const hatOrTildeMatch = rem.match(
+			/^\\(widehat|hat|widetilde|tilde)\s*\{/
+		)
+		if (hatOrTildeMatch !== null) {
+			flushBuffer()
+			const accentKind = hatOrTildeMatch[1] ?? "hat"
+			const braceIdx = i + hatOrTildeMatch[0].length - 1
+			const [inner, after] = readBracedGroup(cleaned, braceIdx)
+			const wrap = document.createElement("span")
+			wrap.className = "cm-stem-hat"
+			wrap.dataset.mathHat = inner
+			const mark = document.createElement("span")
+			mark.className = "cm-stem-hat-mark"
+			mark.textContent =
+				accentKind === "tilde" || accentKind === "widetilde" ? "~" : "^"
+			const body = document.createElement("span")
+			appendFormattedMathNodes(body, inner, inUprightText)
+			wrap.appendChild(mark)
+			wrap.appendChild(body)
+			container.appendChild(wrap)
+			i = after
+			continue
+		}
+
+		const cancelMatch = rem.match(/^\\cancel\s*\{/)
+		if (cancelMatch !== null) {
+			flushBuffer()
+			const braceIdx = i + cancelMatch[0].length - 1
+			const [inner, after] = readBracedGroup(cleaned, braceIdx)
+			const span = document.createElement("span")
+			span.className = "cm-stem-cancel"
+			span.dataset.mathCancel = inner
+			appendFormattedMathNodes(span, inner, inUprightText)
+			container.appendChild(span)
+			i = after
+			continue
+		}
+
+		const boxedMatch = rem.match(/^\\boxed\s*\{/)
+		if (boxedMatch !== null) {
+			flushBuffer()
+			const braceIdx = i + boxedMatch[0].length - 1
+			const [inner, after] = readBracedGroup(cleaned, braceIdx)
+			const span = document.createElement("span")
+			span.className = "cm-stem-boxed"
+			span.dataset.mathBoxed = inner
+			appendFormattedMathNodes(span, inner, inUprightText)
+			container.appendChild(span)
+			i = after
+			continue
+		}
+
+		const braceAnnMatch = rem.match(/^\\(under|over)brace\s*\{/)
+		if (braceAnnMatch !== null) {
+			flushBuffer()
+			const kind = braceAnnMatch[1]
+			const braceIdx = i + braceAnnMatch[0].length - 1
+			const [inner, afterInner] = readBracedGroup(cleaned, braceIdx)
+			let cursor = afterInner
+			while (cursor < cleaned.length && cleaned[cursor] === " ") {
+				cursor += 1
+			}
+			let labelStr = ""
+			if (
+				(kind === "under" && cleaned[cursor] === "_") ||
+				(kind === "over" && cleaned[cursor] === "^")
+			) {
+				const [parsedLabel, afterLabel] = readScriptOperand(
+					cleaned,
+					cursor + 1
+				)
+				labelStr = parsedLabel
+				cursor = afterLabel
+			}
+			const wrap = document.createElement("span")
+			wrap.className = "cm-stem-brace-group"
+			wrap.dataset.mathBrace = kind ?? "under"
+			if (kind === "over" && labelStr.length > 0) {
+				const lbl = document.createElement("span")
+				lbl.className = "cm-stem-brace-over"
+				appendFormattedMathNodes(lbl, labelStr, inUprightText)
+				wrap.appendChild(lbl)
+			}
+			const body = document.createElement("span")
+			appendFormattedMathNodes(body, inner, inUprightText)
+			wrap.appendChild(body)
+			if (kind === "under" && labelStr.length > 0) {
+				const lbl = document.createElement("span")
+				lbl.className = "cm-stem-brace-under"
+				appendFormattedMathNodes(lbl, labelStr, inUprightText)
+				wrap.appendChild(lbl)
+			}
+			container.appendChild(wrap)
+			i = cursor
 			continue
 		}
 
@@ -616,23 +991,50 @@ export function appendFormattedMathNodes(
 		}
 
 		const ch = cleaned[i]
-		if (ch === "^" && i + 1 < cleaned.length) {
+		if (ch === "{") {
 			flushBuffer()
-			const [operand, after] = readScriptOperand(cleaned, i + 1)
-			const sup = document.createElement("sup")
-			appendFormattedMathNodes(sup, operand, inUprightText)
-			container.appendChild(sup)
+			const [inner, after] = readBracedGroup(cleaned, i)
+			if (inner.length > 0) {
+				appendFormattedMathNodes(container, inner, inUprightText, depth + 1)
+			}
 			i = after
 			continue
 		}
 
-		if (ch === "_" && i + 1 < cleaned.length) {
+		if ((ch === "^" || ch === "_") && i + 1 < cleaned.length) {
 			flushBuffer()
-			const [operand, after] = readScriptOperand(cleaned, i + 1)
-			const sub = document.createElement("sub")
-			appendFormattedMathNodes(sub, operand, inUprightText)
-			container.appendChild(sub)
-			i = after
+			const [firstOperand, afterFirst] = readScriptOperand(cleaned, i + 1)
+			let secondScan = afterFirst
+			while (secondScan < cleaned.length && cleaned[secondScan] === " ") {
+				secondScan += 1
+			}
+			const secondCh = cleaned[secondScan]
+			const isPairedScript =
+				(ch === "^" && secondCh === "_") || (ch === "_" && secondCh === "^")
+			if (isPairedScript && secondScan + 1 < cleaned.length) {
+				const [secondOperand, afterSecond] = readScriptOperand(
+					cleaned,
+					secondScan + 1
+				)
+				const supVal = ch === "^" ? firstOperand : secondOperand
+				const subVal = ch === "_" ? firstOperand : secondOperand
+				const stack = document.createElement("span")
+				stack.className = "cm-stem-stacked-scripts"
+				stack.dataset.mathStackedScripts = "true"
+				const supEl = document.createElement("span")
+				appendFormattedMathNodes(supEl, supVal, inUprightText, depth + 1)
+				const subEl = document.createElement("span")
+				appendFormattedMathNodes(subEl, subVal, inUprightText, depth + 1)
+				stack.appendChild(supEl)
+				stack.appendChild(subEl)
+				container.appendChild(stack)
+				i = afterSecond
+				continue
+			}
+			const scriptEl = document.createElement(ch === "^" ? "sup" : "sub")
+			appendFormattedMathNodes(scriptEl, firstOperand, inUprightText, depth + 1)
+			container.appendChild(scriptEl)
+			i = afterFirst
 			continue
 		}
 
@@ -784,6 +1186,8 @@ const bulletDeco = Decoration.replace({ widget: new BulletWidget() })
 const lineClass = (name: string) => Decoration.line({ class: name })
 const markClass = (name: string) => Decoration.mark({ class: name })
 const mathSourceBaseMark = Decoration.mark({ class: "cm-stem-math-source" })
+const mathValidUnderlineMark = Decoration.mark({ class: "cm-stem-math-valid" })
+const mathErrorUnderlineMark = Decoration.mark({ class: "cm-stem-math-error" })
 
 const MATH_TOKEN_MARK_DECOS = {
 	delim: Decoration.mark({ class: "cm-math-delim" }),
@@ -813,10 +1217,27 @@ function pushActiveMathSourceDecorations(
 	rawSpan: string,
 	docStart: number
 ): void {
+	const inner =
+		rawSpan.startsWith("$$") && rawSpan.endsWith("$$")
+			? rawSpan.slice(2, -2)
+			: rawSpan.startsWith("$") && rawSpan.endsWith("$")
+				? rawSpan.slice(1, -1)
+				: rawSpan
+	const diag = validateStemMathFormula(
+		inner,
+		docStart,
+		docStart + rawSpan.length
+	)
 	target.push({
 		from: docStart,
 		to: docStart + rawSpan.length,
 		deco: mathSourceBaseMark,
+		isReplace: false
+	})
+	target.push({
+		from: docStart,
+		to: docStart + rawSpan.length,
+		deco: diag === null ? mathValidUnderlineMark : mathErrorUnderlineMark,
 		isReplace: false
 	})
 	for (const token of tokenizeLatexSource(rawSpan)) {
@@ -932,7 +1353,8 @@ function buildDisplayMathState(
 	state: EditorState,
 	activeKey: string
 ): DisplayMathPreviewState {
-	const fullText = state.doc.toString()
+	const cached = getCachedDocAnalysis(state.doc)
+	const fullText = cached.text
 	if (!fullText.includes("$$")) {
 		return {
 			decorations: Decoration.none,
@@ -940,7 +1362,7 @@ function buildDisplayMathState(
 			hasDisplayMath: false
 		}
 	}
-	const masked = maskCodeRanges(fullText)
+	const masked = cached.scan.masked
 	const active = state.field(editorFocusField)
 		? activeLines(state)
 		: new Set<number>()
@@ -1036,12 +1458,12 @@ function buildInlineLivePreviewDecorations(view: EditorView): DecorationSet {
 	const pending: Array<PendingDecoration> = []
 	const lineOf = (pos: number) => state.doc.lineAt(pos).number
 
-	// Mask code fences and $$...$$ across the full document so scrolled viewports never invert fences.
-	const fullText = state.doc.toString()
-	const fullMasked = maskRangeWithSpaces(
-		maskCodeRanges(fullText),
-		/\$\$[\s\S]+?\$\$/g
-	)
+	const cached = getCachedDocAnalysis(state.doc)
+	const fullText = cached.text
+	const codeMasked = cached.scan.masked
+	const fullMasked = maskRangeWithSpaces(codeMasked, /\$\$[\s\S]+?\$\$/g)
+	const diagnostics = getCachedDiagnostics(state.doc)
+	const activeErroredSpanKeys = new Set<string>()
 
 	for (const { from, to } of view.visibleRanges) {
 		syntaxTree(state).iterate({
@@ -1121,36 +1543,60 @@ function buildInlineLivePreviewDecorations(view: EditorView): DecorationSet {
 			}
 		})
 
-		const rawSlice = fullText.slice(from, to)
 		const masked = fullMasked.slice(from, to)
 
-		for (const match of masked.matchAll(/(?<!\\)\$([^$\n]+?)(?<!\\)\$/g)) {
-			const relStart = match.index ?? 0
-			const start = from + relStart
-			const end = start + match[0].length
-			const formula = rawSlice.slice(
-				relStart + 1,
-				relStart + match[0].length - 1
+		const firstLineNo = state.doc.lineAt(from).number
+		const lastLineNo = state.doc.lineAt(to).number
+		for (let lineNo = firstLineNo; lineNo <= lastLineNo; lineNo += 1) {
+			const lineObj = state.doc.line(lineNo)
+			const lineSpans = collectLineInlineMathSpans(
+				codeMasked,
+				lineObj.from,
+				lineObj.to,
+				cached.displaySpans
 			)
-			if (formula.trim().length === 0) {
+			for (const span of lineSpans) {
+				if (span.to <= from || span.from >= to) {
+					continue
+				}
+				const formula = fullText.slice(span.contentFrom, span.contentTo)
+				if (formula.trim().length === 0) {
+					continue
+				}
+				if (active.has(lineObj.number)) {
+					pushActiveMathSourceDecorations(
+						pending,
+						fullText.slice(span.from, span.to),
+						span.from
+					)
+					activeErroredSpanKeys.add(`${span.from}:${span.to}`)
+					continue
+				}
+				pending.push({
+					from: span.from,
+					to: span.to,
+					deco: Decoration.replace({
+						widget: new StemMathWidget(formula, false)
+					}),
+					isReplace: true
+				})
+			}
+		}
+
+		for (const diagnostic of diagnostics) {
+			if (activeErroredSpanKeys.has(`${diagnostic.from}:${diagnostic.to}`)) {
 				continue
 			}
-			if (active.has(lineOf(start))) {
-				pushActiveMathSourceDecorations(
-					pending,
-					rawSlice.slice(relStart, relStart + match[0].length),
-					start
-				)
-				continue
+			const diagFrom = Math.max(from, diagnostic.from)
+			const diagTo = Math.min(to, diagnostic.to)
+			if (diagFrom < diagTo) {
+				pending.push({
+					from: diagFrom,
+					to: diagTo,
+					deco: mathErrorUnderlineMark,
+					isReplace: false
+				})
 			}
-			pending.push({
-				from: start,
-				to: end,
-				deco: Decoration.replace({
-					widget: new StemMathWidget(formula, false)
-				}),
-				isReplace: true
-			})
 		}
 
 		for (const match of masked.matchAll(/==([^=\n]+)==/g)) {
@@ -1413,27 +1859,553 @@ export function applyMatrixTransform(
 }
 
 export const handleMatrixAddRow: StateCommand = ({ state, dispatch }) => {
-	const ctx = parseMatrixAtCursor(
-		state.doc.toString(),
-		state.selection.main.head
-	)
-	if (ctx === null) {
+	const docText = state.doc.toString()
+	const head = state.selection.main.head
+	const ctx = parseMatrixAtCursor(docText, head)
+	if (ctx !== null) {
+		const result = insertMatrixRowBelow(ctx)
+		dispatch(
+			state.update({
+				changes: { from: result.from, to: result.to, insert: result.insert },
+				selection: EditorSelection.range(
+					result.selectionFrom,
+					result.selectionTo
+				),
+				effects: setMathTabstopEffect.of(null),
+				scrollIntoView: true,
+				userEvent: "input"
+			})
+		)
+		return true
+	}
+	const multiLine = parseAlignedOrCasesAtCursor(docText, head)
+	if (multiLine !== null) {
+		const insertion =
+			multiLine.env === "aligned" ||
+			multiLine.env === "align" ||
+			multiLine.env === "align*"
+				? " \\\\ &= "
+				: " \\\\ "
+		dispatch(
+			state.update({
+				changes: { from: head, to: head, insert: insertion },
+				selection: EditorSelection.cursor(head + insertion.length),
+				effects: setMathTabstopEffect.of(null),
+				scrollIntoView: true,
+				userEvent: "input"
+			})
+		)
+		return true
+	}
+	return false
+}
+
+const wrapMathSelectionOrInsert = (
+	prefix: string,
+	suffix: string,
+	placeholder: string
+): StateCommand => {
+	return ({ state, dispatch }) => {
+		const main = state.selection.main
+		const docText = state.doc.toString()
+		const analysis = analyzeMathSpanAt(docText, main.from)
+		const selected = state.sliceDoc(main.from, main.to)
+		const inner = selected.length > 0 ? selected : placeholder
+		const core = `${prefix}${inner}${suffix}`
+		const insert = analysis.insideMath ? core : `$${core}$`
+		const innerStart =
+			main.from + (analysis.insideMath ? 0 : 1) + prefix.length
+		const selection =
+			selected.length > 0
+				? EditorSelection.cursor(main.from + insert.length)
+				: EditorSelection.range(innerStart, innerStart + placeholder.length)
+		dispatch(
+			state.update({
+				changes: { from: main.from, to: main.to, insert },
+				selection,
+				scrollIntoView: true,
+				userEvent: "input"
+			})
+		)
+		return true
+	}
+}
+
+function findMatchingGroupStartBackward(
+	text: string,
+	closeIdx: number,
+	openCh: string,
+	closeCh: string
+): number {
+	let depth = 0
+	for (let i = closeIdx; i >= 0; i -= 1) {
+		if (isEscapedInText(text, i)) {
+			continue
+		}
+		if (text[i] === closeCh) {
+			depth += 1
+		} else if (text[i] === openCh) {
+			depth -= 1
+			if (depth === 0) {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+export const handleSmartMathBackspace: StateCommand = ({ state, dispatch }) => {
+	const main = state.selection.main
+	if (!main.empty || main.head === 0) {
 		return false
 	}
-	const result = insertMatrixRowBelow(ctx)
-	dispatch(
-		state.update({
-			changes: { from: result.from, to: result.to, insert: result.insert },
-			selection: EditorSelection.range(
-				result.selectionFrom,
-				result.selectionTo
-			),
+	const docText = getCachedDocAnalysis(state.doc).text
+	const analysis = analyzeMathSpanAt(docText, main.head)
+	if (!analysis.insideMath) {
+		return false
+	}
+	const contentStart = analysis.contentFrom ?? 0
+	const before = docText.slice(contentStart, main.head)
+	const cmdMatch = before.match(/\\[A-Za-z]+$/)
+	if (cmdMatch !== null) {
+		const deleteFrom = main.head - cmdMatch[0].length
+		dispatch(
+			state.update({
+				changes: { from: deleteFrom, to: main.head, insert: "" },
+				selection: EditorSelection.cursor(deleteFrom),
+				scrollIntoView: true,
+				userEvent: "delete.backward"
+			})
+		)
+		return true
+	}
+	if (before.endsWith("}") && !isEscapedInText(before, before.length - 1)) {
+		const firstOpen = findMatchingGroupStartBackward(
+			before,
+			before.length - 1,
+			"{",
+			"}"
+		)
+		if (firstOpen !== -1) {
+			let startIdx = firstOpen
+			while (startIdx > 0) {
+				let probe = startIdx
+				while (probe > 0 && before[probe - 1] === " ") {
+					probe -= 1
+				}
+				if (
+					probe > 0 &&
+					before[probe - 1] === "}" &&
+					!isEscapedInText(before, probe - 1)
+				) {
+					const prevBrace = findMatchingGroupStartBackward(
+						before,
+						probe - 1,
+						"{",
+						"}"
+					)
+					if (prevBrace !== -1) {
+						startIdx = prevBrace
+						continue
+					}
+				}
+				if (
+					probe > 0 &&
+					before[probe - 1] === "]" &&
+					!isEscapedInText(before, probe - 1)
+				) {
+					const prevBracket = findMatchingGroupStartBackward(
+						before,
+						probe - 1,
+						"[",
+						"]"
+					)
+					if (prevBracket !== -1) {
+						startIdx = prevBracket
+						continue
+					}
+				}
+				if (probe > 0 && (before[probe - 1] === "^" || before[probe - 1] === "_")) {
+					startIdx = probe - 1
+					continue
+				}
+				break
+			}
+			let cmdStart = startIdx
+			while (cmdStart > 0 && /[A-Za-z]/.test(before[cmdStart - 1] ?? "")) {
+				cmdStart -= 1
+			}
+			if (cmdStart > 0 && before[cmdStart - 1] === "\\") {
+				startIdx = cmdStart - 1
+			}
+			const deleteFrom = contentStart + startIdx
+			dispatch(
+				state.update({
+					changes: { from: deleteFrom, to: main.head, insert: "" },
+					selection: EditorSelection.cursor(deleteFrom),
+					scrollIntoView: true,
+					userEvent: "delete.backward"
+				})
+			)
+			return true
+		}
+	}
+	return false
+}
+
+const ASCII_MATH_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
+	["<->", "\\leftrightarrow "],
+	["<=>", "\\Leftrightarrow "],
+	["->", "\\to "],
+	["=>", "\\Rightarrow "],
+	["<=", "\\le "],
+	[">=", "\\ge "],
+	["!=", "\\neq "],
+	["+-", "\\pm "]
+]
+
+const ASCII_TRIGGER_TAILS = new Set([">", "=", "-"])
+
+function hasNonAsciiChar(text: string): boolean {
+	for (let i = 0; i < text.length; i += 1) {
+		if (text.charCodeAt(i) > 127) {
+			return true
+		}
+	}
+	return false
+}
+
+const SELECTION_WRAP_PAIRS: Readonly<Record<string, string>> = {
+	"(": ")",
+	"[": "]",
+	"{": "}"
+}
+
+export function createCorcaMathInputHandler(): Extension {
+	return [
+		EditorView.inputHandler.of((view, from, to, text) => {
+			const isWrapCandidate =
+				from < to &&
+				text.length === 1 &&
+				(text === "|" || SELECTION_WRAP_PAIRS[text] !== undefined)
+			const hasNonAscii = hasNonAsciiChar(text)
+			const isAsciiTail =
+				from === to && text.length === 1 && ASCII_TRIGGER_TAILS.has(text)
+			const isTrigSquareTail = from === to && text === "2"
+			if (
+				!isWrapCandidate &&
+				!hasNonAscii &&
+				!isAsciiTail &&
+				!isTrigSquareTail
+			) {
+				return false
+			}
+
+			const docText = getCachedDocAnalysis(view.state.doc).text
+			const analysis = analyzeMathSpanAt(docText, from)
+
+			if (isWrapCandidate) {
+				const closing =
+					text === "|" && analysis.insideMath
+						? "|"
+						: SELECTION_WRAP_PAIRS[text]
+				if (closing !== undefined) {
+					const selected = view.state.sliceDoc(from, to)
+					const wrapped = `${text}${selected}${closing}`
+					view.dispatch({
+						changes: { from, to, insert: wrapped },
+						selection: EditorSelection.range(from + 1, to + 1),
+						scrollIntoView: true,
+						userEvent: "input"
+					})
+					return true
+				}
+			}
+
+			if (!analysis.insideMath) {
+				return false
+			}
+
+			if (hasNonAscii) {
+				const normalized = normalizeUnicodeToLatexMath(text)
+				if (normalized !== text) {
+					view.dispatch({
+						changes: { from, to, insert: normalized },
+						selection: EditorSelection.cursor(from + normalized.length),
+						scrollIntoView: true,
+						userEvent: "input"
+					})
+					return true
+				}
+			}
+
+			if (from === to && text.length === 1) {
+				const contentStart = analysis.contentFrom ?? 0
+				if (text === ">") {
+					const prev4 = docText.slice(Math.max(contentStart, from - 4), from)
+					if (prev4 === "\\le ") {
+						const replaceFrom = from - 4
+						const insert = "\\Leftrightarrow "
+						view.dispatch({
+							changes: { from: replaceFrom, to: from, insert },
+							selection: EditorSelection.cursor(replaceFrom + insert.length),
+							scrollIntoView: true,
+							userEvent: "input"
+						})
+						return true
+					}
+				}
+				if (text === "2") {
+					const beforeSlice = docText.slice(
+						Math.max(contentStart, from - 4),
+						from
+					)
+					const trigMatch = beforeSlice.match(/(^|[^A-Za-z\\])(sin|cos|tan|cot)$/)
+					if (trigMatch !== null) {
+						const fnName = trigMatch[2] ?? ""
+						const replaceFrom = from - fnName.length
+						const insert = `\\${fnName}^2`
+						view.dispatch({
+							changes: { from: replaceFrom, to: from, insert },
+							selection: EditorSelection.cursor(replaceFrom + insert.length),
+							scrollIntoView: true,
+							userEvent: "input"
+						})
+						return true
+					}
+				}
+				const lookback =
+					docText.slice(Math.max(contentStart, from - 2), from) + text
+				for (const [ascii, latex] of ASCII_MATH_REPLACEMENTS) {
+					if (lookback.endsWith(ascii)) {
+						const replaceFrom = from - (ascii.length - 1)
+						view.dispatch({
+							changes: { from: replaceFrom, to: from, insert: latex },
+							selection: EditorSelection.cursor(replaceFrom + latex.length),
+							scrollIntoView: true,
+							userEvent: "input"
+						})
+						return true
+					}
+				}
+			}
+
+			return false
+		}),
+		EditorView.clipboardInputFilter.of((text, state) => {
+			if (!hasNonAsciiChar(text)) {
+				return text
+			}
+			const docText = getCachedDocAnalysis(state.doc).text
+			const analysis = analyzeMathSpanAt(docText, state.selection.main.from)
+			return analysis.insideMath ? normalizeUnicodeToLatexMath(text) : text
+		})
+	]
+}
+
+export function applyStemContextTransform(
+	view: EditorView,
+	actionId: StemEditorContextActionId,
+	locale: StemLocale = "vi"
+): void {
+	const { state } = view
+	const main = state.selection.main
+	const docText = getCachedDocAnalysis(state.doc).text
+	const selected = state.sliceDoc(main.from, main.to)
+	const analysis = analyzeMathSpanAt(docText, main.from)
+	const isEn = locale === "en"
+	const needsLeadingNewline =
+		main.from > 0 && docText[main.from - 1] !== "\n"
+
+	const dispatchInsert = (
+		insert: string,
+		selFrom: number,
+		selTo: number = selFrom,
+		replaceFrom = main.from,
+		replaceTo = main.to
+	) => {
+		view.dispatch({
+			changes: { from: replaceFrom, to: replaceTo, insert },
+			selection: EditorSelection.range(selFrom, selTo),
 			effects: setMathTabstopEffect.of(null),
 			scrollIntoView: true,
 			userEvent: "input"
 		})
-	)
-	return true
+		view.focus()
+	}
+
+	const wrapMathCmd = (cmd: string, fallback: string, tail = "") => {
+		const inner = selected.length > 0 ? selected : fallback
+		const core = `\\${cmd}{${inner}}${tail}`
+		const insert = analysis.insideMath ? core : `$${core}$`
+		const startOffset =
+			main.from + (analysis.insideMath ? 0 : 1) + cmd.length + 2
+		if (selected.length > 0) {
+			dispatchInsert(insert, main.from + insert.length)
+		} else {
+			dispatchInsert(insert, startOffset, startOffset + fallback.length)
+		}
+	}
+
+	switch (actionId) {
+		case "wrap-boxed":
+			wrapMathCmd("boxed", "x = 2")
+			return
+		case "wrap-cancel":
+			wrapMathCmd("cancel", "x")
+			return
+		case "wrap-overline":
+			wrapMathCmd("overline", "z")
+			return
+		case "wrap-widehat":
+			wrapMathCmd("widehat", "ABC")
+			return
+		case "wrap-vec":
+			wrapMathCmd("vec", "v")
+			return
+		case "wrap-sqrt":
+			wrapMathCmd("sqrt", "x")
+			return
+		case "wrap-underbrace":
+			wrapMathCmd(
+				"underbrace",
+				"a + b",
+				isEn ? "_{\\text{note}}" : "_{\\text{chú thích}}"
+			)
+			return
+		case "wrap-inline-math": {
+			if (analysis.insideMath) {
+				view.focus()
+				return
+			}
+			const inner = selected.length > 0 ? selected : "x"
+			const insert = `$${inner}$`
+			dispatchInsert(
+				insert,
+				main.from + 1,
+				selected.length > 0 ? main.from + 1 + inner.length : main.from + 2
+			)
+			return
+		}
+		case "wrap-display-math": {
+			if (
+				analysis.kind === "inline-math" &&
+				analysis.spanFrom !== undefined &&
+				analysis.spanTo !== undefined &&
+				analysis.contentFrom !== undefined &&
+				analysis.contentTo !== undefined
+			) {
+				const inner = docText
+					.slice(analysis.contentFrom, analysis.contentTo)
+					.trim()
+				const prefix =
+					analysis.spanFrom > 0 && docText[analysis.spanFrom - 1] !== "\n"
+						? "\n"
+						: ""
+				const insert = `${prefix}$$\n${inner}\n$$\n`
+				const innerStart = analysis.spanFrom + prefix.length + 3
+				dispatchInsert(
+					insert,
+					innerStart,
+					innerStart + inner.length,
+					analysis.spanFrom,
+					analysis.spanTo
+				)
+				return
+			}
+			if (analysis.insideMath) {
+				view.focus()
+				return
+			}
+			const inner = selected.length > 0 ? selected : "x^2 + 1 = 0"
+			const insert = `\n$$\n${inner}\n$$\n`
+			dispatchInsert(insert, main.from + 4, main.from + 4 + inner.length)
+			return
+		}
+		case "convert-aligned": {
+			const inner =
+				selected.trim().length > 0
+					? selected
+							.trim()
+							.split(/\r?\n/)
+							.map((line) => line.replace(/=/, "&="))
+							.join(" \\\\\n")
+					: "y &= x^2 - 2x + 1 \\\\\n  &= (x - 1)^2"
+			const core = `\\begin{aligned}\n${inner}\n\\end{aligned}`
+			const insert = analysis.insideMath
+				? core
+				: `${needsLeadingNewline ? "\n" : ""}$$\n${core}\n$$\n`
+			dispatchInsert(insert, main.from + insert.length)
+			return
+		}
+		case "convert-cases": {
+			const inner =
+				selected.trim().length > 0
+					? selected.trim().split(/\r?\n/).join(" \\\\\n")
+					: "x + y = 5 \\\\\nx - y = 1"
+			const core = `\\begin{cases}\n${inner}\n\\end{cases}`
+			const insert = analysis.insideMath
+				? core
+				: `${needsLeadingNewline ? "\n" : ""}$$\n${core}\n$$\n`
+			dispatchInsert(insert, main.from + insert.length)
+			return
+		}
+		case "wrap-parens": {
+			const inner = selected.length > 0 ? selected : "x"
+			dispatchInsert(`(${inner})`, main.from + 1, main.from + 1 + inner.length)
+			return
+		}
+		case "wrap-brackets": {
+			const inner = selected.length > 0 ? selected : "x"
+			dispatchInsert(`[${inner}]`, main.from + 1, main.from + 1 + inner.length)
+			return
+		}
+		case "wrap-braces": {
+			const inner = selected.length > 0 ? selected : "x"
+			const insert = analysis.insideMath ? `\\{${inner}\\}` : `{${inner}}`
+			const pad = analysis.insideMath ? 2 : 1
+			dispatchInsert(insert, main.from + pad, main.from + pad + inner.length)
+			return
+		}
+		case "wrap-trap-alert": {
+			const prefix = needsLeadingNewline ? "\n" : ""
+			const title = isEn ? "Common trap" : "Lưu ý dễ nhầm"
+			const body =
+				selected.length > 0
+					? selected
+					: isEn
+						? "Check domain restrictions before simplifying or squaring both sides."
+						: "Kiểm tra điều kiện xác định trước khi biến đổi."
+			const insert = `${prefix}::trap-alert{title="${title}"}\n${body}\n::`
+			dispatchInsert(insert, main.from + insert.length)
+			return
+		}
+		case "wrap-spoiler": {
+			const prefix = needsLeadingNewline ? "\n" : ""
+			const title = isEn ? "Show hint" : "Xem gợi ý"
+			const body =
+				selected.length > 0
+					? selected
+					: isEn
+						? "Step-by-step hint to solve this yourself."
+						: "Gợi ý từng bước giúp bạn tự giải."
+			const insert = `${prefix}::spoiler{title="${title}"}\n${body}\n::`
+			dispatchInsert(insert, main.from + insert.length)
+			return
+		}
+		case "wrap-step-walkthrough": {
+			const prefix = needsLeadingNewline ? "\n" : ""
+			const body =
+				selected.length > 0
+					? `::step{number="1" title="${isEn ? "Step 1" : "Bước 1"}"}\n${selected}\n::`
+					: isEn
+						? '::step{number="1" title="State conditions"}\nWrite domain and given constraints.\n::\n::step{number="2" title="Solve"}\nTransform and conclude.\n::'
+						: '::step{number="1" title="Đặt điều kiện"}\nNêu điều kiện xác định của bài toán.\n::\n::step{number="2" title="Biến đổi và kết luận"}\nGiải phương trình rồi đối chiếu điều kiện.\n::'
+			const insert = `${prefix}:::step-walkthrough\n${body}\n:::`
+			dispatchInsert(insert, main.from + insert.length)
+			return
+		}
+	}
 }
 
 export const handleMatrixAddCol: StateCommand = ({ state, dispatch }) => {
@@ -1466,6 +2438,16 @@ export function stemMarkdownKeymap(): ReadonlyArray<KeyBinding> {
 		{ key: "Shift-Tab", run: jumpPrevMathTabstop },
 		{ key: "Shift-Enter", run: handleMatrixAddRow },
 		{ key: "Shift-Space", run: handleMatrixAddCol },
+		{ key: "Mod-Backspace", run: handleSmartMathBackspace },
+		{ key: "Alt-v", run: wrapMathSelectionOrInsert("\\sqrt{", "}", "x") },
+		{
+			key: "Alt-w",
+			run: wrapMathSelectionOrInsert("\\sum_{i=1}^{n} ", "", "a_i")
+		},
+		{
+			key: "Alt-b",
+			run: wrapMathSelectionOrInsert("\\int_{a}^{b} ", "\\,dx", "f(x)")
+		},
 		{ key: "Mod-b", run: toggleWrap("**") },
 		{ key: "Mod-i", run: toggleWrap("*") },
 		{ key: "Mod-m", run: toggleWrap("$") },

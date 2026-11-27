@@ -710,3 +710,105 @@ export function tokenizePlainMathRun(
 
 	return tokens
 }
+
+export function formatChemEquationBodyToLatex(expr: string): string {
+	return expr
+		.replace(/<=>/g, " \\rightleftharpoons ")
+		.replace(/<->/g, " \\leftrightarrow ")
+		.replace(/->/g, " \\rightarrow ")
+		.replace(/<-/g, " \\leftarrow ")
+		.replace(/([A-Za-z)\]])(\d+)/g, "$1_{$2}")
+}
+
+const CURRENCY_AFTER_DOLLAR_TOKEN = /^\d+(?:[.,]\d+)?(?=$|[\s,.;:!?)}\]/])/
+const CURRENCY_NUMERIC_LIST_BETWEEN = /^\d+(?:[.,]\d+)?(?:\s*[,;]\s*\d+(?:[.,]\d+)?)+$/
+
+export function isLikelyCurrencyDollar(
+	lineText: string,
+	dollarIndexInLine: number,
+	remainingDollarsOnLine: number
+): boolean {
+	if (dollarIndexInLine > 0) {
+		const prev = lineText[dollarIndexInLine - 1]
+		if (prev !== undefined && !/[\s([{+\-=:,/]/.test(prev)) {
+			return false
+		}
+	}
+	const after = lineText.slice(dollarIndexInLine + 1)
+	if (!CURRENCY_AFTER_DOLLAR_TOKEN.test(after)) {
+		return false
+	}
+	if (remainingDollarsOnLine === 0) {
+		return true
+	}
+	const nextDollar = after.indexOf("$")
+	if (nextDollar === -1) {
+		return true
+	}
+	const between = after.slice(0, nextDollar)
+	const trimmedBetween = between.trim()
+	if (CURRENCY_NUMERIC_LIST_BETWEEN.test(trimmedBetween)) {
+		return false
+	}
+	if (/^\d+(?:[.,]\d+)?\s*[-–—]\s*$/.test(between)) {
+		return true
+	}
+	return /\s/.test(between) && !/[=+\-*/^_\\<>]/.test(between)
+}
+
+function isEscapedAt(text: string, index: number): boolean {
+	let slashes = 0
+	let scan = index - 1
+	while (scan >= 0 && text[scan] === "\\") {
+		slashes += 1
+		scan -= 1
+	}
+	return slashes % 2 === 1
+}
+
+export function hasRenderableMath(text: string): boolean {
+	if (!text.includes("$")) {
+		return false
+	}
+	if (/(?<!\\)\$\$[\s\S]+?(?<!\\)\$\$/.test(text)) {
+		return true
+	}
+	const lines = text.split("\n")
+	for (const line of lines) {
+		if (!line.includes("$")) {
+			continue
+		}
+		const rawDollars: Array<number> = []
+		for (let i = 0; i < line.length; i += 1) {
+			if (line[i] !== "$" || isEscapedAt(line, i)) {
+				continue
+			}
+			if (line[i + 1] === "$") {
+				i += 1
+				continue
+			}
+			rawDollars.push(i)
+		}
+		let openIdx: number | null = null
+		for (let idx = 0; idx < rawDollars.length; idx += 1) {
+			const pos = rawDollars[idx]
+			if (pos === undefined) {
+				continue
+			}
+			if (openIdx === null) {
+				const remaining = rawDollars.length - 1 - idx
+				if (isLikelyCurrencyDollar(line, pos, remaining)) {
+					continue
+				}
+				openIdx = pos
+			} else {
+				const body = line.slice(openIdx + 1, pos).trim()
+				if (body.length > 0) {
+					return true
+				}
+				openIdx = null
+			}
+		}
+	}
+	return false
+}

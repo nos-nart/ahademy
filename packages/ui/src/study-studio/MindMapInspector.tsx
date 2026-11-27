@@ -6,7 +6,14 @@ import type {
 	StudyStudioSurface
 } from "@ahademy/domain"
 import { ArrowRight, Eye, FilePenLine, Link2, Sparkles, Trash2 } from "lucide-react"
-import { type ReactNode, type RefObject, useMemo } from "react"
+import {
+	lazy,
+	type ReactNode,
+	type RefObject,
+	Suspense,
+	useMemo,
+	useSyncExternalStore
+} from "react"
 import { Button } from "../components/button"
 import { ButtonGroup } from "../components/button-group"
 import { Input } from "../components/input"
@@ -15,8 +22,63 @@ import {
 	connectMessage
 } from "../components/node-flow-canvas"
 import { cn } from "../lib/utils"
-import { StemMarkdownEditor } from "../stem/StemMarkdownEditor"
 import { StemMarkdownRenderer } from "../stem/StemMarkdownRenderer"
+
+const AsyncStemMarkdownEditor = lazy(() =>
+	import("../stem/StemMarkdownEditor").then((mod) => ({
+		default: mod.StemMarkdownEditor
+	}))
+)
+
+const EMPTY_SUBSCRIBE = () => () => {}
+
+function useIsHydratedClient(): boolean {
+	return useSyncExternalStore(
+		EMPTY_SUBSCRIBE,
+		() => true,
+		() => false
+	)
+}
+
+function MindMapEditorFallback({
+	docId,
+	value,
+	placeholder,
+	onChange,
+	onBlur,
+	className
+}: {
+	readonly docId: string
+	readonly value: string
+	readonly placeholder: string
+	readonly onChange: (nextMarkdown: string) => void
+	readonly onBlur: () => void
+	readonly className?: string | undefined
+}) {
+	return (
+		<div
+			data-slot="stem-markdown-editor"
+			data-doc-id={docId}
+			data-variant="document"
+			className={cn(
+				"flex min-h-0 flex-1 flex-col overflow-hidden bg-background",
+				className
+			)}
+		>
+			<div
+				data-slot="stem-markdown-editor-toolbar"
+				className="flex h-[42px] shrink-0 items-center border-y border-border/70 bg-muted/25 px-2.5 py-1.5"
+			/>
+			<textarea
+				value={value}
+				placeholder={placeholder}
+				onChange={(event) => onChange(event.currentTarget.value)}
+				onBlur={onBlur}
+				className="min-h-0 flex-1 resize-none bg-transparent px-5 py-4 font-sans text-sm leading-relaxed text-foreground focus:outline-none"
+			/>
+		</div>
+	)
+}
 
 const EDITABLE_NODE_CATEGORIES: ReadonlyArray<
 	Exclude<MindMapNodeCategory, "root">
@@ -243,6 +305,7 @@ export function MindMapInspector({
 	onClearSelectedCrossLink,
 	onSelectNodeForAi
 }: MindMapInspectorProps) {
+	const isHydratedClient = useIsHydratedClient()
 	const isRootNode = activeNode.id === "0"
 	const titleInputRefCallback = useSyncedInputRef(
 		titleInputRef,
@@ -492,15 +555,45 @@ export function MindMapInspector({
 			</div>
 
 			{inspectorViewMode === "write" ? (
-				<StemMarkdownEditor
-					docId={`${docScopeKey}:${activeNode.id}`}
-					value={activeNode.detailMarkdown ?? ""}
-					locale={locale}
-					placeholder={copy.detailPlaceholder}
-					onChange={(nextMarkdown) => onPatchDetail(activeNode.id, nextMarkdown)}
-					onBlur={onFlushEdits}
-					className={surface === "canvas" ? "min-h-0 flex-1" : "h-56"}
-				/>
+				isHydratedClient ? (
+					<Suspense
+						fallback={
+							<MindMapEditorFallback
+								docId={`${docScopeKey}:${activeNode.id}`}
+								value={activeNode.detailMarkdown ?? ""}
+								placeholder={copy.detailPlaceholder}
+								onChange={(nextMarkdown) =>
+									onPatchDetail(activeNode.id, nextMarkdown)
+								}
+								onBlur={onFlushEdits}
+								className={surface === "canvas" ? "min-h-0 flex-1" : "h-56"}
+							/>
+						}
+					>
+						<AsyncStemMarkdownEditor
+							docId={`${docScopeKey}:${activeNode.id}`}
+							value={activeNode.detailMarkdown ?? ""}
+							locale={locale}
+							placeholder={copy.detailPlaceholder}
+							onChange={(nextMarkdown) =>
+								onPatchDetail(activeNode.id, nextMarkdown)
+							}
+							onBlur={onFlushEdits}
+							className={surface === "canvas" ? "min-h-0 flex-1" : "h-56"}
+						/>
+					</Suspense>
+				) : (
+					<MindMapEditorFallback
+						docId={`${docScopeKey}:${activeNode.id}`}
+						value={activeNode.detailMarkdown ?? ""}
+						placeholder={copy.detailPlaceholder}
+						onChange={(nextMarkdown) =>
+							onPatchDetail(activeNode.id, nextMarkdown)
+						}
+						onBlur={onFlushEdits}
+						className={surface === "canvas" ? "min-h-0 flex-1" : "h-56"}
+					/>
+				)
 			) : (
 				<div
 					data-slot="mind-map-inspector-preview"

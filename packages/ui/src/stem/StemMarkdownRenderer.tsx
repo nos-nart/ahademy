@@ -37,6 +37,7 @@ import {
 	type StemRenderCache
 } from "./stem-lru-cache"
 import {
+	formatChemEquationBodyToLatex,
 	getMatrixBracketPath,
 	normalizeStemLatexCommands,
 	parseMatrixEnvAt,
@@ -149,15 +150,6 @@ function renderPlainMathRun(
 }
 
 const MAX_LATEX_RECURSION_DEPTH = 24
-
-function formatChemEquationBodyToLatex(expr: string): string {
-	return expr
-		.replace(/<=>/g, " \\rightleftharpoons ")
-		.replace(/<->/g, " \\leftrightarrow ")
-		.replace(/->/g, " \\rightarrow ")
-		.replace(/<-/g, " \\leftarrow ")
-		.replace(/([A-Za-z)\]])(\d+)/g, "$1_{$2}")
-}
 
 function formatSvgLatexText(raw: string): string {
 	return normalizeStemLatexCommands(raw)

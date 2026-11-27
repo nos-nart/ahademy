@@ -114,6 +114,21 @@ export {
 export { UiSlider, type UiSliderProps } from "./components/ui-slider";
 export { UiSwipeDeckCard, type UiSwipeDeckCardProps } from "./components/ui-swipe-card";
 export { UiToolbar } from "./components/ui-toolbar";
+export {
+	UiEditorCommandMenu,
+	UiEditorTriggerListbox,
+	UiMathPalette,
+	fuzzyMatchEditorText,
+	scoreEditorSearchCandidate,
+	type EditorOverlayPosition,
+	type EditorSearchCandidate,
+	type UiEditorCommandItem,
+	type UiEditorCommandMenuProps,
+	type UiEditorTriggerListboxProps,
+	type UiMathPaletteCategory,
+	type UiMathPaletteItem,
+	type UiMathPaletteProps,
+} from "./components/ui-editor-overlays";
 
 export { RadioGroup, RadioGroupItem } from "./components/radio-group";
 
@@ -675,33 +690,14 @@ export * from "./stem/math-3d-projector";
 export * from "./stem/chem-2d-layout";
 export * from "./stem/StemMarkdownRenderer";
 export * from "./stem/ComarkMarkdownRenderer";
-export {
-	StemMarkdownEditor,
-	type StemMarkdownEditorProps,
+export type {
+	StemEditorMentionItem,
+	StemEditorVariant,
+	StemMarkdownEditorProps,
 } from "./stem/StemMarkdownEditor";
 export {
-	STEM_MARKDOWN_SNIPPETS,
-	PRIMARY_STEM_MARKDOWN_SNIPPETS,
-	type StemToolbarTier,
-	type StemToolbarGroup,
-	type StemMarkdownSnippet,
-	formatStemMathFormulaToDomText,
-	appendFormattedMathNodes,
-	insertStemSnippet,
-	insertStemMathCommand,
-	stemLivePreview,
-	stemMarkdownKeymap,
-	jumpNextMathTabstop,
-	jumpPrevMathTabstop,
-	applyMatrixTransform,
-	handleMatrixAddRow,
-	handleMatrixAddCol,
-	mathTabstopField,
-	setMathTabstopEffect,
-	type MathTabstopSession,
-} from "./stem/stem-live-preview";
-export {
 	STEM_MATH_COMMANDS,
+	STEM_EDITOR_CONTEXT_ACTIONS,
 	STEM_MATH_CATEGORY_LABELS,
 	STEM_MATH_CATEGORY_ORDER,
 	STEM_MATH_CATEGORY_ACCENT,
@@ -709,6 +705,8 @@ export {
 	parseStemMathTemplate,
 	filterStemMathCommands,
 	getStemMathCommandById,
+	type StemEditorContextAction,
+	type StemEditorContextActionId,
 	type StemLocale,
 	type StemMathCategory,
 	type StemMathCommand,
@@ -720,26 +718,6 @@ export {
 	type MathCompletionTriggerKind,
 	type MathCompletionMatch,
 } from "./stem/stem-math-catalog";
-export {
-	maskCodeRanges,
-	analyzeMathSpanAt,
-	analyzeEditorCursorContext,
-	detectMathCompletionTrigger,
-	parseMatrixAtCursor,
-	isMatrixBracketEnv,
-	insertMatrixRowBelow,
-	removeMatrixLastRow,
-	insertMatrixColumnRight,
-	removeMatrixLastColumn,
-	transposeMatrix,
-	setMatrixBracketStyle,
-	type MathSpanKind,
-	type MathSpanAnalysis,
-	type MatrixBracketEnv,
-	type ActiveMatrixContext,
-	type EditorCursorContext,
-	type MatrixTransformResult,
-} from "./stem/stem-math-context";
 export {
 	STEM_LATEX_SYMBOL_MAP,
 	STEM_BIG_OP_GLYPHS,
@@ -753,6 +731,9 @@ export {
 	normalizeStemLatexCommands,
 	tokenizeLatexSource,
 	tokenizePlainMathRun,
+	formatChemEquationBodyToLatex,
+	isLikelyCurrencyDollar,
+	hasRenderableMath,
 	type StemMatrixEnv,
 	type ParsedBigOpLimits,
 	type ParsedStemMatrix,
