@@ -26,8 +26,7 @@ import {
 	extractComarkArticleMeta,
 	Input,
 	Select,
-	SubjectIcon,
-	Textarea
+	SubjectIcon
 } from "@ahademy/ui"
 import { useAtom } from "@effect/atom-react"
 import { Schema } from "effect"
@@ -41,6 +40,7 @@ import {
 import { Search } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { type AhademyLocale, useI18n } from "../../i18n"
+import { LazyStemMarkdownEditor } from "../../shared/LazyStemMarkdownEditor"
 import {
 	isBrowserIndexedDbAvailable,
 	storageServiceImplementation
@@ -1172,45 +1172,48 @@ export function RealWorldApplicationsView({
 								}
 							/>
 
-							<label
-								htmlFor="app-post-explanation-textarea"
-								className="block pt-1 text-xs font-semibold text-foreground"
-							>
+							<p className="block pt-1 text-xs font-semibold text-foreground">
 								{locale === "en" ? "Short Summary" : "Tóm tắt ngắn"}
-							</label>
-							<Textarea
-								id="app-post-explanation-textarea"
-								data-slot="app-post-explanation-textarea"
-								rows={2}
+							</p>
+							<LazyStemMarkdownEditor
+								docId={`app-post-explanation-${editorDraft.basePack.conceptId}`}
+								dataSlot="app-post-explanation-textarea"
+								variant="composer"
+								deferUntilFocus
+								locale={locale}
+								ariaLabel={t.applications.newArticleButton}
 								value={editorDraft.explanationMarkdown}
-								onChange={(e) =>
+								onChange={(nextExplanation) =>
 									setEditorDraft({
 										...editorDraft,
-										explanationMarkdown: e.currentTarget.value
+										explanationMarkdown: nextExplanation
 									})
 								}
+								fallbackRows={2}
 							/>
 						</div>
 
 						<div className="grid gap-4 lg:grid-cols-2">
 							<div className="space-y-1.5">
-								<label
-									htmlFor="app-post-article-markdown-textarea"
-									className="text-xs font-semibold text-foreground"
-								>
+								<p className="text-xs font-semibold text-foreground">
 									{locale === "en" ? "2. Full Article" : "2. Nội dung chi tiết"}
-								</label>
-								<Textarea
-									id="app-post-article-markdown-textarea"
-									data-slot="app-post-article-markdown-textarea"
-									rows={8}
+								</p>
+								<LazyStemMarkdownEditor
+									docId={`app-post-article-${editorDraft.basePack.conceptId}`}
+									dataSlot="app-post-article-markdown-textarea"
+									variant="document"
+									previewMode="comark"
+									locale={locale}
+									ariaLabel={t.applications.newArticleButton}
 									value={editorDraft.articleMarkdown}
-									onChange={(e) =>
+									onChange={(nextMarkdown) =>
 										setEditorDraft({
 											...editorDraft,
-											articleMarkdown: e.currentTarget.value
+											articleMarkdown: nextMarkdown
 										})
 									}
+									fallbackRows={8}
+									className="min-h-[14rem]"
 								/>
 							</div>
 
@@ -1253,23 +1256,24 @@ export function RealWorldApplicationsView({
 								}
 							/>
 
-							<label
-								htmlFor="app-post-analogy-markdown-textarea"
-								className="block pt-1 text-xs font-semibold text-foreground"
-							>
+							<p className="block pt-1 text-xs font-semibold text-foreground">
 								{locale === "en" ? "Analogy Explanation" : "Giải thích ví dụ"}
-							</label>
-							<Textarea
-								id="app-post-analogy-markdown-textarea"
-								data-slot="app-post-analogy-markdown-textarea"
-								rows={2}
+							</p>
+							<LazyStemMarkdownEditor
+								docId={`app-post-analogy-${editorDraft.basePack.conceptId}`}
+								dataSlot="app-post-analogy-markdown-textarea"
+								variant="composer"
+								deferUntilFocus
+								locale={locale}
+								ariaLabel={t.community.everydayAnalogyLabel}
 								value={editorDraft.analogyMarkdown}
-								onChange={(e) =>
+								onChange={(nextAnalogy) =>
 									setEditorDraft({
 										...editorDraft,
-										analogyMarkdown: e.currentTarget.value
+										analogyMarkdown: nextAnalogy
 									})
 								}
+								fallbackRows={2}
 							/>
 						</div>
 

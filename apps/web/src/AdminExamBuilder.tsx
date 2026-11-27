@@ -33,8 +33,11 @@ import {
 	Skeleton,
 	StemMarkdownRenderer
 } from "@ahademy/ui"
-import { useState } from "react"
+import { useAtom } from "@effect/atom-react"
+import { Atom } from "effect/reactivity"
+import { useId, useState } from "react"
 import { useI18n } from "./i18n"
+import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
 import {
 	deletePublishedExamFromCatalog,
 	loadPublishedExamCatalogFromStorage,
@@ -44,6 +47,31 @@ import {
 	savePublishedExamToStorage,
 	type StoredExamCatalogEntry
 } from "./state/ahademy-atoms"
+
+interface InlineQuestionEditState {
+	readonly mountId: string
+	readonly examId: string
+	readonly question: ExamQuestion
+	readonly shortNumeric: string
+	readonly shortTolerance: string
+}
+
+const inlineExamQuestionEditAtom = Atom.make<InlineQuestionEditState | null>(
+	null
+)
+
+function replaceTupleItem4<T>(
+	tuple: readonly [T, T, T, T],
+	index: number,
+	updater: (item: T) => T
+): readonly [T, T, T, T] {
+	return [
+		index === 0 ? updater(tuple[0]) : tuple[0],
+		index === 1 ? updater(tuple[1]) : tuple[1],
+		index === 2 ? updater(tuple[2]) : tuple[2],
+		index === 3 ? updater(tuple[3]) : tuple[3]
+	]
+}
 
 export {
 	deletePublishedExamFromCatalog,
@@ -409,11 +437,14 @@ export function AdminExamBuilder({
 		| undefined
 	readonly onOpenPublicExam?: (() => void) | undefined
 }) {
-	const { t } = useI18n()
+	const { locale, t } = useI18n()
 	const [importedState, setImportedState] =
 		useState<CompressedDocxImportResult | null>(null)
 	const [editedExamOverride, setEditedExamOverride] = useState<MockExam | null>(
 		null
+	)
+	const [inlineEditState, setInlineEditState] = useAtom(
+		inlineExamQuestionEditAtom
 	)
 	const [isImportingDocx, setIsImportingDocx] = useState(false)
 	const [isDropzoneExpanded, setIsDropzoneExpanded] = useState(true)
@@ -431,8 +462,58 @@ export function AdminExamBuilder({
 		ReadonlyArray<FileWithPreview>
 	>([])
 
+	const mountId = useId()
 	const activeExam: MockExam | null =
 		editedExamOverride ?? importedState?.parsed.exam ?? exam ?? null
+	const activeExamId = activeExam?.examId ?? null
+	const scopedInlineEdit =
+		inlineEditState !== null &&
+		activeExamId !== null &&
+		inlineEditState.mountId === mountId &&
+		inlineEditState.examId === activeExamId
+			? inlineEditState
+			: null
+	const editingQuestionId = scopedInlineEdit?.question.questionId ?? null
+	const questionDraft = scopedInlineEdit?.question ?? null
+	const shortNumericDraft = scopedInlineEdit?.shortNumeric ?? ""
+	const shortToleranceDraft = scopedInlineEdit?.shortTolerance ?? "0.05"
+	const setQuestionDraft = (
+		nextOrUpdater:
+			| ExamQuestion
+			| null
+			| ((prev: ExamQuestion | null) => ExamQuestion | null)
+	) => {
+		setInlineEditState((prev) => {
+			if (prev === null || prev.mountId !== mountId) {
+				return null
+			}
+			const nextQuestion =
+				typeof nextOrUpdater === "function"
+					? nextOrUpdater(prev.question)
+					: nextOrUpdater
+			if (nextQuestion === null) {
+				return null
+			}
+			return {
+				...prev,
+				question: nextQuestion
+			}
+		})
+	}
+	const setShortNumericDraft = (nextValue: string) => {
+		setInlineEditState((prev) =>
+			prev === null || prev.mountId !== mountId
+				? null
+				: { ...prev, shortNumeric: nextValue }
+		)
+	}
+	const setShortToleranceDraft = (nextValue: string) => {
+		setInlineEditState((prev) =>
+			prev === null || prev.mountId !== mountId
+				? null
+				: { ...prev, shortTolerance: nextValue }
+		)
+	}
 	const knownCatalog = catalogEntries ?? loadPublishedExamCatalogFromStorage()
 	const duplicateCatalogEntry =
 		activeExam !== null
@@ -477,6 +558,7 @@ export function AdminExamBuilder({
 				.then((compressed: CompressedDocxImportResult) => {
 					setImportedState(compressed)
 					setEditedExamOverride(null)
+					setInlineEditState(null)
 					setIsAnswerKeyDialogOpen(!compressed.parsed.hasCompleteAnswerKey)
 					setIsPublished(false)
 					setIsDropzoneExpanded(false)
@@ -524,6 +606,7 @@ export function AdminExamBuilder({
 					}
 					setImportedState(syntheticResult)
 					setEditedExamOverride(null)
+					setInlineEditState(null)
 					setIsAnswerKeyDialogOpen(!hasCompleteKey)
 					setIsPublished(false)
 					setIsDropzoneExpanded(false)
@@ -572,6 +655,7 @@ export function AdminExamBuilder({
 			part3Count: Math.max(0, Math.min(20, part3Count))
 		})
 		setEditedExamOverride(resized)
+		setInlineEditState(null)
 		setIsPublished(false)
 		onImportDocxExam?.(resized)
 	}
@@ -611,12 +695,69 @@ export function AdminExamBuilder({
 		)
 		const nextExam: MockExam = {
 			...activeExam,
-			hasOfficialAnswerKey: true,
 			questions: nextQuestions
 		}
 		setEditedExamOverride(nextExam)
 		setIsPublished(false)
 		onImportDocxExam?.(nextExam)
+	}
+
+	const startInlineEditQuestion = (question: ExamQuestion) => {
+		if (activeExam === null) {
+			return
+		}
+		setInlineEditState({
+			mountId,
+			examId: activeExam.examId,
+			question,
+			shortNumeric:
+				question._tag === "ShortResponseQuestion"
+					? String(question.expectedNumericAnswer)
+					: "",
+			shortTolerance:
+				question._tag === "ShortResponseQuestion"
+					? String(question.tolerance)
+					: "0.05"
+		})
+	}
+
+	const cancelInlineEditQuestion = () => {
+		setInlineEditState(null)
+	}
+
+	const saveInlineEditQuestion = () => {
+		if (questionDraft === null) {
+			return
+		}
+		const finalized: ExamQuestion = ExamQuestion.match(questionDraft, {
+			MultipleChoiceQuestion: (mc) => mc,
+			TrueFalseClusterQuestion: (tf) => tf,
+			ShortResponseQuestion: (sr) => {
+				const trimmedExpected = shortNumericDraft.trim()
+				const trimmedTol = shortToleranceDraft.trim()
+				const parsedExpected =
+					trimmedExpected.length > 0
+						? Number(trimmedExpected.replaceAll(",", "."))
+						: Number.NaN
+				const parsedTol =
+					trimmedTol.length > 0
+						? Number(trimmedTol.replaceAll(",", "."))
+						: Number.NaN
+				return {
+					...sr,
+					expectedNumericAnswer: Number.isFinite(parsedExpected)
+						? parsedExpected
+						: sr.expectedNumericAnswer,
+					tolerance:
+						Number.isFinite(parsedTol) && parsedTol >= 0
+							? parsedTol
+							: sr.tolerance
+				}
+			}
+		})
+		handleUpdateQuestionInExam(finalized.questionId, () => finalized)
+		setAnswerKeySavedMessage(t.editor.examQuestionSavedBanner)
+		setInlineEditState(null)
 	}
 
 	const handleSaveAnswerKeyDialog = () => {
@@ -1484,68 +1625,345 @@ export function AdminExamBuilder({
 										) : null}
 
 										<div className="space-y-3">
-											<div className="flex flex-wrap items-baseline gap-2">
-												<span className="font-bold text-foreground">
-													{t.admin.questionPrefix} {sectionNumber}.
-												</span>
-												<div className="min-w-0 flex-1">
-													<StemMarkdownRenderer
-														markdown={question.promptMarkdown}
-													/>
+											<div className="flex flex-wrap items-start justify-between gap-2">
+												<div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-2">
+													<span className="font-bold text-foreground">
+														{t.admin.questionPrefix} {sectionNumber}.
+													</span>
+													<div className="min-w-0 flex-1">
+														<StemMarkdownRenderer
+															markdown={
+																editingQuestionId === question.questionId &&
+																questionDraft !== null
+																	? questionDraft.promptMarkdown
+																	: question.promptMarkdown
+															}
+														/>
+													</div>
 												</div>
+												{editingQuestionId !== question.questionId ? (
+													<Button
+														type="button"
+														size="xs"
+														variant="secondary"
+														data-slot="exam-edit-question-btn"
+														onClick={() => startInlineEditQuestion(question)}
+													>
+														{t.editor.examEditQuestionBtn}
+													</Button>
+												) : null}
 											</div>
 
-											{ExamQuestion.match(question, {
-												MultipleChoiceQuestion: (mc) => (
-													<div className="grid gap-x-6 gap-y-2 pt-1 sm:grid-cols-2">
-														{mc.options.map((optText, optIdx) => {
-															const letter = OPTION_LETTERS[optIdx] ?? "A"
-															return (
-																<div
-																	key={`${mc.questionId}-opt-${optIdx}`}
-																	data-slot="paper-mcq-option"
-																	className="flex items-baseline gap-2 py-1 text-sm"
-																>
-																	<span className="shrink-0 font-bold text-foreground">
-																		{letter}.
-																	</span>
-																	<div className="min-w-0 flex-1">
-																		<StemMarkdownRenderer markdown={optText} />
-																	</div>
+											{editingQuestionId === question.questionId &&
+											questionDraft !== null ? (
+												<div
+													data-slot="exam-inline-question-editor"
+													className="space-y-3 rounded border-2 border-primary-border/60 bg-muted/20 p-3.5"
+												>
+													<div className="space-y-1">
+														<p className="text-xs font-semibold text-foreground">
+															{t.editor.examQuestionPromptLabel}
+														</p>
+														<LazyStemMarkdownEditor
+															docId={`exam-q-prompt-${questionDraft.questionId}`}
+															dataSlot="exam-inline-prompt-editor"
+															variant="composer"
+															locale={locale}
+															ariaLabel={t.editor.examQuestionPromptLabel}
+															value={questionDraft.promptMarkdown}
+															onChange={(nextPrompt) =>
+																setQuestionDraft((prev) =>
+																	prev === null
+																		? null
+																		: { ...prev, promptMarkdown: nextPrompt }
+																)
+															}
+														/>
+													</div>
+
+													{ExamQuestion.match(questionDraft, {
+														MultipleChoiceQuestion: (mc) => (
+															<div className="grid gap-2.5 sm:grid-cols-2">
+																{mc.options.map((optText, optIdx) => {
+																	const letter = OPTION_LETTERS[optIdx] ?? "A"
+																	const isCorrect =
+																		mc.correctOptionIndex === optIdx
+																	return (
+																		<div
+																			key={`${mc.questionId}-edit-opt-${optIdx}`}
+																			className="space-y-1"
+																		>
+																			<div className="flex items-center justify-between gap-1">
+																				<span className="text-xs font-semibold text-foreground">
+																					{t.editor.examOptionLabelFormat(letter)}
+																				</span>
+																				<Button
+																					type="button"
+																					size="xs"
+																					variant={
+																						isCorrect ? "default" : "outline"
+																					}
+																					onClick={() =>
+																						setQuestionDraft((prev) =>
+																							prev !== null &&
+																							prev._tag ===
+																								"MultipleChoiceQuestion"
+																								? {
+																										...prev,
+																										correctOptionIndex:
+																											optIdx as 0 | 1 | 2 | 3
+																									}
+																								: prev
+																						)
+																					}
+																				>
+																					{letter}
+																				</Button>
+																			</div>
+																			<LazyStemMarkdownEditor
+																				docId={`exam-q-opt-${mc.questionId}-${optIdx}`}
+																				dataSlot={`exam-inline-mcq-opt-${letter}`}
+																				variant="inline"
+																				locale={locale}
+																				ariaLabel={t.editor.examOptionLabelFormat(
+																					letter
+																				)}
+																				value={optText}
+																				onChange={(nextOpt) => {
+																					setQuestionDraft((prev) =>
+																						prev !== null &&
+																						prev._tag ===
+																							"MultipleChoiceQuestion"
+																							? {
+																									...prev,
+																									options: replaceTupleItem4(
+																										prev.options,
+																										optIdx,
+																										() => nextOpt
+																									)
+																								}
+																							: prev
+																					)
+																				}}
+																			/>
+																		</div>
+																	)
+																})}
+															</div>
+														),
+														TrueFalseClusterQuestion: (tf) => (
+															<div className="space-y-2">
+																{tf.statements.map((stmt, stmtIdx) => {
+																	const key = STATEMENT_KEYS[stmtIdx] ?? "a"
+																	return (
+																		<div
+																			key={`${tf.questionId}-edit-stmt-${stmtIdx}`}
+																			className="space-y-1"
+																		>
+																			<div className="flex items-center justify-between gap-2">
+																				<span className="text-xs font-semibold text-foreground">
+																					{t.editor.examStatementLabelFormat(key)}
+																				</span>
+																				<Button
+																					type="button"
+																					size="xs"
+																					variant={
+																						stmt.isTrue ? "default" : "secondary"
+																					}
+																					onClick={() => {
+																						setQuestionDraft((prev) =>
+																							prev !== null &&
+																							prev._tag ===
+																								"TrueFalseClusterQuestion"
+																								? {
+																										...prev,
+																										statements:
+																											replaceTupleItem4(
+																												prev.statements,
+																												stmtIdx,
+																												(item) => ({
+																													...item,
+																													isTrue: !item.isTrue
+																												})
+																											)
+																									}
+																								: prev
+																						)
+																					}}
+																				>
+																					{stmt.isTrue
+																						? t.exam.trueButton
+																						: t.exam.falseButton}
+																				</Button>
+																			</div>
+																			<LazyStemMarkdownEditor
+																				docId={`exam-q-stmt-${tf.questionId}-${stmtIdx}`}
+																				dataSlot={`exam-inline-tf-stmt-${key}`}
+																				variant="inline"
+																				locale={locale}
+																				ariaLabel={t.editor.examStatementLabelFormat(
+																					key
+																				)}
+																				value={stmt.textMarkdown}
+																				onChange={(nextText) => {
+																					setQuestionDraft((prev) =>
+																						prev !== null &&
+																						prev._tag ===
+																							"TrueFalseClusterQuestion"
+																							? {
+																									...prev,
+																									statements: replaceTupleItem4(
+																										prev.statements,
+																										stmtIdx,
+																										(item) => ({
+																											...item,
+																											textMarkdown: nextText
+																										})
+																									)
+																								}
+																							: prev
+																					)
+																				}}
+																			/>
+																		</div>
+																	)
+																})}
+															</div>
+														),
+														ShortResponseQuestion: () => (
+															<div className="grid gap-2.5 sm:grid-cols-2">
+																<div className="space-y-1">
+																	<label className="text-xs font-semibold text-foreground">
+																		{t.editor.examExpectedNumericLabel}
+																	</label>
+																	<Input
+																		data-slot="exam-inline-short-expected"
+																		inputMode="decimal"
+																		value={shortNumericDraft}
+																		onChange={(e) =>
+																			setShortNumericDraft(e.currentTarget.value)
+																		}
+																	/>
 																</div>
-															)
-														})}
-													</div>
-												),
-												TrueFalseClusterQuestion: (tf) => (
-													<div className="space-y-1.5 pl-2 pt-1">
-														{tf.statements.map((stmt, stmtIdx) => {
-															const key = STATEMENT_KEYS[stmtIdx] ?? "a"
-															return (
-																<div
-																	key={`${tf.questionId}-stmt-${stmtIdx}`}
-																	className="flex min-w-0 items-baseline gap-2 py-1 text-sm"
-																>
-																	<span className="shrink-0 font-bold text-foreground">
-																		{key})
-																	</span>
-																	<div className="min-w-0 flex-1">
-																		<StemMarkdownRenderer
-																			markdown={stmt.textMarkdown}
-																		/>
-																	</div>
+																<div className="space-y-1">
+																	<label className="text-xs font-semibold text-foreground">
+																		{t.editor.examToleranceLabel}
+																	</label>
+																	<Input
+																		data-slot="exam-inline-short-tolerance"
+																		inputMode="decimal"
+																		value={shortToleranceDraft}
+																		onChange={(e) =>
+																			setShortToleranceDraft(
+																				e.currentTarget.value
+																			)
+																		}
+																	/>
 																</div>
-															)
-														})}
+															</div>
+														)
+													})}
+
+													<div className="space-y-1">
+														<p className="text-xs font-semibold text-foreground">
+															{t.editor.examQuestionExplanationLabel}
+														</p>
+														<LazyStemMarkdownEditor
+															docId={`exam-q-expl-${questionDraft.questionId}`}
+															dataSlot="exam-inline-explanation-editor"
+															variant="composer"
+															locale={locale}
+															ariaLabel={t.editor.examQuestionExplanationLabel}
+															value={questionDraft.explanationMarkdown}
+															onChange={(nextExplanation) =>
+																setQuestionDraft((prev) =>
+																	prev === null
+																		? null
+																		: {
+																				...prev,
+																				explanationMarkdown: nextExplanation
+																			}
+																)
+															}
+														/>
 													</div>
-												),
-												ShortResponseQuestion: () => (
-													<div className="inline-flex items-center gap-2 rounded border border-dashed border-border bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground">
-														<span>Điền đáp số:</span>
-														<span className="inline-block w-20 border-b border-border" />
+
+													<div className="flex flex-wrap justify-end gap-2 pt-1">
+														<Button
+															type="button"
+															size="xs"
+															variant="secondary"
+															data-slot="exam-cancel-question-btn"
+															onClick={cancelInlineEditQuestion}
+														>
+															{t.editor.examCancelEditBtn}
+														</Button>
+														<Button
+															type="button"
+															size="xs"
+															variant="default"
+															data-slot="exam-save-question-btn"
+															onClick={saveInlineEditQuestion}
+														>
+															{t.editor.examSaveQuestionBtn}
+														</Button>
 													</div>
-												)
-											})}
+												</div>
+											) : (
+												ExamQuestion.match(question, {
+													MultipleChoiceQuestion: (mc) => (
+														<div className="grid gap-x-6 gap-y-2 pt-1 sm:grid-cols-2">
+															{mc.options.map((optText, optIdx) => {
+																const letter = OPTION_LETTERS[optIdx] ?? "A"
+																return (
+																	<div
+																		key={`${mc.questionId}-opt-${optIdx}`}
+																		data-slot="paper-mcq-option"
+																		className="flex items-baseline gap-2 py-1 text-sm"
+																	>
+																		<span className="shrink-0 font-bold text-foreground">
+																			{letter}.
+																		</span>
+																		<div className="min-w-0 flex-1">
+																			<StemMarkdownRenderer
+																				markdown={optText}
+																			/>
+																		</div>
+																	</div>
+																)
+															})}
+														</div>
+													),
+													TrueFalseClusterQuestion: (tf) => (
+														<div className="space-y-1.5 pl-2 pt-1">
+															{tf.statements.map((stmt, stmtIdx) => {
+																const key = STATEMENT_KEYS[stmtIdx] ?? "a"
+																return (
+																	<div
+																		key={`${tf.questionId}-stmt-${stmtIdx}`}
+																		className="flex min-w-0 items-baseline gap-2 py-1 text-sm"
+																	>
+																		<span className="shrink-0 font-bold text-foreground">
+																			{key})
+																		</span>
+																		<div className="min-w-0 flex-1">
+																			<StemMarkdownRenderer
+																				markdown={stmt.textMarkdown}
+																			/>
+																		</div>
+																	</div>
+																)
+															})}
+														</div>
+													),
+													ShortResponseQuestion: () => (
+														<div className="inline-flex items-center gap-2 rounded border border-dashed border-border bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground">
+															<span>Điền đáp số:</span>
+															<span className="inline-block w-20 border-b border-border" />
+														</div>
+													)
+												})
+											)}
 										</div>
 									</div>
 								)

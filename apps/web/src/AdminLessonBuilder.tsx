@@ -28,7 +28,6 @@ import {
 	Input,
 	Select,
 	Skeleton,
-	StemMarkdownEditor,
 	StemMarkdownRenderer,
 	Table,
 	TableBody,
@@ -40,6 +39,8 @@ import {
 } from "@ahademy/ui"
 import { Effect, Exit, Schema } from "effect"
 import { useState } from "react"
+import { useI18n } from "./i18n"
+import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
 
 const ALL_SUBJECTS: ReadonlyArray<Subject> = SELECTABLE_STEM_SUBJECTS
 
@@ -186,6 +187,10 @@ interface DraftExerciseFormState {
 	readonly prompt: string
 	readonly answer: string
 	readonly explanation: string
+	readonly mcqOptions: readonly [string, string, string, string]
+	readonly mcqCorrectIndex: 0 | 1 | 2 | 3
+	readonly tfStatements: readonly [string, string, string, string]
+	readonly tfTruthValues: readonly [boolean, boolean, boolean, boolean]
 	readonly method1Label: string
 	readonly method1Latex: string
 	readonly method2Label: string
@@ -199,11 +204,18 @@ const INITIAL_DRAFT_EXERCISE_FORM: DraftExerciseFormState = {
 	prompt: "",
 	answer: "10",
 	explanation: "",
+	mcqOptions: ["", "", "", ""],
+	mcqCorrectIndex: 0,
+	tfStatements: ["", "", "", ""],
+	tfTruthValues: [true, true, false, false],
 	method1Label: "Cách 1: Giải theo phương pháp chuẩn",
 	method1Latex: "",
 	method2Label: "Cách 2: Giải nhanh bằng bảo toàn / nhận xét",
 	method2Latex: ""
 }
+
+const EXERCISE_OPTION_LETTERS = ["A", "B", "C", "D"] as const
+const EXERCISE_STATEMENT_LETTERS = ["a", "b", "c", "d"] as const
 
 export interface AdminLessonBuilderProps {
 	readonly packs: ReadonlyArray<ConceptPack>
@@ -220,6 +232,7 @@ export function AdminLessonBuilder({
 	onDeleteConceptPack,
 	onOpenStudentLesson
 }: AdminLessonBuilderProps) {
+	const { locale, t } = useI18n()
 	const [subjectFilter, setSubjectFilter] = useState<"all" | Subject>("all")
 	const initialPack = packs[0] ?? makeDefaultNewConceptPack()
 	const [draftPack, setDraftPack] = useState<ConceptPack>(initialPack)
@@ -386,11 +399,28 @@ export function AdminLessonBuilder({
 		) {
 			return
 		}
+function stripOuterMathDelimiters(raw: string): string {
+	const trimmed = raw.trim()
+	if (trimmed.startsWith("$$") && trimmed.endsWith("$$") && trimmed.length >= 4) {
+		return trimmed.slice(2, -2).trim()
+	}
+	if (trimmed.startsWith("$") && trimmed.endsWith("$") && trimmed.length >= 2) {
+		return trimmed.slice(1, -1).trim()
+	}
+	return trimmed
+}
+
 		const existingExercises = activeProblemType.practiceExercises ?? []
 		const exNum = existingExercises.length + 1
 		const exId = `${activeProblemType.typeId}-ex-${String(exNum)}-${String(Date.now()).slice(-3)}`
 		const numericAns = Number(draftExercise.answer.replaceAll(",", "."))
 		const validNumeric = Number.isFinite(numericAns) ? numericAns : 0
+		const cleanedMethod1Latex = stripOuterMathDelimiters(
+			draftExercise.method1Latex
+		)
+		const cleanedMethod2Latex = stripOuterMathDelimiters(
+			draftExercise.method2Latex
+		)
 
 		const methods: Array<PracticeExercise["solutionMethods"][number]> = [
 			{
@@ -403,13 +433,13 @@ export function AdminLessonBuilder({
 						stepNumber: 1,
 						description: "Thực hiện phép tính theo Cách 1.",
 						latexExpression:
-							draftExercise.method1Latex.trim() ||
+							cleanedMethod1Latex ||
 							`\\text{Đáp số} = ${String(validNumeric)}`
 					}
 				]
 			}
 		]
-		if (draftExercise.method2Latex.trim().length > 0) {
+		if (cleanedMethod2Latex.length > 0) {
 			methods.push({
 				methodId: `${exId}-m2`,
 				label: draftExercise.method2Label.trim() || "Cách 2: Giải nhanh",
@@ -419,7 +449,7 @@ export function AdminLessonBuilder({
 					{
 						stepNumber: 1,
 						description: "Thực hiện giải nhanh theo Cách 2.",
-						latexExpression: draftExercise.method2Latex.trim()
+						latexExpression: cleanedMethod2Latex
 					}
 				]
 			})
@@ -440,12 +470,15 @@ export function AdminLessonBuilder({
 						questionId,
 						promptMarkdown: promptText,
 						options: [
-							`$${String(validNumeric)}$`,
-							`$${String(validNumeric + 1)}$`,
-							`$${String(validNumeric + 2)}$`,
-							`$${String(validNumeric + 3)}$`
+							draftExercise.mcqOptions[0].trim() || `$${String(validNumeric)}$`,
+							draftExercise.mcqOptions[1].trim() ||
+								`$${String(validNumeric + 1)}$`,
+							draftExercise.mcqOptions[2].trim() ||
+								`$${String(validNumeric + 2)}$`,
+							draftExercise.mcqOptions[3].trim() ||
+								`$${String(validNumeric + 3)}$`
 						],
-						correctOptionIndex: 0,
+						correctOptionIndex: draftExercise.mcqCorrectIndex,
 						explanationMarkdown: explanationText
 					}
 				: draftExercise.questionType === "true_false_cluster"
@@ -455,20 +488,28 @@ export function AdminLessonBuilder({
 							promptMarkdown: promptText,
 							statements: [
 								{
-									textMarkdown: `a) Giá trị cần tìm bằng $${String(validNumeric)}$.`,
-									isTrue: true
+									textMarkdown:
+										draftExercise.tfStatements[0].trim() ||
+										`a) Giá trị cần tìm bằng $${String(validNumeric)}$.`,
+									isTrue: draftExercise.tfTruthValues[0]
 								},
 								{
-									textMarkdown: "b) Công thức áp dụng bảo toàn đại lượng cơ bản.",
-									isTrue: true
+									textMarkdown:
+										draftExercise.tfStatements[1].trim() ||
+										"b) Công thức áp dụng bảo toàn đại lượng cơ bản.",
+									isTrue: draftExercise.tfTruthValues[1]
 								},
 								{
-									textMarkdown: `c) Giá trị gấp đôi kết quả là $${String(validNumeric * 3)}$.`,
-									isTrue: false
+									textMarkdown:
+										draftExercise.tfStatements[2].trim() ||
+										`c) Giá trị gấp đôi kết quả là $${String(validNumeric * 3)}$.`,
+									isTrue: draftExercise.tfTruthValues[2]
 								},
 								{
-									textMarkdown: "d) Kết quả không phụ thuộc vào đơn vị đo.",
-									isTrue: false
+									textMarkdown:
+										draftExercise.tfStatements[3].trim() ||
+										"d) Kết quả không phụ thuộc vào đơn vị đo.",
+									isTrue: draftExercise.tfTruthValues[3]
 								}
 							],
 							explanationMarkdown: explanationText
@@ -1050,17 +1091,20 @@ export function AdminLessonBuilder({
 									})
 								}
 							/>
-							<Textarea
-								aria-label="Nội dung giải thích ELI5"
+							<LazyStemMarkdownEditor
+								docId={`admin-eli5-${draftPack.conceptId}`}
+								variant="composer"
+								locale={locale}
+								ariaLabel="Nội dung giải thích ELI5"
 								value={draftPack.eli5Block?.bodyMarkdown ?? ""}
-								onChange={(e) =>
+								onChange={(nextEli5) =>
 									updateDraft({
 										...draftPack,
 										eli5Block: {
 											summaryQuestion:
 												draftPack.eli5Block?.summaryQuestion ??
 												"Giải thích ELI5",
-											bodyMarkdown: e.currentTarget.value
+											bodyMarkdown: nextEli5
 										}
 									})
 								}
@@ -1087,15 +1131,18 @@ export function AdminLessonBuilder({
 									})
 								}
 							/>
-							<Textarea
-								aria-label="Nội dung ẩn dụ đời thường"
+							<LazyStemMarkdownEditor
+								docId={`admin-analogy-${draftPack.conceptId}`}
+								variant="composer"
+								locale={locale}
+								ariaLabel="Nội dung ẩn dụ đời thường"
 								value={draftPack.analogyBlock.bodyMarkdown}
-								onChange={(e) =>
+								onChange={(nextBody) =>
 									updateDraft({
 										...draftPack,
 										analogyBlock: {
 											...draftPack.analogyBlock,
-											bodyMarkdown: e.currentTarget.value
+											bodyMarkdown: nextBody
 										}
 									})
 								}
@@ -1123,30 +1170,34 @@ export function AdminLessonBuilder({
 									})
 								}
 							/>
-							<Textarea
-								aria-label="Giải thích ứng dụng thực tế"
-								data-slot="admin-lesson-realworld-body-input"
+							<LazyStemMarkdownEditor
+								docId={`admin-realworld-body-${draftPack.conceptId}`}
+								dataSlot="admin-lesson-realworld-body-input"
+								variant="composer"
+								locale={locale}
+								ariaLabel="Giải thích ứng dụng thực tế"
 								value={draftPack.realWorldHook.explanationMarkdown}
-								onChange={(e) =>
+								onChange={(nextExplanation) =>
 									updateDraft({
 										...draftPack,
 										realWorldHook: {
 											...draftPack.realWorldHook,
-											explanationMarkdown: e.currentTarget.value
+											explanationMarkdown: nextExplanation
 										}
 									})
 								}
 							/>
-							<label
-								htmlFor="admin-lesson-realworld-article"
-								className="block pt-1 text-xs font-semibold"
-							>
+							<p className="block pt-1 text-xs font-semibold">
 								Bài viết Phân tích Chuyên sâu (Markdown • Comark • STEM Blocks)
-							</label>
-							<StemMarkdownEditor
+							</p>
+							<LazyStemMarkdownEditor
 								docId={`admin-article-${draftPack.conceptId}`}
+								variant="document"
+								enableSplitPreview
+								defaultSplitPreview
+								previewMode="comark"
 								ariaLabel="Bài viết phân tích chuyên sâu Markdown"
-								locale="vi"
+								locale={locale}
 								placeholder="### 1. Cơ chế Khoa học & Nguyên lý Kỹ thuật&#10;- Quy luật cốt lõi: $F = m \cdot a$"
 								value={draftPack.realWorldHook.articleMarkdown ?? ""}
 								onChange={(nextArticle) => {
@@ -1163,6 +1214,7 @@ export function AdminLessonBuilder({
 										}
 									})
 								}}
+								className="min-h-[16rem]"
 							/>
 						</div>
 
@@ -1257,11 +1309,13 @@ export function AdminLessonBuilder({
 										})
 									}}
 								/>
-								<Textarea
-									aria-label="Bài toán mẫu của dạng bài"
+								<LazyStemMarkdownEditor
+									docId={`admin-problem-stmt-${draftPack.conceptId}-${activeProblemType.typeId}`}
+									variant="composer"
+									locale={locale}
+									ariaLabel="Bài toán mẫu của dạng bài"
 									value={activeProblemType.problemStatementMarkdown}
-									onChange={(e) => {
-										const val = e.currentTarget.value
+									onChange={(val) => {
 										updateDraft({
 											...draftPack,
 											problemTypes: problemTypes.map((pt, idx) =>
@@ -1466,20 +1520,147 @@ export function AdminLessonBuilder({
 											</Select.Portal>
 										</Select.Root>
 									</div>
-									<Textarea
-										aria-label="Đề bài tập tự luyện (hỗ trợ KaTeX)"
+									<LazyStemMarkdownEditor
+										docId={`admin-exercise-prompt-${draftPack.conceptId}-${activeProblemType.typeId}`}
+										variant="composer"
+										locale={locale}
+										ariaLabel="Đề bài tập tự luyện (hỗ trợ KaTeX)"
 										placeholder="Nhập đề bài tập (hỗ trợ công thức $...$)..."
 										value={draftExercise.prompt}
-										onChange={(e) =>
+										onChange={(nextPrompt) =>
 											setDraftExercise((prev) => ({
 												...prev,
-												prompt: e.currentTarget.value
+												prompt: nextPrompt
 											}))
 										}
 									/>
+
+									{draftExercise.questionType === "multiple_choice" ? (
+										<div
+											data-slot="admin-lesson-mcq-options-editor"
+											className="space-y-1.5 rounded border border-border/80 bg-muted/15 p-2.5"
+										>
+											<p className="text-[11px] font-semibold text-muted-foreground">
+												{t.editor.lessonMcqOptionsLabel}
+											</p>
+											<div className="grid gap-2 sm:grid-cols-2">
+												{EXERCISE_OPTION_LETTERS.map((letter, idx) => {
+													const slot = idx as 0 | 1 | 2 | 3
+													const isCorrect =
+														draftExercise.mcqCorrectIndex === slot
+													return (
+														<div key={letter} className="space-y-1">
+															<div className="flex items-center justify-between gap-1">
+																<span className="text-[11px] font-semibold text-foreground">
+																	{t.editor.examOptionLabelFormat(letter)}
+																</span>
+																<Button
+																	type="button"
+																	size="xs"
+																	variant={isCorrect ? "default" : "outline"}
+																	onClick={() =>
+																		setDraftExercise((prev) => ({
+																			...prev,
+																			mcqCorrectIndex: slot
+																		}))
+																	}
+																>
+																	{letter}
+																</Button>
+															</div>
+															<LazyStemMarkdownEditor
+																docId={`admin-lesson-mcq-opt-${draftPack.conceptId}-${activeProblemType.typeId}-${letter}`}
+																variant="inline"
+																locale={locale}
+																ariaLabel={t.editor.examOptionLabelFormat(letter)}
+																value={draftExercise.mcqOptions[slot]}
+																onChange={(nextOpt) =>
+																	setDraftExercise((prev) => {
+																		const next: [string, string, string, string] = [
+																			...prev.mcqOptions
+																		]
+																		next[slot] = nextOpt
+																		return { ...prev, mcqOptions: next }
+																	})
+																}
+															/>
+														</div>
+													)
+												})}
+											</div>
+										</div>
+									) : draftExercise.questionType === "true_false_cluster" ? (
+										<div
+											data-slot="admin-lesson-tf-statements-editor"
+											className="space-y-1.5 rounded border border-border/80 bg-muted/15 p-2.5"
+										>
+											<p className="text-[11px] font-semibold text-muted-foreground">
+												{t.editor.lessonTfStatementsLabel}
+											</p>
+											<div className="grid gap-2 sm:grid-cols-2">
+												{EXERCISE_STATEMENT_LETTERS.map((letter, idx) => {
+													const slot = idx as 0 | 1 | 2 | 3
+													const isTrue = draftExercise.tfTruthValues[slot]
+													return (
+														<div key={letter} className="space-y-1">
+															<div className="flex items-center justify-between gap-1">
+																<span className="text-[11px] font-semibold text-foreground">
+																	{t.editor.examStatementLabelFormat(letter)}
+																</span>
+																<Button
+																	type="button"
+																	size="xs"
+																	variant={isTrue ? "default" : "secondary"}
+																	onClick={() =>
+																		setDraftExercise((prev) => {
+																			const nextTruth: [
+																				boolean,
+																				boolean,
+																				boolean,
+																				boolean
+																			] = [...prev.tfTruthValues]
+																			nextTruth[slot] = !nextTruth[slot]
+																			return {
+																				...prev,
+																				tfTruthValues: nextTruth
+																			}
+																		})
+																	}
+																>
+																	{isTrue
+																		? t.exam.trueButton
+																		: t.exam.falseButton}
+																</Button>
+															</div>
+															<LazyStemMarkdownEditor
+																docId={`admin-lesson-tf-stmt-${draftPack.conceptId}-${activeProblemType.typeId}-${letter}`}
+																variant="inline"
+																locale={locale}
+																ariaLabel={t.editor.examStatementLabelFormat(
+																	letter
+																)}
+																value={draftExercise.tfStatements[slot]}
+																onChange={(nextStmt) =>
+																	setDraftExercise((prev) => {
+																		const next: [string, string, string, string] = [
+																			...prev.tfStatements
+																		]
+																		next[slot] = nextStmt
+																		return { ...prev, tfStatements: next }
+																	})
+																}
+															/>
+														</div>
+													)
+												})}
+											</div>
+										</div>
+									) : null}
+
 									<div className="grid gap-2 sm:grid-cols-2">
 										<Input
 											aria-label="Đáp số chuẩn (số)"
+											inputMode="decimal"
 											placeholder="Đáp số chuẩn (ví dụ: 64)"
 											value={draftExercise.answer}
 											onChange={(e) =>
@@ -1489,14 +1670,17 @@ export function AdminLessonBuilder({
 												}))
 											}
 										/>
-										<Input
-											aria-label="Giải thích đáp án ngắn"
-											placeholder="Giải thích tóm tắt..."
+										<LazyStemMarkdownEditor
+											docId={`admin-exercise-expl-${draftPack.conceptId}`}
+											variant="inline"
+											locale={locale}
+											ariaLabel="Giải thích đáp án ngắn"
+											placeholder="Giải thích tóm tắt (hỗ trợ $...$)..."
 											value={draftExercise.explanation}
-											onChange={(e) =>
+											onChange={(nextExplanation) =>
 												setDraftExercise((prev) => ({
 													...prev,
-													explanation: e.currentTarget.value
+													explanation: nextExplanation
 												}))
 											}
 										/>
@@ -1513,14 +1697,17 @@ export function AdminLessonBuilder({
 												}))
 											}
 										/>
-										<Input
-											aria-label="Biểu thức LaTeX Cách 1"
+										<LazyStemMarkdownEditor
+											docId={`admin-exercise-m1-${draftPack.conceptId}`}
+											variant="inline"
+											locale={locale}
+											ariaLabel="Biểu thức LaTeX Cách 1"
 											placeholder="Biểu thức LaTeX Cách 1..."
 											value={draftExercise.method1Latex}
-											onChange={(e) =>
+											onChange={(nextLatex) =>
 												setDraftExercise((prev) => ({
 													...prev,
-													method1Latex: e.currentTarget.value
+													method1Latex: nextLatex
 												}))
 											}
 										/>
@@ -1537,14 +1724,17 @@ export function AdminLessonBuilder({
 												}))
 											}
 										/>
-										<Input
-											aria-label="Biểu thức LaTeX Cách 2"
+										<LazyStemMarkdownEditor
+											docId={`admin-exercise-m2-${draftPack.conceptId}`}
+											variant="inline"
+											locale={locale}
+											ariaLabel="Biểu thức LaTeX Cách 2"
 											placeholder="Biểu thức LaTeX Cách 2 (tùy chọn)..."
 											value={draftExercise.method2Latex}
-											onChange={(e) =>
+											onChange={(nextLatex) =>
 												setDraftExercise((prev) => ({
 													...prev,
-													method2Latex: e.currentTarget.value
+													method2Latex: nextLatex
 												}))
 											}
 										/>

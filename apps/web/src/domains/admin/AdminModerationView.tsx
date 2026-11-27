@@ -17,6 +17,7 @@ import {
 	Empty,
 	Input,
 	Skeleton,
+	StemMarkdownRenderer,
 	Table,
 	TableBody,
 	TableCell,
@@ -177,9 +178,12 @@ export function AdminModerationView({
 												<p className="font-semibold text-foreground">
 													{thread.title}
 												</p>
-												<p className="line-clamp-1 text-xs text-muted-foreground">
-													{thread.bodyMarkdown}
-												</p>
+												<div
+													data-slot="moderation-thread-body-preview"
+													className="line-clamp-2 text-xs text-muted-foreground"
+												>
+													<StemMarkdownRenderer markdown={thread.bodyMarkdown} />
+												</div>
 											</div>
 										</TableCell>
 										<TableCell>
