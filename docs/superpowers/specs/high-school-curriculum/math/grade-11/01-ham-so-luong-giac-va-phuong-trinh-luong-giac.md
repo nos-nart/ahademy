@@ -24,34 +24,22 @@ unlocks:
   - "physics-11-ch01-harmonic-oscillation"
 ---
 
-# Chương 1. Hàm số lượng giác và phương trình lượng giác
+# Chương 1: Hàm số lượng giác và phương trình lượng giác
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao chương này dễ nắm hơn em nghĩ?
 
-### Bản chất trực quan
+Nếu vừa mở đầu lớp 11 mà em thấy hàng loạt góc có số đo theo $\pi$, góc âm như $-\frac{5\pi}{4}$, rồi bảng công thức lượng giác xuất hiện dồn dập, cảm giác hơi ngợp lúc đầu là chuyện rất bình thường. Tin vui là em không hề phải học thuộc vẹt hàng chục công thức rời rạc. Toàn bộ Chương 1 thực chất chỉ xoay quanh **một chuyển động quay rất quen thuộc** mà em có thể nhìn thấy ngay trong đời sống.
 
-Lượng giác ở lớp 10 chỉ xét góc hình học tĩnh trong đoạn $[0^\circ; 180^\circ]$ gắn với tam giác. Lượng giác ở lớp 11 mở rộng góc thành một chuyển động quay có hướng (dương ngược chiều kim đồng hồ, âm cùng chiều kim đồng hồ) với số vòng quay bất kỳ trên đường tròn đơn vị tâm $O$, bán kính $R = 1$. Khi điểm $M$ quay đều quanh đường tròn đơn vị, tung độ của $M$ vẽ ra sóng $\sin x$ và hoành độ của $M$ vẽ ra sóng $\cos x$. Toàn bộ chương này là ngôn ngữ toán học để mô tả mọi hiện tượng tuần hoàn trong tự nhiên và kỹ thuật.
+Ở lớp 10, góc chỉ đứng yên trong tam giác từ $0^\circ$ đến $180^\circ$. Sang lớp 11, hãy tưởng tượng em đang ngồi trong một cabin trên **vòng đu quay khổng lồ**:
 
-### Giải thích đơn giản (ELI5)
+- **Góc lượng giác** chỉ đơn giản là hành trình quay của cabin tính từ điểm xuất phát, có chiều dương (ngược chiều kim đồng hồ) và chiều âm (cùng chiều kim đồng hồ), và có thể quay nhiều vòng liên tiếp.
+- **$\sin x$ và $\cos x$** giống như tọa độ theo dõi vị trí cabin trên vòng tròn bán kính $1$: $\sin x$ đo **độ cao lên xuống** so với tâm vòng quay, còn $\cos x$ đo **độ lệch trái phải** so với tâm.
+- **Giải phương trình lượng giác**, chẳng hạn $\sin x = \frac{1}{2}$, thực chất chỉ là trả lời câu hỏi: *"Ở những vị trí nào trên vòng quay thì cabin đạt đúng nửa độ cao tối đa?"*.
 
-Hãy tưởng tượng một cabin trên vòng đu quay khổng lồ quay đều theo chiều ngược kim đồng hồ. Góc lượng giác cho biết cabin đã quay được bao nhiêu độ (kể cả khi quay qua nhiều vòng). Hàm $\sin$ đo độ cao của cabin so với tâm vòng quay tại từng thời điểm, còn hàm $\cos$ đo khoảng lệch trái phải của cabin so với tâm. Giải phương trình $\sin x = m$ chính là trả lời câu hỏi: ở những thời điểm nào cabin đạt đúng độ cao $m$?
+Chính vì mô tả chuyển động quay lặp đi lặp lại, hàm lượng giác là ngôn ngữ tự nhiên để tính toán các hiện tượng tuần hoàn như thủy triều, sóng âm, dao động điều hòa ở Vật lí 11 hay dòng điện xoay chiều. Khi hiểu hình ảnh vòng tròn này, em sẽ thấy các công thức và nghiệm phương trình tự động nối với nhau rất mạch lạc.
 
-### Tình huống thực tế (Real-World Hook)
-
-Một vòng đu quay (Ferris wheel) có bán kính $25\text{ m}$, tâm nằm ở độ cao $28\text{ m}$ so với mặt đất và quay đều hết một vòng trong $12$ phút. Độ cao của một cabin tính theo thời gian $t$ (phút) được mô tả bởi $h(t) = 28 + 25\sin\left(\frac{\pi}{6}t - \frac{\pi}{2}\right)$. Người vận hành cần biết trong một vòng quay đầu tiên, hành khách ở độ cao trên $40,5\text{ m}$ trong bao lâu để kích hoạt cảnh báo gió lớn. Bài toán nối trực tiếp công thức hàm sin, biến đổi góc pha và giải phương trình lượng giác trên đoạn $[0; 12]$.
-
-### Yêu cầu cần đạt theo GDPT 2018
-
-- Đổi thành thạo giữa đơn vị độ và radian, hiểu bản chất $1\text{ rad}$ là góc ở tâm chắn cung có độ dài bằng bán kính, tính được độ dài cung tròn $l = R\alpha$.
-- Xác định được vị trí điểm biểu diễn góc lượng giác trên đường tròn lượng giác, hiểu bản chất chu kỳ $k2\pi$ và hệ thức Chasles.
-- Vận dụng linh hoạt các nhóm công thức lượng giác: giá trị lượng giác của góc liên quan đặc biệt (đối, bù, phụ, hơn kém $\pi$), công thức cộng, công thức nhân đôi, công thức hạ bậc, công thức biến đổi tích thành tổng và tổng thành tích.
-- Nhận biết được tập xác định, tập giá trị, tính chẵn lẻ, tính tuần hoàn (chu kỳ cơ sở), khoảng đồng biến nghịch biến và đồ thị của bốn hàm số $y = \sin x$, $y = \cos x$, $y = \tan x$, $y = \cot x$.
-- Giải được bốn phương trình lượng giác cơ bản ($\sin x = m$, $\cos x = m$, $\tan x = m$, $\cot x = m$) và các phương trình quy về cơ bản (phân tích nhân tử, đặt ẩn phụ bậc hai, dùng công thức biến đổi), đặc biệt thành thạo lọc nghiệm trên một đoạn $[a; b]$ cho trước.
-- Mô hình hóa và giải quyết bài toán thực tiễn có tính tuần hoàn (dao động điều hòa, mực nước thủy triều, số giờ nắng trong năm, dòng điện xoay chiều).
-
-### Khác biệt giữa 3 bộ sách giáo khoa và điểm mới so với chương trình 2006
-
-So với chương trình 2006, GDPT 2018 đẩy toàn bộ phần "Góc lượng giác và công thức lượng giác" từ cuối lớp 10 lên đầu lớp 11 để học liền mạch với "Hàm số lượng giác và phương trình lượng giác". Đồng thời, chương trình bỏ yêu cầu giải nặng nề các lớp phương trình lượng giác nhân tạo (như phương trình bậc nhất theo $\sin x$ và $\cos x$ dạng $a\sin x + b\cos x = c$, phương trình đẳng cấp bậc hai dạng tổng quát, phương trình đối xứng phản đối xứng) khỏi khung lý thuyết bắt buộc, thay vào đó tập trung vào bản chất đồ thị sóng và bài toán mô hình hóa thực tiễn.
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+So với chương trình 2006, GDPT 2018 chuyển phần "Góc lượng giác và công thức lượng giác" từ cuối lớp 10 lên đầu lớp 11 để nối liền với hàm số và phương trình lượng giác, đồng thời bỏ yêu cầu giải các lớp phương trình nhân tạo nặng mẹo (như phương trình bậc nhất $a\sin x + b\cos x = c$ hay đẳng cấp tổng quát) để tập trung vào bản chất đồ thị sóng và bài toán thực tiễn.
 
 | Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
 | --- | --- | --- | --- |
@@ -59,174 +47,432 @@ So với chương trình 2006, GDPT 2018 đẩy toàn bộ phần "Góc lượng
 | Ký hiệu góc lượng giác | Dùng $(Ou, Ov)$ và số đo $\text{sđ}(Ou, Ov) = \alpha + k360^\circ$. | Nhấn mạnh hệ thức Chasles rõ ràng với ký hiệu tia gốc và tia cuối. | Trình bày ngắn gọn, chuyển nhanh sang biểu diễn điểm $M$ trên đường tròn lượng giác. |
 | Trọng tâm ứng dụng | Gắn sớm với sóng âm, thủy triều, vòng đu quay và dao động con lắc. | Làm nổi bật đồ thị biến đổi $y = A\sin(\omega x + \varphi) + B$ phục vụ Vật lí 11. | Nhấn mạnh đối xứng chẵn lẻ và biến đổi tịnh tiến đồ thị từ $\sin x$ sang $\cos x$. |
 | Cách viết công thức nghiệm | Dùng đồng thời độ và radian tùy theo dữ kiện đầu bài, tách rõ trường hợp đặc biệt $m = 0, \pm 1$. | Nhấn mạnh dùng $\arcsin m, \arccos m, \arctan m, \text{arccot } m$ khi không phải góc đặc biệt. | Đưa ví dụ thực tế ngay sau mỗi phương trình cơ bản để luyện lọc nghiệm theo miền thời gian $t$. |
+::
 
-## 2. Cây phân dạng bài tập đầy đủ
+---
 
-### Dạng 1. Góc lượng giác, đơn vị radian và cung tròn
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-1. **Dạng 1.1. Đổi đơn vị độ sang radian và ngược lại, tính độ dài cung tròn.** Mức độ: `NB`. Dấu hiệu nhận biết: đề cho góc $\alpha^\circ$ hoặc $\alpha\text{ rad}$, bán kính $R$, yêu cầu tính độ dài cung $l = R\alpha$ hoặc góc quay kim đồng hồ.
-2. **Dạng 1.2. Xác định điểm biểu diễn họ góc $\alpha + \frac{k2\pi}{n}$ trên đường tròn lượng giác.** Mức độ: `TH`. Dấu hiệu nhận biết: đề hỏi số điểm biểu diễn phân biệt, đa giác tạo thành hoặc góc phần tư chứa điểm cuối $M$.
+Ở mỗi thẻ bên dưới, em hãy đọc phần gốc vấn đề trước để nắm mạch suy luận tự nhiên, rồi tự thử làm trước khi mở lời giải từng bước. Khi đã quen nhịp từ Ví dụ 1 lên Ví dụ 3, em sẽ thấy bài khó thực chất chỉ là ghép hai bước đơn giản lại với nhau.
 
-### Dạng 2. Giá trị lượng giác và rút gọn biểu thức
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Góc lượng giác, radian và đường tròn đơn vị" badge="3 ví dụ"}
 
-1. **Dạng 2.1. Tính các giá trị lượng giác còn lại khi biết một giá trị và góc phần tư.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: cho $\sin\alpha = a$ với $\frac{\pi}{2} < \alpha < \pi$, tính $\cos\alpha, \tan\alpha, \sin 2\alpha, \cos(\alpha + \frac{\pi}{3})$.
-2. **Dạng 2.2. Rút gọn và tính giá trị biểu thức bằng công thức góc liên quan đặc biệt, cộng, nhân đôi, hạ bậc, tích thành tổng.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: biểu thức chứa các góc lẻ như $15^\circ, 75^\circ, \frac{\pi}{8}, \frac{\pi}{12}$, tổng chuỗi $\cos x + \cos 3x + \dots + \cos(2n-1)x$, hoặc tích $\cos\frac{\pi}{7}\cos\frac{2\pi}{7}\cos\frac{3\pi}{7}$ (nhân thêm $2\sin\frac{\pi}{7}$).
-3. **Dạng 2.3. Chứng minh đẳng thức lượng giác trong tam giác hoặc biểu thức không phụ thuộc biến $x$.** Mức độ: `VD`. Dấu hiệu nhận biết: có điều kiện $A + B + C = \pi$ hoặc yêu cầu rút gọn về hằng số.
+### Hiểu gốc vấn đề
 
-### Dạng 3. Khảo sát tính chất và đồ thị hàm số lượng giác
+Vì sao toán học lại đẻ ra đơn vị **radian** bên cạnh đơn vị độ quen thuộc? Hãy lấy một sợi dây dài đúng bằng bán kính $R$ của đường tròn rồi uốn cong áp lên mép đường tròn: góc ở tâm chắn cung đó chính là **$1$ radian**. Nhờ cách đo bằng chính bán kính như vậy:
 
-1. **Dạng 3.1. Tìm tập xác định của hàm số lượng giác.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: xuất hiện $\tan u(x)$, $\cot u(x)$, mẫu thức $\sin u(x) - c$, hoặc căn bậc hai $\sqrt{a - b\sin x}$.
-2. **Dạng 3.2. Xét tính chẵn lẻ và tìm chu kỳ tuần hoàn cơ sở.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: hàm hợp $y = \sin(\omega x + \varphi)$, tổng hai hàm tuần hoàn $y = \sin(ax) + \cos(bx)$ (tìm BCNN của hai chu kỳ $T_1, T_2$).
-3. **Dạng 3.3. Tìm giá trị lớn nhất và nhỏ nhất (GTLN, GTNN) của biểu thức lượng giác.** Mức độ: `TH`, `VD`, `VDC`. Dấu hiệu nhận biết: dùng đánh giá $-1 \le \sin x, \cos x \le 1$, đặt ẩn phụ $t = \sin x$ đưa về tam thức bậc hai trên $[-1; 1]$, hoặc dùng bất đẳng thức Bunhiacopxki cho $a\sin x + b\cos x$ (mức `VD`/`VDC`).
-4. **Dạng 3.4. Đọc đồ thị hàm số lượng giác và nhận dạng tham số $A, \omega, \varphi, B$.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: đề cho hình vẽ đồ thị sóng hình sin trên hệ trục $Oxy$, hỏi chu kỳ, biên độ, khoảng đồng biến nghịch biến hoặc giá trị tại điểm $x_0$.
+1. Một nửa vòng tròn có độ dài cung là $\pi R$, nên tương ứng đúng $\pi\text{ rad} = 180^\circ$. Từ tỷ lệ vàng $\frac{a^\circ}{180^\circ} = \frac{\alpha\text{ rad}}{\pi}$, em đổi qua lại hai đơn vị chỉ bằng một phép nhân tam suất.
+2. Độ dài cung tròn bán kính $R$ chắn góc $\alpha$ (tính bằng radian) bằng đúng $l = R\alpha$, cực kỳ gọn mà không cần hệ số rườm rà.
+3. Trên đường tròn đơn vị, quay thêm hoặc bớt đúng một vòng ($2\pi$ hoặc $360^\circ$) sẽ đưa em trở lại đúng điểm cũ. Vì vậy, mọi góc có dạng $\alpha + k2\pi$ ($k \in \mathbb{Z}$) đều biểu diễn chung một điểm, còn họ $\alpha + \frac{k2\pi}{n}$ sẽ chia vòng tròn thành $n$ điểm cách đều nhau.
 
-### Dạng 4. Phương trình lượng giác cơ bản và quy về cơ bản
+#### Ví dụ 1 (Khởi động - Dễ)
 
-1. **Dạng 4.1. Giải phương trình lượng giác cơ bản.** Mức độ: `NB`. Dấu hiệu nhận biết: $\sin(ax+b) = m$, $\cos(ax+b) = m$, $\tan(ax+b) = m$, $\cot(ax+b) = m$, kể cả trường hợp dùng $\arcsin, \arccos$ hoặc hai vế cùng tên hàm ($\sin u = \sin v$, $\sin u = \cos v$).
-2. **Dạng 4.2. Giải phương trình quy về cơ bản bằng phân tích nhân tử hoặc đặt ẩn phụ bậc hai.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: xuất hiện $\cos 2x$ đi cùng $\sin x$ hoặc $\cos x$, $\sin 2x$ đi cùng $\sin x + \cos x$, hoặc dạng $a\sin^2 x + b\sin x + c = 0$, $a\tan^2 x + b\tan x + c = 0$.
-3. **Dạng 4.3. Tìm số nghiệm, tổng nghiệm, hoặc nghiệm lớn nhất và nhỏ nhất trên đoạn $[a; b]$.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: đề yêu cầu đếm số nghiệm thuộc $[0; 2\pi]$ hoặc tính tổng các nghiệm thuộc $[-\pi; 3\pi]$, thường xuất hiện ở Phần III Trả lời ngắn.
-4. **Dạng 4.4. Biện luận số nghiệm theo tham số $m$ trên một đoạn cho trước.** Mức độ: `VD`, `VDC`. Dấu hiệu nhận biết: phương trình chứa $m$, yêu cầu có đúng $k$ nghiệm trên $[a; b]$ (kết hợp phân tích nhân tử, đặt $t = \sin x$ hoặc $t = \cos x$ và đếm số giao điểm trên đường tròn lượng giác).
-5. **Dạng 4.5. Bài toán mô hình hóa thực tiễn (sóng, thủy triều, vòng đu quay, nhiệt độ, ánh sáng).** Mức độ: `VD`. Dấu hiệu nhận biết: đề cho công thức $h(t) = A\cos(\omega t + \varphi) + B$, yêu cầu tìm thời điểm đầu tiên, số lần đạt ngưỡng trong một ngày, hoặc tổng thời gian vượt ngưỡng.
+**Bài toán.** Đổi góc $150^\circ$ sang radian, đổi góc $-\frac{5\pi}{4}\text{ rad}$ sang độ, và tính độ dài cung tròn có bán kính $R = 12\text{ cm}$ chắn góc ở tâm $\frac{\pi}{3}\text{ rad}$.
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+**Cùng nghĩ trước khi làm.** Hãy bám vào mốc chung $\pi\text{ rad} \leftrightarrow 180^\circ$ để lập tỷ lệ thay vì nhớ máy móc nên nhân hay chia cho $\pi$.
 
-**Bài toán mẫu (Mức độ VD/VDC).** Tìm tất cả các giá trị thực của tham số $m$ để phương trình
+:::step-walkthrough
+::step{number="1" title="Đổi giữa độ và radian qua mốc 180 độ"}
+- Với $150^\circ$: $\alpha = 150 \cdot \frac{\pi}{180} = \frac{5\pi}{6}\text{ rad}$.
+- Với $-\frac{5\pi}{4}\text{ rad}$: $a^\circ = -\frac{5\pi}{4} \cdot \frac{180^\circ}{\pi} = -225^\circ$.
+::
+::step{number="2" title="Tính độ dài cung tròn theo đơn vị radian"}
+Áp dụng $l = R\alpha$ với $R = 12\text{ cm}$ và $\alpha = \frac{\pi}{3}$:
+$$l = 12 \cdot \frac{\pi}{3} = 4\pi \approx 12{,}57\text{ (cm)}.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trên đường tròn lượng giác, xác định các điểm biểu diễn họ góc $x = -\frac{\pi}{6} + \frac{k2\pi}{3}$ ($k \in \mathbb{Z}$). Các điểm này tạo thành đa giác gì và có diện tích bằng bao nhiêu?
+
+:::step-walkthrough
+::step{number="1" title="Thử các giá trị k liên tiếp đến khi quay lại điểm ban đầu"}
+Bước nhảy giữa hai góc liên tiếp là $\frac{2\pi}{3}$ (tức $\frac{1}{3}$ vòng tròn, hay $120^\circ$). Do đó sau $3$ bước nhảy, góc tăng thêm đúng $2\pi$ và quay về điểm cũ:
+- $k = 0$: $x_0 = -\frac{\pi}{6}$ (điểm $M_0$ ở góc phần tư IV).
+- $k = 1$: $x_1 = -\frac{\pi}{6} + \frac{2\pi}{3} = \frac{\pi}{2}$ (điểm $M_1(0; 1)$).
+- $k = 2$: $x_2 = -\frac{\pi}{6} + \frac{4\pi}{3} = \frac{7\pi}{6}$ (điểm $M_2$ ở góc phần tư III).
+- $k = 3$: $x_3 = \frac{11\pi}{6} = -\frac{\pi}{6} + 2\pi$, trùng lại $M_0$.
+::
+::step{number="2" title="Tính diện tích đa giác tạo thành"}
+Ba điểm $M_0, M_1, M_2$ chia đường tròn đơn vị (bán kính $R = 1$) thành $3$ cung bằng nhau nên $\triangle M_0 M_1 M_2$ là tam giác đều nội tiếp đường tròn bán kính $R = 1$.
+Ba tâm tam giác tạo với nhau góc ở tâm $120^\circ$, nên diện tích bằng tổng $3$ tam giác cân cạnh $1$:
+$$S = 3 \cdot \frac{1}{2} \cdot 1 \cdot 1 \cdot \sin 120^\circ = \frac{3\sqrt{3}}{4}.$$
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu đề cho họ góc với bước nhảy k pi trên 2 thì có mấy điểm?"}
+Bước nhảy $\frac{\pi}{2}$ bằng $\frac{1}{4}$ vòng tròn, nên có $4$ điểm biểu diễn cách đều nhau $90^\circ$, tạo thành một hình vuông nội tiếp đường tròn bán kính $1$ có diện tích bằng $2$.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một bánh xe đạp có đường kính $68\text{ cm}$ quay đều theo chiều ngược kim đồng hồ với tốc độ $2{,}5$ vòng mỗi giây. Giả sử tại thời điểm $t = 0$, đầu van xe đang nằm ở vị trí gốc $A(1; 0)$ trên đường tròn lượng giác gắn với bánh xe. Sau $4{,}3$ giây, hãy tìm góc phần tư chứa vị trí mới của van xe và tính quãng đường xe đã lăn được (coi bánh xe lăn không trượt, làm tròn đến hàng phần chục cm).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đếm số vòng quay nguyên và phần dư"}
+- Sau $4{,}3$ giây, bánh xe quay được số vòng là:
+  $$N = 2{,}5 \times 4{,}3 = 10{,}75\text{ (vòng)}.$$
+- Tách phần nguyên và phần lẻ: $10{,}75 = 10 + \frac{3}{4}$ vòng.
+- Quay tròn $10$ vòng đưa van xe trở lại đúng vị trí ban đầu $A(1; 0)$. Quay thêm $\frac{3}{4}$ vòng theo chiều dương ($+270^\circ = \frac{3\pi}{2}\text{ rad}$) đưa van xe nằm đúng ở điểm $B'(0; -1)$ (nằm trên phần âm trục tung, ranh giới giữa góc phần tư III và IV, không thuộc riêng góc phần tư nào).
+- Quãng đường xe đi được bằng tổng độ dài cung lăn:
+  $$s = 10{,}75 \cdot (2\pi R) = 10{,}75 \cdot \pi \cdot 68 = 731\pi \approx 2296{,}5\text{ (cm)}.$$
+::
+::method-tab{title="Góc nhìn 2: Dùng vận tốc góc theo radian"}
+- Mỗi giây quay $2{,}5$ vòng tương ứng góc quay $\omega = 2{,}5 \cdot 2\pi = 5\pi\text{ (rad/s)}$.
+- Tổng góc lượng giác quét được sau $4{,}3$ giây là:
+  $$\alpha = \omega \cdot t = 5\pi \cdot 4{,}3 = 21{,}5\pi = 20\pi + \frac{3\pi}{2} = \frac{3\pi}{2} + 10\cdot 2\pi\text{ (rad)}.$$
+- Đối chiếu góc đại diện $\frac{3\pi}{2}$ trên đường tròn lượng giác: điểm cuối nằm tại $(0; -1)$ trên trục $\sin$.
+- Quãng đường lăn không trượt dùng trực tiếp $l = R\alpha$ với $R = 34\text{ cm}$:
+  $$l = 34 \cdot 21{,}5\pi = 731\pi \approx 2296{,}5\text{ (cm)}.$$
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Giá trị lượng giác và biến đổi công thức" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đừng cố học thuộc lòng 20 công thức lượng giác một cách rời rạc. Toàn bộ hệ thống công thức đều mọc lên từ đúng **3 hạt giống gốc**:
+
+1. **Định lý Pythagoras trên đường tròn đơn vị:** $\sin^2\alpha + \cos^2\alpha = 1$. Chỉ cần biết một giá trị và biết góc đang nằm ở góc phần tư nào (trên/dưới cho $\sin$, phải/trái cho $\cos$), em suy ra ngay các giá trị còn lại.
+2. **Tính đối xứng trên đường tròn:** Góc đối ($\pm\alpha$), góc bù ($\pi - \alpha$), góc hơn kém $\pi$ ($\alpha + \pi$) hay góc phụ ($\frac{\pi}{2} - \alpha$) thực chất chỉ là lấy đối xứng qua trục hoành, trục tung, tâm $O$ hoặc đường chéo $y = x$.
+3. **Công thức cộng $\cos(a - b) = \cos a\cos b + \sin a\sin b$:** Từ một dòng này, thay $b$ bằng $-b$ hay $\frac{\pi}{2} - b$, em tự sinh ra công thức cộng của $\sin$, công thức nhân đôi ($\cos 2a = \cos^2 a - \sin^2 a = 2\cos^2 a - 1 = 1 - 2\sin^2 a$, $\sin 2a = 2\sin a\cos a$), công thức hạ bậc và biến đổi tích thành tổng chỉ trong vài giây.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Cho $\sin\alpha = \frac{3}{5}$ và $\frac{\pi}{2} < \alpha < \pi$. Tính $\cos\alpha$, $\tan\alpha$ và $\sin 2\alpha$.
+
+**Cùng nghĩ trước khi làm.** Khi bình phương $\cos^2\alpha = 1 - \sin^2\alpha$, kết quả có hai dấu $\pm$. Dữ kiện $\frac{\pi}{2} < \alpha < \pi$ cho em biết điểm cuối nằm ở nửa bên trái hay bên phải trục tung?
+
+:::step-walkthrough
+::step{number="1" title="Tính cos alpha và chọn đúng dấu theo góc phần tư"}
+Ta có $\cos^2\alpha = 1 - \sin^2\alpha = 1 - \frac{9}{25} = \frac{16}{25} \implies \cos\alpha = \pm\frac{4}{5}$.
+Vì $\frac{\pi}{2} < \alpha < \pi$, điểm biểu diễn $\alpha$ nằm ở góc phần tư II (bên trái trục tung), nên hoành độ âm, suy ra $\cos\alpha = -\frac{4}{5}$.
+::
+::step{number="2" title="Tính tan alpha và sin 2 alpha"}
+- $\tan\alpha = \frac{\sin\alpha}{\cos\alpha} = \frac{3/5}{-4/5} = -\frac{3}{4}$.
+- $\sin 2\alpha = 2\sin\alpha\cos\alpha = 2 \cdot \frac{3}{5} \cdot \left(-\frac{4}{5}\right) = -\frac{24}{25}$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Không dùng máy tính, tính giá trị chính xác của $\cos 15^\circ$ và rút gọn biểu thức $A = \frac{\sin 2x}{1 + \cos 2x}$ (với điều kiện biểu thức xác định).
+
+:::step-walkthrough
+::step{number="1" title="Tách góc lạ 15 độ thành hiệu hai góc đặc biệt"}
+Nhận thấy $15^\circ = 45^\circ - 30^\circ$ (hoặc $60^\circ - 45^\circ$). Dùng công thức cộng cho hiệu hai góc:
+$$\cos 15^\circ = \cos(45^\circ - 30^\circ) = \cos 45^\circ \cos 30^\circ + \sin 45^\circ \sin 30^\circ$$
+$$= \frac{\sqrt{2}}{2}\cdot\frac{\sqrt{3}}{2} + \frac{\sqrt{2}}{2}\cdot\frac{1}{2} = \frac{\sqrt{6} + \sqrt{2}}{4}.$$
+::
+::step{number="2" title="Chọn công thức nhân đôi làm biến mất số 1 ở mẫu"}
+Trong ba dạng của $\cos 2x$, chọn $\cos 2x = 2\cos^2 x - 1$ để triệt tiêu số $1$ ở mẫu $1 + \cos 2x$:
+$$A = \frac{2\sin x\cos x}{1 + (2\cos^2 x - 1)} = \frac{2\sin x\cos x}{2\cos^2 x} = \frac{\sin x}{\cos x} = \tan x.$$
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tính biểu thức khi biết sin x + cos x = 1/2"}
+Bình phương hai vế: $(\sin x + \cos x)^2 = \sin^2 x + \cos^2 x + 2\sin x\cos x = 1 + \sin 2x = \frac{1}{4}$, suy ra ngay $\sin 2x = -\frac{3}{4}$ mà không cần tìm góc $x$!
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Không dùng máy tính bỏ túi, hãy tính giá trị đúng của tích:
+$$P = \cos\frac{\pi}{7}\cos\frac{2\pi}{7}\cos\frac{3\pi}{7}.$$
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Nhân mồi sin để tạo hiệu ứng domino nhân đôi"}
+Nhận xét ba góc $\frac{\pi}{7}, \frac{2\pi}{7}, \frac{3\pi}{7}$ tạo thành cấp số nhân công bội $2$ (trừ góc cuối liên hệ bù với $\frac{4\pi}{7}$). Nhân cả hai vế với $2\sin\frac{\pi}{7} \neq 0$:
+$$2\sin\frac{\pi}{7}\cdot P = \left(2\sin\frac{\pi}{7}\cos\frac{\pi}{7}\right)\cos\frac{2\pi}{7}\cos\frac{3\pi}{7}$$
+$$= \sin\frac{2\pi}{7}\cos\frac{2\pi}{7}\cos\frac{3\pi}{7} = \frac{1}{2}\sin\frac{4\pi}{7}\cos\frac{3\pi}{7}.$$
+Vì $\frac{4\pi}{7} + \frac{3\pi}{7} = \pi$ nên hai góc bù nhau có $\sin\frac{4\pi}{7} = \sin\frac{3\pi}{7}$. Thay vào tiếp tục gom nhân đôi:
+$$2\sin\frac{\pi}{7}\cdot P = \frac{1}{4}\left(2\sin\frac{3\pi}{7}\cos\frac{3\pi}{7}\right) = \frac{1}{4}\sin\frac{6\pi}{7} = \frac{1}{4}\sin\frac{\pi}{7}.$$
+Chia hai vế cho $2\sin\frac{\pi}{7}$, ta thu được ngay $P = \frac{1}{8}$.
+::
+::method-tab{title="Góc nhìn 2: Biến đổi tích thành tổng và khử đối xứng"}
+Áp dụng công thức tích thành tổng cho hai thừa số đầu:
+$$2\cos\frac{\pi}{7}\cos\frac{2\pi}{7} = \cos\frac{3\pi}{7} + \cos\frac{\pi}{7}.$$
+Nhân tiếp với $\frac{1}{2}\cos\frac{3\pi}{7}$ và hạ bậc $\cos^2\frac{3\pi}{7} = \frac{1 + \cos\frac{6\pi}{7}}{2}$:
+$$P = \frac{1}{4}\left(1 + \cos\frac{6\pi}{7}\right) + \frac{1}{4}\left(\cos\frac{4\pi}{7} + \cos\frac{2\pi}{7}\right).$$
+Dùng tính chất góc bù $\cos\frac{6\pi}{7} = -\cos\frac{\pi}{7}$ và $\cos\frac{4\pi}{7} = -\cos\frac{3\pi}{7}$, ta viết lại:
+$$P = \frac{1}{4} - \frac{1}{4}\left(\cos\frac{\pi}{7} - \cos\frac{2\pi}{7} + \cos\frac{3\pi}{7}\right).$$
+Đặt $S = \cos\frac{\pi}{7} - \cos\frac{2\pi}{7} + \cos\frac{3\pi}{7}$. Nhân $S$ với $2\sin\frac{\pi}{7}$ và tách thành hiệu các cặp $\sin$ triệt tiêu liên tiếp:
+$$2\sin\frac{\pi}{7}\cdot S = \sin\frac{2\pi}{7} - \left(\sin\frac{3\pi}{7} - \sin\frac{\pi}{7}\right) + \left(\sin\frac{4\pi}{7} - \sin\frac{2\pi}{7}\right) = \sin\frac{\pi}{7}$$
+(vì $\sin\frac{4\pi}{7} = \sin\frac{3\pi}{7}$). Do đó $S = \frac{1}{2}$, suy ra $P = \frac{1}{4}\left(1 - \frac{1}{2}\right) = \frac{1}{8}$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Tính chất, cực trị và đồ thị hàm số lượng giác" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đồ thị của $y = \sin x$ và $y = \cos x$ là những làn sóng lượn nhịp nhàng bị kẹp chặt giữa hai bức tường ngang $y = -1$ và $y = 1$. Từ hình ảnh làn sóng này, mọi tính chất đều đọc ra tự nhiên:
+
+- **Tập xác định:** $\sin x$ và $\cos x$ luôn sống khỏe với mọi $x \in \mathbb{R}$. Riêng $\tan x = \frac{\sin x}{\cos x}$ hỏng ở nơi mẫu $\cos x = 0$ ($x = \frac{\pi}{2} + k\pi$), còn $\cot x = \frac{\cos x}{\sin x}$ hỏng ở nơi $\sin x = 0$ ($x = k\pi$).
+- **Chu kỳ cơ sở:** Hàm $\sin x, \cos x$ lặp lại sau mỗi vòng $2\pi$, còn $\tan x, \cot x$ lặp lại sau mỗi nửa vòng $\pi$. Nếu bên trong góc bị nén nhanh gấp $|a|$ lần thành $\sin(ax + b)$, sóng lặp nhanh gấp $|a|$ lần nên chu kỳ co lại thành $T = \frac{2\pi}{|a|}$ (và $\frac{\pi}{|a|}$ cho $\tan, \cot$).
+- **Giá trị lớn nhất và nhỏ nhất:** Mọi biểu thức chỉ phụ thuộc $\sin x$ hoặc $\cos x$ đều có thể đặt $t = \sin x \in [-1; 1]$ để đưa về tìm cực trị hàm quen thuộc trên đoạn $[-1; 1]$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Tìm tập xác định và chu kỳ tuần hoàn cơ sở của hàm số $y = \tan\left(2x - \frac{\pi}{3}\right)$.
+
+:::step-walkthrough
+::step{number="1" title="Đặt điều kiện để mẫu cos khác 0"}
+Hàm $\tan u$ xác định khi $u \neq \frac{\pi}{2} + k\pi$ ($k \in \mathbb{Z}$). Thay $u = 2x - \frac{\pi}{3}$:
+$$2x - \frac{\pi}{3} \neq \frac{\pi}{2} + k\pi \iff 2x \neq \frac{5\pi}{6} + k\pi \iff x \neq \frac{5\pi}{12} + \frac{k\pi}{2}.$$
+Vậy tập xác định là $D = \mathbb{R} \setminus \left\{\frac{5\pi}{12} + \frac{k\pi}{2} \;\middle|\; k \in \mathbb{Z}\right\}$.
+::
+::step{number="2" title="Tính chu kỳ cơ sở theo hệ số của x"}
+Chu kỳ cơ sở của $\tan u$ là $\pi$. Vì hệ số trước $x$ là $a = 2$, chu kỳ cơ sở của hàm số đã cho là $T = \frac{\pi}{|2|} = \frac{\pi}{2}$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Tìm giá trị lớn nhất và giá trị nhỏ nhất của hàm số $y = \cos^2 x - 2\sin x + 3$.
+
+:::step-walkthrough
+::step{number="1" title="Đưa toàn bộ biểu thức về cùng một hàm sin x"}
+Thay $\cos^2 x = 1 - \sin^2 x$ vào biểu thức:
+$$y = (1 - \sin^2 x) - 2\sin x + 3 = -\sin^2 x - 2\sin x + 4.$$
+::
+::step{number="2" title="Đặt ẩn phụ t trên đoạn [-1; 1] rồi đánh giá tam thức bậc hai"}
+Đặt $t = \sin x$, vì $-1 \le \sin x \le 1$ nên $t \in [-1; 1]$. Khi đó $y = -t^2 - 2t + 4 = -(t + 1)^2 + 5$.
+Nhận thấy đỉnh parabol $t = -1$ nằm ngay trong đoạn $[-1; 1]$:
+- Vì $(t + 1)^2 \ge 0$, nên $y \le 5$. Dấu bằng đạt khi $t = -1$ (tức $\sin x = -1$).
+- Với $t \in [-1; 1]$, ta có $0 \le t + 1 \le 2 \implies (t + 1)^2 \le 4 \implies y \ge 5 - 4 = 1$. Dấu bằng đạt khi $t = 1$ (tức $\sin x = 1$).
+Vậy $\max y = 5$ và $\min y = 1$.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu hàm số chỉ xét trên khoảng (0; pi) thì min và max có đổi không?"}
+Có! Khi $x \in (0; \pi)$ thì $t = \sin x \in (0; 1]$. Lúc đó hàm vẫn đạt $\min y = 1$ tại $t = 1$ ($x = \frac{\pi}{2}$), nhưng $t$ không chạm tới $0$ hay $-1$, nên hàm tiến sát $4$ khi $x \to 0^+$ hoặc $\pi^-$ mà không có giá trị lớn nhất!
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Tìm giá trị lớn nhất và giá trị nhỏ nhất của hàm số $y = 3\sin x + 4\cos x + 2$ trên $\mathbb{R}$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Gom tổng sin và cos về một hàm sin duy nhất"}
+Nhận thấy $\sqrt{3^2 + 4^2} = 5$. Chia và nhân với $5$ ở phần biến:
+$$3\sin x + 4\cos x = 5\left(\frac{3}{5}\sin x + \frac{4}{5}\cos x\right).$$
+Vì $\left(\frac{3}{5}\right)^2 + \left(\frac{4}{5}\right)^2 = 1$, luôn tồn tại góc phụ $\alpha$ sao cho $\cos\alpha = \frac{3}{5}$ và $\sin\alpha = \frac{4}{5}$. Áp dụng công thức cộng:
+$$y = 5\sin(x + \alpha) + 2.$$
+Do $-1 \le \sin(x + \alpha) \le 1$ với mọi $x \in \mathbb{R}$, nên $-3 \le y \le 7$.
+- $\max y = 7$ khi $\sin(x + \alpha) = 1$.
+- $\min y = -3$ khi $\sin(x + \alpha) = -1$.
+::
+::method-tab{title="Góc nhìn 2: Dùng bất đẳng thức Bunhiacopxki"}
+Áp dụng bất đẳng thức $(a u + b v)^2 \le (a^2 + b^2)(u^2 + v^2)$ cho hai cặp $(3; 4)$ và $(\sin x; \cos x)$:
+$$(3\sin x + 4\cos x)^2 \le (3^2 + 4^2)(\sin^2 x + \cos^2 x) = 25 \cdot 1 = 25.$$
+Suy ra $-5 \le 3\sin x + 4\cos x \le 5$. Cộng thêm $2$ vào các vế được $-3 \le y \le 7$.
+Kiểm tra dấu bằng: xảy ra khi $\frac{\sin x}{3} = \frac{\cos x}{4}$, tức tồn tại $x$ sao cho $(\sin x; \cos x) = \left(\frac{3}{5}; \frac{4}{5}\right)$ (đạt $\max y = 7$) và $\left(-\frac{3}{5}; -\frac{4}{5}\right)$ (đạt $\min y = -3$).
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Phương trình lượng giác cơ bản và quy về cơ bản" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Vì sao phương trình $\sin x = \sin\alpha$ cho hai họ nghiệm là $\alpha + k2\pi$ và $\pi - \alpha + k2\pi$, trong khi $\cos x = \cos\alpha$ lại cho $\alpha + k2\pi$ và $-\alpha + k2\pi$? Hãy nhìn đường tròn đơn vị:
+
+- $\sin x$ là **tung độ**. Kẻ đường thẳng nằm ngang $y = \sin\alpha$, nó cắt đường tròn tại hai điểm đối xứng nhau qua trục tung: một điểm góc $\alpha$ và điểm đối xứng bên kia có góc $\pi - \alpha$.
+- $\cos x$ là **hoành độ**. Kẻ đường thẳng thẳng đứng $x = \cos\alpha$, nó cắt đường tròn tại hai điểm đối xứng nhau qua trục hoành: một điểm góc $\alpha$ và điểm đối xứng phía dưới có góc $-\alpha$.
+
+Với các phương trình phức tạp hơn, mạch suy luận luôn đi theo hai câu hỏi: *"Đã đưa được về cùng một góc và cùng một tên hàm chưa?"* và *"Nếu cần đếm nghiệm trên đoạn $[a; b]$, cung $[a; b]$ quét qua mấy lần các điểm nghiệm trên đường tròn?"*.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Giải phương trình $\sin\left(2x - \frac{\pi}{6}\right) = \frac{\sqrt{3}}{2}$.
+
+:::step-walkthrough
+::step{number="1" title="Đưa vế phải về giá trị sin của góc đặc biệt"}
+Nhận biết $\frac{\sqrt{3}}{2} = \sin\frac{\pi}{3}$. Phương trình trở thành $\sin\left(2x - \frac{\pi}{6}\right) = \sin\frac{\pi}{3}$.
+::
+::step{number="2" title="Tách hai họ nghiệm và rút x cẩn thận"}
+Phương trình tương đương với hai trường hợp ($k \in \mathbb{Z}$):
+- Trường hợp 1: $2x - \frac{\pi}{6} = \frac{\pi}{3} + k2\pi \iff 2x = \frac{\pi}{2} + k2\pi \iff x = \frac{\pi}{4} + k\pi$.
+- Trường hợp 2: $2x - \frac{\pi}{6} = \pi - \frac{\pi}{3} + k2\pi = \frac{2\pi}{3} + k2\pi \iff 2x = \frac{5\pi}{6} + k2\pi \iff x = \frac{5\pi}{12} + k\pi$.
+(Nhớ chia cả đuôi $k2\pi$ cho $2$ để thành $k\pi$!).
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Giải phương trình $\cos 2x + 3\sin x - 2 = 0$ và tính tổng tất cả các nghiệm thuộc đoạn $[0; 2\pi]$.
+
+:::step-walkthrough
+::step{number="1" title="Đưa về một góc và một hàm sin x"}
+Thay $\cos 2x = 1 - 2\sin^2 x$ để toàn bộ phương trình chỉ còn $\sin x$:
+$$(1 - 2\sin^2 x) + 3\sin x - 2 = 0 \iff 2\sin^2 x - 3\sin x + 1 = 0.$$
+::
+::step{number="2" title="Giải phương trình bậc hai theo sin x"}
+Đặt $t = \sin x$ ($-1 \le t \le 1$), ta có $(2t - 1)(t - 1) = 0 \implies t = 1$ hoặc $t = \frac{1}{2}$ (cả hai đều thỏa mãn $[-1; 1]$).
+- Với $\sin x = 1$: $x = \frac{\pi}{2} + k2\pi$.
+- Với $\sin x = \frac{1}{2}$: $x = \frac{\pi}{6} + k2\pi$ hoặc $x = \frac{5\pi}{6} + k2\pi$ ($k \in \mathbb{Z}$).
+::
+::step{number="3" title="Lọc nghiệm trên đúng đoạn [0; 2 pi]"}
+Vì $[0; 2\pi]$ là đúng một vòng tròn bắt đầu từ $0$, mỗi họ nghiệm cho đúng $1$ nghiệm ứng với $k = 0$:
+$$x \in \left\{\frac{\pi}{6}; \frac{\pi}{2}; \frac{5\pi}{6}\right\}.$$
+Tổng các nghiệm bằng $\frac{\pi}{6} + \frac{\pi}{2} + \frac{5\pi}{6} = \frac{3\pi}{2}$.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu đề đổi đoạn [0; 2pi] thành [0; 3pi] thì có thêm nghiệm nào?"}
+Từ $2\pi$ đến $3\pi$ quét thêm nửa vòng tròn phía trên (nơi $\sin x \ge 0$), nên cả $3$ nghiệm ở vòng đầu đều lặp lại thêm $1$ lần ứng với $k = 1$: $\frac{13\pi}{6}$, $\frac{5\pi}{2}$, $\frac{17\pi}{6}$. Tổng cộng có $6$ nghiệm!
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Tìm tất cả các giá trị thực của tham số $m$ để phương trình
 $$2\cos^2 x - (2m + 1)\cos x + m = 0$$
-có đúng $3$ nghiệm thuộc đoạn $\left[-\frac{\pi}{2}; \pi\right]$.
+có đúng $3$ nghiệm phân biệt thuộc đoạn $\left[-\frac{\pi}{2}; \pi\right]$.
 
-### Cách 1. Chuẩn tự luận bằng phân tích nhân tử và bảng biến thiên
-
-Bước 1. Phân tích vế trái thành tích. Nhận thấy tổng các hệ số là $2 - (2m+1) + m = 1 - m$, còn khi thay $\cos x = \frac{1}{2}$ vế trái bằng $2 \cdot \frac{1}{4} - (2m+1)\cdot \frac{1}{2} + m = 0$. Do đó phương trình tương đương với:
+:::method-compare
+::method-tab{title="Góc nhìn 1: Phân tích nhân tử và bảng biến thiên"}
+Nhận xét tổng hệ số với $\cos x = \frac{1}{2}$ bằng $2\cdot\frac{1}{4} - (2m+1)\cdot\frac{1}{2} + m = 0$, nên phương trình phân tích thành:
 $$(2\cos x - 1)(\cos x - m) = 0 \iff \cos x = \frac{1}{2} \quad \text{hoặc} \quad \cos x = m.$$
+Trên đoạn $\left[-\frac{\pi}{2}; \pi\right]$:
+- Nhánh $\cos x = \frac{1}{2}$ có hai nghiệm cố định là $x_1 = -\frac{\pi}{3}$ và $x_2 = \frac{\pi}{3}$.
+- Để cả phương trình có đúng $3$ nghiệm, nhánh $\cos x = m$ phải sinh ra đúng $1$ nghiệm mới (khác $\pm\frac{\pi}{3}$) thuộc $\left[-\frac{\pi}{2}; \pi\right]$.
+Xét sự biến thiên của $t = \cos x$: trên $\left[-\frac{\pi}{2}; 0\right]$, $\cos x$ tăng từ $0$ lên $1$; trên $[0; \pi]$, $\cos x$ giảm từ $1$ xuống $-1$. Do đó đường ngang $y = m$ cắt đồ thị $\cos x$ tại đúng $1$ điểm khi $m = 1$ (cho nghiệm $x = 0$) hoặc $-1 \le m < 0$ (cho $1$ nghiệm thuộc $\left(\frac{\pi}{2}; \pi\right]$). Các giá trị này đều khác $\frac{1}{2}$ nên không bị trùng nghiệm.
+Vậy $m \in [-1; 0) \cup \{1\}$.
+::
+::method-tab{title="Góc nhìn 2: Trượt đường thẳng trên đường tròn lượng giác"}
+Biểu diễn cung $\left[-\frac{\pi}{2}; \pi\right]$ trực tiếp lên đường tròn đơn vị: xuất phát từ $B'(0; -1)$ ứng với $-\frac{\pi}{2}$, đi ngược kim đồng hồ qua $A(1; 0)$, qua $B(0; 1)$, dừng tại $A'(-1; 0)$ ứng với $\pi$. Cung này phủ qua ba góc phần tư IV, I và II (bỏ trống góc phần tư III).
+Trượt đường thẳng đứng $x = m$ (vuông góc trục $\cos$) từ trái sang phải:
+- Đường $x = \frac{1}{2}$ cắt cung tô đậm tại $2$ điểm (cố định $2$ nghiệm).
+- Khi $-1 \le m < 0$: đường $x = m$ chỉ cắt cung tô đậm tại đúng $1$ điểm ở góc phần tư II (góc phần tư III bị bỏ trống). Nhận miền $[-1; 0)$.
+- Khi $m = 0$: cắt tại cả hai đầu mút $B'$ và $B$ ($2$ nghiệm mới, tổng $4$ nghiệm, loại).
+- Khi $0 < m < 1$: cắt tại $2$ điểm ở góc phần tư I và IV (loại; riêng $m = \frac{1}{2}$ trùng nghiệm nên chỉ còn $2$ nghiệm).
+- Khi $m = 1$: tiếp xúc cung tô đậm tại đúng $1$ điểm $A(1; 0)$. Nhận thêm $m = 1$.
+Kết luận nhanh gọn: $m \in [-1; 0) \cup \{1\}$.
+::
+:::
 
-Bước 2. Đếm nghiệm của phương trình cố định $\cos x = \frac{1}{2}$ trên $\left[-\frac{\pi}{2}; \pi\right]$.
-Ta có $x = \pm \frac{\pi}{3} + k2\pi$ ($k \in \mathbb{Z}$).
-Giải bất phương trình $-\frac{\pi}{2} \le \frac{\pi}{3} + k2\pi \le \pi \iff -\frac{5}{12} \le k \le \frac{1}{3}$, suy ra $k = 0$ cho $x = \frac{\pi}{3}$.
-Giải $-\frac{\pi}{2} \le -\frac{\pi}{3} + k2\pi \le \pi \iff -\frac{1}{12} \le k \le \frac{2}{3}$, suy ra $k = 0$ cho $x = -\frac{\pi}{3}$.
-Vậy nhánh $\cos x = \frac{1}{2}$ cho đúng $2$ nghiệm phân biệt là $x_1 = -\frac{\pi}{3}$ và $x_2 = \frac{\pi}{3}$.
+::casio-steps{model="fx-580VN X" title="Kiểm chứng nhanh hai đầu mút m = 0 và m = 1 bằng Casio"}
+- Bước 1: Nhấn `SHIFT` `MENU` `2` `2` để đưa máy tính về chế độ Radian (`R`).
+- Bước 2: Mở `MENU` `8` (`Table`), nhập $f(x) = \cos(X)$, đặt `Start = -pi/2`, `End = pi`, `Step = pi/12`.
+- Bước 3: Quan sát cột $f(x)$: giá trị $0$ xuất hiện hai lần (tại $-\frac{\pi}{2}$ và $\frac{\pi}{2}$, nên loại $m = 0$); giá trị $1$ chỉ xuất hiện đúng một lần tại $x = 0$ (nên nhận $m = 1$), còn các giá trị trong $[-1; 0)$ chỉ xuất hiện đúng một lần.
+::
 
-Bước 3. Thiết lập điều kiện cho nhánh $\cos x = m$.
-Để phương trình ban đầu có đúng $3$ nghiệm phân biệt thuộc $\left[-\frac{\pi}{2}; \pi\right]$, phương trình $\cos x = m$ phải có đúng $1$ nghiệm mới (khác $\pm \frac{\pi}{3}$) thuộc $\left[-\frac{\pi}{2}; \pi\right]$.
-Xét sự biến thiên của $t = \cos x$ trên $\left[-\frac{\pi}{2}; \pi\right]$:
-- Trên $\left[-\frac{\pi}{2}; 0\right]$, $\cos x$ tăng từ $0$ lên $1$.
-- Trên $[0; \pi]$, $\cos x$ giảm từ $1$ xuống $-1$.
+::::
 
-Từ bảng biến thiên của $\cos x$, đường thẳng nằm ngang $y = m$ cắt đồ thị $y = \cos x$ trên $\left[-\frac{\pi}{2}; \pi\right]$ tại đúng $1$ điểm khi và chỉ khi $m = 1$ (cho nghiệm duy nhất $x = 0$) hoặc $-1 \le m < 0$ (cho nghiệm duy nhất thuộc $\left(\frac{\pi}{2}; \pi\right]$).
-Kiểm tra trùng nghiệm: với $m \in [-1; 0) \cup \{1\}$, giá trị $m$ khác $\frac{1}{2}$ nên nghiệm mới không trùng với $\pm \frac{\pi}{3}$.
-Kết luận: $m \in [-1; 0) \cup \{1\}$.
+::::problem-type-tab{title="Dạng 5: Mô hình hóa thực tiễn bằng hàm lượng giác" badge="3 ví dụ"}
 
-### Cách 2. Kỹ thuật trực quan trên đường tròn lượng giác
+### Hiểu gốc vấn đề
 
-Bước 1. Phân tích nhanh phương trình thành $\cos x = \frac{1}{2}$ hoặc $\cos x = m$.
+Khi một đại lượng tự nhiên dao động tuần hoàn quanh mức cân bằng $B$ với biên độ $A$ và chu kỳ $T$, mô hình của nó luôn có dạng $h(t) = B + A\sin(\omega t + \varphi)$ (hoặc $\cos$), trong đó tần số góc $\omega = \frac{2\pi}{T}$ gắn chu kỳ thời gian thật $T$ với chu kỳ $2\pi$ của đường tròn lượng giác. Mọi câu hỏi thực tế về "lúc nào đạt độ cao $H$" hay "ở trên ngưỡng $H$ trong bao lâu" đều quy về giải phương trình hoặc bất phương trình lượng giác cơ bản trên miền thời gian $[0; T_0]$.
 
-Bước 2. Biểu diễn miền nghiệm $\left[-\frac{\pi}{2}; \pi\right]$ trực tiếp lên đường tròn đơn vị. Bắt đầu từ điểm $B'(0; -1)$ ứng với $-\frac{\pi}{2}$, quét ngược chiều kim đồng hồ qua điểm $A(1; 0)$ ứng với $0$, qua $B(0; 1)$ ứng với $\frac{\pi}{2}$, dừng tại $A'(-1; 0)$ ứng với $\pi$. Cung tô đậm đi qua ba góc phần tư IV, I và II.
+#### Ví dụ 1 (Khởi động - Dễ)
 
-Bước 3. Trượt đường thẳng đứng $x = m$ (vuông góc trục $\cos$) từ trái sang phải và đếm giao điểm với cung tô đậm:
-- Đường $x = \frac{1}{2}$ cắt cung tô đậm tại $2$ điểm ở góc phần tư I và IV (cố định $2$ nghiệm).
-- Khi $-1 \le m < 0$, đường $x = m$ chỉ cắt cung tô đậm tại đúng $1$ điểm ở góc phần tư II (vì góc phần tư III không nằm trong cung tô đậm). Nhận miền $[-1; 0)$.
-- Khi $m = 0$, đường $x = 0$ cắt tại đúng $2$ đầu mút $B'$ và $B$ (loại vì tạo $4$ nghiệm).
-- Khi $0 < m < 1$, đường $x = m$ cắt cung tô đậm tại $2$ điểm (loại, riêng $m = \frac{1}{2}$ bị trùng nghiệm nên chỉ còn $2$ nghiệm).
-- Khi $m = 1$, đường $x = 1$ tiếp xúc cung tô đậm tại duy nhất điểm $A(1; 0)$. Nhận thêm điểm đơn lẻ $m = 1$.
+**Bài toán.** Độ cao (mét) của một cabin vòng đu quay so với mặt đất theo thời gian $t$ (phút, $0 \le t \le 12$) là $h(t) = 28 + 25\sin\left(\frac{\pi}{6}t - \frac{\pi}{2}\right)$. Hỏi cabin đạt độ cao tối đa là bao nhiêu mét và ở những thời điểm nào trong vòng quay đầu tiên thì cabin đi ngang độ cao tâm vòng quay ($28\text{ m}$)?
 
-Cách này giải gọn trong dưới $45$ giây và ngăn chặn triệt để lỗi quên đầu mút $m = 1$ hoặc nhầm dấu ngoặc tại $m = 0$.
+:::step-walkthrough
+::step{number="1" title="Tìm độ cao tối đa từ chặn trên của hàm sin"}
+Vì $\sin\left(\frac{\pi}{6}t - \frac{\pi}{2}\right) \le 1$, độ cao tối đa là $h_{\max} = 28 + 25 \cdot 1 = 53\text{ (m)}$.
+::
+::step{number="2" title="Giải phương trình h(t) = 28 trong đoạn [0; 12]"}
+Ta có $28 + 25\sin\left(\frac{\pi}{6}t - \frac{\pi}{2}\right) = 28 \iff \sin\left(\frac{\pi}{6}t - \frac{\pi}{2}\right) = 0$.
+Suy ra $\frac{\pi}{6}t - \frac{\pi}{2} = k\pi \iff t = 3 + 6k$ ($k \in \mathbb{Z}$).
+Với $t \in [0; 12]$, chọn $k = 0$ và $k = 1$ được $t = 3$ phút và $t = 9$ phút.
+::
+:::
 
-### Cách 3. Kiểm chứng bằng máy tính Casio fx-580VN X và bảng giá trị
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-Bước 1. Chuyển máy tính sang chế độ Radian (`SHIFT MENU -> 2 -> 2`).
+**Bài toán.** Vẫn với vòng đu quay $h(t) = 28 + 25\sin\left(\frac{\pi}{6}t - \frac{\pi}{2}\right)$ ở Ví dụ 1, người vận hành cần kích hoạt cảnh báo gió lớn khi cabin ở độ cao **lớn hơn $40{,}5\text{ m}$**. Hỏi trong một vòng quay đầu tiên ($t \in [0; 12]$ phút), hành khách ở trên ngưỡng $40{,}5\text{ m}$ trong tổng cộng bao nhiêu phút?
 
-Bước 2. Mở chế độ `TABLE` (`MENU 8`), nhập $f(x) = \cos x$. Đặt `Start = -pi/2`, `End = pi`, `Step = pi/12`. Quan sát cột $f(x)$: giá trị $0$ xuất hiện hai lần (tại $-\frac{\pi}{2}$ và $\frac{\pi}{2}$), các giá trị trong $(0; 1)$ đều xuất hiện hai lần, giá trị $1$ chỉ xuất hiện một lần tại $x = 0$, còn các giá trị trong $[-1; 0)$ chỉ xuất hiện một lần.
+:::step-walkthrough
+::step{number="1" title="Thiết lập bất phương trình lượng giác"}
+Điều kiện $h(t) > 40{,}5$ tương đương:
+$$28 + 25\sin\left(\frac{\pi}{6}t - \frac{\pi}{2}\right) > 40{,}5 \iff \sin\left(\frac{\pi}{6}t - \frac{\pi}{2}\right) > \frac{12{,}5}{25} = \frac{1}{2}.$$
+::
+::step{number="2" title="Chuyển miền thời gian t sang miền góc u"}
+Đặt $u = \frac{\pi}{6}t - \frac{\pi}{2}$. Khi $t$ chạy từ $0$ đến $12$, góc $u$ chạy đúng một vòng tròn từ $-\frac{\pi}{2}$ đến $\frac{3\pi}{2}$.
+Trên khoảng $\left[-\frac{\pi}{2}; \frac{3\pi}{2}\right]$, miền làm cho $\sin u > \frac{1}{2}$ nằm gọn ở nửa trên đường tròn từ $\frac{\pi}{6}$ đến $\frac{5\pi}{6}$:
+$$\frac{\pi}{6} < \frac{\pi}{6}t - \frac{\pi}{2} < \frac{5\pi}{6} \iff \frac{2\pi}{3} < \frac{\pi}{6}t < \frac{4\pi}{3} \iff 4 < t < 8.$$
+Vậy trong một vòng quay $12$ phút, cabin ở trên độ cao $40{,}5\text{ m}$ từ phút thứ $4$ đến phút thứ $8$, tức trong khoảng thời gian là $8 - 4 = 4$ phút.
+::
+:::
 
-Bước 3. Nếu đây là câu trắc nghiệm chọn đáp án hoặc mệnh đề Đúng/Sai, thử trực tiếp hai giá trị biên dễ nhầm nhất là $m = 0$ và $m = 1$ vào phương trình gốc. Với $m = 0$, phương trình thành $\cos x(2\cos x - 1) = 0$ có $4$ nghiệm là $-\frac{\pi}{2}, -\frac{\pi}{3}, \frac{\pi}{3}, \frac{\pi}{2}$, loại ngay các phương án chứa ngoặc vuông tại $0$. Với $m = 1$, nghiệm gồm $-\frac{\pi}{3}, 0, \frac{\pi}{3}$ (đúng $3$ nghiệm), loại ngay các phương án bỏ sót $m = 1$.
+::spoiler{title="Mẹo nhẩm nhanh trên đường tròn lượng giác không cần giải bất phương trình"}
+Góc $u$ có $\sin u > \frac{1}{2}$ chiếm cung từ $\frac{\pi}{6}$ đến $\frac{5\pi}{6}$, độ dài cung bằng $\frac{4\pi}{6} = \frac{2\pi}{3}$, tức đúng $\frac{1}{3}$ cả vòng tròn $2\pi$. Vì vậy thời gian chiếm đúng $\frac{1}{3}$ chu kỳ $12$ phút, ra ngay $4$ phút!
+::
 
-### Bảng so sánh ba hướng tiếp cận
+#### Ví dụ 3 (Thử thách - Khó)
 
-| Tiêu chí | Cách 1. Chuẩn tự luận | Cách 2. Đường tròn lượng giác | Cách 3. Kiểm chứng Casio |
-| --- | --- | --- | --- |
-| Khi nào dùng | Học lần đầu, trình bày tự luận, hoặc bài biến đổi phức tạp với hàm $t = f(x)$ không đơn điệu đơn giản. | Làm trắc nghiệm nhanh THPT và ĐGNL cho mọi bài biện luận nghiệm $\sin x, \cos x, \tan x$ trên đoạn $[a; b]$. | Soát lại đầu mút biên (ngoặc tròn hay ngoặc vuông), kiểm tra nghiệm trùng và loại phương án nhiễu. |
-| Ưu điểm | Chặt chẽ logic, dễ tổng quát sang hàm bậc ba hoặc hàm hợp lớp 12. | Tốc độ rất nhanh, nhìn thấy ngay điểm tiếp xúc $m = \pm 1$ và điểm cắt hai nhánh. | Phát hiện ngay sai sót dấu ngoặc tại biên như $m = 0$ hoặc $m = -1$. |
-| Giới hạn dễ sai | Rất dễ đếm nhầm số vòng khi miền $[a; b]$ rộng hơn $2\pi$ (ví dụ $[0; 5\pi]$) nếu không vẽ bảng biến thiên đủ chu kỳ. | Nếu miền $[a; b]$ dài hơn $2\pi$, cung tô đậm quấn chồng lên nhau (cung đôi, cung ba) nên cần vẽ hình xoắn ốc để không đếm thiếu lớp. | Máy tính để nhầm chế độ Độ (`DEG`) sẽ ra kết quả sai hoàn toàn; bước `Step` thô có thể bỏ sót nghiệm sát biên. |
+**Bài toán.** Mực nước biển tại một cảng dao động theo thủy triều với chiều cao (tính bằng mét) tại giờ thứ $t$ trong ngày ($0 \le t \le 24$) là $h(t) = 3 + 1{,}6\cos\left(\frac{\pi}{6}t - \frac{\pi}{3}\right)$. Một tàu hàng chỉ ra vào cảng an toàn khi mực nước đạt từ $3{,}8\text{ m}$ trở lên. Hỏi trong một ngày $24$ giờ, tàu có tổng cộng bao nhiêu giờ ra vào cảng an toàn?
 
-## 4. Các bẫy đề thi kinh điển
+:::method-compare
+::method-tab{title="Góc nhìn 1: Giải bất phương trình trên [0; 24]"}
+Điều kiện an toàn $h(t) \ge 3{,}8$ tương đương:
+$$3 + 1{,}6\cos\left(\frac{\pi}{6}t - \frac{\pi}{3}\right) \ge 3{,}8 \iff \cos\left(\frac{\pi}{6}t - \frac{\pi}{3}\right) \ge 0{,}5 = \frac{1}{2}.$$
+Trên đường tròn lượng giác, $\cos u \ge \frac{1}{2}$ ứng với $-\frac{\pi}{3} + k2\pi \le u \le \frac{\pi}{3} + k2\pi$ ($k \in \mathbb{Z}$).
+Thay $u = \frac{\pi}{6}t - \frac{\pi}{3}$:
+$$-\frac{\pi}{3} + k2\pi \le \frac{\pi}{6}t - \frac{\pi}{3} \le \frac{\pi}{3} + k2\pi \iff 12k \le t \le 4 + 12k.$$
+Lấy giao với $[0; 24]$:
+- $k = 0$: $0 \le t \le 4$ (khoảng thời gian dài $4$ giờ).
+- $k = 1$: $12 \le t \le 16$ (khoảng thời gian dài $4$ giờ).
+- $k = 2$: $24 \le t \le 28$, giao với $[0; 24]$ chỉ còn đúng một thời điểm $t = 24$ (độ dài $0$ giờ).
+Tổng thời gian tàu ra vào an toàn trong ngày là $4 + 4 = 8$ giờ.
+::
+::method-tab{title="Góc nhìn 2: Phân tích chu kỳ và tỷ lệ cung đường tròn"}
+Chu kỳ dao động của thủy triều là $T = \frac{2\pi}{\pi/6} = 12$ giờ, nên một ngày $24$ giờ gồm đúng $2$ chu kỳ trọn vẹn.
+Trong mỗi chu kỳ trọn vẹn ($2\pi$ radian), bất phương trình $\cos u \ge \frac{1}{2}$ tương ứng với cung từ $-\frac{\pi}{3}$ đến $\frac{\pi}{3}$, có độ dài $\frac{2\pi}{3}$, chiếm đúng $\frac{2\pi/3}{2\pi} = \frac{1}{3}$ chu kỳ.
+Do $24$ giờ bằng $2$ chu kỳ nguyên vẹn, tổng thời gian thỏa mãn không phụ thuộc pha ban đầu $\varphi$ mà luôn bằng:
+$$2 \times \left(\frac{1}{3} \cdot 12\right) = 8\text{ (giờ)}.$$
+::
+:::
 
-### Bẫy Phần II (Trắc nghiệm Đúng/Sai)
+::::
+:::::
 
-1. **Bẫy chu kỳ cơ sở của hàm bậc chẵn và trị tuyệt đối.**
-   Mệnh đề hay gặp: "Hàm số $y = \sin^2 x$ là hàm số tuần hoàn với chu kỳ $T = 2\pi$."
-   Sai lầm phổ biến: học sinh thấy $\sin x$ có chu kỳ $2\pi$ nên chọn Đúng, hoặc nghĩ bình phương không đổi chu kỳ.
-   Bản chất đúng: $\sin^2 x = \frac{1 - \cos 2x}{2}$ nên chu kỳ cơ sở là $T = \frac{2\pi}{2} = \pi$. Trong đề thi, nếu câu hỏi viết "tuần hoàn với chu kỳ $2\pi$" (không có từ "nhỏ nhất" hoặc "cơ sở") thì về mặt định nghĩa $f(x + 2\pi) = f(x)$ vẫn đúng, nhưng nếu viết "chu kỳ cơ sở là $2\pi$" thì Sai. Học sinh phải đọc kỹ cụm từ "chu kỳ" và "chu kỳ cơ sở" (hay "số dương $T$ nhỏ nhất").
+---
 
-2. **Bẫy thiếu điều kiện xác định khi rút gọn phương trình chứa $\tan x, \cot x$ hoặc mẫu thức.**
-   Mệnh đề hay gặp: cho phương trình $\frac{\sin 2x}{\cos x} = 0$, hỏi "Phương trình có $5$ nghiệm trên đoạn $[0; 2\pi]$."
-   Sai lầm phổ biến: giải $\sin 2x = 0 \iff x = \frac{k\pi}{2}$, đếm trên $[0; 2\pi]$ ra $0, \frac{\pi}{2}, \pi, \frac{3\pi}{2}, 2\pi$ (5 nghiệm) rồi khoanh Đúng.
-   Bản chất đúng: điều kiện $\cos x \neq 0$ loại bỏ hai nghiệm $\frac{\pi}{2}$ và $\frac{3\pi}{2}$, chỉ còn đúng $3$ nghiệm là $0, \pi, 2\pi$.
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-3. **Bẫy lẫn lộn đơn vị độ và radian trong cùng một công thức nghiệm.**
-   Mệnh đề hay gặp: "Nghiệm của phương trình $\sin\left(x + 30^\circ\right) = \frac{1}{2}$ là $x = k2\pi$ hoặc $x = \frac{2\pi}{3} + k2\pi$."
-   Sai lầm phổ biến: viết $x + 30^\circ = \frac{\pi}{6} + k2\pi$ rồi rút gọn đúng kết quả nhưng ở dạng hỗn hợp $x = 30^\circ + k2\pi$ trong một mệnh đề khác lại nhầm là đúng.
-   Bản chất đúng: một biểu thức nghiệm chỉ được dùng duy nhất một đơn vị. Phải đổi toàn bộ sang độ ($k360^\circ$) hoặc toàn bộ sang radian ($k2\pi$).
+Rất nhiều bạn làm bài Chương 1 hiểu được hướng giải nhưng vẫn mất điểm đáng tiếc vì vài thói quen nhỏ. Em hãy giữ sẵn bốn bước tự kiểm tra dưới đây trước khi chốt đáp số.
 
-4. **Bẫy chọn sai dấu $\sin, \cos$ theo góc phần tư.**
-   Mệnh đề hay gặp: cho $\sin\alpha = \frac{3}{5}$ và $\frac{\pi}{2} < \alpha < \pi$, mệnh đề nói "$\cos\alpha = \frac{4}{5}$ và $\tan\alpha = \frac{3}{4}$."
-   Sai lầm phổ biến: lấy ngay căn dương $\sqrt{1 - \sin^2\alpha} = \frac{4}{5}$ mà quên góc phần tư II có $\cos\alpha < 0$.
-   Bản chất đúng: trên $\left(\frac{\pi}{2}; \pi\right)$, $\cos\alpha = -\frac{4}{5}$ và $\tan\alpha = -\frac{3}{4}$.
+::trap-alert{title="Vướng 1: Nhầm giữa 'chu kỳ' và 'chu kỳ cơ sở' ở hàm bậc chẵn"}
+Nhiều bạn thấy $\sin x$ có chu kỳ $2\pi$ nên kết luận ngay $y = \sin^2 x$ cũng có chu kỳ cơ sở là $2\pi$. Thực chất $\sin^2 x = \frac{1 - \cos 2x}{2}$ lặp lại sau mỗi $\pi$ đơn vị, nên **chu kỳ cơ sở** (số dương $T$ nhỏ nhất) chỉ là $\pi$. Tuy nhiên, nếu một mệnh đề chỉ viết "$y = \sin^2 x$ tuần hoàn với chu kỳ $2\pi$" (không có chữ "nhỏ nhất" hay "cơ sở") thì về mặt định nghĩa $f(x + 2\pi) = f(x)$ vẫn đúng. Khi đọc đề, hãy gạch chân ngay xem câu hỏi có chữ "cơ sở" hoặc "nhỏ nhất" hay không, và luôn hạ bậc trước khi tính chu kỳ.
+::
 
-5. **Bẫy hàm $\tan x$ đồng biến trên từng khoảng xác định, không phải trên toàn miền xác định.**
-   Mệnh đề hay gặp: "Hàm số $y = \tan x$ đồng biến trên tập xác định $D = \mathbb{R} \setminus \left\{\frac{\pi}{2} + k\pi\right\}$."
-   Bản chất đúng: mệnh đề này Sai. Lấy $x_1 = \frac{\pi}{4} < x_2 = \frac{3\pi}{4}$ nhưng $\tan\frac{\pi}{4} = 1 > \tan\frac{3\pi}{4} = -1$. Chỉ được nói đồng biến trên từng khoảng $\left(-\frac{\pi}{2} + k\pi; \frac{\pi}{2} + k\pi\right)$.
+::trap-alert{title="Vướng 2: Quên điều kiện xác định khi rút gọn phương trình chứa phân thức"}
+Khi gặp phương trình $\frac{\sin 2x}{\cos x} = 0$, nếu em giải vội $\sin 2x = 0 \iff x = \frac{k\pi}{2}$ rồi đếm trên $[0; 2\pi]$ sẽ ra $5$ nghiệm ($0, \frac{\pi}{2}, \pi, \frac{3\pi}{2}, 2\pi$). Nhưng điều kiện mẫu $\cos x \neq 0$ đã loại hai điểm $\frac{\pi}{2}$ và $\frac{3\pi}{2}$, chỉ còn đúng $3$ nghiệm! Tương tự, hàm $y = \tan x$ chỉ đồng biến trên **từng khoảng** $\left(-\frac{\pi}{2} + k\pi; \frac{\pi}{2} + k\pi\right)$ chứ không đồng biến trên toàn tập xác định (vì $\frac{\pi}{4} < \frac{3\pi}{4}$ nhưng $\tan\frac{\pi}{4} = 1 > \tan\frac{3\pi}{4} = -1$). Tự gỡ trong 3 giây: viết điều kiện xác định lên dòng đầu tiên và chấm dấu X lên đường tròn ở những góc bị cấm.
+::
 
-### Bẫy Phần III (Trả lời ngắn)
+::trap-alert{title="Vướng 3: Lẫn lộn Độ và Radian trong cùng công thức hoặc trên Casio"}
+Một biểu thức nghiệm như $x = 30^\circ + k2\pi$ là sai hoàn toàn vì trộn hai đơn vị khác nhau: $30^\circ$ là độ, còn $2\pi$ là radian. Nếu đề cho độ ($30^\circ$), đuôi chu kỳ phải là $k360^\circ$ (hoặc đổi hết $30^\circ = \frac{\pi}{6}$ rồi cộng $k2\pi$). Khi dùng Casio để kiểm tra giá trị lượng giác hay tính tổng nghiệm thập phân, hãy liếc nhìn mép trên màn hình máy tính xem đang hiện chữ `R` (Radian) hay `D` (Degree) trước khi bấm `=`.
+::
 
-1. **Bẫy hỏi "tổng các nghiệm" nhưng yêu cầu nhập theo $\pi$ hoặc số thập phân làm tròn.**
-   Ví dụ: tổng các nghiệm là $\frac{7\pi}{3}$, đề hỏi dạng $\frac{a\pi}{b}$ rồi yêu cầu tính $a + b$, hoặc hỏi tổng nghiệm làm tròn đến hàng phần trăm ($7,33$). Nếu học sinh bấm ở chế độ `DEG` sẽ ra $420$ thay vì $7,33$.
-2. **Bẫy đầu mút đóng mở $(a; b)$ so với $[a; b]$ khi đếm số nghiệm.**
-   Với $\sin x = 0$, đoạn $[0; 2\pi]$ có $3$ nghiệm ($0, \pi, 2\pi$), nửa khoảng $[0; 2\pi)$ có $2$ nghiệm, khoảng $(0; 2\pi)$ chỉ có $1$ nghiệm. Chỉ sai một đầu mút là mất trọn điểm câu trả lời ngắn.
-3. **Bẫy đổi đơn vị thời gian trong bài toán thực tế.**
-   Bài toán thủy triều hoặc đu quay cho $t$ tính bằng giờ nhưng câu hỏi cuối lại hỏi "sau bao nhiêu phút" hoặc "vào lúc mấy giờ trong ngày" (tính từ mốc 0 giờ). Học sinh tìm ra $t = 2,5$ rồi điền `2,5` trong khi đề hỏi số phút (`150`).
+::trap-alert{title="Vướng 4: Lấy nhầm dấu theo góc phần tư và nhầm ngoặc đầu mút [a; b]"}
+Khi tính $\cos\alpha = \pm\sqrt{1 - \sin^2\alpha}$ với $\frac{\pi}{2} < \alpha < \pi$, đừng vội bỏ dấu trừ ở phía trước vì góc phần tư II có $\cos\alpha < 0$. Còn khi đếm số nghiệm của $\sin x = 0$ trên $[0; 2\pi]$, $(0; 2\pi]$ và $(0; 2\pi)$, kết quả lần lượt là $3$, $2$ và $1$ nghiệm. Cách tự kiểm tra nhanh nhất là thay trực tiếp hai giá trị đầu mút $a$ và $b$ vào phương trình xem có thỏa mãn không rồi đối chiếu ngoặc vuông hay ngoặc tròn.
+::
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+---
 
-### Nhịp sư phạm 4 chặng cho mỗi ConceptPack của Chương 1
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
 
-1. **Chặng 1. Trực quan chuyển động tròn trước công thức đại số.** Mở bài bằng `RealWorldHook` (vòng đu quay hoặc sóng thủy triều) kết hợp hoạt ảnh liên kết giữa điểm quay trên đường tròn đơn vị và sóng hình sin trải ra theo trục hoành. Không ném bảng 20 công thức lượng giác ngay trang đầu.
-2. **Chặng 2. Gom công thức theo cây suy diễn (không học vẹt).** Trong `ConceptReader`, mọi công thức phải xuất phát từ $3$ gốc duy nhất: $\sin^2 x + \cos^2 x = 1$, công thức cộng $\cos(a - b)$, và tính đối xứng trên đường tròn đơn vị. Dùng bảng suy diễn ngắn để học sinh tự sinh ra công thức nhân đôi, hạ bậc và tích thành tổng trong 10 giây khi quên trong phòng thi.
-3. **Chặng 3. Tư duy ngược (BackwardTree) theo 3 câu hỏi khóa.**
-   - Đối với bài rút gọn: "Đích cần tính có góc gấp đôi hay góc lệch $\frac{\pi}{2}, \frac{\pi}{3}$ so với giả thiết?"
-   - Đối với phương trình: "Phương trình đã cùng một góc và cùng một tên hàm chưa?"
-   - Đối với bài lọc nghiệm: "Nên giải bất phương trình $k \in \mathbb{Z}$ hay vẽ cung xoắn trên đường tròn lượng giác?"
-4. **Chặng 4. Luyện phản xạ bẫy qua `whatIfTwist`.** Ngay sau bài tập mẫu giải trên $[0; 2\pi]$, bật ngay biến thể đảo điều kiện: "Nếu đổi đoạn $[0; 2\pi]$ thành khoảng $(0; 2\pi)$ hoặc thêm mẫu thức $\cos x$, số nghiệm thay đổi thế nào?"
+Phần này dành cho đội ngũ biên tập viên và kỹ sư Ahademy khi thiết kế học liệu, tương tác và kiểm thử hiển thị cho Chương 1 Toán 11:
 
-### Sơ đồ quyết định chọn hướng giải phương trình lượng giác
+### Khối Markdown và tương tác cần hỗ trợ
 
-```text
-Phương trình lượng giác
-  |-- Đã có dạng sin(u) = m, cos(u) = m, tan(u) = m, cot(u) = m
-  |     -> Kiểm tra |m| <= 1 (với sin, cos) và ĐKXĐ -> Áp công thức nghiệm cơ bản
-  |-- Chứa nhiều bậc của cùng một hàm (hoặc sin x và cos 2x)
-  |     -> Dùng cos 2x = 1 - 2sin^2 x hoặc 2cos^2 x - 1 -> Đặt ẩn phụ t in [-1; 1]
-  |-- Có thừa số chung sau khi dùng nhân đôi / tổng thành tích
-  |     -> Đặt nhân tử chung A(x).B(x) = 0 -> Tách nhánh và đối chiếu ĐKXĐ
-  |-- Có tham số m và yêu cầu số nghiệm trên [a; b]
-        -> Cô lập m hoặc tách nhánh -> Vẽ cung [a; b] trên đường tròn lượng giác / bảng biến thiên
-```
-
-## 6. Các khối Markdown Render cần hỗ trợ
-
-### 6.1. Đã có sẵn trong Ahademy và giới hạn thực tế
-
-- `ComarkMarkdownRenderer` đã hỗ trợ tiêu đề, bảng GFM (phù hợp cho bảng giá trị lượng giác đặc biệt và bảng so sánh công thức), danh sách, 5 khung cảnh báo (`tip`, `note`, `important`, `warning`, `caution`) rất hợp để đóng khung bẫy điều kiện xác định và bẫy chế độ `RAD/DEG`.
-- `StemMarkdownRenderer` hỗ trợ `\sin`, `\cos`, `\tan`, `\cot`, `\arcsin`, `\arccos`, `\arctan`, ký hiệu `\pi`, `^\circ`, `\frac`, `\sqrt`, `\mathbb{Z}`, `\in`, `\neq`, và môi trường `\begin{cases}...\end{cases}` (dấu ngoặc nhọn "và").
-- `math-2d` đã hỗ trợ vẽ đồ thị $y = \sin x, \cos x, \tan x$ với tương tác kéo (pan) và phóng to thu nhỏ (zoom).
-
-**Giới hạn thực tế phát hiện trong mã nguồn hiện tại:**
-- Trục hoành `math-2d` (`computeCartesianAxisTicks`) chỉ chia lưới theo số thập phân `1, 2, 5` (ví dụ `-3, -2, -1, 0, 1, 2, 3`), chưa hỗ trợ chia lưới theo bội số của $\pi$ như $-\pi, -\frac{\pi}{2}, \frac{\pi}{2}, \pi, 2\pi$. Khi vẽ $y = \sin x$, học sinh không nhìn thấy mốc cực đại tại $\frac{\pi}{2}$ và chu kỳ tại $2\pi$.
-- Bộ tính biểu thức `tokenizeMathExpression` trong `StemMarkdownRenderer.tsx` chưa hỗ trợ hàm `cot` (chỉ có `sin`, `cos`, `tan`). Ngoài ra `math-2d` chưa vẽ được đường tiệm cận đứng nét đứt tại $x = \frac{\pi}{2} + k\pi$ cho $y = \tan x$ và $x = k\pi$ cho $y = \cot x$.
-- Bộ phân tích LaTeX (`stem-math-tokens.ts`) thiếu hàm `arccot` trong `STEM_UPRIGHT_FUNCTIONS`, thiếu ký hiệu ngoặc vuông trái "hoặc" (`[`) dùng cực kỳ phổ biến trong lời giải phương trình lượng giác tại Việt Nam (ví dụ $\sin x = \sin\alpha \iff [ x = \alpha + k2\pi \text{ hoặc } x = \pi - \alpha + k2\pi$), thiếu `\begin{aligned}` để căn thẳng dấu `=` và `\iff`, và thiếu `\varnothing` / `\emptyset`.
-- `ParameterSandboxManipulative` chỉ cho phép hàm tuyến tính $y = k \cdot x$, không mô phỏng được sóng $y = A\sin(\omega x + \varphi) + B$.
-
-### 6.2. Cần xây mới hoặc nâng cấp kèm đặc tả cú pháp
-
-1. **Khối mới `trig-unit-circle` (Đường tròn lượng giác tương tác).**
-   Cần hiển thị đường tròn đơn vị với bốn trục ($\cos, \sin, \tan, \cot$), tô đậm cung nghiệm $[a; b]$ (kể cả dạng xoắn ốc khi độ dài lớn hơn $2\pi$), kẻ đường gióng $x = m$ hoặc $y = m$, đánh dấu điểm nghiệm nhận (chấm đặc) và điểm bị loại bởi ĐKXĐ (dấu chéo).
+- **Đã có sẵn:** `ComarkMarkdownRenderer` (tiêu đề, bảng GFM, `::spoiler`, `::trap-alert`, `:::step-walkthrough`, `:::method-compare`, `:::::problem-type-tabs`, `::casio-steps`), `StemMarkdownRenderer` (`\sin`, `\cos`, `\tan`, `\cot`, `\arcsin`, `\arccos`, `\arctan`, `\pi`, `^\circ`, `\frac`, `\sqrt`, `\mathbb{Z}`, `\begin{cases}...\end{cases}`), và `math-2d` (vẽ đồ thị cơ bản có pan/zoom).
+- **Giới hạn hiện tại trong mã nguồn:**
+  - `computeCartesianAxisTicks` trong `math-2d` chỉ chia lưới thập phân `1, 2, 5`, chưa hỗ trợ chia trục hoành theo bội số $\pi$ như $-\pi, -\frac{\pi}{2}, \frac{\pi}{2}, \pi, 2\pi$.
+  - `tokenizeMathExpression` trong `StemMarkdownRenderer.tsx` chưa hỗ trợ `cot`; `math-2d` chưa vẽ tiệm cận đứng nét đứt cho $\tan x, \cot x$.
+  - `stem-math-tokens.ts` thiếu `arccot` trong `STEM_UPRIGHT_FUNCTIONS`, thiếu ngoặc vuông trái "hoặc" (`\begin{orcases}...\end{orcases}`), thiếu `\begin{aligned}`, `\varnothing`, `\emptyset`.
+  - `ParameterSandboxManipulative` mới hỗ trợ hàm tuyến tính $y = kx$, chưa mô phỏng được sóng $y = A\sin(\omega x + \varphi) + B$.
+- **Khối mới đề xuất (`trig-unit-circle`, nâng cấp `math-2d` với trục $\pi$/tiệm cận/thanh trượt sóng, và `::casio-steps`):**
 
 ````markdown
 ```trig-unit-circle
@@ -247,8 +493,6 @@ Phương trình lượng giác
 }
 ```
 ````
-
-2. **Nâng cấp `math-2d` thêm trục bội số $\pi$, tiệm cận nét đứt và thanh trượt tham số sóng.**
 
 ````markdown
 ```math-2d
@@ -273,9 +517,6 @@ Phương trình lượng giác
 ```
 ````
 
-3. **Khối nâng cấp LaTeX và `::mdc` cho ngoặc vuông "hoặc" và khối bấm máy Casio.**
-   Bổ sung môi trường `\begin{orcases}...\end{orcases}` (vẽ ngoặc vuông trái `[` giống `cases` vẽ `{`) và `arccot`, `\begin{aligned}`, `\varnothing` vào `stem-math-tokens.ts`. Đồng thời bổ sung khối `::casio-steps` để trình bày tổ hợp phím bấm Casio mạch lạc, tách rõ chế độ `RAD` và `DEG`.
-
 ```markdown
 ::casio-steps{model="fx-580VN X" angleUnit="RAD"}
 - Bước 1: Nhấn `SHIFT` `MENU` `2` `2` để bật chế độ Radian (hiển thị chữ `R` trên màn hình).
@@ -284,43 +525,24 @@ Phương trình lượng giác
 ::
 ```
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT, Đại học và ĐGNL
+### Liên kết đề thi và mẫu câu hỏi tương tự
 
-### Cơ chế sinh bài tập tương tự (Isomorphic Practice Design)
+| Kỳ thi | Dạng bài thường gặp | Tỷ trọng và độ khó | Liên kết chương sau |
+| --- | --- | --- | --- |
+| Tốt nghiệp THPT (từ 2025) | 1 câu Phần I (NB/TH về nghiệm phương trình cơ bản, tập giá trị, chu kỳ); xuất hiện trong bài toán thực tế Phần II hoặc Phần III (vòng đu quay, thủy triều, sóng điều hòa) | 4% đến 6% trực tiếp | Đạo hàm và nguyên hàm lượng giác Toán 12 |
+| ĐGNL HSA | Điền đáp án số nghiệm trên đoạn $[a; b]$, tính tổng nghiệm, và câu hỏi đồ thị sóng $y = A\sin(\omega x + \varphi) + B$ | 8% đến 10% (TH đến VD) | Giải tích và bài toán dao động |
+| ĐGNL V-ACT | Biến đổi công thức lượng giác, tính giá trị biểu thức, và bài toán thực tiễn chu kỳ theo tháng hoặc giờ | 6% đến 8% (NB đến VD) | Đọc hiểu đồ thị chu kỳ |
+| ĐGTD TSA | Kéo thả hoặc Đúng/Sai kiểm tra chu kỳ hàm hợp, ghép đồ thị hàm lượng giác, và mô hình hóa dao động điện cơ | 8% đến 10% (TH đến VDC) | Bài toán cực trị và mô hình kỹ thuật |
 
-- **Biến thể tham số an toàn.** Giữ nguyên cấu trúc phương trình $a\cos^2 x + b\cos x + c = 0$, đổi tên hàm ($\cos x \leftrightarrow \sin x$), đổi miền đếm nghiệm ($[-\frac{\pi}{2}; \pi] \leftrightarrow [0; \frac{3\pi}{2}]$ hoặc $[-\pi; \frac{\pi}{2}]$), và đổi ngưỡng tham số để kiểm tra xem học sinh thực sự hiểu cách trượt đường thẳng trên đường tròn lượng giác hay chỉ nhớ thuộc lòng đáp án.
-- **Chuỗi `checkpointSteps` chống giải tắt.**
-  - Checkpoint 1: Xác định điều kiện xác định (nếu có $\tan, \cot$ hoặc mẫu số).
-  - Checkpoint 2: Chọn đúng công thức biến đổi đưa về cùng một góc và một tên hàm.
-  - Checkpoint 3: Chọn số điểm biểu diễn nghiệm đúng trên đường tròn lượng giác trước khi kết luận tổng nghiệm.
-- **Chuỗi `whatIfTwist` (Câu hỏi phản chứng).** Đổi đầu mút đóng thành mở, đổi đơn vị từ radian sang độ, hoặc nhân đôi tần số góc $x \to 2x$ để học sinh dự đoán chu kỳ và số nghiệm mới tăng gấp đôi.
+- **Khung sinh đề tương tự:**
+  - Biến thể tham số an toàn: giữ cấu trúc $a\cos^2 x + b\cos x + c = 0$, đổi tên hàm ($\cos x \leftrightarrow \sin x$), đổi miền đếm nghiệm ($[-\frac{\pi}{2}; \pi] \leftrightarrow [0; \frac{3\pi}{2}]$ hoặc $[-\pi; \frac{\pi}{2}]$) và đổi ngưỡng tham số.
+  - Chuỗi `checkpointSteps`: (1) Kiểm tra ĐKXĐ nếu có $\tan, \cot$ hoặc mẫu số; (2) Chọn công thức đưa về cùng một góc và một tên hàm; (3) Chọn số điểm biểu diễn nghiệm đúng trên đường tròn trước khi kết luận tổng nghiệm.
+  - Chuỗi `whatIfTwist`: đổi đầu mút đóng thành mở, đổi đơn vị radian sang độ, hoặc nhân đôi tần số góc $x \to 2x$ để học sinh dự đoán chu kỳ và số nghiệm mới.
 
-### Liên kết đề thi chuẩn hóa
+### Điểm mù kỹ thuật cần lưu ý
 
-| Kỳ thi | Dạng xuất hiện điển hình | Tỷ trọng và độ khó |
-| --- | --- | --- |
-| Tốt nghiệp THPT (từ 2025) | 1 câu Phần I (NB/TH về nghiệm phương trình cơ bản, tập giá trị, chu kỳ); xuất hiện trong bài toán thực tế Phần II hoặc Phần III (vòng đu quay, thủy triều, sóng điều hòa); là công cụ tính đạo hàm và nguyên hàm lượng giác lớp 12. | 4% đến 6% trực tiếp, nhưng là điều kiện bắt buộc cho giải tích lớp 12. |
-| HSA (ĐHQG Hà Nội) | Hay ra câu hỏi điền đáp án số nghiệm trên đoạn $[a; b]$, tính tổng nghiệm, và câu hỏi đồ thị sóng $y = A\sin(\omega x + \varphi) + B$. | 8% đến 10% phần Tư duy định lượng (mức TH đến VD). |
-| V-ACT (ĐHQG TP.HCM) | Tập trung biến đổi công thức lượng giác, tính giá trị biểu thức, và bài toán thực tiễn chu kỳ theo tháng hoặc giờ. | 6% đến 8% phần Toán học (mức NB đến VD). |
-| TSA (ĐH Bách khoa Hà Nội) | Hay ra câu hỏi Kéo thả hoặc Đúng/Sai kiểm tra hiểu bản chất chu kỳ hàm hợp, ghép đồ thị hàm lượng giác, và mô hình hóa kỹ thuật (dao động điện cơ). | 8% đến 10% phần Tư duy Toán học (mức TH đến VDC). |
-
-## 8. Những điểm có thể đang bỏ sót
-
-### Sư phạm và nhận thức
-
-- **Đứt gãy giữa lượng giác Toán 11 và Dao động điều hòa Vật lí 11.** Chương trình GDPT 2018 dạy Dao động điều hòa $x = A\cos(\omega t + \varphi)$ ngay Chương I Vật lí 11, song song với Chương I Toán 11. Nếu học sinh chưa nắm radian và đường tròn lượng giác từ 2 tuần đầu năm, các em sẽ bị hổng ngay môn Vật lí. Ahademy cần gắn thẻ liên kết chéo trực tiếp giữa `math-11-ch01` và `physics-11-ch01` (vòng tròn Fresnel chính là đường tròn lượng giác!).
-- **Ngộ nhận $\sin(a + b) = \sin a + \sin b$ và $\sin 2x = 2\sin x$.** Đây là lỗi phản xạ tuyến tính hóa cực kỳ dai dẳng ở học sinh trung bình. Cần một khối phản ví dụ trực quan bằng số cụ thể ($\sin(30^\circ + 60^\circ) = 1 \neq \frac{1}{2} + \frac{\sqrt{3}}{2}$) ngay trước bảng công thức cộng.
-
-### UX và hiển thị di động
-
-- **Đồ thị lượng giác bị nén ngang trên màn hình điện thoại (360px đến 390px).** `math-2d` hiện đặt cố định `viewBox="0 0 360 240"` và `h-56`. Khi hiển thị từ $-2\pi$ đến $2\pi$ kèm nhãn phân số $-\frac{3\pi}{2}, -\frac{\pi}{2}, \frac{\pi}{2}, \frac{3\pi}{2}$, nhãn trục sẽ đè lên nhau nếu không hỗ trợ xoay ngang hoặc bước nhảy nhãn tự co giãn theo mức zoom.
-- **Công thức nghiệm hai nhánh và họ nghiệm dài bị tràn ngang.** Hiện `ComarkMathComponent` bọc `overflow-x-auto` cho block math nhưng inline math trong đáp án trắc nghiệm 4 cột có thể bị cắt chữ khi viết $x = -\frac{\pi}{6} + \frac{k2\pi}{3}$ ($k \in \mathbb{Z}$). Cần định dạng xuống dòng gọn cho cặp phương án dài.
-
-### Kỹ thuật dữ liệu và chấm điểm
-
-- **Nhãn `labelLatex` trong `math-2d` chưa được render thành công thức.** Hiện `StemMarkdownRenderer.tsx` in thẳng chuỗi raw `fn.labelLatex` vào `<span>` và `vec.labelLatex` vào `<text>`, nên viết `\sin x` sẽ hiện nguyên dấu gạch chéo `\sin x` trên giao diện.
-- **Chấm điểm câu trả lời ngắn có chứa $\pi$ hoặc nhiều cách viết nghiệm.** `ShortResponseQuestion` chỉ nhận một số thực `expectedNumericAnswer`. Các bài hỏi nghiệm theo $\pi$ bắt buộc phải chuyển đổi câu hỏi sang dạng "tổng nghiệm có dạng $\frac{a\pi}{b}$ với $\frac{a}{b}$ tối giản, tính $a + b$" hoặc làm tròn thập phân (cần ghi rõ quy ước làm tròn và cho phép nhập cả dấu phẩy `,` lẫn dấu chấm `.` theo thói quen học sinh Việt Nam).
-
-### Liên môn và cầu nối kiến thức
-
-- Nếu không nhấn mạnh kỹ năng giải bất phương trình lượng giác cơ bản trực quan bằng đường tròn ($\sin x > \frac{1}{2}$ trên $[0; 2\pi]$), học sinh sẽ gặp khó khăn lớn khi sang lớp 12 xét dấu đạo hàm $f'(x) = 2\cos x - 1$ để tìm cực trị và khoảng đơn điệu hàm lượng giác.
+1. **Đứt gãy giữa lượng giác Toán 11 và Dao động điều hòa Vật lí 11:** GDPT 2018 dạy Dao động điều hòa $x = A\cos(\omega t + \varphi)$ ngay Chương I Vật lí 11, song song với Chương I Toán 11. Ahademy cần gắn thẻ liên kết chéo trực tiếp giữa `math-11-ch01` và `physics-11-ch01` (vòng tròn Fresnel chính là đường tròn lượng giác).
+2. **Ngộ nhận tuyến tính hóa $\sin(a + b) = \sin a + \sin b$ và $\sin 2x = 2\sin x$:** Cần phản ví dụ số cụ thể ($\sin(30^\circ + 60^\circ) = 1 \neq \frac{1}{2} + \frac{\sqrt{3}}{2}$) ngay trong bài học công thức cộng.
+3. **Hiển thị di động 360px đến 390px:** `math-2d` hiện cố định `viewBox="0 0 360 240"` nên trục $-\frac{3\pi}{2}, -\frac{\pi}{2}, \frac{\pi}{2}, \frac{3\pi}{2}$ dễ đè nhãn; các phương án trắc nghiệm chứa họ nghiệm dài dễ tràn ngang nếu không xuống dòng gọn.
+4. **Render nhãn và chấm điểm `ShortResponseQuestion`:** `StemMarkdownRenderer.tsx` đang in thô `fn.labelLatex` vào `<span>` và `vec.labelLatex` vào `<text>` thay vì render LaTeX. Với câu trả lời ngắn có nghiệm chứa $\pi$, bắt buộc quy đổi câu hỏi sang dạng "tổng nghiệm có dạng $\frac{a\pi}{b}$ với $\frac{a}{b}$ tối giản, tính $a + b$" hoặc làm tròn thập phân (cho phép nhập cả `,` và `.`).
+5. **Cầu nối lên Toán 12:** Nhấn mạnh kỹ năng giải bất phương trình lượng giác trực quan bằng đường tròn ($\sin x > \frac{1}{2}$ trên $[0; 2\pi]$) để học sinh không bị khựng khi xét dấu đạo hàm $f'(x) = 2\cos x - 1$ ở lớp 12.

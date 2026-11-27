@@ -22,192 +22,374 @@ unlocks:
 
 # Chương 1 (Hóa học 10): Cấu tạo nguyên tử
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao cấu tạo nguyên tử dễ hình dung hơn em tưởng?
 
-### Trực giác cốt lõi và giải thích đơn giản (ELI5)
+Nếu vừa mở đầu lớp 10 mà thấy hàng loạt khái niệm mới như amu, orbital nguyên tử, phân lớp $3d, 4s$ hay phổ khối lượng MS ùa vào cùng lúc, việc em thấy hơi ngợp là chuyện hoàn toàn bình thường. Nhưng tin vui là toàn bộ Chương 1 chỉ xoay quanh một bức tranh rất gần gũi: **nguyên tử có cấu tạo rỗng gồm một "tâm nặng" ở giữa và một "lớp vỏ chuyển động" ở ngoài**.
 
-Nguyên tử không phải là một viên bi đặc ruột như cách học sinh thường hình dung ở cấp 2. Hầu hết thể tích nguyên tử là khoảng không gian rỗng. Nếu phóng đại hạt nhân nguyên tử hydrogen to bằng một hạt đậu đặt ở tâm sân vận động Mỹ Đình, electron sẽ chuyển động ở tận hàng ghế khán đài ngoài cùng.
+Hãy thử hình dung theo hai hình ảnh quen thuộc:
 
-Mọi tính chất hóa học của một nguyên tố đều bắt nguồn từ "bộ quy tắc chỗ ngồi" của electron ở lớp vỏ. Hạt nhân quyết định nguyên tố đó là nguyên tố nào (nhờ số proton $Z$) và nguyên tử nặng bao nhiêu (nhờ số khối $A = Z + N$). Lớp vỏ electron, đặc biệt là các electron lớp ngoài cùng và phân lớp sát ngoài cùng ở kim loại chuyển tiếp, quyết định cách nguyên tử đó nhường, nhận hay góp chung electron trong phản ứng hóa học.
+- **Khoảng không gian bên trong nguyên tử lớn đến khó tin.** Nguyên tử không phải là một viên bi đặc ruột như cách mình hay tưởng tượng hồi cấp 2. Nếu phóng đại hạt nhân nguyên tử hydrogen to bằng một hạt đậu đặt ở giữa sân vận động Mỹ Đình, thì electron sẽ chuyển động ở tận hàng ghế khán đài ngoài cùng. Phần lớn thể tích nguyên tử thực chất là khoảng không gian rỗng.
+- **Mỗi bộ phận giữ một vai trò rõ ràng.** Hạt nhân ở tâm (chứa proton mang điện dương và neutron không mang điện) quyết định xem nguyên tử đó **là nguyên tố nào** (nhờ số proton $Z$) và **nặng bao nhiêu** (nhờ số khối $A = Z + N$). Còn lớp vỏ electron bên ngoài lại quyết định **tính cách hóa học** của nguyên tử đó: nó thích nhường, nhận hay góp chung electron. Trong mô hình hiện đại, electron không chạy theo đường ray tròn cố định mà hiện diện trong những vùng không gian xác suất khoảng 90% gọi là **orbital nguyên tử (AO)**, chẳng hạn AO $s$ hình cầu và AO $p$ hình số 8 nổi.
 
-Ở chương trình GDPT 2018, học sinh chuyển từ mô hình quỹ đạo phẳng Rutherford-Bohr (vòng tròn đồng tâm) sang mô hình hiện đại dựa trên đám mây xác suất (orbital nguyên tử, viết tắt là AO). Electron không chạy theo một đường ray cố định mà xuất hiện với xác suất khoảng 90% bên trong một vùng không gian có hình dạng xác định (hình cầu cho AO $s$, hình số 8 nổi cho AO $p$).
+Nhìn rộng ra đời sống, kiến thức Chương 1 hiện diện khắp nơi: máy **phổ khối lượng (MS)** đo tỷ lệ đồng vị $^{13}\text{C}/^{12}\text{C}$ trong mật ong để phát hiện pha đường công nghiệp, đồng vị $^{14}\text{C}$ giúp xác định tuổi cổ vật gỗ xương hàng chục nghìn năm, ánh sáng rực rỡ của **pháo hoa** sinh ra khi electron nhảy mức năng lượng, còn việc pha tạp lượng nhỏ B hoặc P vào tinh thể Si tạo nên **chip bán dẫn** trong chiếc điện thoại em đang dùng.
 
-### Móc nối thực tế (Real-world hook)
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều) và danh pháp GDPT 2018"}
+Cả ba bộ sách đều bám sát chuẩn danh pháp IUPAC bằng tiếng Anh (Hydrogen, Carbon, Nitrogen, Oxygen, Sodium, Potassium, Copper, Iron, Chlorine...) và dùng đơn vị khối lượng nguyên tử **amu** ($1\text{ amu} \approx 1{,}6605 \times 10^{-24}\text{ g}$) thay cho đvC trước đây:
 
-- **Phổ khối lượng (MS) xác định tuổi cổ vật và nguồn gốc thực phẩm.** Máy phổ khối đo tỷ lệ đồng vị bền $^{13}\text{C}/^{12}\text{C}$ trong mật ong để phát hiện pha trộn đường mía công nghiệp, còn đồng vị phóng xạ $^{14}\text{C}$ giúp khảo cổ học định tuổi di vật gỗ hoặc xương có niên đại hàng chục nghìn năm.
-- **Màu sắc pháo hoa và đèn neon.** Khi cấp nhiệt hoặc dòng điện, electron nhảy lên mức năng lượng cao rồi rơi trở về mức thấp, phát ra photon có bước sóng đặc trưng (sodium cho màu vàng, copper cho màu xanh lam, strontium cho màu đỏ).
-- **Kỹ thuật bán dẫn và doping silicon.** Hiểu rõ số electron lớp ngoài cùng của Si (4e), P (5e) và B (3e) giải thích trực tiếp cách tạo chất bán dẫn loại $n$ và loại $p$ trong vi mạch điện tử.
+- **Kết nối tri thức (KNTT):** Gồm 4 bài, đưa phổ khối lượng (MS) của Ne và Mg ngay trong bài đồng vị để luyện tính $\overline{A}$, tập trung viết cấu hình đến $Z = 20$ và giới thiệu nguyên lý điền mức năng lượng đến $Z = 30$ (lưu ý ngoại lệ Cr, Cu).
+- **Chân trời sáng tạo (CTST):** Gồm 4 bài, trình bày bảng phần trăm đồng vị trước rồi mở rộng phổ MS của Cl và Zr ở mục đọc thêm, nhấn mạnh quy tắc Hund và biểu diễn ô orbital rất kỹ cho $Z = 1$ đến $20$.
+- **Cánh diều (CD):** Tách riêng Bài 3 (Mô hình nguyên tử và orbital) với Bài 4 (Lớp, phân lớp và cấu hình electron) để em dễ so sánh mô hình Rutherford-Bohr với mô hình hiện đại, đồng thời đưa phổ MS của Mg và Cl kèm phân tích đỉnh phổ $m/z$.
+::
 
-### Đối chiếu danh pháp GDPT 2018 (IUPAC) và chương trình cũ (2006)
+---
 
-| Khái niệm / Nguyên tố | Danh pháp GDPT 2018 (chuẩn IUPAC) | Tên cũ (CT 2006) | Lưu ý sử dụng |
-| --- | --- | --- | --- |
-| Đơn vị khối lượng nguyên tử | amu (atomic mass unit) | đvC (hoặc u) | $1\text{ amu} \approx 1,6605 \times 10^{-24}\text{ g}$ |
-| Orbital nguyên tử | atomic orbital (AO) | obitan nguyên tử | Dùng ký hiệu $s, p_x, p_y, p_z, d, f$ |
-| Số khối | mass number ($A$) | số khối ($A$) | Ký hiệu nguyên tử dạng $^{A}_{Z}\text{X}$ |
-| Nguyên tử khối trung bình | average atomic mass ($\overline{A}$) | nguyên tử khối trung bình | Đọc trực tiếp từ phổ khối lượng (MS) |
-| Các nguyên tố hay gặp | Hydrogen, Carbon, Nitrogen, Oxygen, Sodium, Potassium, Copper, Iron, Chlorine | Hiđro, Cacbon, Nitơ, Oxi, Natri, Kali, Đồng, Sắt, Clo | Tên nguyên tố viết bằng tiếng Anh, đọc theo phiên âm quốc tế |
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Khác biệt giữa 3 bộ sách giáo khoa (KNTT, CTST, CD)
+Ở mỗi thẻ bên dưới, em đừng vội thuộc lòng công thức mà hãy đọc phần giải thích gốc vấn đề trước. Khi đã hiểu lý do tự nhiên đằng sau mỗi bước tính, em sẽ giải trọn vẹn từ Ví dụ 1 khởi động cho tới Ví dụ 3 thử thách.
 
-| Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Cấu trúc bài học | 4 bài rõ rệt: Thành phần nguyên tử, Nguyên tố hóa học, Cấu trúc lớp vỏ electron, Ôn tập chương | 4 bài: Thành phần nguyên tử, Nguyên tố hóa học, Cấu trúc lớp vỏ electron, Luyện tập | 4 bài tách riêng Bài 3 (Mô hình nguyên tử và orbital) và Bài 4 (Lớp, phân lớp và cấu hình electron) |
-| Phổ khối lượng (MS) | Giới thiệu trực quan phổ MS của Ne và Mg ngay trong bài đồng vị để tính $\overline{A}$ | Trình bày bảng % đồng vị trước, bổ sung phổ MS của Cl và Zr trong mục đọc thêm và bài tập | Đưa phổ MS của Mg và Cl kèm câu hỏi phân tích đỉnh phổ $m/z$ |
-| Độ sâu về AO $d$ và ngoại lệ cấu hình | Tập trung viết cấu hình đến $Z = 20$ và giới thiệu nguyên lý điền mức năng lượng đến $Z = 30$, lưu ý ngoại lệ Cr ($Z=24$) và Cu ($Z=29$) | Nhấn mạnh quy tắc Hund và biểu diễn ô orbital rất kỹ cho $Z = 1$ đến $20$, mở rộng nhóm nguyên tố $d$ ở mức nhận biết | Tách riêng khái niệm mô hình Rutherford-Bohr và mô hình hiện đại giúp học sinh dễ so sánh ưu nhược điểm |
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Hạt cơ bản và hệ tổng số hạt" badge="3 ví dụ"}
 
-### Mục tiêu đầu ra cần đạt
+### Hiểu gốc vấn đề
 
-1. Nêu được khối lượng, điện tích của proton, neutron, electron và giải thích thí nghiệm tia âm cực (Thomson), thí nghiệm bắn phá lá vàng mỏng (Rutherford).
-2. Thiết lập và giải thành thạo các bài toán tổng số hạt cơ bản trong nguyên tử, ion và phân tử.
-3. Định nghĩa đồng vị, đọc được phổ khối lượng MS đơn giản để tính nguyên tử khối trung bình và phần trăm khối lượng của một đồng vị trong hợp chất.
-4. Viết đúng cấu hình electron nguyên tử (và ion cơ bản) với $Z \le 30$, biểu diễn đúng sự phân bố electron vào ô orbital theo nguyên lý Pauli, nguyên lý vững bền và quy tắc Hund.
-5. Xác định số electron độc thân, số electron hóa trị, phân loại nguyên tố $s, p, d, f$ và dự đoán sơ bộ tính kim loại, phi kim, khí hiếm.
+Mọi nguyên tử trung hòa về điện luôn có số hạt mang điện dương (proton) đúng bằng số hạt mang điện âm (electron): $p = e = Z$. Ở hạt nhân còn có thêm $N$ hạt neutron không mang điện, nên tổng số hạt cơ bản trong một nguyên tử là $S = p + e + n = 2Z + N$, và số khối là $A = Z + N$.
 
-## 2. Cây phân dạng bài tập đầy đủ
+Khi nguyên tử biến thành **ion**, hạt nhân vẫn nằm yên bên trong nên số proton và neutron không hề thay đổi; chỉ có lớp vỏ electron bên ngoài tăng hoặc giảm:
+- Tạo cation $\text{X}^{n+}$: nguyên tử nhường bớt $n$ electron âm nên $e = Z - n$.
+- Tạo anion $\text{X}^{m-}$: nguyên tử nhận thêm $m$ electron âm nên $e = Z + m$.
 
-### Dạng 1: Thành phần cấu tạo nguyên tử, kích thước và khối lượng riêng
+Nếu một bài toán chỉ cho duy nhất tổng số hạt $S$ của một nguyên tử mà thiếu phương trình thứ hai, em vẫn tìm được $Z$ nhờ quy luật ổn định của tự nhiên: với các nguyên tố bền phổ biến ($Z \le 82$), số neutron không thể quá ít hay quá nhiều so với proton, mà luôn nằm gọn trong dải $1 \le \frac{N}{Z} \le 1{,}5$ (suy ra $\frac{S}{3{,}5} \le Z \le \frac{S}{3}$).
 
-- **Dạng 1.1: Đếm hạt cơ bản trong nguyên tử và ion đơn nguyên tử (NB - TH).**
-  - *Dấu hiệu nhận biết.* Đề cho ký hiệu $^{A}_{Z}\text{X}$, $^{A}_{Z}\text{X}^{n+}$, $^{A}_{Z}\text{X}^{m-}$ hoặc cho hai trong ba đại lượng $p, n, e$.
-  - *Cốt lõi.* Trong nguyên tử trung hòa: $p = e = Z$, $A = Z + N$. Trong cation $\text{X}^{n+}$: $e = Z - n$. Trong anion $\text{X}^{m-}$: $e = Z + m$. Số proton và neutron không đổi khi tạo ion.
-- **Dạng 1.2: Hệ phương trình tổng số hạt cơ bản trong nguyên tử và phân tử (TH - VD).**
-  - *Dấu hiệu nhận biết.* Đề cho tổng số hạt $S = 2Z + N$, hiệu số hạt mang điện và không mang điện $2Z - N$, hoặc quan hệ giữa hạt của hai nguyên tố trong phân tử $\text{M}_a\text{X}_b$.
-  - *Cốt lõi.* Lập hệ tuyến tính theo $Z, N$ (hoặc theo từng nguyên tử). Lưu ý phân biệt "số hạt mang điện" ($2Z$) với "số hạt mang điện dương" ($Z$).
-- **Dạng 1.3: Bài toán biện luận theo điều kiện bền hạt nhân khi thiếu phương trình (VD - VDC).**
-  - *Dấu hiệu nhận biết.* Đề chỉ cho tổng số hạt $S$ của 1 nguyên tử (hoặc của 1 ion) mà không cho thêm hiệu số hạt.
-  - *Cốt lõi.* Với $2 \le Z \le 82$ (thường dùng cho $Z \le 20$ ở THPT), áp dụng $1 \le \frac{N}{Z} \le 1,5$ (hoặc $\frac{S}{3,5} \le Z \le \frac{S}{3}$). Kiểm tra nghiệm nguyên $Z$, loại các trường hợp $Z$ tạo đồng vị không bền ngoài thực tế nếu đề cho nguyên tố bền phổ biến.
-- **Dạng 1.4: Bài toán hình cầu, bán kính nguyên tử và khối lượng riêng (VD - VDC).**
-  - *Dấu hiệu nhận biết.* Đề cho bán kính nguyên tử $r$ ($\text{nm}, \text{pm}, \text{\AA}$), khối lượng riêng $D$ ($\text{g/cm}^3$) và độ đặc khít (thường 74% hoặc 68%).
-  - *Cốt lõi.* $V_{\text{1 ngt}} = \frac{4}{3}\pi r^3$, $V_{\text{1 mol ngt}} = N_A \cdot V_{\text{1 ngt}}$, $V_{\text{thực tế}} = \frac{V_{\text{1 mol ngt}}}{\text{độ đặc khít}}$, $D = \frac{M}{V_{\text{thực tế}}}$. Bắt buộc quy đổi đồng nhất sang $\text{cm}$ ($1\text{ \AA} = 10^{-8}\text{ cm}$, $1\text{ pm} = 10^{-10}\text{ cm}$, $1\text{ nm} = 10^{-7}\text{ cm}$).
+#### Ví dụ 1 (Khởi động - Dễ)
 
-### Dạng 2: Đồng vị, nguyên tử khối trung bình và phổ khối lượng (MS)
+**Bài toán.** Hãy xác định số proton, neutron và electron trong các hạt sau: $^{27}_{13}\text{Al}$, $^{16}_{8}\text{O}^{2-}$ và $^{56}_{26}\text{Fe}^{3+}$.
 
-- **Dạng 2.1: Tính nguyên tử khối trung bình từ phần trăm số nguyên tử hoặc phổ MS (NB - TH).**
-  - *Dấu hiệu nhận biết.* Đề cho bảng thành phần % số nguyên tử hoặc biểu đồ cột $m/z$ theo cường độ tương đối (%).
-  - *Cốt lõi.* $\overline{A} = \frac{\sum A_i \cdot x_i}{100}$ (nếu chiều cao cột phổ MS chưa chuẩn hóa về tổng 100%, phải chia cho $\sum h_i$).
-- **Dạng 2.2: Tìm % số nguyên tử hoặc số khối của một đồng vị chưa biết (TH - VD).**
-  - *Dấu hiệu nhận biết.* Đề cho $\overline{A}$ và các đồng vị (2 đồng vị hoặc 3 đồng vị kèm điều kiện liên hệ giữa % hoặc giữa các số khối $A_1, A_2, A_3$).
-  - *Cốt lõi.* Đặt ẩn % số nguyên tử $x_1, x_2$, giải hệ hoặc dùng quy tắc đường chéo cho bài toán 2 đồng vị.
-- **Dạng 2.3: Tính phần trăm khối lượng của một đồng vị trong hợp chất và đếm số loại phân tử (VD - VDC).**
-  - *Dấu hiệu nhận biết.* Đề hỏi "% khối lượng của $^{63}\text{Cu}$ trong $\text{Cu}_2\text{O}$" hoặc "có tối đa bao nhiêu loại phân tử $\text{H}_2\text{O}$ tạo từ 3 đồng vị H và 3 đồng vị O".
-  - *Cốt lõi.* Tính số mol đồng vị có trong 1 mol phân tử hợp chất: $\%m(^{A_1}\text{X}) = \frac{n_{\text{X trong CT}} \cdot x_1 \cdot A_1}{M_{\text{hợp chất}}} \times 100\%$ (trong đó $x_1$ viết ở dạng thập phân). Với bài đếm loại phân tử đối xứng như $\text{H}_2\text{O}$ hay $\text{Cl}_2$, phải dùng tổ hợp lặp để tránh đếm trùng $\text{H}^1\text{-O-H}^2$ và $\text{H}^2\text{-O-H}^1$.
+**Cùng nghĩ trước khi làm.** Chỉ số bên dưới là $Z$, chỉ số bên trên là $A$. Khi nhìn thấy điện tích $2-$ hay $3+$, ta chỉ điều chỉnh số hạt nào?
 
-### Dạng 3: Orbital nguyên tử, cấu hình electron và phân bố ô lượng tử
+:::step-walkthrough
+::step{number="1" title="Đọc hạt nhân trước: proton và neutron không phụ thuộc điện tích"}
+- Với $^{27}_{13}\text{Al}$: $p = 13$, $n = 27 - 13 = 14$.
+- Với $^{16}_{8}\text{O}^{2-}$: $p = 8$, $n = 16 - 8 = 8$.
+- Với $^{56}_{26}\text{Fe}^{3+}$: $p = 26$, $n = 56 - 26 = 30$.
+::
+::step{number="2" title="Điều chỉnh số electron theo điện tích"}
+- Nguyên tử Al trung hòa nên $e = p = 13$.
+- Ion $\text{O}^{2-}$ mang điện $2-$ tức là đã nhận thêm $2$ electron: $e = 8 + 2 = 10$.
+- Ion $\text{Fe}^{3+}$ mang điện $3+$ tức là đã nhường đi $3$ electron: $e = 26 - 3 = 23$.
+::
+:::
 
-- **Dạng 3.1: Xác định số lớp, số phân lớp, số AO và số electron tối đa (NB - TH).**
-  - *Dấu hiệu nhận biết.* Hỏi số AO trong lớp $n$, số electron tối đa ở lớp $n$ ($2n^2$) hoặc phân lớp $s, p, d, f$.
-  - *Cốt lõi.* Lớp thứ $n$ ($n \le 4$) có $n$ phân lớp, $n^2$ orbital, chứa tối đa $2n^2$ electron.
-- **Dạng 3.2: Viết cấu hình electron nguyên tử, ion và vẽ ô orbital (TH - VD).**
-  - *Dấu hiệu nhận biết.* Cho $Z$ (từ 1 đến 30), yêu cầu viết cấu hình đầy đủ, thu gọn qua khí hiếm, tìm số electron độc thân và phân loại nguyên tố $s, p, d, f$.
-  - *Cốt lõi.* Điền theo thứ tự mức năng lượng ($1s \rightarrow 2s \rightarrow 2p \rightarrow 3s \rightarrow 3p \rightarrow 4s \rightarrow 3d$), sau đó sắp xếp lại theo thứ tự lớp ($... 3d^a 4s^b$). Khi tạo cation từ kim loại chuyển tiếp (như $\text{Fe}^{2+}, \text{Fe}^{3+}, \text{Cu}^{2+}$), **mất electron ở phân lớp $4s$ trước rồi mới đến $3d$**.
-- **Dạng 3.3: Bài toán ngược từ đặc điểm lớp vỏ tìm nguyên tố (VD - VDC).**
-  - *Dấu hiệu nhận biết.* Cho tổng số electron trên các phân lớp $p$ bằng 11, hoặc số electron lớp ngoài cùng, hoặc số electron độc thân ở trạng thái cơ bản, kèm điều kiện tổng hạt hoặc chu kỳ.
-  - *Cốt lõi.* Liệt kê hữu hạn tất cả cấu hình thỏa mãn đặc điểm phân lớp (lưu ý không quên trường hợp bán bão hòa $3d^5 4s^1$ của Cr và bão hòa $3d^{10} 4s^1$ của Cu khi đề hỏi "có 1 electron ở lớp ngoài cùng" hoặc "có 6 electron độc thân").
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+**Bài toán.** Nguyên tử của nguyên tố R có tổng số hạt cơ bản (proton, neutron, electron) bằng $40$, trong đó số hạt không mang điện nhiều hơn số hạt mang điện dương là $1$. Xác định số hiệu nguyên tử $Z$, số khối $A$ và tên nguyên tố R.
 
-### Bài toán mẫu 1: Hệ phương trình tổng hạt trong hợp chất ion
+:::step-walkthrough
+::step{number="1" title="Dịch từng cụm từ sang phương trình"}
+- Tổng số hạt là $40$: $p + e + n = 40 \Leftrightarrow 2Z + N = 40$.
+- Hạt không mang điện là neutron ($N$), hạt mang điện dương chỉ là proton ($Z$): $N - Z = 1$.
+::
+::step{number="2" title="Giải hệ tìm $Z, N$ và tính số khối"}
+Trừ hai phương trình theo vế để khử $N$:
+$$(2Z + N) - (N - Z) = 40 - 1 \Rightarrow 3Z = 39.$$
+Suy ra $Z = 13$, $N = 14$, số khối $A = 13 + 14 = 27$. Nguyên tố có $Z = 13$ là Aluminium ($\text{Al}$).
+::
+:::
 
-**Đề bài.** Hợp chất ion có công thức $\text{M}_2\text{X}$. Tổng số hạt cơ bản (proton, neutron, electron) trong phân tử $\text{M}_2\text{X}$ là 140, trong đó số hạt mang điện nhiều hơn số hạt không mang điện là 44. Số khối của ion $\text{M}^+$ lớn hơn số khối của ion $\text{X}^{2-}$ là 23. Tổng số hạt trong ion $\text{M}^+$ nhiều hơn tổng số hạt trong ion $\text{X}^{2-}$ là 31. Xác định công thức $\text{M}_2\text{X}$ và số electron độc thân của nguyên tử M và X.
+::spoiler{title="Tự thử sức thêm: Nếu chỉ biết tổng số hạt của nguyên tử X là $34$ (không cho hiệu số) thì tìm $Z$ thế nào?"}
+Áp dụng điều kiện bền hạt nhân $\frac{S}{3{,}5} \le Z \le \frac{S}{3}$:
+$$\frac{34}{3{,}5} \le Z \le \frac{34}{3} \Leftrightarrow 9{,}71 \le Z \le 11{,}33.$$
+Vì $Z$ nguyên nên $Z \in \{10; 11\}$.
+- Nếu $Z = 10$ (Ne): $N = 34 - 20 = 14$, $A = 24$ (đồng vị $^{24}_{10}\text{Ne}$ phóng xạ không bền, loại).
+- Nếu $Z = 11$ (Na): $N = 34 - 22 = 12$, $A = 23$ (đồng vị bền phổ biến $^{23}_{11}\text{Na}$, nhận). Vậy X là Sodium ($\text{Na}$).
+::
 
-#### Cách 1: Giải hệ 4 ẩn tường minh (chuẩn tự luận)
+#### Ví dụ 3 (Thử thách - Khó)
 
-- Gọi số proton và neutron của M là $Z_M, N_M$; của X là $Z_X, N_X$.
-- Thiết lập hệ 4 phương trình bậc nhất:
-  1. Tổng số hạt trong $\text{M}_2\text{X}$: $2(2Z_M + N_M) + (2Z_X + N_X) = 140$.
-  2. Hiệu số hạt mang điện và không mang điện: $(4Z_M + 2Z_X) - (2N_M + N_X) = 44$.
-  3. Hiệu số khối (số khối của ion bằng số khối nguyên tử): $(Z_M + N_M) - (Z_X + N_X) = 23$.
-  4. Hiệu tổng số hạt giữa $\text{M}^+$ và $\text{X}^{2-}$: $(2Z_M - 1 + N_M) - (2Z_X + 2 + N_X) = 31 \Rightarrow (2Z_M + N_M) - (2Z_X + N_X) = 34$.
-- Giải trực tiếp hệ 4 ẩn bằng máy tính Casio (chế độ `MENU 9 -> 1 -> 4`), thu được: $Z_M = 19, N_M = 20, Z_X = 8, N_X = 8$.
-- Kết luận: M là K ($1s^2 2s^2 2p^6 3s^2 3p^6 4s^1$, có 1 electron độc thân), X là O ($1s^2 2s^2 2p^4$, có 2 electron độc thân). Công thức là $\text{K}_2\text{O}$.
-- **Khi nào dùng.** Khi học sinh cần trình bày tự luận rõ ràng hoặc bài có đủ 4 dữ kiện độc lập và cầm sẵn máy tính giải hệ 4 ẩn.
-- **Ưu điểm.** Ít bước suy luận trung gian, dễ kiểm soát từng phương trình.
-- **Giới hạn dễ sai.** Học sinh rất hay nhầm dấu khi tính số electron của ion (viết $\text{M}^+$ là $+1$ thay vì $-1$, $\text{X}^{2-}$ là $-2$ thay vì $+2$), dẫn đến phương trình (4) bị sai hệ số tự do.
+**Bài toán.** Hợp chất ion có công thức $\text{M}_2\text{X}$. Tổng số hạt cơ bản trong phân tử $\text{M}_2\text{X}$ là $140$, trong đó số hạt mang điện nhiều hơn số hạt không mang điện là $44$. Số khối của ion $\text{M}^+$ lớn hơn số khối của ion $\text{X}^{2-}$ là $23$. Tổng số hạt trong ion $\text{M}^+$ nhiều hơn tổng số hạt trong ion $\text{X}^{2-}$ là $31$. Xác định công thức $\text{M}_2\text{X}$.
 
-#### Cách 2: Ghép ẩn khối và khử nhanh theo hiệu $Z$ (tối ưu trắc nghiệm)
+:::method-compare
+::method-tab{title="Góc nhìn 1: Lập hệ 4 ẩn tường minh"}
+Gọi số proton và neutron của M là $Z_M, N_M$; của X là $Z_X, N_X$. Ta có hệ 4 phương trình:
+1. Tổng số hạt trong $\text{M}_2\text{X}$: $2(2Z_M + N_M) + (2Z_X + N_X) = 140$.
+2. Hiệu số hạt mang điện và không mang điện: $(4Z_M + 2Z_X) - (2N_M + N_X) = 44$.
+3. Hiệu số khối (bằng hiệu số khối nguyên tử): $(Z_M + N_M) - (Z_X + N_X) = 23$.
+4. Hiệu tổng số hạt giữa $\text{M}^+$ và $\text{X}^{2-}$:
+$$(2Z_M - 1 + N_M) - (2Z_X + 2 + N_X) = 31 \Leftrightarrow (2Z_M + N_M) - (2Z_X + N_X) = 34.$$
+Giải hệ 4 ẩn (bằng Casio `MENU 9 -> 1 -> 4`) thu được $Z_M = 19, N_M = 20, Z_X = 8, N_X = 8$.
+Vậy M là $\text{K}$ ($Z = 19$) và X là $\text{O}$ ($Z = 8$), công thức là $\text{K}_2\text{O}$.
+::
+::method-tab{title="Góc nhìn 2: Ghép ẩn khối và khử neutron tức thì"}
+Gom toàn bộ hạt mang điện dương là $P = 2Z_M + Z_X$ và không mang điện là $N = 2N_M + N_X$:
+$$2P + N = 140 \quad \text{và} \quad 2P - N = 44 \Rightarrow P = 46, \quad N = 48.$$
+Tức là $2Z_M + Z_X = 46$ (A).
+Tiếp theo, lấy phương trình hiệu tổng hạt $(2Z_M + N_M) - (2Z_X + N_X) = 34$ trừ đi phương trình hiệu số khối $(Z_M + N_M) - (Z_X + N_X) = 23$, toàn bộ $N_M$ và $N_X$ tự triệt tiêu sạch:
+$$Z_M - Z_X = 34 - 23 = 11 \quad \text{(B)}.$$
+Cộng (A) và (B) thu ngay $3Z_M = 57 \Rightarrow Z_M = 19$ ($\text{K}$) và $Z_X = 8$ ($\text{O}$). Công thức là $\text{K}_2\text{O}$.
+::
+:::
 
-- Bước 1: Ghép ẩn tổng $P = 2Z_M + Z_X$ và $N = 2N_M + N_X$ từ hai phương trình đầu:
-  $$2P + N = 140 \quad \text{và} \quad 2P - N = 44 \Rightarrow P = 46, \quad N = 48$$
-  Tức là $2Z_M + Z_X = 46$ (phương trình A).
-- Bước 2: Lấy phương trình hiệu tổng hạt trừ phương trình hiệu số khối:
-  $$[(2Z_M + N_M) - (2Z_X + N_X)] - [(Z_M + N_M) - (Z_X + N_X)] = 34 - 23$$
-  Triệt tiêu ngay lập tức toàn bộ $N_M$ và $N_X$, còn lại: $Z_M - Z_X = 11$ (phương trình B).
-- Bước 3: Giải hệ hai ẩn siêu ngắn (A) và (B): $3Z_M = 57 \Rightarrow Z_M = 19$ (K), $Z_X = 8$ (O).
-- **Khi nào dùng.** Khi làm trắc nghiệm cần tốc độ dưới 45 giây và đề không hỏi số neutron riêng lẻ.
-- **Ưu điểm.** Không cần tính $N_M, N_X$, loại bỏ hoàn toàn nguy cơ bấm nhầm ma trận 4x4, giảm sai số thao tác.
-- **Giới hạn dễ sai.** Chỉ hiệu quả khi phát hiện cấu trúc triệt tiêu neutron giữa tổng hạt $(2Z+N)$ và số khối $(Z+N)$. Cần luôn giữ nguyên tắc: tổng hạt ion $\text{M}^{a+}$ bằng $(2Z_M + N_M - a)$.
+::::
 
-### Bài toán mẫu 2: Phần trăm khối lượng đồng vị trong hợp chất kết hợp đường chéo
+::::problem-type-tab{title="Dạng 2: Bán kính nguyên tử và khối lượng riêng" badge="3 ví dụ"}
 
-**Đề bài.** Trong tự nhiên, copper có hai đồng vị bền là $^{63}\text{Cu}$ và $^{65}\text{Cu}$. Nguyên tử khối trung bình của copper là $63,54$. Tính phần trăm khối lượng của đồng vị $^{63}\text{Cu}$ trong hợp chất $\text{Cu}_2\text{O}$ (giả sử oxygen chỉ gồm đồng vị $^{16}\text{O}$).
+### Hiểu gốc vấn đề
 
-#### Cách 1: Đặt ẩn phần trăm số nguyên tử (tự luận chuẩn)
+Khi coi nguyên tử như một quả cầu nhỏ có bán kính $r$, thể tích của một nguyên tử là $V_{\text{1 ngt}} = \frac{4}{3}\pi r^3$. Nếu xếp $1\text{ mol}$ nguyên tử (tức $N_A = 6{,}022 \times 10^{23}$ nguyên tử) vào một khối kim loại rắn, giữa các quả cầu luôn còn những khe hở nhỏ không thể lấp đầy. Do đó:
+- Thể tích riêng các quả cầu nguyên tử chiếm chỗ là $V_{\text{1 mol ngt}} = N_A \cdot \frac{4}{3}\pi r^3$.
+- Thể tích thực tế của cả khối tinh thể $1\text{ mol}$ lớn hơn, chia theo độ đặc khít (thường là $74\%$ hoặc $68\%$):
+$$V_{\text{thực tế}} = \frac{V_{\text{1 mol ngt}}}{\text{độ đặc khít}}, \qquad D = \frac{M}{V_{\text{thực tế}}}.$$
 
-- Gọi phần trăm số nguyên tử của $^{63}\text{Cu}$ là $x$ ($0 < x < 100$), suy ra của $^{65}\text{Cu}$ là $100 - x$.
-- $\overline{A}_{\text{Cu}} = \frac{63x + 65(100 - x)}{100} = 63,54 \Rightarrow x = 73\%$.
-- Xét 1 mol $\text{Cu}_2\text{O}$: $M_{\text{Cu}_2\text{O}} = 2 \times 63,54 + 16 = 143,08\text{ g/mol}$.
-- Trong 1 mol $\text{Cu}_2\text{O}$ có $2\text{ mol}$ nguyên tử Cu, nên số mol $^{63}\text{Cu}$ là $2 \times 0,73 = 1,46\text{ mol}$.
-- $\%m(^{63}\text{Cu}) = \frac{1,46 \times 63}{143,08} \times 100\% \approx 64,29\%$.
+Chìa khóa để không bao giờ sai bài toán này là quy đổi mọi đơn vị độ dài về **$\text{cm}$** ngay từ dòng đầu tiên (vì khối lượng riêng $D$ luôn đo theo $\text{g/cm}^3$):
+$$1\text{ \AA} = 10^{-8}\text{ cm}, \qquad 1\text{ nm} = 10^{-7}\text{ cm}, \qquad 1\text{ pm} = 10^{-10}\text{ cm}.$$
 
-#### Cách 2: Sơ đồ đường chéo tính tỷ lệ mol tức thời
+#### Ví dụ 1 (Khởi động - Dễ)
 
-- Tỷ lệ số nguyên tử: $\frac{n(^{63}\text{Cu})}{n(^{65}\text{Cu})} = \frac{65 - 63,54}{63,54 - 63} = \frac{1,46}{0,54} = \frac{73}{27} \Rightarrow x_{63} = 0,73$.
-- Thay trực tiếp vào công thức tổng quát: $\%m = \frac{2 \cdot 0,73 \cdot 63}{2 \cdot 63,54 + 16} \times 100\% \approx 64,29\%$.
-- **Khi nào dùng.** Luôn dùng đường chéo khi nguyên tố chỉ có đúng 2 đồng vị.
-- **Ưu điểm.** Giảm một bước thiết lập phương trình đại số, dễ kiểm tra nhẩm xem đồng vị nào chiếm ưu thế ($63,54$ gần $63$ hơn $65$ nên $^{63}\text{Cu}$ chắc chắn lớn hơn $50\%$).
-- **Giới hạn dễ sai.** Hai lỗi chết người ở tử số và mẫu số:
-  1. Quên nhân hệ số $2$ của nguyên tử Cu trong $\text{Cu}_2\text{O}$ ở tử số.
-  2. Lấy $M_{\text{Cu}_2\text{O}} = 2 \times 63 + 16 = 142$ thay vì dùng nguyên tử khối trung bình $63,54$ ở mẫu số.
+**Bài toán.** Nguyên tử vàng ($\text{Au}$) có bán kính $r = 1{,}44\text{ \AA}$ và nguyên tử khối bằng $197\text{ amu}$. Hãy tính thể tích của $1$ nguyên tử vàng (theo $\text{cm}^3$) và khối lượng của $1$ nguyên tử vàng (theo gam), biết $1\text{ amu} = 1{,}6605 \times 10^{-24}\text{ g}$.
 
-## 4. Các bẫy đề thi kinh điển
+:::step-walkthrough
+::step{number="1" title="Đổi bán kính sang cm và tính thể tích 1 nguyên tử"}
+Ta có $r = 1{,}44\text{ \AA} = 1{,}44 \times 10^{-8}\text{ cm}$.
+$$V_{\text{1 ngt}} = \frac{4}{3}\pi r^3 = \frac{4}{3} \cdot 3{,}1416 \cdot (1{,}44 \times 10^{-8})^3 \approx 1{,}25 \times 10^{-23}\text{ cm}^3.$$
+::
+::step{number="2" title="Tính khối lượng của 1 nguyên tử theo gam"}
+$$m_{\text{1 ngt}} = 197 \times 1{,}6605 \times 10^{-24} \approx 3{,}27 \times 10^{-22}\text{ g}.$$
+::
+:::
 
-### Bẫy Phần II (Trắc nghiệm Đúng/Sai 4 ý)
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-1. **Đánh đồng quỹ đạo Bohr và orbital nguyên tử.** Phát biểu bẫy: "Electron trên AO $2p_x$ chuyển động theo quỹ đạo hình số 8 quanh hạt nhân". Kết luận: **Sai**. Hình số 8 là ranh giới vùng không gian có xác suất tìm thấy electron khoảng 90%, không phải đường quỹ đạo chuyển động.
-2. **Thứ tự điền mức năng lượng với thứ tự cấu hình electron và thứ tự nhường electron.** Phát biểu bẫy: "Cấu hình electron của Fe ($Z=26$) là $[\text{Ar}]4s^2 3d^6$ và khi tạo $\text{Fe}^{2+}$ nguyên tử Fe mất 2 electron ở phân lớp $3d$". Kết luận: **Sai cả hai vế**. Cấu hình đúng viết theo thứ tự lớp là $[\text{Ar}]3d^6 4s^2$, và khi tạo $\text{Fe}^{2+}$ nguyên tử mất 2 electron ở lớp ngoài cùng $4s$ trước để thành $[\text{Ar}]3d^6$.
-3. **Bẫy ngoại lệ bán bão hòa và bão hòa phân lớp $3d$.** Phát biểu bẫy: "Nguyên tử Cr ($Z=24$) có cấu hình $[\text{Ar}]3d^4 4s^2$ và có 4 electron độc thân". Kết luận: **Sai**. Cấu hình đúng là $[\text{Ar}]3d^5 4s^1$ nên có tới 6 electron độc thân. Tương tự, Cu ($Z=29$) là $[\text{Ar}]3d^{10} 4s^1$, có 1 electron độc thân.
-4. **Nhầm số electron hóa trị với số electron lớp ngoài cùng.** Với nguyên tố họ $s$ và $p$, hai khái niệm trùng nhau. Nhưng với nguyên tố họ $d$ (như Fe: $3d^6 4s^2$), lớp ngoài cùng chỉ có 2 electron nhưng số electron hóa trị tính cả phân lớp $3d$ chưa bão hòa.
-5. **Khái niệm "chứa tối đa" và "bão hòa" phân lớp.** Phát biểu bẫy: "Nguyên tố có phân lớp năng lượng cao nhất là $3p^5$ có 5 electron lớp ngoài cùng". Kết luận: **Sai**. Lớp ngoài cùng là lớp thứ 3 gồm cả $3s^2$ và $3p^5$, tổng cộng 7 electron.
-6. **Đồng vị khác nhau về tính chất hóa học.** Phát biểu bẫy: "Hai đồng vị $^{35}\text{Cl}$ và $^{37}\text{Cl}$ có tính chất hóa học hoàn toàn khác nhau do số khối khác nhau". Kết luận: **Sai**. Chúng có cùng số proton và cùng cấu hình lớp vỏ electron nên có tính chất hóa học giống nhau (chỉ khác nhau về một số tính chất vật lý như khối lượng riêng, nhiệt độ sôi, tốc độ khuếch tán).
+**Bài toán.** Khối lượng riêng của kim loại copper ($\text{Cu}$) là $8{,}96\text{ g/cm}^3$, khối lượng mol nguyên tử là $63{,}54\text{ g/mol}$. Trong tinh thể, các nguyên tử $\text{Cu}$ chiếm $74\%$ thể tích, phần còn lại là khe rỗng. Tính bán kính gần đúng của nguyên tử $\text{Cu}$ theo đơn vị picometer ($\text{pm}$), lấy $N_A = 6{,}022 \times 10^{23}\text{ mol}^{-1}$.
 
-### Bẫy Phần III (Trả lời ngắn - chuẩn THPT 2025)
+:::step-walkthrough
+::step{number="1" title="Tính thể tích thực tế và thể tích phần đặc của 1 mol Cu"}
+Xét $1\text{ mol}$ tinh thể $\text{Cu}$ nặng $63{,}54\text{ g}$:
+$$V_{\text{1 mol tinh thể}} = \frac{M}{D} = \frac{63{,}54}{8{,}96} \approx 7{,}0915\text{ cm}^3.$$
+Vì các nguyên tử chỉ chiếm $74\%$ thể tích đó:
+$$V_{\text{1 mol ngt}} = 7{,}0915 \times 0{,}74 \approx 5{,}2477\text{ cm}^3.$$
+::
+::step{number="2" title="Chia cho $N_A$ để tìm thể tích và bán kính 1 nguyên tử"}
+$$V_{\text{1 ngt}} = \frac{5{,}2477}{6{,}022 \times 10^{23}} \approx 8{,}714 \times 10^{-24}\text{ cm}^3.$$
+Từ $V_{\text{1 ngt}} = \frac{4}{3}\pi r^3$, rút ra:
+$$r = \sqrt[3]{\frac{3 \cdot 8{,}714 \times 10^{-24}}{4\pi}} \approx 1{,}277 \times 10^{-8}\text{ cm} \approx 128\text{ pm}.$$
+::
+:::
 
-1. **Làm tròn số sớm khi tính toán nhiều bước.** Trong bài tính khối lượng riêng hoặc % khối lượng đồng vị, nếu làm tròn $V_{\text{1 ngt}}$ quá sớm ở chữ số thập phân thứ hai sẽ làm kết quả cuối sai lệch $0,1$ đến $0,2$ đơn vị và mất toàn bộ điểm câu trả lời ngắn.
-2. **Định dạng 4 ký tự và dấu phẩy thập phân.** Kết quả bài phổ MS hoặc % đồng vị như `64,29` dài 5 ký tự nên đề THPT chuẩn sẽ yêu cầu làm tròn đến hàng phần mười (`64,3`, đúng 4 ký tự tính cả dấu phẩy) hoặc hàng đơn vị (`64`). Học sinh hay quên quy tắc làm tròn đề yêu cầu.
-3. **Đếm sai số electron độc thân khi không vẽ ô orbital.** Nhiều học sinh nhẩm nhanh $2p^4$ có 4 electron độc thân thay vì vẽ 3 ô orbital điền lần lượt theo quy tắc Hund ($\uparrow\downarrow$, $\uparrow$, $\uparrow$) để thấy chỉ có 2 electron độc thân.
-4. **Đổi sai đơn vị độ dài trong bài bán kính nguyên tử.** Nhầm $1\text{ pm} = 10^{-12}\text{ m} = 10^{-10}\text{ cm}$ thành $10^{-12}\text{ cm}$, làm sai thể tích tới $10^6$ lần.
+::spoiler{title="Tự kiểm tra nhanh: Tại sao bán kính tính ra khoảng $128\text{ pm}$ lại hợp lý?"}
+Bán kính của hầu hết nguyên tử kim loại nằm trong khoảng từ $100\text{ pm}$ đến $250\text{ pm}$ (tức $1{,}0\text{ \AA}$ đến $2{,}5\text{ \AA}$). Nếu tính ra $12{,}8\text{ pm}$ hay $1280\text{ pm}$, em biết ngay mình đã lệch lũy thừa đổi đơn vị.
+::
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này (Content Patterns)
+#### Ví dụ 3 (Thử thách - Khó)
 
-1. **Mở đầu bằng thí nghiệm lịch sử dạng trực quan hóa tương tác (Predict-Observe-Explain).** Trước khi đưa công thức $A = Z + N$, đặt câu hỏi dự đoán về thí nghiệm lá vàng của Rutherford: nếu nguyên tử đặc ruột như mô hình bánh pudding của Thomson, chùm hạt alpha sẽ đi đâu? Sau đó mới công bố kết quả thực nghiệm (hầu hết xuyên thẳng, rất ít bật ngược) để học sinh tự rút ra cấu tạo rỗng.
-2. **Tách biệt 3 cột nhận diện cho cấu hình electron.** Mọi ví dụ từ $Z = 19$ đến $Z = 30$ trình bày cố định thành bảng 3 bước: (1) Thứ tự mức năng lượng điền vào, (2) Cấu hình electron sắp theo lớp, (3) Biểu diễn ô orbital của phân lớp ngoài cùng và kết luận số electron độc thân.
-3. **Thẻ cảnh báo đối chiếu cho 3 cặp khái niệm hay nhầm.** Dùng callout ngắn đặt ngay sau phần lý thuyết cho 3 cặp: Quỹ đạo vs Orbital; Số khối $A$ vs Nguyên tử khối trung bình $\overline{A}$; Nguyên tố $d$ viết cấu hình vs mất electron tạo ion.
-4. **Khối luyện tập mini đan xen (Micro-drill) đọc phổ MS.** Không để bài tập phổ MS xuống tận cuối chương. Ngay sau định nghĩa đồng vị, chèn 1 biểu đồ phổ MS của Mg (3 đỉnh $24, 25, 26$) kèm câu hỏi nhập số tính $\overline{A}$ để kiểm tra hiểu bài tức thì.
-5. **Tờ tóm tắt 1 trang (Cheat-sheet cuối bài).** Gồm sơ đồ quy tắc Klechkowski (đường chéo điền mức năng lượng), bảng ngoại lệ Cr và Cu, và 4 công thức chuyển đổi đơn vị $\text{\AA}, \text{nm}, \text{pm} \leftrightarrow \text{cm}$.
+**Bài toán.** Một kim loại M kết tinh dạng lập phương tâm diện trong đó các nguyên tử chiếm $74\%$ thể tích tinh thể. Biết bán kính nguyên tử M là $143\text{ pm}$ và khối lượng riêng của tinh thể M là $2{,}70\text{ g/cm}^3$. Xác định khối lượng mol nguyên tử và tên kim loại M.
 
-## 6. Các khối Markdown Render cần hỗ trợ
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đi từ 1 mol tinh thể"}
+Đổi $r = 143\text{ pm} = 1{,}43 \times 10^{-8}\text{ cm}$.
+Thể tích $1$ nguyên tử M:
+$$V_{\text{1 ngt}} = \frac{4}{3}\pi (1{,}43 \times 10^{-8})^3 \approx 1{,}225 \times 10^{-23}\text{ cm}^3.$$
+Thể tích riêng của $1\text{ mol}$ nguyên tử M:
+$$V_{\text{1 mol ngt}} = 6{,}022 \times 10^{23} \times 1{,}225 \times 10^{-23} \approx 7{,}377\text{ cm}^3.$$
+Thể tích thực tế của $1\text{ mol}$ tinh thể M (gồm cả khe rỗng):
+$$V_{\text{thực tế}} = \frac{7{,}377}{0{,}74} \approx 9{,}969\text{ cm}^3.$$
+Suy ra khối lượng mol: $M = D \cdot V_{\text{thực tế}} = 2{,}70 \times 9{,}969 \approx 26{,}9\text{ g/mol}$. Kim loại M là Aluminium ($\text{Al}$).
+::
+::method-tab{title="Góc nhìn 2: Tính trực tiếp từ 1 nguyên tử đơn lẻ"}
+Khối lượng riêng của tinh thể chính bằng khối lượng $1$ nguyên tử chia cho phần thể tích tinh thể trung bình phân bổ cho $1$ nguyên tử ($V_{\text{ô}} = \frac{V_{\text{1 ngt}}}{0{,}74}$):
+$$m_{\text{1 ngt}} = D \cdot \frac{V_{\text{1 ngt}}}{0{,}74} = 2{,}70 \times \frac{1{,}225 \times 10^{-23}}{0{,}74} \approx 4{,}47 \times 10^{-23}\text{ g}.$$
+Đổi sang đơn vị $\text{amu}$ (chia cho $1{,}6605 \times 10^{-24}\text{ g}$):
+$$A \approx \frac{4{,}47 \times 10^{-23}}{1{,}6605 \times 10^{-24}} \approx 26{,}9\text{ amu}.$$
+Kết luận ngay kim loại M là $\text{Al}$ ($27$).
+::
+:::
 
-### Đã có sẵn trong Ahademy
+::::
 
-- `ComarkMarkdownRenderer`: Bảng GFM (dùng tốt cho bảng đối chiếu IUPAC, bảng so sánh $p, n, e$, bảng 3 bộ SGK), 5 khối callout (`note`, `tip`, `important`, `warning`, `caution`) cho bẫy đề thi, tiêu đề phân cấp và mục lục tự động.
-- `StemMarkdownRenderer.tsx`: Hỗ trợ `\frac`, `\sqrt`, chỉ số trên/dưới cơ bản (`^`, `_`), hệ phương trình `\begin{cases}...\end{cases}` cho bài toán tổng số hạt, `\overline{A}` cho nguyên tử khối trung bình, `\text{...}` cho ký hiệu đơn vị.
-- `InteractiveLabBlock`:
-  - `LogicTileSorterManipulative`: Dùng ngay để học sinh phân loại các nguyên tố theo họ $s, p, d, f$ hoặc phân loại tính chất của proton, neutron, electron.
-  - `BalanceScaleManipulative`: Có thể tận dụng mô phỏng cân bằng điện tích nguyên tử trung hòa ($p = e$) và sự thay đổi khi tạo cation/anion.
+::::problem-type-tab{title="Dạng 3: Đồng vị, phổ MS và tỷ lệ trong hợp chất" badge="3 ví dụ"}
 
-### Cần xây mới hoặc nâng cấp (so với baseline hiện tại)
+### Hiểu gốc vấn đề
 
-| Ưu tiên | Khối / Năng lực thiếu | Hạn chế của baseline hiện tại | Đề xuất mở rộng cụ thể |
-| --- | --- | --- | --- |
-| **P0** | Hỗ trợ ký hiệu hóa học `mhchem` hoặc cú pháp đồng vị tiền tố `^{A}_{Z}\text{X}` trong LaTeX | `StemMarkdownRenderer.tsx` không có `\ce{...}`, không căn chỉnh thẳng hàng chỉ số trên/dưới bên trái ký hiệu nguyên tố, và in nghiêng chữ cái nguyên tố nếu không bọc `\text{...}` | Nâng cấp parser hỗ trợ `\ce{^{35}_{17}Cl}` và `\ce{Fe^{2+}}` với phông chữ đứng tự động, không đổi màu thành biến toán |
-| **P0** | Khối vẽ ô orbital và mũi tên spin (`chem-orbital`) | `chem-2d` chỉ nhận một chuỗi SMILES phân tử hữu cơ; không có cách vẽ ô lượng tử kèm mũi tên $\uparrow\downarrow$ và kiểm tra quy tắc Hund | Tạo fence mới `chem-orbital` vẽ trực tiếp các hộp AO $s, p, d$, đánh dấu màu electron độc thân và cảnh báo vi phạm Pauli/Hund |
-| **P0** | Khối biểu đồ phổ khối lượng (`chem-spectrum`) | `math-2d` chỉ vẽ hàm liên tục $f(x)$, không vẽ được biểu đồ vạch rời rạc (stick plot) theo trục $m/z$ và cường độ % kèm tooltip | Tạo fence `chem-spectrum` hỗ trợ chế độ `ms` (và tái dùng cho `ir` ở lớp 11), tự động hiển thị nhãn $m/z$ và phần trăm đỉnh phổ |
-| **P1** | Khối hình học orbital 3D (`chem-orbital-3d` hoặc nâng cấp `math-3d`) | `math-3d` chỉ vẽ khung dây đa diện hình học không gian, chưa vẽ được mặt đẳng xác suất (isosurface) của AO $s$, $p_x, p_y, p_z$ và $d$ có pha dấu $+/-$ | Nâng cấp `math-3d` hoặc tạo preset chuyên biệt cho hình dạng orbital $1s, 2s, 2p_x, 2p_y, 2p_z$ cho phép xoay 360 độ |
-| **P1** | Khối so sánh đa phương pháp (`::method-compare`) và ẩn/hiện lời giải (`::spoiler`) | Hiện phải viết nối tiếp nhiều mục markdown dài khiến học sinh khó đối chiếu Cách 1 và Cách 2 song song | Bổ sung MDC directive `::method-compare` dạng tab hoặc 2 cột có nhãn "Khi nào dùng / Ưu điểm / Lỗi dễ gặp" |
-| **P2** | Lab tương tác xây dựng nguyên tử (`AtomBuilderManipulative`) | 4 lab hiện tại chưa cho phép kéo thả proton/neutron vào hạt nhân và tự động cập nhật ký hiệu đồng vị, cấu hình electron theo thời gian thực | Bổ sung `AtomBuilderManipulative` vào union `InteractiveLabBlock` |
+Trong tự nhiên, hầu hết nguyên tố tồn tại dưới dạng hỗn hợp nhiều **đồng vị** (cùng số proton $Z$, khác số neutron $N$ nên khác số khối $A$). Vì tính chất hóa học do lớp vỏ electron quyết định mà các đồng vị có lớp vỏ giống hệt nhau, nên tính chất hóa học của chúng giống nhau, chỉ khác khối lượng và một số tính chất vật lý.
 
-**Ví dụ cú pháp đề xuất cho `chem-orbital`:**
+Nguyên tử khối trung bình $\overline{A}$ chính là điểm cân bằng (trung bình có trọng số) theo phần trăm số nguyên tử (hoặc chiều cao cột $h_i$ trên phổ khối lượng MS):
+$$\overline{A} = \frac{\sum A_i \cdot h_i}{\sum h_i}.$$
+Một lưu ý cực hay: nếu chiều cao cột trên phổ MS chưa cộng lại bằng $100\%$, ta cứ chia cho $\sum h_i$ như công thức trên là luôn đúng. Khi tính phần trăm khối lượng của một đồng vị trong hợp chất, chỉ cần lấy **tổng khối lượng riêng của đồng vị đó có trong $1\text{ mol}$ phân tử** chia cho **khối lượng mol trung bình của cả phân tử**.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Phổ khối lượng (MS) của Magnesium ($\text{Mg}$) ghi nhận ba đỉnh tín hiệu ứng với ba đồng vị bền: $^{24}\text{Mg}$ ($78{,}99\%$), $^{25}\text{Mg}$ ($10{,}00\%$) và $^{26}\text{Mg}$ ($11{,}01\%$). Tính nguyên tử khối trung bình của Magnesium.
+
+:::step-walkthrough
+::step{number="1" title="Kiểm tra tổng phần trăm các đỉnh"}
+$78{,}99 + 10{,}00 + 11{,}01 = 100{,}00\%$.
+::
+::step{number="2" title="Tính trung bình có trọng số"}
+$$\overline{A}_{\text{Mg}} = \frac{24 \times 78{,}99 + 25 \times 10{,}00 + 26 \times 11{,}01}{100} = 24{,}3202 \approx 24{,}32.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Nguyên tố Bromine ($\text{Br}$) có hai đồng vị bền là $^{79}\text{Br}$ và $^{81}\text{Br}$. Biết nguyên tử khối trung bình của Bromine bằng $79{,}91$.
+1. Tính phần trăm số nguyên tử của mỗi đồng vị.
+2. Có tối đa bao nhiêu loại phân tử $\text{Br}_2$ khác nhau về thành phần đồng vị?
+
+:::step-walkthrough
+::step{number="1" title="Thiết lập phương trình phần trăm hai đồng vị"}
+Gọi $x$ là phần trăm số nguyên tử của $^{79}\text{Br}$ ($0 < x < 100$), thì $^{81}\text{Br}$ chiếm $(100 - x)\%$:
+$$\frac{79x + 81(100 - x)}{100} = 79{,}91 \Leftrightarrow 8100 - 2x = 7991 \Leftrightarrow x = 54{,}5\%.$$
+Vậy $^{79}\text{Br}$ chiếm $54{,}5\%$ và $^{81}\text{Br}$ chiếm $45{,}5\%$.
+::
+::step{number="2" title="Đếm loại phân tử đối xứng không trùng lặp"}
+Phân tử $\text{Br}_2$ gồm hai nguyên tử $\text{Br}$ đối xứng nên cặp $^{79}\text{Br}-^{81}\text{Br}$ và $^{81}\text{Br}-^{79}\text{Br}$ là một. Do đó chỉ có tối đa $3$ loại phân tử: $^{79}\text{Br}_2$, $^{79}\text{Br}^{81}\text{Br}$ và $^{81}\text{Br}_2$.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu phổ MS đặt đỉnh cao nhất bằng $100\%$ (không chuẩn hóa tổng 100%) thì tính thế nào?"}
+Ví dụ nguyên tố $\text{X}$ có hai đỉnh ở $m/z = 10$ với chiều cao $h_1 = 24{,}7$ và $m/z = 11$ với chiều cao $h_2 = 100$. Khi đó mẫu số là tổng chiều cao $24{,}7 + 100 = 124{,}7$:
+$$\overline{A}_{\text{X}} = \frac{10 \times 24{,}7 + 11 \times 100}{24{,}7 + 100} = \frac{1347}{124{,}7} \approx 10{,}80.$$
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Trong tự nhiên, copper có hai đồng vị bền là $^{63}\text{Cu}$ và $^{65}\text{Cu}$. Nguyên tử khối trung bình của copper là $63{,}54$. Tính phần trăm khối lượng của đồng vị $^{63}\text{Cu}$ trong hợp chất $\text{Cu}_2\text{O}$ (giả sử oxygen chỉ gồm đồng vị $^{16}\text{O}$).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đặt ẩn phần trăm số nguyên tử"}
+Gọi phần trăm số nguyên tử của $^{63}\text{Cu}$ là $x$, của $^{65}\text{Cu}$ là $100 - x$:
+$$\overline{A}_{\text{Cu}} = \frac{63x + 65(100 - x)}{100} = 63{,}54 \Rightarrow x = 73\%.$$
+Xét $1\text{ mol }\text{Cu}_2\text{O}$:
+- Khối lượng mol phân tử: $M_{\text{Cu}_2\text{O}} = 2 \times 63{,}54 + 16 = 143{,}08\text{ g/mol}$.
+- Trong $1\text{ mol }\text{Cu}_2\text{O}$ có $2\text{ mol}$ nguyên tử $\text{Cu}$, nên số mol $^{63}\text{Cu}$ là $2 \times 0{,}73 = 1{,}46\text{ mol}$.
+- Phần trăm khối lượng của $^{63}\text{Cu}$ trong $\text{Cu}_2\text{O}$:
+$$\%m(^{63}\text{Cu}) = \frac{1{,}46 \times 63}{143{,}08} \times 100\% \approx 64{,}29\%.$$
+::
+::method-tab{title="Góc nhìn 2: Sơ đồ đường chéo tức thời"}
+Vì $\text{Cu}$ chỉ có $2$ đồng vị, dùng ngay độ lệch so với giá trị trung bình $63{,}54$ để tìm tỷ lệ số nguyên tử:
+$$\frac{n(^{63}\text{Cu})}{n(^{65}\text{Cu})} = \frac{65 - 63{,}54}{63{,}54 - 63} = \frac{1{,}46}{0{,}54} = \frac{73}{27} \Rightarrow x_{63} = \frac{73}{73 + 27} = 0{,}73.$$
+Thay thẳng vào công thức xét $1\text{ mol }\text{Cu}_2\text{O}$:
+$$\%m(^{63}\text{Cu}) = \frac{2 \cdot 0{,}73 \cdot 63}{2 \cdot 63{,}54 + 16} \times 100\% \approx 64{,}29\%.$$
+Mẹo kiểm tra nhẩm: $63{,}54$ nằm gần $63$ hơn hẳn $65$, nên $^{63}\text{Cu}$ chắc chắn chiếm trên $50\%$ số nguyên tử.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Orbital, cấu hình electron và bài toán ngược" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Các electron không xếp tùy ý vào lớp vỏ mà tuân theo ba quy tắc hợp lý như cách sắp xếp chỗ ngồi trên một sân khấu:
+1. **Nguyên lý vững bền:** Điền vào các mức năng lượng từ thấp đến cao ($1s \rightarrow 2s \rightarrow 2p \rightarrow 3s \rightarrow 3p \rightarrow 4s \rightarrow 3d \dots$). Lưu ý phân lớp $4s$ có mức năng lượng thấp hơn $3d$ nên được điền trước, nhưng sau khi điền xong phải viết cấu hình electron sắp xếp lại theo thứ tự lớp ($...3d^a 4s^b$).
+2. **Nguyên lý Pauli:** Mỗi ô orbital chỉ chứa tối đa $2$ electron có chiều tự quay ngược nhau ($\uparrow\downarrow$).
+3. **Quy tắc Hund:** Trong cùng một phân lớp có nhiều ô orbital (như $3$ ô $p$, $5$ ô $d$), các electron ưu tiên ngồi riêng mỗi ô một bạn cùng chiều trước khi bắt buộc phải ghép đôi (giống như hành khách lên xe buýt luôn chọn ghế trống trước khi ngồi ghép).
+
+Cũng chính vì lớp $4s$ nằm ở vỏ ngoài cùng, nên khi nguyên tử kim loại chuyển tiếp (như Fe, Cr, Cu) nhường electron để tạo **cation**, nó sẽ mất electron ở phân lớp ngoài cùng **$4s$ trước**, rồi mới mất đến $3d$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Viết cấu hình electron đầy đủ và thu gọn của nguyên tử Phosphorus ($\text{P}$, $Z = 15$) và Calcium ($\text{Ca}$, $Z = 20$). Biểu diễn sự phân bố electron vào các ô orbital của phân lớp có mức năng lượng cao nhất để xác định số electron độc thân.
+
+:::step-walkthrough
+::step{number="1" title="Điền theo thứ tự mức năng lượng"}
+- Với $\text{P}$ ($Z = 15$): $1s^2 2s^2 2p^6 3s^2 3p^3$ (thu gọn: $[\text{Ne}]3s^2 3p^3$).
+- Với $\text{Ca}$ ($Z = 20$): $1s^2 2s^2 2p^6 3s^2 3p^6 4s^2$ (thu gọn: $[\text{Ar}]4s^2$).
+::
+::step{number="2" title="Xác định số electron độc thân theo quy tắc Hund"}
+- Phân lớp $3p^3$ của $\text{P}$ có $3$ ô orbital, $3$ electron điền vào $3$ ô riêng biệt cùng chiều ($\uparrow \mid \uparrow \mid \uparrow$) nên có $3$ electron độc thân; $\text{P}$ là nguyên tố họ $p$.
+- Phân lớp $4s^2$ của $\text{Ca}$ chỉ có $1$ ô orbital đã ghép đủ $2$ electron ($\uparrow\downarrow$) nên có $0$ electron độc thân; $\text{Ca}$ là nguyên tố họ $s$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Viết cấu hình electron của nguyên tử $\text{Fe}$ ($Z = 26$), các ion $\text{Fe}^{2+}, \text{Fe}^{3+}$, và nguyên tử $\text{Cr}$ ($Z = 24$). Xác định số electron độc thân của $\text{Fe}^{3+}$ và $\text{Cr}$.
+
+:::step-walkthrough
+::step{number="1" title="Viết cấu hình Fe và tách electron tạo ion từ lớp ngoài cùng"}
+Điền mức năng lượng của $\text{Fe}$ ($26e$): $1s^2 2s^2 2p^6 3s^2 3p^6 4s^2 3d^6$. Sắp xếp theo thứ tự lớp:
+$$\text{Fe}: [\text{Ar}]3d^6 4s^2.$$
+- Tạo $\text{Fe}^{2+}$: bớt $2e$ ở phân lớp ngoài cùng $4s$ thành $[\text{Ar}]3d^6$.
+- Tạo $\text{Fe}^{3+}$: bớt thêm $1e$ ở $3d$ thành $[\text{Ar}]3d^5$ ($5$ electron nằm trên $5$ ô $3d$, nên có $5$ electron độc thân).
+::
+::step{number="2" title="Nhận diện ngoại lệ bán bão hòa bền của Cr"}
+Với $Z = 24$, cấu hình dự kiến $[\text{Ar}]3d^4 4s^2$ kém bền bằng cấu hình bán bão hòa phân lớp $3d$: một electron từ $4s$ chuyển sang $3d$ để cả $3d^5$ và $4s^1$ đều nửa đầy. Vậy:
+$$\text{Cr}: [\text{Ar}]3d^5 4s^1.$$
+Có $5$ electron độc thân ở $3d$ cộng thêm $1$ electron độc thân ở $4s$, tổng cộng là $6$ electron độc thân.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Ngoại lệ bão hòa của Copper ($\text{Cu}$, $Z = 29$) và ion $\text{Cu}^{2+}$"}
+Nguyên tử $\text{Cu}$ có cấu hình $[\text{Ar}]3d^{10} 4s^1$ (có $1$ electron độc thân ở $4s$, phân lớp $3d^{10}$ bão hòa bền vững). Khi tạo $\text{Cu}^{2+}$, nguyên tử mất $1e$ ở $4s$ và $1e$ ở $3d$, trở thành $[\text{Ar}]3d^9$ (còn $1$ electron độc thân).
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Nguyên tử của nguyên tố X ở trạng thái cơ bản ($Z \le 30$) có tổng số electron trên các phân lớp $s$ bằng $7$. Nếu biết thêm X có đúng $6$ electron độc thân (hoặc ở trường hợp khác, X là nguyên tố họ $s$), hãy xác định cấu hình electron và số hiệu nguyên tử $Z$ của X.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Liệt kê hữu hạn tất cả cấu hình có tổng $e_s = 7$"}
+Các phân lớp $s$ điền lần lượt là $1s^2, 2s^2, 3s^2$ (tổng $6$ electron). Để tổng electron trên các phân lớp $s$ đúng bằng $7$, cấu hình bắt buộc phải điền đến phân lớp $4s^1$ (và dừng ở $4s^1$, không lên $4s^2$).
+Do nguyên tắc điền mức năng lượng và hai ngoại lệ của $3d$, chỉ có đúng $3$ nguyên tố có dạng tận cùng $4s^1$:
+1. $[\text{Ar}]4s^1$ ($Z = 19$, Potassium $\text{K}$): là nguyên tố họ $s$, có $1$ electron độc thân.
+2. $[\text{Ar}]3d^5 4s^1$ ($Z = 24$, Chromium $\text{Cr}$): là nguyên tố họ $d$, có $6$ electron độc thân.
+3. $[\text{Ar}]3d^{10} 4s^1$ ($Z = 29$, Copper $\text{Cu}$): là nguyên tố họ $d$, có $1$ electron độc thân.
+Do đó: nếu X có $6$ electron độc thân thì X chắc chắn là $\text{Cr}$ ($Z = 24$); nếu X thuộc họ $s$ thì X chắc chắn là $\text{K}$ ($Z = 19$).
+::
+::method-tab{title="Góc nhìn 2: Khóa trực tiếp từ dữ kiện electron độc thân"}
+Trong phạm vi $Z \le 30$:
+- Các phân lớp $s$ có $1$ ô (tối đa $1$ electron độc thân), phân lớp $p$ có $3$ ô (tối đa $3$ electron độc thân), phân lớp $d$ có $5$ ô (tối đa $5$ electron độc thân).
+- Các lớp bên trong đã ghép đôi hết ($0$ electron độc thân). Muốn có tới $6$ electron độc thân, bắt buộc phải cộng gộp tối đa $5$ electron độc thân ở $3d^5$ với $1$ electron độc thân ở $4s^1$.
+- Điều này dẫn thẳng đến cấu hình duy nhất $[\text{Ar}]3d^5 4s^1$ ($Z = 24$, Cr), và kiểm tra lại tổng electron trên phân lớp $s$ là $2 + 2 + 2 + 1 = 7$ hoàn toàn khớp đề bài.
+::
+:::
+
+::::
+:::::
+
+---
+
+## 3. Những chỗ dễ vướng và cách tự gỡ
+
+Rất nhiều bạn làm mất điểm Chương 1 dù nắm lý thuyết rất ổn, chỉ vì vài thói quen đọc vội ký hiệu hoặc nhầm thứ tự. Em hãy rà nhanh 4 điểm vướng dưới đây để tự kiểm tra bài làm trong vài giây.
+
+::trap-alert{title="Vướng 1: Đánh đồng quỹ đạo phẳng Bohr với orbital nguyên tử (AO)"}
+Nhiều bạn đọc câu "Electron trên AO $2p_x$ chuyển động theo đường số 8 quanh hạt nhân" và thấy quen mắt nên chọn Đúng. Thực chất hình số 8 nổi của AO $2p_x$ chỉ là **ranh giới vùng không gian** nơi ta có khoảng $90\%$ cơ hội tìm thấy electron, chứ không phải đường ray chạy của electron. Hễ thấy chữ "quỹ đạo hình cầu / hình số 8", câu đó sai ngay.
+::
+
+::trap-alert{title="Vướng 2: Nhầm thứ tự điền năng lượng với thứ tự cấu hình và thứ tự mất electron"}
+Khi viết cấu hình nguyên tử từ $Z = 21$ đến $30$ (như $\text{Fe}$, $Z = 26$), ta điền $4s^2$ trước $3d^6$ theo mức năng lượng, nhưng cấu hình electron chuẩn phải viết theo thứ tự lớp là $[\text{Ar}]3d^6 4s^2$. Và khi tạo ion $\text{Fe}^{2+}$, electron bị rút từ lớp ngoài cùng **$4s$** trước để thành $[\text{Ar}]3d^6$ (không rút ở $3d$). Ngoài ra, nhớ kiểm tra hai ngoại lệ hay gặp là $\text{Cr}$ ($[\text{Ar}]3d^5 4s^1$) và $\text{Cu}$ ($[\text{Ar}]3d^{10} 4s^1$).
+::
+
+::trap-alert{title="Vướng 3: Nhầm 'hạt mang điện' ($2Z$) với 'hạt mang điện dương' ($Z$), hoặc quên dấu ion"}
+Trong nguyên tử trung hòa, hạt mang điện gồm cả proton và electron nên tổng là $2Z$, còn hạt mang điện dương chỉ là $Z$. Với ion, ký hiệu $\text{M}^+$ là mất $1e$ (nên lấy $Z - 1$, đừng cộng $1$) còn $\text{X}^{2-}$ là nhận thêm $2e$ (nên lấy $Z + 2$). Khi giải xong hệ phương trình, mất 3 giây thay ngược $Z, N$ vào đề bài kiểm tra lại tổng hạt và hiệu số hạt sẽ triệt tiêu hoàn toàn lỗi nhầm dấu.
+::
+
+::trap-alert{title="Vướng 4: Đổi nhầm đơn vị bán kính và làm tròn quá sớm ở Phần III"}
+Một lỗi cực hay gặp ở bài khối lượng riêng tinh thể là đổi nhầm $1\text{ pm} = 10^{-10}\text{ cm}$ thành $10^{-12}\text{ cm}$ (vì nhớ $1\text{ pm} = 10^{-12}\text{ m}$ nhưng quên đổi $\text{m} \to \text{cm}$), khiến thể tích sai lệch tới $10^6$ lần. Hãy nhớ mốc dễ kiểm chứng: bán kính nguyên tử luôn quanh quẩn cỡ $10^{-8}\text{ cm}$ ($1\text{ \AA} = 100\text{ pm}$). Đồng thời khi bấm máy nhiều bước hoặc tính $\%m$ đồng vị, hãy giữ nguyên phân số/kết quả trong bộ nhớ máy tính và chỉ làm tròn ở bước cuối cùng theo đúng số chữ số đề yêu cầu.
+::
+
+---
+
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng bài giảng, kiểm định LaTeX và thiết kế bài tập tương tác cho Chương 1 Hóa học 10:
+
+### Mẫu trình bày nội dung tối ưu cho chủ đề
+
+1. **Mở đầu bằng thí nghiệm lịch sử dạng trực quan hóa tương tác (Predict-Observe-Explain).** Trước khi đưa công thức $A = Z + N$, đặt câu hỏi dự đoán về thí nghiệm bắn phá lá vàng mỏng của Rutherford để học sinh tự suy ra cấu tạo rỗng của nguyên tử.
+2. **Tách biệt 3 cột nhận diện cho cấu hình electron.** Mọi ví dụ từ $Z = 19$ đến $Z = 30$ nên trình bày thống nhất: (1) Thứ tự mức năng lượng điền vào, (2) Cấu hình electron sắp theo lớp, (3) Ô orbital của phân lớp ngoài cùng và số electron độc thân.
+3. **Micro-drill đọc phổ MS đan xen ngay sau khái niệm đồng vị.** Chèn biểu đồ phổ MS của Mg (3 đỉnh $24, 25, 26$) kèm câu hỏi nhập số tính $\overline{A}$ để kiểm tra hiểu bài tức thì.
+4. **Tờ tóm tắt 1 trang cuối bài.** Gồm quy tắc điền mức năng lượng, ngoại lệ Cr và Cu, và bảng chuyển đổi đơn vị $\text{\AA}, \text{nm}, \text{pm} \leftrightarrow \text{cm}$.
+
+### Khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn trong Ahademy:** `ComarkMarkdownRenderer` (bảng GFM cho đối chiếu IUPAC, $p/n/e$, 3 bộ SGK; `::spoiler`, `::trap-alert`, `:::step-walkthrough`, `:::method-compare`, `:::::problem-type-tabs`), `StemMarkdownRenderer.tsx` (hệ phương trình `\begin{cases}...\end{cases}`, `\overline{A}`, `\frac`, `\sqrt[3]`), `LogicTileSorterManipulative` (phân loại nguyên tố $s, p, d, f$), `BalanceScaleManipulative` (cân bằng điện tích $p = e$ khi tạo ion).
+- **Cần xây mới hoặc nâng cấp:**
+  - **P0 (`mhchem` / ký hiệu đồng vị tiền tố):** `StemMarkdownRenderer.tsx` cần hỗ trợ `\ce{^{35}_{17}Cl}` và `\ce{Fe^{2+}}` với phông chữ đứng tự động, căn thẳng hàng chỉ số bên trái.
+  - **P0 (`chem-orbital`):** Vẽ trực tiếp các hộp AO $s, p, d$ kèm mũi tên spin $\uparrow\downarrow$, đánh dấu electron độc thân và cảnh báo ngoại lệ Cr/Cu.
+  - **P0 (`chem-spectrum`):** Vẽ biểu đồ vạch rời rạc (stick plot) cho phổ khối lượng MS theo trục $m/z$ và cường độ % (tái dùng cho phổ IR ở lớp 11).
+  - **P1 (`chem-orbital-3d`):** Hiển thị mặt đẳng xác suất 3D của AO $1s, 2s, 2p_x, 2p_y, 2p_z$ xoay 360 độ.
+  - **P2 (`AtomBuilderManipulative`):** Lab kéo thả proton/neutron/electron cập nhật ký hiệu đồng vị và cấu hình theo thời gian thực.
 
 ````markdown
 ```chem-orbital
@@ -223,8 +405,6 @@ Mọi tính chất hóa học của một nguyên tố đều bắt nguồn từ
 }
 ```
 ````
-
-**Ví dụ cú pháp đề xuất cho `chem-spectrum` (chế độ MS):**
 
 ````markdown
 ```chem-spectrum
@@ -242,27 +422,24 @@ Mọi tính chất hóa học của một nguyên tố đều bắt nguồn từ
 ```
 ````
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT / Đại học / ĐGNL
-
-### Liên kết các kỳ thi chuẩn hóa
+### Liên kết đề thi và khung sinh bài tập tương tự
 
 | Kỳ thi | Tỷ trọng dự kiến | Dạng câu hỏi đặc trưng |
 | --- | --- | --- |
-| **THPT Quốc gia (từ 2025)** | 1 đến 2 câu Phần I (NB/TH), lồng ghép 1 ý trong Phần II (đọc phổ MS hoặc cấu hình kim loại chuyển tiếp) hoặc 1 câu Phần III (tính $\overline{A}$, % khối lượng đồng vị, tổng hạt) | Tập trung đọc biểu đồ phổ khối lượng MS, nhận diện cấu hình electron nguyên tử/ion $Z \le 30$ và tính % đồng vị trong phân tử ứng dụng thực tế |
-| **ĐGNL ĐHQG Hà Nội (HSA)** | 1 đến 2 câu trong phần Khoa học (Hóa học) | Bài toán tích hợp dữ liệu phổ MS kết hợp xác định công thức phân tử hoặc bài toán bán kính nguyên tử gắn với khối lượng riêng kim loại |
-| **ĐGNL ĐHQG TP.HCM (V-ACT)** | 1 câu đơn lẻ hoặc nằm trong chùm câu hỏi đọc hiểu khoa học | Đọc đoạn thông tin ngắn về đồng vị phóng xạ trong y học hạt nhân ($^{131}\text{I}$, $^{60}\text{Co}$) hoặc phổ nguyên tử rồi trả lời 3 đến 4 câu hỏi |
-| **ĐGTD ĐH Bách Khoa HN (TSA)** | Nhấn mạnh tư duy dữ liệu và suy luận logic | Khai thác bảng số liệu năng lượng ion hóa liên tiếp $I_1, I_2, I_3, I_4$ để suy ngược cấu hình lớp ngoài cùng (bước nhảy năng lượng đột biến) |
+| **THPT Quốc gia (từ 2025)** | 1 đến 2 câu Phần I (NB/TH), lồng ghép 1 ý Phần II (đọc phổ MS hoặc cấu hình kim loại chuyển tiếp) hoặc 1 câu Phần III (tính $\overline{A}$, % đồng vị, tổng hạt) | Đọc biểu đồ phổ khối lượng MS, nhận diện cấu hình electron nguyên tử/ion $Z \le 30$ và tính % đồng vị trong hợp chất thực tế |
+| **ĐGNL ĐHQG Hà Nội (HSA)** | 1 đến 2 câu Phần Khoa học (Hóa học) | Tích hợp dữ liệu phổ MS xác định công thức phân tử hoặc bài toán bán kính nguyên tử gắn với khối lượng riêng kim loại |
+| **ĐGNL ĐHQG TP.HCM (V-ACT)** | 1 câu đơn lẻ hoặc nằm trong chùm đọc hiểu khoa học | Đọc đoạn thông tin về đồng vị phóng xạ trong y học hạt nhân ($^{131}\text{I}$, $^{60}\text{Co}$) hoặc phổ nguyên tử |
+| **ĐGTD ĐH Bách Khoa HN (TSA)** | Nhấn mạnh tư duy dữ liệu và suy luận logic | Khai thác bảng số liệu năng lượng ion hóa liên tiếp $I_1, I_2, I_3, I_4$ để suy ngược cấu hình lớp ngoài cùng |
 
-### Khung sinh bài tập tương tự cho ngân hàng câu hỏi Ahademy
+- **Khung sinh bài tập tương tự:**
+  1. **Template đồng vị + phổ MS:** Tham số hóa `element` (Cl, Br, Cu, Mg, Ne, B, Ag), `compound` (oxide, chloride, muối ngậm nước) và `normalizationMode` (tổng cột = 100% hoặc đỉnh cao nhất = 100%).
+  2. **Template hệ hạt phân tử $\text{M}_a\text{X}_b$:** Chọn cặp $(M, X)$ thực tế ($\text{K}_2\text{O}, \text{Na}_2\text{S}, \text{MgCl}_2, \text{Al}_2\text{O}_3, \text{CaF}_2$), tự động sinh 4 dữ kiện tổng hạt và các phương án nhiễu về dấu điện tích ion.
+  3. **Template cấu hình và ô orbital:** Sinh câu hỏi cho các cặp dễ nhầm $\text{Fe}/\text{Fe}^{2+}/\text{Fe}^{3+}$, $\text{Cr}/\text{Mn}^{2+}$, $\text{Cu}/\text{Cu}^{+}/\text{Cu}^{2+}$ yêu cầu đếm số electron độc thân hoặc phân lớp bão hòa.
 
-1. **Template đồng vị + phổ MS:** Tham số hóa `element` (Cl, Br, Cu, Mg, Ne, B, Ag), `compound` (oxide, chloride, muối ngậm nước), và `normalizationMode` (tổng cột = 100% hoặc đỉnh cao nhất = 100% bắt buộc học sinh phải quy chuẩn hóa trước khi tính).
-2. **Template hệ hạt phân tử $\text{M}_a\text{X}_b$:** Chọn cặp $(M, X)$ thực tế ($\text{K}_2\text{O}, \text{Na}_2\text{S}, \text{MgCl}_2, \text{Al}_2\text{O}_3, \text{CaF}_2$), tự động sinh bộ 4 dữ kiện tổng hạt và 2 nhiễu bẫy (quên dấu điện tích ion, nhầm số hạt mang điện thành số proton).
-3. **Template cấu hình và ô orbital:** Sinh câu hỏi phân biệt 4 lựa chọn cho các cặp dễ nhầm như $\text{Fe}/\text{Fe}^{2+}/\text{Fe}^{3+}$, $\text{Cr}/\text{Mn}^{2+}$, $\text{Cu}/\text{Cu}^{+}/\text{Cu}^{2+}$, yêu cầu đếm số electron độc thân hoặc số phân lớp đã điền đầy.
+### Điểm mù kỹ thuật cần lưu ý
 
-## 8. Những điểm có thể đang bỏ sót (Blind Spots)
-
-1. **Chuẩn hóa chiều cao cột trên phổ MS thực tế.** Trong hóa phân tích thật, đỉnh cao nhất (base peak) thường được đặt bằng 100% chứ tổng các đỉnh không bằng 100%. Nếu chỉ dạy học sinh chia cho 100 mà không dạy chia cho $\sum h_i$, học sinh sẽ làm sai ngay khi gặp biểu đồ phổ chuẩn quốc tế trong đề HSA hoặc TSA.
-2. **Liên môn Vật lý 12 (Vật lý hạt nhân) và Sinh học.** Học sinh thường tách rời hoàn toàn "đồng vị hóa học" với "đồng vị phóng xạ" và "khối lượng hạt nhân ($u = \text{amu}$)" ở Vật lý 12. Cần gắn chip liên môn chỉ rõ $1\text{ amu}$ chính là $1\text{ u}$ trong bài năng lượng liên kết hạt nhân, và giải thích ngắn tại sao số khối $A$ là số nguyên nhưng nguyên tử khối thực tế của một đồng vị đơn lẻ (trừ $^{12}\text{C}$) lại hơi lẻ do độ hụt khối.
-3. **Hiển thị ô orbital và bảng phổ trên màn hình điện thoại 375px.** Phân lớp $3d$ có 5 ô đứng cạnh $4s$, nếu vẽ cố định kích thước pixel sẽ bị tràn ngang trên điện thoại. Khối `chem-orbital` cần tự động xuống dòng theo từng phân lớp trên màn hình hẹp nhưng vẫn giữ trọn 5 ô của cùng một phân lớp trên một hàng.
-4. **Ngộ nhận về nguyên tử khối của electron khi tính khối lượng ion.** Nhiều học sinh giỏi đặt câu hỏi: vì $\text{M}^+$ mất 1 electron nên khối lượng của $\text{M}^+$ có nhỏ hơn $\text{M}$ không? Cần giải thích tường minh khối lượng electron chỉ bằng khoảng $1/1836$ khối lượng proton nên khi tính số khối $A$ và khối lượng mol trong hóa phổ thông ta bỏ qua khối lượng electron.
-5. **An toàn bức xạ và nhận thức về đồng vị phóng xạ.** Khi lấy ví dụ thực tế về $^{14}\text{C}$, $^{131}\text{I}$ hay $^{235}\text{U}$, cần phân biệt rạch ròi đồng vị bền (không phóng xạ, an toàn trong thực phẩm như $^{13}\text{C}, ^{18}\text{O}$) và đồng vị phóng xạ (đòi hỏi kiểm soát liều chiếu và quy trình an toàn hạt nhân) để tránh gây hiểu nhầm rằng mọi đồng vị đều độc hại.
+1. **Chuẩn hóa chiều cao cột trên phổ MS thực tế.** Trên phổ phân tích quốc tế, đỉnh cao nhất (base peak) thường đặt bằng 100% chứ tổng các đỉnh không bằng 100%; cần dạy chia cho $\sum h_i$ để học sinh không lúng túng khi gặp đề HSA/TSA.
+2. **Liên môn Vật lý 12 (Vật lý hạt nhân).** Gắn chip liên môn chỉ rõ $1\text{ amu}$ chính là $1\text{ u}$ trong bài năng lượng liên kết hạt nhân, giải thích ngắn vì sao khối lượng đồng vị đơn lẻ hơi lẻ so với số khối nguyên do độ hụt khối.
+3. **Hiển thị `chem-orbital` trên màn hình điện thoại 375px.** Phân lớp $3d$ gồm 5 ô đứng cạnh $4s$ dễ tràn ngang; cần tự động xuống dòng theo từng phân lớp nhưng giữ trọn 5 ô của cùng một phân lớp trên một hàng.
+4. **Khối lượng electron trong ion.** Giải thích rõ khối lượng electron chỉ bằng khoảng $1/1836$ khối lượng proton nên khi tính số khối và khối lượng mol trong hóa phổ thông ta bỏ qua sự chênh lệch khối lượng khi tạo ion.
+5. **An toàn bức xạ và nhận thức đồng vị.** Phân biệt rạch ròi đồng vị bền (như $^{13}\text{C}, ^{18}\text{O}$ dùng trong thực phẩm, y sinh) và đồng vị phóng xạ ($^{14}\text{C}, ^{131}\text{I}, ^{235}\text{U}$) cần kiểm soát liều chiếu.

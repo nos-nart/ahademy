@@ -21,191 +21,351 @@ unlocks:
   - "chem-12-amine-amino-acid-protein"
 ---
 
-# Chương 6 (Hóa học 11): Hợp chất carbonyl và Carboxylic acid
+# Chương 6: Hợp chất carbonyl và Carboxylic acid
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Tất cả xoay quanh liên kết đôi C=O
 
-### Trực giác cốt lõi và giải thích đơn giản (ELI5)
+Chương 6 là chặng về đích của Hóa học 11, đồng thời là cây cầu bước thẳng sang Chương 1 của Hóa học 12 (Ester - Lipid). Toàn bộ ba nhân vật chính của chương là **Aldehyde**, **Ketone** và **Carboxylic acid** đều chung một "trái tim" ở giữa là nhóm carbonyl $>\text{C=O}$ phân cực mạnh ($\text{C}^{\delta+}\text{=O}^{\delta-}$). Chỉ khác một mảnh ghép gắn bên cạnh trái tim đó mà tính chất thay đổi rõ rệt:
 
-Đây là chương kết thúc Hóa học 11 và mở cánh cửa bước thẳng vào chương đầu tiên của Hóa học 12 (Ester - Lipid). Toàn bộ chương xoay quanh nhóm **carbonyl ($>\text{C=O}$)** có liên kết đôi phân cực mạnh ($\text{C}^{\delta+}\text{=O}^{\delta-}$):
+- **Aldehyde ($\text{R-CHO}$) và Ketone ($\text{R-CO-R}'$):** Cả hai đều nhận H để khử ngược lại thành alcohol (bằng tác nhân mới rất hay của GDPT 2018 là $\text{NaBH}_4$ hoặc $\text{LiAlH}_4$) và đều cộng được $\text{HCN}$ vào nối đôi $\text{C=O}$. Điểm khác biệt sống còn nằm ở đúng một nguyên tử **H gắn trực tiếp lên carbon của nhóm $\text{C=O}$**: aldehyde có nguyên tử H này nên cực kỳ dễ bị oxi hóa nhẹ bởi **thuốc thử Tollens** (tạo gương bạc sáng bóng dùng làm gương soi, ruột phích) và **$\text{Cu(OH)}_2/\text{OH}^-$ đun nóng** (tạo kết tủa đỏ gạch $\text{Cu}_2\text{O}$), còn ketone không có nguyên tử H đó nên đứng im. Ngoài ra, hễ phân tử có cụm **$\text{CH}_3\text{-CO}-$** (như ethanal và các methyl ketone), khi gặp $\text{I}_2/\text{NaOH}$ nó sẽ cho ngay **kết tủa vàng iodoform ($\text{CHI}_3$)** mùi sát trùng đặc trưng.
+- **Carboxylic acid ($\text{R-COOH}$):** Khi ghép nhóm $-\text{OH}$ thẳng vào nhóm $>\text{C=O}$, nhóm $\text{C=O}$ hút electron cực mạnh khiến nguyên tử H trong $-\text{OH}$ trở nên linh động vượt bậc. Nhờ vậy carboxylic acid làm quỳ tím hóa đỏ, sủi bọt khí $\text{CO}_2$ mạnh khi gặp $\text{NaHCO}_3$ hoặc đá vôi $\text{CaCO}_3$ (giống như dùng giấm ăn làm sạch cặn ấm siêu tốc), tạo liên kết hydrogen vòng đôi cực bền (khiến nhiệt độ sôi đứng đầu bảng), và bắt tay với alcohol trong $\text{H}_2\text{SO}_4$ đặc để tạo nên các **ester** thơm mùi trái cây.
 
-- **Aldehyde ($\text{R-CHO}$) và Ketone ($\text{R-CO-R}'$):** Cùng chứa nhóm $>\text{C=O}$ nên có chung hai nhóm phản ứng là **khử** (về alcohol bậc 1 hoặc bậc 2 bằng $\text{NaBH}_4$ hoặc $\text{LiAlH}_4$) và **cộng nucleophile** ($\text{HCN}$ tạo cyanohydrin). Điểm phân tách sống còn nằm ở nguyên tử **H gắn trực tiếp vào C carbonyl** của aldehyde: nhờ nguyên tử H này mà aldehyde dễ bị oxi hóa bởi các chất oxi hóa dịu nhẹ như **thuốc thử Tollens** ($[\text{Ag(NH}_3)_2]\text{OH}$ tạo gương bạc sáng bóng) và **$\text{Cu(OH)}_2/\text{OH}^-$ đun nóng** (tạo kết tủa đỏ gạch $\text{Cu}_2\text{O}$), trong khi ketone hoàn toàn trơ với hai thuốc thử này. Điểm nhấn mới cực kỳ quan trọng của GDPT 2018 là **phản ứng tạo iodoform ($\text{CHI}_3$ kết tủa vàng)** với $\text{I}_2/\text{NaOH}$: dùng để nhận diện chính xác mọi methyl ketone ($\text{CH}_3\text{-CO-R}$) và riêng aldehyde $\text{CH}_3\text{CHO}$!
-- **Carboxylic acid ($\text{R-COOH}$):** Ghép nhóm $-\text{OH}$ vào thẳng nhóm carbonyl $>\text{C=O}$. Nhóm $>\text{C=O}$ hút electron cực mạnh làm liên kết $\text{O-H}$ phân cực vượt trội so với alcohol và phenol $\Rightarrow$ tạo **tính acid rõ rệt** (đủ mạnh để làm quỳ tím hóa đỏ và đẩy khí $\text{CO}_2$ sủi bọt mạnh khỏi $\text{NaHCO}_3, \text{CaCO}_3$), đồng thời tạo thành **liên kết hydrogen dạng vòng đôi (dimer)** cực bền giúp carboxylic acid có nhiệt độ sôi cao nhất trong tất cả các hợp chất hữu cơ cùng phân tử khối. Ngoài ra, phản ứng đặc trưng nhất của nhóm $-\text{COOH}$ là **phản ứng ester hóa** thuận nghịch với alcohol (xúc tác $\text{H}_2\text{SO}_4$ đặc, đun nóng), trong đó nguyên tử O của nước tách ra đến từ nhóm $-\text{OH}$ của **acid** kết hợp với H của **alcohol**.
+Hiểu đúng hai mảnh ghép bên cạnh nhóm $\text{C=O}$, em sẽ thấy cả Chương 6 gọn lại thành một bức tranh vô cùng sáng sủa.
 
-### Móc nối thực tế (Real-world hook)
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều) và danh pháp GDPT 2018"}
+Cả ba bộ sách đều cập nhật mạnh các tác nhân và phản ứng hiện đại của GDPT 2018:
 
-- **Ruột phích giữ nhiệt, gương soi và nỗi lo Formalin (Formol) trong thực phẩm.** Dung dịch formaldehyde 37% đến 40% (formalin) dùng để bảo quản mẫu sinh học, sản xuất nhựa dán gỗ công nghiệp (urea-formaldehyde), nhưng tuyệt đối bị cấm tẩm vào bún, phở, hải sản vì gây độc và ung thư. Phản ứng tráng bạc dùng để chế tạo gương soi và lớp phản xạ nhiệt bên trong ruột phích nước (thực tế công nghiệp dùng glucose thay vì formaldehyde độc hại).
-- **Giấm ăn (2% đến 5% acetic acid), nọc kiến (formic acid) và xử lý cặn ấm siêu tốc.** Vết đốt của kiến, ong chứa formic acid ($\text{HCOOH}$) gây rát, có thể thoa nhẹ dung dịch vôi loãng hoặc baking soda ($\text{NaHCO}_3$) để trung hòa. Đun nhẹ giấm ăn trong ấm siêu tốc làm tan sạch mảng bám đá vôi ($\text{CaCO}_3$) nhờ tính acid mạnh hơn $\text{H}_2\text{CO}_3$ của $\text{CH}_3\text{COOH}$.
-- **Hương liệu trái cây từ phản ứng ester hóa và bảo quản thực phẩm bằng Sodium benzoate.** Isoamyl acetate (mùi chuối chín) và ethyl butyrate (mùi dứa) được tổng hợp trực tiếp từ carboxylic acid và alcohol. Benzoic acid ($\text{C}_6\text{H}_5\text{COOH}$) và muối sodium benzoate là chất bảo quản chống nấm mốc phổ biến trong nước giải khát (có ngưỡng liều lượng an toàn quy định chặt chẽ).
+- **Kết nối tri thức (KNTT):** Gồm 3 bài (Bài 23 đến Bài 25), viết tường minh phản ứng Tollens theo phức $[\text{Ag(NH}_3)_2]\text{OH}$ tạo $\text{RCOONH}_4$, trình bày cơ chế cộng $\text{HCN}$ và điều kiện phản ứng iodoform.
+- **Chân trời sáng tạo (CTST):** Gồm 2 bài (Bài 19 và Bài 20), nhấn mạnh đun cách thủy nhẹ $60^\circ\text{C}$ đến $70^\circ\text{C}$ khi tráng bạc và chỉ rõ $\text{CH}_3\text{CHO}$ là aldehyde duy nhất tạo iodoform.
+- **Cánh diều (CD):** Gồm 2 bài (Bài 19 và Bài 20), bổ sung thí nghiệm $\text{Cu(OH)}_2/\text{NaOH}$ đun nóng tạo $\text{Cu}_2\text{O}$ đỏ gạch và 3 phương pháp sản xuất acetic acid (lên men giấm, oxi hóa butane, carbonylation methanol $\text{CH}_3\text{OH} + \text{CO}$).
+- **Cập nhật GDPT 2018 (IUPAC):** Dùng tên `methanal` (formaldehyde), `ethanal` (acetaldehyde), `propanone` (acetone), `methanoic acid` (formic acid), `ethanoic acid` (acetic acid), `ethanedioic acid` (oxalic acid); bổ sung thuốc thử Tollens $[\text{Ag(NH}_3)_2]\text{OH}$, phản ứng iodoform ($\text{CHI}_3\downarrow$), cộng $\text{HCN}$ và chất khử chọn lọc $\text{NaBH}_4, \text{LiAlH}_4$.
+::
 
-### Đối chiếu danh pháp GDPT 2018 (IUPAC) và chương trình cũ (2006)
+---
 
-| Khái niệm / Hóa chất | Danh pháp GDPT 2018 (chuẩn IUPAC) | Tên cũ (CT 2006) | Lưu ý sử dụng |
-| --- | --- | --- | --- |
-| Aldehyde | methanal (formaldehyde), ethanal (acetaldehyde), propanal, benzaldehyde | anđehit fomic, anđehit axetic, anđehit propionic | Nguyên tử C trong nhóm $-\text{CHO}$ **luôn được đánh số 1** khi gọi tên IUPAC, không cần ghi số 1 trước hậu tố `-al` |
-| Ketone | propanone (acetone), butanone, pentan-2-one, pentan-3-one | xeton: axeton, metyl etyl xeton | Từ C5 trở lên bắt buộc ghi số chỉ vị trí nhóm `C=O` ngay trước đuôi `-one` |
-| Carboxylic acid | methanoic acid (formic acid), ethanoic acid (acetic acid), propanoic acid, propenoic acid (acrylic acid), benzoic acid, ethanedioic acid (oxalic acid) | axit fomic, axit axetic, axit propionic, axit acrylic, axit benzoic, axit oxalic | Nhóm $-\text{COOH}$ luôn ở vị trí số 1; chú ý giữ chữ `e` của mạch chính trước đuôi `-dioic acid` (`ethanedioic acid`) |
-| Thuốc thử đặc trưng | thuốc thử Tollens ($[\text{Ag(NH}_3)_2]\text{OH}$), phản ứng tạo iodoform ($\text{I}_2/\text{NaOH} \rightarrow \text{CHI}_3\downarrow$ vàng) | dung dịch $\text{AgNO}_3/\text{NH}_3$; phản ứng iodoform và cộng $\text{HCN}$ là **điểm mới** trong GDPT 2018 | Cần dùng đúng ký hiệu phức Tollens $[\text{Ag(NH}_3)_2]\text{OH}$ trong phương trình |
-| Chất khử carbonyl | $\text{NaBH}_4$ (sodium borohydride) hoặc $\text{LiAlH}_4$ (lithium aluminium hydride) | trước CT 2006 chỉ dùng $\text{H}_2/\text{Ni}, t^\circ$ | GDPT 2018 bổ sung tác nhân khử chọn lọc hiện đại $\text{NaBH}_4, \text{LiAlH}_4$ (không làm bão hòa vòng benzene!) |
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Khác biệt giữa 3 bộ sách giáo khoa (KNTT, CTST, CD)
+Mỗi tab bên dưới gom trọn một nhóm kỹ năng trọng tâm để em đi thẳng từ nhận diện cấu tạo, phản ứng đặc trưng tới bài toán tráng bạc và cân bằng ester hóa.
 
-| Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Cấu trúc bài học | 3 bài: Hợp chất carbonyl (Bài 23), Carboxylic acid (Bài 24), Ôn tập chương 6 (Bài 25) | 2 bài lớn: Hợp chất carbonyl (Bài 19), Carboxylic acid (Bài 20) | 2 bài lớn tương tự CTST, trình bày kỹ phần thực hành phản ứng tráng bạc, iodoform và ester hóa |
-| Cách viết phương trình phản ứng Tollens | Viết tường minh theo phức $[\text{Ag(NH}_3)_2]\text{OH}$ tạo muối ammonium $\text{RCOONH}_4 + 2\text{Ag}\downarrow + 3\text{NH}_3 + \text{H}_2\text{O}$ | Giới thiệu cả dạng phức $[\text{Ag(NH}_3)_2]\text{OH}$ và nhấn mạnh điều kiện **không đun sôi trực tiếp** mà đun cách thủy nhẹ $60^\circ\text{C}$ đến $70^\circ\text{C}$ để lớp bạc bám đều thành gương sáng | Đính kèm thí nghiệm nhận biết bằng $\text{Cu(OH)}_2/\text{NaOH}$ đun nóng tạo kết tủa đỏ gạch $\text{Cu}_2\text{O}$ (cầu nối sang glucose lớp 12) |
-| Phản ứng cộng $\text{HCN}$ và iodoform | Trình bày cơ chế trực quan cộng $\text{HCN}$ vào nhóm $>\text{C=O}$ phân cực và điều kiện tạo kết tủa vàng $\text{CHI}_3$ cho cả ethanal và methyl ketone | Phân biệt rất rõ: ethanal ($\text{CH}_3\text{CHO}$) là **aldehyde duy nhất** có phản ứng tạo iodoform; mọi aldehyde khác ($\text{HCHO}, \text{C}_2\text{H}_5\text{CHO}$) đều không có | Nhấn mạnh điều chế acetic acid bằng 3 phương pháp (lên men giấm từ ethanol, oxi hóa butane, và phương pháp hiện đại carbonylation methanol $\text{CH}_3\text{OH} + \text{CO} \xrightarrow{\text{xt}, t^\circ}$) |
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Đồng phân, nhiệt độ sôi, phổ IR và khử chọn lọc" badge="3 ví dụ"}
 
-### Mục tiêu đầu ra cần đạt
+### Hiểu gốc vấn đề
 
-1. Gọi đúng tên IUPAC và tên thông thường của aldehyde, ketone và carboxylic acid phổ biến; viết đúng đồng phân cấu tạo và so sánh được nhiệt độ sôi giữa 5 họ chất hữu cơ ($\text{Alkane} < \text{Ether} < \text{Aldehyde/Ketone} < \text{Alcohol} < \text{Carboxylic acid}$).
-2. Viết thành thạo 4 phản ứng lõi của hợp chất carbonyl: khử bằng $\text{NaBH}_4/\text{LiAlH}_4$, cộng $\text{HCN}$, oxi hóa aldehyde bằng Tollens / $\text{Cu(OH)}_2/\text{OH}^-$ / nước $\text{Br}_2$, và phản ứng tạo iodoform ($\text{CHI}_3$).
-3. Trình bày đầy đủ tính acid của carboxylic acid và các yếu tố làm tăng hiệu suất phản ứng ester hóa thuận nghịch theo nguyên lý Le Chatelier (tăng nồng độ 1 chất đầu, dùng $\text{H}_2\text{SO}_4$ đặc hút nước, chưng cất tách liên tục ester sinh ra).
-4. Giải thành thạo các bài toán định lượng trọng tâm: phản ứng tráng bạc (nhận diện bẫy tỷ lệ $1:4$ của $\text{HCHO}$ và trường hợp acid $\text{HCOOH}$ cũng tráng bạc!), bài toán chuẩn độ giấm ăn / tính độ acid, và bài toán hiệu suất + hằng số cân bằng $K_C$ của phản ứng ester hóa.
+Khi xếp thứ tự nhiệt độ sôi của các hợp chất hữu cơ có phân tử khối xấp xỉ nhau, em chỉ cần kiểm tra khả năng tạo **liên kết hydrogen** giữa các phân tử cùng loại:
+- **Alkane:** Không phân cực, thấp nhất.
+- **Aldehyde và Ketone:** Có nhóm $\text{C=O}$ phân cực nên hút nhau mạnh hơn alkane, nhưng vì **không có nguyên tử H gắn với O** nên chúng **không tự tạo được liên kết hydrogen với nhau** $\Rightarrow$ sôi cao hơn alkane nhưng **thấp hơn hẳn alcohol** cùng phân tử khối (dù vẫn tan tốt trong nước vì nước có H linh động để tạo liên kết hydrogen với O của nhóm $\text{C=O}$).
+- **Carboxylic acid:** Tạo được cặp **liên kết hydrogen vòng đôi (dimer)** cực bền giữa hai phân tử đối mặt nhau nên có nhiệt độ sôi **cao nhất**.
 
-## 2. Cây phân dạng bài tập đầy đủ
+Khi đếm đồng phân aldehyde $\text{R-CHO}$ hay carboxylic acid $\text{R-COOH}$ no, đơn chức, mạch hở có $n$ nguyên tử C, vì nhóm chức đã cố định ở đầu mạch (chiếm $1\text{ C}$), số đồng phân bằng đúng số đồng phân của gốc alkyl $\text{C}_{n-1}\text{H}_{2n-1}-$ ($1, 1, 2, 4, 8$ tương ứng $\text{C}_1, \text{C}_2, \text{C}_3, \text{C}_4, \text{C}_5$ của gốc).
 
-### Dạng 1: Danh pháp, đồng phân, nhiệt độ sôi và đọc phổ IR của Carbonyl / Carboxylic acid
+#### Ví dụ 1 (Khởi động - Dễ)
 
-- **Dạng 1.1: Viết đồng phân cấu tạo và gọi tên IUPAC (NB - TH).**
-  - *Dấu hiệu nhận biết.* Đếm đồng phân $\text{C}_4\text{H}_8\text{O}$ (2 aldehyde + 1 ketone = 3 hợp chất carbonyl), $\text{C}_5\text{H}_{10}\text{O}$ (4 aldehyde + 3 ketone = 7 hợp chất carbonyl), đồng phân carboxylic acid của $\text{C}_4\text{H}_8\text{O}_2$ (2 chất) và $\text{C}_5\text{H}_{10}\text{O}_2$ (4 chất).
-  - *Cốt lõi.* Đếm nhanh đồng phân theo số gốc hydrocarbon: số đồng phân aldehyde $\text{R-CHO}$ (hay acid $\text{R-COOH}$) no đơn chức có $n$ nguyên tử C bằng đúng số đồng phân gốc alkyl $\text{C}_{n-1}\text{H}_{2n-1}-$ (ghi nhớ dãy số gốc alkyl thần thánh: $\text{C}_1: 1$, $\text{C}_2: 1$, $\text{C}_3: 2$, $\text{C}_4: 4$, $\text{C}_5: 8$).
-- **Dạng 1.2: Nhận diện phổ IR và so sánh nhiệt độ sôi (TH - VD).**
-  - *Dấu hiệu nhận biết.* Cho 3 đồng phân $\text{C}_3\text{H}_6\text{O}$ (propanal, acetone, prop-2-en-1-ol) hoặc $\text{C}_3\text{H}_6\text{O}_2$ (propanoic acid, methyl acetate) kèm phổ IR.
-  - *Cốt lõi.* Phổ IR phân tách hoàn hảo 4 nhóm: Aldehyde có $\text{C=O}$ ($1740 \text{ đến } 1720$) + **cặp mũi $\text{C-H}$ ($2830/2720$)**; Ketone có $\text{C=O}$ ($1720 \text{ đến } 1700$) không có cặp $2830/2720$; Carboxylic acid có $\text{C=O}$ + **dải bè rất rộng $\text{O-H}$ ($3300 \text{ đến } 2500$)**; Alcohol có peak tù rộng $\text{O-H}$ ($3600 \text{ đến } 3200$) và không có $\text{C=O}$.
+**Bài toán.** Sắp xếp 4 hợp chất hữu cơ có phân tử khối xấp xỉ nhau sau đây theo chiều tăng dần nhiệt độ sôi: butane ($\text{C}_4\text{H}_{10}, M = 58$), propanal ($\text{CH}_3\text{CH}_2\text{CHO}, M = 58$), propan-1-ol ($\text{CH}_3\text{CH}_2\text{CH}_2\text{OH}, M = 60$) và ethanoic acid ($\text{CH}_3\text{COOH}, M = 60$).
 
-### Dạng 2: Nhận biết hóa học (Tollens, $\text{Cu(OH)}_2$, Iodoform, $\text{NaHCO}_3$)
+:::step-walkthrough
+::step{number="1" title="Phân chia hai nhóm không tạo và có tạo liên kết hydrogen"}
+- `butane` và `propanal` đều không có nhóm $-\text{OH}$ nên không tự tạo liên kết hydrogen với nhau. Trong đó `propanal` có nhóm carbonyl $\text{C=O}$ phân cực nên có tương tác lưỡng cực mạnh hơn `butane`.
+- `propan-1-ol` và `ethanoic acid` đều tạo liên kết hydrogen liên phân tử nên nhiệt độ sôi vượt trội.
+::
+::step{number="2" title="So sánh hai chất có liên kết hydrogen và chốt thứ tự"}
+`ethanoic acid` tạo được liên kết hydrogen dạng vòng đôi (dimer) bền hơn chuỗi liên kết hydrogen của `propan-1-ol`.
+Thứ tự tăng dần nhiệt độ sôi:
+$$\text{C}_4\text{H}_{10} < \text{CH}_3\text{CH}_2\text{CHO} < \text{CH}_3\text{CH}_2\text{CH}_2\text{OH} < \text{CH}_3\text{COOH}.$$
+::
+:::
 
-- **Dạng 2.1: Phân biệt aldehyde, ketone, alcohol, phenol và carboxylic acid bằng thuốc thử chọn lọc (NB - TH).**
-  - *Dấu hiệu nhận biết.* Cho 4 lọ mất nhãn ($\text{CH}_3\text{CHO}$, $\text{CH}_3\text{COCH}_3$, $\text{CH}_3\text{COOH}$, $\text{C}_2\text{H}_5\text{OH}$) yêu cầu chọn bộ thuốc thử tối thiểu.
-  - *Cốt lõi.*
-    - **Quỳ tím** hoặc **$\text{NaHCO}_3$** (sủi bọt $\text{CO}_2$): lọc ngay Carboxylic acid ($\text{CH}_3\text{COOH}$).
-    - **Thuốc thử Tollens** (gương bạc) hoặc **$\text{Cu(OH)}_2/\text{OH}^-, t^\circ$** (kết tủa đỏ gạch $\text{Cu}_2\text{O}$): lọc Aldehyde (chú ý $\text{HCOOH}$ cũng cho kết tủa gương bạc!).
-    - **$\text{I}_2/\text{NaOH}$** (kết tủa vàng tươi $\text{CHI}_3$ có mùi sát trùng đặc trưng): lọc methyl ketone ($\text{CH}_3\text{COCH}_3$, $\text{CH}_3\text{COC}_2\text{H}_5$) khỏi pentan-3-one ($\text{C}_2\text{H}_5\text{COC}_2\text{H}_5$) và lọc $\text{CH}_3\text{CHO}$ khỏi $\text{HCHO}, \text{C}_2\text{H}_5\text{CHO}$!
-- **Dạng 2.2: Phân biệt 2 phản ứng của $\text{Cu(OH)}_2$ (ở nhiệt độ thường vs đun nóng) (TH - VD).**
-  - *Dấu hiệu nhận biết.* Cho $\text{Cu(OH)}_2$ trong môi trường kiềm vào từng ống nghiệm chứa glycerol, acetic acid, ethanal, acetone ở nhiệt độ thường rồi đun nóng.
-  - *Cốt lõi.* Ở nhiệt độ thường: $\text{CH}_3\text{COOH}$ hòa tan $\text{Cu(OH)}_2$ tạo dung dịch **xanh lam nhạt** (phản ứng acid-base tạo $(\text{CH}_3\text{COO})_2\text{Cu}$); glycerol tạo phức **xanh lam thẫm**. Khi đun nóng: ống nghiệm chứa $\text{CH}_3\text{CHO}$ xuất hiện **kết tủa đỏ gạch $\text{Cu}_2\text{O}$**; acetone không có hiện tượng.
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-### Dạng 3: Bài toán phản ứng tráng bạc (Tollens) và phản ứng trung hòa Carboxylic acid
+**Bài toán.** Đếm tất cả các đồng phân cấu tạo hợp chất carbonyl (gồm aldehyde và ketone) mạch hở ứng với công thức phân tử $\text{C}_5\text{H}_{10}\text{O}$, và gọi tên thay thế IUPAC của các đồng phân ketone tìm được.
 
-- **Dạng 3.1: Định danh aldehyde qua tỷ lệ $T = \frac{n_{\text{Ag}}}{n_{\text{aldehyde}}}$ (TH - VD).**
-  - *Dấu hiệu nhận biết.* Cho $n$ mol aldehyde đơn chức (hoặc hỗn hợp 2 aldehyde đồng đẳng kế tiếp) tráng bạc dư thu được $m$ gam $\text{Ag}$.
-  - *Cốt lõi.*
-    - Nếu $T = 2$: aldehyde đơn chức $\text{R-CHO}$ ($\text{R} \neq \text{H}$).
-    - Nếu $T = 4$: chỉ có thể là **$\text{HCHO}$** (nếu đơn chức) hoặc aldehyde 2 chức ($\text{OHC-R-CHO}$).
-    - Nếu $2 < T < 4$ với hỗn hợp 2 aldehyde đơn chức: **chắc chắn có $\text{HCHO}$** (vì $\text{HCHO} \rightarrow 4\text{Ag}$, còn $\text{RCHO} \rightarrow 2\text{Ag}$)!
-- **Dạng 3.2: Bài toán tính acid, muối carboxylate, chuẩn độ giấm ăn và lên men giấm (TH - VD).**
-  - *Dấu hiệu nhận biết.* Cho carboxylic acid tác dụng với $\text{NaOH}$, $\text{NaHCO}_3$, $\text{Na}_2\text{CO}_3$ hoặc kim loại; tìm khối lượng muối khan, xác định công thức acid từ khối lượng muối tăng.
-  - *Cốt lõi.* Dùng tăng giảm khối lượng tức thời cho nhóm $-\text{COOH} \rightarrow -\text{COONa}$ ($\Delta M = 23 - 1 = +22\text{ g/mol}$) hoặc $-\text{COOK}$ ($\Delta M = 39 - 1 = +38\text{ g/mol}$):
-    $$n_{-\text{COOH}} = n_{\text{NaOH}} = \frac{m_{\text{muối}} - m_{\text{acid}}}{22}$$
-    Với bài lên men giấm ($\text{C}_2\text{H}_5\text{OH} + \text{O}_2 \xrightarrow{\text{men giấm}} \text{CH}_3\text{COOH} + \text{H}_2\text{O}$), chú ý nếu phản ứng chưa hoàn toàn thì dung dịch thu được chứa cả **acetic acid, ethanol dư và nước**.
+:::step-walkthrough
+::step{number="1" title="Đếm đồng phân aldehyde R-CHO"}
+Với $\text{R-CHO}$ ($k = 1$, gốc R là $-\text{C}_4\text{H}_9$ no), gốc butyl có **4 đồng phân** (mạch 4C thẳng gắn ở C1 hoặc C2; mạch 3C có 1 nhánh gắn ở C đầu hoặc C giữa). Do đó có **4 aldehyde**: `pentanal`, `2-methylbutanal`, `3-methylbutanal`, `2,2-dimethylpropanal`.
+::
+::step{number="2" title="Đếm và gọi tên IUPAC các đồng phân ketone R-CO-R'"}
+Nhóm $>\text{C=O}$ nằm giữa 4 nguyên tử C còn lại (chia theo cặp nhánh hai bên là $1+3$ hoặc $2+2$):
+- Bên 1C, bên 3C thẳng: $\text{CH}_3\text{-CO-CH}_2\text{CH}_2\text{CH}_3$ (**`pentan-2-one`**).
+- Bên 1C, bên 3C nhánh: $\text{CH}_3\text{-CO-CH(CH}_3)_2$ (**`3-methylbutan-2-one`**).
+- Hai bên 2C: $\text{CH}_3\text{CH}_2\text{-CO-CH}_2\text{CH}_3$ (**`pentan-3-one`**).
+Tổng cộng có $4 + 3 = \mathbf{7}$ đồng phân hợp chất carbonyl.
+::
+:::
 
-### Dạng 4: Phản ứng ester hóa (Hiệu suất, hằng số cân bằng $K_C$ và thí nghiệm điều chế ethyl acetate)
+#### Ví dụ 3 (Thử thách - Khó)
 
-- **Dạng 4.1: Tính khối lượng ester, hiệu suất phản ứng và hằng số cân bằng $K_C$ (TH - VD).**
-  - *Dấu hiệu nhận biết.* Đun nóng $m_1$ gam acid $\text{RCOOH}$ với $m_2$ gam alcohol $\text{R}'\text{OH}$ ($\text{H}_2\text{SO}_4$ đặc xúc tác) thu được $m_3$ gam ester $\text{RCOOR}'$.
-  - *Cốt lõi.* Luôn kiểm tra **chất nào có số mol nhỏ hơn** (tỷ lệ $1:1$) để tính hiệu suất theo chất hết trước! Khi tính $K_C = \frac{n_{\text{ester}} \cdot n_{\text{H}_2\text{O}}}{n_{\text{acid còn}} \cdot n_{\text{alcohol còn}}}$, tổng số mol hai vế bằng nhau nên thể tích dung dịch $V$ tự triệt tiêu hoàn toàn.
-- **Dạng 4.2: Phân tích thí nghiệm điều chế ethyl acetate trong phòng thí nghiệm (VD - VDC).**
-  - *Dấu hiệu nhận biết.* Sơ đồ ống nghiệm đun hỗn hợp $\text{CH}_3\text{COOH} + \text{C}_2\text{H}_5\text{OH} + \text{H}_2\text{SO}_4$ đặc, ống dẫn hơi sang ống nghiệm hứng ngâm trong cốc nước đá, sau đó rót thêm dung dịch **$\text{NaCl}$ bão hòa** (và rửa bằng $\text{NaHCO}_3$ nếu cần tinh chế).
-  - *Cốt lõi.* Vai trò của 4 chi tiết kinh điển: (1) $\text{H}_2\text{SO}_4$ đặc vừa là **xúc tác** vừa **hút nước** làm cân bằng dịch chuyển theo chiều thuận; (2) Nước đá làm lạnh ngưng tụ hơi ester; (3) Dung dịch $\text{NaCl}$ bão hòa làm tăng khối lượng riêng lớp nước và giảm độ tan của ester, giúp ethyl acetate **tách thành lớp lỏng nhẹ nổi lên trên** mùi thơm dễ chịu; (4) Không đun sôi hỗn hợp quá mạnh ở nhiệt độ cao để tránh tạo ether, ethylene và làm bay hơi mất acid/alcohol chưa kịp phản ứng.
+**Bài toán.**
+1. Ba đồng phân $\text{C}_3\text{H}_6\text{O}$ gồm propanal ($\text{CH}_3\text{CH}_2\text{CHO}$), propanone ($\text{CH}_3\text{COCH}_3$) và prop-2-en-1-ol ($\text{CH}_2\text{=CH-CH}_2\text{OH}$) cho ba phổ IR có tín hiệu đặc trưng khác nhau: (1) có peak bầu tù ở $3350\text{ cm}^{-1}$, không có peak ở $1750$ đến $1700\text{ cm}^{-1}$; (2) có peak nhọn mạnh ở $1725\text{ cm}^{-1}$ và cặp mũi ở $2820/2720\text{ cm}^{-1}$; (3) có peak nhọn mạnh ở $1715\text{ cm}^{-1}$, không có tín hiệu ở $2820/2720\text{ cm}^{-1}$ và trên $3200\text{ cm}^{-1}$. Hãy ghép đúng từng phổ.
+2. Khi khử $\text{CH}_2\text{=CH-CHO}$ bằng $\text{NaBH}_4$ so với khi khử bằng $\text{H}_2$ dư (xúc tác Ni, $t^\circ$), sản phẩm thu được khác nhau thế nào?
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+:::method-compare
+::method-tab{title="Góc nhìn 1: Lọc 3 đồng phân qua 2 vùng phổ IR"}
+- **Phổ (1):** Không có mũi nhọn $\text{C=O}$ quanh $1720\text{ cm}^{-1}$, có peak bầu $\text{O-H}$ ở $3350\text{ cm}^{-1}$ $\Rightarrow$ **`prop-2-en-1-ol`**.
+- **Phổ (2):** Có $\text{C=O}$ ($1725\text{ cm}^{-1}$) kèm cặp mũi $\text{C-H}$ đặc trưng của nhóm $-\text{CHO}$ ($2820/2720\text{ cm}^{-1}$) $\Rightarrow$ **`propanal`**.
+- **Phổ (3):** Có $\text{C=O}$ ($1715\text{ cm}^{-1}$) nhưng vắng cả $-\text{OH}$ lẫn cặp mũi $\text{C-H}$ của aldehyde $\Rightarrow$ **`propanone`** (acetone).
+::
+::method-tab{title="Góc nhìn 2: Tính chọn lọc của chất khử NaBH4 so với H2/Ni"}
+Phân tử $\text{CH}_2\text{=CH-CHO}$ có tới hai nối đôi là $\text{C=C}$ (không phân cực) và $\text{C=O}$ (phân cực mạnh):
+- Với **$\text{H}_2$ dư ($\text{Ni}, t^\circ$):** $\text{H}_2$ cộng vào **cả hai** liên kết đôi $\text{C=C}$ và $\text{C=O}$ tạo ra alcohol no là $\text{CH}_3\text{-CH}_2\text{-CH}_2\text{OH}$ (`propan-1-ol`).
+- Với **$\text{NaBH}_4$:** Tác nhân này chỉ tấn công chọn lọc vào nối đôi phân cực $\text{C=O}$ mà **giữ nguyên** nối đôi $\text{C=C}$ (cũng như vòng benzene), tạo ra alcohol không no là $\text{CH}_2\text{=CH-CH}_2\text{OH}$ (`prop-2-en-1-ol`).
+::
+:::
 
-### Bài toán mẫu 1: Hỗn hợp hai aldehyde đồng đẳng kế tiếp tráng bạc (nhận diện bẫy $\text{HCHO}$)
+::::
 
-**Đề bài.** Cho $0,10\text{ mol}$ hỗn hợp X gồm hai aldehyde no, đơn chức, mạch hở là đồng đẳng kế tiếp nhau tác dụng hoàn toàn với lượng dư thuốc thử Tollens ($[\text{Ag(NH}_3)_2]\text{OH}$) đun nóng nhẹ thu được $28,08\text{ g}$ kết tủa bạc. Xác định công thức cấu tạo, tên IUPAC và phần trăm khối lượng của mỗi aldehyde trong hỗn hợp X.
+::::problem-type-tab{title="Dạng 2: Nhận biết hóa học (Tollens, Cu(OH)2, Iodoform, NaHCO3)" badge="3 ví dụ"}
 
-#### Cách 1: Lập tỷ lệ mol bạc $\rightarrow$ Biện luận trường hợp đặc biệt $\text{HCHO}$ $\rightarrow$ Giải hệ phương trình (chuẩn tự luận)
+### Hiểu gốc vấn đề
 
-- Tính số mol $\text{Ag}$: $n_{\text{Ag}} = \frac{28,08}{108} = 0,26\text{ mol}$.
-- Lập tỷ số trung bình: $T = \frac{n_{\text{Ag}}}{n_X} = \frac{0,26}{0,10} = 2,6$.
-- Nhận xét: Các aldehyde no, đơn chức dạng $\text{R-CHO}$ ($\text{R} \neq \text{H}$) đều cho tỷ lệ $1\text{ mol} \rightarrow 2\text{ mol Ag}$, riêng methanal ($\text{HCHO}$) cho tỷ lệ $1\text{ mol} \rightarrow 4\text{ mol Ag}$:
-  $$\text{HCHO} + 4[\text{Ag(NH}_3)_2]\text{OH} \xrightarrow{t^\circ} (\text{NH}_4)_2\text{CO}_3 + 4\text{Ag}\downarrow + 6\text{NH}_3 + 2\text{H}_2\text{O}$$
-- Vì $2 < 2,6 < 4$ nên trong X chắc chắn phải có **$\text{HCHO}$** (methanal). Do hai aldehyde đồng đẳng kế tiếp nhau, chất còn lại bắt buộc là **$\text{CH}_3\text{CHO}$** (ethanal).
+Đừng cố học thuộc bảng hiện tượng như một cái máy; hãy nhớ đúng bản chất phản ứng của bốn thuốc thử vàng:
+1. **$\text{NaHCO}_3$ (hoặc quỳ tím):** Chỉ có carboxylic acid đủ mạnh để sủi bọt khí $\text{CO}_2$ và làm quỳ hóa đỏ.
+2. **Thuốc thử Tollens ($[\text{Ag(NH}_3)_2]\text{OH}, t^\circ$ nhẹ) hoặc $\text{Cu(OH)}_2/\text{OH}^-$ đun nóng:** Dùng để tìm nhóm $-\text{CHO}$ (tạo gương bạc sáng hoặc kết tủa đỏ gạch $\text{Cu}_2\text{O}$). Nhớ một ngoại lệ cực quan trọng: **formic acid ($\text{HCOOH}$)** và muối/ester của nó cũng giấu một nhóm $-\text{CHO}$ ở bên trái cấu trúc $\text{H-C(=O)-O}-$ nên vẫn cho phản ứng tráng bạc!
+3. **Phản ứng iodoform ($\text{I}_2/\text{NaOH}$):** Chỉ những phân tử mang cụm **$\text{CH}_3\text{-CO}-$** (tức mọi methyl ketone $\text{CH}_3\text{COR}$ và **duy nhất một aldehyde là $\text{CH}_3\text{CHO}$**) mới cắt mạch tạo kết tủa vàng tươi $\text{CHI}_3$. Các chất không có cụm này (như $\text{HCHO}, \text{C}_2\text{H}_5\text{CHO}$ hay `pentan-3-one` $\text{C}_2\text{H}_5\text{COC}_2\text{H}_5$) đều không tạo $\text{CHI}_3$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Nêu một thuốc thử đơn giản để phân biệt nhanh từng cặp chất lỏng mất nhãn sau và cho biết hiện tượng quan sát được:
+1. Ethanal ($\text{CH}_3\text{CHO}$) và propanone ($\text{CH}_3\text{COCH}_3$).
+2. Pentan-2-one ($\text{CH}_3\text{COCH}_2\text{CH}_2\text{CH}_3$) và pentan-3-one ($\text{CH}_3\text{CH}_2\text{COCH}_2\text{CH}_3$).
+3. Ethanoic acid ($\text{CH}_3\text{COOH}$) và ethanol ($\text{C}_2\text{H}_5\text{OH}$).
+
+:::step-walkthrough
+::step{number="1" title="Phân biệt cặp 1 và cặp 2"}
+- **Cặp 1:** Dùng **thuốc thử Tollens** (đun cách thủy nhẹ): $\text{CH}_3\text{CHO}$ tạo lớp bạc sáng bóng bám thành ống nghiệm; $\text{CH}_3\text{COCH}_3$ không phản ứng.
+- **Cặp 2:** Dùng **$\text{I}_2$ trong dung dịch $\text{NaOH}$**: `pentan-2-one` có nhóm $\text{CH}_3\text{-CO}-$ nên xuất hiện **kết tủa màu vàng ($\text{CHI}_3$)**; `pentan-3-one` không có nhóm $\text{CH}_3\text{-CO}-$ nên không tạo kết tủa vàng.
+::
+::step{number="2" title="Phân biệt cặp 3"}
+- **Cặp 3:** Dùng **quỳ tím** (hoặc dung dịch $\text{NaHCO}_3$): $\text{CH}_3\text{COOH}$ làm quỳ tím hóa đỏ (hoặc sủi bọt khí $\text{CO}_2$ với $\text{NaHCO}_3$); $\text{C}_2\text{H}_5\text{OH}$ không đổi màu quỳ tím và không sủi bọt khí.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Chỉ dùng **một thuốc thử duy nhất** là kết tủa $\text{Cu(OH)}_2$ trong môi trường kiềm, hãy trình bày cách nhận biết 4 dung dịch riêng biệt mất nhãn sau: glycerol ($\text{C}_3\text{H}_5(\text{OH})_3$), acetic acid ($\text{CH}_3\text{COOH}$), ethanal ($\text{CH}_3\text{CHO}$) và propanone ($\text{CH}_3\text{COCH}_3$).
+
+:::step-walkthrough
+::step{number="1" title="Quan sát ở nhiệt độ thường"}
+Cho $\text{Cu(OH)}_2$ (trong $\text{NaOH}$ hoặc $\text{Cu(OH)}_2$ mới điều chế) vào 4 mẫu thử ở nhiệt độ thường:
+- Mẫu hòa tan kết tủa tạo dung dịch **xanh lam thẫm**: là **glycerol** (phức polyalcohol).
+- Mẫu hòa tan kết tủa tạo dung dịch **xanh lam nhạt** (phản ứng acid-base tạo $(\text{CH}_3\text{COO})_2\text{Cu}$): là **acetic acid**.
+- Hai mẫu còn lại chưa hòa tan $\text{Cu(OH)}_2$ ở nhiệt độ thường là ethanal và propanone.
+::
+::step{number="2" title="Đun nóng hai mẫu còn lại"}
+Đun nóng nhẹ hai ống nghiệm chưa phản ứng:
+- Ống nghiệm xuất hiện **kết tủa đỏ gạch ($\text{Cu}_2\text{O}$)**: là **ethanal** ($\text{CH}_3\text{CHO}$).
+- Ống nghiệm không có kết tủa đỏ gạch: là **propanone** ($\text{CH}_3\text{COCH}_3$).
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Đúng/Sai theo cấu trúc THPT mới).** Xét tính đúng sai của bốn phát biểu sau:
+- a) Chỉ những hợp chất hữu cơ thuộc loại aldehyde mới tham gia phản ứng tráng bạc với thuốc thử Tollens.
+- b) Tất cả các aldehyde và ketone đều cho kết tủa vàng $\text{CHI}_3$ khi đun nóng với $\text{I}_2$ trong $\text{NaOH}$.
+- c) Khi làm thí nghiệm tráng bạc trong ống nghiệm, cần đun cách thủy nhẹ ở $60^\circ\text{C}$ đến $70^\circ\text{C}$ và giữ yên ống nghiệm thay vì đun sôi mạnh và lắc liên tục.
+- d) Khi đun nóng ethanol với $\text{I}_2/\text{NaOH}$ vẫn xuất hiện kết tủa vàng $\text{CHI}_3$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Kiểm tra cấu trúc nhóm chức và thao tác thực nghiệm"}
+- Ý a) Sai. Formic acid ($\text{HCOOH}$), muối formate và ester formate đều chứa nhóm $\text{H-C(=O)}-$ nên vẫn tham gia phản ứng tráng bạc.
+- Ý b) Sai. $\text{HCHO}$, $\text{C}_2\text{H}_5\text{CHO}$ hay `pentan-3-one` không có nhóm $\text{CH}_3\text{-CO}-$ nên không tạo iodoform.
+- Ý c) Đúng. Nếu đun sôi mạnh và lắc ống nghiệm, bạc tạo thành sẽ vón thành bột đen xám lơ lửng chứ không bám thành lớp gương sáng mịn lên thành ống.
+- Ý d) Đúng (xem giải thích cơ chế hai bước ở góc nhìn bên cạnh).
+::
+::method-tab{title="Góc nhìn 2: Vì sao ethanol (CH3CH2OH) cũng cho phản ứng iodoform?"}
+Trong dung dịch $\text{I}_2/\text{NaOH}$, bản thân $\text{I}_2$ trong kiềm đóng vai trò chất oxi hóa nhẹ chuyển hóa nhóm $\text{CH}_3\text{-CH(OH)}-$ (có ở ethanol hoặc propan-2-ol) thành nhóm $\text{CH}_3\text{-CO}-$ (tạo ra $\text{CH}_3\text{CHO}$ hoặc $\text{CH}_3\text{COCH}_3$ ngay trong ống nghiệm). Sau đó phân tử vừa sinh ra lập tức tham gia phản ứng tạo kết tủa vàng $\text{CHI}_3$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Bài toán phản ứng tráng bạc và tính acid Carboxylic" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi gặp bài toán tráng bạc cho lượng kết tủa $\text{Ag}$, bước đầu tiên em nên làm luôn là tính tỷ số $T = \frac{n_{\text{Ag}}}{n_{\text{aldehyde}}}$:
+- Mọi aldehyde đơn chức dạng $\text{R-CHO}$ (với $\text{R} \neq \text{H}$) chỉ có 1 nhóm $-\text{CHO}$ ở một đầu nên luôn cho đúng tỷ lệ **$1 : 2\text{ Ag}$** ($T = 2$).
+- Riêng **methanal ($\text{HCHO}$)** nhìn ở đầu trái hay đầu phải đều thấy nhóm $-\text{CHO}$, nên nó bị oxi hóa trọn vẹn lên muối carbonate $(\text{NH}_4)_2\text{CO}_3$ và giải phóng tới **$4\text{ Ag}$** ($T = 4$).
+- Vì vậy nếu hỗn hợp 2 aldehyde **đơn chức** cho tỷ số nằm giữa $2 < T < 4$, không cần đoán mò, em khẳng định ngay trong hỗn hợp **chắc chắn có $\text{HCHO}$**.
+
+Với phản ứng trung hòa carboxylic acid bằng $\text{NaOH}$, khi nhóm $-\text{COOH}$ biến thành muối $-\text{COONa}$, nguyên tử $\text{H}$ ($M = 1$) ra đi và ion $\text{Na}^+$ ($M = 23$) thế vào, làm khối lượng mỗi nhóm chức tăng đúng $23 - 1 = \mathbf{22\text{ g/mol}}$. Nhờ đó $n_{-\text{COOH}} = n_{\text{NaOH}} = \frac{m_{\text{muối}} - m_{\text{acid}}}{22}$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Cho $11{,}6\text{ g}$ một aldehyde no, đơn chức, mạch hở X tác dụng hoàn toàn với lượng dư thuốc thử Tollens đun nóng nhẹ, thu được $43{,}2\text{ g}$ kết tủa bạc. Xác định công thức cấu tạo và gọi tên IUPAC của X.
+
+:::step-walkthrough
+::step{number="1" title="Tính số mol Ag và xét hai khả năng tỷ lệ"}
+$n_{\text{Ag}} = \frac{43{,}2}{108} = 0{,}40\text{ mol}$.
+- Nếu X là $\text{HCHO}$ ($M = 30$), số mol X sẽ là $\frac{11{,}6}{30} \neq 0{,}10\text{ mol}$ (nếu là $\text{HCHO}$ thì $0{,}40\text{ mol Ag}$ chỉ cần $0{,}10\text{ mol HCHO} = 3{,}0\text{ g}$), nên loại $\text{HCHO}$.
+::
+::step{number="2" title="Tìm phân tử khối và tên chất khi tỷ lệ 1 : 2"}
+Với tỷ lệ $1 : 2$, $n_X = \frac{0{,}40}{2} = 0{,}20\text{ mol}$.
+$$M_X = \frac{11{,}6}{0{,}20} = 58\text{ g/mol}.$$
+Công thức tổng quát $\text{C}_n\text{H}_{2n}\text{O}$ cho $14n + 16 = 58 \Rightarrow n = 3$.
+Vậy X là **$\text{CH}_3\text{CH}_2\text{CHO}$** (**propanal**).
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trung hòa hoàn toàn $7{,}4\text{ g}$ một carboxylic acid no, đơn chức, mạch hở X bằng lượng vừa đủ dung dịch $\text{NaOH}$. Cô cạn cẩn thận dung dịch sau phản ứng thu được $9{,}6\text{ g}$ muối khan. Xác định công thức cấu tạo và tên IUPAC của X.
+
+:::step-walkthrough
+::step{number="1" title="Dùng phương pháp tăng giảm khối lượng tìm số mol acid"}
+Phản ứng: $\text{RCOOH} + \text{NaOH} \rightarrow \text{RCOONa} + \text{H}_2\text{O}$.
+Cứ $1\text{ mol}$ acid chuyển thành muối thì khối lượng rắn tăng thêm $23 - 1 = 22\text{ g}$:
+$$n_X = \frac{m_{\text{muối}} - m_{\text{acid}}}{22} = \frac{9{,}6 - 7{,}4}{22} = \frac{2{,}2}{22} = 0{,}10\text{ mol}.$$
+::
+::step{number="2" title="Tìm phân tử khối và công thức cấu tạo"}
+$$M_X = \frac{7{,}4}{0{,}10} = 74\text{ g/mol}.$$
+Với dạng $\text{R-COOH}$: $M_R + 45 = 74 \Rightarrow M_R = 29$ ($-\text{C}_2\text{H}_5$).
+Vậy X là **$\text{CH}_3\text{CH}_2\text{COOH}$** (**propanoic acid**).
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Cho $0{,}10\text{ mol}$ hỗn hợp X gồm hai aldehyde no, đơn chức, mạch hở là đồng đẳng kế tiếp nhau tác dụng hoàn toàn với lượng dư thuốc thử Tollens đun nóng nhẹ thu được $28{,}08\text{ g}$ kết tủa bạc. Xác định công thức cấu tạo, tên IUPAC và phần trăm khối lượng của mỗi aldehyde trong X.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Biện luận tỷ số mol bạc và giải hệ 2 ẩn"}
+- $n_{\text{Ag}} = \frac{28{,}08}{108} = 0{,}26\text{ mol}$.
+- Lập tỷ số trung bình: $T = \frac{n_{\text{Ag}}}{n_X} = \frac{0{,}26}{0{,}10} = 2{,}6$.
+- Vì hai aldehyde đều đơn chức và $2 < 2{,}6 < 4$, trong hỗn hợp X bắt buộc phải có **methanal ($\text{HCHO}$)** (tỷ lệ $1:4\text{ Ag}$). Vì là đồng đẳng kế tiếp nên chất còn lại chắc chắn là **ethanal ($\text{CH}_3\text{CHO}$)** (tỷ lệ $1:2\text{ Ag}$).
 - Đặt $n_{\text{HCHO}} = x$, $n_{\text{CH}_3\text{CHO}} = y$:
-  $$\begin{cases} x + y = 0,10 \\ 4x + 2y = 0,26 \end{cases} \Rightarrow x = 0,03\text{ mol}, \quad y = 0,07\text{ mol}$$
-- Tính phần trăm khối lượng:
-  - $m_{\text{HCHO}} = 0,03 \times 30 = 0,90\text{ g}$; $m_{\text{CH}_3\text{CHO}} = 0,07 \times 44 = 3,08\text{ g}$; tổng $m_X = 3,98\text{ g}$.
-  - $\%m_{\text{HCHO}} = \frac{0,90}{3,98} \times 100\% \approx 22,61\%$; $\%m_{\text{CH}_3\text{CHO}} \approx 77,39\%$.
+  $$\begin{cases} x + y = 0{,}10 \\ 4x + 2y = 0{,}26 \end{cases} \Rightarrow x = 0{,}03\text{ mol}, \quad y = 0{,}07\text{ mol}.$$
+- Khối lượng: $m_{\text{HCHO}} = 0{,}03 \times 30 = 0{,}90\text{ g}$; $m_{\text{CH}_3\text{CHO}} = 0{,}07 \times 44 = 3{,}08\text{ g}$ ($m_X = 3{,}98\text{ g}$).
+- Suy ra $\%m_{\text{HCHO}} = \frac{0{,}90}{3{,}98} \times 100\% \approx \mathbf{22{,}61\%}$; $\%m_{\text{CH}_3\text{CHO}} \approx \mathbf{77{,}39\%}$.
+::
+::method-tab{title="Góc nhìn 2: Quy tắc đường chéo quanh số Ag trung bình"}
+Ngay khi ra $T = 2{,}6 \in (2; 4)$ và chốt cặp $(\text{HCHO}, \text{CH}_3\text{CHO})$, dùng đường chéo giữa $4$ và $2$ quanh tâm $2{,}6$:
+$$\frac{n_{\text{HCHO}}}{n_{\text{CH}_3\text{CHO}}} = \frac{2{,}6 - 2}{4 - 2{,}6} = \frac{0{,}6}{1{,}4} = \frac{3}{7}.$$
+Không cần viết hệ phương trình, chia $0{,}10\text{ mol}$ theo tỷ lệ $3:7$ ra ngay $0{,}03\text{ mol}$ và $0{,}07\text{ mol}$, hoặc tính thẳng phần trăm khối lượng từ tỷ lệ $3:7$:
+$$\%m_{\text{HCHO}} = \frac{3 \times 30}{3 \times 30 + 7 \times 44} \times 100\% \approx \mathbf{22{,}61\%}.$$
+::
+:::
 
-#### Cách 2: Sơ đồ đường chéo theo số mol Ag trung bình (siêu nhanh trắc nghiệm)
+::::
 
-- Ngay khi tính $T = 2,6 \in (2; 4)$ $\Rightarrow$ chốt tức thì cặp $(\text{HCHO}, \text{CH}_3\text{CHO})$ và lập đường chéo giữa $4$ và $2$ quanh tâm $2,6$:
-  $$\frac{n_{\text{HCHO}}}{n_{\text{CH}_3\text{CHO}}} = \frac{2,6 - 2}{4 - 2,6} = \frac{0,6}{1,4} = \frac{3}{7}$$
-- Với tổng $0,10\text{ mol}$ chia $10$ phần: $n_{\text{HCHO}} = 0,03\text{ mol}$, $n_{\text{CH}_3\text{CHO}} = 0,07\text{ mol} \Rightarrow \%m_{\text{HCHO}} = \frac{3 \times 30}{3 \times 30 + 7 \times 44} \times 100\% \approx 22,61\%$.
-- **Khi nào dùng.** Cách 2 cực gọn cho trắc nghiệm vì không cần cả tổng số mol $0,10$ vẫn tính được ngay $\%m$ từ tỷ lệ $3:7$.
-- **Ưu điểm.** Không cần viết hệ phương trình và không thể quên trường hợp $\text{HCHO}$ vì phép tính $T = n_{\text{Ag}} / n_X$ luôn nằm ở dòng đầu tiên.
-- **Giới hạn dễ sai.** Nếu đề bài **không cho trước là đơn chức** mà chỉ cho "1 aldehyde mạch hở X thu được $T = 4$", học sinh phải xét thêm trường hợp aldehyde 2 chức như $(\text{CHO})_2$ (ethanedial) chứ không vội kết luận duy nhất $\text{HCHO}$!
+::::problem-type-tab{title="Dạng 4: Phản ứng ester hóa, cân bằng KC và thí nghiệm ethyl acetate" badge="3 ví dụ"}
 
-### Bài toán mẫu 2: Hiệu suất phản ứng ester hóa và hằng số cân bằng $K_C$
+### Hiểu gốc vấn đề
 
-**Đề bài.** Đun hồi lưu hỗn hợp gồm $15,0\text{ g}$ acetic acid ($\text{CH}_3\text{COOH}$) và $18,4\text{ g}$ ethanol ($\text{C}_2\text{H}_5\text{OH}$) có mặt $\text{H}_2\text{SO}_4$ đặc làm xúc tác cho đến khi hệ đạt trạng thái cân bằng, thu được $17,6\text{ g}$ ethyl acetate ($\text{CH}_3\text{COOC}_2\text{H}_5$).
+Phản ứng ester hóa giữa carboxylic acid và alcohol là một **phản ứng thuận nghịch** điển hình:
+$$\text{CH}_3\text{COOH} + \text{C}_2\text{H}_5\text{OH} \xrightleftharpoons[\text{H}_2\text{SO}_4\text{ đặc}, t^\circ]{} \text{CH}_3\text{COOC}_2\text{H}_5 + \text{H}_2\text{O}.$$
+
+Vì phản ứng thuận nghịch nên nó nối thẳng về hai quy luật của Chương 1 Hóa 11:
+1. **Hiệu suất phản ứng ($H\%$):** Với tỷ lệ phản ứng $1 : 1$, hiệu suất luôn phải tính theo **chất có số mol ban đầu nhỏ hơn** (chất hết trước nếu hiệu suất đạt $100\%$).
+2. **Cách đẩy cân bằng sang phải (Le Chatelier):** Để thu nhiều ester hơn, người ta dùng $\text{H}_2\text{SO}_4$ đặc vừa làm **xúc tác** vừa **hút nước** sinh ra, hoặc tăng dư nồng độ một chất đầu, hoặc chưng cất tách liên tục ester dễ bay hơi ra khỏi bình. Còn khi tính hằng số cân bằng $K_C = \frac{n_{\text{ester}} \cdot n_{\text{H}_2\text{O}}}{n_{\text{acid cb}} \cdot n_{\text{alcohol cb}}}$, vì tổng hệ số hai vế bằng nhau ($1+1 = 1+1$) nên thể tích $V$ tự triệt tiêu hoàn toàn nếu nguyên liệu ban đầu khan.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Trong thí nghiệm điều chế ethyl acetate từ acetic acid và ethanol, người ta đun nóng nhẹ hỗn hợp phản ứng có $\text{H}_2\text{SO}_4$ đặc, dẫn hơi sang ống nghiệm hứng ngâm trong cốc nước đá, rồi thêm vào ống nghiệm hứng một ít dung dịch $\text{NaCl}$ bão hòa. Nêu vai trò của (a) $\text{H}_2\text{SO}_4$ đặc, (b) cốc nước đá và (c) dung dịch $\text{NaCl}$ bão hòa.
+
+:::step-walkthrough
+::step{number="1" title="Vai trò của H2SO4 đặc và cốc nước đá"}
+- **$\text{H}_2\text{SO}_4$ đặc:** Vừa đóng vai trò **chất xúc tác** tăng tốc độ phản ứng, vừa có tính **háo nước** hấp thụ bớt $\text{H}_2\text{O}$ sinh ra để kéo cân bằng ester hóa dịch chuyển theo chiều thuận.
+- **Cốc nước đá:** Làm lạnh nhanh để ngưng tụ hoàn toàn hơi ethyl acetate (và một phần hơi chất đầu bay sang) thành chất lỏng.
+::
+::step{number="2" title="Vai trò của dung dịch NaCl bão hòa"}
+Dung dịch $\text{NaCl}$ bão hòa **không phải xúc tác** và không phản ứng với ester; nó làm tăng khối lượng riêng và tăng độ phân cực của lớp nước phía dưới, đồng thời **giảm độ tan** của ethyl acetate trong nước, giúp ethyl acetate tách rõ thành một lớp chất lỏng nhẹ nổi lên trên (có mùi thơm dễ chịu).
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Đun nóng $12{,}0\text{ g}$ acetic acid ($\text{CH}_3\text{COOH}$) với $13{,}8\text{ g}$ ethanol ($\text{C}_2\text{H}_5\text{OH}$) có mặt $\text{H}_2\text{SO}_4$ đặc làm xúc tác. Sau phản ứng thu được $10{,}56\text{ g}$ ethyl acetate ($\text{CH}_3\text{COOC}_2\text{H}_5$). Tính hiệu suất phản ứng ester hóa.
+
+:::step-walkthrough
+::step{number="1" title="So sánh số mol hai chất đầu để tìm chất hết trước"}
+- $n_{\text{CH}_3\text{COOH}} = \frac{12{,}0}{60} = 0{,}20\text{ mol}$.
+- $n_{\text{C}_2\text{H}_5\text{OH}} = \frac{13{,}8}{46} = 0{,}30\text{ mol}$.
+Vì $0{,}20 < 0{,}30$ và tỷ lệ phản ứng là $1 : 1$, hiệu suất phản ứng phải tính theo **acetic acid** ($0{,}20\text{ mol}$).
+::
+::step{number="2" title="Tính số mol ester và hiệu suất"}
+$M_{\text{CH}_3\text{COOC}_2\text{H}_5} = 88\text{ g/mol} \Rightarrow n_{\text{ester}} = \frac{10{,}56}{88} = 0{,}12\text{ mol}$.
+Hiệu suất phản ứng:
+$$H = \frac{0{,}12}{0{,}20} \times 100\% = \mathbf{60\%}.$$
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Đun hồi lưu hỗn hợp gồm $15{,}0\text{ g}$ acetic acid khan và $18{,}4\text{ g}$ ethanol khan có mặt $\text{H}_2\text{SO}_4$ đặc làm xúc tác cho đến khi hệ đạt trạng thái cân bằng, thu được $17{,}6\text{ g}$ ethyl acetate.
 1. Tính hiệu suất phản ứng ester hóa và hằng số cân bằng $K_C$ ở nhiệt độ thí nghiệm.
-2. Nếu ở cùng nhiệt độ đó, giữ nguyên $15,0\text{ g}$ acetic acid nhưng muốn nâng hiệu suất phản ứng lên $90\%$ thì cần tăng lượng ethanol ban đầu lên bao nhiêu mol?
+2. Nếu ở cùng nhiệt độ đó, giữ nguyên $15{,}0\text{ g}$ acetic acid nhưng muốn nâng hiệu suất phản ứng lên $90\%$ thì cần lấy tổng cộng bao nhiêu mol ethanol ban đầu?
 
-#### Cách 1: Bảng 3 dòng ICE chuẩn hóa (kết hợp Chương 1 Hóa 11)
+:::method-compare
+::method-tab{title="Góc nhìn 1: Bảng ICE 3 dòng theo số mol"}
+- $n_{\text{acid}} = \frac{15{,}0}{60} = 0{,}25\text{ mol}$; $n_{\text{alcohol}} = \frac{18{,}4}{46} = 0{,}40\text{ mol}$; $n_{\text{ester}} = \frac{17{,}6}{88} = 0{,}20\text{ mol}$.
+- Tính hiệu suất theo chất ít mol hơn là acid: $H = \frac{0{,}20}{0{,}25} \times 100\% = \mathbf{80\%}$.
+- Ở cân bằng 1: $n_{\text{acid cb}} = 0{,}05\text{ mol}$; $n_{\text{alcohol cb}} = 0{,}20\text{ mol}$; $n_{\text{ester}} = n_{\text{H}_2\text{O}} = 0{,}20\text{ mol}$.
+  $$K_C = \frac{0{,}20 \times 0{,}20}{0{,}05 \times 0{,}20} = \mathbf{4}.$$
+- Ở cân bằng 2 ($K_C = 4$, muốn $H = 90\%$): $n_{\text{pư}} = 0{,}25 \times 90\% = 0{,}225\text{ mol} \Rightarrow n_{\text{acid cb}} = 0{,}025\text{ mol}$.
+  Gọi $a$ là tổng số mol ethanol ban đầu ($n_{\text{alcohol cb}} = a - 0{,}225$):
+  $$\frac{0{,}225^2}{0{,}025 \cdot (a - 0{,}225)} = 4 \Rightarrow a - 0{,}225 = \frac{0{,}050625}{0{,}10} = 0{,}50625 \Rightarrow a = \mathbf{0{,}73125\text{ mol}}.$$
+::
+::method-tab{title="Góc nhìn 2: Tách tỷ số hiệu suất H/(1-H) để thấy ý nghĩa công nghiệp"}
+Từ $K_C = \left(\frac{n_{\text{ester}}}{n_{\text{acid cb}}}\right) \cdot \frac{n_{\text{H}_2\text{O}}}{n_{\text{alcohol cb}}} = \left(\frac{H}{1 - H}\right) \cdot \frac{n_{\text{pư}}}{a - n_{\text{pư}}}$:
+Với $H = 90\%$ ($\frac{H}{1-H} = 9$) và $K_C = 4$:
+$$\frac{a - n_{\text{pư}}}{n_{\text{pư}}} = \frac{9}{4} = 2{,}25 \Rightarrow a = 3{,}25 \times 0{,}225 = \mathbf{0{,}73125\text{ mol}}.$$
+Con số $0{,}73125\text{ mol}$ (gấp gần $3$ lần $0{,}25\text{ mol}$ acid) giải thích cực rõ bài toán kinh tế trong nhà máy: chỉ tăng thêm ethanol sẽ rất tốn hóa chất, nên thực tế người ta kết hợp chưng cất tách liên tục ester và dùng chất hút nước để kéo hiệu suất lên cao.
+::
+:::
 
-- $n_{\text{CH}_3\text{COOH}} = \frac{15,0}{60} = 0,25\text{ mol}$; $n_{\text{C}_2\text{H}_5\text{OH}} = \frac{18,4}{46} = 0,40\text{ mol}$; $n_{\text{ester}} = \frac{17,6}{88} = 0,20\text{ mol}$.
-- Do $n_{\text{acid}} = 0,25 < n_{\text{alcohol}} = 0,40$, **hiệu suất tính theo acetic acid**:
-  $$H = \frac{0,20}{0,25} \times 100\% = 80\%$$
-- Tại trạng thái cân bằng (lập bảng ICE theo số mol vì tổng hệ số hai vế đều bằng 2 nên $V$ tự triệt tiêu):
-  - $n_{\text{acid cb}} = 0,25 - 0,20 = 0,05\text{ mol}$; $n_{\text{alcohol cb}} = 0,40 - 0,20 = 0,20\text{ mol}$.
-  - $n_{\text{ester cb}} = 0,20\text{ mol}$; $n_{\text{H}_2\text{O cb}} = 0,20\text{ mol}$.
-- Hằng số cân bằng:
-  $$K_C = \frac{n_{\text{ester}} \cdot n_{\text{H}_2\text{O}}}{n_{\text{acid}} \cdot n_{\text{alcohol}}} = \frac{0,20 \times 0,20}{0,05 \times 0,20} = 4$$
-- **Ý 2 (Nâng hiệu suất lên $90\%$ với $K_C = 4$ không đổi):**
-  - $n_{\text{pư}} = 0,25 \times 90\% = 0,225\text{ mol} \Rightarrow n_{\text{acid cb}} = 0,025\text{ mol}$, $n_{\text{ester}} = n_{\text{H}_2\text{O}} = 0,225\text{ mol}$.
-  - Gọi $a$ là tổng số mol ethanol ban đầu ($n_{\text{alcohol cb}} = a - 0,225$):
-    $$\frac{0,225^2}{0,025 \cdot (a - 0,225)} = 4 \Rightarrow a - 0,225 = \frac{0,050625}{0,10} = 0,50625 \Rightarrow a = 0,73125\text{ mol}$$
+::::
+:::::
 
-#### Cách 2: Biến đổi trực tiếp theo tỷ số hiệu suất $\frac{H}{1-H}$ (rút gọn tính toán)
+---
 
-- Từ $K_C = \frac{n_{\text{ester}}}{n_{\text{acid}}} \cdot \frac{n_{\text{H}_2\text{O}}}{n_{\text{alcohol cb}}} = \left(\frac{H}{1 - H}\right) \cdot \frac{n_{\text{pư}}}{a - n_{\text{pư}}}$:
-  - Ở $H = 90\%$ ($\frac{H}{1-H} = 9$) và $K_C = 4$: $\frac{a - n_{\text{pư}}}{n_{\text{pư}}} = \frac{9}{4} = 2,25 \Rightarrow a = 3,25 \cdot n_{\text{pư}} = 3,25 \times 0,225 = 0,73125\text{ mol}$ (tăng gần gấp đôi lượng ethanol ban đầu!).
-- **Khi nào dùng.** Cách 1 chuẩn để trình bày; Cách 2 rất nhanh cho câu hỏi nâng cao tích hợp Chương 1 + Chương 6 về tối ưu hóa sản xuất ester.
-- **Ưu điểm của Cách 2.** Minh họa cực rõ bài học kinh tế công nghiệp: để kéo hiệu suất ester hóa từ $80\%$ lên $90\%$ chỉ bằng cách tăng nồng độ alcohol, phải đổ dư gần gấp $3$ lần số mol alcohol so với acid (vì thế trong nhà máy người ta ưu tiên kết hợp chưng cất tách liên tục ester/nước ra khỏi bình phản ứng!).
-- **Giới hạn dễ sai.** Chỉ được triệt tiêu $V$ và tính $n_{\text{H}_2\text{O cb}} = n_{\text{ester}}$ khi dung dịch ban đầu là acid và alcohol **nguyên chất (khan)**. Nếu đề dùng dung dịch acetic acid loãng (hoặc cồn $90^\circ$ có sẵn lượng nước ban đầu $n_{\text{H}_2\text{O ban đầu}} > 0$), phải cộng thêm $n_{\text{H}_2\text{O ban đầu}}$ vào tử số của $K_C$!
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-## 4. Các bẫy đề thi kinh điển
+Chương 6 là giao điểm của nhiều quy tắc dễ nhầm lẫn: từ ngoại lệ $\text{HCOOH}$ tráng bạc, điều kiện nhóm $\text{CH}_3\text{-CO}-$ của iodoform đến thao tác thí nghiệm. Em kiểm tra nhanh bốn điểm này trước khi nộp bài nhé.
 
-### Bẫy Phần II (Trắc nghiệm Đúng/Sai 4 ý)
+::trap-alert{title="Vướng 1: Nghĩ rằng chỉ aldehyde mới tráng bạc, và quên tỷ lệ 1:4 của HCHO"}
+Không phải chỉ aldehyde mới cho gương bạc với thuốc thử Tollens. Formic acid ($\text{HCOOH}$), muối formate ($\text{HCOONa}, \text{HCOONH}_4$) và ester formate ($\text{HCOOR}'$) đều chứa cụm $-\text{CHO}$ ở bên trái nên **đều tráng bạc được**. Tuy nhiên, hãy chú ý hệ số: $\text{HCHO}$ tạo tối đa **$4\text{ Ag}$**, còn $\text{HCOOH}$ chỉ còn 1 H gắn vào nhóm carbonyl nên chỉ tạo **$2\text{ Ag}$**.
+::
 
-1. **Bẫy "Chỉ có hợp chất aldehyde mới tham gia phản ứng tráng bạc".** Kết luận: **Sai**. Formic acid ($\text{HCOOH}$), các muối formate ($\text{HCOONa}, \text{HCOONH}_4$) và các ester formate ($\text{HCOOR}'$) đều chứa nhóm $-\text{CHO}$ ẩn trong cấu trúc $\text{H-C(=O)-O}-$ nên đều tham gia phản ứng tráng bạc với thuốc thử Tollens!
-2. **Bẫy "Tất cả các aldehyde và ketone đều cho kết tủa vàng iodoform với $\text{I}_2/\text{NaOH}$".** Kết luận: **Sai**. Điều kiện bắt buộc của phản ứng tạo $\text{CHI}_3\downarrow$ vàng là phân tử phải chứa nhóm **$\text{CH}_3\text{-CO}-$** (tức là mọi methyl ketone $\text{CH}_3\text{-CO-R}$ và duy nhất 1 aldehyde là ethanal $\text{CH}_3\text{CHO}$; mở rộng thêm một số alcohol có nhóm $\text{CH}_3\text{-CH(OH)}-$ như ethanol, propan-2-ol bị $\text{I}_2/\text{NaOH}$ oxi hóa thành $\text{CH}_3\text{-CO}-$ rồi cũng cho iodoform!). Còn $\text{HCHO}$, $\text{C}_2\text{H}_5\text{CHO}$ và pentan-3-one ($\text{C}_2\text{H}_5\text{COC}_2\text{H}_5$) **không** tạo kết tủa vàng!
-3. **Bẫy thao tác thí nghiệm tráng bạc.** Phát biểu bẫy: "Khi làm thí nghiệm tráng bạc, cần đun sôi mạnh hỗn hợp và lắc đều liên tục ống nghiệm để phản ứng xảy ra nhanh và tạo lớp gương bạc bám sáng đẹp". Kết luận: **Sai nghiêm trọng**. Đun sôi mạnh và lắc ống nghiệm làm bạc kết tủa thành **bột đen xám** rơi lơ lửng trong dung dịch chứ không bám được thành lớp gương sáng trên thành thủy tinh! Phải rửa sạch ống nghiệm (bằng $\text{NaOH}$ loãng + nước cất), **đun cách thủy nhẹ $60^\circ\text{C}$ đến $70^\circ\text{C}$ và giữ yên ống nghiệm**.
-4. **Bẫy nhiệt độ sôi giữa Aldehyde/Ketone với Alcohol cùng phân tử khối.** Phát biểu bẫy: "Propanal ($\text{CH}_3\text{CH}_2\text{CHO}$) và acetone ($\text{CH}_3\text{COCH}_3$) có nguyên tử O và H nên tạo được liên kết hydrogen giữa các phân tử làm nhiệt độ sôi cao hơn propan-1-ol". Kết luận: **Sai**. Trong aldehyde và ketone không có liên kết $\text{O-H}$ nên chúng **không tự tạo liên kết hydrogen với nhau** (chỉ có tương tác lưỡng cực van der Waals mạnh hơn alkane), do đó $t^\circ_s(\text{alkane}) < t^\circ_s(\text{aldehyde/ketone}) < t^\circ_s(\text{alcohol}) < t^\circ_s(\text{carboxylic acid})$. (Tuy nhiên aldehyde/ketone mạch ngắn vẫn tạo liên kết hydrogen với nước nên tan tốt trong nước!).
-5. **Bẫy vai trò của dung dịch $\text{NaCl}$ bão hòa trong thí nghiệm điều chế ethyl acetate.** Dung dịch $\text{NaCl}$ bão hòa **không phải là chất xúc tác** và cũng không phản ứng hóa học với ester; nó chỉ làm tăng khối lượng riêng và tăng độ phân cực lớp nước để giảm độ tan của ethyl acetate, giúp lớp ester nhẹ hơn nổi rõ lên trên dễ quan sát và tách chiết.
-6. **Bẫy tác nhân khử chọn lọc $\text{NaBH}_4$ so với $\text{H}_2/\text{Ni}, t^\circ$.** Khử $\text{CH}_2\text{=CH-CHO}$ bằng $\text{H}_2$ dư (xúc tác Ni, $t^\circ$) cộng vào cả nối đôi $\text{C=C}$ lẫn nhóm $-\text{CHO}$ tạo $\text{CH}_3\text{CH}_2\text{CH}_2\text{OH}$; nhưng khử bằng **$\text{NaBH}_4$** chỉ khử chọn lọc nhóm $-\text{CHO}$ mà giữ nguyên nối đôi $\text{C=C}$ tạo $\text{CH}_2\text{=CH-CH}_2\text{OH}$!
+::trap-alert{title="Vướng 2: Đánh đồng mọi aldehyde và ketone đều tạo kết tủa vàng iodoform"}
+Muốn tạo kết tủa vàng $\text{CHI}_3$ với $\text{I}_2/\text{NaOH}$, phân tử bắt buộc phải có nhóm **$\text{CH}_3\text{-CO}-$** (hoặc nhóm $\text{CH}_3\text{-CH(OH)}-$ bị oxi hóa thành $\text{CH}_3\text{-CO}-$ như ethanol, propan-2-ol). Trong họ aldehyde, **chỉ duy nhất ethanal ($\text{CH}_3\text{CHO}$)** có phản ứng iodoform; cả `methanal` ($\text{HCHO}$) lẫn `propanal` ($\text{C}_2\text{H}_5\text{CHO}$) đều không phản ứng. Tương tự, `pentan-3-one` ($\text{C}_2\text{H}_5\text{COC}_2\text{H}_5$) cũng không tạo $\text{CHI}_3$.
+::
 
-### Bẫy Phần III (Trả lời ngắn)
+::trap-alert{title="Vướng 3: Nhầm thao tác thí nghiệm tráng bạc và nhầm vai trò NaCl bão hòa"}
+Trong thí nghiệm tráng bạc, nhiều bạn tưởng đun sôi mạnh và lắc ống nghiệm sẽ giúp bạc bám nhanh hơn, nhưng thực tế làm thế bạc sẽ rơi ra thành bột đen xám. Thao tác đúng là rửa thật sạch ống nghiệm, **đun cách thủy nhẹ $60^\circ\text{C}$ đến $70^\circ\text{C}$ và giữ yên ống nghiệm**. Còn trong thí nghiệm điều chế ethyl acetate, dung dịch $\text{NaCl}$ bão hòa không phải chất xúc tác mà dùng để tách lớp ester nổi lên trên rõ ràng hơn.
+::
 
-1. **Quên xét chất hết trước khi tính hiệu suất phản ứng ester hóa.** Nếu cho $0,25\text{ mol}$ acid và $0,40\text{ mol}$ alcohol, tính hiệu suất theo $0,40\text{ mol}$ sẽ ra sai $50\%$ thay vì $80\%$.
-2. **Quên tỷ lệ $1:4$ Ag của $\text{HCHO}$ và tỷ lệ $1:2$ Ag của $\text{HCOOH}$.** Khi bài toán có hỗn hợp gồm $\text{HCHO}$ và $\text{HCOOH}$ tráng bạc, $\text{HCHO}$ tạo $4\text{Ag}$, còn $\text{HCOOH}$ chỉ tạo $2\text{Ag}$ (vì $\text{HCOOH}$ chỉ còn 1 nguyên tử H gắn vào nhóm carbonyl để bị oxi hóa lên $\text{CO}_3^{2-}$).
-3. **Bẫy khối lượng bình tăng khi cho sản phẩm cháy qua $\text{Ca(OH)}_2$ hoặc cân bằng số nguyên tử H của acid đa chức/không no.** Với acid acrylic ($\text{CH}_2\text{=CH-COOH}$, $M = 72$, có 1 nối đôi $\text{C=C}$ ngoài nhóm $-\text{COOH}$, $k = 2$) hoặc oxalic acid ($\text{HOOC-COOH}$, $M = 90$, 2 chức, $k = 2$), học sinh hay áp nhầm công thức đơn chức no $\text{C}_n\text{H}_{2n}\text{O}_2$ vào bài toán đốt cháy hoặc trung hòa.
+::trap-alert{title="Vướng 4: Quên xét chất hết trước khi tính hiệu suất và quên lượng nước ban đầu trong ester hóa"}
+Trong bài toán ester hóa, nếu cho $0{,}25\text{ mol}$ acid và $0{,}40\text{ mol}$ alcohol mà quên kiểm tra chất ít mol hơn, lấy $0{,}40$ làm mẫu số sẽ ra sai hiệu suất ngay. Ngoài ra, công thức $K_C = \frac{n_{\text{ester}} \cdot n_{\text{H}_2\text{O}}}{n_{\text{acid}} \cdot n_{\text{alcohol}}}$ chỉ có $n_{\text{H}_2\text{O}} = n_{\text{ester}}$ khi acid và alcohol ban đầu là chất nguyên chất khan; nếu dùng dung dịch có sẵn nước thì phải cộng thêm lượng nước ban đầu vào tử số.
+::
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này (Content Patterns)
+---
 
-1. **Bản đồ 4 thuốc thử vàng phân tách mọi hợp chất hữu cơ lớp 11.** Thiết kế sơ đồ cây phân loại từng nhánh (Decision Tree): Quỳ tím / $\text{NaHCO}_3$ (tách Carboxylic acid) $\rightarrow$ Nước $\text{Br}_2$ (tách Phenol kết tủa trắng / Alkene mất màu) $\rightarrow$ Thuốc thử Tollens (tách Aldehyde gương bạc) $\rightarrow$ $\text{I}_2/\text{NaOH}$ (tách Methyl ketone kết tủa vàng $\text{CHI}_3$) $\rightarrow$ $\text{Cu(OH)}_2$ thường (tách Polyalcohol xanh lam thẫm) $\rightarrow$ Kim loại $\text{Na}$ (tách Alcohol đơn chức).
-2. **Hình minh họa liên kết hydrogen dạng vòng dimer của Carboxylic acid.** Đặt bên cạnh chuỗi liên kết hydrogen mở của Alcohol để giải thích trực quan tại sao $\text{CH}_3\text{COOH}$ ($M = 60, t^\circ_s = 118^\circ\text{C}$) sôi cao hơn hẳn $\text{C}_3\text{H}_7\text{OH}$ ($M = 60, t^\circ_s = 97^\circ\text{C}$) và gấp đôi $\text{CH}_3\text{COCH}_3$ ($M = 58, t^\circ_s = 56^\circ\text{C}$).
-3. **Bảng đối chiếu 2 vùng phổ IR đặc trưng của 4 nhóm chức chứa O (Alcohol, Aldehyde, Ketone, Carboxylic acid).** Gắn 4 hình phổ IR thu gọn ngay trong 4 ô để học sinh nhận ra tức thì dấu hiệu nhận dạng riêng: cặp răng $2820/2720$ của aldehyde và "chiếc bụng bè rộng" $3300 \text{ đến } 2500$ của carboxylic acid.
-4. **Sơ đồ phân tích bộ thí nghiệm điều chế Ethyl acetate kèm giải thích 4 nút nóng (Hotspots).** Đá bọt, $\text{H}_2\text{SO}_4$ đặc, cốc nước đá ngưng tụ và lớp ester nổi trên dung dịch $\text{NaCl}$ bão hòa.
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
 
-## 6. Các khối Markdown Render cần hỗ trợ
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng sơ đồ phản ứng, phổ IR đối chiếu, ma trận đề thi và các điểm mù kỹ thuật.
 
-### Đã có sẵn trong Ahademy
+### Mẫu trình bày nội dung tối ưu cho chủ đề
 
-- `ComarkMarkdownRenderer`: Bảng GFM cho bảng so sánh nhiệt độ sôi, bảng nhận biết 4 thuốc thử, callout `warning` cho bẫy thao tác tráng bạc (không đun sôi, không lắc) và bẫy $\text{HCOOH}$ tráng bạc.
-- `chem-2d`: Hiển thị tốt cấu trúc đơn lẻ của các aldehyde, ketone, carboxylic acid (ví dụ benzaldehyde `O=Cc1ccccc1`, acetone `CC(=O)C`, oxalic acid `OC(=O)C(=O)O`).
-- `InteractiveLabBlock`: `LogicTileSorterManipulative` phù hợp phân loại chất có/không tráng bạc, có/không tạo kết tủa vàng iodoform $\text{CHI}_3$, có/không phản ứng với $\text{NaHCO}_3$.
+1. **Bản đồ 4 thuốc thử vàng phân tách hợp chất hữu cơ lớp 11:** Sơ đồ cây phân loại từng nhánh: Quỳ tím / $\text{NaHCO}_3$ (tách Carboxylic acid) $\rightarrow$ Nước $\text{Br}_2$ (tách Phenol kết tủa trắng / Alkene mất màu) $\rightarrow$ Thuốc thử Tollens (tách Aldehyde gương bạc) $\rightarrow$ $\text{I}_2/\text{NaOH}$ (tách Methyl ketone / ethanal kết tủa vàng $\text{CHI}_3$) $\rightarrow$ $\text{Cu(OH)}_2$ thường (tách Polyalcohol xanh lam thẫm) $\rightarrow$ $\text{Na}$ (tách Alcohol đơn chức).
+2. **Hình minh họa liên kết hydrogen dạng vòng dimer của Carboxylic acid:** Đặt cạnh chuỗi liên kết hydrogen mở của Alcohol để giải thích trực quan vì sao $\text{CH}_3\text{COOH}$ ($M = 60, t^\circ_s = 118^\circ\text{C}$) sôi cao hơn $\text{C}_3\text{H}_7\text{OH}$ ($M = 60, t^\circ_s = 97^\circ\text{C}$) và gấp đôi $\text{CH}_3\text{COCH}_3$ ($M = 58, t^\circ_s = 56^\circ\text{C}$).
+3. **Bảng đối chiếu 2 vùng phổ IR đặc trưng của 4 nhóm chức chứa O (Alcohol, Aldehyde, Ketone, Carboxylic acid):** Gắn 4 hình phổ IR thu gọn để nhận ra ngay cặp răng $2820/2720$ của aldehyde và dải bè rất rộng $3300 \text{ đến } 2500$ của carboxylic acid.
+4. **Sơ đồ bộ thí nghiệm điều chế Ethyl acetate kèm 4 điểm chú giải:** Đá bọt, $\text{H}_2\text{SO}_4$ đặc, cốc nước đá ngưng tụ và lớp ester nổi trên $\text{NaCl}$ bão hòa.
 
-### Cần xây mới hoặc nâng cấp (so với baseline hiện tại)
+### Các khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn trong Ahademy:**
+  - `ComarkMarkdownRenderer`: Bảng GFM so sánh nhiệt độ sôi, bảng nhận biết 4 thuốc thử, callout cảnh báo thao tác tráng bạc và bẫy $\text{HCOOH}$ tráng bạc.
+  - `chem-2d`: Hiển thị cấu trúc đơn lẻ của benzaldehyde (`O=Cc1ccccc1`), acetone (`CC(=O)C`), oxalic acid (`OC(=O)C(=O)O`).
+  - `InteractiveLabBlock`: `LogicTileSorterManipulative` phân loại chất có/không tráng bạc, có/không tạo kết tủa vàng iodoform $\text{CHI}_3$, có/không phản ứng với $\text{NaHCO}_3$.
+- **Cần xây mới hoặc nâng cấp (so với baseline hiện tại):**
 
 | Ưu tiên | Khối / Năng lực thiếu | Hạn chế của baseline hiện tại | Đề xuất mở rộng cụ thể |
 | --- | --- | --- | --- |
-| **P0** | Khối phương trình hữu cơ có mũi tên thuận nghịch kèm điều kiện trên/dưới (`chem-reaction` chế độ `equilibrium`) | `chem-2d` không vẽ được phản ứng ester hóa $\text{CH}_3\text{COOH} + \text{C}_2\text{H}_5\text{OH} \xrightleftharpoons[\text{H}_2\text{SO}_4\text{ đặc}, t^\circ]{} \text{CH}_3\text{COOC}_2\text{H}_5 + \text{H}_2\text{O}$, đặc biệt không tô màu đỏ cho nhóm $-\text{OH}$ (của acid) và màu xanh cho nguyên tử $-\text{H}$ (của alcohol) để chứng minh nguồn gốc phân tử nước (thí nghiệm đánh dấu đồng vị $^{18}\text{O}$!) | Nâng cấp `chem-reaction` hỗ trợ mũi tên `equilibrium` (`<=>`) và tô màu theo dõi nguyên tử (`atomTracking`) cho cơ chế ester hóa và cộng $\text{HCN}$ |
-| **P0** | Khối phổ IR đối chiếu 4 đồng phân (`chem-spectrum` chế độ `ir` đặt lưới $2 \times 2$) | Cần hiển thị đồng thời phổ IR của propanal (có 2 mũi $2820/2720$), acetone, propanoic acid (bè rộng $3300 \text{ đến } 2500$) và propan-1-ol để học sinh so sánh trực tiếp | Hỗ trợ mảng nhiều phổ hoặc bọc trong grid MDC `::spectrum-compare` |
-| **P0** | Preset thí nghiệm điều chế ethyl acetate và ống nghiệm nhận biết 4 hiện tượng (`chem-apparatus` và `chem-test-tube-matrix`) | Chưa có hình vẽ bộ ống nghiệm nghiêng dẫn hơi ester vào ống hứng ngâm nước đá + lớp ester nổi trên $\text{NaCl}$ bão hòa; chưa có hình ảnh ống nghiệm tráng gương bạc, đỏ gạch $\text{Cu}_2\text{O}$ và kết tủa vàng $\text{CHI}_3$ | Thêm preset `esterification_condense` vào `chem-apparatus` và 3 trạng thái `silver_mirror`, `brick_red_cu2o`, `yellow_iodoform` vào `chem-test-tube-matrix` |
-| **P1** | Khối vẽ dimer vòng 8 cạnh liên kết hydrogen của carboxylic acid (`chem-lewis`) | `chem-2d` không vẽ được 2 phân tử $\text{RCOOH}$ đối mặt nối nhau bằng 2 nét đứt liên kết hydrogen song song | Dùng `chem-lewis` (đề xuất từ Lớp 10 Chương 3) vẽ cặp dimer $\text{CH}_3\text{COOH}$ |
+| **P0** | Phương trình hữu cơ mũi tên thuận nghịch kèm tô màu nguyên tử (`chem-reaction` chế độ `equilibrium`) | `chem-2d` không vẽ được phản ứng ester hóa và không tô màu nhóm $-\text{OH}$ (của acid) và $-\text{H}$ (của alcohol) để chứng minh cơ chế đồng vị $^{18}\text{O}$ | Nâng cấp `chem-reaction` hỗ trợ mũi tên `equilibrium` (`<=>`) và `atomTracking` |
+| **P0** | Lưới $2 \times 2$ phổ IR đối chiếu 4 đồng phân (`chem-spectrum` + `::spectrum-compare`) | Chưa hiển thị song song 4 phổ IR của propanal, acetone, propanoic acid và propan-1-ol | Hỗ trợ mảng nhiều phổ hoặc bọc trong grid MDC `::spectrum-compare` |
+| **P0** | Preset thí nghiệm điều chế ethyl acetate và ống nghiệm nhận biết (`chem-apparatus`, `chem-test-tube-matrix`) | Chưa có hình vẽ bộ ống nghiệm nghiêng ngâm nước đá + lớp ester nổi trên $\text{NaCl}$ bão hòa, cũng như ống nghiệm gương bạc, đỏ gạch $\text{Cu}_2\text{O}$, vàng $\text{CHI}_3$ | Thêm preset `esterification_condense` vào `chem-apparatus` và 3 trạng thái màu vào `chem-test-tube-matrix` |
+| **P1** | Khối vẽ dimer vòng 8 cạnh liên kết hydrogen (`chem-lewis`) | `chem-2d` không vẽ được 2 phân tử $\text{RCOOH}$ nối bằng 2 nét đứt liên kết hydrogen | Dùng `chem-lewis` vẽ cặp dimer $\text{CH}_3\text{COOH}$ |
 
 **Ví dụ cú pháp đề xuất cho `chem-reaction` (Phản ứng ester hóa kèm theo dõi đồng vị $^{18}\text{O}$):**
 
@@ -226,29 +386,23 @@ unlocks:
 ```
 ````
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT / Đại học / ĐGNL
-
-### Liên kết các kỳ thi chuẩn hóa
+### Liên kết đề thi và mẫu câu hỏi tương tự
 
 | Kỳ thi | Tỷ trọng dự kiến | Dạng câu hỏi đặc trưng |
 | --- | --- | --- |
-| **THPT Quốc gia (từ 2025)** | 2 đến 3 câu Phần I + gần như chắc chắn 1 câu Phần II Đúng/Sai về thí nghiệm điều chế ethyl acetate / tráng bạc / phản ứng iodoform + 1 câu Phần III tính hiệu suất ester hóa, tráng bạc hoặc chuẩn độ giấm ăn | Phản ứng iodoform ($\text{CHI}_3$), thí nghiệm điều chế ethyl acetate dùng $\text{NaCl}$ bão hòa, bài toán tráng bạc $\text{HCHO}$, đọc phổ IR phân biệt aldehyde/ketone/acid, tính hiệu suất ester hóa |
-| **ĐGNL ĐHQG Hà Nội (HSA)** | 2 câu | Chuỗi tổng hợp từ hydrocarbon $\rightarrow$ alcohol $\rightarrow$ aldehyde $\rightarrow$ carboxylic acid $\rightarrow$ ester; bài toán chuẩn độ nồng độ acetic acid trong giấm ăn thương phẩm bằng $\text{NaOH}$ |
-| **ĐGNL ĐHQG TP.HCM (V-ACT)** | 1 đến 2 câu | Đọc đoạn thông tin về sản xuất aspirin (từ salicylic acid + acetic anhydride), bảo quản thực phẩm bằng benzoic acid, hoặc độc tính formaldehyde trong gỗ ép công nghiệp |
-| **ĐGTD ĐH Bách Khoa HN (TSA)** | 1 đến 2 câu | Phân tích đồ thị hiệu suất ester hóa theo thời gian khi có và không có xúc tác $\text{H}_2\text{SO}_4$ đặc (hoặc khi chưng cất loại nước), và bài toán $K_C$ ester hóa ở nhiều tỷ lệ mol đầu khác nhau |
+| **THPT Quốc gia (từ 2025)** | 2 đến 3 câu Phần I + gần như chắc chắn 1 câu Phần II Đúng/Sai về điều chế ethyl acetate / tráng bạc / iodoform + 1 câu Phần III (0,25 điểm) tính hiệu suất ester hóa, tráng bạc hoặc chuẩn độ giấm | Phản ứng iodoform ($\text{CHI}_3$), thí nghiệm ethyl acetate dùng $\text{NaCl}$ bão hòa, bài toán tráng bạc $\text{HCHO}$, đọc phổ IR phân biệt aldehyde/ketone/acid, tính hiệu suất ester hóa |
+| **ĐGNL ĐHQG Hà Nội (HSA)** | 2 câu | Chuỗi tổng hợp hydrocarbon $\rightarrow$ alcohol $\rightarrow$ aldehyde $\rightarrow$ carboxylic acid $\rightarrow$ ester; chuẩn độ acetic acid trong giấm ăn thương phẩm bằng $\text{NaOH}$ |
+| **ĐGNL ĐHQG TP.HCM (V-ACT)** | 1 đến 2 câu | Đọc hiểu sản xuất aspirin (từ salicylic acid + acetic anhydride), bảo quản thực phẩm bằng benzoic acid hoặc độc tính formaldehyde trong gỗ ép |
+| **ĐGTD ĐH Bách Khoa HN (TSA)** | 1 đến 2 câu | Phân tích đồ thị hiệu suất ester hóa theo thời gian khi có/không có $\text{H}_2\text{SO}_4$ đặc (hoặc chưng cất loại nước), bài toán $K_C$ ester hóa nhiều tỷ lệ mol đầu |
 
-### Khung sinh bài tập tương tự cho ngân hàng câu hỏi Ahademy
+- **Khung sinh đề biến thể:**
+  1. *Template thí nghiệm ethyl acetate (Phần II Đúng/Sai):* Kiểm tra vai trò $\text{H}_2\text{SO}_4$ đặc, nước đá, $\text{NaCl}$ bão hòa, bẫy thay $\text{H}_2\text{SO}_4$ đặc bằng $\text{HCl}$ loãng (làm cân bằng dịch ngược) và hiện tượng tách lớp.
+  2. *Template hiệu suất ester hóa + $K_C$:* Tham số hóa cặp acid ($\text{HCOOH}, \text{CH}_3\text{COOH}, \text{C}_2\text{H}_5\text{COOH}$) và alcohol ($\text{CH}_3\text{OH}, \text{C}_2\text{H}_5\text{OH}, \text{iso-C}_5\text{H}_{11}\text{OH}$), số mol lệch nhau để kiểm tra chất hết trước.
+  3. *Template ma trận định tính 4 thuốc thử:* 4 ẩn chất thử với Tollens, $\text{I}_2/\text{NaOH}$, $\text{Cu(OH)}_2/\text{OH}^-, t^\circ$ và $\text{NaHCO}_3$.
 
-1. **Template thí nghiệm điều chế ethyl acetate (Phần II Đúng/Sai):** Từ sơ đồ chuẩn 4 bộ phận, sinh câu hỏi kiểm tra vai trò $\text{H}_2\text{SO}_4$ đặc, nước đá, $\text{NaCl}$ bão hòa, khả năng thay $\text{H}_2\text{SO}_4$ đặc bằng $\text{HCl}$ loãng (sai vì có nhiều nước làm cân bằng dịch ngược và không hút nước!), và hiện tượng tách 2 lớp trong ống hứng.
-2. **Template hiệu suất ester hóa + $K_C$:** Tham số hóa cặp acid ($\text{HCOOH}, \text{CH}_3\text{COOH}, \text{C}_2\text{H}_5\text{COOH}$) và alcohol ($\text{CH}_3\text{OH}, \text{C}_2\text{H}_5\text{OH}, \text{iso-C}_5\text{H}_{11}\text{OH}$), số mol không bằng nhau để luôn gài bẫy chất hết trước, yêu cầu tính $m_{\text{ester}}$, $H\%$ hoặc $K_C$.
-3. **Template ma trận phản ứng định tính 4 thuốc thử:** Chọn ngẫu nhiên 4 hợp chất (1 aldehyde không phải ethanal, 1 ethanal hoặc methyl ketone, 1 ketone đối xứng pentan-3-one, 1 carboxylic acid hoặc formic acid), tự động sinh bảng kết quả $(+ / -)$ với Tollens, $\text{I}_2/\text{NaOH}$, $\text{Cu(OH)}_2/\text{OH}^-, t^\circ$, $\text{NaHCO}_3$ và yêu cầu định danh từng ẩn X, Y, Z, T.
+### Điểm mù kỹ thuật cần lưu ý
 
-## 8. Những điểm có thể đang bỏ sót (Blind Spots)
-
-1. **Đánh dấu đồng vị $^{18}\text{O}$ chứng minh cơ chế tách nước của phản ứng ester hóa.** Học sinh rất hay nhầm tưởng giống phản ứng trung hòa vô cơ ($\text{H}^+$ của acid kết hợp với $\text{OH}^-$ của base/alcohol). Thực tế bằng cách dùng ethanol chứa đồng vị nặng $\text{C}_2\text{H}_5\text{-}^{18}\text{OH}$, phân tích phổ MS cho thấy toàn bộ $^{18}\text{O}$ đi vào phân tử ester $\text{CH}_3\text{CO-}^{18}\text{OC}_2\text{H}_5$, chứng tỏ nhóm $-\text{OH}$ tách ra tạo nước thuộc về **carboxylic acid**! Đây là câu hỏi kiểm tra bản chất rất hay xuất hiện trong đề HSA, TSA và THPT mức độ vận dụng.
-2. **Phản ứng tạo iodoform của các alcohol có nhóm $\text{CH}_3\text{-CH(OH)}-$ (như Ethanol và Propan-2-ol).** Sách giáo khoa giới thiệu phản ứng tạo $\text{CHI}_3$ ở bài Hợp chất carbonyl cho nhóm $\text{CH}_3\text{-CO}-$, nhưng trong đề thi nâng cao/HSG có thể lồng ethanol hoặc propan-2-ol vào cùng $\text{I}_2/\text{NaOH}$ (bản thân $\text{I}_2/\text{NaOH}$ oxi hóa $\text{CH}_3\text{-CH(OH)}-$ thành $\text{CH}_3\text{-CO}-$ rồi tiếp tục tạo kết tủa vàng $\text{CHI}_3$!). Cần ghi chú ngắn ở hộp mở rộng để học sinh không bị bất ngờ.
-3. **An toàn phòng thí nghiệm với thuốc thử Tollens và $\text{HCN}$.**
-   - Dung dịch thuốc thử Tollens $[\text{Ag(NH}_3)_2]\text{OH}$ **chỉ pha ngay trước khi làm thí nghiệm** và phải xử lý hủy ngay sau khi dùng (acid hóa loãng rồi thu hồi bạc); tuyệt đối **không đậy nút cất giữ lâu ngày** vì có thể tự tạo thành bạc nitride ($\text{Ag}_3\text{N}$, bạc nổ - fulminating silver) phát nổ mạnh ngay khi chạm nhẹ!
-   - Phản ứng cộng $\text{HCN}$ chỉ học lý thuyết cơ chế, tuyệt đối không làm thí nghiệm ở trường phổ thông vì hydrogen cyanide ($\text{HCN}$) là chất độc thần kinh gây chết người cực nhanh qua đường hô hấp.
-4. **Hiệu ứng nhóm thế lên độ mạnh của Carboxylic acid (nhóm đẩy electron vs nhóm hút electron).** Nhiều câu hỏi thực tế so sánh độ mạnh acid giữa $\text{HCOOH} > \text{CH}_3\text{COOH} > \text{C}_2\text{H}_5\text{COOH}$ và $\text{Cl-CH}_2\text{COOH} > \text{CH}_3\text{COOH}$. Giải thích bằng trực giác 2 dòng (gốc alkyl đẩy e làm giảm độ phân cực $\text{O-H}$ nên acid yếu đi; nguyên tử Cl hút e mạnh làm tăng độ phân cực $\text{O-H}$ nên acid mạnh hẳn lên) giúp học sinh giải quyết trọn vẹn mọi câu so sánh pH dung dịch acid hữu cơ cùng nồng độ.
-5. **Tách riêng vai trò làm sạch ethyl acetate thô khỏi tạp chất acid và alcohol dư.** Trong bài thí nghiệm thực hành, lớp ester nổi lên trên dung dịch $\text{NaCl}$ bão hòa vẫn còn lẫn một ít $\text{CH}_3\text{COOH}$ và $\text{C}_2\text{H}_5\text{OH}$. Để thu ethyl acetate tinh khiết, người ta lắc lớp ester với dung dịch $\text{Na}_2\text{CO}_3$ hoặc $\text{NaHCO}_3$ (trung hòa hết acid dư mà không thủy phân ester như $\text{NaOH}$!), sau đó tách chiết và làm khô bằng muối khan $\text{CaCl}_2$ hoặc $\text{Na}_2\text{SO}_4$ rồi chưng cất lại. Đây là cầu nối thực nghiệm hoàn hảo kết nối Chương 3 (tách chiết) với Chương 6 (ester hóa) và Chương 1 Hóa 12 (Ester)!
+1. **Đánh dấu đồng vị $^{18}\text{O}$ chứng minh cơ chế tách nước của ester hóa:** Dùng $\text{C}_2\text{H}_5\text{-}^{18}\text{OH}$ cho thấy $^{18}\text{O}$ đi vào phân tử ester $\text{CH}_3\text{CO-}^{18}\text{OC}_2\text{H}_5$, chứng minh nhóm $-\text{OH}$ tách ra tạo nước thuộc về carboxylic acid (khác hoàn toàn phản ứng trung hòa vô cơ).
+2. **An toàn phòng thí nghiệm với thuốc thử Tollens và $\text{HCN}$:** Thuốc thử Tollens $[\text{Ag(NH}_3)_2]\text{OH}$ chỉ pha ngay trước khi dùng và hủy ngay sau thí nghiệm, không đậy nút cất giữ lâu ngày vì có thể tạo bạc nitride ($\text{Ag}_3\text{N}$) dễ nổ; phản ứng cộng $\text{HCN}$ chỉ học cơ chế lý thuyết, tuyệt đối không làm thực hành ở trường phổ thông.
+3. **Hiệu ứng nhóm thế lên độ mạnh carboxylic acid:** Gốc alkyl đẩy electron làm yếu acid ($\text{HCOOH} > \text{CH}_3\text{COOH} > \text{C}_2\text{H}_5\text{COOH}$), còn nguyên tử Cl hút electron làm tăng mạnh độ phân cực $\text{O-H}$ ($\text{Cl-CH}_2\text{COOH} > \text{CH}_3\text{COOH}$).
+4. **Quy trình làm sạch ethyl acetate thô:** Lớp ester nổi trên dung dịch $\text{NaCl}$ bão hòa vẫn lẫn ít acid và alcohol dư; để tinh chế người ta lắc với dung dịch $\text{Na}_2\text{CO}_3$ hoặc $\text{NaHCO}_3$ (trung hòa acid dư mà không gây thủy phân ester như $\text{NaOH}$), làm khô bằng $\text{CaCl}_2$ hoặc $\text{Na}_2\text{SO}_4$ khan rồi chưng cất lại.

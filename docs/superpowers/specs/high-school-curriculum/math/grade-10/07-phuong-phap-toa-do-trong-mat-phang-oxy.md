@@ -27,205 +27,286 @@ unlocks:
 
 # Chương 7: Phương pháp tọa độ trong mặt phẳng Oxy
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao chương này dễ nắm hơn em nghĩ?
 
-### Trực giác cốt lõi và ELI5
+Nếu từng thấy hình học phẳng ở cấp 2 khó vì phải nghĩ ra "đường phụ tài tình" mới giải được, thì Chương 7 chính là tin vui lớn dành cho em. Phương pháp tọa độ biến mọi hình vẽ (điểm, đường thẳng, đường tròn, elip, hypebol, parabol) thành **con số và phương trình**. Thay vì ngồi đoán xem nên nối thêm đường nào, em chỉ việc tính theo một quy trình rõ ràng là tự động ra đáp án.
 
-Phương pháp tọa độ biến mọi đối tượng hình học phẳng (điểm, vectơ, đường thẳng, đường tròn, elip, hypebol, parabol) thành bộ số và phương trình đại số. Nhờ cầu nối này, bài toán chứng minh thẳng hàng, vuông góc, tìm giao điểm hay tính khoảng cách không còn phụ thuộc vào việc "kẻ thêm đường phụ tài tình", mà chuyển thành thao tác tính toán hệ thống có quy trình rõ ràng.
+Hãy hình dung mặt phẳng $Oxy$ như một tấm bản đồ GPS:
+- **Đường thẳng có hai cách chỉ đường rất tự nhiên.** Cách thứ nhất là chỉ **hướng đi dọc theo con đường** (vectơ chỉ phương $\vec{u}$, cho ra phương trình tham số giống tọa độ chiếc tàu chạy theo thời gian $t$). Cách thứ hai là chỉ **hướng vuông góc với mặt đường** (vectơ pháp tuyến $\vec{n} = (a; b)$, cho ra phương trình tổng quát $ax + by + c = 0$). Hai hướng này vuông góc nhau nên em đổi qua lại trong một giây: từ $(a; b)$ đổi sang $(-b; a)$ là xong.
+- **Bốn đường cong quen thuộc đều có quy tắc vẽ bằng sợi dây.** Đường tròn giữ **khoảng cách tới tâm $I$ không đổi**; Elip giữ **tổng khoảng cách tới hai cọc $F_1, F_2$ không đổi** ($MF_1 + MF_2 = 2a$); Hypebol giữ **hiệu khoảng cách không đổi** ($|MF_1 - MF_2| = 2a$); còn Parabol giữ **khoảng cách tới một điểm $F$ bằng khoảng cách tới một đường thẳng $\Delta$**. Không cần học thuộc lòng rời rạc: hiểu đúng hình ảnh sợi dây là nhớ trọn tính chất cả bốn đường.
 
-Ba đường conic được thống nhất qua một góc nhìn thực nghiệm: **Đường tròn** tập hợp các điểm cách đều một tâm; **Elip** tập hợp các điểm có tổng khoảng cách đến hai tiêu điểm $F_1, F_2$ không đổi ($MF_1 + MF_2 = 2a$); **Hypebol** tập hợp các điểm có trị tuyệt đối hiệu khoảng cách đến hai tiêu điểm không đổi ($|MF_1 - MF_2| = 2a$); **Parabol** tập hợp các điểm cách đều một tiêu điểm $F$ và một đường chuẩn $\Delta$.
+Đi hết bốn tab bài tập bên dưới, em sẽ làm chủ toàn bộ công cụ đường thẳng, đường tròn, ba đường conic và tự tin bước thẳng sang Hình học không gian $Oxyz$ ở lớp 12 mà không thấy bỡ ngỡ.
 
-Cách giải thích đơn giản cho học sinh lớp 10 (ELI5): hãy tưởng tượng mặt phẳng là một bản đồ GPS có kinh độ $x$ và vĩ độ $y$. Đường thẳng giống như một con đường thẳng tắp có thể mô tả theo hai cách: biết **hướng đi dọc theo đường** (vectơ chỉ phương $\vec{u}$, cho ra phương trình tham số như tọa độ một chiếc xe chạy theo thời gian $t$) hoặc biết **hướng vuông góc với mặt đường** (vectơ pháp tuyến $\vec{n}$, cho ra phương trình tổng quát $ax + by + c = 0$). Còn muốn vẽ một hình Elip ngoài sân trường, chỉ cần đóng 2 chiếc cọc $F_1, F_2$, buộc sợi dây dài $2a$ lỏng hơn khoảng cách hai cọc rồi căng bút chì chạy vòng quanh.
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Cả ba bộ sách đều đưa đầy đủ cả 3 đường conic (Elip, Hypebol, Parabol) vào chương trình chuẩn chứ không giảm tải như chương trình cũ:
 
-### Điểm chạm thực tế (Real-world hook)
-
-1. **Vật lí quang học và viễn thông:** Chảo thu sóng vệ tinh và đèn pha ô tô có mặt cắt parabol vì mọi tia sáng song song trục đối xứng đều hội tụ đúng tiêu điểm $F$; phòng thì thầm (Whispering Gallery) dạng elip truyền trọn âm thanh từ tiêu điểm $F_1$ sang $F_2$.
-2. **Hàng hải và ra-đa (LORAN):** Tàu biển đo chênh lệch thời gian nhận tín hiệu vô tuyến từ hai trạm phát $F_1, F_2$, suy ra hiệu khoảng cách $|MF_1 - MF_2| = c\Delta t = 2a$, từ đó xác định vị trí tàu nằm trên một nhánh hypebol.
-3. **Kiến trúc và an toàn giao thông:** Tháp làm mát nhà máy điện hạt nhân có mặt cắt hypebol chịu lực tốt và tiết kiệm vật liệu; vùng phủ sóng trạm phát Wi-Fi / trạm thu phát BTS và vùng ảnh hưởng của tâm bão được mô hình hóa trực tiếp bằng đường tròn $(x - a)^2 + (y - b)^2 \le R^2$.
-
-### Mục tiêu học sinh cần đạt
-
-- Thành thạo biểu thức tọa độ của phép cộng, trừ, nhân số, tích vô hướng, độ dài vectơ, khoảng cách hai điểm, trung điểm và trọng tâm tam giác.
-- Viết thành thạo phương trình tổng quát, phương trình tham số và phương trình đoạn chắn của đường thẳng; chuyển đổi linh hoạt giữa vectơ pháp tuyến $\vec{n} = (a; b)$ và vectơ chỉ phương $\vec{u} = (-b; a)$ hoặc $(b; -a)$.
-- Xét được vị trí tương đối giữa hai đường thẳng (cắt, song song, trùng, vuông góc), tính đúng góc giữa hai đường thẳng ($0^\circ \le \alpha \le 90^\circ$) và khoảng cách từ điểm đến đường thẳng $d(M, \Delta) = \frac{|ax_0 + by_0 + c|}{\sqrt{a^2 + b^2}}$.
-- Nhận dạng và viết phương trình đường tròn ở hai dạng: chính tắc $(x - a)^2 + (y - b)^2 = R^2$ và khai triển $x^2 + y^2 - 2ax - 2by + c = 0$ (điều kiện $a^2 + b^2 - c > 0$); viết phương trình tiếp tuyến tại điểm thuộc đường tròn và tiếp tuyến đi qua điểm ngoài đường tròn.
-- Nhận dạng và viết phương trình chính tắc của cả ba đường conic: Elip $\frac{x^2}{a^2} + \frac{y^2}{b^2} = 1$, Hypebol $\frac{x^2}{a^2} - \frac{y^2}{b^2} = 1$, Parabol $y^2 = 2px$; xác định tiêu điểm, tiêu cự, đỉnh, đường chuẩn parabol và giải bài toán mô hình hóa thực tiễn.
-
-### Khác biệt giữa 3 bộ sách GDPT 2018 (KNTT, CTST, Cánh diều)
-
-| Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Vị trí phần Tọa độ vectơ | Đã dạy trước ở Tập 1 (Chương IV, Bài 10) nên Chương VII Tập 2 vào thẳng Đường thẳng (Bài 19). | Dạy ngay đầu Tập 2, Chương IX (Bài 1 Tọa độ của vectơ). | Dạy ngay đầu Tập 2, Chương VII (Bài 1 và Bài 2 tách riêng tọa độ và biểu thức tọa độ). |
-| Tổ chức bài Đường thẳng | Tách 2 bài: Bài 19 Phương trình đường thẳng; Bài 20 Vị trí tương đối, góc và khoảng cách. | Gộp tất cả vào 1 bài lớn (Bài 2 Đường thẳng trong mặt phẳng tọa độ). | Tách 2 bài: Bài 3 Phương trình đường thẳng; Bài 4 Vị trí tương đối, góc và khoảng cách. |
-| Phạm vi Ba đường conic (SGK chuẩn) | Dạy phương trình chính tắc của cả 3 đường Elip, Hypebol, Parabol (chỉ nêu yếu tố cơ bản: $a, b, c, p$, tiêu điểm, đỉnh, đường chuẩn parabol). | Tương tự KNTT: cả 3 đường conic ở dạng chính tắc kèm ứng dụng thực tế (hầm chui elip, tháp làm mát hypebol, gương parabol). | Tương tự KNTT; có nhiều ví dụ kỹ thuật gắn hệ trục tọa độ vào hình thực tế. |
-| Điểm mới so với CT 2006 | Trước đây ban Cơ bản giảm tải Hypebol và Parabol (chỉ dạy Elip); GDPT 2018 đưa đầy đủ cả 3 đường conic vào chương trình chuẩn và chuyển sâu về tâm sai, bán kính qua tiêu sang Chuyên đề 3. | Tương tự. | Tương tự. |
+- **Kết nối tri thức (KNTT):** Đã dạy trước phần Tọa độ vectơ ở Tập 1 (Chương IV, Bài 10), nên Chương VII Tập 2 vào thẳng Đường thẳng (Bài 19 đến Bài 22).
+- **Chân trời sáng tạo (CTST):** Tập 2, Chương IX (4 bài), bắt đầu từ Bài 1 Tọa độ vectơ rồi gộp phần Đường thẳng vào chung Bài 2.
+- **Cánh diều (CD):** Tập 2, Chương VII (6 bài), tách kỹ Tọa độ và Biểu thức tọa độ ở hai bài đầu rồi sang Đường thẳng, Đường tròn và Ba đường conic.
+- **Ranh giới chuẩn vs Chuyên đề:** SGK chuẩn chỉ học phương trình chính tắc và các yếu tố cơ bản ($a, b, c, p$, tiêu điểm, đỉnh, đường chuẩn parabol); các phần sâu hơn như tâm sai $e$ hay bán kính qua tiêu nằm ở Chuyên đề 3 (File 08).
+::
 
 ---
 
-## 2. Cây phân dạng bài tập đầy đủ
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Dạng 1: Tọa độ điểm và biểu thức tọa độ vectơ
+Mỗi tab giải thích mạch tư duy tự nhiên trước, sau đó đi qua ba ví dụ từ cơ bản đến vận dụng cao gắn với bài toán thực tế.
 
-1. **Dạng 1.1: Tính tọa độ vectơ, tổng/hiệu, tích vô hướng, độ dài, góc hai vectơ**
-   - Mức độ: NB đến TH.
-   - Dấu hiệu nhận biết: Cho tọa độ 2 đến 4 điểm $A, B, C, D$, tính độ dài $AB$, góc $\widehat{BAC}$, diện tích $\triangle ABC$, hoặc chứng minh tam giác vuông/cân.
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Tọa độ vectơ và phương trình đường thẳng" badge="3 ví dụ"}
 
-2. **Dạng 1.2: Tìm điểm thỏa mãn điều kiện hình học trong tam giác và tứ giác**
-   - Mức độ: TH đến VD.
-   - Dấu hiệu nhận biết: Tìm đỉnh thứ tư hình bình hành $ABCD$, chân đường phân giác trong/ngoài, trực tâm $H$, tâm đường tròn ngoại tiếp $I$, hình chiếu vuông góc, điểm đối xứng, hoặc điểm $M \in Ox$ sao cho $MA + MB$ nhỏ nhất (dùng điểm đối xứng).
+### Hiểu gốc vấn đề
 
-### Dạng 2: Đường thẳng trong mặt phẳng tọa độ
+Đừng cố nhớ tách rời phương trình tổng quát và phương trình tham số như hai công thức xa lạ:
+- Khi có **vectơ pháp tuyến $\vec{n} = (a; b)$** đi qua $M_0(x_0; y_0)$, mọi điểm $M(x; y)$ nằm trên đường thẳng tạo ra vectơ $\overrightarrow{M_0 M} = (x - x_0; y - y_0)$ vuông góc với $\vec{n}$, tức tích vô hướng bằng $0$: $a(x - x_0) + b(y - y_0) = 0$. Đó chính là nguồn gốc của phương trình tổng quát!
+- Khi có **vectơ chỉ phương $\vec{u} = (u_1; u_2)$** đi qua $M_0(x_0; y_0)$, mỗi điểm $M$ trên đường được sinh ra bằng cách xuất phát từ $M_0$ rồi bước đi $t$ lần vectơ $\vec{u}$: $x = x_0 + u_1 t,\; y = y_0 + u_2 t$. Đặc biệt trong bài toán chuyển động đều (tàu, bão, máy bay), $t$ chính là thời gian và $\vec{u}$ là vectơ vận tốc!
 
-1. **Dạng 2.1: Lập phương trình tổng quát, tham số và đoạn chắn của đường thẳng**
-   - Mức độ: NB đến TH.
-   - Dấu hiệu nhận biết: Đi qua 2 điểm, qua 1 điểm song song hoặc vuông góc với đường thẳng cho trước, viết đường cao, trung tuyến, trung trực của tam giác.
+Tương tự, công thức khoảng cách $d(M_0, \Delta) = \frac{|ax_0 + by_0 + c|}{\sqrt{a^2 + b^2}}$ thực chất là độ dài hình chiếu vuông góc của $\overrightarrow{HM_0}$ lên phương pháp tuyến $\vec{n}$, còn công thức góc giữa hai đường thẳng luôn có **trị tuyệt đối $|\vec{n}_1 \cdot \vec{n}_2|$** ở tử số vì góc giữa hai đường thẳng luôn quy ước là góc nhọn hoặc vuông trong $[0^\circ; 90^\circ]$.
 
-2. **Dạng 2.2: Vị trí tương đối, góc giữa hai đường thẳng và khoảng cách từ điểm đến đường thẳng**
-   - Mức độ: TH đến VD.
-   - Dấu hiệu nhận biết: Tìm tham số $m$ để hai đường thẳng song song, cắt nhau, vuông góc hoặc tạo với nhau góc $45^\circ, 60^\circ$; tìm đường thẳng cách điểm $A$ một khoảng $d_0$; viết phương trình đường phân giác góc tạo bởi hai đường thẳng.
-   - Kỹ năng cốt lõi: Nhớ công thức khoảng cách giữa hai đường thẳng song song $d(\Delta_1, \Delta_2) = \frac{|c_1 - c_2|}{\sqrt{a^2 + b^2}}$ (đồng nhất hệ số $a, b$ trước khi trừ!) và điều kiện góc $\cos\alpha = \frac{|a_1 a_2 + b_1 b_2|}{\sqrt{a_1^2 + b_1^2}\sqrt{a_2^2 + b_2^2}}$.
+#### Ví dụ 1 (Khởi động - Dễ)
 
-3. **Dạng 2.3: Bài toán tìm điểm trên đường thẳng kết hợp cực trị khoảng cách/diện tích**
-   - Mức độ: VD đến VDC.
-   - Dấu hiệu nhận biết: Tìm $M \in \Delta$ để tam giác $MAB$ có diện tích $S_0$, vuông tại $M$, hoặc để $MA + MB$, $|MA - MB|$, $MA^2 + MB^2$ đạt cực trị.
+**Bài toán.** Cho hai điểm $A(1; 3)$ và $B(5; 1)$. Viết phương trình tổng quát đường trung trực $\Delta$ của đoạn thẳng $AB$.
 
-### Dạng 3: Đường tròn trong mặt phẳng tọa độ
+:::step-walkthrough
+::step{number="1" title="Tìm điểm đi qua và vectơ pháp tuyến của trung trực"}
+Đường trung trực đi qua trung điểm $M$ của $AB$: $M\left(\frac{1+5}{2}; \frac{3+1}{2}\right) = (3; 2)$.
+Vì $\Delta \perp AB$, đường thẳng $\Delta$ nhận chính $\overrightarrow{AB} = (5 - 1; 1 - 3) = (4; -2)$ làm vectơ pháp tuyến. Có thể rút gọn vectơ pháp tuyến cùng phương thành $\vec{n} = (2; -1)$ cho số nhỏ đẹp.
+::
+::step{number="2" title="Viết phương trình tổng quát"}
+$$2(x - 3) - 1(y - 2) = 0 \Leftrightarrow 2x - y - 4 = 0.$$
+::
+:::
 
-1. **Dạng 3.1: Nhận dạng đường tròn, tìm tâm $I$, bán kính $R$ và điều kiện tham số $m$**
-   - Mức độ: NB đến TH.
-   - Dấu hiệu nhận biết: Phương trình $x^2 + y^2 - 2ax - 2by + c = 0$ (chú ý hệ số $x^2, y^2$ phải bằng nhau và không có số hạng $xy$); tìm $m$ để phương trình là đường tròn (kiểm tra $a^2 + b^2 - c > 0$).
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-2. **Dạng 3.2: Lập phương trình đường tròn**
-   - Mức độ: TH đến VD.
-   - Dấu hiệu nhận biết: Đường tròn có đường kính $AB$, ngoại tiếp tam giác $ABC$ (giải hệ 3 ẩn $a, b, c$), có tâm thuộc đường thẳng $\Delta$ và đi qua 2 điểm, hoặc tiếp xúc với đường thẳng $d$ ($R = d(I, d)$).
+**Bài toán.** Tính khoảng cách giữa hai đường thẳng song song $\Delta_1: x + 2y - 3 = 0$ và $\Delta_2: 2x + 4y + 5 = 0$, và viết phương trình các đường thẳng $\Delta$ song song với $\Delta_1$ sao cho $\Delta$ cách điểm $A(1; 2)$ một khoảng bằng $\sqrt{5}$.
 
-3. **Dạng 3.3: Vị trí tương đối đường thẳng và đường tròn, dây cung, tiếp tuyến và cực trị hình học**
-   - Mức độ: TH đến VDC.
-   - Dấu hiệu nhận biết: Viết tiếp tuyến tại $M_0 \in (C)$, tiếp tuyến đi qua $M$ ngoài $(C)$, tiếp tuyến song song/vuông góc với đường thẳng $d$, tính độ dài dây cung $AB = 2\sqrt{R^2 - d^2(I, \Delta)}$, hoặc tìm $M \in \Delta$ để độ dài dây nối hai tiếp điểm $AB$ nhỏ nhất / diện tích $\triangle MAB$ nhỏ nhất.
+:::step-walkthrough
+::step{number="1" title="Đồng nhất hệ số (a; b) trước khi tính khoảng cách giữa hai đường song song"}
+Đừng trừ trực tiếp $-3 - 5$ khi hệ số $(a; b)$ của $\Delta_1$ là $(1; 2)$ còn của $\Delta_2$ là $(2; 4)$! Nhân đôi phương trình $\Delta_1$ thành $2x + 4y - 6 = 0$. Bây giờ lấy khoảng cách từ một điểm bất kỳ trên $\Delta_1$ tới $\Delta_2$ chính là:
+$$d(\Delta_1, \Delta_2) = \frac{|-6 - 5|}{\sqrt{2^2 + 4^2}} = \frac{11}{\sqrt{20}} = \frac{11\sqrt{5}}{10}.$$
+::
+::step{number="2" title="Tìm đường thẳng song song cách A một khoảng bằng căn 5"}
+Vì $\Delta \parallel \Delta_1$, $\Delta$ có dạng $x + 2y + c = 0$ (với $c \neq -3$).
+Theo điều kiện $d(A, \Delta) = \sqrt{5}$:
+$$\frac{|1 + 2(2) + c|}{\sqrt{1^2 + 2^2}} = \sqrt{5} \Leftrightarrow |c + 5| = 5 \Leftrightarrow \left[\begin{matrix} c = 0 \\ c = -10 \end{matrix}\right.$$
+Cả hai giá trị đều khác $-3$ nên có hai đường thẳng thỏa mãn: $x + 2y = 0$ và $x + 2y - 10 = 0$.
+::
+:::
 
-### Dạng 4: Ba đường conic (Elip, Hypebol, Parabol)
+::spoiler{title="Tự kiểm tra nhanh: Thử một điểm trên Delta_1 để xác nhận lại khoảng cách"}
+Chọn điểm $P(3; 0) \in \Delta_1$ (vì $3 + 0 - 3 = 0$). Tính $d(P, \Delta_2) = \frac{|2(3) + 4(0) + 5|}{\sqrt{2^2 + 4^2}} = \frac{11}{\sqrt{20}} = \frac{11\sqrt{5}}{10}$. Khớp hoàn toàn!
+::
 
-1. **Dạng 4.1: Xác định các yếu tố cơ bản từ phương trình chính tắc**
-   - Mức độ: NB đến TH.
-   - Dấu hiệu nhận biết: Cho phương trình $(E), (H), (P)$, tìm $a, b, c, p$, tiêu điểm, tiêu cự $2c$, độ dài trục lớn/trục nhỏ (Elip), trục thực/trục ảo (Hypebol), đường chuẩn $x = -\frac{p}{2}$ (Parabol).
-   - Kỹ năng cốt lõi: Không bao giờ nhầm hệ thức liên hệ $c$ giữa Elip ($a^2 = b^2 + c^2$, nên $a > b, a > c$) và Hypebol ($c^2 = a^2 + b^2$, nên $c > a, c > b$).
+#### Ví dụ 3 (Thử thách - Khó)
 
-2. **Dạng 4.2: Lập phương trình chính tắc của ba đường conic**
-   - Mức độ: TH đến VD.
-   - Dấu hiệu nhận biết: Cho tiêu điểm và một điểm đi qua, cho kích thước hình chữ nhật cơ sở, hoặc cho tam giác $MF_1 F_2$ có góc vuông/diện tích biết trước.
+**Bài toán.** Trên mặt phẳng tọa độ $Oxy$ (đơn vị trên mỗi trục là $1\text{ km}$), một trạm phát tín hiệu đặt tại đảo $I(2; 1)$ có tầm phủ sóng bán kính $R = 5\text{ km}$. Một con tàu xuất phát lúc $t = 0$ từ điểm $A(-4; -1)$ và chạy thẳng đều với vectơ vận tốc $\vec{v} = (3; 1)$ (đơn vị: $\text{km/giờ}$). Hỏi con tàu nằm trong vùng phủ sóng của trạm $I$ trong thời gian bao lâu (làm tròn đến hàng phần trăm giờ)?
 
-3. **Dạng 4.3: Mô hình hóa bài toán thực tế bằng ba đường conic**
-   - Mức độ: VD đến VDC.
-   - Dấu hiệu nhận biết: Đường hầm/vòm cầu hình nửa elip (tính chiều cao trần tại mép làn xe), tháp làm mát hình hypebol (tính bán kính đáy và miệng tháp), định vị tàu biển bằng độ trễ tín hiệu vô tuyến (hypebol), chảo thu sóng / đèn pha parabol (tìm vị trí đặt bộ thu tại tiêu điểm $F(\frac{p}{2}; 0)$).
+:::method-compare
+::method-tab{title="Góc nhìn 1: Dùng phương trình tham số theo thời gian t"}
+Tại thời điểm $t$ (giờ), vị trí con tàu là $M(-4 + 3t;\; -1 + t)$.
+Tàu nằm trong vùng phủ sóng khi $IM \le 5 \Leftrightarrow IM^2 \le 25$:
+$$(-4 + 3t - 2)^2 + (-1 + t - 1)^2 \le 25 \Leftrightarrow (3t - 6)^2 + (t - 2)^2 \le 25.$$
+Nhận thấy $(3t - 6)^2 = 9(t - 2)^2$, nên bất phương trình gom cực gọn:
+$$10(t - 2)^2 \le 25 \Leftrightarrow (t - 2)^2 \le 2{,}5 \Leftrightarrow 2 - \sqrt{2{,}5} \le t \le 2 + \sqrt{2{,}5}.$$
+Thời gian tàu nằm trong vùng phủ sóng chính là độ dài khoảng thời gian từ lúc vào đến lúc ra:
+$$\Delta t = (2 + \sqrt{2{,}5}) - (2 - \sqrt{2{,}5}) = 2\sqrt{2{,}5} = \sqrt{10} \approx 3{,}16\text{ giờ}.$$
+::
+::method-tab{title="Góc nhìn 2: Dùng độ dài dây cung đường tròn chia vận tốc"}
+Quỹ đạo con tàu là đường thẳng $\Delta$ đi qua $A(-4; -1)$ có VTCP $\vec{v} = (3; 1)$, suy ra VTPT $\vec{n} = (1; -3)$:
+$$\Delta: 1(x + 4) - 3(y + 1) = 0 \Leftrightarrow x - 3y + 1 = 0.$$
+Khoảng cách từ tâm $I(2; 1)$ đến đường đi $\Delta$:
+$$d(I, \Delta) = \frac{|2 - 3(1) + 1|}{\sqrt{1^2 + (-3)^2}} = 0.$$
+Ồ! Tâm $I$ nằm ngay trên đường thẳng đi của tàu ($d = 0$), nên quãng đường tàu đi trong vùng tròn chính là đường kính $2R = 10\text{ km}$!
+Tốc độ tàu là $|\vec{v}| = \sqrt{3^2 + 1^2} = \sqrt{10}\text{ km/giờ}$.
+Vậy thời gian trong vùng phủ sóng là $\Delta t = \frac{10}{\sqrt{10}} = \sqrt{10} \approx 3{,}16\text{ giờ}$.
+::
+:::
 
----
+::::
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+::::problem-type-tab{title="Dạng 2: Đường tròn và tiếp tuyến đường tròn" badge="3 ví dụ"}
 
-### Đề bài mẫu (Mức độ VD/VDC)
+### Hiểu gốc vấn đề
 
-Trong mặt phẳng tọa độ $Oxy$, cho đường tròn $(C): (x - 1)^2 + (y + 2)^2 = 10$ và đường thẳng $\Delta: x + y - 4 = 0$. Gọi $M$ là điểm thuộc đường thẳng $\Delta$. Từ $M$ kẻ hai tiếp tuyến $MA, MB$ đến đường tròn $(C)$ với $A, B$ là các tiếp điểm. Tìm giá trị nhỏ nhất của độ dài đoạn thẳng $AB$ (làm tròn kết quả đến hàng phần trăm).
+Đường tròn tâm $I(a; b)$ bán kính $R$ là tập hợp điểm có $IM^2 = R^2$, tức $(x - a)^2 + (y - b)^2 = R^2$. Khi khai triển ra dạng $x^2 + y^2 - 2ax - 2by + c = 0$, ta nhận ra ngay dạng đường tròn nhờ **hệ số của $x^2$ và $y^2$ bằng nhau** (chia hai vế cho hệ số đó trước khi đọc $a, b, c$), không có số hạng $xy$, và $R^2 = a^2 + b^2 - c$ bắt buộc phải **dương hẳn** ($a^2 + b^2 - c > 0$).
 
-### Cách 1: Giải chuẩn tự luận (Hệ thức lượng tam giác vuông kết hợp khoảng cách hình chiếu)
+Khi viết **tiếp tuyến qua điểm $M(x_0; y_0)$ nằm ngoài đường tròn**, điều kiện hình học duy nhất là đường thẳng $\Delta$ cách tâm $I$ một khoảng đúng bằng bán kính: $d(I, \Delta) = R$. Hãy luôn viết $\Delta$ dưới dạng tổng quát $A(x - x_0) + B(y - y_0) = 0$ ($A^2 + B^2 > 0$) chứ đừng vội viết $y = k(x - x_0) + y_0$, vì nếu tiếp tuyến là đường thẳng đứng ($B = 0$), dạng hệ số góc $k$ sẽ làm mất trắng tiếp tuyến đó!
 
-**Bước 1.** Đường tròn $(C)$ có tâm $I(1; -2)$ và bán kính $R = \sqrt{10}$.
-Tính khoảng cách từ tâm $I$ đến đường thẳng $\Delta$:
-$$d(I, \Delta) = \frac{|1 + (-2) - 4|}{\sqrt{1^2 + 1^2}} = \frac{5}{\sqrt{2}}.$$
-Vì $d^2(I, \Delta) = \frac{25}{2} = 12{,}5 > R^2 = 10$ nên đường thẳng $\Delta$ không cắt $(C)$; từ mọi điểm $M \in \Delta$ đều kẻ được hai tiếp tuyến đến $(C)$.
+#### Ví dụ 1 (Khởi động - Dễ)
 
-**Bước 2.** Gọi $H$ là giao điểm của $IM$ và $AB$. Do $MA = MB$ và $IA = IB = R$, đường thẳng $IM$ là trung trực của $AB$, nên $IM \perp AB$ tại trung điểm $H$ của $AB$.
-Xét tam giác $IAM$ vuông tại $A$ có đường cao $AH$:
-$$MA = \sqrt{IM^2 - R^2}, \qquad AH = \frac{IA \cdot MA}{IM} = \frac{R\sqrt{IM^2 - R^2}}{IM} = R\sqrt{1 - \frac{R^2}{IM^2}}.$$
-Suy ra:
-$$AB = 2AH = 2R\sqrt{1 - \frac{R^2}{IM^2}}.$$
+**Bài toán.** Tìm tâm $I$ và bán kính $R$ của đường tròn $(C): 2x^2 + 2y^2 - 4x + 8y - 10 = 0$, và viết phương trình tiếp tuyến của $(C)$ tại điểm $M(0; 1)$.
 
-**Bước 3.** Vì $IM > R > 0$, hàm theo $IM$ đồng biến nên $AB$ đạt giá trị nhỏ nhất khi và chỉ khi $IM$ đạt giá trị nhỏ nhất.
-Khi $M$ chạy trên $\Delta$, $IM_{\min} = d(I, \Delta) = \frac{5}{\sqrt{2}}$ (đạt được khi $M$ là hình chiếu vuông góc của $I$ lên $\Delta$).
-Thay $R^2 = 10$ và $IM_{\min}^2 = \frac{25}{2}$:
-$$AB_{\min} = 2\sqrt{10}\sqrt{1 - \frac{10}{25/2}} = 2\sqrt{10}\sqrt{1 - \frac{4}{5}} = 2\sqrt{10}\cdot \frac{1}{\sqrt{5}} = 2\sqrt{2} \approx 2{,}83.$$
+:::step-walkthrough
+::step{number="1" title="Chia hệ số chung về dạng chuẩn rồi đọc tâm và bán kính"}
+Chia cả hai vế của $(C)$ cho $2$: $x^2 + y^2 - 2x + 4y - 5 = 0$.
+Lấy hệ số của $x$ và $y$ chia cho $-2$: tâm $I(1; -2)$.
+Bán kính $R = \sqrt{1^2 + (-2)^2 - (-5)} = \sqrt{1 + 4 + 5} = \sqrt{10}$.
+::
+::step{number="2" title="Viết tiếp tuyến tại điểm M(0; 1) thuộc đường tròn"}
+Kiểm tra: $IM^2 = (0 - 1)^2 + (1 + 2)^2 = 1 + 9 = 10 = R^2$, nên $M \in (C)$.
+Tiếp tuyến tại $M$ đi qua $M(0; 1)$ và vuông góc với bán kính $IM$, tức nhận $\overrightarrow{IM} = (-1; 3)$ làm vectơ pháp tuyến:
+$$-1(x - 0) + 3(y - 1) = 0 \Leftrightarrow x - 3y + 3 = 0.$$
+::
+:::
 
-- **Khi nào dùng:** Khi làm bài tự luận hoặc các câu hỏi cực trị dây tiếp điểm, góc $\widehat{AMB}$ lớn nhất, diện tích $\triangle MAB$ nhỏ nhất.
-- **Ưu điểm:** Không cần tìm tọa độ điểm $M, A, B$; biến đổi hình học sạch và giải quyết đồng thời nhiều câu hỏi phụ (ví dụ cùng một điểm $M_0$ làm $IM$ nhỏ nhất cũng làm $MA$ nhỏ nhất và góc $\widehat{AMB}$ lớn nhất).
-- **Giới hạn dễ sai:** Học sinh dễ bị nhầm chiều đơn điệu giữa $IM$ và $AB$, hoặc không kiểm tra bước $d(I, \Delta) > R$ (nếu $\Delta$ cắt $(C)$ thì không tồn tại tiếp tuyến tại phần nằm trong đường tròn).
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-### Cách 2: Kỹ thuật nhanh dùng phương trình dây tiếp điểm (đường đối cực)
+**Bài toán.** Cho đường tròn $(C): (x - 1)^2 + (y - 2)^2 = 9$ và điểm $M(4; 5)$. Viết phương trình tất cả các tiếp tuyến của $(C)$ đi qua $M$.
 
-Với mọi điểm $M(x_0; y_0)$ nằm ngoài $(C): (x - 1)^2 + (y + 2)^2 = 10$, phương trình đường thẳng đi qua hai tiếp điểm $AB$ là:
+:::step-walkthrough
+::step{number="1" title="Kiểm tra vị trí M và đặt phương trình tổng quát tránh mất đường đứng"}
+Đường tròn có tâm $I(1; 2)$, bán kính $R = 3$. Có $IM = \sqrt{3^2 + 3^2} = 3\sqrt{2} > 3$, nên $M$ nằm ngoài $(C)$ (chắc chắn có đúng $2$ tiếp tuyến).
+Gọi tiếp tuyến $\Delta$ đi qua $M(4; 5)$ dạng $A(x - 4) + B(y - 5) = 0 \Leftrightarrow Ax + By - 4A - 5B = 0$ (với $A^2 + B^2 > 0$).
+::
+::step{number="2" title="Giải điều kiện d(I, Delta) = R"}
+$$\frac{|A(1) + B(2) - 4A - 5B|}{\sqrt{A^2 + B^2}} = 3 \Leftrightarrow |-3A - 3B| = 3\sqrt{A^2 + B^2} \Leftrightarrow |A + B| = \sqrt{A^2 + B^2}.$$
+Bình phương hai vế: $A^2 + 2AB + B^2 = A^2 + B^2 \Leftrightarrow 2AB = 0 \Leftrightarrow A = 0$ hoặc $B = 0$.
+- Với $A = 0$, chọn $B = 1$: tiếp tuyến ngang $y - 5 = 0 \Leftrightarrow y = 5$.
+- Với $B = 0$, chọn $A = 1$: tiếp tuyến đứng $x - 4 = 0 \Leftrightarrow x = 4$. (Nếu dùng hệ số góc $k$ ngay từ đầu thì nghiệm $B = 0$ này đã bị rơi mất!).
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nhìn hình học để thấy ngay hai tiếp tuyến ở Ví dụ 2"}
+Tâm $I(1; 2)$, bán kính $R = 3$, nên đường tròn tiếp xúc với đường thẳng đứng $x = 1 + 3 = 4$ và đường thẳng ngang $y = 2 + 3 = 5$. Hai đường này giao nhau đúng tại $M(4; 5)$!
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Mức độ VD/VDC).** Trong mặt phẳng $Oxy$, cho đường tròn $(C): (x - 1)^2 + (y + 2)^2 = 10$ và đường thẳng $\Delta: x + y - 4 = 0$. Gọi $M$ là điểm thuộc đường thẳng $\Delta$. Từ $M$ kẻ hai tiếp tuyến $MA, MB$ đến $(C)$ ($A, B$ là các tiếp điểm). Tìm giá trị nhỏ nhất của độ dài đoạn $AB$ (làm tròn đến hàng phần trăm).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Hệ thức lượng tam giác vuông IAM"}
+Tâm $I(1; -2)$, $R = \sqrt{10}$. Khoảng cách $d(I, \Delta) = \frac{|1 - 2 - 4|}{\sqrt{2}} = \frac{5}{\sqrt{2}}$. Vì $d^2 = 12{,}5 > R^2 = 10$, $\Delta$ nằm hẳn ngoài $(C)$.
+Gọi $H$ là giao điểm $IM$ và $AB$, ta có $IM \perp AB$ tại trung điểm $H$ của $AB$.
+Trong tam giác $IAM$ vuông tại $A$ có đường cao $AH$:
+$$AH = \frac{IA \cdot MA}{IM} = \frac{R\sqrt{IM^2 - R^2}}{IM} = R\sqrt{1 - \frac{R^2}{IM^2}} \Rightarrow AB = 2R\sqrt{1 - \frac{R^2}{IM^2}}.$$
+Vì $AB$ tăng khi $IM$ tăng, $AB$ nhỏ nhất khi $IM$ nhỏ nhất, tức $IM_{\min} = d(I, \Delta) = \frac{5}{\sqrt{2}}$ ($IM_{\min}^2 = \frac{25}{2}$). Thay số:
+$$AB_{\min} = 2\sqrt{10}\sqrt{1 - \frac{10}{25/2}} = 2\sqrt{10}\cdot\frac{1}{\sqrt{5}} = 2\sqrt{2} \approx 2{,}83.$$
+::
+::method-tab{title="Góc nhìn 2: Phương trình dây tiếp điểm AB (đường đối cực)"}
+Với $M(x_0; y_0)$ nằm ngoài $(C)$, đường thẳng đi qua hai tiếp điểm $A, B$ có phương trình phân đôi tọa độ:
 $$(x_0 - 1)(x - 1) + (y_0 + 2)(y + 2) = 10.$$
-Tính ngay khoảng cách từ tâm $I(1; -2)$ đến đường thẳng $AB$:
-$$d(I, AB) = \frac{|(x_0 - 1)\cdot 0 + (y_0 + 2)\cdot 0 - 10|}{\sqrt{(x_0 - 1)^2 + (y_0 + 2)^2}} = \frac{10}{IM}.$$
-Áp dụng công thức độ dài dây cung $AB = 2\sqrt{R^2 - d^2(I, AB)} = 2\sqrt{10 - \frac{100}{IM^2}}$.
-Thay $IM_{\min}^2 = d^2(I, \Delta) = 12{,}5$:
-$$AB_{\min} = 2\sqrt{10 - \frac{100}{12{,}5}} = 2\sqrt{10 - 8} = 2\sqrt{2} \approx 2{,}83.$$
+Khoảng cách từ tâm $I(1; -2)$ đến đường thẳng $AB$ là:
+$$d(I, AB) = \frac{|-10|}{\sqrt{(x_0 - 1)^2 + (y_0 + 2)^2}} = \frac{10}{IM}.$$
+Áp dụng công thức độ dài dây cung:
+$$AB = 2\sqrt{R^2 - d^2(I, AB)} = 2\sqrt{10 - \frac{100}{IM^2}}.$$
+Với $IM_{\min}^2 = 12{,}5$, thu được ngay $AB_{\min} = 2\sqrt{10 - \frac{100}{12{,}5}} = 2\sqrt{2} \approx 2{,}83$.
+::
+:::
 
-- **Khi nào dùng:** Khi bài toán hỏi thêm phương trình đường thẳng $AB$, điểm cố định mà $AB$ luôn đi qua khi $M$ di động trên $\Delta$, hoặc khoảng cách từ gốc $O$ đến $AB$.
-- **Ưu điểm:** Công thức phân đôi tọa độ $(x_0 - a)(x - a) + (y_0 - b)(y - b) = R^2$ xử lý cực nhanh các bài toán VDC về quỹ tích và chùm đường thẳng $AB$.
-- **Giới hạn dễ sai:** Đường đối cực không được chứng minh sẵn trong SGK chuẩn nên trong bài tự luận trường học cần chứng minh ngắn (bằng giao của hai đường tròn $(C)$ và đường tròn đường kính $IM$) trước khi dùng.
+::::
 
-### Cách 3: Tham số hóa điểm $M(t; 4 - t)$ và kiểm chứng bằng Casio fx-580VN X
+::::problem-type-tab{title="Dạng 3: Ba đường conic (Elip, Hypebol, Parabol)" badge="3 ví dụ"}
 
-1. Do $M \in \Delta: x + y - 4 = 0$, tham số hóa $M(t; 4 - t)$.
-   Tính $IM^2 = (t - 1)^2 + (4 - t + 2)^2 = (t - 1)^2 + (6 - t)^2 = 2t^2 - 14t + 37$.
-2. Bấm `MENU 9 -> 2 -> 2` nhập `2 = -14 = 37 =`, máy báo ngay cực tiểu tại $t = \frac{7}{2} = 3{,}5$ với giá trị nhỏ nhất $IM_{\min}^2 = \frac{25}{2} = 12{,}5$ (suy ra luôn tọa độ $M_0(3{,}5; 0{,}5)$ mà không cần viết đường thẳng vuông góc!).
-3. Vào `MENU 8` (Table), nhập $f(X) = 2\sqrt{10 - 100 / (2X^2 - 14X + 37)}$ với `Start = 2`, `End = 5`, `Step = 0.5`. Bảng hiển thị cực tiểu đúng tại $X = 3{,}5$ với $f(3{,}5) = 2{,}828427\dots \approx 2{,}83$.
+### Hiểu gốc vấn đề
 
-- **Khi nào dùng:** Khi cần tìm đồng thời tọa độ điểm $M_0$ hoặc kiểm tra nhanh đáp số thập phân Phần III Trả lời ngắn.
-- **Ưu điểm:** Tránh hoàn toàn sai sót tính nhầm khoảng cách $d(I, \Delta)$ và tự động kiểm chứng lại biểu thức $AB$ theo $t$.
-- **Giới hạn dễ sai:** Nếu nhầm dấu tọa độ tâm $I(1; 2)$ thay vì $I(1; -2)$ khi lập $IM^2$, máy tính vẫn chạy trơn tru nhưng cho ra sai hoàn toàn kết quả.
+Để không bao giờ nhầm lẫn giữa Elip và Hypebol, chỉ cần nhớ một câu ngắn gọn về **ai là cạnh huyền lớn nhất**:
+- Trong **Elip** ($\frac{x^2}{a^2} + \frac{y^2}{b^2} = 1$ với $a > b > 0$): hình elip đóng kín trong hình chữ nhật $2a \times 2b$, hai tiêu điểm $F_1(-c; 0), F_2(c; 0)$ nằm hẳn **bên trong** hai đỉnh $(\pm a; 0)$, nên **$a$ lớn nhất**: $a^2 = b^2 + c^2$.
+- Trong **Hypebol** ($\frac{x^2}{a^2} - \frac{y^2}{b^2} = 1$): hai nhánh hypebol mở ra ngoài hai đỉnh $(\pm a; 0)$ ôm lấy hai tiêu điểm $F_1(-c; 0), F_2(c; 0)$ nằm xa hơn nữa, nên **$c$ lớn nhất**: $c^2 = a^2 + b^2$.
+- Trong **Parabol chính tắc** ($y^2 = 2px$, $p > 0$): đỉnh ở gốc $O(0; 0)$, trục đối xứng là tia $Ox$ dương, tiêu điểm ở $F\left(\frac{p}{2}; 0\right)$ và đường chuẩn thẳng đứng ở bên trái $\Delta: x = -\frac{p}{2}$ (khoảng cách từ $F$ tới $\Delta$ đúng bằng $p$). Chú ý nếu gặp hệ số trước $x$ là $8$, thì $2p = 8 \Rightarrow p = 4$ chứ không phải $p = 8$!
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Tìm tọa độ các tiêu điểm, tiêu cự và các yếu tố cơ bản của:
+1. Elip $(E): \frac{x^2}{25} + \frac{y^2}{9} = 1$.
+2. Hypebol $(H): \frac{x^2}{16} - \frac{y^2}{9} = 1$.
+3. Parabol $(P): y^2 = 8x$.
+
+:::step-walkthrough
+::step{number="1" title="Đọc các yếu tố của Elip và Hypebol (phân biệt rõ ai là a, ai là c)"}
+- Với $(E)$: $a^2 = 25 \Rightarrow a = 5$, $b^2 = 9 \Rightarrow b = 3$. Vì $a$ lớn nhất nên $c = \sqrt{25 - 9} = 4$. Độ dài trục lớn $2a = 10$, trục nhỏ $2b = 6$, tiêu cự $2c = 8$, hai tiêu điểm $F_1(-4; 0), F_2(4; 0)$.
+- Với $(H)$: $a^2 = 16 \Rightarrow a = 4$, $b^2 = 9 \Rightarrow b = 3$. Vì $c$ lớn nhất nên $c = \sqrt{16 + 9} = 5$. Độ dài trục thực $2a = 8$, trục ảo $2b = 6$, tiêu cự $2c = 10$, hai tiêu điểm $F_1(-5; 0), F_2(5; 0)$.
+::
+::step{number="2" title="Đọc tham số tiêu p của Parabol"}
+Với $(P): y^2 = 8x = 2px \Rightarrow 2p = 8 \Rightarrow p = 4$.
+Tiêu điểm là $F\left(\frac{p}{2}; 0\right) = (2; 0)$ và đường chuẩn là $\Delta: x = -\frac{p}{2} = -2$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một hầm đường bộ có mặt cắt ngang hình **nửa elip** rộng $16\text{ m}$ ở mặt đường và cao $6\text{ m}$ tại tâm hầm. Một xe tải rộng $4\text{ m}$ chạy sát mép phải của làn đường bên phải (tức một mép xe nằm ngay vạch tim đường $x = 0$, mép kia ở $x = 4$). Hỏi xe tải có chiều cao tối đa bao nhiêu mét để đi qua hầm không chạm trần (làm tròn đến hàng phần trăm)?
+
+:::step-walkthrough
+::step{number="1" title="Đặt hệ trục Oxy và lập phương trình nửa elip"}
+Đặt gốc $O$ tại trung điểm mặt đường (vạch tim đường), trục $Ox$ nằm dọc mặt đường, trục $Oy$ hướng thẳng đứng lên đỉnh hầm.
+Vì cả bề rộng mặt đường là $2a = 16\text{ m}$ nên bán trục lớn $a = 8\text{ m}$ (rất hay nhầm thành $16$!).
+Vì đỉnh hầm cao $6\text{ m}$ nên bán trục nhỏ $b = 6\text{ m}$.
+Phương trình elip là $\frac{x^2}{64} + \frac{y^2}{36} = 1$ (lấy $y \ge 0$).
+::
+::step{number="2" title="Tính chiều cao trần hầm tại mép ngoài của xe tải (x = 4)"}
+Vì xe chạy từ $x = 0$ đến $x = 4$, điểm thấp nhất của vòm phía trên nóc xe rơi vào mép ngoài $x = 4$. Thay $x = 4$ vào phương trình elip:
+$$\frac{4^2}{64} + \frac{y^2}{36} = 1 \Leftrightarrow \frac{1}{4} + \frac{y^2}{36} = 1 \Leftrightarrow \frac{y^2}{36} = \frac{3}{4} \Leftrightarrow y^2 = 27 \Rightarrow y = 3\sqrt{3} \approx 5{,}20\text{ m}.$$
+Vậy xe tải cần thấp hơn $5{,}20\text{ m}$.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu đề cho chảo thu sóng vệ tinh parabol rộng 2m, sâu 0,25m thì đặt đầu thu ở đâu?"}
+Đặt đỉnh chảo ở $O(0; 0)$, trục đối xứng là $Ox$, mép vành chảo rộng $2\text{ m}$ tức $y = \pm 1$ khi $x = 0{,}25$. Thay vào $y^2 = 2px \Rightarrow 1^2 = 2p(0{,}25) \Rightarrow 2p = 4 \Rightarrow p = 2$. Đầu thu đặt tại tiêu điểm $F\left(\frac{p}{2}; 0\right) = (1; 0)$, tức cách đỉnh chảo $1\text{ m}$ trên trục đối xứng.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Trên biển có hai trạm phát tín hiệu vô tuyến $F_1(-50; 0)$ và $F_2(50; 0)$ (đơn vị trên trục tọa độ là $\text{km}$). Một con tàu $M$ nhận tín hiệu từ $F_1$ sớm hơn từ $F_2$ là $0{,}0002\text{ giây}$. Biết vận tốc truyền sóng vô tuyến là $c_0 = 300\,000\text{ km/s}$.
+a) Lập phương trình quỹ đạo chứa vị trí tàu $M$.
+b) Nếu tàu $M$ đang đi trên đường thẳng $y = 40$ (nhưng ở nhánh gần $F_1$ hơn), hãy tìm tọa độ của tàu $M$ (làm tròn đến hàng phần chục).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đưa về định nghĩa Hypebol và chốt đúng nhánh gần F1"}
+Chênh lệch khoảng cách từ tàu $M$ tới hai trạm là:
+$$MF_2 - MF_1 = c_0 \cdot \Delta t = 300\,000 \cdot 0{,}0002 = 60\text{ km}.$$
+Vì hiệu khoảng cách không đổi và $MF_2 > MF_1$, điểm $M$ nằm trên **nhánh trái** (gần $F_1$, tức $x < 0$) của hypebol có:
+- $2a = 60 \Rightarrow a = 30$.
+- $c = 50$ (từ tọa độ $F_1(-50; 0)$ và $F_2(50; 0)$).
+- $b^2 = c^2 - a^2 = 50^2 - 30^2 = 1600 \Rightarrow b = 40$.
+Vậy phương trình quỹ đạo chứa $M$ là nhánh $x < 0$ của hypebol $(H): \frac{x^2}{900} - \frac{y^2}{1600} = 1$.
+::
+::method-tab{title="Góc nhìn 2: Tìm tọa độ tàu M khi biết tung độ y = 40"}
+Thay $y = 40$ vào phương trình hypebol $(H)$:
+$$\frac{x^2}{900} - \frac{40^2}{1600} = 1 \Leftrightarrow \frac{x^2}{900} - 1 = 1 \Leftrightarrow \frac{x^2}{900} = 2 \Leftrightarrow x^2 = 1800.$$
+Do tàu nhận tín hiệu từ $F_1$ sớm hơn nên tàu ở gần $F_1$ hơn ($x < 0$):
+$$x = -30\sqrt{2} \approx -42{,}4\text{ km}.$$
+Vậy tọa độ của tàu là $M(-42{,}4;\; 40)$. (Kiểm tra nhanh: $MF_1 = \sqrt{(-42{,}43 + 50)^2 + 40^2} \approx 40{,}71$, $MF_2 = \sqrt{(-42{,}43 - 50)^2 + 40^2} \approx 100{,}71$, hiệu đúng bằng $60\text{ km}$!).
+::
+:::
+
+::::
+:::::
 
 ---
 
-## 4. Các bẫy đề thi kinh điển
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-### Bẫy trong Phần II (Trắc nghiệm Đúng/Sai)
+Chương 7 nhiều công thức tọa độ rất dễ bấm nhầm dấu hoặc nhầm tên tham số. Em hãy rà nhanh bốn điểm sau khi làm bài:
 
-1. **Bẫy nhầm góc giữa hai đường thẳng với góc giữa hai vectơ pháp tuyến/chỉ phương.** Nếu $\vec{n}_1\cdot\vec{n}_2 < 0$, góc giữa hai vectơ là góc tù (ví dụ $120^\circ$), nhưng góc giữa hai đường thẳng luôn nằm trong $[0^\circ; 90^\circ]$ nên phải lấy trị tuyệt đối $|\vec{n}_1\cdot\vec{n}_2|$ và kết luận góc là $60^\circ$.
-2. **Bẫy không đồng nhất hệ số $(a; b)$ khi dùng công thức khoảng cách giữa hai đường thẳng song song.** Với $\Delta_1: x + 2y - 3 = 0$ và $\Delta_2: 2x + 4y + 5 = 0$, học sinh lấy ngay $\frac{|-3 - 5|}{\sqrt{1^2 + 2^2}}$ là **Sai**! Phải nhân đôi $\Delta_1$ thành $2x + 4y - 6 = 0$ rồi mới áp dụng $\frac{|-6 - 5|}{\sqrt{2^2 + 4^2}} = \frac{11}{2\sqrt{5}}$.
-3. **Bẫy nhầm hệ số $a, b, c$ giữa Elip và Hypebol.** Học sinh hay lẫn $c^2 = a^2 - b^2$ (Elip) với $c^2 = a^2 + b^2$ (Hypebol), hoặc nhìn phương trình $\frac{x^2}{9} + \frac{y^2}{25} = 1$ (trục lớn nằm trên $Oy$, không phải dạng chính tắc tiêu điểm trên $Ox$) rồi máy móc lấy $a = 3, b = 5$.
-4. **Bẫy bỏ sót đường thẳng đứng (không có hệ số góc $k$) khi viết tiếp tuyến đi qua điểm ngoài đường tròn.** Nếu gọi tiếp tuyến dạng $y = k(x - x_0) + y_0$ rồi giải $d(I, \Delta) = R$ chỉ ra **một** giá trị $k$, nhiều học sinh kết luận chỉ có 1 tiếp tuyến mà quên rằng tiếp tuyến thứ hai là đường thẳng đứng $x = x_0$ (ứng với $k$ không xác định). Cách chống bẫy tuyệt đối: luôn gọi dạng tổng quát $A(x - x_0) + B(y - y_0) = 0$ với $A^2 + B^2 > 0$.
+::trap-alert{title="Vướng 1: Quên chia hệ số chung của x^2, y^2 và quên kiểm tra điều kiện R^2 > 0"}
+Thấy $2x^2 + 2y^2 - 4x + 8y - 10 = 0$, nhiều bạn vội lấy $-4$ và $8$ chia cho $-2$ ra tâm $I(2; -4)$ mà quên bước đầu tiên là **chia toàn bộ phương trình cho $2$** để hệ số của $x^2, y^2$ đúng bằng $1$. Tương tự, với bài tìm $m$ để phương trình là đường tròn, luôn kiểm tra $a^2 + b^2 - c > 0$ chặt (nếu $= 0$ thì phương trình chỉ còn một điểm duy nhất, không phải đường tròn).
+::
 
-### Bẫy trong Phần III (Trả lời ngắn)
+::trap-alert{title="Vướng 2: Bỏ sót tiếp tuyến thẳng đứng khi gọi hệ số góc k"}
+Nếu gọi đường thẳng qua $M(x_0; y_0)$ dạng $y = k(x - x_0) + y_0$ rồi giải phương trình theo $k$ mà chỉ ra đúng $1$ nghiệm $k$, rất nhiều bạn kết luận chỉ có $1$ tiếp tuyến. Thực ra tiếp tuyến thứ hai bị ẩn đi chính là đường thẳng đứng $x = x_0$ (không có hệ số góc $k$!). Cách tự gỡ: luôn dùng dạng tổng quát $A(x - x_0) + B(y - y_0) = 0$ ($A^2 + B^2 > 0$), giải ra đồng nhất bậc hai theo $A, B$ để không bao giờ rớt trường hợp $B = 0$.
+::
 
-1. **Bẫy đổi dấu tâm đường tròn ở dạng khai triển $x^2 + y^2 - 2ax - 2by + c = 0$ và quên chia hệ số chung.** Với $2x^2 + 2y^2 - 4x + 8y - 10 = 0$, phải chia cả hai vế cho $2$ về $x^2 + y^2 - 2x + 4y - 5 = 0$ trước khi đọc tâm $I(1; -2)$ và bán kính $R = \sqrt{1^2 + (-2)^2 - (-5)} = \sqrt{10}$.
-2. **Bẫy nhầm đường kính với bán kính và trục lớn $2a$ với bán trục lớn $a$ trong bài toán thực tế Conic.** Đề cho hầm chui hình nửa elip "rộng 16 m, cao 6 m" thì bán trục lớn là $a = 8$ (không phải $16$) và bán trục nhỏ là $b = 6$ (vì chỉ là nửa elip phía trên mặt đất!).
-3. **Bẫy nhầm tham số tiêu $p$ với tiêu điểm $F(\frac{p}{2}; 0)$ và phương trình $y^2 = 2px$ của Parabol.** Cho $y^2 = 8x$, học sinh hay nhầm $p = 8$ thay vì $2p = 8 \Rightarrow p = 4 \Rightarrow F(2; 0)$ và đường chuẩn $x = -2$.
-4. **Bẫy quên kiểm tra điều kiện $a^2 + b^2 - c > 0$ khi đếm số giá trị nguyên của $m$ để phương trình là đường tròn.** Đặc biệt hay mất điểm khi đề có dấu bằng $a^2 + b^2 - c = 0$ (suy biến thành một điểm duy nhất, không phải đường tròn).
+::trap-alert{title="Vướng 3: Không đồng nhất (a; b) trước khi tính khoảng cách hai đường song song"}
+Với $\Delta_1: x + 2y - 3 = 0$ và $\Delta_2: 2x + 4y + 5 = 0$, nếu lấy ngay $\frac{|-3 - 5|}{\sqrt{1^2 + 2^2}}$ là sai hoàn toàn. Cách tự gỡ: hoặc nhân hệ số của $\Delta_1$ lên cho giống hệt $\Delta_2$ trước khi lấy $|c_1 - c_2|$, hoặc an toàn nhất là lấy đại một điểm $P(3; 0) \in \Delta_1$ rồi tính $d(P, \Delta_2)$ bằng công thức điểm đến đường thẳng quen thuộc.
+::
 
----
-
-## 5. Mẫu trình bày nội dung tối ưu
-
-1. **Bảng đối chiếu 4 đường cong bậc hai trên một khung duy nhất (Conic Cheat Sheet).** Trình bày song song Đường tròn, Elip, Hypebol, Parabol theo 6 hàng: Định nghĩa hình học, Phương trình chính tắc, Hệ thức liên hệ $(a, b, c, p)$, Tọa độ tiêu điểm, Đỉnh / Đường chuẩn và Ứng dụng thực tế. Bảng này triệt tiêu hoàn toàn việc học sinh nhớ lẫn công thức $c^2$ của Elip và Hypebol.
-2. **Hộp công thức chuyển đổi "2 chiều" cho Đường thẳng.** Đặt 2 nút chuyển nhanh giữa Phương trình tham số và Phương trình tổng quát, nhấn mạnh quy tắc hoán đổi có dấu $\vec{n} = (a; b) \leftrightarrow \vec{u} = (-b; a)$ và quy tắc loại bẫy "chọn dạng $A(x-x_0) + B(y-y_0) = 0$ thay vì hệ số góc $k$" cho bài tiếp tuyến.
-3. **Quy trình 3 bước chuẩn cho mọi bài toán mô hình hóa Conic thực tế (`BackwardTree`).**
-   - Bước 1: Gắn hệ trục $Oxy$ trùng trục đối xứng (đặt tâm tháp/hầm ở gốc $O$, hoặc đặt đỉnh chảo parabol ở gốc $O$ hướng trục $Ox$ dọc trục đối xứng).
-   - Bước 2: Đọc bán kính, bán trục ($a, b$) và tọa độ điểm biên từ kích thước thực tế (chú ý phân biệt đường kính $2a$ với bán trục $a$).
-   - Bước 3: Thay tọa độ điểm cần kiểm tra vào phương trình chính tắc để tìm chiều cao/bề rộng/tiêu điểm.
-4. **Hộp cảnh báo bẫy hệ số góc đứng (`caution` callout).** Minh họa một ví dụ cụ thể từ điểm $M(4; 5)$ kẻ tiếp tuyến tới $(x - 1)^2 + (y - 2)^2 = 9$ có đúng một tiếp tuyến đứng $x = 4$ và một tiếp tuyến ngang $y = 5$ để học sinh nhớ suốt đời lý do phải kiểm tra trường hợp $B = 0$.
+::trap-alert{title="Vướng 4: Nhầm đường kính 2a với bán trục a, nhầm p với 2p, và lẫn c^2 giữa Elip với Hypebol"}
+Hầm rộng $16\text{ m}$ thì $a = 8$ (không phải $16$); Parabol $y^2 = 8x$ thì $2p = 8 \Rightarrow p = 4 \Rightarrow F(2; 0)$ (không phải $F(4; 0)$); Elip đóng kín nên $a$ lớn nhất ($a^2 = b^2 + c^2$), Hypebol mở ra ngoài nên $c$ lớn nhất ($c^2 = a^2 + b^2$). Cách tự gỡ: vẽ nháp nhanh hình elip/hypebol với hai chấm tiêu điểm $F_1, F_2$ là thấy ngay $F$ nằm trong hay nằm ngoài đỉnh $a$.
+::
 
 ---
 
-## 6. Các khối Markdown Render cần hỗ trợ
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
 
-### Đã có sẵn trong Ahademy (đối chiếu codebase hiện tại)
+Phần này lưu giữ đặc tả kỹ thuật cho đội ngũ biên tập và kỹ sư Ahademy:
 
-- `StemMarkdownRenderer`: hỗ trợ tốt `\vec{n}`, `\vec{u}`, `\overrightarrow{AB}`, `\frac{x^2}{a^2}`, `\sqrt{...}`, `\begin{cases}` (dùng viết phương trình tham số đường thẳng), `\Delta`, `\perp`, `\parallel`, `\widehat{AMB}`.
-- `ComarkMarkdownRenderer`: bảng GFM (bảng đối chiếu 3 đường conic), 5 hộp cảnh báo (`caution`/`warning`).
-- `math-2d` (`packages/domain/src/stem-blocks.ts`): **rất hạn chế cho Chương 7** vì chỉ vẽ được hàm tường minh $y = f(x)$ và vectơ. Không thể vẽ trực tiếp đường thẳng đứng $x = x_0$, không vẽ được phương trình ẩn đường tròn $(x-a)^2+(y-b)^2=R^2$, Elip, Hypebol, Parabol nằm ngang $y^2 = 2px$ (hai nhánh $\pm\sqrt{2px}$ tách rời và đứt nét tại đỉnh!), không vẽ được tiêu điểm, đường chuẩn, đường tiệm cận nét đứt hay góc vuông tiếp tuyến.
+### Khối Markdown và tương tác cần hỗ trợ
 
-### Thiếu hụt cần nâng cấp hoặc xây mới
-
-#### 1. Khối mới hoặc mở rộng lớn cho `math-2d`: Đồ thị hình học giải tích và đường conic (`analytic-2d` fence)
-
-Đây là khối bắt buộc cho cả Chương 7 và Chuyên đề 3 Toán 10, đồng thời tái sử dụng cho ứng dụng tích phân mặt cắt elip/parabol ở Toán 12. Cần hỗ trợ vẽ nguyên gốc các đối tượng hình học giải tích:
-- Đường thẳng dạng tổng quát $ax + by + c = 0$ (vẽ chuẩn cả đường đứng $b = 0$).
-- Đường tròn theo `(center, radius)`.
-- Elip theo `(center, a, b)` kèm tự động hiển thị tiêu điểm $F_1, F_2$ và hình chữ nhật cơ sở nét đứt.
-- Hypebol theo `(center, a, b)` kèm 2 nhánh chuẩn, tiêu điểm $F_1, F_2$ và 2 đường tiệm cận nét đứt $y = \pm \frac{b}{a}x$.
-- Parabol theo `(vertex, p, orientation: "right" | "up")` kèm tiêu điểm $F$ và đường chuẩn $\Delta$ nét đứt.
-- Đường tiếp tuyến, điểm tiếp xúc, ký hiệu vuông góc tại tiếp điểm và đoạn khoảng cách $d(I, \Delta)$.
-
-Ví dụ cú pháp fence đề xuất:
+- **Đã có sẵn trong Ahademy:** `StemMarkdownRenderer` (`\vec{n}`, `\vec{u}`, `\overrightarrow{AB}`, `\frac{x^2}{a^2}`, `\begin{cases}`, `\Delta`, `\perp`, `\parallel`, `\widehat{AMB}`), `ComarkMarkdownRenderer`, và `math-2d` (tuy nhiên `math-2d` hiện chỉ vẽ được $y = f(x)$, không vẽ được đường đứng $x = x_0$, phương trình ẩn đường tròn, elip, hypebol, hay parabol ngang $y^2 = 2px$).
+- **Khối mới ưu tiên cao (`analytic-2d` fence) và `ConicConstructionLab`:** Hỗ trợ vẽ nguyên gốc đường thẳng $ax + by + c = 0$, đường tròn `(center, radius)`, Elip/Hypebol `(center, a, b)` kèm tiêu điểm $F_1, F_2$ và tiệm cận, Parabol `(vertex, p, orientation)` kèm đường chuẩn, tiếp tuyến từ điểm ngoài và góc vuông tiếp điểm. Bắt buộc khóa `aspectRatio: 1:1` trên mọi màn hình để đường tròn không bị méo thành elip.
+- **Vá parser `stem-math-tokens.ts`:** Thêm `\mathcal{P}, \mathcal{E}, \mathcal{H}, \mathcal{C}`, `\begin{aligned}` và ngoặc kéo giãn `\left| ... \right|`.
 
 ````markdown
 ```analytic-2d
@@ -249,40 +330,21 @@ Ví dụ cú pháp fence đề xuất:
 ```
 ````
 
-#### 2. Vá parser LaTeX (`stem-math-tokens.ts`) cho ký hiệu hình học giải tích
-
-- Thêm `\mathcal{P}`, `\mathcal{E}`, `\mathcal{H}`, `\mathcal{C}` (hoặc quy ước nhất quán dùng `(P), (E), (H), (C)` trong toàn bộ hệ thống).
-- Hỗ trợ `\begin{aligned}` và ngoặc kéo giãn `\left| ... \right|` để viết công thức khoảng cách $d(I, \Delta) = \frac{|ax_0 + by_0 + c|}{\sqrt{a^2 + b^2}}$ và hệ phương trình tương giao sắc nét.
-
-#### 3. Khối Interactive Lab mới: `ConicConstructionLab`
-
-Cho phép học sinh kéo 1 điểm $M$ chạy dọc theo Elip (thấy hai đoạn $MF_1, MF_2$ đổi dài liên tục nhưng đồng hồ tổng $MF_1 + MF_2 = 2a$ giữ nguyên), chạy dọc Hypebol (hiệu $|MF_1 - MF_2| = 2a$ giữ nguyên) hoặc kéo điểm $M$ dọc đường thẳng $\Delta$ bên ngoài đường tròn $(C)$ để nhìn trực tiếp dây tiếp điểm $AB$ co ngắn lại đạt cực tiểu đúng tại hình chiếu $M_0$.
-
----
-
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT, Đại học và ĐGNL
-
-### Ma trận phân bổ câu hỏi theo kỳ thi
+### Liên kết đề thi và mẫu câu hỏi tương tự
 
 | Kỳ thi | Dạng bài xuất hiện nhiều nhất | Mức độ | Liên kết kiến thức |
 | --- | --- | --- | --- |
-| Đề minh họa và THPT từ 2025 | Câu Phần II Đúng/Sai hoặc Phần III Trả lời ngắn về ứng dụng thực tế đường tròn (vùng phủ sóng, đường đi tàu tránh bão), elip (đường hầm, mái vòm), hypebol (định vị LORAN, tháp làm mát), parabol (chảo vệ tinh). | TH đến VDC | Là phiên bản 2D song hành hoàn chỉnh với Chương Phương pháp tọa độ trong không gian $Oxyz$ Toán 12 (mọi công thức khoảng cách, góc, mặt cầu đều mở rộng trực tiếp từ Chương 7). |
-| ĐGNL ĐHQG Hà Nội (HSA) | Lập phương trình đường thẳng, đường tròn, tiếp tuyến; tính góc, khoảng cách; bài toán thực tế về ba đường conic. | NB đến VD | Chiếm tỷ trọng cao nhất trong mảng Hình học phẳng của phần Tư duy định lượng HSA. |
-| ĐGNL ĐHQG TP.HCM (V-ACT) | Bài toán định vị tọa độ thực tế (khoảng cách từ trạm phát, điểm gặp nhau trên bản đồ $Oxy$, elip và parabol ứng dụng). | TH đến VD | Gắn với năng lực đọc bản đồ tọa độ và mô hình hóa không gian 2D. |
-| ĐGTD ĐHBK Hà Nội (TSA) | Bài toán cực trị tọa độ đường tròn/đường thẳng (như dây tiếp điểm $AB$, tiếp tuyến tạo góc), giao điểm đường thẳng với ba đường conic và bài toán kỹ thuật quang học. | VD đến VDC | Nối thẳng sang Hình học giải tích và Cơ kỹ thuật bậc đại học. |
+| Đề minh họa và THPT từ 2025 | Câu Phần II Đúng/Sai hoặc Phần III Trả lời ngắn về ứng dụng thực tế đường tròn (vùng phủ sóng, đường đi tàu tránh bão), elip (đường hầm, mái vòm), hypebol (định vị LORAN, tháp làm mát), parabol (chảo vệ tinh). | TH đến VDC | Phiên bản 2D song hành hoàn chỉnh với Chương Tọa độ không gian $Oxyz$ Toán 12. |
+| ĐGNL ĐHQG Hà Nội (HSA) | Lập phương trình đường thẳng, đường tròn, tiếp tuyến; tính góc, khoảng cách; bài toán thực tế ba đường conic. | NB đến VD | Chiếm tỷ trọng cao nhất trong mảng Hình học phẳng HSA. |
+| ĐGNL ĐHQG TP.HCM (V-ACT) | Bài toán định vị tọa độ thực tế (khoảng cách trạm phát, gặp nhau trên bản đồ $Oxy$, elip và parabol ứng dụng). | TH đến VD | Gắn với năng lực đọc bản đồ tọa độ và mô hình hóa 2D. |
+| ĐGTD ĐHBK Hà Nội (TSA) | Cực trị tọa độ đường tròn/đường thẳng (dây tiếp điểm $AB$, tiếp tuyến tạo góc), giao điểm đường thẳng với ba đường conic, bài toán quang học. | VD đến VDC | Nối thẳng sang Hình học giải tích và Cơ kỹ thuật đại học. |
 
-### Cấu trúc nhóm bài tập tương tự (Isomorphic Problem Templates)
+- **Khung sinh đề biến thể:** (1) Tiếp tuyến từ $M \in \Delta$ đến $(C)$ xoay 4 mục tiêu tại cùng hình chiếu $M_0$ ($MA$ min, $AB$ min, $\widehat{AMB}$ max, diện tích $MAIB$ min); (2) Công trình thực tế Elip/Hypebol hỏi xuôi và hỏi ngược; (3) Tàu/bão chuyển động tham số $M(x_0 + v_x t; y_0 + v_y t)$ qua vùng tròn tâm $I$ bán kính $R$.
 
-1. **Template A (Tiếp tuyến từ điểm di động $M \in \Delta$ đến đường tròn $(C)$):** Giữ nguyên khung đường tròn $(C)$ không cắt $\Delta$, xoay 4 mục tiêu cực trị khác nhau tại cùng một điểm hình chiếu $M_0$: (i) $MA$ nhỏ nhất, (ii) $AB$ nhỏ nhất, (iii) $\widehat{AMB}$ lớn nhất, (iv) diện tích tứ giác $MAIB$ hoặc $\triangle MAB$ nhỏ nhất.
-2. **Template B (Mô hình hóa công trình thực tế với Elip và Hypebol):** Xoay 3 công trình thực tế (hầm chui nửa elip, tháp làm mát hypebol, trạm định vị vô tuyến LORAN), đổi chiều hỏi xuôi (biết $a, b$ tìm kích thước tại độ cao $h$) và hỏi ngược (biết kích thước đáy và eo thắt, tìm bán kính đỉnh tháp).
-3. **Template C (Vùng phủ sóng / Tâm bão hình tròn chuyển động trên đường thẳng):** Cho bão (hoặc tàu) chuyển động thẳng đều theo phương trình tham số $M(x_0 + v_x t;\; y_0 + v_y t)$ và vùng phủ sóng/đảo hình tròn tâm $I$ bán kính $R$, hỏi thời gian tàu nằm trong vùng phủ sóng (chính là độ dài dây cung chia vận tốc $v$!). Dạng này cực kỳ phổ biến trong đề THPT 2025 và V-ACT.
+### Điểm mù kỹ thuật cần lưu ý
 
----
-
-## 8. Những điểm có thể đang bỏ sót
-
-1. **Thiếu cầu nối liên kết dọc giữa Chương 7 Toán 10 ($Oxy$) và Chương Tọa độ không gian Toán 12 ($Oxyz$).** Gần như toàn bộ công thức ở $Oxy$ (tích vô hướng, góc hai đường thẳng, khoảng cách từ điểm đến đường thẳng, phương trình đường tròn khai triển $x^2 + y^2 - 2ax - 2by + c = 0$) được nâng cấp lên 3 chiều ở lớp 12 (khoảng cách từ điểm đến mặt phẳng, mặt cầu $x^2 + y^2 + z^2 - 2ax - 2by - 2cz + d = 0$). Nếu Ahademy gắn ánh xạ 2D sang 3D ngay trong metadata chương, học sinh lớp 12 bị hổng $Oxyz$ có thể quay lại ôn đúng vi kỹ năng ở Toán 10.
-2. **Xung đột phương trình Parabol giữa Chương 3 ($y = ax^2 + bx + c$) và Chương 7 ($y^2 = 2px$).** Học sinh rất dễ bị rối khi Chương 3 học parabol úp/ngửa dọc trục $Oy$ ($y = ax^2$) còn Chương 7 học parabol chính tắc nằm ngang dọc trục $Ox$ ($y^2 = 2px$). Cần một ghi chú đối chiếu rõ hai hệ quy chiếu này chỉ xoay nhau $90^\circ$, và khi giải bài toán chảo vệ tinh hay cổng vòm, học sinh được quyền chọn hệ trục phù hợp miễn viết đúng công thức tiêu điểm tương ứng ($F(0; \frac{1}{4a})$ cho $y = ax^2$ và $F(\frac{p}{2}; 0)$ cho $y^2 = 2px$).
-3. **Tỷ lệ khung hình 1:1 bắt buộc trên đồ thị `analytic-2d` và `math-2d`.** Một lỗi hiển thị rất hay gặp trên web responsive là kéo giãn trục $Ox$ dài hơn trục $Oy$ làm **đường tròn bị méo thành hình elip** và **hai đường thẳng vuông góc nhìn thành góc nhọn**! Khối `analytic-2d` bắt buộc khóa tỉ lệ đẳng hướng (`aspectRatio: 1:1`, cùng đơn vị pixel cho 1 đơn vị $x$ và 1 đơn vị $y$) trên mọi kích thước màn hình kể cả điện thoại 375px.
-4. **Phương trình tham số đường thẳng nối trực tiếp sang bài toán chuyển động đều (tàu biển, máy bay, tâm bão).** Nhiều sách luyện thi chỉ dạy phương trình tham số như công cụ phụ để tìm tọa độ giao điểm, bỏ qua ý nghĩa vật lí cực mạnh của tham số $t$ là thời gian. Khai thác ý nghĩa thời gian $t$ giúp học sinh giải vèo vèo các bài toán thực tế chuyển động trong đề THPT 2025.
-5. **Ranh giới giữa SGK chuẩn Chương 7 và Chuyên đề 3 về Ba đường conic.** SGK chuẩn chưa dạy tâm sai $e = \frac{c}{a}$, đường chuẩn của Elip/Hypebol và công thức bán kính qua tiêu $MF_1 = a + ex$. Ahademy cần tách sạch ranh giới này giữa Chương 7 và Chuyên đề 3 (File 08) để bài kiểm tra cuối kỳ 2 đại trà không vô tình dùng công thức vượt chuẩn.
+1. **Cầu nối liên kết dọc từ $Oxy$ (lớp 10) lên $Oxyz$ (lớp 12):** Gắn ánh xạ 2D sang 3D trong metadata chương để học sinh lớp 12 hổng $Oxyz$ quay lại ôn đúng vi kỹ năng ở Toán 10.
+2. **Xung đột phương trình Parabol giữa Chương 3 ($y = ax^2 + bx + c$) và Chương 7 ($y^2 = 2px$):** Giải thích rõ hai hệ quy chiếu chỉ xoay nhau $90^\circ$ và cung cấp cặp công thức tiêu điểm tương ứng ($F(0; \frac{1}{4a})$ và $F(\frac{p}{2}; 0)$).
+3. **Tỷ lệ khung hình 1:1 bắt buộc trên `analytic-2d` và `math-2d`:** Khóa `aspectRatio: 1:1` trên cả điện thoại 375px.
+4. **Khai thác ý nghĩa thời gian $t$ của phương trình tham số đường thẳng:** Giúp giải nhanh bài toán chuyển động trong đề THPT 2025.
+5. **Tách sạch ranh giới Chương 7 chuẩn và Chuyên đề 3 (File 08):** Không đưa tâm sai $e$ hay bán kính qua tiêu vào bài kiểm tra cuối kỳ 2 đại trà.

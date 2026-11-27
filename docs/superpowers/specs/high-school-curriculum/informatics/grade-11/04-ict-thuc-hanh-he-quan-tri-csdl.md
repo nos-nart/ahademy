@@ -19,57 +19,250 @@ unlocks:
 
 # Thực hành tạo và khai thác Hệ quản trị cơ sở dữ liệu (Định hướng Tin học ứng dụng)
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Xây dựng "nhà kho dữ liệu" an toàn và chuẩn xác
 
-### Bản chất cốt lõi và trực giác
-Nếu Chương 2 cung cấp lý thuyết về mô hình quan hệ và ngôn ngữ SQL trên giấy, thì chương chuyên biệt của định hướng Tin học ứng dụng (ICT) này đưa toàn bộ quy trình vận hành một Hệ quản trị CSDL (DBMS) thực tế vào tay học sinh. Học sinh không chỉ viết truy vấn đọc dữ liệu mà còn phải đóng vai người quản trị CSDL: khởi tạo CSDL với bảng mã UTF-8 chuẩn tiếng Việt, chọn đúng kiểu dữ liệu và kích thước cho từng trường, thiết lập khóa chính tự tăng (`AUTO_INCREMENT`), ràng buộc khóa cấm (`UNIQUE`), ràng buộc khóa ngoại kèm chính sách xóa/cập nhật (`RESTRICT`, `CASCADE`), nhập liệu đúng thứ tự cha trước con sau, tạo truy vấn tổng hợp nhiều bảng, xuất biểu mẫu/báo cáo (trên Access hoặc từ kết quả truy vấn), sao lưu tệp `.sql` và phục hồi khi gặp sự cố.
+Nếu ở Chương 2 em đã làm quen với bản vẽ thiết kế cơ sở dữ liệu trên giấy và những câu lệnh SQL đầu tiên, thì sang Chương 4 nhánh Tin học ứng dụng (ICT), em sẽ thực sự đóng vai người quản trị vận hành cả một hệ thống dữ liệu sống động. Nghe tới "Hệ quản trị CSDL", "ràng buộc khóa ngoại", "HeidiSQL" hay "Access" có thể hơi rắc rối lúc đầu, nhưng thực chất mọi thao tác trong chương này đều xuất phát từ một mục tiêu rất đời thường: **giữ cho dữ liệu sạch sẽ, nối khớp nhau không bị sai lệch và không bao giờ bị mất trắng khi máy tính gặp sự cố**.
 
-### Giải thích trực quan (ELI5)
-Chương 2 giống như bản vẽ kiến trúc của một nhà kho thông minh. Chương 4 nhánh ICT chính là công đoạn xây dựng nhà kho thật: chọn đúng kích thước kệ cho từng loại hàng (kiểu dữ liệu `INT`, `VARCHAR`, `DATE`, `DECIMAL`), lắp ổ khóa kiểm tra không cho bỏ hai mã hàng giống nhau vào cùng kệ (`PRIMARY KEY` / `UNIQUE`), lắp dây nối giữa kệ đơn hàng và kệ khách hàng để không thể bán hàng cho một khách hàng không tồn tại (`FOREIGN KEY`), lập sổ nhập nhanh cho nhân viên (Form), in bảng kê cuối tháng cho giám đốc (Report) và định kỳ sao chép sổ cái sang tủ chống cháy (Backup & Restore).
+Hãy hình dung toàn bộ công việc của người quản trị CSDL giống như xây dựng và vận hành một **nhà kho thông minh**:
 
-### Điểm chạm thực tế
-Các bài toán thực hành trong SGK như Quản lý danh sách âm nhạc (`mymusic` với bảng `nhacsi`, `casi`, `bannhac`, `banthuam`), Quản lý thư viện trường học (`thuvien` với `nguoidoc`, `sach`, `muontra`) hay Quản lý điểm thi đều là phiên bản thu nhỏ của hệ thống quản trị doanh nghiệp (ERP), phần mềm bán hàng (POS) và hệ thống thông tin trường học ngoài đời thực. Chỉ một quyết định sai khi thiết kế như lưu số điện thoại bằng kiểu `INT` (làm mất số `0` ở đầu) hay dùng `FLOAT` lưu tiền tệ (gây sai số lẻ) đều để lại hậu quả thật trong vận hành.
+- **Chọn kiểu dữ liệu giống như đóng kích thước kệ hàng.** Số lượng hay đơn giá đem đi cộng trừ thì mới chọn kiểu số (`INT`, `DECIMAL`). Còn số điện thoại hay mã căn cước công dân tuy toàn chữ số nhưng không ai lấy hai số điện thoại cộng lại bao giờ; nếu lỡ lưu bằng kiểu số `INT`, số `0` ở đầu của `0912345678` sẽ bị cắt mất ngay lập tức! Vì thế chúng luôn phải là chuỗi ký tự (`VARCHAR` hoặc `CHAR`).
+- **Ràng buộc khóa giống như ổ khóa bảo vệ tự động.** Khóa chính (`PRIMARY KEY`) đảm bảo mỗi món hàng có một mã duy nhất; khóa cấm trùng (`UNIQUE`) không cho nhập hai bài hát trùng tên của cùng một nhạc sĩ; còn khóa ngoại (`FOREIGN KEY`) giống như dây nối giữa kệ Đơn hàng và kệ Khách hàng để hệ thống tự động chặn lại nếu ai đó định tạo đơn cho một khách hàng không tồn tại, hoặc định xóa một nhạc sĩ khi trong kho vẫn còn bản nhạc gắn tên người đó.
+- **Biểu mẫu, Báo cáo và Sao lưu:** Nhân viên mới cần một màn hình nhập liệu rõ ràng để tránh gõ nhầm (Form), cuối tháng quản lý cần bảng tổng kết in ra giấy (Report), và mỗi tuần ta phải chép toàn bộ sổ cái sang một tủ chống cháy ở nơi khác (Backup tệp `.sql`).
 
-### Phân hóa định hướng CS và ICT
-- **Đây là chương chuyên biệt của định hướng Tin học ứng dụng (ICT).** Thí sinh đăng ký thi Tốt nghiệp THPT theo nhánh ICT sẽ trực tiếp gặp 2 câu Phần II riêng nhánh ICT (2,0 điểm) xoay quanh cấu trúc bảng thực tế, ràng buộc khóa ngoại, câu truy vấn nối nhiều bảng, sao lưu phục hồi và phân tích thao tác trên Hệ quản trị CSDL.
-- **Đối chiếu với nhánh CS.** Học sinh nhánh CS học Cấu trúc dữ liệu và Thuật toán thay cho chương thực hành DBMS này; khi thi THPT, thí sinh nhánh CS làm 2 câu Phần II nhánh CS còn thí sinh nhánh ICT làm 2 câu Phần II nhánh ICT.
+Sau khi đi qua 4 dạng bài trong chương này, em sẽ hoàn toàn làm chủ cách thiết kế bảng không mất dữ liệu, viết truy vấn nối nhiều bảng tự tin và nắm chắc 2 câu Phần II riêng nhánh ICT trong đề thi THPT.
 
-### Khác biệt giữa 3 bộ SGK GDPT 2018
-- **Kết nối tri thức với cuộc sống (KNTT).** Sử dụng phần mềm nguồn mở **MySQL** (hoặc MariaDB) làm máy chủ CSDL và **HeidiSQL** làm phần mềm khách giao diện đồ họa, xoay quanh CSDL mẫu `mymusic` (Quản lý âm nhạc) và quản lý thẻ thư viện; dạy chi tiết tạo bảng, khóa `AUTO_INCREMENT`, `UNIQUE`, `FOREIGN KEY`, truy vấn `INNER JOIN` 2 đến 3 bảng, tạo người dùng và sao lưu/phục hồi bằng tệp kết xuất `.sql`.
-- **Chân trời sáng tạo (CTST).** Hỗ trợ linh hoạt cả MySQL/HeidiSQL và công cụ trực quan, chú trọng thao tác tạo biểu mẫu nhập liệu (Form), báo cáo thống kê (Report) và kiểm thử tính toàn vẹn dữ liệu qua tình huống quản lý điểm học sinh và quản lý kinh doanh nhỏ.
-- **Cánh diều (CD).** Cho phép chọn thực hành trên **Microsoft Access** (mạnh về công cụ kéo thả tạo Relationships, Query Design QBE, Form Wizard, Report Wizard) hoặc Hệ quản trị CSDL nguồn mở tương đương, nhấn mạnh quy trình khép kín từ tạo bảng đến xuất báo cáo in ấn.
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Đề thi Tốt nghiệp THPT là đề chung quốc gia nên sẽ kiểm tra bản chất thiết kế bảng, khóa, toàn vẹn dữ liệu, SQL chuẩn và tư duy quản trị chứ không đánh đố tên nút bấm riêng của từng phần mềm:
 
-### Mục tiêu học sinh cần đạt
-- Chọn chính xác kiểu dữ liệu (`INT`, `BIGINT`, `DECIMAL`, `VARCHAR`, `CHAR`, `DATE`, `DATETIME`, `BOOLEAN`) và ràng buộc (`PRIMARY KEY`, `AUTO_INCREMENT`, `NOT NULL`, `UNIQUE`, `DEFAULT`, `FOREIGN KEY`) cho từng trường thực tế.
-- Thực hiện đúng trình tự tạo bảng, thiết lập khóa ngoại, nhập/sửa/xóa bản ghi và giải thích chính xác lý do DBMS báo lỗi khi vi phạm toàn vẹn khóa chính, khóa cấm hoặc khóa ngoại.
-- Viết và đọc hiểu câu truy vấn `SELECT` kết hợp `INNER JOIN` 2 đến 4 bảng, `LEFT JOIN`, `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY` trên lược đồ thực tế như `mymusic` hoặc `thuvien`.
-- Hiểu rõ vai trò, quy trình thực hiện và rủi ro của sao lưu dữ liệu (Backup/Export `.sql`), phục hồi dữ liệu (Restore/Import), phân quyền tài khoản người dùng và phân biệt chức năng của Bảng (Table), Truy vấn (Query), Biểu mẫu (Form) và Báo cáo (Report).
+- **Kết nối tri thức với cuộc sống (KNTT):** Dùng **MySQL** (hoặc MariaDB) làm máy chủ CSDL và **HeidiSQL** làm giao diện đồ họa, thực hành xoay quanh CSDL `mymusic` (Quản lý âm nhạc: `nhacsi`, `casi`, `bannhac`, `banthuam`) và quản lý thư viện; dạy chi tiết `AUTO_INCREMENT`, `UNIQUE`, `FOREIGN KEY`, truy vấn `INNER JOIN`, tạo người dùng và sao lưu/phục hồi bằng tệp `.sql`.
+- **Chân trời sáng tạo (CTST):** Hỗ trợ linh hoạt MySQL/HeidiSQL và công cụ trực quan, chú trọng tạo biểu mẫu nhập liệu (Form), báo cáo thống kê (Report) và kiểm thử tính toàn vẹn dữ liệu.
+- **Cánh diều (CD):** Cho phép thực hành trên **Microsoft Access** (kéo thả Relationships, Query Design QBE, Form Wizard, Report Wizard) hoặc Hệ quản trị CSDL nguồn mở tương đương, nhấn mạnh quy trình khép kín từ tạo bảng đến in báo cáo.
+::
 
-## 2. Cây phân dạng bài tập đầy đủ
+---
 
-### Dạng 1: Thiết kế trường dữ liệu, kiểu dữ liệu và ràng buộc trong DBMS
-- **Dạng 1.1: Chọn kiểu dữ liệu phù hợp cho trường thực tế (NB/TH).** Dấu hiệu nhận biết là yêu cầu chọn kiểu cho `SoDienThoai` (`VARCHAR`, không phải `INT`), `SoCCCD` (`CHAR(12)`/`VARCHAR(12)`), `NgaySinh` (`DATE`), `DonGia`/`Luong` (`DECIMAL` hoặc `BIGINT`, tránh `FLOAT`), `MaTuTang` (`INT AUTO_INCREMENT`).
-- **Dạng 1.2: Phân biệt và thiết lập các loại khóa/ràng buộc trong HeidiSQL hoặc Access (TH).** Dấu hiệu nhận biết là câu hỏi phân biệt `PRIMARY KEY` (duy nhất và không được `NULL`, mỗi bảng chỉ có 1) với `UNIQUE` (chống trùng lặp như cặp `(tenBannhac, idNhacsi)`, có thể có nhiều ràng buộc `UNIQUE` trên một bảng) và `FOREIGN KEY`.
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Dạng 2: Nhập liệu, cập nhật và kiểm soát toàn vẹn tham chiếu thực tế
-- **Dạng 2.1: Xác định thứ tự tạo bảng, nhập dữ liệu và xóa dữ liệu hợp lệ (TH/VD).** Dấu hiệu nhận biết là lược đồ 3 đến 4 bảng nối dây chuyền (ví dụ `nhacsi` -> `bannhac` -> `banthuam` <- `casi`) và đề hỏi phải tạo/nhập bảng nào trước, hoặc xóa bảng nào trước để không lỗi ràng buộc khóa ngoại.
-- **Dạng 2.2: Phân tích hành vi `ON DELETE RESTRICT` vs `ON DELETE CASCADE` vs `ON DELETE SET NULL` (VD).** Dấu hiệu nhận biết là câu hỏi dự đoán điều gì xảy ra với các dòng bản thu âm khi xóa một nhạc sĩ khỏi bảng `nhacsi`.
+Mỗi thẻ dưới đây đi từ nguyên lý vận hành thực tế của Hệ quản trị CSDL đến 3 ví dụ tăng dần độ khó. Khi làm bài tập thiết kế hay SQL, em hãy tập thói quen tự đặt câu hỏi: "Nếu nhập dữ liệu lỗi hoặc trùng tên người thì Hệ quản trị CSDL sẽ phản ứng thế nào?".
 
-### Dạng 3: Truy vấn khai thác dữ liệu nhiều bảng (Trọng tâm đề thi ICT)
-- **Dạng 3.1: Truy vấn nối 2 đến 3 bảng qua khóa ngoại (`INNER JOIN` chuỗi) (TH/VD).** Dấu hiệu nhận biết là lược đồ `mymusic` (lấy `tenBannhac`, `tenNhacsi`, `tenCasi` bằng cách nối `banthuam` với `bannhac`, `nhacsi` và `casi`).
-- **Dạng 3.2: Truy vấn thống kê kết hợp lọc nhóm và sắp xếp top $k$ (`GROUP BY`, `HAVING`, `ORDER BY ... DESC LIMIT k`) (VD/VDC).** Dấu hiệu nhận biết là yêu cầu tìm 3 cuốn sách được mượn nhiều nhất trong tháng, hoặc danh sách nhạc sĩ có từ 5 bản nhạc trở lên.
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Thiết kế trường dữ liệu, kiểu và ràng buộc" badge="3 ví dụ"}
 
-### Dạng 4: Quản trị CSDL, Biểu mẫu, Báo cáo, Sao lưu và Phục hồi
-- **Dạng 4.1: Phân biệt vai trò của Table, Query, Form và Report (NB/TH).** Dấu hiệu nhận biết là tình huống giao diện nhập liệu thân thiện chống gõ sai cho nhân viên (Form), trích lọc dữ liệu theo điều kiện (Query) và xuất bản tổng hợp nhóm in ấn cuối kỳ (Report).
-- **Dạng 4.2: Quy trình Sao lưu (Backup), Phục hồi (Restore) và Phân quyền truy cập (TH/VD).** Dấu hiệu nhận biết là câu hỏi về tùy chọn khi kết xuất tệp `.sql` trên HeidiSQL (chỉ xuất cấu trúc, chỉ xuất dữ liệu, hay xuất cả cấu trúc và dữ liệu kèm `DROP TABLE IF EXISTS`), nguyên tắc lưu bản sao lưu sang thiết bị/đám mây độc lập, và nguyên tắc phân quyền tối thiểu (`SELECT` cho người tra cứu, `INSERT/UPDATE` cho thủ thư).
+### Hiểu gốc vấn đề
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+Tại sao Hệ quản trị CSDL bắt buộc ta phải khai báo trước tên cột, kiểu dữ liệu và các ràng buộc trước khi cho nhập dòng dữ liệu đầu tiên? Vì máy tính cần biết **cách lưu trữ chính xác** và **ranh giới cho phép** để tự động gác cổng cho em:
 
-Xét bài toán khai thác CSDL nhiều bảng chuẩn mực của nhánh ICT (mô phỏng trực tiếp lược đồ `mymusic` KNTT hoặc `thuvien` trong đề THPT): **Cho 4 bảng `nhacsi(idNhacsi, tenNhacsi)`, `casi(idCasi, tenCasi)`, `bannhac(idBannhac, tenBannhac, idNhacsi)`, `banthuam(idBanthuam, idBannhac, idCasi)`. Hãy liệt kê tên từng nhạc sĩ cùng tổng số bản thu âm của các sáng tác do nhạc sĩ đó viết (chỉ lấy những nhạc sĩ có ít nhất 2 bản thu âm), sắp xếp giảm dần theo số bản thu âm.**
+1. **Nguyên tắc chọn kiểu dữ liệu:** Chỉ dùng `INT`, `BIGINT`, `DECIMAL` cho những đại lượng thật sự đem đi tính toán đại số hoặc so sánh lớn nhỏ (như số lượng, điểm số, số tiền; lưu ý dùng `DECIMAL` hoặc `BIGINT` cho tiền tệ thay vì `FLOAT` để tránh sai số làm tròn nhị phân). Mọi mã định danh có số `0` đứng đầu hoặc cần ghép ký tự như `SoDienThoai`, `SoCCCD`, `MaSoThue` đều dùng `VARCHAR` hoặc `CHAR`.
+2. **Nguyên tắc chọn khóa và ràng buộc:** Mỗi bảng có duy nhất một **Khóa chính (`PRIMARY KEY`)** luôn khác `NULL` và không trùng lặp (thường gắn `AUTO_INCREMENT` để máy tự đánh số `1, 2, 3...`). Ngoài khóa chính, một bảng có thể đặt nhiều ràng buộc **`UNIQUE`** (khóa cấm trùng lặp) cho những cột hoặc cặp cột không được phép lặp lại trong thực tế (ví dụ không có hai quyển sách trùng mã ISBN, hoặc một nhạc sĩ không đặt hai bản nhạc trùng tên).
 
-### Cách 1: Nối chuỗi `INNER JOIN` tường minh theo sơ đồ khóa ngoại rồi `GROUP BY` theo khóa chính
-- **Đoạn mã SQL.**
+#### Ví dụ 1 (Khởi động - Dễ)
 
+**Bài toán.** Khi tạo bảng `nguoidoc` quản lý bạn đọc thư viện gồm các cột: `soThe` (mã thẻ có dạng `TV001`), `hoTen`, `ngaySinh`, `soDienThoai` (ví dụ `0987654321`), `soLanMuon` (số nguyên không âm). Hãy chọn kiểu dữ liệu và thuộc tính khóa phù hợp nhất cho từng cột trong MySQL.
+
+**Cùng nghĩ trước khi làm.** Cột nào cần tính toán cộng trừ? Cột nào có thể có chữ cái hoặc số `0` ở đầu? Cột nào định danh duy nhất một bạn đọc?
+
+:::step-walkthrough
+::step{number="1" title="Phân loại nhóm định danh và chuỗi văn bản"}
+- `soThe` chứa cả chữ và số (`TV001`), định danh duy nhất mỗi bạn đọc -> chọn `VARCHAR(20) PRIMARY KEY`.
+- `hoTen` là chữ tiếng Việt độ dài thay đổi -> chọn `VARCHAR(100) NOT NULL`.
+- `soDienThoai` bắt đầu bằng chữ số `0` (`0987654321`) và không đem đi cộng trừ -> chọn `VARCHAR(15)` (thường gắn thêm `UNIQUE`), tuyệt đối không dùng `INT`.
+::
+::step{number="2" title="Chọn kiểu ngày tháng và số lượng đếm"}
+- `ngaySinh` là ngày lịch -> chọn `DATE`.
+- `soLanMuon` là số nguyên đem đi cộng tăng dần mỗi lần mượn -> chọn `INT DEFAULT 0`.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trong bảng `bannhac(idBannhac, tenBannhac, idNhacsi)` của CSDL `mymusic`, người thiết kế muốn:
+1. `idBannhac` là khóa chính tự động tăng khi thêm bài hát mới.
+2. Hai nhạc sĩ khác nhau vẫn có thể sáng tác bài hát trùng tên (ví dụ cùng có bài "Quê hương"), nhưng **một nhạc sĩ không được có hai bản nhạc trùng tên nhau**.
+
+Hãy giải thích cách đặt ràng buộc tối ưu nhất cho bảng `bannhac`.
+
+:::step-walkthrough
+::step{number="1" title="Đặt khóa chính tự tăng cho cột định danh"}
+Cột `idBannhac` được khai báo `INT AUTO_INCREMENT PRIMARY KEY`. Nhờ khóa chính là mã số nội bộ, hai bản nhạc cùng tên "Quê hương" của hai nhạc sĩ khác nhau vẫn được cấp hai mã khác nhau hoàn toàn.
+::
+::step{number="2" title="Đặt ràng buộc UNIQUE kết hợp trên hai cột"}
+Nếu chỉ đặt `UNIQUE(tenBannhac)` riêng lẻ, nhạc sĩ thứ hai sẽ bị chặn không được thêm bài trùng tên. Thay vào đó, ta đặt ràng buộc tổng hợp **`UNIQUE(tenBannhac, idNhacsi)`**: hệ thống chỉ báo lỗi nếu có hai dòng trùng **đồng thời** cả tên bản nhạc lẫn mã nhạc sĩ.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Vì sao phải chọn bộ mã utf8mb4 khi tạo CSDL trong MySQL/HeidiSQL?"}
+Nếu để mặc định bộ ký tự `latin1`, hệ thống không lưu được dấu tiếng Việt khiến chuỗi như `"Tiến quân ca"` bị biến thành `"Ti?n quân ca"` hoặc báo lỗi ngay khi `INSERT`. Luôn chọn `utf8mb4` (collation `utf8mb4_unicode_ci`) ngay từ lúc tạo CSDL để hỗ trợ trọn vẹn tiếng Việt có dấu.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Đúng/Sai chuẩn THPT nhánh ICT).** Một cửa hàng thiết kế bảng `sanpham(idSP, tenSP, donGia, maVach)` trong MySQL. Xét tính đúng sai của 4 phát biểu sau:
+- a) Khai báo `maVach INT` giúp tiết kiệm bộ nhớ hơn và vẫn giữ nguyên được mã vạch 13 chữ số có số `0` ở đầu như `0893456123456`.
+- b) Nếu `donGia` dùng kiểu `DECIMAL(12, 0)` (hoặc `BIGINT`) sẽ tính tổng tiền chính xác hơn so với dùng kiểu dấu phẩy động `FLOAT`.
+- c) Một bảng chỉ được phép có tối đa 1 khóa chính (`PRIMARY KEY`), nhưng có thể có nhiều ràng buộc `UNIQUE` khác nhau trên các cột khác.
+- d) Khi tạo khóa ngoại `idDanhMuc` trên bảng `sanpham` tham chiếu tới `idDanhMuc INT UNSIGNED` của bảng `danhmuc`, có thể khai báo cột khóa ngoại ở bảng `sanpham` là `INT` (có dấu) miễn là cùng tên cột.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Kiểm tra theo chuẩn kiểu dữ liệu và ràng buộc DBMS"}
+- **Ý a) Sai:** Kiểu `INT` 32-bit chỉ chứa được tối đa khoảng $2{,}14 \times 10^9$ (10 chữ số), nên mã vạch 13 chữ số bị tràn số ngay lập tức, và các số `0` ở đầu cũng bị cắt mất. Phải dùng `CHAR(13)` hoặc `VARCHAR(20)`.
+- **Ý b) Đúng:** Kiểu `FLOAT` biểu diễn số thực theo nhị phân gần đúng nên dễ lệch vài đồng khi cộng dồn hàng nghìn hóa đơn; tiền tệ phải dùng `DECIMAL` hoặc số nguyên `BIGINT`.
+- **Ý c) Đúng:** `PRIMARY KEY` định danh hàng duy nhất của bảng (chỉ 1), còn `UNIQUE` bảo vệ tính không trùng lặp cho nhiều thuộc tính khác (ví dụ vừa `UNIQUE(maVach)` vừa `UNIQUE(tenSP)`).
+- **Ý d) Sai:** Khóa ngoại và khóa chính tham chiếu bắt buộc phải **trùng khớp hoàn toàn kiểu dữ liệu và thuộc tính dấu** (`INT UNSIGNED` phải nối với `INT UNSIGNED`, nếu lệch sẽ báo lỗi `errno 150` khi tạo khóa ngoại).
+::
+::method-tab{title="Góc nhìn 2: Kiểm tra nhanh bằng kịch bản phá lỗi thực tế"}
+Khi chạy thử câu lệnh tạo bảng trên MySQL/SQLite:
+1. Thử chèn `'0893456123456'` vào cột `INT` -> tràn giới hạn.
+2. Thử cộng `0.1 + 0.2` ở dạng `FLOAT` -> ra `0.30000000000000004`.
+3. Thử nối `INT` sang `INT UNSIGNED` -> MySQL từ chối `Cannot add foreign key constraint`.
+Cả 3 thử nghiệm đều khớp hoàn toàn với kết luận ở góc nhìn 1.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Thứ tự tạo bảng, nhập liệu và toàn vẹn tham chiếu" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Hãy tưởng tượng quan hệ giữa bảng cha (`nhacsi`) và bảng con (`bannhac` chứa `idNhacsi`): mỗi bản nhạc sinh ra bắt buộc phải có một nhạc sĩ cha đã nằm sẵn trong danh bạ. Từ quy tắc tự nhiên này, mọi thứ tự thao tác đều suy ra được mà không cần học vẹt:
+
+- **Khi tạo bảng và nhập liệu:** Phải làm **cha trước, con sau**. Chưa có bảng `nhacsi` thì bảng `bannhac` không biết trỏ khóa ngoại đi đâu; chưa có nhạc sĩ mã số `1` trong bảng `nhacsi` thì không thể nhập một bản nhạc có `idNhacsi = 1`.
+- **Khi xóa dữ liệu hoặc xóa bảng:** Phải làm ngược lại, **con trước, cha sau** (trừ khi cố tình cài cơ chế tự động xóa dây chuyền `CASCADE`). Nếu trong `bannhac` vẫn còn 3 bài hát gắn mã `idNhacsi = 1` mà hệ thống cho phép xóa thẳng nhạc sĩ `1`, thì 3 bài hát kia lập tức trở thành "dữ liệu mồ côi" trỏ vào khoảng không!
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Cho lược đồ CSDL `mymusic` gồm 4 bảng:
+- `nhacsi(idNhacsi, tenNhacsi)`
+- `casi(idCasi, tenCasi)`
+- `bannhac(idBannhac, tenBannhac, idNhacsi)` với `idNhacsi` là khóa ngoại tham chiếu `nhacsi`.
+- `banthuam(idBanthuam, idBannhac, idCasi)` với `idBannhac` tham chiếu `bannhac` và `idCasi` tham chiếu `casi`.
+
+Hãy sắp xếp một thứ tự hợp lệ để **tạo mới 4 bảng** và **nhập dữ liệu mẫu** vào cả 4 bảng sao cho không gặp lỗi khóa ngoại.
+
+**Cùng nghĩ trước khi làm.** Bảng nào không có mũi tên khóa ngoại trỏ đi đâu là bảng gốc (cha), làm trước nhất.
+
+:::step-walkthrough
+::step{number="1" title="Xác định các bảng độc lập không phụ thuộc bảng khác"}
+`nhacsi` và `casi` không chứa khóa ngoại nào, nên phải tạo và nhập dữ liệu cho `nhacsi` và `casi` trước tiên (tạo bảng nào trước trong hai bảng này đều được).
+::
+::step{number="2" title="Xác định các tầng phụ thuộc tiếp theo"}
+- Sau khi có `nhacsi`, mới tạo và nhập được bảng `bannhac` (vì `bannhac` cần `idNhacsi`).
+- Cuối cùng, khi đã có cả `bannhac` lẫn `casi`, mới tạo và nhập được bảng `banthuam`.
+Một thứ tự chuẩn là: `nhacsi` -> `casi` -> `bannhac` -> `banthuam`.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trong CSDL `mymusic` trên, bảng `nhacsi` có nhạc sĩ Văn Cao (`idNhacsi = 1`), và bảng `bannhac` đang có hai bản nhạc `"Tiến quân ca"` và `"Làng tôi"` đều có `idNhacsi = 1`. Nếu người quản trị chạy lệnh `DELETE FROM nhacsi WHERE idNhacsi = 1;` thì chuyện gì xảy ra trong ba trường hợp cài đặt khóa ngoại khác nhau: `ON DELETE RESTRICT`, `ON DELETE CASCADE`, và `ON DELETE SET NULL`?
+
+:::step-walkthrough
+::step{number="1" title="Trường hợp ON DELETE RESTRICT (mặc định an toàn)"}
+Hệ quản trị CSDL từ chối thực hiện lệnh xóa và báo lỗi vi phạm ràng buộc khóa ngoại (`FOREIGN KEY constraint failed`), bảo vệ dữ liệu không bị mất vô tình. Muốn xóa Văn Cao, bắt buộc phải xóa hoặc chuyển chủ hai bản nhạc kia trước.
+::
+::step{number="2" title="Trường hợp ON DELETE CASCADE và ON DELETE SET NULL"}
+- Với `ON DELETE CASCADE`: Hệ quản trị CSDL xóa nhạc sĩ Văn Cao và **tự động xóa luôn** hai bản nhạc `"Tiến quân ca"`, `"Làng tôi"` (và kéo theo các bản thu âm của chúng nếu `banthuam` cũng đặt `CASCADE`).
+- Với `ON DELETE SET NULL`: Nhạc sĩ Văn Cao bị xóa, còn cột `idNhacsi` ở hai bản nhạc trong bảng `bannhac` được đổi thành `NULL` (chỉ chạy được nếu cột khóa ngoại `idNhacsi` cho phép nhận giá trị `NULL`).
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu muốn xóa sạch toàn bộ 4 bảng của mymusic bằng DROP TABLE thì xóa theo thứ tự nào?"}
+Ngược hoàn toàn với thứ tự tạo bảng (xóa bảng con trước, bảng cha sau): `banthuam` -> `bannhac` -> `casi` -> `nhacsi`.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Trong hệ thống thư viện `thuvien` có 3 bảng:
+- `nguoidoc(soThe, hoTen)`
+- `sach(maSach, tenSach)`
+- `muontra(idMuon, soThe, maSach, ngayMuon, ngayTra)`
+
+Hiện tại bảng `muontra` đang lưu lịch sử 200 lượt mượn cũ của sinh viên khóa trước có `soThe = 'SV099'` (đã trả hết sách). Nhà trường muốn chuyển sang chính sách dùng `ON DELETE RESTRICT` để giữ trọn vẹn lịch sử mượn trả lâu dài, nhưng lại muốn xóa sinh viên `'SV099'` khỏi danh sách đang hoạt động. Nếu chạy `DELETE FROM nguoidoc WHERE soThe = 'SV099'` thì bị lỗi. Hãy phân tích hai cách giải quyết đúng kỹ thuật CSDL thực tế.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Xóa mềm (Soft Delete) bằng cột trạng thái"}
+Trong quản trị CSDL thực tế, lịch sử giao dịch (`muontra`, `hoadon`) là chứng từ không được phép xóa bừa bãi, và cũng không được đổi sang `ON DELETE CASCADE` vì sẽ làm bốc hơi toàn bộ thống kê số lượt mượn sách năm cũ!
+Giải pháp chuẩn mực nhất là giữ nguyên bản ghi `'SV099'` và bổ sung một cột `trangThai BOOLEAN DEFAULT TRUE` (hoặc `ngayHetHan`) vào bảng `nguoidoc`. Khi bạn đọc ra trường, chỉ cần chạy:
+```sql
+UPDATE nguoidoc SET trangThai = FALSE WHERE soThe = 'SV099';
+```
+Các truy vấn mượn sách mới chỉ lọc `WHERE trangThai = TRUE`, vừa bảo vệ toàn vẹn 200 dòng lịch sử cũ, vừa không vi phạm khóa ngoại.
+::
+::method-tab{title="Góc nhìn 2: Phân tích rủi ro nếu cố tình xóa vật lý"}
+Nếu nhất định muốn xóa dòng `'SV099'` khỏi `nguoidoc`:
+- Nếu dùng `ON DELETE CASCADE`: Mất sạch 200 dòng lịch sử mượn sách -> sai lệch báo cáo số lần sách được mượn trong năm!
+- Nếu dùng `ON DELETE SET NULL`: Phải gỡ ràng buộc `NOT NULL` trên `muontra.soThe`, dẫn đến có 200 phiếu mượn không biết ai đã mượn.
+Vì vậy, đối chiếu hai phương án cho thấy: dùng khóa ngoại `RESTRICT` kết hợp cột đánh dấu trạng thái (Xóa mềm) là thiết kế an toàn duy nhất giữ được cả lịch sử lẫn tính toàn vẹn.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Truy vấn khai thác dữ liệu nhiều bảng" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi dữ liệu được tách ra nhiều bảng để tránh dư thừa (tên nhạc sĩ ở bảng `nhacsi`, tên bản nhạc ở bảng `bannhac`, bản thu âm ở bảng `banthuam`), muốn nhìn lại bức tranh đầy đủ trên một bảng kết quả, ta phải **ghép các bảng lại dọc theo sợi dây khóa ngoại** bằng `INNER JOIN`.
+
+Một mẹo tư duy giúp em không bao giờ viết rối câu SQL dài: hãy đọc truy vấn theo **đúng thứ tự máy tính thực thi**, chứ không phải thứ tự chữ cái viết trên giấy:
+1. `FROM ... INNER JOIN ... ON ...`: Lắp ghép các bảng thành một bảng lớn tạm thời (nhớ gắn bí danh ngắn như `ns`, `bn`, `bt` và luôn ghi rõ `ns.idNhacsi` nếu hai bảng trùng tên cột).
+2. `WHERE`: Lọc bỏ các dòng thô không thỏa điều kiện trước khi gom nhóm.
+3. `GROUP BY`: Xếp các dòng còn lại vào từng nhóm (luôn gom theo cả `id` và `ten` để không gộp nhầm người trùng tên!).
+4. `HAVING`: Lọc trên các nhóm đã gom (dùng cho điều kiện chứa `COUNT`, `SUM`, `AVG`).
+5. `SELECT` và `ORDER BY ... LIMIT k`: Chọn các cột cần hiện, sắp xếp và lấy Top $k$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Trên CSDL `mymusic` gồm `nhacsi(idNhacsi, tenNhacsi)` và `bannhac(idBannhac, tenBannhac, idNhacsi)`, hãy viết câu lệnh SQL liệt kê danh sách gồm `tenBannhac` và `tenNhacsi` tương ứng của tất cả các bản nhạc.
+
+**Cùng nghĩ trước khi làm.** Hai bảng này liên kết với nhau qua cột chung nào? Khi viết tên cột cần chỉ rõ thuộc bảng nào bằng bí danh.
+
+:::step-walkthrough
+::step{number="1" title="Xác định bảng và điều kiện nối"}
+Bảng `bannhac` (bí danh `bn`) nối với bảng `nhacsi` (bí danh `ns`) qua điều kiện `bn.idNhacsi = ns.idNhacsi`.
+::
+::step{number="2" title="Viết câu lệnh SELECT hoàn chỉnh"}
+```sql
+SELECT bn.tenBannhac, ns.tenNhacsi
+FROM bannhac AS bn
+INNER JOIN nhacsi AS ns ON bn.idNhacsi = ns.idNhacsi;
+```
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Cho thêm bảng `casi(idCasi, tenCasi)` và `banthuam(idBanthuam, idBannhac, idCasi)`. Hãy viết câu lệnh SQL liệt kê `idBanthuam`, `tenBannhac`, `tenNhacsi`, `tenCasi` của tất cả các bản thu âm do ca sĩ tên `'Lê Dung'` thể hiện.
+
+:::step-walkthrough
+::step{number="1" title="Vẽ đường nối chuỗi qua 4 bảng"}
+Xuất phát từ `banthuam AS bt`:
+- Nối sang `bannhac AS bn` theo `bt.idBannhac = bn.idBannhac`.
+- Từ `bn` nối tiếp sang `nhacsi AS ns` theo `bn.idNhacsi = ns.idNhacsi`.
+- Từ `bt` nối sang `casi AS cs` theo `bt.idCasi = cs.idCasi`.
+::
+::step{number="2" title="Gắn điều kiện lọc ở WHERE"}
+```sql
+SELECT bt.idBanthuam, bn.tenBannhac, ns.tenNhacsi, cs.tenCasi
+FROM banthuam AS bt
+INNER JOIN bannhac AS bn ON bt.idBannhac = bn.idBannhac
+INNER JOIN nhacsi AS ns ON bn.idNhacsi = ns.idNhacsi
+INNER JOIN casi AS cs ON bt.idCasi = cs.idCasi
+WHERE cs.tenCasi = 'Lê Dung';
+```
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao câu lệnh trên phải viết `bt.idBannhac` mà không viết gọn `idBannhac`?"}
+Vì cả hai bảng `banthuam` và `bannhac` đều có cột tên là `idBannhac`. Nếu viết trống không, Hệ quản trị CSDL không biết em muốn lấy từ bảng nào và sẽ báo lỗi `Ambiguous column name` (tên cột mơ hồ).
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Chuẩn Phần II nhánh ICT).** Trên lược đồ 4 bảng `mymusic` trên, hãy viết truy vấn liệt kê mã và tên từng nhạc sĩ cùng **tổng số bản thu âm** các sáng tác của nhạc sĩ đó (chỉ lấy những nhạc sĩ có ít nhất 2 bản thu âm), sắp xếp giảm dần theo số bản thu âm.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Nối chuỗi INNER JOIN rồi GROUP BY theo khóa chính"}
 ```sql
 SELECT ns.idNhacsi, ns.tenNhacsi, COUNT(bt.idBanthuam) AS SoBanThuAm
 FROM nhacsi AS ns
@@ -79,14 +272,13 @@ GROUP BY ns.idNhacsi, ns.tenNhacsi
 HAVING COUNT(bt.idBanthuam) >= 2
 ORDER BY SoBanThuAm DESC;
 ```
-
-- **Khi nào dùng.** Cách chuẩn mực nhất cho cả viết tay SQL lẫn đọc hiểu câu hỏi Phần II nhánh ICT, hoạt động đồng nhất trên MySQL, PostgreSQL, SQLite và Access SQL.
-- **Ưu điểm.** Rõ ràng từng cặp khóa nối (`ns.idNhacsi = bn.idNhacsi`, `bn.idBannhac = bt.idBannhac`), tách biệt hoàn toàn điều kiện nối (`ON`) với điều kiện lọc (`WHERE`/`HAVING`). Gom nhóm theo cả `ns.idNhacsi, ns.tenNhacsi` giúp tránh gộp nhầm hai nhạc sĩ trùng tên!
-- **Giới hạn dễ sai.** Học sinh hay gom nhóm chỉ theo `tenNhacsi` (gây gộp nhầm người trùng họ tên), hoặc nối thừa cả bảng `casi` dù câu hỏi không dùng thông tin ca sĩ (dễ gây sai số nếu khóa ngoại `idCasi` cho phép `NULL` hoặc làm câu truy vấn phức tạp không cần thiết).
-
-### Cách 2: Phân tích từng chặng bằng truy vấn trung gian (CTEs / View hoặc tách bước QBE trong Access)
-- **Đoạn mã minh họa (dùng CTE `WITH` hoặc tách Query con trên Access).**
-
+Chú ý ba điểm quan trọng:
+1. Chỉ nối 3 bảng cần thiết (`nhacsi`, `bannhac`, `banthuam`), **không nối thừa** bảng `casi` vì truy vấn không dùng thông tin ca sĩ.
+2. Gom nhóm theo cả `ns.idNhacsi, ns.tenNhacsi` để không cộng dồn nhầm hai nhạc sĩ trùng tên, đồng thời tuân thủ chuẩn `ONLY_FULL_GROUP_BY` của MySQL 8.
+3. Điều kiện `COUNT(...) >= 2` là điều kiện sau khi gom nhóm nên bắt buộc đặt ở `HAVING`, không được đặt ở `WHERE`.
+::
+::method-tab{title="Góc nhìn 2: Tách hai chặng bằng CTE hoặc Query trung gian trên Access"}
+Khi dùng Microsoft Access (QBE) hoặc muốn tách bước kiểm tra trên bảng lớn, ta làm 2 chặng:
 ```sql
 WITH BanThuAmTheoNhacSi AS (
     SELECT bn.idNhacsi, bt.idBanthuam
@@ -100,38 +292,130 @@ GROUP BY ns.idNhacsi, ns.tenNhacsi
 HAVING COUNT(t.idBanthuam) >= 2
 ORDER BY SoBanThuAm DESC;
 ```
+Chặng 1 giúp em kiểm tra ngay từng bản thu âm đã gắn đúng về `idNhacsi` chưa; chặng 2 mới ghép thêm tên nhạc sĩ và đếm tổng hợp. (Lưu ý cú pháp `WITH` cần MySQL 8.0+ hoặc tách thành 2 Query nối nhau trong Access).
+::
+:::
 
-- **Khi nào dùng.** Khi làm việc trên Access (tạo Query 1 nối `bannhac` và `banthuam`, rồi tạo Query 2 thống kê từ Query 1) hoặc khi bài toán có 4 đến 5 bảng cần kiểm tra trung gian tránh rối mắt.
-- **Ưu điểm.** Chia nhỏ bài toán lớn thành hai bước đơn giản, kiểm chứng được bảng kết quả bước 1 trước khi gom nhóm ở bước 2.
-- **Giới hạn dễ sai.** Cú pháp `WITH` cần MySQL 8.0+ hoặc SQLite 3.8.3+; một số bản MySQL 5.7 cũ ở phòng máy trường học chưa hỗ trợ CTE.
+::::
 
-## 4. Các bẫy đề thi kinh điển
+::::problem-type-tab{title="Dạng 4: Biểu mẫu, Báo cáo, Sao lưu và Phân quyền" badge="3 ví dụ"}
 
-1. **Bẫy chọn kiểu `INT` cho `SoDienThoai`, `MaSoThue`, `SoCCCD`, `MaBuuChinh`.** Nếu lưu số điện thoại `0912345678` bằng kiểu `INT`, Hệ quản trị CSDL lập tức cắt mất chữ số `0` ở đầu thành `912345678`, thậm chí số CCCD 12 chữ số vượt quá ngưỡng $2,14 \times 10^9$ của `INT` 32-bit gây lỗi tràn số! Nguyên tắc vàng là chỉ dùng kiểu số (`INT`/`DECIMAL`) cho dữ liệu thực sự đem đi cộng trừ nhân chia; mọi mã định danh có số 0 đầu hoặc dài đều dùng `VARCHAR` hoặc `CHAR`.
-2. **Bẫy dùng `GROUP BY tenNhacsi` thay vì `GROUP BY idNhacsi, tenNhacsi`.** Nếu có hai nhạc sĩ khác nhau cùng tên "Nguyễn Văn A", gom nhóm chỉ theo cột tên sẽ cộng dồn thành tích của hai người thành một và sai chuẩn `ONLY_FULL_GROUP_BY` của MySQL 8.
-3. **Bẫy không đồng bộ kiểu dữ liệu và thuộc tính `UNSIGNED` khi tạo Khóa ngoại.** Trong MySQL/HeidiSQL, nếu cột khóa chính `idNhacsi` khai báo là `INT UNSIGNED` nhưng cột khóa ngoại ở bảng `bannhac` lại khai báo `INT` (có dấu), MySQL sẽ báo lỗi không tạo được ràng buộc khóa ngoại (`errno 150`). Khóa ngoại bắt buộc phải trùng khớp chính xác kiểu dữ liệu với khóa chính tham chiếu.
-4. **Bẫy lỗi tiếng Việt trong MySQL/HeidiSQL khi quên chọn bộ ký tự `utf8mb4`.** Chọn sai bộ mã `latin1` làm toàn bộ dấu tiếng Việt biến thành dấu chấm hỏi `???` ngay sau khi lưu.
-5. **Bẫy sao lưu sai chế độ và lưu bản sao lưu trên cùng ổ cứng bị hỏng.** Khi kết xuất `.sql` trong HeidiSQL, nếu tích chọn "Chỉ xuất cấu trúc" (`Structure only`) mà quên chọn dữ liệu (`Data`), tệp sao lưu sẽ rỗng sạch bản ghi khi phục hồi. Ngoài ra, lưu tệp backup trên cùng phân vùng ổ cứng của máy chủ CSDL sẽ mất trắng cả hai nếu ổ cứng hỏng hoặc bị Ransomware mã hóa.
-6. **Bẫy không chỉ định tiền tố tên bảng khi nối 2 bảng có cột trùng tên.** Nếu cả `nhacsi` và `bannhac` đều có cột `idNhacsi`, viết `SELECT idNhacsi FROM nhacsi JOIN bannhac ...` sẽ báo lỗi `Ambiguous column name` (cột mơ hồ). Bắt buộc ghi rõ `nhacsi.idNhacsi` hoặc dùng bí danh `ns.idNhacsi`.
+### Hiểu gốc vấn đề
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+Một Hệ quản trị CSDL hoàn chỉnh không chỉ có các bảng dữ liệu thô mà cần 4 lớp công cụ phối hợp với nhau:
+- **Table (Bảng):** Nơi cất giữ dữ liệu gốc.
+- **Query (Truy vấn):** Bộ lọc và tính toán, gom dữ liệu từ nhiều bảng theo yêu cầu.
+- **Form (Biểu mẫu):** Màn hình giao tiếp thân thiện để nhân viên nhập/sửa từng hồ sơ một cách an toàn mà không chạm trực tiếp vào cấu trúc bảng.
+- **Report (Báo cáo):** Bản trình bày đẹp, có phân nhóm, tổng hợp số liệu và tiêu đề để xuất in ấn định kỳ.
 
-1. **Lược đồ thực tế 4 bảng đặt cố định làm bản đồ dẫn đường.** Hiển thị sơ đồ `mymusic` hoặc `thuvien` ở đầu bài học với đầy đủ kiểu dữ liệu (`INT AUTO_INCREMENT`, `VARCHAR(255)`, `DATE`), biểu tượng `PK`, `UQ` (`UNIQUE`), `FK` và mũi tên tham chiếu.
-2. **Thẻ "Cài đặt bảng -> Nhập dữ liệu -> Thử phá ràng buộc".** Thay vì chỉ trình bày thao tác thành công, mỗi phần thực hành đều thiết kế 1 bài thử cố tình làm sai (nhập trùng khóa cấm, nhập khóa ngoại không tồn tại, xóa bản ghi cha đang có con) kèm thông báo lỗi thật của MySQL/SQLite và giải thích nguyên nhân.
-3. **Bảng đối chiếu thao tác 2 công cụ phổ biến (HeidiSQL/MySQL vs Microsoft Access).** Một bảng nhỏ 2 cột giúp học sinh dù học bộ KNTT, CTST hay CD đều ánh xạ ngay được tên nút bấm và lệnh SQL tương đương.
-4. **Quy trình kiểm thử bản sao lưu (Backup & Restore Drill).** Nhấn mạnh nguyên tắc quản trị thực chiến là một bản sao lưu chưa từng thử phục hồi thì chưa chắc đã dùng được.
+Đi kèm với vận hành là **Sao lưu (Backup)**, **Phục hồi (Restore)** và **Phân quyền tối thiểu (Least Privilege)**: chỉ cấp đúng quyền mà mỗi người cần để làm việc, và luôn cất bản sao lưu ở nơi tách rời máy chủ đang chạy.
 
-## 6. Các khối Markdown Render cần hỗ trợ
+#### Ví dụ 1 (Khởi động - Dễ)
 
-### Các khối đã có sẵn trong Ahademy
-- **GFM Table và Task List (`ComarkMarkdownRenderer`).** Tốt cho bảng chọn kiểu dữ liệu, bảng so sánh HeidiSQL vs Access và danh sách kiểm tra quy trình tạo CSDL và sao lưu.
-- **`LogicTileSorterManipulative` (`interactive-lab.ts`).** Rất hợp cho bài tập kéo thả chọn đúng kiểu dữ liệu (`INT` / `DECIMAL` / `VARCHAR` / `DATE` / `BOOLEAN`) cho 12 trường thực tế, hoặc phân loại tác vụ thuộc Table / Query / Form / Report.
-- **Alert Callouts (`> [!WARNING]`, `> [!CAUTION]`).** Cảnh báo lỗi mất số 0 của số điện thoại, lỗi xóa nhầm không có `WHERE` và lỗi sai kiểu khóa ngoại.
+**Bài toán.** Thư viện trường học có 4 công việc sau đây cần thực hiện bằng Hệ quản trị CSDL:
+1. Chứa toàn bộ thông tin đầu sách và mã sách.
+2. Tạo màn hình giao diện cho thủ thư nhập nhanh thông tin bạn đọc mới kèm danh sách xổ xuống chọn lớp.
+3. Lọc ra danh sách các bạn đọc đang quá hạn trả sách tính đến hôm nay.
+4. Xuất bảng thống kê tổng số lượt mượn theo từng tháng có logo trường để in nộp Ban Giám hiệu.
 
-### Các khối cần xây mới hoặc nâng cấp
-- **`sql-schema` (kèm ràng buộc `UQ`, `AUTO_INCREMENT`, `ON DELETE`) [Ưu tiên P0, Xây mới].** Mở rộng từ Chương 2 để hiển thị đầy đủ thuộc tính thực hành của DBMS (`AUTO_INCREMENT`, `UNIQUE`, chính sách xóa khóa ngoại `RESTRICT`/`CASCADE`).
-- **`sql-sandbox` (chế độ Đa thao tác DDL + DML + DQL + Export/Restore) [Ưu tiên P0, Xây mới].** Nâng cấp thêm nút "Kiểm tra ràng buộc" (chạy một loạt câu `INSERT`/`DELETE` thử nghiệm và hiện thông báo lỗi `FOREIGN KEY constraint failed` / `UNIQUE constraint failed` bằng tiếng Việt) và nút "Kết xuất tệp `.sql` mô phỏng" để học sinh đọc tận mắt cấu trúc một tệp backup gồm `CREATE TABLE` và `INSERT INTO`.
+Hãy ghép 4 công việc trên với đúng 4 thành phần: **Table**, **Query**, **Form**, **Report**.
 
+**Cùng nghĩ trước khi làm.** Việc nào lưu trữ thô, việc nào hỏi tìm dữ liệu, việc nào giúp nhập liệu, việc nào để in ấn tổng hợp?
+
+:::step-walkthrough
+::step{number="1" title="Ghép thành phần lưu trữ và truy xuất"}
+- Việc (1) chứa dữ liệu gốc -> **Table (Bảng)**.
+- Việc (3) trích lọc dữ liệu theo điều kiện ngày tháng -> **Query (Truy vấn)**.
+::
+::step{number="2" title="Ghép thành phần giao diện nhập và xuất in"}
+- Việc (2) hỗ trợ giao diện nhập từng bản ghi an toàn -> **Form (Biểu mẫu)**.
+- Việc (4) trình bày số liệu tổng hợp theo định dạng in ấn -> **Report (Báo cáo)**.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Khi kết xuất (Export) CSDL `mymusic` thành tệp `.sql` trên HeidiSQL để sao lưu định kỳ, hộp thoại hiển thị hai nhóm tùy chọn cho **Table(s)** và **Data**:
+- Ở mục Table(s): có các lựa chọn `No create`, `Create`, `Drop + Create`.
+- Ở mục Data: có các lựa chọn `No data`, `Insert`, `Delete + Insert`.
+
+Nếu em muốn tạo một tệp sao lưu **hoàn chỉnh** có thể mang sang một máy chủ mới tinh để phục hồi y nguyên cả cấu trúc bảng lẫn dữ liệu, em phải chọn tổ hợp nào? Điều gì xảy ra nếu lỡ để Data là `No data`?
+
+:::step-walkthrough
+::step{number="1" title="Chọn tổ hợp xuất cấu trúc kèm dữ liệu đầy đủ"}
+Để phục hồi được trên máy mới hoặc ghi đè an toàn lên máy cũ bị lỗi, ta chọn **`Create`** (hoặc **`Drop + Create`** để xóa bản lỗi trước khi tạo lại) ở mục Table(s), và **`Insert`** ở mục Data.
+::
+::step{number="2" title="Hậu quả nếu chọn No data"}
+Nếu để Data là `No data` (chỉ xuất cấu trúc / `Structure only`), tệp `.sql` chỉ chứa các lệnh `CREATE TABLE` tạo ra những cái vỏ bảng rỗng không có một dòng dữ liệu nào bên trong. Khi sự cố mất dữ liệu thật xảy ra, tệp backup đó hoàn toàn vô dụng!
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao không nên lưu tệp sao lưu .sql ở ngay cùng ổ cứng chứa MySQL?"}
+Nếu ổ cứng đó bị hỏng vật lý hoặc bị mã độc mã hóa dữ liệu (Ransomware) tấn công, cả CSDL gốc lẫn tệp sao lưu sẽ bị mất cùng một lúc. Nguyên tắc an toàn là luôn lưu bản sao lưu sang một thiết bị nhớ độc lập hoặc dịch vụ lưu trữ đám mây riêng biệt, và thỉnh thoảng phải thử chạy phục hồi (Restore) để chắc chắn tệp backup không bị lỗi.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Phân tích tình huống quản trị thực tế).** Một nhà sách triển khai CSDL bán hàng trên MySQL cho ba nhóm người dùng: (1) Khách hàng tra cứu sách trên ki-ốt tại cửa hàng; (2) Nhân viên thu ngân lập hóa đơn; (3) Quản trị viên hệ thống. Hiện tại, chủ cửa hàng dùng chung một tài khoản `root` (toàn quyền) cho cả phần mềm tra cứu ở ki-ốt lẫn máy thu ngân, và đặt sao lưu tự động lúc 0 giờ hằng đêm lưu thẳng vào thư mục `D:\Backup` trên cùng máy chủ đó. Hãy phân tích ít nhất 3 rủi ro nghiêm trọng của cấu hình trên và đề xuất phương án khắc phục chuẩn mực.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Kiểm tra theo nguyên tắc Phân quyền tối thiểu"}
+1. **Rủi ro dùng chung tài khoản `root`:** Máy tra cứu ở ki-ốt chỉ cần đọc danh sách sách, nhưng vì đăng nhập bằng `root` nên nếu có lỗ hổng hoặc ai đó nghịch phá, họ có thể chạy `DROP DATABASE` xóa sạch toàn bộ dữ liệu kinh doanh!
+2. **Rủi ro thu ngân được quyền xóa hóa đơn cũ:** Nhân viên thu ngân chỉ cần `SELECT` (xem thông tin sách) và `INSERT` (tạo hóa đơn mới), không nên cấp quyền `DELETE` hay `DROP TABLE` để tránh gian lận hoặc xóa nhầm dữ liệu.
+**Khắc phục:** Tạo 3 tài khoản riêng: `kiosk_user` chỉ có quyền `SELECT`; `cashier_user` chỉ có `SELECT, INSERT` trên bảng hóa đơn; chỉ giữ `admin` có quyền quản trị cấu trúc (`CREATE, ALTER, DROP`) và chỉ đăng nhập khi bảo trì.
+::
+::method-tab{title="Góc nhìn 2: Kiểm tra quy trình Sao lưu và Phục hồi (3-2-1)"}
+3. **Rủi ro đặt sao lưu ở `D:\Backup` trên cùng máy chủ vật lý:** Nếu máy chủ cháy nguồn, hỏng ổ cứng, bị trộm hoặc dính virus mã hóa toàn bộ ổ đĩa, cả CSDL đang chạy lẫn thư mục `D:\Backup` đều mất sạch.
+**Khắc phục:** Áp dụng sao lưu tách rời (gửi bản sao `.sql` sang ổ đĩa mạng, USB chuyên dụng cất ngoài hoặc đám mây được mã hóa) và thực hiện kiểm thử phục hồi (Restore Drill) định kỳ sang một máy thử nghiệm để xác nhận tệp `.sql` hoạt động trọn vẹn (đủ cả `CREATE TABLE`, `INSERT INTO`, bộ mã `utf8mb4` và ràng buộc khóa ngoại).
+::
+:::
+
+::::
+:::::
+
+---
+
+## 3. Những chỗ dễ vướng và cách tự gỡ
+
+Khi thực hành trên HeidiSQL/Access hoặc làm câu hỏi Đúng/Sai nhánh ICT, học sinh thường vấp phải 4 tình huống rất dễ sửa dưới đây:
+
+::trap-alert{title="Vướng 1: Chọn kiểu INT cho Số điện thoại, Mã số thuế hoặc Số CCCD"}
+Nhiều bạn thấy số điện thoại chỉ toàn chữ số nên chọn `INT`. Ngay khi lưu `0912345678`, chữ số `0` ở đầu biến mất thành `912345678`; còn số CCCD 12 chữ số vượt quá ngưỡng $2{,}14 \times 10^9$ của `INT` 32-bit khiến hệ thống báo lỗi tràn số! Mẹo tự kiểm tra trong 2 giây: tự hỏi "Mình có bao giờ lấy hai giá trị của cột này cộng lại hay tính trung bình không?". Nếu câu trả lời là Không, chắc chắn phải dùng `VARCHAR` hoặc `CHAR`.
+::
+
+::trap-alert{title="Vướng 2: Chỉ GROUP BY theo cột tên mà quên kèm khóa chính ID"}
+Nếu viết `GROUP BY tenNhacsi` thay vì `GROUP BY idNhacsi, tenNhacsi`, hệ thống sẽ gộp thành tích của hai nhạc sĩ khác nhau trùng tên thành một người duy nhất, đồng thời bị MySQL 8 từ chối chạy nếu trong `SELECT` có lấy `idNhacsi` (`ONLY_FULL_GROUP_BY`). Luôn đưa khóa chính vào `GROUP BY` trước rồi mới tới cột tên.
+::
+
+::trap-alert{title="Vướng 3: Quên chỉ định tiền tố bảng khi cột trùng tên và lệch kiểu khóa ngoại"}
+Khi nối `nhacsi` và `bannhac`, cả hai bảng đều có cột `idNhacsi`. Nếu không viết rõ `ns.idNhacsi` hay `bn.idNhacsi`, câu SQL sẽ chết ngay với lỗi `Ambiguous column name`. Ngoài ra, khi tạo khóa ngoại, kiểu dữ liệu (kể cả `UNSIGNED` hay độ dài `VARCHAR`) phải khớp y hệt với khóa chính của bảng cha, nếu không MySQL sẽ báo lỗi `errno 150`.
+::
+
+::trap-alert{title="Vướng 4: Quên chọn Data khi Export backup và quên bộ mã utf8mb4"}
+Xuất tệp `.sql` mà vô tình chọn `Structure only` (`No data`) sẽ chỉ giữ được khung bảng rỗng tuếch. Tương tự, tạo bảng mà quên chọn `utf8mb4` sẽ làm hỏng toàn bộ dấu tiếng Việt thành `???`. Luôn mở nhanh tệp `.sql` xuất ra bằng trình soạn thảo văn bản để kiểm tra xem bên trong đã có cả `CREATE TABLE`, `INSERT INTO` và chữ tiếng Việt hiển thị bình thường chưa.
+::
+
+---
+
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng bài thực hành SQL tương tác, mô phỏng giao diện DBMS và ngân hàng đề thi cho Chương 4 Tin học 11 (nhánh ICT):
+
+### Mẫu trình bày nội dung tối ưu và cầu nối công cụ
+
+1. **Lược đồ thực tế 4 bảng đặt cố định làm bản đồ dẫn đường.** Hiển thị sơ đồ `mymusic` hoặc `thuvien` ở đầu bài học với đầy đủ kiểu dữ liệu (`INT AUTO_INCREMENT`, `VARCHAR(255)`, `DATE`), ký hiệu `PK`, `UQ`, `FK` và mũi tên tham chiếu.
+2. **Chuỗi "Cài đặt bảng -> Nhập dữ liệu -> Thử phá ràng buộc".** Mỗi bài thực hành nên kèm 1 tình huống cố tình làm sai (trùng `UNIQUE`, nhập khóa ngoại không tồn tại, xóa bản ghi cha đang có con) kèm thông báo lỗi thật của MySQL/SQLite và giải thích nguyên nhân.
+3. **Bảng đối chiếu thao tác HeidiSQL/MySQL với Microsoft Access.** Giúp học sinh dù học KNTT, CTST hay Cánh diều đều ánh xạ ngay được tên nút bấm sang câu lệnh SQL chuẩn thi THPT.
+4. **Quy trình kiểm thử bản sao lưu (Backup & Restore Drill).** Nhấn mạnh nguyên tắc bản sao lưu chưa từng thử phục hồi thì chưa chắc đã dùng được.
+
+### Khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn:** GFM Table, Task List, Alert Callouts (`ComarkMarkdownRenderer`) và `LogicTileSorterManipulative` (`interactive-lab.ts`, dùng cho kéo thả chọn kiểu dữ liệu hoặc phân loại Table/Query/Form/Report).
+- **Khối mới đề xuất (`sql-schema` nâng cấp - P0):** Hiển thị đầy đủ thuộc tính thực hành của DBMS (`AUTO_INCREMENT`, `UNIQUE`, chính sách xóa `RESTRICT`/`CASCADE`).
+- **Khối mới đề xuất (`sql-sandbox` chế độ DDL + DML + DQL + Export/Restore - P0):** Nâng cấp thêm nút "Kiểm tra ràng buộc" (hiển thị lỗi `FOREIGN KEY constraint failed` / `UNIQUE constraint failed` bằng tiếng Việt) và nút "Kết xuất tệp `.sql` mô phỏng".
+- **Khối mới đề xuất (`db-gui-walkthrough` - P1):** Mô phỏng bảng thiết kế cột (Tên trường, Kiểu dữ liệu, Độ dài, Nullable, Khóa, Giá trị mặc định) như trong HeidiSQL/Access ngay trên trình duyệt.
+
+````markdown
 ```sql-sandbox
 {
   "title": "Thực hành CSDL Quản lý âm nhạc (mymusic)",
@@ -141,9 +425,9 @@ ORDER BY SoBanThuAm DESC;
   "starterQuery": "-- Thử xóa nhạc sĩ 1 để quan sát cơ chế bảo vệ ON DELETE RESTRICT\nDELETE FROM nhacsi WHERE idNhacsi = 1;"
 }
 ```
+````
 
-- **`db-gui-walkthrough` (hoặc `::step-walkthrough` có thẻ giao diện mô phỏng bảng thiết kế cột) [Ưu tiên P1, Xây mới].** Cho phép học sinh thực hành điền bảng thiết kế cấu trúc (Tên trường, Kiểu dữ liệu, Độ dài, Cho phép NULL, Khóa, Giá trị mặc định) như trong HeidiSQL/Access ngay trên trình duyệt mà không cần cài máy chủ MySQL.
-
+````markdown
 ```db-gui-walkthrough
 {
   "tableName": "nguoidoc",
@@ -156,23 +440,21 @@ ORDER BY SoBanThuAm DESC;
   ]
 }
 ```
+````
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT Tin học, HSG và ĐGNL
+### Liên kết đề thi và khung sinh bài tập tương tự
 
-### Cấu trúc ngân hàng bài tập tương tự
-- **Dạng thiết kế bảng và kiểu dữ liệu (NB/TH, 25%).** Chọn kiểu dữ liệu, thiết lập `AUTO_INCREMENT`, `UNIQUE`, xác định khóa chính/khóa ngoại cho bài toán quản lý thư viện, phòng khám, cửa hàng, rạp chiếu phim.
-- **Dạng Phần II Đúng/Sai chuyên biệt nhánh ICT (35%).** Cho ngữ cảnh một hệ thống quản lý thực tế kèm lược đồ 3 đến 4 bảng, yêu cầu đánh giá 4 phát biểu về: cách thiết kế thêm bảng/khóa mới, câu lệnh truy vấn nối 3 bảng, thao tác cập nhật/xóa vi phạm ràng buộc, và giải pháp sao lưu/phân quyền.
-- **Dạng truy vấn thực hành trên `sql-sandbox` (25%).** Tự viết câu lệnh `JOIN` 2 đến 3 bảng và thống kê `GROUP BY` / `HAVING` trên bộ dữ liệu mẫu (`mymusic`, `thuvien`, `banhang`).
-- **Dạng chẩn đoán sự cố quản trị (15%).** Đọc thông báo lỗi của DBMS (trùng khóa chính, thiếu giá trị khóa ngoại, lỗi cột mơ hồ `ambiguous column`, lỗi mất dữ liệu khi restore) và chọn đúng cách khắc phục.
+| Kỳ thi | Dạng bài thường gặp | Mức độ | Liên kết chương sau |
+| --- | --- | --- | --- |
+| THPT Tin học (nhánh ICT) | Vùng ăn điểm lớn nhất của thí sinh ICT: 2 câu Phần II riêng nhánh ICT (2,0 điểm) và củng cố câu chung CSDL Phần II (1,0 điểm) | NB đến VD | Dự án số và quản trị dữ liệu lớp 12 nhánh ICT |
+| Thực hành dự án số | Thiết kế lược đồ, kiểm thử ràng buộc toàn vẹn, xuất báo cáo và sao lưu | TH đến VD | Chứng chỉ Tin học ứng dụng và dự án cuối cấp |
 
-### Liên kết đề thi
-- **Kỳ thi Tốt nghiệp THPT môn Tin học (nhánh ICT).** Đây là vùng ăn điểm lớn nhất của thí sinh chọn định hướng ICT, trực tiếp chiếm **2 câu Phần II riêng nhánh ICT (2,0 điểm)** và củng cố vững chắc cho câu chung CSDL ở Phần II (1,0 điểm) cùng các câu Phần I.
-- **Dự án thực hành và chứng chỉ Tin học ứng dụng.** Là nền tảng cho phần triển khai dự án số cuối cấp ở lớp 12 và các chứng chỉ dữ liệu cơ bản.
+- **Tỷ lệ ngân hàng bài tập tương tự:** (1) Thiết kế bảng, kiểu dữ liệu, `AUTO_INCREMENT`, `UNIQUE`, khóa ngoại (25%); (2) Câu hỏi Phần II Đúng/Sai chuyên biệt nhánh ICT quanh lược đồ 3 đến 4 bảng thực tế (35%); (3) Truy vấn thực hành trên `sql-sandbox` với `JOIN` 2 đến 3 bảng và `GROUP BY`/`HAVING` (25%); (4) Chẩn đoán sự cố quản trị từ thông báo lỗi DBMS (15%).
 
-## 8. Những điểm có thể đang bỏ sót
+### Điểm mù kỹ thuật cần lưu ý
 
-1. **Rào cản cài đặt MySQL + HeidiSQL trên máy học sinh ở nhà.** Việc cài đặt MySQL Server trên Windows (đặc biệt lỗi xung đột cổng 3306, quên mật khẩu `root`, lỗi dịch vụ không khởi động) hoặc dùng macOS/Chromebook (HeidiSQL chủ yếu chạy trên Windows) là rào cản số một khiến học sinh ICT bỏ thực hành ở nhà. Tích hợp `sql-sandbox` và `db-gui-walkthrough` chạy hoàn toàn trong trình duyệt giải quyết triệt để rào cản này.
-2. **Đứt gãy thuật ngữ giữa nhánh Access (Cánh diều) và nhánh MySQL/HeidiSQL (KNTT/CTST).** Đề thi Tốt nghiệp THPT là đề chung quốc gia cho cả 3 bộ SGK nên đề thi chính thức sẽ không hỏi mẹo bấm nút riêng của một phần mềm cụ thể mà kiểm tra bản chất thiết kế bảng, khóa, toàn vẹn dữ liệu, SQL chuẩn và tư duy quản trị (sao lưu, phân quyền, biểu mẫu, báo cáo). Bài học trên Ahademy cần tách rõ phần "Bản chất chuẩn thi THPT" và phần "Thao tác trên công cụ (Tab HeidiSQL / Tab Access)".
-3. **Thiếu thực hành về phân quyền tối thiểu và sao lưu có kiểm chứng.** Học sinh thường làm quen với tài khoản `root` toàn quyền nên quên mất trong thực tế ứng dụng chỉ cấp quyền đọc (`SELECT`) cho khách tra cứu và quyền hạn chế cho nhân viên nhập liệu để giảm rủi ro xóa nhầm hoặc rò rỉ dữ liệu.
-4. **Dữ liệu mẫu quá sạch, không phản ánh lỗi thực tế.** Nếu mọi dòng dữ liệu mẫu đều không trùng tên và không có `NULL`, học sinh sẽ không bao giờ hiểu vì sao cần `GROUP BY id, ten` thay vì `GROUP BY ten`. Bộ dữ liệu mẫu trong `sql-sandbox` phải cố ý cài sẵn hai nhạc sĩ trùng tên hoặc hai sách cùng tựa nhưng khác tác giả.
-5. **Chưa kết nối dữ liệu xuất từ CSDL sang phân tích và trực quan hóa ở lớp 12.** Bổ sung một bước nhỏ xuất kết quả truy vấn thống kê ra định dạng CSV giúp học sinh ICT thấy rõ đường nối từ Hệ quản trị CSDL lớp 11 sang dự án số và phân tích dữ liệu lớp 12.
+1. **Rào cản cài đặt MySQL + HeidiSQL trên máy học sinh ở nhà.** Lỗi xung đột cổng 3306, quên mật khẩu `root` hoặc dùng macOS/Chromebook (HeidiSQL chủ yếu chạy trên Windows) khiến nhiều em bỏ thực hành. `sql-sandbox` và `db-gui-walkthrough` chạy trên trình duyệt giải quyết triệt để vấn đề này.
+2. **Đứt gãy thuật ngữ giữa nhánh Access (Cánh diều) và MySQL/HeidiSQL (KNTT/CTST).** Cần tách rõ phần "Bản chất chuẩn thi THPT" và phần "Thao tác trên công cụ (Tab HeidiSQL / Tab Access)".
+3. **Thiếu thực hành về phân quyền tối thiểu và sao lưu có kiểm chứng.** Học sinh quen dùng tài khoản `root` toàn quyền nên dễ quên nguyên tắc chỉ cấp `SELECT` cho khách tra cứu.
+4. **Dữ liệu mẫu quá sạch, không phản ánh lỗi thực tế.** Bộ dữ liệu mẫu trong `sql-sandbox` phải cố ý cài sẵn hai nhạc sĩ trùng tên hoặc hai sách cùng tựa khác tác giả để học sinh thấy giá trị của `GROUP BY id, ten`.
+5. **Chưa kết nối dữ liệu xuất từ CSDL sang phân tích và trực quan hóa ở lớp 12.** Bổ sung nút xuất kết quả truy vấn thống kê ra tệp CSV để nối sang dự án số lớp 12.

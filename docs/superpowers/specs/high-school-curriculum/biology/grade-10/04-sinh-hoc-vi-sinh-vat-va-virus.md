@@ -23,187 +23,395 @@ unlocks:
   - bio-12-06
 ---
 
-# Sinh học vi sinh vật và virus
+# Chương 4: Sinh học vi sinh vật và virus
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao chương này dễ nắm hơn em nghĩ?
 
-**Trực giác cốt lõi.** Vi sinh vật là các sinh vật kích thước hiển vi sở hữu tỉ lệ diện tích bề mặt trên thể tích ($S/V$) cực lớn, cho phép tốc độ trao đổi chất và nhân bản nhanh hơn tế bào động vật hàng chục đến hàng trăm lần. Nhờ đa dạng kiểu dinh dưỡng và hệ enzyme phong phú, vi sinh vật vận hành toàn bộ vòng tuần hoàn vật chất trên Trái Đất và trở thành nhà máy sinh học sản xuất thực phẩm, kháng sinh và năng lượng. Ngược lại, virus chưa có cấu tạo tế bào, không có ribosome hay bộ máy tạo ATP riêng, nên bắt buộc phải chiếm quyền điều khiển tế bào chủ để nhân lên.
+Chương này có vẻ dài vì đụng chạm tới đủ thứ từ vi khuẩn, nấm men, làm sữa chua đến virus, kháng sinh và vaccine. Nhưng bí quyết để em nắm trọn chương rất nhanh nằm ở việc đặt đúng ranh giới giữa hai nhân vật chính: **vi sinh vật (có cấu tạo tế bào)** và **virus (chưa có cấu tạo tế bào)**. Chỉ cần phân biệt được điểm này, hầu hết các câu hỏi cơ chế, thuốc men và thực tiễn đời sống tự động sáng tỏ.
 
-**Diễn giải trực quan (ELI5).** Nếu tế bào vi khuẩn là một tiệm bánh di động tự chủ có đủ lò nướng, nguyên liệu và thợ làm bánh để tự mở thêm chi nhánh mới sau mỗi 20 phút, thì virus chỉ giống một chiếc USB chứa đoạn mã độc bọc trong lớp vỏ nhựa (capsid). Chiếc USB đó hoàn toàn bất động trên mặt bàn, nhưng khi cắm đúng cổng nhận diện (thụ thể bề mặt) của máy tính tế bào chủ, nó chiếm quyền CPU (ribosome) và nguyên liệu của máy tính để sao chép ra hàng nghìn chiếc USB mới rồi phá vỡ máy tính thoát ra ngoài.
+Hãy hình dung câu chuyện như sau:
 
-**Móc nối thực tế đời sống.** Chủ đề này giúp học sinh hiểu rõ vì sao uống thuốc kháng sinh để chữa cảm cúm do virus không những vô tác dụng mà còn thúc đẩy vi khuẩn đường ruột tiến hóa kháng thuốc, vì sao rửa tay bằng xà phòng trong 20 giây bất hoạt được virus cúm và SARS-CoV-2 (xà phòng hòa tan lớp màng bọc lipid làm rụng gai glycoprotein), vì sao sữa chua đông đặc và có vị chua khi ủ ấm ở $40 - 45^\circ\text{C}$ (vi khuẩn lactic sinh acid làm giảm pH kết tủa casein), và vì sao dưa muối để quá lâu dễ bị khú nổi váng (cạn đường, nấm men chịu acid phát triển làm tăng pH trở lại cho vi khuẩn thối mọc).
+- **Vi khuẩn giống như một tiệm bánh di động tự chủ.** Nó có đủ lò nướng (ribosome $70\text{S}$), kho nguyên liệu và nguồn điện (tạo ATP riêng) để tự ăn, tự lớn và tự mở thêm một tiệm y hệt sau mỗi 20 phút nhờ tỉ lệ $S/V$ khổng lồ. Trên đường đi, nó tiết enzyme ra ngoài làm sữa chua, nước mắm, tương, bánh mì hoặc xử lí rác thải.
+- **Virus lại chỉ giống một chiếc USB chứa đoạn mã độc bọc trong lớp vỏ nhựa (capsid).** Đặt trên mặt bàn, chiếc USB hoàn toàn bất động, không ăn, không thở, không tự nhân đôi được. Nhưng khi cắm đúng cổng nhận diện (thụ thể bề mặt) của máy tính tế bào chủ, nó chiếm quyền CPU (ribosome của vật chủ) để ép máy tính sao chép ra hàng nghìn chiếc USB mới rồi phá cửa thoát ra ngoài.
 
-**Khác biệt giữa ba bộ sách giáo khoa GDPT 2018.** So với chương trình cũ, chương trình 2018 cắt giảm thuật ngữ phân loại dài dòng, tăng mạnh phần công nghệ vi sinh vật, bệnh truyền nhiễm mới nổi (HIV, cúm, SARS-CoV-2), miễn dịch vaccine và ứng dụng phage/vector virus. Ba bộ sách khác nhau ở bốn điểm:
+Hình ảnh đó giải thích ngay những chuyện quen thuộc hằng ngày: tại sao uống thuốc kháng sinh (vốn đánh vào thành tế bào hoặc ribosome vi khuẩn) lại **vô dụng khi cảm cúm do virus**, tại sao rửa tay bằng xà phòng 20 giây lại làm bất hoạt được virus cúm hay SARS-CoV-2 (xà phòng hòa tan lớp màng bọc lipid khiến gai bám bị rụng), và tại sao hũ sữa chua phải ủ ấm khoảng $40 - 45^\circ\text{C}$ mới đông mịn vị chua thanh.
+
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+So với chương trình 2006, GDPT 2018 cắt giảm tên phân loại dài dòng để tăng mạnh phần công nghệ vi sinh vật, các bệnh virus mới nổi (HIV, cúm, SARS-CoV-2), miễn dịch vaccine và ứng dụng phage/vector virus. Ba bộ sách có bốn điểm khác nhau:
 
 | Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
 | --- | --- | --- | --- |
-| Cấu trúc bài Công nghệ vi sinh vật | Gộp vai trò và ứng dụng công nghệ vi sinh vật vào Bài 22 | Tách hẳn 2 bài riêng: Bài 26 (Công nghệ vi sinh vật) và Bài 27 (Ứng dụng thực tiễn) | Tách Bài 20 riêng về Thành tựu của công nghệ vi sinh vật và triển vọng nghề nghiệp |
-| Thực hành phương pháp nghiên cứu | Gộp phương pháp nhuộm Gram, quan sát và làm sản phẩm lên men vào Bài 23 | Tách thành 2 bài thực hành: Bài 23 (nghiên cứu vi sinh vật) và Bài 28 (thực hành lên men) | Lồng ghép thực hành quan sát nấm men, sữa chua và muối chua trong các bài lý thuyết |
-| Độ sâu về virus và vaccine | Nhấn mạnh cấu tạo virus trần vs có màng bọc, 5 bước chu trình nhân lên, HIV và cơ chế vaccine | Nhấn mạnh ứng dụng virus trong y học (sản xuất interferon, vaccine, liệu pháp gene) và nông nghiệp (thuốc trừ sâu NPV) | Nhấn mạnh phương thức lây truyền (hô hấp, tiêu hóa, máu, truyền dọc từ mẹ sang con) và phòng chống dịch bệnh |
-| Công thức sinh trưởng vi khuẩn | Giới thiệu rõ 4 pha nuôi cấy không liên tục, công thức $N = N_0 \cdot 2^n$ và ý nghĩa nuôi cấy liên tục | Có bài tập áp dụng tính thời gian thế hệ $g$ và phân tích nguyên nhân từng pha trên đồ thị $\log N$ | Minh họa trực quan bảng số liệu sinh trưởng *E. coli* và so sánh tốc độ phân chia giữa các loài vi sinh vật |
+| Cấu trúc Công nghệ vi sinh vật | Gộp vai trò và ứng dụng vào Bài 22 | Tách 2 bài: Bài 26 (Công nghệ) và Bài 27 (Ứng dụng thực tiễn) | Tách Bài 20 riêng về Thành tựu và triển vọng nghề nghiệp |
+| Thực hành phương pháp nghiên cứu | Gộp nhuộm Gram, quan sát và lên men vào Bài 23 | Tách 2 bài thực hành: Bài 23 (nghiên cứu) và Bài 28 (lên men) | Lồng ghép quan sát nấm men, sữa chua, muối chua vào bài lý thuyết |
+| Virus và vaccine | Nhấn mạnh virus trần vs có màng bọc, 5 bước nhân lên, HIV và cơ chế vaccine | Nhấn mạnh ứng dụng y học (interferon, vaccine, liệu pháp gene) và thuốc trừ sâu NPV | Nhấn mạnh đường lây truyền (hô hấp, tiêu hóa, máu, truyền dọc) và phòng dịch |
+| Sinh trưởng vi khuẩn | 4 pha nuôi cấy không liên tục, $N = N_0 \cdot 2^n$ và nuôi cấy liên tục | Bài tập tính thời gian thế hệ $g$ và giải thích từng pha trên đồ thị $\log N$ | Bảng số liệu sinh trưởng *E. coli* và so sánh tốc độ phân chia các loài |
+::
 
-**Năng lực và đầu ra học sinh cần đạt.** Học sinh cần hoàn thiện sáu năng lực cốt lõi:
-1. Phân loại chính xác 4 kiểu dinh dưỡng vi sinh vật dựa trên hai trục độc lập là nguồn năng lượng (ánh sáng vs chất hóa học) và nguồn carbon ($CO_2$ vs chất hữu cơ).
-2. Phân tích 4 pha sinh trưởng của quần thể vi khuẩn trong nuôi cấy không liên tục (tiềm phát, lũy thừa, cân bằng, suy vong), so sánh với nuôi cấy liên tục và vận dụng công thức $N_t = N_0 \cdot 2^{t/g}$ kể cả khi có pha tiềm phát.
-3. Giải thích bản chất sinh hóa của các quá trình phân giải (amylase, protease, cellulase, lên men lactic và ethanol) và ứng dụng trong thực phẩm, phân bón vi sinh, xử lí nước thải.
-4. Phân biệt tác động của yếu tố vật lí, hóa học và kháng sinh lên vi khuẩn, giải thích cơ chế hình thành tính kháng kháng sinh qua đột biến và truyền plasmid R.
-5. Mô tả cấu tạo virus trần và virus có màng bọc ngoài, trình bày 5 giai đoạn nhân lên của virus, phân biệt chu trình tan (lytic) với chu trình tiềm tan (lysogenic) ở phage và dòng thông tin của retrovirus (HIV).
-6. So sánh cơ chế phòng bệnh của các thế hệ vaccine (bất hoạt, sống giảm độc lực, tiểu đơn vị, vector virus, mRNA) và ứng dụng vector virus trong y học, nông nghiệp.
+---
 
-## 2. Cây phân dạng bài tập đầy đủ
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Dạng 1. Phân loại vi sinh vật và 4 kiểu dinh dưỡng
+Mỗi thẻ dạng bài bên dưới đều bắt đầu từ **Hiểu gốc vấn đề** rồi dẫn em qua ba ví dụ từ khởi động đến mức đề thi thật.
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Công thức hoặc nguyên lý lõi |
-| --- | --- | --- | --- |
-| 1.1. Xác định kiểu dinh dưỡng từ thành phần môi trường nuôi cấy | NB, TH | Cho môi trường chứa chất khoáng + $CO_2$ hay glucose, có chiếu sáng hay để trong tối | Quang tự dưỡng: ánh sáng + $CO_2$ (vi khuẩn lam, tảo đơn bào). Hóa tự dưỡng: oxy hóa vô cơ ($NH_3, H_2S, Fe^{2+}$) + $CO_2$. Quang dị dưỡng: ánh sáng + chất hữu cơ (vi khuẩn không lưu huỳnh màu lục/tía). Hóa dị dưỡng: chất hữu cơ cho cả hai (nấm, *E. coli*, vi khuẩn lactic). |
-| 1.2. Phân biệt nhóm vi sinh vật nhân sơ và nhân thực | NB, TH | Đề trộn lẫn vi khuẩn lam, xạ khuẩn, nấm men, nấm mốc, trùng roi, tảo lục đơn bào, virus | Vi khuẩn và cổ khuẩn là nhân sơ. Nấm men, nấm mốc, tảo đơn bào, động vật nguyên sinh là nhân thực. Virus không phải sinh vật có cấu tạo tế bào. |
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Phân loại vi sinh vật và ma trận 4 kiểu dinh dưỡng" badge="3 ví dụ"}
 
-### Dạng 2. Động học sinh trưởng quần thể vi khuẩn và các yếu tố ảnh hưởng
+### Hiểu gốc vấn đề
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Công thức hoặc nguyên lý lõi |
-| --- | --- | --- | --- |
-| 2.1. Tính số tế bào $N_t$, số lần phân chia $n$ và thời gian thế hệ $g$ | TH, VD | Cho $N_0$, $N_t$, tổng thời gian $t$ và thời gian pha tiềm phát $t_{\text{lag}}$ | $t_{\text{log}} = t_{\text{tổng}} - t_{\text{lag}}$; $n = \frac{t_{\text{log}}}{g}$; $N_t = N_0 \cdot 2^n$; $\log_{10} N_t = \log_{10} N_0 + n \cdot 0{,}301$. Tốc độ sinh trưởng riêng trong pha lũy thừa tỉ lệ nghịch với $g$. |
-| 2.2. Đọc đồ thị 4 pha nuôi cấy không liên tục và sinh trưởng kép (diauxic) | VD, VDC | Đồ thị $\log N$ theo thời gian có 1 hoặc 2 bậc ngang; hỏi thời điểm thu sinh khối cực đại hoặc tác động đổi môi trường | Thu sinh khối lớn nhất ở cuối pha lũy thừa đến đầu pha cân bằng. Môi trường có 2 đường (glucose và lactose) tạo 2 pha tiềm phát và 2 pha lũy thừa có độ dốc khác nhau. Nuôi cấy liên tục duy trì mật độ ổn định, loại bỏ pha suy vong. |
-| 2.3. Kiểm soát vi sinh vật, vùng ức chế kháng sinh (đĩa giấy Kirby-Bauer) | TH, VD | Ảnh hoặc bảng đường kính vòng vô khuẩn quanh các đĩa kháng sinh A, B, C, D trên đĩa thạch cấy vi khuẩn | Đường kính vòng vô khuẩn càng lớn thì vi khuẩn càng nhạy cảm với kháng sinh đó (ở cùng nồng độ chuẩn và tốc độ khuếch tán tương đương). Không có vòng vô khuẩn chứng tỏ vi khuẩn đã kháng thuốc. |
+Đừng cố học vẹt tên bốn kiểu dinh dưỡng như bốn câu thần chú rời rạc. Bất kỳ sinh vật nào muốn sống đều cần trả lời đúng **2 câu hỏi độc lập**:
+1. **Lấy năng lượng từ đâu?** Nếu từ ánh sáng $\to$ **Quang**; nếu từ phản ứng hóa học $\to$ **Hóa**.
+2. **Lấy nguyên tử Carbon để xây xác tế bào từ đâu?** Nếu từ khí $CO_2$ (vô cơ) $\to$ **Tự dưỡng**; nếu từ chất hữu cơ (đường, amino acid...) $\to$ **Dị dưỡng**.
 
-### Dạng 3. Tổng hợp, phân giải ở vi sinh vật và ứng dụng công nghệ lên men
+Ghép hai câu trả lời lại ta có ngay lưới tọa độ $2 \times 2$:
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Công thức hoặc nguyên lý lõi |
-| --- | --- | --- | --- |
-| 3.1. Cơ chế hóa sinh làm sữa chua, muối chua, nước mắm, tương và rượu | NB, TH | Hỏi tác nhân vi sinh vật, enzyme ngoại bào (amylase, protease), cơ chất, sản phẩm và hiện tượng cảm quan | Làm tương/rượu gạo: nấm mốc *Aspergillus oryzae* tiết amylase thủy phân tinh bột thành glucose, sau đó nấm men *Saccharomyces* lên men kị khí tạo ethanol + $CO_2$. Làm nước mắm: vi khuẩn/enzyme nội tạng tiết protease thủy phân protein cá thành amino acid. Làm sữa chua: vi khuẩn lactic lên men lactose thành acid lactic hạ pH xuống khoảng $4{,}0 - 4{,}5$ làm đông tụ protein casein. |
-| 3.2. Phân tích sự cố quy trình lên men thực tế | VD | Hỏi nguyên nhân rượu bị chua, dưa muối bị khú, sữa chua không đông | Rượu hở khí $O_2$ bị vi khuẩn acetic oxy hóa ethanol thành acid acetic ($CH_3COOH$). Sữa chua pha nước quá nóng ($> 60^\circ\text{C}$) làm chết vi khuẩn giống; cho quá ít đường hoặc ủ quá lạnh ($< 20^\circ\text{C}$) làm chậm tạo acid. |
+| Nguồn năng lượng \ Nguồn carbon | $CO_2$ (Tự dưỡng) | Chất hữu cơ (Dị dưỡng) |
+| --- | --- | --- |
+| **Ánh sáng (Quang)** | **Quang tự dưỡng** (vi khuẩn lam, tảo đơn bào) | **Quang dị dưỡng** (vi khuẩn không lưu huỳnh màu lục/tía) |
+| **Chất hóa học (Hóa)** | **Hóa tự dưỡng** (vi khuẩn oxy hóa $NH_3, H_2S, Fe^{2+}$) | **Hóa dị dưỡng** (nấm men, nấm mốc, *E. coli*, vi khuẩn lactic) |
 
-### Dạng 4. Cấu trúc, chu trình nhân lên, dịch tễ và ứng dụng virus
+Đồng thời nhớ rạch ròi cấu tạo tế bào: vi khuẩn và cổ khuẩn là **nhân sơ**; nấm men, nấm mốc, tảo đơn bào, động vật nguyên sinh là **nhân thực**; còn **virus** chưa có cấu tạo tế bào nên không đứng vào bất kỳ nhóm nhân sơ hay nhân thực nào.
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Công thức hoặc nguyên lý lõi |
-| --- | --- | --- | --- |
-| 4.1. Cấu tạo virus trần, virus có màng bọc và tính đặc hiệu vật chủ | NB, TH | Hỏi vai trò gai glycoprotein, lý do virus chỉ nhiễm một số tế bào nhất định, độ nhạy với xà phòng/cồn | Gai glycoprotein trên màng bọc (hoặc protein vỏ capsid) phải khớp đặc hiệu với thụ thể trên màng tế bào chủ (ví dụ gp120 khớp CD4 của lympho T hỗ trợ). Xà phòng và cồn phá hủy màng bọc lipid nên bất hoạt hiệu quả virus có màng bọc, kém hiệu quả hơn với virus trần. |
-| 4.2. Chu trình 5 giai đoạn, lytic vs lysogenic và cơ chế retrovirus | TH, VD | Sơ đồ đánh số 5 bước nhân lên, sơ đồ prophage gắn vào DNA vi khuẩn, hoặc dòng thông tin HIV | Virus trần/phage độc phóng thích bằng làm tan tế bào. Phage ôn hòa cài DNA vào NST vi khuẩn thành prophage (tiềm tan) và nhân đôi thụ động cùng vi khuẩn. Retrovirus (HIV) mang enzyme phiên mã ngược tổng hợp cDNA từ lõi RNA rồi tích hợp vào DNA tế bào chủ. |
-| 4.3. Phân tích thí nghiệm chẩn đoán tác nhân gây bệnh và cơ chế vaccine | VD, VDC | Bảng thử nghiệm mọc trên thạch vô bào, lọc màng $0{,}22\text{ }\mu\text{m}$, xử lí ether/kháng sinh/AZT; hoặc cơ chế vaccine mRNA/vector virus | Kháng sinh nhắm vào thành peptidoglycan hoặc ribosome 70S nên hoàn toàn vô hiệu với virus. Vaccine đưa kháng nguyên (hoặc bản mã mRNA/DNA tạo protein gai) vào cơ thể để kích hoạt trí nhớ miễn dịch mà không gây bệnh nặng. |
+#### Ví dụ 1 (Khởi động - Dễ)
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+**Bài toán.** Xác định kiểu dinh dưỡng của bốn loài vi sinh vật nuôi trong các điều kiện sau:
+1. Vi khuẩn lam nuôi trong bình nước khoáng sục $CO_2$ và đặt ngoài ánh sáng.
+2. Vi khuẩn *Nitrosomonas* nuôi trong tối với muối $NH_4^+$, $O_2$ và $CO_2$.
+3. Nấm men *Saccharomyces* nuôi trong bình nước đường glucose đặt trong tối.
+4. Vi khuẩn không lưu huỳnh màu tía nuôi trong bình chứa acid hữu cơ, không có $CO_2$ và được chiếu sáng.
 
-### Bài toán 1. Động học sinh trưởng kép (Diauxic Growth) của vi khuẩn *E. coli* trong môi trường hai loại đường
+:::step-walkthrough
+::step{number="1" title="Tách riêng nguồn năng lượng và nguồn carbon cho từng bình"}
+- Bình 1: Ánh sáng (Quang) + $CO_2$ (Tự dưỡng) $\implies$ **Quang tự dưỡng**.
+- Bình 2: Oxy hóa chất vô cơ $NH_4^+$ trong tối (Hóa) + $CO_2$ (Tự dưỡng) $\implies$ **Hóa tự dưỡng**.
+::
+::step{number="2" title="Xử lí hai trường hợp dị dưỡng dễ nhầm"}
+- Bình 3: Chất hữu cơ glucose cung cấp cả năng lượng lẫn carbon $\implies$ **Hóa dị dưỡng**.
+- Bình 4: Dùng ánh sáng làm năng lượng (Quang) nhưng cần chất hữu cơ làm nguồn carbon (Dị dưỡng) $\implies$ **Quang dị dưỡng**.
+::
+:::
 
-**Đề bài.** Nuôi cấy $N_0 = 10^4$ tế bào vi khuẩn *E. coli* trong bình môi trường lỏng không liên tục chứa hỗn hợp hạn chế glucose và lactose ở $37^\circ\text{C}$. Theo dõi mật độ tế bào thu được bốn giai đoạn nối tiếp như sau:
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một học sinh ghi chép danh sách các đối tượng: (1) xạ khuẩn, (2) nấm men, (3) tảo lục đơn bào, (4) vi khuẩn lam, (5) trùng roi xanh, (6) virus cúm. Hãy phân loại những đối tượng nào là vi sinh vật nhân sơ, vi sinh vật nhân thực, và đối tượng nào không được xếp vào nhóm sinh vật có cấu tạo tế bào?
+
+:::step-walkthrough
+::step{number="1" title="Loại đối tượng chưa có cấu tạo tế bào"}
+**(6) Virus cúm** chỉ gồm lõi nucleic acid và vỏ protein (kèm màng bọc), chưa có cấu tạo tế bào, không phải sinh vật nhân sơ hay nhân thực.
+::
+::step{number="2" title="Tách nhóm vi sinh vật nhân sơ và nhân thực"}
+- **Vi sinh vật nhân sơ:** (1) xạ khuẩn (là vi khuẩn dạng sợi) và (4) vi khuẩn lam (tên cũ là tảo lam nhưng thực chất là vi khuẩn).
+- **Vi sinh vật nhân thực:** (2) nấm men, (3) tảo lục đơn bào và (5) trùng roi xanh (đều có nhân thực và bào quan có màng bọc).
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao vi khuẩn hóa tự dưỡng vẫn sống được ở các miệng phun thủy nhiệt sâu dưới đáy đại dương tối đen?"}
+Chúng không cần ánh sáng mặt trời mà lấy năng lượng từ phản ứng oxy hóa các hợp chất vô cơ giàu năng lượng phun ra từ đáy biển (như $H_2S, NH_3, Fe^{2+}$) để cố định $CO_2$ thành chất hữu cơ.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Đúng/Sai theo cấu trúc THPT mới).** Một mẫu nước bùn ao chứa hỗn hợp nhiều loài vi sinh vật được cấy vào 3 bình môi trường khoáng cơ bản (chỉ chứa nước, muối khoáng vô cơ, không có đường hay chất hữu cơ):
+- Bình A: bổ sung $Na_2S$ và khí $CO_2$, đặt trong tủ ấm tối hoàn toàn.
+- Bình B: chỉ có nước khoáng và khí $CO_2$, đặt dưới đèn chiếu sáng.
+- Bình C: bổ sung dung dịch acetate hữu cơ, không cấp $CO_2$, đặt dưới đèn chiếu sáng (có loại khí $O_2$).
+Sau 48 giờ, cả ba bình đều xuất hiện khuẩn lạc phát triển. Xét tính đúng sai của bốn nhận định sau:
+
+- a) Bình A chỉ nuôi được các loài vi sinh vật quang tự dưỡng.
+- b) Sinh vật mọc được ở Bình B có khả năng sử dụng năng lượng ánh sáng để chuyển hóa $CO_2$ thành chất hữu cơ.
+- c) Nếu lấy giống vi khuẩn từ Bình C đưa vào tủ ấm tối giữ nguyên thành phần môi trường, chúng vẫn quang tổng hợp bình thường.
+- d) Tập hợp các loài phát triển được ở Bình A và Bình B đều sử dụng nguồn carbon vô cơ là $CO_2$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đọc tọa độ 2 trục cho từng bình"}
+- Bình A (tối + oxy hóa chất vô cơ $Na_2S$ + $CO_2$): **Hóa tự dưỡng**. Vậy ý a) **Sai**.
+- Bình B (ánh sáng + $CO_2$): **Quang tự dưỡng**. Ý b) **Đúng**.
+- Bình C (ánh sáng + chất hữu cơ acetate, kị khí): **Quang dị dưỡng** (vi khuẩn không lưu huỳnh màu lục/tía). Khi đưa vào tối, mất nguồn năng lượng ánh sáng nên vi khuẩn không thể quang tổng hợp được. Ý c) **Sai**.
+- Cả Bình A và Bình B đều không có chất hữu cơ, chỉ có $CO_2$ làm nguồn carbon duy nhất. Ý d) **Đúng**.
+::
+::method-tab{title="Góc nhìn 2: Loại trừ theo yếu tố giới hạn"}
+- Kiểm tra ngay điều kiện ánh sáng: Bình A đặt trong **tủ ấm tối** mà lại khẳng định là "quang tự dưỡng" ở ý a) $\implies$ mâu thuẫn ngay từ chữ "quang", chốt Sai trong 3 giây.
+- Kiểm tra nguồn carbon ở Bình A và B: môi trường khoáng cơ bản hoàn toàn không chứa chất hữu cơ, nên bất kỳ loài nào sống được đều bắt buộc phải tự dưỡng carbon từ $CO_2$ $\implies$ ý d) Đúng.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Sinh trưởng vi khuẩn, đồ thị log N và kháng sinh" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi vi khuẩn bước vào **pha lũy thừa (pha log)**, cứ sau mỗi khoảng thời gian thế hệ $g$, số tế bào lại nhân đôi: $N_t = N_0 \cdot 2^n$ với $n = \frac{t_{\text{log}}}{g}$. Nhưng ngay khi mới cấy vào môi trường mới, vi khuẩn chưa chia đôi ngay mà phải dừng lại một quãng gọi là **pha tiềm phát (pha lag)** để làm quen môi trường và tổng hợp enzyme cảm ứng. Vì thế muốn tính số lần phân chia $n$, em luôn phải lấy tổng thời gian **trừ đi pha tiềm phát trước**: $t_{\text{log}} = t_{\text{tổng}} - t_{\text{lag}}$.
+
+Trên đồ thị, vì số tế bào tăng quá khủng khiếp (từ $10^3$ vọt lên $10^9$), người ta lấy **logarit cơ số 10 ($\log_{10} N$)** làm trục tung:
+$$\log_{10} N_t = \log_{10} N_0 + n \cdot \log_{10} 2 \approx \log_{10} N_0 + n \cdot 0{,}301.$$
+Nhờ phép biến đổi này, đường cong hàm mũ dựng đứng biến thành **một đường thẳng đi lên** có độ dốc tỉ lệ nghịch với $g$ ($g$ càng nhỏ, vi khuẩn chia càng nhanh, đường thẳng càng dốc). Sau pha lũy thừa là **pha cân bằng** (vi khuẩn vẫn sinh sản nhưng số sinh ra xấp xỉ số chết đi nên mật độ đứng yên) và **pha suy vong** (chất độc tích tụ, chết nhiều hơn sinh). Muốn thu sinh khối tối đa thì dừng ở **cuối pha lũy thừa đến đầu pha cân bằng**, còn muốn giữ vi khuẩn trẻ khỏe mãi không suy vong thì dùng **nuôi cấy liên tục** (liên tục châm dịch mới, rút dịch cũ).
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Nuôi cấy $N_0 = 10^3$ tế bào vi khuẩn *E. coli* trong bình môi trường lỏng ở $37^\circ\text{C}$. Biết pha tiềm phát kéo dài $40\text{ phút}$ và thời gian thế hệ của vi khuẩn trong pha lũy thừa là $g = 20\text{ phút}$. Sau $3\text{ giờ}$ kể từ lúc bắt đầu cấy, trong bình có bao nhiêu tế bào vi khuẩn và có bao nhiêu tế bào mới được tạo thêm?
+
+:::step-walkthrough
+::step{number="1" title="Trừ pha tiềm phát để tính số lần phân chia"}
+Đổi $3\text{ giờ} = 180\text{ phút}$.
+Thời gian vi khuẩn thực sự phân chia ở pha lũy thừa là:
+$$t_{\text{log}} = 180 - 40 = 140\text{ phút}.$$
+Số lần phân chia: $n = \frac{140}{20} = 7$ lần.
+::
+::step{number="2" title="Tính tổng số tế bào và số tế bào mới tạo thêm"}
+- Tổng số tế bào hiện có sau 3 giờ: $N_t = 10^3 \times 2^7 = 10^3 \times 128 = 1{,}28 \times 10^5$ tế bào.
+- Số tế bào mới tạo thêm (trừ vốn $N_0$ ban đầu): $10^3 \times (2^7 - 1) = 1{,}27 \times 10^5$ tế bào.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một bác sĩ làm kháng sinh đồ (đĩa giấy Kirby-Bauer) cho mẫu vi khuẩn tụ cầu vàng *Staphylococcus aureus* phân lập từ vết thương, dùng 3 đĩa giấy đường kính $6\text{ mm}$ tẩm 3 loại kháng sinh cùng nồng độ chuẩn: Penicillin (vòng vô khuẩn $6\text{ mm}$), Erythromycin (vòng vô khuẩn $11\text{ mm}$, ngưỡng nhạy $\ge 23\text{ mm}$), và Vancomycin (vòng vô khuẩn $22\text{ mm}$, ngưỡng nhạy $\ge 15\text{ mm}$).
+1. Vi khuẩn này nhạy cảm hay kháng với từng loại kháng sinh?
+2. Nếu nuôi vi khuẩn này trong hệ thống **nuôi cấy liên tục** thay vì bình thủy tinh đậy kín, đường cong 4 pha sinh trưởng thay đổi ra sao?
+
+:::step-walkthrough
+::step{number="1" title="Đọc kích thước vòng vô khuẩn so với ngưỡng chuẩn"}
+- **Penicillin ($6\text{ mm}$):** Đường kính vòng vô khuẩn đúng bằng đường kính đĩa giấy ($6\text{ mm}$), tức vi khuẩn mọc sát tận mép đĩa $\implies$ vi khuẩn đã **kháng hoàn toàn** Penicillin.
+- **Erythromycin ($11\text{ mm} < 23\text{ mm}$):** Có vòng ức chế nhỏ nhưng chưa đạt ngưỡng nhạy cảm $\implies$ **kháng thuốc / giảm nhạy cảm**.
+- **Vancomycin ($22\text{ mm} \ge 15\text{ mm}$):** Vượt xa ngưỡng nhạy cảm $\implies$ vi khuẩn **nhạy cảm tốt** với Vancomycin.
+::
+::step{number="2" title="So sánh nuôi cấy liên tục với không liên tục"}
+Trong nuôi cấy liên tục, môi trường luôn được bổ sung dinh dưỡng mới và rút bớt dịch chứa chất thải độc hại, nhờ đó **loại bỏ pha suy vong** và giữ quần thể ổn định ở cuối pha lũy thừa - đầu pha cân bằng để thu sinh khối liên tục.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Ở pha cân bằng của nuôi cấy không liên tục, các tế bào vi khuẩn có ngừng phân chia hoàn toàn không?"}
+Không. Ở pha cân bằng vi khuẩn vẫn đang phân chia, nhưng số tế bào mới sinh ra cân bằng với số tế bào chết đi nên tổng số tế bào sống giữ ở mức đi ngang.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Nuôi cấy $N_0 = 10^4$ tế bào vi khuẩn *E. coli* trong bình môi trường lỏng không liên tục chứa hỗn hợp hạn chế glucose và lactose ở $37^\circ\text{C}$. Theo dõi mật độ tế bào thu được bốn giai đoạn nối tiếp:
 - Từ phút 0 đến phút 30: số lượng tế bào giữ nguyên $10^4$ (pha tiềm phát 1).
-- Từ phút 30 đến phút 150: quần thể tăng theo pha lũy thừa 1 sử dụng hoàn toàn glucose với thời gian thế hệ $g_1 = 20\text{ phút}$.
-- Từ phút 150 đến phút 190: số lượng tế bào không đổi (pha tiềm phát 2 do hết glucose, vi khuẩn phải tổng hợp enzyme phân giải lactose).
-- Từ phút 190 đến phút 280: quần thể tăng theo pha lũy thừa 2 sử dụng lactose với thời gian thế hệ $g_2 = 30\text{ phút}$.
+- Từ phút 30 đến phút 150: tăng theo pha lũy thừa 1 dùng hoàn toàn glucose với thời gian thế hệ $g_1 = 20\text{ phút}$.
+- Từ phút 150 đến phút 190: số lượng tế bào không đổi (pha tiềm phát 2).
+- Từ phút 190 đến phút 280: tăng theo pha lũy thừa 2 dùng lactose với thời gian thế hệ $g_2 = 30\text{ phút}$.
+Hãy tính tổng số tế bào tại phút 280, so sánh độ dốc hai pha lũy thừa trên đồ thị $\log_{10} N$, và giải thích vì sao xuất hiện pha tiềm phát thứ 2.
 
-Hãy tính tổng số tế bào vi khuẩn có trong bình tại phút 280, so sánh tốc độ phân chia giữa hai pha lũy thừa trên đồ thị $\log_{10} N$ theo thời gian, và giải thích nguyên nhân xuất hiện pha tiềm phát thứ 2.
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính tuần tự từng pha và giải thích cơ chế operon"}
+- **Phút 0-30:** $N_{30} = 10^4$ tế bào.
+- **Phút 30-150 (dùng glucose):** $t_1 = 120\text{ phút} \implies n_1 = \frac{120}{20} = 6$ lần phân chia $\implies N_{150} = 10^4 \times 2^6 = 6{,}4 \times 10^5$ tế bào.
+- **Phút 150-190 (pha tiềm phát 2):** $N_{190} = 6{,}4 \times 10^5$ tế bào.
+- **Phút 190-280 (dùng lactose):** $t_2 = 90\text{ phút} \implies n_2 = \frac{90}{30} = 3$ lần phân chia $\implies N_{280} = 6{,}4 \times 10^5 \times 2^3 = \mathbf{5{,}12 \times 10^6}$ tế bào.
+- **Giải thích pha tiềm phát 2:** *E. coli* ưu tiên dùng glucose vì enzyme đường phân luôn sẵn có. Khi glucose cạn sạch tại phút 150, tế bào mất 40 phút dừng phân chia để bật tổng hợp các enzyme phân giải lactose (cơ chế operon *lac* sẽ học sâu ở Sinh học 12).
+::
+::method-tab{title="Góc nhìn 2: Cộng gộp thế hệ, độ dốc logarit và kiểm chứng thang log10"}
+- Các pha tiềm phát không nhân hệ số nào vào mật độ tế bào, nên cộng thẳng tổng số thế hệ:
+  $$n_{\text{tổng}} = \frac{120}{20} + \frac{90}{30} = 6 + 3 = 9 \implies N_{280} = 10^4 \times 2^9 = 5{,}12 \times 10^6.$$
+- Trên đồ thị $\log_{10} N$, độ dốc mỗi pha lũy thừa là $k = \frac{\log_{10} 2}{g} \approx \frac{0{,}301}{g}$:
+  - $k_1 = \frac{0{,}301}{20} \approx 0{,}0151\text{ phút}^{-1}$; $k_2 = \frac{0{,}301}{30} \approx 0{,}0100\text{ phút}^{-1}$.
+  - Tỉ số độ dốc $\frac{k_2}{k_1} = \frac{g_1}{g_2} = \frac{2}{3}$, nên đoạn lũy thừa 2 thoải hơn rõ rệt.
+- Kiểm chứng thang $\log_{10} N$: $\log_{10} N_{280} = 4{,}00 + 9 \times 0{,}301 = 6{,}709 \implies 10^{6{,}709} \approx 5{,}12 \times 10^6$. Nếu quên trừ 70 phút pha lag mà chia thẳng $280/20 = 14$, đáp số sẽ sai lệch tới 32 lần!
+::
+:::
 
-**Cách 1. Tính tuần tự từng giai đoạn theo mốc thời gian**
-- Kết thúc pha tiềm phát 1 (phút 30): $N_{30} = 10^4$ tế bào.
-- Trong pha lũy thừa 1 (từ phút 30 đến phút 150): thời gian phân chia $t_1 = 150 - 30 = 120\text{ phút}$. Số lần phân chia $n_1 = \frac{120}{20} = 6$ lần. Số tế bào tại phút 150 là:
-  $$N_{150} = 10^4 \times 2^6 = 64 \times 10^4 = 6{,}4 \times 10^5\text{ tế bào}$$
-- Kết thúc pha tiềm phát 2 (phút 190): số tế bào không tăng nên $N_{190} = 6{,}4 \times 10^5$ tế bào.
-- Trong pha lũy thừa 2 (từ phút 190 đến phút 280): thời gian phân chia $t_2 = 280 - 190 = 90\text{ phút}$. Số lần phân chia $n_2 = \frac{90}{30} = 3$ lần. Số tế bào tại phút 280 là:
-  $$N_{280} = 6{,}4 \times 10^5 \times 2^3 = 6{,}4 \times 10^5 \times 8 = 5{,}12 \times 10^6\text{ tế bào}$$
-- Giải thích cơ chế sinh học: *E. coli* ưu tiên sử dụng glucose vì enzyme đường phân luôn có sẵn và tạo năng lượng trực tiếp. Chỉ khi glucose cạn sạch tại phút 150, tế bào mới bật biểu hiện các gene tổng hợp enzyme phân giải lactose (như $\beta$-galactosidase, cơ chế operon *lac* ở Sinh 12), nên mất 40 phút dừng phân chia để tổng hợp đủ enzyme mới.
+::::
 
-**Cách 2. Cộng gộp số thế hệ và phân tích độ dốc logarit**
-- Vì các pha tiềm phát chỉ dịch chuyển trục thời gian mà không nhân thêm hệ số nào vào mật độ tế bào, tổng số thế hệ phân chia là $n_{\text{tổng}} = \frac{120}{20} + \frac{90}{30} = 6 + 3 = 9$.
-- Tính trực tiếp một bước duy nhất: $N_{280} = N_0 \cdot 2^{n_{\text{tổng}}} = 10^4 \times 2^9 = 10^4 \times 512 = 5{,}12 \times 10^6$ tế bào.
-- Trên đồ thị $\log_{10} N$ theo thời gian $t$, mỗi pha lũy thừa là một đoạn thẳng có hệ số góc $k = \frac{\log_{10} 2}{g} \approx \frac{0{,}301}{g}$:
-  - Độ dốc đoạn 1: $k_1 = \frac{0{,}301}{20} \approx 0{,}0151\text{ phút}^{-1}$.
-  - Độ dốc đoạn 2: $k_2 = \frac{0{,}301}{30} \approx 0{,}0100\text{ phút}^{-1}$.
-  - Tỉ số độ dốc $\frac{k_2}{k_1} = \frac{g_1}{g_2} = \frac{2}{3}$, nên đoạn lũy thừa 2 thoải hơn rõ rệt so với đoạn lũy thừa 1.
+::::problem-type-tab{title="Dạng 3: Tổng hợp, phân giải ở vi sinh vật và lên men" badge="3 ví dụ"}
 
-**Cách 3. Kiểm chứng bậc độ lớn bằng thang logarit và kiểm tra sai số bỏ quên pha lag**
-- Kiểm tra trên thang $\log_{10} N$: $\log_{10} N_0 = 4{,}00$; sau 6 thế hệ $\log_{10} N_{150} = 4{,}00 + 6 \times 0{,}301 = 5{,}806$; sau thêm 3 thế hệ $\log_{10} N_{280} = 5{,}806 + 3 \times 0{,}301 = 6{,}709$. Lấy $10^{6{,}709} \approx 5{,}12 \times 10^6$ (khớp tuyệt đối).
-- Đối chiếu lỗi hay gặp: nếu học sinh quên trừ hai pha tiềm phát (30 phút và 40 phút) và lấy thẳng $280 / 20 = 14$ lần phân chia, đáp số sẽ vọt lên $1{,}64 \times 10^8$, sai lệch gấp 32 lần.
+### Hiểu gốc vấn đề
 
-| Tiêu chí | Cách 1 (Tính từng pha) | Cách 2 (Cộng gộp $n$ và độ dốc $\log$) | Cách 3 (Kiểm chứng thang $\log_{10}$) |
-| --- | --- | --- | --- |
-| Khi nào dùng | Khi đề hỏi mật độ tế bào ở từng mốc trung gian ($N_{150}, N_{190}, N_{280}$) | Khi làm Phần III Trả lời ngắn chỉ hỏi giá trị cuối hoặc so sánh độ dốc đồ thị | Khi đọc ngược số liệu từ đồ thị có trục tung chia thang $\log_{10} N$ |
-| Ưu điểm | Dễ gắn lời giải thích cơ chế sinh học vào từng khoảng thời gian | Rút gọn phép tính xuống một lũy thừa $2^9$, tránh sai số làm tròn trung gian | Chuyển phép nhân lũy thừa lớn thành phép cộng đơn giản dễ nhẩm |
-| Giới hạn dễ sai | Dễ nhân nhầm khi số lượng pha nhiều | Không áp dụng trực tiếp nếu xen giữa có pha suy vong làm giảm $N$ | Cần nhớ $\log_{10} 2 \approx 0{,}301$ và cách đổi ngược từ $\log_{10}$ về dạng khoa học |
+Vì có lớp thành tế bào và màng sinh chất bao bọc, vi sinh vật không thể "nuốt chửng" cả hạt tinh bột hay tảng thịt cá vào bụng như động vật. Thay vào đó, chúng **tiết enzyme ngoại bào ra ngoài** để cắt nhỏ đại phân tử thành đơn phân tan được rồi mới hút vào tế bào:
+- **Nấm mốc (*Aspergillus oryzae*)** tiết **amylase** cắt tinh bột thành glucose (bước ủ mốc làm tương, làm men rượu) và tiết **protease** cắt protein đậu nành, cá thành amino acid (làm tương, nước mắm).
+- **Nấm men (*Saccharomyces*)** hút glucose vào lên men kị khí: $1\text{ glucose} \to 2\text{ ethanol} + 2\text{ }CO_2$ (làm bánh mì nở phồng nhờ bọt khí $CO_2$, ủ rượu vang/rượu nếp).
+- **Vi khuẩn lactic** hút đường lactose trong sữa (hoặc glucose trong rau cải) để lên men tạo **acid lactic** (không sinh khí $CO_2$). Acid lactic làm pH sữa tụt xuống khoảng $4{,}0 - 4{,}5$, khiến protein **casein** trong sữa bị đông tụ lại thành khối sữa chua dẻo mịn và ức chế vi khuẩn gây thối.
 
-### Bài toán 2. Bảng phép thử phân loại vi sinh vật và nhóm virus gây bệnh
+#### Ví dụ 1 (Khởi động - Dễ)
 
-**Đề bài.** Từ bệnh phẩm đường hô hấp và máu của ba bệnh nhân, phòng xét nghiệm phân lập được ba tác nhân gây bệnh độc lập kí hiệu X, Y, Z. Bốn phép thử đặc hiệu được tiến hành với kết quả ghi nhận trong bảng sau (dấu `+` là có mọc/đi qua/vẫn lây nhiễm tốt; dấu `-` là không mọc/bị giữ lại/bị bất hoạt hoàn toàn):
+**Bài toán.** Ghép đúng vi sinh vật chủ lực và enzyme/sản phẩm chính cho bốn quy trình lên men truyền thống: (1) làm sữa chua, (2) làm nước mắm truyền thống, (3) ủ cơm rượu nếp (giai đoạn hóa đường và tạo cồn), (4) làm giấm ăn từ rượu nhạt.
+
+:::step-walkthrough
+::step{number="1" title="Xác định quá trình phân giải protein và lactose"}
+- **(1) Sữa chua:** **Vi khuẩn lactic** (như *Lactobacillus*) lên men lactose tạo **acid lactic**, hạ pH làm kết tủa protein casein.
+- **(2) Nước mắm:** Vi khuẩn chịu mặn và enzyme nội tạng cá tiết **protease** thủy phân protein thịt cá thành các **amino acid** tạo vị đạm ngọt.
+::
+::step{number="2" title="Xác định chuỗi lên men tinh bột - rượu - giấm"}
+- **(3) Rượu nếp:** Đầu tiên nấm mốc tiết **amylase** thủy phân tinh bột nếp thành glucose; sau đó nấm men *Saccharomyces* lên men kị khí glucose thành **ethanol và khí $CO_2$**.
+- **(4) Giấm ăn:** **Vi khuẩn acetic** oxy hóa hiếu khí (cần $O_2$) ethanol thành **acid acetic** ($CH_3COOH$).
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Giải thích nguyên nhân sinh học của ba sự cố thực tế trong bếp gia đình:
+1. Pha sữa tươi với nước sôi $80^\circ\text{C}$ rồi cho ngay hộp sữa chua cái vào ủ, kết quả sữa lỏng toẹt không đông.
+2. Nấu rượu xong quên đậy kín nắp chum, vài tuần sau nếm thấy rượu mất vị cay và chuyển sang vị chua gắt.
+3. Muối dưa cải để quá lâu ngoài trời nóng khiến dưa bị mềm nhũn, nổi váng trắng và có mùi khú.
+
+:::step-walkthrough
+::step{number="1" title="Phân tích lỗi nhiệt độ khi ủ sữa chua"}
+Nhiệt độ $80^\circ\text{C}$ làm biến tính protein và **giết chết vi khuẩn lactic** trong hộp sữa cái (nhiệt độ ủ tối ưu chỉ khoảng $40 - 45^\circ\text{C}$). Không có vi khuẩn lactic tạo acid, pH không giảm nên casein không đông tụ được.
+::
+::step{number="2" title="Phân tích tác động của khí O2 và nấm men màng"}
+- Khi hở nắp chum, khí $O_2$ lọt vào giúp **vi khuẩn acetic** từ không khí oxy hóa ethanol thành **acid acetic** (làm rượu hóa giấm chua).
+- Trong vại dưa muối để quá lâu, lượng đường đã cạn nên vi khuẩn lactic suy yếu; **nấm men chịu acid** (tạo váng trắng) phát triển tiêu thụ acid lactic làm pH tăng trở lại, mở đường cho **vi khuẩn gây thối** phân hủy protein và pectin làm dưa khú nhũn.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Vì sao bình ủ nước nho làm rượu vang phải gắn ống thông khí một chiều (van xả khí), còn ủ sữa chua thì đóng nắp kín hẳn vẫn không nổ?"}
+Lên men rượu của nấm men thải rất nhiều khí $CO_2$ nên cần van xả bớt áp suất (đồng thời ngăn $O_2$ vào làm chua rượu); còn lên men lactic tạo sữa chua **không sinh khí $CO_2$** nên hũ thủy tinh đóng nắp kín không bị phồng khí.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Đúng/Sai theo cấu trúc THPT mới).** Một nhóm học sinh cấy cùng lượng nấm men *Saccharomyces cerevisiae* vào 3 bình chứa $500\text{ mL}$ dung dịch glucose $10\%$ ở $30^\circ\text{C}$:
+- Bình 1: Đậy kín không cho không khí vào (kị khí).
+- Bình 2: Sục khí $O_2$ tinh khiết liên tục vào bình (hiếu khí).
+- Bình 3: Sau khi kết thúc nuôi cấy như Bình 1 được 3 ngày, mở nắp bình để thoáng khí và cấy thêm vi khuẩn acetic.
+Xét tính đúng sai của bốn nhận định sau:
+
+- a) Lượng bọt khí $CO_2$ sinh ra trên mỗi mol glucose tiêu thụ ở Bình 2 lớn hơn gấp 3 lần ở Bình 1.
+- b) Để thu được cùng một lượng năng lượng ATP cho tế bào sinh trưởng, nấm men ở Bình 1 tiêu tốn lượng glucose ít hơn nhiều so với Bình 2.
+- c) Ở Bình 3, nồng độ ethanol giảm dần theo thời gian kèm theo giá trị pH dung dịch giảm xuống.
+- d) Sinh khối tế bào nấm men thu được ở Bình 2 thường lớn hơn hẳn so với Bình 1 khi dùng cùng một lượng glucose ban đầu.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Cân bằng hóa sinh và hiệu suất ATP"}
+- Ý a) **Đúng.** Bình 2 (hô hấp hiếu khí) tạo $6\text{ mol }CO_2$/mol glucose; Bình 1 (lên men rượu) tạo $2\text{ mol }CO_2$/mol glucose $\implies$ tỉ lệ gấp 3 lần.
+- Ý b) **Sai.** Bình 1 chỉ thu được $2\text{ ATP}$/glucose, còn Bình 2 thu được khoảng $30 - 32\text{ ATP}$/glucose. Do đó để tạo cùng một lượng ATP, Bình 1 phải tiêu tốn lượng glucose nhiều gấp 15-16 lần Bình 2.
+- Ý c) **Đúng.** Vi khuẩn acetic oxy hóa ethanol thành acid acetic ($CH_3COOH$) làm giảm ethanol và tăng tính acid (pH giảm).
+- Ý d) **Đúng.** Nhờ thu 30-32 ATP mỗi phân tử glucose, nấm men ở Bình 2 có nguồn năng lượng dồi dào để tổng hợp sinh khối nhân bản tế bào mạnh hơn hẳn Bình 1 (ứng dụng thực tế trong công nghệ sản xuất men bánh mì cần sục khí mạnh).
+::
+::method-tab{title="Góc nhìn 2: Kiểm chứng đối xứng giữa làm rượu và sản xuất men"}
+Chốt nhanh hai mục tiêu công nghiệp trái ngược nhau để không bao giờ nhầm Bình 1 và Bình 2:
+- Muốn thu **ethanol** (làm rượu, bia): buộc phải khóa $O_2$ (Bình 1) dù sinh khối men tăng chậm.
+- Muốn thu **sinh khối nấm men** (làm men nở bánh mì): phải sục mạnh $O_2$ (Bình 2) để nấm men chạy hô hấp hiếu khí tạo nhiều ATP và phát triển nhanh.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Cấu trúc virus, chu trình nhân lên và vaccine" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Virus không có tế bào, chỉ gồm hai phần tối thiểu là **lõi nucleic acid (DNA hoặc RNA)** và **vỏ protein (capsid)** (gọi là **virus trần**, ví dụ Poliovirus, Adenovirus). Một số virus động vật lấy trộm thêm một mảnh màng sinh chất/Golgi của tế bào chủ làm **màng bọc lipid ngoài** có gắn gai **glycoprotein** (gọi là **virus có màng bọc**, ví dụ virus cúm, SARS-CoV-2, HIV). Chính màng bọc lipid khiến nhóm virus này **rất dễ bị tiêu diệt bởi xà phòng, cồn $70^\circ$ và dung môi ether**, trong khi virus trần bền bỉ hơn nhiều.
+
+Virus chỉ lây được đúng loại tế bào chủ phù hợp nhờ cơ chế **chìa khóa và ổ khóa**: gai bề mặt của virus phải khớp đặc hiệu với **thụ thể** trên màng tế bào chủ (như gai gp120 của HIV chỉ khớp thụ thể CD4 trên tế bào lympho T hỗ trợ). Một chu trình nhân lên chuẩn gồm đúng **5 bước**: (1) Hấp phụ $\to$ (2) Xâm nhập $\to$ (3) Tổng hợp $\to$ (4) Lắp ráp $\to$ (5) Phóng thích.
+- Ở phage ôn hòa: có thể chọn **chu trình tiềm tan (lysogenic)** bằng cách cài DNA vào NST vi khuẩn thành **prophage**, nằm im nhân đôi cùng vi khuẩn mà chưa làm tan tế bào ngay; hoặc chuyển sang **chu trình tan (lytic)** để phá vỡ vi khuẩn.
+- Ở **retrovirus (HIV)**: mang lõi RNA kèm **enzyme phiên mã ngược** để chép ngược $\text{RNA} \to \text{cDNA}$, cài vào hệ gene người (provirus) rồi dùng máy móc của tế bào người đẻ hàng loạt virus mới.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Sắp xếp 5 giai đoạn nhân lên của virus theo đúng trình tự thời gian và giải thích hai câu hỏi thực tế:
+1. Tại sao virus viêm gan B hoặc HIV chủ yếu tấn công tế bào gan hoặc tế bào lympho T CD4+ mà không tấn công tế bào hồng cầu?
+2. Tại sao rửa tay bằng xà phòng và sát khuẩn bằng cồn $70^\circ$ có hiệu quả rất cao với virus cúm và SARS-CoV-2 nhưng lại kém hiệu quả hơn với virus trần gây bệnh tay chân miệng?
+
+:::step-walkthrough
+::step{number="1" title="Sắp xếp 5 bước và giải thích tính đặc hiệu thụ thể"}
+- Trình tự 5 bước chuẩn: **Hấp phụ $\to$ Xâm nhập $\to$ Tổng hợp $\to$ Lắp ráp $\to$ Phóng thích**.
+- Virus có tính đặc hiệu vật chủ nhờ tương tác khóa-ổ khóa giữa gai glycoprotein bề mặt (hoặc protein capsid) với **thụ thể đặc hiệu** trên màng tế bào đích (ví dụ gp120 của HIV khớp thụ thể CD4 của lympho T hỗ trợ). Hồng cầu người không có các thụ thể này nên virus không hấp phụ được.
+::
+::step{number="2" title="Đối chiếu độ nhạy hóa chất giữa virus có màng bọc và virus trần"}
+Virus cúm và SARS-CoV-2 là **virus có màng bọc lipid**: xà phòng và cồn hòa tan lớp lipid khiến màng bọc tan rã và rụng mất gai glycoprotein nên virus mất hẳn khả năng bám vào tế bào người. Virus tay chân miệng là **virus trần** chỉ có vỏ capsid protein bền vững, không có màng lipid nên chịu được xà phòng tốt hơn.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Phân biệt **chu trình tan (lytic)** và **chu trình tiềm tan (lysogenic)** ở thực khuẩn thể (phage). Đồng thời giải thích vì sao **vaccine mRNA** (như phòng COVID-19) không thể gây bệnh nhiễm virus thật cho người được tiêm nhưng vẫn giúp cơ thể tạo miễn dịch bảo vệ.
+
+:::step-walkthrough
+::step{number="1" title="So sánh hai chu trình của phage"}
+- **Chu trình tan (lytic):** Phage chiếm quyền bộ máy vi khuẩn ngay lập tức để nhân lên hàng loạt bản sao, lắp ráp và tiết enzyme lysozyme **làm vỡ tan (giết chết) tế bào vi khuẩn** để phóng thích phage mới.
+- **Chu trình tiềm tan (lysogenic):** DNA của phage gắn cài vào DNA vòng của vi khuẩn tạo thành **prophage**, không tạo virus mới mà nhân đôi thụ động mỗi khi vi khuẩn phân bào. Khi gặp tác nhân cảm ứng (như tia UV), prophage có thể tách ra chuyển sang chu trình tan.
+::
+::step{number="2" title="Giải thích cơ chế an toàn của vaccine mRNA"}
+Vaccine mRNA chỉ đưa vào tế bào đoạn **mRNA mã hóa cho một protein gai bề mặt** (kháng nguyên), hoàn toàn **không chứa toàn bộ bộ gene hay phần virus hoàn chỉnh** nên không thể tự nhân lên tạo virus gây bệnh. Tuy nhiên, ribosome của tế bào người dịch mã đoạn mRNA đó tạo ra protein gai để kích thích hệ miễn dịch (lympho B, T) học cách nhận diện và ghi nhớ chống lại virus thật sau này.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao bác sĩ không kê đơn kháng sinh penicillin hay streptomycin cho người bị sốt do virus cúm?"}
+Penicillin ức chế tổng hợp thành peptidoglycan, còn streptomycin ức chế ribosome $70\text{S}$ của vi khuẩn. Virus chưa có cấu tạo tế bào, không có thành peptidoglycan và không có ribosome riêng nên kháng sinh hoàn toàn vô tác dụng đối với virus.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Từ bệnh phẩm của ba bệnh nhân, phòng xét nghiệm phân lập được ba tác nhân gây bệnh độc lập kí hiệu X, Y, Z. Bốn phép thử đặc hiệu được thực hiện với kết quả sau (`+` là có mọc/đi qua/vẫn lây nhiễm; `-` là không mọc/bị giữ lại/bị bất hoạt):
 
 | Phép thử thí nghiệm | Tác nhân X | Tác nhân Y | Tác nhân Z |
 | --- | --- | --- | --- |
 | 1. Nuôi cấy trên đĩa thạch dinh dưỡng vô bào | + | - | - |
 | 2. Khả năng đi qua màng lọc đường kính lỗ $0{,}22\text{ }\mu\text{m}$ | - | + | + |
-| 3. Khả năng lây nhiễm tế bào người sau khi xử lí bằng dung môi ether | Không thử | + | - |
-| 4. Nhân lên trong tế bào nuôi cấy có chứa thuốc AZT (ức chế phiên mã ngược) | Không thử | + | - |
+| 3. Khả năng lây nhiễm tế bào người sau khi xử lí dung môi ether | Không thử | + | - |
+| 4. Nhân lên trong tế bào nuôi cấy có thuốc AZT (ức chế phiên mã ngược) | Không thử | + | - |
 
-Xác định bản chất sinh học của X, Y, Z. Nêu loại thuốc hoặc biện pháp vệ sinh đặc hiệu phù hợp cho từng tác nhân và giải thích vì sao kháng sinh penicillin không có tác dụng với Y và Z.
+Xác định bản chất sinh học của X, Y, Z và giải thích tại sao thuốc AZT chặn được Z nhưng không chặn được Y.
 
-**Cách 1. Loại trừ phân tầng theo đặc tính cấu trúc sinh học**
-- **Tác nhân X.** Mọc được trên đĩa thạch vô bào (không cần tế bào chủ sống) và kích thước lớn hơn $0{,}22\text{ }\mu\text{m}$ nên bị giữ lại trên màng lọc. X có cấu tạo tế bào tự chủ trao đổi chất, tức là **vi khuẩn** (hoặc vi nấm đơn bào).
-- **Tác nhân Y và Z.** Không thể mọc trên môi trường vô bào (kí sinh nội bào bắt buộc) và nhỏ hơn $0{,}22\text{ }\mu\text{m}$ nên đi lọt màng lọc vi khuẩn. Cả Y và Z đều là **virus**.
-- **Phân biệt Y và Z.**
-  - Dung môi ether hòa tan lớp kép phospholipid. Sau khi xử lí ether, Y vẫn lây nhiễm bình thường nên Y là **virus trần** (không có màng bọc lipid, chỉ có vỏ capsid protein bền vững, tương tự Adenovirus hoặc Poliovirus).
-  - Z mất hoàn toàn khả năng lây nhiễm sau xử lí ether, chứng tỏ Z là **virus có màng bọc ngoài** (mất màng bọc kèm gai glycoprotein nên không thể hấp phụ vào thụ thể tế bào chủ).
-  - Thêm thuốc AZT ức chế enzyme phiên mã ngược làm Z ngừng nhân lên hoàn toàn, chứng tỏ Z thuộc nhóm **retrovirus** mang lõi RNA và enzyme phiên mã ngược (như HIV).
-- **Giải thích về kháng sinh.** Penicillin ức chế enzyme tổng hợp thành tế bào peptidoglycan. Vì virus Y và Z không có thành peptidoglycan và không có tế bào, penicillin hoàn toàn vô tác dụng.
+:::method-compare
+::method-tab{title="Góc nhìn 1: Loại trừ phân tầng theo cấu trúc sinh học"}
+- **Tác nhân X:** Mọc được trên thạch dinh dưỡng vô bào (không cần tế bào sống) và kích thước lớn hơn $0{,}22\text{ }\mu\text{m}$ nên bị giữ lại trên màng lọc. X có cấu tạo tế bào tự chủ $\implies$ **Vi khuẩn** (hoặc vi nấm đơn bào).
+- **Tác nhân Y và Z:** Không mọc trên môi trường vô bào (kí sinh nội bào bắt buộc) và nhỏ hơn $0{,}22\text{ }\mu\text{m}$ nên đi lọt màng lọc $\implies$ cả Y và Z đều là **Virus**.
+- **Phân biệt Y và Z:**
+  - Dung môi ether hòa tan lipid màng bọc. Y vẫn lây nhiễm tốt sau khi xử lí ether nên Y là **virus trần** (chỉ có vỏ capsid protein), đồng thời Y kháng AZT chứng tỏ không dùng enzyme phiên mã ngược.
+  - Z mất khả năng lây nhiễm sau xử lí ether $\implies$ Z là **virus có màng bọc ngoài**. Z bị chặn đứng bởi thuốc AZT (ức chế enzyme reverse transcriptase) chứng tỏ Z là **retrovirus** mang lõi RNA và enzyme phiên mã ngược (như HIV), còn Y không có bước phiên mã ngược nên AZT không tác động vào Y.
+::
+::method-tab{title="Góc nhìn 2: Mã hóa chữ ký 4 bit và kiểm chứng ngoại lệ"}
+- Chuyển mỗi cột thành chữ ký `[Thạch, Lọc 0,22, Kháng Ether, Kháng AZT]`:
+  - `[+, -, *, *]` $\implies$ **Vi khuẩn**.
+  - `[-, +, +, +]` $\implies$ **Virus trần không phiên mã ngược**.
+  - `[-, +, -, -]` $\implies$ **Retrovirus có màng bọc**. (Nếu gặp `[-, +, -, +]` sẽ là virus màng bọc không phiên mã ngược như cúm hay SARS-CoV-2).
+- **Kiểm chứng ngoại lệ sinh học (tránh bẫy tuyệt đối hóa):** Trong thực tế có một số vi khuẩn đặc biệt như *Mycoplasma* không có thành tế bào (kháng penicillin) hoặc *Chlamydia* kí sinh nội bào bắt buộc không mọc trên thạch vô bào. Tuy nhiên mọi vi khuẩn đó vẫn có **ribosome $70\text{S}$** và chứa cả DNA lẫn RNA, nên sẽ bị ức chế bởi kháng sinh nhắm vào ribosome $70\text{S}$ (như tetracycline), còn virus thì hoàn toàn không.
+::
+:::
 
-**Cách 2. Mã hóa chữ ký nhị phân 4 bit (Diagnostic Fingerprint)**
-- Chuyển mỗi tác nhân thành một chuỗi dấu đặc trưng `[Thạch, Lọc 0,22, Kháng Ether, Kháng AZT]`:
-  - `[+, -, *, *]` ánh xạ ngay sang **Vi khuẩn** (tế bào tự sống).
-  - `[-, +, +, +]` ánh xạ sang **Virus trần không phải retrovirus**.
-  - `[-, +, -, -]` ánh xạ sang **Retrovirus có màng bọc ngoài**.
-  - Nếu gặp `[-, +, -, +]` (nhạy ether nhưng kháng AZT) sẽ ánh xạ sang **Virus có màng bọc ngoài không phiên mã ngược** (như virus cúm, SARS-CoV-2 hoặc virus đậu mùa).
+::::
+:::::
 
-**Cách 3. Kiểm chứng ngoại lệ sinh học (Edge-Case Validation)**
-- Kiểm tra trường hợp ngoại lệ với vi khuẩn cực nhỏ hoặc kí sinh nội bào bắt buộc: vi khuẩn *Mycoplasma* không có thành tế bào (kháng penicillin và đôi khi lọt màng lọc $0{,}45\text{ }\mu\text{m}$) và *Chlamydia*/*Rickettsia* kí sinh nội bào bắt buộc không mọc trên thạch vô bào. Tuy nhiên, chúng vẫn có ribosome $70\text{S}$ và cả DNA lẫn RNA, nên sẽ bị ức chế bởi kháng sinh nhắm vào ribosome $70\text{S}$ (như tetracycline) còn virus thì không. Kiểm tra ngoại lệ giúp tránh các nhận định tuyệt đối hóa sai lệch trong Phần II Đúng/Sai.
+---
 
-| Tiêu chí | Cách 1 (Phân tầng cấu trúc) | Cách 2 (Chữ ký nhị phân 4 phép thử) | Cách 3 (Kiểm chứng ngoại lệ) |
-| --- | --- | --- | --- |
-| Khi nào dùng | Giải thích đầy đủ lý do cho câu hỏi tự luận và V-ACT đọc hiểu | Khoanh nhanh bản chất 3-4 tác nhân trong 15 giây | Kiểm tra các mệnh đề tuyệt đối ("Mọi vi khuẩn đều...") ở Phần II Đúng/Sai |
-| Ưu điểm | Nối trực tiếp từng phép thử với cấu trúc phân tử (lipid, peptidoglycan, reverse transcriptase) | Dễ mở rộng sang bảng 5-6 tác nhân cùng lúc không bị rối | Tránh bẫy ngoại lệ *Mycoplasma* và vi khuẩn nội bào |
-| Giới hạn dễ sai | Dễ nhầm ether diệt cả virus trần nếu không nhớ bản chất ether hòa tan lipid | Không tự giải thích được cơ chế nếu đề đổi tên hóa chất (ví dụ đổi ether sang chloroform hoặc cồn) | Không cần suy diễn quá sâu nếu đề đã giới hạn trong phạm vi chuẩn SGK |
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-## 4. Các bẫy đề thi kinh điển
+Ở Chương 4, nhiều bạn mất điểm ở các câu Đúng/Sai vì gộp chung vi khuẩn với virus hoặc đọc nhầm thang đo đồ thị. Hãy kiểm tra bốn điểm sau trước khi chọn đáp án.
 
-### 4.1. Bẫy khái niệm và cơ chế cốt lõi
+::trap-alert{title="Vướng 1: Xếp virus vào nhóm vi sinh vật nhân sơ và nhầm quang dị dưỡng"}
+Virus hoàn toàn **chưa có cấu tạo tế bào**, nên mọi câu viết *"Virus là vi sinh vật nhân sơ kích thước nhỏ nhất"* đều **Sai**. Đồng thời, đừng thấy chữ "quang hợp" là chốt ngay "quang tự dưỡng": nhóm vi khuẩn không lưu huỳnh màu lục và màu tía dùng ánh sáng làm năng lượng nhưng lấy carbon từ chất hữu cơ nên thuộc kiểu **quang dị dưỡng**.
+::
 
-- **Gọi virus là vi sinh vật nhân sơ.** Virus hoàn toàn chưa có cấu tạo tế bào nên không thuộc nhóm nhân sơ hay nhân thực. Mọi mệnh đề xếp virus vào "nhóm vi sinh vật nhân sơ kích thước nhỏ nhất" đều Sai.
-- **Nhầm trục năng lượng và trục carbon trong 4 kiểu dinh dưỡng.** Học sinh hay nghĩ vi khuẩn quang hợp là quang tự dưỡng nên mọi sinh vật dùng ánh sáng đều tự dưỡng. Thực tế vi khuẩn không chứa lưu huỳnh màu lục và màu tía dùng ánh sáng làm năng lượng nhưng dùng chất hữu cơ làm nguồn carbon, thuộc kiểu **quang dị dưỡng**.
-- **Nhầm kháng sinh có thể diệt virus hoặc làm giảm sốt do cảm cúm.** Kháng sinh chỉ tác động lên thành tế bào peptidoglycan, ribosome $70\text{S}$ hoặc enzyme đặc thù của vi khuẩn. Việc dùng kháng sinh khi nhiễm virus chỉ tiêu diệt hệ vi sinh vật có lợi và tạo áp lực chọn lọc vi khuẩn kháng thuốc.
-- **Nhầm pha cân bằng là pha vi khuẩn ngừng sinh sản.** Trong pha cân bằng, vi khuẩn vẫn tiếp tục phân chia, nhưng số tế bào mới sinh ra xấp xỉ bằng số tế bào chết đi nên mật độ quần thể tổng giữ nguyên không đổi.
-- **Nhầm nguồn gốc màng bọc ngoài của virus.** Virus không tự tổng hợp phospholipid màng bọc từ đầu mà cắt lấy một phần màng sinh chất (hoặc màng nhân, màng Golgi) của chính tế bào chủ khi nảy chồi phóng thích, sau đó gắn thêm gai glycoprotein do gene virus mã hóa.
-- **Nhầm nội bào tử (endospore) của vi khuẩn là hình thức sinh sản.** Mỗi tế bào vi khuẩn (như *Bacillus*, *Clostridium*) chỉ hình thành **1** nội bào tử khi gặp điều kiện bất lợi để tồn tại tiềm sinh, không làm tăng số lượng tế bào nên không phải là sinh sản (khác với bào tử nấm mốc có chức năng sinh sản phát tán).
+::trap-alert{title="Vướng 2: Đọc nhầm đồ thị log N đi thẳng thành tăng tuyến tính và quên trừ pha tiềm phát"}
+Ở pha lũy thừa, số lượng tế bào $N$ tăng theo hàm mũ $N_0 \cdot 2^n$, chỉ vì trục tung dùng thang **$\log_{10} N$** nên hình vẽ trông như đường thẳng. Nếu thấy đường thẳng trên đồ thị $\log N$ mà chọn mệnh đề *"tốc độ tăng số tế bào theo cấp số cộng"* là mắc bẫy ngay! Ngoài ra khi tính $n$, nhớ luôn phải trừ **thời gian pha tiềm phát ($t_{\text{lag}}$)** trước khi chia cho thời gian thế hệ $g$.
+::
 
-### 4.2. Bẫy cấu trúc đề THPT 2025 Phần II (Đúng/Sai bảng số liệu thí nghiệm)
+::trap-alert{title="Vướng 3: Tưởng pha cân bằng là ngừng phân chia và nhầm nội bào tử là sinh sản"}
+Trong **pha cân bằng**, vi khuẩn vẫn đang phân chia bình thường, chỉ là tốc độ sinh mới bằng tốc độ chết đi nên số tế bào sống không tăng thêm. Tương tự, **nội bào tử (endospore)** ở vi khuẩn không phải là sinh sản: 1 tế bào vi khuẩn chỉ tạo đúng 1 nội bào tử để "ngủ đông" chống chọi nhiệt độ cao hay khô hạn (không hề làm tăng số lượng cá thể).
+::
 
-- **Bẫy đọc nhầm trục tung thường ($N$) với trục tung logarit ($\log N$) trên đồ thị sinh trưởng.** Ở pha lũy thừa, đồ thị $N$ theo thời gian là đường cong uốn lên dạng hàm mũ, còn đồ thị $\log N$ theo thời gian là **đường thẳng đi lên**. Nếu đề cho đồ thị $\log N$ đi thẳng rồi viết mệnh đề "Tốc độ tăng số lượng tế bào là hằng số cộng (tăng tuyến tính theo cấp số cộng)" thì mệnh đề này Sai; mật độ tế bào vẫn đang tăng theo cấp số nhân.
-- **Bẫy thí nghiệm đĩa kháng sinh (vòng vô khuẩn).** Đề cho 4 đĩa giấy tẩm 4 loại kháng sinh cùng nồng độ trên đĩa cấy vi khuẩn tụ cầu vàng *Staphylococcus aureus*. Mệnh đề "Kháng sinh có vòng vô khuẩn lớn nhất luôn là thuốc duy nhất được chọn kê đơn cho bệnh nhân" là Sai trên thực tế lâm sàng nếu đề bổ sung dữ kiện về độc tính thuốc với tế bào người hoặc tốc độ khuếch tán khác nhau trên thạch.
-- **Bẫy thí nghiệm so sánh sữa chua ủ kín và hở khí.** Vi khuẩn lactic là vi khuẩn kị khí chịu oxy hoặc kị khí tùy nghi; tuy nhiên nếu để hở nắp hoàn toàn ở nhiệt độ phòng quá lâu, nấm mốc và vi khuẩn hiếu khí từ không khí xâm nhập gây hỏng, còn bản thân quá trình lên men lactic không sinh khí $CO_2$ (khác với lên men rượu sinh bọt khí $CO_2$ mạnh).
+::trap-alert{title="Vướng 4: Nhầm nguồn gốc màng bọc virus và tác dụng của kháng sinh"}
+Virus **không tự tổng hợp phospholipid màng bọc từ đầu**, mà lấy trộm một mảnh màng sinh chất (hoặc màng nhân, màng Golgi) của tế bào chủ lúc nảy chồi thoát ra, rồi cắm lên đó các gai glycoprotein do gene của virus mã hóa. Và nhớ dứt khoát: **kháng sinh chỉ diệt vi khuẩn, hoàn toàn vô tác dụng với virus**.
+::
 
-### 4.3. Bẫy Phần III (Trả lời ngắn 4 ký tự, dấu phẩy thập phân `,`)
+---
 
-- **Bẫy quên trừ thời gian pha tiềm phát trước khi chia thời gian thế hệ $g$.** Đề ghi "sau 3 giờ nuôi cấy, biết pha tiềm phát kéo dài 40 phút và $g = 20\text{ phút}$". Học sinh phải tính $t_{\text{log}} = 180 - 40 = 140\text{ phút} \implies n = 7$, không phải $180 / 20 = 9$.
-- **Bẫy nhầm số tế bào mới tạo thêm với tổng số tế bào hiện có.** Sau $n$ lần phân chia từ $N_0$ tế bào, tổng số tế bào là $N_0 \cdot 2^n$, còn số tế bào mới được tạo thêm là $N_0(2^n - 1)$.
-- **Bẫy đổi đơn vị lũy thừa $10^k$ khi điền 4 ký tự.** Đề THPT 2025 thường yêu cầu dạng "tìm hệ số $a$ khi viết $N = a \times 10^6$ (làm tròn đến hàng phần trăm)". Ví dụ với $5{,}12 \times 10^6$, học sinh điền `5,12` (đủ 4 ký tự); nếu đề hỏi "bao nhiêu triệu tế bào" cũng điền `5,12`.
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi phát triển học liệu tương tác cho `bio-10-04`:
 
-1. **Khối ma trận 2x2 cho 4 kiểu dinh dưỡng.** Trình bày 4 kiểu dinh dưỡng bằng đúng một bảng lưới $2 \times 2$ (hàng là Nguồn năng lượng: Ánh sáng / Hóa học; cột là Nguồn carbon: $CO_2$ / Chất hữu cơ), mỗi ô chứa đúng 1 vi sinh vật đại diện quen thuộc và phản ứng đặc trưng. Học sinh suy ra tên gọi tự động từ tọa độ ô mà không cần học vẹt.
-2. **Khối đồ thị tương tác 4 pha song song với hoạt động nội bào (`bio-curve-chart`).** Đặt đường cong $\log N$ ở nửa trên và giải thích sự kiện phân tử bên trong tế bào vi khuẩn ở nửa dưới cho từng pha (Lag: đang tổng hợp enzyme cảm ứng; Log: tốc độ phân đôi tối đa; Stationary: cạn chất, sinh = tử; Death: tự phân giải/tạo nội bào tử). Thêm nút chuyển đổi sang "Nuôi cấy liên tục" để học sinh thấy đường cong được giữ phẳng ở vùng năng suất cao.
-3. **Khối bản đồ so sánh cấu trúc Vi khuẩn và Virus (`LogicTileSorterManipulative`).** Yêu cầu học sinh tự kéo thả các thuộc tính (ribosome $70\text{S}$, thành peptidoglycan, vỏ capsid, gai glycoprotein, nhạy penicillin, mọc trên thạch vô bào, có cả DNA và RNA) vào hai giỏ "Vi khuẩn" và "Virus" để khắc sâu sự khác biệt tuyệt đối trước khi học về dịch tễ và kháng sinh.
-4. **Khối sơ đồ chuyển mạch chu trình virus (`bio-viral-cycle`).** Cho phép học sinh chọn 1 trong 3 kịch bản (Phage chu trình tan, Phage chu trình tiềm tan, và Retrovirus HIV) trên cùng một khung 5 giai đoạn chuẩn (Hấp phụ, Xâm nhập, Tổng hợp, Lắp ráp, Phóng thích), đồng thời bật/tắt 3 loại thuốc chặn (chất chẹn thụ thể CD4, thuốc ức chế phiên mã ngược AZT, chất ức chế protease lắp ráp) để quan sát chu trình tắc ở bước nào.
-5. **Khối giải quyết sự cố đời sống (`ConceptReader` + `ByokFollowUpChatCard`).** Sử dụng các tình huống gần gũi (làm sữa chua bị nhớt, dưa muối bị khú, uống kháng sinh khi cảm cúm, chọn biện pháp sát khuẩn với virus trần vs virus có màng bọc) để kiểm tra khả năng vận dụng kiến thức vào thực tiễn.
+### Mẫu trình bày nội dung tối ưu cho chủ đề này
 
-## 6. Các khối Markdown render cần hỗ trợ
+1. **Khối ma trận 2x2 cho 4 kiểu dinh dưỡng.** Trình bày theo đúng lưới $2 \times 2$ (Nguồn năng lượng $\times$ Nguồn carbon) giúp học sinh suy ra tên gọi tự động từ tọa độ ô.
+2. **Khối đồ thị tương tác 4 pha song song hoạt động nội bào (`bio-curve-chart`).** Đặt đường cong $\log N$ ở trên, chú thích sự kiện phân tử bên dưới từng pha (Lag, Log, Stationary, Death) và công tắc chuyển sang chế độ nuôi cấy liên tục.
+3. **Khối bản đồ so sánh Vi khuẩn và Virus (`LogicTileSorterManipulative`).** Kéo thả các thuộc tính (ribosome $70\text{S}$, thành peptidoglycan, vỏ capsid, gai glycoprotein, nhạy penicillin, mọc trên thạch vô bào, có cả DNA và RNA) vào 2 giỏ.
+4. **Khối sơ đồ chuyển mạch chu trình virus (`bio-viral-cycle`).** Chuyển đổi 3 kịch bản (Phage tan, Phage tiềm tan, Retrovirus HIV) trên khung 5 bước chuẩn kèm công tắc 3 thuốc chặn (chẹn thụ thể CD4, AZT, ức chế protease).
+5. **Khối giải quyết sự cố đời sống (`ConceptReader` + `ByokFollowUpChatCard`).** Tình huống sữa chua nhớt/không đông, dưa muối khú, kháng sinh khi cảm cúm, sát khuẩn virus trần vs có màng bọc.
 
-### 6.1. Khối đã có sẵn trên Ahademy và giới hạn thực tế
+### Khối Markdown và tương tác cần hỗ trợ
 
-- **`ComarkMarkdownRenderer` (tables, 5 alerts, task-lists).** Phù hợp cho ma trận $2 \times 2$ kiểu dinh dưỡng, bảng chẩn đoán tác nhân gây bệnh và các hộp cảnh báo bẫy kháng sinh / virus.
-- **`LogicTileSorterManipulative`.** Dùng rất tốt cho phân loại 4 kiểu dinh dưỡng và phân biệt vi khuẩn với virus.
-- **`chem-2d` (SMILES 2D).** Có thể minh họa sản phẩm lên men như acid lactic (`CC(O)C(=O)O`), ethanol (`CCO`), acid acetic (`CC(=O)O`), nhưng không thể biểu diễn quá trình lên men có điều kiện vi sinh vật.
-- **`bio-diagram` hiện tại (`StemMarkdownRenderer.tsx` dòng 2663-2780).** Không thể vẽ chu trình 5 giai đoạn dạng vòng tròn khép kín của virus, càng không thể vẽ nhánh rẽ giữa chu trình tan (lytic) và tiềm tan (lysogenic) hay sơ đồ cài prophage vào NST vi khuẩn. Chế độ `"pathway"` vẽ 1 hàng tối đa 4 hộp nên ngay cả 5 bước tuyến tính của virus cũng bị bóp hẹp box xuống 46px làm tràn nhãn chữ và mất mũi tên.
-- **`math-2d` (`packages/domain/src/stem-blocks.ts`).** Không hỗ trợ trục tung thang logarit ($\log_{10} N$), không tô màu được 4 vùng pha (Lag, Log, Stationary, Death), và không vẽ được đường cong sinh trưởng kép (diauxic) gồm 2 bậc phẳng và 2 đoạn dốc khác nhau.
-- **`ParameterSandboxManipulative`.** Chỉ tính `output = value * multiplier`, không mô phỏng được hàm mũ vi khuẩn $N_t = N_0 \cdot 2^{(t - t_{\text{lag}})/g}$ theo thanh trượt thời gian $t$ và thời gian thế hệ $g$.
-
-### 6.2. Khối cần xây mới hoặc nâng cấp
-
-**1. Xây mới khối `bio-viral-cycle` (chu trình nhân lên của virus có nhánh tan/tiềm tan và điểm tác động thuốc kháng virus).** Hỗ trợ 3 mẫu hình chuẩn (`phage_lytic_lysogenic`, `animal_enveloped`, `retrovirus_hiv`), đánh số đủ 5 bước, và cho phép gắn nhãn chốt chặn thuốc (AZT, protease inhibitor, kháng thể trung hòa gai).
+- **Đã có sẵn và giới hạn thực tế:**
+  - `ComarkMarkdownRenderer` và `LogicTileSorterManipulative` dùng tốt cho ma trận $2 \times 2$, bảng chẩn đoán X/Y/Z và phân biệt vi khuẩn/virus.
+  - `chem-2d` vẽ tốt sản phẩm lên men (acid lactic `CC(O)C(=O)O`, ethanol `CCO`, acid acetic `CC(=O)O`), không biểu diễn được quá trình lên men có điều kiện vi sinh vật.
+  - `bio-diagram` hiện tại (`StemMarkdownRenderer.tsx` dòng 2663-2780) bị giới hạn tối đa 4 hộp ngang trong `viewBox="0 0 320 120"`, không vẽ được chu trình vòng 5 bước của virus hay rẽ nhánh lytic/lysogenic.
+  - `math-2d` không hỗ trợ trục tung thang $\log_{10} N$, dải tô màu 4 pha, hay đường cong sinh trưởng kép (diauxic).
+  - `ParameterSandboxManipulative` khóa tuyến tính `value * multiplier`, chưa mô phỏng được hàm mũ $N_t = N_0 \cdot 2^{(t - t_{\text{lag}})/g}$.
+- **Khối cần xây mới hoặc nâng cấp:**
+  1. **Xây mới `bio-viral-cycle`** hỗ trợ 3 mẫu hình (`phage_lytic_lysogenic`, `animal_enveloped`, `retrovirus_hiv`), đánh số 5 bước và chốt chặn thuốc kháng virus.
+  2. **Mở rộng `bio-curve-chart`** hỗ trợ `scale: "linear_log_values"`, `phaseBands` cho đường cong 4 pha và sinh trưởng kép diauxic.
+  3. **Bổ sung mô hình hàm mũ vi sinh vật trong `NonlinearBioSandboxManipulative`** và **khối MDC `::antibiogram-plate`** hiển thị đĩa thạch Kirby-Bauer với đường kính vòng vô khuẩn tính bằng mm.
 
 ````markdown
 ```bio-viral-cycle
@@ -225,8 +433,6 @@ Xác định bản chất sinh học của X, Y, Z. Nêu loại thuốc hoặc b
 ```
 ````
 
-**2. Mở rộng `bio-curve-chart` hỗ trợ trục tung logarit (`scale: "log10"`) và phân vùng pha sinh trưởng (`phaseBands`).** Cho phép vẽ trực quan cả đường cong 4 pha kinh điển, đường cong sinh trưởng kép (diauxic growth), và đối chiếu trực tiếp với đường nét đứt của nuôi cấy liên tục.
-
 ````markdown
 ```bio-curve-chart
 {
@@ -246,8 +452,6 @@ Xác định bản chất sinh học của X, Y, Z. Nêu loại thuốc hoặc b
 }
 ```
 ````
-
-**3. Nâng cấp `InteractiveLabBlock` thêm mô hình hàm mũ vi sinh vật trong `NonlinearBioSandboxManipulative` và khối MDC `::antibiogram-plate`.** Thanh trượt chỉnh `N0`, `g` (từ 15 phút đến 60 phút), `t_lag` và `t` tự tính ngay $N_t$ và vẽ điểm trên đường cong logarit. Khối `::antibiogram-plate` render hình đĩa thạch tròn với 4-6 đĩa giấy kháng sinh và vòng vô khuẩn có đường kính mm chính xác để học sinh đo và so sánh tính nhạy cảm/kháng thuốc.
 
 ````markdown
 ::antibiogram-plate
@@ -270,38 +474,26 @@ discs:
 ::
 ````
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT, đại học và ĐGNL
-
-### 7.1. Ma trận biến thể đổi tham số cho engine bài tập tương tự
+### Cấu trúc bài tập tương tự và liên kết đề thi
 
 | Template bài toán | Tham số sinh tự động | Ràng buộc hợp lệ bắt buộc | Biến thể chống học vẹt |
 | --- | --- | --- | --- |
-| Sinh trưởng lũy thừa có pha tiềm phát | $N_0 \in \{10^3, 2 \times 10^3, 10^4, 5 \times 10^4\}$; $t_{\text{lag}} \in \{20, 30, 40, 60\}\text{ phút}$; $g \in \{20, 30, 40\}\text{ phút}$; $n \in \{4, 5, 6, 8, 10\}$ | $t_{\text{tổng}} - t_{\text{lag}}$ chia hết cho $g$ để $n$ là số nguyên (hoặc hỏi ngược tìm $g$ từ $N_0$ và $N_t$) | Thêm pha tiềm phát thứ 2 (sinh trưởng kép 2 loại đường) hoặc yêu cầu tính thời điểm mật độ vượt ngưỡng $10^7$ tế bào/mL |
-| Bảng chẩn đoán vi khuẩn vs virus trần vs virus màng bọc vs retrovirus | Chọn 3 trong 5 tác nhân (vi khuẩn Gram+, vi khuẩn Gram-, virus trần, virus màng bọc DNA/RNA thường, retrovirus) | Ma trận phép thử đảm bảo mỗi tác nhân có chữ ký duy nhất không trùng lặp | Đổi tên hóa chất (thay ether bằng xà phòng/chloroform, thay penicillin bằng streptomycin ức chế ribosome 70S) |
-| Phân tích đĩa kháng sinh Kirby-Bauer | 4 đĩa kháng sinh với đường kính vòng vô khuẩn và ngưỡng nhạy cảm khác nhau theo chuẩn CLSI | Có ít nhất 1 đĩa hoàn toàn kháng ($6\text{ mm}$ bằng đúng đường kính đĩa giấy) và 1 đĩa nhạy cảm cao | Bổ sung dữ liệu sau 10 thế hệ nuôi cấy có bổ sung nồng độ kháng sinh dưới ngưỡng gây chết (chọn lọc kháng thuốc) |
-| Chuỗi phản ứng lên men thực phẩm | Đổi đối tượng (sữa chua, dưa muối, rượu vang, nước mắm, giấm ăn, nước tương) | Khớp đúng cặp vi sinh vật (vi khuẩn lactic, nấm men, nấm mốc, vi khuẩn acetic), điều kiện hiếu khí hay kị khí | Hỏi phân tích sai hỏng quy trình (tại sao rượu biến thành giấm khi hở nắp, tại sao bình ủ sữa chua không phồng khí còn bình ủ rượu phồng mạnh) |
+| Sinh trưởng lũy thừa có pha tiềm phát | $N_0 \in \{10^3, 2 \times 10^3, 10^4, 5 \times 10^4\}$; $t_{\text{lag}} \in \{20, 30, 40, 60\}\text{ phút}$; $g \in \{20, 30, 40\}\text{ phút}$; $n \in \{4, 5, 6, 8, 10\}$ | $t_{\text{tổng}} - t_{\text{lag}}$ chia hết cho $g$ (hoặc hỏi ngược tìm $g$) | Thêm pha tiềm phát thứ 2 (sinh trưởng kép) hoặc tính thời điểm vượt $10^7$ |
+| Bảng chẩn đoán vi khuẩn và các nhóm virus | Chọn 3 trong 5 tác nhân (Gram+, Gram-, virus trần, virus màng bọc thường, retrovirus) | Ma trận phép thử cho chữ ký duy nhất từng tác nhân | Thay ether bằng xà phòng/chloroform; thay penicillin bằng streptomycin |
+| Phân tích đĩa kháng sinh Kirby-Bauer | 4 đĩa kháng sinh với đường kính vòng vô khuẩn và ngưỡng CLSI | Có ít nhất 1 đĩa kháng hoàn toàn ($6\text{ mm}$) và 1 đĩa nhạy cao | Bổ sung dữ liệu sau 10 thế hệ dùng kháng sinh dưới ngưỡng gây chết |
+| Chuỗi phản ứng lên men thực phẩm | Đổi đối tượng (sữa chua, dưa muối, rượu vang, nước mắm, giấm ăn, nước tương) | Khớp đúng cặp vi sinh vật và điều kiện hiếu/kị khí | Phân tích sai hỏng quy trình (rượu hóa giấm, bình sữa chua không phồng khí) |
 
-### 7.2. Liên kết cấu trúc đề THPT 2025 và các kỳ thi ĐGNL
+- **Liên kết kỳ thi:**
+  - **THPT Quốc gia 2025:** Phần II Đúng/Sai với đồ thị 4 pha, biểu đồ đĩa kháng sinh, thí nghiệm chu trình nhân lên phage/HIV; Phần III Trả lời ngắn tính $N_t$ (nhập hệ số $a$ trong $a \times 10^6$, ví dụ `5,12` đủ 4 ký tự) hoặc tìm $g$ có trừ pha tiềm phát.
+  - **HSA (ĐHQG Hà Nội):** 4 kiểu dinh dưỡng, lên men đời sống, phân biệt virus trần với có màng bọc trong khử khuẩn.
+  - **V-ACT (ĐHQG TP.HCM):** Cụm đọc hiểu y sinh về kháng kháng sinh, liệu pháp phage (phage therapy), vaccine mRNA và vaccine vector virus.
+  - **TSA (ĐHBK Hà Nội):** Đường cong sinh trưởng logarit, sinh trưởng kép diauxic, hiệu suất sinh khối trong bình lên men liên tục (chemostat).
+- **Mạch kết nối Sinh học 11 và 12:** Nối sang `bio-10-05` (sản xuất enzyme công nghiệp, xử lí ô nhiễm môi trường), `bio-11-02` (kháng nguyên gai bề mặt, miễn dịch B/T, vaccine), `bio-12-01` (sinh trưởng kép glucose-lactose dẫn thẳng vào **operon *lac***; plasmid và phage làm vector tái tổ hợp), `bio-12-05` và `bio-12-06` (chọn lọc tự nhiên qua kháng kháng sinh và chu trình sinh địa hóa carbon, nitrogen).
 
-- **THPT Quốc gia 2025.** Các câu hỏi Phần II Đúng/Sai rất ưa chuộng đồ thị 4 pha sinh trưởng vi khuẩn, biểu đồ đường kính vòng vô khuẩn kháng sinh, và dữ liệu thực nghiệm về chu trình nhân lên của phage hoặc HIV. Phần III Trả lời ngắn thường kiểm tra bài toán tính $N_t$ hoặc thời gian thế hệ $g$ có trừ pha tiềm phát.
-- **HSA (ĐHQG Hà Nội).** Tập trung vào phân loại 4 kiểu dinh dưỡng, vai trò vi sinh vật trong lên men đời sống, và phân biệt virus trần với virus có màng bọc trong công tác khử khuẩn phòng dịch.
-- **V-ACT (ĐHQG TP.HCM).** Thường ra cụm câu hỏi đọc hiểu y sinh về kháng kháng sinh, liệu pháp thực khuẩn thể (phage therapy), hoặc nguyên lí hoạt động của vaccine mRNA và vaccine vector virus.
-- **TSA (ĐHBK Hà Nội).** Nhấn mạnh phân tích đường cong sinh trưởng logarit, sinh trưởng kép (diauxic growth), và tính toán hiệu suất sản xuất sinh khối trong bình lên men liên tục (chemostat).
+### Điểm mù kỹ thuật cần lưu ý
 
-### 7.3. Mạch kết nối nền tảng lên Sinh học 11 và 12
-
-- Kết nối sang `bio-10-05`: Vi sinh vật là nguồn sản xuất enzyme công nghiệp chủ lực và là tác nhân cốt lõi trong Chuyên đề 3 (Công nghệ vi sinh vật xử lí ô nhiễm môi trường).
-- Kết nối sang `bio-11-02`: Cấu trúc kháng nguyên gai bề mặt virus và vi khuẩn nối thẳng sang hệ miễn dịch không đặc hiệu, miễn dịch đặc hiệu (tế bào lympho B, T, kháng thể) và nguyên lí tiêm chủng vaccine.
-- Kết nối sang `bio-12-01`: Hiện tượng sinh trưởng kép trên glucose và lactose là bối cảnh thực nghiệm trực tiếp dẫn vào cơ chế điều hòa biểu hiện gene của **operon *lac***; plasmid vi khuẩn và enzyme cắt giới hạn/phage là công cụ chính của công nghệ DNA tái tổ hợp.
-- Kết nối sang `bio-12-05` và `bio-12-06`: Sự tiến hóa kháng kháng sinh ở vi khuẩn minh họa trực tiếp chọn lọc tự nhiên ở tốc độ quan sát được; vi sinh vật phân giải và cố định đạm đảm nhiệm mắt xích sinh vật phân giải trong chu trình sinh địa hóa carbon và nitrogen.
-
-## 8. Những điểm có thể đang bỏ sót
-
-- **Visual literacy cho thang đo logarit và vòng vô khuẩn.** Học sinh lớp 10 chưa học sâu hàm logarit ở môn Toán (chương trình Toán 11 mới học logarit chính thức!), nên khi gặp đồ thị trục tung ghi $\log N$ hoặc $10^4, 10^5, 10^6$ cách đều nhau, học sinh thường đọc nhầm tốc độ tăng là tuyến tính. Ahademy cần đặt ngay một thẻ giải thích trực quan 2 dòng về thang nhân 10 (`mỗi nấc tăng gấp 10 lần`) ngay bên cạnh đồ thị `bio-curve-chart`.
-- **Trải nghiệm màn hình 375px với sơ đồ chu trình virus và biểu đồ 4 pha.** Chu trình 5 bước có thêm nhánh tiềm tan nếu vẽ vòng tròn đầy đủ chữ sẽ rất chật trên màn hình điện thoại 375px. Cần hiển thị sơ đồ vòng thu gọn với 5 điểm chạm đánh số `1-5`, nhấn vào bước nào thì hộp giải thích phân tử và thuốc ức chế tương ứng mới mở rộng bên dưới.
-- **Thiếu mô phỏng tương tác thí nghiệm lên men và tiến hóa kháng kháng sinh.** Học sinh thường học thuộc quy trình làm sữa chua hoặc nguyên tắc dùng đủ liều kháng sinh theo kiểu khẩu hiệu. Một mô phỏng tương tác cho phép học sinh tự chọn nhiệt độ ủ ($15^\circ\text{C}, 42^\circ\text{C}, 70^\circ\text{C}$) và xem pH giảm theo giờ cùng trạng thái đông tụ sữa, hoặc mô phỏng ngừng uống kháng sinh sớm ở ngày thứ 3 làm quần thể vi khuẩn mang plasmid kháng bùng phát trở lại, sẽ tạo ấn tượng sâu sắc hơn nhiều.
-- **Khoảng trống kỹ năng thực hành vô trùng và nhuộm Gram.** Đề ĐGNL đôi khi hỏi mục đích của việc hơ miệng ống nghiệm trên ngọn đèn cồn, ria đĩa phân lập khuẩn lạc đơn, hoặc trình tự 4 bước nhuộm Gram (tím kết tinh, dung dịch Lugol cầm màu, tẩy màu bằng cồn, nhuộm bổ sung safranin đỏ hồng). Cần bổ sung khung quy trình tương tác để học sinh sắp xếp đúng thứ tự thao tác vô trùng và nhuộm Gram.
-- **Liên kết liên môn Toán học, Hóa học và Giáo dục sức khỏe.**
-  - Với **Toán học**: Hàm số mũ $y = a \cdot 2^x$ và biến đổi tuyến tính hóa bằng hàm logarit (cần cầu nối giải thích sớm vì Toán 10 chưa dạy logarit).
-  - Với **Hóa học**: Phản ứng lên men kị khí tạo ethanol và acid lactic, khái niệm pH và kết tủa protein tại điểm đẳng điện (casein đông tụ ở $\text{pH} \approx 4{,}6$), tính chất hòa tan lipid của chất hoạt động bề mặt (xà phòng) và dung môi hữu cơ (cồn $70^\circ$ hiệu quả hơn cồn tuyệt đối $99^\circ$ vì có nước giúp thấm sâu vào màng tế bào vi khuẩn thay vì làm đông tụ vỏ protein tức thì).
-  - Với **Tin học và Y tế cộng đồng**: Mô phỏng lan truyền dịch tễ cơ bản (hệ số lây nhiễm $R_0$ và ngưỡng miễn dịch cộng đồng qua tiêm vaccine).
+1. **Visual literacy cho thang đo logarit:** Học sinh lớp 10 chưa học hàm logarit trong môn Toán (lớp 11 mới học), nên dễ đọc nhầm đường thẳng trên trục $\log N$ là tăng tuyến tính. Cần thẻ chú thích 2 dòng "mỗi nấc tăng gấp 10 lần" đặt ngay cạnh đồ thị `bio-curve-chart`.
+2. **Hiển thị trên màn hình di động 375px:** Sơ đồ chu trình 5 bước có thêm nhánh tiềm tan nếu nhồi đầy chữ sẽ vỡ khung. Nên dùng vòng thu gọn 5 điểm chạm đánh số `1-5`, chạm bước nào mới mở giải thích bên dưới.
+3. **Thiếu mô phỏng tương tác thí nghiệm lên men và kháng kháng sinh:** Mô phỏng chọn nhiệt độ ủ sữa chua ($15^\circ\text{C}, 42^\circ\text{C}, 70^\circ\text{C}$) theo dõi pH và đông tụ casein, hoặc mô phỏng ngừng kháng sinh sớm ở ngày thứ 3 làm chủng mang plasmid kháng bùng phát.
+4. **Khoảng trống kỹ năng thực hành vô trùng và nhuộm Gram:** Bổ sung khung tương tác sắp xếp trình tự hơ miệng ống nghiệm trên đèn cồn, ria đĩa phân lập khuẩn lạc đơn, và 4 bước nhuộm Gram (tím kết tinh, Lugol cầm màu, tẩy cồn, nhuộm bổ sung safranin đỏ hồng).
+5. **Liên kết liên môn:** Toán học (hàm mũ $y = a \cdot 2^x$ và tuyến tính hóa bằng logarit), Hóa học (lên men ethanol/lactic, điểm đẳng điện casein $\text{pH} \approx 4{,}6$, cồn $70^\circ$ hiệu quả hơn cồn tuyệt đối $99^\circ$ vì có nước giúp thấm sâu vào màng tế bào thay vì làm đông tụ vỏ protein tức thì), Tin học và Y tế cộng đồng (hệ số lây nhiễm $R_0$ và ngưỡng miễn dịch cộng đồng).

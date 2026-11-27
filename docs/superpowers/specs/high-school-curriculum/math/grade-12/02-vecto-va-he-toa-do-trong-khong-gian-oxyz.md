@@ -23,162 +23,322 @@ unlocks:
   - physics-12-tu-truong-luc-tu
 ---
 
-# Chương 2. Vectơ và hệ trục tọa độ trong không gian Oxyz
+# Chương 2: Vectơ và hệ trục tọa độ trong không gian Oxyz
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Từ bản đồ phẳng thêm đúng một thước đo độ cao
 
-### Trực giác cốt lõi và cách giải thích đơn giản (ELI5)
+Nếu lớp 10 em đã quen dùng hai con số $(x; y)$ để chấm vị trí một quán cà phê trên bản đồ phẳng, thì sang lớp 12 hãy tưởng tượng có một chiếc drone đang bay lơ lửng ngay phía trên quán cà phê đó. Để nói rõ chiếc drone đang ở đâu, ta chỉ cần gắn thêm đúng một thước đo thẳng đứng $Oz$ chỉ độ cao $z$. Hệ trục $Oxyz$ thực chất chỉ là ghép thêm một chiều cao vào hệ $Oxy$ quen thuộc, nên gần 90% công thức tọa độ ở lớp 10 vẫn giữ nguyên, chỉ nối thêm thành phần thứ ba!
 
-Ở lớp 10, bạn đã quen dùng hai tọa độ $(x; y)$ để chỉ vị trí một quán cà phê trên bản đồ phẳng. Trong không gian thực, một chiếc drone bay phía trên quán cà phê đó cần thêm thông số thứ ba là độ cao $z$. Hệ trục tọa độ $Oxyz$ đơn giản là ghép thêm một thước đo thẳng đứng $Oz$ vuông góc với bản đồ phẳng $Oxy$.
+Vectơ trong không gian đóng vai trò như một lệnh di chuyển 3 chiều. Khi viết $\overrightarrow{AB} = (3; -2; 5)$, điều đó có nghĩa để đi từ $A$ đến $B$, em tiến $3$ bước theo hướng $Ox$, lùi $2$ bước theo hướng $Oy$, rồi bay lên $5$ bước theo hướng $Oz$. Điều tuyệt vời nhất là nhờ bộ ba con số này, những câu hỏi khó nhìn bằng mắt thường trong không gian như "hai thanh giằng trong mái nhà có vuông góc nhau không?" hay "lực căng trên ba sợi dây treo đèn chùm là bao nhiêu?" lập tức biến thành các phép cộng nhân số học đơn giản.
 
-Vectơ trong không gian đóng vai trò như lệnh di chuyển 3 chiều. Khi bạn nói $\overrightarrow{AB} = (3; -2; 5)$, điều đó có nghĩa để đi từ $A$ đến $B$, bạn tiến $3$ đơn vị theo hướng trục $Ox$, lùi $2$ đơn vị theo hướng trục $Oy$, và bay lên $5$ đơn vị theo hướng trục $Oz$. Nhờ gán ba con số này, mọi câu hỏi khó nhìn bằng mắt thường như "hai thanh giằng trong giàn không gian có vuông góc với nhau không" biến thành một phép nhân cộng số học đơn giản là tích vô hướng bằng $0$.
-
-### Câu chuyện mở đầu thực tế
-
-Một chiếc đèn chùm nặng $30\text{ N}$ được treo cân bằng bởi ba sợi dây cáp đối xứng gắn vào trần nhà tạo với phương thẳng đứng một góc $30^\circ$. Làm sao tính chính xác lực căng trên từng sợi cáp để chọn đúng loại dây chịu tải an toàn? Bằng cách đặt hệ trục $Oxyz$ tại điểm treo và phân tích ba vectơ lực căng $\vec{F}_1, \vec{F}_2, \vec{F}_3$ theo tọa độ, điều kiện cân bằng $\vec{F}_1 + \vec{F}_2 + \vec{F}_3 + \vec{P} = \vec{0}$ lập tức cho kết quả lực căng mà không cần vẽ hình chiếu không gian rắc rối.
-
-### Mục tiêu năng lực học sinh cần đạt
-
-1. Nắm chắc các phép toán vectơ thuần túy trong không gian gồm quy tắc ba điểm, quy tắc hình bình hành, **quy tắc hình hộp** ($\overrightarrow{AB} + \overrightarrow{AD} + \overrightarrow{AA'} = \overrightarrow{AC'}$), tích vectơ với một số và tích vô hướng hai vectơ $\vec{u} \cdot \vec{v} = |\vec{u}||\vec{v}|\cos(\vec{u}, \vec{v})$.
-2. Xác định chính xác tọa độ của điểm và vectơ từ hình vẽ không gian hoặc từ mô tả thực tế (hướng Đông, Tây, Nam, Bắc và độ cao), nắm chắc tọa độ hình chiếu vuông góc và điểm đối xứng qua các trục, các mặt phẳng tọa độ.
-3. Thực hiện không sai dấu biểu thức tọa độ của tổng, hiệu, tích với số, tích vô hướng, độ dài vectơ, khoảng cách giữa hai điểm, trung điểm đoạn thẳng, trọng tâm tam giác và góc giữa hai vectơ.
-4. Vận dụng được đẳng thức vectơ (như đẳng thức trọng tâm tứ diện, tâm tỉ cự) để tìm tọa độ điểm thỏa mãn điều kiện hình học hoặc cực trị độ dài vectơ cơ bản.
-
-### So sánh ba bộ sách giáo khoa GDPT 2018
-
-Thay đổi lớn của GDPT 2018 là chuyển toàn bộ bài "Vectơ trong không gian" từ lớp 11 (chương trình 2006) lên đầu lớp 12 và ghép liền mạch với "Hệ trục tọa độ $Oxyz$" ngay trong Học kỳ I. Lưu ý quan trọng: **tích có hướng của hai vectơ chưa được dạy ở Chương 2** mà chuyển sang Chương 5 khi học phương trình mặt phẳng.
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Thay đổi lớn của GDPT 2018 là chuyển toàn bộ phần "Vectơ trong không gian" từ lớp 11 lên đầu lớp 12 để nối liền mạch với "Hệ trục tọa độ $Oxyz$". Lưu ý quan trọng: **tích có hướng của hai vectơ chưa học ở Chương 2** mà chuyển sang Chương 5 khi viết phương trình mặt phẳng.
 
 | Khía cạnh | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
 | --- | --- | --- | --- |
-| Cấu trúc bài học | 3 bài (Bài 6, 7, 8). Đi từ vectơ không gian, sang hệ trục, rồi biểu thức tọa độ. | 3 bài (Bài 1, 2, 3). Giữ cùng trình tự, tăng bài tập định vị địa lý và góc nhìn camera. | 3 bài (Bài 1, 2, 3). Nhấn mạnh phân tích lực 3D và ứng dụng trong xây dựng, hàng không. |
-| Quy ước trục tọa độ $Oxyz$ | Dùng quy tắc bàn tay phải tiêu chuẩn ($Ox$ hướng ra trước, $Oy$ sang phải, $Oz$ lên trên). | Dùng cùng hệ tọa độ thuận nhưng nhiều bài tập gán $Ox$ hướng Nam, $Oy$ hướng Đông, $Oz$ thẳng đứng. | Nhấn mạnh tính linh hoạt chọn gốc $O$ sao cho nhiều điểm nằm trên trục tọa độ nhất. |
-| Trọng tâm vận dụng thực tế | Bài toán tổng hợp lực kéo vật thể 3D, định vị máy bay bằng radar. | Bài toán tọa độ hóa phòng học, mái nhà, cảm biến chuyển động. | Bài toán vận tốc máy bay kết hợp vận tốc gió, cân bằng lực treo cáp. |
+| Cấu trúc bài học | 3 bài (Bài 6, 7, 8) đi từ vectơ không gian, hệ trục đến biểu thức tọa độ. | 3 bài (Bài 1, 2, 3) giữ cùng trình tự, tăng bài tập định vị và góc nhìn camera. | 3 bài (Bài 1, 2, 3) nhấn mạnh phân tích lực 3D và ứng dụng xây dựng, hàng không. |
+| Quy ước trục $Oxyz$ | Dùng quy tắc bàn tay phải tiêu chuẩn ($Ox$ ra trước, $Oy$ sang phải, $Oz$ lên trên). | Dùng cùng hệ tọa độ thuận nhưng nhiều bài gán $Ox$ hướng Nam, $Oy$ hướng Đông, $Oz$ thẳng đứng. | Nhấn mạnh cách chọn gốc $O$ linh hoạt để nhiều đỉnh nằm trên các trục tọa độ nhất. |
+| Trọng tâm thực tế | Tổng hợp lực kéo 3D, định vị máy bay qua radar. | Tọa độ hóa phòng học, mái nhà, cảm biến chuyển động. | Vận tốc máy bay kết hợp gió, cân bằng lực treo cáp. |
+::
 
 ---
 
-## 2. Cây phân dạng bài tập đầy đủ
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Dạng 1. Phép toán vectơ thuần túy trong không gian (chưa gắn tọa độ)
+Hãy đi từ những phép ghép mũi tên trực quan ở Dạng 1 sang gắn tọa độ ở Dạng 2, 3 và các bài toán cực trị làm bước đệm cho Chương 5 ở Dạng 4.
 
-- **Dạng 1.1. Biến đổi đẳng thức vectơ dùng quy tắc ba điểm, quy tắc hình bình hành và quy tắc hình hộp** (Mức độ NB và TH). Dấu hiệu nhận biết là cho hình hộp $ABCD.A'B'C'D'$, hình lăng trụ hoặc tứ diện và yêu cầu rút gọn tổng vectơ hoặc biểu diễn một vectơ theo ba vectơ không đồng phẳng.
-- **Dạng 1.2. Chứng minh ba vectơ đồng phẳng và bài toán trung điểm, trọng tâm tứ diện** (Mức độ TH và VD). Dấu hiệu nhận biết là tìm hệ số $x, y, z$ để $\overrightarrow{AM} = x\overrightarrow{AB} + y\overrightarrow{AC} + z\overrightarrow{AD}$ và kiểm tra điều kiện $M \in (BCD)$ là $x + y + z = 1$.
-- **Dạng 1.3. Tính góc và tích vô hướng giữa hai vectơ trong hình không gian** (Mức độ TH và VD). Dấu hiệu nhận biết là tính $\cos(\overrightarrow{AB}, \overrightarrow{CD})$ trong tứ diện đều hoặc hình lập phương bằng cách phân tích về các cạnh đã biết góc (như $\overrightarrow{CD} = \overrightarrow{AD} - \overrightarrow{AC}$).
-- **Dạng 1.4. Bài toán tổng hợp lực cân bằng trong không gian 3D** (Mức độ VD). Dấu hiệu nhận biết là đèn chùm, khinh khí cầu, cần cẩu hoặc vật treo bởi 3 đến 4 sợi dây cáp tạo góc bằng nhau với phương thẳng đứng.
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Phép toán vectơ thuần túy trong không gian" badge="3 ví dụ"}
 
-### Dạng 2. Xác định tọa độ điểm và tọa độ vectơ trong $Oxyz$
+### Hiểu gốc vấn đề
 
-- **Dạng 2.1. Tìm tọa độ vectơ từ tổ hợp $\vec{i}, \vec{j}, \vec{k}$ và từ hai điểm đầu cuối** (Mức độ NB). Lưu ý lỗi kinh điển học sinh viết thiếu số $0$ khi khuyết một vectơ đơn vị (ví dụ $\vec{u} = 2\vec{i} - 5\vec{k} \Rightarrow \vec{u} = (2; 0; -5)$).
-- **Dạng 2.2. Hình chiếu vuông góc và điểm đối xứng qua trục tọa độ, mặt phẳng tọa độ** (Mức độ NB và TH). Quy tắc nhớ nhanh: chiếu lên cái gì thì giữ nguyên tọa độ cái đó, phần còn lại cho bằng $0$; đối xứng qua cái gì thì giữ nguyên tọa độ cái đó, phần còn lại đổi dấu.
-- **Dạng 2.3. Tìm điểm thứ tư của hình bình hành, hình hộp, trọng tâm tam giác, trọng tâm tứ diện, chân đường phân giác** (Mức độ TH và VD). Dùng đẳng thức $\overrightarrow{AB} = \overrightarrow{DC}$ cho hình bình hành $ABCD$ (chú ý thứ tự đỉnh liên tiếp), tính chất chân phân giác trong $\frac{DB}{DC} = \frac{AB}{AC}$ suy ra $\overrightarrow{DB} = -\frac{AB}{AC}\overrightarrow{DC}$.
+Khi chưa gắn hệ trục tọa độ, mọi bài toán vectơ trong không gian đều dựa trên ba phép ghép hình tự nhiên:
+- **Quy tắc ba điểm và quy tắc hình bình hành:** nối đuôi nhau ($\overrightarrow{AB} + \overrightarrow{BC} = \overrightarrow{AC}$) hoặc ghép hai cạnh xuất phát cùng đỉnh thành đường chéo mặt phẳng.
+- **Quy tắc hình hộp:** mở rộng quy tắc hình bình hành ra 3 chiều. Tại một đỉnh $A$ của hình hộp, ba cạnh xuất phát là $\overrightarrow{AB}, \overrightarrow{AD}, \overrightarrow{AA'}$ tạo thành ba bước đi dọc dài, rộng, cao; cộng cả ba lại sẽ đưa em đi xuyên tâm sang đúng đỉnh đối diện $C'$: $\overrightarrow{AB} + \overrightarrow{AD} + \overrightarrow{AA'} = \overrightarrow{AC'}$.
+- **Tính góc và cân bằng lực:** góc giữa hai vectơ $(\vec{u}, \vec{v})$ bắt buộc phải đưa hai vectơ về **chung một điểm gốc** rồi mới đo. Với bài toán cân bằng lực 3D, tổng tất cả các vectơ lực tác dụng vào vật đứng yên bằng $\vec{0}$.
 
-### Dạng 3. Biểu thức tọa độ của các phép toán vectơ và ứng dụng hình học
+#### Ví dụ 1 (Khởi động - Dễ)
 
-- **Dạng 3.1. Tính tổng, hiệu, tích vô hướng, độ dài và góc giữa hai vectơ** (Mức độ NB và TH). Kiểm tra điều kiện vuông góc $\vec{u} \cdot \vec{v} = 0$ và cùng phương $\vec{u} = k\vec{v}$.
-- **Dạng 3.2. Kiểm tra tính chất tam giác, ba điểm thẳng hàng và tìm điểm thuộc trục hoặc mặt phẳng tọa độ thỏa điều kiện khoảng cách hay vuông góc** (Mức độ TH và VD). Ví dụ tìm $M \in Ox$ sao cho tam giác $MAB$ vuông tại $M$ hoặc cân tại $M$.
-- **Dạng 3.3. Tính diện tích tam giác và chiều cao bằng tích vô hướng** (Mức độ VD). Dùng $S_{\triangle ABC} = \frac{1}{2}\sqrt{|\overrightarrow{AB}|^2|\overrightarrow{AC}|^2 - (\overrightarrow{AB}\cdot\overrightarrow{AC})^2}$ (rất hữu ích trong Chương 2 khi học sinh chưa học tích có hướng).
+**Bài toán.** Cho hình hộp $ABCD.A'B'C'D'$. Hãy rút gọn biểu thức vectơ $\vec{u} = \overrightarrow{AB} + \overrightarrow{AD} + \overrightarrow{AA'} + \overrightarrow{C'A}$.
 
-### Dạng 4. Mô hình hóa bài toán thực tế bằng hệ trục tọa độ $Oxyz$
+:::step-walkthrough
+::step{number="1" title="Áp dụng quy tắc hình hộp từ đỉnh $A$"}
+Ba vectơ $\overrightarrow{AB}, \overrightarrow{AD}, \overrightarrow{AA'}$ chung gốc $A$ nằm trên ba cạnh xuất phát từ $A$ của hình hộp, nên tổng của chúng chính là vectơ đường chéo $\overrightarrow{AC'}$.
+::
+::step{number="2" title="Cộng nối đuôi về vectơ không"}
+Thay vào biểu thức: $\vec{u} = \overrightarrow{AC'} + \overrightarrow{C'A} = \overrightarrow{AA} = \vec{0}$.
+::
+:::
 
-- **Dạng 4.1. Bài toán định vị hàng không, radar, drone chuyển động thẳng đều** (Mức độ VD). Dấu hiệu nhận biết là cho vị trí tại thời điểm $t_0$, vận tốc (hoặc hướng bay và độ lớn vận tốc), yêu cầu tìm tọa độ sau $t$ phút hoặc khoảng cách ngắn nhất giữa hai máy bay.
-- **Dạng 4.2. Bài toán kiến trúc và thiết kế công trình 3D** (Mức độ VD). Gắn hệ trục vào mái nhà, kim tự tháp kính, cột ăng ten, sân vận động để tính độ dài dây nối và góc nghiêng giữa các thanh xà.
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-### Dạng 5. Cực trị tọa độ vectơ cơ bản (bước đệm sang Chương 5)
+**Bài toán.** Cho tứ diện đều $ABCD$ cạnh $a$. Gọi $M$ là trung điểm $AB$, $N$ là trung điểm $CD$. Tính góc giữa hai vectơ $\overrightarrow{AB}$ và $\overrightarrow{CD}$, từ đó tính độ dài đoạn $MN$.
 
-- **Dạng 5.1. Tìm điểm $M$ thuộc trục hoặc mặt phẳng tọa độ để $|\alpha\overrightarrow{MA} + \beta\overrightarrow{MB} + \gamma\overrightarrow{MC}|$ đạt GTNN** (Mức độ VD và VDC). Kỹ thuật tâm tỉ cự $I$ thỏa $\alpha\overrightarrow{IA} + \beta\overrightarrow{IB} + \gamma\overrightarrow{IC} = \vec{0}$, rút gọn biểu thức thành $|\alpha+\beta+\gamma| \cdot MI$.
-- **Dạng 5.2. Tìm điểm $M$ thuộc mặt phẳng tọa độ để $MA + MB$ nhỏ nhất hoặc $|MA - MB|$ lớn nhất** (Mức độ VD và VDC). Kiểm tra vị trí tương đối cùng phía hay khác phía của $A, B$ so với mặt phẳng tọa độ (dựa vào dấu của tích hai tọa độ tương ứng như $z_A \cdot z_B$), sau đó lấy điểm đối xứng.
-- **Dạng 5.3. Tìm điểm $M$ thuộc trục hoặc mặt phẳng tọa độ để $\alpha MA^2 + \beta MB^2 + \gamma MC^2$ nhỏ nhất** (Mức độ VD và VDC). Dùng chèn điểm tâm tỉ cự hoặc khai triển trực tiếp thành tam thức bậc hai theo $x, y$.
+:::step-walkthrough
+::step{number="1" title="Phân tích về chung một gốc để tính tích vô hướng"}
+Tách $\overrightarrow{CD} = \overrightarrow{AD} - \overrightarrow{AC}$ để xuất hiện gốc $A$ chung với $\overrightarrow{AB}$:
+$$\overrightarrow{AB} \cdot \overrightarrow{CD} = \overrightarrow{AB} \cdot \overrightarrow{AD} - \overrightarrow{AB} \cdot \overrightarrow{AC} = a^2\cos 60^\circ - a^2\cos 60^\circ = 0.$$
+Vì tích vô hướng bằng $0$, góc $(\overrightarrow{AB}, \overrightarrow{CD}) = 90^\circ$.
+::
+::step{number="2" title="Tính độ dài $MN$ nhờ trung tuyến tam giác đều"}
+Tam giác $ACD$ và $BCD$ là hai tam giác đều cạnh $a$ có chung cạnh $CD$, nên $AN = BN = \frac{a\sqrt{3}}{2}$.
+Tam giác $NAB$ cân tại $N$ có $NM$ là trung tuyến nên $NM \perp AB$. Áp dụng định lý Pythagoras trong tam giác vuông $NMA$:
+$$MN = \sqrt{AN^2 - AM^2} = \sqrt{\frac{3a^2}{4} - \frac{a^2}{4}} = \frac{a\sqrt{2}}{2}.$$
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một chiếc đèn chùm nặng $30\text{ N}$ được treo cân bằng bởi ba sợi dây cáp $SA, SB, SC$ giống nhau có độ dài bằng nhau, tạo với phương thẳng đứng một góc $30^\circ$ và các hình chiếu xuống mặt phẳng ngang tạo với nhau các góc $120^\circ$. Tính lực căng trên mỗi sợi dây cáp (làm tròn đến hàng phần mười Newton).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Chiếu cân bằng lực lên phương thẳng đứng"}
+Gọi $T$ là độ lớn lực căng trên mỗi sợi dây ($|\vec{F}_1| = |\vec{F}_2| = |\vec{F}_3| = T$).
+Do tính đối xứng quay $120^\circ$ quanh trục thẳng đứng, tổng các thành phần nằm ngang của ba lực tự triệt tiêu hoàn toàn.
+Trên phương thẳng đứng hướng lên, mỗi sợi dây đóng góp thành phần $T\cos 30^\circ$. Để thắng trọn trọng lực $P = 30\text{ N}$ hướng xuống:
+$$3 T \cos 30^\circ = 30 \Leftrightarrow T \cdot \frac{3\sqrt{3}}{2} = 30 \Leftrightarrow T = \frac{20}{\sqrt{3}} \approx 11{,}5\text{ N}.$$
+::
+::method-tab{title="Góc nhìn 2: Tọa độ hóa vectơ lực tại điểm treo $S$"}
+Đặt hệ trục $Oxyz$ với gốc tại điểm treo, trục $Oz$ thẳng đứng hướng lên, khi đó trọng lực là $\vec{P} = (0; 0; -30)$.
+Các vectơ đơn vị hướng dọc theo ba sợi dây hướng lên trên, nằm trên mặt nón góc $30^\circ$ so với $Oz$ (bán kính ngang $\sin 30^\circ = \frac{1}{2}$, cao độ $\cos 30^\circ = \frac{\sqrt{3}}{2}$) và cách đều nhau $120^\circ$:
+$$\vec{e}_1 = \left(\frac{1}{2}; 0; \frac{\sqrt{3}}{2}\right),\quad \vec{e}_2 = \left(-\frac{1}{4}; \frac{\sqrt{3}}{4}; \frac{\sqrt{3}}{2}\right),\quad \vec{e}_3 = \left(-\frac{1}{4}; -\frac{\sqrt{3}}{4}; \frac{\sqrt{3}}{2}\right).$$
+Điều kiện cân bằng $T(\vec{e}_1 + \vec{e}_2 + \vec{e}_3) + \vec{P} = \vec{0}$ cho:
+$$\left(0;\ 0;\ \frac{3\sqrt{3}}{2}T - 30\right) = (0; 0; 0) \Rightarrow T = \frac{20}{\sqrt{3}} \approx 11{,}5\text{ N}.$$
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Tọa độ điểm, hình chiếu, đối xứng và phép toán tọa độ" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đừng cố học thuộc lòng 13 công thức hình chiếu và đối xứng. Hãy nhớ đúng một quy tắc **"Giữ nguyên phần được nhắc tên"**:
+- **Hình chiếu vuông góc** lên một trục hay mặt phẳng tọa độ: giữ nguyên các thành phần có mặt trong tên gọi, cho các thành phần vắng mặt bằng $0$. Ví dụ chiếu lên mặt $(Oxz)$ thì giữ $x, z$ và cho $y = 0$; chiếu lên trục $Oy$ thì giữ $y$ và cho $x = 0, z = 0$.
+- **Điểm đối xứng** qua một trục hay mặt phẳng tọa độ: giữ nguyên các thành phần có mặt trong tên gọi, **đổi dấu** các thành phần vắng mặt (vì phần vắng mặt phải băng qua vạch số $0$ sang phía bên kia). Ví dụ đối xứng qua trục $Oy$ thì giữ $y$, đổi dấu $x$ và $z$.
+
+Với phép tính vectơ tọa độ, mọi công thức đều giữ nguyên nhịp điệu từ mặt phẳng $Oxy$: trừ đầu cho đuôi $\overrightarrow{AB} = (x_B - x_A; y_B - y_A; z_B - z_A)$, cộng đều chia đôi cho trung điểm, chia ba cho trọng tâm tam giác, và nhân từng cặp tọa độ cộng lại cho tích vô hướng.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Trong không gian $Oxyz$, cho vectơ $\vec{u} = 2\vec{i} - 5\vec{k}$ và hai điểm $A(1; -2; 3)$, $B(3; 4; -1)$. Tìm tọa độ của $\vec{u}$, $\overrightarrow{AB}$, trung điểm $I$ của $AB$ và hình chiếu vuông góc $H$ của $A$ lên mặt phẳng $(Oxz)$.
+
+:::step-walkthrough
+::step{number="1" title="Đọc tọa độ vectơ và điền số $0$ vào vị trí khuyết"}
+$\vec{u} = 2\vec{i} + 0\vec{j} - 5\vec{k} \Rightarrow \vec{u} = (2; 0; -5)$.
+$\overrightarrow{AB} = (3 - 1; 4 - (-2); -1 - 3) = (2; 6; -4)$.
+::
+::step{number="2" title="Tìm trung điểm và hình chiếu"}
+Trung điểm $I = \left(\frac{1+3}{2}; \frac{-2+4}{2}; \frac{3-1}{2}\right) = (2; 1; 1)$.
+Chiếu $A(1; -2; 3)$ lên $(Oxz)$: giữ $x, z$, cho $y = 0 \Rightarrow H(1; 0; 3)$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trong $Oxyz$, cho ba điểm $A(1; 2; -1)$, $B(2; -1; 3)$, $C(-4; 7; 5)$. Tìm tọa độ điểm $D$ để tứ giác $ABCD$ là hình bình hành và tìm điểm $M$ thuộc trục $Oy$ sao cho $MA = MB$.
+
+:::step-walkthrough
+::step{number="1" title="Dùng cặp vectơ đối song song cùng hướng cho hình bình hành $ABCD$"}
+Đi theo vòng tên $A \to B \to C \to D$, cạnh đối cùng hướng với $\overrightarrow{AB}$ là $\overrightarrow{DC}$ (chú ý không viết $\overrightarrow{CD}$).
+Ta có $\overrightarrow{AB} = (1; -3; 4)$ và $\overrightarrow{DC} = (-4 - x_D; 7 - y_D; 5 - z_D)$.
+Cho hai vectơ bằng nhau: $-4 - x_D = 1 \Rightarrow x_D = -5$; $7 - y_D = -3 \Rightarrow y_D = 10$; $5 - z_D = 4 \Rightarrow z_D = 1$.
+Vậy $D(-5; 10; 1)$.
+::
+::step{number="2" title="Tham số hóa điểm $M \in Oy$ và giải $MA^2 = MB^2$"}
+Vì $M \in Oy$ nên $M(0; y; 0)$. Phương trình $MA^2 = MB^2$ là:
+$$(0 - 1)^2 + (y - 2)^2 + (0 + 1)^2 = (0 - 2)^2 + (y + 1)^2 + (0 - 3)^2$$
+$$\Leftrightarrow y^2 - 4y + 6 = y^2 + 2y + 14 \Leftrightarrow -6y = 8 \Leftrightarrow y = -\frac{4}{3}.$$
+Vậy $M\left(0; -\frac{4}{3}; 0\right)$.
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Trong $Oxyz$, cho tam giác $ABC$ có $A(1; 2; 0)$, $B(-1; 0; 2)$, $C(2; 3; 1)$. Tính góc $\widehat{BAC}$ (làm tròn đến hàng phần mười độ) và diện tích tam giác $ABC$ bằng tích vô hướng (không dùng tích có hướng).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính $\cos A$, đổi sang $\sin A$ rồi tính diện tích"}
+Tính hai vectơ xuất phát từ đỉnh $A$:
+$$\overrightarrow{AB} = (-2; -2; 2),\quad \overrightarrow{AC} = (1; 1; 1).$$
+Độ dài hai cạnh: $AB = \sqrt{4 + 4 + 4} = 2\sqrt{3}$, $AC = \sqrt{1 + 1 + 1} = \sqrt{3}$.
+Tích vô hướng: $\overrightarrow{AB} \cdot \overrightarrow{AC} = (-2)(1) + (-2)(1) + 2(1) = -2$.
+Suy ra:
+$$\cos\widehat{BAC} = \frac{\overrightarrow{AB}\cdot\overrightarrow{AC}}{AB \cdot AC} = \frac{-2}{2\sqrt{3}\cdot\sqrt{3}} = -\frac{1}{3} \Rightarrow \widehat{BAC} \approx 109{,}5^\circ.$$
+Từ $\sin^2 A + \cos^2 A = 1$ (với $\sin A > 0$), ta có $\sin\widehat{BAC} = \sqrt{1 - \frac{1}{9}} = \frac{2\sqrt{2}}{3}$.
+Diện tích tam giác $ABC$:
+$$S_{\triangle ABC} = \frac{1}{2} AB \cdot AC \cdot \sin\widehat{BAC} = \frac{1}{2} \cdot 2\sqrt{3} \cdot \sqrt{3} \cdot \frac{2\sqrt{2}}{3} = 2\sqrt{2}.$$
+::
+::method-tab{title="Góc nhìn 2: Công thức diện tích trực tiếp theo tích vô hướng"}
+Thay vì đi vòng qua $\sin A$, rút gọn trực tiếp $\frac{1}{2} AB \cdot AC \sqrt{1 - \cos^2 A}$ ta có công thức tính diện tích rất gọn cho Chương 2:
+$$S_{\triangle ABC} = \frac{1}{2}\sqrt{|\overrightarrow{AB}|^2|\overrightarrow{AC}|^2 - (\overrightarrow{AB}\cdot\overrightarrow{AC})^2}.$$
+Thay số: $|\overrightarrow{AB}|^2 = 12$, $|\overrightarrow{AC}|^2 = 3$, $\overrightarrow{AB}\cdot\overrightarrow{AC} = -2$:
+$$S_{\triangle ABC} = \frac{1}{2}\sqrt{12 \cdot 3 - (-2)^2} = \frac{1}{2}\sqrt{32} = 2\sqrt{2}.$$
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Mô hình hóa bài toán thực tế bằng hệ trục Oxyz" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đề thi GDPT 2018 rất chuộng các bài toán định vị radar, camera phòng học, máy bay hay drone trong không gian 3D. Điểm mấu chốt không nằm ở phép tính khó, mà nằm ở bước **dựng bản đồ tọa độ sạch sẽ từ mô tả tiếng Việt**.
+
+Em hãy đi qua đúng ba bước sau:
+1. **Đọc kỹ quy ước gốc và hướng ba trục:** trục $Ox$ chỉ hướng nào (thường là Đông hoặc Nam), trục $Oy$ chỉ hướng nào, trục $Oz$ là độ cao, và toàn bộ số liệu đã đổi về cùng một đơn vị (mét hay kilômét) chưa.
+2. **Ghi tọa độ các mốc cố định** và biểu diễn vị trí chuyển động thẳng đều theo thời gian $t$: $\vec{r}(t) = \vec{r}_0 + t\vec{v}$.
+3. **Dùng công thức khoảng cách và tích vô hướng** để trả lời câu hỏi về độ dài, góc nâng hay khoảng cách ngắn nhất.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Một căn phòng hình hộp chữ nhật dài $6\text{ m}$, rộng $4\text{ m}$, cao $3\text{ m}$. Chọn gốc $O(0; 0; 0)$ tại một góc sàn nhà, trục $Ox$ dọc theo chiều dài, $Oy$ dọc theo chiều rộng, $Oz$ hướng thẳng đứng lên trần. Một bóng đèn gắn ở tâm của trần nhà và một ổ cắm đặt trên tường ở góc đối diện trên sàn, cách mặt sàn $0{,}5\text{ m}$. Tìm tọa độ bóng đèn $L$, ổ cắm $P$ và độ dài đoạn dây thẳng nối từ $L$ đến $P$ (làm tròn đến hàng phần trăm mét).
+
+:::step-walkthrough
+::step{number="1" title="Xác định tọa độ hai điểm từ kích thước phòng"}
+Tâm trần nhà nằm ở nửa chiều dài ($3$), nửa chiều rộng ($2$) và sát trần ($3$), nên $L(3; 2; 3)$.
+Góc đối diện trên sàn có $(x; y) = (6; 4)$, cao hơn mặt sàn $0{,}5\text{ m}$ nên $P(6; 4; 0{,}5)$.
+::
+::step{number="2" title="Tính độ dài đoạn thẳng $LP$"}
+$\overrightarrow{LP} = (3; 2; -2{,}5)$.
+Độ dài dây nối: $LP = \sqrt{3^2 + 2^2 + (-2{,}5)^2} = \sqrt{9 + 4 + 6{,}25} = \sqrt{19{,}25} \approx 4{,}39\text{ m}$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trong không gian $Oxyz$ (đơn vị: km), mặt đất là $(Oxy)$, trục $Ox$ hướng Đông, $Oy$ hướng Bắc, $Oz$ thẳng đứng lên trời. Một máy bay cất cánh từ $O(0; 0; 0)$ bay thẳng đều; sau $1$ phút máy bay ở vị trí $A(6; 8; 1)$. Tính tốc độ bay của máy bay (km/h) và góc nâng của đường bay so với mặt đất (làm tròn đến hàng phần mười độ).
+
+:::step-walkthrough
+::step{number="1" title="Tính quãng đường trong 1 phút và đổi ra km/h"}
+Quãng đường bay trong $1$ phút là $OA = \sqrt{6^2 + 8^2 + 1^2} = \sqrt{101}\text{ km}$.
+Vì $1$ giờ bằng $60$ phút, tốc độ máy bay là $v = 60\sqrt{101} \approx 603{,}0\text{ km/h}$.
+::
+::step{number="2" title="Hạ hình chiếu xuống mặt đất để tìm góc nâng"}
+Hình chiếu vuông góc của $A(6; 8; 1)$ xuống mặt đất $(Oxy)$ là $H(6; 8; 0)$.
+Tam giác $OHA$ vuông tại $H$ có $OH = \sqrt{6^2 + 8^2} = 10\text{ km}$ và $HA = 1\text{ km}$.
+Góc nâng $\alpha = \widehat{AOH}$ thỏa $\tan\alpha = \frac{HA}{OH} = \frac{1}{10} \Rightarrow \alpha \approx 5{,}7^\circ$.
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Trong hệ tọa độ $Oxyz$ (đơn vị mét), hai drone xuất phát cùng lúc tại $t = 0$ (giây). Drone 1 xuất phát từ $A(0; 0; 20)$ với vectơ vận tốc $\vec{v}_1 = (3; 4; 0)$ (m/s). Drone 2 xuất phát từ $B(50; 0; 20)$ với vectơ vận tốc $\vec{v}_2 = (-1; 2; 1)$ (m/s). Tìm thời điểm $t$ để hai drone ở gần nhau nhất và tính khoảng cách ngắn nhất đó (làm tròn đến hàng phần mười mét).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Hàm khoảng cách theo thời gian $t$"}
+Tại thời điểm $t \ge 0$, tọa độ hai drone là:
+$$M_1(t) = (3t;\ 4t;\ 20),\qquad M_2(t) = (50 - t;\ 2t;\ 20 + t).$$
+Vectơ nối hai drone: $\overrightarrow{M_1 M_2}(t) = (50 - 4t;\ -2t;\ t)$.
+Bình phương khoảng cách giữa chúng là một tam thức bậc hai theo $t$:
+$$d^2(t) = (50 - 4t)^2 + (-2t)^2 + t^2 = 21t^2 - 400t + 2500.$$
+Tam thức bậc hai có $a = 21 > 0$ đạt giá trị nhỏ nhất tại đỉnh:
+$$t = \frac{400}{2 \cdot 21} = \frac{200}{21} \approx 9{,}5\text{ s}.$$
+Thay vào được $d_{\min}^2 = 2500 - \frac{400^2}{84} = \frac{12500}{21}$, suy ra $d_{\min} = \sqrt{\frac{12500}{21}} \approx 24{,}4\text{ m}$.
+::
+::method-tab{title="Góc nhìn 2: Hệ quy chiếu gắn với Drone 1"}
+Đứng trên Drone 1 nhìn sang Drone 2, ta thấy vị trí tương đối ban đầu là $\vec{r}_0 = \overrightarrow{AB} = (50; 0; 0)$ và vận tốc tương đối là $\vec{v}_{\text{rel}} = \vec{v}_2 - \vec{v}_1 = (-4; -2; 1)$.
+Drone 2 đi thẳng theo $\vec{r}(t) = \vec{r}_0 + t\vec{v}_{\text{rel}}$, nên khoảng cách tới gốc (Drone 1) ngắn nhất đúng lúc $\vec{r}(t) \perp \vec{v}_{\text{rel}}$:
+$$(\vec{r}_0 + t\vec{v}_{\text{rel}}) \cdot \vec{v}_{\text{rel}} = 0 \Leftrightarrow t = -\frac{\vec{r}_0 \cdot \vec{v}_{\text{rel}}}{|\vec{v}_{\text{rel}}|^2} = -\frac{50(-4)}{16 + 4 + 1} = \frac{200}{21}\text{ s}.$$
+Tại thời điểm đó, $\vec{r} = \frac{50}{21}(5; -8; 4) \Rightarrow d_{\min} = \frac{50}{21}\sqrt{25 + 64 + 16} = \frac{50\sqrt{105}}{21} \approx 24{,}4\text{ m}$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Tâm tỉ cự và cực trị độ dài vectơ" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi bài toán yêu cầu tìm điểm $M$ di động trên một trục hay mặt phẳng tọa độ để tổng các bình phương khoảng cách (như $MA^2 + MB^2$) hoặc độ dài tổng vectơ (như $|\overrightarrow{MA} + \overrightarrow{MB} + \overrightarrow{MC}|$) đạt giá trị nhỏ nhất, bí quyết nằm ở việc **gom tất cả các điểm cố định $A, B, C$ về một điểm cân bằng duy nhất** gọi là trọng tâm hoặc tâm tỉ cự $I$. Một khi biểu thức đã rút gọn chỉ còn dính tới đúng khoảng cách $MI$, bài toán quay về thao tác quen thuộc: **hạ hình chiếu vuông góc từ điểm cố định $I$ xuống trục hoặc mặt phẳng đang xét**.
+
+Còn khi gặp tổng khoảng cách không có bình phương như $MA + MB$ với $M$ chạy trên một đường thẳng cố định, em có thể "trải phẳng" hai nửa mặt phẳng chứa $A$ và $B$ quanh đường thẳng đó để biến bài toán không gian 3D thành đường nối thẳng giữa hai điểm trên một mặt phẳng duy nhất!
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Cho $A(1; 2; -3)$ và $B(5; -2; 1)$. Tìm tọa độ điểm $M$ thuộc mặt phẳng $(Oxy)$ sao cho $MA^2 + MB^2$ đạt giá trị nhỏ nhất.
+
+:::step-walkthrough
+::step{number="1" title="Chèn trung điểm $I$ của $AB$ để tách phần biến đổi"}
+Gọi $I(3; 0; -1)$ là trung điểm $AB$. Với mọi điểm $M$, theo công thức trung tuyến (hoặc tách $\overrightarrow{MA} = \overrightarrow{MI} + \overrightarrow{IA}$):
+$$MA^2 + MB^2 = 2MI^2 + \frac{AB^2}{2}.$$
+::
+::step{number="2" title="Hạ hình chiếu xuống $(Oxy)$"}
+Vì $AB^2$ không đổi, $MA^2 + MB^2$ nhỏ nhất khi $MI$ nhỏ nhất. Với $M \in (Oxy)$, điểm gần $I(3; 0; -1)$ nhất là hình chiếu vuông góc của $I$ lên $(Oxy)$, tức $M(3; 0; 0)$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Cho ba điểm $A(1; 2; 3)$, $B(-1; 0; 1)$, $C(3; 1; -1)$. Tìm tọa độ điểm $M$ thuộc mặt phẳng $(Oxy)$ sao cho $P = |\overrightarrow{MA} + \overrightarrow{MB} + \overrightarrow{MC}|$ đạt giá trị nhỏ nhất và tính giá trị nhỏ nhất đó.
+
+:::step-walkthrough
+::step{number="1" title="Gom ba vectơ về trọng tâm $G$ của tam giác $ABC$"}
+Trọng tâm $G$ của tam giác $ABC$ có tọa độ:
+$$G = \left(\frac{1 - 1 + 3}{3};\ \frac{2 + 0 + 1}{3};\ \frac{3 + 1 - 1}{3}\right) = (1; 1; 1).$$
+Vì $\overrightarrow{GA} + \overrightarrow{GB} + \overrightarrow{GC} = \vec{0}$, nên $\overrightarrow{MA} + \overrightarrow{MB} + \overrightarrow{MC} = 3\overrightarrow{MG}$, suy ra $P = 3MG$.
+::
+::step{number="2" title="Chiếu trọng tâm $G$ lên $(Oxy)$"}
+$MG$ nhỏ nhất khi $M$ là hình chiếu vuông góc của $G(1; 1; 1)$ xuống $(Oxy)$, tức $M(1; 1; 0)$. Khi đó $MG_{\min} = 1$, nên $P_{\min} = 3 \cdot 1 = 3$.
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Trên mặt đất phẳng gắn hệ trục tọa độ (mặt đất là mặt phẳng $z = 0$, đơn vị là mét), hai trạm phát tín hiệu đặt trên đỉnh hai cột tại $A(10; 20; 15)$ và $B(40; 60; 25)$. Một cảm biến $M$ chạy dọc theo rãnh thẳng trên trục $Ox$ sao cho tổng độ dài $MA + MB$ đạt giá trị nhỏ nhất. Tìm hoành độ của $M$ và giá trị nhỏ nhất của $MA + MB$ (làm tròn đến hàng phần mười).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đưa về 2D bằng bất đẳng thức vectơ Minkowski"}
+Vì $M \in Ox$, gọi $M(x; 0; 0)$. Ta viết trực tiếp hai độ dài:
+$$MA = \sqrt{(x - 10)^2 + 20^2 + 15^2} = \sqrt{(x - 10)^2 + 25^2},$$
+$$MB = \sqrt{(x - 40)^2 + 60^2 + 25^2} = \sqrt{(40 - x)^2 + 65^2}.$$
+Chọn hai vectơ phẳng $\vec{u} = (x - 10; 25)$ và $\vec{v} = (40 - x; 65)$ sao cho khi cộng lại triệt tiêu biến $x$:
+$$MA + MB = |\vec{u}| + |\vec{v}| \ge |\vec{u} + \vec{v}| = \sqrt{30^2 + 90^2} = \sqrt{9000} = 30\sqrt{10} \approx 94{,}9\text{ m}.$$
+Dấu bằng xảy ra khi $\vec{u}$ và $\vec{v}$ cùng hướng ($10 \le x \le 40$):
+$$\frac{x - 10}{25} = \frac{40 - x}{65} \Leftrightarrow 65(x - 10) = 25(40 - x) \Leftrightarrow 90x = 1650 \Leftrightarrow x = \frac{55}{3} \approx 18{,}3\text{ m}.$$
+::
+::method-tab{title="Góc nhìn 2: Trải phẳng hai mặt phẳng quanh trục $Ox$"}
+Khoảng cách từ $A$ đến trục $Ox$ là $d_1 = \sqrt{20^2 + 15^2} = 25$ (chân vuông góc $H_1(10; 0; 0)$).
+Khoảng cách từ $B$ đến trục $Ox$ là $d_2 = \sqrt{60^2 + 25^2} = 65$ (chân vuông góc $H_2(40; 0; 0)$).
+Quay mặt phẳng $(Ox, A)$ và $(Ox, B)$ quanh trục $Ox$ để mở phẳng hai bên về khác phía của $Ox$ thành $A'$ và $B'$. Độ dài $MA$ và $MB$ không đổi nên $MA' + MB'$ ngắn nhất khi $M$ là giao điểm của đoạn $A'B'$ với $Ox$.
+Theo định lý Talet trong hai tam giác vuông đồng dạng $\triangle MH_1A' \sim \triangle MH_2B'$:
+$$\frac{MH_1}{MH_2} = \frac{25}{65} = \frac{5}{13} \Rightarrow x_M = 10 + (40 - 10) \cdot \frac{5}{5 + 13} = \frac{55}{3} \approx 18{,}3\text{ m},$$
+và $(MA + MB)_{\min} = \sqrt{30^2 + (25 + 65)^2} = 30\sqrt{10} \approx 94{,}9\text{ m}$.
+::
+:::
+
+::::
+:::::
 
 ---
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-### Bài toán mẫu mức VDC (Bài toán thực tế kết hợp cực trị tổng khoảng cách trên mặt phẳng tọa độ)
+Học $Oxyz$ ít khi kẹt ở công thức khó, mà hay trượt ở dấu trừ, thứ tự đỉnh hoặc đơn vị đo. Em kiểm tra ba điểm này trước khi bấm máy nộp bài.
 
-**Đề bài.** Trên một mặt đất phẳng gắn hệ trục tọa độ $Oxy$ (mặt đất là mặt phẳng $z = 0$, đơn vị là mét), có hai trạm phát tín hiệu đặt trên đỉnh hai cột tại $A(10; 20; 15)$ và $B(40; 60; 25)$. Một cảm biến di động $M$ chạy trên một rãnh thẳng dọc theo trục $Ox$ sao cho tổng độ dài hai đoạn nối $MA + MB$ đạt giá trị nhỏ nhất. Tìm hoành độ của điểm $M$ và giá trị nhỏ nhất của $MA + MB$ (làm tròn đến hàng phần mười).
+::trap-alert{title="Vướng 1: Ghi thiếu số $0$ khi vectơ khuyết một thành phần"}
+Với $\vec{a} = 3\vec{i} - 2\vec{k}$, rất nhiều bạn đọc nhanh thành $(3; -2; 0)$ thay vì $(3; 0; -2)$. Tương tự, khi chiếu $M(1; -2; 3)$ lên mặt $(Oxz)$ hay đối xứng qua trục $Oy$, sự nhầm lẫn giữa giữ nguyên thành phần nào và đổi dấu thành phần nào xảy ra rất nhiều. Cách tự kiểm tra nhanh: luôn viết nháp ba chữ $x, y, z$ ra theo cột, thành phần nào không thấy mặt trong biểu thức thì điền $0$ (khi viết vectơ hoặc chiếu), hoặc đổi dấu (khi lấy đối xứng).
+::
 
-### Cách 1. Phương pháp chuẩn tự luận (khai triển đại số kết hợp đạo hàm hoặc bất đẳng thức Minkowski)
+::trap-alert{title="Vướng 2: Đọc sai góc giữa hai vectơ chưa chập gốc và sai thứ tự đỉnh hình bình hành"}
+Trong tam giác đều $ABC$, góc giữa hai vectơ $\overrightarrow{AB}$ và $\overrightarrow{BC}$ là $120^\circ$, không phải $60^\circ$, vì ngọn $B$ của vectơ đầu chạm vào gốc $B$ của vectơ sau. Tương tự, hình bình hành $ABCD$ phải viết $\overrightarrow{AB} = \overrightarrow{DC}$ chứ không phải $\overrightarrow{CD}$. Cách tự kiểm tra 2 giây: vẽ nhanh 4 đỉnh theo chiều kim đồng hồ để thấy hai mũi tên đi cùng chiều.
+::
 
-1. Vì $M \in Ox$, gọi $M(x; 0; 0)$. Ta tính trực tiếp độ dài hai đoạn thẳng:
-   $$MA = \sqrt{(x - 10)^2 + 20^2 + 15^2} = \sqrt{(x - 10)^2 + 25^2}$$
-   $$MB = \sqrt{(x - 40)^2 + 60^2 + 25^2} = \sqrt{(x - 40)^2 + 65^2}$$
-2. Đưa hai điểm về cùng mặt phẳng giả lập chứa trục $Ox$: đặt $f(x) = \sqrt{(x - 10)^2 + 25^2} + \sqrt{(40 - x)^2 + 65^2}$.
-3. Áp dụng bất đẳng thức vectơ (Minkowski) cho $\vec{u} = (x - 10; 25)$ và $\vec{v} = (40 - x; 65)$:
-   $$f(x) = |\vec{u}| + |\vec{v}| \ge |\vec{u} + \vec{v}| = \sqrt{30^2 + 90^2} = \sqrt{9000} = 30\sqrt{10} \approx 94{,}9\text{ m}$$
-4. Dấu bằng xảy ra khi $\vec{u}$ và $\vec{v}$ cùng hướng, tức $\frac{x - 10}{25} = \frac{40 - x}{65}$ với $10 \le x \le 40$. Giải phương trình tuyến tính được $65(x - 10) = 25(40 - x) \Leftrightarrow 90x = 1650 \Leftrightarrow x = \frac{55}{3} \approx 18{,}3\text{ m}$.
-
-- **Khi nào dùng.** Dùng cho mọi bài tối ưu $MA + MB$ khi $M$ chạy trên một trục tọa độ (cách này vượt trội hơn lấy đạo hàm trực tiếp vì không phải bình phương khử căn bậc hai rắc rối).
-- **Ưu điểm.** Biến bài toán không gian 3D thành bài toán 2D chỉ trong hai dòng nhờ gộp $\sqrt{y_A^2 + z_A^2} = d(A, Ox)$.
-- **Giới hạn dễ sai.** Học sinh hay đặt nhầm $\vec{v} = (x - 40; 65)$ thay vì $(40 - x; 65)$ làm triệt tiêu sai biến $x$.
-
-### Cách 2. Kỹ thuật trải phẳng (quay quanh trục $Ox$) trực quan
-
-1. Xét mặt phẳng $(Ox, A)$ và mặt phẳng $(Ox, B)$. Khoảng cách từ $A$ đến trục $Ox$ là $d_1 = \sqrt{20^2 + 15^2} = 25$ (chân đường vuông góc là $H_1(10; 0; 0)$). Khoảng cách từ $B$ đến trục $Ox$ là $d_2 = \sqrt{60^2 + 25^2} = 65$ (chân đường vuông góc là $H_2(40; 0; 0)$).
-2. Quay mặt phẳng $(Ox, A)$ và $(Ox, B)$ quanh trục $Ox$ sao cho chúng mở ra thành một mặt phẳng duy nhất với $A'$ và $B'$ nằm khác phía đối với đường thẳng $Ox$.
-3. Khi quay quanh $Ox$, độ dài $MA$ và $MB$ hoàn toàn không đổi. Tổng $MA' + MB'$ nhỏ nhất khi $M$ là giao điểm của đoạn $A'B'$ với trục $Ox$.
-4. Theo định lý Talet trong hai tam giác vuông đồng dạng $\triangle MH_1A' \sim \triangle MH_2B'$, ta có $\frac{MH_1}{MH_2} = \frac{d_1}{d_2} = \frac{25}{65} = \frac{5}{13}$.
-5. Chia đoạn $H_1H_2 = 40 - 10 = 30$ theo tỉ số $5 : 13$, ta có ngay $x_M = 10 + 30 \cdot \frac{5}{5+13} = 10 + \frac{25}{3} = \frac{55}{3}$. Và $(MA+MB)_{\min} = \sqrt{30^2 + (25+65)^2} = 30\sqrt{10}$.
-
-- **Khi nào dùng.** Dùng khi cần tư duy hình học cực nhanh trong phòng thi trắc nghiệm hoặc giải bài toán có dây dẫn vắt qua cạnh một hình hộp.
-- **Ưu điểm.** Không cần nhớ bất đẳng thức Minkowski, chỉ dùng định lý Pythagoras và tỉ số Talet lớp 8, tính nhẩm ra ngay trong 30 giây.
-- **Giới hạn dễ sai.** Chỉ áp dụng trực tiếp khi $M$ chạy trên một đường thẳng cố định; nếu $M$ chạy trên một mặt phẳng thì dùng phép đối xứng qua mặt phẳng thay cho phép quay quanh trục.
-
-### Cách 3. Kiểm chứng bằng Casio (`TABLE` và đạo hàm số `d/dx`)
-
-1. Nhập hàm $f(x) = \sqrt{(x - 10)^2 + 625} + \sqrt{(x - 40)^2 + 4225}$ vào chế độ `TABLE` (`MENU 8`) trên đoạn $[10; 40]$ với `Step = 2`. Thấy giá trị nhỏ nhất nằm quanh $x = 18$, giá trị xấp xỉ $94{,}87$.
-2. Chuyển sang chế độ tính toán thường (`MENU 1`), dùng phím giải phương trình `SHIFT CALC` (`SOLVE`) cho phương trình đạo hàm bằng $0$: nhập $\frac{d}{dx}(f(x))\big|_{x=X} = 0$ với giá trị khởi tạo `X = 18`. Máy trả về $X = 18{,}33333333$, khớp đúng $\frac{55}{3}$.
-3. Thay `Ans` vào $f(x)$ được $94{,}86832981$, làm tròn đến hàng phần mười là $94{,}9$.
-
-- **Khi nào dùng.** Dùng để kiểm chứng chắc chắn đáp số thập phân ở Phần III Trả lời ngắn và phát hiện lỗi cộng nhầm $25^2 + 65^2$.
-- **Ưu điểm.** Tốc độ cao, miễn nhiễm với sai sót đại số.
-- **Giới hạn dễ sai.** Lệnh `SOLVE` kết hợp `d/dx` có thể chạy chậm (5 đến 8 giây) nếu chọn giá trị khởi tạo quá xa nghiệm hoặc hàm có nhiều biến phức tạp.
+::trap-alert{title="Vướng 3: Quên đổi đơn vị km và m hoặc để máy tính ở chế độ Radian"}
+Bài toán radar và máy bay hay cho độ cao theo mét ($10\,000\text{ m}$) nhưng tọa độ mặt đất theo kilômét ($5\text{ km}$). Ngoài ra, khi bấm $\arccos$ tìm góc bằng độ ở Phần III, nếu máy tính đang ở chữ `R` (Radian) sẽ ra `1,05` thay vì `60` độ. Luôn nhìn chữ `D` nhỏ trên mép màn hình Casio trước khi bấm góc.
+::
 
 ---
 
-## 4. Các bẫy đề thi kinh điển
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
 
-### Bẫy trong Phần II (Đúng/Sai)
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng bài giảng tương tác cho Chương 2:
 
-1. **Bẫy thứ tự đỉnh hình bình hành $ABCD$.** Mệnh đề hỏi tọa độ đỉnh $D$ của hình bình hành $ABCD$, học sinh lấy $\overrightarrow{AB} = \overrightarrow{CD}$ thay vì $\overrightarrow{AB} = \overrightarrow{DC}$ (hoặc $\overrightarrow{AD} = \overrightarrow{BC}$), dẫn đến lệch dấu toàn bộ tọa độ điểm $D$.
-2. **Bẫy khuyết thành phần vectơ đơn vị.** Cho $\vec{a} = 3\vec{i} - 2\vec{k}$, học sinh đọc vội thành $(3; -2; 0)$ thay vì $(3; 0; -2)$. Đây là lỗi sai phổ biến nhất ở ý a (mức NB) của Phần II.
-3. **Bẫy dấu trừ của phép lấy góc giữa hai vectơ so với góc giữa hai đường thẳng.** Hai vectơ $\overrightarrow{AB}$ và $\overrightarrow{BC}$ trong tam giác đều $ABC$ có góc bằng $120^\circ$, không phải $60^\circ$, vì gốc của chúng chưa chập nhau ($\overrightarrow{AB} = -\overrightarrow{BA}$). Do đó $\overrightarrow{AB} \cdot \overrightarrow{BC} = -a^2/2$ (mang dấu âm).
-4. **Bẫy hướng địa lý Đông, Tây, Nam, Bắc trong bài toán thực tế.** Đề quy ước trục $Ox$ hướng về phía Đông, trục $Oy$ hướng về phía Bắc, một máy bay bay theo hướng Tây Nam hợp với phương Tây góc $30^\circ$. Học sinh dễ lấy sai dấu âm cho cả $x$ và $y$, hoặc nhầm $\sin$ và $\cos$ của góc phương vị.
-5. **Bẫy nhầm công thức đối xứng và hình chiếu.** Điểm đối xứng của $M(1; -2; 3)$ qua trục $Oy$ là $M'(-1; -2; -3)$ (đổi dấu $x$ và $z$), nhưng học sinh thường nhầm với đối xứng qua mặt phẳng $(Oxz)$ nên chỉ đổi dấu $y$.
+### Khối Markdown và tương tác cần hỗ trợ
 
-### Bẫy trong Phần III (Trả lời ngắn)
-
-1. **Bẫy đơn vị góc (độ so với radian) khi tính góc giữa hai vectơ.** Máy tính đang ở chế độ Radian (`R`) khi bấm $\arccos$, dẫn đến điền đáp số `1,05` thay vì `60` độ.
-2. **Bẫy làm tròn quá sớm ở bước trung gian trong bài toán tọa độ máy bay hoặc lực căng dây.** Nếu làm tròn tọa độ trung gian ở bước 1 đến 1 chữ số thập phân rồi mới tính khoảng cách ở bước 2, kết quả cuối có thể lệch $0{,}1$ và bị tính sai hoàn toàn trên phiếu chấm tự động.
-3. **Bẫy quên đổi đơn vị km và m.** Độ cao máy bay cho bằng $10\text{ km}$ nhưng khoảng cách mặt đất cho bằng $5000\text{ m}$ (hoặc ngược lại).
-
----
-
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
-
-1. **Khối khởi động chuyển chiều 2D sang 3D.** Đặt hai bảng công thức song song $Oxy$ (lớp 10) và $Oxyz$ (lớp 12) để học sinh thấy 90% công thức chỉ là thêm một cột tọa độ $z$, giảm ngay cảm giác choáng ngợp công thức mới.
-2. **Hình ảnh 3D xoay được kèm đường gióng tọa độ.** Mỗi khi định nghĩa tọa độ điểm $M(x_0; y_0; z_0)$, phải hiển thị hộp chữ nhật gióng vuông góc xuống $H(x_0; y_0; 0) \in (Oxy)$ và sang ba trục để học sinh hình dung rõ ý nghĩa hình học.
-3. **Thẻ "Mẹo nhớ hình chiếu và đối xứng trong 10 giây".** Gom 6 công thức hình chiếu và 7 công thức đối xứng (qua gốc $O$, 3 trục, 3 mặt phẳng) vào đúng một bảng quy tắc "Giữ nguyên phần được nhắc tên".
-4. **Quy trình 4 bước giải bài toán thực tế gắn trục $Oxyz$.** Chuẩn hóa thành bốn bước bắt buộc gồm: (1) Đọc kỹ quy ước trục và đơn vị, (2) Ghi tọa độ các mốc cố định, (3) Viết phương trình vectơ (cân bằng lực hoặc chuyển động $\vec{r}(t) = \vec{r}_0 + t\vec{v}$), (4) Tính đại lượng yêu cầu và kiểm tra đơn vị.
-5. **Khung so sánh Vectơ thuần túy so với Tọa độ hóa.** Với cùng một hình lập phương hoặc hình hộp chữ nhật, cho thấy khi nào quy tắc hình hộp nhanh hơn và khi nào gắn trục $Oxyz$ giúp giải bài trong một phép nhân vô hướng.
-
----
-
-## 6. Các khối Markdown Render cần hỗ trợ
-
-### Khối đã có sẵn trong Ahademy
-
-- `StemMarkdownRenderer.tsx`: hỗ trợ `\vec{u}`, `\vec{i}`, `\vec{j}`, `\vec{k}`, `\cdot`, `\perp`, `\parallel`, `\sqrt`, `\frac`, góc `\angle`, độ `^\circ`.
-- Fence `math-3d` (`packages/domain/src/stem-blocks.ts`): đã có sẵn preset `axes_oxyz`, `pyramid_sabcd`, `tetrahedron_sabc`, `prism_abca1b1c1` và khung dây `vertices` kèm `edges` nét liền hoặc nét đứt.
-- `ComarkMarkdownRenderer.tsx`: bảng GFM để so sánh $Oxy$ với $Oxyz$, các callout `warning` và `tip`.
-
-### Khối cần xây mới hoặc nâng cấp (kèm đề xuất cú pháp)
-
-#### 1. Nâng cấp parser LaTeX hỗ trợ `\overrightarrow{AB}` và `\widehat{(\vec{u}, \vec{v})}` [Ưu tiên P0, nâng cấp]
-
-Kiểm tra thực tế tại `packages/ui/src/stem/stem-math-tokens.ts` (dòng 336) cho thấy parser hiện chỉ chuẩn hóa `\vec{u}` cho 1 ký tự, chưa hỗ trợ mũi tên dài `\overrightarrow{AB}` cho vectơ nối hai điểm và dấu mũ góc rộng `\widehat{(\vec{u}, \vec{v})}`. Đây là ký hiệu xuất hiện dày đặc nhất trong Chương 2 và Chương 5.
-
-#### 2. Nâng cấp `math-3d` v2 cho vectơ 3D, hình hộp gióng tọa độ và cung góc [Ưu tiên P0, nâng cấp]
-
-`Math3DBlockSpec` hiện tại chỉ vẽ được đoạn thẳng nối hai đỉnh, chưa có đầu mũi tên vectơ, chưa vẽ được đường gióng hình chiếu tự động xuống mặt phẳng $(Oxy)$, và chưa vẽ được cung góc giữa hai vectơ trong không gian.
+- **Đã có sẵn:** `StemMarkdownRenderer.tsx` hỗ trợ `\vec{u}`, `\vec{i}`, `\vec{j}`, `\vec{k}`, `\cdot`, `\perp`, `\parallel`, `\sqrt`, `\frac`, `\angle`, `^\circ`; `math-3d` có các preset `axes_oxyz`, `pyramid_sabcd`, `tetrahedron_sabc`, `prism_abca1b1c1`; `ComarkMarkdownRenderer.tsx` hỗ trợ bảng GFM so sánh $Oxy$ với $Oxyz$.
+- **Nâng cấp parser LaTeX (P0):** Bổ sung `\overrightarrow{AB}` và `\widehat{(\vec{u}, \vec{v})}` trong `packages/ui/src/stem/stem-math-tokens.ts` (hiện chỉ chuẩn hóa `\vec{u}` 1 ký tự).
+- **Khối mới đề xuất (`math-3d` v2, `OxyzCoordinateExplorerLab`, `::casio-steps`):**
 
 ````markdown
 ```math-3d
@@ -201,27 +361,15 @@ Kiểm tra thực tế tại `packages/ui/src/stem/stem-math-tokens.ts` (dòng 3
 ```
 ````
 
-#### 3. Khối Interactive Lab `OxyzCoordinateExplorerLab` [Ưu tiên P1, xây mới]
-
-Cho phép học sinh kéo ba thanh trượt $x, y, z$ để di chuyển điểm $M(x; y; z)$ trong hệ trục 3D, bật hoặc tắt phép chiếu lên từng trục và mặt phẳng tọa độ, và quan sát phép cộng hai vectơ theo quy tắc hình hộp thay đổi trực tiếp.
-
-#### 4. Khối MDC `::casio-vector-ops` [Ưu tiên P1, xây mới]
-
-Trình bày trực quan thao tác chế độ `VECTOR` (`MENU 5`) trên Casio fx-580VN X và fx-880BTG (nhập 3 chiều `Dim = 3`, bấm `OPTN -> Dot Product` tính tích vô hướng, `Angle` tính góc giữa hai vectơ, `Abs` tính độ dài vectơ) nhằm loại bỏ lỗi tính nhẩm sai dấu.
-
 ````markdown
-::casio-steps{model="fx-580VNX" mode="VECTOR"}
+::casio-steps{model="fx-580VN X" title="Tính tích vô hướng và góc bằng chế độ VECTOR"}
 - Bấm `MENU` `5` chọn `1: Define Vector` -> `1: VctA` -> chọn kích thước `3`.
 - Nhập tọa độ $\vec{u} = (2; -1; 3)$, lặp lại với `VctB`.
-- Bấm `AC`, sau đó `OPTN` -> mũi tên xuống -> `2: Dot Product` để tính `VctA · VctB` hoặc `3: Angle` để tính góc giữa hai vectơ.
+- Bấm `AC`, sau đó `OPTN` -> mũi tên xuống -> `2: Dot Product` tính `VctA · VctB` hoặc `3: Angle` tính góc giữa hai vectơ.
 ::
 ````
 
----
-
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi
-
-### Ma trận phân bổ kho bài tập tương tự
+### Ma trận bài tập và liên kết đề thi
 
 | Mã phân dạng | Số bài mẫu đề xuất | Mức độ | Dạng câu hỏi tương ứng |
 | --- | --- | --- | --- |
@@ -231,18 +379,11 @@ Trình bày trực quan thao tác chế độ `VECTOR` (`MENU 5`) trên Casio fx
 | `M12-C2-D4` (Mô hình hóa 3D thực tế) | 10 bài (2 TH, 5 VD, 3 VDC) | TH đến VDC | Phần II, Phần III |
 | `M12-C2-D5` (Cực trị tọa độ cơ bản) | 8 bài (4 VD, 4 VDC) | VD đến VDC | Phần III |
 
-### Liên kết đề thi THPT và ĐGNL
+- **THPT 2025, HSA, V-ACT và TSA:** Các bài mô hình hóa 3D (radar không lưu, cáp treo, camera phòng học, tổng hợp lực 3D) xuất hiện trực tiếp ngay từ Chương 2 trong Phần II và Phần III, không cần đợi đến Chương 5.
 
-- **Đề THPT Quốc gia 2025 và đề minh họa của Bộ GD&ĐT.** Nhóm câu hỏi mô hình hóa 3D (như radar kiểm soát không lưu theo dõi máy bay, hệ thống cáp treo, camera giám sát trong phòng hình hộp) xuất hiện trực tiếp trong Phần II Đúng/Sai và Phần III Trả lời ngắn ngay từ Chương 2, không cần đợi đến phương trình mặt phẳng hay mặt cầu.
-- **ĐGNL HSA và V-ACT.** Thường ghép bài toán tổng hợp lực vật lý 3D (ba sợi dây treo vật nặng, kéo tàu thủy) vào phần Tư duy định lượng, đòi hỏi chuyển nhanh từ góc nghiêng sang tọa độ vectơ lực.
-- **Đánh giá tư duy TSA.** Ưa thích các câu hỏi trắc nghiệm về quy tắc hình hộp, biểu diễn một vectơ theo bộ ba cạnh tứ diện, và kiểm tra tính đồng phẳng của bốn điểm.
+### Điểm mù kỹ thuật cần lưu ý
 
----
-
-## 8. Những điểm có thể đang bỏ sót (Blind Spots)
-
-1. **Học sinh bị ảo giác thị giác trên hình vẽ 3D phẳng tĩnh.** Trên giấy hoặc màn hình phẳng, ba trục $Ox, Oy, Oz$ vẽ góc $135^\circ$ và $90^\circ$ khiến nhiều học sinh nhìn điểm $M(2; 2; 2)$ trông giống như nằm ngay trên trục $Oz$. Nếu block `math-3d` không cho kéo xoay góc nhìn bằng ngón tay hoặc chuột (`interactiveOrbit`), học sinh yếu hình học không gian vẫn không cảm nhận được độ sâu.
-2. **Đứt gãy ký hiệu giữa Chương 2 và Chương 5 về tích có hướng.** Nhiều tài liệu luyện thi dạy học sinh dùng ngay tích có hướng trong Chương 2 để tính diện tích tam giác, trong khi SGK GDPT 2018 đến Chương 5 mới giới thiệu. Bài học Chương 2 trên Ahademy cần dạy cách tính diện tích bằng tích vô hướng làm chuẩn, đồng thời đặt một thẻ gợi ý mở rộng sang tích có hướng (khi học sinh ôn thi tổng hợp cuối năm).
-3. **Thiếu chuẩn hóa bài toán chuyển đổi hướng địa lý (La bàn) sang hệ $Oxyz$.** Học sinh rất lúng túng khi đề bài không vẽ sẵn trục mà mô tả bằng lời kiểu "hướng Đông Bắc lệch Bắc $30^\circ$, bay lên hợp phương ngang góc $15^\circ$". Cần có một bảng quy đổi góc phương vị và góc nâng sang vectơ chỉ phương đơn vị $\vec{u} = (\cos\beta\cos\alpha; \cos\beta\sin\alpha; \sin\beta)$.
-4. **Cơ chế phân biệt dấu `,` thập phân với dấu `;` ngăn cách tọa độ.** Trong Toán Việt Nam, tọa độ điểm bắt buộc viết dấu chấm phẩy $M(1{,}5; -2; 3{,}2)$ để không nhầm với dấu phẩy thập phân. Nhiều công cụ sinh đề tự động bằng tiếng Anh viết `M(1.5, -2, 3.2)` gây rối mắt cho học sinh lớp 12. Cần thống nhất quy chuẩn định dạng tọa độ dùng dấu `;` trong toàn bộ nội dung tiếng Việt trên Ahademy.
-5. **Tác động của thao tác xoay 3D lên cuộn trang trên thiết bị di động.** Nếu canvas `math-3d` bắt toàn bộ sự kiện chạm (`touch-action: none`) mà chiếm hết chiều ngang màn hình điện thoại, học sinh sẽ bị kẹt không thể cuộn bài học xuống dưới. Cần cơ chế khóa tương tác 3D mặc định với nút "Chạm để xoay 3D" hoặc chừa vùng đệm cuộn rõ ràng.
+1. **Ảo giác thị giác trên hình vẽ 3D phẳng tĩnh:** Cần cho phép xoay tương tác `interactiveOrbit` trên `math-3d` nhưng mặc định khóa cuộn (`Chạm để xoay 3D`) trên màn hình 375px để không kẹt thao tác vuốt đọc trang.
+2. **Đứt gãy ký hiệu tích có hướng giữa Chương 2 và Chương 5:** Trong Chương 2 phải dạy diện tích tam giác bằng tích vô hướng làm chuẩn GDPT 2018, chỉ gắn thẻ gợi ý mở rộng sang tích có hướng khi ôn tổng hợp cuối năm.
+3. **Chuẩn hóa đổi hướng la bàn địa lý:** Cung cấp bảng quy đổi góc phương vị $\alpha$ và góc nâng $\beta$ sang vectơ đơn vị $\vec{u} = (\cos\beta\cos\alpha; \cos\beta\sin\alpha; \sin\beta)$.
+4. **Quy chuẩn dấu chấm phẩy `;`:** Tọa độ tiếng Việt luôn dùng dấu chấm phẩy $M(1{,}5; -2; 3{,}2)$ để tránh nhầm với dấu phẩy thập phân.

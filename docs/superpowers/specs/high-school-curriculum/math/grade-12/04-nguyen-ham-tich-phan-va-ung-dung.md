@@ -23,318 +23,395 @@ unlocks:
   - university-calculus-1-differential-equations
 ---
 
-# Chương 4. Nguyên hàm, tích phân và ứng dụng
+# Chương 4: Nguyên hàm, tích phân và ứng dụng
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Tua ngược cuộn phim để cộng dồn các khoảnh khắc
 
-### Trực giác cốt lõi và cách giải thích đơn giản (ELI5)
+Nếu đạo hàm ở Chương 1 giống như việc em bấm tạm dừng một đoạn phim và phóng to đúng một khoảnh khắc để xem chiếc xe đang chạy nhanh cỡ nào ($v(t) = s'(t)$), thì nguyên hàm và tích phân là phép **tua ngược cuộn phim để cộng dồn toàn bộ các khoảnh khắc đó lại**: biết vận tốc $v(t)$ ở từng giây, tính xem chiếc xe đã đi được tổng cộng bao nhiêu mét.
 
-Nếu đạo hàm ở Chương 1 là phép **phóng to một khoảnh khắc** để xem vật đang chạy nhanh cỡ nào (từ quãng đường $s(t)$ tìm ra vận tốc tức thời $v(t) = s'(t)$), thì nguyên hàm và tích phân là phép **tua ngược cuộn phim để cộng dồn các khoảnh khắc** (biết vận tốc $v(t)$ tại mọi giây, tính lại tổng quãng đường đã đi).
+Chỉ cần giữ đúng ba hình ảnh sau là em đã nắm trọn mạch kiến thức của cả Chương 4:
 
-- **Nguyên hàm** trả lời câu hỏi: "Hàm nào có đạo hàm bằng $f(x)$?". Vì đạo hàm của mọi hằng số $C$ đều bằng $0$, họ nguyên hàm $F(x) + C$ biểu diễn cả một gia đình các đường cong giống hệt nhau nhưng tịnh tiến lên xuống theo phương thẳng đứng. Chỉ cần biết thêm một điểm đi qua (điều kiện đầu $F(x_0) = y_0$) là chốt được duy nhất một đường cong.
-- **Tích phân xác định** $\int_a^b f(x)\,dx$ có bản chất hình học là **diện tích có dấu** giữa đường cong $y = f(x)$ và trục hoành trên đoạn $[a; b]$ (phần nằm trên $Ox$ mang dấu dương, phần nằm dưới $Ox$ mang dấu âm). Ta xấp xỉ diện tích đó bằng tổng diện tích $n$ hình chữ nhật siêu mỏng (tổng Riemann $\sum f(x_i^*)\Delta x$) rồi cho bề rộng $\Delta x \to 0$.
-- **Công thức Newton-Leibniz** $\int_a^b f(x)\,dx = F(b) - F(a)$ là cầu nối kỳ diệu nhất của giải tích: thay vì phải cộng vô hạn lát cắt siêu mỏng, ta chỉ cần tìm một nguyên hàm $F(x)$ rồi lấy hiệu giá trị tại hai đầu mút.
+- **Nguyên hàm ($F(x) + C$):** trả lời câu hỏi "Hàm nào có đạo hàm bằng $f(x)$?". Vì đạo hàm của mọi hằng số $C$ đều bằng $0$, họ nguyên hàm $F(x) + C$ giống như cả một chồng đường cong giống hệt nhau trượt lên xuống theo chiều dọc. Chỉ cần biết thêm một điểm đi qua (ví dụ $F(1) = 3$), em chốt ngay được đúng một đường cong duy nhất.
+- **Tích phân xác định ($\int_a^b f(x)\,dx$):** có ý nghĩa hình học là **diện tích có dấu** kẹp giữa đường cong $y = f(x)$ và trục hoành từ $a$ đến $b$ (phần nằm trên $Ox$ tính cộng, phần nằm dưới $Ox$ tính trừ). Ta hình dung việc cắt miền cong đó thành thật nhiều hình chữ nhật mỏng dính rồi cộng lại.
+- **Công thức Newton-Leibniz ($\int_a^b f(x)\,dx = F(b) - F(a)$):** cây cầu thần kỳ giúp em không phải cộng vô hạn hình chữ nhật mỏng, mà chỉ cần tìm một nguyên hàm $F(x)$ rồi trừ giá trị tại hai đầu mút.
 
-### Câu chuyện mở đầu thực tế
+Trong GDPT 2018, phần kiến thức **Chuẩn bắt buộc** tập trung rất gọn vào bảng nguyên hàm cơ bản, biến đổi đại số và lượng giác sơ cấp, cùng các ứng dụng tính diện tích, thể tích và bài toán chuyển động thực tế. Riêng hai kỹ thuật Đổi biến, Từng phần (Múa cột) và hàm ẩn được tách riêng thành phần **Mở rộng nâng cao** cho mục tiêu điểm 8,5 đến 10 và các kỳ thi đánh giá năng lực.
 
-Một kiến trúc sư thiết kế cổng chào hình parabol rộng $8\text{ m}$, cao $4\text{ m}$ và cần dán kính màu toàn bộ mặt cổng, đồng thời đặt một chiếc bồn chứa nhiên liệu nằm ngang có mặt cắt là parabol quay quanh trục để ước tính số lít xăng còn lại theo chiều cao thước đo. Những hình cong này không thể dùng công thức diện tích hình chữ nhật hay thể tích hình hộp. Tích phân cắt các hình cong thành vô số lát thẳng hoặc lát đĩa siêu mỏng rồi cộng lại, giải quyết trọn vẹn bài toán chỉ bằng vài dòng tính toán.
-
-### Phân định rành mạch Chuẩn SGK GDPT 2018 và Mở rộng nâng cao (VD và VDC)
-
-Một điểm sống còn khi thiết kế bài học Chương 4 trên Ahademy là minh bạch hóa phạm vi chương trình mới:
-
-1. **Phạm vi Chuẩn SGK GDPT 2018 (Bắt buộc cho 100% học sinh, mức NB, TH và VD cơ bản).** Gồm định nghĩa và tính chất nguyên hàm, bảng nguyên hàm các hàm số sơ cấp cơ bản ($x^\alpha$, $\frac{1}{x}$, $e^x$, $a^x$, $\sin x$, $\cos x$, $\frac{1}{\cos^2 x}$, $\frac{1}{\sin^2 x}$), phép phân tích đại số và lượng giác cơ bản, nguyên hàm hàm hợp tuyến tính $f(ax + b)$, định nghĩa tích phân qua tổng Riemann và công thức Newton-Leibniz, cùng ba ứng dụng trọng tâm (diện tích hình phẳng, thể tích vật thể theo thiết diện $S(x)$, thể tích khối tròn xoay quanh $Ox$, và bài toán chuyển động / tích lũy thực tế). **Lưu ý:** GDPT 2018 đã **tinh giản hai bài học riêng về Phương pháp đổi biến số và Phương pháp tích phân từng phần** khỏi mục lục chính khóa.
-2. **Phạm vi Mở rộng nâng cao (Mục tiêu 8,5 đến 10 điểm THPT, ĐGNL HSA/V-ACT/TSA, HSG).** Gồm đổi biến loại 1, đổi biến loại 2 (lượng giác hóa), tích phân từng phần và kỹ thuật múa cột (sơ đồ đường chéo), tích phân hàm ẩn, phương trình vi phân tuyến tính cấp 1, phương pháp chọn hàm đặc biệt, và bất đẳng thức tích phân. Trên Ahademy, toàn bộ nhóm này phải được gắn thẻ rõ ràng `[Nâng cao VD-VDC]` để học sinh trung bình không bị ngợp, đồng thời học sinh khá giỏi có lộ trình đầy đủ để đạt điểm tuyệt đối.
-
-### So sánh ba bộ sách giáo khoa GDPT 2018
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+GDPT 2018 đã **tinh giản hai bài học riêng về Phương pháp đổi biến số và Phương pháp tích phân từng phần** khỏi mục lục chính khóa, tập trung mạnh vào bản chất tích phân qua tổng Riemann và mô hình hóa hình học, chuyển động thực tế.
 
 | Khía cạnh | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
 | --- | --- | --- | --- |
-| Cấu trúc bài học | 3 bài (Bài 11 Nguyên hàm; Bài 12 Tích phân; Bài 13 Ứng dụng hình học của tích phân). | 3 bài (Bài 1 Nguyên hàm; Bài 2 Tích phân; Bài 3 Ứng dụng hình học của tích phân). | 4 bài (tách Bài 1 Khái niệm nguyên hàm và Bài 2 Nguyên hàm hàm sơ cấp thành 2 bài riêng). |
-| Cách dẫn nhập tích phân | Dẫn trực tiếp từ bài toán diện tích hình thang cong và tổng Riemann phân hoạch đều. | Dẫn từ bài toán vật lý tính quãng đường từ đồ thị vận tốc $v(t)$ rồi mới sang hình thang cong. | Dẫn từ diện tích hình thang cong với ví dụ $y = x^2$ trên $[0; 1]$, chia nhỏ từng bước trực quan. |
-| Nguyên hàm $\int \frac{1}{x}\,dx$ | Ghi rõ $\ln |x| + C$ trên từng khoảng $(-\infty; 0)$ và $(0; +\infty)$. | Nhấn mạnh điều kiện miền $K$ không chứa $0$ để tránh lỗi ghép hằng số $C$. | Tách ví dụ trên $(0; +\infty)$ trước khi tổng quát thành $\ln |x| + C$. |
-| Ứng dụng thực tế nổi bật | Bài toán lưu lượng nước, lợi nhuận biên, cổng parabol, chỏm cầu. | Bài toán phanh xe, gia tốc tên lửa, thể tích lều trại, bồn chứa nước. | Bài toán vận tốc hai giai đoạn, mật độ dân cư, thiết kế mái vòm kiến trúc. |
+| Cấu trúc bài học | 3 bài (Bài 11 Nguyên hàm; Bài 12 Tích phân; Bài 13 Ứng dụng hình học). | 3 bài (Bài 1 Nguyên hàm; Bài 2 Tích phân; Bài 3 Ứng dụng hình học). | 4 bài (tách Khái niệm nguyên hàm và Nguyên hàm hàm sơ cấp). |
+| Cách dẫn nhập tích phân | Dẫn trực tiếp từ diện tích hình thang cong và tổng Riemann đều. | Dẫn từ bài toán vật lý tính quãng đường từ vận tốc $v(t)$ trước. | Dẫn từ diện tích hình thang cong với ví dụ $y = x^2$ trên $[0; 1]$. |
+| Nguyên hàm $\int \frac{1}{x}\,dx$ | Ghi rõ $\ln|x| + C$ trên từng khoảng $(-\infty; 0)$ và $(0; +\infty)$. | Nhấn mạnh điều kiện miền $K$ không chứa $0$ để tránh ghép hằng số $C$. | Tách ví dụ trên $(0; +\infty)$ trước khi tổng quát thành $\ln|x| + C$. |
+| Ứng dụng nổi bật | Lưu lượng nước, lợi nhuận biên, cổng parabol, chỏm cầu. | Phanh xe, gia tốc tên lửa, thể tích lều trại, bồn nước. | Vận tốc hai giai đoạn, mật độ dân cư, mái vòm kiến trúc. |
+::
 
 ---
 
-## 2. Cây phân dạng bài tập đầy đủ (4 cấp độ chuyên sâu)
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Dạng 1. Nguyên hàm cơ bản và biến đổi sơ cấp [Chuẩn GDPT 2018]
+Các thẻ bên dưới được sắp xếp rõ ràng: Dạng 1, 2, 4, 5 thuộc **Chuẩn GDPT 2018** dành cho mọi học sinh, còn Dạng 3 gom gọn các kỹ thuật **Mở rộng VD-VDC** cho mục tiêu điểm cao.
 
-#### Nhóm 1.1. Nguyên hàm theo định nghĩa và bảng công thức sơ cấp
-- **1.1.1. Nhận diện định nghĩa và kiểm tra nguyên hàm bằng phép lấy đạo hàm ngược** (NB). Dấu hiệu nhận biết là câu hỏi cho $F(x)$ và hỏi $F(x)$ là nguyên hàm của hàm nào, hoặc cho $f(x)$ và chọn $F(x)$ bằng cách đạo hàm đáp án.
-- **1.1.2. Nguyên hàm đa thức, lũy thừa số thực $\alpha \neq -1$, căn thức và phân thức đơn giản $\frac{1}{x}$** (NB và TH). Chuyển toàn bộ căn thức sang dạng $x^{\frac{m}{n}}$ trước khi áp dụng công thức $\frac{x^{\alpha+1}}{\alpha+1}$.
-- **1.1.3. Nguyên hàm hàm mũ $e^{ax+b}$, $a^{px+q}$ và hàm lượng giác sơ cấp** (NB và TH). Nhớ quy tắc chia cho hệ số $a$ của biến $x$: $\int f(ax+b)\,dx = \frac{1}{a}F(ax+b) + C$.
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Nguyên hàm sơ cấp và điều kiện đầu [Chuẩn]" badge="3 ví dụ"}
 
-#### Nhóm 1.2. Biến đổi đại số và lượng giác để đưa về bảng nguyên hàm
-- **1.2.1. Tách phân thức hữu tỉ bậc tử lớn hơn hoặc bằng bậc mẫu** (TH). Chia đa thức lấy phần nguyên cộng phân thức thực sự $\frac{R(x)}{Q(x)}$.
-- **1.2.2. Tách phân thức mẫu bậc hai thành phân thức đơn giản (đồng nhất hệ số hoặc che nghiệm Heaviside)** (TH và VD).
-  - Mẫu có 2 nghiệm phân biệt: $\frac{px+q}{(x-x_1)(x-x_2)} = \frac{A}{x-x_1} + \frac{B}{x-x_2}$.
-  - Mẫu có nghiệm kép: $\frac{px+q}{(x-x_0)^2} = \frac{p}{x-x_0} + \frac{px_0+q}{(x-x_0)^2}$.
-- **1.2.3. Biến đổi lượng giác (hạ bậc, tích thành tổng, tách $\tan^2 x = \frac{1}{\cos^2 x} - 1$)** (TH và VD). Dấu hiệu nhận biết là xuất hiện $\sin^2 x$, $\cos^2 x$, $\sin(ax)\cos(bx)$, $\tan^2 x$, $\cot^2 x$.
+### Hiểu gốc vấn đề
 
-#### Nhóm 1.3. Nguyên hàm có điều kiện đầu và nguyên hàm trên miền không liên thông
-- **1.3.1. Tìm nguyên hàm cụ thể $F(x)$ biết $F(x_0) = y_0$** (NB và TH).
-- **1.3.2. Nguyên hàm của hàm phân thức có điểm gián đoạn $x_0$ nằm giữa hai điểm biên $x_1 < x_0 < x_2$** (VD). Dấu hiệu nhận biết là $f(x) = \frac{1}{x - 1}$ cho $F(0) = 1$ và $F(2) = 5$, hỏi $F(-1) + F(3)$. Bắt buộc đặt hai hằng số độc lập $C_1$ trên $(-\infty; 1)$ và $C_2$ trên $(1; +\infty)$.
-- **1.3.3. Nguyên hàm của hàm cho bởi nhiều công thức (hàm từng khúc liên tục tại điểm chuyển tiếp $x_0$)** (VD). Dùng tính liên tục $F(x_0^-) = F(x_0^+)$ để liên kết hai hằng số $C_1$ và $C_2$.
+Tìm nguyên hàm thực chất là **đi ngược bảng đạo hàm**. Với các lũy thừa chứa căn thức như $\sqrt[3]{x^2}$, em cứ viết lại thành $x^{\frac{2}{3}}$ rồi dùng đúng một công thức $\int x^\alpha\,dx = \frac{x^{\alpha+1}}{\alpha+1} + C$. Với hàm hợp tuyến tính dạng $f(ax + b)$, vì đạo hàm của $F(ax + b)$ luôn bị nhân thêm hệ số $a$, nên khi đi ngược lại tìm nguyên hàm ta phải **chia bớt cho $a$**: $\int f(ax + b)\,dx = \frac{1}{a}F(ax + b) + C$.
+
+Một chi tiết cực kỳ hay bị quên là **miền xác định không liên thông**: nếu hàm số bị ngắt đôi bởi một điểm gián đoạn (như $\frac{1}{x - 1}$ bị ngắt tại $x = 1$), hai nhánh bên trái và bên phải hoàn toàn có thể trượt lên xuống độc lập nhau, nên phải gắn hai hằng số $C_1$ và $C_2$ riêng rẽ chứ không dùng chung một chữ $C$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Tìm nguyên hàm $F(x)$ của hàm số $f(x) = 3x^2 - \frac{2}{x} + e^{2x}$ trên khoảng $(0; +\infty)$, biết rằng $F(1) = e^2$.
+
+:::step-walkthrough
+::step{number="1" title="Tìm họ nguyên hàm trên khoảng $(0; +\infty)$"}
+Vì $x > 0$ nên $|x| = x$. Áp dụng bảng nguyên hàm cơ bản và chia hệ số $2$ cho $e^{2x}$:
+$$F(x) = x^3 - 2\ln x + \frac{1}{2}e^{2x} + C.$$
+::
+::step{number="2" title="Dùng điều kiện đầu $F(1) = e^2$ để chốt hằng số $C$"}
+Thay $x = 1$: $1^3 - 2\ln 1 + \frac{1}{2}e^2 + C = e^2 \Leftrightarrow 1 + \frac{1}{2}e^2 + C = e^2 \Rightarrow C = \frac{1}{2}e^2 - 1$.
+Vậy $F(x) = x^3 - 2\ln x + \frac{1}{2}e^{2x} + \frac{1}{2}e^2 - 1$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Tìm họ nguyên hàm $\int \left(\frac{2x + 1}{x^2 - 3x + 2} + \tan^2 x\right)\,dx$ trên từng khoảng xác định.
+
+:::step-walkthrough
+::step{number="1" title="Tách phân thức hữu tỉ bằng cách che nghiệm"}
+Mẫu số có hai nghiệm đơn là $x = 1$ và $x = 2$, nên viết:
+$$\frac{2x + 1}{(x - 1)(x - 2)} = \frac{A}{x - 1} + \frac{B}{x - 2}.$$
+Che $(x - 1)$ rồi thay $x = 1$: $A = \frac{2(1) + 1}{1 - 2} = -3$.
+Che $(x - 2)$ rồi thay $x = 2$: $B = \frac{2(2) + 1}{2 - 1} = 5$.
+::
+::step{number="2" title="Biến đổi $\tan^2 x$ và lấy nguyên hàm từng số hạng"}
+Nhớ hằng đẳng thức lượng giác $1 + \tan^2 x = \frac{1}{\cos^2 x} \Rightarrow \tan^2 x = \frac{1}{\cos^2 x} - 1$.
+Lấy nguyên hàm toàn bộ:
+$$\int \left(-\frac{3}{x - 1} + \frac{5}{x - 2} + \frac{1}{\cos^2 x} - 1\right)\,dx = -3\ln|x - 1| + 5\ln|x - 2| + \tan x - x + C.$$
+::
+:::
+
+::spoiler{title="Cách kiểm tra câu trắc nghiệm nguyên hàm trên Casio trong 15 giây"}
+Chọn một giá trị cụ thể thuộc tập xác định (ví dụ $x = 2{,}5$), bấm phím đạo hàm $\frac{d}{dx}[F(x)]\big|_{x=2{,}5}$ trừ đi $f(2{,}5)$ xem kết quả có xấp xỉ $0$ không.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Cho hàm số $f(x) = \begin{cases} \frac{1}{x - 1} & \text{khi } x > 1 \\ 2x + 1 & \text{khi } x < 1 \end{cases}$ và $F(x)$ là một nguyên hàm của $f(x)$ trên $\mathbb{R} \setminus \{1\}$ thỏa mãn $F(2) = 3$ và $F(0) = 1$. Tính giá trị $F(e + 1) + F(-1)$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đặt hai hằng số độc lập $C_1, C_2$ trên hai miền"}
+Điểm $x = 1$ chia tập xác định thành hai khoảng độc lập $(1; +\infty)$ và $(-\infty; 1)$:
+- Trên $(1; +\infty)$: $F(x) = \ln(x - 1) + C_1$. Từ $F(2) = \ln 1 + C_1 = 3 \Rightarrow C_1 = 3$.
+  Suy ra $F(e + 1) = \ln e + 3 = 1 + 3 = 4$.
+- Trên $(-\infty; 1)$: $F(x) = x^2 + x + C_2$. Từ $F(0) = 0 + C_2 = 1 \Rightarrow C_2 = 1$.
+  Suy ra $F(-1) = (-1)^2 + (-1) + 1 = 1$.
+
+Vậy $F(e + 1) + F(-1) = 4 + 1 = 5$.
+::
+::method-tab{title="Góc nhìn 2: Dùng tích phân nối từ điểm đã biết trong cùng miền"}
+Không cần viết $C_1, C_2$, chỉ cần nối hai điểm cùng nằm về một phía của $x = 1$:
+- Vì $2$ và $e + 1$ cùng lớn hơn $1$:
+  $$F(e + 1) = F(2) + \int_2^{e+1} \frac{1}{x - 1}\,dx = 3 + \left.\ln(x - 1)\right|_2^{e+1} = 3 + 1 = 4.$$
+- Vì $-1$ và $0$ cùng nhỏ hơn $1$:
+  $$F(-1) = F(0) - \int_{-1}^0 (2x + 1)\,dx = 1 - \left.(x^2 + x)\right|_{-1}^0 = 1 - 0 = 1.$$
+Cộng lại được ngay $4 + 1 = 5$, hoàn toàn tránh được bẫy ghép nhầm một hằng số $C$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Tích phân xác định và trị tuyệt đối [Chuẩn]" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Tích phân xác định có hai tính chất cực mạnh giúp em giải nhanh:
+1. **Tính chất tách cận ($\int_a^b = \int_a^c + \int_c^b$):** mọi hàm có trị tuyệt đối $|f(x)|$ hay hàm ghép nhiều công thức đều xử lý gọn bằng cách tìm các điểm giao chuyển dấu (hoặc điểm đổi công thức) nằm bên trong khoảng $(a; b)$ rồi tách tích phân ra tại đúng các điểm đó.
+2. **Mối liên hệ với diện tích dưới đồ thị $f'(x)$:** hiệu $f(b) - f(a) = \int_a^b f'(x)\,dx$ cho biết tổng mức tăng hoặc giảm của hàm số $f$ từ $a$ tới $b$. Nhìn vào hình vẽ của $f'(x)$, phần diện tích nằm trên trục $Ox$ làm $f(x)$ tăng thêm bấy nhiêu, còn phần nằm dưới $Ox$ làm $f(x)$ giảm đi bấy nhiêu!
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Tính tích phân $I = \int_0^2 |x^2 - 1|\,dx$.
+
+:::step-walkthrough
+::step{number="1" title="Tìm điểm đổi dấu trên $(0; 2)$ để phá trị tuyệt đối"}
+$x^2 - 1 = 0 \Leftrightarrow x = 1$ hoặc $x = -1$. Trên $(0; 2)$ chỉ có điểm $x = 1$.
+- Trên $(0; 1)$: $x^2 - 1 < 0 \Rightarrow |x^2 - 1| = 1 - x^2$.
+- Trên $(1; 2)$: $x^2 - 1 > 0 \Rightarrow |x^2 - 1| = x^2 - 1$.
+::
+::step{number="2" title="Tách cận và tính từng tích phân"}
+$$I = \int_0^1 (1 - x^2)\,dx + \int_1^2 (x^2 - 1)\,dx = \left.\left(x - \frac{x^3}{3}\right)\right|_0^1 + \left.\left(\frac{x^3}{3} - x\right)\right|_1^2 = \frac{2}{3} + \left[\left(\frac{8}{3} - 2\right) - \left(\frac{1}{3} - 1\right)\right] = \frac{2}{3} + \frac{4}{3} = 2.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Cho hàm số $y = f(x)$ có đạo hàm $f'(x)$ liên tục trên $[0; 5]$. Trên đồ thị $y = f'(x)$, phần hình phẳng giới hạn bởi đường cong và trục hoành trên $[0; 2]$ nằm hoàn toàn phía trên trục $Ox$ và có diện tích $S_1 = 7$; phần trên $[2; 5]$ nằm hoàn toàn phía dưới trục $Ox$ và có diện tích $S_2 = 3$. Biết $f(0) = 1$, tính $f(2)$ và $f(5)$.
+
+:::step-walkthrough
+::step{number="1" title="Tính $f(2)$ từ phần diện tích phía trên trục hoành"}
+Vì $f'(x) \ge 0$ trên $[0; 2]$, tích phân $\int_0^2 f'(x)\,dx$ bằng đúng diện tích $+S_1 = 7$:
+$$f(2) - f(0) = 7 \Rightarrow f(2) = 1 + 7 = 8.$$
+::
+::step{number="2" title="Tính $f(5)$ từ phần diện tích phía dưới trục hoành"}
+Vì $f'(x) \le 0$ trên $[2; 5]$, tích phân $\int_2^5 f'(x)\,dx$ mang dấu âm bằng $-S_2 = -3$:
+$$f(5) - f(2) = -3 \Rightarrow f(5) = 8 - 3 = 5.$$
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Cho hàm số $f(x) = \begin{cases} 2x + 1 & \text{khi } x \ge 1 \\ 3x^2 & \text{khi } x < 1 \end{cases}$. Tính tích phân $I = \int_0^3 f(2x - 1)\,dx$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đổi biến $t = 2x - 1$ trước rồi tách cận tại $t = 1$"}
+Đặt $t = 2x - 1 \Rightarrow dt = 2\,dx \Rightarrow dx = \frac{1}{2}\,dt$.
+Đổi cận: $x = 0 \Rightarrow t = -1$; $x = 3 \Rightarrow t = 5$.
+Tách đoạn $[-1; 5]$ tại ngưỡng đổi công thức $t = 1$:
+$$I = \frac{1}{2}\int_{-1}^5 f(t)\,dt = \frac{1}{2}\left(\int_{-1}^1 3t^2\,dt + \int_1^5 (2t + 1)\,dt\right)$$
+$$I = \frac{1}{2}\left(\left.t^3\right|_{-1}^1 + \left.(t^2 + t)\right|_1^5\right) = \frac{1}{2}\big((1 - (-1)) + (30 - 2)\big) = \frac{1}{2}(2 + 28) = 15.$$
+::
+::method-tab{title="Góc nhìn 2: Tìm ngưỡng chuyển trực tiếp trên biến $x$"}
+Xem bên trong $f(2x - 1)$ vượt ngưỡng $1$ tại đâu: $2x - 1 = 1 \Leftrightarrow x = 1$.
+- Trên $[0; 1)$: $2x - 1 < 1$, nên $f(2x - 1) = 3(2x - 1)^2$.
+- Trên $[1; 3]$: $2x - 1 \ge 1$, nên $f(2x - 1) = 2(2x - 1) + 1 = 4x - 1$.
+
+Tính thẳng hai tích phân:
+$$I = \int_0^1 3(2x - 1)^2\,dx + \int_1^3 (4x - 1)\,dx = \left.\frac{(2x - 1)^3}{2}\right|_0^1 + \left.(2x^2 - x)\right|_1^3 = \left(\frac{1}{2} + \frac{1}{2}\right) + (15 - 1) = 15.$$
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Đổi biến, Múa cột và hàm ẩn [Mở rộng VD-VDC]" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Phần này dành cho mục tiêu 8,5 đến 10 điểm THPT và các kỳ thi HSA, TSA, V-ACT:
+- **Đổi biến số:** khi trong biểu thức tích phân xuất hiện cụm hàm hợp $g(u(x))$ đi kèm đúng phần đạo hàm $u'(x)\,dx$, đặt $t = u(x)$ sẽ thu gọn toàn bộ cụm cồng kềnh lại (và nhớ **đổi luôn cả hai cận** theo $t$). Đặc biệt, phép đổi biến đối xứng $t = a + b - x$ giúp biến những tích phân lượng giác tưởng như không có nguyên hàm sơ cấp cộng lại triệt tiêu rất đẹp.
+- **Tích phân từng phần bằng Múa cột (DI Method):** thay vì viết đi viết lại ba lần công thức $uv - \int v\,du$, ta xếp hai cột song song: cột $u$ (lấy đạo hàm liên tiếp, ưu tiên theo thứ tự **Nhất lô, nhì đa, tam lượng, tứ mũ**) và cột $dv$ (lấy nguyên hàm liên tiếp), rồi nhân chéo đan dấu $+, -, +, -$.
+- **Hàm ẩn, PTVP cấp 1 và Bất đẳng thức tích phân:** thường ẩn dưới dạng đạo hàm của tích $[u(x)f(x)]'$ hoặc bình phương không âm $\int_a^b [f'(x) - k g(x)]^2\,dx = 0$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Tính tích phân $I = \int_0^1 (2x + 1)e^x\,dx$ bằng kỹ thuật Múa cột.
+
+:::step-walkthrough
+::step{number="1" title="Chọn cột $u$ (đa thức) và $dv$ (mũ) rồi lập bảng"}
+Đạo hàm đa thức $2x + 1$ tới khi về $0$, đồng thời lấy nguyên hàm $e^x$:
+- Hàng 1 ($+$): $u = 2x + 1$, $dv = e^x$.
+- Hàng 2 ($-$): $u' = 2$, $v = e^x$.
+- Hàng 3 ($+$): $u'' = 0$, $v_2 = e^x$.
+::
+::step{number="2" title="Nhân chéo đan dấu và thế cận"}
+Nhân chéo từ $2x + 1$ xuống $e^x$ (mang dấu $+$) và từ $2$ xuống $e^x$ (mang dấu $-$):
+$$I = \left.\big[(2x + 1)e^x - 2e^x\big]\right|_0^1 = \left.(2x - 1)e^x\right|_0^1 = (1 \cdot e) - (-1 \cdot 1) = e + 1.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Tính tích phân $I = \int_0^{\pi/2} \frac{\sin^3 x}{\sin^3 x + \cos^3 x}\,dx$.
+
+:::step-walkthrough
+::step{number="1" title="Dùng phép đổi biến đối xứng tổng hai cận $t = \frac{\pi}{2} - x$"}
+Đặt $t = \frac{\pi}{2} - x \Rightarrow dx = -dt$. Khi $x = 0 \to t = \frac{\pi}{2}$; khi $x = \frac{\pi}{2} \to t = 0$.
+Đảo cận để mất dấu trừ và dùng $\sin\left(\frac{\pi}{2} - t\right) = \cos t$:
+$$I = \int_0^{\pi/2} \frac{\cos^3 t}{\cos^3 t + \sin^3 t}\,dt = \int_0^{\pi/2} \frac{\cos^3 x}{\sin^3 x + \cos^3 x}\,dx.$$
+::
+::step{number="2" title="Cộng hai biểu thức của $I$"}
+$$2I = \int_0^{\pi/2} \frac{\sin^3 x + \cos^3 x}{\sin^3 x + \cos^3 x}\,dx = \int_0^{\pi/2} 1\,dx = \frac{\pi}{2} \Rightarrow I = \frac{\pi}{4}.$$
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Cho hàm số $f(x)$ có đạo hàm liên tục trên $[0; 1]$ thỏa mãn $f(1) = 0$, $\int_0^1 [f'(x)]^2\,dx = 7$ và $\int_0^1 x^2 f(x)\,dx = \frac{1}{3}$. Tính tích phân $I = \int_0^1 f(x)\,dx$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Từng phần quy về $f'(x)$ kết hợp ghép bình phương"}
+Dùng tích phân từng phần cho giả thiết thứ hai với $u = f(x)$, $dv = x^2\,dx \Rightarrow v = \frac{x^3}{3}$ (nếu đề cho $f(0) = 0$ thì chọn $v = \frac{x^3 - 1}{3}$ để triệt tiêu $f(1)$):
+$$\frac{1}{3} = \left.\frac{x^3}{3}f(x)\right|_0^1 - \int_0^1 \frac{x^3}{3}f'(x)\,dx = 0 - \frac{1}{3}\int_0^1 x^3 f'(x)\,dx \Rightarrow \int_0^1 x^3 f'(x)\,dx = -1.$$
+Lại có $\int_0^1 (x^3)^2\,dx = \int_0^1 x^6\,dx = \frac{1}{7}$. Ta chọn $k = \frac{-1}{1/7} = -7$ để ghép bình phương:
+$$\int_0^1 [f'(x) + 7x^3]^2\,dx = \int_0^1 [f'(x)]^2\,dx + 14\int_0^1 x^3 f'(x)\,dx + 49\int_0^1 x^6\,dx = 7 - 14 + 7 = 0.$$
+Vì $[f'(x) + 7x^3]^2 \ge 0$ và liên tục trên $[0; 1]$, bắt buộc $f'(x) = -7x^3$.
+Nguyên hàm ra $f(x) = -\frac{7}{4}x^4 + C$, thay $f(1) = 0 \Rightarrow C = \frac{7}{4}$, tức $f(x) = \frac{7}{4}(1 - x^4)$.
+Vậy $I = \int_0^1 \frac{7}{4}(1 - x^4)\,dx = \frac{7}{4}\left(1 - \frac{1}{5}\right) = \frac{7}{5} = 1{,}4$.
+::
+::method-tab{title="Góc nhìn 2: Nhận diện dấu bằng Cauchy-Schwarz trong 45 giây"}
+Trong các bài cho đồng thời $\int [f'(x)]^2\,dx$ và $\int g'(x) f(x)\,dx$, nghiệm hàm gần như chắc chắn xảy ra tại dấu bằng Cauchy-Schwarz: $f'(x) = k x^3$.
+Từ $\int_0^1 (kx^3)^2\,dx = \frac{k^2}{7} = 7 \Rightarrow k = \pm 7$.
+Thử $k = -7$ kết hợp $f(1) = 0$ cho $f(x) = \frac{7}{4}(1 - x^4)$.
+Kiểm tra nhanh $\int_0^1 x^2 \cdot \frac{7}{4}(1 - x^4)\,dx = \frac{7}{4}\left(\frac{1}{3} - \frac{1}{7}\right) = \frac{1}{3}$ (khớp 100% giả thiết!).
+Suy ra ngay $I = \frac{7}{5} = 1{,}4$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Ứng dụng hình học (Diện tích và Thể tích) [Chuẩn]" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Muốn không bao giờ nhầm giữa ba công thức hình học, em chỉ cần nhớ ta đang **cộng cái gì**:
+- **Diện tích hình phẳng:** cộng vô số dải đứng có chiều cao $|f(x) - g(x)|$: $S = \int_a^b |f(x) - g(x)|\,dx$. Phải có dấu giá trị tuyệt đối để diện tích không bị âm.
+- **Thể tích vật thể theo thiết diện $S(x)$:** cộng vô số lát cắt có diện tích sẵn là $S(x)$: $V = \int_a^b S(x)\,dx$. **Tuyệt đối không nhân thêm $\pi$** (vì công thức $S(x)$ đã chứa sẵn diện tích thật của hình vuông, tam giác hay hình tròn rồi).
+- **Thể tích khối tròn xoay quanh $Ox$:** từng lát cắt bây giờ là hình tròn bán kính $|f(x)|$ nên diện tích lát cắt là $\pi [f(x)]^2$. Nếu khoét rỗng ở giữa (hình vành khăn tạo bởi hai đường cùng phía $Ox$), diện tích lát cắt là hình tròn ngoài trừ hình tròn trong: $\pi\left|[f(x)]^2 - [g(x)]^2\right|$, chứ **không phải** $\pi[f(x) - g(x)]^2$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Tính diện tích hình phẳng $(H)$ giới hạn bởi đồ thị $y = x^2 - 2x$ và trục hoành $Ox$, đồng thời tính thể tích khối tròn xoay khi quay $(H)$ quanh trục $Ox$.
+
+:::step-walkthrough
+::step{number="1" title="Tìm giao điểm với trục hoành và tính diện tích"}
+$x^2 - 2x = 0 \Leftrightarrow x = 0$ hoặc $x = 2$. Trên $[0; 2]$, $x^2 - 2x \le 0$.
+$$S = \int_0^2 |x^2 - 2x|\,dx = \int_0^2 (2x - x^2)\,dx = \left.\left(x^2 - \frac{x^3}{3}\right)\right|_0^2 = 4 - \frac{8}{3} = \frac{4}{3}.$$
+::
+::step{number="2" title="Tính thể tích tròn xoay quanh $Ox$"}
+$$V = \pi \int_0^2 (x^2 - 2x)^2\,dx = \pi \int_0^2 (x^4 - 4x^3 + 4x^2)\,dx = \pi \left.\left(\frac{x^5}{5} - x^4 + \frac{4x^3}{3}\right)\right|_0^2 = \frac{16\pi}{15}.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một vật thể nằm giữa hai mặt phẳng $x = 0$ và $x = 3$. Cắt vật thể bởi mặt phẳng vuông góc với trục $Ox$ tại điểm có hoành độ $x$ ($0 \le x \le 3$) ta được thiết diện là một tam giác đều cạnh $\sqrt{4 - x}$. Tính thể tích vật thể đó.
+
+:::step-walkthrough
+::step{number="1" title="Viết công thức diện tích thiết diện $S(x)$"}
+Diện tích tam giác đều cạnh $c$ là $\frac{c^2\sqrt{3}}{4}$, nên với $c = \sqrt{4 - x}$:
+$$S(x) = \frac{(\sqrt{4 - x})^2 \sqrt{3}}{4} = \frac{\sqrt{3}}{4}(4 - x).$$
+::
+::step{number="2" title="Tích phân $S(x)$ trên $[0; 3]$ (không nhân thêm $\pi$)"}
+$$V = \int_0^3 \frac{\sqrt{3}}{4}(4 - x)\,dx = \frac{\sqrt{3}}{4}\left.\left(4x - \frac{x^2}{2}\right)\right|_0^3 = \frac{\sqrt{3}}{4}\left(12 - \frac{9}{2}\right) = \frac{15\sqrt{3}}{8}.$$
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một cổng chào hình parabol có bề rộng chân cổng trên mặt đất là $8\text{ m}$ và chiều cao đỉnh cổng là $4\text{ m}$. Người ta lắp một tấm kính hình chữ nhật nội tiếp ở giữa cổng có chiều rộng $4\text{ m}$ (cạnh đáy nằm trên mặt đất, hai đỉnh trên chạm vào vòm parabol). Phần diện tích còn lại xung quanh tấm kính được ốp gạch trang trí. Tính diện tích phần ốp gạch đó (làm tròn đến hàng phần mười $\text{m}^2$).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đặt hệ trục tọa độ đối xứng và tính tích phân"}
+Đặt gốc $O$ tại trung điểm chân cổng, trục $Ox$ là mặt đất, trục $Oy$ thẳng đứng đi qua đỉnh cổng $(0; 4)$.
+Khi đó hai chân cổng là $(-4; 0)$ và $(4; 0)$. Phương trình parabol đi qua đỉnh $(0; 4)$ là $y = 4 - ax^2$. Thay $x = 4, y = 0$ được $16a = 4 \Rightarrow a = \frac{1}{4}$, suy ra $y = 4 - \frac{x^2}{4}$.
+Diện tích toàn bộ vòm cổng là:
+$$S_{\text{cổng}} = \int_{-4}^4 \left(4 - \frac{x^2}{4}\right)\,dx = 2\left.\left(4x - \frac{x^3}{12}\right)\right|_0^4 = 2\left(16 - \frac{16}{3}\right) = \frac{64}{3}\text{ m}^2.$$
+Tấm kính rộng $4\text{ m}$ đối xứng qua $Oy$ nằm từ $x = -2$ đến $x = 2$, nên chiều cao tấm kính là $y(2) = 4 - \frac{2^2}{4} = 3\text{ m}$.
+Diện tích kính là $S_{\text{kính}} = 4 \times 3 = 12\text{ m}^2$.
+Diện tích phần ốp gạch là $S_{\text{gạch}} = \frac{64}{3} - 12 = \frac{28}{3} \approx 9{,}3\text{ m}^2$.
+::
+::method-tab{title="Góc nhìn 2: Công thức nhanh hình parabol $\frac{2}{3} \times \text{đáy} \times \text{cao}$"}
+Mọi vòm parabol có đáy $w$ và chiều cao $h$ luôn chiếm đúng $\frac{2}{3}$ diện tích hình chữ nhật bao quanh nó:
+$$S_{\text{cổng}} = \frac{2}{3} \times 8 \times 4 = \frac{64}{3}\text{ m}^2.$$
+Tại vị trí cách tâm $x = 2$ (bằng một nửa bán kính đáy $4$), chiều cao bị hạ xuống một lượng $\left(\frac{1}{2}\right)^2 \cdot 4 = 1\text{ m}$, nên chiều cao tấm kính còn $4 - 1 = 3\text{ m}$.
+Trừ đi hình chữ nhật $4 \times 3 = 12\text{ m}^2$, ra ngay $\frac{28}{3} \approx 9{,}3\text{ m}^2$ trong 10 giây.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 5: Chuyển động thực tế và bài toán tích lũy [Chuẩn]" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đây là dạng bài xuất hiện dày đặc trong Phần II và Phần III của đề THPT từ 2025. Khi gặp hàm vận tốc $v(t)$, hãy phân biệt thật rõ hai câu hỏi:
+- **Độ dịch chuyển ($\Delta x = \int_{t_1}^{t_2} v(t)\,dt$):** đi tới thì cộng, quay đầu đi lùi thì trừ.
+- **Tổng quãng đường ($S = \int_{t_1}^{t_2} |v(t)|\,dt$):** dù đi tiến hay đi lùi, công-tơ-mét đều cộng dồn không có dấu âm! Và trong bài toán **hãm phanh**, một khi vận tốc đã tụt về $0$, xe đứng yên hoàn toàn chứ không tự động lùi ngược lại, nên cận trên chỉ tính tối đa tới lúc $v(t_{\text{dừng}}) = 0$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Một ô tô đang chạy với vận tốc $20\text{ m/s}$ thì người lái đạp phanh. Từ thời điểm đó, xe chuyển động chậm dần đều với vận tốc $v(t) = 20 - 4t$ ($\text{m/s}$), với $t$ tính bằng giây kể từ lúc đạp phanh. Tính quãng đường ô tô đi được trong $8$ giây kể từ lúc đạp phanh.
+
+:::step-walkthrough
+::step{number="1" title="Tìm thời điểm xe dừng hẳn"}
+Xe dừng lại khi $v(t) = 0 \Leftrightarrow 20 - 4t = 0 \Leftrightarrow t = 5\text{ s}$.
+Từ giây thứ $5$ đến giây thứ $8$, xe đứng yên nên không đi thêm mét nào.
+::
+::step{number="2" title="Tích phân từ $0$ đến thời điểm dừng $t = 5$"}
+$$S = \int_0^5 (20 - 4t)\,dt = \left.(20t - 2t^2)\right|_0^5 = 100 - 50 = 50\text{ m}.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một chất điểm chuyển động trên đường thẳng với vận tốc $v(t) = 6 - 2t$ ($\text{m/s}$). Tính độ dịch chuyển và tổng quãng đường chất điểm đi được trong $5$ giây đầu tiên ($t \in [0; 5]$).
+
+:::step-walkthrough
+::step{number="1" title="Tính độ dịch chuyển"}
+$\Delta x = \int_0^5 (6 - 2t)\,dt = \left.(6t - t^2)\right|_0^5 = 30 - 25 = 5\text{ m}$.
+::
+::step{number="2" title="Tìm lúc đổi chiều để tính tổng quãng đường"}
+$v(t) = 0 \Leftrightarrow t = 3\text{ s}$. Trước giây thứ $3$ vật đi tới, sau giây thứ $3$ vật đổi chiều đi lùi:
+$$S = \int_0^5 |6 - 2t|\,dt = \int_0^3 (6 - 2t)\,dt + \int_3^5 (2t - 6)\,dt = 9 + 4 = 13\text{ m}.$$
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một xe đua bắt đầu tăng tốc từ trạng thái nghỉ ($v = 0$) trên đường thẳng trong $20$ giây: trong $6$ giây đầu, vận tốc tăng theo quy luật parabol $v(t) = a t^2$ đạt $36\text{ m/s}$ tại $t = 6$; từ giây thứ $6$ đến giây thứ $14$, xe giữ đều tốc độ $36\text{ m/s}$; từ giây thứ $14$ đến giây thứ $20$, xe hãm phanh giảm tốc đều về $0\text{ m/s}$. Tính tổng quãng đường xe đi được và vận tốc trung bình trong $20$ giây đó.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Viết hàm $v(t)$ từng giai đoạn và tích phân"}
+- Giai đoạn 1 ($[0; 6]$): $v(6) = 36a = 36 \Rightarrow a = 1$, nên $v(t) = t^2$.
+  Quãng đường $S_1 = \int_0^6 t^2\,dt = \left.\frac{t^3}{3}\right|_0^6 = 72\text{ m}$.
+- Giai đoạn 2 ($[6; 14]$): $S_2 = \int_6^{14} 36\,dt = 8 \times 36 = 288\text{ m}$.
+- Giai đoạn 3 ($[14; 20]$): đường thẳng qua $(14; 36)$ và $(20; 0)$ có phương trình $v(t) = 36 - 6(t - 14)$.
+  Quãng đường $S_3 = \int_{14}^{20} [36 - 6(t - 14)]\,dt = 108\text{ m}$.
+
+Tổng quãng đường $S = 72 + 288 + 108 = 468\text{ m}$, vận tốc trung bình $v_{TB} = \frac{468}{20} = 23{,}4\text{ m/s}$.
+::
+::method-tab{title="Góc nhìn 2: Cộng trực tiếp diện tích dưới đồ thị $v(t)$"}
+Vì $v(t) \ge 0$, tổng quãng đường chính là tổng diện tích ba mảnh hình học ghép lại:
+- Mảnh dưới cung parabol $v = t^2$ đáy $6$, cao $36$: diện tích luôn bằng đúng $\frac{1}{3}$ hình chữ nhật bao ngoài, tức $S_1 = \frac{1}{3} \times 6 \times 36 = 72\text{ m}$.
+- Mảnh hình chữ nhật ở giữa: $S_2 = 8 \times 36 = 288\text{ m}$.
+- Mảnh tam giác vuông khi hãm phanh: $S_3 = \frac{1}{2} \times 6 \times 36 = 108\text{ m}$.
+
+Cộng ba mảnh: $S = 72 + 288 + 108 = 468\text{ m}$, $v_{TB} = \frac{468}{20} = 23{,}4\text{ m/s}$, không cần lập phương trình đường thẳng đoạn cuối.
+::
+:::
+
+::::
+:::::
 
 ---
 
-### Dạng 2. Tích phân xác định và các phương pháp tính [Chuẩn + Mở rộng VD-VDC]
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-#### Nhóm 2.1. Tính chất tích phân, trị tuyệt đối và hàm từng khúc [Chuẩn GDPT 2018]
-- **2.1.1. Vận dụng tuyến tính, đảo cận và tách cận $\int_a^c + \int_c^b = \int_a^b$** (NB và TH).
-- **2.1.2. Tích phân hàm trị tuyệt đối $\int_a^b |f(x)|\,dx$** (TH). Giải $f(x) = 0$ lọc nghiệm thuộc $(a; b)$, lập bảng xét dấu và tách cận phá trị tuyệt đối.
-- **2.1.3. Tích phân hàm ghép nhiều công thức** (TH và VD). Tách đoạn $[a; b]$ tại điểm ranh giới $x_0$ và kiểm tra hàm đổi biến $f(u(x))$ xem $u(x)$ vượt qua ngưỡng $x_0$ tại giá trị nào của $x$.
+Khi bấm tích phân và ứng dụng hình học, em rất dễ mất điểm ở bốn chi tiết nhỏ dưới đây. Hãy tập thói quen rà lại 5 giây sau khi tính xong.
 
-#### Nhóm 2.2. Phương pháp đổi biến số loại 1 ($t = u(x)$) [Mở rộng VD-VDC]
-- **2.2.1. Đổi biến chứa căn thức $\sqrt[n]{ax+b}$ hoặc $\sqrt{f(x)}$ kèm đạo hàm $f'(x)$** (TH và VD). Đặt $t = \sqrt[n]{ax+b}$ rồi lũy thừa bậc $n$ trước khi lấy vi phân để khử căn triệt để.
-- **2.2.2. Đổi biến chứa $\ln x$, $e^x$, lượng giác dạng $g(u(x)) \cdot u'(x)$** (TH và VD). Dấu hiệu nhận biết là mẫu có $x$ đi kèm $\ln x$, hoặc $\cos x\,dx = d(\sin x)$, $\frac{dx}{\cos^2 x} = d(\tan x)$, $e^x\,dx = d(e^x)$.
-- **2.2.3. Đổi biến đối xứng cận $[-a; a]$ và tính chất King's Property** (VD và VDC).
-  - Hàm lẻ trên $[-a; a]$ có tích phân bằng $0$; hàm chẵn gấp đôi trên $[0; a]$.
-  - Dạng kinh điển $\int_{-a}^a \frac{f(x)}{b^x + 1}\,dx = \int_0^a f(x)\,dx$ khi $f(x)$ là hàm chẵn và liên tục trên $[-a; a]$ (chứng minh bằng đặt $t = -x$).
-  - Tính chất đảo cận đối xứng $t = a + b - x$: $\int_a^b f(x)\,dx = \int_a^b f(a+b-x)\,dx$, đặc biệt mạnh cho $\int_0^{\pi/2} \frac{\sin^n x}{\sin^n x + \cos^n x}\,dx = \frac{\pi}{4}$ và $\int_0^\pi x f(\sin x)\,dx = \frac{\pi}{2}\int_0^\pi f(\sin x)\,dx$.
+::trap-alert{title="Vướng 1: Nhầm công thức thể tích vành khăn thành $\pi\int_a^b [f(x) - g(x)]^2\,dx$"}
+Khi quay hình phẳng giữa hai đường $y = f(x)$ và $y = g(x)$ (cùng phía $Ox$) quanh trục $Ox$, mặt cắt là một chiếc đĩa có lỗ rỗng ở giữa. Diện tích chiếc đĩa đó phải bằng **hình tròn lớn trừ hình tròn nhỏ**, tức $\pi\left|[f(x)]^2 - [g(x)]^2\right|$, hoàn toàn không phải $\pi[f(x) - g(x)]^2$. Ngoài ra, nếu tính thể tích vật thể bằng thiết diện $S(x)$, nhớ là **không có chữ $\pi$** ở phía trước dấu tích phân.
+::
 
-#### Nhóm 2.3. Phương pháp đổi biến số loại 2 (Lượng giác hóa) [Mở rộng VD-VDC]
-- **2.3.1. Khử căn dạng $\sqrt{a^2 - x^2}$** (VD). Đặt $x = a\sin t$ với $t \in \left[-\frac{\pi}{2}; \frac{\pi}{2}\right]$ để $\cos t \ge 0$, suy ra $\sqrt{a^2 - x^2} = a\cos t$.
-- **2.3.2. Khử mẫu dạng $x^2 + a^2$ hoặc căn $\sqrt{x^2 + a^2}$** (VD). Đặt $x = a\tan t$ với $t \in \left(-\frac{\pi}{2}; \frac{\pi}{2}\right)$, dùng $dx = \frac{a}{\cos^2 t}\,dt$ triệt tiêu ngay $a^2(1 + \tan^2 t)$.
-- **2.3.3. Khử căn dạng $\sqrt{x^2 - a^2}$** (VDC). Đặt $x = \frac{a}{\cos t}$ với $t \in [0; \pi] \setminus \{\frac{\pi}{2}\}$ (chọn miền phù hợp dấu $x$).
+::trap-alert{title="Vướng 2: Máy tính Casio đang ở chế độ Độ (`D`) khi bấm tích phân lượng giác"}
+Nếu màn hình máy tính hiện chữ `D` nhỏ thay vì `R`, phép tính $\int_0^{\pi/2} \sin x\,dx$ sẽ trả về `0,0215...` thay vì `1`, khiến toàn bộ câu Phần III bị sai sạch mà máy không báo lỗi. Luôn bấm `SHIFT` `MENU` chuyển sang Radian (`R`) trước khi động tới bất kỳ tích phân $\sin, \cos, \tan$ nào.
+::
 
-#### Nhóm 2.4. Phương pháp tích phân từng phần và kỹ thuật Múa cột (Sơ đồ đường chéo / DI Method) [Mở rộng VD-VDC]
+::trap-alert{title="Vướng 3: Dùng chung một hằng số $C$ qua điểm gián đoạn hoặc quên dừng xe khi $v(t) = 0$"}
+Với hàm có mẫu số (như $\frac{1}{x - 2}$) hoặc hàm từng khúc, nếu lấy $F(3) = 1$ rồi dùng chính hằng số $C$ đó để tính $F(0)$ là sai vì $x = 2$ chia tập xác định thành hai khoảng độc lập. Tương tự, trong bài toán hãm phanh xe chạy chậm dần đều, nếu xe dừng hẳn lúc $t = 5\text{ s}$ mà đề hỏi quãng đường sau $8\text{ s}$, em chỉ được tích phân tới $t = 5\text{ s}$.
+::
 
-Thứ tự ưu tiên chọn $u$ (cột lấy đạo hàm **D**, viết tắt của Derivative) theo quy tắc kinh điển **"Nhất lô, nhì đa, tam lượng, tứ mũ"** ($\ln / \log$, đa thức, lượng giác, sau cùng là $e^x / a^x$). Phần còn lại là $dv$ (cột lấy nguyên hàm **I**, viết tắt của Integral).
-
-- **2.4.1. Múa cột dừng ở số $0$ (Đa thức $\times$ Mũ hoặc Đa thức $\times$ Lượng giác)** (TH và VD). Đạo hàm cột $u$ liên tiếp đến khi về $0$, nguyên hàm cột $dv$ tương ứng, sau đó nhân chéo từng hàng kèm đan dấu $+, -, +, -$ (cực nhanh cho $\int x^3 e^{2x}\,dx$ hoặc $\int (x^2+1)\sin(3x)\,dx$).
-- **2.4.2. Múa cột dừng ngang (Chứa $\ln(ax+b)$ hoặc $\arctan x$ nhân đa thức)** (VD). Vì đạo hàm của $\ln x$ không bao giờ về $0$, chỉ đạo hàm 1 bước ra $\frac{1}{x}$ và chọn hằng số $C$ thông minh ở cột nguyên hàm $v(x)$ (ví dụ với $\int x \ln(x+1)\,dx$, chọn $v(x) = \frac{x^2 - 1}{2}$ thay vì $\frac{x^2}{2}$ để $(x^2 - 1)$ chia hết ngay cho $(x + 1)$!), rồi lấy tích phân theo hàng ngang cuối cùng.
-- **2.4.3. Múa cột lặp vòng tròn (Mũ $\times$ Lượng giác như $\int e^{ax}\sin(bx)\,dx$)** (VD và VDC). Đạo hàm và nguyên hàm đúng 2 dòng cho tới khi tích hai cột hàng cuối tỉ lệ với tích phân $I$ ban đầu, rồi ghép hàng ngang tạo phương trình bậc nhất giải ngay ra $I$.
-- **2.4.4. Từng phần cho tích phân hàm ẩn với chiến thuật chọn hằng số triệt tiêu cận** (VD và VDC). Ví dụ tính $\int_0^1 x f'(x)\,dx$ khi biết $f(1)$ và $\int_0^1 f(x)\,dx$, hoặc khi chỉ biết $f(0)$ thì chọn $u = x - 1$ thay vì $u = x$ để triệt tiêu số hạng $f(1)$ chưa biết!
+::trap-alert{title="Vướng 4: Thay $\pi \approx 3{,}14$ quá sớm khi làm tròn"}
+Khi đề Phần III hỏi thể tích khối tròn xoay bằng lít hoặc $\text{cm}^3$ và yêu cầu làm tròn đến hàng phần mười, việc thay $\pi \approx 3{,}14$ thay vì bấm phím `SHIFT π` ở bước cuối có thể làm kết quả lệch $0{,}1$ hoặc $0{,}2$ đơn vị và mất trọn điểm.
+::
 
 ---
 
-### Dạng 3. Tích phân hàm ẩn, phương trình vi phân và bất đẳng thức tích phân [Mở rộng VD-VDC]
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
 
-#### Nhóm 3.1. Hàm ẩn xử lý bằng đổi biến và từng phần
-- **3.1.1. Biến đổi hàm hợp tuyến tính và phi tuyến trong dấu tích phân** (TH và VD). Dấu hiệu nhận biết là cho $\int_0^1 f(2x+1)\,dx$ hoặc $\int_0^{\pi/2} \cos x \cdot f(\sin x)\,dx$, yêu cầu tính $\int_a^b f(x)\,dx$. Đặt $t$ bằng biểu thức bên trong $f(\dots)$ và đổi cận.
-- **3.1.2. Phương trình hàm tích phân dạng $a f(x) + b f(c - x) = g(x)$ hoặc $a f(x) + b f(\frac{1}{x}) = g(x)$** (VD và VDC). Lấy tích phân hai vế trên đoạn đối xứng hoặc lập hệ phương trình bằng cách thay $x \mapsto c - x$ (hoặc $x \mapsto \frac{1}{x}$).
-- **3.1.3. Tích phân từng phần hàm ẩn bậc cao ($f'(x), f''(x)$)** (VD và VDC). Chuyển $\int_a^b g(x) f''(x)\,dx$ về $f'(x)$ rồi về $f(x)$ bằng múa cột hai bước.
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng bài giảng tương tác cho Chương 4:
 
-#### Nhóm 3.2. Phương trình vi phân (PTVP) biến ẩn hàm số
-- **3.2.1. PTVP dạng tách biến $g(f(x)) \cdot f'(x) = h(x)$** (VD). Dấu hiệu nhận biết là $f'(x) = k [f(x)]^2 g(x)$ hoặc $\frac{f'(x)}{\sqrt{f(x)}} = h(x)$ kèm điều kiện $f(x) > 0$. Chia toàn bộ phần chứa $f(x)$ sang vế trái rồi lấy nguyên hàm hai vế.
-- **3.2.2. PTVP dạng đạo hàm của tích hoặc thương** (VD và VDC). Nhận diện mẫu kinh điển:
-  - $u'(x)f(x) + u(x)f'(x) = [u(x)f(x)]'$
-  - $x f'(x) - f(x) = x^2 \left[\frac{f(x)}{x}\right]'$
-  - $f'(x)\sin x + f(x)\cos x = [f(x)\sin x]'$
-- **3.2.3. Phương trình vi phân tuyến tính cấp 1 tổng quát $f'(x) + p(x)f(x) = q(x)$** (VD và VDC).
-  - Bước 1: tìm một nguyên hàm $P(x) = \int p(x)\,dx$ (chọn $C = 0$).
-  - Bước 2: nhân cả hai vế với **thừa số tích phân** $\mu(x) = e^{P(x)} > 0$. Vế trái lập tức gom gọn thành $[e^{P(x)} f(x)]'$.
-  - Bước 3: lấy nguyên hàm hai vế: $e^{P(x)} f(x) = \int q(x) e^{P(x)}\,dx + C$, dùng điều kiện đầu $f(x_0) = y_0$ tìm $C$ và suy ra $f(x)$.
-- **3.2.4. Phương trình vi phân Bernoulli $f'(x) + p(x)f(x) = q(x)[f(x)]^\alpha$** (VDC). Chia hai vế cho $[f(x)]^\alpha$ và đặt $g(x) = [f(x)]^{1-\alpha}$ để đưa về PTVP tuyến tính cấp 1.
+### Mẫu trình bày và khối Markdown cần hỗ trợ
 
-#### Nhóm 3.3. Kỹ thuật chọn hàm đặc biệt (Đặc biệt hóa giả thiết)
-- **3.3.1. Chọn hàm đa thức hoặc hàm hằng thỏa giả thiết bất định** (VD và VDC). Dấu hiệu nhận biết là đề cho "Với mọi hàm số $f(x)$ liên tục trên $[a; b]$ thỏa mãn..." và hỏi một giá trị số duy nhất. Vì đáp số đúng với mọi hàm thỏa mãn, ta chọn hàm đơn giản nhất (hàm hằng $f(x) = c$, hàm bậc nhất $ax+b$, hoặc hàm mũ $ke^{ax}$) để giải cực nhanh.
-- **3.3.2. Kiểm tra điều kiện hợp lệ khi chọn hàm đặc biệt** (VDC). Bắt buộc kiểm tra hàm chọn thỏa **mọi** điều kiện của đề bài (tính liên tục, khả vi, $f(x) > 0$, điều kiện biên $f(a), f(b)$, và đẳng thức tích phân).
-
-#### Nhóm 3.4. Bất đẳng thức tích phân và kỹ thuật ghép bình phương không âm
-- **3.4.1. Ghép bình phương hoàn hảo $\int_a^b [f(x) - k g(x)]^2\,dx = 0$ hoặc $\int_a^b [f'(x) - k g(x)]^2\,dx = 0$** (VDC). Dấu hiệu nhận biết là đề cho 3 giả thiết gồm giá trị $\int_a^b [f'(x)]^2\,dx$, giá trị $\int_a^b f(x) h(x)\,dx$ (hoặc $\int_a^b f'(x) g(x)\,dx$), và điều kiện biên $f(a), f(b)$. Dùng từng phần quy về $f'(x)$, sau đó tìm hằng số $k$ bằng công thức:
-  $$k = \frac{\int_a^b f'(x) g(x)\,dx}{\int_a^b [g(x)]^2\,dx}$$
-  Khi thay $k$ vào $\int_a^b [f'(x) - k g(x)]^2\,dx$ cho kết quả đúng bằng $0$, suy ra $f'(x) \equiv k g(x)$ với mọi $x \in [a; b]$!
-- **3.4.2. Bất đẳng thức Cauchy-Schwarz cho tích phân** (VDC):
-  $$\left(\int_a^b u(x)v(x)\,dx\right)^2 \le \left(\int_a^b u^2(x)\,dx\right)\left(\int_a^b v^2(x)\,dx\right)$$
-  Dấu bằng xảy ra khi và chỉ khi $u(x) = k v(x)$ trên $[a; b]$.
-
----
-
-### Dạng 4. Ứng dụng hình học của tích phân [Chuẩn GDPT 2018]
-
-#### Nhóm 4.1. Diện tích hình phẳng
-- **4.1.1. Diện tích hình phẳng giới hạn bởi một đồ thị và trục hoành** (NB và TH): $S = \int_a^b |f(x)|\,dx$.
-- **4.1.2. Diện tích hình phẳng giới hạn bởi hai đồ thị $y = f(x)$ và $y = g(x)$** (NB và TH): $S = \int_a^b |f(x) - g(x)|\,dx$. Nếu đề chưa cho hai cận $a, b$, phải giải phương trình hoành độ giao điểm $f(x) = g(x)$ để tìm cận nhỏ nhất và lớn nhất.
-- **4.1.3. Diện tích hình phẳng ghép từ 3 đường trở lên hoặc hình phẳng cho qua đồ thị không rõ công thức** (TH và VD). Phải dựng hệ trục, tìm tọa độ các giao điểm trung gian và tách miền tích phân, hoặc dùng công thức diện tích riêng của parabol $S = \frac{2}{3} \times \text{đáy} \times \text{chiều cao}$ và cung tròn/elip.
-- **4.1.4. Bài toán liên hệ giữa diện tích hình phẳng dưới đồ thị $f'(x)$ và hiệu giá trị hàm $f(b) - f(a)$** (VD và VDC). Dấu hiệu nhận biết là cho đồ thị $y = f'(x)$ có hai phần diện tích $S_1$ (nằm trên $Ox$) và $S_2$ (nằm dưới $Ox$) với $S_1 > S_2$, yêu cầu sắp xếp thứ tự $f(a), f(b), f(c)$ hoặc tìm GTLN và GTNN của $f(x)$. Dùng đẳng thức $f(b) - f(a) = S_{\text{trên}} - S_{\text{dưới}}$.
-
-#### Nhóm 4.2. Thể tích vật thể tính theo thiết diện $S(x)$
-- **4.2.1. Thiết diện là tam giác đều, hình vuông, hình chữ nhật, hình tròn có cạnh phụ thuộc $x$** (TH và VD): $V = \int_a^b S(x)\,dx$ (chú ý **KHÔNG** có hệ số $\pi$ bên ngoài nếu công thức $S(x)$ đã là diện tích thật!).
-- **4.2.2. Bài toán mô hình hóa lều trại, mái vòm, nêm hình trụ cắt vát** (VD và VDC). Gắn hệ trục $Ox$ vuông góc với mặt cắt đặc trưng để viết đúng công thức $S(x)$ và đúng cận $[a; b]$.
-
-#### Nhóm 4.3. Thể tích khối tròn xoay quanh trục $Ox$ (và mở rộng quanh $Oy$ hoặc trục song song)
-- **4.3.1. Khối tròn xoay sinh bởi một đường cong $y = f(x)$ quay quanh $Ox$** (NB và TH): $V = \pi \int_a^b [f(x)]^2\,dx$.
-- **4.3.2. Khối tròn xoay hình vành khăn sinh bởi hai đường $y = f(x)$ và $y = g(x)$ nằm cùng phía trục $Ox$** (TH và VD):
-  $$V = \pi \int_a^b \left|[f(x)]^2 - [g(x)]^2\right|\,dx$$
-  Nếu hai đường cắt nhau hoặc cắt trục $Ox$ trên $(a; b)$, phải tách cận và kiểm tra xem phần âm khi quay có bị đè lấp lên phần dương không.
-- **4.3.3. Khối tròn xoay thực tế (chỏm cầu, ly rượu paraboloid, thùng rượu vang, phao xuyến, cánh quạt, bình hoa)** (VD và VDC). Kết hợp đặt hệ trục tối ưu (thường chọn trục đối xứng làm trục $Ox$, gốc $O$ tại tâm đối xứng hoặc đáy bình) để phương trình parabol/đường tròn/elip gọn nhất.
-
----
-
-### Dạng 5. Ứng dụng tích phân trong chuyển động thực tế và bài toán tích lũy [Chuẩn GDPT 2018]
-
-#### Nhóm 5.1. Bài toán chuyển động không đều (vận tốc và gia tốc)
-- **5.1.1. Tính quãng đường đi được từ hàm vận tốc $v(t)$ hoặc gia tốc $a(t)$** (TH và VD).
-  - Nếu $v(t) \ge 0$ trên $[t_1; t_2]$ thì $S = \int_{t_1}^{t_2} v(t)\,dt$.
-  - Nếu vật đổi chiều chuyển động trong $[t_1; t_2]$, quãng đường tổng là $S = \int_{t_1}^{t_2} |v(t)|\,dt$, khác với độ dịch chuyển $\Delta x = \int_{t_1}^{t_2} v(t)\,dt$.
-- **5.1.2. Chuyển động nhiều giai đoạn (tăng tốc, đều, hãm phanh dừng hẳn)** (VD). Phải tìm đúng thời điểm dừng hẳn $v(t_{\text{dừng}}) = 0$ làm cận trên, không lấy cận lớn hơn $t_{\text{dừng}}$ nếu đề hỏi quãng đường cho tới lúc dừng hẳn!
-- **5.1.3. Đọc trực tiếp quãng đường từ đồ thị $v(t)$ dạng gấp khúc hoặc cung parabol** (VD và VDC). Tính diện tích hình thang, tam giác hoặc phần parabol bên dưới đường $v(t)$ nhanh hơn rất nhiều so với lập lại phương trình hàm số từng đoạn.
-
-#### Nhóm 5.2. Bài toán tích lũy tốc độ biến thiên trong kinh tế, kỹ thuật và sinh học
-- **5.2.1. Tổng lượng nước, sản lượng, dân số từ hàm tốc độ thay đổi $r(t)$** (TH và VD): $\Delta Q = \int_{t_1}^{t_2} r(t)\,dt$.
-- **5.2.2. Bài toán kinh tế biên (chi phí tổng, doanh thu tổng từ chi phí biên $C'(x)$ và doanh thu biên $R'(x)$)** (VD). Lưu ý chi phí cố định (fixed cost) chính là hằng số $C(0)$ khi lấy nguyên hàm $C(x) = C(0) + \int_0^x C'(t)\,dt$.
-
----
-
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
-
-### Bài toán mẫu 1 (Mức VDC: Phương trình vi phân tuyến tính cấp 1 kết hợp từng phần)
-
-**Đề bài.** Cho hàm số $y = f(x)$ có đạo hàm liên tục trên $(0; +\infty)$ thỏa mãn:
-$$x f'(x) + 2 f(x) = 4x^2 e^{2x}, \quad \forall x > 0$$
-và $f(1) = e^2$. Tính giá trị tích phân $I = \int_1^2 x f(x)\,dx$.
-
-#### Cách 1. Phương pháp chuẩn tự luận bằng thừa số tích phân PTVP tuyến tính cấp 1
-
-1. Chia hai vế cho $x > 0$ để đưa về dạng chuẩn $f'(x) + \frac{2}{x} f(x) = 4x e^{2x}$.
-2. Xác định $p(x) = \frac{2}{x}$, chọn nguyên hàm $P(x) = \int \frac{2}{x}\,dx = 2\ln x = \ln(x^2)$.
-3. Thừa số tích phân là $\mu(x) = e^{\ln(x^2)} = x^2$. Nhân hai vế phương trình chuẩn với $x^2$ (tương đương nhân trực tiếp phương trình đề bài với $x$):
-   $$x^2 f'(x) + 2x f(x) = 4x^3 e^{2x} \Leftrightarrow \left[x^2 f(x)\right]' = 4x^3 e^{2x}$$
-4. Lấy nguyên hàm hai vế bằng kỹ thuật **Múa cột (Sơ đồ đường chéo)** cho $\int 4x^3 e^{2x}\,dx$:
-
-| Dấu | Cột $u$ (Đạo hàm) | Cột $dv$ (Nguyên hàm) |
-| --- | --- | --- |
-| $+$ | $4x^3$ | $e^{2x}$ |
-| $-$ | $12x^2$ | $\frac{1}{2}e^{2x}$ |
-| $+$ | $24x$ | $\frac{1}{4}e^{2x}$ |
-| $-$ | $24$ | $\frac{1}{8}e^{2x}$ |
-| $+$ | $0$ | $\frac{1}{16}e^{2x}$ |
-
-Nhân chéo và cộng dồn ta được ngay:
-$$x^2 f(x) = e^{2x}\left(2x^3 - 3x^2 + 3x - \frac{3}{2}\right) + C$$
-5. Thay điều kiện đầu $x = 1, f(1) = e^2$:
-   $$1^2 \cdot e^2 = e^2\left(2 - 3 + 3 - \frac{3}{2}\right) + C = \frac{1}{2}e^2 + C \Rightarrow C = \frac{1}{2}e^2$$
-6. Suy ra $x f(x) = \frac{x^2 f(x)}{x} = e^{2x}\left(2x^2 - 3x + 3 - \frac{3}{2x}\right) + \frac{e^2}{2x}$. (Nếu bài chỉ yêu cầu tìm $f(2)$ thì thay trực tiếp $x = 2$ ra ngay $f(2) = \frac{17e^4 + e^2}{8}$).
-7. Tuy nhiên để tính $I = \int_1^2 x f(x)\,dx$, ta không cần chia cho $x$ sinh ra số hạng không sơ cấp $\int \frac{e^{2x}}{x}\,dx$! Hãy kiểm tra lại bằng Cách 2 ngay dưới đây: đề hỏi $\int_1^2 x^2 f(x)\,dx$ hay $\int_1^2 x f(x)\,dx$? Với đề gốc hỏi $I = \int_1^2 x f(x)\,dx$, hãy dùng trực tiếp đẳng thức đề bài!
-
-#### Cách 2. Kỹ thuật tích phân trực tiếp từ giả thiết (không cần tìm tường minh $f(x)$)
-
-Quan sát biểu thức cần tính là $I = \int_1^2 x f(x)\,dx$ hoặc $J = \int_1^2 f(x)\,dx$:
-- Với giả thiết $[x^2 f(x)]' = 4x^3 e^{2x}$, nếu ta đặt tích phân cần tính là $K = \int_1^2 x^2 f(x)\,dx$, dùng từng phần trực tiếp chỉ mất 2 dòng.
-- Còn nếu đề cho phương trình dạng tổng quát hơn $x f'(x) + 2 f(x) = 4x^2$, thì $x^2 f(x) = x^4 + C$, thay $f(1) = 2$ được $C = 1$, suy ra $x f(x) = x^3 + \frac{1}{x}$ và $I = \int_1^2 \left(x^3 + \frac{1}{x}\right)\,dx = \frac{15}{4} + \ln 2$.
-- **Bài học thiết kế đề cực quan trọng.** Trong bài toán gốc với vế phải $4x^3 e^{2x}$, nguyên hàm $\int \frac{e^{2x}}{x}\,dx$ là hàm không sơ cấp ($\text{Ei}(2x)$). Nhờ thử giải tường minh ở Cách 1, ta phát hiện ngay một bẫy khi ra đề tự động: nếu đề có $e^{2x}$ mà lại hỏi $\int_1^2 x f(x)\,dx$ thì tích phân sẽ không viết được dưới dạng sơ cấp, phải hỏi $f(2)$ hoặc hỏi $\int_1^2 x^2 f(x)\,dx$!
-- Xét ngay biến thể chuẩn hóa hoàn chỉnh: cho $x f'(x) + 2 f(x) = 4x^2 e^{2x}$, $f(1) = \frac{1}{2}e^2$, tính $I = \int_1^2 x^2 f(x)\,dx$.
-  - Theo Cách 1 (múa cột), vì $f(1) = \frac{1}{2}e^2$ nên $C = 0$, ta có gọn $x^2 f(x) = e^{2x}\left(2x^3 - 3x^2 + 3x - \frac{3}{2}\right)$.
-  - Thay vào tính $I = \int_1^2 e^{2x}\left(2x^3 - 3x^2 + 3x - \frac{3}{2}\right)\,dx$ bằng múa cột một lần nữa:
-
-| Dấu | $u$ | $dv$ |
-| --- | --- | --- |
-| $+$ | $2x^3 - 3x^2 + 3x - \frac{3}{2}$ | $e^{2x}$ |
-| $-$ | $6x^2 - 6x + 3$ | $\frac{1}{2}e^{2x}$ |
-| $+$ | $12x - 6$ | $\frac{1}{4}e^{2x}$ |
-| $-$ | $12$ | $\frac{1}{8}e^{2x}$ |
-| $+$ | $0$ | $\frac{1}{16}e^{2x}$ |
-
-  - Gom hệ số theo $e^{2x}$ thu được nguyên hàm $G(x) = e^{2x}\left(x^3 - 3x^2 + \frac{9}{2}x - \frac{15}{4}\right)$.
-  - Thay cận $x = 2$ và $x = 1$: $I = G(2) - G(1) = \frac{5}{4}e^4 - \left(-\frac{5}{4}e^2\right) = \frac{5}{4}(e^4 + e^2)$ (kiểm tra nhanh bằng Cách 2 tích phân từng phần trực tiếp: $\int_1^2 x^2 f(x)\,dx = \left[x^3 f(x)\right]_1^2 - \int_1^2 x^3 f'(x)\,dx$ rồi thay $x f'(x) = 4x^2 e^{2x} - 2f(x)$ sẽ ra phương trình giải $I$ chỉ trong nửa trang!).
-
-- **Khi nào dùng Cách 1 (Thừa số tích phân + Múa cột).** Khi cần tìm giá trị $f(x_0)$ cụ thể hoặc khi đề cho hàm $p(x)$ tổng quát.
-- **Ưu điểm Cách 1.** Tổng quát 100%, không cần đoán mẹo đạo hàm tích.
-- **Giới hạn dễ sai.** Nhầm dấu đan xen $+, -, +, -$ khi múa cột, hoặc quên chọn hằng số $C$ trước khi chia ngược cho thừa số tích phân $\mu(x)$.
-
-### Bài toán mẫu 2 (Mức VDC: Bất đẳng thức tích phân ghép bình phương không âm)
-
-**Đề bài.** Cho hàm số $f(x)$ có đạo hàm liên tục trên đoạn $[0; 1]$ thỏa mãn $f(1) = 0$, $\int_0^1 [f'(x)]^2\,dx = 7$ và $\int_0^1 x^2 f(x)\,dx = \frac{1}{3}$. Tính tích phân $I = \int_0^1 f(x)\,dx$.
-
-#### Cách 1. Phương pháp chuẩn tự luận (Từng phần quy về $f'(x)$ kết hợp ghép bình phương)
-
-1. Khai thác giả thiết thứ hai bằng từng phần (đặt $u = f(x)$, $dv = x^2\,dx \Rightarrow v = \frac{x^3}{3}$):
-   $$\frac{1}{3} = \int_0^1 x^2 f(x)\,dx = \left.\frac{x^3}{3}f(x)\right|_0^1 - \int_0^1 \frac{x^3}{3} f'(x)\,dx = 0 - \frac{1}{3}\int_0^1 x^3 f'(x)\,dx$$
-   Suy ra $\int_0^1 x^3 f'(x)\,dx = -1$.
-2. Ta đã có cặp tích phân cùng chứa $f'(x)$ là $\int_0^1 [f'(x)]^2\,dx = 7$ và $\int_0^1 x^3 f'(x)\,dx = -1$, trong khi $\int_0^1 (x^3)^2\,dx = \int_0^1 x^6\,dx = \frac{1}{7}$.
-3. Kiểm tra tỉ số đẳng thức Cauchy-Schwarz:
-   $$\left(\int_0^1 x^3 f'(x)\,dx\right)^2 = (-1)^2 = 1 = 7 \cdot \frac{1}{7} = \left(\int_0^1 [f'(x)]^2\,dx\right)\left(\int_0^1 x^6\,dx\right)$$
-4. Lập tích phân bình phương với hệ số $k = \frac{-1}{1/7} = -7$:
-   $$\int_0^1 \left[f'(x) + 7x^3\right]^2\,dx = \int_0^1 [f'(x)]^2\,dx + 14\int_0^1 x^3 f'(x)\,dx + 49\int_0^1 x^6\,dx = 7 - 14 + 7 = 0$$
-5. Vì $f'(x) + 7x^3$ liên tục và bình phương không âm có tích phân bằng $0$, bắt buộc $f'(x) = -7x^3$ với mọi $x \in [0; 1]$.
-6. Lấy nguyên hàm được $f(x) = -\frac{7}{4}x^4 + C$. Từ $f(1) = 0 \Rightarrow C = \frac{7}{4}$, tức $f(x) = \frac{7}{4}(1 - x^4)$.
-7. Tính kết quả: $I = \int_0^1 \frac{7}{4}(1 - x^4)\,dx = \frac{7}{4}\left(1 - \frac{1}{5}\right) = \frac{7}{5} = 1{,}4$.
-
-- **Khi nào dùng.** Khi đề bài xuất hiện đồng thời $\int_a^b [f'(x)]^2\,dx$ (hoặc $\int_a^b [f(x)]^2\,dx$) và một tích phân tuyến tính của $f(x)$ với đa thức/hàm sơ cấp.
-- **Ưu điểm.** Lập luận chặt chẽ tuyệt đối 100%, suy ra duy nhất biểu thức tường minh của $f(x)$.
-- **Giới hạn dễ sai.** Nếu giả thiết cho $f(0) = 0$ thay vì $f(1) = 0$, phải chọn $v(x) = \frac{x^3 - 1}{3}$ để triệt tiêu số hạng $f(1)$ chưa biết khi từng phần! Chọn sai $v(x) = \frac{x^3}{3}$ sẽ làm bế tắc ngay bước 1.
-
-#### Cách 2. Kỹ thuật tìm nhanh hệ số tỉ lệ $k$ không cần khai triển dài
-
-1. Nhận diện mẫu chuẩn: $f'(x)$ phải tỉ lệ với nguyên hàm triệt tiêu cận của $x^2$, tức $f'(x) = k x^3$.
-2. Từ $\int_0^1 (kx^3)^2\,dx = \frac{k^2}{7} = 7 \Rightarrow k = \pm 7$.
-3. Thử dấu $k = -7$ cho $f(x) = \frac{7}{4}(1 - x^4)$, kiểm tra nhanh $\int_0^1 x^2 \cdot \frac{7}{4}(1 - x^4)\,dx = \frac{7}{4}\left(\frac{1}{3} - \frac{1}{7}\right) = \frac{7}{4} \cdot \frac{4}{21} = \frac{1}{3}$ (khớp!).
-4. Suy ra ngay $I = \int_0^1 \frac{7}{4}(1 - x^4)\,dx = \frac{7}{5}$ trong chưa đầy 45 giây.
-
-- **Khi nào dùng.** Dùng trong phòng thi trắc nghiệm khi đã nhận ra dấu hiệu bài toán bất đẳng thức Cauchy-Schwarz dấu bằng.
-- **Ưu điểm.** Rút ngắn thời gian từ 4 phút xuống dưới 1 phút.
-- **Giới hạn dễ sai.** Chỉ áp dụng được khi chắc chắn đẳng thức xảy ra; bắt buộc thực hiện bước thử lại giả thiết tích phân thứ hai để xác nhận dấu bằng đúng sự thật.
-
-#### Cách 3. Kiểm chứng Casio cho tích phân xác định và tìm hệ số hữu tỉ $a, b$
-
-1. Với bài toán tìm $I = \int_a^b f(x)\,dx$ ra kết quả dạng $a + b\ln 2 + c\ln 3$ hoặc phân số $\frac{p}{q}$: bấm trực tiếp phím tích phân $\int_\square^\square$ trên Casio fx-580VN X / fx-880BTG và lưu vào biến `A` (`STO A`).
-2. Với Bài toán mẫu 2 sau khi tìm được $f(x) = \frac{7}{4}(1 - x^4)$, bấm kiểm tra cả 3 tích phân trên máy trong 20 giây:
-   - $\int_0^1 (-7x^3)^2\,dx = 7$ (đúng).
-   - $\int_0^1 x^2 \cdot \frac{7}{4}(1 - x^4)\,dx = 0{,}333333... = \frac{1}{3}$ (đúng).
-   - $\int_0^1 \frac{7}{4}(1 - x^4)\,dx = 1{,}4$ (đúng).
-3. Với bài toán tích phân kết quả dạng $I = a\ln 2 + b\ln 3$ ($a, b \in \mathbb{Q}$): gán kết quả tích phân vào `A`, bấm `e^A` (tức $2^a \cdot 3^b$) rồi dùng phím `FACT` hoặc `TABLE` với $b = X$ kiểm tra $a = \frac{A - X\ln 3}{\ln 2}$ có đẹp hay không.
-
-- **Khi nào dùng.** Dùng để kiểm chứng tất cả các bước tính tích phân tường minh, diện tích, thể tích và xác nhận hàm $f(x)$ vừa tìm được thỏa mãn 100% giả thiết.
-- **Ưu điểm.** Phát hiện sai sót dấu cộng trừ, sai hệ số $\pi$ hoặc sai hằng số $C$ ngay lập tức.
-- **Giới hạn dễ sai.** Đừng quên bấm `SHIFT MENU` chuyển sang chế độ **Radian (`R`)** khi tính tích phân có hàm lượng giác $\sin, \cos, \tan$; để chế độ Độ (`D`) sẽ cho kết quả sai hoàn toàn mà máy không báo lỗi!
-
----
-
-## 4. Các bẫy đề thi kinh điển
-
-### Bẫy trong Phần II (Đúng/Sai)
-
-1. **Bẫy thiếu dấu giá trị tuyệt đối trong $\int \frac{1}{x}\,dx = \ln|x| + C$ và diện tích hình phẳng.** Mệnh đề viết "Diện tích hình phẳng giới hạn bởi $y = f(x)$, trục $Ox$, $x = a$, $x = b$ là $S = \int_a^b f(x)\,dx$" là **Sai** (thiếu $|f(x)|$, nếu $f(x)$ âm trên một phần đoạn $[a; b]$ tích phân sẽ bị trừ bớt diện tích).
-2. **Bẫy công thức thể tích hình vành khăn quanh $Ox$.** Mệnh đề viết thể tích khối tròn xoay sinh bởi hình phẳng giữa $y = f(x)$ và $y = g(x)$ quay quanh $Ox$ là $V = \pi \int_a^b [f(x) - g(x)]^2\,dx$ là **Sai** nặng. Công thức đúng (khi $f, g$ cùng phía $Ox$) là $V = \pi \int_a^b \left|[f(x)]^2 - [g(x)]^2\right|\,dx$.
-3. **Bẫy nhân thừa hoặc thiếu hệ số $\pi$ trong thể tích.** Thể tích vật thể theo thiết diện $S(x)$ là $V = \int_a^b S(x)\,dx$ (không có $\pi$), còn thể tích khối tròn xoay là $V = \pi \int_a^b [f(x)]^2\,dx$ (có $\pi$). Đề Phần II hay đảo ngược hai công thức này ở ý a hoặc ý b.
-4. **Bẫy một hằng số $C$ chung cho miền không liên thông.** Cho $f(x) = \frac{1}{x - 2}$, $F(3) = 1$, $F(1) = 4$. Mệnh đề hỏi $F(0)$ nhưng học sinh dùng cùng $C$ lấy từ $F(3) = 1$ thay vì $F(1) = 4$ sẽ tính sai hoàn toàn vì điểm $x = 2$ chia tập xác định thành hai khoảng độc lập.
-5. **Bẫy nhầm quãng đường với độ dịch chuyển khi vận tốc đổi dấu.** Một vật chuyển động với $v(t) = 6 - 2t$ (m/s). Hỏi quãng đường đi được trong $5$ giây đầu tiên. Nếu bấm $\int_0^5 (6 - 2t)\,dt = 5\text{ m}$ là **Sai** (đó là độ dịch chuyển, vì từ giây thứ 3 vật đi lùi!). Quãng đường thật phải là $\int_0^5 |6 - 2t|\,dt = \int_0^3 (6-2t)\,dt + \int_3^5 (2t-6)\,dt = 9 + 4 = 13\text{ m}$.
-6. **Bẫy thời điểm dừng hẳn trong bài toán hãm phanh.** Xe đang chạy $20\text{ m/s}$ thì phanh với $a(t) = -4\text{ m/s}^2$, tức $v(t) = 20 - 4t$. Hỏi sau $8$ giây kể từ lúc phanh xe đi được bao nhiêu mét? Xe đã dừng hẳn lúc $t = 5\text{ s}$! Phải tính $\int_0^5 (20 - 4t)\,dt = 50\text{ m}$, tuyệt đối không tính đến $t = 8\text{ s}$ (xe phanh xong không tự lùi ngược lại!).
-
-### Bẫy trong Phần III (Trả lời ngắn)
-
-1. **Bẫy máy tính Casio ở chế độ Độ (`D`) thay vì Radian (`R`).** Tích phân $\int_0^{\pi/2} \sin x\,dx$ ở chế độ Độ cho kết quả `0,0215` thay vì `1`, làm mất trắng điểm Phần III.
-2. **Bẫy quên lấy tích phân hàm ẩn tại cận đã đổi.** Khi đặt $t = x^2$ cho $\int_1^2 x f(x^2)\,dx$, học sinh đổi $x\,dx = \frac{1}{2}\,dt$ nhưng quên đổi cận từ $[1; 2]$ sang $[1; 4]$, hoặc đổi cận rồi nhưng lại thay ngược $t = x^2$ lần thứ hai.
-3. **Bẫy đơn vị thể tích ($\text{m}^3$, $\text{dm}^3$/lít, $\text{cm}^3$) và làm tròn hệ số $\pi$.** Đề hỏi thể tích tính bằng lít hoặc yêu cầu "làm tròn đến hàng phần mười", học sinh dùng $\pi \approx 3{,}14$ thay vì phím `SHIFT π` trên máy tính làm kết quả bị lệch $0{,}1$ hoặc $0{,}2$ ở giá trị lớn.
-4. **Bẫy chia miền hình phẳng 3 đường sai giao điểm.** Hình phẳng giới hạn bởi $y = x^2$, $y = 2 - x$ và trục hoành $y = 0$ trong góc phần tư thứ nhất bị học sinh bấm một tích phân duy nhất $\int_0^2 |(2-x) - x^2|\,dx$ thay vì tách thành $\int_0^1 x^2\,dx + \int_1^2 (2-x)\,dx$.
-
----
-
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
-
-Vì Chương 4 là chương dài, sâu và có sự phân hóa mạnh nhất giữa chuẩn SGK với ôn thi 9+, giao diện bài học cần tổ chức theo kiến trúc hai lớp rõ rệt:
-
-1. **Thanh chuyển đổi chế độ học "Chuẩn GDPT 2018 (Mục tiêu 7 đến 8)" và "Chuyên sâu VD-VDC (Mục tiêu 9+ / ĐGNL)".** Học sinh cơ bản tập trung vững bảng nguyên hàm, Newton-Leibniz và 3 ứng dụng hình học/vật lý; học sinh mục tiêu cao mở khóa đầy đủ Đổi biến loại 1 và 2, Múa cột, PTVP tuyến tính cấp 1, Chọn hàm đặc biệt và Bất đẳng thức tích phân.
-2. **Trình chiếu trực giác Tổng Riemann trước công thức Newton-Leibniz.** Cho học sinh kéo thanh trượt số lát cắt $n$ từ $4$ đến $64$ để thấy diện tích các hình chữ nhật khít dần với hình thang cong, sau đó mới rút ra công thức $F(b) - F(a)$.
-3. **Cây quyết định "Nhận diện kỹ thuật trong 10 giây" cho mọi bài tích phân.**
-   - Nếu có phân thức hoặc tích lượng giác cơ bản, hãy dùng biến đổi đại số hoặc lượng giác sơ cấp.
-   - Nếu có hàm hợp $g(u(x)) \cdot u'(x)$ hoặc căn $\sqrt[n]{ax+b}$, hãy dùng đổi biến loại 1.
-   - Nếu có $\sqrt{a^2 - x^2}$ hoặc $\frac{1}{x^2+a^2}$ mà không đi kèm $x\,dx$, hãy dùng đổi biến loại 2 lượng giác hóa.
-   - Nếu có tích hai họ hàm khác loài (Lô, Đa, Lượng, Mũ), hãy dùng từng phần bằng Múa cột (DI Method).
-   - Nếu có cả $f(x)$ và $f'(x)$ trên cùng một dòng, hãy dùng tách biến hoặc thừa số tích phân PTVP tuyến tính cấp 1.
-   - Nếu có $\int [f'(x)]^2\,dx$ kèm $\int f(x) g(x)\,dx$, hãy dùng ghép bình phương không âm hoặc Cauchy-Schwarz.
-4. **Trình bày Múa cột bằng sơ đồ bảng trực quan có mũi tên chéo.** Không viết dàn trải từng phần 3 lần lặp lại gây rối mắt; chỉ một bảng 3 cột kèm mũi tên chéo xanh/đỏ rút ngắn dung lượng đọc còn một phần ba.
-5. **Cặp đồ họa 2D song song 3D cho bài ứng dụng thể tích.** Khi học thể tích tròn xoay $V = \pi \int_a^b [f(x)]^2\,dx$ và vành khăn, luôn hiển thị mặt cắt 2D bên trái (nhấn mạnh bán kính ngoài $R(x)$ và bán kính trong $r(x)$) cạnh khối 3D quay quanh $Ox$ bên phải để loại bỏ hoàn toàn lỗi nhớ nhầm $[f(x) - g(x)]^2$.
-
----
-
-## 6. Các khối Markdown Render cần hỗ trợ
-
-### Khối đã có sẵn trong Ahademy
-
-- `StemMarkdownRenderer.tsx`: hỗ trợ tốt `\int_a^b`, `\sum`, `\frac`, `\sqrt`, `\ln`, `\sin`, `\cos`, `\tan`, `\pi`, `\begin{cases}` cho hàm từng khúc.
-- `ComarkMarkdownRenderer.tsx`: hỗ trợ bảng GFM (có thể trình bày bảng công thức nguyên hàm cơ bản), callout `important` và `warning`, TOC tự động.
-- Fence `math-2d` và `math-3d`: vẽ được đường cong 2D cơ bản và khung dây 3D tĩnh, nhưng còn thiếu toàn bộ năng lực tô miền tích phân và khối tròn xoay.
-
-### Khối cần xây mới hoặc nâng cấp (kèm đề xuất cú pháp)
-
-#### 1. Khối `tabular-integration` (Sơ đồ Múa cột / Đường chéo DI Method) [Ưu tiên P0, xây mới]
-
-Bảng Markdown thông thường không vẽ được mũi tên chéo nối hàng $i$ cột $u$ xuống hàng $i+1$ cột $dv$, cũng không vẽ được mũi tên ngang tích phân ở dòng cuối (trường hợp chứa $\ln x$ hoặc lặp vòng tròn $e^{ax}\sin(bx)$).
+- **Phân tầng giao diện học:** Tách rõ nhãn `Chuẩn GDPT 2018 (Mục tiêu 7 đến 8)` và `Chuyên sâu VD-VDC (Mục tiêu 9+ / ĐGNL)` qua `::difficulty-track`, kèm trình chiếu Tổng Riemann và cặp đồ họa 2D mặt cắt song song khối tròn xoay 3D.
+- **Đã có sẵn:** `StemMarkdownRenderer.tsx` (`\int_a^b`, `\sum`, `\frac`, `\sqrt`, `\ln`, `\sin`, `\cos`, `\tan`, `\pi`, `\begin{cases}`); `ComarkMarkdownRenderer.tsx`; fence `math-2d` và `math-3d` cơ bản.
+- **Nâng cấp parser LaTeX (P0):** Bổ sung vạch thế cận `\left. ... \right|_a^b` (hiện `stem-math-tokens.ts` xóa `\left.` làm chỉ số lệch), `\underbrace`, `\boxed`, `\begin{aligned}`.
+- **Khối mới đề xuất (`tabular-integration`, `math-2d` v2 `shadedRegions`, `math-3d` v2 `revolutionSolid`, `RiemannAndWasherLab`, `::decision-tree`):**
 
 ````markdown
 ```tabular-integration
@@ -352,10 +429,6 @@ Bảng Markdown thông thường không vẽ được mũi tên chéo nối hàn
 }
 ```
 ````
-
-#### 2. Nâng cấp `math-2d` v2 hỗ trợ `shadedRegions` (Tô màu diện tích tích phân và tổng Riemann) [Ưu tiên P0, nâng cấp]
-
-Cần bổ sung vùng tô màu giữa hai đường `upperFn` và `lowerFn` trên đoạn `[from, to]`, tự động đổi màu giữa miền dương ($f > g$) và miền âm ($f < g$), hỗ trợ vẽ các hình chữ nhật Riemann để minh họa định nghĩa tích phân.
 
 ````markdown
 ```math-2d
@@ -377,10 +450,6 @@ Cần bổ sung vùng tô màu giữa hai đường `upperFn` và `lowerFn` trê
 ```
 ````
 
-#### 3. Nâng cấp `math-3d` v2 hỗ trợ `revolutionSolid` và `crossSectionSlice` [Ưu tiên P0, nâng cấp]
-
-Để giảng bài thể tích thiết diện và thể tích khối tròn xoay quanh $Ox$, `math-3d` cần sinh mặt xoay 3D từ `profileFunctions` (một đường cho đĩa đặc, hai đường cho vành khăn) kèm lát cắt động tại $x = x_0$.
-
 ````markdown
 ```math-3d
 {
@@ -399,26 +468,7 @@ Cần bổ sung vùng tô màu giữa hai đường `upperFn` và `lowerFn` trê
 ```
 ````
 
-#### 4. Nâng cấp parser LaTeX hỗ trợ vạch thế cận Newton-Leibniz `\left. ... \right|_a^b`, `\underbrace`, `\boxed`, `\begin{aligned}` [Ưu tiên P0, nâng cấp]
-
-Kiểm tra thực tế tại `packages/ui/src/stem/stem-math-tokens.ts` (dòng 331 đến 335) cho thấy bộ chuẩn hóa hiện xóa `\left.` và biến `\right|` thành dấu gạch đứng nhỏ đơn lẻ `|`, khiến biểu thức $\left.\frac{x^3}{3}\right|_0^1$ hiển thị mất cân đối và chỉ số cận lệch khỏi vạch đứng. Cần tạo node AST riêng cho evaluation bar co giãn theo chiều cao biểu thức đứng trước nó, cùng hỗ trợ `\begin{aligned}` cho chuỗi biến đổi nhiều dòng và `\underbrace{...}_{...}` cho chú thích từng bước từng phần / thừa số tích phân.
-
-#### 5. Khối Interactive Lab `RiemannAndWasherLab` [Ưu tiên P1, xây mới]
-
-Cho phép học sinh tự trải nghiệm hai thao tác trực quan:
-- Chế độ 1 (Tổng Riemann): kéo thanh trượt số hình chữ nhật $n \in [2; 64]$ và chuyển đổi giữa tổng trái, tổng phải, tổng giữa, quan sát sai số so với tích phân thật tiến về $0$.
-- Chế độ 2 (Vành khăn tròn xoay): kéo lát cắt $x_0$ trượt dọc đoạn $[a; b]$ để thấy rõ bán kính ngoài $R(x_0)$, bán kính trong $r(x_0)$ và diện tích lát cắt $\pi(R^2 - r^2)$, phá bỏ tận gốc ngộ nhận $\pi(R - r)^2$.
-
-#### 6. Khối MDC `::decision-tree` và `::difficulty-track` [Ưu tiên P1, xây mới]
-
-- `::decision-tree`: cây chọn phương pháp giải tích phân bấm từng nhánh để học sinh luyện phản xạ nhận dạng kỹ thuật.
-- `::difficulty-track{tier="gdpt-core" | "advanced-vdc"}`: gắn nhãn trực quan và cho phép ẩn/hiện phần nâng cao theo mục tiêu điểm số của người học.
-
----
-
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi
-
-### Ma trận phân bổ kho bài tập tương tự
+### Ma trận bài tập và liên kết đề thi
 
 | Mã phân dạng | Số bài mẫu đề xuất | Mức độ | Phân loại chương trình | Dạng câu hỏi tương ứng |
 | --- | --- | --- | --- | --- |
@@ -429,20 +479,12 @@ Cho phép học sinh tự trải nghiệm hai thao tác trực quan:
 | `M12-C4-D4` (Diện tích hình phẳng, thể tích thiết diện và tròn xoay) | 16 bài (4 NB, 4 TH, 5 VD, 3 VDC) | NB đến VDC | Chuẩn GDPT 2018 | Phần I, Phần II, Phần III |
 | `M12-C4-D5` (Chuyển động thực tế và bài toán tích lũy) | 12 bài (2 TH, 6 VD, 4 VDC) | TH đến VDC | Chuẩn GDPT 2018 | Phần II, Phần III |
 
-### Liên kết đề thi THPT, Đại học và ĐGNL
+- **THPT từ 2025, HSA, V-ACT và TSA:** Phần II thường ra 1 câu chuyển động nhiều giai đoạn từ đồ thị $v(t)$ hoặc $a(t)$; Phần III rất hay ra diện tích/thể tích kiến trúc thực tế (cổng parabol, bồn dầu, trống gỗ); TSA khai thác mạnh PTVP cấp 1, múa cột hàm ẩn và bất đẳng thức tích phân.
 
-- **Đề THPT Quốc gia (từ 2025 theo QĐ 764/QĐ-BGDĐT).** Phần I luôn có 2 đến 3 câu NB/TH kiểm tra bảng nguyên hàm, tính chất tích phân và công thức diện tích/thể tích. Phần II thường ra 1 câu Đúng/Sai trọn vẹn về bài toán chuyển động (cho đồ thị vận tốc $v(t)$ hoặc gia tốc $a(t)$ nhiều giai đoạn, kiểm tra từ thời điểm dừng, gia tốc tức thời, quãng đường từng giai đoạn, đến vận tốc trung bình). Phần III gần như chắc chắn có 1 đến 2 câu Trả lời ngắn về diện tích kiến trúc thực tế (cổng chào, cánh hoa parabol, bồn chứa nước tròn xoay, chi phí sơn/lát gạch).
-- **ĐGNL ĐHQG Hà Nội (HSA).** Rất chuộng tích phân hàm ẩn mức VD (đổi biến hàm hợp $f(ax+b)$ hoặc $f(x^2)$), bài toán diện tích ghép 3 đường, và bài toán quãng đường chuyển động từ đồ thị $v(t)$.
-- **ĐGNL ĐHQG TP.HCM (V-ACT).** Tập trung vào tích phân xác định ứng dụng kinh tế biên (chi phí và lợi nhuận tích lũy), lưu lượng dòng chảy và thể tích vật thể thực tế.
-- **Đánh giá tư duy ĐHBK Hà Nội (TSA).** Có tỷ lệ câu hỏi PTVP tuyến tính cấp 1, múa cột từng phần hàm ẩn và bất đẳng thức tích phân cao nhất trong các kỳ thi đại học hiện nay.
+### Điểm mù kỹ thuật cần lưu ý
 
----
-
-## 8. Những điểm có thể đang bỏ sót (Blind Spots)
-
-1. **Nguy cơ học lệch giữa SGK GDPT 2018 tinh giản và thực tế phân hóa đề thi 9+.** Nếu Ahademy chỉ bám đúng 3 bài SGK chuẩn (bỏ hoàn toàn đổi biến, từng phần và hàm ẩn), học sinh ôn thi HSA, TSA hoặc săn điểm 9+ THPT sẽ rời bỏ nền tảng để tìm khóa học ngoài. Ngược lại, nếu đổ toàn bộ PTVP và bất đẳng thức tích phân vào mạch học chính ngay từ đầu, học sinh trung bình sẽ hoảng loạn và bỏ cuộc. Thiết kế hai tầng nhãn `[Chuẩn GDPT 2018]` và `[Mở rộng VD-VDC]` giải quyết triệt để mâu thuẫn này.
-2. **Học sinh không biết chuyển đổi giữa mô hình hình học thực tế và hệ trục tọa độ trước khi viết tích phân.** Trong đề THPT 2025, bài toán cổng chào, bồn dầu hay cái trống gỗ không hề vẽ sẵn trục $Ox, Oy$ hay cho sẵn công thức $y = f(x)$. Nút thắt thực sự không nằm ở bước tính tích phân (Casio bấm mất 3 giây) mà nằm ở bước **đặt hệ trục thông minh và lập lại phương trình parabol/elip/đường tròn từ kích thước thực tế**. Bài học trên Ahademy cần có hẳn một mục rèn kỹ năng "Dựng hàm số từ hình thực tế" (ví dụ parabol đỉnh $(0; h)$ đi qua $(\pm w/2; 0)$ có ngay phương trình $y = h - \frac{4h}{w^2}x^2$).
-3. **Thiếu cảnh báo khi dùng "Chọn hàm đặc biệt" sai ngữ cảnh.** Kỹ thuật chọn hàm đặc biệt rất nhanh nhưng dễ tạo thói quen xấu nếu học sinh áp dụng vào bài toán có nghiệm hàm duy nhất (như bài bất đẳng thức tích phân hoặc bài PTVP có điều kiện đầu chặt). Cần nêu rõ quy tắc kiểm duyệt 2 bước: chỉ chọn hàm khi tập hàm thỏa giả thiết có vô số phần tử (tức thiếu điều kiện chốt duy nhất $f(x)$) và phải thử lại 100% giả thiết bằng Casio.
-4. **Hiển thị sơ đồ Múa cột trên màn hình điện thoại nhỏ.** Một bảng múa cột có phân thức dài ở cột $dv$ (như $\frac{1}{16}e^{2x}$ kèm dấu trừ và mũi tên chéo) rất dễ bị gãy dòng làm mũi tên chéo chỉ lệch hàng trên màn hình 375px. Component `tabular-integration` cần khóa chiều cao đồng bộ giữa hai cột trên cùng một hàng bằng CSS Grid thay vì vẽ hai cột độc lập, và cho phép cuộn ngang mượt khi biểu thức rộng.
-5. **Bẫy tự kiểm tra đạo hàm bằng Casio cho bài nguyên hàm.** Nhiều học sinh chưa biết mẹo kiểm tra câu trắc nghiệm nguyên hàm bằng cách gán một số bất kỳ $x = 1{,}7$ (thuộc tập xác định), tính $\frac{d}{dx}[F(x)]\big|_{x=1,7} - f(1{,}7)$ xem có xấp xỉ $0$ không. Đưa quy trình kiểm chứng 15 giây này vào khối `::casio-steps` sẽ giúp học sinh yếu ăn chắc điểm Phần I.
-6. **Liên kết liên môn Vật lý 12 và Kinh tế vi mô.** Công của lực biến đổi $A = \int F(x)\,dx$, công chất khí sinh ra trong quá trình giãn nở $A = \int_{V_1}^{V_2} p(V)\,dV$ (Vật lý 12 GDPT 2018 Chương 1 Nhiệt học), và thặng dư tiêu dùng / lợi nhuận tích lũy đều là bản sao trực tiếp của tích phân. Kết nối chéo giúp học sinh hiểu tại sao phải học tích phân thay vì chỉ giải mẹo.
+1. **Tách biệt Chuẩn GDPT 2018 và Mở rộng VD-VDC:** Tránh làm học sinh trung bình ngợp vì PTVP/bất đẳng thức ngay từ đầu, đồng thời vẫn đủ chiều sâu cho mục tiêu 9+ và ĐGNL.
+2. **Kỹ năng dựng hàm số từ mô hình hình học thực tế:** Cần có bài rèn riêng cách đặt hệ trục cho cổng parabol, elip, đường tròn từ kích thước thực tế (ví dụ parabol đỉnh $(0; h)$ qua $(\pm w/2; 0)$ có phương trình $y = h - \frac{4h}{w^2}x^2$).
+3. **Cảnh báo lạm dụng kỹ thuật chọn hàm đặc biệt:** Chỉ dùng khi tập hàm thỏa giả thiết có vô số phần tử và phải thử lại toàn bộ giả thiết bằng Casio.
+4. **Hiển thị `tabular-integration` trên mobile 375px:** Khóa chiều cao đồng bộ hai cột trên từng hàng bằng CSS Grid để mũi tên chéo không lệch hàng.
+5. **Liên kết liên môn:** Nối sang Vật lí 12 (công chất khí $A = \int_{V_1}^{V_2} p(V)\,dV$ trong Nhiệt học) và Kinh tế vi mô (lợi nhuận tích lũy, thặng dư tiêu dùng).

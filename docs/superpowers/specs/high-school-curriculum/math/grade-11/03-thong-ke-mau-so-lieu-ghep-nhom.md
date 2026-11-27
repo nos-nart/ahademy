@@ -21,192 +21,369 @@ unlocks:
   - "geography-11-data-charts"
 ---
 
-# Chương 3. Các số đặc trưng đo xu thế trung tâm của mẫu số liệu ghép nhóm
+# Chương 3: Các số đặc trưng đo xu thế trung tâm của mẫu số liệu ghép nhóm
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao chương này dễ nắm hơn em nghĩ?
 
-### Bản chất trực quan
+Ở lớp 10, khi chỉ có 10 đến 20 con số rời rạc, em dễ dàng cộng hết lại chia ra để tìm trung bình hay xếp từ bé đến lớn để chỉ mặt đặt tên người đứng giữa. Nhưng ngoài thực tế, nếu trường đo chiều cao của $4000$ học sinh, không ai in ra danh sách $4000$ dòng cả. Người ta sẽ gom lại thành từng khúc gọi là **mẫu số liệu ghép nhóm** (chẳng hạn khúc $[160; 165)$ có $15$ bạn).
 
-Ở lớp 10, học sinh làm việc với mẫu số liệu rời rạc gồm 10 đến 20 con số riêng lẻ nên có thể cộng chính xác từng số để tìm trung bình và sắp xếp từng số để tìm trung vị. Trong thực tế, khi khảo sát chiều cao của $4000$ học sinh hay thời gian chạy của $500$ vận động viên, ta không thể in ra toàn bộ danh sách mà phải gom dữ liệu vào các khoảng nửa mở $[a_i; a_{i+1})$ gọi là **mẫu số liệu ghép nhóm**. Cái giá phải trả khi gom nhóm là ta mất thông tin vị trí chính xác của từng phần tử bên trong nhóm. Toàn bộ bốn công thức của chương này ($\bar{x}$, $M_e$, $Q_k$, $M_o$) thực chất là **phương pháp ước lượng bằng nội suy tuyến tính** dựa trên giả định các phần tử phân bố đều bên trong mỗi nhóm.
+Lúc mới nhìn thấy công thức dài của $Q_k$ hay $M_o$, nhiều bạn nghĩ mình phải học thuộc lòng hàng loạt ký hiệu khó nhớ. Thực ra cả chương này chỉ đứng trên **một hình dung cực kỳ đơn giản**:
 
-### Giải thích đơn giản (ELI5)
+Hãy tưởng tượng $40$ bạn học sinh xếp hàng theo chiều cao và đi vào $5$ căn phòng dài $5\text{ cm}$ nối tiếp nhau, chẳng hạn phòng $[160; 165)$ có $15$ bạn và cửa phòng đóng lại nên em không thấy chính xác từng bạn cao bao nhiêu. Muốn ước lượng các con số đại diện, em làm đúng hai việc tự nhiên:
 
-Hãy tưởng tượng 40 học sinh đứng xếp hàng theo chiều cao nhưng chỉ chia vào 5 phòng theo từng khúc $5\text{ cm}$ (ví dụ phòng $[160; 165)$ có $15$ bạn) và cửa phòng đóng lại. Bạn không nhìn thấy chính xác từng bạn trong phòng cao bao nhiêu. Để ước lượng trung bình, bạn tạm coi cả $15$ bạn trong phòng đó đều cao đúng bằng giá trị giữa phòng là $162,5\text{ cm}$. Để ước lượng bạn đứng chính giữa hàng (người thứ $20$), bạn đếm xem trước phòng $[160; 165)$ đã có $13$ bạn, vậy cần đi sâu thêm $7$ bạn nữa trong tổng số $15$ bạn của phòng đó, tức là tiến thêm $\frac{7}{15}$ chiều rộng căn phòng ($5\text{ cm}$) tính từ mốc $160\text{ cm}$.
+- **Tìm số trung bình ($\bar{x}$):** Tạm coi cả $15$ bạn trong phòng đó đều cao đúng bằng điểm chính giữa phòng là $162{,}5\text{ cm}$, rồi cộng có trọng số lại.
+- **Tìm bạn đứng giữa (trung vị $M_e$, hay tứ phân vị $Q_k$):** Đếm xem trước phòng $[160; 165)$ đã có $13$ bạn, vậy để tới bạn thứ $20$ (vị trí $\frac{n}{2}$), em cần đi sâu thêm $20 - 13 = 7$ bạn trong tổng số $15$ bạn của phòng đó, tức là tiến thêm tỷ lệ $\frac{7}{15}$ chiều dài căn phòng ($5\text{ cm}$) tính từ mép cửa trái $160\text{ cm}$.
 
-### Tình huống thực tế (Real-World Hook)
+Khi hiểu được "quy tắc bước vào căn phòng" đó, em sẽ không bao giờ sợ quên công thức hay thay nhầm số liệu nữa.
 
-Một trường THPT đo chiều cao (đơn vị: $\text{cm}$) của $40$ học sinh lớp 11A và gom thành 5 nhóm đều nhau độ rộng $5\text{ cm}$: $[150; 155)$ có $4$ bạn, $[155; 160)$ có $9$ bạn, $[160; 165)$ có $15$ bạn, $[165; 170)$ có $8$ bạn, $[170; 175)$ có $4$ bạn. Xưởng may đồng phục cần ba thông số: cỡ áo phổ biến nhất để nhập vải nhiều nhất (Mốt $M_o$), mức chiều cao chia đôi số học sinh (Trung vị $M_e$), và khoảng chiều cao của nhóm $25\%$ học sinh thấp nhất ($Q_1$) đến $25\%$ cao nhất ($Q_3$) để chia các size S, M, L, XL hợp lý.
-
-### Yêu cầu cần đạt theo GDPT 2018
-
-- Đọc, lập và hiệu chỉnh được bảng tần số ghép nhóm từ bảng số liệu rời rạc hoặc bảng tần số dạng khoảng nguyên (chuyển dạng $[10; 19]$ sang nửa khoảng liên tục $[9,5; 19,5)$).
-- Tính đúng giá trị đại diện $c_i = \frac{a_i + a_{i+1}}{2}$ và số trung bình cộng của mẫu số liệu ghép nhóm:
-  $$\bar{x} = \frac{n_1 c_1 + n_2 c_2 + \dots + n_k c_k}{n}.$$
-- Xác định đúng nhóm chứa trung vị, nhóm chứa các tứ phân vị $Q_1, Q_2, Q_3$ (dựa trên tần số tích lũy) và tính bằng công thức nội suy tuyến tính:
-  $$Q_k = u_m + \frac{\frac{kn}{4} - C}{n_m}(u_{m+1} - u_m), \quad k \in \{1; 2; 3\}, \quad M_e = Q_2.$$
-- Xác định đúng nhóm chứa mốt (nhóm có tần số lớn nhất khi các nhóm cùng độ dài) và tính mốt:
-  $$M_o = u_m + \frac{n_m - n_{m-1}}{(n_m - n_{m-1}) + (n_m - n_{m+1})}(u_{m+1} - u_m).$$
-- Hiểu ý nghĩa thực tiễn và chọn đúng số đo đại diện cho mẫu số liệu (khi nào ưu tiên $M_e$ thay vì $\bar{x}$ khi có giá trị ngoại lệ, khi nào dùng $M_o$ để ra quyết định sản xuất và kinh doanh).
-
-### Khác biệt giữa 3 bộ sách giáo khoa và ranh giới với lớp 12
-
-Một điểm rất quan trọng về lộ trình: **Chương 3 Toán 11 chỉ dạy các số đo xu thế trung tâm** ($\bar{x}, M_e, Q_1, Q_2, Q_3, M_o$). Các số đo mức độ phân tán của mẫu số liệu ghép nhóm (khoảng biến thiên $R$, khoảng tứ phân vị $\Delta_Q = Q_3 - Q_1$, phương sai $s^2$, độ lệch chuẩn $s$) thuộc **Chương III Toán 12**. Tuy nhiên trong bài tập lớp 11, học sinh vẫn cần tính đủ $Q_1, Q_2, Q_3$ chính xác vì đây là đầu vào trực tiếp của khoảng tứ phân vị $\Delta_Q$ ở lớp 12.
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+**Ranh giới quan trọng với lớp 12:** Chương 3 Toán 11 chỉ học các số đo **xu thế trung tâm** ($\bar{x}, M_e, Q_1, Q_2, Q_3, M_o$). Các số đo mức độ phân tán (khoảng biến thiên $R$, khoảng tứ phân vị $\Delta_Q = Q_3 - Q_1$, phương sai $s^2$, độ lệch chuẩn $s$) nằm ở **Chương III Toán 12**, nhưng kết quả $Q_1, Q_3$ của lớp 11 là đầu vào trực tiếp để tính $\Delta_Q$ ở lớp 12.
 
 | Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
 | --- | --- | --- | --- |
 | Vị trí chương | Tập 1, Chương III (ngay sau Dãy số). | Tập 1, Chương V (cuối Học kỳ 1, sau Quan hệ song song). | Tập 2, Chương V (gộp chung với Xác suất trong cùng một chương). |
-| Hiệu chỉnh khoảng nguyên | Dạy rất kỹ quy tắc hiệu chỉnh $\pm 0,5$ ở Bài 8 (ví dụ `10-19` đổi thành `[9,5; 19,5)`). | Có hướng dẫn hiệu chỉnh khi số liệu rời rạc, tập trung sớm vào tính toán trên bảng đã chia sẵn $[a_i; a_{i+1})$. | Đặt trọng tâm vào quy trình lập bảng tần số ghép nhóm với độ dài các nhóm bằng nhau. |
-| Ký hiệu trong công thức | Dùng $[a_i; a_{i+1})$ cho nhóm, $u_m$ và $u_{m+1}$ là hai đầu mút của nhóm chứa $Q_k$ hoặc $M_o$, $C$ là tần số tích lũy trước nhóm $m$. | Dùng $[u_m; u_{m+1})$, ghi rõ $c f_{m-1}$ hoặc $C$ cho tần số tích lũy các nhóm trước, tách riêng hai bài (Trung bình và Mốt, Trung vị và Tứ phân vị). | Ký hiệu tương đồng KNTT, nêu rõ quy ước $n_0 = 0$ khi nhóm mốt là nhóm đầu tiên và $n_{k+1} = 0$ khi nhóm mốt là nhóm cuối cùng. |
-| Nhóm có độ dài không đều | Lưu ý không dùng công thức mốt thông thường khi các nhóm không cùng độ dài. | Có chú thích rõ khi nào một mẫu có thể có nhiều mốt hoặc không có mốt. | Nêu nhận xét về mối quan hệ giữa biểu đồ tần số dạng cột và hình ảnh nội suy của mốt. |
+| Hiệu chỉnh khoảng nguyên | Dạy rất kỹ quy tắc hiệu chỉnh $\pm 0{,}5$ ở Bài 8 (ví dụ `10-19` đổi thành `[9,5; 19,5)`). | Có hướng dẫn hiệu chỉnh khi số liệu rời rạc, tập trung sớm vào bảng đã chia sẵn $[a_i; a_{i+1})$. | Đặt trọng tâm vào quy trình lập bảng tần số ghép nhóm với độ dài các nhóm bằng nhau. |
+| Ký hiệu công thức | Dùng $[a_i; a_{i+1})$ cho nhóm, $u_m$ và $u_{m+1}$ là hai đầu mút nhóm chứa $Q_k$ hoặc $M_o$, $C$ là tần số tích lũy trước nhóm $m$. | Dùng $[u_m; u_{m+1})$, ghi $cf_{m-1}$ hoặc $C$, tách riêng hai bài (Trung bình và Mốt, Trung vị và Tứ phân vị). | Ký hiệu tương đồng KNTT, nêu rõ quy ước $n_0 = 0$ khi nhóm mốt ở đầu và $n_{k+1} = 0$ khi nhóm mốt ở cuối. |
+| Nhóm độ dài không đều | Lưu ý không dùng công thức mốt thông thường khi các nhóm không cùng độ dài. | Chú thích rõ khi nào một mẫu có nhiều mốt hoặc không có mốt. | Nêu mối liên hệ giữa biểu đồ cột và hình ảnh nội suy của mốt. |
+::
 
-## 2. Cây phân dạng bài tập đầy đủ
+---
 
-### Dạng 1. Ghép nhóm số liệu và hiệu chỉnh khoảng
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-1. **Dạng 1.1. Chuyển mẫu số liệu không ghép nhóm sang bảng tần số ghép nhóm.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: đề cho danh sách 20 đến 40 số thô và số nhóm $k$, yêu cầu chọn đầu mút, độ dài nhóm $h$ và đếm tần số từng nhóm.
-2. **Dạng 1.2. Hiệu chỉnh bảng số liệu có khoảng rời (số nguyên) thành nửa khoảng liên tục.** Mức độ: `TH`. Dấu hiệu nhận biết: bảng cho các lớp dạng `[10; 19]`, `[20; 29]`, `[30; 39]` có khe hở $1$ đơn vị giữa hai nhóm liên tiếp. Phải hiệu chỉnh thành `[9,5; 19,5)`, `[19,5; 29,5)`, `[29,5; 39,5)` trước khi tính $M_e, Q_k, M_o$.
-3. **Dạng 1.3. Đọc bảng tần số ghép nhóm từ biểu đồ cột (histogram) hoặc biểu đồ đoạn thẳng.** Mức độ: `TH`. Dấu hiệu nhận biết: đề không cho bảng mà cho biểu đồ tần số ghép nhóm hoặc tần suất (phần trăm) kèm cỡ mẫu $n$.
+Mỗi thẻ dưới đây giải quyết một nhóm câu hỏi chính của chương. Em hãy đọc phần gốc vấn đề trước để nắm ý nghĩa từng đại lượng trong công thức, rồi tự nhẩm qua các ví dụ từ dễ đến khó.
 
-### Dạng 2. Tính số trung bình cộng ($\bar{x}$)
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Ghép nhóm, hiệu chỉnh khoảng và đọc biểu đồ" badge="3 ví dụ"}
 
-1. **Dạng 2.1. Tính $\bar{x}$ trực tiếp từ bảng tần số hoặc bảng tần suất ghép nhóm.** Mức độ: `NB`. Dấu hiệu nhận biết: tính $c_i = \frac{a_i + a_{i+1}}{2}$, rồi áp dụng $\bar{x} = \frac{1}{n}\sum n_i c_i$ hoặc $\bar{x} = \sum f_i c_i$ (nếu bảng cho tần suất tương đối $f_i$).
-2. **Dạng 2.2. Bài toán ngược tìm tần số ẩn $x$ hoặc đầu mút ẩn khi biết $\bar{x}$.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: bảng khuyết 1 hoặc 2 tần số $a, b$, đề cho trước cỡ mẫu $n$ và giá trị trung bình $\bar{x}$, yêu cầu lập hệ phương trình tìm $a, b$.
+### Hiểu gốc vấn đề
 
-### Dạng 3. Tính trung vị ($M_e$) và các tứ phân vị ($Q_1, Q_2, Q_3$)
+Công thức nội suy của trung vị và mốt đòi hỏi các căn phòng $[a_i; a_{i+1})$ phải **nối khít nhau liên tục**, tức mép phải của phòng trước chạm đúng mép trái của phòng sau. Nếu bảng số liệu thô đang ghi theo số nguyên kiểu `[10; 19]`, `[20; 29]`, giữa $19$ và $20$ đang bị hở một khe rộng $1$ đơn vị. Để lấp kín khe hở một cách công bằng nhất, ta chia đôi khe hở đó ($0{,}5$ cho mỗi bên): lùi đầu trái xuống $0{,}5$ và đẩy đầu phải lên $0{,}5$ để thành nửa khoảng liên tục `[9,5; 19,5)`, `[19,5; 29,5)`. Nhờ thế, khoảng cách nhóm mới đúng bằng $10$ và trung điểm nhóm vẫn giữ nguyên không đổi!
 
-1. **Dạng 3.1. Xác định nhóm chứa $Q_1, Q_2, Q_3$ từ bảng tần số tích lũy.** Mức độ: `NB`. Dấu hiệu nhận biết: tính $\frac{n}{4}, \frac{n}{2}, \frac{3n}{4}$ rồi tìm nhóm đầu tiên có tần số tích lũy lớn hơn hoặc bằng ngưỡng đó.
-2. **Dạng 3.2. Tính chính xác $M_e, Q_1, Q_3$ bằng công thức nội suy tuyến tính.** Mức độ: `TH`. Dấu hiệu nhận biết: bảng ghép nhóm đầy đủ, yêu cầu tính $Q_1, M_e, Q_3$ (hoặc tính $Q_3 - Q_1$ làm bước đệm lớp 12), làm tròn đến hàng phần chục hoặc phần trăm.
-3. **Dạng 3.3. Trường hợp đặc biệt $\frac{kn}{4}$ trùng đúng tần số tích lũy tại đầu mút nhóm.** Mức độ: `VD`. Dấu hiệu nhận biết: ví dụ $n = 40$, $\frac{n}{2} = 20$ và tổng tần số hai nhóm đầu đúng bằng $20$. Khi đó $M_e$ bằng chính đầu mút chung giữa nhóm 2 và nhóm 3.
-4. **Dạng 3.4. Bài toán ngược tìm tần số ẩn từ giá trị $M_e$ hoặc $Q_1, Q_3$ cho trước.** Mức độ: `VD`, `VDC`. Dấu hiệu nhận biết: biết $Q_2 = 162,5$, cỡ mẫu $n$, thiếu hai tần số ở hai nhóm khác nhau; phải xác định trước nhóm chứa $162,5$ rồi giải phương trình ẩn $a, b$.
+#### Ví dụ 1 (Khởi động - Dễ)
 
-### Dạng 4. Tính mốt ($M_o$) và so sánh, lựa chọn số đặc trưng
+**Bài toán.** Thời gian hoàn thành một bài kiểm tra (làm tròn đến phút) của một nhóm học sinh được ghi theo các nhóm rời `[10; 19]`, `[20; 29]`, `[30; 39]`. Hãy hiệu chỉnh về dạng nửa khoảng liên tục $[a_i; a_{i+1})$, xác định độ dài nhóm $h$ và giá trị đại diện $c_i$ của mỗi nhóm.
 
-1. **Dạng 4.1. Tính $M_o$ trong trường hợp nhóm mốt nằm giữa, nằm đầu ($n_0 = 0$), hoặc nằm cuối ($n_{k+1} = 0$).** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: tìm $\max n_i$, áp công thức và xử lý đúng trường hợp biên.
-2. **Dạng 4.2. So sánh hai mẫu số liệu ghép nhóm và ra quyết định thực tiễn.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: so sánh thời gian chờ khám bệnh của hai bệnh viện, so sánh lương trung bình và trung vị của một công ty có giám đốc thu nhập đột biến, chọn ngưỡng khuyến mãi cho $25\%$ khách hàng chi tiêu cao nhất (dùng $Q_3$).
+:::step-walkthrough
+::step{number="1" title="Chia đôi khe hở giữa hai nhóm liên tiếp"}
+Khe hở giữa $19$ và $20$ là $20 - 19 = 1$, nên nửa khe hở là $0{,}5$. Trừ $0{,}5$ ở đầu trái và cộng $0{,}5$ ở đầu phải, ta thu được các nhóm liên tục:
+`[9,5; 19,5)`, `[19,5; 29,5)`, `[29,5; 39,5)`.
+::
+::step{number="2" title="Tính độ dài nhóm h và giá trị đại diện c_i"}
+- Độ dài mỗi nhóm là $h = 19{,}5 - 9{,}5 = 10$ (chú ý: nếu quên hiệu chỉnh mà lấy $19 - 10 = 9$ sẽ sai!).
+- Giá trị đại diện $c_i = \frac{a_i + a_{i+1}}{2}$ lần lượt là $14{,}5$; $24{,}5$; $34{,}5$ (khớp hoàn toàn với $\frac{10 + 19}{2} = 14{,}5$).
+::
+:::
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-**Bài toán mẫu (Mức độ VD, tích hợp 4 chỉ số và bài toán ngược).** Bảng số liệu đo chiều cao (cm) của $40$ học sinh lớp 11A cho như sau:
+**Bài toán.** Thời gian tự học (phút) trong một buổi tối của $20$ học sinh được ghi lại như sau:
+$32, 45, 50, 38, 62, 71, 48, 55, 60, 41, 35, 58, 66, 74, 49, 52, 61, 44, 57, 68$.
+Hãy ghép số liệu thành $4$ nhóm có độ dài $15$ phút bắt đầu từ $30$ phút, rồi lập bảng tần số ghép nhóm kèm tần số tích lũy.
+
+:::step-walkthrough
+::step{number="1" title="Thiết lập 4 nửa khoảng liên tiếp và giá trị đại diện"}
+Các nhóm dài $15$ phút bắt đầu từ $30$ là: `[30; 45)`, `[45; 60)`, `[60; 75)`, `[75; 90)` (hoặc có thể chọn `[30; 42)`, ... nếu độ dài $12$; ở đây đề cho độ dài $15$ thì $3$ nhóm `[30; 45)`, `[45; 60)`, `[60; 75)` đã phủ hết giá trị lớn nhất $74$, nhóm thứ $4$ `[75; 90)` có tần số $0$, hoặc chọn bắt đầu từ $30$ với độ dài $12$ để $4$ nhóm vừa khít $78$). Theo đúng yêu cầu đề bài: `[30; 45)`, `[45; 60)`, `[60; 75)`, `[75; 90)` (lưu ý quy ước nửa khoảng lấy đầu trái, không lấy đầu phải: số $45$ vào nhóm `[45; 60)`).
+::
+::step{number="2" title="Đếm tần số từng nhóm và cộng dồn tần số tích lũy"}
+- Nhóm `[30; 45)`: $\{32, 35, 38, 41, 44\}$ có $5$ số.
+- Nhóm `[45; 60)`: $\{45, 48, 49, 50, 52, 55, 57, 58\}$ có $8$ số.
+- Nhóm `[60; 75)`: $\{60, 61, 62, 66, 68, 71, 74\}$ có $7$ số.
+- Nhóm `[75; 90)`: $0$ số.
+Tổng kiểm tra: $5 + 8 + 7 + 0 = 20$. Tần số tích lũy tương ứng lần lượt là $5$, $13$, $20$, $20$.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao số 45 và 60 phải xếp vào nhóm đứng sau?"}
+Vì nhóm được viết dưới dạng nửa khoảng $[a_i; a_{i+1})$, ngoặc vuông `[` ở đầu trái nghĩa là lấy dấu $\ge a_i$, còn ngoặc tròn `)` ở đầu phải nghĩa là lấy dấu $< a_{i+1}$. Do đó $45 \in [45; 60)$ và $60 \in [60; 75)$.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một biểu đồ tần suất ghép nhóm về thời gian chờ khám bệnh (phút) của $n = 80$ bệnh nhân cho các tỷ lệ phần trăm trên $4$ nhóm: `[0; 10)` chiếm $15\%$, `[10; 20)` chiếm $35\%$, `[20; 30)` chiếm $30\%$, `[30; 40)` chiếm $20\%$. Hãy tính số trung bình $\bar{x}$ và xác định nhóm chứa tứ phân vị $Q_3$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đổi tỷ lệ phần trăm sang tần số tuyệt đối"}
+Với cỡ mẫu $n = 80$, tần số từng nhóm là $n_i = 80 \cdot f_i$:
+- `[0; 10)` ($c_1 = 5$): $n_1 = 80 \cdot 15\% = 12$ ($cf_1 = 12$).
+- `[10; 20)` ($c_2 = 15$): $n_2 = 80 \cdot 35\% = 28$ ($cf_2 = 40$).
+- `[20; 30)` ($c_3 = 25$): $n_3 = 80 \cdot 30\% = 24$ ($cf_3 = 64$).
+- `[30; 40)` ($c_4 = 35$): $n_4 = 80 \cdot 20\% = 16$ ($cf_4 = 80$).
+Số trung bình: $\bar{x} = \frac{12\cdot 5 + 28\cdot 15 + 24\cdot 25 + 16\cdot 35}{80} = \frac{1640}{80} = 20{,}5$ (phút).
+Với $Q_3$: $\frac{3n}{4} = \frac{3\cdot 80}{4} = 60$. Vì $40 < 60 \le 64$, nên $Q_3$ nằm trong nhóm `[20; 30)`.
+::
+::method-tab{title="Góc nhìn 2: Tính trực tiếp trên phần trăm (không cần n)"}
+Vì cả $\bar{x}$ và vị trí $Q_3$ chỉ phụ thuộc tỷ trọng chứ không phụ thuộc cỡ mẫu, ta tính thẳng bằng tần suất $f_i$:
+- $\bar{x} = 0{,}15\cdot 5 + 0{,}35\cdot 15 + 0{,}30\cdot 25 + 0{,}20\cdot 35 = 0{,}75 + 5{,}25 + 7{,}5 + 7 = 20{,}5$ (phút).
+- Tần suất tích lũy: $15\%$, $50\%$, $80\%$, $100\%$. Ngưỡng của $Q_3$ là $75\%$. Vì $50\% < 75\% \le 80\%$, nên $Q_3$ thuộc nhóm `[20; 30)`.
+Cách này giải quyết gọn mọi đề thi cho bảng phần trăm mà cố tình ẩn cỡ mẫu $n$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Số trung bình cộng và bài toán ngược" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi chỉ biết có $n_i$ phần tử nằm trong phòng $[a_i; a_{i+1})$ mà không biết từng con số cụ thể, giá trị đại diện $c_i = \frac{a_i + a_{i+1}}{2}$ là điểm cân bằng hợp lý nhất (nếu các số phân bố đều trong phòng, phần lớn hơn $c_i$ và phần nhỏ hơn $c_i$ sẽ bù trừ cho nhau). Vì thế:
+$$\bar{x} = \frac{n_1 c_1 + n_2 c_2 + \dots + n_k c_k}{n}.$$
+Cũng giống bài toán trung bình có trọng số quen thuộc: biết tổng cỡ mẫu $n$ và biết $\bar{x}$, em nắm được ngay tổng điểm toàn mẫu $n \cdot \bar{x} = \sum n_i c_i$ để lập hệ tìm các tần số còn thiếu.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Bảng số liệu đo chiều cao (cm) của $40$ học sinh lớp 11A cho như sau:
 
 | Chiều cao (cm) | $[150; 155)$ | $[155; 160)$ | $[160; 165)$ | $[165; 170)$ | $[170; 175)$ |
 | --- | --- | --- | --- | --- | --- |
 | Số học sinh | $4$ | $9$ | $15$ | $8$ | $4$ |
 
-1. Tính số trung bình $\bar{x}$, các tứ phân vị $Q_1, Q_2, Q_3$ và mốt $M_o$ của mẫu số liệu.
-2. Nếu nhà trường muốn trao học bổng thể thao cho $25\%$ học sinh cao nhất lớp, cần chọn ngưỡng chiều cao tối thiểu xấp xỉ bao nhiêu cm?
-3. (Mở rộng ngược) Giả sử mất số liệu ở nhóm $[155; 160)$ (gọi là $x$) và nhóm $[165; 170)$ (gọi là $y$), nhưng biết tổng $n = 40$ và $Q_2 = \frac{487}{3} \approx 162,33$. Hãy khôi phục $x$ và $y$.
+Tính chiều cao trung bình $\bar{x}$ của mẫu số liệu trên.
 
-### Cách 1. Chuẩn tự luận bằng lập bảng giá trị đại diện và tần số tích lũy
+:::step-walkthrough
+::step{number="1" title="Tính giá trị đại diện c_i cho cả 5 nhóm"}
+$c_1 = 152{,}5$; $c_2 = 157{,}5$; $c_3 = 162{,}5$; $c_4 = 167{,}5$; $c_5 = 172{,}5$.
+::
+::step{number="2" title="Tính trung bình có trọng số"}
+$$\bar{x} = \frac{4\cdot 152{,}5 + 9\cdot 157{,}5 + 15\cdot 162{,}5 + 8\cdot 167{,}5 + 4\cdot 172{,}5}{40} = \frac{6495}{40} = 162{,}375\text{ (cm)}.$$
+::
+:::
 
-Bước 1. Bổ sung hai hàng: giá trị đại diện $c_i$ và tần số tích lũy $cf_i$:
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
+**Bài toán.** Khảo sát quãng đường đi học (km) của $50$ học sinh, người ta thu được bảng ghép nhóm bị khuyết hai tần số $x, y$ như sau:
+
+| Quãng đường (km) | $[10; 14)$ | $[14; 18)$ | $[18; 22)$ | $[22; 26)$ |
+| --- | --- | --- | --- | --- |
+| Số học sinh | $10$ | $x$ | $y$ | $6$ |
+
+Biết quãng đường trung bình $\bar{x} = 17{,}28\text{ km}$. Tìm $x$ và $y$.
+
+:::step-walkthrough
+::step{number="1" title="Lập phương trình tổng cỡ mẫu và phương trình tổng giá trị"}
+Giá trị đại diện của $4$ nhóm lần lượt là $12, 16, 20, 24$.
+- Phương trình cỡ mẫu: $10 + x + y + 6 = 50 \iff x + y = 34$.
+- Phương trình số trung bình:
+  $$\frac{10\cdot 12 + 16x + 20y + 6\cdot 24}{50} = 17{,}28 \iff 264 + 16x + 20y = 864 \iff 16x + 20y = 600 \iff 4x + 5y = 150.$$
+::
+::step{number="2" title="Giải hệ phương trình hai ẩn"}
+Từ $x + y = 34 \implies x = 34 - y$. Thay vào phương trình thứ hai:
+$$4(34 - y) + 5y = 150 \iff 136 + y = 150 \iff y = 14.$$
+Suy ra $x = 34 - 14 = 20$. (Cả hai đều là số nguyên dương nên thỏa mãn).
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu đề chỉ khuyết 1 tần số ở giữa nhưng không cho cỡ mẫu n trước thì có tìm được không?"}
+Được! Lúc đó phương trình $\frac{10\cdot 12 + 16x + 20\cdot 14 + 6\cdot 24}{10 + x + 14 + 6} = 17{,}28$ chỉ có đúng một ẩn $x$, nhân chéo lên là giải ra ngay $x = 20$.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Lớp 11A có $40$ học sinh với chiều cao trung bình $\bar{x}_A = 162{,}375\text{ cm}$, lớp 11B có $45$ học sinh với chiều cao trung bình $\bar{x}_B = 164{,}2\text{ cm}$. Khi gộp chung hai lớp thành một mẫu số liệu $85$ học sinh, hãy tính chiều cao trung bình chung $\bar{x}$ và cho biết nếu sau một học kỳ mọi học sinh cả hai lớp đều cao thêm đúng $2\text{ cm}$ thì trung bình chung mới bằng bao nhiêu?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính tổng độ dài gộp chung rồi chia tổng cỡ mẫu"}
+Tổng chiều cao ước lượng của $40$ học sinh lớp 11A là $40 \cdot 162{,}375 = 6495\text{ (cm)}$.
+Tổng chiều cao ước lượng của $45$ học sinh lớp 11B là $45 \cdot 164{,}2 = 7389\text{ (cm)}$.
+Khi gộp hai mẫu lại, tổng chiều cao của $85$ học sinh là $6495 + 7389 = 13884\text{ (cm)}$, suy ra:
+$$\bar{x} = \frac{13884}{85} \approx 163{,}34\text{ (cm)}.$$
+(Lưu ý: không thể lấy trung bình cộng $\frac{162{,}375 + 164{,}2}{2} = 163{,}2875$ vì sĩ số hai lớp khác nhau!).
+Khi mọi học sinh đều cao thêm $2\text{ cm}$, tổng chiều cao tăng thêm $85 \cdot 2$, nên trung bình chung mới tăng đúng $2\text{ cm}$ thành $\approx 165{,}34\text{ cm}$.
+::
+::method-tab{title="Góc nhìn 2: Tách phần chênh lệch so với một mốc chuẩn"}
+Chọn mốc chuẩn $164{,}2\text{ cm}$ của lớp 11B để giảm bớt phép nhân số lớn:
+- Mỗi học sinh lớp 11A lệch so với mốc chuẩn là $162{,}375 - 164{,}2 = -1{,}825\text{ (cm)}$.
+- Chia đều tổng độ lệch $-40 \cdot 1{,}825 = -73\text{ (cm)}$ cho cả $85$ học sinh:
+  $$\bar{x} = 164{,}2 - \frac{73}{85} \approx 164{,}2 - 0{,}86 = 163{,}34\text{ (cm)}.$$
+Nếu cả hai lớp tăng thêm $2\text{ cm}$, mọi giá trị đại diện $c_i$ tăng $2$, nên trung bình mới là $163{,}34 + 2 = 165{,}34\text{ cm}$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Trung vị và các tứ phân vị (Q1, Q2, Q3)" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Tứ phân vị $Q_1, Q_2, Q_3$ chia toàn bộ mẫu số liệu đã sắp xếp thành $4$ phần bằng nhau (mỗi phần $25\%$ số phần tử), trong đó $Q_2$ chính là trung vị $M_e$. Hãy đọc công thức dưới đây theo ngôn ngữ "bước vào căn phòng thứ $m$" thay vì học thuộc mặt chữ:
+$$Q_k = u_m + \underbrace{\frac{\frac{kn}{4} - C}{n_m}}_{\text{tỷ lệ bước sâu vào phòng}} \cdot \underbrace{(u_{m+1} - u_m)}_{\text{chiều dài phòng}}.$$
+- **Bước 1:** Tính ngưỡng vị trí $\frac{kn}{4}$ (với $Q_1$ là $\frac{n}{4}$, $Q_2$ là $\frac{n}{2}$, $Q_3$ là $\frac{3n}{4}$).
+- **Bước 2:** Lập dòng tần số tích lũy $cf_i$ để biết mở đến cửa phòng nào thì chứa được người thứ $\frac{kn}{4}$ (tức nhóm $m$ đầu tiên có $cf_m \ge \frac{kn}{4}$).
+- **Bước 3:** Đứng tại cửa trái $u_m$ của phòng $m$, trừ đi số người $C = cf_{m-1}$ đã đứng ở các phòng trước đó để biết còn thiếu bao nhiêu người, chia cho sức chứa $n_m$ của phòng $m$, rồi nhân với chiều rộng $h = u_{m+1} - u_m$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Dùng lại bảng chiều cao của $40$ học sinh lớp 11A ở Dạng 2 ($4, 9, 15, 8, 4$). Hãy tìm trung vị $M_e = Q_2$ và tứ phân vị thứ nhất $Q_1$.
+
+:::step-walkthrough
+::step{number="1" title="Lập bảng tần số tích lũy"}
 | Nhóm | $[150; 155)$ | $[155; 160)$ | $[160; 165)$ | $[165; 170)$ | $[170; 175)$ |
 | --- | --- | --- | --- | --- | --- |
-| Giá trị đại diện $c_i$ | $152,5$ | $157,5$ | $162,5$ | $167,5$ | $172,5$ |
 | Tần số $n_i$ | $4$ | $9$ | $15$ | $8$ | $4$ |
 | Tần số tích lũy $cf_i$ | $4$ | $13$ | $28$ | $36$ | $40$ |
+::
+::step{number="2" title="Tính Q_1 và Q_2 theo quy tắc bước vào phòng"}
+- Với $Q_1$: vị trí $\frac{n}{4} = 10$. Vì $4 < 10 \le 13$, nên $Q_1 \in [155; 160)$ với $u_2 = 155$, $C = 4$, $n_2 = 9$, $h = 5$:
+  $$Q_1 = 155 + \frac{10 - 4}{9}\cdot 5 = 155 + \frac{10}{3} = \frac{475}{3} \approx 158{,}33\text{ (cm)}.$$
+- Với $Q_2$: vị trí $\frac{n}{2} = 20$. Vì $13 < 20 \le 28$, nên $Q_2 \in [160; 165)$ với $u_3 = 160$, $C = 13$, $n_3 = 15$, $h = 5$:
+  $$Q_2 = 160 + \frac{20 - 13}{15}\cdot 5 = 160 + \frac{7}{3} = \frac{487}{3} \approx 162{,}33\text{ (cm)}.$$
+::
+:::
 
-Bước 2. Tính số trung bình:
-$$\bar{x} = \frac{4\cdot 152,5 + 9\cdot 157,5 + 15\cdot 162,5 + 8\cdot 167,5 + 4\cdot 172,5}{40} = \frac{6495}{40} = 162,375\text{ (cm)}.$$
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-Bước 3. Tính các tứ phân vị (với $n = 40$ và độ rộng nhóm $h = 5$):
-- Tứ phân vị thứ nhất: $\frac{n}{4} = 10$. Vì $4 < 10 \le 13$ nên $Q_1 \in [155; 160)$ với $u_2 = 155$, $C = 4$, $n_2 = 9$:
-  $$Q_1 = 155 + \frac{10 - 4}{9}\cdot 5 = 155 + \frac{10}{3} = \frac{475}{3} \approx 158,33\text{ (cm)}.$$
-- Trung vị $Q_2$: $\frac{n}{2} = 20$. Vì $13 < 20 \le 28$ nên $Q_2 \in [160; 165)$ với $u_3 = 160$, $C = 13$, $n_3 = 15$:
-  $$Q_2 = 160 + \frac{20 - 13}{15}\cdot 5 = 160 + \frac{7}{3} = \frac{487}{3} \approx 162,33\text{ (cm)}.$$
-- Tứ phân vị thứ ba: $\frac{3n}{4} = 30$. Vì $28 < 30 \le 36$ nên $Q_3 \in [165; 170)$ với $u_4 = 165$, $C = 28$, $n_4 = 8$:
-  $$Q_3 = 165 + \frac{30 - 28}{8}\cdot 5 = 165 + 1,25 = 166,25\text{ (cm)}.$$
-- Vậy ngưỡng chọn $25\%$ học sinh cao nhất lớp là $Q_3 = 166,25\text{ cm}$.
+**Bài toán.** Tiếp tục với bảng số liệu $40$ học sinh trên, nhà trường muốn trao học bổng thể thao cho $25\%$ học sinh cao nhất lớp. Cần chọn ngưỡng chiều cao tối thiểu bằng bao nhiêu? Ngoài ra, nếu một mẫu khác có $n = 40$ và tần số tích lũy hai nhóm đầu đúng bằng $10$, thì $Q_1$ bằng bao nhiêu?
 
-Bước 4. Tính mốt $M_o$. Nhóm có tần số lớn nhất là $[160; 165)$ với $n_3 = 15$, $n_2 = 9$, $n_4 = 8$:
-$$M_o = 160 + \frac{15 - 9}{(15 - 9) + (15 - 8)}\cdot 5 = 160 + \frac{6}{13}\cdot 5 = \frac{2110}{13} \approx 162,31\text{ (cm)}.$$
+:::step-walkthrough
+::step{number="1" title="Tìm Q_3 cho ngưỡng 25% cao nhất"}
+Nhóm $25\%$ cao nhất ứng với phần phía trên tứ phân vị thứ ba $Q_3$. Ta có $\frac{3n}{4} = 30$.
+Vì $28 < 30 \le 36$, $Q_3 \in [165; 170)$ với $u_4 = 165$, $C = 28$, $n_4 = 8$, $h = 5$:
+$$Q_3 = 165 + \frac{30 - 28}{8}\cdot 5 = 165 + 1{,}25 = 166{,}25\text{ (cm)}.$$
+Vậy ngưỡng tối thiểu là $166{,}25\text{ cm}$ (từ đó cũng tính sẵn hiệu $Q_3 - Q_1 \approx 7{,}92\text{ cm}$ làm bước đệm cho Chương 3 Toán 12).
+::
+::step{number="2" title="Xử lý trường hợp đặc biệt vị trí kn/4 rơi đúng ranh giới hai nhóm"}
+Giả sử $cf_2 = 10$ (nhóm $2$ kết thúc tại đầu mút $160$) và $Q_1$ cần vị trí $\frac{n}{4} = 10$.
+- Nếu chọn nhóm $2$ ($cf_2 = 10$), ta bước tới tận cuối phòng $2$: $u_2 + \frac{10 - cf_1}{n_2}(160 - u_2) = u_2 + 1\cdot(160 - u_2) = 160$.
+- Nếu chọn nhóm $3$ bắt đầu từ $160$, số người cần bước thêm là $10 - 10 = 0$: $160 + \frac{0}{n_3}h = 160$.
+Cả hai cách đều khớp đúng tại ranh giới chung $Q_1 = 160$.
+::
+:::
 
-Bước 5. Giải bài toán ngược. Vì $Q_2 = \frac{487}{3} \in [160; 165)$ nên nhóm chứa trung vị là nhóm 3 ($n_3 = 15$, $C = 4 + x$). Áp dụng công thức:
-$$160 + \frac{20 - (4 + x)}{15}\cdot 5 = \frac{487}{3} \iff \frac{16 - x}{3} = \frac{7}{3} \iff x = 9.$$
-Từ tổng cỡ mẫu $4 + x + 15 + y + 4 = 40$, suy ra $y = 40 - 32 = 8$.
+::spoiler{title="Tự kiểm tra nhanh: Sau khi tính Q_k làm sao biết trong 2 giây mình có thay nhầm C không?"}
+Kiểm tra điều kiện kẹp $u_m \le Q_k \le u_{m+1}$. Ở Ví dụ 1, $Q_2 \approx 162{,}33$ nằm gọn trong $[160; 165)$ nên hợp lý. Nếu em lỡ lấy nhầm $C = 28$ (của nhóm $3$) thì tử số $20 - 28 = -8$ bị âm, đẩy $Q_2$ tụt ra ngoài mốc $160$ và báo lỗi ngay!
+::
 
-### Cách 2. Kỹ thuật trực quan bằng đường gấp khúc tần số tích lũy (Ogive) và quy tắc tam giác đồng dạng cho Mốt
+#### Ví dụ 3 (Thử thách - Khó)
 
-- **Hình học hóa $Q_1, Q_2, Q_3$ bằng đồ thị Ogive.** Nối các điểm đầu mút phải với tần số tích lũy: $(150; 0) \to (155; 4) \to (160; 13) \to (165; 28) \to (170; 36) \to (175; 40)$. Từ các mức tung độ $10, 20, 30$ kẻ ngang sang đường gấp khúc rồi gióng xuống trục hoành, định lý Thales cho đúng công thức nội suy tuyến tính. Học sinh nhìn thấy ngay vì sao $C$ luôn là tung độ đầu mút trái của đoạn thẳng đó.
-- **Hình học hóa $M_o$ bằng hai đường chéo đỉnh cột Histogram.** Trên đỉnh cột cao nhất $[160; 165)$ (cao $15$), nối góc trên trái cột 3 với góc trên phải cột 2 (độ chênh $d_1 = 15 - 9 = 6$), và nối góc trên phải cột 3 với góc trên trái cột 4 (độ chênh $d_2 = 15 - 8 = 7$). Hoành độ giao điểm của hai đoạn thẳng này chia đáy độ dài $5$ đúng theo tỷ lệ $d_1 : d_2 = 6 : 7$, tức $M_o = 160 + \frac{d_1}{d_1 + d_2}\cdot 5$. Nhớ hình này giúp học sinh không bao giờ quên mẫu thức $(n_m - n_{m-1}) + (n_m - n_{m+1})$.
+**Bài toán.** Trong bảng chiều cao $40$ học sinh lớp 11A ở Ví dụ 1, giả sử bị mờ mất tần số ở nhóm $[155; 160)$ (gọi là $x$) và nhóm $[165; 170)$ (gọi là $y$), nhưng biết tổng sĩ số $n = 40$ và trung vị $Q_2 = \frac{487}{3}\text{ cm}$. Hãy khôi phục lại $x$ và $y$.
 
-### Cách 3. Kiểm chứng nhanh bằng chế độ Thống kê 1 biến trên Casio fx-580VN X
+:::method-compare
+::method-tab{title="Góc nhìn 1: Xác định nhóm chứa Q_2 rồi giải công thức nội suy"}
+Vì $Q_2 = \frac{487}{3} = 162\frac{1}{3} \in [160; 165)$, nhóm chứa trung vị chắc chắn là nhóm thứ $3$ ($[160; 165)$) có $u_3 = 160$, $n_3 = 15$, $h = 5$.
+Tần số tích lũy đứng trước nhóm $3$ là $C = 4 + x$. Áp dụng công thức với $\frac{n}{2} = 20$:
+$$160 + \frac{20 - (4 + x)}{15}\cdot 5 = \frac{487}{3} = 160 + \frac{7}{3}.$$
+Rút gọn hai vế cho $160$ rồi thu gọn phân số:
+$$\frac{16 - x}{3} = \frac{7}{3} \iff 16 - x = 7 \iff x = 9.$$
+Từ tổng sĩ số $4 + x + 15 + y + 4 = 40$, suy ra $y = 40 - 32 = 8$.
+::
+::method-tab{title="Góc nhìn 2: Nội suy tỷ lệ đoạn thẳng trên đường gấp khúc Ogive"}
+Đoạn thẳng tần số tích lũy trên nhóm $[160; 165)$ nối từ điểm $(160; 4 + x)$ đến điểm $(165; 19 + x)$ tăng đều $15$ học sinh trên chiều rộng $5\text{ cm}$ (tức tốc độ $3$ học sinh mỗi cm).
+Điểm trung vị có hoành độ $\frac{487}{3} = 160 + \frac{7}{3}$, tức tiến sâu vào nhóm $3$ một đoạn $\frac{7}{3}\text{ cm}$.
+Nhân với tốc độ $3$ học sinh/cm, số học sinh nằm từ $160$ đến trung vị là $3 \cdot \frac{7}{3} = 7$ bạn.
+Do tổng từ đầu đến trung vị là $20$ bạn, số bạn đứng trước mốc $160$ phải là $4 + x = 20 - 7 = 13 \implies x = 9$, và từ đó $y = 8$.
+::
+:::
 
-Bước 1. Bật cột tần số `Frequency`: nhấn `SHIFT MENU -> Xuống -> 3 (Statistics) -> 1 (On)`.
+::casio-steps{model="fx-580VN X" title="Dùng Casio kiểm tra x̄ nhưng tuyệt đối tránh đọc nhầm Q1, Med, Q3"}
+- Bước 1: Bật cột tần số: `SHIFT` `MENU` `Xuống` `3 (Statistics)` `1 (On)`.
+- Bước 2: Vào `MENU` `6` `1 (1-Variable)`, nhập cột `x` là $152{,}5; 157{,}5; 162{,}5; 167{,}5; 172{,}5$ và cột `Freq` là $4; 9; 15; 8; 4$.
+- Bước 3: Nhấn `OPTN` `2 (1-Variable Calc)` để xác nhận `n = 40` và `\bar{x} = 162.375`. **Lưu ý cực kỳ quan trọng:** máy tính sẽ báo `Q1 = 157.5`, `Med = 162.5`, `Q3 = 167.5` theo dữ liệu rời rạc gồm $5$ giá trị đại diện, **không phải** đáp án nội suy ghép nhóm ($158{,}33$; $162{,}33$; $166{,}25$).
+::
 
-Bước 2. Vào `MENU 6 -> 1 (1-Variable)`. Nhập cột `x` là các giá trị đại diện $152,5; 157,5; 162,5; 167,5; 172,5$ và cột `Freq` là $4; 9; 15; 8; 4$.
+::::
 
-Bước 3. Nhấn `OPTN -> 2 (1-Variable Calc)`. Đọc trực tiếp hai thông số kiểm chứng:
-- `n = 40` (xác nhận không gõ sót tần số).
-- `\bar{x} = 162.375` (khớp tuyệt đối kết quả tính tay).
+::::problem-type-tab{title="Dạng 4: Mốt và lựa chọn số đo đại diện thực tiễn" badge="3 ví dụ"}
 
-**Lưu ý giới hạn tối quan trọng của Casio.** Trong màn hình kết quả `1-Variable Calc` của Casio có hiển thị `Q1`, `Med`, `Q3`, nhưng đó là tứ phân vị của **mẫu số liệu rời rạc gồm các giá trị đại diện $c_i$** (máy sẽ báo `Q1 = 157.5`, `Med = 162.5`, `Q3 = 167.5`), **KHÔNG PHẢI** kết quả nội suy ghép nhóm ($158,33$; $162,33$; $166,25$). Chỉ dùng Casio `1-Variable` để kiểm chứng `n`, `\bar{x}` (và sang lớp 12 kiểm chứng phương sai, độ lệch chuẩn), tuyệt đối không chép `Q1, Med, Q3` từ máy tính cho bài mẫu số liệu ghép nhóm!
+### Hiểu gốc vấn đề
 
-### Bảng so sánh ba hướng tiếp cận
+Mốt ($M_o$) là giá trị phổ biến nhất, xuất hiện nhiều nhất. Trong bảng ghép nhóm có độ dài bằng nhau, ta chọn cột cao nhất (tần số $n_m$ lớn nhất). Nếu hai cột hàng xóm hai bên cao bằng nhau, điểm mốt nằm ngay chính giữa cột $m$. Nhưng nếu cột bên trái cao gần bằng cột $m$ hơn cột bên phải, đỉnh mốt bị kéo lệch về phía cột bên trái! Sự kéo lệch đó được đo bằng hai độ chênh lệch $d_1 = n_m - n_{m-1}$ và $d_2 = n_m - n_{m+1}$:
+$$M_o = u_m + \frac{n_m - n_{m-1}}{(n_m - n_{m-1}) + (n_m - n_{m+1})}(u_{m+1} - u_m).$$
+Về mặt hình học, đó chính là giao điểm của hai đường chéo nối đỉnh cột $m$ sang đỉnh hai cột kề cạnh trên biểu đồ Histogram.
 
-| Tiêu chí | Cách 1. Bảng tần số tích lũy | Cách 2. Hình học Ogive và Histogram | Cách 3. Casio 1-Variable |
-| --- | --- | --- | --- |
-| Khi nào dùng | Mọi bài tính tay, bài toán ngược tìm ẩn $x, y$ từ $Q_k$ hoặc $M_o$. | Khi mới học bản chất công thức, khi đọc dữ liệu trực tiếp từ biểu đồ, hoặc để kiểm tra nhanh tính hợp lý của kết quả. | Tính và kiểm chứng nhanh cỡ mẫu $n$, số trung bình $\bar{x}$, và tổng $\sum n_i c_i$. |
-| Ưu điểm | Đáp số phân số chính xác tuyệt đối, giải quyết được cả bài toán ngược có tham số. | Giải thích tận gốc vì sao có công thức nội suy; dễ ước lượng xem $M_o$ lệch về trái hay về phải so với trung điểm nhóm. | Tránh hoàn toàn lỗi nhân cộng sai khi bảng có 7 đến 10 nhóm số thập phân lẻ. |
-| Giới hạn dễ sai | Dễ lấy nhầm $C$ là tần số tích lũy của chính nhóm $m$ thay vì nhóm $m - 1$. | Không cho ra số lẻ đến hàng phần trăm nếu chỉ nhìn hình bằng mắt. | Đọc nhầm `Q1, Med, Q3` của chế độ 1-Variable làm đáp án ghép nhóm là lỗi mất điểm nghiêm trọng nhất của học sinh lớp 11 và 12. |
+#### Ví dụ 1 (Khởi động - Dễ)
 
-## 4. Các bẫy đề thi kinh điển
+**Bài toán.** Tính mốt $M_o$ của mẫu số liệu chiều cao $40$ học sinh lớp 11A (tần số các nhóm $[150; 155), [155; 160), [160; 165), [165; 170), [170; 175)$ lần lượt là $4, 9, 15, 8, 4$).
 
-### Bẫy Phần II (Trắc nghiệm Đúng/Sai)
+:::step-walkthrough
+::step{number="1" title="Xác định nhóm chứa mốt và hai hàng xóm"}
+Tần số lớn nhất là $n_3 = 15$ ở nhóm $[160; 165)$, nên $u_m = 160$, $h = 5$, hàng xóm trái $n_2 = 9$, hàng xóm phải $n_4 = 8$.
+::
+::step{number="2" title="Tính hai độ chênh và thay vào công thức"}
+$d_1 = 15 - 9 = 6$ và $d_2 = 15 - 8 = 7$.
+$$M_o = 160 + \frac{6}{6 + 7} \cdot 5 = 160 + \frac{30}{13} = \frac{2110}{13} \approx 162{,}31\text{ (cm)}.$$
+(Kiểm tra: vì $n_2 = 9 > n_4 = 8$ một chút, $M_o \approx 162{,}31$ lệch nhẹ về bên trái so với tâm $162{,}5$!).
+::
+:::
 
-1. **Bẫy quên hiệu chỉnh nhóm số nguyên trước khi tính $M_e, Q_k, M_o$.**
-   Ví dụ bảng cho thời gian hoàn thành bài tập (phút, làm tròn đến số nguyên) theo các lớp `[10; 19]`, `[20; 29]`, `[30; 39]`. Học sinh tính độ dài nhóm $h = 19 - 10 = 9$ và dùng đầu mút $u_m = 20$ thay vì hiệu chỉnh thành `[9,5; 19,5)`, `[19,5; 29,5)` có $h = 10$ và $u_m = 19,5$. Mệnh đề Đúng/Sai rất hay đặt sẵn con số bẫy do không hiệu chỉnh.
-   Lưu ý tinh tế: giá trị đại diện $c_i$ **không đổi** sau khi hiệu chỉnh ($\frac{10 + 19}{2} = \frac{9,5 + 19,5}{2} = 14,5$), nên $\bar{x}$ không bị sai, nhưng $Q_1, Q_2, Q_3, M_o$ bị sai hoàn toàn!
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-2. **Bẫy đọc `Med`, `Q1`, `Q3` trực tiếp từ Casio 1-Variable.**
-   Mệnh đề hay gài đúng con số $162,5$ (giá trị đại diện của nhóm chứa trung vị do bấm Casio) thay vì $162,33$ (kết quả nội suy ghép nhóm).
+**Bài toán.** Khảo sát số giờ chơi thể thao mỗi tuần của $30$ bạn học sinh thu được bảng: `[0; 2)` có $12$ bạn, `[2; 4)` có $9$ bạn, `[4; 6)` có $6$ bạn, `[6; 8)` có $3$ bạn. Hãy tính mốt $M_o$ của mẫu số liệu này.
 
-3. **Bẫy so sánh ý nghĩa $\bar{x}$ và $M_e$ khi dữ liệu có giá trị ngoại lệ (outlier).**
-   Mệnh đề hay gặp: "Khi mẫu số liệu ghép nhóm có một vài giá trị rất lớn lệch hẳn về phía phải, số trung bình cộng phản ánh xu thế trung tâm tốt hơn trung vị."
-   Bản chất đúng: Sai. Số trung bình $\bar{x}$ bị kéo mạnh về phía ngoại lệ, còn trung vị $M_e$ bền vững hơn trước giá trị ngoại lệ.
+:::step-walkthrough
+::step{number="1" title="Xử lý nhóm mốt nằm ngay ở đầu bảng"}
+Nhóm có tần số lớn nhất là nhóm đầu tiên `[0; 2)` với $n_1 = 12$. Vì không có nhóm đứng trước nó, theo quy ước ta đặt tần số hàng xóm bên trái bằng $n_0 = 0$, còn hàng xóm bên phải là $n_2 = 9$.
+::
+::step{number="2" title="Áp dụng công thức với u_1 = 0, h = 2"}
+$$M_o = 0 + \frac{12 - 0}{(12 - 0) + (12 - 9)} \cdot 2 = \frac{12}{12 + 3} \cdot 2 = 1{,}6\text{ (giờ)}.$$
+Tương tự, nếu nhóm mốt nằm ở cuối bảng, ta đặt $n_{k+1} = 0$.
+::
+:::
 
-4. **Bẫy nhóm mốt nằm ở đầu hoặc cuối bảng.**
-   Khi nhóm đầu tiên $[a_1; a_2)$ có tần số lớn nhất, nhiều học sinh bối rối hoặc cho rằng không tồn tại mốt vì không có $n_0$. Theo quy ước SGK GDPT 2018, đặt $n_0 = 0$ (nếu là nhóm đầu) và $n_{k+1} = 0$ (nếu là nhóm cuối) rồi tính bình thường.
+::spoiler{title="Tự kiểm tra nhanh: Nếu một xưởng may muốn chọn cỡ áo nhập nhiều vải nhất thì dùng x̄, M_e hay M_o?"}
+Dùng **Mốt ($M_o$)** vì mốt phản ánh cỡ áo có đông người mặc nhất! Ngược lại, khi muốn chia đôi tập khách hàng thành $50\%$ thấp hơn và $50\%$ cao hơn, người ta dùng Trung vị ($M_e$).
+::
 
-5. **Bẫy lẫn lộn bảng tần số và bảng tần suất (phần trăm).**
-   Bảng cho cột tỷ lệ phần trăm ($10\%, 22,5\%, 37,5\%, 20\%, 10\%$) mà không cho $n$. Học sinh tưởng không tính được $Q_k$ và $M_o$. Thực chất công thức $Q_k$ và $M_o$ chỉ phụ thuộc tỷ lệ $\frac{f_m}{F}$ nên thay $n = 100$ (hoặc $n = 1$) cho kết quả giống hệt nhau!
+#### Ví dụ 3 (Thử thách - Khó)
 
-### Bẫy Phần III (Trả lời ngắn)
+**Bài toán.** Bảng thu nhập hàng tháng (triệu đồng) của $40$ nhân sự tại Công ty X cho như sau: `[8; 12)` có $16$ người, `[12; 16)` có $18$ người, `[16; 20)` có $5$ người, và nhóm `[88; 92)` có $1$ người (giám đốc điều hành). Một ứng viên muốn biết mức thu nhập đại diện thực tế của đa số nhân viên công ty. Hãy tính $\bar{x}$, $M_e$, $M_o$ và giải thích nên dùng số đo nào.
 
-1. **Bẫy lấy nhầm $C$ (tần số tích lũy của nhóm $m$ thay vì nhóm $m - 1$).**
-   Hậu quả là tử số $\frac{kn}{4} - C$ bị âm, kéo giá trị $Q_k$ tụt ra ngoài đầu mút trái $u_m$. Mẹo tự kiểm tra tức thì: luôn đối chiếu $u_m \le Q_k \le u_{m+1}$ và $u_m \le M_o \le u_{m+1}$; nếu vượt ra ngoài khoảng nhóm vừa chọn thì chắc chắn đã bấm sai.
-2. **Bẫy $\frac{kn}{4}$ trùng đúng $cf_{m-1}$ (rơi đúng ranh giới giữa hai nhóm).**
-   Ví dụ $n = 40$, $cf_2 = 10$ (kết thúc tại mốc $160$). Khi tìm $Q_1$ ($\frac{n}{4} = 10$), dù chọn nhóm 2 (công thức cho $u_2 + \frac{10 - cf_1}{n_2}h = u_2 + h = 160$) hay nhóm 3 (công thức cho $160 + \frac{10 - 10}{n_3}h = 160$), kết quả đều là $160$. Học sinh hay chọn nhầm $C = 10$ nhưng lại ghép với $u_2$ của nhóm 2 nên ra sai.
-3. **Bẫy quy đổi đơn vị trên tiêu đề bảng.**
-   Tiêu đề bảng ghi "Thu nhập (triệu đồng)" nhưng câu hỏi Phần III hỏi theo "nghìn đồng" hoặc làm tròn đến hàng phần mười, khiến số chữ số không khớp ô trả lời 4 ký tự.
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính định lượng x̄, M_e và M_o để đối chiếu"}
+- Số trung bình (giá trị đại diện $10, 14, 18, 90$):
+  $$\bar{x} = \frac{16\cdot 10 + 18\cdot 14 + 5\cdot 18 + 1\cdot 90}{40} = \frac{592}{40} = 14{,}8\text{ (triệu đồng)}.$$
+- Trung vị $M_e$ ($\frac{n}{2} = 20$, rơi vào nhóm `[12; 16)` có $C = 16, n_2 = 18$):
+  $$M_e = 12 + \frac{20 - 16}{18}\cdot 4 = 12 + \frac{8}{9} \approx 12{,}89\text{ (triệu đồng)}.$$
+- Mốt $M_o$ (nhóm `[12; 16)` có $n_2 = 18$, $n_1 = 16$, $n_3 = 5$):
+  $$M_o = 12 + \frac{18 - 16}{(18 - 16) + (18 - 5)}\cdot 4 = 12 + \frac{8}{15} \approx 12{,}53\text{ (triệu đồng)}.$$
+Nhìn thấy ngay $\bar{x} = 14{,}8$ bị kéo vọt lên cao hơn hẳn $M_e \approx 12{,}89$ và $M_o \approx 12{,}53$.
+::
+::method-tab{title="Góc nhìn 2: Phân tích độ nhạy với giá trị ngoại lệ (outlier)"}
+Quan sát mẫu số liệu thấy $34/40$ người ($85\%$ công ty) có thu nhập dưới $16$ triệu, chỉ có duy nhất $1$ giá trị ngoại lệ ở `[88; 92)` làm tổng lương đội lên bất thường.
+- Số trung bình $\bar{x}$ cộng trực tiếp giá trị $90$ vào tử số nên cực kỳ nhạy cảm với ngoại lệ, khiến con số $14{,}8$ triệu tạo cảm giác ảo rằng thu nhập chung khá cao.
+- Trung vị $M_e \approx 12{,}89$ triệu chỉ đếm thứ tự người đứng giữa nên hoàn toàn miễn nhiễm với mức lương $90$ triệu (dù giám đốc nhận $90$ triệu hay $900$ triệu thì $M_e$ vẫn là $12{,}89$).
+Do đó khi mẫu lệch mạnh và có ngoại lệ, **trung vị $M_e$** (kèm $M_o$) phản ánh đúng thực tế thu nhập của đa số nhân viên hơn hẳn số trung bình $\bar{x}$.
+::
+:::
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+::::
+:::::
 
-### Quy trình 3 bước chuẩn cho mọi bài học Chương 3
+---
 
-1. **Khởi động bằng "Thí nghiệm mất dữ liệu".** Cho học sinh xem 20 điểm số gốc (tính được $\bar{x}_{\text{thật}}, M_{e\text{ thật}}$ theo kiến thức lớp 10), sau đó bấm nút "Gom nhóm" để biến 20 điểm thành 4 cột histogram. So sánh trực tiếp $\bar{x}_{\text{ghép nhóm}}$ với $\bar{x}_{\text{thật}}$ để học sinh thấm ngay bản chất: thống kê ghép nhóm là phép xấp xỉ có sai số chấp nhận được khi dữ liệu lớn.
-2. **Trình bày công thức kèm giải phẫu từng thành phần bằng chú thích trực quan.** Không viết khô khan $Q_k = u_m + \frac{\frac{kn}{4} - C}{n_m}(u_{m+1} - u_m)$ rồi bắt học thuộc. Thay vào đó giải thích 4 khối ý nghĩa: `Điểm xuất phát (u_m)` + `Số phần tử còn thiếu (kn/4 - C)` / `Sức chứa của nhóm (n_m)` $\times$ `Chiều rộng nhóm (h)`.
-3. **Đóng khung cảnh báo đỏ về Casio.** Đặt một hộp `> [!CAUTION]` cố định ngay cạnh công thức $Q_k$: "Cấm lấy `Q1, Med, Q3` trong chế độ `1-Variable` của Casio cho mẫu số liệu ghép nhóm".
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-### Bản thiết kế `BackwardTree` đặc thù
+Công thức Chương 3 không khó, nhưng một con số sai ở bước chuẩn bị sẽ kéo sai dây chuyền cả bài. Em hãy rà lại bốn chỗ vướng phổ biến dưới đây.
 
-- **Đích $Q_k$** $\leftarrow$ Kiểm tra khoảng đã liên tục chưa (nếu chưa thì hiệu chỉnh $\pm 0,5$) $\leftarrow$ Lập dòng tần số tích lũy $cf_i$ $\leftarrow$ Xác định nhóm $m$ thỏa $cf_{m-1} < \frac{kn}{4} \le cf_m$ $\leftarrow$ Rút ra bộ bốn số $(u_m, C = cf_{m-1}, n_m, h = u_{m+1} - u_m)$ $\leftarrow$ Thay công thức và hậu kiểm $u_m \le Q_k \le u_{m+1}$.
+::trap-alert{title="Vướng 1: Quên hiệu chỉnh bảng khoảng rời bằng số nguyên trước khi tính Q_k và M_o"}
+Nếu bảng ghi các lớp `[10; 19]`, `[20; 29]`, `[30; 39]` mà em giữ nguyên đầu mút $u_m = 20$ và lấy độ dài $h = 19 - 10 = 9$, cả $Q_1, Q_2, Q_3, M_o$ đều sai! Điều đánh lừa ở đây là giá trị đại diện $c_i$ vẫn giữ nguyên ($\frac{10+19}{2} = \frac{9{,}5+19{,}5}{2} = 14{,}5$), nên số trung bình $\bar{x}$ vẫn đúng, làm em chủ quan không hiệu chỉnh. Cách tự gỡ: hễ thấy đầu phải nhóm trước khác đầu trái nhóm sau (ví dụ $19 \neq 20$), lập tức hiệu chỉnh $\pm 0{,}5$ trước khi làm bất kỳ câu hỏi nào về $Q_k$ hay $M_o$.
+::
 
-## 6. Các khối Markdown Render cần hỗ trợ
+::trap-alert{title="Vướng 2: Chép nhầm Q1, Med, Q3 từ chế độ 1-Variable của Casio"}
+Khi em nhập bảng ghép nhóm vào Casio bằng cách gõ giá trị đại diện $c_i$ vào cột `x` và tần số vào cột `Freq`, máy tính hiển thị `Q1, Med, Q3` ở màn hình kết quả là của mẫu rời rạc gồm $5$ con số $c_i$, hoàn toàn không phải kết quả nội suy tuyến tính của mẫu ghép nhóm! Đề thi Đúng/Sai rất hay cài đúng con số từ Casio (như `162,5` thay vì `162,33`) để bẫy. Cách tự gỡ: chỉ dùng Casio `1-Variable` để kiểm chứng `n` và `\bar{x}`, tuyệt đối tính tay công thức nội suy cho $Q_1, Q_2, Q_3, M_o$.
+::
 
-### 6.1. Đã có sẵn trong Ahademy và giới hạn thực tế
+::trap-alert{title="Vướng 3: Lấy nhầm C là tần số tích lũy của chính nhóm m thay vì nhóm m - 1"}
+Lỗi bấm nhầm $C = cf_m$ thay vì $cf_{m-1}$ sẽ khiến tử số $\frac{kn}{4} - C$ bị âm, đẩy kết quả $Q_k$ tụt xuống thấp hơn đầu mút trái $u_m$. Tự kiểm tra trong 2 giây: sau khi ra đáp số $Q_k$ hoặc $M_o$, luôn đối chiếu xem số đó có nằm gọn giữa $[u_m; u_{m+1}]$ hay không. Nếu lọt ra ngoài khoảng nhóm vừa chọn, chắc chắn em đã lấy nhầm $C$ hoặc nhầm dấu ở mẫu.
+::
 
-- `ComarkMarkdownRenderer` hỗ trợ bảng GFM rất gọn để trình bày bảng tần số ghép nhóm và bảng tần số tích lũy, cùng 5 loại hộp callout để nhấn mạnh quy tắc hiệu chỉnh nhóm và cảnh báo bẫy Casio.
-- `StemMarkdownRenderer` render tốt các công thức phân số lồng nhau như $\frac{\frac{3n}{4} - C}{n_m}$ và ký hiệu $\bar{x}$ (`\overline{x}` hoặc `\bar{x}`).
+::trap-alert{title="Vướng 4: Lấy trung bình cộng hai trung bình hoặc trung vị khi gộp hai mẫu"}
+Khi gộp lớp A ($n_A = 40, \bar{x}_A$) và lớp B ($n_B = 45, \bar{x}_B$), số trung bình chung là $\frac{n_A\bar{x}_A + n_B\bar{x}_B}{n_A + n_B}$ chứ không phải $\frac{\bar{x}_A + \bar{x}_B}{2}$. Đặc biệt, với trung vị $M_e$ hay mốt $M_o$, không được phép cộng trung bình hai trung vị cũ mà bắt buộc cộng tần số từng nhóm của hai mẫu lại thành một bảng mới rồi nội suy từ đầu.
+::
 
-**Giới hạn thực tế phát hiện trong mã nguồn hiện tại:**
-- Ahademy **chưa có bất kỳ khối biểu đồ thống kê nào** (`histogram`, `ogive` đường tần số tích lũy, `boxplot` biểu đồ hộp hiển thị $Q_1, Q_2, Q_3$). `math-2d` chỉ vẽ hàm số $y = f(x)$ và vectơ, không thể vẽ cột tần số có đáy gắn nhãn khoảng $[150; 155)$, không thể vẽ hai đường chéo minh họa hình học cho Mốt $M_o$, và không thể vẽ đường gấp khúc Ogive kèm tia gióng ngang từ $\frac{n}{4}, \frac{n}{2}, \frac{3n}{4}$.
-- `BarModelManipulative` chia đoạn theo số nguyên đơn vị, không cho phép hiển thị tần số tích lũy liên tục và nội suy tuyến tính bên trong một nhóm ghép.
-- Chưa có cơ chế bảng tương tác tự tính tổng $n$, giá trị đại diện $c_i$ và tần số tích lũy $cf_i$ khi học sinh kiểm tra từng bước.
+---
 
-### 6.2. Cần xây mới hoặc nâng cấp kèm đặc tả cú pháp
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
 
-1. **Khối mới `stat-grouped-chart` (Biểu đồ Histogram, Ogive nội suy tứ phân vị, và trực quan hóa Mốt).**
+Phần này lưu giữ các đặc tả kỹ thuật, ma trận kỳ thi và điểm mù hiển thị để đội ngũ biên tập và kỹ sư Ahademy phát triển Chương 3:
+
+### Khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn:** `ComarkMarkdownRenderer` (bảng GFM cho bảng tần số và tần số tích lũy, các khối `::spoiler`, `::trap-alert`, `:::step-walkthrough`, `:::method-compare`, `::casio-steps`) và `StemMarkdownRenderer` (phân số lồng nhau $\frac{\frac{3n}{4} - C}{n_m}$, `\bar{x}`).
+- **Giới hạn hiện tại trong mã nguồn:**
+  - Chưa có khối biểu đồ thống kê (`histogram`, `ogive` đường tần số tích lũy, `boxplot`); `math-2d` chỉ vẽ hàm liên tục và vectơ.
+  - `BarModelManipulative` chia đoạn theo số nguyên đơn vị, chưa biểu diễn được nội suy tuyến tính liên tục bên trong một nhóm ghép.
+  - Chưa có khối bảng tương tác tự tính tổng $n$, giá trị đại diện $c_i$ và tần số tích lũy $cf_i$ theo từng bước.
+- **Khối mới đề xuất (`stat-grouped-chart`, `::formula-anatomy`, và `InteractiveLabBlock`: `GroupedInterpolationLab`):**
 
 ````markdown
 ```stat-grouped-chart
@@ -233,9 +410,6 @@ Bước 3. Nhấn `OPTN -> 2 (1-Variable Calc)`. Đọc trực tiếp hai thông
 ```
 ````
 
-2. **Khối nâng cấp `::formula-anatomy` (Giải phẫu thành phần công thức).**
-   Dùng cho các công thức dài như $Q_k$ và $M_o$ để học sinh di chuột hoặc chạm vào từng biến ($u_m$, $C$, $n_m$, $u_{m+1} - u_m$) là nổi sáng đúng ô tương ứng trên bảng tần số ngay phía trên.
-
 ```markdown
 ::formula-anatomy{formula="Q_k = u_m + \\frac{\\frac{kn}{4} - C}{n_m}(u_{m+1} - u_m)"}
 - `u_m`: Đầu mút trái của nhóm chứa tứ phân vị thứ k.
@@ -245,48 +419,22 @@ Bước 3. Nhấn `OPTN -> 2 (1-Variable Calc)`. Đọc trực tiếp hai thông
 ::
 ```
 
-3. **Khối mới `InteractiveLabBlock`: `GroupedInterpolationLab`.**
-   Cho học sinh tự kéo đường ngưỡng phần trăm $p \in [0\%; 100\%]$ trên đồ thị Ogive (ví dụ kéo tới $25\%$, $50\%$, $75\%$ hoặc $90\%$ cho câu hỏi phân vị thực tế) và quan sát phân số nội suy thay đổi trực tiếp theo từng nhóm.
+### Liên kết đề thi và mẫu câu hỏi tương tự
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT, Đại học và ĐGNL
+| Kỳ thi | Dạng bài thường gặp | Tỷ trọng và độ khó | Liên kết chương sau |
+| --- | --- | --- | --- |
+| Tốt nghiệp THPT (từ 2025) | 1 câu Phần I (NB/TH tính $\bar{x}, M_e, M_o, Q_1, Q_3$) và thường là 2/4 ý trong 1 câu Phần II Đúng/Sai kết hợp với độ lệch chuẩn và khoảng tứ phân vị lớp 12 | 4% đến 6% | Chương III Toán 12 (Số đo mức độ phân tán) |
+| ĐGNL HSA | Tính $M_e, Q_3, M_o$ làm tròn hàng phần chục từ biểu đồ cột tần số ghép nhóm hoặc bảng tần suất | 4% đến 6% (NB đến TH) | Đọc biểu đồ phân phối tần số |
+| ĐGNL V-ACT | Cụm 3 đến 4 câu Phân tích số liệu (doanh thu, dân số, y tế) yêu cầu ước lượng trung vị và trung bình | 6% đến 8% (TH đến VD) | Phân tích số liệu tổng hợp |
+| ĐGTD TSA | Bài toán ngược khôi phục tần số thiếu hoặc nhận xét hợp lý khi gộp hai mẫu số liệu ghép nhóm | 4% đến 6% (TH đến VD) | Thống kê suy diễn cơ bản |
 
-### Cơ chế sinh bài tập tương tự
+- **Khung sinh đề tương tự:**
+  - Bộ bảng dữ liệu thực tế đa ngành 5 đến 6 nhóm cùng độ dài với ba kịch bản: chuẩn ($Q_1, Q_2, Q_3$ rơi vào 3 nhóm tách biệt), biên mốt (nhóm mốt ở đầu hoặc cuối bảng), và bảng khoảng rời `[a; b]` buộc hiệu chỉnh $\pm 0{,}5$.
+  - Chuỗi `checkpointSteps` chống lấy nhầm $C$: (1) Kiểm tra khoảng liên tục hay cần hiệu chỉnh; (2) Điền cột $cf_i$ và chọn nhóm $m$; (3) Xác nhận $C = cf_{m-1}$ và hậu kiểm $u_m \le Q_k \le u_{m+1}$.
 
-- **Sinh tự động bộ bảng dữ liệu thực tế đa ngành.** Giữ cấu trúc 5 đến 6 nhóm cùng độ dài, thay đổi bối cảnh (thời gian chờ giao hàng, chiều cao cây giống, điểm kiểm tra, tuổi thọ pin, lượng mưa tháng) và kiểm soát trước ba trường hợp biên:
-  - Trường hợp chuẩn: $Q_1, Q_2, Q_3$ rơi gọn bên trong ba nhóm khác nhau, $M_o$ nằm ở nhóm giữa.
-  - Trường hợp biên mốt: nhóm có tần số lớn nhất nằm ở nhóm đầu tiên hoặc cuối cùng.
-  - Trường hợp cần hiệu chỉnh: bảng cho khoảng nguyên `[a; b]` buộc học sinh hiệu chỉnh $\pm 0,5$ ở Checkpoint 1 trước khi tính.
-- **Tích hợp `checkpointSteps` chống lỗi lấy nhầm $C$.**
-  - Checkpoint 1: Kiểm tra xem bảng đã ở dạng nửa khoảng liên tục hay cần hiệu chỉnh.
-  - Checkpoint 2: Điền đúng cột tần số tích lũy và chọn nhóm chứa $Q_k$.
-  - Checkpoint 3: Xác nhận giá trị $C$ (trước nhóm $m$) trước khi thay số và kiểm tra điều kiện chặn $u_m \le Q_k \le u_{m+1}$.
+### Điểm mù kỹ thuật cần lưu ý
 
-### Liên kết đề thi chuẩn hóa
-
-| Kỳ thi | Dạng xuất hiện điển hình | Tỷ trọng và độ khó |
-| --- | --- | --- |
-| Tốt nghiệp THPT (từ 2025) | Gần như chắc chắn xuất hiện 1 câu Phần I (NB/TH tính $\bar{x}$, $M_e$, $M_o$, $Q_1$, $Q_3$) và thường là 2 trong 4 mệnh đề của 1 câu Phần II Đúng/Sai kết hợp với độ lệch chuẩn và khoảng tứ phân vị lớp 12. | 4% đến 6% (mức điểm "phải lấy trọn" để đạt 8+ điểm). |
-| HSA (ĐHQG Hà Nội) | Hỏi tính $M_e, Q_3, M_o$ làm tròn hàng phần chục từ biểu đồ cột tần số ghép nhóm hoặc bảng tần suất. | 4% đến 6% (mức NB đến TH). |
-| V-ACT (ĐHQG TP.HCM) | Xuất hiện thường xuyên trong cụm 3 đến 4 câu Phân tích số liệu (đọc bảng/biểu đồ doanh thu, dân số, khảo sát y tế và ước lượng trung vị, trung bình). | 6% đến 8% (mức TH đến VD). |
-| TSA (ĐH Bách khoa Hà Nội) | Hay kiểm tra bài toán ngược (khôi phục tần số thiếu) hoặc nhận xét tính hợp lý của số đo khi gộp hai mẫu số liệu ghép nhóm lại với nhau. | 4% đến 6% (mức TH đến VD). |
-
-## 8. Những điểm có thể đang bỏ sót
-
-### Sư phạm và nhận thức
-
-- **Đứt gãy khi gộp hai mẫu số liệu ghép nhóm.** Đề ĐGNL hay hỏi: lớp 11A có trung bình $\bar{x}_A$ (cỡ mẫu $n_A$) và lớp 11B có trung bình $\bar{x}_B$ (cỡ mẫu $n_B$), khi gộp hai lớp lại thì trung bình mới là $\frac{n_A\bar{x}_A + n_B\bar{x}_B}{n_A + n_B}$ (không phải $\frac{\bar{x}_A + \bar{x}_B}{2}$ nếu $n_A \neq n_B$), còn trung vị mới **không thể** tính bằng trung bình hai trung vị cũ mà phải cộng từng tần số tương ứng rồi nội suy lại.
-- **Trường hợp hai nhóm liền kề hoặc cách nhau cùng đạt tần số lớn nhất.** Học sinh thường lúng túng khi bảng có hai nhóm bằng nhau và lớn nhất (mẫu đa mốt). Cần giải thích rõ cách xử lý theo SGK thay vì chỉ đưa bảng đơn mốt đẹp.
-
-### UX và hiển thị di động
-
-- **Bảng tần số 6 đến 8 cột ngang cực khó đọc trên điện thoại.** Ở SGK, bảng mẫu số liệu ghép nhóm thường nằm ngang để tiết kiệm diện tích trang giấy in. Trên màn hình điện thoại rộng 360px, bảng 7 cột bị cuộn ngang làm học sinh quên mất cột nào ứng với nhóm nào. Ahademy nên mặc định render bảng mẫu số liệu ghép nhóm **dạng dọc** (mỗi hàng là 1 nhóm gồm 4 cột: `Nhóm`, `Đại diện c_i`, `Tần số n_i`, `Tích lũy cf_i`) trên mobile, hoặc tự xoay dọc bằng CSS responsive.
-- **Độ chính xác khi nhập số thập phân.** Bảng tính thống kê hay ra số tuần hoàn như $\frac{475}{3} \approx 158,333\dots$. Nếu bài tập không ghi nổi bật quy tắc làm tròn ("Làm tròn kết quả đến hàng phần trăm"), học sinh sẽ mất điểm oan vì nhập `158,3`.
-
-### Kỹ thuật dữ liệu và chấm điểm
-
-- **Cần tách rõ câu hỏi kiểm tra năng lực "làm tròn đúng" và "chấp nhận dấu phẩy Việt Nam".** Trong giao diện nhập liệu `ShortResponseQuestion`, cần chấp nhận cả `162,33` và `162.33`, đồng thời tự cảnh báo nếu người dùng nhập quá 4 ký tự theo chuẩn phiếu tô THPT 2025 (ví dụ `162,33` có 6 ký tự nên đề THPT 2025 thật sẽ chỉ yêu cầu làm tròn đến hàng đơn vị `162` hoặc chọn thang số liệu nhỏ hơn như `16,2` để vừa đúng 4 ô!). Đây là chi tiết thiết kế đề cực kỳ tinh tế mà nhiều ngân hàng câu hỏi hiện nay đang làm sai chuẩn Bộ GD&ĐT.
-
-### Liên môn và cầu nối kiến thức
-
-- **Cầu nối trực tiếp lên Toán 12 Chương III.** Toàn bộ dữ liệu bảng mẫu của Chương 3 Toán 11 nên được gắn mã định danh để tái sử dụng luôn ở Toán 12 khi học sinh tính khoảng tứ phân vị $\Delta_Q = Q_3 - Q_1$ và độ lệch chuẩn $s$ trên chính cùng một bảng dữ liệu quen thuộc.
-- **Cầu nối sang Địa lí 11 và Sinh học 11.** Kỹ năng đọc biểu đồ cột nhóm tuổi (tháp dân số), phân bố thu nhập và phân bố kích thước quần thể sinh vật dùng chung bản chất với mẫu số liệu ghép nhóm.
+1. **Đứt gãy khi gộp hai mẫu và mẫu đa mốt:** Cần nhấn mạnh rằng khi gộp hai mẫu chỉ có $\bar{x}$ tính được bằng trung bình có trọng số, còn $M_e$ phải gộp bảng tính lại; ngoài ra cần minh họa rõ trường hợp hai nhóm đạt tần số lớn nhất bằng nhau (mẫu đa mốt).
+2. **Hiển thị bảng ngang 6 đến 8 cột trên điện thoại (360px):** Trên mobile, cần mặc định xoay dọc bảng mẫu số liệu ghép nhóm thành 4 cột (`Nhóm`, `Đại diện c_i`, `Tần số n_i`, `Tích lũy cf_i`) để tránh cuộn ngang gây nhầm cột.
+3. **Làm tròn số thập phân và chuẩn 4 ô phiếu tô THPT 2025:** `ShortResponseQuestion` cần chấp nhận cả dấu phẩy `,` và dấu chấm `.`, đồng thời ghi rõ quy tắc làm tròn (ví dụ với đáp án $162{,}33$ gồm 6 ký tự, đề chuẩn Bộ GD&ĐT sẽ yêu cầu làm tròn đến hàng đơn vị `162` hoặc chọn thang số liệu nhỏ hơn như `16,2` để vừa tối đa 4 ký tự).
+4. **Cầu nối liên môn và tái sử dụng ID bảng mẫu:** Gắn mã định danh cho các bảng mẫu Chương 3 Toán 11 để tái sử dụng nguyên trạng ở Chương III Toán 12 khi học $\Delta_Q$ và $s$, đồng thời liên kết sang Địa lí 11 (tháp dân số) và Sinh học 11 (phân bố kích thước quần thể).

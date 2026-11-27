@@ -41,16 +41,17 @@ Kiểm toán trực tiếp tại `packages/ui/src/stem/` và `packages/domain/sr
 | Tô màu cú pháp khối mã nguồn | Nâng cấp `<pre>` trong `ComarkMarkdownRenderer` bằng `shiki/core` lazy chunk hoặc `@lezer/highlight` (đã có trong workspace) cho `python`, `cpp`, `sql`, `html`, `css`, `json`, kèm tên tệp, số dòng, đánh dấu dòng `{4,7-9}`, diff và nút sao chép. | Tin học 10-12, Công nghệ |
 | Ảnh `<figure>` + Lightbox | Bổ sung component `img` tùy biến trong `ComarkMarkdownRenderer` có `loading="lazy"`, `referrerPolicy="no-referrer"`, chú thích `<figcaption>`, phóng to toàn màn hình và lọc màu dịu khi Dark Mode. | Toàn bộ 11 môn |
 
-### Lớp B. 9 khối MDC sư phạm dùng chung (`::component`, không dùng `:prop`)
+### Lớp B. 10 khối MDC sư phạm dùng chung (`::component`, không dùng `:prop`)
 
-Các khối này dùng cho mọi môn học, xây bằng `@ui-sdk` primitives trong `packages/ui` và đăng ký qua allowlist cố định trong `ComarkMarkdownRenderer`:
+Các khối này dùng cho mọi môn học, xây bằng các primitive chuẩn trong `packages/ui/src/components/` (như `Tabs` bọc `@base-ui/react/tabs` và các thành phần `@ui-sdk`) rồi đăng ký qua allowlist cố định trong `ComarkMarkdownRenderer`:
 
 | Khối MDC | Mức độ | Công dụng cốt lõi |
 | --- | --- | --- |
-| `::spoiler` | P0 | Ẩn hiện gợi ý theo tầng (`hint-1`, `hint-2`, `full`) để học sinh tự nghĩ trước khi xem lời giải. |
-| `::method-compare` + `::method-tab` | P0 | Đặt 2 đến 3 cách giải cạnh nhau (hoặc theo tab trên di động) kèm nhãn *Khi nào dùng*, *Ưu điểm*, *Giới hạn dễ sai* (ứng dụng trực tiếp nghiên cứu Rittle-Johnson & Star). |
-| `::step-walkthrough` + `::step` | P0 | Bật từng bước giải mẫu (progressive disclosure) tránh tường chữ công thức gây quá tải. |
-| `::trap-alert` | P0 | Hộp bẫy đề thi chuẩn 3 phần (*Lỗi hay mắc*, *Vì sao sai*, *Cách tránh*), gắn thẻ `part1_mcq`, `part2_tf`, `part3_short`. |
+| `:::::problem-type-tabs` + `::::problem-type-tab` | P0 (Đã có trong `ComarkMarkdownRenderer`) | Gom từng dạng bài của chuyên đề vào một tab tương tác (`Tabs`, `TabsList`, `TabsTrigger`, `TabsContent`), bên trong đi từ giải thích bản chất vấn đề đến 3 ví dụ cụ thể tăng dần độ khó (Cơ bản -> Vận dụng -> Thử thách). |
+| `::spoiler` | P0 | Ẩn hiện gợi ý theo tầng (`hint-1`, `hint-2`, `full`) để học sinh tự nghĩ trước khi xem lời giải, hoặc thu gọn bảng đối chiếu 3 bộ SGK. |
+| `::method-compare` + `::method-tab` | P0 | Đặt 2 đến 3 góc nhìn giải bài cạnh nhau (`Góc nhìn 1`, `Góc nhìn 2`) để học sinh thấy nhiều cách tiếp cận tự nhiên cùng một vấn đề thay vì học thuộc khuôn mẫu. |
+| `::step-walkthrough` + `::step` | P0 | Bật từng bước suy luận mẫu (progressive disclosure), giải thích vì sao bước đó tự nhiên dẫn tới bước tiếp theo. |
+| `::trap-alert` | P0 | Hộp hướng dẫn gỡ lỗi mang tính nâng đỡ (*Những chỗ dễ vướng và cách tự gỡ*), chuẩn hóa lỗi thường gặp, giải thích lý do và cách tự kiểm chứng nhanh. |
 | `::exam-question-ref` | P0 | Nhúng câu hỏi thật từ ngân hàng đề thi THPT/HSA/V-ACT/TSA kèm nút làm ngay hoặc mở full đề trong `ExamSimulator`. |
 | `::casio-steps` | P1 | Thẻ phím bấm `<kbd>` chuẩn hóa có công tắc đổi dòng máy `fx-580VN X` và `fx-880BTG`, kèm cảnh báo "Đề chống Casio" và bẫy ký hiệu ($\sigma_x$ vs $s_x$). |
 | `::prerequisite-chip` | P1 | Thẻ cầu nối kiến thức nền hoặc cầu nối liên môn (ví dụ: hộp logarit 2 phút trước bài pH Hóa 11, hộp đạo hàm $\cos$ trước bài Dao động Vật lí 11) mở `Popover` xem nhanh tại chỗ. |

@@ -22,128 +22,354 @@ unlocks:
   - phys-12-ch3-magnetic-field-induction
 ---
 
-# Dòng điện và mạch điện
+# Chương 4: Dòng điện và mạch điện
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Hiểu dòng điện qua hình ảnh chiếc máy bơm nước
 
-### Trực giác cốt lõi và cách giải thích đơn giản
+Nhiều bạn nghĩ rằng khi bật công tắc đèn, các hạt electron trong dây đồng phải lao vun vút từ công tắc tới bóng đèn với tốc độ ánh sáng. Sự thật thú vị hơn nhiều: vận tốc trôi trung bình của từng electron trong dây dẫn chỉ chậm rì vài phần mười milimet mỗi giây, chậm hơn cả tốc độ con ốc sên bò! Đèn sáng tức thì là vì ngay khi đóng mạch, **điện trường** lan truyền dọc theo dây dẫn gần bằng tốc độ ánh sáng và "huých" toàn bộ biển electron có sẵn trong dây cùng nhúc nhích đồng loạt.
 
-Dòng điện trong kim loại là dòng dịch chuyển có hướng của các electron tự do dưới tác dụng của điện trường (quy ước chiều dòng điện ngược chiều dịch chuyển của electron). Một hiểu nhầm phổ biến là khi bật công tắc điện, các electron lao từ công tắc đến bóng đèn với tốc độ ánh sáng. Thực tế, tốc độ trôi trung bình $v$ của electron trong dây đồng cực chậm (chỉ khoảng vài phần mười milimet mỗi giây!), nhưng điện trường truyền dọc theo dây dẫn gần bằng tốc độ ánh sáng nên toàn bộ electron trong dây bắt đầu nhúc nhích đồng loạt gần như tức thì.
+Để hình dung thật dễ về nguồn điện, suất điện động $\mathcal{E}$ và điện trở trong $r$, hãy coi mạch điện kín giống như một hệ thống ống nước tuần hoàn:
 
-Giải thích dễ hiểu về nguồn điện và điện trở trong: hãy tưởng tượng mạch điện kín như đường ống nước tuần hoàn. Nguồn điện giống như một máy bơm tạo ra độ chênh áp tối đa gọi là suất điện động $\mathcal{E}$. Nhưng bản thân bên trong máy bơm cũng có van và cánh quạt gây ma sát (điện trở trong $r$), nên càng bơm nước chảy mạnh (cường độ dòng điện $I$ càng lớn), độ chênh áp đo được ở hai đầu ra của máy bơm ($U = \mathcal{E} - I r$) càng bị sụt giảm so với $\mathcal{E}$.
+- **Suất điện động $\mathcal{E}$** là lực đẩy tối đa mà chiếc máy bơm (pin, ắc quy) tạo ra được khi chưa cấp nước đi đâu cả (mạch hở).
+- **Điện trở trong $r$** chính là ma sát của cánh quạt và các van nằm ngay bên trong ruột máy bơm. Nếu dòng nước chảy càng mạnh (cường độ dòng điện $I$ càng lớn), máy bơm bị hao tổn bên trong ruột một phần áp suất là $I \cdot r$, nên độ chênh áp thực tế đẩy ra mạch ngoài chỉ còn lại là $U = \mathcal{E} - I r$.
 
-### Móc nối thực tế
+Trong đời sống, chính những nguyên lí mạch điện này giúp nhiệt điện trở NTC đo nhiệt độ trong pin điện thoại, điều hòa; quang điện trở LDR tự bật đèn đường khi trời tối; và giúp ta hiểu vì sao pin điện thoại bị chai lại nóng lên rất nhanh và sụt áp mạnh (vì điện trở trong $r$ tăng vọt). Nền tảng của chương này cũng nối thẳng sang thí nghiệm nhiệt lượng kế điện $Q = UIt$ ở ngay đầu Vật lí 12.
 
-Cảm biến nhiệt điện trở NTC được gắn trong điều hòa không khí, pin điện thoại và ấm siêu tốc để đo nhiệt độ dựa trên sự giảm mạnh điện trở khi nóng lên. Quang điện trở LDR tự động bật tắt đèn đường khi trời tối dựa trên cường độ ánh sáng chiếu vào. Pin xe điện và pin điện thoại khi chai pin không chỉ giảm dung lượng lưu trữ mà còn tăng vọt điện trở trong $r$, làm điện áp sụt mạnh và pin nóng lên nhanh khi tải nặng. Trong Vật lí 12 Chương 1, dây đốt nóng điện trở được dùng trực tiếp để cung cấp nhiệt lượng $Q = UIt$ đo nhiệt dung riêng và nhiệt nóng chảy riêng.
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Hệ đơn vị SI chuẩn trong chương: cường độ dòng điện $I$ ($\text{A}$), mật độ hạt tải $n$ ($\text{m}^{-3}$), tiết diện $S$ ($\text{m}^2$, hay gặp $\text{mm}^2 = 10^{-6}\text{ m}^2$), vận tốc trôi $v$ ($\text{m/s}$), điện trở $R$ và điện trở trong $r$ ($\Omega$), suất điện động $\mathcal{E}$ và hiệu điện thế $U$ ($\text{V}$), công suất $\mathcal{P}$ ($\text{W}$), điện năng $A$ ($\text{J}$ hoặc $\text{kWh}$ với $1\text{ kWh} = 3{,}6 \cdot 10^6\text{ J}$).
 
-### Khác biệt giữa ba bộ sách giáo khoa GDPT 2018
+- **Kết nối tri thức (KNTT):** Gồm 6 bài từ Cường độ dòng điện ($I = Snve$), Điện trở và định luật Ohm (so sánh đặc tuyến vôn-ampe của điện trở kim loại, đèn sợi đốt, NTC, LDR), Nguồn điện, Năng lượng và công suất điện, đến Thực hành đo $\mathcal{E}$ và $r$.
+- **Chân trời sáng tạo (CTST):** Gồm 4 bài lớn, giữ công thức hệ số nhiệt điện trở $R = R_0[1 + \alpha(t - t_0)]$ ở phần mở rộng và vận dụng.
+- **Cánh diều (CD):** Gồm 5 bài, chú trọng thực nghiệm vẽ đường đặc trưng $I - U$, phân tích mạch hỗn hợp và hiện tượng đoản mạch.
+::
 
-- **Kết nối tri thức với cuộc sống (KNTT).** Tách thành 6 bài trong Chương IV: Cường độ dòng điện (có công thức $I = Snve$), Điện trở và định luật Ohm (so sánh đường đặc trưng vôn-ampe của điện trở kim loại, đèn sợi đốt và nhiệt điện trở, quang điện trở), Nguồn điện, Năng lượng điện và công suất điện, Thực hành đo suất điện động và điện trở trong của pin điện hóa.
-- **Chân trời sáng tạo (CTST).** Gồm 4 bài trong Chương 4 (Cường độ dòng điện, Điện trở và định luật Ohm, Nguồn điện và năng lượng điện cùng công suất điện, Thực hành đo $\mathcal{E}$ và $r$). Sách trình bày rõ hệ số nhiệt điện trở $\alpha$ trong công thức $R = R_0[1 + \alpha(t - t_0)]$ ở mục mở rộng/vận dụng.
-- **Cánh diều (CD).** Trình bày Chủ đề 4 Dòng điện và mạch điện gồm 5 bài, trong đó nhấn mạnh thực nghiệm vẽ đường đặc trưng $I-U$ của điện trở và bóng đèn dây tóc, đồng thời giữ mạch bài tập phân tích mạch hỗn hợp và hiện tượng đoản mạch khá chặt chẽ.
+---
 
-### Hệ đơn vị SI và quy chuẩn kí hiệu
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-- Cường độ dòng điện $I$: ampe ($\text{A}$), mật độ hạt tải $n$: $\text{m}^{-3}$, tiết diện $S$: $\text{m}^2$, vận tốc trôi $v$: $\text{m/s}$.
-- Điện trở $R$ và điện trở trong $r$: ôm ($\Omega$); điện trở suất $\rho$: $\Omega\cdot\text{m}$.
-- Suất điện động $\mathcal{E}$ và hiệu điện thế mạch ngoài $U$: vôn ($\text{V}$).
-- Năng lượng điện (điện năng tiêu thụ) $A = UIt$: $\text{J}$ hoặc $\text{kWh}$ ($1\text{ kWh} = 3,6 \cdot 10^6\text{ J}$).
-- Công suất điện $\mathcal{P} = UI$: $\text{W}$; nhiệt lượng tỏa ra trên điện trở thuần $Q = I^2 R t$: $\text{J}$.
+Ở từng thẻ dạng bài bên dưới, em hãy đi qua phần **Hiểu gốc vấn đề** để nắm nguyên lí mạch và đặc tính linh kiện, rồi luyện tuần tự qua ba ví dụ có độ khó tăng dần.
 
-### Mục tiêu năng lực cần đạt
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Cường độ dòng điện, vận tốc trôi và đặc tuyến vôn-ampe" badge="3 ví dụ"}
 
-1. Phân biệt rõ tốc độ trôi $v = \frac{I}{Sn|e|}$ với tốc độ lan truyền điện trường, và tính chính xác số electron chuyển qua tiết diện dây dẫn trong thời gian $t$.
-2. Đọc và giải thích đường đặc trưng vôn-ampe $(I-U)$ của điện trở thuần (đường thẳng qua gốc), đèn sợi đốt (uốn cong xuống vì nóng lên làm $R$ tăng) và cảm biến NTC/LDR.
-3. Vận dụng định luật Ohm toàn mạch $I = \frac{\mathcal{E}}{R_N + r}$ và $U = \mathcal{E} - I r$ cho các mạch hỗn hợp (nối tiếp, song song, mạch cầu cân bằng, có ampe kế và vôn kế lí tưởng/thực).
-4. Tính công suất nguồn, công suất tiêu thụ mạch ngoài, hiệu suất nguồn điện, tìm điều kiện cực trị công suất mạch ngoài ($R_N = r$), và xử lí đồ thị $(U - I)$ trong bài thực hành đo $\mathcal{E}$ và $r$.
+### Hiểu gốc vấn đề
 
-## 2. Cây phân dạng bài tập đầy đủ
+Cường độ dòng điện $I = \frac{\Delta q}{\Delta t}$ cho biết tổng lượng điện tích chạy ngang qua mặt cắt sợi dây trong mỗi giây. Nếu mỗi mét khối kim loại chứa $n$ electron tự do cùng trôi với vận tốc $v$ qua tiết diện $S$, thì trong $1$ giây khối electron trôi qua tiết diện đó có thể tích $S \cdot v$, chứa $n S v$ hạt, mang tổng điện tích đúng bằng $I = S n v |e|$.
 
-### Dạng 1. Cường độ dòng điện, vận tốc trôi và điện trở
+Khi đọc đồ thị vôn-ampe của một linh kiện, điều cần chú ý đầu tiên là tên hai trục:
+- Với điện trở kim loại ở nhiệt độ ổn định, dòng $I$ tỉ lệ thuận với $U$ (định luật Ohm) nên đồ thị là đường thẳng đi qua gốc tọa độ.
+- Với bóng đèn sợi đốt, dòng tăng làm dây tóc nóng sáng, kim loại nóng lên khiến điện trở tăng vọt, nên đồ thị $I - U$ cong xuống về phía trục $U$.
+- Với cảm biến bán dẫn **nhiệt điện trở NTC**, khi nhiệt độ tăng lại có thêm nhiều hạt tải điện hơn nên điện trở **giảm** mạnh; còn **quang điện trở LDR** khi có ánh sáng chiếu vào thì điện trở giảm mạnh.
 
-- **Dạng 1.1. Định nghĩa $I = \frac{\Delta q}{\Delta t}$, số electron dịch chuyển và tốc độ trôi $I = Snve$ (Mức độ NB, TH).** Dấu hiệu nhận biết: cho dây đồng tiết diện $S$ (tính bằng $\text{mm}^2$), mật độ electron tự do $n \approx 8,5 \cdot 10^{28}\text{ m}^{-3}$, dòng $I$, tính vận tốc trôi $v$ hoặc thời gian electron đi hết đoạn dây $1\text{ m}$.
-- **Dạng 1.2. Đường đặc trưng vôn-ampe $(I-U)$ và điện trở phụ thuộc nhiệt độ, ánh sáng (Mức độ NB, TH, VD).** Dấu hiệu nhận biết: cho đồ thị $(I-U)$ của 2 linh kiện yêu cầu so sánh điện trở từ độ dốc ($\tan\alpha = \frac{1}{R}$ trên trục $I$ tung, $U$ hoành), hoặc bài toán mạch phân áp chứa nhiệt điện trở NTC / quang điện trở LDR dùng đóng ngắt rơ-le tự động.
+#### Ví dụ 1 (Khởi động - Dễ)
 
-### Dạng 2. Mạch điện một chiều và định luật Ohm toàn mạch
+**Bài toán.** Một dòng điện không đổi cường độ $I = 3{,}2\text{ A}$ chạy qua một dây dẫn kim loại trong thời gian $t = 5\text{ s}$. Tính điện lượng chuyển qua tiết diện thẳng của dây dẫn và số electron đã đi qua tiết diện đó trong khoảng thời gian trên (biết $|e| = 1{,}6 \cdot 10^{-19}\text{ C}$).
 
-- **Dạng 2.1. Tính điện trở tương đương mạch hỗn hợp, cường độ dòng điện và số chỉ ampe kế, vôn kế (Mức độ TH, VD).** Dấu hiệu nhận biết: mạch gồm 3 đến 5 điện trở mắc hỗn hợp, có khóa $K$ đóng mở hoặc dây nối có ampe kế lí tưởng ($R_A = 0$, chập hai đầu nối lại) và vôn kế lí tưởng ($R_V \to \infty$, bỏ nhánh vôn kế khi tính $R_N$).
-- **Dạng 2.2. Mạch điện chứa bóng đèn ghi thông số định mức và điều kiện đèn sáng bình thường (Mức độ TH, VD).** Dấu hiệu nhận biết: bóng đèn ghi $12\text{ V} - 6\text{ W}$ (suy ra $R_{\text{đ}} = \frac{U_{\text{đm}}^2}{\mathcal{P}_{\text{đm}}} = 24\text{ }\Omega$ và $I_{\text{đm}} = 0,5\text{ A}$), tìm biến trở $R_x$ để đèn sáng bình thường.
-- **Dạng 2.3. Bộ nguồn ghép nối tiếp, song song và hỗn hợp đối xứng (Mức độ TH, VD).** Dấu hiệu nhận biết: ghép $n$ pin giống nhau nối tiếp ($\mathcal{E}_b = n\mathcal{E}, r_b = nr$) hoặc song song ($\mathcal{E}_b = \mathcal{E}, r_b = r/n$), chú ý trường hợp lắp ngược cực một pin trong bộ nối tiếp (làm giảm $\mathcal{E}_b$ đi $2\mathcal{E}$ nhưng tổng $r_b$ vẫn cộng thêm!).
-- **Dạng 2.4. Mạch chứa tụ điện trong chế độ một chiều ổn định (Mức độ VD, VDC).** Dấu hiệu nhận biết: mạch điện trở có gắn thêm tụ điện $C$; khi dòng ổn định, nhánh tụ không có dòng chạy qua ($I_C = 0$), điện tích tụ xác định từ hiệu điện thế giữa hai nút nối tụ $U_C$.
+:::step-walkthrough
+::step{number="1" title="Tính điện lượng chuyển qua tiết diện dây"}
+Từ định nghĩa $I = \frac{\Delta q}{\Delta t}$, điện lượng đi qua trong $5\text{ s}$ là:
+$$\Delta q = I \cdot t = 3{,}2 \cdot 5 = 16\text{ C}.$$
+::
+::step{number="2" title="Quy đổi điện lượng ra số hạt electron"}
+Mỗi electron mang điện tích có độ lớn $|e| = 1{,}6 \cdot 10^{-19}\text{ C}$, nên số electron là:
+$$N = \frac{\Delta q}{|e|} = \frac{16}{1{,}6 \cdot 10^{-19}} = 10^{20}\text{ hạt}.$$
+::
+:::
 
-### Dạng 3. Năng lượng điện, công suất, hiệu suất và bài toán cực trị biến trở
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-- **Dạng 3.1. Tính tiền điện sinh hoạt, công suất tiêu thụ, công suất nguồn và hiệu suất (Mức độ NB, TH).** Dấu hiệu nhận biết: tính $\mathcal{P}_{\text{nguồn}} = \mathcal{E} I$, $\mathcal{P}_{\text{ngoài}} = U I = I^2 R_N$, hiệu suất $H = \frac{U}{\mathcal{E}} = \frac{R_N}{R_N + r}$, và tính tiền điện theo đơn vị $\text{kWh}$.
-- **Dạng 3.2. Bài toán cực trị công suất khi thay đổi biến trở $R$ (Mức độ VD, VDC).** Dấu hiệu nhận biết: điều chỉnh biến trở $R$ để công suất mạch ngoài (hoặc công suất trên riêng $R$) đạt cực đại (áp dụng bất đẳng thức Cauchy ra $R_N = r$ hoặc $R = R_0 + r$), và hai giá trị $R_1, R_2$ cho cùng một công suất mạch ngoài thỏa định lí Viète $R_1 R_2 = r^2$ (hoặc $(R_0 + r)^2$).
+**Bài toán.** Một dây dẫn bằng đồng có tiết diện thẳng $S = 1{,}0\text{ mm}^2$, mật độ electron tự do $n = 8{,}5 \cdot 10^{28}\text{ m}^{-3}$, đang mang dòng điện không đổi $I = 3{,}4\text{ A}$. Tính vận tốc trôi trung bình của các electron tự do và thời gian cần thiết để một electron đi hết đoạn dây dài $1\text{ m}$.
 
-### Dạng 4. Thực hành đo suất điện động và điện trở trong qua đồ thị $(U - I)$
+:::step-walkthrough
+::step{number="1" title="Đổi tiết diện sang mét vuông và tính vận tốc trôi"}
+Đổi cẩn thận $S = 1{,}0\text{ mm}^2 = 10^{-6}\text{ m}^2$. Từ công thức $I = S n v |e|$:
+$$v = \frac{I}{S n |e|} = \frac{3{,}4}{10^{-6} \cdot 8{,}5 \cdot 10^{28} \cdot 1{,}6 \cdot 10^{-19}} = \frac{3{,}4}{1{,}36 \cdot 10^4} = 2{,}5 \cdot 10^{-4}\text{ m/s} = 0{,}25\text{ mm/s}.$$
+::
+::step{number="2" title="Tính thời gian electron đi hết đoạn dây 1 m"}
+Thời gian trôi: $t = \frac{l}{v} = \frac{1}{2{,}5 \cdot 10^{-4}} = 4000\text{ s} \approx 66{,}7\text{ phút}$.
+Con số hơn $1$ giờ cho $1$ mét dây chứng minh rõ rằng tốc độ trôi của electron rất chậm, khác hẳn tốc độ lan truyền tín hiệu điện trường.
+::
+:::
 
-- **Dạng 4.1. Đọc $\mathcal{E}$ và $r$ từ đồ thị thẳng $U = \mathcal{E} - I r$ hoặc $\frac{1}{I} = \frac{1}{\mathcal{E}}R + \frac{r}{\mathcal{E}}$ (Mức độ TH, VD).** Dấu hiệu nhận biết: cho bảng số liệu hoặc đường thẳng đi xuống trên hệ trục $(U - I)$, giao điểm trục tung ($I = 0$) là $\mathcal{E}$, trị tuyệt đối hệ số góc là $r$, giao điểm trục hoành ($U = 0$) là dòng đoản mạch $I_{\text{đm}} = \frac{\mathcal{E}}{r}$.
+::spoiler{title="Tự kiểm tra nhanh: Khi tiết diện dây đồng tăng gấp đôi và giữ nguyên dòng I"}
+Từ $v = \frac{I}{S n |e|}$, khi $S$ tăng $2$ lần mà $I$ không đổi thì vận tốc trôi của electron giảm đi $2$ lần.
+::
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+#### Ví dụ 3 (Thử thách - Khó)
 
-**Bài toán mẫu mức VD đến VDC:** Cho mạch điện kín gồm nguồn điện có suất điện động $\mathcal{E} = 12\text{ V}$, điện trở trong $r = 1\text{ }\Omega$. Mạch ngoài gồm một điện trở cố định $R_0 = 2\text{ }\Omega$ mắc nối tiếp với một cụm song song gồm điện trở $R_1 = 6\text{ }\Omega$ và biến trở $R_x$. Tìm giá trị của biến trở $R_x$ để công suất tiêu thụ trên chính biến trở $R_x$ đạt cực đại và tính giá trị cực đại đó.
+**Bài toán.** Một mạch cảm biến báo cháy đơn giản gồm nguồn điện lí tưởng $U = 12\text{ V}$ mắc nối tiếp với điện trở cố định $R_0 = 2\text{ k}\Omega$ và một nhiệt điện trở NTC. Ở nhiệt độ phòng $25^\circ\text{C}$, điện trở của NTC là $R_{\text{NTC}} = 4\text{ k}\Omega$. Khi nhiệt độ tăng lên $60^\circ\text{C}$, điện trở của NTC giảm xuống còn $1\text{ k}\Omega$. Biết còi báo động nối song song với $R_0$ sẽ kêu khi hiệu điện thế $U_{R_0}$ vượt quá $7\text{ V}$. Hỏi ở $25^\circ\text{C}$ và $60^\circ\text{C}$ hiệu điện thế hai đầu NTC thay đổi thế nào và còi có kêu ở $60^\circ\text{C}$ không?
 
-### Cách 1. Biến đổi đại số trực tiếp kết hợp bất đẳng thức Cauchy (AM-GM)
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính trực tiếp cường độ dòng và sụt áp"}
+- **Ở $25^\circ\text{C}$:** Tổng trở $R = 2 + 4 = 6\text{ k}\Omega$. Dòng qua mạch $I = \frac{12}{6 \cdot 10^3} = 2\text{ mA}$.
+  Khi đó $U_{\text{NTC}} = 2 \cdot 4 = 8\text{ V}$ và $U_{R_0} = 2 \cdot 2 = 4\text{ V} < 7\text{ V}$ (còi tắt).
+- **Ở $60^\circ\text{C}$:** $R_{\text{NTC}}$ giảm còn $1\text{ k}\Omega$, tổng trở hạ xuống $R' = 2 + 1 = 3\text{ k}\Omega$, nên dòng tăng vọt lên $I' = \frac{12}{3 \cdot 10^3} = 4\text{ mA}$.
+  Lúc này $U_{\text{NTC}}' = 4 \cdot 1 = 4\text{ V}$ (giảm từ $8\text{ V}$ xuống $4\text{ V}$), còn $U_{R_0}' = 4 \cdot 2 = 8\text{ V} > 7\text{ V}$, đủ ngưỡng kích hoạt còi kêu.
+::
+::method-tab{title="Góc nhìn 2: Dùng quy tắc cầu phân áp"}
+Với hai điện trở mắc nối tiếp, điện áp nguồn $U = 12\text{ V}$ luôn chia tỉ lệ thuận theo giá trị điện trở:
+$$U_{R_0} = U \cdot \frac{R_0}{R_0 + R_{\text{NTC}}}, \qquad U_{\text{NTC}} = U \cdot \frac{R_{\text{NTC}}}{R_0 + R_{\text{NTC}}}.$$
+Khi nhiệt độ tăng, $R_{\text{NTC}}$ giảm nên phần điện áp dành cho NTC bị sụt theo (từ $\frac{4}{6} \cdot 12 = 8\text{ V}$ xuống $\frac{1}{3} \cdot 12 = 4\text{ V}$), nhường phần điện áp cho $R_0$ tăng từ $4\text{ V}$ lên $8\text{ V} > 7\text{ V}$ để bật còi báo cháy.
+::
+:::
 
-- **Các bước thực hiện:**
-  Đặt $R_{\text{nt}} = R_0 + r = 3\text{ }\Omega$. Điện trở tương đương toàn mạch là $R_{\text{tm}} = 3 + \frac{6 R_x}{6 + R_x} = \frac{18 + 9 R_x}{6 + R_x}$.
-  Dòng mạch chính: $I = \frac{\mathcal{E}}{R_{\text{tm}}} = \frac{12(6 + R_x)}{18 + 9 R_x} = \frac{4(6 + R_x)}{6 + 3 R_x}$.
-  Hiệu điện thế hai đầu cụm song song (cũng là $U_x$):
-$$U_x = I \cdot \frac{6 R_x}{6 + R_x} = \frac{24 R_x}{6 + 3 R_x} = \frac{8 R_x}{2 + R_x}$$
-  Công suất tiêu thụ trên biến trở $R_x$:
-$$\mathcal{P}_x = \frac{U_x^2}{R_x} = \frac{64 R_x}{(2 + R_x)^2} = \frac{64}{\left(\frac{2}{\sqrt{R_x}} + \sqrt{R_x}\right)^2}$$
-  Theo bất đẳng thức Cauchy cho mẫu số: $\frac{2}{\sqrt{R_x}} + \sqrt{R_x} \ge 2\sqrt{2}$, dấu bằng xảy ra khi $\frac{2}{\sqrt{R_x}} = \sqrt{R_x} \Rightarrow R_x = 2\text{ }\Omega$.
-  Công suất cực đại: $\mathcal{P}_{x\max} = \frac{64}{(2\sqrt{2})^2} = 8\text{ W}$.
-- **Khi nào dùng:** Khi trình bày bài tự luận học sinh giỏi hoặc lớp 11 chuẩn SGK không cần kiến thức mở rộng ngoài chương trình.
-- **Ưu điểm:** Hoàn toàn dùng kiến thức sơ cấp, an toàn khi chấm thi tự luận.
-- **Giới hạn dễ sai:** Biểu thức phân thức rất dài khi mạch có 4 đến 5 điện trở, dễ sai dấu hoặc rút gọn nhầm giữa chừng.
+::::
 
-### Cách 2. Định lí nguồn tương đương Thévenin (biến toàn bộ phần còn lại thành một nguồn duy nhất)
+::::problem-type-tab{title="Dạng 2: Định luật Ohm toàn mạch và mạch điện hỗn hợp" badge="3 ví dụ"}
 
-- **Các bước thực hiện:** Tách biến trở $R_x$ ra khỏi hai đầu $A, B$. Phần mạch còn lại gồm nguồn $(\mathcal{E} = 12\text{ V}, r = 1\text{ }\Omega)$, $R_0 = 2\text{ }\Omega$ và $R_1 = 6\text{ }\Omega$ hoàn toàn tương đương với một nguồn điện duy nhất $(\mathcal{E}_{\text{th}}, r_{\text{th}})$:
-  - Suất điện động hở mạch $U_{AB}$ (khi tháo $R_x$): mạch chỉ còn $R_0$ nối tiếp $R_1$ nối nguồn, nên $\mathcal{E}_{\text{th}} = \mathcal{E} \cdot \frac{R_1}{R_1 + R_0 + r} = 12 \cdot \frac{6}{6 + 2 + 1} = 8\text{ V}$.
-  - Điện trở trong tương đương $r_{\text{th}}$ (ngắn mạch nguồn lí tưởng $\mathcal{E}$, nhìn từ $A, B$ thấy $R_1$ song song với $(R_0 + r)$): $r_{\text{th}} = \frac{R_1 (R_0 + r)}{R_1 + R_0 + r} = \frac{6 \cdot 3}{6 + 3} = 2\text{ }\Omega$.
-  Bây giờ $R_x$ mắc trực tiếp vào nguồn đơn $(\mathcal{E}_{\text{th}} = 8\text{ V}, r_{\text{th}} = 2\text{ }\Omega)$! Công suất trên $R_x$ cực đại ngay khi:
-$$R_x = r_{\text{th}} = 2\text{ }\Omega, \qquad \mathcal{P}_{x\max} = \frac{\mathcal{E}_{\text{th}}^2}{4 r_{\text{th}}} = \frac{8^2}{4 \cdot 2} = 8\text{ W}$$
-- **Khi nào dùng:** Mọi bài toán cực trị công suất trên một điện trở nhánh bất kì trong mạch hỗn hợp phức tạp ở đề thi trắc nghiệm, ĐGNL và HSG.
-- **Ưu điểm:** Rút bài toán 10 dòng biến đổi đại số xuống 3 dòng tính nhẩm, giảm gần như bằng 0 rủi ro tính sai phân thức.
-- **Giới hạn dễ sai:** Khi tính $r_{\text{th}}$, học sinh hay quên chập nguồn lí tưởng ($\mathcal{E} = 0$) và giữ lại điện trở trong $r$, dẫn đến ghép nhầm $R_1$ nối tiếp thay vì song song với $(R_0 + r)$.
+### Hiểu gốc vấn đề
 
-### Cách 3. Kiểm chứng số bằng chế độ `TABLE` trên Casio
+Định luật Ohm cho toàn mạch kín $I = \frac{\mathcal{E}}{R_N + r}$ nói một điều hết sức tự nhiên: tổng lực đẩy của nguồn $\mathcal{E}$ phải chia đều để đẩy dòng điện đi qua cả điện trở mạch ngoài $R_N$ lẫn điện trở bên trong nguồn $r$. Từ đó $U_{\text{ngoài}} = I R_N = \mathcal{E} - I r$.
 
-- **Các bước thực hiện:** Sau khi lập được hàm $f(X) = \frac{64X}{(2 + X)^2}$, vào `TABLE` chạy $X$ từ $0,5$ đến $5$ với bước $0,5$ để nhìn ngay đỉnh cực đại rơi đúng vào $X = 2$ tại giá trị $8$, xác nhận không bị nhầm hệ số.
-- **Khi nào dùng:** Kiểm tra lại đáp số cho Phần III Trả lời ngắn chỉ mất 15 giây.
+Khi gặp mạch điện hỗn hợp phức tạp có khóa $K$, ampe kế, vôn kế hay tụ điện, đừng vội nhớ mẹo vặt. Em chỉ cần nhớ đúng tính chất của từng thiết bị lý tưởng để đơn giản hóa sơ đồ mạch trước khi tính:
+- **Ampe kế lí tưởng ($R_A \approx 0$):** giống như một đoạn dây nối thẳng, chập hai đầu ampe kế lại thành cùng một nút điện thế.
+- **Vôn kế lí tưởng ($R_V \to \infty$):** không cho dòng điện chạy qua, nên cứ tạm xóa bỏ nhánh vôn kế đi khi tính $R_N$.
+- **Tụ điện trong mạch một chiều ổn định:** khi đã nạp đầy, tụ chặn hoàn toàn dòng một chiều ($I_C = 0$), ta tạm bỏ nhánh chứa tụ để tính dòng các nhánh còn lại, rồi lấy hiệu điện thế giữa hai nút mắc tụ nhân với $C$ để tìm điện tích tụ.
 
-## 4. Các bẫy đề thi kinh điển
+#### Ví dụ 1 (Khởi động - Dễ)
 
-1. **Đọc nhầm trục trên đồ thị vôn-ampe $(I-U)$ và $(U-I)$.** Nếu trục tung là $I$ và trục hoành là $U$, đường nào dốc hơn có điện trở NHỎ hơn ($\tan\alpha = \frac{I}{U} = \frac{1}{R}$). Nếu đề đảo ngược trục tung là $U$ và trục hoành là $I$, đường dốc hơn mới có điện trở LỚN hơn ($\tan\alpha = R$). Đây là bẫy nhìn nhanh cực hiểm!
-2. **Nhầm hiệu điện thế mạch ngoài $U$ với suất điện động $\mathcal{E}$.** Vôn kế mắc vào hai cực của nguồn khi mạch đang đóng chỉ đo $U = \mathcal{E} - Ir < \mathcal{E}$, chỉ khi mạch ngoài hở ($I = 0$) thì vôn kế lí tưởng mới chỉ đúng $\mathcal{E}$.
-3. **Bẫy chiều thay đổi của biến trở khi có nhiệt điện trở NTC.** Khi nhiệt độ tăng, điện trở của dây kim loại tăng, nhưng điện trở của nhiệt điện trở NTC (chất bán dẫn) lại GIẢM mạnh. Đề Phần II Đúng/Sai rất hay khai thác mạch cảnh báo cháy dùng NTC nối tiếp với điện trở cố định và hỏi hiệu điện thế trên NTC tăng hay giảm khi nhiệt độ phòng tăng (khi $T$ tăng $\to R_{\text{NTC}}$ giảm $\to I$ tăng $\to U_{R_0}$ tăng và $U_{\text{NTC}}$ giảm!).
-4. **Dùng công thức $\mathcal{P}_{\max} = \frac{\mathcal{E}^2}{4r}$ khi mạch ngoài có thêm điện trở nối tiếp $R_0 > r$.** Nếu mạch ngoài gồm $R_0$ nối tiếp biến trở $R_x$ và đề hỏi công suất CẢ MẠCH NGOÀI cực đại, điều kiện là $R_0 + R_x = r$. Nếu $R_0 > r$ sẵn rồi thì hàm công suất nghịch biến với $R_x \ge 0$, nên cực đại đạt tại biên $R_x = 0$ chứ không dùng dấu bằng Cauchy được!
-5. **Quên đổi tiết diện dây từ $\text{mm}^2$ sang $\text{m}^2$ trong công thức $I = Snve$ và $R = \rho\frac{l}{S}$.** $1\text{ mm}^2 = 10^{-6}\text{ m}^2$, học sinh rất hay đổi nhầm thành $10^{-3}\text{ m}^2$ (lệch $1000$ lần).
-6. **Lắp ngược cực một pin trong bộ nguồn nối tiếp.** Nếu 4 pin giống nhau mắc nối tiếp nhưng 1 pin mắc ngược, suất điện động bộ nguồn là $(3 - 1)\mathcal{E} = 2\mathcal{E}$ (giảm $2\mathcal{E}$, không phải giảm $1\mathcal{E}$!), còn điện trở trong bộ nguồn vẫn là $4r$ (không trừ $r$).
-7. **Bẫy đoản mạch và hiệu suất nguồn tại công suất cực đại.** Khi mạch ngoài đạt công suất cực đại ($R_N = r$), hiệu suất của nguồn điện chỉ là $H = \frac{r}{r + r} = 50\%$, KHÔNG phải $100\%$. Nhiều câu Đúng/Sai gài bẫy rằng công suất cực đại ứng với hiệu suất cao nhất.
+**Bài toán.** Một nguồn điện có suất điện động $\mathcal{E} = 12\text{ V}$, điện trở trong $r = 1\text{ }\Omega$ mắc vào mạch ngoài gồm $R_1 = 3\text{ }\Omega$ nối tiếp với $R_2 = 2\text{ }\Omega$ qua một khóa $K$. Một vôn kế lí tưởng mắc vào hai cực của nguồn. Tính số chỉ của vôn kế khi khóa $K$ mở và khi khóa $K$ đóng, cùng cường độ dòng điện qua mạch khi $K$ đóng.
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+:::step-walkthrough
+::step{number="1" title="Xét trường hợp khóa K mở (mạch hở)"}
+Khi $K$ mở, mạch ngoài bị ngắt nên $I = 0$.
+Số chỉ vôn kế đo hiệu điện thế hai cực nguồn lúc này là $U_{\text{mở}} = \mathcal{E} - 0 \cdot r = 12\text{ V}$ (đúng bằng suất điện động $\mathcal{E}$).
+::
+::step{number="2" title="Xét trường hợp khóa K đóng (mạch kín)"}
+Điện trở mạch ngoài $R_N = R_1 + R_2 = 3 + 2 = 5\text{ }\Omega$.
+Cường độ dòng điện mạch chính: $I = \frac{\mathcal{E}}{R_N + r} = \frac{12}{5 + 1} = 2\text{ A}$.
+Số chỉ vôn kế khi $K$ đóng: $U_{\text{đóng}} = \mathcal{E} - I r = 12 - 2 \cdot 1 = 10\text{ V}$ (cũng bằng $I R_N = 2 \cdot 5 = 10\text{ V}$).
+::
+:::
 
-1. **Quy trình vẽ lại mạch điện (Redrawing Circuit) bằng phương pháp đánh dấu tên nút cùng điện thế.** Khi gặp mạch rối có dây nối tắt và ampe kế lí tưởng, tô cùng một màu cho mọi đoạn dây nối trực tiếp (không đi qua điện trở hay nguồn), gán cùng tên nút $A, B, C$ rồi trải thẳng mạch từ cực dương sang cực âm để nhìn ra ngay cấu trúc nối tiếp hay song song.
-2. **Thẻ song sánh 4 linh kiện trên cùng hệ trục $(I-U)$.** Đặt 4 đồ thị mini cạnh nhau: Điện trở thuần (đường thẳng), Đèn sợi đốt (cong xuống về phía trục $U$), Nhiệt điện trở NTC ở 2 mức nhiệt độ, Quang điện trở LDR ở trạng thái sáng và tối.
-3. **Sơ đồ 3 biểu đồ của bài thực hành đo $\mathcal{E}$ và $r$.** Bên trái là sơ đồ mạch thí nghiệm (pin, biến trở, điện trở bảo vệ $R_0$, ampe kế, vôn kế), ở giữa là bảng đo 5 cặp $(I_i, U_i)$, bên phải là đồ thị đường thẳng $U = \mathcal{E} - I r$ chỉ rõ tung độ gốc $\mathcal{E}$ và độ dốc $-r$.
-4. **Cầu nối thẳng sang Nhiệt học lớp 12.** Ghi chú rõ định luật Joule-Lenz $Q = UIt = I^2 R t$ chính là nguồn cấp nhiệt chuẩn dùng trong nhiệt lượng kế điện ở Vật lí 12 Chương 1.
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-## 6. Các khối Markdown Render cần hỗ trợ
+**Bài toán.** Cho mạch điện gồm nguồn $(\mathcal{E} = 15\text{ V}, r = 1\text{ }\Omega)$ mắc với điện trở $R_0 = 1\text{ }\Omega$ nối tiếp một cụm song song gồm bóng đèn dây tóc Đ (ghi $12\text{ V} - 12\text{ W}$) và một biến trở $R_x$. Hỏi phải điều chỉnh biến trở $R_x$ đến giá trị bao nhiêu để bóng đèn sáng bình thường?
 
-### Khối đã có sẵn trong Ahademy
+:::step-walkthrough
+::step{number="1" title="Đọc thông số định mức của bóng đèn"}
+Bóng đèn sáng bình thường khi hiệu điện thế đặt vào nó đúng bằng $U_{\text{đm}} = 12\text{ V}$ và dòng qua đèn bằng $I_{\text{đm}} = \frac{\mathcal{P}_{\text{đm}}}{U_{\text{đm}}} = \frac{12}{12} = 1\text{ A}$.
+(Điện trở định mức của đèn là $R_{\text{đ}} = \frac{U_{\text{đm}}^2}{\mathcal{P}_{\text{đm}}} = 12\text{ }\Omega$).
+::
+::step{number="2" title="Tính dòng mạch chính và dòng qua biến trở"}
+Vì hiệu điện thế trên cụm song song là $U_{\text{Đ}} = 12\text{ V}$, độ sụt áp trên hai phần nối tiếp $(R_0 + r)$ bắt buộc bằng $\mathcal{E} - U_{\text{Đ}} = 15 - 12 = 3\text{ V}$.
+Suy ra dòng mạch chính là $I = \frac{3}{R_0 + r} = \frac{3}{1 + 1} = 1{,}5\text{ A}$.
+Theo định luật nút, dòng rẽ qua biến trở là $I_x = I - I_{\text{Đ}} = 1{,}5 - 1 = 0{,}5\text{ A}$.
+Vậy giá trị biến trở cần chỉnh là $R_x = \frac{U_{\text{Đ}}}{I_x} = \frac{12}{0{,}5} = 24\text{ }\Omega$.
+::
+:::
 
-- `ComarkMarkdownRenderer`: bảng GFM đối chiếu công thức ghép nối tiếp và song song (điện trở so với tụ điện), bảng thông số linh kiện, alerts cảnh báo bẫy $R_0 > r$ và bẫy đảo trục đồ thị $(I-U)$.
-- `StemMarkdownRenderer`: hỗ trợ đầy đủ `\Omega`, `\rho`, `\Delta q`, phân số, căn thức. Lưu ý cần bổ sung `\mathcal{E}` và `\mathcal{P}` như đã chỉ ra ở Lớp 10 Chương 4.
-- `math-2d`: vẽ được đường thẳng $U = \mathcal{E} - Ir$ tĩnh và đường cong đèn sợi đốt nhưng không vẽ được sơ đồ mạch điện có ký hiệu chuẩn IEC.
+::spoiler{title="Tự kiểm tra nhanh: Nếu mắc thêm 4 pin giống nhau nối tiếp mà lỡ lắp ngược 1 pin"}
+Nếu bộ gồm 4 pin mỗi pin $(\mathcal{E}_0, r_0)$ mắc nối tiếp mà 1 pin quay ngược cực, thì pin ngược triệt tiêu 1 pin xuôi, nên suất điện động bộ nguồn chỉ còn $(3 - 1)\mathcal{E}_0 = 2\mathcal{E}_0$ (giảm đi $2\mathcal{E}_0$ chứ không phải $1\mathcal{E}_0$!), nhưng điện trở trong của cả 4 pin vẫn cộng dồn bằng $4r_0$.
+::
 
-### Khối cần xây mới hoặc nâng cấp
+#### Ví dụ 3 (Thử thách - Khó)
 
-1. **Khối fence mới `physics-circuit` (P0, tối quan trọng cho toàn bộ phần Điện học 11 và Cảm ứng điện từ 12).** Vẽ sơ đồ mạch điện chuẩn ký hiệu quốc tế IEC (nguồn $(\mathcal{E}, r)$, điện trở, biến trở có con chạy, đèn, nhiệt điện trở NTC, tụ điện, khóa $K$, ampe kế $A$, vôn kế $V$), hỗ trợ chế độ tô màu các nút đồng thế (equipotential nodes) và hiển thị mũi tên chiều dòng điện từng nhánh.
+**Bài toán.** Cho mạch điện có nguồn $(\mathcal{E} = 12\text{ V}, r = 2\text{ }\Omega)$ mắc với mạch ngoài gồm $R_1 = 4\text{ }\Omega$ nối tiếp với $R_2 = 6\text{ }\Omega$. Mắc một tụ điện $C = 5\text{ }\mu\text{F}$ song song với $R_2$, đồng thời mắc thêm một nhánh gồm điện trở $R_3 = 6\text{ }\Omega$ nối tiếp khóa $K$ cũng song song với $R_2$. Tính điện tích trên tụ điện khi dòng điện đã ổn định trong hai trường hợp:
+1) Khóa $K$ mở.
+2) Khóa $K$ đóng.
 
+:::method-compare
+::method-tab{title="Góc nhìn 1: Giải mạch chính sau khi tách nhánh tụ"}
+Trong chế độ một chiều ổn định, nhánh chứa tụ điện $C$ không có dòng điện chạy qua nên bỏ qua nhánh tụ khi tính $I$.
+1) Khi $K$ mở, nhánh $R_3$ bị ngắt, mạch chỉ còn $R_1$ nối tiếp $R_2$:
+$$I_1 = \frac{12}{2 + 4 + 6} = 1\text{ A}.$$
+Hiệu điện thế hai đầu tụ đúng bằng hiệu điện thế hai đầu $R_2$: $U_C = U_2 = I_1 R_2 = 1 \cdot 6 = 6\text{ V}$.
+Điện tích tụ: $Q_1 = C U_C = 5 \cdot 10^{-6} \cdot 6 = 30\text{ }\mu\text{C}$.
+2) Khi $K$ đóng, $R_2$ mắc song song với $R_3$, điện trở cụm song song là $R_{23} = \frac{6 \cdot 6}{6 + 6} = 3\text{ }\Omega$.
+Dòng mạch chính lúc này: $I_2 = \frac{12}{2 + 4 + 3} = \frac{4}{3}\text{ A}$.
+Hiệu điện thế hai đầu tụ lúc sau: $U_C' = I_2 R_{23} = \frac{4}{3} \cdot 3 = 4\text{ V}$.
+Điện tích tụ: $Q_2 = 5 \cdot 10^{-6} \cdot 4 = 20\text{ }\mu\text{C}$ (tụ đã phóng bớt $10\text{ }\mu\text{C}$ qua mạch).
+::
+::method-tab{title="Góc nhìn 2: Tỉ lệ cầu phân áp theo tổng trở nguồn"}
+Coi $r + R_1 = 2 + 4 = 6\text{ }\Omega$ là một điện trở nội cụm phía trước, nối tiếp với cụm tải phía sau (nơi đặt tụ $C$):
+- Khi $K$ mở: cụm tải là $R_2 = 6\text{ }\Omega$, chia đôi đúng $12\text{ V}$ với phần $(r + R_1) = 6\text{ }\Omega$, suy ra ngay $U_C = \frac{12}{2} = 6\text{ V} \Rightarrow Q_1 = 30\text{ }\mu\text{C}$.
+- Khi $K$ đóng: cụm tải là $R_{23} = 3\text{ }\Omega$, chiếm tỉ lệ $\frac{3}{6 + 3} = \frac{1}{3}$ tổng trở toàn mạch, nên $U_C' = \frac{1}{3} \cdot 12 = 4\text{ V} \Rightarrow Q_2 = 20\text{ }\mu\text{C}$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Công suất, hiệu suất và cực trị biến trở" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Nguồn điện sinh ra công suất tổng cộng $\mathcal{P}_{\text{nguồn}} = \mathcal{E} I$, nhưng một phần $\mathcal{P}_{\text{hao phí}} = I^2 r$ bị biến thành nhiệt làm nóng chính viên pin, chỉ còn phần $\mathcal{P}_{\text{ngoài}} = U I = I^2 R_N$ được đưa ra ngoài phục vụ thiết bị. Vì thế hiệu suất của nguồn là $H = \frac{\mathcal{P}_{\text{ngoài}}}{\mathcal{P}_{\text{nguồn}}} = \frac{U}{\mathcal{E}} = \frac{R_N}{R_N + r}$.
+
+Tại sao công suất mạch ngoài không phải cứ tăng $R_N$ lên mãi là lớn mãi, hay giảm $R_N$ về $0$ là lớn nhất? Nếu $R_N$ quá lớn thì dòng $I$ nhỏ xíu; nếu $R_N$ quá nhỏ thì $U$ tụt xuống gần $0$. Hai xu hướng đối nghịch đó cân bằng hoàn hảo nhất ngay tại **$R_N = r$** (suy ra trực tiếp từ bất đẳng thức Cauchy trên mẫu số $\left(\sqrt{R_N} + \frac{r}{\sqrt{R_N}}\right)^2$). Đáng chú ý, tại điểm công suất cực đại này, một nửa năng lượng bị giữ lại đốt nóng chính nguồn điện nên hiệu suất chỉ đạt $H = 50\%$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Một ấm điện có ghi $220\text{ V} - 1100\text{ W}$ được sử dụng đúng ở hiệu điện thế $220\text{ V}$ đều đặn mỗi ngày $15$ phút. Tính điện năng tiêu thụ của ấm trong $30$ ngày theo đơn vị $\text{kWh}$ và nhiệt lượng ấm tỏa ra trong mỗi giây.
+
+:::step-walkthrough
+::step{number="1" title="Đổi công suất sang kW và tổng thời gian sang giờ"}
+Vì dùng đúng hiệu điện thế định mức nên công suất thực tế là $\mathcal{P} = 1100\text{ W} = 1{,}1\text{ kW}$.
+Tổng thời gian sử dụng trong $30$ ngày: $t = 30 \cdot \frac{15}{60} = 7{,}5\text{ giờ}$.
+::
+::step{number="2" title="Tính điện năng kWh và nhiệt lượng mỗi giây"}
+Điện năng tiêu thụ: $A = \mathcal{P} \cdot t = 1{,}1 \cdot 7{,}5 = 8{,}25\text{ kWh}$ (tức $8{,}25$ số điện).
+Nhiệt lượng ấm tỏa ra trong mỗi giây đúng bằng công suất theo chuẩn SI: $Q = 1100 \cdot 1 = 1100\text{ J}$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Mắc một biến trở $R$ trực tiếp vào hai cực của nguồn điện có $\mathcal{E} = 12\text{ V}$, $r = 2\text{ }\Omega$.
+1) Tìm giá trị của $R$ để công suất tiêu thụ mạch ngoài đạt cực đại, tính công suất cực đại và hiệu suất của nguồn lúc đó.
+2) Khi $R_1 = 1\text{ }\Omega$, công suất mạch ngoài là $16\text{ W}$. Hỏi còn một giá trị $R_2$ nào khác cũng cho đúng công suất $16\text{ W}$?
+
+:::step-walkthrough
+::step{number="1" title="Tìm công suất cực đại và hiệu suất tương ứng"}
+Công suất mạch ngoài $\mathcal{P} = \frac{\mathcal{E}^2 R}{(R + r)^2} = \frac{\mathcal{E}^2}{\left(\sqrt{R} + \frac{r}{\sqrt{R}}\right)^2}$ đạt cực đại khi $R = r = 2\text{ }\Omega$.
+Lúc đó $\mathcal{P}_{\max} = \frac{\mathcal{E}^2}{4r} = \frac{12^2}{4 \cdot 2} = 18\text{ W}$, và hiệu suất $H = \frac{R}{R + r} = \frac{2}{2 + 2} = 50\%$.
+::
+::step{number="2" title="Tìm giá trị R2 bằng định lí Viète"}
+Biến đổi phương trình $\mathcal{P} = \frac{\mathcal{E}^2 R}{(R + r)^2} \Leftrightarrow R^2 + \left(2r - \frac{\mathcal{E}^2}{\mathcal{P}}\right)R + r^2 = 0$.
+Theo định lí Viète, hai giá trị $R_1, R_2$ cho cùng công suất thỏa $R_1 R_2 = r^2$.
+Thay số: $1 \cdot R_2 = 2^2 \Rightarrow R_2 = 4\text{ }\Omega$. (Thử lại: với $R_2 = 4\text{ }\Omega$, $I = \frac{12}{6} = 2\text{ A}$, $\mathcal{P} = 2^2 \cdot 4 = 16\text{ W}$).
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu mạch có thêm điện trở nối tiếp R0 = 3 ohm > r = 2 ohm"}
+Nếu đề hỏi công suất **cả mạch ngoài** $(R_0 + R_x)$ cực đại, mà $R_0 = 3\text{ }\Omega$ đã lớn hơn $r = 2\text{ }\Omega$ sẵn rồi, thì không thể chỉnh $R_0 + R_x = r$ được nữa! Lúc đó hàm công suất giảm dần khi tăng $R_x \ge 0$, nên công suất đạt cực đại tại biên $R_x = 0$ chứ không dùng Cauchy.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Cho mạch điện kín gồm nguồn điện $(\mathcal{E} = 12\text{ V}, r = 1\text{ }\Omega)$. Mạch ngoài gồm một điện trở cố định $R_0 = 2\text{ }\Omega$ mắc nối tiếp với một cụm song song gồm điện trở $R_1 = 6\text{ }\Omega$ và biến trở $R_x$. Tìm giá trị của $R_x$ để công suất tiêu thụ trên **chính biến trở $R_x$** đạt cực đại và tính giá trị cực đại đó.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Biến đổi đại số trực tiếp và bất đẳng thức Cauchy"}
+Gộp điện trở nhánh nối tiếp và nguồn: $R_{\text{nt}} = R_0 + r = 2 + 1 = 3\text{ }\Omega$.
+Điện trở toàn mạch: $R_{\text{tm}} = 3 + \frac{6 R_x}{6 + R_x} = \frac{18 + 9 R_x}{6 + R_x}$.
+Dòng mạch chính: $I = \frac{\mathcal{E}}{R_{\text{tm}}} = \frac{12(6 + R_x)}{18 + 9 R_x} = \frac{4(6 + R_x)}{6 + 3 R_x}$.
+Hiệu điện thế hai đầu cụm song song (cũng là $U_x$):
+$$U_x = I \cdot \frac{6 R_x}{6 + R_x} = \frac{24 R_x}{6 + 3 R_x} = \frac{8 R_x}{2 + R_x}.$$
+Công suất trên riêng biến trở $R_x$:
+$$\mathcal{P}_x = \frac{U_x^2}{R_x} = \frac{64 R_x}{(2 + R_x)^2} = \frac{64}{\left(\frac{2}{\sqrt{R_x}} + \sqrt{R_x}\right)^2}.$$
+Theo bất đẳng thức Cauchy, $\frac{2}{\sqrt{R_x}} + \sqrt{R_x} \ge 2\sqrt{2}$. Dấu bằng xảy ra khi $\frac{2}{\sqrt{R_x}} = \sqrt{R_x} \Rightarrow R_x = 2\text{ }\Omega$.
+Giá trị cực đại là $\mathcal{P}_{x\max} = \frac{64}{(2\sqrt{2})^2} = 8\text{ W}$.
+::
+::method-tab{title="Góc nhìn 2: Quy đổi phần còn lại thành một nguồn tương đương (Thévenin)"}
+Tháo tạm biến trở $R_x$ khỏi hai nút $A, B$. Toàn bộ phần mạch còn lại gồm nguồn $(\mathcal{E} = 12\text{ V}, r = 1\text{ }\Omega)$, $R_0 = 2\text{ }\Omega$ và $R_1 = 6\text{ }\Omega$ hoạt động giống hệt một nguồn tương đương duy nhất $(\mathcal{E}_{\text{th}}, r_{\text{th}})$:
+- Suất điện động hở mạch $U_{AB}$ (khi tháo $R_x$): mạch chỉ còn $R_0$ nối tiếp $R_1$, nên
+$$\mathcal{E}_{\text{th}} = \mathcal{E} \cdot \frac{R_1}{R_1 + R_0 + r} = 12 \cdot \frac{6}{6 + 2 + 1} = 8\text{ V}.$$
+- Điện trở trong tương đương $r_{\text{th}}$ (chập tắt suất điện động $\mathcal{E} = 0$, giữ lại $r$, nhìn từ $A, B$ thấy $R_1$ song song với $(R_0 + r)$):
+$$r_{\text{th}} = \frac{R_1(R_0 + r)}{R_1 + R_0 + r} = \frac{6 \cdot 3}{6 + 3} = 2\text{ }\Omega.$$
+Bây giờ chỉ còn $R_x$ nối thẳng với nguồn $(\mathcal{E}_{\text{th}} = 8\text{ V}, r_{\text{th}} = 2\text{ }\Omega)$, nên công suất trên $R_x$ cực đại ngay tại:
+$$R_x = r_{\text{th}} = 2\text{ }\Omega, \qquad \mathcal{P}_{x\max} = \frac{\mathcal{E}_{\text{th}}^2}{4 r_{\text{th}}} = \frac{8^2}{4 \cdot 2} = 8\text{ W}.$$
+::
+:::
+
+::casio-steps{model="fx-580VN X" title="Kiểm chứng nhanh đỉnh công suất bằng chế độ TABLE"}
+Vào `MENU 8`, nhập $f(X) = \frac{64X}{(2+X)^2}$, thiết lập `Start = 0.5`, `End = 5`, `Step = 0.5`. Nhìn bảng giá trị thấy $f(X)$ tăng dần tới đỉnh đúng tại $X = 2$ cho $f(2) = 8$, rồi giảm dần về sau.
+::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Thực hành đo suất điện động và điện trở trong qua đồ thị (U - I)" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Không thể lấy đồng hồ vạn năng kẹp thẳng vào pin để đo trực tiếp điện trở trong $r$ nằm bên trong phản ứng hóa học của pin. Thay vào đó, trong bài thực hành bắt buộc của lớp 11, ta thay đổi biến trở để lấy nhiều cặp số $(I; U)$ rồi vẽ lên mặt phẳng tọa độ dựa theo phương trình đường thẳng:
+$$U = \mathcal{E} - r \cdot I.$$
+Trên đồ thị có trục tung là $U$ và trục hoành là $I$, phương trình này là một **đường thẳng dốc xuống** với hai ý nghĩa hình học cực đẹp:
+- Nơi đường thẳng cắt trục tung ($I = 0$, mạch hở): tung độ gốc chính là **suất điện động $\mathcal{E}$**.
+- Độ dốc của đường thẳng chính là **$-r$**: cứ tăng dòng $I$ thêm $1\text{ A}$ thì hiệu điện thế sụt xuống đúng $r$ vôn. Nếu kéo dài cắt trục hoành ($U = 0$), hoành độ giao điểm là dòng đoản mạch $I_{\text{đm}} = \frac{\mathcal{E}}{r}$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Từ số liệu thực hành đo suất điện động và điện trở trong của một viên pin tiểu, học sinh vẽ được đường thẳng biểu diễn sự phụ thuộc của hiệu điện thế $U$ hai cực pin theo cường độ dòng điện $I$. Đường thẳng này cắt trục tung ($I = 0$) tại $U = 1{,}50\text{ V}$ và nếu kéo dài sẽ cắt trục hoành ($U = 0$) tại $I = 3{,}0\text{ A}$. Hãy đọc suất điện động $\mathcal{E}$ và tính điện trở trong $r$ của viên pin.
+
+:::step-walkthrough
+::step{number="1" title="Đọc suất điện động tại giao điểm trục tung"}
+Khi $I = 0$, phương trình $U = \mathcal{E} - Ir$ cho $U = \mathcal{E}$. Vậy $\mathcal{E} = 1{,}50\text{ V}$.
+::
+::step{number="2" title="Tính điện trở trong từ giao điểm trục hoành"}
+Khi $U = 0$, ta có $0 = \mathcal{E} - I_{\text{đm}} r \Rightarrow r = \frac{\mathcal{E}}{I_{\text{đm}}} = \frac{1{,}50}{3{,}0} = 0{,}5\text{ }\Omega$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trong một thí nghiệm đo $(\mathcal{E}, r)$ của một nguồn điện, đường thẳng thực nghiệm $(U - I)$ đi qua hai điểm rõ nét trên lưới tọa độ là $(I_1 = 0{,}4\text{ A}; U_1 = 2{,}8\text{ V})$ và $(I_2 = 1{,}0\text{ A}; U_2 = 2{,}5\text{ V})$. Hãy tính suất điện động $\mathcal{E}$, điện trở trong $r$ và cường độ dòng điện đoản mạch của nguồn.
+
+:::step-walkthrough
+::step{number="1" title="Tính điện trở trong từ độ dốc giữa hai điểm đo"}
+Lấy hiệu phương trình $U_1 = \mathcal{E} - I_1 r$ và $U_2 = \mathcal{E} - I_2 r$ để khử $\mathcal{E}$:
+$$r = \frac{U_1 - U_2}{I_2 - I_1} = \frac{2{,}8 - 2{,}5}{1{,}0 - 0{,}4} = \frac{0{,}3}{0{,}6} = 0{,}5\text{ }\Omega.$$
+::
+::step{number="2" title="Thay ngược tìm suất điện động và dòng đoản mạch"}
+Suất điện động của nguồn: $\mathcal{E} = U_1 + I_1 r = 2{,}8 + 0{,}4 \cdot 0{,}5 = 3{,}0\text{ V}$.
+Cường độ dòng đoản mạch (khi nối tắt hai cực bằng dây có điện trở bằng $0$):
+$$I_{\text{đm}} = \frac{\mathcal{E}}{r} = \frac{3{,}0}{0{,}5} = 6{,}0\text{ A}.$$
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao trong thực tế luôn mắc thêm điện trở bảo vệ R0?"}
+Nếu chỉ nối trực tiếp pin với biến trở, khi học sinh vô tình kéo biến trở về gần $0\text{ }\Omega$ thì dòng đoản mạch $6{,}0\text{ A}$ sẽ vọt lên làm nóng chảy pin và cháy cầu chì của ampe kế. Điện trở bảo vệ $R_0$ mắc nối tiếp với biến trở đóng vai trò chốt chặn an toàn để dòng không bao giờ vượt quá ngưỡng nguy hiểm.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một nhóm học sinh lắp mạch đo nguồn điện có thông số thực $\mathcal{E} = 3{,}0\text{ V}$, $r = 0{,}6\text{ }\Omega$, mắc nối tiếp điện trở bảo vệ $R_0 = 1{,}0\text{ }\Omega$ và biến trở $R_x$. Tuy nhiên, ampe kế có điện trở đáng kể $R_A = 0{,}2\text{ }\Omega$ lại được mắc nằm giữa cực dương pin và chốt dương của vôn kế lí tưởng (tức vôn kế đo điện áp sau khi dòng đã đi qua ampe kế).
+1) Viết biểu thức liên hệ giữa số chỉ vôn kế $U_V$ và số chỉ ampe kế $I$. Nếu nhóm học sinh vẽ đồ thị $(U_V - I)$ và lấy độ dốc làm điện trở trong thì giá trị $r_{\text{đo}}$ bị sai lệch thế nào so với $r$ thật?
+2) Tính cường độ dòng điện lớn nhất có thể chạy qua ampe kế khi kéo con chạy biến trở về $R_x = 0$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Định luật Ohm cho cụm nguồn kèm ampe kế"}
+1) Vì ampe kế nằm chung nhánh phía trong hai chốt đo của vôn kế, vôn kế không đo hiệu điện thế hai cực pin nữa mà đo hiệu điện thế sau cả nguồn lẫn ampe kế:
+$$U_V = \mathcal{E} - I(r + R_A) = 3{,}0 - (0{,}6 + 0{,}2)I = 3{,}0 - 0{,}8I.$$
+Khi vẽ đường thẳng $U_V$ theo $I$:
+- Tung độ gốc ($I = 0$) vẫn cho đúng suất điện động thật $\mathcal{E}_{\text{đo}} = 3{,}0\text{ V}$ (vì vôn kế lí tưởng không tiêu thụ dòng lúc hở mạch).
+- Độ dốc lại cho ra $r_{\text{đo}} = r + R_A = 0{,}8\text{ }\Omega$, lớn hơn giá trị thật $0{,}2\text{ }\Omega$ (sai số hệ thống dương).
+2) Khi kéo biến trở về $R_x = 0$, tổng trở toàn mạch còn $(r + R_A + R_0) = 0{,}6 + 0{,}2 + 1{,}0 = 1{,}8\text{ }\Omega$, nên dòng cực đại được giới hạn an toàn ở mức:
+$$I_{\max} = \frac{3{,}0}{1{,}8} = \frac{5}{3} \approx 1{,}67\text{ A}.$$
+::
+::method-tab{title="Góc nhìn 2: Đối chiếu với cách mắc vôn kế sát hai cực pin"}
+Nếu muốn đo đúng $r = 0{,}6\text{ }\Omega$ không bị cộng thêm $R_A$, ta phải chuyển chốt vôn kế ra kẹp sát ngay hai cực pin (nằm trước ampe kế). Khi đó $U_V = \mathcal{E} - I_{\text{pin}} r$.
+Tuy nhiên cách mắc sát hai cực lại có nhược điểm khác nếu vôn kế không lí tưởng ($R_V$ hữu hạn): dòng qua ampe kế không còn bằng toàn bộ dòng qua pin nữa ($I_A = I_{\text{pin}} - I_V$), làm giá trị đo bị lệch nhẹ về phía âm. So sánh hai sơ đồ mắc mạch này giúp em giải quyết gọn mọi câu Đúng/Sai về sai số thực nghiệm.
+::
+:::
+
+::::
+:::::
+
+---
+
+## 3. Những chỗ dễ vướng và cách tự gỡ
+
+Mạch điện một chiều rất rõ ràng về logic, nhưng chỉ cần đọc nhầm một trục đồ thị hay đổi thiếu một lũy thừa của $\text{mm}^2$ là kết quả sẽ lệch đi hàng nghìn lần. Em hãy kiểm tra bốn điểm dễ vướng dưới đây.
+
+::trap-alert{title="Vướng 1: Đọc nhầm trục hoành và trục tung trên đồ thị vôn-ampe"}
+Nếu trục tung là $I$ và trục hoành là $U$, độ dốc $\tan\alpha = \frac{I}{U} = \frac{1}{R}$, nên đường càng **dốc đứng** thì điện trở càng **nhỏ**. Ngược lại nếu trục tung là $U$ và trục hoành là $I$, độ dốc $\tan\alpha = \frac{U}{I} = R$, đường càng dốc đứng thì điện trở mới càng **lớn**. Luôn nhìn kỹ tên hai trục trước khi so sánh điện trở hai dây dẫn!
+::
+
+::trap-alert{title="Vướng 2: Nhầm hiệu điện thế mạch ngoài U với suất điện động E"}
+Khi mạch đang đóng có dòng $I > 0$, hiệu điện thế đo ở hai cực nguồn luôn nhỏ hơn suất điện động ($U = \mathcal{E} - I r < \mathcal{E}$). Chỉ khi mạch ngoài hở ($I = 0$) thì vôn kế lí tưởng mới chỉ đúng $\mathcal{E}$. Và khi mạch ngoài đạt công suất cực đại ($R_N = r$), hiệu suất nguồn chỉ là $H = 50\%$, không phải $100\%$.
+::
+
+::trap-alert{title="Vướng 3: Nhầm chiều biến đổi của nhiệt điện trở NTC và lỗi đổi mm2 sang m2"}
+Kim loại nóng lên thì điện trở tăng, nhưng nhiệt điện trở NTC (chất bán dẫn) nóng lên thì điện trở **giảm mạnh**! Trong mạch phân áp nối tiếp gồm NTC và điện trở cố định $R_0$, khi nhiệt độ tăng thì $R_{\text{NTC}}$ giảm $\to$ dòng $I$ tăng $\to$ $U_{R_0}$ tăng còn $U_{\text{NTC}}$ giảm. Ngoài ra khi tính $v = \frac{I}{S n |e|}$, nhớ $1\text{ mm}^2 = 10^{-6}\text{ m}^2$ (rất nhiều bạn đổi nhầm thành $10^{-3}\text{ m}^2$).
+::
+
+::trap-alert{title="Vướng 4: Quên kiểm tra điều kiện R0 > r trong bài cực trị công suất"}
+Công thức kinh điển $\mathcal{P}_{\max} = \frac{\mathcal{E}^2}{4r}$ chỉ dùng được khi điện trở mạch ngoài $R_N$ có thể chỉnh xuống bằng đúng $r$. Nếu mạch ngoài đã có sẵn điện trở cố định $R_0 > r$ mắc nối tiếp với biến trở $R_x$, không bao giờ có chuyện $R_0 + R_x = r$ được; lúc đó công suất cả mạch ngoài cực đại ngay tại biên $R_x = 0$.
+::
+
+---
+
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này tổng hợp đặc tả kỹ thuật, cấu trúc ma trận và lưu ý hiển thị dành cho đội ngũ Ahademy ở Chương 4:
+
+### Khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn:** `ComarkMarkdownRenderer` (bảng GFM đối chiếu công thức ghép nối tiếp và song song của điện trở so với tụ điện, bảng thông số linh kiện, các khối `::spoiler`, `::trap-alert`, `:::step-walkthrough`, `:::method-compare`, `:::::problem-type-tabs`, `::casio-steps`) và `StemMarkdownRenderer` (hỗ trợ `\Omega`, `\rho`, `\Delta q`, lưu ý bảo đảm render ổn định ký hiệu `\mathcal{E}` và `\mathcal{P}`). `math-2d` vẽ được đường thẳng $U = \mathcal{E} - Ir$ tĩnh nhưng chưa vẽ được sơ đồ mạch điện chuẩn IEC.
+- **Khối fence mới đề xuất `physics-circuit` (P0, dùng chung cho Điện học 11 và Cảm ứng điện từ 12):** Vẽ sơ đồ mạch điện chuẩn IEC (nguồn $(\mathcal{E}, r)$, điện trở, biến trở con chạy, đèn, NTC, tụ điện, khóa $K$, ampe kế $A$, vôn kế $V$), có chế độ tô màu nút đồng thế và mũi tên chiều dòng điện từng nhánh.
+
+````markdown
 ```physics-circuit
 {
   "nodes": [
@@ -163,29 +389,29 @@ $$R_x = r_{\text{th}} = 2\text{ }\Omega, \qquad \mathcal{P}_{x\max} = \frac{\mat
   "highlightNodeColors": false
 }
 ```
+````
 
-2. **Khối MDC mới `::experiment-lab-card` (P0).** Dành cho bài thực hành bắt buộc đo suất điện động $\mathcal{E}$ và điện trở trong $r$ của pin điện hóa bằng 2 phương án mạch (vôn kế mắc hai cực nguồn so với vôn kế mắc hai đầu biến trở, phân tích sai số hệ thống do điện trở ampe kế và vôn kế không lí tưởng!).
-3. **Khối MDC mới `::method-compare` (P0).** So sánh cách giải Cauchy đại số và cách giải nguồn tương đương Thévenin cho bài cực trị công suất $R_x$.
-4. **Interactive Lab mới `ExperimentDataLabManipulative` (P1).** Cho phép học sinh kéo con chạy biến trở trên mạch ảo để ghi lại 5 cặp số liệu $(I, U)$, tự động chấm điểm lên đồ thị $(U - I)$ và kéo đường thẳng khớp để đọc ra $\mathcal{E}$ và $r$.
+- **Các khối bổ sung:** Khối `::experiment-lab-card` (P0) cho bài thực hành đo $\mathcal{E}$ và $r$ theo 2 phương án mắc vôn kế kèm phân tích sai số hệ thống; `ExperimentDataLabManipulative` (P1) cho phép kéo con chạy biến trở ảo ghi 5 cặp $(I, U)$ và khớp đường thẳng đọc $\mathcal{E}, r$.
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT, Đại học và ĐGNL
+### Mẫu trình bày và liên kết đề thi
 
-### Ma trận bài tập tương tự cần sinh
+- **Mẫu trình bày trực quan:** Quy trình vẽ lại mạch (Redrawing Circuit) bằng cách tô màu các nút đồng thế; thẻ song sánh 4 đường $(I - U)$ (điện trở thuần, đèn sợi đốt, NTC ở 2 nhiệt độ, LDR khi sáng và tối); sơ đồ 3 khung cho bài thực hành đo $\mathcal{E}, r$ (mạch điện, bảng số liệu, đồ thị); cầu nối thẳng sang định luật Joule-Lenz $Q = \mathcal{P}t$ dùng trong nhiệt lượng kế điện Vật lí 12 Chương 1.
 
-- **Nhóm A (NB, 4 câu).** Bản chất dòng điện trong kim loại, công thức tốc độ trôi $I = Snve$, định nghĩa suất điện động và điện trở trong, đặc điểm cảm biến NTC/LDR, phân biệt năng lượng và công suất điện.
-- **Nhóm B (TH, 5 câu).** Tính tốc độ trôi của electron trong dây đồng, đọc $R$ từ đồ thị $(I-U)$, giải mạch kín hỗn hợp 3 điện trở tìm $I, U, H$, tính tiền điện gia đình theo bậc thang đơn giản, xác định $\mathcal{E}$ và $r$ từ hai điểm trên đồ thị $(U - I)$.
-- **Nhóm C (VD, 3 câu gồm Phần II Đúng/Sai).** Bài thực hành đo $\mathcal{E}$ và $r$ của pin cũ/pin mới có đồ thị $(U-I)$ kèm 4 nhận định (đọc $\mathcal{E}$, tính $r$, tính dòng đoản mạch, giải thích vai trò điện trở bảo vệ $R_0$); bài mạch phân áp dùng cảm biến nhiệt NTC hoặc quang điện trở LDR tự động bật đèn.
-- **Nhóm D (VDC, 2 câu Phần III Trả lời ngắn).** Cực trị công suất trên biến trở nhánh (dùng Cauchy hoặc Thévenin), bài toán mạch có tụ điện ổn định tìm điện tích tụ khi đóng/mở khóa $K$, bài toán hai giá trị $R_1, R_2$ cùng công suất mạch ngoài.
+| Kỳ thi | Dạng bài trọng tâm | Mức độ | Liên kết chương sau |
+| --- | --- | --- | --- |
+| THPT từ 2025 (18+4+6 câu, Phần III 0,25 điểm) | Đồ thị $(U - I)$ đo $\mathcal{E}, r$, công suất và nhiệt lượng $Q = UIt$, mạch điện có biến trở | NB đến VDC | Nhiệt lượng kế điện (Vật lí 12 Chương 1) và mạch khung dây cảm ứng điện từ (Chương 3) |
+| ĐGNL HSA, V-ACT, TSA | Mạch cảm biến NTC/LDR, đọc đường cong $(I - U)$ phi tuyến của đèn/diode, hóa đơn tiền điện bậc thang | TH đến VDC | Ứng dụng mạch điều khiển tự động và an toàn điện |
 
-### Liên kết các kỳ thi trọng điểm
+- **Khung sinh đề 4 nhóm bài tập tương tự:**
+  - **Nhóm A (NB, 4 câu):** Bản chất dòng điện kim loại, công thức tốc độ trôi $I = Snve$, định nghĩa $\mathcal{E}, r$, đặc điểm NTC/LDR, năng lượng và công suất điện.
+  - **Nhóm B (TH, 5 câu):** Tính tốc độ trôi trong dây đồng, đọc $R$ từ đồ thị $(I - U)$, giải mạch kín hỗn hợp 3 điện trở, tính tiền điện sinh hoạt, đọc $\mathcal{E}, r$ từ đồ thị $(U - I)$.
+  - **Nhóm C (VD, 3 câu gồm Phần II Đúng/Sai):** Bài thực hành đo $\mathcal{E}, r$ của pin cũ/pin mới qua đồ thị $(U - I)$ kèm vai trò điện trở bảo vệ $R_0$ và sai số ampe kế; bài mạch phân áp cảm biến NTC/LDR tự động bật đèn/còi.
+  - **Nhóm D (VDC, 2 câu Phần III Trả lời ngắn):** Cực trị công suất trên biến trở nhánh (Cauchy hoặc Thévenin), mạch điện có tụ điện ổn định khi đóng/mở khóa $K$, bài toán hai giá trị $R_1, R_2$ cùng công suất.
 
-- **THPT Quốc gia.** Kiến thức Chương 4 lớp 11 xuất hiện đều trong nhóm câu lớp 11 của đề thi THPT mới (đặc biệt bài mạch điện có đồ thị $U-I$ đo $\mathcal{E}, r$ và bài tính công suất nhiệt lượng) và kết hợp chặt với Chương 1 (nhiệt lượng kế điện $Q = \mathcal{P}t$) và Chương 3 Vật lí 12 (mạch khung dây có suất điện động cảm ứng và thanh dẫn trượt tạo dòng điện cảm ứng!).
-- **ĐGNL HSA, V-ACT và TSA.** Rất ưa chuộng mạch cảm biến thực tế (NTC, LDR, cầu Wheatstone cảm biến lực), đọc đường cong $(I-U)$ phi tuyến của bóng đèn/diode và tính toán hóa đơn điện năng.
+### Điểm mù kỹ thuật cần lưu ý
 
-## 8. Những điểm có thể đang bỏ sót
-
-1. **Vai trò của điện trở bảo vệ $R_0$ và hai kiểu mắc mạch đo $\mathcal{E}, r$ trong thí nghiệm thực tế.** Trong bài thực hành SGK mới, luôn có một điện trở bảo vệ $R_0$ mắc nối tiếp với biến trở để khi kéo biến trở về $0$ không gây đoản mạch hỏng pin và cháy ampe kế. Ngoài ra, nếu ampe kế có điện trở $R_A$ đáng kể mắc giữa pin và vôn kế, độ dốc đồ thị đo được là $r + R_A$ (sai số hệ thống dương). Điểm này rất hay xuất hiện trong câu Phần II Đúng/Sai thực nghiệm nhưng tài liệu luyện thi cũ thường bỏ sót.
-2. **Định lí Kirchhoff và điện trở vôn kế thực trong các đề phân hóa cao.** Dù GDPT 2018 giữ mạch cơ bản, các đề HSG và TSA vẫn cho vôn kế có điện trở hữu hạn $R_V$ hoặc hai nguồn mắc đối nhau trên hai nhánh song song. Nên có một hộp mở rộng ngắn hướng dẫn quy tắc nút và quy tắc vòng cơ bản cho nhóm mục tiêu 9+.
-3. **Liên kết an toàn điện gia đình với thực tế Việt Nam.** Học sinh cần hiểu bản chất đoản mạch, vì sao dây chảy cầu chì và aptomat (CB) cắt mạch khi dòng vượt định mức, và vì sao không được cắm nhiều thiết bị công suất lớn (bếp từ, ấm siêu tốc) vào cùng một ổ cắm kéo dài dây mảnh. Nội dung này vừa đúng định hướng phát triển năng lực GDPT 2018 vừa hay ra đề ĐGNL.
-4. **Cẩn thận kí hiệu $\mathcal{E}$ (suất điện động) và $E$ (cường độ điện trường).** Chương 3 vừa học $E$ là cường độ điện trường ($\text{V/m}$), sang Chương 4 lại dùng $E$ cho suất điện động ($\text{V}$) ở một số sách. Trong toàn hệ thống Ahademy, nên dùng nhất quán $\mathcal{E}$ (hoặc ghi rõ kí hiệu kèm đơn vị $\text{V}$ và $\text{V/m}$) để không bao giờ lẫn lộn.
-5. **Khả năng đọc sơ đồ mạch điện trên màn hình dọc điện thoại.** Các mạch cầu hoặc mạch 5 điện trở vẽ ngang dài dễ bị thu nhỏ chữ đến mức không đọc nổi chỉ số $R_1, R_2, R_3$ trên màn hình 375px. Khối `physics-circuit` cần hỗ trợ nhấn vào từng linh kiện để hiện tooltip giá trị và cho phép phóng to toàn màn hình.
+1. **Vai trò điện trở bảo vệ $R_0$ và hai kiểu mắc vôn kế trong bài thực hành đo $\mathcal{E}, r$:** Cần làm rõ $R_0$ giúp tránh đoản mạch khi kéo biến trở về $0$, và nếu ampe kế mắc giữa pin với vôn kế thì độ dốc đo được là $r + R_A$.
+2. **Định lí Kirchhoff và vôn kế thực cho nhóm HSG/TSA:** Cần có thẻ mở rộng ngắn hướng dẫn quy tắc nút, quy tắc vòng khi gặp hai nguồn mắc đối nhau trên hai nhánh song song hoặc vôn kế có điện trở hữu hạn $R_V$.
+3. **An toàn điện gia đình thực tế Việt Nam:** Giải thích cơ chế đoản mạch, vai trò cầu chì và aptomat (CB), lý do tránh cắm nhiều thiết bị công suất lớn (bếp từ, ấm siêu tốc) vào cùng một ổ cắm dây mảnh.
+4. **Phân biệt nhất quán ký hiệu $\mathcal{E}$ và $E$:** Chương 3 dùng $E$ cho cường độ điện trường ($\text{V/m}$), Chương 4 phải dùng thống nhất $\mathcal{E}$ cho suất điện động ($\text{V}$) trên toàn hệ thống Ahademy để học sinh không nhầm lẫn.
+5. **Khả năng đọc sơ đồ mạch điện trên màn hình 375px:** Các mạch cầu hoặc mạch 5 điện trở xếp ngang dễ bị thu nhỏ chữ $R_1, R_2, R_3$; `physics-circuit` cần hỗ trợ chạm vào từng linh kiện để hiện tooltip thông số và nút phóng to toàn màn hình.

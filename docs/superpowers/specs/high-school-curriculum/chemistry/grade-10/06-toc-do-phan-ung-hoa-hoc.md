@@ -20,171 +20,388 @@ unlocks:
 
 # Chương 6 (Hóa học 10): Tốc độ phản ứng hóa học
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Mọi yếu tố tốc độ đều quy về một trò chơi va chạm
 
-### Trực giác cốt lõi và giải thích đơn giản (ELI5)
+Nếu Chương 5 trả lời câu hỏi *"phản ứng có thuận lợi về mặt năng lượng không?"*, thì Chương 6 trả lời một câu hỏi thực tế hơn nhiều: ***"phản ứng xảy ra nhanh hay chậm?"***. Trên lý thuyết, kim cương biến thành than chì là quá trình tỏa nhiệt, nhưng ở nhiệt độ phòng nó diễn ra chậm đến mức mất hàng tỷ năm, nên viên kim cương vẫn nguyên vẹn suốt đời người.
 
-Chương 5 (Enthalpy) cho biết phản ứng *có thuận lợi về năng lượng hay không*, còn Chương 6 (Tốc độ phản ứng) trả lời câu hỏi thực tế hơn: *phản ứng diễn ra nhanh đến mức nào*? Kim cương chuyển thành than chì (graphite) là quá trình thuận lợi về mặt năng lượng, nhưng tốc độ ở nhiệt độ phòng chậm đến mức mất hàng tỷ năm nên chiếc nhẫn kim cương vẫn nguyên vẹn suốt đời người.
+Để không phải học thuộc vẹt danh sách dài các quy tắc, em hãy nắm một hình ảnh duy nhất gọi là **thuyết va chạm**: muốn hai phân tử A và B phản ứng được với nhau, chúng phải va vào nhau đủ điều kiện, tức là (1) **đúng hướng** và (2) **mang đủ động năng vượt qua ngọn đồi năng lượng hoạt hóa $E_a$**.
 
-Mọi giải thích về tốc độ phản ứng đều xoay quanh **thuyết va chạm (collision theory)**. Muốn hai phân tử A và B phản ứng với nhau, chúng phải va chạm **có hiệu quả**, nghĩa là đáp ứng đồng thời hai điều kiện:
-1. Va chạm đúng hướng không gian thuận lợi.
-2. Mang động năng tối thiểu lớn hơn hoặc bằng **năng lượng hoạt hóa ($E_a$)** (giống như một quả bóng phải được đá đủ mạnh để lăn qua đỉnh đồi).
+Từ hình ảnh đó, cả 5 yếu tố làm tăng tốc độ phản ứng trở nên hiển nhiên:
+- **Tăng nồng độ hoặc tăng áp suất (với chất khí):** Nhồi thêm nhiều phân tử vào cùng một căn phòng $\Rightarrow$ chúng chạm mặt nhau dày đặc hơn.
+- **Tăng diện tích bề mặt tiếp xúc (với chất rắn):** Đập nhỏ cục đá vôi thành bột mịn $\Rightarrow$ nhiều nguyên tử bề mặt lộ ra để va chạm cùng lúc hơn (đó cũng là lý do bụi bột mì hay bụi than mịn rất dễ nổ trong nhà xưởng khi gặp tia lửa).
+- **Tăng nhiệt độ:** Các phân tử chạy nhanh hơn và tỷ lệ phân tử có động năng vượt qua ngọn đồi $E_a$ tăng vọt theo hàm mũ (nhờ thế nồi áp suất ở $120^\circ\text{C}$ hầm xương nhanh nhừ gấp nhiều lần, còn tủ lạnh $4^\circ\text{C}$ giữ thức ăn lâu ôi thiu).
+- **Dùng chất xúc tác:** Xúc tác không làm phân tử chạy nhanh hơn, mà **đào một đường hầm xuyên qua đồi**, mở ra con đường phản ứng mới có đỉnh năng lượng hoạt hóa $E_a'$ thấp hơn nhiều, và bản thân xúc tác không bị tiêu hao sau phản ứng (như bộ xúc tác Pt-Pd-Rh trong ống xả ô tô hay các enzyme trong cơ thể).
 
-Từ thuyết va chạm, 5 yếu tố làm tăng tốc độ phản ứng trở nên hoàn toàn hiển nhiên mà không cần học thuộc vẹt:
-- **Tăng nồng độ / tăng áp suất (với chất khí):** Nhồi thêm nhiều phân tử vào cùng một không gian $\Rightarrow$ tần số va chạm tăng.
-- **Tăng diện tích bề mặt tiếp xúc (với chất rắn):** Đập nhỏ cục đá vôi thành bột mịn $\Rightarrow$ nhiều nguyên tử bề mặt lộ ra để va chạm hơn.
-- **Tăng nhiệt độ:** Các phân tử chuyển động nhanh hơn (va chạm nhiều hơn) và quan trọng hơn cả là tỷ lệ phân tử có động năng vượt qua ngọn đồi $E_a$ tăng theo hàm mũ (quy tắc Van't Hoff).
-- **Dùng chất xúc tác (catalyst):** Không làm phân tử chạy nhanh hơn mà **đào đường hầm xuyên qua đồi**, tạo ra một con đường phản ứng mới có năng lượng hoạt hóa $E_a'$ thấp hơn, giúp nhiều phân tử vượt qua dễ dàng hơn, và bản thân xúc tác không bị tiêu hao sau phản ứng.
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều) và danh pháp GDPT 2018"}
+Chương trình GDPT 2018 đưa đầy đủ định luật tác dụng khối lượng ($v = k \cdot C_A^a \cdot C_B^b$) và hệ số nhiệt độ Van't Hoff ($\gamma$) vào chương trình chung cho mọi học sinh (trước đây chỉ có ở ban Nâng cao hoặc ít khai thác):
 
-### Móc nối thực tế (Real-world hook)
+- **Kết nối tri thức (KNTT):** Trình bày gọn trong Bài 19 (gồm $\bar{v}$, định luật tác dụng khối lượng, hệ số Van't Hoff và 5 yếu tố ảnh hưởng), giới thiệu enzyme như xúc tác sinh học đặc hiệu.
+- **Chân trời sáng tạo (CTST):** Tách làm Bài 15 (Phương trình tốc độ và hằng số $k$) và Bài 16 (Các yếu tố ảnh hưởng), khai thác kỹ thí nghiệm $\text{Na}_2\text{S}_2\text{O}_3 + \text{H}_2\text{SO}_4$ (chữ X mờ dần) và phân hủy $\text{H}_2\text{O}_2$ với $\text{MnO}_2$ hoặc enzyme catalase trong khoai tây/gan tươi.
+- **Cánh diều (CD):** Tách làm Bài 15 và Bài 16, phân tích rất rõ đồ thị thể tích khí $\text{CO}_2$ hay $\text{H}_2$ theo thời gian trong phản ứng $\text{CaCO}_3 + \text{HCl}$ và sơ đồ năng lượng hoạt hóa khi có/không có xúc tác.
+::
 
-- **Bảo quản thực phẩm trong tủ lạnh và nồi áp suất.** Giảm nhiệt độ xuống $4^\circ\text{C}$ trong tủ lạnh làm chậm tốc độ phân hủy thức ăn theo quy tắc Van't Hoff (nếu $\gamma = 2$, hạ $20^\circ\text{C}$ làm thức ăn lâu hỏng gấp $2^2 = 4$ lần). Ngược lại, nồi áp suất làm tăng nhiệt độ sôi của nước lên khoảng $120^\circ\text{C}$, giúp hầm xương nhanh nhừ gấp 4 lần.
-- **Bộ chuyển đổi xúc tác (catalytic converter) trong ống xả ô tô.** Mạng gốm phủ lớp mỏng kim loại quý Pt, Pd, Rh (tạo diện tích bề mặt cực lớn) đóng vai trò xúc tác chuyển hóa nhanh khí độc $\text{CO}, \text{NO}_x$ thành $\text{CO}_2, \text{N}_2$ trong vài phần nghìn giây trước khi thải ra môi trường.
-- **Nguy cơ nổ bụi mịn công nghiệp.** Một khúc gỗ hay bao bột mì đặt ngoài không khí cháy rất chậm, nhưng bụi bột mì, bụi than hay bụi đường lơ lửng trong nhà máy có diện tích tiếp xúc khổng lồ với $\text{O}_2$; chỉ cần một tia lửa nhỏ là xảy ra phản ứng cháy cực nhanh gây nổ phá hủy toàn bộ nhà xưởng.
+---
 
-### Đối chiếu danh pháp GDPT 2018 (IUPAC) và chương trình cũ (2006)
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-| Khái niệm | Danh pháp GDPT 2018 (chuẩn IUPAC) | Tên cũ (CT 2006) | Lưu ý sử dụng |
-| --- | --- | --- | --- |
-| Tốc độ trung bình | average reaction rate ($\bar{v}$) | tốc độ trung bình của phản ứng | Có chia hệ số tỷ lượng $\frac{1}{a}, \frac{1}{b}, \frac{1}{c}, \frac{1}{d}$ để $\bar{v}$ có giá trị duy nhất cho mọi chất trong phản ứng |
-| Định luật tác dụng khối lượng | law of mass action ($v = k \cdot C_A^a \cdot C_B^b$) | định luật tác dụng khối lượng (chỉ học ở ban Nâng cao cũ) | Áp dụng cho **phản ứng đơn giản** (1 giai đoạn sơ cấp), chỉ đưa chất khí và chất tan vào biểu thức |
-| Hằng số tốc độ | rate constant ($k$) | hằng số tốc độ | Chỉ phụ thuộc vào bản chất chất phản ứng và nhiệt độ (và xúc tác), không phụ thuộc nồng độ |
-| Hệ số nhiệt độ Van't Hoff | Van't Hoff temperature coefficient ($\gamma$) | không dạy trong CT cơ bản 2006 | Công thức $\frac{v_{T_2}}{v_{T_1}} = \gamma^{\frac{T_2 - T_1}{10}}$ (gần đúng trong khoảng nhiệt độ hẹp, $\gamma \approx 2$ đến $4$) |
-| Năng lượng hoạt hóa | activation energy ($E_a$) | năng lượng hoạt hóa | Xúc tác làm giảm $E_a$, không làm thay đổi $\Delta_r H$ |
+Mỗi thẻ dạng bài bên dưới đều đi từ bản chất thực nghiệm sang cách tính toán gọn gàng qua 3 ví dụ từ dễ đến khó.
 
-### Khác biệt giữa 3 bộ sách giáo khoa (KNTT, CTST, CD)
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Tốc độ trung bình và đọc đồ thị thực nghiệm" badge="3 ví dụ"}
 
-| Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Độ sâu phần định lượng | Trình bày gọn trong 1 bài lớn (Bài 19) gồm cả $\bar{v}$, định luật tác dụng khối lượng $v = kC_A^aC_B^b$, hệ số Van't Hoff $\gamma$ và 5 yếu tố ảnh hưởng | Tách làm 2 bài: Bài 15 (Phương trình tốc độ và hằng số $k$) và Bài 16 (Các yếu tố ảnh hưởng), khai thác kỹ thí nghiệm $\text{Na}_2\text{S}_2\text{O}_3 + \text{H}_2\text{SO}_4$ (thí nghiệm chữ X mờ dần) | Tách làm 2 bài tương tự CTST, phân tích rất rõ đồ thị thể tích khí $\text{CO}_2$ hoặc $\text{H}_2$ theo thời gian trong phản ứng $\text{CaCO}_3 + \text{HCl}$ |
-| Enzyme và xúc tác sinh học | Giới thiệu enzyme như chất xúc tác sinh học đặc hiệu trong cơ thể và công nghiệp thực phẩm | Nêu ví dụ phân hủy $\text{H}_2\text{O}_2$ với xúc tác $\text{MnO}_2$ và enzyme catalase trong khoai tây/gan tươi | Nhấn mạnh sơ đồ năng lượng hoạt hóa khi có và không có chất xúc tác |
+### Hiểu gốc vấn đề
 
-### Mục tiêu đầu ra cần đạt
+Trong một phản ứng $a\text{A} + b\text{B} \rightarrow c\text{C} + d\text{D}$, chất A biến mất nhanh gấp đôi chất B nếu $a = 2b$. Để cả lớp có chung một con số duy nhất gọi là **tốc độ trung bình của phản ứng ($\bar{v}$)** trong khoảng thời gian $\Delta t$, ta chia biến thiên nồng độ của mỗi chất cho đúng hệ số cân bằng của nó (chất tham gia giảm nên đặt dấu trừ phía trước, sản phẩm tăng nên đặt dấu cộng để $\bar{v}$ luôn dương):
+$$\bar{v} = -\frac{1}{a}\frac{\Delta C_A}{\Delta t} = -\frac{1}{b}\frac{\Delta C_B}{\Delta t} = +\frac{1}{c}\frac{\Delta C_C}{\Delta t} = +\frac{1}{d}\frac{\Delta C_D}{\Delta t}.$$
 
-1. Tính chính xác tốc độ trung bình của phản ứng theo chất tham gia (dấu trừ) hoặc theo sản phẩm (dấu cộng), có chia đúng hệ số cân bằng.
-2. Viết đúng biểu thức tốc độ tức thời $v = k \cdot C_A^a \cdot C_B^b$ cho phản ứng đơn giản (loại bỏ chất rắn nguyên chất ra khỏi biểu thức) và tính độ thay đổi tốc độ khi biến đổi nồng độ hoặc thể tích bình khí.
-3. Vận dụng công thức Van't Hoff $\frac{v_2}{v_1} = \gamma^{\frac{T_2 - T_1}{10}}$ để tính tốc độ, thời gian hoàn thành phản ứng ($t$ tỷ lệ nghịch với $v$) hoặc nhiệt độ cần thiết.
-4. Phân tích được đồ thị thực nghiệm (nồng độ - thời gian, thể tích khí - thời gian, khối lượng bình giảm - thời gian) và thiết kế thí nghiệm kiểm chứng độc lập từng yếu tố (giữ nguyên các biến kiểm soát).
+Khi đọc **đồ thị thực nghiệm** thể tích khí sinh ra theo thời gian $V(t)$, em hãy tách bạch hai thông tin hoàn toàn khác nhau:
+- **Độ dốc ban đầu của đường cong** cho biết phản ứng nhanh hay chậm (đường dựng đứng hơn là tốc độ lớn hơn).
+- **Mức trần nằm ngang khi đường cong dừng lại** cho biết tổng lượng khí thu được cuối cùng (chỉ phụ thuộc số mol chất hết trước, **không phụ thuộc tốc độ hay xúc tác**!).
 
-## 2. Cây phân dạng bài tập đầy đủ
+#### Ví dụ 1 (Khởi động - Dễ)
 
-### Dạng 1: Tốc độ trung bình và đọc đồ thị thực nghiệm theo thời gian
+**Bài toán.** Xét phản ứng phân hủy $\text{N}_2\text{O}_5$:
+$$2\text{N}_2\text{O}_5(g) \rightarrow 4\text{NO}_2(g) + \text{O}_2(g)$$
+Trong $100\text{ giây}$ đầu tiên, nồng độ $\text{N}_2\text{O}_5$ giảm từ $0{,}20\text{ M}$ xuống $0{,}16\text{ M}$. Tính tốc độ trung bình của phản ứng trong khoảng thời gian này và tốc độ trung bình tạo thành khí $\text{NO}_2$.
 
-- **Dạng 1.1: Tính tốc độ trung bình theo số liệu bảng hoặc đồ thị (NB - TH).**
-  - *Dấu hiệu nhận biết.* Cho phương trình $a\text{A} + b\text{B} \rightarrow c\text{C} + d\text{D}$ và nồng độ (hoặc thể tích khí, áp suất, khối lượng) tại các mốc thời gian $t_1, t_2$.
-  - *Cốt lõi.*
-    $$\bar{v} = -\frac{1}{a}\frac{\Delta C_A}{\Delta t} = -\frac{1}{b}\frac{\Delta C_B}{\Delta t} = +\frac{1}{c}\frac{\Delta C_C}{\Delta t} = +\frac{1}{d}\frac{\Delta C_D}{\Delta t}$$
-    Chú ý luôn đổi đồng nhất đơn vị thời gian ($\text{s}$, $\text{min}$, $\text{h}$) và nồng độ ($\text{M} = \text{mol/L}$).
-- **Dạng 1.2: Đọc và so sánh 2 đến 3 đường cong thực nghiệm trên cùng hệ trục (TH - VD).**
-  - *Dấu hiệu nhận biết.* Cho đồ thị thể tích khí $\text{CO}_2$ (hoặc $\text{H}_2$) theo thời gian $t$ của 3 thí nghiệm $\text{CaCO}_3$ dạng viên/bột với $\text{HCl}$ các nồng độ hoặc nhiệt độ khác nhau.
-  - *Cốt lõi.* Độ dốc ban đầu của đường cong phản ánh tốc độ phản ứng (càng dốc càng nhanh); chiều cao đường nằm ngang khi kết thúc phản ứng phản ánh **tổng lượng sản phẩm cuối cùng** (phụ thuộc số mol chất hết trước, không phụ thuộc tốc độ hay xúc tác!).
+:::step-walkthrough
+::step{number="1" title="Tính tốc độ trung bình của phản ứng theo $\text{N}_2\text{O}_5$"}
+Đừng quên chia hệ số cân bằng $2$ của $\text{N}_2\text{O}_5$ và đặt dấu trừ vì nồng độ chất tham gia giảm:
+$$\bar{v} = -\frac{1}{2} \cdot \frac{0{,}16 - 0{,}20}{100 - 0} = -\frac{1}{2} \cdot \frac{-0{,}04}{100} = 2 \times 10^{-4}\text{ M}\cdot\text{s}^{-1}.$$
+::
+::step{number="2" title="Suy ra tốc độ tạo thành riêng của $\text{NO}_2$"}
+Cứ $2\text{ mol }\text{N}_2\text{O}_5$ phân hủy sinh ra $4\text{ mol }\text{NO}_2$ (gấp đôi), hoặc dùng hệ thức $\bar{v} = \frac{1}{4}\frac{\Delta C_{\text{NO}_2}}{\Delta t}$:
+$$\bar{v}_{\text{tạo thành }\text{NO}_2} = 4 \cdot \bar{v} = 4 \times 2 \times 10^{-4} = 8 \times 10^{-4}\text{ M}\cdot\text{s}^{-1}.$$
+::
+:::
 
-### Dạng 2: Định luật tác dụng khối lượng và hằng số tốc độ $k$
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-- **Dạng 2.1: Viết biểu thức tốc độ tức thời và tính sự biến đổi tốc độ theo nồng độ/áp suất (TH - VD).**
-  - *Dấu hiệu nhận biết.* Cho phản ứng đơn giản (ví dụ $2\text{NO}(g) + \text{O}_2(g) \rightarrow 2\text{NO}_2(g)$ hoặc $\text{C}(s) + \text{O}_2(g) \rightarrow \text{CO}_2(g)$), hỏi tốc độ tăng bao nhiêu lần khi tăng nồng độ gấp $m$ lần, hoặc nén giảm thể tích bình khí $n$ lần.
-  - *Cốt lõi.* Tuyệt đối không đưa chất rắn $(s)$ vào biểu thức $v$. Khi giảm thể tích bình đi $n$ lần (hoặc tăng áp suất toàn phần lên $n$ lần ở $T$ không đổi), nồng độ mọi chất khí tăng $n$ lần nên $v$ tăng $n^{a+b}$ lần (với $a, b$ là hệ số của các chất khí).
-- **Dạng 2.2: Tính tỷ số tốc độ tức thời tại thời điểm $t$ so với $t = 0$ (VD).**
-  - *Dấu hiệu nhận biết.* Cho nồng độ ban đầu $C_0$ và nồng độ một chất sau thời gian $t$ (hoặc hiệu suất phản ứng sau thời gian $t$), yêu cầu tính $v_t / v_0$ hoặc tính hằng số tốc độ $k$ (kèm đơn vị đúng của $k$).
-  - *Cốt lõi.* Dùng bảng 3 dòng (Ban đầu - Phản ứng - Tại thời điểm $t$) để tìm nồng độ còn lại của tất cả các chất tham gia rồi thế vào $v = k \cdot C_A^a \cdot C_B^b$.
+**Bài toán.** Trong dung dịch nước ở nhiệt độ không đổi, phản ứng oxi hóa formic acid xảy ra như sau:
+$$\text{Br}_2(aq) + \text{HCOOH}(aq) \rightarrow 2\text{HBr}(aq) + \text{CO}_2(g)$$
+Nồng độ $\text{Br}_2$ đo được tại các thời điểm: $t = 0\text{ s}$ là $0{,}0120\text{ M}$; $t = 50\text{ s}$ là $0{,}0101\text{ M}$; $t = 100\text{ s}$ là $0{,}0085\text{ M}$.
+Tính tốc độ trung bình của phản ứng trong $50\text{ giây}$ đầu và trong khoảng từ $50\text{ s}$ đến $100\text{ s}$, rồi giải thích vì sao hai giá trị khác nhau.
 
-### Dạng 3: Hệ số nhiệt độ Van't Hoff ($\gamma$) và thời gian phản ứng
+:::step-walkthrough
+::step{number="1" title="Tính tốc độ trung bình ở hai khoảng thời gian liên tiếp"}
+Hệ số cân bằng của $\text{Br}_2$ là $1$:
+- Từ $0\text{ s}$ đến $50\text{ s}$: $\bar{v}_1 = -\frac{0{,}0101 - 0{,}0120}{50 - 0} = 3{,}8 \times 10^{-5}\text{ M}\cdot\text{s}^{-1}$.
+- Từ $50\text{ s}$ đến $100\text{ s}$: $\bar{v}_2 = -\frac{0{,}0085 - 0{,}0101}{100 - 50} = 3{,}2 \times 10^{-5}\text{ M}\cdot\text{s}^{-1}$.
+::
+::step{number="2" title="Giải thích quy luật giảm dần của tốc độ theo thời gian"}
+Ta thấy $\bar{v}_2 < \bar{v}_1$. Nguyên nhân là theo thời gian, các chất phản ứng ($\text{Br}_2$ và $\text{HCOOH}$) bị tiêu hao dần làm nồng độ giảm xuống, dẫn đến tần số va chạm hiệu quả giảm và tốc độ phản ứng chậm dần cho tới khi kết thúc.
+::
+:::
 
-- **Dạng 3.1: Tính tốc độ hoặc nhiệt độ khi biết $\gamma$ (TH).**
-  - *Dấu hiệu nhận biết.* Cho $\gamma$, $T_1, T_2$ (hoặc tỷ số tốc độ $v_2 / v_1$).
-  - *Cốt lõi.* $\frac{v_2}{v_1} = \gamma^{\frac{T_2 - T_1}{10}}$. Nếu cần tìm $T_2$ mà tỷ số $v_2/v_1$ không là lũy thừa nguyên của $\gamma$, dùng logarit: $T_2 - T_1 = 10 \cdot \log_\gamma \left(\frac{v_2}{v_1}\right)$.
-- **Dạng 3.2: Quy đổi giữa tốc độ và thời gian hoàn thành thí nghiệm (VD).**
-  - *Dấu hiệu nhận biết.* Cho ở $20^\circ\text{C}$ phản ứng kết thúc sau $81\text{ phút}$ (hoặc mất $t_1$ giây để che khuất dấu chữ X); hỏi ở $50^\circ\text{C}$ mất bao lâu nếu $\gamma = 3$.
-  - *Cốt lõi.* Với cùng một lượng chất biến đổi, thời gian hoàn thành **tỷ lệ nghịch** với tốc độ: $\frac{t_1}{t_2} = \frac{v_2}{v_1} = \gamma^{\frac{T_2 - T_1}{10}}$.
+::spoiler{title="Tự kiểm tra nhanh: Khi chuyển đơn vị tốc độ từ $\text{M}\cdot\text{min}^{-1}$ sang $\text{M}\cdot\text{s}^{-1}$ thì nhân hay chia cho $60$?"}
+$1\text{ phút} = 60\text{ giây}$, nên trong $1\text{ giây}$ nồng độ biến đổi ít hơn $60$ lần so với trong $1\text{ phút}$. Vì vậy phải **chia cho $60$** (ví dụ $0{,}12\text{ M}\cdot\text{min}^{-1} = 0{,}002\text{ M}\cdot\text{s}^{-1}$).
+::
 
-### Dạng 4: Phân tích 5 yếu tố ảnh hưởng và thiết kế thí nghiệm kiểm chứng
+#### Ví dụ 3 (Thử thách - Khó)
 
-- **Dạng 4.1: Giải thích hiện tượng đời sống và quy trình công nghiệp (NB - TH).**
-  - *Dấu hiệu nhận biết.* Chẻ củi nhỏ, thổi quạt vào bếp than, bảo quản thực phẩm trong tủ lạnh, dùng men làm sữa chua, hầm thức ăn bằng nồi áp suất.
-  - *Cốt lõi.* Định vị chính xác 1 trong 5 yếu tố (nồng độ, áp suất, nhiệt độ, diện tích bề mặt, xúc tác). Ví dụ: thổi quạt vào bếp than là tăng **nồng độ** $\text{O}_2$ cung cấp liên tục, không phải tăng áp suất!
-- **Dạng 4.2: Phân tích bảng số liệu thiết kế thí nghiệm đa yếu tố (VD - VDC).**
-  - *Dấu hiệu nhận biết.* Cho bảng 4 đến 5 thí nghiệm thay đổi đồng thời khối lượng $\text{Zn}$, dạng hạt/bột, nồng độ $\text{HCl}$, nhiệt độ, và có/không có $\text{CuSO}_4$. Hỏi cặp thí nghiệm nào dùng để kiểm chứng ảnh hưởng của nhiệt độ (hoặc diện tích bề mặt).
-  - *Cốt lõi.* Nguyên tắc kiểm soát biến khoa học (controlled experiment): muốn khảo sát yếu tố X, phải chọn đúng cặp thí nghiệm chỉ khác nhau duy nhất yếu tố X, còn mọi yếu tố khác giữ giống hệt nhau.
+**Bài toán.** Thực hiện 3 thí nghiệm cho $\text{CaCO}_3$ phản ứng với cùng một lượng dư dung dịch $\text{HCl}$ ở nhiệt độ không đổi, đo thể tích khí $\text{CO}_2$ thoát ra theo thời gian:
+- Thí nghiệm 1 (TN1): $1{,}0\text{ g CaCO}_3$ dạng viên lớn + $\text{HCl } 1\text{ M}$ (dư).
+- Thí nghiệm 2 (TN2): $1{,}0\text{ g CaCO}_3$ dạng bột mịn + $\text{HCl } 1\text{ M}$ (dư).
+- Thí nghiệm 3 (TN3): $0{,}5\text{ g CaCO}_3$ dạng bột mịn + $\text{HCl } 2\text{ M}$ (dư).
+Hãy mô tả hình dạng, độ dốc ban đầu và mức trần nằm ngang của 3 đường cong $V_{\text{CO}_2}(t)$ trên cùng một hệ trục tọa độ.
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+:::method-compare
+::method-tab{title="Góc nhìn 1: Phân tích tốc độ đầu (độ dốc đường cong)"}
+Tốc độ phản ứng ban đầu phụ thuộc vào diện tích bề mặt và nồng độ $\text{HCl}$:
+- TN3 vừa dùng bột mịn vừa có nồng độ $\text{HCl } 2\text{ M}$ cao gấp đôi $\Rightarrow$ **độ dốc ban đầu lớn nhất**, về đích sớm nhất.
+- TN2 dùng bột mịn ($\text{HCl } 1\text{ M}$) nhanh hơn hẳn TN1 dùng viên lớn ($\text{HCl } 1\text{ M}$) do diện tích tiếp xúc lớn hơn nhiều.
+Thứ tự độ dốc ban đầu: $\text{TN3} > \text{TN2} > \text{TN1}$.
+::
+::method-tab{title="Góc nhìn 2: Phân tích mức trần khí (tổng sản phẩm cuối)"}
+Vì $\text{HCl}$ dư ở cả 3 thí nghiệm, tổng thể tích khí $\text{CO}_2$ cuối cùng chỉ do khối lượng chất hết trước là $\text{CaCO}_3$ quyết định:
+- TN1 và TN2 đều dùng cùng $1{,}0\text{ g CaCO}_3$ ($0{,}01\text{ mol}$) $\Rightarrow$ hai đường cong này chạm vào **cùng một mức trần $V_{\max}$** bằng nhau ($0{,}2479\text{ L}$ ở đkc), chỉ khác là TN2 chạm trần sớm hơn TN1.
+- TN3 chỉ dùng $0{,}5\text{ g CaCO}_3$ ($0{,}005\text{ mol}$) $\Rightarrow$ đường cong dốc nhất ở đầu nhưng sớm dừng lại ở **mức trần bằng một nửa** ($V_{\max}/2$). Vì thế đường TN3 xuất phát cao hơn nhưng sau đó sẽ bị đường TN2 (và cuối cùng là TN1) vượt lên trên!
+::
+:::
 
-### Bài toán mẫu: Tổng hợp tốc độ trung bình, tốc độ tức thời, thay đổi thể tích và Van't Hoff
+::::
 
-**Đề bài.** Xét phản ứng đơn giản xảy ra trong bình kín dung tích không đổi ở $30^\circ\text{C}$:
+::::problem-type-tab{title="Dạng 2: Định luật tác dụng khối lượng và thay đổi nồng độ" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Với một **phản ứng đơn giản** (xảy ra trực tiếp qua một bước va chạm duy nhất) dạng $a\text{A} + b\text{B} \rightarrow \text{sản phẩm}$, tần số va chạm hiệu quả tỷ lệ thuận với tích lũy thừa nồng độ các chất tham gia đang phân bố trong pha khí hoặc dung dịch:
+$$v = k \cdot C_A^a \cdot C_B^b.$$
+Trong biểu thức này cần nhớ hai điểm cốt lõi:
+1. Hằng số tốc độ $k$ chỉ phụ thuộc vào **bản chất chất phản ứng, nhiệt độ và xúc tác** (tuyệt đối không phụ thuộc vào nồng độ!).
+2. **Không bao giờ đưa chất rắn nguyên chất $(s)$** vào biểu thức $v$, vì mật độ hạt trên bề mặt chất rắn không biến đổi theo nồng độ mol thể tích bình như chất khí hay chất tan.
+
+Và khi nén **giảm thể tích bình khí $n$ lần** (ở nhiệt độ không đổi), nồng độ mol ($C = n_{\text{mol}}/V$) của mọi chất khí lập tức **tăng $n$ lần**, khiến tốc độ tức thời tăng $n^{\text{tổng hệ số khí}}$ lần!
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Viết biểu thức định luật tác dụng khối lượng cho hai phản ứng đơn giản sau và cho biết tốc độ phản ứng tăng bao nhiêu lần nếu tăng nồng độ mọi chất tham gia lên $3$ lần:
+1. $\text{H}_2(g) + \text{I}_2(g) \rightarrow 2\text{HI}(g)$
+2. $\text{C}(s) + \text{O}_2(g) \rightarrow \text{CO}_2(g)$
+
+:::step-walkthrough
+::step{number="1" title="Viết biểu thức tốc độ (lọc bỏ chất rắn)"}
+- Phản ứng (1) chỉ gồm chất khí: $v_1 = k_1 \cdot C_{\text{H}_2} \cdot C_{\text{I}_2}$.
+- Phản ứng (2) có $\text{C}(s)$ là chất rắn nên loại bỏ khỏi biểu thức nồng độ: $v_2 = k_2 \cdot C_{\text{O}_2}$.
+::
+::step{number="2" title="Tính hệ số tăng tốc độ khi nồng độ tăng 3 lần"}
+- Ở (1): $v_1' = k_1 \cdot (3C_{\text{H}_2}) \cdot (3C_{\text{I}_2}) = 9v_1$ (tăng $9$ lần).
+- Ở (2): $v_2' = k_2 \cdot (3C_{\text{O}_2}) = 3v_2$ (tăng $3$ lần).
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Cho phản ứng đơn giản ở nhiệt độ xác định:
+$$2\text{SO}_2(g) + \text{O}_2(g) \rightarrow 2\text{SO}_3(g)$$
+Biết hằng số tốc độ $k = 0{,}5\text{ L}^2/(\text{mol}^2\cdot\text{s})$.
+1. Tính tốc độ ban đầu của phản ứng khi $C_{\text{SO}_2} = 0{,}4\text{ M}$ và $C_{\text{O}_2} = 0{,}2\text{ M}$.
+2. Nếu giữ nguyên nhiệt độ và nén thể tích bình phản ứng giảm đi $3$ lần thì tốc độ phản ứng ban đầu tăng bao nhiêu lần?
+
+:::step-walkthrough
+::step{number="1" title="Thế số vào biểu thức tốc độ tức thời"}
+Biểu thức tốc độ: $v = k \cdot C_{\text{SO}_2}^2 \cdot C_{\text{O}_2}$.
+$$v_0 = 0{,}5 \times (0{,}4)^2 \times (0{,}2) = 0{,}5 \times 0{,}16 \times 0{,}2 = 0{,}016\text{ M}\cdot\text{s}^{-1}.$$
+::
+::step{number="2" title="Tính tác động của việc nén giảm thể tích bình 3 lần"}
+Khi thể tích bình giảm $3$ lần ở $T$ không đổi, nồng độ $\text{SO}_2$ và $\text{O}_2$ đều tăng gấp $3$ lần:
+$$\frac{v'}{v_0} = 3^2 \cdot 3^1 = 3^3 = 27\text{ lần}.$$
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Đơn vị của hằng số tốc độ $k$ có cố định không?"}
+Không! Đơn vị của $k$ tự điều chỉnh theo bậc tổng $(a + b)$ của phản ứng để vế phải luôn ra $\text{M}\cdot\text{s}^{-1}$:
+- Bậc 1 ($v = k C$): $k$ có đơn vị $\text{s}^{-1}$.
+- Bậc 2 ($v = k C^2$): $k$ có đơn vị $\text{M}^{-1}\cdot\text{s}^{-1}$ hay $\text{L}/(\text{mol}\cdot\text{s})$.
+- Bậc 3 ($v = k C_A^2 C_B$): $k$ có đơn vị $\text{L}^2/(\text{mol}^2\cdot\text{s})$.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Xét phản ứng đơn giản xảy ra trong bình kín dung tích không đổi ở $30^\circ\text{C}$:
 $$2\text{NO}(g) + \text{O}_2(g) \rightarrow 2\text{NO}_2(g)$$
-Ban đầu, nồng độ của $\text{NO}$ là $0,4\text{ M}$ và của $\text{O}_2$ là $0,3\text{ M}$. Sau $20\text{ giây}$, đo được nồng độ $\text{NO}_2$ sinh ra là $0,2\text{ M}$.
-1. Tính tốc độ trung bình của phản ứng trong $20\text{ giây}$ đầu và tỷ số giữa tốc độ tức thời tại thời điểm $t = 20\text{ s}$ so với thời điểm ban đầu $t = 0$.
-2. Giả sử hệ số nhiệt độ Van't Hoff của phản ứng là $\gamma = 2$. Nếu muốn tăng tốc độ phản ứng ban đầu lên gấp $16$ lần bằng cách chỉ tăng nhiệt độ (giữ nguyên nồng độ), cần đưa nhiệt độ lên bao nhiêu độ C? Nếu thay vào đó giữ nguyên nhiệt độ $30^\circ\text{C}$ nhưng nén giảm thể tích bình còn một nửa thì tốc độ ban đầu tăng lên bao nhiêu lần?
+Ban đầu, nồng độ của $\text{NO}$ là $0{,}4\text{ M}$ và của $\text{O}_2$ là $0{,}3\text{ M}$. Sau $20\text{ giây}$, đo được nồng độ $\text{NO}_2$ sinh ra là $0{,}2\text{ M}$.
+1. Tính tốc độ trung bình của phản ứng trong $20\text{ giây}$ đầu.
+2. Tính tỷ số giữa tốc độ tức thời tại thời điểm $t = 20\text{ s}$ so với thời điểm ban đầu $t = 0$.
 
-#### Cách 1: Lập bảng nồng độ 3 dòng (ICE) và tính tuần tự từng công thức (chuẩn tự luận)
+:::method-compare
+::method-tab{title="Góc nhìn 1: Lập bảng nồng độ 3 dòng (ICE) rồi tính tường minh"}
+Tính tốc độ trung bình theo $\text{NO}_2$ (chia hệ số cân bằng $2$):
+$$\bar{v} = +\frac{1}{2} \cdot \frac{0{,}2 - 0}{20 - 0} = 0{,}005\text{ M}\cdot\text{s}^{-1} = 5 \times 10^{-3}\text{ M}\cdot\text{s}^{-1}.$$
+Tìm nồng độ còn lại ở $t = 20\text{ s}$:
+- Lượng $\text{NO}_2$ sinh ra là $0{,}2\text{ M} \Rightarrow$ lượng $\text{NO}$ phản ứng là $0{,}2\text{ M}$ và lượng $\text{O}_2$ phản ứng là $0{,}1\text{ M}$.
+- Nồng độ còn lại ở $t = 20\text{ s}$: $C_{\text{NO}} = 0{,}4 - 0{,}2 = 0{,}2\text{ M}$; $C_{\text{O}_2} = 0{,}3 - 0{,}1 = 0{,}2\text{ M}$.
+Thay vào $v = k \cdot C_{\text{NO}}^2 \cdot C_{\text{O}_2}$:
+$$v_0 = k \cdot (0{,}4)^2 \cdot (0{,}3) = 0{,}048k, \qquad v_{20} = k \cdot (0{,}2)^2 \cdot (0{,}2) = 0{,}008k.$$
+Suy ra $\frac{v_{20}}{v_0} = \frac{0{,}008k}{0{,}048k} = \frac{1}{6}$.
+::
+::method-tab{title="Góc nhìn 2: Lập tỷ số lũy thừa trực tiếp tránh sai số thập phân"}
+Sau khi biết ở $t = 20\text{ s}$ nồng độ còn lại là $C_{\text{NO}} = 0{,}2\text{ M}$ và $C_{\text{O}_2} = 0{,}2\text{ M}$, thay vì nhân các số thập phân lẻ, em lập ngay tỷ lệ thay đổi của từng chất:
+- Nồng độ $\text{NO}$ giảm từ $0{,}4$ xuống $0{,}2$ (tức còn $\frac{1}{2}$).
+- Nồng độ $\text{O}_2$ giảm từ $0{,}3$ xuống $0{,}2$ (tức còn $\frac{2}{3}$).
+Suy tức thì tỷ số tốc độ tức thời:
+$$\frac{v_{20}}{v_0} = \left(\frac{1}{2}\right)^2 \cdot \left(\frac{2}{3}\right)^1 = \frac{1}{4} \cdot \frac{2}{3} = \frac{1}{6}.$$
+Cách lập tỷ số phân số này vừa khử luôn $k$ từ đầu vừa hạn chế tối đa lỗi bấm nhầm dấu phẩy.
+::
+:::
 
-- **Ý 1:**
-  - Tính tốc độ trung bình theo $\text{NO}_2$ (chú ý chia hệ số cân bằng $2$):
-    $$\bar{v} = +\frac{1}{2} \cdot \frac{0,2 - 0}{20 - 0} = 0,005\text{ M}\cdot\text{s}^{-1} = 5 \times 10^{-3}\text{ mol/(L}\cdot\text{s)}$$
-  - Lập bảng nồng độ tại $t = 20\text{ s}$:
-    - $\Delta C_{\text{NO}_2} = 0,2\text{ M} \Rightarrow \Delta C_{\text{NO}} = 0,2\text{ M}$ và $\Delta C_{\text{O}_2} = 0,1\text{ M}$.
-    - Nồng độ còn lại tại $t = 20\text{ s}$: $C_{\text{NO}} = 0,4 - 0,2 = 0,2\text{ M}$; $C_{\text{O}_2} = 0,3 - 0,1 = 0,2\text{ M}$.
-  - Biểu thức định luật tác dụng khối lượng: $v = k \cdot C_{\text{NO}}^2 \cdot C_{\text{O}_2}$.
-  - Tính từng thời điểm:
-    $$v_0 = k \cdot (0,4)^2 \cdot (0,3) = 0,048k \quad ; \quad v_{20} = k \cdot (0,2)^2 \cdot (0,2) = 0,008k$$
-    $$\Rightarrow \frac{v_{20}}{v_0} = \frac{0,008k}{0,048k} = \frac{1}{6}$$
-    Vậy tại $t = 20\text{ s}$, tốc độ phản ứng giảm đi $6$ lần so với ban đầu.
-- **Ý 2:**
-  - Theo công thức Van't Hoff: $\frac{v_2}{v_1} = 2^{\frac{T_2 - 30}{10}} = 16 = 2^4 \Rightarrow \frac{T_2 - 30}{10} = 4 \Rightarrow T_2 = 70^\circ\text{C}$.
-  - Khi nén giảm thể tích bình còn $\frac{1}{2}$ ở $T$ không đổi, nồng độ mọi chất khí tăng gấp $2$ lần ($C'_{\text{NO}} = 0,8\text{ M}$, $C'_{\text{O}_2} = 0,6\text{ M}$):
-    $$v' = k \cdot (0,8)^2 \cdot (0,6) = 0,384k \Rightarrow \frac{v'}{v_0} = \frac{0,384}{0,048} = 8\text{ lần}$$
+::::
 
-#### Cách 2: Phân tích tỷ số lũy thừa trực tiếp (siêu nhanh cho trắc nghiệm)
+::::problem-type-tab{title="Dạng 3: Hệ số nhiệt độ Van't Hoff và thời gian phản ứng" badge="3 ví dụ"}
 
-- Thay vì nhân số thập phân $0,048$ và $0,384$ dễ bấm nhầm dấu phẩy, lập tỷ số trực tiếp từng thừa số nồng độ:
-  - Ở $t = 20\text{ s}$: $C_{\text{NO}}$ giảm từ $0,4 \rightarrow 0,2$ (còn $\frac{1}{2}$), $C_{\text{O}_2}$ giảm từ $0,3 \rightarrow 0,2$ (còn $\frac{2}{3}$).
-  - Suy ngay: $\frac{v_{20}}{v_0} = \left(\frac{1}{2}\right)^2 \cdot \left(\frac{2}{3}\right)^1 = \frac{1}{4} \cdot \frac{2}{3} = \frac{1}{6}$.
-  - Khi giảm thể tích $2$ lần: tổng bậc chất khí là $2 + 1 = 3 \Rightarrow$ tốc độ tăng ngay $2^3 = 8$ lần mà không cần dùng đến giá trị nồng độ $0,4\text{ M}$ hay $0,3\text{ M}$.
-- **Khi nào dùng.** Cách 1 phù hợp khi cần trình bày tự luận hoặc đề hỏi thêm giá trị hằng số $k$; Cách 2 tối ưu cho trắc nghiệm nhanh và giúp tránh hoàn toàn sai số thập phân.
-- **Ưu điểm của Cách 2.** Thấy ngay cấu trúc nhân tử và tổng bậc phản ứng; nhẩm ra đáp số trong 10 giây.
-- **Giới hạn dễ sai.** Khi bài toán có thêm chất rắn (ví dụ $\text{C}(s) + \text{O}_2(g) \rightarrow \text{CO}_2(g)$), tổng bậc chất khí chỉ là $1$ chứ không phải $1 + 1 = 2$. Nếu máy móc lấy tổng tất cả hệ số vế trái là rơi ngay vào bẫy.
+### Hiểu gốc vấn đề
 
-## 4. Các bẫy đề thi kinh điển
+Tại sao tăng nhiệt độ chỉ thêm $10^\circ\text{C}$ lại có thể làm phản ứng chạy nhanh gấp $2$ đến $4$ lần? Vì khi tăng nhiệt độ, phần đuôi của đường phân bố năng lượng phân tử dịch chuyển sang phải, khiến số phân tử vượt qua được ngọn đồi $E_a$ tăng theo **cấp số nhân**. Trong một khoảng nhiệt độ không quá rộng, quy tắc thực nghiệm **Van't Hoff** mô tả sự tăng đó bằng công thức:
+$$\frac{v_{T_2}}{v_{T_1}} = \gamma^{\frac{T_2 - T_1}{10}}$$
+với $\gamma$ là hệ số nhiệt độ (thường từ $2$ đến $4$).
 
-### Bẫy Phần II (Trắc nghiệm Đúng/Sai 4 ý)
+Một mối liên hệ cực tự nhiên cần nhớ: nếu em chạy trên cùng một quãng đường (cùng một lượng hóa chất phản ứng hết), **vận tốc càng nhanh thì thời gian hoàn thành càng ngắn**. Vì vậy tốc độ $v$ và thời gian hoàn thành $t$ luôn **tỷ lệ nghịch** với nhau:
+$$\frac{t_1}{t_2} = \frac{v_2}{v_1} = \gamma^{\frac{T_2 - T_1}{10}}.$$
 
-1. **Bẫy "Xúc tác làm tăng tổng lượng sản phẩm tạo thành".** Phát biểu bẫy: "Thêm bột $\text{MnO}_2$ vào dung dịch $\text{H}_2\text{O}_2$ làm tăng cả tốc độ phản ứng lẫn tổng thể tích khí $\text{O}_2$ thu được sau khi phản ứng kết thúc". Kết luận: **Sai**. $\text{MnO}_2$ chỉ giúp phản ứng đạt kết thúc nhanh hơn (đường cong dốc hơn), tổng thể tích $\text{O}_2$ cuối cùng giữ nguyên vì phụ thuộc duy nhất vào số mol $\text{H}_2\text{O}_2$ ban đầu.
-2. **Bẫy "Áp suất ảnh hưởng đến tốc độ của mọi phản ứng".** Phát biểu bẫy: "Tăng áp suất làm tăng tốc độ của phản ứng $\text{Na}_2\text{S}_2\text{O}_3(aq) + \text{H}_2\text{SO}_4(aq) \rightarrow \text{Na}_2\text{SO}_4(aq) + \text{S}(s) + \text{SO}_2(g) + \text{H}_2\text{O}(l)$". Kết luận: **Sai**. Các chất **tham gia phản ứng** đều ở trạng thái dung dịch lỏng (không có chất khí ở vế trái), nên thay đổi áp suất hầu như không ảnh hưởng đến tốc độ phản ứng (chất khí $\text{SO}_2$ nằm ở sản phẩm).
-3. **Bẫy đưa chất rắn vào biểu thức tốc độ.** Phát biểu bẫy: "Biểu thức tốc độ của phản ứng đốt cháy carbon $\text{C}(s) + \text{O}_2(g) \rightarrow \text{CO}_2(g)$ là $v = k \cdot C_{\text{C}} \cdot C_{\text{O}_2}$". Kết luận: **Sai**. Chất rắn không có nồng độ mol thay đổi theo thể tích không gian khí nên biểu thức đúng chỉ là $v = k \cdot C_{\text{O}_2}$.
-4. **Bẫy tốc độ phản ứng không đổi theo thời gian.** Phát biểu bẫy: "Ở nhiệt độ không đổi, tốc độ tức thời của phản ứng hóa học giữ nguyên không đổi từ lúc bắt đầu đến khi kết thúc". Kết luận: **Sai**. Khi phản ứng diễn ra, nồng độ chất tham gia giảm dần nên tốc độ tức thời giảm dần theo thời gian (đường cong thể tích khí sinh ra luôn thoải dần rồi đi ngang).
-5. **Bẫy tốc độ trung bình tính theo chất này khác chất kia.** Nếu đã chia đúng cho hệ số tỷ lượng ($\frac{1}{a}, \frac{1}{b}, \frac{1}{c}$), tốc độ trung bình của phản ứng tính theo chất nào cũng **bằng nhau** (nhưng tốc độ tiêu thụ hay tốc độ tạo thành riêng từng chất không chia hệ số thì tỷ lệ với hệ số cân bằng!).
+#### Ví dụ 1 (Khởi động - Dễ)
 
-### Bẫy Phần III (Trả lời ngắn)
+**Bài toán.** Một phản ứng hóa học có hệ số nhiệt độ Van't Hoff $\gamma = 2{,}5$. Nếu tăng nhiệt độ phản ứng từ $20^\circ\text{C}$ lên $40^\circ\text{C}$ thì tốc độ phản ứng tăng lên bao nhiêu lần?
 
-1. **Quên chia hệ số cân bằng khi tính tốc độ trung bình $\bar{v}$.** Với $2\text{NO} + \text{O}_2 \rightarrow 2\text{NO}_2$, học sinh hay lấy $\frac{\Delta C_{\text{NO}_2}}{\Delta t} = 0,01$ thay vì $\frac{1}{2}\frac{\Delta C_{\text{NO}_2}}{\Delta t} = 0,005$, sai gấp đôi.
-2. **Nhầm tỷ lệ thuận với tỷ lệ nghịch khi tính thời gian phản ứng theo Van't Hoff.** Khi tăng nhiệt độ từ $20^\circ\text{C}$ lên $40^\circ\text{C}$ ($\gamma = 2$, tốc độ tăng 4 lần), thời gian phản ứng phải **giảm 4 lần** ($t_2 = t_1 / 4$), nhưng học sinh hay nhân 4 vì quen công thức $v_2 = 4v_1$.
-3. **Lệch đơn vị thời gian (phút sang giây) và bậc lũy thừa $10^{-3}$.** Đề hỏi "tốc độ trung bình có giá trị $a \times 10^{-3}\text{ M}\cdot\text{s}^{-1}$, giá trị của $a$ là bao nhiêu?", học sinh quên đổi phút ra giây hoặc nhập nguyên số `0,005` thay vì `5`.
+:::step-walkthrough
+::step{number="1" title="Tính số lần tăng nhiệt độ thêm $10^\circ\text{C}$"}
+Số bậc tăng $10^\circ\text{C}$ là $\frac{T_2 - T_1}{10} = \frac{40 - 20}{10} = 2$.
+::
+::step{number="2" title="Tính tỷ số tốc độ theo hàm mũ"}
+$$\frac{v_{40}}{v_{20}} = (2{,}5)^2 = 6{,}25\text{ lần}.$$
+::
+:::
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này (Content Patterns)
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-1. **Đồ thị 3 đường cong kinh điển của thí nghiệm $\text{CaCO}_3 + \text{HCl}$.** Đặt một biểu đồ chuẩn $V_{\text{CO}_2}(t)$ gồm 3 đường: (1) Đá vôi cục + $\text{HCl } 1\text{M}$ (độ dốc thấp, về đích chậm, trần bằng nhau); (2) Đá vôi bột cùng khối lượng + $\text{HCl } 1\text{M}$ (độ dốc cao, về đích sớm, trần bằng đường 1); (3) Đá vôi bột khối lượng gấp đôi + $\text{HCl}$ dư (độ dốc cao nhất và trần cao gấp đôi). Đây là hình vẽ giải quyết cùng lúc 80% câu hỏi đọc đồ thị tốc độ.
-2. **Đối chiếu trực quan "Có xúc tác vs Không xúc tác" trên đường cong năng lượng.** Tái sử dụng giản đồ năng lượng Chương 5, vẽ thêm đường nét đứt đi qua đỉnh thấp hơn $E_a' < E_a$ nhưng giữ nguyên hoàn toàn hai mức sàn đầu và cuối để chứng minh $\Delta_r H$ bất biến.
-3. **Ma trận 5 yếu tố kèm câu hỏi "Tại sao theo thuyết va chạm?" và "Ví dụ thực tế".** Mỗi yếu tố trình bày đúng 3 cột: Thay đổi vật lý $\rightarrow$ Tác động lên va chạm hiệu quả / $E_a$ $\rightarrow$ Ngoại lệ hoặc lưu ý bẫy.
-4. **Checklist kiểm soát biến khi đọc bảng thí nghiệm.** Hướng dẫn học sinh đánh dấu các cột giống nhau trong bảng số liệu thí nghiệm trước khi so sánh tốc độ để rèn tư duy thực nghiệm khoa học chuẩn HSA/TSA.
+**Bài toán.** Khi cho dung dịch $\text{Na}_2\text{S}_2\text{O}_3$ tác dụng với dung dịch $\text{H}_2\text{SO}_4$ loãng ở $20^\circ\text{C}$, thời gian để kết tủa lưu huỳnh che khuất dấu chữ X dưới đáy bình là $81\text{ giây}$. Biết hệ số nhiệt độ của phản ứng là $\gamma = 3$. Hỏi nếu thực hiện thí nghiệm tương tự ở $50^\circ\text{C}$ thì mất bao lâu để che khuất dấu chữ X?
 
-## 6. Các khối Markdown Render cần hỗ trợ
+:::step-walkthrough
+::step{number="1" title="Tính tốc độ tăng lên bao nhiêu lần khi tăng từ $20^\circ\text{C}$ lên $50^\circ\text{C}$"}
+$$\frac{v_{50}}{v_{20}} = 3^{\frac{50 - 20}{10}} = 3^3 = 27\text{ lần}.$$
+::
+::step{number="2" title="Lấy thời gian chia cho $27$ vì thời gian tỷ lệ nghịch với tốc độ"}
+Phản ứng chạy nhanh gấp $27$ lần nên thời gian hoàn thành giảm đi $27$ lần:
+$$t_{50} = \frac{t_{20}}{27} = \frac{81}{27} = 3\text{ giây}.$$
+::
+:::
 
-### Đã có sẵn trong Ahademy
+::spoiler{title="Tự kiểm tra nhanh: Tại sao bảo quản sữa ở $4^\circ\text{C}$ lâu hỏng gấp $4$ lần để ở $24^\circ\text{C}$ (giả sử $\gamma = 2$)?"}
+Chênh lệch nhiệt độ là $24 - 4 = 20^\circ\text{C}$ ($2$ bậc $10^\circ\text{C}$). Ở $4^\circ\text{C}$, tốc độ phản ứng phân hủy giảm $2^2 = 4$ lần, nên thời gian thức ăn giữ được độ tươi tăng lên $4$ lần.
+::
 
-- `ComarkMarkdownRenderer`: Bảng GFM cho bảng dữ liệu thí nghiệm nồng độ theo thời gian, bảng 5 yếu tố, callout `warning` cho bẫy chất rắn và xúc tác.
-- `StemMarkdownRenderer.tsx`: Phân số `\frac`, dấu lũy thừa `\gamma^{\frac{T_2 - T_1}{10}}`, ký hiệu `\bar{v}` (hỗ trợ `\bar{...}`), `\Delta`.
-- `InteractiveLabBlock`: `LogicTileSorterManipulative` cho bài phân loại ví dụ đời sống vào đúng 1 trong 5 yếu tố ảnh hưởng tốc độ.
+#### Ví dụ 3 (Thử thách - Khó)
 
-### Cần xây mới hoặc nâng cấp (so với baseline hiện tại)
+**Bài toán.** Một phản ứng có hệ số nhiệt độ $\gamma = 2$ ở $25^\circ\text{C}$.
+1. Để tốc độ phản ứng tăng lên gấp $10$ lần so với ở $25^\circ\text{C}$ thì cần đưa nhiệt độ lên khoảng bao nhiêu độ C?
+2. Trong cơ thể sinh vật, một phản ứng được xúc tác bởi enzyme có tốc độ đạt cực đại ở $37^\circ\text{C}$. Nếu áp dụng công thức Van't Hoff để dự đoán tốc độ của phản ứng enzyme này ở $75^\circ\text{C}$ thì dự đoán đó đúng hay sai? Giải thích.
 
-| Ưu tiên | Khối / Năng lực thiếu | Hạn chế của baseline hiện tại | Đề xuất mở rộng cụ thể |
+:::method-compare
+::method-tab{title="Góc nhìn 1: Giải phương trình mũ bằng logarit"}
+Đặt nhiệt độ cần tìm là $T_2$ ($^\circ\text{C}$). Theo công thức Van't Hoff:
+$$2^{\frac{T_2 - 25}{10}} = 10.$$
+Lấy logarit cơ số $2$ hai vế:
+$$\frac{T_2 - 25}{10} = \log_2(10) \approx 3{,}322 \Rightarrow T_2 \approx 25 + 33{,}22 = 58{,}2^\circ\text{C}.$$
+(Hoặc thử nhanh ước lượng: $2^3 = 8 < 10 < 2^4 = 16$, nên $T_2$ nằm giữa $55^\circ\text{C}$ và $65^\circ\text{C}$, gần $58^\circ\text{C}$).
+::
+::method-tab{title="Góc nhìn 2: Nhận diện giới hạn thực nghiệm của quy tắc Van't Hoff"}
+Dự đoán tốc độ phản ứng enzyme ở $75^\circ\text{C}$ tăng vọt theo Van't Hoff là **hoàn toàn sai**!
+Bản chất của enzyme là protein có cấu trúc không gian bậc ba rất nhạy cảm với nhiệt độ. Khi nhiệt độ vượt quá vùng tối ưu (khoảng $40^\circ\text{C}$ đến $60^\circ\text{C}$), cấu trúc protein của enzyme bị **biến tính** (gãy vỡ các liên kết giữ hình dạng trung tâm hoạt động), khiến enzyme mất hoàn toàn khả năng xúc tác và tốc độ phản ứng tụt về $0$.
+Đây cũng là lý do quy tắc Van't Hoff chỉ đúng gần đúng trong khoảng nhiệt độ hẹp và với phản ứng hóa học thông thường không có biến tính xúc tác sinh học.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Năm yếu tố ảnh hưởng và thiết kế thí nghiệm" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi gặp một tình huống thực tế hay một bảng dữ liệu nhiều thí nghiệm, em hãy dùng đúng hai nguyên tắc tư duy khoa học sau:
+1. **Định vị đúng cơ chế vật lý (không đoán mò):** Ví dụ thổi quạt vào bếp than là cấp thêm luồng khí mới để tăng **nồng độ $\text{O}_2$**, không phải tăng áp suất! Hầm xương bằng nồi áp suất kín lại làm tăng **nhiệt độ sôi của nước** (lên khoảng $120^\circ\text{C}$), từ đó tăng tốc độ làm mềm thực phẩm.
+2. **Nguyên tắc kiểm soát biến trong thiết kế thí nghiệm:** Muốn chứng minh yếu tố X (chẳng hạn *nồng độ*) có ảnh hưởng đến tốc độ phản ứng hay không, em bắt buộc phải chọn hai thí nghiệm **chỉ khác nhau duy nhất ở yếu tố X**, còn tất cả mọi yếu tố khác (khối lượng, kích thước hạt, nhiệt độ, xúc tác) phải giữ giống hệt nhau! Nếu thay đổi cùng lúc cả nhiệt độ lẫn nồng độ, thí nghiệm bị nhiễu biến và không thể kết luận được yếu tố nào gây ra sự thay đổi.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Hãy chỉ ra yếu tố chính ảnh hưởng đến tốc độ phản ứng trong 4 tình huống thực tế sau:
+1. Chẻ nhỏ củi trước khi nhóm bếp.
+2. Thổi không khí vào bếp than đang cháy âm ỉ để lửa bùng lên.
+3. Cho men (chứa vi khuẩn lactic) vào sữa ấm để làm sữa chua.
+4. Dùng bình khí nén oxy nguyên chất trong đèn xì hàn cắt kim loại.
+
+:::step-walkthrough
+::step{number="1" title="Phân tách từng yếu tố tác động lên va chạm hiệu quả"}
+- (1) Chẻ nhỏ củi: tăng **diện tích bề mặt tiếp xúc** giữa gỗ rắn và $\text{O}_2$.
+- (2) Thổi khí vào bếp than: cuốn khí $\text{CO}_2$ cũ đi và cấp dòng không khí giàu $\text{O}_2$ mới, tức là tăng **nồng độ** chất phản ứng $\text{O}_2$ quanh bề mặt than.
+::
+::step{number="2" title="Nhận diện yếu tố xúc tác và nồng độ cao"}
+- (3) Cho men vào sữa ấm: enzyme từ men đóng vai trò **chất xúc tác** sinh học (kết hợp giữ ấm ở nhiệt độ tối ưu).
+- (4) Dùng khí $\text{O}_2$ tinh khiết thay vì không khí ($21\%\text{ O}_2$): tăng **nồng độ** $\text{O}_2$ lên gần gấp 5 lần làm phản ứng cháy tỏa nhiệt mãnh liệt.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một nhóm học sinh thực hiện 4 thí nghiệm cho $1{,}0\text{ g Zn}$ phản ứng hoàn toàn với lượng dư dung dịch $\text{HCl}$ ($100\text{ mL}$), đo tốc độ thoát khí $\text{H}_2$:
+
+| Thí nghiệm | Dạng $\text{Zn}$ | Nồng độ $\text{HCl}$ | Nhiệt độ ($^\circ\text{C}$) | Chất cho thêm |
+| --- | --- | --- | --- | --- |
+| TN1 | Viên hạt | $1{,}0\text{ M}$ | $25$ | Không |
+| TN2 | Bột mịn | $1{,}0\text{ M}$ | $25$ | Không |
+| TN3 | Viên hạt | $2{,}0\text{ M}$ | $25$ | Không |
+| TN4 | Viên hạt | $1{,}0\text{ M}$ | $45$ | Không |
+
+Hỏi muốn kiểm chứng ảnh hưởng của **nồng độ**, **diện tích bề mặt** và **nhiệt độ** lên tốc độ phản ứng, nhóm học sinh cần so sánh những cặp thí nghiệm nào?
+
+:::step-walkthrough
+::step{number="1" title="Tìm các cặp chỉ khác nhau duy nhất 1 biến khảo sát"}
+Lấy TN1 (viên hạt, $1{,}0\text{ M}$, $25^\circ\text{C}$) làm thí nghiệm chuẩn đối chứng:
+- So sánh **TN1 và TN2**: giống hệt nồng độ ($1{,}0\text{ M}$) và nhiệt độ ($25^\circ\text{C}$), chỉ khác dạng $\text{Zn}$ (viên vs bột) $\Rightarrow$ kiểm chứng ảnh hưởng của **diện tích bề mặt tiếp xúc**.
+- So sánh **TN1 và TN3**: giống hệt dạng $\text{Zn}$ và nhiệt độ, chỉ khác nồng độ ($1{,}0\text{ M}$ vs $2{,}0\text{ M}$) $\Rightarrow$ kiểm chứng ảnh hưởng của **nồng độ**.
+- So sánh **TN1 và TN4**: giống hệt dạng $\text{Zn}$ và nồng độ, chỉ khác nhiệt độ ($25^\circ\text{C}$ vs $45^\circ\text{C}$) $\Rightarrow$ kiểm chứng ảnh hưởng của **nhiệt độ**.
+::
+::step{number="2" title="Loại trừ cặp không hợp lệ để kiểm chứng đơn biến"}
+Không được dùng cặp TN2 và TN3 để kết luận về nồng độ hay diện tích bề mặt, vì giữa TN2 và TN3 có tới **hai biến** thay đổi đồng thời.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu nhỏ thêm vài giọt dung dịch $\text{CuSO}_4$ vào TN1 thấy khí $\text{H}_2$ thoát ra nhanh vọt lên, có phải $\text{CuSO}_4$ đóng vai trò chất xúc tác không?"}
+Không! Chất xúc tác không bị biến đổi hóa học và không bị tiêu hao sau phản ứng. Ở đây $\text{Zn}$ đã khử ion $\text{Cu}^{2+}$ thành kim loại $\text{Cu}$ bám lên bề mặt $\text{Zn}$ ($\text{Zn} + \text{CuSO}_4 \rightarrow \text{ZnSO}_4 + \text{Cu}$), tạo ra hàng loạt pin điện hóa nhỏ (ăn mòn điện hóa, sẽ học kỹ ở Hóa 12) làm tốc độ giải phóng $\text{H}_2$ tăng nhanh. Vì $\text{CuSO}_4$ bị tiêu thụ nên nó không phải chất xúc tác.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Để khảo sát quy luật tốc độ của phản ứng $2\text{NO}(g) + 2\text{H}_2(g) \rightarrow \text{N}_2(g) + 2\text{H}_2\text{O}(g)$ ở $800^\circ\text{C}$, người ta đo tốc độ ban đầu $v_0$ ở ba thí nghiệm khác nhau như sau:
+
+| Thí nghiệm | $[\text{NO}]_0$ ($\text{M}$) | $[\text{H}_2]_0$ ($\text{M}$) | $v_0$ ($\text{M}\cdot\text{s}^{-1}$) |
 | --- | --- | --- | --- |
-| **P0** | Khối đồ thị động học thực nghiệm đa đường cong (`chem-kinetics-chart`) | `math-2d` không hỗ trợ vẽ nhiều đường cong thực nghiệm có đường tiệm cận trần (plateau), điểm đo rời rạc, tiếp tuyến đo tốc độ tức thời tại $t_0$ và đường gióng $\Delta C / \Delta t$ cho tốc độ trung bình | Tạo fence `chem-kinetics-chart` vẽ các đường $C(t)$ hoặc $V_{\text{khí}}(t)$ (dạng $V_{\max}(1 - e^{-kt})$ hoặc mảng tọa độ thực nghiệm) có ghi chú độ dốc ban đầu và mức trần sản phẩm |
-| **P0** | Chế độ đường xúc tác trong `chem-energy-profile` | Giản đồ năng lượng (đề xuất từ Chương 5) cần hỗ trợ thêm đường cong thứ hai nét đứt biểu diễn $E_{a,\text{catalyst}} < E_a$ với $\Delta_r H$ giữ nguyên | Thêm trường `catalyzedPeakLevel` và `catalyzedEaLabel` vào schema `chem-energy-profile` |
-| **P1** | Biểu đồ phân bố năng lượng Maxwell-Boltzmann (`chem-boltzmann-curve`) | `math-2d` không tô được phần diện tích dưới đuôi đường cong ứng với tỷ lệ phân tử có $E \ge E_a$ tại hai nhiệt độ $T_1 < T_2$ (và khi dịch vạch $E_a$ sang trái nhờ xúc tác) | Tạo fence hoặc mở rộng `math-2d` hỗ trợ tô vùng diện tích dưới đường cong (shaded area under curve) |
-| **P2** | Lab mô phỏng va chạm và tốc độ phản ứng (`KineticsSandboxLab`) | `ParameterSandboxManipulative` chỉ nhân tuyến tính `k * x`, không mô phỏng được hàm mũ Van't Hoff $\gamma^{\Delta T / 10}$ hay hàm lũy thừa $C_A^a C_B^b$ | Bổ sung lab cho phép trượt thanh nhiệt độ, nồng độ, kích thước hạt rắn, nút bật xúc tác và xem đồng thời tốc độ va chạm hạt + đồ thị $V_{\text{khí}}(t)$ chạy theo thời gian thực |
+| 1 | $0{,}10$ | $0{,}10$ | $1{,}2 \times 10^{-3}$ |
+| 2 | $0{,}20$ | $0{,}10$ | $4{,}8 \times 10^{-3}$ |
+| 3 | $0{,}10$ | $0{,}20$ | $2{,}4 \times 10^{-3}$ |
 
-**Ví dụ cú pháp đề xuất cho `chem-kinetics-chart`:**
+Hãy xác định phương trình tốc độ thực nghiệm $v = k \cdot [\text{NO}]^x \cdot [\text{H}_2]^y$ và tính hằng số tốc độ $k$ ở $800^\circ\text{C}$. Giải thích vì sao bậc thực nghiệm của $\text{H}_2$ lại là $1$ chứ không phải $2$ như hệ số cân bằng.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Cô lập từng biến để tìm số mũ $x, y$"}
+- **Tìm $x$ (so sánh TN1 và TN2):** Giữ nguyên $[\text{H}_2]_0 = 0{,}10\text{ M}$, tăng $[\text{NO}]_0$ lên $2$ lần ($0{,}10 \to 0{,}20$) thấy $v_0$ tăng $\frac{4{,}8 \times 10^{-3}}{1{,}2 \times 10^{-3}} = 4$ lần:
+  $$2^x = 4 \Rightarrow x = 2.$$
+- **Tìm $y$ (so sánh TN1 và TN3):** Giữ nguyên $[\text{NO}]_0 = 0{,}10\text{ M}$, tăng $[\text{H}_2]_0$ lên $2$ lần ($0{,}10 \to 0{,}20$) thấy $v_0$ tăng $\frac{2{,}4 \times 10^{-3}}{1{,}2 \times 10^{-3}} = 2$ lần:
+  $$2^y = 2 \Rightarrow y = 1.$$
+Vậy phương trình tốc độ thực nghiệm là $v = k \cdot [\text{NO}]^2 \cdot [\text{H}_2]$.
+Thay số TN1: $k = \frac{1{,}2 \times 10^{-3}}{(0{,}10)^2 \cdot (0{,}10)} = 1{,}2\text{ L}^2/(\text{mol}^2\cdot\text{s})$.
+::
+::method-tab{title="Góc nhìn 2: Phân biệt phản ứng đơn giản và phản ứng phức tạp"}
+Định luật tác dụng khối lượng $v = k \cdot C_A^a \cdot C_B^b$ với số mũ đúng bằng hệ số cân bằng chỉ áp dụng cho **phản ứng đơn giản** (diễn ra qua 1 bước va chạm sơ cấp).
+Phản ứng $2\text{NO} + 2\text{H}_2 \rightarrow \text{N}_2 + 2\text{H}_2\text{O}$ thực chất diễn ra qua nhiều giai đoạn nối tiếp (phản ứng phức tạp), trong đó giai đoạn chậm quyết định tốc độ toàn phản ứng chỉ có $2$ phân tử $\text{NO}$ va chạm với $1$ phân tử $\text{H}_2$, nên bậc thực nghiệm của $\text{H}_2$ là $1$ chứ không phải $2$. Khi đề không cho chữ "phản ứng đơn giản", số mũ bắt buộc phải tìm từ bảng số liệu thực nghiệm như trên.
+::
+:::
+
+::::
+:::::
+
+---
+
+## 3. Những chỗ dễ vướng và cách tự gỡ
+
+Chương 6 rất hay ra câu hỏi đồ thị và bảng số liệu ở Phần II Đúng/Sai. Hãy rà nhanh 4 lỗi dễ vướng sau đây trước khi chọn đáp án.
+
+::trap-alert{title="Vướng 1: Nghĩ chất xúc tác làm tăng luôn tổng lượng sản phẩm tạo thành"}
+Thêm xúc tác $\text{MnO}_2$ vào dung dịch $\text{H}_2\text{O}_2$ giúp phản ứng phân hủy chạy nhanh hơn và kết thúc sớm hơn, nhưng **tổng thể tích khí $\text{O}_2$ thu được cuối cùng không hề tăng lên**! Vì xúc tác không tạo thêm chất tham gia; tổng lượng sản phẩm chỉ phụ thuộc vào số mol chất phản ứng ban đầu.
+::
+
+::trap-alert{title="Vướng 2: Đưa chất rắn vào biểu thức tốc độ hoặc áp suất cho phản ứng lỏng"}
+- Khi gặp phản ứng $\text{C}(s) + \text{O}_2(g) \rightarrow \text{CO}_2(g)$, biểu thức tốc độ chỉ là $v = k \cdot C_{\text{O}_2}$, tuyệt đối không nhân thêm $C_{\text{C}}$.
+- Khi gặp phản ứng $\text{Na}_2\text{S}_2\text{O}_3(aq) + \text{H}_2\text{SO}_4(aq) \rightarrow \text{Na}_2\text{SO}_4(aq) + \text{S}(s) + \text{SO}_2(g) + \text{H}_2\text{O}(l)$, các **chất tham gia** ở vế trái đều là dung dịch lỏng (không có chất khí nào ở vế trái!), nên tăng áp suất hầu như **không làm tăng tốc độ phản ứng** (đừng bị khí $\text{SO}_2$ ở vế phải đánh lừa!).
+::
+
+::trap-alert{title="Vướng 3: Quên chia hệ số cân bằng khi tính $\bar{v}$ và nhầm nhân/chia thời gian Van't Hoff"}
+Khi tính tốc độ trung bình của phản ứng $2\text{NO} + \text{O}_2 \rightarrow 2\text{NO}_2$, nhớ phải chia hệ số $2$ của $\text{NO}_2$ ($\bar{v} = \frac{1}{2}\frac{\Delta C_{\text{NO}_2}}{\Delta t}$). Còn với công thức Van't Hoff, khi nhiệt độ tăng giúp tốc độ tăng lên $k$ lần thì **thời gian phản ứng phải giảm đi $k$ lần** ($t_2 = t_1 / k$). Luôn kiểm tra lại bằng trực giác: đun nóng hơn thì thời gian làm xong phải **ngắn lại** chứ không thể dài ra!
+::
+
+::trap-alert{title="Vướng 4: Nhầm đơn vị và bậc $10^{-3}$ ở câu trả lời ngắn Phần III"}
+Nếu đề hỏi *"Tốc độ trung bình có giá trị $a \times 10^{-3}\text{ M}\cdot\text{s}^{-1}$, giá trị của $a$ là bao nhiêu?"* và em tính ra $0{,}005\text{ M}\cdot\text{s}^{-1}$, kết quả cần điền là **`5`** chứ không phải `0,005`. Đồng thời kiểm tra kỹ đề cho thời gian theo **phút** hay **giây** để quy đổi trước khi chia.
+::
+
+---
+
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng bài giảng, biểu đồ động học thực nghiệm và bộ câu hỏi tương tác cho Chương 6 Hóa học 10:
+
+### Mẫu trình bày nội dung tối ưu cho chủ đề
+
+1. **Đồ thị 3 đường cong kinh điển của thí nghiệm $\text{CaCO}_3 + \text{HCl}$.** Đặt chung 3 đường (viên $1\text{ g}$, bột $1\text{ g}$, bột $0{,}5\text{ g}$) trên cùng hệ trục $V_{\text{CO}_2}(t)$ để học sinh phân biệt tức thì độ dốc ban đầu với mức trần sản phẩm.
+2. **Đối chiếu trực quan "Có xúc tác vs Không xúc tác"** trên đường cong năng lượng $E_a' < E_a$ với $\Delta_r H$ bất biến.
+3. **Ma trận 5 yếu tố** kèm cơ chế thuyết va chạm và lưu ý bẫy thực tế (như thổi quạt bếp than là tăng nồng độ $\text{O}_2$).
+4. **Checklist kiểm soát biến** giúp học sinh đánh dấu các cột giống nhau trước khi so sánh bảng số liệu thí nghiệm.
+
+### Khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn trong Ahademy:** `ComarkMarkdownRenderer` (bảng dữ liệu thực nghiệm, `::trap-alert`), `StemMarkdownRenderer.tsx` (`\gamma^{\frac{T_2 - T_1}{10}}`, `\bar{v}`, `\Delta`), `LogicTileSorterManipulative` (phân loại tình huống đời sống vào 1 trong 5 yếu tố).
+- **Cần xây mới hoặc nâng cấp:**
+  - **P0 (`chem-kinetics-chart`):** Vẽ nhiều đường cong thực nghiệm $C(t)$ hoặc $V_{\text{khí}}(t)$ có tiệm cận trần (plateau), tiếp tuyến đo tốc độ tức thời tại $t_0$ và đường gióng $\Delta C / \Delta t$.
+  - **P0 (Mở rộng `chem-energy-profile`):** Thêm trường `catalyzedPeakLevel` và `catalyzedEaLabel` cho đường cong nét đứt khi có chất xúc tác.
+  - **P1 (`chem-boltzmann-curve`):** Biểu đồ phân bố năng lượng Maxwell-Boltzmann có tô vùng diện tích dưới đuôi đường cong ($E \ge E_a$) ở $T_1 < T_2$.
+  - **P2 (`KineticsSandboxLab`):** Lab trượt đồng thời nhiệt độ, nồng độ, kích thước hạt rắn và nút bật xúc tác kèm đồ thị chạy thời gian thực.
 
 ````markdown
 ```chem-kinetics-chart
@@ -205,27 +422,24 @@ Ban đầu, nồng độ của $\text{NO}$ là $0,4\text{ M}$ và của $\text{O
 ```
 ````
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT / Đại học / ĐGNL
-
-### Liên kết các kỳ thi chuẩn hóa
+### Liên kết đề thi và khung sinh bài tập tương tự
 
 | Kỳ thi | Tỷ trọng dự kiến | Dạng câu hỏi đặc trưng |
 | --- | --- | --- |
-| **THPT Quốc gia (từ 2025)** | 1 câu Phần I + thường xuất hiện 1 câu Phần II Đúng/Sai dạng bảng dữ liệu thí nghiệm hoặc đồ thị $V_{\text{khí}}(t)$ | Phân tích thí nghiệm $\text{Na}_2\text{S}_2\text{O}_3 + \text{H}_2\text{SO}_4$, $\text{Zn} + \text{HCl}$, phân hủy $\text{H}_2\text{O}_2$; tính tốc độ trung bình và áp dụng quy tắc Van't Hoff ở Phần III |
-| **ĐGNL ĐHQG Hà Nội (HSA)** | 1 đến 2 câu | Đọc đồ thị biến thiên nồng độ $C(t)$ của 2 chất A (giảm) và B (tăng) để xác định tỷ lệ hệ số cân bằng phương trình $a\text{A} \rightarrow b\text{B}$ và tính tốc độ trung bình |
-| **ĐGNL ĐHQG TP.HCM (V-ACT)** | 1 câu | Gắn tốc độ phản ứng với enzyme sinh học (đồ thị tốc độ phản ứng theo nhiệt độ có đỉnh tối ưu khoảng $37^\circ\text{C}$, quá nóng enzyme bị biến tính làm tốc độ sụp xuống 0!) |
-| **ĐGTD ĐH Bách Khoa HN (TSA)** | 1 đến 2 câu | Cho bảng 3 thí nghiệm đo tốc độ đầu $v_0$ theo các nồng độ $[A]_0, [B]_0$ khác nhau để suy ngược bậc phản ứng $x, y$ trong $v = k[A]^x[B]^y$ |
+| **THPT Quốc gia (từ 2025)** | 1 câu Phần I + thường xuất hiện 1 câu Phần II Đúng/Sai bảng dữ liệu hoặc đồ thị $V_{\text{khí}}(t)$ | Phân tích thí nghiệm $\text{Na}_2\text{S}_2\text{O}_3 + \text{H}_2\text{SO}_4$, $\text{Zn} + \text{HCl}$, phân hủy $\text{H}_2\text{O}_2$; tính $\bar{v}$ và Van't Hoff ở Phần III |
+| **ĐGNL ĐHQG Hà Nội (HSA)** | 1 đến 2 câu | Đọc đồ thị biến thiên nồng độ $C(t)$ của chất giảm và chất tăng để tìm tỷ lệ hệ số cân bằng $a\text{A} \rightarrow b\text{B}$ và tính tốc độ trung bình |
+| **ĐGNL ĐHQG TP.HCM (V-ACT)** | 1 câu | Tốc độ phản ứng với enzyme sinh học (đồ thị tốc độ theo nhiệt độ có đỉnh tối ưu khoảng $37^\circ\text{C}$, quá nóng enzyme biến tính) |
+| **ĐGTD ĐH Bách Khoa HN (TSA)** | 1 đến 2 câu | Bảng 3 thí nghiệm đo tốc độ đầu $v_0$ theo $[A]_0, [B]_0$ để suy ngược bậc phản ứng thực nghiệm $x, y$ |
 
-### Khung sinh bài tập tương tự cho ngân hàng câu hỏi Ahademy
+- **Khung sinh bài tập tương tự:**
+  1. **Template đồ thị $\text{CaCO}_3/\text{Zn} + \text{HCl}$ hoặc $\text{H}_2\text{O}_2$:** Tham số hóa 3 điều kiện (dạng rắn, nồng độ, khối lượng, nhiệt độ, xúc tác) và tự sinh 4 mệnh đề Đúng/Sai.
+  2. **Template Van't Hoff biến thể thời gian và bảo quản thực phẩm:** Tham số hóa $\gamma \in \{2; 2{,}5; 3\}$, $T_1, T_2$ (tủ lạnh $0\dots 10^\circ\text{C}$ hoặc nồi áp suất $110\dots 125^\circ\text{C}$).
+  3. **Template tốc độ tức thời tại $t$ và thay đổi thể tích bình:** Chọn $2\text{NO}+\text{O}_2$, $\text{H}_2+\text{I}_2$, $2\text{SO}_2+\text{O}_2$, $\text{N}_2+3\text{H}_2$, tham số hóa độ chuyển hóa và hệ số nén thể tích.
 
-1. **Template đồ thị $\text{CaCO}_3/\text{Zn} + \text{HCl}$ hoặc phân hủy $\text{H}_2\text{O}_2$:** Tham số hóa 3 điều kiện (dạng rắn, nồng độ acid, khối lượng mẫu rắn, nhiệt độ, xúc tác) và tự sinh đồ thị 3 đường cong kèm 4 mệnh đề Đúng/Sai về tốc độ đầu, thời điểm kết thúc và tổng lượng khí.
-2. **Template Van't Hoff biến thể thời gian và bảo quản thực phẩm:** Tham số hóa $\gamma \in \{2, 2.5, 3\}$, nhiệt độ phòng $T_1$ ($25^\circ\text{C}$ đến $35^\circ\text{C}$), nhiệt độ tủ lạnh $T_2$ ($0^\circ\text{C}$ đến $10^\circ\text{C}$) hoặc nồi áp suất ($110^\circ\text{C}$ đến $125^\circ\text{C}$), tính thời gian mới hoặc tỷ số tốc độ.
-3. **Template xác định tốc độ tức thời sau thời gian $t$:** Chọn phản ứng đơn giản $2\text{NO} + \text{O}_2$, $\text{H}_2 + \text{I}_2$, $2\text{SO}_2 + \text{O}_2$, $\text{N}_2 + 3\text{H}_2$, tham số hóa nồng độ đầu và độ chuyển hóa (ví dụ 25%, 50%), tính tỷ số $v_t / v_0$ hoặc $v' / v_0$ khi thay đổi thể tích bình.
+### Điểm mù kỹ thuật cần lưu ý
 
-## 8. Những điểm có thể đang bỏ sót (Blind Spots)
-
-1. **Giới hạn của định luật tác dụng khối lượng với phản ứng phức tạp (nhiều giai đoạn).** Học sinh dễ tưởng mọi phương trình hóa học đều viết ngay được $v = k \cdot C_A^a \cdot C_B^b$ theo hệ số cân bằng. Cần giải thích ngắn gọn: công thức đó chỉ đúng với **phản ứng đơn giản** (1 giai đoạn sơ cấp); trong thực tế nhiều phản ứng có bậc thực nghiệm khác hệ số cân bằng (và đó chính là dạng bài tìm bậc phản ứng từ bảng số liệu $v_0$ rất hay ra trong đề TSA!).
-2. **Ngoại lệ của xúc tác sinh học (Enzyme) khi tăng nhiệt độ.** Với xúc tác vô cơ ($\text{MnO}_2, \text{V}_2\text{O}_5, \text{Fe}$), tăng nhiệt độ làm tốc độ phản ứng tăng mạnh. Nhưng với enzyme (bản chất protein), khi vượt quá nhiệt độ tối ưu (khoảng $40^\circ\text{C}$ đến $60^\circ\text{C}$), cấu trúc bậc ba của enzyme bị biến tính nên tốc độ phản ứng giảm đột ngột về 0. Đây là điểm liên môn Sinh học - Hóa học cực hay bị ra trong đề V-ACT.
-3. **Bẫy ăn mòn điện hóa trong thí nghiệm $\text{Zn} + \text{HCl}$ nhỏ thêm vài giọt $\text{CuSO}_4$.** Sách giáo khoa hay đề cập nhỏ thêm $\text{CuSO}_4$ thấy bọt khí $\text{H}_2$ thoát ra nhanh hơn rất nhiều; nhiều học sinh nhầm $\text{CuSO}_4$ là "chất xúc tác". Thực chất $\text{Zn}$ đẩy $\text{Cu}$ bám lên bề mặt $\text{Zn}$ tạo thành **pin điện hóa (ăn mòn điện hóa)** (kiến thức Hóa 12) chứ $\text{CuSO}_4$ bị tiêu hao nên không phải chất xúc tác!
-4. **An toàn thí nghiệm phân hủy $\text{H}_2\text{O}_2$ đậm đặc và thí nghiệm $\text{Na}_2\text{S}_2\text{O}_3 + \text{H}_2\text{SO}_4$.** Phản ứng $\text{Na}_2\text{S}_2\text{O}_3 + \text{H}_2\text{SO}_4$ sinh khí $\text{SO}_2$ mùi hắc độc hại gây kích ứng đường hô hấp (đặc biệt với học sinh bị hen suyễn), cần thực hiện với lượng nhỏ và mở cửa thông thoáng hoặc trong tủ hút, không cúi sát mặt lên miệng cốc để nhìn chữ X.
-5. **Tác động của chất ức chế (inhibitor) trong đời sống.** Chương 6 hay nhấn mạnh chất xúc tác dương (làm tăng tốc độ) mà quên nhắc chất ức chế (làm chậm tốc độ phản ứng không mong muốn, như chất chống oxi hóa bảo quản dầu ăn, chất ức chế ăn mòn trong nước làm mát động cơ, chất bảo quản thực phẩm).
+1. **Giới hạn của định luật tác dụng khối lượng với phản ứng phức tạp.** Nhấn mạnh công thức $v = k C_A^a C_B^b$ theo hệ số cân bằng chỉ đúng cho phản ứng đơn giản; phản ứng nhiều giai đoạn có bậc thực nghiệm xác định từ bảng số liệu $v_0$ (hay ra trong TSA).
+2. **Ngoại lệ enzyme bị biến tính khi tăng nhiệt độ quá $40^\circ\text{C}$ đến $60^\circ\text{C}$.** Điểm liên môn Sinh - Hóa rất hay gặp ở V-ACT.
+3. **Bẫy ăn mòn điện hóa $\text{Zn} + \text{HCl}$ nhỏ thêm vài giọt $\text{CuSO}_4$.** Cần giải thích rõ $\text{CuSO}_4$ bị tiêu thụ để tạo pin điện hóa $\text{Zn}-\text{Cu}$, không phải chất xúc tác.
+4. **An toàn thí nghiệm $\text{Na}_2\text{S}_2\text{O}_3 + \text{H}_2\text{SO}_4$ (sinh khí độc $\text{SO}_2$)** và $\text{H}_2\text{O}_2$ đậm đặc. Cần nhắc làm ở nơi thông thoáng hoặc tủ hút, không cúi sát mặt nhìn chữ X.
+5. **Vai trò của chất ức chế (inhibitor) trong đời sống.** Bổ sung các ví dụ thực tế như chất chống oxi hóa bảo quản dầu ăn, chất ức chế ăn mòn nước làm mát động cơ.

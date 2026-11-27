@@ -19,93 +19,320 @@ prerequisites:
 unlocks: []
 ---
 
-# Sinh thái học và môi trường
+# Chương 6: Sinh thái học và môi trường
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Thiên nhiên vận hành theo hai quy luật rất thực tế
 
-### Trực giác cốt lõi và giải thích đơn giản
+Sinh thái học là chương gần gũi với đời sống nhất trong Sinh học 12. Toàn bộ chương chỉ phóng to dần qua 4 vòng tròn lồng vào nhau: **Cá thể** (chịu nóng lạnh được đến mức nào) $\to$ **Quần thể** (một đàn cùng loài tăng trưởng hay suy giảm ra sao) $\to$ **Quần xã** (nhiều loài chung sống, ăn nhau hay bắt tay hợp tác thế nào) $\to$ **Hệ sinh thái và Sinh quyển** (thêm dòng năng lượng Mặt Trời và vòng tuần hoàn đất, nước, không khí).
 
-Sinh thái học nghiên cứu sự tương tác qua lại giữa sinh vật với môi trường sống theo 4 nấc thang tổ chức lồng nhau từ nhỏ đến lớn: **Cá thể** (sống được trong khoảng nhiệt độ, ánh sáng nào) $\to$ **Quần thể** (cùng một loài tụ họp lại, tăng trưởng hay suy giảm ra sao) $\to$ **Quần xã** (nhiều loài khác nhau chung sống, ăn nhau hay hợp tác ra sao) $\to$ **Hệ sinh thái và Sinh quyển** (quần xã cộng thêm dòng năng lượng từ Mặt Trời và vòng tuần hoàn vật chất đất, nước, không khí).
+Điều thú vị là đằng sau hàng loạt biểu đồ và số liệu của chương này chỉ có đúng **hai quy luật vật lí đơn giản**:
+1. **Năng lượng chảy một chiều và rơi rụng dọc đường, còn vật chất thì quay vòng:** Năng lượng Mặt Trời đi vào cây xanh rồi truyền qua sâu, ếch, rắn, diều hâu. Qua mỗi bậc, sinh vật dùng khoảng $90\%$ năng lượng cho hô hấp tỏa nhiệt, vận động và bỏ lại qua chất thải, chỉ truyền lên bậc trên được khoảng $10\%$ (**hiệu suất sinh thái**). Vì cứ đi lên là hao hụt $90\%$, năng lượng không bao giờ quay ngược lại được và chuỗi thức ăn hiếm khi dài quá $5$ đến $6$ mắt xích. Ngược lại, các nguyên tử Carbon, Nitrogen, Nước thì quay vòng khép kín hết đời này sang đời khác.
+2. **Không có gì tăng mãi không ngừng (Sức chứa môi trường $K$):** Một đàn cá lúc đầu ít cá thể, thức ăn mênh mông thì tăng vọt theo đường chữ J. Nhưng khi đàn quá đông, thức ăn cạn dần, chỗ ở chật chội, tốc độ tăng trưởng tự động hãm phanh tạo đường cong chữ S dao động quanh mức tối đa môi trường nuôi nổi gọi là **sức chứa $K$**.
 
-Hai quy luật vật lí đơn giản giữ vai trò xương sống của toàn chương. Thứ nhất là **quy luật dòng năng lượng một chiều và thất thoát nhiệt (Định luật Nhiệt động lực học thứ 2)**: năng lượng đi vào hệ sinh thái từ ánh sáng Mặt Trời, truyền qua mỗi bậc dinh dưỡng chỉ giữ lại được khoảng $10\%$ (hiệu suất sinh thái) còn khoảng $90\%$ mất đi qua hô hấp tỏa nhiệt, chất thải và phần rơi rụng; vì vậy vật chất thì quay vòng thành chu trình khép kín (C, N, $\text{H}_2\text{O}$) nhưng năng lượng tuyệt đối không tái tuần hoàn, và chuỗi thức ăn hiếm khi dài quá 5 đến 6 mắt xích. Thứ hai là **quy luật giới hạn tài nguyên (sức chứa môi trường $K$)**: không có quần thể nào tăng trưởng theo hàm mũ chữ J mãi mãi; khi mật độ tăng lên, cạnh tranh thức ăn, không gian và dịch bệnh kéo tốc độ tăng trưởng chững lại tạo đường cong chữ S (logistic) dao động quanh sức chứa $K$.
+Từ hai quy luật đó, em sẽ giải thích trơn tru mọi bài toán thực tế từ đánh bắt thủy sản bền vững tại vùng biển Việt Nam, hiện tượng phú dưỡng làm cá chết hàng loạt ở hồ đô thị cho đến vai trò giữ carbon xanh của rừng ngập mặn Cần Giờ.
 
-### Móc nối thực tiễn
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Cả ba bộ sách GDPT 2018 đều mở rộng mạnh phần Sinh thái học phục hồi, bảo tồn và phát triển bền vững:
 
-Ba vấn đề nóng ngay tại Việt Nam gắn trực tiếp chương học với đời sống. Thứ nhất là quản lý khai thác thủy sản bền vững tại vùng biển Việt Nam: hiểu rõ tốc độ tăng trưởng quần thể đạt cực đại tại $N = K/2$ giúp quy định kích thước mắt lưới và mùa cấm đánh bắt thay vì đánh bắt tận diệt đẩy quần thể xuống dưới kích thước tối thiểu. Thứ hai là hiện tượng **phú dưỡng** (eutrophication) tại các hồ đô thị và vùng nuôi trồng thủy sản do dư thừa phân bón chứa nitrogen và phosphorus, gây bùng phát tảo lam, suy giảm oxygen hòa tan làm cá chết hàng loạt. Thứ ba là vai trò của rừng ngập mặn Cần Giờ và vùng đệm vườn quốc gia trong hấp thụ carbon xanh (blue carbon), giảm xói lở bờ biển và bảo tồn đa dạng sinh học.
-
-### Khác biệt giữa 3 bộ sách giáo khoa GDPT 2018
-
-| Nội dung | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Sinh thái học phục hồi, bảo tồn và phát triển bền vững | Tách thành một chương lớn độc lập cuối sách gồm 3 bài rõ ràng: Sinh thái học phục hồi và bảo tồn, Phát triển bền vững, và Thực hành điều tra sinh thái. Giới thiệu khái niệm xử lý sinh học (bioremediation) và tăng cường sinh học (biological augmentation). | Lồng ghép bảo tồn đa dạng sinh học (bảo tồn tại chỗ in-situ vs chuyển chỗ ex-situ) và quản lý tài nguyên bền vững cùng khái niệm dấu chân sinh thái (ecological footprint). | Nhấn mạnh vai trò của sinh thái học trong giải quyết biến đổi khí hậu, nông nghiệp sinh thái, giảm phát thải khí nhà kính và phục hồi hệ sinh thái bị suy thoái. |
-| Cấu trúc quần xã và loài chủ chốt | Đưa rõ khái niệm **loài chủ chốt (keystone species)** bên cạnh loài ưu thế và loài đặc trưng (ví dụ rái cá biển kiểm soát cầu gai bảo vệ rừng tảo bẹ). | Phân tích định lượng độ đa dạng quần xã qua độ phong phú loài và độ nhiều tương đối; minh họa chi tiết lưới thức ăn và chuỗi thức ăn bắt đầu từ mùn bã hữu cơ. | Chú trọng so sánh hệ sinh thái tự nhiên và hệ sinh thái nhân tạo (đồng ruộng, đô thị) về nguồn năng lượng bổ sung, độ đa dạng và tính ổn định. |
-| Sinh thái học quần thể | Trình bày cụ thể hai mô hình tăng trưởng (hàm mũ chữ J và logistic chữ S), nhấn mạnh ứng dụng ước lượng kích thước quần thể bằng phương pháp bắt, đánh dấu, thả và bắt lại. | Bổ sung ví dụ đồ thị tháp tuổi và đường cong sống sót (loại I, II, III) giúp học sinh đọc hiểu sâu chiến lược sinh sản của các loài động vật. | Nhấn mạnh cơ chế tự điều chỉnh mật độ quần thể (qua cạnh tranh, dịch bệnh, di cư) và phân biệt biến động số lượng theo chu kỳ với không theo chu kỳ. |
-
-### Mục tiêu năng lực học sinh cần đạt
-
-1. Phân tích được giới hạn sinh thái, ổ sinh thái (cơ bản vs thực tế) và giải thích được nguyên nhân cạnh tranh loại trừ (nguyên lý Gause) cũng như sự phân li ổ sinh thái giúp nhiều loài chung sống.
-2. Tính toán và diễn giải được 6 đặc trưng cơ bản của quần thể (đặc biệt là phương pháp ước lượng kích thước bắt-đánh dấu-thả-bắt lại, đọc 3 dạng tháp tuổi, đọc đồ thị chữ J/S và xác định điểm khai thác bền vững $N = K/2$).
-3. Phân biệt được các nhóm loài trong quần xã (ưu thế, đặc trưng, chủ chốt, ngoại lai xâm hại), xác định đúng 7 mối quan hệ sinh thái giữa các loài và phân biệt diễn thế nguyên sinh với diễn thế thứ sinh.
-4. Phân tích thành thạo lưới thức ăn (đếm số chuỗi, xác định bậc dinh dưỡng, dự đoán biến động quần xã khi một loài biến mất hoặc tăng đột biến), đọc 3 loại tháp sinh thái và tính chuẩn hiệu suất sinh thái giữa các bậc dinh dưỡng.
-5. Giải thích được chu trình carbon, chu trình nitrogen (vai trò của 4 nhóm vi khuẩn đất), chu trình nước và đề xuất được giải pháp phục hồi, bảo tồn hệ sinh thái dựa trên cơ sở sinh thái học.
+- **Kết nối tri thức (KNTT):** Tách thành một chương lớn cuối sách (Sinh thái học phục hồi và bảo tồn, Phát triển bền vững, Thực hành điều tra sinh thái); giới thiệu xử lý sinh học (bioremediation), tăng cường sinh học (biological augmentation), **loài chủ chốt** (keystone species, ví dụ rái cá biển bảo vệ rừng tảo bẹ), hai mô hình tăng trưởng chữ J/S và ước lượng quần thể bắt-đánh dấu-thả-bắt lại.
+- **Chân trời sáng tạo (CTST):** Bổ sung tháp tuổi và đường cong sống sót (loại I, II, III), phân tích định lượng độ đa dạng quần xã qua độ phong phú loài và độ nhiều tương đối, lưới thức ăn từ mùn bã hữu cơ, bảo tồn tại chỗ (in-situ) với chuyển chỗ (ex-situ) và khái niệm dấu chân sinh thái (ecological footprint).
+- **Cánh diều (CD):** Nhấn mạnh cơ chế tự điều chỉnh mật độ quần thể, phân biệt biến động số lượng theo chu kỳ và không theo chu kỳ, so sánh hệ sinh thái tự nhiên với hệ sinh thái nhân tạo, và gắn sinh thái học với nông nghiệp sinh thái, giảm phát thải khí nhà kính.
+::
 
 ---
 
-## 2. Cây phân dạng bài tập đầy đủ
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Dạng 1. Môi trường, nhân tố sinh thái, giới hạn sinh thái và ổ sinh thái
+Mỗi dạng bài bên dưới đều giúp em chuyển đổi cách học từ "đoán bằng mắt thường" sang "công cụ định lượng chính xác" (đặc biệt là mẹo cộng đường đi trên lưới thức ăn và kiểm tra nhanh chiều sai số của phương pháp đánh dấu quần thể).
 
-- **Dạng con 1.1. Đọc đồ thị giới hạn sinh thái và dự đoán vùng phân bố địa lí của loài (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Đồ thị hình chuông biểu diễn mức độ sinh trưởng hoặc cường độ trao đổi chất theo nhiệt độ, độ mặn hoặc độ ẩm của 2 đến 4 loài sinh vật (loài rộng nhiệt vs hẹp nhiệt, loài ưa lạnh vs ưa nóng).
-  - Nguyên lý lõi: Loài có giới hạn sinh thái càng rộng đối với nhiều nhân tố thì vùng phân bố địa lí càng rộng. Giao nhau giữa các khoảng thuận lợi của nhiều loài cho biết khu vực có cạnh tranh gay gắt nhất.
-- **Dạng con 1.2. Phân tích ổ sinh thái, nguyên lý loại trừ cạnh tranh Gause và phân li ổ sinh thái (Mức độ TH, VD)**
-  - Dấu hiệu nhận biết: Thí nghiệm nuôi chung vs nuôi riêng 2 loài trùng cỏ *Paramecium aurelia* và *P. caudatum*, hoặc biểu đồ phân bố vị trí kiếm ăn của 5 loài chim chích trên cùng một tán cây vân sam.
-  - Nguyên lý lõi: Hai loài có ổ sinh thái trùng khít hoàn toàn không thể cùng tồn tại lâu dài trong một môi trường giới hạn tài nguyên; một loài sẽ loại trừ loài kia, hoặc chọn lọc tự nhiên sẽ thúc đẩy **phân li ổ sinh thái** (thu hẹp ổ sinh thái thực tế so với ổ sinh thái cơ bản) để giảm cạnh tranh.
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Giới hạn sinh thái, ổ sinh thái và phân li tài nguyên" badge="3 ví dụ"}
 
-### Dạng 2. Sinh thái học quần thể và bài toán định lượng kích thước quần thể
+### Hiểu gốc vấn đề
 
-- **Dạng con 2.1. Nhận diện 6 đặc trưng cơ bản, kiểu phân bố cá thể và tháp tuổi (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Cho hình ảnh phân bố thực tế (đàn trâu rừng, cây thông trong rừng thông, chim hải âu làm tổ đều nhau, cây gỗ trong rừng mưa nhiệt đới) hoặc 3 tháp tuổi (đáy rộng = đang phát triển; đáy và giữa gần bằng nhau = ổn định; đáy hẹp = suy thoái).
-  - Nguyên lý lõi: Phân bố **theo nhóm** là phổ biến nhất trong tự nhiên (tận dụng hiệu quả nhóm và nơi có điều kiện sống tốt). Phân bố **đồng đều** xảy ra khi môi trường đồng nhất và có **cạnh tranh gay gắt** giữa các cá thể (bảo vệ lãnh thổ). Phân bố **ngẫu nhiên** xảy ra khi môi trường đồng nhất và các cá thể không có cạnh tranh gay gắt cũng không tụ đàn.
-- **Dạng con 2.2. Ước lượng kích thước quần thể bằng phương pháp bắt, đánh dấu, thả và bắt lại (Lincoln-Petersen) (Mức độ TH, VD)**
-  - Dấu hiệu nhận biết: Lần 1 bắt và đánh dấu $M$ cá thể rồi thả về quần thể; sau khi hòa trộn đều, lần 2 bắt ngẫu nhiên $C$ cá thể thấy có $R$ cá thể mang dấu.
-  - Công thức lõi:
-    $$N = \frac{M \times C}{R}$$
-    Cần nắm rõ 4 giả định nghiệm đúng (dấu không rơi và không làm con vật dễ bị săn mồi hơn, cá thể hòa trộn ngẫu nhiên, không có sinh/tử/di cư đáng kể giữa 2 lần bắt, xác suất bị bắt như nhau) để trả lời câu hỏi Phần II về chiều sai số (ước lượng lớn hơn hay nhỏ hơn thực tế!).
-- **Dạng con 2.3. Đọc đồ thị tăng trưởng chữ J, chữ S và bài toán khai thác bền vững (Mức độ VD, VDC)**
-  - Dấu hiệu nhận biết: Đồ thị $N(t)$ theo thời gian $t$ và đồ thị tốc độ tăng trưởng tức thời $\frac{dN}{dt}$ theo kích thước quần thể $N$, hỏi thời điểm tốc độ tăng trưởng đạt cực đại hoặc sản lượng đánh bắt tối đa bền vững (MSY).
-  - Công thức lõi: Tăng trưởng hàm mũ $\frac{dN}{dt} = rN$; tăng trưởng logistic $\frac{dN}{dt} = rN\left(1 - \frac{N}{K}\right)$. Vì đồ thị $\frac{dN}{dt}$ theo $N$ là một parabol úp ngược có nghiệm $0$ và $K$, tốc độ tăng trưởng quần thể đạt cực đại tại đúng $N = \frac{K}{2}$ (lưu ý: tốc độ tăng trưởng **tính trên mỗi cá thể** $\frac{1}{N}\frac{dN}{dt} = r(1 - N/K)$ lại đạt cực đại khi $N \to 0$, giảm tuyến tính về 0 khi $N = K$!).
-- **Dạng con 2.4. Phân tích biến động số lượng cá thể theo chu kỳ và không theo chu kỳ (Mức độ TH, VD)**
-  - Dấu hiệu nhận biết: Đồ thị dao động lệch pha giữa con mồi (thỏ tuyết) và vật ăn thịt (linh miêu Canada) chu kỳ 9 đến 10 năm; đồ thị cá cơm Peru biến động theo chu kỳ El Nino 7 năm; hoặc vụ cháy rừng làm giảm đột ngột kích thước quần thể (không theo chu kỳ).
+Đừng nhầm **nơi ở** (địa chỉ nhà) với **ổ sinh thái** ("nghề nghiệp" và toàn bộ điều kiện sống của loài: ăn hạt cỡ nào, kiếm mồi ở tầng cây nào, hoạt động ban ngày hay ban đêm, chịu nhiệt độ bao nhiêu). Hai loài hoàn toàn có thể sống chung một cái cây (cùng nơi ở) nhưng không đánh nhau vì một loài bắt sâu ở ngọn cây còn loài kia bắt sâu ở gốc cây (khác ổ sinh thái).
 
-### Dạng 3. Quần xã sinh vật, quan hệ giữa các loài và diễn thế sinh thái
+Khi đọc đồ thị hình chuông biểu diễn **giới hạn sinh thái**, vùng đỉnh cao ở giữa là **khoảng thuận lợi** (sinh trưởng, sinh sản tốt nhất), hai dốc hai bên là **khoảng chống chịu** (vẫn sống nhưng bị ức chế), còn chạm trục ngang là điểm gây chết dưới và gây chết trên. Loài có khoảng giới hạn rộng ở nhiều nhân tố thường phân bố rộng khắp hơn loài hẹp. Nếu hai loài có ổ sinh thái trùng khít nhau hoàn toàn trong một môi trường hữu hạn tài nguyên, theo **nguyên lý loại trừ cạnh tranh Gause**, một loài chiếm ưu thế sẽ đẩy loài kia tới diệt vong, hoặc chọn lọc tự nhiên sẽ thúc đẩy hai loài **phân li ổ sinh thái** (thu hẹp ổ sinh thái thực tế so với ổ sinh thái cơ bản) để cùng chung sống lâu dài.
 
-- **Dạng con 3.1. Phân loại 7 mối quan hệ sinh thái giữa các loài và hiệu ứng loài chủ chốt (Mức độ NB, TH, VD)**
-  - Dấu hiệu nhận biết: Bảng ký hiệu $(+/+)$, $(+/0)$, $(+/-)$, $(-/-)$, $(0/-)$ hoặc thí nghiệm loại bỏ một loài khỏi quần xã (như thí nghiệm của Paine loại sao biển *Pisaster* khỏi bãi triều làm số loài quần xã tụt từ 15 xuống còn 1 loài vẹm độc chiếm).
-  - Nguyên lý lõi: Phân biệt **cộng sinh** ($+/+$ bắt buộc cả hai bên, như nấm và tảo trong địa y, vi khuẩn *Rhizobium* và rễ cây họ Đậu) với **hợp tác** ($+/+$ không bắt buộc, như chim sáo và trâu rừng); phân biệt **hội sinh** ($+/0$, cá ép bám cá lớn, phong lan bám thân cây gỗ) với **ký sinh** ($+/-$, cây tơ hồng hút nhựa cây chủ) và **ức chế cảm nhiễm** ($0/-$, tảo giáp nở hoa tiết độc gây chết cá).
-- **Dạng con 3.2. Phân biệt diễn thế nguyên sinh và diễn thế thứ sinh (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Diễn thế trên bãi tro núi lửa mới, đảo san hô mới nổi (nguyên sinh: khởi đầu từ môi trường chưa có sinh vật, kết thúc bằng quần xã đỉnh cực) vs diễn thế trên nương rẫy bỏ hoang, rừng bị cháy hoặc hồ bị lấp dần (thứ sinh: khởi đầu trên môi trường đã từng có quần xã sinh vật tồn tại, có thể phục hồi về đỉnh cực hoặc suy thoái nếu bị tác động tiêu cực liên tục).
+#### Ví dụ 1 (Khởi động - Dễ)
 
-### Dạng 4. Hệ sinh thái, lưới thức ăn, hiệu suất sinh thái và chu trình sinh địa hóa
+**Bài toán.** Theo dõi ảnh hưởng của nhiệt độ lên mức độ sinh trưởng của hai loài cá:
+- Loài cá Rô phi Việt Nam: chết ở dưới $5{,}6^\circ\text{C}$ và trên $42^\circ\text{C}$; phát triển thuận lợi nhất từ $20^\circ\text{C}$ đến $35^\circ\text{C}$.
+- Loài cá Hồi vân: giới hạn sinh thái về nhiệt độ từ $0^\circ\text{C}$ đến $24^\circ\text{C}$; thuận lợi nhất từ $10^\circ\text{C}$ đến $18^\circ\text{C}$.
 
-- **Dạng con 4.1. Đếm số chuỗi thức ăn, xác định bậc dinh dưỡng và dự đoán biến động lưới thức ăn (Mức độ TH, VD, VDC)**
-  - Dấu hiệu nhận biết: Sơ đồ lưới thức ăn gồm 7 đến 12 loài nối bằng mũi tên có hướng (từ thức ăn đến sinh vật tiêu thụ).
-  - Nguyên lý lõi:
-    - Chú ý phân biệt **Bậc dinh dưỡng** (Sinh vật sản xuất = bậc 1, SV tiêu thụ bậc 1 = bậc dinh dưỡng cấp 2, SV tiêu thụ bậc 2 = bậc dinh dưỡng cấp 3) với **Sinh vật tiêu thụ bậc $k$**! Một loài ăn tạp có thể thuộc **nhiều bậc dinh dưỡng khác nhau** trong cùng một lưới thức ăn.
-    - Để đếm chính xác không sót chuỗi thức ăn trong lưới phức tạp: áp dụng quy hoạch động cộng số đường đi ngay tại mỗi nút từ sinh vật sản xuất (gán bằng 1) đi xuôi theo chiều mũi tên đến sinh vật đỉnh bảng!
-- **Dạng con 4.2. Tính hiệu suất sinh thái, đọc 3 dạng tháp sinh thái và hiện tượng khuếch đại sinh học (Mức độ TH, VD)**
-  - Dấu hiệu nhận biết: Cho năng lượng tích lũy ở từng bậc dinh dưỡng (kcal hoặc $\text{kJ}/\text{m}^2/\text{năm}$), yêu cầu tính hiệu suất sinh thái $H = \frac{E_{n+1}}{E_n} \times 100\%$, hoặc cho nồng độ thuốc trừ sâu DDT / thủy ngân tích tụ tăng vọt ở loài ăn thịt đầu bảng (khuếch đại sinh học).
-  - Nguyên lý lõi: **Tháp năng lượng** luôn có đáy rộng, đỉnh nhọn (không bao giờ bị đảo ngược). **Tháp số lượng** có thể đảo ngược (1 cây gỗ lớn nuôi hàng nghìn sâu ăn lá). **Tháp sinh khối** có thể đảo ngược ở hệ sinh thái thủy sinh (sinh khối thực vật phù du đo tại một thời điểm nhỏ hơn sinh khối động vật phù du ăn chúng, vì thực vật phù du có chu kỳ sống cực ngắn và tốc độ sinh sản rất nhanh!).
-- **Dạng con 4.3. Phân tích chu trình Carbon, chu trình Nitrogen và các vấn đề môi trường (Mức độ TH, VD)**
-  - Dấu hiệu nhận biết: Sơ đồ chu trình Nitrogen thiếu tên 4 nhóm vi khuẩn đất (cố định đạm $\text{N}_2 \to \text{NH}_4^+$, amon hóa, nitrat hóa $\text{NH}_4^+ \to \text{NO}_2^- \to \text{NO}_3^-$, phản nitrat hóa $\text{NO}_3^- \to \text{N}_2$ trong đất yếm khí làm mất đạm) hoặc sơ đồ chu trình Carbon gắn hiệu ứng nhà kính.
+Hãy xác định loài nào có giới hạn nhiệt rộng hơn, loài nào chịu nóng tốt hơn, và khoảng nhiệt độ mà cả hai loài có thể cùng tồn tại được nếu thả chung vào một hồ nước thực nghiệm.
 
----
+:::step-walkthrough
+::step{number="1" title="So sánh biên độ giới hạn sinh thái"}
+- Độ rộng giới hạn nhiệt của cá Rô phi: $42 - 5{,}6 = 36{,}4^\circ\text{C}$.
+- Độ rộng giới hạn nhiệt của cá Hồi vân: $24 - 0 = 24^\circ\text{C}$.
+Vậy cá Rô phi rộng nhiệt hơn ($36{,}4^\circ\text{C} > 24^\circ\text{C}$) và có điểm gây chết trên cao hơn ($42^\circ\text{C} > 24^\circ\text{C}$) nên chịu nóng tốt hơn.
+::
+::step{number="2" title="Tìm khoảng giao nhau giữa hai giới hạn sinh thái"}
+Lấy giao hai đoạn $[5{,}6; 42]$ và $[0; 24]$ ta được $[5{,}6; 24]^\circ\text{C}$ (trên $5{,}6^\circ\text{C}$ và dưới $24^\circ\text{C}$). Tuy nhiên trong khoảng này, từ $10^\circ\text{C}$ đến $18^\circ\text{C}$ cá Hồi đang ở vùng thuận lợi còn Rô phi bị ức chế lạnh; ngược lại từ $20^\circ\text{C}$ đến $24^\circ\text{C}$ Rô phi thuận lợi còn Hồi bị ức chế nóng.
+::
+:::
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-### Bài toán điển hình (Đếm lưới thức ăn phức tạp + Phân tích hiệu ứng dây chuyền và ước lượng kích thước quần thể, chuẩn Phần II và III THPT 2025)
+**Bài toán.** Trên cùng một cây vân sam trong rừng ôn đới, nhà sinh thái học Robert MacArthur ghi nhận $5$ loài chim chích cùng săn bắt côn trùng để nuôi con. Thay vì tranh giành hỗn loạn, loài 1 chủ yếu kiếm ăn ở ngọn cây và chóp cành ngoài; loài 2 kiếm ăn ở tầng giữa phía ngoài tán; loài 3 kiếm ăn ở tầng giữa sát thân; loài 4 kiếm ăn ở tầng dưới tán; loài 5 tìm sâu bọ trên các cành khô sát gốc. Giải thích cơ chế sinh thái học giúp cả $5$ loài chim chích cùng chung sống ổn định trên cùng một cây và dự đoán điều gì xảy ra nếu loại bỏ hoàn toàn loài 2 khỏi khu rừng.
 
-**Bài toán 1 (Lưới thức ăn có 9 loài).** Xét một lưới thức ăn trên đồng cỏ gồm các mối quan hệ:
+:::step-walkthrough
+::step{number="1" title="Giải thích hiện tượng phân li ổ sinh thái"}
+Cả $5$ loài có chung nơi ở (cây vân sam) và cùng ăn côn trùng, nên **ổ sinh thái cơ bản** (tiềm năng) của chúng chồng lấn nhau rất nhiều. Nhờ chọn lọc tự nhiên qua thời gian dài, mỗi loài thu hẹp vị trí kiếm ăn vào một tầng tán riêng biệt gọi là **ổ sinh thái thực tế**, qua đó giảm thiểu sự cạnh tranh trực tiếp và tuân thủ nguyên lý chung sống hòa bình bằng **phân li ổ sinh thái**.
+::
+::step{number="2" title="Dự đoán khi loại bỏ loài 2 (mở rộng ổ sinh thái thực tế)"}
+Khi đối thủ cạnh tranh là loài 2 biến mất, lượng côn trùng ở tầng giữa phía ngoài tán trở nên dư dả. Các loài kề cận như loài 1 và loài 3 sẽ mở rộng vùng kiếm ăn lấn sang phần tán giữa phía ngoài vốn từng bị loài 2 chiếm giữ (**giải phóng cạnh tranh**).
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Thí nghiệm nuôi chung hai loài trùng cỏ *Paramecium aurelia* và *P. caudatum* của Gause chứng minh điều gì?"}
+Khi nuôi riêng với cùng lượng vi khuẩn thức ăn, cả hai loài đều tăng trưởng tốt theo đường chữ S. Nhưng khi nuôi chung trong cùng một bình, *P. aurelia* sinh sản nhanh và sử dụng thức ăn hiệu quả hơn đã đẩy mật độ *P. caudatum* tụt về $0$, chứng minh hai loài có ổ sinh thái trùng khít hoàn toàn không thể cùng tồn tại bền vững trong một môi trường giới hạn tài nguyên.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một thí nghiệm kinh điển nghiên cứu hai loài hà biển sống bám trên vách đá ven triều: loài hà nhỏ *Chthamalus* (C) và loài hà lớn *Balanus* (B).
+- Vách đá chia từ trên cao (mực triều cao, thường xuyên phơi nắng khô hạn) xuống dưới thấp (mực triều thấp, ẩm ướt).
+- Khi quan sát tự nhiên (có cả hai loài), loài C chỉ phân bố ở dải đá trên cao, loài B chỉ phân bố ở dải đá bên dưới.
+- Khi nhà nghiên cứu cạo bỏ toàn bộ loài B ở dải đá dưới, loài C nhanh chóng lan xuống sinh sống dày đặc ở cả dải đá dưới. Ngược lại, khi cạo bỏ loài C ở dải đá trên, loài B vẫn không thể bò lên dải đá trên mà chết khô.
+
+Hãy phân tách **ổ sinh thái cơ bản** và **ổ sinh thái thực tế** của từng loài theo độ cao mực triều, đồng thời chỉ rõ nhân tố nào (vô sinh hay hữu sinh) quyết định ranh giới trên và ranh giới dưới của mỗi loài.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đọc trực tiếp thí nghiệm loại trừ từng phía"}
+1. **Với loài hà nhỏ C (*Chthamalus*):**
+   - Khi vắng mặt đối thủ B, C sống được từ dải trên xuống tận dải dưới $\implies$ **Ổ sinh thái cơ bản** của C bao phủ toàn bộ vách đá (từ cao xuống thấp).
+   - Khi có mặt B, B lớn nhanh hơn nên đè bẹp và đẩy C ra khỏi dải dưới $\implies$ **Ổ sinh thái thực tế** của C bị thu hẹp chỉ còn dải trên cao.
+   - Ranh giới **trên** của C do nhân tố **vô sinh** (giới hạn chịu hạn) quyết định; ranh giới **dưới** của C do nhân tố **hữu sinh** (cạnh tranh loại trừ từ loài B) quyết định.
+2. **Với loài hà lớn B (*Balanus*):**
+   - Dù đã xóa sạch C ở dải trên, B vẫn chết khô khi lên cao $\implies$ Cả ổ sinh thái cơ bản lẫn ổ sinh thái thực tế của B đều chỉ giới hạn ở dải dưới.
+   - Ranh giới **trên** của B bị chặn đứng bởi nhân tố **vô sinh** (không chịu được khô hạn lúc thủy triều rút).
+::
+::method-tab{title="Góc nhìn 2: Tóm tắt bằng sơ đồ khoảng đối chiếu 2 tầng"}
+Ta tóm gọn thí nghiệm thành ma trận 2 nhân tố chặn:
+- **Dải trên (khô hạn):** Loài C chịu được (nhờ vỏ khép giữ ẩm tốt), Loài B chết (bị chặn bởi nhân tố vật lí vô sinh).
+- **Dải dưới (ẩm ướt, thuận lợi cho cả hai):** Cả hai cùng muốn sống nhưng Loài B thắng thế về cơ học (tách vỏ C khỏi đá), nên nhân tố sinh học (cạnh tranh) loại trừ C khỏi dải dưới.
+Đây là mẫu câu Đúng/Sai thực nghiệm rất hay xuất hiện trong đề thi THPT 2025 và HSA.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Sinh thái học quần thể và ước lượng kích thước" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Trong 6 đặc trưng cơ bản của quần thể, hai công cụ định lượng em hay gặp nhất là **ước lượng kích thước bằng phương pháp bắt, đánh dấu, thả và bắt lại (Lincoln-Petersen)** và **đọc đồ thị tăng trưởng logistic chữ S**.
+
+1. **Phương pháp bắt, đánh dấu, thả và bắt lại (dùng cho động vật di động nhanh như cá, chuột, chim):** Lần 1 bắt $M$ cá thể, gắn dấu rồi thả về hòa trộn đều vào quần thể có kích thước thật $N$. Khi đó tỷ lệ cá thể mang dấu trong cả quần thể là $\frac{M}{N}$. Lần 2 bắt ngẫu nhiên $C$ cá thể thấy có $R$ cá thể mang dấu. Nếu mẫu bắt ngẫu nhiên đại diện chuẩn cho quần thể thì hai tỷ lệ bằng nhau:
+   $$\frac{M}{N} = \frac{R}{C} \implies \hat{N} = \frac{M \cdot C}{R}.$$
+   Mọi sai lệch làm $R$ **nhỏ hơn** bình thường (dấu bị rụng, con mang dấu dễ bị kẻ thù ăn mất, hoặc thêm cá thể mới sinh/nhập cư không mang dấu) đều làm mẫu số bé đi và đẩy ước lượng $\hat{N}$ **cao hơn thực tế**! Ngược lại, nếu $R$ **lớn hơn** bình thường (con vật thích mồi bẫy quay lại lần 2 hoặc không kịp tản đi) thì $\hat{N}$ **thấp hơn thực tế**.
+
+2. **Đồ thị tăng trưởng logistic chữ S ($\frac{dN}{dt} = rN\left(1 - \frac{N}{K}\right)$):**
+   Đây là một hàm bậc hai úp ngược theo $N$ có hai nghiệm tại $N = 0$ và $N = K$. Đỉnh parabol nằm chính giữa hai nghiệm, tức là tại **$N = \frac{K}{2}$**, tốc độ tăng trưởng của cả quần thể đạt **cực đại** (nếu khai thác thủy sản giữ mật độ quần thể quanh $\frac{K}{2}$, đàn cá phục hồi nhanh nhất cho sản lượng bền vững tối đa). Lưu ý phân biệt với **tốc độ tăng trưởng bình quân trên mỗi cá thể** $\frac{1}{N}\frac{dN}{dt} = r\left(1 - \frac{N}{K}\right)$: đại lượng này giảm thẳng từ $r$ về $0$, đạt lớn nhất khi quần thể còn thưa thớt nhất ($N$ nhỏ nhất).
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Để ước lượng số lượng cá rô đồng trong một ao nuôi tự nhiên lớn, nhóm nghiên cứu thực hiện đánh bắt $2$ lần:
+- Lần 1: Bắt được $60$ con cá rô đồng, gắn thẻ nhựa nhỏ không ảnh hưởng tới bơi lội rồi thả lại xuống ao.
+- Lần 2 (sau 3 ngày cho cá hòa trộn đều): Bắt ngẫu nhiên $80$ con cá rô đồng, đếm thấy có $12$ con mang thẻ nhựa.
+Tính kích thước quần thể cá rô đồng trong ao và cho biết nếu hồ có diện tích mặt nước $2000\text{ m}^2$ thì mật độ trung bình là bao nhiêu con trên $100\text{ m}^2$?
+
+:::step-walkthrough
+::step{number="1" title="Áp dụng công thức Lincoln-Petersen"}
+Ta có $M = 60$, $C = 80$, $R = 12$.
+Kích thước ước lượng của quần thể cá trong ao là:
+$$\hat{N} = \frac{M \times C}{R} = \frac{60 \times 80}{12} = 400\text{ cá thể.}$$
+::
+::step{number="2" title="Tính mật độ cá thể trên đơn vị diện tích"}
+Mật độ cá trên $1\text{ m}^2$ là $\frac{400}{2000} = 0{,}2\text{ con/m}^2$.
+Vậy trên mỗi $100\text{ m}^2$ mặt nước có trung bình $0{,}2 \times 100 = 20$ con cá rô đồng.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một quần thể cá trích ở vùng biển vịnh có sức chứa tối đa của môi trường là $K = 800000$ cá thể và tăng trưởng theo mô hình logistic $\frac{dN}{dt} = rN\left(1 - \frac{N}{K}\right)$ với tốc độ tăng trưởng nội tại $r = 0{,}4\text{ /năm}$.
+1. Quần thể có tốc độ tăng trưởng số lượng cá thể ($\frac{dN}{dt}$) nhanh nhất tại kích thước $N$ bằng bao nhiêu, và tốc độ tối đa mỗi năm là bao nhiêu con?
+2. So sánh hai phương án khai thác: giữ quần thể ở mức $N = 400000$ con so với đánh bắt xuống mức $N = 100000$ con (tính tốc độ sinh trưởng $\frac{dN}{dt}$ ở từng mức).
+
+:::step-walkthrough
+::step{number="1" title="Tìm điểm tăng trưởng cực đại N = K/2"}
+Vì parabol $\frac{dN}{dt} = rN\left(1 - \frac{N}{K}\right)$ đạt đỉnh tại trung điểm $N = \frac{K}{2}$, kích thước tối ưu là:
+$$N_{\text{tối ưu}} = \frac{800000}{2} = 400000\text{ cá thể.}$$
+Tốc độ tăng trưởng cực đại mỗi năm tại điểm này là:
+$$\left(\frac{dN}{dt}\right)_{\max} = 0{,}4 \times 400000 \times \left(1 - \frac{400000}{800000}\right) = 80000\text{ con/năm.}$$
+::
+::step{number="2" title="So sánh với khi đánh bắt quá mức xuống 100000 con"}
+Nếu đánh bắt quá mức kéo đàn xuống $N = 100000$ con, tốc độ phục hồi mỗi năm tụt xuống chỉ còn:
+$$\frac{dN}{dt} = 0{,}4 \times 100000 \times \left(1 - \frac{100000}{800000}\right) = 35000\text{ con/năm}$$
+(chưa bằng một nửa sản lượng bền vững tối đa $80000$ con/năm!). Vì vậy quản lý ngư trường luôn hướng tới giữ đàn quanh $K/2$ thay vì đánh bắt tận diệt.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại thời điểm $N = 100000$ con và $N = 400000$ con, ở đâu mỗi con cá cái sinh sản bình quân tốt hơn (tính trên 1 cá thể)?"}
+Tốc độ tăng trưởng bình quân trên mỗi cá thể $\frac{1}{N}\frac{dN}{dt} = r\left(1 - \frac{N}{K}\right)$ đạt $0{,}4 \times \frac{7}{8} = 0{,}35$ tại $N = 100000$ (cao hơn mức $0{,}4 \times \frac{1}{2} = 0{,}20$ tại $N = 400000$). Một cá thể ở vùng thưa dễ kiếm ăn hơn, nhưng vì tổng số bố mẹ quá ít nên tổng sản lượng cả đàn vẫn thấp!
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Trong một đợt khảo sát chuột đồng bằng phương pháp bắt, đánh dấu, thả và bắt lại trên một cánh đồng lúa khép kín có kích thước thực tế là $N_{\text{thật}} = 500$ con: lần 1 người ta bắt và đánh dấu $M = 100$ con bằng sơn trắng ở lưng rồi thả ra; $5$ ngày sau bắt lại ngẫu nhiên $C = 100$ con. Hãy đánh giá kết quả ước lượng $\hat{N}$ so với $500$ trong $3$ tình huống sai lệch thực nghiệm độc lập sau:
+- Tình huống A: Lớp sơn trắng quá nổi bật khiến chim cú săn bắt riêng những con chuột mang dấu nhiều hơn chuột thường, làm mất $40\%$ số chuột mang dấu trước lần bắt thứ 2.
+- Tình huống B: Mồi bẫy lần 1 quá ngon khiến các con chuột từng bị bắt trở nên "nghiện bẫy", dễ chui vào bẫy lần 2 gấp đôi chuột bình thường.
+- Tình huống C: Giữa lần 1 và lần 2 có thêm $100$ con chuột non mới rời hang không mang dấu tham gia vào quần thể kiếm ăn (tổng quần thể thực tăng lên $600$).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Phân tích định tính ảnh hưởng lên mẫu số R"}
+Nhìn vào công thức $\hat{N} = \frac{M \cdot C}{R}$ ($M, C$ cố định):
+- **Tình huống A (Sơn nổi bật làm chết bớt chuột có dấu):** Số chuột mang dấu còn lại trong quần thể giảm chỉ còn $60$ con, nên trong $100$ con bắt ở lần 2 số con có dấu $R$ bị giảm xuống giả tạo (chỉ khoảng $60/500 \times 100 \approx 12$ thay vì $20$). Mẫu số $R$ nhỏ đi đẩy $\hat{N}$ **CAO HƠN thực tế** ($500$).
+- **Tình huống B (Nghiện bẫy):** Chuột có dấu chui vào bẫy nhiều hơn hẳn tỷ lệ ngẫu nhiên $\implies R$ bị thổi phồng lớn hơn $20$. Mẫu số $R$ lớn lên kéo $\hat{N}$ **THẤP HƠN thực tế** ($500$).
+- **Tình huống C (Thêm cá thể mới không mang dấu):** Tỷ lệ chuột mang dấu thực tế bị pha loãng từ $\frac{100}{500} = 20\%$ xuống $\frac{100}{600} \approx 16{,}7\% \implies R \approx 16{,}7 < 20$, nên $\hat{N}$ cho ra khoảng $600$, **CAO HƠN** kích thước ban đầu $500$ (nhưng phản ánh kích thước mới sau nhập cư/sinh mới).
+::
+::method-tab{title="Góc nhìn 2: Thử số cụ thể trong 5 giây để chống nhầm chiều"}
+Nếu trong phòng thi bị rối chiều tăng giảm của phân số, hãy thay ngay con số lý tưởng ban đầu $R_{\text{chuẩn}} = \frac{100 \times 100}{500} = 20$:
+- Tình huống A: mất $40\%$ dấu $\implies$ chọn đại $R$ giảm $40\%$ còn $12 \implies \hat{N} = \frac{100 \times 100}{12} \approx 833 > 500$ (cao hơn!).
+- Tình huống B: dễ bắt lại hơn $\implies$ tăng thử $R$ lên $30 \implies \hat{N} = \frac{100 \times 100}{30} \approx 333 < 500$ (thấp hơn!).
+- Tình huống C: bị pha loãng $\implies R$ tụt còn khoảng $16{,}7 \implies \hat{N} \approx 600 > 500$.
+Thay số nhỏ mất 5 giây nhưng triệt tiêu $100\%$ lỗi suy luận ngược dấu.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Quần xã sinh vật, quan hệ giữa các loài và diễn thế" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi hai loài sống chung trong quần xã, hãy đặt dấu `+` (có lợi), `-` (có hại) hoặc `0` (không ảnh hưởng) cho từng bên để không bao giờ nhầm giữa **7 mối quan hệ sinh thái**:
+- **Nhóm hỗ trợ (không bên nào hại):**
+  - **Cộng sinh (`+ / +` bắt buộc):** Hai bên gắn bó chặt chẽ, tách nhau ra là cùng chết hoặc mất khả năng sinh sống (nấm và tảo trong địa y; vi khuẩn *Rhizobium* trong nốt sần rễ cây họ Đậu; kiến và gai cây keo).
+  - **Hợp tác (`+ / +` không bắt buộc):** Cả hai cùng có lợi nhưng tách ra vẫn sống độc lập được (chim sáo đậu lưng trâu ăn ve bét; chim mỏ đỏ và tê giác).
+  - **Hội sinh (`+ / 0`):** Một bên có lợi, bên kia chẳng lợi chẳng hại gì (cá ép bám thân cá mập để đi nhờ và nhặt thức ăn thừa; phong lan bám trên vỏ thân cây gỗ lớn để đón ánh sáng mà không hút nhựa cây).
+- **Nhóm đối kháng (ít nhất một bên bị hại):**
+  - **Cạnh tranh (`- / -`):** Hai loài cùng giành một nguồn tài nguyên giới hạn nên cả hai đều bị thiệt hại (lúa và cỏ dại trong ruộng; cừu và thỏ trên đồng cỏ).
+  - **Vật ăn thịt và con mồi (`+ / -`)** & **Ký sinh và vật chủ (`+ / -`):** Kẻ ăn thịt thường giết chết con mồi ngay để ăn, còn vật ký sinh sống bám lâu dài trên/trong cơ thể vật chủ (giun đũa, dây tơ hồng hút nhựa cây). Riêng cây tầm gửi có lá xanh tự quang hợp được nhưng hút nước, muối khoáng từ mạch gỗ cây chủ gọi là **bán ký sinh**.
+  - **Ức chế cảm nhiễm (`0 / -`):** Một loài vô tình tiết chất độc vào môi trường làm hại loài khác mà bản thân nó chẳng ăn hay hưởng lợi trực tiếp từ loài kia (tảo giáp nở hoa gây thủy triều đỏ làm chết hàng loạt cá tôm; cây tỏi tiết chất ức chế vi sinh vật xung quanh).
+
+Còn **diễn thế sinh thái**: hễ thấy xuất phát từ nơi **trắng trơn chưa từng có sinh vật** (bãi đá núi lửa mới nguội, đảo san hô mới nổi, bãi cát bồi mới) $\implies$ **diễn thế nguyên sinh**. Hễ xuất phát từ nơi **đã từng có một quần xã sinh vật trước đó** nhưng bị phá hủy hoặc bỏ hoang (nương rẫy bỏ hoang, rừng cháy, ao hồ bị lấp dần) $\implies$ **diễn thế thứ sinh**.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Xác định tên mối quan hệ sinh thái cho từng cặp loài thực tế sau:
+1. Cây phong lan bám trên cành cao của cây gỗ lớn trong rừng mưa nhiệt đới.
+2. Dây tơ hồng bám quấn thân cây cúc tần, đâm giác mút vào mạch rây hút chất hữu cơ.
+3. Vi khuẩn cố định đạm *Rhizobium* sống trong nốt sần rễ cây họ Đậu.
+4. Vi khuẩn lam và tảo giáp phát triển quá mức (nở hoa) tiết độc tố làm cá trong hồ chết hàng loạt.
+
+:::step-walkthrough
+::step{number="1" title="Gắn cặp dấu lợi/hại cho hai bên"}
+- Cặp 1 (Phong lan và cây gỗ lớn): Phong lan có chỗ bám cao đón sáng (`+`), cây gỗ không bị hút nhựa và không ảnh hưởng đáng kể (`0`) $\implies$ **Hội sinh** (`+ / 0`).
+- Cặp 2 (Tơ hồng và cúc tần): Tơ hồng không có diệp lục, hút chất dinh dưỡng nuôi sống mình (`+`), làm cây cúc tần suy kiệt (`-`) $\implies$ **Ký sinh** (`+ / -`).
+::
+::step{number="2" title="Chốt hai cặp còn lại"}
+- Cặp 3 (*Rhizobium* và cây họ Đậu): Vi khuẩn cung cấp đạm cho cây (`+`), cây cung cấp đường và nơi ở yếm khí cho vi khuẩn (`+`), gắn kết chặt chẽ bắt buộc $\implies$ **Cộng sinh** (`+ / +`).
+- Cặp 4 (Tảo độc nở hoa và cá): Tảo tiết chất thải/độc tố trong lúc phát triển làm hại chết cá (`-`), bản thân tảo không ăn cá (`0`) $\implies$ **Ức chế cảm nhiễm** (`0 / -`).
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Tại một vùng rừng khộp Tây Nguyên bị cháy rụi sau mùa khô, người ta quan sát quá trình phục hồi thảm thực vật qua 4 giai đoạn nối tiếp nhau trong 50 năm: (A) Cây bụi và cây gỗ nhỏ ưa sáng; (B) Cỏ một năm và cây thân thảo; (C) Rừng khộp cây gỗ lớn ổn định; (D) Đất trống phủ lớp tro than còn sót hạt giống và chồi gốc. Hãy sắp xếp đúng trật tự diễn thế, gọi tên loại diễn thế và giải thích vì sao loài cây gỗ lớn (C) không thể mọc lấn át ngay từ đầu mà phải đợi sau giai đoạn (B) và (A).
+
+:::step-walkthrough
+::step{number="1" title="Sắp xếp trật tự và định danh diễn thế"}
+Trật tự thời gian đúng là: **(D) Đất trống còn hạt giống, chồi gốc $\to$ (B) Cỏ và thân thảo $\to$ (A) Cây bụi, gỗ nhỏ ưa sáng $\to$ (C) Rừng gỗ lớn ổn định**.
+Vì môi trường khởi đầu là khu rừng bị cháy vẫn còn đất, mùn và hạt giống/mầm sinh vật sót lại từ quần xã cũ, đây là **diễn thế thứ sinh**.
+::
+::step{number="2" title="Giải thích vai trò cải tạo môi trường của các quần xã tiên phong"}
+Ngay sau cháy, đất trống trơ ánh nắng gay gắt, khô hạn và nghèo mùn. Cỏ thân thảo và cây bụi ưa sáng chịu nắng tốt mọc lên trước giúp che phủ giữ ẩm đất, rụng lá tạo mùn dinh dưỡng và giảm xói mòn. Chỉ khi điều kiện tiểu khí hậu và đất được cải tạo đủ ẩm và giàu mùn, cây mầm gỗ lớn (vốn chịu bóng ở giai đoạn cây con) mới nảy mầm sống sót và vươn lên tạo tán rừng đỉnh cực (C).
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Khi chuyển đổi đất rừng tự nhiên thành nương rẫy rồi bỏ hoang và bị xói mòn trơ sỏi đá, diễn thế thứ sinh có bắt buộc quay về rừng đỉnh cực ban đầu không?"}
+Không bắt buộc! Diễn thế thứ sinh có hai kết quả: hoặc phục hồi tạo thành quần xã tương đối ổn định (nếu đất còn khả năng phục hồi và không bị tàn phá lặp lại), hoặc suy thoái dần thành quần xã nghèo nàn (trảng cỏ khô, đất xói mòn) nếu chịu tác động tiêu cực liên tục.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Trong nghiên cứu bãi triều đá ven biển Thái Bình Dương của nhà sinh thái học Robert Paine, quần xã có $15$ loài động vật không xương sống, trong đó sao biển *Pisaster ochraceus* ăn thịt nhiều loài khác nhau (đặc biệt là loài vẹm *Mytilus californianus*). Khi ông loại bỏ hoàn toàn sao biển *Pisaster* khỏi một khu vực thí nghiệm (khu A) trong vài năm, số loài trong khu A tụt thảm hại từ $15$ loài xuống chỉ còn duy nhất $1$ loài vẹm *Mytilus* phủ kín toàn bộ mặt đá. Trong khi đó ở khu đối chứng giữ nguyên sao biển (khu B), cả $15$ loài vẫn chung sống ổn định.
+1. Sao biển *Pisaster* đóng vai trò nhóm loài nào trong quần xã và vì sao sinh khối của nó tuy nhỏ nhưng lại kiểm soát được cả quần xã?
+2. Nếu một loài ngoại lai cạnh tranh mạnh hơn cả vẹm xâm nhập vào khu A thì số loài có tự tăng lại $15$ không? Giải thích.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Phân tích vai trò Loài chủ chốt (Keystone species)"}
+1. Sao biển *Pisaster* là **loài chủ chốt** (keystone species): dù số lượng hay sinh khối không lớn bằng loài ưu thế, nhưng nhờ vị trí kiểm soát vật ăn thịt đầu bảng, nó giữ vai trò then chốt duy trì cấu trúc và độ đa dạng của cả quần xã.
+2. Tại sao bỏ sao biển lại làm mất 14 loài kia? Loài vẹm *Mytilus* là kẻ cạnh tranh không gian siêu hạng trên mặt đá. Khi có sao biển, sao biển ăn bớt vẹm (kìm mật độ vẹm xuống thấp), nhường mặt đá trống cho 13 loài rong, hà, ốc khác bám vào. Khi bỏ sao biển, vẹm bùng phát độc chiếm hết mặt đá, **cạnh tranh loại trừ** $14$ loài còn lại.
+3. Nếu một loài ngoại lai cạnh tranh còn dữ dội hơn cả vẹm xâm nhập khu A, loài ngoại lai đó chỉ thay thế vẹm để tiếp tục độc chiếm mặt đá, thậm chí làm giảm đa dạng sâu hơn chứ không thể đóng vai trò kìm hãm cân bằng nhiều loài như vật ăn thịt sao biển.
+::
+::method-tab{title="Góc nhìn 2: Phân biệt Loài ưu thế, Loài đặc trưng và Loài chủ chốt"}
+Nhiều học sinh hay nhầm 3 khái niệm này trong đề mới GDPT 2018:
+- **Loài ưu thế:** Số lượng nhiều nhất, sinh khối lớn nhất, hoạt động mạnh nhất (ví dụ cây tràm trong rừng U Minh, hay loài vẹm sau khi mất sao biển).
+- **Loài đặc trưng:** Chỉ có ở một quần xã nhất định hoặc có số lượng nổi bật đặc trưng cho vùng đó (ví dụ sao la ở rừng Trường Sơn, sếu đầu đỏ ở Tràm Chim).
+- **Loài chủ chốt:** Có thể sinh khối rất nhỏ nhưng mất đi là kéo sụp cấu trúc và độ đa dạng toàn quần xã (ví dụ sao biển *Pisaster*, rái cá biển ăn cầu gai để bảo vệ rừng tảo bẹ).
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Lưới thức ăn, tháp sinh thái và chu trình sinh địa hóa" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Một lưới thức ăn có $8$ đến $12$ loài với hàng chục mũi tên chéo nhau là nơi học sinh mất điểm nhiều nhất ở Phần III vì đếm bằng mắt thường rất dễ bỏ sót $1$ hoặc $2$ chuỗi. Thay vì ngồi viết tay từng chuỗi rồi đếm lại, em hãy dùng **thuật toán cộng số đường đi xuôi theo mũi tên (DAG)**:
+- Gán cho mỗi **sinh vật sản xuất** giá trị bằng `1`.
+- Lần lượt đi xuôi theo chiều mũi tên tới từng loài tiếp theo: giá trị tại loài $X$ bằng **tổng giá trị của tất cả các loài có mũi tên trỏ trực tiếp vào $X$**.
+- Tổng số chuỗi thức ăn của cả lưới bằng tổng giá trị của các **loài đỉnh bảng** (những loài không có mũi tên nào đi ra nữa).
+
+Ngoài ra, nhớ phân biệt cực kỳ cẩn thận hai cách gọi bậc trong chuỗi thức ăn: **Sinh vật sản xuất = Bậc dinh dưỡng cấp 1**, nên **Sinh vật tiêu thụ bậc 1 = Bậc dinh dưỡng cấp 2**, và **Sinh vật tiêu thụ bậc $k$ = Bậc dinh dưỡng cấp $k + 1$** (luôn lệch đúng $1$ bậc!).
+
+Về **tháp sinh thái** và **chu trình Nitrogen**:
+- **Tháp năng lượng** luôn có đáy rộng, đỉnh nhọn (không bao giờ đảo ngược do hao hụt khoảng $90\%$ mỗi bậc). Ngược lại, **tháp số lượng** (1 cây gỗ nuôi hàng nghìn con sâu) và **tháp sinh khối ở hệ thủy sinh** (tảo phù du có vòng đời ngắn, sinh sản cực nhanh nên khối lượng đo tức thời nhỏ hơn động vật phù du ăn chúng) đều có thể bị đảo ngược.
+- Trong chu trình Nitrogen: vi khuẩn **cố định đạm** ($\text{N}_2 \to \text{NH}_4^+$), **amon hóa** và **nitrat hóa** ($\text{NH}_4^+ \to \text{NO}_2^- \to \text{NO}_3^-$) làm **tăng** nguồn đạm cây hấp thụ được (hoạt động mạnh khi đất tơi xốp đủ $\text{O}_2$); ngược lại, vi khuẩn **phản nitrat hóa** ($\text{NO}_3^- \to \text{N}_2$) hoạt động trong đất bí, ngập úng thiếu $\text{O}_2$ gây **mất đạm cho đất**.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Trong một hệ sinh thái đồng ruộng, người ta đo được năng lượng tích lũy ở các bậc dinh dưỡng trong $1$ năm như sau:
+- Bậc dinh dưỡng cấp 1 (Lúa): $1\,000\,000\text{ kcal/m}^2/\text{năm}$.
+- Bậc dinh dưỡng cấp 2 (Sâu ăn lá lúa): $110\,000\text{ kcal/m}^2/\text{năm}$.
+- Bậc dinh dưỡng cấp 3 (Ếch đồng): $12\,100\text{ kcal/m}^2/\text{năm}$.
+- Bậc dinh dưỡng cấp 4 (Rắn hổ mang): $1\,089\text{ kcal/m}^2/\text{năm}$.
+
+Hãy tính: (1) Hiệu suất sinh thái giữa bậc 2 và bậc 1, giữa bậc 4 và bậc 3; (2) Hiệu suất sinh thái tổng cộng từ bậc 1 lên bậc 3; (3) Rắn hổ mang là sinh vật tiêu thụ bậc mấy?
+
+:::step-walkthrough
+::step{number="1" title="Tính hiệu suất sinh thái từng chặng và tích các chặng"}
+- Hiệu suất từ bậc 1 lên bậc 2: $H_{12} = \frac{110\,000}{1\,000\,000} \times 100\% = 11\%$.
+- Hiệu suất từ bậc 3 lên bậc 4: $H_{34} = \frac{1\,089}{12\,100} \times 100\% = 9\%$.
+- Hiệu suất từ bậc 1 lên bậc 3: lấy $H_{12} \times H_{23}$ (tức bằng tỉ số trực tiếp $E_3 / E_1$):
+  $$H_{13} = \frac{12\,100}{1\,000\,000} \times 100\% = 1{,}21\%$$
+  (Chú ý: tuyệt đối không cộng chia đôi $(11\% + 11\%)/2 = 11\%$!).
+::
+::step{number="2" title="Chuyển đổi bậc dinh dưỡng sang bậc sinh vật tiêu thụ"}
+Lúa là sinh vật sản xuất (bậc dinh dưỡng 1), Sâu là sinh vật tiêu thụ bậc 1 (bậc dinh dưỡng 2), Ếch là sinh vật tiêu thụ bậc 2 (bậc dinh dưỡng 3), nên **Rắn hổ mang** (bậc dinh dưỡng 4) là **sinh vật tiêu thụ bậc 3**.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trên một cánh đồng lúa bị ngập úng lâu ngày do mưa bão, người nông dân nhận thấy lá lúa có dấu hiệu vàng úa thiếu đạm dù trước đó vẫn bón phân đạm đầy đủ. Hãy giải thích nguyên nhân dựa vào hoạt động của các nhóm vi khuẩn trong chu trình Nitrogen và đề xuất biện pháp canh tác khắc phục, đồng thời phân biệt vai trò của vi khuẩn nitrat hóa với vi khuẩn phản nitrat hóa.
+
+:::step-walkthrough
+::step{number="1" title="Phân tích ảnh hưởng của ngập úng lên vi khuẩn đất"}
+Đất ngập úng lâu ngày bị đẩy hết không khí ra ngoài, rơi vào trạng thái **yếm khí (thiếu $\text{O}_2$)**. Điều kiện yếm khí ức chế các vi khuẩn hiếu khí có lợi (vi khuẩn nitrat hóa chuyển $\text{NH}_4^+ \to \text{NO}_3^-$) và kích thích mạnh **vi khuẩn phản nitrat hóa** chuyển hóa ion đạm $\text{NO}_3^-$ (dạng cây hấp thụ được) thành khí $\text{N}_2$ bay mất vào khí quyển, gây thất thoát đạm nghiêm trọng. Ngoài ra rễ lúa thiếu $\text{O}_2$ cũng không hô hấp tạo ATP để hút khoáng chủ động được.
+::
+::step{number="2" title="Đề xuất biện pháp canh tác"}
+Cần nhanh chóng **tháo cạn nước ngập** và **xới xáo làm tơi xốp đất** (khi đất ráo) để đưa $\text{O}_2$ trở lại vùng rễ, ức chế vi khuẩn phản nitrat hóa và tạo môi trường hiếu khí cho vi khuẩn cố định đạm, vi khuẩn nitrat hóa hoạt động trở lại, rồi mới bón bổ sung đạm hợp lý.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Cây xanh có hấp thụ trực tiếp được khí $\text{N}_2$ chiếm 78% khí quyển hay phân hữu cơ chưa phân hủy không?"}
+Không! Cây xanh chỉ hấp thụ được nitrogen ở dạng khoáng hòa tan là $\text{NH}_4^+$ và $\text{NO}_3^-$. Khí $\text{N}_2$ liên kết ba cực bền phải nhờ vi khuẩn cố định đạm (hoặc tia sét) chuyển thành $\text{NH}_4^+$, còn xác hữu cơ phải nhờ vi khuẩn amon hóa phân giải thành $\text{NH}_4^+$ rồi vi khuẩn nitrat hóa chuyển thành $\text{NO}_3^-$ cây mới dùng được.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Xét một lưới thức ăn trên đồng cỏ gồm $9$ loài với các mối quan hệ thức ăn như sau:
 - Thực vật ($A$) là thức ăn của châu chấu ($B$), chuột ($C$) và thỏ ($D$).
 - Châu chấu ($B$) là thức ăn của ếch ($E$) và chim sâu ($F$).
 - Chuột ($C$) là thức ăn của rắn ($G$) và diều hâu ($H$).
@@ -115,66 +342,84 @@ Ba vấn đề nóng ngay tại Việt Nam gắn trực tiếp chương học v�
 - Rắn ($G$) là thức ăn của diều hâu ($H$).
 - Cáo ($I$) là thức ăn của diều hâu ($H$).
 
-Yêu cầu: (1) Đếm tổng số chuỗi thức ăn có mặt trong lưới (mỗi chuỗi bắt đầu từ $A$ và kết thúc ở sinh vật không bị loài nào trong lưới ăn). (2) Có bao nhiêu chuỗi thức ăn đi qua rắn ($G$)? (3) Loài $H$ tham gia ở những bậc dinh dưỡng nào?
+Hãy xác định:
+1. Tổng số chuỗi thức ăn hoàn chỉnh có mặt trong lưới (bắt đầu từ $A$, kết thúc ở loài không bị loài nào trong lưới ăn).
+2. Có bao nhiêu chuỗi thức ăn đi qua rắn ($G$)? Nếu rắn ($G$) bị săn bắt cạn kiệt, số chuỗi thức ăn của lưới giảm đi bao nhiêu và quần thể ếch ($E$) có xu hướng biến đổi thế nào trong ngắn hạn?
+3. Diều hâu ($H$) có thể thuộc những bậc dinh dưỡng cấp mấy trong lưới thức ăn này?
 
-### So sánh 3 hướng tiếp cận
+:::method-compare
+::method-tab{title="Góc nhìn 1: Thuật toán cộng đường đi trên đồ thị (DAG) - Không bao giờ sót"}
+Ta gán `ways(X)` là số đường đi từ gốc $A$ tới nút $X$, đi tuần tự từ dưới lên trên:
+- Gốc: `ways(A) = 1`.
+- Lớp ăn cỏ: `ways(B) = 1`, `ways(C) = 1`, `ways(D) = 1`.
+- Lớp kế tiếp: `ways(E) = ways(B) = 1`; `ways(F) = ways(B) = 1`; `ways(I) = ways(D) = 1`.
+- Nút hội tụ $G$ (nhận mũi tên từ $E, F, C$):
+  `ways(G) = ways(E) + ways(F) + ways(C) = 1 + 1 + 1 = 3`.
+- Nút đỉnh duy nhất $H$ (nhận mũi tên từ $F, C, D, G, I$):
+  `ways(H) = ways(F) + ways(C) + ways(D) + ways(G) + ways(I) = 1 + 1 + 1 + 3 + 1 = 7`!
 
-| Tiêu chí | Cách 1. Liệt kê thủ công từng chuỗi (Cách học sinh hay làm) | Cách 2. Quy hoạch động đếm đường đi trên đồ thị có hướng DAG (Chuẩn Tin học - Không bao giờ sót!) | Cách 3. Nhân số đường vào và số đường ra tại nút trung tâm (Dành cho câu hỏi đi qua loài $X$) |
-| --- | --- | --- | --- |
-| Quy trình thực hiện | Viết tay lần lượt từng chuỗi: $A \to B \to E \to G \to H$, $A \to B \to F \to G \to H$, $A \to B \to F \to H$, $A \to C \to G \to H$, $A \to C \to H$, $A \to D \to I \to H$, $A \to D \to H$. Đếm tổng cộng 7 chuỗi. Lọc ra các chuỗi chứa $G$ được 3 chuỗi. Đếm độ dài từng chuỗi để tìm bậc dinh dưỡng của $H$ (độ dài 3, 4, 5 nút $\implies$ bậc 3, 4, 5). | Gán trọng số `ways` (số chuỗi đi từ $A$ tới nút đó) ngay trên hình: `ways(A) = 1`. Xuôi theo mũi tên: `ways(B) = ways(C) = ways(D) = 1`. Tiếp theo: `ways(E) = ways(B) = 1`, `ways(F) = ways(B) = 1`, `ways(I) = ways(D) = 1`. Tới nút hội tụ $G$: `ways(G) = ways(E) + ways(F) + ways(C) = 1 + 1 + 1 = 3`. Tới nút đỉnh duy nhất $H$: `ways(H) = ways(F) + ways(C) + ways(D) + ways(G) + ways(I) = 1 + 1 + 1 + 3 + 1 = 7`! Tổng số chuỗi = đúng **7**! | Muốn tính số chuỗi đi qua bất kỳ loài $G$ nào mà không cần liệt kê lại: tính số đường từ gốc $A$ đến $G$ (`in(G) = 3`) và số đường từ $G$ đến các đỉnh kết thúc (`out(G) = 1`, vì $G$ chỉ đi tới $H$). Số chuỗi qua $G$ bằng đúng `in(G) * out(G) = 3 * 1 = 3`. Để tìm tập bậc dinh dưỡng của $H$, gán tập độ sâu cho từng nút: $A:\{1\} \to B,C,D:\{2\} \to E,F,I:\{3\} \to G:\{3,4\} \to H:\{3,4,5\}$! |
-| Khi nào dùng | Chỉ nên dùng khi lưới rất nhỏ (từ 4 đến 5 loài, tối đa 4 chuỗi). | Bắt buộc dùng cho mọi lưới thức ăn từ 7 loài trở lên ở Phần II Đúng/Sai và Phần III Trả lời ngắn (giới hạn 1 phút/câu). | Cực kỳ lợi hại khi câu Phần III hỏi "Nếu loài $G$ bị tiêu diệt hoàn toàn, số chuỗi thức ăn của lưới giảm đi bao nhiêu?" hoặc "Có bao nhiêu chuỗi gồm đúng 4 mắt xích?". |
-| Ưu điểm | Dễ hình dung khi mới làm quen khái niệm chuỗi thức ăn. | Nhanh gấp 5 lần, triệt tiêu 100% lỗi đếm thiếu hoặc đếm trùng nhánh khi lưới có 15 đến 30 chuỗi (rất phổ biến trong đề thi THPT và HSA!). | Trả lời đồng thời số chuỗi qua một loài, số chuỗi còn lại sau khi loại 1 loài và tập bậc dinh dưỡng đầy đủ mà không viết ra bất kỳ chuỗi chữ nào. |
-| Giới hạn dễ sai | Với lưới có 12 loài và 18 chuỗi thức ăn, xác suất liệt kê sót 1 đến 2 chuỗi bằng mắt thường lên tới hơn 50%! | Cần đảm bảo đồ thị không có chu trình khép kín (nếu lưới có quan hệ 2 loài ăn lẫn nhau ở giai đoạn ấu trùng/trưởng thành thì phải tách nút trước khi cộng). Phải kiểm tra xem có nút kết thúc nào khác ngoài $H$ không rồi cộng tổng tất cả các nút kết thúc (nút không có mũi tên đi ra). | Nếu quên một mũi tên ra từ $G$ (ví dụ $G$ còn đi tới $I$ trước khi tới $H$), `out(G)` sẽ sai. Luôn tính `out` ngược từ các đỉnh kết thúc về gốc. |
+Vậy:
+1. Tổng số chuỗi thức ăn là đúng **$7$ chuỗi** (không cần liệt kê sót nhánh).
+2. Tính số chuỗi qua rắn ($G$): số đường từ $A$ đến $G$ là `in(G) = 3`, số đường từ $G$ ra tới đỉnh kết thúc ($H$) là `out(G) = 1` $\implies$ có `3 * 1 = 3` chuỗi qua $G$. Nếu $G$ biến mất, lưới mất đúng $3$ chuỗi (còn $4$ chuỗi); trong ngắn hạn, ếch ($E$) mất kẻ thù duy nhất của mình nên số lượng ếch sẽ **tăng lên**.
+3. Đếm tập bậc dinh dưỡng của từng nút (độ dài đường đi kể từ $A = \{1\}$):
+   - $B, C, D$: $\{2\}$; $E, F, I$: $\{3\}$.
+   - $G$ nhận từ $C (2)$ và $E, F (3) \implies G$: $\{3, 4\}$.
+   - $H$ nhận từ $C, D (2)$, $F, I (3)$, và $G (3, 4) \implies H$: **$\{3, 4, 5\}$** (bậc dinh dưỡng cấp 3, 4 và 5!).
+::
+::method-tab{title="Góc nhìn 2: Liệt kê đối chứng cho lưới trung bình"}
+Với lưới 7 chuỗi, ta có thể liệt kê kiểm chứng lại toàn bộ 7 chuỗi:
+1. $A \to B \to E \to G \to H$ (5 loài $\implies H$ bậc 5, qua $G$)
+2. $A \to B \to F \to G \to H$ (5 loài $\implies H$ bậc 5, qua $G$)
+3. $A \to C \to G \to H$ (4 loài $\implies H$ bậc 4, qua $G$)
+4. $A \to B \to F \to H$ (4 loài $\implies H$ bậc 4)
+5. $A \to D \to I \to H$ (4 loài $\implies H$ bậc 4)
+6. $A \to C \to H$ (3 loài $\implies H$ bậc 3)
+7. $A \to D \to H$ (3 loài $\implies H$ bậc 3)
 
-### Bài toán khó thứ 2. Sai số trong phương pháp bắt, đánh dấu, thả và bắt lại (Lincoln-Petersen)
+Đếm lại khớp tuyệt đối $7$ chuỗi, $3$ chuỗi qua $G$ (chuỗi 1, 2, 3), và $H$ xuất hiện ở bậc $3, 4, 5$. Tuy nhiên khi đề thi cho lưới 12 loài có $18$ đến $24$ chuỗi, Góc nhìn 1 (cộng nút DAG) nhanh gấp $5$ lần và an toàn $100\%$.
+::
+:::
 
-Khi câu hỏi Phần II Đúng/Sai thay đổi điều kiện thực nghiệm của công thức $N = \frac{M \cdot C}{R}$:
-- **Cách 1 (Phân tích mẫu số $R$ và tử số $M, C$):** Mọi yếu tố làm **giảm số cá thể mang dấu bị bắt lại ($R$ nhỏ đi giả tạo)** như dấu bị bong tróc, cá thể mang dấu bị chim ăn mất nhiều hơn, hoặc có nhiều cá thể mới sinh/nhập cư không mang dấu hòa vào quần thể đều làm **ước lượng $N$ CAO HƠN thực tế** (overestimate). Ngược lại, mọi yếu tố khiến **cá thể mang dấu dễ bị bắt lại hơn ($R$ lớn lên giả tạo)** như con vật "nghiện bẫy" vì mồi ngon, hoặc cá thể sau khi thả không kịp phân tán mà đứng nguyên quanh bẫy đều làm **ước lượng $N$ THẤP HƠN thực tế** (underestimate).
-- **Cách 2 (Thử số biên cực đoan):** Giả sử quần thể thật $N = 100$, bắt đánh dấu $M = 20$, lần 2 bắt $C = 20$ (lý thuyết $R = 4 \implies \hat{N} = 100$). Nếu 50% dấu bị rụng khiến $R$ tụt từ $4$ xuống $2$, thay số ngay vào công thức: $\hat{N} = \frac{20 \times 20}{2} = 200 > 100$ (ước lượng cao hơn thực tế). Dùng số nhỏ 3 giây tránh hoàn toàn việc suy luận xuôi ngược bị nhầm dấu!
+::::
+:::::
 
 ---
 
-## 4. Các bẫy đề thi kinh điển
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-1. **Bẫy lệch 1 bậc giữa "Sinh vật tiêu thụ bậc $k$" và "Bậc dinh dưỡng cấp $k$".** Đây là bẫy xuất hiện gần như mọi năm. Sinh vật sản xuất là **bậc dinh dưỡng cấp 1**, nên động vật ăn cỏ (sinh vật tiêu thụ bậc 1) thuộc **bậc dinh dưỡng cấp 2**, và sinh vật tiêu thụ bậc 3 thuộc **bậc dinh dưỡng cấp 4**. Câu Phần III hỏi "Chuỗi dài nhất có bao nhiêu bậc dinh dưỡng?" khác với "Loài đỉnh bảng là sinh vật tiêu thụ bậc mấy?" đúng 1 đơn vị!
-2. **Bẫy nhầm tốc độ tăng trưởng quần thể ($\frac{dN}{dt}$) với tốc độ tăng trưởng trên mỗi cá thể ($\frac{1}{N}\frac{dN}{dt}$).** Trong tăng trưởng logistic chữ S: tốc độ tăng trưởng chung của cả quần thể đạt cực đại tại $N = K/2$, nhưng tốc độ tăng trưởng bình quân trên mỗi cá thể đạt cực đại khi kích thước quần thể rất nhỏ ($N$ nhỏ nhất, lúc môi trường dư dả tài nguyên nhất) và giảm dần về 0 khi $N$ tiến tới $K$.
-3. **Bẫy "Tháp sinh khối luôn có đáy rộng, đỉnh nhọn".** Phát biểu này là SAI! Chỉ duy nhất **Tháp năng lượng** luôn có dạng chuẩn (đáy rộng, đỉnh nhọn) do quy luật thất thoát năng lượng khoảng 90% qua mỗi bậc. Tháp sinh khối ở hệ sinh thái thủy sinh (ao hồ, đại dương) thường có dạng **đảo ngược** (đáy tảo phù du hẹp hơn bậc động vật phù du phía trên) tại thời điểm lấy mẫu vì sinh vật sản xuất có vòng đời ngắn và tốc độ tái sinh cực cao.
-4. **Bẫy hướng của năng lượng và vật chất trong hệ sinh thái.** Trong câu Phần II Đúng/Sai, phát biểu "Năng lượng được tái tuần hoàn khép kín giữa các bậc dinh dưỡng trong hệ sinh thái" là SAI. Vật chất (C, N, P, $\text{H}_2\text{O}$) tuần hoàn khép kín theo chu trình sinh địa hóa, còn năng lượng đi theo dòng một chiều và thất thoát liên tục dưới dạng nhiệt.
-5. **Bẫy vi khuẩn phản nitrat hóa trong chu trình Nitrogen.** Nhiều học sinh nghe tên "phản nitrat hóa" tưởng là làm tăng đạm cho đất. Thực chất vi khuẩn phản nitrat hóa chuyển $\text{NO}_3^-$ (dạng cây hấp thụ được) thành khí $\text{N}_2$ bay trở lại khí quyển trong điều kiện đất bí, ngập úng, yếm khí, gây **mất đạm cho đất**! Do đó cày xới làm tơi đất giúp cung cấp $\text{O}_2$, ức chế vi khuẩn phản nitrat hóa và kích thích vi khuẩn nitrat hóa.
-6. **Bẫy phân biệt quan hệ Cộng sinh, Hợp tác và Hội sinh trong các ví dụ thực tế.** Phong lan bám trên thân cây gỗ lớn không lấy nhựa cây (chỉ nhờ giá thể để đón ánh sáng) là **hội sinh** ($+/0$), KHÔNG phải ký sinh! Tơ hồng hoặc tầm gửi bám hút nước và chất dinh dưỡng từ mạch dẫn của cây chủ mới là **ký sinh** ($+/-$, tầm gửi là bán ký sinh vì vẫn quang hợp được). Kiến sống trong gai rỗng cây keo và bảo vệ cây khỏi sâu ăn lá là **cộng sinh** ($+/+$ bắt buộc chặt).
-7. **Bẫy tính hiệu suất sinh thái qua 2 bậc cách nhau (Phần III Trả lời ngắn).** Nếu đề cho năng lượng bậc 1 là $10^6\text{ kcal}$, hiệu suất giữa bậc 1 và bậc 2 là $10\%$, giữa bậc 2 và bậc 3 là $8\%$, học sinh hay tính nhầm hiệu suất từ bậc 1 lên bậc 3 là $\frac{10\% + 8\%}{2} = 9\%$ thay vì nhân nhau ($0,1 \times 0,08 = 0,008 = 0,8\%$). Luôn nhân các hiệu suất qua từng bước chuyển bậc!
+Chương Sinh thái học có rất nhiều câu "bẫy thuật ngữ lệch 1 đơn vị" hoặc "bẫy đảo ngược". Chỉ cần nhớ rà qua 4 điểm kiểm tra nhanh dưới đây, em sẽ giữ chắc trọn vẹn điểm Phần II và Phần III:
+
+::trap-alert{title="Vướng 1: Nhầm lệch 1 bậc giữa 'Sinh vật tiêu thụ bậc k' và 'Bậc dinh dưỡng cấp k'"}
+Sinh vật sản xuất là **bậc dinh dưỡng cấp 1**. Do đó động vật ăn cỏ (sinh vật tiêu thụ bậc 1) lại nằm ở **bậc dinh dưỡng cấp 2**, và sinh vật tiêu thụ bậc 3 lại là **bậc dinh dưỡng cấp 4**. Khi gặp câu Phần III hỏi "Chuỗi dài nhất có bao nhiêu bậc dinh dưỡng?" hoặc "Loài $H$ là sinh vật tiêu thụ bậc mấy?", hãy gán số `1` ngay trên đầu Sinh vật sản xuất rồi đếm tiến từng bước trên mũi tên để không lệch đúng 1 đơn vị.
+::
+
+::trap-alert{title="Vướng 2: Đánh đồng 'Tháp sinh khối' với 'Tháp năng lượng'"}
+Chỉ duy nhất **tháp năng lượng** luôn luôn có đáy rộng, đỉnh nhọn theo quy luật thất thoát nhiệt khoảng $90\%$ qua mỗi bậc. Còn **tháp số lượng** (1 cây cổ thụ nuôi vạn con sâu) và **tháp sinh khối ở hệ sinh thái thủy sinh** (tảo phù du có vòng đời ngắn, tái sinh cực nhanh nên tại thời điểm cân mẫu có sinh khối nhỏ hơn động vật phù du ăn chúng) hoàn toàn có thể bị **đảo ngược**.
+::
+
+::trap-alert{title="Vướng 3: Nhầm 'năng lượng tuần hoàn' và nhầm vai trò vi khuẩn phản nitrat hóa"}
+Trong hệ sinh thái, **vật chất** (C, N, P, $\text{H}_2\text{O}$) tuần hoàn khép kín theo chu trình sinh địa hóa, còn **năng lượng** luôn đi theo dòng một chiều và thất thoát liên tục thành nhiệt. Ngoài ra, nghe tên "phản nitrat hóa" đừng nhầm là tốt cho cây: vi khuẩn phản nitrat hóa chuyển $\text{NO}_3^-$ thành khí $\text{N}_2$ bay lên trời trong đất yếm khí, gây **mất đạm cho đất**.
+::
+
+::trap-alert{title="Vướng 4: Cộng trung bình các hiệu suất sinh thái thay vì nhân nhau"}
+Nếu hiệu suất từ bậc 1 lên bậc 2 là $10\%$, từ bậc 2 lên bậc 3 là $8\%$, học sinh rất hay lấy $(10\% + 8\%)/2 = 9\%$ cho hiệu suất từ bậc 1 lên bậc 3! Quy tắc chuẩn là phải **nhân qua từng bước chuyển bậc**: $0{,}1 \times 0{,}08 = 0{,}008 = 0{,}8\%$.
+::
 
 ---
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
 
-1. **Khối bản đồ 4 cấp độ sinh thái đồng tâm (Concentric Zoom Map).** Đầu chương đặt một sơ đồ 4 vòng tròn lồng nhau (Cá thể $\subset$ Quần thể $\subset$ Quần xã $\subset$ Hệ sinh thái) liệt kê đúng 2 đến 3 từ khóa cốt lõi mỗi vòng để học sinh định vị tức thì mình đang ở cấp độ tổ chức nào.
-2. **Khối cặp đồ thị song hành cho Tăng trưởng quần thể.** Đặt hai đồ thị thẳng cột theo cùng trục $N$ (trên: $N$ theo thời gian $t$ với chữ J và chữ S; dưới: tốc độ tăng trưởng $\frac{dN}{dt}$ theo $N$ có đỉnh parabol ngay tại $K/2$ được chiếu thẳng bằng đường nét đứt từ điểm uốn của chữ S). Một cặp hình đối chiếu kiểu này giúp học sinh hiểu sâu bản chất giải tích của điểm khai thác bền vững $K/2$ ngay lập tức.
-3. **Khối lưới thức ăn tương tác đánh số đường đi (DAG Counter Overlay).** Minh họa lưới thức ăn 2 chế độ: Chế độ bình thường (chỉ mũi tên) và Chế độ giải thuật (hiện con số `ways` tích lũy trên từng nút loài và tô màu bậc dinh dưỡng). Ngoài ra cho phép nhấn "Ẩn 1 loài" để thấy nhánh nào bị đứt và loài nào tăng/giảm số lượng do mất kẻ thù hoặc mất thức ăn.
-4. **Khối bộ ba tháp sinh thái đặt cạnh nhau (Số lượng vs Sinh khối thủy sinh đảo ngược vs Năng lượng).** Vẽ 3 tháp trên cùng một hàng để tạo sự đối lập thị giác mạnh, giúp học sinh nhớ mãi lý do tháp năng lượng không bao giờ lật ngược.
-5. **Khối chu trình Nitrogen gắn màu hóa điều kiện đất (Hiếu khí vs Yếm khí).** Tô nền xanh sáng cho các quá trình có lợi trong đất tơi xốp hiếu khí (cố định đạm, amon hóa, nitrat hóa tạo $\text{NH}_4^+, \text{NO}_3^-$) và tô nền cam đỏ cho nhánh mất đạm yếm khí (phản nitrat hóa $\text{NO}_3^- \to \text{N}_2$), gắn ngay với kỹ thuật làm đất nông nghiệp.
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng lưới thức ăn tương tác, tháp sinh thái, đồ thị tăng trưởng logistic và ngân hàng câu hỏi gắn thực tiễn Việt Nam cho Chương 6 Sinh học 12.
 
----
+### Khối Markdown và tương tác cần hỗ trợ
 
-## 6. Các khối Markdown Render cần hỗ trợ
-
-### Khối đã có sẵn trong Ahademy (dùng ngay)
-
-- **Comark GFM tables và 5 alert callouts (`packages/ui/src/stem/ComarkMarkdownRenderer.tsx`):** Dùng tốt cho bảng 7 mối quan hệ sinh thái ($(+/+), (+/0), (+/-), (-/-), (0/-)$), bảng so sánh diễn thế nguyên sinh với thứ sinh và cảnh báo bẫy bậc dinh dưỡng.
-- **Custom LaTeX (`packages/ui/src/stem/StemMarkdownRenderer.tsx`):** Hiển thị tốt công thức Lincoln-Petersen $N = \frac{M \cdot C}{R}$, hiệu suất sinh thái $H = \frac{E_{n+1}}{E_n} \times 100\%$ và phương trình vi phân logistic $\frac{dN}{dt} = rN\left(1 - \frac{N}{K}\right)$.
-- **Khối `cs-graph` (`packages/domain/src/stem-blocks.ts`):** Có thể mượn tạm để vẽ đồ thị có hướng đơn giản của lưới thức ăn, NHƯNG bị thiếu nghiêm trọng: không phân tầng theo bậc dinh dưỡng (trophic layers từ đáy lên đỉnh), không gắn thẻ vai trò (sản xuất, tiêu thụ, phân giải), không hiện trọng số đường đi DAG, và yêu cầu nhập thủ công tọa độ $(x, y)$ trong khung cố định nên dễ đè chữ trên mạng lưới 9 đến 12 loài!
-- **Interactive Lab `LogicTileSorterManipulative` (`packages/domain/src/interactive-lab.ts`):** Hiệu quả để phân loại các ví dụ thực tế vào 7 mối quan hệ sinh thái hoặc phân loại biện pháp bảo tồn tại chỗ (in-situ) vs chuyển chỗ (ex-situ).
-
-### Khoảng trống nghiêm trọng của renderer hiện tại
-
-- `bio-diagram` (`packages/domain/src/stem-blocks.ts`, `StemMarkdownRenderer.tsx` dòng 2663 đến 2780) hoàn toàn không hỗ trợ **lưới thức ăn phân tầng**, **tháp sinh thái** (chuẩn và đảo ngược), **chu trình sinh địa hóa dạng vòng tròn có phân nhánh** (Carbon, Nitrogen, Nước), **tháp tuổi quần thể** (3 dạng tháp đối xứng nam-nữ hoặc nhóm tuổi trước sinh sản / sinh sản / sau sinh sản), hay **biểu đồ giới hạn sinh thái chồng nhiều loài**.
-- `math-2d` chỉ vẽ hàm giải tích $f(x)$ và vector, không hỗ trợ đồ thị 2 trục tung (dual Y-axis cho biến động lệch pha thỏ tuyết vs linh miêu), không tô bóng vùng giới hạn sinh thái (khoảng thuận lợi vs khoảng chống chịu), và không vẽ được đường cong dữ liệu rời rạc từ thí nghiệm sinh thái.
-- `ParameterSandboxManipulative` bị khóa ở hàm tuyến tính $y = k \cdot x$, nên không thể làm phòng thí nghiệm tương tác cho phương trình tăng trưởng logistic chữ S theo $r$ và $K$, hay thử nghiệm sai số của công thức bắt-đánh dấu-thả-bắt lại $N = \frac{MC}{R}$.
-
-### Khối cần xây mới hoặc nâng cấp (kèm cú pháp đề xuất)
+- **Đã có sẵn:** `ComarkMarkdownRenderer` (bảng 7 mối quan hệ sinh thái, bảng so sánh diễn thế nguyên sinh với thứ sinh, `::spoiler`, `::trap-alert`, `:::step-walkthrough`, `:::method-compare`, `:::::problem-type-tabs`), custom LaTeX trong `StemMarkdownRenderer.tsx` (công thức $N = \frac{MC}{R}$, hiệu suất $H$, phương trình $\frac{dN}{dt} = rN(1 - \frac{N}{K})$), `cs-graph` (tạm vẽ được đồ thị có hướng nhưng thiếu phân tầng dinh dưỡng tự động và hiện trọng số đường đi DAG), và `LogicTileSorterManipulative` (phân loại 7 mối quan hệ sinh thái, bảo tồn in-situ vs ex-situ).
+- **Khoảng trống nghiêm trọng của renderer hiện tại:**
+  - `bio-diagram` (`packages/domain/src/stem-blocks.ts`, `StemMarkdownRenderer.tsx` dòng 2663 đến 2780) chưa hỗ trợ lưới thức ăn phân tầng, tháp sinh thái (chuẩn và đảo ngược), chu trình sinh địa hóa, tháp tuổi hay biểu đồ giới hạn sinh thái chồng nhiều loài.
+  - `math-2d` và `ParameterSandboxManipulative` chưa hỗ trợ đồ thị 2 trục tung (thỏ tuyết và linh miêu), vùng tô bóng giới hạn sinh thái, cặp đồ thị song hành $N(t)$ và $\frac{dN}{dt}$ theo $N$, hay thanh trượt mức khai thác bền vững quanh $K/2$.
+- **Khối cần xây mới hoặc nâng cấp (kèm JSON fence đề xuất):**
 
 **1. Khối mới `bio-food-web` (Ưu tiên P0)**
-Tự động bố cục lưới thức ăn phân tầng từ dưới lên trên (Đáy = Sinh vật sản xuất, các tầng trên = Sinh vật tiêu thụ), hỗ trợ chế độ bấm vào 1 loài để highlight mọi chuỗi đi qua nó, chế độ đếm đường đi DAG (`showPathCounts`), và chế độ "Thử loại bỏ 1 loài" để minh họa hiệu ứng dây chuyền (trophic cascade / loài chủ chốt).
 
 ````markdown
 ```bio-food-web
@@ -206,8 +451,7 @@ Tự động bố cục lưới thức ăn phân tầng từ dưới lên trên 
 ```
 ````
 
-**2. Khối mới `bio-ecological-pyramid` (Ưu tiên P0)**
-Vẽ tháp sinh thái tỷ lệ thực (hoặc tỷ lệ log có nhãn) cho cả 3 loại (`number`, `biomass`, `energy`), hỗ trợ tự động vẽ tháp đảo ngược (inverted pyramid cho sinh khối thủy sinh) và hiển thị mũi tên hiệu suất sinh thái $H\%$ bên cạnh mỗi bậc.
+**2. Khối mới `bio-ecological-pyramid` (Ưu tiên P0), `bio-biogeochemical-cycle` (P1), mở rộng `bio-chart` (P0) và Interactive Lab `LogisticHarvestSandboxManipulative` (P1)**
 
 ````markdown
 ```bio-ecological-pyramid
@@ -226,43 +470,25 @@ Vẽ tháp sinh thái tỷ lệ thực (hoặc tỷ lệ log có nhãn) cho cả
 ```
 ````
 
-**3. Khối mới `bio-biogeochemical-cycle` (Ưu tiên P1)**
-Vẽ chu trình kín (Carbon, Nitrogen, Nước) dạng đồ thị vòng có các bể chứa (reservoir: khí quyển, đất, sinh vật, nhiên liệu hóa thạch), mũi tên có nhãn tác nhân sinh học/vật lí (vi khuẩn cố định đạm, nitrat hóa, phản nitrat hóa, quang hợp, hô hấp, đốt nhiên liệu) và đánh dấu dòng tác động của con người.
+### Liên kết đề thi và bộ tham số sinh đề tương tự
 
-**4. Khối mở rộng `bio-chart` cho đồ thị sinh thái (Ưu tiên P0)**
-Hỗ trợ 4 mẫu đồ thị chuyên biệt cho Sinh 12 Chương 6:
-- `tolerance_curve`: Đường cong giới hạn sinh thái tô 3 vùng (chống chịu dưới, thuận lợi, chống chịu trên) có thể chồng 2 đến 3 loài.
-- `age_pyramid`: Tháp tuổi 3 nhóm tuổi (trước sinh sản, sinh sản, sau sinh sản) vẽ song song 3 quần thể.
-- `population_growth`: Cặp đồ thị $N(t)$ (chữ J và chữ S) đồng bộ với $\frac{dN}{dt}$ theo $N$ có đánh dấu $K$ và $K/2$.
-- `predator_prey`: Đồ thị 2 trục tung lệch pha (con mồi vs vật ăn thịt) qua nhiều chu kỳ năm.
+| Kỳ thi | Dạng bài thường gặp | Mức độ | Liên kết liên môn |
+| --- | --- | --- | --- |
+| THPT từ 2025 | Phần I (3 đến 4 câu giới hạn sinh thái, 6 đặc trưng quần thể, quan hệ loài, diễn thế, chu trình, bảo tồn); Phần II (1 câu 4 ý thực nghiệm *Paramecium*, đường cong S, lưới thức ăn có loài chủ chốt, phú dưỡng); Phần III (đếm số chuỗi, $N = \frac{MC}{R}$, hiệu suất %) | NB đến VDC | Đạo hàm cực trị $K/2$ Toán 12 (`math-12`) |
+| ĐGNL HSA và V-ACT | Đọc đồ thị đa biến (nhiệt độ, lượng mưa các biome; $\text{CO}_2$ khí quyển; khuếch đại sinh học kim loại nặng) và phát triển bền vững | TH đến VD | Địa lí (biome, El Nino) và Hóa học (chu trình C, N, hiệu ứng nhà kính) |
+| ĐGTD TSA | Đọc tốc độ tăng trưởng tức thời từ tiếp tuyến $N(t)$, lấy mẫu ô tiêu chuẩn (quadrat) và cân bằng năng lượng | VD đến VDC | Tin học (thuật toán cộng DAG) |
 
-**5. Khối Interactive Lab mới `LogisticHarvestSandboxManipulative` (Ưu tiên P1)**
-Cho học sinh kéo thanh trượt tốc độ tăng trưởng nội tại $r$, sức chứa môi trường $K$ và mức khai thác đánh bắt $H$ hằng năm để tự phát hiện ngưỡng khai thác tối đa bền vững $N = K/2$ và tận mắt thấy quần thể sụp đổ về 0 ngay khi khai thác vượt ngưỡng!
+- **Bộ tham số sinh đề tương tự (Similar Exercises Engine):**
+  1. **Lưới thức ăn sinh tự động (DAG Generator):** Sinh lưới $7$ đến $11$ loài không chu trình, tham số hóa $1$ hoặc $2$ sinh vật sản xuất, tự động tính tổng số chuỗi, số chuỗi qua loài $X$, tập bậc dinh dưỡng của $Y$ và số chuỗi mất khi loại $Z$.
+  2. **Ước lượng Lincoln-Petersen và phân tích sai số:** Đổi bộ $(M, C, R)$ ra số nguyên đẹp ($M=60, C=80, R=12 \implies N=400$) kèm biến đổi ngẫu nhiên 1 điều kiện (rụng dấu 20%, nghiện bẫy, nhập cư).
+  3. **Hiệu suất sinh thái và tháp năng lượng:** Đổi $E_1$ và chuỗi hiệu suất $H_{12}, H_{23}, H_{34} \in [5\%, 15\%]$.
+  4. **Đồ thị giới hạn sinh thái và tăng trưởng chữ S:** Thay đổi ngưỡng gây chết, khoảng thuận lợi hoặc giá trị $K, N_0$ để hỏi $K/2$ và sản lượng bền vững.
 
----
+### Điểm mù kỹ thuật cần lưu ý
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT / Đại học / ĐGNL
-
-### Bộ tham số sinh bài tập tương tự (Similar Exercises Engine)
-
-1. **Biến thể lưới thức ăn sinh tự động (DAG Generator):** Sinh lưới thức ăn 7 đến 11 loài đảm bảo không chu trình (DAG), tham số hóa số sinh vật sản xuất (1 hoặc 2 loài) và số cạnh kết nối, tự động tính chính xác tổng số chuỗi thức ăn, số chuỗi đi qua loài $X$, tập bậc dinh dưỡng của loài $Y$, và số chuỗi mất đi nếu loại loài $Z$ (cực chuẩn cho Phần II Đúng/Sai và Phần III Trả lời ngắn!).
-2. **Biến thể ước lượng Lincoln-Petersen và phân tích sai số:** Thay đổi bộ ba $(M, C, R)$ ra số nguyên đẹp (ví dụ $M = 60, C = 80, R = 12 \implies N = 400$), kết hợp biến đổi ngẫu nhiên 1 điều kiện thực nghiệm (mất dấu 20%, cá thể có dấu dễ bị bắt lại gấp 1,5 lần, có cá thể nhập cư mới) để sinh câu hỏi định lượng lẫn định tính.
-3. **Biến thể hiệu suất sinh thái và tháp năng lượng:** Thay đổi năng lượng sơ cấp tinh ($E_1$), chuỗi hiệu suất giữa các bậc ($H_{12}, H_{23}, H_{34} \in [5\%, 15\%]$), xoay vòng câu hỏi giữa tính năng lượng ở bậc đỉnh, tính hiệu suất một khâu trung gian và tính phần trăm năng lượng thất thoát qua hô hấp/rơi rụng.
-4. **Biến thể đồ thị giới hạn sinh thái và tăng trưởng chữ S:** Tham số hóa điểm gây chết dưới/trên và khoảng thuận lợi của 3 loài cá theo độ mặn hoặc nhiệt độ, hoặc thay đổi giá trị $K$ và $N_0$ trên đường cong logistic để hỏi thời điểm tăng trưởng nhanh nhất, mật độ tối ưu và sản lượng khai thác.
-
-### Ma trận liên kết đề thi thực tế
-
-- **Kỳ thi tốt nghiệp THPT từ 2025:** Sinh thái học là một trong hai trụ cột lớn nhất của đề thi cùng với Di truyền học (chiếm 15% đến 20%). Phần I có 3 đến 4 câu về giới hạn sinh thái, 6 đặc trưng quần thể, quan hệ sinh thái, diễn thế, chu trình sinh địa hóa và bảo tồn. Phần II gần như mặc định có 1 câu 4 ý thực nghiệm cực hay (đồ thị nuôi chung/riêng hai loài *Paramecium*, đồ thị tăng trưởng chữ S, lưới thức ăn có biến động loài chủ chốt, hoặc số liệu tháp năng lượng/phú dưỡng). Phần III rất hay lấy bài đếm số chuỗi thức ăn, tính kích thước quần thể $N = \frac{MC}{R}$ hoặc tính hiệu suất sinh thái (%) làm tròn 1 chữ số thập phân.
-- **ĐGNL ĐHQG Hà Nội (HSA) và TP.HCM (V-ACT):** Rất mạnh ở mảng đọc hiểu đồ thị đa biến (nhiệt độ, lượng mưa của các biome; biến động lượng $\text{CO}_2$ khí quyển theo mùa và qua các thập kỷ; khuếch đại sinh học kim loại nặng trong lưới thức ăn biển) và các câu hỏi gắn với phát triển bền vững, biến đổi khí hậu.
-- **Đánh giá tư duy (TSA):** Ưa chuộng các bài toán mô hình hóa định lượng sinh thái: đọc tốc độ tăng trưởng tức thời từ độ dốc tiếp tuyến trên đồ thị $N(t)$, tính mật độ từ diện tích ô tiêu chuẩn (quadrat sampling) và tính cân bằng dòng năng lượng trong hệ sinh thái nông nghiệp.
-
----
-
-## 8. Những điểm có thể đang bỏ sót (Blind Spots)
-
-1. **Học sinh mất điểm hàng loạt ở câu đếm lưới thức ăn Phần III chỉ vì đếm bằng mắt thường thay vì biết thuật toán cộng nút (DAG).** Trong các kỳ thi thử 2025, chỉ cần lưới thức ăn có 9 loài và 14 mũi tên, hơn một nửa học sinh đếm thiếu 1 đến 2 chuỗi và mất trắng 0,25 điểm câu Trả lời ngắn. Đưa thuật toán đánh số cộng đường đi từ Tin học (`cs-graph` / quy hoạch động DAG) vào ngay bài học Sinh thái 12 là lợi thế sư phạm rất lớn của Ahademy.
-2. **Đứt gãy giữa bài toán thực tế về phương pháp lấy mẫu (Quadrat và Lincoln-Petersen) với lý thuyết quần thể.** Sách giáo khoa GDPT 2018 và đề thi 2025 đưa bài tập điều tra mật độ bằng khung ô tiêu chuẩn (cho loài ít di chuyển như cỏ, ốc) và bắt-đánh dấu-thả-bắt lại (cho động vật di chuyển nhanh như cá, chuột, chim) vào trọng tâm thực hành. Ngoài công thức $N = \frac{MC}{R}$, học sinh cần được rèn tư duy **chọn đúng phương pháp điều tra** theo tập tính loài và **đánh giá chiều sai số** khi giả định bị vi phạm.
-3. **Thiếu liên kết định lượng giữa Toán 12 (Đạo hàm và Ứng dụng cực trị hàm bậc hai) với Tăng trưởng logistic và Khai thác bền vững.** Chỉ cần viết tốc độ tăng trưởng $f(N) = rN - \frac{r}{K}N^2$ rồi lấy đạo hàm $f'(N) = r - \frac{2r}{K}N = 0 \implies N = \frac{K}{2}$, học sinh sẽ hiểu vĩnh viễn lý do điểm khai thác tối ưu nằm ở $K/2$ thay vì học vẹt một con số bí ẩn. Cần gắn thẻ liên kết trực tiếp sang Toán 12 (`math-12`).
-4. **Trải nghiệm hiển thị lưới thức ăn và chu trình sinh địa hóa trên màn hình điện thoại 375px.** Lưới thức ăn 10 loài có nhiều mũi tên cắt chéo nhau rất dễ biến thành "mớ dây rối" trên điện thoại. Khối `bio-food-web` bắt buộc phải dùng thuật toán giảm giao cắt cạnh (layered Sugiyama layout), mũi tên cong nhẹ tách biệt, và tính năng chạm vào 1 loài để làm mờ toàn bộ cạnh không liên quan, chỉ giữ sáng đường đi vào và đường đi ra của loài đó.
-5. **Bỏ quên chương mới "Sinh thái học phục hồi, bảo tồn và phát triển bền vững" khi chỉ ôn theo bộ đề cũ 2018 đến 2024.** Vì chương này mới được nâng thành trọng tâm riêng trong SGK GDPT 2018 (không có thành chương độc lập trong CT 2006), ngân hàng đề thi cũ gần như trống rỗng câu hỏi về xử lý sinh học (bioremediation), tăng cường sinh học (biological augmentation), bảo tồn tại chỗ vs chuyển chỗ và dấu chân sinh thái. Ahademy cần chủ động biên soạn bộ bài tập tình huống thực tế Việt Nam (phục hồi đất nhiễm kim loại nặng bằng thực vật, xử lý tràn dầu bằng vi khuẩn, thả rái cá/thiên địch, bảo tồn sếu đầu đỏ Tràm Chim) để đón đầu đề thi 2025 trở đi.
-6. **Liên môn chặt chẽ với Địa lí (các khu sinh học biome, El Nino, biến đổi khí hậu) và Hóa học (chu trình C, N, mưa acid, hiệu ứng nhà kính $\text{CO}_2, \text{CH}_4, \text{N}_2\text{O}$).** Tích hợp thẻ liên kết chéo sang Hóa học và Địa lí giúp học sinh thi tổ hợp KHTN lẫn bài thi tổng hợp ĐGNL (HSA, V-ACT) tận dụng cùng một mô hình tư duy cho nhiều môn.
+1. **Giảm lỗi đếm sót lưới thức ăn bằng thuật toán cộng nút DAG:** Nhiều học sinh mất trắng $0{,}25$ điểm Phần III khi lưới có 9 loài và 14 mũi tên vì đếm tay sót nhánh; cần đưa hướng dẫn cộng nút DAG trực tiếp vào bài học.
+2. **Rèn tư duy chọn phương pháp điều tra mật độ (Quadrat cho loài ít di chuyển so với Lincoln-Petersen cho động vật di chuyển nhanh) kèm đánh giá chiều sai số.**
+3. **Liên kết Toán 12 (`math-12`) giải thích điểm $K/2$ bằng đạo hàm bậc nhất:** $f(N) = rN - \frac{r}{K}N^2 \implies f'(N) = r - \frac{2r}{K}N = 0 \implies N = \frac{K}{2}$ giúp học sinh hiểu bản chất cực trị hàm bậc hai thay vì nhớ vẹt.
+4. **Hiển thị lưới thức ăn trên màn hình 375px:** `bio-food-web` cần bố cục phân tầng giảm cắt cạnh (layered layout) và tính năng chạm 1 loài để làm mờ các cạnh không liên quan.
+5. **Đón đầu mảng nội dung mới GDPT 2018 "Sinh thái học phục hồi, bảo tồn và phát triển bền vững":** Chủ động xây dựng câu hỏi tình huống thực tế Việt Nam (xử lý đất nhiễm kim loại nặng bằng thực vật, xử lý tràn dầu bằng vi khuẩn, bảo tồn sếu đầu đỏ Tràm Chim, phục hồi rừng ngập mặn Cần Giờ) vì ngân hàng đề 2018-2024 gần như thiếu mảng này.
+6. **Liên môn chặt chẽ với Địa lí và Hóa học:** Gắn thẻ liên kết sang Địa lí (biome, El Nino) và Hóa học (mưa acid, $\text{CO}_2, \text{CH}_4, \text{N}_2\text{O}$) phục vụ kỳ thi tổng hợp HSA và V-ACT.

@@ -21,97 +21,321 @@ unlocks:
   - bio-12-06
 ---
 
-# Tiến hóa
+# Chương 5: Tiến hóa
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Tiến hóa không phải là "sinh vật tự cố gắng để biến hình"
 
-### Trực giác cốt lõi và giải thích đơn giản
+Rất nhiều bạn khi học Chương Tiến hóa hay vướng một suy nghĩ nghe có vẻ hợp lý nhưng lại sai hoàn toàn: "Vi khuẩn gặp kháng sinh nên cố gắng tạo ra đột biến kháng thuốc để sống sót", hay "Hươu cao cổ rướn cổ mãi nên cổ dài ra". Nếu nắm chắc bản chất tiến hóa hiện đại, em sẽ thấy câu chuyện thực tế đơn giản và logic hơn rất nhiều: **cá thể không tiến hóa; chỉ có quần thể mới tiến hóa**, và tiến hóa nhỏ thực chất chỉ là **sự thay đổi tần số allele và thành phần kiểu gene của quần thể qua các thế hệ**.
 
-Tiến hóa thường bị học sinh hiểu nhầm là "sinh vật cố gắng thay đổi cơ thể để thích nghi tốt hơn" (tư duy sai kiểu Lamarck). Bản chất của tiến hóa tổng hợp hiện đại hoàn toàn khác và rất chặt chẽ: cá thể không tiến hóa, chỉ có **quần thể** mới tiến hóa, và tiến hóa nhỏ đơn giản là **sự thay đổi tần số allele và thành phần kiểu gene của quần thể qua các thế hệ**.
+Hãy hình dung một quần thể vi khuẩn như một túi gồm $999$ viên bi trắng (nhạy kháng sinh) và chỉ $1$ viên bi đỏ (đột biến kháng thuốc đã xuất hiện **ngẫu nhiên từ trước**). Khi đổ kháng sinh vào, thuốc không hề "dạy" hay "ép" bi trắng biến thành bi đỏ! Thuốc chỉ đóng vai trò như một cái sàng lọc hết bi trắng đi; kết quả là viên bi đỏ sống sót, sinh sôi và lấp đầy cả túi ở các thế hệ sau.
 
-Hãy hình dung một quần thể vi khuẩn như một túi bi gồm 999 viên bi trắng (nhạy kháng sinh) và 1 viên bi đỏ xuất hiện ngẫu nhiên từ trước do đột biến (kháng kháng sinh). Thuốc kháng sinh không hề "dạy" hay "làm biến đổi" viên bi trắng thành bi đỏ. Thuốc chỉ hoạt động như một chiếc sàng lọc loại bỏ bi trắng; kết quả là viên bi đỏ sống sót và nhân bản lấp đầy cả túi ở thế hệ sau. Toàn bộ 5 nhân tố tiến hóa đều có thể hiểu qua hình ảnh túi bi này: **Đột biến** tự đổi màu một viên bi rất chậm nhưng tạo ra màu mới đầu tiên; **Dòng gene** (di nhập gene) là đổ thêm bi từ túi khác sang hoặc lấy bớt bi đi; **Phiêu bạt di truyền** (yếu tố ngẫu nhiên) là trận động đất làm rơi mất ngẫu nhiên 90% số bi không phân biệt màu sắc; **Giao phối không ngẫu nhiên** chỉ sắp xếp lại cách ghép cặp bi (tăng cặp cùng màu, giảm cặp khác màu) mà không đổi tổng số bi mỗi màu; chỉ duy nhất **Chọn lọc tự nhiên** là chiếc sàng lọc có định hướng dựa trên khả năng sống sót và sinh sản của từng kiểu hình.
+Cả **5 nhân tố tiến hóa** trong chương trình đều soi rõ qua chiếc túi bi đó (và thực chất chính là sự phá vỡ $5$ điều kiện cân bằng Hardy-Weinberg em vừa học ở Chương 4):
+- **Đột biến:** Tự nhiên có $1$ viên bi trắng biến thành bi đỏ rất chậm, nhưng đây là nguồn tạo ra màu mới đầu tiên.
+- **Dòng gene (di nhập gene):** Đổ thêm bi từ túi bên cạnh sang hoặc bớt bi bay đi sang túi khác.
+- **Phiêu bạt di truyền (yếu tố ngẫu nhiên):** Một trận động đất làm rơi mất ngẫu nhiên $95\%$ số bi trong túi mà không hề quan tâm bi màu gì (có thể làm mất sạch cả bi có lợi!).
+- **Giao phối không ngẫu nhiên:** Chỉ sắp xếp lại các cặp bi giống màu đứng với nhau (tăng đồng hợp, giảm dị hợp) mà không đổi tổng số bi trắng hay đỏ trong túi.
+- **Chọn lọc tự nhiên:** Nhân tố **duy nhất có hướng**, giữ lại những kiểu hình thích nghi hơn (sống sót và sinh con tốt hơn).
 
-Khi hai túi bi bị ngăn cách lâu ngày không còn trao đổi bi được nữa (cách li sinh sản), tiến hóa nhỏ đạt tới ngưỡng hình thành loài mới, và hàng triệu lần phân nhánh như vậy trong hàng tỷ năm dệt nên **cây phát sinh chủng loại** (tiến hóa lớn).
+Khi hai túi bi bị chia cắt lâu ngày đến mức không thể ghép đôi sinh con hữu thụ được nữa (**cách li sinh sản**), loài mới ra đời, và hàng triệu lần rẽ nhánh như vậy dệt nên **cây phát sinh chủng loại**.
 
-### Móc nối thực tiễn
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Cả ba bộ sách GDPT 2018 đều cập nhật thuật ngữ quốc tế và đưa kỹ năng đọc cây phát sinh chủng loại thành trọng tâm:
 
-Ba hiện tượng thời sự khiến bài Tiến hóa trở nên cực kỳ sống động. Thứ nhất là khủng hoảng **vi khuẩn kháng kháng sinh** và biến thể virus (như các chủng cúm mùa hoặc SARS-CoV-2) tiến hóa ngay trong thời gian tính bằng tháng nhờ tốc độ đột biến cao kết hợp áp lực chọn lọc tự nhiên mạnh từ thuốc và miễn dịch cộng đồng. Thứ hai là sự phục hồi từ **hiệu ứng thắt cổ chai** (bottleneck effect) của quần thể báo săn châu Phi (cheetah) hay voi biển phương Bắc: dù số lượng cá thể tăng trở lại nhưng độ đa dạng di truyền vẫn cực thấp, làm tăng nguy cơ tuyệt chủng trước dịch bệnh mới. Thứ ba là dùng giải trình tự DNA ty thể và cytochrome c để truy nguồn gốc các loài sinh vật quý hiếm và xây dựng cây phát sinh chủng loại hiện đại thay vì chỉ dựa vào hình thái dễ gây nhầm lẫn do tiến hóa đồng quy.
-
-### Khác biệt giữa 3 bộ sách giáo khoa GDPT 2018
-
-| Nội dung | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Tên gọi nhân tố tiến hóa | Dùng thuật ngữ hiện đại hóa sát quốc tế: "Dòng gene" (thay cho di nhập gene) và "Phiêu bạt di truyền" (thay cho yếu tố ngẫu nhiên), mở ngoặc đối chiếu thuật ngữ cũ. | Dùng "Dòng gene" và "Phiêu bạt di truyền", minh họa trực quan hiệu ứng thắt cổ chai và hiệu ứng kẻ sáng lập bằng sơ đồ hạt màu. | Dùng song song "Dòng gene (di nhập gene)" và "Phiêu bạt di truyền (các yếu tố ngẫu nhiên)", nhấn mạnh bảng so sánh tác động của 5 nhân tố lên tần số allele và độ đa dạng di truyền. |
-| Cây phát sinh chủng loại (Tiến hóa lớn) | Đưa kỹ năng đọc và diễn giải cây phát sinh chủng loại thành nội dung trọng tâm, giải thích nút nhánh (tổ tiên chung gần nhất), nhóm chị em và tiến hóa phân li. | Bổ sung ví dụ lập cây phát sinh chủng loại đơn giản dựa trên bảng đặc điểm hình thái (có xương sống, phổi, màng ối, lông mao) và bảng số sai khác amino acid. | Liên kết trực tiếp cây phát sinh chủng loại với 5 đại địa chất và các sự kiện đại tuyệt chủng trong lịch sử phát triển sinh giới. |
-| Học thuyết Darwin | Làm nổi bật quy trình 3 bước của Darwin (biến dị cá thể, chọn lọc tự nhiên, phân li tính trạng) kèm ví dụ chim sẻ quần đảo Galápagos (mỏ thích nghi thức ăn). | Đặt thí nghiệm bướm sâu đo bạch dương (*Biston betularia*) trong cách mạng công nghiệp Anh làm tình huống phân tích chọn lọc tự nhiên có số liệu. | So sánh trực diện quan điểm Darwin với quan điểm tiến hóa tổng hợp hiện đại để làm rõ những điểm học thuyết hiện đại bổ sung (cơ chế di truyền, đơn vị tiến hóa là quần thể). |
-
-### Mục tiêu năng lực học sinh cần đạt
-
-1. Phân biệt chính xác 4 nhóm bằng chứng tiến hóa (hóa thạch là bằng chứng trực tiếp; giải phẫu so sánh, tế bào học và sinh học phân tử là bằng chứng gián tiếp), không nhầm cơ quan tương đồng (phản ánh tiến hóa phân li) với cơ quan tương tự (phản ánh tiến hóa đồng quy).
-2. Phân tích được cơ chế tác động, chiều hướng và hệ quả lên tần số allele, tần số kiểu gene và độ đa dạng di truyền của cả 5 nhân tố tiến hóa trong học thuyết tiến hóa tổng hợp hiện đại.
-3. Giải thích được quá trình hình thành đặc điểm thích nghi và các con đường hình thành loài (khác khu vực địa lí, cùng khu vực địa lí qua cách li sinh thái, tập tính và lai xa kèm đa bội hóa), phân biệt đúng các cơ chế cách li trước hợp tử và sau hợp tử.
-4. Đọc, so sánh và xây dựng được cây phát sinh chủng loại (cladogram) đơn giản từ bảng đặc điểm dẫn xuất dùng chung hoặc ma trận số nucleotide/amino acid sai khác giữa các loài.
-5. Mô tả được 3 giai đoạn phát sinh sự sống (tiến hóa hóa học, tiền sinh học, sinh học) và những mốc sinh vật tiêu biểu qua các đại địa chất.
+- **Kết nối tri thức (KNTT):** Dùng thuật ngữ "Dòng gene" (thay cho di nhập gene) và "Phiêu bạt di truyền" (thay cho yếu tố ngẫu nhiên); nhấn mạnh kỹ năng đọc và diễn giải cây phát sinh chủng loại (nút tổ tiên chung gần nhất, nhóm chị em, tiến hóa phân li) và quy trình 3 bước của Darwin kèm ví dụ chim sẻ Galápagos.
+- **Chân trời sáng tạo (CTST):** Minh họa hiệu ứng thắt cổ chai và hiệu ứng kẻ sáng lập bằng sơ đồ hạt màu; bổ sung lập cây phát sinh chủng loại từ bảng đặc điểm hình thái (xương sống, phổi, màng ối, lông mao) và bảng sai khác amino acid, kèm số liệu thí nghiệm bướm sâu đo bạch dương (*Biston betularia*).
+- **Cánh diều (CD):** Dùng song song tên gọi mới và cũ để đối chiếu, nhấn mạnh bảng tác động của 5 nhân tố tiến hóa lên tần số allele và đa dạng di truyền, so sánh trực tiếp học thuyết Darwin với thuyết tiến hóa tổng hợp hiện đại và gắn cây phát sinh với 5 đại địa chất.
+::
 
 ---
 
-## 2. Cây phân dạng bài tập đầy đủ
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Dạng 1. Bằng chứng tiến hóa và cơ chế phân li vs đồng quy
+Đi qua 4 thẻ dạng bài bên dưới, em sẽ thấy ngay cả câu hỏi đọc biểu đồ tần số allele lẫn bài lập cây phát sinh chủng loại (cladogram) đều có quy tắc suy luận cực kỳ gọn gàng, gần như không phải học thuộc lòng máy móc.
 
-- **Dạng con 1.1. Phân loại bằng chứng trực tiếp, gián tiếp và phân biệt cơ quan tương đồng, thoái hóa, tương tự (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Cho danh sách các cặp cơ quan (chi trước thú và cánh chim; cánh chim và cánh côn trùng; gai xương rồng và tua cuốn đậu Hà Lan; gai xương rồng và gai hoa hồng; ruột thừa và xương cụt ở người).
-  - Nguyên lý lõi: **Tương đồng** = cùng nguồn gốc phôi sinh, chức năng có thể khác nhau (phản ánh tiến hóa phân li). **Tương tự** = khác nguồn gốc phôi sinh, cùng chức năng do sống chung môi trường (phản ánh tiến hóa đồng quy, KHÔNG phản ánh quan hệ họ hàng gần!). **Thoái hóa** là một dạng đặc biệt của cơ quan tương đồng.
-- **Dạng con 1.2. Xác định quan hệ họ hàng gần xa từ dữ liệu sinh học phân tử (Mức độ TH, VD)**
-  - Dấu hiệu nhận biết: Bảng số lượng amino acid hoặc tỷ lệ phần trăm nucleotide giống/khác nhau trên cùng một phân tử bảo thủ (cytochrome c, hemoglobin $\beta$, rRNA 16S) giữa 4 đến 6 loài.
-  - Nguyên lý lõi: Hai loài có số sai khác trình tự DNA hoặc amino acid ít nhất có thời điểm phân li gần nhất (có tổ tiên chung gần nhất). Lưu ý bảng cho **số điểm giống nhau** (càng lớn càng gần) ngược với bảng cho **số điểm sai khác** (càng nhỏ càng gần).
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Bằng chứng tiến hóa và cơ chế phân li với đồng quy" badge="3 ví dụ"}
 
-### Dạng 2. Học thuyết Darwin và 5 nhân tố tiến hóa (Tiến hóa nhỏ)
+### Hiểu gốc vấn đề
 
-- **Dạng con 2.1. Phân biệt và đối chiếu đặc điểm của 5 nhân tố tiến hóa (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Câu hỏi trắc nghiệm đếm số nhân tố làm thay đổi tần số allele (4 nhân tố, trừ giao phối không ngẫu nhiên), nhân tố làm nghèo vốn gene (chọn lọc tự nhiên, phiêu bạt di truyền, giao phối không ngẫu nhiên), nhân tố có thể làm phong phú vốn gene (đột biến, dòng gene), nhân tố duy nhất có hướng (chọn lọc tự nhiên).
-  - Nguyên lý lõi: Kiểm tra kỹ 3 chiều của mỗi nhân tố: (a) có đổi tần số allele $p, q$ không, (b) có đổi thành phần kiểu gene không, (c) có định hướng thích nghi không.
-- **Dạng con 2.2. Đọc đồ thị biến thiên tần số allele qua các thế hệ để định danh nhân tố tiến hóa (Mức độ VD, VDC)**
-  - Dấu hiệu nhận biết: Đồ thị trục hoành là thế hệ ($0$ đến $50$), trục tung là tần số allele $p \in [0, 1]$ gồm nhiều đường cong của các quần thể kích thước nhỏ ($N = 20$) vs lớn ($N = 10000$), hoặc đường cong có bước nhảy đột ngột sau một biến cố.
-  - Nguyên lý lõi:
-    - Các đường dao động lên xuống hỗn loạn mạnh và nhanh chóng chạm mức $0$ hoặc $1$ ở quần thể nhỏ ($N$ nhỏ) $\implies$ **Phiêu bạt di truyền**.
-    - Đường giảm đều một chiều theo quy luật đơn điệu, nhanh ở ban đầu rồi chậm dần tiệm cận $0$ (không bao giờ loại hết ngay allele lặn vì ẩn trong $Aa$) $\implies$ **Chọn lọc tự nhiên chống allele lặn**.
-    - Đường chạm $0$ chỉ sau 1 thế hệ $\implies$ **Chọn lọc tự nhiên chống kiểu hình trội hoàn toàn** (khi mọi cá thể $A-$ bị loại bỏ tuyệt đối).
-    - Đường tiến từ $p_1$ về gần giá trị $p_2$ của quần thể lân cận $\implies$ **Dòng gene**.
-- **Dạng con 2.3. Phân tích 3 hình thức chọn lọc tự nhiên (ổn định, vận động/định hướng, phân hóa) (Mức độ VD)**
-  - Dấu hiệu nhận biết: Biểu đồ phân bố hình chuông của một tính trạng số lượng (ví dụ kích thước mỏ chim, cân nặng trẻ sơ sinh, màu vỏ ốc) trước và sau nhiều thế hệ chọn lọc.
-  - Nguyên lý lõi:
-    - **Chọn lọc ổn định (stabilizing):** Loại bỏ hai cực trị, đỉnh chuông hẹp lại và cao lên ở giữa (ví dụ cân nặng trẻ sơ sinh tối ưu quanh 3 đến 3,5 kg).
-    - **Chọn lọc vận động / định hướng (directional):** Dịch chuyển cả đỉnh chuông về một phía (ví dụ bướm sâu đo tối màu hóa trong rừng nhiễm khói than, vi khuẩn tăng ngưỡng kháng kháng sinh).
-    - **Chọn lọc phân hóa / gián đoạn (disruptive):** Loại bỏ giá trị trung bình, giữ hai cực trị tạo đồ thị 2 đỉnh (tiền đề phân hóa thành hai nhóm dẫn tới hình thành loài cùng khu).
+Muốn phân biệt **cơ quan tương đồng** và **cơ quan tương tự**, đừng chỉ nhìn hình dạng bên ngoài xem chúng có giống nhau không, vì hai sinh vật chẳng họ hàng gì với nhau sống chung một môi trường vẫn có thể tiến hóa ra bộ phận na ná nhau (ví dụ cá mập và cá heo cùng có vây bơi). Hãy hỏi đúng một câu về **nguồn gốc phôi sinh**:
+- Nếu hai cơ quan xuất phát từ **cùng một cấu trúc nguồn gốc tổ tiên** nhưng biến đổi theo hướng khác nhau để làm các việc khác nhau (như tay người, cánh dơi, chi trước mèo, vây cá voi đều chung cấu trúc xương chi trước động vật có xương sống; hay gai xương rồng và tua cuốn đậu Hà Lan đều biến dạng từ lá), đó là **cơ quan tương đồng**, phản ánh **tiến hóa phân li** (bằng chứng về tổ tiên chung). Cơ quan thoái hóa (ruột thừa, xương cụt ở người) là dạng đặc biệt của cơ quan tương đồng.
+- Nếu hai cơ quan có **nguồn gốc khác hẳn nhau** nhưng chỉ tình cờ giống nhau về chức năng do sống chung một kiểu môi trường (như cánh chim với cánh chuồn chuồn; gai xương rồng từ lá với gai hoa hồng từ biểu bì thân), đó là **cơ quan tương tự**, phản ánh **tiến hóa đồng quy** và không nói lên quan hệ họ hàng gần.
 
-### Dạng 3. Loài, cơ chế cách li và hình thành loài
+Ở mức độ **sinh học phân tử**, mọi sinh vật dùng chung một bộ mã di truyền và cùng cấu tạo từ DNA, 20 amino acid là bằng chứng thống nhất nguồn gốc. Khi so sánh một phân tử bảo thủ (như cytochrome c hoặc hemoglobin $\beta$) giữa nhiều loài: hai loài có **số sai khác ít nhất** (hoặc **tỷ lệ giống nhau cao nhất**) có thời điểm tách nhánh tổ tiên chung gần nhất.
 
-- **Dạng con 3.1. Phân loại cơ chế cách li trước hợp tử và cách li sau hợp tử (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Các tình huống thực tế (hai loài ếch sống chung hồ nhưng giao phối khác mùa; chim trống hót điệu khác nên chim cái không giao phối; ngựa lai lừa sinh con la bất thụ; trứng và tinh trùng hai loài nhím biển không thụ tinh được).
-  - Nguyên lý lõi: Mọi rào cản ngăn sự gặp gỡ hoặc ngăn tạo thành hợp tử đều là **cách li trước hợp tử** (nơi ở/sinh cảnh, thời gian/mùa vụ, tập tính, cơ học, giao tử). Khi đã tạo thành hợp tử nhưng hợp tử chết sớm, con lai sống yếu hoặc bất thụ (như con la) là **cách li sau hợp tử**.
-- **Dạng con 3.2. Phân biệt 4 con đường hình thành loài (Mức độ TH, VD)**
-  - Dấu hiệu nhận biết: Quần thể bị sông, núi, biển chia cắt thành hai khu vực (khác khu vực địa lí); quần thể ruồi *Rhagoletis* đẻ trứng trên táo và táo gai sống trong cùng một vườn (cùng khu vực - sinh thái); hai loài cá cichlid sống cùng hồ châu Phi phân hóa theo ánh sáng và tập tính chọn bạn tình (cùng khu vực - tập tính); lai xa kèm đa bội hóa tạo loài mới tức thì ở thực vật.
-  - Nguyên lý lõi: Hình thành loài khác khu vực địa lí diễn ra chậm qua nhiều giai đoạn trung gian (nòi địa lí) và phổ biến ở động vật có khả năng phát tán mạnh. Hình thành loài bằng lai xa và đa bội hóa là con đường nhanh nhất (chỉ cần vài thế hệ), phổ biến ở thực vật có hoa và hầu như không gặp ở động vật bậc cao (do cơ chế xác định giới tính bị rối loạn khi đa bội hóa).
+#### Ví dụ 1 (Khởi động - Dễ)
 
-### Dạng 4. Cây phát sinh chủng loại (Cladogram) và Lịch sử phát triển sinh giới
+**Bài toán.** Xét các cặp cơ quan sau đây:
+1. Cánh dơi và vây cá voi.
+2. Cánh chim và cánh chuồn chuồn.
+3. Gai xương rồng và tua cuốn đậu Hà Lan.
+4. Gai xương rồng và gai hoa hồng.
+5. Xương cùng cụt ở người và đuôi ở khỉ.
+Cặp nào là cơ quan tương đồng, cặp nào là cơ quan tương tự, và cặp nào phản ánh tiến hóa đồng quy?
 
-- **Dạng con 4.1. Đọc và diễn giải cây phát sinh chủng loại (Mức độ TH, VD, VDC)**
-  - Dấu hiệu nhận biết: Sơ đồ cây phân nhánh (dạng vuông góc hoặc dạng chữ V) của 5 đến 7 loài kèm các vạch đánh dấu đặc điểm dẫn xuất xuất hiện trên từng nhánh.
-  - Nguyên lý lõi:
-    - Hai loài có họ hàng gần nhất là hai loài chia sẻ **nút tổ tiên chung gần nhất** (tính từ gốc đi lên ngọn), KHÔNG phải hai loài đứng sát tên nhau theo thứ tự từ trái sang phải (vì bất kỳ nhánh nào cũng có thể xoay quanh nút của nó mà không làm thay đổi quan hệ tiến hóa!).
-    - Nhóm đơn phát sinh (clade / monophyletic group) bao gồm một nút tổ tiên chung và **tất cả** hậu duệ xuất phát từ nút đó.
-    - Nguyên tắc tiết kiệm tối đa (maximum parsimony): giữa nhiều cây giả thuyết, chọn cây đòi hỏi tổng số lần biến đổi tiến hóa (đột biến hoặc xuất hiện/mất tính trạng) ít nhất.
-- **Dạng con 4.2. Các giai đoạn phát sinh sự sống và sinh vật điển hình qua các đại địa chất (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Thí nghiệm Miller-Urey mô phỏng khí quyển nguyên thủy (không có $O_2$ tự do!), vai trò của RNA tự nhân đôi trong giai đoạn tiền sinh học, mốc xuất hiện sinh vật nhân sơ $\to$ quang hợp thải $O_2$ $\to$ nhân thực $\to$ sinh vật lên cạn (Cổ sinh) $\to$ khủng long và hạt trần cực thịnh (Trung sinh) $\to$ chim, thú và thực vật hạt kín cực thịnh, xuất hiện loài người (Tân sinh).
+:::step-walkthrough
+::step{number="1" title="Kiểm tra nguồn gốc phôi sinh của từng cặp"}
+- Cặp 1 (Cánh dơi và vây cá voi): đều biến đổi từ chi trước của tổ tiên lớp Thú $\implies$ **Cơ quan tương đồng**.
+- Cặp 2 (Cánh chim từ chi trước có xương; cánh chuồn chuồn là nếp gấp biểu bì không xương): khác nguồn gốc, cùng chức năng bay $\implies$ **Cơ quan tương tự**.
+- Cặp 3 (Gai xương rồng và tua cuốn đậu Hà Lan): đều biến dạng từ lá $\implies$ **Cơ quan tương đồng**.
+- Cặp 4 (Gai xương rồng từ lá; gai hoa hồng từ biểu bì thân): khác nguồn gốc, cùng chức năng bảo vệ $\implies$ **Cơ quan tương tự**.
+- Cặp 5 (Xương cụt ở người là cơ quan thoái hóa, có chung nguồn gốc với đuôi khỉ) $\implies$ **Cơ quan tương đồng**.
+::
+::step{number="2" title="Phân nhóm chiều hướng tiến hóa"}
+Các cặp tương đồng (1, 3, 5) phản ánh **tiến hóa phân li** từ tổ tiên chung. Các cặp tương tự (2, 4) phản ánh **tiến hóa đồng quy** do thích nghi với điều kiện sống giống nhau.
+::
+:::
 
----
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+**Bài toán.** Bảng dưới đây ghi nhận số amino acid sai khác trên chuỗi polypeptide của phân tử cytochrome c (gồm $104$ amino acid) giữa người và 4 loài động vật khác:
 
-### Bài toán điển hình (Dựng và đọc cây phát sinh chủng loại từ bảng dữ liệu phân tử + đặc điểm, chuẩn Phần II ĐGNL và THPT 2025)
+| Loài đối chiếu | Tinh tinh | Khỉ Rhesus | Chó | Gà | Cá ngừ |
+| --- | --- | --- | --- | --- | --- |
+| Số amino acid sai khác so với người | $0$ | $1$ | $11$ | $13$ | $21$ |
 
-Xét 5 loài động vật có xương sống ký hiệu $A, B, C, D, E$ (cùng 1 loài ngoại nhóm $O$ là cá lưỡng tiêm). Bảng dưới đây ghi nhận sự có mặt (`1`) hoặc vắng mặt (`0`) của 5 đặc điểm hình thái và ma trận số amino acid sai khác trên một đoạn chuỗi polypeptide bảo thủ:
+Từ bảng số liệu trên, hãy xác định loài nào có quan hệ họ hàng gần nhất với người và giải thích vì sao ngay cả cá ngừ cũng có tới $83$ vị trí amino acid giống hệt người.
+
+:::step-walkthrough
+::step{number="1" title="Xác định mức độ gần gũi theo số sai khác"}
+Hai loài tách ra từ tổ tiên chung gần đây nhất có ít thời gian tích lũy đột biến độc lập hơn, nên số amino acid sai khác ít nhất. Vì vậy thứ tự gần gũi với người giảm dần là: Tinh tinh ($0$ sai khác) $\to$ Khỉ Rhesus ($1$) $\to$ Chó ($11$) $\to$ Gà ($13$) $\to$ Cá ngừ ($21$).
+::
+::step{number="2" title="Giải thích sự bảo thủ ở 83 vị trí còn lại"}
+Cytochrome c là protein thiết yếu trong chuỗi chuyền electron hô hấp tế bào của tất cả động vật. Các vị trí amino acid vùng trung tâm hoạt động bị chọn lọc tự nhiên giữ lại nghiêm ngặt qua hàng trăm triệu năm vì đột biến làm hỏng chức năng sẽ bị đào thải ngay, chứng tỏ mọi loài động vật có xương sống trên đều bắt nguồn từ một tổ tiên chung xa xưa.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu đề cho bảng 'tỷ lệ % trình tự DNA giống nhau' (ví dụ Loài X 98,2%, Loài Y 91,5%) thì đọc ngược lại thế nào?"}
+Cẩn thận đổi chiều đọc: với bảng **sai khác**, số **nhỏ nhất** là gần nhất; còn với bảng **giống nhau**, số **lớn nhất** mới là gần nhất! Đọc kỹ tiêu đề bảng trước khi chọn đáp án.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Khi nghiên cứu một loài thực vật thân mọng nước ở châu Phi (họ Thầu dầu *Euphorbiaceae*) và cây xương rồng ở châu Mỹ (họ Xương rồng *Cactaceae*), các nhà thực vật học nhận thấy cả hai đều có thân xanh mọng nước, lá tiêu giảm thành gai và quang hợp theo chu trình CAM. Tuy nhiên, khi phân tích giải phẫu hoa và giải trình tự gene lục lạp `rbcL`, kết quả cho thấy loài ở châu Phi gần họ hàng với cây hoa trạng nguyên hơn là với cây xương rồng châu Mỹ. Giải thích hiện tượng trên dưới góc độ tiến hóa phân tử và giải phẫu so sánh.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Phân tích tiến hóa đồng quy và vai trò bằng chứng phân tử"}
+- Hình thái thân mọng nước và lá tiêu giảm thành gai ở hai loài sống ở hai châu lục cách biệt là kết quả của **tiến hóa đồng quy**: cả hai cùng chịu áp lực chọn lọc khắc nghiệt của khí hậu hoang mạc khô nóng, nên chọn lọc tự nhiên giữ lại những biến dị giống nhau về tiết kiệm nước. Thân mọng nước và gai của chúng về mặt tiến hóa độc lập là các cấu trúc **tương tự** về mặt sinh thái ở mức chi/họ xa.
+- Trong khi đó, cấu trúc hoa ít chịu áp lực trực tiếp của khô hạn hơn, và đặc biệt trình tự gene `rbcL` ghi lại lịch sử đột biến trung tính tích lũy theo thời gian. Dữ liệu phân tử `rbcL` và cấu trúc hoa chứng minh loài châu Phi và cây trạng nguyên chia sẻ tổ tiên chung gần hơn hẳn.
+::
+::method-tab{title="Góc nhìn 2: Nguyên tắc đánh giá độ tin cậy giữa các bằng chứng"}
+Khi dữ liệu hình thái sinh thái mâu thuẫn với dữ liệu sinh học phân tử:
+- Đặc điểm thích nghi với khí hậu khắc nghiệt (thân mọng nước, gai, vây bơi) rất dễ bị biến đổi giống nhau lặp lại nhiều lần ở các nhánh xa nhau (**nhiễu tiến hóa đồng quy**).
+- Các đặc điểm giải phẫu bảo thủ (cấu trúc hoa) và trình tự DNA ít bị hội tụ ngẫu nhiên trên hàng nghìn cặp nucleotide, nên được dùng làm chuẩn để khôi phục quan hệ họ hàng thực sự.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Học thuyết Darwin và 5 nhân tố tiến hóa" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Thay vì học thuộc lòng 5 đoạn văn dài về 5 nhân tố tiến hóa, em chỉ cần đối chiếu trực diện tác động của từng nhân tố trên đúng 3 câu hỏi: (1) Có đổi tần số allele $p, q$ không? (2) Có đổi tỷ lệ kiểu gene không? (3) Có định hướng thích nghi và tăng/giảm đa dạng di truyền thế nào?
+
+| Nhân tố tiến hóa | Đổi $p, q$? | Đổi kiểu gene? | Có hướng? | Đa dạng di truyền |
+| --- | --- | --- | --- | --- |
+| Đột biến | Có (rất chậm) | Có | Vô hướng | Tăng (tạo allele mới) |
+| Dòng gene (di nhập) | Có | Có | Vô hướng | Tăng (nhập) hoặc Giảm (xuất) |
+| Chọn lọc tự nhiên | Có | Có | **Có hướng** (duy nhất!) | Thường giảm |
+| Phiêu bạt di truyền | Có (mạnh ở $N$ nhỏ) | Có | Vô hướng | Giảm mạnh (dễ cố định $0$ hoặc $1$) |
+| Giao phối không ngẫu nhiên | **Không** | Có (tăng đồng, giảm dị) | Không | Giảm (nghèo kiểu gene) |
+
+Nhìn bảng này, khi đọc đồ thị $p(t)$ qua các thế hệ ở đề thi mới:
+- Đường chạy giật lên xuống hỗn loạn và chạm $0$ hoặc $1$ nhanh ở quần thể nhỏ ($N = 20$) $\implies$ **Phiêu bạt di truyền**.
+- Đường tụt thẳng về $0$ chỉ sau 1 thế hệ $\implies$ **Chọn lọc tự nhiên chống kiểu hình trội hoàn toàn** (vì $AA, Aa$ đều biểu hiện và bị loại hết).
+- Đường giảm nhanh lúc đầu rồi chậm dần tiệm cận $0$ mà không chạm đáy ngay $\implies$ **Chọn lọc tự nhiên chống allele lặn** (vì allele lặn ẩn trong $Aa$ vẫn sống).
+- Đường dịch chuyển phân bố hình chuông: bóp hẹp giữa (**chọn lọc ổn định**), dời đỉnh sang một bên (**chọn lọc vận động/định hướng**), hoặc tách thành hai đỉnh hai bên (**chọn lọc phân hóa**).
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Xét $5$ nhân tố tiến hóa theo học thuyết tiến hóa tổng hợp hiện đại: (1) Đột biến, (2) Dòng gene, (3) Chọn lọc tự nhiên, (4) Phiêu bạt di truyền, (5) Giao phối không ngẫu nhiên. Hãy trả lời nhanh các câu hỏi sau:
+- Có bao nhiêu nhân tố làm thay đổi tần số allele của quần thể?
+- Nhân tố nào vừa không làm thay đổi tần số allele nhưng vẫn làm nghèo vốn gene (giảm đa dạng di truyền)?
+- Nhân tố nào đóng vai trò quy định chiều hướng tiến hóa?
+
+:::step-walkthrough
+::step{number="1" title="Đếm số nhân tố làm thay đổi tần số allele"}
+Cả $4$ nhân tố đầu tiên (Đột biến, Dòng gene, Chọn lọc tự nhiên, Phiêu bạt di truyền) đều có thể làm thay đổi tần số allele $p, q$. Riêng **Giao phối không ngẫu nhiên** (tự thụ phấn, giao phối gần, giao phối có chọn lọc) chỉ phân bố lại các allele có sẵn thành nhiều đồng hợp và ít dị hợp nên **không làm thay đổi tần số allele**. Vậy có **$4$ nhân tố**.
+::
+::step{number="2" title="Chốt nhân tố làm nghèo vốn gene và nhân tố định hướng"}
+- Nhân tố không đổi $p, q$ nhưng làm giảm kiểu gene dị hợp và giảm đa dạng kiểu gene là **Giao phối không ngẫu nhiên**.
+- Nhân tố duy nhất tác động có hướng (giữ lại kiểu hình thích nghi, đào thải kiểu hình kém thích nghi) quy định chiều hướng tiến hóa là **Chọn lọc tự nhiên**.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trên một hòn đảo nhỏ bị cô lập, một quần thể bọ rùa ban đầu gồm $1000$ cá thể có $50\%$ cá thể mang allele vỏ đỏ ($A$) và $50\%$ allele vỏ vàng ($a$), trong đó vỏ đỏ và vỏ vàng có khả năng sống sót và sinh sản ngang nhau. Sau một cơn bão lớn, chỉ còn $12$ cá thể sống sót ngẫu nhiên trên đảo, trong đó $11$ con đồng hợp vỏ vàng ($aa$) và $1$ con dị hợp ($Aa$). Các nhà sinh thái học theo dõi tiếp $10$ thế hệ thì thấy allele $A$ biến mất hoàn toàn khỏi quần thể đảo ($p(A) = 0$).
+1. Hiện tượng trên minh họa rõ nhất cho nhân tố tiến hóa nào?
+2. Giải thích vì sao tần số allele thay đổi đột ngột dù màu vỏ không đem lại ưu thế sống sót nào trong cơn bão.
+
+:::step-walkthrough
+::step{number="1" title="Nhận diện nhân tố tiến hóa và hiệu ứng thắt cổ chai"}
+Cơn bão làm chết hàng loạt cá thể hoàn toàn ngẫu nhiên không phân biệt kiểu hình, thu hẹp kích thước quần thể từ $1000$ xuống $12$ cá thể. Đây là **phiêu bạt di truyền** (hay các yếu tố ngẫu nhiên), cụ thể là **hiệu ứng thắt cổ chai** (bottleneck effect).
+::
+::step{number="2" title="Giải thích sự biến mất của allele A ở quần thể nhỏ"}
+Trước bão: $p(A) = 0{,}5$. Ngay sau bão, trong $12$ con sống sót ($24$ bản sao allele) chỉ còn $1$ allele $A$, nên $p(A)$ tụt đột ngột xuống $\frac{1}{24} \approx 4{,}17\%$. Với quần thể kích thước rất nhỏ như vậy, chỉ cần $1$ cá thể $Aa$ không kịp sinh sản hoặc ngẫu nhiên chỉ truyền allele $a$ cho đời con là allele $A$ bị xóa sổ hoàn toàn ($p = 0$) không phụ thuộc vào giá trị thích nghi.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu $12$ cá thể sống sót đó lại là một nhóm di cư sang một hòn đảo hoang mới lập quần thể mới thì gọi là hiệu ứng gì?"}
+Vẫn thuộc cơ chế **phiêu bạt di truyền**, nhưng trong tình huống một nhóm nhỏ tách ra lập quần thể mới ở vùng đất mới thì gọi là **hiệu ứng kẻ sáng lập** (founder effect).
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một nghiên cứu theo dõi đồng thời $3$ quần thể thực vật (kí hiệu Q1, Q2, Q3) sống ở các điều kiện tách biệt trong $15$ thế hệ về tần số allele $A$ (quy định thân cao trội hoàn toàn so với $a$ thân thấp):
+- Quần thể Q1 ($N = 10000$, không chọn lọc, có dòng hạt phấn từ quần thể lân cận $p_{\text{nhập}} = 0{,}8$ tràn sang với tỷ lệ nhập cư $m = 10\%$ mỗi thế hệ): từ $p_0 = 0{,}2$, giá trị $p$ tăng dần về phía $0{,}8$ ($p_1 = 0{,}26; p_2 = 0{,}314 \dots$).
+- Quần thể Q2 ($N = 10000$, bị phun thuốc diệt cỏ chỉ tiêu diệt $100\%$ cây $aa$ trước khi ra hoa): từ $q_0 = 0{,}5$, giá trị $q$ giảm theo quy luật $0{,}5 \to 0{,}333 \to 0{,}25 \to 0{,}20 \dots$ nhưng không chạm $0$ sau $15$ thế hệ.
+- Quần thể Q3 ($N = 20$, cách li hoàn toàn, không chọn lọc): đường biểu diễn $p$ từ $0{,}5$ nhảy lên $0{,}65 \to 0{,}42 \to 0{,}70 \to 1{,}0$ ở thế hệ thứ $9$.
+
+Hãy giải thích bản chất động lực học của Q1, Q2, Q3 và xác định xem trong 3 quần thể trên, quần thể nào có thể vừa làm **tăng** tần số allele $A$ vừa làm **tăng** đa dạng di truyền ở thế hệ đầu tiên, quần thể nào có thể đẩy một allele **có lợi** biến mất hoàn toàn?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đối chiếu đồ thị và cơ chế của từng quần thể"}
+- **Quần thể Q1 (Dòng gene):** Công thức cập nhật tần số mỗi thế hệ là $p_{t+1} = (1 - m)p_t + m \cdot p_{\text{nhập}} = 0{,}9(0{,}2) + 0{,}1(0{,}8) = 0{,}26$. Vì dòng hạt phấn mang thêm biến dị di truyền từ quần thể ngoài ($p_{\text{nhập}} = 0{,}8$) vào Q1 ($p_0 = 0{,}2$), **Q1 vừa làm tăng $p(A)$ vừa có khả năng bổ sung allele mới làm tăng độ đa dạng di truyền**.
+- **Quần thể Q2 (Chọn lọc tự nhiên chống kiểu hình lặn $aa$):** Thuốc diệt cỏ chỉ giết được $aa$, còn cây dị hợp $Aa$ vẫn sống và truyền allele $a$ cho đời sau ($q_n = \frac{q_0}{1 + n q_0}$). Vì vậy $q(a)$ giảm nhanh lúc đầu rồi chậm dần tiệm cận $0$ chứ không tuyệt chủng ngay như chọn lọc chống trội.
+- **Quần thể Q3 (Phiêu bạt di truyền ở kích thước nhỏ $N = 20$):** Dao động ngẫu nhiên mạnh và chạm ngưỡng cố định ($p = 1$, tức mất sạch $a$). Vì hoàn toàn vô hướng, trong thực tế một allele **có lợi** nếu xuất hiện ở Q3 vẫn có thể bị phiêu bạt di truyền quét sạch về $0$.
+::
+::method-tab{title="Góc nhìn 2: Kiểm tra định lượng sự lệch khỏi trạng thái Hardy-Weinberg"}
+- Nếu Q2 không bị phun thuốc diệt cỏ hay đột biến mà chỉ cho các cây tự thụ phấn bắt buộc, đường tần số $p(A)$ sẽ là một **đường nằm ngang không đổi** bằng $0{,}5$, chỉ có tỷ lệ $Aa$ giảm một nửa mỗi thế hệ.
+- Chỉ cần quan sát $p$ biến thiên có quy luật đơn điệu ($Q1, Q2$) so với nhảy zic-zac biên độ lớn ($Q3$) và kiểm tra $N$ lớn hay nhỏ, ta phân biệt ngay Dòng gene / Chọn lọc với Phiêu bạt di truyền trên bất kỳ đề thi đọc đồ thị nào.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Loài, cơ chế cách li và con đường hình thành loài" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Hai nhóm cá thể chỉ thực sự trở thành **hai loài khác nhau** khi giữa chúng hình thành **cách li sinh sản**, tức là không thể giao phối tạo ra đời con hữu thụ trong tự nhiên. Mọi rào cản dẫn tới kết quả đó được chia làm đúng $2$ nhóm theo một mốc thời gian duy nhất là **thời điểm thụ tinh tạo hợp tử**:
+- **Cách li trước hợp tử:** Ngăn cản không cho tinh trùng và trứng gặp nhau để tạo hợp tử (gồm cách li nơi ở/sinh cảnh, cách li thời gian/mùa vụ, cách li tập tính tán tỉnh, cách li cơ học do cơ quan sinh sản không khớp, và cách li giao tử do trứng-tinh trùng không nhận diện hóa học).
+- **Cách li sau hợp tử:** Hợp tử đã tạo thành rồi, nhưng hợp tử chết sớm, con lai sống yếu hoặc con lai trưởng thành bị **bất thụ** (như ngựa lai lừa ra con la bất thụ do bộ NST không tương đồng khi giảm phân).
+
+Còn **4 con đường hình thành loài** thì phân tách rất gọn theo không gian địa lí:
+- **Hình thành loài khác khu vực địa lí:** Có rào cản địa lí (sông, núi, biển) ngăn dòng gene, hai quần thể tiến hóa độc lập rất lâu rồi mới hình thành cách li sinh sản; diễn ra **chậm** qua nhiều giai đoạn trung gian (nòi địa lí).
+- **Hình thành loài cùng khu vực địa lí** (không cần cách li địa lí): gồm cách li sinh thái (sống chung khu nhưng khác tiểu sinh cảnh/cây chủ), cách li tập tính (chọn bạn tình khác nhau qua màu sắc, tiếng hót), và **lai xa kèm đa bội hóa** (con đường **nhanh nhất**, phổ biến ở thực vật có hoa, hầu như không gặp ở động vật bậc cao vì rối loạn cơ chế xác định giới tính).
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Phân loại các tình huống sau vào đúng loại cơ chế cách li sinh sản (**trước hợp tử** hay **sau hợp tử**, và gọi tên chi tiết nếu là trước hợp tử):
+1. Hai loài ếch sống trong cùng một ao nhưng loài A sinh sản vào tháng 3, loài B sinh sản vào tháng 6.
+2. Hai loài chim sống cùng khu rừng, chim đực loài A hót điệu khác nên chim cái loài B không đáp lại.
+3. Ngựa cái ($2n = 64$) giao phối với lừa đực ($2n = 62$) sinh ra con la ($2n = 63$) khỏe mạnh nhưng không có khả năng sinh sản.
+4. Tinh trùng và trứng của hai loài nhím biển phóng cùng vào nước biển nhưng protein bề mặt tinh trùng không bám được vào thụ thể trên màng trứng.
+
+:::step-walkthrough
+::step{number="1" title="Kiểm tra xem hợp tử đã được tạo thành hay chưa"}
+Ở các tình huống 1, 2, 4, hợp tử chưa hề hình thành $\implies$ đều là **cách li trước hợp tử**.
+Ở tình huống 3, hợp tử đã hình thành và phát triển thành con la, chỉ đến lúc con la giảm phân tạo giao tử mới gặp trục trặc bất thụ $\implies$ **cách li sau hợp tử**.
+::
+::step{number="2" title="Gọi tên chi tiết từng rào cản trước hợp tử"}
+- Tình huống 1: khác mùa sinh sản $\implies$ Cách li thời gian (mùa vụ).
+- Tình huống 2: khác điệu hót tán tỉnh $\implies$ Cách li tập tính.
+- Tình huống 4: thụ thể trứng và tinh trùng không khớp $\implies$ Cách li giao tử.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trên một đảo lớn, một quần thể chim gốc bị chia cắt làm hai bởi một dải núi cao mới hình thành, ngăn cản hoàn toàn chim bay qua lại trong hàng trăm nghìn năm. Sau một thời gian dài, dải núi bị xói mòn thấp xuống và hai quần thể gặp lại nhau trên cùng vùng đất. Hãy nêu hai khả năng có thể xảy ra khi chúng gặp lại và cho biết trong trường hợp nào thì quá trình hình thành loài mới đã hoàn tất? Giải thích vì sao cách li địa lí không trực tiếp tạo ra kiểu gene mới.
+
+:::step-walkthrough
+::step{number="1" title="Phân biệt vai trò của cách li địa lí và các nhân tố tiến hóa"}
+Cách li địa lí (dải núi) không hề tạo ra đột biến hay kiểu gene mới; nó chỉ đóng vai trò **ngăn cản dòng gene** giữa hai quần thể, để các nhân tố như đột biến, chọn lọc tự nhiên và phiêu bạt di truyền tác động độc lập lên từng quần thể trong hai môi trường khác nhau.
+::
+::step{number="2" title="Hai kịch bản khi dải núi biến mất"}
+- **Kịch bản 1 (Chưa thành loài mới):** Nếu hai quần thể gặp lại vẫn giao phối tự do và sinh ra con lai hữu thụ bình thường, chúng vẫn thuộc cùng $1$ loài (mới chỉ ở mức nòi địa lí).
+- **Kịch bản 2 (Hình thành loài mới hoàn tất):** Nếu sự tích lũy sai khác di truyền đã tạo ra **cách li sinh sản** (không giao phối hoặc sinh con bất thụ), thì $2$ loài mới đã chính thức hình thành.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao trên các quần đảo đại dương (như Galápagos), quá trình hình thành loài khác khu vực thường diễn ra thuận lợi hơn đất liền?"}
+Biển ngăn cách giữa các đảo hạn chế mạnh dòng gene, mỗi đảo lại có điều kiện sinh thái và nguồn thức ăn khác nhau (chọn lọc tự nhiên đi theo các hướng khác nhau) kết hợp kích thước quần thể đảo ban đầu nhỏ (hiệu ứng kẻ sáng lập và phiêu bạt di truyền mạnh), nên hai quần thể phân hóa di truyền rất nhanh.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Loài ruồi đục quả *Rhagoletis pomonella* ở Bắc Mỹ ban đầu chỉ đẻ trứng và phát triển trên quả cây táo gai bản địa (*hawthorn*). Khoảng $200$ năm trước, người châu Âu mang cây táo trồng (*apple*) đến trồng xen kẽ trong cùng khu vực. Một nhóm ruồi chuyển sang đẻ trứng và giao phối ngay trên cây táo trồng. Ngày nay, dù sống chung trong một vườn cây, hai nhóm ruồi táo gai và ruồi táo trồng đã sai khác rõ rệt về tần số allele các enzyme trao đổi chất, thời điểm vũ hóa lệch nhau khoảng $3$ tuần (khớp mùa chín của từng loại quả) và tỷ lệ lai chéo tự nhiên chỉ còn dưới $5\%$.
+1. Hiện tượng phân hóa hai nhóm ruồi trên phản ánh con đường hình thành loài nào?
+2. So sánh tốc độ và điều kiện xảy ra giữa con đường trên với con đường lai xa kèm đa bội hóa ở cây lúa mì.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Phân tích hình thành loài cùng khu qua cách li sinh thái"}
+1. Hai nhóm ruồi sống trên cùng một khu vườn, không có rào cản địa lí nào ngăn cách việc bay giữa hai cây. Tuy nhiên chúng gắn vòng đời (tìm thức ăn, giao phối, đẻ trứng) với $2$ loài cây chủ khác nhau dẫn đến **cách li sinh cảnh (sinh thái)** và kéo theo **cách li thời gian** (mùa quả chín lệch $3$ tuần). Đây là **hình thành loài cùng khu vực địa lí (qua cách li sinh thái)**.
+2. Vì vẫn còn dòng gene nhỏ ($< 5\%$) và phải chờ tích lũy đột biến cùng chọn lọc tự nhiên qua hàng trăm thế hệ, con đường này thường diễn ra chậm hơn nhiều so với **lai xa kèm đa bội hóa** ở lúa mì (nơi chỉ cần $1$ thế hệ lai xa + $1$ lần nhân đôi bộ NST đã cách li sinh sản tức thì với hai loài bố mẹ do lệch bội ở con lai ngược).
+::
+::method-tab{title="Góc nhìn 2: Kiểm tra xem tại sao hai con đường cùng khu lại khác phạm vi loài"}
+- Hình thành loài qua **cách li sinh thái / tập tính** gặp phổ biến ở cả động vật (côn trùng ký sinh cây chủ, cá hồ châu Phi) lẫn thực vật.
+- Hình thành loài bằng **lai xa và đa bội hóa** gặp rất nhiều ở thực vật có hoa (trên $30\%$ loài thực vật có hoa từng trải qua đa bội hóa, như bông vải, lúa mì, cải bắp-cải củ *Raphanobrassica*), nhưng cực hiếm ở động vật bậc cao vì động vật có cơ chế xác định giới tính $XY/ZW$ phức tạp và khó tự thụ phấn khi mới tạo thành cá thể đa bội đơn lẻ.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Đọc và xây dựng cây phát sinh chủng loại (Cladogram)" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đọc cây phát sinh chủng loại (cladogram) là kỹ năng mới cực kỳ quan trọng của GDPT 2018. Gần $70\%$ lỗi sai đến từ một thói quen thị giác rất bản năng: nhìn tên hai loài đứng sát nhau ở đỉnh cây rồi tưởng chúng là họ hàng gần nhất!
+
+Để không bao giờ mắc lỗi này, em hãy áp dụng đúng **3 quy tắc đọc cây**:
+1. **Quy tắc nút tổ tiên chung (Node rule):** Muốn biết loài $X$ gần loài $Y$ hay loài $Z$ hơn, hãy đi ngược từ tên loài xuống các điểm rẽ nhánh (**nút**). Hai loài chia sẻ **nút tổ tiên chung gần nhất** (nút nằm cao hơn, gần ngọn hơn) là **nhóm chị em** và có họ hàng gần nhất, bất kể chữ cái tên loài trên bản vẽ đứng sát hay xa nhau. Tại bất kỳ nút nào, ta có thể xoay $180^\circ$ hai nhánh con của nó mà quan hệ tiến hóa của cả cây không đổi $1\%$ nào!
+2. **Quy tắc nhóm đơn phát sinh (Clade):** Một nhóm loài được gọi là **nhóm đơn phát sinh** khi và chỉ khi nó gồm một nút tổ tiên và **tất cả mọi loài hậu duệ** mọc ra từ nút đó (chỉ cần bỏ sót $1$ nhánh con là không còn đơn phát sinh nữa).
+3. **Nguyên tắc tiết kiệm tối đa (Maximum Parsimony):** Khi lập cây từ bảng đặc điểm dẫn xuất (`0` = nguyên thủy ở ngoại nhóm, `1` = đặc điểm mới), cây hợp lý nhất là cây cần tổng số lần biến đổi tiến hóa ít nhất. Luôn dùng ngoại nhóm (outgroup) để biết trạng thái nào là gốc.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Xét cây phát sinh chủng loại mô tả bằng cặp ngoặc lồng nhau `((Cá vây tia, Lưỡng cư), (Thú, (Chim, Thằn lằn)))` (nghĩa là Cá vây tia và Lưỡng cư chung một nút nhánh; Chim và Thằn lằn chung một nút nhánh gần nhất, nút này nối với Thú tạo nhánh màng ối; cuối cùng hai nhánh lớn gặp nhau ở gốc xương hàm).
+1. Trong ba loài **Thú, Chim, Thằn lằn**, loài nào là họ hàng gần nhất của **Thằn lằn**?
+2. Nếu một họa sĩ vẽ lại cây bằng cách xoay nhánh `(Thú, (Chim, Thằn lằn))` sao cho tên **Thú** đứng sát ngay cạnh **Lưỡng cư** trên trang giấy, liệu quan hệ họ hàng giữa **Thú** và **Lưỡng cư** có gần hơn giữa **Thú** và **Chim** không?
+
+:::step-walkthrough
+::step{number="1" title="Dò ngược xuống nút giao cắt gần nhất"}
+Đi ngược từ **Thằn lằn** xuống nhánh, nút đầu tiên gặp ngay là nút nối với **Chim** (nhóm bò sát và chim). Nút nối với **Thú** nằm thấp hơn một bậc (xa ngọn hơn). Vậy họ hàng gần nhất của Thằn lằn trong ba loài là **Chim** (không phải Thú).
+::
+::step{number="2" title="Kiểm tra phép xoay nhánh quanh nút"}
+Việc xoay hai nhánh quanh một nút giống như xoay thanh treo đồ chơi trên nôi em bé: dù **Thú** đứng ngay cạnh **Lưỡng cư** trên giấy, đường đi nối **Thú** với **Lưỡng cư** vẫn phải đi tuốt xuống tận gốc chung lớn nhất của cả 5 loài, trong khi đường nối **Thú** với **Chim** chỉ đi xuống nút Động vật có màng ối cao hơn hẳn. Do đó **Thú** vẫn gần **Chim** hơn, hai bản vẽ là đồng đẳng tuyệt đối.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Cho bảng $5$ đặc điểm hình thái và cấu tạo cơ thể của $4$ nhóm động vật $A, B, C, D$ cùng ngoại nhóm $O$ (`1` là có đặc điểm, `0` là không có):
+
+| Nhóm | Dây sống | Xương hàm | Phổi | Trứng có màng ối | Lông mao & tuyến sữa |
+| --- | --- | --- | --- | --- | --- |
+| O (Cá lưỡng tiêm) | 1 | 0 | 0 | 0 | 0 |
+| A | 1 | 1 | 0 | 0 | 0 |
+| B | 1 | 1 | 1 | 0 | 0 |
+| C | 1 | 1 | 1 | 1 | 0 |
+| D | 1 | 1 | 1 | 1 | 1 |
+
+Hãy sắp xếp thứ tự phân nhánh các nhóm từ gốc đến ngọn và cho biết nhóm `{B, C, D}` có tạo thành một nhóm đơn phát sinh hay không.
+
+:::step-walkthrough
+::step{number="1" title="Sắp xếp đặc điểm theo mức độ chia sẻ giảm dần"}
+- Dây sống có ở tất cả ($O, A, B, C, D$) $\implies$ đặc điểm gốc chung ở đáy cây.
+- Xương hàm có ở $4$ nhóm ($A, B, C, D$), không có ở $O \implies O$ tách ra trước, tiếp theo xuất hiện Xương hàm.
+- Phổi có ở $3$ nhóm ($B, C, D$) $\implies A$ tách ra sau Xương hàm.
+- Trứng có màng ối có ở $2$ nhóm ($C, D$) $\implies B$ tách ra sau Phổi.
+- Lông mao & tuyến sữa chỉ có ở $D$ $\implies$ nhánh cuối tách $C$ và $D$, đặt đặc điểm Lông mao trên nhánh riêng dẫn tới $D$.
+Cây chuẩn: `(O, (A, (B, (C, D))))`.
+::
+::step{number="2" title="Kiểm tra tính đơn phát sinh của {B, C, D}"}
+Trên cây `(O, (A, (B, (C, D))))`, nút ngay dưới vị trí xuất hiện đặc điểm Phổi sinh ra đúng $3$ hậu duệ là $B, C, D$ và không còn loài nào khác. Vì bao gồm nút tổ tiên và **toàn bộ** hậu duệ của nút đó, `{B, C, D}` là một **nhóm đơn phát sinh** (clade). Ngược lại, nếu chỉ gom `{B, C}` mà bỏ quên `D` thì không phải nhóm đơn phát sinh.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao đặc điểm 'Lông mao' chỉ xuất hiện ở D không giúp kết nối D với loài nào khác, nhưng vẫn được đánh dấu trên cây?"}
+Đặc điểm riêng chỉ xuất hiện ở $1$ nhánh tận cùng (autapomorphy) giúp nhận dạng nhánh $D$ (lớp Thú), nhưng chỉ có các **đặc điểm dẫn xuất dùng chung** bởi từ $2$ nhóm trở lên (synapomorphy, như Xương hàm, Phổi, Màng ối) mới dùng để xác định các nút phân nhánh nối các loài lại với nhau!
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Xét $5$ loài động vật có xương sống ký hiệu $A, B, C, D, E$ cùng ngoại nhóm $O$ (cá lưỡng tiêm). Bảng dưới đây ghi nhận sự có mặt (`1`) hoặc vắng mặt (`0`) của $5$ đặc điểm hình thái:
 
 | Loài | Xương hàm | Tứ chi | Trứng có màng ối | Lông mao | Lông vũ |
 | --- | --- | --- | --- | --- | --- |
@@ -122,61 +346,70 @@ Xét 5 loài động vật có xương sống ký hiệu $A, B, C, D, E$ (cùng 
 | D | 1 | 1 | 1 | 0 | 1 |
 | E | 1 | 1 | 1 | 0 | 0 |
 
-Giả sử thêm dữ liệu phân tử: số sai khác nucleotide giữa $D$ và $E$ là 4, giữa $C$ và $E$ là 11, giữa $C$ và $D$ là 12.
-Yêu cầu: Xác định cây phát sinh chủng loại đúng nhất, chỉ rõ loài $E$ có họ hàng gần với $D$ hay $C$ hơn, và kiểm tra tính đúng sai của nhận định "Nhóm gồm {A, B, E} tạo thành một nhóm đơn phát sinh".
+Biết thêm dữ liệu phân tử trên một đoạn chuỗi polypeptide bảo thủ: số sai khác nucleotide giữa $D$ và $E$ là $4$, giữa $C$ và $E$ là $11$, giữa $C$ và $D$ là $12$. Hãy dựng cây phát sinh chủng loại hợp lý nhất cho $6$ loài trên, xác định loài $E$ gần với $D$ hay $C$ hơn, và xét xem nhóm `{A, B, E}` có phải nhóm đơn phát sinh hay không.
 
-### So sánh 3 hướng tiếp cận
+:::method-compare
+::method-tab{title="Góc nhìn 1: Kết hợp đặc điểm dẫn xuất dùng chung và dữ liệu phân tử"}
+1. **Phân bậc hình thái:**
+   - Ngoại nhóm $O$ mang toàn `0`, tách đầu tiên.
+   - Xương hàm (`A, B, C, D, E`) tách $A$ ra khỏi nhánh còn lại.
+   - Tứ chi (`B, C, D, E`) tách $B$ ra khỏi cụm `{C, D, E}`.
+   - Trứng có màng ối chung cho cả $3$ loài `{C, D, E}`.
+2. **Phân giải cụm `{C, D, E}` bằng dữ liệu phân tử:**
+   Trên hình thái, `Lông mao` chỉ có ở $C$ và `Lông vũ` chỉ có ở $D$ (đặc điểm riêng, không nối nút được). Nhìn sang ma trận sai khác nucleotide: $d(D, E) = 4 \ll d(C, E) = 11$ và $d(C, D) = 12$.
+   Vì $D$ và $E$ ít sai khác nhất, $D$ và $E$ là **hai nhánh chị em chung nút gần nhất**, rồi nút đó mới nối với nhánh $C$ ở bên dưới!
+   Cấu trúc cây chuẩn: `(O, (A, (B, (C, (D, E)))))`.
+3. **Kiểm tra nhóm `{A, B, E}`:**
+   Nút tổ tiên chung gần nhất bao trùm cả $A, B, E$ chính là nút Xương hàm (bao gồm tất cả $A, B, C, D, E$). Nhóm `{A, B, E}` đã bỏ sót $C$ và $D$, nên **không phải nhóm đơn phát sinh**.
+::
+::method-tab{title="Góc nhìn 2: Kiểm chứng bằng nguyên tắc tiết kiệm tối đa (Parsimony)"}
+- Với cây chuẩn `(O, (A, (B, (C, (D, E)))))`, mỗi đặc điểm trong $5$ đặc điểm chỉ cần xuất hiện đúng **1 lần duy nhất** trên cây (tổng cộng đúng $5$ bước biến đổi tiến hóa, không có tiến hóa lặp lại hay mất đặc điểm nào).
+- Nhiều bạn hay sập bẫy khi thấy $E$ có $3$ số `1` còn $C, D$ có $4$ số `1` nên đẩy $E$ lùi về gần $B$! Nếu xếp $E$ tách ra trước $C, D$ hoặc tách khỏi cụm màng ối, thì đặc điểm `Trứng có màng ối` sẽ phải tiến hóa độc lập tới $2$ lần (tổng bước tăng lên $6$) và mâu thuẫn gay gắt với dữ liệu phân tử $d(D, E) = 4$ so với $d(C, E) = 11$.
+- Kiểm chứng Parsimony giúp tránh hoàn toàn bẫy đếm tổng số `1` đơn thuần!
+::
+:::
 
-| Tiêu chí | Cách 1. Phân bậc từng đặc điểm dẫn xuất dùng chung (Chuẩn Cladistics) | Cách 2. Kỹ thuật ma trận lồng nhau (Venn / Đếm điểm `1` nhanh) | Cách 3. Đối chiếu chéo bằng nguyên tắc tiết kiệm tối đa (Parsimony check) |
-| --- | --- | --- | --- |
-| Quy trình thực hiện | Bước 1: Dùng ngoại nhóm $O$ xác định trạng thái nguyên thủy là `0`, trạng thái dẫn xuất là `1`. Bước 2: Xếp thứ tự các đặc điểm theo số loài sở hữu giảm dần: Xương hàm (5 loài: A,B,C,D,E) $\to$ Tứ chi (4 loài: B,C,D,E) $\to$ Màng ối (3 loài: C,D,E). Bước 3: Nhánh `{C, D, E}` chưa phân tách hoàn toàn bằng mỗi hình thái (`Lông mao` chỉ ở C, `Lông vũ` chỉ ở D là đặc điểm riêng tự dẫn xuất). Dùng dữ liệu phân tử: sai khác $d(D, E) = 4 \ll d(C, E) = 11$ và $d(C, D) = 12$. Suy ra $D$ và $E$ là hai nhánh chị em chung nút gần nhất, sau đó mới nối với $C$! Trật tự cây chuẩn: `(O, (A, (B, (C, (D, E)))))`. | Đếm nhanh tổng số `1` và nhìn cặp trùng khớp: A tách đầu tiên sau Xương hàm, B tách sau Tứ chi, còn cụm `{C, D, E}` có chung Màng ối. Trong cụm `{C, D, E}`, nhìn ngay cặp có số sai khác phân tử nhỏ nhất là `(D, E) = 4` để ghép đôi lập tức. Xét nhận định nhóm `{A, B, E}`: trên cây phân nhánh, nút tổ tiên chung của A, B, E chính là nút Xương hàm (chứa cả C và D), nên `{A, B, E}` thiếu C và D $\implies$ KHÔNG phải nhóm đơn phát sinh (là nhóm cận phát sinh), nhận định SAI! | Kiểm tra xem cây `(O, (A, (B, (C, (D, E)))))` tốn bao nhiêu bước biến đổi cho 5 tính trạng: Xương hàm (+1), Tứ chi (+1), Màng ối (+1), Lông mao (+1 trên nhánh C), Lông vũ (+1 trên nhánh D) = đúng 5 bước tối thiểu, không có tiến hóa đồng quy hay thoái hóa thừa. Nếu thử đảo $E$ về sát $B$ vì $E$ không có lông mao lẫn lông vũ (lỗi học sinh hay mắc!), đặc điểm Màng ối sẽ phải xuất hiện 2 lần độc lập hoặc mất đi 1 lần, tăng số bước lên 6 và mâu thuẫn hoàn toàn với dữ liệu phân tử $d(D, E) = 4$! |
-| Khi nào dùng | Khi bài hỏi dựng cây phát sinh từ bảng ma trận đầy đủ hoặc câu tự luận / Phần II có nhiều đặc điểm đan xen. | Khi thi trắc nghiệm cần chọn 1 trong 4 sơ đồ cây ở đáp án A, B, C, D trong vòng 40 giây. | Bắt buộc dùng khi bảng có 1 đặc điểm bị tiến hóa đồng quy hoặc thoái hóa ngược (ví dụ mất chân ở rắn hay cánh ở chim cánh cụt) khiến phương pháp đếm `1` đơn thuần bị nhiễu! |
-| Ưu điểm | Tư duy hệ thống chuẩn sinh học tiến hóa quốc tế, phân biệt rạch ròi đặc điểm dẫn xuất dùng chung (synapomorphy) với đặc điểm riêng (autapomorphy). | Rất nhanh để loại trừ đáp án sai bằng cách kiểm tra từng nút tổ tiên chung của các cặp chị em. | Xử lý trơn tru mọi bẫy tiến hóa đồng quy (ví dụ cá heo có vây giống cá nhưng dữ liệu phân tử và tuyến sữa xếp chung nhánh Thú). |
-| Giới hạn dễ sai | Nếu quên kiểm tra trạng thái ngoại nhóm $O$, dễ nhầm trạng thái `0` là đặc điểm mới mất đi thay vì trạng thái gốc. | Đếm tổng số `1` sẽ sập bẫy nếu một loài tiến hóa cao bị mất thứ cấp nhiều tính trạng (ví dụ rắn mất tứ chi thành `0` nhưng vẫn nằm trong nhánh động vật bốn chân có màng ối!). | Đòi hỏi tính tổng bước biến đổi trên từng cây ứng viên, hơi mất công nếu không lọc bớt bằng dữ liệu phân tử trước. |
-
----
-
-## 4. Các bẫy đề thi kinh điển
-
-1. **Bẫy "xoay nhánh trên cây phát sinh chủng loại".** Học sinh hay nhìn hai loài đứng cạnh nhau trên đỉnh sơ đồ rồi kết luận chúng có họ hàng gần nhất. Ví dụ trên cây `((A, B), (C, D))`, loài $B$ và $C$ đứng sát nhau về mặt hình vẽ, nhưng tổ tiên chung gần nhất của $B$ là với $A$, còn tổ tiên chung của $B$ và $C$ nằm tận gốc của cả cây! Luôn dò ngược xuống nút giao cắt (node), tuyệt đối không đo khoảng cách ngang giữa các chữ cái.
-2. **Bẫy tư duy Lamarck ("môi trường gây ra đột biến thích nghi").** Các phát biểu kiểu "khi phun thuốc trừ sâu, sâu bọ phát sinh đột biến kháng thuốc để thích nghi" hay "vi khuẩn tiếp xúc kháng sinh làm tăng đột biến kháng kháng sinh định hướng" là SAI hoàn toàn. Đột biến kháng thuốc xuất hiện **ngẫu nhiên từ trước** trong quần thể; thuốc trừ sâu hoặc kháng sinh chỉ đóng vai trò nhân tố **chọn lọc** những cá thể đã mang sẵn allele kháng thuốc.
-3. **Bẫy "chọn lọc tự nhiên tác động trực tiếp lên kiểu gene / allele".** Chọn lọc tự nhiên tác động **trực tiếp lên kiểu hình** (khả năng sống sót và sinh sản của cá thể), từ đó gián tiếp làm thay đổi tần số kiểu gene và tần số allele của quần thể. Chính vì vậy chọn lọc tự nhiên đào thải allele trội gây hại rất nhanh (vì biểu hiện ngay ở cả $AA$ và $Aa$) nhưng không bao giờ loại bỏ hoàn toàn được allele lặn gây hại trong quần thể lưỡng bội (vì allele lặn ẩn trong cá thể dị hợp $Aa$ có kiểu hình bình thường).
-4. **Bẫy nhầm lẫn "cách li địa lí luôn dẫn đến hình thành loài mới".** Cách li địa lí chỉ là yếu tố **ngăn cản dòng gene** giúp hai quần thể tích lũy các sai khác di truyền độc lập; nó không trực tiếp tạo ra kiểu gene mới và không đảm bảo 100% sẽ hình thành loài mới nếu thời gian cách li chưa đủ tạo ra **cách li sinh sản** (khi hai quần thể gặp lại nhau vẫn giao phối sinh con hữu thụ thì chúng vẫn là cùng một loài!).
-5. **Bẫy "giao phối không ngẫu nhiên làm thay đổi tần số allele" và "phiêu bạt di truyền chỉ loại bỏ allele có hại".** Giao phối không ngẫu nhiên không đổi $p, q$, chỉ làm giảm dị hợp và tăng đồng hợp (làm nghèo độ đa dạng di truyền). Phiêu bạt di truyền (yếu tố ngẫu nhiên) hoàn toàn không có hướng: nó có thể quét sạch cả allele có lợi và cố định (đưa lên 100%) cả một allele có hại trong quần thể kích thước nhỏ!
-6. **Bẫy cơ quan tương tự vs cơ quan tương đồng trong Phần I và Phần II Đúng/Sai.** Cánh dơi và cánh chim là **cơ quan tương đồng** (đều biến đổi từ chi trước động vật có xương sống), nhưng cánh chim và cánh chuồn chuồn là **cơ quan tương tự** (chỉ chứng minh tiến hóa đồng quy dưới tác động của cùng môi trường bay lượn). Tương tự, gai xương rồng (biến dạng của lá) và tua cuốn đậu Hà Lan (biến dạng của lá) là tương đồng, còn gai xương rồng (lá) và gai hoa hồng (biểu bì thân) là tương tự!
-7. **Bẫy khí quyển nguyên thủy trong thí nghiệm Miller-Urey.** Khí quyển Trái Đất nguyên thủy chứa $\text{CH}_4, \text{NH}_3, \text{H}_2\text{O}, \text{H}_2$ (tính khử) và **không có khí $\text{O}_2$ tự do** (vì $\text{O}_2$ có tính oxi hóa mạnh sẽ phá hủy ngay các hợp chất hữu cơ đơn giản mới hình thành). $\text{O}_2$ tự do chỉ xuất hiện về sau nhờ hoạt động quang hợp của vi khuẩn lam (cyanobacteria).
-
----
-
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
-
-1. **Khối ma trận 5 nhân tố tiến hóa trên 1 màn hình duy nhất.** Dùng một bảng 5 hàng x 5 cột thật sắc nét: Tên nhân tố, Tác động lên tần số allele $p, q$ (Có/Không), Tác động lên tần số kiểu gene (Có/Không), Chiều hướng (Có hướng/Vô hướng), Tác động lên độ đa dạng di truyền (Tăng/Giảm/Cả hai). Đây là tờ "bản đồ tra cứu nhanh" học sinh mở lại nhiều nhất trước giờ thi.
-2. **Khối thí nghiệm tư duy "Túi bi 1000 hạt" có hoạt ảnh/trạng thái từng bước.** Minh họa cùng 1 quần thể ban đầu chịu tác động riêng lẻ của từng nhân tố (thêm 1 đột biến, đón dòng gene từ đảo bên, trận bão làm rớt 95% cá thể, chọn lọc chim ăn mồi), giúp học sinh thấy sự khác biệt vật lý của từng nhân tố thay vì thuộc vẹt các câu văn định nghĩa.
-3. **Khối tương tác xoay nhánh cây phát sinh chủng loại (Cladogram Rotation Lab).** Trình bày 2 hình vẽ cây phát sinh trông khác hẳn nhau về vị trí trái-phải của tên loài nhưng có cấu trúc nút tổ tiên chung y hệt nhau, kèm chú thích "Hai cây này đồng đẳng 100%". Một hình ảnh trực quan kiểu này triệt tiêu hoàn toàn bẫy đọc cây theo khoảng cách ngang.
-4. **Khối bản đồ dòng thời gian 5 đại địa chất gắn với 3 mốc sinh học chuyển pha.** Thay vì liệt kê bảng chữ dày đặc 12 kỷ địa chất làm học sinh nản, chỉ neo chặt 5 đại (Thái cổ $\to$ Nguyên sinh $\to$ Cổ sinh $\to$ Trung sinh $\to$ Tân sinh) với các bước ngoặt sinh học dễ nhớ (nhân sơ $\to$ quang hợp thải $\text{O}_2$ & nhân thực $\to$ lên cạn $\to$ khủng long & hạt trần $\to$ chim, thú, hạt kín & loài người).
-5. **Khối đọc hiểu dữ liệu thực nghiệm kiểu THPT 2025.** Gắn mỗi bài học với 1 nghiên cứu thực tế ngắn (ví dụ: đồ thị biến thiên kích thước mỏ chim sẻ *Geospiza fortis* trên đảo Daphne Major của vợ chồng nhà Grant qua năm hạn hán, hoặc đồ thị kháng kháng sinh của vi khuẩn trong đĩa thạch khổng lồ MEGA-plate).
+::::
+:::::
 
 ---
 
-## 6. Các khối Markdown Render cần hỗ trợ
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-### Khối đã có sẵn trong Ahademy (dùng ngay)
+Chương Tiến hóa ít công thức tính toán nhưng lại rất nhiều bẫy câu chữ trong phần Đúng/Sai và đọc đồ thị. Bốn điểm dưới đây là những chỗ dễ mất điểm nhất:
 
-- **Comark GFM tables và 5 alert callouts (`packages/ui/src/stem/ComarkMarkdownRenderer.tsx`):** Dùng rất hiệu quả cho ma trận 5 nhân tố tiến hóa, bảng phân biệt cơ quan tương đồng/tương tự, ma trận đặc điểm xây dựng cây phát sinh và hộp phá bỏ ngộ nhận Lamarck.
-- **Custom LaTeX (`packages/ui/src/stem/StemMarkdownRenderer.tsx`):** Hỗ trợ tốt các biểu thức tần số allele $p, q$, hệ số chọn lọc $s$, tốc độ biến thiên $\Delta p$ nếu mở rộng HSG/ĐGNL.
-- **Interactive Lab `LogicTileSorterManipulative` (`packages/domain/src/interactive-lab.ts`):** Rất phù hợp để học sinh kéo thả các tình huống thực tế vào đúng ô (Cơ quan tương đồng vs Tương tự; Cách li trước hợp tử vs Sau hợp tử; 5 nhân tố tiến hóa).
+::trap-alert{title="Vướng 1: Đọc tên hai loài đứng sát nhau trên đỉnh cây phát sinh là họ hàng gần nhất"}
+Trên cây `((A, B), (C, D))`, chữ $B$ và chữ $C$ đứng ngay sát cạnh nhau theo chiều ngang trang giấy, nhưng thực chất tổ tiên chung gần nhất của $B$ là với $A$, còn để nối $B$ với $C$ phải lùi xuống tận gốc của cả cây! Hãy tự tập thói quen dùng đầu bút chì **dò đường đi dọc theo các cành xuống nút giao cắt**, tuyệt đối không bao giờ đo khoảng cách ngang giữa các tên loài.
+::
 
-### Khoảng trống nghiêm trọng của renderer hiện tại
+::trap-alert{title="Vướng 2: Suy nghĩ kiểu Lamarck rằng 'thuốc kháng sinh tạo ra đột biến kháng thuốc'"}
+Mọi câu khẳng định có dạng "khi phun thuốc trừ sâu, sâu bọ phát sinh đột biến kháng thuốc để thích nghi" hay "vi khuẩn tiếp xúc kháng sinh làm tăng đột biến kháng thuốc có hướng" đều **SAI**. Đột biến xảy ra ngẫu nhiên và có sẵn trước trong quần thể; kháng sinh hay thuốc trừ sâu chỉ là nhân tố **chọn lọc** giữ lại những cá thể đã mang sẵn allele kháng thuốc từ trước.
+::
 
-- `bio-diagram` (`packages/domain/src/stem-blocks.ts`, `StemMarkdownRenderer.tsx` dòng 2663 đến 2780) hoàn toàn không vẽ được **cây phát sinh chủng loại (cladogram / phylogenetic tree)** có nút nhánh, đánh dấu đặc điểm dẫn xuất trên từng cạnh và tô màu nhóm đơn phát sinh (monophyletic clade)!
-- `cs-graph` tuy vẽ được đồ thị đỉnh-cạnh, nhưng chỉ là đồ thị chung có tọa độ $(x, y)$ thủ công cố định, không hỗ trợ bố cục cây phát sinh vuông góc (rectangular phylogram), không hỗ trợ vạch ngang đánh dấu tính trạng trên cạnh, không cho xoay nhánh quanh nút (node rotation), và không hiển thị tỷ lệ thời gian hoặc khoảng cách di truyền.
-- `math-2d` không vẽ được **biểu đồ mô phỏng ngẫu nhiên nhiều đường (Monte Carlo trajectories)** của phiêu bạt di truyền ($N = 20$ vs $N = 1000$) hay 3 dạng đường cong phân bố chọn lọc (ổn định, vận động, phân hóa) kèm vùng tô bóng bị chọn lọc loại bỏ.
-- `ParameterSandboxManipulative` chỉ cho phép hàm tuyến tính $y = k \cdot x$, không mô phỏng được tốc độ chọn lọc tự nhiên chống allele trội vs chống allele lặn qua 30 thế hệ hay hiệu ứng thắt cổ chai theo kích thước quần thể $N$.
+::trap-alert{title="Vướng 3: Nhầm giữa tác động trực tiếp lên 'kiểu hình' với lên 'allele' của chọn lọc tự nhiên"}
+Chọn lọc tự nhiên tác động **trực tiếp lên kiểu hình** (khả năng sống sót và sinh sản của cá thể), từ đó gián tiếp làm đổi tần số kiểu gene và allele. Chính vì chỉ nhìn thấy kiểu hình mà không nhìn thấy allele ẩn bên trong thể dị hợp $Aa$, nên chọn lọc tự nhiên đào thải rất nhanh allele trội gây hại, nhưng **không bao giờ quét sạch hoàn toàn được allele lặn gây hại** trong quần thể lưỡng bội lớn chỉ sau vài thế hệ.
+::
 
-### Khối cần xây mới hoặc nâng cấp (kèm cú pháp đề xuất)
+::trap-alert{title="Vướng 4: Đánh đồng 'cách li địa lí' với 'hình thành loài mới' và nhầm 2 nhân tố cuối"}
+Cách li địa lí không tạo ra loài mới nếu thời gian cách li chưa đủ sinh ra **cách li sinh sản** (khi gặp lại vẫn sinh con hữu thụ thì vẫn là cùng 1 loài). Ngoài ra, nhớ tách rạch ròi: **giao phối không ngẫu nhiên** không đổi $p, q$; còn **phiêu bạt di truyền** hoàn toàn vô hướng, nó có thể xóa sổ cả allele có lợi lẫn đưa allele có hại lên $100\%$ trong quần thể nhỏ.
+::
 
-**1. Khối mới `bio-cladogram` (Ưu tiên P0)**
-Vẽ cây phát sinh chủng loại dạng vuông góc hoặc chữ V từ chuỗi Newick hoặc JSON cây, hỗ trợ gắn nhãn đặc điểm dẫn xuất (`traitTicks`) ngay trên cạnh, tô màu vùng nhóm đơn phát sinh (`highlightClade`) và nút tương tác cho học sinh nhấn vào bất kỳ nút nào để xoay 2 nhánh con nhằm chứng minh tính đồng đẳng topo!
+---
+
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng sơ đồ cây phát sinh chủng loại tương tác, đồ thị chọn lọc và kiểm soát hiển thị cho Chương 5 Sinh học 12.
+
+### Khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn:** `ComarkMarkdownRenderer` (bảng ma trận 5 nhân tố tiến hóa, bảng cơ quan tương đồng/tương tự, ma trận đặc điểm $0/1$, `::spoiler`, `::trap-alert`, `:::step-walkthrough`, `:::method-compare`, `:::::problem-type-tabs`), custom LaTeX trong `StemMarkdownRenderer.tsx`, và `LogicTileSorterManipulative` (phân loại cặp cơ quan tương đồng vs tương tự, cách li trước hợp tử vs sau hợp tử, và 5 nhân tố tiến hóa).
+- **Khoảng trống nghiêm trọng của renderer hiện tại:**
+  - `bio-diagram` (`packages/domain/src/stem-blocks.ts`, `StemMarkdownRenderer.tsx` dòng 2663 đến 2780) chưa dựng được **cây phát sinh chủng loại (cladogram)** có vạch đặc điểm dẫn xuất trên cạnh, tô màu nhóm đơn phát sinh (monophyletic clade) và hỗ trợ xoay nhánh quanh nút.
+  - `cs-graph` chỉ là đồ thị chung có tọa độ $(x, y)$ thủ công, không hỗ trợ bố cục cây vuông góc (rectangular phylogram) hay xoay nhánh tương tác.
+  - `math-2d` và `ParameterSandboxManipulative` chưa vẽ được đường mô phỏng Monte Carlo nhiều quỹ đạo cho phiêu bạt di truyền ($N = 20$ so với $N = 10000$) và 3 dạng đường cong phân bố chọn lọc (ổn định, vận động, phân hóa) có tô vùng bị loại bỏ.
+- **Khối cần xây mới hoặc nâng cấp (kèm JSON fence đề xuất):**
+
+**1. Khối mới `bio-cladogram` hỗ trợ xoay nhánh tương tác (Ưu tiên P0)**
 
 ````markdown
 ```bio-cladogram
@@ -224,8 +457,7 @@ Vẽ cây phát sinh chủng loại dạng vuông góc hoặc chữ V từ chu�
 ```
 ````
 
-**2. Khối mới `bio-selection-curve` (hoặc mở rộng `bio-chart`) (Ưu tiên P1)**
-Vẽ so sánh 2 đường cong phân bố kiểu hình (Trước chọn lọc: nét đứt; Sau chọn lọc: nét liền tô màu) kèm mũi tên chỉ áp lực chọn lọc cho 3 chế độ (ổn định, vận động, phân hóa), và hỗ trợ chế độ đồ thị tần số allele $p(t)$ của nhiều quần thể kích thước $N$ khác nhau.
+**2. Khối mới `bio-chart` cho đường cong chọn lọc và Interactive Lab `EvolutionDriftLabManipulative` (Ưu tiên P1)**
 
 ````markdown
 ```bio-chart
@@ -246,36 +478,25 @@ Vẽ so sánh 2 đường cong phân bố kiểu hình (Trước chọn lọc: n
 ```
 ````
 
-**3. Khối Interactive Lab mới `EvolutionDriftLabManipulative` (Ưu tiên P1)**
-Cho học sinh chỉnh kích thước quần thể $N \in [10, 5000]$, tần số allele ban đầu $p_0$, hệ số chọn lọc $s$ (chọn lọc chống lặn vs chống trội) và bấm "Chạy 5 quần thể song song qua 40 thế hệ" để tận mắt thấy phiêu bạt di truyền giật tung ở $N = 15$ và chọn lọc chống lặn tiệm cận 0 mà không chạm đáy ngay như chống trội.
+### Liên kết đề thi và bộ tham số sinh đề tương tự
 
-**4. Khối MDC sư phạm `::timeline-era` (Ưu tiên P2)**
-Hiển thị thanh thời gian 5 đại địa chất dạng thẻ cuộn dọc gọn gàng trên mobile với mốc thời gian (triệu năm trước), khí hậu và sinh vật xuất hiện/cực thịnh mà không tạo bảng quá rộng.
+| Kỳ thi | Dạng bài thường gặp | Mức độ | Liên kết chương sau |
+| --- | --- | --- | --- |
+| THPT từ 2025 | Phần I (2 đến 3 câu bằng chứng, 5 nhân tố tiến hóa, cách li, đại địa chất); Phần II (dữ liệu thực nghiệm chim sẻ Galápagos, kháng kháng sinh hoặc cây phát sinh chủng loại 5 đến 6 loài); Phần III (đếm nhóm đơn phát sinh hoặc số bước tiến hóa tối thiểu) | NB đến VDC | Phân hóa ổ sinh thái và thích nghi trong Sinh thái học (`bio-12-06`) |
+| ĐGNL HSA và V-ACT | Đọc hiểu ma trận sai khác cytochrome c và cây phát sinh chủng loại | TH đến VD | Phân tích dữ liệu khoa học |
+| ĐGTD TSA | Đồ thị 3 hình thức chọn lọc tự nhiên và bài toán dòng gene $p' = (1-m)p + m \cdot p_{\text{nhập}}$ | VD đến VDC | Mô hình biến thiên quần thể |
 
----
+- **Bộ tham số sinh đề tương tự (Similar Exercises Engine):**
+  1. **Cây phát sinh và ma trận phân tử:** Sinh ma trận $5 \times 5$ số sai khác hoặc bảng $0/1$ đặc điểm dẫn xuất, áp dụng xoay ngẫu nhiên các nhánh để tạo 4 phương án hình cây (1 đúng đồng đẳng, 3 sai nút tổ tiên chung).
+  2. **Đồ thị tần số allele $p(t)$:** Đổi kích thước $N$, loại nhân tố (phiêu bạt, dòng gene, chọn lọc chống trội, chọn lọc chống lặn) cho câu Đúng/Sai.
+  3. **Cách li sinh sản và hình thành loài:** Hoán đổi bối cảnh thực vật trên đảo, cá hồ sâu, côn trùng ký sinh cây chủ, lai xa đa bội hóa.
+  4. **Kho 25 cặp cơ quan tương đồng với tương tự:** Xoay vòng nhận diện nguồn gốc phôi sinh và chiều hướng phân li hay đồng quy.
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT / Đại học / ĐGNL
+### Điểm mù kỹ thuật cần lưu ý
 
-### Bộ tham số sinh bài tập tương tự (Similar Exercises Engine)
-
-1. **Biến thể cây phát sinh chủng loại và ma trận phân tử:** Sinh ma trận $5 \times 5$ số sai khác amino acid hoặc bảng $0/1$ đặc điểm dẫn xuất, áp dụng phép xoay ngẫu nhiên các nhánh (node rotation) để tạo 4 phương án hình cây (trong đó 1 hình xoay nhánh nhưng đồng đẳng đúng, 3 hình đổi sai nút tổ tiên chung), xoay câu hỏi giữa tìm loài chị em, tìm nhóm đơn phát sinh và xác định số bước tiến hóa tối thiểu.
-2. **Biến thể đồ thị tần số allele qua các thế hệ:** Thay đổi kích thước quần thể $N$, loại nhân tố (phiêu bạt di truyền, dòng gene một chiều, chọn lọc chống trội, chọn lọc chống lặn, ưu thế dị hợp duy trì cân bằng đa hình) và yêu cầu học sinh đọc đúng nhân tố tác động kèm nhận định Đúng/Sai Phần II.
-3. **Biến thể tình huống cách li sinh sản và hình thành loài:** Hoán đổi ngữ cảnh sinh vật (thực vật trên đảo, cá trong hồ sâu, côn trùng ký sinh 2 loài cây chủ, lai xa cỏ lúa mì) để kiểm tra khả năng phân biệt ranh giới giữa cách li địa lí, sinh thái, tập tính, cơ học, giao tử và sau hợp tử.
-4. **Biến thể phân tích cặp cơ quan tương đồng vs tương tự:** Kho 25 cặp cơ quan chuẩn sinh học (thực vật và động vật) xoay vòng theo câu hỏi nhận diện nguồn gốc phôi sinh và chiều hướng tiến hóa (phân li vs đồng quy).
-
-### Ma trận liên kết đề thi thực tế
-
-- **Kỳ thi tốt nghiệp THPT từ 2025:** Tiến hóa chiếm 10% đến 15% tổng điểm nhưng là phần có tốc độ ăn điểm nhanh nếu học sinh nắm bản chất thay vì học vẹt. Phần I có 2 đến 3 câu về bằng chứng tiến hóa, 5 nhân tố tiến hóa, cách li sinh sản và đại địa chất. Phần II rất ưa chuộng dạng bài phân tích dữ liệu chọn lọc tự nhiên (như thí nghiệm chim sẻ Galápagos, bướm sâu đo bạch dương, kháng thuốc sâu/kháng sinh) hoặc đọc cây phát sinh chủng loại 5 đến 6 loài. Phần III có thể hỏi đếm số phát biểu đúng hoặc số nhóm đơn phát sinh/số bước biến đổi tối thiểu trên cladogram.
-- **ĐGNL ĐHQG Hà Nội (HSA) và TP.HCM (V-ACT):** Đặc biệt ưa chuộng bài đọc hiểu kết hợp ma trận sai khác cytochrome c hoặc cây phát sinh chủng loại, vì dạng này kiểm tra trọn vẹn năng lực phân tích dữ liệu khoa học mà không cần học thuộc lòng kiến thức rời rạc.
-- **Đánh giá tư duy (TSA):** Hay ra bài toán đồ thị phân bố 3 kiểu chọn lọc (ổn định, vận động, phân hóa) hoặc bài toán định lượng đơn giản về dòng gene ($p' = (1 - m)p_{\text{bản địa}} + m p_{\text{nhập cư}}$) kèm bối cảnh thực nghiệm rõ ràng.
-
----
-
-## 8. Những điểm có thể đang bỏ sót (Blind Spots)
-
-1. **Sự lấn lướt của kỹ năng "đọc cây phát sinh chủng loại" (Tree-thinking literacy) trong đề thi hiện đại mà học sinh Việt Nam chưa từng được luyện bài bản.** Trong CT 2006, cây phát sinh chỉ là hình minh họa thoáng qua; sang GDPT 2018 và các kỳ thi quốc tế (như AP Biology, IBO) cũng như HSA/THPT 2025, đọc cladogram là kỹ năng cốt lõi. Hơn 70% học sinh mới học mắc ít nhất 1 trong 3 ngộ nhận: đọc thứ tự tên từ trái sang phải, tưởng nhánh bên trái là "nguyên thủy hơn" nhánh bên phải (thực tế mọi loài đang sống ở đầu mút đều đã tiến hóa cùng một khoảng thời gian kể từ gốc!), hoặc nhầm số nút giữa hai loài với mức độ tiến bộ.
-2. **Đứt gãy giữa bài Tiến hóa và bài Di truyền quần thể (`bio-12-04`).** Học sinh thường học 5 nhân tố tiến hóa như 5 đoạn văn lịch sử tách rời khỏi phương trình Hardy-Weinberg. Thực chất 5 nhân tố tiến hóa chính là **phủ định từng điều kiện trong 5 điều kiện cân bằng Hardy-Weinberg**! Đặt song song 5 điều kiện cân bằng của `bio-12-04` với 5 nhân tố tiến hóa của `bio-12-05` biến toàn bộ chương thành một hệ thống logic duy nhất không cần học thuộc.
-3. **Ngộ nhận "đại địa chất phải học thuộc bảng 100 chữ".** Nếu bài học nhồi nhét bảng toàn bộ 12 kỷ địa chất với hàng chục mốc năm chính xác, học sinh sẽ nản và bỏ qua phần bản chất tiến hóa lớn. Cần thiết kế tầng kiến thức 2 lớp: Lớp lõi (5 đại địa chất + 6 bước ngoặt lớn xuất hiện sự sống, quang hợp, lên cạn, khủng long, hạt kín, con người) luôn hiện rõ; Lớp chi tiết (tên kỷ Cambri, Silur, Devon, Jura, Phấn trắng) để trong mục mở rộng tùy chọn phục vụ HSG/ĐGNL.
-4. **Thiếu liên kết với thực nghiệm tiến hóa hiện đại (Experimental Evolution).** Ngoài thí nghiệm bướm sâu đo 150 năm trước, bổ sung bối cảnh thí nghiệm tiến hóa dài hạn trên *E. coli* của Richard Lenski (hơn 75000 thế hệ) hoặc đĩa thạch kháng sinh MEGA-plate của ĐH Harvard giúp học sinh thấy tiến hóa không chỉ là chuyện hóa thạch hàng triệu năm mà đang diễn ra và đo đếm được từng ngày trong phòng thí nghiệm.
-5. **Trải nghiệm hiển thị cây phát sinh trên điện thoại 375px.** Một cây cladogram có 6 đến 8 loài với tên tiếng Việt dài và nhãn đặc điểm dẫn xuất trên cạnh sẽ chồng chéo chữ ngay trên màn hình hẹp. Khối `bio-cladogram` cần hỗ trợ tự động rút gọn nhãn loài thành ký hiệu + bảng chú giải ngay dưới hình, hoặc cho phép xoay ngang/mở toàn màn hình khi xem trên di động.
-6. **Chưa nhấn mạnh đủ sự khác biệt giữa "Chọn lọc tự nhiên" và "Phiêu bạt di truyền" khi phân tích số liệu thực địa.** Nhiều bài đọc hiểu ĐGNL cố tình đưa ví dụ quần thể nhỏ bị bão lũ làm đổi tỷ lệ kiểu hình màu lông để kiểm tra học sinh có phân biệt được sự thay đổi ngẫu nhiên (không do ưu thế thích nghi) với chọn lọc tự nhiên hay không. Cần tạo ít nhất 2 bài tập đối chiếu trực tiếp hai cơ chế này trên cùng một bối cảnh sinh vật.
+1. **Rèn kỹ năng đọc cây phát sinh (Tree-thinking literacy):** Ngăn triệt để 3 ngộ nhận phổ biến: đọc từ trái sang phải, tưởng nhánh bên trái "nguyên thủy hơn" nhánh bên phải (mọi loài đang sống đều có thời gian tiến hóa từ gốc bằng nhau), và đếm số nút thay vì tìm nút tổ tiên chung gần nhất.
+2. **Nối liền 5 nhân tố tiến hóa với 5 điều kiện cân bằng Hardy-Weinberg của Chương 4:** Đặt song song hai bảng để học sinh hiểu bản chất logic thống nhất của di truyền quần thể và tiến hóa nhỏ.
+3. **Phân tầng kiến thức đại địa chất:** Lớp lõi tập trung 5 đại (Thái cổ, Nguyên sinh, Cổ sinh, Trung sinh, Tân sinh) và 6 bước ngoặt lớn (nhân sơ $\to$ quang hợp thải $\text{O}_2$ & nhân thực $\to$ lên cạn $\to$ khủng long & hạt trần $\to$ chim, thú, hạt kín & loài người); tên 12 kỷ chi tiết để trong mục mở rộng tùy chọn.
+4. **Bổ sung bối cảnh thực nghiệm tiến hóa hiện đại:** Thí nghiệm tiến hóa dài hạn trên *E. coli* của Richard Lenski (hơn $75000$ thế hệ) hoặc đĩa thạch kháng sinh MEGA-plate, bên cạnh ví dụ cổ điển bướm sâu đo bạch dương.
+5. **Hiển thị cây phát sinh trên màn hình 375px:** `bio-cladogram` cần tự động rút gọn nhãn dài thành ký hiệu kèm chú giải dưới hình hoặc cho phép mở rộng toàn màn hình.
+6. **Phân biệt chọn lọc tự nhiên và phiêu bạt di truyền trên dữ liệu thực địa:** Cần tối thiểu 2 bài tập đặt cùng một bối cảnh quần thể bị biến động để học sinh kiểm chứng yếu tố ngẫu nhiên (không có lợi thế thích nghi) khác với chọn lọc có hướng.

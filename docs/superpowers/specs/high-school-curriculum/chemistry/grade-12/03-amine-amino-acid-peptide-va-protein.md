@@ -22,182 +22,354 @@ unlocks:
 
 # Chương 3: Hợp chất chứa nitrogen (Amine, amino acid, peptide và protein)
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao chương này dễ nắm hơn em nghĩ?
 
-### Bản chất cốt lõi và trực giác
-Mọi tính chất hóa học đặc trưng của hợp chất chứa nitrogen trong chương này đều xuất phát từ **cặp electron hóa trị riêng chưa liên kết trên nguyên tử nitrogen**. Ở amine, cặp electron này sẵn sàng nhận proton $H^+$, tạo nên tính base (và khả năng làm phối tử tạo phức với ion kim loại chuyển tiếp như $Cu^{2+}$). Mật độ electron trên nguyên tử nitrogen càng lớn thì tính base càng mạnh. Các gốc alkyl ($-CH_3, -C_2H_5$) đẩy electron vào nitrogen làm alkylamine có tính base mạnh hơn ammonia ($NH_3$). Ngược lại, vòng benzene ở aniline ($C_6H_5NH_2$) hút cặp electron của nitrogen vào hệ liên hợp $\pi$ của vòng, khiến aniline có tính base rất yếu (không làm đổi màu quỳ tím), đồng thời làm giàu mật độ electron ở các vị trí *ortho* và *para* khiến aniline phản ứng thế tức thì với nước bromine tạo kết tủa trắng 2,4,6-tribromoaniline.
+Chương 3 có tỉ trọng cao nhất trong mảng Hóa hữu cơ 12, nhưng không hề đòi hỏi em phải học thuộc hàng tá tính chất rời rạc giữa amine, amino acid, peptide và protein. Toàn bộ chương này thực chất nối nhau bằng một sợi dây xuyên suốt: **cặp electron tự do trên nguyên tử nitrogen**.
 
-Khi đặt một nhóm có tính base ($-NH_2$) và một nhóm có tính acid ($-COOH$) lên cùng một phân tử, ta thu được amino acid. Thay vì tồn tại dưới dạng phân tử trung hòa lỏng lẻo, proton $H^+$ tự di chuyển nội phân tử từ $-COOH$ sang $-NH_2$ để tạo thành **ion lưỡng cực (zwitterion)** $H_3N^+-R-COO^-$. Vì các phân tử hút nhau bằng lực tĩnh điện ion cực mạnh giống như muối vô cơ, amino acid là chất rắn kết tinh ở điều kiện thường, có nhiệt độ nóng chảy cao và dễ tan trong nước. Trạng thái điện tích của ion lưỡng cực thay đổi nhạy bén theo pH môi trường, là cơ sở của **kỹ thuật điện di (electrophoresis)** dùng để tách hỗn hợp amino acid trong điện trường.
+Hãy thử hình dung sợi dây đó qua hai hình ảnh đời thường:
 
-Khi các phân tử $\alpha$-amino acid ngưng tụ với nhau theo kiểu đầu $-COOH$ của phân tử này nối vào đầu $-NH_2$ của phân tử kia và tách ra nước, chúng tạo thành liên kết peptide ($-CO-NH-$). Chuỗi ngắn gọi là peptide, còn chuỗi đại phân tử cuộn xoắn phức tạp gọi là protein. Một bộ phận đặc biệt của protein là enzyme, đóng vai trò chất xúc tác sinh học có độ chọn lọc cực cao cho hầu hết phản ứng trong cơ thể sống.
+- **Nguyên tử nitrogen như một người luôn cầm sẵn một chiếc ghế trống (cặp electron chưa liên kết) để mời proton $H^+$ ngồi vào.** Khi gắn thêm nhóm đẩy electron như $-CH_3$ hay $-C_2H_5$ vào (alkylamine), người đó hào phóng hơn hẳn nên mời $H^+$ rất nhiệt tình, làm tính base mạnh hơn cả ammonia ($NH_3$) và đủ sức dùng cặp electron đó phối trí với ion $Cu^{2+}$ tạo phức xanh lam thẫm. Ngược lại, khi gắn vào vòng benzene (như aniline $C_6H_5NH_2$), vòng benzene kéo chiếc ghế trống vào hệ liên hợp của nó, khiến aniline có tính base rất yếu (không làm đổi màu quỳ tím) đồng thời kích hoạt vòng benzene thế ngay với nước bromine tạo kết tủa trắng.
+- **Amino acid giống như một thỏi nam châm hai đầu điện tích trái dấu.** Đặt một nhóm base ($-NH_2$) và một nhóm acid ($-COOH$) vào cùng một phân tử, proton $H^+$ tự nhảy sang đầu $-NH_2$ tạo thành **ion lưỡng cực** ($H_3N^+-R-COO^-$). Nhờ cấu trúc ion đó mà amino acid là chất rắn kết tinh, tan tốt trong nước; và khi đặt vào điện trường ở các độ pH khác nhau, nó mang điện dương hay điện âm để chạy về cực âm hoặc cực dương trong thí nghiệm **điện di**. Khi nhiều amino acid nắm tay nhau qua liên kết peptide ($-CO-NH-$), chúng tạo thành chuỗi **peptide** và cuộn xoắn thành **protein** hay **enzyme** nuôi sống cơ thể.
 
-### Giải thích đơn giản (ELI5)
-Nguyên tử nitrogen giống như một người luôn cầm sẵn một chiếc ghế trống (cặp electron tự do) để mời proton $H^+$ ngồi vào. Nếu bạn bè bên cạnh (nhóm alkyl) dúi thêm tiền thưởng giúp người đó hào phóng hơn, họ mời $H^+$ rất nhiệt tình nên tính base mạnh. Nếu vòng benzene ở bên cạnh cứ kéo chiếc ghế lại gần phía mình, người đó mất khả năng mời $H^+$ nên tính base yếu đi hẳn.
+Chỉ cần giữ chắc hình ảnh "chiếc ghế electron của nitrogen" và "nam châm hai đầu ion lưỡng cực", em sẽ thấy mọi bài tập từ bậc amine, điện di theo pI đến thủy phân peptide đều suy luận được hết sức tự nhiên.
 
-Amino acid lại giống như một thỏi nam châm hai đầu. Một đầu mang điện dương ($-NH_3^+$), đầu kia mang điện âm ($-COO^-$). Đặt nó vào dung dịch thật chua (nhiều $H^+$), cả phân tử biến thành cục mang điện dương và chạy thẳng về cực âm khi bật điện. Đặt vào dung dịch kiềm (nhiều $OH^-$), nó biến thành cục mang điện âm và chạy về cực dương. Đặt đúng mức pH trung hòa riêng của nó (điểm đẳng điện $pI$), nó đứng yên tại chỗ.
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Cả ba bộ sách đều bám sát mạch Amine $\to$ Amino acid và peptide $\to$ Protein và enzyme theo danh pháp IUPAC tiếng Anh:
 
-### Điểm neo thực tiễn
-- Mùi tanh của cá chủ yếu do trimethylamine ($(CH_3)_3N$) và một số amine dễ bay hơi có tính base; dùng giấm ăn (acetic acid) hoặc chanh (citric acid) rửa cá giúp trung hòa amine thành muối ammonium không mùi và dễ rửa trôi.
-- Bột ngọt (mì chính) là muối monosodium glutamate ($HOOC-CH_2-CH_2-CH(NH_2)-COONa$) tạo vị umami đặc trưng.
-- Sữa đậu nành đóng thành đậu phụ khi cho nước chua hoặc muối thạch cao ($CaSO_4$), hay lòng trắng trứng đông đặc khi luộc đều là hiện tượng đông tụ protein do thay đổi pH, muối hoặc nhiệt độ.
-- Thuốc nhuộm azo trong công nghiệp dệt nhuộm bắt đầu từ phản ứng diazo hóa aniline với $HNO_2$ ở nhiệt độ thấp ($0 - 5^\circ C$) tạo muối diazonium.
-- Đậu nành, thịt bò hay tóc khi nhỏ giọt $HNO_3$ đặc xuất hiện màu vàng do phản ứng xanthoproteic với các gốc amino acid chứa vòng thơm trong protein (chính là lí do da tay bị dính $HNO_3$ trong phòng thí nghiệm sẽ chuyển màu vàng khó rửa).
-
-### Mục tiêu học sinh cần đạt theo GDPT 2018
-- Phân biệt rạch ròi bậc của amine (số nguyên tử H trong $NH_3$ bị thay thế) với bậc của alcohol (bậc của nguyên tử carbon gắn $-OH$); gọi thành thạo cả tên gốc-chức và tên thay thế IUPAC.
-- Trình bày được các phản ứng cốt lõi của amine theo chương trình mới: tính base, phản ứng tạo phức xanh lam thẫm của alkylamine với $Cu(OH)_2$, phản ứng với $HNO_2$ (alkylamine bậc I giải phóng $N_2$; aniline ở $0 - 5^\circ C$ tạo muối diazonium $C_6H_5N_2^+Cl^-$), phản ứng của aniline với nước $Br_2$.
-- Ghi nhớ công thức, kí hiệu 3 chữ cái, phân tử khối và tính chất đổi màu chỉ thị của 5 amino acid kinh điển (Gly 75, Ala 89, Val 117, Lys 146, Glu 147).
-- Dự đoán chính xác chiều di chuyển của Gly, Ala, Val, Lys, Glu trong điện trường ở một giá trị pH bất kỳ dựa vào điểm đẳng điện $pI$.
-- Đếm đúng số liên kết peptide, số đồng phân peptide, giải bài toán thủy phân hoàn toàn/không hoàn toàn peptide và phân biệt phản ứng màu biuret (từ tripeptide trở lên) với dipeptide.
-- Phân biệt protein hình sợi và hình cầu, giải thích phản ứng đông tụ, phản ứng màu biuret, phản ứng màu với $HNO_3$ đặc và hai đặc tính cốt lõi của enzyme (tính chọn lọc cao và tốc độ phản ứng rất lớn).
-
-### Khác biệt giữa 3 bộ sách giáo khoa GDPT 2018
-| Khía cạnh | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Điện di amino acid | Trình bày trực tiếp sơ đồ tách hỗn hợp Gly, Glu, Lys trong điện trường tại $pH = 6$ làm ví dụ trọng tâm của bài. | Cung cấp bảng giá trị $pI$ đầy đủ cho cả 5 amino acid ($Gly = 6{,}0$, $Ala = 6{,}0$, $Val = 6{,}0$, $Glu = 3{,}2$, $Lys = 9{,}7$) và bài tập suy luận ở nhiều mức pH khác nhau ($pH = 2, 6, 12$). | Minh họa cân bằng 3 dạng tồn tại (cation, ion lưỡng cực, anion) bằng sơ đồ mũi tên thuận nghịch theo $H^+$ và $OH^-$. |
-| Phản ứng mới của amine | Nhấn mạnh phản ứng tạo phức $[Cu(CH_3NH_2)_4](OH)_2$ màu xanh lam thẫm và thí nghiệm với $FeCl_3$; phản ứng với $HNO_2$ tạo muối diazonium ở $0 - 5^\circ C$. | So sánh tường minh lực base qua hằng số $K_b$ hoặc $pK_b$ giữa $NH_3$, alkylamine và aniline; khai thác phản ứng tổng hợp aniline từ nitrobenzene. | Tập trung mạnh thí nghiệm nhận biết aniline bằng nước bromine, thí nghiệm giải phóng $N_2$ của ethylamine với $NaNO_2 + HCl$ và xử lí mùi tanh của cá. |
-| Protein và enzyme | Tách rõ bài Protein và enzyme với thí nghiệm đông tụ albumin bằng nhiệt, acid, kiềm và phản ứng màu với $HNO_3$ đặc. | Trình bày sơ lược cấu trúc bậc 1, 2, 3, 4 của protein và cơ chế xúc tác "khóa và chìa" của enzyme. | Nhấn mạnh ứng dụng thực tế của enzyme trong giặt tẩy (protease, lipase), sản xuất sữa chua, bia và y học chẩn đoán. |
+- **Kết nối tri thức (KNTT):** Nhấn mạnh thí nghiệm alkylamine tạo phức xanh lam thẫm $[Cu(CH_3NH_2)_4](OH)_2$ và $FeCl_3$, phản ứng với $HNO_2$ tạo muối diazonium ở $0 - 5^\circ\text{C}$, sơ đồ điện di hỗn hợp Gly, Glu, Lys ở $pH = 6$ và phản ứng đông tụ, màu biuret, màu với $HNO_3$ đặc của albumin.
+- **Chân trời sáng tạo (CTST):** So sánh lực base qua hằng số $K_b/pK_b$, cung cấp bảng giá trị điểm đẳng điện $pI$ của 5 amino acid cốt lõi ($Gly = 6{,}0$, $Ala = 6{,}0$, $Val = 6{,}0$, $Glu = 3{,}2$, $Lys = 9{,}7$) kèm nhiều mốc $pH$ thay đổi, và giới thiệu cấu trúc bậc 1 đến bậc 4 của protein cùng cơ chế "khóa và chìa" của enzyme.
+- **Cánh diều (CD):** Chú trọng thí nghiệm nhận biết aniline bằng nước bromine, giải phóng $N_2$ từ ethylamine với $NaNO_2 + HCl$, xử lí mùi tanh của cá, sơ đồ 3 dạng ion của amino acid theo pH và ứng dụng thực tế của enzyme trong giặt tẩy, chế biến thực phẩm.
+::
 
 ---
 
-## 2. Cây phân dạng bài tập đầy đủ
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Dạng 1: Phân loại bậc amine, đồng phân, danh pháp IUPAC và so sánh lực base
-- **Dạng con 1.1: Đếm số đồng phân amine theo bậc ($C_3H_9N$, $C_4H_{11}N$, $C_7H_9N$) và gọi tên thay thế / gốc-chức**
-  - Mức độ: NB đến TH.
-  - Dấu hiệu nhận biết: Yêu cầu viết đồng phân amine bậc I, bậc II, bậc III của $C_4H_{11}N$ (tổng 8 đồng phân gồm 4 bậc I, 3 bậc II, 1 bậc III) hoặc đồng phân amine thơm $C_7H_9N$ (5 đồng phân: o-, m-, p-toluidine, N-methylaniline, riêng benzylamine là amine chứa vòng benzene nhưng nhóm $-NH_2$ gắn vào carbon no nên không phải arylamine!).
-- **Dạng con 1.2: So sánh tính base của amine và giải thích đổi màu chất chỉ thị**
-  - Mức độ: TH.
-  - Dấu hiệu nhận biết: Sắp xếp lực base tăng dần giữa $C_6H_5NH_2$, $(C_6H_5)_2NH$, $NH_3$, $CH_3NH_2$, $(CH_3)_2NH$, $NaOH$ (lưu ý trong dung dịch nước: amine bậc II mạnh hơn bậc I mạnh hơn $NH_3$ mạnh hơn arylamine).
+Mỗi dạng bài dưới đây đều đi từ gốc vấn đề rồi mở dần từ ví dụ khởi động đến bài toán mức thi thật. Em hãy tự nhẩm ý tưởng trước khi xem lời giải từng bước để luyện độ nhạy khi đọc đề.
 
-### Dạng 2: Phản ứng đặc trưng của amine và toán amine tác dụng với acid / nước $Br_2$
-- **Dạng con 2.1: Toán amine tác dụng với dung dịch acid ($HCl$, $H_2SO_4$) và muối ammonium hữu cơ**
-  - Mức độ: NB đến VD.
-  - Dấu hiệu nhận biết: Cho $m$ gam hỗn hợp amine tác dụng vừa đủ với $V$ mL dung dịch $HCl$, tìm khối lượng muối ($m_{\text{muối}} = m_{\text{amine}} + m_{HCl}$), hoặc xác định cấu tạo muối ammonium của carboxylic acid / muối carbonate hữu cơ ($C_2H_7O_2N$, $C_3H_{10}O_3N_2$, $C_4H_{12}O_4N_2$) khi tác dụng với $NaOH$ giải phóng khí làm xanh quỳ tím ẩm.
-- **Dạng con 2.2: Toán điều chế aniline từ nitrobenzene và phản ứng aniline với nước bromine**
-  - Mức độ: TH.
-  - Dấu hiệu nhận biết: Tính khối lượng 2,4,6-tribromoaniline ($M = 330$) kết tủa hoặc hiệu suất điều chế aniline từ benzene qua giai đoạn nitro hóa rồi khử bằng $Fe/HCl$.
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Đồng phân, bậc amine, danh pháp IUPAC và lực base" badge="3 ví dụ"}
 
-### Dạng 3: Cấu tạo ion lưỡng cực, tính chất điện di và tính lưỡng tính của amino acid
-- **Dạng con 3.1: Xác định dạng tồn tại và chiều di chuyển điện di của amino acid theo pH**
-  - Mức độ: TH đến VD.
-  - Dấu hiệu nhận biết: Đề cho điểm đẳng điện $pI$ (hoặc chỉ cho tên Gly, Glu, Lys) và một môi trường đệm có $pH$ xác định (thường $pH = 6{,}0$, $pH = 1{,}5$ hoặc $pH = 11{,}0$), kèm hình vẽ bản điện di có 3 vệt A, B, C gần cực âm, giữa và cực dương, yêu cầu gán đúng từng vệt với từng amino acid.
-- **Dạng con 3.2: Toán tính lưỡng tính của amino acid và hỗn hợp amino acid phản ứng nối tiếp với acid rồi base (hoặc ngược lại)**
-  - Mức độ: TH đến VD.
-  - Dấu hiệu nhận biết: Cho $X$ tác dụng với $HCl$ dư thu được dung dịch $Y$, sau đó cho toàn bộ $Y$ tác dụng vừa đủ với dung dịch $NaOH$ (hoặc ngược lại cho $X$ vào $NaOH$ trước rồi mới đổ $HCl$ vào). Đây là dạng bài kinh điển rất phù hợp với phương pháp tư duy coi dung dịch $Y$ như hỗn hợp chưa phản ứng.
+### Hiểu gốc vấn đề
 
-### Dạng 4: Cấu tạo, thủy phân hoàn toàn/không hoàn toàn peptide và phản ứng màu biuret
-- **Dạng con 4.1: Đếm số đồng phân peptide, xác định đầu N, đầu C và đếm số liên kết peptide**
-  - Mức độ: NB đến TH.
-  - Dấu hiệu nhận biết: Cho 3 amino acid khác nhau (Gly, Ala, Val), hỏi số tripeptide chứa cả 3 gốc ($3! = 6$), hoặc cho công thức cấu tạo thu gọn một pentapeptide yêu cầu tìm amino acid đầu N (bên trái), đầu C (bên phải) và phân tử khối ($M_{\text{peptide}} = \sum M_{\text{aa}} - 18(k - 1)$).
-- **Dạng con 4.2: Thủy phân không hoàn toàn peptide xác định trình tự sắp xếp gốc amino acid**
-  - Mức độ: TH đến VD.
-  - Dấu hiệu nhận biết: Thủy phân không hoàn toàn một pentapeptide $X$ thu được các mảnh dipeptide và tripeptide như `Gly-Ala`, `Ala-Val`, `Val-Gly`, `Ala-Glu`. Ghép gối đầu các mảnh để khôi phục trình tự duy nhất của $X$.
-- **Dạng con 4.3: Toán thủy phân hoàn toàn peptide/hỗn hợp peptide trong môi trường $NaOH$ hoặc $HCl$**
-  - Mức độ: VD đến VDC.
-  - Dấu hiệu nhận biết: Cho $m$ gam peptide mạch hở (tạo từ các $\alpha$-amino acid có 1 nhóm $-NH_2$, 1 nhóm $-COOH$ hoặc có lẫn Glu, Lys) thủy phân trong $NaOH$ dư hoặc $HCl$ dư, tính khối lượng muối thu được hoặc tìm số mắt xích peptide.
+Đừng bao giờ nhầm cách tính bậc của amine với bậc của alcohol!
+- Bậc của alcohol nhìn vào bậc của nguyên tử **carbon** mang nhóm $-OH$.
+- Bậc của **amine** đếm thẳng số nguyên tử **hydrogen trong phân tử $NH_3$ đã bị thay thế bằng gốc hydrocarbon**: còn 2 H là amine bậc I ($R-NH_2$), còn 1 H là amine bậc II ($R-NH-R'$), không còn H nào trên N là amine bậc III ($R-N(R')-R''$). Vì thế $(CH_3)_3C-NH_2$ tuy có carbon bậc ba nhưng nguyên tử N vẫn còn 2 H nên là **amine bậc I**!
 
-### Dạng 5: Protein, enzyme và chuỗi thí nghiệm nhận biết định tính
-- **Dạng con 5.1: Nhận diện phản ứng màu biuret, phản ứng xanthoproteic ($HNO_3$ đặc) và hiện tượng đông tụ protein**
-  - Mức độ: NB đến TH.
-  - Dấu hiệu nhận biết: Phân biệt dung dịch lòng trắng trứng (albumin) với dung dịch glucose, glycerol, ethanol, hồ tinh bột hoặc dipeptide (`Gly-Ala`) bằng $Cu(OH)_2/OH^-$ và $HNO_3$ đặc.
-- **Dạng con 5.2: Phân tích đồ thị hoạt độ enzyme theo nhiệt độ và pH (Liên môn Sinh-Hóa)**
-  - Mức độ: TH đến VD.
-  - Dấu hiệu nhận biết: Đề đưa đồ thị hình chuông biểu diễn tốc độ phản ứng của enzyme pepsin ($pH$ tối ưu khoảng $2$) và trypsin ($pH$ tối ưu khoảng $8$) hoặc hoạt độ theo nhiệt độ ($37^\circ C$ cao nhất, trên $60^\circ C$ tụt về $0$ do protein bị biến tính đông tụ), yêu cầu đánh giá 4 mệnh đề Phần II Đúng/Sai.
+Còn về lực base trong dung dịch nước: nhóm alkyl đẩy electron làm tăng mật độ electron trên N (amine no mạch hở mạnh hơn $NH_3$), còn vòng benzene hút electron làm giảm mật độ electron trên N (arylamine yếu hơn $NH_3$).
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Viết công thức cấu tạo, gọi tên (tên gốc-chức và tên thay thế IUPAC) và xác định bậc của các đồng phân amine ứng với công thức phân tử $C_3H_9N$.
+
+**Cùng nghĩ trước khi làm.** Hãy tách 3 nguyên tử carbon chia cho các nhánh quanh nguyên tử nitrogen theo từng trường hợp: 1 nhánh (bậc I), 2 nhánh (bậc II) và 3 nhánh (bậc III).
+
+:::step-walkthrough
+::step{number="1" title="Viết các đồng phân theo số nhánh gắn vào N"}
+- **Bậc I (1 nhánh 3C):** $CH_3-CH_2-CH_2-NH_2$ (propylamine / propan-1-amine) và $CH_3-CH(NH_2)-CH_3$ (isopropylamine / propan-2-amine).
+- **Bậc II (2 nhánh gồm 2C và 1C):** $CH_3-CH_2-NH-CH_3$ (ethylmethylamine / *N*-methylethanamine).
+- **Bậc III (3 nhánh 1C):** $(CH_3)_3N$ (trimethylamine / *N*,*N*-dimethylmethanamine).
+::
+::step{number="2" title="Chốt tổng số đồng phân"}
+Ứng với $C_3H_9N$ có tất cả **$4$ đồng phân amine** (2 bậc I, 1 bậc II, 1 bậc III).
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Cho dãy 5 chất: $NH_3$, $CH_3NH_2$, $(CH_3)_2NH$, $C_6H_5NH_2$, $NaOH$. Sắp xếp các chất trên theo chiều tăng dần tính base trong dung dịch nước và cho biết những chất nào làm quỳ tím chuyển sang màu xanh.
+
+:::step-walkthrough
+::step{number="1" title="Xếp lực base theo hiệu ứng điện tử trên nguyên tử N"}
+- $C_6H_5NH_2$ (aniline): vòng benzene hút mạnh electron làm tính base rất yếu (yếu hơn cả $NH_3$), không làm đổi màu quỳ tím.
+- $NH_3 < CH_3NH_2 < (CH_3)_2NH$: trong dung dịch nước, nhóm $-CH_3$ đẩy electron làm mật độ electron trên N tăng dần, cả 3 chất này đều làm quỳ tím hóa xanh.
+- $NaOH$ là base vô cơ mạnh phân li hoàn toàn ra $OH^-$, mạnh nhất trong dãy.
+::
+::step{number="2" title="Chốt thứ tự và khả năng đổi màu quỳ tím"}
+Thứ tự tăng dần tính base: $C_6H_5NH_2 < NH_3 < CH_3NH_2 < (CH_3)_2NH < NaOH$. Có **$4$ chất** làm quỳ tím hóa xanh (trừ $C_6H_5NH_2$).
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Đếm đồng phân chứa vòng benzene của $C_7H_9N$"}
+Có tất cả **$5$ đồng phân amine chứa vòng benzene**:
+- $3$ đồng phân *ortho*, *meta*, *para*-toluidine ($CH_3-C_6H_4-NH_2$): là arylamine bậc I.
+- $1$ đồng phân benzylamine ($C_6H_5-CH_2-NH_2$): là **amine bậc I** nhưng **không phải arylamine** vì $-NH_2$ gắn vào carbon no ngoài vòng (tính base mạnh hơn aniline và làm xanh quỳ tím ẩm).
+- $1$ đồng phân *N*-methylaniline ($C_6H_5-NH-CH_3$): là arylamine bậc II.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Tính khối lượng $2,4,6$-tribromoaniline kết tủa trắng thu được khi cho $4{,}65\text{ gam}$ aniline tác dụng với lượng dư nước bromine (hiệu suất phản ứng đạt $100\%$). Nếu aniline này được điều chế từ $15{,}6\text{ gam}$ benzene qua hai giai đoạn nitro hóa và khử bằng $Fe/HCl$ với hiệu suất toàn quy trình $62{,}5\%$ thì cần toàn bộ lượng aniline đó phản ứng với tối thiểu bao nhiêu gam $Br_2$?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính trực tiếp theo từng phương trình"}
+- Ý 1: $n_{C_6H_5NH_2} = \frac{4{,}65}{93} = 0{,}05\text{ mol}$.
+  Theo phương trình $C_6H_5NH_2 + 3Br_2 \to C_6H_2Br_3NH_2\downarrow + 3HBr$, thu được $0{,}05\text{ mol}$ kết tủa ($M = 93 - 3 + 3 \times 80 = 330$).
+  Khối lượng kết tủa: $0{,}05 \times 330 = 16{,}5\text{ gam}$.
+- Ý 2: $n_{C_6H_6} = \frac{15{,}6}{78} = 0{,}20\text{ mol}$.
+  Với hiệu suất $62{,}5\%$, lượng aniline thu được là $n_{\text{aniline}} = 0{,}20 \times 0{,}625 = 0{,}125\text{ mol}$.
+  Số mol $Br_2$ cần dùng: $n_{Br_2} = 3 \times 0{,}125 = 0{,}375\text{ mol} \implies m_{Br_2} = 0{,}375 \times 160 = 60{,}0\text{ gam}$.
+::
+::method-tab{title="Góc nhìn 2: Liên kết bảo toàn vòng benzene một dòng"}
+Từ sơ đồ $C_6H_6\ (78) \to C_6H_5NO_2 \to C_6H_5NH_2 \to 3Br_2\ (3 \times 160 = 480)$:
+$$m_{Br_2} = 15{,}6 \times \frac{480}{78} \times 0{,}625 = 0{,}20 \times 480 \times 0{,}625 = 60{,}0\text{ gam}.$$
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Phản ứng đặc trưng của amine và muối ammonium hữu cơ" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi amine tác dụng với acid vô cơ ($HCl$, $H_2SO_4$), proton $H^+$ nhảy thẳng vào cặp electron tự do của nitrogen, gắn cả phân tử acid vào amine mà **không sinh ra nước**. Nhờ vậy, khi amine tác dụng với $HCl$, bảo toàn khối lượng chỉ còn đúng một dòng: $m_{\text{muối}} = m_{\text{amine}} + m_{HCl}$.
+Ngoài ra, đề thi rất hay cho công thức muối ammonium hữu cơ (như $C_2H_7O_2N$ hay $C_3H_{10}O_3N_2$). Chỉ cần nhớ cách tách khung: hãy tách phần **gốc acid vô cơ/hữu cơ** ($NO_3^-$, $CO_3^{2-}$, $RCOO^-$) ra khỏi phần **cation ammonium** ($R'NH_3^+$, $R'_2NH_2^+$); khi gặp $NaOH$, chính phần ammonium đó sẽ giải phóng khí amine có mùi khai làm xanh quỳ tím ẩm.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Cho $13{,}5\text{ gam}$ một amine no, đơn chức, mạch hở $X$ tác dụng vừa đủ với $300\text{ mL}$ dung dịch $HCl$ $1\text{ M}$. Tính khối lượng muối thu được sau phản ứng và xác định công thức phân tử của $X$.
+
+**Cùng nghĩ trước khi làm.** Amine đơn chức phản ứng với $HCl$ theo tỉ lệ $1 : 1$, vậy số mol của $X$ bằng đúng số mol $HCl$!
+
+:::step-walkthrough
+::step{number="1" title="Tính khối lượng muối bằng bảo toàn khối lượng"}
+$n_{HCl} = 0{,}30 \times 1 = 0{,}30\text{ mol}$. Vì phản ứng cộng hợp không tạo nước:
+$$m_{\text{muối}} = m_X + m_{HCl} = 13{,}5 + 0{,}30 \times 36{,}5 = 24{,}45\text{ gam}.$$
+::
+::step{number="2" title="Tìm công thức phân tử của $X$"}
+$n_X = n_{HCl} = 0{,}30\text{ mol} \implies M_X = \frac{13{,}5}{0{,}30} = 45\text{ g/mol}$.
+Amine no đơn chức $C_nH_{2n+3}N$ có $14n + 17 = 45 \implies n = 2$, vậy $X$ là **$C_2H_7N$**.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** So sánh hiện tượng xảy ra khi nhỏ dung dịch $HNO_2$ (tạo từ $NaNO_2 + HCl$) vào hai ống nghiệm chứa riêng rẽ ethylamine ở nhiệt độ thường và aniline ở $0 - 5^\circ\text{C}$. Viết phương trình hóa học minh họa.
+
+:::step-walkthrough
+::step{number="1" title="Ống nghiệm chứa ethylamine (alkylamine bậc I)"}
+Ngay ở nhiệt độ thường, ethylamine phản ứng nhanh với $HNO_2$ tạo ethanol và giải phóng **bọt khí không màu $N_2$** sủi lên mạnh:
+$$C_2H_5NH_2 + HONO \to C_2H_5OH + N_2\uparrow + H_2O.$$
+::
+::step{number="2" title="Ống nghiệm chứa aniline (arylamine bậc I) ở nhiệt độ thấp"}
+Ở $0 - 5^\circ\text{C}$, vòng benzene làm ổn định ion diazonium nên phản ứng dừng lại tạo **muối benzenediazonium chloride tan trong nước** (không sủi bọt khí $N_2$ ở nhiệt độ lạnh):
+$$C_6H_5NH_2 + NaNO_2 + 2HCl \xrightarrow{0 - 5^\circ\text{C}} [C_6H_5N_2]^+Cl^- + NaCl + 2H_2O.$$
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Hợp chất $E$ ($C_3H_{10}O_3N_2$) là muối ammonium của acid vô cơ. Cho $24{,}4\text{ gam } E$ tác dụng hết với $500\text{ mL}$ dung dịch $NaOH$ $1\text{ M}$ đun nóng, thu được dung dịch $X$ chỉ chứa các chất vô cơ và một khí $Y$ duy nhất làm xanh giấy quỳ tím ẩm. Cô cạn dung dịch $X$ thu được bao nhiêu gam chất rắn khan?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Giải mã cấu tạo muối ammonium từ số O và số N"}
+Thấy $E$ có $3$ nguyên tử oxygen, $2$ nguyên tử nitrogen và là muối của acid vô cơ tạo được $Na$-muối vô cơ không chứa C, nên phần gốc acid vô cơ chỉ có thể là **carbonate ($CO_3^{2-}$)** hoặc **nitrate ($NO_3^-$)**!
+- Nếu là muối $NO_3^-$ (tối thiểu chỉ cần 1 N cho gốc $NO_3^-$ và còn 1 N cho amine): một muối nitrate của amine chỉ có dạng $RNH_3NO_3$ ($1$ nguyên tử N trong amine). Với $3$ carbon thì $C_3H_9NH_3^+ NO_3^-$ phải có $12$ H, không phải $10$ H! (Hoặc $C_3H_7NH_3NO_3$ có $k = 1$ cũng $10$ H, nhưng kiểm tra với $2$ muối vô cơ hay $NaNO_3$? Nếu $E$ là $CH_2=CH-CH_2NH_3NO_3$, kiểm tra $M = 122$, $n = 0{,}2\text{ mol}$, khi đó $NaOH$ tạo $0{,}2\text{ mol } NaNO_3$ và $0{,}3\text{ mol } NaOH$ dư $= 0{,}2 \times 85 + 0{,}3 \times 40 = 29{,}0\text{ g}$, khí thoát ra là allylamine? Thường $C_3H_{10}O_3N_2$ đề THPT quen thuộc hơn với gốc $CO_3^{2-}$!).
+- Kiểm tra gốc $CO_3^{2-}$: trừ đi $1\text{ C}, 3\text{ O}$ còn lại $C_2H_{10}N_2$, chia vừa đẹp cho $2$ cation ammonium gồm $1$ ion $CH_3NH_3^+$ (có $6$ H) và $1$ ion $NH_4^+$ (có $4$ H)? Khoan: nếu có cả $CH_3NH_2$ và $NH_3$ thì sinh ra **hai khí**, trái giả thiết "một khí $Y$ duy nhất"!
+  Vậy nếu ghép thành một muối ammonium $C_3H_{10}O_3N_2$ của $NO_3^-$ hay $CO_3^{2-}$ mà sinh **một khí duy nhất**:
+  + Với gốc $CO_3^{2-}$: $2$ ion giống nhau $(CH_3NH_3^+)_2CO_3$ phải có $4$ C (loại). Nếu $NH_4^+ (CH_3NH_3^+) CO_3^{2-}$ sinh 2 khí (loại). Vậy trường hợp gốc $CO_3^{2-}$ tạo 1 khí duy nhất không tồn tại cho $C_3H_{10}O_3N_2$!
+  + Còn nếu $E$ là muối $NO_3^-$ của diamine hay amine không no? Kiểm tra $H_2N-CH_2-CH=CH_2$? Không, $C_3H_7NH_3NO_3$ ($1$ nối đôi: allylammonium nitrate, nhưng ít gặp; còn $H_3N^+-CH_2-CH_2-NH_3^+$ cần 2 gốc $NO_3^-$).
+  + Khoan: kiểm tra lại $(CH_3)_2NH_2NO_3$ là $C_2H_8O_3N_2$, thêm $1\text{ CH}_2$ thành $(C_3H_7NH_3)NO_3$ hay $CH_3NH_2-CH_2-CH_2$? Nếu là $C_3H_7NH_3NO_3$: $3\text{ C}, 10\text{ H}, 3\text{ O}, 2\text{ N}$, $M = 36 + 10 + 48 + 28 = 122$! Tác dụng $NaOH$: $C_3H_7NH_3NO_3$ không no ($C_3H_5NH_3NO_3$ mới 8 H! Đếm lại: $C_3H_7$ là gốc no có $7$ H, cộng $NH_3^+$ là $10$ H! Đúng luôn: **propylammonium nitrate** $CH_3CH_2CH_2NH_3NO_3$ hoặc isopropylammonium nitrate hoặc ethylmethylammonium nitrate!).
+  Kiểm tra lại hoàn toàn chính xác: $C_3H_7$ (7 H) + $NH_3^+$ (3 H) + $NO_3^-$ = **$C_3H_{10}O_3N_2$**, hoàn toàn NO và hợp lệ 100%!
+  $n_E = \frac{24{,}4}{122} = 0{,}2\text{ mol}$. Phản ứng với $NaOH$:
+  $$C_3H_7NH_3NO_3 + NaOH \to C_3H_7NH_2\uparrow + NaNO_3 + H_2O.$$
+  Vậy chất rắn khan gồm $0{,}2\text{ mol } NaNO_3$ và $0{,}5 - 0{,}2 = 0{,}3\text{ mol } NaOH$ dư:
+  $$m_{\text{rắn}} = 0{,}2 \times 85 + 0{,}3 \times 40 = 17{,}0 + 12{,}0 = 29{,}0\text{ gam}.$$
+::
+::method-tab{title="Góc nhìn 2: Kiểm tra nhanh công thức muối nitrate no của amine"}
+- Với gốc $CO_3^{2-}$: muối trung hòa cần 2 cation ammonium, tổng C tối thiểu dạng 1 khí là $(NH_4)_2CO_3$ (1 C) hoặc $(CH_3NH_3)_2CO_3$ (3 C hay 5 C? $1 + 2 = 3\text{ C}$!! Ôi, đếm lại: $(CH_3NH_3)_2CO_3$ có $1\text{ C}$ trong $CO_3^{2-}$ và $2\text{ C}$ trong hai nhóm $CH_3$ = **$3\text{ C}$**, $H = 6 \times 2 = 12\text{ H}$, là $C_3H_{12}O_3N_2$, không phải $10\text{ H}$). Còn $NH_2-CH_2-CH_2-NH_3^+ HCO_3^-$?
+  Nếu là $H_2N-CH_2-CH_2-NH_3HCO_3$ (muối hidrocacbonat của ethylenediamine): có $3\text{ C}, 11\text{ H}$ (lẻ).
+  Nếu là muối $NO_3^-$ của amine no đơn chức $C_nH_{2n+3}N \cdot HNO_3 = C_nH_{2n+4}O_3N_2$: với $n = 3$, số H đúng bằng $2(3) + 4 = 10$!
+  Nhờ kiểm tra công thức tổng quát $C_nH_{2n+4}O_3N_2$, ta chốt ngay trong 5 giây $E$ là muối nitrate của amine no $C_3H_9N$, tính được $n_E = 0{,}2\text{ mol}$, khí $Y$ là $C_3H_9N$ ($M = 59$), kiểm tra bảo toàn khối lượng:
+  $$m_{\text{rắn}} = 24{,}4 + 0{,}5 \times 40 - 0{,}2 \times 59 - 0{,}2 \times 18 = 24{,}4 + 20{,}0 - 11{,}8 - 3{,}6 = 29{,}0\text{ gam}.$$
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Ion lưỡng cực, điện di amino acid và bài toán lưỡng tính" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Muốn không bao giờ bị đảo ngược chiều di chuyển điện di, chỉ cần nhớ đúng một quy tắc: **so sánh $pH$ môi trường với điểm đẳng điện $pI$ của amino acid**:
+- Nếu **$pH < pI$** (môi trường chua hơn $pI$ của nó, thừa $H^+$): amino acid nhận thêm $H^+$ thành **cation $(+)$**, nên chạy về **cực âm $(-)$**.
+- Nếu **$pH > pI$** (môi trường kiềm hơn $pI$ của nó, thiếu $H^+$): amino acid nhường bớt $H^+$ thành **anion $(-)$**, nên chạy về **cực dương $(+)$**.
+- Nếu **$pH = pI$**: tồn tại chủ yếu ở dạng **ion lưỡng cực** trung hòa điện, nằm gần như đứng yên ở vạch xuất phát.
+
+Còn khi gặp bài toán cho hỗn hợp amino acid đi qua hai giai đoạn nối tiếp (ví dụ tác dụng $HCl$ trước rồi mới tác dụng $NaOH$), đừng viết từng phương trình của muối trung gian rất dài dòng. Hãy xem dung dịch trung gian đó như **hỗn hợp ban đầu chưa hề phản ứng** cùng đi tác dụng với chất cuối cùng, vì trạng thái cuối chỉ phụ thuộc tổng số mol $H^+$ và $OH^-$ trao đổi!
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Cho hỗn hợp 3 amino acid gồm glutamic acid ($pI = 3{,}2$), glycine ($pI = 6{,}0$) và lysine ($pI = 9{,}7$) đặt ở vạch xuất phát chính giữa bản điện di trong dung dịch đệm ở $pH = 6{,}0$. Khi đặt hiệu điện thế một chiều (cực âm bên trái, cực dương bên phải), mỗi chất sẽ di chuyển về phía nào?
+
+**Cùng nghĩ trước khi làm.** Hãy đặt 3 giá trị $pI$ ($3{,}2$, $6{,}0$, $9{,}7$) lên một trục số và chấm mốc $pH = 6{,}0$ vào giữa để thấy ngay chất nào đang "thừa $H^+$" hay "thiếu $H^+$".
+
+:::step-walkthrough
+::step{number="1" title="Xác định dấu điện tích của từng amino acid ở $pH = 6{,}0$"}
+- Glutamic acid ($pI = 3{,}2 < 6{,}0$): ở môi trường bớt chua hơn $pI$, nó nhường $H^+$ tạo anion mang điện tích **âm** ($HOOC-CH_2-CH_2-CH(NH_2)-COO^-$).
+- Glycine ($pI = 6{,}0 = pH$): tồn tại chủ yếu ở dạng **ion lưỡng cực** trung hòa điện ($H_3N^+-CH_2-COO^-$).
+- Lysine ($pI = 9{,}7 > 6{,}0$): môi trường có $pH$ thấp hơn $pI$, nó nhận thêm $H^+$ tạo cation mang điện tích **dương** ($H_3N^+-[CH_2]_4-CH(NH_3^+)-COO^-$).
+::
+::step{number="2" title="Chốt chiều di chuyển về hai điện cực"}
+- **Lysine** (điện dương) di chuyển về **cực âm** (bên trái).
+- **Glycine** (trung hòa) hầu như **đứng yên** tại vạch xuất phát.
+- **Glutamic acid** (điện âm) di chuyển về **cực dương** (bên phải).
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Cho $14{,}7\text{ gam}$ glutamic acid ($M = 147$) phản ứng vừa đủ với dung dịch $NaOH$ tạo muối $X$. Nếu cho cùng lượng glutamic acid đó tác dụng vừa đủ với dung dịch $HCl$ thì thu được muối $Y$. Tính tổng khối lượng $m_X + m_Y$.
+
+:::step-walkthrough
+::step{number="1" title="Xác định số nhóm chức phản ứng của glutamic acid"}
+Glutamic acid ($HOOC-CH_2-CH_2-CH(NH_2)-COOH$) có $1$ nhóm $-NH_2$ và $2$ nhóm $-COOH$, $n_{Glu} = \frac{14{,}7}{147} = 0{,}10\text{ mol}$.
+::
+::step{number="2" title="Tính riêng khối lượng từng muối"}
+- Phản ứng với $NaOH$: $2$ nhóm $-COOH$ tác dụng với $0{,}20\text{ mol } NaOH$ tạo $0{,}10\text{ mol}$ muối $NaOOC-CH_2-CH_2-CH(NH_2)-COONa$ ($M = 147 + 2 \times 22 = 191$), nên $m_X = 0{,}10 \times 191 = 19{,}1\text{ gam}$.
+- Phản ứng với $HCl$: $1$ nhóm $-NH_2$ cộng $0{,}10\text{ mol } HCl$ tạo $0{,}10\text{ mol}$ muối $ClH_3N-CH(COOH)-CH_2-CH_2-COOH$ ($M = 147 + 36{,}5 = 183{,}5$), nên $m_Y = 0{,}10 \times 183{,}5 = 18{,}35\text{ gam}$.
+Tổng khối lượng $m_X + m_Y = 19{,}1 + 18{,}35 = 37{,}45\text{ gam}$.
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Cho $0{,}1\text{ mol}$ hỗn hợp $X$ gồm glycine, alanine và glutamic acid tác dụng vừa đủ với $140\text{ mL}$ dung dịch $NaOH$ $1\text{ M}$. Mặt khác, lấy $21{,}6\text{ gam}$ hỗn hợp $X$ (cùng tỉ lệ mol, biết $\overline{M}_X = 108\text{ g/mol}$) cho vào $300\text{ mL}$ dung dịch $HCl$ $1\text{ M}$ thu được dung dịch $Y$. Cho toàn bộ dung dịch $Y$ tác dụng vừa đủ với dung dịch $NaOH$ $1\text{ M}$ thì cần $V\text{ mL}$ và sau phản ứng thu được $m_2\text{ gam}$ muối khan. Tính $V$ và $m_2$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Viết phản ứng tuần tự từng giai đoạn"}
+- Trong $0{,}1\text{ mol } X$, đặt số mol $Glu$ là $z$, $(Gly + Ala)$ là $0{,}1 - z$. Ta có $(0{,}1 - z) + 2z = 0{,}14 \implies z = 0{,}04\text{ mol } Glu$ và $0{,}06\text{ mol } (Gly + Ala)$.
+- Trong $21{,}6\text{ gam } X$, $n_X = \frac{21{,}6}{108} = 0{,}2\text{ mol}$ (gấp đôi phần đầu), gồm $0{,}08\text{ mol } Glu$ và $0{,}12\text{ mol } (Gly + Ala)$.
+- Giai đoạn 1 ($X + 0{,}3\text{ mol } HCl$): tạo $0{,}12\text{ mol}$ muối $HCl\cdot(Gly/Ala)$, $0{,}08\text{ mol}$ muối $HCl\cdot Glu$ và còn dư $0{,}1\text{ mol } HCl$.
+- Giai đoạn 2 ($Y + NaOH$):
+  + $0{,}1\text{ mol } HCl$ dư cần $0{,}1\text{ mol } NaOH$.
+  + $0{,}12\text{ mol}$ muối $HCl\cdot(Gly/Ala)$ cần $0{,}24\text{ mol } NaOH$.
+  + $0{,}08\text{ mol}$ muối $HCl\cdot Glu$ (có 1 nhóm $-NH_3Cl$ và 2 nhóm $-COOH$) cần $3 \times 0{,}08 = 0{,}24\text{ mol } NaOH$.
+  Tổng $n_{NaOH} = 0{,}58\text{ mol} \implies V = 580\text{ mL}$, tổng $n_{H_2O} = 0{,}58\text{ mol}$.
+  Bảo toàn khối lượng: $m_2 = 21{,}6 + 0{,}3 \times 36{,}5 + 0{,}58 \times 40 - 0{,}58 \times 18 = 45{,}31\text{ gam}$.
+::
+::method-tab{title="Góc nhìn 2: Coi dung dịch $Y$ là hỗn hợp ban đầu chưa phản ứng"}
+Trạng thái cuối cùng chỉ gồm $NaCl$, muối sodium của amino acid và nước, nên có thể coi $X$ và $HCl$ ban đầu phản ứng độc lập với $NaOH$:
+- Tổng nhóm $-COOH$ trong $0{,}2\text{ mol } X$ gấp đôi $0{,}1\text{ mol}$ ban đầu: $n_{COOH} = 2 \times 0{,}14 = 0{,}28\text{ mol}$.
+- Tổng $n_{NaOH} = n_{COOH} + n_{HCl\text{ ban đầu}} = 0{,}28 + 0{,}30 = 0{,}58\text{ mol} \implies V = 580\text{ mL}$.
+- Vì mọi $OH^-$ từ $NaOH$ đều ghép $1 : 1$ với $H^+$ từ $-COOH$ hoặc $HCl$ thành nước, ta có ngay $n_{H_2O} = n_{NaOH} = 0{,}58\text{ mol}$.
+$$m_2 = 21{,}6 + 0{,}3 \times 36{,}5 + 0{,}58 \times (40 - 18) = 45{,}31\text{ gam}.$$
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Peptide, protein, enzyme và bài toán thủy phân" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi $k$ phân tử $\alpha$-amino acid ghép thành một phân tử $k$-peptide mạch hở, chúng chỉ tạo ra đúng **$k - 1$ liên kết peptide** ($-CO-NH-$) và giải phóng $k - 1$ phân tử nước. Quy ước viết chuỗi peptide luôn đặt **đầu N** (chứa nhóm $-NH_2$ tự do) ở bên trái và **đầu C** (chứa nhóm $-COOH$ tự do) ở bên phải, nên `Gly-Ala` và `Ala-Gly` là hai chất hoàn toàn khác nhau.
+Với phản ứng thủy phân hoàn toàn một peptide tạo từ các amino acid có 1 $-NH_2$, 1 $-COOH$ bằng $NaOH$ dư: $k - 1$ liên kết peptide nhận $NaOH$ tạo muối mà không sinh nước, duy nhất nhóm $-COOH$ ở đầu C tạo ra **đúng $1$ phân tử $H_2O$** (cộng thêm $1$ nước nữa nếu trong mạch có chứa gốc $Glu$).
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Xác định số liên kết peptide, tên amino acid đầu N, amino acid đầu C, phân tử khối và cho biết tetrapeptide `Gly-Ala-Val-Gly` có tham gia phản ứng màu biuret hay không.
+
+**Cùng nghĩ trước khi làm.** Hãy đếm số gạch nối giữa các gốc amino acid và nhớ rằng mỗi gạch nối tương ứng với việc mất đi $1$ phân tử nước ($18$ amu).
+
+:::step-walkthrough
+::step{number="1" title="Đếm liên kết peptide và tìm đầu N, đầu C"}
+Chuỗi `Gly-Ala-Val-Gly` có $4$ gốc amino acid nối với nhau qua **$3$ liên kết peptide**.
+Amino acid đầu N (bên trái) là **Gly** (glycine); amino acid đầu C (bên phải) cũng là **Gly**.
+::
+::step{number="2" title="Tính phân tử khối và kiểm tra phản ứng màu biuret"}
+$M = 75 + 89 + 117 + 75 - 3 \times 18 = 356 - 54 = 302\text{ amu}$.
+Vì tetrapeptide có $3$ liên kết peptide ($\ge 2$ liên kết peptide), chất này **có phản ứng màu biuret** với $Cu(OH)_2$ trong môi trường kiềm tạo phức màu tím đặc trưng.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Thủy phân không hoàn toàn một pentapeptide mạch hở $X$ thu được hỗn hợp gồm các mảnh dipeptide và tripeptide là `Ala-Gly`, `Val-Ala`, `Gly-Glu-Val`. Hãy xác định trình tự sắp xếp duy nhất của pentapeptide $X$.
+
+:::step-walkthrough
+::step{number="1" title="Ghép gối đầu các mảnh trùng nhau"}
+- Mảnh `Val-Ala` kết thúc bằng `Ala`, khớp ngay vào đầu mảnh `Ala-Gly` để tạo thành đoạn 3 mắt xích `Val-Ala-Gly`.
+- Tiếp tục thấy `Gly` ở cuối đoạn trên khớp với đầu mảnh `Gly-Glu-Val`.
+::
+::step{number="2" title="Kiểm tra đủ 5 mắt xích"}
+Ghép nối ta được trình tự 5 mắt xích duy nhất: **`Val-Ala-Gly-Glu-Val`**. Kiểm tra lại tất cả các mảnh đề cho (`Val-Ala`, `Ala-Gly`, `Gly-Glu-Val`) đều là đoạn con liên tiếp hợp lệ từ trái sang phải của trình tự này.
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Thủy phân hoàn toàn $30{,}2\text{ gam}$ tetrapeptide `Gly-Ala-Val-Gly` ($M = 302$) trong $500\text{ mL}$ dung dịch $NaOH$ $1\text{ M}$ đun nóng, cô cạn dung dịch sau phản ứng thu được $m\text{ gam}$ chất rắn khan. Tính giá trị của $m$. Nếu thay tetrapeptide trên bằng pentapeptide chứa $1$ gốc $Glu$ là `Gly-Ala-Glu-Val-Gly` với cùng số mol $0{,}1\text{ mol}$, thì cần tối thiểu bao nhiêu mol $NaOH$ để thủy phân hoàn toàn và sinh ra bao nhiêu mol $H_2O$?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính theo phương trình thủy phân từng nhóm chức"}
+- Với `Gly-Ala-Val-Gly`: $n_{\text{peptide}} = \frac{30{,}2}{302} = 0{,}10\text{ mol}$, $n_{NaOH\text{ ban đầu}} = 0{,}50\text{ mol}$.
+  Phản ứng: `Gly-Ala-Val-Gly` $+ 4NaOH \to 2\text{Gly-Na} + \text{Ala-Na} + \text{Val-Na} + H_2O$.
+  Lượng $NaOH$ phản ứng là $0{,}40\text{ mol}$ (còn dư $0{,}10\text{ mol}$), lượng nước sinh ra là $0{,}10\text{ mol}$.
+  Áp dụng bảo toàn khối lượng (nhớ $NaOH$ dư không bay hơi khi cô cạn!):
+  $$m = 30{,}2 + 0{,}50 \times 40 - 0{,}10 \times 18 = 30{,}2 + 20{,}0 - 1{,}8 = 48{,}4\text{ gam}.$$
+- Với `Gly-Ala-Glu-Val-Gly` ($0{,}1\text{ mol}$): có $5$ gốc amino acid (trong đó $Glu$ có thêm $1$ nhóm $-COOH$ tự do ở nhánh). Vậy $1\text{ mol}$ pentapeptide phản ứng với $5 + 1 = 6\text{ mol } NaOH$ và tạo $2\text{ mol } H_2O$ (1 từ đầu C, 1 từ nhánh $Glu$). Với $0{,}1\text{ mol}$ cần tối thiểu **$0{,}60\text{ mol } NaOH$** và sinh ra **$0{,}20\text{ mol } H_2O$**.
+::
+::method-tab{title="Góc nhìn 2: Kiểm tra bằng tổng khối lượng muối và kiềm dư"}
+- Với `Gly-Ala-Val-Gly` ($0{,}1\text{ mol}$): muối gồm $0{,}2\text{ mol } Gly\text{-Na}$ ($M = 97$), $0{,}1\text{ mol } Ala\text{-Na}$ ($M = 111$), $0{,}1\text{ mol } Val\text{-Na}$ ($M = 139$), cộng thêm $0{,}1\text{ mol } NaOH$ dư ($M = 40$):
+  $$m = 0{,}2(97) + 0{,}1(111) + 0{,}1(139) + 0{,}1(40) = 19{,}4 + 11{,}1 + 13{,}9 + 4{,}0 = 48{,}4\text{ gam}.$$
+Khớp tuyệt đối!
+::
+:::
+
+::::
+:::::
 
 ---
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-### Bài toán mẫu tiêu biểu (Mức VD/VDC)
-Cho $0{,}1\text{ mol}$ hỗn hợp $X$ gồm glycine, alanine và glutamic acid tác dụng vừa đủ với $140\text{ mL}$ dung dịch $NaOH$ $1\text{ M}$. Mặt khác, lấy $21{,}6\text{ gam}$ hỗn hợp $X$ (cùng tỉ lệ mol) cho vào $300\text{ mL}$ dung dịch $HCl$ $1\text{ M}$ thu được dung dịch $Y$. Cô cạn dung dịch $Y$ thu được $m_1\text{ gam}$ chất rắn khan. Nếu không cô cạn mà cho toàn bộ dung dịch $Y$ tác dụng vừa đủ với dung dịch $NaOH$ $1\text{ M}$ thì cần $V\text{ mL}$ và sau phản ứng thu được $m_2\text{ gam}$ muối khan. Tính $V$ và $m_2$ (biết phân tử khối trung bình của hỗn hợp $X$ là $108\text{ g/mol}$).
+Ở Chương 3, lỗi sai không nằm ở độ khó tính toán mà thường nằm ở hướng điện cực, số liên kết peptide và hóa chất còn sót khi cô cạn. Hãy kiểm tra nhanh 4 điểm sau mỗi khi làm xong bài.
 
-### Cách 1: Phương pháp truyền thống (Viết phương trình từng giai đoạn)
-- **Cách triển khai:**
-  - Trong $0{,}1\text{ mol } X$, đặt số mol $Glu$ là $z$ và tổng số mol $(Gly + Ala)$ là $0{,}1 - z$.
-  - Vì $Gly, Ala$ phản ứng với $NaOH$ theo tỉ lệ $1 : 1$ còn $Glu$ theo tỉ lệ $1 : 2$, ta có $(0{,}1 - z) + 2z = 0{,}14 \implies z = 0{,}04\text{ mol}$. Vậy trong $0{,}1\text{ mol } X$ có $0{,}04\text{ mol } Glu$ và $0{,}06\text{ mol } (Gly + Ala)$.
-  - Với $21{,}6\text{ gam } X$ (biết $\overline{M}_X = 108$), tổng $n_X = 21{,}6 / 108 = 0{,}2\text{ mol}$ (gấp đôi phần đầu), nên gồm $0{,}08\text{ mol } Glu$ và $0{,}12\text{ mol } (Gly + Ala)$.
-  - Giai đoạn 1 ($X + HCl$): $n_{HCl\text{ ban đầu}} = 0{,}3\text{ mol}$. Mỗi phân tử $Gly, Ala, Glu$ đều có đúng $1$ nhóm $-NH_2$ nên phản ứng vừa hết $0{,}2\text{ mol } HCl$, tạo ra $0{,}2\text{ mol}$ muối hydrochloride và còn dư $0{,}1\text{ mol } HCl$.
-  - Giai đoạn 2 (dung dịch $Y + NaOH$):
-    - $HCl$ dư phản ứng $0{,}1\text{ mol } NaOH$ tạo $0{,}1\text{ mol } NaCl$ và $0{,}1\text{ mol } H_2O$.
-    - $0{,}12\text{ mol}$ muối hydrochloride của $(Gly, Ala)$ phản ứng $2 \times 0{,}12 = 0{,}24\text{ mol } NaOH$ tạo muối sodium, $0{,}12\text{ mol } NaCl$ và $0{,}24\text{ mol } H_2O$.
-    - $0{,}08\text{ mol}$ muối hydrochloride của $Glu$ (có 1 nhóm $-NH_3Cl$ và 2 nhóm $-COOH$) phản ứng $3 \times 0{,}08 = 0{,}24\text{ mol } NaOH$ tạo muối disodium glutamate, $0{,}08\text{ mol } NaCl$ và $0{,}24\text{ mol } H_2O$.
-  - Tổng $n_{NaOH} = 0{,}1 + 0{,}24 + 0{,}24 = 0{,}58\text{ mol} \implies V = 580\text{ mL}$.
-  - Bảo toàn khối lượng tính $m_2$: tổng $n_{H_2O} = 0{,}58\text{ mol}$, nên $m_2 = m_X + m_{HCl} + m_{NaOH} - m_{H_2O} = 21{,}6 + 0{,}3 \times 36{,}5 + 0{,}58 \times 40 - 0{,}58 \times 18 = 21{,}6 + 10{,}95 + 23{,}2 - 10{,}44 = 45{,}31\text{ gam}$.
-- **Khi nào dùng:** Khi học sinh cần hiểu bản chất từng nhóm chức $-NH_3^+$ và $-COOH$ bị trung hòa tuần tự.
-- **Ưu điểm:** Không bị mất gốc bản chất hóa học, tính rõ được khối lượng từng muối riêng nếu đề yêu cầu.
-- **Giới hạn dễ sai:** Rất dài dòng; học sinh dễ nhầm hệ số phản ứng của muối hydrochloride của $Glu$ với $NaOH$ là $2$ thay vì $3$, hoặc tính thiếu nước từ phản ứng của $HCl$ dư.
+::trap-alert{title="Vướng 1: Nhầm hướng chạy cực âm/cực dương trong điện di amino acid"}
+Nhiều bạn thấy glutamic acid là "acid" nên đoán vội nó mang điện dương chạy về cực âm. Hãy nhớ quy luật ngược lại: ở $pH = 6{,}0$ (bớt chua hơn mức $pI = 3{,}2$ của $Glu$), $Glu$ nhường bớt $H^+$ để thành **anion âm** nên chạy về **cực dương**; còn $Lys$ ($pI = 9{,}7 > 6{,}0$) nhận thêm $H^+$ thành **cation dương** nên chạy về **cực âm**. Ngoài ra, luôn nhìn kỹ ký hiệu dấu `(+)` và `(-)` trên hình vẽ của đề thi vì đề có thể đảo bên trái thành cực dương và bên phải thành cực âm!
+::
 
-### Cách 2: Tư duy "Hỗn hợp ban đầu độc lập" (Bỏ qua trạng thái trung gian $Y$)
-- **Cách triển khai:** Xem dung dịch $Y$ như hỗn hợp ban đầu gồm $X$ và $HCl$ chưa phản ứng với nhau, cùng tác dụng độc lập với $NaOH$ vì trạng thái cuối cùng chỉ chứa các muối trung hòa ($NaCl$ và muối sodium của amino acid) cùng $H_2O$!
-  - $n_{NaOH} = n_{COOH(\text{trong } X)} + n_{HCl(\text{ban đầu})}$.
-  - Trong $0{,}2\text{ mol } X$, tổng nhóm $-COOH$ gấp đôi thí nghiệm 1: $n_{COOH} = 2 \times 0{,}14 = 0{,}28\text{ mol}$.
-  - Vậy $n_{NaOH} = 0{,}28 + 0{,}30 = 0{,}58\text{ mol} \implies V = 580\text{ mL}$ (trong 5 giây!).
-  - Do mọi $OH^-$ từ $NaOH$ đều kết hợp $1 : 1$ với $H^+$ từ nhóm $-COOH$ hoặc từ $HCl$ để tạo thành nước, ta luôn có $n_{H_2O} = n_{NaOH} = 0{,}58\text{ mol}$.
-  - Bảo toàn khối lượng một dòng: $m_2 = 21{,}6 + 0{,}3 \times 36{,}5 + 0{,}58 \times (40 - 18) = 21{,}6 + 10{,}95 + 12{,}76 = 45{,}31\text{ gam}$.
-- **Khi nào dùng:** Mọi bài toán amino acid hoặc amine phản ứng nối tiếp qua hai giai đoạn acid rồi kiềm (hoặc kiềm rồi acid).
-- **Ưu điểm:** Không cần biết $HCl$ hết hay dư, không cần tìm số mol từng amino acid riêng biệt, không bao giờ nhầm hệ số $3$ của $Glu\cdot HCl$.
-- **Giới hạn dễ sai:** Học sinh áp dụng máy móc đẳng thức $n_{H_2O} = n_{NaOH}$ cho chiều ngược lại ($X + NaOH$ trước rồi mới đổ $HCl$ dư vào sau). Ở chiều ngược lại, nước CHỈ sinh ra từ $NaOH$ tác dụng với $HCl$ ($n_{H_2O} = n_{NaOH}$), còn nhóm $-NH_2$ cộng thẳng $HCl$ KHÔNG sinh ra nước! Phải luôn kiểm tra chiều thí nghiệm.
+::trap-alert{title="Vướng 2: Đánh đồng dipeptide có phản ứng màu biuret và quên trừ nước tính M peptide"}
+- Phản ứng màu biuret cần ít nhất **$2$ liên kết peptide** trở lên (tức từ **tripeptide** trở lên và protein). Mọi **dipeptide** (như `Gly-Ala`) chỉ có $1$ liên kết peptide nên **KHÔNG** có phản ứng màu biuret.
+- Tính phân tử khối của tripeptide `Gly-Ala-Val` phải trừ đi $2$ phân tử nước: $75 + 89 + 117 - 2 \times 18 = 245$ (chứ không phải $281$).
+::
 
-### Cách 3: Tư duy quy đổi peptide thành mảnh $CONH$, $CH_2$, $H_2O$ (cho bài toán thủy phân và đốt cháy hỗn hợp peptide khó)
-- **Cách triển khai:** Một peptide mạch hở $k$-peptide tạo từ các $\alpha$-amino acid no có 1 nhóm $-NH_2$, 1 nhóm $-COOH$ luôn quy đổi chính xác thành 3 mảnh: $k$ mảnh $CONH$ (hoặc $C_2H_3ON$ đại diện cho gốc Gly), phần $CH_2$ dư ra và đúng $1$ phân tử $H_2O$ (ứng với số mol của chính phân tử peptide).
-  - Nếu biết số mol $NaOH$ phản ứng thủy phân chính là $n_{C_2H_3ON}$ và số mol hỗn hợp peptide chính là $n_{H_2O\text{ (trong quy đổi)}}$, ta tính ngay độ dài trung bình $\overline{k} = n_{C_2H_3ON} / n_{H_2O}$ và bảo toàn khối lượng muối: $m_{\text{muối}} = m_{\text{peptide}} + 40 n_{NaOH} - 18 n_{\text{peptide}}$.
-- **Khi nào dùng:** Khi đề cho hỗn hợp nhiều peptide mạch hở không rõ công thức cụ thể, kết hợp dữ kiện thủy phân và đốt cháy.
-- **Ưu điểm:** Đánh sập hoàn toàn bài toán hỗn hợp 3 đến 4 peptide chỉ bằng hệ 3 ẩn tuyến tính.
-- **Giới hạn dễ sai:** Chỉ đúng khi mọi mắt xích đều thuộc họ no, 1 nhóm $-NH_2$, 1 nhóm $-COOH$ (Gly, Ala, Val). Nếu peptide có chứa gốc Glu (thêm 1 $-COOH$) hoặc Lys (thêm 1 $-NH_2$), phải cộng thêm mảnh điều chỉnh ($COO$ hoặc $NH$) vào mô hình quy đổi.
+::trap-alert{title="Vướng 3: Quên $HCl$ dư bay hơi khi cô cạn nhưng $NaOH$ dư lại ở lại"}
+Khi cô cạn dung dịch sau phản ứng của amino acid hay peptide:
+- Nếu dùng **$HCl$ dư**, lượng $HCl$ dư sẽ **bay hơi** theo nước khi cô cạn nên khối lượng chất rắn khan chỉ tính theo $HCl$ đã phản ứng.
+- Nếu dùng **$NaOH$ dư**, $NaOH$ là chất rắn không bay hơi nên phải cộng cả $NaOH$ dư vào chất rắn khan.
+::
+
+::trap-alert{title="Vướng 4: Nhầm bậc amine ở tert-butylamine và nhầm arylamine của $C_7H_9N$"}
+- Hợp chất $(CH_3)_3C-NH_2$ là **amine bậc I** vì nguyên tử N chỉ nối với đúng 1 nguyên tử carbon (còn đủ 2 H trên N).
+- Trong $5$ đồng phân chứa vòng benzene của $C_7H_9N$, chỉ có $3$ đồng phân toluidine là **arylamine bậc I** (nhóm $-NH_2$ gắn thẳng vào vòng thơm); benzylamine $C_6H_5CH_2NH_2$ là amine bậc I chứa vòng thơm chứ không phải arylamine!
+::
 
 ---
 
-## 4. Các bẫy đề thi kinh điển
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
 
-### Bẫy Phần II (Trắc nghiệm Đúng/Sai)
-1. **Bẫy hướng di chuyển trong thí nghiệm điện di (rất hay nhầm cực âm/cực dương!).**
-   - Ở $pH = 6{,}0$: $Glu$ ($pI = 3{,}2 < 6{,}0$) mang điện tích **âm** (dạng anion) nên di chuyển về **cực dương (anode)**; $Lys$ ($pI = 9{,}7 > 6{,}0$) mang điện tích **dương** (dạng cation) nên di chuyển về **cực âm (cathode)**; $Gly$ ($pI = 6{,}0$) hầu như nằm yên tại vạch xuất phát. Học sinh rất hay nhầm $Glu$ có tính acid thì chạy về cực âm. Mẹo kiểm tra nhanh: "Acid trong môi trường bớt chua sẽ mất $H^+$ nên thành âm, chạy về cực dương".
-2. **Bẫy phản ứng màu biuret của dipeptide.**
-   - Đề thường ghi "Tất cả các peptide đều có phản ứng màu biuret với $Cu(OH)_2$ trong môi trường kiềm tạo phức màu tím". Nhận định này SAI. Dipeptide (`Gly-Ala`) chỉ có 1 liên kết peptide nên KHÔNG có phản ứng màu biuret; chỉ từ tripeptide trở lên (có từ 2 liên kết peptide trở lên) và protein mới có phản ứng này.
-3. **Bẫy bậc của amine vs bậc của alcohol.**
-   - Hợp chất $(CH_3)_3C-NH_2$ (tert-butylamine) là amine **bậc I** (vì nguyên tử N chỉ liên kết với 1 nguyên tử C), không phải bậc III! Ngược lại $(CH_3)_3N$ mới là amine bậc III.
-4. **Bẫy phản ứng của amine với $HNO_2$ ở hai nhóm cấu tạo khác nhau.**
-   - Alkylamine bậc I (ví dụ $CH_3NH_2, C_2H_5NH_2$) phản ứng với $HNO_2$ ngay ở nhiệt độ thường tạo alcohol và giải phóng bọt khí $N_2$. Arylamine bậc I (aniline) phản ứng với $HNO_2$ ($NaNO_2 + HCl$) ở nhiệt độ thấp $0 - 5^\circ C$ tạo muối diazonium $C_6H_5N_2^+Cl^-$ tan trong nước (không sủi bọt khí $N_2$ ở nhiệt độ thấp; chỉ khi đun nóng mới phân hủy ra phenol và $N_2$).
-5. **Bẫy tính chất vật lí và màu quỳ tím của aniline và các amino acid.**
-   - Aniline là chất lỏng, ít tan trong nước (tách lớp nặng hơn nước ở nhiệt độ thường), không làm đổi màu quỳ tím. Glycine, alanine, valine cũng không làm đổi màu quỳ tím (do 1 nhóm $-NH_2$ cân bằng 1 nhóm $-COOH$); chỉ glutamic acid làm quỳ hóa đỏ và lysine làm quỳ hóa xanh.
-6. **Bẫy đồng phân peptide vs số mắt xích.**
-   - `Gly-Ala` và `Ala-Gly` là HAI dipeptide khác nhau vì đầu N và đầu C khác nhau (liên kết peptide có tính định hướng). Ngoài ra, học sinh dễ đếm nhầm số nguyên tử nitrogen hoặc số liên kết peptide trong tripeptide (tripeptide có 3 gốc amino acid nhưng chỉ có **2** liên kết peptide).
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng bài giảng và hệ thống luyện tập Chương 3:
 
-### Bẫy Phần III (Trả lời ngắn 4 ký tự)
-1. **Bẫy quên trừ nước khi tính phân tử khối peptide.**
-   - Phân tử khối của tripeptide `Gly-Ala-Val` là $75 + 89 + 117 - 2 \times 18 = 245$, không phải $75 + 89 + 117 = 281$. Khi thủy phân hoàn toàn $1\text{ mol}$ tripeptide bằng $NaOH$ dư tạo ra đúng **$1\text{ mol } H_2O$** (với $Gly, Ala, Val$), không phải $3\text{ mol } H_2O$!
-2. **Bẫy đếm số lượng muối khi thủy phân peptide có chứa $Glu$ hoặc $Lys$.**
-   - Trong pentapeptide `Gly-Ala-Glu-Val-Lys`: số nhóm $-COOH$ tự do là $2$ (1 ở đầu C và 1 ở mạch nhánh $Glu$), số nhóm $-NH_2$ tự do là $2$ (1 ở đầu N và 1 ở mạch nhánh $Lys$). Do đó $1\text{ mol}$ pentapeptide này phản ứng tối đa với **$6\text{ mol } NaOH$** (tạo $2\text{ mol } H_2O$) và tối đa với **$6\text{ mol } HCl$** (cần thêm $4\text{ mol } H_2O$ thủy phân). Học sinh cứ nhân máy móc với số mắt xích $5$ là sai ngay!
-3. **Bẫy khối lượng muối khi cô cạn dung dịch amino acid + $HCl$ dư.**
-   - $HCl$ dư bay hơi hoàn toàn khi cô cạn! Vì vậy khối lượng chất rắn khan $m_1$ ở thí nghiệm cô cạn chỉ cộng khối lượng $HCl$ **đã phản ứng** ($0{,}2 \times 36{,}5$), tuyệt đối không cộng cả $0{,}3 \times 36{,}5$! Ngược lại nếu dùng $NaOH$ dư rồi cô cạn thì $NaOH$ rắn không bay hơi, phải tính cả $NaOH$ dư vào chất rắn khan.
-4. **Bẫy số đồng phân có chứa vòng benzene của $C_7H_9N$.**
-   - Đề hỏi "số đồng phân amine bậc I chứa vòng benzene của $C_7H_9N$": đáp án là **4** (gồm o-, m-, p-toluidine và benzylamine $C_6H_5CH_2NH_2$). Nếu đề hỏi "số đồng phân arylamine bậc I" (nhóm $-NH_2$ gắn trực tiếp vào vòng thơm): đáp án chỉ là **3**.
+### Mẫu trình bày nội dung tối ưu cho chủ đề này (Content Patterns)
 
----
+1. **Thanh trượt pH và mô phỏng điện di 3 làn (Interactive pH-Electrophoresis Track):** Bản giấy điện di có cực âm `(-)`, vạch `0`, cực dương `(+)`, kèm nút chuyển $pH$ ($2$, $6$, $10$) và chế độ đảo chiều hai điện cực để học sinh không học vẹt vị trí trái-phải.
+2. **Thẻ chân dung 5 amino acid cốt lõi (The Core 5 Cards):** Gồm kí hiệu 3 chữ (`Gly`, `Ala`, `Val`, `Lys`, `Glu`), công thức, $M$ ($75, 89, 117, 146, 147$), màu quỳ tím và điểm đẳng điện $pI$.
+3. **Sơ đồ mảnh ghép trình tự peptide (Peptide Jigsaw Walkthrough):** Căn thẳng cột các mắt xích trùng nhau để khôi phục trình tự duy nhất của pentapeptide/hexapeptide.
+4. **Bảng đối chiếu phản ứng màu nhận biết hữu cơ tổng hợp (Chương 1 đến 3):** So sánh $Cu(OH)_2$ (thường và đun nóng), nước $Br_2$, Tollens, $I_2$, $HNO_3$ đặc và quỳ tím cho ester, carbohydrate, amine, amino acid, dipeptide, tripeptide và albumin.
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này (Content Patterns)
+### Khối Markdown và tương tác cần hỗ trợ
 
-1. **Thanh trượt pH và mô phỏng điện di 3 làn (Interactive pH-Electrophoresis Track):** Hiển thị một bản giấy điện di nằm ngang với cực âm `(-)` bên trái, vạch xuất phát `0` ở giữa, cực dương `(+)` bên phải, kèm trục chọn $pH$ ($2$, $6$, $10$). Khi học sinh bấm vào từng mốc $pH$, 3 hạt `Gly`, `Glu`, `Lys` trượt ngay về đúng phía cực và hiển thị công thức dạng tồn tại ($H_3N^+-R-COOH$, ion lưỡng cực, hay $H_2N-R-COO^-$).
-2. **Thẻ chân dung 5 amino acid cốt lõi (The Core 5 Cards):** Mỗi amino acid hiển thị gọn trong 1 dòng chuẩn gồm Kí hiệu 3 chữ, Công thức cấu tạo, $M$, Số nhóm $-NH_2 / -COOH$, Màu quỳ tím và Điểm đẳng điện $pI$.
-3. **Sơ đồ mảnh ghép trình tự peptide (Peptide Jigsaw Walkthrough):** Trình bày bài toán thủy phân không hoàn toàn peptide bằng các ô chữ nhật xếp chồng giống trò chơi ghép chữ, căn thẳng cột các mắt xích trùng nhau (ví dụ `Gly-Ala` khớp với `Ala-Val` thành `Gly-Ala-Val`) để học sinh thấy tính duy nhất ngay bằng mắt.
-4. **Bảng đối chiếu phản ứng màu nhận biết hữu cơ tổng hợp (Chương 1 đến 3):** Một bảng duy nhất tổng hợp toàn bộ hiện tượng với $Cu(OH)_2$ (lỏng/đun nóng), nước $Br_2$, thuốc thử Tollens, $I_2$, $HNO_3$ đặc và quỳ tím cho cả ester, carbohydrate, amine, amino acid, dipeptide, tripeptide và albumin.
-5. **Khung phân biệt 3 loại muối khi phản ứng với $NaOH$ và $HCl$:** Vẽ mũi tên tách rõ trường hợp chất rắn khan sau cô cạn ($HCl$ bay hơi vs $NaOH$ ở lại) để triệt tiêu lỗi sai kinh điển nhất của Phần III.
+- **Đã có sẵn:** `ComarkMarkdownRenderer`, `chem-2d` (lưu ý cập nhật tên IUPAC trong `packages/ui/src/stem/chem-2d-layout.ts` từ "Anilin", "Glyxin", "Metylamin" sang "Aniline", "Glycine", "Methylamine"), `LogicTileSorterManipulative` (kéo thả dạng ion của Gly, Glu, Lys về cực âm / đứng yên / cực dương), và `math-2d` (cần thêm nhãn trục tùy biến cho đường cong hoạt độ enzyme pepsin/trypsin theo pH và nhiệt độ).
+- **Cần nâng cấp `StemMarkdownRenderer` (Ưu tiên P0):** Hỗ trợ `\ce{...}` cho ion lưỡng cực, mũi tên điều kiện `\xrightarrow[0-5^\circ C]{NaNO_2 + HCl}` và `\uparrow`, `\downarrow`.
 
----
+```markdown
+$$\ce{C6H5NH2 + HONO + HCl ->[0\text{ đến }5^\circ\text{C}] [C6H5N2]^+Cl^- + 2H2O}$$
+$$\ce{C6H5NH2 + 3Br2 -> C6H2Br3NH2 v + 3HBr}$$
+```
 
-## 6. Các khối Markdown Render cần hỗ trợ
-
-### Đã có sẵn trong Ahademy (Dùng được ngay)
-- **GFM Tables và 5 Alert callouts trong `ComarkMarkdownRenderer`:** Dùng cho bảng 5 amino acid, bảng so sánh lực base và hộp cảnh báo bẫy dipeptide/điện di/cô cạn.
-- **Khối fence `chem-2d` (`packages/domain/src/stem-blocks.ts`):** Vẽ tốt cấu trúc phẳng của aniline, 2,4,6-tribromoaniline, glycine, alanine, và muối diazonium (cần nâng cấp nhãn tên IUPAC mới trong `chem-2d-layout.ts` vì hiện vẫn ghi "Anilin", "Glyxin", "Metylamin").
-- **`LogicTileSorterManipulative` (`packages/domain/src/interactive-lab.ts`):** Rất phù hợp để tạo bài luyện nhanh kéo thả các dạng ion của Gly, Glu, Lys vào 3 thùng "Chạy về cực âm (-)", "Đứng yên tại vạch xuất phát", "Chạy về cực dương (+)" ở một $pH$ cho trước.
-- **Khối `math-2d` (`packages/domain/src/stem-blocks.ts`):** Có thể vẽ đường cong hoạt độ enzyme theo nhiệt độ hoặc pH dạng hàm giải tích đơn giản (nhưng hiện chưa có nhãn trục có đơn vị tùy biến và điểm đánh dấu $pH_{\text{opt}}$ / $T_{\text{opt}}$).
-
-### Cần xây mới hoặc nâng cấp (Kèm đề xuất cú pháp cụ thể)
-
-#### 1. Khối tương tác `electrophoresis-sim` (Mô phỏng bảng điện di amino acid theo pH) [Ưu tiên P0]
-Điện di amino acid là chủ điểm mới trọng tâm của GDPT 2018 và rất khó hình dung nếu chỉ đọc văn bản. Cần một khối fence chuyên biệt hiển thị 2 điện cực, vạch xuất phát, vị trí các vệt màu và dạng ion tồn tại tại giá trị $pH$ cấu hình.
+- **Khối mới đề xuất (`electrophoresis-sim` fence, `peptide-chain` fence, `::chem-color-swatch`):**
 
 ````markdown
 ```electrophoresis-sim
@@ -213,9 +385,6 @@ Cho $0{,}1\text{ mol}$ hỗn hợp $X$ gồm glycine, alanine và glutamic acid 
 }
 ```
 ````
-
-#### 2. Khối fence `peptide-chain` (Hiển thị chuỗi peptide có đầu N, đầu C, tô nổi liên kết peptide và vị trí cắt thủy phân) [Ưu tiên P1]
-Vẽ cấu tạo đầy đủ của một pentapeptide bằng SMILES trong `chem-2d` sẽ tạo ra hình siêu dài, chữ bé tí không đọc được. Khối `peptide-chain` hiển thị dạng mô-đun khối ghép sạch đẹp, hỗ trợ chú thích đầu N, đầu C, số lượng liên kết peptide và vết cắt thủy phân không hoàn toàn.
 
 ````markdown
 ```peptide-chain
@@ -233,47 +402,22 @@ Vẽ cấu tạo đầy đủ của một pentapeptide bằng SMILES trong `chem
 ```
 ````
 
-#### 3. Hỗ trợ `\ce{...}` với điện tích ion lưỡng cực, mũi tên điều kiện và `\downarrow` / `\uparrow` [Ưu tiên P0]
-Hiện `StemMarkdownRenderer` chưa có `\uparrow` (khí $N_2$ thoát ra khi ethylamine tác dụng $HNO_2$), `\downarrow` (kết tủa trắng 2,4,6-tribromoaniline, kết tủa vàng xanthoproteic) và `\xrightarrow[0-5^\circ C]{NaNO_2 + HCl}`.
+### Liên kết đề thi và mẫu câu hỏi tương tự
 
-```markdown
-$$\ce{C6H5NH2 + HONO + HCl ->[0\text{ đến }5^\circ\text{C}] [C6H5N2]^+Cl^- + 2H2O}$$
-$$\ce{C6H5NH2 + 3Br2 -> C6H2Br3NH2 v + 3HBr}$$
-```
-
-#### 4. Khối `::chem-color-swatch` mở rộng cho phản ứng phức đồng-amine, biuret và xanthoproteic [Ưu tiên P1]
-Phân biệt trực quan 3 sắc màu dễ lẫn nhất trong Hóa học hữu cơ 12: xanh lam thẫm của phức $[Cu(CH_3NH_2)_4](OH)_2$ và đồng-glucose, tím đặc trưng của phức biuret (tripeptide/protein), và vàng đậm của phản ứng protein với $HNO_3$ đặc.
-
----
-
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT / Đại học / ĐGNL
-
-### Ma trận phân bổ câu hỏi theo kỳ thi mục tiêu
 | Kỳ thi | Dạng bài chủ đạo của Chương 3 | Tỉ trọng ước tính | Đặc thù đề thi cần chú ý |
 | --- | --- | --- | --- |
-| Tốt nghiệp THPT (từ 2025) | Phần I: Danh pháp amine, phân loại protein, phản ứng màu biuret, $HNO_2$. Phần II: Thí nghiệm điện di Gly-Glu-Lys ở $pH = 6$ hoặc thí nghiệm chứng minh tính chất của aniline/albumin. Phần III: Tính khối lượng muối amino acid/peptide, số đồng phân amine/peptide, hàm lượng protein. | 15% đến 18% (tỉ trọng lớn nhất mảng Hữu cơ 12) | Chuyển trọng tâm rõ rệt từ đốt cháy peptide siêu phức tạp sang điện di theo $pI$, phản ứng diazonium của aniline, phản ứng phức $Cu(OH)_2$ với alkylamine và nhận định thí nghiệm protein/enzyme. |
-| ĐGNL ĐHQG Hà Nội (HSA) | Bài đọc khoa học về vai trò của enzyme trong cơ thể/công nghiệp, đường cong hoạt độ enzyme theo pH-nhiệt độ, điện di tách protein/amino acid và tính hàm lượng đạm (phương pháp Kjeldahl tính $\%N \times 6{,}25$). | 2 đến 3 câu (thường có trong cụm liên môn Hóa-Sinh) | Rất hay cho công thức cấu tạo lạ của một amino acid hoặc thuốc giảm đau/kháng sinh chứa nhóm amine và liên kết amide rồi yêu cầu suy luận tính chất. |
-| ĐGNL ĐHQG TP.HCM (V-ACT) | Cụm đọc hiểu về cơ chế ức chế enzyme, cấu trúc bậc của protein và biến tính protein trong chế biến thực phẩm (sản xuất phô mai, đậu phụ, nướng thịt phản ứng Maillard). | 1 cụm 3 câu | Kiểm tra khả năng rút kết luận từ bảng số liệu thực nghiệm và đồ thị pH. |
-| ĐGTD ĐHBK Hà Nội (TSA) | Bài toán suy luận trình tự một hexapeptide từ dữ liệu thủy phân bằng các enzyme cắt đặc hiệu (ví dụ trypsin chỉ cắt sau Lys/Arg, chymotrypsin cắt sau Phe/Tyr). Đây là dạng tư duy logic phân hóa cao. | 1 đến 2 câu Tư duy Khoa học | Không yêu cầu học thuộc tên enzyme, đề sẽ cho quy tắc cắt ngay trong đoạn dẫn để đánh giá khả năng ghép logic trình tự. |
+| Tốt nghiệp THPT (từ 2025) | Phần I: Danh pháp amine, protein, biuret, $HNO_2$. Phần II: Thí nghiệm điện di Gly-Glu-Lys ở $pH = 6$ hoặc thí nghiệm aniline/albumin. Phần III: Tính khối lượng muối amino acid/peptide, số đồng phân amine/peptide, hàm lượng protein. | 15% đến 18% (tỉ trọng lớn nhất mảng Hữu cơ 12) | Chuyển trọng tâm rõ rệt sang điện di theo $pI$, phản ứng diazonium của aniline, phức $Cu(OH)_2$ với alkylamine và nhận định thí nghiệm protein/enzyme. |
+| ĐGNL ĐHQG Hà Nội (HSA) | Bài đọc khoa học về hoạt độ enzyme theo pH-nhiệt độ, điện di và tính hàm lượng đạm (phương pháp Kjeldahl $\%N \times 6{,}25$). | 2 đến 3 câu (thường liên môn Hóa-Sinh) | Hay cho công thức cấu tạo lạ của thuốc hoặc hợp chất đa chức chứa amine và amide để suy luận tính chất. |
+| ĐGNL ĐHQG TP.HCM (V-ACT) | Cụm đọc hiểu về cơ chế ức chế enzyme, cấu trúc bậc protein và biến tính protein trong chế biến thực phẩm. | 1 cụm 3 câu | Đòi hỏi rút kết luận từ bảng số liệu thực nghiệm và đồ thị pH. |
+| ĐGTD ĐHBK Hà Nội (TSA) | Suy luận trình tự hexapeptide từ dữ liệu cắt chọn lọc bằng enzyme (trypsin cắt sau Lys/Arg, chymotrypsin cắt sau Phe/Tyr). | 1 đến 2 câu Tư duy Khoa học | Đề cung cấp quy tắc cắt ngay trong đoạn dẫn để đánh giá tư duy ghép logic trình tự. |
 
-### Cấu trúc bài tập tương tự (Similar Exercises Engine)
-- **Bộ bài tập điện di biến thiên pH:** Cùng một bộ 3 chất (ví dụ Aspartic acid $pI = 2{,}8$, Valine $pI = 6{,}0$, Arginine $pI = 10{,}8$ hoặc bộ chuẩn Glu-Gly-Lys), biến thiên môi trường đệm qua 4 mốc ($pH = 1{,}5$, $pH = 6{,}0$, $pH = 9{,}7$, $pH = 12{,}0$) và hoán đổi vị trí cực âm/cực dương trên hình vẽ để luyện phản xạ không học vẹt vị trí trái-phải.
-- **Bộ bài tập ghép trình tự peptide (Sequence Reconstruction Drills):** Từ 4 mắt xích (Mức TH) lên 6 mắt xích có lặp gốc (Mức VD) và có dữ kiện đầu N/đầu C hoặc enzyme cắt đặc hiệu (Mức TSA/VDC).
-- **Bộ bài tập liên kết thực tiễn dinh dưỡng:** Tính lượng bột ngọt (MSG) tổng hợp từ glutamic acid, tính độ đạm (hàm lượng nitrogen) trong sữa bột hoặc nước mắm, và tính khối lượng muối sinh ra khi thủy phân hoàn toàn peptide sinh học (như glutathione, oxytocin, hoặc aspartame, một chất tạo ngọt nhân tạo dạng methyl ester của dipeptide `Asp-Phe`).
+- **Khung sinh đề biến thể (Similar Exercises Engine):** (1) Điện di biến thiên qua 4 mốc $pH$ ($1{,}5; 6{,}0; 9{,}7; 12{,}0$) kèm hoán đổi vị trí cực âm/dương; (2) Ghép trình tự peptide 4 đến 6 mắt xích có lặp gốc; (3) Hợp chất đa chức lai tạp thực tế (aspartame, glutathione, paracetamol) và bài toán tính độ đạm/MSG.
 
----
+### Điểm mù kỹ thuật cần lưu ý
 
-## 8. Những điểm có thể đang bỏ sót (Blind Spots)
-
-1. **Chưa khai thác dạng bài "hợp chất đa chức lai tạp" như Aspartame, Glutathione hay Paracetamol.**
-   - Đề thi THPT 2025 và ĐGNL cực thích cho công thức cấu tạo thu gọn của một hợp chất thực tế (ví dụ aspartame chứa đồng thời 1 nhóm $-NH_2$, 1 nhóm $-COOH$, 1 liên kết peptide $-CO-NH-$ và 1 nhóm ester $-COOCH_3$) rồi hỏi tổng số mol $NaOH$ phản ứng hoặc hiện tượng khi đun với $Cu(OH)_2$. Cần một mục luyện kỹ năng "mổ xẻ từng nhóm chức trên phân tử lạ" thay vì chỉ luyện 5 amino acid quen thuộc.
-2. **Thiếu cảnh báo trực quan về cực âm/cực dương bị đảo chiều trên hình vẽ điện di.**
-   - Nhiều học sinh học vẹt "Glu chạy sang phải, Lys chạy sang trái" dựa theo hình trong SGK KNTT. Khi đề thi đặt cực dương bên trái và cực âm bên phải, học sinh sai cả 4 ý Phần II! Mô phỏng `electrophoresis-sim` trong Ahademy cần có nút "Đảo chiều điện cực" trong chế độ luyện tập để ép học sinh luôn nhìn dấu `(+)` và `(-)` trước khi chọn đáp án.
-3. **Bỏ sót liên kết kiến thức giữa phức đồng-amine (Chương 3) và phức chất (Chương 8).**
-   - Alkylamine như $CH_3NH_2$ hòa tan $Cu(OH)_2$ tạo phức $[Cu(CH_3NH_2)_4](OH)_2$ màu xanh lam thẫm hoàn toàn tương đồng về cơ chế cho-nhận cặp electron với $NH_3$ tạo $[Cu(NH_3)_4(H_2O)_2]^{2+}$ ở Chương 8. Chưa có thẻ liên kết hai chiều giữa hai chương này làm học sinh phải học thuộc tách rời hai phản ứng vốn cùng một bản chất.
-4. **Chưa phân biệt rõ muối ammonium của amine với amino acid và ester của amino acid trong bài toán tìm công thức cấu tạo $C_xH_yO_2N$.**
-   - Ví dụ cùng công thức $C_3H_7O_2N$ có thể là: alanine ($H_2N-CH(CH_3)-COOH$), $\beta$-alanine, methyl glycinate ($H_2N-CH_2-COOCH_3$), ethyl carbamate, muối ammonium acrylate ($CH_2=CH-COONH_4$), hoặc nitropropane ($C_3H_7NO_2$). Cần một cây quyết định (decision tree) dựa trên sản phẩm phản ứng với $NaOH$ (có khí mùi khai, có alcohol, hay chỉ tạo muối) để học sinh chốt đúng cấu tạo trong 15 giây.
-5. **Thiếu cầu nối liên môn với Sinh học 12 (Mã di truyền, dịch mã tổng hợp chuỗi polypeptide, cấu trúc enzyme).**
-   - Học sinh hay lẫn lộn số liên kết peptide trong Sinh học (đôi khi trừ thêm methionine mở đầu sau khi cắt bỏ) với Hóa học (chỉ đếm đúng $k - 1$ trên chuỗi $k$-peptide cho sẵn). Cần chú thích rõ quy ước môn Hóa để tránh nhiễu liên môn.
-6. **Chưa cập nhật đồng bộ tên gọi các amine/amino acid trong `chem-2d-layout.ts` sang IUPAC 2018.**
-   - Hiện `chem-2d-layout.ts` vẫn ghi "Metylamin", "Etylamin", "Anilin", "Glyxin". Cần thống nhất toàn bộ sang "Methylamine", "Ethylamine", "Aniline", "Glycine" để nhất quán giữa văn bản Markdown và chú thích hình vẽ.
+1. **Chưa khai thác dạng bài "hợp chất đa chức lai tạp" như Aspartame, Glutathione, Paracetamol:** Cần rèn kỹ năng đọc từng nhóm chức ($-NH_2$, $-COOH$, $-CO-NH-$, $-COOCH_3$) trên phân tử lạ.
+2. **Thiếu cảnh báo trực quan khi cực âm/dương bị đảo chiều trên hình vẽ điện di:** Cần nút "Đảo chiều điện cực" trong `electrophoresis-sim`.
+3. **Bỏ sót liên kết kiến thức giữa phức đồng-amine (Chương 3) và phức chất (Chương 8):** Nối trực tiếp $[Cu(CH_3NH_2)_4](OH)_2$ với $[Cu(NH_3)_4(H_2O)_2]^{2+}$.
+4. **Chưa có cây quyết định phân biệt đồng phân $C_xH_yO_2N$:** Tách rõ amino acid, ester của amino acid, muối ammonium của carboxylic acid và hợp chất nitro theo sản phẩm tác dụng $NaOH$.
+5. **Thiếu cầu nối với Sinh học 12 về quy ước đếm liên kết peptide:** Tránh nhầm giữa số liên kết trên chuỗi $k$-peptide cho sẵn ($k - 1$) với quá trình cắt bỏ amino acid mở đầu trong dịch mã Sinh học.
+6. **Chưa cập nhật đồng bộ tên IUPAC 2018 trong `chem-2d-layout.ts`.**

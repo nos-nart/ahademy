@@ -23,173 +23,378 @@ unlocks:
   - "informatics-11-recursion-dynamic-programming"
 ---
 
-# Chương 2. Dãy số, cấp số cộng và cấp số nhân
+# Chương 2: Dãy số, cấp số cộng và cấp số nhân
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao chương này dễ nắm hơn em nghĩ?
 
-### Bản chất trực quan
+Nếu em từng thấy dãy ký hiệu $u_1, u_2, \dots, u_n$ kèm các công thức tổng $S_n$ hơi khô khan, hãy thử nhìn Chương 2 như câu chuyện về **những bước nhảy theo thời gian**. Khác với hàm số thông thường chạy liền nét trên toàn trục số, dãy số chỉ ghi lại trạng thái tại các mốc rời rạc $n = 1, 2, 3, \dots$ (như số tiền trong tài khoản cuối mỗi tháng, hay số vi khuẩn sau mỗi giờ).
 
-Dãy số là một hàm số đặc biệt có tập xác định là tập số nguyên dương $\mathbb{N}^*$ (dãy vô hạn) hoặc $\{1; 2; \dots; m\}$ (dãy hữu hạn), thay vì chạy liên tục trên trục số thực $\mathbb{R}$. Thay vì vẽ một đường cong liền nét, dãy số là chuỗi các chấm rời rạc $(n, u_n)$ ghi lại trạng thái của một quá trình theo từng bước thời gian $n = 1, 2, 3, \dots$. Trong thế giới rời rạc đó, có hai quy luật tăng trưởng nền tảng nhất: tăng đều theo phép cộng (cấp số cộng, tương ứng hàm bậc nhất rời rạc) và tăng nhân theo tỷ lệ phần trăm (cấp số nhân, tương ứng hàm số mũ rời rạc).
+Trong thế giới các bước nhảy đó, có hai quy luật quen thuộc nhất:
 
-### Giải thích đơn giản (ELI5)
+- **Cấp số cộng giống như bước lên một cầu thang đều bậc:** Mỗi bước lên, độ cao cộng thêm đúng một khoảng cố định $d$ (ví dụ mỗi tháng bỏ ống heo đúng $5$ triệu đồng). Tổng độ cao hay tổng tiền sau nhiều bước tăng đều đặn theo đường thẳng.
+- **Cấp số nhân giống như gấp đôi một tờ giấy nhiều lần:** Mỗi lần gấp, độ dày nhân lên gấp $q$ lần (hoặc mỗi tháng tiền gửi ngân hàng được nhân thêm $1 + r$ nhờ lãi kép). Ban đầu cầu thang tăng có vẻ nhanh hơn, nhưng chỉ sau vài chục bước, phép nhân của cấp số nhân sẽ bứt tốc vượt xa phép cộng hàng triệu lần.
 
-Cấp số cộng giống như một cầu thang có các bậc cao bằng nhau: mỗi bước lên, độ cao tăng thêm đúng một lượng cố định $d$. Cấp số nhân giống như gấp đôi một tờ giấy nhiều lần: mỗi lần gấp, độ dày nhân lên gấp $q$ lần. Ban đầu cầu thang tăng có vẻ nhanh hơn, nhưng chỉ sau vài chục bước, phép nhân của cấp số nhân sẽ vượt xa phép cộng hàng triệu lần.
+Chẳng hạn, nếu hai bạn cùng tiết kiệm $5$ triệu đồng mỗi tháng: bạn A cất tiền mặt không lãi suất sau $20$ năm có $1{,}2$ tỷ đồng, còn bạn B gửi tiết kiệm đều đầu mỗi tháng với lãi suất kép $0{,}6\%$/tháng sẽ vượt mức $2{,}68$ tỷ đồng. Toàn bộ công thức của Chương 2 chỉ là cách viết gọn hai quy luật cộng đều và nhân đều đó, nên chỉ cần hiểu đúng nhịp bước nhảy, em sẽ tự suy ra được mọi công thức.
 
-### Tình huống thực tế (Real-World Hook)
-
-Hai người bạn cùng bắt đầu đi làm ở tuổi 22. Người A bỏ ống heo đúng $5$ triệu đồng mỗi tháng (cấp số cộng, tổng sau $n$ tháng tăng tuyến tính). Người B gửi tiết kiệm đều đặn $5$ triệu đồng vào đầu mỗi tháng với lãi suất kép $0,6\%$/tháng (tổng tiền là tổng của một cấp số nhân). Sau $36$ tháng, người A có đúng $180$ triệu đồng, còn người B nhận được $201,5$ triệu đồng. Sau $20$ năm ($240$ tháng), người A có $1,2$ tỷ đồng nhưng người B đã vượt mức $2,68$ tỷ đồng nhờ hiệu ứng cộng dồn của công bội $q = 1 + r$.
-
-### Yêu cầu cần đạt theo GDPT 2018
-
-- Nhận biết được dãy số hữu hạn, dãy số vô hạn và ba cách cho dãy số phổ biến: liệt kê, công thức số hạng tổng quát $u_n = f(n)$, và hệ thức truy hồi (cho $u_1$ và công thức tính $u_{n+1}$ theo $u_n$).
-- Xét được tính tăng, giảm và tính bị chặn (bị chặn trên, bị chặn dưới, bị chặn) của dãy số bằng biến đổi đại số trực tiếp.
-- Nhận biết cấp số cộng $(u_n)$, xác định số hạng đầu $u_1$, công sai $d$, tính chất $u_k = \frac{u_{k-1} + u_{k+1}}{2}$, công thức số hạng tổng quát $u_n = u_1 + (n - 1)d$ và tổng $n$ số hạng đầu $S_n = \frac{n(u_1 + u_n)}{2} = \frac{n[2u_1 + (n - 1)d]}{2}$.
-- Nhận biết cấp số nhân $(u_n)$, xác định số hạng đầu $u_1$, công bội $q$, tính chất $u_k^2 = u_{k-1}\cdot u_{k+1}$, công thức số hạng tổng quát $u_n = u_1 q^{n-1}$ và tổng $n$ số hạng đầu $S_n = u_1\frac{1 - q^n}{1 - q}$ (với $q \neq 1$) và $S_n = n u_1$ (với $q = 1$).
-- Giải quyết được bài toán thực tiễn gắn với cấp số cộng (xếp ghế rạp hát, xếp ống nước, tăng lương định kỳ, khấu hao tuyến tính) và cấp số nhân (lãi kép, gửi góp hàng tháng, trả góp ngân hàng, tăng trưởng vi khuẩn, chu kỳ bán rã, diện tích hình phân dạng fractal).
-
-### Khác biệt giữa 3 bộ sách giáo khoa và điểm mới so với chương trình 2006
-
-Thay đổi lớn nhất của GDPT 2018 là **bỏ bài Phương pháp quy nạp toán học** khỏi chương trình Toán 11 bắt buộc (chuyển sang Chuyên đề học tập Toán 10). Vì vậy, ở Chương 2 lớp 11, học sinh không bắt buộc chứng minh công thức $u_n$ bằng quy nạp mà ưu tiên dự đoán quy luật, biến đổi dãy phụ tuyến tính, xét hiệu $u_{n+1} - u_n$ hoặc xét thương $\frac{u_{n+1}}{u_n}$ (với $u_n > 0$). Khối lượng bài toán thực tiễn tài chính và sinh học tăng mạnh ở cả ba bộ sách.
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Thay đổi lớn nhất của GDPT 2018 là **đưa bài Phương pháp quy nạp toán học ra khỏi Toán 11 bắt buộc** (chuyển sang Chuyên đề học tập Toán 10). Vì vậy, ở Chương 2 lớp 11, học sinh không bắt buộc chứng minh công thức $u_n$ bằng quy nạp mà ưu tiên dự đoán quy luật, biến đổi dãy phụ tuyến tính, xét hiệu $u_{n+1} - u_n$ hoặc xét thương $\frac{u_{n+1}}{u_n}$ (khi $u_n > 0$), đồng thời tăng mạnh bài toán tài chính và sinh học.
 
 | Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
 | --- | --- | --- | --- |
-| Cấu trúc bài học | 3 bài (Bài 5, 6, 7). Đưa ví dụ dãy Fibonacci và mô hình gửi tiết kiệm trực tiếp trong bài. | 3 bài (Bài 1, 2, 3). Trình bày rõ định nghĩa dãy số là ánh xạ từ $\mathbb{N}^*$ vào $\mathbb{R}$, có minh họa chấm rời rạc. | 3 bài (Bài 1, 2, 3). Kết nối chặt tổng $S_n$ của CSN với bài toán bàn cờ vua và bài toán khấu hao máy móc. |
+| Cấu trúc bài học | 3 bài (Bài 5, 6, 7). Đưa ví dụ dãy Fibonacci và mô hình gửi tiết kiệm trực tiếp trong bài. | 3 bài (Bài 1, 2, 3). Trình bày rõ định nghĩa dãy số là ánh xạ từ $\mathbb{N}^*$ vào $\mathbb{R}$, có minh họa chấm rời rạc. | 3 bài (Bài 1, 2, 3). Kết nối chặt tổng $S_n$ của CSN với bài toán bàn cờ vua và khấu hao máy móc. |
 | Xét tính tăng giảm | Chủ yếu dùng xét hiệu $u_{n+1} - u_n$ và xét thương $\frac{u_{n+1}}{u_n}$ khi $u_n > 0$. | Nhấn mạnh thêm nhận xét dãy đan dấu không tăng không giảm (ví dụ $u_n = (-1)^n$). | Kết hợp kiểm tra vài số hạng đầu để dự đoán rồi mới biến đổi hiệu hoặc thương tổng quát. |
 | Quy ước $S_n$ khi $q = 1$ | Nêu tách bạch $q \neq 1$ và $q = 1$ ngay trong khung định lý. | Tương tự KNTT, nhấn mạnh lỗi chia cho $0$ nếu quên xét $q = 1$. | Lồng ví dụ tính tổng dãy hằng $u_n = c$ vừa là CSC ($d = 0$) vừa là CSN ($q = 1$). |
+::
 
-## 2. Cây phân dạng bài tập đầy đủ
+---
 
-### Dạng 1. Dãy số tổng quát
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-1. **Dạng 1.1. Tìm các số hạng đầu và tìm công thức số hạng tổng quát từ dãy liệt kê hoặc truy hồi đơn giản.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: cho $u_1$ và công thức truy hồi $u_{n+1} = f(u_n)$, hỏi $u_4, u_5$ hoặc dự đoán $u_n$.
-2. **Dạng 1.2. Xét tính đơn điệu (tăng, giảm) của dãy số.** Mức độ: `TH`. Dấu hiệu nhận biết: so sánh $u_{n+1} - u_n$ với $0$ (dạng đa thức, phân thức, căn thức) hoặc $\frac{u_{n+1}}{u_n}$ với $1$ (dạng lũy thừa, giai thừa, $u_n > 0$).
-3. **Dạng 1.3. Xét tính bị chặn của dãy số.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: đánh giá $m \le u_n \le M$ bằng chia đa thức (tách phần nguyên), bất đẳng thức Cô-si, hoặc tính chất $-1 \le \sin n \le 1$.
-4. **Dạng 1.4. Tìm số hạng tổng quát của dãy truy hồi tuyến tính cấp 1 ($u_{n+1} = a u_n + b$).** Mức độ: `VD`, `VDC`. Dấu hiệu nhận biết: cho $u_{n+1} = a u_n + b$ với $a \neq 0, a \neq 1$, đặt dãy phụ $v_n = u_n - c$ sao cho $v_n$ là cấp số nhân.
+Mỗi thẻ dưới đây gom một mạch kiến thức cốt lõi. Em hãy đi từ phần giải thích gốc vấn đề rồi tự thử nháp trước khi mở lời giải ở ba ví dụ từ dễ đến khó.
 
-### Dạng 2. Cấp số cộng (CSC)
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Dãy số, tính đơn điệu và tính bị chặn" badge="3 ví dụ"}
 
-1. **Dạng 2.1. Nhận diện CSC và xác định các yếu tố $u_1, d, u_n, S_n$.** Mức độ: `NB`. Dấu hiệu nhận biết: cho 2 trong 5 yếu tố $(u_1, d, n, u_n, S_n)$, tính các yếu tố còn lại.
-2. **Dạng 2.2. Giải hệ phương trình tìm $(u_1, d)$ từ các hệ thức liên hệ.** Mức độ: `TH`. Dấu hiệu nhận biết: cho hệ hai phương trình dạng $u_3 + u_7 = 24$ và $u_2 \cdot u_5 = 72$, biểu diễn tất cả theo $u_1$ và $d$.
-3. **Dạng 2.3. Tìm điều kiện của tham số để ba số lập thành CSC.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: dùng tính chất $a + c = 2b$ (hoặc phương trình bậc ba có ba nghiệm lập thành CSC theo định lý Vi-ét: $x_1 + x_2 + x_3 = 3x_2$).
-4. **Dạng 2.4. Tính tổng có quy luật quy về CSC và bài toán thực tế CSC.** Mức độ: `VD`. Dấu hiệu nhận biết: xếp ghế rạp chiếu phim mỗi hàng sau hơn hàng trước $d$ ghế, vật rơi tự do quãng đường mỗi giây tăng thêm $g$, đào giếng tính tiền lũy tiến theo mét.
+### Hiểu gốc vấn đề
 
-### Dạng 3. Cấp số nhân (CSN)
+Đứng trước một dãy số $(u_n)$, có ba câu hỏi tự nhiên nhất em luôn muốn biết:
 
-1. **Dạng 3.1. Nhận diện CSN và tính $u_1, q, u_n, S_n$.** Mức độ: `NB`. Dấu hiệu nhận biết: biết hai số hạng hoặc $u_1, q$, tính $u_k$ và tổng $S_n$.
-2. **Dạng 3.2. Giải hệ phương trình tìm $(u_1, q)$ và điều kiện ba số lập thành CSN.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: dùng $b^2 = ac$, hoặc rút gọn tỷ số để khử $u_1$ rồi giải phương trình bậc hai, bậc ba theo $q$.
-3. **Dạng 3.3. Kết hợp CSC và CSN.** Mức độ: `VD`. Dấu hiệu nhận biết: ba số lập thành CSC, nếu cộng hoặc trừ một lượng ở số thứ ba thì lập thành CSN.
-4. **Dạng 3.4. Tính tổng dãy quy về CSN.** Mức độ: `VD`, `VDC`. Dấu hiệu nhận biết: tổng dạng $S = 9 + 99 + 999 + \dots + \underbrace{99\dots 9}_{n\text{ chữ số}}$ hoặc tổng $S = 1 + 2x + 3x^2 + \dots + nx^{n-1}$ (nhân hai vế với $x$ rồi trừ vế theo vế).
-5. **Dạng 3.5. Bài toán mô hình hóa tài chính, sinh học và hình học phân dạng.** Mức độ: `VD`, `VDC`. Dấu hiệu nhận biết: gửi góp đều đặn đầu kỳ hoặc cuối kỳ, vay trả góp giảm dần dư nợ (annuity), dãy tam giác hoặc hình vuông nội tiếp liên tiếp có diện tích lập thành CSN.
+1. **Dãy đang đi lên (tăng) hay đi xuống (giảm)?** Chỉ cần đứng tại bước thứ $n$ và nhìn sang bước ngay kế tiếp $n + 1$: nếu $u_{n+1} - u_n > 0$ với mọi $n \ge 1$ thì mỗi bước đều cao hơn bước trước (dãy tăng); ngược lại nếu $u_{n+1} - u_n < 0$ là dãy giảm. Khi biểu thức toàn phép nhân hoặc lũy thừa dương ($u_n > 0$), so sánh tỷ số $\frac{u_{n+1}}{u_n}$ với $1$ sẽ gọn hơn phép trừ.
+2. **Dãy có bị nhốt trong một khoảng trần và sàn nào không (bị chặn)?** Nếu tìm được một cái trần $M$ sao cho $u_n \le M$ với mọi $n$ (bị chặn trên) và một cái sàn $m$ sao cho $u_n \ge m$ với mọi $n$ (bị chặn dưới), dãy đó gọi là bị chặn. Cách tìm tự nhiên nhất với phân thức là tách phần nguyên để cô lập $n$ vào một chỗ duy nhất.
+3. **Với dãy truy hồi $u_{n+1} = a u_n + b$, làm sao tìm $u_n$ ngay mà không phải tính từng bước?** Ý tưởng là dịch chuyển dãy đi một hằng số cân bằng $c$ ($v_n = u_n - c$) sao cho phần cộng dư $+b$ biến mất, biến $(v_n)$ thành cấp số nhân thuần túy.
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+#### Ví dụ 1 (Khởi động - Dễ)
 
-**Bài toán mẫu 1 (Mức độ VD, bài toán thực tế tài chính kiểu THPT Phần III).** Một kỹ sư gửi tiết kiệm vào ngân hàng đầu mỗi tháng số tiền $A = 5$ triệu đồng với lãi suất $r = 0,6\%$/tháng theo thể thức lãi kép (tiền lãi cuối mỗi tháng nhập vào gốc để tính lãi tháng tiếp theo). Hỏi sau đúng $36$ tháng (ngay trước khi gửi khoản thứ $37$), tổng số tiền cả gốc và lãi người đó nhận được là bao nhiêu triệu đồng (làm tròn đến hàng phần chục)?
+**Bài toán.** Cho dãy số $(u_n)$ với $u_n = \frac{2n - 1}{n + 1}$ ($n \in \mathbb{N}^*$). Viết $3$ số hạng đầu tiên và xét tính tăng, giảm của dãy số.
 
-### Cách 1. Chuẩn tự luận bằng liệt kê các khoản tiền riêng lẻ (CSN trực tiếp)
+:::step-walkthrough
+::step{number="1" title="Tính 3 số hạng đầu bằng cách thay n = 1, 2, 3"}
+- $u_1 = \frac{2\cdot 1 - 1}{1 + 1} = \frac{1}{2}$.
+- $u_2 = \frac{2\cdot 2 - 1}{2 + 1} = 1$.
+- $u_3 = \frac{2\cdot 3 - 1}{3 + 1} = \frac{5}{4}$.
+Quan sát thấy $\frac{1}{2} < 1 < \frac{5}{4}$, ta dự đoán dãy tăng.
+::
+::step{number="2" title="Chứng minh tổng quát bằng hiệu u_{n+1} - u_n"}
+Xét hiệu với mọi $n \ge 1$:
+$$u_{n+1} - u_n = \frac{2(n + 1) - 1}{(n + 1) + 1} - \frac{2n - 1}{n + 1} = \frac{2n + 1}{n + 2} - \frac{2n - 1}{n + 1}$$
+$$= \frac{(2n + 1)(n + 1) - (2n - 1)(n + 2)}{(n + 2)(n + 1)} = \frac{(2n^2 + 3n + 1) - (2n^2 + 3n - 2)}{(n + 2)(n + 1)} = \frac{3}{(n + 2)(n + 1)} > 0.$$
+Vậy $(u_n)$ là dãy số tăng.
+::
+:::
 
-Mỗi khoản gửi $A = 5$ triệu đồng sinh lãi độc lập theo số tháng nó nằm trong ngân hàng:
-- Khoản gửi đầu tháng thứ $1$ nằm trong ngân hàng trọn $36$ tháng, tạo ra $A(1 + r)^{36}$.
-- Khoản gửi đầu tháng thứ $2$ nằm trong ngân hàng trọn $35$ tháng, tạo ra $A(1 + r)^{35}$.
-- Khoản gửi đầu tháng thứ $36$ nằm trong ngân hàng trọn $1$ tháng, tạo ra $A(1 + r)^1$.
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-Tổng số tiền sau $36$ tháng là tổng của một cấp số nhân có $36$ số hạng với số hạng đầu $u_1 = A(1 + r)$ và công bội $q = 1 + r$:
-$$T_{36} = A(1 + r) + A(1 + r)^2 + \dots + A(1 + r)^{36} = A(1 + r)\cdot \frac{(1 + r)^{36} - 1}{r}.$$
+**Bài toán.** Chứng minh dãy số $(u_n)$ ở Ví dụ 1 ($u_n = \frac{2n - 1}{n + 1}$) là dãy bị chặn, và xét tính đơn điệu của dãy $(v_n)$ với $v_n = \frac{n}{2^n}$.
 
-Thay $A = 5$, $r = 0,006$, $n = 36$:
-$$T_{36} = 5 \cdot 1,006 \cdot \frac{1,006^{36} - 1}{0,006} \approx 201,452846 \text{ (triệu đồng)}.$$
-Làm tròn đến hàng phần chục ta được $201,5$ triệu đồng.
+:::step-walkthrough
+::step{number="1" title="Tách phần nguyên để nhìn rõ trần và sàn của u_n"}
+Viết lại tử thức theo mẫu $(n + 1)$:
+$$u_n = \frac{2(n + 1) - 3}{n + 1} = 2 - \frac{3}{n + 1}.$$
+Vì $n \ge 1$ nên $n + 1 \ge 2$, suy ra $0 < \frac{3}{n + 1} \le \frac{3}{2}$.
+Từ đó $-\frac{3}{2} \le -\frac{3}{n + 1} < 0$, cộng thêm $2$ được:
+$$\frac{1}{2} \le u_n < 2 \quad (\forall n \ge 1).$$
+Dãy $(u_n)$ vừa bị chặn dưới bởi $\frac{1}{2}$ vừa bị chặn trên bởi $2$, nên là dãy bị chặn.
+::
+::step{number="2" title="Dùng tỷ số cho dãy lũy thừa v_n"}
+Vì $v_n = \frac{n}{2^n} > 0$ với mọi $n \ge 1$, lập tỷ số hai số hạng liên tiếp:
+$$\frac{v_{n+1}}{v_n} = \frac{n + 1}{2^{n+1}} \cdot \frac{2^n}{n} = \frac{n + 1}{2n}.$$
+Vì $n \ge 1$, ta có $n + 1 \le 2n$, dấu bằng chỉ xảy ra tại $n = 1$ (tức $v_1 = v_2 = \frac{1}{2}$), còn từ $n \ge 2$ trở đi thì $\frac{n+1}{2n} < 1$ nên $v_{n+1} < v_n$. Vậy $(v_n)$ là dãy không tăng (giảm kể từ $n = 2$: $\frac{1}{2}, \frac{1}{2}, \frac{3}{8}, \frac{4}{16}, \dots$).
+::
+:::
 
-### Cách 2. Kỹ thuật dãy truy hồi tuyến tính $T_{n+1} = a T_n + b$
+::spoiler{title="Tự kiểm tra nhanh: Dãy số w_n = (-1)^n + 2 có tăng, giảm hoặc bị chặn không?"}
+Dãy viết ra là $1, 3, 1, 3, \dots$ nên **không tăng, không giảm** (vì lúc lên lúc xuống), nhưng vẫn **bị chặn** vì $1 \le w_n \le 3$ với mọi $n \ge 1$.
+::
 
-Đặt $T_n$ là tổng số tiền ở cuối tháng thứ $n$ (với $T_0 = 0$).
-Đầu tháng thứ $n+1$, người đó gửi thêm $A$ triệu nên tổng gốc đầu tháng là $T_n + A$. Cuối tháng thứ $n+1$, số tiền này sinh lãi suất $r$, suy ra hệ thức truy hồi:
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Cho dãy số $(u_n)$ xác định bởi $u_1 = 5$ và $u_{n+1} = 3u_n - 4$ với mọi $n \ge 1$. Tìm công thức số hạng tổng quát $u_n$ và tính $u_{10}$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tìm hằng số cân bằng tạo cấp số nhân phụ"}
+Ta muốn chọn hằng số $c$ để $u_{n+1} - c = 3(u_n - c)$, tức là $u_{n+1} = 3u_n - 2c$. So sánh với $u_{n+1} = 3u_n - 4$, suy ra $-2c = -4 \iff c = 2$.
+Đặt $v_n = u_n - 2$. Khi đó:
+- $v_1 = u_1 - 2 = 5 - 2 = 3$.
+- $v_{n+1} = u_{n+1} - 2 = (3u_n - 4) - 2 = 3(u_n - 2) = 3v_n$.
+Vậy $(v_n)$ là cấp số nhân với $v_1 = 3$ và công bội $q = 3$, nên $v_n = 3 \cdot 3^{n-1} = 3^n$.
+Suy ra $u_n = v_n + 2 = 3^n + 2$ với mọi $n \ge 1$. Thay $n = 10$ được:
+$$u_{10} = 3^{10} + 2 = 59049 + 2 = 59051.$$
+::
+::method-tab{title="Góc nhìn 2: Khử phần bù bằng hiệu hai bước liên tiếp"}
+Viết hai đẳng thức liên tiếp rồi trừ vế theo vế để làm biến mất số $-4$:
+- $u_{n+1} = 3u_n - 4$
+- $u_n = 3u_{n-1} - 4$ (với $n \ge 2$).
+Trừ đi ta được $u_{n+1} - u_n = 3(u_n - u_{n-1})$.
+Đặt hiệu bước nhảy $\Delta_n = u_{n+1} - u_n$. Ta có $\Delta_1 = u_2 - u_1 = (3\cdot 5 - 4) - 5 = 6$, và $\Delta_n = 3\Delta_{n-1}$, nên $(\Delta_n)$ là cấp số nhân có $\Delta_k = 6 \cdot 3^{k-1} = 2 \cdot 3^k$.
+Cộng dồn các bước nhảy từ $u_1$ đến $u_n$:
+$$u_n = u_1 + (\Delta_1 + \Delta_2 + \dots + \Delta_{n-1}) = 5 + 2(3^1 + 3^2 + \dots + 3^{n-1}) = 5 + 2 \cdot \frac{3(3^{n-1} - 1)}{3 - 1} = 3^n + 2.$$
+Thay $n = 10$ cũng ra $u_{10} = 59051$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Cấp số cộng và ứng dụng" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Trong một cấp số cộng $(u_n)$ có công sai $d$, từ $u_1$ đi tới $u_n$ em thực hiện đúng $n - 1$ bước cộng $d$, nên:
+$$u_n = u_1 + (n - 1)d.$$
+Còn công thức tổng $S_n = u_1 + u_2 + \dots + u_n$ xuất phát từ mẹo ghép cặp đối xứng nổi tiếng của Gauss: viết tổng xuôi cộng với chính tổng đó viết ngược lại, mỗi cặp đứng thẳng cột đều có tổng bằng đúng $u_1 + u_n$ (vì bên trái tăng thêm $d$ thì bên phải giảm đi $d$). Có $n$ cột như vậy nên $2S_n = n(u_1 + u_n)$, suy ra:
+$$S_n = \frac{n(u_1 + u_n)}{2} = \frac{n\left[2u_1 + (n - 1)d\right]}{2}.$$
+Và vì số đứng giữa hai số cách đều nhau là trung bình cộng của chúng, ta luôn có $u_k = \frac{u_{k-1} + u_{k+1}}{2}$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Cho cấp số cộng $(u_n)$ có số hạng đầu $u_1 = -2$ và công sai $d = 3$. Tính số hạng thứ $12$ và tổng $12$ số hạng đầu tiên.
+
+:::step-walkthrough
+::step{number="1" title="Tính số hạng thứ 12"}
+Từ $u_1$ đến $u_{12}$ đi $11$ bước:
+$$u_{12} = u_1 + 11d = -2 + 11 \cdot 3 = 31.$$
+::
+::step{number="2" title="Tính tổng S_12 theo cặp đầu cuối"}
+$$S_{12} = \frac{12(u_1 + u_{12})}{2} = 6 \cdot (-2 + 31) = 6 \cdot 29 = 174.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Tìm số hạng đầu $u_1$ và công sai $d > 0$ của một cấp số cộng $(u_n)$ thỏa mãn:
+$$\begin{cases} u_3 + u_7 = 24 \\ u_2 \cdot u_5 = 72 \end{cases}$$
+
+:::step-walkthrough
+::step{number="1" title="Rút gọn phương trình đầu nhờ tính đối xứng trung bình"}
+Biểu diễn theo $u_1, d$: $u_3 + u_7 = (u_1 + 2d) + (u_1 + 6d) = 2u_1 + 8d = 24$, suy ra $u_1 + 4d = 12$.
+Nhận ra ngay $u_1 + 4d$ chính là $u_5$! Vậy $u_5 = 12$.
+::
+::step{number="2" title="Tìm u_2 rồi suy ra d và u_1"}
+Thay $u_5 = 12$ vào phương trình thứ hai: $u_2 \cdot 12 = 72 \implies u_2 = 6$.
+Từ $u_2 = 6$ lên $u_5 = 12$ cách nhau $3$ bước công sai, nên $3d = u_5 - u_2 = 12 - 6 = 6 \implies d = 2$ (thỏa mãn $d > 0$).
+Cuối cùng $u_1 = u_2 - d = 6 - 2 = 4$.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Thử lại 7 số hạng đầu của dãy vừa tìm"}
+Dãy là $4, 6, 8, 10, 12, 14, 16$. Kiểm tra: $u_3 + u_7 = 8 + 16 = 24$ (đúng), $u_2 \cdot u_5 = 6 \cdot 12 = 72$ (đúng).
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một khán phòng rạp hát có $20$ hàng ghế. Hàng thứ nhất có $18$ ghế, mỗi hàng sau nhiều hơn hàng ngay trước đó $2$ ghế. Vé ở $10$ hàng đầu tiên bán giá $150$ nghìn đồng/ghế, vé ở $10$ hàng cuối (từ hàng $11$ đến hàng $20$) bán giá $250$ nghìn đồng/ghế. Tính tổng doanh thu (đơn vị triệu đồng) nếu rạp bán hết toàn bộ số vé.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính tổng số ghế 10 hàng đầu và 10 hàng sau"}
+Số ghế mỗi hàng lập thành CSC với $u_1 = 18$, $d = 2$.
+- Tổng số ghế ở $10$ hàng đầu:
+  $$S_{10} = \frac{10\left[2\cdot 18 + 9\cdot 2\right]}{2} = 5 \cdot 54 = 270\text{ (ghế)}.$$
+- Tổng số ghế cả $20$ hàng:
+  $$S_{20} = \frac{20\left[2\cdot 18 + 19\cdot 2\right]}{2} = 10 \cdot 74 = 740\text{ (ghế)}.$$
+- Suy ra $10$ hàng sau có $740 - 270 = 470$ ghế.
+Tổng doanh thu là:
+$$270 \cdot 0{,}15 + 470 \cdot 0{,}25 = 40{,}5 + 117{,}5 = 158\text{ (triệu đồng)}.$$
+::
+::method-tab{title="Góc nhìn 2: Tách phần nền và phần tăng thêm đều mỗi hàng"}
+Quan sát thấy mỗi hàng ở nhóm sau (hàng $k + 10$) luôn có nhiều hơn hàng tương ứng ở nhóm đầu (hàng $k$) đúng $10d = 10\cdot 2 = 20$ ghế.
+- Nhóm $10$ hàng đầu có $S_{10} = 5(18 + 36) = 270$ ghế (do $u_{10} = 18 + 9\cdot 2 = 36$).
+- Nhóm $10$ hàng sau ngoài $270$ ghế nền giống nhóm đầu còn có thêm $10 \cdot 20 = 200$ ghế tăng thêm, tức là $270 + 200 = 470$ ghế.
+Hoặc tính nhanh doanh thu: coi toàn bộ $740$ ghế có giá nền $0{,}15$ triệu đồng, cộng thêm phụ thu $0{,}10$ triệu đồng cho riêng $470$ ghế sau:
+$$740 \cdot 0{,}15 + 470 \cdot 0{,}10 = 111 + 47 = 158\text{ (triệu đồng)}.$$
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Cấp số nhân và kết hợp CSC với CSN" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Trong một cấp số nhân $(u_n)$ với công bội $q$, từ $u_1$ đến $u_n$ trải qua $n - 1$ phép nhân với $q$, nên $u_n = u_1 q^{n-1}$, và ba số hạng liên tiếp thỏa mãn $u_k^2 = u_{k-1} \cdot u_{k+1}$.
+
+Khi tính tổng $S_n = u_1 + u_1 q + u_1 q^2 + \dots + u_1 q^{n-1}$, thay vì cộng tay từng lũy thừa, hãy nhân cả hai vế với $q$ để dịch toàn bộ các số hạng sang phải một bậc, rồi trừ hai dòng cho nhau. Toàn bộ phần giữa giống hệt nhau bị triệt tiêu sạch, chỉ còn lại hai đầu mút:
+$$(1 - q)S_n = u_1(1 - q^n).$$
+Từ đây nhớ tách hai trường hợp rõ ràng: khi $q \neq 1$ thì $S_n = u_1\frac{1 - q^n}{1 - q}$, còn khi $q = 1$ (dãy hằng) không được chia cho $0$ mà $S_n = n u_1$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Cho cấp số nhân $(u_n)$ có $u_1 = 3$ và công bội $q = -2$. Tính $u_6$ và tổng $S_6$.
+
+:::step-walkthrough
+::step{number="1" title="Tính số hạng thứ 6"}
+$$u_6 = u_1 \cdot q^5 = 3 \cdot (-2)^5 = 3 \cdot (-32) = -96.$$
+::
+::step{number="2" title="Tính tổng 6 số hạng đầu"}
+Vì $q = -2 \neq 1$:
+$$S_6 = 3 \cdot \frac{1 - (-2)^6}{1 - (-2)} = 3 \cdot \frac{1 - 64}{3} = -63.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Ba số thực lập thành một cấp số cộng có tổng bằng $15$. Nếu cộng thêm $1$ vào số thứ nhất, $4$ vào số thứ hai và $19$ vào số thứ ba thì được ba số mới lập thành một cấp số nhân. Tìm ba số ban đầu.
+
+:::step-walkthrough
+::step{number="1" title="Đặt ẩn đối xứng để xác định ngay số ở giữa"}
+Gọi ba số ban đầu là $a - d$, $a$, $a + d$. Theo giả thiết tổng bằng $15$:
+$$(a - d) + a + (a + d) = 15 \implies 3a = 15 \implies a = 5.$$
+Vậy ba số ban đầu có dạng $5 - d$, $5$, $5 + d$.
+::
+::step{number="2" title="Lập phương trình cấp số nhân cho ba số mới"}
+Ba số mới là $6 - d$, $9$, $24 + d$. Theo tính chất cấp số nhân:
+$$(6 - d)(24 + d) = 9^2 = 81 \iff 144 - 18d - d^2 = 81 \iff d^2 + 18d - 63 = 0.$$
+Giải phương trình bậc hai được $d = 3$ hoặc $d = -21$.
+- Với $d = 3$: ba số ban đầu là $2, 5, 8$ (ba số mới là $3, 9, 27$, công bội $3$).
+- Với $d = -21$: ba số ban đầu là $26, 5, -16$ (ba số mới là $27, 9, 3$, công bội $\frac{1}{3}$).
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tính tổng S = 9 + 99 + 999 + ... + 999999 (6 chữ số 9)"}
+Viết lại mỗi số thành hiệu với lũy thừa $10$: $S = (10 - 1) + (10^2 - 1) + \dots + (10^6 - 1) = (10 + 10^2 + \dots + 10^6) - 6 = 10\cdot\frac{10^6 - 1}{9} - 6 = 1111104$.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Tính giá trị đúng của tổng:
+$$T = 1 + 2\cdot 3 + 3\cdot 3^2 + 4\cdot 3^3 + \dots + 10\cdot 3^9.$$
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Nhân thêm công bội 3 rồi trừ vế theo vế"}
+Nhân hai vế với công bội $3$ để làm lệch bậc lũy thừa đi $1$ đơn vị:
+$$3T = 1\cdot 3 + 2\cdot 3^2 + 3\cdot 3^3 + \dots + 9\cdot 3^9 + 10\cdot 3^{10}.$$
+Lấy phương trình dưới trừ phương trình trên:
+$$3T - T = 2T = 10\cdot 3^{10} - (1 + 3 + 3^2 + \dots + 3^9).$$
+Phần trong ngoặc là tổng của cấp số nhân gồm $10$ số hạng ($u_1 = 1, q = 3$), có giá trị bằng $\frac{3^{10} - 1}{3 - 1} = \frac{3^{10} - 1}{2}$.
+Do đó:
+$$2T = 10\cdot 3^{10} - \frac{3^{10} - 1}{2} = \frac{19\cdot 3^{10} + 1}{2} \implies T = \frac{19\cdot 3^{10} + 1}{4}.$$
+Thay $3^{10} = 59049$: $T = \frac{19 \cdot 59049 + 1}{4} = \frac{1121932}{4} = 280483$.
+::
+::method-tab{title="Góc nhìn 2: Tách tổng thành 10 hàng cấp số nhân xếp tầng"}
+Vì số hạng $k\cdot 3^{k-1}$ nghĩa là $3^{k-1}$ xuất hiện $k$ lần, ta trải tổng $T$ thành $10$ hàng cộng dồn:
+- Hàng 1: $1 + 3 + 3^2 + \dots + 3^9 = \frac{3^{10} - 1}{2}$
+- Hàng 2: $3 + 3^2 + \dots + 3^9 = \frac{3^{10} - 3}{2}$
+- ...
+- Hàng 10: $3^9 = \frac{3^{10} - 3^9}{2}$.
+Cộng cả $10$ hàng lại:
+$$T = \frac{10\cdot 3^{10} - (1 + 3 + \dots + 3^9)}{2} = \frac{10\cdot 3^{10} - \frac{3^{10} - 1}{2}}{2} = \frac{19\cdot 3^{10} + 1}{4} = 280483.$$
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Mô hình hóa tài chính, tăng trưởng và phân dạng" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi giải bài toán gửi tiết kiệm, vay trả góp hay tăng trưởng sinh học, đừng vội lao vào thuộc công thức $A\frac{(1+r)^n-1}{r}$. Chỉ cần vẽ nhanh một **trục thời gian** với các mốc $t = 0, 1, 2, \dots, n$:
+
+- Khoản tiền nằm trong ngân hàng qua mỗi mốc thời gian lại nhân thêm đúng hệ số $(1 + r)$.
+- Sự khác biệt duy nhất giữa **gửi đầu kỳ** (tại mốc $t = 0, 1, \dots, n-1$) và **gửi cuối kỳ** (tại mốc $t = 1, 2, \dots, n$) là khoản tiền cuối cùng có được tính lãi thêm $1$ tháng nữa hay không.
+- Nếu bài toán vừa gửi thêm vừa rút ra (như vay trả góp), viết ngay hệ thức truy hồi một bước $T_{n+1} = (1+r)T_n \pm A$ là tự khắc kiểm soát được mọi tình huống mà không bao giờ sợ nhầm mốc.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Một người gửi một lần duy nhất $100$ triệu đồng vào ngân hàng với lãi suất kép $0{,}5\%$/tháng. Hỏi sau $12$ tháng, tổng số tiền cả gốc và lãi người đó nhận được là bao nhiêu triệu đồng (làm tròn đến hàng phần chục)?
+
+:::step-walkthrough
+::step{number="1" title="Xác định hệ số tăng trưởng mỗi tháng"}
+Sau mỗi tháng, số tiền cũ nhân với $q = 1 + 0{,}005 = 1{,}005$.
+::
+::step{number="2" title="Tính giá trị sau 12 kỳ ghép lãi"}
+$$T_{12} = 100 \cdot (1{,}005)^{12} \approx 106{,}1678 \approx 106{,}2\text{ (triệu đồng)}.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một quần thể vi khuẩn ban đầu có $1000$ cá thể, cứ sau mỗi $30$ phút số lượng cá thể lại tăng thêm $20\%$ so với $30$ phút trước đó. Hỏi sau đúng $3$ giờ có khoảng bao nhiêu cá thể (làm tròn đến hàng đơn vị), và sau ít nhất bao nhiêu giờ thì số lượng vượt quá $5000$ cá thể?
+
+:::step-walkthrough
+::step{number="1" title="Đổi tổng thời gian ra số chu kỳ nhân đôi"}
+$3$ giờ bằng $180$ phút, tương ứng $n = \frac{180}{30} = 6$ chu kỳ tăng trưởng.
+Mỗi chu kỳ số lượng nhân thêm $q = 1 + 0{,}2 = 1{,}2$, nên sau $3$ giờ có:
+$$u_6 = 1000 \cdot (1{,}2)^6 = 2985{,}984 \approx 2986\text{ (cá thể)}.$$
+::
+::step{number="2" title="Tìm ngưỡng vượt 5000 cá thể bằng dò bảng hoặc thử lũy thừa"}
+Cần tìm số chu kỳ nguyên nhỏ nhất $k$ sao cho $1000 \cdot 1{,}2^k > 5000 \iff 1{,}2^k > 5$.
+Thử nhanh bằng máy tính: $1{,}2^8 \approx 4{,}30 < 5$ và $1{,}2^9 \approx 5{,}16 > 5$.
+Vậy cần ít nhất $9$ chu kỳ, tức $9 \times 30 = 270$ phút $= 4{,}5$ giờ.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao ở đây lấy mũ 6 thay vì mũ 5?"}
+Vì ban đầu tại mốc $t = 0$ (giờ thứ $0$) đã có $1000$ cá thể ($u_0 = 1000$), nên sau $6$ chu kỳ (tại mốc $t = 6$) số lần nhân với $1{,}2$ là đúng $6$ lần!
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một kỹ sư gửi tiết kiệm vào ngân hàng đầu mỗi tháng số tiền $A = 5$ triệu đồng với lãi suất $r = 0{,}6\%$/tháng theo thể thức lãi kép. Hỏi sau đúng $36$ tháng (ngay trước khi gửi khoản thứ $37$), tổng số tiền cả gốc và lãi người đó nhận được là bao nhiêu triệu đồng (làm tròn đến hàng phần chục)?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tách từng khoản tiền thành tổng cấp số nhân"}
+Theo dõi hành trình sinh lãi của từng khoản gửi $A = 5$ triệu đồng:
+- Khoản gửi đầu tháng $1$ nằm trong ngân hàng trọn $36$ tháng, thành $A(1 + r)^{36}$.
+- Khoản gửi đầu tháng $2$ nằm trọn $35$ tháng, thành $A(1 + r)^{35}$.
+- Khoản gửi đầu tháng $36$ nằm trọn $1$ tháng, thành $A(1 + r)^1$.
+Tổng tiền sau $36$ tháng là tổng $36$ số hạng của một CSN với $u_1 = A(1 + r)$ và $q = 1 + r$:
+$$T_{36} = A(1 + r) + A(1 + r)^2 + \dots + A(1 + r)^{36} = A(1 + r)\cdot\frac{(1 + r)^{36} - 1}{r}.$$
+Thay $A = 5$, $r = 0{,}006$:
+$$T_{36} = 5 \cdot 1{,}006 \cdot \frac{1{,}006^{36} - 1}{0{,}006} \approx 201{,}452846 \approx 201{,}5\text{ (triệu đồng)}.$$
+::
+::method-tab{title="Góc nhìn 2: Lập dãy truy hồi tuyến tính cho dòng tiền"}
+Đặt $T_n$ là tổng số tiền ở cuối tháng thứ $n$ (với $T_0 = 0$). Đầu tháng thứ $n + 1$, gửi thêm $A$ nên gốc thành $T_n + A$, cuối tháng sinh lãi thành:
 $$T_{n+1} = (1 + r)(T_n + A) = (1 + r)T_n + A(1 + r).$$
+Tìm hằng số cân bằng $c$ sao cho $T_{n+1} + c = (1 + r)(T_n + c)$, giải ra $c = \frac{A(1 + r)}{r}$.
+Đặt $v_n = T_n + c$, ta có $(v_n)$ là CSN với $v_0 = c$, $q = 1 + r \implies v_n = c(1 + r)^n$.
+Từ đó thu ngay công thức tổng quát dùng được cho cả gửi tiền và vay trả góp:
+$$T_n = \frac{A(1 + r)}{r}\left[(1 + r)^n - 1\right] \implies T_{36} \approx 201{,}5\text{ (triệu đồng)}.$$
+::
+:::
 
-Đặt $v_n = T_n + c$. Chọn hằng số $c$ sao cho $v_{n+1} = (1 + r)v_n$:
-$$T_{n+1} + c = (1 + r)(T_n + c) \iff (1 + r)T_n + A(1 + r) + c = (1 + r)T_n + c + cr \iff c = \frac{A(1 + r)}{r}.$$
+::casio-steps{model="fx-580VN X" title="Kiểm chứng nhanh bằng phím tổng Sigma và vòng lặp Ans"}
+- Bước 1: Dùng phím tổng Sigma (`SHIFT` `x`) nhập $\sum_{x=1}^{36} \left(5 \cdot 1{,}006^x\right)$ rồi nhấn `=`, máy trả thẳng `201.4528461`.
+- Bước 2: Đối chiếu $3$ tháng đầu bằng vòng lặp `Ans` để chắc chắn không nhầm đầu kỳ với cuối kỳ: nhấn `0` `=`, sau đó nhập `(Ans + 5) * 1.006` rồi nhấn `=` $3$ lần để thấy $T_1 = 5{,}03$, $T_2 = 10{,}09018$, $T_3 = 15{,}18072$ khớp công thức.
+::
 
-Khi đó $(v_n)$ là cấp số nhân với $v_0 = T_0 + c = c$ và công bội $q = 1 + r$, nên $v_n = c(1 + r)^n$.
-Suy ra ngay công thức tổng quát:
-$$T_n = v_n - c = c\left[(1 + r)^n - 1\right] = \frac{A(1 + r)}{r}\left[(1 + r)^n - 1\right].$$
+::::
+:::::
 
-**Mở rộng quan trọng.** Kỹ thuật dãy truy hồi ở Cách 2 xử lý được ngay bài toán tổng quát mà Cách 1 rất dễ rối, ví dụ: vừa gửi thêm vừa rút ra, hoặc bài toán vay trả góp hàng tháng $T_{n+1} = (1 + r)T_n - M$, hay bài toán thuần đại số $u_1 = 5, u_{n+1} = 3u_n - 4$ (đặt $v_n = u_n - 2$ ra $v_n = 3^n$, suy ra $u_{10} = 3^{10} + 2 = 59051$ và $S_{10} = \sum_{k=1}^{10} (3^k + 2) = 88592$).
+---
 
-### Cách 3. Kiểm chứng trực tiếp bằng vòng lặp `ANS` hoặc phím $\sum$ trên Casio fx-580VN X
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-Bước 1. Kiểm chứng công thức bằng phím tổng Sigma (`SHIFT x`). Nhập $\sum_{x=1}^{36} \left(5 \cdot 1,006^x\right)$ rồi nhấn `=`. Máy tính trả thẳng kết quả `201.4528461` mà không cần nhớ công thức $S_n$.
+Học sinh làm bài Chương 2 thường mất điểm ở khâu đọc đề hoặc chi tiết biên nhỏ hơn là phần đại số. Bốn lưu ý dưới đây giúp em tự rà lỗi rất nhanh.
 
-Bước 2. Đối chiếu mô phỏng từng tháng bằng vòng lặp truy hồi `ANS` (rất hữu ích khi số kỳ nhỏ hoặc kiểm tra logic đầu kỳ so với cuối kỳ):
-- Nhập `0` nhấn `=` (gán $T_0 = 0$).
-- Nhập `(Ans + 5) * 1.006` rồi nhấn `=` đúng $3$ lần để kiểm tra khớp với $T_1 = 5,03$, $T_2 = 10,09018$, $T_3 = 15,18072$ theo công thức ở Cách 1 và Cách 2. Nếu lệch ngay từ $T_1$, lập tức phát hiện lỗi nhầm mốc đầu tháng với cuối tháng.
+::trap-alert{title="Vướng 1: Nhầm mốc gửi đầu kỳ và gửi cuối kỳ"}
+Công thức $A\frac{(1 + r)^n - 1}{r}$ chỉ đúng khi gửi **cuối** mỗi tháng (khoản cuối nằm $0$ tháng nên không có lãi). Nếu đề ghi gửi **đầu** mỗi tháng thì phải nhân thêm thừa số $(1 + r)$. Với ví dụ $5$ triệu/tháng trong $36$ tháng ở trên, thiếu $(1 + r)$ ra $200{,}3$ triệu thay vì $201{,}5$ triệu. Cách tự gỡ: kiểm tra ngay tháng đầu tiên $T_1$: gửi đầu tháng thì cuối tháng $1$ đã phải có lãi $A(1 + r)$, còn gửi cuối tháng thì cuối tháng $1$ mới chỉ có đúng $A$.
+::
 
-### Bảng so sánh ba hướng tiếp cận
+::trap-alert{title="Vướng 2: Quên trường hợp q = 1, q = 0 hoặc suy ngược sai từ ba số liên tiếp"}
+Công thức $S_n = u_1\frac{1 - q^n}{1 - q}$ bị chia cho $0$ nếu $q = 1$; khi $q = 1$, tổng bằng $n u_1$. Tương tự, một dãy $u_k^2 = u_{k-1}u_{k+1}$ với mọi $k \ge 2$ chưa chắc là cấp số nhân (chẳng hạn dãy $1, 0, 0, 5, 0, 0, \dots$ có $u_2^2 = u_1 u_3 = 0$ nhưng không có công bội chung); chỉ kết luận ngược được khi mọi $u_n \neq 0$.
+::
 
-| Tiêu chí | Cách 1. Tách khoản CSN | Cách 2. Dãy truy hồi tuyến tính | Cách 3. Casio phím $\sum$ và vòng lặp `ANS` |
-| --- | --- | --- | --- |
-| Khi nào dùng | Bài gửi góp đều đặn không đổi lãi suất, cần chứng minh rõ ràng nguồn gốc từng khoản tiền. | Bài vay trả góp, bài rút tiền định kỳ, hoặc dãy truy hồi $u_{n+1} = au_n + b$ trong đề ĐGNL và HSG. | Kiểm chứng nhanh số học trong phòng thi, kiểm tra mốc đầu kỳ và cuối kỳ khi làm câu Phần III. |
-| Ưu điểm | Dễ hiểu trực quan, ít thao tác đặt ẩn phụ. | Một công thức duy nhất bao quát cả gửi tiết kiệm, vay trả góp và dãy số đại số. | Không cần nhớ thuộc lòng công thức $S_n$, giảm tối đa lỗi nhầm lũy thừa $n$ hay $n-1$. |
-| Giới hạn dễ sai | Rất dễ sai số mũ đầu tiên ($1$ hay $0$) khi đề đổi từ "gửi đầu tháng" sang "gửi cuối tháng". | Nếu giải nhầm hằng số cân bằng $c$ (nhầm dấu $+c$ và $-c$) thì cả công thức sai theo. | Phím $\sum$ trên Casio chạy chậm nếu $n$ lớn (trên $500$), và không giải được bài có tham số chữ $m$ hoặc cần tìm ẩn $n$. |
+::trap-alert{title="Vướng 3: Ngộ nhận dãy cấp số nhân có |q| > 1 là dãy tăng"}
+Nếu $u_1 = 1$ và $q = -2$, dãy $1, -2, 4, -8, 16, \dots$ nhảy lên xuống trái dấu liên tục nên không tăng cũng không giảm. Cấp số nhân chỉ tăng khi ($u_1 > 0$ và $q > 1$) hoặc ($u_1 < 0$ và $0 < q < 1$). Gặp câu hỏi về tính đơn điệu của CSN, em cứ viết ra $3$ số hạng đầu tiên là phát hiện ngay dãy có đan dấu hay không.
+::
 
-## 4. Các bẫy đề thi kinh điển
+::trap-alert{title="Vướng 4: Đếm thiếu 1 số hạng và làm tròn trung gian ở bài lãi kép"}
+Khi tính tổng $u_5 + u_6 + \dots + u_{20}$, số các số hạng là $20 - 5 + 1 = 16$ chứ không phải $20 - 5 = 15$. Ngoài ra, khi bấm lãi kép như $1{,}006^{36}$, tuyệt đối không làm tròn giữa chừng thành $1{,}24$ rồi mới nhân tiếp, vì sai số sẽ bị khuếch đại lên hàng triệu đồng. Hãy lưu kết quả trung gian bằng phím `STO` hoặc bấm gộp một biểu thức duy nhất và chỉ làm tròn ở bước cuối cùng. Nếu đề cho lãi suất năm ghép lãi theo tháng (ví dụ $7{,}2\%$/năm), nhớ chia $12$ để ra $r = 0{,}6\%$/tháng trước khi bấm máy.
+::
 
-### Bẫy Phần II (Trắc nghiệm Đúng/Sai)
+---
 
-1. **Bẫy mốc đầu kỳ và cuối kỳ trong bài toán gửi góp.**
-   Mệnh đề hay gặp: "Gửi đều đặn $A$ đồng vào đầu mỗi tháng với lãi suất $r$/tháng thì cuối tháng thứ $n$ có $A\frac{(1+r)^n - 1}{r}$ đồng."
-   Bản chất đúng: công thức $A\frac{(1+r)^n - 1}{r}$ ứng với trường hợp gửi **cuối** mỗi tháng (khoản cuối nằm $0$ tháng). Nếu gửi **đầu** mỗi tháng thì thiếu thừa số $(1+r)$. Với $A = 5, r = 0,6\%, n = 36$, thiếu $(1+r)$ ra $200,3$ thay vì $201,5$.
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
 
-2. **Bẫy điều kiện công bội $q = 1$ và $q = 0$ trong cấp số nhân.**
-   Mệnh đề hay gặp: "Tổng $n$ số hạng đầu của mọi cấp số nhân có công bội $q$ đều bằng $S_n = u_1\frac{1 - q^n}{1 - q}$."
-   Bản chất đúng: Sai vì khi $q = 1$ mẫu thức bằng $0$, lúc đó $S_n = n u_1$. Ngoài ra, dãy $5, 0, 0, 0, \dots$ có là cấp số nhân không? Có, với $u_1 = 5, q = 0$, nhưng không được dùng phép chia $\frac{u_{n+1}}{u_n}$ để kiểm tra vì mẫu bằng $0$.
+Phần này lưu giữ đặc tả kỹ thuật và khung đề thi để đội ngũ biên tập và kỹ sư Ahademy xây dựng bài giảng tương tác cho Chương 2:
 
-3. **Bẫy suy ngược sai từ tính chất ba số $u_k^2 = u_{k-1} u_{k+1}$.**
-   Mệnh đề hay gặp: "Nếu dãy số $(u_n)$ thỏa mãn $u_k^2 = u_{k-1}u_{k+1}$ với mọi $k \ge 2$ thì $(u_n)$ là cấp số nhân."
-   Bản chất đúng: Sai! Phản ví dụ: dãy $1, 0, 0, 5, 0, 0, \dots$ hoặc $0, 0, 1, \dots$ không phải cấp số nhân nhưng khi $u_2 = 0$ thì $u_2^2 = u_1 u_3$ vẫn đúng mà không kéo theo tỷ số không đổi. Phải có thêm điều kiện $u_n \neq 0$ với mọi $n$ mới suy ngược được.
+### Khối Markdown và tương tác cần hỗ trợ
 
-4. **Bẫy công bội âm làm mất tính đơn điệu của cấp số nhân.**
-   Mệnh đề hay gặp: "Mọi cấp số nhân có $u_1 > 0$ và $|q| > 1$ đều là dãy số tăng."
-   Bản chất đúng: Sai! Khi $q = -2$, dãy $1, -2, 4, -8, 16, \dots$ đan dấu nên không tăng và cũng không giảm. Chỉ tăng khi $u_1 > 0, q > 1$ (hoặc $u_1 < 0, 0 < q < 1$).
-
-5. **Bẫy nhầm số số hạng khi đếm tổng không bắt đầu từ $u_1$.**
-   Mệnh đề hay gặp: cho CSC có $u_1 = 2, d = 3$, tính tổng $S = u_5 + u_6 + \dots + u_{20}$.
-   Sai lầm phổ biến: lấy $20 - 5 = 15$ số hạng thay vì $20 - 5 + 1 = 16$ số hạng.
-
-### Bẫy Phần III (Trả lời ngắn)
-
-1. **Bẫy nhầm chỉ số $n$ và $n - 1$ trong công thức số hạng tổng quát.**
-   Ví dụ: cho $u_1 = 3, q = 2$, hỏi $u_{10}$ nhưng học sinh tính $3 \cdot 2^{10} = 3072$ thay vì $3 \cdot 2^9 = 1536$.
-2. **Bẫy làm tròn trung gian khi tính lãi kép.**
-   Nếu học sinh tính $1,006^{36} \approx 1,24$ rồi mới thay vào công thức $T_{36}$, sai số nhân với $\frac{5 \cdot 1,006}{0,006} \approx 838$ sẽ làm kết quả lệch hàng triệu đồng (ra $201,2$ thay vì $201,5$). Phải giữ nguyên độ chính xác của máy tính và chỉ làm tròn ở bước cuối cùng.
-3. **Bẫy "lãi suất năm ghép lãi theo tháng hoặc quý".**
-   Đề cho lãi suất $7,2\%$/năm, kỳ hạn ghép lãi theo tháng. Nhiều học sinh nhập nhầm $r = 7,2\%$ và $n = 36$, trong khi lãi suất mỗi kỳ ghép là $r = \frac{7,2\%}{12} = 0,6\%$/tháng.
-
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
-
-### Cấu trúc trực quan hóa theo 4 lớp
-
-1. **Lớp 1. Đặt cạnh nhau CSC và CSN dạng bảng song song.** Mọi bảng tổng kết lý thuyết Chương 2 nên đặt cột CSC bên trái và cột CSN bên phải để học sinh thấy tính đối ngẫu hoàn hảo giữa phép cộng và phép nhân: $d \leftrightarrow q$, $u_1 + (n-1)d \leftrightarrow u_1 \cdot q^{n-1}$, trung bình cộng $\leftrightarrow$ trung bình nhân, đồ thị điểm thẳng hàng $\leftrightarrow$ đồ thị điểm cong hàm mũ.
-2. **Lớp 2. Đồ thị chấm rời rạc $(n, u_n)$ thay vì đường cong liền.** Học sinh lớp 11 thường nhầm dãy số với hàm số liên tục. Cần vẽ từng điểm chấm tại $n = 1, 2, 3, \dots$ kèm đoạn gióng thẳng đứng (stem plot) để nhấn mạnh tính rời rạc và nhìn thấy ngay đường chặn trên $y = M$, đường chặn dưới $y = m$.
-3. **Lớp 3. Dòng thời gian tài chính (Cashflow Timeline).** Mọi bài toán lãi kép, gửi góp, trả góp bắt buộc có sơ đồ trục thời gian đánh dấu mốc $t = 0, 1, 2, \dots, n$, mũi tên đi xuống (tiền gửi vào hoặc trả nợ) và mũi tên cong nhân hệ số $(1+r)$. Một dòng thời gian đúng xóa sổ 90% lỗi nhầm đầu kỳ và cuối kỳ.
-4. **Lớp 4. Hai kịch bản `BackwardTree` chuẩn.**
-   - Cây tìm công thức tổng quát: Đích $u_n \leftarrow$ Xác định loại dãy (CSC, CSN, hay truy hồi tuyến tính) $\leftarrow$ Tìm cặp thông số gốc $(u_1, d)$ hoặc $(u_1, q)$ từ giả thiết.
-   - Cây tài chính: Đích $T_n \leftarrow$ Vẽ mốc $t = 0, 1, 2$ để lập hệ thức $T_{n+1} = (1+r)T_n \pm A$ $\leftarrow$ Đưa về tổng CSN.
-
-## 6. Các khối Markdown Render cần hỗ trợ
-
-### 6.1. Đã có sẵn trong Ahademy và giới hạn thực tế
-
-- `ComarkMarkdownRenderer` hỗ trợ tốt bảng so sánh song song CSC và CSN, công thức lớn `\sum_{k=1}^{n}` trong `StemMarkdownRenderer`, và các hộp callout cảnh báo (`warning`, `caution`) cho bẫy $q = 1$ và bẫy làm tròn trung gian.
-- `BarModelManipulative` có thể dùng cho bài tập minh họa sơ cấp về cấp số cộng hữu hạn, nhưng không phù hợp với tăng trưởng theo lũy thừa của cấp số nhân.
-
-**Giới hạn thực tế phát hiện trong mã nguồn hiện tại:**
-- `math-2d` chỉ vẽ đường gấp khúc liên tục `polyline` trên miền số thực `xDomain`, **không hỗ trợ biểu diễn dãy chấm rời rạc (discrete stem/scatter plot)** theo biến nguyên $n \in \mathbb{N}^*$ và đường ngang biểu diễn cận trên, cận dưới.
-- `ParameterSandboxManipulative` chỉ hỗ trợ hàm bậc nhất $y = k \cdot x$, **không cho phép học sinh kéo thanh trượt công bội $q$ (kể cả $q < 0$, $0 < q < 1$, $q > 1$)** để quan sát trực tiếp 4 dáng điệu hoàn toàn khác nhau của cấp số nhân: phân kỳ tăng, hội tụ về $0$, đan dấu phóng đại, đan dấu tắt dần.
-- Chưa có khối dựng **trục dòng tiền tài chính (cashflow timeline)** để phân biệt trực quan gửi đầu kỳ và gửi cuối kỳ.
-- Bộ LaTeX parser (`stem-math-tokens.ts`) thiếu `\underbrace{...}_{...}` và `\overbrace{...}^{...}` (rất cần khi giải thích tổng dạng $9 + 99 + \dots + \underbrace{99\dots 9}_{n\text{ chữ số}}$ hoặc đếm $n - 1$ bước cộng $d$).
-
-### 6.2. Cần xây mới hoặc nâng cấp kèm đặc tả cú pháp
-
-1. **Khối mới `math-sequence` (Biểu đồ dãy số rời rạc và so sánh CSC với CSN).**
+- **Đã có sẵn:** `ComarkMarkdownRenderer` (bảng GFM song song CSC với CSN, các thẻ tương tác chuẩn), `StemMarkdownRenderer` (`\sum_{k=1}^{n}`), và `BarModelManipulative` (phù hợp minh họa CSC hữu hạn).
+- **Giới hạn hiện tại trong mã nguồn:**
+  - `math-2d` chỉ vẽ đường gấp khúc liên tục `polyline`, chưa hỗ trợ biểu diễn dãy chấm rời rạc $(n, u_n)$ với $n \in \mathbb{N}^*$ và đường ngang biểu diễn cận trên, cận dưới.
+  - `ParameterSandboxManipulative` chưa hỗ trợ kéo thanh trượt công bội $q$ ($q < 0$, $0 < q < 1$, $q > 1$) để quan sát 4 dáng điệu phân kỳ tăng, hội tụ về $0$, đan dấu phóng đại và đan dấu tắt dần.
+  - Chưa có khối dựng dòng tiền tài chính để phân biệt trực quan gửi đầu kỳ và gửi cuối kỳ.
+  - `stem-math-tokens.ts` thiếu `\underbrace{...}_{...}` và `\overbrace{...}^{...}`.
+- **Khối mới đề xuất (`math-sequence`, `finance-timeline`, nâng cấp `InteractiveLabBlock` kiểu `SequenceGrowthLab`):**
 
 ````markdown
 ```math-sequence
@@ -207,8 +412,6 @@ Bước 2. Đối chiếu mô phỏng từng tháng bằng vòng lặp truy hồ
 ```
 ````
 
-2. **Khối mới `finance-timeline` (Sơ đồ dòng tiền theo kỳ hạn).**
-
 ````markdown
 ```finance-timeline
 {
@@ -225,47 +428,23 @@ Bước 2. Đối chiếu mô phỏng từng tháng bằng vòng lặp truy hồ
 ```
 ````
 
-3. **Nâng cấp `InteractiveLabBlock` với kiểu mới `SequenceGrowthLab`.**
-   Cho phép kéo hai thanh trượt đồng thời: công sai $d$ (từ $-5$ đến $5$) và công bội $q$ (từ $-2$ đến $2$, bước $0,1$), hiển thị song song đồ thị chấm rời rạc $(n, u_n)$, tổng cộng dồn $S_n$, và tự động gắn nhãn trạng thái ("Tăng không bị chặn", "Đan dấu tắt dần", "Giảm bị chặn dưới bởi 0").
+### Liên kết đề thi và mẫu câu hỏi tương tự
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT, Đại học và ĐGNL
+| Kỳ thi | Dạng bài thường gặp | Tỷ trọng và độ khó | Liên kết chương sau |
+| --- | --- | --- | --- |
+| Tốt nghiệp THPT (từ 2025) | 1 câu Phần I nhận biết $u_n, d, q, S_n$; rất hay ra 1 câu Phần III Trả lời ngắn về lãi kép, tăng trưởng dân số, khấu hao hoặc xếp hình theo quy luật CSC/CSN | 4% đến 6% | Giới hạn dãy số (Chương 4) và Hàm số mũ, lôgarit (Chương 6) |
+| ĐGNL HSA | Tìm $u_k$ từ hệ thức truy hồi, tính tổng dãy có quy luật, bài toán diện tích các hình nối tiếp lập thành CSN | 6% đến 8% (TH đến VD) | Tổng cấp số nhân lùi vô hạn |
+| ĐGNL V-ACT | Chùm 2 đến 3 câu đọc hiểu số liệu tăng trưởng doanh thu, sản lượng theo CSC hoặc CSN | 6% đến 8% (TH đến VD) | Phân tích số liệu thực tế |
+| ĐGTD TSA | Dãy truy hồi kết hợp tư duy thuật toán (chữ số tận cùng, chu kỳ dãy dư, tổng phân hình fractal) và tối ưu tài chính | 8% đến 10% (VD đến VDC) | Tin học 11 (Đệ quy và Quy hoạch động) |
 
-### Cơ chế sinh bài tập tương tự
+- **Khung sinh đề tương tự:**
+  - Biến thể đa cấu trúc trên cùng ngữ cảnh tài chính $5$ triệu/tháng: (1) Gửi 1 lần duy nhất; (2) Gửi đều đầu mỗi tháng; (3) Gửi đều cuối mỗi tháng; (4) Vay $P$ đồng trả góp đều $M$ đồng cuối mỗi tháng.
+  - Khai thác `whatIfTwist`: đổi lãi suất từ ghép theo tháng sang ghép theo quý, hoặc đổi lãi suất sau năm đầu tiên để học sinh luyện tách hai đoạn truy hồi nối tiếp.
 
-- **Biến thể đa cấu trúc trên cùng ngữ cảnh thực tế.** Từ bài toán gửi tiết kiệm $5$ triệu/tháng, sinh ra $4$ biến thể nâng dần độ khó:
-  - Biến thể 1 (TH): Gửi một lần duy nhất $P$ đồng, tính sau $n$ tháng (CSN đơn).
-  - Biến thể 2 (VD): Gửi đều đặn $A$ đồng vào đầu mỗi tháng, tính tổng sau $n$ tháng.
-  - Biến thể 3 (VD): Gửi đều đặn vào cuối mỗi tháng (so sánh độ chênh đúng hệ số $1 + r$).
-  - Biến thể 4 (VDC): Vay $P$ đồng, trả đều $M$ đồng mỗi cuối tháng, tìm $M$ để hết nợ sau $n$ tháng (tư duy ngược cùng hệ thức truy hồi).
-- **Khai thác `whatIfTwist`.** Thay đổi lãi suất từ ghép theo tháng sang ghép theo quý, hoặc tăng lãi suất sau năm đầu tiên, giúp học sinh hiểu rằng bản chất là tách dòng tiền thành hai đoạn truy hồi nối tiếp nhau chứ không thể áp một công thức đóng khung duy nhất.
+### Điểm mù kỹ thuật cần lưu ý
 
-### Liên kết đề thi chuẩn hóa
-
-| Kỳ thi | Dạng xuất hiện điển hình | Tỷ trọng và độ khó |
-| --- | --- | --- |
-| Tốt nghiệp THPT (từ 2025) | 1 câu Phần I nhận biết $u_n, d, q, S_n$; rất hay xuất hiện 1 câu Phần III Trả lời ngắn về bài toán lãi kép, tăng trưởng dân số, khấu hao hoặc xếp hình theo quy luật CSC/CSN. | 4% đến 6% (tập trung mạnh vào năng lực mô hình hóa thực tiễn). |
-| HSA (ĐHQG Hà Nội) | Bài toán tìm số hạng $u_k$ từ hệ thức truy hồi, tính tổng dãy có quy luật, và bài toán hình học có diện tích các hình nối tiếp lập thành CSN. | 6% đến 8% (mức TH đến VD). |
-| V-ACT (ĐHQG TP.HCM) | Bài toán câu chuyện thực tế (nhóm 2 đến 3 câu đọc hiểu số liệu liên quan tăng trưởng doanh thu theo CSC hoặc CSN). | 6% đến 8% (mức TH đến VD). |
-| TSA (ĐH Bách khoa Hà Nội) | Dãy truy hồi kết hợp tư duy thuật toán (tìm chữ số tận cùng, tính chu kỳ dãy dư, tổng phân hình fractal) và tối ưu tài chính. | 8% đến 10% (mức VD đến VDC). |
-
-## 8. Những điểm có thể đang bỏ sót
-
-### Sư phạm và nhận thức
-
-- **Sự đứt gãy khi mất "Quy nạp toán học" ở lớp 11.** Nhiều tài liệu luyện thi cũ vẫn nhét quy nạp vào giữa bài Dãy số lớp 11 làm học sinh không học Chuyên đề Toán 10 bị sốc. Ahademy cần tách sạch: bài giảng chính khóa dùng biến đổi trực tiếp và dãy phụ; phần mở rộng chuyên sâu mới liên kết về Chuyên đề Toán 10.
-- **Lỗ hổng kỹ năng nhận diện "truy hồi ẩn" trong bài văn bản dài.** Học sinh giải tốt khi đề viết sẵn $u_1 = 5, q = 1,006$, nhưng hoàn toàn lúng túng khi phải tự dịch câu văn "mỗi năm sản lượng tăng $8\%$ so với năm liền trước" thành $u_{n+1} = 1,08 u_n$. Cần bài tập riêng kiểu "Dịch câu văn sang công thức truy hồi" bằng `LogicTileSorterManipulative`.
-
-### UX và hiển thị di động
-
-- **Bảng liệt kê nhiều số hạng dễ bị vỡ cột trên màn hình nhỏ.** Khi so sánh $n = 1, 2, \dots, 10$ của hai dãy số trong bảng GFM ngang, màn hình điện thoại bị cuộn ngang khó theo dõi. Khối `math-sequence` nên hỗ trợ chuyển đổi gọn giữa chế độ biểu đồ và bảng dọc 3 cột (`n`, `u_n`, `S_n`).
-- **Tạo cảm giác trực quan về "tốc độ bùng nổ" của CSN.** Trên đồ thị trục tung tuyến tính, nếu $u_{10} = 50000$ thì các điểm $u_1, u_2, u_3$ dính bệt xuống trục hoành. Khối `math-sequence` nên có nút bật thang đo logarit ở trục tung (đồng thời tạo cầu nối sớm cho Chương 6 Lôgarit).
-
-### Kỹ thuật dữ liệu và chấm điểm
-
-- **Sai số làm tròn ở bài toán tài chính Phần III.** Trong `ShortResponseQuestion`, cần kiểm định nghiêm ngặt tham số `tolerance` theo yêu cầu làm tròn của đề (ví dụ đề yêu cầu làm tròn đến hàng phần chục ra `201,5` thì `tolerance` nên là `0` hoặc `0.01`, không để `0.5` khiến đáp án sai mốc đầu/cuối kỳ `200,3` hay làm tròn ẩu bị chấm đúng nhầm).
-- **Trợ giúp nhập phân số lớn.** Nhiều bài CSC/CSN có kết quả phân số tối giản $\frac{a}{b}$, cần quy chuẩn đề Phần III chuyển sang số thập phân gọn tối đa 4 ký tự đúng định dạng phiếu trả lời THPT 2025.
-
-### Liên môn và cầu nối kiến thức
-
-- **Cầu nối trực tiếp sang Tin học 11 (Đệ quy và Quy hoạch động).** Hệ thức truy hồi $u_{n+1} = f(u_n)$ chính là công thức chuyển trạng thái trong Quy hoạch động (Dynamic Programming), còn dãy Fibonacci là ví dụ kinh điển của cả Toán 11 và Tin học 11.
-- **Cầu nối sang Chương 4 (Giới hạn dãy số) và Chương 6 (Hàm số mũ và lôgarit).** Cần gắn ghi chú sớm: bài toán "sau ít nhất bao nhiêu tháng thì tiền vượt $500$ triệu" ở Chương 2 mới giải bằng thử Casio `TABLE`, còn khi học Chương 6 học sinh sẽ giải chính xác bằng $\log_{1+r}$.
+1. **Tách sạch di sản Quy nạp toán học:** Tài liệu cũ hay trộn quy nạp vào giữa bài Dãy số lớp 11; cần giữ bài giảng chính khóa dùng biến đổi trực tiếp và dãy phụ, phần mở rộng mới dẫn về Chuyên đề Toán 10.
+2. **Kỹ năng dịch câu văn sang công thức truy hồi ẩn:** Nhiều học sinh bối rối khi chuyển câu "mỗi năm sản lượng tăng $8\%$ so với năm liền trước" thành $u_{n+1} = 1{,}08 u_n$; cần bài luyện ghép thẻ riêng với `LogicTileSorterManipulative`.
+3. **Hiển thị bảng nhiều số hạng trên màn hình nhỏ:** Chế độ bảng dọc 3 cột (`n`, `u_n`, `S_n`) và tùy chọn thang đo logarit trên `math-sequence` giúp tránh tràn cột trên mobile và tránh các điểm đầu của CSN dính bệt xuống trục hoành.
+4. **Kiểm định sai số `ShortResponseQuestion`:** Với đáp án làm tròn hàng phần chục như `201,5`, `tolerance` cần đặt chặt (`0` hoặc `0.01`, không để `0.5`) để không chấm đúng nhầm kết quả sai mốc đầu kỳ/cuối kỳ (`200,3`) hay làm tròn ẩu.
+5. **Cầu nối liên môn:** Liên hệ trực tiếp sang Quy hoạch động (Dynamic Programming) ở Tin học 11 và ghi chú sớm rằng bài toán tìm $n$ sao cho $T_n > 500$ ở Chương 2 giải bằng thử `TABLE`, còn sang Chương 6 sẽ giải chính xác bằng $\log_{1+r}$.

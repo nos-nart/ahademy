@@ -27,192 +27,427 @@ unlocks:
 
 # Chương 6. Hàm số mũ và hàm số lôgarit
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao chương này dễ nắm hơn em nghĩ?
 
-### Bản chất trực quan
+Nếu mới mở chương này và thấy dày đặc chữ $\log_a b$, số $e$ rồi hàng loạt phương trình có ẩn nằm trên số mũ, cảm giác hơi ngợp lúc đầu là chuyện rất tự nhiên. Tin vui là toàn bộ Chương 6 thực chất chỉ xoay quanh **một cặp phép toán ngược nhau** giống hệt như phép cộng và phép trừ mà em đã quá quen thuộc.
 
-Hàm số mũ $y = a^x$ ($a > 0, a \neq 1$) là phiên bản liên tục của cấp số nhân: khi đầu vào $x$ cộng thêm $1$ đơn vị, đầu ra $y$ nhân lên $a$ lần. Hàm số lôgarit $y = \log_a x$ là **phép toán ngược hoàn hảo** của hàm số mũ: nếu lũy thừa trả lời câu hỏi "lấy $a$ nâng lên mũ $x$ thì được số nào?", thì lôgarit trả lời câu hỏi ngược lại "phải lấy $a$ nâng lên mũ mấy để được số $x$?". Vì là hai phép toán ngược nhau, đồ thị của $y = a^x$ và $y = \log_a x$ luôn đối xứng gương qua đường phân giác $y = x$, và lôgarit có siêu năng lực biến phép nhân thành phép cộng, biến phép chia thành phép trừ, biến lũy thừa thành phép nhân.
+Hãy tưởng tượng một loài vi khuẩn cứ sau mỗi giờ lại tự nhân đôi số lượng:
 
-### Giải thích đơn giản (ELI5)
+- **Hàm số mũ $2^t$** trả lời câu hỏi xuôi: "Sau $t$ giờ, từ $1$ con ban đầu sẽ nở ra bao nhiêu con?" (biết thời gian, tìm số lượng).
+- **Hàm số lôgarit $\log_2 N$** trả lời câu hỏi ngược: "Cần chờ bao nhiêu giờ để từ $1$ con ban đầu nở ra đúng $N$ con?" (biết số lượng, tìm thời gian).
 
-Hãy tưởng tượng một loài vi khuẩn cứ mỗi giờ lại tự nhân đôi số lượng.
-- **Hàm số mũ $2^t$** trả lời: "Sau $t$ giờ, từ $1$ con ban đầu sẽ nở ra bao nhiêu con?" (biết thời gian $\to$ tìm số lượng).
-- **Hàm số lôgarit $\log_2 N$** trả lời: "Cần chờ bao nhiêu giờ để từ $1$ con ban đầu nở ra đúng $N$ con?" (biết số lượng $\to$ tìm thời gian).
-Đó là lý do vì sao bất cứ hiện tượng nào tăng trưởng hay suy giảm theo phần trăm đều dùng hàm mũ để dự báo tương lai và dùng lôgarit để tính thời gian đạt mục tiêu hoặc nén các đại lượng chênh lệch hàng tỷ lần (như độ mạnh động đất, độ to âm thanh, nồng độ axit pH) về một thước đo gọn từ $0$ đến $14$.
+Bởi vì là phép toán ngược hoàn toàn của phép nâng lên lũy thừa, lôgarit có một khả năng rất gọn: biến phép nhân thành phép cộng, biến phép chia thành phép trừ và đưa số mũ xuống thành phép nhân. Nhờ vậy, các nhà khảo cổ học chỉ cần đo lượng đồng vị phóng xạ Carbon-14 ($^{14}\text{C}$, chu kỳ bán rã $T = 5730$ năm) còn lại $35\%$ trong một mẫu gỗ hóa thạch theo quy luật $m(t) = m_0 \cdot 2^{-t/T}$, rồi giải ngay $2^{-t/5730} = 0{,}35 \Leftrightarrow t = -5730\log_2(0{,}35) \approx 8678{,}5$ năm. Một phép tính lôgarit đã biến đồng hồ nguyên tử thành thước đo lịch sử hàng nghìn năm.
 
-### Tình huống thực tế (Real-World Hook)
+Đi hết 5 thẻ dạng bài dưới đây, em sẽ thấy các công thức biến đổi, đồ thị hay bất phương trình mũ và lôgarit đều nối với nhau bằng một logic duy nhất rất dễ tự suy ra.
 
-Một mẫu cổ vật gỗ hóa thạch được tìm thấy trong hang động có lượng đồng vị phóng xạ Carbon-14 ($^{14}\text{C}$) chỉ còn lại $35\%$ so với cây sống cùng loài. Biết chu kỳ bán rã của $^{14}\text{C}$ là $T = 5730$ năm, khối lượng còn lại tuân theo quy luật $m(t) = m_0 \cdot 2^{-t/T}$. Để xác định niên đại mẫu cổ vật, nhà khảo cổ giải phương trình mũ $2^{-t/5730} = 0,35 \iff t = -5730\log_2(0,35) \approx 8678,5$ năm. Một phép tính lôgarit biến đồng hồ nguyên tử thành thước đo lịch sử hàng chục nghìn năm.
-
-### Yêu cầu cần đạt theo GDPT 2018
-
-- Hiểu và vận dụng tính chất phép tính lũy thừa với số mũ nguyên, số mũ hữu tỷ và số mũ thực ($a^\alpha$ với $a > 0$), nắm chắc điều kiện cơ số $a$ tương ứng từng loại số mũ.
-- Hiểu định nghĩa và vận dụng thành thạo các quy tắc tính lôgarit (lôgarit của tích, thương, lũy thừa, công thức đổi cơ số), lôgarit thập phân ($\log x = \log_{10} x$) và lôgarit tự nhiên ($\ln x = \log_e x$).
-- Nhận biết tập xác định, tập giá trị, tính đơn điệu (đồng biến khi $a > 1$, nghịch biến khi $0 < a < 1$), đường tiệm cận và đồ thị của $y = a^x$ và $y = \log_a x$; so sánh các cơ số dựa trên đồ thị.
-- Giải được phương trình và bất phương trình mũ, lôgarit cơ bản và quy về cơ bản (đưa về cùng cơ số, đặt ẩn phụ, lôgarit hóa, mũ hóa, đánh giá đơn điệu).
-- Mô hình hóa và giải quyết bài toán thực tiễn: lãi kép định kỳ và lãi kép liên tục ($A = Pe^{rt}$), phân rã phóng xạ, tăng trưởng vi khuẩn và dân số, thang độ pH ($\text{pH} = -\log[\text{H}^+]$), cường độ động đất Richter ($M = \log\frac{A}{A_0}$), mức cường độ âm decibel ($L = 10\log\frac{I}{I_0}$), định luật làm nguội Newton.
-
-### Khác biệt giữa 3 bộ sách giáo khoa và điểm mới so với chương trình 2006
-
-Đây là một trong những điều chỉnh chương trình lớn nhất của GDPT 2018: **toàn bộ chương Hàm số mũ và hàm số lôgarit được chuyển từ lớp 12 xuống Học kỳ 2 lớp 11**. Đồng thời, bài **Hàm số lũy thừa ($y = x^\alpha$)** bị lược bỏ khỏi nội dung khảo sát bắt buộc, và ký hiệu lôgarit thập phân được thống nhất toàn quốc là **$\log x$** (thay cho ký hiệu $\lg x$ của chương trình 2006). Đạo hàm của hàm mũ và lôgarit được dạy sau ở Chương 7 (Đạo hàm), không dạy trong Chương 6.
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Đây là một trong những thay đổi lớn nhất của chương trình GDPT 2018: **toàn bộ chương Hàm số mũ và hàm số lôgarit được chuyển từ lớp 12 xuống Học kỳ 2 lớp 11**. Bài khảo sát Hàm số lũy thừa ($y = x^\alpha$) được lược bỏ khỏi nội dung bắt buộc, và ký hiệu lôgarit thập phân được thống nhất trên cả nước là **$\log x$** (thay cho $\lg x$ trước đây). Đạo hàm của hàm mũ và lôgarit sẽ học ở Chương 7 ngay sau đây.
 
 | Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
 | --- | --- | --- | --- |
-| Cấu trúc bài học | 4 bài (Bài 18 đến Bài 21). Nhấn mạnh rất mạnh các thang đo thực tế pH, Richter, decibel ngay trong Bài 19 và Bài 21. | 4 bài (Bài 1 đến Bài 4). Dẫn dắt lũy thừa số mũ thực bằng giới hạn dãy số hữu tỷ rất trực quan. | 4 bài (Bài 1 đến Bài 4). Chú trọng kỹ năng nhận dạng đồ thị $y = a^x, y = \log_a x$ và tính đối xứng qua $y = x$. |
-| Ký hiệu lôgarit cơ số 10 | Ghi $\log x$ (có chú thích thêm một số tài liệu dùng $\lg x$). | Ghi thống nhất $\log x$. | Ghi thống nhất $\log x$ và $\ln x$, nhấn mạnh phím bấm trên máy tính cầm tay. |
-| Mức độ phương trình, bất phương trình | Tập trung 4 phương pháp cốt lõi: cơ bản, cùng cơ số, lôgarit hóa và đặt ẩn phụ bậc hai. | Có thêm các bài tập thực tế tìm thời gian $t$ từ mô hình lãi kép và độ phóng xạ ngay trong bài Bất phương trình. | Khai thác mạnh bất phương trình mũ lôgarit có cơ số $0 < a < 1$ để rèn thói quen đổi chiều. |
+| Cấu trúc bài học | 4 bài (Bài 18 đến Bài 21). Nhấn mạnh rất kỹ các thang đo pH, Richter, decibel ngay trong Bài 19 và Bài 21. | 4 bài (Bài 1 đến Bài 4). Dẫn dắt lũy thừa số mũ thực bằng giới hạn dãy số hữu tỷ rất trực quan. | 4 bài (Bài 1 đến Bài 4). Chú trọng nhận dạng đồ thị $y = a^x, y = \log_a x$ và tính đối xứng qua đường $y = x$. |
+| Ký hiệu lôgarit cơ số 10 | Ghi $\log x$ (có chú thích thêm một số tài liệu cũ dùng $\lg x$). | Ghi thống nhất $\log x$. | Ghi thống nhất $\log x$ và $\ln x$, gắn chặt với phím bấm máy tính cầm tay. |
+| Trọng tâm giải bài | Tập trung 4 hướng: cơ bản, cùng cơ số, lôgarit hóa và đặt ẩn phụ bậc hai. | Lồng bài toán tìm thời gian $t$ từ lãi kép và phóng xạ ngay trong bài Bất phương trình. | Khai thác mạnh bất phương trình có cơ số $0 < a < 1$ để rèn thói quen đổi chiều. |
+::
 
-## 2. Cây phân dạng bài tập đầy đủ
+---
 
-### Dạng 1. Biến đổi, rút gọn biểu thức lũy thừa và lôgarit
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-1. **Dạng 1.1. Rút gọn biểu thức chứa lũy thừa số mũ hữu tỷ và số mũ thực.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: tích và thương các căn lồng nhau $\sqrt{a\sqrt[3]{a\sqrt{a}}}$, hoặc biểu thức hằng đẳng thức $(a^{1/2} - b^{1/2})(a^{1/2} + b^{1/2})$.
-2. **Dạng 1.2. Tính và biến đổi giá trị lôgarit theo các quy tắc cộng, trừ, đưa mũ ra ngoài, đổi cơ số.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: tính $\log_a(a^3\sqrt{b})$ khi biết $\log_a b$, hoặc biểu diễn $\log_{30} 135$ theo $a = \log_2 3, b = \log_3 5$.
-3. **Dạng 1.3. Biến đổi đẳng thức mũ lôgarit nâng cao (nhiều ẩn $a, b, c$ thỏa điều kiện).** Mức độ: `VD`, `VDC`. Dấu hiệu nhận biết: cho $a^2 + 4b^2 = 12ab$, tính $\log_2(a + 2b)$ theo $\log_2 a$ và $\log_2 b$, hoặc cho $2^x = 3^y = 6^z$ chứng minh $\frac{1}{x} + \frac{1}{y} = \frac{1}{z}$.
+Ở mỗi dạng bài dưới đây, em hãy đọc phần gốc vấn đề để thấy vì sao công thức lại xuất hiện như vậy, rồi thử tự nhẩm trước khi mở phần hướng dẫn ở từng ví dụ.
 
-### Dạng 2. Hàm số mũ và hàm số lôgarit
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Biến đổi lũy thừa và lôgarit" badge="3 ví dụ"}
 
-1. **Dạng 2.1. Tìm tập xác định của hàm số mũ và hàm số lôgarit.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: điều kiện $\log_a u(x)$ cần $u(x) > 0$; trường hợp cơ số chứa biến $\log_{v(x)} u(x)$ cần $u(x) > 0, v(x) > 0, v(x) \neq 1$.
-2. **Dạng 2.2. Nhận diện đồ thị và so sánh các cơ số $a, b, c$.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: cho 3 đường cong $y = a^x, y = b^x, y = c^x$ (hoặc $\log_a x, \log_b x, \log_c x$) trên cùng hệ trục, yêu cầu sắp thứ tự $a, b, c$ (kẻ đường thẳng đứng $x = 1$ cho hàm mũ, kẻ đường ngang $y = 1$ cho hàm lôgarit).
-3. **Dạng 2.3. So sánh hai lũy thừa hoặc hai lôgarit không dùng máy tính.** Mức độ: `TH`. Dấu hiệu nhận biết: so sánh $a^m$ với $a^n$ dựa trên $a > 1$ hay $0 < a < 1$, hoặc dùng giá trị trung gian $0, 1$.
+### Hiểu gốc vấn đề
 
-### Dạng 3. Phương trình mũ và phương trình lôgarit
+Đừng cố học thuộc 15 công thức rời rạc. Hãy nhớ đúng bản chất: **$\log_a M$ là số mũ mà em phải đội lên đầu cơ số $a$ để thu được $M$** (tức là $a^{\log_a M} = M$ với $a > 0, a \neq 1, M > 0$).
 
-1. **Dạng 3.1. Phương trình cơ bản và đưa về cùng cơ số.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: $a^{f(x)} = a^{g(x)}$, $\log_a f(x) = \log_a g(x)$ (bắt buộc giữ ĐKXĐ của biểu thức dưới dấu $\log$).
-2. **Dạng 3.2. Phương pháp đặt ẩn phụ.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: $a^{2x} + m a^x + n = 0$; dạng đẳng cấp $A\cdot p^x + B\cdot r^x + C\cdot q^x = 0$ với $r^2 = pq$ (chia hai vế cho $q^x$); dạng tích hai cơ số nghịch đảo $(2 + \sqrt{3})^x + (2 - \sqrt{3})^x = m$; dạng bậc hai theo $\log_a x$.
-3. **Dạng 3.3. Phương pháp lôgarit hóa, mũ hóa và tính đơn điệu (hàm đặc trưng).** Mức độ: `VD`, `VDC`. Dấu hiệu nhận biết: $2^{x^2 - 1} = 3^{x - 1}$ (lôgarit hóa hai vế); $3^x + 4^x = 5^x$ (chia $5^x$ rồi dùng vế trái nghịch biến); hoặc phương trình chứa cả $x$ và $\log_2 x$ quy về $f(u) = f(v)$ với $f$ đơn điệu.
+Khi $M = a^x$ và $N = a^y$, phép nhân $MN = a^{x+y}$ cho thấy số mũ của tích chính là tổng hai số mũ:
+$$\log_a(MN) = \log_a M + \log_a N.$$
+Tương tự, chia hai số ứng với trừ số mũ ($\log_a \frac{M}{N} = \log_a M - \log_a N$), nâng lũy thừa $M^k = a^{kx}$ ứng với nhân số mũ ($\log_a(M^k) = k\log_a M$), và công thức đổi cơ số $\log_b M = \frac{\log_a M}{\log_a b}$ thực chất chỉ là phép quy đổi "đơn vị đo số mũ" từ cơ số $b$ sang cơ số $a$.
 
-### Dạng 4. Bất phương trình mũ và bất phương trình lôgarit
+#### Ví dụ 1 (Khởi động - Dễ)
 
-1. **Dạng 4.1. Bất phương trình cơ bản, cùng cơ số và đặt ẩn phụ.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: chú ý đổi chiều bất đẳng thức khi $0 < a < 1$ và kết hợp ĐKXĐ của lôgarit.
-2. **Dạng 4.2. Bất phương trình tích, bất phương trình chứa căn và đếm số nghiệm nguyên.** Mức độ: `VD`, `VDC`. Dấu hiệu nhận biết: $(a^x - b)(c - \log_d x) \le 0$ hoặc $(4^x - 5\cdot 2^{x+1} + 16)\sqrt{2 - \log_3 x} \le 0$, yêu cầu đếm số nghiệm nguyên $x$ hoặc tìm tham số nguyên $m$ để có đúng $k$ nghiệm nguyên.
+**Bài toán.** Với $a > 0$, hãy viết biểu thức $P = \sqrt{a\sqrt[3]{a}}$ dưới dạng lũy thừa với số mũ hữu tỷ và tính giá trị $Q = \log_2(8\sqrt{2})$.
 
-### Dạng 5. Bài toán mô hình hóa thực tiễn
+**Cùng nghĩ trước khi làm.** Em hãy bóc các lớp căn từ trong ra ngoài bằng quy tắc $\sqrt[n]{a^m} = a^{\frac{m}{n}}$.
 
-1. **Dạng 5.1. Lãi kép định kỳ, lãi kép liên tục, tăng trưởng dân số và vi khuẩn.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: $P(t) = P_0(1+r)^t$ hoặc $P(t) = P_0 e^{rt}$, hỏi thời gian tối thiểu để gấp đôi, gấp ba (giải bất phương trình mũ bằng lôgarit).
-2. **Dạng 5.2. Thang đo khoa học tự nhiên (pH, Richter, decibel, phóng xạ, làm nguội Newton).** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: cho công thức vật lí hoặc hóa học chứa $\log$ hoặc $e^{-kt}$, tính tỷ số cường độ khi tăng $2$ bậc Richter (biên độ tăng $10^2 = 100$ lần) hoặc tìm thời điểm nhiệt độ vật nguội xuống mức $T_1$.
+:::step-walkthrough
+::step{number="1" title="Chuyển từng lớp căn thành lũy thừa số mũ hữu tỷ"}
+Trong biểu thức $P$, căn trong cùng là $\sqrt[3]{a} = a^{\frac{1}{3}}$. Nhân với $a = a^1$ ở phía trước, ta có:
+$$a\sqrt[3]{a} = a^1 \cdot a^{\frac{1}{3}} = a^{1 + \frac{1}{3}} = a^{\frac{4}{3}}.$$
+::
+::step{number="2" title="Lấy căn bậc hai lớp ngoài cùng và tính Q"}
+Lấy căn bậc hai lớp ngoài: $P = \left(a^{\frac{4}{3}}\right)^{\frac{1}{2}} = a^{\frac{4}{3} \cdot \frac{1}{2}} = a^{\frac{2}{3}}$.
+Với $Q$, đưa $8\sqrt{2}$ về cùng cơ số $2$: $8\sqrt{2} = 2^3 \cdot 2^{\frac{1}{2}} = 2^{\frac{7}{2}}$. Suy ra $Q = \log_2\left(2^{\frac{7}{2}}\right) = \frac{7}{2}$.
+::
+:::
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-**Bài toán mẫu (Mức độ VD/VDC, dạng đếm nghiệm nguyên bất phương trình tích kinh điển THPT).** Có bao nhiêu giá trị nguyên của $x$ thỏa mãn bất phương trình:
-$$\left(4^x - 5\cdot 2^{x+1} + 16\right)\sqrt{2 - \log_3 x} \le 0.$$
+**Bài toán.** Đặt $a = \log_2 3$ và $b = \log_3 5$. Hãy biểu diễn $\log_{30} 135$ theo $a$ và $b$.
 
-### Cách 1. Chuẩn tự luận bằng đặt điều kiện và tách hai trường hợp nghiêm ngặt
+:::step-walkthrough
+::step{number="1" title="Chọn một cơ số chung để quy đổi"}
+Trong hai giả thiết đều có mặt số $3$ (hoặc chuyển cả về cơ số $2$). Chọn cơ số $2$ làm cầu nối:
+- $\log_2 3 = a$.
+- $\log_2 5 = \log_2 3 \cdot \log_3 5 = ab$.
+::
+::step{number="2" title="Phân tích 30 và 135 ra thừa số nguyên tố rồi tách tổng"}
+Ta có $135 = 27 \cdot 5 = 3^3 \cdot 5$ và $30 = 2 \cdot 3 \cdot 5$. Đổi $\log_{30} 135$ sang cơ số $2$:
+$$\log_{30} 135 = \frac{\log_2(3^3 \cdot 5)}{\log_2(2 \cdot 3 \cdot 5)} = \frac{3\log_2 3 + \log_2 5}{\log_2 2 + \log_2 3 + \log_2 5} = \frac{3a + ab}{1 + a + ab}.$$
+::
+:::
 
-Bước 1. Tìm điều kiện xác định của bất phương trình:
-$$\begin{cases} x > 0 \\ 2 - \log_3 x \ge 0 \end{cases} \iff \begin{cases} x > 0 \\ \log_3 x \le 2 \end{cases} \iff 0 < x \le 9.$$
+::spoiler{title="Tự kiểm tra nhanh: Tại sao log_2(x^2) không phải lúc nào cũng bằng 2 log_2 x?"}
+Với $x = -4$, vế trái $\log_2((-4)^2) = \log_2 16 = 4$ hoàn toàn có nghĩa, nhưng vế phải $2\log_2(-4)$ lại vô nghĩa vì số $-4$ âm không thể nhận được từ lũy thừa của $2$. Công thức đúng với mọi $x \neq 0$ là $\log_2(x^2) = 2\log_2 |x|$.
+::
 
-Bước 2. Biến đổi thừa số thứ nhất bằng ẩn phụ $t = 2^x$ ($t > 0$):
-$$4^x - 5\cdot 2^{x+1} + 16 = (2^x)^2 - 10\cdot 2^x + 16 = t^2 - 10t + 16 = (t - 2)(t - 8).$$
+#### Ví dụ 3 (Thử thách - Khó)
 
-Bước 3. Vì $\sqrt{2 - \log_3 x} \ge 0$ với mọi $x \in (0; 9]$, bất phương trình $A(x)\cdot\sqrt{B(x)} \le 0$ tương đương với hai trường hợp (dấu "hoặc"):
-- **Trường hợp 1.** $\sqrt{2 - \log_3 x} = 0 \iff \log_3 x = 2 \iff x = 9$. Thử vào bất phương trình thấy vế trái bằng $0 \le 0$ (thỏa mãn!). Vậy nhận nghiệm đơn lẻ $x = 9$.
-- **Trường hợp 2.** $\sqrt{2 - \log_3 x} > 0$ (tức $0 < x < 9$) và $4^x - 5\cdot 2^{x+1} + 16 \le 0$.
-  Giải $(t - 2)(t - 8) \le 0 \iff 2 \le t \le 8 \iff 2^1 \le 2^x \le 2^3 \iff 1 \le x \le 3$ (vì cơ số $2 > 1$).
-  Kết hợp điều kiện $0 < x < 9$ ta nhận đoạn $[1; 3]$.
+**Bài toán.** Cho hai số thực dương $a, b$ thỏa mãn $a^2 + 4b^2 = 12ab$. Tính giá trị biểu thức:
+$$T = \log_2(a + 2b) - \frac{1}{2}(\log_2 a + \log_2 b).$$
 
-Bước 4. Hợp hai trường hợp, tập nghiệm của bất phương trình là $S = [1; 3] \cup \{9\}$.
-Các giá trị nguyên $x$ thỏa mãn là $x \in \{1; 2; 3; 9\}$. Vậy có đúng **$4$** giá trị nguyên.
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tạo bình phương đúng để đưa về tích"}
+Mục tiêu là làm xuất hiện $a + 2b$ từ giả thiết $a^2 + 4b^2 = 12ab$. Cộng thêm $4ab$ vào hai vế để bên trái thành hằng đẳng thức:
+$$a^2 + 4ab + 4b^2 = 16ab \Leftrightarrow (a + 2b)^2 = 16ab.$$
+Vì $a, b > 0$, lấy lôgarit cơ số $2$ cả hai vế:
+$$\log_2(a + 2b)^2 = \log_2(16ab) \Leftrightarrow 2\log_2(a + 2b) = \log_2 16 + \log_2 a + \log_2 b.$$
+Chia hai vế cho $2$:
+$$\log_2(a + 2b) = 2 + \frac{1}{2}(\log_2 a + \log_2 b) \implies T = 2.$$
+::
+::method-tab{title="Góc nhìn 2: Thử bất biến theo tỉ lệ (kiểm tra cực nhanh)"}
+Nhận xét nhanh: biểu thức $a^2 + 4b^2 = 12ab$ là đẳng thức đồng bậc, nghĩa là nếu nhân cả $a$ và $b$ lên $k$ lần thì đẳng thức vẫn đúng, và $T$ không đổi.
+Chia hai vế giả thiết cho $b^2$ và đặt $t = \frac{a}{b} > 0$:
+$$t^2 - 12t + 4 = 0 \implies t = 6 + 4\sqrt{2}.$$
+Hoặc viết $T = \log_2\frac{a + 2b}{\sqrt{ab}} = \log_2\sqrt{\frac{(a+2b)^2}{ab}} = \log_2\sqrt{\frac{a^2 + 4b^2 + 4ab}{ab}} = \log_2\sqrt{12 + 4} = \log_2 4 = 2$.
+Gộp thành một lôgarit duy nhất giúp thấy ngay đáp số $2$ chỉ trong hai dòng!
+::
+:::
 
-### Cách 2. Kỹ thuật nhanh bằng trục xét dấu tích trên miền xác định
+::::
 
-Bước 1. Khóa chặt miền xác định $D = (0; 9]$ lên trục số, gạch bỏ toàn bộ $(-\infty; 0]$ và $(9; +\infty)$.
+::::problem-type-tab{title="Dạng 2: Tập xác định và đồ thị hàm mũ, lôgarit" badge="3 ví dụ"}
 
-Bước 2. Liệt kê tất cả các nghiệm của từng thừa số nằm trong $D$:
-- $4^x - 10\cdot 2^x + 16 = 0 \iff 2^x \in \{2; 8\} \iff x \in \{1; 3\}$.
-- $\sqrt{2 - \log_3 x} = 0 \iff x = 9$.
+### Hiểu gốc vấn đề
 
-Bước 3. Xét dấu biểu thức $P(x)$ trên các khoảng chia $(0; 1)$, $(1; 3)$, $(3; 9)$ và đánh dấu chấm đặc tại $1, 3, 9$ (vì bất phương trình có dấu bằng $\le 0$):
-- Trên $(3; 9)$: chọn $x = 4$, $A(4) > 0$ và căn $> 0 \implies P(x) > 0$.
-- Qua $x = 3$ (nghiệm đơn): đổi dấu sang âm trên $(1; 3)$.
-- Qua $x = 1$ (nghiệm đơn): đổi dấu sang dương trên $(0; 1)$.
-- Tại điểm biên $x = 9$: $P(9) = 0$ nên dấu chấm đặc tại $9$ được giữ nguyên trong tập nghiệm $S = [1; 3] \cup \{9\}$. Đếm nhanh có $4$ số nguyên.
+Vì $y = a^x$ và $y = \log_a x$ là hai phép toán ngược nhau, mọi tính chất của hàm này đều lật gương qua đường $y = x$ để thành tính chất của hàm kia:
+- Hàm mũ $y = a^x$ nhận mọi số thực $x \in \mathbb{R}$ làm đầu vào, nhưng đầu ra luôn dương ($y > 0$) và bám sát tiệm cận ngang $y = 0$.
+- Hàm lôgarit $y = \log_a x$ chỉ nhận đầu vào dương ($x > 0$), nên có tiệm cận đứng $x = 0$, nhưng đầu ra phủ hết $\mathbb{R}$.
+- Khi so sánh cơ số trên đồ thị, đừng đoán theo cảm giác "nằm trên là lớn hơn". Với hàm mũ $y = a^x$, kẻ đường thẳng đứng **$x = 1$**, tung độ giao điểm chính là $a^1 = a$. Với hàm lôgarit $y = \log_a x$, kẻ đường nằm ngang **$y = 1$**, hoành độ giao điểm chính là $x = a$ (vì $\log_a a = 1$). Đọc trực tiếp thứ tự giao điểm là không bao giờ nhầm.
 
-### Cách 3. Kiểm chứng trực tiếp bằng bảng giá trị `TABLE` trên Casio fx-580VN X
+#### Ví dụ 1 (Khởi động - Dễ)
 
-Vì ĐKXĐ là $0 < x \le 9$ (rất nhỏ và chỉ cần đếm số nguyên), đây là trường hợp lý tưởng để kiểm chứng tuyệt đối bằng Casio:
+**Bài toán.** Tìm tập xác định của hàm số $y = \log_3(x^2 - 4x + 3)$.
 
-Bước 1. Nhấn `MENU 8` (`TABLE`), nhập $f(x) = (4^X - 5\cdot 2^{X+1} + 16)\sqrt{2 - \log_3(X)}$.
+:::step-walkthrough
+::step{number="1" title="Đặt điều kiện biểu thức dưới dấu lôgarit phải dương"}
+Cơ số $3$ đã thỏa mãn $3 > 0, 3 \neq 1$. Hàm số xác định khi và chỉ khi:
+$$x^2 - 4x + 3 > 0.$$
+::
+::step{number="2" title="Giải bất phương trình bậc hai và kết luận"}
+Tam thức $x^2 - 4x + 3$ có hai nghiệm $x = 1$ và $x = 3$, hệ số $a = 1 > 0$ nên dương ở ngoài khoảng hai nghiệm: $x < 1$ hoặc $x > 3$.
+Vậy tập xác định là $D = (-\infty; 1) \cup (3; +\infty)$.
+::
+:::
 
-Bước 2. Đặt `Start = 1`, `End = 11`, `Step = 1`.
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-Bước 3. Đọc trực tiếp từng dòng kết quả trên màn hình:
-- $x = 1 \implies f(1) = 0$ (Nhận).
-- $x = 2 \implies f(2) = -8\sqrt{2 - \log_3 2} < 0$ (Nhận).
-- $x = 3 \implies f(3) = 0$ (Nhận).
-- $x = 4, 5, 6, 7, 8 \implies f(x) > 0$ (Loại).
-- $x = 9 \implies f(9) = 0$ (Nhận ngay nghiệm biên mà giải tay hay bỏ sót!).
-- $x = 10, 11 \implies \text{ERROR}$ (Xác nhận đúng ĐKXĐ dừng tại $9$).
+**Bài toán.** Tìm tập xác định của hàm số $y = (x - 1)^{\frac{1}{3}} + \log_x(5 - x)$.
 
-Tổng số giá trị nguyên là $4$. Thời gian thao tác dưới 25 giây.
+:::step-walkthrough
+::step{number="1" title="Nhận diện đủ hai quy tắc điều kiện"}
+Theo quy ước SGK GDPT 2018, lũy thừa với số mũ không nguyên $\alpha = \frac{1}{3}$ đòi hỏi cơ số phải dương hẳn: $x - 1 > 0$.
+Đồng thời biểu thức $\log_x(5 - x)$ có biến nằm ở cả cơ số lẫn biểu thức bên trong, nên cần $5 - x > 0$, $x > 0$ và $x \neq 1$.
+::
+::step{number="2" title="Giao các điều kiện trên trục số"}
+Từ $x - 1 > 0 \Leftrightarrow x > 1$ (đã tự động đảm bảo $x > 0$ và $x \neq 1$), kết hợp với $5 - x > 0 \Leftrightarrow x < 5$.
+Ta thu được tập xác định $D = (1; 5)$.
+::
+:::
 
-### Bảng so sánh ba hướng tiếp cận
+::spoiler{title="Tự kiểm tra nhanh: Phân biệt tập xác định của (x - 1)^(-2) và (x - 1)^(1/3)"}
+Số mũ $-2$ là số nguyên âm nên chỉ cần cơ số khác $0$, tức $D = \mathbb{R} \setminus \{1\}$. Số mũ $\frac{1}{3}$ (hay $\pi, \sqrt{2}$) không phải số nguyên nên theo quy ước lũy thừa số mũ thực, cơ số phải lớn hơn $0$, tức $D = (1; +\infty)$ (chú ý $(x - 1)^{\frac{1}{3}}$ khác tập xác định với căn bậc ba $\sqrt[3]{x - 1}$ vốn xác định trên toàn $\mathbb{R}$).
+::
 
-| Tiêu chí | Cách 1. Tách hai trường hợp chuẩn | Cách 2. Trục xét dấu trên miền $D$ | Cách 3. Casio `TABLE` quét nguyên |
-| --- | --- | --- | --- |
-| Khi nào dùng | Học nắm bản chất, giải tự luận, hoặc khi số nghiệm nguyên rất lớn (ví dụ hàng nghìn số không thể bấm bảng từng số). | Giải nhanh đề THPT và ĐGNL cho mọi bất phương trình tích có chứa căn hoặc lôgarit. | Đếm số nghiệm nguyên trên miền nhỏ (dưới 45 giá trị nguyên) hoặc kiểm chứng biên nghiệm đơn lẻ. |
-| Ưu điểm | Tường minh tuyệt đối, áp dụng tốt cho bài chứa tham số $m$. | Hạn chế quên điểm biên $x = 9$ nhờ quy tắc chấm đặc tại mọi nghiệm của vế trái khi có dấu $\le$ hoặc $\ge$. | Chính xác 100% với bài không có tham số trên miền nhỏ, bắt sống lỗi quên nghiệm $x = 9$ và lỗi quên đổi chiều cơ số $0 < a < 1$. |
-| Giới hạn dễ sai | Rất nhiều học sinh lược bỏ ngay $\sqrt{2 - \log_3 x}$ vì nghĩ "căn luôn dương" nên đánh mất nghiệm $x = 9$. | Quên gạch bỏ miền ngoài ĐKXĐ $(9; +\infty)$ hoặc xét sai dấu ở khoảng ngoài cùng. | Nếu miền nghiệm rộng (ví dụ $0 < x \le 2025$) hoặc có chứa tham số $m$, `TABLE` không quét hết từng số nguyên mà chỉ kiểm tra được vùng biên. |
+#### Ví dụ 3 (Thử thách - Khó)
 
-## 4. Các bẫy đề thi kinh điển
+**Bài toán.** Tìm tất cả các giá trị thực của tham số $m$ để hàm số $y = \ln(x^2 - 2mx + 4)$ xác định với mọi $x \in \mathbb{R}$.
 
-### Bẫy Phần II (Trắc nghiệm Đúng/Sai)
+:::method-compare
+::method-tab{title="Góc nhìn 1: Dùng dấu tam thức bậc hai"}
+Hàm số xác định trên $\mathbb{R}$ khi và chỉ khi $f(x) = x^2 - 2mx + 4 > 0$ với mọi $x \in \mathbb{R}$.
+Vì hệ số $a = 1 > 0$, tam thức luôn dương trên $\mathbb{R}$ khi nó vô nghiệm, tức là:
+$$\Delta' = (-m)^2 - 1\cdot 4 < 0 \Leftrightarrow m^2 - 4 < 0 \Leftrightarrow -2 < m < 2.$$
+::
+::method-tab{title="Góc nhìn 2: Hình dung đỉnh parabol dịch chuyển"}
+Viết $x^2 - 2mx + 4 = (x - m)^2 + (4 - m^2)$.
+Đỉnh parabol hướng bề lõm lên trên nằm ở tung độ nhỏ nhất là $y_{\min} = 4 - m^2$.
+Để cả parabol nằm lơ lửng phía trên trục hoành không chạm $y = 0$, chỉ cần điểm thấp nhất của nó dương:
+$$4 - m^2 > 0 \Leftrightarrow -2 < m < 2.$$
+::
+:::
 
-1. **Bẫy quên đổi chiều bất đẳng thức khi cơ số $0 < a < 1$.**
-   Ví dụ: giải $\log_{0,5}(2x - 1) > -2$. Học sinh giải thành $2x - 1 > (0,5)^{-2} = 4 \iff x > \frac{5}{2}$ (sai hoàn toàn). Đúng phải đổi chiều VÀ giữ ĐKXĐ: $0 < 2x - 1 < 4 \iff \frac{1}{2} < x < \frac{5}{2}$.
+::::
 
-2. **Bẫy mất điều kiện dương khi hạ mũ chẵn trong lôgarit.**
-   Mệnh đề hay gặp: "Với mọi $x \neq 0$, ta luôn có $\log_2(x^2) = 2\log_2 x$."
-   Bản chất đúng: Sai! Với $x < 0$, vế trái xác định nhưng vế phải vô nghĩa. Công thức đúng là $\log_2(x^2) = 2\log_2 |x|$ với $x \neq 0$. Tương tự, $\log_2(xy) = \log_2 x + \log_2 y$ chỉ đúng khi $x > 0$ và $y > 0$, sai khi cả $x$ và $y$ cùng âm!
+::::problem-type-tab{title="Dạng 3: Phương trình mũ và phương trình lôgarit" badge="3 ví dụ"}
 
-3. **Bẫy rút gọn nghiệm biên căn thức như bài toán mẫu ở Mục 3.**
-   Với $A(x)\sqrt{B(x)} \le 0$, nếu chỉ giải $A(x) \le 0$ và $B(x) \ge 0$ thì đánh mất toàn bộ nghiệm của $B(x) = 0$ tại những điểm mà $A(x) > 0$.
+### Hiểu gốc vấn đề
 
-4. **Bẫy tập xác định của lũy thừa số mũ không nguyên so với số mũ nguyên âm.**
-   Mệnh đề hay gặp: so sánh tập xác định của $y = (x - 1)^{-2}$ ($D = \mathbb{R} \setminus \{1\}$), $y = (x - 1)^{0}$ ($D = \mathbb{R} \setminus \{1\}$) và $y = (x - 1)^{\frac{1}{3}}$ hay $(x - 1)^{\pi}$ ($D = (1; +\infty)$ theo quy ước SGK lũy thừa số mũ không nguyên chỉ định nghĩa cho cơ số dương $a > 0$, lưu ý $(x - 1)^{\frac{1}{3}}$ khác tập xác định với $\sqrt[3]{x - 1}$!).
+Mọi phương trình mũ hay lôgarit đều nhằm mục tiêu gỡ bỏ "lớp vỏ mũ hoặc lôgarit" để đưa về phương trình đại số. Em chỉ cần đi theo 3 nhịp tư duy tự nhiên:
+1. Nếu đưa được về **cùng một cơ số** ($a^{f(x)} = a^{g(x)}$ hoặc $\log_a f(x) = \log_a g(x)$), tính đơn điệu cho phép cân bằng ngay hai vế (nhưng với lôgarit phải giữ chặt điều kiện dương).
+2. Nếu thấy một cụm $a^x$ hay $\log_a x$ **lặp lại theo bậc hai**, đặt ẩn phụ $t = a^x > 0$ (hoặc $t = \log_a x \in \mathbb{R}$).
+3. Nếu **khác cơ số hoàn toàn** hoặc trộn lẫn đa thức với lôgarit, hãy thử lấy lôgarit hai vế hoặc ghép về một hàm số đơn điệu $f(u) = f(v)$.
 
-5. **Bẫy so sánh cơ số trên đồ thị $y = \log_a x$ khi $0 < a < 1$.**
-   Học sinh nhớ vẹt "đường nào nằm trên thì cơ số lớn hơn" rồi áp dụng bừa cho cả hàm mũ lẫn hàm lôgarit. Thực tế, với $y = \log_a x$ trên miền $x > 1$, đường cong nằm cao hơn ứng với cơ số **nhỏ hơn** (vì $\log_2 4 = 2 > \log_4 4 = 1$). Quy tắc bất bại duy nhất: kẻ đường ngang $y = 1$ cắt $y = \log_a x$ tại đúng hoành độ $x = a$, đọc thẳng thứ tự trên trục $Ox$ không bao giờ nhầm.
+#### Ví dụ 1 (Khởi động - Dễ)
 
-### Bẫy Phần III (Trả lời ngắn)
+**Bài toán.** Giải hai phương trình sau:
+1. $\log_2(2x - 1) = 3$.
+2. $3^{x^2 - 3x} = 9$.
 
-1. **Bẫy đề hỏi "tổng các nghiệm" hay "tích các nghiệm" của phương trình mũ bậc hai.**
-   Cho $4^x - 6\cdot 2^x + 8 = 0$ (ẩn $t = 2^x$ có $t_1 t_2 = 8$). Học sinh dùng Vi-ét ra $t_1 + t_2 = 6$ rồi ghi tổng hai nghiệm $x_1 + x_2 = 6$! Bản chất đúng: $t_1 t_2 = 2^{x_1}\cdot 2^{x_2} = 2^{x_1 + x_2} = 8 \implies x_1 + x_2 = \log_2 8 = 3$. **Tích của $t$ mới tạo ra Tổng của $x$!**
-2. **Bẫy thang logarit pH và decibel: nhầm hiệu mức sang phép trừ nồng độ.**
-   Dung dịch A có $\text{pH} = 3$, dung dịch B có $\text{pH} = 5$. Hỏi nồng độ $[\text{H}^+]$ của A gấp bao nhiêu lần B? Học sinh hay lấy $\frac{5}{3}$ hoặc $5 - 3 = 2$, trong khi đáp án đúng là $10^{5 - 3} = 100$ lần.
-3. **Bẫy làm tròn lên số nguyên trong bài toán "ít nhất bao nhiêu năm/tháng".**
-   Giải ra $t \ge 7,12$ năm để tiền vượt $500$ triệu đồng. Nếu kỳ hạn tính lãi theo từng năm nguyên, số năm ít nhất phải làm tròn **lên** là $8$ năm (không phải làm tròn gần nhất thành $7$ năm!).
+:::step-walkthrough
+::step{number="1" title="Giải phương trình lôgarit bằng định nghĩa"}
+Điều kiện: $2x - 1 > 0 \Leftrightarrow x > \frac{1}{2}$.
+Theo định nghĩa lôgarit: $2x - 1 = 2^3 = 8 \Leftrightarrow 2x = 9 \Leftrightarrow x = \frac{9}{2}$ (thỏa mãn điều kiện).
+::
+::step{number="2" title="Giải phương trình mũ bằng cách đưa về cùng cơ số"}
+Viết $9 = 3^2$, phương trình trở thành $3^{x^2 - 3x} = 3^2 \Leftrightarrow x^2 - 3x = 2 \Leftrightarrow x^2 - 3x - 2 = 0$.
+Giải phương trình bậc hai được hai nghiệm $x = \frac{3 \pm \sqrt{17}}{2}$.
+::
+:::
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-### Bốn mẫu nội dung cốt lõi cho Chương 6
+**Bài toán.** Tìm tổng các nghiệm thực của phương trình $4^x - 6\cdot 2^x + 8 = 0$.
 
-1. **Bảng đối ngẫu Lũy thừa và Lôgarit.** Đặt song song hai cột quy tắc để học sinh không phải nhớ 20 công thức rời rạc:
+:::step-walkthrough
+::step{number="1" title="Đặt ẩn phụ đưa về phương trình bậc hai"}
+Đặt $t = 2^x$ ($t > 0$). Khi đó $4^x = (2^2)^x = (2^x)^2 = t^2$, phương trình thành:
+$$t^2 - 6t + 8 = 0 \Leftrightarrow (t - 2)(t - 4) = 0 \Leftrightarrow t = 2 \text{ hoặc } t = 4 \text{ (đều thỏa mãn } t > 0\text{)}.$$
+::
+::step{number="2" title="Trả lại biến x và tính tổng các nghiệm"}
+- Với $2^x = 2 \Rightarrow x_1 = 1$.
+- Với $2^x = 4 \Rightarrow x_2 = 2$.
+Tổng các nghiệm là $x_1 + x_2 = 3$. Chú ý một liên hệ rất đẹp: theo Vi-ét thì $t_1 t_2 = 8$, mà $t_1 t_2 = 2^{x_1} \cdot 2^{x_2} = 2^{x_1 + x_2}$, nên chỉ cần lấy $\log_2(t_1 t_2) = \log_2 8 = 3$ là ra ngay $x_1 + x_2$ mà không cần tìm lẻ từng nghiệm!
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Gặp phương trình (2 + sqrt(3))^x + (2 - sqrt(3))^x = 4 thì đặt ẩn thế nào?"}
+Nhận thấy $(2 + \sqrt{3})(2 - \sqrt{3}) = 4 - 3 = 1$, nên hai cơ số là nghịch đảo của nhau. Đặt $t = (2 + \sqrt{3})^x > 0$ thì $(2 - \sqrt{3})^x = \frac{1}{t}$, phương trình thành $t + \frac{1}{t} = 4 \Leftrightarrow t^2 - 4t + 1 = 0$.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Giải phương trình $\log_3(x + 2) - \log_3(2x + 1) = x - 1$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đưa về hàm đặc trưng cùng dáng f(u) = f(v)"}
+Điều kiện xác định: $x + 2 > 0$ và $2x + 1 > 0$, tức là $x > -\frac{1}{2}$.
+Viết lại phương trình bằng cách gom các biểu thức chứa $(x + 2)$ sang trái và $(2x + 1)$ sang phải:
+$$\log_3(x + 2) - \log_3(2x + 1) = (2x + 1) - (x + 2)$$
+$$\Leftrightarrow \log_3(x + 2) + (x + 2) = \log_3(2x + 1) + (2x + 1).$$
+Xét hàm số $f(t) = \log_3 t + t$ trên $(0; +\infty)$. Khi $t$ tăng, cả $\log_3 t$ và $t$ đều tăng nên $f(t)$ đồng biến ngặt trên $(0; +\infty)$.
+Do đó $f(x + 2) = f(2x + 1) \Leftrightarrow x + 2 = 2x + 1 \Leftrightarrow x = 1$ (thỏa mãn $x > -\frac{1}{2}$).
+::
+::method-tab{title="Góc nhìn 2: Đánh giá tính đơn điệu ngược chiều hai vế"}
+Trên miền $x > -\frac{1}{2}$, gộp vế trái thành $\log_3\left(\frac{x + 2}{2x + 1}\right)$ với $g(x) = \frac{x + 2}{2x + 1} = \frac{1}{2} + \frac{3}{2(2x + 1)}$.
+Khi $x$ tăng trên $\left(-\frac{1}{2}; +\infty\right)$, $2x + 1$ tăng nên $g(x)$ giảm dần, kéo theo vế trái $\log_3 g(x)$ **nghịch biến**.
+Trong khi đó, vế phải $x - 1$ là hàm bậc nhất **đồng biến**. Một hàm đi xuống và một hàm đi lên chỉ có thể cắt nhau tại nhiều nhất $1$ điểm. Kiểm tra nhanh $x = 1$ thấy $\log_3 3 - \log_3 3 = 0 = 1 - 1$, khẳng định $x = 1$ là nghiệm duy nhất.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Bất phương trình mũ, lôgarit và đếm nghiệm nguyên" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi giải bất phương trình mũ hay lôgarit, bước quyết định toàn bộ kết quả nằm ở câu hỏi: **Cơ số $a$ đang lớn hơn $1$ hay nằm trong $(0; 1)$?**
+- Nếu $a > 1$, hàm số đi lên (đồng biến): bỏ mũ hay bỏ $\log$ thì **giữ nguyên chiều** bất đẳng thức.
+- Nếu $0 < a < 1$, hàm số đi xuống (nghịch biến): bỏ mũ hay bỏ $\log$ thì **đảo ngược chiều** bất đẳng thức.
+Và riêng với bất phương trình lôgarit, đừng bao giờ quên **chặn dương biểu thức bên trong $\log$**, nếu không miền nghiệm sẽ tràn sang vùng vô nghĩa.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Giải bất phương trình $\log_{0{,}5}(2x - 1) > -2$.
+
+:::step-walkthrough
+::step{number="1" title="Khóa điều kiện xác định và kiểm tra cơ số"}
+Điều kiện xác định: $2x - 1 > 0 \Leftrightarrow x > \frac{1}{2}$.
+Vì cơ số $a = 0{,}5$ thỏa mãn $0 < 0{,}5 < 1$, khi bỏ $\log_{0{,}5}$ ta **phải đảo chiều** từ $>$ thành $<$.
+::
+::step{number="2" title="Biến đổi và giao với điều kiện"}
+$$\log_{0{,}5}(2x - 1) > -2 \Leftrightarrow 2x - 1 < (0{,}5)^{-2} = 4 \Leftrightarrow 2x < 5 \Leftrightarrow x < \frac{5}{2}.$$
+Kết hợp với $x > \frac{1}{2}$, tập nghiệm của bất phương trình là $S = \left(\frac{1}{2}; \frac{5}{2}\right)$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Có bao nhiêu giá trị nguyên của $x$ thỏa mãn bất phương trình $\log_2(x^2 - 3x) \le 2$?
+
+:::step-walkthrough
+::step{number="1" title="Viết đủ điều kiện xác định và giữ chiều vì cơ số 2 > 1"}
+Bất phương trình tương đương với hệ hai điều kiện:
+$$\begin{cases} x^2 - 3x > 0 \\ x^2 - 3x \le 2^2 = 4 \end{cases} \Leftrightarrow \begin{cases} x < 0 \text{ hoặc } x > 3 \\ x^2 - 3x - 4 \le 0 \end{cases}$$
+::
+::step{number="2" title="Giải từng bất phương trình bậc hai và đếm số nguyên"}
+Từ $x^2 - 3x - 4 \le 0$ ta có $-1 \le x \le 4$.
+Giao với $x < 0$ hoặc $x > 3$, tập nghiệm là $S = [-1; 0) \cup (3; 4]$.
+Các số nguyên nằm trong $S$ là $x \in \{-1; 4\}$. Vậy có $2$ giá trị nguyên thỏa mãn.
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Có bao nhiêu giá trị nguyên của $x$ thỏa mãn bất phương trình:
+$$\left(4^x - 5\cdot 2^{x+1} + 16\right)\sqrt{2 - \log_3 x} \le 0?$$
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tách riêng nghiệm biên của căn thức"}
+Điều kiện xác định:
+$$\begin{cases} x > 0 \\ 2 - \log_3 x \ge 0 \end{cases} \Leftrightarrow 0 < x \le 9.$$
+Đặt $t = 2^x > 0$, thừa số đầu thành $t^2 - 10t + 16 = (t - 2)(t - 8)$.
+Vì $\sqrt{2 - \log_3 x} \ge 0$ trên $(0; 9]$, bất phương trình xảy ra trong hai trường hợp:
+- **Trường hợp 1:** $\sqrt{2 - \log_3 x} = 0 \Leftrightarrow x = 9$. Thay vào bất phương trình được $0 \le 0$ (nhận $x = 9$).
+- **Trường hợp 2:** $0 < x < 9$ và $(t - 2)(t - 8) \le 0 \Leftrightarrow 2 \le 2^x \le 8 \Leftrightarrow 1 \le x \le 3$ (thỏa mãn $0 < x < 9$).
+Hợp hai trường hợp được $S = [1; 3] \cup \{9\}$. Các giá trị nguyên là $\{1; 2; 3; 9\}$, có $4$ số nguyên.
+::
+::method-tab{title="Góc nhìn 2: Trục xét dấu trên miền xác định"}
+Khóa miền xác định $D = (0; 9]$ lên trục số.
+Liệt kê toàn bộ nghiệm của từng thừa số nằm trong $D$:
+- $4^x - 10\cdot 2^x + 16 = 0 \Leftrightarrow x \in \{1; 3\}$.
+- $\sqrt{2 - \log_3 x} = 0 \Leftrightarrow x = 9$.
+Xét dấu vế trái trên các khoảng $(0; 1)$, $(1; 3)$, $(3; 9)$:
+- Trên $(3; 9)$ (thử $x = 4$): thừa số mũ dương, căn dương $\Rightarrow$ tích dương ($+$).
+- Qua $x = 3$ và $x = 1$ (nghiệm đơn): đổi dấu lần lượt thành ($-$) trên $(1; 3)$ và ($+$) trên $(0; 1)$.
+- Vì có dấu bằng $\le 0$, giữ lại cả $3$ điểm $1, 3, 9$ (đặc biệt $x = 9$ là điểm biên làm tích bằng $0$).
+Vậy $S = [1; 3] \cup \{9\}$, đếm được $4$ số nguyên.
+::
+:::
+
+::casio-steps{model="fx-580VN X" title="Kiểm chứng 4 nghiệm nguyên bằng bảng TABLE trong 25 giây"}
+1. Nhấn `MENU 8` (`TABLE`), nhập `f(X) = (4^X - 5*2^(X+1) + 16)*sqrt(2 - log_3(X))`.
+2. Chọn `Start = 1`, `End = 11`, `Step = 1`.
+3. Đọc bảng: tại $X = 1, 2, 3$ cho kết quả $\le 0$ (nhận); $X = 4$ đến $8$ cho kết quả dương (loại); $X = 9$ cho $f(9) = 0$ (nhận ngay nghiệm biên dễ bỏ sót); $X = 10, 11$ báo `ERROR` (xác nhận ĐKXĐ dừng tại $9$).
+::
+
+::::
+
+::::problem-type-tab{title="Dạng 5: Mô hình lãi kép, pH, phóng xạ và thực tế" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi một đại lượng tăng hoặc giảm theo **tỉ lệ phần trăm cố định** sau mỗi bước thời gian, phép nhân lặp đi lặp lại tự nhiên tạo ra hàm mũ $P(t) = P_0(1+r)^t$ (nếu cộng dồn theo kỳ) hoặc $P(t) = P_0 e^{rt}$ (nếu biến đổi liên tục). Muốn tìm thời gian $t$ đang nằm trên số mũ, em chỉ việc cô lập lũy thừa rồi lấy lôgarit hai vế.
+
+Ngược lại, với các thang đo như độ axit $\text{pH} = -\log[\text{H}^+]$, độ mạnh động đất Richter $M = \log\frac{A}{A_0}$ hay độ to âm thanh $L = 10\log\frac{I}{I_0}$, lôgarit đóng vai trò "nén" những đại lượng chênh lệch hàng triệu lần về một dãy số đẹp từ $0$ đến $14$ hoặc $0$ đến $120$. Mỗi khi giá trị $\log_{10}$ chênh nhau $\Delta$ đơn vị, đại lượng thực tế gấp nhau $10^\Delta$ lần.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Biết công thức tính độ axit là $\text{pH} = -\log[\text{H}^+]$. Dung dịch A có $\text{pH} = 3$ và dung dịch B có $\text{pH} = 5$. Hỏi nồng độ ion $[\text{H}^+]$ của dung dịch A gấp bao nhiêu lần dung dịch B?
+
+:::step-walkthrough
+::step{number="1" title="Giải ngược nồng độ từ công thức lôgarit"}
+- Dung dịch A: $-\log[\text{H}^+]_A = 3 \Leftrightarrow \log[\text{H}^+]_A = -3 \Leftrightarrow [\text{H}^+]_A = 10^{-3}$.
+- Dung dịch B: $-\log[\text{H}^+]_B = 5 \Leftrightarrow \log[\text{H}^+]_B = -5 \Leftrightarrow [\text{H}^+]_B = 10^{-5}$.
+::
+::step{number="2" title="Lập tỉ số hai lũy thừa cùng cơ số 10"}
+$$\frac{[\text{H}^+]_A}{[\text{H}^+]_B} = \frac{10^{-3}}{10^{-5}} = 10^{-3 - (-5)} = 10^2 = 100 \text{ (lần)}.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một người gửi tiết kiệm $100$ triệu đồng vào ngân hàng theo thể thức lãi kép định kỳ hằng năm với lãi suất $6{,}5\%/\text{năm}$ và không rút lãi ra. Hỏi sau ít nhất bao nhiêu năm nguyên, tổng số tiền nhận được vượt quá $150$ triệu đồng?
+
+:::step-walkthrough
+::step{number="1" title="Lập bất phương trình từ công thức lãi kép"}
+Sau $n$ năm nguyên ($n \in \mathbb{N}^*$), số tiền cả gốc lẫn lãi là $A(n) = 100(1 + 0{,}065)^n = 100 \cdot 1{,}065^n$ (triệu đồng).
+Đề bài yêu cầu:
+$$100 \cdot 1{,}065^n > 150 \Leftrightarrow 1{,}065^n > 1{,}5.$$
+::
+::step{number="2" title="Lấy lôgarit hai vế và chú ý quy tắc làm tròn lên"}
+Vì cơ số $1{,}065 > 1$, lấy lôgarit cơ số $1{,}065$ giữ nguyên chiều:
+$$n > \log_{1{,}065}(1{,}5) \approx 6{,}44.$$
+Vì lãi chỉ nhập gốc vào cuối mỗi năm nguyên, nên hết năm thứ $6$ số tiền vẫn chưa đủ $150$ triệu đồng. Phải đợi ít nhất **$7$ năm** số tiền mới vượt quá $150$ triệu đồng.
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Theo định luật làm nguội Newton, nhiệt độ $T(t)$ (đơn vị $^\circ\text{C}$) của một vật đặt trong môi trường có nhiệt độ không đổi $T_m$ tuân theo công thức $T(t) = T_m + (T_0 - T_m)e^{-kt}$ ($k > 0$ là hằng số, $t$ tính bằng phút). Một cốc cà phê nóng ở nhiệt độ $90^\circ\text{C}$ được đặt trong phòng điều hòa $25^\circ\text{C}$. Sau $5$ phút, nhiệt độ cốc cà phê giảm xuống còn $70^\circ\text{C}$. Hỏi sau bao nhiêu phút kể từ lúc đặt vào phòng thì nhiệt độ cốc cà phê giảm xuống còn $50^\circ\text{C}$ (làm tròn kết quả đến hàng phần mười)?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tìm hằng số tốc độ k trước rồi tính t"}
+Thay $T_0 = 90$ và $T_m = 25$ vào công thức:
+$$T(t) = 25 + 65e^{-kt}.$$
+Tại $t = 5$, $T(5) = 70$:
+$$25 + 65e^{-5k} = 70 \Leftrightarrow e^{-5k} = \frac{45}{65} = \frac{9}{13} \Leftrightarrow -5k = \ln\frac{9}{13} \Leftrightarrow k = -\frac{1}{5}\ln\frac{9}{13}.$$
+Tại thời điểm cần tìm $T(t) = 50$:
+$$25 + 65e^{-kt} = 50 \Leftrightarrow e^{-kt} = \frac{25}{65} = \frac{5}{13} \Leftrightarrow -kt = \ln\frac{5}{13}.$$
+Thay $k$ vào ta được:
+$$t = \frac{\ln\frac{5}{13}}{-k} = 5 \cdot \frac{\ln\frac{5}{13}}{\ln\frac{9}{13}} \approx 13{,}0 \text{ phút}.$$
+::
+::method-tab{title="Góc nhìn 2: Dùng tỉ lệ lũy thừa trực tiếp theo mốc 5 phút"}
+Đặt đại lượng đo độ chênh nhiệt độ với phòng là $\Delta T(t) = T(t) - 25 = 65e^{-kt}$.
+Mỗi chu kỳ $5$ phút, độ chênh nhiệt độ lại nhân với cùng một hệ số suy giảm $q = e^{-5k} = \frac{70 - 25}{90 - 25} = \frac{45}{65} = \frac{9}{13}$.
+Vì vậy sau $t$ phút (tức $\frac{t}{5}$ chu kỳ 5 phút), độ chênh nhiệt độ là:
+$$\Delta T(t) = 65 \cdot \left(\frac{9}{13}\right)^{\frac{t}{5}}.$$
+Để nhiệt độ đạt $50^\circ\text{C}$, độ chênh cần bằng $50 - 25 = 25^\circ\text{C}$, tức là:
+$$\left(\frac{9}{13}\right)^{\frac{t}{5}} = \frac{25}{65} = \frac{5}{13} \Leftrightarrow \frac{t}{5} = \log_{\frac{9}{13}}\left(\frac{5}{13}\right) \Leftrightarrow t = 5\log_{\frac{9}{13}}\left(\frac{5}{13}\right) \approx 13{,}0 \text{ phút}.$$
+::
+:::
+
+::::
+:::::
+
+---
+
+## 3. Những chỗ dễ vướng và cách tự gỡ
+
+Hầu hết lỗi mất điểm ở Chương 6 không đến từ việc tính toán quá dài, mà đến từ bốn phản xạ vội vàng dưới đây. Em chỉ cần dừng lại 3 giây kiểm tra trước khi chốt đáp án là tránh được hết.
+
+::trap-alert{title="Vướng 1: Quên đảo chiều bất đẳng thức khi cơ số nhỏ hơn 1"}
+Khi giải $\log_{0{,}5}(2x - 1) > -2$, nhiều bạn quen tay giữ nguyên dấu lớn thành $2x - 1 > (0{,}5)^{-2} = 4$ rồi ra hẳn miền ngược lại. Hãy tập thói quen nhìn ngay con số nằm dưới chân chữ $\log$ (hoặc dưới chân số mũ): nếu nó nhỏ hơn $1$ (như $\frac{1}{2}, 0{,}3, \frac{2}{3}$), hãy khoanh tròn một cái để nhắc mình phải **lật ngược dấu bất đẳng thức** ngay ở dòng tiếp theo, và luôn chặn thêm $2x - 1 > 0$.
+::
+
+::trap-alert{title="Vướng 2: Hạ mũ chẵn trong lôgarit mà quên giá trị tuyệt đối"}
+Phát biểu "Với mọi $x \neq 0$, ta luôn có $\log_2(x^2) = 2\log_2 x$" là **Sai**. Với $x < 0$, vế trái vẫn dương và tính được, còn vế phải vô nghĩa. Công thức an toàn tuyệt đối khi tách hoặc hạ mũ chẵn là $\log_2(x^2) = 2\log_2|x|$. Tương tự, chỉ được tách $\log_2(xy) = \log_2 x + \log_2 y$ khi biết chắc cả $x > 0$ và $y > 0$ (nếu cả $x$ và $y$ cùng âm thì tích $xy$ vẫn dương nhưng hai lôgarit tách ra đều hỏng!).
+::
+
+::trap-alert{title="Vướng 3: Lược bỏ căn thức trong bất phương trình tích và mất nghiệm biên"}
+Trong bài $(4^x - 5\cdot 2^{x+1} + 16)\sqrt{2 - \log_3 x} \le 0$, rất nhiều bạn thấy "căn thức không âm" nên bỏ luôn căn, chỉ giải $4^x - 5\cdot 2^{x+1} + 16 \le 0$ cùng điều kiện $x \le 9$. Làm vậy sẽ mất ngay nghiệm đơn lẻ $x = 9$ (nơi căn thức bằng $0$ làm cả tích bằng $0 \le 0$). Cách kiểm tra trong 3 giây: hễ bất phương trình có dấu bằng ($\le$ hoặc $\ge$), hãy thay thử điểm làm căn thức bằng $0$ vào vế trái xem có thỏa mãn không.
+::
+
+::trap-alert{title="Vướng 4: Nhầm tích của ẩn phụ t với tổng các nghiệm x, và làm tròn xuống ở bài lãi kép"}
+Với phương trình $4^x - 6\cdot 2^x + 8 = 0$ (ẩn $t = 2^x$), nhiều bạn bấm Vi-ét ra $t_1 + t_2 = 6$ rồi ghi vội tổng hai nghiệm $x_1 + x_2 = 6$. Thực chất $2^{x_1 + x_2} = 2^{x_1} \cdot 2^{x_2} = t_1 t_2 = 8$, nên tổng nghiệm $x$ đến từ **tích** của $t$ ($x_1 + x_2 = \log_2 8 = 3$). Còn trong bài toán thực tế hỏi "sau ít nhất bao nhiêu năm nguyên để vượt mốc", nếu giải ra $n > 6{,}44$ thì bắt buộc phải làm tròn **lên** thành $7$ năm chứ không làm tròn gần nhất thành $6$.
+::
+
+---
+
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này lưu giữ cấu trúc trình bày, đặc tả tương tác, ma trận đề thi và các điểm mù kỹ thuật phục vụ đội ngũ biên tập và kỹ sư Ahademy cho Chương 6.
+
+### Mẫu trình bày sư phạm đề xuất cho bài học
+
+1. **Bảng đối ngẫu Lũy thừa và Lôgarit:** Đặt song song hai cột để học sinh thấy phép biến đổi chỉ là một quy luật nhìn từ hai chiều:
    - $a^x \cdot a^y = a^{x+y} \longleftrightarrow \log_a(MN) = \log_a M + \log_a N$.
    - $\frac{a^x}{a^y} = a^{x-y} \longleftrightarrow \log_a\frac{M}{N} = \log_a M - \log_a N$.
    - $(a^x)^k = a^{kx} \longleftrightarrow \log_a(M^k) = k\log_a M$.
-2. **Trực quan hóa "Phép đối xứng gương $y = x$" cho đồ thị.** Hiển thị đồng thời $y = a^x$, $y = \log_a x$ và đường phân giác nét đứt $y = x$ trên cùng một khung đồ thị có thanh trượt cơ số $a \in (0,1; 4)$ (nhảy qua $a = 1$). Học sinh kéo $a$ từ $2$ xuống $0,5$ sẽ tự khám phá ra ngay tại sao chiều bất đẳng thức đảo ngược và tại sao đường tiệm cận ngang $y = 0$ biến thành tiệm cận đứng $x = 0$.
-3. **Sơ đồ 3 bước chống sai dấu bất phương trình lôgarit.**
-   - Bước 1 (Bắt buộc trước mọi biến đổi): Khóa ĐKXĐ của tất cả biểu thức trong $\log$.
-   - Bước 2 (Kiểm tra cơ số $a$): Tô xanh nếu $a > 1$ (giữ chiều), tô đỏ nếu $0 < a < 1$ (đảo chiều).
-   - Bước 3 (Hợp và giao): Giữ nghiệm biên nếu là bất phương trình tích có dấu bằng, sau đó giao với ĐKXĐ.
-4. **Thẻ mô hình thực tế liên môn.** Gom 5 công thức thực tế kinh điển (Lãi kép $P(1+r)^n$, Lãi kép liên tục $Pe^{rt}$, Phóng xạ $m_0 2^{-t/T}$, pH $= -\log[\text{H}^+]$, Richter $M = \log\frac{A}{A_0}$, Decibel $L = 10\log\frac{I}{I_0}$) thành một bảng tra cứu thống nhất nêu rõ đơn vị của từng biến.
+2. **Trực quan hóa đối xứng gương qua $y = x$:** Hiển thị đồng thời $y = a^x$, $y = \log_a x$ và đường phân giác nét đứt $y = x$ trên cùng khung đồ thị có thanh trượt cơ số $a \in (0{,}1; 4)$ (bỏ qua $a = 1$). Khi học sinh kéo $a$ từ $2$ xuống $0{,}5$, chiều đơn điệu lật ngược và tiệm cận ngang $y = 0$ đổi vai sang tiệm cận đứng $x = 0$.
+3. **Sơ đồ 3 bước giải bất phương trình lôgarit:** Khóa ĐKXĐ biểu thức trong $\log$ $\to$ Phân màu cơ số $a > 1$ (giữ chiều) hoặc $0 < a < 1$ (đảo chiều) $\to$ Giữ nghiệm biên nếu có dấu bằng rồi giao với ĐKXĐ.
+4. **Thẻ tra cứu mô hình thực tế liên môn:** Gom 6 công thức kinh điển ($P(1+r)^n$, $Pe^{rt}$, $m_0 2^{-t/T}$, $\text{pH} = -\log[\text{H}^+]$, Richter $M = \log\frac{A}{A_0}$, Decibel $L = 10\log\frac{I}{I_0}$) vào cùng một bảng ghi rõ đơn vị từng đại lượng.
 
-## 6. Các khối Markdown Render cần hỗ trợ
+### Khối Markdown và tương tác cần hỗ trợ
 
-### 6.1. Đã có sẵn trong Ahademy và giới hạn thực tế
+- **Đã có sẵn và giới hạn thực tế trong mã nguồn (`StemMarkdownRenderer.tsx`):**
+  - Đã hỗ trợ `\log`, `\ln`, `\exp`, `\log_{a}{x}`, `a^{\frac{m}{n}}`, `\begin{cases}`, cùng `math-2d` vẽ tĩnh `exp(x)`, `ln(x)`, `log(x)`, `2^x`.
+  - Giới hạn: `tokenizeMathExpression` chỉ nhận `log(x)` cơ số $10$ và `ln(x)` cơ số $e$, chưa hỗ trợ trực tiếp `log_a(x)` (phải viết `ln(x)/ln(a)`), chưa vẽ tiệm cận đứng $x = 0$ hay đường đối xứng nét đứt $y = x$. `ParameterSandboxManipulative` hiện chỉ mô phỏng hàm tuyến tính $y = kx$, chưa làm phòng thí nghiệm kéo thanh trượt cơ số $a$. Ngoài ra còn thiếu khối trục xét dấu 1D (`sign-chart`).
 
-- `StemMarkdownRenderer` hỗ trợ `\log`, `\ln`, `\exp`, chỉ số dưới cơ số `\log_{a}{x}`, số mũ phân số `a^{\frac{m}{n}}`, và dấu ngoặc nhọn hệ điều kiện `\begin{cases}`.
-- `math-2d` đã hỗ trợ vẽ `exp(x)`, `ln(x)`, `log(x)` (cơ số 10) và `2^x`.
-
-**Giới hạn thực tế phát hiện trong mã nguồn hiện tại (`StemMarkdownRenderer.tsx`):**
-- Hàm `tokenizeMathExpression` chỉ nhận `log(x)` là cơ số $10$ (`Math.log10`) và `ln(x)` là cơ số $e$ (`Math.log`). Nó **không hỗ trợ lôgarit cơ số tùy ý** `log_a(x)` trực tiếp (tác giả phải viết lách `ln(x)/ln(a)`), và chưa vẽ được đường tiệm cận đứng $x = 0$ hay đường đối xứng nét đứt $y = x$ kèm điểm cắt $(0; 1)$ và $(1; 0)$.
-- `ParameterSandboxManipulative` chỉ cho phép mô phỏng hàm tuyến tính $y = k \cdot x$, hoàn toàn **không thể làm phòng thí nghiệm kéo thanh trượt cơ số $a$** để thấy đồ thị $y = a^x$ và $y = \log_a x$ lật từ đồng biến ($a > 1$) sang nghịch biến ($0 < a < 1$).
-- Chưa có khối **trục xét dấu 1D (Sign Chart)** để minh họa bước xét dấu bất phương trình tích và đánh dấu chấm đặc tại nghiệm biên $x = 9$ như trong Cách 2 của Mục 3.
-
-### 6.2. Cần xây mới hoặc nâng cấp kèm đặc tả cú pháp
-
-1. **Nâng cấp `math-2d` thêm thanh trượt cơ số $a$, đường tham chiếu nét đứt (`y = x`, `x = 1`, `y = 1`) và điểm giao đặc biệt.**
+- **Đặc tả nâng cấp `math-2d` (thêm thanh trượt cơ số $a$, đường tham chiếu nét đứt, điểm giao đặc biệt):**
 
 ````markdown
 ```math-2d
@@ -239,8 +474,7 @@ Tổng số giá trị nguyên là $4$. Thời gian thao tác dưới 25 giây.
 ```
 ````
 
-2. **Khối mới `sign-chart` (Trục xét dấu bất phương trình và bảng xét dấu).**
-   Dùng chung cho bất phương trình mũ lôgarit (Chương 6), xét dấu đạo hàm (Chương 7) và khảo sát hàm số lớp 12.
+- **Đặc tả khối mới `sign-chart` (dùng chung cho Chương 6, Chương 7 và Toán 12):**
 
 ````markdown
 ```sign-chart
@@ -264,43 +498,26 @@ Tổng số giá trị nguyên là $4$. Thời gian thao tác dưới 25 giây.
 ```
 ````
 
-3. **Khối mới `InteractiveLabBlock`: `ExpLogInverseLab`.**
-   Cho phép học sinh nhập hoặc kéo tham số cơ số $a$, chọn thang đo tuyến tính hoặc logarit (decibel, pH, Richter) để thấy mỗi khi đại lượng thực tế nhân lên $10$ lần thì giá trị $\log_{10}$ chỉ tăng đúng $1$ đơn vị.
+- **Khối mới `InteractiveLabBlock`: `ExpLogInverseLab`:** Cho phép kéo cơ số $a$, chuyển đổi thang đo tuyến tính với thang logarit (pH, decibel, Richter) để thấy mỗi khi đại lượng thực tế nhân $10$ lần thì giá trị $\log_{10}$ tăng đúng $1$ đơn vị.
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT, Đại học và ĐGNL
+### Liên kết đề thi chuẩn hóa và khung sinh bài tập tương tự
 
-### Cơ chế sinh bài tập tương tự
-
-- **Các bộ biến thể trọng tâm cho Chương 6:**
-  - Biến thể bẫy cơ số $0 < a < 1$: tạo cặp bài giống hệt nhau, chỉ đổi $\log_2 \to \log_{\frac{1}{2}}$ và $2^x \to \left(\frac{1}{2}\right)^x$ để học sinh tự đối chiếu chiều bất đẳng thức.
-  - Biến thể bẫy nghiệm biên: từ $(4^x - 5\cdot 2^{x+1} + 16)\sqrt{2 - \log_3 x} \le 0$, tạo biến thể đổi dấu $\le 0$ thành $< 0$ (`whatIfTwist`, khi đó nghiệm $x = 9$ và $x = 1, 3$ đều bị loại, chỉ còn duy nhất $x = 2$!).
-  - Biến thể đa lĩnh vực trên cùng cấu trúc mũ: một mẫu công thức $y(t) = y_0 \cdot k^{t/T}$ sinh ra 4 bối cảnh khác nhau (Carbon-14 khảo cổ, thuốc đào thải trong máu, lãi suất ngân hàng, suy giảm cường độ ánh sáng qua lớp nước).
-
-### Liên kết đề thi chuẩn hóa
+- **Các bộ biến thể trọng tâm:**
+  - Bộ biến thể cơ số $0 < a < 1$: tạo cặp bài giống nhau chỉ đổi $\log_2 \to \log_{1/2}$ và $2^x \to (1/2)^x$ để học sinh tự đối chiếu chiều.
+  - Bộ biến thể nghiệm biên (`whatIfTwist`): đổi dấu $\le 0$ thành $< 0$ trong bất phương trình Ví dụ 3 Dạng 4 (lúc đó $x = 1, 3, 9$ đều bị loại, chỉ còn duy nhất $x = 2$).
+  - Bộ biến thể đa lĩnh vực trên cùng mẫu $y(t) = y_0 \cdot k^{t/T}$: sinh 4 bối cảnh Carbon-14, đào thải thuốc trong máu, lãi suất ngân hàng, suy giảm cường độ ánh sáng qua lớp nước.
 
 | Kỳ thi | Dạng xuất hiện điển hình | Tỷ trọng và độ khó |
 | --- | --- | --- |
-| Tốt nghiệp THPT (từ 2025) | Phần I gần như luôn có 1 đến 2 câu (tập nghiệm bất phương trình mũ/lôgarit, rút gọn biểu thức, đồ thị); Phần II và Phần III cực kỳ chuộng bài toán thực tiễn (phóng xạ, lãi kép, mức cường độ âm, làm nguội Newton) và đếm nghiệm nguyên. | 8% đến 12% (một trong những chương có tỷ suất điểm cao nhất toàn bậc THPT). |
-| HSA (ĐHQG Hà Nội) | Hỏi nhiều câu điền đáp án số nghiệm nguyên của bất phương trình mũ lôgarit, tính tổng nghiệm phương trình mũ bậc hai, và giải mô hình tăng trưởng vi khuẩn. | 10% đến 12% (mức TH đến VDC). |
-| V-ACT (ĐHQG TP.HCM) | Xuất hiện đều đặn cả dạng biến đổi đại số lôgarit lẫn bài toán thực tế pH, động đất Richter và lãi suất ngân hàng. | 8% đến 10% (mức NB đến VD). |
-| TSA (ĐH Bách khoa Hà Nội) | Hay kiểm tra bài toán suy luận từ đồ thị $y = a^x, y = \log_b x$, bất phương trình tích chứa tham số $m$, và mô hình hóa kỹ thuật (mạch nạp tụ $u(t) = U_0(1 - e^{-t/\tau})$). | 10% đến 12% (mức TH đến VDC). |
+| Tốt nghiệp THPT (từ 2025) | Phần I gần như luôn có 1 đến 2 câu (tập nghiệm bất phương trình, rút gọn biểu thức, đồ thị); Phần II và Phần III cực kỳ chuộng bài toán thực tế (phóng xạ, lãi kép, decibel, làm nguội Newton) và đếm nghiệm nguyên. | 8% đến 12% (chương có tỷ suất điểm cao nhất bậc THPT). |
+| ĐGNL HSA | Hỏi nhiều câu điền đáp án số nghiệm nguyên bất phương trình mũ lôgarit, tổng nghiệm phương trình mũ bậc hai, mô hình tăng trưởng vi khuẩn. | 10% đến 12% (TH đến VDC). |
+| ĐGNL V-ACT | Xuất hiện đều đặn cả biến đổi đại số lôgarit lẫn bài toán thực tế pH, Richter và lãi suất ngân hàng. | 8% đến 10% (NB đến VD). |
+| ĐGTD TSA | Kiểm tra suy luận từ đồ thị $y = a^x, y = \log_b x$, bất phương trình tích chứa tham số $m$, và mô hình kỹ thuật (mạch nạp tụ $u(t) = U_0(1 - e^{-t/\tau})$). | 10% đến 12% (TH đến VDC). |
 
-## 8. Những điểm có thể đang bỏ sót
+### Điểm mù kỹ thuật, UX và liên môn cần lưu ý
 
-### Sư phạm và nhận thức
-
-- **Học sinh thuộc công thức nhưng "mù ước lượng" giá trị lôgarit.** Nhiều học sinh không ước lượng nhanh được $\log_2 10 \approx 3,32$ hay $\ln 10 \approx 2,3$, dẫn đến bất lực khi cần kiểm tra xem nghiệm có nằm trong miền $(0; 9]$ hay không. Nên chèn một bài luyện phản xạ nhanh 2 phút: "Kẹp $\log_2 15$ giữa hai số nguyên liên tiếp ($3 < \log_2 15 < 4$ vì $8 < 15 < 16$)".
-- **Nhầm lẫn giữa $\log_a(x + y)$ và $\log_a x + \log_a y$.** Giống lỗi $\sin(a + b)$ ở Chương 1, học sinh hay tách tổng bên trong dấu lôgarit thành tổng hai lôgarit. Cần đặt phản ví dụ ngay đầu Bài 19 ($\log_2(2 + 2) = 2$, còn $\log_2 2 + \log_2 2 = 2$ là trường hợp trùng hợp duy nhất! Phải lấy $\log_2(4 + 4) = 3 \neq \log_2 4 + \log_2 4 = 4$ để phá bỏ ảo giác).
-
-### UX và hiển thị di động
-
-- **Hiển thị chỉ số cơ số phân số của lôgarit trên màn hình nhỏ.** Khi viết $\log_{\frac{1}{2}}(x^2 - 3x + 2)$ bằng `StemMarkdownRenderer`, phân số nằm trong `<sub>` (`text-[0.72em]`) lồng thêm `\frac` (`text-[0.88em]`) khiến số $1$ và $2$ co lại còn khoảng $0,63\text{em}$, rất khó đọc trên màn hình điện thoại. Cần quy định `min-font-size` hoặc viết dạng $\log_{1/2}$ hoặc $\log_{0,5}$ trong inline math cho mobile dễ đọc.
-
-### Kỹ thuật dữ liệu và chấm điểm
-
-- **Chuẩn hóa cách viết "lôgarit" và "logarit" trong tìm kiếm.** `normalizeConceptSearchToken` trong `packages/domain/src/curriculum.ts` đã bỏ dấu tiếng Việt tốt (`lôgarit` $\to$ `logarit`), nên tìm kiếm khớp cả hai cách gõ. Tuy nhiên trong toàn bộ nội dung bài học chính khóa, cần thống nhất một cách viết chuẩn SGK GDPT 2018 là **lôgarit** (không lẫn lộn giữa "logarit", "lôgarit" và "lô-ga-rit" trong cùng một trang).
-- **Bài toán thực tế làm tròn lên hay làm tròn gần nhất.** Ở các câu Phần III về lãi kép và phóng xạ, đề phải ghi rõ một trong hai chỉ dẫn: "làm tròn đến hàng phần chục" hoặc "sau ít nhất bao nhiêu năm nguyên". Hệ thống chấm `ShortResponseQuestion` cần gắn cờ phân biệt kiểu làm tròn để phần giải thích chỉ ra đúng lỗi sai khi học sinh làm tròn xuống $7$ thay vì làm tròn lên $8$.
-
-### Liên môn và cầu nối kiến thức
-
-- **Liên kết 3 môn Toán 11, Hóa 11 và Vật lí 12.** Thang đo $\text{pH} = -\log[\text{H}^+]$ được học ngay ở Chương 1 Hóa học 11 (Cân bằng trong dung dịch nước), **trước** cả khi học sinh học Bài Lôgarit ở Học kỳ 2 Toán 11! Ahademy có cơ hội tạo điểm nhấn vượt trội bằng cách gắn thẻ "Góc giải cứu Hóa 11: Hiểu nhanh phép tính $-\log[\text{H}^+]$ trong 3 phút" kết nối ngược sang Hóa học 11, và kết nối xuôi sang Vật lí 12 (Phóng xạ hạt nhân).
+1. **Ước lượng giá trị lôgarit:** Học sinh hay thuộc công thức nhưng không ước lượng nhanh được $\log_2 15 \in (3; 4)$ hay $\ln 10 \approx 2{,}3$, dẫn đến lúng túng khi chặn nghiệm trên miền $(0; 9]$. Cần bài tập khởi động 2 phút kẹp lôgarit giữa hai số nguyên liên tiếp.
+2. **Phản ví dụ chống tách $\log_a(x + y)$:** Không dùng $\log_2(2 + 2)$ làm phản ví dụ vì $2 + 2 = 2 \cdot 2$ dễ gây hiểu nhầm; dùng $\log_2(4 + 4) = 3 \neq \log_2 4 + \log_2 4 = 4$.
+3. **Cơ số phân số trên mobile 375px:** `<sub>` (`0.72em`) lồng `\frac` (`0.88em`) làm chữ bị co còn khoảng `0.63em`; cần quy định `min-font-size` hoặc ưu tiên viết $\log_{1/2}$ hay $\log_{0,5}$ trong inline math.
+4. **Chuẩn hóa từ vựng và làm tròn chấm điểm:** Nội dung chính khóa thống nhất viết **lôgarit** (trình tìm kiếm đã hỗ trợ cả `logarit`). Các câu `ShortResponseQuestion` về lãi kép và phóng xạ cần gắn cờ phân biệt kiểu làm tròn gần nhất hay làm tròn lên số kỳ nguyên.
+5. **Cầu nối ngược sang Hóa học 11:** Công thức $\text{pH} = -\log[\text{H}^+]$ được học ở Chương 1 Hóa 11 *trước* khi học sinh học Bài Lôgarit ở Học kỳ 2 Toán 11, nên cần thẻ hỗ trợ liên môn sớm cho Hóa 11 và cầu nối xuôi sang Vật lí 12 (Phóng xạ).

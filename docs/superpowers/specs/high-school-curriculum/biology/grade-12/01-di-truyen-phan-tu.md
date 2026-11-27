@@ -23,176 +23,458 @@ unlocks:
   - bio-12-05
 ---
 
-# Di truyền phân tử
+# Chương 1: Di truyền phân tử
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Mật mã sự sống thực ra rất có trật tự
 
-### Trực giác cốt lõi và giải thích đơn giản
+Nếu mở đầu sách Sinh học 12 em thấy hàng loạt thuật ngữ như tái bản DNA, đoạn Okazaki, phiên mã ngược, codon, Operon Lac hay đột biến dịch khung xuất hiện cùng lúc, cảm giác hơi ngợp là điều hoàn toàn tự nhiên. Tin vui là toàn bộ Chương 1 không đòi hỏi em phải học thuộc lòng rời rạc từng chi tiết. Mọi cơ chế trong tế bào đều vận hành theo một dây chuyền cực kỳ hợp lý, giống hệt cách một nhà bếp lớn bảo quản và sử dụng công thức nấu ăn.
 
-Di truyền phân tử giải thích cách tế bào lưu trữ, sao chép, đọc và điều chỉnh bản thiết kế sự sống ở cấp độ phân tử. Nếu coi DNA là cuốn sách công thức gốc cất trong thư viện (nhân tế bào), tái bản DNA là quá trình photocopy cả cuốn sách trước khi mở thêm chi nhánh mới (phân bào). Phiên mã là việc chép riêng một công thức ra tờ giấy nháp (mRNA) để mang vào nhà bếp (tế bào chất). Dịch mã là quá trình đầu bếp (ribosome) đọc từng cụm 3 chữ cái (codon) trên tờ giấy nháp và ghép từng nguyên liệu (amino acid) thành món ăn hoàn chỉnh (chuỗi polypeptide).
+Hãy thử hình dung dây chuyền đó qua ba hình ảnh quen thuộc:
 
-Điểm quyết định để học sinh không học vẹt là nắm chặt hai quy tắc vật lí hóa học chi phối toàn bộ chương. Quy tắc thứ nhất là tính đối song và chiều tổng hợp bắt buộc: mọi enzyme tổng hợp nucleic acid (DNA polymerase, RNA polymerase, enzyme phiên mã ngược) chỉ gắn nucleotide mới vào đầu $3'\text{-OH}$ tự do, nên mạch mới luôn kéo dài theo chiều $5' \to 3'$ và mạch khuôn luôn được đọc theo chiều $3' \to 5'$. Quy tắc thứ hai là nguyên tắc bổ sung ($A$ liên kết $T$ hoặc $U$ bằng 2 liên kết hydrogen, $G$ liên kết $C$ bằng 3 liên kết hydrogen) quyết định tính chính xác của truyền đạt thông tin lẫn cơ chế phát sinh đột biến điểm.
+- **DNA giống như cuốn sách công thức gốc cất trong thư viện (nhân tế bào).** Cuốn sách này quá quý nên không bao giờ được mang ra khỏi thư viện. Trước khi tế bào phân chia thành hai tế bào mới, nó phải photocopy toàn bộ cuốn sách gốc thành hai bản giống hệt nhau (gọi là **tái bản DNA**).
+- **mRNA giống như tờ giấy nháp chép lại đúng một món ăn.** Khi cần nấu món protein nào, tế bào chép riêng công thức của gene đó ra một bản sao tạm thời (gọi là **phiên mã**) rồi mang ra nhà bếp (tế bào chất). Tại đây, đầu bếp (ribosome) đọc từng cụm 3 chữ cái (codon) trên tờ giấy nháp để gắp đúng từng nguyên liệu (amino acid) ghép thành chuỗi polypeptide (gọi là **dịch mã**).
+- **Điều hòa biểu hiện gene giống như công tắc bật tắt bếp.** Vi khuẩn *E. coli* không ngu gì nấu sẵn enzyme tiêu hóa đường lactose khi xung quanh chẳng có giọt lactose nào. Chỉ khi thức ăn lactose xuất hiện, công tắc Operon Lac mới bật lên để tiết kiệm năng lượng.
 
-### Móc nối thực tiễn
+Điều tuyệt vời nhất của chương này là chỉ cần nắm chắc đúng hai quy tắc nền: mọi enzyme tổng hợp nucleic acid luôn kéo dài mạch mới theo chiều $5' \to 3'$ (đọc mạch khuôn theo chiều $3' \to 5'$), và các nucleotide luôn bắt cặp bổ sung ($A$ với $T$ hoặc $U$ bằng $2$ liên kết hydrogen; $G$ với $C$ bằng $3$ liên kết hydrogen). Hiểu hai quy tắc này, em sẽ tự suy ra được mọi câu hỏi từ xét nghiệm RT-PCR chẩn đoán virus, bệnh hồng cầu hình liềm cho đến công nghệ tạo insulin tái tổ hợp.
 
-Ba ứng dụng trực tiếp kéo học sinh vào bài học ngay từ đầu. Thứ nhất là xét nghiệm RT-PCR chẩn đoán virus mang hệ gene RNA (như SARS-CoV-2 hoặc HIV), nơi enzyme phiên mã ngược chuyển RNA thành cDNA trước khi khuếch đại nhiệt. Thứ hai là cơ chế bệnh thiếu máu hồng cầu hình liềm ở người, khi chỉ một cặp nucleotide tại codon thứ 6 của gene $\beta$-globin bị thay thế ($GAG \to GUG$ trên mRNA) làm glutamic acid biến thành valine, khiến phân tử hemoglobin kết tụ ở điều kiện thiếu oxygen. Thứ ba là sản xuất insulin tái tổ hợp trên vi khuẩn *E. coli* bằng kỹ thuật DNA tái tổ hợp, giúp bệnh nhân đái tháo đường có nguồn thuốc ổn định thay vì chiết tách từ tụy lợn, bò.
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Cả ba bộ sách GDPT 2018 đều thống nhất dùng ký hiệu quốc tế (`DNA`, `RNA`, `A-T-G-C`, `lacI`), giảm tải bài tập cộng trừ cơ học cũ và tăng mạnh đọc hiểu thí nghiệm phân tử:
 
-### Khác biệt giữa 3 bộ sách giáo khoa GDPT 2018
-
-| Nội dung | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Ký hiệu các gene trong Operon Lac | Dùng `lacI` (gene điều hòa), `P`, `O`, `lacZ`, `lacY`, `lacA`. Nhấn mạnh vị trí `lacI` nằm ngoài operon. | Dùng `lacI`, `P`, `O`, `lacZ`, `lacY`, `lacA`. Bổ sung thí nghiệm đột biến của Jacob và Monod để học sinh tự suy luận chức năng từng vùng. | Dùng `lacI`, `P`, `O`, `lacZ`, `lacY`, `lacA`. Tách riêng mục ý nghĩa điều hòa biểu hiện gene ở sinh vật nhân sơ và nhân thực. |
-| Phiên mã ngược | Trình bày thành một mục rõ trong bài biểu hiện thông tin di truyền, gắn với retrovirus và enzyme telomerase. | Trình bày ngắn trong sơ đồ dòng thông tin di truyền trung tâm mở rộng và liên hệ ứng dụng tạo cDNA. | Trình bày cùng cơ chế phiên mã, nhấn mạnh chiều tổng hợp cDNA $5' \to 3'$ từ khuôn RNA $3' \to 5'$. |
-| Hệ gene (genome) và Công nghệ DNA tái tổ hợp | Tách rõ bài Hệ gene, đột biến gene và công nghệ gene. Đề cập chi tiết dự án Hệ gene người (HGP) và ứng dụng chỉnh sửa gene. | Lồng ghép hệ gene vào bài DNA và cơ chế tái bản. Có sơ đồ từng bước tách chiết plasmid và biến nạp vào vi khuẩn nhận. | Đặt Công nghệ DNA tái tổ hợp thành chủ đề ứng dụng gắn với thực vật biến đổi gene (lúa gạo vàng, bông Bt) và động vật chuyển gene. |
-| Định hướng tính toán phân tử | Giảm mạnh bài tập cộng trừ thuần túy chiều dài, khối lượng DNA. Tăng bài tập đọc trình tự $3'-5'$, bảng mã di truyền và số liệu thí nghiệm. | Tương đồng KNTT, bổ sung bài tập dự đoán hậu quả đột biến dịch khung và thí nghiệm Meselson-Stahl. | Giữ một số công thức tỷ lệ cơ bản ($A+G = 50\%$, số liên kết hydrogen) để hỗ trợ đọc hiểu cấu trúc DNA. |
-
-### Mục tiêu năng lực học sinh cần đạt
-
-1. Giải thích được cấu trúc mạch kép đối song của DNA và chứng minh được tại sao DNA thực hiện tốt chức năng lưu trữ, bảo quản và truyền đạt thông tin di truyền.
-2. Xác định chính xác mạch khuôn, mạch mã hóa, chiều tổng hợp mạch dẫn đầu, đoạn Okazaki, mRNA, anticodon tRNA và trình tự amino acid từ một đoạn trình tự DNA cho trước kèm bảng mã di truyền.
-3. Dự đoán được trạng thái bật hoặc tắt của Operon Lac trong mọi tổ hợp môi trường (có hoặc không có lactose) và đột biến (ở `lacI`, `P`, `O`, `lacZ`, `lacY`, `lacA`).
-4. Phân tích được hậu quả ở mức mRNA và chuỗi polypeptide của 4 loại đột biến điểm (đồng nghĩa, sai nghĩa, vô nghĩa, dịch khung), đồng thời giải thích được cơ chế phát sinh đột biến do 5-BU và base dạng hiếm.
-5. Phân tích được quy trình tạo DNA tái tổ hợp (enzyme cắt giới hạn, enzyme nối ligase, thể truyền plasmid) và đọc được kết quả điện di gel hoặc thí nghiệm đánh dấu đồng vị phóng xạ ($^{15}\text{N}/^{14}\text{N}$).
+- **Kết nối tri thức (KNTT):** Dùng `lacI` (gene điều hòa nằm ngoài operon), `P`, `O`, `lacZ`, `lacY`, `lacA`. Tách rõ mục phiên mã ngược (gắn với retrovirus và telomerase) và bài Hệ gene, đột biến gene, công nghệ DNA tái tổ hợp (dự án Hệ gene người HGP, chỉnh sửa gene).
+- **Chân trời sáng tạo (CTST):** Bổ sung thí nghiệm đột biến Operon Lac của Jacob và Monod để học sinh tự suy luận chức năng từng vùng; lồng ghép hệ gene vào bài tái bản DNA kèm quy trình tách plasmid, biến nạp và thí nghiệm Meselson-Stahl.
+- **Cánh diều (CD):** Nhấn mạnh chiều tổng hợp cDNA $5' \to 3'$ từ khuôn RNA $3' \to 5'$, tách rõ ý nghĩa điều hòa biểu hiện gene ở nhân sơ và nhân thực, gắn công nghệ DNA tái tổ hợp với cây trồng, vật nuôi biến đổi gene (lúa gạo vàng, bông Bt) và giữ các công thức tỷ lệ $N, H$ cơ bản để hỗ trợ đọc cấu trúc DNA.
+::
 
 ---
 
-## 2. Cây phân dạng bài tập đầy đủ
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Dạng 1. Cấu trúc DNA, gene, hệ gene và thí nghiệm chứng minh tái bản bán bảo toàn
+Ở mỗi thẻ dạng bài bên dưới, em hãy đọc kỹ phần **Hiểu gốc vấn đề** trước để nắm mạch suy luận tự nhiên, rồi đi từ Ví dụ 1 (khởi động nhẹ nhàng) tới Ví dụ 3 (mức độ đề thi thật). Làm chậm và chắc ở bước đầu sẽ giúp em xử lý rất gọn các câu Đúng/Sai thực nghiệm trong đề THPT từ 2025 và ĐGNL.
 
-- **Dạng con 1.1. Tính tỷ lệ nucleotide, liên kết hydrogen và liên kết phosphodiester trên phân tử DNA (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Đề cho tổng số nucleotide $N$, chiều dài $L$ (tính bằng Å hoặc nm), tỷ lệ phần trăm một loại nucleotide hoặc tỷ số $(A+T)/(G+C)$ trên cả phân tử hay trên một mạch đơn.
-  - Công thức lõi: $N = 2A + 2G$, $\%A + \%G = 50\%$, $H = 2A + 3G$, $A_1 = T_2$, $T_1 = A_2$, $G_1 = C_2$, $C_1 = G_2$, $A = T = A_1 + A_2$. Lưu ý nhiệt độ nóng chảy $T_m$ tỷ lệ thuận với tỷ lệ cặp $G-C$.
-- **Dạng con 1.2. Đếm số mạch, số phân tử DNA và phân bố đồng vị $^{15}\text{N}/^{14}\text{N}$ qua $k$ lần tái bản (Mức độ TH, VD)**
-  - Dấu hiệu nhận biết: Thí nghiệm Meselson-Stahl chuyển vi khuẩn từ môi trường $^{15}\text{N}$ sang $^{14}\text{N}$ (hoặc ngược lại) trong $k$ thế hệ rồi ly tâm theo gradient tỷ trọng CsCl.
-  - Công thức lõi: Từ $a$ phân tử DNA mẹ đánh dấu $^{15}\text{N}$ tái bản $k$ lần trong $^{14}\text{N}$ tạo $a \cdot 2^k$ phân tử DNA con, trong đó luôn có đúng $2a$ phân tử lai ($^{15}\text{N}/^{14}\text{N}$) và $a(2^k - 2)$ phân tử nhẹ hoàn toàn ($^{14}\text{N}/^{14}\text{N}$).
-- **Dạng con 1.3. Cơ chế tái bản tại chạc chữ Y, mạch dẫn đầu, mạch theo sau và số đoạn mồi RNA (Mức độ VD, VDC)**
-  - Dấu hiệu nhận biết: Sơ đồ 1 đơn vị tái bản (2 chạc chữ Y hướng ngược nhau), yêu cầu xác định đầu $3'$, $5'$, chiều trượt của DNA polymerase hoặc đếm tổng số đoạn mồi RNA cần tổng hợp.
-  - Nguyên lý lõi: Mỗi đơn vị tái bản có 2 chạc chữ Y đối xứng. Tổng số đoạn mồi trong 1 đơn vị tái bản bằng tổng số đoạn Okazaki cộng thêm 2 (cho 2 mạch dẫn đầu). Với $m$ đơn vị tái bản và $k$ lần nhân đôi, số đoạn mồi ở lần tái bản thứ $i$ cần tính theo số phân tử tham gia tại lần đó.
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Cấu trúc DNA và thí nghiệm tái bản bán bảo toàn" badge="3 ví dụ"}
 
-### Dạng 2. Phiên mã, phiên mã ngược, mã di truyền và dịch mã
+### Hiểu gốc vấn đề
 
-- **Dạng con 2.1. Xác định trình tự mRNA, anticodon tRNA và chuỗi polypeptide từ bảng mã di truyền (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Đề cho một đoạn mạch DNA kèm nhãn chiều ($3' \to 5'$ hoặc $5' \to 3'$) cùng bảng codon $5' \to 3'$.
-  - Nguyên lý lõi: Đọc khuôn $3' \to 5'$ để viết mRNA $5' \to 3'$. Chỉ bắt đầu dịch từ codon mở đầu `5'-AUG-3'` đầu tiên đúng khung đọc và dừng ngay khi gặp `5'-UAA-3'`, `5'-UAG-3'` hoặc `5'-UGA-3'`.
-- **Dạng con 2.2. Định lượng phiên mã, dịch mã và hoạt động của polyribosome (Mức độ TH, VD)**
-  - Dấu hiệu nhận biết: Đề cho số lần phiên mã $k$, số ribosome trượt qua một phân tử mRNA, chiều dài vùng mã hóa (không chứa intron ở nhân sơ hoặc đã cắt intron ở nhân thực).
-  - Công thức lõi: Một chuỗi polypeptide mới tổng hợp có $\frac{rN}{3} - 1$ amino acid (đã trừ bộ ba kết thúc); một phân tử protein hoàn chỉnh (cắt bỏ Met mở đầu) có $\frac{rN}{3} - 2$ amino acid. Số lượt tRNA mang amino acid đến ribosome bằng số amino acid cung cấp cho chuỗi mới tổng hợp ($\frac{rN}{3} - 1$).
-- **Dạng con 2.3. Phiên mã ngược và xử lý tiền mRNA ở sinh vật nhân thực (Mức độ VD)**
-  - Dấu hiệu nhận biết: Bài toán về exon, intron, cắt nối thay thế (alternative splicing) tạo nhiều loại protein từ một gene, hoặc so sánh chiều dài gene phân mảnh ở nhân thực với cDNA tổng hợp từ mRNA trưởng thành.
-  - Nguyên lý lõi: cDNA tổng hợp bằng phiên mã ngược từ mRNA trưởng thành không chứa intron và không chứa vùng điều hòa promoter của gene gốc, do đó có thể gắn trực tiếp vào plasmid để biểu hiện trong vi khuẩn *E. coli*.
+Phân tử DNA mạch kép gồm hai mạch polynucleotide chạy ngược chiều nhau (một mạch $5' \to 3'$, mạch kia $3' \to 5'$) và dính với nhau qua các bậc thang base nitơ theo cặp $A=T$ ($2$ liên kết hydrogen) và $G \equiv C$ ($3$ liên kết hydrogen). Vì mỗi nucleotide dài $3{,}4\text{ \AA}$ (tức $0{,}34\text{ nm}$), nên chiều dài $L$ của đoạn DNA mạch kép chính là độ dài của một mạch: $L = \frac{N}{2} \cdot 3{,}4\text{ \AA}$. Từ quy tắc $A = T$ và $G = C$, tổng số nucleotide luôn là $N = 2A + 2G$ và tổng liên kết hydrogen là $H = 2A + 3G$. Cặp $G-C$ bền nhiệt hơn cặp $A-T$ vì có nhiều hơn $1$ liên kết hydrogen.
 
-### Dạng 3. Điều hòa biểu hiện gene ở Operon Lac
+Khi tế bào tái bản DNA theo nguyên tắc **bán bảo toàn**, hai mạch cũ tách ra làm khuôn để mỗi mạch đắp thêm một mạch mới. Hình dung $a$ phân tử DNA mẹ toàn mạch nặng $^{15}\text{N}$ giống như $a$ cặp găng tay màu đỏ ($2a$ chiếc găng đỏ). Cho tái bản $k$ lần trong môi trường chỉ có $^{14}\text{N}$ (găng trắng), tổng số cặp găng tạo thành là $a \cdot 2^k$. Nhưng số chiếc găng đỏ ban đầu không hề biến mất hay sinh thêm, chúng vẫn là $2a$ chiếc và mỗi chiếc bắt cặp với một chiếc găng trắng. Vì vậy luôn có đúng $2a$ phân tử DNA lai ($^{15}\text{N}/^{14}\text{N}$), phần còn lại $a(2^k - 2)$ là phân tử nhẹ hoàn toàn ($^{14}\text{N}/^{14}\text{N}$).
 
-- **Dạng con 3.1. Xác định trạng thái bật hoặc tắt của Operon Lac bình thường theo môi trường (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Môi trường có hoặc không có lactose; hỏi trạng thái protein ức chế, sự bám của RNA polymerase vào promoter P, sự phiên mã của `lacZ`, `lacY`, `lacA`.
-  - Nguyên lý lõi: Gene `lacI` luôn phiên mã và dịch mã tạo protein ức chế bất kể có hay không có lactose. Khi không có lactose, protein ức chế bám vùng O ngăn RNA polymerase trượt qua. Khi có lactose, allolactose (dẫn xuất lactose) gắn vào protein ức chế làm thay đổi cấu hình không gian, giải phóng vùng O.
-- **Dạng con 3.2. Phân tích đột biến tại các vùng của Operon Lac và chủng lưỡng bội một phần (merodiploid) (Mức độ VD, VDC)**
-  - Dấu hiệu nhận biết: Bảng số liệu đo lượng enzyme $\beta$-galactosidase (sản phẩm của `lacZ`) và permease (sản phẩm của `lacY`) ở nhiều chủng đột biến (chủng 1, 2, 3, 4) trong hai điều kiện có và không có lactose.
-  - Nguyên lý lõi: Đột biến mất chức năng `lacI` ($I^-$) hoặc đột biến vùng O làm protein ức chế không bám được ($O^c$) đều gây biểu hiện liên tục (constitutive). Đột biến `lacI` làm mất vị trí gắn lactose ($I^s$) hoặc đột biến hỏng promoter P ($P^-$) làm operon tắt vĩnh viễn. Trong chủng lưỡng bội một phần (có thêm plasmid $F'$), protein từ `lacI` khuếch tán tác động chéo (trans-acting), còn vùng P và O chỉ chi phối các gene nằm cùng phân tử DNA với nó (cis-acting).
+Tại mỗi đơn vị tái bản có $2$ chạc chữ Y mở về hai phía ngược nhau. Vì DNA polymerase chỉ kéo dài mạch mới theo chiều $5' \to 3'$, nên trên mỗi chạc chữ Y có $1$ mạch mới tổng hợp liên tục hướng vào chạc (chỉ cần $1$ đoạn mồi RNA) và $1$ mạch tổng hợp gián đoạn từng đoạn Okazaki hướng ra khỏi chạc (mỗi đoạn Okazaki cần $1$ đoạn mồi RNA riêng).
 
-### Dạng 4. Đột biến gene và cơ chế phát sinh
+#### Ví dụ 1 (Khởi động - Dễ)
 
-- **Dạng con 4.1. Nhận diện dạng đột biến điểm từ biến đổi cấu trúc DNA hoặc chuỗi polypeptide (Mức độ TH, VD)**
-  - Dấu hiệu nhận biết: So sánh tổng số nucleotide, số liên kết hydrogen $\Delta H$ (thay đổi $\pm 1$, $\pm 2$, $\pm 3$ hay $0$) hoặc so sánh trình tự amino acid giữa allele hoang dại và allele đột biến.
-  - Nguyên lý lõi: Thay thế 1 cặp không đổi chiều dài, $\Delta H \in \{-1, 0, +1\}$. Mất hoặc thêm 1 cặp làm đổi chiều dài $\pm 3,4$ Å, $\Delta H \in \{-3, -2, +2, +3\}$ và gây dịch khung toàn bộ codon phía sau vị trí đột biến.
-- **Dạng con 4.2. Cơ chế đột biến do tác nhân hóa học (5-BU) và base dạng hiếm (Mức độ VD)**
-  - Dấu hiệu nhận biết: Gene chịu tác động của 5-bromouracil (5-BU) hoặc xuất hiện guanine dạng hiếm ($G^*$) rồi trải qua $k$ lần tái bản.
-  - Nguyên lý lõi: Lộ trình 5-BU gây thay thế $A-T \to G-C$ qua 3 lần tái bản ($A-T \to A-\text{5BU} \to G-\text{5BU} \to G-C$). Một phân tử DNA có 1 cặp $G^*-C$ tái bản $k$ lần tạo $2^{k-1} - 1$ phân tử DNA đột biến hoàn toàn ($A-T$) và 1 phân tử tiền đột biến nếu $G^*$ chưa đảo dạng (hoặc theo quy ước đề bài về đột biến 1 lần sau 2 lần nhân đôi: $G^*-C \to G^*-T \to A-T$, khi $k \ge 2$ số gene đột biến là $2^{k-1} - 1$).
-- **Dạng con 4.3. So sánh độ dài và tỷ lệ amino acid sau đột biến vô nghĩa hoặc dịch khung kép (Mức độ VDC)**
-  - Dấu hiệu nhận biết: Đề cho đột biến mất 1 cặp và thêm 1 cặp cách nhau vài nucleotide, hoặc đột biến xuất hiện mã kết thúc sớm tại vị trí xác định trên mạch mã hóa.
-  - Nguyên lý lõi: Cặp đột biến mất 1 và thêm 1 gần nhau chỉ làm sai lệch khung đọc trong đoạn nằm giữa hai vị trí đó, phần phía sau trở về khung đọc ban đầu miễn không xuất hiện codon kết thúc sớm trong đoạn giữa.
+**Bài toán.** Một đoạn phân tử DNA mạch kép có chiều dài $510\text{ nm}$ và chứa $900$ nucleotide loại Adenine ($A$). Hãy tính tổng số nucleotide ($N$), số lượng từng loại nucleotide còn lại và tổng số liên kết hydrogen ($H$) của đoạn DNA này.
 
-### Dạng 5. Công nghệ DNA tái tổ hợp và đọc kết quả điện di gel
+**Cùng nghĩ trước khi làm.** Đổi $510\text{ nm}$ ra đơn vị Angstrom ($\text{\AA}$, nhớ $1\text{ nm} = 10\text{ \AA}$), tìm số nucleotide trên một mạch trước rồi nhân đôi.
 
-- **Dạng con 5.1. Đọc bản đồ cắt giới hạn (restriction map) và điện di gel agarose (Mức độ VD, VDC)**
-  - Dấu hiệu nhận biết: Cho plasmid dạng vòng hoặc đoạn DNA thẳng, các vị trí cắt của enzyme *EcoRI*, *BamHI*, *HindIII* và ảnh băng điện di có thang chuẩn kích thước (kb hoặc bp).
-  - Nguyên lý lõi: Đoạn DNA ngắn chạy nhanh hơn về phía cực dương (+). Một phân tử DNA vòng có $n$ vị trí cắt tạo đúng $n$ đoạn thẳng; một phân tử DNA thẳng có $n$ vị trí cắt tạo $n + 1$ đoạn thẳng.
-- **Dạng con 5.2. Phân tích quy trình tạo dòng gene và sàng lọc tế bào mang DNA tái tổ hợp (Mức độ TH, VD)**
-  - Dấu hiệu nhận biết: Thí nghiệm dùng plasmid mang 2 gene kháng kháng sinh (ví dụ $amp^R$ và $tet^R$) và gene `lacZ` (sàng lọc trắng xanh trên môi trường X-gal).
-  - Nguyên lý lõi: Chèn gene ngoại lai vào giữa vùng mã hóa của $tet^R$ làm mất hoạt tính kháng tetracycline nhưng giữ nguyên kháng ampicillin. Khuẩn lạc mang DNA tái tổ hợp sẽ sống được trên đĩa ampicillin nhưng chết trên đĩa tetracycline.
+:::step-walkthrough
+::step{number="1" title="Tính tổng số nucleotide N từ chiều dài"}
+Đổi $L = 510\text{ nm} = 5100\text{ \AA}$. Số cặp nucleotide của đoạn DNA là $\frac{5100}{3{,}4} = 1500$ cặp.
+Suy ra tổng số nucleotide trên cả hai mạch là $N = 1500 \times 2 = 3000$ nucleotide.
+::
+::step{number="2" title="Tìm số lượng từng loại nucleotide và số liên kết hydrogen"}
+Theo nguyên tắc bổ sung, $T = A = 900$.
+Vì $A + G = \frac{N}{2} = 1500$, ta có $G = C = 1500 - 900 = 600$.
+Tổng số liên kết hydrogen là $H = 2A + 3G = 2(900) + 3(600) = 3600$ liên kết.
+::
+:::
 
----
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+**Bài toán.** Trong thí nghiệm tương tự Meselson và Stahl, người ta lấy $2$ phân tử DNA vùng nhân của vi khuẩn *E. coli* chứa hoàn toàn đồng vị nặng $^{15}\text{N}$ chuyển sang nuôi cấy trong môi trường chỉ chứa đồng vị nhẹ $^{14}\text{N}$. Sau $4$ thế hệ tái bản liên tiếp, hãy xác định: (a) số phân tử DNA lai ($^{15}\text{N}/^{14}\text{N}$), (b) tỷ lệ phần trăm phân tử DNA nhẹ hoàn toàn ($^{14}\text{N}/^{14}\text{N}$), và (c) tỷ lệ phần trăm mạch đơn chứa $^{15}\text{N}$.
 
-### Bài toán điển hình (Bối cảnh THPT 2025 Phần II và ĐGNL)
+:::step-walkthrough
+::step{number="1" title="Tính tổng số phân tử DNA và tổng số mạch đơn"}
+Từ $a = 2$ phân tử ban đầu tái bản $k = 4$ lần, tổng số phân tử DNA con thu được là $2 \times 2^4 = 32$ phân tử.
+Mỗi phân tử có $2$ mạch, nên tổng số mạch đơn là $32 \times 2 = 64$ mạch.
+::
+::step{number="2" title="Theo dõi số mạch $^{15}\text{N}$ ban đầu được bảo toàn"}
+Hai phân tử DNA ban đầu có tổng cộng $2 \times 2 = 4$ mạch $^{15}\text{N}$. Qua các thế hệ trong môi trường $^{14}\text{N}$, cả $4$ mạch này tách rời nhau nằm trong $4$ phân tử DNA lai ($^{15}\text{N}/^{14}\text{N}$).
+Số phân tử nhẹ hoàn toàn là $32 - 4 = 28$ phân tử, chiếm tỷ lệ $\frac{28}{32} = 87{,}5\%$.
+::
+::step{number="3" title="Phân biệt tỷ lệ phân tử với tỷ lệ mạch đơn"}
+Số mạch đơn chứa $^{15}\text{N}$ vẫn là $4$ mạch trên tổng số $64$ mạch đơn, nên tỷ lệ mạch đơn $^{15}\text{N}$ là $\frac{4}{64} = 6{,}25\%$ (nhỏ hơn một nửa so với tỷ lệ phân tử lai $\frac{4}{32} = 12{,}5\%$).
+::
+:::
 
-Xét một đoạn vùng mã hóa của gene cấu trúc ở sinh vật nhân sơ có trình tự hai mạch như sau (chưa đánh dấu mạch khuôn, biết bộ ba mở đầu nằm ở một trong hai đầu):
+::spoiler{title="Tự kiểm tra nhanh: Nếu đề đổi thành 'giữ nguyên trong $^{14}\text{N}$ 3 thế hệ rồi chuyển về $^{15}\text{N}$ 1 thế hệ' thì tư duy thế nào?"}
+Cứ đếm tổng số mạch $^{15}\text{N}$ ban đầu ($4$ mạch). Sau $3$ thế hệ trong $^{14}\text{N}$ có $32$ phân tử ($4$ lai và $28$ toàn $^{14}\text{N}$), tức có $4$ mạch $^{15}\text{N}$ và $60$ mạch $^{14}\text{N}$. Sang thế hệ thứ $4$ trong $^{15}\text{N}$, cả $64$ mạch đó làm khuôn đắp thêm $64$ mạch mới toàn $^{15}\text{N}$: $4$ mạch $^{15}\text{N}$ cũ bắt cặp với $^{15}\text{N}$ mới thành $4$ phân tử nặng hoàn toàn, còn $60$ mạch $^{14}\text{N}$ bắt cặp với $^{15}\text{N}$ mới thành $60$ phân tử lai. Không cần công thức phức tạp vẫn ra đáp án chính xác tuyệt đối!
+::
 
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một phân tử DNA nhân thực có $2$ đơn vị tái bản giống hệt nhau. Trong mỗi đơn vị tái bản, người ta đếm được tổng cộng $18$ đoạn Okazaki được tổng hợp trên cả hai chạc chữ Y trong một lần nhân đôi. Nếu phân tử DNA này thực hiện tái bản liên tiếp $3$ lần, tổng số đoạn mồi RNA đã được tổng hợp qua toàn bộ quá trình là bao nhiêu?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đếm trực tiếp số đoạn mồi ở từng đơn vị tái bản"}
+Xét $1$ đơn vị tái bản gồm $2$ chạc chữ Y:
+- Có $2$ mạch tổng hợp liên tục (mạch dẫn đầu), mỗi mạch cần đúng $1$ đoạn mồi RNA $\implies 2$ đoạn mồi.
+- Có $18$ đoạn Okazaki ở hai mạch theo sau, mỗi đoạn Okazaki cần $1$ đoạn mồi riêng $\implies 18$ đoạn mồi.
+Vậy $1$ đơn vị tái bản cần $2 + 18 = 20$ đoạn mồi trong $1$ lần nhân đôi.
+Vì phân tử DNA có $2$ đơn vị tái bản, một phân tử tái bản $1$ lần cần $2 \times 20 = 40$ đoạn mồi.
+Qua $3$ lần tái bản liên tiếp:
+- Lần 1 ($1$ phân tử tái bản): $1 \times 40 = 40$ mồi.
+- Lần 2 ($2$ phân tử tái bản): $2 \times 40 = 80$ mồi.
+- Lần 3 ($4$ phân tử tái bản): $4 \times 40 = 160$ mồi.
+Tổng cộng: $40 + 80 + 160 = 280$ đoạn mồi.
+::
+::method-tab{title="Góc nhìn 2: Dùng số phân tử DNA mới tạo thành"}
+Mỗi lần một phân tử DNA nhân đôi, thực chất tạo ra **thêm $1$ phân tử DNA mới** về mặt số lượng vật chất được tổng hợp.
+Từ $1$ phân tử DNA ban đầu qua $3$ lần tái bản thu được $2^3 = 8$ phân tử DNA con, tức tổng số lượt nhân đôi đơn lẻ của từng phân tử DNA là $2^3 - 1 = 7$ lượt.
+Vì mỗi lượt nhân đôi của $1$ phân tử DNA cần $2 \times (18 + 2) = 40$ đoạn mồi, tổng số đoạn mồi tạo ra trong cả $3$ thế hệ là:
+$$7 \times 40 = 280\text{ đoạn mồi.}$$
+Cách nhìn này giúp em kiểm tra đáp án chỉ trong $5$ giây!
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Phiên mã, phiên mã ngược và dịch mã" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đừng cố học thuộc mẹo biến đổi chữ cái rời rạc giữa hai mạch DNA, mRNA và tRNA. Hãy bám đúng hai sự thật sinh học:
+1. **Mạch khuôn DNA được đọc theo chiều $3' \to 5'$** để tổng hợp mRNA theo chiều $5' \to 3'$. Do đó, mạch còn lại của DNA (gọi là **mạch mã hóa**, có chiều $5' \to 3'$) bắt cặp bổ sung với mạch khuôn y như mRNA, chỉ khác mỗi chỗ mRNA dùng $U$ thay cho $T$. Vì vậy, nếu em nhìn thấy trình tự mạch $5' \to 3'$ của DNA, chỉ cần thay `T` thành `U` là ra ngay trình tự mRNA $5' \to 3'$!
+2. **Ribosome đọc mRNA theo chiều $5' \to 3'$**, chỉ bắt đầu dịch từ codon mở đầu `5'-AUG-3'` (mã hóa Methionine ở nhân thực hoặc fMet ở nhân sơ) và dừng ngay khi chạm bất kỳ codon kết thúc nào trong ba mã `5'-UAA-3'`, `5'-UAG-3'`, `5'-UGA-3'` (các mã kết thúc không gắn với tRNA nào nên không có amino acid tương ứng). Còn anticodon trên tRNA đặt ngược chiều $3' \to 5'$ để khớp bổ sung với codon $5' \to 3'$ trên mRNA.
+
+Ở sinh vật nhân thực, gene có các đoạn không mã hóa (**intron**) xen giữa các đoạn mã hóa (**exon**), nên tiền mRNA phải cắt bỏ intron và ghép nối exon tạo mRNA trưởng thành trước khi dịch mã. Khi cần đưa gene người vào vi khuẩn *E. coli* để sản xuất protein, vi khuẩn không biết cắt intron nên các nhà khoa học phải dùng enzyme **phiên mã ngược** chép từ mRNA trưởng thành thành **cDNA** (mạch kép không chứa intron).
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Một đoạn mạch khuôn của gene ở sinh vật nhân sơ có trình tự: `3'-TAC GGA TTC ACT-5'`. Hãy viết trình tự đoạn mRNA tương ứng, các bộ ba đối mã (anticodon) của tRNA tham gia dịch mã và cho biết số amino acid trong chuỗi polypeptide mới tổng hợp cũng như trong phân tử protein hoàn chỉnh.
+
+:::step-walkthrough
+::step{number="1" title="Viết trình tự mRNA theo chiều 5' đến 3'"}
+Đọc mạch khuôn theo chiều $3' \to 5'$ và bắt cặp bổ sung ($A \to U, T \to A, G \to C, C \to G$):
+- Khuôn: `3'-TAC GGA TTC ACT-5'`
+- mRNA: `5'-AUG CCU AAG UGA-3'`
+::
+::step{number="2" title="Xác định anticodon của tRNA và số amino acid"}
+Codon `5'-AUG-3'` là bộ ba mở đầu, `CCU` và `AAG` là hai bộ ba mã hóa tiếp theo, còn `5'-UGA-3'` là bộ ba kết thúc nên dừng dịch mã.
+Ba phân tử tRNA tham gia mang các anticodon tương ứng (viết theo chiều $3' \to 5'$ để đối song với codon $5' \to 3'$): `3'-UAC-5'`, `3'-GGA-5'`, `3'-UUC-5'`.
+Chuỗi polypeptide mới tổng hợp có $3$ amino acid (gồm cả Met mở đầu). Sau khi cắt bỏ amino acid mở đầu, phân tử protein hoàn chỉnh còn $2$ amino acid.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một gene không phân mảnh có chiều dài vùng mã hóa là $408\text{ nm}$. Gene này phiên mã liên tiếp $4$ lần, sau đó trên mỗi phân tử mRNA được tạo ra có $5$ ribosome cùng trượt qua một lần để tổng hợp protein. Tính tổng số amino acid môi trường nội bào phải cung cấp cho quá trình dịch mã nói trên.
+
+:::step-walkthrough
+::step{number="1" title="Tìm số codon trên mỗi phân tử mRNA"}
+Chiều dài $L = 408\text{ nm} = 4080\text{ \AA}$.
+Tổng số nucleotide của vùng mã hóa DNA là $N = \frac{2 \times 4080}{3{,}4} = 2400$.
+Phân tử mRNA chỉ có $1$ mạch nên có số ribonucleotide là $rN = \frac{N}{2} = 1200$, tương ứng $\frac{1200}{3} = 400$ bộ ba (codon).
+::
+::step{number="2" title="Tính số amino acid cho 1 chuỗi polypeptide rồi nhân tổng số lượt dịch mã"}
+Codon kết thúc không mã hóa amino acid, nên để tổng hợp $1$ chuỗi polypeptide mới, môi trường cung cấp $400 - 1 = 399$ amino acid (tính cả amino acid mở đầu vì mở đầu vẫn phải lấy từ môi trường trước khi có thể bị cắt sau này).
+Tổng số chuỗi polypeptide được tạo ra từ $4$ mRNA, mỗi mRNA có $5$ ribosome trượt qua là $4 \times 5 = 20$ chuỗi.
+Tổng số amino acid môi trường cần cung cấp là $20 \times 399 = 7980$ amino acid.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Khi đề hỏi số phân tử nước giải phóng thì lấy 399 hay 398?"}
+Để nối $399$ amino acid thành một chuỗi polypeptide thẳng, có $399 - 1 = 398$ liên kết peptide được hình thành, nên giải phóng $398$ phân tử $\text{H}_2\text{O}$ cho mỗi chuỗi (tổng $20 \times 398 = 7960$ phân tử $\text{H}_2\text{O}$).
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một gene phân mảnh ở sinh vật nhân thực có vùng mã hóa dài $510\text{ nm}$ (tính cả các đoạn exon và intron). Khi tách chiết mRNA trưởng thành của gene này rồi dùng enzyme phiên mã ngược để tổng hợp cDNA mạch kép, người ta đo được cDNA chỉ dài $306\text{ nm}$. Biết trong mRNA trưởng thành có $1$ bộ ba mở đầu và $1$ bộ ba kết thúc.
+1. Tính tổng chiều dài các đoạn intron đã bị cắt bỏ và số amino acid trong phân tử protein hoàn chỉnh (sau khi cắt Met mở đầu).
+2. Vì sao khi chuyển gene người vào vi khuẩn *E. coli* để sản xuất protein trị liệu, kỹ thuật viên phải dùng cDNA chứ không chèn trực tiếp gene gốc tách từ nhân tế bào người?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính qua chiều dài và số nucleotide từng giai đoạn"}
+- Vùng mã hóa gene gốc dài $510\text{ nm} = 5100\text{ \AA}$, tổng nucleotide $N_{\text{gốc}} = \frac{2 \times 5100}{3{,}4} = 3000$.
+- cDNA được chép từ mRNA trưởng thành (chỉ còn các exon nối lại) dài $306\text{ nm} = 3060\text{ \AA}$, tổng nucleotide $N_{\text{cDNA}} = \frac{2 \times 3060}{3{,}4} = 1800$.
+- Tổng chiều dài các intron bị cắt bỏ trên gene gốc là $510 - 306 = 204\text{ nm}$ (tương ứng $1200$ nucleotide, chiếm $40\%$ vùng mã hóa).
+- Số ribonucleotide trên mRNA trưởng thành là $rN = \frac{1800}{2} = 900$, gồm $\frac{900}{3} = 300$ codon.
+- Chuỗi polypeptide mới có $300 - 1 = 299$ amino acid; phân tử protein hoàn chỉnh cắt Met mở đầu còn $299 - 1 = 298$ amino acid.
+- Về kỹ thuật chuyển gene: tế bào vi khuẩn *E. coli* (nhân sơ) không có hệ thống cắt bỏ intron (spliceosome). Nếu chèn gene gốc chứa intron vào *E. coli*, vi khuẩn sẽ dịch luôn cả đoạn intron tạo ra chuỗi polypeptide sai lệch hoàn toàn và mất chức năng. Dùng cDNA (đã bỏ sạch intron) giúp *E. coli* dịch mã tạo ra đúng protein người.
+::
+::method-tab{title="Góc nhìn 2: Tỷ lệ trực tiếp trên chiều dài 10,2 Å mỗi codon"}
+Vì $1$ codon có $3$ cặp nucleotide và mỗi cặp dài $0{,}34\text{ nm}$, mỗi codon trên phân tử DNA mạch kép chiếm đúng $3 \times 0{,}34 = 1{,}02\text{ nm}$.
+- Chia trực tiếp chiều dài cDNA cho độ dài $1$ codon: số codon trên mRNA trưởng thành là $\frac{306}{1{,}02} = 300$ codon.
+- Trừ ngay $1$ codon mở đầu (sẽ bị cắt khỏi protein hoàn chỉnh) và $1$ codon kết thúc (không mã hóa amino acid): số amino acid của protein hoàn chỉnh là $300 - 2 = 298$.
+- Tỷ lệ intron trong vùng mã hóa là $\frac{510 - 306}{510} = \frac{204}{510} = 40\%$.
+Cách tính theo đơn vị $1{,}02\text{ nm/codon}$ giúp kiểm tra lại bài toán cDNA chỉ trong vài giây mà không cần qua bước đổi $N$ và $rN$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Điều hòa biểu hiện gene ở Operon Lac" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Operon Lac ở *E. coli* gồm $3$ vùng nằm liền kề trên cùng một phân tử DNA: vùng khởi động `P` (nơi RNA polymerase bám vào để khởi đầu phiên mã), vùng vận hành `O` (cửa gác, nơi protein ức chế có thể bám vào để chặn đường), và cụm ba gene cấu trúc `lacZ, lacY, lacA` mã hóa các enzyme chuyển hóa đường lactose. Riêng gene điều hòa `lacI` nằm **ở bên ngoài operon** và luôn phiên mã, dịch mã tạo ra protein ức chế bất kể môi trường có lactose hay không.
+
+Để không bao giờ nhầm khi gặp bài tập đột biến Operon Lac, em chỉ cần kiểm tra đúng hai câu hỏi vật lí:
+- **Câu hỏi 1 (Cổng O có đang bị khóa không?):** Protein ức chế giống chiếc ổ khóa. Khi không có lactose, ổ khóa còn hoạt tính nên tự động gài vào chốt `O`, chặn đứng không cho RNA polymerase đi qua. Khi có lactose, dẫn xuất allolactose chui vào ổ khóa làm đổi hình dạng khiến nó không bám được vào `O`, cổng mở ra.
+- **Câu hỏi 2 (Tác động tại chỗ `cis` hay khuếch tán `trans`?):** Trong tế bào lưỡng bội một phần (có NST chính kèm thêm plasmid $F'$), protein từ `lacI` trôi tự do trong tế bào chất nên tác động được sang **cả hai** phân tử DNA (`trans`). Ngược lại, vùng `P` và vùng `O` là vị trí vật lí gắn cứng trên từng sợi DNA, nên `P` hay `O` trên sợi nào chỉ điều khiển các gene cấu trúc nằm trên **chính sợi DNA đó** (`cis`).
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Xét một tế bào vi khuẩn *E. coli* bình thường có Operon Lac nguyên vẹn (`lacI+ P+ O+ lacZ+ lacY+ lacA+`). Cho biết trạng thái hoạt động của gene `lacI`, protein ức chế và nhóm gene cấu trúc `lacZ, lacY, lacA` trong hai trường hợp: (a) môi trường không có lactose, và (b) môi trường có lactose.
+
+:::step-walkthrough
+::step{number="1" title="Kiểm tra gene điều hòa lacI trước tiên"}
+Ở cả môi trường không có lactose lẫn có lactose, gene `lacI` vẫn phiên mã và dịch mã bình thường để tạo ra protein ức chế.
+::
+::step{number="2" title="Xét hai trạng thái của cổng O và nhóm gene cấu trúc"}
+- **Khi không có lactose:** Protein ức chế giữ nguyên cấu hình không gian hoạt động, bám vào vùng vận hành `O`, ngăn cản RNA polymerase tiến hành phiên mã. Các gene `lacZ, lacY, lacA` ở trạng thái tắt (không phiên mã, hoặc chỉ ở mức cực thấp).
+- **Khi có lactose:** Một lượng nhỏ lactose chuyển thành allolactose gắn vào protein ức chế làm thay đổi cấu hình không gian của nó. Protein ức chế mất khả năng bám vào `O` và rơi ra, giúp RNA polymerase bám vào `P` để phiên mã đồng loạt `lacZ, lacY, lacA` tạo thành một phân tử mRNA chung.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Bốn chủng vi khuẩn *E. coli* đơn bội (Chủng 1, 2, 3, 4) đều chỉ mang một đột biến duy nhất tại Operon Lac hoặc gene `lacI`: (1) `lacI-` (protein ức chế mất khả năng bám O), (2) `lacIs` (protein ức chế mất vị trí gắn allolactose), (3) `P-` (RNA polymerase không bám được vào promoter), (4) `Oc` (vùng vận hành O mất khả năng gắn protein ức chế). Hãy điền trạng thái biểu hiện enzyme $\beta$-galactosidase (`+` là có tổng hợp, `-` là không tổng hợp) cho từng chủng trong điều kiện Không có lactose và Có lactose.
+
+:::step-walkthrough
+::step{number="1" title="Phân tích hai chủng luôn tắt (-)"}
+- Chủng `P-`: Dù cổng `O` mở hay đóng thì RNA polymerase cũng không bám được vào promoter `P` để bắt đầu phiên mã $\implies$ Không có lactose: `-`, Có lactose: `-`.
+- Chủng `lacIs`: Protein ức chế không nhận ra allolactose nên dù có lactose nó vẫn bám lì ở vùng `O` khóa đường $\implies$ Không có lactose: `-`, Có lactose: `-`.
+::
+::step{number="2" title="Phân tích hai chủng luôn bật (+)"}
+- Chủng `lacI-`: Protein ức chế bị hỏng nên chẳng thể nào khóa vùng `O` ngay cả khi thiếu lactose $\implies$ Không có lactose: `+`, Có lactose: `+`.
+- Chủng `Oc`: Vùng `O` bị biến đổi nên protein ức chế bình thường không bám được vào chốt $\implies$ Không có lactose: `+`, Có lactose: `+`.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Làm thế nào thí nghiệm phân biệt được chủng `lacI-` và chủng `Oc` nếu cả hai đều biểu hiện `(+ / +)`?"}
+Ở tế bào đơn bội, hai chủng này cho bảng biểu hiện giống hệt nhau! Nhưng khi ghép thêm plasmid mang `lacI+` bình thường (tạo tế bào lưỡng bội một phần): ở chủng `lacI-`, protein lành từ plasmid khuếch tán sang khóa lại được vùng `O` bình thường khi thiếu lactose (khôi phục tắt/bật chuẩn); còn ở chủng `Oc`, vùng `O` trên NST bị hỏng vĩnh viễn nên protein lành cũng chịu thua, operon vẫn bật liên tục.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Xét một chủng vi khuẩn *E. coli* lưỡng bội một phần có kiểu gene là: $I^+\ P^+\ O^c\ lacZ^-\ lacY^+\ /\ F'\ I^-\ P^+\ O^+\ lacZ^+\ lacY^-$. Hãy xác định xem tế bào này có tạo ra được hai loại enzyme có hoạt tính là $\beta$-galactosidase (sản phẩm của `lacZ+`) và permease (sản phẩm của `lacY+`) hay không trong hai môi trường: (1) Không có lactose, và (2) Có lactose.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Theo dõi đường đi phân tử trên từng sợi DNA"}
+Trước hết xác định lượng protein ức chế trong tế bào:
+- Bản sao `I+` trên NST tạo ra protein ức chế bình thường; bản sao `I-` trên plasmid $F'$ tạo protein hỏng. Do protein khuếch tán tự do (`trans`), toàn tế bào đều chịu tác động của protein ức chế bình thường từ `I+`.
+
+Bây giờ xét riêng từng phân tử DNA:
+- **Trên NST chính ($I^+\ P^+\ O^c\ lacZ^-\ lacY^+$):** Vùng $O^c$ bị đột biến nên không thể bị khóa bởi protein ức chế. Vì $P^+$ nguyên vẹn, cụm gene này phiên mã liên tục dù có hay không có lactose, tạo ra enzyme permease hoạt tính (`lacY+`) và không tạo được $\beta$-galactosidase (`lacZ-` hỏng).
+- **Trên plasmid $F'$ ($I^-\ P^+\ O^+\ lacZ^+\ lacY^-$):** Vùng $O^+$ bình thường nên bị protein ức chế từ `I+` kiểm soát. Khi không có lactose, $F'$ bị tắt hoàn toàn. Khi có lactose, allolactose gỡ protein ức chế khỏi $O^+$, giúp $F'$ bật và tạo ra $\beta$-galactosidase hoạt tính (`lacZ+`).
+
+Kết luận chung của cả tế bào:
+- **Không có lactose:** Không có $\beta$-galactosidase (`-`), có permease (`+`).
+- **Có lactose:** Có $\beta$-galactosidase (`+`), có permease (`+`).
+::
+::method-tab{title="Góc nhìn 2: Bảng logic cis/trans kiểm tra nhanh"}
+Ta mã hóa điều kiện bật của một phân tử DNA bất kỳ bằng quy tắc: $\text{Bật} \iff (P = P^+) \text{ VÀ } (O = O^c \text{ HOẶC Có lactose})$.
+Áp dụng công thức cho hai bản sao độc lập:
+- **Sợi 1 (NST):** $P = P^+$, $O = O^c \implies$ Luôn Bật ở cả hai môi trường. Sợi 1 đóng góp `lacY+` (permease) ở mọi lúc.
+- **Sợi 2 ($F'$):** $P = P^+$, $O = O^+ \implies$ Tắt khi không có lactose, Bật khi có lactose. Sợi 2 chỉ đóng góp `lacZ+` ($\beta$-galactosidase) khi có lactose.
+
+Cộng gộp sản phẩm của Sợi 1 và Sợi 2 cho kết quả tức thì:
+- Thiếu lactose: chỉ có permease (`- / +`).
+- Có lactose: có đủ cả hai enzyme (`+ / +`).
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Đột biến gene, 5-BU và biến đổi chuỗi polypeptide" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đột biến điểm chỉ động vào đúng $1$ cặp nucleotide, nhưng hậu quả lên chuỗi protein lại khác nhau một trời một vực tùy vào việc nó là **thay thế** hay **mất/thêm**:
+- **Thay thế $1$ cặp nucleotide:** Tổng chiều dài và tổng số nucleotide của gene giữ nguyên. Số liên kết hydrogen chỉ có thể đổi nhẹ: nếu đổi qua lại cùng kiểu ($A-T \leftrightarrow T-A$ hoặc $G-C \leftrightarrow C-G$) thì $\Delta H = 0$; nếu thay $A-T \to G-C$ thì tăng $1$ liên kết ($\Delta H = +1$); nếu thay $G-C \to A-T$ thì giảm $1$ liên kết ($\Delta H = -1$). Về mặt dịch mã, nhiều khi chỉ đổi $1$ codon (nếu codon mới vẫn chỉ cùng một amino acid là **đột biến đồng nghĩa**, đổi thành amino acid khác là **sai nghĩa**, còn biến thành mã kết thúc là **vô nghĩa** làm cụt chuỗi protein).
+- **Mất hoặc thêm $1$ cặp nucleotide:** Chiều dài gene đổi $\pm 3{,}4\text{ \AA}$, $\Delta H$ đổi $\pm 2$ (nếu là cặp $A-T$) hoặc $\pm 3$ (nếu là cặp $G-C$). Nguy hiểm nhất là kể từ điểm mất/thêm trở về sau, toàn bộ nhóm 3 chữ cái (khung đọc) bị lệch hàng loạt (**đột biến dịch khung**).
+
+Về cơ chế phát sinh, tác nhân hóa học 5-bromouracil (5-BU) là chất đồng đẳng với Thymine nhưng ở trạng thái hiếm lại bắt cặp nhầm với Guanine. Khi 5-BU gắn đối diện với $A$ ở lần tái bản thứ nhất ($A-T \to A-\text{5BU}$), nó phải trải qua lần tái bản thứ hai để kéo $G$ vào ($A-\text{5BU} \to G-\text{5BU}$), rồi lần tái bản thứ ba mới tạo được cặp đột biến hoàn chỉnh $G-C$. Ngược lại, một base dạng hiếm sẵn có trên mạch khuôn như $G^*$ bắt cặp nhầm với $T$ ngay từ lần tái bản 1 ($G^*-C \to G^*-T$), nên chỉ cần $2$ lần tái bản là tạo cặp đột biến $A-T$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Một gene bình thường có $A = 600$ và $G = 900$. Sau một đột biến điểm, allele mới có tổng số nucleotide không đổi nhưng số liên kết hydrogen giảm đi $1$ so với allele ban đầu. Hãy xác định dạng đột biến điểm đã xảy ra và số lượng từng loại nucleotide của allele đột biến.
+
+:::step-walkthrough
+::step{number="1" title="Đối chiếu chiều dài và độ biến thiên liên kết hydrogen"}
+Tổng số nucleotide không đổi nên đây chắc chắn là đột biến **thay thế $1$ cặp nucleotide** (không phải mất hay thêm).
+Số liên kết hydrogen giảm $1$ ($\Delta H = -1$) chứng tỏ $1$ cặp có $3$ liên kết hydrogen ($G-C$) đã bị thay thế bằng $1$ cặp có $2$ liên kết hydrogen ($A-T$).
+::
+::step{number="2" title="Tính số nucleotide từng loại của allele đột biến"}
+Vì mất đi $1$ cặp $G-C$ và thêm $1$ cặp $A-T$:
+- $A = T = 600 + 1 = 601$ nucleotide.
+- $G = C = 900 - 1 = 899$ nucleotide.
+Kiểm tra lại: $H_{\text{mới}} = 2(601) + 3(899) = 1202 + 2697 = 3899$, đúng bằng $H_{\text{cũ}} - 1 = 3900 - 1$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một phân tử DNA có một cặp $G^*-C$ (trong đó $G^*$ là Guanine dạng hiếm bắt cặp bổ sung với $T$ trong tái bản, còn $G$ thường bắt cặp với $C$; giả sử $G^*$ tiếp tục giữ dạng hiếm trên sợi khuôn ban đầu trong các lần tái bản). Nếu phân tử DNA này thực hiện tái bản liên tiếp $4$ lần, hãy xác định số phân tử DNA con bị đột biến hoàn toàn ($A-T$) và giải thích vì sao đột biến do 5-BU biến $A-T \to G-C$ lại cần tối thiểu $3$ lần tái bản.
+
+:::step-walkthrough
+::step{number="1" title="Theo dõi từng thế hệ tái bản của cặp G*-C"}
+- Ban đầu (trước tái bản): $1$ phân tử mang cặp tiền đột biến $G^*-C$.
+- Lần 1: Mạch $G^*$ ghép với $T$ tạo $1\ G^*-T$; mạch $C$ ghép với $G$ tạo $1\ G-C$ bình thường.
+- Lần 2: $G^*-T$ tách ra cho $1\ G^*-T$ và $1\ A-T$ (đột biến hoàn toàn đầu tiên!). Lúc này có $1$ phân tử đột biến hoàn toàn $A-T$.
+- Lần 3: Phân tử $A-T$ nhân đôi thành $2\ A-T$, và phân tử $G^*-T$ tạo thêm $1\ A-T$ mới $\implies 3$ phân tử đột biến hoàn toàn.
+- Lần 4: $3\ A-T$ cho $6\ A-T$, cộng $1\ A-T$ mới từ $G^*-T$ $\implies 2^{4-1} - 1 = 7$ phân tử DNA đột biến hoàn toàn $A-T$ (cùng $1$ phân tử $G^*-T$ và $8$ phân tử $G-C$ bình thường).
+::
+::step{number="2" title="So sánh với lộ trình 3 lần của 5-BU"}
+Với tác nhân hóa học 5-BU tác động lên một cặp $A-T$ bình thường ở lần tái bản 1, 5-BU chưa có sẵn trên mạch gốc trước đó mà phải tốn lần 1 để gắn vào tạo $A-\text{5BU}$, tốn lần 2 để kéo $G$ vào tạo $G-\text{5BU}$, và đến lần 3 mạch mang $G$ mới ghép được với $C$ tạo cặp đột biến $G-C$. Vì thế 5-BU cần tối thiểu $3$ lần tái bản, nhiều hơn $1$ lần so với base dạng hiếm đã có sẵn trên mạch khuôn.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu tại lần tái bản thứ 2, $G^*$ quay trở về dạng thường $G$ thì sau 4 lần tái bản có mấy phân tử đột biến?"}
+Nếu ngay sau lần 1 tạo $G^*-T$, $G^*$ đảo về dạng thường $G$ thì ở lần 2 nó tạo $G-C$ bình thường và $A-T$ đột biến ($1$ phân tử đột biến). Từ lần 2 sang lần 4 (thêm $2$ lần nhân đôi), chỉ có đúng $1$ phân tử $A-T$ đó nhân đôi thành $2^2 = 4$ phân tử đột biến $A-T$. Vì vậy khi đọc đề, em luôn để ý xem đề giả sử $G^*$ giữ dạng hiếm hay chuyển về $G$ thường!
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Xét một đoạn vùng mã hóa của gene cấu trúc ở sinh vật nhân sơ có trình tự hai mạch như sau (biết bộ ba mở đầu nằm ở một trong hai đầu):
 - Mạch 1: `5'-...ATG GCG TAC GAA CCT TGA...-3'`
 - Mạch 2: `3'-...TAC CGC ATG CTT GGA ACT...-5'`
 
-Các dòng đột biến điểm độc lập thu được từ gene gốc:
-- Dòng M1: Giảm 1 liên kết hydrogen nhưng chiều dài chuỗi polypeptide ngắn đi rõ rệt.
-- Dòng M2: Không đổi số liên kết hydrogen, không đổi chiều dài gene, nhưng chuỗi polypeptide có 1 amino acid thay đổi.
-- Dòng M3: Mất 3 cặp nucleotide liên tiếp nằm trong hai bộ ba kề nhau, làm mất 1 amino acid và thay đổi 1 amino acid kế cận.
+Các dòng đột biến điểm hoặc mất đoạn ngắn độc lập thu được từ gene gốc:
+- Dòng M1: Giảm $1$ liên kết hydrogen nhưng chiều dài chuỗi polypeptide ngắn đi rõ rệt.
+- Dòng M2: Không đổi số liên kết hydrogen, không đổi chiều dài gene, nhưng chuỗi polypeptide có $1$ amino acid thay đổi.
+- Dòng M3: Mất $3$ cặp nucleotide liên tiếp nằm vắt qua hai bộ ba kề nhau, làm mất $1$ amino acid và thay đổi $1$ amino acid kế cận.
 
-Yêu cầu: Xác định mạch khuôn, bản chất phân tử của M1, M2, M3 và viết chính xác vị trí xảy ra đột biến M1.
+Hãy xác định mạch khuôn, giải thích cơ chế của M2, M3 và tìm **tất cả** các vị trí đột biến có thể tạo ra dòng M1.
 
-### So sánh 3 hướng tiếp cận
+:::method-compare
+::method-tab{title="Góc nhìn 1: Xác định mạch chuẩn và dò từng codon"}
+Bước 1: Nhìn mạch `5' -> 3'` (Mạch 1) thấy mở đầu bằng `ATG` (tương ứng `AUG` trên mRNA) và kết thúc bằng `TGA` (tương ứng `UGA` trên mRNA). Vậy Mạch 1 là **mạch mã hóa**, Mạch 2 là **mạch khuôn** ($3' \to 5'$). Đoạn mRNA gốc là:
+`5'-AUG GCG UAC GAA CCU UGA-3'`.
 
-| Tiêu chí | Cách 1. Suy luận trình tự đầy đủ (Chuẩn tự luận) | Cách 2. Khoanh vùng nhanh theo dấu hiệu bảo toàn và codon kết thúc (Trắc nghiệm tốc độ cao) | Cách 3. Kiểm chứng ma trận biến đổi base (Phương pháp kiểm soát sai sót) |
-| --- | --- | --- | --- |
-| Quy trình thực hiện | Bước 1: Kiểm tra cả hai mạch theo chiều $3' \to 5'$ để tìm bộ ba `3'-TAC-5'` tương ứng codon mở đầu `5'-AUG-3'`. Thấy mạch 2 đọc từ trái sang phải là `3'-TAC CGC ATG CTT GGA ACT-5'`, khớp `5'-AUG GCG UAC GAA CCU UGA-3'` (có mở đầu AUG và kết thúc UGA). Bước 2: Dịch toàn bộ 5 codon mã hóa thành chuỗi amino acid. Bước 3: Thử từng biến đổi $G-C \to A-T$ trên từng codon để tìm vị trí tạo UAA, UAG hoặc UGA cho M1. | Bước 1: Nhìn ngay mạch `5' -> 3'` thấy bắt đầu bằng `ATG` và kết thúc bằng `TGA`, suy tức thì Mạch 1 là mạch mã hóa (giống mRNA chỉ đổi T thành U), Mạch 2 là mạch khuôn. Bước 2: Với M1, giảm 1 liên kết H nghĩa là thay $1 G-C \to 1 A-T$. Tìm codon nào trên Mạch 1 chỉ cần đổi 1 chữ G/C thành A/T là thành `TAA`, `TAG` hoặc `TGA`. Nhìn lướt `GCG, TAC, GAA, CCT`: chỉ có `TAC` đổi `C -> A` hoặc `C -> G` (lưu ý `C -> A` là đổi $G-C \to T-A$, giảm 1 liên kết H!) tạo `TAA`, và `GAA` đổi `G -> T` (giảm 1 liên kết H) tạo `TAA`! | Dựng bảng 3 cột (Codon gốc trên mạch mã hóa, Phép thế $\Delta H = -1$ hợp lệ là $\{G \to A, G \to T, C \to A, C \to T\}$, Codon sau đột biến). Quét từng vị trí nucleotide từ 4 đến 15 để chắc chắn không bỏ sót trường hợp thứ hai. Kiểm chứng lại M2: $\Delta H = 0$ chỉ có thể là $A-T \leftrightarrow T-A$ hoặc $G-C \leftrightarrow C-G$. |
-| Khi nào dùng | Khi làm bài tập luyện tư duy gốc, bài tự luận HSG, hoặc khi đoạn gene ngắn (dưới 10 codon) và cần giải thích từng bước cho người học. | Khi làm Phần I, Phần II THPT 2025 hoặc ĐGNL dưới áp lực 1,5 phút mỗi câu. Đặc biệt mạnh khi câu hỏi dạng Đúng/Sai hỏi nhận định tổng quát. | Khi đề hỏi "Có bao nhiêu vị trí đột biến thỏa mãn..." ở Phần III Trả lời ngắn, nơi bỏ sót chỉ 1 trường hợp là mất trọn 0,25 điểm. |
-| Ưu điểm | Nắm trọn bản chất $3' \to 5'$ và không bao giờ nhầm mạch khuôn với mạch mã hóa. Dễ mở rộng cho đột biến M3 (mất 3 cặp nằm vắt qua ranh giới 2 codon). | Tiết kiệm 60% thời gian vì không cần viết lại mạch mRNA trung gian. Quy tắc "mạch mã hóa $5' \to 3'$ giống mRNA (T đổi thành U)" giảm lỗi chép tay. | Loại bỏ hoàn toàn lỗi nhìn lướt sót nghiệm. Ở ví dụ trên, Cách 2 dễ dừng ngay khi thấy `TAC -> TAA` mà quên mất `GAA -> TAA` cũng giảm đúng 1 liên kết H và tạo codon kết thúc sớm! |
-| Giới hạn dễ sai | Viết tay dài dễ chép nhầm 1 chữ cái khi chuyển đổi qua 2 lần bổ sung (DNA khuôn -> mRNA -> tRNA). | Nếu đề cố tình viết mạch mã hóa ngược chiều `3'-...AGT TCC AAG CAT GCG GTA-5'`, học sinh áp dụng máy móc "thấy ATG là mạch mã hóa" sẽ sai hoàn toàn nếu không đảo đầu $5' \to 3'$ trước. | Tốn thời gian dựng bảng nếu đoạn DNA dài quá 30 nucleotide mà không lọc trước những codon cách mã kết thúc đúng 1 bước thế (Hamming distance = 1). |
+Bước 2: Phân tích M1 (giảm $1$ liên kết H và tạo codon kết thúc sớm). Giảm $1$ liên kết H tức là thay $1$ cặp $G-C$ bằng $1$ cặp $A-T$ (trên mạch mã hóa, chữ $G$ hoặc $C$ đổi thành $A$ hoặc $T$; trên mRNA, $G$ hoặc $C$ đổi thành $A$ hoặc $U$). Quét $4$ codon mã hóa bên trong `GCG`, `UAC`, `GAA`, `CCU` xem codon nào chỉ cần đổi $1$ chữ $G/C \to A/U$ là thành `UAA`, `UAG` hoặc `UGA`:
+- `GCG`: cách các stop codon tới 2 đến 3 chữ cái (loại).
+- `UAC`: đổi `C -> A` thành `UAA` ($\Delta H = -1$, nhận!) hoặc `C -> G` thành `UAG` (đây là đổi $G-C \to C-G$, $\Delta H = 0$, loại!).
+- `GAA`: đổi `G -> U` thành `UAA` ($\Delta H = -1$, nhận!).
+- `CCU`: phải đổi ít nhất 2 chữ cái (loại).
+Vậy có đúng **2 vị trí** thỏa mãn M1: thay $C-G \to A-T$ ở nucleotide thứ 3 của codon thứ 3 (`TAC -> TAA`), hoặc thay $G-C \to T-A$ ở nucleotide đầu của codon thứ 4 (`GAA -> TAA`).
 
-### Bài toán khó thứ 2. Bảng số liệu chủng đột biến Operon Lac (Đa hướng)
+Bước 3: Dòng M2 có $\Delta H = 0$ và chiều dài không đổi nhưng đổi amino acid $\implies$ thay thế $1$ cặp $A-T \leftrightarrow T-A$ hoặc $G-C \leftrightarrow C-G$ làm đổi nghĩa codon. Dòng M3 mất 3 cặp vắt qua ranh giới 2 codon (ví dụ mất 1 chữ cuối codon trước + 2 chữ đầu codon sau) nên tổng số codon giảm đúng 1, phần còn lại hợp thành 1 codon mới khác nghĩa làm mất 1 amino acid và thay đổi 1 amino acid kế cận mà không dịch khung phần đuôi.
+::
+::method-tab{title="Góc nhìn 2: Kiểm chứng bằng bảng đối chiếu chống sót nghiệm"}
+Để chắc chắn không bỏ sót trường hợp nào cho M1 ở câu Trả lời ngắn, ta lập danh sách phép thế $\Delta H = -1$ trên mRNA ($G \to A, G \to U, C \to A, C \to U$) và đối chiếu với 3 mã kết thúc `UAA`, `UAG`, `UGA`:
 
-Khi đề cho bảng biểu hiện `lacZ` và `lacY` (ký hiệu `+` hoặc `-`) của 4 chủng đột biến $X, Y, Z, W$ kèm chủng lưỡng bội một phần $(I^+ P^+ O^c Z^- Y^+ / F'\ I^- P^+ O^+ Z^+ Y^-)$:
-- **Hướng 1 (Đọc trực tiếp từ cơ chế phân tử):** Lần lượt kiểm tra từng thành phần từ nguồn điều hòa (`lacI`) đến nơi bám (`O`, `P`) rồi đến gene cấu trúc (`Z`, `Y`).
-- **Hướng 2 (Bảng chân trị cis/trans):** Chuyển bài toán sang logic nhị phân. Protein ức chế hoạt tính tồn tại nếu ít nhất một bản sao `lacI` là $I^+$ (và không có $I^s$ át chế). Sau đó xét độc lập từng phân tử DNA (NST chính và plasmid $F'$): một gene cấu trúc chỉ bật khi `P` trên cùng phân tử DNA đó nguyên vẹn ($P^+$) VÀ `O` trên cùng phân tử DNA đó ở trạng thái mở (hoặc $O^c$, hoặc có lactose giải phóng protein ức chế bình thường).
-- **Giới hạn dễ sai:** Học sinh thường gộp chung `P` và `O` của cả tế bào thay vì xét riêng theo từng phân tử DNA (quên tính chất tác động cis của `P` và `O`).
+| Codon mRNA gốc | Các biến đổi tạo $\Delta H = -1$ | Có trúng mã kết thúc không? |
+| --- | --- | --- |
+| `GCG` | `ACG, UCG, GUG, GAG, GCA, GCU` | Không |
+| `UAC` | `UAA`, `UAU` | Có (`UAA` tại vị trí 9 của mạch) |
+| `GAA` | `AAA`, `UAA` | Có (`UAA` tại vị trí 10 của mạch) |
+| `CCU` | `ACU, UCU, CAU, CUU` | Không |
+
+Bảng quét tuần tự từ nucleotide số 4 đến số 15 chứng minh chỉ có đúng **2 vị trí** tạo dòng M1 (nếu chỉ nhìn lướt và dừng ở `UAC -> UAA` sẽ bị sót ngay trường hợp `GAA -> UAA`!).
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 5: Công nghệ DNA tái tổ hợp và đọc kết quả điện di gel" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Công nghệ DNA tái tổ hợp giống như việc cắt một trang công thức từ sách A và dán vào một cuốn sổ vòng nhỏ gọi là **plasmid** (thể truyền). Để cắt và dán khớp khít, ta dùng cùng một loại kéo phân tử là **enzyme cắt giới hạn** (restriction enzyme, như *EcoRI*, *BamHI*) để tạo các đầu dính bổ sung, rồi dùng hồ dán là **enzyme nối DNA ligase**.
+
+Hai nguyên tắc hình học và vật lí đơn giản giải quyết mọi bài tập cắt giới hạn và điện di gel agarose:
+1. **Hình học mạch vòng vs mạch thẳng:** Một sợi dây thẳng có $n$ nhát cắt sẽ đứt thành $n + 1$ đoạn. Nhưng một chiếc vòng tròn (plasmid) khi bị cắt $1$ nhát chỉ mở ra thành $1$ đoạn thẳng, nên có $n$ vị trí cắt thì tạo ra đúng $n$ đoạn thẳng ($n \ge 1$).
+2. **Vật lí điện di gel:** DNA mang điện tích âm ở nhóm phosphate nên luôn chạy từ cực âm (`-`, gần giếng tra mẫu) về phía cực dương (`+`). Mạng lưới gel agarose giống như một khu rừng rậm: đoạn DNA càng ngắn càng luồn lách nhanh nên chạy đi xa hơn (nằm gần phía dưới cực `+`), đoạn càng dài càng vướng víu nên nằm lại gần giếng ở phía trên.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Một plasmid dạng vòng có kích thước $5000\text{ bp}$ (cặp nucleotide). Người ta dùng enzyme cắt giới hạn *EcoRI* cắt hoàn toàn plasmid này và biết trên plasmid có $2$ vị trí nhận biết của *EcoRI* nằm cách nhau $1800\text{ bp}$. Hỏi sau khi cắt thu được bao nhiêu đoạn DNA và kích thước của từng đoạn là bao nhiêu?
+
+:::step-walkthrough
+::step{number="1" title="Áp dụng quy tắc cắt cho DNA dạng vòng"}
+Vì plasmid có cấu trúc mạch vòng khép kín và bị cắt tại $n = 2$ vị trí, số đoạn DNA thẳng thu được đúng bằng $n = 2$ đoạn.
+::
+::step{number="2" title="Tính kích thước các đoạn"}
+Một đoạn có kích thước $1800\text{ bp}$. Phần vòng còn lại có kích thước $5000 - 1800 = 3200\text{ bp}$.
+Vậy thu được $2$ đoạn kích thước $1800\text{ bp}$ và $3200\text{ bp}$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một plasmid thể truyền mang hai gene kháng kháng sinh là $amp^R$ (kháng ampicillin) và $tet^R$ (kháng tetracycline). Vị trí cắt duy nhất của enzyme *BamHI* nằm ngay chính giữa vùng mã hóa của gene $tet^R$. Các nhà khoa học dùng *BamHI* cắt plasmid và chèn gene tổng hợp insulin người vào vị trí này, sau đó biến nạp vào tế bào *E. coli* nhạy cảm với cả hai loại kháng sinh. Kết quả thu được ba nhóm vi khuẩn trên đĩa nuôi cấy: (I) vi khuẩn không nhận plasmid nào, (II) vi khuẩn nhận plasmid gốc chưa chèn gene insulin, (III) vi khuẩn nhận plasmid tái tổ hợp có mang gene insulin. Làm sao sàng lọc lấy đúng nhóm (III)?
+
+:::step-walkthrough
+::step{number="1" title="Phân tích khả năng sống sót của từng nhóm với hai loại kháng sinh"}
+- Nhóm (I) không có plasmid nên chết trên cả đĩa chứa ampicillin và đĩa chứa tetracycline.
+- Nhóm (II) mang plasmid gốc có đủ $amp^R$ và $tet^R$ nguyên vẹn nên sống trên cả hai loại đĩa.
+- Nhóm (III) mang plasmid tái tổ hợp: gene $amp^R$ vẫn nguyên vẹn (sống được trên ampicillin), nhưng gene $tet^R$ bị đoạn gene insulin chèn ngang làm đứt gãy mất hoạt tính (chết khi gặp tetracycline).
+::
+::step{number="2" title="Quy trình đóng dấu chọn lọc"}
+Cấy toàn bộ vi khuẩn lên đĩa thạch chứa ampicillin: chỉ nhóm (II) và nhóm (III) mọc thành khuẩn lạc (loại sạch nhóm I). Sau đó dùng kỹ thuật đóng dấu chuyển bản sao các khuẩn lạc sang đĩa chứa tetracycline: khuẩn lạc nào mọc được ở đĩa ampicillin nhưng **không mọc** ở đĩa tetracycline chính là nhóm (III) mang DNA tái tổ hợp chứa gene insulin.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu thay gene $tet^R$ bằng gene `lacZ` trên môi trường chứa X-gal thì khuẩn lạc tái tổ hợp có màu xanh hay màu trắng?"}
+Khi chèn gene ngoại lai vào giữa `lacZ`, enzyme $\beta$-galactosidase không được tạo ra để phân giải cơ chất X-gal thành chất màu xanh. Vì vậy khuẩn lạc mang DNA tái tổ hợp có **màu trắng**, còn khuẩn lạc mang plasmid gốc chưa chèn vẫn tạo được enzyme nên có **màu xanh**.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một plasmid tái tổ hợp hoàn chỉnh được tạo ra bằng cách chèn $1$ đoạn gene $X$ (nằm giữa hai đầu cắt *EcoRI*) vào vị trí *EcoRI* duy nhất trên plasmid gốc. Khi chạy điện di gel agarose đối chứng cùng thang chuẩn DNA, người ta thu được kết quả như sau:
+- Giếng 1 (Plasmid gốc cắt bằng *EcoRI*): thấy $1$ băng nằm ở vạch $4200\text{ bp}$.
+- Giếng 2 (Plasmid tái tổ hợp cắt bằng *EcoRI*): thấy $2$ băng nằm ở vạch $4200\text{ bp}$ và vạch $1200\text{ bp}$.
+- Giếng 3 (Plasmid tái tổ hợp cắt kép bằng *EcoRI* và *HindIII*): thấy $2$ băng (trong đó băng $1200\text{ bp}$ sáng đậm hơn hẳn bình thường và băng còn lại ở vạch $3000\text{ bp}$).
+
+Hãy xác định kích thước gene $X$, giải thích hiện tượng băng $1200\text{ bp}$ sáng đậm ở Giếng 3 và cho biết băng $3000\text{ bp}$ nằm gần cực âm (`-`) hay cực dương (`+`) hơn so với băng $1200\text{ bp}$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Phân tích từng nhát cắt từ bản đồ plasmid"}
+1. Từ Giếng 1 và Giếng 2: khi cắt bằng *EcoRI*, plasmid tái tổ hợp tách thành plasmid gốc ($4200\text{ bp}$) và đoạn chèn $X$ ($1200\text{ bp}$). Vậy plasmid tái tổ hợp có tổng kích thước $4200 + 1200 = 5400\text{ bp}$, và gene $X$ dài $1200\text{ bp}$.
+2. Từ Giếng 3: tổng kích thước plasmid tái tổ hợp là $5400\text{ bp}$, cắt kép thu được $1$ băng $3000\text{ bp}$ và băng còn lại ở vị trí $1200\text{ bp}$. Nhận thấy $3000 + 1200 = 4200 < 5400$, thiếu đúng $1200\text{ bp}$! Điều này chứng tỏ *HindIII* đã cắt đoạn plasmid gốc ($4200\text{ bp}$) thành hai đoạn kích thước $3000\text{ bp}$ và $1200\text{ bp}$, trùng kích thước với đoạn gene $X$ ($1200\text{ bp}$). Hai đoạn khác nguồn nhưng cùng kích thước $1200\text{ bp}$ di chuyển chung vào cùng một vị trí trên gel, làm băng $1200\text{ bp}$ sáng đậm gấp đôi.
+3. Về vị trí cực điện: đoạn $3000\text{ bp}$ dài và nặng hơn nên di chuyển chậm, nằm gần giếng tra mẫu ở **phía cực âm (`-`)** hơn; đoạn $1200\text{ bp}$ ngắn hơn chạy nhanh về **phía cực dương (`+`)**.
+::
+::method-tab{title="Góc nhìn 2: Kiểm chứng bảo toàn tổng chiều dài DNA"}
+Trong mọi phép cắt enzyme giới hạn không làm mất DNA, tổng chiều dài các đoạn thẳng sau cắt luôn phải bằng đúng tổng chiều dài plasmid ban đầu:
+- Giếng 2: $4200 + 1200 = 5400\text{ bp}$.
+- Giếng 3: Nếu chỉ có $1$ đoạn $3000\text{ bp}$ và $1$ đoạn $1200\text{ bp}$, tổng chiều dài chỉ là $4200\text{ bp}$, vô lý vì mất $1200\text{ bp}$. Do đó bắt buộc phải có **2 đoạn cùng kích thước $1200\text{ bp}$** chồng lên nhau ($3000 + 1200 + 1200 = 5400\text{ bp}$), suy ra độ sáng băng $1200\text{ bp}$ tăng lên rõ rệt và *HindIII* có đúng $1$ vị trí cắt trên phần plasmid gốc (chia $4200 = 3000 + 1200$).
+::
+:::
+
+::::
+:::::
 
 ---
 
-## 4. Các bẫy đề thi kinh điển
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-1. **Bẫy đảo chiều $3'-5'$ và $5'-3'$ trên mạch DNA và anticodon tRNA.** Đề thi THPT 2025 rất hay viết mạch khuôn theo chiều $5' \to 3'$ (ngược chiều đọc của RNA polymerase) hoặc viết anticodon trên tRNA theo chiều $5' \to 3'$ thay vì $3' \to 5'$. Học sinh ghép thẳng dọc từ trái sang phải mà không đảo chiều sẽ chọn sai toàn bộ chuỗi amino acid.
-2. **Bẫy "gene điều hòa `lacI` thuộc Operon Lac".** Trong câu Phần II Đúng/Sai, phát biểu "Operon Lac ở *E. coli* gồm gene điều hòa `lacI`, vùng khởi động P, vùng vận hành O và nhóm gene cấu trúc `lacZ, lacY, lacA`" là SAI. Gene `lacI` nằm phía trước và không thuộc cấu trúc Operon Lac. Tương tự, phát biểu "khi không có lactose, gene `lacI` không phiên mã" là SAI vì `lacI` luôn phiên mã độc lập.
-3. **Bẫy phân biệt đột biến đồng nghĩa với không đột biến.** Thay thế 1 cặp nucleotide làm đổi codon nhưng vẫn mã hóa cùng amino acid (do tính thoái hóa của mã di truyền) vẫn là đột biến gene (biến đổi trong cấu trúc DNA), không phải thường biến.
-4. **Bẫy đếm số amino acid giữa "chuỗi polypeptide đang tổng hợp" và "phân tử protein hoàn chỉnh".** Codon kết thúc không mã hóa amino acid. Nếu mRNA có $k$ bộ ba (tính cả mở đầu và kết thúc), chuỗi polypeptide mới tổng hợp cần $k - 1$ amino acid từ môi trường, nhưng phân tử protein hoàn chỉnh (sau khi cắt Met mở đầu) chỉ còn $k - 2$ amino acid. Câu Phần III Trả lời ngắn thường bẫy chênh lệch đúng 1 đơn vị ở điểm này.
-5. **Bẫy Phần II Đúng/Sai trên thí nghiệm Meselson-Stahl và điện di gel.** Học sinh hay nhầm tỷ lệ *số phân tử DNA* mang $^{15}\text{N}$ với tỷ lệ *số mạch polynucleotide* mang $^{15}\text{N}$. Sau 3 thế hệ trong $^{14}\text{N}$ từ 1 phân tử DNA $^{15}\text{N}$ ban đầu, tỷ lệ phân tử lai là $2/8 = 25\%$, nhưng tỷ lệ mạch đơn chứa $^{15}\text{N}$ chỉ là $2/16 = 12,5\%$.
-6. **Bẫy Phần III Trả lời ngắn về định dạng số và làm tròn.** Khi tính tỷ lệ phần trăm mạch đơn hoặc số phân tử DNA lai ở Phần III (giới hạn tối đa 4 ký tự tính cả dấu phẩy thập phân `,`), học sinh viết `12.5` (dấu chấm) hoặc không đổi giữa số thập phân (`0,25`) và phần trăm (`25`) theo đúng đơn vị câu hỏi yêu cầu sẽ mất toàn bộ điểm.
-7. **Bẫy đột biến do 5-BU và số lần nhân đôi.** 5-BU chỉ hoàn tất đột biến điểm $A-T \to G-C$ sau tối thiểu 3 lần tái bản (không phải 2 lần như base dạng hiếm $G^*$). Ngoài ra, nếu tế bào mang tiền đột biến chết hoặc đột biến xảy ra ở tế bào sinh dưỡng (soma), đột biến không di truyền qua sinh sản hữu tính.
+Rất nhiều bạn mất điểm ở Chương Di truyền phân tử không phải vì thiếu công thức, mà vì đọc nhanh làm ngược chiều sợi DNA hoặc nhầm định nghĩa nhỏ. Bốn điểm kiểm tra nhanh dưới đây sẽ giúp em giữ trọn điểm ở cả ba phần của đề thi.
 
----
+::trap-alert{title="Vướng 1: Đọc ngược chiều 3'-5' trên mạch DNA và anticodon tRNA"}
+Đề thi rất hay cố tình viết mạch khuôn theo chiều $5' \to 3'$ (ngược chiều đọc của RNA polymerase) hoặc viết anticodon theo chiều $5' \to 3'$ thay vì $3' \to 5'$. Nếu em ghép chữ thẳng từ trái sang phải mà không nhìn kỹ nhãn đầu $3'$ và $5'$, cả chuỗi amino acid phía sau sẽ sai sạch. Cách tự gỡ trong 3 giây: luôn khoanh tròn hai đầu `3'` và `5'` của mạch đề cho trước khi đặt bút; muốn dùng mẹo "mã hóa giống mRNA chỉ đổi T thành U" thì bắt buộc phải kiểm tra lại xem mạch mình đang nhìn có đúng chiều `5' -> 3'` chưa.
+::
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+::trap-alert{title="Vướng 2: Nhầm gene điều hòa lacI thuộc cấu trúc Operon Lac"}
+Trong các câu Đúng/Sai, rất hay gặp phát biểu gài bẫy: "Operon Lac ở *E. coli* gồm gene điều hòa `lacI`, vùng khởi động P, vùng vận hành O và cụm gene cấu trúc `lacZ, lacY, lacA`" hoặc "Khi không có lactose, gene `lacI` không phiên mã". Cả hai câu này đều **SAI**. Gene `lacI` nằm phía trước, có vùng khởi động riêng và **không thuộc cấu trúc Operon Lac**; hơn nữa `lacI` luôn phiên mã độc lập dù môi trường có hay không có lactose.
+::
 
-Một bài học Di truyền phân tử trên Ahademy cần tuân theo cấu trúc 5 tầng cố định để học sinh nhìn thấy dòng thông tin liên tục thay vì các công thức rời rạc:
+::trap-alert{title="Vướng 3: Lệch 1 đơn vị giữa chuỗi polypeptide mới tổng hợp và protein hoàn chỉnh"}
+Codon kết thúc không mã hóa amino acid, nên nếu mRNA có $k$ codon thì chuỗi polypeptide mới tổng hợp cần $k - 1$ amino acid từ môi trường, còn phân tử protein hoàn chỉnh (sau khi cắt bỏ amino acid mở đầu Met) chỉ còn $k - 2$ amino acid. Câu Phần III Trả lời ngắn thường gài chênh lệch đúng $1$ đơn vị ở điểm này. Cách tự gỡ: đọc thật kỹ câu hỏi xem đề hỏi "số amino acid môi trường cung cấp cho quá trình dịch mã" ($k - 1$) hay "số amino acid trong phân tử protein hoàn chỉnh" ($k - 2$).
+::
 
-1. **Khối bản đồ dòng thông tin trung tâm mở rộng (Mở bài 60 giây).** Hiển thị một sơ đồ 4 mũi tên có nhãn enzyme tương ứng: DNA $\to$ DNA (tái bản), DNA $\to$ RNA (phiên mã), RNA $\to$ DNA (phiên mã ngược), RNA $\to$ Protein (dịch mã). Đánh dấu rõ chiều $5' \to 3'$ của mọi sản phẩm mới tổng hợp.
-2. **Khối đối chiếu trình tự theo trục dọc có màu hóa cực $3'/5'$.** Luôn đặt 4 dòng căn thẳng hàng theo từng cụm 3 nucleotide (codon): Mạch mã hóa ($5' \to 3'$), Mạch khuôn ($3' \to 5'$), mRNA ($5' \to 3'$), Anticodon tRNA ($3' \to 5'$) và Chuỗi amino acid. Căn thẳng cột giúp học sinh tự phát hiện quy tắc "mạch mã hóa giống mRNA trừ T thành U".
-3. **Khối công tắc hai trạng thái cho Operon Lac và bảng đột biến tương tác.** Trình bày song song hai trạng thái (Không có lactose vs Có lactose) kèm bảng ma trận 6 kiểu đột biến kinh điển (`lacI-`, `lacIs`, `P-`, `Oc`, `lacZ-`, `lacY-`). Mỗi ô đột biến chỉ ghi 2 cột ngắn: trạng thái bật/tắt khi không có lactose và khi có lactose.
-4. **Khối phân loại đột biến điểm theo cây quyết định 3 câu hỏi.** Câu 1: Chiều dài gene có đổi không (Phân tách Thay thế vs Mất/Thêm). Câu 2: Nếu thay thế, codon mới có phải mã kết thúc hay mã hóa cùng amino acid không (Vô nghĩa / Đồng nghĩa / Sai nghĩa). Câu 3: Nếu mất/thêm, số cặp mất/thêm có chia hết cho 3 không (Khung đọc bảo toàn hay Dịch khung).
-5. **Khối đọc số liệu thí nghiệm thực chiến (Chuẩn Phần II THPT 2025).** Mỗi mục lý thuyết lớn kết thúc bằng 1 hộp phân tích dữ liệu thật (ví dụ: đồ thị ly tâm CsCl Meselson-Stahl, bảng lượng $\beta$-galactosidase của 4 chủng *E. coli*, hoặc ảnh băng điện di plasmid cắt bởi 2 enzyme giới hạn) với 4 nhận định Đúng/Sai mô phỏng đề thi thật.
+::trap-alert{title="Vướng 4: Nhầm tỷ lệ phân tử DNA lai với tỷ lệ mạch đơn chứa 15N (và lỗi dấu thập phân)"}
+Trong bài toán Meselson-Stahl, sau $3$ thế hệ trong $^{14}\text{N}$ từ $1$ phân tử DNA $^{15}\text{N}$ ban đầu ($8$ phân tử, $16$ mạch đơn): tỷ lệ **phân tử DNA lai** là $2/8 = 25\%$, nhưng tỷ lệ **mạch đơn chứa $^{15}\text{N}$** chỉ là $2/16 = 12{,}5\%$. Khi điền vào ô Trả lời ngắn Phần III (tối đa $4$ ký tự tính cả dấu phẩy), nhớ dùng dấu phẩy `,` kiểu Việt Nam (ví dụ `12,5`) và kiểm tra kỹ đề hỏi phần trăm (`12,5`) hay tỷ lệ thập phân (`0,125` hoặc làm tròn theo yêu cầu).
+::
 
 ---
 
-## 6. Các khối Markdown Render cần hỗ trợ
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
 
-### Khối đã có sẵn trong Ahademy (dùng ngay)
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng bài giảng tương tác, ngân hàng câu hỏi và kiểm soát hiển thị cho Chương 1 Sinh học 12.
 
-- **Comark headings h1-h4, GFM tables, 5 alert callouts (`tip`, `note`, `important`, `warning`, `caution`)** trong `packages/ui/src/stem/ComarkMarkdownRenderer.tsx`: Phù hợp để trình bày bảng so sánh 3 bộ SGK, bảng mã di truyền rút gọn, bảng chân trị đột biến Operon Lac và hộp cảnh báo bẫy $3'-5'$.
-- **Custom LaTeX inline và display (`$...$`, `$$...$$`)** trong `packages/ui/src/stem/StemMarkdownRenderer.tsx`: Đủ dùng cho công thức tỷ lệ nucleotide cơ bản ($\frac{A+T}{G+C}$, $2^k - 2$, $\frac{rN}{3} - 2$).
-- **Khối `chem-2d`** trong `packages/domain/src/stem-blocks.ts`: Có thể vẽ cấu trúc hóa học 2D dạng SMILES của deoxyribose, ribose, các base nitơ (A, T, G, C, U) và 5-bromouracil để liên môn Hóa học.
-- **Khối `bio-diagram` dạng `pathway`** (hạn chế nặng): Chỉ vẽ được tối đa 4 hộp tuyến tính đơn giản (ví dụ `DNA -> mRNA -> Polypeptide -> Tính trạng`), nhưng văn bản dài sẽ tràn hộp trong `viewBox="0 0 320 120"` và không có nhãn enzyme trên mũi tên.
-- **Interactive Lab `LogicTileSorterManipulative`** trong `packages/domain/src/interactive-lab.ts`: Dùng tốt cho bài tập phân loại vai trò các enzyme (helicase, primase, DNA polymerase, ligase, RNA polymerase, reverse transcriptase) hoặc phân loại các trường hợp đột biến đồng nghĩa / sai nghĩa / vô nghĩa / dịch khung.
+### Khối Markdown và tương tác cần hỗ trợ
 
-### Khoảng trống nghiêm trọng của renderer hiện tại
-
-Khi kiểm tra mã nguồn `packages/ui/src/stem/StemMarkdownRenderer.tsx` (dòng 2663 đến 2780) và `packages/domain/src/stem-blocks.ts` (dòng 95 đến 114):
-- `bio-diagram` khai báo `diagramKind: "dna_strand"`, nhưng trong bộ dựng SVG hoàn toàn không có nhánh render cho chuỗi DNA! Mọi `diagramKind` khác `"pathway"` đều rơi vào nhánh `pedigree` và vẽ các ô vuông nam/hình tròn nữ, còn `sequenceTemplate` chỉ in ra một dòng `<p className="font-mono">` không căn cột, không vẽ liên kết hydrogen, không đánh dấu khung đọc codon hay vị trí đột biến.
-- `ComarkMarkdownRenderer.tsx` (dòng 239) chặn thẻ `<svg>` thô để chống XSS, nên tác giả không thể nhúng SVG minh họa chạc chữ Y, Operon Lac hay ảnh gel điện di thủ công.
-- `ParameterSandboxManipulative` chỉ hỗ trợ hàm tuyến tính $y = k \cdot x$, không mô phỏng được tăng trưởng số phân tử DNA $2^k$ hay tỉ lệ mạch $^{15}\text{N}/^{14}\text{N}$ theo số thế hệ $k$.
-
-### Khối cần xây mới hoặc nâng cấp (kèm cú pháp đề xuất)
+- **Đã có sẵn:** `ComarkMarkdownRenderer` (`packages/ui/src/stem/ComarkMarkdownRenderer.tsx`: bảng GFM cho đối chiếu SGK, bảng mã di truyền rút gọn, bảng chân trị đột biến Operon Lac; các khối `::spoiler`, `::trap-alert`, `:::step-walkthrough`, `:::method-compare`, `:::::problem-type-tabs`), custom LaTeX trong `StemMarkdownRenderer.tsx`, `chem-2d` (cấu trúc hóa học 2D của deoxyribose, ribose, base nitơ, 5-BU), `bio-diagram` dạng `pathway` (giới hạn 4 hộp tuyến tính, thiếu nhãn enzyme), và `LogicTileSorterManipulative` (phân loại vai trò enzyme hoặc phân loại 4 loại đột biến điểm).
+- **Khoảng trống nghiêm trọng của renderer hiện tại:**
+  - `bio-diagram` khai báo `diagramKind: "dna_strand"` trong `packages/domain/src/stem-blocks.ts` (dòng 95 đến 114), nhưng trong `StemMarkdownRenderer.tsx` (dòng 2663 đến 2780) chưa có nhánh dựng SVG cho chuỗi DNA (các `diagramKind` khác `"pathway"` đều rơi về nhánh `pedigree`).
+  - `ComarkMarkdownRenderer.tsx` (dòng 239) chặn thẻ `<svg>` thô để chống XSS, nên không thể nhúng SVG chạc chữ Y, Operon Lac hay ảnh gel điện di thủ công.
+  - `ParameterSandboxManipulative` chỉ hỗ trợ hàm tuyến tính $y = k \cdot x$, chưa mô phỏng được tăng trưởng số phân tử DNA $2^k$ hay tỷ lệ mạch $^{15}\text{N}/^{14}\text{N}$ theo thế hệ $k$.
+- **Khối cần xây mới hoặc nâng cấp (kèm JSON fence đề xuất):**
 
 **1. Nâng cấp `bio-diagram` với `diagramKind: "dna_alignment"` (Ưu tiên P0)**
-Vẽ căn cột chuẩn từng nucleotide giữa mạch mã hóa, mạch khuôn, mRNA, tRNA và amino acid; hỗ trợ đánh dấu khung codon (frame shift), vị trí đột biến và số liên kết hydrogen (2 chấm / 3 chấm).
 
 ````markdown
 ```bio-diagram
@@ -214,8 +496,7 @@ Vẽ căn cột chuẩn từng nucleotide giữa mạch mã hóa, mạch khuôn,
 ```
 ````
 
-**2. Khối mới `bio-operon` (hoặc `diagramKind: "operon_switch"`) (Ưu tiên P0)**
-Vẽ sơ đồ tương tác Operon Lac với 2 chế độ môi trường (Lactose OFF/ON) và công tắc bật/tắt đột biến tại từng vùng `lacI`, `P`, `O`, `lacZ`, `lacY`, `lacA`, cho phép học sinh tự thử và xem RNA polymerase có trượt qua được hay không.
+**2. Khối mới `bio-operon` cho mô phỏng Operon Lac (Ưu tiên P0)**
 
 ````markdown
 ```bio-operon
@@ -237,7 +518,6 @@ Vẽ sơ đồ tương tác Operon Lac với 2 chế độ môi trường (Lacto
 ````
 
 **3. Khối mới `bio-gel` cho điện di gel agarose và ly tâm gradient CsCl (Ưu tiên P1)**
-Đáp ứng trực tiếp xu hướng câu hỏi Phần II thực nghiệm của đề THPT 2025 và ĐGNL (băng DNA theo kích thước bp/kb hoặc băng tỷ trọng nhẹ/lai/nặng trong ống nghiệm Meselson-Stahl).
 
 ````markdown
 ```bio-gel
@@ -254,46 +534,26 @@ Vẽ sơ đồ tương tác Operon Lac với 2 chế độ môi trường (Lacto
 ```
 ````
 
-**4. Khối MDC sư phạm `::method-compare` và `::trap-alert` (Ưu tiên P0)**
-Cho phép đặt 2 hoặc 3 hướng giải bài khó (Chuẩn tự luận vs Tốc độ trắc nghiệm vs Ma trận kiểm chứng) dưới dạng tab gọn gàng trên màn hình điện thoại thay vì bảng rộng bị cuộn ngang.
+### Liên kết đề thi và bộ tham số sinh đề tương tự
 
-```markdown
-::method-compare{title="Tìm vị trí đột biến vô nghĩa giảm 1 liên kết H"}
-#tab{label="Cách 1. Tự luận chuẩn"}
-Đọc mạch khuôn $3' \to 5'$, viết mRNA $5' \to 3'$, thử từng vị trí $G-C \to A-T$.
-#tab{label="Cách 2. Quét nhanh mạch mã hóa"}
-Nhìn thẳng mạch $5' \to 3'$ đổi `T` thành `U`, tìm codon cách `TAA/TAG/TGA` đúng 1 bước $G/C \to A/T$.
-#tab{label="Cách 3. Ma trận chống sót"}
-Kiểm tra cả `TAC -> TAA` lẫn `GAA -> TAA` để tránh bỏ sót nghiệm ở câu Trả lời ngắn.
-::
-```
+| Kỳ thi | Dạng bài thường gặp | Mức độ | Liên kết chương sau |
+| --- | --- | --- | --- |
+| THPT từ 2025 | Phần I (2 đến 3 câu khái niệm gene, mã di truyền, enzyme); Phần II (1 câu 4 ý thực nghiệm Operon Lac, Meselson-Stahl hoặc đột biến điểm); Phần III (1 đến 2 câu tính amino acid, phân tử $^{14}\text{N}$, băng điện di) | NB đến VDC | Di truyền NST, Đột biến cấu trúc và Di truyền quần thể |
+| ĐGNL HSA | Đọc hiểu thí nghiệm tìm ra mã di truyền (Nirenberg), CRISPR-Cas9, phiên mã ngược retrovirus và sơ đồ điện di | TH đến VD | Sinh học phân tử trong tiến hóa |
+| ĐGNL V-ACT | Cụm 3 câu cùng ngữ cảnh về bệnh phân tử ở người (CFTR, thalassemia, hồng cầu hình liềm) hoặc thiết kế plasmid tái tổ hợp | TH đến VDC | Tư vấn di truyền y học (`bio-12-04`) |
+| ĐGTD TSA | Tư duy định lượng tốc độ tổng hợp protein và hiệu suất khuếch đại PCR theo chu kỳ $2^n$ | VD đến VDC | Mô hình hàm mũ Toán 11, 12 |
 
----
+- **Bộ tham số sinh đề tương tự (Similar Exercises Engine):**
+  1. **Trình tự và đột biến điểm:** Đổi đoạn mã hóa dài 18 đến 30 nucleotide, đảo chiều hiển thị mạch khuôn ($3' \to 5'$ thành $5' \to 3'$), chọn mục tiêu ($\Delta H \in \{-3, -2, -1, 0, +1, +2, +3\}$, thay thế vô nghĩa hoặc dịch khung kép).
+  2. **Thí nghiệm Meselson-Stahl:** Đổi số phân tử mẹ $a \in \{1, 2, 3, 5\}$, số lần nhân đôi $k_1$ trong $^{15}\text{N}$ và $k_2$ trong $^{14}\text{N}$, xoay câu hỏi giữa 4 đại lượng (phân tử lai, mạch đơn $^{15}\text{N}$, tỷ lệ phân tử thuần $^{14}\text{N}$, phân tử mang ít nhất 1 mạch $^{15}\text{N}$).
+  3. **Bảng số liệu Operon Lac:** Hoán đổi nhãn chủng (Chủng 1 đến 4) ứng với đột biến đơn (`lacI-`, `lacIs`, `P-`, `Oc`, `lacZ-`) hoặc lưỡng bội một phần $F'$, đổi chỉ số đo (mRNA, $\beta$-galactosidase, permease).
+  4. **Bản đồ cắt giới hạn và PCR:** Đổi kích thước plasmid ($3{,}5\text{ kb}$ đến $8\text{ kb}$), số vị trí cắt ($1$ đến $3$ enzyme), suy ngược số lượng băng điện di hoặc kích thước đoạn chèn ngoại lai.
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT / Đại học / ĐGNL
+### Điểm mù kỹ thuật cần lưu ý
 
-### Bộ tham số sinh bài tập tương tự (Similar Exercises Engine)
-
-Để mỗi bài toán mẫu trên Ahademy có thể sinh ra hàng chục biến thể đồng cấu trúc mà không trùng lặp đáp án, ngân hàng bài tập cần tách thành 4 nhóm tham số có thể thay đổi độc lập:
-1. **Biến thể trình tự và đột biến điểm:** Thay đổi đoạn mạch mã hóa dài 18 đến 30 nucleotide, đảo chiều hiển thị mạch khuôn ($3' \to 5'$ thành $5' \to 3'$), chọn mục tiêu đột biến ($\Delta H \in \{-3, -2, -1, 0, +1, +2, +3\}$, thay thế vô nghĩa vs dịch khung có hoặc không gặp stop codon sớm).
-2. **Biến thể thí nghiệm Meselson-Stahl:** Đổi số phân tử DNA mẹ $a \in \{1, 2, 3, 5\}$, số lần nhân đôi $k_1$ trong $^{15}\text{N}$ và $k_2$ trong $^{14}\text{N}$, chuyển đổi câu hỏi giữa 4 đại lượng (số phân tử DNA lai, số mạch đơn mang $^{15}\text{N}$, tỷ lệ phần trăm phân tử chỉ chứa $^{14}\text{N}$, số phân tử chứa ít nhất một mạch $^{15}\text{N}$).
-3. **Biến thể bảng số liệu Operon Lac:** Hoán đổi nhãn chủng (Chủng 1 đến 4) tương ứng với các đột biến đơn (`lacI-`, `lacIs`, `P-`, `Oc`, `lacZ-`) hoặc lưỡng bội một phần $F'$, kết hợp đổi loại chỉ số đo (mRNA của operon, enzyme $\beta$-galactosidase, protein permease).
-4. **Biến thể bản đồ cắt giới hạn và PCR:** Đổi kích thước plasmid (3,5 kb đến 8 kb), số điểm cắt (1 đến 3 enzyme), yêu cầu suy ngược số lượng băng điện di hoặc kích thước đoạn chèn DNA ngoại lai.
-
-### Ma trận liên kết đề thi thực tế
-
-- **Kỳ thi tốt nghiệp THPT từ 2025 (Bộ GD&ĐT):** Chương Di truyền phân tử luôn giữ vị trí xương sống. Phần I khai thác khái niệm gene, mã di truyền, enzyme tái bản, ứng dụng DNA tái tổ hợp. Phần II gần như chắc chắn có 1 câu 4 ý dạng bảng số liệu thí nghiệm về đột biến Operon Lac, thí nghiệm Meselson-Stahl hoặc đột biến điểm kèm bảng codon. Phần III hay hỏi số amino acid của polypeptide, số phân tử DNA chứa $^{14}\text{N}$ hoàn toàn hoặc số băng điện di.
-- **ĐGNL ĐHQG Hà Nội (HSA):** Tập trung mạnh vào đọc hiểu đoạn văn khoa học ngắn (thí nghiệm tìm ra mã di truyền của Nirenberg, ứng dụng CRISPR-Cas9, phiên mã ngược ở retrovirus) và kỹ năng suy luận logic từ sơ đồ điện di hoặc bảng mã di truyền.
-- **ĐGNL ĐHQG TP.HCM (V-ACT):** Hay ra cụm 3 câu hỏi cùng ngữ cảnh (context cluster) dựa trên một bài báo mô phỏng về đột biến gây bệnh ở người (như bệnh xơ nang CFTR mất 3 nucleotide hoặc bệnh thalassemia) hoặc một sơ đồ thiết kế plasmid tái tổ hợp.
-- **Đánh giá tư duy Bách khoa (TSA):** Khai thác mạnh tư duy định lượng và phân tích thí nghiệm có đối chứng (control vs treatment) trên tốc độ tổng hợp protein hoặc hiệu suất khuếch đại PCR theo số chu kỳ $2^n$.
-
----
-
-## 8. Những điểm có thể đang bỏ sót (Blind Spots)
-
-1. **Tư duy đọc trực quan trình tự và bảng mã trên màn hình điện thoại 375px.** Một đoạn DNA 24 nucleotide nếu đặt cùng hàng chữ lớn sẽ bị ngắt dòng giữa chừng làm vỡ cấu trúc bộ ba (codon thứ 4 bị tách 1 chữ ở dòng trên và 2 chữ ở dòng dưới), khiến học sinh dịch sai toàn bộ chuỗi. Renderer cần khóa ngắt dòng theo từng khối codon 3 ký tự (`inline-flex` theo cụm triplet) kèm thanh cuộn ngang có nút căn chỉnh khung đọc.
-2. **Thiếu công cụ tra bảng mã di truyền tương tác ngay trong bài đọc.** Trong đề thi thật, bảng 64 codon luôn được in kèm, nhưng học sinh mới học mất rất nhiều thời gian dò 3 trục (Base 1, Base 2, Base 3). Ahademy nên tích hợp một widget tra cứu nhanh (nhấn vào codon trong bài hoặc gõ 3 chữ cái để sáng ô tương ứng trên bảng 64 codon, đồng thời phân biệt bằng màu đâu là bộ ba mở đầu và 3 bộ ba kết thúc).
-3. **Ngộ nhận giữa Operon Lac mức THPT và cơ chế điều hòa dương tính (cAMP-CAP) khi gặp câu phân hóa ĐGNL/HSG.** SGK GDPT 2018 tập trung vào điều hòa âm tính qua protein ức chế `lacI` và lactose, nhưng nhiều câu hỏi đọc hiểu của HSA hoặc đề HSG nhắc đến môi trường có đồng thời cả glucose và lactose (nồng độ cAMP thấp khiến tốc độ phiên mã giảm mạnh). Cần một hộp mở rộng tùy chọn (collapsible) phân tách rõ chuẩn THPT Quốc gia và tầng mở rộng ĐGNL để học sinh không bị rối.
-4. **Khoảng trống về cơ chế cắt nối intron-exon ở sinh vật nhân thực và phiên mã ngược.** Học sinh hay áp dụng công thức tính chiều dài gene nhân sơ ($L = \frac{N}{2} \cdot 3,4$ Å trực tiếp từ số amino acid) cho gene nhân thực mà quên mất vùng intron bị cắt bỏ trước khi dịch mã. Một sơ đồ kéo thả cắt intron và ghép exon thay thế (alternative splicing) sẽ khắc phục triệt để lỗi này.
-5. **Thiếu liên kết định lượng giữa Tin học và Sinh học phân tử (Bioinformatics mini-lab).** Học sinh khối KHTN học song song Python ở Tin học 10-12 nhưng không thấy mối liên hệ với Sinh 12. Một khối tương tác nhỏ cho phép học sinh nhập 1 chuỗi DNA, bật/tắt 1 đột biến điểm và thấy ngay chuỗi mRNA, chuỗi amino acid cùng loại đột biến thay đổi theo thời gian thực sẽ giúp nắm bản chất dịch khung chỉ trong 30 giây.
-6. **Chưa chú ý sai biệt thuật ngữ giữa tài liệu ôn thi cũ (CT 2006) và SGK mới (GDPT 2018).** Nhiều học sinh luyện đề trên mạng vẫn gặp ký hiệu cũ `ADN`, `ARN`, `gen R`, `A-T-G-X` thay vì `DNA`, `RNA`, `lacI`, `A-T-G-C`. Hệ thống nên gắn một thẻ chú giải đồng nghĩa nhẹ (`C` = Cytosine, sách cũ ghi `X`; `lacI` thay cho `R`) ở đầu chương để học sinh không lúng túng khi làm đề tham khảo cũ.
+1. **Ngắt dòng trình tự trên màn hình 375px:** Chuỗi DNA 24 nucleotide nếu xuống dòng tự do sẽ chẻ đôi codon thứ 4 giữa hai dòng; cần khóa ngắt dòng theo từng cụm triplet (`inline-flex` cho từng codon) kèm thanh cuộn ngang đồng bộ trục dọc 4 mạch.
+2. **Công cụ tra bảng 64 codon tương tác ngay trong bài đọc:** Nhấn vào codon trong bài hoặc gõ 3 chữ cái để sáng ô tương ứng, phân biệt màu riêng cho codon mở đầu và 3 codon kết thúc.
+3. **Phân tách tầng cơ chế điều hòa dương tính (cAMP-CAP) cho ĐGNL/HSG:** SGK GDPT 2018 tập trung vào điều hòa âm tính (`lacI` và lactose), nhưng bài đọc hiểu HSA đôi khi đề cập môi trường có cả glucose và lactose (nồng độ cAMP thấp làm giảm tốc độ phiên mã); cần hộp mở rộng tùy chọn tránh gây nhiễu cho học sinh ôn chuẩn THPT.
+4. **Học sinh áp dụng nhầm công thức gene nhân sơ ($L = \frac{N}{2} \cdot 3{,}4\text{ \AA}$ từ số amino acid) cho gene phân mảnh nhân thực:** Cần mô phỏng kéo thả cắt intron và ghép exon thay thế (alternative splicing) để thấy sự khác biệt chiều dài giữa gene gốc và cDNA.
+5. **Cầu nối Tin học 10-12 (Bioinformatics mini-lab):** Cho phép nhập chuỗi DNA ngắn, bật/tắt 1 đột biến điểm để thấy chuỗi mRNA, chuỗi amino acid và loại đột biến thay đổi theo thời gian thực.
+6. **Chú giải thuật ngữ cũ (CT 2006) vs mới (GDPT 2018):** Gắn thẻ đối chiếu nhẹ (`C` = Cytosine, tài liệu cũ ghi `X`; `lacI` thay cho `R`; `DNA/RNA` thay cho `ADN/ARN`) để học sinh không bỡ ngỡ khi làm lại đề tham khảo cũ.

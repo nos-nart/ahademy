@@ -20,158 +20,451 @@ unlocks:
   - bio-12-05
 ---
 
-# Di truyền quần thể và di truyền người
+# Chương 4: Di truyền quần thể và di truyền người
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Từ một gia đình mở ống kính ra cả một thành phố
 
-### Trực giác cốt lõi và giải thích đơn giản
+Ở chương trước, em chỉ theo dõi một cặp bố mẹ sinh vài người con. Sang Chương 4, chúng ta mở rộng ống kính ra cả một cánh đồng lúa hay cả một thành phố hàng triệu người. Thay vì đếm từng cá thể, nhà di truyền học gom toàn bộ giao tử của cả quần thể vào một "bể chung" gọi là **vốn gene** (gene pool), rồi đếm xem trong bể đó allele $A$ chiếm tỷ lệ $p$ là bao nhiêu và allele $a$ chiếm tỷ lệ $q$ là bao nhiêu ($p + q = 1$).
 
-Nếu di truyền Mendel theo dõi từng gia đình riêng lẻ (một cặp bố mẹ sinh con), di truyền quần thể mở rộng ống kính ra cả một thành phố hoặc một cánh đồng. Thay vì đếm từng cá thể, ta gom tất cả giao tử của cả quần thể vào một "bể chung" gọi là vốn gene (gene pool), đo xem tỷ lệ allele $A$ ($p$) và allele $a$ ($q$) chiếm bao nhiêu phần trăm.
+Sự khác biệt giữa hai kiểu quần thể thực ra nằm ở đúng cách các giao tử tìm đến nhau:
+- **Trong quần thể tự thụ phấn hoặc giao phối gần**, mỗi gia đình tự khép cửa lại. Cá thể đồng hợp ($AA$ hoặc $aa$) chỉ sinh ra con đồng hợp giống mình; chỉ có cá thể dị hợp ($Aa$) mới tách ra tạo $\frac{1}{4}AA : \frac{2}{4}Aa : \frac{1}{4}aa$, nghĩa là cứ qua mỗi thế hệ, **tỷ lệ dị hợp giảm đi một nửa**. Tổng số allele $A$ và $a$ trong bể chung không hề thay đổi, nhưng quần thể dần phân hóa thành các dòng thuần (làm bộc lộ các allele lặn gây hại, giải thích hiện tượng thoái hóa giống và lý do cấm kết hôn cận huyết).
+- **Trong quần thể ngẫu phối lớn** (không có chọn lọc, đột biến, di nhập hay yếu tố ngẫu nhiên), giao tử đực và cái gặp nhau hoàn toàn tự do như rút thăm độc lập hai lần từ cùng một bể vốn gene. Ngay sau $1$ thế hệ ngẫu phối (hoặc $2$ thế hệ nếu hai giới ban đầu lệch tần số), tỷ lệ kiểu gene tự động khóa cứng ở trạng thái cân bằng **Hardy-Weinberg**: $p^2 AA : 2pq Aa : q^2 aa$, giữ nguyên mãi mãi qua mọi thế hệ.
+- **Sang di truyền người**, vì không thể ép người làm thí nghiệm lai tạo hay sinh hàng nghìn con như đậu Hà Lan, chúng ta kết hợp hai công cụ cực kỳ thực tế: **cây phả hệ** (lần ngược dấu vết gia đình qua 3 đến 4 thế hệ) và **xác suất quần thể** (dùng Hardy-Weinberg ước lượng nguy cơ người ngoài kết hôn vào gia đình có mang allele lặn gây bệnh hay không, như trong sàng lọc Thalassemia hay bệnh PKU).
 
-Sự khác biệt giữa hai chế độ giao phối nằm ở cách các giao tử gặp nhau. Trong **quần thể tự thụ phấn hoặc giao phối gần**, mỗi gia đình tự khép kín với nhau nên cá thể đồng hợp luôn sinh con đồng hợp, chỉ cá thể dị hợp mới tiếp tục phân tách thành đồng hợp và giảm đi một nửa tỷ lệ dị hợp sau mỗi thế hệ; kết quả là vốn gene giữ nguyên $p, q$ nhưng quần thể phân hóa thành các dòng thuần (dễ làm biểu hiện allele lặn gây hại, gọi là thoái hóa giống). Ngược lại, trong **quần thể ngẫu phối lớn** không có tác động tiến hóa, giao tử đực và cái gặp nhau hoàn toàn ngẫu nhiên như rút thăm độc lập từ bể vốn gene, nên ngay sau 1 thế hệ tỷ lệ kiểu gene khóa cứng ở trạng thái cân bằng Hardy-Weinberg $p^2 AA : 2pq Aa : q^2 aa$ và giữ nguyên qua vô hạn thế hệ.
+Chỉ cần giữ đúng hình ảnh chiếc "bể giao tử" này, em sẽ thấy cả công thức tự thụ phấn, Hardy-Weinberg lẫn bài toán phả hệ đều chảy ra rất tự nhiên.
 
-Sang **di truyền học người**, vì không thể cho người lai thực nghiệm hay sinh hàng nghìn con như đậu Hà Lan, nhà di truyền học dùng hai công cụ thay thế: cây phả hệ (truy vết quá khứ qua nhiều thế hệ) và xác suất quần thể (ước lượng nguy cơ mang allele lặn ở người kết hôn từ ngoài phả hệ vào bằng định luật Hardy-Weinberg).
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Cả ba bộ sách GDPT 2018 đều nối liền Di truyền quần thể với Di truyền học người:
 
-### Móc nối thực tiễn
-
-Hai ứng dụng y sinh thiết thực đặt chương học ngay trong đời sống hiện đại. Thứ nhất là sàng lọc trước sinh và tư vấn tiền hôn nhân cho bệnh tan máu bẩm sinh (Thalassemia) tại Việt Nam, nơi tỷ lệ người lành mang gene bệnh ($Aa$) ở một số cộng đồng lên tới 10% đến 15%: sử dụng định luật Hardy-Weinberg giúp ước tính ngay xác suất hai người khỏe mạnh lấy nhau sinh con mắc bệnh nặng ($aa$). Thứ hai là chẩn đoán bệnh phenylketonuria (PKU) ngay từ giọt máu gót chân trẻ sơ sinh: dù là bệnh di truyền phân tử do đột biến lặn trên NST thường gây thiếu enzyme chuyển hóa phenylalanine, việc phát hiện sớm và áp dụng chế độ ăn kiêng phenylalanine giúp trẻ phát triển trí tuệ hoàn toàn bình thường.
-
-### Khác biệt giữa 3 bộ sách giáo khoa GDPT 2018
-
-| Nội dung | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Cấu trúc bài học | Tách thành 2 bài rõ rệt: Di truyền học quần thể và Di truyền học người (gồm nghiên cứu phả hệ, y học tư vấn và liệu pháp gene). | Gắn chặt ứng dụng của định luật Hardy-Weinberg vào giải thích tỷ lệ người mang gene bệnh trong cộng đồng và phân tích phả hệ 1 bệnh. | Bổ sung ví dụ tính toán nhanh tần số allele từ số liệu điều tra nhóm máu ABO và liên hệ quy định Luật Hôn nhân và Gia đình cấm kết hôn cận huyết trong phạm vi 3 đời. |
-| Bệnh di truyền và liệu pháp gene | Trình bày cụ thể cơ chế liệu pháp gene (dùng vector virus vô hại đưa gene lành vào tế bào người bệnh, nêu ví dụ bệnh suy giảm miễn dịch SCID) cùng các vấn đề đạo đức sinh học. | Nhấn mạnh quy trình sàng lọc trước sinh (chọc dò dịch ối, sinh thiết tua nhau thai, xét nghiệm DNA tự do NIPT) và phân biệt bệnh phân tử với hội chứng NST. | Tập trung phân loại nguyên nhân (đột biến gene, đột biến NST), cơ chế di truyền phả hệ và các biện pháp bảo vệ vốn gene loài người. |
-| Mức độ toán quần thể | Chuẩn hóa công thức tự thụ phấn, Hardy-Weinberg 2 allele và 3 allele (nhóm máu ABO); mở rộng gene trên NST X trong bài tập vận dụng. | Bổ sung bài tập quần thể có chọn lọc loại bỏ kiểu hình lặn hoặc quần thể chưa cân bằng ngay ở thế hệ P. | Chú trọng nhận diện điều kiện nghiệm đúng của trạng thái cân bằng Hardy-Weinberg và bài toán tính xác suất sinh con trên phả hệ. |
-
-### Mục tiêu năng lực học sinh cần đạt
-
-1. Tính chính xác tần số allele và tần số kiểu gene của một quần thể (2 allele trên NST thường, đa allele nhóm máu ABO, gene trên NST X) và kiểm tra nhanh một quần thể đã đạt cân bằng Hardy-Weinberg hay chưa.
-2. Dự đoán đúng cấu trúc di truyền qua $n$ thế hệ của quần thể tự thụ phấn (có hoặc không có chọn lọc loại bỏ cá thể đồng hợp lặn) và quần thể ngẫu phối (kể cả khi tần số allele ở hai giới ban đầu khác nhau).
-3. Phân tích thành thạo sơ đồ phả hệ 1 bệnh và 2 bệnh (độc lập hoặc liên kết X): xác định chính xác quy luật di truyền (trội/lặn, NST thường/NST X/NST Y/ti thể) và suy luận kiểu gene chắc chắn của từng thành viên.
-4. Tính chuẩn xác xác suất sinh con mang kiểu hình hoặc kiểu gene yêu cầu trên phả hệ, bao gồm trường hợp có người ngoài phả hệ đến từ quần thể cân bằng Hardy-Weinberg và trường hợp cập nhật xác suất có điều kiện (Bayes) khi cặp vợ chồng đã sinh con bình thường trước đó.
-5. Giải thích được cơ sở khoa học của chẩn đoán trước sinh, tư vấn di truyền, liệu pháp gene và lý do cấm kết hôn cận huyết.
+- **Kết nối tri thức (KNTT):** Tách thành 2 bài riêng là Di truyền học quần thể và Di truyền học người (phân tích phả hệ, y học tư vấn, liệu pháp gene dùng vector virus đưa gene lành vào tế bào soma ví dụ bệnh suy giảm miễn dịch SCID cùng đạo đức sinh học); chuẩn hóa công thức tự thụ phấn, Hardy-Weinberg 2 allele, 3 allele (ABO) và mở rộng gene trên NST X.
+- **Chân trời sáng tạo (CTST):** Gắn ứng dụng định luật Hardy-Weinberg trực tiếp với ước tính tỷ lệ người lành mang gene bệnh trong cộng đồng và phả hệ 1 bệnh; bổ sung bài tập quần thể có chọn lọc loại bỏ kiểu hình lặn hoặc chưa cân bằng ở $P$, cùng các kỹ thuật sàng lọc trước sinh (chọc dò dịch ối, sinh thiết tua nhau thai, xét nghiệm DNA tự do NIPT).
+- **Cánh diều (CD):** Bổ sung tính tần số allele từ số liệu điều tra nhóm máu ABO, liên hệ quy định Luật Hôn nhân và Gia đình cấm kết hôn cận huyết trong phạm vi 3 đời, phân loại rõ bệnh phân tử và hội chứng NST kèm các biện pháp bảo vệ vốn gene loài người.
+::
 
 ---
 
-## 2. Cây phân dạng bài tập đầy đủ
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Dạng 1. Cấu trúc di truyền quần thể tự thụ phấn và giao phối gần
+Hãy đi tuần tự qua 4 thẻ dạng bài từ quần thể đơn giản đến bài toán phả hệ kết hợp điện di DNA và xác suất điều kiện Bayes (dạng câu 1,0 điểm phân loại rất hay gặp trong đề THPT từ 2025).
 
-- **Dạng con 1.1. Quần thể tự thụ phấn qua $n$ thế hệ không có chọn lọc (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Cho cấu trúc di truyền thế hệ xuất phát $P: x AA + y Aa + z aa = 1$ ở thực vật tự thụ phấn nghiêm ngặt (như đậu Hà Lan, lúa), hỏi tỷ lệ kiểu gene hoặc kiểu hình ở $F_n$.
-  - Công thức lõi:
-    $$Aa_n = \frac{y}{2^n}, \quad AA_n = x + \frac{y\left(1 - \frac{1}{2^n}\right)}{2}, \quad aa_n = z + \frac{y\left(1 - \frac{1}{2^n}\right)}{2}$$
-    Tần số allele $p(A) = x + \frac{y}{2}$ và $q(a) = z + \frac{y}{2}$ không đổi qua mọi thế hệ.
-- **Dạng con 1.2. Quần thể tự thụ phấn có chọn lọc (hạt $aa$ không nảy mầm hoặc cây $aa$ không sinh sản) (Mức độ VD, VDC)**
-  - Dấu hiệu nhận biết: "Các cây có kiểu hình lặn $aa$ chết ở giai đoạn phôi hoặc không có khả năng kết hạt".
-  - Nguyên lý lõi: Sau mỗi thế hệ tự thụ phấn, loại bỏ phần $aa$ mới sinh ra rồi chuẩn hóa lại tổng tỷ lệ cây sống ($AA$ và $Aa$) về 1 trước khi cho thế hệ tiếp theo tự thụ phấn. Đặc biệt, nếu $P$ ban đầu là $100\%\ Aa$ và $aa$ không sinh sản, tỷ lệ cây sống trưởng thành ở thế hệ $F_n$ tuân theo công thức $Aa_n = \frac{2}{2^n + 1}$ và $AA_n = \frac{2^n - 1}{2^n + 1}$.
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Quần thể tự thụ phấn và giao phối gần" badge="3 ví dụ"}
 
-### Dạng 2. Cấu trúc di truyền quần thể ngẫu phối và định luật Hardy-Weinberg
+### Hiểu gốc vấn đề
 
-- **Dạng con 2.1. Kiểm tra cân bằng Hardy-Weinberg và tính tỷ lệ kiểu gene ở thế hệ sau (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Cho tỷ lệ $d AA : h Aa : r aa$ hoặc chỉ cho tỷ lệ kiểu hình lặn $r$ trong quần thể đã cân bằng.
-  - Công thức lõi: Quần thể cân bằng khi và chỉ khi $\sqrt{d} + \sqrt{r} = 1$ (tương đương $h^2 = 4dr$). Khi đã cân bằng: $q = \sqrt{r}$, $p = 1 - q$, và xác suất một cá thể có kiểu hình trội mang kiểu gene dị hợp là $P(Aa \mid A-) = \frac{2pq}{p^2 + 2pq} = \frac{2q}{1 + q}$.
-- **Dạng con 2.2. Quần thể ngẫu phối với gene đa allele (nhóm máu ABO, màu lông thỏ) (Mức độ TH, VD)**
-  - Dấu hiệu nhận biết: Quần thể cân bằng có 3 allele ($I^A, I^B, I^O$) hoặc 4 allele có quan hệ trội lặn bậc thang ($A_1 > A_2 > A_3 > A_4$).
-  - Công thức lõi: Với nhóm máu ABO có tần số $p(I^A), q(I^B), r(I^O)$ ($p+q+r=1$):
-    - Nhóm O $= r^2 \implies r = \sqrt{\%O}$.
-    - Nhóm A + Nhóm O $= (p+r)^2 \implies p = \sqrt{\%A + \%O} - r$.
-    - Nhóm B + Nhóm O $= (q+r)^2 \implies q = \sqrt{\%B + \%O} - r$.
-    - Dùng nhóm AB $= 2pq$ để kiểm chứng lại quần thể có thực sự cân bằng hay không!
-- **Dạng con 2.3. Quần thể ngẫu phối có tần số allele ban đầu khác nhau giữa hai giới (NST thường và NST X) (Mức độ VD, VDC)**
-  - Dấu hiệu nhận biết: Đề tách riêng cấu trúc di truyền ở giới đực và giới cái (ví dụ: đực toàn $AA$, cái toàn $aa$; hoặc gene trên NST X có $p_{\text{cái}} \ne p_{\text{đực}}$).
-  - Nguyên lý lõi:
-    - Với gene trên **NST thường**: sau 1 thế hệ ngẫu phối ($F_1$), tần số allele hai giới bằng nhau ($p_1 = \frac{p_{\text{đực}} + p_{\text{cái}}}{2}$) nhưng tỷ lệ kiểu gene là $p_đ p_c AA : (p_đ q_c + q_đ p_c) Aa : q_đ q_c aa$ (chưa cân bằng Hardy-Weinberg); phải đến **$F_2$** quần thể mới cân bằng!
-    - Với gene trên **NST X**: vì giới cái mang 2 chiếc X còn giới đực mang 1 chiếc X, tần số allele cân bằng tiệm cận là $p^* = \frac{2p_{\text{cái}} + p_{\text{đực}}}{3}$, và cần nhiều thế hệ dao động tắt dần mới đạt cân bằng ($p_{\text{cái}, t} = \frac{p_{\text{cái}, t-1} + p_{\text{đực}, t-1}}{2}$, $p_{\text{đực}, t} = p_{\text{cái}, t-1}$).
-- **Dạng con 2.4. Quần thể giao phối có lựa chọn (nhóm máu, cùng kiểu hình mới giao phối) hoặc có chọn lọc chống kiểu hình lặn (Mức độ VDC)**
-  - Dấu hiệu nhận biết: "Các cá thể có cùng kiểu hình mới giao phối với nhau" hoặc "loại bỏ cá thể $aa$ trước khi ngẫu phối qua $n$ thế hệ".
-  - Công thức lõi: Khi loại bỏ toàn bộ kiểu hình lặn $aa$ trước mỗi lần ngẫu phối (chỉ cho nhóm trội $A-$ ngẫu phối), tần số allele lặn ở thế hệ hợp tử thứ $n$ giảm theo quy luật nghịch đảo: $q_n = \frac{q_0}{1 + n q_0}$ (tần số người sinh ra bị bệnh là $q_n^2$).
+Giả sử thế hệ xuất phát $P$ của một quần thể thực vật tự thụ phấn nghiêm ngặt có cấu trúc $x\,AA + y\,Aa + z\,aa = 1$ ($x + y + z = 1$).
+Trước hết, để tính tần số allele trong bể vốn gene, cứ đếm tổng số allele $A$ chia cho tổng số allele (mỗi cá thể đồng hợp $AA$ có $2$ allele $A$, dị hợp $Aa$ có $1$ allele $A$ và $1$ allele $a$):
+$$p(A) = x + \frac{y}{2}, \qquad q(a) = z + \frac{y}{2}.$$
 
-### Dạng 3. Phân tích phả hệ và xác suất di truyền người
+Khi tự thụ phấn qua $n$ thế hệ (không có chọn lọc), phần $x\,AA$ sinh $100\%\,AA$, phần $z\,aa$ sinh $100\%\,aa$, chỉ có phần $y\,Aa$ bị chia đôi qua mỗi thế hệ nên ở $F_n$ chỉ còn lại $Aa_n = \frac{y}{2^n}$. Lượng dị hợp biến mất đi ($\Delta = y - \frac{y}{2^n}$) được chia đều làm đôi đắp thêm vào $AA$ và $aa$:
+$$AA_n = x + \frac{y\left(1 - \frac{1}{2^n}\right)}{2}, \qquad aa_n = z + \frac{y\left(1 - \frac{1}{2^n}\right)}{2}.$$
 
-- **Dạng con 3.1. Xác định quy luật di truyền của 1 bệnh từ sơ đồ phả hệ (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Sơ đồ 3 đến 4 thế hệ với hình vuông (nam), hình tròn (nữ), tô đen (mắc bệnh), để trắng (bình thường).
-  - Quy tắc loại trừ chuẩn (4 dấu mốc vàng):
-    - Bố mẹ đều bình thường sinh con bị bệnh $\implies$ Chắc chắn **bệnh do allele lặn**. Nếu có con gái bị bệnh (bố bình thường) $\implies$ Chắc chắn **lặn trên NST thường** (loại lặn trên X vì bố bình thường $X^A Y$ chỉ truyền $X^A$ cho con gái).
-    - Bố mẹ đều bị bệnh sinh con bình thường $\implies$ Chắc chắn **bệnh do allele trội**. Nếu có con gái bình thường (bố bị bệnh) $\implies$ Chắc chắn **trội trên NST thường** (loại trội trên X vì bố bệnh $X^A Y$ luôn truyền $X^A$ cho mọi con gái).
-    - Bệnh chỉ xuất hiện ở nam và 100% con trai của bố bệnh đều bị bệnh $\implies$ Nghi ngờ **gene trên Y**.
-    - Mẹ bị bệnh sinh 100% con (cả trai lẫn gái) bị bệnh, bố bị bệnh sinh 100% con bình thường $\implies$ **Di truyền ti thể (ngoài nhân)**.
-- **Dạng con 3.2. Phả hệ 1 bệnh kèm câu hỏi xác suất kiểu gene và xác suất sinh con (Mức độ VD)**
-  - Dấu hiệu nhận biết: Hỏi có bao nhiêu người biết chắc chắn kiểu gene trên phả hệ; tính xác suất cặp vợ chồng ở thế hệ III sinh con đầu lòng bị bệnh, hoặc sinh 2 con gồm 1 trai không bệnh và 1 gái bị bệnh.
-  - Nguyên lý lõi: Xác định trước tất cả kiểu gene chắc chắn theo chiều từ dưới lên trên (con lặn $aa$ bắt buộc cả bố lẫn mẹ phải có $a$) rồi từ trên xuống dưới. Tính riêng phân bố xác suất kiểu gene của bố và của mẹ, sau đó chuyển ngay sang **tỷ lệ giao tử** của từng người rồi nhân nhau.
-- **Dạng con 3.3. Phả hệ 2 bệnh (độc lập hoặc cùng trên NST X có hoán vị), hoặc phả hệ kết hợp quần thể Hardy-Weinberg và cập nhật Bayes (Mức độ VDC)**
-  - Dấu hiệu nhận biết: Phả hệ mã hóa 4 kiểu hình (bình thường, bệnh P, bệnh Q, cả hai bệnh P và Q); có thành viên kết hôn từ ngoài phả hệ mang chú thích "đến từ một quần thể đang cân bằng di truyền có tỷ lệ người bị bệnh là 1/10000"; hoặc đề kèm ảnh băng điện di DNA của từng người trong phả hệ (xu hướng cực mạnh của đề THPT 2025!).
-  - Nguyên lý lõi: Nếu 2 bệnh phân li độc lập, tách phả hệ gốc thành 2 phả hệ đơn độc lập để giải từng bệnh rồi nhân xác suất. Nếu có kết quả điện di băng DNA (RFLP / PCR), dùng trực tiếp số băng và vị trí băng để chốt ngay kiểu gene đồng hợp hay dị hợp (1 băng = đồng hợp, 2 băng = dị hợp đối với NST thường; nam giới luôn chỉ có 1 băng nếu gene nằm trên X!).
+Còn nếu đề bài có thêm **áp lực chọn lọc** (ví dụ "các cá thể $aa$ bị chết ở giai đoạn hạt hoặc không có khả năng sinh sản"), em tuyệt đối đừng áp dụng thẳng công thức trên cho nhiều thế hệ liên tiếp! Sau mỗi thế hệ, những cây $aa$ biến mất làm tổng tỷ lệ cây trưởng thành còn sống nhỏ hơn $1$, nên ta phải **chia chuẩn hóa tỷ lệ các cây sống về $1$** trước khi cho chúng bước sang thế hệ tự thụ phấn kế tiếp.
 
-### Dạng 4. Di truyền y học và tư vấn di truyền
+#### Ví dụ 1 (Khởi động - Dễ)
 
-- **Dạng con 4.1. Phân loại bệnh di truyền phân tử, hội chứng NST và biện pháp sàng lọc (Mức độ NB, TH)**
-  - Dấu hiệu nhận biết: Câu hỏi về bệnh PKU, bạch tạng, thiếu máu hồng cầu hình liềm, máu khó đông, mù màu, Down, Turner, Klinefelter; phân biệt chọc dò dịch ối với sinh thiết tua nhau thai và liệu pháp gene.
-  - Nguyên lý lõi: Liệu pháp gene hiện nay chủ yếu thực hiện trên tế bào sinh dưỡng (soma) để chữa bệnh cho chính cá thể đó, không làm thay đổi tế bào sinh dục nên không di truyền lại cho đời sau (tránh vi phạm quy chuẩn đạo đức sinh học).
+**Bài toán.** Một quần thể đậu Hà Lan ở thế hệ xuất phát $P$ có thành phần kiểu gene là $0{,}2\,AA + 0{,}6\,Aa + 0{,}2\,aa = 1$. Cho quần thể tự thụ phấn bắt buộc qua $3$ thế hệ liên tiếp ($F_3$), biết mọi hạt đều nảy mầm và sinh trưởng bình thường.
+1. Tính tần số allele $A$ và $a$ ở thế hệ $P$ và ở thế hệ $F_3$.
+2. Xác định thành phần kiểu gene và tỷ lệ kiểu hình trội (biết $A$ trội hoàn toàn so với $a$) ở thế hệ $F_3$.
 
----
+:::step-walkthrough
+::step{number="1" title="Tính tần số allele ở P và kiểm tra tính bảo toàn"}
+Ở $P$: $p(A) = 0{,}2 + \frac{0{,}6}{2} = 0{,}5$; $q(a) = 0{,}2 + \frac{0{,}6}{2} = 0{,}5$.
+Vì không có chọn lọc hay đột biến, tần số allele qua các thế hệ tự thụ phấn không đổi, nên ở $F_3$ vẫn có $p(A) = 0{,}5$ và $q(a) = 0{,}5$.
+::
+::step{number="2" title="Tính thành phần kiểu gene và kiểu hình ở F3"}
+Áp dụng quy tắc chia đôi dị hợp sau $n = 3$ thế hệ:
+- $Aa_3 = \frac{0{,}6}{2^3} = \frac{0{,}6}{8} = 0{,}075$.
+- Lượng dị hợp đã phân li thành đồng hợp là $0{,}6 - 0{,}075 = 0{,}525$, chia đôi là $0{,}2625$.
+- $AA_3 = 0{,}2 + 0{,}2625 = 0{,}4625$.
+- $aa_3 = 0{,}2 + 0{,}2625 = 0{,}4625$.
+Tỷ lệ kiểu hình trội ($A-$) ở $F_3$ là $0{,}4625 + 0{,}075 = 0{,}5375 = 53{,}75\%$ (giảm dần so với $80\%$ ở thế hệ $P$).
+::
+:::
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-### Bài toán điển hình (Phả hệ kết hợp quần thể cân bằng và xác suất có điều kiện Bayes)
+**Bài toán.** Một quần thể thực vật tự thụ phấn nghiêm ngặt có cấu trúc thế hệ $P$: $0{,}4\,AA + 0{,}4\,Aa + 0{,}2\,aa = 1$ (trong đó $A$ hoa đỏ trội hoàn toàn so với $a$ hoa trắng). Ở quần thể này, các hạt có kiểu gene $aa$ đều bị hỏng không nảy mầm được. Cho các cây trưởng thành ở $P$ tự thụ phấn để tạo ra các cây trưởng thành ở $F_1$, rồi các cây trưởng thành $F_1$ lại tiếp tục tự thụ phấn tạo ra các cây trưởng thành ở $F_2$. Tính tỷ lệ kiểu gene của các cây trưởng thành ở $F_2$.
 
-Xét phả hệ về một bệnh di truyền hiếm gặp do 1 gene có 2 allele quy định:
+:::step-walkthrough
+::step{number="1" title="Loại bỏ aa ở P và chuẩn hóa quần thể tham gia sinh sản"}
+Vì hạt $aa$ không nảy mầm, các cây trưởng thành ở $P$ chỉ gồm $0{,}4\,AA$ và $0{,}4\,Aa$ (tổng $0{,}8$). Chia cho $0{,}8$ để chuẩn hóa về $1$:
+$$P_{\text{trưởng thành}}: 0{,}5\,AA + 0{,}5\,Aa = 1.$$
+::
+::step{number="2" title="Tự thụ phấn lần 1 tạo F1 rồi lọc aa lần nữa"}
+Cây $P_{\text{trưởng thành}}$ tự thụ phấn tạo hợp tử $F_1$:
+- $AA = 0{,}5 + \frac{0{,}5}{4} = 0{,}625$.
+- $Aa = \frac{0{,}5}{2} = 0{,}25$.
+- $aa = \frac{0{,}5}{4} = 0{,}125$ (hỏng không nảy mầm).
+Chuẩn hóa nhóm cây sống $F_1$ (tổng $0{,}625 + 0{,}25 = 0{,}875$):
+$$F_{1\text{ trưởng thành}}: \frac{0{,}625}{0{,}875}\,AA + \frac{0{,}25}{0{,}875}\,Aa = \frac{5}{7}\,AA + \frac{2}{7}\,Aa.$$
+::
+::step{number="3" title="Tự thụ phấn lần 2 tạo cây trưởng thành F2"}
+Cho $F_{1\text{ trưởng thành}}$ tự thụ phấn tạo hợp tử $F_2$:
+- $AA = \frac{5}{7} + \frac{2}{7} \cdot \frac{1}{4} = \frac{11}{14}$.
+- $Aa = \frac{2}{7} \cdot \frac{1}{2} = \frac{2}{14}$.
+- $aa = \frac{2}{7} \cdot \frac{1}{4} = \frac{1}{14}$ (loại bỏ).
+Chuẩn hóa nhóm cây trưởng thành $F_2$ (tổng $\frac{11}{14} + \frac{2}{14} = \frac{13}{14}$):
+$$F_{2\text{ trưởng thành}}: \frac{11}{13}\,AA + \frac{2}{13}\,Aa.$$
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu $P$ ban đầu là $100\%\,Aa$ (không có $AA$ và $aa$), cây trưởng thành ở $F_2$ có tỷ lệ $AA : Aa$ bằng bao nhiêu?"}
+Áp dụng công thức riêng cho trường hợp $P = 100\%\,Aa$ và $aa$ chết: $Aa_n = \frac{2}{2^n + 1}$ và $AA_n = \frac{2^n - 1}{2^n + 1}$. Với $n = 2$: $AA_2 = \frac{3}{5} = 60\%$ và $Aa_2 = \frac{2}{5} = 40\%$. (Kiểm tra tay: $F_1$ sống là $\frac{1}{3}AA : \frac{2}{3}Aa$; sang $F_2$ tạo $\frac{3}{6}AA : \frac{2}{6}Aa : \frac{1}{6}aa$, bỏ $aa$ còn đúng $\frac{3}{5}AA : \frac{2}{5}Aa$!).
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Ở một loài thực vật tự thụ phấn, màu hoa do $1$ gene có $2$ allele quy định ($A$ hoa đỏ trội hoàn toàn so với $a$ hoa trắng). Thế hệ xuất phát $P$ có tỷ lệ kiểu gene $0{,}2\,AA + 0{,}6\,Aa + 0{,}2\,aa = 1$, nhưng các cây hoa trắng ($aa$) có sức sống kém nên chỉ có $50\%$ số cây $aa$ sống sót đến lúc ra hoa sinh sản (cây $AA$ và $Aa$ sống $100\%$). Sau $1$ thế hệ tự thụ phấn từ các cây trưởng thành của $P$, tỷ lệ cây hoa trắng trưởng thành thu được ở đời con là bao nhiêu (tính bằng phần trăm, làm tròn đến 1 chữ số thập phân)?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính theo từng bước chọn lọc rồi tự thụ phấn"}
+1. **Ở thế hệ $P$ (trưởng thành tham gia tự thụ phấn):**
+   Do chỉ $50\%$ số cây $aa$ sống đến lúc sinh sản:
+   - $AA$: $0{,}2$.
+   - $Aa$: $0{,}6$.
+   - $aa$: $0{,}2 \times 50\% = 0{,}1$.
+   Tổng tỷ lệ sống là $0{,}2 + 0{,}6 + 0{,}1 = 0{,}9$. Chuẩn hóa về $1$:
+   $$P_{\text{sinh sản}}: \frac{2}{9}\,AA + \frac{6}{9}\,Aa + \frac{1}{9}\,aa.$$
+2. **Tạo hợp tử $F_1$ sau tự thụ phấn:**
+   - $AA = \frac{2}{9} + \frac{6}{9} \cdot \frac{1}{4} = \frac{7}{18}$.
+   - $Aa = \frac{6}{9} \cdot \frac{1}{2} = \frac{6}{18}$.
+   - $aa = \frac{1}{9} + \frac{6}{9} \cdot \frac{1}{4} = \frac{5}{18}$.
+3. **Chọn lọc ở giai đoạn trưởng thành $F_1$ (chỉ $50\%\,aa$ sống):**
+   Tỷ lệ sống: $\frac{7}{18}\,AA$, $\frac{6}{18}\,Aa$, và $\frac{5}{18} \times \frac{1}{2} = \frac{5}{36}\,aa$.
+   Tổng sống ở $F_1$: $\frac{14 + 12 + 5}{36} = \frac{31}{36}$.
+   Tỷ lệ cây hoa trắng trưởng thành trong số cây trưởng thành $F_1$ là:
+   $$\frac{5/36}{31/36} = \frac{5}{31} \approx 16{,}129\% \to 16{,}1\%.$$
+::
+::method-tab{title="Góc nhìn 2: Dùng trọng số nhân trực tiếp không cần chuẩn hóa bước trung gian"}
+Khi theo dõi liên tiếp qua các bước nhân đôi hoặc chọn lọc tuyến tính, ta có thể giữ nguyên tỷ lệ trọng số chưa chuẩn hóa qua 1 bước để tránh chia phân số hai lần:
+- Trọng số sinh sản $P$: $0{,}2\,AA$, $0{,}6\,Aa$, $0{,}1\,aa$.
+- Trọng số hợp tử $F_1$ (tổng vẫn bằng $0{,}9$): $0{,}35\,AA$, $0{,}3\,Aa$, $0{,}25\,aa$.
+- Trọng số trưởng thành $F_1$ (nhân $0{,}5$ vào $aa$): $0{,}35\,AA$, $0{,}3\,Aa$, $0{,}125\,aa$.
+Chia phần $aa$ cho tổng trọng số trưởng thành $F_1$:
+$$\frac{0{,}125}{0{,}35 + 0{,}3 + 0{,}125} = \frac{0{,}125}{0{,}775} = \frac{5}{31} \approx 16{,}1\%.$$
+Cách giữ trọng số này nhanh và sạch hơn nhiều khi làm câu Trả lời ngắn!
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Quần thể ngẫu phối và định luật Hardy-Weinberg" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Định luật Hardy-Weinberg thực chất chỉ là công thức hằng đẳng thức $(p + q)^2 = p^2 + 2pq + q^2 = 1$ khi ghép ngẫu nhiên $1$ giao tử từ bố ($p\,A : q\,a$) với $1$ giao tử từ mẹ ($p\,A : q\,a$). Để kiểm tra nhanh một quần thể $d\,AA : h\,Aa : r\,aa$ ($d + h + r = 1$) đã cân bằng chưa, em chỉ cần kiểm tra $\sqrt{d} + \sqrt{r} = 1$ (hoặc $h^2 = 4dr$). Nếu đúng bằng nhau thì quần thể đã cân bằng; nếu chưa bằng nhau thì chỉ cần tính $p, q$ hiện tại rồi cho **ngẫu phối 1 thế hệ** là quần thể đạt cân bằng ngay (với gene trên NST thường có tần số hai giới bằng nhau).
+
+Hai điểm mở rộng hay xuất hiện trong đề thi:
+1. **Gene đa allele (nhóm máu ABO):** $(p(I^A) + q(I^B) + r(I^O))^2 = 1$. Vì nhóm máu O chỉ có duy nhất kiểu gene $I^O I^O = r^2$, ta luôn tìm được $r = \sqrt{\%O}$ trước; sau đó ghép nhóm $A + O = (p+r)^2$ để tìm $p$, ghép nhóm $B + O = (q+r)^2$ để tìm $q$, và lấy nhóm $AB = 2pq$ để kiểm chứng cân bằng.
+2. **Tần số hai giới khác nhau:** Với NST thường, sau $1$ thế hệ ngẫu phối ($F_1$), tần số allele ở hai giới cân bằng về $p_1 = \frac{p_{\text{đực}} + p_{\text{cái}}}{2}$ nhưng tỷ lệ kiểu gene $F_1$ chưa phải Hardy-Weinberg, phải đến **$F_2$** mới đạt cân bằng. Còn với gene trên **NST $X$**, vì giới cái $XX$ giữ tới $2$ bản sao $X$ còn giới đực $XY$ chỉ giữ $1$ bản sao $X$, nên khi cân bằng tiệm cận, tần số chung là trung bình trọng số $p^* = \frac{2p_{\text{cái}} + p_{\text{đực}}}{3}$ và quần thể cần nhiều thế hệ dao động tắt dần mới cân bằng.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Trong các quần thể dưới đây, quần thể nào đang ở trạng thái cân bằng di truyền Hardy-Weinberg? Nếu chưa cân bằng, hãy xác định cấu trúc di truyền của quần thể đó sau $1$ thế hệ ngẫu phối.
+- Quần thể 1: $0{,}36\,AA + 0{,}48\,Aa + 0{,}16\,aa = 1$.
+- Quần thể 2: $0{,}25\,AA + 0{,}50\,Aa + 0{,}25\,aa = 1$.
+- Quần thể 3: $0{,}40\,AA + 0{,}20\,Aa + 0{,}40\,aa = 1$.
+
+:::step-walkthrough
+::step{number="1" title="Kiểm tra điều kiện cân bằng bằng phép thử căn bậc hai"}
+- Quần thể 1: $\sqrt{0{,}36} + \sqrt{0{,}16} = 0{,}6 + 0{,}4 = 1$ (hoặc $0{,}48^2 = 0{,}2304 = 4 \times 0{,}36 \times 0{,}16$) $\implies$ **Đã cân bằng**.
+- Quần thể 2: $\sqrt{0{,}25} + \sqrt{0{,}25} = 0{,}5 + 0{,}5 = 1$ $\implies$ **Đã cân bằng**.
+- Quần thể 3: $\sqrt{0{,}40} + \sqrt{0{,}40} \approx 1{,}265 \ne 1$ (và $0{,}20^2 = 0{,}04 \ne 4 \times 0{,}4 \times 0{,}4 = 0{,}64$) $\implies$ **Chưa cân bằng**.
+::
+::step{number="2" title="Tìm cấu trúc cân bằng cho Quần thể 3 sau 1 thế hệ ngẫu phối"}
+Tính tần số allele của Quần thể 3: $p(A) = 0{,}4 + \frac{0{,}2}{2} = 0{,}5$; $q(a) = 0{,}4 + \frac{0{,}2}{2} = 0{,}5$.
+Sau $1$ thế hệ ngẫu phối, Quần thể 3 đạt cân bằng với cấu trúc:
+$$0{,}25\,AA + 0{,}50\,Aa + 0{,}25\,aa = 1.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một quần thể người đang ở trạng thái cân bằng di truyền Hardy-Weinberg về hệ nhóm máu ABO. Kết quả thống kê cho thấy tỷ lệ người có nhóm máu O là $16\%$, người có nhóm máu A là $33\%$.
+1. Tính tần số các allele $I^A, I^B, I^O$ và tỷ lệ người có nhóm máu AB trong quần thể.
+2. Một cặp vợ chồng đều có nhóm máu B lấy nhau từ quần thể này. Tính xác suất để đứa con đầu lòng của họ có nhóm máu O.
+
+:::step-walkthrough
+::step{number="1" title="Tìm tần số p(IA), q(IB), r(IO)"}
+- Nhóm máu O ($I^O I^O$) $= r^2 = 0{,}16 \implies r(I^O) = 0{,}4$.
+- Nhóm máu A + nhóm máu O $= (p + r)^2 = 0{,}33 + 0{,}16 = 0{,}49 \implies p + r = 0{,}7 \implies p(I^A) = 0{,}7 - 0{,}4 = 0{,}3$.
+- Suy ra $q(I^B) = 1 - 0{,}3 - 0{,}4 = 0{,}3$.
+- Tỷ lệ người có nhóm máu AB ($I^A I^B$) là $2pq = 2 \times 0{,}3 \times 0{,}3 = 0{,}18 = 18\%$. (Kiểm tra lại nhóm B: $q^2 + 2qr = 0{,}09 + 0{,}24 = 0{,}33$, cộng $0{,}16 + 0{,}33 + 0{,}33 + 0{,}18 = 1{,}00$).
+::
+::step{number="2" title="Tính xác suất sinh con nhóm máu O của cặp vợ chồng nhóm máu B"}
+Người có nhóm máu B trong quần thể gồm $I^B I^B = q^2 = 0{,}09$ và $I^B I^O = 2qr = 0{,}24$ (tổng $0{,}33$).
+Vậy xác suất một người nhóm máu B mang kiểu gene dị hợp $I^B I^O$ là $\frac{0{,}24}{0{,}33} = \frac{8}{11}$.
+Tỷ lệ giao tử $I^O$ mà người nhóm máu B tạo ra là $\frac{8}{11} \times \frac{1}{2} = \frac{4}{11}$.
+Xác suất hai người nhóm máu B sinh con đầu lòng nhóm máu O ($I^O I^O$) là:
+$$\frac{4}{11} \times \frac{4}{11} = \frac{16}{121} \approx 13{,}22\%.$$
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Mẹo viết ngay công thức tỷ lệ giao tử $I^O$ của nhóm máu B?"}
+Với người nhóm máu B trong quần thể cân bằng ($q^2 I^B I^B + 2qr I^B I^O$), tỷ lệ giao tử $I^O$ luôn bằng đúng $\frac{r}{q + 2r}$! Thử thay $q = 0{,}3, r = 0{,}4$: $\frac{0{,}4}{0{,}3 + 0{,}8} = \frac{4}{11}$, ra đáp số tức thì.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Ở một quần thể thực vật giao phấn ngẫu nhiên, allele $A$ quy định hoa đỏ trội hoàn toàn so với allele $a$ quy định hoa trắng. Ở thế hệ xuất phát $P$ đang ở trạng thái cân bằng di truyền Hardy-Weinberg, người ta đếm được tỷ lệ cây hoa trắng chiếm $4\%$. Do biến đổi khí hậu hoặc chọn lọc nhân tạo, trước khi giao phấn ở mỗi thế hệ, toàn bộ các cây hoa trắng ($aa$) đều bị loại bỏ hoàn toàn không cho tham gia sinh sản, chỉ các cây hoa đỏ ($A-$) mới ngẫu phối với nhau.
+1. Tính tỷ lệ cây hoa trắng ở thế hệ hợp tử $F_1$.
+2. Nếu quá trình loại bỏ $aa$ trước khi ngẫu phối tiếp tục lặp lại qua $3$ thế hệ (loại $aa$ ở $P \to$ tạo $F_1 \to$ loại $aa$ ở $F_1 \to$ tạo $F_2 \to$ loại $aa$ ở $F_2 \to$ tạo $F_3$), tỷ lệ cây hoa trắng xuất hiện ở hợp tử $F_3$ bằng bao nhiêu phần trăm?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Theo dõi trực tiếp tỷ lệ giao tử a qua từng thế hệ"}
+Ở $P$ cân bằng: $q_0^2 = 0{,}04 \implies q_0 = 0{,}2$, $p_0 = 0{,}8$.
+Cấu trúc $P$: $0{,}64\,AA + 0{,}32\,Aa + 0{,}04\,aa = 1$.
+- **Loại $aa$ ở $P$:** Chỉ còn $0{,}64\,AA + 0{,}32\,Aa$ (tổng $0{,}96$), chuẩn hóa về $\frac{2}{3}\,AA + \frac{1}{3}\,Aa$.
+  Tần số giao tử $a$ sinh ra từ nhóm hoa đỏ $P$ là $q_1 = \frac{1}{3} \times \frac{1}{2} = \frac{1}{6}$.
+  Khi ngẫu phối tạo hợp tử $F_1$, tỷ lệ hoa trắng ở $F_1$ là $q_1^2 = \left(\frac{1}{6}\right)^2 = \frac{1}{36} \approx 2{,}78\%$, và cấu trúc $F_1$ lúc mới sinh là $\frac{25}{36}AA + \frac{10}{36}Aa + \frac{1}{36}aa$.
+- **Loại $aa$ ở $F_1$:** Còn $\frac{25}{36}AA + \frac{10}{36}Aa \to$ chuẩn hóa $\frac{25}{35}AA + \frac{10}{35}Aa$.
+  Tần số giao tử $a$ lúc này là $q_2 = \frac{10}{35} \times \frac{1}{2} = \frac{1}{7}$. Hợp tử $F_2$ có $aa = \frac{1}{49}$.
+- **Loại $aa$ ở $F_2$:** Tương tự, bỏ $aa$ ở $F_2$ ($\frac{36}{49}AA + \frac{12}{49}Aa \to \frac{3}{4}AA + \frac{1}{4}Aa$), tần số giao tử $a$ lúc này là $q_3 = \frac{1}{4} \times \frac{1}{2} = \frac{1}{8}$.
+  Vậy tỷ lệ hoa trắng ở hợp tử $F_3$ là:
+  $$q_3^2 = \left(\frac{1}{8}\right)^2 = \frac{1}{64} = 1{,}5625\%.$$
+::
+::method-tab{title="Góc nhìn 2: Dùng quy luật nghịch đảo tổng quát"}
+Nhìn dãy số vừa tính: $q_0 = \frac{1}{5} \to q_1 = \frac{1}{6} \to q_2 = \frac{1}{7} \to q_3 = \frac{1}{8}$!
+Đây không phải ngẫu nhiên, mà là quy luật chính xác khi loại bỏ $100\%\,aa$ trước mỗi lần ngẫu phối:
+$$q_n = \frac{q_0}{1 + n \cdot q_0}.$$
+Thử chứng minh 1 dòng: sau khi bỏ $q^2\,aa$ khỏi $(p^2 AA + 2pq Aa + q^2 aa)$, tổng sống là $1 - q^2 = (1-q)(1+q)$, còn số allele $a$ trong nhóm $Aa$ chiếm tỷ lệ $\frac{pq}{1 - q^2} = \frac{q}{1 + q}$!
+Thay $q_0 = 0{,}2 = \frac{1}{5}$ và $n = 3$ vào công thức ngay lập tức:
+$$q_3 = \frac{0{,}2}{1 + 3 \times 0{,}2} = \frac{0{,}2}{1{,}6} = \frac{1}{8} \implies q_3^2 = \frac{1}{64} = 1{,}5625\%.$$
+Cả hai cách cho thấy chọn lọc chống allele lặn diễn ra càng lúc càng chậm và không bao giờ quét sạch ngay được $a$ vì $a$ luôn ẩn trong thể dị hợp $Aa$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Phân tích quy luật và kiểu gene trên sơ đồ phả hệ" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đọc phả hệ không phải là đoán mò theo cảm giác "nhìn giống bệnh lặn". Để chốt quy luật di truyền của một bệnh trên phả hệ mà không bao giờ sai, em hãy áp dụng **quy tắc loại trừ 4 bước bằng phản chứng**:
+1. **Tìm bộ ba "bố mẹ giống nhau, con khác biệt":**
+   - Bố mẹ đều **bình thường** nhưng sinh con **bị bệnh** $\implies$ Chắc chắn **bệnh do allele lặn** (vì nếu bệnh là trội thì bố mẹ bình thường phải đồng hợp lặn $aa$, không thể tạo ra allele trội $A$).
+   - Bố mẹ đều **bị bệnh** nhưng sinh con **bình thường** $\implies$ Chắc chắn **bệnh do allele trội** (vì nếu bệnh là lặn thì bố mẹ bệnh là $aa$, không thể tạo ra $A$).
+2. **Kiểm tra giới tính với NST $X$:**
+   - Khi đã biết **bệnh lặn**: nếu có cặp **bố bình thường sinh con gái bị bệnh**, lập tức **loại lặn trên NST $X$** (vì bố bình thường $X^A Y$ luôn truyền $X^A$ cho con gái nên con gái không thể bệnh). Vậy bệnh chắc chắn nằm trên **NST thường**.
+   - Khi đã biết **bệnh trội**: nếu có cặp **bố bị bệnh sinh con gái bình thường**, lập tức **loại trội trên NST $X$** (vì bố bệnh $X^A Y$ luôn truyền $X^A$ cho con gái nên con gái phải bệnh). Vậy bệnh chắc chắn nằm trên **NST thường**.
+3. **Kiểm tra di truyền thẳng qua $Y$ và ti thể:** Nếu 100% chỉ nam mắc bệnh và truyền hết cho mọi con trai (không truyền cho con gái), nghi ngờ gene trên $Y$; nếu mẹ bệnh sinh 100% con (cả trai lẫn gái) đều bệnh còn bố bệnh sinh 100% con khỏe, đó là di truyền ngoài nhân (ti thể).
+4. **Điền kiểu gene theo thứ tự:** Chốt hết các cá thể lặn $aa$ (hoặc $X^a Y$), suy ngược lên bố mẹ của họ (bắt buộc mang ít nhất 1 $a$), rồi suy xuôi xuống con của các cá thể lặn $aa$ (bắt buộc nhận 1 $a$).
+
+Khi đề thi hiện đại gắn thêm **bảng kết quả điện di DNA** cho từng người trong phả hệ, mỗi allele có $1$ kích thước băng riêng: người chỉ có $1$ băng là đồng hợp (hoặc nam $XY$ đối với gene trên NST $X$), người có $2$ băng là dị hợp! Thấy một người nam có $2$ băng thì loại ngay gene nằm trên vùng không tương đồng của NST $X$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Xét một phả hệ về bệnh bạch tạng ở người qua 3 thế hệ:
 - Thế hệ I: Ông I.1 và bà I.2 đều bình thường.
-- Thế hệ II: Họ sinh 2 người con là con gái II.1 bị bệnh và con trai II.2 bình thường. Người con trai II.2 kết hôn với cô II.3 bình thường đến từ một quần thể khác đang ở trạng thái cân bằng di truyền, trong đó tần số người mắc bệnh là $4\%$.
-- Thế hệ III: Cặp vợ chồng II.2 và II.3 dự định sinh con.
+- Thế hệ II: Họ sinh 2 người con là con gái II.1 bị bạch tạng và con trai II.2 bình thường. Người con trai II.2 lấy vợ II.3 bình thường, có bố vợ bị bạch tạng.
+- Thế hệ III: Cặp II.2 và II.3 sinh được con trai III.1 bình thường và con gái III.2 bị bạch tạng.
 
-Câu hỏi A: Xác suất họ sinh đứa con đầu lòng bị bệnh là bao nhiêu?
-Câu hỏi B (Nâng cao Bayes): Giả sử cặp vợ chồng II.2 và II.3 **đã sinh 1 đứa con đầu lòng bình thường**. Hỏi xác suất đứa con thứ hai của họ bị bệnh là bao nhiêu?
+Hãy xác định quy luật di truyền của bệnh bạch tạng và cho biết trong số $6$ người đã biết bố mẹ/con cái ở trên (I.1, I.2, II.1, II.2, II.3, III.1, III.2 là $7$ người), có tối đa bao nhiêu người xác định được **chắc chắn** kiểu gene?
 
-### So sánh 3 hướng tiếp cận
+:::step-walkthrough
+::step{number="1" title="Chốt quy luật di truyền bằng hai bộ ba vàng"}
+- Cặp I.1 và I.2 đều bình thường sinh con gái II.1 bị bệnh $\implies$ Bệnh do **allele lặn** ($a$) quy định ($A$ bình thường).
+- Vì bố I.1 bình thường nhưng sinh con gái II.1 bị bệnh, nên loại khả năng gene lặn nằm trên NST $X$. Vậy bệnh do **gene lặn nằm trên NST thường**.
+::
+::step{number="2" title="Truy ngược và xuôi kiểu gene từng cá nhân"}
+- Những người bị bệnh: II.1 = $aa$, III.2 = $aa$ (2 người chắc chắn).
+- Bố mẹ của II.1 bình thường nên I.1 = $Aa$, I.2 = $Aa$ (thêm 2 người chắc chắn).
+- Bố mẹ của III.2 bình thường nên II.2 = $Aa$, II.3 = $Aa$ (thêm 2 người chắc chắn; ngoài ra II.3 cũng có bố bị bệnh $aa$ nên chắc chắn nhận $a$).
+- Riêng con trai III.1 bình thường sinh ra từ cặp $Aa \times Aa$ có thể mang kiểu gene $AA$ hoặc $Aa$ (chưa chắc chắn).
+Vậy có tối đa **$6$ người** xác định được chắc chắn kiểu gene (trừ III.1).
+::
+:::
 
-| Tiêu chí | Cách 1. Quy nạp kiểu hình lặn + Tỷ lệ giao tử (Chuẩn THPT cho Câu A) | Cách 2. Tách cây kịch bản kiểu gene cặp bố mẹ + Định lý Bayes (Bắt buộc cho Câu B) | Cách 3. Kiểm chứng giới hạn trực giác (Sàng lọc sai sót) |
-| --- | --- | --- | --- |
-| Quy trình thực hiện | Bước 1: I.1, I.2 bình thường sinh con gái II.1 bị bệnh $\implies$ Bệnh do allele lặn $a$ trên NST thường ($A$ bình thường). Bước 2: I.1 và I.2 đều $Aa$, nên con trai bình thường II.2 có phân bố kiểu gene là $\frac{1}{3}AA : \frac{2}{3}Aa \implies$ tỷ lệ giao tử của II.2 là $\frac{2}{3}A : \frac{1}{3}a$. Bước 3: Quần thể của II.3 cân bằng có $q^2 = 0,04 \implies q = 0,2, p = 0,8$. Vì II.3 bình thường nên $P(Aa \mid A-) = \frac{2(0,8)(0,2)}{0,64 + 0,32} = \frac{1}{3}$ (và $\frac{2}{3}AA$) $\implies$ tỷ lệ giao tử của II.3 là $\frac{5}{6}A : \frac{1}{6}a$. Bước 4 (Câu A): $P(\text{con 1 bệnh}) = \frac{1}{3} \times \frac{1}{6} = \frac{1}{18} \approx 5,56\%$. | Tuyệt đối KHÔNG lấy $\frac{1}{18}$ cho Câu B! Vì dữ kiện "đã sinh 1 con bình thường" làm giảm khả năng cặp vợ chồng này cùng có kiểu gene $Aa \times Aa$. Lập 2 biến cố của cặp $(II.2, II.3)$: Biến cố $H_1$ (cả hai đều $Aa$): xác suất tiên nghiệm $P(H_1) = \frac{2}{3} \times \frac{1}{3} = \frac{2}{9}$; Biến cố $H_0$ (ít nhất một người $AA$): $P(H_0) = \frac{7}{9}$. Gọi $E$ là biến cố "con 1 bình thường": $P(E \mid H_1) = \frac{3}{4}$, $P(E \mid H_0) = 1$. Theo định lý Bayes: $P(H_1 \mid E) = \frac{\frac{2}{9} \cdot \frac{3}{4}}{\frac{2}{9} \cdot \frac{3}{4} + \frac{7}{9} \cdot 1} = \frac{6/36}{34/36} = \frac{3}{17}$. Suy ra $P(\text{con 2 bệnh} \mid \text{con 1 khỏe}) = \frac{3}{17} \times \frac{1}{4} = \frac{3}{68} \approx 4,41\%$. | Kiểm tra trực giác định tính ngay: Câu A ra $\frac{1}{18} = \frac{3}{54} \approx 5,56\%$. Sau khi sinh thêm 1 con khỏe mạnh, bằng chứng nghiêng về phía ít nhất một người là $AA$, nên xác suất con thứ 2 bị bệnh BẮT BUỘC phải **nhỏ hơn** $\frac{1}{18}$ nhưng lớn hơn $0$. Kết quả $\frac{3}{68} \approx 4,41\% < 5,56\%$ hoàn toàn hợp lý! Nếu tính ra bằng đúng $\frac{1}{18}$ hoặc lớn hơn $\frac{1}{18}$ thì biết ngay đã mắc lỗi độc lập giả! |
-| Khi nào dùng | Dùng cho mọi bài toán tính xác suất sinh **1 đứa con duy nhất** (đứa con đầu lòng) mà chưa có dữ kiện về các anh chị em của nó. | Bắt buộc dùng khi đề hỏi xác suất sinh **từ 2 con trở lên cùng lúc** (ví dụ: sinh 2 con gồm 1 khỏe 1 bệnh) HOẶC hỏi xác suất đứa con sau khi **đã biết kiểu hình đứa con trước**. | Dùng ngay sau Cách 1 và Cách 2 để kiểm tra xem giá trị xác suất có nằm đúng khoảng đơn điệu hay không. |
-| Ưu điểm | Tách giao tử cực nhanh và gọn, tránh phải nhân 4 trường hợp kiểu gene bố mẹ khi chỉ xét 1 đứa con. | Tuyệt đối chính xác cho các biến cố phụ thuộc nhau thông qua kiểu gene chưa biết của bố mẹ (nguồn lỗi số 1 của học sinh giỏi khi giải phả hệ!). | Chỉ tốn 5 giây nhưng phát hiện ngay lỗi nhầm giữa $P(A \text{ và } B)$ với $P(A) \cdot P(B)$. |
-| Giới hạn dễ sai | **Cực kỳ nguy hiểm nếu dùng tỷ lệ giao tử cho 2 đứa con trở lên!** Ví dụ tính xác suất sinh 2 con đều bị bệnh bằng $(\frac{1}{18})^2 = \frac{1}{324}$ là SAI hoàn toàn! Thực chất xác suất 2 con đều bệnh là $P(H_1) \times (\frac{1}{4})^2 = \frac{2}{9} \times \frac{1}{16} = \frac{1}{72}$ (lớn hơn $\frac{1}{324}$ gấp 4,5 lần!). | Dễ tính sai mẫu số tổng xác suất $P(E)$ nếu liệt kê sót cặp kiểu gene có thể sinh con bệnh (ví dụ trong phả hệ trội hoặc liên kết X có nhiều hơn 1 cặp kiểu gene bố mẹ sinh được con bệnh). | Chỉ kiểm tra chiều tăng giảm, không phát hiện được sai số cộng trừ nhỏ bên trong phân số. |
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một phả hệ khảo sát đồng thời một bệnh di truyền do $1$ gene có $2$ allele ($A, a$) quy định và kết quả phân tích điện di DNA của $4$ thành viên trong gia đình (mỗi allele tương ứng một băng DNA đặc trưng):
+- Bố I.1 bình thường: điện di cho $1$ băng vị trí $B_1$.
+- Mẹ I.2 bình thường: điện di cho $2$ băng tại vị trí $B_1$ và $B_2$.
+- Con gái II.1 bình thường: điện di cho $1$ băng vị trí $B_1$.
+- Con trai II.2 bị bệnh: điện di cho $1$ băng vị trí $B_2$.
+
+Hãy xác định allele gây bệnh (trội hay lặn), vị trí gene nằm trên NST thường hay vùng không tương đồng của NST $X$, và kiểu gene của $4$ thành viên trên (biết không có đột biến mới và con trai II.3 sắp sinh cũng có băng $B_1$ và $B_2$? Giả sử có thêm thông tin ở em trai họ hàng). Xét với $4$ người I.1, I.2, II.1, II.2 ở trên, liệu đã chốt được chắc chắn gene nằm trên NST thường hay NST $X$ chưa?
+
+:::step-walkthrough
+::step{number="1" title="Giải mã băng DNA B1 và B2"}
+Bố I.1 và mẹ I.2 bình thường sinh con trai II.2 bị bệnh $\implies$ Bệnh do allele lặn quy định.
+Bố I.1 bình thường chỉ có băng $B_1$, còn con trai II.2 bị bệnh chỉ có băng $B_2$. Suy ra $B_1$ là băng của **allele trội bình thường** ($A$), còn $B_2$ là băng của **allele lặn gây bệnh** ($a$). Mẹ I.2 có cả hai băng $B_1, B_2$ nên mẹ mang kiểu gene dị hợp.
+::
+::step{number="2" title="Kiểm tra hai giả thuyết NST thường vs NST X"}
+- **Giả thuyết NST thường:** Bố I.1 là $AA$ (1 băng $B_1$), mẹ I.2 là $Aa$ (2 băng $B_1, B_2$). Khi đó con cái chỉ có thể là $AA$ hoặc $Aa$, hoàn toàn **không thể sinh con trai II.2 có kiểu gene $aa$** (1 băng $B_2$)! Giả thuyết NST thường bị **loại bỏ bằng phản chứng**!
+- **Giả thuyết vùng không tương đồng NST $X$:** Bố I.1 là $X^A Y$ (chỉ có $1$ bản sao $X^A \implies 1$ băng $B_1$), mẹ I.2 là $X^A X^a$ ($2$ băng $B_1, B_2$). Con gái II.1 nhận $X^A$ từ bố và $X^A$ từ mẹ thành $X^A X^A$ ($1$ băng $B_1$). Con trai II.2 nhận $Y$ từ bố và $X^a$ từ mẹ thành $X^a Y$ ($1$ băng $B_2$). Hoàn toàn khớp $100\%$!
+Vậy chỉ với $4$ mẫu điện di trên, ta chốt được chắc chắn bệnh do **gene lặn nằm trên vùng không tương đồng của NST $X$**.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Điều gì xảy ra nếu trong phả hệ đó có thêm người con trai II.3 có cả 2 băng B1 và B2?"}
+Nếu có một người nam bình thường (không mắc hội chứng Klinefelter) mang tới $2$ băng $B_1$ và $B_2$, thì người nam đó phải có $2$ bản sao của gene đang xét, nên loại ngay vùng không tương đồng của NST $X$ (khi đó hoặc gene nằm trên NST thường, hoặc nằm trên vùng tương đồng của $X$ và $Y$).
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Xét phả hệ về hai bệnh di truyền đơn gene độc lập ở người:
+- Bệnh $P$ do gene $A, a$ quy định.
+- Bệnh $Q$ do gene $B, b$ quy định.
+
+Thông tin gia đình:
+- Cặp vợ chồng I.1 và I.2 đều bình thường, sinh được con gái II.1 bị bệnh $P$ (không bị $Q$) và con trai II.2 bình thường cả hai bệnh.
+- Cặp vợ chồng I.3 và I.4 đều bình thường, sinh được con trai II.3 bị cả hai bệnh $P$ và $Q$, cùng con gái II.4 bình thường cả hai bệnh. (Biết I.3 không mang allele gây bệnh $Q$).
+- Người II.2 kết hôn với người II.4.
+
+Hãy xác định quy luật di truyền của cả hai bệnh $P$ và $Q$, kiểu gene có thể có của II.2 và II.4, và tính xác suất cặp vợ chồng II.2 và II.4 sinh đứa con đầu lòng là con trai **chỉ bị bệnh $P$** (không bị bệnh $Q$).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tách thành hai phả hệ đơn độc lập rồi nhân xác suất"}
+1. **Phả hệ Bệnh $P$:**
+   Cặp I.1, I.2 bình thường sinh con gái II.1 bị bệnh $P \implies$ Bệnh $P$ do **allele lặn $a$ trên NST thường**.
+   - I.1 $\times$ I.2 là $Aa \times Aa \implies$ con trai bình thường II.2 có phân bố kiểu gene $\frac{1}{3}AA : \frac{2}{3}Aa$ (tỷ lệ giao tử của II.2: $\frac{2}{3}A : \frac{1}{3}a$).
+   - I.3 $\times$ I.4 đều bình thường sinh con trai II.3 bị bệnh $P$ ($aa$) nên cũng là $Aa \times Aa \implies$ con gái bình thường II.4 có phân bố $\frac{1}{3}AA : \frac{2}{3}Aa$ (tỷ lệ giao tử của II.4: $\frac{2}{3}A : \frac{1}{3}a$).
+   - Xác suất con đầu lòng bị bệnh $P$ ($aa$): $P(\text{bệnh } P) = \frac{1}{3} \times \frac{1}{3} = \frac{1}{9}$.
+2. **Phả hệ Bệnh $Q$:**
+   Cặp I.3, I.4 bình thường sinh con trai II.3 bị bệnh $Q$, nhưng đề cho **I.3 (bố) không mang allele gây bệnh $Q$** $\implies$ Bệnh $Q$ do **allele lặn $b$ nằm trên vùng không tương đồng của NST $X$** ($X^B Y \times X^B X^b$).
+   - Con trai bình thường II.2 chắc chắn là $X^B Y$ (giao tử: $\frac{1}{2}X^B : \frac{1}{2}Y$).
+   - Con gái bình thường II.4 sinh ra từ $X^B Y \times X^B X^b$ có phân bố $\frac{1}{2}X^B X^B : \frac{1}{2}X^B X^b$ (giao tử: $\frac{3}{4}X^B : \frac{1}{4}X^b$).
+   - Xác suất sinh con **trai không bị bệnh $Q$** ($X^B Y$): $P(X^B Y) = \frac{1}{2}Y \times \frac{3}{4}X^B = \frac{3}{8}$.
+3. **Nhân hai biến cố độc lập:**
+   $$P(\text{trai chỉ bị } P) = \frac{1}{9} \times \frac{3}{8} = \frac{3}{72} = \frac{1}{24} \approx 4{,}17\%.$$
+::
+::method-tab{title="Góc nhìn 2: Kiểm tra phân bố cặp bệnh Q và lỗi quên nhân 1/2 giới tính"}
+- Với bệnh $Q$ ($X^B Y \times$ II.4), rất nhiều bạn tách riêng xác suất sinh con không bệnh $Q$ ($1 - \frac{1}{2} \times \frac{1}{4} = \frac{7}{8}$) rồi nhân nhầm với $\frac{1}{2}$ giới tính thành $\frac{7}{16}$!
+- Tại sao $\frac{7}{16}$ là sai? Vì trong nhóm $X^B X^-$ không hề có khả năng bị bệnh $Q$ ($100\%$ con gái bình thường), chỉ có con trai mới chia $\frac{3}{4}$ khỏe và $\frac{1}{4}$ bệnh! Do đó xác suất sinh **con trai khỏe bệnh $Q$** phải tính trực tiếp từ tổ hợp $Y \times X^B = \frac{1}{2} \times \frac{3}{4} = \frac{3}{8}$, không bao giờ lấy trung bình nhân với $1/2$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Xác suất phả hệ kết hợp quần thể và cập nhật Bayes" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đây là dạng toán đỉnh cao nối liền Chương 4 Sinh học 12 với Định lý Bayes trong Toán học 12. Để không bao giờ bị đánh lừa, em chỉ cần phân biệt thật rạch ròi **hai tình huống hoàn toàn khác nhau**:
+
+1. **Tình huống 1 (Tính cho 1 người con duy nhất chưa có thông tin anh chị em):**
+   Các thông tin về bố và mẹ độc lập nhau, nên em tính thẳng **tỷ lệ giao tử lặn của bố** nhân với **tỷ lệ giao tử lặn của mẹ** là ra ngay xác suất sinh con bệnh $aa$. Đặc biệt chú ý khi người kết hôn từ ngoài phả hệ vào được mô tả là **"bình thường, đến từ quần thể cân bằng có tỷ lệ bệnh $q^2$"**: xác suất người đó dị hợp $Aa$ KHÔNG phải $2pq$, mà là xác suất có điều kiện trong nhóm người bình thường $A-$:
+   $$P(Aa \mid A-) = \frac{2pq}{p^2 + 2pq} = \frac{2q}{1 + q}.$$
+
+2. **Tình huống 2 (Sinh từ 2 con trở lên, HOẶC đã sinh 1 con trước rồi hỏi đứa con tiếp theo):**
+   Tuyệt đối **KHÔNG được lấy $P(\text{1 con bệnh})^2$** hay giữ nguyên xác suất cũ! Vì sao? Vì hai đứa con có chung một cặp bố mẹ chưa rõ kiểu gene ($AA$ hay $Aa$). Nếu cặp vợ chồng vừa sinh được $1$ đứa con bình thường, bằng chứng đó làm tăng khả năng ít nhất một trong hai bố mẹ là $AA$ và làm giảm khả năng cả hai cùng là $Aa \times Aa$! Vì thế ta bắt buộc phải liệt kê các kịch bản kiểu gene của cặp bố mẹ rồi dùng **xác suất toàn phần và định lý Bayes** để cập nhật lại xác suất cho đứa con thứ hai.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Bệnh phenylketonuria (PKU) ở người do một allele lặn $a$ nằm trên NST thường quy định ($A$ bình thường). Trong một quần thể người đang cân bằng di truyền Hardy-Weinberg, người ta thống kê thấy tỷ lệ người bị bệnh PKU là $1/10000$ ($0{,}01\%$).
+1. Tính tần số allele $a$ và tỷ lệ người lành mang gene bệnh ($Aa$) trong toàn quần thể.
+2. Nếu chọn ngẫu nhiên $1$ người **bình thường** trong quần thể này, xác suất người đó mang allele gây bệnh ($Aa$) là bao nhiêu?
+
+:::step-walkthrough
+::step{number="1" title="Tính tần số allele q và p từ tỷ lệ người bệnh"}
+Quần thể cân bằng nên $q^2 = \frac{1}{10000} = 0{,}0001 \implies q(a) = 0{,}01 = 1\%$, suy ra $p(A) = 1 - 0{,}01 = 0{,}99$.
+Tỷ lệ người lành mang gene bệnh ($Aa$) trong toàn quần thể là $2pq = 2 \times 0{,}99 \times 0{,}01 = 0{,}0198 = 1{,}98\%$.
+::
+::step{number="2" title="Tính xác suất có điều kiện trong nhóm người bình thường"}
+Nhóm người bình thường ($A-$) chiếm $1 - 0{,}0001 = 0{,}9999$.
+Vậy xác suất một người bình thường mang kiểu gene $Aa$ là:
+$$P(Aa \mid A-) = \frac{2q}{1 + q} = \frac{2 \times 0{,}01}{1 + 0{,}01} = \frac{0{,}02}{1{,}01} = \frac{2}{101} \approx 1{,}9802\%.$$
+(Lưu ý khi $q$ rất nhỏ thì $\frac{2q}{1+q} \approx 2pq$, nhưng nếu $q$ lớn như $0{,}2$ thì sai khác rất đáng kể!).
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Xét phả hệ một bệnh di truyền hiếm gặp do allele lặn $a$ trên NST thường quy định ($A$ bình thường). Ông I.1 và bà I.2 đều bình thường, sinh ra con gái II.1 bị bệnh và con trai II.2 bình thường. Người con trai II.2 kết hôn với cô II.3 bình thường đến từ một quần thể khác đang ở trạng thái cân bằng di truyền, trong đó tần số người mắc bệnh là $4\%$. Tính xác suất cặp vợ chồng II.2 và II.3 sinh đứa con đầu lòng bị bệnh.
+
+:::step-walkthrough
+::step{number="1" title="Tìm tỷ lệ giao tử của người chồng II.2 từ phả hệ"}
+Vì I.1 và I.2 bình thường sinh con gái II.1 bệnh ($aa$) nên I.1 và I.2 đều là $Aa$.
+Người chồng II.2 bình thường nên có phân bố kiểu gene $\frac{1}{3}AA : \frac{2}{3}Aa$.
+Tỷ lệ giao tử của II.2: $P(a)_{\text{chồng}} = \frac{2}{3} \times \frac{1}{2} = \frac{1}{3}$ (và $P(A) = \frac{2}{3}$).
+::
+::step{number="2" title="Tìm tỷ lệ giao tử của người vợ II.3 từ quần thể cân bằng"}
+Quần thể của II.3 có $q^2 = 0{,}04 \implies q = 0{,}2$ và $p = 0{,}8$.
+Vì II.3 bình thường ($A-$), xác suất II.3 dị hợp $Aa$ là $\frac{2q}{1+q} = \frac{0{,}4}{1{,}2} = \frac{1}{3}$ (và $\frac{2}{3}AA$).
+Tỷ lệ giao tử của II.3: $P(a)_{\text{vợ}} = \frac{1}{3} \times \frac{1}{2} = \frac{1}{6}$ (và $P(A) = \frac{5}{6}$).
+::
+::step{number="3" title="Nhân tỷ lệ giao tử cho đứa con đầu lòng"}
+Xác suất đứa con đầu lòng bị bệnh ($aa$) là:
+$$P(\text{con 1 bệnh}) = \frac{1}{3} \times \frac{1}{6} = \frac{1}{18} \approx 5{,}56\%.$$
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu đề đổi câu hỏi thành 'Xác suất cặp II.2 và II.3 sinh 2 con ĐỀU bị bệnh' thì kết quả có phải $(1/18)^2 = 1/324$ không?"}
+Tuyệt đối **KHÔNG**! Để sinh được 2 con cùng bị bệnh, bắt buộc cả II.2 và II.3 phải cùng có kiểu gene $Aa$ (xác suất tiên nghiệm của cặp này là $\frac{2}{3} \times \frac{1}{3} = \frac{2}{9}$). Khi đã cố định cặp $Aa \times Aa$, xác suất sinh $2$ con đều bệnh là $\left(\frac{1}{4}\right)^2 = \frac{1}{16}$. Vậy xác suất đúng là $\frac{2}{9} \times \frac{1}{16} = \frac{1}{72}$ (lớn gấp $4{,}5$ lần con số sai $\frac{1}{324}$!).
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Giữ nguyên giả thiết của Ví dụ 2 (II.2 là $\frac{1}{3}AA : \frac{2}{3}Aa$; II.3 bình thường đến từ quần thể cân bằng có $4\%$ người bị bệnh, tức phân bố $\frac{2}{3}AA : \frac{1}{3}Aa$). Giả sử cặp vợ chồng II.2 và II.3 **đã sinh 1 đứa con đầu lòng bình thường**. Hỏi xác suất đứa con thứ hai của họ bị bệnh là bao nhiêu (làm tròn đến 2 chữ số thập phân theo phần trăm)?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tách hai giả thuyết cặp bố mẹ + Định lý Bayes"}
+Chỉ khi cả hai vợ chồng đều là $Aa$ thì mới có cơ hội sinh con bệnh. Vì vậy ta chia không gian kiểu gene của cặp $(II.2, II.3)$ thành đúng $2$ biến cố xung khắc:
+- Biến cố $H_1$ (cả hai đều dị hợp $Aa \times Aa$): xác suất tiên nghiệm $P(H_1) = \frac{2}{3} \times \frac{1}{3} = \frac{2}{9}$.
+- Biến cố $H_0$ (ít nhất một người là $AA$): $P(H_0) = 1 - \frac{2}{9} = \frac{7}{9}$.
+
+Gọi $E$ là biến cố "đứa con đầu lòng bình thường":
+- Nếu rơi vào $H_1$ ($Aa \times Aa$): $P(E \mid H_1) = \frac{3}{4}$.
+- Nếu rơi vào $H_0$ (có ít nhất một $AA$): $P(E \mid H_0) = 1$.
+
+Cập nhật xác suất hậu nghiệm theo Định lý Bayes:
+$$P(H_1 \mid E) = \frac{P(H_1) \cdot P(E \mid H_1)}{P(H_1) \cdot P(E \mid H_1) + P(H_0) \cdot P(E \mid H_0)} = \frac{\frac{2}{9} \cdot \frac{3}{4}}{\frac{2}{9} \cdot \frac{3}{4} + \frac{7}{9} \cdot 1} = \frac{\frac{6}{36}}{\frac{6}{36} + \frac{28}{36}} = \frac{6}{34} = \frac{3}{17}.$$
+
+Khi cặp vợ chồng đã qua bộ lọc "con 1 khỏe", khả năng họ cùng là $Aa \times Aa$ giảm từ $\frac{2}{9} \approx 22{,}22\%$ xuống còn $\frac{3}{17} \approx 17{,}65\%$.
+Vậy xác suất đứa con thứ hai bị bệnh là:
+$$P(\text{con 2 bệnh} \mid E) = \frac{3}{17} \times \frac{1}{4} = \frac{3}{68} \approx 4{,}41\%.$$
+::
+::method-tab{title="Góc nhìn 2: Tỷ số hai xác suất không điều kiện + Kiểm tra trực giác"}
+Dùng trực tiếp định nghĩa xác suất có điều kiện $P(B \mid A) = \frac{P(A \cap B)}{P(A)}$:
+- $P(\text{con 1 khỏe}) = 1 - P(\text{con 1 bệnh}) = 1 - \frac{1}{18} = \frac{17}{18}$ (lấy ngay kết quả $\frac{1}{18}$ từ Ví dụ 2!).
+- $P(\text{con 1 khỏe VÀ con 2 bệnh}) = P(H_1) \times \frac{3}{4} \times \frac{1}{4} = \frac{2}{9} \times \frac{3}{16} = \frac{1}{24}$.
+Chia hai phân số đó cho nhau:
+$$P(\text{con 2 bệnh} \mid \text{con 1 khỏe}) = \frac{1/24}{17/18} = \frac{18}{24 \times 17} = \frac{3}{4 \times 17} = \frac{3}{68} \approx 4{,}41\%.$$
+Kiểm tra trực giác 3 giây: ban đầu xác suất là $\frac{1}{18} \approx 5{,}56\%$; sau khi sinh 1 con khỏe mạnh, xác suất sinh con bệnh phải **giảm xuống** nhưng vẫn dương ($0 < 4{,}41\% < 5{,}56\%$). Kết quả khớp hoàn toàn!
+::
+:::
+
+::::
+:::::
 
 ---
 
-## 4. Các bẫy đề thi kinh điển
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-1. **Bẫy "độc lập giả" khi tính xác suất sinh 2 con trên phả hệ.** Đây là bẫy chết người kinh điển nhất chương 4. Khi kiểu gene bố mẹ chỉ biết dưới dạng xác suất (như II.2 là $\frac{1}{3}AA : \frac{2}{3}Aa$), các lần sinh con **không độc lập với nhau** khi chưa cố định kiểu gene bố mẹ (chúng chỉ độc lập có điều kiện sau khi cố định cặp kiểu gene bố mẹ!). Muốn tính xác suất sinh 2 con cùng bị bệnh, tuyệt đối không lấy $P(\text{1 con bệnh})^2$, mà phải chia từng trường hợp kiểu gene bố mẹ rồi mới bình phương xác suất sinh con bệnh trong trường hợp đó!
-2. **Bẫy quên điều kiện "bình thường" khi lấy người từ quần thể cân bằng Hardy-Weinberg.** Người II.3 bình thường đến từ quần thể cân bằng có $q = 0,2$, xác suất người đó dị hợp $Aa$ KHÔNG phải là $2pq = 0,32$, mà là xác suất có điều kiện $\frac{2pq}{p^2 + 2pq} = \frac{2q}{1+q} = \frac{0,4}{1,2} = \frac{1}{3} \approx 0,3333$. Sai lệch này càng lớn khi $q$ càng lớn!
-3. **Bẫy quần thể ngẫu phối có tần số allele ban đầu khác nhau giữa đực và cái.** Cho $P$: giới đực $100\% AA$, giới cái $100\% aa$ ngẫu phối. Nhiều học sinh kết luận $F_1$ đạt cân bằng Hardy-Weinberg. Thực tế $F_1$ là $100\% Aa$ (chưa cân bằng!), phải sang $F_2$ mới ra $0,25 AA : 0,5 Aa : 0,25 aa$ (đạt cân bằng).
-4. **Bẫy nhầm tốc độ cân bằng của gene trên NST X với gene trên NST thường.** Nếu $p_{\text{cái}} \ne p_{\text{đực}}$ cho gene trên NST X, tần số allele cân bằng không phải trung bình cộng $\frac{p_{\text{cái}} + p_{\text{đực}}}{2}$ mà là trung bình trọng số $\frac{2p_{\text{cái}} + p_{\text{đực}}}{3}$, và không đạt cân bằng sau 1 hay 2 thế hệ!
-5. **Bẫy Phần II Đúng/Sai trên phả hệ kèm ảnh điện di DNA.** Trong đề minh họa và đề thi 2025, câu phả hệ thường kèm một bảng băng điện di xác định các allele của từng cá nhân. Nếu thấy một người nam khỏe mạnh có **2 băng DNA** khác kích thước tương ứng với allele bình thường và allele bệnh, ta lập tức loại bỏ khả năng gene nằm trên vùng không tương đồng của NST X (vì nam $XY$ chỉ có 1 bản sao NST X nên chỉ có thể xuất hiện tối đa 1 băng!).
-6. **Bẫy tự thụ phấn làm thay đổi tần số allele.** Học sinh thấy tỷ lệ dị hợp $Aa$ giảm dần qua các thế hệ nên kết luận sai là "tự thụ phấn làm thay đổi tần số allele và thành phần kiểu gene". Thực chất tự thụ phấn (không kèm chọn lọc) **không làm thay đổi tần số allele**, chỉ làm tăng tỷ lệ đồng hợp và giảm tỷ lệ dị hợp!
-7. **Bẫy Phần III Trả lời ngắn về đếm số người biết chắc chắn kiểu gene trên phả hệ.** Đề hay hỏi "Có thể xác định chính xác kiểu gene của tối đa bao nhiêu người trong phả hệ?". Học sinh thường quên đếm những người bị bệnh lặn ($aa$, luôn chắc chắn kiểu gene) hoặc quên loại trừ người bình thường không có con lặn và có cả bố lẫn mẹ đều $Aa$.
+Rất nhiều thí sinh học lực khá vẫn mất điểm ở câu phả hệ 1,0 điểm vì một trong bốn thói quen suy luận vội dưới đây. Em hãy kiểm tra kỹ lại trước khi nộp bài:
+
+::trap-alert{title="Vướng 1: Mắc lỗi 'độc lập giả' khi tính xác suất sinh 2 con trở lên"}
+Khi kiểu gene bố mẹ chỉ mới biết dưới dạng xác suất (ví dụ chồng $\frac{1}{3}AA : \frac{2}{3}Aa$), các lần sinh con **không độc lập với nhau**. Tuyệt đối không lấy $P(\text{1 con bệnh})^2$ để tính cho $2$ con cùng bị bệnh, và cũng không giữ nguyên $P(\text{con 1 bệnh})$ cho đứa con thứ hai nếu đã biết đứa con đầu khỏe hay bệnh. Cách tự gỡ: hễ đề hỏi **từ 2 con trở lên** hoặc hỏi **đứa con sau khi đã biết đứa trước**, lập tức chia trường hợp cặp kiểu gene bố mẹ ($Aa \times Aa$ so với các cặp có $AA$).
+::
+
+::trap-alert{title="Vướng 2: Quên mẫu số (1 + q) khi lấy người bình thường từ quần thể cân bằng"}
+Một người bình thường đến từ quần thể cân bằng có $q = 0{,}2$: xác suất người đó dị hợp $Aa$ không phải $2pq = 0{,}32$, mà là $\frac{2pq}{p^2 + 2pq} = \frac{2q}{1+q} = \frac{1}{3}$. Quên bỏ nhóm $aa$ khỏi mẫu số khiến kết quả lệch ngay từ bước đầu.
+::
+
+::trap-alert{title="Vướng 3: Tưởng ngẫu phối 1 thế hệ là cân bằng ngay dù 2 giới lệch tần số"}
+Nếu thế hệ $P$ có giới đực $100\%\,AA$ và giới cái $100\%\,aa$ ngẫu phối, thì $F_1$ thu được $100\%\,Aa$ (chưa cân bằng Hardy-Weinberg!), phải sang **$F_2$** mới ra $0{,}25\,AA : 0{,}5\,Aa : 0{,}25\,aa$. Còn nếu gene nằm trên **NST $X$** và hai giới khác tần số ban đầu, quần thể thậm chí phải mất nhiều thế hệ dao động mới tiến tới tần số cân bằng $\frac{2p_{\text{cái}} + p_{\text{đực}}}{3}$.
+::
+
+::trap-alert{title="Vướng 4: Thấy phả hệ không có 'bố mẹ khỏe sinh con bệnh' liền kết luận loại gene lặn"}
+Trên một phả hệ nhỏ chỉ có $7$ hoặc $8$ người, việc không bắt gặp bộ ba "bố mẹ bình thường sinh con bệnh" có thể chỉ do ngẫu nhiên ít con, hoàn toàn chưa đủ căn cứ để bác bỏ quy luật gene lặn. Chỉ được phép loại bỏ một quy luật khi tìm thấy **mâu thuẫn logic không thể giải thích** (ví dụ bệnh lặn trên $X$ nhưng bố bình thường lại sinh con gái bị bệnh).
+::
 
 ---
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
 
-1. **Khối đối chiếu trực tiếp "Tự thụ phấn vs Ngẫu phối" trên cùng 1 quần thể xuất phát.** Lấy duy nhất quần thể $P: 0,2 AA + 0,4 Aa + 0,4 aa = 1$ chạy song song qua $F_1, F_2, F_3$ ở hai nhánh (trái: Tự thụ phấn, phải: Ngẫu phối). Hiển thị biểu đồ thanh xếp chồng 3 màu ($AA, Aa, aa$) cùng đường ngang chỉ tần số allele $p = 0,4$ không đổi ở cả hai nhánh. Học sinh nhìn thấy ngay bản chất khác nhau mà không cần đọc trang chữ dài.
-2. **Khối sơ đồ suy luận phả hệ 4 bước theo chuẩn bác sĩ di truyền.** Bước 1: Khoanh vùng bộ ba "Bố mẹ giống nhau, con khác biệt" (chốt Trội hay Lặn). Bước 2: Kiểm tra quy tắc loại trừ NST X ("Bố khỏe sinh con gái bệnh" loại lặn trên X; "Bố bệnh sinh con gái khỏe" loại trội trên X). Bước 3: Điền kiểu gene chắc chắn từ dưới lên trên rồi từ trên xuống dưới. Bước 4: Chọn công cụ xác suất (1 con $\to$ dùng giao tử; $\ge 2$ con hoặc đã có con trước $\to$ tách trường hợp kiểu gene bố mẹ + Bayes).
-3. **Khối tích hợp Phả hệ + Điện di gel DNA (Mẫu chuẩn THPT 2025).** Đặt sơ đồ phả hệ phía trên và bản đồ băng điện di đánh số khớp từng cá nhân (I.1, I.2, II.1, II.2) ngay phía dưới để học sinh tập nối trực tiếp dữ liệu sinh học phân tử với phả hệ.
-4. **Khối cảnh báo trực quan lỗi "Độc lập giả" trên phả hệ.** Dùng cây xác suất hai nhánh ($Aa \times Aa$ vs các cặp có $AA$) đặt cạnh phép tính sai $(\frac{1}{18})^2$ bị gạch đỏ để làm nổi bật lý do xác suất sinh 2 con bệnh ($\frac{1}{72}$) lớn gấp nhiều lần tích hai xác suất riêng lẻ.
-5. **Khối thẻ tóm tắt di truyền y học theo bảng 4 cột.** Cột 1: Tên bệnh/hội chứng; Cột 2: Cơ chế di truyền (gene/NST); Cột 3: Bất thường sinh học đặc trưng; Cột 4: Phương pháp sàng lọc hoặc can thiệp (xét nghiệm DNA, lập karyotype, ăn kiêng PKU, liệu pháp gene).
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi xây dựng sơ đồ phả hệ y khoa chuẩn, tích hợp băng điện di DNA và phòng thí nghiệm di truyền quần thể cho Chương 4 Sinh học 12.
 
----
+### Khối Markdown và tương tác cần hỗ trợ
 
-## 6. Các khối Markdown Render cần hỗ trợ
+- **Đã có sẵn:** `ComarkMarkdownRenderer` (bảng tóm tắt bệnh di truyền người, bảng đối chiếu quy tắc loại trừ phả hệ, `::spoiler`, `::trap-alert`, `:::step-walkthrough`, `:::method-compare`, `:::::problem-type-tabs`), custom LaTeX trong `StemMarkdownRenderer.tsx`, và `BarModelManipulative` (tạm minh họa tỷ lệ $\frac{1}{3}AA : \frac{2}{3}Aa$).
+- **Khoảng trống nghiêm trọng của renderer hiện tại:**
+  - `bio-diagram` dạng `pedigree` (`packages/domain/src/stem-blocks.ts` dòng 95 đến 113; `StemMarkdownRenderer.tsx` dòng 2731 đến 2769) mới chỉ đặt rời rạc hình vuông/hình tròn theo tọa độ cố định `cx = 50 + index * 70`, `cy = 30 + (generation - 1) * 45` trong `viewBox="0 0 320 120"`: chưa có đường hôn nhân, đường nối bố mẹ và con cái, phân tách 2 bệnh (tô nửa trái/phải), hình thoi giới tính chưa xác định (`?`), và bị tràn lề từ người thứ 5 hoặc thế hệ thứ 3.
+- **Khối cần xây mới hoặc nâng cấp (kèm JSON fence đề xuất):**
 
-### Khối đã có sẵn trong Ahademy (dùng ngay)
-
-- **Comark GFM tables và 5 alert callouts (`packages/ui/src/stem/ComarkMarkdownRenderer.tsx`):** Hiệu quả cho bảng tóm tắt bệnh di truyền người, bảng đối chiếu quy tắc loại trừ phả hệ và cảnh báo lỗi độc lập giả.
-- **Custom LaTeX (`packages/ui/src/stem/StemMarkdownRenderer.tsx`):** Xử lý gọn các công thức $p^2 + 2pq + q^2 = 1$, $Aa_n = \frac{y}{2^n}$, $q_n = \frac{q_0}{1 + nq_0}$, xác suất điều kiện $P(Aa \mid A-) = \frac{2q}{1+q}$.
-- **Khối `bio-diagram` dạng `pedigree` (Hạn chế rất lớn, gần như chưa dùng được cho bài thật!):** Khi kiểm tra trực tiếp `packages/domain/src/stem-blocks.ts` (dòng 95 đến 113) và `packages/ui/src/stem/StemMarkdownRenderer.tsx` (dòng 2731 đến 2769):
-  - Chỉ vẽ các hình vuông (nam) và hình tròn (nữ) đứng rời rạc theo tọa độ cố định `cx = 50 + index * 70`, `cy = 30 + (generation - 1) * 45` bên trong `viewBox="0 0 320 120"`.
-  - **Không có đường nối hôn nhân**, **không có đường nối bố mẹ và con cái**, **không có nhánh anh chị em**, **không hỗ trợ phả hệ 2 bệnh** (chia nửa hoặc chia góc phần tư tô màu), **không có ký hiệu giới tính chưa biết (hình thoi)** hay dấu hỏi `?` cho thai nhi sắp sinh, và **tràn lề SVG ngay từ người thứ 5 hoặc thế hệ thứ 3**!
-- **Interactive Lab `BarModelManipulative` (`packages/domain/src/interactive-lab.ts`):** Có thể dùng tạm cho tỷ lệ $\frac{1}{3}AA : \frac{2}{3}Aa$, nhưng không nối được với động lực học qua nhiều thế hệ.
-
-### Khối cần xây mới hoặc nâng cấp (kèm cú pháp đề xuất)
-
-**1. Nâng cấp triệt để `bio-diagram` cho `diagramKind: "pedigree"` thành chuẩn y khoa (Ưu tiên P0, quan trọng bậc nhất môn Sinh 12)**
-Cần bổ sung cấu trúc `marriages`, `offspring`, tự động bố trí tọa độ theo thế hệ (auto-layout theo cây gia phả để không bao giờ tràn lề SVG), nhãn thế hệ La Mã (`I, II, III, IV`), hỗ trợ 2 bệnh độc lập (split-fill trái/phải cho bệnh P và bệnh Q), ký hiệu chưa biết giới tính (`unknown` hình thoi cho thai nhi), ký hiệu hôn nhân cận huyết (2 vạch song song), và chế độ hover/tap hiển thị gợi ý kiểu gene từng người (chế độ tự học).
+**1. Nâng cấp triệt để `bio-diagram` cho `diagramKind: "pedigree"` chuẩn y khoa (Ưu tiên P0)**
 
 ````markdown
 ```bio-diagram
@@ -199,50 +492,29 @@ Cần bổ sung cấu trúc `marriages`, `offspring`, tự động bố trí t�
 ```
 ````
 
-**2. Khối kết hợp Phả hệ + Điện di gel `bio-pedigree-gel` (hoặc ghép `bio-diagram` + `bio-gel` đồng bộ ID) (Ưu tiên P1)**
-Đồng bộ mã cá nhân (`I-1, I-2, II-1, II-2`) giữa cây phả hệ và các giếng gel điện di bên dưới; khi học sinh chạm vào giếng điện di của II.2 thì nút II.2 trên phả hệ sáng đồng thời.
+**2. Khối kết hợp Phả hệ và Điện di gel `bio-pedigree-gel` (Ưu tiên P1) và Interactive Lab `PopulationGeneticsSandboxManipulative` (Ưu tiên P1)**
 
-**3. Khối Interactive Lab mới `PopulationGeneticsSandboxManipulative` (Ưu tiên P1)**
-Thay thế hạn chế tuyến tính của `ParameterSandboxManipulative`: cho học sinh chọn chế độ quần thể (Tự thụ phấn / Ngẫu phối Hardy-Weinberg / Ngẫu phối loại bỏ $aa$ / Gene trên NST X lệch giới), kéo thanh trượt tần số ban đầu $(d, h, r)$ và số thế hệ $n \in [0, 15]$, lập tức vẽ biểu đồ chuyển dịch $(AA, Aa, aa)$ và đồ thị parabol De Finetti ($p^2, 2pq, q^2$ theo $p \in [0, 1]$).
+Đồng bộ mã cá nhân (`I-1, I-2, II-1, II-2`) giữa cây phả hệ và giếng gel điện di DNA; mở rộng phòng thí nghiệm quần thể hỗ trợ tự thụ phấn, Hardy-Weinberg, chọn lọc loại bỏ $aa$ ($q_n = \frac{q_0}{1+nq_0}$) và dao động tần số trên NST $X$.
 
-**4. Khối MDC sư phạm `::bayes-tree` hoặc `::probability-tree` (Ưu tiên P1)**
-Vẽ cây xác suất phân nhánh gọn gàng cho bài toán sinh 2 con hoặc cập nhật Bayes trên phả hệ, tự động rút gọn phân số ở nhánh lá và tô sáng các nhánh thỏa mãn điều kiện đề bài.
+### Liên kết đề thi và bộ tham số sinh đề tương tự
 
-```markdown
-::probability-tree{title="Cập nhật Bayes khi cặp II.2 x II.3 đã sinh con 1 khỏe"}
-- branch: "H1: Aa x Aa (2/9)"
-  - leaf: "Con 1 khỏe (3/4) -> Trọng số 6/36" [keep]
-  - leaf: "Con 1 bệnh (1/4) -> Loại" [prune]
-- branch: "H0: Ít nhất 1 người AA (7/9)"
-  - leaf: "Con 1 khỏe (1) -> Trọng số 28/36" [keep]
-result: "P(H1 | Con 1 khỏe) = 6 / (6 + 28) = 3/17"
-::
-```
+| Kỳ thi | Dạng bài thường gặp | Mức độ | Liên kết chương sau |
+| --- | --- | --- | --- |
+| THPT từ 2025 | Phần I (2 đến 3 câu $p, q$, tự thụ phấn, bệnh di truyền người và sàng lọc); Phần II (1 câu 1,0 điểm về phả hệ kết hợp băng điện di DNA hoặc 2 bệnh + quần thể cân bằng); Phần III (tính xác suất sinh con hoặc số người biết chắc kiểu gene) | NB đến VDC | Cơ chế biến đổi tần số allele trong Tiến hóa (`bio-12-05`) |
+| ĐGNL HSA và V-ACT | Ngữ cảnh tư vấn di truyền thực tế (Thalassemia, máu khó đông, nhóm máu ABO cấp cứu) kèm tính xác suất nhanh | TH đến VD | Đọc bảng biểu thực nghiệm |
+| ĐGTD TSA | Bài toán lặp định lượng ($q_n = \frac{q_0}{1+nq_0}$ hoặc dao động tần số allele trên NST $X$ qua $F_1, F_2, F_3$) | VD đến VDC | Xác suất có điều kiện và Bayes Toán 12 |
 
----
+- **Bộ tham số sinh đề tương tự (Similar Exercises Engine):**
+  1. **Quần thể tự thụ phấn và chọn lọc:** Thay đổi $(x, y, z)$, số thế hệ $n \in \{1, 2, 3, 4\}$, bật/tắt điều kiện $aa$ bất thụ hoặc chết phôi.
+  2. **Quần thể Hardy-Weinberg đa allele (ABO) và NST $X$:** Đổi tỷ lệ nhóm máu O ($\in \{4\%, 9\%, 16\%, 25\%, 36\%\}$) và nhóm máu A để tạo nghiệm $p, q, r$ đẹp.
+  3. **Khung phả hệ 3 thế hệ (10 đến 14 cá nhân):** Tham số hóa quy luật bệnh 1, bệnh 2, tỷ lệ bệnh người ngoài ($q \in \{0{,}1; 0{,}2; 0{,}05\}$) và xoay giữa 5 mục tiêu hỏi (đếm người chắc kiểu gene, sinh 1 con, sinh 2 con, xác suất Bayes).
+  4. **Phả hệ gắn dữ liệu điện di DNA:** Sinh ma trận số băng (1 băng lớn / 1 băng nhỏ / 2 băng) khớp với quy luật ẩn (lặn thường so với lặn trên $X$).
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT / Đại học / ĐGNL
+### Điểm mù kỹ thuật cần lưu ý
 
-### Bộ tham số sinh bài tập tương tự (Similar Exercises Engine)
-
-1. **Biến thể quần thể tự thụ phấn và chọn lọc:** Thay đổi tỷ lệ xuất phát $(x, y, z)$, số thế hệ $n \in \{1, 2, 3, 4\}$, bật/tắt điều kiện "$aa$ bất thụ / chết phôi", thay đổi yêu cầu (tỷ lệ đồng hợp, tỷ lệ dị hợp, tỷ lệ cây hoa trắng ở $F_n$, hiệu số đồng hợp trừ dị hợp).
-2. **Biến thể quần thể Hardy-Weinberg đa allele (ABO) và NST X:** Thay đổi tỷ lệ nhóm máu O ($\in \{4\%, 9\%, 16\%, 25\%, 36\%\}$) và nhóm máu A để tạo nghiệm $p, q, r$ đẹp; đổi câu hỏi sang xác suất 2 người nhóm máu A kết hôn sinh con nhóm máu O, hoặc xác suất 1 người nhóm máu B mang kiểu gene dị hợp $I^B I^O$.
-3. **Biến thể khung phả hệ (Pedigree Template Engine):** Xây dựng 8 đến 10 khung phả hệ 3 thế hệ chuẩn (10 đến 14 cá nhân), tham số hóa quy luật bệnh 1 (lặn thường / trội thường / lặn X), quy luật bệnh 2 (nếu có), tỷ lệ bệnh quần thể người ngoài kết hôn vào ($q \in \{0,1; 0,2; 0,05; 1/10\}$), và xoay câu hỏi giữa 5 mẫu: đếm số người biết chắc kiểu gene, xác suất sinh 1 con bệnh, xác suất sinh con trai không mắc cả 2 bệnh, xác suất sinh 2 con khác giới cùng khỏe, và xác suất có điều kiện Bayes.
-4. **Biến thể phả hệ gắn dữ liệu điện di DNA:** Sinh ma trận số băng (1 băng lớn / 1 băng nhỏ / 2 băng) khớp với quy luật ẩn (lặn thường vs lặn trên X) để học sinh phải dùng dữ liệu phân tử để chốt quy luật thay vì chỉ dựa vào bộ ba bố mẹ và con.
-
-### Ma trận liên kết đề thi thực tế
-
-- **Kỳ thi tốt nghiệp THPT từ 2025:** Di truyền quần thể và di truyền người là điểm nhấn bắt buộc ở mức Vận dụng và Vận dụng cao. Phần I có 2 đến 3 câu (tính nhanh $p, q$, tự thụ phấn sau $n$ thế hệ, nhận biết bệnh di truyền người và biện pháp sàng lọc). Phần II thường dành trọn 1 trong 4 câu (1,0 điểm!) cho một phả hệ kết hợp điện di DNA hoặc phả hệ 2 bệnh + quần thể cân bằng. Phần III rất hay lấy bài tính xác suất sinh con (ra số thập phân gọn như `0,25`, `12,5`, `6,25`) hoặc tính tần số kiểu gene $Aa$ sau $n$ thế hệ tự thụ phấn.
-- **ĐGNL ĐHQG Hà Nội (HSA) và TP.HCM (V-ACT):** Rất thích bối cảnh tư vấn di truyền thực tế (bệnh Thalassemia, bệnh máu khó đông Hoàng gia châu Âu, nhóm máu ABO trong cấp cứu truyền máu) kết hợp tính xác suất ngắn gọn.
-- **Đánh giá tư duy Bách khoa (TSA):** Khai thác mạnh bài toán định lượng có quy luật lặp (chọn lọc chống $aa$ qua nhiều thế hệ $q_n = \frac{q_0}{1+nq_0}$, hoặc dao động tần số allele trên NST X qua $F_1, F_2, F_3$).
-
----
-
-## 8. Những điểm có thể đang bỏ sót (Blind Spots)
-
-1. **Khả năng đọc phả hệ 2 bệnh và phả hệ có 12 đến 16 người trên màn hình điện thoại 375px.** Một cây phả hệ rộng 6 cá nhân ở thế hệ II hoặc III sẽ bị thu nhỏ khiến dấu chấm người mang gene (carrier) hay đường chia nửa trái/phải của 2 bệnh trở nên mờ không phân biệt được. Khối `bio-diagram` dạng `pedigree` bắt buộc phải hỗ trợ cơ chế chạm phóng to toàn màn hình (pinch-to-zoom modal) và nút lọc nhanh "Chỉ xem Bệnh P / Chỉ xem Bệnh Q / Xem cả 2 bệnh" để học sinh tách 2 bệnh ngay trên hình!
-2. **Đứt gãy nghiêm trọng giữa Toán xác suất có điều kiện (Toán 12) và Phả hệ Sinh 12.** Chương trình GDPT 2018 đã đưa Công thức xác suất toàn phần và Định lý Bayes chính thức vào Toán 12 (`math-12`), nhưng bài giảng Sinh học 12 vẫn thường giải bài sinh 2 con bằng mẹo chắp vá mà không gọi đúng tên Bayes. Liên kết tường minh giữa bài phả hệ sinh nhiều con với Định lý Bayes ở `math-12` giúp học sinh giải được mọi bài phả hệ khó nhất mà không bao giờ mắc lỗi độc lập giả.
-3. **Thiếu chuẩn hóa cho dạng bài "Phả hệ + Điện di gel / Giải trình tự DNA" đang thống trị đề THPT 2025.** Tài liệu ôn thi cũ 100% chỉ dạy phả hệ truyền thống không có dữ liệu phân tử. Trong khi đó đề minh họa 2025 của Bộ GD&ĐT đã đưa trực tiếp bảng phân tích băng DNA của các thành viên trong phả hệ. Nếu Ahademy không có mẫu bài học và khối render cho phả hệ kết hợp điện di, hệ thống sẽ tụt hậu ngay ở câu 1,0 điểm phân loại mạnh nhất đề.
-4. **Suy diễn nhầm "không thấy bố mẹ khỏe sinh con bệnh thì loại lặn".** Trên một phả hệ nhỏ chỉ có 6 đến 8 người, sự vắng mặt của một dấu hiệu không đủ để bác bỏ một quy luật! Học sinh cần được huấn luyện tư duy kiểm chứng bằng **phản chứng** (chỉ loại quy luật khi tìm thấy mâu thuẫn không thể giải thích được, chứ không loại vì "nhìn không giống").
-5. **Độ tương phản màu sắc cho người khiếm khuyết thị giác màu (colorblind accessibility) trong phả hệ 2 bệnh.** Không được dùng mỗi màu đỏ và màu xanh lá để phân biệt Bệnh P và Bệnh Q trên sơ đồ phả hệ. Bắt buộc dùng hình học kết hợp họa tiết (nửa trái tô đặc vs nửa phải gạch chéo, hoặc chia góc phần tư có chú giải rõ) để tương thích cả dark mode, chế độ in trắng đen lẫn học sinh mù màu đỏ lục.
-6. **Cầu nối đạo đức sinh học và truyền thông y tế trong phần Di truyền người.** Chương trình GDPT 2018 nhấn mạnh mục tiêu phẩm chất và năng lực vận dụng thực tiễn (tư vấn di truyền không mang tính kỳ thị, phân biệt liệu pháp gene tế bào soma với chỉnh sửa phôi người). Lồng ghép một tình huống tư vấn tiền hôn nhân thực tế ngắn (ví dụ cặp vợ chồng có người thân mắc Thalassemia) giúp bài học có chiều sâu hơn nhiều so với chuỗi bài tập tính xác suất khô khan.
+1. **Hiển thị phả hệ 2 bệnh trên màn hình 375px:** Cây phả hệ 12 đến 16 người sẽ bị thu nhỏ khó nhìn; `bio-diagram` dạng `pedigree` cần có nút phóng to toàn màn hình và bộ lọc nhanh "Chỉ xem Bệnh P / Chỉ xem Bệnh Q / Xem cả 2".
+2. **Kết nối tường minh với Định lý Bayes của Toán 12 (`math-12`):** Giải thích bài toán sinh 2 con hoặc cập nhật con thứ hai bằng đúng ngôn ngữ xác suất có điều kiện giúp học sinh hiểu gốc thay vì nhớ mẹo rời rạc.
+3. **Chuẩn hóa dạng bài "Phả hệ + Điện di gel DNA":** Tài liệu cũ gần như thiếu hoàn toàn dữ liệu phân tử trong phả hệ, trong khi đề THPT 2025 xem đây là hướng phân loại trọng tâm.
+4. **Đảm bảo khả năng tiếp cận cho người khiếm khuyết thị giác màu (colorblind accessibility):** Phân biệt Bệnh P và Bệnh Q trên phả hệ bằng hình học và họa tiết (nửa trái tô đặc so với nửa phải gạch chéo) thay vì chỉ dùng màu đỏ và xanh lá.
+5. **Bồi dưỡng tư duy phản chứng thay vì đoán mò:** Huấn luyện học sinh chỉ loại một quy luật phả hệ khi chỉ ra được mâu thuẫn bắt buộc, không loại chỉ vì "thiếu dấu hiệu đặc trưng".
+6. **Gắn tình huống đạo đức sinh học và y tế cộng đồng:** Lồng ghép bối cảnh tư vấn tiền hôn nhân (như Thalassemia, PKU) và phân biệt liệu pháp gene tế bào soma với chỉnh sửa tế bào mầm để phù hợp định hướng phẩm chất GDPT 2018.

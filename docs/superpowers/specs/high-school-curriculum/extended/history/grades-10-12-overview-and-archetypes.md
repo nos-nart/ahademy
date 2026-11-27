@@ -20,17 +20,18 @@ unlocks:
   - "Xét tuyển đại học các khối C00, C19, C20, D14 và phần Khoa học Xã hội trong HSA, V-ACT"
 ---
 
-# Lịch sử THPT (Lớp 10, 11, 12): Khung chương trình GDPT 2018, phân dạng đề 2025 và kiến trúc mở rộng Ahademy
+# Lịch sử THPT (Lớp 10, 11, 12): Lộ trình 3 năm và làm chủ đề thi 2025
 
-## 1. Bản chất môn học ở THPT GDPT 2018 và khung chương trình Lớp 10, 11, 12
+## 1. Bắt đầu nhẹ nhàng: Học Sử GDPT 2018 không còn là cuộc đua học thuộc ngày tháng
 
-### Bản chất môn học và chuyển dịch từ thông sử sang chủ đề chuyên sâu
+Nếu em từng nghe nói "học Sử phải thuộc lòng cả nghìn ngày tháng năm và từng trận đánh từ thời nguyên thủy tới hiện đại", hãy yên tâm rằng cách học đó đã lùi vào quá khứ. Ở cấp THPT theo Chương trình GDPT 2018, môn Lịch sử không bắt em học lại từ đầu chuỗi thông sử dài lê thê của cấp THCS nữa, mà tổ chức thành **những chủ đề chuyên sâu** giống như các hồ sơ điều tra xuyên suốt.
 
-Điểm thay đổi lớn nhất của chương trình Lịch sử THPT GDPT 2018 là không lặp lại tuyến thông sử dài dòng đã học ở THCS mà tổ chức theo **các chủ đề xuyên suốt và tiếp cận sử học**. Từ năm học 2022 đến 2023, Lịch sử trở thành môn học bắt buộc đối với toàn bộ học sinh THPT (52 tiết mỗi năm), đồng thời là một trong các môn lựa chọn thi tốt nghiệp THPT từ năm 2025.
+Hãy hình dung môn Lịch sử theo hai góc nhìn rất dễ nắm:
 
-Chương trình mới đặt trọng tâm vào 3 năng lực cốt lõi: tìm hiểu lịch sử (khai thác tư liệu), nhận thức và tư duy lịch sử (phân tích nhân quả, đặt sự kiện trong bối cảnh không gian và thời gian), và vận dụng kiến thức đã học (kết nối lịch sử với di sản, đối ngoại, chủ quyền biển đảo và đời sống hôm nay). Vì thế, đề thi từ 2025 giảm mạnh câu hỏi học vẹt ngày tháng vụn vặt, tăng mạnh câu hỏi đọc hiểu đoạn tư liệu lịch sử ở Phần II Đúng/Sai.
+- **Lịch sử giống như xem một bộ phim theo từng tuyến nhân vật và vấn đề:** Thay vì nhớ vụn vặt "năm 1951 có sự kiện gì, năm 1967 có sự kiện gì", em theo dõi trọn vẹn một sợi dây mạch lạc, chẳng hạn hành trình Việt Nam từ chỗ bị bao vây cô lập năm 1945 từng bước mở rộng ngoại giao cho tới khi gia nhập ASEAN năm 1995 và có vị thế đối tác chiến lược toàn diện ngày nay. Khi hiểu được mạch nhân quả đó, mốc năm tự động đứng đúng vị trí của nó trong đầu em.
+- **Đề thi 2025 kiểm tra khả năng đọc chứng cứ như một nhà sử học:** Trong **50 phút với 28 câu (40 lệnh hỏi)**, gồm **24 câu trắc nghiệm (6,0 điểm)** và **4 câu Đúng/Sai dựa trên đoạn tư liệu (4,0 điểm)**, rất nhiều câu hỏi đặt sẵn một đoạn trích văn kiện hoặc bảng niên biểu ngay trước mắt em. Chỉ cần biết cách đối chiếu dữ kiện trong trích dẫn với bối cảnh giai đoạn đó, em có thể ghi điểm rất chắc chắn mà không cần học vẹt.
 
-### Khung chương trình xuyên suốt Lớp 10, 11, 12
+### Bức tranh xuyên suốt Lớp 10, 11, 12
 
 | Khối lớp | Hệ thống chủ đề cốt lõi bắt buộc | Chuyên đề học tập tự chọn (35 tiết mỗi lớp) | Trọng tâm kết nối với đề thi THPT từ 2025 |
 | --- | --- | --- | --- |
@@ -38,76 +39,328 @@ Chương trình mới đặt trọng tâm vào 3 năng lực cốt lõi: tìm hi
 | Lớp 11 | Chủ đề 1: Cách mạng tư sản và sự phát triển của chủ nghĩa tư bản; Chủ đề 2: Chủ nghĩa xã hội từ 1917 đến nay; Chủ đề 3: Quá trình giành độc lập dân tộc của các quốc gia Đông Nam Á; Chủ đề 4: Chiến tranh bảo vệ Tổ quốc và chiến tranh giải phóng dân tộc trong lịch sử Việt Nam trước Cách mạng tháng Tám 1945; Chủ đề 5: Một số cuộc cải cách lớn trong lịch sử Việt Nam trước 1858 (Hồ Quý Ly, Lê Thánh Tông, Minh Mạng); Chủ đề 6: Lịch sử bảo vệ chủ quyền, các quyền và lợi ích hợp pháp của Việt Nam ở Biển Đông | Lịch sử nghệ thuật truyền thống Việt Nam; Chiến tranh và hòa bình trong thế kỉ XX; Danh nhân trong lịch sử Việt Nam | Chiếm tỷ trọng trực tiếp khoảng 10 đến 15% trong đề THPT 2025 (đặc biệt Chủ đề 2, 3, 4 và 6 về Biển Đông và chiến tranh bảo vệ Tổ quốc) |
 | Lớp 12 | Chủ đề 1: Thế giới trong và sau Chiến tranh lạnh (Liên hợp quốc, Trật tự hai cực Ianta, Trật tự đa cực); Chủ đề 2: ASEAN và Cộng đồng ASEAN; Chủ đề 3: Cách mạng tháng Tám 1945, kháng chiến chống Pháp (1945 đến 1954), kháng chiến chống Mỹ (1954 đến 1975) và đấu tranh bảo vệ Tổ quốc từ sau 4/1975 đến nay; Chủ đề 4: Công cuộc Đổi mới ở Việt Nam từ 1986 đến nay; Chủ đề 5: Lịch sử đối ngoại của Việt Nam thời cận và hiện đại; Chủ đề 6: Hồ Chí Minh trong lịch sử Việt Nam | Lịch sử tín ngưỡng và tôn giáo ở Việt Nam; Nhật Bản hành trình lịch sử từ 1945 đến nay; Quá trình hội nhập quốc tế của Việt Nam | **Trọng tâm 85 đến 90% đề thi tốt nghiệp THPT 2025**, là nguồn chính của cả 24 câu Phần I và 4 cụm tư liệu Đúng/Sai Phần II |
 
-### Khác biệt giữa 3 bộ sách giáo khoa
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, Cánh diều, CTST)"}
+Cả 3 bộ sách đều dạy chính xác cùng danh sách chủ đề quốc gia của Bộ GD&ĐT, chỉ khác ở ba điểm sau:
 
-Cả 3 bộ sách (Kết nối tri thức, Cánh diều, Chân trời sáng tạo) dạy chính xác cùng danh sách chủ đề quốc gia của Bộ GD&ĐT. Khác biệt thực tế nằm ở ba điểm cần lưu ý khi biên soạn học liệu chung:
+- **Ngữ liệu trích dẫn và tranh ảnh:** Mỗi bộ sách trích các đoạn văn kiện, hồi ký và bản đồ minh họa khác nhau cho cùng một sự kiện. Vì vậy đề thi tốt nghiệp thường chọn đoạn tư liệu gốc từ Văn kiện Đảng, Hồ Chí Minh toàn tập, Hiến chương Liên hợp quốc, Hiến chương ASEAN hoặc công trình sử học chuẩn ngoài cả 3 sách.
+- **Cách phân nhỏ bài học và mốc phụ:** Một số mốc phụ xuất hiện ở sách này nhưng chỉ nhắc khái quát ở sách khác. Khi ôn thi, em hãy bám vào các mốc cốt lõi gắn với bước ngoặt trong khung chương trình quốc gia làm mẫu số chung.
+- **Phong cách trình bày:** Sách Cánh diều có hệ thống hộp "Em có biết" và câu hỏi thực hành đọc tư liệu dày; sách Kết nối tri thức trình bày theo mạch câu hỏi dẫn dắt súc tích; sách Chân trời sáng tạo lồng ghép nhiều bảng so sánh và sơ đồ tư duy cuối bài.
+::
 
-- **Ngữ liệu trích dẫn và tranh ảnh.** Mỗi bộ sách trích các đoạn văn kiện, hồi ký và bản đồ minh họa khác nhau cho cùng một sự kiện. Vì vậy đề thi tốt nghiệp chọn đoạn tư liệu gốc từ Văn kiện Đảng, Hồ Chí Minh toàn tập, Hiến chương Liên hợp quốc, Hiến chương ASEAN hoặc công trình sử học chuẩn ngoài cả 3 sách.
-- **Cách phân nhỏ bài học và bảng mốc thời gian.** Một số mốc phụ xuất hiện ở sách này nhưng chỉ nhắc khái quát ở sách khác (ví dụ chi tiết diễn biến từng trận đánh địa phương hay tên các ủy ban phụ). Ôn thi cần bám chặt "Yêu cầu cần đạt" trong Chương trình GDPT 2018 làm mẫu số chung.
-- **Thuật ngữ nhấn mạnh.** Sách Cánh diều có hệ thống hộp "Em có biết" và câu hỏi thực hành đọc tư liệu dày; sách Kết nối tri thức trình bày theo mạch câu hỏi dẫn dắt súc tích; sách Chân trời sáng tạo lồng ghép nhiều bảng so sánh và sơ đồ tư duy cuối bài.
+---
 
-## 2. Cây phân dạng bài tập đầy đủ theo cấu trúc đề THPT từ 2025
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-Theo Quyết định 764/QĐ-BGDĐT, đề thi tốt nghiệp THPT môn Lịch sử từ năm 2025 kéo dài **50 phút**, gồm **2 phần với 28 câu hỏi (40 lệnh hỏi)**, **không có Phần III Trả lời ngắn**:
+Để làm chủ trọn vẹn 24 câu Phần I và 4 cụm tư liệu Đúng/Sai Phần II trong 50 phút, em hãy rèn 4 dạng tư duy lịch sử dưới đây. Ở mỗi tab, hãy hiểu gốc vấn đề trước rồi luyện lần lượt qua 3 ví dụ từ khởi động tới mức đề thi thật.
 
-- **Phần I (6,0 điểm).** 24 câu trắc nghiệm nhiều lựa chọn 4 phương án A, B, C, D (mỗi câu 0,25 điểm).
-- **Phần II (4,0 điểm).** 4 câu trắc nghiệm Đúng/Sai, mỗi câu cung cấp một đoạn tư liệu lịch sử hoặc bảng niên biểu kèm 4 nhận định a, b, c, d. Điểm mỗi câu tính theo thang phi tuyến: đúng 1 ý được 0,1 điểm; đúng 2 ý được 0,25 điểm; đúng 3 ý được 0,5 điểm; đúng cả 4 ý được 1,0 điểm.
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Sự kiện, mốc bước ngoặt và văn kiện cốt lõi" badge="3 ví dụ"}
 
-### Cây phân dạng chi tiết
+### Hiểu gốc vấn đề
 
-1. **Dạng 1. Nhận diện sự kiện, mốc thời gian, nhân vật và văn kiện cốt lõi (Phần I, mức NB)**
-   - **Dạng con 1.1. Xác định sự kiện mở đầu, bước ngoặt hoặc kết thúc.** Dấu hiệu: "Sự kiện nào mở đầu...", "Hội nghị nào quyết định...", "Năm 1967, tổ chức nào được thành lập...".
-   - **Dạng con 1.2. Xác định chủ trương, mục tiêu, tổ chức hoặc địa bàn hoạt động.** Dấu hiệu: gắn trực tiếp với Hiến chương Liên hợp quốc, Tuyên bố Băng Cốc, Đường lối Đổi mới 1986, các hoạt động đối ngoại của Nguyễn Ái Quốc và Nhà nước Việt Nam.
+Không cần cố nhớ tất cả mọi năm trong sách, nhưng với các **sự kiện mở đầu, bước ngoặt hoặc văn kiện đặt nền móng**, em chỉ cần gắn mỗi sự kiện với **vai trò của nó trong chuỗi câu chuyện**:
 
-2. **Dạng 2. Hiểu bản chất, nguyên nhân, ý nghĩa và hệ quả lịch sử (Phần I, mức TH)**
-   - **Dạng con 2.1. Phân biệt nguyên nhân trực tiếp và nguyên nhân sâu xa.** Dấu hiệu: "Nguyên nhân quyết định dẫn tới thắng lợi...", "Vì sao công cuộc Đổi mới bắt đầu từ lĩnh vực kinh tế?".
-   - **Dạng con 2.2. Nhận diện tính chất và ý nghĩa lịch sử.** Dấu hiệu: phân biệt tính chất dân tộc và dân chủ, ý nghĩa đối với trong nước và quốc tế.
+1. **Chuyện thế giới sau 1945:** Hội nghị Ianta (2/1945) chia ảnh hưởng -> hình thành Trật tự hai cực Ianta và thành lập Liên hợp quốc (1945) để duy trì hòa bình -> ASEAN ra đời theo Tuyên bố Băng Cốc (1967) để hợp tác khu vực -> Chiến tranh lạnh chấm dứt (1989 đến 1991) mở ra xu thế đa cực.
+2. **Chuyện Việt Nam hiện đại:** Tổng khởi nghĩa tháng Tám 1945 giành chính quyền -> Kháng chiến chống Pháp (1945 đến 1954, bước ngoặt giành thế chủ động là Biên giới 1950, quyết định kết thúc là Điện Biên Phủ 1954) -> Kháng chiến chống Mỹ (1954 đến 1975, chuyển sang thế tiến công từ Đồng khởi 1959-1960, kết thúc bằng Đại thắng Xuân 1975) -> Đổi mới toàn diện từ Đại hội VI (1986).
 
-3. **Dạng 3. So sánh, khái quát và rút ra điểm chung hoặc điểm khác biệt (Phần I, mức VD và VDC)**
-   - **Dạng con 3.1. So sánh hai giai đoạn hoặc hai cuộc kháng chiến.** Ví dụ so sánh kháng chiến chống Pháp (1945 đến 1954) với kháng chiến chống Mỹ (1954 đến 1975) về hậu phương, kẻ thù, hình thái chiến tranh, nghệ thuật quân sự và vai trò ngoại giao.
-   - **Dạng con 3.2. Khái quát đặc điểm xuyên suốt một chuyên đề dọc.** Ví dụ trục đối ngoại Việt Nam từ 1945 đến nay (từ đấu tranh phá thế bao vây đến đa phương hóa, đa dạng hóa và đối tác chiến lược toàn diện) hoặc tiến trình bảo vệ chủ quyền Biển Đông qua các thời kỳ.
+#### Ví dụ 1 (Khởi động - Dễ)
 
-4. **Dạng 4. Phân tích đoạn tư liệu lịch sử dạng Đúng/Sai (Phần II, 4 câu x 4 ý, bao phủ NB -> TH -> VD -> VDC)**
-   - **Ý a (thường mức NB).** Kiểm tra trực tiếp thông tin tường minh có ngay trong đoạn tư liệu hoặc xác định đúng tên sự kiện, thời gian, bối cảnh của đoạn trích.
-   - **Ý b (thường mức TH).** Giải thích ý nghĩa, mục tiêu hoặc nguyên nhân gắn trực tiếp với nội dung tư liệu đã trích.
-   - **Ý c (thường mức VD).** Liên kết đoạn tư liệu với chuỗi sự kiện liền trước hoặc liền sau, hoặc so sánh với giai đoạn khác cùng chủ đề.
-   - **Ý d (thường mức VDC).** Đánh giá tính chất, rút ra bài học lịch sử hoặc nhận định giá trị vận dụng của sự kiện đối với bối cảnh đương đại.
+**Bài toán.** Văn kiện nào sau đây được thông qua vào ngày 08/08/1967, đánh dấu sự ra đời của Hiệp hội các quốc gia Đông Nam Á (ASEAN)?
+A. Hiến chương Liên hợp quốc.
+B. Tuyên bố Băng Cốc.
+C. Hiệp ước Bali.
+D. Hiến chương ASEAN.
 
-5. **Dạng 5. Phân tích bảng niên biểu hoặc bảng so sánh sự kiện dạng Đúng/Sai (Phần II, biến thể bảng dữ liệu)**
-   - **Dạng con 5.1. Bảng chuỗi sự kiện theo thời gian.** Yêu cầu đọc đúng tiến trình chuyển biến (ví dụ mở rộng ASEAN từ 5 lên 10 nước, hay chuỗi chiến dịch lớn giai đoạn 1950 đến 1954 và 1975).
-   - **Dạng con 5.2. Bảng đối chiếu sự kiện Việt Nam và thế giới.** Đòi hỏi học sinh nhận ra quan hệ tác động qua lại giữa cục diện Chiến tranh lạnh, quan hệ nước lớn và chiến trường Việt Nam.
+**Cùng nghĩ trước khi làm.** Hãy nhớ địa điểm 5 nước sáng lập họp vào năm 1967 để ký tuyên bố thành lập tổ chức này.
 
-## 3. Chiến lược đa hướng tiếp cận cho câu hỏi khó
+:::step-walkthrough
+::step{number="1" title="Phân biệt các văn kiện lớn của ASEAN và Liên hợp quốc"}
+Hiến chương Liên hợp quốc ra đời năm 1945. Hiệp ước Bali ký năm 1976 mở ra giai đoạn khởi sắc của ASEAN. Hiến chương ASEAN thông qua năm 2007 tạo cơ sở pháp lí cho Cộng đồng ASEAN.
+::
+::step{number="2" title="Chốt văn kiện khai sinh"}
+Ngày 08/08/1967 tại thủ đô Băng Cốc (Thái Lan), Bộ trưởng Ngoại giao 5 nước (Indonesia, Malaysia, Philippines, Singapore, Thái Lan) đã ra **Tuyên bố Băng Cốc** thành lập ASEAN -> chọn **B**.
+::
+:::
 
-Ví dụ điển hình mức Vận dụng cao ở Phần II Đúng/Sai: một câu cho đoạn trích về quá trình Việt Nam gia nhập ASEAN (1995) và mở rộng quan hệ đối ngoại thời kỳ Đổi mới.
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-> **Đoạn tư liệu mẫu:** "Việc Việt Nam chính thức trở thành thành viên thứ 7 của ASEAN vào tháng 7 năm 1995 không chỉ đánh dấu sự hòa giải hoàn toàn giữa hai nhóm nước Đông Dương và ASEAN sau nhiều thập kỷ đối đầu, mà còn mở ra giai đoạn mới cho quá trình hội nhập khu vực và quốc tế của Việt Nam trên tinh thần đa phương hóa, đa dạng hóa quan hệ đối ngoại."
->
-> **4 nhận định cần đánh giá:**
-> - **a)** Đoạn tư liệu đề cập đến sự kiện Việt Nam gia nhập tổ chức ASEAN năm 1995.
-> - **b)** Sự kiện này chứng tỏ toàn bộ các nước trong khu vực Đông Nam Á đã hoàn tất việc gia nhập ASEAN ngay trong năm 1995.
-> - **c)** Việc gia nhập ASEAN góp phần phá vỡ thế bao vây, cô lập về ngoại giao và tạo môi trường hòa bình phục vụ công cuộc Đổi mới của Việt Nam.
-> - **d)** Quan hệ giữa Việt Nam và ASEAN từ năm 1967 đến năm 1995 luôn duy trì trạng thái đối thoại hữu nghị ổn định.
+**Bài toán.** Trong cuộc kháng chiến chống thực dân Pháp (1945 đến 1954), sự kiện nào giúp quân dân Việt Nam **giành được quyền chủ động trên chiến trường chính Bắc Bộ**, khác với chiến thắng Việt Bắc thu đông năm 1947?
+A. Chiến dịch Điện Biên Phủ năm 1954.
+B. Chiến dịch Biên giới thu đông năm 1950.
+C. Chiến dịch Hòa Bình đông xuân năm 1951 đến 1952.
+D. Cuộc Tiến công chiến lược Đông Xuân 1953 đến 1954.
 
-| Phương pháp | Các bước thực hiện cụ thể | Khi nào dùng | Ưu điểm | Giới hạn dễ sai |
-| --- | --- | --- | --- | --- |
-| Cách 1: Đối chiếu 3 lớp chứng cứ (Tư liệu -> Bối cảnh -> Logic khái niệm) | Lớp 1 (Kiểm tra trực diện đoạn trích): Ý `a` khớp hoàn toàn với cụm "thành viên thứ 7... tháng 7 năm 1995" -> Đúng. Ý `d` mâu thuẫn ngay với cụm "sau nhiều thập kỷ đối đầu" trong chính đoạn trích -> Sai. Lớp 2 (Đối chiếu mốc niên biểu ngoài trích dẫn): Năm 1995 ASEAN mới có 7 nước (Lào và Myanmar gia nhập 1997, Campuchia 1999) nên ý `b` dùng chữ "toàn bộ" là Sai. Lớp 3 (Đối chiếu mục tiêu chính sách Đổi mới): Ý `c` phản ánh đúng hệ quả đối ngoại của sự kiện 1995 -> Đúng. | Dùng làm quy trình chuẩn cho toàn bộ 4 câu Phần II Đúng/Sai. | Khai thác triệt để thông tin miễn phí nằm ngay trong đoạn tư liệu trước khi phải huy động trí nhớ, tránh suy đoán mơ hồ. | Học sinh dễ bỏ qua bước đọc kỹ các từ khóa bẫy phạm vi (`toàn bộ`, `luôn`, `duy nhất`) nếu chỉ đọc lướt đoạn trích. |
-| Cách 2: Quét từ khóa lượng từ và mốc biên thời gian (Quantifier & Boundary Scan) | Khoanh tròn mọi lượng từ tuyệt đối (`toàn bộ`, `luôn`, `chỉ`, `lần đầu tiên`, `chấm dứt hoàn toàn`) và mọi mốc biên (`từ 1967 đến 1995`, `ngay trong năm 1995`). Kiểm tra tính đúng sai bằng phản ví dụ nhanh: năm 1995 còn Lào, Myanmar, Campuchia chưa vào -> loại `b`; giai đoạn 1979 đến 1989 vấn đề Campuchia làm quan hệ căng thẳng -> loại `d`. | Dùng khi cần tăng tốc trong 50 phút hoặc khi gặp nhận định dài ở ý `c` và ý `d`. | Tìm ra phản ví dụ lịch sử cực nhanh, đặc biệt hiệu quả với thang điểm 0,5 lên 1,0 của Phần II. | Không được mặc định hễ có từ tuyệt đối là Sai (ví dụ "Chiến tranh lạnh kết thúc hoàn toàn năm 1991" cần kiểm tra đúng kiến thức thực chứ không đoán mò). |
-| Cách 3: Kiểm chứng chéo bằng trục thời gian đồng đại (Synchronized Timeline Cross-Check) | Đặt sự kiện trung tâm (7/1995) lên hai trục song song: Trục Việt Nam (1986 Đổi mới -> 1991 bình thường hóa Trung Quốc -> 7/1995 bình thường hóa Hoa Kỳ và vào ASEAN -> 2007 vào WTO) và Trục Khu vực (1967 ASEAN 5 -> 1984 Brunei -> 1995 Việt Nam -> 1997 Lào, Myanmar -> 1999 Campuchia -> 2015 Cộng đồng ASEAN). Rà 4 ý trên hai trục để bảo đảm không nhầm thứ tự nhân quả. | Dùng khi ôn tập hệ thống và kiểm tra lại các câu dễ nhầm thứ tự trước sau (ví dụ trước 1975 vs sau 1975, trước 1986 vs sau 1986). | Cắt đứt lỗi "đảo ngược nhân quả" và lỗi "lệch pha thời đại" giữa lịch sử Việt Nam và lịch sử thế giới. | Cần xây dựng sẵn bộ trục thời gian chuẩn hóa theo từng chủ đề trong quá trình ôn tập. |
+:::step-walkthrough
+::step{number="1" title="Đặt hai mốc 1947 và 1950 lên trục chuyển biến thế trận"}
+Năm 1947 (Việt Bắc), quân ta phản công đánh bại âm mưu "đánh nhanh thắng nhanh" của Pháp, bảo toàn cơ quan đầu não (vẫn đang ở thế phòng ngự chiến lược).
+::
+::step{number="2" title="Xác định bước ngoặt giành thế chủ động"}
+Đến thu đông năm 1950, ta chủ động mở **Chiến dịch Biên giới**, khai thông đường liên lạc quốc tế sang Trung Quốc và các nước XHCN, đập tan hành lang Đông - Tây và **giành quyền chủ động trên chiến trường chính Bắc Bộ** -> chọn **B**. (Còn Điện Biên Phủ 1954 là chiến thắng *quyết định kết thúc* kháng chiến).
+::
+:::
 
-## 4. Các bẫy đề thi kinh điển
+#### Ví dụ 3 (Thử thách - Khó)
 
-1. **Bẫy thang điểm phi tuyến của Phần II Đúng/Sai.** Sai 1 ý trong câu 4 ý làm tụt ngay một nửa điểm của câu đó (từ 1,0 xuống 0,5 điểm); sai 2 ý tụt xuống còn 0,25 điểm. Học sinh thường mất 1,5 đến 2,0 điểm oan chỉ vì vội vàng ở ý `c` hoặc ý `d` của cả 4 câu tư liệu.
-2. **Bẫy "Đúng kiến thức sách giáo khoa nhưng Sai so với đoạn tư liệu" và ngược lại.** Một nhận định có thể nhắc đúng một sự kiện lịch sử có thật, nhưng gán sai nội dung cho đoạn tư liệu đang xét (ví dụ "Đoạn tư liệu trên phản ánh thắng lợi của chiến dịch Biên giới 1950" trong khi trích dẫn đang nói về Điện Biên Phủ 1954).
-3. **Bẫy đánh tráo giai đoạn và chủ thể trong chuyên đề dọc.** Chương trình GDPT 2018 gom lịch sử theo chuyên đề dọc (như Lịch sử đối ngoại xuyên suốt từ đầu thế kỷ XX đến nay, hay Chiến tranh bảo vệ Tổ quốc xuyên suốt nhiều thế kỷ). Đề hay gài lẫn chủ trương của giai đoạn 1945 đến 1946 (hòa hoãn với Tưởng, hòa với Pháp) sang giai đoạn 1950 (mở rộng ngoại giao với các nước XHCN), hoặc nhầm cải cách của Lê Thánh Tông với Minh Mạng.
-4. **Bẫy đánh tráo "mục tiêu cuối cùng" với "nhiệm vụ trước mắt" hoặc "nhiệm vụ hàng đầu".** Ví dụ trong Cách mạng tháng Tám 1945, nhiệm vụ giải phóng dân tộc được đặt lên hàng đầu, còn nhiệm vụ ruộng đất được tạm gác khẩu hiệu tịch thu ruộng đất của địa chủ nói chung chứ không phải xóa bỏ hoàn toàn mục tiêu cách mạng ruộng đất.
-5. **Bẫy đồng nhất khái niệm "đổi mới toàn diện" với "đổi mới hệ thống chính trị trước".** Công cuộc Đổi mới 1986 ở Việt Nam là đổi mới toàn diện và đồng bộ, nhưng **trọng tâm là đổi mới kinh tế**, từng bước đổi mới chính trị trên cơ sở giữ vững ổn định chính trị và định hướng xã hội chủ nghĩa.
-6. **Bẫy khái niệm "bước ngoặt" và "kết thúc".** Ví dụ Chiến dịch Biên giới thu đông 1950 giúp ta giành quyền chủ động trên chiến trường chính Bắc Bộ, còn Chiến dịch Điện Biên Phủ 1954 mới đập tan hoàn toàn kế hoạch Nava và quyết định kết thúc cuộc kháng chiến chống Pháp.
-7. **Bẫy từ khóa mức độ trong so sánh quốc tế.** Nhầm giữa "đối tác hợp tác", "đối tác chiến lược" và "đối tác chiến lược toàn diện"; hoặc nhầm nguyên tắc hoạt động của Liên hợp quốc (5 ủy viên thường trực Hội đồng Bảo an có quyền phủ quyết) với nguyên tắc đồng thuận (consensus) của ASEAN.
+**Bài toán.** Đọc nhận định về bước ngoặt chuyển từ chiến lược trước 1986 sang công cuộc Đổi mới từ Đại hội VI (12/1986) của Đảng Cộng sản Việt Nam:
 
-## 5. Mẫu trình bày nội dung tối ưu cho môn này (Content Patterns)
+> *"Đại hội đại biểu toàn quốc lần thứ VI của Đảng (tháng 12/1986) đã đề ra đường lối Đổi mới toàn diện, đồng bộ, trong đó xác định đổi mới tư duy kinh tế là trọng tâm để từng bước đưa đất nước thoát khỏi khủng hoảng kinh tế xã hội."*
 
-Để xóa bỏ định kiến "Học Sử là học thuộc lòng", mỗi bài học Lịch sử trên Ahademy cần triển khai theo 5 khuôn mẫu sư phạm sau.
+Trong các phương án sau, phương án nào phản ánh **không đúng** về đường lối Đổi mới được đề ra từ năm 1986?
+A. Đổi mới toàn diện và đồng bộ nhưng phải có bước đi, hình thức và cách làm phù hợp.
+B. Lấy đổi mới kinh tế làm trọng tâm, đồng thời từng bước đổi mới về chính trị.
+C. Thay đổi mục tiêu chủ nghĩa xã hội sang cơ chế tư bản chủ nghĩa để thu hút đầu tư.
+D. Xóa bỏ cơ chế tập trung quan liêu bao cấp, chuyển sang nền kinh tế hàng hóa nhiều thành phần.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Kiểm tra nguyên tắc cốt lõi của Đổi mới 1986"}
+Đường lối Đổi mới 1986 khẳng định:
+- Đổi mới **không phải là thay đổi mục tiêu xã hội chủ nghĩa**, mà làm cho mục tiêu ấy được thực hiện hiệu quả hơn bằng những quan niệm, hình thức và bước đi đúng đắn.
+- Trọng tâm là đổi mới kinh tế (xóa bỏ bao cấp, phát triển kinh tế nhiều thành phần), giữ vững ổn định chính trị.
+Do đó phương án nói "thay đổi mục tiêu chủ nghĩa xã hội" (**C**) là sai hoàn toàn.
+::
+::method-tab{title="Góc nhìn 2: Đối chiếu tính nhất quán giữa 4 phương án"}
+Ba phương án A, B, D đều nói về **phương pháp thực hiện** Đổi mới (toàn diện có bước đi, trọng tâm kinh tế, bỏ bao cấp) và đều thống nhất với đoạn trích. Riêng phương án **C** bẻ ngược mục tiêu nền tảng của công cuộc Đổi mới -> dễ dàng nhận ra **C** là phương án không đúng.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Phân tích nguyên nhân, bản chất và ý nghĩa lịch sử" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Ở mức Thông hiểu, đề thi không hỏi "sự kiện xảy ra năm nào" nữa mà hỏi **"Vì sao lại xảy ra?"** và **"Điều đó có ý nghĩa gì?"**. Để không bị nhầm giữa các phương án rất giống nhau, em hãy tách làm hai tầng:
+
+1. **Nguyên nhân khách quan và nguyên nhân chủ quan:** Nguyên nhân khách quan đến từ bối cảnh bên ngoài (sự sụp đổ của đối phương, thuận lợi quốc tế); nguyên nhân chủ quan nằm ở đường lối lãnh đạo, sức mạnh đại đoàn kết dân tộc và nội lực bên trong. Khi đề hỏi **"Nguyên nhân quyết định nhất"** dẫn tới thắng lợi của Việt Nam, đáp án gần như luôn thuộc về **nhân tố chủ quan bên trong** (sự lãnh đạo sáng suốt kết hợp khối đại đoàn kết toàn dân).
+2. **Nhiệm vụ trước mắt và mục tiêu lâu dài:** Ví dụ trong giai đoạn 1939 đến 1945, giải phóng dân tộc được đặt lên hàng đầu (tạm gác khẩu hiệu tịch thu ruộng đất của địa chủ nói chung để tập trung đánh đế quốc phát xít), nhưng điều đó không có nghĩa là từ bỏ hoàn toàn mục tiêu cách mạng ruộng đất về lâu dài.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Vì sao trong bối cảnh hiện nay, bảo vệ chủ quyền, các quyền và lợi ích hợp pháp của Việt Nam ở Biển Đông luôn đặt nguyên tắc giải quyết tranh chấp bằng **biện pháp hòa bình, trên cơ sở luật pháp quốc tế (đặc biệt là UNCLOS 1982)** làm trọng tâm?
+A. Vì Biển Đông không có vị trí chiến lược về giao thông hàng hải quốc tế.
+B. Vì biện pháp hòa bình phù hợp xu thế thời đại, giữ vững môi trường ổn định để phát triển đất nước và tranh thủ sự ủng hộ của cộng đồng quốc tế.
+C. Vì Việt Nam chỉ quan tâm tới khai thác thủy sản ven bờ chứ không có nhu cầu kinh tế biển.
+D. Vì các nước trong khu vực Đông Nam Á đều có chung một đường biên giới đất liền.
+
+:::step-walkthrough
+::step{number="1" title="Loại trừ các phương án sai thực tế hiển nhiên"}
+Biển Đông là tuyến hàng hải huyết mạch (loại A), Việt Nam có chiến lược kinh tế biển mạnh (loại C), và Đông Nam Á có cả quốc gia hải đảo (loại D).
+::
+::step{number="2" title="Chốt ý nghĩa chiến lược của đấu tranh hòa bình dựa trên luật pháp quốc tế"}
+Sử dụng luật pháp quốc tế (UNCLOS 1982) và biện pháp hòa bình giúp bảo vệ chủ quyền chính đáng, tránh xung đột vũ trang tàn phá, giữ ổn định khu vực và nhận được sự đồng thuận quốc tế -> chọn **B**.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Vì sao trong những năm đầu công cuộc Đổi mới (1986 đến 1990), Đảng Cộng sản Việt Nam lại quyết định **tập trung ưu tiên hàng đầu vào việc thực hiện Ba chương trình kinh tế lớn** (Lương thực - thực phẩm, Hàng tiêu dùng và Hàng xuất khẩu) thay vì dồn hết vốn cho công nghiệp nặng quy mô lớn như trước?
+
+:::step-walkthrough
+::step{number="1" title="Nhìn lại thực trạng khủng hoảng trước năm 1986"}
+Trước năm 1986, đất nước thiếu hụt nghiêm trọng lương thực và hàng tiêu dùng thiết yếu, lạm phát phi mã ở mức ba con số, đời sống nhân dân rất khó khăn. Việc đầu tư dàn trải vào công nghiệp nặng trước đó vượt quá khả năng vốn và kỹ thuật.
+::
+::step{number="2" title="Hiểu tính hợp lí của bước chuyển hướng"}
+Tập trung vào lương thực, hàng tiêu dùng và hàng xuất khẩu giúp giải quyết ngay nhu cầu ăn mặc cấp bách của người dân, ổn định xã hội, thu hồi vốn nhanh và tạo nguồn thu ngoại tệ để từng bước tích lũy cho công nghiệp hóa sau này.
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Xét ý nghĩa lịch sử của chiến thắng Cách mạng tháng Tám năm 1945 ở Việt Nam. Phát biểu nào sau đây đánh giá **đúng nhất** tính chất và tầm vóc của sự kiện này?
+A. Là cuộc cách mạng chỉ mang tính chất dân chủ, xóa bỏ hoàn toàn chế độ thực dân trên toàn châu Á.
+B. Lật đổ chế độ phong kiến và ách thống trị phát xít, lập nên nhà nước dân chủ nhân dân đầu tiên ở Đông Nam Á, mở ra kỷ nguyên độc lập dân tộc gắn liền với chủ nghĩa xã hội.
+C. Chấm dứt hoàn toàn mọi cuộc chiến tranh xâm lược của các thế lực ngoại xâm đối với Việt Nam sau năm 1945.
+D. Chỉ có ý nghĩa đối với nội bộ dân tộc Việt Nam, không tác động tới phong trào giải phóng dân tộc trên thế giới.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Kiểm chứng hai tầng ý nghĩa (Trong nước & Quốc tế)"}
+Cách mạng tháng Tám 1945:
+- **Trong nước:** Phá tan xiềng xích thực dân, phát xít, lật đổ chế độ quân chủ chuyên chế ngàn năm, lập nước Việt Nam Dân chủ Cộng hòa (nhà nước dân chủ nhân dân đầu tiên ở Đông Nam Á).
+- **Quốc tế:** Cổ vũ mạnh mẽ các dân tộc thuộc địa vùng lên đấu tranh giải phóng.
+-> Phương án **B** khái quát chuẩn xác và đầy đủ nhất.
+::
+::method-tab{title="Góc nhìn 2: Bắt lỗi các từ khóa phóng đại ở A, C, D"}
+- Phương án A sai ở "chỉ mang tính chất dân chủ" và "toàn châu Á".
+- Phương án C sai ở "chấm dứt hoàn toàn mọi cuộc chiến tranh xâm lược" (ngay sau đó nhân dân ta còn phải tiến hành kháng chiến chống Pháp và chống Mỹ).
+- Phương án D sai ở "không tác động tới thế giới".
+Còn lại duy nhất **B** đúng cả trong nước lẫn tầm vóc lịch sử.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: So sánh các giai đoạn và chuyên đề dọc" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Chương trình Lịch sử mới rất hay đặt câu hỏi **so sánh ngang** (hai cuộc cải cách, hai cuộc kháng chiến, hai tổ chức quốc tế) hoặc **khái quát dọc** (suốt một trục từ 1945 đến nay). Bí quyết để không bao giờ lẫn lộn là lập trong đầu **bộ tiêu chí so sánh cố định** (Bối cảnh - Kẻ thù/Đối tượng - Phương châm/Hình thái - Kết quả/Ý nghĩa):
+
+- **So sánh Kháng chiến chống Pháp (1945-1954) và Kháng chiến chống Mỹ (1954-1975):**
+  - *Điểm giống:* Đều là chiến tranh giải phóng và bảo vệ Tổ quốc dưới sự lãnh đạo của Đảng, kết hợp sức mạnh dân tộc với sức mạnh thời đại, kết hợp đấu tranh quân sự với chính trị và ngoại giao.
+  - *Điểm khác cốt lõi:* Chống Pháp cả nước cùng đánh trong thế bị bao vây ban đầu, kết thúc bằng một chiến dịch quân sự then chốt (Điện Biên Phủ) kèm Hiệp định Giơ-ne-vơ. Chống Mỹ đất nước tạm chia cắt hai miền với hai nhiệm vụ chiến lược song song (Miền Bắc xây dựng CNXH làm hậu phương lớn, Miền Nam trực tiếp chiến đấu), đánh bại lần lượt các chiến lược chiến tranh của Mỹ và kết thúc bằng Tổng tiến công và nổi dậy giải phóng hoàn toàn miền Nam, thống nhất đất nước.
+- **So sánh Liên hợp quốc (LHQ) và ASEAN:** Hội đồng Bảo an LHQ ra quyết định dựa trên sự nhất trí của 5 nước ủy viên thường trực (có quyền phủ quyết), còn ASEAN vận hành theo nguyên tắc **đồng thuận (consensus)** và không can thiệp công việc nội bộ.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Điểm khác biệt cơ bản về nhiệm vụ chiến lược của cách mạng Việt Nam trong giai đoạn 1954 đến 1975 so với giai đoạn 1945 đến 1954 là gì?
+A. Cả nước tập trung thực hiện duy nhất nhiệm vụ cải cách ruộng đất.
+B. Đất nước tạm thời chia làm hai miền, tiến hành đồng thời hai chiến lược cách mạng khác nhau ở hai miền nhưng hướng tới mục tiêu chung là độc lập và thống nhất.
+C. Chỉ tiến hành đấu tranh ngoại giao mà không sử dụng lực lượng vũ trang.
+D. Việt Nam đã hoàn thành công cuộc công nghiệp hóa, hiện đại hóa trên phạm vi cả nước.
+
+:::step-walkthrough
+::step{number="1" title="Đối chiếu bối cảnh sau Hiệp định Giơ-ne-vơ 1954"}
+Sau năm 1954, miền Bắc được hoàn toàn giải phóng, còn miền Nam chịu sự thống trị của Mỹ và chính quyền Sài Gòn.
+::
+::step{number="2" title="Rút ra đặc điểm nhiệm vụ hai miền"}
+Miền Bắc tiến hành cách mạng XHCN làm hậu phương vững chắc; miền Nam tiếp tục cách mạng dân tộc dân chủ nhân dân -> hai chiến lược khác nhau nhưng chung một mục tiêu thống nhất Tổ quốc. Chọn **B**.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** So sánh các cuộc cải cách lớn trong lịch sử Việt Nam trước năm 1858 (Lớp 11): cuộc cải cách của **Hồ Quý Ly (cuối thế kỷ XIV - đầu thế kỷ XV)** và cuộc cải cách của **Lê Thánh Tông (nửa sau thế kỷ XV)** có điểm gì khác nhau về bối cảnh và kết quả cuối cùng?
+
+:::step-walkthrough
+::step{number="1" title="Đối chiếu bối cảnh ra đời"}
+Hồ Quý Ly cải cách khi triều Trần đã suy yếu trầm trọng, khủng hoảng xã hội sâu sắc và nguy cơ ngoại xâm từ nhà Minh cận kề. Lê Thánh Tông cải cách khi đất nước Đại Việt đang ở thời kỳ hòa bình, ổn định và phát triển thịnh trị sau chiến thắng giặc Minh.
+::
+::step{number="2" title="Đối chiếu kết quả và tác động"}
+Cải cách của Hồ Quý Ly mang nhiều ý tưởng táo bạo (tiền giấy, hạn điền, hạn nô) nhưng vấp phải sự phản đối của quý tộc Trần và chưa đủ thời gian củng cố lòng dân nên thất bại khi quân Minh xâm lược. Cải cách hành chính của Lê Thánh Tông (chia 12/13 đạo thừa tuyên, Lục bộ, Luật Hồng Đức) hoàn thiện bộ máy quân chủ chuyên chế, đưa Đại Việt lên đỉnh cao cường thịnh.
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Nhìn trên trục chuyên đề dọc **Lịch sử đối ngoại Việt Nam từ 1945 đến nay**, điểm chuyển biến mang tính bước ngoặt trong tư duy đối ngoại của Việt Nam từ thời kỳ Đổi mới (1986 đến nay) so với giai đoạn trước đó (1975 đến 1985) là gì?
+A. Chỉ thiết lập quan hệ ngoại giao với các nước láng giềng có chung đường biên giới.
+B. Chuyển từ đối đầu, bị bao vây cô lập sang chủ động đa phương hóa, đa dạng hóa quan hệ quốc tế, làm bạn và đối tác tin cậy của các nước trên thế giới.
+C. Ngừng tham gia các tổ chức quốc tế để tập trung phát triển kinh tế khép kín trong nước.
+D. Từ bỏ hoàn toàn nguyên tắc độc lập, tự chủ trong quan hệ đối ngoại.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: So sánh hai đoạn trên cùng trục đối ngoại"}
+- Giai đoạn **1975 đến 1985:** Việt Nam chịu thế bao vây, cấm vận của Mỹ và một số nước phương Tây, quan hệ với Trung Quốc và một số nước ASEAN căng thẳng; đối ngoại chủ yếu dựa vào Liên Xô và các nước XHCN.
+- Giai đoạn **từ 1986 đến nay:** Việt Nam chuyển mạnh sang đường lối **"đa phương hóa, đa dạng hóa"**, bình thường hóa quan hệ với Trung Quốc (1991), Hoa Kỳ (1995), gia nhập ASEAN (1995), WTO (2007), xây dựng mạng lưới đối tác chiến lược và đối tác chiến lược toàn diện rộng mở -> chọn **B**.
+::
+::method-tab{title="Góc nhìn 2: Loại trừ nhanh bằng chính sách hiện thực"}
+Các phương án A ("chỉ láng giềng"), C ("ngừng tham gia tổ chức quốc tế, kinh tế khép kín"), D ("từ bỏ độc lập tự chủ") đều trái ngược hoàn toàn với thực tiễn Việt Nam là thành viên tích cực của ASEAN, WTO, Liên hợp quốc và giữ vững phương châm "dĩ bất biến, ứng vạn biến" -> chốt **B**.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Khai thác đoạn tư liệu và bảng niên biểu Đúng/Sai (Phần II)" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Phần II chiếm tới **4,0/10 điểm** (4 câu x 4 ý a, b, c, d) với thang điểm phi tuyến rất khắc nghiệt: đúng 1 ý được 0,1; đúng 2 ý được 0,25; đúng 3 ý được 0,5; đúng cả 4 ý được 1,0 điểm. Nghĩa là chỉ cần sơ suất sai 1 ý trong câu, em mất ngay 0,5 điểm!
+
+Để không mất điểm oan ở 4 câu tư liệu lịch sử hoặc bảng niên biểu, hãy kiểm tra theo **3 lớp chứng cứ**:
+1. **Lớp 1 (Thông tin tường minh ngay trong đoạn trích):** Ý `a` và đôi khi ý `b` thường hỏi trực tiếp những gì văn bản vừa nói. Hãy đối chiếu từng chữ, coi chừng bẫy đảo ngược chi tiết ngay trong trích dẫn.
+2. **Lớp 2 (Mở rộng sang bối cảnh lịch sử xung quanh):** Ý `c` thường nối đoạn trích với sự kiện trước/sau hoặc hỏi phạm vi thời gian, đối tượng tham gia. Hãy quét kỹ các từ khóa tuyệt đối (`toàn bộ`, `luôn`, `duy nhất`, `chấm dứt hoàn toàn`).
+3. **Lớp 3 (Đánh giá, so sánh và bài học vận dụng):** Ý `d` kiểm tra bản chất lịch sử hoặc giá trị thực tiễn cho hôm nay. Hãy kiểm tra xem nhận định đó có lệch pha thời đại hay đánh tráo khái niệm không.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Đọc đoạn tư liệu sau về Hội nghị Ianta (2/1945) và kiểm tra hai nhận định đầu tiên (mức NB và TH):
+
+> *"Tại Hội nghị Ianta (tháng 2/1945), ba cường quốc Liên Xô, Hoa Kỳ và Anh đã thỏa thuận thành lập tổ chức Liên hợp quốc nhằm duy trì hòa bình và an ninh thế giới, đồng thời phân chia phạm vi ảnh hưởng ở châu Âu và châu Á sau khi Chiến tranh thế giới thứ hai kết thúc."*
+
+- a) Ba quốc gia trụ cột tham dự Hội nghị Ianta tháng 2/1945 là Liên Xô, Hoa Kỳ và Anh.
+- b) Một trong những quyết định quan trọng của Hội nghị Ianta là thành lập tổ chức Liên hợp quốc nhằm duy trì hòa bình và an ninh thế giới.
+
+:::step-walkthrough
+::step{number="1" title="Đối chiếu trực tiếp từng cụm từ với đoạn trích"}
+Ở ý **a**, đoạn trích ghi rõ *"ba cường quốc Liên Xô, Hoa Kỳ và Anh"* -> hoàn toàn khớp -> **Đúng**.
+::
+::step{number="2" title="Kiểm tra mục tiêu quyết định của Hội nghị"}
+Ở ý **b**, đoạn trích nêu rõ *"thỏa thuận thành lập tổ chức Liên hợp quốc nhằm duy trì hòa bình và an ninh thế giới"* -> khớp nguyên văn tinh thần văn bản -> **Đúng**.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Đọc bảng niên biểu một số mốc chiến dịch lớn trong kháng chiến chống Pháp (1945 đến 1954) và xét hai nhận định sau:
+
+| Thời gian | Sự kiện | Kết quả chiến lược chính |
+| --- | --- | --- |
+| Thu đông 1947 | Chiến dịch Việt Bắc | Làm phá sản chiến lược "đánh nhanh thắng nhanh" của Pháp |
+| Thu đông 1950 | Chiến dịch Biên giới | Giành quyền chủ động trên chiến trường chính Bắc Bộ |
+| 1953 đến 1954 | Chiến dịch Điện Biên Phủ | Đập tan hoàn toàn kế hoạch Nava, buộc Pháp ký Hiệp định Giơ-ne-vơ |
+
+- a) Chiến dịch Việt Bắc thu đông 1947 đã buộc thực dân Pháp phải chuyển sang đánh lâu dài với ta.
+- b) Chiến dịch Điện Biên Phủ năm 1954 là sự kiện mở đầu giúp quân dân ta giành được thế chủ động chiến lược trên chiến trường Bắc Bộ.
+
+:::step-walkthrough
+::step{number="1" title="Kiểm tra ý a) qua bảng và kiến thức hệ quả"}
+Khi kế hoạch "đánh nhanh thắng nhanh" bị phá sản ở Việt Bắc 1947, Pháp buộc phải chuyển sang đánh lâu dài với ta -> ý **a) Đúng**.
+::
+::step{number="2" title="Kiểm tra bẫy 'mở đầu' vs 'kết thúc' ở ý b)"}
+Bảng ghi rõ sự kiện giúp ta giành quyền chủ động trên chiến trường chính Bắc Bộ là **Chiến dịch Biên giới 1950**, còn Điện Biên Phủ 1954 là chiến thắng *kết thúc* buộc Pháp ký Hiệp định Giơ-ne-vơ -> ý **b) Sai**.
+::
+:::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Đúng/Sai 4 ý trọn vẹn mức THPT 2025).** Đọc đoạn tư liệu sau và xét tính đúng sai của bốn nhận định:
+
+> *"Việc Việt Nam chính thức trở thành thành viên thứ 7 của ASEAN vào tháng 7 năm 1995 không chỉ đánh dấu sự hòa giải hoàn toàn giữa hai nhóm nước Đông Dương và ASEAN sau nhiều thập kỷ đối đầu, mà còn mở ra giai đoạn mới cho quá trình hội nhập khu vực và quốc tế của Việt Nam trên tinh thần đa phương hóa, đa dạng hóa quan hệ đối ngoại."*
+
+- a) Đoạn tư liệu đề cập đến sự kiện Việt Nam gia nhập tổ chức ASEAN năm 1995.
+- b) Sự kiện này chứng tỏ toàn bộ các nước trong khu vực Đông Nam Á đã hoàn tất việc gia nhập ASEAN ngay trong năm 1995.
+- c) Việc gia nhập ASEAN góp phần phá vỡ thế bao vây, cô lập về ngoại giao và tạo môi trường hòa bình phục vụ công cuộc Đổi mới của Việt Nam.
+- d) Quan hệ giữa Việt Nam và ASEAN từ năm 1967 đến năm 1995 luôn duy trì trạng thái đối thoại hữu nghị ổn định.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đối chiếu 3 lớp chứng cứ (Tư liệu -> Niên biểu -> Chính sách)"}
+- Ý **a) Đúng**: Khớp trực diện cụm *"trở thành thành viên thứ 7 của ASEAN vào tháng 7 năm 1995"*.
+- Ý **b) Sai**: Năm 1995 Việt Nam mới là thành viên thứ 7; sau đó Lào và Myanmar gia nhập năm 1997, Campuchia gia nhập năm 1999 mới đủ 10 nước Đông Nam Á (ASEAN 10). Chữ *"toàn bộ... ngay trong năm 1995"* là Sai.
+- Ý **c) Đúng**: Gia nhập ASEAN cùng bình thường hóa quan hệ với Hoa Kỳ (7/1995) là bước đột phá phá vỡ thế bao vây cô lập, tạo môi trường hòa bình phục vụ Đổi mới.
+- Ý **d) Sai**: Chính đoạn trích đã nhắc cụm *"sau nhiều thập kỷ đối đầu"* (nhất là giai đoạn căng thẳng 1979 đến 1989 quanh vấn đề Campuchia), hoàn toàn trái ngược với chữ *"luôn duy trì trạng thái đối thoại hữu nghị ổn định"*.
+::
+::method-tab{title="Góc nhìn 2: Quét từ khóa lượng từ và trục thời gian"}
+Chỉ cần khoanh tròn hai từ khóa tuyệt đối ở **b** (`toàn bộ... ngay trong năm 1995`) và **d** (`luôn duy trì`), rồi kiểm tra nhanh:
+1. Sau 1995 vẫn còn Lào, Myanmar (1997) và Campuchia (1999) mới vào ASEAN -> **b Sai**.
+2. Ngay trong văn bản trích có chữ *"nhiều thập kỷ đối đầu"* -> **d Sai**.
+Còn **a** khớp trích dẫn và **c** khớp mục tiêu Đổi mới -> đều **Đúng**.
+::
+:::
+
+::::
+:::::
+
+---
+
+## 3. Những chỗ dễ vướng và cách tự gỡ
+
+Môn Lịch sử có thang điểm Phần II giảm một nửa điểm ngay nếu sai chỉ 1 trong 4 ý. Em hãy tránh bốn cái bẫy rất hay gặp dưới đây để bảo toàn điểm tối đa.
+
+::trap-alert{title="Vướng 1: Nhận định 'Đúng kiến thức sách giáo khoa nhưng Sai so với đoạn tư liệu'"}
+Nhiều bạn đọc ý `a` hoặc `b` thấy câu văn nhắc một sự kiện có thật trong lịch sử liền vội khoanh Đúng, nhưng lại không để ý nhận định đó mở đầu bằng *"Đoạn tư liệu trên đề cập tới..."*. Nếu đoạn tư liệu đang nói về Điện Biên Phủ 1954 mà nhận định lại viết *"Đoạn tư liệu phản ánh thắng lợi chiến dịch Biên giới 1950"*, thì nhận định đó vẫn là **Sai**! Luôn kiểm tra xem câu hỏi đang hỏi về *nội dung trích dẫn* hay *kiến thức lịch sử mở rộng*.
+::
+
+::trap-alert{title="Vướng 2: Đánh tráo giai đoạn trước và sau một mốc bước ngoặt trong chuyên đề dọc"}
+Vì chương trình mới gộp Lịch sử đối ngoại hoặc Chiến tranh bảo vệ Tổ quốc thành chuyên đề dọc, đề rất dễ trộn chủ trương của giai đoạn 1945 đến 1946 (hòa hoãn với Tưởng, hòa với Pháp để tránh nhiều kẻ thù cùng lúc) sang giai đoạn 1950 (mở rộng ngoại giao với các nước XHCN), hoặc nhầm cải cách của Hồ Quý Ly với Lê Thánh Tông hay Minh Mạng. Cách tự gỡ: khi đọc nhận định, hãy gạch chân **mốc năm** hoặc **tên triều đại/giai đoạn** đầu tiên trước khi đọc phần nội dung phía sau.
+::
+
+::trap-alert{title="Vướng 3: Đồng nhất 'đổi mới toàn diện' với 'đổi mới chính trị trước' hoặc 'thay đổi mục tiêu'"}
+Trong các câu về Công cuộc Đổi mới 1986, đề rất hay gài bẫy: "Đổi mới bắt đầu từ đổi mới hệ thống chính trị" hoặc "Đổi mới làm thay đổi mục tiêu XHCN". Hãy nhớ hai nguyên tắc bất di bất dịch: Đổi mới Việt Nam từ 1986 là toàn diện đồng bộ nhưng **trọng tâm là đổi mới kinh tế**, từng bước đổi mới chính trị trên cơ sở giữ vững ổn định chính trị và kiên định mục tiêu độc lập dân tộc gắn liền với chủ nghĩa xã hội.
+::
+
+::trap-alert{title="Vướng 4: Nhầm nguyên tắc của Liên hợp quốc với nguyên tắc của ASEAN"}
+Cả hai tổ chức đều đề cao tôn trọng chủ quyền và giải quyết tranh chấp bằng hòa bình, nhưng cơ chế ra quyết định khác nhau hẳn: Hội đồng Bảo an Liên hợp quốc có **quyền phủ quyết** của 5 ủy viên thường trực (Mỹ, Nga, Trung Quốc, Anh, Pháp), còn ASEAN hoạt động theo nguyên tắc **đồng thuận (consensus)** của các nước thành viên. Đọc thấy từ "quyền phủ quyết" gắn vào ASEAN là loại ngay lập tức.
+::
+
+---
+
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi thiết kế học liệu tương tác, kho bản đồ chuẩn hóa và cấu trúc chấm Phần II cho môn Lịch sử (GDPT 2018 và đề thi THPT từ 2025).
+
+### Mẫu trình bày nội dung tối ưu cho môn học
+
+Để xóa bỏ định kiến "Học Sử là học thuộc lòng", mỗi bài học Lịch sử trên Ahademy cần triển khai theo 5 khuôn mẫu sư phạm sau:
 
 1. **Câu hỏi gợi vấn đề hiện đại (Present-to-Past Hook).** Bắt đầu từ một hiện tượng học sinh thấy hôm nay (vì sao Việt Nam có vị thế ngoại giao đa phương rộng, vì sao Biển Đông có tầm quan trọng chiến lược toàn cầu, vì sao Cộng đồng ASEAN có 3 trụ cột) rồi lần ngược về nguồn gốc lịch sử.
 2. **Trục thời gian đồng đại hai làn (Dual-Lane Synchronized Timeline).** Luôn đặt song song làn "Bối cảnh thế giới và khu vực" ngay phía trên làn "Sự kiện Việt Nam" để học sinh thấy rõ mối liên hệ nhân quả thay vì ghi nhớ từng mốc rời rạc.
@@ -115,14 +368,13 @@ Ví dụ điển hình mức Vận dụng cao ở Phần II Đúng/Sai: một c�
 4. **Ma trận so sánh dọc và ngang (Comparison Matrix).** Sử dụng bảng đối chiếu rõ tiêu chí (Bối cảnh, Mục tiêu, Lực lượng, Kết quả, Ý nghĩa, Hạn chế) cho các cặp sự kiện hay bị đề thi đánh tráo (3 cuộc cải cách lớp 11; 2 cuộc kháng chiến lớp 12; Liên hợp quốc vs ASEAN).
 5. **Khung bài học lịch sử vận dụng (Historical Lesson Synthesis).** Kết thúc bài bằng 3 câu đúc kết bài học có giá trị cho hiện tại, phục vụ trực tiếp cho các nhận định mức VDC (ý `d` của Phần II).
 
-## 6. Các khối Markdown Render và Loại câu hỏi cần hỗ trợ mới
+### Khối Markdown Render và Loại câu hỏi cần hỗ trợ mới
 
-### Đã có sẵn trong Ahademy
+- **Đã có sẵn trong Ahademy:**
+  - `ComarkMarkdownRenderer` (`packages/ui/src/stem/ComarkMarkdownRenderer.tsx`) đã hỗ trợ bảng GFM (rất tốt cho bảng niên biểu và bảng so sánh cải cách, chiến dịch), danh sách, trích dẫn `blockquote`, 5 hộp cảnh báo (`tip`, `note`, `important`, `warning`, `caution`) và mục lục TOC.
+  - `MultipleChoiceQuestion` và `TrueFalseClusterQuestion` trong `packages/domain/src/curriculum.ts` cùng hàm `scoreTrueFalseCluster` (`[0, 0.1, 0.25, 0.5, 1.0]`) trong `packages/domain/src/exam-scoring.ts` đã khớp chính xác 100% cấu trúc 24 câu Phần I và 4 câu Phần II của đề thi Lịch sử 2025.
 
-- `ComarkMarkdownRenderer` (`packages/ui/src/stem/ComarkMarkdownRenderer.tsx`) đã hỗ trợ bảng GFM (rất tốt cho bảng niên biểu và bảng so sánh cải cách, chiến dịch), danh sách, trích dẫn `blockquote`, 5 hộp cảnh báo (`tip`, `note`, `important`, `warning`, `caution`) và mục lục TOC.
-- `MultipleChoiceQuestion` và `TrueFalseClusterQuestion` trong `packages/domain/src/curriculum.ts` cùng hàm `scoreTrueFalseCluster` (`[0, 0.1, 0.25, 0.5, 1.0]`) trong `packages/domain/src/exam-scoring.ts` đã khớp chính xác 100% cấu trúc 24 câu Phần I và 4 câu Phần II của đề thi Lịch sử 2025!
-
-### Cần xây mới và nâng cấp
+- **Cần xây mới và nâng cấp:**
 
 | Hạng mục | Ưu tiên | Lý do cần có | Đề xuất kỹ thuật |
 | --- | --- | --- | --- |
@@ -169,7 +421,7 @@ Ví dụ cú pháp fence block `source-document` đề xuất:
 ```
 ````
 
-## 7. Liên kết bài tập tương tự và ngân hàng đề thi THPT và ĐGNL (HSA, V-ACT, TSA)
+### Liên kết bài tập tương tự và ngân hàng đề thi THPT và ĐGNL (HSA, V-ACT, TSA)
 
 | Kỳ thi | Vai trò môn Lịch sử | Mức độ giao thoa | Cách tổ chức liên kết bài tập trên Ahademy |
 | --- | --- | --- | --- |
@@ -178,7 +430,7 @@ Ví dụ cú pháp fence block `source-document` đề xuất:
 | ĐGNL ĐHQG TP.HCM (V-ACT) | Nằm trong phần Tư duy khoa học (giải quyết vấn đề liên môn Lịch sử, Địa lí, GDKT&PL) | Ít hỏi thuộc lòng mốc năm, tập trung mạnh vào kỹ năng rút ra kết luận đúng từ đoạn sử liệu, bảng số liệu kinh tế lịch sử hoặc bản đồ | Tái sử dụng trực tiếp kho khối `source-document` và các câu hỏi phân tích bảng niên biểu để luyện kỹ năng suy luận không cần nhớ vẹt. |
 | ĐGTD ĐH Bách khoa Hà Nội (TSA) | Không thi môn Lịch sử độc lập | Văn bản đọc hiểu lịch sử và di sản đôi khi xuất hiện như ngữ liệu kiểm tra kỹ năng Đọc hiểu | Gắn thẻ liên môn sang nhóm ngữ liệu Đọc hiểu văn bản thông tin lịch sử. |
 
-## 8. Những điểm có thể đang bỏ sót nếu Ahademy mở rộng sang môn này
+### Điểm mù kỹ thuật và biên tập cần lưu ý
 
 1. **Chuẩn xác chính trị, pháp lý và chủ quyền lãnh thổ trên mọi bản đồ và văn bản.** Bất kỳ bản đồ lịch sử nào vẽ thiếu quần đảo Hoàng Sa, Trường Sa của Việt Nam hoặc sai đường biên giới quốc gia đều là lỗi nghiêm trọng không được phép xảy ra. Hệ thống cần khóa kho bản đồ gốc (GeoJSON/SVG) do bộ phận biên tập kiểm duyệt tập trung thay vì để tác giả tải tự do hình ảnh bên ngoài, đồng thời đưa kiểm tra nguồn bản đồ vào cổng duyệt xuất bản (publish gate).
 2. **Đứt gãy dữ liệu khi `TrueFalseClusterQuestion` thiếu trường ngữ liệu và giải thích từng ý.** Trong đề Lịch sử 2025, 4 điểm trọn vẹn nằm ở 4 câu Phần II dựa trên tư liệu. Nếu không tách rõ `sourceContext` và `explanationPerStatement`, học sinh làm sai 1 trong 4 ý sẽ phải tự dò trong một đoạn giải thích dài trộn lẫn cả 4 ý.

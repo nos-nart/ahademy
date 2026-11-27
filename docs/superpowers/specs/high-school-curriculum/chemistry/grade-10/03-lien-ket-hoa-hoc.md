@@ -24,159 +24,350 @@ unlocks:
 
 # Chương 3 (Hóa học 10): Liên kết hóa học
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Mọi liên kết hóa học chỉ là cách các nguyên tử tìm sự ổn định
 
-### Trực giác cốt lõi và giải thích đơn giản (ELI5)
+Nếu vừa đọc tới công thức Lewis với hàng chấm tròn quanh nguyên tử, rồi xen phủ $\sigma$, $\pi$, lực van der Waals mà em thấy hơi rối, hãy dừng lại một nhịp: thực ra toàn bộ Chương 3 chỉ kể câu chuyện rất tự nhiên về **cách các nguyên tử tìm chỗ dựa bền vững cho lớp vỏ electron**.
 
-Các nguyên tử đơn lẻ hầu hết đều "bất an" về mặt năng lượng vì lớp vỏ electron ngoài cùng chưa đạt cấu hình bền vững giống khí hiếm (quy tắc octet: 8 electron ngoài cùng, riêng lớp 1 là 2 electron như He). Để giảm năng lượng xuống trạng thái bền hơn, các nguyên tử liên kết với nhau theo hai cách chính:
+Các nguyên tử đứng một mình thường chưa đạt cấu hình bền vững của khí hiếm ($8$ electron lớp ngoài cùng theo **quy tắc octet**, riêng lớp 1 là $2$ electron như Helium). Để trở nên bền vững hơn, chúng bắt tay nhau theo hai kiểu chính:
 
-- **Liên kết ion (nhường và nhận hẳn):** Xảy ra khi một nguyên tử rất dễ nhường electron (kim loại điển hình) gặp nguyên tử rất thích hút electron (phi kim điển hình). Sau khi trao đổi, chúng biến thành ion dương và ion âm rồi hút nhau bằng lực hút tĩnh điện đa hướng tạo thành mạng tinh thể rắn bền vững.
-- **Liên kết cộng hóa trị (góp chung):** Xảy ra khi hai nguyên tử đều muốn giữ electron (thường là các phi kim). Nếu lực hút ngang nhau, cặp electron nằm giữa (không phân cực); nếu một bên có độ âm điện lớn hơn, cặp electron lệch về bên mạnh hơn (phân cực). Nếu cặp electron góp chung chỉ do một nguyên tử bỏ ra hoàn toàn, ta có liên kết cho-nhận (coordinate bond).
+- **Liên kết ion (nhường và nhận hẳn):** Khi một nguyên tử rất dễ cho electron (kim loại điển hình) gặp một nguyên tử rất thích hút electron (phi kim điển hình), chúng trao đổi thẳng electron để biến thành ion dương và ion âm, rồi hút nhau bằng lực tĩnh điện đa hướng tạo thành mạng tinh thể rắn bền chặt (như hạt muối ăn $\text{NaCl}$).
+- **Liên kết cộng hóa trị (góp chung):** Khi hai nguyên tử đều muốn giữ electron (thường là các phi kim), không ai chịu mất hẳn nên chúng góp chung cặp electron. Nếu lực kéo ngang nhau, cặp electron nằm ngay giữa (không phân cực); nếu một bên có độ âm điện lớn hơn, cặp electron lệch về bên mạnh hơn (phân cực); còn nếu chỉ một nguyên tử tự bỏ cả cặp electron ra cho hai bên dùng chung, đó là **liên kết cho-nhận**.
 
-Ngoài lực liên kết mạnh *bên trong* phân tử (intramolecular), tính chất vật lý như trạng thái rắn/lỏng/khí, nhiệt độ nóng chảy, nhiệt độ sôi và độ tan lại do các tương tác yếu *giữa* các phân tử (intermolecular) quyết định: **liên kết hydrogen** và **tương tác van der Waals**. Có thể ví liên kết cộng hóa trị như khung thép hàn chặt từng toa tàu, còn liên kết hydrogen và van der Waals là móc nối giữ các toa tàu lại với nhau. Khi đun sôi nước, ta chỉ bẻ gãy các móc nối (liên kết hydrogen), không hề phá vỡ liên kết $\text{O-H}$ trong phân tử $\text{H}_2\text{O}$.
+Và có một phân biệt cực kỳ quan trọng giúp em hiểu sâu suốt cả Hóa 11 và 12: hãy ví liên kết cộng hóa trị **bên trong** phân tử như khung thép hàn chặt từng toa tàu, còn **liên kết hydrogen** và **tương tác van der Waals** là móc nối **giữa** các toa tàu với nhau. Khi em đun sôi một ấm nước, em chỉ tháo rời các móc nối (liên kết hydrogen) để các phân tử $\text{H}_2\text{O}$ bay thành hơi, chứ khung phân tử $\text{O-H}$ bên trong hoàn toàn nguyên vẹn!
 
-### Móc nối thực tế (Real-world hook)
+Cũng chính những "móc nối yếu" này giải thích vì sao băng đá nổi được trên mặt hồ giúp cá sống qua mùa đông (mạng tinh thể nước đá có nhiều khoảng trống nhờ liên kết hydrogen), vì sao tắc kè bò được trên mặt kính thẳng đứng (tổng hàng tỷ tương tác van der Waals dưới bàn chân), và vì sao hai mạch xoắn kép DNA giữ được nhau đủ bền để bảo toàn gen nhưng vẫn mở mạch được khi nhân đôi.
 
-- **Băng nổi trên mặt nước và sự sống dưới hồ mùa đông.** Liên kết hydrogen giữa các phân tử nước trong tinh thể nước đá tạo ra cấu trúc tứ diện rỗng như tổ ong, khiến thể tích tăng lên và khối lượng riêng của nước đá nhỏ hơn nước lỏng. Nhờ vậy lớp băng nổi lên trên, cách nhiệt giúp sinh vật thủy sinh sống sót bên dưới.
-- **Thằn lằn (tắc kè) bám chắc trên mặt kính phẳng đứng.** Hàng triệu sợi lông siêu nhỏ (setae) dưới bàn chân tắc kè tạo ra diện tích tiếp xúc khổng lồ với mặt kính, cộng dồn hàng tỷ tương tác van der Waals nhỏ bé thành lực bám đủ nâng đỡ trọng lượng cơ thể mà không cần chất keo.
-- **Cấu trúc xoắn kép DNA và gấp cuộn protein.** Hai mạch đơn DNA liên kết với nhau nhờ các cặp liên kết hydrogen đặc hiệu ($\text{A=T}$ gồm 2 liên kết H, $\text{G}\equiv\text{C}$ gồm 3 liên kết H), đủ bền để bảo toàn thông tin di truyền nhưng đủ yếu để enzyme tách mạch khi nhân đôi.
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều) và danh pháp GDPT 2018"}
+Chương trình GDPT 2018 thống nhất sử dụng các thuật ngữ chuẩn: **quy tắc octet** (thay cho quy tắc bát tử), **công thức Lewis** (giữ lại cặp electron riêng dưới dạng dấu chấm), **liên kết cho-nhận**, **xen phủ trục ($\sigma$) / xen phủ bên ($\pi$)**, **liên kết hydrogen** và **tương tác van der Waals** (cả hai được dạy bài bản ngay từ lớp 10):
 
-### Đối chiếu danh pháp GDPT 2018 (IUPAC) và chương trình cũ (2006)
+- **Kết nối tri thức (KNTT):** Gồm 4 bài, dùng thang hiệu độ âm điện $\Delta\chi < 0{,}4$ (không cực), $0{,}4 \le \Delta\chi < 1{,}7$ (phân cực), $\Delta\chi \ge 1{,}7$ (ion); biểu diễn $\text{SO}_2, \text{HNO}_3, \text{H}_2\text{SO}_4$ bằng mũi tên cho-nhận để giữ quy tắc octet.
+- **Chân trời sáng tạo (CTST):** Gồm 4 bài, minh họa chi tiết mạng tinh thể $\text{NaCl}$ và sơ đồ hình thành ion, tập trung biểu diễn $\text{NH}_4^+, \text{CO}, \text{HNO}_3$ theo quy tắc octet kèm cặp electron tự do.
+- **Cánh diều (CD):** Có bảng so sánh tính chất vật lý chất ion với chất cộng hóa trị, lưu ý thang $\Delta\chi$ chỉ mang tính tương đối (nêu ngoại lệ $\text{HF}$ có $\Delta\chi = 1{,}78$ nhưng vẫn là cộng hóa trị phân cực mạnh) và mở rộng thêm các trường hợp không theo octet ($\text{NO}, \text{BF}_3, \text{PCl}_5, \text{SF}_6$).
+::
 
-| Khái niệm | Danh pháp GDPT 2018 (chuẩn IUPAC) | Tên cũ (CT 2006) | Lưu ý sử dụng |
-| --- | --- | --- | --- |
-| Quy tắc bát tử | quy tắc octet | quy tắc bát tử | Giải thích tốt cho các nguyên tố chu kỳ 2; chu kỳ 3 trở đi có ngoại lệ mở rộng octet ($\text{PCl}_5, \text{SF}_6$) |
-| Công thức Lewis | Lewis structure | công thức electron + công thức cấu tạo | Công thức Lewis giữ lại cả các cặp electron hóa trị riêng (chưa liên kết) dưới dạng dấu chấm |
-| Liên kết cho-nhận | liên kết cho-nhận (coordinate / dative bond) | liên kết phối trí / cho-nhận | Biểu diễn bằng mũi tên $\rightarrow$ từ nguyên tử cho sang nguyên tử nhận (ví dụ $\text{NH}_4^+, \text{HNO}_3$) |
-| Xen phủ orbital | xen phủ trục (tạo liên kết $\sigma$) và xen phủ bên (tạo liên kết $\pi$) | xen phủ $s-s, s-p, p-p$ (trước đây ở ban Nâng cao) | Chương trình GDPT 2018 đưa vào phần bắt buộc chung cho mọi học sinh |
-| Liên kết hydrogen | liên kết hydrogen (hydrogen bond) | liên kết hiđro (chỉ nhắc rải rác ở lớp 11) | Chương trình mới dạy bài bản ngay từ lớp 10 cùng tương tác van der Waals |
-| Năng lượng liên kết | năng lượng liên kết ($E_b$, đơn vị $\text{kJ/mol}$) | năng lượng liên kết | Làm cầu nối trực tiếp sang Chương 5 tính $\Delta_r H^\circ_{298}$ theo $E_b$ |
+---
 
-### Khác biệt giữa 3 bộ sách giáo khoa (KNTT, CTST, CD)
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-| Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Thang hiệu độ âm điện ($\Delta\chi$) | $0 \le \Delta\chi < 0,4$: CHT không cực; $0,4 \le \Delta\chi < 1,7$: CHT có cực; $\Delta\chi \ge 1,7$: Ion | Dùng cùng ngưỡng $0,4$ và $1,7$ theo thang Pauling | Dùng cùng ngưỡng $0,4$ và $1,7$, nhấn mạnh đây là giá trị tương đối (nêu ngoại lệ HF có $\Delta\chi = 1,78$ nhưng vẫn là liên kết CHT phân cực mạnh) |
-| Cấu trúc liên kết hóa học | 4 bài: Quy tắc octet, Liên kết ion, Liên kết cộng hóa trị, Liên kết hydrogen và tương tác van der Waals | 4 bài tương đương, đưa sơ đồ mạng tinh thể NaCl và ví dụ hình thành ion chi tiết | 4 bài tương đương, có riêng bảng so sánh tính chất vật lý của chất ion và chất cộng hóa trị |
-| Biểu diễn $\text{SO}_2, \text{HNO}_3, \text{H}_2\text{SO}_4$ | Dùng mũi tên cho-nhận để bảo toàn quy tắc octet cho nguyên tử trung tâm (ví dụ $\text{O=S}\rightarrow\text{O}$) | Chủ yếu biểu diễn $\text{NH}_4^+, \text{CO}, \text{HNO}_3$ theo quy tắc octet kèm cặp electron tự do | Giải thích rõ cả trường hợp không tuân theo octet ($\text{NO}, \text{BF}_3, \text{SF}_6, \text{PCl}_5$) trong phần mở rộng |
+Mỗi dạng bài dưới đây đều đi từ bản chất vật lý hóa học của electron rồi dẫn qua 3 ví dụ tăng dần độ sâu. Em hãy tự nháp nhanh ý tưởng của mình ở Ví dụ 1 và 2 trước khi mở phần hướng dẫn chi tiết.
 
-### Mục tiêu đầu ra cần đạt
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Quy tắc octet và liên kết ion" badge="3 ví dụ"}
 
-1. Áp dụng quy tắc octet để giải thích sự hình thành ion dương, ion âm và sự tạo thành liên kết trong các phân tử đơn giản.
-2. Phân biệt rõ liên kết ion, liên kết cộng hóa trị không phân cực, cộng hóa trị phân cực và liên kết cho-nhận dựa trên bản chất hạt tạo thành và hiệu độ âm điện $\Delta\chi$.
-3. Viết chính xác công thức electron, công thức Lewis và công thức cấu tạo của các phân tử và ion phổ biến ($\text{CO}_2, \text{NH}_3, \text{H}_2\text{O}, \text{N}_2, \text{HNO}_3, \text{H}_2\text{SO}_4, \text{NH}_4^+, \text{H}_3\text{O}^+$).
-4. Phân biệt liên kết $\sigma$ (xen phủ trục, bền hơn) và liên kết $\pi$ (xen phủ bên, kém bền hơn), đếm đúng số liên kết $\sigma$ và $\pi$ trong phân tử bất kỳ.
-5. Giải thích được nhiệt độ nóng chảy, nhiệt độ sôi và khả năng tan trong nước dựa trên liên kết hydrogen và tương tác van der Waals.
+### Hiểu gốc vấn đề
 
-## 2. Cây phân dạng bài tập đầy đủ
+Để hình dung liên kết ion, em chỉ cần đếm số electron mà kim loại muốn cho đi để lộ ra lớp khí hiếm bên trong và số electron mà phi kim cần nhận thêm để đạt đủ $8$ electron lớp ngoài cùng. Vì tổng số electron cho đi phải bằng tổng số electron nhận vào, tỷ lệ các ion trong công thức phân tử (như $\text{MgCl}_2$ hay $\text{Al}_2\text{O}_3$) hoàn toàn tự nhiên sinh ra từ phép cân bằng điện tích chứ không cần học thuộc.
 
-### Dạng 1: Quy tắc octet và sự hình thành liên kết ion
+Hợp chất ion tạo thành mạng tinh thể trong đó các ion dương và âm xếp xen kẽ, khóa chặt vào nhau. Điều này giải thích toàn bộ tính chất đặc trưng của chúng: nhiệt độ nóng chảy rất cao (muốn tách rời mạng lưới phải tốn nhiều năng lượng), cứng nhưng giòn (khi gõ lệch một lớp tinh thể, các ion cùng dấu chạm nhau đẩy tung ra), **không dẫn điện ở trạng thái rắn** (ion bị khóa cứng, không di chuyển được) nhưng **dẫn điện tốt khi nóng chảy hoặc tan trong nước** (ion được giải phóng tự do).
 
-- **Dạng 1.1: Viết sơ đồ hình thành liên kết ion từ các nguyên tử (NB - TH).**
-  - *Dấu hiệu nhận biết.* Cho cặp kim loại nhóm IA, IIA, IIIA và phi kim nhóm VIA, VIIA ($\text{NaCl}, \text{CaCl}_2, \text{MgO}, \text{K}_2\text{S}, \text{Al}_2\text{O}_3$).
-  - *Cốt lõi.* Viết quá trình nhường electron của kim loại, quá trình nhận electron của phi kim, cân bằng số electron trao đổi rồi viết lực hút tĩnh điện giữa cation và anion.
-- **Dạng 1.2: Phân biệt tính chất của hợp chất ion và hợp chất cộng hóa trị (TH).**
-  - *Dấu hiệu nhận biết.* Đề cho bảng dữ liệu nhiệt độ nóng chảy, độ dẫn điện ở trạng thái rắn, trạng thái nóng chảy và dung dịch của các chất ẩn danh A, B, C, D.
-  - *Cốt lõi.* Hợp chất ion có $t^\circ_{\text{nc}}$ cao, cứng nhưng giòn, không dẫn điện ở trạng thái rắn (ion bị khóa chặt trong mạng tinh thể) nhưng dẫn điện tốt khi nóng chảy hoặc tan trong nước.
+#### Ví dụ 1 (Khởi động - Dễ)
 
-### Dạng 2: Công thức Lewis, phân loại liên kết và đếm liên kết $\sigma, \pi$
+**Bài toán.** Trình bày sự hình thành liên kết ion trong phân tử Magnesium chloride ($\text{MgCl}_2$), biết $Z_{\text{Mg}} = 12$ và $Z_{\text{Cl}} = 17$.
 
-- **Dạng 2.1: Phân loại liên kết dựa vào hiệu độ âm điện $\Delta\chi$ (NB - TH).**
-  - *Dấu hiệu nhận biết.* Đề cho bảng độ âm điện Pauling của các nguyên tố và dãy phân tử cần phân loại.
-  - *Cốt lõi.* Tính $\Delta\chi = |\chi_A - \chi_B|$ và đối chiếu ngưỡng $0,4$ và $1,7$, luôn kiểm tra các ngoại lệ kinh điển như $\text{HF}$ ($\Delta\chi = 1,78$, CHT phân cực) và $\text{AlCl}_3$ ($\Delta\chi = 1,55$, CHT phân cực).
-- **Dạng 2.2: Viết công thức Lewis và nhận diện liên kết cho-nhận, ngoại lệ octet (TH - VD).**
-  - *Dấu hiệu nhận biết.* Yêu cầu viết công thức Lewis của $\text{CO}, \text{SO}_2, \text{HNO}_3, \text{H}_3\text{PO}_4, \text{NH}_4^+, \text{H}_3\text{O}^+, \text{BF}_3, \text{SF}_6$ hoặc tìm phân tử không tuân theo quy tắc octet.
-  - *Cốt lõi.* Tính tổng số electron hóa trị $V$ (cộng thêm điện tích âm nếu là anion, trừ điện tích dương nếu là cation), đặt nguyên tử có độ âm điện nhỏ hơn ở trung tâm (trừ H luôn ở biên), nối khung liên kết đơn, điền octet cho nguyên tử biên rồi hoàn thiện nguyên tử trung tâm bằng cặp chung hoặc liên kết bội.
-- **Dạng 2.3: Đếm số liên kết $\sigma$, liên kết $\pi$ và xác định kiểu xen phủ orbital (TH - VD).**
-  - *Dấu hiệu nhận biết.* Cho công thức phân tử hoặc công thức cấu tạo của phân tử vô cơ/hữu cơ ($\text{N}_2, \text{CO}_2, \text{C}_2\text{H}_4, \text{C}_2\text{H}_2, \text{HCN}, \text{C}_6\text{H}_6$).
-  - *Cốt lõi.* Liên kết đơn = $1\sigma$; liên kết đôi = $1\sigma + 1\pi$; liên kết ba = $1\sigma + 2\pi$. Xen phủ $s-s$ và $s-p$ chỉ tạo liên kết $\sigma$; xen phủ $p-p$ có thể xen phủ trục ($\sigma$) hoặc xen phủ bên ($\pi$).
+:::step-walkthrough
+::step{number="1" title="Xác định xu hướng nhường nhận electron của từng nguyên tử"}
+- $\text{Mg}$ ($1s^2 2s^2 2p^6 3s^2$) có $2$ electron lớp ngoài cùng, dễ nhường $2e$ để đạt cấu hình Neon:
+$$\text{Mg} \rightarrow \text{Mg}^{2+} + 2e.$$
+- $\text{Cl}$ ($1s^2 2s^2 2p^6 3s^2 3p^5$) có $7$ electron lớp ngoài cùng, dễ nhận $1e$ để đạt cấu hình Argon:
+$$\text{Cl} + 1e \rightarrow \text{Cl}^{-}.$$
+::
+::step{number="2" title="Cân bằng electron trao đổi và viết lực hút tĩnh điện"}
+Một nguyên tử $\text{Mg}$ nhường $2e$ nên cần $2$ nguyên tử $\text{Cl}$ tiếp nhận:
+$$\text{Mg} + 2\text{Cl} \rightarrow \text{Mg}^{2+} + 2\text{Cl}^{-} \rightarrow \text{MgCl}_2.$$
+Các ion trái dấu $\text{Mg}^{2+}$ và $\text{Cl}^{-}$ hút nhau bằng lực hút tĩnh điện tạo thành tinh thể $\text{MgCl}_2$.
+::
+:::
 
-### Dạng 3: Phân cực phân tử, liên kết hydrogen và tương tác van der Waals
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-- **Dạng 3.1: Phân biệt liên kết phân cực và phân tử phân cực (VD).**
-  - *Dấu hiệu nhận biết.* So sánh độ phân cực của $\text{CO}_2$ và $\text{SO}_2$, hoặc $\text{CCl}_4$ và $\text{CHCl}_3$, hoặc $\text{BF}_3$ và $\text{NH}_3$.
-  - *Cốt lõi.* Độ phân cực phân tử là tổng vectơ của các mômen lưỡng cực liên kết. Phân tử đối xứng hoàn toàn ($\text{CO}_2$ thẳng, $\text{BF}_3$ tam giác phẳng, $\text{CH}_4/\text{CCl}_4$ tứ diện đều) có tổng vectơ bằng $\vec{0}$ nên không phân cực dù mỗi liên kết bên trong đều phân cực.
-- **Dạng 3.2: Xác định điều kiện tạo liên kết hydrogen và so sánh nhiệt độ sôi, độ tan (TH - VD - VDC).**
-  - *Dấu hiệu nhận biết.* Cho dãy các hydride ($\text{HF}, \text{HCl}, \text{HBr}, \text{HI}$ hoặc $\text{H}_2\text{O}, \text{H}_2\text{S}, \text{H}_2\text{Se}, \text{H}_2\text{Te}$), hoặc dãy hợp chất hữu cơ ($\text{CH}_3\text{CH}_2\text{OH}, \text{CH}_3\text{OCH}_3, \text{CH}_3\text{COOH}$), yêu cầu sắp xếp nhiệt độ sôi hoặc giải thích độ tan trong nước.
-  - *Cốt lõi.* Liên kết hydrogen hình thành khi nguyên tử H gắn trực tiếp với nguyên tử có độ âm điện rất lớn và kích thước nhỏ là **F, O, N** (kí hiệu $\text{X-H}\cdots\text{Y}$ với $\text{X, Y} \in \{\text{F, O, N}\}$ còn cặp electron riêng). Khi không có liên kết hydrogen, nhiệt độ sôi tăng theo độ mạnh tương tác van der Waals (tăng theo phân tử khối $M$ và diện tích tiếp xúc mạch không phân nhánh).
+**Bài toán.** Bảng sau ghi kết quả thử nghiệm tính chất vật lý của ba chất rắn X, Y, Z ở điều kiện thường:
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+| Chất | Nhiệt độ nóng chảy ($^\circ\text{C}$) | Độ dẫn điện ở trạng thái rắn | Độ dẫn điện khi nóng chảy | Độ dẫn điện của dung dịch trong nước |
+| --- | --- | --- | --- | --- |
+| X | $801$ | Không dẫn | Dẫn điện tốt | Dẫn điện tốt |
+| Y | $115$ | Không dẫn | Không dẫn | Không tan / không dẫn |
+| Z | $1085$ | Dẫn điện rất tốt | Dẫn điện rất tốt | Không tan |
 
-### Bài toán mẫu 1: Biện luận độ phân cực, số liên kết và nhiệt độ sôi trong cùng nhóm dữ liệu
+Hãy xác định X, Y, Z tương ứng với các chất nào trong nhóm: đồng ($\text{Cu}$), lưu huỳnh ($\text{S}_8$), muối ăn ($\text{NaCl}$).
 
-**Đề bài.** Cho bảng số liệu độ âm điện Pauling: $\text{H} = 2,20$; $\text{C} = 2,55$; $\text{S} = 2,58$; $\text{N} = 3,04$; $\text{Cl} = 3,16$; $\text{O} = 3,44$; $\text{F} = 3,98$.
-1. Giải thích vì sao phân tử $\text{CO}_2$ có hiệu độ âm điện liên kết lớn ($\Delta\chi = 0,89$) nhưng toàn phân tử lại không phân cực, còn $\text{SO}_2$ ($\Delta\chi = 0,86$) lại là phân tử phân cực.
-2. Sắp xếp theo chiều tăng dần nhiệt độ sôi của 4 chất: $\text{CH}_4$, $\text{H}_2\text{S}$, $\text{NH}_3$, $\text{H}_2\text{O}$ và giải thích tường minh vì sao $\text{H}_2\text{O}$ sôi cao hơn $\text{NH}_3$ và cao hơn rất nhiều so với $\text{H}_2\text{S}$.
+:::step-walkthrough
+::step{number="1" title="Nhận diện chất dẫn điện ngay từ trạng thái rắn"}
+Chất Z dẫn điện rất tốt cả khi rắn lẫn khi nóng chảy và có nhiệt độ nóng chảy cao ($1085^\circ\text{C}$). Đó là đặc trưng của mạng tinh thể kim loại có các electron tự do $\Rightarrow$ Z là **$\text{Cu}$**.
+::
+::step{number="2" title="Phân biệt tinh thể ion với tinh thể phân tử"}
+- Chất X có $t^\circ_{\text{nc}}$ cao ($801^\circ\text{C}$), không dẫn điện khi rắn nhưng dẫn điện tốt khi nóng chảy và tan trong nước $\Rightarrow$ X là hợp chất ion **$\text{NaCl}$**.
+- Chất Y có $t^\circ_{\text{nc}}$ thấp ($115^\circ\text{C}$), không dẫn điện ở mọi trạng thái $\Rightarrow$ Y là tinh thể phân tử cộng hóa trị **$\text{S}_8$**.
+::
+:::
 
-#### Cách 1: Phân tích theo công thức Lewis và định tính vectơ lưỡng cực (chuẩn chương trình lớp 10)
+::spoiler{title="Tự kiểm tra nhanh: Viết sơ đồ hình thành liên kết ion cho $\text{Al}_2\text{O}_3$ ($Z_{\text{Al}}=13, Z_{\text{O}}=8$)"}
+Mỗi nguyên tử $\text{Al}$ nhường $3e$ ($\text{Al} \rightarrow \text{Al}^{3+} + 3e$), mỗi nguyên tử $\text{O}$ nhận $2e$ ($\text{O} + 2e \rightarrow \text{O}^{2-}$). Để tổng số electron cho bằng nhận ($6e$), cần $2$ nguyên tử $\text{Al}$ kết hợp với $3$ nguyên tử $\text{O}$ tạo $2\text{Al}^{3+}$ và $3\text{O}^{2-}$, hút nhau thành tinh thể $\text{Al}_2\text{O}_3$.
+::
 
-- **Ý 1:**
-  - Viết công thức Lewis của $\text{CO}_2$: $\text{:}\ddot{\text{O}}\text{=C=}\ddot{\text{O}}\text{:}$. Nguyên tử C trung tâm không còn cặp electron riêng, tạo 2 miền mật độ electron đẩy nhau ra xa nhất tạo góc $180^\circ$ (dạng đường thẳng). Hai vectơ phân cực $\vec{\mu}(\text{C}\rightarrow\text{O})$ cùng độ lớn, ngược chiều nên triệt tiêu nhau $\Rightarrow \vec{\mu}_{\text{tổng}} = \vec{0}$ (phân tử không phân cực).
-  - Viết công thức Lewis của $\text{SO}_2$: Nguyên tử S trung tâm có 6 electron hóa trị, sau khi tạo liên kết với 2 nguyên tử O vẫn còn **1 cặp electron riêng** (dạng $\text{O=}\ddot{\text{S}}\rightarrow\text{O}$). Cặp electron riêng này đẩy hai liên kết $\text{S-O}$ gập xuống tạo dạng góc (khoảng $119^\circ$). Hai vectơ lưỡng cực không ngược chiều nhau nên tổng vectơ khác $\vec{0}$ $\Rightarrow$ phân tử phân cực.
-- **Ý 2:**
-  - Phân nhóm theo tương tác liên phân tử:
-    - Nhóm không có liên kết hydrogen: $\text{CH}_4$ ($M = 16$, không cực) và $\text{H}_2\text{S}$ ($M = 34$, phân cực). Do $\text{H}_2\text{S}$ có phân tử khối lớn hơn và phân cực hơn nên tương tác van der Waals mạnh hơn $\Rightarrow t^\circ_s(\text{CH}_4) < t^\circ_s(\text{H}_2\text{S})$ (thực nghiệm: $-161,5^\circ\text{C} < -60,3^\circ\text{C}$).
-    - Nhóm có liên kết hydrogen: $\text{NH}_3$ ($M = 17$) và $\text{H}_2\text{O}$ ($M = 18$). Liên kết hydrogen mạnh hơn nhiều so với tương tác van der Waals ở các phân tử nhỏ nên cả hai đều có nhiệt độ sôi cao hơn hẳn $\text{H}_2\text{S}$ (dù $M$ nhỏ hơn một nửa).
-    - So sánh $\text{NH}_3$ và $\text{H}_2\text{O}$: Nguyên tử O có độ âm điện lớn hơn N ($3,44 > 3,04$) nên liên kết $\text{O-H}\cdots\text{O}$ bền hơn $\text{N-H}\cdots\text{N}$. Ngoài ra, mỗi phân tử $\text{H}_2\text{O}$ có 2 nguyên tử H linh động và 2 cặp electron riêng trên O (trung bình tạo tối đa 4 liên kết H bao quanh), còn $\text{NH}_3$ chỉ có 1 cặp electron riêng trên N nên mạng lưới liên kết hydrogen kém dày đặc hơn $\Rightarrow t^\circ_s(\text{NH}_3) = -33,3^\circ\text{C} < t^\circ_s(\text{H}_2\text{O}) = 100^\circ\text{C}$.
-  - Thứ tự tăng dần: $\text{CH}_4 < \text{H}_2\text{S} < \text{NH}_3 < \text{H}_2\text{O}$.
+#### Ví dụ 3 (Thử thách - Khó)
 
-#### Cách 2: Áp dụng nhanh ký hiệu VSEPR $AX_mE_n$ kết hợp sơ đồ cây quyết định nhiệt độ sôi (tối ưu thi HSG, ĐGNL và trắc nghiệm nhanh)
+**Bài toán.** Xét ba hợp chất $\text{NaCl}$, $\text{AlCl}_3$ và $\text{NH}_4\text{Cl}$. Biết độ âm điện Pauling của $\text{Na} = 0{,}93$; $\text{Al} = 1{,}61$; $\text{N} = 3{,}04$; $\text{H} = 2{,}20$; $\text{Cl} = 3{,}16$. Trong thực nghiệm, $\text{NaCl}$ nóng chảy ở $801^\circ\text{C}$ nhưng $\text{AlCl}_3$ khan thăng hoa ngay ở $180^\circ\text{C}$; còn $\text{NH}_4\text{Cl}$ chỉ gồm các phi kim nhưng vẫn tồn tại dạng tinh thể ion. Hãy giải thích hiện tượng trên.
 
-- **Ý 1 bằng mã VSEPR:** Tính $m$ (số nguyên tử gắn vào tâm) và $n$ (số cặp electron tự do trên tâm):
-  - $\text{CO}_2$: $m = 2, n = 0 \Rightarrow AX_2$ (thẳng, đối xứng) $\Rightarrow$ không phân cực.
-  - $\text{SO}_2$: $m = 2, n = 1 \Rightarrow AX_2E_1$ (góc, mất đối xứng) $\Rightarrow$ phân cực.
-  - Quy tắc nhanh: Với phân tử dạng $AX_mE_n$ có các nguyên tử biên giống hệt nhau, chỉ khi $n = 0$ (ví dụ $AX_2, AX_3, AX_4$) thì phân tử mới không phân cực; hễ $n \ge 1$ (như $AX_2E_1, AX_2E_2, AX_3E_1$) phân tử lập tức phân cực.
-- **Ý 2 bằng cây quyết định 3 tầng:**
-  - Tầng 1: Tách chất có liên kết ion / mạng tinh thể nguyên tử (rất cao) khỏi chất phân tử.
-  - Tầng 2: Trong chất phân tử, tách nhóm có liên kết hydrogen (kiểm tra có liên kết trực tiếp $\text{H-F}, \text{H-O}, \text{H-N}$ không) khỏi nhóm chỉ có van der Waals.
-  - Tầng 3: So sánh trong cùng nhóm theo hai tiêu chí: độ bền + số lượng liên kết H (với nhóm H-bond) hoặc $M$ + độ phân cực + độ gọn mạch (với nhóm van der Waals).
-- **Khi nào dùng.** Cách 1 bắt buộc dùng cho bài tự luận trình bày rõ bản chất; Cách 2 cực kỳ hiệu quả để lọc nhanh câu Phần II Đúng/Sai trong dưới 30 giây.
-- **Ưu điểm của Cách 2.** Không cần vẽ đầy đủ chấm electron phức tạp vẫn xác định tức thì hình học và độ phân cực của hàng chục phân tử vô cơ ($\text{NH}_3, \text{H}_2\text{O}, \text{BF}_3, \text{CCl}_4, \text{PCl}_3$).
-- **Giới hạn dễ sai.** Khi phân tử khối chênh lệch quá lớn, tương tác van der Waals có thể vượt qua liên kết hydrogen! Ví dụ kinh điển: $\text{H}_2\text{Te}$ ($M = 129,6, t^\circ_s = -2^\circ\text{C}$) sôi cao hơn $\text{NH}_3$ ($-33,3^\circ\text{C}$), hay $\text{HI}$ ($-35,4^\circ\text{C}$) sôi gần bằng $\text{NH}_3$. Không được áp dụng máy móc "cứ có liên kết H là sôi cao hơn mọi chất không có liên kết H" khi $M$ chênh quá lớn.
+:::method-compare
+::method-tab{title="Góc nhìn 1: Phân tích theo hiệu độ âm điện $\Delta\chi$ và bản chất hạt"}
+- Với $\text{NaCl}$: $\Delta\chi = 3{,}16 - 0{,}93 = 2{,}23 \ge 1{,}7 \Rightarrow$ liên kết ion điển hình, tạo mạng tinh thể ion bền vững nên $t^\circ_{\text{nc}}$ rất cao ($801^\circ\text{C}$).
+- Với $\text{AlCl}_3$: dù gồm kim loại $\text{Al}$ và phi kim $\text{Cl}$, nhưng $\Delta\chi = 3{,}16 - 1{,}61 = 1{,}55 < 1{,}7$ (do ion $\text{Al}^{3+}$ có điện tích lớn và bán kính nhỏ nên hút mạnh đám mây electron của $\text{Cl}^-$ kéo về phía mình). Vì vậy $\text{AlCl}_3$ khan mang bản chất liên kết cộng hóa trị phân cực (tạo phân tử $\text{Al}_2\text{Cl}_6$ ở pha hơi), nên thăng hoa ở nhiệt độ thấp $180^\circ\text{C}$.
+- Với $\text{NH}_4\text{Cl}$: các nguyên tử phi kim kết hợp thành cation đa nguyên tử $\text{NH}_4^+$ (bên trong có $3$ liên kết CHT phân cực $\text{N-H}$ và $1$ liên kết cho-nhận $\text{N}\rightarrow\text{H}^+$), sau đó $\text{NH}_4^+$ hút anion $\text{Cl}^-$ bằng **liên kết ion**.
+::
+::method-tab{title="Góc nhìn 2: Kiểm chứng nhanh để tránh bẫy nhận diện"}
+Từ hai trường hợp trên, em rút ra hai nguyên tắc kiểm tra nhanh cực giá trị:
+1. Không phải hễ "kim loại + phi kim" là chắc chắn liên kết ion (phải kiểm tra $\Delta\chi$ hoặc dữ liệu $t^\circ_{\text{nc}}$, chẳng hạn $\text{AlCl}_3$ là ngoại lệ CHT).
+2. Không phải hễ "toàn phi kim" là không có liên kết ion (hãy tìm các muối ammonium chứa nhóm $\text{NH}_4^+$ kết hợp với gốc acid như $\text{NH}_4\text{Cl}, \text{NH}_4\text{NO}_3, (\text{NH}_4)_2\text{SO}_4$, chúng luôn chứa đồng thời cả liên kết ion và liên kết cộng hóa trị!).
+::
+:::
 
-## 4. Các bẫy đề thi kinh điển
+::::
 
-### Bẫy Phần II (Trắc nghiệm Đúng/Sai 4 ý)
+::::problem-type-tab{title="Dạng 2: Hiệu độ âm điện, công thức Lewis và liên kết cho-nhận" badge="3 ví dụ"}
 
-1. **Bẫy "Kim loại + Phi kim luôn là liên kết ion".** Phát biểu bẫy: "$\text{AlCl}_3$ được tạo từ kim loại Al và phi kim Cl nên liên kết trong phân tử $\text{AlCl}_3$ là liên kết ion". Kết luận: **Sai**. Hiệu độ âm điện $\Delta\chi = 3,16 - 1,61 = 1,55 < 1,7$; $\text{AlCl}_3$ khan có liên kết cộng hóa trị phân cực và thăng hoa ở nhiệt độ thấp ($180^\circ\text{C}$).
-2. **Bẫy "Chỉ phi kim với nhau thì không có liên kết ion".** Phát biểu bẫy: "Muối $\text{NH}_4\text{Cl}$ chỉ gồm các nguyên tố phi kim N, H, Cl nên không chứa liên kết ion". Kết luận: **Sai**. $\text{NH}_4\text{Cl}$ chứa cả liên kết ion (giữa $\text{NH}_4^+$ và $\text{Cl}^-$), liên kết cộng hóa trị phân cực ($\text{N-H}$) và liên kết cho-nhận ($\text{N}\rightarrow\text{H}^+$).
-3. **Bẫy "Cứ có H và O/F/N trong công thức phân tử là có liên kết hydrogen".** Phát biểu bẫy: "Dimethyl ether ($\text{CH}_3\text{-O-CH}_3$) có nguyên tử H và O nên các phân tử dimethyl ether tạo được liên kết hydrogen với nhau". Kết luận: **Sai**. Trong $\text{CH}_3\text{-O-CH}_3$, mọi nguyên tử H đều gắn với C, không có liên kết $\text{O-H}$ phân cực mạnh nên các phân tử ether không tự tạo liên kết hydrogen với nhau (chỉ tạo được liên kết hydrogen với nước khi hòa tan vào nước).
-4. **Bẫy so sánh $\text{HF}$ và $\text{H}_2\text{O}$.** Phát biểu bẫy: "Độ âm điện của F lớn hơn O nên nhiệt độ sôi của HF cao hơn $\text{H}_2\text{O}$". Kết luận: **Sai**. Mặc dù một liên kết $\text{F-H}\cdots\text{F}$ bền hơn một liên kết $\text{O-H}\cdots\text{O}$, nhưng mỗi phân tử $\text{H}_2\text{O}$ tạo được trung bình nhiều liên kết hydrogen hơn tạo thành mạng không gian 3 chiều bền chặt, nên $t^\circ_s(\text{H}_2\text{O}) = 100^\circ\text{C} > t^\circ_s(\text{HF}) = 19,5^\circ\text{C}$.
-5. **Bẫy bản chất liên kết $\pi$ và $\sigma$.** Phát biểu bẫy: "Liên kết đôi gồm hai liên kết giống hệt nhau nên bền gấp đôi liên kết đơn". Kết luận: **Sai**. Liên kết đôi gồm 1 liên kết $\sigma$ (xen phủ trục, bền) và 1 liên kết $\pi$ (xen phủ bên, vùng xen phủ nhỏ hơn nên kém bền hơn và dễ đứt trong phản ứng cộng). Do đó $E(\text{C=C}) = 614\text{ kJ/mol} < 2 \times E(\text{C-C}) = 2 \times 347 = 694\text{ kJ/mol}$.
-6. **Bẫy công thức Lewis thiếu cặp electron tự do.** Học sinh thường nhầm công thức cấu tạo với công thức Lewis. Nếu đề cho hình vẽ $\text{H-O-H}$ không có 2 cặp dấu chấm trên nguyên tử O và khẳng định đó là công thức Lewis, phát biểu đó **Sai**.
+### Hiểu gốc vấn đề
 
-### Bẫy Phần III (Trả lời ngắn)
+Khi hai nguyên tử phi kim góp chung electron, ta dùng hiệu độ âm điện $\Delta\chi = |\chi_A - \chi_B|$ làm thước đo sự thiên vị của cặp electron chung:
+- $0 \le \Delta\chi < 0{,}4$: cặp electron nằm gần như chính giữa $\rightarrow$ **liên kết cộng hóa trị không phân cực**.
+- $0{,}4 \le \Delta\chi < 1{,}7$: cặp electron bị kéo lệch về phía nguyên tử có $\chi$ lớn hơn $\rightarrow$ **liên kết cộng hóa trị phân cực**.
+- $\Delta\chi \ge 1{,}7$: thường là **liên kết ion** (lưu ý ngoại lệ $\text{HF}$ có $\Delta\chi = 1{,}78$ nhưng vẫn là cộng hóa trị phân cực do $\text{H}^+$ kích thước quá nhỏ không tồn tại độc lập dạng mạng ion).
 
-1. **Đếm thiếu liên kết $\sigma$ với nguyên tử H khi cho công thức thu gọn.** Ví dụ hỏi tổng số liên kết $\sigma$ trong $\text{C}_2\text{H}_4$ hoặc $\text{CH}_3\text{COOH}$, học sinh chỉ đếm khung $\text{C-C}$ và $\text{C-O}$ mà quên cộng các liên kết $\text{C-H}$ và $\text{O-H}$. (Trong $\text{C}_2\text{H}_4$ có 5 liên kết $\sigma$ và 1 liên kết $\pi$; trong $\text{CH}_3\text{COOH}$ có 7 liên kết $\sigma$ và 1 liên kết $\pi$).
-2. **Đếm số cặp electron tự do (chưa liên kết) trên toàn phân tử.** Ví dụ trong $\text{CO}_2$, mỗi nguyên tử O còn 2 cặp electron riêng nên tổng số cặp electron chưa liên kết là $4$ (không phải $2$). Trong $\text{N}_2$ có $2$ cặp chưa liên kết và $3$ cặp dùng chung.
-3. **Đếm số chất trong dãy tạo được liên kết hydrogen với nước vs tự tạo liên kết hydrogen với nhau.** Phải đọc kỹ đề hỏi "tự tạo liên kết hydrogen giữa các phân tử cùng loại" hay "tạo liên kết hydrogen với nước" (ví dụ $\text{CH}_3\text{OCH}_3$ và $\text{CH}_3\text{CHO}$ không tự tạo với nhau nhưng tạo được với nước).
+Để viết **công thức Lewis** mà không bao giờ thiếu chấm electron, em hãy đi theo đúng 4 bước đếm electron hóa trị:
+1. Tính tổng số electron hóa trị $V$ của toàn bộ phân tử hoặc ion (với cation trừ bớt điện tích, với anion cộng thêm điện tích).
+2. Đặt nguyên tử có độ âm điện nhỏ hơn (thường cần nhiều liên kết nhất) vào giữa, các nguyên tử H và F/Cl/O ở xung quanh, nối khung bằng liên kết đơn (mỗi gạch dùng mất $2$ electron).
+3. Phân bổ các electron còn lại làm các cặp chấm riêng cho các nguyên tử biên đạt đủ octet ($8e$, riêng H là $2e$), phần dư đặt lên nguyên tử trung tâm.
+4. Nếu nguyên tử trung tâm vẫn thiếu $8e$, kéo bớt cặp electron riêng của nguyên tử biên vào giữa để tạo thành liên kết đôi hoặc liên kết ba.
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này (Content Patterns)
+#### Ví dụ 1 (Khởi động - Dễ)
 
-1. **Sơ đồ so sánh 3 mức công thức liền kề.** Luôn đặt 3 biểu diễn của cùng một phân tử trên một hàng ngang: **Công thức electron** (tất cả đều bằng chấm) $\rightarrow$ **Công thức Lewis** (gạch nối cho cặp chung, chấm cho cặp riêng) $\rightarrow$ **Công thức cấu tạo** (chỉ còn gạch nối/mũi tên). Nhờ đặt song song, học sinh không bao giờ nhầm công thức Lewis với công thức cấu tạo.
-2. **Biểu đồ nhiệt độ sôi dị thường của hydride nhóm IVA, VA, VIA, VIIA.** Vẽ 4 đường gấp khúc chung một hệ trục tọa độ (trục hoành là chu kỳ 2, 3, 4, 5; trục tung là $t^\circ_s$). Học sinh nhìn thấy ngay 3 đỉnh nhô vọt lên bất thường là $\text{H}_2\text{O}, \text{HF}, \text{NH}_3$, trong khi nhóm IVA ($\text{CH}_4 \rightarrow \text{SnH}_4$) tăng đều tăm tắp do chỉ có van der Waals.
-3. **Trình tự 4 bước chuẩn viết công thức Lewis.** Đóng khung thành checklist cố định (tính tổng $V \rightarrow$ đặt tâm $\rightarrow$ điền octet biên $\rightarrow$ chuyển cặp riêng thành liên kết bội nếu tâm thiếu octet) và áp dụng y hệt cho cả 5 ví dụ kinh điển ($\text{CO}_2, \text{NH}_3, \text{HNO}_3, \text{SO}_2, \text{NH}_4^+$).
-4. **Cặp thẻ trực giác "Bên trong vs Giữa các phân tử".** Dùng sơ đồ minh họa đun sôi nước lỏng thành hơi nước: liên kết $\text{O-H}$ nét liền giữ nguyên vẹn, chỉ có nét đứt $\cdots$ giữa các phân tử đứt gãy.
+**Bài toán.** Cho bảng độ âm điện: $\text{H} = 2{,}20$; $\text{C} = 2{,}55$; $\text{Cl} = 3{,}16$; $\text{K} = 0{,}82$. Hãy phân loại liên kết trong các phân tử $\text{Cl}_2$, $\text{CH}_4$, $\text{HCl}$ và $\text{KCl}$.
 
-## 6. Các khối Markdown Render cần hỗ trợ
+:::step-walkthrough
+::step{number="1" title="Tính hiệu độ âm điện từng liên kết"}
+- Trong $\text{Cl}_2$ ($\text{Cl-Cl}$): $\Delta\chi = |3{,}16 - 3{,}16| = 0$.
+- Trong $\text{CH}_4$ ($\text{C-H}$): $\Delta\chi = |2{,}55 - 2{,}20| = 0{,}35$.
+- Trong $\text{HCl}$ ($\text{H-Cl}$): $\Delta\chi = |3{,}16 - 2{,}20| = 0{,}96$.
+- Trong $\text{KCl}$ ($\text{K-Cl}$): $\Delta\chi = |3{,}16 - 0{,}82| = 2{,}34$.
+::
+::step{number="2" title="Đối chiếu các ngưỡng phân loại"}
+- $\text{Cl}_2$ và $\text{CH}_4$ có $0 \le \Delta\chi < 0{,}4$ $\Rightarrow$ liên kết cộng hóa trị không phân cực.
+- $\text{HCl}$ có $0{,}4 \le \Delta\chi < 1{,}7$ $\Rightarrow$ liên kết cộng hóa trị phân cực.
+- $\text{KCl}$ có $\Delta\chi \ge 1{,}7$ $\Rightarrow$ liên kết ion.
+::
+:::
 
-### Đã có sẵn trong Ahademy
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-- `ComarkMarkdownRenderer`: Bảng GFM cho bảng độ âm điện Pauling, bảng so sánh tính chất chất ion và chất cộng hóa trị, callout `warning` cho các bẫy $\text{AlCl}_3, \text{NH}_4\text{Cl}, \text{HF}$.
-- `StemMarkdownRenderer.tsx`: Ký hiệu `\Delta`, `\chi`, `\sigma`, `\pi`, `\vec{\mu}`, `\rightarrow`, phân số và bất đẳng thức.
-- `chem-2d`: Hiển thị được khung phân tử 2D đơn giản từ SMILES (ví dụ `O=C=O`, `CCO`, `CC(=O)O`), nhưng **không vẽ được** chấm electron hóa trị (Lewis dots), không vẽ được liên kết hydrogen nét đứt giữa 2 phân tử, không vẽ được mũi tên lưỡng cực và không hỗ trợ mũi tên cho-nhận chuẩn sách giáo khoa Việt Nam.
-- `InteractiveLabBlock`: `LogicTileSorterManipulative` phù hợp cho bài tập phân loại loại liên kết (ion / CHT không cực / CHT có cực) và phân loại chất có/không có liên kết hydrogen.
+**Bài toán.** Áp dụng quy trình 4 bước để viết công thức Lewis của phân tử $\text{NH}_3$ và $\text{CO}_2$, từ đó đếm tổng số cặp electron chưa liên kết (cặp electron riêng) trên mỗi phân tử.
 
-### Cần xây mới hoặc nâng cấp (so với baseline hiện tại)
+:::step-walkthrough
+::step{number="1" title="Viết công thức Lewis cho $\text{NH}_3$"}
+- Tổng electron hóa trị: $\text{N}$ (nhóm VA, $5e$) + $3\text{H}$ ($3 \times 1e$) $= 8e$.
+- Đặt $\text{N}$ ở giữa nối với $3\text{H}$ bằng $3$ liên kết đơn (dùng $6e$). Còn lại $8 - 6 = 2e$ đặt thành $1$ cặp chấm riêng trên nguyên tử $\text{N}$.
+- Kiểm tra: mỗi $\text{H}$ có $2e$, $\text{N}$ có $6 + 2 = 8e$ (đạt octet). Tổng cộng $\text{NH}_3$ có **$1$ cặp electron chưa liên kết** (nằm trên $\text{N}$).
+::
+::step{number="2" title="Viết công thức Lewis cho $\text{CO}_2$"}
+- Tổng electron hóa trị: $\text{C}$ ($4e$) + $2\text{O}$ ($2 \times 6e$) $= 16e$.
+- Nối khung $\text{O-C-O}$ (dùng $4e$), còn $12e$. Điền $6e$ ($3$ cặp chấm) cho mỗi nguyên tử $\text{O}$ ở biên. Lúc này $\text{C}$ ở giữa mới có $4e$ (thiếu $4e$).
+- Kéo mỗi bên $\text{O}$ vào $1$ cặp electron riêng để tạo $2$ liên kết đôi thành $\text{O=C=O}$, trên mỗi nguyên tử $\text{O}$ còn lại $2$ cặp chấm riêng.
+- Kiểm tra: $\text{C}$ có $8e$, mỗi $\text{O}$ có $4 + 4 = 8e$. Tổng cộng cả phân tử $\text{CO}_2$ có **$4$ cặp electron chưa liên kết** ($2$ cặp trên mỗi $\text{O}$).
+::
+:::
 
-| Ưu tiên | Khối / Năng lực thiếu | Hạn chế của baseline hiện tại | Đề xuất mở rộng cụ thể |
-| --- | --- | --- | --- |
-| **P0** | Khối vẽ công thức Lewis và liên kết liên phân tử (`chem-lewis`) | `chem-2d` chỉ đọc SMILES 1 phân tử phẳng, không hiển thị cặp electron tự do (dấu chấm), điện tích hình thức, dấu ngoặc vuông ion $[\text{NH}_4]^+$, mũi tên cho-nhận $\rightarrow$, hay nét đứt liên kết hydrogen $\cdots$ giữa hai phân tử | Tạo fence `chem-lewis` cho phép khai báo nguyên tử, liên kết (`single`, `double`, `triple`, `dative`, `hbond`), số cặp lone-pair theo hướng (`top`, `bottom`, `left`, `right`), và dấu $\delta^+/\delta^-$ |
-| **P0** | Khối mô phỏng xen phủ orbital $\sigma / \pi$ và hình học VSEPR 3D (`chem-vsepr-3d`) | `math-3d` chỉ vẽ khung dây đỉnh-cạnh đa diện, không biểu diễn được khối cầu nguyên tử, đám mây xen phủ trục/bên hay cặp electron tự do làm lệch góc liên kết ($109,5^\circ \rightarrow 107^\circ \rightarrow 104,5^\circ$) | Tạo fence `chem-vsepr-3d` (hoặc chế độ chuyên dụng trên renderer 3D) hiển thị mô hình cầu-thanh xoay được kèm góc liên kết và tùy chọn bật/tắt vectơ lưỡng cực $\vec{\mu}$ |
-| **P1** | Biểu đồ đường gấp khúc đa dãy cho nhiệt độ sôi hydride (`chem-multi-series` hoặc nâng cấp `math-2d`) | `math-2d` chỉ vẽ hàm liên tục $f(x)$, không hỗ trợ trục hoành dạng nhãn rời rạc (Chu kỳ 2, 3, 4, 5) với 4 đường gấp khúc có chú giải và điểm đánh dấu | Nâng cấp `math-2d` hoặc thêm `chem-chart` hỗ trợ dữ liệu rời rạc nhiều series và chú thích vùng dị thường (anomalous boiling points) |
-| **P1** | Hình minh họa mạng tinh thể ion NaCl và mạng nước đá (`chem-lattice`) | Không có thành phần hiển thị mạng tinh thể lặp 3D hoặc lát cắt 2D có tương tác phân tách ion khi hòa tan trong nước | Tạo preset tinh thể (`nacl`, `ice_hbond`, `diamond`, `graphite`) cho khối 3D hóa học |
+::spoiler{title="Tự kiểm tra nhanh: Trong phân tử $\text{H}_2\text{O}$ và $\text{N}_2$ có bao nhiêu cặp electron chưa liên kết?"}
+- Trong $\text{H}_2\text{O}$ ($V = 6 + 2 = 8e$): có $2$ liên kết đơn $\text{O-H}$ ($4e$) và **$2$ cặp electron riêng** nằm trên $\text{O}$.
+- Trong $\text{N}_2$ ($V = 5 \times 2 = 10e$): có $1$ liên kết ba $\text{N}\equiv\text{N}$ ($6e$) và mỗi nguyên tử $\text{N}$ còn $1$ cặp riêng, tức tổng cộng có **$2$ cặp electron riêng**.
+::
 
-**Ví dụ cú pháp đề xuất cho `chem-lewis` (mô tả liên kết hydrogen giữa nước và ethanol):**
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Viết công thức Lewis cho ion $\text{NH}_4^+$, phân tử $\text{HNO}_3$ và phân tử $\text{BF}_3$. Chỉ rõ đâu là liên kết cho-nhận và đâu là ngoại lệ của quy tắc octet.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Bảo toàn quy tắc octet bằng liên kết cho-nhận"}
+- **Với ion $\text{NH}_4^+$:** Tổng $V = 5 + 4(1) - 1 = 8e$. Phân tử $\text{NH}_3$ dùng cặp electron riêng duy nhất trên $\text{N}$ bỏ ra góp chung cho ion $\text{H}^+$ (trống orbital $1s$), tạo thành $3$ liên kết $\text{N-H}$ và $1$ liên kết cho-nhận $\text{N}\rightarrow\text{H}$ bên trong dấu ngoặc vuông $[\text{NH}_4]^+$. Cả $\text{N}$ ($8e$) và $4\text{H}$ ($2e$) đều đạt cấu hình bền khí hiếm.
+- **Với phân tử $\text{HNO}_3$:** Tổng $V = 1 + 5 + 3(6) = 24e$. Nguyên tử $\text{H}$ gắn với $1$ nguyên tử $\text{O}$ (không gắn trực tiếp vào $\text{N}$!), tạo nhóm $\text{H-O-N}$. Vì $\text{N}$ ở chu kỳ 2 chỉ có tối đa $4$ orbital ($2s, 2p$) nên không thể tạo quá $4$ liên kết (không vượt quá $8e$). Do đó $\text{N}$ tạo $1$ liên kết đơn với nhóm $\text{-OH}$, $1$ liên kết đôi $\text{N=O}$ với nguyên tử $\text{O}$ thứ hai, và dùng cặp electron còn lại tạo **liên kết cho-nhận $\text{N}\rightarrow\text{O}$** với nguyên tử $\text{O}$ thứ ba (nguyên tử $\text{O}$ này giữ nguyên $3$ cặp chấm riêng).
+::
+::method-tab{title="Góc nhìn 2: Nhận diện các ngoại lệ thiếu và mở rộng octet"}
+Không phải phân tử nào cũng có đúng $8e$ quanh nguyên tử trung tâm:
+- **Thiếu octet ($\text{BF}_3$):** Nguyên tử $\text{B}$ (chu kỳ 2, nhóm IIIA) chỉ có $3$ electron hóa trị. Sau khi tạo $3$ liên kết đơn $\text{B-F}$ với $3$ nguyên tử $\text{F}$ (mỗi $\text{F}$ giữ $3$ cặp riêng để đủ $8e$), nguyên tử $\text{B}$ chỉ có **$6$ electron** xung quanh nhưng phân tử $\text{BF}_3$ vẫn bền (và dễ nhận thêm cặp electron từ $\text{NH}_3$ để thành $\text{H}_3\text{N}\rightarrow\text{BF}_3$).
+- **Mở rộng octet (chu kỳ 3 trở đi như $\text{PCl}_5, \text{SF}_6$):** Nguyên tố từ chu kỳ 3 có các orbital $3d$ còn trống nên nguyên tử trung tâm có thể chứa $10e$ (như $\text{P}$ trong $\text{PCl}_5$) hoặc $12e$ (như $\text{S}$ trong $\text{SF}_6$). Còn với $\text{H}_2\text{SO}_4$, sách Việt Nam thường vẽ $2$ mũi tên cho-nhận $\text{S}\rightarrow\text{O}$ để giữ $8e$ quanh $\text{S}$, trong khi tài liệu quốc tế hay vẽ $2$ nối đôi $\text{S=O}$ ($12e$).
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Xen phủ orbital, liên kết sigma/pi và độ phân cực" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi hai nguyên tử lại gần nhau, các đám mây orbital (AO) chứa electron độc thân hòa vào nhau gọi là **sự xen phủ orbital**. Có hai kiểu xen phủ khác nhau rõ rệt về độ bền:
+- **Xen phủ trục (tạo liên kết $\sigma$):** Hai orbital tiến thẳng vào nhau dọc theo trục nối hai hạt nhân (như $s-s$, $s-p$, hoặc hai AO $p$ chụm đầu vào nhau). Vùng giao thoa nằm ngay trên trục nối rất lớn nên liên kết $\sigma$ **bền**. Mọi liên kết đơn luôn là $1$ liên kết $\sigma$.
+- **Xen phủ bên (tạo liên kết $\pi$):** Sau khi đã có trục $\sigma$, các AO $p$ còn lại song song với nhau áp sát từ hai bên sườn. Vì vùng giao thoa nằm ở hai bên trục và nhỏ hơn nên liên kết $\pi$ **kém bền hơn**, dễ đứt trước khi tham gia phản ứng cộng. Vì vậy liên kết đôi gồm $1\sigma + 1\pi$, liên kết ba gồm $1\sigma + 2\pi$.
+
+Còn về **độ phân cực của cả phân tử**, em hãy nhớ câu: *liên kết phân cực chưa chắc làm phân tử phân cực!* Mỗi liên kết phân cực giống như một lực kéo (vectơ lưỡng cực $\vec{\mu}$). Nếu phân tử đối xứng hoàn toàn, các lực kéo cân bằng và triệt tiêu nhau về $\vec{0}$. Nếu trên nguyên tử trung tâm còn **cặp electron riêng** đẩy các liên kết gập lại làm mất đối xứng, tổng vectơ khác $\vec{0}$ và phân tử trở nên phân cực.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Đếm số liên kết $\sigma$ và liên kết $\pi$ trong các phân tử sau: $\text{N}_2$ ($\text{N}\equiv\text{N}$), $\text{C}_2\text{H}_4$ ($\text{CH}_2\text{=CH}_2$) và $\text{CH}_3\text{COOH}$.
+
+:::step-walkthrough
+::step{number="1" title="Viết bung toàn bộ các liên kết đơn với nguyên tử H"}
+- $\text{N}_2$: có $1$ liên kết ba $\text{N}\equiv\text{N}$.
+- $\text{C}_2\text{H}_4$: có $4$ liên kết đơn $\text{C-H}$ và $1$ liên kết đôi $\text{C=C}$.
+- $\text{CH}_3\text{COOH}$: gồm $3$ liên kết $\text{C-H}$, $1$ liên kết $\text{C-C}$, $1$ liên kết đôi $\text{C=O}$, $1$ liên kết $\text{C-O}$ và $1$ liên kết $\text{O-H}$.
+::
+::step{number="2" title="Quy đổi mỗi liên kết đơn là $1\sigma$, đôi là $1\sigma + 1\pi$, ba là $1\sigma + 2\pi$"}
+- $\text{N}_2$: $1\sigma$ và $2\pi$.
+- $\text{C}_2\text{H}_4$: $(4 + 1) = 5\sigma$ và $1\pi$.
+- $\text{CH}_3\text{COOH}$: $(3 + 1 + 1 + 1 + 1) = 7\sigma$ và $1\pi$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Mô tả kiểu xen phủ orbital tạo thành liên kết trong phân tử $\text{HCl}$ và $\text{Cl}_2$. Giải thích vì sao năng lượng liên kết đôi $\text{C=C}$ ($614\text{ kJ/mol}$) lại nhỏ hơn hai lần năng lượng liên kết đơn $\text{C-C}$ ($347\text{ kJ/mol}$).
+
+:::step-walkthrough
+::step{number="1" title="Xác định loại orbital chứa electron độc thân tham gia xen phủ"}
+- Nguyên tử $\text{H}$ ($1s^1$) có $1$ electron độc thân ở AO $s$ hình cầu.
+- Nguyên tử $\text{Cl}$ ($[\text{Ne}]3s^2 3p^5$) có $1$ electron độc thân ở AO $3p$ hình số 8 nổi.
+Do đó: phân tử $\text{HCl}$ hình thành từ **xen phủ trục $s-p$** tạo $1$ liên kết $\sigma$; phân tử $\text{Cl}_2$ hình thành từ **xen phủ trục $p-p$** tạo $1$ liên kết $\sigma$.
+::
+::step{number="2" title="Giải thích chênh lệch năng lượng giữa C=C và 2 lần C-C"}
+Liên kết đơn $\text{C-C}$ là $1$ liên kết $\sigma$ bền ($347\text{ kJ/mol}$). Liên kết đôi $\text{C=C}$ không phải hai liên kết $\sigma$ giống hệt nhau mà gồm **$1$ liên kết $\sigma$ và $1$ liên kết $\pi$**. Vì liên kết $\pi$ hình thành từ xen phủ bên có vùng xen phủ nhỏ hơn xen phủ trục nên kém bền hơn ($E_\pi \approx 614 - 347 = 267 < 347\text{ kJ/mol}$), kéo tổng năng lượng của liên kết đôi xuống thấp hơn $2 \times 347 = 694\text{ kJ/mol}$.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: So sánh liên kết ba $\text{N}\equiv\text{N}$ ($945\text{ kJ/mol}$) và liên kết đơn $\text{F-F}$ ($159\text{ kJ/mol}$)"}
+$\text{N}_2$ có $1\sigma + 2\pi$ với năng lượng liên kết rất lớn ($945\text{ kJ/mol}$) nên khí nitrogen cực kỳ trơ ở nhiệt độ thường. Còn phân tử $\text{F}_2$ tuy độ dài liên kết rất ngắn nhưng hai nguyên tử $\text{F}$ nhỏ có tới $6$ cặp electron riêng đẩy nhau mạnh khiến liên kết $\text{F-F}$ yếu bất thường ($159\text{ kJ/mol}$, nhỏ hơn cả $\text{Cl-Cl} = 243\text{ kJ/mol}$).
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Cho độ âm điện: $\text{C} = 2{,}55$; $\text{S} = 2{,}58$; $\text{O} = 3{,}44$. Giải thích vì sao phân tử $\text{CO}_2$ có hiệu độ âm điện liên kết lớn ($\Delta\chi = 0{,}89$) nhưng toàn phân tử lại không phân cực, còn $\text{SO}_2$ ($\Delta\chi = 0{,}86$) lại là phân tử phân cực. Mở rộng nhận xét tương tự cho cặp $\text{CCl}_4$ và $\text{CHCl}_3$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Công thức Lewis và tổng vectơ lưỡng cực"}
+- Trong $\text{CO}_2$ ($\ddot{\text{O}}\text{=C=}\ddot{\text{O}}$): nguyên tử $\text{C}$ trung tâm không còn cặp electron riêng nào, chỉ có $2$ miền liên kết đẩy nhau ra xa hết cỡ tạo đường thẳng góc $180^\circ$. Hai vectơ phân cực $\vec{\mu}(\text{C}\rightarrow\text{O})$ có độ lớn bằng nhau nhưng ngược chiều tuyệt đối nên triệt tiêu nhau ($\vec{\mu}_{\text{tổng}} = \vec{0}$). Phân tử $\text{CO}_2$ không phân cực.
+- Trong $\text{SO}_2$ ($\text{O=}\ddot{\text{S}}\rightarrow\text{O}$): nguyên tử $\text{S}$ có $6$ electron hóa trị, sau khi liên kết với $2\text{O}$ vẫn còn **$1$ cặp electron riêng**. Cặp electron riêng này đẩy hai liên kết $\text{S-O}$ cụp xuống tạo dạng chữ V (góc khoảng $119^\circ$). Hai vectơ không ngược chiều nên không triệt tiêu ($\vec{\mu}_{\text{tổng}} \neq \vec{0}$). Phân tử $\text{SO}_2$ phân cực.
+- Tương tự: $\text{CCl}_4$ là tứ diện đều $4$ đỉnh giống nhau nên đối xứng ($\vec{\mu}_{\text{tổng}} = \vec{0}$, không cực); thay $1$ nguyên tử $\text{Cl}$ bằng $\text{H}$ thành $\text{CHCl}_3$ làm mất đối xứng nên $\text{CHCl}_3$ phân cực.
+::
+::method-tab{title="Góc nhìn 2: Mã hình học VSEPR $AX_mE_n$ trong 10 giây"}
+Đếm nhanh $m$ (số nguyên tử biên gắn vào tâm $A$) và $n$ (số cặp electron riêng trên tâm $A$):
+- $\text{CO}_2$: $m = 2, n = 0 \Rightarrow AX_2$ (dạng thẳng, các nguyên tử biên giống nhau $\Rightarrow$ không phân cực).
+- $\text{SO}_2$: $m = 2, n = 1 \Rightarrow AX_2E_1$ (dạng góc, $n \ge 1 \Rightarrow$ phân cực).
+- $\text{BF}_3$ ($AX_3$, tam giác phẳng) và $\text{CCl}_4$ ($AX_4$, tứ diện đều): đều có $n = 0$ và $m$ nguyên tử biên giống hệt nhau nên đều không phân cực; còn $\text{NH}_3$ ($AX_3E_1$) hay $\text{H}_2\text{O}$ ($AX_2E_2$) có $n \ge 1$ nên đều phân cực.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Liên kết hydrogen, van der Waals và nhiệt độ sôi" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Các phân tử không đứng cô lập mà luôn kéo giữ lấy nhau. Khi đun sôi một chất lỏng, em phải cung cấp đủ nhiệt để thắng hai lực kéo giữa các phân tử:
+1. **Liên kết hydrogen ($\text{X-H}\cdots\text{Y}$):** Lực hút đặc biệt mạnh xảy ra khi nguyên tử $\text{H}$ gắn **trực tiếp** vào một nguyên tử có độ âm điện cực lớn và bán kính nhỏ là **$\text{F}, \text{O}, \text{N}$** (làm $\text{H}$ mang phần điện dương $\delta+$ rõ rệt) rồi bị kéo sang cặp electron riêng trên nguyên tử $\text{F}, \text{O}, \text{N}$ của phân tử bên cạnh (hoặc phân tử nước). Nhớ quy tắc vàng: **phải có liên kết trực tiếp $\text{H-F}$, $\text{H-O}$ hoặc $\text{H-N}$** mới tự tạo liên kết hydrogen với nhau được!
+2. **Tương tác van der Waals:** Tồn tại ở mọi phân tử (kể cả phân tử không cực như $\text{CH}_4, \text{I}_2, \text{He}$). Lực này tăng theo **phân tử khối $M$ (số electron càng nhiều đám mây càng dễ bị phân cực)**, độ phân cực của phân tử, và **diện tích tiếp xúc** (mạch thẳng tiếp xúc sát hơn mạch phân nhánh gọn tròn).
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Trong các chất sau: $\text{CH}_4$, $\text{HF}$, $\text{HCl}$, $\text{CH}_3\text{OCH}_3$ (dimethyl ether), $\text{C}_2\text{H}_5\text{OH}$ (ethanol), chất nào các phân tử tự tạo được liên kết hydrogen với nhau? Chất nào không tự tạo được liên kết hydrogen với nhau nhưng vẫn tạo được liên kết hydrogen với nước?
+
+:::step-walkthrough
+::step{number="1" title="Kiểm tra liên kết trực tiếp H-F, H-O hoặc H-N"}
+- $\text{HF}$ có liên kết $\text{H-F}$; $\text{C}_2\text{H}_5\text{OH}$ có nhóm $\text{-O-H}$. Cả hai chất này tự tạo được liên kết hydrogen giữa các phân tử cùng loại.
+- $\text{CH}_4$ và $\text{HCl}$ không có $\text{F}, \text{O}, \text{N}$ (Cl kích thước quá lớn nên tương tác rất yếu, không xếp vào liên kết hydrogen chuẩn) nên không tạo liên kết hydrogen.
+::
+::step{number="2" title="Phát hiện trường hợp nhận liên kết hydrogen từ nước"}
+Trong $\text{CH}_3\text{-O-CH}_3$, toàn bộ các nguyên tử $\text{H}$ đều chỉ gắn vào $\text{C}$, không có nhóm $\text{-O-H}$, nên các phân tử dimethyl ether **không tự tạo liên kết hydrogen với nhau**. Tuy nhiên nguyên tử $\text{O}$ vẫn còn $2$ cặp electron riêng, nên khi gặp nước ($\text{H-O-H}$), nó nhận được liên kết hydrogen từ $\text{H}$ của nước: $\text{H}_2\text{O}\cdots\text{O(CH}_3)_2$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Ethanol ($\text{C}_2\text{H}_5\text{OH}$) và dimethyl ether ($\text{CH}_3\text{OCH}_3$) có cùng công thức phân tử $\text{C}_2\text{H}_6\text{O}$ ($M = 46$), nhưng ethanol là chất lỏng sôi ở $78{,}3^\circ\text{C}$ và tan vô hạn trong nước, còn dimethyl ether là chất khí hóa lỏng ở $-24{,}8^\circ\text{C}$ và ít tan trong nước. Hãy giải thích sự chênh lệch lớn này.
+
+:::step-walkthrough
+::step{number="1" title="So sánh tương tác giữa các phân tử cùng loại"}
+Tuy có cùng khối lượng mol $M = 46$, giữa các phân tử ethanol có nhóm $\text{-OH}$ nên hình thành được **liên kết hydrogen liên phân tử** ($\text{O-H}\cdots\text{O}$) rất bền, đòi hỏi nhiều nhiệt lượng để tách các phân tử ra khỏi nhau khi sôi ($78{,}3^\circ\text{C}$). Ngược lại, các phân tử dimethyl ether chỉ giữ nhau bằng tương tác van der Waals yếu hơn hẳn nên sôi ở nhiệt độ rất thấp ($-24{,}8^\circ\text{C}$).
+::
+::step{number="2" title="Giải thích độ tan trong nước"}
+Ethanol vừa có đầu $\text{H}$ của nhóm $\text{-OH}$ vừa có cặp electron riêng trên $\text{O}$, nên tạo được mạng lưới liên kết hydrogen hai chiều chặt chẽ với các phân tử $\text{H}_2\text{O}$, giúp tan vô hạn trong nước. Dimethyl ether chỉ nhận liên kết hydrogen một chiều ở $\text{O}$ và có hai nhóm $\text{-CH}_3$ kỵ nước chắn hai bên nên tan kém hơn rất nhiều.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: So sánh nhiệt độ sôi giữa pentane mạch thẳng ($\text{CH}_3\text{CH}_2\text{CH}_2\text{CH}_2\text{CH}_3$) và neopentane mạch nhánh ($\text{C(CH}_3)_4$)"}
+Cả hai đều có công thức $\text{C}_5\text{H}_{12}$ ($M = 72$) và đều không có liên kết hydrogen. Nhưng pentane dạng mạch thẳng dài có diện tích bề mặt tiếp xúc giữa các phân tử lớn hơn nhiều so với neopentane dạng khối cầu gọn, nên tương tác van der Waals của pentane mạnh hơn $\Rightarrow$ pentane sôi cao hơn ($36^\circ\text{C} > 9{,}5^\circ\text{C}$).
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Sắp xếp theo chiều tăng dần nhiệt độ sôi của 4 chất: $\text{CH}_4$, $\text{H}_2\text{S}$, $\text{NH}_3$, $\text{H}_2\text{O}$ và giải thích tường minh vì sao $\text{H}_2\text{O}$ sôi cao hơn $\text{NH}_3$ và cao hơn cả $\text{HF}$ (dù $\text{F}$ có độ âm điện lớn hơn $\text{O}$).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Phân tích định lượng độ bền và số liên kết H"}
+Chia 4 chất thành hai nhóm rõ rệt:
+- **Nhóm chỉ có tương tác van der Waals:** $\text{CH}_4$ ($M = 16$, không cực) và $\text{H}_2\text{S}$ ($M = 34$, phân cực). Do $\text{H}_2\text{S}$ có phân tử khối gấp đôi và có tính phân cực nên van der Waals mạnh hơn $\Rightarrow t^\circ_s(\text{CH}_4) = -161{,}5^\circ\text{C} < t^\circ_s(\text{H}_2\text{S}) = -60{,}3^\circ\text{C}$.
+- **Nhóm có liên kết hydrogen:** $\text{NH}_3$ ($M = 17$) và $\text{H}_2\text{O}$ ($M = 18$) đều có liên kết hydrogen mạnh hơn van der Waals của $\text{H}_2\text{S}$ (dù $M$ nhỏ hơn).
+- **So sánh $\text{NH}_3$, $\text{HF}$ và $\text{H}_2\text{O}$:** $\text{O}$ có độ âm điện lớn hơn $\text{N}$ ($3{,}44 > 3{,}04$) nên liên kết $\text{O-H}\cdots\text{O}$ bền hơn $\text{N-H}\cdots\text{N}$. Đặc biệt, dù một liên kết $\text{F-H}\cdots\text{F}$ bền hơn một liên kết $\text{O-H}\cdots\text{O}$, nhưng mỗi phân tử $\text{H}_2\text{O}$ có $2\text{H}$ linh động và $2$ cặp electron riêng trên $\text{O}$ (tạo mạng 3 chiều tới $4$ liên kết H quanh mỗi phân tử), trong khi $\text{HF}$ chỉ có $1\text{H}$ và $\text{NH}_3$ chỉ có $1$ cặp riêng trên $\text{N}$ nên tạo được ít liên kết H hơn.
+Vậy: $t^\circ_s(\text{CH}_4) < t^\circ_s(\text{H}_2\text{S}) < t^\circ_s(\text{NH}_3) = -33{,}3^\circ\text{C} < t^\circ_s(\text{HF}) = 19{,}5^\circ\text{C} < t^\circ_s(\text{H}_2\text{O}) = 100^\circ\text{C}$.
+::
+::method-tab{title="Góc nhìn 2: Cây quyết định 3 tầng và lưu ý ngoại lệ $M$ lớn"}
+1. **Tầng 1:** Tách hợp chất ion / tinh thể nguyên tử ($t^\circ_s$ rất cao) khỏi phân tử cộng hóa trị.
+2. **Tầng 2:** Tách nhóm có liên kết $\text{H-F}, \text{H-O}, \text{H-N}$ khỏi nhóm chỉ có van der Waals.
+3. **Tầng 3:** Trong nhóm có H-bond, xét đồng thời **độ bền** và **mật độ liên kết H** ($\text{H}_2\text{O} > \text{HF} > \text{NH}_3$). Trong nhóm van der Waals, xét **$M$**, độ phân cực và độ gọn mạch.
+**Lưu ý tránh suy luận máy móc:** Khi $M$ chênh lệch quá lớn, tương tác van der Waals có thể vượt qua liên kết hydrogen! Ví dụ $\text{H}_2\text{Te}$ ($M = 129{,}6$, sôi $-2^\circ\text{C}$) lại sôi cao hơn $\text{NH}_3$ ($M = 17$, sôi $-33{,}3^\circ\text{C}$). Do đó cây quyết định áp dụng tốt nhất cho các chất cùng vùng chu kỳ nhỏ hoặc gần khối lượng mol.
+::
+:::
+
+::::
+:::::
+
+---
+
+## 3. Những chỗ dễ vướng và cách tự gỡ
+
+Chương 3 có nhiều khái niệm tinh tế rất hay xuất hiện trong câu Đúng/Sai Phần II. Em hãy ghi nhớ 4 điểm vướng dưới đây để tự kiểm tra nhanh bài làm của mình.
+
+::trap-alert{title="Vướng 1: Nhầm công thức cấu tạo với công thức Lewis"}
+Công thức cấu tạo chỉ vẽ các gạch nối biểu diễn cặp electron dùng chung (như $\text{H-O-H}$). Trong khi đó **công thức Lewis bắt buộc phải giữ lại tất cả các cặp electron riêng** (dấu chấm) trên các nguyên tử. Nếu đề cho hình vẽ $\text{O=C=O}$ không có $4$ cặp chấm trên hai nguyên tử $\text{O}$ mà bảo là công thức Lewis thì câu đó Sai ngay. Sau khi vẽ xong, em hãy đếm lại tổng số chấm cộng $2 \times$ số gạch xem có khớp đúng tổng electron hóa trị $V$ ban đầu không.
+::
+
+::trap-alert{title="Vướng 2: Đánh đồng liên kết đôi với 'hai liên kết đơn giống hệt nhau'"}
+Liên kết đôi gồm $1$ liên kết $\sigma$ (bền) và $1$ liên kết $\pi$ (kém bền hơn), chứ không phải $2$ liên kết $\sigma$. Vì vậy độ bền của $\text{C=C}$ luôn nhỏ hơn $2$ lần độ bền của $\text{C-C}$, và khi phản ứng cộng xảy ra, liên kết $\pi$ đứt ra trước còn khung $\sigma$ vẫn giữ nguyên.
+::
+
+::trap-alert{title="Vướng 3: Thấy có đủ H và O/N/F trong công thức phân tử là kết luận ngay có liên kết hydrogen"}
+Phân tử $\text{CH}_3\text{OCH}_3$ hay $\text{CH}_3\text{CHO}$ đều có cả $\text{H}$ lẫn $\text{O}$, nhưng các nguyên tử $\text{H}$ đều gắn vào $\text{C}$, không có nhóm $\text{-OH}$. Vì vậy chúng **không tự tạo liên kết hydrogen giữa các phân tử cùng loại**, dù vẫn tạo được liên kết hydrogen với $\text{H}_2\text{O}$ khi hòa tan vào nước.
+::
+
+::trap-alert{title="Vướng 4: Đếm thiếu liên kết $\sigma$ với H hoặc quên nhân đôi cặp riêng trong $\text{CO}_2$"}
+Ở câu trả lời ngắn Phần III, khi đề viết công thức thu gọn $\text{CH}_3\text{COOH}$ hay $\text{C}_2\text{H}_4$, nhiều bạn chỉ đếm khung giữa $\text{C, O}$ mà quên cộng các liên kết đơn $\text{C-H}$ và $\text{O-H}$. Cách gỡ trong 3 giây: viết bung toàn bộ các nguyên tử $\text{H}$ ra ngoài rồi đếm tổng số gạch đơn + $1$ cho mỗi liên kết đôi/ba để ra ngay tổng số liên kết $\sigma$.
+::
+
+---
+
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng bài giảng tương tác, hỗ trợ vẽ Lewis/3D và thiết kế ngân hàng câu hỏi Chương 3 Hóa học 10:
+
+### Mẫu trình bày nội dung tối ưu cho chủ đề
+
+1. **Sơ đồ so sánh 3 mức công thức liền kề.** Đặt song song 3 biểu diễn của cùng một phân tử: Công thức electron $\rightarrow$ Công thức Lewis $\rightarrow$ Công thức cấu tạo để học sinh không nhầm công thức Lewis với công thức cấu tạo.
+2. **Biểu đồ nhiệt độ sôi dị thường của hydride nhóm IVA, VA, VIA, VIIA.** Vẽ 4 đường gấp khúc trên cùng trục Chu kỳ ($2, 3, 4, 5$) để học sinh nhìn thấy ngay 3 đỉnh nhô vọt $\text{H}_2\text{O}, \text{HF}, \text{NH}_3$ so với đường tăng đều của nhóm IVA ($\text{CH}_4 \rightarrow \text{SnH}_4$).
+3. **Checklist 4 bước viết công thức Lewis** áp dụng nhất quán cho 5 phân tử kinh điển ($\text{CO}_2, \text{NH}_3, \text{HNO}_3, \text{SO}_2, \text{NH}_4^+$).
+4. **Cặp thẻ trực giác "Bên trong vs Giữa các phân tử"** minh họa khi đun sôi nước lỏng, liên kết $\text{O-H}$ giữ nguyên vẹn và chỉ các nét đứt hydrogen đứt gãy.
+
+### Khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn trong Ahademy:** `ComarkMarkdownRenderer` (bảng độ âm điện Pauling, so sánh chất ion và chất CHT, callout `::trap-alert`), `StemMarkdownRenderer.tsx` (`\Delta`, `\chi`, `\sigma`, `\pi`, `\vec{\mu}`), `chem-2d` (vẽ khung 2D từ SMILES nhưng chưa có chấm Lewis, nét đứt H-bond và mũi tên cho-nhận), `LogicTileSorterManipulative` (phân loại liên kết và khả năng tạo H-bond).
+- **Cần xây mới hoặc nâng cấp:**
+  - **P0 (`chem-lewis`):** Khai báo nguyên tử, liên kết (`single`, `double`, `triple`, `dative`, `hbond`), số cặp lone-pair theo hướng (`top`, `bottom`, `left`, `right`), dấu ngoặc vuông ion và $\delta^+/\delta^-$.
+  - **P0 (`chem-vsepr-3d`):** Hiển thị mô hình cầu-thanh xoay được kèm góc liên kết ($109{,}5^\circ \rightarrow 107^\circ \rightarrow 104{,}5^\circ$), đám mây cặp electron riêng và vectơ lưỡng cực $\vec{\mu}$.
+  - **P1 (`chem-multi-series`):** Hỗ trợ đồ thị đường gấp khúc nhiều series theo nhãn chu kỳ rời rạc để vẽ biểu đồ nhiệt độ sôi dị thường các hydride.
+  - **P1 (`chem-lattice`):** Preset mạng tinh thể `nacl`, `ice_hbond`, `diamond`, `graphite`.
 
 ````markdown
 ```chem-lewis
@@ -201,8 +392,6 @@ Ngoài lực liên kết mạnh *bên trong* phân tử (intramolecular), tính 
 ```
 ````
 
-**Ví dụ cú pháp đề xuất cho `chem-vsepr-3d`:**
-
 ````markdown
 ```chem-vsepr-3d
 {
@@ -217,27 +406,24 @@ Ngoài lực liên kết mạnh *bên trong* phân tử (intramolecular), tính 
 ```
 ````
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT / Đại học / ĐGNL
-
-### Liên kết các kỳ thi chuẩn hóa
+### Liên kết đề thi và khung sinh bài tập tương tự
 
 | Kỳ thi | Tỷ trọng dự kiến | Dạng câu hỏi đặc trưng |
 | --- | --- | --- |
-| **THPT Quốc gia (từ 2025)** | 1 đến 2 câu trực tiếp ở kiến thức lớp 10 + xuất hiện gián tiếp trong câu giải thích nhiệt độ sôi, độ tan của alcohol, phenol, carboxylic acid, amine lớp 11 và 12 | Chọn chất có liên kết ion / liên kết hydrogen; giải thích tại sao $\text{NH}_3$ tan tốt trong nước, tại sao ethanol sôi cao hơn dimethyl ether; đếm số liên kết $\sigma, \pi$ |
-| **ĐGNL ĐHQG Hà Nội (HSA)** | 1 đến 2 câu | Đọc biểu đồ nhiệt độ sôi của dãy hydride nhóm IVA đến VIIA; phân tích bảng dữ liệu độ dẫn điện và $t^\circ_{\text{nc}}$ để xác định loại mạng tinh thể |
-| **ĐGNL ĐHQG TP.HCM (V-ACT)** | 1 câu | Gắn liên kết hydrogen với sinh học phân tử (độ bền nhiệt của đoạn DNA giàu cặp G-C so với A-T) hoặc tính chất bất thường của nước |
-| **ĐGTD ĐH Bách Khoa HN (TSA)** | 1 đến 2 câu | So sánh năng lượng liên kết $E_b$ với độ dài liên kết và tính bền nhiệt của các phân tử halogen ($\text{F}_2, \text{Cl}_2, \text{Br}_2, \text{I}_2$) hoặc phân tử $\text{N}_2$ |
+| **THPT Quốc gia (từ 2025)** | 1 đến 2 câu trực tiếp lớp 10 + xuất hiện gián tiếp trong câu giải thích nhiệt độ sôi, độ tan ở Hóa hữu cơ lớp 11, 12 | Chọn chất có liên kết ion / liên kết hydrogen; giải thích tại sao $\text{NH}_3$ tan tốt trong nước, ethanol sôi cao hơn dimethyl ether; đếm số liên kết $\sigma, \pi$ |
+| **ĐGNL ĐHQG Hà Nội (HSA)** | 1 đến 2 câu | Đọc biểu đồ nhiệt độ sôi dãy hydride nhóm IVA đến VIIA; phân tích bảng dữ liệu độ dẫn điện và $t^\circ_{\text{nc}}$ xác định loại mạng tinh thể |
+| **ĐGNL ĐHQG TP.HCM (V-ACT)** | 1 câu | Gắn liên kết hydrogen với sinh học phân tử (độ bền nhiệt đoạn DNA giàu cặp G-C so với A-T) hoặc tính chất bất thường của nước |
+| **ĐGTD ĐH Bách Khoa HN (TSA)** | 1 đến 2 câu | So sánh năng lượng liên kết $E_b$ với độ dài liên kết và tính bền nhiệt của phân tử halogen ($\text{F}_2, \text{Cl}_2, \text{Br}_2, \text{I}_2$) hoặc $\text{N}_2$ |
 
-### Khung sinh bài tập tương tự cho ngân hàng câu hỏi Ahademy
+- **Khung sinh bài tập tương tự:**
+  1. **Template Lewis và đếm hạt liên kết:** Kho 25 phân tử chuẩn ($\text{H}_2\text{O}, \text{NH}_3, \text{CH}_4, \text{CO}_2, \text{SO}_2, \text{N}_2, \text{HCN}, \text{HNO}_3, \text{H}_2\text{SO}_4, \text{NH}_4^+$), sinh câu hỏi đếm $\sigma$, $\pi$, cặp lone-pair và liên kết cho-nhận.
+  2. **Template ma trận dữ liệu định danh chất rắn:** Bảng 4 chất ẩn danh với 4 cột ($t^\circ_{\text{nc}}$, độ tan, dẫn điện rắn, dẫn điện nóng chảy/dung dịch).
+  3. **Template so sánh nhiệt độ sôi và độ tan:** Cặp gần phân tử khối ($\text{C}_2\text{H}_5\text{OH}$ vs $\text{CH}_3\text{OCH}_3$, $\text{H}_2\text{O}$ vs $\text{H}_2\text{S}$, pentane vs neopentane).
 
-1. **Template nhận diện công thức Lewis và đếm hạt liên kết:** Kho 25 phân tử chuẩn ($\text{H}_2\text{O}, \text{NH}_3, \text{CH}_4, \text{CO}_2, \text{SO}_2, \text{N}_2, \text{HCN}, \text{HNO}_3, \text{H}_2\text{SO}_4, \text{NH}_4^+, \dots$), tự động sinh câu hỏi đếm: (a) số liên kết $\sigma$, (b) số liên kết $\pi$, (c) số cặp electron chưa liên kết trên nguyên tử trung tâm, (d) có/không có liên kết cho-nhận.
-2. **Template ma trận dữ liệu định danh chất rắn:** Sinh bảng gồm 4 chất ẩn danh X, Y, Z, T với 4 cột ($t^\circ_{\text{nc}}$, độ tan trong nước, dẫn điện khi rắn, dẫn điện khi nóng chảy/dung dịch) để học sinh phân loại: chất ion, chất cộng hóa trị phân tử, tinh thể nguyên tử (kim cương/$\text{SiO}_2$), kim loại.
-3. **Template so sánh nhiệt độ sôi và độ tan:** Cặp hóa chất cùng hoặc gần phân tử khối ($\text{C}_2\text{H}_5\text{OH}$ vs $\text{CH}_3\text{OCH}_3$, $\text{H}_2\text{O}$ vs $\text{H}_2\text{S}$, $\text{NH}_3$ vs $\text{PH}_3$, $\text{n-pentane}$ vs $\text{neopentane}$), yêu cầu chọn nguyên nhân đúng (liên kết H hay diện tích tiếp xúc van der Waals).
+### Điểm mù kỹ thuật cần lưu ý
 
-## 8. Những điểm có thể đang bỏ sót (Blind Spots)
-
-1. **Hình học phân tử 3D và lý thuyết VSEPR bị thiếu trong sách giáo khoa cơ bản (chỉ nằm ở Chuyên đề học tập Hóa 10).** Nếu không bổ sung trực giác VSEPR ở mức tối giản ($AX_2, AX_3, AX_4, AX_3E, AX_2E_2$), học sinh sẽ không bao giờ hiểu thật sự tại sao $\text{CO}_2$ không cực mà $\text{SO}_2, \text{H}_2\text{O}$ lại phân cực, và chỉ học vẹt. Ahademy nên tích hợp khung "Mở rộng trực giác 3D" gọn nhẹ ngay trong Chương 3.
-2. **Sự dị thường về năng lượng liên kết của $\text{F}_2$.** Độ dài liên kết $\text{F-F}$ ngắn nhất trong các halogen nhưng năng lượng liên kết $\text{F-F}$ ($159\text{ kJ/mol}$) lại nhỏ hơn hẳn $\text{Cl-Cl}$ ($243\text{ kJ/mol}$) do lực đẩy giữa 6 cặp electron riêng ở khoảng cách quá gần. Đây là chi tiết rất hay xuất hiện trong đề TSA và học sinh giỏi, dễ làm học sinh bị sốc nếu chỉ nhớ máy móc "liên kết càng ngắn càng bền".
-3. **Phân biệt "hòa tan vật lý nhờ liên kết hydrogen" và "hòa tan kèm phản ứng hóa học".** $\text{NH}_3$ và ethanol tan vô hạn trong nước nhờ tạo liên kết hydrogen với $\text{H}_2\text{O}$, còn $\text{HCl}$ tan mạnh do điện li hoàn toàn thành ion hydrate hóa, còn $\text{CO}_2$ dù không cực vẫn tan một phần nhỏ do phản ứng thuận nghịch với nước.
-4. **Diện tích tiếp xúc và ảnh hưởng của mạch nhánh lên tương tác van der Waals.** Nội dung này ở lớp 10 chỉ lướt qua nhưng sang lớp 11 (đồng phân alkane như pentane, isopentane, neopentane) lại dùng để giải thích nhiệt độ sôi. Cần đặt sẵn 1 ví dụ về hình dạng phân tử (hình trụ dài tiếp xúc tốt hơn hình cầu) ngay từ Chương 3 để móc nối liền mạch sang Hóa 11.
-5. **Tranh luận về biểu diễn $\text{H}_2\text{SO}_4$ và $\text{SO}_2$ (octet dùng mũi tên cho-nhận vs mở rộng octet dùng liên kết đôi).** Trên mạng và tài liệu nước ngoài, $\text{H}_2\text{SO}_4$ hay vẽ 2 nối đôi $\text{S=O}$ (mở rộng octet, 12e quanh S), trong khi nhiều sách và đề thi Việt Nam biểu diễn 2 mũi tên cho-nhận $\text{S}\rightarrow\text{O}$ để giữ octet 8e. Bài học trên Ahademy cần ghi chú tường minh cả hai cách biểu diễn và dặn học sinh bám theo quy ước của đề bài khi đếm liên kết $\pi$ hoặc liên kết cho-nhận.
+1. **Bổ sung trực giác VSEPR tối giản ($AX_2, AX_3, AX_4, AX_3E, AX_2E_2$).** Dù VSEPR nằm ở Chuyên đề học tập Hóa 10, việc đưa trực giác gọn nhẹ giúp học sinh hiểu thật sự vì sao $\text{CO}_2$ không cực còn $\text{SO}_2, \text{H}_2\text{O}$ lại phân cực.
+2. **Sự dị thường năng lượng liên kết $\text{F}_2$ ($159\text{ kJ/mol} < \text{Cl}_2 = 243\text{ kJ/mol}$).** Hay xuất hiện trong đề TSA để thử phản xạ "liên kết ngắn chưa chắc bền nhất khi lực đẩy lone-pair lớn".
+3. **Phân biệt hòa tan vật lý nhờ H-bond và hòa tan kèm phản ứng hóa học.** $\text{NH}_3$ và ethanol tan tốt nhờ liên kết hydrogen, còn $\text{HCl}$ điện li hoàn toàn thành ion hydrate hóa.
+4. **Diện tích tiếp xúc và ảnh hưởng mạch nhánh lên van der Waals.** Đặt sẵn ví dụ pentane / neopentane ở lớp 10 để nối liền mạch sang Hóa hữu cơ lớp 11.
+5. **Quy ước biểu diễn $\text{H}_2\text{SO}_4$ và $\text{SO}_2$ (octet dùng mũi tên cho-nhận vs mở rộng octet dùng nối đôi).** Ghi chú tường minh cả hai cách để học sinh bám đúng quy ước của đề bài khi đếm liên kết $\pi$ hoặc liên kết cho-nhận.

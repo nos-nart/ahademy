@@ -22,159 +22,359 @@ unlocks:
   - bio-12-06
 ---
 
-# Chương 1. Trao đổi chất và chuyển hóa năng lượng ở thực vật
+# Chương 1: Trao đổi chất và chuyển hóa năng lượng ở thực vật
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao chương này dễ nắm hơn em nghĩ?
 
-### Trực giác cốt lõi và cách giải thích đơn giản
+Nhìn qua Chương 1, nhiều bạn dễ hơi choáng vì vừa có thế nước ở rễ, mạch gỗ mạch rây, lại thêm chu trình Calvin, thực vật C3, C4, CAM rồi cả hô hấp tế bào. Nhưng tin vui là em không cần học thuộc rời rạc từng mảnh ghép. Toàn bộ chương này thực ra chỉ kể lại cách một cái cây tự vận hành như một **tòa nhà xanh tự cấp điện và tự nấu ăn** mà không cần bước chân đi đâu cả.
 
-Thực vật không di chuyển đi tìm thức ăn mà tự vận hành một nhà máy hóa học chạy bằng ánh sáng mặt trời. Toàn bộ chương xoay quanh một chu trình khép kín gồm bốn công đoạn liên kết chặt chẽ với nhau.
+Hãy thử hình dung ngôi nhà đó hoạt động qua hai câu chuyện rất quen trong đời sống:
 
-1. Rễ hút nước theo quy luật thẩm thấu (từ nơi thế nước cao sang nơi thế nước thấp) và hút ion khoáng bằng cơ chế thụ động hoặc chủ động tốn ATP.
-2. Mạch gỗ (xylem) kéo nước và khoáng ngược chiều trọng lực lên lá nhờ lực hút do thoát hơi nước, còn mạch rây (phloem) đẩy đường sucrose từ lá về nuôi rễ, thân, củ và quả.
-3. Lục lạp ở lá dùng ánh sáng tách nước để tạo ATP và NADPH, rồi cố định $CO_2$ thành đường glucose qua chu trình Calvin theo ba chiến lược thích nghi khí hậu khác nhau (C3, C4, CAM).
-4. Ti thể ở mọi tế bào sống phân giải chất hữu cơ qua hô hấp hiếu khí để giải phóng 30 đến 32 ATP duy trì các hoạt động sống và cung cấp khung carbon tổng hợp chất mới.
+- **Hệ thống bơm nước có trạm kiểm soát an ninh:** Tầng hầm (bộ rễ) hút nước nhờ sự chênh lệch đậm đặc bên trong và bên ngoài. Giống như khi em ngâm rau sống vào nước muối quá mặn thì rau bị mềm oặt ra vì nước bị kéo ngược ra ngoài. Ở ngoài ruộng, nếu bác nông dân bón phân đạm quá tay vào buổi trưa nắng, dung dịch đất trở nên quá đặc làm nước trong rễ bị kéo ngược ra đất, cây héo rũ dù ruộng vẫn ẩm. Còn khi nước và khoáng đi vào bên trong rễ, chúng phải qua một cổng kiểm tra bắt buộc là **đai Caspary** trước khi bước vào "thang máy" mạch gỗ để được sức kéo từ lá rút thẳng lên ngọn.
+- **Nhà máy pin mặt trời trên mái nhà và kho dự trữ năng lượng:** Lá mở những "ô cửa sổ" nhỏ xíu gọi là khí khổng để đón khí $CO_2$ vào làm nguyên liệu chế tạo đường glucose, nhưng hễ mở cửa sổ thì hơi nước bên trong cũng bay ra ngoài. Cây ở vùng nóng khô như mía (C4) hay xương rồng, thanh long (CAM) đơn giản là đã nghĩ ra cách hẹn giờ hoặc tách phòng làm việc để vừa lấy đủ $CO_2$, vừa không bị mất hết nước. Ban ngày lá làm ra đường, ban đêm và ở mọi tế bào sống, ti thể đốt một phần đường đó qua hô hấp để lấy pin năng lượng ATP nuôi cây lớn lên.
 
-Cách giải thích dễ nhớ cho học sinh mới tiếp cận là ví cây xanh như một tòa nhà cao tầng tự cấp điện. Tầng hầm (rễ) có trạm kiểm soát an ninh là đai Caspary buộc mọi ion khoáng phải đi qua màng tế bào nội bì để lọc chọn trước khi vào thang máy đi lên (mạch gỗ). Mái nhà (lá) mở cửa sổ (khí khổng) để đón khí $CO_2$ chạy pin mặt trời (pha sáng và pha tối), đồng thời phải chịu mất hơi nước qua chính cửa sổ đó. Cây sống ở nơi nóng khô như mía (C4) và xương rồng (CAM) sáng tạo cách đóng cửa sổ sớm hoặc chỉ mở ban đêm để lấy đủ $CO_2$ mà không cạn kiệt nước.
+Chỉ cần giữ đúng dòng chảy "Rễ lấy nước khoáng $\rightarrow$ Thân vận chuyển $\rightarrow$ Lá quang hợp tạo đường $\rightarrow$ Tế bào hô hấp tạo ATP", em sẽ thấy mọi cơ chế trong chương này đều liên kết với nhau rất tự nhiên.
 
-### Tình huống thực tế mở đầu bài học
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Cả ba bộ sách GDPT 2018 đều dạy cùng một mạch kiến thức cốt lõi, chỉ khác nhẹ ở cách sắp xếp và độ sâu từng ví dụ:
 
-Một người trồng lúa bón đạm urea ($CO(NH_2)_2$) vượt quá liều lượng khuyến cáo vào buổi trưa nắng gắt, hai ngày sau lá lúa héo rũ và cháy đầu lá dù ruộng vẫn còn ẩm. Hiện tượng này giải thích trực tiếp bằng thế nước ở rễ. Nồng độ phân bón trong đất tăng đột ngột làm thế nước của dung dịch đất giảm thấp hơn thế nước trong tế bào lông hút, nên rễ không hút được nước mà còn mất nước ngược ra đất gây héo sinh lí.
+- **Kết nối tri thức (KNTT):** Chia 7 bài (Bài 1 Khái quát, Bài 2 Nước và khoáng, Bài 4 Quang hợp, Bài 6 Hô hấp, xen kẽ 3 bài thực hành riêng). Nhấn mạnh bảng so sánh C3, C4, CAM theo chất nhận $CO_2$, sản phẩm đầu tiên, thời điểm cố định $CO_2$ và 3 con đường đồng hóa $NH_4^+$ (amin hóa, chuyển vị amin, tạo amide).
+- **Chân trời sáng tạo (CTST):** Gồm 7 bài tương đồng với KNTT, tách rõ thực hành chiết sắc tố, quan sát khí khổng và hô hấp hạt nảy mầm. Phân tích sâu giải phẫu lá kiểu Kranz ở cây C4 (lục lạp lớn ở tế bào bao bó mạch), biến thiên pH không bào ở cây CAM và cơ chế khử nitrate nhờ nitrate reductase, nitrite reductase.
+- **Cánh diều (CD):** Tổ chức gọn trong 6 bài, ghép thực hành và vận dụng nông nghiệp ngay sau lý thuyết. Gắn mạnh triệu chứng thiếu nguyên tố đại lượng (N, P, K, Mg) và vi lượng (Fe, Zn, B) với ảnh chụp lá cây, năng suất nhóm cây trồng Việt Nam và 3 biện pháp bảo quản nông sản (lạnh, khô, nồng độ $CO_2$ cao).
+- **Điểm thống nhất:** Cả ba bộ sách đều tính hiệu suất hô hấp hiếu khí chuẩn là $30$ đến $32$ ATP cho mỗi phân tử glucose.
+::
 
-### Điểm khác biệt giữa ba bộ sách GDPT 2018
+---
 
-| Khía cạnh nội dung | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Cấu trúc bài học | Chia 7 bài gồm Bài 1 Khái quát, Bài 2 Nước và khoáng, Bài 4 Quang hợp, Bài 6 Hô hấp, xen kẽ 3 bài thực hành riêng (Bài 3, 5, 7) | Chia 7 bài tương đồng với KNTT, tách rõ thực hành chiết sắc tố, quan sát khí khổng và hô hấp hạt nảy mầm | Tổ chức gọn trong 6 bài, ghép nội dung thực hành và vận dụng nông nghiệp ngay sau từng khối lí thuyết |
-| Trình bày C3, C4, CAM | Nhấn mạnh so sánh chất nhận $CO_2$ đầu tiên, sản phẩm ổn định đầu tiên và thời điểm cố định $CO_2$ qua bảng chuẩn | Phân tích sâu cấu trúc giải phẫu lá kiểu Kranz ở thực vật C4 (lục lạp lớn ở tế bào bao bó mạch) và biến thiên pH dịch không bào ở thực vật CAM | Liên hệ trực tiếp năng suất sinh học và nhóm cây trồng nhiệt đới tại Việt Nam (lúa, ngô, mía, dứa, thanh long) |
-| Dinh dưỡng khoáng và nitrogen | Trình bày rõ sơ đồ nguồn cung cấp $NO_3^-$, $NH_4^+$, cố định nitrogen sinh học và 3 con đường đồng hóa $NH_4^+$ (amin hóa, chuyển vị amin, tạo amide) | Giải thích cơ chế khử nitrate ($NO_3^- \to NO_2^- \to NH_4^+$) nhờ enzyme nitrate reductase và nitrite reductase | Gắn mạnh triệu chứng thiếu nguyên tố đại lượng (N, P, K, Mg) và vi lượng (Fe, Zn, B) với ảnh chụp lá cây và kỹ thuật bón phân |
-| Số liệu ATP hô hấp hiếu khí | Nêu rõ 1 phân tử glucose tạo 30 đến 32 ATP trong điều kiện hiếu khí chuẩn | Thống nhất mức 30 đến 32 ATP, nhấn mạnh vai trò sản phẩm trung gian của đường phân và chu trình Krebs | Nhấn mạnh ứng dụng hô hấp vào 3 biện pháp bảo quản nông sản (lạnh, khô, nồng độ $CO_2$ cao) |
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Mục tiêu năng lực học sinh cần đạt
+Ở mỗi thẻ dạng bài bên dưới, em hãy đọc kỹ phần gốc vấn đề để thấy quy luật tự nhiên đằng sau hiện tượng, rồi đi từng bước từ Ví dụ 1 lên Ví dụ 3. Khi nắm vững mạch suy luận này, dù đề thi đổi số liệu hay đổi đối tượng cây trồng, em vẫn tự suy ra câu trả lời chính xác.
 
-- Phân tích được nguyên nhân và hệ quả khi thay đổi từng nhân tố môi trường (thế nước đất, độ ẩm không khí, cường độ ánh sáng, nồng độ $CO_2$, nhiệt độ, độ thoáng khí đất) lên quá trình hút nước, thoát hơi nước, quang hợp và hô hấp.
-- Đọc và rút ra kết luận định lượng từ các đồ thị sinh lí đa đường cong (điểm bù ánh sáng, điểm bão hòa ánh sáng, điểm bù $CO_2$, ảnh hưởng nhiệt độ lên C3 và C4).
-- Thiết kế và biện luận thí nghiệm kiểm chứng giả thuyết thực vật học (thí nghiệm chiết sắc tố, thí nghiệm quang hợp tạo tinh bột và thải $O_2$, thí nghiệm phát hiện hô hấp tỏa nhiệt và thải $CO_2$).
-- Tính toán được cân bằng năng lượng ATP, lượng chất khô tích lũy, cường độ quang hợp thực và quang hợp biểu kiến trong các bài tập định lượng mức vận dụng.
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Nước, khoáng và dòng mạch trong cây" badge="3 ví dụ"}
 
-## 2. Cây phân dạng bài tập đầy đủ
+### Hiểu gốc vấn đề
 
-### Dạng 1. Trao đổi nước và dinh dưỡng khoáng ở thực vật
+Đừng học thuộc lòng kiểu "cái này đi vào đâu". Hãy bám vào hai quy luật vật lí đơn giản là **nước luôn chạy về nơi đặc hơn (thế nước thấp hơn)** và **chất hòa tan muốn đi ngược chiều đông đúc thì phải tốn tiền vé ATP**.
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Cơ chế và công thức lõi |
-| --- | --- | --- | --- |
-| 1.1. Cơ chế hấp thụ nước và ion khoáng ở rễ | NB, TH | Hỏi chiều vận chuyển nước, phân biệt hấp thụ thụ động và chủ động, tình huống ngập úng hoặc bón phân quá liều | Nước vào rễ theo thẩm thấu từ thế nước cao sang thấp. Ion khoáng đi thụ động theo chiều gradient hoặc chủ động ngược chiều cần ATP và protein mang. Ngập úng làm rễ thiếu $O_2$, giảm hô hấp, thiếu ATP nên giảm hút khoáng chủ động và giảm hút nước. |
-| 1.2. Con đường gian bào (apoplast) và tế bào chất (symplast) | TH, VD | Sơ đồ lát cắt ngang rễ, hỏi vị trí chặn của đai Caspary, xử lí chất độc ức chế hô hấp hoặc chất chặn cầu sinh chất | Apoplast đi qua thành tế bào và khoảng gian bào (nhanh, không chọn lọc) nhưng bị đai Caspary tẩm suberin ở nội bì chặn lại, buộc nước và ion xuyên qua màng sinh chất tế bào nội bì. Symplast đi xuyên qua tế bào chất và cầu sinh chất (chậm, chọn lọc). |
-| 1.3. Động lực vận chuyển dòng mạch gỗ (xylem) và mạch rây (phloem) | TH, VD | Hiện tượng ứ giọt ban đêm, rỉ nhựa khi cắt thân, khoanh vỏ cành cây làm phình mép trên vết khoanh | Mạch gỗ (tế bào chết) vận chuyển một chiều lên trên nhờ áp suất rễ (lực đẩy), lực hút do thoát hơi nước (chủ yếu), lực liên kết H giữa các phân tử nước và lực bám thành mạch. Mạch rây (tế bào sống) vận chuyển chất hữu cơ từ nguồn sang chứa theo chênh lệch áp suất thẩm thấu. |
-| 1.4. Cơ chế đóng mở khí khổng và cân bằng nước | VD, VDC | Bảng số liệu lượng nước hút và lượng nước thoát theo giờ trong ngày, thí nghiệm xử lí ABA hoặc ion $K^+$ | Tế bào khí khổng có thành trong dày, thành ngoài mỏng. Khi tích lũy $K^+$ và nước đi vào, tế bào trương lên làm thành ngoài căng mạnh kéo thành trong cong theo, khí khổng mở. Khi cây thiếu nước, ABA kích thích bơm $K^+$ ra ngoài làm mất sức trương và đóng khí khổng. |
-| 1.5. Chuyển hóa nitrogen và chẩn đoán thiếu khoáng | TH, VD | Sơ đồ chu trình nitrogen trong đất, triệu chứng lá vàng (lá già vs lá non), vai trò vi khuẩn nốt sần Rhizobium | Thực vật chỉ hấp thụ nitrogen ở dạng $NO_3^-$ và $NH_4^+$. $NH_4^+$ tự do tích lũy nhiều gây độc nên cây khử độc bằng cách kết hợp với amino acid tạo amide. Thiếu nguyên tố di động (N, P, K, Mg) biểu hiện trước ở lá già; thiếu nguyên tố kém di động (Ca, Fe, B) biểu hiện trước ở lá non. |
+1. **Ở rễ:** Nước đi từ đất vào tế bào lông hút hoàn toàn thụ động theo thẩm thấu. Riêng ion khoáng có thể đi thụ động nếu bên ngoài nhiều hơn bên trong, hoặc đi chủ động cần protein mang và ATP nếu cây cần gom thêm khoáng khi đất đang loãng. Vì thế, đất bị ngập úng thiếu $O_2$ làm rễ không hô hấp tạo ATP được, kéo theo hút khoáng chủ động giảm, dịch tế bào rễ kém đặc đi và nước cũng khó vào rễ hơn.
+2. **Qua đai Caspary:** Nước và khoáng có hai lối đi từ lông hút vào trung trụ: lối đi tắt qua khe hở thành tế bào (con đường gian bào, nhanh nhưng không lọc) và lối đi xuyên qua từng tế bào chất nối nhau qua cầu sinh chất (con đường tế bào chất, chậm nhưng được kiểm soát). Đến vòng tế bào nội bì có **đai Caspary** không thấm nước, lối đi tắt bị chặn hoàn toàn, buộc mọi dòng nước và khoáng phải bước qua màng sinh chất của tế bào nội bì để lọc chọn trước khi vào mạch gỗ.
+3. **Mạch gỗ và mạch rây:** Mạch gỗ gồm các tế bào chết rỗng ruột, kéo nước và khoáng một chiều từ rễ lên lá nhờ lực đẩy từ dưới (áp suất rễ), lực nối liền mạch (liên kết hydrogen giữa các phân tử nước và lực bám thành mạch) và động cơ chính kéo từ trên xuống là lực hút do thoát hơi nước ở lá. Mạch rây là tế bào sống, đẩy đường sucrose từ nơi tạo ra (lá) đến nơi sử dụng hoặc dự trữ (rễ, củ, quả) theo chênh lệch áp suất thẩm thấu.
+4. **Nguyên tố khoáng di động hay kém di động:** Khi cây thiếu nguyên tố dễ di chuyển (như N, P, K, Mg), cây sẽ rút phần khoáng còn lại từ lá già chuyển lên nuôi lá non đang phát triển, nên **lá già vàng trước**. Ngược lại, các nguyên tố bị khóa chặt trong cấu trúc thành tế bào hoặc ít di chuyển (như Ca, Fe, B) không rút đi được, nên **lá non biểu hiện bệnh trước**.
 
-### Dạng 2. Quang hợp ở thực vật
+#### Ví dụ 1 (Khởi động - Dễ)
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Cơ chế và công thức lõi |
-| --- | --- | --- | --- |
-| 2.1. Hệ sắc tố và pha sáng | NB, TH | Phổ hấp thụ ánh sáng, nguồn gốc $O_2$ giải phóng, thí nghiệm đánh dấu đồng vị phóng xạ $^{18}O$ | Carotenoid truyền năng lượng cho chlorophyll b rồi đến chlorophyll a ở trung tâm phản ứng (P680, P700). $O_2$ có nguồn gốc hoàn toàn từ quang phân li nước ($H_2^{18}O \to ^{18}O_2$), không đến từ $CO_2$. Pha sáng tạo $O_2$, ATP, NADPH tại màng thylakoid. |
-| 2.2. Pha tối và so sánh C3, C4, CAM | TH, VD, VDC | Xác định nhóm thực vật qua chất nhận $CO_2$, sản phẩm đầu tiên, số tế bào tham gia, sự thay đổi pH dịch không bào ngày và đêm, sự biến thiên nồng độ RuBP và 3-PGA khi tắt ánh sáng hoặc cắt $CO_2$ | C3 dùng RuBisCO cố định $CO_2$ vào RuBP (5C) tạo 3-PGA (3C) tại mô giậu. C4 dùng PEP carboxylase ở mô giậu tạo OAA (4C) rồi chuyển malate sang bao bó mạch thực hiện Calvin (tách không gian). CAM cố định $CO_2$ ban đêm tích malic acid (pH giảm mạnh) và chạy Calvin ban ngày (tách thời gian). |
-| 2.3. Đồ thị ảnh hưởng của ánh sáng, $CO_2$ và nhiệt độ | VD, VDC | Đồ thị tốc độ hấp thụ $CO_2$ theo cường độ ánh sáng hoặc nồng độ $CO_2$ gồm 2 đường cong A và B; yêu cầu tìm điểm bù, điểm bão hòa, phân loại cây ưa sáng/ưa bóng hoặc C3/C4 | Cây C4 có điểm bù $CO_2$ rất thấp (0 đến 10 ppm), điểm bão hòa ánh sáng cao, không có hô hấp sáng, nhiệt độ tối ưu cao (35 đến 40 độ C). Cây C3 có điểm bù $CO_2$ cao hơn (30 đến 70 ppm), điểm bão hòa ánh sáng thấp hơn, nhiệt độ tối ưu thấp hơn (20 đến 30 độ C). Cây ưa bóng có điểm bù và điểm bão hòa ánh sáng đều thấp hơn cây ưa sáng. |
-| 2.4. Tính toán quang hợp thực, quang hợp biểu kiến và năng suất | VD, VDC | Cho lượng $CO_2$ hấp thụ ngoài sáng và thải ra trong tối, yêu cầu tính lượng glucose hoặc chất khô tích lũy theo diện tích lá và thời gian | Quang hợp thực bằng quang hợp biểu kiến cộng hô hấp ($QH_{\text{thực}} = QH_{\text{biểu kiến}} + HH$). Theo phương trình $6CO_2 + 12H_2O \to C_6H_{12}O_6 + 6O_2 + 6H_2O$, cứ 6 mol $CO_2$ (264 g) đồng hóa tạo 1 mol glucose (180 g). Hệ số quy đổi khối lượng là 1 mg $CO_2$ tạo 0,682 mg glucose. |
+**Bài toán.** Một học sinh cắm hai cành hoa hồng trắng tươi vào hai cốc nước giống nhau: cốc A chứa nước tinh khiết, cốc B chứa dung dịch đường pha rất đặc có nhỏ thêm vài giọt mực xanh. Sau 3 giờ, cành hoa ở cốc nào giữ được độ tươi và đổi màu cánh hoa, cành nào bị héo? Giải thích ngắn gọn.
 
-### Dạng 3. Hô hấp ở thực vật và tương tác quang hợp với hô hấp
+**Cùng nghĩ trước khi làm.** Hãy so sánh độ đặc (thế nước) giữa dịch tế bào thân hoa với nước tinh khiết và với dung dịch đường rất đặc.
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Cơ chế và công thức lõi |
-| --- | --- | --- | --- |
-| 3.1. Các giai đoạn hô hấp hiếu khí và lên men | NB, TH | Hỏi vị trí xảy ra, nguyên liệu, sản phẩm và số ATP của đường phân, chu trình Krebs, chuỗi truyền electron, lên men ethanol/lactic | Đường phân (tế bào chất) tạo 2 ATP + 2 NADH + 2 pyruvate. Krebs (chất nền ti thể) tạo 2 ATP + 6 NADH + 2 FADH2 (cộng 2 NADH từ oxi hóa pyruvate). Chuỗi truyền electron (màng trong ti thể) tạo 26 đến 28 ATP. Lên men chỉ tạo 2 ATP, không tiêu thụ $O_2$. |
-| 3.2. Phân tích thí nghiệm đo hô hấp hạt nảy mầm | TH, VD, VDC | Dụng cụ bình kín có ống mao dẫn chứa giọt nước màu và cốc KOH/NaOH, hoặc chuông thủy tinh đựng nước vôi trong $Ca(OH)_2$, hoặc nhiệt kế đo hạt sống vs hạt luộc | KOH hấp thụ toàn bộ $CO_2$ do hạt thải ra nên thể tích khí giảm đúng bằng lượng $O_2$ hạt đã tiêu thụ, kéo giọt nước màu dịch về phía bình chứa hạt. Hạt luộc chín làm mẫu đối chứng để loại trừ sai số giãn nở nhiệt của không khí. |
-| 3.3. Quan hệ giữa quang hợp, hô hấp và bảo quản nông sản | TH, VD | Bài toán thực tiễn kho lạnh bảo quản hạt giống/rau quả, hệ số hô hấp RQ, bài toán cân bằng khí trong bình kín trồng cây | Hạ nhiệt độ gần 0 đến 5 độ C (tùy loại rau quả, tránh đóng băng phá màng), phơi khô hạt xuống độ ẩm 10% đến 13%, tăng nồng độ $CO_2$ và giảm $O_2$ vừa đủ để không rơi vào ngưỡng lên men làm hỏng nông sản. |
+:::step-walkthrough
+::step{number="1" title="So sánh thế nước giữa tế bào và dung dịch ngoài"}
+Ở cốc A, nước tinh khiết có thế nước cao hơn dịch tế bào trong cành hoa nên nước thấm liên tục vào thân và theo mạch gỗ lên cánh hoa, giữ hoa tươi. Ở cốc B, dung dịch đường quá đặc có thế nước thấp hơn tế bào thân hoa, khiến tế bào mất nước ra ngoài cốc nên cành hoa bị héo.
+::
+::step{number="2" title="Kiểm tra chiều đi của mực xanh"}
+Ở cốc B do nước không đi lên được theo dòng mạch gỗ (thậm chí bị kéo ra ngoài) nên cánh hoa không nhuộm xanh đều mà héo rũ trước. Nếu muốn nhuộm cánh hoa xanh tươi, ta phải pha mực vào nước loãng có thế nước cao để dòng thoát hơi nước ở cánh hoa kéo mực đi lên theo mạch gỗ.
+::
+:::
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-### Bài toán mẫu điển hình (Đề chuẩn THPT 2025 Phần II và V-ACT)
+**Bài toán.** Một bác nông dân thực hiện thí nghiệm khoanh một vòng vỏ (loại bỏ lớp vỏ ngoài và mạch rây, giữ nguyên phần gỗ bên trong) trên một cành cây ăn quả khỏe mạnh đang mang lá. Sau 3 tuần, mép trên của vết khoanh vỏ phình to ra, còn lá phía trên vết khoanh vẫn xanh tươi bình thường. Hãy giải thích cả hai hiện tượng này.
 
-Một nhóm nghiên cứu đo tốc độ trao đổi $CO_2$ thuần (đơn vị $\mu\text{mol } CO_2/\text{m}^2.\text{s}$) của hai loài thực vật thân thảo X và Y trong điều kiện đủ nước, nhiệt độ 30 độ C, thay đổi nồng độ $CO_2$ nội bào ($C_i$) và cường độ ánh sáng ($I$). Dữ liệu thu được như sau.
+:::step-walkthrough
+::step{number="1" title="Giải thích vì sao lá phía trên vẫn xanh tươi"}
+Phần gỗ (chứa mạch gỗ xylem) nằm sâu bên trong không bị cắt đứt, nên nước và ion khoáng từ rễ vẫn được lực hút do thoát hơi nước kéo thông suốt lên nuôi lá ở phía trên vết khoanh.
+::
+::step{number="2" title="Giải thích vì sao mép trên vết khoanh bị phình to"}
+Mạch rây nằm sát lớp vỏ ngoài đã bị cắt đứt. Đường sucrose và chất hữu cơ do lá quang hợp tạo ra đang đi từ ngọn xuống dưới bị chặn lại ngay tại mép trên vết khoanh, ứ đọng và kích thích tế bào vùng đó phình to lên.
+::
+:::
 
-- Tại $I = 0$ (trong tối), loài X có tốc độ hấp thụ $CO_2$ là $-2,0$ và loài Y là $-1,5$.
-- Tại $I = 1200\,\mu\text{mol photon}/\text{m}^2.\text{s}$ và $C_i = 50\text{ ppm}$, loài X có tốc độ hấp thụ $CO_2$ bằng $0$, loài Y đạt $+18,0$.
-- Tại $I = 1200$ và $C_i = 350\text{ ppm}$, loài X đạt $+22,0$ và loài Y đạt $+38,0$.
-- Khi tăng nồng độ $O_2$ khí quyển từ 21% lên 40% ở $I = 1200$ và $C_i = 350\text{ ppm}$, tốc độ hấp thụ $CO_2$ của loài X giảm còn $+14,0$, còn loài Y giữ nguyên $+38,0$.
+::spoiler{title="Tự kiểm tra nhanh: Hiện tượng ứ giọt ở mép lá lúa vào sáng sớm xuất hiện khi nào?"}
+Ban đêm và sáng sớm, độ ẩm không khí rất cao khiến nước không bay hơi được qua khí khổng, trong khi rễ vẫn hút nước tạo áp suất rễ đẩy nước theo mạch gỗ lên tận mép lá. Nước bị ép trào ra qua thủy khổng ở mép lá thành những giọt nhỏ (ứ giọt), chứng minh sự tồn tại của lực đẩy từ rễ.
+::
 
-Yêu cầu là xác định nhóm thực vật của X và Y, giải thích biến thiên khi tăng $O_2$, dự đoán sự thay đổi lượng RuBP và 3-PGA ở loài X khi cắt đột ngột nguồn $CO_2$, và tính lượng glucose tạo ra bởi quang hợp thực của loài Y trên $1\,\text{m}^2$ lá trong 1 giờ ở $I = 1200$, $C_i = 350\text{ ppm}$.
+#### Ví dụ 3 (Thử thách - Khó)
 
-### So sánh ba hướng tiếp cận
+**Bài toán (Dạng phân tích thực nghiệm chuẩn THPT 2025).** Một nhóm học sinh đặt hai chậu cây cùng loài, cùng kích thước vào hai điều kiện thí nghiệm: Chậu 1 trồng trong đất tơi xốp đủ ẩm; Chậu 2 tưới ngập nước hoàn toàn phần gốc và phủ một lớp dầu mỏng trên mặt nước để ngăn không khí khuếch tán vào đất. Sau 48 giờ, người ta đo được lượng ion $K^+$ hấp thụ vào rễ và lượng nước hút của Chậu 2 đều giảm mạnh so với Chậu 1, đồng thời lá cây Chậu 2 có dấu hiệu héo. Một bạn nhận xét: "Chậu 2 bị héo là do cây đã hút quá nhiều nước vào rễ làm vỡ tế bào lông hút". Nhận xét này đúng hay sai, và giải thích chuỗi nguyên nhân thực sự xảy ra ở Chậu 2 theo hai góc nhìn dưới đây.
 
-#### Cách 1. Suy luận cơ chế sinh lí chuẩn (Phân tích enzyme và giải phẫu lá)
+:::method-compare
+::method-tab{title="Góc nhìn 1: Chuỗi nguyên nhân sinh lí từ hô hấp rễ"}
+Nhận xét của bạn đó **Sai**. Chuỗi sự kiện thực tế tại Chậu 2 diễn ra theo thứ tự:
+1. Đất ngập nước kèm lớp dầu ngăn $O_2$ làm rễ bị thiếu $O_2$ nghiêm trọng, không thể hô hấp hiếu khí.
+2. Thiếu ATP làm tế bào lông hút ngừng hấp thụ chủ động ion khoáng (như $K^+$).
+3. Thiếu ATP còn làm hỏng tính thấm chọn lọc và khiến tế bào rễ tích lũy sản phẩm lên men độc hại, làm rễ yếu dần và giảm nồng độ chất tan nội bào, giảm chênh lệch thế nước.
+4. Kết quả là rễ giảm khả năng hút nước, trong khi lá vẫn thoát hơi nước nên cây mất cân bằng nước và bị héo.
+::
+::method-tab{title="Góc nhìn 2: Kiểm tra từng yếu tố giới hạn và loại trừ"}
+Có thể kiểm tra nhanh bằng cách đối chiếu hai mốc:
+- Nếu chỉ thiếu nguyên liệu nước thì cây ngập úng thừa nước lẽ ra phải tươi hơn, nhưng thực tế cây vẫn héo: đây là biểu hiện kinh điển của **héo sinh lí** (có nước xung quanh nhưng rễ không hút được).
+- Nếu cây thiếu nguyên tố khoáng di động như N, P, K kéo dài trong đất nghèo dinh dưỡng, dấu hiệu nhận ra chậm hơn nhiều và biểu hiện **lá già vàng trước lá non**, khác với héo rũ toàn cây sau 48 giờ do ngạt rễ cấp tính.
+::
+:::
 
-1. Xét dấu hiệu nồng độ $O_2$ tăng từ 21% lên 40%. Ở loài X, cường độ quang hợp giảm 36,4% do enzyme RuBisCO có hoạt tính kép (carboxylase và oxygenase). Khi $O_2$ tăng, phản ứng oxygenase xảy ra mạnh tạo hô hấp sáng tiêu tốn RuBP và thải $CO_2$, chứng tỏ X là thực vật C3.
-2. Ở loài Y, tốc độ quang hợp giữ nguyên $38,0$ dù $O_2$ tăng gấp đôi và đạt $+18,0$ ngay tại $C_i = 50\text{ ppm}$. Nguyên nhân là Y cố định $CO_2$ sơ cấp bằng PEP carboxylase ở tế bào mô giậu (không có hoạt tính oxygenase, ái lực $CO_2$ rất cao) rồi bơm $CO_2$ vào tế bào bao bó mạch nơi đặt RuBisCO, nên không có hô hấp sáng. Do đó Y là thực vật C4.
-3. Khi cắt đột ngột nguồn $CO_2$ ở loài X trong điều kiện vẫn còn ánh sáng, pha sáng vẫn cung cấp ATP và NADPH để chuyển 3-PGA thành G3P và tái tạo RuBP. Vì thiếu $CO_2$ nên RuBP không bị tiêu thụ, kết quả là RuBP tăng đột ngột còn 3-PGA giảm mạnh.
-4. Tính quang hợp thực của loài Y tại $I = 1200$, $C_i = 350\text{ ppm}$. Tốc độ hô hấp tối là $1,5\,\mu\text{mol } CO_2/\text{m}^2.\text{s}$. Tốc độ quang hợp thực bằng $38,0 + 1,5 = 39,5\,\mu\text{mol } CO_2/\text{m}^2.\text{s}$. Trong 1 giờ (3600 giây), tổng lượng $CO_2$ cố định là $39,5 \times 3600 = 142200\,\mu\text{mol} = 0,1422\text{ mol}$. Số mol glucose tạo ra là $0,1422 / 6 = 0,0237\text{ mol}$, tương ứng khối lượng $0,0237 \times 180 = 4,266\text{ g}$.
+::::
 
-- Khi nào dùng. Dùng cho câu hỏi giải thích sâu ở Phần II Đúng/Sai và bài tự luận học sinh giỏi.
-- Ưu điểm. Đảm bảo đúng tuyệt đối ở các mệnh đề bẫy về enzyme, vị trí tế bào và chiều biến thiên chất trung gian.
-- Giới hạn dễ sai. Nếu không phân biệt quang hợp biểu kiến ($+38,0$) với quang hợp thực ($+39,5$), học sinh sẽ tính thiếu $1,5 \times 3600 / 6 \times 180 = 0,162\text{ g}$ glucose.
+::::problem-type-tab{title="Dạng 2: Quang hợp, C3/C4/CAM và biến thiên chất trung gian" badge="3 ví dụ"}
 
-#### Cách 2. Đọc nhanh bảng số liệu và loại trừ theo điểm đặc trưng
+### Hiểu gốc vấn đề
 
-1. Nhìn ngay mốc $C_i = 50\text{ ppm}$. Loài X có trao đổi $CO_2$ thuần bằng $0$, tức điểm bù $CO_2$ bằng 50 ppm (nằm đúng dải 30 đến 70 ppm của C3). Loài Y đã đạt $+18,0$ chứng tỏ điểm bù $CO_2$ nhỏ hơn nhiều so với 50 ppm (dải 0 đến 10 ppm của C4).
-2. Kiểm tra chéo cột nhiệt độ hoặc $O_2$. Loài nào không sụt giảm khi tăng $O_2$ chắc chắn là C4 (hoặc CAM, nhưng CAM đóng khí khổng ban ngày nên không hấp thụ tới $+38,0$ khi có ánh sáng mạnh $I = 1200$). Loại trừ ngay phương án CAM trong 5 giây.
-3. Dùng mẹo dòng chảy cho biến thiên RuBP và 3-PGA. Viết chuỗi $CO_2 + \text{RuBP} \to \text{3-PGA} \to \text{G3P} \to \text{RuBP}$. Cắt đầu vào nào thì chất đứng ngay trước mũi tên bị chặn sẽ ứ đọng (tăng), chất đứng ngay sau mũi tên sẽ cạn (giảm). Cắt $CO_2$ làm ứ RuBP và cạn 3-PGA. Tắt ánh sáng làm thiếu ATP/NADPH ở bước $\text{3-PGA} \to \text{G3P}$ nên ứ 3-PGA và cạn RuBP.
+Đừng chỉ nhớ tên C3, C4, CAM như ba bảng chữ rời rạc. Cả ba nhóm thực vật đều dùng chung **chu trình Calvin** với enzyme **RuBisCO** để biến $CO_2$ thành đường. Điểm khác nhau duy nhất nằm ở cách đối phó với một "tật xấu" của enzyme RuBisCO: khi trời nóng khô, cây đóng bớt khí khổng làm $CO_2$ trong lá tụt xuống còn $O_2$ ứ lại cao, lúc này RuBisCO quay sang bắt nhầm $O_2$ thay vì $CO_2$, gây ra **hô hấp sáng** làm hao phí năng lượng và mất chất hữu cơ.
 
-- Khi nào dùng. Dùng trong phòng thi trắc nghiệm tốc độ cao (Phần I, ĐGNL HSA/V-ACT).
-- Ưu điểm. Chốt đáp án phân loại loài và chiều tăng giảm chất trung gian dưới 20 giây mà không cần diễn giải dài.
-- Giới hạn dễ sai. Dễ nhầm C4 với cây C3 ưa sáng nếu đề chỉ cho dữ liệu ánh sáng mà không cho điểm bù $CO_2$ hay phản ứng với $O_2$.
+- **Thực vật C3** (lúa, khoai, đậu): Chấp nhận chạy thẳng vào chu trình Calvin ở tế bào mô giậu (RuBisCO bắt $CO_2$ vào RuBP 5C tạo 3-PGA 3C). Ở vùng ôn đới mát mẻ thì rất hiệu quả, nhưng khi trời nắng nóng khô thì bị hô hấp sáng làm giảm năng suất.
+- **Thực vật C4** (ngô, mía, cao lương): **Tách phòng làm việc (tách không gian)**. Ở phòng ngoài (tế bào mô giậu), cây đặt một "nhân viên" cực nhạy với $CO_2$ và không bao giờ bắt nhầm $O_2$ là **PEP carboxylase** để gom $CO_2$ thành hợp chất 4C (OAA rồi malate), sau đó bơm sang phòng kín bên trong (tế bào bao bó mạch) giải phóng nồng độ $CO_2$ thật đậm đặc cho RuBisCO làm việc. Nhờ vậy C4 hầu như không có hô hấp sáng.
+- **Thực vật CAM** (xương rồng, dứa, thanh long): **Tách giờ làm việc (tách thời gian)**. Ban đêm trời mát, cây mới mở khí khổng lấy $CO_2$, dùng PEP carboxylase tích trữ thành malic acid trong không bào (nên độ pH dịch tế bào ban đêm giảm xuống rõ rệt). Ban ngày trời nắng gắt, cây đóng kín khí khổng chống mất nước rồi từ từ xả $CO_2$ từ malic acid ra cho pha sáng và chu trình Calvin hoạt động.
 
-#### Cách 3. Mô hình cân bằng dòng carbon định lượng và kiểm chứng biên
+Còn khi gặp bài toán cắt nguồn $CO_2$ hay tắt ánh sáng, hãy hình dung chu trình Calvin như một **băng chuyền tròn**:
+$$CO_2 + \text{RuBP} \xrightarrow{(1)} \text{3-PGA} \xrightarrow{(2)\text{ cần ATP, NADPH}} \text{G3P} \xrightarrow{(3)} \text{RuBP}$$
+Cắt nguồn ở chặng nào thì chất đứng ngay trước chỗ tắc sẽ **ứ lại (tăng)**, còn chất đứng ngay sau chỗ tắc sẽ **cạn đi (giảm)**.
 
-1. Thiết lập phương trình cân bằng trao đổi khí thuần $A_{\text{net}} = A_{\text{gross}} - R_d - R_p$, trong đó $A_{\text{gross}}$ là tổng đồng hóa $CO_2$, $R_d$ là hô hấp tối (ti thể), $R_p$ là hô hấp sáng.
-2. Tại $I = 0$, $A_{\text{gross}} = 0$ và $R_p = 0$, suy ra $A_{\text{net}} = -R_d$. Từ bảng đọc ngay $R_d(X) = 2,0$ và $R_d(Y) = 1,5$.
-3. Khi tăng $O_2$ lên 40%, ở loài X lượng sụt giảm $22,0 - 14,0 = 8,0\,\mu\text{mol}/\text{m}^2.\text{s}$ chính là phần tăng thêm của $R_p$ (hô hấp sáng) kết hợp giảm $A_{\text{gross}}$ do cạnh tranh vị trí hoạt động của RuBisCO. Ở loài Y, $\Delta A_{\text{net}} = 0$ suy ra $R_p \approx 0$.
-4. Kiểm chứng đơn vị trước khi điền đáp án Phần III Trả lời ngắn. Đổi $\mu\text{mol}$ sang $\text{mol}$ nhân $10^{-6}$, nhân 3600 giây, chia hệ số tỉ lượng 6 của glucose, nhân $M = 180\text{ g/mol}$. Rút gọn nhanh thành hệ số chuyển đổi $1\,\mu\text{mol } CO_2/\text{m}^2.\text{s}$ duy trì trong 1 giờ tương đương $0,108\text{ g glucose}/\text{m}^2.\text{giờ}$. Nhân thử $39,5 \times 0,108 = 4,266\text{ g}$, khớp chính xác kết quả Cách 1.
+#### Ví dụ 1 (Khởi động - Dễ)
 
-- Khi nào dùng. Dùng cho các câu tính toán Phần III Trả lời ngắn và bài có bảng dữ liệu nhiều mốc ánh sáng, độ ẩm, $O_2$.
-- Ưu điểm. Tách bạch rõ $A_{\text{net}}$ (quang hợp biểu kiến) với $A_{\text{gross}}$ (quang hợp thực) và chống sai sót quy đổi đơn vị $\mu\text{mol}$ sang gam.
-- Giới hạn dễ sai. Một số đề nâng cao giả định hô hấp tối giảm nhẹ ngoài sáng (hiệu ứng Kok); học sinh cần đọc kỹ chú thích đề có giả định $R_d$ không đổi ngoài sáng hay không.
+**Bài toán.** Trong thí nghiệm quang hợp của Engelmann và thí nghiệm dùng đồng vị phóng xạ $^{18}O$, người ta cho một chậu cây thủy sinh tiếp xúc với nước đánh dấu $H_2^{18}O$ và khí $CO_2$ bình thường ($C^{16}O_2$). Hãy xác định đồng vị $^{18}O$ sẽ thoát ra ở dạng khí $O_2$ hay nằm trong phân tử đường glucose tạo thành?
 
-## 4. Các bẫy đề thi kinh điển
+:::step-walkthrough
+::step{number="1" title="Xác định vị trí xảy ra sự tách nguyên tử oxygen từ nước"}
+Ở pha sáng trên màng thylakoid, năng lượng ánh sáng thực hiện quang phân li nước: $2H_2O \rightarrow 4H^+ + 4e^- + O_2$. Toàn bộ khí $O_2$ bay ra đều bắt nguồn từ phân tử nước.
+::
+::step{number="2" title="Đối chiếu với đường đi của nguyên tử oxygen trong $CO_2$"}
+Khí $CO_2$ đi vào pha tối (chu trình Calvin) để tạo khung carbon và oxygen cho đường glucose ($C_6H_{12}O_6$) và một phần nước tạo mới. Vì vậy khí thoát ra là $^{18}O_2$, còn đường glucose chỉ chứa đồng vị bình thường $^{16}O$.
+::
+:::
 
-Các bẫy dưới đây xuất hiện liên tục trong đề thi minh họa và đề chính thức THPT 2025 (đặc biệt ở Phần II Đúng/Sai và Phần III Trả lời ngắn).
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-| STT | Bẫy đề thi | Nhận định sai phổ biến của học sinh | Sự thật sinh học chính xác |
-| --- | --- | --- | --- |
-| 1 | Nhầm lẫn quang hợp thực và quang hợp biểu kiến trong bài toán tính chất hữu cơ (Phần III) | Lấy trực tiếp giá trị đo được trên máy đo trao đổi khí ngoài sáng ($A_{\text{net}}$) để tính tổng lượng glucose lục lạp đã tạo ra | Lượng $CO_2$ đo ngoài sáng là quang hợp biểu kiến ($A_{\text{net}} = QH_{\text{thực}} - HH$). Muốn tính lượng glucose lục lạp tổng hợp phải cộng thêm lượng $CO_2$ hô hấp trong tối; muốn tính chất khô tích lũy ròng mới dùng $A_{\text{net}}$. |
-| 2 | Đánh đồng chất hữu cơ vận chuyển trong mạch gỗ và mạch rây (Phần II Đúng/Sai) | Khẳng định mạch gỗ chỉ chứa nước và ion khoáng, tuyệt đối không chứa chất hữu cơ | Thành phần chính của dịch mạch gỗ là nước và ion khoáng, nhưng vẫn có một lượng nhỏ chất hữu cơ được tổng hợp ở rễ (amino acid, hormone cytokinin, alkaloid). |
-| 3 | Bẫy nguồn gốc khí $O_2$ và vai trò của pha sáng với chu trình Calvin | Nghĩ rằng $O_2$ sinh ra từ $CO_2$, hoặc chu trình Calvin chỉ xảy ra vào ban đêm | Toàn bộ $O_2$ sinh ra từ quang phân li nước. Chu trình Calvin không cần ánh sáng trực tiếp nhưng cần ATP và NADPH từ pha sáng, nên ở cây C3 và C4 chu trình Calvin xảy ra ban ngày; riêng cây CAM cố định $CO_2$ ban đêm nhưng chu trình Calvin vẫn diễn ra ban ngày. |
-| 4 | Nhầm điểm bù ánh sáng với cường độ hô hấp bằng 0 | Cho rằng tại điểm bù ánh sáng thì cây ngừng hô hấp hoặc ngừng quang hợp | Tại điểm bù ánh sáng, cường độ quang hợp bằng cường độ hô hấp ($QH = HH > 0$), nên lượng $CO_2$ trao đổi thuần bằng 0 chứ cả hai quá trình vẫn đang diễn ra. |
-| 5 | Bẫy vai trò của đai Caspary trong con đường gian bào | Nghĩ rằng đai Caspary hoàn toàn ngăn không cho nước đi vào mạch gỗ | Đai Caspary chỉ chặn dòng đi tự do trong gian bào và vách tế bào nội bì, ép nước và ion khoáng phải đi xuyên qua màng sinh chất của tế bào nội bì để kiểm soát tốc độ và chọn lọc ion. |
-| 6 | Bẫy bảo quản nông sản bằng cách rút hết $O_2$ xuống 0% | Chọn phương án hạ nồng độ $O_2$ xuống 0% để giảm hoàn toàn hô hấp khi bảo quản rau quả tươi | Khi $O_2$ hạ quá thấp (dưới ngưỡng 2% đến 3%), tế bào chuyển sang lên men tạo ethanol và lactic acid gây thối nhũn, biến mùi và làm chết phôi hạt giống. |
-| 7 | Bẫy tác động của việc cắt đột ngột ánh sáng vs cắt $CO_2$ lên RuBP và 3-PGA | Nhớ máy móc rằng thiếu nhân tố quang hợp thì cả RuBP và 3-PGA đều giảm | Hai chất thay đổi ngược chiều nhau. Tắt ánh sáng làm 3-PGA tăng và RuBP giảm; cắt $CO_2$ làm RuBP tăng và 3-PGA giảm. |
-| 8 | Bẫy thực hành đo hô hấp bằng ống mao dẫn có KOH | Nghĩ giọt nước màu đứng yên vì hạt hút $O_2$ bao nhiêu thì thải $CO_2$ bấy nhiêu | Khi có KOH trong bình, toàn bộ $CO_2$ thải ra bị hấp thụ hết nên áp suất trong bình giảm đúng bằng lượng $O_2$ tiêu thụ, kéo giọt nước màu dịch mạnh về phía bình chứa hạt. Chỉ khi không có KOH và cơ chất là carbohydrate ($RQ = 1$) thì giọt nước mới đứng yên. |
+**Bài toán.** Một cây C3 đang quang hợp ổn định dưới ánh sáng mạnh và đủ $CO_2$. Đột ngột người ta đóng van cấp $CO_2$ vào buồng thí nghiệm (vẫn giữ nguyên đèn chiếu sáng). Hãy dự đoán nồng độ RuBP và 3-PGA trong chất nền lục lạp thay đổi theo chiều nào ngay sau vài giây đầu?
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+:::step-walkthrough
+::step{number="1" title="Tìm đúng mắt xích bị nghẽn trên băng chuyền Calvin"}
+Đèn vẫn bật nghĩa là pha sáng vẫn tạo đủ ATP và NADPH bình thường. Khi khóa $CO_2$, phản ứng (1) kết hợp $CO_2$ với RuBP tạo 3-PGA bị dừng lại.
+::
+::step{number="2" title="Suy ra chất bị ứ đọng và chất bị cạn kiệt"}
+- RuBP không được dùng để gắn $CO_2$, trong khi lượng 3-PGA sẵn có vẫn được ATP và NADPH chuyển tiếp thành G3P rồi tái tạo thêm RuBP, nên **nồng độ RuBP tăng lên**.
+- Ngược lại, 3-PGA không được sinh thêm nhưng vẫn bị tiêu thụ tiếp, nên **nồng độ 3-PGA giảm mạnh**.
+::
+:::
 
-Để học sinh không bị quá tải bởi hàng chục chi tiết rời rạc, mỗi bài học trong Chương 1 trên Ahademy nên tổ chức theo đúng 5 lớp cấu trúc sau.
+::spoiler{title="Tự kiểm tra nhanh: Nếu giữ nguyên $CO_2$ nhưng tắt đột ngột đèn chiếu sáng thì sao?"}
+Khi tắt đèn, pha sáng dừng, nguồn ATP và NADPH cạn nhanh. Chặng (2) chuyển 3-PGA thành G3P bị nghẽn lại. Kết quả đảo ngược hoàn toàn: **3-PGA ứ đọng tăng lên**, còn **RuBP không được tái tạo nên giảm xuống**.
+::
 
-1. **Khung câu hỏi thực tiễn và dự đoán (Predict trước khi đọc).** Mở đầu bằng một hiện tượng đo được (ví dụ ảnh lá mía và lá lúa cùng trồng dưới nắng 38 độ C, hoặc đồ thị giọt nước màu trong thí nghiệm hạt nảy mầm) kèm một câu hỏi dự đoán 3 lựa chọn. Học sinh chọn xong mới mở phần giải thích cơ chế.
-2. **Sơ đồ không gian hai ngăn có nhãn định vị.** Mọi quá trình trong chương này đều phụ thuộc vị trí giải phẫu. Bài nước và khoáng bắt buộc vẽ lát cắt ngang rễ (lông hút, vỏ, nội bì có đai Caspary, trung trụ, mạch gỗ). Bài quang hợp bắt buộc đặt song song hai khung tế bào mô giậu và bao bó mạch cho C4, cùng khung đêm và ngày cho CAM.
-3. **Bảng đối chiếu quy luật đa điều kiện.** Thay vì viết đoạn văn dài so sánh C3, C4, CAM hay mạch gỗ và mạch rây, trình bày bằng bảng GFM tối đa 5 cột và luôn giữ một cột cho "Hệ quả khi môi trường biến đổi" (ví dụ tăng nhiệt độ lên 38 độ C hoặc hạn hán).
-4. **Chuỗi phân tích đồ thị 4 bước (Đọc trục, Tìm mốc 0, So điểm uốn, Khớp cơ chế).** Luôn đặt ngay dưới mọi đồ thị quang hợp một khung hướng dẫn đọc đồ thị từng bước thay vì chỉ ghi đáp án đúng.
-5. **Khối luyện tập xoay ngược biến số (Backward Stepper).** Với các bài tập biến thiên RuBP/3-PGA, đóng mở khí khổng và tính toán $QH_{\text{thực}}$, thiết kế từng bước đảo điều kiện (ví dụ vừa hỏi cắt $CO_2$, bước tiếp theo hỏi ngay tắt ánh sáng, bước cuối hỏi tăng $O_2$) kèm `resetKey` riêng cho từng câu để học sinh không học thuộc lòng.
+#### Ví dụ 3 (Thử thách - Khó)
 
-## 6. Các khối Markdown Render cần hỗ trợ
+**Bài toán (Phân tích số liệu thực nghiệm chuẩn THPT 2025 Phần II).** Một phòng thí nghiệm theo dõi dịch không bào lá và tốc độ hấp thụ $CO_2$ của hai loài cây A và B trong một ngày nắng nóng (nhiệt độ ban ngày $37^\circ\text{C}$, ban đêm $24^\circ\text{C}$). Kết quả ghi nhận như sau:
+- Ở loài A, độ pH dịch không bào lá ban đêm giảm từ $6{,}2$ xuống $3{,}8$, ban ngày tăng dần trở lại $6{,}2$; khí khổng đóng gần như hoàn toàn từ 9 giờ sáng đến 16 giờ chiều.
+- Ở loài B, độ pH dịch không bào hầu như không đổi; khi tăng nồng độ $O_2$ không khí từ $21\%$ lên $40\%$ ở cường độ sáng mạnh, tốc độ cố định $CO_2$ của loài B giữ nguyên không giảm.
 
-### Những khối đã có sẵn trong Ahademy và giới hạn thực tế
+Hãy xác định nhóm thực vật của A và B, và giải thích vì sao loài A vẫn có tinh bột mới tạo thành vào buổi trưa dù khí khổng đóng kín.
 
-- **Bảng GFM và Alert Callouts (`ComarkMarkdownRenderer.tsx`).** Đáp ứng tốt bảng so sánh C3/C4/CAM, bảng nguyên tố khoáng thiết yếu, và 5 callout (`tip`, `note`, `important`, `warning`, `caution`) để nhấn mạnh bẫy quang hợp thực vs biểu kiến.
-- **Custom LaTeX parser (`StemMarkdownRenderer.tsx`).** Hiển thị tốt các công thức cơ bản như $Q_{\text{thực}} = Q_{\text{biểu kiến}} + HH$, chỉ số ion $NO_3^-$, $NH_4^+$, $K^+$, nhưng thiếu gói hóa sinh `\ce{...}` và thiếu mũi tên phản ứng có điều kiện xúc tác trên dưới (`\xrightarrow[\text{diệp lục}]{\text{ánh sáng}}`).
-- **`chem-2d` (`stem-blocks.ts`).** Vẽ tốt cấu trúc 2D từ SMILES cho glucose, pyruvate, ethanol, lactic acid và malic acid.
-- **`LogicTileSorterManipulative` và `BalanceScaleManipulative` (`interactive-lab.ts`).** Dùng ngay được cho bài phân loại đặc điểm C3/C4/CAM, phân loại mạch gỗ/mạch rây, và bài tập cân bằng lượng nước hút vào với lượng nước thoát ra.
-- **Giới hạn của `bio-diagram` hiện tại.** Trong `StemMarkdownRenderer.tsx` (dòng 2663 đến 2780), `diagramKind: "pathway"` chỉ vẽ được một chuỗi thẳng tối đa 4 ô chữ nhật ngang trong `viewBox 320x120`. Nó chỉ tạm dùng cho chuỗi 4 bước đơn giản như con đường khử đạm $NO_3^- \to NO_2^- \to NH_4^+ \to \text{Amino acid}$, hoàn toàn không vẽ được chu trình Calvin, không vẽ được 2 tế bào C4, không vẽ được hai đường apoplast và symplast gặp đai Caspary.
-- **Giới hạn của `math-2d` và `ParameterSandboxManipulative`.** `math-2d` chỉ vẽ hàm tường minh $f(x)$ không có đơn vị trục và điểm chú thích sinh lí; `ParameterSandboxManipulative` bị khóa công thức tuyến tính `output = value * multiplier` nên không mô phỏng được đường cong quang hợp bão hòa theo ánh sáng hoặc $CO_2$.
+:::method-compare
+::method-tab{title="Góc nhìn 1: Phân tích cơ chế thích nghi từng loài"}
+- **Loài A là thực vật CAM:** Ban đêm khí khổng mở lấy $CO_2$ cố định thành malic acid tích trong không bào nên pH dịch không bào hạ mạnh xuống $3{,}8$. Ban ngày đóng kín khí khổng chống mất nước nhưng ánh sáng vẫn chạy pha sáng tạo ATP và NADPH; đồng thời malic acid từ không bào được xả ra giải phóng $CO_2$ ngay bên trong lá để chạy chu trình Calvin tạo tinh bột vào buổi trưa, kéo pH tăng về $6{,}2$.
+- **Loài B là thực vật C4:** Vì tốc độ cố định $CO_2$ không hề sụt giảm khi tăng $O_2$ lên $40\%$ (tức không xảy ra hô hấp sáng cạnh tranh với RuBisCO) và pH không bào không biến động ngày đêm như CAM, nên B tách bước cố định $CO_2$ sơ cấp bằng PEP carboxylase ở mô giậu và chạy Calvin ở bao bó mạch.
+::
+::method-tab{title="Góc nhìn 2: Phân tách nhanh theo hai trục Không gian và Thời gian"}
+Khi đọc bảng thí nghiệm C3, C4, CAM, em chỉ cần kiểm tra đúng hai câu hỏi loại trừ:
+1. **Có biến động axit/pH ngày đêm và đóng khí khổng ban ngày không?** Có $\rightarrow$ chốt ngay **CAM** (tách thời gian).
+2. **Nếu không phải CAM, tăng $O_2$ hoặc tăng nhiệt lên $37^\circ\text{C}$ có làm sụt mạnh quang hợp không?** Không sụt $\rightarrow$ chốt **C4** (tách không gian, không có hô hấp sáng). Nếu sụt mạnh $\rightarrow$ **C3**.
+::
+:::
 
-### Những khối cần xây mới hoặc nâng cấp
+::::
+
+::::problem-type-tab{title="Dạng 3: Đọc đồ thị sinh lí và tính toán quang hợp thực" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đồ thị quang hợp hay làm học sinh mất điểm chỉ vì không phân biệt hai khái niệm giống như **tiền lương gộp (tổng thu nhập)** và **tiền còn lại sau khi trừ chi phí sinh hoạt**:
+
+- Trong lá cây, lúc nào ti thể cũng tiêu xài một phần $CO_2$ qua **hô hấp ($HH$)** để duy trì sự sống.
+- Máy đo trao đổi khí đặt quanh chiếc lá chỉ đo được phần chênh lệch đi ra hoặc đi vào chiếc lá, gọi là **quang hợp biểu kiến ($QH_{\text{biểu kiến}}$ hay $A_{\text{net}}$)**:
+  $$QH_{\text{biểu kiến}} = QH_{\text{thực}} - HH \quad \Rightarrow \quad QH_{\text{thực}} = QH_{\text{biểu kiến}} + HH.$$
+- Khi tắt đèn hoàn toàn (cường độ ánh sáng $I = 0$), quang hợp bằng $0$ nên máy đo thấy lá chỉ thải $CO_2$ ra ngoài. Độ lớn của số âm đó chính là **cường độ hô hấp ($HH$)**.
+- Khi tăng sáng tới điểm đường cong cắt trục hoành ($QH_{\text{biểu kiến}} = 0$), đó là **điểm bù ánh sáng**: lúc này không phải cây ngừng quang hợp hay ngừng hô hấp, mà là lượng $CO_2$ lục lạp hút vào vừa bằng đúng lượng $CO_2$ ti thể thải ra ($QH_{\text{thực}} = HH$).
+- Theo phương trình chuẩn $6CO_2 + 12H_2O \rightarrow C_6H_{12}O_6 + 6O_2 + 6H_2O$, cứ cố định $6\text{ mol } CO_2$ tạo ra $1\text{ mol}$ glucose ($180\text{ g}$). Muốn tính **tổng lượng glucose lục lạp đã tạo ra**, phải dùng **$QH_{\text{thực}}$**; còn tính **lượng chất khô tích lũy ròng còn lại**, mới dùng **$QH_{\text{biểu kiến}}$**.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Khi đo trao đổi khí ở một lá cây trong buồng tối ($I = 0$), máy ghi nhận lá thải ra $2{,}0\,\mu\text{mol } CO_2/\text{m}^2.\text{s}$ (tức tốc độ hấp thụ $CO_2$ thuần là $-2{,}0$). Khi bật đèn đạt cường độ sáng $I = 1000\,\mu\text{mol photon}/\text{m}^2.\text{s}$, tốc độ hấp thụ $CO_2$ thuần đo được là $+18{,}0\,\mu\text{mol } CO_2/\text{m}^2.\text{s}$. Biết cường độ hô hấp không đổi ngoài sáng, hãy tính cường độ quang hợp thực của lá cây ở mức sáng này.
+
+:::step-walkthrough
+::step{number="1" title="Xác định cường độ hô hấp và quang hợp biểu kiến"}
+Từ số đo trong tối khi quang hợp bằng $0$, ta đọc được cường độ hô hấp $HH = 2{,}0\,\mu\text{mol } CO_2/\text{m}^2.\text{s}$. Ở mức sáng $I = 1000$, số đo trên máy chính là quang hợp biểu kiến $QH_{\text{biểu kiến}} = 18{,}0\,\mu\text{mol } CO_2/\text{m}^2.\text{s}$.
+::
+::step{number="2" title="Cộng bù phần đã tiêu dùng cho hô hấp"}
+Lục lạp thực tế phải sản xuất đủ lượng để bù cho $2{,}0$ đơn vị hô hấp xài mất và còn dư ra $18{,}0$ đơn vị hấp thụ từ ngoài vào:
+$$QH_{\text{thực}} = 18{,}0 + 2{,}0 = 20{,}0\,\mu\text{mol } CO_2/\text{m}^2.\text{s}.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trên cùng một hệ trục tọa độ có trục hoành là nồng độ $CO_2$ nội bào ($C_i$, đơn vị ppm) và trục tung là tốc độ hấp thụ $CO_2$ thuần ($\mu\text{mol } CO_2/\text{m}^2.\text{s}$), hai đường cong của loài X và loài Y có các mốc sau:
+- Tại $C_i = 0$ (trong điều kiện chiếu sáng bão hòa, bỏ qua sai số nhỏ): đường X có điểm bù $CO_2$ tại $50\text{ ppm}$ và đạt đỉnh $+22{,}0$ ở $350\text{ ppm}$; đường Y có điểm bù $CO_2$ tại $8\text{ ppm}$ và đạt đỉnh $+38{,}0$ ở $350\text{ ppm}$.
+Hãy cho biết loài nào là cây C3, loài nào là cây C4, và nếu nồng độ $CO_2$ trong phòng thí nghiệm giảm xuống còn $40\text{ ppm}$ thì mỗi loài đang lời hay lỗ chất hữu cơ?
+
+:::step-walkthrough
+::step{number="1" title="Dựa vào điểm bù $CO_2$ để phân loại C3 và C4"}
+Cây C4 có enzyme PEP carboxylase ái lực cực cao với $CO_2$ và không có hô hấp sáng nên chỉ cần nồng độ $CO_2$ rất thấp ($0$ đến $10\text{ ppm}$) đã đủ bù hô hấp. Cây C3 dùng RuBisCO và có hô hấp sáng nên điểm bù $CO_2$ cao hơn hẳn ($30$ đến $70\text{ ppm}$). Vậy **Y là cây C4**, **X là cây C3**.
+::
+::step{number="2" title="Đánh giá trạng thái lời hay lỗ chất hữu cơ tại mốc $40\text{ ppm}$"}
+Tại $C_i = 40\text{ ppm}$:
+- Với loài Y (điểm bù $8\text{ ppm} < 40\text{ ppm}$), quang hợp biểu kiến mang dấu dương ($QH_{\text{thực}} > HH$), cây đang **tích lũy thêm chất hữu cơ**.
+- Với loài X (điểm bù $50\text{ ppm} > 40\text{ ppm}$), đường cong nằm dưới trục hoành ($QH_{\text{biểu kiến}} < 0$, tức $QH_{\text{thực}} < HH$), cây bị **hao hụt chất hữu cơ**.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: So sánh cây ưa sáng và cây ưa bóng trên đồ thị ánh sáng"}
+Nếu hai cây cùng là C3 nhưng một cây ưa sáng và một cây ưa bóng (cây sống dưới tán rừng): cây ưa bóng tiết kiệm năng lượng tốt hơn nên có **hô hấp tối nhỏ hơn**, **điểm bù ánh sáng thấp hơn** và **điểm bão hòa ánh sáng cũng thấp hơn** so với cây ưa sáng.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Tính định lượng chuẩn THPT 2025 Phần III).** Một loài cây trồng có tốc độ hô hấp trong tối không đổi là $1{,}5\,\mu\text{mol } CO_2/\text{m}^2.\text{s}$. Khi chiếu sáng ở cường độ $I = 1200\,\mu\text{mol photon}/\text{m}^2.\text{s}$ và $C_i = 350\text{ ppm}$, tốc độ hấp thụ $CO_2$ thuần đo được là $+38{,}0\,\mu\text{mol } CO_2/\text{m}^2.\text{s}$. Tính khối lượng glucose (theo đơn vị gam) do quá trình **quang hợp thực** tạo ra trên $1\,\text{m}^2$ diện tích lá trong $1$ giờ ở điều kiện trên (làm tròn đến 2 chữ số thập phân).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính từng bước qua số mol $CO_2$"}
+1. Tính cường độ quang hợp thực:
+   $$QH_{\text{thực}} = 38{,}0 + 1{,}5 = 39{,}5\,\mu\text{mol } CO_2/\text{m}^2.\text{s}.$$
+2. Đổi tổng lượng $CO_2$ cố định trên $1\,\text{m}^2$ trong $1$ giờ ($3600\text{ s}$):
+   $$n_{CO_2} = 39{,}5 \times 10^{-6} \times 3600 = 0{,}1422\text{ mol}.$$
+3. Theo phương trình $6CO_2 + 12H_2O \rightarrow C_6H_{12}O_6 + 6O_2 + 6H_2O$, số mol glucose tạo thành là:
+   $$n_{\text{glucose}} = \frac{0{,}1422}{6} = 0{,}0237\text{ mol}.$$
+4. Khối lượng glucose tạo thành ($M = 180\text{ g/mol}$):
+   $$m_{\text{glucose}} = 0{,}0237 \times 180 = 4{,}266\text{ g} \approx 4{,}27\text{ g}.$$
+::
+::method-tab{title="Góc nhìn 2: Kiểm chứng nhanh bằng hệ số quy đổi đơn vị"}
+Để không bị nhầm đổi $\mu\text{mol}$ sang $\text{mol}$ trong phòng thi, em kiểm tra nhanh bằng hệ số rút gọn cho $1\text{ giờ}$ trên $1\,\text{m}^2$:
+- Cứ $1\,\mu\text{mol } CO_2/\text{m}^2.\text{s}$ duy trì trong $3600\text{ s}$ tương ứng với khối lượng glucose:
+  $$\frac{10^{-6} \times 3600}{6} \times 180 = 0{,}108\text{ g glucose/m}^2.\text{giờ}.$$
+- Nhân thẳng tốc độ quang hợp thực $39{,}5$ với $0{,}108$:
+  $$39{,}5 \times 0{,}108 = 4{,}266\text{ g} \approx 4{,}27\text{ g}.$$
+Hai cách khớp hoàn toàn, và chú ý nếu đề hỏi **lượng glucose tích lũy ròng** thì mới thay $39{,}5$ bằng $38{,}0$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Hô hấp thực vật, thí nghiệm đo hô hấp và bảo quản nông sản" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Nếu quang hợp là cách cây tích tiền vào tài khoản (glucose), thì hô hấp tế bào là cách rút tiền ra đổi thành đồng tiền tiêu được ngay ở mọi tế bào (**ATP**), đồng thời tạo ra các bộ khung carbon trung gian để tổng hợp amino acid, lipid, sắc tố.
+
+Trong bài tập Phần I và Phần II, em chỉ cần giữ chắc hai trục cốt lõi:
+1. **Khi có $O_2$ (hô hấp hiếu khí):** $1$ phân tử glucose đi qua Đường phân (tế bào chất, tạo $2$ ATP, $2$ NADH, $2$ pyruvate) $\rightarrow$ Oxi hóa pyruvate và Chu trình Krebs (chất nền ti thể, thêm $2$ ATP, $8$ NADH, $2$ $\text{FADH}_2$) $\rightarrow$ Chuỗi truyền electron (màng trong ti thể, thêm $26$ đến $28$ ATP). Tổng cộng thu được **$30$ đến $32$ ATP**. Khi thiếu $O_2$, tế bào buộc phải lên men tạo ethanol hoặc lactic acid chỉ thu được **$2$ ATP**, vừa lãng phí đường vừa sinh chất độc cho hạt và rễ.
+2. **Thí nghiệm đo hô hấp bằng bình kín có cốc KOH:** Hạt nảy mầm vừa **hút $O_2$**, vừa **thải $CO_2$**. Nếu bình không có chất hấp thụ, khi hạt đốt tinh bột (hệ số hô hấp $RQ = CO_2 / O_2 = 1$), hút vào $1$ lít $O_2$ lại nhả ra đúng $1$ lít $CO_2$ nên thể tích khí trong bình không đổi, giọt nước màu đứng yên. Nhưng khi đặt vào bình một cốc **KOH hoặc NaOH**, toàn bộ $CO_2$ vừa thải ra bị hóa chất hút sạch ngay lập tức, nên áp suất bình sụt giảm đúng bằng lượng $O_2$ hạt đã hít vào, kéo giọt nước màu dịch mạnh về phía bình chứa hạt.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Một kho nông sản muốn bảo quản $10$ tấn thóc giống để gieo trồng cho vụ sau. Có hai phương án được đề xuất:
+- Phương án 1: Phơi thóc đạt độ ẩm $11\%$, đóng bao kín đặt ở kho thoáng mát.
+- Phương án 2: Sấy thật khô ở $75^\circ\text{C}$ trong 5 giờ để giảm độ ẩm xuống $2\%$, rồi rút toàn bộ khí $O_2$ trong kho xuống $0\%$.
+Phương án nào đúng kỹ thuật bảo quản hạt giống? Giải thích vì sao phương án kia làm hỏng hạt giống.
+
+:::step-walkthrough
+::step{number="1" title="Kiểm tra điều kiện sống tối thiểu của phôi hạt giống"}
+Hạt giống cần giữ cho phôi sống ở trạng thái ngủ nghỉ với cường độ hô hấp cực nhỏ, không được giết chết phôi. Phơi khô về độ ẩm chuẩn $10\%$ đến $13\%$ làm nước tự do trong hạt giảm mạnh, enzyme hô hấp hoạt động rất yếu nhưng phôi vẫn sống.
+::
+::step{number="2" title="Chỉ ra hai lỗi chí mạng ở Phương án 2"}
+Sấy ở $75^\circ\text{C}$ làm biến tính protein và giết chết phôi hạt, khiến hạt không thể nảy mầm được nữa. Đồng thời rút $O_2$ xuống $0\%$ ép các tế bào sống sót chuyển sang lên men tạo rượu ethanol gây độc và thối hạt. Vậy **Phương án 1 đúng**.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trong bài thực hành chứng minh hô hấp ở hạt đậu xanh đang nảy mầm, học sinh lắp 3 bình kín giống hệt nhau nối với ống mao dẫn có giọt nước màu ở vạch số $0$:
+- Bình A chứa $50\text{ g}$ hạt nảy mầm và một cốc dung dịch KOH $10\%$.
+- Bình B chứa $50\text{ g}$ hạt nảy mầm cùng loại nhưng không có cốc KOH (thay bằng cốc nước cất cùng thể tích).
+- Bình C chứa $50\text{ g}$ hạt đậu xanh đã luộc chín để nguội và một cốc dung dịch KOH $10\%$.
+Sau 30 phút ở nhiệt độ phòng ổn định, giọt nước màu ở từng bình dịch chuyển như thế nào? Tại sao phải bố trí thêm Bình C?
+
+:::step-walkthrough
+::step{number="1" title="Theo dõi sự dịch chuyển giọt nước màu ở Bình A và Bình B"}
+- Ở Bình A, hạt hô hấp hút $O_2$ và thải $CO_2$. Toàn bộ $CO_2$ bị cốc KOH hấp thụ mất nên lượng khí trong bình giảm đi, kéo giọt nước màu **dịch chuyển về phía bình chứa hạt**.
+- Ở Bình B, hạt nảy mầm giàu tinh bột có hệ số hô hấp $RQ \approx 1$ (lượng $O_2$ lấy vào xấp xỉ lượng $CO_2$ thải ra), nước cất không hấp thụ hết $CO_2$ nên áp suất gần như cân bằng, giọt nước màu **hầu như đứng yên** (hoặc dịch chuyển rất ít).
+::
+::step{number="2" title="Vai trò mẫu đối chứng của Bình C"}
+Hạt luộc chín ở Bình C đã chết nên không hô hấp. Bình C làm **mẫu đối chứng** để loại trừ sai số do thay đổi nhiệt độ hay áp suất khí quyển bên ngoài làm không khí tự giãn nở hay co lại trong suốt 30 phút đo.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu thay hạt đậu (giàu tinh bột) ở Bình B bằng hạt hướng dương (giàu lipid, $RQ < 1$) thì sao?"}
+Lipid nghèo oxygen hơn carbohydrate, nên khi hô hấp hạt giàu dầu cần hút nhiều $O_2$ hơn lượng $CO_2$ thải ra ($V_{O_2} > V_{CO_2}$, $RQ \approx 0{,}7$). Vì vậy ngay cả ở Bình B không có KOH, tổng thể tích khí vẫn giảm dần và giọt nước màu vẫn dịch nhẹ về phía bình chứa hạt hướng dương.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Tính toán ATP chuẩn THPT 2025 Phần III).** Một mô thực vật sử dụng hết $10$ phân tử glucose cho quá trình hô hấp. Trong điều kiện thiếu khí một phần, có $60\%$ số phân tử glucose đi theo con đường hô hấp hiếu khí (giả sử $1$ glucose tạo $32$ ATP), phần còn lại bị lên men thành ethanol. Hãy tính tổng số phân tử ATP mô thực vật này thu được và lượng khí $CO_2$ giải phóng ra (tính theo số phân tử).
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tách riêng hai luồng chuyển hóa"}
+1. Phân chia $10$ phân tử glucose ban đầu:
+   - Số phân tử hô hấp hiếu khí: $10 \times 60\% = 6$ phân tử.
+   - Số phân tử lên men ethanol: $10 - 6 = 4$ phân tử.
+2. Tính số phân tử ATP thu được:
+   - Từ $6$ glucose hiếu khí: $6 \times 32 = 192$ ATP.
+   - Từ $4$ glucose lên men (mỗi phân tử chỉ tạo $2$ ATP ở đường phân): $4 \times 2 = 8$ ATP.
+   - Tổng cộng thu được: $192 + 8 = 200$ ATP.
+3. Tính tổng số phân tử $CO_2$ giải phóng:
+   - Phương trình hiếu khí: $1\text{ C}_6\text{H}_{12}\text{O}_6 + 6\text{O}_2 \rightarrow 6\text{CO}_2 + 6\text{H}_2\text{O}$ $\Rightarrow$ $6 \times 6 = 36$ phân tử $CO_2$.
+   - Phương trình lên men rượu: $1\text{ C}_6\text{H}_{12}\text{O}_6 \rightarrow 2\text{C}_2\text{H}_5\text{OH} + 2\text{CO}_2$ $\Rightarrow$ $4 \times 2 = 8$ phân tử $CO_2$.
+   - Tổng số $CO_2$ giải phóng: $36 + 8 = 44$ phân tử.
+::
+::method-tab{title="Góc nhìn 2: Kiểm chứng nhanh bằng độ chênh lệch ATP và loại lên men"}
+Để rà soát nhanh tránh mất điểm ở câu Trả lời ngắn:
+- Mọi phân tử glucose đều đi qua bước Đường phân ($2$ ATP), nên $10$ phân tử chắc chắn có $10 \times 2 = 20$ ATP nền. Phần chênh thêm $30$ ATP chỉ có ở $6$ phân tử đi vào ti thể: $20 + 6 \times 30 = 200$ ATP.
+- Chú ý kiểm tra kỹ đề ghi **lên men ethanol** hay **lên men lactic**: lên men ethanol thải $2\text{ CO}_2$ mỗi glucose, còn lên men lactic ($C_6H_{12}O_6 \rightarrow 2 C_3H_6O_3$) **không thải phân tử $CO_2$ nào**.
+::
+:::
+
+::::
+:::::
+
+---
+
+## 3. Những chỗ dễ vướng và cách tự gỡ
+
+Hầu hết câu hỏi Phần II Đúng/Sai và Phần III Trả lời ngắn của Chương 1 không quá nặng công thức, mà hay cài những chi tiết ngược trực giác thông thường. Em chỉ cần rà nhanh bốn điểm vướng dưới đây trước khi chốt đáp án.
+
+::trap-alert{title="Vướng 1: Lấy số đo máy ngoài sáng để tính tổng glucose quang hợp thực"}
+Khi đọc bảng số liệu thấy "cường độ hấp thụ $CO_2$ ở ánh sáng mạnh là $38{,}0$", rất nhiều bạn bê thẳng số $38{,}0$ đi nhân ra lượng glucose lục lạp tạo được. Hãy nhớ máy đo ở ngoài lá chỉ thấy phần còn dư sau khi ti thể đã xài mất một ít cho hô hấp ($QH_{\text{biểu kiến}} = QH_{\text{thực}} - HH$). Cách tự gỡ trong 3 giây: hễ đề hỏi **quang hợp thực** hoặc **tổng chất hữu cơ lục lạp tạo ra**, phải cộng thêm giá trị hô hấp đo trong tối; chỉ khi đề hỏi **tích lũy ròng** hoặc **chất khô tăng thêm** mới dùng nguyên con số ngoài sáng.
+::
+
+::trap-alert{title="Vướng 2: Nghĩ tại điểm bù ánh sáng thì cây ngừng quang hợp và ngừng hô hấp"}
+Thấy tốc độ trao đổi $CO_2$ bằng $0$ ở điểm bù ánh sáng, nhiều bạn chọn ngay nhận định "cây không quang hợp". Thực chất cả hai cỗ máy vẫn đang chạy đều đặn, chỉ là tốc độ hút $CO_2$ của lục lạp vừa khớp bằng tốc độ nhả $CO_2$ của ti thể ($QH_{\text{thực}} = HH > 0$) nên bên ngoài nhìn vào thấy không khí không đổi.
+::
+
+::trap-alert{title="Vướng 3: Hiểu nhầm đai Caspary chặn hoàn toàn nước và mạch gỗ không có chất hữu cơ"}
+Có hai hiểu lầm rất phổ biến về giải phẫu rễ và mạch dẫn. Thứ nhất, đai Caspary không chặn nước vào mạch gỗ; nó chỉ khóa lối đi tắt qua khe tế bào (gian bào) để **ép nước và ion đi xuyên qua màng tế bào nội bì** nhằm kiểm duyệt thành phần khoáng. Thứ hai, dịch mạch gỗ chủ yếu là nước và ion khoáng, nhưng **vẫn có một lượng nhỏ chất hữu cơ** tổng hợp từ rễ (như amino acid, hormone cytokinin) đi kèm lên thân lá.
+::
+
+::trap-alert{title="Vướng 4: Đánh đồng bảo quản nông sản với rút hết $O_2$ xuống 0% hoặc nhầm cây CAM ban ngày"}
+Nhiều bạn thấy hô hấp làm hao hụt nông sản nên chọn đáp án "rút $O_2$ về $0\%$ để dừng hô hấp", nhưng ở mức $O_2$ quá thấp dưới $2\%$ đến $3\%$, tế bào bị ngạt chuyển sang lên men tạo rượu và acid làm thối hỏng rau quả và chết phôi hạt. Tương tự ở thực vật CAM, dù cây đóng kín khí khổng ban ngày để giữ nước, **chu trình Calvin vẫn diễn ra vào ban ngày** nhờ nguồn ATP, NADPH từ pha sáng và nguồn $CO_2$ xả ra từ malic acid tích sẵn đêm hôm trước.
+::
+
+---
+
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng bài giảng tương tác, bộ câu hỏi chuẩn hóa và giao diện đa thiết bị cho Chương 1 Sinh học 11:
+
+### Khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn trong Ahademy:**
+  - `ComarkMarkdownRenderer.tsx`: Bảng GFM (so sánh C3/C4/CAM, bảng triệu chứng thiếu khoáng) và 5 loại alert callouts, `::spoiler`, `::trap-alert`, `:::step-walkthrough`, `:::method-compare`, `:::::problem-type-tabs`.
+  - `chem-2d` (`stem-blocks.ts`): Vẽ cấu trúc 2D từ SMILES cho glucose, pyruvate, ethanol, lactic acid và malic acid.
+  - `LogicTileSorterManipulative` và `BalanceScaleManipulative` (`interactive-lab.ts`): Dùng tốt cho bài phân loại C3/C4/CAM, mạch gỗ/mạch rây và cân bằng nước hút vào với nước thoát ra.
+- **Giới hạn hiện tại cần khắc phục:**
+  - `StemMarkdownRenderer.tsx` thiếu gói hóa sinh `\ce{...}` và mũi tên phản ứng có điều kiện trên dưới (`\xrightarrow[\text{diệp lục}]{\text{ánh sáng}}`, `\rightleftharpoons`).
+  - `bio-diagram` với `diagramKind: "pathway"` (dòng 2663 đến 2780) chỉ vẽ chuỗi thẳng tối đa 4 ô trong `viewBox 320x120`, chỉ tạm dùng cho chuỗi $NO_3^- \to NO_2^- \to NH_4^+ \to \text{Amino acid}$, chưa vẽ được chu trình Calvin, hai tế bào C4 hay đường apoplast/symplast qua đai Caspary.
+  - `math-2d` thiếu đơn vị trục và chú thích sinh lí; `ParameterSandboxManipulative` bị khóa hàm tuyến tính `output = value * multiplier` nên không mô phỏng được đường cong bão hòa quang hợp.
 
 #### 1. Nâng cấp `bio-diagram` hỗ trợ khoang tế bào và chu trình (`compartment_pathway`)
 
-Mục đích là vẽ được sơ đồ C4 hai tế bào (mô giậu và bao bó mạch), sơ đồ CAM tách thời gian đêm/ngày, lát cắt rễ apoplast/symplast qua đai Caspary, và chu trình Calvin khép kín mà không cần dùng thẻ `<svg>` thô bị sanitizer chặn.
-
+````markdown
 ```json
 {
   "_tag": "bio-diagram",
@@ -200,11 +400,11 @@ Mục đích là vẽ được sơ đồ C4 hai tế bào (mô giậu và bao b�
   ]
 }
 ```
+````
 
 #### 2. Khối đồ thị sinh lí đa đường cong có mốc ngưỡng (`bio-physio-chart`)
 
-Thay thế giới hạn của `math-2d` để vẽ đường cong quang hợp C3 và C4 theo cường độ ánh sáng hoặc nồng độ $CO_2$, hiển thị trục âm (vùng hô hấp tối), điểm bù, điểm bão hòa và vùng hô hấp sáng.
-
+````markdown
 ```json
 {
   "_tag": "bio-physio-chart",
@@ -230,47 +430,37 @@ Thay thế giới hạn của `math-2d` để vẽ đường cong quang hợp C3
   ]
 }
 ```
+````
 
 #### 3. Thành phần tương tác phi tuyến cho quang hợp và khí khổng (`::photosynthesis-sandbox`)
 
-Khắc phục hạn chế tuyến tính của `ParameterSandboxManipulative` bằng khối MDC cho phép học sinh chỉnh cường độ ánh sáng, nồng độ $CO_2$, nhiệt độ và loại cây (C3/C4/CAM) để quan sát đường cong bão hòa theo mô hình Michaelis-Menten cùng chỉ số độ mở khí khổng và tỉ lệ hô hấp sáng theo thời gian thực.
-
-```markdown
+````markdown
 ::photosynthesis-sandbox{plantType="C3" light="1200" co2="350" temp="30" waterStress="false"}
 Kéo thanh nhiệt độ lên 40 độ C và chuyển đổi giữa cây C3 và C4 để quan sát sự thay đổi tốc độ cố định CO2 thuần và phần trăm hô hấp sáng.
 ::
-```
+````
 
-#### 4. Bổ sung cú pháp phản ứng sinh hóa cho LaTeX parser
+### Liên kết đề thi và mẫu câu hỏi tương tự
 
-Cần hỗ trợ mũi tên có điều kiện trên dưới `\xrightarrow[\text{diệp lục}]{\text{ánh sáng}}` và mũi tên hai chiều `\rightleftharpoons` để viết chuẩn phương trình quang hợp, chuỗi chuyển hóa nitrogen và cân bằng hô hấp.
+Đề thi THPT Quốc gia từ 2025 môn Sinh học gồm 18 câu Phần I nhiều lựa chọn, 4 câu Phần II Đúng/Sai và 6 câu Phần III Trả lời ngắn (0,25 điểm mỗi câu Phần III). Chương 1 Sinh 11 được tăng tỷ trọng rõ rệt, tập trung vào đọc đồ thị và thực nghiệm.
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT, Đại học, ĐGNL
+| Kỳ thi | Dạng bài thường gặp | Mức độ | Liên kết chương sau |
+| --- | --- | --- | --- |
+| THPT từ 2025 | Phần I (2 đến 3 câu hút khoáng, pha sáng/tối, bảo quản); Phần II (1 câu Đúng/Sai đồ thị C3/C4, khoanh vỏ, thoát hơi nước); Phần III (1 câu tính glucose từ $QH_{\text{thực}}$ hoặc tổng ATP hô hấp) | NB đến VDC | `bio-11-03`, `bio-11-04`, `bio-12-06` |
+| ĐGNL HSA | Chuỗi nguyên nhân kết quả ngắn (chất ức chế hô hấp rễ tác động đến $K^+$ và thế nước) và điền khuyết số liệu thực nghiệm | TH đến VD | Trao đổi chất động vật và sinh thái năng lượng |
+| ĐGNL V-ACT | Ngữ liệu khoa học 200 đến 300 chữ về thí nghiệm $^{14}C$ Calvin, Engelmann hoặc nông nghiệp nhà màng $CO_2$ kèm 3 đến 4 câu suy luận | TH đến VDC | Tư duy thực nghiệm sinh học |
+| ĐGTD TSA | Thiết kế đối chứng thí nghiệm (vai trò hạt luộc chín, bôi vaseline mặt lá, xác định biến độc lập và phụ thuộc) | VD đến VDC | Thiết kế nghiên cứu khoa học |
 
-### Xu hướng đề thi THPT Quốc gia từ 2025 theo GDPT 2018
+- **Khung sinh đề biến thể cần có:**
+  1. Bộ 4 biến thể đồ thị quang hợp theo ánh sáng và $CO_2$ (đổi nhãn trục từ $QH_{\text{thực}}$ sang $QH_{\text{biểu kiến}}$, đổi điểm cắt trục hoành, đổi cặp C3/C4 sang ưa sáng/ưa bóng).
+  2. Bộ 3 biến thể bình đo hô hấp hạt nảy mầm (có KOH vs không có KOH, hạt tinh bột vs hạt giàu lipid $RQ < 1$, nhiệt độ $20^\circ\text{C}$ vs $35^\circ\text{C}$).
+  3. Bộ 3 biến thể vận chuyển trong thân và rễ (cắt khoanh vỏ, ngâm rễ dung dịch KCN ức chế hô hấp, phá vỡ đai Caspary).
+  4. Bộ luyện tập xoay ngược biến số (`BackwardStepperDrill` với `resetKey` riêng cho từng câu) cho biến thiên RuBP/3-PGA khi tắt đèn, khóa $CO_2$ và tăng $O_2$.
 
-Trước năm 2025, Sinh học 11 chỉ chiếm tỷ trọng rất nhỏ (khoảng 10%) và chủ yếu nằm ở mức Nhận biết. Từ đề thi THPT Quốc gia 2025 trở đi, Bộ GD&ĐT tăng mạnh tỷ trọng Sinh học 11 (đặc biệt Chương 1 Thực vật và Chương 2 Động vật) và chuyển trọng tâm sang năng lực thực nghiệm và đọc xử lí số liệu.
+### Điểm mù kỹ thuật cần lưu ý
 
-- **Phần I (Trắc nghiệm nhiều lựa chọn).** Thường có 2 đến 3 câu hỏi về cơ chế hút khoáng chủ động, vị trí xảy ra pha sáng/pha tối, cấu tạo mạch gỗ/mạch rây, triệu chứng thiếu khoáng hoặc ứng dụng bảo quản nông sản.
-- **Phần II (Trắc nghiệm Đúng/Sai).** Rất hay ra 1 câu trọn vẹn (4 ý a, b, c, d) cho bảng số liệu hoặc đồ thị so sánh 2 loài thực vật (C3 vs C4, hoặc cây ưa sáng vs ưa bóng), thí nghiệm cắt khoanh vỏ thân, hoặc thí nghiệm đo tốc độ thoát hơi nước hai mặt lá. Ý a và b kiểm tra đọc trực tiếp đồ thị; ý c kiểm tra giải thích cơ chế enzyme hoặc tế bào khí khổng; ý d kiểm tra dự đoán khi thay đổi thêm 1 yếu tố môi trường.
-- **Phần III (Trả lời ngắn).** Xuất hiện dạng bài tính tổng lượng glucose hoặc tinh bột tạo ra trên diện tích lá, tính số ATP tạo ra từ hỗn hợp phân tử glucose hô hấp hiếu khí và lên men, hoặc tính chênh lệch lượng nước hút và nước thoát trong một chu kì 24 giờ.
-
-### Liên kết với các kỳ thi ĐGNL và ĐGTD
-
-- **HSA (ĐHQGHN).** Tập trung vào chuỗi nguyên nhân kết quả ngắn (ví dụ xử lí chất ức chế chuỗi truyền electron ở rễ sẽ ảnh hưởng đến hấp thụ $K^+$ và thế nước như thế nào) và câu hỏi điền khuyết số liệu thực nghiệm.
-- **V-ACT (ĐHQG-HCM).** Thường ghép một đoạn văn bản khoa học 200 đến 300 chữ về thí nghiệm đồng vị phóng xạ $^{14}C$ (thí nghiệm Calvin), thí nghiệm đo phổ tác dụng Engelmann hoặc canh tác nông nghiệp công nghệ cao (thủy canh, nhà màng điều chỉnh $CO_2$) kèm 3 đến 4 câu hỏi đọc hiểu suy luận.
-- **TSA (ĐHBK Hà Nội).** Khai thác mạnh tư duy thiết kế đối chứng thí nghiệm (vì sao phải dùng hạt luộc chín, vì sao phải bôi vaseline lên mặt dưới lá, yếu tố nào là biến độc lập và biến phụ thuộc).
-
-### Nhóm bài tập tương tự cần có trong ngân hàng Ahademy
-
-1. Bộ 4 biến thể đồ thị quang hợp theo ánh sáng và $CO_2$ (đổi nhãn trục, đổi vị trí điểm cắt trục hoành, đổi cặp đối tượng C3/C4 sang ưa sáng/ưa bóng).
-2. Bộ 3 biến thể thí nghiệm bình đo hô hấp hạt nảy mầm (có KOH vs không có KOH, hạt nảy mầm giàu tinh bột vs hạt giàu lipid có $RQ < 1$, nhiệt độ 20 độ C vs 35 độ C).
-3. Bộ 3 biến thể thí nghiệm vận chuyển trong thân và rễ (cắt khoanh vỏ thân, ngâm rễ trong dung dịch có chất ức chế hô hấp KCN, xử lí chất phá vỡ đai Caspary).
-
-## 8. Những điểm có thể đang bỏ sót
-
-1. **Năng lực đọc biểu đồ thực nghiệm (Visual Literacy) chưa được dạy bài bản.** Đa số tài liệu ôn thi đưa đồ thị quang hợp rồi hỏi đáp án ngay mà không dạy học sinh cách phân biệt trục tung là "cường độ quang hợp thực" (luôn lớn hơn hoặc bằng 0) hay "tốc độ hấp thụ $CO_2$ thuần" (có phần âm nằm dưới trục hoành). Chỉ cần nhầm hai nhãn trục này, toàn bộ câu Đúng/Sai Phần II sẽ bị đảo ngược.
-2. **Hiển thị đồ thị đa đường cong trên màn hình điện thoại 375px.** Đồ thị so sánh C3, C4 và CAM có nhiều chú thích điểm bù, điểm bão hòa và đơn vị trục dài ($\mu\text{mol } CO_2/\text{m}^2.\text{s}$). Nếu render cố định theo tỉ lệ desktop, chữ chú thích sẽ đè lên đường cong. Cần thiết kế chế độ xem mobile cho phép chạm vào từng điểm mốc để mở tooltip gọn (`border-2 border-border bg-popover text-popover-foreground elevate`) thay vì in toàn bộ nhãn chữ lên vùng vẽ.
-3. **Thiếu cầu nối thực hành phòng thí nghiệm thực tế.** Học sinh học thuộc quy trình chiết rút sắc tố bằng acetone hay thử tinh bột bằng iodine nhưng không hiểu vì sao phải đun cách thủy lá trong cồn 90 độ trước khi nhỏ iodine, hay vì sao lá có sắc tố anthocyanin màu đỏ tía vẫn quang hợp bình thường. Cần thêm các tình huống giải thích thao tác thí nghiệm ngắn dạng thẻ lật.
-4. **Khoảng trống liên môn với Vật lí và Hóa học.** Khái niệm thế nước ($\Psi = \Psi_s + \Psi_p$) liên kết trực tiếp với áp suất thẩm thấu trong Hóa học 11; cơ chế cột nước liên tục trong mạch gỗ dựa trên lực mao dẫn và sức căng bề mặt trong Vật lí; chuỗi truyền electron và cố định nitrogen ($N_2 \to NH_3$) liên quan chặt tới phản ứng oxi hóa khử và xúc tác enzyme trong Hóa học. Bỏ qua góc nhìn liên môn khiến học sinh phải học vẹt các định tính sinh học.
-5. **Thiếu mô phỏng tương tác cho thí nghiệm Calvin và đóng mở khí khổng.** Đây là hai chủ đề gây mất điểm nhiều nhất ở mức Vận dụng cao. Một bộ mô phỏng đơn giản cho phép học sinh tự bấm nút "Tắt đèn", "Khóa van $CO_2$", "Tăng nồng độ $O_2$" hoặc "Bơm hormone ABA" rồi xem thanh mức RuBP, 3-PGA và độ rộng khe khí khổng biến thiên tức thời sẽ giảm đáng kể thời gian hiểu bài so với đọc chữ thuần túy.
+1. **Năng lực đọc nhãn trục tung trên đồ thị thực nghiệm:** Cần dạy rõ sự khác biệt giữa trục tung "cường độ quang hợp thực" ($\ge 0$) và "tốc độ hấp thụ $CO_2$ thuần" (có phần âm dưới trục hoành). Nhầm hai nhãn trục này làm đảo ngược toàn bộ câu Đúng/Sai Phần II.
+2. **Hiển thị đồ thị đa đường cong trên màn hình 375px:** Chú thích điểm bù, điểm bão hòa và đơn vị $\mu\text{mol } CO_2/\text{m}^2.\text{s}$ dễ chồng lấn trên màn hình nhỏ. Cần chế độ chạm vào điểm mốc để mở popover chuẩn (`border-2 border-border bg-popover text-popover-foreground elevate`) thay vì in toàn bộ chữ đè lên đường cong.
+3. **Cầu nối thực hành phòng thí nghiệm thực tế:** Cần giải thích ngắn (dạng thẻ lật) lý do phải đun cách thủy lá trong cồn $90^\circ$ trước khi nhỏ iodine thử tinh bột, hoặc vì sao lá màu đỏ tía (anthocyanin) vẫn quang hợp bình thường.
+4. **Khoảng trống liên môn Vật lí và Hóa học:** Thế nước $\Psi = \Psi_s + \Psi_p$ liên kết với áp suất thẩm thấu trong Hóa 11; cột nước mạch gỗ gắn với lực mao dẫn và sức căng bề mặt trong Vật lí; chuỗi truyền electron và cố định $N_2 \to NH_3$ gắn với phản ứng oxi hóa khử và xúc tác.
+5. **Tương tác trực quan thí nghiệm Calvin và đóng mở khí khổng:** Cần bộ mô phỏng có các nút "Tắt đèn", "Khóa van $CO_2$", "Tăng $O_2$", "Bơm ABA" hiển thị tức thời thanh mức RuBP, 3-PGA và độ rộng khe khí khổng.

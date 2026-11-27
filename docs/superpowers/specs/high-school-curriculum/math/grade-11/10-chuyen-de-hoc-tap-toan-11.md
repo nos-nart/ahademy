@@ -25,83 +25,198 @@ unlocks:
 
 # Chương 10. Chuyên đề học tập Toán 11
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao chuyên đề này vừa thực tế vừa thú vị?
 
-### Bản chất trực quan
+Trước tiên em hãy yên tâm một điều: đây là **cụm Chuyên đề học tập tự chọn (35 tiết)** dành cho học sinh định hướng Tự nhiên, Kỹ thuật hoặc Công nghệ, tách riêng khỏi 105 tiết cốt lõi của đề thi Tốt nghiệp THPT. Nếu em đang theo học phần này hoặc chuẩn bị cho kỳ thi Đánh giá tư duy (TSA), Đánh giá năng lực (HSA, V-ACT), tin vui là cả ba chuyên đề đều rất gần gũi với những thứ em dùng hàng ngày trên điện thoại và ngoài đời sống.
 
-Khác với 9 chương chính khóa (105 tiết), **Chuyên đề học tập Toán 11 (35 tiết)** dành cho học sinh định hướng khối Khoa học Tự nhiên, Kỹ thuật, Công nghệ và Kiến trúc. Ba chuyên đề tưởng như rời rạc nhưng thực chất tạo thành ba cầu nối ứng dụng mạnh mẽ nhất của Toán học sang thế giới nghề nghiệp hiện đại:
-1. **Chuyên đề 1 (Phép biến hình trong mặt phẳng):** Chuyển từ hình học tĩnh sang hình học động. Thay vì nhìn từng hình rời rạc, ta nhìn các quy luật chuyển động bảo toàn khoảng cách (**phép dời hình**: tịnh tiến, đối xứng trục, đối xứng tâm, quay) và quy luật phóng to thu nhỏ bảo toàn hình dạng (**phép đồng dạng**, **phép vị tự**), là nền tảng của đồ họa máy tính 2D, thiết kế hoa văn và hoạt hình.
-2. **Chuyên đề 2 (Lý thuyết đồ thị):** Tước bỏ hoàn toàn khoảng cách hình học và hình dạng đường đi, chỉ giữ lại bản chất kết nối giữa các đối tượng (**đỉnh**) và mối liên kết giữa chúng (**cạnh**, có thể gắn trọng số). Đây là xương sống của bản đồ dẫn đường GPS, mạng xã hội, định tuyến Internet và tối ưu hóa vận tải logistics.
-3. **Chuyên đề 3 (Một số yếu tố vẽ kĩ thuật):** Ứng dụng trực tiếp phép chiếu vuông góc và phép chiếu song song để chuyển vật thể cơ khí/kiến trúc 3 chiều lên bản vẽ 2 chiều chuẩn xác (hình chiếu đứng, hình chiếu bằng, hình chiếu cạnh và hình chiếu trục đo) sao cho người thợ có thể chế tạo đúng từng milimét mà không cần cầm vật mẫu.
+Em có thể hình dung gọn ba chuyên đề qua ba hình ảnh rất đời thường:
 
-### Giải thích đơn giản (ELI5)
+- **Chuyên đề 1 (Phép biến hình trong mặt phẳng)** giống hệt thanh công cụ trên phần mềm chỉnh sửa ảnh: kéo dịch chuyển ảnh sang chỗ khác (**tịnh tiến**), lật gương đối xứng (**đối xứng trục, đối xứng tâm**), xoay ảnh một góc (**phép quay**), và kéo góc phóng to hoặc thu nhỏ đúng tỉ lệ (**phép vị tự, phép đồng dạng**).
+- **Chuyên đề 2 (Lý thuyết đồ thị)** giống như sơ đồ tuyến tàu điện ngầm hay ứng dụng chỉ đường GPS: bỏ qua hình dạng ngoằn ngoèo hay kích thước thật, chỉ giữ lại các ga tàu (**đỉnh**), đường ray nối giữa hai ga (**cạnh**) và thời gian chạy trên từng đoạn (**trọng số**). Nhờ mô hình này, từ bài toán 7 cây cầu thành phố Königsberg năm 1736 đến lộ trình giao hàng ngắn nhất của shipper (thuật toán Dijkstra) đều quy về một mạng lưới nút và cạnh rất gọn.
+- **Chuyên đề 3 (Một số yếu tố vẽ kĩ thuật)** giống như chụp ảnh một chi tiết máy từ $3$ góc cố định (nhìn thẳng từ trước, từ trên xuống, từ bên trái sang) rồi đặt cạnh nhau thẳng hàng để người thợ đọc đúng từng milimét, kèm thêm một hình nhìn chéo $3$ chiều (**hình chiếu trục đo**) để thấy ngay dáng thật của vật thể.
 
-- **Phép biến hình:** Giống như thao tác trên phần mềm thiết kế ảnh: kéo di chuyển (tịnh tiến), lật gương (đối xứng trục), xoay hình (phép quay) và kéo góc phóng to thu nhỏ (phép vị tự).
-- **Lý thuyết đồ thị:** Giống như bản đồ tàu điện ngầm: các nhà ga là những chấm tròn (đỉnh), đường ray nối giữa hai ga là đoạn thẳng (cạnh), thời gian chạy giữa hai ga là con số ghi trên cạnh (trọng số). Bản đồ tàu điện không cần vẽ đúng tỷ lệ địa lý, chỉ cần biết ga nào nối với ga nào và đi hết bao nhiêu phút.
-- **Vẽ kĩ thuật:** Giống như chụp ảnh một chiếc ghế từ 3 góc cố định (nhìn thẳng từ trước, nhìn thẳng từ trên xuống, nhìn thẳng từ bên trái sang) rồi đặt cạnh nhau theo đúng hàng lối, kèm thêm một bức ảnh nhìn chéo góc (hình chiếu trục đo) để người đọc tưởng tượng ra ngay hình dáng thật.
+Đi hết bốn thẻ dạng bài dưới đây, em sẽ thấy phần chuyên đề này không hề khô khan mà chính là cây cầu nối Toán học với Đồ họa, Tin học và Kỹ thuật.
 
-### Tình huống thực tế (Real-World Hook)
-
-1. **Bài toán 7 cây cầu thành phố Königsberg (Euler, 1736) và ứng dụng shipper giao hàng:** Một nhân viên giao hàng cần đi qua tất cả các tuyến phố trong khu đô thị mà không lặp lại đoạn đường nào (đường đi Euler), hoặc tìm lộ trình ngắn nhất từ kho hàng $A$ đến điểm giao $E$ qua mạng lưới giao thông có thời gian di chuyển khác nhau trên từng đoạn phố (thuật toán Dijkstra).
-2. **Đọc bản vẽ chi tiết cơ khí:** Từ 3 hình chiếu phẳng (đứng, bằng, cạnh) của một chi tiết máy có rãnh khoét, kỹ sư phải tái dựng được hình chiếu trục đo 3D vuông góc đều và ngược lại.
-
-### Yêu cầu cần đạt theo GDPT 2018
-
-- **Chuyên đề 1:** Hiểu định nghĩa, biểu thức tọa độ $Oxy$ và tính chất của phép tịnh tiến $T_{\vec{v}}$, phép đối xứng trục $Đ_d$, phép đối xứng tâm $Đ_I$, phép quay $Q_{(O, \varphi)}$, phép dời hình, phép vị tự $V_{(I, k)}$ và phép đồng dạng tỷ số $|k|$; tìm được ảnh của điểm, đường thẳng, đường tròn qua từng phép biến hình và phép hợp thành.
-- **Chuyên đề 2:** Nhận biết đỉnh, cạnh, bậc của đỉnh, đồ thị vô hướng (đơn đồ thị, đa đồ thị), tính liên thông, đồ thị đầy đủ $K_n$; vận dụng định lý bắt tay ($\sum \deg(v) = 2|E|$); nhận biết điều kiện tồn tại và tìm đường đi Euler, chu trình Euler, đường đi Hamilton, chu trình Hamilton; thực hiện được **thuật toán Dijkstra** tìm đường đi ngắn nhất trên đồ thị có trọng số không âm.
-- **Chuyên đề 3:** Hiểu và vẽ được ba hình chiếu vuông góc (đứng, bằng, cạnh) của vật thể đơn giản theo phương pháp chiếu góc thứ nhất; vẽ được **hình chiếu trục đo vuông góc đều** (góc giữa các trục $120^\circ$, hệ số biến dạng $p = q = r = 1$) và **hình chiếu trục đo xiên góc cân** ($\widehat{X'O'Z'} = 90^\circ$, $\widehat{X'O'Y'} = \widehat{Y'O'Z'} = 135^\circ$, hệ số biến dạng $p = r = 1, q = 0,5$).
-
-### Khác biệt giữa 3 bộ sách giáo khoa
-
-Cả ba bộ sách KNTT, CTST, CD đều bám sát chính xác 3 chuyên đề do Bộ GD&ĐT quy định (cùng 35 tiết), khác biệt chủ yếu ở cách gộp bài và bài tập thực hành:
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Cả ba bộ sách KNTT, CTST và Cánh diều đều bám sát chính xác 3 chuyên đề cùng thời lượng 35 tiết theo quy định của Bộ GD&ĐT, chỉ khác nhẹ cách gộp bài:
 
 | Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
 | --- | --- | --- | --- |
-| Chuyên đề 1 (Phép biến hình) | Tách chi tiết thành 7 bài nhỏ (từng phép biến hình một bài riêng, dễ tra cứu biểu thức tọa độ). | Gộp thành 4 bài lớn (Phép dời hình, Phép vị tự, Phép đồng dạng và Ứng dụng nghệ thuật đối xứng). | Gộp gọn thành 3 đến 4 bài, nhấn mạnh kết hợp phép biến hình trong hệ trục $Oxy$. |
-| Chuyên đề 2 (Lý thuyết đồ thị) | Trình bày bài toán đường đi ngắn nhất (thuật toán Dijkstra) theo từng bước bảng dán nhãn rất rõ, kèm bài toán người đưa thư Trung Hoa và người du lịch (TSP). | Minh họa mạnh các mạng lưới giao thông, bản đồ đường bay, mạng máy tính và thuật toán tìm chu trình Euler (Fleury đơn giản). | Đi thẳng vào các định lý bậc chẵn lẻ của Euler, điều kiện đủ Hamilton và lập bảng nhãn ngắn gọn cho Dijkstra. |
-| Chuyên đề 3 (Vẽ kĩ thuật) | Tập trung vào hình chiếu vuông góc của các khối đa diện, khối tròn xoay cơ bản và hai loại hình chiếu trục đo chuẩn TCVN. | Gắn với mô hình vật thể kiến trúc thực tế và đọc bản vẽ kỹ thuật có rãnh, lỗ khoét. | Nối trực tiếp từ Phép chiếu song song (Chương 5) sang quy ước hệ số biến dạng $p, q, r$ và kích thước hình chiếu. |
+| Chuyên đề 1 (Phép biến hình) | Tách chi tiết thành 7 bài nhỏ (mỗi phép biến hình một bài riêng, dễ tra cứu công thức tọa độ). | Gộp thành 4 bài lớn (Phép dời hình, Phép vị tự, Phép đồng dạng và Ứng dụng nghệ thuật đối xứng). | Gộp gọn thành 3 đến 4 bài, nhấn mạnh biểu thức tọa độ trong mặt phẳng $Oxy$. |
+| Chuyên đề 2 (Lý thuyết đồ thị) | Trình bày bảng dán nhãn Dijkstra từng bước rất chi tiết, kèm bài toán Người đưa thư Trung Hoa và Người du lịch (TSP). | Minh họa mạnh mạng giao thông, mạng máy tính và thuật toán tìm chu trình Euler. | Đi thẳng vào định lý bậc chẵn lẻ Euler, điều kiện đủ Hamilton và bảng nhãn ngắn gọn cho Dijkstra. |
+| Chuyên đề 3 (Vẽ kĩ thuật) | Tập trung vào hình chiếu vuông góc khối đa diện, khối tròn xoay và 2 loại hình chiếu trục đo TCVN. | Gắn với mô hình vật thể kiến trúc thực tế và chi tiết có rãnh khoét, lỗ rỗng. | Nối trực tiếp từ Phép chiếu song song sang hệ số biến dạng $p, q, r$ và kích thước bản vẽ. |
+::
 
-## 2. Cây phân dạng bài tập đầy đủ
+---
 
-### Nhóm A. Chuyên đề 1 (Phép biến hình trong mặt phẳng)
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-1. **Dạng A.1. Tìm tọa độ ảnh của điểm, phương trình ảnh của đường thẳng và đường tròn qua $T_{\vec{v}}, Đ_{Ox}, Đ_{Oy}, Đ_I, Q_{(O, \pm 90^\circ)}, V_{(I, k)}$.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: áp dụng biểu thức tọa độ trực tiếp hoặc tính ảnh tâm và bán kính $R' = |k|R$ cho đường tròn.
-2. **Dạng A.2. Tìm ảnh qua phép hợp thành (đồng dạng) và bài toán ngược tìm tâm vị tự, tâm quay, vectơ tịnh tiến.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: thực hiện liên tiếp phép quay rồi phép vị tự (thứ tự thực hiện rất quan trọng, phép biến hình nói chung không giao hoán!).
-3. **Dạng A.3. Ứng dụng phép biến hình giải bài toán quỹ tích và dựng hình phẳng.** Mức độ: `VD`, `VDC`. Dấu hiệu nhận biết: điểm $M$ chạy trên đường tròn $(C)$, tìm quỹ tích trọng tâm $G$ của $\triangle ABM$ (dùng phép vị tự tâm hoặc tịnh tiến).
+Mỗi thẻ bên dưới tập trung vào một mạch tư duy cốt lõi của 3 chuyên đề. Em hãy đọc phần gốc vấn đề để nắm quy luật tự kiểm tra trong vài giây thay vì học vẹt công thức.
 
-### Nhóm B. Chuyên đề 2 (Lý thuyết đồ thị)
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Phép biến hình trong mặt phẳng Oxy" badge="3 ví dụ"}
 
-1. **Dạng B.1. Đếm đỉnh, cạnh, tính bậc đỉnh và vận dụng định lý bắt tay $\sum \deg(v) = 2|E|$.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: bài toán giải đấu bóng đá, bắt tay trong hội nghị, kiểm tra xem một dãy bậc đỉnh (ví dụ `3, 3, 2, 1`) có vẽ được thành đồ thị không (tổng bậc lẻ nên không thể!).
-2. **Dạng B.2. Nhận diện và tìm đường đi Euler, chu trình Euler (bài toán nét vẽ liền).** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: đồ thị liên thông có chu trình Euler $\iff$ mọi đỉnh đều bậc chẵn; có đường đi Euler (không khép kín) $\iff$ có đúng $2$ đỉnh bậc lẻ (điểm đầu và điểm cuối buộc phải là $2$ đỉnh bậc lẻ đó!).
-3. **Dạng B.3. Tìm đường đi và chu trình Hamilton, bài toán Người du lịch (TSP) cỡ nhỏ.** Mức độ: `VD`. Dấu hiệu nhận biết: đi qua mỗi **đỉnh** đúng một lần rồi quay về điểm xuất phát với tổng chi phí nhỏ nhất (phân biệt với Euler là đi qua mỗi **cạnh** đúng một lần!).
-4. **Dạng B.4. Tìm đường đi ngắn nhất giữa hai đỉnh trên đồ thị có trọng số dương (Thuật toán Dijkstra).** Mức độ: `TH`, `VD`, `VDC`. Dấu hiệu nhận biết: sơ đồ đường phố hoặc mạng máy tính có trọng số thời gian/chi phí dương, yêu cầu tìm đường ngắn nhất từ đỉnh $S$ đến đỉnh $T$.
+### Hiểu gốc vấn đề
 
-### Nhóm C. Chuyên đề 3 (Một số yếu tố vẽ kĩ thuật)
+Mọi phép biến hình chỉ làm một việc: nhận vào điểm cũ $M(x; y)$ và trả ra điểm mới $M'(x'; y')$.
+- Các **phép dời hình** (tịnh tiến, đối xứng trục, đối xứng tâm, quay) luôn bảo toàn khoảng cách và kích thước, nên biến đoạn thẳng $AB$ thành $A'B' = AB$, biến đường tròn bán kính $R$ thành đường tròn có bán kính giữ nguyên bằng $R$.
+- **Phép vị tự** $V_{(I, k)}$ phóng đại khoảng cách từ tâm $I$ lên $|k|$ lần ($\overrightarrow{IM'} = k\overrightarrow{IM}$), nên biến đường tròn bán kính $R$ thành đường tròn bán kính $|k|R$ và làm diện tích nhân lên $k^2$ lần.
+- Đừng học vẹt công thức phép quay $Q_{(O, 90^\circ)}$ hay $Q_{(O, -90^\circ)}$ vì rất dễ đảo nhầm dấu trừ. Chỉ cần nhắm mắt hình dung điểm đơn vị $A(1; 0)$ trên trục $Ox$: quay $+90^\circ$ (ngược chiều kim đồng hồ) nó bay lên $B(0; 1) = (-y; x)$, còn quay $-90^\circ$ (cùng chiều kim đồng hồ) nó rơi xuống $C(0; -1) = (y; -x)$. Mất đúng 2 giây kiểm tra là không bao giờ nhầm!
 
-1. **Dạng C.1. Đọc và đối chiếu 3 hình chiếu vuông góc (đứng, bằng, cạnh) của một vật thể 3D.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: cho khối 3D có khuyết bậc hoặc lỗ trụ, chọn đúng bộ 3 hình chiếu vuông góc (lưu ý nét đứt cho cạnh khuất và quy tắc gióng thẳng hàng cao-rộng-dài).
-2. **Dạng C.2. Tái dựng vật thể 3D (hoặc tính thể tích, diện tích bề mặt vật thể) từ 3 hình chiếu vuông góc.** Mức độ: `VD`, `VDC`. Dấu hiệu nhận biết: rất hay xuất hiện trong đề TSA (ĐH Bách khoa Hà Nội), cho 3 hình chiếu phẳng kèm kích thước, yêu cầu tính thể tích khối thực tế.
-3. **Dạng C.3. Vẽ và tính kích thước trên hình chiếu trục đo vuông góc đều ($p = q = r = 1$) và xiên góc cân ($p = r = 1, q = 0,5$).** Mức độ: `TH`. Dấu hiệu nhận biết: chuyển kích thước thật $(x, y, z)$ sang kích thước bản vẽ trục đo (lưu ý trục $O'Y'$ trong xiên góc cân bị rút ngắn còn một nửa!).
+#### Ví dụ 1 (Khởi động - Dễ)
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+**Bài toán.** Trong mặt phẳng $Oxy$, cho điểm $M(2; -3)$ và vectơ $\vec{v} = (1; 4)$.
+1. Tìm tọa độ ảnh $M_1$ của $M$ qua phép tịnh tiến $T_{\vec{v}}$.
+2. Tìm tọa độ ảnh $M_2$ của $M$ qua phép quay $Q_{(O, 90^\circ)}$.
 
-**Bài toán mẫu (Chuyên đề 2, Mức độ VD, dạng cực hay ra trong đề TSA và ĐGNL).** Cho đồ thị vô hướng có trọng số gồm $5$ đỉnh $A, B, C, D, E$ và $8$ cạnh với trọng số như sau:
-$$AB = 4, \quad AC = 2, \quad BC = 3, \quad BD = 4, \quad CD = 7, \quad CE = 11, \quad DE = 2, \quad BE = 8.$$
-1. Xét xem đồ thị có tồn tại chu trình Euler hoặc đường đi Euler hay không. Nếu có, chỉ ra một đường đi Euler.
-2. Tìm đường đi ngắn nhất và độ dài ngắn nhất từ đỉnh $A$ đến đỉnh $E$.
+:::step-walkthrough
+::step{number="1" title="Thực hiện phép tịnh tiến bằng cách cộng tọa độ vectơ"}
+Với $T_{\vec{v}}$, ta cộng trực tiếp tọa độ của $\vec{v}$ vào $M$:
+$$M_1 = (2 + 1; -3 + 4) = (3; 1).$$
+::
+::step{number="2" title="Áp dụng quy tắc quay +90 độ đã kiểm chứng bằng điểm (1; 0)"}
+Phép quay $Q_{(O, 90^\circ)}$ biến $(x; y) \mapsto (-y; x)$.
+Thay $x = 2, y = -3$: $M_2 = (-(-3); 2) = (3; 2)$.
+::
+:::
 
-### Cách 1. Chuẩn tự luận bằng kiểm tra bậc đỉnh và lập bảng thuật toán Dijkstra
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-**Ý 1. Kiểm tra điều kiện Euler.**
-Đồ thị liên thông. Liệt kê bậc các đỉnh:
+**Bài toán.** Trong mặt phẳng $Oxy$, tìm phương trình đường tròn $(C')$ là ảnh của đường tròn $(C): (x - 1)^2 + (y + 2)^2 = 4$ qua phép vị tự tâm $I(3; 1)$ tỉ số $k = -2$.
+
+:::step-walkthrough
+::step{number="1" title="Tìm tâm mới của đường tròn ảnh"}
+Đường tròn $(C)$ có tâm $A(1; -2)$ và bán kính $R = \sqrt{4} = 2$.
+Ảnh $A'(x'; y')$ của tâm $A$ qua $V_{(I, -2)}$ thỏa $\overrightarrow{IA'} = -2\overrightarrow{IA}$:
+$$\begin{cases} x' - 3 = -2(1 - 3) = 4 \\ y' - 1 = -2(-2 - 1) = 6 \end{cases} \implies \begin{cases} x' = 7 \\ y' = 7 \end{cases} \implies A'(7; 7).$$
+::
+::step{number="2" title="Tính bán kính mới bằng giá trị tuyệt đối của k"}
+Bán kính ảnh là $R' = |k|\cdot R = |-2|\cdot 2 = 4$.
+Vậy phương trình đường tròn ảnh là $(C'): (x - 7)^2 + (y - 7)^2 = 16$.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao bán kính mới là |k|R mà diện tích hình ảnh nhân lên k^2?"}
+Khi tỉ số vị tự âm ($k = -2$), điểm ảnh nằm ngược phía qua tâm vị tự $I$ nhưng độ dài đoạn thẳng vẫn luôn dương nên bán kính gấp $|-2| = 2$ lần. Chiều dài và chiều rộng của một hình đều tăng gấp $|k|$ lần, nên diện tích tăng gấp $|k|\cdot |k| = k^2$ lần (ví dụ với $k = -3$, tam giác diện tích $4$ biến thành tam giác diện tích $(-3)^2 \cdot 4 = 36$).
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Trong mặt phẳng $Oxy$, cho đường thẳng $d: 2x - y + 3 = 0$. Tìm phương trình đường thẳng $d'$ là ảnh của $d$ qua phép đồng dạng có được bằng cách thực hiện liên tiếp phép quay $Q_{(O, 90^\circ)}$ rồi đến phép tịnh tiến theo vectơ $\vec{v} = (1; -2)$ (ký hiệu $T_{\vec{v}} \circ Q_{(O, 90^\circ)}$). Nếu đảo ngược thứ tự hai phép biến hình trên thì ảnh thu được có giống nhau không?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Lấy 2 điểm trên d rồi đi qua từng bước"}
+Chọn hai điểm đẹp trên $d$: $A(0; 3)$ và $B(-1; 1)$.
+- Bước 1 (Quay $Q_{(O, 90^\circ)}: (x; y) \mapsto (-y; x)$): $A_1(-3; 0)$, $B_1(-1; -1)$.
+- Bước 2 (Tịnh tiến $T_{\vec{v}}$ với $\vec{v} = (1; -2)$): $A'(-2; -2)$, $B'(0; -3)$.
+Đường thẳng $d'$ đi qua $A'(-2; -2)$ và $B'(0; -3)$ có vectơ chỉ phương $\overrightarrow{A'B'} = (2; -1)$, suy ra vectơ pháp tuyến $\vec{n} = (1; 2)$.
+Phương trình $d'$: $1(x - 0) + 2(y + 3) = 0 \Leftrightarrow x + 2y + 6 = 0$.
+::
+::method-tab{title="Góc nhìn 2: Dùng biểu thức thế ngược tọa độ và kiểm tra giao hoán"}
+Gọi $M'(x'; y')$ là ảnh của $M(x; y) \in d$ qua $Q_{(O, 90^\circ)}$ rồi $T_{\vec{v}}$:
+$$(x; y) \xrightarrow{Q} (-y; x) \xrightarrow{T_{\vec{v}}} (-y + 1; x - 2) = (x'; y').$$
+Rút $x, y$ theo $x', y'$: $x = y' + 2$ và $y = 1 - x'$. Thay vào $2x - y + 3 = 0$:
+$$2(y' + 2) - (1 - x') + 3 = 0 \Leftrightarrow x' + 2y' + 6 = 0.$$
+Nếu làm ngược lại ($T_{\vec{v}}$ trước rồi $Q_{(O, 90^\circ)}$ sau): $(x; y) \to (x+1; y-2) \to (2-y; x+1) = (x''; y'')$, rút ra $x = y'' - 1, y = 2 - x''$, thay vào $d$ được $x'' + 2y'' - 1 = 0 \neq x + 2y + 6 = 0$. Khẳng định phép biến hình nói chung **không giao hoán**!
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Bậc đỉnh, định lý bắt tay và Euler, Hamilton" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đồ thị chỉ quan tâm đến hai câu hỏi: "có bao nhiêu điểm (**đỉnh**) và điểm nào nối với điểm nào (**cạnh**)?".
+- Vì mỗi cạnh nối đúng $2$ đầu mút, nên khi đếm số đầu cạnh chạm vào tất cả các đỉnh (gọi là tổng bậc $\sum \deg(v)$), mỗi cạnh được đếm đúng $2$ lần:
+  $$\sum_{v \in V} \deg(v) = 2|E|.$$
+  Từ đây suy ngay ra hai hệ quả bất di bất dịch: tổng bậc mọi đỉnh luôn là số chẵn, và số đỉnh có bậc lẻ luôn phải chẵn (như $0, 2, 4,\dots$).
+- Muốn vẽ một nét liền đi qua hết mọi **cạnh** đúng $1$ lần (**Euler**) trên một đồ thị liên thông: cứ mỗi lần bút đi xuyên qua một đỉnh trung gian, em đi vào $1$ cạnh và đi ra $1$ cạnh, tức là dùng hết $2$ cạnh tại đỉnh đó. Vì thế mọi đỉnh nằm giữa đường đi đều phải có **bậc chẵn**! Nếu đồ thị không có đỉnh bậc lẻ nào thì xuất phát ở đâu cũng quay về đúng chỗ đó (**chu trình Euler**); nếu có đúng $2$ đỉnh bậc lẻ thì em bắt buộc phải xuất phát ở một đỉnh bậc lẻ và kết thúc ở đỉnh bậc lẻ còn lại (**đường đi Euler**). Còn **Hamilton** là hành trình đi qua mỗi **đỉnh** đúng $1$ lần.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.**
+1. Một giải cờ vua có $8$ kỳ thủ thi đấu vòng tròn một lượt (hai kỳ thủ bất kỳ gặp nhau đúng $1$ ván). Hỏi có tất cả bao nhiêu ván đấu?
+2. Có thể vẽ được một đơn đồ thị vô hướng có $5$ đỉnh mà bậc các đỉnh lần lượt là $4, 3, 3, 2, 1$ hay không?
+
+:::step-walkthrough
+::step{number="1" title="Tính tổng số cạnh bằng định lý bắt tay"}
+Mỗi kỳ thủ đấu với $7$ người còn lại nên có bậc $\deg(v) = 7$. Tổng bậc của $8$ đỉnh là $8 \cdot 7 = 56$.
+Theo định lý bắt tay $2|E| = 56 \implies |E| = 28$ ván đấu.
+::
+::step{number="2" title="Kiểm tra tính chẵn của tổng bậc"}
+Tổng bậc của dãy $(4, 3, 3, 2, 1)$ là $4 + 3 + 3 + 2 + 1 = 13$, là số lẻ (hoặc thấy có $3$ đỉnh bậc lẻ là $3, 3, 1$). Theo định lý bắt tay, tổng bậc phải là số chẵn nên **không tồn tại** đồ thị nào như vậy.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Cho đồ thị vô hướng liên thông gồm $5$ đỉnh $A, B, C, D, E$ và $8$ cạnh: $AB, AC, BC, BD, CD, CE, DE, BE$. Xét xem đồ thị có chu trình Euler hoặc đường đi Euler hay không; nếu có, hãy chỉ ra một hành trình hợp lệ.
+
+:::step-walkthrough
+::step{number="1" title="Đếm bậc từng đỉnh và kiểm chứng tổng bậc"}
+Liệt kê số cạnh nối tại từng đỉnh:
 $$\deg(A) = 2, \quad \deg(B) = 4, \quad \deg(C) = 4, \quad \deg(D) = 3, \quad \deg(E) = 3.$$
-Kiểm tra định lý bắt tay: tổng bậc $= 2 + 4 + 4 + 3 + 3 = 16 = 2 \times 8$ (khớp đúng $8$ cạnh).
+Tổng bậc bằng $2 + 4 + 4 + 3 + 3 = 16 = 2 \times 8$ (khớp đúng $8$ cạnh).
+::
+::step{number="2" title="Kết luận điều kiện Euler và dựng nét vẽ liền"}
 Vì đồ thị liên thông và có **đúng $2$ đỉnh bậc lẻ** là $D$ và $E$:
-- Đồ thị **không có chu trình Euler** (vì còn đỉnh bậc lẻ).
-- Đồ thị **có đường đi Euler**, và mọi đường đi Euler bắt buộc bắt đầu tại $D$ kết thúc tại $E$ (hoặc ngược lại). Một đường đi Euler hợp lệ qua đủ $8$ cạnh là:
-  $$D \to B \to A \to C \to B \to E \to C \to D \to E.$$
+- Không tồn tại chu trình Euler (vì còn đỉnh bậc lẻ).
+- Tồn tại đường đi Euler, bắt buộc xuất phát tại $D$ và kết thúc tại $E$ (hoặc ngược lại). Một đường đi qua hết đúng $8$ cạnh là:
+$$D \to B \to A \to C \to B \to E \to C \to D \to E.$$
+::
+:::
 
-**Ý 2. Lập bảng nhãn thuật toán Dijkstra từ đỉnh nguồn $A$ đến đích $E$.**
-Ký hiệu nhãn `(khoảng cách, đỉnh trước)`, dấu `*` đánh dấu đỉnh đã chốt cố định ở bước đó:
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một nhân viên giao hàng cần xuất phát từ kho $A$, đi thăm đúng một lần qua tất cả các điểm giao hàng $B, C, D$ rồi quay về $A$ (bài toán Người du lịch TSP tìm chu trình Hamilton ngắn nhất). Biết thời gian di chuyển (tính bằng phút) giữa các điểm là: $AB = 2$, $AC = 5$, $AD = 7$, $BC = 3$, $BD = 4$, $CD = 6$. Hãy tìm hành trình có tổng thời gian nhỏ nhất.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Liệt kê các chu trình Hamilton xuất phát từ A"}
+Vì đồ thị có $4$ đỉnh đầy đủ và hành trình khép kín đi theo hai chiều ngược nhau có cùng tổng thời gian, chỉ có $3$ chu trình phân biệt (không tính chiều đảo ngược):
+- $A \to B \to C \to D \to A$: $2 + 3 + 6 + 7 = 18$ phút.
+- $A \to B \to D \to C \to A$: $2 + 4 + 6 + 5 = 17$ phút.
+- $A \to C \to B \to D \to A$: $5 + 3 + 4 + 7 = 19$ phút.
+Vậy hành trình tối ưu là $A \to B \to D \to C \to A$ (hoặc chiều ngược lại $A \to C \to D \to B \to A$) với tổng thời gian **$17$ phút**.
+::
+::method-tab{title="Góc nhìn 2: Phân tích bẫy tham lam ở cạnh nhỏ nhất"}
+Nếu dùng lối nghĩ tham lam tại $A$ chọn cạnh nhỏ nhất $AB = 2$, tới $B$ chọn cạnh nhỏ nhất còn lại $BC = 3$, rồi bắt buộc đi $C \to D \to A$ ($6 + 7$), ta thu được $18$ phút (không tối ưu!).
+Nguyên nhân là ở chặng cuối bị ép đi cạnh rất dài $DA = 7$. Khi đi $A \to B \to D \to C \to A$, ta chấp nhận bỏ cạnh $BC = 3$ để đi $BD = 4$ nhằm né được cạnh đắt nhất $AD = 7$, thay bằng $AC = 5$, nên tổng giảm xuống còn $17$ phút.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Tìm đường đi ngắn nhất bằng thuật toán Dijkstra" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi tìm đường đi ngắn nhất từ $A$ đến $E$ trên bản đồ có nhiều ngã tư và thời gian di chuyển không âm, đừng vội chọn đại con đường nhìn có vẻ ngắn ở bước đầu tiên (bẫy tham lam). Thuật toán Dijkstra giải bài toán này chắc chắn 100% nhờ nguyên lý **"vết dầu loang"**:
+- Ở mỗi bước, trong số các đỉnh chưa chốt, ta luôn chọn đỉnh có tổng khoảng cách tạm thời từ $A$ **nhỏ nhất** để chốt vĩnh viễn (vì mọi cạnh đều dương hoặc không âm, nên không thể có đường vòng qua một đỉnh xa hơn mà lại quay về gần hơn được!).
+- Từ đỉnh vừa chốt đó, kiểm tra các đỉnh kề xem nếu đi qua nó có ngắn hơn nhãn cũ không; nếu ngắn hơn thì cập nhật nhãn mới `(khoảng cách mới, đỉnh trước)`.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Cho đồ thị $4$ đỉnh $A, B, C, D$ với trọng số các cạnh là $AB = 3$, $AC = 1$, $CB = 1$, $BD = 2$, $CD = 5$. Tìm độ dài đường đi ngắn nhất từ $A$ đến $D$ bằng cách cập nhật nhãn từ $A$.
+
+:::step-walkthrough
+::step{number="1" title="Khởi tạo từ A và chốt đỉnh gần nhất C"}
+Từ $A(0)$, hai đỉnh kề nhận nhãn $B(3, A)$ và $C(1, A)$. Đỉnh nhỏ nhất chưa chốt là $C(1)$, chốt $C$.
+::
+::step{number="2" title="Cập nhật từ C rồi chốt tiếp sang B và D"}
+Từ $C(1)$, đi sang $B$ có tổng $1 + 1 = 2 < 3$, nên cập nhật $B(2, C)$; đi sang $D$ được $1 + 5 = 6 \implies D(6, C)$.
+Tiếp theo chốt $B(2)$: từ $B$ đi sang $D$ được $2 + 2 = 4 < 6$, cập nhật $D(4, B)$ rồi chốt $D(4)$.
+Đường đi ngắn nhất là $A \to C \to B \to D$ dài $4$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Cho đồ thị vô hướng gồm $5$ đỉnh $A, B, C, D, E$ với $8$ cạnh có trọng số: $AB = 4$, $AC = 2$, $BC = 3$, $BD = 4$, $CD = 7$, $CE = 11$, $DE = 2$, $BE = 8$. Tìm đường đi ngắn nhất và độ dài ngắn nhất từ $A$ đến $E$.
+
+:::step-walkthrough
+::step{number="1" title="Lập bảng nhãn Dijkstra qua 4 bước chốt"}
+Ký hiệu nhãn `(khoảng cách, đỉnh trước)`, dấu `*` đánh dấu đỉnh vừa chốt cố định:
 
 | Bước | Tập đỉnh đã chốt | $A$ | $B$ | $C$ | $D$ | $E$ |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -110,101 +225,143 @@ Ký hiệu nhãn `(khoảng cách, đỉnh trước)`, dấu `*` đánh dấu đ
 | Bước 2 (chốt $C = 2$) | $\{A, C\}$ | chốt | **(4, A)\*** | chốt | $(9, C)$ | $(13, C)$ |
 | Bước 3 (chốt $B = 4$) | $\{A, C, B\}$ | chốt | chốt | chốt | **(8, B)\*** | $(12, B)$ |
 | Bước 4 (chốt $D = 8$) | $\{A, C, B, D\}$ | chốt | chốt | chốt | chốt | **(10, D)\*** |
+::
+::step{number="2" title="Đọc các bước cập nhật tinh tế và truy ngược đường đi"}
+- Ở Bước 2: từ $C(2)$ đi qua $B$ dài $2 + 3 = 5 > 4$, nên nhãn của $B$ **giữ nguyên** là $(4, A)$ chứ không đổi!
+- Ở Bước 3: từ $B(4)$ qua $D$ dài $4 + 4 = 8 < 9$, nên cập nhật $D(8, B)$; qua $E$ dài $4 + 8 = 12 < 13$, cập nhật $E(12, B)$.
+- Ở Bước 4: từ $D(8)$ qua $E$ dài $8 + 2 = 10 < 12$, cập nhật $E(10, D)$.
+Truy ngược $E \leftarrow D \leftarrow B \leftarrow A$: đường đi ngắn nhất là **$A \to B \to D \to E$**, độ dài **$10$**.
+::
+:::
 
-Giải thích bước tinh tế ở Bước 2: từ $C(2)$ đi qua $B$ có tổng $2 + 3 = 5 > 4$, nên nhãn của $B$ **giữ nguyên** $(4, A)$ chứ không cập nhật! Ở Bước 3, từ $B(4)$ đi qua $D$ có tổng $4 + 4 = 8 < 9$, nên cập nhật $D$ thành $(8, B)$. Ở Bước 4, từ $D(8)$ đi qua $E$ có tổng $8 + 2 = 10 < 12$, cập nhật $E$ thành $(10, D)$.
-Truy ngược từ $E \leftarrow D \leftarrow B \leftarrow A$: đường đi ngắn nhất là **$A \to B \to D \to E$** với tổng độ dài bằng **$10$**.
+#### Ví dụ 3 (Thử thách - Khó)
 
-### Cách 2. Kỹ thuật nhanh nhánh cận trực quan (đối chiếu và loại bẫy tham lam)
+**Bài toán.** Trên mạng lưới $5$ đỉnh ở Ví dụ 2, tuyến đường $BC$ được mở rộng nên trọng số giảm từ $3$ xuống còn **$1$** (các cạnh khác giữ nguyên: $AB = 4, AC = 2, BD = 4, CD = 7, CE = 11, DE = 2, BE = 8$). Hãy tìm lại đường đi ngắn nhất từ $A$ đến $E$ và độ dài mới.
 
-- **Bẫy tham lam cần tránh:** Nếu ở $A$ thấy cạnh $AC = 2$ nhỏ nhất nên vội chọn đi qua $C$, ta bị rơi vào các đường $A \to C \to B \to D \to E$ ($2 + 3 + 4 + 2 = 11$) hoặc $A \to C \to D \to E$ ($2 + 7 + 2 = 11$), đều thua đường tối ưu $10$!
-- **Kỹ thuật cắt nhánh nhanh trong trắc nghiệm:**
-  - Nhìn nhanh đường đi trực giác $A \to B \to D \to E$ cho tổng $4 + 4 + 2 = 10$. Ta có ngay cận trên $U = 10$.
-  - Mọi cạnh có trọng số $\ge 10$ (như $CE = 11$) bị gạch bỏ lập tức.
-  - Để đi tới $E$, ta chỉ có thể vào qua $BE = 8$ hoặc $DE = 2$.
-    - Nếu vào $E$ qua cạnh $BE = 8$, vì khoảng cách ngắn nhất từ $A$ tới $B$ là $\min(AB = 4, AC + CB = 5) = 4$, nên mọi đường qua $BE$ đều dài ít nhất $4 + 8 = 12 > 10$ (loại ngay cạnh $BE$!).
-    - Vậy bắt buộc phải vào $E$ qua cạnh $DE = 2$, quy bài toán về tìm đường ngắn nhất từ $A$ đến $D$ với cận trên $8$: $A \to B \to D = 8$ nhỏ hơn $A \to C \to D = 9$ và $A \to C \to B \to D = 9$. Chốt đáp số **$10$** chỉ trong 20 giây!
+:::method-compare
+::method-tab{title="Góc nhìn 1: Chạy lại bảng nhãn Dijkstra"}
+- Bước 1 (chốt $A = 0$): $B(4, A)$, $C(2, A)^*$.
+- Bước 2 (chốt $C = 2$): từ $C$ qua $B$ có tổng $2 + 1 = 3 < 4$, nên cập nhật $B(3, C)^*$; đồng thời $D(9, C)$, $E(13, C)$.
+- Bước 3 (chốt $B = 3$): từ $B$ qua $D$ dài $3 + 4 = 7 < 9 \Rightarrow D(7, B)^*$; qua $E$ dài $3 + 8 = 11 < 13 \Rightarrow E(11, B)$.
+- Bước 4 (chốt $D = 7$): từ $D$ qua $E$ dài $7 + 2 = 9 < 11 \Rightarrow E(9, D)^*$.
+Truy ngược được hành trình mới là **$A \to C \to B \to D \to E$** với độ dài **$9$** (tốt hơn đường cũ $10$).
+::
+::method-tab{title="Góc nhìn 2: Cắt nhánh bằng cận trên trong trắc nghiệm nhanh"}
+Nhìn nhanh lộ trình $A \to C \to B \to D \to E$ cho tổng $2 + 1 + 4 + 2 = 9$. Đặt cận trên $U = 9$.
+Mọi cạnh có trọng số $\ge 9$ (như $CE = 11$) bị loại ngay.
+Để vào đích $E$ chỉ có hai cửa $BE = 8$ hoặc $DE = 2$:
+- Nếu đi qua $BE = 8$, vì đường từ $A$ đến $B$ dài ít nhất $\min(4, 2 + 1) = 3$, tổng sẽ ít nhất $3 + 8 = 11 > 9$ (loại ngay cửa $BE$).
+- Bắt buộc vào $E$ qua $DE = 2$, quy về tìm đường ngắn nhất từ $A$ tới $D$ (cần $< 7$ nếu muốn phá kỷ lục $9$). Khoảng cách ngắn nhất tới $D$ là $A \to C \to B \to D = 7$. Chốt ngay đáp án $9$ trong 15 giây!
+::
+:::
 
-### Cách 3. Kiểm chứng tổng thể bằng liệt kê đường đi đơn không lặp đỉnh (và kiểm chứng định lý bắt tay)
+::::
 
-Vì đồ thị chỉ có $5$ đỉnh, các đường đi đơn từ $A$ đến $E$ tách gọn theo bước đầu tiên rời khỏi $A$ (chỉ có 2 lối ra: $B$ hoặc $C$):
-- Rời $A$ sang $B$ ($4$):
-  - $A-B-E = 4 + 8 = 12$.
-  - $A-B-D-E = 4 + 4 + 2 = 10$.
-  - $A-B-C-D-E = 4 + 3 + 7 + 2 = 16$.
-  - $A-B-C-E = 4 + 3 + 11 = 18$.
-- Rời $A$ sang $C$ ($2$):
-  - $A-C-E = 2 + 11 = 13$.
-  - $A-C-D-E = 2 + 7 + 2 = 11$.
-  - $A-C-B-E = 2 + 3 + 8 = 13$.
-  - $A-C-B-D-E = 2 + 3 + 4 + 2 = 11$.
+::::problem-type-tab{title="Dạng 4: Hình chiếu vuông góc và hình chiếu trục đo trong vẽ kĩ thuật" badge="3 ví dụ"}
 
-Giá trị nhỏ nhất trong cả $8$ đường đi đơn là $10$, khẳng định tuyệt đối không bỏ sót đường đi nào. (Trong thực tế học tập và Tin học 11, học sinh có thể kiểm chứng bài cỡ lớn 10 đến 20 đỉnh bằng đoạn mã Python Dijkstra 15 dòng).
+### Hiểu gốc vấn đề
 
-### Bảng so sánh ba hướng tiếp cận
+Bản vẽ kĩ thuật dùng quy ước cực kỳ chặt chẽ để không ai hiểu nhầm hình khối:
+1. **Ba hình chiếu vuông góc (phương pháp chiếu góc thứ nhất):** Hình chiếu **đứng** (nhìn từ trước) đặt ở góc trên bên trái; hình chiếu **bằng** (nhìn từ trên xuống) đặt thẳng ngay bên dưới để khớp chiều dài; hình chiếu **cạnh** (nhìn từ trái sang) đặt ngang bên phải hình chiếu đứng để khớp chiều cao. Mọi cạnh bị khuất phía sau mặt nhìn đều phải vẽ bằng **nét đứt**.
+2. **Hình chiếu trục đo:**
+   - **Vuông góc đều:** Ba trục $O'X', O'Y', O'Z'$ lệch nhau đều $120^\circ$, cả ba hệ số biến dạng $p = q = r = 1$ (kích thước vẽ bằng $100\%$ kích thước thật).
+   - **Xiên góc cân:** $\widehat{X'O'Z'} = 90^\circ$, $\widehat{X'O'Y'} = \widehat{Y'O'Z'} = 135^\circ$, hệ số biến dạng $p = r = 1$ nhưng **$q = 0{,}5$** (đoạn song song với trục $O'Y'$ chỉ vẽ dài bằng một nửa kích thước thật!).
 
-| Tiêu chí | Cách 1. Bảng nhãn Dijkstra chuẩn | Cách 2. Kỹ thuật cận trên và cắt nhánh | Cách 3. Liệt kê đường đi đơn (hoặc chạy mã Python) |
-| --- | --- | --- | --- |
-| Khi nào dùng | Bắt buộc trong bài tự luận, bài đồ thị cỡ trung bình (6 đến 12 đỉnh) và lập trình Tin học. | Thi trắc nghiệm TSA và ĐGNL cần đáp số nhanh trên đồ thị 5 đến 8 đỉnh. | Kiểm chứng đối chiếu cuối cùng cho đồ thị nhỏ (4 đến 6 đỉnh) để chắc chắn không tính nhầm bước cập nhật nhãn. |
-| Ưu điểm | Đảm bảo tìm ra lời giải tối ưu toàn cục một cách máy móc, không phụ thuộc trực giác. | Loại bỏ tức thì các cạnh nặng và phát hiện ngay bẫy tham lam. | Dễ kiểm tra bằng mắt, khó nhầm thứ tự đỉnh truy ngược. |
-| Giới hạn dễ sai | Quên kiểm tra điều kiện trọng số không âm (Dijkstra có thể sai nếu đồ thị có cạnh trọng số âm!) hoặc chọn sai đỉnh nhỏ nhất chưa chốt. | Với đồ thị dày đặc nhiều cạnh nhỏ gần bằng nhau, việc cắt nhánh bằng mắt dễ bỏ sót một đường vòng nhiều bước nhưng tổng trọng số nhỏ hơn. | Bùng nổ tổ hợp khi đồ thị có trên 7 đỉnh (không thể liệt kê tay). |
+#### Ví dụ 1 (Khởi động - Dễ)
 
-## 4. Các bẫy đề thi kinh điển
+**Bài toán.** Một khối hộp chữ nhật có kích thước thật là dài $60\text{ mm}$ (theo trục $OX$), rộng $40\text{ mm}$ (theo trục $OY$) và cao $30\text{ mm}$ (theo trục $OZ$). Hãy xác định kích thước vẽ theo ba trục trên:
+1. Hình chiếu trục đo vuông góc đều.
+2. Hình chiếu trục đo xiên góc cân.
 
-### Bẫy Phần II (Trắc nghiệm Đúng/Sai)
+:::step-walkthrough
+::step{number="1" title="Tính kích thước trên hình chiếu trục đo vuông góc đều"}
+Vì $p = q = r = 1$, kích thước vẽ giữ nguyên so với kích thước thật: dài $60\text{ mm}$, rộng $40\text{ mm}$, cao $30\text{ mm}$.
+::
+::step{number="2" title="Tính kích thước trên hình chiếu trục đo xiên góc cân"}
+Vì $p = r = 1$ và $q = 0{,}5$: chiều dài theo $O'X'$ là $60\text{ mm}$, chiều cao theo $O'Z'$ là $30\text{ mm}$, còn chiều rộng theo $O'Y'$ phải nhân với $0{,}5$: $40 \cdot 0{,}5 = 20\text{ mm}$.
+::
+:::
 
-1. **Bẫy nhầm lẫn giữa Euler (cạnh) và Hamilton (đỉnh) ở Chuyên đề 2.**
-   - Mệnh đề sai kinh điển: "Đồ thị có tất cả các đỉnh đều có bậc chẵn thì chắc chắn có chu trình Hamilton." (Sai! Điều kiện mọi đỉnh bậc chẵn trên đồ thị liên thông là điều kiện cần và đủ của chu trình **Euler**, không phải Hamilton; hai hình tam giác dính chung 1 đỉnh có mọi đỉnh bậc chẵn nhưng không có chu trình Hamilton!).
-   - Mệnh đề sai 2: "Đồ thị có đúng 2 đỉnh bậc lẻ thì có thể bắt đầu đường đi Euler từ bất kỳ đỉnh nào." (Sai! Bắt buộc xuất phát tại một trong hai đỉnh bậc lẻ và kết thúc tại đỉnh bậc lẻ còn lại).
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-2. **Bẫy quên điều kiện liên thông trong định lý Euler.**
-   Một đồ thị gồm hai hình tam giác tách rời nhau có $6$ đỉnh đều mang bậc $2$ (chẵn hết), nhưng **không có chu trình Euler** vì đồ thị không liên thông!
+**Bài toán.** Một khối hộp dài $60\text{ mm}$, rộng $40\text{ mm}$, cao $40\text{ mm}$ được phay một rãnh hình hộp ở chính giữa mặt trên theo phương chiều rộng (rãnh rộng $20\text{ mm}$, sâu $15\text{ mm}$). Trên ba hình chiếu đứng (nhìn theo phương chiều rộng), bằng (nhìn từ trên xuống) và cạnh (nhìn từ trái sang), đường nét biểu diễn đáy rãnh là nét liền hay nét đứt?
 
-3. **Bẫy thứ tự thực hiện và công thức dấu của Phép biến hình ở Chuyên đề 1.**
-   - Phép quay $Q_{(O, 90^\circ)}$ biến $M(x; y)$ thành $M'(-y; x)$, còn $Q_{(O, -90^\circ)}$ biến thành $M'(y; -x)$. Học sinh cực kỳ hay đảo ngược dấu trừ giữa $+90^\circ$ và $-90^\circ$! (Mẹo kiểm chứng tức thì trong 2 giây: thử điểm $A(1; 0)$ quay $+90^\circ$ ngược chiều kim đồng hồ lên đúng $B(0; 1) = (-y; x)$!).
-   - Phép vị tự tâm $I(a; b)$ tỷ số $k$ biến đường thẳng $d$ thành $d'$ song song hoặc trùng $d$, biến đường tròn bán kính $R$ thành đường tròn bán kính **$|k|R$** (quên dấu trị tuyệt đối khi $k < 0$ làm ra bán kính âm!).
-   - Hợp thành phép biến hình $F_2 \circ F_1$ thực hiện $F_1$ trước rồi $F_2$ sau, và nói chung $T_{\vec{v}} \circ Q_{(O, 90^\circ)} \neq Q_{(O, 90^\circ)} \circ T_{\vec{v}}$.
+:::step-walkthrough
+::step{number="1" title="Phân tích hướng nhìn trên hình chiếu đứng và hình chiếu bằng"}
+- Khi nhìn thẳng từ trước (hình chiếu đứng): rãnh khoét lộ thiên ngay trên đỉnh hình chữ nhật $60 \times 40$, thấy rõ vệt lõm sâu $15\text{ mm}$, nên toàn bộ viền rãnh vẽ bằng **nét liền đậm**.
+- Khi nhìn thẳng từ trên xuống (hình chiếu bằng): hai mép miệng rãnh hiện rõ hai đường thẳng song song bằng **nét liền đậm** chia hình chữ nhật $60 \times 40$ thành ba phần bằng nhau ($20 - 20 - 20\text{ mm}$).
+::
+::step{number="2" title="Phân tích hướng nhìn bị che khuất trên hình chiếu cạnh"}
+Khi nhìn từ bên trái sang (hình chiếu cạnh): vách ngoài cao $40\text{ mm}$ che hoàn toàn đáy rãnh nằm sâu ở giữa khối ở độ cao $40 - 15 = 25\text{ mm}$. Vì vậy, trên hình chiếu cạnh, đáy rãnh ở độ cao $25\text{ mm}$ bắt buộc phải vẽ bằng **nét đứt** nằm ngang!
+::
+:::
 
-4. **Bẫy hệ số biến dạng $q = 0,5$ của Hình chiếu trục đo xiên góc cân ở Chuyên đề 3.**
-   Mệnh đề hay gài: "Trên hình chiếu trục đo xiên góc cân, đoạn thẳng song song trục $OY$ có chiều dài $40\text{ mm}$ được vẽ với độ dài $40\text{ mm}$." Mệnh đề này **Sai**, vì $q = 0,5$ nên trên bản vẽ chỉ vẽ dài $20\text{ mm}$ (khác với hình chiếu trục đo vuông góc đều có $p = q = r = 1$).
+#### Ví dụ 3 (Thử thách - Khó)
 
-5. **Bẫy quên nét đứt cho cạnh khuất trên hình chiếu vuông góc.**
-   Trên 3 hình chiếu đứng, bằng, cạnh, rãnh khoét hoặc lỗ rỗng nằm phía sau mặt nhìn vẫn phải vẽ bằng **nét đứt**. Đề trắc nghiệm TSA thường đặt 4 phương án chỉ khác nhau đúng 1 nét đứt hay nét liền!
+**Bài toán.** Một chi tiết cơ khí bằng nhôm có hình dáng ban đầu là khối hộp chữ nhật dài $60\text{ mm}$, rộng $40\text{ mm}$, cao $40\text{ mm}$. Từ $3$ hình chiếu vuông góc đọc được các phần gia công như sau: góc trên bên phải bị cắt bậc mất một phần có chiều dài $20\text{ mm}$, rộng hết $40\text{ mm}$, cao $15\text{ mm}$; đồng thời ở phần bậc thấp còn lại (cao $25\text{ mm}$), khoan một lỗ trụ tròn đứng xuyên suốt từ trên xuống dưới có đường kính $16\text{ mm}$. Tính thể tích phần nhôm còn lại của chi tiết (làm tròn đến hàng đơn vị $\text{mm}^3$, lấy $\pi \approx 3{,}1416$).
 
-### Bẫy Phần III (Trả lời ngắn)
+:::method-compare
+::method-tab{title="Góc nhìn 1: Lấy khối hộp nguyên trừ phần cắt bậc và lỗ trụ"}
+- Thể tích khối hộp ban đầu: $V_0 = 60 \cdot 40 \cdot 40 = 96\,000\text{ mm}^3$.
+- Thể tích phần cắt bậc hình hộp ở góc trên phải: $V_{\text{cắt}} = 20 \cdot 40 \cdot 15 = 12\,000\text{ mm}^3$.
+- Lỗ trụ khoan xuyên suốt phần bậc thấp có bán kính $R = \frac{16}{2} = 8\text{ mm}$ và chiều cao đúng bằng chiều cao phần bậc thấp $h = 40 - 15 = 25\text{ mm}$:
+  $$V_{\text{trụ}} = \pi R^2 h = \pi \cdot 8^2 \cdot 25 = 1600\pi \approx 5\,027\text{ mm}^3.$$
+Thể tích nhôm còn lại:
+$$V = 96\,000 - 12\,000 - 1600\pi = 84\,000 - 1600\pi \approx 78\,973\text{ mm}^3.$$
+::
+::method-tab{title="Góc nhìn 2: Tách hai khối đứng từ mặt cắt hình chiếu đứng"}
+Nhìn vào hình chiếu đứng, phần mặt cắt hình chữ L ngược gồm hai khối hộp đứng:
+- Khối cao bên trái (dài $40$, rộng $40$, cao $40$): $V_1 = 40 \cdot 40 \cdot 40 = 64\,000\text{ mm}^3$.
+- Khối thấp bên phải (dài $20$, rộng $40$, cao $25$): $V_2 = 20 \cdot 40 \cdot 25 = 20\,000\text{ mm}^3$.
+Tổng trước khi khoan lỗ trụ: $V_1 + V_2 = 84\,000\text{ mm}^3$.
+Trừ đi thể tích lỗ trụ khoan xuyên khối bên phải ($1600\pi \approx 5\,027\text{ mm}^3$), ta thu được đúng $78\,973\text{ mm}^3$.
+::
+:::
 
-1. **Bẫy chọn đường đi tham lam trong bài toán Dijkstra.** Như bài toán mẫu ở Mục 3, học sinh đi theo cạnh ngắn nhất ngay bước đầu ($AC = 2$) rồi đi tiếp ra kết quả $11$ thay vì tối ưu $10$.
-2. **Bẫy cộng số cạnh cần thêm để đồ thị có chu trình Euler (Bài toán người đưa thư Trung Hoa cơ bản).**
-   Đồ thị có $4$ đỉnh bậc lẻ cần nối tối thiểu $\frac{4}{2} = 2$ cạnh ghép cặp (không phải $4$ cạnh) để biến tất cả thành bậc chẵn.
-3. **Bẫy tỷ số diện tích qua phép vị tự tỷ số $k$.**
-   Phép vị tự $V_{(I, -3)}$ biến tam giác có diện tích $S = 4$ thành tam giác có diện tích $S' = (-3)^2 \cdot 4 = 36$ (nhiều học sinh nhân với $3$ ra $12$ hoặc quên bình phương).
+::::
+:::::
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+---
 
-### Cấu trúc bài học riêng biệt cho từng chuyên đề
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-1. **Chuyên đề 1 (Phép biến hình):** Dùng mô hình **"Trước và Sau song song"**. Mọi phép biến hình trình bày theo 1 thẻ chuẩn 4 dòng: Hình ảnh tương tác trên lưới tọa độ $Oxy$ $\to$ Quy tắc thử nhanh bằng 2 điểm cơ sở $(1; 0)$ và $(0; 1)$ $\to$ Biểu thức tọa độ $\to$ Bảng ảnh của Đường thẳng và Đường tròn. Không bắt học sinh thuộc vẹt công thức quay $90^\circ$, hãy dạy cách thử nhanh điểm $(1; 0)$.
-2. **Chuyên đề 2 (Lý thuyết đồ thị):** Tách bạch thành 3 khung trực quan:
-   - **Thẻ Bắt tay và Bậc đỉnh:** Tự động đếm bậc và tô màu đỏ các đỉnh bậc lẻ, màu xanh các đỉnh bậc chẵn.
-   - **Bảng đối chiếu 2 cột Euler vs Hamilton:** Cột trái nhấn mạnh **Cạnh** (có định lý bậc chẵn lẻ gọn đẹp), cột phải nhấn mạnh **Đỉnh** (chưa có điều kiện cần và đủ đơn giản, cần tư duy cắt nhánh).
-   - **Hoạt ảnh từng bước Dijkstra:** Mỗi bước làm sáng đỉnh vừa chốt, tô sáng các cạnh đang xét cập nhật nhãn (relaxation), và giữ lại bảng trạng thái đầy đủ giống Cách 1.
-3. **Chuyên đề 3 (Vẽ kĩ thuật):** Dùng bố cục **"4 góc phần tư chuẩn TCVN"** (Góc trên trái: Hình chiếu đứng; Góc dưới trái: Hình chiếu bằng gióng thẳng dọc; Góc trên phải: Hình chiếu cạnh gióng thẳng ngang; Góc dưới phải: Khối 3D trục đo có thể xoay kiểm chứng). Khi học sinh di chuột lên một bề mặt trên khối 3D, đúng mặt tương ứng sáng lên đồng thời trên cả 3 hình chiếu vuông góc!
+Cả ba chuyên đề đều có những chi tiết nhỏ rất hay bị đánh tráo trong câu hỏi trắc nghiệm Đúng/Sai và đề thi TSA. Em hãy rà lại bốn điểm sau:
 
-## 6. Các khối Markdown Render cần hỗ trợ
+::trap-alert{title="Vướng 1: Nhầm điều kiện Euler (cạnh) với Hamilton (đỉnh), và quên tính liên thông"}
+Định lý mọi đỉnh đều bậc chẵn là điều kiện của chu trình **Euler** (đi hết mọi cạnh), hoàn toàn không phải Hamilton (đi hết mọi đỉnh): hai hình tam giác dính chung 1 đỉnh có mọi đỉnh bậc chẵn ($2, 2, 4, 2, 2$) nhưng không thể đi qua đỉnh chung đúng $1$ lần để tạo chu trình Hamilton. Tương tự, đồ thị có $2$ đỉnh bậc lẻ thì đường đi Euler **bắt buộc** phải đi từ một đỉnh bậc lẻ tới đỉnh bậc lẻ kia, và đồ thị gồm $2$ hình tam giác tách rời tuy mọi đỉnh đều bậc $2$ nhưng **không liên thông** nên không có chu trình Euler.
+::
 
-### 6.1. Đã có sẵn trong Ahademy và giới hạn thực tế
+::trap-alert{title="Vướng 2: Đảo dấu phép quay 90 độ, quên trị tuyệt đối bán kính và sai thứ tự hợp thành"}
+Nhiều bạn hay lẫn $Q_{(O, 90^\circ)}(x; y) = (-y; x)$ với $Q_{(O, -90^\circ)}(x; y) = (y; -x)$. Quy tắc kiểm tra trong 2 giây: thử quay điểm $(1; 0)$ ngược chiều kim đồng hồ $+90^\circ$ phải lên $(0; 1) = (-y; x)$. Với phép vị tự tỉ số $k < 0$, nhớ bán kính ảnh là $|k|R > 0$ (không bao giờ âm). Và hợp thành $F_2 \circ F_1$ luôn thực hiện $F_1$ trước rồi $F_2$ sau.
+::
 
-- `cs-graph` hiện **đã có sẵn** trong `packages/domain/src/stem-blocks.ts`! Đây là tài sản cực tốt cho Chuyên đề 2 (Lý thuyết đồ thị): hỗ trợ `directed: true/false`, `nodes` với tọa độ `(x, y)`, và `edges` có `weight` (trọng số)!
-- `math-2d` và `math-3d` hỗ trợ vẽ tĩnh một số hình phẳng và khối đa diện cơ bản.
-- `ComarkMarkdownRenderer` hỗ trợ bảng GFM (đủ dùng để vẽ bảng từng bước thuật toán Dijkstra dạng tĩnh).
+::trap-alert{title="Vướng 3: Chọn nhánh tham lam ở bước đầu trong thuật toán Dijkstra"}
+Ở Ví dụ 2 Dạng 3, nếu từ $A$ thấy cạnh $AC = 2$ nhỏ hơn $AB = 4$ nên vội chọn đi qua $C$, em sẽ bị đẩy vào các đường $A \to C \to B \to D \to E = 11$ hoặc $A \to C \to D \to E = 11$, thua đường tối ưu $A \to B \to D \to E = 10$. Hãy kiên nhẫn chốt từng đỉnh nhỏ nhất trong bảng nhãn Dijkstra hoặc kiểm tra cận trên đầy đủ.
+::
 
-**Giới hạn thực tế phát hiện trong mã nguồn hiện tại:**
-- `cs-graph` hiện chỉ là **đồ thị tĩnh một trạng thái**: chưa có thuộc tính tô màu nổi bật đỉnh/cạnh (`highlight`, `color`), chưa hiển thị bậc đỉnh `deg(v)`, chưa hỗ trợ **chạy từng bước thuật toán Dijkstra / đường đi Euler** (`steps` kèm nhãn `(dist, prev)` tại mỗi đỉnh), và chưa hỗ trợ đa cạnh (multigraph, như 7 cây cầu Königsberg có 2 cạnh song song nối cùng một cặp đỉnh! Hiện `cs-graph` vẽ các cạnh thẳng đè khít lên nhau!).
-- `math-2d` chưa hỗ trợ vẽ đường tròn, đa giác khép kín (tam giác, hình vuông) và hoạt ảnh biến đổi hình học (tịnh tiến, quay góc $\varphi$, vị tự tâm $I$ tỷ số $k$) cho Chuyên đề 1.
-- `math-3d` chưa hỗ trợ chế độ **3 hình chiếu vuông góc (orthographic multiview: Front, Top, Left)** liên kết với hình chiếu trục đo (isometric / oblique cabinet) và chưa vẽ được khối có rãnh khoét, hình trụ hay đường gióng kỹ thuật cho Chuyên đề 3.
+::trap-alert{title="Vướng 4: Quên hệ số q = 0,5 ở trục O'Y' và quên nét đứt cạnh khuất"}
+Trên hình chiếu trục đo xiên góc cân, đoạn song song trục $OY$ dài $40\text{ mm}$ chỉ được vẽ bằng **$20\text{ mm}$** (vì $q = 0{,}5$), khác hoàn toàn hình chiếu trục đo vuông góc đều ($p = q = r = 1$). Còn trên $3$ hình chiếu vuông góc, cạnh hoặc mặt của rãnh khoét bị che bởi vách phía trước vẫn phải vẽ rõ bằng **nét đứt**.
+::
 
-### 6.2. Cần xây mới hoặc nâng cấp kèm đặc tả cú pháp
+---
 
-1. **Nâng cấp `cs-graph` hỗ trợ đa cạnh cong (multigraph), hiển thị bậc đỉnh, và từng bước thuật toán Dijkstra / Euler.**
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này lưu giữ kiến trúc trình bày, đặc tả các khối đồ họa tương tác (`cs-graph`, `geo-transform-2d`, `tech-drawing-views`), ma trận kỳ thi và các điểm mù kỹ thuật cho đội ngũ Ahademy.
+
+### Mẫu trình bày sư phạm tối ưu cho Chương 10
+
+1. **Chuyên đề 1 (Phép biến hình):** Dùng mô hình **"Trước và Sau song song"** theo thẻ 4 bước: Hình ảnh trên lưới tọa độ $Oxy$ $\to$ Quy tắc thử nhanh 2 điểm cơ sở $(1; 0), (0; 1)$ $\to$ Biểu thức tọa độ $\to$ Bảng ảnh Đường thẳng và Đường tròn.
+2. **Chuyên đề 2 (Lý thuyết đồ thị):** Tách bạch 3 khung trực quan: (a) Thẻ Bắt tay và Bậc đỉnh (tô màu đỏ đỉnh bậc lẻ, xanh đỉnh bậc chẵn); (b) Bảng 2 cột đối chiếu Euler (Cạnh) vs Hamilton (Đỉnh); (c) Hoạt ảnh từng bước Dijkstra làm sáng đỉnh vừa chốt, cạnh cập nhật nhãn và giữ nguyên bảng trạng thái.
+3. **Chuyên đề 3 (Vẽ kĩ thuật):** Bố cục **"4 góc phần tư chuẩn TCVN"** (trên trái: Đứng; dưới trái: Bằng gióng thẳng dọc; trên phải: Cạnh gióng thẳng ngang; dưới phải: Khối 3D trục đo xoay được) với tương tác hover đồng bộ làm sáng mặt tương ứng trên cả 4 khung.
+
+### Khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn và giới hạn thực tế:**
+  - `cs-graph` đã có sẵn trong `packages/domain/src/stem-blocks.ts` hỗ trợ `directed`, `nodes(x, y)` và `edges` có `weight`. `math-2d`, `math-3d` vẽ tĩnh được một số hình cơ bản; `ComarkMarkdownRenderer` hỗ trợ bảng Dijkstra tĩnh.
+  - Giới hạn thực tế: `cs-graph` chưa hỗ trợ tô màu nổi bật đỉnh/cạnh, chưa hiện huy hiệu bậc đỉnh `deg(v)`, chưa hỗ trợ chạy từng bước thuật toán Dijkstra/Euler (`steps`), và chưa vẽ được **đa cạnh cong (multigraph)** cho bài toán 7 cây cầu Königsberg. `math-2d` chưa hỗ trợ vẽ đường tròn, đa giác và hoạt ảnh biến hình. `math-3d` chưa hỗ trợ chế độ 3 hình chiếu vuông góc liên kết với hình chiếu trục đo.
+
+- **Đặc tả nâng cấp `cs-graph` (hỗ trợ đa cạnh cong, bậc đỉnh và từng bước Dijkstra/Euler):**
 
 ````markdown
 ```cs-graph
@@ -241,7 +398,7 @@ Giá trị nhỏ nhất trong cả $8$ đường đi đơn là $10$, khẳng đ�
 ```
 ````
 
-2. **Khối mới `geo-transform-2d` (Mô phỏng tương tác Phép biến hình phẳng Chuyên đề 1).**
+- **Đặc tả khối mới `geo-transform-2d`:**
 
 ````markdown
 ```geo-transform-2d
@@ -263,7 +420,7 @@ Giá trị nhỏ nhất trong cả $8$ đường đi đơn là $10$, khẳng đ�
 ```
 ````
 
-3. **Khối mới `tech-drawing-views` (Khung 4 ô đồng bộ 3 hình chiếu vuông góc và hình chiếu trục đo cho Chuyên đề 3).**
+- **Đặc tả khối mới `tech-drawing-views`:**
 
 ````markdown
 ```tech-drawing-views
@@ -279,38 +436,23 @@ Giá trị nhỏ nhất trong cả $8$ đường đi đơn là $10$, khẳng đ�
 ```
 ````
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT, Đại học và ĐGNL
+### Liên kết đề thi chuẩn hóa và khung sinh bài tập tương tự
 
-### Cơ chế sinh bài tập tương tự
-
-- **Chuyên đề 1:** Dùng cùng một đường tròn $(C): (x - 1)^2 + (y + 2)^2 = 4$, xoay vòng 5 phép biến hình cơ bản ($T_{\vec{v}}$, $Đ_{Ox}$, $Đ_I$, $Q_{(O, 90^\circ)}$, $V_{(I, -2)}$) và yêu cầu chọn phương trình ảnh $(C')$ đúng. Thêm `whatIfTwist` đảo ngược thứ tự hai phép biến hình để chứng minh tính không giao hoán.
-- **Chuyên đề 2:** Tự động thay đổi trọng số 1 cạnh trong đồ thị mẫu (ví dụ giảm $BC$ từ $3$ xuống $1$) làm `whatIfTwist`: khi đó đường đi ngắn nhất đổi hẳn sang $A \to C \to B \to D \to E$ ($2 + 1 + 4 + 2 = 9$), rèn tư duy cập nhật nhãn Dijkstra thay vì học thuộc đường đi.
-- **Chuyên đề 3:** Từ một khối đa diện có khoét rãnh, sinh bài tập chọn hình chiếu cạnh đúng trong 4 phương án (nhiễu 1: thiếu nét đứt cạnh khuất; nhiễu 2: đổi nhầm nét đứt thành nét liền; nhiễu 3: vẽ sai chiều cao rãnh).
-
-### Liên kết đề thi chuẩn hóa
+- **Các bộ sinh biến thể:**
+  - Chuyên đề 1: Giữ một đường tròn $(C): (x - 1)^2 + (y + 2)^2 = 4$, xoay vòng 5 phép biến hình và thêm `whatIfTwist` đảo thứ tự hợp thành để kiểm chứng tính không giao hoán.
+  - Chuyên đề 2: Tự động đổi trọng số 1 cạnh (như giảm $BC$ từ $3$ xuống $1$) để đổi đường đi ngắn nhất từ $10$ sang $9$, chống học thuộc đường đi.
+  - Chuyên đề 3: Sinh 4 phương án chọn hình chiếu cạnh đúng (nhiễu 1 thiếu nét đứt; nhiễu 2 đổi nét đứt thành nét liền; nhiễu 3 sai chiều cao rãnh).
 
 | Kỳ thi | Dạng xuất hiện điển hình | Tỷ trọng và độ khó |
 | --- | --- | --- |
-| Tốt nghiệp THPT (từ 2025) | Không thuộc phạm vi bắt buộc ra đề trực tiếp, nhưng tư duy tối ưu đường đi đồ thị và hình học biến hình giúp xử lý nhanh các bài toán thực tế Phần III (bài toán đường đi ngắn nhất, ghép hình đối xứng). | 0% đến 2% trực tiếp (giá trị bổ trợ tư duy vận dụng cao). |
-| HSA (ĐHQG Hà Nội) | Thỉnh thoảng xuất hiện câu hỏi Phép tịnh tiến/quay/vị tự trên mặt phẳng $Oxy$ và bài toán đếm đường đi, bậc đỉnh đồ thị. | 4% đến 6% (mức TH đến VD). |
-| V-ACT (ĐHQG TP.HCM) | Xuất hiện rải rác ở các câu tư duy logic mạng lưới kết nối, lịch trình giao hàng và bài toán đọc hình không gian từ hình chiếu phẳng. | 2% đến 4% (mức TH đến VD). |
-| TSA (ĐH Bách khoa Hà Nội) | **Trọng điểm khai thác mạnh Chuyên đề Toán 11:** rất hay ra bài thuật toán Dijkstra, chu trình Euler/Hamilton (bài toán người đưa thư, người du lịch), và bài toán đọc 3 hình chiếu vuông góc tính thể tích vật thể 3D! | 6% đến 10% (lợi thế cạnh tranh trực tiếp cho thí sinh thi TSA). |
+| Tốt nghiệp THPT (từ 2025) | Không thuộc lõi bắt buộc ra đề trực tiếp, nhưng tư duy tối ưu đường đi và đối xứng giúp xử lý bài toán thực tế Phần III. | 0% đến 2% trực tiếp (giá trị bổ trợ tư duy vận dụng cao). |
+| ĐGNL HSA | Phép tịnh tiến/quay/vị tự trên $Oxy$, bài toán đếm đường đi và bậc đỉnh đồ thị. | 4% đến 6% (TH đến VD). |
+| ĐGNL V-ACT | Tư duy logic mạng lưới kết nối, lịch trình giao hàng, đọc hình 3D từ hình chiếu phẳng. | 2% đến 4% (TH đến VD). |
+| ĐGTD TSA | **Trọng điểm khai thác mạnh:** thuật toán Dijkstra, chu trình Euler/Hamilton (người đưa thư, người du lịch), đọc 3 hình chiếu vuông góc tính thể tích vật thể 3D. | 6% đến 10% (lợi thế cạnh tranh lớn cho thí sinh TSA). |
 
-## 8. Những điểm có thể đang bỏ sót
+### Điểm mù kỹ thuật, UX và liên môn cần lưu ý
 
-### Sư phạm và nhận thức
-
-- **Nhầm lẫn phạm vi ôn thi giữa "Chương trình chính khóa" và "Chuyên đề học tập 35 tiết".** Học sinh khối xã hội hoặc học sinh không chọn cụm chuyên đề Toán thường hoang mang khi thấy trên mạng vẫn giải bài tập Phép biến hình hoặc Lý thuyết đồ thị. Ahademy **bắt buộc phải gắn nhãn phân biệt rõ `track: "elective_topic"` (Chuyên đề tự chọn 35 tiết)** ngay trên thẻ chương và lịch học `StudentScheduleMachine`, tách riêng khỏi lộ trình lõi 105 tiết thi Tốt nghiệp THPT, đồng thời tự động gợi ý bật Chuyên đề 2 và 3 cho học sinh chọn mục tiêu thi **TSA (Bách khoa Hà Nội)**!
-- **Lãng phí sự trùng lặp khổng lồ giữa Chuyên đề Toán 11 với Tin học 11 và Công nghệ 10-11.**
-  - Chuyên đề 2 (Lý thuyết đồ thị) trùng gần như nguyên vẹn phần khái niệm và thuật toán Dijkstra với Tin học 11 (định hướng Khoa học máy tính).
-  - Chuyên đề 3 (Vẽ kĩ thuật) trùng gần như nguyên vẹn với Công nghệ Thiết kế và Công nghệ 10 (Vẽ kĩ thuật cơ sở).
-  Ahademy nên thiết kế **kho học liệu dùng chung liên môn** (shared interactive blocks `cs-graph` và `tech-drawing-views`) để học sinh chỉ cần học một lần nhưng hiểu xuyên suốt cả ba môn Toán, Tin và Công nghệ.
-
-### UX và hiển thị di động
-
-- **Hiển thị bảng thuật toán Dijkstra và bản vẽ 4 góc phần tư trên màn hình điện thoại.** Bảng Dijkstra có 6 đến 8 cột ngang (Bước + từng đỉnh) rất khó đối chiếu đồng thời với hình đồ thị ở phía trên khi cuộn dọc trên mobile. Cần thiết kế giao diện "Hình đồ thị ghim gọn nửa trên, thẻ bước Dijkstra trượt từng bước ở nửa dưới" (stepped card viewer) thay vì bắt người dùng cuộn lên cuộn xuống giữa hình vẽ và bảng chữ.
-
-### Kỹ thuật dữ liệu và chấm điểm
-
-- **Schema `ConceptPack` hiện chưa có trường phân biệt `core` và `elective_topic`.** Trong `packages/domain/src/curriculum.ts`, `ConceptPack` mới có `stage`, `gradeOrTrack`, `subject`, `topicSlug` chứ chưa có cờ `curriculumTrack: "core" | "elective_topic"` và `textbookMapping: { kntt, ctst, cd }`. Cần bổ sung trường này để bộ lọc tìm kiếm và máy lập kế hoạch học tập biết chương nào là bắt buộc, chương nào là chuyên đề chọn thêm.
-- **Thiếu dạng bài "Tương tác chọn đường đi trực tiếp trên đồ thị" hoặc "Vẽ đường đi Euler".** Hiện `ExamQuestion` chỉ có 3 loại (nhiều lựa chọn, Đúng/Sai, trả lời ngắn số học). Trong Chuyên đề 2, nếu cho học sinh nhấp trực tiếp lần lượt lên các cạnh của `cs-graph` để vẽ trọn một đường đi Euler hoặc đường đi ngắn nhất rồi chấm tự động (so tổng trọng số và kiểm tra đủ cạnh), trải nghiệm học tập sẽ vượt xa việc chỉ điền mỗi con số `10`.
+1. **Phân biệt rõ lộ trình lõi 105 tiết và `curriculumTrack: "elective_topic"` (35 tiết):** Schema `ConceptPack` trong `packages/domain/src/curriculum.ts` cần bổ sung cờ `curriculumTrack: "core" | "elective_topic"` và `textbookMapping: { kntt, ctst, cd }` để `StudentScheduleMachine` không trộn nhầm chuyên đề tự chọn vào lộ trình bắt buộc thi Tốt nghiệp THPT, nhưng tự động bật gợi ý cho thí sinh mục tiêu **TSA**.
+2. **Tái sử dụng kho học liệu liên môn:** Chuyên đề 2 trùng khớp phần lớn với Tin học 11 (định hướng Khoa học máy tính), còn Chuyên đề 3 trùng khớp với Công nghệ 10-11 (Vẽ kĩ thuật cơ sở). Cần dùng chung các khối `cs-graph` và `tech-drawing-views` giữa ba môn Toán, Tin, Công nghệ.
+3. **UX mobile cho bảng Dijkstra và bản vẽ 4 góc phần tư:** Ghim gọn hình đồ thị ở nửa trên màn hình và đặt thẻ bước Dijkstra trượt từng bước ở nửa dưới (`stepped card viewer`) thay vì để người dùng cuộn lên xuống trên điện thoại 375px.
+4. **Dạng câu hỏi tương tác nhấp chọn cạnh trên đồ thị:** Nâng cấp `ExamQuestion` để hỗ trợ học sinh nhấp chọn trực tiếp chuỗi cạnh tạo đường đi Euler hoặc đường đi ngắn nhất trên `cs-graph` thay vì chỉ nhập một con số `10`.

@@ -22,196 +22,383 @@ unlocks:
 
 # Chương 2 (Hóa học 10): Bảng tuần hoàn các nguyên tố hóa học
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Bảng tuần hoàn thực ra là một tấm bản đồ đọc được
 
-### Trực giác cốt lõi và giải thích đơn giản (ELI5)
+Nhìn vào một tấm bảng chi chít 118 ô nguyên tố với đủ con số và ký hiệu, cảm giác đầu tiên của nhiều bạn là "liệu có phải học thuộc lòng hết cả bảng này không?". Câu trả lời là **hoàn toàn không**. Bảng tuần hoàn không phải là danh sách để học vẹt, mà là một **bản đồ quy hoạch thông minh**, nơi tọa độ của từng ô nguyên tố tự nó kể hết tính cách hóa học của nguyên tố đó.
 
-Bảng tuần hoàn không phải là một danh sách 118 nguyên tố để học thuộc lòng. Đó là một "bản đồ quy hoạch đô thị" trong đó tọa độ của mỗi ngôi nhà (chu kỳ = số tầng nhà tức là số lớp electron; nhóm A = số cửa mở ra ngoài tức là số electron lớp ngoài cùng) cho biết chính xác tính cách hóa học của chủ nhà.
+Em hãy hình dung mỗi nguyên tố giống như một ngôi nhà trên bản đồ:
+- **Chu kỳ (hàng ngang) chính là số tầng của ngôi nhà**, tương ứng với số lớp electron.
+- **Nhóm A (cột dọc) chính là số cửa mở ra ngoài đường**, tương ứng với số electron lớp ngoài cùng (trừ Helium). Những nhà có cùng số cửa mở ra ngoài sẽ giao tiếp giống nhau, tức là có tính chất hóa học tương tự nhau.
 
-Nguyên nhân sâu xa khiến mọi tính chất (bán kính nguyên tử, độ âm điện, tính kim loại, tính phi kim, tính acid và base của oxide và hydroxide) biến đổi tuần hoàn nằm ở cuộc kéo co giữa hai lực: lực hút tĩnh điện của hạt nhân mang điện dương ($Z+$) kéo electron vào trong, và hiệu ứng tăng số lớp electron cùng lực đẩy giữa các electron làm phồng vỏ nguyên tử ra ngoài.
+Còn tại sao bán kính nguyên tử, độ âm điện hay tính kim loại lại tăng giảm có quy luật? Tất cả chỉ là **cuộc kéo co giữa hai lực**: điện tích dương $Z+$ của hạt nhân kéo lớp vỏ co vào trong, đối đầu với sự tăng thêm các lớp electron làm lớp vỏ phồng ra ngoài.
+- Khi đi **từ trái sang phải trong cùng một chu kỳ**, số tầng (số lớp) giữ nguyên nhưng lực kéo của hạt nhân $Z+$ tăng dần, nên nguyên tử bị kéo co nhỏ lại (bán kính giảm), giữ chặt electron hơn (tính kim loại giảm, độ âm điện và tính phi kim tăng).
+- Khi đi **từ trên xuống dưới trong cùng một nhóm A**, mỗi bước xuống là thêm hẳn một tầng (một lớp electron mới) cộng thêm hiệu ứng chắn của các lớp bên trong, nên nguyên tử phình to ra (bán kính tăng), electron ngoài cùng nằm xa hạt nhân và dễ nhường đi (tính kim loại tăng, độ âm điện và tính phi kim giảm).
 
-- **Đi từ trái sang phải trong một chu kỳ:** Số lớp electron không đổi, nhưng điện tích hạt nhân $Z+$ tăng dần. Hạt nhân hút lớp vỏ mạnh hơn nên nguyên tử co nhỏ lại (bán kính giảm), khó nhường electron (tính kim loại giảm), dễ hút electron (độ âm điện và tính phi kim tăng).
-- **Đi từ trên xuống dưới trong một nhóm A:** Số lớp electron tăng thêm 1 lớp ở mỗi chu kỳ. Khoảng cách từ hạt nhân đến electron ngoài cùng tăng mạnh và hiệu ứng chắn của các lớp trong lớn hơn, nên bán kính tăng, lực hút của hạt nhân lên electron ngoài cùng yếu đi, làm tính kim loại tăng, độ âm điện và tính phi kim giảm.
+Chính quy luật cột dọc này giúp Mendeleev dự đoán chính xác tính chất của Gallium và Germanium từ trước khi con người tìm ra chúng, giúp kỹ sư ngày nay phát triển pin **sodium-ion** thay thế một phần pin **lithium-ion** nhờ Na và Li đứng chung một cột IA, và cũng giải thích vì sao đồng vị phóng xạ $^{90}\text{Sr}$ lại nguy hiểm khi đi nhầm vào xương thay cho Calcium (cùng nhóm IIA).
 
-### Móc nối thực tế (Real-world hook)
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều) và danh pháp GDPT 2018"}
+Cả ba bộ sách đều dùng chuẩn tên tiếng Anh cho oxide, hydroxide, hydride và sử dụng điều kiện chuẩn mới $25^\circ\text{C}, 1\text{ bar}$ ($V_m = 24{,}79\text{ L/mol}$):
 
-- **Pin lithium-ion và pin sodium-ion.** Lithium và sodium cùng nằm ở nhóm IA nên đều dễ nhường 1 electron. Pin Na-ion có thể thay thế một phần pin Li-ion cho xe điện giá rẻ và lưu trữ điện lưới vì Na rẻ hơn hàng chục lần, nhưng mật độ năng lượng thấp hơn do nguyên tử Na có bán kính lớn hơn và khối lượng nặng hơn Li.
-- **Dự đoán nguyên tố chưa phát hiện của Mendeleev.** Nhờ để trống ô và nội suy tính chất theo cột dọc, Mendeleev đã tiên đoán chính xác khối lượng riêng, màu sắc và công thức oxide của Gallium (eka-aluminium) và Germanium (eka-silicon) nhiều năm trước khi chúng được tìm thấy trong phòng thí nghiệm.
-- **Bổ sung khoáng chất và độc tính do "đồng nhóm hóa học".** Strontium (Sr) nằm ngay dưới Calcium (Ca) trong nhóm IIA nên đồng vị phóng xạ $^{90}\text{Sr}$ dễ bị cơ thể hấp thụ nhầm vào xương thay cho Ca; tương tự, ion $\text{Tl}^+$ dễ thay thế $\text{K}^+$ trong kênh vận chuyển tế bào gây độc nặng.
+- **Kết nối tri thức (KNTT):** Tách rõ Bài 6 (Bán kính, độ âm điện, tính kim loại/phi kim), Bài 7 (Thành phần và tính chất oxide, hydroxide) và Bài 8 (Định luật tuần hoàn), trình bày kỹ quy tắc xác định STT nhóm B từ tổng $(n-1)d^a ns^b$.
+- **Chân trời sáng tạo (CTST):** Gộp xu hướng biến đổi tính chất nguyên tử vào Bài 6 và tính chất hợp chất vào Bài 7; dùng biểu đồ cột 3D trực quan độ âm điện của 20 nguyên tố đầu và tập trung bài tập tính toán vào nhóm A ($Z \le 20$).
+- **Cánh diều (CD):** Nhấn mạnh mối liên hệ giữa cấu hình electron với các khối nguyên tố $s, p, d, f$ và dùng bảng độ âm điện Pauling làm cầu nối trực tiếp sang Chương 3 Liên kết hóa học.
+::
 
-### Đối chiếu danh pháp GDPT 2018 (IUPAC) và chương trình cũ (2006)
+---
 
-| Khái niệm / Hợp chất | Danh pháp GDPT 2018 (chuẩn IUPAC) | Tên cũ (CT 2006) | Lưu ý sử dụng |
-| --- | --- | --- | --- |
-| Độ âm điện | electronegativity ($\chi$) | độ âm điện | Dùng thang Pauling (F cao nhất = 3,98; Cs thấp nhất phổ biến = 0,79) |
-| Công thức nhóm | Nhóm IA đến VIIIA, IB đến VIIIB (hoặc cột 1 đến 18) | Nhóm IA đến VIIIA, IB đến VIIIB | GDPT 2018 giới thiệu cả cách đánh số cột 1 đến 18 của IUPAC lẫn ký hiệu A/B |
-| Oxide cao nhất | highest oxide ($\text{R}_2\text{O}_n$) | oxit cao nhất | Ghi đúng chính tả oxide |
-| Hydroxide ứng với hóa trị cao nhất | hydroxide ($\text{R(OH)}_n$ hoặc acid chứa O tương ứng) | hiđroxit | Nhấn mạnh $\text{H}_2\text{SO}_4$ cũng là hydroxide của S (dạng $(\text{HO})_2\text{SO}_2$) |
-| Hợp chất khí với hydrogen | hydride ($\text{RH}_{8-n}$) | hợp chất khí với hiđro | Chỉ xét cho các phi kim nhóm IVA đến VIIA |
-| Tính acid / tính base | acidic / basic character | tính axit / tính bazơ | Oxide và hydroxide lưỡng tính: amphoteric ($\text{Al}_2\text{O}_3, \text{Al(OH)}_3$) |
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Khác biệt giữa 3 bộ sách giáo khoa (KNTT, CTST, CD)
+Hãy mở từng thẻ dạng bài dưới đây, đọc mạch suy luận gốc trước rồi đi qua từng ví dụ từ dễ đến khó. Khi quen nhìn mọi bài toán theo tọa độ hàng và cột, em sẽ thấy các câu hỏi Chương 2 trở nên cực kỳ logic.
 
-| Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Tách bài và trọng tâm | Tách riêng Xu hướng biến đổi bán kính/độ âm điện (Bài 6), Xu hướng biến đổi thành phần và tính chất hợp chất (Bài 7), Định luật tuần hoàn và ý nghĩa (Bài 8) | Gộp gọn phần biến đổi bán kính, độ âm điện, tính kim loại/phi kim vào 1 bài (Bài 6) và tính chất oxide/hydroxide vào 1 bài (Bài 7) | Nhấn mạnh liên hệ cấu hình electron với khối nguyên tố $s, p, d, f$ và ý nghĩa thực tiễn của bảng tuần hoàn |
-| Nhóm nguyên tố B | Trình bày quy tắc xác định STT nhóm B từ tổng electron $(n-1)d^a ns^b$ (tổng 8, 9, 10 đều thuộc VIIIB) | Giới thiệu ngắn gọn nhóm B, tập trung bài tập tính toán vào 20 nguyên tố đầu ($Z \le 20$) và nhóm A | Cho học sinh nhận diện vị trí Fe ($Z=26$), Cu ($Z=29$), Zn ($Z=30$) trong nhóm B |
-| Ngoại lệ tuần hoàn | Có lưu ý nhóm VIIIA (khí hiếm) không có giá trị độ âm điện chuẩn và bán kính van der Waals lớn hơn | Trình bày biểu đồ hình cột 3D trực quan độ âm điện của 20 nguyên tố đầu | Đưa bảng dữ liệu độ âm điện Pauling làm cầu nối trực tiếp sang Chương 3 Liên kết hóa học |
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Cấu hình electron và vị trí trong bảng tuần hoàn" badge="3 ví dụ"}
 
-### Mục tiêu đầu ra cần đạt
+### Hiểu gốc vấn đề
 
-1. Nêu được 3 nguyên tắc sắp xếp bảng tuần hoàn: chiều tăng điện tích hạt nhân $Z$, cùng số lớp electron xếp cùng hàng (chu kỳ), cùng số electron hóa trị xếp cùng cột (nhóm, trừ He).
-2. Xác định chính xác vị trí (ô, chu kỳ, nhóm A/B) từ cấu hình electron và suy ngược cấu hình electron từ vị trí trong bảng tuần hoàn.
-3. Giải thích và sắp xếp đúng thứ tự biến đổi bán kính nguyên tử, bán kính ion đẳng electron, độ âm điện, tính kim loại, tính phi kim, tính acid/base của oxide và hydroxide.
-4. Viết được công thức oxide cao nhất, hợp chất khí với hydrogen và hydroxide tương ứng cho các nguyên tố nhóm A, đồng thời giải thành thạo bài toán tìm nguyên tố theo tỷ lệ phần trăm khối lượng hoặc phản ứng tạo khí $\text{H}_2$.
+Bảng tuần hoàn được sắp xếp theo đúng 3 nguyên tắc tự nhiên: tăng dần điện tích hạt nhân $Z$, cùng số lớp electron xếp cùng một hàng (chu kỳ), và cùng số electron hóa trị xếp cùng một cột (nhóm, trừ Helium $1s^2$ xếp ở nhóm VIIIA vì lớp 1 đã bão hòa).
 
-## 2. Cây phân dạng bài tập đầy đủ
+Từ nguyên tắc đó, ta suy ra cách đọc vị trí không cần học thuộc:
+- **Ô nguyên tố:** STT ô đúng bằng số hiệu nguyên tử $Z$.
+- **Chu kỳ:** bằng số lớp electron (chỉ số lớp lớn nhất trong cấu hình).
+- **Nhóm:**
+  - Nếu là nguyên tố họ $s$ hoặc $p$ (electron cuối điền vào $s$ hoặc $p$), số electron hóa trị chính là số electron lớp ngoài cùng $\Rightarrow$ **STT nhóm A = số electron lớp ngoài cùng**.
+  - Nếu là nguyên tố họ $d$ có cấu hình kết thúc dạng $(n-1)d^a ns^b$, electron hóa trị nằm ở cả hai phân lớp này. Gọi $k = a + b$: nếu $k < 8$ thì thuộc nhóm $k\text{B}$; nếu $k \in \{8; 9; 10\}$ thì gộp chung vào nhóm **VIIIB**; nếu $k = 11$ thuộc nhóm **IB**; nếu $k = 12$ thuộc nhóm **IIB**.
 
-### Dạng 1: Quan hệ giữa cấu hình electron và vị trí trong bảng tuần hoàn
+#### Ví dụ 1 (Khởi động - Dễ)
 
-- **Dạng 1.1: Từ cấu hình electron (hoặc $Z$) xác định ô, chu kỳ, nhóm (NB - TH).**
-  - *Dấu hiệu nhận biết.* Cho $Z$, cấu hình nguyên tử, hoặc cấu hình ion $\text{X}^{n+}$, $\text{Y}^{m-}$.
-  - *Cốt lõi.* Chuyển ion về nguyên tử trung hòa trước khi xác định vị trí! Với nguyên tố $s, p$: STT nhóm A = số electron lớp ngoài cùng. Với nguyên tố $d$ cấu hình $(n-1)d^a ns^b$: nếu $a+b < 8 \Rightarrow$ nhóm $(a+b)\text{B}$; nếu $a+b \in \{8, 9, 10\} \Rightarrow$ nhóm VIIIB; nếu $a+b = 11 \Rightarrow$ IB; nếu $a+b = 12 \Rightarrow$ IIB.
-- **Dạng 1.2: Từ vị trí suy ngược cấu hình electron và tính chất cơ bản (NB - TH).**
-  - *Dấu hiệu nhận biết.* Cho "X ở chu kỳ 3, nhóm VIA" hoặc "X là nguyên tố $p$ thuộc nhóm VA, chu kỳ 2".
-  - *Cốt lõi.* Chu kỳ cho số lớp $n$, nhóm A cho số electron lớp ngoài cùng, suy ra cấu hình đầy đủ và $Z$.
+**Bài toán.** Xác định vị trí (ô, chu kỳ, nhóm) của Sulfur ($\text{S}$, $Z = 16$) và Iron ($\text{Fe}$, $Z = 26$) trong bảng tuần hoàn.
 
-### Dạng 2: Xác định cặp nguyên tố liên quan về vị trí (hệ phương trình $Z_X, Z_Y$)
+:::step-walkthrough
+::step{number="1" title="Viết cấu hình electron đầy đủ của từng nguyên tử"}
+- $\text{S}$ ($Z = 16$): $1s^2 2s^2 2p^6 3s^2 3p^4$.
+- $\text{Fe}$ ($Z = 26$): $1s^2 2s^2 2p^6 3s^2 3p^6 3d^6 4s^2$ (hay $[\text{Ar}]3d^6 4s^2$).
+::
+::step{number="2" title="Đọc ô, chu kỳ và phân loại nhóm A hay B"}
+- Với $\text{S}$: ô số $16$; có $3$ lớp electron nên thuộc **chu kỳ 3**; electron cuối điền vào $3p$ (họ $p$), lớp ngoài cùng có $2 + 4 = 6$ electron nên thuộc **nhóm VIA**.
+- Với $\text{Fe}$: ô số $26$; có $4$ lớp electron nên thuộc **chu kỳ 4**; electron cuối điền vào $3d$ (họ $d$), tổng $a + b = 6 + 2 = 8$ nên thuộc **nhóm VIIIB**.
+::
+:::
 
-- **Dạng 2.1: Hai nguyên tố kế tiếp nhau trong một chu kỳ hoặc trong một nhóm A (TH - VD).**
-  - *Dấu hiệu nhận biết.* Đề cho tổng $Z_X + Z_Y$ (hoặc tổng số hạt mang điện trong phân tử $\text{XY}$, $\text{XY}_2$) và vị trí tương đối của X, Y.
-  - *Cốt lõi.* Kế tiếp cùng chu kỳ: $Z_Y - Z_X = 1$. Kế tiếp cùng nhóm A: $Z_Y - Z_X \in \{8, 18\}$ (riêng H và Li là 2; chu kỳ 6 sang 7 có thể là 32). Dùng trung bình $\overline{Z} = \frac{Z_X + Z_Y}{2}$ để khoanh ngay chu kỳ.
-- **Dạng 2.2: Hai nguyên tố thuộc hai chu kỳ liên tiếp và hai nhóm A liên tiếp (VD - VDC).**
-  - *Dấu hiệu nhận biết.* Đề cho $Z_X + Z_Y$ (thường từ 20 đến 40) và không nói rõ nguyên tố nào có số thứ tự nhóm lớn hơn.
-  - *Cốt lõi.* Luôn phải xét hai trường hợp chéo: $Z_Y - Z_X = 9$ (trên-trái sang dưới-phải) và $Z_Y - Z_X = 7$ (trên-phải sang dưới-trái); với chu kỳ 3 và 4 nhóm IIIA đến VIIIA có thêm trường hợp chênh $17$ hoặc $19$.
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-### Dạng 3: So sánh tính chất biến đổi tuần hoàn
+**Bài toán.** Cation $\text{X}^{2+}$ và anion $\text{Y}^{-}$ đều có cấu hình electron ở phân lớp ngoài cùng là $3p^6$. Hãy xác định vị trí của nguyên tố X và Y trong bảng tuần hoàn.
 
-- **Dạng 3.1: So sánh bán kính nguyên tử, độ âm điện, tính kim loại, tính phi kim (NB - TH).**
-  - *Dấu hiệu nhận biết.* Cho 3 đến 5 nguyên tố thuộc 2 chu kỳ và 2 nhóm A khác nhau (dạng hình chữ L hoặc hình chữ nhật trong bảng tuần hoàn).
-  - *Cốt lõi.* Xếp các nguyên tố vào lưới tọa độ (Chu kỳ $\times$ Nhóm A), chọn một nguyên tố ở góc làm cầu nối bắc cầu theo hàng ngang và cột dọc.
-- **Dạng 3.2: So sánh bán kính ion đẳng electron (VD).**
-  - *Dấu hiệu nhận biết.* Cho dãy ion có cùng cấu hình khí hiếm như $\text{N}^{3-}, \text{O}^{2-}, \text{F}^{-}, \text{Na}^{+}, \text{Mg}^{2+}, \text{Al}^{3+}$ (đều có 10e giống Ne).
-  - *Cốt lõi.* Cùng số lớp và cùng số electron: điện tích hạt nhân $Z$ càng lớn, lực hút càng mạnh nên bán kính ion càng nhỏ ($r(\text{N}^{3-}) > r(\text{O}^{2-}) > r(\text{F}^{-}) > r(\text{Na}^{+}) > r(\text{Mg}^{2+}) > r(\text{Al}^{3+})$).
-- **Dạng 3.3: So sánh tính acid, tính base của oxide và hydroxide (TH - VD).**
-  - *Dấu hiệu nhận biết.* Cho dãy $\text{NaOH}, \text{Mg(OH)}_2, \text{Al(OH)}_3, \text{H}_2\text{SiO}_3, \text{H}_3\text{PO}_4, \text{H}_2\text{SO}_4, \text{HClO}_4$.
-  - *Cốt lõi.* Chiều tăng tính phi kim của nguyên tố trung tâm là chiều tăng tính acid của oxide cao nhất và hydroxide tương ứng.
+:::step-walkthrough
+::step{number="1" title="Trả electron về nguyên tử trung hòa trước khi đọc vị trí"}
+Không bao giờ đọc vị trí trực tiếp từ cấu hình của ion vì ion đã thay đổi số electron!
+- $\text{X}^{2+}$ có cấu hình $1s^2 2s^2 2p^6 3s^2 3p^6$ ($18$ electron). Cộng lại $2$ electron đã nhường, nguyên tử X trung hòa có $20$ electron: $[\text{Ar}]4s^2$.
+- $\text{Y}^{-}$ có cấu hình $1s^2 2s^2 2p^6 3s^2 3p^6$ ($18$ electron). Bớt đi $1$ electron đã nhận, nguyên tử Y trung hòa có $17$ electron: $[\text{Ne}]3s^2 3p^5$.
+::
+::step{number="2" title="Kết luận vị trí của X và Y"}
+- Nguyên tử X ($Z = 20$): ô $20$, chu kỳ $4$, nhóm IIA (Calcium).
+- Nguyên tử Y ($Z = 17$): ô $17$, chu kỳ $3$, nhóm VIIA (Chlorine).
+::
+:::
 
-### Dạng 4: Xác định nguyên tố từ công thức hợp chất và phản ứng định lượng
+::spoiler{title="Tự kiểm tra nhanh: Nếu ion $\text{M}^{3+}$ có cấu hình $[\text{Ar}]3d^5$ thì M nằm ở đâu?"}
+Trả lại $3$ electron cho $\text{M}^{3+}$ (điền vào $4s^2$ trước rồi thêm $1e$ vào $3d$), ta được nguyên tử M có cấu hình $[\text{Ar}]3d^6 4s^2$ ($Z = 26$, Iron $\text{Fe}$): ô $26$, chu kỳ $4$, nhóm VIIIB.
+::
 
-- **Dạng 4.1: Từ tỷ lệ % khối lượng trong oxide cao nhất và hợp chất khí với hydrogen (TH - VD).**
-  - *Dấu hiệu nhận biết.* Cho nguyên tố R thuộc nhóm $n\text{A}$ (hoặc cho công thức oxide cao nhất $\text{R}_2\text{O}_n$, hydride $\text{RH}_{8-n}$) kèm % khối lượng của R, O hoặc H.
-  - *Cốt lõi.* Hóa trị cao nhất với O ($a$) cộng hóa trị với H ($b$) luôn bằng 8 ($a + b = 8$). Lập biểu thức tỷ lệ khối lượng để giải ra nguyên tử khối $M_R$ (hoặc lập bảng thử $n \in \{4, 5, 6, 7\}$).
-- **Dạng 4.2: Hỗn hợp hai kim loại nhóm IA hoặc IIA (kế tiếp trong nhóm) tác dụng với nước hoặc acid (VD - VDC).**
-  - *Dấu hiệu nhận biết.* Cho $m$ gam hỗn hợp 2 kim loại thuộc hai chu kỳ liên tiếp trong cùng nhóm IA (hoặc IIA) tác dụng với $\text{H}_2\text{O}$ dư hoặc $\text{HCl}$ dư thu được $V$ lít khí $\text{H}_2$ (đkc: $24,79\text{ L/mol}$).
-  - *Cốt lõi.* Tính nguyên tử khối trung bình $\overline{M} = \frac{m}{n_{\text{hh}}}$ rồi kẹp giữa hai nguyên tử khối liên tiếp trong cùng nhóm ($M_1 < \overline{M} < M_2$).
+#### Ví dụ 3 (Thử thách - Khó)
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+**Bài toán.** Bảng dưới đây ghi lại các giá trị năng lượng ion hóa liên tiếp ($\text{kJ/mol}$) của nguyên tố R thuộc chu kỳ 3:
 
-### Bài toán mẫu 1: Xác định hai nguyên tố ở hai chu kỳ liên tiếp và hai nhóm A liên tiếp
+| $I_1$ | $I_2$ | $I_3$ | $I_4$ | $I_5$ |
+| --- | --- | --- | --- | --- |
+| $738$ | $1451$ | $7733$ | $10\,543$ | $13\,630$ |
 
-**Đề bài.** Hai nguyên tố X và Y ($Z_X < Z_Y$) thuộc hai nhóm A liên tiếp và hai chu kỳ liên tiếp trong bảng tuần hoàn. Tổng số proton trong hạt nhân hai nguyên tử X và Y là 23. Biết hydroxide ứng với hóa trị cao nhất của Y là một acid mạnh phổ biến trong công nghiệp. Xác định X, Y và so sánh độ âm điện, bán kính nguyên tử giữa X, Y và nguyên tố oxygen ($Z=8$).
+Hãy xác định vị trí của R trong bảng tuần hoàn, cấu hình electron và công thức oxide cao nhất của R.
 
-#### Cách 1: Biện luận đại số đầy đủ tất cả độ lệch $\Delta Z$ (chuẩn tự luận)
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tìm bước nhảy năng lượng đột biến"}
+Quan sát tỷ lệ tăng giữa các mức năng lượng liên tiếp:
+- Từ $I_1$ lên $I_2$: $1451 / 738 \approx 1{,}97$ lần (tăng vừa phải, đều là bứt electron cùng lớp ngoài cùng).
+- Từ $I_2$ lên $I_3$: $7733 / 1451 \approx 5{,}33$ lần (nhảy vọt đột ngột!).
+Bước nhảy khổng lồ ở $I_3$ chứng tỏ sau khi mất $2$ electron lớp ngoài cùng, để bứt electron thứ $3$ ta đã phải đụng vào lớp vỏ lõi khí hiếm bên trong cực bền vững. Do đó nguyên tử R có đúng **$2$ electron lớp ngoài cùng**.
+Kết hợp R ở chu kỳ $3$ (có $3$ lớp electron): R nằm ở **chu kỳ 3, nhóm IIA**, cấu hình $1s^2 2s^2 2p^6 3s^2$ ($Z = 12$, Magnesium $\text{Mg}$), oxide cao nhất là $\text{MgO}$.
+::
+::method-tab{title="Góc nhìn 2: Suy ngược từ khả năng tạo ion bền"}
+Với một nguyên tố ở chu kỳ 3, năng lượng giải phóng trong phản ứng hóa học thông thường đủ để bứt tối đa các electron hóa trị bên ngoài có mức $I$ cỡ vài trăm đến dưới $3000\text{ kJ/mol}$, nhưng không thể vượt rào $7733\text{ kJ/mol}$.
+Vì $I_1, I_2$ thấp còn $I_3$ quá cao, trong hợp chất ion R chỉ tạo được cation $\text{R}^{2+}$ bền vững tương ứng với hóa trị cao nhất bằng $2$.
+Suy ra R thuộc nhóm IIA, chu kỳ 3 $\Rightarrow$ cấu hình $[\text{Ne}]3s^2$ ($Z = 12$, $\text{Mg}$), công thức oxide cao nhất là $\text{MgO}$.
+::
+:::
 
-- Do $Z_X + Z_Y = 23$ và $Z_X < Z_Y$ nên $Z_X < 11,5 < Z_Y$. Vì X và Y ở hai chu kỳ liên tiếp, suy ra X thuộc chu kỳ 2 ($3 \le Z_X \le 10$) và Y thuộc chu kỳ 3 ($11 \le Z_Y \le 18$).
-- Giữa chu kỳ 2 và chu kỳ 3, hai nguyên tố cùng nhóm A cách nhau $8$ đơn vị $Z$. Vì X và Y thuộc hai nhóm A liên tiếp nên độ lệch $Z_Y - Z_X$ nhận một trong hai giá trị:
-  - **Trường hợp 1 ($Z_Y - Z_X = 9$, nhóm của Y lớn hơn nhóm của X một đơn vị):**
-    $$\begin{cases} Z_X + Z_Y = 23 \\ Z_Y - Z_X = 9 \end{cases} \Rightarrow Z_X = 7 \text{ (N, chu kỳ 2, VA)}, \quad Z_Y = 16 \text{ (S, chu kỳ 3, VIA)}$$
-    Kiểm tra điều kiện: Hydroxide cao nhất của S là $\text{H}_2\text{SO}_4$ (acid mạnh). Thỏa mãn.
-  - **Trường hợp 2 ($Z_Y - Z_X = 7$, nhóm của Y nhỏ hơn nhóm của X một đơn vị):**
-    $$\begin{cases} Z_X + Z_Y = 23 \\ Z_Y - Z_X = 7 \end{cases} \Rightarrow Z_X = 8 \text{ (O, chu kỳ 2, VIA)}, \quad Z_Y = 15 \text{ (P, chu kỳ 3, VA)}$$
-    Kiểm tra điều kiện: Hydroxide cao nhất của P là $\text{H}_3\text{PO}_4$ (acid trung bình). Loại.
-- Kết luận: X là Nitrogen (N), Y là Sulfur (S).
-- So sánh với O ($Z=8$, chu kỳ 2, VIA):
-  - Cùng chu kỳ 2: $r_{\text{N}} > r_{\text{O}}$ và $\chi_{\text{N}} < \chi_{\text{O}}$.
-  - Cùng nhóm VIA: $r_{\text{S}} > r_{\text{O}}$ và $\chi_{\text{S}} < \chi_{\text{O}}$.
-  - Lưu ý thực nghiệm về N và S: $r_{\text{S}} > r_{\text{N}} > r_{\text{O}}$ (S có 3 lớp e nên bán kính lớn hơn hẳn N có 2 lớp e), còn độ âm điện $\chi_{\text{O}} (3,44) > \chi_{\text{N}} (3,04) > \chi_{\text{S}} (2,58)$.
+::::
 
-#### Cách 2: Khoanh vùng bằng lưới bảng tuần hoàn (trực quan nhanh)
+::::problem-type-tab{title="Dạng 2: Xác định cặp nguyên tố liên quan về vị trí" badge="3 ví dụ"}
 
-- Tính trung bình $\overline{Z} = 23 / 2 = 11,5$ (giữa Na và Mg). Hai nguyên tố đối xứng quanh 11,5 và cách nhau 1 chu kỳ nên chỉ cần kiểm tra các cặp đối xứng quanh trục $(11, 12)$:
-  - $(10, 13)$: Ne (VIIIA) và Al (IIIA), không kế tiếp nhóm. Loại.
-  - $(9, 14)$: F (VIIA) và Si (IVA), cách 3 nhóm. Loại.
-  - $(8, 15)$: O (VIA) và P (VA), kế tiếp nhóm. Kiểm tra acid $\text{H}_3\text{PO}_4$ (trung bình) $\Rightarrow$ Loại.
-  - $(7, 16)$: N (VA) và S (VIA), kế tiếp nhóm. Kiểm tra acid $\text{H}_2\text{SO}_4$ (mạnh) $\Rightarrow$ Nhận ngay.
-- **Khi nào dùng.** Khi $Z_X + Z_Y \le 36$ và học sinh thuộc 20 nguyên tố đầu tiên.
-- **Ưu điểm.** Nhìn ra ngay tất cả các cặp chéo chỉ trong 15 giây mà không bao giờ bỏ sót trường hợp $\Delta Z = 7$ hay $\Delta Z = 9$.
-- **Giới hạn dễ sai.** Khi tổng $Z_X + Z_Y > 36$ (liên quan đến chu kỳ 4 có chèn 10 nguyên tố $d$), độ lệch cùng nhóm đổi từ 8 sang 18, cần chuyển về Cách 1 để tránh đếm nhầm cột.
+### Hiểu gốc vấn đề
 
-### Bài toán mẫu 2: Xác định nguyên tố từ tỷ lệ % giữa oxide cao nhất và hợp chất khí với hydrogen
+Vì các ô trong bảng tuần hoàn tăng đều $Z$ theo từng hàng có độ dài xác định (chu kỳ 1 có $2$ ô, chu kỳ 2 và 3 có $8$ ô, chu kỳ 4 và 5 có $18$ ô), nên khoảng cách $Z_Y - Z_X$ giữa hai nguyên tố không hề ngẫu nhiên mà chỉ nhận một vài giá trị cố định:
+- **Kế tiếp trong cùng một chu kỳ:** $Z_Y - Z_X = 1$.
+- **Kế tiếp trong cùng một nhóm A:** $Z_Y - Z_X = 8$ (nếu thuộc chu kỳ 2 và 3, hoặc phần đầu chu kỳ 3 và 4 ở nhóm IA, IIA) hoặc $18$ (từ nhóm IIIA trở đi giữa chu kỳ 3 và 4, hoặc giữa chu kỳ 4 và 5). Riêng cặp H và Li cách nhau $2$.
+- **Thuộc hai chu kỳ liên tiếp và hai nhóm A liên tiếp (ô chéo nhau):** Nếu cùng nhóm cách $8$, thì dịch sang phải $1$ cột sẽ lệch $8 + 1 = 9$, còn dịch sang trái $1$ cột sẽ lệch $8 - 1 = 7$. (Nếu qua chu kỳ 4 nhóm IIIA đến VIIIA có thêm chênh lệch $18 \pm 1$, tức $17$ hoặc $19$).
 
-**Đề bài.** Nguyên tố phi kim R có công thức oxide cao nhất là $\text{R}_2\text{O}_n$ (hoặc $\text{RO}_{n/2}$). Tỷ lệ phần trăm khối lượng của R trong hợp chất khí với hydrogen bằng $1,875$ lần tỷ lệ phần trăm khối lượng của R trong oxide cao nhất. Tìm nguyên tố R.
+Để không phải đoán mò chu kỳ, mẹo tự nhiên nhất là tính trung bình cộng $\overline{Z} = \frac{Z_X + Z_Y}{2}$: cặp $Z_X < \overline{Z} < Z_Y$ sẽ định vị ngay hai nguyên tố đang nằm ở vùng nào của bảng tuần hoàn.
 
-#### Cách 1: Lập phương trình tổng quát theo $M_R$ và hóa trị $n$ (chuẩn tự luận)
+#### Ví dụ 1 (Khởi động - Dễ)
 
-- Với phi kim nhóm $n\text{A}$ ($4 \le n \le 7$):
-  - Trong oxide cao nhất (tỷ lệ nguyên tử $2\text{R} : n\text{O}$): $\%m_{\text{R(ox)}} = \frac{2M_R}{2M_R + 16n}$.
-  - Trong hợp chất khí với hydrogen $\text{RH}_{8-n}$: $\%m_{\text{R(hyd)}} = \frac{M_R}{M_R + (8 - n)}$.
-- Lập tỷ số:
-  $$\frac{\%m_{\text{R(hyd)}}}{\%m_{\text{R(ox)}}} = \frac{2M_R + 16n}{2(M_R + 8 - n)} = \frac{M_R + 8n}{M_R + 8 - n} = 1,875 = \frac{15}{8}$$
-- Nhân chéo giải theo $n$:
-  $$8M_R + 64n = 15M_R + 120 - 15n \Rightarrow 7M_R = 79n - 120 \Rightarrow M_R = \frac{79n - 120}{7}$$
-- Thử bảng giá trị nguyên $n \in \{4, 5, 6, 7\}$:
-  - $n = 4 \Rightarrow M_R = 28$ (Si, Silicon). Khớp chính xác!
-  - $n = 5 \Rightarrow M_R = 39,29$ (loại).
-  - $n = 6 \Rightarrow M_R = 50,57$ (loại).
-  - $n = 7 \Rightarrow M_R = 61,86$ (loại).
-- Kết luận: R là Silicon ($\text{SiO}_2$ và $\text{SiH}_4$). Kiểm chứng ngược: $\%m_{\text{Si}}(\text{SiH}_4) = 28/32 = 87,5\%$; $\%m_{\text{Si}}(\text{SiO}_2) = 28/60 = 46,67\%$; tỷ số $87,5 / 46,67 = 1,875$. Chính xác.
+**Bài toán.** Hai nguyên tố X và Y đứng kế tiếp nhau trong cùng một chu kỳ của bảng tuần hoàn và có tổng số hiệu nguyên tử là $25$. Xác định tên hai nguyên tố X, Y.
 
-#### Cách 2: Biến đổi qua khối lượng mol quy về 1 nguyên tử R (siêu gọn)
+:::step-walkthrough
+::step{number="1" title="Thiết lập phương trình từ vị trí kế tiếp cùng hàng"}
+Vì đứng kế tiếp trong cùng một chu kỳ nên $Z_Y - Z_X = 1$ (giả sử $Z_X < Z_Y$).
+Kết hợp giả thiết $Z_X + Z_Y = 25$.
+::
+::step{number="2" title="Giải tìm $Z_X, Z_Y$"}
+Cộng hai phương trình: $2Z_Y = 26 \Rightarrow Z_Y = 13$ (Aluminium $\text{Al}$), $Z_X = 12$ (Magnesium $\text{Mg}$).
+::
+:::
 
-- Nhận xét: Khi so sánh $\%m_R$ trong hai hợp chất cùng chứa 1 nguyên tử R là $\text{RO}_{n/2}$ và $\text{RH}_{8-n}$, tử số $M_R$ tự triệt tiêu:
-  $$\frac{\%m_{\text{R(hyd)}}}{\%m_{\text{R(ox)}}} = \frac{M(\text{RO}_{n/2})}{M(\text{RH}_{8-n})} = \frac{M_R + 8n}{M_R + 8 - n} = 1,875$$
-- Dùng `TABLE` (`MENU 8`) trên máy tính Casio nhập $f(x) = (79x - 120)/7$ chạy $x$ từ 4 đến 7, đọc ngay nghiệm nguyên $x = 4 \Rightarrow M_R = 28$ (Si).
-- **Khi nào dùng.** Khi đề cho tỷ số phần trăm của cùng nguyên tố R giữa hai hợp chất bất kỳ.
-- **Ưu điểm.** Không phải rẽ nhánh trường hợp $n$ chẵn ($\text{RO}_{n/2}$) hay $n$ lẻ ($\text{R}_2\text{O}_n$), vì quy về 1 nguyên tử R luôn có khối lượng O là $16 \times (n/2) = 8n$.
-- **Giới hạn dễ sai.** Nếu đề đổi thành tỷ số phần trăm của **O so với H** (không phải của cùng nguyên tố R), tử số không còn triệt tiêu $M_R$ nên không được áp dụng tỷ số nghịch đảo khối lượng mol.
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-## 4. Các bẫy đề thi kinh điển
+**Bài toán.** Hai nguyên tố kim loại A và B thuộc cùng một nhóm A và ở hai chu kỳ liên tiếp. Tổng số hiệu nguyên tử của A và B bằng $30$. Tìm A và B.
 
-### Bẫy Phần II (Trắc nghiệm Đúng/Sai 4 ý)
+:::step-walkthrough
+::step{number="1" title="Khoanh vùng chu kỳ bằng trung bình cộng"}
+Giả sử $Z_A < Z_B$. Ta có $\overline{Z} = \frac{30}{2} = 15$, nên $Z_A < 15 < Z_B$.
+Vì tổng $Z$ nhỏ và nằm quanh $15$, độ chênh cùng nhóm A giữa hai chu kỳ liên tiếp có thể là $8$ (hoặc thử thêm $18$ để chắc chắn).
+::
+::step{number="2" title="Kiểm tra các giá trị chênh lệch hợp lệ"}
+- Thử $Z_B - Z_A = 8$: kết hợp $Z_A + Z_B = 30 \Rightarrow Z_A = 11$ ($\text{Na}$, chu kỳ 3, nhóm IA) và $Z_B = 19$ ($\text{K}$, chu kỳ 4, nhóm IA). Cả hai đều là kim loại thuộc cùng nhóm IA và hai chu kỳ liên tiếp. Nhận!
+- Thử $Z_B - Z_A = 18$: ra $Z_A = 6$ ($\text{C}$, nhóm IVA) và $Z_B = 24$ ($\text{Cr}$, nhóm VIB), không cùng nhóm A nên loại.
+::
+:::
 
-1. **Bẫy Helium ($Z = 2$).** Phát biểu bẫy: "Các nguyên tố thuộc nhóm VIIIA đều có 8 electron ở lớp ngoài cùng". Kết luận: **Sai**. Helium nằm ở nhóm VIIIA nhưng chỉ có 2 electron lớp ngoài cùng ($1s^2$).
-2. **Bẫy Hydrogen ($Z = 1$).** Phát biểu bẫy: "Tất cả các nguyên tố thuộc nhóm IA đều là kim loại kiềm". Kết luận: **Sai**. Hydrogen ở nhóm IA nhưng là phi kim.
-3. **Bẫy vị trí nhóm B và cấu hình $3d^{10} 4s^1$ hoặc $3d^5 4s^2$.** Phát biểu bẫy: "Nguyên tử X có 1 electron lớp ngoài cùng nên X chắc chắn thuộc nhóm IA". Kết luận: **Sai**. Cr ($3d^5 4s^1$, nhóm VIB) và Cu ($3d^{10} 4s^1$, nhóm IB) đều có 1 electron lớp ngoài cùng.
-4. **Bẫy so sánh hai nguyên tố nằm trên đường chéo nghịch nhau.** Ví dụ hỏi so sánh độ âm điện giữa N (chu kỳ 2, VA) và Cl (chu kỳ 3, VIIA) hoặc giữa C (chu kỳ 2, IVA) và S (chu kỳ 3, VIA). Dựa thuần vào quy luật chu kỳ và nhóm không thể kết luận bắc cầu nếu không có giá trị độ âm điện ($\chi_{\text{Cl}} = 3,16 > \chi_{\text{N}} = 3,04$; $\chi_{\text{S}} = 2,58 > \chi_{\text{C}} = 2,55$). Đề Đúng/Sai chuẩn thường cho sẵn bảng độ âm điện hoặc chỉ hỏi các cặp so sánh được qua cầu nối.
-5. **Bẫy độ âm điện của khí hiếm và Fluorine.** Fluorine có độ âm điện lớn nhất ($3,98$) nhưng không tạo oxide cao nhất theo công thức $\text{F}_2\text{O}_7$ (chỉ có $\text{OF}_2$ trong đó F có số oxi hóa $-1$). Tương tự, Oxygen không tạo oxide cao nhất với chính nó.
-6. **Bẫy dùng điều kiện chuẩn khí $22,4\text{ L/mol}$ cũ thay vì $24,79\text{ L/mol}$ (đkc).** Ở chương trình GDPT 2018, mọi bài toán hỗn hợp kim loại kiềm/kiềm thổ sinh $\text{H}_2$ ở điều kiện chuẩn (25°C, 1 bar) đều dùng $V_m = 24,79\text{ L/mol}$.
+::spoiler{title="Tự kiểm tra nhanh: Khi đề cho 'tổng số hạt mang điện trong phân tử $\text{AB}_2$ là 86' thì quy về $Z$ thế nào?"}
+Trong phân tử trung hòa $\text{AB}_2$, mỗi nguyên tử có $2Z$ hạt mang điện (gồm $Z$ proton và $Z$ electron). Do đó tổng số hạt mang điện là $2Z_A + 4Z_B = 86 \Leftrightarrow Z_A + 2Z_B = 43$. Từ đó ghép với phương trình vị trí tương đối là giải được ngay.
+::
 
-### Bẫy Phần III (Trả lời ngắn)
+#### Ví dụ 3 (Thử thách - Khó)
 
-1. **Nhầm số nhóm với số thứ tự ô (số hiệu nguyên tử $Z$).** Đề hỏi "Số hiệu nguyên tử của R là bao nhiêu?" nhưng học sinh điền nguyên tử khối $M_R$ (ví dụ tìm ra Si lại ghi `28` thay vì `14`).
-2. **Bài toán hai kim loại kiềm/kiềm thổ không liên tiếp nhưng đề gài dữ kiện tỷ lệ mol 1:1.** Nếu đề chỉ nói "hai kim loại thuộc cùng nhóm IIA" mà không có từ "ở hai chu kỳ liên tiếp", thì $\overline{M} = 32$ có thể là cặp $(\text{Mg} = 24, \text{Ca} = 40)$ nhưng cũng có thể là $(\text{Be} = 9, \text{Sr} = 87,6)$ nếu không có điều kiện phản ứng với nước ở nhiệt độ thường (Be không tác dụng với nước).
-3. **Bẫy tính bán kính ion.** Khi chuyển nguyên tử trung hòa sang cation (ví dụ $\text{Na} \rightarrow \text{Na}^+$), nguyên tử mất hẳn 1 lớp electron nên bán kính giảm mạnh ($r_{\text{Na}^+} < r_{\text{Na}}$); ngược lại anion có bán kính lớn hơn nguyên tử mẹ ($r_{\text{Cl}^-} > r_{\text{Cl}}$). Học sinh hay sắp xếp ngược chiều này.
+**Bài toán.** Hai nguyên tố X và Y ($Z_X < Z_Y$) thuộc hai nhóm A liên tiếp và ở hai chu kỳ liên tiếp trong bảng tuần hoàn. Tổng số proton trong hạt nhân hai nguyên tử X và Y là $23$. Biết hydroxide ứng với hóa trị cao nhất của Y là một acid mạnh phổ biến trong công nghiệp. Xác định X, Y.
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này (Content Patterns)
+:::method-compare
+::method-tab{title="Góc nhìn 1: Biện luận đại số tất cả độ lệch $\Delta Z$"}
+Vì $Z_X + Z_Y = 23$ và $Z_X < Z_Y$, suy ra $Z_X < 11{,}5 < Z_Y$. Do hai nguyên tố ở hai chu kỳ liên tiếp nên X thuộc chu kỳ 2 ($3 \le Z_X \le 10$) và Y thuộc chu kỳ 3 ($11 \le Z_Y \le 18$).
+Giữa chu kỳ 2 và 3, cùng nhóm cách $8$ đơn vị nên hai nhóm A liên tiếp cho $2$ khả năng chéo:
+- **Trường hợp 1 ($Z_Y - Z_X = 9$):** $Z_X = 7$ ($\text{N}$, chu kỳ 2, VA) và $Z_Y = 16$ ($\text{S}$, chu kỳ 3, VIA). Hydroxide cao nhất của S là $\text{H}_2\text{SO}_4$ (acid mạnh). Thỏa mãn!
+- **Trường hợp 2 ($Z_Y - Z_X = 7$):** $Z_X = 8$ ($\text{O}$, chu kỳ 2, VIA) và $Z_Y = 15$ ($\text{P}$, chu kỳ 3, VA). Hydroxide cao nhất của P là $\text{H}_3\text{PO}_4$ (acid trung bình). Loại.
+Kết luận: X là Nitrogen ($\text{N}$) và Y là Sulfur ($\text{S}$).
+::
+::method-tab{title="Góc nhìn 2: Quét đối xứng quanh trục $\overline{Z} = 11{,}5$"}
+Đặt gương giữa ô $11$ ($\text{Na}$) và $12$ ($\text{Mg}$), liệt kê nhanh các cặp có tổng $23$ nằm ở hai hàng 2 và 3:
+- $(10; 13)$: $\text{Ne}$ (VIIIA) và $\text{Al}$ (IIIA) $\rightarrow$ không kế tiếp nhóm.
+- $(9; 14)$: $\text{F}$ (VIIA) và $\text{Si}$ (IVA) $\rightarrow$ cách $3$ nhóm.
+- $(8; 15)$: $\text{O}$ (VIA) và $\text{P}$ (VA) $\rightarrow$ kế tiếp nhóm, nhưng $\text{H}_3\text{PO}_4$ là acid trung bình (loại).
+- $(7; 16)$: $\text{N}$ (VA) và $\text{S}$ (VIA) $\rightarrow$ kế tiếp nhóm, $\text{H}_2\text{SO}_4$ là acid mạnh (chọn ngay).
+Cách quét đối xứng này mất chưa tới 15 giây cho các bài có tổng $Z \le 36$.
+::
+:::
 
-1. **Bản đồ nhiệt tương tác (Interactive Periodic Heatmap).** Thay vì bắt học sinh đọc 3 đoạn văn mô tả chiều biến đổi bán kính, độ âm điện và tính kim loại, đặt một bảng tuần hoàn thu gọn (chu kỳ 1 đến 4) có nút gạt chuyển đổi 4 lớp dữ liệu màu: Bán kính nguyên tử, Độ âm điện Pauling, Khối nguyên tố $s/p/d$, Tính acid/base của oxide.
-2. **Mô hình "Cầu nối hình chữ L" cho bài so sánh.** Trình bày mọi bài so sánh tính chất bằng cách vẽ đúng 4 ô của bảng tuần hoàn tạo thành góc vuông, kẻ hai mũi tên dọc và ngang rõ ràng để học sinh thấy ngay quy tắc bắc cầu.
-3. **Bảng quy tắc đối xứng $a + b = 8$.** Đặt song song 4 cột cho nhóm IVA đến VIIA: Nhóm $\rightarrow$ Oxide cao nhất $\rightarrow$ Hydride $\rightarrow$ Hydroxide tương ứng $\rightarrow$ Mức độ acid (từ $\text{H}_2\text{CO}_3$ yếu đến $\text{HClO}_4$ rất mạnh).
-4. **Hộp cảnh báo ngoại lệ (Exception Callout).** Gom 4 ngoại lệ kinh điển của chương vào một thẻ nổi bật: He (nhóm VIIIA, 2e), H (nhóm IA, phi kim), F (không có số oxi hóa dương), Cr và Cu (1e lớp ngoài cùng nhưng thuộc nhóm B).
+::::
 
-## 6. Các khối Markdown Render cần hỗ trợ
+::::problem-type-tab{title="Dạng 3: So sánh tính chất biến đổi tuần hoàn" badge="3 ví dụ"}
 
-### Đã có sẵn trong Ahademy
+### Hiểu gốc vấn đề
 
-- `ComarkMarkdownRenderer`: Bảng GFM cho bảng đối chiếu hóa trị oxide/hydride, callout `warning` cho các bẫy He/H/Cr/Cu.
-- `StemMarkdownRenderer.tsx`: Hệ phương trình `\begin{cases}...\end{cases}` cho bài toán $Z_X, Z_Y$, các ký hiệu bất đẳng thức `<, >, \le, \ge`, phân số `\frac`.
-- `InteractiveLabBlock`:
-  - `LogicTileSorterManipulative`: Phân loại nguyên tố vào nhóm kim loại kiềm, kiềm thổ, halogen, khí hiếm, hoặc phân loại oxide base / lưỡng tính / acid.
+Đừng học thuộc rời rạc 6 chiều mũi tên khác nhau! Em chỉ cần nhớ một bức tranh duy nhất của cuộc kéo co hạt nhân với lớp vỏ:
+- **Cùng chu kỳ (trái $\rightarrow$ phải):** Điện tích hạt nhân tăng nên nguyên tử **nhỏ lại**, giữ electron chặt hơn $\Rightarrow$ **bán kính giảm, tính kim loại giảm**; còn **độ âm điện, tính phi kim và tính acid của oxide/hydroxide cao nhất đều tăng**.
+- **Cùng nhóm A (trên $\rightarrow$ dưới):** Số lớp tăng nên nguyên tử **to ra**, giữ electron lỏng hơn $\Rightarrow$ **bán kính tăng, tính kim loại tăng**; còn **độ âm điện, tính phi kim và tính acid đều giảm**.
 
-### Cần xây mới hoặc nâng cấp (so với baseline hiện tại)
+Khi so sánh hai nguyên tố khác cả chu kỳ lẫn nhóm A, ta không đi thẳng đường chéo mà đi theo hình chữ L qua một **nguyên tố cầu nối** nằm cùng hàng với chất này và cùng cột với chất kia. Còn với dãy **ion đẳng electron** (cùng số lớp và cùng tổng số electron), vì lớp vỏ giống hệt nhau nên hạt nhân nào có $Z$ càng lớn sẽ kéo vỏ co lại càng mạnh, làm bán kính ion càng nhỏ.
 
-| Ưu tiên | Khối / Năng lực thiếu | Hạn chế của baseline hiện tại | Đề xuất mở rộng cụ thể |
-| --- | --- | --- | --- |
-| **P0** | Khối bảng tuần hoàn tương tác (`chem-periodic-mini`) | Không có khối nào vẽ được lưới chu kỳ $\times$ nhóm có tô màu phân vùng nguyên tố, hiển thị mũi tên xu hướng và highlight các ô đang so sánh | Tạo fence `chem-periodic-mini` hỗ trợ hiển thị đầy đủ hoặc cắt lát (ví dụ chu kỳ 1 đến 4, nhóm A), chế độ heatmap (`radius`, `electronegativity`, `block`, `metallic`) và mũi tên so sánh cầu nối |
-| **P0** | Biểu đồ xu hướng biến đổi theo $Z$ (`chem-trend-chart`) | `math-2d` chỉ vẽ hàm giải tích $f(x)$, không vẽ được đồ thị điểm rời rạc theo số hiệu nguyên tử $Z = 1 \dots 20$ có vạch ngắt chu kỳ (như đồ thị răng cưa bán kính nguyên tử hoặc năng lượng ion hóa $I_1$) | Tạo fence `chem-trend-chart` nhận mảng điểm `(Z, symbol, value)` và tự động tô vùng tách từng chu kỳ |
-| **P1** | Khối so sánh bán kính nguyên tử và ion theo tỷ lệ thực (`chem-radius-compare`) | Không thể vẽ hình tròn tỷ lệ đúng (pm) đặt cạnh nhau cho dãy đẳng electron $\text{O}^{2-}, \text{F}^-, \text{Na}^+, \text{Mg}^{2+}$ | Tạo fence nhẹ vẽ dãy hình tròn đồng tâm có số lớp electron và kích thước tỷ lệ theo picometer |
-| **P1** | Thẻ công thức hóa học có chỉ số và dấu cộng/trừ gọn (`mhchem`) | Hiện viết `\text{H}_2\text{SO}_4` hay `\text{Al}^{3+}` rườm rà và dễ quên `\text{}` làm lỗi in nghiêng | Hỗ trợ `\ce{H2SO4}`, `\ce{Al^{3+}}`, `\ce{R2O_n}` trong `StemMarkdownRenderer.tsx` |
-| **P2** | Khối tương tác dự đoán vị trí từ dữ liệu (`PeriodicDetectiveLab`) | Chưa có lab cho học sinh lọc bảng tuần hoàn bằng manh mối (ví dụ "chu kỳ 3", "oxide cao nhất $\text{RO}_3$") để khoanh vùng nguyên tố | Mở rộng `InteractiveLabBlock` hoặc biến thể của `LogicTileSorter` trên lưới bảng tuần hoàn |
+#### Ví dụ 1 (Khởi động - Dễ)
 
-**Ví dụ cú pháp đề xuất cho `chem-periodic-mini`:**
+**Bài toán.** Cho các nguyên tố $\text{Na}$ ($Z = 11$), $\text{Mg}$ ($Z = 12$) và $\text{K}$ ($Z = 19$). Sắp xếp các nguyên tố theo chiều tăng dần bán kính nguyên tử và chiều tăng dần tính kim loại.
+
+:::step-walkthrough
+::step{number="1" title="Đặt 3 nguyên tố vào lưới Chu kỳ x Nhóm A"}
+- Chu kỳ 3: $\text{Na}$ (IA), $\text{Mg}$ (IIA).
+- Chu kỳ 4: $\text{K}$ (IA).
+::
+::step{number="2" title="Bắc cầu qua nguyên tố góc Na"}
+- Cùng chu kỳ 3: $Z_{\text{Mg}} > Z_{\text{Na}}$ nên $\text{Mg}$ nhỏ hơn và tính kim loại yếu hơn $\text{Na}$.
+- Cùng nhóm IA: $\text{K}$ có $4$ lớp electron (nhiều hơn $\text{Na}$ có $3$ lớp) nên $\text{K}$ to hơn và tính kim loại mạnh hơn $\text{Na}$.
+Vậy cả bán kính nguyên tử lẫn tính kim loại đều tăng theo đúng một chiều: $\text{Mg} < \text{Na} < \text{K}$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Sắp xếp theo chiều giảm dần bán kính của dãy hạt sau: $\text{O}^{2-}, \text{F}^-, \text{Na}^+, \text{Mg}^{2+}, \text{Al}^{3+}$.
+
+:::step-walkthrough
+::step{number="1" title="Kiểm tra tổng số electron của từng ion"}
+- $\text{O}^{2-}$ ($Z=8$): $8 + 2 = 10e$.
+- $\text{F}^-$ ($Z=9$): $9 + 1 = 10e$.
+- $\text{Na}^+$ ($Z=11$): $11 - 1 = 10e$.
+- $\text{Mg}^{2+}$ ($Z=12$): $12 - 2 = 10e$.
+- $\text{Al}^{3+}$ ($Z=13$): $13 - 3 = 10e$.
+Tất cả đều có cấu hình $1s^2 2s^2 2p^6$ ($2$ lớp, $10$ electron).
+::
+::step{number="2" title="So sánh lực hút hạt nhân lên cùng một lớp vỏ"}
+Cùng lớp vỏ $10$ electron, điện tích hạt nhân $Z$ càng lớn thì hút lớp vỏ co vào càng mạnh, khiến bán kính nhỏ đi. Do $Z$ tăng từ $8 \to 9 \to 11 \to 12 \to 13$, chiều giảm dần bán kính là:
+$$r(\text{O}^{2-}) > r(\text{F}^-) > r(\text{Na}^+) > r(\text{Mg}^{2+}) > r(\text{Al}^{3+}).$$
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: So sánh bán kính nguyên tử mẹ với ion tương ứng ($\text{Na}$ với $\text{Na}^+$, $\text{F}$ với $\text{F}^-$)"}
+- $\text{Na}$ ($3$ lớp) mất hẳn lớp thứ 3 để thành $\text{Na}^+$ ($2$ lớp), nên $r(\text{Na}^+) < r(\text{Na})$.
+- $\text{F}$ nhận thêm electron vào cùng lớp 2 để thành $\text{F}^-$, làm tăng lực đẩy giữa các electron lớp ngoài cùng nên vỏ phồng ra: $r(\text{F}^-) > r(\text{F})$.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Xét ba nguyên tố thuộc hai chu kỳ liên tiếp là Nitrogen ($\text{N}$, $Z = 7$), Oxygen ($\text{O}$, $Z = 8$) và Sulfur ($\text{S}$, $Z = 16$), cùng Phosphorus ($\text{P}$, $Z = 15$).
+1. Hãy sắp xếp theo chiều tăng dần tính acid của các hydroxide cao nhất: $\text{H}_3\text{PO}_4$, $\text{H}_2\text{SO}_4$, $\text{HNO}_3$.
+2. So sánh bán kính nguyên tử và độ âm điện giữa $\text{N}$, $\text{O}$ và $\text{S}$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Cầu nối hình chữ L trên bảng tuần hoàn"}
+Xếp 4 nguyên tố thành khối $2 \times 2$:
+- Hàng trên (chu kỳ 2): $\text{N}$ (VA), $\text{O}$ (VIA).
+- Hàng dưới (chu kỳ 3): $\text{P}$ (VA), $\text{S}$ (VIA).
+So sánh tính acid của hydroxide cao nhất qua cầu nối $\text{H}_3\text{PO}_4$:
+- Cùng chu kỳ 3: tính phi kim $\text{P} < \text{S} \Rightarrow \text{H}_3\text{PO}_4 < \text{H}_2\text{SO}_4$.
+- Cùng nhóm VA: tính phi kim $\text{P} < \text{N} \Rightarrow \text{H}_3\text{PO}_4 < \text{HNO}_3$.
+Cả $\text{HNO}_3$ và $\text{H}_2\text{SO}_4$ đều là acid mạnh hơn hẳn acid trung bình $\text{H}_3\text{PO}_4$ (nên $\text{H}_3\text{PO}_4$ yếu nhất).
+So sánh độ âm điện qua cầu nối $\text{O}$:
+- Cùng chu kỳ 2: $\chi_{\text{N}} < \chi_{\text{O}}$.
+- Cùng nhóm VIA: $\chi_{\text{S}} < \chi_{\text{O}}$.
+Suy ra $\text{O}$ có độ âm điện lớn nhất trong ba nguyên tố ($\chi_{\text{O}} = 3{,}44 > \chi_{\text{N}} = 3{,}04 > \chi_{\text{S}} = 2{,}58$).
+::
+::method-tab{title="Góc nhìn 2: Phân tích số lớp electron và giá trị thực nghiệm"}
+Với bán kính nguyên tử của $\text{N}, \text{O}, \text{S}$:
+- $\text{S}$ nằm ở chu kỳ 3 nên có $3$ lớp electron, vượt trội về kích thước so với $\text{N}$ và $\text{O}$ chỉ có $2$ lớp electron ($r_{\text{S}} > r_{\text{N}}$ và $r_{\text{S}} > r_{\text{O}}$).
+- Giữa $\text{N}$ và $\text{O}$ cùng có $2$ lớp electron, $\text{O}$ có $Z = 8 > 7$ nên bị kéo co nhỏ hơn $\text{N}$.
+Vậy chiều tăng dần bán kính nguyên tử chốt chắc chắn là: $r_{\text{O}} < r_{\text{N}} < r_{\text{S}}$.
+Lưu ý mở rộng: với các cặp chéo nghịch nhau như $\text{N}$ và $\text{Cl}$ ($\chi_{\text{Cl}} = 3{,}16 > \chi_{\text{N}} = 3{,}04$) hay $\text{C}$ và $\text{S}$, không thể suy thuần túy bằng cầu nối chữ L nếu đề không cung cấp thêm số liệu Pauling.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Xác định nguyên tố từ hợp chất và phản ứng" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi một nguyên tố phi kim R thuộc nhóm $n\text{A}$ ($4 \le n \le 7$) sử dụng hết $n$ electron hóa trị để liên kết với Oxygen, hóa trị cao nhất với O là $n$ (tạo oxide cao nhất $\text{R}_2\text{O}_n$, hoặc rút gọn nếu $n$ chẵn). Nhưng khi kết hợp với Hydrogen để đạt đủ $8$ electron lớp ngoài cùng theo quy tắc octet, R chỉ cần nhận hoặc góp thêm đúng $(8 - n)$ liên kết, nên hợp chất khí với hydrogen có dạng $\text{RH}_{8-n}$. Vì thế luôn có hệ thức đối xứng đẹp:
+$$\text{Hóa trị cao nhất với O} + \text{Hóa trị với H} = 8.$$
+
+Còn với bài toán cho hai kim loại cùng nhóm IA hoặc IIA (hai chu kỳ liên tiếp) cùng tác dụng với nước hoặc acid $\text{HCl}$ dư tạo $\text{H}_2$, cả hai kim loại đều có **cùng hóa trị** ($1$ với IA, $2$ với IIA), nên ta có thể thay thế cả hỗn hợp bằng một kim loại đại diện có khối lượng mol trung bình $\overline{M} = \frac{m_{\text{hh}}}{n_{\text{hh}}}$, rồi kẹp giữa hai nguyên tử khối liên tiếp trong cột ($M_1 < \overline{M} < M_2$).
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Nguyên tố phi kim R thuộc nhóm VIA trong bảng tuần hoàn. Trong hợp chất khí với hydrogen, hydrogen chiếm $5{,}88\%$ về khối lượng. Tìm nguyên tố R.
+
+:::step-walkthrough
+::step{number="1" title="Viết công thức hợp chất khí với hydrogen"}
+R thuộc nhóm VIA ($n = 6$), nên hóa trị trong hợp chất khí với hydrogen là $8 - 6 = 2$. Công thức là $\text{RH}_2$ (hoặc $\text{H}_2\text{R}$).
+::
+::step{number="2" title="Lập tỷ lệ phần trăm khối lượng giải tìm $M_R$"}
+$$\%m_{\text{H}} = \frac{2}{M_R + 2} \times 100\% = 5{,}88\% \Rightarrow \frac{2}{M_R + 2} = 0{,}0588 \Rightarrow M_R \approx 32\text{ g/mol}.$$
+Vậy R là Sulfur ($\text{S}$).
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Hòa tan hoàn toàn $6{,}2\text{ g}$ hỗn hợp hai kim loại kiềm thuộc hai chu kỳ liên tiếp vào nước dư, thu được $2{,}479\text{ L}$ khí $\text{H}_2$ (ở điều kiện chuẩn $25^\circ\text{C}, 1\text{ bar}$). Xác định hai kim loại đó và tính phần trăm khối lượng kim loại nhẹ hơn.
+
+:::step-walkthrough
+::step{number="1" title="Tính số mol hỗn hợp và nguyên tử khối trung bình"}
+Gọi công thức chung của hai kim loại nhóm IA là $\overline{\text{M}}$:
+$$2\overline{\text{M}} + 2\text{H}_2\text{O} \rightarrow 2\overline{\text{M}}\text{OH} + \text{H}_2\uparrow$$
+Số mol khí ở đkc ($V_m = 24{,}79\text{ L/mol}$): $n_{\text{H}_2} = \frac{2{,}479}{24{,}79} = 0{,}1\text{ mol}$.
+Suy ra $n_{\overline{\text{M}}} = 2 n_{\text{H}_2} = 0{,}2\text{ mol}$, nên:
+$$\overline{M} = \frac{6{,}2}{0{,}2} = 31\text{ g/mol}.$$
+::
+::step{number="2" title="Kẹp giữa các kim loại nhóm IA liên tiếp"}
+Dãy kim loại kiềm nhóm IA là $\text{Li} (7) < \text{Na} (23) < \text{K} (39) < \text{Rb} (85{,}5)$.
+Vì $23 < 31 < 39$, hai kim loại ở hai chu kỳ liên tiếp chắc chắn là Sodium ($\text{Na}$) và Potassium ($\text{K}$).
+Đặt $n_{\text{Na}} = x$, $n_{\text{K}} = y$:
+$$\begin{cases} x + y = 0{,}2 \\ 23x + 39y = 6{,}2 \end{cases} \Rightarrow x = 0{,}1\text{ mol}, \quad y = 0{,}1\text{ mol}.$$
+Phần trăm khối lượng $\text{Na}$: $\%m_{\text{Na}} = \frac{0{,}1 \times 23}{6{,}2} \times 100\% \approx 37{,}1\%$.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu đề cho hai kim loại nhóm IIA nhưng không nói 'hai chu kỳ liên tiếp', cần cẩn thận điều gì?"}
+Nếu chỉ nói "hai kim loại thuộc nhóm IIA tác dụng hết với nước ở nhiệt độ thường" mà không nói liên tiếp, lưu ý Beryllium ($\text{Be}$) không phản ứng với nước, còn Magnesium ($\text{Mg}$) phản ứng rất chậm với nước lạnh (chỉ phản ứng rõ với nước nóng). Đọc kỹ điều kiện phản ứng (với nước hay với $\text{HCl}$) giúp em không loại nhầm nghiệm.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Nguyên tố phi kim R có công thức oxide cao nhất là $\text{R}_2\text{O}_n$ (hoặc $\text{RO}_{n/2}$). Tỷ lệ phần trăm khối lượng của R trong hợp chất khí với hydrogen bằng $1{,}875$ lần tỷ lệ phần trăm khối lượng của R trong oxide cao nhất. Tìm nguyên tố R.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Thiết lập tỷ số đầy đủ theo $M_R$ và $n$"}
+Với phi kim nhóm $n\text{A}$ ($4 \le n \le 7$):
+- Trong oxide cao nhất (tỷ lệ $2\text{R} : n\text{O}$): $\%m_{\text{R(ox)}} = \frac{2M_R}{2M_R + 16n}$.
+- Trong hydride $\text{RH}_{8-n}$: $\%m_{\text{R(hyd)}} = \frac{M_R}{M_R + (8 - n)}$.
+Lập tỷ số theo đề bài:
+$$\frac{\%m_{\text{R(hyd)}}}{\%m_{\text{R(ox)}}} = \frac{M_R + 8n}{M_R + 8 - n} = 1{,}875 = \frac{15}{8}.$$
+Nhân chéo và rút $M_R$:
+$$8M_R + 64n = 15M_R + 120 - 15n \Rightarrow M_R = \frac{79n - 120}{7}.$$
+Thử $n \in \{4; 5; 6; 7\}$:
+- $n = 4 \Rightarrow M_R = 28$ (Silicon $\text{Si}$, thỏa mãn!).
+- $n = 5 \Rightarrow 39{,}29$; $n = 6 \Rightarrow 50{,}57$; $n = 7 \Rightarrow 61{,}86$ (đều loại).
+Vậy R là $\text{Si}$ ($\text{SiO}_2$ và $\text{SiH}_4$).
+::
+::method-tab{title="Góc nhìn 2: Quy về 1 nguyên tử R để triệt tiêu tử số"}
+Viết công thức oxide cao nhất quy về đúng $1$ nguyên tử R là $\text{RO}_{n/2}$, đặt cạnh $\text{RH}_{8-n}$. Khi cùng xét lượng chứa $1\text{ mol}$ nguyên tử R, tỷ lệ phần trăm khối lượng của R nghịch đảo với khối lượng mol hai phân tử:
+$$\frac{\%m_{\text{R(hyd)}}}{\%m_{\text{R(ox)}}} = \frac{M(\text{RO}_{n/2})}{M(\text{RH}_{8-n})} = \frac{M_R + 8n}{M_R + 8 - n} = 1{,}875.$$
+Cách nhìn này bỏ qua luôn việc chia nhánh $n$ chẵn hay $n$ lẻ, nhập thẳng $f(x) = (79x - 120)/7$ vào Casio `TABLE` (`MENU 8`) chạy từ $4$ đến $7$ là đọc ngay $x = 4 \Rightarrow M_R = 28$.
+::
+:::
+
+::::
+:::::
+
+---
+
+## 3. Những chỗ dễ vướng và cách tự gỡ
+
+Rất nhiều câu Đúng/Sai và trả lời ngắn của Chương 2 đánh thẳng vào vài trường hợp ngoại lệ nhỏ ở đầu bảng tuần hoàn. Nhớ 4 lưu ý dưới đây giúp em né gọn bẫy trong phòng thi.
+
+::trap-alert{title="Vướng 1: Bốn ngoại lệ kinh điển (He, H, F và cặp Cr/Cu)"}
+Đừng bao giờ đánh dấu Đúng cho câu khẳng định tuyệt đối kiểu "mọi nguyên tố... đều...":
+- **Helium ($Z = 2$):** Thuộc nhóm VIIIA nhưng chỉ có $2$ electron lớp ngoài cùng ($1s^2$), không phải $8$ electron.
+- **Hydrogen ($Z = 1$):** Đặt ở nhóm IA nhưng là phi kim, không phải kim loại kiềm.
+- **Fluorine ($Z = 9$):** Có độ âm điện lớn nhất ($3{,}98$) nhưng không có số oxi hóa dương, nên không tạo oxide $\text{F}_2\text{O}_7$ hay acid $\text{HFO}_4$.
+- **Cr ($3d^5 4s^1$) và Cu ($3d^{10} 4s^1$):** Có $1$ electron lớp ngoài cùng nhưng là nguyên tố họ $d$, thuộc nhóm VIB và IB chứ không phải nhóm IA.
+::
+
+::trap-alert{title="Vướng 2: Đọc vị trí trực tiếp từ cấu hình ion mà quên trả về nguyên tử"}
+Khi đề cho "Ion $\text{X}^{2+}$ có cấu hình $1s^2 2s^2 2p^6$", nhiều bạn vội kết luận X ở chu kỳ 2, nhóm VIIIA. Thực ra $\text{X}^{2+}$ đã mất $2$ electron để giống Neon; trả lại $2e$ ta được $\text{X}$ là $\text{Mg}$ ($Z = 12$, chu kỳ 3, nhóm IIA). Quy tắc kiểm tra 2 giây: kiểm tra xem nguyên tử đó có hợp lý để tạo ra điện tích ion đề cho không (khí hiếm Ne không bao giờ tạo ion $\text{Ne}^{2+}$!).
+::
+
+::trap-alert{title="Vướng 3: Nhầm giữa số thứ tự ô ($Z$), số thứ tự nhóm và nguyên tử khối ($M$)"}
+Ở câu trả lời ngắn Phần III, sau khi giải ra Silicon ($M = 28$, $Z = 14$, chu kỳ 3, nhóm IVA), hãy đọc lại câu hỏi xem đề đang hỏi **"số hiệu nguyên tử $Z$"** (`14`), **"nguyên tử khối"** (`28`) hay **"phân tử khối của oxide cao nhất"** ($\text{SiO}_2 = 60$). Rất nhiều bạn tìm đúng chất nhưng điền nhầm đại lượng.
+::
+
+::trap-alert{title="Vướng 4: Dùng nhầm $22{,}4\text{ L/mol}$ cũ thay vì $24{,}79\text{ L/mol}$ (đkc)"}
+Theo chương trình GDPT 2018, điều kiện chuẩn của khí là $25^\circ\text{C}, 1\text{ bar}$ với $V_m = 24{,}79\text{ L/mol}$. Nếu em chia nhầm cho $22{,}4$, giá trị $\overline{M}$ sẽ sai lệch khoảng $10\%$ và có thể kẹp nhầm sang cặp kim loại khác. Luôn liếc xem đề ghi "(đkc)" để dùng đúng $24{,}79$.
+::
+
+---
+
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng bài giảng, ma trận đề thi và các khối trực quan hóa cho Chương 2 Hóa học 10:
+
+### Mẫu trình bày nội dung tối ưu cho chủ đề
+
+1. **Bản đồ nhiệt tương tác (Interactive Periodic Heatmap).** Thay vì mô tả xu hướng bằng nhiều đoạn chữ rời rạc, dùng bảng tuần hoàn thu gọn (chu kỳ 1 đến 4) có nút chuyển 4 lớp dữ liệu: Bán kính nguyên tử, Độ âm điện Pauling, Khối nguyên tố $s/p/d$, Tính acid/base của oxide.
+2. **Mô hình "Cầu nối hình chữ L" cho bài so sánh.** Vẽ đúng 4 ô tạo góc vuông để minh họa quy tắc bắc cầu ngang và dọc.
+3. **Bảng quy tắc đối xứng $a + b = 8$.** Đặt song song 4 cột cho nhóm IVA đến VIIA: Nhóm $\rightarrow$ Oxide cao nhất $\rightarrow$ Hydride $\rightarrow$ Hydroxide tương ứng $\rightarrow$ Mức độ acid.
+4. **Hộp cảnh báo ngoại lệ (Exception Callout).** Gom He, H, F, Cr, Cu và tính lưỡng tính của $\text{BeO}, \text{Be(OH)}_2$ vào một thẻ đối chiếu ngắn.
+
+### Khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn trong Ahademy:** `ComarkMarkdownRenderer` (bảng GFM, `::spoiler`, `::trap-alert`, `:::step-walkthrough`, `:::method-compare`, `:::::problem-type-tabs`), `StemMarkdownRenderer.tsx` (hệ phương trình `\begin{cases}...\end{cases}`, `\chi`, `\overline{M}`), `LogicTileSorterManipulative` (phân loại nhóm kim loại kiềm, kiềm thổ, halogen, khí hiếm; phân loại oxide base/lưỡng tính/acid).
+- **Cần xây mới hoặc nâng cấp:**
+  - **P0 (`chem-periodic-mini`):** Lưới chu kỳ $\times$ nhóm hỗ trợ chế độ heatmap (`radius`, `electronegativity`, `block`, `metallic`) và mũi tên cầu nối giữa các ô đang so sánh.
+  - **P0 (`chem-trend-chart`):** Biểu đồ điểm rời rạc theo $Z = 1 \dots 20$ có vạch ngắt chu kỳ (đồ thị răng cưa bán kính nguyên tử hoặc năng lượng ion hóa $I_1$).
+  - **P1 (`chem-radius-compare`):** Vẽ dãy hình tròn tỷ lệ đúng (pm) cho dãy đẳng electron $\text{O}^{2-}, \text{F}^-, \text{Na}^+, \text{Mg}^{2+}, \text{Al}^{3+}$.
+  - **P1 (`mhchem`):** Hỗ trợ `\ce{H2SO4}`, `\ce{Al^{3+}}`, `\ce{R2O_n}` trong `StemMarkdownRenderer.tsx`.
+  - **P2 (`PeriodicDetectiveLab`):** Lab lọc bảng tuần hoàn bằng manh mối để khoanh vùng nguyên tố.
 
 ````markdown
 ```chem-periodic-mini
@@ -232,27 +419,24 @@ Nguyên nhân sâu xa khiến mọi tính chất (bán kính nguyên tử, độ
 ```
 ````
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT / Đại học / ĐGNL
-
-### Liên kết các kỳ thi chuẩn hóa
+### Liên kết đề thi và khung sinh bài tập tương tự
 
 | Kỳ thi | Tỷ trọng dự kiến | Dạng câu hỏi đặc trưng |
 | --- | --- | --- |
-| **THPT Quốc gia (từ 2025)** | 2 đến 3 câu (xuyên suốt Phần I, II và III) | Xác định vị trí nguyên tố qua cấu hình electron hoặc ngược lại; so sánh tính acid/base của oxide/hydroxide; câu hỏi thực tế về tính chất nguyên tố nhóm IA, IIA, VIIA dựa vào bảng tuần hoàn |
-| **ĐGNL ĐHQG Hà Nội (HSA)** | 1 đến 2 câu | Đọc đồ thị năng lượng ion hóa thứ nhất ($I_1$) hoặc bán kính nguyên tử theo $Z$ để định danh nguyên tố X, Y, Z chưa đặt tên |
-| **ĐGNL ĐHQG TP.HCM (V-ACT)** | 1 đến 2 câu | Cho đoạn mô tả một nguyên tố mới ứng dụng trong công nghệ pin/bán dẫn kèm một phần bảng tuần hoàn bị che tên nguyên tố để suy luận công thức oxide/muối |
-| **ĐGTD ĐH Bách Khoa HN (TSA)** | 1 đến 2 câu | Phân tích bảng năng lượng ion hóa liên tiếp ($I_1, I_2, I_3, I_4$) để tìm hóa trị cao nhất và nhóm A của nguyên tố (bước nhảy đột biến từ $I_k$ sang $I_{k+1}$) |
+| **THPT Quốc gia (từ 2025)** | 2 đến 3 câu (xuyên suốt Phần I, II và III) | Xác định vị trí từ cấu hình hoặc ngược lại; so sánh tính acid/base của oxide/hydroxide; câu hỏi thực tế về nhóm IA, IIA, VIIA dựa vào bảng tuần hoàn |
+| **ĐGNL ĐHQG Hà Nội (HSA)** | 1 đến 2 câu | Đọc đồ thị năng lượng ion hóa thứ nhất ($I_1$) hoặc bán kính nguyên tử theo $Z$ để định danh nguyên tố X, Y, Z ẩn danh |
+| **ĐGNL ĐHQG TP.HCM (V-ACT)** | 1 đến 2 câu | Đoạn mô tả ứng dụng nguyên tố mới trong pin/bán dẫn kèm bảng tuần hoàn bị che tên để suy luận công thức oxide/muối |
+| **ĐGTD ĐH Bách Khoa HN (TSA)** | 1 đến 2 câu | Phân tích bảng năng lượng ion hóa liên tiếp ($I_1, I_2, I_3, I_4$) để tìm hóa trị cao nhất và nhóm A |
 
-### Khung sinh bài tập tương tự cho ngân hàng câu hỏi Ahademy
+- **Khung sinh bài tập tương tự:**
+  1. **Template lưới ẩn danh (Masked Periodic Grid):** Cắt khối $2 \times 3$ hoặc $3 \times 3$ chứa 4 nguyên tố X, Y, Z, T cho trước 1 nguyên tố neo, sinh 4 phát biểu Đúng/Sai về bán kính, độ âm điện, hydroxide và liên kết.
+  2. **Template % oxide và hydride:** Tham số hóa phi kim R $\in \{\text{C, Si, N, P, S, Cl, Br}\}$, thay đổi dữ kiện tỷ lệ phần trăm giữa oxide cao nhất và hợp chất khí với hydrogen.
+  3. **Template hỗn hợp hai kim loại kế tiếp:** Chọn cặp IA $(\text{Li/Na, Na/K, K/Rb})$ hoặc IIA $(\text{Mg/Ca, Ca/Sr, Sr/Ba})$, thay đổi khối lượng mẫu và thể tích $\text{H}_2$ ở đkc ($24{,}79\text{ L/mol}$).
 
-1. **Template lưới ẩn danh (Masked Periodic Grid):** Cắt một khối $2 \times 3$ hoặc $3 \times 3$ trong bảng tuần hoàn chứa 4 chữ cái ẩn danh X, Y, Z, T; cho trước một nguyên tố neo (ví dụ Z ở ô số 15), tự động sinh 4 phát biểu Đúng/Sai về bán kính, độ âm điện, công thức hydroxide và liên kết hóa học.
-2. **Template bài toán % oxide và hydride:** Tham số hóa nguyên tố phi kim R trong tập $\{\text{C, Si, N, P, S, Cl, Br}\}$, thay đổi dạng dữ kiện (tỷ lệ % R, tỷ lệ % O và % H, hoặc trực tiếp % O trong oxide cao nhất).
-3. **Template hỗn hợp hai kim loại kế tiếp:** Chọn cặp kim loại IA $(\text{Li/Na, Na/K, K/Rb})$ hoặc IIA $(\text{Mg/Ca, Ca/Sr, Sr/Ba})$, thay đổi khối lượng mẫu và thể tích $\text{H}_2$ ở đkc ($24,79\text{ L/mol}$), yêu cầu tính phần trăm khối lượng kim loại nhẹ hơn ở Phần III.
+### Điểm mù kỹ thuật cần lưu ý
 
-## 8. Những điểm có thể đang bỏ sót (Blind Spots)
-
-1. **Bước nhảy năng lượng ion hóa liên tiếp ($I_1, I_2, I_3, \dots$) cho đề TSA và HSA.** Sách giáo khoa cơ bản ít khai thác dạng bảng $I_1, I_2, I_3, I_4$, nhưng đề ĐGNL và ĐGTD rất chuộng dạng này vì nó kiểm tra trực tiếp tư duy lớp vỏ electron. Ví dụ: Mg có $I_1 = 738$, $I_2 = 1451$, nhưng $I_3 = 7733\text{ kJ/mol}$ (nhảy vọt hơn 5 lần vì phải bứt electron ở lớp lõi $2p^6$ bền vững) $\Rightarrow$ suy ngay ra Mg thuộc nhóm IIA.
-2. **Khác biệt giữa bán kính cộng hóa trị và bán kính van der Waals.** Nếu học sinh tra bảng bán kính nguyên tử trên mạng và thấy bán kính Ne ($154\text{ pm}$) lớn hơn hẳn F ($64\text{ pm}$), học sinh sẽ bối rối vì trái quy luật "giảm dần trong chu kỳ". Cần ghi chú rõ F đo theo bán kính cộng hóa trị còn khí hiếm Ne không tạo liên kết cộng hóa trị nên phải đo theo bán kính van der Waals.
-3. **Tính lưỡng tính của $\text{BeO}, \text{Be(OH)}_2$ và hiệu ứng đường chéo (Li giống Mg, Be giống Al).** Đa số học sinh chỉ nhớ $\text{Al}_2\text{O}_3$ và $\text{Al(OH)}_3$ lưỡng tính. Khi gặp câu hỏi về $\text{Be(OH)}_2$ tan trong dung dịch NaOH, học sinh dễ chọn sai.
-4. **Trải nghiệm hiển thị bảng tuần hoàn đầy đủ 18 cột trên màn hình di động 375px.** Không thể nhét cả 18 cột vào màn hình điện thoại mà vẫn đọc được ký hiệu và số liệu. Trên mobile, khối `chem-periodic-mini` cần mặc định chế độ "cắt lát theo bài học" (chỉ hiện các nhóm A hoặc vùng lân cận các nguyên tố đang xét) kèm nút mở chế độ xem ngang toàn màn hình (pan/zoom).
-5. **Quy đổi thống nhất điều kiện chuẩn khí.** Trong các bài toán cũ thu thập từ trước năm 2024, thể tích mol khí dùng $22,4\text{ L/mol}$. Nếu ngân hàng câu hỏi Ahademy nhập đề cũ mà quên quy đổi sang $24,79\text{ L/mol}$ (ở 25°C, 1 bar), toàn bộ đáp án Phần III sẽ bị lệch và mất uy tín với học sinh.
+1. **Bước nhảy năng lượng ion hóa liên tiếp ($I_1, I_2, I_3, \dots$).** Rất hay xuất hiện trong đề TSA và HSA; nên tích hợp sẵn ví dụ minh họa như Mg ($I_1 = 738$, $I_2 = 1451$, $I_3 = 7733\text{ kJ/mol}$).
+2. **Khác biệt giữa bán kính cộng hóa trị và bán kính van der Waals.** Ghi chú rõ lý do số liệu bán kính khí hiếm Ne ($154\text{ pm}$) lớn hơn F ($64\text{ pm}$) khi học sinh tra cứu tài liệu ngoài.
+3. **Tính lưỡng tính của $\text{BeO}, \text{Be(OH)}_2$ và hiệu ứng đường chéo.** Bổ sung lưu ý Li giống Mg, Be giống Al ($\text{Be(OH)}_2$ tan trong dung dịch $\text{NaOH}$).
+4. **Hiển thị bảng tuần hoàn trên màn hình 375px.** Khối `chem-periodic-mini` cần mặc định cắt lát theo nhóm A hoặc vùng lân cận đang xét, kèm nút mở rộng ngang.
+5. **Quy đổi nhất quán $V_m = 24{,}79\text{ L/mol}$.** Rà soát toàn bộ bài tập cũ chuyển sang ngân hàng câu hỏi mới để tránh sót số liệu $22{,}4\text{ L/mol}$ gây sai đáp án Phần III.

@@ -25,175 +25,364 @@ unlocks:
   - bio-12-04
 ---
 
-# Công nghệ tế bào và enzyme
+# Chương 5: Công nghệ tế bào và enzyme
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao chương này dễ nắm hơn em nghĩ?
 
-**Trực giác cốt lõi.** Chủ đề này chuyển hóa toàn bộ nền tảng Sinh học 10 (cấu trúc tế bào, enzyme, nguyên phân, giảm phân và vi sinh vật) thành quy trình kỹ thuật tạo ra sản phẩm thực tế. Công nghệ tế bào dựa trên hai nguyên lí nền tảng là **tính toàn năng của tế bào** (một tế bào soma chứa trọn vẹn bộ gene nên có thể phản biệt hóa và phát triển thành cơ thể hoàn chỉnh khi cấp đúng hormone) và **khả năng biệt hóa có định hướng của tế bào gốc**. Trong khi đó, công nghệ enzyme giải quyết bài toán công nghiệp hóa chất xúc tác sinh học bằng cách tuyển chọn nguồn vi sinh vật sinh trưởng nhanh và cố định enzyme lên chất mang để tái sử dụng nhiều chu kì với độ bền nhiệt và pH cao hơn.
+Chương cuối của Sinh học 10 thực chất không đưa thêm một lý thuyết hoàn toàn xa lạ nào, mà chính là nơi em thấy toàn bộ bốn chương trước **biến thành sản phẩm ngoài đời thật**. Nguyên phân biến thành kỹ thuật nhân giống hàng triệu cây lan sạch bệnh; giảm phân kết hợp colchicine biến thành kỹ thuật tạo giống thuần chỉ sau 1 thế hệ; màng sinh chất biến thành dung hợp tế bào trần; còn động học enzyme biến thành dây chuyền cố định enzyme trong nhà máy thực phẩm.
 
-**Diễn giải trực quan (ELI5).** Một tế bào thực vật giống một kỹ sư giữ trọn bộ bản vẽ của cả tòa nhà, nhưng bình thường chỉ làm một nhiệm vụ chuyên biệt như làm cửa sổ (tế bào lá). Trong nuôi cấy mô, nhà khoa học đặt tế bào đó vào môi trường dinh dưỡng vô trùng và điều chỉnh công tắc hormone (tỉ lệ auxin trên cytokinin) để xóa nhiệm vụ cũ (phản biệt hóa thành mô sẹo callus), rồi ra lệnh xây lại thành một tòa nhà mới giống hệt bản gốc. Đối với công nghệ enzyme, việc dùng enzyme tự do trong nồi sản xuất giống như thả dụng cụ hòa tan vào nước súp nên xong một mẻ phải bỏ luôn dụng cụ. Kỹ thuật cố định enzyme gắn chặt các phân tử enzyme lên hạt gel hoặc cột lọc giống việc buộc dụng cụ vào giá đỡ cố định: nguyên liệu chảy qua được biến đổi thành sản phẩm tinh khiết, còn dụng cụ ở lại dùng tiếp hàng chục mẻ sau.
+Hãy hình dung câu chuyện công nghệ bằng hai hình ảnh rất dễ nhớ:
 
-**Móc nối thực tế đời sống.** Học sinh dùng kiến thức chủ đề này để giải thích cách nhân nhanh hàng triệu cây hoa lan hồ điệp, chuối tiêu hồng sạch bệnh trong phòng nuôi cấy mô chỉ từ một đỉnh sinh trưởng nhỏ, cách tạo ra sữa không đường lactose (lactose-free milk) cho người bất dung nạp lactose nhờ cột enzyme lactase cố định, cách sản xuất bột giặt sinh học giặt sạch vết máu và dầu mỡ ở nước lạnh $30^\circ\text{C}$ (chứa protease và lipase chịu kiềm), cách cấy ghép tế bào gốc tủy xương điều trị bệnh bạch cầu, và vai trò của enzyme streptokinase trong cấp cứu tan cục máu đông.
+- **Công nghệ tế bào thực vật giống như mở khóa lại bản thiết kế tòa nhà.** Một tế bào lá bình thường vẫn mang trọn bộ gene của cả cây, giống người kỹ sư giữ trọn bản vẽ cả tòa nhà dù đang chuyên làm nhiệm vụ làm cửa sổ. Khi đặt vào môi trường vô trùng và gạt công tắc hormone (**tỉ lệ auxin trên cytokinin**), tế bào đó xóa vai trò cũ (phản biệt hóa thành mô sẹo callus) rồi mọc lại thành một cây con hoàn chỉnh giống hệt cây mẹ.
+- **Công nghệ cố định enzyme giống như buộc chặt dụng cụ vào bàn làm việc.** Nếu thả tự do bột enzyme vào bồn sữa, xong một mẻ em đành bỏ luôn lượng enzyme đó. Ngược lại, nếu gắn chặt enzyme lên hạt gel hoặc cột lọc (enzyme cố định), dòng sữa chảy qua được biến đổi thành sữa không lactose tinh khiết, còn enzyme vẫn ở lại cột dùng tiếp hàng chục mẻ sau.
 
-**Khác biệt giữa ba bộ sách giáo khoa GDPT 2018 và Chuyên đề học tập Sinh học 10.** Nội dung cốt lõi trong SGK chính khóa chỉ dừng ở nguyên lí chung và các thành tựu chính của công nghệ tế bào thực vật, động vật. Toàn bộ mảng **Công nghệ enzyme** (quy trình tách chiết, cố định enzyme, bioreactor) và chiều sâu về **tế bào gốc, kỹ thuật nuôi cấy mô vô trùng** nằm trong **Chuyên đề học tập Sinh học 10** (dành cho học sinh chọn cụm chuyên đề Sinh học). Ba bộ sách có điểm khác biệt đáng chú ý sau:
+Nhờ hai ý tưởng cốt lõi đó, em sẽ giải thích ngay cách người ta nhân giống chuối tiêu hồng và lan hồ điệp hàng loạt, cách tạo ra sữa cho người không tiêu hóa được lactose, cách bột giặt sinh học đánh bay vết dầu mỡ và vết máu ngay trong nước lạnh $30^\circ\text{C}$, hay cách tạo tế bào gốc đa năng cảm ứng (iPSC) tránh được cả rào cản đạo đức lẫn thải ghép miễn dịch.
+
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều) và Chuyên đề 10"}
+Phần **Công nghệ tế bào** nằm trong SGK cốt lõi, còn toàn bộ mảng **Công nghệ enzyme** (sản xuất chế phẩm, cố định enzyme) và phần nâng cao về **tế bào gốc, xử lí môi trường** nằm trong **Chuyên đề học tập Sinh học 10**:
 
 | Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
 | --- | --- | --- | --- |
-| Vị trí phần Công nghệ tế bào cốt lõi | Bài 19 đặt ngay cuối Chương 5 (sau Giảm phân) | Bài 21 đặt cuối Chương 4 (Chu kì tế bào, phân bào và công nghệ tế bào) | Chủ đề 7 Bài 16 tách thành một chủ đề ứng dụng độc lập |
-| Chuyên đề 1 (Công nghệ tế bào) | Phân tích chi tiết tế bào gốc phôi, tế bào gốc trưởng thành, tế bào gốc đa năng cảm ứng (iPSC) và đạo đức sinh học | Nhấn mạnh thiết kế dự án vi nhân giống thực vật và sơ đồ điều chỉnh tỉ lệ auxin/cytokinin | Đối chiếu hệ thống giữa quy trình công nghệ tế bào thực vật với động vật kèm bảng thành tựu tại Việt Nam |
-| Chuyên đề 2 (Công nghệ enzyme) | Trình bày đầy đủ quy trình 5 bước sản xuất chế phẩm enzyme công nghiệp và 4 kỹ thuật cố định enzyme | Có bài thực hành tách chiết enzyme thô bromelain (từ dứa) và papain (từ đu đủ) kiểm tra khả năng thủy phân protein làm mềm thịt | Hệ thống hóa ứng dụng enzyme theo 6 nhóm ngành (thực phẩm, y dược, chăn nuôi, dệt nhuộm, giấy, môi trường) |
-| Chuyên đề 3 (Môi trường) | Liên kết công nghệ vi sinh vật và enzyme trong xử lí nước thải, phân hủy rác hữu cơ và làm phân compost | Tập trung dự án tìm hiểu công nghệ xử lí ô nhiễm tại địa phương bằng chế phẩm vi sinh | Nhấn mạnh cơ chế bùn hoạt tính hiếu khí, hầm biogas kị khí và vi sinh vật phân hủy dầu mỏ |
+| Công nghệ tế bào cốt lõi | Bài 19 đặt ngay cuối Chương 5 (sau Giảm phân) | Bài 21 đặt cuối Chương 4 (sau phân bào) | Chủ đề 7 Bài 16 tách thành chủ đề ứng dụng độc lập |
+| Chuyên đề 1 (Công nghệ tế bào) | Phân tích sâu tế bào gốc phôi, trưởng thành, iPSC và đạo đức sinh học | Nhấn mạnh dự án vi nhân giống và sơ đồ chỉnh tỉ lệ auxin/cytokinin | Đối chiếu quy trình thực vật với động vật kèm thành tựu tại Việt Nam |
+| Chuyên đề 2 (Công nghệ enzyme) | Quy trình 5 bước sản xuất chế phẩm và 4 kỹ thuật cố định enzyme | Thực hành tách bromelain (dứa) và papain (đu đủ) làm mềm thịt | Hệ thống hóa ứng dụng enzyme theo 6 nhóm ngành công nghiệp |
+| Chuyên đề 3 (Môi trường) | Liên kết vi sinh vật và enzyme trong xử lí nước thải, làm phân compost | Dự án xử lí ô nhiễm địa phương bằng chế phẩm vi sinh | Nhấn mạnh bùn hoạt tính hiếu khí, hầm biogas kị khí và phân hủy dầu mỏ |
+::
 
-**Năng lực và đầu ra học sinh cần đạt.** Học sinh cần đạt sáu đầu ra cụ thể:
-1. Giải thích đúng bản chất của tính toàn năng, biệt hóa, phản biệt hóa và vai trò của tỉ lệ auxin/cytokinin trong nuôi cấy mô thực vật.
-2. Phân biệt mục đích, quy trình và đặc điểm di truyền (hệ gene nhân và hệ gene tế bào chất) của bốn kỹ thuật công nghệ tế bào: vi nhân giống, dung hợp tế bào trần, nuôi cấy hạt phấn/noãn kết hợp lưỡng bội hóa, và nhân bản vô tính động vật bằng chuyển nhân tế bào soma.
-3. Phân loại bốn cấp độ tiềm năng của tế bào gốc (toàn năng totipotent, vạn năng pluripotent, đa năng multipotent, đơn năng unipotent) và nêu ưu điểm đạo đức sinh học của tế bào gốc đa năng cảm ứng (iPSC).
-4. Giải thích vì sao vi sinh vật là nguồn thu nhận enzyme chủ lực trong công nghiệp so với thực vật và động vật, mô tả đúng quy trình sản xuất chế phẩm enzyme.
-5. So sánh ưu, nhược điểm của enzyme tự do với 4 phương pháp cố định enzyme (hấp phụ, liên kết cộng hóa trị, tạo liên kết ngang, nhốt trong gel/vi nang) và tính được bài toán hiệu suất, điểm hòa vốn chi phí trong sản xuất.
-6. Liên hệ đúng loại enzyme chuyên biệt với sản phẩm ứng dụng thực tiễn (amylase, protease, lipase, pectinase, cellulase, lactase, glucose isomerase, glucose oxidase).
+---
 
-## 2. Cây phân dạng bài tập đầy đủ
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Dạng 1. Công nghệ tế bào thực vật và điều khiển hormone sinh trưởng
+Mỗi thẻ dạng bài dưới đây đi từ **Hiểu gốc vấn đề** đến ba ví dụ tăng dần độ khó (gồm cả phần cốt lõi và phần Chuyên đề 10).
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Công thức hoặc nguyên lý lõi |
-| --- | --- | --- | --- |
-| 1.1. Quy trình vi nhân giống và tỉ lệ auxin/cytokinin | NB, TH | Hỏi tác dụng chỉnh nồng độ auxin và cytokinin trong môi trường MS lên mô sẹo (callus) | Nguyên lí dựa trên tính toàn năng và nguyên phân. Tỉ lệ $\text{auxin/cytokinin}$ cân bằng kích thích tạo mô sẹo; tỉ lệ thấp (giàu cytokinin) kích thích phát sinh chồi; tỉ lệ cao (giàu auxin) kích thích ra rễ. Cây con đồng nhất kiểu gene với cây mẹ ban đầu. |
-| 1.2. Dung hợp tế bào trần (lai tế bào sinh dưỡng) | TH, VD | Đề nhắc enzyme cellulase và pectinase, chất PEG hoặc xung điện, lai hai loài thực vật không giao phối hữu tính được (ví dụ khoai tây + cà chua) | Loại bỏ thành cellulose bằng cellulase và pectinase tạo tế bào trần (protoplast). Dung hợp tạo tế bào lai chứa tổng bộ NST lưỡng bội của hai loài ($2n_A + 2n_B$, thể song nhị bội hữu thụ), khắc phục rào cản cách li sinh sản khác loài. |
-| 1.3. Nuôi cấy hạt phấn/noãn chưa thụ tinh kết hợp lưỡng bội hóa | VD, VDC | Cho cây dị hợp $k$ cặp gene ($AaBbDd$), nuôi hạt phấn rồi xử lí colchicine; hỏi số dòng thuần và tỉ lệ kiểu gene | Hạt phấn đơn bội ($n$) mang $2^k$ loại kiểu gene. Xử lí colchicine gây lưỡng bội hóa tạo tối đa $2^k$ dòng thuần chủng có $100\%$ cặp gene đồng hợp chỉ trong 1 thế hệ (tỉ lệ dòng đồng hợp trội $AABBDD$ đạt $\frac{1}{2^k}$, cao hơn hẳn tự thụ phấn $\frac{1}{4^k}$). |
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Công nghệ tế bào thực vật (vi nhân giống, tế bào trần, hạt phấn)" badge="3 ví dụ"}
 
-### Dạng 2. Công nghệ tế bào động vật, nhân bản vô tính và tế bào gốc
+### Hiểu gốc vấn đề
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Công thức hoặc nguyên lý lõi |
-| --- | --- | --- | --- |
-| 2.1. Phân tích hệ gene nhân và tế bào chất trong nhân bản vô tính | TH, VD | Sơ đồ 3 cá thể động vật: cá thể X cho nhân tế bào soma, cá thể Y cho trứng loại nhân, cá thể Z mang thai hộ | Cá thể con mang $100\%$ hệ gene nhân và giới tính của cá thể cho nhân X; mang phần lớn hệ gene ty thể (tế bào chất) của cá thể cho trứng Y; cá thể mang thai hộ Z không đóng góp vật chất di truyền. |
-| 2.2. Cấp độ tế bào gốc và ứng dụng y học tái tạo | NB, TH | Phân loại hợp tử 1-8 tế bào, khối tế bào trong phôi nang (ESC), tế bào gốc tạo máu tủy xương, iPSC | Toàn năng (hợp tử đến phôi 8 tế bào: tạo được cả phôi và nhau thai). Vạn năng (tế bào gốc phôi ESC và iPSC: tạo mọi loại tế bào cơ thể trừ nhau thai). Đa năng (tế bào gốc trưởng thành tạo một số loại tế bào cùng dòng mô). iPSC tái lập trình từ tế bào soma trưởng thành giúp tránh vấn đề đạo đức phá hủy phôi và tránh thải ghép miễn dịch. |
-| 2.3. Cấy truyền phôi ở động vật nông nghiệp | TH, VD | Tách một phôi sớm thành nhiều phôi nhỏ rồi cấy vào các con cái nhận phôi khác nhau | Tạo ra đàn con sinh cùng lứa có cùng giới tính và kiểu gene nhân giống hệt nhau (giống sinh đôi cùng trứng nhân tạo), giúp nhân nhanh giống vật nuôi quý hiếm. |
+Đằng sau ba kỹ thuật thực vật kinh điển chỉ có đúng ba cơ chế tế bào mà em đã quen từ các chương trước:
 
-### Dạng 3. Công nghệ enzyme và ứng dụng công nghiệp (Chuyên đề 10)
+1. **Vi nhân giống (nuôi cấy mô):** Dựa trên **tính toàn năng** và cơ chế **nguyên phân**, nên cây con giữ nguyên kiểu gene cây mẹ. Điểm mấu chốt không nằm ở nồng độ riêng lẻ của từng hormone mà ở **tỉ lệ $\text{auxin/cytokinin}$**: auxin (sinh ra ở ngọn đi xuống) kích thích **ra rễ**, còn cytokinin (sinh ra ở rễ đi lên) kích thích **ra chồi**. Vì vậy tỉ lệ $\text{auxin/cytokinin}$ cân bằng tạo mô sẹo (callus); tỉ lệ thấp (giàu cytokinin) đẩy ra chồi; tỉ lệ cao (giàu auxin) đẩy ra rễ.
+2. **Dung hợp tế bào trần (lai tế bào sinh dưỡng):** Muốn hai tế bào thực vật hòa làm một thì phải bóc bỏ lớp tường cứng bên ngoài bằng hỗn hợp **cellulase và pectinase** để tạo tế bào trần (protoplast), rồi dùng chất PEG hoặc xung điện cho chúng hòa nhập. Kết quả cộng gộp toàn bộ bộ NST lưỡng bội của hai loài thành **$2n_A + 2n_B$ (thể song nhị bội hữu thụ)**, giúp lai được hai loài khác nhau hoàn toàn.
+3. **Nuôi cấy hạt phấn/noãn kết hợp lưỡng bội hóa:** Cây dị hợp $k$ cặp gene ($AaBbDd$) có $2^k$ loại hạt phấn đơn bội ($n$). Nếu chỉ nuôi hạt phấn thành cây $n$, cây yếu và **bất thụ** (vì không có cặp tương đồng để giảm phân). Xử lí thêm **colchicine** (chặn thoi phân bào như Chương 3) sẽ nhân đôi thành $2^k$ dòng thuần chủng $2n$ đồng hợp tất cả các cặp gene chỉ trong 1 thế hệ, đẩy xác suất dòng đồng hợp trội $AABBDD$ lên $\frac{1}{2^k}$ (cao gấp $2^k$ lần so với $\frac{1}{4^k}$ khi tự thụ phấn!).
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Công thức hoặc nguyên lý lõi |
-| --- | --- | --- | --- |
-| 3.1. Nguồn thu nhận enzyme và quy trình sản xuất chế phẩm | NB, TH | So sánh ưu thế nguồn vi sinh vật với thực vật/động vật; sắp xếp thứ tự bước sản xuất chế phẩm | Vi sinh vật chiếm ưu thế nhờ tốc độ sinh sản nhanh, môi trường rẻ tiền (phụ phẩm nông nghiệp), không phụ thuộc mùa vụ và dễ cải biến di truyền. Quy trình chuẩn: Tuyển chọn chủng, lên men, tách chiết dịch enzyme, tinh sạch (kết tủa/lọc màng/sắc kí), cố định hoặc tạo chế phẩm thương mại. |
-| 3.2. Phân biệt 4 phương pháp cố định enzyme và tối ưu hiệu suất | TH, VD, VDC | Sơ đồ gắn enzyme lên chất mang; bảng so sánh chi phí, hoạt độ riêng và độ bền sau $k$ mẻ của enzyme tự do so với cố định | Hấp phụ vật lí (dễ làm, dễ rơi enzyme); liên kết cộng hóa trị (bền nhất, nguy cơ che mất trung tâm hoạt động); tạo liên kết ngang không chất mang; nhốt trong gel/vi nang (như hạt alginate, giữ nguyên trung tâm hoạt động nhưng bị giới hạn tốc độ khuếch tán cơ chất lớn). |
-| 3.3. Khớp đúng loại enzyme với ứng dụng công nghiệp và y dược | NB, TH, VD | Tình huống thực tế làm trong nước ép trái cây, sản xuất sữa tách lactose, giặt vết tinh bột/máu, chẩn đoán đường huyết | Pectinase làm trong nước quả; lactase ($\beta$-galactosidase) thủy phân lactose; glucose isomerase chuyển glucose thành fructose ngọt hơn; protease/lipase/amylase/cellulase kiềm trong bột giặt; papain/bromelain làm mềm thịt; glucose oxidase trong que thử đường huyết; streptokinase làm tan cục máu đông. |
+#### Ví dụ 1 (Khởi động - Dễ)
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+**Bài toán.** Trong phòng nuôi cấy mô thực vật, mô sẹo (callus) của cây hoa cúc được chuyển vào 3 bình môi trường MS có bổ sung các nồng độ hormone sinh trưởng như sau:
+- Bình 1: $2{,}0\text{ mg/L}$ auxin và $0{,}2\text{ mg/L}$ cytokinin.
+- Bình 2: $0{,}2\text{ mg/L}$ auxin và $2{,}0\text{ mg/L}$ cytokinin.
+- Bình 3: $1{,}0\text{ mg/L}$ auxin và $1{,}0\text{ mg/L}$ cytokinin.
+Hãy dự đoán hình thái phát triển chủ yếu ở từng bình và cho biết phương pháp nhân giống này có tạo ra các cây con đồng nhất kiểu gene hay không.
 
-### Bài toán 1. So sánh kết quả di truyền và kỹ thuật của ba quy trình công nghệ tế bào
+:::step-walkthrough
+::step{number="1" title="Tính tỉ lệ auxin/cytokinin ở từng bình"}
+- Bình 1: tỉ lệ $\text{auxin/cytokinin} = \frac{2{,}0}{0{,}2} = 10$ (rất cao, ưu thế auxin) $\implies$ kích thích **ra rễ**.
+- Bình 2: tỉ lệ $\text{auxin/cytokinin} = \frac{0{,}2}{2{,}0} = 0{,}1$ (rất thấp, ưu thế cytokinin) $\implies$ kích thích **phát sinh chồi**.
+- Bình 3: tỉ lệ $\text{auxin/cytokinin} = \frac{1{,}0}{1{,}0} = 1$ (cân bằng) $\implies$ tiếp tục tăng sinh **mô sẹo (callus)**.
+::
+::step{number="2" title="Kết luận đặc điểm di truyền của cây con"}
+Vi nhân giống chỉ dựa trên **nguyên phân** từ tế bào soma ban đầu (không qua giảm phân và thụ tinh), nên toàn bộ các cây hoa cúc con đều có **kiểu gene đồng nhất giống hệt cây mẹ**.
+::
+:::
 
-**Đề bài.** Một trung tâm công nghệ sinh học thực hiện đồng thời ba quy trình sau:
-- **Quy trình 1 (Nuôi cấy hạt phấn và lưỡng bội hóa).** Lấy hạt phấn từ cây cà chua dị hợp 3 cặp gene phân li độc lập có kiểu gene $AaBbDd$ ($2n = 24$), nuôi cấy trong môi trường vô trùng tạo mô đơn bội rồi xử lí colchicine lưỡng bội hóa $100\%$ thành cây hoàn chỉnh.
-- **Quy trình 2 (Dung hợp tế bào trần).** Dùng enzyme thích hợp tách thành tế bào của cây A ($2n_A = 24$, kiểu gene nhân $AAbb$, lục lạp mang gene kháng thuốc diệt cỏ $R^+$) và cây B ($2n_B = 48$, kiểu gene nhân $ddEE$, lục lạp nhạy cảm $R^-$), dung hợp bằng chất PEG và nuôi cấy tái sinh cây lai soma.
-- **Quy trình 3 (Nhân bản vô tính cừu).** Lấy nhân tế bào tuyến vú cừu cái mặt trắng X ($2n = 54$, kiểu gene nhân $WW$, DNA ty thể $mt_X$) chuyển vào tế bào trứng đã loại nhân của cừu cái mặt đen Y (kiểu gene nhân $ww$, DNA ty thể $mt_Y$), tạo phôi rồi cấy vào tử cung cừu cái mang thai hộ Z (mặt nâu, $mt_Z$).
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-Hãy xác định: (a) Tối đa số kiểu gene tạo ra và tỉ lệ dòng cây có kiểu gene $AABBDD$ ở Quy trình 1, so sánh với phương pháp cho cây $AaBbDd$ tự thụ phấn 1 đời; (b) Bộ NST của cây lai soma ở Quy trình 2 và cách chỉnh tỉ lệ auxin/cytokinin để lần lượt tạo mô sẹo, ra chồi và ra rễ; (c) Kiểu hình mặt, giới tính, hệ gene nhân và hệ gene ty thể của cừu con sinh ra ở Quy trình 3.
+**Bài toán.** Để tạo giống cây lai giữa khoai tây ($2n_A = 24$) và cà chua ($2n_B = 24$), các nhà khoa học tiến hành dung hợp tế bào trần. Trả lời hai câu hỏi: (a) Cần dùng cặp enzyme nào để loại bỏ thành tế bào thực vật? (b) Cây lai sinh dưỡng thu được có bộ NST bằng bao nhiêu và có khả năng sinh sản hữu tính (hữu thụ) bình thường hay không? So sánh với con lai thu được nếu đem thụ phấn hữu tính trực tiếp hai loài này (giả sử có thể thụ tinh).
 
-**Cách 1. Suy luận bản chất tế bào học cho từng quy trình**
-- **Quy trình 1.** Cây $AaBbDd$ giảm phân bình thường tạo tối đa $2^3 = 8$ loại hạt phấn đơn bội ($n = 12$) có tỉ lệ ngang nhau $\frac{1}{8}$ mỗi loại ($ABD, ABd, AbD, Abd, aBD, aBd, abD, abd$). Xử lí colchicine ngăn thoi phân bào làm nhân đôi toàn bộ bộ NST đơn bội thành lưỡng bội đồng hợp ($2n = 24$). Do đó thu được tối đa **8 kiểu gene khác nhau**, trong đó $100\%$ là dòng thuần chủng đồng hợp tất cả các cặp gene. Tỉ lệ dòng $AABBDD$ đúng bằng tỉ lệ hạt phấn $ABD$, tức $\frac{1}{8} = 12{,}5\%$. Trong khi đó, nếu cho $AaBbDd$ tự thụ phấn 1 đời, tỉ lệ $AABBDD$ chỉ là $\left(\frac{1}{4}\right)^3 = \frac{1}{64} \approx 1{,}56\%$ (thấp hơn 8 lần) và phải tự thụ phấn nhiều thế hệ mới tách được dòng thuần.
-- **Quy trình 2.** Cần dùng hỗn hợp enzyme **cellulase và pectinase** để phân hủy thành tế bào thực vật. Dung hợp hai tế bào trần nguyên vẹn tạo tế bào lai soma mang tổng bộ NST $2n_A + 2n_B = 24 + 48 = 72$ NST (thể song nhị bội hữu thụ, kiểu gene nhân $AAbbddEE$). Trong nuôi cấy mô tái sinh cây lai, ban đầu giữ tỉ lệ auxin/cytokinin cân bằng để tăng sinh mô sẹo (callus); tiếp theo giảm tỉ lệ auxin/cytokinin (tăng cytokinin) để kích thích tạo chồi; cuối cùng tăng tỉ lệ auxin/cytokinin (tăng auxin) để kích thích chồi ra rễ thành cây hoàn chỉnh.
-- **Quy trình 3.** Cừu con phát triển từ nhân tế bào soma của cừu X nên có hệ gene nhân $WW$ (kiểu hình **mặt trắng**) và giới tính **cái** giống hệt cừu X. Tế bào chất (và phần lớn bào quan ty thể) đến từ tế bào trứng đã loại nhân của cừu Y nên DNA ty thể của cừu con là **$mt_Y$**. Cừu Z chỉ nuôi dưỡng phôi trong tử cung nên không đóng góp DNA nhân hay DNA ty thể.
+:::step-walkthrough
+::step{number="1" title="Chọn enzyme tách thành tế bào và tính bộ NST tế bào lai"}
+- Thành tế bào thực vật cấu tạo từ sợi cellulose và chất gắn pectin, nên cần dùng hỗn hợp **cellulase và pectinase** để giải phóng tế bào trần.
+- Khi dung hợp hai tế bào soma nguyên vẹn, bộ NST của tế bào lai là tổng bộ NST lưỡng bội của cả hai loài: $2n_A + 2n_B = 24 + 24 = \mathbf{48\text{ NST}}$.
+::
+::step{number="2" title="Phân tích khả năng sinh sản hữu tính"}
+Cây lai tế bào trần ($2n_A + 2n_B = 48$) chứa đủ cả cặp tương đồng của khoai tây ($2n_A$) lẫn cặp tương đồng của cà chua ($2n_B$) nên giảm phân bình thường tạo giao tử $n_A + n_B$ và **hữu thụ**. Ngược lại, nếu thụ phấn hữu tính khác loài (giao tử $n_A + n_B = 24$), các NST không có cặp tương đồng nên cây lai bị **bất thụ**.
+::
+:::
 
-**Cách 2. Bảng đối chiếu nguồn gốc vật chất di truyền (Ma trận Nhân và Tế bào chất)**
-- Quy mọi bài toán công nghệ tế bào về đúng 2 câu hỏi: "Nhân đến từ đâu?" và "Tế bào chất đến từ đâu?":
+::spoiler{title="Tự kiểm tra nhanh: Khi nuôi hạt phấn của cây có kiểu gene AaBBddEe rồi lưỡng bội hóa bằng colchicine, tạo tối đa bao nhiêu dòng thuần chủng?"}
+Số cặp dị hợp của cây là $k = 2$ (gồm $Aa$ và $Ee$; còn $BB$ và $dd$ đã đồng hợp). Cây tạo tối đa $2^2 = 4$ loại hạt phấn ($ABdE, ABde, aBdE, abde$... cụ thể là $ABdE, ABde, aBdE, aBde$), nên lưỡng bội hóa tạo tối đa **$4$ dòng thuần chủng**.
+::
 
-| Quy trình | Nguồn gốc hệ gene nhân | Nguồn gốc hệ gene tế bào chất (ty thể/lục lạp) | Đặc điểm di truyền nổi bật |
-| --- | --- | --- | --- |
-| 1. Hạt phấn + colchicine | $1n$ từ 1 hạt phấn nhân đôi thành $2n$ đồng hợp | Từ hạt phấn nuôi cấy | $100\%$ đồng hợp tử, tỉ lệ $AABBDD = \frac{1}{2^3} = \frac{1}{8}$ |
-| 2. Dung hợp tế bào trần | Cộng gộp $2n_A + 2n_B = 72$ NST | Trộn tế bào chất của cả A ($R^+$) và B ($R^-$) | Có thể mang đồng thời tính trạng nhân và lục lạp kháng thuốc $R^+$ |
-| 3. Chuyển nhân động vật | $100\%$ từ cừu cho nhân X ($WW$, XX) | Chủ yếu từ trứng cừu Y ($mt_Y$) | Giống X về kiểu hình nhân, giống Y về DNA ty thể, không giống Z |
+#### Ví dụ 3 (Thử thách - Khó)
 
-**Cách 3. Kiểm chứng giới hạn ngoại lệ và biến thể đề khó**
-- Kiểm tra bẫy tế bào chất ở Quy trình 2: vì tế bào trần A và B hòa nhập toàn bộ tế bào chất, cây lai soma ban đầu có thể chứa hỗn hợp cả hai loại lục lạp $R^+$ và $R^-$ (tạo hiện tượng phân li tế bào chất ở các chồi tái sinh, cho phép sàng lọc chồi mang lục lạp kháng thuốc $R^+$ trên môi trường có thuốc diệt cỏ).
-- Kiểm tra bẫy "giống hệt $100\%$" ở Quy trình 3: nếu mệnh đề Phần II Đúng/Sai ghi "Cừu con có toàn bộ vật chất di truyền giống hệt $100\%$ cừu X", mệnh đề đó **Sai** vì bỏ qua DNA ty thể có nguồn gốc từ trứng cừu Y.
+**Bài toán.** Một trung tâm công nghệ sinh học thực hiện đồng thời hai quy trình trên thực vật:
+- **Quy trình 1 (Nuôi cấy hạt phấn và lưỡng bội hóa):** Lấy hạt phấn từ cây cà chua dị hợp 3 cặp gene phân li độc lập có kiểu gene $AaBbDd$ ($2n = 24$), nuôi cấy tạo mô đơn bội rồi xử lí colchicine lưỡng bội hóa $100\%$ thành cây hoàn chỉnh.
+- **Quy trình 2 (Dung hợp tế bào trần):** Tách thành tế bào cây A ($2n_A = 24$, kiểu gene nhân $AAbb$, lục lạp mang gene kháng thuốc diệt cỏ $R^+$) và cây B ($2n_B = 48$, kiểu gene nhân $ddEE$, lục lạp nhạy cảm $R^-$), dung hợp bằng chất PEG và tái sinh cây lai soma.
+Hãy xác định: (a) Số kiểu gene tối đa và tỉ lệ dòng cây $AABBDD$ ở Quy trình 1, so sánh hiệu quả tạo dòng đồng hợp trội này với việc cho $AaBbDd$ tự thụ phấn 1 đời; (b) Bộ NST và kiểu gene nhân của cây lai ở Quy trình 2, cùng hiện tượng có thể xảy ra ở hệ gene lục lạp khi các chồi tái sinh phân chia.
 
-| Tiêu chí | Cách 1 (Phân tích từng bước) | Cách 2 (Ma trận Nhân và Tế bào chất) | Cách 3 (Soi ngoại lệ tế bào chất) |
-| --- | --- | --- | --- |
-| Khi nào dùng | Giải thích bài tự luận và tính tỉ lệ giống thuần trong chọn giống | Tổng hợp và đối chiếu nhanh 3 quy trình trong 20 giây | Bắt bẫy từ khóa "$100\%$ giống hệt" trong Phần II Đúng/Sai |
-| Ưu điểm | Nối rõ bản chất giảm phân (hạt phấn) với nguyên phân (vi nhân giống) | Không bao giờ nhầm vai trò của 3 con cừu X, Y, Z | Phát hiện điểm sâu về di truyền ngoài nhân (ty thể, lục lạp) nối sang Sinh 12 |
-| Giới hạn dễ sai | Học sinh hay quên rằng dung hợp tế bào trần dùng 2 loại enzyme cellulase và pectinase | Cần nhớ thêm quy tắc tỉ lệ auxin/cytokinin (cao ra rễ, thấp ra chồi) | Không thay thế bước tính toán tổ hợp $2^k$ ở Quy trình 1 |
+:::method-compare
+::method-tab{title="Góc nhìn 1: Phân tích chi tiết từng quy trình"}
+- **Quy trình 1:** Cây $AaBbDd$ giảm phân tạo $2^3 = 8$ loại hạt phấn đơn bội ($n = 12$) có tỉ lệ bằng nhau $\frac{1}{8}$ mỗi loại. Xử lí colchicine nhân đôi toàn bộ bộ NST đơn bội thành lưỡng bội đồng hợp ($2n = 24$). Vậy thu được tối đa **8 kiểu gene khác nhau** và $100\%$ là dòng thuần chủng. Tỉ lệ dòng $AABBDD$ đúng bằng tỉ lệ hạt phấn $ABD$ là $\frac{1}{8} = 12{,}5\%$. Trong khi đó, nếu cho $AaBbDd$ tự thụ phấn 1 đời, tỉ lệ $AABBDD$ chỉ là $\left(\frac{1}{4}\right)^3 = \frac{1}{64} \approx 1{,}56\%$ (**thấp hơn 8 lần**).
+- **Quy trình 2:** Tế bào lai soma mang tổng bộ NST $2n_A + 2n_B = 24 + 48 = \mathbf{72\text{ NST}}$ (thể song nhị bội hữu thụ) với kiểu gene nhân $AAbbddEE$. Sau giai đoạn tăng sinh mô sẹo, giảm tỉ lệ $\text{auxin/cytokinin}$ để kích thích ra chồi rồi tăng tỉ lệ $\text{auxin/cytokinin}$ để kích thích ra rễ.
+::
+::method-tab{title="Góc nhìn 2: Soi hiện tượng phân li tế bào chất ở lục lạp"}
+Điểm nâng cao rất hay ra trong đề Đúng/Sai của Quy trình 2 nằm ở **tế bào chất**:
+- Khi dung hợp tế bào trần A và B, không chỉ hai nhân hòa nhập mà **tế bào chất của A (chứa lục lạp $R^+$) và B (chứa lục lạp $R^-$) cũng trộn lẫn vào nhau**.
+- Qua các lần nguyên phân liên tiếp tạo mô sẹo và chồi, các lục lạp phân chia ngẫu nhiên về hai tế bào con (phân li tế bào chất). Nhờ vậy từ cùng một khối tế bào lai, ta có thể sàng lọc được các chồi cây lai vừa mang bộ gene nhân kết hợp $AAbbddEE$, vừa mang lục lạp kháng thuốc diệt cỏ $R^+$ khi nuôi trên môi trường có thuốc diệt cỏ!
+::
+:::
 
-### Bài toán 2. Tối ưu chi phí và hoạt độ giữa enzyme tự do và enzyme cố định trong sản xuất sữa tách lactose
+::::
 
-**Đề bài.** Một xưởng thực phẩm cần xử lí $10.000\text{ lít}$ sữa bò tươi (chia thành 10 mẻ liên tiếp, mỗi mẻ $1000\text{ lít}$) bằng enzyme lactase ($\beta$-galactosidase) ở $45^\circ\text{C}$, $\text{pH } 6{,}5$ để thủy phân lactose thành glucose và galactose. Biết giá chế phẩm enzyme thương mại (hoạt độ riêng $50\text{ U/g}$) là $120.000\text{ đồng/100 g}$. Yêu cầu kỹ thuật tối thiểu để hoàn tất 1 mẻ $1000\text{ lít}$ trong 4 giờ là tổng hoạt độ hữu hiệu trong mẻ phải đạt ít nhất $10.000\text{ U}$. So sánh hai phương án sau:
-- **Phương án 1 (Enzyme tự do).** Mỗi mẻ cho đúng $200\text{ g}$ enzyme tự do vào bồn sữa; cuối mẻ gia nhiệt $85^\circ\text{C}$ để bất hoạt enzyme nên không thể tái sử dụng.
-- **Phương án 2 (Enzyme cố định nhốt trong hạt gel calcium alginate).** Nạp một lần $500\text{ g}$ enzyme cố định vào cột phản ứng; chi phí hóa chất và công cố định là $400.000\text{ đồng}$. Do cản trở khuếch tán qua gel, hoạt độ biểu kiến sau cố định còn $80\%$ so với enzyme tự do (tức $40\text{ U/g}$), và sau mỗi mẻ tái sử dụng cột enzyme mất $5\%$ hoạt độ so với mẻ ngay trước đó.
+::::problem-type-tab{title="Dạng 2: Công nghệ tế bào động vật, nhân bản vô tính và tế bào gốc" badge="3 ví dụ"}
 
-Hỏi: (a) Cột enzyme cố định có đủ hoạt độ để chạy trọn 10 mẻ liên tiếp mà không cần nạp thêm enzyme hay không? (b) Tổng chi phí của mỗi phương án cho 10 mẻ là bao nhiêu và từ mẻ thứ mấy thì Phương án 2 bắt đầu tiết kiệm chi phí hơn Phương án 1? (c) Nêu một lợi ích chất lượng sản phẩm ngoài chi phí của Phương án 2.
+### Hiểu gốc vấn đề
 
-**Cách 1. Tính toán tuần tự hoạt độ từng mẻ và lập bài toán chi phí**
-- **Kiểm tra Phương án 1 (Enzyme tự do).**
-  - Tổng hoạt độ mỗi mẻ: $200\text{ g} \times 50\text{ U/g} = 10.000\text{ U}$ (vừa đủ chuẩn).
-  - Chi phí cho 1 mẻ: $\frac{200}{100} \times 120.000 = 240.000\text{ đồng}$.
-  - Tổng chi phí cho 10 mẻ: $10 \times 240.000 = 2.400.000\text{ đồng}$.
-- **Kiểm tra Phương án 2 (Enzyme cố định).**
-  - Tổng hoạt độ hữu hiệu ở mẻ 1: $A_1 = 500\text{ g} \times 40\text{ U/g} = 20.000\text{ U}$.
-  - Vì mỗi mẻ hoạt độ còn $95\%$ ($0{,}95$) so với mẻ trước, tổng hoạt độ hữu hiệu ở mẻ thứ $k$ tuân theo cấp số nhân $A_k = A_1 \cdot (0{,}95)^{k-1}$.
-  - Tại mẻ thứ 10 ($k = 10$): $A_{10} = 20.000 \times (0{,}95)^9 \approx 20.000 \times 0{,}6302 = 12.605\text{ U}$.
-  - Vì $12.605\text{ U} > 10.000\text{ U}$, cột enzyme hoàn toàn **đủ hoạt độ** để chạy trọn 10 mẻ liên tiếp.
-  - Tổng chi phí đầu tư 1 lần của Phương án 2: $\frac{500}{100} \times 120.000 + 400.000 = 600.000 + 400.000 = 1.000.000\text{ đồng}$.
-  - So sánh sau 10 mẻ: Phương án 2 tiết kiệm $2.400.000 - 1.000.000 = 1.400.000\text{ đồng}$ (giảm $58{,}3\%$ chi phí enzyme).
-- **Tìm điểm hòa vốn.** Phương án 2 rẻ hơn Phương án 1 khi $240.000 \cdot k > 1.000.000 \implies k > 4{,}17$. Vậy từ **mẻ thứ 5 trở đi**, Phương án 2 bắt đầu sinh lợi kinh tế vượt trội.
-- **Lợi ích chất lượng sản phẩm.** Sữa đầu ra không lẫn protein enzyme lạ (tránh nguy cơ dị ứng hoặc làm đục sữa) và không cần bước gia nhiệt $85^\circ\text{C}$ kéo dài để bất hoạt enzyme, giúp bảo toàn vitamin và hương vị tự nhiên của sữa.
+Muốn không bao giờ nhầm vai trò các cá thể trong bài toán nhân bản vô tính hay cấy truyền phôi, em hãy tách bài toán thành đúng **3 câu hỏi gọn**:
+1. **Nhân tế bào đến từ đâu?** Toàn bộ **hệ gene nhân** (quyết định đại đa số kiểu hình và **giới tính XX/XY**) của con sinh ra giống $100\%$ cá thể cho nhân này.
+2. **Tế bào trứng (đã hút bỏ nhân) đến từ đâu?** Phần **tế bào chất** của trứng chứa rất nhiều **ty thể**, nên **hệ gene ty thể** của con sinh ra giống cá thể cho trứng. (Vì thế nói con nhân bản "giống hệt $100\%$ cá thể cho nhân về toàn bộ vật chất di truyền" là **Sai**!).
+3. **Cá thể mang thai hộ là ai?** Chỉ cung cấp tử cung nuôi dưỡng phôi phát triển, **không đóng góp vật chất di truyền** nào cho con.
 
-**Cách 2. Phân tích đồ thị giao điểm chi phí và ngưỡng cắt hoạt độ**
-- Biểu diễn chi phí Phương án 1 là đường thẳng đi qua gốc tọa độ $C_1(k) = 240k$ (nghìn đồng), còn Phương án 2 là đường nằm ngang $C_2(k) = 1000$ (nghìn đồng) trên đoạn cột còn sống. Giao điểm hai đường thẳng tại $k = 1000 / 240 \approx 4{,}17$ chốt ngay mốc hòa vốn là mẻ 5.
-- Tìm tuổi thọ tối đa của cột (số mẻ cực đại $k_{\max}$ trước khi tụt dưới $10.000\text{ U}$): giải $(0{,}95)^{k-1} \ge 0{,}5$. Nhẩm nhanh theo quy tắc thời gian bán rã $T_{1/2} \approx \frac{0{,}693}{0{,}05} \approx 13{,}86$, suy ra $k - 1 \le 13 \implies k_{\max} = 14$ mẻ! (Kiểm tra chính xác: $0{,}95^{13} \approx 0{,}513 > 0{,}5$, còn $0{,}95^{14} \approx 0{,}488 < 0{,}5$). Cột chạy được tới tận mẻ thứ 14 mới phải thay mới.
+Còn với **tế bào gốc**, độ "đa tài" (tiềm năng biệt hóa) giảm dần theo 4 bậc: **Toàn năng** (hợp tử đến phôi 8 tế bào: tạo được cả phôi lẫn nhau thai) $\to$ **Vạn năng** (tế bào gốc phôi ESC và tế bào gốc đa năng cảm ứng iPSC: tạo mọi tế bào cơ thể trừ nhau thai) $\to$ **Đa năng** (tế bào gốc trưởng thành tủy xương tạo các dòng tế bào máu) $\to$ **Đơn năng** (chỉ tạo đúng 1 loại tế bào). Trong đó, **iPSC** được tái lập trình từ tế bào soma trưởng thành của chính bệnh nhân nên tránh được cả vấn đề đạo đức phá hủy phôi lẫn nguy cơ thải ghép miễn dịch.
 
-**Cách 3. Kiểm chứng giới hạn khuếch tán cơ chất (Biotech Reality Check)**
-- Tại sao bài toán này chọn nhốt trong gel alginate cho cơ chất lactose (khối lượng phân tử nhỏ $342\text{ Da}$) là hoàn toàn khả thi? Vì phân tử lactose nhỏ dễ khuếch tán qua lỗ gel vào gặp lactase nên hoạt độ vẫn giữ được $80\%$.
-- Nếu đề bài đổi cơ chất thành **tinh bột** hoặc **protein lớn** (khối lượng hàng chục nghìn Da), phương pháp nhốt trong gel sẽ thất bại vì phân tử cơ chất không chui lọt lỗ gel; khi đó bắt buộc phải chuyển sang cố định trên bề mặt chất mang rắn (hấp phụ hoặc liên kết cộng hóa trị bề mặt).
+#### Ví dụ 1 (Khởi động - Dễ)
 
-| Tiêu chí | Cách 1 (Cấp số nhân và hạch toán chi phí) | Cách 2 (Giao điểm và quy tắc bán rã) | Cách 3 (Kiểm chứng kích thước cơ chất) |
-| --- | --- | --- | --- |
-| Khi nào dùng | Giải bài toán định lượng Chuyên đề 2 và phần Trả lời ngắn | Ước lượng nhanh điểm hòa vốn và số mẻ tối đa $k_{\max}$ | Giải câu hỏi chọn phương pháp cố định phù hợp với loại cơ chất trong V-ACT/TSA |
-| Ưu điểm | Cho số liệu chính xác từng đơn vị hoạt độ U và đồng chi phí | Dùng quy tắc $0{,}693 / r$ nhẩm tuổi thọ cột mà không cần máy tính logarit | Liên kết lý thuyết động học với thiết kế kỹ thuật thực tế |
-| Giới hạn dễ sai | Dễ nhầm số mũ ở mẻ thứ 10 là $0{,}95^{10}$ thay vì $0{,}95^9$ | Quy tắc xấp xỉ $0{,}693 / r$ kém chính xác nếu tỉ lệ suy giảm $r > 15\%$ mỗi mẻ | Cần biết kích thước tương đối giữa disaccharide (nhỏ) và polysaccharide/protein (lớn) |
+**Bài toán.** Xếp bốn loại tế bào gốc sau vào đúng bậc tiềm năng biệt hóa (toàn năng, vạn năng, đa năng):
+1. Tế bào của phôi người giai đoạn 4 tế bào.
+2. Tế bào gốc lấy từ khối tế bào bên trong (ICM) của phôi nang (ESC).
+3. Tế bào gốc tạo máu nằm trong tủy xương người trưởng thành.
+4. Tế bào gốc đa năng cảm ứng (iPSC) tạo bằng cách tái lập trình tế bào da người trưởng thành.
 
-## 4. Các bẫy đề thi kinh điển
+:::step-walkthrough
+::step{number="1" title="Phân biệt ranh giới giữa toàn năng và vạn năng"}
+- **Phôi giai đoạn 4 tế bào:** Thuộc nhóm **tế bào gốc toàn năng (totipotent)** vì mỗi tế bào vẫn đủ khả năng phát triển thành cả cơ thể hoàn chỉnh lẫn các mô ngoài phôi (nhau thai).
+- **ESC (khối tế bào trong phôi nang) và iPSC:** Thuộc nhóm **tế bào gốc vạn năng (pluripotent)**, biệt hóa được thành mọi loại tế bào thuộc 3 lá phôi của cơ thể nhưng không tạo được nhau thai.
+::
+::step{number="2" title="Xác định nhóm đa năng và ưu điểm của iPSC"}
+- **Tế bào gốc tạo máu tủy xương:** Thuộc nhóm **tế bào gốc đa năng (multipotent)**, chuyên biệt hóa thành các tế bào máu (hồng cầu, bạch cầu, tiểu cầu).
+- **Ưu điểm của iPSC so với ESC:** Tạo ra từ tế bào da/máu của chính bệnh nhân nên **không phải phá hủy phôi người** (tránh tranh cãi đạo đức) và **không bị hệ miễn dịch bệnh nhân thải ghép**.
+::
+:::
 
-### 4.1. Bẫy khái niệm và cơ chế cốt lõi
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-- **Nhầm nuôi cấy hạt phấn đơn bội cho cây hữu thụ ngay lập tức mà không cần lưỡng bội hóa.** Cây đơn bội ($n$) tái sinh trực tiếp từ hạt phấn thường nhỏ yếu và **bất thụ** (vì không có cặp NST tương đồng để tiếp hợp trong giảm phân). Bắt buộc phải xử lí lưỡng bội hóa (như dùng colchicine) để tạo cây lưỡng bội ($2n$) đồng hợp và hữu thụ.
-- **Nhầm hướng điều chỉnh tỉ lệ auxin và cytokinin.** Học sinh rất hay nhớ ngược "nhiều auxin ra chồi". Cách nhớ vật lí chuẩn: auxin sản xuất chủ yếu ở đỉnh chồi đi xuống kích thích **ra rễ** (nên tỉ lệ auxin/cytokinin cao tạo rễ), còn cytokinin sản xuất chủ yếu ở rễ đi lên kích thích **ra chồi** (nên tỉ lệ auxin/cytokinin thấp tạo chồi).
-- **Nhầm nhân bản vô tính cừu Dolly cho con giống hệt $100\%$ cừu cho nhân cả về hệ gene ty thể.** Cừu Dolly giống cừu cho nhân về hệ gene nhân (quyết định gần như toàn bộ kiểu hình và giới tính), nhưng hệ gene ty thể trong tế bào chất có nguồn gốc từ cừu cho trứng đã loại nhân.
-- **Nhầm công nghệ tế bào gốc phôi (ESC) không có rào cản đạo đức hay thải ghép.** Lấy tế bào gốc phôi phải phá hủy phôi sớm (gây tranh cãi đạo đức) và dễ bị hệ miễn dịch bệnh nhân thải ghép nếu không trùng hợp mô. Ngược lại, **tế bào gốc đa năng cảm ứng (iPSC)** tạo ra từ chính tế bào da hoặc máu của bệnh nhân nên giải quyết được cả hai rào cản này.
-- **Tưởng cố định enzyme luôn làm tăng hoạt độ riêng tức thì của enzyme.** Thực tế, thao tác cố định thường làm **giảm nhẹ** hoạt độ biểu kiến ban đầu (do cản trở khuếch tán cơ chất hoặc biến đổi nhẹ cấu hình không gian), nhưng bù lại tăng mạnh độ bền nhiệt, độ bền pH và cho phép tái sử dụng hàng chục đến hàng trăm lần, nhờ đó tổng lượng sản phẩm tạo ra trên 1 gam enzyme tăng gấp nhiều lần.
-- **Nhầm sữa tách lactose bằng lactase làm giảm độ ngọt của sữa.** Ngược lại, sữa tách lactose có vị **ngọt hơn** sữa thường dù không hề thêm đường, vì sản phẩm thủy phân là glucose và galactose có độ ngọt cảm quan cao hơn hẳn phân tử đường lactose ban đầu.
+**Bài toán.** Các nhà khoa học nhân bản vô tính một chú cừu bằng cách lấy nhân tế bào tuyến vú của cừu cái mặt trắng X ($2n = 54$, kiểu gene nhân $WW$, DNA ty thể $mt_X$) chuyển vào tế bào trứng đã loại bỏ nhân của cừu cái mặt đen Y (kiểu gene nhân $ww$, DNA ty thể $mt_Y$). Phôi phát triển từ tế bào lai được cấy vào tử cung của cừu cái mang thai hộ Z (mặt nâu, kiểu gene nhân $ww$, DNA ty thể $mt_Z$). Hãy xác định kiểu hình mặt, giới tính, kiểu gene nhân và DNA ty thể của cừu con sinh ra.
 
-### 4.2. Bẫy cấu trúc đề THPT 2025 Phần II (Đúng/Sai bảng số liệu thí nghiệm)
+:::step-walkthrough
+::step{number="1" title="Truy nguồn hệ gene nhân để chốt kiểu hình và giới tính"}
+Nhân tế bào của cừu con có nguồn gốc $100\%$ từ nhân tế bào tuyến vú cừu X, nên cừu con có bộ NST $2n = 54$, kiểu gene nhân **$WW$**, kiểu hình **mặt trắng** và giới tính **cái** giống hệt cừu X.
+::
+::step{number="2" title="Truy nguồn tế bào chất để chốt DNA ty thể"}
+Tế bào chất chứa hàng nghìn ty thể đến từ tế bào trứng đã loại nhân của cừu Y, nên hệ gene ty thể của cừu con chủ yếu là **$mt_Y$**. Cừu Z chỉ mang thai hộ nên không truyền DNA nhân hay ty thể cho cừu con.
+::
+:::
 
-- **Bẫy bảng dữ liệu thí nghiệm nuôi cấy mô thực vật với 4 mức tỉ lệ auxin/cytokinin.** Đề cho 4 ống nghiệm với nồng độ auxin và cytokinin (mg/L) khác nhau, ghi nhận kết quả ra mô sẹo, ra chồi, ra rễ. Học sinh cần tính **tỉ số** $\text{auxin/cytokinin}$ thay vì chỉ nhìn trị số tuyệt đối của từng hormone. Một mệnh đề khẳng định "Ống nghiệm có nồng độ auxin $2\text{ mg/L}$ chắc chắn chỉ ra rễ" có thể Sai nếu cytokinin trong ống đó cũng là $2\text{ mg/L}$ (tỉ lệ $1:1$ chỉ tạo mô sẹo) hoặc $5\text{ mg/L}$ (ra chồi).
-- **Bẫy thí nghiệm làm mềm thịt bằng dịch ép dứa tươi (bromelain) so với dứa đóng hộp.** Mệnh đề "Nước dứa đóng hộp thanh trùng có khả năng làm mềm thịt bò tương đương nước ép dứa tươi" là Sai vì quá trình gia nhiệt thanh trùng khi đóng hộp đã làm biến tính hoàn toàn enzyme bromelain.
-- **Bẫy bảng so sánh enzyme tự do và enzyme cố định theo nhiệt độ.** Khi vẽ 2 đường cong hoạt tính theo nhiệt độ, đường của enzyme cố định thường dịch đỉnh $T_{opt}$ sang phải (cao hơn $5 - 10^\circ\text{C}$) và dải nhiệt độ hoạt động rộng hơn. Mệnh đề khẳng định "Enzyme cố định không bao giờ bị biến tính ở nhiệt độ cao" là Sai (độ bền nhiệt tăng lên chứ không bất tử; ở $90 - 100^\circ\text{C}$ enzyme cố định vẫn biến tính).
+::spoiler{title="Tự kiểm tra nhanh: Nếu thay cừu X bằng một chú cừu ĐỰC mặt trắng ($WW, XY$) cho nhân tế bào da vào trứng loại nhân của cừu cái Y thì cừu con sinh ra có giới tính gì?"}
+Giới tính do cặp NST giới tính trong **nhân** quyết định, nên cừu con sẽ là **cừu đực ($XY$)** mặt trắng (không bị ảnh hưởng bởi việc tế bào trứng ban đầu đến từ con cái Y).
+::
 
-### 4.3. Bẫy Phần III (Trả lời ngắn 4 ký tự, dấu phẩy thập phân `,`)
+#### Ví dụ 3 (Thử thách - Khó)
 
-- **Bẫy số mũ khi tính suy giảm hoạt độ theo mẻ tái sử dụng.** Ở mẻ thứ $k$, enzyme mới chỉ trải qua $(k - 1)$ lần tái sử dụng, nên hệ số là $(1 - r)^{k-1}$ chứ không phải $(1 - r)^k$. Tại mẻ thứ 10 với mức suy giảm $5\%$/mẻ, phải tính $0{,}95^9 \approx 0{,}6302$, không phải $0{,}95^{10} \approx 0{,}5987$.
-- **Bẫy đếm số dòng thuần từ nuôi cấy hạt phấn của kiểu gene có cặp đồng hợp.** Với kiểu gene $AaBBddEe$ (chỉ có 2 cặp dị hợp là $Aa$ và $Ee$), số loại hạt phấn tối đa là $2^2 = 4$ (tạo tối đa 4 dòng thuần), không phải $2^4 = 16$.
-- **Bẫy đếm số NST của cây lai tế bào trần khác loài.** Nếu đề cho 2 loài có $2n_A = 24$ và $2n_B = 48$ mà học sinh quen công thức lai hữu tính lấy $n_A + n_B = 12 + 24 = 36$ thì sẽ sai hoàn toàn; lai tế bào trần dung hợp hai tế bào soma nên bộ NST phải là $2n_A + 2n_B = 72$.
+**Bài toán (Đúng/Sai theo cấu trúc THPT mới).** Một trang trại ứng dụng hai kỹ thuật sinh sản hiện đại trên đàn bò sữa cao sản:
+- *Kỹ thuật I (Cấy truyền phôi):* Thu một phôi sớm từ bò cái cao sản mẹ A phối với bò đực giống B, tách phôi thành 4 phôi nhỏ rồi cấy vào tử cung của 4 bò cái nhận phôi khác nhau (C1, C2, C3, C4).
+- *Kỹ thuật II (Chuyển nhân nhân bản vô tính):* Lấy nhân tế bào xôma của bò cái cao sản A chuyển vào trứng đã loại nhân của bò cái địa phương D rồi cấy vào bò mang thai hộ E.
+Xét tính đúng sai của bốn nhận định sau:
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+- a) Bốn con bê sinh ra từ Kỹ thuật I có cùng giới tính và cùng hệ gene nhân, nhưng mang một nửa vật chất di truyền nhân từ bò đực B.
+- b) Con bê sinh ra từ Kỹ thuật II có toàn bộ vật chất di truyền (cả nhân và tế bào chất) giống hệt $100\%$ bò cái A.
+- c) Nếu tách phôi sớm ở Kỹ thuật I khi phôi mới chỉ ở giai đoạn 4 tế bào, mỗi tế bào tách ra có tiềm năng phát triển thành một phôi hoàn chỉnh nhờ tính toàn năng.
+- d) Bò mang thai hộ E trong Kỹ thuật II quyết định màu lông của con bê sinh ra thông qua quá trình nuôi dưỡng thai.
 
-1. **Khối bản đồ cầu nối từ lý thuyết sang nhà máy (`ConceptReader`).** Mở bài bằng sơ đồ 1 dòng cho thấy mỗi công nghệ chỉ là phiên bản ứng dụng của 1 kiến thức đã học ở 4 chương trước: Nguyên phân $\to$ Vi nhân giống; Giảm phân + Colchicine $\to$ Nuôi cấy hạt phấn tạo dòng thuần; Màng sinh chất $\to$ Dung hợp tế bào trần; Động học enzyme $\to$ Cố định enzyme công nghiệp. Cách nối này giúp học sinh không thấy chủ đề 5 là mảng kiến thức rời rạc.
-2. **Khối sơ đồ quy trình có công tắc quyết định (`bio-biotech-flow`).** Trình bày từng kỹ thuật (vi nhân giống, tế bào trần, nhân bản vô tính, sản xuất enzyme cố định) dưới dạng sơ đồ khối 4-5 bước ngắn, có điểm nhấn rõ hóa chất then chốt ở mỗi mũi tên (cellulase + pectinase, PEG, colchicine, auxin/cytokinin, hạt alginate).
-3. **Khối thí nghiệm chỉnh tỉ lệ hormone tương tác (`NonlinearBioSandboxManipulative`).** Cho học sinh 2 thanh trượt độc lập là nồng độ `Auxin (mg/L)` và `Cytokinin (mg/L)`, màn hình hiển thị trực tiếp tỷ số `A/C` và sự thay đổi hình thái ống nghiệm (chỉ ra mô sẹo, mọc chồi xanh, hay đâm rễ trắng) để khắc sâu nguyên lí tỉ lệ thay vì trị số tuyệt đối.
-4. **Khối so sánh 4 phương pháp cố định enzyme bằng hình lát cắt trực quan.** Đặt 4 ô hình nhỏ minh họa cách enzyme gắn vào chất mang (dán bề mặt yếu, khóa cộng hóa trị, móc xích trực tiếp, nhốt trong lồng gel) đi kèm bảng 3 tiêu chí: "Độ bền giữ enzyme", "Nguy cơ che trung tâm hoạt động", và "Khả năng dùng với cơ chất phân tử lớn".
-5. **Khối bài toán kinh tế kỹ thuật và đạo đức sinh học (`BackwardStepperDrill` + `ByokFollowUpChatCard`).** Rèn kỹ năng tính điểm hòa vốn và tuổi thọ cột enzyme (kết hợp kiến thức Toán cấp số nhân), sau đó mở 1 tình huống thảo luận ngắn về ranh giới đạo đức sinh học trong nhân bản vô tính người và liệu pháp tế bào gốc phôi.
+:::method-compare
+::method-tab{title="Góc nhìn 1: Ma trận Nhân - Tế bào chất - Phôi"}
+- Ý a) **Đúng.** Bốn phôi tách từ cùng một hợp tử (nhận nhân từ tinh trùng bò B và trứng bò A) giống hệt sinh đôi cùng trứng nhân tạo: cùng giới tính và cùng hệ gene nhân.
+- Ý b) **Sai.** Con bê Kỹ thuật II giống bò A về **hệ gene nhân**, nhưng phần lớn **DNA ty thể (tế bào chất)** nhận từ tế bào trứng của bò cái địa phương D.
+- Ý c) **Đúng.** Tế bào phôi giai đoạn 1-8 tế bào vẫn là tế bào gốc toàn năng.
+- Ý d) **Sai.** Bò mang thai hộ E chỉ cung cấp dinh dưỡng qua nhau thai, không làm thay đổi hệ gene quy định màu lông từ bò A.
+::
+::method-tab{title="Góc nhìn 2: Kiểm tra 2 từ khóa bẫy kinh điển"}
+- Bẫy 1 ở ý b): cụm từ **"toàn bộ vật chất di truyền giống hệt $100\%$**" gần như luôn là bẫy trong câu hỏi chuyển nhân vô tính vì bỏ quên DNA ty thể ở tế bào trứng cho nhân.
+- Bẫy 2 ở ý a): đừng nhầm cấy truyền phôi với nhân bản vô tính. Cấy truyền phôi vẫn xuất phát từ **thụ tinh hữu tính (A $\times$ B)** nên con mang vật chất di truyền của cả bố lẫn mẹ, chỉ là các con trong cùng ổ phôi thì giống nhau.
+::
+:::
 
-## 6. Các khối Markdown render cần hỗ trợ
+::::
 
-### 6.1. Khối đã có sẵn trên Ahademy và giới hạn thực tế
+::::problem-type-tab{title="Dạng 3: Nguồn thu nhận và 4 phương pháp cố định enzyme (Chuyên đề 10)" badge="3 ví dụ"}
 
-- **`ComarkMarkdownRenderer` (tables, 5 alerts, task-lists).** Hiển thị tốt bảng so sánh 3 kỹ thuật công nghệ tế bào thực vật, bảng 4 cấp độ tế bào gốc, và bảng khớp 8 loại enzyme với ứng dụng công nghiệp.
-- **`LogicTileSorterManipulative`.** Dùng trực tiếp cho bài ghép cặp 8 loại enzyme vào đúng sản phẩm thực tế (pectinase làm trong nước ép, lactase tạo sữa không lactose, streptokinase làm tan cục máu đông) hoặc phân loại 4 cấp độ tế bào gốc.
-- **`BarModelManipulative`.** Dùng được để so sánh trực quan tỉ trọng chi phí của Phương án 1 (enzyme tự do 10 mẻ) với Phương án 2 (enzyme cố định gồm chi phí enzyme và chi phí chất mang).
-- **`bio-diagram` hiện tại (`StemMarkdownRenderer.tsx` dòng 2663-2780).** Không vẽ được sơ đồ 3 cá thể cho nhân/cho trứng/mang thai hộ (cần mũi tên hội tụ từ 2 tế bào X, Y vào 1 phôi rồi chuyển sang Z), không vẽ được sơ đồ phân nhánh auxin/cytokinin tạo rễ/chồi, và không vẽ được 4 hình thái cố định enzyme. Chế độ `"pathway"` chỉ có 1 hàng ngang tối đa 4 hộp chữ nhật trong `viewBox="0 0 320 120"`.
-- **`ParameterSandboxManipulative`.** Chỉ nhận 1 thanh trượt duy nhất với phép nhân tuyến tính `value * multiplier`, không hỗ trợ 2 thanh trượt tạo tỉ số (`auxin / cytokinin`) hay mô hình suy giảm theo cấp số nhân $A_k = A_1(1 - r)^{k-1}$ kết hợp so sánh điểm hòa vốn chi phí.
+### Hiểu gốc vấn đề
 
-### 6.2. Khối cần xây mới hoặc nâng cấp
+Trong công nghiệp, **vi sinh vật** vượt xa thực vật và động vật khi làm nguồn thu nhận enzyme vì 4 lý do kinh tế rất thực tế: sinh sản cực nhanh (vài chục phút một thế hệ), ăn được phụ phẩm nông nghiệp rẻ tiền (rỉ đường, cám gạo), sản xuất quanh năm không phụ thuộc mùa vụ hay đất đai, và rất dễ chỉnh sửa gene tăng năng suất.
 
-**1. Xây mới khối `bio-biotech-flow` (sơ đồ quy trình công nghệ sinh học có nhánh hội tụ, phân nhánh và nhãn hóa chất/điều kiện).** Hỗ trợ vẽ trực tiếp các sơ đồ kinh điển của chương như chuyển nhân tế bào soma (hội tụ 2 đầu vào gồm nhân X và trứng loại nhân Y thành phôi rồi chuyển sang tử cung Z), dung hợp tế bào trần (tách thành, hợp nhất rồi tái sinh), và quy trình sản xuất chế phẩm enzyme cố định.
+Khi đã thu được enzyme, muốn dùng đi dùng lại nhiều mẻ mà không thất thoát theo sản phẩm, kỹ sư dùng **4 cách cố định enzyme** lên giá thể, mỗi cách đánh đổi giữa **độ bền giữ enzyme**, **nguy cơ che mất trung tâm hoạt động** và **độ thoáng cho cơ chất lớn đi vào**:
+1. **Hấp phụ vật lí:** Dán nhẹ enzyme lên bề mặt hạt mang bằng lực tĩnh điện/Van der Waals $\to$ nhẹ nhàng giữ nguyên hoạt tính, dễ làm, thoáng cho cơ chất lớn nhưng dễ bị rửa trôi nếu pH hay nồng độ muối đổi.
+2. **Liên kết cộng hóa trị:** Khóa chặt bằng liên kết hóa học bền vững $\to$ bền nhất, không rơi rụng, nhưng phản ứng gắn dễ vô tình khóa trúng trung tâm hoạt động.
+3. **Tạo liên kết ngang (cross-linking):** Dán các phân tử enzyme với nhau thành mạng lưới không cần chất mang ngoài $\to$ mật độ cao nhưng có thể giảm hoạt tính.
+4. **Nhốt trong gel hoặc vi nang (như hạt gel calcium alginate):** Nhốt enzyme vào lồng lưới polymer $\to$ enzyme tự do nguyên vẹn bên trong không bị biến đổi hóa học, rất hợp với **cơ chất phân tử nhỏ** (như lactose, glucose), nhưng **thất bại với cơ chất khổng lồ** (tinh bột, protein lớn) vì phân tử cơ chất không chui lọt lỗ gel!
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Chọn đúng loại enzyme ứng dụng tương ứng với bốn tình huống thực tế sau: (1) làm trong nước ép táo, cam bị đục lợn cợn pectin, (2) sản xuất sữa không đường lactose cho người bị đau bụng khi uống sữa bò, (3) trộn vào bột giặt sinh học giúp tẩy sạch vết trứng, máu và dầu mỡ ở nước lạnh, (4) dùng trong cấp cứu làm tan cục máu đông ở bệnh nhân nhồi máu cơ tim.
+
+:::step-walkthrough
+::step{number="1" title="Khớp cơ chất cần phá hủy với tên enzyme tương ứng"}
+- **(1) Làm trong nước quả:** Cần phân giải chất pectin gây đục $\implies$ dùng **pectinase**.
+- **(2) Sữa tách lactose:** Cần thủy phân đường đôi lactose thành glucose và galactose dễ tiêu $\implies$ dùng **lactase ($\beta$-galactosidase)**.
+::
+::step{number="2" title="Xác định enzyme bột giặt và y dược"}
+- **(3) Bột giặt sinh học:** Vết máu, trứng giàu protein và dầu mỡ giàu lipid $\implies$ dùng **protease và lipase** chịu kiềm, hoạt động tốt ở nhiệt độ thấp.
+- **(4) Tan cục máu đông:** Dùng enzyme y dược như **streptokinase** (hoặc urokinase) kích hoạt phân hủy sợi fibrin của cục máu đông.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trong bài thực hành Chuyên đề 2, một học sinh đổ nước ép dứa tươi vào cốc thạch gelatin đã đông cứng (Ống 1) và đổ nước dứa đóng hộp đã qua thanh trùng nhiệt vào cốc thạch gelatin thứ hai (Ống 2). Sau 1 giờ ở nhiệt độ phòng, thạch ở Ống 1 hóa lỏng hoàn toàn còn thạch ở Ống 2 vẫn đông cứng bình thường. Hãy giải thích kết quả thí nghiệm này. Ngoài ra, trong sản xuất sữa tách lactose bằng enzyme lactase, tại sao sữa thành phẩm lại có vị **ngọt hơn** sữa tươi ban đầu dù không hề cho thêm đường?
+
+:::step-walkthrough
+::step{number="1" title="Giải thích thí nghiệm dứa tươi và dứa đóng hộp trên gelatin"}
+Thạch gelatin có bản chất là protein (collagen thủy phân) tạo mạng lưới giữ nước đông đặc. Nước ép dứa tươi chứa enzyme protease **bromelain** còn hoạt tính nên thủy phân đứt các chuỗi protein gelatin làm thạch hóa lỏng. Trong nước dứa đóng hộp, quá trình gia nhiệt thanh trùng đã làm **biến tính mất hoạt tính bromelain** nên thạch vẫn đông cứng.
+::
+::step{number="2" title="Giải thích độ ngọt tăng lên của sữa tách lactose"}
+Một phân tử đường lactose bị lactase cắt thành **glucose và galactose**. Về mặt cảm quan, hỗn hợp đường đơn glucose + galactose có độ ngọt cao hơn hẳn đường đôi lactose ban đầu, nên sữa tách lactose tự nhiên có vị ngọt hơn.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Sắp xếp 5 bước chuẩn sản xuất một chế phẩm enzyme công nghiệp từ vi sinh vật"}
+(1) Tuyển chọn/cải biến chủng vi sinh vật cho năng suất cao $\to$ (2) Lên men nuôi cấy trong nồi bioreactor $\to$ (3) Tách chiết thu dịch enzyme thô $\to$ (4) Tinh sạch (kết tủa, lọc màng, sắc kí) $\to$ (5) Cố định enzyme hoặc đóng gói chế phẩm thương mại.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một nhà máy muốn chuyển đổi từ việc sử dụng enzyme **nhốt trong hạt gel calcium alginate** (đang dùng rất tốt để thủy phân đường lactose $342\text{ Da}$ thành glucose và galactose) sang áp dụng chính phương pháp nhốt gel đó để thủy phân **tinh bột có khối lượng phân tử lớn** thành đường maltose ở quy mô công nghiệp. Tuy nhiên sau khi thử nghiệm, tốc độ phản ứng gần như bằng 0 dù hoạt độ enzyme amylase trước khi nhốt vẫn rất cao. Hãy giải thích nguyên nhân thất bại và đề xuất phương pháp cố định thay thế phù hợp hơn nếu dòng dịch chảy qua cột có tốc độ cao và pH dao động nhẹ.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đối chiếu 3 tiêu chí khuếch tán, độ bền và hoạt tính"}
+- **Nguyên nhân thất bại với nhốt gel:** Hạt gel calcium alginate tạo mạng lưới lỗ xốp kích thước nhỏ. Phân tử lactose ($342\text{ Da}$) rất nhỏ nên dễ chui qua lỗ gel vào gặp lactase, nhưng phân tử tinh bột (polysaccharide hàng chục nghìn Da) **quá cồng kềnh không thể khuếch tán qua màng gel** để tiếp cận amylase nằm bên trong.
+- **Lựa chọn thay thế:** Cần chuyển enzyme amylase ra **bề mặt ngoài chất mang rắn** thay vì nhốt vào trong lòng gel. Vì dòng dịch chảy tốc độ cao và pH dao động nhẹ (nếu dùng hấp phụ vật lí yếu thì enzyme dễ bị rửa trôi mất), phương pháp tối ưu là **liên kết cộng hóa trị trên bề mặt hạt mang xốp** (giữ chặt enzyme trước dòng chảy và pH thay đổi, đồng thời lộ trung tâm hoạt động ra ngoài cho tinh bột tiếp xúc trực tiếp).
+::
+::method-tab{title="Góc nhìn 2: Phân tích đồ thị bền nhiệt và giới hạn cố định"}
+Một điểm cần lưu ý khi đánh giá enzyme cố định trên đồ thị hoạt độ theo nhiệt độ:
+- Thao tác cố định thường làm **giảm nhẹ hoạt độ riêng tức thì** ở mẻ đầu (ví dụ còn $70\% - 80\%$ so với enzyme tự do) do cản trở không gian hoặc giảm độ linh hoạt phân tử.
+- Bù lại, khung chất mang giống như bộ giáp nâng đỡ cấu trúc bậc 3 của enzyme, giúp đường cong nhiệt độ của enzyme cố định **dịch đỉnh $T_{opt}$ sang phải** (bền nhiệt hơn $5 - 10^\circ\text{C}$) và kéo dài thời gian tái sử dụng hàng chục mẻ. Tuy nhiên enzyme cố định vẫn biến tính nếu đun sôi $100^\circ\text{C}$ chứ không "bất tử".
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Định lượng hiệu suất và điểm hòa vốn cột enzyme cố định" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Bài toán kinh tế kỹ thuật của enzyme cố định (Chuyên đề 2 và đề ĐGNL/TSA) thực chất chỉ ghép đúng hai công thức Toán rất quen thuộc:
+
+1. **Suy giảm hoạt độ theo cấp số nhân ở mẻ thứ $k$:** Gọi $A_1$ là tổng hoạt độ hữu hiệu ở **mẻ đầu tiên ($k = 1$)** và $r$ là tỉ lệ hoạt độ mất đi sau mỗi mẻ tái sử dụng. Vì ở mẻ thứ $k$, cột enzyme mới trải qua đúng **$(k - 1)$** lần rửa và chạy lại từ mẻ 1, nên:
+   $$A_k = A_1 \cdot (1 - r)^{k-1}.$$
+   Chú ý đừng nhầm số mũ thành $(1 - r)^k$ ở mẻ 1!
+2. **Tìm điểm hòa vốn giữa hai phương án:**
+   - **Enzyme tự do** dùng xong 1 mẻ bỏ luôn nên chi phí cộng dồn tăng đều theo đường thẳng: $C_1(k) = c_{\text{mẻ}} \cdot k$.
+   - **Enzyme cố định** tốn tiền đầu tư ban đầu cao hơn ($C_2$ cố định cho cả cột), nhưng chạy nhiều mẻ tiếp theo không phải mua thêm enzyme. Chỉ cần giải bất phương trình $C_1(k) > C_2$, em tìm ra ngay từ mẻ thứ mấy phương án cố định bắt đầu có lãi.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Một cột enzyme cố định có tổng hoạt độ hữu hiệu ở mẻ chạy đầu tiên ($k = 1$) là $A_1 = 20.000\text{ U}$. Biết sau mỗi mẻ sử dụng, hoạt độ của cột giảm đi $10\%$ so với mẻ ngay trước đó. Tính hoạt độ hữu hiệu còn lại của cột ở mẻ thứ $4$.
+
+:::step-walkthrough
+::step{number="1" title="Xác định đúng số mũ tái sử dụng từ mẻ 1 đến mẻ 4"}
+Từ mẻ 1 đến mẻ 4, cột enzyme đã bị suy giảm qua $k - 1 = 4 - 1 = 3$ lần chuyển mẻ. Tỉ lệ hoạt độ giữ lại mỗi lần là $1 - 0{,}10 = 0{,}90$.
+::
+::step{number="2" title="Tính hoạt độ ở mẻ thứ 4"}
+$$A_4 = 20.000 \times (0{,}90)^3 = 20.000 \times 0{,}729 = \mathbf{14.580\text{ U}}.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một cơ sở sản xuất nước ép quả cân nhắc dùng enzyme pectinase theo hai cách: dùng enzyme tự do tốn $300.000\text{ đồng}$ cho mỗi mẻ; hoặc đầu tư một cột enzyme cố định hết tổng chi phí $1.400.000\text{ đồng}$ (đủ hoạt độ dùng tối đa $12$ mẻ liên tiếp). Hỏi bắt đầu từ mẻ thứ mấy thì phương án dùng enzyme cố định tiết kiệm chi phí hơn, và nếu chạy đủ $10$ mẻ thì tiết kiệm được bao nhiêu phần trăm chi phí enzyme?
+
+:::step-walkthrough
+::step{number="1" title="Thiết lập bất phương trình tìm điểm hòa vốn"}
+Gọi $k$ là số mẻ sản xuất ($k \in \mathbb{N}^*, k \le 12$). Chi phí dùng enzyme tự do cho $k$ mẻ là $300.000 \cdot k$.
+Để phương án cố định rẻ hơn:
+$$300.000 \cdot k > 1.400.000 \implies k > \frac{14}{3} \approx 4{,}67.$$
+Vậy bắt đầu từ **mẻ thứ 5 trở đi**, cột enzyme cố định rẻ hơn.
+::
+::step{number="2" title="Tính mức tiết kiệm sau 10 mẻ"}
+- Chi phí tự do 10 mẻ: $10 \times 300.000 = 3.000.000\text{ đồng}$.
+- Chi phí cố định 10 mẻ: $1.400.000\text{ đồng}$.
+- Số tiền tiết kiệm được là $1.600.000\text{ đồng}$, tương ứng mức tiết kiệm $\frac{1.600.000}{3.000.000} \times 100\% \approx \mathbf{53{,}3\%}$.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao cột enzyme cố định thường giúp sản phẩm sạch hơn và giữ dinh dưỡng tốt hơn enzyme tự do?"}
+Vì enzyme được giữ lại trên cột phản ứng nên sản phẩm đầu ra **không bị lẫn protein enzyme lạ** và **không cần bước đun nóng $85^\circ\text{C}$ để bất hoạt enzyme**, giúp giữ nguyên vitamin và hương vị tự nhiên.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Một xưởng thực phẩm cần xử lí $10.000\text{ lít}$ sữa bò tươi (chia thành 10 mẻ liên tiếp, mỗi mẻ $1000\text{ lít}$) bằng enzyme lactase ($\beta$-galactosidase) ở $45^\circ\text{C}$, $\text{pH } 6{,}5$. Giá chế phẩm enzyme thương mại (hoạt độ riêng $50\text{ U/g}$) là $120.000\text{ đồng/100 g}$. Yêu cầu kỹ thuật tối thiểu để hoàn tất 1 mẻ $1000\text{ lít}$ trong 4 giờ là tổng hoạt độ hữu hiệu trong mẻ phải đạt ít nhất $10.000\text{ U}$. So sánh hai phương án:
+- **Phương án 1 (Enzyme tự do):** Mỗi mẻ cho $200\text{ g}$ enzyme tự do vào bồn sữa; cuối mẻ gia nhiệt $85^\circ\text{C}$ bất hoạt enzyme nên không tái sử dụng được.
+- **Phương án 2 (Enzyme cố định nhốt trong hạt gel calcium alginate):** Nạp một lần $500\text{ g}$ enzyme vào cột; chi phí hóa chất và công cố định là $400.000\text{ đồng}$. Hoạt độ biểu kiến sau cố định còn $80\%$ so với enzyme tự do (tức $40\text{ U/g}$), và sau mỗi mẻ tái sử dụng cột mất $5\%$ hoạt độ so với mẻ ngay trước đó.
+Hỏi: (a) Cột cố định có đủ hoạt độ chạy trọn 10 mẻ không? (b) Tổng chi phí mỗi phương án cho 10 mẻ là bao nhiêu và từ mẻ thứ mấy Phương án 2 bắt đầu tiết kiệm hơn? (c) Số mẻ tối đa $k_{\max}$ cột chạy được trước khi tụt dưới ngưỡng $10.000\text{ U}$ là bao nhiêu?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính cấp số nhân từng mẻ và hạch toán chi phí"}
+- **Phương án 1 (Enzyme tự do):**
+  - Tổng hoạt độ mỗi mẻ: $200\text{ g} \times 50\text{ U/g} = 10.000\text{ U}$ (đủ chuẩn).
+  - Chi phí 1 mẻ: $\frac{200}{100} \times 120.000 = 240.000\text{ đồng}$ $\implies$ tổng 10 mẻ: **$2.400.000\text{ đồng}$**.
+- **Phương án 2 (Enzyme cố định):**
+  - Tổng hoạt độ ở mẻ 1: $A_1 = 500\text{ g} \times 40\text{ U/g} = 20.000\text{ U}$.
+  - Tại mẻ thứ 10: $A_{10} = 20.000 \times (0{,}95)^9 \approx 20.000 \times 0{,}6302 = \mathbf{12.605\text{ U}} > 10.000\text{ U}$. Vậy cột **đủ hoạt độ chạy trọn 10 mẻ**.
+  - Tổng chi phí đầu tư 1 lần của Phương án 2: $\frac{500}{100} \times 120.000 + 400.000 = \mathbf{1.000.000\text{ đồng}}$ (tiết kiệm $1.400.000\text{ đồng}$, tức giảm $58{,}3\%$).
+  - Điểm hòa vốn: $240.000 \cdot k > 1.000.000 \implies k > 4{,}17$, nên từ **mẻ thứ 5** Phương án 2 bắt đầu tiết kiệm hơn.
+::
+::method-tab{title="Góc nhìn 2: Giao điểm đường thẳng và quy tắc bán rã nhẩm kmax"}
+- Vẽ nhanh hai hàm chi phí: $C_1(k) = 240k$ đi qua gốc tọa độ cắt đường ngang $C_2(k) = 1000$ tại $k = 1000/240 \approx 4{,}17$ (chốt ngay mẻ 5).
+- Để nhẩm **tuổi thọ tối đa $k_{\max}$** của cột trước khi tụt dưới $10.000\text{ U}$ (tức tụt còn một nửa so với $A_1 = 20.000\text{ U}$), dùng quy tắc bán rã nhanh cho tỉ lệ giảm nhỏ $r = 5\% = 0{,}05$:
+  $$k - 1 \le \frac{0{,}693}{0{,}05} \approx 13{,}86 \implies k_{\max} = \mathbf{14\text{ mẻ}}.$$
+  Kiểm chứng lại: $(0{,}95)^{13} \approx 0{,}513 > 0{,}5$ (mẻ 14 đạt $10.267\text{ U}$, vẫn đạt chuẩn), còn $(0{,}95)^{14} \approx 0{,}488 < 0{,}5$ (mẻ 15 tụt xuống $9.753\text{ U}$, không đạt).
+::
+:::
+
+::::
+:::::
+
+---
+
+## 3. Những chỗ dễ vướng và cách tự gỡ
+
+Ở Chương 5, chỉ cần tránh bốn cái bẫy rất quen thuộc dưới đây là em giữ trọn điểm cả phần cốt lõi lẫn Chuyên đề 10.
+
+::trap-alert{title="Vướng 1: Nhớ ngược tỉ lệ auxin/cytokinin và quên lưỡng bội hóa hạt phấn"}
+Cách nhớ tự nhiên không bao giờ lộn: **auxin** sinh ra ở ngọn chảy xuống dưới để mọc **rễ** ($\text{auxin/cytokinin}$ cao $\to$ ra rễ), còn **cytokinin** sinh ra ở rễ đi lên trên để mọc **chồi** ($\text{auxin/cytokinin}$ thấp $\to$ ra chồi). Với nuôi cấy hạt phấn, nhớ rằng cây mọc từ hạt phấn đơn bội ($n$) là cây **bất thụ**, bắt buộc phải xử lí **colchicine** mới ra được cây lưỡng bội ($2n$) đồng hợp hữu thụ.
+::
+
+::trap-alert{title="Vướng 2: Nghĩ cừu nhân bản vô tính giống hệt 100% cừu cho nhân và nhầm ESC với iPSC"}
+Cừu nhân bản vô tính giống $100\%$ cá thể cho nhân về **hệ gene nhân và giới tính**, nhưng **DNA ty thể** trong tế bào chất lại lấy từ cá thể **cho trứng đã loại nhân**. Còn về tế bào gốc, lấy tế bào gốc phôi (ESC) gây tranh cãi đạo đức phá hủy phôi và nguy cơ thải ghép; chỉ có **tế bào gốc đa năng cảm ứng (iPSC)** tạo từ tế bào soma của chính bệnh nhân mới giải quyết được cả hai rào cản này.
+::
+
+::trap-alert{title="Vướng 3: Tính nhầm số NST lai tế bào trần và số dòng thuần từ hạt phấn"}
+Khi lai **tế bào trần (soma)** của loài $2n_A = 24$ và $2n_B = 48$, đừng lấy $n_A + n_B = 36$ như lai hữu tính; hai tế bào sinh dưỡng hòa vào nhau nên tổng số NST phải là **$2n_A + 2n_B = 72$**. Còn khi tính số dòng thuần tối đa từ nuôi cấy hạt phấn của kiểu gene như $AaBBddEe$, chỉ đếm **số cặp dị hợp** ($k = 2 \implies 2^2 = 4$ dòng), đừng đếm cả các cặp đồng hợp.
+::
+
+::trap-alert{title="Vướng 4: Lệch số mũ (k - 1) ở cột enzyme cố định và tưởng cố định làm enzyme 'bất tử'"}
+Ở mẻ thứ $k$, cột enzyme mới trải qua $(k - 1)$ lần tái sử dụng nên công thức là $A_1(1 - r)^{k-1}$ (mẻ 10 với $r = 5\%$ phải tính $0{,}95^9$ chứ không phải $0{,}95^{10}$). Ngoài ra, cố định enzyme thường làm **giảm nhẹ hoạt độ biểu kiến tức thì** ban đầu do cản trở khuếch tán, nhưng bù lại tăng độ bền nhiệt, độ bền pH (nhờ giá đỡ bảo vệ) và tái sử dụng nhiều mẻ. Tuy vậy enzyme cố định vẫn bị biến tính nếu đun ở $90 - 100^\circ\text{C}$ chứ không chống nhiệt tuyệt đối.
+::
+
+---
+
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng bài học và bài tập cho `bio-10-05`:
+
+### Mẫu trình bày nội dung tối ưu cho chủ đề này
+
+1. **Khối bản đồ cầu nối từ lý thuyết sang nhà máy (`ConceptReader`).** Sơ đồ 1 dòng nối kiến thức 4 chương trước sang ứng dụng: Nguyên phân $\to$ Vi nhân giống; Giảm phân + Colchicine $\to$ Hạt phấn tạo dòng thuần; Màng sinh chất $\to$ Tế bào trần; Động học enzyme $\to$ Cố định enzyme công nghiệp.
+2. **Khối sơ đồ quy trình có công tắc quyết định (`bio-biotech-flow`).** Sơ đồ 4-5 bước ngắn làm rõ hóa chất then chốt ở mỗi mũi tên (cellulase + pectinase, PEG, colchicine, auxin/cytokinin, hạt alginate).
+3. **Khối thí nghiệm chỉnh tỉ lệ hormone tương tác (`NonlinearBioSandboxManipulative`).** Hai thanh trượt độc lập `Auxin (mg/L)` và `Cytokinin (mg/L)` hiển thị tỉ số `A/C` và trạng thái ống nghiệm (mô sẹo, chồi xanh, rễ trắng).
+4. **Khối so sánh 4 phương pháp cố định enzyme (`::enzyme-immobilization-grid`).** 4 ô lát cắt minh họa kèm 3 thuộc tính (độ bền gắn, bảo toàn hoạt tính, độ thoáng cho cơ chất lớn).
+5. **Khối bài toán kinh tế kỹ thuật và đạo đức sinh học (`BackwardStepperDrill` + `ByokFollowUpChatCard`).** Luyện tính điểm hòa vốn, tuổi thọ cột và thảo luận ranh giới đạo đức sinh học trong nhân bản vô tính người.
+
+### Khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn và giới hạn thực tế:**
+  - `ComarkMarkdownRenderer`, `LogicTileSorterManipulative` (ghép 8 enzyme vào sản phẩm thực tế, phân loại 4 cấp độ tế bào gốc) và `BarModelManipulative` (so sánh tỉ trọng chi phí hai phương án enzyme) dùng tốt ngay.
+  - `bio-diagram` hiện tại (`StemMarkdownRenderer.tsx` dòng 2663-2780) chỉ hỗ trợ `"pathway"` 1 hàng tối đa 4 hộp chữ nhật trong `viewBox="0 0 320 120"`, không vẽ được sơ đồ hội tụ 3 cá thể X, Y, Z trong chuyển nhân vô tính hay 4 hình thái cố định enzyme.
+  - `ParameterSandboxManipulative` chỉ nhận 1 thanh trượt tuyến tính `value * multiplier`, chưa hỗ trợ 2 thanh trượt tỉ số (`auxin / cytokinin`) hay suy giảm cấp số nhân $A_k = A_1(1 - r)^{k-1}$ kèm điểm hòa vốn.
+- **Khối cần xây mới hoặc nâng cấp:**
+  1. **Xây mới `bio-biotech-flow`** hỗ trợ luồng hội tụ (`converging_pipeline`) cho chuyển nhân tế bào soma, dung hợp tế bào trần và dây chuyền cố định enzyme.
+  2. **Xây mới khối MDC `::enzyme-immobilization-grid`** hiển thị lưới $2 \times 2$ trên desktop và 1 cột trên 375px với 3 thanh chỉ báo thuộc tính.
+  3. **Mở rộng `NonlinearBioSandboxManipulative` thêm `DualSliderRatioSandbox`** cho tỉ số `Auxin/Cytokinin` và mô phỏng cột bioreactor enzyme cố định.
 
 ````markdown
 ```bio-biotech-flow
@@ -213,8 +402,6 @@ Hỏi: (a) Cột enzyme cố định có đủ hoạt độ để chạy trọn 
 }
 ```
 ````
-
-**2. Xây mới khối MDC `::enzyme-immobilization-grid` (đối chiếu 4 kỹ thuật cố định enzyme).** Render 4 biểu tượng vector kiểm định (hấp phụ bề mặt, liên kết cộng hóa trị, liên kết ngang mạng lưới, nhốt trong hạt gel) xếp thành lưới $2 \times 2$ trên desktop và xếp dọc 1 cột trên 375px, kèm thanh chỉ báo trực quan 3 thuộc tính (độ bền gắn, bảo toàn hoạt tính, độ thoáng cho cơ chất lớn).
 
 ````markdown
 ::enzyme-immobilization-grid
@@ -248,39 +435,26 @@ methods:
 ::
 ````
 
-**3. Nâng cấp `InteractiveLabBlock` hỗ trợ hai biến điều khiển độc lập (`DualSliderRatioSandbox` nằm trong `NonlinearBioSandboxManipulative`).** Phục vụ trực tiếp thí nghiệm ảo chỉnh 2 thanh trượt `Auxin` và `Cytokinin` (quan sát sự chuyển trạng thái từ ra rễ, tạo mô sẹo sang mọc chồi theo đúng tỉ số $A/C$) và mô phỏng cột bioreactor enzyme cố định (chỉnh số mẻ $k$, tỉ lệ suy giảm hoạt độ $r\%$ để xem ngay đường chi phí cắt nhau tại điểm hòa vốn và đường hoạt độ chạm ngưỡng $10.000\text{ U}$).
-
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT, đại học và ĐGNL
-
-### 7.1. Ma trận biến thể đổi tham số cho engine bài tập tương tự
+### Cấu trúc bài tập tương tự và liên kết đề thi
 
 | Template bài toán | Tham số sinh tự động | Ràng buộc hợp lệ bắt buộc | Biến thể chống học vẹt |
 | --- | --- | --- | --- |
-| Nuôi cấy hạt phấn kết hợp lưỡng bội hóa | Kiểu gene cây gốc có $k \in \{2, 3, 4\}$ cặp dị hợp và $m \in \{0, 1, 2\}$ cặp đồng hợp; chọn câu hỏi về số dòng thuần hoặc tỉ lệ 1 dòng cụ thể | Các gene phân li độc lập; tỉ lệ mỗi dòng thuần là $\frac{1}{2^k}$ | Yêu cầu so sánh số thế hệ hoặc tỉ số xác suất thu được dòng đồng hợp trội giữa nuôi cấy hạt phấn và tự thụ phấn ($2^k$ lần) |
-| Chuyển nhân nhân bản vô tính | Đổi loài (cừu, bò sữa cao sản, lợn biến đổi gene, ngựa đua); hoán vị kiểu hình và giới tính của cá thể cho nhân (đực/cái) | Giới tính và tính trạng nhân luôn theo cá thể cho nhân; DNA ty thể luôn theo cá thể cho trứng | Cho cá thể cho nhân là con **đực** ($XY$) để bẫy học sinh vốn quen nhớ cừu Dolly là con cái |
-| Dung hợp tế bào trần và tỉ lệ auxin/cytokinin | Đổi $2n_A \in \{14, 20, 24\}$ và $2n_B \in \{18, 28, 48\}$; đổi bảng nồng độ (mg/L) của 4 ống nghiệm auxin/cytokinin | Tỉ số $A/C$ phân tách rõ 3 vùng ($< 0{,}5$ ra chồi; $\approx 1$ mô sẹo; $> 2$ ra rễ) | Đổi nồng độ tuyệt đối lên gấp 5 lần nhưng giữ nguyên tỉ lệ $A/C = 1:1$ để kiểm tra xem học sinh có nhìn vào tỉ số hay không |
-| Hạch toán cột enzyme cố định so với tự do | Số mẻ $M \in \{8, 10, 12\}$; hoạt độ ban đầu và tỉ lệ suy giảm $r \in \{4\%, 5\%, 8\%\}$; giá enzyme và chi phí cố định | Đảm bảo hoạt độ mẻ cuối so sánh rõ với ngưỡng yêu cầu; điểm hòa vốn $k$ rơi gọn trong $[3, 7]$ | Đổi từ sữa tách lactose (cơ chất nhỏ) sang thủy phân tinh bột (cơ chất lớn) để kết hợp câu hỏi chọn phương pháp cố định thích hợp |
+| Nuôi cấy hạt phấn kết hợp lưỡng bội hóa | $k \in \{2, 3, 4\}$ cặp dị hợp và $m \in \{0, 1, 2\}$ cặp đồng hợp | Các gene phân li độc lập; tỉ lệ mỗi dòng thuần $\frac{1}{2^k}$ | So sánh số thế hệ hoặc tỉ số xác suất đồng hợp trội giữa hạt phấn và tự thụ phấn ($2^k$ lần) |
+| Chuyển nhân nhân bản vô tính | Đổi loài (cừu, bò sữa, lợn, ngựa); hoán vị kiểu hình và giới tính cá thể cho nhân | Giới tính và tính trạng nhân theo cá thể cho nhân; DNA ty thể theo cá thể cho trứng | Cho cá thể cho nhân là con **đực** ($XY$) để bẫy thói quen nhớ cừu Dolly là con cái |
+| Dung hợp tế bào trần và tỉ lệ auxin/cytokinin | $2n_A \in \{14, 20, 24\}$, $2n_B \in \{18, 28, 48\}$; bảng nồng độ 4 ống nghiệm | Tỉ số $A/C$ tách rõ 3 vùng ($< 0{,}5$ chồi; $\approx 1$ mô sẹo; $> 2$ rễ) | Nhân nồng độ tuyệt đối lên 5 lần nhưng giữ tỉ lệ $A/C = 1:1$ |
+| Hạch toán cột enzyme cố định vs tự do | Số mẻ $M \in \{8, 10, 12\}$; suy giảm $r \in \{4\%, 5\%, 8\%\}$; giá và phí cố định | Hoạt độ mẻ cuối so rõ với ngưỡng; điểm hòa vốn $k \in [3, 7]$ | Đổi từ sữa tách lactose (cơ chất nhỏ) sang thủy phân tinh bột (cơ chất lớn) |
 
-### 7.2. Liên kết cấu trúc đề THPT 2025 và các kỳ thi ĐGNL
+- **Liên kết kỳ thi:**
+  - **THPT Quốc gia 2025:** Lồng ghép công nghệ tế bào thực vật/động vật vào các câu chọn giống và di truyền Phần I, II (vi nhân giống, lai tế bào trần, hạt phấn, chuyển nhân và phân biệt di truyền nhân với tế bào chất).
+  - **HSA (ĐHQG Hà Nội):** Ứng dụng enzyme trong đời sống (bột giặt sinh học, chế biến thực phẩm, làm mềm thịt) và ưu thế nuôi cấy mô so với giâm chiết cành.
+  - **V-ACT (ĐHQG TP.HCM):** Cụm đọc hiểu 3-4 câu về tế bào gốc đa năng cảm ứng iPSC (Nobel Y sinh 2012 của Shinya Yamanaka) hoặc enzyme cố định sản xuất xi-rô fructose (HFCS), xử lí nước thải.
+  - **TSA (ĐHBK Hà Nội):** Tối ưu hóa quy trình sản xuất enzyme (đọc bảng hoạt độ theo nhiệt độ, pH, tái sử dụng và tính điểm hòa vốn kinh tế kỹ thuật).
+- **Mạch kết nối Sinh học 11 và 12:** Nối sang `bio-11-04` và `bio-11-05` (hormone auxin, cytokinin, gibberellin, ethylene, ABA và sinh sản vô tính thực vật), `bio-12-01` và `bio-12-02` (chuyển gene, protein tái tổ hợp insulin/vaccine, thể song nhị bội dị đa bội), `bio-12-04` (liệu pháp tế bào gốc kết hợp chỉnh sửa gene).
 
-- **THPT Quốc gia 2025.** Phần I và Phần II thường lồng ghép công nghệ tế bào thực vật/động vật vào các câu chọn giống và di truyền (phân biệt kết quả của vi nhân giống, lai tế bào trần, nuôi cấy hạt phấn và chuyển nhân vô tính; phân biệt di truyền nhân và di truyền tế bào chất).
-- **HSA (ĐHQG Hà Nội).** Hay đặt câu hỏi ứng dụng enzyme trong đời sống (bột giặt sinh học, chế biến thực phẩm, làm mềm thịt) và so sánh ưu thế của nuôi cấy mô thực vật so với giâm chiết cành truyền thống.
-- **V-ACT (ĐHQG TP.HCM).** Ưa chuộng cụm bài đọc hiểu 3-4 câu về công nghệ tế bào gốc đa năng cảm ứng iPSC (giải Nobel Y sinh 2012 của Shinya Yamanaka) hoặc công nghệ cố định enzyme trong sản xuất xi-rô fructose (HFCS) và xử lí nước thải.
-- **TSA (ĐHBK Hà Nội).** Rất phù hợp với dạng bài tối ưu hóa quy trình sản xuất enzyme (đọc bảng hoạt độ theo nhiệt độ, pH, số lần tái sử dụng và tính điểm hòa vốn kinh tế kỹ thuật).
+### Điểm mù kỹ thuật cần lưu ý
 
-### 7.3. Mạch kết nối nền tảng lên Sinh học 11 và 12
-
-- Kết nối sang `bio-11-04` và `bio-11-05`: Tỉ lệ auxin/cytokinin nối thẳng sang bài Hormone thực vật (vai trò sinh lí của auxin, cytokinin, gibberellin, ethylene, ABA) và sinh sản vô tính nhân tạo ở thực vật.
-- Kết nối sang `bio-12-01` và `bio-12-02`: Nuôi cấy tế bào động vật, tế bào gốc và công nghệ vi sinh vật là khâu chuyển gene và biểu hiện protein tái tổ hợp (insulin người, vaccine tái tổ hợp); dung hợp tế bào trần nối trực tiếp sang thể song nhị bội (dị đa bội) trong đột biến số lượng NST.
-- Kết nối sang `bio-12-04`: Liệu pháp tế bào gốc (kết hợp chỉnh sửa gene tế bào gốc tạo máu) là cầu nối trực tiếp sang y học di truyền người và liệu pháp gene ở Sinh học 12.
-
-## 8. Những điểm có thể đang bỏ sót
-
-- **Đứt gãy giữa SGK cốt lõi và Chuyên đề học tập Sinh học 10.** Nhiều nền tảng học trực tuyến chỉ dạy mỗi bài Công nghệ tế bào ngắn gọn trong SGK cốt lõi mà bỏ qua toàn bộ Chuyên đề 2 (Công nghệ enzyme và kỹ thuật cố định enzyme) và Chuyên đề 1 nâng cao (tế bào gốc iPSC, quy trình vô trùng MS). Tuy nhiên, học sinh thi khối B, thi HSG và thi ĐGNL (HSA, V-ACT, TSA) đều gặp câu hỏi từ nhóm chuyên đề này. Ahademy cần gắn nhãn rõ hai tầng nội dung (`Nền tảng cốt lõi` và `Mở rộng Chuyên đề 10`) trong cùng một bài để phục vụ cả học sinh đại trà lẫn học sinh ôn thi đại học.
-- **Hiển thị sơ đồ hội tụ và bảng so sánh nhiều quy trình trên màn hình 375px.** Sơ đồ chuyển nhân cừu Dolly có 2 nhánh đầu vào song song hội tụ lại rồi rẽ sang cừu mang thai hộ rất dễ bị vỡ bố cục ngang trên điện thoại. `bio-biotech-flow` cần thiết kế theo dòng chảy dọc từ trên xuống (2 thẻ đầu vào X, Y xếp song song gọn nửa chiều rộng rồi hợp nhất thành 1 luồng dọc) để đọc rõ mọi nhãn kiểu gene `WW` và `mtY`.
-- **Visual literacy về thao tác vô trùng và quy mô lò phản ứng sinh học (bioreactor).** Học sinh thường tưởng nuôi cấy mô giống trồng cây ngoài chậu đất hoặc tưởng cố định enzyme là trộn bột vào cốc nước. Cần bổ sung sơ đồ lát cắt một buồng cấy vô trùng (laminar flow hood) và một cột phản ứng enzyme cố định (packed-bed bioreactor) có dòng cơ chất chảy vào và sản phẩm tinh khiết chảy ra để hình thành tư duy công nghệ sinh học thực thụ.
-- **Khoảng trống thí nghiệm thực hành chiết enzyme thô tại nhà hoặc phòng lab.** Bài thực hành tách bromelain từ quả dứa tươi (hoặc papain từ nhựa đu đủ xanh) thử nghiệm trên miếng thịt bò hoặc thạch gelatin (xem miếng gelatin hóa lỏng ở ống dứa tươi nhưng giữ nguyên trạng thái rắn ở ống dứa đun sôi) cực kỳ dễ thực hiện nhưng thường bị giảng chay. Ahademy nên tích hợp checklist thực hành an toàn kèm bảng dự đoán kết quả có mẫu đối chứng nước cất và mẫu đối chứng đun sôi.
-- **Liên kết liên môn Kinh tế, Đạo đức sinh học, Hóa học và Toán học.**
-  - Với **Hóa học**: Liên kết cộng hóa trị bền so với lực hấp phụ yếu Van der Waals/tĩnh điện trong cố định enzyme; phản ứng tạo gel calcium alginate (trao đổi ion $Na^+$ bằng $Ca^{2+}$ tạo mạng lưới polymer nhốt enzyme).
-  - Với **Toán học**: Cấp số nhân suy giảm hoạt độ $(1 - r)^{k-1}$, bài toán điểm hòa vốn tuyến tính và bài toán tối ưu chi phí vận hành nhà máy.
-  - Với **Đạo đức sinh học và Pháp luật**: Phân biệt nhân bản vô tính trị liệu (tạo mô/cơ quan cấy ghép từ tế bào gốc) với nhân bản vô tính sinh sản ở người (bị cấm trên toàn cầu vì rủi ro đột biến, lão hóa sớm telomere và đạo đức xã hội).
+1. **Đứt gãy giữa SGK cốt lõi và Chuyên đề học tập Sinh học 10:** Cần gắn nhãn phân tầng rõ `Nền tảng cốt lõi` và `Mở rộng Chuyên đề 10` ngay trong bài học để vừa phục vụ đại trà vừa đáp ứng ôn thi khối B, HSG và ĐGNL.
+2. **Hiển thị sơ đồ hội tụ trên màn hình 375px:** `bio-biotech-flow` cho quy trình chuyển nhân cần dùng dòng chảy dọc từ trên xuống (2 thẻ đầu vào X, Y xếp song song nửa chiều rộng rồi hợp nhất thành 1 luồng dọc) để không bị vỡ chữ `WW` và `mtY`.
+3. **Visual literacy về thao tác vô trùng và bioreactor:** Bổ sung lát cắt buồng cấy vô trùng (laminar flow hood) và cột phản ứng enzyme cố định (packed-bed bioreactor) có dòng cơ chất vào và sản phẩm sạch ra.
+4. **Khoảng trống thí nghiệm thực hành chiết enzyme thô:** Tích hợp checklist thực hành tách bromelain (dứa tươi) hoặc papain (đu đủ xanh) thử trên thạch gelatin/thịt bò kèm bảng dự đoán có đối chứng nước cất và đối chứng đun sôi.
+5. **Liên kết liên môn:** Hóa học (liên kết cộng hóa trị vs lực Van der Waals/tĩnh điện, phản ứng tạo gel calcium alginate trao đổi $Na^+$ bằng $Ca^{2+}$), Toán học (cấp số nhân $(1-r)^{k-1}$, điểm hòa vốn tuyến tính, tối ưu chi phí), Đạo đức sinh học và Pháp luật (phân biệt nhân bản vô tính trị liệu tạo mô/cơ quan với nhân bản vô tính sinh sản ở người bị cấm toàn cầu).

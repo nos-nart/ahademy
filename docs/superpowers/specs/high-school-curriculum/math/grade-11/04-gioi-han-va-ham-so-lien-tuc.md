@@ -23,185 +23,371 @@ unlocks:
   - "math-12-ch04-integrals"
 ---
 
-# Chương 4. Giới hạn và hàm số liên tục
+# Chương 4: Giới hạn và hàm số liên tục
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao chương này dễ nắm hơn em nghĩ?
 
-### Bản chất trực quan
+Trước lớp 11, đại số chỉ cho phép em thay một con số cụ thể $x_0$ vào biểu thức và tính ngay kết quả. Nếu mẫu số tình cờ bằng $0$ (như $\frac{x^2 - 1}{x - 1}$ tại $x = 1$), máy tính báo lỗi ngay lập tức. Toàn bộ Chương 4 ra đời để giải quyết đúng một câu hỏi rất thú vị: *"Nếu ta không đứng dẫm lên điểm $x = 1$, mà chỉ đi thật sát vào $1$ (như $0{,}9999$ hoặc $1{,}0001$), thì giá trị biểu thức bị hút chặt về con số nào?"*. Con số đích đó chính là **giới hạn**.
 
-Toàn bộ Giải tích (Đạo hàm, Tích phân, Tiệm cận) được xây dựng trên một viên gạch duy nhất: **giới hạn**. Trước lớp 11, đại số chỉ biết tính giá trị của biểu thức **tại đúng** một điểm $x = x_0$, nên hoàn toàn bất lực khi gặp phép chia cho $0$ (như $\frac{x^2 - 1}{x - 1}$ tại $x = 1$) hoặc hành vi ở vô cực ($n \to +\infty$). Giới hạn mở ra tư duy mới: thay vì hỏi "tại đúng $x_0$ hàm bằng bao nhiêu", ta hỏi "khi $x$ tiến sát về $x_0$ (nhưng chưa chạm $x_0$), giá trị $f(x)$ bị hút chặt về con số nào?". Hàm số liên tục tại $x_0$ nghĩa là đích đến mà hai nhánh trái phải cùng hướng về ($\lim_{x \to x_0^-} f(x) = \lim_{x \to x_0^+} f(x)$) khớp chính xác với điểm chấm thực tế $f(x_0)$, không có lỗ thủng hay bậc nhảy.
+Hãy tưởng tượng một cây cầu gỗ bắc qua sông:
 
-### Giải thích đơn giản (ELI5)
+- **Giới hạn trái và giới hạn phải** là độ cao mặt đường khi em đi bộ từ bờ trái sát tới mép hở và từ bờ phải sát tới mép hở. Nếu hai mép cầu cao bằng nhau, giới hạn tồn tại (dù ở chính giữa đang bị mất đúng một tấm ván!).
+- **Hàm số liên tục** nghĩa là hai mép cầu cao bằng nhau **và** tấm ván ở giữa được lắp vừa khít, giúp em đi thẳng qua mà không phải nhảy bậc hay nhấc bút lên khỏi tờ giấy khi vẽ đồ thị.
+- **Tổng cấp số nhân lùi vô hạn** cũng gần gũi không kém: nếu em đi quãng đường $2\text{ m}$ bằng cách bước đầu đi $1\text{ m}$, bước sau đi $\frac{1}{2}\text{ m}$, rồi $\frac{1}{4}\text{ m}$, $\frac{1}{8}\text{ m}$... dù cộng vô hạn bước dương nhưng tổng quãng đường không hề nổ tung ra vô cực mà chạm khít đúng $2\text{ m}$.
 
-Hãy hình dung một cây cầu băng qua sông có thể bị thiếu đúng một tấm ván ở giữa (lỗ thủng tại $x_0$) hoặc hai đầu cầu xây lệch độ cao nhau (bước nhảy tại $x_0$).
-- **Giới hạn trái và phải** là vị trí mặt đường khi bạn đi bộ thật sát mép cầu từ bờ trái và từ bờ phải. Nếu hai mép cầu bằng cao độ nhau thì giới hạn tồn tại, bất kể tấm ván ở giữa có bị mất hay không.
-- **Tính liên tục** nghĩa là hai mép cầu bằng nhau và tấm ván ở giữa được lắp vừa khít, giúp bạn đi thẳng qua mà không phải nhảy bước hay nhấc bút lên khỏi tờ giấy khi vẽ đồ thị.
+Nắm vững Chương 4 không chỉ giúp em làm trọn điểm phần Giới hạn lớp 11, mà còn mở thẳng cánh cửa sang Đạo hàm, Tích phân và Đường tiệm cận của Giải tích lớp 12.
 
-### Tình huống thực tế (Real-World Hook)
-
-Nghịch lý Zeno (Achilles và con rùa) và bài toán phân hình bông tuyết: một người đi từ $A$ đến $B$ cách nhau $2\text{ m}$ bằng cách bước thứ nhất đi $1\text{ m}$, bước thứ hai đi $\frac{1}{2}\text{ m}$, bước thứ ba đi $\frac{1}{4}\text{ m}$, cứ thế đi tiếp vô hạn bước. Tổng vô hạn số hạng dương $1 + \frac{1}{2} + \frac{1}{4} + \dots$ không tăng ra vô cực mà hội tụ chặt về đúng $2\text{ m}$ nhờ công thức tổng cấp số nhân lùi vô hạn $S = \frac{u_1}{1 - q}$. Tương tự, biểu cước điện bậc thang (hoặc cước taxi) là một hàm số chia nhiều nhánh (piecewise): mỗi bậc giá thay đổi tạo thành điểm gãy hoặc điểm gián đoạn trên đồ thị chi phí, liên hệ trực tiếp bài Hàm số liên tục.
-
-### Yêu cầu cần đạt theo GDPT 2018
-
-- Nhận biết khái niệm giới hạn hữu hạn của dãy số, vận dụng các phép toán giới hạn ($\lim c = c$, $\lim \frac{1}{n^k} = 0$, $\lim q^n = 0$ khi $|q| < 1$) để tính giới hạn dãy phân thức, căn thức, lũy thừa.
-- Tính được tổng của cấp số nhân lùi vô hạn $S = \frac{u_1}{1 - q}$ với $|q| < 1$ và ứng dụng đổi số thập phân vô hạn tuần hoàn sang phân số, tính tổng diện tích hình lồng nhau vô hạn.
-- Nhận biết giới hạn vô cực của dãy số ($\lim u_n = +\infty, -\infty$) và quy tắc tính giới hạn tích, thương liên quan đến vô cực.
-- Tính được giới hạn hữu hạn và giới hạn vô cực của hàm số tại một điểm ($x \to x_0$), giới hạn một phía ($x \to x_0^+, x \to x_0^-$) và giới hạn tại vô cực ($x \to +\infty, x \to -\infty$), xử lý thành thạo bốn dạng vô định cơ bản: $\frac{0}{0}$, $\frac{\infty}{\infty}$, $\infty - \infty$, $0 \cdot \infty$.
-- Nhận biết hàm số liên tục tại một điểm, liên tục trên một khoảng hoặc một đoạn; xét tính liên tục của hàm số cho bởi nhiều công thức (tìm tham số $m$ để hàm liên tục tại điểm ghép nhánh); vận dụng tính liên tục trên đoạn $[a; b]$ với $f(a)\cdot f(b) < 0$ để giải thích sự tồn tại nghiệm của phương trình.
-
-### Khác biệt giữa 3 bộ sách giáo khoa và điểm mới so với chương trình 2006
-
-GDPT 2018 giảm tải hoàn toàn chứng minh giới hạn bằng định nghĩa hình thức $\varepsilon$-$N$ và $\varepsilon$-$\delta$, chuyển sang tiếp cận trực quan qua bảng số và đồ thị trước khi phát biểu định lý. Định lý về sự tồn tại nghiệm (giá trị trung gian) không còn là một mục định lý lớn bắt buộc chứng minh nhiều dạng khó như chương trình 2006 mà được đưa về phần nhận xét hoặc bài tập vận dụng.
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+So với chương trình 2006, GDPT 2018 giảm tải hoàn toàn các bài chứng minh giới hạn bằng định nghĩa hình thức $\varepsilon$-$N$ và $\varepsilon$-$\delta$, chuyển sang tiếp cận trực quan qua bảng số hội tụ và đồ thị trước khi phát biểu định lý. Định lý giá trị trung gian về sự tồn tại nghiệm được trình bày gọn nhẹ qua nhận xét và bài tập vận dụng.
 
 | Tiêu chí | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
 | --- | --- | --- | --- |
 | Vị trí chương | Tập 1, Chương V (cuối Học kỳ 1, sau Thống kê và Hình học song song). | Tập 1, Chương III (ngay sau Dãy số, nối liền mạch từ Chương II). | Tập 1, Chương III (ngay sau Dãy số, giống CTST). |
-| Tiếp cận giới hạn hàm số | Dùng bảng giá trị số cho $x \to x_0$ và minh họa đồ thị các hàm phân thức có lỗ thủng. | Định nghĩa qua dãy số $(x_n) \to x_0$ tương đối chặt chẽ, kèm bảng tính tốc độ hội tụ. | Chú trọng ví dụ thực tiễn (chi phí sản xuất trung bình khi số lượng tăng lớn, cước điện thoại bậc thang). |
+| Tiếp cận giới hạn hàm số | Dùng bảng giá trị số cho $x \to x_0$ và minh họa đồ thị các hàm phân thức có lỗ thủng. | Định nghĩa qua dãy số $(x_n) \to x_0$ tương đối chặt chẽ, kèm bảng tính tốc độ hội tụ. | Chú trọng ví dụ thực tiễn (chi phí trung bình khi sản lượng tăng lớn, cước điện bậc thang). |
 | Định lý giá trị trung gian | Đưa dưới dạng nhận xét và bài tập mở rộng cuối Bài 17. | Trình bày trực quan qua đồ thị cắt trục hoành trong phần ứng dụng của tính liên tục. | Lồng ghép trong bài tập chứng minh phương trình bậc ba có nghiệm. |
+::
 
-## 2. Cây phân dạng bài tập đầy đủ
+---
 
-### Dạng 1. Giới hạn của dãy số
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-1. **Dạng 1.1. Giới hạn dãy phân thức hữu tỷ dạng $\frac{\infty}{\infty}$.** Mức độ: `NB`. Dấu hiệu nhận biết: $\lim \frac{P(n)}{Q(n)}$, chia cả tử và mẫu cho lũy thừa $n^k$ bậc cao nhất của mẫu (so sánh bậc tử và bậc mẫu).
-2. **Dạng 1.2. Giới hạn dãy chứa căn thức dạng $\frac{\infty}{\infty}$ và $\infty - \infty$.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: $\lim (\sqrt{an^2 + bn + c} - \sqrt{an^2 + dn + e})$ hoặc $\lim (\sqrt[3]{n^3 + bn^2} - n)$, xử lý bằng nhân lượng liên hợp bậc hai hoặc bậc ba.
-3. **Dạng 1.3. Giới hạn dãy chứa lũy thừa dạng $\frac{a^n + b^n}{c^n + d^n}$.** Mức độ: `TH`. Dấu hiệu nhận biết: chia cả tử và mẫu cho cơ số lớn nhất (tính theo trị tuyệt đối).
-4. **Dạng 1.4. Tổng cấp số nhân lùi vô hạn và ứng dụng thực tiễn hoặc hình học.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: tính tổng $S = u_1 + u_1 q + u_1 q^2 + \dots$ với $|q| < 1$, viết số thập phân vô hạn tuần hoàn như $0,(36) = \frac{36}{99} = \frac{4}{11}$ thành phân số, hoặc tổng chu vi, diện tích dãy hình vuông và tam giác lồng nhau vô hạn.
-5. **Dạng 1.5. Giới hạn dãy cho bằng tổng $S_n$ (khử liên tiếp) hoặc dãy truy hồi, định lý kẹp.** Mức độ: `VD`, `VDC`. Dấu hiệu nhận biết: $\lim \left(\frac{1}{1\cdot 2} + \frac{1}{2\cdot 3} + \dots + \frac{1}{n(n+1)}\right)$ hoặc chứa $\sin n, \cos n$ trên tử cần dùng kẹp $-\frac{1}{n} \le \frac{\sin n}{n} \le \frac{1}{n}$.
+Mỗi thẻ dưới đây gom một nhóm kỹ năng cốt lõi của Chương 4. Em hãy đọc phần gốc vấn đề trước để hiểu lý do tự nhiên của phép biến đổi, rồi thử nhẩm theo 3 ví dụ từ dễ đến khó.
 
-### Dạng 2. Giới hạn của hàm số
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Giới hạn dãy số và cấp số nhân lùi vô hạn" badge="3 ví dụ"}
 
-1. **Dạng 2.1. Tính giới hạn bằng thay trực tiếp và khử dạng $\frac{0}{0}$ của hàm phân thức.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: thay $x_0$ vào tử và mẫu đều bằng $0$, phân tích nhân tử chứa $(x - x_0)$ bằng lược đồ Horner rồi rút gọn.
-2. **Dạng 2.2. Khử dạng $\frac{0}{0}$ chứa căn bậc hai, căn bậc ba hoặc hỗn hợp căn.** Mức độ: `TH`, `VD`, `VDC`. Dấu hiệu nhận biết: $\lim_{x \to x_0} \frac{\sqrt{u(x)} - \sqrt[3]{v(x)}}{x - x_0}$, cần thêm bớt hằng số $c = \sqrt{u(x_0)} = \sqrt[3]{v(x_0)}$ rồi tách thành hai giới hạn nhân liên hợp riêng.
-3. **Dạng 2.3. Giới hạn tại vô cực ($x \to +\infty$ và $x \to -\infty$) chứa căn bậc chẵn và trị tuyệt đối.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: $\lim_{x \to -\infty} \frac{\sqrt{ax^2 + bx + c}}{dx + e}$ hoặc $\lim_{x \to -\infty} (\sqrt{x^2 + 4x} + x)$, buộc phải rút $\sqrt{x^2} = |x| = -x$ khi $x \to -\infty$.
-4. **Dạng 2.4. Giới hạn một phía ($x \to x_0^+, x \to x_0^-$) và giới hạn vô cực dạng $\frac{c}{0}$.** Mức độ: `NB`, `TH`. Dấu hiệu nhận biết: mẫu tiến về $0$ còn tử tiến về hằng số $c \neq 0$, hoặc hàm chứa $|x - x_0|$ cần xét dấu khi $x > x_0$ và $x < x_0$.
-5. **Dạng 2.5. Bài toán ngược tìm tham số $a, b$ để giới hạn hữu hạn tồn tại và bằng $L$.** Mức độ: `VD`, `VDC`. Dấu hiệu nhận biết: biết $\lim_{x \to 1} \frac{\sqrt{ax + b} - 2}{x - 1} = \frac{3}{4}$, suy ngược điều kiện cần tử bằng $0$ tại $x = 1$ để khử $\frac{0}{0}$, rồi giải tìm $a, b$.
+### Hiểu gốc vấn đề
 
-### Dạng 3. Hàm số liên tục
+Khi $n$ chạy ra vô cùng lớn ($n \to +\infty$), những đại lượng nhỏ kiểu $\frac{1}{n}$, $\frac{1}{n^2}$ hay $q^n$ (với $|q| < 1$) bị thu nhỏ dần về $0$. Vì vậy, muốn tìm giới hạn của một biểu thức cồng kềnh có cả phần tử lớn lẫn phần tử nhỏ, tư duy tự nhiên nhất là **chia cả tử và mẫu cho số hạng lớn nhất** (bậc $n^k$ cao nhất hoặc cơ số lũy thừa $|a|^n$ lớn nhất). Lúc đó số hạng đầu đàn giữ lại hệ số thật, còn toàn bộ đàn em theo sau đồng loạt biến thành $0$.
 
-1. **Dạng 3.1. Xét tính liên tục của hàm số phân nhánh tại một điểm $x_0$.** Mức độ: `TH`. Dấu hiệu nhận biết: hàm cho bởi 2 hoặc 3 nhánh ($x > x_0, x < x_0, x = x_0$), kiểm tra đủ ba giá trị $\lim_{x \to x_0^+} f(x)$, $\lim_{x \to x_0^-} f(x)$ và $f(x_0)$.
-2. **Dạng 3.2. Tìm tham số $m$ (hoặc $a, b$) để hàm số liên tục tại $x_0$ hoặc trên $\mathbb{R}$.** Mức độ: `TH`, `VD`. Dấu hiệu nhận biết: cho hàm phân nhánh chứa tham số, giải phương trình $\lim_{x \to x_0^+} f(x) = \lim_{x \to x_0^-} f(x) = f(x_0)$.
-3. **Dạng 3.3. Chứng minh phương trình có nghiệm (hoặc ít nhất $k$ nghiệm) trên khoảng $(a; b)$.** Mức độ: `VD`, `VDC`. Dấu hiệu nhận biết: đa thức bậc cao hoặc phương trình chứa tham số $m$, chia đoạn $[a; b]$ thành các khoảng con và chọn điểm thử để triệt tiêu tham số $m$ tạo tích $f(x_i)\cdot f(x_{i+1}) < 0$.
+Riêng với hiệu hai căn $\sqrt{A} - \sqrt{B}$ tiến cùng về $+\infty$ (dạng $\infty - \infty$), hai cái vô cực trừ nhau chưa biết ai thắng ai, nên ta nhân lượng liên hợp để biến phép trừ thành phép cộng $\sqrt{A} + \sqrt{B}$ ở mẫu, đưa ngay về bài toán chia bậc cao nhất quen thuộc.
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+#### Ví dụ 1 (Khởi động - Dễ)
 
-**Bài toán mẫu (Mức độ VD/VDC).** Tính giới hạn sau và xác định điều kiện của $m$ để hàm số $f(x)$ liên tục tại $x = 1$:
+**Bài toán.** Tính các giới hạn sau:
+1. $L_1 = \lim \frac{3n^2 - 2n + 1}{2n^2 + 5}$.
+2. $L_2 = \lim \frac{3^n - 2\cdot 5^n}{5^n + 4^n}$.
+
+:::step-walkthrough
+::step{number="1" title="Chia tử và mẫu của L_1 cho lũy thừa cao nhất n^2"}
+$$L_1 = \lim \frac{3 - \frac{2}{n} + \frac{1}{n^2}}{2 + \frac{5}{n^2}} = \frac{3 - 0 + 0}{2 + 0} = \frac{3}{2}.$$
+::
+::step{number="2" title="Chia tử và mẫu của L_2 cho cơ số lớn nhất 5^n"}
+$$L_2 = \lim \frac{\left(\frac{3}{5}\right)^n - 2}{1 + \left(\frac{4}{5}\right)^n}.$$
+Vì $\left|\frac{3}{5}\right| < 1$ và $\left|\frac{4}{5}\right| < 1$ nên $\lim\left(\frac{3}{5}\right)^n = 0$ và $\lim\left(\frac{4}{5}\right)^n = 0$. Do đó $L_2 = \frac{0 - 2}{1 + 0} = -2$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Tính giới hạn $L = \lim \left(\sqrt{n^2 + 4n} - n\right)$ và biểu diễn số thập phân vô hạn tuần hoàn $0,(36)$ dưới dạng phân số tối giản bằng tổng cấp số nhân lùi vô hạn.
+
+:::step-walkthrough
+::step{number="1" title="Nhân lượng liên hợp để phá dạng vô cực trừ vô cực"}
+Vì $\sqrt{n^2 + 4n}$ và $n$ đều tiến ra $+\infty$, nhân và chia với biểu thức liên hợp $\sqrt{n^2 + 4n} + n$:
+$$L = \lim \frac{(n^2 + 4n) - n^2}{\sqrt{n^2 + 4n} + n} = \lim \frac{4n}{\sqrt{n^2 + 4n} + n}.$$
+Chia cả tử và mẫu cho $n > 0$ (với $\frac{\sqrt{n^2 + 4n}}{n} = \sqrt{1 + \frac{4}{n}}$):
+$$L = \lim \frac{4}{\sqrt{1 + \frac{4}{n}} + 1} = \frac{4}{\sqrt{1 + 0} + 1} = 2.$$
+::
+::step{number="2" title="Đổi số thập phân vô hạn tuần hoàn bằng công thức S = u_1 / (1 - q)"}
+Tách $0,(36) = 0{,}363636\dots = \frac{36}{100} + \frac{36}{100^2} + \frac{36}{100^3} + \dots$.
+Đây là tổng của cấp số nhân lùi vô hạn có số hạng đầu $u_1 = \frac{36}{100}$ và công bội $q = \frac{1}{100}$ ($|q| < 1$):
+$$0,(36) = \frac{u_1}{1 - q} = \frac{\frac{36}{100}}{1 - \frac{1}{100}} = \frac{36}{99} = \frac{4}{11}.$$
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tính giới hạn dãy chứa sin n trên tử: lim (sin n) / n"}
+Với mọi $n \ge 1$, vì $-1 \le \sin n \le 1$ nên $-\frac{1}{n} \le \frac{\sin n}{n} \le \frac{1}{n}$. Do hai biên $\pm\frac{1}{n}$ đều tiến về $0$, phần bị kẹp ở giữa bắt buộc có $\lim \frac{\sin n}{n} = 0$.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Cho hình vuông $H_1$ có cạnh bằng $4$. Nối trung điểm bốn cạnh của $H_1$ ta được hình vuông $H_2$; tiếp tục nối trung điểm bốn cạnh của $H_2$ ta được hình vuông $H_3$, và cứ lặp lại quá trình này vô hạn lần. Tính tổng diện tích $S = S_1 + S_2 + S_3 + \dots$ và tổng chu vi $C = C_1 + C_2 + C_3 + \dots$ của toàn bộ dãy hình vuông.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Lập số hạng đầu và công bội rồi áp dụng S = u_1 / (1 - q)"}
+- Hình vuông $H_1$ cạnh $a_1 = 4$, nên $S_1 = 16$ và $C_1 = 16$.
+- Nối trung điểm các cạnh $H_k$ tạo ra $H_{k+1}$ có cạnh $a_{k+1} = \sqrt{\left(\frac{a_k}{2}\right)^2 + \left(\frac{a_k}{2}\right)^2} = \frac{a_k}{\sqrt{2}}$.
+Do đó:
+- Diện tích giảm theo công bội $q_S = \left(\frac{1}{\sqrt{2}}\right)^2 = \frac{1}{2}$, nên:
+  $$S = \frac{S_1}{1 - \frac{1}{2}} = \frac{16}{1/2} = 32.$$
+- Chu vi giảm theo công bội $q_C = \frac{1}{\sqrt{2}}$ ($0 < \frac{1}{\sqrt{2}} < 1$), nên:
+  $$C = \frac{C_1}{1 - \frac{1}{\sqrt{2}}} = \frac{16\sqrt{2}}{\sqrt{2} - 1} = 16\sqrt{2}(\sqrt{2} + 1) = 16(2 + \sqrt{2}).$$
+::
+::method-tab{title="Góc nhìn 2: Dùng tính tự đồng dạng để lập phương trình cho chính S và C"}
+Nhận thấy dãy hình vuông từ $H_2$ trở đi ($H_2, H_3, H_4, \dots$) là một bản thu nhỏ chính xác của toàn bộ dãy ban đầu ($H_1, H_2, H_3, \dots$) theo tỷ lệ cạnh $k = \frac{1}{\sqrt{2}}$ (tỷ lệ diện tích $k^2 = \frac{1}{2}$).
+- Vì thế tổng diện tích từ $H_2$ trở đi bằng đúng $\frac{1}{2}S$, suy ra:
+  $$S = S_1 + \frac{1}{2}S \implies \frac{1}{2}S = 16 \implies S = 32.$$
+- Tương tự, tổng chu vi từ $H_2$ trở đi bằng $\frac{1}{\sqrt{2}}C$, suy ra:
+  $$C = C_1 + \frac{1}{\sqrt{2}}C \implies \left(1 - \frac{1}{\sqrt{2}}\right)C = 16 \implies C = 16(2 + \sqrt{2}).$$
+Cách nhìn tự đồng dạng này cũng giúp em thấy ngay: nếu đề hỏi tổng từ $H_2$ trở đi thì chỉ lấy $S - S_1 = 16$.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 2: Giới hạn hàm số tại một điểm và khử dạng 0/0" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Khi thay $x = x_0$ vào phân thức $\frac{f(x)}{g(x)}$ và thấy cả tử lẫn mẫu đều bằng $0$, điều đó không có nghĩa là giới hạn bằng $0$ hay bằng $1$. Nó chỉ báo hiệu rằng **tử và mẫu đang cùng ẩn giấu chung một nhân tử $(x - x_0)$**. Việc của em là lôi nhân tử $(x - x_0)$ đó ra rồi gạch bỏ (khi $x$ tiến sát $x_0$ thì $x \neq x_0$, nên rút gọn hoàn toàn hợp lệ!).
+
+- Nếu là **đa thức**: chia đa thức hoặc dùng lược đồ Horner tách $(x - x_0)$.
+- Nếu có **căn thức**: nhân liên hợp theo $a^2 - b^2$ (căn bậc hai) hoặc $a^3 - b^3$ (căn bậc ba).
+- Nếu có **cả hai căn khác bậc** như $\sqrt{u(x)} - \sqrt[3]{v(x)}$: tính xem tại $x_0$ mỗi căn bằng mấy (giả sử cùng bằng hằng số $c$), rồi **thêm và bớt đúng số $c$** ở tử số để tách thành hai bài toán liên hợp độc lập.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Tính giới hạn $L = \lim_{x \to 2} \frac{x^2 - 5x + 6}{x - 2}$.
+
+:::step-walkthrough
+::step{number="1" title="Kiểm tra dạng vô định tại x = 2"}
+Thay $x = 2$ thấy tử $2^2 - 5\cdot 2 + 6 = 0$ và mẫu $2 - 2 = 0$, nên có dạng $\frac{0}{0}$.
+::
+::step{number="2" title="Phân tích nhân tử (x - 2) rồi rút gọn"}
+$$L = \lim_{x \to 2} \frac{(x - 2)(x - 3)}{x - 2} = \lim_{x \to 2} (x - 3) = 2 - 3 = -1.$$
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.**
+1. Tính giới hạn $L = \lim_{x \to 1} \frac{\sqrt{3x + 1} - 2}{x - 1}$.
+2. (Bài toán ngược) Tìm hai số thực $a, b$ biết $\lim_{x \to 1} \frac{x^2 + ax + b}{x - 1} = 5$.
+
+:::step-walkthrough
+::step{number="1" title="Nhân lượng liên hợp bậc hai cho ý 1"}
+Tại $x = 1$, tử là $\sqrt{4} - 2 = 0$ và mẫu là $0$. Nhân tử và mẫu với $\sqrt{3x + 1} + 2$:
+$$L = \lim_{x \to 1} \frac{(3x + 1) - 4}{(x - 1)(\sqrt{3x + 1} + 2)} = \lim_{x \to 1} \frac{3(x - 1)}{(x - 1)(\sqrt{3x + 1} + 2)} = \lim_{x \to 1} \frac{3}{\sqrt{3x + 1} + 2} = \frac{3}{2 + 2} = \frac{3}{4}.$$
+::
+::step{number="2" title="Suy ngược điều kiện tử bằng 0 tại x = 1 cho ý 2"}
+Nếu tại $x = 1$ mà tử số $1 + a + b \neq 0$, phân thức có dạng $\frac{c}{0}$ sẽ nổ ra vô cực chứ không thể bằng $5$. Vậy bắt buộc tử bằng $0$ tại $x = 1$, tức là:
+$$1 + a + b = 0 \implies b = -1 - a.$$
+Thay $b = -1 - a$ vào tử để tách nhân tử $(x - 1)$:
+$$x^2 + ax - 1 - a = (x^2 - 1) + a(x - 1) = (x - 1)(x + 1 + a).$$
+Khi đó $\lim_{x \to 1} \frac{(x - 1)(x + 1 + a)}{x - 1} = \lim_{x \to 1}(x + 1 + a) = 2 + a$.
+Cho bằng $5$ được $2 + a = 5 \implies a = 3$, suy ra $b = -1 - 3 = -4$.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu ý 2 chỉ hỏi giá trị của tổng a + b thì mất mấy giây?"}
+Vì điều kiện khử dạng $\frac{0}{0}$ ở bước đầu đã cho ngay $1 + a + b = 0$, nên tổng $a + b = -1$ suy ra chỉ trong 2 giây mà thậm chí không cần giải tìm từng số $a, b$!
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Tính giới hạn sau:
+$$L = \lim_{x \to 1} \frac{\sqrt{3x + 1} - \sqrt[3]{5x + 3}}{x - 1}.$$
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Thêm bớt hằng số chung rồi nhân liên hợp từng phần"}
+Tại $x = 1$, ta có $\sqrt{3\cdot 1 + 1} = 2$ và $\sqrt[3]{5\cdot 1 + 3} = 2$, nên biểu thức có dạng $\frac{0}{0}$.
+Thêm và bớt đúng giá trị chung $2$ trên tử để tách hai căn khác bậc:
+$$L = \lim_{x \to 1} \frac{\sqrt{3x + 1} - 2}{x - 1} - \lim_{x \to 1} \frac{\sqrt[3]{5x + 3} - 2}{x - 1} = L_1 - L_2.$$
+- Theo Ví dụ 2, $L_1 = \frac{3}{4}$.
+- Với $L_2$, dùng hằng đẳng thức $a - b = \frac{a^3 - b^3}{a^2 + ab + b^2}$:
+  $$L_2 = \lim_{x \to 1} \frac{(5x + 3) - 8}{(x - 1)\left(\sqrt[3]{(5x + 3)^2} + 2\sqrt[3]{5x + 3} + 4\right)}$$
+  $$= \lim_{x \to 1} \frac{5}{\sqrt[3]{(5x + 3)^2} + 2\sqrt[3]{5x + 3} + 4} = \frac{5}{4 + 4 + 4} = \frac{5}{12}.$$
+Vậy $L = L_1 - L_2 = \frac{3}{4} - \frac{5}{12} = \frac{4}{12} = \frac{1}{3}$.
+::
+::method-tab{title="Góc nhìn 2: Nhận diện định nghĩa đạo hàm tại điểm x = 1"}
+*(Dành cho khi em đã học Chương 7 Đạo hàm hoặc ôn thi trắc nghiệm THPT và ĐGNL)*
+Đặt $g(x) = \sqrt{3x + 1} - \sqrt[3]{5x + 3}$. Nhận thấy $g(1) = 2 - 2 = 0$, nên theo định nghĩa đạo hàm tại $x_0 = 1$:
+$$L = \lim_{x \to 1} \frac{g(x) - g(1)}{x - 1} = g'(1).$$
+Tính nhanh đạo hàm từng số hạng tại $x = 1$:
+- Với $u(x) = \sqrt{3x + 1}$: $u'(1) = \frac{3}{2\sqrt{3\cdot 1 + 1}} = \frac{3}{4}$.
+- Với $v(x) = (5x + 3)^{1/3}$: $v'(1) = \frac{5}{3\sqrt[3]{(5\cdot 1 + 3)^2}} = \frac{5}{12}$.
+Suy ra tức thì $L = \frac{3}{4} - \frac{5}{12} = \frac{1}{3}$ trong vòng 15 giây! (Lưu ý: chỉ dùng trong trắc nghiệm; ở bài tự luận học kỳ 1 lớp 11 vẫn phải trình bày theo Góc nhìn 1).
+::
+:::
+
+::casio-steps{model="fx-580VN X" title="Kiểm chứng số học bằng CALC và tránh lỗi mất chữ số"}
+- Bước 1: Nhập biểu thức $\frac{\sqrt{3X + 1} - \sqrt[3]{5X + 3}}{X - 1}$ vào màn hình.
+- Bước 2: Nhấn `CALC`, nhập `1 + 10^(-6)` rồi nhấn `=`, máy hiện `0.3333333...` ($\frac{1}{3}$). Nhập tiếp `1 - 10^(-6)` cũng ra `0.3333333...`.
+- Lưu ý: không nhập độ lệch quá nhỏ như `1 + 10^(-12)` vì máy tính chỉ lưu khoảng 15 chữ số có nghĩa, phép trừ hai số rất gần $2$ sẽ bị triệt tiêu số học làm sai kết quả.
+::
+
+::::
+
+::::problem-type-tab{title="Dạng 3: Giới hạn tại vô cực và giới hạn một phía" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Có hai tình huống rất hay làm học sinh mất điểm oan trong Dạng 3, nhưng hiểu gốc rồi thì dễ cực kỳ:
+
+1. **Giới hạn tại $x \to -\infty$ có căn bậc chẵn:** Khi đưa $x^2$ ra khỏi dấu căn bậc hai, $\sqrt{x^2}$ luôn là số không âm, tức bằng $|x|$. Nếu $x \to +\infty$ thì $|x| = x$, nhưng nếu **$x \to -\infty$** (tức $x < 0$) thì $|x| = -x$. Một dấu trừ tự động nhảy ra trước căn!
+2. **Giới hạn một phía dạng $\frac{c}{0}$ ($c \neq 0$):** Đây **không phải** dạng vô định. Tử khác $0$ chia cho mẫu tiến sát về $0$ thì độ lớn chắc chắn nổ ra vô cực ($\infty$). Câu hỏi duy nhất cần trả lời là nó mang dấu $+$ hay dấu $-$, và chỉ cần kiểm tra dấu của tử nhân dấu của mẫu ở phía $x > x_0$ hay $x < x_0$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Tính hai giới hạn một phía:
+$$L_- = \lim_{x \to 2^-} \frac{x + 1}{x - 2} \quad \text{và} \quad L_+ = \lim_{x \to 2^+} \frac{x + 1}{x - 2}.$$
+
+:::step-walkthrough
+::step{number="1" title="Xét dấu tử và mẫu khi x tiến về 2 từ bên trái (x < 2)"}
+- Tử số: $\lim_{x \to 2^-} (x + 1) = 3 > 0$.
+- Mẫu số: $\lim_{x \to 2^-} (x - 2) = 0$, và vì $x < 2$ nên $x - 2 < 0$ (mẫu tiến về $0$ qua giá trị âm).
+Dương chia âm bằng âm, nên $L_- = -\infty$.
+::
+::step{number="2" title="Xét dấu khi x tiến về 2 từ bên phải (x > 2)"}
+Tử tiến về $3 > 0$, mẫu tiến về $0$ và $x - 2 > 0$, nên $L_+ = +\infty$.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Tính giới hạn $L = \lim_{x \to -\infty} \frac{\sqrt{4x^2 + 1} + x}{2x - 1}$.
+
+:::step-walkthrough
+::step{number="1" title="Đặt x^2 ra ngoài căn với lưu ý x < 0"}
+Vì $x \to -\infty$ nên $x < 0$, do đó $\sqrt{x^2} = |x| = -x$:
+$$\sqrt{4x^2 + 1} = \sqrt{x^2\left(4 + \frac{1}{x^2}\right)} = |x|\sqrt{4 + \frac{1}{x^2}} = -x\sqrt{4 + \frac{1}{x^2}}.$$
+::
+::step{number="2" title="Rút gọn x ở cả tử và mẫu"}
+$$L = \lim_{x \to -\infty} \frac{-x\sqrt{4 + \frac{1}{x^2}} + x}{x\left(2 - \frac{1}{x}\right)} = \lim_{x \to -\infty} \frac{-\sqrt{4 + \frac{1}{x^2}} + 1}{2 - \frac{1}{x}} = \frac{-2 + 1}{2} = -\frac{1}{2}.$$
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Nếu đổi đề sang x tiến tới +vô cực thì kết quả là bao nhiêu?"}
+Khi $x \to +\infty$ thì $\sqrt{x^2} = x$, nên tử thành $+\sqrt{4 + \frac{1}{x^2}} + 1 \to 2 + 1 = 3$, kết quả đổi thành $\frac{3}{2}$.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán.** Tính giới hạn $L = \lim_{x \to -\infty} \left(\sqrt{x^2 + 4x + 5} + x\right)$.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Nhân liên hợp rồi chia cho x (nhớ |x| = -x)"}
+Kiểm tra thấy khi $x \to -\infty$, $\sqrt{x^2 + 4x + 5} \to +\infty$ còn $x \to -\infty$, nên đây là dạng vô định $\infty - \infty$.
+Nhân và chia với lượng liên hợp $\sqrt{x^2 + 4x + 5} - x$ (luôn dương khi $x < 0$):
+$$L = \lim_{x \to -\infty} \frac{(x^2 + 4x + 5) - x^2}{\sqrt{x^2 + 4x + 5} - x} = \lim_{x \to -\infty} \frac{4x + 5}{-x\sqrt{1 + \frac{4}{x} + \frac{5}{x^2}} - x}.$$
+Chia cả tử và mẫu cho $x$:
+$$L = \lim_{x \to -\infty} \frac{4 + \frac{5}{x}}{-\sqrt{1 + \frac{4}{x} + \frac{5}{x^2}} - 1} = \frac{4}{-1 - 1} = -2.$$
+::
+::method-tab{title="Góc nhìn 2: Tách bình phương hoàn chỉnh bên trong căn"}
+Viết lại biểu thức dưới căn thành hằng đẳng thức: $x^2 + 4x + 5 = (x + 2)^2 + 1$.
+Khi $x \to -\infty$, đại lượng $x + 2$ mang dấu âm rất lớn và hằng số $+1$ trở nên không đáng kể so với $(x + 2)^2$.
+Chính xác hơn, $\sqrt{(x + 2)^2 + 1} - |x + 2| = \frac{1}{\sqrt{(x + 2)^2 + 1} + |x + 2|} \to 0$.
+Mà với $x < -2$ thì $|x + 2| = -(x + 2) = -x - 2$.
+Do đó:
+$$\sqrt{x^2 + 4x + 5} + x = \left(\sqrt{(x + 2)^2 + 1} - |x + 2|\right) + (-x - 2 + x) \to 0 - 2 = -2.$$
+Cách này giải thích ngay vì sao đồ thị $y = \sqrt{x^2 + 4x + 5} + x$ tiệm cận ngang đường $y = -2$ ở phía âm vô cực!
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Hàm số liên tục và chứng minh có nghiệm" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đừng thuộc máy móc $3$ dòng điều kiện liên tục; hãy kiểm tra đúng bản chất cây cầu: muốn hàm số $f(x)$ liên tục tại $x_0$, ba thứ phải cùng khớp tại một con số hữu hạn:
+1. Nhánh bên trái đi sát về một độ cao $L_- = \lim_{x \to x_0^-} f(x)$.
+2. Nhánh bên phải đi sát về đúng độ cao đó $L_+ = \lim_{x \to x_0^+} f(x)$.
+3. Ngay tại điểm $x_0$, hàm xác định và chấm đúng vào vị trí $f(x_0) = L_- = L_+$.
+
+Còn về ứng dụng chứng minh phương trình $f(x) = 0$ có nghiệm: nếu đồ thị là một đường **liền nét** trên đoạn $[a; b]$ (tức liên tục trên $[a; b]$), đầu bên trái nằm dưới mực nước ($f(a) < 0$) còn đầu bên phải nằm trên mặt nước ($f(b) > 0$), tức $f(a)\cdot f(b) < 0$, thì sợi dây liền nét bắt buộc phải cắt ngang mặt nước $y = 0$ ít nhất một lần trong khoảng $(a; b)$.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Xét tính liên tục tại điểm $x = 2$ của hàm số:
+$$f(x) = \begin{cases} \dfrac{x^2 - 4}{x - 2} & \text{khi } x \neq 2 \\ 5 & \text{khi } x = 2 \end{cases}$$
+
+:::step-walkthrough
+::step{number="1" title="Tính giới hạn của f(x) khi x tiến tới 2"}
+Khi $x \to 2$ (tức $x \neq 2$), dùng công thức nhánh trên:
+$$\lim_{x \to 2} f(x) = \lim_{x \to 2} \frac{(x - 2)(x + 2)}{x - 2} = \lim_{x \to 2} (x + 2) = 4.$$
+::
+::step{number="2" title="So sánh với giá trị thực tế f(2)"}
+Theo nhánh dưới, $f(2) = 5$. Vì $\lim_{x \to 2} f(x) = 4 \neq 5 = f(2)$, hàm số **gián đoạn** tại $x = 2$ (đồ thị có một lỗ thủng tại $(2; 4)$ và một điểm chấm rời ở $(2; 5)$).
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Tìm tất cả các giá trị thực của tham số $m$ để hàm số sau liên tục trên tập xác định $\left[-\frac{1}{3}; +\infty\right)$:
 $$f(x) = \begin{cases} \dfrac{\sqrt{3x + 1} - \sqrt[3]{5x + 3}}{x - 1} & \text{khi } x \neq 1 \\ m^2 - \dfrac{2}{3} & \text{khi } x = 1 \end{cases}$$
 
-### Cách 1. Chuẩn tự luận bằng kỹ thuật thêm bớt hằng số và nhân liên hợp
+:::step-walkthrough
+::step{number="1" title="Kiểm tra tính liên tục trên từng khoảng ngoài điểm ghép nhánh"}
+Điều kiện xác định của căn thức $\sqrt{3x + 1}$ là $x \ge -\frac{1}{3}$. Tại mọi $x \in \left[-\frac{1}{3}; +\infty\right) \setminus \{1\}$, tử số và mẫu số đều là các hàm sơ cấp liên tục và mẫu $x - 1 \neq 0$, nên hàm số tự nhiên liên tục trên từng nhánh. Do đó, ta chỉ cần đảm bảo hàm liên tục tại điểm ghép nhánh $x = 1$.
+::
+::step{number="2" title="Ép giới hạn tại x = 1 bằng đúng f(1)"}
+Theo kết quả Ví dụ 3 của Dạng 2, ta đã tính được:
+$$\lim_{x \to 1} f(x) = \frac{1}{3}.$$
+Để hàm số liên tục tại $x = 1$, cần $\lim_{x \to 1} f(x) = f(1)$:
+$$m^2 - \frac{2}{3} = \frac{1}{3} \iff m^2 = 1 \iff m = \pm 1.$$
+::
+:::
 
-Bước 1. Kiểm tra dạng vô định. Tại $x = 1$, ta có $\sqrt{3\cdot 1 + 1} = 2$ và $\sqrt[3]{5\cdot 1 + 3} = 2$, nên giới hạn khi $x \to 1$ có dạng $\frac{0}{0}$.
+::spoiler{title="Tự kiểm tra nhanh: Khi đề cho 3 nhánh (x < 1, x = 1, x > 1) thì phải kiểm tra thêm gì?"}
+Em phải tính riêng cả $\lim_{x \to 1^-} f(x)$ và $\lim_{x \to 1^+} f(x)$ chứ không được tính gộp, rồi cho cả hai giới hạn trái, phải bằng đúng $f(1)$.
+::
 
-Bước 2. Thêm và bớt đúng giá trị chung $2$ trên tử để tách riêng hai loại căn khác bậc:
-$$L = \lim_{x \to 1} \frac{(\sqrt{3x + 1} - 2) - (\sqrt[3]{5x + 3} - 2)}{x - 1} = \lim_{x \to 1}\frac{\sqrt{3x + 1} - 2}{x - 1} - \lim_{x \to 1}\frac{\sqrt[3]{5x + 3} - 2}{x - 1}.$$
+#### Ví dụ 3 (Thử thách - Khó)
 
-Bước 3. Nhân liên hợp từng giới hạn con:
-- Giới hạn thứ nhất (dùng $a - b = \frac{a^2 - b^2}{a + b}$):
-  $$L_1 = \lim_{x \to 1}\frac{(3x + 1) - 4}{(x - 1)(\sqrt{3x + 1} + 2)} = \lim_{x \to 1}\frac{3}{\sqrt{3x + 1} + 2} = \frac{3}{2 + 2} = \frac{3}{4}.$$
-- Giới hạn thứ hai (dùng $a - b = \frac{a^3 - b^3}{a^2 + ab + b^2}$):
-  $$L_2 = \lim_{x \to 1}\frac{(5x + 3) - 8}{(x - 1)\left(\sqrt[3]{(5x + 3)^2} + 2\sqrt[3]{5x + 3} + 4\right)} = \lim_{x \to 1}\frac{5}{\sqrt[3]{(5x + 3)^2} + 2\sqrt[3]{5x + 3} + 4} = \frac{5}{4 + 4 + 4} = \frac{5}{12}.$$
+**Bài toán.** Chứng minh rằng phương trình
+$$m(x + 1)(x - 1)(x - 2) + 2x^2 - 4x + 1 = 0$$
+luôn có ít nhất $2$ nghiệm thực phân biệt với mọi giá trị của tham số $m$.
 
-Bước 4. Kết luận giới hạn và tính liên tục:
-$$L = L_1 - L_2 = \frac{3}{4} - \frac{5}{12} = \frac{4}{12} = \frac{1}{3}.$$
-Hàm số $f(x)$ liên tục tại $x = 1 \iff \lim_{x \to 1} f(x) = f(1) \iff m^2 - \frac{2}{3} = \frac{1}{3} \iff m^2 = 1 \iff m = \pm 1$.
+:::method-compare
+::method-tab{title="Góc nhìn 1: Chọn điểm thử triệt tiêu tham số m"}
+Đặt $f(x) = m(x + 1)(x - 1)(x - 2) + 2x^2 - 4x + 1$. Vì $f(x)$ là hàm đa thức nên liên tục trên toàn $\mathbb{R}$.
+Để loại bỏ ảnh hưởng của $m$, thay lần lượt ba nghiệm của phần nhân $m$ là $x = -1$, $x = 1$, $x = 2$:
+- $f(-1) = 0 + 2(-1)^2 - 4(-1) + 1 = 7 > 0$.
+- $f(1) = 0 + 2(1)^2 - 4(1) + 1 = -1 < 0$.
+- $f(2) = 0 + 2(2)^2 - 4(2) + 1 = 1 > 0$.
+Ta thu được hai tích trái dấu:
+- Trên $[-1; 1]$: $f(-1)\cdot f(1) = -7 < 0$, nên phương trình có ít nhất $1$ nghiệm $x_1 \in (-1; 1)$.
+- Trên $[1; 2]$: $f(1)\cdot f(2) = -1 < 0$, nên phương trình có ít nhất $1$ nghiệm $x_2 \in (1; 2)$.
+Vì hai khoảng $(-1; 1)$ và $(1; 2)$ hoàn toàn rời nhau, hai nghiệm $x_1, x_2$ chắc chắn phân biệt.
+::
+::method-tab{title="Góc nhìn 2: Phân tích đồ thị tổng và kiểm tra bậc phương trình"}
+Về mặt hình học, nghiệm của phương trình chính là hoành độ giao điểm của parabol cố định $y = 2x^2 - 4x + 1$ với đường cong chứa tham số $y = -m(x + 1)(x - 1)(x - 2)$.
+- Nếu $m = 0$: phương trình thành bậc hai $2x^2 - 4x + 1 = 0$ có $\Delta' = 4 - 2 = 2 > 0$, nên có $2$ nghiệm phân biệt ($x = 1 \pm \frac{\sqrt{2}}{2}$, một nghiệm trong $(-1; 1)$ và một nghiệm trong $(1; 2)$).
+- Nếu $m \neq 0$: $f(x)$ là đa thức bậc $3$ và đã có $2$ nghiệm $x_1 \in (-1; 1)$, $x_2 \in (1; 2)$ như Góc nhìn 1 (thực tế còn có nghiệm thứ $3$ ngoài $[-1; 2]$ khi $m \neq 0$).
+Vậy với mọi $m \in \mathbb{R}$, phương trình luôn có ít nhất $2$ nghiệm phân biệt.
+::
+:::
 
-### Cách 2. Kỹ thuật nhanh bằng định nghĩa đạo hàm tại điểm $x_0 = 1$ (sau khi học Chương 7 hoặc ôn thi THPT và ĐGNL)
+::::
+:::::
 
-Đặt $g(x) = \sqrt{3x + 1} - \sqrt[3]{5x + 3}$. Nhận thấy $g(1) = 2 - 2 = 0$, nên theo đúng bản chất giới hạn:
-$$L = \lim_{x \to 1} \frac{g(x) - g(1)}{x - 1} = g'(1).$$
+---
 
-Tính nhanh đạo hàm của từng thành phần tại $x = 1$:
-- Với $u(x) = \sqrt{3x + 1}$: $u'(x) = \frac{3}{2\sqrt{3x + 1}} \implies u'(1) = \frac{3}{4}$.
-- Với $v(x) = (5x + 3)^{1/3}$: $v'(x) = \frac{5}{3\sqrt[3]{(5x + 3)^2}} \implies v'(1) = \frac{5}{12}$.
+## 3. Những chỗ dễ vướng và cách tự gỡ
 
-Suy ra tức thì $L = u'(1) - v'(1) = \frac{3}{4} - \frac{5}{12} = \frac{1}{3}$ trong $15$ giây mà không cần triển khai biểu thức liên hợp bậc ba cồng kềnh.
+Chương 4 có nhiều chỗ chỉ lệch một dấu trừ hay một điều kiện biên là kết quả đảo ngược hoàn toàn. Em hãy nhớ kiểm tra bốn chốt chặn dưới đây.
 
-### Cách 3. Kiểm chứng số học bằng Casio fx-580VN X
+::trap-alert{title="Vướng 1: Quên dấu trừ khi đưa x^2 ra khỏi căn lúc x tiến tới âm vô cực"}
+Nhiều bạn viết máy móc $\sqrt{x^2 + 4x} = x\sqrt{1 + \frac{4}{x}}$ cả khi $x \to -\infty$, khiến kết quả $\lim_{x \to -\infty}\frac{\sqrt{4x^2 + 1}}{x - 1}$ bị sai thành $+2$ thay vì $-2$. Quy tắc không bao giờ quên: $\sqrt{x^2} = |x|$. Nếu $x \to -\infty$ thì $x$ đang âm, nên $|x| = -x$. Tự kiểm tra trong 3 giây: thay thử $x = -1000$ bằng mắt, tử $\sqrt{4x^2+1}$ luôn dương còn mẫu $x - 1$ âm, nên kết quả bắt buộc phải âm!
+::
 
-Bước 1. Nhập biểu thức $\frac{\sqrt{3X + 1} - \sqrt[3]{5X + 3}}{X - 1}$ vào màn hình tính toán.
+::trap-alert{title="Vướng 2: Ngộ nhận 'tồn tại giới hạn tại x_0 thì hàm số liên tục tại x_0'"}
+Nếu $\lim_{x \to 2^-} f(x) = \lim_{x \to 2^+} f(x) = 4$, ta mới biết hai mép cầu cao bằng nhau ở độ cao $4$, chưa chắc cây cầu đã liền! Nếu $f(2)$ không xác định (lỗ thủng) hoặc $f(2) = 5 \neq 4$ (như Ví dụ 1 Dạng 4), hàm số vẫn gián đoạn tại $x = 2$. Luôn kiểm tra đủ ba yếu tố: giới hạn trái, giới hạn phải và giá trị $f(x_0)$.
+::
 
-Bước 2. Kiểm tra giới hạn phải: nhấn `CALC`, nhập `1 + 10^(-6)`, nhấn `=`. Máy hiển thị `0.3333333...` (tức $\frac{1}{3}$).
+::trap-alert{title="Vướng 3: Tách giới hạn khi các thành phần tiến ra vô cực (dạng vô cực trừ vô cực)"}
+Đừng bao giờ viết $\lim (\sqrt{n^2 + 2n} - n) = \lim\sqrt{n^2 + 2n} - \lim n = (+\infty) - (+\infty) = 0$. Quy tắc $\lim(u_n - v_n) = \lim u_n - \lim v_n$ chỉ được phép dùng khi **cả hai giới hạn đều là số hữu hạn**. Ở đây kết quả đúng sau khi nhân liên hợp là $1$, không phải $0$.
+::
 
-Bước 3. Kiểm tra giới hạn trái: nhấn `CALC`, nhập `1 - 10^(-6)`, nhấn `=`. Máy cũng hiển thị `0.3333333...`, xác nhận giới hạn hai bên tồn tại và bằng nhau.
+::trap-alert{title="Vướng 4: Nhầm dấu công bội âm trong CSN lùi vô hạn và áp dụng sai định lý liên tục"}
+Với tổng $S = 1 - \frac{1}{2} + \frac{1}{4} - \frac{1}{8} + \dots$, công bội là $q = -\frac{1}{2}$ chứ không phải $\frac{1}{2}$, nên $S = \frac{1}{1 - (-1/2)} = \frac{2}{3}$ (nếu thay $q = \frac{1}{2}$ sẽ ra $2$ là sai). Ngoài ra, khi dùng $f(a)\cdot f(b) < 0$ để chứng minh có nghiệm, bắt buộc phải kiểm tra hàm $f(x)$ liên tục trên **cả đoạn $[a; b]$** (ví dụ hàm $y = \frac{1}{x - 1}$ có $f(0)\cdot f(2) = -1 < 0$ nhưng không có nghiệm trên $[0; 2]$ vì bị đứt gãy tại $x = 1 \in [0; 2]$).
+::
 
-**Cảnh báo kỹ thuật Casio.** Tuyệt đối không nhập độ lệch quá nhỏ như `1 + 10^(-12)`. Do máy tính chỉ lưu khoảng 15 chữ số có nghĩa, phép trừ hai số rất gần $2$ sẽ bị mất chữ số có nghĩa (triệt tiêu số học) và cho kết quả sai lệch hoàn toàn. Mức an toàn cho dạng $\frac{0}{0}$ là $x_0 \pm 10^{-6}$ (và $10^{6}$ đến $10^{7}$ cho giới hạn vô cực).
+---
 
-### Bảng so sánh ba hướng tiếp cận
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
 
-| Tiêu chí | Cách 1. Thêm bớt và nhân liên hợp | Cách 2. Đạo hàm tại điểm (L'Hôpital) | Cách 3. Casio phím `CALC` |
-| --- | --- | --- | --- |
-| Khi nào dùng | Bắt buộc ở Học kỳ 1 lớp 11 (chưa học đạo hàm) và mọi bài tự luận chứng minh, bài có tham số $a, b$ trong căn. | Thi trắc nghiệm THPT và ĐGNL cần tốc độ cao cho giới hạn dạng $\frac{0}{0}$ có căn bậc ba, lượng giác, mũ hoặc lôgarit. | Kiểm chứng đáp số, kiểm tra dấu $+\infty$ hay $-\infty$ của giới hạn một phía dạng $\frac{c}{0}$. |
-| Ưu điểm | Hợp chuẩn 100% chương trình Học kỳ 1 lớp 11, không cần công cụ ngoài SGK. | Siêu nhanh, xử lý gọn căn bậc cao và hàm hỗn hợp. | Xác minh ngay kết quả phân số, phát hiện tức thì sai dấu ở giới hạn $x \to -\infty$. |
-| Giới hạn dễ sai | Chọn sai hằng số thêm bớt (khi căn bậc hai và bậc ba có giá trị khác $0$ cần trừ đúng giá trị tại $x_0$, nếu cả hai căn còn dính nhân tử $x$ thì phải thêm bớt hàm bậc nhất $ax + b$). | Không được dùng trong bài tự luận lớp 11 Học kỳ 1; dùng sai khi biểu thức không phải dạng $\frac{0}{0}$ hoặc $\frac{\infty}{\infty}$ sẽ ra đáp số sai hoàn toàn. | Sai số triệt tiêu khi chọn `10^(-12)` hoặc tràn số (`Math ERROR`) khi có lũy thừa lớn như $3^{1000}$. |
+Phần này lưu giữ đặc tả kỹ thuật, ma trận kỳ thi và điểm mù hiển thị để đội ngũ biên tập và kỹ sư Ahademy phát triển Chương 4:
 
-## 4. Các bẫy đề thi kinh điển
+### Khối Markdown và tương tác cần hỗ trợ
 
-### Bẫy Phần II (Trắc nghiệm Đúng/Sai)
-
-1. **Bẫy rút $x$ ra khỏi căn bậc chẵn khi $x \to -\infty$.**
-   Ví dụ kinh điển: tính $\lim_{x \to -\infty} (\sqrt{x^2 + 4x} + x)$ hoặc $\lim_{x \to -\infty} \frac{\sqrt{4x^2 + 1}}{x - 1}$.
-   Sai lầm phổ biến: viết $\sqrt{x^2 + 4x} = x\sqrt{1 + \frac{4}{x}}$ làm kết quả ra $+\infty$ hoặc $+2$.
-   Bản chất đúng: với $x < 0$, $\sqrt{x^2} = |x| = -x$. Do đó $\lim_{x \to -\infty} \frac{\sqrt{4x^2 + 1}}{x - 1} = \lim_{x \to -\infty} \frac{-x\sqrt{4 + 1/x^2}}{x(1 - 1/x)} = -2$, và $\lim_{x \to -\infty} (\sqrt{x^2 + 4x} + x) = \lim_{x \to -\infty} \frac{4x}{-x\sqrt{1 + 4/x} - x} = -2$.
-
-2. **Bẫy ngộ nhận "tồn tại giới hạn tại $x_0$ thì hàm số liên tục tại $x_0$".**
-   Mệnh đề hay gặp: "Nếu $\lim_{x \to 2^-} f(x) = \lim_{x \to 2^+} f(x) = 5$ thì hàm số $f(x)$ liên tục tại $x = 2$."
-   Bản chất đúng: Sai! Phải kiểm tra thêm hai điều kiện: $f(x)$ có xác định tại $x = 2$ hay không, và $f(2)$ có đúng bằng $5$ hay không (trường hợp gián đoạn bỏ được, đồ thị có lỗ thủng).
-
-3. **Bẫy gộp tổng giới hạn khi các thành phần chưa hữu hạn (dạng $\infty - \infty$).**
-   Mệnh đề hay gặp: tách $\lim (\sqrt{n^2 + 2n} - n) = \lim \sqrt{n^2 + 2n} - \lim n = (+\infty) - (+\infty) = 0$.
-   Bản chất đúng: Sai hoàn toàn. Phép toán $\lim (u_n - v_n) = \lim u_n - \lim v_n$ chỉ đúng khi cả hai giới hạn đều **hữu hạn**. Kết quả đúng sau khi nhân liên hợp là $\lim \frac{2n}{\sqrt{n^2 + 2n} + n} = 1$.
-
-4. **Bẫy công thức tổng cấp số nhân lùi vô hạn khi $|q| \ge 1$ hoặc nhầm số hạng đầu $u_1$.**
-   Ví dụ: tính $S = 1 - \frac{1}{2} + \frac{1}{4} - \frac{1}{8} + \dots$. Nhiều học sinh thay $q = \frac{1}{2}$ thay vì $q = -\frac{1}{2}$, ra $S = 2$ thay vì $S = \frac{1}{1 - (-1/2)} = \frac{2}{3}$.
-
-5. **Bẫy đọc đồ thị hàm liên tục trên đoạn $[a; b]$ so với khoảng $(a; b)$.**
-   Mệnh đề hay gặp: cho đồ thị hàm $y = \frac{1}{x - 1}$, nói "Hàm số liên tục trên $\mathbb{R} \setminus \{1\}$ nên hàm số liên tục trên tập xác định, suy ra trên đoạn $[0; 2]$ phương trình $\frac{1}{x - 1} = 0$ có nghiệm vì $f(0)\cdot f(2) = (-1)\cdot 1 < 0$."
-   Bản chất đúng: Sai vì $x = 1 \in [0; 2]$ là điểm gián đoạn, hàm số không liên tục trên đoạn $[0; 2]$ nên định lý giá trị trung gian không áp dụng được.
-
-### Bẫy Phần III (Trả lời ngắn)
-
-1. **Bẫy bỏ sót dấu âm ở giới hạn một phía dạng $\frac{c}{0}$.**
-   Ví dụ $\lim_{x \to 2^-} \frac{x + 1}{x - 2}$: tử tiến về $3 > 0$, mẫu tiến về $0$ nhưng với $x < 2$ thì $x - 2 < 0$, nên kết quả là $-\infty$ chứ không phải $+\infty$.
-2. **Bẫy bài toán ngược $\lim_{x \to 1} \frac{x^2 + ax + b}{x - 1} = 5$, hỏi $a + b$.**
-   Học sinh lập phương trình $1 + a + b = 0$ (để tử bằng $0$) rồi quên lấy giá trị giới hạn sau rút gọn $\lim_{x \to 1} (x + 1 + a) = 2 + a = 5 \implies a = 3, b = -4$. Chú ý đề hỏi $a + b$ (ra ngay $-1$ chỉ từ bước 1!) hay hỏi $a - b$ (ra $7$) hay $a^2 + b^2$ (ra $25$).
-3. **Bẫy tính tổng chuỗi dãy phân hình thiếu hoặc thừa số hạng đầu tiên.**
-   Ví dụ bài toán hình vuông lồng nhau: hình vuông đầu tiên có cạnh $a$ (diện tích $S_1 = a^2$), hình vuông thứ hai nối trung điểm cạnh có diện tích $S_2 = \frac{1}{2}S_1$. Nếu đề hỏi tổng diện tích từ hình vuông thứ hai trở đi mà học sinh thay $u_1 = S_1$ sẽ sai gấp đôi đáp số.
-
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
-
-### Nguyên tắc "Phóng to vi mô trước ký hiệu $\lim$"
-
-1. **Mở bài bằng bảng số co hẹp hai phía.** Trước khi viết ký hiệu $\lim_{x \to 1}$, trình bày bảng 6 giá trị $x = 0,9; 0,99; 0,999$ (từ trái) và $1,001; 1,01; 1,1$ (từ phải) tiến sát về $1$ để học sinh tận mắt thấy $f(x)$ hội tụ về $L$ dù tại $x = 1$ máy tính báo `ERROR`.
-2. **Phân loại trực quan 3 kiểu gián đoạn.** Đặt 3 đồ thị nhỏ cạnh nhau ngay bài Hàm số liên tục:
-   - Hình A: Gián đoạn lỗ thủng (removable, $\lim_{x \to x_0^-} = \lim_{x \to x_0^+} \neq f(x_0)$ hoặc $f(x_0)$ không tồn tại).
-   - Hình B: Gián đoạn bước nhảy (jump, $\lim_{x \to x_0^-} \neq \lim_{x \to x_0^+}$).
-   - Hình C: Gián đoạn vô cực (infinite, tiệm cận đứng $\lim_{x \to x_0} = \pm\infty$).
-3. **Sơ đồ nhận diện và xử lý dạng vô định (Decision Card).**
-
-| Dạng vô định | Dấu hiệu kiểm tra nhanh | Công cụ xử lý chuẩn lớp 11 |
-| --- | --- | --- |
-| $\frac{0}{0}$ (đa thức) | Thay $x_0$ ra $0/0$ | Chia đa thức / lược đồ Horner tách $(x - x_0)$ |
-| $\frac{0}{0}$ (chứa căn) | Thay $x_0$ ra $0/0$, có $\sqrt{\cdot}$ hoặc $\sqrt[3]{\cdot}$ | Thêm bớt hằng số (hoặc bậc nhất) rồi nhân liên hợp |
-| $\frac{\infty}{\infty}$ | $n \to +\infty$ hoặc $x \to \pm\infty$ | Chia tử mẫu cho bậc cao nhất (nhớ $\sqrt{x^2} = |x|$) |
-| $\infty - \infty$ | Hiệu hai căn cùng bậc chính | Nhân liên hợp đưa về $\frac{\infty}{\infty}$ |
-| $\frac{c}{0}$ ($c \neq 0$) | Tử khác $0$, mẫu tiến về $0$ | Không phải dạng vô định; xét dấu tử và dấu mẫu một phía ra $\pm\infty$ |
-
-## 6. Các khối Markdown Render cần hỗ trợ
-
-### 6.1. Đã có sẵn trong Ahademy và giới hạn thực tế
-
-- `StemMarkdownRenderer` đã hỗ trợ tốt `\lim_{x \to x_0}`, `\infty`, `\sqrt[3]{...}`, phân số `\frac` và môi trường `\begin{cases}...\end{cases}` cho hàm số phân nhánh liên tục.
-- `ComarkMarkdownRenderer` hỗ trợ bảng GFM (phù hợp cho bảng số hội tụ hai phía) và callout cảnh báo bẫy $\sqrt{x^2} = |x|$.
-
-**Giới hạn thực tế phát hiện trong mã nguồn hiện tại:**
-- `math-2d` chỉ vẽ hàm liên tục từng nét một trên toàn miền `xDomain`, **không hỗ trợ hàm phân nhánh (piecewise functions)** với miền xác định riêng cho mỗi nhánh ($x < 1$, $x = 1$, $x > 1$).
-- `math-2d` **không thể vẽ chấm tròn rỗng (hollow dot)** biểu diễn điểm không thuộc đồ thị / lỗ thủng và **chấm tròn đặc (filled dot)** biểu diễn giá trị $f(x_0)$ tách rời. Thiếu ký hiệu chấm rỗng và chấm đặc thì không thể dạy trực quan Hàm số liên tục!
-- `math-2d` chưa hỗ trợ vẽ đường tiệm cận đứng và tiệm cận ngang nét đứt, cũng chưa có dải hội tụ $(L - \varepsilon; L + \varepsilon)$ cho giới hạn dãy số.
-- Bộ LaTeX parser (`stem-math-tokens.ts`) thiếu `\xrightarrow{x \to 1}` (mũi tên có điều kiện trên/dưới), thiếu `\cancel{...}` (gạch chéo rút gọn nhân tử $(x - 1)$ trên tử và dưới mẫu cực kỳ trực quan khi giảng khử dạng $\frac{0}{0}$), và chưa xử lý mượt `\displaystyle` (hiện in nguyên chữ `displaystyle` nếu tác giả lỡ gõ).
-
-### 6.2. Cần xây mới hoặc nâng cấp kèm đặc tả cú pháp
-
-1. **Nâng cấp `math-2d` hỗ trợ hàm phân nhánh, chấm đặc/chấm rỗng và tiệm cận nét đứt.**
+- **Đã có sẵn:** `StemMarkdownRenderer` (`\lim_{x \to x_0}`, `\infty`, `\sqrt[3]{...}`, `\frac`, `\begin{cases}...\end{cases}`), `ComarkMarkdownRenderer` (bảng GFM cho bảng hội tụ, các thẻ tương tác chuẩn).
+- **Giới hạn hiện tại trong mã nguồn:**
+  - `math-2d` chưa hỗ trợ hàm phân nhánh (piecewise) với miền xác định từng nhánh, chưa vẽ được chấm tròn rỗng (hollow dot) cho lỗ thủng và chấm tròn đặc (filled dot) cho giá trị $f(x_0)$ tách rời, chưa vẽ tiệm cận đứng/ngang nét đứt.
+  - `stem-math-tokens.ts` thiếu `\xrightarrow{x \to 1}`, `\cancel{...}` (rất hữu ích khi minh họa gạch bỏ nhân tử $(x - x_0)$), và chưa bỏ qua an toàn `\displaystyle`.
+- **Khối mới đề xuất (nâng cấp `math-2d` và thêm khối `limit-zoom-table`):**
 
 ````markdown
 ```math-2d
@@ -225,9 +411,6 @@ Bước 3. Kiểm tra giới hạn trái: nhấn `CALC`, nhập `1 - 10^(-6)`, n
 ```
 ````
 
-2. **Khối mới `limit-zoom-table` (Bảng hội tụ tương tác hai phía).**
-   Cho học sinh bấm nút "Tiến sát hơn 10 lần" ($h = 10^{-1} \to 10^{-2} \to 10^{-3} \to 10^{-4}$) để tự quan sát giá trị hai cột trái phải cùng tiến về $L = \frac{1}{3}$ và thấy tận mắt hiện tượng lỗi số học nếu phóng tới $10^{-12}$.
-
 ````markdown
 ```limit-zoom-table
 {
@@ -240,46 +423,25 @@ Bước 3. Kiểm tra giới hạn trái: nhấn `CALC`, nhập `1 - 10^(-6)`, n
 ```
 ````
 
-3. **Bổ sung lệnh LaTeX mới vào `StemMarkdownRenderer.tsx`.**
-   Hỗ trợ `\cancel{...}` (vẽ nét gạch chéo màu nhạt để thể hiện bước triệt tiêu $(x - x_0)$), `\xrightarrow{...}`, và bỏ qua an toàn token `\displaystyle` thay vì in chữ thô.
+### Liên kết đề thi và mẫu câu hỏi tương tự
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT, Đại học và ĐGNL
+| Kỳ thi | Dạng bài thường gặp | Tỷ trọng và độ khó | Liên kết chương sau |
+| --- | --- | --- | --- |
+| Tốt nghiệp THPT (từ 2025) | 0 đến 1 câu trực tiếp (giới hạn dãy hoặc CSN lùi vô hạn), là công cụ bắt buộc cho tiệm cận đứng, ngang, xiên ở Toán 12 | 2% đến 4% trực tiếp | Đạo hàm (Chương 7) và Tiệm cận (Toán 12 Chương 1) |
+| ĐGNL HSA | Giới hạn dạng $\frac{0}{0}$ chứa căn, tìm tham số $m$ để hàm liên tục tại $x_0$, hình học lồng nhau dùng CSN lùi vô hạn | 6% đến 8% (TH đến VD) | Giải tích hàm số |
+| ĐGNL V-ACT | Tính nhanh giới hạn dãy phân thức, tổng CSN lùi vô hạn, đọc tính liên tục từ đồ thị | 4% đến 6% (NB đến TH) | Đọc đồ thị hàm số |
+| ĐGTD TSA | Đúng/Sai kiểm tra hiểu sâu định lý giới hạn, phản ví dụ liên tục, bài toán ngược tìm $a, b$ từ giới hạn hữu hạn | 6% đến 8% (TH đến VDC) | Bài toán tham số giải tích |
 
-### Cơ chế sinh bài tập tương tự
+- **Khung sinh đề tương tự:**
+  - Bộ 1 (chống quên dấu âm vô cực): đảo $x \to +\infty$ sang $x \to -\infty$ làm `whatIfTwist` trong $\lim \frac{\sqrt{ax^2+bx}+cx}{dx+e}$.
+  - Bộ 2 (chống nhân liên hợp sai bậc): đổi cặp $(\sqrt{ax+b}, \sqrt[3]{cx+d})$ sao cho tại $x_0$ hai căn cùng bằng $k \in \{2; 3\}$.
+  - Bộ 3 (chống quên xét hai phía): hàm chứa $|x - x_0|$ trên tử và $(x - x_0)$ dưới mẫu.
+  - Chuỗi `checkpointSteps`: (1) Nhận dạng đúng dạng ($\frac{0}{0}$, $\frac{\infty}{\infty}$, hay $\frac{c}{0}$); (2) Chọn hằng số thêm bớt hoặc lũy thừa chia; (3) Rút gọn nhân tử gây $0$ và kết luận.
 
-- **Biến thể kiểm tra từng lỗ hổng kỹ thuật:**
-  - Bộ 1 (Chống quên dấu âm vô cực): thay đổi bậc và dấu hệ số trong $\lim_{x \to -\infty} \frac{\sqrt{ax^2 + bx} + cx}{dx + e}$ (đổi $x \to +\infty$ sang $x \to -\infty$ làm `whatIfTwist`).
-  - Bộ 2 (Chống nhân liên hợp sai bậc): đổi cặp căn $(\sqrt{ax+b}, \sqrt[3]{cx+d})$ sao cho tại $x_0$ cả hai căn nhận cùng giá trị nguyên đẹp $k \in \{2; 3\}$.
-  - Bộ 3 (Chống quên kiểm tra hai phía): tạo hàm phân nhánh chứa $|x - x_0|$ trên tử và $(x - x_0)$ dưới mẫu để học sinh thấy $\lim^+$ và $\lim^-$ trái dấu nhau.
-- **Chuỗi `checkpointSteps` chuẩn cho bài giới hạn $\frac{0}{0}$:**
-  - Checkpoint 1: Nhận dạng đúng dạng vô định ($\frac{0}{0}$, $\frac{\infty}{\infty}$, hay $\frac{c}{0}$).
-  - Checkpoint 2: Chọn hằng số thêm bớt $c$ (hoặc thừa số $n^k$ chia tử mẫu).
-  - Checkpoint 3: Rút gọn nhân tử gây $0$ và thay $x_0$ để kết luận.
+### Điểm mù kỹ thuật cần lưu ý
 
-### Liên kết đề thi chuẩn hóa
-
-| Kỳ thi | Dạng xuất hiện điển hình | Tỷ trọng và độ khó |
-| --- | --- | --- |
-| Tốt nghiệp THPT (từ 2025) | Trực tiếp chỉ khoảng 0 đến 1 câu (giới hạn dãy hoặc cấp số nhân lùi vô hạn), nhưng là **điều kiện sống còn** để tìm đường tiệm cận đứng, ngang, xiên ở Toán 12 (chiếm 1 đến 2 câu Phần I và 1 ý Phần II). | 2% đến 4% trực tiếp; quyết định 10% đến 15% điểm giải tích lớp 12. |
-| HSA (ĐHQG Hà Nội) | Rất hay hỏi tính giới hạn dạng $\frac{0}{0}$ chứa căn, tìm tham số $m$ để hàm liên tục tại $x_0$, và bài toán hình học lồng nhau dùng tổng cấp số nhân lùi vô hạn. | 6% đến 8% (mức TH đến VD). |
-| V-ACT (ĐHQG TP.HCM) | Xuất hiện ở dạng câu tính nhanh giới hạn dãy phân thức, tổng CSN lùi vô hạn, hoặc đọc tính liên tục từ đồ thị. | 4% đến 6% (mức NB đến TH). |
-| TSA (ĐH Bách khoa Hà Nội) | Hay ra câu hỏi Đúng/Sai kiểm tra hiểu sâu bản chất định lý giới hạn, phản ví dụ cho tính liên tục, và bài toán tìm tham số $a, b$ từ giới hạn hữu hạn. | 6% đến 8% (mức TH đến VDC). |
-
-## 8. Những điểm có thể đang bỏ sót
-
-### Sư phạm và nhận thức
-
-- **Mất kết nối giữa Chương 4 Lớp 11 và bài Đường tiệm cận Lớp 12.** Học sinh lớp 11 học $\lim_{x \to \pm\infty} f(x) = y_0$ và $\lim_{x \to x_0^\pm} f(x) = \pm\infty$ như bài tập tính số thuần túy, để rồi sang lớp 12 phải học lại từ đầu ý nghĩa hình học của chúng. Nên gắn một khối preview trực quan ngay cuối bài Giới hạn vô cực: "Khi $\lim_{x \to +\infty} f(x) = 2$, đồ thị ôm sát đường ngang $y = 2$ (tiệm cận ngang)".
-- **Ngộ nhận "cứ thấy phân số là áp dụng L'Hôpital".** Nhiều học sinh tự học trước mẹo L'Hôpital trên mạng và đem đạo hàm cả những giới hạn không có dạng vô định (như $\lim_{x \to 1} \frac{x + 2}{x + 1} = \frac{3}{2}$, nếu đạo hàm bừa sẽ ra $1$). Cần một bài phản ví dụ cảnh báo rõ điều kiện bắt buộc $\frac{0}{0}$ hoặc $\frac{\infty}{\infty}$.
-
-### UX và hiển thị di động
-
-- **Biểu thức liên hợp bậc ba quá dài, tràn khung màn hình điện thoại.** Phân số dạng $\frac{5}{\sqrt[3]{(5x+3)^2} + 2\sqrt[3]{5x+3} + 4}$ có chiều rộng lớn, nếu đặt trong thẻ `inline-flex` hoặc một dòng dài nối nhiều dấu `=` liên tiếp sẽ buộc người dùng kéo ngang rất khó đọc. Nên quy ước trong Content Style của Ahademy: **mỗi bước biến đổi giới hạn có mẫu liên hợp bắt buộc xuống dòng riêng** và chỉ dùng một dấu `=` mỗi dòng.
-
-### Kỹ thuật dữ liệu và chấm điểm
-
-- **Hỗ trợ nhập `cbrt` (căn bậc ba) trong bộ tính biểu thức `math-2d`.** Hiện `tokenizeMathExpression` trong `StemMarkdownRenderer.tsx` chỉ có `sqrt`, chưa có `cbrt` và xử lý lũy thừa phân số của số âm `(-8)^(1/3)` trong JavaScript sẽ trả về `NaN` (`Math.pow(-8, 1/3)` là `NaN`!). Khi vẽ hàm căn bậc ba $y = \sqrt[3]{x}$ trên miền âm, trình vẽ đồ thị sẽ bị mất trắng nửa bên trái nếu không có hàm `cbrt` dùng `Math.cbrt(arg)`. Đây là lỗi kỹ thuật ẩn rất dễ bỏ sót.
-
-### Liên môn và cầu nối kiến thức
-
-- **Cầu nối sang Tin học và Vật lí.** Giới hạn dãy số là cơ sở phân tích độ phức tạp tiệm cận thuật toán ($O(n), O(\log n)$ khi $n \to +\infty$) trong Tin học, và giới hạn vận tốc trung bình $\lim_{\Delta t \to 0} \frac{\Delta s}{\Delta t}$ mở thẳng sang Chương 7 (Đạo hàm) và Động học Vật lí.
+1. **Mất kết nối giữa Chương 4 Lớp 11 và Đường tiệm cận Lớp 12:** Nên gắn một khối preview trực quan ở cuối bài Giới hạn vô cực để học sinh thấy $\lim_{x \to +\infty} f(x) = 2$ nghĩa là đồ thị ôm sát đường ngang $y = 2$.
+2. **Ngộ nhận dùng mẹo L'Hôpital cho mọi phân thức:** Cần đưa phản ví dụ rõ ràng như $\lim_{x \to 1}\frac{x + 2}{x + 1} = \frac{3}{2}$ (nếu đạo hàm bừa sẽ ra $1$) để nhấn mạnh điều kiện bắt buộc phải có dạng $\frac{0}{0}$ hoặc $\frac{\infty}{\infty}$.
+3. **Hiển thị phân số liên hợp bậc ba trên điện thoại:** Cần quy ước mỗi bước biến đổi có mẫu liên hợp dài như $\sqrt[3]{(5x+3)^2} + 2\sqrt[3]{5x+3} + 4$ phải xuống dòng riêng, mỗi dòng tối đa một dấu `=`.
+4. **Lỗi `NaN` của căn bậc ba trên miền âm trong `math-2d`:** `tokenizeMathExpression` trong `StemMarkdownRenderer.tsx` chưa có `cbrt`, còn `Math.pow(-8, 1/3)` trong JavaScript trả về `NaN`, làm mất nửa trái đồ thị $y = \sqrt[3]{x}$; cần bổ sung hàm `cbrt` gọi `Math.cbrt(arg)`.
+5. **Cầu nối liên môn:** Giới hạn dãy số liên kết trực tiếp phân tích độ phức tạp tiệm cận thuật toán ($O(n), O(\log n)$) ở Tin học, còn $\lim_{\Delta t \to 0}\frac{\Delta s}{\Delta t}$ mở thẳng sang Đạo hàm (Chương 7) và Động học Vật lí.

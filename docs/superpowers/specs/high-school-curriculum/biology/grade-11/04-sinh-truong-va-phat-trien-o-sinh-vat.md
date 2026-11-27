@@ -24,154 +24,379 @@ unlocks:
   - bio-12-06
 ---
 
-# Chương 4. Sinh trưởng và phát triển ở sinh vật
+# Chương 4: Sinh trưởng và phát triển ở sinh vật
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao chương này dễ nắm hơn em nghĩ?
 
-### Trực giác cốt lõi và cách giải thích đơn giản
+Có bao giờ em thắc mắc vì sao chỉ từ một hạt đậu bé xíu hoặc một tế bào hợp tử ban đầu mà sinh vật lớn lên thành cả thân cây cổ thụ hay con bướm sặc sỡ? Chương 4 có vẻ nhiều tên hormone dễ làm em rối mắt (auxin, cytokinin, phytochrome, thyroxine, ecdysone, juvenile hormone), nhưng thật ra toàn bộ chương chỉ xoay quanh một ý tưởng cực kỳ dễ nhớ: **cơ thể điều khiển sự lớn lên và chuyển giai đoạn bằng "tỉ lệ pha trộn" và "đồng hồ đo đêm"**.
 
-Một tế bào hợp tử duy nhất không chỉ nhân lên thành hàng nghìn tỉ tế bào giống hệt nhau mà còn phân hóa thành lá, rễ, hoa ở thực vật hay tim, não, cánh ở động vật. Toàn bộ chương này trả lời câu hỏi làm thế nào cơ thể điều phối đồng thời hai tiến trình là sinh trưởng (tăng số lượng và kích thước tế bào) và phát triển (sinh trưởng kết hợp phân hóa tế bào và phát sinh hình thái cơ quan theo từng giai đoạn vòng đời).
+Hãy thử hình dung bằng hai hình ảnh quen thuộc ngoài đời:
 
-1. Thực vật sinh trưởng suốt đời nhờ các vùng tế bào chưa phân hóa gọi là mô phân sinh (đỉnh, bên, lóng), và điều phối mọi bước chuyển giai đoạn bằng sự cân bằng đối kháng giữa 5 nhóm hormone thực vật (auxin, gibberellin, cytokinin kích thích; abscisic acid, ethylene ức chế) kết hợp cảm biến ánh sáng phytochrome đo độ dài ban đêm.
-2. Động vật sinh trưởng có giới hạn theo loài, trải qua giai đoạn phôi và hậu phôi (không biến thái, biến thái hoàn toàn hoặc biến thái không hoàn toàn), được kiểm soát chặt bởi mạng lưới hormone nội tiết (GH, thyroxine, testosterone, estrogen ở động vật có xương sống; ecdysone và juvenile hormone ở côn trùng).
+- **Công trường cây xanh dùng tỉ lệ hóa chất làm mệnh lệnh:** Thực vật lớn lên suốt đời nhờ những đội thợ xây mới gọi là **mô phân sinh** nằm ở đầu cành, đầu rễ và vòng vỏ thân. Thay vì có dây thần kinh, cây ra lệnh bằng cách đổi tỉ lệ giữa các hormone. Chẳng hạn trong phòng nuôi cấy mô, muốn cục mô sẹo mọc rễ thì pha nhiều **Auxin** hơn **Cytokinin**; muốn nó bật chồi xanh thì làm ngược lại, tăng Cytokinin lên. Còn khi muốn biết mùa nào để ra hoa, cây không đo xem ban ngày nắng bao lâu, mà dùng sắc tố **phytochrome** như một chiếc đồng hồ đếm xem **ban đêm tối liên tục có đủ dài hay không**. Đó chính là bí quyết vì sao bà con trồng thanh long ở Bình Thuận thắp đèn rực cả vườn vào giữa đêm mùa đông: chỉ cần cắt ngang đêm dài thành hai đêm ngắn là cây tưởng mùa hè tới và ra hoa trái vụ ngay.
+- **Nút "Nâng cấp" và chốt khóa tuổi thơ ở sâu bướm:** Với sâu bướm, hormone **ecdysone** giống như nút "Lột xác để nâng cấp", còn **juvenile hormone (JH)** là chốt giữ nguyên trạng thái sâu non. Chừng nào JH còn cao, mỗi lần nhấn nút sâu chỉ biến thành con sâu to hơn; chỉ khi JH hạ thấp hẳn xuống thì nút nhấn đó mới cho phép sâu hóa nhộng rồi nở thành bướm.
 
-Cách giải thích đơn giản cho học sinh là xem sự lớn lên của sinh vật như một công trường xây dựng tự động. Ở cây xanh, đội thợ xây mới (mô phân sinh) chỉ tập trung ở các đầu cành, đầu rễ và vòng vỏ thân. Người quản lí không dùng dây thần kinh mà phát lệnh bằng tỉ lệ pha trộn các chất truyền tin hóa học. Chẳng hạn trong phòng nuôi cấy mô, nếu pha nhiều auxin hơn cytokinin thì mô sẹo mọc rễ, còn pha nhiều cytokinin hơn auxin thì mô sẹo bật chồi. Với việc ra hoa, cây dùng đồng hồ sinh học phytochrome để đếm xem đêm tối liên tục có đủ dài hay không, chứ không đếm độ dài ban ngày. Ở sâu bướm, hormone lột xác ecdysone giống như nút "Nâng cấp", còn hormone tuổi trẻ juvenile hormone (JH) giữ vai trò chốt khóa; chừng nào JH còn cao thì mỗi lần bấm nút sâu chỉ biến thành sâu to hơn, chỉ khi JH hạ thấp hẳn thì nút bấm đó mới chuyển sâu thành nhộng rồi thành bướm.
+Giữ chắc tư duy "tỉ lệ điều phối" và "phản hồi ngược âm", em sẽ giải gọn mọi câu hỏi hormone và quang chu kì mà không cần học thuộc vẹt.
 
-### Tình huống thực tế mở đầu bài học
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Cả ba bộ sách GDPT 2018 đều thống nhất các hormone cốt lõi và ứng dụng thực tiễn, chỉ khác mức độ đi sâu ở phần quang chu kì và vòng năm:
 
-Tại Bình Thuận và Long An, nông dân trồng thanh long thường thắp hàng loạt bóng đèn điện sáng rực cả vườn vào ban đêm trong mùa thu đông. Thanh long là cây ngày dài (thực chất là cây đêm ngắn), vào mùa đông đêm dài hơn đêm tới hạn nên cây không ra hoa tự nhiên. Việc thắp đèn vào giữa đêm cắt đêm dài thành hai đêm ngắn hơn đêm tới hạn, chuyển sắc tố phytochrome từ dạng $P_r$ sang $P_{fr}$, kích thích thanh long ra hoa trái vụ bán được giá cao. Ngược lại, trồng hoa cúc (cây ngày ngắn, đêm dài) nếu thắp đèn vào giữa đêm lại làm cây không ra hoa để nuôi thân cao trước khi tắt đèn cho nở đúng dịp Tết.
+- **Kết nối tri thức (KNTT):** Chia 5 bài (Khái quát, ST&PT thực vật, Thực hành thực vật, ST&PT động vật, Thực hành quan sát biến thái). Phân biệt rõ 3 loại mô phân sinh (đỉnh, bên, lóng), giải thích cây Một lá mầm dài nhanh nhờ mô phân sinh lóng, ứng dụng thắp đèn thanh long/hoa cúc và sức khỏe tuổi dậy thì.
+- **Chân trời sáng tạo (CTST):** Gồm 5 bài tương ứng, đi rất sâu cơ chế chuyển hóa thuận nghịch $P_r$ ($660\text{ nm}$) và $P_{fr}$ ($730\text{ nm}$) qua chuỗi thí nghiệm chiếu chớp sáng cắt đêm, minh họa tầng sinh mạch (gỗ thứ cấp trong, rây thứ cấp ngoài) và vẽ rõ trục Hạ đồi (TRH) - Tuyến yên (TSH) - Tuyến giáp (Thyroxine) cùng đồ thị JH ở côn trùng.
+- **Cánh diều (CD):** Trình bày gọn 4 bài chính, nhấn mạnh các yếu tố chi phối ra hoa (tuổi cây, xuân hóa, quang chu kì, tỉ lệ C/N), bấm ngọn phá ưu thế đỉnh ở cà phê/chè, tạo quả không hạt, quản lí sâu hại theo vòng đời và cảnh báo tác hại lạm dụng hormone cấm trong chăn nuôi.
+::
 
-### Điểm khác biệt giữa ba bộ sách GDPT 2018
+---
 
-| Khía cạnh nội dung | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Cấu trúc bài học | 5 bài gồm Bài 19 Khái quát, Bài 20 ST&PT thực vật, Bài 21 Thực hành thực vật, Bài 22 ST&PT động vật, Bài 23 Thực hành quan sát biến thái | 5 bài tương ứng, chú trọng thí nghiệm bấm ngọn, đo sinh trưởng và giải thích cơ chế nội tiết bằng sơ đồ phản hồi ngược | Trình bày gọn 4 bài chính tích hợp phần ứng dụng nông nghiệp, quản lí sâu hại theo vòng đời và giáo dục giới tính tuổi dậy thì |
-| Quang chu kì và phytochrome | Giải thích quang chu kì qua nhóm cây ngày ngắn, ngày dài, trung tính gắn với ứng dụng thắp đèn thanh long, hoa cúc, mía | Đi rất sâu cơ chế chuyển hóa thuận nghịch $P_r$ (hấp thụ ánh sáng đỏ 660 nm) và $P_{fr}$ (hấp thụ ánh sáng đỏ xa 730 nm) kèm chuỗi thí nghiệm chiếu chớp sáng cắt đêm | Tập trung vào các yếu tố chi phối sự ra hoa (tuổi cây, xuân hóa, quang chu kì, tỉ lệ C/N) và biện pháp kỹ thuật canh tác |
-| Mô phân sinh và vòng năm | Phân biệt rõ 3 loại mô phân sinh (đỉnh, bên, lóng), làm rõ vì sao cây Một lá mầm (tre, lúa) dài ra rất nhanh nhờ mô phân sinh lóng nhưng không to lên bằng sinh trưởng thứ cấp | Minh họa chi tiết cấu tạo tầng sinh mạch (gỗ thứ cấp bên trong, rây thứ cấp bên ngoài) và cách đọc tuổi cây qua vòng gỗ mùa mưa và mùa khô | Nhấn mạnh ứng dụng bấm ngọn phá ưu thế đỉnh ở cà phê, chè, cây ăn quả và sử dụng hormone tạo quả không hạt, thúc chín quả |
-| Hormone động vật và tuổi dậy thì | Trình bày đầy đủ GH, thyroxine, testosterone, estrogen, ecdysone, JH; dành mục riêng giải thích thay đổi sinh lí, tâm lí và bảo vệ sức khỏe tuổi dậy thì | Vẽ rõ trục hạ đồi (TRH), tuyến yên (TSH), tuyến giáp (thyroxine) có liên hệ ngược âm và đồ thị nồng độ JH điều khiển biến thái côn trùng | Nhấn mạnh ứng dụng kiểm soát thức ăn, nhiệt độ, ánh sáng trong chăn nuôi và cảnh báo tác hại lạm dụng chất tạo nạc, hormone cấm |
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Mục tiêu năng lực học sinh cần đạt
+Mỗi thẻ dạng bài dưới đây sẽ dẫn em đi từ quy luật gốc rồi thử sức qua 3 ví dụ tăng dần độ khó. Đừng nhảy cóc phần giải thích bản chất, vì chỉ cần hiểu đúng quy luật là em sẽ thấy đề khó nhất cũng giải được rất nhẹ nhàng.
 
-- Phân biệt được sinh trưởng sơ cấp và sinh trưởng thứ cấp, xác định đúng loại mô phân sinh tương ứng ở cây Một lá mầm và cây Hai lá mầm.
-- Dự đoán được hiệu ứng của từng hormone thực vật và sự tương tác giữa chúng (tỉ lệ Auxin/Cytokinin trong nuôi cấy mô, tỉ lệ GA/ABA trong nảy mầm hạt, tỉ lệ Auxin/Ethylene trong rụng lá).
-- Giải đúng mọi bài tập thí nghiệm quang chu kì cắt đêm bằng chớp ánh sáng đỏ (660 nm) và đỏ xa (730 nm) dựa trên cơ chế phytochrome.
-- Chẩn đoán được rối loạn nội tiết ở động vật có xương sống (lùn, khổng lồ, bướu cổ thiếu iodine, đần độn, cắt tuyến giáp ở nòng nọc) và dự đoán kết quả biến thái côn trùng khi thay đổi nồng độ ecdysone và JH.
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Mô phân sinh, sinh trưởng sơ cấp và thứ cấp" badge="3 ví dụ"}
 
-## 2. Cây phân dạng bài tập đầy đủ
+### Hiểu gốc vấn đề
 
-### Dạng 1. Mô phân sinh, sinh trưởng sơ cấp và thứ cấp ở thực vật
+Không phải chỗ nào trên thân cây cũng lớn lên giống nhau. Cây phát triển theo hai chiều hoàn toàn tách biệt do các vùng tế bào chưa phân hóa đảm nhận:
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Cơ chế và công thức lõi |
-| --- | --- | --- | --- |
-| 1.1. Phân loại mô phân sinh ở cây Một lá mầm và Hai lá mầm | NB, TH | Hỏi vị trí và chức năng của mô phân sinh đỉnh, bên, lóng; đóng đinh vào thân cây gỗ cao 1,5 m rồi hỏi 5 năm sau vị trí chiếc đinh thay đổi thế nào | Mô phân sinh đỉnh (cả 2 lớp) tạo sinh trưởng sơ cấp tăng chiều dài ở đỉnh ngọn và đỉnh rễ. Mô phân sinh bên (chỉ có ở Hai lá mầm) gồm tầng sinh mạch và tầng sinh bần tạo sinh trưởng thứ cấp tăng đường kính. Mô phân sinh lóng (Một lá mầm họ Hòa thảo) làm dài lóng nhanh. Chiếc đinh đóng ở độ cao 1,5 m trên thân cây gỗ KHÔNG nâng cao lên theo năm vì sinh trưởng dài chỉ xảy ra ở đỉnh ngọn, đinh chỉ bị lớp vỏ và gỗ mới bọc sâu dần vào trong. |
-| 1.2. Đọc vòng năm và cấu tạo gỗ lõi, gỗ dác | TH, VD | Sơ đồ lát cắt ngang thân gỗ hai lá mầm có các vòng sáng và tối xen kẽ, hỏi cách đếm tuổi cây và xác định khí hậu từng năm | Mỗi năm thường tạo 1 vòng gồm lớp gỗ mùa mưa (sáng màu, mạch rộng, vách mỏng) và lớp gỗ mùa khô hoặc mùa đông (sẫm màu, mạch hẹp, vách dày). Lớp gỗ dác bên ngoài dẫn nước sống động, gỗ lõi bên trong già chết làm trụ nâng đỡ. |
+1. **Tăng chiều dài (Sinh trưởng sơ cấp):** Chỉ xảy ra ở **đỉnh chồi và đỉnh rễ** (nhờ **mô phân sinh đỉnh** có ở cả cây Một lá mầm và Hai lá mầm), riêng họ Hòa thảo như tre, lúa có thêm **mô phân sinh lóng** đặt ở gốc mỗi đốt giúp lóng vươn dài cực nhanh. Phần thân gỗ ở bên dưới khi đã tạo xong thì **không tự dài ra nữa**.
+2. **Tăng đường kính (Sinh trưởng thứ cấp):** Chỉ có ở **cây Hai lá mầm thân gỗ** nhờ **mô phân sinh bên** (gồm tầng sinh mạch tạo gỗ thứ cấp bên trong, rây thứ cấp bên ngoài; và tầng sinh bần tạo lớp vỏ bần bảo vệ). Hàng năm, vào mùa mưa (nhiều nước, ấm áp) cây tạo lớp **gỗ sáng màu** (tế bào lớn, vách mỏng), còn vào mùa khô hoặc mùa đông khắc nghiệt cây tạo lớp **gỗ sẫm màu** (tế bào nhỏ, vách dày). Một cặp vòng sáng và tối ghép lại thành **1 vòng năm** giúp ta đếm chính xác tuổi cây.
 
-### Dạng 2. Hormone thực vật và tương tác tỉ lệ hormone
+#### Ví dụ 1 (Khởi động - Dễ)
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Cơ chế và công thức lõi |
-| --- | --- | --- | --- |
-| 2.1. Chức năng riêng lẻ của 5 hormone thực vật | NB, TH | Xác định hormone kích thích kéo dài thân (GA), ra rễ cành giâm và ưu thế đỉnh (Auxin), làm chậm già hóa (Cytokinin), đóng khí khổng và ngủ hạt (ABA), thúc chín quả (Ethylene) | Nhóm kích thích gồm Auxin (IAA), Gibberellin (GA), Cytokinin. Nhóm ức chế gồm Abscisic acid (ABA) và Ethylene (hormone duy nhất ở thể khí). |
-| 2.2. Đồ thị độ nhạy cảm cơ quan theo nồng độ Auxin (thang logarit) | VD, VDC | Đồ thị 3 đường cong hình chuông cho rễ, chồi bên và thân theo trục hoành $\log[\text{IAA}]$ từ $10^{-11}\text{ M}$ đến $10^{-3}\text{ M}$, trục tung là phần trăm kích thích hoặc ức chế | Độ nhạy cảm giảm dần theo thứ tự rễ, chồi, thân. Nồng độ tối ưu cho thân ($10^{-5}$ đến $10^{-4}\text{ M}$) lại gây ức chế cực mạnh cho rễ và chồi bên (giải thích hiện tượng ưu thế đỉnh khi đỉnh chồi tiết auxin dồn xuống ức chế chồi bên). |
-| 2.3. Cân bằng tỉ lệ hormone trong thực tiễn | TH, VD | Bảng thí nghiệm nuôi cấy mô sẹo với các nồng độ Auxin và Cytokinin khác nhau; thí nghiệm xử lí GA và ABA lên hạt ngủ nghỉ | Tỉ lệ $\frac{\text{Auxin}}{\text{Cytokinin}}$ cao kích thích ra rễ; thấp kích thích ra chồi; trung bình duy trì mô sẹo không phân hóa. Hạt nảy mầm khi tỉ lệ $\frac{\text{GA}}{\text{ABA}}$ tăng cao (GA kích thích tổng hợp amylase thủy phân tinh bột nuôi phôi). |
+**Bài toán.** Một bạn nhỏ đóng một chiếc đinh sắt vào thân một cây xoài (cây Hai lá mầm) ở độ cao đúng $1{,}5\text{ m}$ tính từ mặt đất. Mười năm sau, cây xoài đã cao thêm $6\text{ m}$ và thân to gấp đôi. Khi đó, chiếc đinh sẽ nằm ở độ cao bao nhiêu so với mặt đất và trạng thái của nó trên thân cây thế nào?
 
-### Dạng 3. Quang chu kì, phytochrome và sự ra hoa
+:::step-walkthrough
+::step{number="1" title="Kiểm tra vị trí kéo dài chiều cao của cây"}
+Chiều cao thân cây tăng thêm $6\text{ m}$ là kết quả sinh trưởng sơ cấp xảy ra ở **mô phân sinh đỉnh ngọn** phía trên cao, không hề đẩy phần thân gỗ ở dưới mọc dài lên.
+::
+::step{number="2" title="Kiểm tra tác động của sinh trưởng thứ cấp lên chiếc đinh"}
+Vì thân cây xoài to ra theo chiều ngang nhờ mô phân sinh bên (tầng sinh mạch và tầng sinh bần), phần gỗ và vỏ mới sẽ bồi dần ra phía ngoài. Kết quả là chiếc đinh **vẫn nằm ở độ cao xấp xỉ $1{,}5\text{ m}$** so với mặt đất, nhưng bị lớp vỏ và gỗ mới bọc sâu dần vào bên trong thân.
+::
+:::
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Cơ chế và công thức lõi |
-| --- | --- | --- | --- |
-| 3.1. Phân loại cây ngày ngắn, cây ngày dài và thí nghiệm cắt đêm | TH, VD, VDC | Sơ đồ các thanh sáng (trắng) và tối (đen) 24 giờ có chèn các chớp ánh sáng Đỏ (R, 660 nm) và Đỏ xa (FR, 730 nm) giữa đêm; yêu cầu dự đoán cây ngày ngắn và cây ngày dài có ra hoa hay không | Thực chất cây đo độ dài ĐÊM LIÊN TỤC so với đêm tới hạn. Cây ngày ngắn (đêm dài) ra hoa khi đêm liên tục lớn hơn hoặc bằng đêm tới hạn; chớp sáng Đỏ cắt ngang đêm ngăn cây ngày ngắn ra hoa và kích thích cây ngày dài ra hoa. Nếu chiếu chuỗi luân phiên R rồi FR rồi R, kết quả chỉ phụ thuộc vào CHỚP SÁNG CUỐI CÙNG (kết thúc bằng R thì giống ban ngày bị cắt đêm, kết thúc bằng FR thì triệt tiêu tác dụng cắt đêm). |
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-### Dạng 4. Biến thái và hormone điều hòa sinh trưởng ở động vật
+**Bài toán.** Quan sát lát cắt ngang thân một cây gỗ lâu năm sống ở vùng có hai mùa mưa nắng rõ rệt mỗi năm, người ta đếm được từ tâm ra ngoài có 15 cặp vòng sáng tối xen kẽ (vòng gỗ mùa mưa rộng hơn vòng gỗ mùa khô), đồng thời thấy phần gỗ sẫm màu nằm ở lõi giữa rất cứng chắc còn phần gỗ sáng màu nằm sát vỏ ngoài thì ẩm ướt. Hãy xác định tuổi gần đúng của cây, giải thích nguyên nhân có vòng sáng và vòng tối, và nêu vai trò khác nhau giữa phần gỗ lõi và phần gỗ dác bên ngoài.
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Cơ chế và công thức lõi |
-| --- | --- | --- | --- |
-| 4.1. Phân biệt phát triển không biến thái, biến thái hoàn toàn và không hoàn toàn | NB, TH | Phân loại vòng đời bướm, ruồi, ếch nhái, châu chấu, gián, chim, thú; hỏi giai đoạn sâu bướm gây hại mùa màng | Biến thái hoàn toàn có giai đoạn trung gian nhộng (ở côn trùng) hoặc biến đổi cấu trúc toàn diện (nòng nọc thành ếch). Biến thái không hoàn toàn không có nhộng, ấu trùng giống con trưởng thành và lớn lên qua nhiều lần lột xác. |
-| 4.2. Hormone động vật có xương sống và trục hạ đồi, tuyến yên, tuyến giáp | TH, VD, VDC | Tình huống bệnh lí bướu cổ thiếu iodine, trẻ chậm lớn trí tuệ kém, người khổng lồ, to đầu ngón, cắt tuyến giáp hoặc tiêm thyroxine cho nòng nọc | Thiếu iodine làm tuyến giáp không tổng hợp đủ thyroxine, mất liên hệ ngược âm lên tuyến yên khiến tuyến yên tăng tiết TSH kích thích tuyến giáp phì đại thành bướu cổ. Tiêm thyroxine sớm làm nòng nọc biến thành ếch tí hon nhanh hơn bình thường; cắt tuyến giáp làm nòng nọc mãi không biến thành ếch. Thiếu GH trẻ em gây lùn cân đối nhưng trí tuệ bình thường (khác thiếu thyroxine gây đần độn). |
-| 4.3. Điều hòa biến thái côn trùng bằng ecdysone và JH | VD, VDC | Đồ thị nồng độ ecdysone và JH theo các tuổi ấu trùng; thí nghiệm cắt bỏ thể allata (tuyến tiết JH) hoặc tiêm thêm JH tổng hợp vào sâu tuổi cuối | Ecdysone (tuyến trước ngực) kích thích lột xác. Khi nồng độ JH (thể allata) cao, ecdysone giúp sâu lột xác thành sâu tuổi lớn hơn. Khi JH giảm dưới ngưỡng, ecdysone biến sâu thành nhộng và nhộng thành bướm. Cắt bỏ thể allata ở sâu non làm sâu hóa nhộng sớm tạo bướm tí hon; phun thuốc chứa chất tương tự JH làm sâu mãi không hóa nhộng và chết (ứng dụng diệt sâu sinh học). |
+:::step-walkthrough
+::step{number="1" title="Đếm tuổi cây và giải thích vòng sáng tối"}
+Mỗi năm cây tạo một vòng gỗ mùa mưa (sáng màu do tế bào mạch gỗ lớn, vách mỏng khi sinh trưởng mạnh) và một vòng gỗ mùa khô (sẫm màu do tế bào nhỏ, vách dày khi sinh trưởng chậm). Đếm được 15 cặp vòng nghĩa là cây khoảng **15 tuổi**.
+::
+::step{number="2" title="Phân biệt vai trò gỗ lõi và gỗ dác"}
+Phần gỗ sáng màu bên ngoài là **gỗ dác**, chứa các mạch gỗ còn hoạt động để vận chuyển nước và ion khoáng từ rễ lên lá. Phần gỗ sẫm màu ở giữa là **gỗ lõi**, gồm các tế bào mạch đã già chết và lắng đọng nhựa, tanin nên không còn dẫn nước mà chỉ làm **trụ cột nâng đỡ** vững chắc cho thân cây.
+::
+:::
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+::spoiler{title="Tự kiểm tra nhanh: Tại sao cây tre và cây cau (Một lá mầm) mọc cao rất nhanh nhưng thân không thể phình to thành thân gỗ khổng lồ như cây đa?"}
+Cây Một lá mầm có mô phân sinh lóng giúp các đốt vươn dài rất nhanh, nhưng chúng **không có mô phân sinh bên** (tầng sinh mạch) nên không thực hiện được sinh trưởng thứ cấp để tăng đường kính thân qua nhiều năm như cây Hai lá mầm.
+::
 
-### Bài toán mẫu điển hình (Tổ hợp thí nghiệm quang chu kì phytochrome và biến thái côn trùng)
+#### Ví dụ 3 (Thử thách - Khó)
 
-Xét hai thí nghiệm thường xuất hiện trong Phần II Đúng/Sai của đề THPT 2025 và V-ACT.
+**Bài toán (So sánh thực nghiệm giải phẫu thực vật).** Có hai mẫu cây gỗ cùng 8 tuổi mọc ở hai khu rừng khác nhau: Cây A có các vòng năm rộng đều và phần gỗ dác rất dày; Cây B có năm thứ 4 và năm thứ 5 vòng năm cực hẹp sát nhau, đến năm thứ 6 lại rộng bình thường. Ngoài ra, một nhóm học sinh đo tốc độ vươn cao của mầm tre (Một lá mầm) thấy mầm cao thêm tới $20\text{ cm}$ chỉ trong 1 ngày, trong khi mầm cây bàng (Hai lá mầm) chỉ cao thêm $1\text{ cm}$ mỗi ngày. Hãy suy luận điều kiện khí hậu từng giai đoạn của Cây B và giải thích sự chênh lệch tốc độ vươn cao giữa tre và bàng từ góc độ mô phân sinh.
 
-**Thí nghiệm A (Quang chu kì).** Hai loài cây X (cây ngày ngắn có đêm tới hạn 10 giờ) và Y (cây ngày dài có đêm tới hạn 10 giờ) được đặt trong chu kì 24 giờ gồm 10 giờ sáng và 14 giờ tối liên tục. Tại giờ tối thứ 7 (giữa đêm), nhà nghiên cứu chiếu các tổ hợp chớp sáng ngắn 2 phút rồi theo dõi sự ra hoa sau 3 tuần.
-- Lô 1 (đối chứng). Không chiếu chớp sáng nào trong 14 giờ tối.
-- Lô 2. Chiếu 1 chớp sáng Đỏ (R, 660 nm).
-- Lô 3. Chiếu liên tiếp R rồi ngay sau đó chiếu Đỏ xa (FR, 730 nm).
-- Lô 4. Chiếu liên tiếp R, FR, R, FR, R.
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đọc lịch sử sinh trưởng từ mô phân sinh và vòng năm"}
+- **Ở Cây B:** Độ dày vòng năm phản ánh cường độ hoạt động của tầng sinh mạch theo nguồn nước và dinh dưỡng từng năm. Hai vòng năm thứ 4 và thứ 5 cực hẹp chứng tỏ trong 2 năm đó cây gặp **hạn hán kéo dài hoặc điều kiện bất lợi nghiêm trọng** làm tầng sinh mạch phân chia rất ít; sang năm thứ 6 mưa thuận gió hòa trở lại nên vòng năm rộng bình thường.
+- **Ở mầm tre vs mầm bàng:** Cây bàng chỉ kéo dài nhờ một vùng mô phân sinh đỉnh ở ngọn. Còn cây tre (họ Hòa thảo, Một lá mầm) ngoài mô phân sinh đỉnh còn sở hữu **nhiều vùng mô phân sinh lóng nằm đồng thời ở gốc của hàng chục đốt thân**, tất cả cùng phân chia và giãn dài song song một lúc nên tổng chiều cao tăng vọt gấp nhiều lần.
+::
+::method-tab{title="Góc nhìn 2: Kiểm chứng bằng bản đồ vị trí 3 mô phân sinh"}
+Khi gặp bài so sánh sinh trưởng thực vật, em chỉ cần kiểm tra đúng 3 vị trí:
+1. Đầu ngọn và đầu rễ: **Mô phân sinh đỉnh** (có ở cả hai lớp, tăng chiều dài).
+2. Gốc các lóng thân: **Mô phân sinh lóng** (đặc sản của Một lá mầm họ Hòa thảo, tăng chiều dài siêu tốc).
+3. Vòng trụ thân: **Mô phân sinh bên** (chỉ có ở Hai lá mầm, tạo gỗ dác/gỗ lõi và vòng năm đo tuổi + lịch sử khí hậu).
+::
+:::
 
-**Thí nghiệm B (Nội tiết côn trùng).** Ba nhóm sâu tằm tuổi 2 được xử lí khác nhau gồm nhóm I cắt bỏ thể allata (cơ quan tiết JH), nhóm II cắt bỏ tuyến trước ngực (cơ quan tiết ecdysone), và nhóm III tiêm dung dịch JH ngoại sinh liều cao liên tục mỗi ngày.
+::::
 
-### So sánh ba hướng tiếp cận
+::::problem-type-tab{title="Dạng 2: Hormone thực vật và cân bằng tỉ lệ hormone" badge="3 ví dụ"}
 
-#### Cách 1. Suy luận cơ chế sinh lí chuẩn (Chuyển hóa phân tử sắc tố và hormone)
+### Hiểu gốc vấn đề
 
-1. Ở Thí nghiệm A, trong ánh sáng ban ngày có nhiều ánh sáng đỏ nên sắc tố phytochrome tích lũy chủ yếu ở dạng hoạt động sinh học $P_{fr}$. Vào ban đêm, $P_{fr}$ tự chuyển hóa chậm dần về dạng không hoạt động $P_r$. Ở Lô 1, đêm tối kéo dài 14 giờ (lớn hơn đêm tới hạn 10 giờ) nên lượng $P_{fr}$ giảm xuống rất thấp; điều này kích thích cây ngày ngắn X ra hoa và ngăn cây ngày dài Y ra hoa.
-2. Ở Lô 2, chớp sáng Đỏ (660 nm) giữa đêm chuyển ngay $P_r \to P_{fr}$, đặt lại đồng hồ đếm bóng tối về 0 khiến 14 giờ tối bị cắt thành hai đoạn tối ngắn 7 giờ (nhỏ hơn 10 giờ). Vì đêm liên tục không đủ 10 giờ nên cây X không ra hoa, còn cây Y ra hoa.
-3. Ở Lô 3, chớp Đỏ xa (730 nm) chiếu ngay sau R lập tức chuyển ngược $P_{fr} \to P_r$, xóa bỏ hiệu ứng cắt đêm của chớp R nên đêm vẫn tính là liên tục 14 giờ. Kết quả Lô 3 giống hệt Lô 1 (X ra hoa, Y không ra hoa).
-4. Ở Lô 4, chuỗi R, FR, R, FR, R kết thúc bằng chớp R nên trạng thái cuối cùng của sắc tố là $P_{fr}$, đêm bị cắt đôi. Kết quả Lô 4 giống Lô 2 (X không ra hoa, Y ra hoa).
-5. Ở Thí nghiệm B, nhóm I bị cắt thể allata nên JH tụt về 0 ngay từ tuổi 2; lần tiết ecdysone kế tiếp lập tức biến sâu tuổi 2 thành nhộng sớm và nở ra con ngài tí hon. Nhóm II mất tuyến trước ngực nên không có ecdysone kích thích lột xác, sâu dừng phát triển ở tuổi 2 rồi chết. Nhóm III luôn có JH ở nồng độ cao nên mỗi khi có ecdysone, sâu chỉ lột xác thành sâu khổng lồ qua các tuổi thừa mà không thể hóa nhộng.
+Đừng cố học thuộc rời rạc tác dụng của 5 hormone thực vật. Hãy chia chúng thành hai phe đối lập và nhớ **hai tỉ lệ vàng**:
 
-- Khi nào dùng. Dùng cho các câu hỏi yêu cầu giải thích cơ chế chuyển đổi $P_r \leftrightarrow P_{fr}$ hoặc cơ chế tương tác hai hormone ở Phần II Đúng/Sai.
-- Ưu điểm. Giải thích trọn vẹn cả tình huống thay đổi thứ tự bước sóng lẫn câu hỏi mở rộng về đột biến mất thụ thể phytochrome.
-- Giới hạn dễ sai. Nếu chớp R và chớp FR cách nhau quá xa (ví dụ cách nhau 3 giờ thay vì chiếu ngay liền kề), hiệu ứng sinh lí của $P_{fr}$ đã kịp kích hoạt gen ra hoa nên chớp FR sau đó không đảo ngược được nữa. Cần đọc kỹ khoảng cách thời gian giữa hai chớp sáng trong đề.
+- **Phe kích thích (Xây dựng và trẻ hóa):**
+  1. **Auxin (IAA):** Sinh ra ở đỉnh ngọn, kích thích tế bào giãn dài, kích thích ra rễ cành giâm, giữ quả không rụng, và gây **ưu thế đỉnh** (khi ở đỉnh quá nhiều dồn xuống sẽ ức chế chồi bên mọc nhánh).
+  2. **Gibberellin (GA):** Kích thích tăng chiều cao thân/lóng cực mạnh, phá ngủ cho hạt và củ (bằng cách bật tổng hợp enzyme amylase phân giải tinh bột nuôi phôi), kích thích tạo quả không hạt.
+  3. **Cytokinin:** Sinh ra chủ yếu ở rễ đưa lên, kích thích phân chia tế bào, bật chồi bên (đối kháng với ưu thế đỉnh của auxin) và giữ lá xanh tươi lâu (làm chậm già hóa).
+- **Phe ức chế (Chín, ngủ và rụng):**
+  4. **Abscisic acid (ABA):** Hormone "phanh khẩn cấp" giúp hạt ngủ nghỉ chờ qua mùa khô, và khi cây thiếu nước lập tức kích thích bơm $K^+$ ra để **đóng khí khổng**.
+  5. **Ethylene:** Hormone duy nhất ở **thể khí**, thúc quả chín nhanh và kích thích rụng lá, rụng quả già.
+- **Hai tỉ lệ vàng quyết định số phận mô:**
+  * Trong nuôi cấy mô: **Nhiều Auxin hơn Cytokinin $\rightarrow$ ra rễ**; **nhiều Cytokinin hơn Auxin $\rightarrow$ ra chồi**; cân bằng thì giữ dạng mô sẹo. (Mẹo nhớ nhanh: *Auxin âm xuống đất mọc rễ, Cytokinin cao vút mọc chồi*).
+  * Trong hạt: **Tỉ lệ GA / ABA cao $\rightarrow$ hạt nảy mầm**; **ABA cao hơn GA $\rightarrow$ hạt tiếp tục ngủ nghỉ**.
 
-#### Cách 2. Quy tắc "Đêm liên tục dài nhất và chớp cuối cùng"
+#### Ví dụ 1 (Khởi động - Dễ)
 
-1. Đổi tên tư duy ngay khi đọc đề. Thay "cây ngày ngắn" bằng "cây cần đêm dài ($\ge 10\text{ h}$)" và "cây ngày dài" bằng "cây cần đêm ngắn ($< 10\text{ h}$)".
-2. Với mọi chuỗi chớp sáng R/FR chiếu liền kề nhau, gạch bỏ toàn bộ các chớp đứng trước, chỉ giữ đúng chớp CUỐI CÙNG. Nếu chớp cuối là R thì gạch một đường cắt đôi thanh tối; nếu chớp cuối là FR thì không cắt thanh tối.
-3. Đo đoạn tối liên tục dài nhất sau khi cắt rồi so với mốc 10 giờ. Lô 1 và Lô 3 có đoạn tối dài nhất 14 giờ ($\ge 10\text{ h}$) nên X ra hoa, Y không ra hoa. Lô 2 và Lô 4 có đoạn tối dài nhất 7 giờ ($< 10\text{ h}$) nên Y ra hoa, X không ra hoa.
-4. Với biến thái côn trùng, nhớ bảng chân lí 2 biến gồm "Có ecdysone mới lột xác được" và "JH cao = giữ dạng sâu, JH thấp = hóa nhộng". Tra bảng 2 giây ra ngay kết quả cả 3 nhóm I, II, III.
+**Bài toán.** Người làm vườn thường thực hiện ba thao tác sau: (1) Bấm ngọn cây cà phê, cây chè khi cây đạt độ cao vừa phải; (2) Nhúng cành giâm hoa hồng vào dung dịch chứa hormone X trước khi cắm xuống đất ẩm; (3) Đặt vài quả chuối chín vào thùng chuối xanh đậy kín để cả thùng mau chín vàng đều. Hãy gọi tên các hormone thực vật liên quan trực tiếp đến từng thao tác trên.
 
-- Khi nào dùng. Dùng để chốt đáp án cực nhanh trong bài thi trắc nghiệm tốc độ cao (Phần I, HSA, TSA).
-- Ưu điểm. Miễn nhiễm hoàn toàn trước bẫy tên gọi "ngày ngắn / ngày dài" và chuỗi chớp sáng dài tới 7 hoặc 9 lần R-FR-R-FR.
-- Giới hạn dễ sai. Nếu đề chiếu chớp R lệch sát về đầu đêm (ví dụ giờ tối thứ 2 trên tổng 14 giờ tối), hai đoạn sau khi cắt là 2 giờ và 12 giờ; đoạn tối liên tục dài nhất vẫn là 12 giờ ($\ge 10\text{ h}$) nên cây ngày ngắn X VẪN RA HOA. Không được mặc định hễ chiếu chớp R ở bất kỳ lúc nào trong đêm là cây ngày ngắn mất hoa, bắt buộc phải đo đoạn tối liên tục dài nhất!
+:::step-walkthrough
+::step{number="1" title="Phân tích thao tác bấm ngọn (1) và giâm cành (2)"}
+- Bấm ngọn là loại bỏ nguồn sản sinh **Auxin** ở đỉnh ngọn đang ức chế chồi bên, giúp **Cytokinin** từ rễ đưa lên kích thích các chồi nách bật ra tạo tán sum suê.
+- Nhúng cành giâm vào hormone X để kích thích mọc rễ nhanh: X chính là **Auxin** (hoặc auxin tổng hợp).
+::
+::step{number="2" title="Phân tích thao tác ủ chuối chín cùng chuối xanh (3)"}
+Quả chuối chín giải phóng lượng lớn khí **Ethylene** (hormone thực vật duy nhất ở thể khí). Khi đậy kín, khí ethylene khuếch tán kích thích toàn bộ chuối xanh còn lại tăng hô hấp và chín đồng loạt.
+::
+:::
 
-#### Cách 3. Mô hình bảng trạng thái nhị phân và kiểm chứng phản hồi ngược nội tiết
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-1. Biểu diễn điều kiện ra hoa dưới dạng biểu thức logic với $D_{\max}$ là độ dài đoạn tối liên tục dài nhất (sau khi trừ các vị trí bị chớp kết thúc bằng R cắt qua) và $D_c$ là đêm tới hạn. Cây ngày ngắn ra hoa khi $D_{\max} \ge D_c$; cây ngày dài ra hoa khi $D_{\max} < D_c$. Kiểm chứng ngay trường hợp chiếu R ở giờ tối thứ 2 sẽ cho $D_{\max} = \max(2, 12) = 12 \ge 10$, tránh sập bẫy của Cách 2 khi áp dụng máy móc.
-2. Với bài toán trục nội tiết tuyến giáp (Hạ đồi tiết TRH, Tuyến yên tiết TSH, Tuyến giáp tiết Thyroxine), lập bảng 3 cột `TRH`, `TSH`, `Thyroxine` cho từng bệnh lí. Nếu nguyên nhân tại tuyến đích (thiếu iodine hoặc suy tuyến giáp nguyên phát) thì `Thyroxine` giảm làm mất ức chế ngược nên `TRH` và `TSH` đều TĂNG (gây bướu cổ). Nếu nguyên nhân tại u tuyến yên tăng tiết thì cả `TSH` và `Thyroxine` đều TĂNG còn `TRH` giảm. Nếu tiêm `Thyroxine` ngoại sinh liều cao thì `TRH` và `TSH` đều GIẢM mạnh làm tuyến giáp teo lại.
+**Bài toán.** Trong phòng thí nghiệm nuôi cấy mô thực vật, một kỹ thuật viên chia các khối mô sẹo đồng đều vào 4 ống nghiệm chứa môi trường dinh dưỡng cơ bản giống nhau, chỉ thay đổi nồng độ Auxin và Cytokinin như sau:
+- Ống 1: $2{,}0\text{ mg/L}$ Auxin + $0{,}02\text{ mg/L}$ Cytokinin.
+- Ống 2: $0{,}02\text{ mg/L}$ Auxin + $2{,}0\text{ mg/L}$ Cytokinin.
+- Ống 3: $1{,}0\text{ mg/L}$ Auxin + $1{,}0\text{ mg/L}$ Cytokinin.
+- Ống 4: Không bổ sung hormone nào.
+Hãy dự đoán hình thái phát triển của khối mô sẹo ở từng ống nghiệm.
 
-- Khi nào dùng. Dùng cho các bài tập bảng xét nghiệm hormone nội tiết (so sánh 4 bệnh nhân có nồng độ TRH, TSH, Thyroxine cao/thấp khác nhau) và bài quang chu kì có chớp sáng lệch tâm.
-- Ưu điểm. Cho kết quả logic tuyệt đối, không bị cảm tính đánh lừa.
-- Giới hạn dễ sai. Ở một số bệnh tự miễn như Basedow (Graves), kháng thể tự sinh bắt chước TSH kích thích thẳng tuyến giáp làm `Thyroxine` tăng rất cao và ức chế ngược làm `TSH` tụt xuống gần 0 dù tuyến giáp vẫn phì đại. Cần chú ý phân biệt với bướu cổ do thiếu iodine (TSH tăng cao, Thyroxine thấp).
+:::step-walkthrough
+::step{number="1" title="So sánh tỉ lệ Auxin/Cytokinin ở từng ống"}
+- Ống 1 có tỉ lệ Auxin/Cytokinin rất cao ($2{,}0 / 0{,}02 = 100$) $\rightarrow$ kích thích mạnh **ra rễ**.
+- Ống 2 có tỉ lệ Auxin/Cytokinin rất thấp ($0{,}02 / 2{,}0 = 0{,}01$) $\rightarrow$ kích thích mạnh **ra chồi**.
+::
+::step{number="2" title="Xác định trạng thái Ống 3 và Ống 4"}
+- Ống 3 có nồng độ hai hormone cân bằng ($1 : 1$) $\rightarrow$ tế bào tiếp tục phân chia thành khối **mô sẹo (callus) chưa phân hóa**.
+- Ống 4 thiếu cả hai hormone điều phối phân chia và phân hóa $\rightarrow$ mô sẹo ngừng sinh trưởng hoặc chết dần.
+::
+:::
 
-## 4. Các bẫy đề thi kinh điển
+::spoiler{title="Tự kiểm tra nhanh: Khi chuyển cây con vừa bật chồi ở Ống 2 sang bước tiếp theo để thành cây hoàn chỉnh đem trồng, cần chuyển sang môi trường giống ống nào?"}
+Cần chuyển các chồi non sang môi trường có tỉ lệ Auxin cao hơn Cytokinin (giống Ống 1) để kích thích ra rễ tạo thành cây con hoàn chỉnh có đủ cả chồi và rễ.
+::
 
-| STT | Bẫy đề thi | Nhận định sai phổ biến của học sinh | Sự thật sinh học chính xác |
-| --- | --- | --- | --- |
-| 1 | Nhầm bản chất cây ngày ngắn và cây ngày dài (Phần II Đúng/Sai) | Cho rằng yếu tố quyết định cây ra hoa là độ dài thời gian chiếu sáng ban ngày | Yếu tố quyết định là độ dài thời gian tối liên tục ban đêm (đêm tới hạn). Một cây ngày ngắn trồng trong chu kì 16 giờ sáng và 14 giờ tối (tổng 30 giờ) vẫn ra hoa nếu đêm liên tục vượt quá đêm tới hạn. |
-| 2 | Bẫy vị trí chớp sáng đỏ cắt đêm không nằm giữa đêm | Cứ thấy xuất hiện chớp sáng Đỏ R trong đêm là kết luận ngay cây ngày ngắn không ra hoa | Phải tính độ dài đoạn tối liên tục dài nhất còn lại sau chớp R. Nếu đêm dài 14 giờ, đêm tới hạn 10 giờ và chớp R chiếu ở phút thứ 30 của đêm thì đoạn tối còn lại vẫn dài 13,5 giờ (lớn hơn 10 giờ), nên cây ngày ngắn vẫn ra hoa. |
-| 3 | Bẫy chiếc đinh đóng trên thân cây gỗ lâu năm | Nghĩ rằng sau 10 năm cây cao thêm 5 mét thì chiếc đinh đóng ở thân cũng dâng lên theo đúng 5 mét | Mô phân sinh đỉnh chỉ làm cây cao thêm ở ngọn; phần thân phía dưới chỉ tăng đường kính nhờ mô phân sinh bên. Độ cao của chiếc đinh so với mặt đất gần như không đổi. |
-| 4 | Nhầm thiếu GH với thiếu Thyroxine ở trẻ em | Đánh đồng cả hai trường hợp đều gây bệnh lùn kèm đần độn trí tuệ kém | Thiếu GH ở trẻ em gây người lùn cân đối nhưng trí tuệ phát triển bình thường. Thiếu Thyroxine ở trẻ em gây chậm lớn, mất cân đối và chậm phát triển trí tuệ nghiêm trọng (đần độn) vì thyroxine rất cần cho sự phát triển hệ thần kinh trung ương. |
-| 5 | Bẫy vai trò của hormone JH trong biến thái sâu bướm | Nghĩ rằng JH là hormone kích thích sâu biến thành nhộng và bướm | Ngược lại, JH (juvenile hormone) ức chế quá trình biến thái thành nhộng để giữ trạng thái ấu trùng (sâu). Chỉ khi nồng độ JH giảm xuống thấp, ecdysone mới thúc đẩy sâu hóa nhộng và hóa bướm. |
-| 6 | Nhầm nguyên nhân bướu cổ thiếu iodine | Cho rằng thiếu iodine nên tuyến giáp tiết ít đi và tự teo nhỏ lại | Thiếu iodine khiến tuyến giáp không tổng hợp đủ thyroxine, làm mất phản hồi ngược âm lên tuyến yên. Tuyến yên tăng tiết lượng lớn TSH kích thích tuyến giáp liên tục làm tuyến giáp phì đại thành bướu cổ. |
-| 7 | Bẫy tỉ lệ Auxin/Cytokinin trong nuôi cấy mô thực vật | Nhớ ngược rằng nhiều Cytokinin sẽ kích thích ra rễ và nhiều Auxin kích thích ra chồi | Tỉ lệ Auxin cao hơn Cytokinin kích thích tạo rễ; tỉ lệ Cytokinin cao hơn Auxin kích thích tạo chồi. Mẹo nhớ là "Auxin âm sâu dưới đất (rễ), Cytokinin cất cánh trên cao (chồi)". |
+#### Ví dụ 3 (Thử thách - Khó)
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+**Bài toán (Đọc đồ thị logarit độ nhạy cảm Auxin chuẩn TSA và THPT 2025).** Trên đồ thị biểu diễn ảnh hưởng của nồng độ Auxin ($\log[\text{IAA}]$ từ $10^{-11}\text{ M}$ đến $10^{-3}\text{ M}$) lên sinh trưởng của ba cơ quan là Rễ, Chồi bên và Thân:
+- Đường Rễ đạt đỉnh kích thích ở khoảng $10^{-10}\text{ M}$, cắt xuống vùng ức chế (dưới $0\%$) ngay từ $10^{-9}\text{ M}$.
+- Đường Chồi bên đạt đỉnh kích thích ở khoảng $10^{-8}\text{ M}$, bắt đầu bị ức chế từ $10^{-7}\text{ M}$ trở lên.
+- Đường Thân đạt đỉnh kích thích cực đại ở $10^{-5}\text{ M}$, đến $10^{-3}\text{ M}$ mới rơi vào vùng ức chế.
+Nếu một vùng mô cây đang duy trì nồng độ IAA là $10^{-5}\text{ M}$, hãy mô tả trạng thái sinh trưởng của cả ba cơ quan (Thân, Chồi bên, Rễ) tại nồng độ này, và giải thích vì sao ngay sau khi bấm ngọn, chồi bên ở gần vết cắt nhất lại bật mầm mạnh hơn các chồi bên sát gốc.
 
-1. **Tách đôi chương thành hai bản đồ trực quan song song (Thực vật và Động vật) cùng quy tụ về khái niệm "Điều hòa bằng tỉ lệ và phản hồi ngược".** Giúp học sinh nhìn ra điểm chung sâu xa giữa tỉ lệ Auxin/Cytokinin, tỉ lệ $P_{fr}/P_r$, tỉ lệ JH/Ecdysone và trục phản hồi ngược TRH/TSH/Thyroxine.
-2. **Dùng biểu diễn thanh ngang 24 giờ cho mọi bài toán quang chu kì.** Không mô tả thí nghiệm cắt đêm chỉ bằng lời văn khó tưởng tượng. Luôn đặt trực diện các thanh ngày/đêm xếp chồng theo chiều dọc với đường kẻ thẳng đánh dấu mốc đêm tới hạn (ví dụ vạch đứng 10 giờ tối).
-3. **Trình bày 5 hormone thực vật bằng ma trận "Cơ quan đích vs Tác động" kèm đồ thị logarit của Auxin.** Thay vì học vẹt danh sách dài cho từng hormone, đặt ma trận 5 hàng (IAA, GA, Cytokinin, ABA, Ethylene) cắt với 5 cột (Đỉnh và thân, Chồi bên, Rễ, Hạt và chồi ngủ, Quả và lá) để nhìn ngay các cặp đối kháng.
-4. **Dùng bảng xét nghiệm nội tiết 3 cột (TRH, TSH, Thyroxine) cho phần động vật.** Rèn học sinh cách đọc nhanh dấu mũi tên tăng/giảm của 3 hormone để chẩn đoán vị trí tổn thương (tại vùng dưới đồi, tại tuyến yên hay tại tuyến giáp) giống chuẩn bài tập y sinh hiện đại.
-5. **Lồng ghép bảng so sánh nhanh biến thái hoàn toàn và không hoàn toàn gắn với quản lí sâu hại.** Chỉ rõ tại sao tiêu diệt sâu bướm phá hoại mùa màng hiệu quả nhất bằng cách đánh vào giai đoạn sâu non ăn lá hoặc dùng bẫy pheromone ngăn bướm trưởng thành giao phối.
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đọc thẳng đồ thị thang logarit và gradient hormone"}
+- Chú ý trục hoành lũy thừa âm: $10^{-5}\text{ M}$ **lớn hơn gấp hàng nghìn lần** so với $10^{-8}\text{ M}$ và $10^{-10}\text{ M}$. Tại mốc $10^{-5}\text{ M}$:
+  + **Thân** đang ở đúng đỉnh kích thích mạnh nhất (sinh trưởng chiều dài tối đa).
+  + **Chồi bên** và **Rễ** đều đã vượt xa ngưỡng $0\%$ của chúng nên rơi sâu vào **vùng ức chế mạnh** (giải thích hoàn hảo hiện tượng ưu thế đỉnh: lượng IAA từ đỉnh chồi dồn xuống thân làm thân vươn cao nhưng khóa chặt chồi bên không mọc được).
+- Khi ta bấm ngọn, nguồn IAA từ đỉnh bị cắt mất làm nồng độ IAA ngay dưới vết cắt giảm tụt xuống nhanh chóng về vùng $10^{-8}\text{ M}$, giải phóng chồi bên trên cùng thoát khỏi sự ức chế đầu tiên; đồng thời Cytokinin từ rễ đưa lên kích thích chồi này bật mầm mạnh.
+::
+::method-tab{title="Góc nhìn 2: Kiểm tra nhanh thứ tự ngưỡng nhạy cảm và bẫy số mũ âm"}
+Để không bao giờ đọc ngược trục hoành logarit trên đồ thị Auxin:
+1. Luôn đổi thầm trong đầu: $10^{-5} = 0{,}00001$ lớn hơn hẳn $10^{-9} = 0{,}000000001$ (số mũ càng gần $0$ thì nồng độ càng đậm đặc).
+2. Thứ tự độ nhạy cảm giảm dần từ trái sang phải luôn là **Rễ $\rightarrow$ Chồi bên $\rightarrow$ Thân** (Rễ cực nhạy nên vừa tăng nồng độ chút xíu đã bị quá liều ức chế; Thân lì đòn nhất nên chịu được nồng độ cao nhất).
+::
+:::
 
-## 6. Các khối Markdown Render cần hỗ trợ
+::::
 
-### Những khối đã có sẵn trong Ahademy và giới hạn thực tế
+::::problem-type-tab{title="Dạng 3: Quang chu kì, phytochrome và thí nghiệm cắt đêm" badge="3 ví dụ"}
 
-- **Bảng GFM và Alert Callouts (`ComarkMarkdownRenderer.tsx`).** Trình bày gọn bảng so sánh 3 loại mô phân sinh, bảng 5 hormone thực vật, bảng so sánh 3 kiểu phát triển ở động vật và bảng xét nghiệm nội tiết TRH/TSH/Thyroxine.
-- **`chem-2d` (`stem-blocks.ts`).** Hiển thị tốt công thức phân tử của IAA (auxin), ethylene ($C_2H_4$), ABA và thyroxine.
-- **`LogicTileSorterManipulative` (`interactive-lab.ts`).** Rất phù hợp để học sinh kéo thả phân loại loài động vật theo 3 kiểu phát triển hoặc phân loại tác động của 5 hormone thực vật vào đúng nhóm kích thích/ức chế.
-- **Giới hạn của `bio-diagram`, `math-2d` và `ParameterSandboxManipulative`.** `bio-diagram` không có mũi tên đầu tù (`--|`) biểu diễn ức chế ngược âm trong trục Hạ đồi, Tuyến yên, Tuyến giáp và không vẽ được vòng đời biến thái 4 giai đoạn khép kín (Trứng, Sâu, Nhộng, Bướm). `math-2d` không hỗ trợ trục hoành thang logarit ($10^{-11}$ đến $10^{-3}\text{ M}$) kèm đường ngang mức 0 tách vùng kích thích/ức chế cho đồ thị độ nhạy cảm auxin. `ParameterSandboxManipulative` bị khóa hàm tuyến tính nên không mô phỏng được công tắc ngưỡng đêm tới hạn của phytochrome hay ngưỡng nồng độ JH quyết định hóa nhộng.
+### Hiểu gốc vấn đề
 
-### Những khối cần xây mới hoặc nâng cấp
+Đây là dạng bài rất hay xuất hiện trong Phần II Đúng/Sai vì cực dễ đánh lừa bằng tên gọi. Bí mật lớn nhất em cần nhớ: **Cái tên "cây ngày ngắn" và "cây ngày dài" chỉ là tên gọi lịch sử, thực chất cây hoàn toàn không đếm độ dài ban ngày mà đếm ĐỘ DÀI ĐÊM TỐI LIÊN TỤC so với đêm tới hạn ($D_c$)**.
+
+- **Cây ngày ngắn = Cây cần ĐÊM DÀI** (ra hoa khi đoạn tối liên tục $\ge D_c$). Ví dụ: hoa cúc, trạng nguyên, mía.
+- **Cây ngày dài = Cây cần ĐÊM NGẮN** (ra hoa khi đoạn tối liên tục $< D_c$). Ví dụ: thanh long, lúa mì, cải bó xôi.
+- **Công tắc đồng hồ phytochrome ($P_r \leftrightarrow P_{fr}$):**
+  * Ánh sáng ban ngày và **chớp sáng Đỏ (R, $660\text{ nm}$)** chuyển sắc tố sang dạng hoạt động **$P_{fr}$**, làm **đặt lại đồng hồ đếm bóng tối về 0** (tức cắt đôi đêm tối).
+  * Chớp sáng **Đỏ xa (FR, $730\text{ nm}$)** chiếu ngay sau đó lập tức lật ngược **$P_{fr} \rightarrow P_r$**, xóa bỏ hiệu ứng cắt đêm của chớp R.
+  * Vì vậy, nếu chiếu liên tiếp một chuỗi chớp sáng sát nhau (ví dụ `R -> FR -> R -> FR -> R`), toàn bộ các chớp trước đều bị chớp sau ghi đè, **kết quả chỉ phụ thuộc vào CHỚP SÁNG CUỐI CÙNG**: kết thúc bằng **R** thì đêm bị cắt tại vị trí đó; kết thúc bằng **FR** thì đêm vẫn liền mạch như chưa có chuyện gì xảy ra.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Một loài cây hoa cúc là cây ngày ngắn có đêm tới hạn là $11$ giờ. Người trồng cây thử nghiệm ở hai nhà kính đều có tổng chu kì $24$ giờ:
+- Nhà kính 1: $14$ giờ sáng và $10$ giờ tối liên tục.
+- Nhà kính 2: $10$ giờ sáng và $14$ giờ tối liên tục.
+Ở nhà kính nào cây hoa cúc sẽ ra hoa? Nếu muốn giữ cho hoa cúc ở Nhà kính 2 không nở sớm để nuôi thân cao chờ bán đúng dịp Tết, người trồng cần làm gì vào ban đêm?
+
+:::step-walkthrough
+::step{number="1" title="Đổi sang điều kiện độ dài đêm tối liên tục"}
+Hoa cúc là cây ngày ngắn $\Rightarrow$ thực chất là cây **cần đêm tối liên tục $\ge 11$ giờ**.
+- Nhà kính 1 có đêm dài $10$ giờ ($< 11$ giờ) $\rightarrow$ **không ra hoa**.
+- Nhà kính 2 có đêm dài $14$ giờ ($\ge 11$ giờ) $\rightarrow$ **ra hoa**.
+::
+::step{number="2" title="Cách ngăn hoa cúc ra hoa ở Nhà kính 2"}
+Để ngăn cây ra hoa mà vẫn tiết kiệm điện nhất, chỉ cần **thắp đèn ngắt quãng giữa đêm** (cắt đêm $14$ giờ thành hai đoạn $7$ giờ và $7$ giờ, cả hai đều nhỏ hơn $11$ giờ). Khi gần Tết muốn cây ra hoa đồng loạt thì tắt đèn đêm đi.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Xét một cây ngày ngắn X và một cây ngày dài Y đều có đêm tới hạn là $10$ giờ, cùng trồng trong điều kiện $10$ giờ sáng và $14$ giờ tối liên tục mỗi ngày. Ở đúng giữa đêm (giờ tối thứ 7), người ta chiếu tổ hợp các chớp sáng ngắn liền kề nhau:
+- Lô 1: Không chiếu gì.
+- Lô 2: Chiếu 1 chớp sáng Đỏ (R, $660\text{ nm}$).
+- Lô 3: Chiếu R rồi ngay sau đó chiếu Đỏ xa (FR, $730\text{ nm}$).
+- Lô 4: Chiếu liên tiếp R, FR, R, FR, R.
+Dự đoán sự ra hoa của cây X và cây Y ở cả 4 lô thí nghiệm.
+
+:::step-walkthrough
+::step{number="1" title="Xác định trạng thái sắc tố sau chớp cuối cùng và độ dài đêm liên tục"}
+- Lô 1 (không chiếu) và Lô 3 (kết thúc bằng FR $\rightarrow$ chuyển về $P_r$, không cắt đêm): đêm tối liên tục vẫn giữ nguyên **$14$ giờ** ($\ge 10$ giờ).
+- Lô 2 (chiếu R) và Lô 4 (chuỗi kết thúc bằng R $\rightarrow$ chuyển sang $P_{fr}$, cắt đêm tại giờ thứ 7): đêm tối bị chia thành hai đoạn **$7$ giờ** ($< 10$ giờ).
+::
+::step{number="2" title="Kết luận ra hoa cho từng cây"}
+- Ở Lô 1 và Lô 3 (đêm $14$ giờ $\ge 10$ giờ): Cây cần đêm dài **X ra hoa**, cây Y không ra hoa.
+- Ở Lô 2 và Lô 4 (đêm dài nhất $7$ giờ $< 10$ giờ): Cây cần đêm ngắn **Y ra hoa**, cây X không ra hoa.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao trên thanh quang chu kì, việc ghi nhận 'thời gian tối liên tục dài nhất' lại quan trọng hơn việc đếm xem có chớp R hay không?"}
+Giả sử vẫn là cây X (đêm tới hạn $10$ giờ) và đêm dài $14$ giờ, nhưng người ta chiếu chớp R vào **giờ tối thứ 2** (rất lệch về đầu đêm). Lúc này hai đoạn tối sau khi cắt có độ dài là $2$ giờ và $12$ giờ. Vì đoạn tối liên tục dài nhất còn lại vẫn là $12$ giờ ($\ge 10$ giờ), cây ngày ngắn X **vẫn ra hoa bình thường** chứ không bị mất hoa!
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Tổng hợp bẫy quang chu kì chuẩn THPT 2025 Phần II và III).** Một loài cây ngày ngắn Z có đêm tới hạn đúng $9$ giờ. Các nhà khoa học bố trí $5$ chế độ chiếu sáng khác nhau trong chu kì $24$ giờ (mỗi chớp sáng kéo dài 3 phút không đáng kể vào phép cộng giờ):
+- Chế độ 1: $16$ giờ sáng, $8$ giờ tối.
+- Chế độ 2: $12$ giờ sáng, $12$ giờ tối, chiếu chớp R ở giờ tối thứ 6.
+- Chế độ 3: $12$ giờ sáng, $12$ giờ tối, chiếu chớp R ở giờ tối thứ 2.
+- Chế độ 4: $12$ giờ sáng, $12$ giờ tối, chiếu R rồi FR ở giờ tối thứ 6.
+- Chế độ 5: $12$ giờ sáng, $12$ giờ tối, chiếu R ở giờ tối thứ 6, đợi $3$ giờ sau (tức giờ tối thứ 9) mới chiếu chớp FR.
+Trong 5 chế độ trên, có bao nhiêu chế độ làm cây Z ra hoa? Giải thích kĩ trường hợp Chế độ 3 và Chế độ 5.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính $D_{\max}$ và kiểm tra giới hạn đảo ngược của phytochrome"}
+Gọi $D_{\max}$ là độ dài đoạn tối liên tục dài nhất không bị chớp kết thúc bằng R cắt qua. Cây ngày ngắn Z ra hoa khi $D_{\max} \ge 9$ giờ:
+- **Chế độ 1:** $D_{\max} = 8 < 9$ $\rightarrow$ Không ra hoa.
+- **Chế độ 2:** Chớp R ở giờ thứ 6 chia đêm thành $6$ giờ và $6$ giờ $\Rightarrow D_{\max} = 6 < 9$ $\rightarrow$ Không ra hoa.
+- **Chế độ 3:** Chớp R lệch ở giờ thứ 2 chia đêm thành $2$ giờ và $10$ giờ $\Rightarrow D_{\max} = \max(2; 10) = 10 \ge 9$ $\rightarrow$ **Ra hoa**.
+- **Chế độ 4:** Chớp FR chiếu ngay sau R đảo ngược kịp thời $P_{fr} \to P_r$, đêm giữ nguyên $D_{\max} = 12 \ge 9$ $\rightarrow$ **Ra hoa**.
+- **Chế độ 5:** Chớp FR chiếu quá trễ (cách chớp R tới $3$ giờ). Trong 3 giờ đó, $P_{fr}$ đã kịp truyền tín hiệu sinh lí ức chế gene ra hoa của cây ngày ngắn rồi, nên chớp FR chiếu muộn không thể cứu vãn được; đồng thời hai đoạn tối lớn nhất cũng chỉ là $6$ giờ và $3$ giờ ($< 9$) $\rightarrow$ Không ra hoa.
+Vậy có **2 chế độ** làm cây Z ra hoa (Chế độ 3 và Chế độ 4).
+::
+::method-tab{title="Góc nhìn 2: Bộ lọc kiểm tra 3 bước chống sai sót"}
+Khi gặp bài thí nghiệm quang chu kì nhiều lô, em lọc nhanh đúng 3 bước:
+1. Quy đổi mục tiêu: Cây ngày ngắn $\rightarrow$ tìm $D_{\max} \ge D_c$; Cây ngày dài $\rightarrow$ tìm $D_{\max} < D_c$.
+2. Xét từng chớp sáng: chỉ khi R và FR chiếu **liền kề nhau** mới dùng quy tắc "lấy chớp cuối cùng"; nếu R và FR cách nhau hàng giờ thì chớp R đã có hiệu lực cắt đêm tại thời điểm chiếu R.
+3. Luôn lấy $\max$ của các khoảng tối sau khi cắt để so sánh với $D_c$, tuyệt đối không thấy chữ "chớp R" là đánh rớt cây ngày ngắn ngay.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Biến thái côn trùng và trục hormone động vật" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Sự phát triển của động vật được kiểm soát chặt chẽ bởi các hormone nội tiết. Em chỉ cần nắm vững **hai bảng điều khiển** rất logic sau đây:
+
+1. **Bảng điều khiển biến thái côn trùng (Ecdysone và JH):**
+   - **Ecdysone** (do tuyến trước ngực tiết ra) là **lệnh lột xác**: không có ecdysone thì sâu đứng yên không lột xác và chết.
+   - **Juvenile hormone - JH** (do thể allata tiết ra) là **lệnh giữ tuổi thơ (dạng sâu)**: nếu nồng độ JH cao thì lột xác biến thành sâu to hơn; nếu JH giảm xuống dưới ngưỡng thì lột xác chuyển sang **hóa nhộng** rồi thành bướm.
+2. **Trục nội tiết động vật có xương sống (Hạ đồi $\xrightarrow{\text{TRH}}$ Tuyến yên $\xrightarrow{\text{TSH}}$ Tuyến giáp $\xrightarrow{\text{Thyroxine}}$ Mô đích):**
+   - Bình thường, **Thyroxine** (cần nguyên liệu **iodine**) làm tăng chuyển hóa và rất cần cho sự phát triển trí não trẻ em cũng như biến thái nòng nọc thành ếch. Khi Thyroxine đủ cao, nó quay lại **ức chế ngược âm** lên Hạ đồi và Tuyến yên để giảm TRH và TSH, giữ mọi thứ cân bằng.
+   - Hễ mất một khâu (như thiếu iodine khiến tuyến giáp không làm ra Thyroxine), dây phanh liên hệ ngược âm bị đứt $\rightarrow$ tuyến yên tưởng tuyến giáp lười biếng nên bơm TSH ngày càng nhiều thúc ép tuyến giáp làm việc, khiến tuyến giáp phình to thành **bướu cổ**.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Phân loại các loài sau vào ba kiểu phát triển hậu phôi (không biến thái, biến thái không hoàn toàn, biến thái hoàn toàn): (1) Châu chấu và gián; (2) Bướm tằm và ruồi nhà; (3) Gà và người; (4) Ếch đồng. Trong nông nghiệp, để bảo vệ ruộng rau khỏi sâu tơ phá hoại, giai đoạn nào trong vòng đời sâu tơ gây hại trực tiếp nhất và người ta có thể dùng bẫy đèn hoặc bẫy pheromone ở giai đoạn nào?
+
+:::step-walkthrough
+::step{number="1" title="Phân loại kiểu phát triển của từng nhóm loài"}
+- Gà và người: con non có hình dạng, cấu tạo và sinh lí tương tự con trưởng thành $\rightarrow$ **Không biến thái**.
+- Châu chấu và gián: ấu trùng giống con trưởng thành nhưng chưa đủ cánh/cơ quan sinh sản, lớn lên qua nhiều lần lột xác không qua giai đoạn nhộng $\rightarrow$ **Biến thái không hoàn toàn**.
+- Bướm tằm, ruồi nhà (có nhộng) và ếch đồng (nòng nọc thở mang, có đuôi biến đổi hoàn toàn thành ếch thở phổi, có 4 chân) $\rightarrow$ **Biến thái hoàn toàn**.
+::
+::step{number="2" title="Gắn đặc điểm vòng đời với phòng trừ sâu hại"}
+Giai đoạn **sâu non (ấu trùng)** ăn rất khỏe và phá lá rau mạnh nhất. Còn ở giai đoạn **bướm trưởng thành**, có thể dùng bẫy đèn hoặc bẫy pheromone để bắt trước khi chúng đẻ trứng tạo lứa sâu non mới.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Trong một thí nghiệm trên nòng nọc ếch cùng lứa:
+- Nhóm 1 (đối chứng): Nuôi trong nước ao bình thường.
+- Nhóm 2: Cắt bỏ tuyến giáp ngay từ giai đoạn nòng nọc sớm.
+- Nhóm 3: Nhỏ thêm hormone thyroxine vào bể nuôi sớm hơn bình thường.
+Hãy dự đoán kết quả phát triển của Nhóm 2 và Nhóm 3, đồng thời giải thích vì sao trẻ em thiếu hormone **GH** (tuyến yên) khác với trẻ em thiếu **thyroxine** (tuyến giáp).
+
+:::step-walkthrough
+::step{number="1" title="Dự đoán kết quả biến thái ở hai nhóm nòng nọc"}
+Thyroxine là hormone thúc đẩy quá trình rụng đuôi, mọc chân để nòng nọc biến thái thành ếch. Vì vậy Nhóm 2 bị cắt tuyến giáp sẽ **không thể biến thành ếch** (mãi là nòng nọc khổng lồ hoặc chết); còn Nhóm 3 được bổ sung sớm thyroxine sẽ **biến thái vội thành những con ếch tí hon**.
+::
+::step{number="2" title="Phân biệt hậu quả thiếu GH và thiếu Thyroxine ở trẻ em"}
+- Thiếu **GH** làm xương và cơ chậm dài ra $\rightarrow$ trẻ bị **lùn cân đối, trí tuệ phát triển bình thường**.
+- Thiếu **Thyroxine** vừa làm chậm lớn mất cân đối, vừa làm **trí tuệ chậm phát triển (đần độn)** vì thyroxine đóng vai trò sống còn trong biệt hóa hệ thần kinh trung ương giai đoạn đầu đời.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao trẻ em thiếu iodine dẫn đến bướu cổ có nồng độ TSH trong máu tăng rất cao chứ không giảm?"}
+Thiếu iodine khiến tuyến giáp không tổng hợp được thyroxine $\rightarrow$ mất phản hồi ngược âm ức chế lên tuyến yên $\rightarrow$ tuyến yên tăng tiết ồ ạt TSH để kích thích tuyến giáp hoạt động bù, làm tuyến giáp phì đại thành bướu cổ.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Thực nghiệm biến thái côn trùng và trục nội tiết chuẩn THPT 2025).** Một nghiên cứu thực hiện song song hai thí nghiệm:
+- **Phần A:** Chia đàn sâu tằm tuổi 2 đồng đều thành 3 lô: Lô I cắt bỏ **thể allata** (cơ quan tiết JH); Lô II cắt bỏ **tuyến trước ngực** (cơ quan tiết ecdysone); Lô III phun chất tương tự **JH tổng hợp** liên tục lên sâu ở tuổi cuối trước khi vào kén.
+- **Phần B:** Xét phiếu xét nghiệm máu của 2 bệnh nhân đều có triệu chứng rối loạn tuyến giáp: Bệnh nhân M có `TSH rất cao`, `Thyroxine rất thấp`; Bệnh nhân N có `TSH tụt gần bằng 0`, `Thyroxine tăng vọt cực cao` (bệnh tự miễn Basedow có tự kháng thể bắt chước TSH kích thích thẳng tuyến giáp).
+Hãy dự đoán kết cục của cả 3 lô sâu tằm ở Phần A và giải thích nguyên nhân nghịch chiều giữa TSH và Thyroxine ở hai bệnh nhân Phần B.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Phân tích từng tín hiệu hormone và vòng phản hồi ngược"}
+**Phần A (Côn trùng):**
+- **Lô I (cắt thể allata):** Không còn JH kìm hãm nữa nên ngay ở lần tiết ecdysone kế tiếp, sâu tuổi 2 lập tức **hóa nhộng sớm** và nở ra ngài trưởng thành **tí hon** (giảm sức sống).
+- **Lô II (cắt tuyến trước ngực):** Mất hoàn toàn ecdysone nên sâu **không thể lột xác được nữa**, dừng mãi ở tuổi 2 rồi chết.
+- **Lô III (phun chất tương tự JH liều cao):** JH giữ ở mức cao khiến ecdysone chỉ kích thích lột xác thành những con **sâu khổng lồ thừa tuổi** mà không thể hóa nhộng và chết (đây chính là nguyên lí thuốc trừ sâu sinh học thế hệ mới rất an toàn cho người vì động vật có xương sống không có thụ thể JH).
+
+**Phần B (Trục tuyến giáp):**
+- **Bệnh nhân M (suy tuyến giáp nguyên phát / thiếu iodine):** Tuyến giáp không tạo đủ Thyroxine $\Rightarrow$ mất liên hệ ngược âm lên tuyến yên $\Rightarrow$ tuyến yên tăng tiết **TSH rất cao**.
+- **Bệnh nhân N (Basedow):** Kháng thể tự sinh kích thích tuyến giáp bơm ra lượng **Thyroxine cực cao**, lượng Thyroxine dư thừa này tác động liên hệ ngược âm cực mạnh lên tuyến yên làm **TSH bị ức chế tụt gần bằng 0**.
+::
+::method-tab{title="Góc nhìn 2: Bảng tra nhanh 2 biến số côn trùng và 3 cột TRH/TSH/Thyroxine"}
+- Với côn trùng, em chỉ cần kiểm tra đúng 2 câu:
+  1. *Còn Ecdysone không?* Không $\rightarrow$ ngừng lột xác, chết ngay ở tuổi đó.
+  2. *Nếu còn Ecdysone, JH cao hay thấp?* JH cao $\rightarrow$ giữ dạng sâu to dần; JH bằng 0 $\rightarrow$ hóa nhộng ngay lập tức.
+- Với trục tuyến giáp, lập nhanh 3 cột `TRH | TSH | Thyroxine`: nhìn thấy **TSH và Thyroxine đi ngược chiều nhau** (1 tăng 1 giảm) thì lỗi nằm ở **tuyến giáp hoặc kháng thể đánh vào tuyến giáp** (thiếu iodine làm Thyroxine giảm/TSH tăng; Basedow làm Thyroxine tăng/TSH giảm). Nếu cả TSH và Thyroxine **cùng tăng** thì lỗi nằm ở **u tuyến yên tăng tiết TSH**.
+::
+:::
+
+::::
+:::::
+
+---
+
+## 3. Những chỗ dễ vướng và cách tự gỡ
+
+Chương 4 có nhiều tình huống ngược trực giác khiến học sinh rất dễ chọn nhầm trong 10 giây vội vàng. Em hãy kiểm tra bốn điểm vướng kinh điển dưới đây.
+
+::trap-alert{title="Vướng 1: Nghĩ chiếc đinh đóng trên thân cây sẽ dâng cao lên theo chiều cao của cây"}
+Nếu đóng đinh cách mặt đất $1{,}5\text{ m}$ vào thân cây gỗ, 10 năm sau dù cây cao thêm $5\text{ m}$ thì chiếc đinh vẫn nằm ở độ cao xấp xỉ $1{,}5\text{ m}$. Lí do là chiều dài cây chỉ mọc thêm ở **đỉnh ngọn** (mô phân sinh đỉnh), còn phần thân dưới chỉ nở to ra theo chiều ngang (mô phân sinh bên) nên chỉ bao phủ sâu dần chiếc đinh chứ không nhấc nó lên cao.
+::
+
+::trap-alert{title="Vướng 2: Đọc tên 'cây ngày ngắn' rồi đi tìm thời gian chiếu sáng ban ngày"}
+Cứ thấy cụm từ "cây ngày ngắn", nhiều bạn lại đi so xem số giờ sáng có ngắn hơn mốc chuẩn không, hoặc hễ thấy một chớp sáng Đỏ R trong đêm là kết luận ngay cây ngày ngắn mất hoa. Hãy tự nhắc: **Mọi cây đều đo đoạn ĐÊM TỐI LIÊN TỤC dài nhất ($D_{\max}$)**. Nếu chiếu chớp R lệch sát đầu đêm (ví dụ giờ thứ 2 của đêm 14 giờ) mà phần tối liên tục còn lại dài $12$ giờ vẫn vượt quá đêm tới hạn $10$ giờ, cây ngày ngắn vẫn ra hoa bình thường.
+::
+
+::trap-alert{title="Vướng 3: Nhớ ngược tỉ lệ Auxin/Cytokinin và vai trò của hormone JH"}
+Hai cặp rất hay bị lộn dấu trong phòng thi:
+- Trong nuôi cấy mô: **Auxin nhiều hơn Cytokinin $\rightarrow$ ra RỄ**; **Cytokinin nhiều hơn Auxin $\rightarrow$ ra CHỒI** (không phải ngược lại!).
+- Trong biến thái sâu bướm: **JH (juvenile hormone)** không phải hormone thúc hóa nhộng mà là hormone **ức chế hóa nhộng để giữ tuổi thơ (dạng sâu)**. Chỉ khi JH tụt thấp hẳn thì ecdysone mới biến sâu thành nhộng.
+::
+
+::trap-alert{title="Vướng 4: Đánh đồng thiếu GH với thiếu Thyroxine hoặc nghĩ thiếu iodine làm tuyến giáp teo lại"}
+Thiếu **GH** ở trẻ nhỏ gây **lùn cân đối nhưng trí tuệ bình thường**; còn thiếu **Thyroxine** vừa chậm lớn vừa gây **chậm phát triển trí tuệ (đần độn)**. Ngoài ra, thiếu iodine làm thiếu Thyroxine không khiến tuyến giáp teo đi mà làm mất phanh ức chế ngược lên tuyến yên, khiến tuyến yên bơm lượng lớn TSH kích thích tuyến giáp **phì đại thành bướu cổ**.
+::
+
+---
+
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng bài giảng tương tác, bộ câu hỏi chuẩn hóa và giao diện đa thiết bị cho Chương 4 Sinh học 11:
+
+### Khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn trong Ahademy:**
+  - `ComarkMarkdownRenderer.tsx`: Bảng GFM cho 3 loại mô phân sinh, ma trận 5 hormone thực vật (IAA, GA, Cytokinin, ABA, Ethylene), 3 kiểu phát triển động vật, bảng xét nghiệm nội tiết TRH/TSH/Thyroxine, cùng `::spoiler`, `::trap-alert`, `:::step-walkthrough`, `:::method-compare`, `:::::problem-type-tabs`.
+  - `chem-2d` (`stem-blocks.ts`): Vẽ công thức phân tử của IAA (auxin), ethylene ($C_2H_4$), ABA và thyroxine từ SMILES.
+  - `LogicTileSorterManipulative` (`interactive-lab.ts`): Phân loại động vật theo 3 kiểu biến thái và phân loại 5 hormone thực vật vào nhóm kích thích/ức chế.
+- **Giới hạn hiện tại cần khắc phục:**
+  - `bio-diagram` chưa có mũi tên đầu tù (`--|`) biểu diễn liên hệ ngược âm trên trục Hạ đồi, Tuyến yên, Tuyến giáp và chưa vẽ được vòng đời biến thái 4 giai đoạn khép kín (Trứng, Sâu, Nhộng, Bướm).
+  - `math-2d` không hỗ trợ trục hoành thang logarit ($10^{-11}$ đến $10^{-3}\text{ M}$) kèm đường $0\%$ phân tách vùng kích thích và ức chế cho đồ thị độ nhạy cảm auxin.
+  - `ParameterSandboxManipulative` bị khóa hàm tuyến tính nên không mô phỏng được công tắc ngưỡng đêm tới hạn phytochrome hoặc ngưỡng nồng độ JH quyết định hóa nhộng.
 
 #### 1. Thành phần thanh quang chu kì và thí nghiệm cắt đêm (`::photoperiod-bar`)
 
-Hiển thị các dải 24 giờ xếp chồng nhau, đánh dấu rõ đường đêm tới hạn và cho phép học sinh tự chèn chớp sáng Đỏ (R) hoặc Đỏ xa (FR) vào bất kỳ giờ nào trong đêm để thấy ngay kết quả ra hoa của cây ngày ngắn và cây ngày dài.
-
-```markdown
+````markdown
 ::photoperiod-bar{criticalNightHours="10" lightHours="10" darkHours="14"}
 [
   { "label": "Lô 1 (Đối chứng)", "flashes": [] },
@@ -180,12 +405,11 @@ Hiển thị các dải 24 giờ xếp chồng nhau, đánh dấu rõ đường 
   { "label": "Lô 4 (Chớp R lệch giờ thứ 2)", "flashes": [{ "atDarkHour": 2, "type": "R" }] }
 ]
 ::
-```
+````
 
-#### 2. Khối đồ thị logarit hai pha kích thích và ức chế (`bio-log-dose-chart`)
+#### 2. Khối đồ thị logarit hai pha kích thích và ức chế (`bio-physio-chart` preset `log_dose_response`)
 
-Vẽ chính xác 3 đường cong đáp ứng của Rễ, Chồi bên và Thân theo nồng độ Auxin trên trục hoành logarit, kèm đường 0% phân tách vùng kích thích (phía trên) và ức chế (phía dưới).
-
+````markdown
 ```json
 {
   "_tag": "bio-physio-chart",
@@ -200,11 +424,11 @@ Vẽ chính xác 3 đường cong đáp ứng của Rễ, Chồi bên và Thân 
   ]
 }
 ```
+````
 
-#### 3. Nâng cấp `bio-diagram` thêm kiểu `feedback_axis` và `metamorphosis_cycle`
+#### 3. Nâng cấp `bio-diagram` thêm kiểu `feedback_axis` và `::hormone-ratio-sandbox`
 
-Cho phép vẽ trục nội tiết 3 tầng có mũi tên kích thích (`+`, đầu nhọn) và mũi tên ức chế phản hồi ngược âm (`-`, đầu tù) để học sinh thấy trực tiếp cơ chế bướu cổ thiếu iodine hoặc cường giáp.
-
+````markdown
 ```json
 {
   "_tag": "bio-diagram",
@@ -225,37 +449,30 @@ Cho phép vẽ trục nội tiết 3 tầng có mũi tên kích thích (`+`, đ�
   ]
 }
 ```
+````
 
-#### 4. Khối mô phỏng nuôi cấy mô và biến thái côn trùng (`::hormone-ratio-sandbox`)
+Cần bổ sung `::hormone-ratio-sandbox` với hai thanh trượt độc lập (Auxin/Cytokinin hoặc Ecdysone/JH) chuyển đổi trạng thái đầu ra theo vùng ngưỡng phi tuyến.
 
-Hỗ trợ hai thanh trượt độc lập (Auxin và Cytokinin, hoặc Ecdysone và JH) để tính tỉ lệ và đổi trạng thái đầu ra phi tuyến theo vùng ngưỡng (Mô sẹo, Ra rễ, Ra chồi; hoặc Sâu lớn, Hóa nhộng, Hóa bướm).
+### Liên kết đề thi và mẫu câu hỏi tương tự
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT, Đại học, ĐGNL
+Đề thi THPT từ 2025 (18 câu Phần I, 4 câu Phần II Đúng/Sai, 6 câu Phần III Trả lời ngắn) khai thác đều đặn Chương 4 ở cả mức nhận biết mô phân sinh lẫn vận dụng phân tích dữ liệu nông nghiệp và nội tiết.
 
-### Xu hướng đề thi THPT Quốc gia 2025
+| Kỳ thi | Dạng bài thường gặp | Mức độ | Liên kết chương sau |
+| --- | --- | --- | --- |
+| THPT từ 2025 | Phần I (mô phân sinh tre/xoài, chức năng hormone, biến thái, GH vs Thyroxine); Phần II (thanh quang chu kì R/FR, nuôi cấy mô Auxin/Cytokinin, đồ thị ecdysone/JH, bảng TRH/TSH/Thyroxine); Phần III (đếm vòng năm, đếm lô ra hoa, tổng nhiệt hữu hiệu $S = (T - C) \times D$) | NB đến VDC | `bio-11-05`, `bio-12-01`, `bio-12-06` |
+| ĐGNL HSA | Thắp đèn nông nghiệp (thanh long, hoa cúc), bấm ngọn phá ưu thế đỉnh và phân biệt bệnh lí nội tiết GH vs Thyroxine | TH đến VD | Sinh thái và di truyền phân tử |
+| ĐGNL V-ACT | Ngữ liệu khoa học về chất tương tự JH làm thuốc trừ sâu sinh học (an toàn cho động vật có xương sống) hoặc ethylene bảo quản trái cây xuất khẩu | TH đến VDC | Ứng dụng công nghệ sinh học |
+| ĐGTD TSA | Đồ thị trục logarit độ nhạy cảm auxin và suy luận logic ngược từ bảng xét nghiệm nội tiết nhiều bệnh nhân | VD đến VDC | Tư duy định lượng hệ thống |
 
-Chương 4 xuất hiện rất đều đặn ở cả mức cơ bản lẫn vận dụng phân tích dữ liệu thực nghiệm nông nghiệp và nội tiết.
+- **Khung sinh đề biến thể cần có:**
+  1. Bộ 4 biến thể quang chu kì cắt đêm (chớp R giữa đêm, R-FR-R, chớp R lệch đầu đêm, đột biến mất phytochrome).
+  2. Bộ 3 biến thể đồ thị ecdysone và JH (cắt thể allata, cắt tuyến trước ngực, phun chất tương tự JH).
+  3. Bộ 4 biến thể bảng bệnh lí trục tuyến giáp (thiếu iodine, u tuyến yên tăng TSH, tiêm thyroxine kéo dài, bệnh tự miễn Basedow).
 
-- **Phần I.** Thường hỏi 1 đến 2 câu về loại mô phân sinh ở cây tre/cây xoài, tác dụng từng hormone thực vật, kiểu biến thái ở sâu bướm/châu chấu/ếch, hoặc vai trò của GH và thyroxine.
-- **Phần II (Đúng/Sai).** Các ngữ liệu hay gặp nhất gồm sơ đồ thanh quang chu kì có chớp sáng R/FR, bảng kết quả nuôi cấy mô với các tỉ lệ Auxin/Cytokinin, đồ thị nồng độ hormone biến thái ecdysone và JH ở côn trùng, hoặc bảng xét nghiệm TRH/TSH/Thyroxine của các bệnh nhân rối loạn tuyến giáp.
-- **Phần III (Trả lời ngắn).** Có thể hỏi đếm số vòng năm để tính tuổi cây gỗ, đếm số lô thí nghiệm làm cây ngày ngắn ra hoa trong 6 lô chiếu sáng R/FR, hoặc tính tổng nhiệt hữu hiệu hoàn thành một chu kì phát triển của sâu hại ($S = (T - C) \times D$, cầu nối sang Sinh thái học lớp 12).
+### Điểm mù kỹ thuật cần lưu ý
 
-### Liên kết với HSA, V-ACT và TSA
-
-- **HSA (ĐHQGHN).** Khai thác mạnh bài toán thí nghiệm thắp đèn nông nghiệp (thanh long, hoa cúc), bài toán bấm ngọn phá ưu thế đỉnh và câu hỏi phân biệt bệnh lí nội tiết GH vs Thyroxine.
-- **V-ACT (ĐHQG-HCM).** Thường ghép đoạn văn bản khoa học về ứng dụng chất tương tự JH làm thuốc trừ sâu sinh học thế hệ mới (an toàn với động vật có xương sống vì người không có thụ thể JH) hoặc ứng dụng khí ethylene trong bảo quản vận chuyển trái cây xuất khẩu.
-- **TSA (ĐHBK Hà Nội).** Tập trung kiểm tra năng lực đọc đồ thị trục logarit (đồ thị độ nhạy cảm auxin của rễ/chồi/thân) và suy luận logic ngược từ bảng dữ liệu nội tiết.
-
-### Nhóm bài tập tương tự cần có trong ngân hàng Ahademy
-
-1. Bộ 4 biến thể bài thí nghiệm quang chu kì cắt đêm (chớp R giữa đêm, chớp R-FR-R, chớp R lệch đầu đêm, đột biến mất phytochrome).
-2. Bộ 3 biến thể đồ thị nồng độ ecdysone và JH (cắt thể allata, cắt tuyến trước ngực, phun chất tương tự JH nhân tạo).
-3. Bộ 4 biến thể bảng bệnh lí trục tuyến giáp (thiếu iodine, u tuyến yên tăng TSH, tiêm thyroxine kéo dài, bệnh tự miễn kích thích tuyến giáp).
-
-## 8. Những điểm có thể đang bỏ sót
-
-1. **Học sinh phổ thông chưa quen đọc trục hoành thang logarit ($10^{-11}$ đến $10^{-3}\text{ M}$).** Trên đồ thị độ nhạy cảm auxin, mỗi vạch chia trên trục hoành chênh lệch nhau 10 lần chứ không cách đều tuyến tính. Nhiều học sinh đọc nhầm $10^{-5}\text{ M}$ nhỏ hơn $10^{-8}\text{ M}$ (vì thấy số 5 nhỏ hơn số 8). Bài học trên Ahademy cần có chú thích số mũ âm trực quan và nút chuyển đổi hiển thị giữa dạng lũy thừa và dạng phân số thập phân.
-2. **Hiển thị thanh quang chu kì và bảng nhiều lô thí nghiệm trên màn hình 375px.** Một câu Phần II thường có 5 đến 6 thanh quang chu kì xếp chồng, mỗi thanh có các mũi tên nhỏ ghi R và FR rất sít nhau. Trên màn hình nhỏ 375px, các nhãn R/FR dễ chồng chéo. Cần mã hóa màu sắc phân biệt rõ (vàng cho sáng, xám đậm cho tối, đỏ tươi có ký hiệu `R` cho 660 nm, tím sẫm có ký hiệu `FR` cho 730 nm) kèm nút phóng to vùng chớp sáng khi chạm.
-3. **Thiếu sự phân biệt giữa tác dụng sinh lí bình thường của hormone và rủi ro sức khỏe khi lạm dụng.** GDPT 2018 nhấn mạnh giáo dục thực tiễn như không lạm dụng chất điều hòa sinh trưởng trong trồng trọt (độc tính của chất diệt cỏ 2,4-D bản chất là auxin tổng hợp liều cực cao gây rối loạn sinh trưởng cỏ hai lá mầm) và không dùng chất tạo nạc hoặc hormone tăng trưởng trái phép trong chăn nuôi.
-4. **Khoảng trống liên môn với Hóa học và Sinh học 10.** Khí ethylene ($C_2H_4$) trong Chương 4 chính là alkene đầu dãy học trong Hóa hữu cơ 11; quy trình vi nhân giống nuôi cấy mô dựa trên tỉ lệ Auxin/Cytokinin nối thẳng về Công nghệ tế bào thực vật (`bio-10-05`) và cơ chế phân hóa tế bào nối thẳng lên Điều hòa biểu hiện gene (`bio-12-01`). Gắn liên kết rõ các khái niệm này giúp học sinh xây hệ thống tri thức liền mạch.
-5. **Chưa chú trọng phần thực hành quan sát vòng đời và bấm ngọn thực tế.** Học sinh hay học thuộc câu "bấm ngọn làm mất ưu thế đỉnh" nhưng không giải thích được vì sao sau khi cắt ngọn, chồi bên gần đỉnh nhất lại mọc mạnh hơn các chồi bên sát gốc (do nồng độ cytokinin từ rễ đưa lên kết hợp gradient auxin giảm mạnh ngay dưới vết cắt). Một mô phỏng cây 2D cho phép bấm kéo cắt ở từng độ cao thân để quan sát chồi bên bật mầm sẽ khắc sâu cơ chế này ngay lập tức.
+1. **Làm quen trục hoành thang logarit ($10^{-11}$ đến $10^{-3}\text{ M}$):** Học sinh phổ thông hay đọc nhầm $10^{-5}\text{ M} < 10^{-8}\text{ M}$. Cần chú thích trực quan và nút chuyển đổi hiển thị giữa dạng lũy thừa và dạng thập phân.
+2. **Hiển thị thanh quang chu kì nhiều lô trên màn hình 375px:** Mã hóa màu rõ (vàng cho sáng, xám đậm cho tối, đỏ tươi `R` cho $660\text{ nm}$, tím sẫm `FR` cho $730\text{ nm}$) kèm nút phóng to vùng chớp sáng khi chạm để tránh chồng nhãn.
+3. **Phân biệt tác dụng sinh lí bình thường với lạm dụng hóa chất:** Giải thích bản chất thuốc diệt cỏ 2,4-D là auxin tổng hợp liều cực cao gây rối loạn sinh trưởng cỏ hai lá mầm, và tác hại của hormone tăng trưởng, chất tạo nạc trái phép trong chăn nuôi.
+4. **Liên môn Hóa học và Sinh học 10/12:** Ethylene ($C_2H_4$) gắn với alkene trong Hóa hữu cơ 11; vi nhân giống gắn với Công nghệ tế bào (`bio-10-05`); phân hóa tế bào gắn với Điều hòa biểu hiện gene (`bio-12-01`).
+5. **Thực hành quan sát vòng đời và bấm ngọn thực tế:** Mô phỏng 2D cho phép bấm kéo cắt ở từng độ cao thân để quan sát chồi bên gần vết cắt bật mầm mạnh hơn chồi sát gốc (do nồng độ cytokinin từ rễ kết hợp gradient auxin giảm ngay dưới vết cắt).

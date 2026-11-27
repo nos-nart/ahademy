@@ -24,156 +24,345 @@ unlocks:
   - bio-12-06
 ---
 
-# Chương 2. Trao đổi chất và chuyển hóa năng lượng ở động vật
+# Chương 2: Trao đổi chất và chuyển hóa năng lượng ở động vật
 
-## 1. Bản chất kiến thức và mục tiêu học sinh cần đạt
+## 1. Bắt đầu nhẹ nhàng: Vì sao chương này dễ nắm hơn em nghĩ?
 
-### Trực giác cốt lõi và cách giải thích đơn giản
+Nếu Chương 2 trông dài vì đi qua tới năm hệ cơ quan (tiêu hóa, hô hấp, tuần hoàn, miễn dịch, bài tiết), em đừng vội học từng trang một cách rời rạc. Thực ra toàn bộ chương này giống như việc đi tham quan cách vận hành một **thành phố hiện đại** mà chính cơ thể em đang chạy suốt 24/7.
 
-Động vật là sinh vật dị dưỡng có tốc độ chuyển hóa năng lượng cao hơn nhiều so với thực vật. Để từng tế bào sâu bên trong cơ thể luôn nhận đủ dinh dưỡng, đủ $O_2$, sạch chất thải và an toàn trước mầm bệnh, cơ thể vận hành năm hệ thống phối hợp liên tục theo cơ chế phản hồi ngược.
+Hãy thử nhìn năm hệ cơ quan đó qua hình ảnh cực kỳ gần gũi:
 
-1. Hệ tiêu hóa bẻ gãy đại phân tử thức ăn thành đơn phân nhỏ đi qua thành ruột vào máu.
-2. Hệ hô hấp tạo bề mặt trao đổi khí mỏng, ẩm, rộng và duy trì chênh lệch phân áp khí để đưa $O_2$ vào máu, thải $CO_2$ ra ngoài.
-3. Hệ tuần hoàn hoạt động như mạng lưới vận chuyển có bơm áp lực (tim) đưa máu đi khắp cơ thể theo chênh lệch huyết áp, điều chỉnh vận tốc xuống thật chậm ở mao mạch để kịp trao đổi chất.
-4. Hệ miễn dịch (trọng tâm mới trong GDPT 2018) bảo vệ cơ thể bằng hai lớp phòng thủ là miễn dịch không đặc hiệu phản ứng tức thì và miễn dịch đặc hiệu ghi nhớ mầm bệnh qua tế bào B và tế bào T.
-5. Hệ bài tiết (thận với hàng triệu nephron) cùng gan và tụy giữ ổn định áp suất thẩm thấu, pH và nồng độ glucose máu qua các vòng liên hệ ngược âm tính.
+- **Trạm nạp nhiên liệu và thông gió:** Hệ tiêu hóa chặt nhỏ thức ăn lớn thành phân tử nhỏ gọn để đưa vào máu; hệ hô hấp mở một bề mặt cực mỏng, ẩm và rộng để đón khí $O_2$ vào và đẩy khí $CO_2$ ra theo chênh lệch áp suất.
+- **Hệ thống giao thông đường bộ có trạm bơm trung tâm:** Hệ tuần hoàn dùng quả tim làm máy bơm đẩy máu chảy từ nơi áp suất cao (động mạch) về nơi áp suất thấp (tĩnh mạch). Riêng ở vùng mao mạch, đường nhánh xòe rộng ra gấp hàng nghìn lần giống như đường cao tốc đổ ra hàng nghìn con hẻm nhỏ, nên dòng máu tự động chạy chậm rì lại để từng tế bào kịp nhận hàng và trả rác.
+- **Lực lượng an ninh hai tầng (trọng tâm mới của GDPT 2018):** Tầng bảo vệ tức thì là **miễn dịch không đặc hiệu** (da, niêm mạc, phản ứng viêm, đại thực bào) chặn mọi kẻ lạ mặt ngay từ cổng. Nếu kẻ xâm nhập lọt vào sâu hơn, **miễn dịch đặc hiệu** sẽ mở hồ sơ nhận diện riêng từng loại virus, vi khuẩn nhờ tế bào T hỗ trợ chỉ huy cả hai cánh quân là tế bào B (bắn kháng thể) và tế bào T độc (tiêu diệt tế bào bị nhiễm), đồng thời lưu hồ sơ thành tế bào nhớ để lần sau gặp lại xử lí nhanh gấp bội.
+- **Trạm lọc nước và giữ cân bằng thành phố:** Thận với hàng triệu đơn vị lọc nephron cùng gan và tụy liên tục đo áp suất thẩm thấu, pH và đường huyết, hễ lệch khỏi ngưỡng chuẩn là bật cơ chế điều chỉnh ngược lại ngay.
 
-Cách hình dung đơn giản cho học sinh là xem cơ thể như một thành phố khép kín. Nhà máy xử lí thực phẩm (hệ tiêu hóa) và trạm thông gió (hệ hô hấp) nạp hàng lên hệ thống đường cao tốc (hệ tuần hoàn). Trên đường cao tốc này, lực lượng công an tuần tra phản ứng nhanh (miễn dịch không đặc hiệu) và đội đặc nhiệm có hồ sơ nhận diện tội phạm (miễn dịch đặc hiệu) tiêu diệt kẻ xâm nhập. Trạm lọc nước thải (nephron ở thận) lọc toàn bộ dịch thành phố mỗi ngày khoảng 180 lít nước tiểu đầu rồi thu hồi lại hơn 99% nước và chất quý, chỉ thải ra khoảng 1,5 lít nước tiểu chính thức.
+Nắm được bức tranh "thành phố phối hợp" này, em sẽ thấy phần tính toán nhịp tim, đọc đồ thị mạch máu, phân tích đáp ứng vaccine hay đọc phiếu xét nghiệm nước tiểu đều suy luận được từ nguyên lí chứ không cần học vẹt.
 
-### Tình huống thực tế mở đầu bài học
+::spoiler{title="Đối chiếu nhanh 3 bộ sách giáo khoa (KNTT, CTST, Cánh diều)"}
+Cả ba bộ sách GDPT 2018 đều đặt trọng tâm vào sinh lí người, y học thực tiễn và chuyên đề Miễn dịch:
 
-Khi một người bị hẹp van động mạch chủ hoặc mất máu cấp sau tai nạn, nhịp tim lập tức đập nhanh hơn và huyết áp có biến động mạnh theo hướng khác nhau. Trong tiêm chủng vaccine phòng cúm hay viêm gan B, mũi tiêm nhắc lại sau vài tuần giúp nồng độ kháng thể trong máu vọt lên gấp nhiều lần và duy trì lâu hơn hẳn mũi đầu tiên. Toàn bộ lời giải cho hai hiện tượng y học phổ biến này nằm trực tiếp ở cơ chế chu kì tim, điều hòa huyết áp và trí nhớ miễn dịch của Chương 2.
+- **Kết nối tri thức (KNTT):** Gồm 6 bài (Tiêu hóa, Hô hấp, Tuần hoàn, Thực hành đo huyết áp và nhịp tim, Miễn dịch, Bài tiết và cân bằng nội môi). Vẽ rất rõ sơ đồ tế bào trình diện kháng nguyên (APC) kích hoạt tế bào T hỗ trợ tách hai nhánh miễn dịch dịch thể và tế bào, kèm đồ thị đáp ứng nguyên phát và thứ phát, bảng huyết áp/vận tốc máu/tổng tiết diện mạch và cơ chế trao đổi khí ngược chiều ở mang cá, túi khí ở chim.
+- **Chân trời sáng tạo (CTST):** Gồm 6 bài tương đương, lồng ghép sâu tình huống sức khỏe học đường. Gộp ba đường cong huyết áp, vận tốc máu và tổng tiết diện lên cùng một hệ trục để đối chiếu tại mao mạch; phân tích sâu cơ chế dị ứng (histamine, sốc phản vệ), cơ chế HIV phá hủy T hỗ trợ và hệ đệm pH máu.
+- **Cánh diều (CD):** Sắp xếp gọn 5 đến 6 bài theo hướng giảm chi tiết phân loại động vật bậc thấp, tăng thời lượng sinh lí người và bệnh học thực tế (xơ vữa động mạch, tăng huyết áp, suy thận, sỏi thận, bệnh tự miễn).
+::
 
-### Điểm khác biệt giữa ba bộ sách GDPT 2018
+---
 
-| Khía cạnh nội dung | Kết nối tri thức (KNTT) | Chân trời sáng tạo (CTST) | Cánh diều (CD) |
-| --- | --- | --- | --- |
-| Cấu trúc bài học | 6 bài rõ nét gồm Bài 8 Tiêu hóa, Bài 9 Hô hấp, Bài 10 Tuần hoàn, Bài 11 Thực hành đo huyết áp và nhịp tim, Bài 12 Miễn dịch, Bài 13 Bài tiết và cân bằng nội môi | 6 bài tương đương, lồng ghép sâu tình huống sức khỏe học đường và bảo vệ hệ hô hấp, tim mạch | Sắp xếp gọn 5 đến 6 bài theo hướng giảm chi tiết phân loại động vật bậc thấp, tăng thời lượng cơ chế sinh lí người và bệnh học |
-| Miễn dịch ở người và động vật | Vẽ chi tiết sơ đồ tế bào trình diện kháng nguyên (APC) kích hoạt tế bào T hỗ trợ tách thành 2 nhánh miễn dịch dịch thể (tế bào B, tương bào, kháng thể) và miễn dịch tế bào (tế bào T độc); có đồ thị đáp ứng nguyên phát và thứ phát | Nhấn mạnh cơ chế dị ứng (dị nguyên, tế bào mast tiết histamine, sốc phản vệ), cơ chế HIV phá hủy tế bào T hỗ trợ và vai trò tiêm chủng vaccine | Giải thích cụ thể hàng rào vật lí, hóa học, phản ứng viêm và sốt, phân biệt rõ bệnh tự miễn với hội chứng suy giảm miễn dịch |
-| Đồ thị hệ mạch và hô hấp | Trình bày bảng và đồ thị huyết áp, vận tốc máu, tổng tiết diện mạch; nhấn mạnh dòng chảy song song ngược chiều ở mang cá và túi khí ở chim | Gộp ba đường cong huyết áp, vận tốc máu và tổng tiết diện lên cùng một hệ trục để đối chiếu trực tiếp tại vùng mao mạch; phân tích kỹ hệ đệm điều hòa pH máu | Nhấn mạnh cơ chế lọc tại cầu thận gắn với huyết áp động mạch thận và các bệnh lí thực tế (xơ vữa động mạch, tăng huyết áp, suy thận, sỏi thận) |
-| Thực hành đo sinh lí | Hướng dẫn chi tiết đo huyết áp bằng máy điện tử hoặc huyết áp kế đồng hồ và đếm nhịp tim trước, ngay sau khi vận động | Kết hợp đo nhịp tim, huyết áp với tính toán chỉ số BMI và khẩu phần ăn hợp lí | Tập trung vào phân tích số liệu nhịp tim, huyết áp ở các trạng thái nghỉ ngơi và hoạt động thể lực |
+## 2. Khám phá từng dạng bài (Từ dễ đến khó)
 
-### Mục tiêu năng lực học sinh cần đạt
+Mỗi thẻ dưới đây gom một cụm kiến thức trọng tâm của Chương 2. Em hãy đi từ phần gốc vấn đề trước để hiểu *vì sao cơ thể lại làm thế*, rồi làm lần lượt từ Ví dụ 1 lên Ví dụ 3.
 
-- So sánh được hiệu quả tiến hóa của các hình thức tiêu hóa, hô hấp và hệ tuần hoàn từ động vật đơn bào đến thú và người.
-- Giải thích được cơ chế hoạt động của hệ dẫn truyền tim, tính toán chu kì tim và cung lượng tim, phân tích biến động huyết áp, tổng tiết diện và vận tốc máu trong các tình huống sinh lí và bệnh lí.
-- Phân biệt được miễn dịch không đặc hiệu và miễn dịch đặc hiệu, trình bày được sự phối hợp giữa tế bào APC, T hỗ trợ, B, T độc và tế bào nhớ; giải thích cơ chế vaccine, dị ứng, bệnh tự miễn và HIV/AIDS.
-- Phân tích được quá trình lọc, tái hấp thụ, bài tiết ở nephron và vẽ được vòng liên hệ ngược âm điều hòa áp suất thẩm thấu (ADH), đường huyết (insulin, glucagon) và pH máu.
+:::::problem-type-tabs
+::::problem-type-tab{title="Dạng 1: Tiêu hóa, hô hấp và đường cong phân li hemoglobin" badge="3 ví dụ"}
 
-## 2. Cây phân dạng bài tập đầy đủ
+### Hiểu gốc vấn đề
 
-### Dạng 1. Tiêu hóa và hô hấp ở động vật
+Một động vật càng hoạt động mạnh (như chim bay đường dài, cá bơi nhanh hay người chạy nước rút) thì nhu cầu $O_2$ và năng lượng càng lớn. Vì vậy, mọi đặc điểm tiến hóa của hệ tiêu hóa và hô hấp đều nhắm tới đúng một mục tiêu: **tăng diện tích tiếp xúc và tăng độ chênh lệch để trao đổi nhanh hơn**.
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Cơ chế và công thức lõi |
-| --- | --- | --- | --- |
-| 1.1. Tiến hóa hệ tiêu hóa và đặc điểm tiêu hóa thú ăn thịt vs ăn thực vật | NB, TH | Phân loại tiêu hóa nội bào/ngoại bào, chức năng 4 ngăn dạ dày trâu bò, vai trò manh tràng ở ngựa và thỏ | Động vật nhai lại có dạ dày 4 ngăn (dạ cỏ chứa vi sinh vật phân giải cellulose và cung cấp nguồn protein vi sinh chính; dạ tổ ong; dạ lá sách hấp thụ nước; dạ múi khế tiết pepsin và HCl là dạ dày chính thức). Ngựa và thỏ có dạ dày đơn nhưng manh tràng rất phát triển. |
-| 1.2. Các bề mặt trao đổi khí và hiệu suất tách $O_2$ | NB, TH, VD | So sánh giun đất, côn trùng, cá xương, chim, thú; hỏi tại sao cá chết trên cạn hoặc vì sao hiệu suất trao đổi khí của chim và cá cao nhất | Côn trùng dẫn khí trực tiếp qua ống khí đến tế bào không cần sắc tố máu. Cá xương có dòng nước chảy ngược chiều dòng máu trong phiến mang duy trì chênh lệch phân áp $O_2$ liên tục (hiệu suất đạt khoảng 80%). Chim có phổi kèm túi khí nên không khí giàu $O_2$ đi qua ống khí phổi một chiều cả khi hít vào lẫn thở ra, không có khí cặn. |
-| 1.3. Vận chuyển $O_2$ bằng hemoglobin và hiệu ứng Bohr | VD, VDC | Đồ thị đường cong phân li oxy-hemoglobin hình chữ S ở các mức pH khác nhau (7,4 vs 7,2) hoặc so sánh Hb người mẹ với Hb thai nhi | Đường cong dịch sang phải khi pH giảm, $CO_2$ tăng hoặc nhiệt độ tăng (hiệu ứng Bohr) làm giảm ái lực của Hb với $O_2$, giúp nhả nhiều $O_2$ cho cơ đang vận động mạnh. Hb thai nhi (HbF) có đường cong dịch trái nên ái lực $O_2$ cao hơn Hb mẹ (HbA), rút được $O_2$ qua nhau thai. |
+1. **Ở hệ tiêu hóa:** Động vật ăn thực vật (trâu, bò, ngựa, thỏ) phải xử lí thành tế bào cellulose rất dai mà động vật không tự tiết được enzyme tiêu hóa. Chúng giải quyết bằng cách "thuê" vi sinh vật sống cộng sinh trong dạ cỏ (ở trâu bò có dạ dày 4 ngăn, riêng dạ múi khế mới là dạ dày thật tiết pepsin và HCl) hoặc trong manh tràng rất lớn (ở ngựa, thỏ).
+2. **Ở hệ hô hấp:** Trao đổi khí là khuếch tán thụ động từ nơi phân áp cao sang nơi phân áp thấp. Để tách được nhiều $O_2$ nhất, cá xương cho dòng nước chảy **ngược chiều** với dòng máu qua phiến mang để máu luôn gặp nguồn nước giàu $O_2$ hơn mình dọc suốt quãng đường (hiệu suất tách tới $80\%$). Chim thì có thêm hệ thống túi khí giúp không khí giàu $O_2$ đi một chiều qua phổi cả khi hít vào lẫn khi thở ra, không bị pha khí cặn.
+3. **Vận chuyển $O_2$ bằng hemoglobin (Hb) và hiệu ứng Bohr:** Hãy hình dung Hb là những "chiếc xe tải" chở $O_2$ từ phổi đến các cơ. Khi em chạy bộ, cơ bắp đang làm việc nặng sinh ra nhiều khí $CO_2$ và lactic acid làm môi trường ở đó có pH giảm nhẹ và nhiệt độ tăng lên. Chính những tín hiệu "đang thiếu năng lượng" này khiến Hb giảm độ bám với $O_2$ và **nhả $O_2$ mạnh tay hơn** cho mô cơ (trên đồ thị, đường cong phân li Hb-$O_2$ dịch chuyển sang phải, gọi là **hiệu ứng Bohr**). Riêng hemoglobin của thai nhi (**HbF**) có ái lực với $O_2$ cao hơn Hb người mẹ (**HbA**), nên đường cong dịch sang trái để em bé dễ dàng rút $O_2$ từ máu mẹ qua nhau thai.
 
-### Dạng 2. Hệ tuần hoàn và sinh lí tim mạch
+#### Ví dụ 1 (Khởi động - Dễ)
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Cơ chế và công thức lõi |
-| --- | --- | --- | --- |
-| 2.1. Phân loại hệ tuần hoàn hở, kín, đơn, kép | NB, TH | Xác định số ngăn tim, mức độ pha máu và áp lực máu ở côn trùng, cá, lưỡng cư, bò sát, chim, thú | Tuần hoàn hở có xoang cơ thể, áp lực thấp, tốc độ chậm. Cá có tuần hoàn đơn, tim 2 ngăn chứa toàn máu giàu $CO_2$, sau khi qua mao mạch mang áp lực máu giảm mạnh nên tốc độ máu đi nuôi cơ thể chậm hơn thú. Chim và thú có tim 4 ngăn, hai vòng tuần hoàn tách biệt hoàn toàn, áp lực lớn. |
-| 2.2. Hệ dẫn truyền tim, chu kì tim và cung lượng tim | TH, VD, VDC | Cho nhịp tim (HR), tỉ lệ 3 pha hoặc thời gian một pha, cho thể tích cuối tâm trương (EDV) và cuối tâm thu (ESV); yêu cầu tính cung lượng tim (Q) hoặc thời gian nghỉ của tâm nhĩ, tâm thất | Chu kì chuẩn $T = \frac{60}{HR}$ (với $HR = 75$ lần/phút thì $T = 0,8\text{ s}$ gồm co tâm nhĩ $0,1\text{ s}$, co tâm thất $0,3\text{ s}$, giãn chung $0,4\text{ s}$). Trong một chu kì, tâm nhĩ nghỉ $0,7\text{ s}$, tâm thất nghỉ $0,5\text{ s}$. Thể tích tâm thu $SV = EDV - ESV$. Cung lượng tim $Q = HR \times SV$. |
-| 2.3. Biến động huyết áp, tổng tiết diện và vận tốc máu | TH, VD, VDC | Đồ thị 3 đường cong dọc hệ mạch (động mạch, mao mạch, tĩnh mạch); bài toán bệnh lí hở van tim, xơ vữa động mạch, mất máu | Huyết áp giảm liên tục từ động mạch chủ ($\approx 120/80\text{ mmHg}$) xuống tĩnh mạch chủ ($\approx 0\text{ mmHg}$) do ma sát với thành mạch. Tổng tiết diện cực đại ở mao mạch. Vận tốc máu tỉ lệ nghịch với tổng tiết diện nên chậm nhất ở mao mạch ($\approx 0,5\text{ mm/s}$) để trao đổi chất và tăng trở lại ở tĩnh mạch. |
-| 2.4. Điều hòa hoạt động tim mạch và sinh lí bệnh | VD, VDC | Tình huống kích thích dây thần kinh giao cảm/đối giao cảm, tiêm adrenaline, hở van hai lá hoặc hở van động mạch chủ | Thần kinh giao cảm và adrenaline tăng nhịp tim, tăng lực co bóp và co mạch ngoại vi làm tăng huyết áp. Đối giao cảm giảm nhịp tim. Hở van động mạch chủ làm máu trào ngược về tâm thất trái trong pha tâm trương nên huyết áp tâm trương giảm sâu, tim phải co bù gây phì đại tâm thất trái. |
+**Bài toán.** Khi mang cá xương đang ngập trong nước, các phiến mang xòe rộng để trao đổi khí hiệu quả. Nhưng khi bắt cá lên bờ, dù không khí có nồng độ $O_2$ cao hơn trong nước rất nhiều lần, cá vẫn nhanh chóng chết ngạt. Hãy giải thích hiện tượng này từ đặc điểm bề mặt trao đổi khí.
 
-### Dạng 3. Miễn dịch ở người và động vật (Trọng tâm mới GDPT 2018)
+:::step-walkthrough
+::step{number="1" title="Kiểm tra trạng thái các phiến mang khi lên cạn"}
+Phiến mang cá rất mỏng và không có bộ khung cứng nâng đỡ. Khi ra khỏi nước, các phiến mang mất lực nâng của nước nên bị **dính bết lại với nhau** và nhanh chóng bị khô.
+::
+::step{number="2" title="Kết luận về diện tích trao đổi khí"}
+Khi các phiến mang dính chặt vào nhau, diện tích bề mặt trao đổi khí giảm xuống gần như bằng không, khí $O_2$ không hòa tan và khuếch tán vào máu được nữa nên cá chết ngạt.
+::
+:::
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Cơ chế và công thức lõi |
-| --- | --- | --- | --- |
-| 3.1. Phân biệt miễn dịch không đặc hiệu và đặc hiệu | NB, TH | Phân loại hàng rào bảo vệ, phản ứng viêm, đại thực bào, tế bào NK, tế bào B, T hỗ trợ, T độc, kháng thể | Miễn dịch không đặc hiệu có sẵn từ khi sinh ra, đáp ứng nhanh với mọi tác nhân lạ, không có trí nhớ. Miễn dịch đặc hiệu hình thành sau khi tiếp xúc kháng nguyên, đặc hiệu cho từng quyết định kháng nguyên (epitope) và tạo tế bào nhớ. |
-| 3.2. Cơ chế miễn dịch dịch thể và miễn dịch tế bào | TH, VD, VDC | Sơ đồ trình diện kháng nguyên (từ APC qua T hỗ trợ đến B và T độc), trường hợp bệnh nhân đột biến mất tuyến ức hoặc nhiễm HIV | Tế bào APC trình diện kháng nguyên kích hoạt tế bào T hỗ trợ (CD4+). T hỗ trợ tiết cytokine kích hoạt cả hai nhánh là tế bào B (hóa tương bào tiết kháng thể Ig diệt mầm bệnh ngoại bào) và tế bào T độc (CD8+ tiết perforin/granzyme phá hủy tế bào chủ bị nhiễm virus hoặc tế bào ung thư). HIV phá hủy T hỗ trợ nên đánh sập cả hai nhánh miễn dịch đặc hiệu. |
-| 3.3. Đồ thị đáp ứng miễn dịch nguyên phát, thứ phát và vaccine | VD, VDC | Đồ thị nồng độ kháng thể theo ngày sau 2 lần tiếp xúc kháng nguyên A và 1 lần tiếp xúc kháng nguyên B; phân biệt miễn dịch chủ động (vaccine) với miễn dịch thụ động (huyết thanh kháng thể) | Lần 1 (nguyên phát) trễ 7 đến 10 ngày, đỉnh kháng thể thấp và giảm nhanh. Lần 2 với cùng kháng nguyên A (thứ phát) chỉ trễ 2 đến 3 ngày, đỉnh cao gấp nhiều lần và kéo dài nhờ tế bào B nhớ. Nếu đưa kháng nguyên B mới ở lần 2, đáp ứng với B vẫn là đáp ứng nguyên phát. |
-| 3.4. Dị ứng, bệnh tự miễn và suy giảm miễn dịch | TH, VD | Tình huống phản ứng quá mẫn khi ăn hải sản/tiêm kháng sinh, tiểu đường type 1, lupus ban đỏ | Dị ứng là phản ứng quá mức với dị nguyên vô hại qua trung gian IgE và tế bào mast giải phóng lượng lớn histamine gây giãn mạch, tụt huyết áp (sốc phản vệ). Bệnh tự miễn xảy ra khi hệ miễn dịch nhầm tế bào cơ thể là kháng nguyên lạ và tự tấn công. |
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-### Dạng 4. Bài tiết và cân bằng nội môi
+**Bài toán.** Một con bò và một con thỏ đều ăn cỏ tươi có hàm lượng cellulose cao. Hãy chỉ ra bộ phận chính nơi vi sinh vật cộng sinh phân giải cellulose ở hai loài này khác nhau như thế nào, và vì sao nguồn protein chính nuôi cơ thể con bò lại chủ yếu đến từ chính xác vi sinh vật chứ không phải từ cỏ?
 
-| Dạng con | Mức độ | Dấu hiệu nhận biết trong đề | Cơ chế và công thức lõi |
-| --- | --- | --- | --- |
-| 4.1. Quá trình tạo nước tiểu ở nephron | TH, VD, VDC | Bảng nồng độ glucose, protein, urea, ion $Na^+$ tại huyết tương động mạch đến, nang Bowman (nước tiểu đầu) và ống góp (nước tiểu chính thức) | Tại cầu thận lọc không chọn lọc các phân tử nhỏ, giữ lại tế bào máu và protein kích thước lớn. Ống lượn gần tái hấp thụ 100% glucose và amino acid (khi đường huyết dưới ngưỡng thận). Nếu phát hiện protein trong nước tiểu là tổn thương màng lọc cầu thận; nếu có glucose là đường huyết vượt ngưỡng tái hấp thụ (đái tháo đường). |
-| 4.2. Điều hòa áp suất thẩm thấu, đường huyết và pH máu | VD, VDC | Tình huống uống nhiều nước, ăn mặn, nhịn đói, uống rượu bia (ức chế ADH), vận động mạnh tạo lactic acid | Áp suất thẩm thấu máu tăng kích thích vùng dưới đồi gây khát và tuyến yên tiết ADH làm tăng tính thấm nước ở ống lượn xa và ống góp, giảm lượng nước tiểu. Đường huyết tăng kích thích tụy tiết insulin chuyển glucose thành glycogen ở gan; đường huyết giảm kích thích tiết glucagon phân giải glycogen. pH máu giảm làm tăng nhịp và độ sâu hô hấp để thải $CO_2$, thận tăng thải $H^+$ và tái hấp thụ $HCO_3^-$. |
+:::step-walkthrough
+::step{number="1" title="So sánh vị trí lên men vi sinh vật ở bò và thỏ"}
+- Bò (động vật nhai lại) có dạ dày 4 ngăn: cỏ được lên men và phân giải cellulose trước hết ở **dạ cỏ** nhờ vi sinh vật cộng sinh, sau đó mới đi qua dạ tổ ong, dạ lá sách (hấp thụ bớt nước) và xuống dạ múi khế (tiết HCl và pepsin).
+- Thỏ có dạ dày đơn nhỏ hơn, nên quá trình lên men vi sinh vật diễn ra ở **manh tràng** rất phát triển nằm phía sau ruột non.
+::
+::step{number="2" title="Giải thích nguồn cung protein ở bò"}
+Vi sinh vật trong dạ cỏ sinh sôi rất nhanh bằng nguồn thức ăn cỏ. Khi chúng theo thức ăn đi xuống **dạ múi khế** và ruột non, chính lượng vi sinh vật khổng lồ này bị tiêu hóa thành nguồn amino acid và protein dồi dào cho bò.
+::
+:::
 
-## 3. Chiến lược đa hướng tiếp cận cho bài khó
+::spoiler{title="Tự kiểm tra nhanh: Tại sao côn trùng có kích thước nhỏ nhưng bay đập cánh cực nhanh mà không cần máu chở $O_2$?"}
+Côn trùng dùng **hệ thống ống khí** phân nhánh nhỏ dần dẫn trực tiếp không khí từ lỗ thở bên ngoài tới tận từng tế bào cơ ngực, rút ngắn quãng đường khuếch tán nên máu của chúng không cần sắc tố hô hấp (như hemoglobin) để vận chuyển $O_2$.
+::
 
-### Bài toán mẫu điển hình (Tích hợp tuần hoàn và miễn dịch chuẩn THPT 2025)
+#### Ví dụ 3 (Thử thách - Khó)
 
-Xét hai tình huống thí nghiệm độc lập thường gặp trong câu vận dụng cao.
+**Bài toán (Đọc đồ thị hiệu ứng Bohr chuẩn ĐGNL và THPT 2025).** Cho hai đường cong độ bão hòa $O_2$ của hemoglobin người trưởng thành tại hai mức pH máu: Đường 1 ở $\text{pH} = 7{,}4$ (máu nghỉ ngơi tại phổi) và Đường 2 ở $\text{pH} = 7{,}2$ (mô cơ đang chạy bền). Ở phân áp $O_2 = 40\text{ mmHg}$, Đường 1 có độ bão hòa Hb-$O_2$ là $75\%$, còn Đường 2 là $60\%$. Nếu hemoglobin tại phổi (ở phân áp $O_2 = 100\text{ mmHg}$) bão hòa khoảng $98\%$, hãy giải thích sự dịch chuyển giữa Đường 1 và Đường 2, và tính xem cơ đang chạy bền nhận được thêm bao nhiêu phần trăm lượng $O_2$ nhả ra so với mô ở trạng thái $\text{pH} = 7{,}4$.
 
-**Tình huống A (Tuần hoàn).** Một vận động viên nghỉ ngơi có nhịp tim 60 lần/phút, thể tích máu tâm thất trái cuối tâm trương là 130 mL và cuối tâm thu là 50 mL. Khi chạy nước rút, nhịp tim tăng lên 150 lần/phút, thể tích cuối tâm trương tăng lên 145 mL (do cơ xương ép tĩnh mạch đưa máu về tim mạnh) và cuối tâm thu giảm xuống 35 mL (do giao cảm tăng lực co bóp). Nếu một người khác bị bệnh hở van động mạch chủ nhẹ với thể tích tâm thu tống ra là 90 mL nhưng có 20 mL trào ngược về tâm thất trái ở pha tâm trương, hãy đánh giá huyết áp tâm thu, huyết áp tâm trương và cung lượng tim hiệu dụng khi nhịp tim là 80 lần/phút.
+:::method-compare
+::method-tab{title="Góc nhìn 1: Phân tích sinh lí hiệu ứng Bohr"}
+- Đường 2 ở $\text{pH} = 7{,}2$ nằm **lệch về phía bên phải** so với Đường 1 ($\text{pH} = 7{,}4$). Khi mô cơ vận động tạo nhiều $CO_2$ và lactic acid làm pH máu giảm xuống $7{,}2$, cấu hình không gian của phân tử hemoglobin thay đổi làm giảm ái lực liên kết với $O_2$, buộc Hb dễ dàng nhả $O_2$ cho tế bào cơ (hiệu ứng Bohr).
+- Lượng $O_2$ được giải phóng so với mức bão hòa $98\%$ ở phổi:
+  + Tại $\text{pH} = 7{,}4$: nhả ra $98\% - 75\% = 23\%$.
+  + Tại $\text{pH} = 7{,}2$: nhả ra $98\% - 60\% = 38\%$.
+  + Như vậy mô cơ nhận thêm $38\% - 23\% = 15\%$ lượng $O_2$ từ cùng một lượng máu đi qua (tăng hơn $1{,}65$ lần).
+::
+::method-tab{title="Góc nhìn 2: Quy tắc đọc nhanh hướng dịch trái/phải"}
+Khi nhìn đồ thị phân li Hb-$O_2$, em chỉ cần nhớ một mẹo trực giác: **Dịch PHẢI = Phóng thích $O_2$** (giảm ái lực, giúp nhả khí cho mô khi pH giảm, $CO_2$ tăng, nhiệt độ tăng). Ngược lại, **Dịch TRÁI = Thu giữ $O_2$** (tăng ái lực, như HbF của thai nhi để kéo $O_2$ từ máu mẹ). Nhìn ở cùng cột $40\text{ mmHg}$, Đường 2 có độ giữ lại thấp hơn ($60\% < 75\%$) nghĩa là đã nhả ra nhiều hơn đúng $15\%$ điểm phần trăm.
+::
+:::
 
-**Tình huống B (Miễn dịch và bảng số liệu).** Một con chuột thí nghiệm được tiêm kháng nguyên X vào ngày 0. Đến ngày 28, chuột được tiêm hỗn hợp gồm kháng nguyên X và kháng nguyên Y. Đồ thị đo nồng độ kháng thể đặc hiệu trong huyết thanh ghi nhận đường cong 1 tăng mạnh ngay ngày 30 đạt đỉnh 1000 đơn vị, còn đường cong 2 đến ngày 35 mới tăng và đạt đỉnh 80 đơn vị.
+::::
 
-### So sánh ba hướng tiếp cận
+::::problem-type-tab{title="Dạng 2: Hệ tuần hoàn, chu kì tim và biến động hệ mạch" badge="3 ví dụ"}
 
-#### Cách 1. Suy luận cơ chế sinh lí chuẩn (Phân tích sinh lí học)
+### Hiểu gốc vấn đề
 
-1. Ở Tình huống A, lúc nghỉ ngơi ta có $SV_{\text{nghỉ}} = 130 - 50 = 80\text{ mL}$, cung lượng tim $Q_{\text{nghỉ}} = 60 \times 80 = 4800\text{ mL/phút} = 4,8\text{ L/phút}$. Lúc chạy nước rút, $SV_{\text{chạy}} = 145 - 35 = 110\text{ mL}$, cung lượng tim $Q_{\text{chạy}} = 150 \times 110 = 16500\text{ mL/phút} = 16,5\text{ L/phút}$ (tăng 3,44 lần).
-2. Ở bệnh nhân hở van động mạch chủ, lượng máu tống hiệu quả đi nuôi cơ thể mỗi nhịp chỉ là $SV_{\text{hiệu dụng}} = 90 - 20 = 70\text{ mL}$, nên cung lượng tim hiệu dụng bằng $80 \times 70 = 5600\text{ mL/phút}$. Do máu trào ngược từ động mạch chủ về tâm thất trái lúc tim giãn, áp lực máu trong động mạch chủ tụt mạnh nên huyết áp tâm trương giảm rõ rệt; đồng thời lượng máu dồn ứ vào tâm thất trái buộc tâm thất co mạnh hơn làm huyết áp tâm thu có thể giữ nguyên hoặc tăng nhẹ (hiệu áp lớn).
-3. Ở Tình huống B, lần tiêm ngày 0 đã tạo ra tế bào B nhớ đặc hiệu kháng nguyên X. Đến ngày 28, khi gặp lại X, tế bào B nhớ nhanh chóng phân chia thành lượng lớn tương bào tạo đáp ứng thứ phát rất nhanh (chỉ 2 ngày) và đỉnh cao (1000 đơn vị), suy ra đường cong 1 là kháng thể chống X. Kháng nguyên Y lần đầu xuất hiện nên kích hoạt đáp ứng nguyên phát chậm (7 ngày) và đỉnh thấp (80 đơn vị), suy ra đường cong 2 là kháng thể chống Y.
+Đừng học thuộc câu chữ khô khan về tim mạch, hãy bám sát ba nguyên lí vật lí tạo nên toàn bộ động lực máu chảy:
 
-- Khi nào dùng. Dùng để giải chắc chắn mọi ý giải thích nguyên nhân và hệ quả trong Phần II Đúng/Sai.
-- Ưu điểm. Liên kết trực tiếp biến động huyết áp với nguyên lí hoạt động của van tim và cơ chế tế bào nhớ miễn dịch, không bao giờ suy luận ngược dấu.
-- Giới hạn dễ sai. Ở bài hở van tim, nhiều học sinh nhầm rằng cả huyết áp tâm thu lẫn tâm trương đều giảm như nhau mà quên tác động tăng thể tích đổ đầy tâm thất cuối tâm trương.
+1. **Chu kì tim và thời gian nghỉ:** Một chu kì tim dài $T = \frac{60}{HR}$ (giây), với $HR$ là nhịp tim (lần/phút). Ở người bình thường $HR = 75$ lần/phút, $T = 0{,}8\text{ s}$ gồm co tâm nhĩ ($0{,}1\text{ s}$), co tâm thất ($0{,}3\text{ s}$) và giãn chung ($0{,}4\text{ s}$). Tâm nhĩ chỉ co $0{,}1\text{ s}$ rồi nghỉ suốt $0{,}7\text{ s}$ còn lại; tâm thất co $0{,}3\text{ s}$ và nghỉ $0{,}5\text{ s}$. Chính thời gian nghỉ dài hơn thời gian làm việc giúp tim đập suốt đời không mỏi.
+2. **Thể tích tâm thu và cung lượng tim:** Lượng máu tim đẩy ra trong một nhát bóp là $SV = EDV - ESV$ (thể tích cuối tâm trương trừ thể tích cuối tâm thu). Lượng máu tim bơm đi trong một phút gọi là cung lượng tim: $Q = HR \times SV$.
+3. **Quan hệ giữa huyết áp, tổng tiết diện và vận tốc máu:**
+   - **Huyết áp** giảm liên tục từ động mạch chủ ($\approx 120/80\text{ mmHg}$) qua mao mạch xuống tĩnh mạch chủ ($\approx 0\text{ mmHg}$) do ma sát của máu với thành mạch.
+   - **Vận tốc máu ($v$)** tỉ lệ nghịch với **tổng tiết diện mạch ($A$)** theo định luật lưu lượng $Q = A \times v$. Vì hệ mao mạch phân chia thành hàng tỉ ống nhỏ có **tổng tiết diện lớn nhất**, vận tốc máu ở mao mạch giảm xuống chậm nhất ($\approx 0{,}5\text{ mm/s}$) để kịp trao đổi chất, rồi khi gom về tĩnh mạch (tổng tiết diện nhỏ lại) thì vận tốc máu tăng lên trở lại (chứ không phải huyết áp tăng!).
 
-#### Cách 2. Đọc nhanh mốc thời gian và loại trừ tính đặc hiệu
+#### Ví dụ 1 (Khởi động - Dễ)
 
-1. Với mọi đồ thị kháng thể có 2 mũi tiêm, kiểm tra ngay hai dấu hiệu là "thời gian trễ" (lag time) và "tỉ lệ chiều cao đỉnh". Đường nào có thời gian trễ 2 đến 3 ngày và cao gấp 10 đến 100 lần đường kia chắc chắn là đáp ứng thứ phát của kháng nguyên đã gặp trước đó.
-2. Loại trừ tức thì các mệnh đề bẫy dạng "tiêm kháng nguyên X giúp chuột có đáp ứng thứ phát với cả kháng nguyên Y". Miễn dịch đặc hiệu chỉ nhận diện đúng epitope tương ứng, không bảo vệ chéo cho kháng nguyên hoàn toàn khác.
-3. Với bài toán nhịp tim và cung lượng tim, kiểm tra ngay mốc sinh lí người trưởng thành bình thường ($Q \approx 4,5$ đến $5,5\text{ L/phút}$ lúc nghỉ). Nếu tính ra $4800\text{ L/phút}$ hoặc $0,48\text{ L/phút}$ là biết ngay sai đổi đơn vị mL sang L.
+**Bài toán.** Một người trưởng thành lúc nghỉ ngơi có nhịp tim $75$ lần/phút, thể tích máu trong tâm thất trái ngay trước khi co (cuối tâm trương) là $125\text{ mL}$ và ngay sau khi co (cuối tâm thu) là $55\text{ mL}$. Tính thời gian một chu kì tim, thể tích tâm thu ($SV$) và cung lượng tim ($Q$, theo đơn vị lít/phút) của người này.
 
-- Khi nào dùng. Dùng để rà soát nhanh và khoanh đáp án Phần I và các câu HSA trong vòng 30 giây.
-- Ưu điểm. Bắt trúng bẫy tính đặc hiệu kháng nguyên và bẫy đơn vị ngay tức thì.
-- Giới hạn dễ sai. Nếu đề cho trường hợp tiêm huyết thanh chứa kháng thể sẵn (miễn dịch thụ động) thay vì tiêm kháng nguyên (vaccine), nồng độ kháng thể sẽ đạt đỉnh NGAY tại ngày 0 rồi giảm dần về 0, không có thời gian trễ. Cần nhìn điểm khởi phát tại ngày tiêm để không nhầm với đáp ứng chủ động.
+:::step-walkthrough
+::step{number="1" title="Tính thời gian một chu kì tim"}
+$$T = \frac{60}{75} = 0{,}8\text{ giây}.$$
+::
+::step{number="2" title="Tính thể tích tâm thu và cung lượng tim"}
+Thể tích máu tống đi trong mỗi nhát bóp:
+$$SV = 125 - 55 = 70\text{ mL}.$$
+Cung lượng tim trong 1 phút:
+$$Q = 75 \times 70 = 5250\text{ mL/phút} = 5{,}25\text{ L/phút}.$$
+::
+:::
 
-#### Cách 3. Mô hình định lượng và kiểm chứng vòng phản hồi ngược
+#### Ví dụ 2 (Hiểu sâu - Vừa)
 
-1. Lập chuỗi phương trình huyết động cơ bản gồm $MAP = Q \times TPR$ (huyết áp trung bình bằng cung lượng tim nhân tổng sức cản ngoại vi) và $Q = HR \times (EDV - ESV)$.
-2. Dùng mô hình này kiểm chứng mọi kịch bản rối loạn sinh lí. Ví dụ khi mất máu cấp, thể tích máu về tim giảm làm giảm $EDV$, suy ra giảm $SV$ và tụt huyết áp $MAP$. Thụ thể áp lực ở cung động mạch chủ và xoang động mạch cảnh báo về hành não kích hoạt phản hồi ngược âm (tăng giao cảm), làm tăng $HR$, tăng co bóp (giảm $ESV$) và co mạch ngoại vi (tăng $TPR$) để kéo huyết áp lên lại.
-3. Đối với miễn dịch, vẽ sơ đồ nút tắc nghẽn (bottleneck). Mọi nhánh miễn dịch đặc hiệu đều đi qua nút cổ chai là tế bào T hỗ trợ (CD4+). Khi đề cho chuột bị cắt tuyến ức từ sơ sinh hoặc nhiễm HIV, chỉ cần gạch chéo nút T hỗ trợ trên sơ đồ là thấy ngay cả miễn dịch tế bào lẫn phần lớn miễn dịch dịch thể (phụ thuộc T) đều suy giảm nghiêm trọng.
+**Bài toán.** Khi một người bị căng thẳng đột ngột (kích thích hệ thần kinh giao cảm tiết adrenaline) và một người khác có mảng xơ vữa làm hẹp đường kính tiểu động mạch, hãy giải thích sự biến đổi của nhịp tim và huyết áp ở hai trường hợp trên.
 
-- Khi nào dùng. Dùng cho câu hỏi Vận dụng cao yêu cầu dự đoán chuỗi đáp ứng bù trừ của cơ thể (mất máu, sốc phản vệ, cắt tuyến ức, uống thuốc lợi tiểu, suy thận).
-- Ưu điểm. Biến các câu hỏi sinh lí phức tạp thành bài toán kiểm tra dấu tăng giảm có hệ thống, loại bỏ hoàn toàn đoán mò.
-- Giới hạn dễ sai. Cần nhớ huyết áp tụt trong sốc phản vệ do histamine gây giãn mạch đột ngột (giảm $TPR$ cực mạnh) dù thể tích máu ban đầu chưa hề giảm.
+:::step-walkthrough
+::step{number="1" title="Phân tích tác động của giao cảm và adrenaline"}
+Adrenaline và xung thần kinh giao cảm làm nút xoang nhĩ phát xung nhanh hơn (tăng $HR$), tăng lực co bóp cơ tâm thất (giảm $ESV$, tăng $SV$) và co mạch ngoại vi. Cung lượng tim tăng kết hợp sức cản mạch tăng làm **huyết áp tăng lên**.
+::
+::step{number="2" title="Phân tích hệ quả của mảng xơ vữa làm hẹp mạch"}
+Khi lòng mạch bị thu hẹp lại, sức cản của thành mạch tăng rất mạnh (theo vật lí dòng chảy, bán kính giảm nhẹ đã làm sức cản tăng theo lũy thừa bậc 4). Để đẩy máu đi qua chỗ hẹp nuôi mô, tim buộc phải bơm với áp lực lớn hơn nên **huyết áp tăng cao** và dễ dẫn đến suy tim nếu kéo dài.
+::
+:::
 
-## 4. Các bẫy đề thi kinh điển
+::spoiler{title="Tự kiểm tra nhanh: Khi chuyển động mạch phổi sang tĩnh mạch phổi, mạch nào chứa máu giàu $O_2$?"}
+Đừng nhầm tên gọi! **Động mạch** là mạch dẫn máu **rời khỏi tim**, còn **tĩnh mạch** là mạch dẫn máu **về tim**. Vì thế ở vòng tuần hoàn phổi, động mạch phổi mang máu giàu $CO_2$ từ tâm thất phải lên phổi trao đổi khí, còn **tĩnh mạch phổi** mang máu giàu $O_2$ từ phổi quay về tâm nhĩ trái.
+::
 
-| STT | Bẫy đề thi | Nhận định sai phổ biến của học sinh | Sự thật sinh học chính xác |
-| --- | --- | --- | --- |
-| 1 | Nhầm lẫn thời gian nghỉ của tâm nhĩ và tâm thất trong chu kì tim (Phần III) | Thấy pha giãn chung là 0,4 s nên kết luận tâm nhĩ và tâm thất đều chỉ nghỉ 0,4 s | Trong chu kì 0,8 s, tâm nhĩ chỉ co 0,1 s nên nghỉ tới 0,7 s; tâm thất co 0,3 s nên nghỉ 0,5 s. Nhờ thời gian nghỉ dài hơn thời gian làm việc, tim hoạt động bền bỉ suốt đời. |
-| 2 | Đánh đồng huyết áp và vận tốc máu ở tĩnh mạch | Thấy vận tốc máu tăng lên ở tĩnh mạch nên kết luận huyết áp ở tĩnh mạch cũng tăng lên so với mao mạch | Huyết áp giảm liên tục từ động mạch qua mao mạch đến tĩnh mạch (gần bằng 0 ở tĩnh mạch chủ). Vận tốc máu tăng lại ở tĩnh mạch là do tổng tiết diện tĩnh mạch nhỏ hơn rất nhiều so với tổng tiết diện mao mạch, kết hợp sức hút lồng ngực và van tĩnh mạch. |
-| 3 | Bẫy mạch máu giàu $O_2$ và giàu $CO_2$ ở vòng tuần hoàn nhỏ | Mặc định động mạch luôn chứa máu giàu $O_2$ và tĩnh mạch luôn chứa máu giàu $CO_2$ | Định nghĩa động mạch là mạch dẫn máu RỜI KHỎI tim, tĩnh mạch là mạch dẫn máu VỀ tim. Ở vòng tuần hoàn phổi, động mạch phổi chứa máu giàu $CO_2$ còn tĩnh mạch phổi chứa máu giàu $O_2$. |
-| 4 | Nhầm vị trí máu bị pha và số vòng tuần hoàn ở cá (Phần I, II) | Cho rằng cá có tim 2 ngăn nên máu đi nuôi cơ thể là máu pha | Cá chỉ có 1 vòng tuần hoàn, tim 2 ngăn chứa hoàn toàn máu giàu $CO_2$. Máu đi qua mao mạch mang được trao đổi khí thành máu giàu $O_2$ rồi đi thẳng đến cơ quan nên máu nuôi cơ thể cá là máu giàu $O_2$ không bị pha, chỉ bị yếu áp lực. |
-| 5 | Bẫy vai trò kháng thể và tế bào T độc trong miễn dịch đặc hiệu | Nghĩ rằng kháng thể trực tiếp đục thủng và tiêu diệt tế bào nhiễm virus | Kháng thể do tương bào (từ tế bào B) tiết ra chỉ bám vào kháng nguyên tự do ngoài tế bào để trung hòa độc tố, ngưng kết hoặc đánh dấu cho đại thực bào ăn. Tiêu diệt tế bào chủ đã bị virus xâm nhập là nhiệm vụ của tế bào T độc (CD8+) và tế bào NK. |
-| 6 | Nhầm vaccine (miễn dịch chủ động) với huyết thanh (miễn dịch thụ động) | Cho rằng tiêm huyết thanh kháng độc tố uốn ván sẽ tạo tế bào nhớ bảo vệ lâu dài suốt nhiều năm | Huyết thanh cung cấp kháng thể có sẵn giúp trung hòa tức thời (tác dụng ngay, ngắn hạn, không tạo tế bào nhớ). Vaccine đưa kháng nguyên đã làm yếu hoặc bất hoạt để cơ thể tự kích hoạt đáp ứng miễn dịch và tạo tế bào nhớ bảo vệ lâu dài. |
-| 7 | Bẫy tác động của rượu bia và cà phê lên ADH (Phần II Đúng/Sai) | Nghĩ uống nhiều bia làm tăng tiết ADH khiến đi tiểu nhiều | Cồn (ethanol) ức chế tuyến yên tiết ADH làm giảm tái hấp thụ nước ở ống lượn xa và ống góp, dẫn tới tăng lượng nước tiểu loãng và cơ thể bị mất nước. |
-| 8 | Bẫy thành phần nước tiểu đầu trong nang Bowman | Cho rằng nước tiểu đầu không chứa glucose và amino acid, chỉ chứa chất thải | Nước tiểu đầu lọc qua cầu thận có nồng độ glucose, amino acid và ion gần giống huyết tương (chỉ thiếu tế bào máu và protein kích thước lớn). Sau đó ống lượn gần mới tái hấp thụ hoàn toàn glucose và amino acid về máu. |
+#### Ví dụ 3 (Thử thách - Khó)
 
-## 5. Mẫu trình bày nội dung tối ưu cho chủ đề này
+**Bài toán (Tích hợp sinh lí bệnh chuẩn THPT 2025 Phần II và III).** Một bệnh nhân bị bệnh **hở van động mạch chủ** nhẹ có nhịp tim $80$ lần/phút. Ở mỗi nhịp co tâm thất trái, tim đẩy ra $95\text{ mL}$ máu vào động mạch chủ, nhưng ngay khi tâm thất giãn ra (pha tâm trương), có $25\text{ mL}$ máu trào ngược qua van hở quay về tâm thất trái. Hãy tính cung lượng tim hiệu dụng thực sự đi nuôi cơ thể (theo L/phút) và giải thích vì sao bệnh nhân này lại có **huyết áp tâm trương giảm thấp** trong khi tâm thất trái dần bị **phì đại**.
 
-1. **Sơ đồ 3 tầng liên kết hệ cơ quan.** Mở đầu chương bằng một sơ đồ tổng quan nối Tiêu hóa, Hô hấp, Tuần hoàn, Bài tiết vào chung một hộp trung tâm là "Dịch nội môi và Máu", giúp học sinh thấy ngay thay đổi ở phổi hay thận sẽ tác động thẳng lên pH và huyết áp.
-2. **Trình bày tuần hoàn bằng cặp đôi "Sơ đồ giải phẫu + Đồ thị đồng trục".** Luôn đặt sơ đồ tim 4 ngăn và hai vòng tuần hoàn cạnh đồ thị 3 đường cong (huyết áp, vận tốc máu, tổng tiết diện) để học sinh gióng thẳng từng loại mạch từ trên xuống dưới.
-3. **Kể chuyện cơ chế miễn dịch theo dòng thời gian nhiễm bệnh (Ngày 0 đến Ngày 45).** Trình bày miễn dịch theo trình tự diễn biến thực tế khi virus xâm nhập (phút 0 hàng rào da niêm mạc ngăn cản, giờ 1 phản ứng viêm và đại thực bào, ngày 3 APC trình diện cho T hỗ trợ, ngày 7 tương bào tiết kháng thể và T độc diệt tế bào nhiễm, ngày 28 gặp lại kích hoạt tế bào nhớ) thay vì liệt kê định nghĩa rời rạc.
-4. **Bảng đối chiếu bảng xét nghiệm y khoa thu gọn.** Đối với phần bài tiết và cân bằng nội môi, sử dụng bảng mẫu xét nghiệm nước tiểu và xét nghiệm máu (so sánh nồng độ glucose, protein, urea, pH của người bình thường vs người tiểu đường vs người viêm cầu thận) để luyện đúng kỹ năng thi THPT 2025.
-5. **Khối phân tách công thức tính tim mạch kèm cảnh báo đơn vị.** Tách riêng bài tập tính chu kì tim ($T = 60/HR$), thể tích tâm thu ($SV = EDV - ESV$) và cung lượng tim ($Q = HR \times SV$), luôn có bước nhắc đổi mL sang L và phút sang giờ.
+:::method-compare
+::method-tab{title="Góc nhìn 1: Tính toán hiệu dụng và phân tích cơ học van tim"}
+1. Thể tích tâm thu hiệu dụng (lượng máu thực sự đi tiếp ra cơ thể mỗi nhịp):
+   $$SV_{\text{hiệu dụng}} = 95 - 25 = 70\text{ mL}.$$
+   Cung lượng tim hiệu dụng:
+   $$Q_{\text{hiệu dụng}} = 80 \times 70 = 5600\text{ mL/phút} = 5{,}6\text{ L/phút}.$$
+2. Ở pha tâm trương (tim giãn), van động mạch chủ đóng không kín làm một phần máu trong động mạch chủ tụt ngược về tim. Lượng máu giữ lại trong động mạch chủ giảm nhanh khiến áp lực máu lúc tim giãn (**huyết áp tâm trương**) giảm sâu rõ rệt.
+3. Trong pha giãn tiếp theo, tâm thất trái vừa nhận máu mới từ tâm nhĩ trái xuống, vừa hứng thêm $25\text{ mL}$ máu trào ngược về. Để đẩy khối lượng máu lớn hơn này đi, cơ tâm thất trái phải tăng lực co bóp bù trừ liên tục, lâu dần dẫn tới dày thành cơ tim (**phì đại tâm thất trái**).
+::
+::method-tab{title="Góc nhìn 2: Kiểm chứng bằng phương trình huyết động $MAP = Q \times TPR$"}
+Ta kiểm chứng tính hợp lí của đáp số qua hai bước:
+- $Q_{\text{hiệu dụng}} = 5{,}6\text{ L/phút}$ nằm đúng vùng sinh lí bình thường ($4{,}5$ đến $5{,}6\text{ L/phút}$), chứng tỏ tim đang phải đập bù lên $80$ lần/phút và bóp tới $95\text{ mL}$ chỉ để giữ cho mô không thiếu máu (nếu quên trừ $25\text{ mL}$ sẽ ra $7{,}6\text{ L/phút}$ là phi lí ở trạng thái nghỉ).
+- Khi mất máu cấp (tai nạn), $EDV$ giảm làm $Q$ tụt kéo tụt huyết áp trung bình $MAP = Q \times TPR$. Cơ thể lập tức phản hồi ngược âm bằng cách tăng giao cảm: tăng nhịp tim $HR$, giảm $ESV$ và co mạch ngoại vi tăng $TPR$ để kéo $MAP$ lên lại.
+::
+:::
 
-## 6. Các khối Markdown Render cần hỗ trợ
+::::
 
-### Những khối đã có sẵn trong Ahademy và giới hạn thực tế
+::::problem-type-tab{title="Dạng 3: Miễn dịch không đặc hiệu, đặc hiệu và đồ thị kháng thể" badge="3 ví dụ"}
 
-- **Bảng GFM và Alert Callouts (`ComarkMarkdownRenderer.tsx`).** Phù hợp cho bảng tiến hóa 4 hình thức hô hấp, bảng thành phần nước tiểu đầu vs chính thức, bảng so sánh miễn dịch đặc hiệu và không đặc hiệu.
-- **`BarModelManipulative` (`interactive-lab.ts`).** Dùng tốt để trực quan hóa tỉ lệ 3 pha trong chu kì tim $0,8\text{ s}$ (co tâm nhĩ $0,1\text{ s}$, co tâm thất $0,3\text{ s}$, giãn chung $0,4\text{ s}$) giúp học sinh nhìn ra ngay thời gian nghỉ $0,7\text{ s}$ của tâm nhĩ và $0,5\text{ s}$ của tâm thất.
-- **`ParameterSandboxManipulative` (`interactive-lab.ts`).** Vì hàm bị khóa tuyến tính `output = value * multiplier`, khối này dùng được cho phép tính đơn giản $Q = HR \times SV$ khi cố định một biến số, nhưng không thể mô phỏng mối quan hệ nghịch đảo giữa nhịp tim và thời gian pha tâm trương, hay đường cong phân li Hb-$O_2$, hay phản hồi ngược điều hòa huyết áp.
-- **`LogicTileSorterManipulative` (`interactive-lab.ts`).** Dùng hiệu quả cho bài phân loại thành phần của miễn dịch không đặc hiệu, miễn dịch dịch thể và miễn dịch tế bào.
-- **Giới hạn của `bio-diagram` và `math-2d`.** `bio-diagram` hiện chỉ vẽ được chuỗi ngang 4 hộp hoặc cây phả hệ vuông/tròn, không thể vẽ vòng tuần hoàn kép 2 màu máu, không thể vẽ 4 đoạn cấu trúc nephron với mũi tên lọc/tái hấp thụ/bài tiết, và không thể vẽ thác miễn dịch phân nhánh từ T hỗ trợ sang B và T độc. `math-2d` không vẽ được 3 đại lượng có đơn vị khác nhau (mmHg, $\text{cm}^2$, mm/s) trên cùng một hệ trục dọc hệ mạch.
+### Hiểu gốc vấn đề
 
-### Những khối cần xây mới hoặc nâng cấp
+Đây là nội dung mới và rất hay xuất hiện trong đề THPT 2025 lẫn đề ĐGNL. Em hãy ghi nhớ bộ khung phối hợp quân sự hai lớp sau đây:
+
+1. **Tuyến phòng thủ không đặc hiệu:** Có sẵn từ lúc mới sinh (da, niêm mạc, dịch tiết, phản ứng viêm, sốt, đại thực bào, bạch cầu trung tính, tế bào NK). Nó đánh đồng mọi kẻ lạ mặt như nhau và **không lưu trí nhớ**.
+2. **Tuyến phòng thủ đặc hiệu (hình thành khi gặp kháng nguyên):** Mọi nhánh đặc hiệu đều đi qua một "trạm chỉ huy nút cổ chai" là **tế bào T hỗ trợ (CD4+)**.
+   - Đầu tiên, tế bào trình diện kháng nguyên (**APC** như đại thực bào, tế bào tua) bắt mầm bệnh và đưa mảnh kháng nguyên ra trình diện cho **T hỗ trợ**.
+   - **T hỗ trợ** tiết chất truyền tin cytokine bật đồng thời hai cánh quân:
+     * **Miễn dịch dịch thể (tế bào B):** Tế bào B chuyển hóa thành **tương bào** tiết **kháng thể (Ig)** chạy trong máu đi trung hòa mầm bệnh hoặc độc tố nằm **ngoài tế bào**.
+     * **Miễn dịch tế bào (tế bào T độc CD8+):** Tế bào T độc tìm và tiết protein làm vỡ các **tế bào của chính cơ thể đã bị virus xâm nhập** hoặc tế bào ung thư.
+   - Sau trận đánh, một phần tế bào B và T giữ lại làm **tế bào nhớ**.
+3. **Đáp ứng nguyên phát vs thứ phát:** Lần đầu gặp kháng nguyên A (tiêm vaccine mũi 1), cơ thể mất khoảng $7$ đến $10$ ngày mới bắt đầu lên kháng thể và đỉnh khá thấp. Khi gặp lại chính kháng nguyên A đó (mũi nhắc lại hoặc nhiễm thật), tế bào nhớ bật dậy chỉ sau $2$ đến $3$ ngày và tạo lượng kháng thể cao gấp hàng chục lần, duy trì rất lâu. Nhưng nếu lúc đó đưa vào kháng nguyên B hoàn toàn mới, hệ miễn dịch lại phải chạy quy trình **nguyên phát chậm** với B.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Một em bé bị giẫm phải đinh gỉ ngoài vườn có nguy cơ nhiễm vi khuẩn uốn ván sinh độc tố rất mạnh. Bác sĩ tiêm ngay cho bé một mũi **huyết thanh kháng độc tố uốn ván** để cấp cứu, và sau khi bé hồi phục lại tư vấn tiêm thêm **vaccine phòng uốn ván** theo lịch. Hãy phân biệt cơ chế miễn dịch của hai mũi tiêm này.
+
+:::step-walkthrough
+::step{number="1" title="Phân tích mũi tiêm huyết thanh (miễn dịch thụ động)"}
+Huyết thanh chứa **kháng thể có sẵn** lấy từ nguồn khác, giúp trung hòa tức thời độc tố uốn ván đang đe dọa tính mạng. Tuy nhiên kháng thể này sẽ bị phân hủy dần sau vài tuần và cơ thể không tự tạo được **tế bào nhớ**.
+::
+::step{number="2" title="Phân tích mũi tiêm vaccine (miễn dịch chủ động)"}
+Vaccine đưa **kháng nguyên đã làm yếu hoặc giải độc tố** vào để kích thích hệ miễn dịch của chính em bé tự sản sinh kháng thể và hình thành **tế bào nhớ**, bảo vệ lâu dài nhiều năm sau này.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Virus HIV tấn công và phá hủy chuyên biệt tế bào **lympho T hỗ trợ (CD4+)**. Tại sao người nhiễm HIV giai đoạn cuối (AIDS) lại dễ tử vong vì những bệnh nhiễm trùng cơ hội rất thông thường (như nấm phổi, lao, tiêu chảy nặng) dù bản thân virus HIV không trực tiếp giết chết tế bào phổi hay ruột?
+
+:::step-walkthrough
+::step{number="1" title="Xác định vị trí nút cổ chai bị đánh sập"}
+Tế bào T hỗ trợ đóng vai trò chỉ huy kích hoạt cả tế bào B (miễn dịch dịch thể) lẫn tế bào T độc (miễn dịch tế bào).
+::
+::step{number="2" title="Suy ra hệ quả trên toàn hệ miễn dịch đặc hiệu"}
+Khi lượng T hỗ trợ tụt giảm nghiêm trọng, cả hai nhánh miễn dịch đặc hiệu đều tê liệt không đáp ứng được trước vi khuẩn, virus và nấm xâm nhập, làm bệnh nhân tử vong do các bệnh nhiễm trùng cơ hội.
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Dị ứng hải sản nặng gây sốc phản vệ có cơ chế thế nào?"}
+Đây là phản ứng quá mức của hệ miễn dịch với dị nguyên vô hại: kháng thể IgE gắn lên tế bào mast kích thích giải phóng ồ ạt **histamine**, gây giãn mạch toàn thân đột ngột và tăng tính thấm thành mạch làm tụt huyết áp nguy hiểm (sốc phản vệ).
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Đọc đồ thị kháng thể chuẩn THPT 2025 Phần II).** Một con chuột khỏe mạnh được tiêm kháng nguyên X vào ngày 0. Đến ngày 28, chuột được tiêm một hỗn hợp gồm cả kháng nguyên X và kháng nguyên Y hoàn toàn mới. Đo nồng độ kháng thể đặc hiệu trong máu chuột thu được hai đường cong:
+- Đường cong 1: Nồng độ kháng thể tăng vọt ngay từ ngày 30, đạt đỉnh rất cao tới $1000$ đơn vị và giữ ở mức cao nhiều tuần.
+- Đường cong 2: Sau ngày 28 im lặng suốt gần 1 tuần, đến ngày 35 mới bắt đầu tăng lên và chỉ đạt đỉnh $80$ đơn vị.
+Hãy xác định Đường cong 1 và Đường cong 2 ứng với kháng nguyên nào, và nếu ở ngày 28 thay vì tiêm kháng nguyên X mà tiêm **huyết thanh chứa kháng thể chống Y** thì hình dạng Đường cong 2 sẽ thay đổi ra sao?
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Đối chiếu thời gian trễ và cơ chế tế bào nhớ"}
+- Lần tiêm ngày 0 đã giúp chuột tạo ra **tế bào B nhớ** đặc hiệu riêng cho kháng nguyên X. Đến ngày 28 khi gặp lại X, tế bào B nhớ nhân lên cực nhanh thành tương bào nên thời gian trễ chỉ $2$ ngày (từ ngày 28 sang ngày 30) và đỉnh vọt lên $1000$ đơn vị: **Đường cong 1 là kháng thể chống X** (đáp ứng thứ phát).
+- Kháng nguyên Y mới gặp lần đầu vào ngày 28 nên phải đi qua quá trình trình diện APC, hoạt hóa T hỗ trợ và tế bào B từ đầu, mất thời gian trễ $7$ ngày (đến ngày 35 mới tăng) và đỉnh thấp $80$ đơn vị: **Đường cong 2 là kháng thể chống Y** (đáp ứng nguyên phát).
+- Nếu ngày 28 tiêm sẵn **huyết thanh chứa kháng thể chống Y**, nồng độ kháng thể chống Y trong máu sẽ vọt lên đỉnh **ngay tại ngày 28** (không có thời gian trễ $7$ ngày), sau đó tụt dần về $0$ theo tốc độ đào thải và không tạo tế bào nhớ.
+::
+::method-tab{title="Góc nhìn 2: Kiểm tra nhanh tính đặc hiệu và bẫy đề thi"}
+Khi gặp đồ thị kháng thể, em kiểm tra ngay 3 điểm khóa:
+1. Thời gian trễ $2$ đến $3$ ngày và đỉnh cao gấp hàng chục lần $\rightarrow$ đáp ứng thứ phát của kháng nguyên đã gặp.
+2. Thời gian trễ $7$ đến $10$ ngày và đỉnh thấp $\rightarrow$ đáp ứng nguyên phát của kháng nguyên mới (miễn dịch đặc hiệu **không bảo vệ chéo** từ X sang Y).
+3. Đỉnh vọt lên ngay tại thời điểm tiêm không có độ trễ $\rightarrow$ chắc chắn là tiêm huyết thanh thụ động, không phải vaccine.
+::
+:::
+
+::::
+
+::::problem-type-tab{title="Dạng 4: Tạo nước tiểu ở nephron và cân bằng nội môi" badge="3 ví dụ"}
+
+### Hiểu gốc vấn đề
+
+Đừng cố học thuộc rời rạc từng đoạn ống thận. Hãy hình dung đơn vị thận (**nephron**) giống như cách em dọn sạch một ngăn kéo bừa bộn: thay vì nhặt từng hạt bụi một rất lâu, cách nhanh nhất là **đổ hết mọi thứ nhỏ ra khay (lọc ở cầu thận)**, sau đó **nhặt lại những món đồ quý (tái hấp thụ ở ống thận)** và **ném bỏ nốt rác còn sót lại (bài tiết tiếp)**.
+
+1. **Lọc ở cầu thận vào nang Bowman (tạo nước tiểu đầu):** Nhờ áp suất máu cao đẩy qua màng lọc, mọi phân tử nhỏ (nước, ion, urea, glucose, amino acid) đều lọt qua tạo nước tiểu đầu; chỉ có tế bào máu và **protein kích thước lớn** bị giữ lại trong máu.
+2. **Tái hấp thụ và bài tiết ở các đoạn ống thận:** Ngay tại **ống lượn gần**, cơ thể thu hồi lại $100\%$ glucose và amino acid (khi đường huyết bình thường) cùng phần lớn nước và muối. Sau đó tại **ống lượn xa và ống góp**, hormone **ADH** của tuyến yên quyết định mở ít hay nhiều kênh thấm nước tùy theo cơ thể đang thừa nước hay thiếu nước.
+3. **Vòng liên hệ ngược âm cân bằng nội môi:** Mọi chỉ số máu (áp suất thẩm thấu, đường huyết, pH) đều giữ ổn định nhờ vòng lặp 3 khâu: *Bộ phận tiếp nhận kích thích $\rightarrow$ Bộ phận điều khiển (não, tuyến nội tiết) $\rightarrow$ Bộ phận thực hiện (thận, gan, phổi)* trả ngược tín hiệu làm triệt tiêu sự sai lệch ban đầu.
+
+#### Ví dụ 1 (Khởi động - Dễ)
+
+**Bài toán.** Bảng xét nghiệm ba mẫu dịch của một người khỏe mạnh bình thường (ký hiệu Mẫu 1, Mẫu 2, Mẫu 3) cho thấy hàm lượng các chất như sau:
+- Mẫu 1: Có protein $70\text{ g/L}$, glucose $0{,}9\text{ g/L}$, urea $0{,}3\text{ g/L}$.
+- Mẫu 2: Không có protein, glucose $0{,}9\text{ g/L}$, urea $0{,}3\text{ g/L}$.
+- Mẫu 3: Không có protein, không có glucose, urea $20{,}0\text{ g/L}$.
+Hãy ghép đúng ba mẫu dịch trên với ba vị trí: huyết tương trong mạch máu đến cầu thận, nước tiểu đầu trong nang Bowman, và nước tiểu chính thức ở ống góp.
+
+:::step-walkthrough
+::step{number="1" title="Tìm mẫu chứa protein lớn để nhận diện huyết tương"}
+Protein kích thước lớn không qua được màng lọc cầu thận, nên chỉ có trong máu. Vậy **Mẫu 1 là huyết tương**.
+::
+::step{number="2" title="Phân biệt nước tiểu đầu và nước tiểu chính thức qua glucose và urea"}
+Nước tiểu đầu vừa lọc qua cầu thận nên không còn protein nhưng vẫn giữ nguyên nồng độ glucose ($0{,}9\text{ g/L}$) và urea ($0{,}3\text{ g/L}$) giống huyết tương $\rightarrow$ **Mẫu 2 là nước tiểu đầu**. Qua ống thận, glucose được tái hấp thụ hết ($0$) và phần lớn nước được rút lại khiến nồng độ urea cô đặc lên nhiều lần ($20{,}0\text{ g/L}$) $\rightarrow$ **Mẫu 3 là nước tiểu chính thức**.
+::
+:::
+
+#### Ví dụ 2 (Hiểu sâu - Vừa)
+
+**Bài toán.** Một người đi ăn trưa rất mặn và ít uống nước. Hãy mô tả chuỗi phản ứng điều hòa áp suất thẩm thấu máu của cơ thể người này từ lúc ăn mặn xong cho đến khi chỉ số máu trở lại bình thường.
+
+:::step-walkthrough
+::step{number="1" title="Nhận diện kích thích ban đầu và bộ phận xử lí"}
+Muối hấp thụ vào máu làm **áp suất thẩm thấu máu tăng lên**. Thụ thể thẩm thấu tại **vùng dưới đồi** phát hiện ngay tín hiệu này.
+::
+::step{number="2" title="Hai đáp ứng đồng bộ ở hành vi và tại thận"}
+- Vùng dưới đồi tạo **cảm giác khát** để người đó uống thêm nước làm loãng máu.
+- Đồng thời tuyến yên tăng tiết hormone **ADH** vào máu. ADH tác động lên ống lượn xa và ống góp của thận làm **tăng tái hấp thụ nước** vào máu, khiến nước tiểu ít đi và sẫm màu hơn. Khi áp suất thẩm thấu hạ về chuẩn, tín hiệu kích thích giảm đi (liên hệ ngược âm).
+::
+:::
+
+::spoiler{title="Tự kiểm tra nhanh: Tại sao uống nhiều bia rượu lại khiến người ta đi tiểu nhiều và khát nước?"}
+Cồn (ethanol) trong bia rượu **ức chế tuyến yên tiết ADH**. Khi thiếu ADH, ống lượn xa và ống góp giảm tái hấp thụ nước nên thải ra rất nhiều nước tiểu loãng, dẫn tới cơ thể mất nước và khô khát sau khi uống.
+::
+
+#### Ví dụ 3 (Thử thách - Khó)
+
+**Bài toán (Đọc phiếu xét nghiệm bệnh học chuẩn THPT 2025 Phần II).** Bác sĩ nhận kết quả xét nghiệm nước tiểu chính thức của ba bệnh nhân P, Q, R (so với người bình thường có glucose $= 0$, protein $= 0$, thể tích nước tiểu $\approx 1{,}5\text{ L/ngày}$):
+- Bệnh nhân P: Glucose dương tính cao, protein $= 0$, thể tích nước tiểu $3{,}2\text{ L/ngày}$.
+- Bệnh nhân Q: Glucose $= 0$, protein dương tính rõ rệt, phù nề vùng mặt và chân.
+- Bệnh nhân R: Glucose $= 0$, protein $= 0$, nhưng đi tiểu tới $8{,}5\text{ L/ngày}$ nước tiểu rất loãng và luôn khát dữ dội (được chẩn đoán đái tháo nhạt do chấn thương vùng tuyến yên).
+Hãy chẩn đoán vị trí bất thường ở từng bệnh nhân và giải thích vì sao bệnh nhân P vừa có glucose trong nước tiểu lại vừa đi tiểu nhiều hơn bình thường.
+
+:::method-compare
+::method-tab{title="Góc nhìn 1: Suy luận từ cơ chế từng khâu ở nephron và nội tiết"}
+- **Bệnh nhân P (Đái tháo đường):** Do thiếu insulin hoặc tế bào kháng insulin khiến nồng độ glucose máu tăng quá cao, vượt quá ngưỡng tái hấp thụ tối đa của ống lượn gần nên phần dư bị thải ra nước tiểu. Khi lượng lớn phân tử glucose nằm lại trong lòng ống thận, chúng kéo nước giữ lại theo thẩm thấu, làm giảm tái hấp thụ nước và gây tiểu nhiều.
+- **Bệnh nhân Q (Tổn thương màng lọc cầu thận / Viêm cầu thận):** Bình thường protein kích thước lớn bị giữ lại trong huyết tương. Nay xuất hiện protein trong nước tiểu chứng tỏ màng lọc cầu thận bị tổn thương rò rỉ. Mất protein huyết tương làm giảm áp suất keo trong máu, nước thoát ra mô kẽ gây phù nề.
+- **Bệnh nhân R (Thiếu hormone ADH):** Chấn thương tuyến yên làm không tiết đủ ADH, khiến ống lượn xa và ống góp không mở kênh tái hấp thụ nước trở lại máu, gây mất nước liên tục qua đường tiểu ($8{,}5\text{ L/ngày}$).
+::
+::method-tab{title="Góc nhìn 2: Bảng đối chiếu nhanh 3 khâu hỏng trên nephron"}
+Gặp bảng xét nghiệm nước tiểu, em dò nhanh đúng 3 cột kiểm tra:
+1. Có **protein** trong nước tiểu $\rightarrow$ hỏng ngay cửa vào (**màng lọc cầu thận**).
+2. Có **glucose** trong nước tiểu $\rightarrow$ quá tải trạm thu hồi (**ống lượn gần** do đường huyết quá cao).
+3. Sạch protein và glucose nhưng **nước tiểu quá nhiều và loãng** $\rightarrow$ hỏng van điều tiết cửa ra (**thiếu ADH ở ống lượn xa và ống góp**).
+::
+:::
+
+::::
+:::::
+
+---
+
+## 3. Những chỗ dễ vướng và cách tự gỡ
+
+Chương 2 có rất nhiều cặp khái niệm nghe giống nhau nhưng cơ chế ngược hẳn nhau. Kiểm tra nhanh bốn điểm vướng dưới đây sẽ giúp em tránh mất điểm oan ở Phần I và Phần II Đúng/Sai.
+
+::trap-alert{title="Vướng 1: Nghĩ tâm nhĩ và tâm thất đều chỉ nghỉ 0,4 giây trong chu kì tim"}
+Thấy thời gian pha giãn chung là $0{,}4\text{ s}$, nhiều bạn kết luận cả tim chỉ được nghỉ $0{,}4\text{ s}$. Thực ra ở chu kì $0{,}8\text{ s}$, tâm nhĩ chỉ co $0{,}1\text{ s}$ nên nghỉ suốt $0{,}8 - 0{,}1 = 0{,}7\text{ s}$; còn tâm thất co $0{,}3\text{ s}$ nên nghỉ $0{,}8 - 0{,}3 = 0{,}5\text{ s}$. Mẹo kiểm tra: thời gian nghỉ của một ngăn tim bằng **tổng chu kì trừ đi thời gian co của riêng ngăn đó**.
+::
+
+::trap-alert{title="Vướng 2: Nhầm vận tốc máu tăng lại ở tĩnh mạch thành huyết áp cũng tăng"}
+Khi nhìn đồ thị hệ mạch thấy đường vận tốc máu đi xuống đáy ở mao mạch rồi vọt lên lại ở tĩnh mạch, nhiều bạn suy ra huyết áp ở tĩnh mạch cũng tăng. Thực chất **huyết áp luôn giảm một chiều** từ động mạch sang mao mạch đến tĩnh mạch (gần bằng $0\text{ mmHg}$ khi về tim). Vận tốc máu tăng lại ở tĩnh mạch chỉ vì tổng tiết diện tĩnh mạch thu hẹp hơn rất nhiều so với hệ mao mạch, cộng với lực ép của cơ xương, van tĩnh mạch và sức hút lồng ngực.
+::
+
+::trap-alert{title="Vướng 3: Nghĩ cá tim 2 ngăn có máu pha, hoặc kháng thể trực tiếp phá vỡ tế bào nhiễm virus"}
+Hai câu bẫy kinh điển này rất hay ghép chung trong Phần II:
+- Cá chỉ có **1 vòng tuần hoàn**, máu giàu $CO_2$ từ tim lên mang nhận $O_2$ rồi đi thẳng tới cơ quan, nên **máu đi nuôi cơ thể cá là máu giàu $O_2$ hoàn toàn không bị pha**, chỉ có áp lực yếu hơn thú.
+- **Kháng thể** (do tương bào từ tế bào B tiết ra) chỉ bám vào kháng nguyên tự do **ngoài tế bào** để trung hòa hoặc đánh dấu cho đại thực bào ăn. Còn nhiệm vụ phá hủy **tế bào chủ đã bị virus xâm nhập** là của **tế bào T độc (CD8+)** và tế bào NK.
+::
+
+::trap-alert{title="Vướng 4: Nhầm nước tiểu đầu là chất thải hoàn toàn, hoặc uống bia làm tăng tiết ADH"}
+Nước tiểu đầu vừa lọc vào nang Bowman thực chất có thành phần **gần giống huyết tương** (vẫn đầy đủ glucose, amino acid, ion), chỉ thiếu tế bào máu và protein lớn; sau đó ống lượn gần mới tái hấp thụ $100\%$ glucose và amino acid trả về máu. Ngoài ra, cồn (ethanol) trong rượu bia **ức chế** chứ không kích thích tiết ADH, làm thận giảm tái hấp thụ nước nên uống bia càng đi tiểu nhiều và dễ mất nước.
+::
+
+---
+
+## 4. Ghi chú biên tập và hiển thị trên Ahademy
+
+Phần này phục vụ đội ngũ biên tập và kỹ sư Ahademy khi dựng bài giảng tương tác, bộ câu hỏi chuẩn hóa và giao diện đa thiết bị cho Chương 2 Sinh học 11:
+
+### Khối Markdown và tương tác cần hỗ trợ
+
+- **Đã có sẵn trong Ahademy:**
+  - `ComarkMarkdownRenderer.tsx`: Bảng GFM cho bảng tiến hóa hô hấp, thành phần nước tiểu đầu vs chính thức, bảng so sánh miễn dịch không đặc hiệu và đặc hiệu, cùng 5 loại alert callouts, `::spoiler`, `::trap-alert`, `:::step-walkthrough`, `:::method-compare`, `:::::problem-type-tabs`.
+  - `BarModelManipulative` (`interactive-lab.ts`): Trực quan hóa tỉ lệ 3 pha chu kì tim $0{,}8\text{ s}$ ($0{,}1\text{ s}$, $0{,}3\text{ s}$, $0{,}4\text{ s}$) để học sinh tự nhìn ra thời gian nghỉ $0{,}7\text{ s}$ và $0{,}5\text{ s}$.
+  - `LogicTileSorterManipulative` (`interactive-lab.ts`): Phân loại thành phần miễn dịch không đặc hiệu, dịch thể và tế bào.
+- **Giới hạn hiện tại cần khắc phục:**
+  - `ParameterSandboxManipulative` bị khóa tuyến tính `output = value * multiplier`: chỉ mô phỏng được $Q = HR \times SV$ khi cố định 1 biến, chưa mô phỏng được quan hệ nghịch đảo nhịp tim với thời gian tâm trương, đường cong phân li Hb-$O_2$ hay phản hồi ngược huyết áp.
+  - `bio-diagram` chưa vẽ được vòng tuần hoàn kép 2 màu máu, 4 đoạn nephron kèm mũi tên lọc/tái hấp thụ/bài tiết, và thác miễn dịch phân nhánh từ T hỗ trợ sang B và T độc.
+  - `math-2d` không vẽ được 3 đại lượng khác đơn vị ($\text{mmHg}$, $\text{cm}^2$, $\text{mm/s}$) trên cùng hệ trục dọc hệ mạch.
 
 #### 1. Nâng cấp `bio-diagram` thêm kiểu `immune_cascade` và `nephron_flow`
 
-Hỗ trợ nút phân nhánh, nhãn tế bào đặc trưng (APC, CD4+, B, T độc, tế bào nhớ) và kiểu đường truyền tín hiệu (trình diện kháng nguyên, tiết cytokine, tiết kháng thể, ly giải tế bào).
-
+````markdown
 ```json
 {
   "_tag": "bio-diagram",
@@ -201,11 +390,11 @@ Hỗ trợ nút phân nhánh, nhãn tế bào đặc trưng (APC, CD4+, B, T đ�
   ]
 }
 ```
+````
 
 #### 2. Khối đồ thị đa trục đồng bộ (`bio-multi-axis-chart`)
 
-Giải quyết hai biểu đồ khó nhất Chương 2 là đồ thị huyết áp, tổng tiết diện, vận tốc máu dọc hệ mạch và đồ thị nồng độ kháng thể nguyên phát vs thứ phát có mốc mũi tiêm.
-
+````markdown
 ```json
 {
   "_tag": "bio-multi-axis-chart",
@@ -224,47 +413,38 @@ Giải quyết hai biểu đồ khó nhất Chương 2 là đồ thị huyết �
   "highlightCategory": "Mao mạch"
 }
 ```
+````
 
-#### 3. Khối mô phỏng vòng phản hồi ngược nội môi và tim mạch (`::homeostasis-feedback-lab`)
+#### 3. Khối mô phỏng vòng phản hồi ngược nội môi và tim mạch (`::homeostasis-feedback-lab`) và LaTeX cân bằng
 
-Cho phép học sinh tự chọn một tác nhân gây rối loạn (ăn mặn, mất máu 15%, nhịn đói 12 giờ, tiêm vaccine lần 1 vs lần 2) để theo dõi từng bước đáp ứng của thụ thể, trung ương điều khiển, hormone tiết ra và đường cong chỉ số máu quay về ngưỡng bình thường.
-
-```markdown
+````markdown
 ::homeostasis-feedback-lab{system="glucose" scenario="post_meal_spike" showNegativeFeedback="true"}
 Quan sát đường cong glucose huyết tương, nồng độ insulin và lượng glycogen dự trữ tại gan trong 180 phút sau bữa ăn giàu tinh bột.
 ::
-```
+````
 
-#### 4. Nâng cấp LaTeX parser hỗ trợ mũi tên cân bằng hóa sinh
+Cần bổ sung `\rightleftharpoons` trong `StemMarkdownRenderer.tsx` để viết chuẩn cân bằng hệ đệm bicarbonate ($CO_2 + H_2O \rightleftharpoons H_2CO_3 \rightleftharpoons H^+ + HCO_3^-$) và hemoglobin ($Hb + 4O_2 \rightleftharpoons Hb(O_2)_4$).
 
-Bổ sung `\rightleftharpoons` cho cân bằng hệ đệm bicarbonate ($CO_2 + H_2O \rightleftharpoons H_2CO_3 \rightleftharpoons H^+ + HCO_3^-$) và phản ứng gắn nhả oxy của hemoglobin ($Hb + 4O_2 \rightleftharpoons Hb(O_2)_4$).
+### Liên kết đề thi và mẫu câu hỏi tương tự
 
-## 7. Cấu trúc bài tập tương tự và liên kết đề thi THPT, Đại học, ĐGNL
+Theo cấu trúc đề thi THPT từ 2025 (18 câu Phần I, 4 câu Phần II Đúng/Sai, 6 câu Phần III Trả lời ngắn), Chương 2 chiếm tỷ trọng lớn nhất của Sinh 11 nhờ mảng Miễn dịch mới và kho dữ liệu y sinh phong phú.
 
-### Vị thế đặc biệt trong đề thi THPT Quốc gia 2025
+| Kỳ thi | Dạng bài thường gặp | Mức độ | Liên kết chương sau |
+| --- | --- | --- | --- |
+| THPT từ 2025 | Phần I (tiến hóa tiêu hóa/hô hấp/tuần hoàn, miễn dịch, tăng huyết áp); Phần II (bảng xét nghiệm nước tiểu 3 bệnh nhân, đồ thị kháng thể X/Y, đồ thị áp lực tâm thất); Phần III (tính nhịp tim, $SV$, $Q$, lượng máu lọc cầu thận) | NB đến VDC | `bio-11-03`, `bio-11-04`, `bio-11-05`, `bio-12-04` |
+| ĐGNL HSA | Hiệu ứng Bohr, hở van tim, chất điện giải và vaccine mRNA/tái tổ hợp gắn đáp ứng thứ phát | TH đến VDC | Bệnh lí chuyển hóa và di truyền người |
+| ĐGNL V-ACT | Ngữ liệu phân tích bệnh học (tiểu đường type 1 tự miễn vs type 2 kháng insulin, ảnh hưởng độ cao núi lên nhịp thở và Hb-$O_2$) | TH đến VDC | Đọc hiểu khoa học y sinh |
+| ĐGTD TSA | Đồ thị hai trục (đường cong phân li Hb-$O_2$ theo phân áp $O_2$ và pH; đồ thị áp suất máu dọc hệ mạch) | VD đến VDC | Tư duy định lượng hệ thống |
 
-Chương 2 là điểm nóng mới của đề thi THPT 2025 theo GDPT 2018 vì hai lí do. Thứ nhất, nội dung Miễn dịch lần đầu được đưa thành một bài trọng tâm bắt buộc nên ngân hàng đề chính thức khai thác rất mạnh vào đồ thị kháng thể, vaccine, dị ứng và HIV. Thứ hai, sinh lí tuần hoàn, hô hấp và thận cung cấp nguồn bảng số liệu y sinh cực kỳ dồi dào cho Phần II Đúng/Sai và Phần III Trả lời ngắn.
+- **Khung sinh đề biến thể cần có:**
+  1. Bộ 4 biến thể bảng xét nghiệm nước tiểu tại 3 vị trí (huyết tương, nang Bowman, ống góp) ứng với 4 trạng thái (bình thường, đái tháo đường, viêm cầu thận rò protein, đái tháo nhạt thiếu ADH).
+  2. Bộ 3 biến thể đồ thị đáp ứng kháng thể (tiêm lặp lại cùng kháng nguyên, tiêm thêm kháng nguyên lạ, tiêm huyết thanh thụ động).
+  3. Bộ 3 biến thể bài toán huyết động tim mạch (nghỉ ngơi vs vận động, hở van tim, uống thuốc chẹn giao cảm).
 
-- **Phần I.** Thường kiểm tra tiến hóa hệ tiêu hóa/hô hấp/tuần hoàn, vai trò từng đoạn ống thận, cơ chế miễn dịch không đặc hiệu vs đặc hiệu, và nguyên nhân tăng huyết áp.
-- **Phần II (Đúng/Sai).** Rất thường cho bảng xét nghiệm nước tiểu của 3 bệnh nhân, hoặc đồ thị nồng độ kháng thể sau 2 lần tiêm kháng nguyên X và Y, hoặc đồ thị áp lực tâm thất trái và động mạch chủ trong 1 chu kì tim. Các ý c và d yêu cầu chẩn đoán cơ quan tổn thương hoặc dự đoán kết quả khi dùng thuốc ức chế.
-- **Phần III (Trả lời ngắn).** Tập trung vào bài tính nhịp tim từ thời gian một pha chu kì tim, tính thể tích tâm thu và cung lượng tim (lít/phút), tính lượng máu lọc qua cầu thận trong 1 ngày, hoặc đếm số phát biểu đúng về miễn dịch.
+### Điểm mù kỹ thuật cần lưu ý
 
-### Liên kết với HSA, V-ACT và TSA
-
-- **HSA (ĐHQGHN).** Xuất hiện đều các câu hỏi thực tế y sinh về hiệu ứng Bohr, bệnh hở van tim, vai trò chất điện giải và cơ chế vaccine mRNA/tái tổ hợp gắn với đáp ứng miễn dịch thứ phát.
-- **V-ACT (ĐHQG-HCM).** Thường ra ngữ liệu phân tích bệnh học (ví dụ so sánh tiểu đường type 1 do tự miễn với tiểu đường type 2 do kháng insulin; hoặc phân tích ảnh hưởng của độ cao núi lên nhịp thở, nồng độ hồng cầu và đường cong Hb-$O_2$).
-- **TSA (ĐHBK Hà Nội).** Tập trung câu hỏi đọc đồ thị phức hợp hai trục (đường cong phân li oxy-hemoglobin theo phân áp $O_2$ và pH; đồ thị áp suất máu dọc các đoạn hệ mạch).
-
-### Nhóm bài tập tương tự cần có trong ngân hàng Ahademy
-
-1. Bộ 4 biến thể bảng xét nghiệm nước tiểu tại 3 vị trí (huyết tương, nang Bowman, ống góp) ứng với 4 trạng thái (bình thường, đái tháo đường, viêm cầu thận rò protein, đái tháo nhạt thiếu ADH).
-2. Bộ 3 biến thể đồ thị đáp ứng kháng thể (tiêm lặp lại cùng kháng nguyên, tiêm thêm kháng nguyên lạ, tiêm huyết thanh thụ động).
-3. Bộ 3 biến thể bài toán huyết động tim mạch (nghỉ ngơi vs vận động, hở van tim, uống thuốc chẹn thụ thể giao cảm làm giảm nhịp tim).
-
-## 8. Những điểm có thể đang bỏ sót
-
-1. **Học sinh rất dễ nhầm chiều nhân quả trên đồ thị đa trục hệ mạch ở màn hình nhỏ 375px.** Khi gộp 3 đường cong (huyết áp, vận tốc máu, tổng tiết diện) có 3 đơn vị khác nhau lên một biểu đồ nhỏ trên điện thoại, đường tổng tiết diện vọt lên cực đại ở mao mạch dễ bị đọc nhầm thành đường huyết áp. Trên mobile 375px cần tách thành 3 dải đồ thị nhỏ xếp chồng dọc dùng chung trục hoành (small multiples) kèm thanh gióng thẳng đứng khi chạm tay vào từng loại mạch.
-2. **Thiếu trực quan hóa phân biệt tế bào T hỗ trợ (CD4+), T độc (CD8+) và tế bào B.** Vì Miễn dịch là kiến thức mới hoàn toàn của GDPT 2018, nhiều học sinh và cả bộ đề cũ bị lẫn lộn vai trò của 3 loại bạch cầu lympho này. Cần bộ thẻ đối chiếu trực quan theo ba câu hỏi cố định gồm "Nó nhận tín hiệu từ ai?", "Vũ khí nó tiết ra là gì?" và "Mục tiêu nó tiêu diệt nằm trong hay ngoài tế bào?".
-3. **Bỏ quên liên môn Vật lí trong tuần hoàn và hô hấp.** Định luật liên tục chất lỏng ($Q = A \times v$) giải thích ngay trong một dòng vì sao vận tốc máu cực tiểu ở mao mạch nơi tổng tiết diện $A$ cực đại; định luật Poiseuille ($R \propto 1/r^4$) giải thích vì sao chỉ cần mảng xơ vữa làm hẹp nhẹ bán kính tiểu động mạch là sức cản và huyết áp đã tăng vọt; định luật khuếch tán Fick giải thích 4 đặc điểm của bề mặt trao đổi khí. Nếu dạy tách khỏi Vật lí, học sinh phải học thuộc lòng cơ học.
-4. **Khoảng trống thực hành đo huyết áp và đọc chỉ số sức khỏe thực tế.** Bài thực hành đo huyết áp và nhịp tim trong SGK thường bị bỏ qua khi ôn thi, nhưng đề THPT 2025 lại có xu hướng đưa chính kết quả đo huyết áp (ví dụ 145/95 mmHg, nhịp tim 92 lần/phút) và yêu cầu học sinh đánh giá nguy cơ tim mạch cũng như cơ chế điều chỉnh. Cần nhúng bộ dữ liệu đo thực hành ảo ngay trong bài học.
-5. **Chưa gắn kết rõ Chương 2 với Di truyền người ở Lớp 12.** Nhiều bệnh lí xuất hiện ở Chương 2 như thiếu máu hồng cầu hình liềm (biến đổi hemoglobin), suy giảm miễn dịch bẩm sinh, tăng cholesterol máu có tính gia đình gây xơ vữa động mạch là cầu nối tự nhiên sang `bio-12-04`. Đánh dấu sớm các cầu nối này giúp học sinh giải tốt các câu tích hợp liên lớp trong đề ĐGNL.
+1. **Hiển thị đồ thị đa trục hệ mạch trên màn hình 375px:** Trên điện thoại nhỏ, đường tổng tiết diện vọt lên ở mao mạch dễ bị đọc nhầm thành đường huyết áp. Cần tách thành 3 dải đồ thị nhỏ xếp chồng dọc dùng chung trục hoành (small multiples) kèm thanh gióng đứng khi chạm tay vào từng loại mạch.
+2. **Trực quan hóa phân biệt tế bào T hỗ trợ (CD4+), T độc (CD8+) và tế bào B:** Cần bộ thẻ đối chiếu theo 3 câu hỏi cố định: "Nhận tín hiệu từ ai?", "Vũ khí tiết ra là gì?" và "Mục tiêu nằm trong hay ngoài tế bào?".
+3. **Liên môn Vật lí trong tuần hoàn và hô hấp:** Định luật liên tục chất lỏng $Q = A \times v$ giải thích vận tốc máu ở mao mạch; định luật Poiseuille ($R \propto 1/r^4$) giải thích xơ vữa làm hẹp mạch khiến huyết áp tăng vọt; định luật khuếch tán Fick giải thích 4 đặc điểm bề mặt trao đổi khí.
+4. **Thực hành đo huyết áp và đọc chỉ số sức khỏe:** Đưa bộ dữ liệu đo thực hành ảo (ví dụ $145/95\text{ mmHg}$, nhịp tim $92$ lần/phút) để học sinh đánh giá nguy cơ tim mạch và cơ chế điều chỉnh.
+5. **Kết nối sang Di truyền người lớp 12 (`bio-12-04`):** Đánh dấu cầu nối ngay tại bài về hồng cầu hình liềm (biến đổi hemoglobin), suy giảm miễn dịch bẩm sinh và tăng cholesterol máu có tính gia đình.
