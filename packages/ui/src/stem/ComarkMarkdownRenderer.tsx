@@ -17,7 +17,20 @@ import linkify from "comark/plugins/linkify"
 import math from "comark/plugins/math"
 import taskList from "comark/plugins/task-list"
 import toc, { type Toc, type TocLink } from "comark/plugins/toc"
-import { type ComponentPropsWithoutRef, memo, type ReactNode, useMemo } from "react"
+import {
+	Children,
+	type ComponentPropsWithoutRef,
+	isValidElement,
+	memo,
+	type ReactNode,
+	useMemo
+} from "react"
+import {
+	Tabs,
+	TabsContent,
+	TabsList,
+	TabsTrigger
+} from "../components/tabs"
 import { highlightCodeTokens } from "./code-highlight"
 import {
 	MemoizedStemFenceBlock,
@@ -964,6 +977,7 @@ const COMARK_MDC_COPY_BY_LOCALE: Readonly<
 		"vi" | "en",
 		{
 			readonly spoilerFallbackTitle: string
+			readonly problemTypeTabFallbackPrefix: string
 			readonly stepPrefix: string
 			readonly trapFallbackTitle: string
 			readonly casioFallbackTitle: string
@@ -973,6 +987,7 @@ const COMARK_MDC_COPY_BY_LOCALE: Readonly<
 > = {
 	vi: {
 		spoilerFallbackTitle: "Xem lời giải / Gợi ý",
+		problemTypeTabFallbackPrefix: "Dạng",
 		stepPrefix: "Bước",
 		trapFallbackTitle: "Bẫy sai thường gặp",
 		casioFallbackTitle: "Bấm máy tính bỏ túi",
@@ -980,11 +995,114 @@ const COMARK_MDC_COPY_BY_LOCALE: Readonly<
 	},
 	en: {
 		spoilerFallbackTitle: "Show Solution / Hint",
+		problemTypeTabFallbackPrefix: "Type",
 		stepPrefix: "Step",
 		trapFallbackTitle: "Common Pitfall",
 		casioFallbackTitle: "Calculator Keystrokes",
 		examFallbackSource: "National Exam"
 	}
+}
+
+interface ComarkProblemTypeTabProps {
+	readonly title?: string | undefined
+	readonly label?: string | undefined
+	readonly badge?: string | undefined
+	readonly children?: ReactNode | undefined
+}
+
+const MDC_INLINE_TOKEN_RE = /`([^`]+)`|\$([^$\n]+)\$/g
+
+const renderMdcInlineText = (
+	text: string,
+	keyPrefix: string
+): ReactNode => {
+	if (!text.includes("$") && !text.includes("`")) {
+		return text
+	}
+	const nodes: Array<ReactNode> = []
+	let lastIndex = 0
+	let tokenIdx = 0
+	MDC_INLINE_TOKEN_RE.lastIndex = 0
+	let match = MDC_INLINE_TOKEN_RE.exec(text)
+	while (match !== null) {
+		if (match.index > lastIndex) {
+			nodes.push(text.slice(lastIndex, match.index))
+		}
+		const codeText = match[1]
+		const mathText = match[2]
+		if (codeText !== undefined) {
+			nodes.push(
+				<code
+					key={`${keyPrefix}-c-${tokenIdx}`}
+					className="rounded bg-muted/60 px-1 py-0.5 font-mono text-[0.85em] font-semibold text-foreground"
+				>
+					{codeText}
+				</code>
+			)
+		} else if (mathText !== undefined) {
+			const trimmedFormula = mathText.trim()
+			nodes.push(
+				<span
+					key={`${keyPrefix}-m-${tokenIdx}`}
+					className="font-sans font-semibold not-italic text-foreground"
+					data-comark-math="inline"
+					data-math-inline={trimmedFormula}
+				>
+					{renderFormattedLatexNodes(
+						trimmedFormula,
+						`${keyPrefix}-m-${tokenIdx}`
+					)}
+				</span>
+			)
+		}
+		tokenIdx += 1
+		lastIndex = match.index + match[0].length
+		match = MDC_INLINE_TOKEN_RE.exec(text)
+	}
+	if (lastIndex < text.length) {
+		nodes.push(text.slice(lastIndex))
+	}
+	return nodes
+}
+
+function MdcBadge({
+	text,
+	className = "rounded bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary",
+	keyPrefix
+}: {
+	readonly text: string
+	readonly className?: string | undefined
+	readonly keyPrefix: string
+}) {
+	return <span className={className}>{renderMdcInlineText(text, keyPrefix)}</span>
+}
+
+function MdcTabSectionHeader({
+	headerTitle,
+	badgeText,
+	headerClassName,
+	keyPrefix
+}: {
+	readonly headerTitle: string | undefined
+	readonly badgeText: string | undefined
+	readonly headerClassName: string
+	readonly keyPrefix: string
+}) {
+	if (headerTitle === undefined && badgeText === undefined) {
+		return null
+	}
+	return (
+		<header className={headerClassName}>
+			<span className="text-sm font-semibold text-foreground">
+				{headerTitle !== undefined
+					? renderMdcInlineText(headerTitle, `${keyPrefix}-title`)
+					: ""}
+			</span>
+			{badgeText !== undefined && (
+				<MdcBadge text={badgeText} keyPrefix={`${keyPrefix}-badge`} />
+			)}
+		</header>
+	)
 }
 
 const resolveMdcPropText = (
@@ -1000,7 +1118,110 @@ const resolveMdcPropText = (
 
 const makeComarkMdcComponents = (locale: "vi" | "en") => {
 	const copy = COMARK_MDC_COPY_BY_LOCALE[locale]
+	const ProblemTypeTab = (props: ComarkProblemTypeTabProps) => {
+		const headerTitle = resolveMdcPropText(props.title, props.label)
+		const badgeText = resolveMdcPropText(props.badge)
+		return (
+			<section
+				data-comark-mdc="problem-type-tab"
+				className="my-3 space-y-4 rounded border border-border bg-card p-4"
+			>
+				<MdcTabSectionHeader
+					headerTitle={headerTitle}
+					badgeText={badgeText}
+					headerClassName="flex items-center justify-between gap-2 border-b border-border/60 pb-2"
+					keyPrefix={`ptt-${headerTitle ?? "tab"}`}
+				/>
+				<div className="space-y-4">{props.children}</div>
+			</section>
+		)
+	}
 	return {
+		"problem-type-tab": ProblemTypeTab,
+		"problem-type-tabs": (props: {
+			readonly children?: ReactNode | undefined
+		}) => {
+			const items: Array<{
+				readonly value: string
+				readonly title: string
+				readonly badge: string | undefined
+				readonly content: ReactNode
+			}> = []
+			const strayChildren: Array<ReactNode> = []
+			for (const child of Children.toArray(props.children)) {
+				if (
+					isValidElement<ComarkProblemTypeTabProps>(child) &&
+					child.type === ProblemTypeTab
+				) {
+					const idx = items.length
+					items.push({
+						value: `problem-type-${idx}`,
+						title:
+							resolveMdcPropText(child.props.title, child.props.label) ??
+							`${copy.problemTypeTabFallbackPrefix} ${idx + 1}`,
+						badge: resolveMdcPropText(child.props.badge),
+						content: child.props.children
+					})
+					continue
+				}
+				if (typeof child === "string" && child.trim().length === 0) {
+					continue
+				}
+				strayChildren.push(child)
+			}
+			const firstItem = items[0]
+			if (firstItem === undefined) {
+				return (
+					<div data-comark-mdc="problem-type-tabs">{props.children}</div>
+				)
+			}
+			const tabsResetKey = `${items.length}:${items.map((item) => item.title).join("\u001f")}`
+			return (
+				<div data-comark-mdc="problem-type-tabs" className="my-5 space-y-3">
+					<Tabs
+						key={tabsResetKey}
+						defaultValue={firstItem.value}
+						className="rounded border border-border bg-card"
+					>
+						<TabsList className="flex flex-wrap items-stretch gap-1 border-b border-border/80 bg-paper-warm/50 px-2 pt-1.5">
+							{items.map((item, idx) => (
+								<TabsTrigger
+									key={item.value}
+									value={item.value}
+									className="flex-none whitespace-normal px-3 py-2 text-left text-xs sm:text-sm"
+								>
+									<span>
+										{renderMdcInlineText(item.title, `pt-trig-${idx}`)}
+									</span>
+									{item.badge !== undefined && (
+										<MdcBadge
+											text={item.badge}
+											keyPrefix={`pt-trig-badge-${idx}`}
+											className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary"
+										/>
+									)}
+								</TabsTrigger>
+							))}
+						</TabsList>
+						{items.map((item) => (
+							<TabsContent
+								key={item.value}
+								value={item.value}
+								data-comark-mdc="problem-type-tab"
+								className="space-y-4 p-4 sm:p-5"
+							>
+								{item.content}
+							</TabsContent>
+						))}
+					</Tabs>
+					{strayChildren.length > 0 && (
+						<div data-comark-mdc="problem-type-tabs-extra" className="space-y-2">
+							{strayChildren}
+						</div>
+					)}
+				</div>
+			)
+		},
 		spoiler: (props: {
 			readonly title?: string | undefined
 			readonly label?: string | undefined
@@ -1016,7 +1237,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 					className="my-3 rounded border border-border bg-muted/20 px-4 py-2.5"
 				>
 					<summary className="cursor-pointer text-sm font-semibold text-foreground select-none">
-						{summaryText}
+						{renderMdcInlineText(summaryText, `spoiler-${summaryText}`)}
 					</summary>
 					<div className="mt-2.5 space-y-2 text-sm text-foreground/90">
 						{props.children}
@@ -1047,18 +1268,12 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 					data-comark-mdc="method-tab"
 					className="rounded border border-border bg-card p-3.5"
 				>
-					{(headerTitle !== undefined || badgeText !== undefined) && (
-						<header className="mb-2 flex items-center justify-between gap-2 border-b border-border/60 pb-1.5">
-							<span className="text-sm font-semibold text-foreground">
-								{headerTitle ?? ""}
-							</span>
-							{badgeText !== undefined && (
-								<span className="rounded bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-									{badgeText}
-								</span>
-							)}
-						</header>
-					)}
+					<MdcTabSectionHeader
+						headerTitle={headerTitle}
+						badgeText={badgeText}
+						headerClassName="mb-2 flex items-center justify-between gap-2 border-b border-border/60 pb-1.5"
+						keyPrefix={`method-${headerTitle ?? "tab"}`}
+					/>
 					<div className="space-y-2 text-sm">{props.children}</div>
 				</section>
 			)
@@ -1088,7 +1303,9 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 						<div className="text-xs font-bold uppercase tracking-wide text-accent-ink">
 							{stepNum !== undefined ? `${copy.stepPrefix} ${stepNum}` : ""}
 							{stepNum !== undefined && stepTitle !== undefined ? " · " : ""}
-							{stepTitle ?? ""}
+							{stepTitle !== undefined
+								? renderMdcInlineText(stepTitle, `step-${stepNum ?? ""}-${stepTitle}`)
+								: null}
 						</div>
 					)}
 					<div className="text-sm text-foreground/90">{props.children}</div>
@@ -1110,7 +1327,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 					className="my-3 rounded border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm"
 				>
 					<div className="mb-1 text-xs font-bold uppercase tracking-wide text-destructive">
-						{trapTitle}
+						{renderMdcInlineText(trapTitle, `trap-${trapTitle}`)}
 					</div>
 					<div className="text-foreground/90">{props.children}</div>
 				</aside>
@@ -1130,7 +1347,9 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 					className="my-3 rounded border border-border bg-paper-warm px-4 py-3 text-sm"
 				>
 					<div className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
-						<span>{casioTitle}</span>
+						<span>
+							{renderMdcInlineText(casioTitle, `casio-${casioTitle}`)}
+						</span>
 						<span className="font-mono text-[11px] text-muted-foreground">
 							{resolveMdcPropText(props.model) ?? "fx-580VN X"}
 						</span>
@@ -1164,7 +1383,11 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 							[{props.grade}]
 						</span>
 					)}
-					<span>{chipTitle ?? props.children}</span>
+					<span>
+						{chipTitle !== undefined
+							? renderMdcInlineText(chipTitle, `prereq-${chipTitle}`)
+							: props.children}
+					</span>
 				</span>
 			)
 		},
@@ -1183,7 +1406,7 @@ const makeComarkMdcComponents = (locale: "vi" | "en") => {
 					className="my-3 rounded border border-primary/30 bg-primary/5 px-4 py-3 text-sm"
 				>
 					<div className="mb-1 text-xs font-semibold text-primary">
-						{sourceLabel}
+						{renderMdcInlineText(sourceLabel, `exam-${sourceLabel}`)}
 						{typeof props.year === "string" ? ` (${props.year})` : ""}
 						{typeof props.question === "string" ? ` · ${props.question}` : ""}
 					</div>

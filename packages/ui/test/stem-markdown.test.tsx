@@ -2,7 +2,7 @@
 import { EditorSelection, EditorState } from "@codemirror/state"
 import { EditorView, keymap } from "@codemirror/view"
 import { makeMath3DPreset } from "@ahademy/domain"
-import { fireEvent, render, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { beforeAll, describe, expect, it } from "vite-plus/test"
 import {
@@ -2240,5 +2240,142 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(comarkEnHtml).toContain("Step 2")
 		expect(comarkEnHtml).toContain("Simplify")
 		expect(comarkEnHtml).toContain("Denominator zero")
+	})
+
+	it("renders interactive problem-type-tabs and standalone problem-type-tab MDC blocks", () => {
+		const tabsMd = [
+			":::::problem-type-tabs",
+			'::::problem-type-tab{title="Dạng 1: Khởi động" badge="3 ví dụ"}',
+			"Giải thích gốc rễ cho dạng 1.",
+			"",
+			":::step-walkthrough",
+			'::step{number="1" title="Bắt đầu từ ví dụ"}',
+			"Nội dung bước 1 của dạng 1.",
+			"::",
+			":::",
+			"",
+			'::spoiler{title="Kiểm tra nhanh"}',
+			"Đáp án nhanh dạng 1.",
+			"::",
+			"::::",
+			"",
+			'::::problem-type-tab{title="Dạng 2: Nâng cao" badge="3 ví dụ"}',
+			"Nội dung chuyên sâu dạng 2.",
+			"",
+			":::method-compare",
+			'::method-tab{title="Góc nhìn 1"}',
+			"Cách nhìn thứ nhất.",
+			"::",
+			'::method-tab{title="Góc nhìn 2"}',
+			"Cách nhìn thứ hai.",
+			"::",
+			":::",
+			"::::",
+			":::::"
+		].join("\n")
+
+		const ssrHtml = renderToStaticMarkup(
+			<ComarkMarkdownRenderer markdown={tabsMd} locale="vi" />
+		)
+		expect(ssrHtml).toContain('data-comark-mdc="problem-type-tabs"')
+		expect(ssrHtml).toContain("Dạng 1: Khởi động")
+		expect(ssrHtml).toContain("Dạng 2: Nâng cao")
+		expect(ssrHtml).toContain("3 ví dụ")
+		expect(ssrHtml).toContain("Nội dung bước 1 của dạng 1.")
+
+		const { getByRole, queryByText } = render(
+			<ComarkMarkdownRenderer markdown={tabsMd} locale="vi" />
+		)
+		expect(queryByText("Nội dung bước 1 của dạng 1.")).not.toBeNull()
+
+		const tab2Trigger = getByRole("tab", { name: /Dạng 2: Nâng cao/ })
+		fireEvent.click(tab2Trigger)
+		expect(queryByText("Cách nhìn thứ nhất.")).not.toBeNull()
+		expect(queryByText("Cách nhìn thứ hai.")).not.toBeNull()
+
+		const standaloneMd = [
+			'::problem-type-tab{title="Dạng riêng" badge="Mở rộng"}',
+			"Nội dung độc lập.",
+			"::"
+		].join("\n")
+		const standaloneHtml = renderToStaticMarkup(
+			<ComarkMarkdownRenderer markdown={standaloneMd} locale="vi" />
+		)
+		expect(standaloneHtml).toContain('data-comark-mdc="problem-type-tab"')
+		expect(standaloneHtml).toContain("Dạng riêng")
+		expect(standaloneHtml).toContain("Nội dung độc lập.")
+
+		const fallbackAndStrayMd = [
+			":::::problem-type-tabs",
+			"Stray note inside wrapper.",
+			"",
+			"::::problem-type-tab",
+			"English untitled tab 1 body.",
+			"::::",
+			"",
+			"::::problem-type-tab",
+			"English untitled tab 2 body.",
+			"::::",
+			":::::"
+		].join("\n")
+		cleanup()
+		const enRendered = render(
+			<ComarkMarkdownRenderer markdown={fallbackAndStrayMd} locale="en" />
+		)
+		const enTabButtons = enRendered.getAllByRole("tab")
+		expect(enTabButtons).toHaveLength(2)
+		expect(enTabButtons[0]?.textContent).toBe("Type 1")
+		expect(enTabButtons[1]?.textContent).toBe("Type 2")
+		expect(enRendered.queryByText("Stray note inside wrapper.")).not.toBeNull()
+
+		const inlineTitleMd = [
+			":::::problem-type-tabs",
+			'::::problem-type-tab{title="Dạng 1: Bảng $2 \\times 2$ và vòng `for`" badge="$n \\ge 1$"}',
+			"Nội dung tab 1.",
+			"::::",
+			'::::problem-type-tab{title="Dạng 2: Mở rộng"}',
+			"Nội dung tab 2.",
+			"::::",
+			'::::problem-type-tab{title="Dạng 3: Thử thách"}',
+			"Nội dung tab 3.",
+			"::::",
+			":::::",
+			"",
+			'::trap-alert{title="Vướng vòng `while` với $x^2$"}',
+			"Giải thích cảnh báo.",
+			"::"
+		].join("\n")
+		cleanup()
+		const inlineRendered = render(
+			<ComarkMarkdownRenderer markdown={inlineTitleMd} locale="vi" />
+		)
+		expect(inlineRendered.container.querySelectorAll('[data-comark-math="inline"]').length).toBeGreaterThanOrEqual(3)
+		expect(inlineRendered.container.querySelectorAll("button code, div code").length).toBeGreaterThanOrEqual(2)
+		fireEvent.click(inlineRendered.getByRole("tab", { name: /Dạng 3/ }))
+		expect(inlineRendered.queryByText("Nội dung tab 3.")).not.toBeNull()
+
+		const twoTabNextMd = [
+			":::::problem-type-tabs",
+			'::::problem-type-tab{title="Bài mới A"}',
+			"Nội dung bài mới A.",
+			"::::",
+			'::::problem-type-tab{title="Bài mới B"}',
+			"Nội dung bài mới B.",
+			"::::",
+			":::::"
+		].join("\n")
+		inlineRendered.rerender(
+			<ComarkMarkdownRenderer markdown={twoTabNextMd} locale="vi" />
+		)
+		expect(inlineRendered.queryByText("Nội dung bài mới A.")).not.toBeNull()
+
+		const emptyTabsHtml = renderToStaticMarkup(
+			<ComarkMarkdownRenderer
+				markdown={[":::problem-type-tabs", "Empty wrapper.", ":::"].join("\n")}
+				locale="vi"
+			/>
+		)
+		expect(emptyTabsHtml).toContain('data-comark-mdc="problem-type-tabs"')
+		expect(emptyTabsHtml).toContain("Empty wrapper.")
 	})
 })
