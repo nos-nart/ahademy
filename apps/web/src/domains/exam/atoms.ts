@@ -1,6 +1,6 @@
 import {
 	type ExamId,
-	type ExamQuestionAnswer,
+	ExamQuestionAnswer,
 	ExamQuestionAnswerProposal,
 	MockExam,
 	type QuestionId,
@@ -377,23 +377,22 @@ export function upvoteCommunityAnswerProposalInAtoms(
 export function formatSubmittedAnswerLabel(
 	answer: ExamQuestionAnswer
 ): string {
-	switch (answer._tag) {
-		case "MultipleChoiceAnswer": {
+	return ExamQuestionAnswer.match(answer, {
+		MultipleChoiceAnswer: (mcq) => {
 			const letters = ["A", "B", "C", "D"] as const
-			return letters[answer.selectedOptionIndex] ?? "A"
-		}
-		case "TrueFalseClusterAnswer": {
+			return letters[mcq.selectedOptionIndex] ?? "A"
+		},
+		TrueFalseClusterAnswer: (tf) => {
 			const labels = ["a", "b", "c", "d"] as const
-			return answer.choices
+			return tf.choices
 				.map(
 					(val, idx) =>
 						`${labels[idx] ?? "a"}:${val === true ? "Đúng" : val === false ? "Sai" : "?"}`
 				)
 				.join(", ")
-		}
-		case "ShortResponseAnswer":
-			return answer.rawText.trim()
-	}
+		},
+		ShortResponseAnswer: (shortAns) => shortAns.rawText.trim()
+	})
 }
 
 export function recordSubmittedExamAsCommunityVotesInAtoms(

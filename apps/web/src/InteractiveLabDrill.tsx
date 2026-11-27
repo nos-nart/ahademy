@@ -1,11 +1,10 @@
 import {
 	type BalanceScaleManipulative,
 	type BarModelManipulative,
-	type InteractiveLabBlock,
+	InteractiveLabBlock,
 	InteractiveLabEvents,
 	InteractiveLabMachine,
 	type LogicTileSorterManipulative,
-	matchInteractiveLab,
 	type ParameterSandboxManipulative
 } from "@ahademy/domain"
 import {
@@ -665,7 +664,7 @@ function InteractiveLabDrillBody({
 		readonly isGoalReached: boolean
 		readonly feedbackMessage: string
 	} =>
-		matchInteractiveLab(lab, {
+		InteractiveLabBlock.match(lab, {
 			BarModelManipulative: (barLab) => {
 				const allMatched = barLab.segments.every(
 					(seg) =>
@@ -845,7 +844,7 @@ function InteractiveLabDrillBody({
 										: "Bước 2/3: Thao tác trực tiếp trên mô hình để đạt trạng thái đích"}
 								</Badge>
 
-								{matchInteractiveLab(lab, {
+								{InteractiveLabBlock.match(lab, {
 									BarModelManipulative: (barLab) => (
 										<BarModelEditor
 											lab={barLab}

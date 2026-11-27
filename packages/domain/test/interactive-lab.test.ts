@@ -5,9 +5,8 @@ import {
 	BackwardNodeId,
 	ConceptId,
 	ConceptPack,
-	type InteractiveLabBlock,
+	InteractiveLabBlock,
 	InteractiveLabMachine,
-	matchInteractiveLab,
 	STAGE_EN_LABELS,
 	STAGE_VI_LABELS
 } from "../src/index"
@@ -85,8 +84,8 @@ describe("InteractiveLabMachine and K-12 Stage Schema", () => {
 			})
 	)
 
-	it("dispatches all 4 InteractiveLabBlock variants through matchInteractiveLab and validates CPA ConceptPack fields", () => {
-		const tagLabel = matchInteractiveLab(sampleBarModelLab, {
+	it("dispatches all 4 InteractiveLabBlock variants through InteractiveLabBlock.match and validates CPA ConceptPack fields", () => {
+		const tagLabel = InteractiveLabBlock.match(sampleBarModelLab, {
 			BarModelManipulative: (lab) => `bar:${lab.segments.length}`,
 			BalanceScaleManipulative: (lab) => `scale:${lab.targetRightWeight}`,
 			ParameterSandboxManipulative: (lab) => `sandbox:${lab.targetValue}`,

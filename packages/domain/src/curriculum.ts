@@ -388,28 +388,8 @@ export const ExamQuestion = Schema.Union([
 	MultipleChoiceQuestion,
 	TrueFalseClusterQuestion,
 	ShortResponseQuestion
-])
+]).pipe(Schema.toTaggedUnion("_tag"))
 export type ExamQuestion = typeof ExamQuestion.Type
-
-export interface ExamQuestionMatcher<R> {
-	readonly MultipleChoiceQuestion: (question: MultipleChoiceQuestion) => R
-	readonly TrueFalseClusterQuestion: (question: TrueFalseClusterQuestion) => R
-	readonly ShortResponseQuestion: (question: ShortResponseQuestion) => R
-}
-
-export const matchExamQuestion = <R>(
-	question: ExamQuestion,
-	matcher: ExamQuestionMatcher<R>
-): R => {
-	switch (question._tag) {
-		case "MultipleChoiceQuestion":
-			return matcher.MultipleChoiceQuestion(question)
-		case "TrueFalseClusterQuestion":
-			return matcher.TrueFalseClusterQuestion(question)
-		case "ShortResponseQuestion":
-			return matcher.ShortResponseQuestion(question)
-	}
-}
 
 export const PracticeDifficulty = Schema.Literals([
 	"basic",
@@ -781,7 +761,7 @@ export function collectConceptPackMarkdownFields(
 				ex.question.promptMarkdown,
 				ex.question.explanationMarkdown
 			)
-			matchExamQuestion(ex.question, {
+			ExamQuestion.match(ex.question, {
 				MultipleChoiceQuestion: (mc) => {
 					fields.push(...mc.options)
 				},

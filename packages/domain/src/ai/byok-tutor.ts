@@ -38,7 +38,6 @@ import {
 	BackwardTree,
 	type ConceptPack,
 	ForwardExecution,
-	matchExamQuestion,
 	RealWorldHook,
 	SELECTABLE_STEM_SUBJECTS,
 	SUBJECT_METHODOLOGY_LABELS,
@@ -1549,7 +1548,7 @@ const formatCoachingStyleInstruction = (style: TutorCoachingStyle): string => {
 }
 
 const formatExamQuestionContext = (question: ExamQuestion): string =>
-	matchExamQuestion(question, {
+	ExamQuestion.match(question, {
 		MultipleChoiceQuestion: (mc) =>
 			[
 				`[Câu hỏi trắc nghiệm 4 lựa chọn: ${mc.questionId}]`,
@@ -4828,8 +4827,8 @@ export const examQuestionsToImportCandidates = (
 	questions: ReadonlyArray<ExamQuestion>
 ): ReadonlyArray<ImportedExerciseCandidate> =>
 	questions.map((question, idx) =>
-		matchExamQuestion<ImportedExerciseCandidate>(question, {
-			MultipleChoiceQuestion: (mcq) => ({
+		ExamQuestion.match(question, {
+			MultipleChoiceQuestion: (mcq): ImportedExerciseCandidate => ({
 				candidateId: `import-exam-${mcq.questionId}`,
 				label: `Câu ${idx + 1} (${mcq.questionId})`,
 				sectionLabel: "PHẦN I — Trắc nghiệm 4 lựa chọn",
@@ -4843,7 +4842,7 @@ export const examQuestionsToImportCandidates = (
 				examQuestion: mcq,
 				referenceSolutionMarkdown: mcq.explanationMarkdown
 			}),
-			TrueFalseClusterQuestion: (tf) => ({
+			TrueFalseClusterQuestion: (tf): ImportedExerciseCandidate => ({
 				candidateId: `import-exam-${tf.questionId}`,
 				label: `Câu ${idx + 1} (${tf.questionId})`,
 				sectionLabel: "PHẦN II — Đúng / Sai chùm 4 mệnh đề",
@@ -4858,7 +4857,7 @@ export const examQuestionsToImportCandidates = (
 				examQuestion: tf,
 				referenceSolutionMarkdown: tf.explanationMarkdown
 			}),
-			ShortResponseQuestion: (sr) => ({
+			ShortResponseQuestion: (sr): ImportedExerciseCandidate => ({
 				candidateId: `import-exam-${sr.questionId}`,
 				label: `Câu ${idx + 1} (${sr.questionId})`,
 				sectionLabel: "PHẦN III — Trả lời ngắn",

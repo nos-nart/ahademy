@@ -1,10 +1,9 @@
 import {
 	decodeStemBlockFence,
 	type Math2DBlockSpec,
-	matchStemBlockSpec,
 	splitStreamingStemMarkdown,
 	STEM_FENCE_LANGUAGES,
-	type StemBlockSpec
+	StemBlockSpec
 } from "@ahademy/domain"
 import { Effect } from "effect"
 import { Hand, Maximize2, RotateCcw, ZoomIn, ZoomOut } from "lucide-react"
@@ -2777,7 +2776,7 @@ export const MemoizedStemFenceBlock = memo(
 
 		const spec: StemBlockSpec = decodedOrError.right
 
-		return matchStemBlockSpec(spec, {
+		return StemBlockSpec.match(spec, {
 			"variation-table": (vtSpec) => (
 				<VariationTableCard
 					spec={vtSpec}

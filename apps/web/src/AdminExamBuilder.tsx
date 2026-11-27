@@ -1,9 +1,8 @@
 import {
 	computeDeterministicExamId,
 	type DocxParsedExamResult,
-	type ExamQuestion,
+	ExamQuestion,
 	formatSubjectPaperHeader,
-	matchExamQuestion,
 	type MockExam,
 	parseDocxMockExam,
 	parsePdfExamArchive,
@@ -246,7 +245,7 @@ export async function resolvePdfCropPlaceholdersInExam(
 	for (const q of pdfExam.questions) {
 		const nextPrompt = await resolveMarkdown(q.promptMarkdown)
 		resolvedQuestions.push(
-			matchExamQuestion<ExamQuestion>(q, {
+			ExamQuestion.match(q, {
 				MultipleChoiceQuestion: (mc) => ({
 					...mc,
 					promptMarkdown: nextPrompt
@@ -310,7 +309,7 @@ export async function compressDocxExamImages(
 
 	const updatedQuestions: Array<ExamQuestion> = parsed.exam.questions.map(
 		(q) =>
-			matchExamQuestion<ExamQuestion>(q, {
+			ExamQuestion.match(q, {
 				MultipleChoiceQuestion: (mc) => ({
 					...mc,
 					promptMarkdown: replaceUrls(mc.promptMarkdown),
@@ -343,7 +342,7 @@ export async function compressDocxExamImages(
 }
 
 function getSectionHeading(question: ExamQuestion): string {
-	return matchExamQuestion(question, {
+	return ExamQuestion.match(question, {
 		MultipleChoiceQuestion: () =>
 			"PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn",
 		TrueFalseClusterQuestion: () => "PHẦN II. Câu trắc nghiệm đúng sai",
@@ -1496,7 +1495,7 @@ export function AdminExamBuilder({
 												</div>
 											</div>
 
-											{matchExamQuestion(question, {
+											{ExamQuestion.match(question, {
 												MultipleChoiceQuestion: (mc) => (
 													<div className="grid gap-x-6 gap-y-2 pt-1 sm:grid-cols-2">
 														{mc.options.map((optText, optIdx) => {

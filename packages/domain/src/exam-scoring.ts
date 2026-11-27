@@ -1,7 +1,7 @@
 import { Schema } from "effect"
-import { matchExamQuestion, type Subject } from "./curriculum"
+import { ExamQuestion, type Subject } from "./curriculum"
 import { ConceptId, QuestionId } from "./ids"
-import type { ExamQuestion, MockExam, ShortResponseQuestion } from "./rpc/admin-rpcs"
+import type { MockExam, ShortResponseQuestion } from "./rpc/admin-rpcs"
 
 export const MultipleChoiceAnswer = Schema.Struct({
 	_tag: Schema.Literal("MultipleChoiceAnswer"),
@@ -35,7 +35,7 @@ export const ExamQuestionAnswer = Schema.Union([
 	MultipleChoiceAnswer,
 	TrueFalseClusterAnswer,
 	ShortResponseAnswer
-])
+]).pipe(Schema.toTaggedUnion("_tag"))
 export type ExamQuestionAnswer = typeof ExamQuestionAnswer.Type
 
 export const QuestionScoreDetail = Schema.Struct({
@@ -168,7 +168,7 @@ export const scoreExamQuestion = (
 	const baseConcept =
 		question.conceptId !== undefined ? { conceptId: question.conceptId } : {}
 
-	return matchExamQuestion(question, {
+	return ExamQuestion.match(question, {
 		MultipleChoiceQuestion: (mc) => {
 			const maxPoints = 0.25
 			const isCorrect =

@@ -10,7 +10,7 @@ import {
 	type ConceptId,
 	type ConceptPack,
 	type ExamId,
-	matchExamQuestion,
+	ExamQuestion,
 	type MockExam,
 	type TeacherVerificationRequestRecord,
 	type ThreadId,
@@ -181,7 +181,7 @@ export const makeInMemoryAdminStoreLayer = (
 				for (const question of exam.questions) {
 					yield* validateMarkdownStemBlocks(question.promptMarkdown)
 					yield* validateMarkdownStemBlocks(question.explanationMarkdown)
-					yield* matchExamQuestion(question, {
+					yield* ExamQuestion.match(question, {
 						MultipleChoiceQuestion: () => Effect.void,
 						TrueFalseClusterQuestion: (cluster) =>
 							Effect.forEach(
@@ -207,10 +207,10 @@ export const makeInMemoryAdminStoreLayer = (
 					...(question.conceptId !== undefined
 						? { conceptId: question.conceptId }
 						: {}),
-					partKind: matchExamQuestion<"mcq" | "tf" | "short">(question, {
-						MultipleChoiceQuestion: () => "mcq",
-						TrueFalseClusterQuestion: () => "tf",
-						ShortResponseQuestion: () => "short"
+					partKind: ExamQuestion.match(question, {
+						MultipleChoiceQuestion: () => "mcq" as const,
+						TrueFalseClusterQuestion: () => "tf" as const,
+						ShortResponseQuestion: () => "short" as const
 					}),
 					examSource: question.examSource ?? exam.title,
 					...(question.examYear !== undefined

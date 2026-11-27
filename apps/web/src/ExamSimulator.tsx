@@ -1,11 +1,10 @@
 import {
 	type ExamId,
-	type ExamQuestion,
+	ExamQuestion,
 	type ExamQuestionAnswerProposal,
 	ExamSimulatorEvents,
 	ExamSimulatorMachine,
 	formatSubjectPaperHeader,
-	matchExamQuestion,
 	type MockExam,
 	type QuestionAiCoachingRequest,
 	QuestionId,
@@ -59,7 +58,7 @@ function formatOfficialAnswerKey(
 	trueLabel: string,
 	falseLabel: string
 ): string {
-	return matchExamQuestion(question, {
+	return ExamQuestion.match(question, {
 		MultipleChoiceQuestion: (mcq) => {
 			const letters = ["A", "B", "C", "D"] as const
 			return letters[mcq.correctOptionIndex] ?? "A"
@@ -195,7 +194,7 @@ function QuestionCommunityAnswerVotingBox({
 }) {
 	const registry = useAhademyAtomRegistry()
 	const [answerInput, setAnswerInput] = useState(() =>
-		matchExamQuestion(question, {
+		ExamQuestion.match(question, {
 			MultipleChoiceQuestion: () => "A",
 			TrueFalseClusterQuestion: () => "a:Đúng, b:Đúng, c:Sai, d:Sai",
 			ShortResponseQuestion: () => ""
@@ -352,7 +351,7 @@ function QuestionCommunityAnswerVotingBox({
 }
 
 function getPaperSectionHeading(question: ExamQuestion): string {
-	return matchExamQuestion(question, {
+	return ExamQuestion.match(question, {
 		MultipleChoiceQuestion: () =>
 			"PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn",
 		TrueFalseClusterQuestion: () => "PHẦN II. Câu trắc nghiệm đúng sai",
@@ -685,7 +684,7 @@ function InProgressView({
 										</Button>
 									</div>
 
-									{matchExamQuestion(question, {
+									{ExamQuestion.match(question, {
 										MultipleChoiceQuestion: (mc) => (
 											<div className="grid gap-2 sm:grid-cols-2">
 												{mc.options.map((optionText, idx) => {

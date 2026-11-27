@@ -420,7 +420,7 @@ export const StemBlockSpec = Schema.Union([
 	DataChartBlockSpec,
 	PhysicsDiagramBlockSpec,
 	ChemDiagramBlockSpec
-])
+]).pipe(Schema.toTaggedUnion("_tag"))
 export type StemBlockSpec = typeof StemBlockSpec.Type
 
 export const makeMath3DPreset = (
@@ -1266,44 +1266,3 @@ export const validateMarkdownStemBlocks = (
 		}
 		return results
 	})
-
-export interface StemBlockSpecMatcher<R> {
-	readonly "math-2d": (spec: Math2DBlockSpec) => R
-	readonly "math-3d": (spec: Math3DBlockSpec) => R
-	readonly "chem-2d": (spec: Chem2DBlockSpec) => R
-	readonly "bio-diagram": (spec: BioDiagramBlockSpec) => R
-	readonly "cs-graph": (spec: CsGraphBlockSpec) => R
-	readonly "variation-table": (spec: VariationTableBlockSpec) => R
-	readonly "logic-tree": (spec: LogicTreeBlockSpec) => R
-	readonly "data-chart": (spec: DataChartBlockSpec) => R
-	readonly "physics-diagram": (spec: PhysicsDiagramBlockSpec) => R
-	readonly "chem-diagram": (spec: ChemDiagramBlockSpec) => R
-}
-
-export const matchStemBlockSpec = <R>(
-	spec: StemBlockSpec,
-	matcher: StemBlockSpecMatcher<R>
-): R => {
-	switch (spec._tag) {
-		case "math-2d":
-			return matcher["math-2d"](spec)
-		case "math-3d":
-			return matcher["math-3d"](spec)
-		case "chem-2d":
-			return matcher["chem-2d"](spec)
-		case "bio-diagram":
-			return matcher["bio-diagram"](spec)
-		case "cs-graph":
-			return matcher["cs-graph"](spec)
-		case "variation-table":
-			return matcher["variation-table"](spec)
-		case "logic-tree":
-			return matcher["logic-tree"](spec)
-		case "data-chart":
-			return matcher["data-chart"](spec)
-		case "physics-diagram":
-			return matcher["physics-diagram"](spec)
-		case "chem-diagram":
-			return matcher["chem-diagram"](spec)
-	}
-}

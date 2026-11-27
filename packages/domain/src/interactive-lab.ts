@@ -103,30 +103,5 @@ export const InteractiveLabBlock = Schema.Union([
 	BalanceScaleManipulative,
 	ParameterSandboxManipulative,
 	LogicTileSorterManipulative
-])
+]).pipe(Schema.toTaggedUnion("_tag"))
 export type InteractiveLabBlock = typeof InteractiveLabBlock.Type
-
-export interface InteractiveLabMatcher<R> {
-	readonly BarModelManipulative: (lab: BarModelManipulative) => R
-	readonly BalanceScaleManipulative: (lab: BalanceScaleManipulative) => R
-	readonly ParameterSandboxManipulative: (
-		lab: ParameterSandboxManipulative
-	) => R
-	readonly LogicTileSorterManipulative: (lab: LogicTileSorterManipulative) => R
-}
-
-export function matchInteractiveLab<R>(
-	lab: InteractiveLabBlock,
-	matcher: InteractiveLabMatcher<R>
-): R {
-	switch (lab._tag) {
-		case "BarModelManipulative":
-			return matcher.BarModelManipulative(lab)
-		case "BalanceScaleManipulative":
-			return matcher.BalanceScaleManipulative(lab)
-		case "ParameterSandboxManipulative":
-			return matcher.ParameterSandboxManipulative(lab)
-		case "LogicTileSorterManipulative":
-			return matcher.LogicTileSorterManipulative(lab)
-	}
-}

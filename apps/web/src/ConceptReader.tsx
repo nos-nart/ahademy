@@ -3,12 +3,12 @@ import {
 	type ConceptPack,
 	deriveMethodRecognitionAndTrapCheck,
 	deriveMistakeTransferCheck,
+	ExamQuestion,
 	type ExamQuestionAnswer,
 	formatGradeOrTrackLabel,
 	formatStageLabel,
 	formatSubjectLabel,
 	type LessonFeedbackReason,
-	matchExamQuestion,
 	type MockExam,
 	MultipleChoiceAnswer,
 	type PracticeDifficulty,
@@ -1518,7 +1518,7 @@ function ConceptReaderBody({
 											</div>
 										) : null}
 
-										{matchExamQuestion(exercise.question, {
+										{ExamQuestion.match(exercise.question, {
 											MultipleChoiceQuestion: (mc) => {
 												const selectedIdx =
 													currentAnswer?._tag === "MultipleChoiceAnswer"
