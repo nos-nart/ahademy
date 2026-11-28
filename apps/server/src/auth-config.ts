@@ -12,7 +12,6 @@ export {
 	type AuthSessionRecord,
 	type AuthUserActor,
 	createAhademyAuthPlugins,
-	createAuth,
 	DEFAULT_EMAIL_FROM,
 	DEVELOPMENT_FALLBACK_AUTH_SECRET,
 	isActorCurrentlyBanned,

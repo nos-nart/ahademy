@@ -115,5 +115,3 @@ export const ExamRpcHandlersLive = ExamRpcs.toLayer(
 		}
 	})
 )
-
-export const ExamRpcLive = ExamRpcHandlersLive

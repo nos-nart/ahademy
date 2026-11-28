@@ -25,10 +25,7 @@ import { LearnHeroAndSearch } from "./domains/curriculum/LearnHeroAndSearch"
 import { RealWorldApplicationsView } from "./domains/curriculum/RealWorldApplicationsView"
 import { StudyStudioWorkspace } from "./domains/curriculum/study-studio"
 import { AuthLoginScreen } from "./domains/identity/AuthLoginScreen"
-import {
-	OnboardingStepperDialog,
-	OnboardingWizardScreen
-} from "./domains/identity/OnboardingWizardScreen"
+import { OnboardingStepperDialog } from "./domains/identity/OnboardingWizardScreen"
 import {
 	type AhademyTheme,
 	UserSettingsScreen
@@ -52,7 +49,6 @@ export {
 	evaluateAdminRouteGuard,
 	LearnHeroAndSearch,
 	OnboardingStepperDialog,
-	OnboardingWizardScreen,
 	RealWorldApplicationsView,
 	SHELL_CONTAINER_CLASS,
 	UserSettingsScreen

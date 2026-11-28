@@ -782,5 +782,3 @@ export function OnboardingStepperDialog({
 		</Dialog.Root>
 	)
 }
-
-export const OnboardingWizardScreen = OnboardingStepperDialog

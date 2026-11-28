@@ -447,7 +447,6 @@ export {
 	ToastViewport,
 	ToastPortal,
 	Toaster,
-	ToastProvider,
 	useToastManager,
 	createToastManager,
 	toastVariants,

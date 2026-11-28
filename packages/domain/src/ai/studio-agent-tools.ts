@@ -13,8 +13,8 @@ import {
 	StudioFocusedShapeSchema,
 	type WhiteboardApplyOpsInput,
 	WhiteboardApplyOpsInputSchema,
-	WhiteboardCanvasLintSchema,
-	WhiteboardCanvasOpSchema
+	WhiteboardCanvasOpSchema,
+	WhiteboardLintIssueSchema
 } from "./studio-canvas-ops"
 
 export const StudioCanvasToolTargetSchema = Schema.Literals([
@@ -47,7 +47,7 @@ export const WhiteboardApplyOpsOutputSchema = Schema.Struct({
 	removedIds: Schema.Array(Schema.String),
 	shapes: Schema.Array(StudioFocusedShapeSchema),
 	adjusted: Schema.Array(Schema.String),
-	lints: Schema.Array(WhiteboardCanvasLintSchema),
+	lints: Schema.Array(WhiteboardLintIssueSchema),
 	didFitView: Schema.Boolean
 })
 export type WhiteboardApplyOpsOutput =

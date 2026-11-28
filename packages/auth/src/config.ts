@@ -506,8 +506,6 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 export const makeAuth = (config: AuthConfig): Auth =>
 	betterAuth(makeAuthOptions(config))
 
-export const createAuth = makeAuth
-
 const RawAuthSessionResponseSchema = Schema.Struct({
 	session: Schema.Struct({
 		id: Schema.String,

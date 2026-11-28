@@ -679,5 +679,3 @@ export const FileUploadCompound = Object.assign(FileUpload, {
 	Item: FileUploadItem,
 	Errors: FileUploadErrors,
 });
-
-export default FileUpload;

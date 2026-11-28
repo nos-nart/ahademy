@@ -173,8 +173,6 @@ export function Toaster({ children, container: containerProp, toastManager }: To
 	);
 }
 
-export const ToastProvider = Toaster;
-
 function ToastRoot(props: React.ComponentProps<typeof ToastPrimitive.Root>) {
 	return <ToastPrimitive.Root {...props} />;
 }

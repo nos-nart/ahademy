@@ -119,5 +119,3 @@ export const ScheduleRpcHandlersLive = ScheduleRpcs.toLayer(
 		}
 	})
 )
-
-export const ScheduleRpcLive = ScheduleRpcHandlersLive

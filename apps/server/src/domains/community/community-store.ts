@@ -156,5 +156,3 @@ export const CommunityRpcHandlersLive = CommunityRpcs.toLayer(
 		}
 	})
 )
-
-export const CommunityRpcLive = CommunityRpcHandlersLive

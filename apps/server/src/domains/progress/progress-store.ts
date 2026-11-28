@@ -98,5 +98,3 @@ export const ProgressRpcHandlersLive = ProgressRpcs.toLayer(
 		}
 	})
 )
-
-export const ProgressRpcLive = ProgressRpcHandlersLive

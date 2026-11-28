@@ -613,7 +613,6 @@ export const WhiteboardLintIssueSchema = Schema.Struct({
 	elementIds: Schema.Array(Schema.String),
 	message: Schema.String
 })
-export const WhiteboardCanvasLintSchema = WhiteboardLintIssueSchema
 export type WhiteboardLintIssue = typeof WhiteboardLintIssueSchema.Type
 
 function isSolidShapeElement(element: WhiteboardElement): boolean {

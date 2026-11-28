@@ -10,12 +10,10 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"
 import {
 	ExamRpcHandlersLive,
-	ExamRpcLive,
 	ExamStore,
 	makeInMemoryExamAndProgressLayer,
 	makeRpcSessionAuthLayer,
 	ProgressRpcHandlersLive,
-	ProgressRpcLive,
 	ProgressStore
 } from "../src/index"
 
@@ -223,10 +221,10 @@ describe("ExamStore and ProgressStore", () => {
 			)
 	)
 
-	it.effect("provides ExamRpcLive and ProgressRpcLive layer definitions", () =>
+	it.effect("provides ExamRpcHandlersLive and ProgressRpcHandlersLive layer definitions", () =>
 		Effect.sync(() => {
-			expect(ExamRpcLive).toBe(ExamRpcHandlersLive)
-			expect(ProgressRpcLive).toBe(ProgressRpcHandlersLive)
+			expect(ExamRpcHandlersLive).toBeDefined()
+			expect(ProgressRpcHandlersLive).toBeDefined()
 		}).pipe(
 			Effect.provide(
 				Layer.mergeAll(ExamRpcHandlersLive, ProgressRpcHandlersLive).pipe(
