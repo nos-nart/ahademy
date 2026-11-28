@@ -96,8 +96,12 @@ export const makeDefaultRpcHandlersLayer = (
 					: makeSharedCurriculumAndAdminStoreLayers({
 							sharedExamsMap
 						})
+			const curriculumDepsLayer = Layer.merge(
+				sharedCurriculumAdminStoreLayer,
+				sessionAuthLayer
+			)
 			const curriculumLayer = CurriculumRpcHandlersLive.pipe(
-				Layer.provide(sharedCurriculumAdminStoreLayer)
+				Layer.provide(curriculumDepsLayer)
 			)
 			const examAndProgressStoreLayer = makeInMemoryExamAndProgressLayer({
 				sharedExamsMap
@@ -259,11 +263,19 @@ export const rewriteAuthRedirectResponseForOrigins = (
 		return response
 	}
 	let relativeTarget: string | undefined
-	if (location.startsWith(betterAuthOrigin)) {
-		const sliced = location.slice(betterAuthOrigin.length)
-		relativeTarget = sliced.length > 0 ? sliced : "/"
-	} else if (location.startsWith("/") && !location.startsWith("//")) {
+	if (location.startsWith("/") && !location.startsWith("//")) {
 		relativeTarget = location
+	} else {
+		const parsedLocationOpt = Effect.runSync(
+			Effect.try(() => new URL(location)).pipe(Effect.option)
+		)
+		if (
+			Option.isSome(parsedLocationOpt) &&
+			parsedLocationOpt.value.origin === betterAuthOrigin
+		) {
+			const parsed = parsedLocationOpt.value
+			relativeTarget = `${parsed.pathname}${parsed.search}${parsed.hash}` || "/"
+		}
 	}
 	if (
 		relativeTarget === undefined ||

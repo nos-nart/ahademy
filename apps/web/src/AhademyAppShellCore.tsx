@@ -746,6 +746,15 @@ function AhademyAppShellBody({
 		onNavigateAdminSection?.(section)
 	}
 
+	const openAdminSection = (section: AdminWorkspaceSection) => {
+		setAdminSection(section)
+		if (onNavigateAdminSection !== undefined) {
+			onNavigateAdminSection(section)
+			return
+		}
+		selectTab("admin")
+	}
+
 	const visibleCommunityThreads = communityState.threads.filter(
 		(item) => !item.thread.isHidden
 	)
@@ -766,6 +775,85 @@ function AhademyAppShellBody({
 				: adminSection === "storage"
 					? t.admin.sidebarNavStorage
 					: t.admin.sidebarNavModeration
+
+	const headerGamification = useMemo(() => {
+		if (isGuestUser) {
+			return null
+		}
+		const gamificationInput: Parameters<
+			typeof computeStudentGamificationState
+		>[0] = {
+			summary: studentProgress.summary,
+			mastery: studentProgress.mastery,
+			leaderboard: studentProgress.leaderboard,
+			mistakeQueue: studentProgress.mistakeQueue ?? [],
+			profile: activeProfile
+		}
+		if (studentProgress.xpCounters !== undefined) {
+			return computeStudentGamificationState(
+				{
+					...gamificationInput,
+					xpCounters: studentProgress.xpCounters
+				},
+				locale
+			)
+		}
+		return computeStudentGamificationState(gamificationInput, locale)
+	}, [
+		activeProfile,
+		isGuestUser,
+		locale,
+		studentProgress.leaderboard,
+		studentProgress.mastery,
+		studentProgress.mistakeQueue,
+		studentProgress.summary,
+		studentProgress.xpCounters
+	])
+
+	const isHomeFeedView =
+		(activeTab === "learn" || activeTab === "onboarding") &&
+		selectedConceptId === undefined
+
+	const isOnboardingDialogOpen =
+		activeTab === "onboarding" ||
+		(activeTab === "learn" &&
+			!isGuestUser &&
+			activeProfile.onboardingCompleted !== true)
+
+	const todayLocalIsoDate = getTodayLocalIsoDate()
+
+	const personalizedHomeFeed = useMemo(
+		() =>
+			buildPersonalizedHomeFeed({
+				packs: seedPacks,
+				profile: activeProfile,
+				progress: {
+					summary: studentProgress.summary,
+					mastery: studentProgress.mastery,
+					leaderboard: studentProgress.leaderboard,
+					mistakeQueue: studentProgress.mistakeQueue ?? [],
+					spacedReviews: studentProgress.spacedReviews ?? [],
+					profile: activeProfile,
+					xpCounters: studentProgress.xpCounters
+				},
+				communityThreads: visibleCommunityThreads,
+				todayIsoDate: todayLocalIsoDate,
+				locale
+			}),
+		[
+			activeProfile,
+			locale,
+			seedPacks,
+			studentProgress.leaderboard,
+			studentProgress.mastery,
+			studentProgress.mistakeQueue,
+			studentProgress.spacedReviews,
+			studentProgress.summary,
+			studentProgress.xpCounters,
+			todayLocalIsoDate,
+			visibleCommunityThreads
+		]
+	)
 
 	const {
 		AdminAccessDeniedView,
@@ -1164,86 +1252,6 @@ function AhademyAppShellBody({
 		)
 	}
 
-	const headerGamification = useMemo(() => {
-		if (isGuestUser) {
-			return null
-		}
-		const gamificationInput: Parameters<
-			typeof computeStudentGamificationState
-		>[0] = {
-			summary: studentProgress.summary,
-			mastery: studentProgress.mastery,
-			leaderboard: studentProgress.leaderboard,
-			mistakeQueue: studentProgress.mistakeQueue ?? [],
-			profile: activeProfile
-		}
-		if (studentProgress.xpCounters !== undefined) {
-			return computeStudentGamificationState(
-				{
-					...gamificationInput,
-					xpCounters: studentProgress.xpCounters
-				},
-				locale
-			)
-		}
-		return computeStudentGamificationState(gamificationInput, locale)
-	}, [
-			activeProfile,
-			isGuestUser,
-			locale,
-			studentProgress.leaderboard,
-			studentProgress.mastery,
-			studentProgress.mistakeQueue,
-			studentProgress.summary,
-			studentProgress.xpCounters
-		]
-	)
-
-	const isHomeFeedView =
-		(activeTab === "learn" || activeTab === "onboarding") &&
-		selectedConceptId === undefined
-
-	const isOnboardingDialogOpen =
-		activeTab === "onboarding" ||
-		(activeTab === "learn" &&
-			!isGuestUser &&
-			activeProfile.onboardingCompleted !== true)
-
-	const todayLocalIsoDate = getTodayLocalIsoDate()
-
-	const personalizedHomeFeed = useMemo(
-		() =>
-			buildPersonalizedHomeFeed({
-				packs: seedPacks,
-				profile: activeProfile,
-				progress: {
-					summary: studentProgress.summary,
-					mastery: studentProgress.mastery,
-					leaderboard: studentProgress.leaderboard,
-					mistakeQueue: studentProgress.mistakeQueue ?? [],
-					spacedReviews: studentProgress.spacedReviews ?? [],
-					profile: activeProfile,
-					xpCounters: studentProgress.xpCounters
-				},
-				communityThreads: visibleCommunityThreads,
-				todayIsoDate: todayLocalIsoDate,
-				locale
-			}),
-		[
-			activeProfile,
-			locale,
-			seedPacks,
-			studentProgress.leaderboard,
-			studentProgress.mastery,
-			studentProgress.mistakeQueue,
-			studentProgress.spacedReviews,
-			studentProgress.summary,
-			studentProgress.xpCounters,
-			todayLocalIsoDate,
-			visibleCommunityThreads
-		]
-	)
-
 	return (
 		<div
 			data-slot="app-shell"
@@ -1589,10 +1597,7 @@ function AhademyAppShellBody({
 									onOpenSchedule={() => selectTab("schedule")}
 									onOpenCommunity={() => selectTab("community")}
 									onOpenSettingsPreferences={() => selectTab("settings")}
-									onOpenAdminLessonBuilder={() => {
-										setAdminSection("lessons")
-										selectTab("admin")
-									}}
+									onOpenAdminLessonBuilder={() => openAdminSection("lessons")}
 								/>
 							</div>
 						</div>
@@ -1618,10 +1623,7 @@ function AhademyAppShellBody({
 										size="xs"
 										variant="secondary"
 										data-slot="open-admin-lesson-builder-btn"
-										onClick={() => {
-											setAdminSection("lessons")
-											selectTab("admin")
-										}}
+										onClick={() => openAdminSection("lessons")}
 									>
 										{t.learnHero.adminTopicsButton}
 									</Button>
@@ -1805,6 +1807,7 @@ function AhademyAppShellBody({
 					{activeTab === "settings" && (
 						<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
 							<UserSettingsScreen
+								key={activeProfile.userId}
 								locale={locale}
 								theme={theme}
 								profile={activeProfile}

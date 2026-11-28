@@ -1,4 +1,5 @@
 import { Effect, Layer } from "effect";
+import type { AtomRegistry } from "effect/reactivity";
 import { StorageService } from "@ahademy/domain";
 
 export const isBrowserIndexedDbAvailable = (): boolean =>
@@ -38,8 +39,30 @@ export const removeLocalStorageKeysByPrefix = (
 export const clearUserScopedConceptCanvasStorage = (): void => {
     removeLocalStorageKeysByPrefix([
         "ahademy:mindmap:concept:",
-        "ahademy:whiteboard:concept:"
+        "ahademy:whiteboard:concept:",
+        "ahademy:whiteboard:exam:"
     ]);
+};
+
+export type UserSessionResetHook = (registry: AtomRegistry.AtomRegistry) => void;
+
+const userSessionResetHooks = new Set<UserSessionResetHook>();
+
+export const registerUserSessionResetHook = (
+    hook: UserSessionResetHook
+): (() => void) => {
+    userSessionResetHooks.add(hook);
+    return () => {
+        userSessionResetHooks.delete(hook);
+    };
+};
+
+export const runUserSessionResetHooks = (
+    registry: AtomRegistry.AtomRegistry
+): void => {
+    for (const hook of userSessionResetHooks) {
+        hook(registry);
+    }
 };
 
 export const storageServiceImplementation = {

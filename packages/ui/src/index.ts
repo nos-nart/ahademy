@@ -131,7 +131,11 @@ export {
 	scoreEditorSearchCandidate,
 	type EditorSearchCandidate,
 } from "./lib/editor-search";
-export { resetRecentFormulaIds } from "./lib/recent-formulas";
+export {
+	getRecentFormulaIds,
+	recordRecentFormulaId,
+	resetRecentFormulaIds
+} from "./lib/recent-formulas";
 
 export { RadioGroup, RadioGroupItem } from "./components/radio-group";
 

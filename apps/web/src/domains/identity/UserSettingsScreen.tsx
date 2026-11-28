@@ -243,7 +243,7 @@ export function UserSettingsScreen({
 				onSaveAcademicProfile({
 					displayName: draftName.trim() || profile.displayName,
 					gradeOrTrack: value.gradeOrTrack,
-					schoolName: draftSchool.trim() || profile.schoolName,
+					schoolName: draftSchool.trim(),
 					focusSubjects: cleanSubjects,
 					focusedTopicSlugs: value.focusedTopicSlugs,
 					preferredDifficulty: value.preferredDifficulty,
@@ -469,7 +469,7 @@ export function UserSettingsScreen({
 									data-slot="save-academic-profile-button"
 									onClick={() => {
 										const cleanName = draftName.trim() || profile.displayName
-										const cleanSchool = draftSchool.trim() || profile.schoolName
+										const cleanSchool = draftSchool.trim()
 										const nextProfilePatch: MutableSaveAcademicProfilePatch = {
 											displayName: cleanName,
 											gradeOrTrack: profile.gradeOrTrack,

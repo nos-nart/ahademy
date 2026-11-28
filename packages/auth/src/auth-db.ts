@@ -30,7 +30,8 @@ export const makeAuthPgDatabaseLayer = (
 							...(options?.max !== undefined ? { max: options.max } : {})
 						})
 				),
-				(activePool) => Effect.promise(() => activePool.end()).pipe(Effect.ignore)
+				(activePool) =>
+					Effect.tryPromise(() => activePool.end()).pipe(Effect.ignore)
 			)
 			return drizzle({ client: pool })
 		})

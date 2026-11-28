@@ -127,13 +127,16 @@ export async function callAhademyRpc<R = unknown>(
 				if (trimmed.length === 0) {
 					continue
 				}
-				const parsed = JSON.parse(trimmed) as {
-					readonly _tag?: string
-					readonly exit?: {
-						readonly _tag?: string
-						readonly value?: R
-					}
-				}
+				const parsed = yield* Effect.try(
+					() =>
+						JSON.parse(trimmed) as {
+							readonly _tag?: string
+							readonly exit?: {
+								readonly _tag?: string
+								readonly value?: R
+							}
+						}
+				)
 				if (parsed._tag === "Exit" && parsed.exit?._tag === "Success") {
 					return (parsed.exit.value ?? null) as R | null
 				}

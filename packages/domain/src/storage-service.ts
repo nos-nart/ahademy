@@ -1,9 +1,4 @@
-import { Context, Data, Effect } from "effect"
-
-export class StorageError extends Data.TaggedError("StorageError")<{
-    readonly reason: string
-    readonly message: string
-}> {}
+import { Context, Effect } from "effect"
 
 export interface StorageService {
     readonly getItem: (key: string) => Effect.Effect<string | null>

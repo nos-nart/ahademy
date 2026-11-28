@@ -36,6 +36,7 @@ import { clearByokBrowserStorage } from "../../shared/byok-storage"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
 import {
 	clearUserScopedConceptCanvasStorage,
+	runUserSessionResetHooks,
 	storageServiceImplementation
 } from "../../shared/storage-service-live"
 import {
@@ -45,6 +46,7 @@ import {
 } from "../community/atoms"
 import { APPLICATION_REACTIONS_STORAGE_KEY } from "../curriculum/application-storage"
 import {
+	draftAdminExamAtom,
 	EXAM_ANSWER_PROPOSALS_STORAGE_KEY,
 	examAnswerProposalsAtom
 } from "../exam/atoms"
@@ -70,6 +72,7 @@ export function wipeUserScopedSessionState(
 	storageServiceImplementation.removeItem(APPLICATION_REACTIONS_STORAGE_KEY)
 	clearUserScopedConceptCanvasStorage()
 	resetRecentFormulaIds()
+	runUserSessionResetHooks(registry)
 	registry.set(studioCustomFlashcardsAtom, [])
 	registry.set(studioQuizAttemptsAtom, [])
 	registry.set(
@@ -77,6 +80,7 @@ export function wipeUserScopedSessionState(
 		AsyncResult.success(EMPTY_COMMUNITY_VIEW_DATA)
 	)
 	registry.set(examAnswerProposalsAtom, AsyncResult.success([]))
+	registry.set(draftAdminExamAtom, AsyncResult.success(null))
 	if (AsyncResult.isSuccess(registry.get(ProviderConfigMachineAtom.ref))) {
 		registry.set(
 			ProviderConfigMachineAtom.send,
@@ -342,6 +346,7 @@ export function hydrateAuthenticatedSessionInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	user: AuthSessionUser
 ): StudentLearningLoopState {
+	bumpSessionGeneration(registry)
 	const userId = UserId.makeUnsafe(user.id)
 	const cleanEmail = user.email.trim().toLowerCase()
 	const fallbackName =
@@ -447,6 +452,16 @@ export function syncOnboardingProfileToAuthServer(
 }
 
 const hydratedSessionRegistries = new WeakSet<AtomRegistry.AtomRegistry>()
+const sessionGenerationByRegistry = new WeakMap<
+	AtomRegistry.AtomRegistry,
+	number
+>()
+
+const bumpSessionGeneration = (registry: AtomRegistry.AtomRegistry): number => {
+	const next = (sessionGenerationByRegistry.get(registry) ?? 0) + 1
+	sessionGenerationByRegistry.set(registry, next)
+	return next
+}
 
 export function hydrateAuthenticatedSessionOnceFromServer(
 	registry: AtomRegistry.AtomRegistry,
@@ -459,10 +474,16 @@ export function hydrateAuthenticatedSessionOnceFromServer(
 		return Promise.resolve()
 	}
 	hydratedSessionRegistries.add(registry)
+	const generationAtStart = sessionGenerationByRegistry.get(registry) ?? 0
 	return Effect.runPromise(
 		AuthApiClient.getSession(options).pipe(
 			Effect.option,
 			Effect.map((outerOpt) => {
+				if (
+					(sessionGenerationByRegistry.get(registry) ?? 0) !== generationAtStart
+				) {
+					return
+				}
 				if (Option.isNone(outerOpt)) {
 					return
 				}
@@ -487,12 +508,21 @@ export function signOutSessionWithServer(
 	registry: AtomRegistry.AtomRegistry,
 	options?: AuthApiClientOptions | undefined
 ): Promise<StudentLearningLoopState> {
-	hydratedSessionRegistries.delete(registry)
+	const signOutGeneration = bumpSessionGeneration(registry)
+	// Keep registry marked hydrated until the server sign-out finishes so an immediate re-render cannot re-fetch the stale cookie.
+	hydratedSessionRegistries.add(registry)
 	const nextGuestState = signOutUserInAtoms(registry)
 	return Effect.runPromise(
 		AuthApiClient.signOut(options).pipe(
-			Effect.ignore,
-			Effect.as(nextGuestState)
+			Effect.result,
+			Effect.map(() => {
+				if (
+					(sessionGenerationByRegistry.get(registry) ?? 0) === signOutGeneration
+				) {
+					hydratedSessionRegistries.delete(registry)
+				}
+				return nextGuestState
+			})
 		)
 	)
 }
@@ -506,6 +536,7 @@ export function signInUserInAtoms(
 		readonly isNewUser?: boolean | undefined
 	}
 ): StudentLearningLoopState {
+	bumpSessionGeneration(registry)
 	const cleanEmail = input.email.trim().toLowerCase()
 	const derivedName =
 		input.displayName?.trim() ||

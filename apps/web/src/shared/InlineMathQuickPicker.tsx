@@ -1,6 +1,8 @@
 import {
+	getRecentFormulaIds,
 	parseStemMathTemplate,
 	Popover,
+	recordRecentFormulaId,
 	STEM_MATH_CATEGORY_LABELS,
 	STEM_MATH_CATEGORY_ORDER,
 	STEM_MATH_COMMANDS,
@@ -11,6 +13,7 @@ import { useAtom } from "@effect/atom-react"
 import { Atom } from "effect/reactivity"
 import { useId, useMemo } from "react"
 import { useI18n } from "../i18n"
+import { registerUserSessionResetHook } from "./storage-service-live"
 
 const QUICK_MATH_CATEGORIES = STEM_MATH_CATEGORY_ORDER.filter(
 	(category) => category !== "lesson_blocks" && category !== "visual_blocks"
@@ -28,7 +31,13 @@ const quickMathPickerInstanceAtomFamily = Atom.family((_instanceId: string) =>
 	})
 )
 
-const quickMathRecentIdsAtom = Atom.make<ReadonlyArray<string>>([])
+const quickMathRecentIdsAtom = Atom.make<ReadonlyArray<string>>(
+	getRecentFormulaIds()
+)
+
+registerUserSessionResetHook((registry) => {
+	registry.set(quickMathRecentIdsAtom, [])
+})
 
 export interface InlineMathQuickPickerProps {
 	readonly onInsertLatex: (snippet: string) => void
@@ -100,9 +109,7 @@ export function InlineMathQuickPicker({
 			...prev,
 			open: false
 		}))
-		setRecentIds((prev) =>
-			[cmd.id, ...prev.filter((id) => id !== cmd.id)].slice(0, 6)
-		)
+		setRecentIds(recordRecentFormulaId(cmd.id))
 		onInsertLatex(formatted)
 	}
 

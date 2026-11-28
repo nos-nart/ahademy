@@ -269,21 +269,44 @@ export const resolveAuthActionUrl = (
 				"callbackURL",
 				`${targetWebOrigin}${existingCallback}`
 			)
-		} else if (existingCallback.startsWith(baseOrigin)) {
-			const suffix = existingCallback.slice(baseOrigin.length)
-			const normalizedSuffix = suffix.length > 0 ? suffix : defaultCallbackPath
-			if (!normalizedSuffix.startsWith("/api/auth")) {
-				parsedRaw.searchParams.set(
-					"callbackURL",
-					`${targetWebOrigin}${normalizedSuffix}`
-				)
+		} else {
+			const parsedCallbackOpt = parseUrlOption(existingCallback)
+			if (
+				Option.isSome(parsedCallbackOpt) &&
+				parsedCallbackOpt.value.origin === baseOrigin
+			) {
+				const cb = parsedCallbackOpt.value
+				const suffix = `${cb.pathname}${cb.search}${cb.hash}`
+				const normalizedSuffix =
+					suffix.length > 0 && suffix !== "/" ? suffix : defaultCallbackPath
+				if (
+					normalizedSuffix !== "/api/auth" &&
+					!normalizedSuffix.startsWith("/api/auth/") &&
+					!normalizedSuffix.startsWith("/api/auth?")
+				) {
+					parsedRaw.searchParams.set(
+						"callbackURL",
+						`${targetWebOrigin}${normalizedSuffix}`
+					)
+				}
 			}
 		}
 		return parsedRaw.toString()
 	}
 
-	if (rawUrl.startsWith(baseUrl)) {
-		return `${targetWebOrigin}${rawUrl.slice(baseUrl.length)}`
+	if (parsedRaw.origin === baseOrigin) {
+		const basePath = parsedBaseOpt.value.pathname.replace(/\/+$/, "")
+		if (
+			basePath.length === 0 ||
+			parsedRaw.pathname === basePath ||
+			parsedRaw.pathname.startsWith(`${basePath}/`)
+		) {
+			const strippedPath =
+				basePath.length > 0
+					? parsedRaw.pathname.slice(basePath.length) || "/"
+					: parsedRaw.pathname
+			return `${targetWebOrigin}${strippedPath}${parsedRaw.search}${parsedRaw.hash}`
+		}
 	}
 	return rawUrl
 }

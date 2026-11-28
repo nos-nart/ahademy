@@ -11,6 +11,7 @@ import {
 	makeAuthOptions,
 	parseTrustedOrigins,
 	requireAdminActor,
+	resolveAuthActionUrl,
 	resolveSocialProviders,
 	resolveWebOrigin,
 	type SendMailOptions
@@ -369,5 +370,24 @@ describe("@ahademy/auth", () => {
 			expect(adapter.options.provider).toBe("pg")
 			expect(adapter.options.usePlural).toBe(true)
 		}
+	})
+
+	it("rejects origin-prefix spoofing in resolveAuthActionUrl", () => {
+		const spoofedCallback =
+			"https://api.ahademy.vn/api/auth/magic-link/verify?token=t1&callbackURL=https%3A%2F%2Fapi.ahademy.vn.evil.com%2Fpwn"
+		const rewrittenCallback = resolveAuthActionUrl(
+			spoofedCallback,
+			"https://api.ahademy.vn",
+			"https://app.ahademy.vn"
+		)
+		expect(rewrittenCallback).not.toContain("app.ahademy.vn.evil.com")
+
+		const spoofedDirect = "https://api.ahademy.vn.evil.com/pwn"
+		const rewrittenDirect = resolveAuthActionUrl(
+			spoofedDirect,
+			"https://api.ahademy.vn",
+			"https://app.ahademy.vn"
+		)
+		expect(rewrittenDirect).toBe(spoofedDirect)
 	})
 })
