@@ -34,9 +34,14 @@ import {
 	StemMarkdownRenderer
 } from "@ahademy/ui"
 import { useAtom } from "@effect/atom-react"
+import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
-import { useId, useState } from "react"
+import { useCallback, useId, useRef, useState } from "react"
 import { useI18n } from "./i18n"
+import {
+	readFileBytesEffect,
+	runAbortableImportEffect
+} from "./shared/file-import"
 import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
 import {
 	deletePublishedExamFromCatalog,
@@ -93,59 +98,77 @@ function estimateBase64Bytes(dataUrl: string): number {
 	return Math.floor((base64Part.length * 3) / 4)
 }
 
-async function compressDataUrlToWebp(
-	dataUrl: string,
-	maxDimension = 1200,
-	quality = 0.78
-): Promise<string> {
+function transformImageDataUrlWithCanvas(
+	sourceDataUrl: string,
+	fallbackDataUrl: string,
+	renderToDataUrl: (
+		img: HTMLImageElement,
+		width: number,
+		height: number
+	) => string
+): Effect.Effect<string> {
 	if (
 		typeof document === "undefined" ||
 		typeof Image === "undefined" ||
-		!dataUrl.startsWith("data:image/")
+		!sourceDataUrl.startsWith("data:image/")
 	) {
-		return dataUrl
+		return Effect.succeed(fallbackDataUrl)
 	}
 
-	return new Promise((resolve) => {
+	return Effect.callback<string>((resume) => {
 		const img = new Image()
 		img.onload = () => {
 			try {
 				const width = img.naturalWidth || img.width
 				const height = img.naturalHeight || img.height
 				if (width <= 0 || height <= 0) {
-					resolve(dataUrl)
+					resume(Effect.succeed(sourceDataUrl))
 					return
 				}
-				const scale = Math.min(1, maxDimension / Math.max(width, height))
-				const targetW = Math.max(1, Math.round(width * scale))
-				const targetH = Math.max(1, Math.round(height * scale))
-				const canvas = document.createElement("canvas")
-				canvas.width = targetW
-				canvas.height = targetH
-				const ctx = canvas.getContext("2d")
-				if (ctx === null) {
-					resolve(dataUrl)
-					return
-				}
-				ctx.fillStyle = "#ffffff"
-				ctx.fillRect(0, 0, targetW, targetH)
-				ctx.drawImage(img, 0, 0, targetW, targetH)
-				const webpUrl = canvas.toDataURL("image/webp", quality)
-				if (
-					webpUrl.startsWith("data:image/webp") &&
-					webpUrl.length < dataUrl.length
-				) {
-					resolve(webpUrl)
-				} else {
-					resolve(dataUrl)
-				}
+				resume(Effect.succeed(renderToDataUrl(img, width, height)))
 			} catch {
-				resolve(dataUrl)
+				resume(Effect.succeed(sourceDataUrl))
 			}
 		}
-		img.onerror = () => resolve(dataUrl)
-		img.src = dataUrl
+		img.onerror = () => resume(Effect.succeed(sourceDataUrl))
+		img.src = sourceDataUrl
+		return Effect.sync(() => {
+			img.onload = null
+			img.onerror = null
+			img.src = ""
+		})
 	})
+}
+
+function compressDataUrlToWebp(
+	dataUrl: string,
+	maxDimension = 1200,
+	quality = 0.78
+): Effect.Effect<string> {
+	return transformImageDataUrlWithCanvas(
+		dataUrl,
+		dataUrl,
+		(img, width, height) => {
+			const scale = Math.min(1, maxDimension / Math.max(width, height))
+			const targetW = Math.max(1, Math.round(width * scale))
+			const targetH = Math.max(1, Math.round(height * scale))
+			const canvas = document.createElement("canvas")
+			canvas.width = targetW
+			canvas.height = targetH
+			const ctx = canvas.getContext("2d")
+			if (ctx === null) {
+				return dataUrl
+			}
+			ctx.fillStyle = "#ffffff"
+			ctx.fillRect(0, 0, targetW, targetH)
+			ctx.drawImage(img, 0, 0, targetW, targetH)
+			const webpUrl = canvas.toDataURL("image/webp", quality)
+			return webpUrl.startsWith("data:image/webp") &&
+				webpUrl.length < dataUrl.length
+				? webpUrl
+				: dataUrl
+		}
+	)
 }
 
 export interface CompressedDocxImportResult {
@@ -154,7 +177,7 @@ export interface CompressedDocxImportResult {
 	readonly compressedImageBytes: number
 }
 
-async function cropDataUrlRegionToWebp(
+function cropDataUrlRegionToWebp(
 	pageDataUrl: string,
 	normX: number,
 	normY: number,
@@ -162,132 +185,145 @@ async function cropDataUrlRegionToWebp(
 	normH: number,
 	maxDimension = 960,
 	quality = 0.82
-): Promise<string> {
-	if (
-		typeof document === "undefined" ||
-		typeof Image === "undefined" ||
-		!pageDataUrl.startsWith("data:image/")
-	) {
-		return pageDataUrl.startsWith("data:image/") ? pageDataUrl : ""
-	}
-
-	return new Promise((resolve) => {
-		const img = new Image()
-		img.onload = () => {
-			try {
-				const fullW = img.naturalWidth || img.width
-				const fullH = img.naturalHeight || img.height
-				if (fullW <= 0 || fullH <= 0) {
-					resolve(pageDataUrl)
-					return
-				}
-				const sx = Math.max(0, Math.round(normX * fullW))
-				const sy = Math.max(0, Math.round(normY * fullH))
-				const sw = Math.max(1, Math.min(fullW - sx, Math.round(normW * fullW)))
-				const sh = Math.max(1, Math.min(fullH - sy, Math.round(normH * fullH)))
-				const scale = Math.min(1, maxDimension / Math.max(sw, sh))
-				const targetW = Math.max(1, Math.round(sw * scale))
-				const targetH = Math.max(1, Math.round(sh * scale))
-				const canvas = document.createElement("canvas")
-				canvas.width = targetW
-				canvas.height = targetH
-				const ctx = canvas.getContext("2d")
-				if (ctx === null) {
-					resolve(pageDataUrl)
-					return
-				}
-				ctx.fillStyle = "#ffffff"
-				ctx.fillRect(0, 0, targetW, targetH)
-				ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH)
-				const webpUrl = canvas.toDataURL("image/webp", quality)
-				resolve(
-					webpUrl.startsWith("data:image/webp")
-						? webpUrl
-						: canvas.toDataURL("image/jpeg", quality)
-				)
-			} catch {
-				resolve(pageDataUrl)
+): Effect.Effect<string> {
+	const fallback = pageDataUrl.startsWith("data:image/") ? pageDataUrl : ""
+	return transformImageDataUrlWithCanvas(
+		pageDataUrl,
+		fallback,
+		(img, fullW, fullH) => {
+			const sx = Math.max(0, Math.round(normX * fullW))
+			const sy = Math.max(0, Math.round(normY * fullH))
+			const sw = Math.max(1, Math.min(fullW - sx, Math.round(normW * fullW)))
+			const sh = Math.max(1, Math.min(fullH - sy, Math.round(normH * fullH)))
+			const scale = Math.min(1, maxDimension / Math.max(sw, sh))
+			const targetW = Math.max(1, Math.round(sw * scale))
+			const targetH = Math.max(1, Math.round(sh * scale))
+			const canvas = document.createElement("canvas")
+			canvas.width = targetW
+			canvas.height = targetH
+			const ctx = canvas.getContext("2d")
+			if (ctx === null) {
+				return pageDataUrl
 			}
+			ctx.fillStyle = "#ffffff"
+			ctx.fillRect(0, 0, targetW, targetH)
+			ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH)
+			const webpUrl = canvas.toDataURL("image/webp", quality)
+			return webpUrl.startsWith("data:image/webp")
+				? webpUrl
+				: canvas.toDataURL("image/jpeg", quality)
 		}
-		img.onerror = () => resolve(pageDataUrl)
-		img.src = pageDataUrl
-	})
+	)
 }
 
-export async function resolvePdfCropPlaceholdersInExam(
-	pdfExam: MockExam
-): Promise<{
-	readonly exam: MockExam
-	readonly croppedFigureCount: number
-	readonly compressedImageBytes: number
-}> {
+export const resolvePdfCropPlaceholdersInExam = Effect.fn(
+	"AdminExamBuilder.resolvePdfCropPlaceholdersInExam"
+)(function* (pdfExam: MockExam) {
 	const rawPages = pdfExam.pageImages ?? []
-	const compressedPages: Array<string> = []
-	let totalCompressedBytes = 0
-
-	for (const pageUrl of rawPages) {
-		const compressed = await compressDataUrlToWebp(pageUrl, 1300, 0.8)
-		compressedPages.push(compressed)
-		totalCompressedBytes += estimateBase64Bytes(compressed)
-	}
+	const compressedPages = yield* Effect.forEach(
+		rawPages,
+		(pageUrl) => compressDataUrlToWebp(pageUrl, 1300, 0.8),
+		{ concurrency: 4 }
+	)
+	const pageBytesTotal = compressedPages.reduce(
+		(sum, page) => sum + estimateBase64Bytes(page),
+		0
+	)
 
 	const cropRegex =
 		/\{\{PDF_CROP:(\d+):([0-9.]+):([0-9.]+):([0-9.]+):([0-9.]+)\}\}/g
-	let croppedFigureCount = 0
 
-	const resolveMarkdown = async (markdown: string): Promise<string> => {
-		const matches = Array.from(markdown.matchAll(cropRegex))
-		if (matches.length === 0) {
-			return markdown
-		}
-		let updated = markdown
-		for (const match of matches) {
-			const fullToken = match[0]
-			const pageIdx = Number(match[1])
-			const normX = Number(match[2])
-			const normY = Number(match[3])
-			const normW = Number(match[4])
-			const normH = Number(match[5])
-			const pageUrl = rawPages[pageIdx] ?? compressedPages[pageIdx]
-			if (pageUrl !== undefined) {
-				const croppedDataUrl = await cropDataUrlRegionToWebp(
-					pageUrl,
-					normX,
-					normY,
-					normW,
-					normH
-				)
-				croppedFigureCount += 1
-				totalCompressedBytes += estimateBase64Bytes(croppedDataUrl)
-				updated = updated
-					.split(fullToken)
-					.join(`![Hình minh họa câu hỏi](${croppedDataUrl})`)
-			} else {
-				updated = updated.split(fullToken).join("")
+	const resolveMarkdown = (
+		markdown: string
+	): Effect.Effect<{
+		readonly markdown: string
+		readonly croppedCount: number
+		readonly croppedBytes: number
+	}> =>
+		Effect.gen(function* () {
+			const matches = Array.from(markdown.matchAll(cropRegex))
+			if (matches.length === 0) {
+				return { markdown, croppedCount: 0, croppedBytes: 0 }
 			}
-		}
-		return updated
-	}
+			const replacements = yield* Effect.forEach(
+				matches,
+				(match) => {
+					const fullToken = match[0]
+					const pageIdx = Number(match[1])
+					const normX = Number(match[2])
+					const normY = Number(match[3])
+					const normW = Number(match[4])
+					const normH = Number(match[5])
+					const pageUrl = rawPages[pageIdx] ?? compressedPages[pageIdx]
+					if (pageUrl === undefined) {
+						return Effect.succeed({
+							fullToken,
+							replacement: "",
+							croppedCount: 0,
+							croppedBytes: 0
+						})
+					}
+					return cropDataUrlRegionToWebp(
+						pageUrl,
+						normX,
+						normY,
+						normW,
+						normH
+					).pipe(
+						Effect.map((croppedDataUrl) => ({
+							fullToken,
+							replacement: `![Hình minh họa câu hỏi](${croppedDataUrl})`,
+							croppedCount: 1,
+							croppedBytes: estimateBase64Bytes(croppedDataUrl)
+						}))
+					)
+				},
+				{ concurrency: 2 }
+			)
+			let updated = markdown
+			let croppedCount = 0
+			let croppedBytes = 0
+			for (const entry of replacements) {
+				updated = updated.split(entry.fullToken).join(entry.replacement)
+				croppedCount += entry.croppedCount
+				croppedBytes += entry.croppedBytes
+			}
+			return { markdown: updated, croppedCount, croppedBytes }
+		})
 
+	const resolvedQuestionResults = yield* Effect.forEach(
+		pdfExam.questions,
+		(q) =>
+			resolveMarkdown(q.promptMarkdown).pipe(
+				Effect.map((resolved) => ({
+					question: ExamQuestion.match(q, {
+						MultipleChoiceQuestion: (mc) => ({
+							...mc,
+							promptMarkdown: resolved.markdown
+						}),
+						TrueFalseClusterQuestion: (tf) => ({
+							...tf,
+							promptMarkdown: resolved.markdown
+						}),
+						ShortResponseQuestion: (sr) => ({
+							...sr,
+							promptMarkdown: resolved.markdown
+						})
+					}),
+					croppedCount: resolved.croppedCount,
+					croppedBytes: resolved.croppedBytes
+				}))
+			),
+		{ concurrency: 2 }
+	)
+
+	let croppedFigureCount = 0
+	let croppedBytesTotal = 0
 	const resolvedQuestions: Array<ExamQuestion> = []
-	for (const q of pdfExam.questions) {
-		const nextPrompt = await resolveMarkdown(q.promptMarkdown)
-		resolvedQuestions.push(
-			ExamQuestion.match(q, {
-				MultipleChoiceQuestion: (mc) => ({
-					...mc,
-					promptMarkdown: nextPrompt
-				}),
-				TrueFalseClusterQuestion: (tf) => ({
-					...tf,
-					promptMarkdown: nextPrompt
-				}),
-				ShortResponseQuestion: (sr) => ({
-					...sr,
-					promptMarkdown: nextPrompt
-				})
-			})
-		)
+	for (const entry of resolvedQuestionResults) {
+		resolvedQuestions.push(entry.question)
+		croppedFigureCount += entry.croppedCount
+		croppedBytesTotal += entry.croppedBytes
 	}
 
 	return {
@@ -297,25 +333,39 @@ export async function resolvePdfCropPlaceholdersInExam(
 			...(compressedPages.length > 0 ? { pageImages: compressedPages } : {})
 		},
 		croppedFigureCount,
-		compressedImageBytes: totalCompressedBytes
+		compressedImageBytes: pageBytesTotal + croppedBytesTotal
 	}
-}
+})
 
-export async function compressDocxExamImages(
-	parsed: DocxParsedExamResult
-): Promise<CompressedDocxImportResult> {
+export const compressDocxExamImages = Effect.fn(
+	"AdminExamBuilder.compressDocxExamImages"
+)(function* (parsed: DocxParsedExamResult) {
+	const processed = yield* Effect.forEach(
+		parsed.images,
+		(img) => {
+			const origBytes =
+				img.bytes.byteLength || estimateBase64Bytes(img.dataUrl)
+			return compressDataUrlToWebp(img.dataUrl).pipe(
+				Effect.map((compressedUrl) => ({
+					origBytes,
+					compBytes: estimateBase64Bytes(compressedUrl),
+					originalUrl: img.dataUrl,
+					compressedUrl
+				}))
+			)
+		},
+		{ concurrency: 4 }
+	)
+
 	let originalImageBytes = 0
 	let compressedImageBytes = 0
 	const replacementMap = new Map<string, string>()
 
-	for (const img of parsed.images) {
-		const origBytes = img.bytes.byteLength || estimateBase64Bytes(img.dataUrl)
-		originalImageBytes += origBytes
-		const compressedUrl = await compressDataUrlToWebp(img.dataUrl)
-		const compBytes = estimateBase64Bytes(compressedUrl)
-		compressedImageBytes += compBytes
-		if (compressedUrl !== img.dataUrl) {
-			replacementMap.set(img.dataUrl, compressedUrl)
+	for (const entry of processed) {
+		originalImageBytes += entry.origBytes
+		compressedImageBytes += entry.compBytes
+		if (entry.compressedUrl !== entry.originalUrl) {
+			replacementMap.set(entry.originalUrl, entry.compressedUrl)
 		}
 	}
 
@@ -324,7 +374,7 @@ export async function compressDocxExamImages(
 			parsed,
 			originalImageBytes,
 			compressedImageBytes
-		}
+		} satisfies CompressedDocxImportResult
 	}
 
 	const replaceUrls = (markdown: string): string => {
@@ -366,8 +416,8 @@ export async function compressDocxExamImages(
 		},
 		originalImageBytes,
 		compressedImageBytes
-	}
-}
+	} satisfies CompressedDocxImportResult
+})
 
 function getSectionHeading(question: ExamQuestion): string {
 	return ExamQuestion.match(question, {
@@ -463,6 +513,13 @@ export function AdminExamBuilder({
 	>([])
 
 	const mountId = useId()
+	const importAbortRef = useRef<AbortController | null>(null)
+	const abortImportOnUnmountRef = useCallback(
+		(_node: HTMLElement | null) => () => {
+			importAbortRef.current?.abort()
+		},
+		[]
+	)
 	const activeExam: MockExam | null =
 		editedExamOverride ?? importedState?.parsed.exam ?? exam ?? null
 	const activeExamId = activeExam?.examId ?? null
@@ -524,6 +581,7 @@ export function AdminExamBuilder({
 		if (files.length === 0) {
 			return
 		}
+		importAbortRef.current?.abort()
 		setUploadedFiles(files)
 		const docxItem = files.find((item) =>
 			item.file.name.toLowerCase().endsWith(".docx")
@@ -533,98 +591,89 @@ export function AdminExamBuilder({
 		)
 
 		if (docxItem === undefined && pdfItem === undefined) {
+			setIsImportingDocx(false)
 			setUploadedFiles([])
 			setImportedState(null)
 			setFileUploadResetKey((prev) => prev + 1)
-			setDocxError(
-				"Định dạng tệp không được hỗ trợ. Vui lòng chọn tệp đề thi .docx hoặc .pdf hợp lệ."
-			)
+			setDocxError(t.examParse.unsupportedFormat)
 			return
 		}
 
-		if (docxItem !== undefined && docxItem.file instanceof File) {
-			setDocxError(null)
-			setAnswerKeySavedMessage(null)
-			setIsImportingDocx(true)
-			void docxItem.file
-				.arrayBuffer()
-				.then((buffer: ArrayBuffer) =>
-					parseDocxMockExam(new Uint8Array(buffer), {
-						stage: exam?.stage ?? "high_school",
-						gradeOrTrack: exam?.gradeOrTrack ?? "12"
-					})
-				)
-				.then((parsed: DocxParsedExamResult) => compressDocxExamImages(parsed))
-				.then((compressed: CompressedDocxImportResult) => {
-					setImportedState(compressed)
-					setEditedExamOverride(null)
-					setInlineEditState(null)
-					setIsAnswerKeyDialogOpen(!compressed.parsed.hasCompleteAnswerKey)
-					setIsPublished(false)
-					setIsDropzoneExpanded(false)
-					setIsImportingDocx(false)
-					onImportDocxExam?.(compressed.parsed.exam)
-				})
-				.catch((err: unknown) => {
-					setIsImportingDocx(false)
-					setUploadedFiles([])
-					setImportedState(null)
-					setFileUploadResetKey((prev) => prev + 1)
-					setDocxError(
-						err instanceof Error
-							? err.message
-							: "Không thể đọc tệp .docx vừa tải lên."
-					)
-				})
+		const targetFile =
+			docxItem !== undefined && docxItem.file instanceof File
+				? ({ kind: "docx", file: docxItem.file } as const)
+				: pdfItem !== undefined && pdfItem.file instanceof File
+					? ({ kind: "pdf", file: pdfItem.file } as const)
+					: null
+
+		if (targetFile === null) {
+			setIsImportingDocx(false)
 			return
 		}
 
-		if (pdfItem !== undefined && pdfItem.file instanceof File) {
-			setDocxError(null)
-			setAnswerKeySavedMessage(null)
-			setIsImportingDocx(true)
-			void pdfItem.file
-				.arrayBuffer()
-				.then((buffer: ArrayBuffer) =>
-					parsePdfExamArchive(new Uint8Array(buffer), {
-						stage: exam?.stage ?? "high_school",
-						gradeOrTrack: exam?.gradeOrTrack ?? "12"
-					})
-				)
-				.then((pdfExam: MockExam) => resolvePdfCropPlaceholdersInExam(pdfExam))
-				.then((resolved) => {
-					const hasCompleteKey = resolved.exam.hasOfficialAnswerKey !== false
-					const syntheticResult: CompressedDocxImportResult = {
-						parsed: {
-							exam: resolved.exam,
-							images: [],
-							equationCount: resolved.exam.questions.length * 3,
-							hasCompleteAnswerKey: hasCompleteKey
-						},
-						originalImageBytes: resolved.compressedImageBytes,
-						compressedImageBytes: resolved.compressedImageBytes
-					}
-					setImportedState(syntheticResult)
-					setEditedExamOverride(null)
-					setInlineEditState(null)
-					setIsAnswerKeyDialogOpen(!hasCompleteKey)
-					setIsPublished(false)
-					setIsDropzoneExpanded(false)
-					setIsImportingDocx(false)
-					onImportDocxExam?.(resolved.exam)
-				})
-				.catch((err: unknown) => {
-					setIsImportingDocx(false)
-					setUploadedFiles([])
-					setImportedState(null)
-					setFileUploadResetKey((prev) => prev + 1)
-					setDocxError(
-						err instanceof Error
-							? err.message
-							: "Không thể đọc tệp .pdf vừa tải lên."
-					)
-				})
+		const controller = new AbortController()
+		importAbortRef.current = controller
+		setDocxError(null)
+		setAnswerKeySavedMessage(null)
+		setIsImportingDocx(true)
+
+		const importProgram = Effect.gen(function* () {
+			const bytes = yield* readFileBytesEffect(targetFile.file)
+			const commonOptions = {
+				stage: exam?.stage ?? "high_school",
+				gradeOrTrack: exam?.gradeOrTrack ?? "12"
+			} as const
+
+			if (targetFile.kind === "docx") {
+				const parsed = yield* parseDocxMockExam(bytes, commonOptions)
+				return yield* compressDocxExamImages(parsed)
+			}
+
+			const pdfExam = yield* parsePdfExamArchive(bytes, commonOptions)
+			const resolved = yield* resolvePdfCropPlaceholdersInExam(pdfExam)
+			const hasCompleteKey = resolved.exam.hasOfficialAnswerKey !== false
+			return {
+				parsed: {
+					exam: resolved.exam,
+					images: [],
+					equationCount: resolved.exam.questions.length * 3,
+					hasCompleteAnswerKey: hasCompleteKey
+				},
+				originalImageBytes: resolved.compressedImageBytes,
+				compressedImageBytes: resolved.compressedImageBytes
+			} satisfies CompressedDocxImportResult
+		})
+
+		const resetImportWithError = (errorMessage: string) => {
+			setIsImportingDocx(false)
+			setUploadedFiles([])
+			setImportedState(null)
+			setFileUploadResetKey((prev) => prev + 1)
+			setDocxError(errorMessage)
 		}
+
+		runAbortableImportEffect(importProgram, controller.signal, {
+			onSuccess: (compressed) => {
+				setImportedState(compressed)
+				setEditedExamOverride(null)
+				setInlineEditState(null)
+				setIsAnswerKeyDialogOpen(!compressed.parsed.hasCompleteAnswerKey)
+				setIsPublished(false)
+				setIsDropzoneExpanded(false)
+				setIsImportingDocx(false)
+				onImportDocxExam?.(compressed.parsed.exam)
+			},
+			onFailure: (error) => {
+				resetImportWithError(
+					error._tag === "ExamParseError"
+						? t.examParse.formatError(error)
+						: t.examParse.readFailed
+				)
+			},
+			onDefect: () => {
+				resetImportWithError(t.examParse.readFailed)
+			}
+		})
 	}
 
 	const handleToggleOfficialAnswerKeyMode = () => {
@@ -799,6 +848,7 @@ export function AdminExamBuilder({
 
 	return (
 		<section
+			ref={abortImportOnUnmountRef}
 			aria-label={t.admin.sectionAria}
 			className="min-w-0 max-w-full w-full space-y-6"
 		>

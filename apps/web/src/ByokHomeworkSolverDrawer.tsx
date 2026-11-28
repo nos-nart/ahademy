@@ -138,6 +138,11 @@ import {
 	useState
 } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
+import {
+	readFileBytesEffect,
+	readFileTextEffect,
+	runAbortableImportEffect
+} from "./shared/file-import"
 import { InlineMathQuickPicker } from "./shared/InlineMathQuickPicker"
 import { insertSnippetAtInputCursor } from "./shared/input-cursor"
 import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
@@ -3110,6 +3115,7 @@ export function ByokHomeworkSolverDrawer({
 			{ readonly controller: AbortController; readonly generation: number }
 		>
 	>(new Map())
+	const fileUploadAbortRef = useRef<AbortController | null>(null)
 	const runGenerationSeqRef = useRef(0)
 	const probeGenerationSeqRef = useRef(0)
 	const followUpTurnSeqRef = useRef(0)
@@ -3413,6 +3419,7 @@ export function ByokHomeworkSolverDrawer({
 				active.controller.abort()
 			}
 			inFlightControllersRef.current.clear()
+			fileUploadAbortRef.current?.abort()
 			sendConfig(ProviderConfigEvents.RefreshConfig())
 			setLocalBaseUrlDraftByProvider({})
 			draftSeqRef.current += 1
@@ -3453,6 +3460,7 @@ export function ByokHomeworkSolverDrawer({
 				active.controller.abort()
 			}
 			inFlightControllersRef.current.clear()
+			fileUploadAbortRef.current?.abort()
 			if (hasPendingFlushRef.current) {
 				flushPersistStoreRef.current?.()
 			}
@@ -4188,14 +4196,18 @@ export function ByokHomeworkSolverDrawer({
 		}
 	}
 
-	const handleFileUpload = async (file: File) => {
+	const handleFileUpload = (file: File) => {
+		fileUploadAbortRef.current?.abort()
+		const controller = new AbortController()
+		fileUploadAbortRef.current = controller
 		setBannerError(null)
 		setImportSourceStatus(null)
-		try {
-			const lowerName = file.name.toLowerCase()
+
+		const lowerName = file.name.toLowerCase()
+		const uploadProgram = Effect.gen(function* () {
 			if (lowerName.endsWith(".pdf")) {
-				const bytes = new Uint8Array(await file.arrayBuffer())
-				const parsedExam = await parsePdfExamArchive(bytes, {
+				const bytes = yield* readFileBytesEffect(file)
+				const parsedExam = yield* parsePdfExamArchive(bytes, {
 					title: file.name,
 					stage: conceptPack?.stage ?? "high_school",
 					gradeOrTrack: conceptPack?.gradeOrTrack ?? "12",
@@ -4203,17 +4215,19 @@ export function ByokHomeworkSolverDrawer({
 					durationSeconds: 3000
 				})
 				const candidates = examQuestionsToImportCandidates(parsedExam.questions)
-				applyImportedCandidates(
+				return {
 					candidates,
-					t.byok.singleFileLoadedStatusFormat(file.name),
-					t.byok.pdfExtractedStatusFormat(candidates.length, file.name)
-				)
-				return
+					singleStatusMessage: t.byok.singleFileLoadedStatusFormat(file.name),
+					multiStatusMessage: t.byok.pdfExtractedStatusFormat(
+						candidates.length,
+						file.name
+					)
+				}
 			}
 
 			if (lowerName.endsWith(".docx")) {
-				const bytes = new Uint8Array(await file.arrayBuffer())
-				const parsedDocx = await parseDocxMockExam(bytes, {
+				const bytes = yield* readFileBytesEffect(file)
+				const parsedDocx = yield* parseDocxMockExam(bytes, {
 					defaultSubjectTitle: file.name,
 					stage: conceptPack?.stage ?? "high_school",
 					gradeOrTrack: conceptPack?.gradeOrTrack ?? "12",
@@ -4222,20 +4236,43 @@ export function ByokHomeworkSolverDrawer({
 				const candidates = examQuestionsToImportCandidates(
 					parsedDocx.exam.questions
 				)
-				applyImportedCandidates(
+				return {
 					candidates,
-					t.byok.singleFileLoadedStatusFormat(file.name),
-					t.byok.docxExtractedStatusFormat(candidates.length, file.name)
-				)
-				return
+					singleStatusMessage: t.byok.singleFileLoadedStatusFormat(file.name),
+					multiStatusMessage: t.byok.docxExtractedStatusFormat(
+						candidates.length,
+						file.name
+					)
+				}
 			}
 
-			const rawText = await file.text()
-			const candidates = splitMultiQuestionExerciseText(rawText)
-			applyImportedCandidates(candidates)
-		} catch (err) {
-			setBannerError(err instanceof Error ? err.message : String(err))
-		}
+			const rawText = yield* readFileTextEffect(file)
+			return {
+				candidates: splitMultiQuestionExerciseText(rawText),
+				singleStatusMessage: undefined,
+				multiStatusMessage: undefined
+			}
+		})
+
+		runAbortableImportEffect(uploadProgram, controller.signal, {
+			onSuccess: (imported) => {
+				applyImportedCandidates(
+					imported.candidates,
+					imported.singleStatusMessage,
+					imported.multiStatusMessage
+				)
+			},
+			onFailure: (error) => {
+				setBannerError(
+					error._tag === "ExamParseError"
+						? t.examParse.formatError(error)
+						: t.examParse.readFailed
+				)
+			},
+			onDefect: () => {
+				setBannerError(t.examParse.readFailed)
+			}
+		})
 	}
 
 	const handleImageAttachmentUpload = (file: File) => {

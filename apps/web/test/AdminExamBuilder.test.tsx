@@ -3,10 +3,12 @@ import {
 	parsePdfExamArchive,
 	QuestionId
 } from "@ahademy/domain"
+import { describe, expect, it } from "@effect/vitest"
+import { Effect } from "effect"
 import { renderToStaticMarkup } from "react-dom/server"
-import { describe, expect, it } from "vite-plus/test"
 import {
 	AdminExamBuilder,
+	MESSAGES,
 	resolvePdfCropPlaceholdersInExam
 } from "../src/index"
 
@@ -118,71 +120,82 @@ describe("AdminExamBuilder .docx ingestion, publish action, and seamless paper s
 		expect(loadingHtml).toContain('data-slot="skeleton"')
 	})
 
-	it("renders PDF-imported exams with dynamic section counts, official answer key toggle, and cropped inline figures", async () => {
-		const rawPdfExam = await parsePdfExamArchive(
-			new TextEncoder().encode("%PDF-1.7\n%%EOF"),
-			{
-				title: "Đề khảo sát Toán 12 Bắc Ninh",
-				subject: "math",
-				sectionCounts: { part1Count: 12, part2Count: 4, part3Count: 6 }
-			}
-		)
-		const firstQuestion = rawPdfExam.questions[0]!
-		const resolved = await resolvePdfCropPlaceholdersInExam({
-			...rawPdfExam,
-			questions: [
-				{
-					...firstQuestion,
-					promptMarkdown: `${firstQuestion.promptMarkdown}\n\n{{PDF_CROP:0:0.1:0.2:0.8:0.3}}`
-				},
-				...rawPdfExam.questions.slice(1)
-			],
-			pageImages: ["data:image/jpeg;base64,/9j/4AAQSkZJRg=="]
-		})
-		expect(resolved.croppedFigureCount).toBe(1)
+	it.effect(
+		"renders PDF-imported exams with dynamic section counts, official answer key toggle, and cropped inline figures",
+		() =>
+			Effect.gen(function* () {
+				const rawPdfExam = yield* parsePdfExamArchive(
+					new TextEncoder().encode("%PDF-1.7\n%%EOF"),
+					{
+						title: "Đề khảo sát Toán 12 Bắc Ninh",
+						subject: "math",
+						sectionCounts: { part1Count: 12, part2Count: 4, part3Count: 6 }
+					}
+				)
+				const firstQuestion = rawPdfExam.questions[0]!
+				const resolved = yield* resolvePdfCropPlaceholdersInExam({
+					...rawPdfExam,
+					questions: [
+						{
+							...firstQuestion,
+							promptMarkdown: `${firstQuestion.promptMarkdown}\n\n{{PDF_CROP:0:0.1:0.2:0.8:0.3}}`
+						},
+						...rawPdfExam.questions.slice(1)
+					],
+					pageImages: ["data:image/jpeg;base64,/9j/4AAQSkZJRg=="]
+				})
+				expect(resolved.croppedFigureCount).toBe(1)
 
-		const html = renderToStaticMarkup(
-			<AdminExamBuilder exam={resolved.exam} defaultAnswerKeyDialogOpen />
-		)
-		expect(html).toContain('data-slot="toggle-official-answer-key-btn"')
-		expect(html).toContain('data-slot="admin-section-counts"')
-		expect(html).toContain('data-slot="open-answer-key-dialog"')
-		expect(html).toContain('data-slot="answer-key-dialog"')
-		expect(html).toContain('data-slot="answer-key-mcq-row"')
-		expect(html).toContain('data-slot="answer-key-tf-row"')
-		expect(html).toContain('data-slot="answer-key-short-row"')
-		expect(html).toContain('data-slot="save-answer-key-dialog-button"')
-		expect(html).not.toContain('data-slot="answer-key-textarea"')
-		expect(html).toContain('data-slot="toggle-pdf-pages-preview"')
-		expect(html).toContain("<img")
-		expect(html).toContain('src="data:image/jpeg;base64,/9j/4AAQSkZJRg=="')
-		expect(html).not.toContain("data:image/svg+xml")
-		expect(html).not.toContain("stem-markdown-blocked-image")
-		expect(
-			html.match(/data-slot="paper-question-item"/g) ?? []
-		).toHaveLength(22)
-	})
+				const html = renderToStaticMarkup(
+					<AdminExamBuilder exam={resolved.exam} defaultAnswerKeyDialogOpen />
+				)
+				expect(html).toContain('data-slot="toggle-official-answer-key-btn"')
+				expect(html).toContain('data-slot="admin-section-counts"')
+				expect(html).toContain('data-slot="open-answer-key-dialog"')
+				expect(html).toContain('data-slot="answer-key-dialog"')
+				expect(html).toContain('data-slot="answer-key-mcq-row"')
+				expect(html).toContain('data-slot="answer-key-tf-row"')
+				expect(html).toContain('data-slot="answer-key-short-row"')
+				expect(html).toContain('data-slot="save-answer-key-dialog-button"')
+				expect(html).not.toContain('data-slot="answer-key-textarea"')
+				expect(html).toContain('data-slot="toggle-pdf-pages-preview"')
+				expect(html).toContain("<img")
+				expect(html).toContain('src="data:image/jpeg;base64,/9j/4AAQSkZJRg=="')
+				expect(html).not.toContain("data:image/svg+xml")
+				expect(html).not.toContain("stem-markdown-blocked-image")
+				expect(
+					html.match(/data-slot="paper-question-item"/g) ?? []
+				).toHaveLength(22)
+			})
+	)
 
-	it("renders an exam-import-error alert and preserves the empty state when a random or invalid PDF file is rejected", async () => {
-		let capturedError: string | null = null
-		try {
-			await parsePdfExamArchive(
-				new TextEncoder().encode("random invalid pdf content")
-			)
-		} catch (err) {
-			capturedError = err instanceof Error ? err.message : String(err)
-		}
+	it.effect(
+		"renders a localized exam-import-error alert and preserves the empty state when a random or invalid PDF file is rejected",
+		() =>
+			Effect.gen(function* () {
+				const error = yield* Effect.flip(
+					parsePdfExamArchive(
+						new TextEncoder().encode("random invalid pdf content")
+					)
+				)
+				expect(error._tag).toBe("ExamParseError")
+				expect(error.format).toBe("pdf")
+				expect(error.reason).toBe("INVALID_ARCHIVE")
 
-		expect(capturedError).toContain("không phải định dạng PDF hợp lệ")
+				const localizedVi = MESSAGES.vi.examParse.formatError(error)
+				const localizedEn = MESSAGES.en.examParse.formatError(error)
+				expect(localizedVi).toContain("không phải định dạng PDF hợp lệ")
+				expect(localizedEn).toContain("not a valid PDF document")
 
-		const html = renderToStaticMarkup(
-			<AdminExamBuilder exam={null} initialImportError={capturedError} />
-		)
-		expect(html).toContain('data-slot="exam-import-error"')
-		expect(html).toContain('role="alert"')
-		expect(html).toContain("không phải định dạng PDF hợp lệ")
-		expect(html).toContain('data-slot="admin-exam-empty"')
-		expect(html).not.toContain('data-slot="docx-import-summary"')
-		expect(html).not.toContain('data-slot="exam-paper-sheet"')
-	})
+				const html = renderToStaticMarkup(
+					<AdminExamBuilder exam={null} initialImportError={localizedVi} />
+				)
+				expect(html).toContain('data-slot="exam-import-error"')
+				expect(html).toContain('role="alert"')
+				expect(html).toContain("không phải định dạng PDF hợp lệ")
+				expect(html).toContain('data-slot="admin-exam-empty"')
+				expect(html).not.toContain('data-slot="docx-import-summary"')
+				expect(html).not.toContain('data-slot="exam-paper-sheet"')
+			})
+	)
 })

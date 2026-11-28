@@ -941,5 +941,13 @@
 	"editor_palette_search_aria": "Tìm kiếm công thức toán học",
 	"editor_palette_category_aria": "Chuyên đề công thức",
 	"editor_palette_recent_label": "Dùng gần đây",
-	"editor_palette_empty_label": "Không tìm thấy công thức phù hợp"
+	"editor_palette_empty_label": "Không tìm thấy công thức phù hợp",
+	"exam_parse_unsupported_format": "Định dạng tệp không được hỗ trợ. Vui lòng chọn tệp đề thi .docx hoặc .pdf hợp lệ.",
+	"exam_parse_invalid_docx_archive": "Tệp .docx không phải là kho lưu trữ ZIP hợp lệ.",
+	"exam_parse_invalid_pdf_archive": "Tệp tải lên không phải định dạng PDF hợp lệ (thiếu tiêu đề %PDF- hoặc dấu kết thúc %%EOF).",
+	"exam_parse_missing_document_xml": "Tệp .docx thiếu thành phần word/document.xml.",
+	"exam_parse_decompression_failed": "Không thể giải nén dữ liệu trong tệp đề thi .{format}. Tệp có thể bị hỏng.",
+	"exam_parse_no_questions_docx": "Tệp .docx không đúng định dạng đề thi THPT (không tìm thấy cấu trúc Phần I/II/III và câu hỏi hợp lệ).",
+	"exam_parse_no_questions_pdf": "Tệp PDF không đúng định dạng đề thi THPT (không tìm thấy cấu trúc Phần I/II/III và câu hỏi hợp lệ).",
+	"exam_parse_read_failed": "Không thể đọc tệp vừa tải lên. Vui lòng thử lại."
 }

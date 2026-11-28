@@ -1,3 +1,4 @@
+import type { ExamParseError } from "@ahademy/domain"
 import { createContext, type ReactNode, useContext, useState } from "react"
 import { m } from "./paraglide/messages"
 import {
@@ -727,6 +728,11 @@ export interface I18nMessages {
 		readonly sidebarBackToStudent: string
 		readonly livePreviewLabel: string
 		readonly guardUnauthenticatedBadge: string
+	}
+	readonly examParse: {
+		readonly unsupportedFormat: string
+		readonly readFailed: string
+		readonly formatError: (error: ExamParseError) => string
 	}
 	readonly footer: {
 		readonly ariaLabel: string
@@ -1915,6 +1921,29 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			sidebarBackToStudent: m.admin_sidebar_back_to_student({}, opt),
 			livePreviewLabel: m.admin_live_preview_label({}, opt),
 			guardUnauthenticatedBadge: m.admin_guard_unauthenticated_badge({}, opt)
+		},
+		examParse: {
+			unsupportedFormat: m.exam_parse_unsupported_format({}, opt),
+			readFailed: m.exam_parse_read_failed({}, opt),
+			formatError: (error: ExamParseError): string => {
+				switch (error.reason) {
+					case "INVALID_ARCHIVE":
+						return error.format === "docx"
+							? m.exam_parse_invalid_docx_archive({}, opt)
+							: m.exam_parse_invalid_pdf_archive({}, opt)
+					case "MISSING_DOCUMENT_XML":
+						return m.exam_parse_missing_document_xml({}, opt)
+					case "DECOMPRESSION_FAILED":
+						return m.exam_parse_decompression_failed(
+							{ format: error.format },
+							opt
+						)
+					case "NO_QUESTIONS_FOUND":
+						return error.format === "docx"
+							? m.exam_parse_no_questions_docx({}, opt)
+							: m.exam_parse_no_questions_pdf({}, opt)
+				}
+			}
 		},
 		footer: {
 			ariaLabel: m.footer_aria_label({}, opt),

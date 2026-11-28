@@ -941,5 +941,13 @@
 	"editor_palette_search_aria": "Search math formulas",
 	"editor_palette_category_aria": "Formula categories",
 	"editor_palette_recent_label": "Recent",
-	"editor_palette_empty_label": "No matching formulas"
+	"editor_palette_empty_label": "No matching formulas",
+	"exam_parse_unsupported_format": "Unsupported file format. Please choose a valid .docx or .pdf exam file.",
+	"exam_parse_invalid_docx_archive": "The uploaded .docx file is not a valid ZIP archive.",
+	"exam_parse_invalid_pdf_archive": "The uploaded file is not a valid PDF document (missing %PDF- header or %%EOF trailer).",
+	"exam_parse_missing_document_xml": "The .docx archive is missing word/document.xml.",
+	"exam_parse_decompression_failed": "Failed to decompress the uploaded .{format} exam archive. The file may be corrupted.",
+	"exam_parse_no_questions_docx": "The .docx file does not match a valid THPT exam layout (no Part I/II/III sections or valid questions found).",
+	"exam_parse_no_questions_pdf": "The PDF file does not match a valid THPT exam layout (no Part I/II/III sections or answer key found).",
+	"exam_parse_read_failed": "Could not read the uploaded file. Please try again."
 }
