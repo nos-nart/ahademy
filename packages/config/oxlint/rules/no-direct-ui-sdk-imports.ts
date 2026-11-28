@@ -17,6 +17,7 @@ interface Options {
 
 const DEFAULT_ALLOWED_PATH_MARKERS: ReadonlyArray<string> = [
   "/packages/ui/src/components/",
+  "/packages/ui/src/lib/editor-search.ts",
   "/packages/ui/test/",
 ];
 

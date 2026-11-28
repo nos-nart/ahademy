@@ -1,4 +1,4 @@
-import { scoreEditorSearchCandidate } from "../components/ui-editor-overlays"
+import { scoreEditorSearchCandidate } from "../lib/editor-search"
 
 export type StemLocale = "vi" | "en"
 
@@ -944,11 +944,46 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 		rawTemplate: "\\theta"
 	},
 	{
+		id: "gamma",
+		label: { vi: "Gamma (γ)", en: "Gamma (γ)" },
+		category: "symbols",
+		triggers: ["gamma"],
+		bareProseTriggers: ["gamma"],
+		previewKind: "glyph",
+		previewGlyph: "γ",
+		signature: "\\gamma",
+		kind: "math-atom",
+		rawTemplate: "\\gamma"
+	},
+	{
+		id: "Gamma",
+		label: { vi: "Gamma hoa (Γ)", en: "Capital Gamma (Γ)" },
+		category: "symbols",
+		triggers: ["Gamma"],
+		previewKind: "glyph",
+		previewGlyph: "Γ",
+		signature: "\\Gamma",
+		kind: "math-atom",
+		rawTemplate: "\\Gamma"
+	},
+	{
 		id: "delta",
-		label: { vi: "Delta", en: "Delta" },
+		label: { vi: "Delta thường (δ)", en: "Lowercase delta (δ)" },
 		category: "symbols",
 		triggers: ["delta"],
 		bareProseTriggers: ["delta"],
+		previewKind: "glyph",
+		previewGlyph: "δ",
+		signature: "\\delta",
+		kind: "math-atom",
+		rawTemplate: "\\delta"
+	},
+	{
+		id: "Delta",
+		label: { vi: "Delta hoa (Δ)", en: "Capital Delta (Δ)" },
+		category: "symbols",
+		triggers: ["Delta"],
+		bareProseTriggers: ["Delta"],
 		previewKind: "glyph",
 		previewGlyph: "Δ",
 		signature: "\\Delta",
@@ -956,8 +991,64 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 		rawTemplate: "\\Delta"
 	},
 	{
+		id: "epsilon",
+		label: { vi: "Epsilon (ε)", en: "Epsilon (ε)" },
+		category: "symbols",
+		triggers: ["epsilon", "varepsilon", "eps"],
+		bareProseTriggers: ["epsilon"],
+		previewKind: "glyph",
+		previewGlyph: "ε",
+		signature: "\\varepsilon",
+		kind: "math-atom",
+		rawTemplate: "\\varepsilon"
+	},
+	{
+		id: "zeta",
+		label: { vi: "Zeta (ζ)", en: "Zeta (ζ)" },
+		category: "symbols",
+		triggers: ["zeta"],
+		previewKind: "glyph",
+		previewGlyph: "ζ",
+		signature: "\\zeta",
+		kind: "math-atom",
+		rawTemplate: "\\zeta"
+	},
+	{
+		id: "eta",
+		label: { vi: "Eta (η)", en: "Eta (η)" },
+		category: "symbols",
+		triggers: ["eta"],
+		previewKind: "glyph",
+		previewGlyph: "η",
+		signature: "\\eta",
+		kind: "math-atom",
+		rawTemplate: "\\eta"
+	},
+	{
+		id: "Theta",
+		label: { vi: "Theta hoa (Θ)", en: "Capital Theta (Θ)" },
+		category: "symbols",
+		triggers: ["Theta"],
+		previewKind: "glyph",
+		previewGlyph: "Θ",
+		signature: "\\Theta",
+		kind: "math-atom",
+		rawTemplate: "\\Theta"
+	},
+	{
+		id: "kappa",
+		label: { vi: "Kappa (κ)", en: "Kappa (κ)" },
+		category: "symbols",
+		triggers: ["kappa"],
+		previewKind: "glyph",
+		previewGlyph: "κ",
+		signature: "\\kappa",
+		kind: "math-atom",
+		rawTemplate: "\\kappa"
+	},
+	{
 		id: "lambda",
-		label: { vi: "Lambda", en: "Lambda" },
+		label: { vi: "Lambda (λ)", en: "Lambda (λ)" },
 		category: "symbols",
 		triggers: ["lambda"],
 		bareProseTriggers: ["lambda"],
@@ -968,16 +1059,239 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 		rawTemplate: "\\lambda"
 	},
 	{
+		id: "Lambda",
+		label: { vi: "Lambda hoa (Λ)", en: "Capital Lambda (Λ)" },
+		category: "symbols",
+		triggers: ["Lambda"],
+		previewKind: "glyph",
+		previewGlyph: "Λ",
+		signature: "\\Lambda",
+		kind: "math-atom",
+		rawTemplate: "\\Lambda"
+	},
+	{
+		id: "mu",
+		label: { vi: "Mu (μ)", en: "Mu (μ)" },
+		category: "symbols",
+		triggers: ["mu"],
+		previewKind: "glyph",
+		previewGlyph: "μ",
+		signature: "\\mu",
+		kind: "math-atom",
+		rawTemplate: "\\mu"
+	},
+	{
+		id: "nu",
+		label: { vi: "Nu (ν)", en: "Nu (ν)" },
+		category: "symbols",
+		triggers: ["nu"],
+		previewKind: "glyph",
+		previewGlyph: "ν",
+		signature: "\\nu",
+		kind: "math-atom",
+		rawTemplate: "\\nu"
+	},
+	{
+		id: "xi",
+		label: { vi: "Xi (ξ)", en: "Xi (ξ)" },
+		category: "symbols",
+		triggers: ["xi"],
+		previewKind: "glyph",
+		previewGlyph: "ξ",
+		signature: "\\xi",
+		kind: "math-atom",
+		rawTemplate: "\\xi"
+	},
+	{
+		id: "rho",
+		label: { vi: "Rho (ρ)", en: "Rho (ρ)" },
+		category: "symbols",
+		triggers: ["rho"],
+		previewKind: "glyph",
+		previewGlyph: "ρ",
+		signature: "\\rho",
+		kind: "math-atom",
+		rawTemplate: "\\rho"
+	},
+	{
+		id: "sigma",
+		label: { vi: "Sigma thường (σ)", en: "Lowercase sigma (σ)" },
+		category: "symbols",
+		triggers: ["sigma"],
+		bareProseTriggers: ["sigma"],
+		previewKind: "glyph",
+		previewGlyph: "σ",
+		signature: "\\sigma",
+		kind: "math-atom",
+		rawTemplate: "\\sigma"
+	},
+	{
+		id: "Sigma",
+		label: { vi: "Sigma hoa (Σ)", en: "Capital Sigma (Σ)" },
+		category: "symbols",
+		triggers: ["Sigma"],
+		previewKind: "glyph",
+		previewGlyph: "Σ",
+		signature: "\\Sigma",
+		kind: "math-atom",
+		rawTemplate: "\\Sigma"
+	},
+	{
+		id: "tau",
+		label: { vi: "Tau (τ)", en: "Tau (τ)" },
+		category: "symbols",
+		triggers: ["tau"],
+		previewKind: "glyph",
+		previewGlyph: "τ",
+		signature: "\\tau",
+		kind: "math-atom",
+		rawTemplate: "\\tau"
+	},
+	{
+		id: "phi",
+		label: { vi: "Phi (φ)", en: "Phi (φ)" },
+		category: "symbols",
+		triggers: ["phi", "varphi"],
+		bareProseTriggers: ["phi"],
+		previewKind: "glyph",
+		previewGlyph: "φ",
+		signature: "\\varphi",
+		kind: "math-atom",
+		rawTemplate: "\\varphi"
+	},
+	{
+		id: "Phi",
+		label: { vi: "Phi hoa (Φ)", en: "Capital Phi (Φ)" },
+		category: "symbols",
+		triggers: ["Phi"],
+		previewKind: "glyph",
+		previewGlyph: "Φ",
+		signature: "\\Phi",
+		kind: "math-atom",
+		rawTemplate: "\\Phi"
+	},
+	{
+		id: "chi",
+		label: { vi: "Chi (χ)", en: "Chi (χ)" },
+		category: "symbols",
+		triggers: ["chi"],
+		previewKind: "glyph",
+		previewGlyph: "χ",
+		signature: "\\chi",
+		kind: "math-atom",
+		rawTemplate: "\\chi"
+	},
+	{
+		id: "psi",
+		label: { vi: "Psi (ψ)", en: "Psi (ψ)" },
+		category: "symbols",
+		triggers: ["psi"],
+		previewKind: "glyph",
+		previewGlyph: "ψ",
+		signature: "\\psi",
+		kind: "math-atom",
+		rawTemplate: "\\psi"
+	},
+	{
+		id: "Psi",
+		label: { vi: "Psi hoa (Ψ)", en: "Capital Psi (Ψ)" },
+		category: "symbols",
+		triggers: ["Psi"],
+		previewKind: "glyph",
+		previewGlyph: "Ψ",
+		signature: "\\Psi",
+		kind: "math-atom",
+		rawTemplate: "\\Psi"
+	},
+	{
 		id: "omega",
-		label: { vi: "Omega", en: "Omega" },
+		label: { vi: "Omega thường (ω)", en: "Lowercase omega (ω)" },
 		category: "symbols",
 		triggers: ["omega"],
 		bareProseTriggers: ["omega"],
+		previewKind: "glyph",
+		previewGlyph: "ω",
+		signature: "\\omega",
+		kind: "math-atom",
+		rawTemplate: "\\omega"
+	},
+	{
+		id: "Omega",
+		label: { vi: "Omega hoa (Ω)", en: "Capital Omega (Ω)" },
+		category: "symbols",
+		triggers: ["Omega"],
+		bareProseTriggers: ["Omega"],
 		previewKind: "glyph",
 		previewGlyph: "Ω",
 		signature: "\\Omega",
 		kind: "math-atom",
 		rawTemplate: "\\Omega"
+	},
+	{
+		id: "forall",
+		label: { vi: "Với mọi (∀)", en: "For all (∀)" },
+		category: "symbols",
+		triggers: ["forall", "A"],
+		previewKind: "glyph",
+		previewGlyph: "∀",
+		signature: "\\forall",
+		kind: "math-atom",
+		rawTemplate: "\\forall"
+	},
+	{
+		id: "exists",
+		label: { vi: "Tồn tại (∃)", en: "There exists (∃)" },
+		category: "symbols",
+		triggers: ["exists", "E"],
+		previewKind: "glyph",
+		previewGlyph: "∃",
+		signature: "\\exists",
+		kind: "math-atom",
+		rawTemplate: "\\exists"
+	},
+	{
+		id: "nexists",
+		label: { vi: "Không tồn tại (∄)", en: "Does not exist (∄)" },
+		category: "symbols",
+		triggers: ["nexists", "E/"],
+		previewKind: "glyph",
+		previewGlyph: "∄",
+		signature: "\\nexists",
+		kind: "math-atom",
+		rawTemplate: "\\nexists"
+	},
+	{
+		id: "sin2",
+		label: { vi: "Bình phương sin (sin²)", en: "Sine squared (sin²)" },
+		category: "trigonometry",
+		triggers: ["sin2", "sin^2"],
+		previewKind: "fn-arg",
+		previewGlyph: "sin²",
+		signature: "\\sin^2(x)",
+		kind: "math-atom",
+		rawTemplate: "\\sin^2(${1:x})"
+	},
+	{
+		id: "cos2",
+		label: { vi: "Bình phương cos (cos²)", en: "Cosine squared (cos²)" },
+		category: "trigonometry",
+		triggers: ["cos2", "cos^2"],
+		previewKind: "fn-arg",
+		previewGlyph: "cos²",
+		signature: "\\cos^2(x)",
+		kind: "math-atom",
+		rawTemplate: "\\cos^2(${1:x})"
+	},
+	{
+		id: "tan2",
+		label: { vi: "Bình phương tan (tan²)", en: "Tangent squared (tan²)" },
+		category: "trigonometry",
+		triggers: ["tan2", "tan^2"],
+		previewKind: "fn-arg",
+		previewGlyph: "tan²",
+		signature: "\\tan^2(x)",
+		kind: "math-atom",
+		rawTemplate: "\\tan^2(${1:x})"
 	},
 
 	{
@@ -1394,26 +1708,35 @@ interface RankedCommand {
 
 function rankCommandForQuery(
 	command: StemMathCommand,
+	rawQuery: string,
 	query: string,
 	allowSubstring: boolean
 ): number | null {
+	if (command.id === rawQuery || command.triggers[0] === rawQuery) {
+		return -1
+	}
+	for (let i = 1; i < command.triggers.length; i += 1) {
+		if (command.triggers[i] === rawQuery) {
+			return 0
+		}
+	}
 	const primaryTrigger = command.triggers[0]?.toLowerCase()
 	if (command.id.toLowerCase() === query || primaryTrigger === query) {
-		return 0
+		return 1
 	}
 	for (let i = 1; i < command.triggers.length; i += 1) {
 		const trigger = command.triggers[i]?.toLowerCase()
 		if (trigger === query) {
-			return 1
+			return 2
 		}
 	}
 	if (primaryTrigger !== undefined && primaryTrigger.startsWith(query)) {
-		return 2
+		return 3
 	}
 	for (let i = 1; i < command.triggers.length; i += 1) {
 		const trigger = command.triggers[i]?.toLowerCase()
 		if (trigger !== undefined && trigger.startsWith(query)) {
-			return 3
+			return 4
 		}
 	}
 	if (!allowSubstring) {
@@ -1421,27 +1744,31 @@ function rankCommandForQuery(
 	}
 	for (const trigger of command.triggers) {
 		if (trigger.toLowerCase().includes(query)) {
-			return 4
+			return 5
 		}
 	}
 	const enLabel = command.label.en.toLowerCase()
 	const viLabel = command.label.vi.toLowerCase()
 	if (enLabel.startsWith(query) || viLabel.startsWith(query)) {
-		return 5
+		return 6
 	}
 	if (enLabel.includes(query) || viLabel.includes(query)) {
-		return 6
+		return 7
 	}
 	return null
 }
 
 function rankBareProseCommand(
 	command: StemMathCommand,
+	rawQuery: string,
 	query: string
 ): number | null {
 	const triggers = command.bareProseTriggers
 	if (triggers === undefined || triggers.length === 0) {
 		return null
+	}
+	if (triggers[0] === rawQuery) {
+		return -1
 	}
 	const primary = triggers[0]?.toLowerCase()
 	if (primary === query) {
@@ -1480,7 +1807,8 @@ export function filterStemMathCommands(
 		).slice(0, limit)
 	}
 
-	const q = trigger.query.trim().toLowerCase()
+	const rawQuery = trigger.query.trim()
+	const q = rawQuery.toLowerCase()
 	if (trigger.kind === "slash-block") {
 		if (q.length === 0) {
 			return SLASH_BLOCK_COMMANDS.slice(0, limit)
@@ -1543,7 +1871,7 @@ export function filterStemMathCommands(
 			if (command === undefined) {
 				continue
 			}
-			const score = rankBareProseCommand(command, q)
+			const score = rankBareProseCommand(command, rawQuery, q)
 			if (score !== null) {
 				ranked.push({ command, score, order })
 			}
@@ -1565,7 +1893,7 @@ export function filterStemMathCommands(
 		if (command.slashBlockOnly === true && trigger.kind !== "backslash") {
 			continue
 		}
-		const score = rankCommandForQuery(command, q, allowSubstring)
+		const score = rankCommandForQuery(command, rawQuery, q, allowSubstring)
 		if (score !== null) {
 			ranked.push({ command, score, order })
 		}

@@ -756,7 +756,14 @@ export function isLikelyCurrencyDollar(
 	return /\s/.test(between) && !/[=+\-*/^_\\<>]/.test(between)
 }
 
-function isEscapedAt(text: string, index: number): boolean {
+export interface InlineMathLineSpan {
+	readonly from: number
+	readonly to: number
+	readonly contentFrom: number
+	readonly contentTo: number
+}
+
+export function isEscapedAt(text: string, index: number): boolean {
 	let slashes = 0
 	let scan = index - 1
 	while (scan >= 0 && text[scan] === "\\") {
@@ -766,6 +773,68 @@ function isEscapedAt(text: string, index: number): boolean {
 	return slashes % 2 === 1
 }
 
+export function findInlineMathSpansInLine(
+	line: string
+): ReadonlyArray<InlineMathLineSpan> {
+	if (!line.includes("$")) {
+		return []
+	}
+	const rawDollars: Array<number> = []
+	let inCodeTicks = 0
+	for (let i = 0; i < line.length; i += 1) {
+		if (line[i] === "`") {
+			let ticks = 1
+			while (i + ticks < line.length && line[i + ticks] === "`") {
+				ticks += 1
+			}
+			if (inCodeTicks === 0) {
+				inCodeTicks = ticks
+			} else if (inCodeTicks === ticks) {
+				inCodeTicks = 0
+			}
+			i += ticks - 1
+			continue
+		}
+		if (inCodeTicks > 0) {
+			continue
+		}
+		if (line[i] !== "$" || isEscapedAt(line, i)) {
+			continue
+		}
+		if (line[i + 1] === "$") {
+			i += 1
+			continue
+		}
+		rawDollars.push(i)
+	}
+	const spans: Array<InlineMathLineSpan> = []
+	let openIdx: number | null = null
+	for (let idx = 0; idx < rawDollars.length; idx += 1) {
+		const pos = rawDollars[idx]
+		if (pos === undefined) {
+			continue
+		}
+		if (openIdx === null) {
+			const remaining = rawDollars.length - 1 - idx
+			if (isLikelyCurrencyDollar(line, pos, remaining)) {
+				continue
+			}
+			openIdx = pos
+		} else {
+			if (pos > openIdx + 1) {
+				spans.push({
+					from: openIdx,
+					to: pos + 1,
+					contentFrom: openIdx + 1,
+					contentTo: pos
+				})
+			}
+			openIdx = null
+		}
+	}
+	return spans
+}
+
 export function hasRenderableMath(text: string): boolean {
 	if (!text.includes("$")) {
 		return false
@@ -773,40 +842,11 @@ export function hasRenderableMath(text: string): boolean {
 	if (/(?<!\\)\$\$[\s\S]+?(?<!\\)\$\$/.test(text)) {
 		return true
 	}
-	const lines = text.split("\n")
-	for (const line of lines) {
-		if (!line.includes("$")) {
-			continue
-		}
-		const rawDollars: Array<number> = []
-		for (let i = 0; i < line.length; i += 1) {
-			if (line[i] !== "$" || isEscapedAt(line, i)) {
-				continue
-			}
-			if (line[i + 1] === "$") {
-				i += 1
-				continue
-			}
-			rawDollars.push(i)
-		}
-		let openIdx: number | null = null
-		for (let idx = 0; idx < rawDollars.length; idx += 1) {
-			const pos = rawDollars[idx]
-			if (pos === undefined) {
-				continue
-			}
-			if (openIdx === null) {
-				const remaining = rawDollars.length - 1 - idx
-				if (isLikelyCurrencyDollar(line, pos, remaining)) {
-					continue
-				}
-				openIdx = pos
-			} else {
-				const body = line.slice(openIdx + 1, pos).trim()
-				if (body.length > 0) {
-					return true
-				}
-				openIdx = null
+	for (const line of text.split("\n")) {
+		const spans = findInlineMathSpansInLine(line)
+		for (const span of spans) {
+			if (line.slice(span.contentFrom, span.contentTo).trim().length > 0) {
+				return true
 			}
 		}
 	}

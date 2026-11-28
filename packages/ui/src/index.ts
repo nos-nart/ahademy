@@ -118,10 +118,7 @@ export {
 	UiEditorCommandMenu,
 	UiEditorTriggerListbox,
 	UiMathPalette,
-	fuzzyMatchEditorText,
-	scoreEditorSearchCandidate,
 	type EditorOverlayPosition,
-	type EditorSearchCandidate,
 	type UiEditorCommandItem,
 	type UiEditorCommandMenuProps,
 	type UiEditorTriggerListboxProps,
@@ -129,6 +126,12 @@ export {
 	type UiMathPaletteItem,
 	type UiMathPaletteProps,
 } from "./components/ui-editor-overlays";
+export {
+	fuzzyMatchEditorText,
+	scoreEditorSearchCandidate,
+	type EditorSearchCandidate,
+} from "./lib/editor-search";
+export { resetRecentFormulaIds } from "./lib/recent-formulas";
 
 export { RadioGroup, RadioGroupItem } from "./components/radio-group";
 

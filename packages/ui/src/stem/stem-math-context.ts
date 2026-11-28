@@ -9,17 +9,14 @@ import {
 	type StemLocale,
 	type StemMathOperatorTrigger
 } from "./stem-math-catalog"
-import { isLikelyCurrencyDollar } from "./stem-math-tokens"
+import {
+	type InlineMathLineSpan,
+	isEscapedAt,
+	isLikelyCurrencyDollar
+} from "./stem-math-tokens"
 
 export { isLikelyCurrencyDollar }
-export type { MathCompletionMatch }
-
-export interface InlineMathLineSpan {
-	readonly from: number
-	readonly to: number
-	readonly contentFrom: number
-	readonly contentTo: number
-}
+export type { InlineMathLineSpan, MathCompletionMatch }
 
 const MAX_STEM_BLOCK_VALIDATION_CACHE = 256
 const stemBlockValidationCache = new Map<string, boolean>()
@@ -243,21 +240,15 @@ export function maskCodeRanges(text: string): string {
 	return scanDocCodeRanges(text).masked
 }
 
-function isEscaped(text: string, index: number): boolean {
-	let slashes = 0
-	let scan = index - 1
-	while (scan >= 0 && text[scan] === "\\") {
-		slashes += 1
-		scan -= 1
-	}
-	return slashes % 2 === 1
-}
-
 function findDoubleDollarPositions(masked: string): ReadonlyArray<number> {
 	const positions: Array<number> = []
 	let i = 0
 	while (i < masked.length - 1) {
-		if (masked[i] === "$" && masked[i + 1] === "$" && !isEscaped(masked, i)) {
+		if (
+			masked[i] === "$" &&
+			masked[i + 1] === "$" &&
+			!isEscapedAt(masked, i)
+		) {
 			positions.push(i)
 			i += 2
 			continue
@@ -290,7 +281,7 @@ function collectLineMathDollars(
 ): ReadonlyArray<number> {
 	const rawDollars: Array<number> = []
 	for (let i = lineStart; i < lineEnd; i += 1) {
-		if (masked[i] !== "$" || isEscaped(masked, i)) {
+		if (masked[i] !== "$" || isEscapedAt(masked, i)) {
 			continue
 		}
 		if (masked[i + 1] === "$") {
@@ -484,9 +475,9 @@ function findMatchingOpen(
 	let depth = 0
 	for (let i = closeIdx; i >= 0; i -= 1) {
 		const ch = input[i]
-		if (ch === closeCh && !isEscaped(input, i)) {
+		if (ch === closeCh && !isEscapedAt(input, i)) {
 			depth += 1
-		} else if (ch === openCh && !isEscaped(input, i)) {
+		} else if (ch === openCh && !isEscapedAt(input, i)) {
 			depth -= 1
 			if (depth === 0) {
 				return i
@@ -632,7 +623,7 @@ function detectMathCompletionTriggerWithAnalysis(
 		if (
 			before.length > 0 &&
 			(before.endsWith("/") || before.endsWith("^") || before.endsWith("_")) &&
-			!isEscaped(before, before.length - 1)
+			!isEscapedAt(before, before.length - 1)
 		) {
 			const opChar = before[before.length - 1]
 			if (opChar === "/" || opChar === "^" || opChar === "_") {
@@ -652,7 +643,7 @@ function detectMathCompletionTriggerWithAnalysis(
 		if (slashMatch !== null) {
 			const slashRelIdx = before.length - slashMatch[0].length
 			// Double backslash `\\` is a LaTeX matrix/cases row break, not a command trigger.
-			if (!isEscaped(before, slashRelIdx)) {
+			if (!isEscapedAt(before, slashRelIdx)) {
 				const candidate: MathCompletionMatch = {
 					kind: "backslash",
 					query: slashMatch[1] ?? "",
@@ -738,7 +729,7 @@ function detectMathCompletionTriggerWithAnalysis(
 		const backslashOffsetInMatch = rawMatch.indexOf("\\")
 		const backslashRelIdx =
 			beforeProse.length - rawMatch.length + backslashOffsetInMatch
-		if (!isEscaped(beforeProse, backslashRelIdx)) {
+		if (!isEscapedAt(beforeProse, backslashRelIdx)) {
 			const candidate: MathCompletionMatch = {
 				kind: "backslash",
 				query: proseSlash[1] ?? "",
@@ -818,9 +809,9 @@ function findMatchingBraceEnd(input: string, openIdx: number): number {
 	}
 	let depth = 0
 	for (let i = openIdx; i < input.length; i += 1) {
-		if (input[i] === "{" && !isEscaped(input, i)) {
+		if (input[i] === "{" && !isEscapedAt(input, i)) {
 			depth += 1
-		} else if (input[i] === "}" && !isEscaped(input, i)) {
+		} else if (input[i] === "}" && !isEscapedAt(input, i)) {
 			depth -= 1
 			if (depth === 0) {
 				return i + 1
@@ -838,9 +829,9 @@ export function validateStemMathFormula(
 	let braceDepth = 0
 	for (let i = 0; i < formula.length; i += 1) {
 		const ch = formula[i]
-		if (ch === "{" && !isEscaped(formula, i)) {
+		if (ch === "{" && !isEscapedAt(formula, i)) {
 			braceDepth += 1
-		} else if (ch === "}" && !isEscaped(formula, i)) {
+		} else if (ch === "}" && !isEscapedAt(formula, i)) {
 			braceDepth -= 1
 			if (braceDepth < 0) {
 				return {
@@ -1135,9 +1126,9 @@ function splitMatrixRowsAndCells(
 	let i = 0
 	while (i < body.length) {
 		const ch = body[i]
-		if (ch === "{" && !isEscaped(body, i)) {
+		if (ch === "{" && !isEscapedAt(body, i)) {
 			braceDepth += 1
-		} else if (ch === "}" && !isEscaped(body, i)) {
+		} else if (ch === "}" && !isEscapedAt(body, i)) {
 			braceDepth = Math.max(0, braceDepth - 1)
 		} else if (braceDepth === 0 && ch === "\\" && body[i + 1] === "\\") {
 			rowBounds.push({ from: rowStart, to: i })
@@ -1155,11 +1146,11 @@ function splitMatrixRowsAndCells(
 		let depth = 0
 		for (let j = row.from; j < row.to; j += 1) {
 			const ch = body[j]
-			if (ch === "{" && !isEscaped(body, j)) {
+			if (ch === "{" && !isEscapedAt(body, j)) {
 				depth += 1
-			} else if (ch === "}" && !isEscaped(body, j)) {
+			} else if (ch === "}" && !isEscapedAt(body, j)) {
 				depth = Math.max(0, depth - 1)
-			} else if (depth === 0 && ch === "&" && !isEscaped(body, j)) {
+			} else if (depth === 0 && ch === "&" && !isEscapedAt(body, j)) {
 				cells.push({
 					text: body.slice(cellStart, j).trim(),
 					from: cellStart,

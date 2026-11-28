@@ -61,6 +61,7 @@ describe("Editor overlay primitives (@ui-sdk/core/command + text-match)", () => 
 		}
 
 		const agent = createAgent()
+		const agentAction = vi.fn()
 		render(
 			<UiEditorCommandMenu
 				open
@@ -72,13 +73,21 @@ describe("Editor overlay primitives (@ui-sdk/core/command + text-match)", () => 
 					{ id: "box", label: "Đóng khung kết quả" },
 					{ id: "cancel", label: "Gạch rút gọn" }
 				]}
-				onAction={() => {}}
+				onAction={agentAction}
 			/>
 		)
 		const visible = agent
 			.snapshot()
 			.filter((entry) => !entry.offPage && entry.component !== "more")
-		expect(visible.some((entry) => entry.component === "command")).toBe(true)
+		const commandEntry = visible.find((entry) => entry.component === "command")
+		expect(commandEntry).toBeDefined()
+		expect(commandEntry?.label).toBeTruthy()
+		if (commandEntry) {
+			await agent.act({
+				steps: [{ ref: commandEntry.ref, action: "run", args: ["cancel"] }]
+			})
+			expect(agentAction).toHaveBeenCalledWith("cancel")
+		}
 	})
 
 	it("fuzzy-matches Vietnamese diacritics and English LaTeX keywords", () => {
@@ -168,14 +177,15 @@ describe("Editor overlay primitives (@ui-sdk/core/command + text-match)", () => 
 		expect(onClose).toHaveBeenCalledTimes(1)
 	})
 
-	it("renders UiEditorTriggerListbox with role=listbox/option and mouseDown selection without stealing focus", () => {
+	it("renders UiEditorTriggerListbox on @ui-sdk/core/listbox with mouseDown selection and createAgent() control", async () => {
 		const onSelect = vi.fn()
 		const onActiveIndexChange = vi.fn()
+		const agent = createAgent()
 
 		render(
 			<UiEditorTriggerListbox
 				open
-				position={{ top: 120, left: 80 }}
+				inline
 				ariaLabel="Gợi ý công thức"
 				items={[
 					{ id: "frac", label: "\\frac" },
@@ -195,6 +205,18 @@ describe("Editor overlay primitives (@ui-sdk/core/command + text-match)", () => 
 		expect(options).toHaveLength(2)
 		expect(options[1]?.getAttribute("aria-selected")).toBe("true")
 
+		const listboxEntry = agent
+			.snapshot()
+			.find((entry) => entry.component === "listbox")
+		expect(listboxEntry).toBeDefined()
+		expect(listboxEntry?.label).toBe("Gợi ý công thức")
+		if (listboxEntry) {
+			await agent.act({
+				steps: [{ ref: listboxEntry.ref, action: "setValue", args: ["frac"] }]
+			})
+			expect(onSelect).toHaveBeenCalledWith({ id: "frac", label: "\\frac" })
+		}
+
 		fireEvent.mouseEnter(options[0]!)
 		expect(onActiveIndexChange).toHaveBeenCalledWith(0)
 
@@ -202,10 +224,11 @@ describe("Editor overlay primitives (@ui-sdk/core/command + text-match)", () => 
 		expect(onSelect).toHaveBeenCalledWith({ id: "frac", label: "\\frac" })
 	})
 
-	it("supports fuzzy search, recent row, category switching, and 2D keyboard navigation in UiMathPalette", () => {
+	it("supports fuzzy search, recent row, category switching, 2D keyboard navigation, and createAgent() in UiMathPalette", async () => {
 		const onSelect = vi.fn()
 		const onCategoryChange = vi.fn()
 		const onClose = vi.fn()
+		const agent = createAgent()
 
 		render(
 			<UiMathPalette
@@ -248,6 +271,21 @@ describe("Editor overlay primitives (@ui-sdk/core/command + text-match)", () => 
 				emptyLabel="Không có công thức phù hợp"
 			/>
 		)
+
+		const paletteListbox = agent
+			.snapshot()
+			.find((entry) => entry.component === "listbox")
+		expect(paletteListbox).toBeDefined()
+		expect(paletteListbox?.label).toBe("Tìm công thức toán học")
+		if (paletteListbox) {
+			await agent.act({
+				steps: [{ ref: paletteListbox.ref, action: "setValue", args: ["sqrt"] }]
+			})
+			expect(onSelect).toHaveBeenCalledWith(
+				expect.objectContaining({ id: "sqrt" })
+			)
+			onSelect.mockClear()
+		}
 
 		expect(screen.getByText("Gần đây")).toBeTruthy()
 		expect(screen.getByText("Phân số")).toBeTruthy()

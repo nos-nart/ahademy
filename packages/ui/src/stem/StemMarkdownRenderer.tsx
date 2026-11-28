@@ -37,8 +37,10 @@ import {
 	type StemRenderCache
 } from "./stem-lru-cache"
 import {
+	findInlineMathSpansInLine,
 	formatChemEquationBodyToLatex,
 	getMatrixBracketPath,
+	isEscapedAt,
 	normalizeStemLatexCommands,
 	parseMatrixEnvAt,
 	readBigOpLimits,
@@ -55,8 +57,8 @@ const FENCE_SPLIT_REGEX = new RegExp(
 	"g"
 )
 
-const PROSE_TOKEN_REGEX =
-	/(!\[([^\]]*)\]\(([^)\s]+)\)|\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g
+const PROSE_IMAGE_OR_DISPLAY_REGEX =
+	/(!\[([^\]]*)\]\(([^)\s]+)\)|\$\$[\s\S]+?\$\$)/g
 
 const LATIN_VAR_REGEX = /^[A-Za-z]+$/
 
@@ -1217,25 +1219,88 @@ function renderInlineMarkdownText(
 	return out
 }
 
+function renderProseSegmentWithInlineMath(
+	segment: string,
+	prefix: string,
+	counter: { value: number }
+): Array<ReactNode> {
+	if (!segment.includes("$")) {
+		return renderInlineMarkdownText(segment, `${prefix}-txt-${counter.value++}`)
+	}
+	const elements: Array<ReactNode> = []
+	const lines = segment.split("\n")
+	for (let lineIdx = 0; lineIdx < lines.length; lineIdx += 1) {
+		const line = lines[lineIdx] ?? ""
+		if (lineIdx > 0) {
+			elements.push("\n")
+		}
+		const spans = findInlineMathSpansInLine(line)
+		if (spans.length === 0) {
+			if (line.length > 0) {
+				elements.push(
+					...renderInlineMarkdownText(line, `${prefix}-txt-${counter.value++}`)
+				)
+			}
+			continue
+		}
+		let cursor = 0
+		for (const span of spans) {
+			if (span.from > cursor) {
+				elements.push(
+					...renderInlineMarkdownText(
+						line.slice(cursor, span.from),
+						`${prefix}-txt-${counter.value++}`
+					)
+				)
+			}
+			const formula = line.slice(span.contentFrom, span.contentTo).trim()
+			const idx = counter.value++
+			elements.push(
+				<span
+					key={`${prefix}-inl-${idx}`}
+					className="inline-flex max-w-full items-center overflow-x-auto align-middle font-sans font-bold not-italic text-foreground"
+					data-math-inline={formula}
+				>
+					{renderFormattedLatexNodes(formula, `${prefix}-i-${idx}`)}
+				</span>
+			)
+			cursor = span.to
+		}
+		if (cursor < line.length) {
+			elements.push(
+				...renderInlineMarkdownText(
+					line.slice(cursor),
+					`${prefix}-txt-${counter.value++}`
+				)
+			)
+		}
+	}
+	return elements
+}
+
 function renderProseWithMathAndImages(
 	text: string,
 	prefix: string
 ): Array<ReactNode> {
 	const elements: Array<ReactNode> = []
 	let lastIndex = 0
-	let count = 0
+	const counter = { value: 0 }
 
-	for (const match of text.matchAll(PROSE_TOKEN_REGEX)) {
+	for (const match of text.matchAll(PROSE_IMAGE_OR_DISPLAY_REGEX)) {
 		const matchIndex = match.index ?? 0
+		const token = match[0] ?? ""
+		if (token.startsWith("$$") && isEscapedAt(text, matchIndex)) {
+			continue
+		}
 		if (matchIndex > lastIndex) {
 			elements.push(
-				...renderInlineMarkdownText(
+				...renderProseSegmentWithInlineMath(
 					text.slice(lastIndex, matchIndex),
-					`${prefix}-txt-${count++}`
+					prefix,
+					counter
 				)
 			)
 		}
-		const token = match[0] ?? ""
 		const imgAlt = match[2]
 		const imgSrc = match[3]
 
@@ -1244,7 +1309,7 @@ function renderProseWithMathAndImages(
 			if (safeSrc !== null) {
 				elements.push(
 					<figure
-						key={`${prefix}-img-${count++}`}
+						key={`${prefix}-img-${counter.value++}`}
 						className="my-3 flex flex-col items-center"
 					>
 						<img
@@ -1259,25 +1324,15 @@ function renderProseWithMathAndImages(
 			}
 		} else if (token.startsWith("$$") && token.endsWith("$$")) {
 			const formula = token.slice(2, -2).trim()
+			const idx = counter.value++
 			elements.push(
 				<div
-					key={`${prefix}-disp-${count++}`}
+					key={`${prefix}-disp-${idx}`}
 					className="my-2 max-w-full overflow-x-auto font-serif text-[1.05em] font-semibold not-italic text-foreground"
 					data-math-display={formula}
 				>
-					{renderFormattedLatexNodes(formula, `${prefix}-d-${count}`)}
+					{renderFormattedLatexNodes(formula, `${prefix}-d-${idx}`)}
 				</div>
-			)
-		} else if (token.startsWith("$") && token.endsWith("$")) {
-			const formula = token.slice(1, -1).trim()
-			elements.push(
-				<span
-					key={`${prefix}-inl-${count++}`}
-					className="inline-flex max-w-full items-center overflow-x-auto align-middle font-sans font-bold not-italic text-foreground"
-					data-math-inline={formula}
-				>
-					{renderFormattedLatexNodes(formula, `${prefix}-i-${count}`)}
-				</span>
 			)
 		}
 		lastIndex = matchIndex + token.length
@@ -1285,9 +1340,10 @@ function renderProseWithMathAndImages(
 
 	if (lastIndex < text.length) {
 		elements.push(
-			...renderInlineMarkdownText(
+			...renderProseSegmentWithInlineMath(
 				text.slice(lastIndex),
-				`${prefix}-tail-${count++}`
+				prefix,
+				counter
 			)
 		)
 	}

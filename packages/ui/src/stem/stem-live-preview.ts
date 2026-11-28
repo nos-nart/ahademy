@@ -45,6 +45,7 @@ import {
 import {
 	formatChemEquationBodyToLatex,
 	getMatrixBracketPath,
+	isEscapedAt,
 	type LatexSourceTokenKind,
 	normalizeStemLatexCommands,
 	parseMatrixEnvAt,
@@ -169,16 +170,6 @@ function getCachedDiagnostics(
 	return entry.diagnostics
 }
 
-function isEscapedInText(text: string, index: number): boolean {
-	let slashes = 0
-	let scan = index - 1
-	while (scan >= 0 && text[scan] === "\\") {
-		slashes += 1
-		scan -= 1
-	}
-	return slashes % 2 === 1
-}
-
 const UNICODE_TO_LATEX_ENTRIES: ReadonlyArray<readonly [string, string]> = [
 	["²", "^{2}"],
 	["³", "^{3}"],
@@ -284,13 +275,19 @@ export function formatStemMathFormulaToDomText(
 			const limits = readBigOpLimits(cleaned, i + bigOpMatch[0].length)
 			out += glyph
 			if (limits.lower !== null) {
-				const formattedLower = formatStemMathFormulaToDomText(limits.lower)
+				const formattedLower = formatStemMathFormulaToDomText(
+					limits.lower,
+					depth + 1
+				)
 				out +=
 					toScriptUnicode(formattedLower, SUBSCRIPT_MAP) ??
 					`_(${formattedLower})`
 			}
 			if (limits.upper !== null) {
-				const formattedUpper = formatStemMathFormulaToDomText(limits.upper)
+				const formattedUpper = formatStemMathFormulaToDomText(
+					limits.upper,
+					depth + 1
+				)
 				out +=
 					toScriptUnicode(formattedUpper, SUPERSCRIPT_MAP) ??
 					`^(${formattedUpper})`
@@ -303,7 +300,7 @@ export function formatStemMathFormulaToDomText(
 		if (opNameMatch !== null) {
 			const braceIdx = i + opNameMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
-			out += formatStemMathFormulaToDomText(inner)
+			out += formatStemMathFormulaToDomText(inner, depth + 1)
 			i = after
 			continue
 		}
@@ -312,7 +309,7 @@ export function formatStemMathFormulaToDomText(
 		if (uprightMatch !== null) {
 			const braceIdx = i + uprightMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
-			out += formatStemMathFormulaToDomText(inner)
+			out += formatStemMathFormulaToDomText(inner, depth + 1)
 			i = after
 			continue
 		}
@@ -322,7 +319,8 @@ export function formatStemMathFormulaToDomText(
 			const braceIdx = i + ceTextMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			out += formatStemMathFormulaToDomText(
-				formatChemEquationBodyToLatex(inner)
+				formatChemEquationBodyToLatex(inner),
+				depth + 1
 			)
 			i = after
 			continue
@@ -341,9 +339,11 @@ export function formatStemMathFormulaToDomText(
 			const arrow = direction === "left" ? "⟵" : "⟶"
 			const labels = [
 				aboveRaw.trim().length > 0
-					? formatStemMathFormulaToDomText(aboveRaw)
+					? formatStemMathFormulaToDomText(aboveRaw, depth + 1)
 					: "",
-				belowRaw.length > 0 ? formatStemMathFormulaToDomText(belowRaw) : ""
+				belowRaw.length > 0
+					? formatStemMathFormulaToDomText(belowRaw, depth + 1)
+					: ""
 			].filter((label) => label.length > 0)
 			out += labels.length > 0 ? ` ${arrow}(${labels.join(", ")}) ` : ` ${arrow} `
 			i = after
@@ -356,7 +356,7 @@ export function formatStemMathFormulaToDomText(
 		if (boxedOrCancelOrBarTextMatch !== null) {
 			const braceIdx = i + boxedOrCancelOrBarTextMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
-			out += formatStemMathFormulaToDomText(inner)
+			out += formatStemMathFormulaToDomText(inner, depth + 1)
 			i = after
 			continue
 		}
@@ -382,9 +382,9 @@ export function formatStemMathFormulaToDomText(
 				labelStr = parsedLabel
 				cursor = afterLabel
 			}
-			out += formatStemMathFormulaToDomText(inner)
+			out += formatStemMathFormulaToDomText(inner, depth + 1)
 			if (labelStr.length > 0) {
-				out += ` (${formatStemMathFormulaToDomText(labelStr)})`
+				out += ` (${formatStemMathFormulaToDomText(labelStr, depth + 1)})`
 			}
 			i = cursor
 			continue
@@ -394,7 +394,7 @@ export function formatStemMathFormulaToDomText(
 		if (vecMatch !== null) {
 			const braceIdx = i + vecMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
-			out += `${formatStemMathFormulaToDomText(inner)}⃗`
+			out += `${formatStemMathFormulaToDomText(inner, depth + 1)}⃗`
 			i = after
 			continue
 		}
@@ -409,7 +409,7 @@ export function formatStemMathFormulaToDomText(
 			}
 			if (cleaned[denStart] === "{") {
 				const [den, afterDen] = readBracedGroup(cleaned, denStart)
-				out += `(${formatStemMathFormulaToDomText(num)})/(${formatStemMathFormulaToDomText(den)})`
+				out += `(${formatStemMathFormulaToDomText(num, depth + 1)})/(${formatStemMathFormulaToDomText(den, depth + 1)})`
 				i = afterDen
 				continue
 			}
@@ -425,7 +425,7 @@ export function formatStemMathFormulaToDomText(
 			}
 			if (cleaned[botStart] === "{") {
 				const [bot, afterBot] = readBracedGroup(cleaned, botStart)
-				out += `C(${formatStemMathFormulaToDomText(top)}, ${formatStemMathFormulaToDomText(bot)})`
+				out += `C(${formatStemMathFormulaToDomText(top, depth + 1)}, ${formatStemMathFormulaToDomText(bot, depth + 1)})`
 				i = afterBot
 				continue
 			}
@@ -433,12 +433,15 @@ export function formatStemMathFormulaToDomText(
 
 		const nthSqrtMatch = rem.match(/^\\sqrt\s*\[([^\]]*)\]\s*\{/)
 		if (nthSqrtMatch !== null) {
-			const indexStr = formatStemMathFormulaToDomText(nthSqrtMatch[1] ?? "")
+			const indexStr = formatStemMathFormulaToDomText(
+				nthSqrtMatch[1] ?? "",
+				depth + 1
+			)
 			const braceIdx = i + nthSqrtMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			const supIndex =
 				toScriptUnicode(indexStr, SUPERSCRIPT_MAP) ?? `^(${indexStr})`
-			out += `${supIndex}√(${formatStemMathFormulaToDomText(inner)})`
+			out += `${supIndex}√(${formatStemMathFormulaToDomText(inner, depth + 1)})`
 			i = after
 			continue
 		}
@@ -447,7 +450,7 @@ export function formatStemMathFormulaToDomText(
 		if (sqrtMatch !== null) {
 			const braceIdx = i + sqrtMatch[0].length - 1
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
-			out += `√(${formatStemMathFormulaToDomText(inner)})`
+			out += `√(${formatStemMathFormulaToDomText(inner, depth + 1)})`
 			i = after
 			continue
 		}
@@ -608,7 +611,12 @@ export function appendFormattedMathNodes(
 				for (let c = 0; c < colCount; c += 1) {
 					const cellEl = document.createElement("span")
 					cellEl.className = "cm-stem-matrix-cell"
-					appendFormattedMathNodes(cellEl, row[c] ?? "", inUprightText)
+					appendFormattedMathNodes(
+						cellEl,
+						row[c] ?? "",
+						inUprightText,
+						depth + 1
+					)
 					grid.appendChild(cellEl)
 				}
 			}
@@ -638,7 +646,7 @@ export function appendFormattedMathNodes(
 			if (limits.upper !== null) {
 				const upperEl = document.createElement("span")
 				upperEl.className = "cm-stem-bigop-upper"
-				appendFormattedMathNodes(upperEl, limits.upper, false)
+				appendFormattedMathNodes(upperEl, limits.upper, false, depth + 1)
 				wrap.appendChild(upperEl)
 			}
 			const glyphEl = document.createElement("span")
@@ -651,7 +659,7 @@ export function appendFormattedMathNodes(
 			if (limits.lower !== null) {
 				const lowerEl = document.createElement("span")
 				lowerEl.className = "cm-stem-bigop-lower"
-				appendFormattedMathNodes(lowerEl, limits.lower, false)
+				appendFormattedMathNodes(lowerEl, limits.lower, false, depth + 1)
 				wrap.appendChild(lowerEl)
 			}
 			container.appendChild(wrap)
@@ -667,7 +675,7 @@ export function appendFormattedMathNodes(
 			const span = document.createElement("span")
 			span.className = "cm-stem-upright cm-math-fn"
 			span.dataset.mathFn = inner
-			appendFormattedMathNodes(span, inner, true)
+			appendFormattedMathNodes(span, inner, true, depth + 1)
 			container.appendChild(span)
 			i = after
 			continue
@@ -680,7 +688,7 @@ export function appendFormattedMathNodes(
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			const span = document.createElement("span")
 			span.className = "cm-stem-upright cm-stem-upright-text"
-			appendFormattedMathNodes(span, inner, true)
+			appendFormattedMathNodes(span, inner, true, depth + 1)
 			container.appendChild(span)
 			i = after
 			continue
@@ -694,7 +702,12 @@ export function appendFormattedMathNodes(
 			const span = document.createElement("span")
 			span.className = "cm-stem-ce"
 			span.dataset.mathCe = inner
-			appendFormattedMathNodes(span, formatChemEquationBodyToLatex(inner), true)
+			appendFormattedMathNodes(
+				span,
+				formatChemEquationBodyToLatex(inner),
+				true,
+				depth + 1
+			)
 			container.appendChild(span)
 			i = after
 			continue
@@ -715,7 +728,12 @@ export function appendFormattedMathNodes(
 			if (aboveRaw.trim().length > 0) {
 				const aboveEl = document.createElement("span")
 				aboveEl.className = "cm-stem-xarrow-label"
-				appendFormattedMathNodes(aboveEl, aboveRaw.trim(), inUprightText)
+				appendFormattedMathNodes(
+					aboveEl,
+					aboveRaw.trim(),
+					inUprightText,
+					depth + 1
+				)
 				wrap.appendChild(aboveEl)
 			}
 			const arrowEl = document.createElement("span")
@@ -725,7 +743,7 @@ export function appendFormattedMathNodes(
 			if (belowRaw.length > 0) {
 				const belowEl = document.createElement("span")
 				belowEl.className = "cm-stem-xarrow-label"
-				appendFormattedMathNodes(belowEl, belowRaw, inUprightText)
+				appendFormattedMathNodes(belowEl, belowRaw, inUprightText, depth + 1)
 				wrap.appendChild(belowEl)
 			}
 			container.appendChild(wrap)
@@ -741,7 +759,7 @@ export function appendFormattedMathNodes(
 			const span = document.createElement("span")
 			span.className = "cm-stem-overline"
 			span.dataset.mathOverline = inner
-			appendFormattedMathNodes(span, inner, inUprightText)
+			appendFormattedMathNodes(span, inner, inUprightText, depth + 1)
 			container.appendChild(span)
 			i = after
 			continue
@@ -763,7 +781,7 @@ export function appendFormattedMathNodes(
 			mark.textContent =
 				accentKind === "tilde" || accentKind === "widetilde" ? "~" : "^"
 			const body = document.createElement("span")
-			appendFormattedMathNodes(body, inner, inUprightText)
+			appendFormattedMathNodes(body, inner, inUprightText, depth + 1)
 			wrap.appendChild(mark)
 			wrap.appendChild(body)
 			container.appendChild(wrap)
@@ -779,7 +797,7 @@ export function appendFormattedMathNodes(
 			const span = document.createElement("span")
 			span.className = "cm-stem-cancel"
 			span.dataset.mathCancel = inner
-			appendFormattedMathNodes(span, inner, inUprightText)
+			appendFormattedMathNodes(span, inner, inUprightText, depth + 1)
 			container.appendChild(span)
 			i = after
 			continue
@@ -793,7 +811,7 @@ export function appendFormattedMathNodes(
 			const span = document.createElement("span")
 			span.className = "cm-stem-boxed"
 			span.dataset.mathBoxed = inner
-			appendFormattedMathNodes(span, inner, inUprightText)
+			appendFormattedMathNodes(span, inner, inUprightText, depth + 1)
 			container.appendChild(span)
 			i = after
 			continue
@@ -827,16 +845,16 @@ export function appendFormattedMathNodes(
 			if (kind === "over" && labelStr.length > 0) {
 				const lbl = document.createElement("span")
 				lbl.className = "cm-stem-brace-over"
-				appendFormattedMathNodes(lbl, labelStr, inUprightText)
+				appendFormattedMathNodes(lbl, labelStr, inUprightText, depth + 1)
 				wrap.appendChild(lbl)
 			}
 			const body = document.createElement("span")
-			appendFormattedMathNodes(body, inner, inUprightText)
+			appendFormattedMathNodes(body, inner, inUprightText, depth + 1)
 			wrap.appendChild(body)
 			if (kind === "under" && labelStr.length > 0) {
 				const lbl = document.createElement("span")
 				lbl.className = "cm-stem-brace-under"
-				appendFormattedMathNodes(lbl, labelStr, inUprightText)
+				appendFormattedMathNodes(lbl, labelStr, inUprightText, depth + 1)
 				wrap.appendChild(lbl)
 			}
 			container.appendChild(wrap)
@@ -851,7 +869,7 @@ export function appendFormattedMathNodes(
 			const [inner, after] = readBracedGroup(cleaned, braceIdx)
 			const span = document.createElement("span")
 			span.dataset.mathVec = inner
-			appendFormattedMathNodes(span, inner, inUprightText)
+			appendFormattedMathNodes(span, inner, inUprightText, depth + 1)
 			span.appendChild(document.createTextNode("⃗"))
 			container.appendChild(span)
 			i = after
@@ -873,10 +891,10 @@ export function appendFormattedMathNodes(
 				fracEl.className = "cm-stem-frac"
 				const numEl = document.createElement("span")
 				numEl.className = "cm-stem-frac-num"
-				appendFormattedMathNodes(numEl, num, inUprightText)
+				appendFormattedMathNodes(numEl, num, inUprightText, depth + 1)
 				const denEl = document.createElement("span")
 				denEl.className = "cm-stem-frac-den"
-				appendFormattedMathNodes(denEl, den, inUprightText)
+				appendFormattedMathNodes(denEl, den, inUprightText, depth + 1)
 				fracEl.appendChild(numEl)
 				fracEl.appendChild(denEl)
 				container.appendChild(fracEl)
@@ -905,9 +923,9 @@ export function appendFormattedMathNodes(
 				const stack = document.createElement("span")
 				stack.className = "cm-stem-binom-stack"
 				const topEl = document.createElement("span")
-				appendFormattedMathNodes(topEl, top, inUprightText)
+				appendFormattedMathNodes(topEl, top, inUprightText, depth + 1)
 				const botEl = document.createElement("span")
-				appendFormattedMathNodes(botEl, bot, inUprightText)
+				appendFormattedMathNodes(botEl, bot, inUprightText, depth + 1)
 				stack.appendChild(topEl)
 				stack.appendChild(botEl)
 				const rp = document.createElement("span")
@@ -933,7 +951,7 @@ export function appendFormattedMathNodes(
 			wrap.dataset.mathNthroot = indexStr
 			const indexEl = document.createElement("sup")
 			indexEl.className = "cm-stem-sqrt-index"
-			appendFormattedMathNodes(indexEl, indexStr, inUprightText)
+			appendFormattedMathNodes(indexEl, indexStr, inUprightText, depth + 1)
 			wrap.appendChild(indexEl)
 			const radicalEl = document.createElement("span")
 			radicalEl.className = "cm-math-cmd"
@@ -941,7 +959,7 @@ export function appendFormattedMathNodes(
 			wrap.appendChild(radicalEl)
 			const radicand = document.createElement("span")
 			radicand.className = "cm-stem-sqrt-radicand"
-			appendFormattedMathNodes(radicand, inner, inUprightText)
+			appendFormattedMathNodes(radicand, inner, inUprightText, depth + 1)
 			wrap.appendChild(radicand)
 			container.appendChild(wrap)
 			i = after
@@ -961,7 +979,7 @@ export function appendFormattedMathNodes(
 			wrap.appendChild(radicalEl)
 			const radicand = document.createElement("span")
 			radicand.className = "cm-stem-sqrt-radicand"
-			appendFormattedMathNodes(radicand, inner, inUprightText)
+			appendFormattedMathNodes(radicand, inner, inUprightText, depth + 1)
 			wrap.appendChild(radicand)
 			container.appendChild(wrap)
 			i = after
@@ -1900,6 +1918,106 @@ export const handleMatrixAddRow: StateCommand = ({ state, dispatch }) => {
 	return false
 }
 
+export const handleEnterInInlineMathTabstop: StateCommand = (target) => {
+	const { state } = target
+	const session = state.field(mathTabstopField, false)
+	if (session === null || session === undefined || session.slots.length === 0) {
+		return false
+	}
+	const main = state.selection.main
+	const docText = getCachedDocAnalysis(state.doc).text
+	const analysis = analyzeMathSpanAt(docText, main.from)
+	if (
+		analysis.kind !== "inline-math" &&
+		analysis.kind !== "unclosed-inline-math"
+	) {
+		return false
+	}
+	return jumpNextMathTabstop(target)
+}
+
+function unwrapDelimitedMathSelection(raw: string): {
+	readonly inner: string
+	readonly wasDisplay: boolean
+	readonly wasDelimited: boolean
+} {
+	const trimmed = raw.trim()
+	if (
+		trimmed.length >= 4 &&
+		trimmed.startsWith("$$") &&
+		trimmed.endsWith("$$")
+	) {
+		return {
+			inner: trimmed.slice(2, -2).trim(),
+			wasDisplay: true,
+			wasDelimited: true
+		}
+	}
+	if (
+		trimmed.length >= 2 &&
+		trimmed.startsWith("$") &&
+		trimmed.endsWith("$") &&
+		!trimmed.startsWith("$$") &&
+		!trimmed.slice(1, -1).includes("$")
+	) {
+		return {
+			inner: trimmed.slice(1, -1).trim(),
+			wasDisplay: false,
+			wasDelimited: true
+		}
+	}
+	return { inner: raw, wasDisplay: false, wasDelimited: false }
+}
+
+function formatInlineMathWithAdjacencyGuard(
+	doc: string,
+	from: number,
+	to: number,
+	body: string
+): { readonly insert: string; readonly contentOffset: number } {
+	const lead = from > 0 && doc[from - 1] === "$" ? " " : ""
+	const trail = doc[to] === "$" ? " " : ""
+	return {
+		insert: `${lead}$${body}$${trail}`,
+		contentOffset: from + lead.length + 1
+	}
+}
+
+const CONTEXT_TRANSFORM_COPY = {
+	vi: {
+		underbraceNote: "_{\\text{chú thích}}",
+		trapTitle: "Lưu ý dễ nhầm",
+		trapBody: "Kiểm tra điều kiện xác định trước khi biến đổi.",
+		spoilerTitle: "Xem gợi ý",
+		spoilerBody: "Gợi ý từng bước giúp bạn tự giải.",
+		stepOneTitle: "Bước 1",
+		stepDefaultBody:
+			'::step{number="1" title="Đặt điều kiện"}\nNêu điều kiện xác định của bài toán.\n::\n::step{number="2" title="Biến đổi và kết luận"}\nGiải phương trình rồi đối chiếu điều kiện.\n::'
+	},
+	en: {
+		underbraceNote: "_{\\text{note}}",
+		trapTitle: "Common trap",
+		trapBody:
+			"Check domain restrictions before simplifying or squaring both sides.",
+		spoilerTitle: "Show hint",
+		spoilerBody: "Step-by-step hint to solve this yourself.",
+		stepOneTitle: "Step 1",
+		stepDefaultBody:
+			'::step{number="1" title="State conditions"}\nWrite domain and given constraints.\n::\n::step{number="2" title="Solve"}\nTransform and conclude.\n::'
+	}
+} as const satisfies Record<
+	StemLocale,
+	{
+		readonly underbraceNote: string
+		readonly trapTitle: string
+		readonly trapBody: string
+		readonly spoilerTitle: string
+		readonly spoilerBody: string
+		readonly stepOneTitle: string
+		readonly stepDefaultBody: string
+	}
+>
+
 const wrapMathSelectionOrInsert = (
 	prefix: string,
 	suffix: string,
@@ -1907,18 +2025,37 @@ const wrapMathSelectionOrInsert = (
 ): StateCommand => {
 	return ({ state, dispatch }) => {
 		const main = state.selection.main
-		const docText = state.doc.toString()
+		const docText = getCachedDocAnalysis(state.doc).text
 		const analysis = analyzeMathSpanAt(docText, main.from)
 		const selected = state.sliceDoc(main.from, main.to)
-		const inner = selected.length > 0 ? selected : placeholder
+		const unwrapped = unwrapDelimitedMathSelection(selected)
+		const hasSelected = selected.length > 0
+		const inner =
+			hasSelected && unwrapped.inner.length > 0 ? unwrapped.inner : placeholder
 		const core = `${prefix}${inner}${suffix}`
-		const insert = analysis.insideMath ? core : `$${core}$`
-		const innerStart =
-			main.from + (analysis.insideMath ? 0 : 1) + prefix.length
-		const selection =
-			selected.length > 0
-				? EditorSelection.cursor(main.from + insert.length)
-				: EditorSelection.range(innerStart, innerStart + placeholder.length)
+
+		let insert: string
+		let innerStart: number
+		if (analysis.insideMath) {
+			insert = core
+			innerStart = main.from + prefix.length
+		} else if (unwrapped.wasDisplay) {
+			insert = `$$\n${core}\n$$`
+			innerStart = main.from + 3 + prefix.length
+		} else {
+			const guarded = formatInlineMathWithAdjacencyGuard(
+				docText,
+				main.from,
+				main.to,
+				core
+			)
+			insert = guarded.insert
+			innerStart = guarded.contentOffset + prefix.length
+		}
+
+		const selection = hasSelected
+			? EditorSelection.cursor(main.from + insert.length)
+			: EditorSelection.range(innerStart, innerStart + placeholder.length)
 		dispatch(
 			state.update({
 				changes: { from: main.from, to: main.to, insert },
@@ -1939,7 +2076,7 @@ function findMatchingGroupStartBackward(
 ): number {
 	let depth = 0
 	for (let i = closeIdx; i >= 0; i -= 1) {
-		if (isEscapedInText(text, i)) {
+		if (isEscapedAt(text, i)) {
 			continue
 		}
 		if (text[i] === closeCh) {
@@ -1979,7 +2116,7 @@ export const handleSmartMathBackspace: StateCommand = ({ state, dispatch }) => {
 		)
 		return true
 	}
-	if (before.endsWith("}") && !isEscapedInText(before, before.length - 1)) {
+	if (before.endsWith("}") && !isEscapedAt(before, before.length - 1)) {
 		const firstOpen = findMatchingGroupStartBackward(
 			before,
 			before.length - 1,
@@ -1996,7 +2133,7 @@ export const handleSmartMathBackspace: StateCommand = ({ state, dispatch }) => {
 				if (
 					probe > 0 &&
 					before[probe - 1] === "}" &&
-					!isEscapedInText(before, probe - 1)
+					!isEscapedAt(before, probe - 1)
 				) {
 					const prevBrace = findMatchingGroupStartBackward(
 						before,
@@ -2012,7 +2149,7 @@ export const handleSmartMathBackspace: StateCommand = ({ state, dispatch }) => {
 				if (
 					probe > 0 &&
 					before[probe - 1] === "]" &&
-					!isEscapedInText(before, probe - 1)
+					!isEscapedAt(before, probe - 1)
 				) {
 					const prevBracket = findMatchingGroupStartBackward(
 						before,
@@ -2056,15 +2193,18 @@ export const handleSmartMathBackspace: StateCommand = ({ state, dispatch }) => {
 const ASCII_MATH_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 	["<->", "\\leftrightarrow "],
 	["<=>", "\\Leftrightarrow "],
+	["===", "\\equiv "],
 	["->", "\\to "],
 	["=>", "\\Rightarrow "],
 	["<=", "\\le "],
 	[">=", "\\ge "],
+	[">-", "\\succ "],
 	["!=", "\\neq "],
+	["=/", "\\neq "],
 	["+-", "\\pm "]
 ]
 
-const ASCII_TRIGGER_TAILS = new Set([">", "=", "-"])
+const ASCII_TRIGGER_TAILS = new Set([">", "=", "-", "/"])
 
 function hasNonAsciiChar(text: string): boolean {
 	for (let i = 0; i < text.length; i += 1) {
@@ -2091,13 +2231,7 @@ export function createCorcaMathInputHandler(): Extension {
 			const hasNonAscii = hasNonAsciiChar(text)
 			const isAsciiTail =
 				from === to && text.length === 1 && ASCII_TRIGGER_TAILS.has(text)
-			const isTrigSquareTail = from === to && text === "2"
-			if (
-				!isWrapCandidate &&
-				!hasNonAscii &&
-				!isAsciiTail &&
-				!isTrigSquareTail
-			) {
+			if (!isWrapCandidate && !hasNonAscii && !isAsciiTail) {
 				return false
 			}
 
@@ -2105,6 +2239,17 @@ export function createCorcaMathInputHandler(): Extension {
 			const analysis = analyzeMathSpanAt(docText, from)
 
 			if (isWrapCandidate) {
+				if (text === "{" && analysis.insideMath) {
+					const selected = view.state.sliceDoc(from, to)
+					const wrapped = `\\{${selected}\\}`
+					view.dispatch({
+						changes: { from, to, insert: wrapped },
+						selection: EditorSelection.range(from + 2, to + 2),
+						scrollIntoView: true,
+						userEvent: "input"
+					})
+					return true
+				}
 				const closing =
 					text === "|" && analysis.insideMath
 						? "|"
@@ -2155,25 +2300,6 @@ export function createCorcaMathInputHandler(): Extension {
 						return true
 					}
 				}
-				if (text === "2") {
-					const beforeSlice = docText.slice(
-						Math.max(contentStart, from - 4),
-						from
-					)
-					const trigMatch = beforeSlice.match(/(^|[^A-Za-z\\])(sin|cos|tan|cot)$/)
-					if (trigMatch !== null) {
-						const fnName = trigMatch[2] ?? ""
-						const replaceFrom = from - fnName.length
-						const insert = `\\${fnName}^2`
-						view.dispatch({
-							changes: { from: replaceFrom, to: from, insert },
-							selection: EditorSelection.cursor(replaceFrom + insert.length),
-							scrollIntoView: true,
-							userEvent: "input"
-						})
-						return true
-					}
-				}
 				const lookback =
 					docText.slice(Math.max(contentStart, from - 2), from) + text
 				for (const [ascii, latex] of ASCII_MATH_REPLACEMENTS) {
@@ -2212,8 +2338,9 @@ export function applyStemContextTransform(
 	const main = state.selection.main
 	const docText = getCachedDocAnalysis(state.doc).text
 	const selected = state.sliceDoc(main.from, main.to)
+	const unwrapped = unwrapDelimitedMathSelection(selected)
 	const analysis = analyzeMathSpanAt(docText, main.from)
-	const isEn = locale === "en"
+	const copy = CONTEXT_TRANSFORM_COPY[locale]
 	const needsLeadingNewline =
 		main.from > 0 && docText[main.from - 1] !== "\n"
 
@@ -2235,12 +2362,29 @@ export function applyStemContextTransform(
 	}
 
 	const wrapMathCmd = (cmd: string, fallback: string, tail = "") => {
-		const inner = selected.length > 0 ? selected : fallback
+		const hasSelected = selected.length > 0
+		const inner =
+			hasSelected && unwrapped.inner.length > 0 ? unwrapped.inner : fallback
 		const core = `\\${cmd}{${inner}}${tail}`
-		const insert = analysis.insideMath ? core : `$${core}$`
-		const startOffset =
-			main.from + (analysis.insideMath ? 0 : 1) + cmd.length + 2
-		if (selected.length > 0) {
+		let insert: string
+		let startOffset: number
+		if (analysis.insideMath) {
+			insert = core
+			startOffset = main.from + cmd.length + 2
+		} else if (unwrapped.wasDisplay) {
+			insert = `$$\n${core}\n$$`
+			startOffset = main.from + 3 + cmd.length + 2
+		} else {
+			const guarded = formatInlineMathWithAdjacencyGuard(
+				docText,
+				main.from,
+				main.to,
+				core
+			)
+			insert = guarded.insert
+			startOffset = guarded.contentOffset + cmd.length + 2
+		}
+		if (hasSelected) {
 			dispatchInsert(insert, main.from + insert.length)
 		} else {
 			dispatchInsert(insert, startOffset, startOffset + fallback.length)
@@ -2267,23 +2411,24 @@ export function applyStemContextTransform(
 			wrapMathCmd("sqrt", "x")
 			return
 		case "wrap-underbrace":
-			wrapMathCmd(
-				"underbrace",
-				"a + b",
-				isEn ? "_{\\text{note}}" : "_{\\text{chú thích}}"
-			)
+			wrapMathCmd("underbrace", "a + b", copy.underbraceNote)
 			return
 		case "wrap-inline-math": {
-			if (analysis.insideMath) {
+			if (analysis.insideMath || unwrapped.wasDelimited) {
 				view.focus()
 				return
 			}
 			const inner = selected.length > 0 ? selected : "x"
-			const insert = `$${inner}$`
+			const guarded = formatInlineMathWithAdjacencyGuard(
+				docText,
+				main.from,
+				main.to,
+				inner
+			)
 			dispatchInsert(
-				insert,
-				main.from + 1,
-				selected.length > 0 ? main.from + 1 + inner.length : main.from + 2
+				guarded.insert,
+				guarded.contentOffset,
+				guarded.contentOffset + inner.length
 			)
 			return
 		}
@@ -2317,18 +2462,23 @@ export function applyStemContextTransform(
 				view.focus()
 				return
 			}
-			const inner = selected.length > 0 ? selected : "x^2 + 1 = 0"
+			const inner =
+				unwrapped.inner.trim().length > 0
+					? unwrapped.inner.trim()
+					: "x^2 + 1 = 0"
 			const insert = `\n$$\n${inner}\n$$\n`
 			dispatchInsert(insert, main.from + 4, main.from + 4 + inner.length)
 			return
 		}
 		case "convert-aligned": {
+			const cleanSelected = unwrapped.inner.trim()
 			const inner =
-				selected.trim().length > 0
-					? selected
-							.trim()
+				cleanSelected.length > 0
+					? cleanSelected
 							.split(/\r?\n/)
-							.map((line) => line.replace(/=/, "&="))
+							.map((line) =>
+								line.includes("&=") ? line : line.replace(/=/, "&=")
+							)
 							.join(" \\\\\n")
 					: "y &= x^2 - 2x + 1 \\\\\n  &= (x - 1)^2"
 			const core = `\\begin{aligned}\n${inner}\n\\end{aligned}`
@@ -2339,9 +2489,10 @@ export function applyStemContextTransform(
 			return
 		}
 		case "convert-cases": {
+			const cleanSelected = unwrapped.inner.trim()
 			const inner =
-				selected.trim().length > 0
-					? selected.trim().split(/\r?\n/).join(" \\\\\n")
+				cleanSelected.length > 0
+					? cleanSelected.split(/\r?\n/).join(" \\\\\n")
 					: "x + y = 5 \\\\\nx - y = 1"
 			const core = `\\begin{cases}\n${inner}\n\\end{cases}`
 			const insert = analysis.insideMath
@@ -2369,27 +2520,15 @@ export function applyStemContextTransform(
 		}
 		case "wrap-trap-alert": {
 			const prefix = needsLeadingNewline ? "\n" : ""
-			const title = isEn ? "Common trap" : "Lưu ý dễ nhầm"
-			const body =
-				selected.length > 0
-					? selected
-					: isEn
-						? "Check domain restrictions before simplifying or squaring both sides."
-						: "Kiểm tra điều kiện xác định trước khi biến đổi."
-			const insert = `${prefix}::trap-alert{title="${title}"}\n${body}\n::`
+			const body = selected.length > 0 ? selected : copy.trapBody
+			const insert = `${prefix}::trap-alert{title="${copy.trapTitle}"}\n${body}\n::`
 			dispatchInsert(insert, main.from + insert.length)
 			return
 		}
 		case "wrap-spoiler": {
 			const prefix = needsLeadingNewline ? "\n" : ""
-			const title = isEn ? "Show hint" : "Xem gợi ý"
-			const body =
-				selected.length > 0
-					? selected
-					: isEn
-						? "Step-by-step hint to solve this yourself."
-						: "Gợi ý từng bước giúp bạn tự giải."
-			const insert = `${prefix}::spoiler{title="${title}"}\n${body}\n::`
+			const body = selected.length > 0 ? selected : copy.spoilerBody
+			const insert = `${prefix}::spoiler{title="${copy.spoilerTitle}"}\n${body}\n::`
 			dispatchInsert(insert, main.from + insert.length)
 			return
 		}
@@ -2397,10 +2536,8 @@ export function applyStemContextTransform(
 			const prefix = needsLeadingNewline ? "\n" : ""
 			const body =
 				selected.length > 0
-					? `::step{number="1" title="${isEn ? "Step 1" : "Bước 1"}"}\n${selected}\n::`
-					: isEn
-						? '::step{number="1" title="State conditions"}\nWrite domain and given constraints.\n::\n::step{number="2" title="Solve"}\nTransform and conclude.\n::'
-						: '::step{number="1" title="Đặt điều kiện"}\nNêu điều kiện xác định của bài toán.\n::\n::step{number="2" title="Biến đổi và kết luận"}\nGiải phương trình rồi đối chiếu điều kiện.\n::'
+					? `::step{number="1" title="${copy.stepOneTitle}"}\n${selected}\n::`
+					: copy.stepDefaultBody
 			const insert = `${prefix}:::step-walkthrough\n${body}\n:::`
 			dispatchInsert(insert, main.from + insert.length)
 			return
@@ -2780,10 +2917,16 @@ export function insertStemMathCommand(
 			return
 		}
 		if (selected.length > 0 && match === undefined) {
-			const wrapped = `$${selected}$`
+			const unwrapped = unwrapDelimitedMathSelection(selected)
+			const guarded = formatInlineMathWithAdjacencyGuard(
+				doc,
+				replaceFrom,
+				replaceTo,
+				unwrapped.inner
+			)
 			view.dispatch({
-				changes: { from: replaceFrom, to: replaceTo, insert: wrapped },
-				selection: EditorSelection.cursor(replaceFrom + wrapped.length),
+				changes: { from: replaceFrom, to: replaceTo, insert: guarded.insert },
+				selection: EditorSelection.cursor(replaceFrom + guarded.insert.length),
 				effects: setMathTabstopEffect.of(null),
 				scrollIntoView: true,
 				userEvent: "input"
@@ -2792,20 +2935,25 @@ export function insertStemMathCommand(
 			return
 		}
 		const parsed = parseStemMathTemplate(command.rawTemplate)
-		const wrapped = `$${parsed.text}$`
-		const baseOffset = replaceFrom + 1
+		const guarded = formatInlineMathWithAdjacencyGuard(
+			doc,
+			replaceFrom,
+			replaceTo,
+			parsed.text
+		)
+		const baseOffset = guarded.contentOffset
 		const slots = parsed.slots.map((s) => ({
 			from: baseOffset + s.from,
 			to: baseOffset + s.to
 		}))
 		const firstSlot = slots[0]
-		const exitPos = replaceFrom + wrapped.length
+		const exitPos = replaceFrom + guarded.insert.length
 		view.dispatch({
-			changes: { from: replaceFrom, to: replaceTo, insert: wrapped },
+			changes: { from: replaceFrom, to: replaceTo, insert: guarded.insert },
 			selection:
 				firstSlot !== undefined
 					? EditorSelection.range(firstSlot.from, firstSlot.to)
-					: EditorSelection.cursor(replaceFrom + 1),
+					: EditorSelection.cursor(baseOffset),
 			effects: setMathTabstopEffect.of(
 				slots.length > 0 ? { slots, activeIndex: 0, exitPos } : null
 			),
@@ -3019,8 +3167,14 @@ export function insertStemMathCommand(
 		return
 	}
 
-	const fullInsert = `$${parsed.text}$`
-	const contentOffset = effectiveFrom + 1
+	const guarded = formatInlineMathWithAdjacencyGuard(
+		doc,
+		effectiveFrom,
+		effectiveTo,
+		parsed.text
+	)
+	const fullInsert = guarded.insert
+	const contentOffset = guarded.contentOffset
 	const slots = parsed.slots.map((slot) => ({
 		from: contentOffset + slot.from,
 		to: contentOffset + slot.to

@@ -1,10 +1,11 @@
 "use client"
 
 import { command, type CommandOptions } from "@ui-sdk/core/command"
-import { fuzzyScore } from "@ui-sdk/core/text-match"
+import { listbox, type ListboxOptions } from "@ui-sdk/core/listbox"
 import { Search } from "lucide-react"
 import * as React from "react"
 import { createPortal } from "react-dom"
+import { scoreEditorSearchCandidate } from "../lib/editor-search"
 import {
 	type PortalContainer,
 	usePortalContainer
@@ -12,7 +13,6 @@ import {
 import { cn } from "../lib/utils"
 import { Kbd } from "./kbd"
 import {
-	announceStatus,
 	type UiSdkPrimitiveHandle,
 	useMergedUiSdkRef,
 	useUiSdkPart,
@@ -37,39 +37,6 @@ function toStableGroupId(label: string): string {
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-+|-+$/g, "")
 	return `group-${slug || "default"}`
-}
-
-export function fuzzyMatchEditorText(text: string, query: string): number {
-	const trimmed = query.trim()
-	if (trimmed.length === 0) {
-		return 1
-	}
-	return fuzzyScore(text, trimmed)
-}
-
-export interface EditorSearchCandidate {
-	readonly label: string
-	readonly keywords?: ReadonlyArray<string> | undefined
-}
-
-export function scoreEditorSearchCandidate(
-	candidate: EditorSearchCandidate,
-	query: string
-): number {
-	const trimmed = query.trim()
-	if (trimmed.length === 0) {
-		return 1
-	}
-	let best = fuzzyScore(candidate.label, trimmed)
-	if (candidate.keywords) {
-		for (const keyword of candidate.keywords) {
-			const keywordScore = fuzzyScore(keyword, trimmed) * 0.92
-			if (keywordScore > best) {
-				best = keywordScore
-			}
-		}
-	}
-	return best
 }
 
 export interface EditorOverlayPosition {
@@ -101,6 +68,19 @@ type CommandHandle = UiSdkPrimitiveHandle<
 	ReturnType<typeof command>["types"]["api"],
 	ReturnType<typeof command>["types"]["slots"]
 >
+
+// Enforces explicit { id, group } bindings required by @ui-sdk/core/command composed slots.
+function useTypedCommandGroupParts(
+	handle: CommandHandle,
+	spec: { readonly id: string; readonly group: string }
+) {
+	const groupPart = useUiSdkPart(handle, "group", { id: spec.id })
+	const labelPart = useUiSdkPart(handle, "group-label", {
+		id: spec.id,
+		group: spec.group
+	})
+	return { groupPart, labelPart }
+}
 
 const UiEditorCommandContext = React.createContext<CommandHandle | null>(null)
 
@@ -137,7 +117,6 @@ export interface UiEditorCommandMenuProps {
 	readonly inline?: boolean | undefined
 	readonly widthPx?: number | undefined
 	readonly className?: string | undefined
-	readonly resultsAnnouncement?: ((count: number) => string) | undefined
 	readonly dataTestId?: string | undefined
 }
 
@@ -220,8 +199,7 @@ function UiEditorCommandMenuGroup({
 	readonly items: ReadonlyArray<UiEditorCommandItem>
 }) {
 	const handle = useUiEditorCommandContext()
-	const groupPart = useUiSdkPart(handle, "group", { id: groupId })
-	const labelPart = useUiSdkPart(handle, "group-label", {
+	const { groupPart, labelPart } = useTypedCommandGroupParts(handle, {
 		id: groupId,
 		group: groupId
 	})
@@ -262,7 +240,6 @@ function UiEditorCommandMenuSurface({
 	inline = false,
 	widthPx = 300,
 	className,
-	resultsAnnouncement,
 	dataTestId
 }: Omit<UiEditorCommandMenuProps, "open">) {
 	const containerRef = React.useRef<HTMLDivElement | null>(null)
@@ -313,12 +290,7 @@ function UiEditorCommandMenuSurface({
 		loop: true,
 		onAction: (value) => {
 			handleSelectAction(value)
-		},
-		...(resultsAnnouncement
-			? {
-					announcement: () => resultsAnnouncement(filteredItems.length)
-				}
-			: {})
+		}
 	}
 
 	const handle = useUiSdkPrimitive(command, options)
@@ -482,6 +454,92 @@ export function UiEditorCommandMenu(props: UiEditorCommandMenuProps) {
 	return <UiEditorCommandMenuSurface {...props} />
 }
 
+type SingleListboxOptions = ListboxOptions<string, false>
+
+type SingleListboxHandle = UiSdkPrimitiveHandle<
+	SingleListboxOptions,
+	ReturnType<typeof listbox>["types"]["state"],
+	ReturnType<typeof listbox>["types"]["api"],
+	ReturnType<typeof listbox>["types"]["slots"]
+>
+
+function UiTriggerListboxOptionRow<T>({
+	handle,
+	item,
+	itemKey,
+	index,
+	isActive,
+	optionIdPrefix,
+	itemDataSlot,
+	extraAttrs,
+	activeOptionRef,
+	selectedOnMouseDownRef,
+	onActiveIndexChange,
+	onSelect,
+	renderItem
+}: {
+	readonly handle: SingleListboxHandle
+	readonly item: T
+	readonly itemKey: string
+	readonly index: number
+	readonly isActive: boolean
+	readonly optionIdPrefix?: string | undefined
+	readonly itemDataSlot: string
+	readonly extraAttrs?: Record<string, string | undefined> | undefined
+	readonly activeOptionRef: React.RefObject<HTMLDivElement | null>
+	readonly selectedOnMouseDownRef: React.RefObject<boolean>
+	readonly onActiveIndexChange: (index: number) => void
+	readonly onSelect: (item: T) => void
+	readonly renderItem: (item: T, isActive: boolean) => React.ReactNode
+}) {
+	const itemPart = useUiSdkPart(handle, "item", {
+		value: itemKey,
+		label: itemKey
+	})
+	const mergedRef = useMergedUiSdkRef(
+		itemPart.props.ref,
+		isActive ? activeOptionRef : undefined
+	)
+
+	const itemPartId =
+		typeof itemPart.props.id === "string" ? itemPart.props.id : undefined
+
+	return (
+		<div
+			{...itemPart.props}
+			ref={mergedRef}
+			id={optionIdPrefix ? `${optionIdPrefix}-${itemKey}` : itemPartId}
+			tabIndex={-1}
+			aria-selected={isActive}
+			data-slot={itemDataSlot}
+			data-highlighted={isActive ? "" : undefined}
+			{...extraAttrs}
+			onMouseDown={(event) => {
+				event.preventDefault()
+				selectedOnMouseDownRef.current = true
+				onSelect(item)
+			}}
+			onClick={(event) => {
+				if (selectedOnMouseDownRef.current) {
+					selectedOnMouseDownRef.current = false
+					return
+				}
+				itemPart.props.onClick?.(event)
+				onSelect(item)
+			}}
+			onMouseEnter={() => onActiveIndexChange(index)}
+			className={cn(
+				"flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors",
+				isActive
+					? "bg-accent text-accent-foreground"
+					: "text-popover-foreground hover:bg-muted/70"
+			)}
+		>
+			{renderItem(item, isActive)}
+		</div>
+	)
+}
+
 export interface UiEditorTriggerListboxProps<T> {
 	readonly open: boolean
 	readonly position?: EditorOverlayPosition | undefined
@@ -504,12 +562,10 @@ export interface UiEditorTriggerListboxProps<T> {
 	readonly footer?: React.ReactNode | undefined
 	readonly widthPx?: number | undefined
 	readonly className?: string | undefined
-	readonly announcementText?: string | undefined
 	readonly dataTestId?: string | undefined
 }
 
-export function UiEditorTriggerListbox<T>({
-	open,
+function UiEditorTriggerListboxSurface<T>({
 	position,
 	inline = false,
 	items,
@@ -528,40 +584,63 @@ export function UiEditorTriggerListbox<T>({
 	footer,
 	widthPx = 312,
 	className,
-	announcementText,
 	dataTestId
-}: UiEditorTriggerListboxProps<T>) {
+}: Omit<UiEditorTriggerListboxProps<T>, "open">) {
 	const portalContainer = usePortalContainer()
-	const listRef = React.useRef<HTMLDivElement | null>(null)
 	const activeOptionRef = React.useRef<HTMLDivElement | null>(null)
 	const selectedOnMouseDownRef = React.useRef(false)
+	const itemsByKeyRef = React.useRef<Map<string, T>>(new Map())
+	const onSelectRef = React.useRef(onSelect)
+	onSelectRef.current = onSelect
 
-	React.useEffect(() => {
-		if (!open) {
-			return
-		}
-		activeOptionRef.current?.scrollIntoView?.({ block: "nearest" })
-	}, [open, activeIndex, items.length])
-
-	React.useEffect(() => {
-		if (!open || !announcementText) {
-			return
-		}
-		announceStatus(announcementText, "polite")
-	}, [open, announcementText])
-
-	if (!open || items.length === 0) {
-		return null
+	const nextMap = new Map<string, T>()
+	for (const item of items) {
+		nextMap.set(getItemKey(item), item)
 	}
+	itemsByKeyRef.current = nextMap
+
+	const activeItem = items[activeIndex]
+	const activeKey = activeItem !== undefined ? getItemKey(activeItem) : null
+
+	const listboxOptions: SingleListboxOptions = {
+		multiple: false,
+		activation: "manual",
+		virtualFocus: true,
+		keepInView: false,
+		value: activeKey,
+		onValueChange: (nextVal, details) => {
+			if (nextVal === null) {
+				return
+			}
+			if (selectedOnMouseDownRef.current && details.reason === "item-press") {
+				return
+			}
+			const matched = itemsByKeyRef.current.get(nextVal)
+			if (matched !== undefined) {
+				onSelectRef.current(matched)
+			}
+		}
+	}
+
+	const handle = useUiSdkPrimitive(listbox, listboxOptions)
+	const rootPart = useUiSdkPart(handle, "root")
+
+	React.useEffect(() => {
+		activeOptionRef.current?.scrollIntoView?.({ block: "nearest" })
+	}, [activeIndex, items.length])
 
 	const clamped = position
 		? clampOverlayPosition(position, widthPx, 240)
 		: undefined
 	const isDirectListbox = header === undefined && footer === undefined
+
+	const rootPartId =
+		typeof rootPart.props.id === "string" ? rootPart.props.id : undefined
+
 	const surface = (
 		<div
-			id={isDirectListbox ? id : undefined}
-			role={isDirectListbox ? "listbox" : undefined}
+			{...(isDirectListbox ? rootPart.props : undefined)}
+			id={isDirectListbox ? (id ?? rootPartId) : undefined}
 			aria-label={isDirectListbox ? ariaLabel : undefined}
 			data-slot={dataSlot}
 			data-open="true"
@@ -592,49 +671,33 @@ export function UiEditorTriggerListbox<T>({
 				</div>
 			) : null}
 			<div
-				ref={listRef}
-				id={isDirectListbox ? undefined : id}
-				role={isDirectListbox ? undefined : "listbox"}
+				{...(isDirectListbox ? undefined : rootPart.props)}
+				id={isDirectListbox ? undefined : (id ?? rootPartId)}
 				aria-label={isDirectListbox ? undefined : ariaLabel}
-				className={isDirectListbox ? "space-y-0.5" : "max-h-56 overflow-y-auto p-1"}
+				className={
+					isDirectListbox ? "space-y-0.5" : "max-h-56 overflow-y-auto p-1"
+				}
 			>
 				{items.map((item, index) => {
 					const itemKey = getItemKey(item)
 					const isActive = index === activeIndex
-					const extraAttrs = getItemAttributes?.(item)
 					return (
-						<div
+						<UiTriggerListboxOptionRow
 							key={itemKey}
-							id={optionIdPrefix ? `${optionIdPrefix}-${itemKey}` : undefined}
-							ref={isActive ? activeOptionRef : undefined}
-							role="option"
-							tabIndex={-1}
-							aria-selected={isActive}
-							data-slot={itemDataSlot}
-							data-highlighted={isActive ? "" : undefined}
-							{...extraAttrs}
-							onMouseDown={(event) => {
-								event.preventDefault()
-								selectedOnMouseDownRef.current = true
-								onSelect(item)
-							}}
-							onClick={() => {
-								if (selectedOnMouseDownRef.current) {
-									selectedOnMouseDownRef.current = false
-									return
-								}
-								onSelect(item)
-							}}
-							onMouseEnter={() => onActiveIndexChange(index)}
-							className={cn(
-								"flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors",
-								isActive
-									? "bg-accent text-accent-foreground"
-									: "text-popover-foreground hover:bg-muted/70"
-							)}
-						>
-							{renderItem(item, isActive)}
-						</div>
+							handle={handle}
+							item={item}
+							itemKey={itemKey}
+							index={index}
+							isActive={isActive}
+							optionIdPrefix={optionIdPrefix}
+							itemDataSlot={itemDataSlot}
+							extraAttrs={getItemAttributes?.(item)}
+							activeOptionRef={activeOptionRef}
+							selectedOnMouseDownRef={selectedOnMouseDownRef}
+							onActiveIndexChange={onActiveIndexChange}
+							onSelect={onSelect}
+							renderItem={renderItem}
+						/>
 					)
 				})}
 			</div>
@@ -650,6 +713,15 @@ export function UiEditorTriggerListbox<T>({
 		return surface
 	}
 	return createPortal(surface, resolveOverlayPortalTarget(portalContainer))
+}
+
+export function UiEditorTriggerListbox<T>(
+	props: UiEditorTriggerListboxProps<T>
+) {
+	if (!props.open || props.items.length === 0) {
+		return null
+	}
+	return <UiEditorTriggerListboxSurface {...props} />
 }
 
 export interface UiMathPaletteCategory {
@@ -681,7 +753,6 @@ export interface UiMathPaletteProps {
 	readonly categoryAriaLabel: string
 	readonly recentLabel: string
 	readonly emptyLabel: string
-	readonly resultsAnnouncement?: ((count: number) => string) | undefined
 	readonly columns?: number | undefined
 	readonly autoFocusSearch?: boolean | undefined
 	readonly searchDataSlot?: string | undefined
@@ -694,6 +765,86 @@ export interface UiMathPaletteProps {
 		| undefined
 	readonly pinnedHeader?: React.ReactNode | undefined
 	readonly className?: string | undefined
+}
+
+function UiMathPaletteTile({
+	handle,
+	item,
+	index,
+	isHighlighted,
+	itemDataSlot,
+	getItemDataSlot,
+	renderItemContent,
+	onTileRef,
+	onFocusIndex,
+	onGridKeyDown,
+	onSelect
+}: {
+	readonly handle: SingleListboxHandle
+	readonly item: UiMathPaletteItem
+	readonly index: number
+	readonly isHighlighted: boolean
+	readonly itemDataSlot: string
+	readonly getItemDataSlot?: ((item: UiMathPaletteItem) => string) | undefined
+	readonly renderItemContent?:
+		| ((item: UiMathPaletteItem, isHighlighted: boolean) => React.ReactNode)
+		| undefined
+	readonly onTileRef: (index: number, element: HTMLButtonElement | null) => void
+	readonly onFocusIndex: (index: number) => void
+	readonly onGridKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void
+	readonly onSelect: (item: UiMathPaletteItem) => void
+}) {
+	const itemPart = useUiSdkPart(handle, "item", {
+		value: item.id,
+		label: item.label
+	})
+	const tileRef = React.useCallback(
+		(node: HTMLButtonElement | null) => {
+			onTileRef(index, node)
+		},
+		[index, onTileRef]
+	)
+	const mergedRef = useMergedUiSdkRef(itemPart.props.ref, tileRef)
+
+	return (
+		<button
+			{...itemPart.props}
+			ref={mergedRef}
+			type="button"
+			aria-selected={isHighlighted}
+			data-slot={getItemDataSlot?.(item) ?? itemDataSlot}
+			data-highlighted={isHighlighted ? "" : undefined}
+			onMouseDown={(event) => event.preventDefault()}
+			onFocus={() => onFocusIndex(index)}
+			onKeyDown={onGridKeyDown}
+			onClick={() => onSelect(item)}
+			className={cn(
+				"flex min-w-0 items-start gap-1.5 rounded-sm border border-border px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+				renderItemContent ? "items-center" : "flex-col gap-0.5",
+				isHighlighted
+					? "bg-accent text-accent-foreground"
+					: "bg-background text-foreground hover:bg-muted/70"
+			)}
+		>
+			{renderItemContent ? (
+				renderItemContent(item, isHighlighted)
+			) : (
+				<>
+					<div className="flex w-full items-center justify-between gap-1">
+						<span className="truncate font-serif text-sm font-semibold">
+							{item.badge}
+						</span>
+						{item.shortcut ? (
+							<Kbd className="text-[9px]">{item.shortcut}</Kbd>
+						) : null}
+					</div>
+					<span className="line-clamp-1 text-[10px] font-medium opacity-85">
+						{item.label}
+					</span>
+				</>
+			)}
+		</button>
+	)
 }
 
 export function UiMathPalette({
@@ -709,7 +860,6 @@ export function UiMathPalette({
 	categoryAriaLabel,
 	recentLabel,
 	emptyLabel,
-	resultsAnnouncement,
 	columns = 3,
 	autoFocusSearch = true,
 	searchDataSlot,
@@ -725,6 +875,8 @@ export function UiMathPalette({
 	const [activeIndex, setActiveIndex] = React.useState(0)
 	const searchInputRef = React.useRef<HTMLInputElement | null>(null)
 	const tileRefs = React.useRef<Array<HTMLButtonElement | null>>([])
+	const onSelectRef = React.useRef(onSelect)
+	onSelectRef.current = onSelect
 
 	React.useEffect(() => {
 		if (!autoFocusSearch) {
@@ -777,15 +929,46 @@ export function UiMathPalette({
 		return scored.map((entry) => entry.item)
 	}, [items, activeCategory, query])
 
+	tileRefs.current.length = visibleItems.length
+
+	const visibleItemsByIdRef = React.useRef<Map<string, UiMathPaletteItem>>(
+		new Map()
+	)
+	const nextVisibleMap = new Map<string, UiMathPaletteItem>()
+	for (const item of visibleItems) {
+		nextVisibleMap.set(item.id, item)
+	}
+	visibleItemsByIdRef.current = nextVisibleMap
+
+	const listboxOptions: SingleListboxOptions = {
+		multiple: false,
+		activation: "manual",
+		keepInView: false,
+		value: null,
+		onValueChange: (nextVal) => {
+			if (nextVal === null) {
+				return
+			}
+			const matched = visibleItemsByIdRef.current.get(nextVal)
+			if (matched !== undefined) {
+				onSelectRef.current(matched)
+			}
+		}
+	}
+
+	const listboxHandle = useUiSdkPrimitive(listbox, listboxOptions)
+	const listboxRootPart = useUiSdkPart(listboxHandle, "root")
+
 	React.useEffect(() => {
 		setActiveIndex(0)
 	}, [query, activeCategory])
 
-	React.useEffect(() => {
-		if (query.trim().length > 0 && resultsAnnouncement) {
-			announceStatus(resultsAnnouncement(visibleItems.length), "polite")
-		}
-	}, [query, visibleItems.length, resultsAnnouncement])
+	const handleTileRef = React.useCallback(
+		(index: number, element: HTMLButtonElement | null) => {
+			tileRefs.current[index] = element
+		},
+		[]
+	)
 
 	const moveHighlight = (nextIndex: number, focusTile: boolean) => {
 		if (visibleItems.length === 0) {
@@ -903,7 +1086,7 @@ export function UiMathPalette({
 								onMouseDown={(event) => event.preventDefault()}
 								onClick={() => onSelect(item)}
 								title={item.label}
-								className="inline-flex items-center gap-1 rounded-sm border border-border bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+								className="inline-flex min-h-7 items-center gap-1 rounded-sm border border-border bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
 							>
 								<span className="font-serif font-semibold">{item.badge}</span>
 								<span className="max-w-[96px] truncate">{item.label}</span>
@@ -958,58 +1141,35 @@ export function UiMathPalette({
 				</div>
 			) : (
 				<div
-					role="listbox"
-					aria-label={categoryAriaLabel}
+					{...listboxRootPart.props}
+					aria-label={searchAriaLabel}
+					onKeyDown={(event) => {
+						handleGridKeyDown(event, false)
+					}}
 					style={{
 						gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`
 					}}
 					className="grid max-h-56 gap-1.5 overflow-y-auto pr-0.5"
 				>
-					{visibleItems.map((item, index) => {
-						const isHighlighted = index === activeIndex
-						return (
-							<button
-								key={item.id}
-								ref={(element) => {
-									tileRefs.current[index] = element
-								}}
-								type="button"
-								role="option"
-								aria-selected={isHighlighted}
-								data-slot={getItemDataSlot?.(item) ?? itemDataSlot}
-								data-highlighted={isHighlighted ? "" : undefined}
-								onMouseDown={(event) => event.preventDefault()}
-								onFocus={() => setActiveIndex(index)}
-								onKeyDown={(event) => handleGridKeyDown(event, false)}
-								onClick={() => onSelect(item)}
-								className={cn(
-									"flex min-w-0 items-start gap-1.5 rounded-sm border border-border px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-									renderItemContent ? "items-center" : "flex-col gap-0.5",
-									isHighlighted
-										? "bg-accent text-accent-foreground"
-										: "bg-background text-foreground hover:bg-muted/70"
-								)}
-							>
-								{renderItemContent ? (
-									renderItemContent(item, isHighlighted)
-								) : (
-									<>
-										<div className="flex w-full items-center justify-between gap-1">
-											<span className="truncate font-serif text-sm font-semibold">
-												{item.badge}
-											</span>
-											{item.shortcut ? (
-												<Kbd className="text-[9px]">{item.shortcut}</Kbd>
-											) : null}
-										</div>
-										<span className="line-clamp-1 text-[10px] font-medium opacity-85">
-											{item.label}
-										</span>
-									</>
-								)}
-							</button>
-						)
-					})}
+					{visibleItems.map((item, index) => (
+						<UiMathPaletteTile
+							key={item.id}
+							handle={listboxHandle}
+							item={item}
+							index={index}
+							isHighlighted={index === activeIndex}
+							itemDataSlot={itemDataSlot}
+							getItemDataSlot={getItemDataSlot}
+							renderItemContent={renderItemContent}
+							onTileRef={handleTileRef}
+							onFocusIndex={setActiveIndex}
+							onGridKeyDown={(event) => {
+								event.stopPropagation()
+								handleGridKeyDown(event, false)
+							}}
+							onSelect={onSelect}
+						/>
+					))}
 				</div>
 			)}
 		</div>

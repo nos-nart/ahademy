@@ -665,7 +665,7 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		expect(sinMatch).not.toBeNull()
 		if (sinMatch !== null) {
 			const ids = filterStemMathCommands(sinMatch).map((c) => c.id)
-			expect(ids).toEqual(["sin", "sinh", "asin"])
+			expect(ids).toEqual(["sin", "sinh", "sin2", "asin"])
 		}
 
 		const mathMatrixMatch = detectMathCompletionTrigger("$matrix$", 7)
@@ -2675,6 +2675,112 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 				<ComarkMarkdownRenderer markdown={cmd.rawTemplate} />
 			)
 			expect(html.length).toBeGreaterThan(20)
+		}
+	})
+
+	it("preserves currency $50 in StemMarkdownRenderer, guards delimited wrapping and adjacent $$, ranks case-sensitive Greek, and keeps sin2 non-destructive", () => {
+		const previewHtml = renderToStaticMarkup(
+			<StemMarkdownRenderer markdown="Giá $50 và $x^2$" />
+		)
+		expect(previewHtml).toContain("Giá $50 và ")
+		expect(previewHtml).toContain('data-math-inline="x^2"')
+
+		const omegaLower = filterStemMathCommands({
+			kind: "backslash",
+			query: "omega",
+			replaceFrom: 0,
+			replaceTo: 6,
+			insideMath: true
+		})
+		const omegaUpper = filterStemMathCommands({
+			kind: "backslash",
+			query: "Omega",
+			replaceFrom: 0,
+			replaceTo: 6,
+			insideMath: true
+		})
+		const deltaLower = filterStemMathCommands({
+			kind: "backslash",
+			query: "delta",
+			replaceFrom: 0,
+			replaceTo: 6,
+			insideMath: true
+		})
+		const deltaUpper = filterStemMathCommands({
+			kind: "backslash",
+			query: "Delta",
+			replaceFrom: 0,
+			replaceTo: 6,
+			insideMath: true
+		})
+		expect(omegaLower[0]?.rawTemplate).toBe("\\omega")
+		expect(omegaUpper[0]?.rawTemplate).toBe("\\Omega")
+		expect(deltaLower[0]?.rawTemplate).toBe("\\delta")
+		expect(deltaUpper[0]?.rawTemplate).toBe("\\Delta")
+
+		const parent = document.createElement("div")
+		document.body.appendChild(parent)
+		const view = new EditorView({
+			state: EditorState.create({
+				doc: "$x+1$",
+				selection: EditorSelection.range(0, 5),
+				extensions: [stemLivePreview(), createCorcaMathInputHandler()]
+			}),
+			parent
+		})
+		try {
+			applyStemContextTransform(view, "wrap-boxed", "vi")
+			expect(view.state.doc.toString()).toBe("$\\boxed{x+1}$")
+
+			view.dispatch({
+				changes: { from: 0, to: view.state.doc.length, insert: "y &= x^2\nz = 1" },
+				selection: EditorSelection.range(0, 14)
+			})
+			applyStemContextTransform(view, "convert-aligned", "en")
+			expect(view.state.doc.toString()).toContain("y &= x^2 \\\\")
+			expect(view.state.doc.toString()).not.toContain("&&=")
+
+			view.dispatch({
+				changes: { from: 0, to: view.state.doc.length, insert: "$x^2$" },
+				selection: EditorSelection.cursor(5)
+			})
+			const fracCmd = STEM_MATH_COMMANDS.find((c) => c.id === "frac")
+			expect(fracCmd).toBeDefined()
+			if (fracCmd) {
+				insertStemMathCommand(view, fracCmd)
+				expect(view.state.doc.toString()).toBe("$x^2$ $\\frac{a}{b}$")
+			}
+
+			view.dispatch({
+				changes: { from: 0, to: view.state.doc.length, insert: "$sin$" },
+				selection: EditorSelection.cursor(4)
+			})
+			const handlers = view.state.facet(EditorView.inputHandler)
+			let hijacked = false
+			for (const h of handlers) {
+				if (h(view, 4, 4, "2", () => view.state.update())) {
+					hijacked = true
+					break
+				}
+			}
+			expect(hijacked).toBe(false)
+
+			view.dispatch({
+				changes: { from: 0, to: view.state.doc.length, insert: "$x+1$" },
+				selection: EditorSelection.range(1, 4)
+			})
+			let braceWrapped = false
+			for (const h of handlers) {
+				if (h(view, 1, 4, "{", () => view.state.update())) {
+					braceWrapped = true
+					break
+				}
+			}
+			expect(braceWrapped).toBe(true)
+			expect(view.state.doc.toString()).toBe("$\\{x+1\\}$")
+		} finally {
+			view.destroy()
+			parent.remove()
 		}
 	})
 })

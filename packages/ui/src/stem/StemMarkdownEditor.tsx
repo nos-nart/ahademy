@@ -47,7 +47,6 @@ import {
 } from "../components/resizable"
 import {
 	type EditorOverlayPosition,
-	scoreEditorSearchCandidate,
 	UiEditorCommandMenu,
 	type UiEditorCommandItem,
 	UiEditorTriggerListbox,
@@ -56,7 +55,13 @@ import {
 } from "../components/ui-editor-overlays"
 import { UiSegmentedControl } from "../components/ui-segmented-control"
 import { UiToolbar } from "../components/ui-toolbar"
+import { scoreEditorSearchCandidate } from "../lib/editor-search"
 import { usePortalContainer } from "../lib/portal-provider"
+import {
+	getRecentFormulaIds,
+	recordRecentFormulaId,
+	resetRecentFormulaIds
+} from "../lib/recent-formulas"
 import { cn } from "../lib/utils"
 import { ComarkMarkdownRenderer } from "./ComarkMarkdownRenderer"
 import {
@@ -69,6 +74,7 @@ import {
 	applyStemContextTransform,
 	createCorcaMathInputHandler,
 	getCachedDocAnalysis,
+	handleEnterInInlineMathTabstop,
 	insertStemMathCommand,
 	insertStemSnippet,
 	PRIMARY_STEM_MARKDOWN_SNIPPETS,
@@ -276,16 +282,7 @@ interface AutocompletePopupState {
 	readonly position: AutocompletePosition
 }
 
-const RECENT_PALETTE_MAX = 6
-let recentFormulaIdsMemory: Array<string> = []
-
-function recordRecentFormulaId(id: string): ReadonlyArray<string> {
-	recentFormulaIdsMemory = [
-		id,
-		...recentFormulaIdsMemory.filter((existing) => existing !== id)
-	].slice(0, RECENT_PALETTE_MAX)
-	return recentFormulaIdsMemory
-}
+export { resetRecentFormulaIds }
 
 function isContextActionId(value: string): value is StemEditorContextActionId {
 	return STEM_EDITOR_CONTEXT_ACTIONS.some((action) => action.id === value)
@@ -300,6 +297,7 @@ interface PendingInputGuard {
 
 interface AutocompleteKeyController {
 	readonly isOpen: () => boolean
+	readonly isMentionOpen: () => boolean
 	readonly move: (delta: number) => void
 	readonly acceptActive: (guardKind?: PendingInputGuardKind) => boolean
 	readonly acceptAt: (
@@ -393,36 +391,17 @@ function getTriggerKey(match: MathCompletionMatch): string {
 function computePopupPosition(
 	view: EditorView,
 	headPos: number,
-	itemCount: number
+	_itemCount: number
 ): AutocompletePosition {
 	const viewportWidth =
 		globalThis.window !== undefined && globalThis.window.innerWidth > 0
 			? globalThis.window.innerWidth
 			: 1024
-	const viewportHeight =
-		globalThis.window !== undefined && globalThis.window.innerHeight > 0
-			? globalThis.window.innerHeight
-			: 768
 	const width = Math.min(368, Math.max(260, viewportWidth - 16))
-	const estimatedHeight = Math.min(itemCount, 8) * 48 + 12
-
 	const coords = view.coordsAtPos(headPos)
 	const fallbackRect = view.dom.getBoundingClientRect()
-	const anchorLeft = coords?.left ?? fallbackRect.left + 12
-	const anchorBottom = coords?.bottom ?? fallbackRect.top + 36
-	const anchorTop = coords?.top ?? fallbackRect.top + 12
-
-	const left = Math.max(8, Math.min(anchorLeft, viewportWidth - width - 8))
-	const spaceBelow = viewportHeight - anchorBottom
-	const shouldFlipAbove =
-		spaceBelow < estimatedHeight + 12 && anchorTop > estimatedHeight + 12
-	const rawTop = shouldFlipAbove
-		? anchorTop - estimatedHeight - 6
-		: anchorBottom + 6
-	const top = Math.max(
-		8,
-		Math.min(rawTop, Math.max(8, viewportHeight - estimatedHeight - 8))
-	)
+	const left = coords?.left ?? fallbackRect.left + 12
+	const top = (coords?.bottom ?? fallbackRect.top + 36) + 6
 
 	return { left, top, width }
 }
@@ -793,7 +772,12 @@ function buildAutocompleteKeymap(
 		},
 		{
 			key: "Tab",
-			run: () => controllerRef.current.acceptActive()
+			run: () => {
+				if (controllerRef.current.isMentionOpen()) {
+					return false
+				}
+				return controllerRef.current.acceptActive()
+			}
 		},
 		{
 			key: "Escape",
@@ -811,11 +795,17 @@ function buildAutocompleteKeymap(
 		const idx = slotNum - 1
 		bindings.push({
 			key: `Alt-${slotNum}`,
-			run: () => controllerRef.current.acceptAt(idx, "shortcut-char")
+			run: () =>
+				controllerRef.current.isMentionOpen()
+					? false
+					: controllerRef.current.acceptAt(idx, "shortcut-char")
 		})
 		bindings.push({
 			key: `Mod-${slotNum}`,
-			run: () => controllerRef.current.acceptAt(idx)
+			run: () =>
+				controllerRef.current.isMentionOpen()
+					? false
+					: controllerRef.current.acceptAt(idx)
 		})
 	}
 
@@ -868,7 +858,7 @@ export function StemMarkdownEditor({
 		useState<StemMathCategory>("calculus")
 	const [recentFormulaIds, setRecentFormulaIds] = useState<
 		ReadonlyArray<string>
-	>(() => recentFormulaIdsMemory)
+	>(() => getRecentFormulaIds())
 	const [activeMatrix, setActiveMatrix] = useState<ActiveMatrixContext | null>(
 		null
 	)
@@ -1158,6 +1148,7 @@ export function StemMarkdownEditor({
 
 	const autocompleteKeyControllerRef = useRef<AutocompleteKeyController>({
 		isOpen: () => false,
+		isMentionOpen: () => false,
 		move: () => {},
 		acceptActive: () => false,
 		acceptAt: () => false,
@@ -1166,6 +1157,8 @@ export function StemMarkdownEditor({
 
 	autocompleteKeyControllerRef.current = {
 		isOpen: () => autocompleteStateRef.current !== null,
+		isMentionOpen: () =>
+			autocompleteStateRef.current?.match.kind === "mention",
 		move: (delta) => {
 			setAutocomplete((prev) => {
 				if (prev === null) {
@@ -1253,9 +1246,13 @@ export function StemMarkdownEditor({
 			},
 			{
 				key: "Enter",
-				run: () => {
+				run: (target) => {
 					if (autocompleteKeyControllerRef.current.isOpen()) {
 						return false
+					}
+					if (handleEnterInInlineMathTabstop(target)) {
+						armInputGuard("newline")
+						return true
 					}
 					if (submitOnEnterRef.current) {
 						onSubmitRef.current?.()
@@ -1809,7 +1806,7 @@ export function StemMarkdownEditor({
 					onMouseDown={(event) => event.preventDefault()}
 					onClick={() => setIsFormulaPaletteOpen((open) => !open)}
 					className={cn(
-						"absolute top-1.5 right-1.5 inline-flex h-6 items-center justify-center rounded-sm border px-1.5 font-serif text-[11px] font-semibold italic transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
+						"absolute top-1 right-1 inline-flex h-8 min-w-8 sm:h-7 items-center justify-center rounded-sm border px-2 font-serif text-xs font-semibold italic transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border",
 						isFormulaPaletteOpen
 							? "border-primary-border bg-primary/15 text-foreground"
 							: "border-border bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground"
@@ -1841,7 +1838,7 @@ export function StemMarkdownEditor({
 						orientation="horizontal"
 						aria-label={copy.toolbarAriaLabel}
 						dataSlot="stem-markdown-editor-toolbar"
-						className="flex w-full flex-wrap items-center gap-0.5"
+						className="flex w-full flex-wrap items-center gap-1 sm:gap-0.5"
 					>
 						{PRIMARY_MATH_SNIPPETS.map((snippet) => {
 							const snippetTitle = getSnippetTitle(snippet, locale)
@@ -1855,7 +1852,7 @@ export function StemMarkdownEditor({
 										event.preventDefault()
 									}}
 									onClick={() => handleSnippetClick(snippet)}
-									className="inline-flex h-7 w-[26px] shrink-0 items-center justify-center rounded-sm border border-transparent px-0 text-muted-foreground transition-colors hover:border-border/80 hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border active:bg-muted/70"
+									className="inline-flex h-9 w-9 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-sm border border-transparent px-0 text-muted-foreground transition-colors hover:border-border/80 hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border active:bg-muted/70"
 								>
 									{renderToolbarSnippetLabel(snippet)}
 								</UiToolbar.Button>
@@ -1877,7 +1874,7 @@ export function StemMarkdownEditor({
 												event.preventDefault()
 											}}
 											onClick={() => handleSnippetClick(snippet)}
-											className="inline-flex h-7 w-[26px] shrink-0 items-center justify-center rounded-sm border border-transparent px-0 text-muted-foreground transition-colors hover:border-border/80 hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border active:bg-muted/70"
+											className="inline-flex h-9 w-9 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-sm border border-transparent px-0 text-muted-foreground transition-colors hover:border-border/80 hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border active:bg-muted/70"
 										>
 											{renderToolbarSnippetLabel(snippet)}
 										</UiToolbar.Button>
@@ -1898,7 +1895,7 @@ export function StemMarkdownEditor({
 									openContextMenuAtCursor(viewRef.current)
 								}
 							}}
-							className="inline-flex h-7 w-[26px] shrink-0 items-center justify-center rounded-sm border border-transparent px-0 text-muted-foreground transition-colors hover:border-border/80 hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+							className="inline-flex h-9 w-9 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-sm border border-transparent px-0 text-muted-foreground transition-colors hover:border-border/80 hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
 						>
 							<Sparkles className="size-3.5" aria-hidden="true" />
 						</UiToolbar.Button>
@@ -1917,16 +1914,16 @@ export function StemMarkdownEditor({
 								>
 									<UiSegmentedControl.Item
 										value="write"
-										className="h-5 px-2 py-0 text-[10px]"
+										className="min-h-8 sm:min-h-6 px-2.5 py-0.5 text-[11px] sm:text-[10px]"
 									>
-										<PenLine className="size-2.5" aria-hidden="true" />
+										<PenLine className="size-3 sm:size-2.5" aria-hidden="true" />
 										<span>{copy.writeTab}</span>
 									</UiSegmentedControl.Item>
 									<UiSegmentedControl.Item
 										value="preview"
-										className="h-5 px-2 py-0 text-[10px]"
+										className="min-h-8 sm:min-h-6 px-2.5 py-0.5 text-[11px] sm:text-[10px]"
 									>
-										<Eye className="size-2.5" aria-hidden="true" />
+										<Eye className="size-3 sm:size-2.5" aria-hidden="true" />
 										<span>{copy.previewTab}</span>
 									</UiSegmentedControl.Item>
 								</UiSegmentedControl.Root>
@@ -2102,7 +2099,7 @@ export function StemMarkdownEditor({
 									onMouseDown={(event) => {
 										event.preventDefault()
 									}}
-									className="h-5 px-1.5 py-0 font-mono text-[10px] font-medium text-muted-foreground hover:text-foreground data-[checked]:bg-primary/15 data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:hover:bg-primary/20"
+									className="min-h-7 sm:min-h-6 px-2 py-0.5 font-mono text-[11px] sm:text-[10px] font-medium text-muted-foreground hover:text-foreground data-[checked]:bg-primary/15 data-[checked]:font-semibold data-[checked]:text-foreground data-[checked]:hover:bg-primary/20"
 								>
 									{option.label}
 								</UiSegmentedControl.Item>
