@@ -5,6 +5,7 @@ import {
 	type EducationStage,
 	formatGradeOrTrackLabel,
 	formatSubjectLabel,
+	normalizeConceptSearchToken,
 	QuestionId,
 	resolveRealWorldArticleMarkdown,
 	SELECTABLE_STEM_SUBJECTS,
@@ -52,6 +53,7 @@ import { type AhademyLocale, useI18n } from "../../i18n"
 import { LazyStemMarkdownEditor } from "../../shared/LazyStemMarkdownEditor"
 import {
 	isBrowserIndexedDbAvailable,
+	registerUserSessionResetHook,
 	storageServiceImplementation
 } from "../../shared/storage-service-live"
 import { fetchConceptPackByIdFromRpc } from "./atoms"
@@ -73,6 +75,10 @@ const APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY =
 
 let cachedApplicationsViewMode: ApplicationsViewMode | undefined
 let preferencesIdbStore: UseStore | undefined
+
+registerUserSessionResetHook(() => {
+	cachedApplicationsViewMode = undefined
+})
 
 function getPreferencesIdbStore(): UseStore | undefined {
 	if (!isBrowserIndexedDbAvailable()) {
@@ -269,6 +275,7 @@ function inferStageFromGradeTrack(gradeOrTrack: string): EducationStage {
 		gradeOrTrack.startsWith("grade_7") ||
 		gradeOrTrack.startsWith("grade_8") ||
 		gradeOrTrack.startsWith("grade_9") ||
+		gradeOrTrack === "grade_10_entrance_prep" ||
 		gradeOrTrack === "grade_10_chuyen_prep"
 	) {
 		return "middle"
@@ -680,7 +687,7 @@ export function RealWorldApplicationsView({
 		)
 	}
 
-	const normalizedSearch = searchQuery.trim().toLowerCase()
+	const normalizedSearch = normalizeConceptSearchToken(searchQuery)
 	const filteredPacks = hydratedEntries.filter((item) => {
 		if (selectedSubject !== "all" && item.pack.subject !== selectedSubject) {
 			return false
@@ -689,13 +696,13 @@ export function RealWorldApplicationsView({
 			return true
 		}
 		return (
-			item.pack.title.toLowerCase().includes(normalizedSearch) ||
-			item.pack.realWorldHook.phenomenonQuestion
-				.toLowerCase()
-				.includes(normalizedSearch) ||
-			item.pack.realWorldHook.explanationMarkdown
-				.toLowerCase()
-				.includes(normalizedSearch)
+			normalizeConceptSearchToken(item.pack.title).includes(normalizedSearch) ||
+			normalizeConceptSearchToken(
+				item.pack.realWorldHook.phenomenonQuestion
+			).includes(normalizedSearch) ||
+			normalizeConceptSearchToken(
+				item.pack.realWorldHook.explanationMarkdown
+			).includes(normalizedSearch)
 		)
 	})
 
@@ -705,14 +712,18 @@ export function RealWorldApplicationsView({
 					const idx = packs.findIndex(
 						(item) => item.conceptId === selectedArticleConceptId
 					)
+					const fetchedPack = fetchedPacksById[selectedArticleConceptId]
 					if (idx < 0) {
-						return undefined
+						return fetchedPack !== undefined
+							? { pack: fetchedPack, index: 0 }
+							: undefined
 					}
 					const basePack = packs[idx]
 					if (basePack === undefined) {
-						return undefined
+						return fetchedPack !== undefined
+							? { pack: fetchedPack, index: 0 }
+							: undefined
 					}
-					const fetchedPack = fetchedPacksById[selectedArticleConceptId]
 					return {
 						pack:
 							fetchedPack !== undefined && fetchedPack.version >= basePack.version

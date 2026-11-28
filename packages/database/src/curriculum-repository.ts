@@ -299,6 +299,34 @@ export const makeDrizzleCurriculumIndexRepository = (
 			const track = row.track ?? "common"
 			const helpfulCount = row.helpfulCount ?? 0
 			const publishedAt = row.publishedAt ?? null
+			const updateSet: Partial<typeof conceptsIndex.$inferInsert> = {
+				stage: row.stage,
+				gradeOrTrack: row.gradeOrTrack,
+				subject: row.subject,
+				topicSlug: row.topicSlug,
+				title: row.title,
+				phenomenonQuestion,
+				realWorldMarkdown,
+				analogyTitle,
+				analogyMarkdown,
+				articleMarkdown,
+				status,
+				locale,
+				chapterSlug,
+				chapterOrder,
+				lessonOrder,
+				curriculumStream,
+				track,
+				r2Key: row.r2Key,
+				version: row.version,
+				updatedAt
+			}
+			if (row.helpfulCount !== undefined) {
+				updateSet.helpfulCount = row.helpfulCount
+			}
+			if (row.publishedAt !== undefined) {
+				updateSet.publishedAt = row.publishedAt
+			}
 			yield* db
 				.insert(conceptsIndex)
 				.values({
@@ -328,30 +356,7 @@ export const makeDrizzleCurriculumIndexRepository = (
 				})
 				.onConflictDoUpdate({
 					target: conceptsIndex.conceptId,
-					set: {
-						stage: row.stage,
-						gradeOrTrack: row.gradeOrTrack,
-						subject: row.subject,
-						topicSlug: row.topicSlug,
-						title: row.title,
-						phenomenonQuestion,
-						realWorldMarkdown,
-						analogyTitle,
-						analogyMarkdown,
-						articleMarkdown,
-						status,
-						locale,
-						chapterSlug,
-						chapterOrder,
-						lessonOrder,
-						curriculumStream,
-						track,
-						helpfulCount,
-						publishedAt,
-						r2Key: row.r2Key,
-						version: row.version,
-						updatedAt
-					}
+					set: updateSet
 				})
 				.pipe(Effect.orDie)
 			return {

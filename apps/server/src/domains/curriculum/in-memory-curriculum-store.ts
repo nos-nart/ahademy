@@ -2,7 +2,8 @@ import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import {
 	type ConceptId,
 	ConceptNotFoundError,
-	type ConceptPack
+	type ConceptPack,
+	normalizeConceptSearchToken
 } from "@ahademy/domain"
 import { Effect, Layer } from "effect"
 import {
@@ -32,10 +33,15 @@ export const makeCurriculumStoreFromMapLayer = (
 				}
 			),
 			getConceptPack: Effect.fn("CurriculumStore.getConceptPack")(function*(
-				conceptId
+				conceptId,
+				options
 			) {
 				const found = byId.get(conceptId)
-				if (!found) {
+				if (
+					!found ||
+					(options?.includeUnpublished !== true &&
+						!isConceptPublished(found.status))
+				) {
 					return yield* new ConceptNotFoundError({ conceptId })
 				}
 				return found
@@ -47,17 +53,17 @@ export const makeCurriculumStoreFromMapLayer = (
 					const allPacks = Array.from(byId.values()).filter((pack) =>
 						isConceptPublished(pack.status)
 					)
-					const normalized = query.trim().toLowerCase()
+					const normalized = normalizeConceptSearchToken(query)
 					if (normalized.length === 0) {
 						return allPacks.map(toConceptSummary)
 					}
 					return allPacks
 						.filter(
 							(pack) =>
-								pack.title.toLowerCase().includes(normalized) ||
-								pack.realWorldHook.phenomenonQuestion
-									.toLowerCase()
-									.includes(normalized)
+								normalizeConceptSearchToken(pack.title).includes(normalized) ||
+								normalizeConceptSearchToken(
+									pack.realWorldHook.phenomenonQuestion
+								).includes(normalized)
 						)
 						.map(toConceptSummary)
 				})

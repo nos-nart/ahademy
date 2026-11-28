@@ -549,13 +549,20 @@ export function resolveRealWorldArticleMarkdown(
 		return customArticle
 	}
 
+	const goalNode = pack.backwardTree.nodes.find(
+		(node): node is GoalNode =>
+			node._tag === "GoalNode" && node.nodeId === pack.backwardTree.goalNodeId
+	)
 	const ruleNodes = pack.backwardTree.nodes.filter(
 		(node): node is FormulaOrRuleNode => node._tag === "FormulaOrRuleNode"
 	)
 	const factNodes = pack.backwardTree.nodes.filter(
 		(node): node is GivenFactNode => node._tag === "GivenFactNode"
 	)
-	const primaryRule = ruleNodes[0]
+	const primaryRule =
+		(goalNode !== undefined
+			? ruleNodes.find((rule) => rule.nodeId === goalNode.correctRuleNodeId)
+			: undefined) ?? ruleNodes[0]
 	const steps = pack.forwardExecution.steps.slice(0, 3)
 
 	if (locale === "en") {

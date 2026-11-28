@@ -594,7 +594,10 @@ function LogicTileSorterEditor({
 									event.preventDefault()
 									const draggedTileId =
 										event.dataTransfer.getData("text/plain")
-									if (draggedTileId.trim().length > 0) {
+									if (
+										draggedTileId.trim().length > 0 &&
+										lab.tiles.some((tile) => tile.tileId === draggedTileId)
+									) {
 										onAssignTile(draggedTileId, bucket.bucketId)
 									}
 								}}

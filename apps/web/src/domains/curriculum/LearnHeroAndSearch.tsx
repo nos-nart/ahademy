@@ -204,6 +204,7 @@ export function LearnHeroAndSearch({
 			"hasInteractiveLabOnly",
 			next.hasInteractiveLabOnly
 		)
+		advancedForm.setFieldValue("saveAsDefaultPreferences", false)
 	}
 
 	const handleOpenAdvancedDialog = () => {

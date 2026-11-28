@@ -4,7 +4,7 @@ import {
 	deriveMethodRecognitionAndTrapCheck,
 	deriveMistakeTransferCheck,
 	ExamQuestion,
-	type ExamQuestionAnswer,
+	ExamQuestionAnswer,
 	formatGradeOrTrackLabel,
 	formatStageLabel,
 	formatSubjectLabel,
@@ -320,25 +320,33 @@ function ConceptReaderBody({
 		if (answer === undefined) {
 			return undefined
 		}
-		if (answer._tag === "MultipleChoiceAnswer") {
-			const letter = OPTION_LETTERS[answer.selectedOptionIndex] ?? "A"
-			const optionText =
-				exercise.question._tag === "MultipleChoiceQuestion"
-					? (exercise.question.options[answer.selectedOptionIndex] ?? "")
-					: ""
-			return optionText.length > 0 ? `${letter}. ${optionText}` : letter
-		}
-		if (answer._tag === "ShortResponseAnswer") {
-			const trimmed = answer.rawText.trim()
-			return trimmed.length > 0 ? trimmed : undefined
-		}
-		const labels = ["a", "b", "c", "d"] as const
-		const parts = answer.choices.flatMap((choice, idx) =>
-			choice === null
-				? []
-				: [`${labels[idx] ?? "a"}: ${choice ? t.exam.trueButton : t.exam.falseButton}`]
-		)
-		return parts.length > 0 ? parts.join(", ") : undefined
+		return ExamQuestionAnswer.match(answer, {
+			MultipleChoiceAnswer: (mc) => {
+				const letter = OPTION_LETTERS[mc.selectedOptionIndex] ?? "A"
+				const optionText = ExamQuestion.match(exercise.question, {
+					MultipleChoiceQuestion: (q) =>
+						q.options[mc.selectedOptionIndex] ?? "",
+					TrueFalseClusterQuestion: () => "",
+					ShortResponseQuestion: () => ""
+				})
+				return optionText.length > 0 ? `${letter}. ${optionText}` : letter
+			},
+			ShortResponseAnswer: (sr) => {
+				const trimmed = sr.rawText.trim()
+				return trimmed.length > 0 ? trimmed : undefined
+			},
+			TrueFalseClusterAnswer: (tf) => {
+				const labels = ["a", "b", "c", "d"] as const
+				const parts = tf.choices.flatMap((choice, idx) =>
+					choice === null
+						? []
+						: [
+								`${labels[idx] ?? "a"}: ${choice ? t.exam.trueButton : t.exam.falseButton}`
+							]
+				)
+				return parts.length > 0 ? parts.join(", ") : undefined
+			}
+		})
 	}
 
 	const isPracticeAnswerBlank = (
@@ -347,13 +355,12 @@ function ConceptReaderBody({
 		if (answer === undefined) {
 			return true
 		}
-		if (answer._tag === "ShortResponseAnswer") {
-			return answer.rawText.trim().length === 0
-		}
-		if (answer._tag === "TrueFalseClusterAnswer") {
-			return answer.choices.every((choice) => choice === null)
-		}
-		return false
+		return ExamQuestionAnswer.match(answer, {
+			MultipleChoiceAnswer: () => false,
+			ShortResponseAnswer: (sr) => sr.rawText.trim().length === 0,
+			TrueFalseClusterAnswer: (tf) =>
+				tf.choices.every((choice) => choice === null)
+		})
 	}
 
 	const checkExerciseAnswer = (exercise: PracticeExercise) => {
@@ -1772,7 +1779,9 @@ function ConceptReaderBody({
 												variant="secondary"
 												data-slot="reveal-practice-methods-btn"
 												disabled={
-													checkResult === undefined && !defaultRevealedSolutions
+													(checkResult === undefined ||
+														checkResult.isEmptyWarning === true) &&
+													!defaultRevealedSolutions
 												}
 												onClick={() =>
 													setRevealedMethodExerciseIds((prev) => ({

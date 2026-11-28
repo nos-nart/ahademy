@@ -1,3 +1,4 @@
+import { isActorCurrentlyBanned } from "@ahademy/auth"
 import {
 	type ConceptId,
 	type ConceptNotFoundError,
@@ -8,13 +9,22 @@ import {
 	matchesConceptPackQuery,
 	type Subject
 } from "@ahademy/domain"
-import { Context, Effect } from "effect"
+import { Context, Effect, Option } from "effect"
+import {
+	RpcSessionAuth,
+	type RpcSessionAuthenticator,
+	toWebHeadersFromRpcHeaders
+} from "../admin/current-auth-actor"
 
 export interface CurriculumFilter {
 	readonly stage?: EducationStage | undefined
 	readonly gradeOrTrack?: string | undefined
 	readonly subject?: Subject | undefined
 	readonly query?: string | undefined
+	readonly includeUnpublished?: boolean | undefined
+}
+
+export interface GetConceptPackOptions {
 	readonly includeUnpublished?: boolean | undefined
 }
 
@@ -28,7 +38,8 @@ export class CurriculumStore extends Context.Service<
 			filter: CurriculumFilter
 		) => Effect.Effect<ReadonlyArray<ConceptPack>>
 		readonly getConceptPack: (
-			conceptId: ConceptId
+			conceptId: ConceptId,
+			options?: GetConceptPackOptions | undefined
 		) => Effect.Effect<ConceptPack, ConceptNotFoundError>
 		readonly searchConcepts: (
 			query: string
@@ -93,13 +104,58 @@ export const filterConceptPacks = (
 		return true
 	})
 
+const isVerifiedAdminRequest = (
+	sessionAuth: RpcSessionAuthenticator,
+	rpcHeaders: Readonly<Record<string, string>>
+): Effect.Effect<boolean> =>
+	sessionAuth
+		.resolveSessionActor(toWebHeadersFromRpcHeaders(rpcHeaders))
+		.pipe(
+			Effect.map(
+				(actorOpt) =>
+					Option.isSome(actorOpt) &&
+					actorOpt.value.role === "admin" &&
+					!isActorCurrentlyBanned(actorOpt.value)
+			)
+		)
+
 export const CurriculumRpcHandlersLive = CurriculumRpcs.toLayer(
 	Effect.gen(function*() {
 		const store = yield* CurriculumStore
+		const sessionAuth = yield* RpcSessionAuth
 		return {
-			ListConcepts: (payload) => store.listConcepts(payload),
-			ListConceptPacks: (payload) => store.listConceptPacks(payload),
-			GetConceptPack: ({ conceptId }) => store.getConceptPack(conceptId),
+			ListConcepts: (payload, { headers }) =>
+				Effect.gen(function*() {
+					const includeUnpublished =
+						payload.includeUnpublished === true
+							? yield* isVerifiedAdminRequest(sessionAuth, headers)
+							: false
+					return yield* store.listConcepts({
+						...payload,
+						includeUnpublished
+					})
+				}),
+			ListConceptPacks: (payload, { headers }) =>
+				Effect.gen(function*() {
+					const includeUnpublished =
+						payload.includeUnpublished === true
+							? yield* isVerifiedAdminRequest(sessionAuth, headers)
+							: false
+					return yield* store.listConceptPacks({
+						...payload,
+						includeUnpublished
+					})
+				}),
+			GetConceptPack: ({ conceptId }, { headers }) =>
+				Effect.gen(function*() {
+					const includeUnpublished = yield* isVerifiedAdminRequest(
+						sessionAuth,
+						headers
+					)
+					return yield* store.getConceptPack(conceptId, {
+						includeUnpublished
+					})
+				}),
 			SearchConcepts: ({ query }) => store.searchConcepts(query)
 		}
 	})

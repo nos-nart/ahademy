@@ -8,7 +8,8 @@ import {
 	ConceptNotFoundError,
 	type ConceptPack,
 	type ConceptSummary,
-	matchesConceptPackQuery
+	matchesConceptPackQuery,
+	normalizeConceptSearchToken
 } from "@ahademy/domain"
 import { Effect, Layer, Option } from "effect"
 import {
@@ -147,14 +148,26 @@ const makeBackedCurriculumStoreService = (options: {
 			return packs
 		}),
 		getConceptPack: Effect.fn("CurriculumStore.getConceptPack")(function*(
-			conceptId
+			conceptId,
+			getOptions
 		) {
+			const allowUnpublished = getOptions?.includeUnpublished === true
 			const row = yield* options.indexRepo.getConceptIndexRow(conceptId)
 			if (row !== undefined) {
-				return yield* readPackWithFallback(row)
+				if (!allowUnpublished && !isConceptPublished(row.status)) {
+					return yield* new ConceptNotFoundError({ conceptId })
+				}
+				const loaded = yield* readPackWithFallback(row)
+				if (!allowUnpublished && !isConceptPublished(loaded.status)) {
+					return yield* new ConceptNotFoundError({ conceptId })
+				}
+				return loaded
 			}
 			const fallback = options.fallbackPacksById?.get(conceptId)
-			if (fallback !== undefined) {
+			if (
+				fallback !== undefined &&
+				(allowUnpublished || isConceptPublished(fallback.status))
+			) {
 				return fallback
 			}
 			return yield* new ConceptNotFoundError({ conceptId })
@@ -165,7 +178,7 @@ const makeBackedCurriculumStoreService = (options: {
 			const rows = (yield* options.indexRepo.listConceptIndexRows()).filter(
 				(row) => isConceptPublished(row.status)
 			)
-			const normalized = query.trim().toLowerCase()
+			const normalized = normalizeConceptSearchToken(query)
 			if (normalized.length === 0) {
 				return rows.map(toConceptSummary)
 			}
@@ -173,12 +186,19 @@ const makeBackedCurriculumStoreService = (options: {
 				rows,
 				(row) =>
 					Effect.gen(function*() {
-						const titleMatch = row.title.toLowerCase().includes(normalized)
+						const titleMatch = normalizeConceptSearchToken(row.title).includes(
+							normalized
+						)
 						const dbPhenomenonMatch =
-							row.phenomenonQuestion?.toLowerCase().includes(normalized) ??
-							false
+							row.phenomenonQuestion !== undefined &&
+							normalizeConceptSearchToken(row.phenomenonQuestion).includes(
+								normalized
+							)
 						const dbArticleMatch =
-							row.articleMarkdown?.toLowerCase().includes(normalized) ?? false
+							row.articleMarkdown !== undefined &&
+							normalizeConceptSearchToken(row.articleMarkdown).includes(
+								normalized
+							)
 						if (titleMatch || dbPhenomenonMatch || dbArticleMatch) {
 							return Option.some(toConceptSummary(row))
 						}
@@ -187,9 +207,9 @@ const makeBackedCurriculumStoreService = (options: {
 							.pipe(Effect.option)
 						if (
 							Option.isSome(packOpt) &&
-							packOpt.value.realWorldHook.phenomenonQuestion
-								.toLowerCase()
-								.includes(normalized)
+							normalizeConceptSearchToken(
+								packOpt.value.realWorldHook.phenomenonQuestion
+							).includes(normalized)
 						) {
 							return Option.some(toConceptSummary(packOpt.value))
 						}

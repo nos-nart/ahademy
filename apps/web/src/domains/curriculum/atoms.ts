@@ -116,12 +116,24 @@ export interface ConceptCatalogRpcFilterPayload {
 	readonly query?: string | undefined
 }
 
+const conceptCatalogHydrationSeqByRegistry = new WeakMap<
+	AtomRegistry.AtomRegistry,
+	number
+>()
+
 export async function hydrateConceptCatalogFromRpc(
 	registry: AtomRegistry.AtomRegistry,
 	options?: AhademyRpcCallOptions | undefined,
 	filterPayload?: ConceptCatalogRpcFilterPayload | undefined
 ): Promise<ReadonlyArray<ConceptPack>> {
+	const requestSeq = (conceptCatalogHydrationSeqByRegistry.get(registry) ?? 0) + 1
+	conceptCatalogHydrationSeqByRegistry.set(registry, requestSeq)
 	const trimmedQuery = filterPayload?.query?.trim()
+	const hasFilter =
+		filterPayload?.stage !== undefined ||
+		filterPayload?.gradeOrTrack !== undefined ||
+		filterPayload?.subject !== undefined ||
+		(trimmedQuery !== undefined && trimmedQuery.length > 0)
 	const rpcPayload: Record<string, unknown> = {
 		...(filterPayload?.stage !== undefined
 			? { stage: filterPayload.stage }
@@ -141,12 +153,22 @@ export async function hydrateConceptCatalogFromRpc(
 		rpcPayload,
 		options
 	)
+	if (conceptCatalogHydrationSeqByRegistry.get(registry) !== requestSeq) {
+		return AsyncResult.getOrElse(registry.get(conceptCatalogAtom), () =>
+			loadConceptCatalogFromStorage()
+		)
+	}
 	if (remoteRaw !== null) {
 		const decoded = decodeConceptPackArray(remoteRaw)
 		if (decoded._tag === "Some" && decoded.value.length > 0) {
+			const existingCatalog = AsyncResult.getOrElse(
+				registry.get(conceptCatalogAtom),
+				() => HIGH_SCHOOL_SEED_PACKS
+			)
+			const baseSeeds = hasFilter ? existingCatalog : HIGH_SCHOOL_SEED_PACKS
 			const mergedWithSeeds = mergeConceptCatalogWithSeeds(
 				decoded.value,
-				HIGH_SCHOOL_SEED_PACKS
+				baseSeeds
 			)
 			const merged = mergeConceptCatalogWithSeeds(
 				loadStoredCustomConceptPacks(),

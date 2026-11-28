@@ -82,6 +82,14 @@ describe("CurriculumStore service and RPC backing store", () => {
 
 			const adminList = yield* store.listConcepts({ includeUnpublished: true })
 			expect(adminList).toHaveLength(3)
+
+			const hiddenDraftExit = yield* Effect.exit(store.getConceptPack(draftId))
+			expect(Exit.isFailure(hiddenDraftExit)).toBe(true)
+
+			const adminDraft = yield* store.getConceptPack(draftId, {
+				includeUnpublished: true
+			})
+			expect(adminDraft.conceptId).toBe(draftId)
 		})
 	)
 })
