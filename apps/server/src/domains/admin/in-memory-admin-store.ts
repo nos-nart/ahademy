@@ -182,7 +182,12 @@ export const makeInMemoryAdminStoreLayer = (
 					yield* validateMarkdownStemBlocks(question.promptMarkdown)
 					yield* validateMarkdownStemBlocks(question.explanationMarkdown)
 					yield* ExamQuestion.match(question, {
-						MultipleChoiceQuestion: () => Effect.void,
+						MultipleChoiceQuestion: (mcq) =>
+							Effect.forEach(
+								mcq.options,
+								(option) => validateMarkdownStemBlocks(option),
+								{ discard: true }
+							),
 						TrueFalseClusterQuestion: (cluster) =>
 							Effect.forEach(
 								cluster.statements,
@@ -200,7 +205,6 @@ export const makeInMemoryAdminStoreLayer = (
 						ShortResponseQuestion: () => Effect.void
 					})
 				}
-				examsById.set(exam.examId, exam)
 				const questionIndexRows = exam.questions.map((question) => ({
 					questionId: question.questionId,
 					examId: exam.examId,
@@ -257,6 +261,7 @@ export const makeInMemoryAdminStoreLayer = (
 						questionIndexRows
 					)
 				}
+				examsById.set(exam.examId, exam)
 				return {
 					examId: exam.examId,
 					title: exam.title,
@@ -338,7 +343,7 @@ export const makeInMemoryAdminStoreLayer = (
 				if (existingUser !== undefined && isActorCurrentlyBanned(existingUser)) {
 					return yield* new UserBannedError({
 						userId: input.userId,
-						banReason: existingUser.banReason ?? "Tai khoan da bi khoa"
+						banReason: existingUser.banReason ?? "Tài khoản đã bị khóa"
 					})
 				}
 				const record: TeacherVerificationRequestRecord = {

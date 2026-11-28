@@ -21,6 +21,7 @@ export class PromoteAdminError extends Schema.TaggedError<PromoteAdminError>()(
 	{
 		reason: Schema.Literals([
 			"MISSING_EMAIL",
+			"INVALID_ARGUMENT",
 			"USER_NOT_FOUND",
 			"DATABASE_ERROR"
 		]),
@@ -48,9 +49,23 @@ export const parsePromoteAdminArgs = (
 			targetRole = "user"
 			continue
 		}
-		if (!trimmed.startsWith("-") && emailArg === undefined) {
-			emailArg = trimmed.toLowerCase()
+		if (trimmed.startsWith("-")) {
+			return Effect.fail(
+				new PromoteAdminError({
+					reason: "INVALID_ARGUMENT",
+					message: `Unknown flag "${trimmed}". Supported flags: --revoke, --user.`
+				})
+			)
 		}
+		if (emailArg !== undefined) {
+			return Effect.fail(
+				new PromoteAdminError({
+					reason: "INVALID_ARGUMENT",
+					message: `Unexpected extra argument "${trimmed}". Pass exactly one user email.`
+				})
+			)
+		}
+		emailArg = trimmed.toLowerCase()
 	}
 
 	if (emailArg === undefined || !emailArg.includes("@")) {

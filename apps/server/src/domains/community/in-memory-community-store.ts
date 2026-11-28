@@ -46,7 +46,7 @@ export const makeInMemoryCommunityStoreLayer = (
 			if (user !== undefined && isActorCurrentlyBanned(user)) {
 				return yield* new UserBannedError({
 					userId,
-					banReason: user.banReason ?? "Tai khoan da bi khoa"
+					banReason: user.banReason ?? "Tài khoản đã bị khóa"
 				})
 			}
 		})
@@ -213,7 +213,7 @@ export const makeInMemoryCommunityStoreLayer = (
 
 				const analogyId = CommunityAnalogyId.makeUnsafe(input.targetId)
 				const existingAnalogy = analogiesById.get(analogyId)
-				if (!existingAnalogy) {
+				if (!existingAnalogy || existingAnalogy.status !== "approved") {
 					return yield* new CommunityAnalogyNotFoundError({ analogyId })
 				}
 				const updatedCount = existingAnalogy.helpfulCount + 1
@@ -312,13 +312,16 @@ export const makeInMemoryCommunityStoreLayer = (
 					const updated = [record, ...withoutPrior]
 					lessonFeedbackByConcept.set(input.conceptId, updated)
 					const prevHelpfulCount = lessonHelpfulCounts.get(input.conceptId) ?? 0
-					if (input.isHelpful && priorForUser?.isHelpful !== true) {
+					const lessonVoteKey = `${input.userId}:concept_lesson:${input.conceptId}`
+					if (input.isHelpful && !voteCompositeKeys.has(lessonVoteKey)) {
 						lessonHelpfulCounts.set(input.conceptId, prevHelpfulCount + 1)
+						voteCompositeKeys.add(lessonVoteKey)
 					} else if (!input.isHelpful && priorForUser?.isHelpful === true) {
 						lessonHelpfulCounts.set(
 							input.conceptId,
 							Math.max(0, prevHelpfulCount - 1)
 						)
+						voteCompositeKeys.delete(lessonVoteKey)
 					}
 					const helpfulCount = Math.max(
 						lessonHelpfulCounts.get(input.conceptId) ?? 0,

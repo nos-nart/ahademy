@@ -9,7 +9,8 @@ import { dispatchAhademyRpc } from "../../shared/rpc-client"
 import {
 	communityStateAtom,
 	EMPTY_COMMUNITY_VIEW_DATA,
-	type ModerationUserAccountEntry
+	type ModerationUserAccountEntry,
+	saveCommunityStateToStorage
 } from "../community/atoms"
 import { updateStudentLearningLoopAtom } from "../progress/atoms"
 
@@ -172,13 +173,12 @@ export function reviewTeacherVerificationInAtoms(
 				}
 			: item
 	)
-	registry.set(
-		communityStateAtom,
-		AsyncResult.success({
-			...currentCommunity,
-			teacherVerificationRequests: nextRequests
-		})
-	)
+	const nextCommunity = {
+		...currentCommunity,
+		teacherVerificationRequests: nextRequests
+	}
+	saveCommunityStateToStorage(nextCommunity)
+	registry.set(communityStateAtom, AsyncResult.success(nextCommunity))
 
 	updateStudentLearningLoopAtom(registry, (current) => {
 		const prevProfile =
@@ -186,11 +186,16 @@ export function reviewTeacherVerificationInAtoms(
 		if (prevProfile.userId !== input.targetUserId) {
 			return current
 		}
+		const { rejectionReason: _prevRejectionReason, ...restProfile } = prevProfile
+		const nextAccountRole =
+			input.decision === "verified" && prevProfile.accountRole !== "admin"
+				? ("teacher" as const)
+				: prevProfile.accountRole
 		return {
 			...current,
 			profile: {
-				...prevProfile,
-				accountRole: "teacher",
+				...restProfile,
+				accountRole: nextAccountRole,
 				teacherVerificationStatus: input.decision,
 				verifiedByAdminId: actorUserId,
 				verifiedAtEpochMs: reviewedAtEpochMs,

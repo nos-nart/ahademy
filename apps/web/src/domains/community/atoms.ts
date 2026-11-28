@@ -105,7 +105,19 @@ export function loadCommunityStateFromStorage(): CommunityViewData {
 				: [],
 			votedHelpfulKeys: Array.isArray(parsed.votedHelpfulKeys)
 				? parsed.votedHelpfulKeys
-				: []
+				: [],
+			lessonHelpfulCountsById:
+				parsed.lessonHelpfulCountsById !== undefined &&
+				typeof parsed.lessonHelpfulCountsById === "object" &&
+				parsed.lessonHelpfulCountsById !== null
+					? parsed.lessonHelpfulCountsById
+					: {},
+			lessonFeedbackByConceptId:
+				parsed.lessonFeedbackByConceptId !== undefined &&
+				typeof parsed.lessonFeedbackByConceptId === "object" &&
+				parsed.lessonFeedbackByConceptId !== null
+					? parsed.lessonFeedbackByConceptId
+					: {}
 		}
 	} catch {
 		return EMPTY_COMMUNITY_VIEW_DATA

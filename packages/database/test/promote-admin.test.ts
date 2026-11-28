@@ -38,6 +38,16 @@ describe("parsePromoteAdminArgs", () => {
 
 			const invalid = yield* Effect.flip(parsePromoteAdminArgs(["not-an-email"]))
 			expect(invalid.reason).toBe("MISSING_EMAIL")
+
+			const typoFlag = yield* Effect.flip(
+				parsePromoteAdminArgs(["--revoek", "boss@ahademy.vn"])
+			)
+			expect(typoFlag.reason).toBe("INVALID_ARGUMENT")
+
+			const extraArg = yield* Effect.flip(
+				parsePromoteAdminArgs(["boss@ahademy.vn", "second@ahademy.vn"])
+			)
+			expect(extraArg.reason).toBe("INVALID_ARGUMENT")
 		})
 	)
 
