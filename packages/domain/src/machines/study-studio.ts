@@ -377,6 +377,12 @@ export const RapidQuizMachine = Machine.make({
 					target: "Active",
 					update: "root",
 					data: ({ event, root }) => {
+						if (root.index < 0 || root.index >= root.quiz.questions.length) {
+							return {
+								target: undefined,
+								update: root
+							}
+						}
 						const currentAnswer = root.answers[root.index] ?? null
 						if (currentAnswer !== null) {
 							return {
@@ -425,7 +431,7 @@ export const RapidQuizMachine = Machine.make({
 							index: Math.max(
 								0,
 								Math.min(
-									Math.max(0, root.quiz.questions.length - 1),
+									root.quiz.questions.length,
 									Number.isFinite(event.index)
 										? Math.trunc(event.index)
 										: root.index
@@ -1688,7 +1694,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 								strokeColor: root.strokeColor,
 								strokeWidth: root.strokeWidth,
 								strokeStyle: root.strokeStyle,
-								draftElement: root.draftElement,
+								draftElement: null,
 								selectedIds: pruneWhiteboardSelectedIds(
 									nextHistory.present,
 									root.selectedIds
@@ -1716,7 +1722,7 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 								strokeColor: root.strokeColor,
 								strokeWidth: root.strokeWidth,
 								strokeStyle: root.strokeStyle,
-								draftElement: root.draftElement,
+								draftElement: null,
 								selectedIds: pruneWhiteboardSelectedIds(
 									nextHistory.present,
 									root.selectedIds

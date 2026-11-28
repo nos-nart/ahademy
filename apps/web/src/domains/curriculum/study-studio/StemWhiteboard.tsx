@@ -1262,11 +1262,23 @@ function StemWhiteboardBody({
 		const sceneX = Math.round(((center.x - activeView.x) / zoom) * 100) / 100
 		const sceneY = Math.round(((center.y - activeView.y) / zoom) * 100) / 100
 		moveTargetRef.current = null
+		let maxExistingSeq = nextSeqRef.current
+		for (const el of present.elements) {
+			const match = el.id.match(/^wb-(\d+)$/)
+			if (match !== null) {
+				const parsed = Number.parseInt(match[1] ?? "0", 10)
+				if (Number.isFinite(parsed) && parsed >= maxExistingSeq) {
+					maxExistingSeq = parsed + 1
+				}
+			}
+		}
+		const allocatedSeq = maxExistingSeq
+		nextSeqRef.current = allocatedSeq + 1
 		send(StemWhiteboardEvents.SelectTool({ tool: "text" }))
 		send(
 			StemWhiteboardEvents.UpdateDraft({
 				draft: {
-					id: `wb-${nextSeqRef.current++}`,
+					id: `wb-${allocatedSeq}`,
 					type: "text",
 					x: sceneX,
 					y: sceneY,
@@ -1281,7 +1293,7 @@ function StemWhiteboardBody({
 					roughness: 0,
 					edges: "round",
 					opacity: 100,
-					seed: nextSeqRef.current * 17,
+					seed: allocatedSeq * 17,
 					text: "$x^2$",
 					fontSize: 18
 				}

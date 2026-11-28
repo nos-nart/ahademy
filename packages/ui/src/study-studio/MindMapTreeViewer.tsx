@@ -1218,11 +1218,17 @@ function MindMapTreeViewerBody({
 		/>
 	)
 
+	const flushPendingPatchRef = useRef(flushPendingPatch)
+	flushPendingPatchRef.current = flushPendingPatch
+
 	const rootRefCallback = useMemo(
 		() => (el: HTMLDivElement | null) => {
-			if (el === null && autosaveTimerRef.current !== null) {
-				clearTimeout(autosaveTimerRef.current)
-				autosaveTimerRef.current = null
+			if (el === null) {
+				flushPendingPatchRef.current()
+				if (autosaveTimerRef.current !== null) {
+					clearTimeout(autosaveTimerRef.current)
+					autosaveTimerRef.current = null
+				}
 			}
 		},
 		[]
@@ -1371,6 +1377,7 @@ export function MindMapTreeViewer({
 	if (machineAtom !== undefined) {
 		return (
 			<MindMapTreeViewerBody
+				key={resetKey}
 				machine={machineAtom}
 				docScopeKey={resetKey}
 				root={root}

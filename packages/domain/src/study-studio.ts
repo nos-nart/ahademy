@@ -320,33 +320,102 @@ export function deriveRapidQuizFromConceptPack(
 				: defaultHint
 
 		for (const exercise of problemType.practiceExercises ?? []) {
-			if (exercise.question._tag === "MultipleChoiceQuestion") {
-				items.push({
-					id: `${pack.conceptId}:quiz:ex:${exercise.exerciseId}`,
-					promptMarkdown: exercise.question.promptMarkdown,
-					options: exercise.question.options,
-					correctIndex: exercise.question.correctOptionIndex,
-					hintMarkdown: methodHint,
-					explanationMarkdown: exercise.question.explanationMarkdown,
-					sourceQuestion: exercise.question
-				})
-			} else if (exercise.question._tag === "ShortResponseQuestion") {
-				const ans = exercise.question.expectedNumericAnswer
-				const permuted = permuteFourOptions(
-					buildDistinctNumericQuizOptions(ans),
-					0,
-					`${pack.conceptId}:quiz:ex:${exercise.exerciseId}`
-				)
-				items.push({
-					id: `${pack.conceptId}:quiz:ex:${exercise.exerciseId}`,
-					promptMarkdown: exercise.question.promptMarkdown,
-					options: permuted.options,
-					correctIndex: permuted.correctOptionIndex,
-					hintMarkdown: methodHint,
-					explanationMarkdown: exercise.question.explanationMarkdown,
-					sourceQuestion: exercise.question
-				})
-			}
+			ExamQuestion.match(exercise.question, {
+				MultipleChoiceQuestion: (mc) => {
+					items.push({
+						id: `${pack.conceptId}:quiz:ex:${exercise.exerciseId}`,
+						promptMarkdown: mc.promptMarkdown,
+						options: mc.options,
+						correctIndex: mc.correctOptionIndex,
+						hintMarkdown: methodHint,
+						explanationMarkdown: mc.explanationMarkdown,
+						sourceQuestion: mc
+					})
+				},
+				ShortResponseQuestion: (sr) => {
+					const ans = sr.expectedNumericAnswer
+					const permuted = permuteFourOptions(
+						buildDistinctNumericQuizOptions(ans),
+						0,
+						`${pack.conceptId}:quiz:ex:${exercise.exerciseId}`
+					)
+					items.push({
+						id: `${pack.conceptId}:quiz:ex:${exercise.exerciseId}`,
+						promptMarkdown: sr.promptMarkdown,
+						options: permuted.options,
+						correctIndex: permuted.correctOptionIndex,
+						hintMarkdown: methodHint,
+						explanationMarkdown: sr.explanationMarkdown,
+						sourceQuestion: sr
+					})
+				},
+				TrueFalseClusterQuestion: (tf) => {
+					const trueLabel = locale === "en" ? "T" : "Đ"
+					const falseLabel = locale === "en" ? "F" : "S"
+					const formatPattern = (pattern: readonly [boolean, boolean, boolean, boolean]) =>
+						pattern
+							.map(
+								(val, idx) =>
+									`${["a", "b", "c", "d"][idx] ?? "a"})${val ? trueLabel : falseLabel}`
+							)
+							.join(" • ")
+					const correctPattern: readonly [boolean, boolean, boolean, boolean] = [
+						tf.statements[0].isTrue,
+						tf.statements[1].isTrue,
+						tf.statements[2].isTrue,
+						tf.statements[3].isTrue
+					]
+					const candidatePatterns: ReadonlyArray<
+						readonly [boolean, boolean, boolean, boolean]
+					> = [
+						correctPattern,
+						[
+							!correctPattern[0],
+							correctPattern[1],
+							correctPattern[2],
+							correctPattern[3]
+						],
+						[
+							correctPattern[0],
+							!correctPattern[1],
+							!correctPattern[2],
+							correctPattern[3]
+						],
+						[
+							!correctPattern[0],
+							!correctPattern[1],
+							!correctPattern[2],
+							!correctPattern[3]
+						]
+					]
+					const formattedOptions = candidatePatterns.map(formatPattern)
+					const permuted = permuteFourOptions(
+						[
+							formattedOptions[0] ?? "a)T",
+							formattedOptions[1] ?? "a)F",
+							formattedOptions[2] ?? "b)F",
+							formattedOptions[3] ?? "all"
+						],
+						0,
+						`${pack.conceptId}:quiz:ex:${exercise.exerciseId}`
+					)
+					const statementsBlock = tf.statements
+						.map(
+							(stmt, idx) =>
+								`${["a", "b", "c", "d"][idx] ?? "a"}. ${stmt.textMarkdown}`
+						)
+						.join("\n")
+					items.push({
+						id: `${pack.conceptId}:quiz:ex:${exercise.exerciseId}`,
+						promptMarkdown: `${tf.promptMarkdown}\n\n${statementsBlock}`,
+						options: permuted.options,
+						correctIndex: permuted.correctOptionIndex,
+						hintMarkdown: methodHint,
+						explanationMarkdown: tf.explanationMarkdown,
+						sourceQuestion: tf
+					})
+				}
+			})
 
 			for (const step of exercise.checkpointSteps ?? []) {
 				items.push({

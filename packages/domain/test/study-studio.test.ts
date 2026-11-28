@@ -1490,16 +1490,20 @@ describe("Study Studio deterministic derivations and Whiteboard schemas", () => 
 					input: quiz,
 					events: [
 						{ _tag: "GoToQuestion", index: 999 },
+						{ _tag: "SelectOption", optionIndex: 0 },
 						{ _tag: "GoToQuestion", index: -5 },
 						{ _tag: "GoToQuestion", index: 1.9 }
 					]
 				})
 				yield* MachineTest.verify(RapidQuizMachine, quizTrace)
 				expect(quizTrace.steps[0]?.after.value.index).toBe(
-					quiz.questions.length - 1
+					quiz.questions.length
 				)
-				expect(quizTrace.steps[1]?.after.value.index).toBe(0)
-				expect(quizTrace.steps[2]?.after.value.index).toBe(1)
+				expect(quizTrace.steps[1]?.after.value.answers).toHaveLength(
+					quiz.questions.length
+				)
+				expect(quizTrace.steps[2]?.after.value.index).toBe(0)
+				expect(quizTrace.steps[3]?.after.value.index).toBe(1)
 			})
 	)
 })

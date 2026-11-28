@@ -1,5 +1,6 @@
 import type { ConceptPack } from "@ahademy/domain"
 import { Badge } from "@ahademy/ui"
+import { CircleHelp, GitFork, Layers, PenTool } from "lucide-react"
 import type { ReactNode } from "react"
 import { useI18n } from "../../../i18n"
 import type { StudioToolItem, StudyStudioTab } from "./studio-tool-catalog"
@@ -18,73 +19,13 @@ export interface StudyStudioToolGridProps {
 function renderStudioToolIcon(tool: StudyStudioTab): ReactNode {
 	switch (tool) {
 		case "flashcards":
-			return (
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="2"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-					className="size-4"
-					aria-hidden="true"
-				>
-					<rect x="3" y="5" width="14" height="14" rx="2" />
-					<path d="M7 3h12a2 2 0 0 1 2 2v12" />
-				</svg>
-			)
+			return <Layers className="size-4" aria-hidden="true" />
 		case "quiz":
-			return (
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="2"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-					className="size-4"
-					aria-hidden="true"
-				>
-					<circle cx="12" cy="12" r="9" />
-					<path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-					<path d="M12 17h.01" />
-				</svg>
-			)
+			return <CircleHelp className="size-4" aria-hidden="true" />
 		case "mindmap":
-			return (
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="2"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-					className="size-4"
-					aria-hidden="true"
-				>
-					<circle cx="12" cy="5" r="2.5" />
-					<circle cx="6" cy="18" r="2.5" />
-					<circle cx="18" cy="18" r="2.5" />
-					<path d="M12 7.5v4.5M12 12L6 15.5M12 12l6 3.5" />
-				</svg>
-			)
+			return <GitFork className="size-4" aria-hidden="true" />
 		case "whiteboard":
-			return (
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="2"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-					className="size-4"
-					aria-hidden="true"
-				>
-					<path d="M12 19l7-7 3 3-7 7-3-3z" />
-					<path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" />
-					<path d="m2 2 7.586 7.586" />
-				</svg>
-			)
+			return <PenTool className="size-4" aria-hidden="true" />
 	}
 }
 

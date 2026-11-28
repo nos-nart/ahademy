@@ -22,6 +22,7 @@ import {
 import type { MindMapViewerMachineAtom } from "@ahademy/ui"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult, type Atom, type AtomRegistry } from "effect/reactivity"
+import { registerUserSessionResetHook } from "../../../shared/storage-service-live"
 import {
 	loadStoredMindMapForConcept,
 	loadStoredWhiteboardForConcept,
@@ -107,6 +108,8 @@ export function resetConceptStudioMachineCache(): void {
 	whiteboardMachineAtomsByConceptId.clear()
 	mindMapMachineAtomsByConceptId.clear()
 }
+
+registerUserSessionResetHook(resetConceptStudioMachineCache)
 
 export function readConceptWhiteboardScene(
 	registry: AtomRegistry.AtomRegistry,

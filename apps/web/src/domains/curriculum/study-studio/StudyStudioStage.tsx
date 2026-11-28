@@ -517,7 +517,7 @@ export function StudyStudioStage({
 					</div>
 
 					<RapidQuizViewer
-						resetKey={`${resetKey}:${pack.conceptId}:quiz:${effectiveQuizDeck.questions.length}`}
+						resetKey={`${resetKey}:${pack.conceptId}:quiz:${effectiveQuizDeck.questions.length}:${effectiveQuizDeck.questions.map((q) => q.id).join(",")}`}
 						quiz={effectiveQuizDeck}
 						locale={locale}
 						surface={surface}
@@ -537,16 +537,17 @@ export function StudyStudioStage({
 							})
 						}}
 						onCompleteQuiz={({ score, total }) => {
+							const completedAtEpochMs = Date.now()
 							const nextAttemptIdx = conceptQuizAttempts.length + 1
 							recordStudioQuizAttemptInAtoms(
 								registry,
 								StudioQuizAttemptRecord.make({
-									attemptId: `quiz-attempt-${pack.conceptId}-${nextAttemptIdx}-${score}`,
+									attemptId: `quiz-attempt-${pack.conceptId}-${completedAtEpochMs}-${nextAttemptIdx}-${score}`,
 									userId,
 									conceptId: pack.conceptId,
 									score,
 									totalQuestions: total,
-									completedAtEpochMs: 1_710_000_000_000 + nextAttemptIdx
+									completedAtEpochMs
 								})
 							)
 						}}
