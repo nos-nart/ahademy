@@ -2,10 +2,6 @@
 	"name": "@ahademy/monorepo",
 	"private": true,
 	"type": "module",
-	"packageManager": "pnpm@12.18.0",
-	"engines": {
-		"node": ">=26.12.1"
-	},
 	"scripts": {
 		"dev": "vp run --parallel --filter @ahademy/server --filter @ahademy/web dev",
 		"dev:web": "vp run --filter @ahademy/web dev",
@@ -15,6 +11,7 @@
 		"build": "vp run -r build",
 		"typecheck": "vp run -r typecheck",
 		"lint": "vp lint --deny-warnings",
+		"knip": "knip",
 		"fmt": "vp fmt",
 		"check": "vp check",
 		"test": "vp run -r test",
@@ -25,16 +22,17 @@
 		"docker:down": "docker compose down"
 	},
 	"devDependencies": {
-		"@ahademy/config": "workspace:*",
 		"@effect/tsgo": "catalog:",
-		"@effect/vitest": "catalog:",
 		"@oxlint/plugins": "1.94.0",
 		"@typeonce/oxlint-plugin-effect-machine": "catalog:",
 		"@types/node": "catalog:",
-		"effect": "catalog:",
+		"knip": "^6.48.0",
 		"oxlint": "1.94.0",
 		"typescript": "catalog:",
-		"vite-plus": "catalog:",
-		"vitest": "catalog:"
-	}
+		"vite-plus": "catalog:"
+	},
+	"engines": {
+		"node": ">=26.12.1"
+	},
+	"packageManager": "pnpm@12.18.0"
 }

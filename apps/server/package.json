@@ -17,18 +17,16 @@
 		"@ahademy/database": "workspace:*",
 		"@ahademy/domain": "workspace:*",
 		"@ahademy/env": "workspace:*",
-		"@inlang/paraglide-js": "catalog:",
-		"better-auth": "catalog:",
-		"better-auth-harmony": "catalog:",
-		"effect": "catalog:",
-		"varlock": "catalog:"
+		"effect": "catalog:"
 	},
 	"devDependencies": {
 		"@ahademy/config": "workspace:*",
 		"@effect/vitest": "catalog:",
+		"@inlang/paraglide-js": "catalog:",
 		"@types/node": "catalog:",
 		"@varlock/vite-integration": "catalog:",
 		"typescript": "catalog:",
+		"varlock": "catalog:",
 		"vite": "catalog:",
 		"vitest": "catalog:",
 		"vite-plus": "catalog:"

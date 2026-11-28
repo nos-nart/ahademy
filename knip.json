@@ -1,0 +1,27 @@
+{
+	"$schema": "https://unpkg.com/knip@6/schema.json",
+	"ignoreExportsUsedInFile": true,
+	"ignoreIssues": {
+		"infra/ahademy/src/worker.ts": ["duplicates"],
+		"tools/oxlint/anti-slop/**": ["files", "exports", "types"]
+	},
+	"workspaces": {
+		".": {
+			"ignoreDependencies": ["@effect/tsgo"]
+		},
+		"apps/web": {
+			"entry": ["src/styles.css!"],
+			"ignoreDependencies": ["@tanstack/redact"]
+		},
+		"infra/ahademy": {
+			"entry": ["alchemy.run.ts!", "src/worker.ts!"],
+			"ignoreDependencies": ["@ahademy/database"]
+		},
+		"packages/domain": {
+			"entry": ["scripts/*.mjs"]
+		},
+		"packages/ui": {
+			"ignoreDependencies": ["@tanstack/redact"]
+		}
+	}
+}
