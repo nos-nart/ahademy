@@ -72,12 +72,19 @@ export const ExamSimulatorEvents = Machine.events({
 	RetakeExam: {}
 })
 
+const isEmptyExamAnswer = (answer: ExamQuestionAnswer): boolean =>
+	ExamQuestionAnswer.match(answer, {
+		MultipleChoiceAnswer: () => false,
+		ShortResponseAnswer: (sr) => sr.rawText.trim().length === 0,
+		TrueFalseClusterAnswer: (tf) => tf.choices.every((choice) => choice === null)
+	})
+
 const upsertAnswer = (
 	existing: ReadonlyArray<ExamQuestionAnswer>,
 	next: ExamQuestionAnswer
 ): ReadonlyArray<ExamQuestionAnswer> => {
 	const filtered = existing.filter((item) => item.questionId !== next.questionId)
-	return [...filtered, next]
+	return isEmptyExamAnswer(next) ? filtered : [...filtered, next]
 }
 
 const toggleFlagged = (

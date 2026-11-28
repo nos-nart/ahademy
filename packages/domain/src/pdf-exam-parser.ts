@@ -1027,9 +1027,19 @@ export function buildQuestionsFromSectionCounts(
 ): ReadonlyArray<ExamQuestion> {
 	const questions: Array<ExamQuestion> = []
 
+	const part1ByNumber = new Map(
+		(solutionKey?.part1 ?? []).map((entry) => [entry.number, entry] as const)
+	)
+	const part2ByNumber = new Map(
+		(solutionKey?.part2 ?? []).map((entry) => [entry.number, entry] as const)
+	)
+	const part3ByNumber = new Map(
+		(solutionKey?.part3 ?? []).map((entry) => [entry.number, entry] as const)
+	)
+
 	for (let i = 0; i < counts.part1Count; i += 1) {
 		const num = i + 1
-		const solved = solutionKey?.part1[i]
+		const solved = part1ByNumber.get(num)
 		questions.push({
 			_tag: "MultipleChoiceQuestion",
 			questionId: QuestionId.makeUnsafe(`pdf-p1-q${String(num)}`),
@@ -1044,7 +1054,7 @@ export function buildQuestionsFromSectionCounts(
 
 	for (let i = 0; i < counts.part2Count; i += 1) {
 		const num = i + 1
-		const solved = solutionKey?.part2[i]
+		const solved = part2ByNumber.get(num)
 		const flags = solved?.statements ?? [false, false, false, false]
 		questions.push({
 			_tag: "TrueFalseClusterQuestion",
@@ -1064,7 +1074,7 @@ export function buildQuestionsFromSectionCounts(
 
 	for (let i = 0; i < counts.part3Count; i += 1) {
 		const num = i + 1
-		const solved = solutionKey?.part3[i]
+		const solved = part3ByNumber.get(num)
 		questions.push({
 			_tag: "ShortResponseQuestion",
 			questionId: QuestionId.makeUnsafe(`pdf-p3-q${String(num)}`),

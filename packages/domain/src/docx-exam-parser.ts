@@ -1,11 +1,10 @@
 import { Effect } from "effect";
-import type { EducationStage, Subject } from "./curriculum";
+import { type EducationStage, ExamQuestion, type Subject } from "./curriculum";
 import { ExamParseError } from "./errors";
 import { inflateCompressedBytes } from "./exam-decompression";
 import { normalizeShortResponseNumber } from "./exam-scoring";
 import { ExamId, QuestionId } from "./ids";
 import type {
-	ExamQuestion,
 	MockExam,
 	MultipleChoiceQuestion,
 	ShortResponseQuestion,
@@ -778,21 +777,23 @@ export function formatExamAnswerKeyText(exam: MockExam): string {
 	let p3Index = 0;
 
 	for (const question of exam.questions) {
-		if (question._tag === "MultipleChoiceQuestion") {
-			p1Index += 1;
-			part1Entries.push(
-				`${p1Index}.${optionIndexToLetter(question.correctOptionIndex)}`,
-			);
-		} else if (question._tag === "TrueFalseClusterQuestion") {
-			p2Index += 1;
-			const flags = question.statements
-				.map((s) => (s.isTrue ? "Đ" : "S"))
-				.join(" ");
-			part2Entries.push(`Câu ${p2Index}: ${flags}`);
-		} else if (question._tag === "ShortResponseQuestion") {
-			p3Index += 1;
-			part3Entries.push(`Câu ${p3Index}: ${question.expectedNumericAnswer}`);
-		}
+		ExamQuestion.match(question, {
+			MultipleChoiceQuestion: (mcq) => {
+				p1Index += 1;
+				part1Entries.push(
+					`${p1Index}.${optionIndexToLetter(mcq.correctOptionIndex)}`,
+				);
+			},
+			TrueFalseClusterQuestion: (tf) => {
+				p2Index += 1;
+				const flags = tf.statements.map((s) => (s.isTrue ? "Đ" : "S")).join(" ");
+				part2Entries.push(`Câu ${p2Index}: ${flags}`);
+			},
+			ShortResponseQuestion: (sr) => {
+				p3Index += 1;
+				part3Entries.push(`Câu ${p3Index}: ${sr.expectedNumericAnswer}`);
+			},
+		});
 	}
 
 	const sections: Array<string> = [];
@@ -908,59 +909,59 @@ export function applyAnswerKeyToExam(
 	let p2Index = 0;
 	let p3Index = 0;
 
-	const updatedQuestions: Array<ExamQuestion> = exam.questions.map(
-		(question) => {
-			if (question._tag === "MultipleChoiceQuestion") {
+	const updatedQuestions: Array<ExamQuestion> = exam.questions.map((question) =>
+		ExamQuestion.match(question, {
+			MultipleChoiceQuestion: (mcq): ExamQuestion => {
 				p1Index += 1;
 				const letter = parsed.part1.get(p1Index);
 				if (letter === undefined) {
-					return question;
+					return mcq;
 				}
 				return {
-					...question,
+					...mcq,
 					correctOptionIndex: letterToOptionIndex(letter),
-					explanationMarkdown: question.explanationMarkdown.startsWith(
+					explanationMarkdown: mcq.explanationMarkdown.startsWith(
 						"Đáp án đúng:",
 					)
 						? `Đáp án đúng: ${letter}.`
-						: question.explanationMarkdown,
+						: mcq.explanationMarkdown,
 				};
-			}
-			if (question._tag === "TrueFalseClusterQuestion") {
+			},
+			TrueFalseClusterQuestion: (tf): ExamQuestion => {
 				p2Index += 1;
 				const flags = parsed.part2.get(p2Index);
 				if (flags === undefined) {
-					return question;
+					return tf;
 				}
 				const updatedStatements: TrueFalseClusterQuestion["statements"] = [
-					{ ...question.statements[0], isTrue: flags.a },
-					{ ...question.statements[1], isTrue: flags.b },
-					{ ...question.statements[2], isTrue: flags.c },
-					{ ...question.statements[3], isTrue: flags.d },
+					{ ...tf.statements[0], isTrue: flags.a },
+					{ ...tf.statements[1], isTrue: flags.b },
+					{ ...tf.statements[2], isTrue: flags.c },
+					{ ...tf.statements[3], isTrue: flags.d },
 				];
 				return {
-					...question,
+					...tf,
 					statements: updatedStatements,
-					explanationMarkdown: question.explanationMarkdown.startsWith(
-						"Đáp án:",
-					)
+					explanationMarkdown: tf.explanationMarkdown.startsWith("Đáp án:")
 						? `Đáp án: a) ${flags.a ? "Đ" : "S"}, b) ${flags.b ? "Đ" : "S"}, c) ${flags.c ? "Đ" : "S"}, d) ${flags.d ? "Đ" : "S"}.`
-						: question.explanationMarkdown,
+						: tf.explanationMarkdown,
 				};
-			}
-			p3Index += 1;
-			const numericAnswer = parsed.part3.get(p3Index);
-			if (numericAnswer === undefined) {
-				return question;
-			}
-			return {
-				...question,
-				expectedNumericAnswer: numericAnswer,
-				explanationMarkdown: question.explanationMarkdown.startsWith("Đáp án:")
-					? `Đáp án: ${numericAnswer}.`
-					: question.explanationMarkdown,
-			};
-		},
+			},
+			ShortResponseQuestion: (sr): ExamQuestion => {
+				p3Index += 1;
+				const numericAnswer = parsed.part3.get(p3Index);
+				if (numericAnswer === undefined) {
+					return sr;
+				}
+				return {
+					...sr,
+					expectedNumericAnswer: numericAnswer,
+					explanationMarkdown: sr.explanationMarkdown.startsWith("Đáp án:")
+						? `Đáp án: ${numericAnswer}.`
+						: sr.explanationMarkdown,
+				};
+			},
+		}),
 	);
 
 	return {

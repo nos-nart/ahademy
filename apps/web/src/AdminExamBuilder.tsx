@@ -839,10 +839,13 @@ export function AdminExamBuilder({
 			version: nextVersion
 		}
 		const imageBytes = importedState?.compressedImageBytes ?? 0
-		savePublishedExamToStorage(publishedExam, imageBytes)
+		if (onPublishExam !== undefined) {
+			onPublishExam(publishedExam, imageBytes)
+		} else {
+			savePublishedExamToStorage(publishedExam, imageBytes)
+		}
 		setEditedExamOverride(publishedExam)
 		setIsPublished(true)
-		onPublishExam?.(publishedExam, imageBytes)
 		onImportDocxExam?.(publishedExam)
 	}
 
