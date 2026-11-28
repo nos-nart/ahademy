@@ -2783,4 +2783,54 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			parent.remove()
 		}
 	})
+
+	it("preserves percent-encoded signed HTTPS URLs, blocks IPv6 NAT64/translated/site-local SSRF, and renders negative data charts plus root logic-tree outcomes", () => {
+		const signedUrl =
+			"https://cdn.ahademy.vn/assets/diagram.png?sig=abc%2Fdef%26k%3D1"
+		expect(sanitizeStemMarkdownUrl(signedUrl, "image")).toBe(signedUrl)
+
+		expect(
+			sanitizeStemMarkdownUrl("https://[64:ff9b::127.0.0.1]/a.png", "image")
+		).toBeNull()
+		expect(
+			sanitizeStemMarkdownUrl("https://[::ffff:0:127.0.0.1]/a.png", "image")
+		).toBeNull()
+		expect(
+			sanitizeStemMarkdownUrl("https://[fec0::1]/a.png", "image")
+		).toBeNull()
+
+		const negativeChartMd = [
+			"```data-chart",
+			JSON.stringify({
+				_tag: "data-chart",
+				chartKind: "bar",
+				title: "Temperature delta",
+				categories: ["A", "B"],
+				series: [{ name: "Delta", values: [-10, 20] }]
+			}),
+			"```"
+		].join("\n")
+		const chartHtml = renderToStaticMarkup(
+			<StemMarkdownRenderer markdown={negativeChartMd} locale="en" />
+		)
+		expect(chartHtml).toContain('data-stem-block="data-chart"')
+		expect(chartHtml).not.toMatch(/height="-/)
+
+		const rootLeafTreeMd = [
+			"```logic-tree",
+			JSON.stringify({
+				_tag: "logic-tree",
+				treeKind: "probability",
+				rootLabel: "Start",
+				branches: [
+					{ id: "b1", label: "A", weight: "0.6", leafOutcome: "P(A)=0.6" }
+				]
+			}),
+			"```"
+		].join("\n")
+		const treeHtml = renderToStaticMarkup(
+			<StemMarkdownRenderer markdown={rootLeafTreeMd} locale="en" />
+		)
+		expect(treeHtml).toContain("P(A)=0.6")
+	})
 })

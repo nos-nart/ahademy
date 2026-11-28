@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -97,5 +99,30 @@ describe("Ahademy Alchemy deployment config", () => {
 			Exit.succeed(true)
 		)
 		expect(Exit.isFailure(await runWithProvider(readOptionalBooleanConfig("BAD_BOOL")))).toBe(true)
+	})
+
+	it("enforces Hyperdrive prepare: false, Better Auth pool max: 1, and prod RemovalPolicy.retain()", () => {
+		const repoRoot = resolve(import.meta.dirname, "../../..")
+		const infraWorkerSource = readFileSync(
+			resolve(repoRoot, "infra/ahademy/src/worker.ts"),
+			"utf8"
+		)
+		const serverWorkerSource = readFileSync(
+			resolve(repoRoot, "apps/server/src/worker.ts"),
+			"utf8"
+		)
+		const dbSource = readFileSync(
+			resolve(repoRoot, "infra/ahademy/src/db.ts"),
+			"utf8"
+		)
+		const storageSource = readFileSync(
+			resolve(repoRoot, "infra/ahademy/src/storage.ts"),
+			"utf8"
+		)
+
+		expect(infraWorkerSource).toContain("prepare: false")
+		expect(serverWorkerSource).toMatch(/max:\s*1\b/)
+		expect(dbSource).toContain("RemovalPolicy.retain()")
+		expect(storageSource).toContain("RemovalPolicy.retain(isProd)")
 	})
 })

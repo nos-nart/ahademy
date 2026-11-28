@@ -4,10 +4,11 @@ import * as React from "react";
 import { cn } from "../lib/utils";
 
 function Card({
-	className,
 	size = "default",
 	...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+}: Omit<React.ComponentProps<"div">, "className" | "style"> & {
+	size?: "default" | "sm"
+}) {
 	return (
 		<div
 			data-slot="card"
@@ -17,7 +18,6 @@ function Card({
 				"has-[>img:first-child]:pt-0 *:[img:first-child]:rounded-t *:[img:last-child]:rounded-b",
 				"data-[size=sm]:gap-4 data-[size=sm]:py-4",
 				"elevate elevate-muted",
-				className,
 			)}
 			{...props}
 		/>

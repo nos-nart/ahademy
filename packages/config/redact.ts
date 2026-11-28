@@ -84,7 +84,11 @@ export function transformRedactServerEscapeSource(
 	code: string,
 	id: string
 ): string | null {
-	if (!id.replaceAll("\\", "/").endsWith("/server/escape.js")) {
+	const cleanId = id.split("?")[0]?.replaceAll("\\", "/") ?? ""
+	if (
+		!cleanId.includes("/@tanstack/redact/") ||
+		!cleanId.endsWith("/server/escape.js")
+	) {
 		return null
 	}
 	const patched = code
@@ -106,7 +110,11 @@ export function transformRedactSvgAttributesSource(
 	code: string,
 	id: string
 ): string | null {
-	if (!id.replaceAll("\\", "/").endsWith("/core/attributes.js")) {
+	const cleanId = id.split("?")[0]?.replaceAll("\\", "/") ?? ""
+	if (
+		!cleanId.includes("/@tanstack/redact/") ||
+		!cleanId.endsWith("/core/attributes.js")
+	) {
 		return null
 	}
 	const patched = code.replace(

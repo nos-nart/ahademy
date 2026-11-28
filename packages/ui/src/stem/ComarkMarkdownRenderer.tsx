@@ -23,7 +23,8 @@ import {
 	isValidElement,
 	memo,
 	type ReactNode,
-	useMemo
+	useMemo,
+	useRef
 } from "react"
 import {
 	Tabs,
@@ -411,17 +412,21 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 			}
 			const safeHref = sanitizeStemMarkdownUrl(propValue, "link")
 			if (safeHref !== null) {
-				safeProps[propKey] = safeHref
+				safeProps[normalized] = safeHref
 			}
 			continue
 		}
-		if (normalized === "src" || normalized === "poster") {
+		if (
+			normalized === "src" ||
+			normalized === "poster" ||
+			normalized === "background"
+		) {
 			if (typeof propValue !== "string") {
 				continue
 			}
 			const safeSrc = sanitizeStemMarkdownUrl(propValue, "image")
 			if (safeSrc !== null) {
-				safeProps[propKey] = safeSrc
+				safeProps[normalized] = safeSrc
 			}
 			continue
 		}
@@ -491,6 +496,8 @@ export function parseComarkMarkdownSync(markdown: string): ComarkDocument {
 		meta: {}
 	}
 
+	let didCapture = false
+
 	const syncCapturePlugin = defineComarkPlugin<undefined, { toc: Toc }>(() => ({
 		name: "ahademy-sync-capture",
 		post(state) {
@@ -504,6 +511,7 @@ export function parseComarkMarkdownSync(markdown: string): ComarkDocument {
 				sanitizeComarkDocumentSync(state.tree)
 				state.tree.frontmatter = data ?? {}
 				captured = state.tree
+				didCapture = true
 			}
 		}
 	}))
@@ -523,14 +531,16 @@ export function parseComarkMarkdownSync(markdown: string): ComarkDocument {
 		]
 	})
 
-	void parser(content)
-	if (comarkDocCache.size >= 256) {
-		const oldestKey = comarkDocCache.keys().next().value
-		if (oldestKey !== undefined) {
-			comarkDocCache.delete(oldestKey)
+	void Promise.resolve(parser(content)).catch(() => undefined)
+	if (didCapture) {
+		if (comarkDocCache.size >= 256) {
+			const oldestKey = comarkDocCache.keys().next().value
+			if (oldestKey !== undefined) {
+				comarkDocCache.delete(oldestKey)
+			}
 		}
+		comarkDocCache.set(markdown, captured)
 	}
-	comarkDocCache.set(markdown, captured)
 	return captured
 }
 
@@ -626,7 +636,10 @@ const CODE_TOKEN_CLASS_BY_KIND: Readonly<Record<string, string>> = {
 	plain: ""
 }
 
-function makeComarkPreComponent(cache: StemRenderCache) {
+function makeComarkPreComponent(
+	cache: StemRenderCache,
+	localeRef: { readonly current: "vi" | "en" }
+) {
 	return function ComarkPreComponent(
 		props: ComponentPropsWithoutRef<"pre"> & {
 			readonly language?: string | undefined
@@ -640,6 +653,7 @@ function makeComarkPreComponent(cache: StemRenderCache) {
 					language={language}
 					code={rawCode.trim()}
 					cache={cache}
+					locale={localeRef.current}
 				/>
 			)
 		}
@@ -1460,7 +1474,12 @@ export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
 	readonly variant?: "article" | "compact" | undefined
 }) {
 	const { doc, toc: tocData, readingTime } = extractComarkArticleMeta(markdown)
-	const PreComponent = useMemo(() => makeComarkPreComponent(cache), [cache])
+	const localeRef = useRef<"vi" | "en">(locale)
+	localeRef.current = locale
+	const PreComponent = useMemo(
+		() => makeComarkPreComponent(cache, localeRef),
+		[cache]
+	)
 	const localizedAlerts = COMARK_ALERT_COMPONENTS_BY_LOCALE[locale]
 	const localizedMdcComponents = COMARK_MDC_COMPONENTS_BY_LOCALE[locale]
 	const documentComponents = useMemo(

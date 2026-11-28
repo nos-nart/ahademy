@@ -213,12 +213,14 @@ export function VirtualizedSchoolCombobox({
 	const activeProvinceFilter: string | undefined =
 		selectedProvince === ALL_PROVINCES_VALUE ? undefined : selectedProvince
 
-	const isExactCatalogSchool = React.useMemo(
-		() =>
-			value.trim().length > 0 &&
-			VIETNAM_SCHOOL_CATALOG.some((entry) => entry.name === value.trim()),
-		[value]
-	)
+	const isExactCatalogSchool = React.useMemo(() => {
+		const trimmed = value.trim()
+		if (trimmed.length === 0) {
+			return false
+		}
+		const sourceCatalog = schools ?? VIETNAM_SCHOOL_CATALOG
+		return sourceCatalog.some((entry) => entry.name === trimmed)
+	}, [schools, value])
 
 	const effectiveSearchQuery =
 		isExactCatalogSchool && !isTypingQuery ? "" : value
@@ -578,6 +580,9 @@ export function VirtualizedSchoolCombobox({
 									setIsOpen(true)
 									return
 								}
+								if (filteredSchools.length === 0) {
+									return
+								}
 								const nextIdx = Math.min(
 									filteredSchools.length - 1,
 									highlightedIndex + 1
@@ -586,6 +591,9 @@ export function VirtualizedSchoolCombobox({
 								rowVirtualizer.scrollToIndex(nextIdx, { align: "auto" })
 							} else if (e.key === "ArrowUp") {
 								e.preventDefault()
+								if (filteredSchools.length === 0) {
+									return
+								}
 								const prevIdx = Math.max(0, highlightedIndex - 1)
 								setHighlightedIndex(prevIdx)
 								rowVirtualizer.scrollToIndex(prevIdx, { align: "auto" })

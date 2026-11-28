@@ -269,7 +269,7 @@ describe("Offline content-cli seed pack validator", () => {
 			return Array.from(new Set(matches)).sort()
 		}
 
-		const latexBracePattern = /\\[A-Za-z]+\{[^}]*\}/
+		const latexBracePattern = /(\\[A-Za-z]+|[\^_])\{[^}]*\}/
 		for (const key of viKeys) {
 			if (key === "$schema") {
 				continue

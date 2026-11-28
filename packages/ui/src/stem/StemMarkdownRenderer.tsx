@@ -1,5 +1,6 @@
 import {
 	decodeStemBlockFence,
+	isPrivateOrMetadataHostname,
 	type Math2DBlockSpec,
 	splitStreamingStemMarkdown,
 	STEM_FENCE_LANGUAGES,
@@ -1002,80 +1003,6 @@ const decodeMarkdownUrlEntities = (raw: string): string => {
 	return current
 }
 
-const isPrivateOrReservedIpv4 = (candidate: string): boolean => {
-	const match = candidate.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
-	if (match === null) {
-		return false
-	}
-	const a = Number(match[1])
-	const b = Number(match[2])
-	const c = Number(match[3])
-	const d = Number(match[4])
-	if (a > 255 || b > 255 || c > 255 || d > 255) {
-		return true
-	}
-	return (
-		a === 127 ||
-		a === 10 ||
-		a === 0 ||
-		(a === 169 && b === 254) ||
-		(a === 192 && b === 168) ||
-		(a === 172 && b >= 16 && b <= 31) ||
-		(a === 100 && b >= 64 && b <= 127)
-	)
-}
-
-const isPrivateOrMetadataImageHost = (hostname: string): boolean => {
-	const lower = hostname
-		.trim()
-		.toLowerCase()
-		.replace(/\.+$/, "")
-		.replace(/^\[|\]$/g, "")
-		.replace(/\.+$/, "")
-	if (
-		lower.length === 0 ||
-		lower === "localhost" ||
-		lower.endsWith(".localhost") ||
-		lower === "0.0.0.0" ||
-		lower === "::1" ||
-		lower === "::" ||
-		lower === "0:0:0:0:0:0:0:1" ||
-		lower === "0:0:0:0:0:0:0:0" ||
-		lower === "metadata" ||
-		lower === "metadata.google.internal" ||
-		lower.endsWith(".internal") ||
-		lower.endsWith(".local")
-	) {
-		return true
-	}
-	if (isPrivateOrReservedIpv4(lower)) {
-		return true
-	}
-	if (
-		/^fe[89ab][0-9a-f]*:/.test(lower) ||
-		/^f[cd][0-9a-f]{2}:/.test(lower)
-	) {
-		return true
-	}
-	const ipv4MappedMatch = lower.match(/^(?:::ffff:|(?:0+:){5}ffff:)(.+)$/)
-	if (ipv4MappedMatch !== null) {
-		const mappedTail = ipv4MappedMatch[1] ?? ""
-		if (isPrivateOrReservedIpv4(mappedTail)) {
-			return true
-		}
-		const hexPair = mappedTail.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/)
-		if (hexPair !== null) {
-			const hi = Number.parseInt(hexPair[1] ?? "0", 16)
-			const lo = Number.parseInt(hexPair[2] ?? "0", 16)
-			const mappedIpv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`
-			if (isPrivateOrReservedIpv4(mappedIpv4)) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 function stripAsciiControlCharacters(input: string): string {
 	let output = ""
 	for (let index = 0; index < input.length; index += 1) {
@@ -1144,22 +1071,32 @@ export function sanitizeStemMarkdownUrl(
 			: null
 	}
 
-	let parsed: URL
+	let parsedDecoded: URL
+	let parsedRaw: URL
 	try {
-		parsed = new URL(unescaped)
+		parsedDecoded = new URL(unescaped)
+		parsedRaw = new URL(strippedControls)
 	} catch {
 		return null
 	}
-	if (parsed.username.length > 0 || parsed.password.length > 0) {
+	if (
+		parsedDecoded.username.length > 0 ||
+		parsedDecoded.password.length > 0 ||
+		parsedRaw.username.length > 0 ||
+		parsedRaw.password.length > 0
+	) {
 		return null
 	}
-	if (parsed.protocol !== "https:") {
+	if (parsedDecoded.protocol !== "https:" || parsedRaw.protocol !== "https:") {
 		return null
 	}
-	if (isPrivateOrMetadataImageHost(parsed.hostname)) {
+	if (
+		isPrivateOrMetadataHostname(parsedDecoded.hostname) ||
+		isPrivateOrMetadataHostname(parsedRaw.hostname)
+	) {
 		return null
 	}
-	return parsed.href
+	return parsedRaw.href
 }
 
 const INLINE_PROSE_FORMAT_REGEX =
@@ -3042,7 +2979,9 @@ export const MemoizedStemFenceBlock = memo(
 		},
 		"math-2d": (spec) => <Math2DChartCard key={code} spec={spec} />,
 		"chem-2d": (spec) => {
-			const chemLayout = layoutChem2D(spec.smiles)
+			const chemLayout = cache.getOrCompute(`chem-2d:${spec.smiles}`, () =>
+				layoutChem2D(spec.smiles)
+			)
 			const captionText = spec.caption ?? chemLayout.resolved.inferredName
 			return (
 				<figure
@@ -3645,6 +3584,22 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 				pendingFenceRaw: null
 			}
 	const activeMarkdown = streamingSplit.committedMarkdown
+
+	if (!isStreaming && BLOCK_MARKDOWN_SYNTAX_REGEX.test(activeMarkdown)) {
+		return (
+			<div
+				className="min-w-0 max-w-full space-y-2 break-words"
+				data-slot="stem-markdown"
+			>
+				<ComarkMarkdownRenderer
+					markdown={activeMarkdown}
+					cache={cache}
+					locale={locale}
+					variant="compact"
+				/>
+			</div>
+		)
+	}
 
 	const segments: Array<
 		| { readonly kind: "prose"; readonly text: string }

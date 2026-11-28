@@ -1448,10 +1448,7 @@ export function StemMarkdownEditor({
 		if (view === null || mountedDocIdRef.current !== docId) {
 			return
 		}
-		if (
-			value === lastEmittedRef.current ||
-			value.trim() === lastEmittedRef.current.trim()
-		) {
+		if (value === lastEmittedRef.current) {
 			return
 		}
 		const currentDoc = getCachedDocAnalysis(view.state.doc).text
@@ -1615,7 +1612,7 @@ export function StemMarkdownEditor({
 			) : previewMode === "comark" ? (
 				<ComarkMarkdownRenderer markdown={deferredPreviewValue} locale={locale} />
 			) : (
-				<StemMarkdownRenderer markdown={deferredPreviewValue} />
+				<StemMarkdownRenderer markdown={deferredPreviewValue} locale={locale} />
 			)}
 		</div>
 	)

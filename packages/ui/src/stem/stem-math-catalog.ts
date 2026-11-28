@@ -1493,7 +1493,7 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 		signature: "```physics-diagram",
 		kind: "block",
 		rawTemplate:
-			'```physics-diagram\n{"_tag":"physics-diagram","diagramKind":"free_body","title":"Phân tích lực","elements":[{"id":"m","kind":"block","label":"m","x":160,"y":120},{"id":"P","kind":"vector","label":"P","x":160,"y":120,"dx":0,"dy":65,"magnitude":"mg"}]}\n```'
+			'```physics-diagram\n{"_tag":"physics-diagram","diagramKind":"free_body","title":"Phân tích lực","elements":[{"id":"m","kind":"block","label":"m","x":160,"y":120},{"id":"P","kind":"force","label":"P","x":160,"y":120,"dx":0,"dy":65,"magnitude":"mg"}]}\n```'
 	},
 	{
 		id: "chem-diagram",
@@ -1506,7 +1506,7 @@ export const STEM_MATH_COMMANDS: ReadonlyArray<StemMathCommand> = [
 		signature: "```chem-diagram",
 		kind: "block",
 		rawTemplate:
-			'```chem-diagram\n{"_tag":"chem-diagram","diagramKind":"energy_profile","title":"Biểu đồ năng lượng phản ứng","species":[{"id":"R","label":"Chất phản ứng","value":120},{"id":"P","label":"Sản phẩm","value":60}]}\n```'
+			'```chem-diagram\n{"_tag":"chem-diagram","diagramKind":"energy_profile","title":"Biểu đồ năng lượng phản ứng","species":[{"id":"R","label":"Chất phản ứng","y":120},{"id":"P","label":"Sản phẩm","y":60}]}\n```'
 	},
 	{
 		id: "bio-diagram",

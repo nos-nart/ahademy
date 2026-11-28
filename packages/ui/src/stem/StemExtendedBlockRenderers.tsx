@@ -371,6 +371,11 @@ export function LogicTreeCard({
 							<text x={bx + 3} y={by + 3} textAnchor="middle" fontSize={10} fill="currentColor">
 								{branch.label}
 							</text>
+							{kids.length === 0 && branch.leafOutcome !== undefined && (
+								<text x={bx + 28} y={by + 3} fontSize={9.5} fontWeight={600} fill="currentColor">
+									→ {branch.leafOutcome}
+								</text>
+							)}
 							{kids.map((kid, kIdx) => {
 								const ky = by + (kIdx - (kids.length - 1) / 2) * 32
 								const kx = 264
@@ -420,7 +425,9 @@ export function DataChartCard({
 	const copy = EXTENDED_STEM_COPY[locale]
 	const firstSeries = spec.series[0]?.values ?? []
 	const allValues = spec.series.flatMap((s) => s.values)
-	const maxVal = Math.max(1, ...allValues)
+	const minVal = Math.min(0, ...allValues)
+	const maxVal = Math.max(0, ...allValues)
+	const span = Math.max(1, maxVal - minVal)
 	const cats = spec.categories
 	const plotLeft = 42
 	const plotRight = 340
@@ -428,6 +435,9 @@ export function DataChartCard({
 	const plotBottom = 158
 	const plotW = plotRight - plotLeft
 	const plotH = plotBottom - plotTop
+	const zeroY = plotBottom - ((0 - minVal) / span) * plotH
+	const valueToY = (v: number): number =>
+		plotBottom - ((v - minVal) / span) * plotH
 	const count = Math.max(1, cats.length, firstSeries.length)
 	const slotW = plotW / count
 
@@ -446,14 +456,14 @@ export function DataChartCard({
 				)}
 			</div>
 			<svg viewBox="0 0 360 190" className="h-44 w-full" role="img" aria-label={spec.title ?? copy.dataChartAriaFallback}>
-				<line x1={plotLeft} y1={plotBottom} x2={plotRight} y2={plotBottom} stroke="currentColor" strokeWidth={1.2} />
+				<line x1={plotLeft} y1={zeroY} x2={plotRight} y2={zeroY} stroke="currentColor" strokeWidth={1.2} />
 				<line x1={plotLeft} y1={plotTop} x2={plotLeft} y2={plotBottom} stroke="currentColor" strokeWidth={1.2} />
 				{spec.chartKind === "line" ? (
 					spec.series.map((s, sIdx) => {
 						const pts = s.values
 							.map((v, i) => {
 								const x = plotLeft + slotW * (i + 0.5)
-								const y = plotBottom - (v / maxVal) * plotH
+								const y = valueToY(v)
 								return `${x.toFixed(1)},${y.toFixed(1)}`
 							})
 							.join(" ")
@@ -470,10 +480,12 @@ export function DataChartCard({
 				) : (
 					cats.map((cat, idx) => {
 						const val = firstSeries[idx] ?? 0
-						const barH = (val / maxVal) * plotH
+						const valY = valueToY(val)
+						const barH = Math.abs(zeroY - valY)
 						const barW = Math.min(34, slotW * 0.68)
 						const x = plotLeft + slotW * (idx + 0.5) - barW / 2
-						const y = plotBottom - barH
+						const y = Math.min(valY, zeroY)
+						const labelY = val >= 0 ? y - 4 : y + barH + 10
 						return (
 							<g key={`bar-${idx}`}>
 								<rect
@@ -486,7 +498,7 @@ export function DataChartCard({
 									stroke="currentColor"
 									strokeWidth={1.3}
 								/>
-								<text x={x + barW / 2} y={y - 4} textAnchor="middle" fontSize={9.5} fill="currentColor">
+								<text x={x + barW / 2} y={labelY} textAnchor="middle" fontSize={9.5} fill="currentColor">
 									{val}
 								</text>
 								<text x={x + barW / 2} y={plotBottom + 13} textAnchor="middle" fontSize={9} fill="currentColor">

@@ -31,7 +31,7 @@ export default defineConfig({
 	},
 	lint: {
 		ignorePatterns: [".repos", ...SHARED_IGNORE_PATTERNS],
-		plugins: ["import"],
+		plugins: ["import", "react"],
 		jsPlugins: [
 			"@typeonce/oxlint-plugin-effect-machine",
 			{
@@ -46,6 +46,15 @@ export default defineConfig({
 		],
 		rules: {
 			"import/extensions": ["error", "never"],
+			"react/rules-of-hooks": "error",
+			"react/refs": "off",
+			"react/preserve-manual-memoization": "off",
+			"react/set-state-in-effect": "off",
+			"react/purity": "off",
+			"react/static-components": "off",
+			"react/incompatible-library": "off",
+			"react/immutability": "off",
+			"react-hooks/exhaustive-deps": "off",
 			"vite-plus/prefer-vite-plus-imports": "error",
 			"effect-machine/no-async-planning-callback": "error",
 			"effect-machine/no-browser-api-in-planning": "error",
