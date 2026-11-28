@@ -4,7 +4,10 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		".": "./src/index.ts"
+		".": "./src/index.ts",
+		"./vi": "./src/seed-packs-vi.ts",
+		"./en": "./src/seed-packs-en.ts",
+		"./exams": "./src/seed-exams.ts"
 	},
 	"scripts": {
 		"typecheck": "tsc --noEmit",

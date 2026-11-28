@@ -16,18 +16,18 @@ import {
 } from "@tanstack/react-router"
 import { Schema } from "effect"
 import type { ReactElement } from "react"
-import {
-	type AdminWorkspaceSection,
-	AhademyAppShell,
-	type AhademyNavTab
-} from "./AhademyAppShell"
+import type {
+	AdminWorkspaceSection,
+	AhademyNavTab
+} from "./AhademyAppShellCore"
 import type { StudyStudioTab } from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
-import { sanitizeInternalRedirectPath } from "./domains/identity/AuthLoginScreen"
+import { sanitizeInternalRedirectPath } from "./domains/identity/redirect"
 import {
 	type AhademyLocale,
 	DEFAULT_LOCALE,
 	extractLocaleFromPathname
 } from "./i18n"
+import { LazyAhademyAppShell } from "./LazyAhademyAppShell"
 import { deLocalizeUrl, localizeUrl } from "./paraglide/runtime"
 
 export { sanitizeInternalRedirectPath }
@@ -204,7 +204,7 @@ function RoutedAhademyShell({
 		extractLocaleFromPathname(location.publicHref) ?? contextLocale
 
 	return (
-		<AhademyAppShell
+		<LazyAhademyAppShell
 			initialTab={initialTab}
 			initialAdminSection={initialAdminSection}
 			initialStudioTool={initialStudioTool}

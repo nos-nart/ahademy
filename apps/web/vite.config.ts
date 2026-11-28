@@ -37,7 +37,23 @@ export default defineConfig({
 						},
 						{
 							name: "vendor-ui",
-							test: /node_modules\/(@base-ui|@ui-sdk|lucide-react|roughjs|perfect-freehand|comark)\//
+							test: /node_modules\/(@base-ui|@ui-sdk|lucide-react)\//
+						},
+						{
+							name: "vendor-whiteboard",
+							test: /node_modules\/(roughjs|perfect-freehand)\//
+						},
+						{
+							name: "vendor-comark",
+							test: /node_modules\/comark\//
+						},
+						{
+							name: "ahademy-domain",
+							test: /packages\/domain\//
+						},
+						{
+							name: "content-seed-packs-en",
+							test: /packages\/content-cli\/src\/.*-en\.ts$/
 						},
 						{
 							name: "content-seed-packs",

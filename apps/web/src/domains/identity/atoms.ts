@@ -20,6 +20,7 @@ import {
 	type UserAcademicProfile,
 	UserId
 } from "@ahademy/domain"
+import { resetRecentFormulaIds } from "@ahademy/ui"
 import { Effect, Option, Schema } from "effect"
 import { AsyncResult, type AtomRegistry } from "effect/reactivity"
 import {
@@ -42,7 +43,7 @@ import {
 	communityStateAtom,
 	EMPTY_COMMUNITY_VIEW_DATA
 } from "../community/atoms"
-import { APPLICATION_REACTIONS_STORAGE_KEY } from "../curriculum/RealWorldApplicationsView"
+import { APPLICATION_REACTIONS_STORAGE_KEY } from "../curriculum/application-storage"
 import {
 	EXAM_ANSWER_PROPOSALS_STORAGE_KEY,
 	examAnswerProposalsAtom
@@ -68,6 +69,7 @@ export function wipeUserScopedSessionState(
 	storageServiceImplementation.removeItem(EXAM_ANSWER_PROPOSALS_STORAGE_KEY)
 	storageServiceImplementation.removeItem(APPLICATION_REACTIONS_STORAGE_KEY)
 	clearUserScopedConceptCanvasStorage()
+	resetRecentFormulaIds()
 	registry.set(studioCustomFlashcardsAtom, [])
 	registry.set(studioQuizAttemptsAtom, [])
 	registry.set(

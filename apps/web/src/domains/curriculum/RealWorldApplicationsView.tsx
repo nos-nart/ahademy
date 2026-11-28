@@ -157,8 +157,9 @@ export interface ApplicationArticleReactionState {
 	readonly userReacted: Readonly<Record<ApplicationReactionKind, boolean>>
 }
 
-export const APPLICATION_REACTIONS_STORAGE_KEY =
-	"ahademy:application-reactions:v2"
+import { APPLICATION_REACTIONS_STORAGE_KEY } from "./application-storage"
+
+export { APPLICATION_REACTIONS_STORAGE_KEY }
 
 function getDefaultReactionState(): ApplicationArticleReactionState {
 	return {

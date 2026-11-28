@@ -1,4 +1,4 @@
-import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli/vi"
 import {
 	ConceptPack,
 	type EducationStage,
