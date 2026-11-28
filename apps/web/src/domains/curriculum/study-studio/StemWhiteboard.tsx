@@ -34,6 +34,7 @@ import { AsyncResult } from "effect/reactivity"
 import { X } from "lucide-react"
 import { useCallback, useRef } from "react"
 import { InlineMathQuickPicker } from "../../../shared/InlineMathQuickPicker"
+import { insertSnippetAtInputCursor } from "../../../shared/input-cursor"
 import { WhiteboardCanvas } from "./WhiteboardCanvas"
 import { WhiteboardToolbar } from "./WhiteboardToolbar"
 import { WHITEBOARD_COPY } from "./whiteboard-paths"
@@ -250,6 +251,8 @@ function StemWhiteboardBody({
 		null
 	)
 	const viewportGroupRef = useRef<SVGGElement | null>(null)
+	const mathOverlayLayerRef = useRef<HTMLDivElement | null>(null)
+	const mathCaretRafRef = useRef<number | null>(null)
 	const eraserTrailPathRef = useRef<SVGPathElement | null>(null)
 	const panGestureRef = useRef<{
 		readonly startClientX: number
@@ -286,23 +289,50 @@ function StemWhiteboardBody({
 		}
 	}
 
+	const syncViewportTransform = (x: number, y: number, zoom: number) => {
+		viewportGroupRef.current?.setAttribute(
+			"transform",
+			`translate(${x} ${y}) scale(${zoom})`
+		)
+		if (mathOverlayLayerRef.current !== null) {
+			mathOverlayLayerRef.current.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`
+		}
+		syncGridPatternsOffset(viewportGroupRef.current, x, y)
+	}
+
 	const setElementDimmed = (elementId: string, dimmed: boolean) => {
 		const group = viewportGroupRef.current
-		if (group === null) {
-			return
-		}
-		for (const child of group.children) {
-			if (child.getAttribute("data-whiteboard-element") === elementId) {
-				if (child instanceof SVGElement) {
-					if (dimmed) {
-						child.setAttribute("data-erasing", "true")
-						child.style.opacity = "0.32"
-					} else {
-						child.removeAttribute("data-erasing")
-						child.style.opacity = ""
+		if (group !== null) {
+			for (const child of group.children) {
+				if (child.getAttribute("data-whiteboard-element") === elementId) {
+					if (child instanceof SVGElement) {
+						if (dimmed) {
+							child.setAttribute("data-erasing", "true")
+							child.style.opacity = "0.32"
+						} else {
+							child.removeAttribute("data-erasing")
+							child.style.opacity = ""
+						}
 					}
+					break
 				}
-				break
+			}
+		}
+		const overlayLayer = mathOverlayLayerRef.current
+		if (overlayLayer !== null) {
+			for (const child of overlayLayer.children) {
+				if (child.getAttribute("data-whiteboard-element") === elementId) {
+					if (child instanceof HTMLElement) {
+						if (dimmed) {
+							child.setAttribute("data-erasing", "true")
+							child.style.opacity = "0.32"
+						} else {
+							child.removeAttribute("data-erasing")
+							child.style.opacity = ""
+						}
+					}
+					break
+				}
 			}
 		}
 	}
@@ -440,6 +470,10 @@ function StemWhiteboardBody({
 	const attachCanvasContainer = useCallback((node: HTMLDivElement | null) => {
 		wheelCleanupRef.current?.()
 		wheelCleanupRef.current = null
+		if (mathCaretRafRef.current !== null) {
+			cancelAnimationFrame(mathCaretRafRef.current)
+			mathCaretRafRef.current = null
+		}
 		canvasContainerRef.current = node
 		if (node === null) {
 			return
@@ -610,14 +644,10 @@ function StemWhiteboardBody({
 				event.preventDefault()
 				const orig = panGestureRef.current
 				panGestureRef.current = null
-				viewportGroupRef.current?.setAttribute(
-					"transform",
-					`translate(${orig.startViewX} ${orig.startViewY}) scale(${activeView.zoom || 1})`
-				)
-				syncGridPatternsOffset(
-					viewportGroupRef.current,
+				syncViewportTransform(
 					orig.startViewX,
-					orig.startViewY
+					orig.startViewY,
+					activeView.zoom || 1
 				)
 				return
 			}
@@ -865,11 +895,7 @@ function StemWhiteboardBody({
 				latestViewX: nextViewX,
 				latestViewY: nextViewY
 			}
-			viewportGroupRef.current?.setAttribute(
-				"transform",
-				`translate(${nextViewX} ${nextViewY}) scale(${activeView.zoom || 1})`
-			)
-			syncGridPatternsOffset(viewportGroupRef.current, nextViewX, nextViewY)
+			syncViewportTransform(nextViewX, nextViewY, activeView.zoom || 1)
 			return
 		}
 
@@ -1086,14 +1112,10 @@ function StemWhiteboardBody({
 		if (panGestureRef.current !== null) {
 			const orig = panGestureRef.current
 			panGestureRef.current = null
-			viewportGroupRef.current?.setAttribute(
-				"transform",
-				`translate(${orig.startViewX} ${orig.startViewY}) scale(${activeView.zoom || 1})`
-			)
-			syncGridPatternsOffset(
-				viewportGroupRef.current,
+			syncViewportTransform(
 				orig.startViewX,
-				orig.startViewY
+				orig.startViewY,
+				activeView.zoom || 1
 			)
 		}
 
@@ -1160,30 +1182,22 @@ function StemWhiteboardBody({
 					dataSlot="whiteboard-text-math-picker"
 					side="bottom"
 					onInsertLatex={(snippet) => {
-						const inputEl = textInputRef.current
-						const start = inputEl?.selectionStart ?? draftElement.text.length
-						const end = inputEl?.selectionEnd ?? draftElement.text.length
-						const before = draftElement.text.slice(0, start)
-						const after = draftElement.text.slice(end)
-						const spacer =
-							before.length > 0 && !before.endsWith(" ") ? " " : ""
-						const nextText = `${before}${spacer}${snippet}${after}`
-						send(
-							StemWhiteboardEvents.UpdateDraft({
-								draft: {
-									...draftElement,
-									text: nextText
-								}
-							})
-						)
-						requestAnimationFrame(() => {
-							const target = textInputRef.current
-							if (target !== null) {
-								const nextCursor = start + spacer.length + snippet.length
-								target.focus()
-								target.setSelectionRange(nextCursor, nextCursor)
+						insertSnippetAtInputCursor(
+							textInputRef,
+							mathCaretRafRef,
+							draftElement.text,
+							snippet,
+							(nextText) => {
+								send(
+									StemWhiteboardEvents.UpdateDraft({
+										draft: {
+											...draftElement,
+											text: nextText
+										}
+									})
+								)
 							}
-						})
+						)
 					}}
 				/>
 				<Button
@@ -1242,6 +1256,50 @@ function StemWhiteboardBody({
 				})()
 			: undefined
 
+	const handleInsertMathLabel = () => {
+		const center = getViewportCenterAnchor() ?? { x: 240, y: 160 }
+		const zoom = activeView.zoom || 1
+		const sceneX = Math.round(((center.x - activeView.x) / zoom) * 100) / 100
+		const sceneY = Math.round(((center.y - activeView.y) / zoom) * 100) / 100
+		moveTargetRef.current = null
+		send(StemWhiteboardEvents.SelectTool({ tool: "text" }))
+		send(
+			StemWhiteboardEvents.UpdateDraft({
+				draft: {
+					id: `wb-${nextSeqRef.current++}`,
+					type: "text",
+					x: sceneX,
+					y: sceneY,
+					width: 140,
+					height: 28,
+					angle: 0,
+					stroke: strokeColor,
+					fill: "none",
+					fillStyle: "solid",
+					strokeWidth,
+					strokeStyle: "solid",
+					roughness: 0,
+					edges: "round",
+					opacity: 100,
+					seed: nextSeqRef.current * 17,
+					text: "$x^2$",
+					fontSize: 18
+				}
+			})
+		)
+		if (mathCaretRafRef.current !== null) {
+			cancelAnimationFrame(mathCaretRafRef.current)
+		}
+		mathCaretRafRef.current = requestAnimationFrame(() => {
+			mathCaretRafRef.current = null
+			const target = textInputRef.current
+			if (target !== null) {
+				target.focus()
+				target.setSelectionRange(1, 4)
+			}
+		})
+	}
+
 	const toolbar = (
 		<WhiteboardToolbar
 			copy={copy}
@@ -1258,6 +1316,7 @@ function StemWhiteboardBody({
 				moveTargetRef.current = null
 				send(StemWhiteboardEvents.SelectTool({ tool }))
 			}}
+			onInsertMath={handleInsertMathLabel}
 			onSelectColor={(color) =>
 				send(StemWhiteboardEvents.SelectColor({ color }))
 			}
@@ -1317,6 +1376,7 @@ function StemWhiteboardBody({
 					selectedIds={selectedIds}
 					eraserTrailPathRef={eraserTrailPathRef}
 					viewportGroupRef={viewportGroupRef}
+					mathOverlayLayerRef={mathOverlayLayerRef}
 					containerRef={attachCanvasContainer}
 					textComposerOverlay={canvasTextComposerOverlay}
 					onPointerDown={handlePointerDown}
@@ -1369,6 +1429,7 @@ function StemWhiteboardBody({
 					selectedIds={selectedIds}
 					eraserTrailPathRef={eraserTrailPathRef}
 					viewportGroupRef={viewportGroupRef}
+					mathOverlayLayerRef={mathOverlayLayerRef}
 					containerRef={attachCanvasContainer}
 					onPointerDown={handlePointerDown}
 					onPointerMove={handlePointerMove}

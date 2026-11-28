@@ -215,6 +215,7 @@ export interface WhiteboardToolbarProps {
 	readonly canUndo: boolean
 	readonly canRedo: boolean
 	readonly onSelectTool: (tool: WhiteboardToolKind) => void
+	readonly onInsertMath?: (() => void) | undefined
 	readonly onSelectColor: (color: WhiteboardColor) => void
 	readonly onSelectStrokeWidth: (width: number) => void
 	readonly onSelectStrokeStyle: (strokeStyle: WhiteboardStrokeStyle) => void
@@ -242,6 +243,7 @@ export function WhiteboardToolbar({
 	canUndo,
 	canRedo,
 	onSelectTool,
+	onInsertMath,
 	onSelectColor,
 	onSelectStrokeWidth,
 	onSelectStrokeStyle,
@@ -292,6 +294,21 @@ export function WhiteboardToolbar({
 										{tool.icon}
 									</UiToolbar.Button>
 								))}
+								{onInsertMath !== undefined ? (
+									<UiToolbar.Button
+										dataSlot="whiteboard-tool-math"
+										title={copy.insertMath}
+										aria-label={copy.insertMath}
+										onClick={onInsertMath}
+										className={buttonVariants({
+											variant: "secondary",
+											size: "xs",
+											className: "h-8 px-2 font-serif text-xs font-semibold italic"
+										})}
+									>
+										fx
+									</UiToolbar.Button>
+								) : null}
 							</ButtonGroup>
 
 							<div className="flex h-8 items-center gap-1.5 rounded border-2 border-border bg-secondary px-2.5 elevate">
@@ -493,6 +510,21 @@ export function WhiteboardToolbar({
 						{tool.icon}
 					</UiToolbar.Button>
 				))}
+				{onInsertMath !== undefined ? (
+					<UiToolbar.Button
+						dataSlot="whiteboard-tool-math"
+						title={copy.insertMath}
+						aria-label={copy.insertMath}
+						onClick={onInsertMath}
+						className={buttonVariants({
+							variant: "ghost",
+							size: "xs",
+							className: "font-serif text-xs font-semibold italic"
+						})}
+					>
+						fx
+					</UiToolbar.Button>
+				) : null}
 			</UiToolbar.Root>
 
 			<div className="flex flex-wrap items-center gap-1.5">

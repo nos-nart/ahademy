@@ -43,39 +43,51 @@ function getCachedWhiteboardElementPaths(
 }
 
 const WhiteboardMathLabel = memo(function WhiteboardMathLabel({
+	elementId,
 	text,
+	x,
+	y,
 	width,
 	height,
+	angle,
 	fontSize,
-	stroke
+	stroke,
+	opacity
 }: {
+	readonly elementId: string
 	readonly text: string
+	readonly x: number
+	readonly y: number
 	readonly width: number
 	readonly height: number
+	readonly angle: number
 	readonly fontSize: number
 	readonly stroke: string
+	readonly opacity: number
 }) {
+	const transform =
+		angle !== 0
+			? `translate(${x}px, ${y}px) translate(${width / 2}px, ${height / 2}px) rotate(${angle}deg) translate(${-width / 2}px, ${-height / 2}px)`
+			: `translate(${x}px, ${y}px)`
 	return (
-		<foreignObject
-			x={0}
-			y={0}
-			width={Math.max(width + 48, 220)}
-			height={Math.max(height + 32, fontSize * 2.4)}
-			className="pointer-events-none select-none overflow-visible"
+		<div
+			data-slot="whiteboard-math-label"
+			data-whiteboard-element={elementId}
+			style={{
+				position: "absolute",
+				left: 0,
+				top: 0,
+				transformOrigin: "0 0",
+				transform,
+				opacity,
+				color: stroke,
+				fontSize: `${fontSize}px`,
+				lineHeight: 1.25
+			}}
+			className="pointer-events-none inline-block select-none whitespace-nowrap font-semibold"
 		>
-			<div
-				data-slot="whiteboard-math-label"
-				style={{
-					color: stroke,
-					fontSize: `${fontSize}px`,
-					lineHeight: 1.25,
-					contain: "layout style"
-				}}
-				className="pointer-events-none inline-block select-none font-semibold"
-			>
-				<StemMarkdownRenderer markdown={text} />
-			</div>
-		</foreignObject>
+			<StemMarkdownRenderer markdown={text} />
+		</div>
 	)
 })
 
@@ -223,6 +235,9 @@ export interface WhiteboardCanvasProps {
 		| React.RefObject<SVGPathElement | null>
 		| undefined
 	readonly viewportGroupRef?: React.RefObject<SVGGElement | null> | undefined
+	readonly mathOverlayLayerRef?:
+		| React.RefObject<HTMLDivElement | null>
+		| undefined
 	readonly containerRef?:
 		| React.RefCallback<HTMLDivElement>
 		| React.RefObject<HTMLDivElement | null>
@@ -254,6 +269,7 @@ export function WhiteboardCanvas({
 	eraserTrailPoints,
 	eraserTrailPathRef,
 	viewportGroupRef,
+	mathOverlayLayerRef,
 	containerRef,
 	canvasContainerRef,
 	textComposerOverlay,
@@ -431,15 +447,7 @@ export function WhiteboardCanvas({
 									transform={textTransform}
 									opacity={effectiveOpacity}
 								>
-									{showMathLabel ? (
-										<WhiteboardMathLabel
-											text={element.text}
-											width={w}
-											height={h}
-											fontSize={element.fontSize}
-											stroke={stroke}
-										/>
-									) : (
+									{showMathLabel ? null : (
 										<text
 											x={0}
 											y={element.fontSize}
@@ -618,6 +626,48 @@ export function WhiteboardCanvas({
 					/>
 				</g>
 			</svg>
+			<div
+				ref={mathOverlayLayerRef}
+				data-slot="whiteboard-math-overlay-layer"
+				style={{
+					transform: `translate(${viewX}px, ${viewY}px) scale(${viewZoom})`,
+					transformOrigin: "0 0"
+				}}
+				className="pointer-events-none absolute inset-0 overflow-visible"
+			>
+				{elements.map((element) => {
+					if (element.type !== "text") {
+						return null
+					}
+					const isDraftText =
+						draftElementId !== undefined &&
+						draftElementId !== null &&
+						element.id === draftElementId
+					if (isDraftText || !hasRenderableMath(element.text)) {
+						return null
+					}
+					const stroke = COLOR_STROKE_CSS[element.stroke]
+					const baseOpacity = element.opacity / 100
+					const effectiveOpacity = erasingIds?.has(element.id)
+						? baseOpacity * 0.32
+						: baseOpacity
+					return (
+						<WhiteboardMathLabel
+							key={element.id}
+							elementId={element.id}
+							text={element.text}
+							x={element.x}
+							y={element.y}
+							width={Math.max(1, element.width)}
+							height={Math.max(1, element.height)}
+							angle={element.angle}
+							fontSize={element.fontSize}
+							stroke={stroke}
+							opacity={effectiveOpacity}
+						/>
+					)
+				})}
+			</div>
 			{textComposerOverlay}
 		</div>
 	)

@@ -1888,6 +1888,87 @@ export function AdminExamBuilder({
 														/>
 													</div>
 
+													<div
+														data-slot="exam-inline-live-preview"
+														className="space-y-2 rounded border border-border bg-background p-3 text-xs"
+													>
+														<p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+															{t.admin.livePreviewLabel}
+														</p>
+														{ExamQuestion.match(questionDraft, {
+															MultipleChoiceQuestion: (mc) => (
+																<div className="grid gap-1.5 sm:grid-cols-2">
+																	{mc.options.map((optText, optIdx) => {
+																		const letter = OPTION_LETTERS[optIdx] ?? "A"
+																		const isCorrect =
+																			mc.correctOptionIndex === optIdx
+																		return (
+																			<div
+																				key={`preview-${mc.questionId}-${optIdx}`}
+																				className={
+																					isCorrect
+																						? "flex items-baseline gap-1.5 rounded-sm border border-primary-border bg-primary/10 px-2 py-1"
+																						: "flex items-baseline gap-1.5 rounded-sm border border-border/60 px-2 py-1"
+																				}
+																			>
+																				<span className="shrink-0 font-bold">
+																					{letter}.
+																				</span>
+																				<div className="min-w-0 flex-1">
+																					<StemMarkdownRenderer
+																						markdown={optText}
+																					/>
+																				</div>
+																			</div>
+																		)
+																	})}
+																</div>
+															),
+															TrueFalseClusterQuestion: (tf) => (
+																<div className="space-y-1">
+																	{tf.statements.map((stmt, stmtIdx) => {
+																		const key = STATEMENT_KEYS[stmtIdx] ?? "a"
+																		return (
+																			<div
+																				key={`preview-${tf.questionId}-${stmtIdx}`}
+																				className="flex items-baseline justify-between gap-2 rounded-sm border border-border/60 px-2 py-1"
+																			>
+																				<div className="flex min-w-0 flex-1 items-baseline gap-1.5">
+																					<span className="shrink-0 font-bold">
+																						{key})
+																					</span>
+																					<div className="min-w-0 flex-1">
+																						<StemMarkdownRenderer
+																							markdown={stmt.textMarkdown}
+																						/>
+																					</div>
+																				</div>
+																				<span className="shrink-0 font-mono text-[10px] font-semibold text-muted-foreground">
+																					{stmt.isTrue
+																						? t.exam.trueButton
+																						: t.exam.falseButton}
+																				</span>
+																			</div>
+																		)
+																	})}
+																</div>
+															),
+															ShortResponseQuestion: () => (
+																<p className="font-mono text-xs text-foreground">
+																	{shortNumericDraft} (±{shortToleranceDraft})
+																</p>
+															)
+														})}
+														{questionDraft.explanationMarkdown.trim().length >
+														0 ? (
+															<div className="border-t border-border/60 pt-2">
+																<StemMarkdownRenderer
+																	markdown={questionDraft.explanationMarkdown}
+																/>
+															</div>
+														) : null}
+													</div>
+
 													<div className="flex flex-wrap justify-end gap-2 pt-1">
 														<Button
 															type="button"

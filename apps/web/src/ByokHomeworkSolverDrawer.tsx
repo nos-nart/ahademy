@@ -129,6 +129,7 @@ import {
 } from "lucide-react"
 import {
 	type ReactNode,
+	useCallback,
 	useEffect,
 	useId,
 	useMemo,
@@ -137,6 +138,7 @@ import {
 } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { InlineMathQuickPicker } from "./shared/InlineMathQuickPicker"
+import { insertSnippetAtInputCursor } from "./shared/input-cursor"
 import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
 import {
 	formatByokMissingKeyError,
@@ -1037,6 +1039,7 @@ interface FollowUpComposerLocalState {
 	readonly dismissedSkillRangeStart: number | null
 	readonly modelPickerOpen: boolean
 	readonly attachMenuOpen: boolean
+	readonly richStemEditorOpen: boolean
 	readonly pickerProvider: ByokProviderKind | null
 	readonly modelSearchQuery: string
 	readonly highlightedModelIndex: number
@@ -1053,6 +1056,7 @@ const INITIAL_FOLLOWUP_COMPOSER_STATE: FollowUpComposerLocalState = {
 	dismissedSkillRangeStart: null,
 	modelPickerOpen: false,
 	attachMenuOpen: false,
+	richStemEditorOpen: false,
 	pickerProvider: null,
 	modelSearchQuery: "",
 	highlightedModelIndex: 0
@@ -1111,17 +1115,25 @@ function ByokFollowUpChatCardBody({
 		dismissedSkillRangeStart,
 		modelPickerOpen,
 		attachMenuOpen,
+		richStemEditorOpen,
 		pickerProvider,
 		modelSearchQuery,
 		highlightedModelIndex
 	} = localState
 	const timelineContainerRef = useRef<HTMLDivElement | null>(null)
 	const followUpInputRef = useRef<HTMLTextAreaElement | null>(null)
+	const mathCaretRafRef = useRef<number | null>(null)
 	const modelSearchInputRef = useRef<HTMLInputElement | null>(null)
 	const providerRailRef = useRef<HTMLDivElement | null>(null)
 	const imageFileInputRef = useRef<HTMLInputElement | null>(null)
 	const exerciseFileInputRef = useRef<HTMLInputElement | null>(null)
 	const suppressNextLineBreakRef = useRef(false)
+	const attachComposerContainer = useCallback((node: HTMLDivElement | null) => {
+		if (node === null && mathCaretRafRef.current !== null) {
+			cancelAnimationFrame(mathCaretRafRef.current)
+			mathCaretRafRef.current = null
+		}
+	}, [])
 
 	const minimapItems = deriveTutorTimelineMinimapItems(followUpMessages)
 	const resolvedActiveMinimapTurnId =
@@ -1664,7 +1676,11 @@ function ByokFollowUpChatCardBody({
 		onGenerateBreakdown !== undefined
 
 	const composerNode = (
-		<div data-slot="tutor-chat-composer" className="relative space-y-1.5">
+		<div
+			ref={attachComposerContainer}
+			data-slot="tutor-chat-composer"
+			className="relative space-y-1.5"
+		>
 			{composerOverlaySlot !== undefined && composerOverlaySlot !== null && (
 				<div className="mb-2">{composerOverlaySlot}</div>
 			)}
@@ -1789,153 +1805,180 @@ function ByokFollowUpChatCardBody({
 						))}
 					</div>
 				)}
-				<textarea
-					ref={followUpInputRef}
-					data-slot="byok-followup-input"
-					role="combobox"
-					aria-autocomplete="list"
-					aria-label={byokMessages.followupTitle}
-					aria-expanded={isSkillMenuOpen}
-					aria-controls={isSkillMenuOpen ? skillMenuId : undefined}
-					aria-activedescendant={activeSkillOptionId}
-					rows={2}
-					value={followUpDraft}
-					onChange={(e) => {
-						const nextDraft = e.target.value
-						const nextTrigger = detectComposerSkillTrigger(nextDraft)
-						setLocalState((prev) => ({
-							...prev,
-							promptHistoryState: {
-								cursorIndex: null,
-								savedLiveDraft: ""
-							},
-							highlightedSkillIndex: 0,
-							dismissedSkillRangeStart:
-								nextTrigger !== null &&
-								nextTrigger.rangeStart === prev.dismissedSkillRangeStart
-									? prev.dismissedSkillRangeStart
-									: null
-						}))
-						onFollowUpDraftChange(nextDraft)
-					}}
-					onBeforeInput={(e) => {
-						const nativeInput = e.nativeEvent as InputEvent
-						if (
-							suppressNextLineBreakRef.current &&
-							(nativeInput.inputType === "insertLineBreak" ||
-								nativeInput.data === "\n" ||
-								nativeInput.data === "\r")
-						) {
-							suppressNextLineBreakRef.current = false
-							e.preventDefault()
-						}
-					}}
-					onKeyUp={() => {
-						suppressNextLineBreakRef.current = false
-					}}
-					onKeyDown={(e) => {
-						suppressNextLineBreakRef.current = false
-						if (isSkillMenuOpen && !e.nativeEvent.isComposing) {
-							if (e.key === "Escape") {
-								e.preventDefault()
-								e.stopPropagation()
+				{richStemEditorOpen ? (
+					<div className="px-2 pt-2 pb-1">
+						<LazyStemMarkdownEditor
+							docId={`byok-followup-${composerUid}`}
+							dataSlot="byok-followup-rich-editor"
+							variant="composer"
+							deferUntilFocus={false}
+							locale={locale}
+							submitOnEnter
+							ariaLabel={byokMessages.followupTitle}
+							placeholder={byokMessages.followupPlaceholder}
+							value={followUpDraft}
+							onChange={(nextDraft) => {
+								onFollowUpDraftChange(nextDraft)
+							}}
+							onSubmit={() => {
+								if (!isSendingFollowUp) {
+									triggerSendFollowUp()
+								}
+							}}
+						/>
+					</div>
+				) : (
+					<>
+						<textarea
+							ref={followUpInputRef}
+							data-slot="byok-followup-input"
+							role="combobox"
+							aria-autocomplete="list"
+							aria-label={byokMessages.followupTitle}
+							aria-expanded={isSkillMenuOpen}
+							aria-controls={isSkillMenuOpen ? skillMenuId : undefined}
+							aria-activedescendant={activeSkillOptionId}
+							rows={2}
+							value={followUpDraft}
+							onChange={(e) => {
+								const nextDraft = e.target.value
+								const nextTrigger = detectComposerSkillTrigger(nextDraft)
 								setLocalState((prev) => ({
 									...prev,
-									dismissedSkillRangeStart: activeSkillTrigger.rangeStart
+									promptHistoryState: {
+										cursorIndex: null,
+										savedLiveDraft: ""
+									},
+									highlightedSkillIndex: 0,
+									dismissedSkillRangeStart:
+										nextTrigger !== null &&
+										nextTrigger.rangeStart === prev.dismissedSkillRangeStart
+											? prev.dismissedSkillRangeStart
+											: null
 								}))
-								return
-							}
-							if (e.key === "ArrowDown") {
-								e.preventDefault()
-								setLocalState((prev) => ({
-									...prev,
-									highlightedSkillIndex:
-										(clampedSkillIndex + 1) % matchingSkills.length
-								}))
-								return
-							}
-							if (e.key === "ArrowUp") {
-								e.preventDefault()
-								setLocalState((prev) => ({
-									...prev,
-									highlightedSkillIndex:
-										(clampedSkillIndex - 1 + matchingSkills.length) %
-										matchingSkills.length
-								}))
-								return
-							}
-							if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
-								const chosenSkill =
-									matchingSkills[clampedSkillIndex] ?? matchingSkills[0]
-								if (chosenSkill !== undefined) {
-									if (e.key === "Enter") {
-										suppressNextLineBreakRef.current = true
-									}
+								onFollowUpDraftChange(nextDraft)
+							}}
+							onBeforeInput={(e) => {
+								const nativeInput = e.nativeEvent as InputEvent
+								if (
+									suppressNextLineBreakRef.current &&
+									(nativeInput.inputType === "insertLineBreak" ||
+										nativeInput.data === "\n" ||
+										nativeInput.data === "\r")
+								) {
+									suppressNextLineBreakRef.current = false
 									e.preventDefault()
-									handlePickSkill(chosenSkill)
+								}
+							}}
+							onKeyUp={() => {
+								suppressNextLineBreakRef.current = false
+							}}
+							onKeyDown={(e) => {
+								suppressNextLineBreakRef.current = false
+								if (isSkillMenuOpen && !e.nativeEvent.isComposing) {
+									if (e.key === "Escape") {
+										e.preventDefault()
+										e.stopPropagation()
+										setLocalState((prev) => ({
+											...prev,
+											dismissedSkillRangeStart: activeSkillTrigger.rangeStart
+										}))
+										return
+									}
+									if (e.key === "ArrowDown") {
+										e.preventDefault()
+										setLocalState((prev) => ({
+											...prev,
+											highlightedSkillIndex:
+												(clampedSkillIndex + 1) % matchingSkills.length
+										}))
+										return
+									}
+									if (e.key === "ArrowUp") {
+										e.preventDefault()
+										setLocalState((prev) => ({
+											...prev,
+											highlightedSkillIndex:
+												(clampedSkillIndex - 1 + matchingSkills.length) %
+												matchingSkills.length
+										}))
+										return
+									}
+									if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+										const chosenSkill =
+											matchingSkills[clampedSkillIndex] ?? matchingSkills[0]
+										if (chosenSkill !== undefined) {
+											if (e.key === "Enter") {
+												suppressNextLineBreakRef.current = true
+											}
+											e.preventDefault()
+											handlePickSkill(chosenSkill)
+											return
+										}
+									}
+								}
+								const shortcutIdx = resolveSuggestionShortcutIndex(e, false)
+								if (shortcutIdx !== null && !isSendingFollowUp) {
+									const chosen = suggestedFollowUps[shortcutIdx]
+									if (chosen !== undefined) {
+										e.preventDefault()
+										e.stopPropagation()
+										triggerSendFollowUp(chosen)
+										return
+									}
+								}
+								if (
+									e.key === "Enter" &&
+									!e.shiftKey &&
+									!e.nativeEvent.isComposing
+								) {
+									suppressNextLineBreakRef.current = true
+									e.preventDefault()
+									if (!isSendingFollowUp) {
+										triggerSendFollowUp()
+									}
 									return
 								}
-							}
-						}
-						const shortcutIdx = resolveSuggestionShortcutIndex(e, false)
-						if (shortcutIdx !== null && !isSendingFollowUp) {
-							const chosen = suggestedFollowUps[shortcutIdx]
-							if (chosen !== undefined) {
-								e.preventDefault()
-								e.stopPropagation()
-								triggerSendFollowUp(chosen)
-								return
-							}
-						}
-						if (
-							e.key === "Enter" &&
-							!e.shiftKey &&
-							!e.nativeEvent.isComposing
-						) {
-							suppressNextLineBreakRef.current = true
-							e.preventDefault()
-							if (!isSendingFollowUp) {
-								triggerSendFollowUp()
-							}
-							return
-						}
-						if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-							const selStart = e.currentTarget.selectionStart ?? 0
-							const selEnd = e.currentTarget.selectionEnd ?? followUpDraft.length
-							const isOnBoundaryLine =
-								e.key === "ArrowUp"
-									? !followUpDraft.slice(0, selStart).includes("\n")
-									: !followUpDraft.slice(selEnd).includes("\n")
-							if (!isOnBoundaryLine) {
-								return
-							}
-							const stepped = stepTutorPromptHistory({
-								followUpMessages,
-								currentDraft: followUpDraft,
-								state: promptHistoryState,
-								direction: e.key === "ArrowUp" ? "up" : "down"
-							})
-							if (stepped !== null) {
-								e.preventDefault()
-								setLocalState((prev) => ({
-									...prev,
-									promptHistoryState: stepped.nextState
-								}))
-								onFollowUpDraftChange(stepped.nextDraft)
-							}
-						}
-					}}
-					placeholder={byokMessages.followupPlaceholder}
-					className="block max-h-40 min-h-[4.25rem] w-full resize-none bg-transparent px-3.5 pt-3 pb-1.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
-				/>
+								if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+									const selStart = e.currentTarget.selectionStart ?? 0
+									const selEnd =
+										e.currentTarget.selectionEnd ?? followUpDraft.length
+									const isOnBoundaryLine =
+										e.key === "ArrowUp"
+											? !followUpDraft.slice(0, selStart).includes("\n")
+											: !followUpDraft.slice(selEnd).includes("\n")
+									if (!isOnBoundaryLine) {
+										return
+									}
+									const stepped = stepTutorPromptHistory({
+										followUpMessages,
+										currentDraft: followUpDraft,
+										state: promptHistoryState,
+										direction: e.key === "ArrowUp" ? "up" : "down"
+									})
+									if (stepped !== null) {
+										e.preventDefault()
+										setLocalState((prev) => ({
+											...prev,
+											promptHistoryState: stepped.nextState
+										}))
+										onFollowUpDraftChange(stepped.nextDraft)
+									}
+								}
+							}}
+							placeholder={byokMessages.followupPlaceholder}
+							className="block max-h-40 min-h-[4.25rem] w-full resize-none bg-transparent px-3.5 pt-3 pb-1.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
+						/>
 
-				{hasRenderableMath(followUpDraft) && (
-					<div
-						data-slot="composer-live-math-preview"
-						className="mx-3 mb-1.5 rounded-sm border border-primary-border/40 bg-primary/5 px-2.5 py-1.5 text-xs text-foreground"
-					>
-						<StemMarkdownRenderer markdown={followUpDraft} />
-					</div>
+						{hasRenderableMath(followUpDraft) && (
+							<div
+								data-slot="composer-live-math-preview"
+								className="mx-3 mb-1.5 rounded-sm border border-primary-border/40 bg-primary/5 px-2.5 py-1.5 text-xs text-foreground"
+							>
+								<StemMarkdownRenderer markdown={followUpDraft} />
+							</div>
+						)}
+					</>
 				)}
 
 				<div
@@ -1943,30 +1986,39 @@ function ByokFollowUpChatCardBody({
 					className="flex items-center justify-between gap-2 px-3 pt-1 pb-2.5"
 				>
 					<div className="flex min-w-0 items-center gap-1.5">
-						<InlineMathQuickPicker
-							dataSlot="composer-math-palette-trigger"
-							side="top"
-							onInsertLatex={(snippet) => {
-								const el = followUpInputRef.current
-								const start = el?.selectionStart ?? followUpDraft.length
-								const end = el?.selectionEnd ?? followUpDraft.length
-								const before = followUpDraft.slice(0, start)
-								const after = followUpDraft.slice(end)
-								const spacer =
-									before.length > 0 && !before.endsWith(" ") ? " " : ""
-								const nextDraft = `${before}${spacer}${snippet}${after}`
-								onFollowUpDraftChange(nextDraft)
-								requestAnimationFrame(() => {
-									const target = followUpInputRef.current
-									if (target !== null) {
-										const nextCursor =
-											start + spacer.length + snippet.length
-										target.focus()
-										target.setSelectionRange(nextCursor, nextCursor)
-									}
-								})
-							}}
-						/>
+						{!richStemEditorOpen ? (
+							<InlineMathQuickPicker
+								dataSlot="composer-math-palette-trigger"
+								side="top"
+								onInsertLatex={(snippet) => {
+									insertSnippetAtInputCursor(
+										followUpInputRef,
+										mathCaretRafRef,
+										followUpDraft,
+										snippet,
+										onFollowUpDraftChange
+									)
+								}}
+							/>
+						) : null}
+						<Button
+							type="button"
+							size="xs"
+							variant={richStemEditorOpen ? "default" : "ghost"}
+							data-slot="composer-rich-stem-toggle"
+							aria-pressed={richStemEditorOpen}
+							aria-label={MESSAGES[locale].editor.insertMathAria}
+							title={MESSAGES[locale].editor.insertMathAria}
+							className="h-9 min-w-9 sm:h-8 px-2 font-mono text-[11px]"
+							onClick={() =>
+								setLocalState((prev) => ({
+									...prev,
+									richStemEditorOpen: !prev.richStemEditorOpen
+								}))
+							}
+						>
+							LaTeX
+						</Button>
 						{hasAttachMenuActions && (
 							<Popover.Root
 								open={attachMenuOpen}

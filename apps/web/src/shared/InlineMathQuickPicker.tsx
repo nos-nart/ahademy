@@ -118,7 +118,7 @@ export function InlineMathQuickPicker({
 				data-slot={dataSlot}
 				aria-label={t.editor.insertMathAria}
 				title={t.editor.insertMathAria}
-				className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded border-2 border-transparent px-2 font-serif text-xs font-semibold italic text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-accent-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border data-popup-open:border-primary-border data-popup-open:bg-background data-popup-open:text-foreground"
+				className="inline-flex h-9 min-w-9 sm:h-8 shrink-0 items-center justify-center gap-1 rounded border-2 border-transparent px-2.5 sm:px-2 font-serif text-xs font-semibold italic text-muted-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-accent-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-border data-popup-open:border-primary-border data-popup-open:bg-background data-popup-open:text-foreground"
 			>
 				<span>{buttonLabel ?? "fx"}</span>
 			</Popover.Trigger>

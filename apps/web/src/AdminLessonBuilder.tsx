@@ -217,6 +217,25 @@ const INITIAL_DRAFT_EXERCISE_FORM: DraftExerciseFormState = {
 const EXERCISE_OPTION_LETTERS = ["A", "B", "C", "D"] as const
 const EXERCISE_STATEMENT_LETTERS = ["a", "b", "c", "d"] as const
 
+function stripOuterMathDelimiters(raw: string): string {
+	const trimmed = raw.trim()
+	if (
+		trimmed.startsWith("$$") &&
+		trimmed.endsWith("$$") &&
+		trimmed.length >= 4
+	) {
+		return trimmed.slice(2, -2).trim()
+	}
+	if (
+		trimmed.startsWith("$") &&
+		trimmed.endsWith("$") &&
+		trimmed.length >= 2
+	) {
+		return trimmed.slice(1, -1).trim()
+	}
+	return trimmed
+}
+
 export interface AdminLessonBuilderProps {
 	readonly packs: ReadonlyArray<ConceptPack>
 	readonly isLoading?: boolean | undefined
@@ -399,16 +418,6 @@ export function AdminLessonBuilder({
 		) {
 			return
 		}
-function stripOuterMathDelimiters(raw: string): string {
-	const trimmed = raw.trim()
-	if (trimmed.startsWith("$$") && trimmed.endsWith("$$") && trimmed.length >= 4) {
-		return trimmed.slice(2, -2).trim()
-	}
-	if (trimmed.startsWith("$") && trimmed.endsWith("$") && trimmed.length >= 2) {
-		return trimmed.slice(1, -1).trim()
-	}
-	return trimmed
-}
 
 		const existingExercises = activeProblemType.practiceExercises ?? []
 		const exNum = existingExercises.length + 1
@@ -1194,7 +1203,6 @@ function stripOuterMathDelimiters(raw: string): string {
 								docId={`admin-article-${draftPack.conceptId}`}
 								variant="document"
 								enableSplitPreview
-								defaultSplitPreview
 								previewMode="comark"
 								ariaLabel="Bài viết phân tích chuyên sâu Markdown"
 								locale={locale}

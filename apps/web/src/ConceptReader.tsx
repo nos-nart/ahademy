@@ -1012,13 +1012,20 @@ function ConceptReaderBody({
 									))}
 								</div>
 							</div>
-							<CardDescription data-slot="problem-recognition-signals">
+							<CardDescription
+								data-slot="problem-recognition-signals"
+								className="flex flex-wrap items-baseline gap-1"
+							>
 								<span className="font-semibold text-foreground">
 									{locale === "en"
 										? "Recognition signals: "
 										: "Dấu hiệu nhận biết dạng bài: "}
 								</span>
-								{activeProblemType.recognitionSignals}
+								<span className="inline-block">
+									<StemMarkdownRenderer
+										markdown={activeProblemType.recognitionSignals}
+									/>
+								</span>
 							</CardDescription>
 						</CardHeader>
 						<CardContent className="space-y-4">
