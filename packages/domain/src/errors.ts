@@ -151,3 +151,23 @@ export class ScheduleSyncError extends Schema.TaggedError<ScheduleSyncError>()(
 	}
 ) {}
 
+export const ExamArchiveFormat = Schema.Literals(["pdf", "docx"])
+export type ExamArchiveFormat = typeof ExamArchiveFormat.Type
+
+export const ExamParseErrorReason = Schema.Literals([
+	"INVALID_ARCHIVE",
+	"MISSING_DOCUMENT_XML",
+	"DECOMPRESSION_FAILED",
+	"NO_QUESTIONS_FOUND"
+])
+export type ExamParseErrorReason = typeof ExamParseErrorReason.Type
+
+export class ExamParseError extends Schema.TaggedError<ExamParseError>()(
+	"ExamParseError",
+	{
+		format: ExamArchiveFormat,
+		reason: ExamParseErrorReason,
+		message: Schema.String
+	}
+) {}
+

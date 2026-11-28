@@ -1,5 +1,8 @@
+import { Effect } from "effect"
 import type { EducationStage, Subject } from "./curriculum"
 import { computeDeterministicExamId } from "./docx-exam-parser"
+import { ExamParseError } from "./errors"
+import { inflateCompressedBytes } from "./exam-decompression"
 import { ExamId, QuestionId } from "./ids"
 import type {
 	ExamQuestion,
@@ -65,27 +68,6 @@ function uint8ToLatin1(bytes: Uint8Array): string {
 		out += String.fromCharCode(...slice)
 	}
 	return out
-}
-
-async function inflateZlibBytes(compressed: Uint8Array): Promise<Uint8Array | null> {
-	if (typeof DecompressionStream !== "undefined") {
-		for (const format of ["deflate", "deflate-raw"] as const) {
-			try {
-				const stream = new DecompressionStream(format)
-				const writer = stream.writable.getWriter()
-				const copy = new Uint8Array(compressed.byteLength)
-				copy.set(compressed)
-				const writePromise = writer.write(copy).then(() => writer.close())
-				const response = new Response(stream.readable)
-				const buffer = await response.arrayBuffer()
-				await writePromise
-				return new Uint8Array(buffer)
-			} catch {
-				// Try next format
-			}
-		}
-	}
-	return null
 }
 
 export function formatPdfCropPlaceholder(crop: PdfFigureCropBox): string {
@@ -181,9 +163,17 @@ interface ParsedPdfObject {
 	readonly inflated: Uint8Array | null
 }
 
-export async function extractPdfDecodedText(bytes: Uint8Array): Promise<string> {
+interface RawPdfObjectDescriptor {
+	readonly id: number
+	readonly body: string
+	readonly flateSlice: Uint8Array | null
+}
+
+export const extractPdfDecodedText = Effect.fn(
+	"PdfExamParser.extractPdfDecodedText"
+)(function* (bytes: Uint8Array) {
 	const raw = uint8ToLatin1(bytes)
-	const objects = new Map<number, ParsedPdfObject>()
+	const descriptors: Array<RawPdfObjectDescriptor> = []
 
 	for (const match of raw.matchAll(/(\d+)\s+0\s+obj\b/g)) {
 		const id = Number(match[1])
@@ -194,7 +184,7 @@ export async function extractPdfDecodedText(bytes: Uint8Array): Promise<string> 
 		}
 		const body = raw.slice(start, end)
 		const streamIdx = body.indexOf("stream")
-		let inflated: Uint8Array | null = null
+		let flateSlice: Uint8Array | null = null
 		if (streamIdx !== -1 && /\/Filter\s*\/FlateDecode\b/.test(body)) {
 			const afterStream = start + streamIdx + 6
 			const startOffset =
@@ -212,10 +202,92 @@ export async function extractPdfDecodedText(bytes: Uint8Array): Promise<string> 
 				) {
 					actualEnd -= 1
 				}
-				inflated = await inflateZlibBytes(bytes.subarray(startOffset, actualEnd))
+				flateSlice = bytes.subarray(startOffset, actualEnd)
 			}
 		}
-		objects.set(id, { body, inflated })
+		descriptors.push({ id, body, flateSlice })
+	}
+
+	const resolvedObjects = yield* Effect.forEach(
+		descriptors,
+		(
+			descriptor
+		): Effect.Effect<{
+			readonly id: number
+			readonly body: string
+			readonly inflated: Uint8Array | null
+			readonly hadFlateStream: boolean
+			readonly decompressionError: ExamParseError | undefined
+		}> => {
+			if (descriptor.flateSlice === null) {
+				return Effect.succeed({
+					id: descriptor.id,
+					body: descriptor.body,
+					inflated: null,
+					hadFlateStream: false,
+					decompressionError: undefined
+				})
+			}
+			return Effect.result(
+				inflateCompressedBytes(descriptor.flateSlice, "pdf", [
+					"deflate",
+					"deflate-raw"
+				])
+			).pipe(
+				Effect.map((res) =>
+					res._tag === "Success"
+						? {
+								id: descriptor.id,
+								body: descriptor.body,
+								inflated: res.success,
+								hadFlateStream: true,
+								decompressionError: undefined
+							}
+						: {
+								id: descriptor.id,
+								body: descriptor.body,
+								inflated: null,
+								hadFlateStream: true,
+								decompressionError: res.failure
+							}
+				)
+			)
+		},
+		{ concurrency: 4 }
+	)
+
+	let flateAttemptCount = 0
+	let flateSuccessCount = 0
+	let firstDecompressionError: ExamParseError | undefined
+	for (const resolved of resolvedObjects) {
+		if (!resolved.hadFlateStream) {
+			continue
+		}
+		flateAttemptCount += 1
+		if (resolved.inflated !== null) {
+			flateSuccessCount += 1
+		} else if (
+			firstDecompressionError === undefined &&
+			resolved.decompressionError !== undefined
+		) {
+			firstDecompressionError = resolved.decompressionError
+		}
+	}
+
+	if (
+		flateAttemptCount > 0 &&
+		flateSuccessCount === 0 &&
+		firstDecompressionError !== undefined
+	) {
+		return yield* firstDecompressionError
+	}
+
+	const objects = new Map<number, ParsedPdfObject>()
+	for (const resolved of resolvedObjects) {
+		objects.set(resolved.id, {
+			body: resolved.body,
+			inflated: resolved.inflated
+		})
 	}
 
 	for (const [, obj] of Array.from(objects.entries())) {
@@ -426,7 +498,7 @@ export async function extractPdfDecodedText(bytes: Uint8Array): Promise<string> 
 	}
 
 	return pageTexts.join("\n\n")
-}
+})
 
 interface ParsedSolutionKey {
 	readonly hasAnswerKey: boolean
@@ -1075,7 +1147,9 @@ export function resizeExamQuestionSections(
 	}
 }
 
-function assertValidPdfArchiveBytes(bytes: Uint8Array): void {
+function validatePdfArchiveBytes(
+	bytes: Uint8Array
+): Effect.Effect<void, ExamParseError> {
 	const headerPreview = uint8ToLatin1(
 		bytes.subarray(0, Math.min(bytes.length, 1024))
 	)
@@ -1086,26 +1160,34 @@ function assertValidPdfArchiveBytes(bytes: Uint8Array): void {
 		!/%PDF-\d+\.\d+/.test(headerPreview) ||
 		!trailerPreview.includes("%%EOF")
 	) {
-		throw new Error(
-			"Tệp tải lên không phải định dạng PDF hợp lệ (thiếu tiêu đề %PDF- hoặc dấu kết thúc %%EOF)."
+		return Effect.fail(
+			new ExamParseError({
+				format: "pdf",
+				reason: "INVALID_ARCHIVE",
+				message:
+					"Tệp tải lên không phải định dạng PDF hợp lệ (thiếu tiêu đề %PDF- hoặc dấu kết thúc %%EOF)."
+			})
 		)
 	}
+	return Effect.void
 }
 
-export async function parsePdfExamArchive(
-	bytes: Uint8Array,
-	options?: ParsePdfExamOptions
-): Promise<MockExam> {
-	assertValidPdfArchiveBytes(bytes)
+export const parsePdfExamArchive = Effect.fn(
+	"PdfExamParser.parsePdfExamArchive"
+)(function* (bytes: Uint8Array, options?: ParsePdfExamOptions) {
+	yield* validatePdfArchiveBytes(bytes)
 
 	const embeddedImages = extractPdfEmbeddedImages(bytes)
-	const decodedText = await extractPdfDecodedText(bytes)
+	const decodedText = yield* extractPdfDecodedText(bytes)
 	const solutionKey = parsePdfSolutionKey(decodedText)
 
 	if (options?.sectionCounts === undefined && !solutionKey.hasAnswerKey) {
-		throw new Error(
-			"Tệp PDF không đúng định dạng đề thi THPT (không tìm thấy cấu trúc Phần I/II/III và câu hỏi hợp lệ)."
-		)
+		return yield* new ExamParseError({
+			format: "pdf",
+			reason: "NO_QUESTIONS_FOUND",
+			message:
+				"Tệp PDF không đúng định dạng đề thi THPT (không tìm thấy cấu trúc Phần I/II/III và câu hỏi hợp lệ)."
+		})
 	}
 
 	const isBacNinhMath1002 =
@@ -1167,5 +1249,5 @@ export async function parsePdfExamArchive(
 		version: options?.version ?? 1,
 		hasOfficialAnswerKey,
 		...(pageImages.length > 0 ? { pageImages } : {})
-	}
-}
+	} satisfies MockExam
+})

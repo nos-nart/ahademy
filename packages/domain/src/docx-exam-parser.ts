@@ -1,4 +1,7 @@
+import { Effect } from "effect";
 import type { EducationStage, Subject } from "./curriculum";
+import { ExamParseError } from "./errors";
+import { inflateCompressedBytes } from "./exam-decompression";
 import { normalizeShortResponseNumber } from "./exam-scoring";
 import { ExamId, QuestionId } from "./ids";
 import type {
@@ -65,44 +68,15 @@ function uint8ArrayToBase64(bytes: Uint8Array): string {
 	return btoa(binary);
 }
 
-async function inflateRawBytes(compressed: Uint8Array): Promise<Uint8Array> {
-	const stream = new DecompressionStream("deflate-raw");
-	const writer = stream.writable.getWriter();
-	const copy = new Uint8Array(compressed.byteLength);
-	copy.set(compressed);
-	const writePromise = writer
-		.write(copy)
-		.then(() => writer.close())
-		.catch(() => undefined);
-
-	const reader = stream.readable.getReader();
-	const chunks: Array<Uint8Array> = [];
-	let totalLength = 0;
-	while (true) {
-		const { done, value } = await reader.read();
-		if (done) {
-			break;
-		}
-		if (value !== undefined) {
-			chunks.push(value);
-			totalLength += value.byteLength;
-		}
-	}
-	await writePromise;
-
-	const result = new Uint8Array(totalLength);
-	let offset = 0;
-	for (const chunk of chunks) {
-		result.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	return result;
+interface ZipEntryDescriptor {
+	readonly fileName: string;
+	readonly compressionMethod: 0 | 8;
+	readonly rawSlice: Uint8Array;
 }
 
-async function unzipArchive(
+const unzipArchive = Effect.fn("DocxExamParser.unzipArchive")(function* (
 	archiveBytes: Uint8Array,
-): Promise<Map<string, Uint8Array>> {
-	const entries = new Map<string, Uint8Array>();
+) {
 	let eocdOffset = -1;
 	const minEocdOffset = Math.max(0, archiveBytes.length - 65557);
 	for (let i = archiveBytes.length - 22; i >= minEocdOffset; i -= 1) {
@@ -112,12 +86,17 @@ async function unzipArchive(
 		}
 	}
 	if (eocdOffset === -1) {
-		throw new Error("Tệp .docx không phải là kho lưu trữ ZIP hợp lệ.");
+		return yield* new ExamParseError({
+			format: "docx",
+			reason: "INVALID_ARCHIVE",
+			message: "Tệp .docx không phải là kho lưu trữ ZIP hợp lệ.",
+		});
 	}
 
 	const totalEntries = readUint16LE(archiveBytes, eocdOffset + 10);
 	const centralDirOffset = readUint32LE(archiveBytes, eocdOffset + 16);
 	let ptr = centralDirOffset;
+	const descriptors: Array<ZipEntryDescriptor> = [];
 
 	for (let idx = 0; idx < totalEntries; idx += 1) {
 		if (readUint32LE(archiveBytes, ptr) !== 0x02014b50) {
@@ -148,15 +127,24 @@ async function unzipArchive(
 			dataStart + compressedSize,
 		);
 
-		if (compressionMethod === 0) {
-			entries.set(fileName, rawSlice);
-		} else if (compressionMethod === 8) {
-			entries.set(fileName, await inflateRawBytes(rawSlice));
+		if (compressionMethod === 0 || compressionMethod === 8) {
+			descriptors.push({ fileName, compressionMethod, rawSlice });
 		}
 	}
 
-	return entries;
-}
+	const inflatedEntries = yield* Effect.forEach(
+		descriptors,
+		(descriptor) =>
+			descriptor.compressionMethod === 8
+				? inflateCompressedBytes(descriptor.rawSlice, "docx", [
+						"deflate-raw",
+					]).pipe(Effect.map((bytes) => [descriptor.fileName, bytes] as const))
+				: Effect.succeed([descriptor.fileName, descriptor.rawSlice] as const),
+		{ concurrency: 4 },
+	);
+
+	return new Map<string, Uint8Array>(inflatedEntries);
+});
 
 function findAsciiSequence(
 	haystack: Uint8Array,
@@ -994,15 +982,20 @@ function letterToOptionIndex(letter: "A" | "B" | "C" | "D"): 0 | 1 | 2 | 3 {
 	}
 }
 
-export async function parseDocxMockExam(
-	bytes: Uint8Array,
-	options?: ParseDocxMockExamOptions,
-): Promise<DocxParsedExamResult> {
-	const zipEntries = await unzipArchive(bytes);
-	const documentXmlBytes = zipEntries.get("word/document.xml");
-	if (documentXmlBytes === undefined) {
-		throw new Error("Tệp .docx thiếu thành phần word/document.xml.");
-	}
+export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
+	function* (
+		bytes: Uint8Array,
+		options?: ParseDocxMockExamOptions,
+	) {
+		const zipEntries = yield* unzipArchive(bytes);
+		const documentXmlBytes = zipEntries.get("word/document.xml");
+		if (documentXmlBytes === undefined) {
+			return yield* new ExamParseError({
+				format: "docx",
+				reason: "MISSING_DOCUMENT_XML",
+				message: "Tệp .docx thiếu thành phần word/document.xml.",
+			});
+		}
 	const documentXml = UTF8_DECODER.decode(documentXmlBytes);
 
 	const relsXmlBytes = zipEntries.get("word/_rels/document.xml.rels");
@@ -1482,9 +1475,12 @@ export async function parseDocxMockExam(
 	}
 
 	if (questions.length === 0) {
-		throw new Error(
-			"Tệp .docx không đúng định dạng đề thi THPT (không tìm thấy cấu trúc Phần I/II/III và câu hỏi hợp lệ).",
-		);
+		return yield* new ExamParseError({
+			format: "docx",
+			reason: "NO_QUESTIONS_FOUND",
+			message:
+				"Tệp .docx không đúng định dạng đề thi THPT (không tìm thấy cấu trúc Phần I/II/III và câu hỏi hợp lệ).",
+		});
 	}
 
 	const joinedHeader = headerLines.join(" | ");
@@ -1533,5 +1529,5 @@ export async function parseDocxMockExam(
 		images: extractedImages,
 		equationCount,
 		hasCompleteAnswerKey,
-	};
-}
+	} satisfies DocxParsedExamResult;
+});

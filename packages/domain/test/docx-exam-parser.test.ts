@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
+import { Effect } from "effect";
 import { formatSubjectPaperHeader } from "../src/curriculum";
 import {
 	applyAnswerKeyToExam,
@@ -21,12 +22,15 @@ const FIXTURE_PATH = path.resolve(
 );
 
 describe("parseDocxMockExam", () => {
-	it("parses all 28 questions, 9 PNG figures, 145 MathType equations, answer keys, and teacher explanations from the Bac Ninh Physics 2026 .docx fixture", async () => {
-		const bytes = new Uint8Array(fs.readFileSync(FIXTURE_PATH));
-		const result = await parseDocxMockExam(bytes, {
-			examId: "exam-vat-li-bac-ninh-0207",
-			subject: "physics",
-		});
+	it.effect(
+		"parses all 28 questions, 9 PNG figures, 145 MathType equations, answer keys, and teacher explanations from the Bac Ninh Physics 2026 .docx fixture",
+		() =>
+			Effect.gen(function* () {
+				const bytes = new Uint8Array(fs.readFileSync(FIXTURE_PATH));
+				const result = yield* parseDocxMockExam(bytes, {
+					examId: "exam-vat-li-bac-ninh-0207",
+					subject: "physics",
+				});
 
 		expect(result.images).toHaveLength(9);
 		expect(result.equationCount).toBe(145);
@@ -109,12 +113,16 @@ describe("parseDocxMockExam", () => {
 		expect(sr6?.explanationMarkdown).toContain("P_{min}=\\dfrac{24}{40}=0,6");
 		expect(result.hasCompleteAnswerKey).toBe(true);
 		expect(result.exam.title).toContain("Mã đề 0207");
-	});
+			}),
+	);
 
-	it("generates a deterministic ExamId from exam content and supports applying admin answer keys for student grading", async () => {
-		const bytes = new Uint8Array(fs.readFileSync(FIXTURE_PATH));
-		const firstParse = await parseDocxMockExam(bytes);
-		const secondParse = await parseDocxMockExam(bytes);
+	it.effect(
+		"generates a deterministic ExamId from exam content and supports applying admin answer keys for student grading",
+		() =>
+			Effect.gen(function* () {
+				const bytes = new Uint8Array(fs.readFileSync(FIXTURE_PATH));
+				const firstParse = yield* parseDocxMockExam(bytes);
+				const secondParse = yield* parseDocxMockExam(bytes);
 
 		expect(firstParse.exam.examId).toBe(secondParse.exam.examId);
 		expect(firstParse.exam.examId).toMatch(/^exam-physics-[0-9a-f]{8}$/);
@@ -182,7 +190,8 @@ describe("parseDocxMockExam", () => {
 		]);
 		expect(scoreSummary.correctQuestionCount).toBe(1);
 		expect(scoreSummary.totalScore).toBe(0.25);
-	});
+			}),
+	);
 
 	it("decodes MTEF v5 fence templates, superscripts, and Unicode minus signs as well as Word OMML <m:oMath> into f(x)=2x^{3}-18x^{2}+48x+3", () => {
 		const mtefStream = new Uint8Array([
@@ -353,10 +362,29 @@ describe("parseDocxMockExam", () => {
 		expect(keyWithUnitsAndHex.part3.has(3)).toBe(false);
 	});
 
-	it("rejects non-ZIP bytes when importing a .docx exam archive", async () => {
-		const invalidBytes = new TextEncoder().encode("not a zip archive");
-		await expect(parseDocxMockExam(invalidBytes)).rejects.toThrow(
-			/không phải là kho lưu trữ ZIP hợp lệ/i,
-		);
-	});
+	it.effect(
+		"fails with typed ExamParseError for non-ZIP bytes and ZIP archives missing word/document.xml",
+		() =>
+			Effect.gen(function* () {
+				const invalidBytes = new TextEncoder().encode("not a zip archive");
+				const invalidError = yield* Effect.flip(
+					parseDocxMockExam(invalidBytes),
+				);
+				expect(invalidError._tag).toBe("ExamParseError");
+				expect(invalidError.format).toBe("docx");
+				expect(invalidError.reason).toBe("INVALID_ARCHIVE");
+
+				const emptyZipBytes = new Uint8Array(22);
+				emptyZipBytes[0] = 0x50;
+				emptyZipBytes[1] = 0x4b;
+				emptyZipBytes[2] = 0x05;
+				emptyZipBytes[3] = 0x06;
+				const missingDocError = yield* Effect.flip(
+					parseDocxMockExam(emptyZipBytes),
+				);
+				expect(missingDocError._tag).toBe("ExamParseError");
+				expect(missingDocError.format).toBe("docx");
+				expect(missingDocError.reason).toBe("MISSING_DOCUMENT_XML");
+			}),
+	);
 });
