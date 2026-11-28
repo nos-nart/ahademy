@@ -274,17 +274,17 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		).toThrow(/Failed to patch @tanstack\/redact server escape module/)
 	})
 
-	it("exports the 26-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
+	it("exports the 27-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
 		expect(ahademyOxlintPlugin.meta.name).toBe(AHADEMY_OXLINT_PLUGIN_NAME)
-		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(26)
-		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(26)
+		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(27)
+		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(27)
 		for (const entry of AHADEMY_OXLINT_RULE_CATALOG) {
 			expect(ahademyOxlintPlugin.rules[entry.name]).toBeDefined()
 			expect(ahademyOxlintPlugin.rules[entry.name].create).toBeInstanceOf(
 				Function
 			)
 		}
-		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(22)
+		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(23)
 		expect(AHADEMY_OXLINT_OVERRIDES).toHaveLength(2)
 		expect(AHADEMY_OXLINT_OVERRIDES[0]?.files).toContain("apps/server/src/**/*.ts")
 		expect(AHADEMY_OXLINT_OVERRIDES[1]?.files).toContain("packages/*/src/**/*.ts")

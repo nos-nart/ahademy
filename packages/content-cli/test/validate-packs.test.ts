@@ -252,7 +252,7 @@ describe("Offline content-cli seed pack validator", () => {
 		})
 	)
 
-	it("keeps messages/vi.json and messages/en.json key sets in exact 1:1 parity", () => {
+	it("keeps messages/vi.json and messages/en.json key sets and Paraglide {param} placeholders in exact 1:1 parity without raw LaTeX braces", () => {
 		const repoRoot = resolve(import.meta.dirname, "../../..")
 		const viMessages = JSON.parse(
 			readFileSync(resolve(repoRoot, "messages/vi.json"), "utf8")
@@ -260,6 +260,37 @@ describe("Offline content-cli seed pack validator", () => {
 		const enMessages = JSON.parse(
 			readFileSync(resolve(repoRoot, "messages/en.json"), "utf8")
 		) as Record<string, unknown>
-		expect(Object.keys(viMessages).sort()).toEqual(Object.keys(enMessages).sort())
+		const viKeys = Object.keys(viMessages).sort()
+		const enKeys = Object.keys(enMessages).sort()
+		expect(viKeys).toEqual(enKeys)
+
+		const extractPlaceholders = (raw: string): ReadonlyArray<string> => {
+			const matches = raw.match(/\{[A-Za-z0-9_]+\}/g) ?? []
+			return Array.from(new Set(matches)).sort()
+		}
+
+		const latexBracePattern = /\\[A-Za-z]+\{[^}]*\}/
+		for (const key of viKeys) {
+			if (key === "$schema") {
+				continue
+			}
+			const viVal = viMessages[key]
+			const enVal = enMessages[key]
+			if (typeof viVal !== "string" || typeof enVal !== "string") {
+				continue
+			}
+			expect(
+				latexBracePattern.test(viVal),
+				`messages/vi.json["${key}"] contains unescaped LaTeX braces that Paraglide parses as interpolation params`
+			).toBe(false)
+			expect(
+				latexBracePattern.test(enVal),
+				`messages/en.json["${key}"] contains unescaped LaTeX braces that Paraglide parses as interpolation params`
+			).toBe(false)
+			expect(
+				extractPlaceholders(viVal),
+				`Paraglide placeholder mismatch for key "${key}"`
+			).toEqual(extractPlaceholders(enVal))
+		}
 	})
 })

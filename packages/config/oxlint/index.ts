@@ -18,6 +18,7 @@ import noServiceOption from "#oxlint-rules/no-service-option";
 import noShadowedStandardArrayStatic from "#oxlint-rules/no-shadowed-standard-array-static";
 import noSilentErrorSwallow from "#oxlint-rules/no-silent-error-swallow";
 import noSqlTypeParameter from "#oxlint-rules/no-sql-type-parameter";
+import noStaticEditorImports from "#oxlint-rules/no-static-editor-imports";
 import noStaticEffectServiceForwarders from "#oxlint-rules/no-static-effect-service-forwarders";
 import noTryCatch from "#oxlint-rules/no-try-catch";
 import pipeMaxArguments from "#oxlint-rules/pipe-max-arguments";
@@ -54,6 +55,7 @@ export type AhademyOxlintRuleName =
   | "no-global-json"
   | "no-direct-browser-storage"
   | "no-direct-ui-sdk-imports"
+  | "no-static-editor-imports"
   | "no-ambient-nondeterminism";
 
 export type AhademyOxlintRuleProfile =
@@ -292,6 +294,15 @@ export const AHADEMY_OXLINT_RULE_CATALOG: ReadonlyArray<AhademyOxlintRuleEntry> 
       "Isolate @ui-sdk/core imports inside packages/ui/src/components/ behind useUiSdkPrimitive.",
   },
   {
+    name: "no-static-editor-imports",
+    profile: "architecture",
+    tier: 1,
+    scope: "repo-wide",
+    severity: "error",
+    description:
+      "Keep CodeMirror and @ahademy/ui/editor off static application imports so initial routes stay fast.",
+  },
+  {
     name: "no-ambient-nondeterminism",
     profile: "effect",
     tier: 2,
@@ -331,6 +342,7 @@ export const ahademyOxlintPlugin = {
     "no-global-json": noGlobalJson,
     "no-direct-browser-storage": noDirectBrowserStorage,
     "no-direct-ui-sdk-imports": noDirectUiSdkImports,
+    "no-static-editor-imports": noStaticEditorImports,
     "no-ambient-nondeterminism": noAmbientNondeterminism,
   } satisfies Record<AhademyOxlintRuleName, OxlintRule>,
 };
@@ -376,6 +388,13 @@ export const AHADEMY_OXLINT_RULES = {
       bannedRoles: {
         toolbar: "UiToolbar from @ahademy/ui",
         radiogroup: "UiRadioGroup or UiSegmentedControl from @ahademy/ui",
+        listbox: "UiEditorTriggerListbox, UiMathPalette, or Select from @ahademy/ui",
+        menu: "DropdownMenu or UiEditorCommandMenu from @ahademy/ui",
+      },
+      legacyMaxRoleViolations: {
+        "apps/web/src/ByokHomeworkSolverDrawer.tsx": 1,
+        "packages/ui/src/components/ui-time-picker.tsx": 1,
+        "packages/ui/src/components/school-combobox.tsx": 1,
       },
       bannedClassTokens: [
         "rounded-md",
@@ -406,7 +425,7 @@ export const AHADEMY_OXLINT_RULES = {
       allowedJsxAttributes: ["variant"],
       forbidVietnameseLiteralsInFiles: ["apps/web/src/"],
       legacyMaxViolations: {
-        "apps/web/src/AhademyAppShell.tsx": 4,
+        "apps/web/src/AhademyAppShellCore.tsx": 4,
         "apps/web/src/BackwardStepperDrill.tsx": 3,
         "apps/web/src/CommunityForum.tsx": 7,
         "apps/web/src/ConceptReader.tsx": 56,
@@ -419,7 +438,7 @@ export const AHADEMY_OXLINT_RULES = {
       legacyMaxVietnameseLiteralViolations: {
         "apps/web/src/AdminExamBuilder.tsx": 100,
         "apps/web/src/AdminLessonBuilder.tsx": 200,
-        "apps/web/src/AhademyAppShell.tsx": 15,
+        "apps/web/src/AhademyAppShellCore.tsx": 15,
         "apps/web/src/BackwardStepperDrill.tsx": 10,
         "apps/web/src/CommunityForum.tsx": 15,
         "apps/web/src/ConceptReader.tsx": 90,
@@ -455,7 +474,7 @@ export const AHADEMY_OXLINT_RULES = {
       legacyMaxViolations: {
         "apps/web/src/AdminExamBuilder.tsx": 11,
         "apps/web/src/AdminLessonBuilder.tsx": 6,
-        "apps/web/src/AhademyAppShell.tsx": 13,
+        "apps/web/src/AhademyAppShellCore.tsx": 13,
         "apps/web/src/ByokHomeworkSolverDrawer.tsx": 20,
         "apps/web/src/CommunityForum.tsx": 5,
         "apps/web/src/ConceptReader.tsx": 21,
@@ -474,9 +493,14 @@ export const AHADEMY_OXLINT_RULES = {
   "automation/no-direct-ui-sdk-imports": [
     "error",
     {
-      allowedPathMarkers: ["/packages/ui/src/components/", "/packages/ui/test/"],
+      allowedPathMarkers: [
+        "/packages/ui/src/components/",
+        "/packages/ui/src/lib/editor-search.ts",
+        "/packages/ui/test/",
+      ],
     },
   ],
+  "automation/no-static-editor-imports": "error",
   "automation/no-banned-type-assertions": "error",
 } as const;
 

@@ -4,6 +4,7 @@ interface Options {
   readonly applicationPathMarkers?: ReadonlyArray<string>;
   readonly bannedElements?: ReadonlyArray<string>;
   readonly bannedRoles?: Readonly<Record<string, string>>;
+  readonly legacyMaxRoleViolations?: Readonly<Record<string, number>>;
   readonly bannedClassTokens?: ReadonlyArray<string>;
   readonly legacyMaxClassTokenViolations?: Readonly<Record<string, number>>;
   readonly linkModule?: string;
@@ -139,6 +140,10 @@ const rule: Rule = {
             type: "object",
             additionalProperties: { type: "string" },
           },
+          legacyMaxRoleViolations: {
+            type: "object",
+            additionalProperties: { type: "number" },
+          },
           bannedClassTokens: {
             type: "array",
             items: { type: "string" },
@@ -159,6 +164,11 @@ const rule: Rule = {
     const applicationPathMarkers = options.applicationPathMarkers ?? ["/applications/"];
     const bannedIntrinsicElements = new Set(options.bannedElements ?? ["button", "form"]);
     const bannedRoles = options.bannedRoles ?? {};
+    const maxRoleViolations = resolveLegacyClassTokenLimit(
+      filename,
+      options.legacyMaxRoleViolations ?? {},
+    );
+    let roleViolationCount = 0;
     const bannedClassTokens = new Set(options.bannedClassTokens ?? []);
     const maxClassTokenViolations = resolveLegacyClassTokenLimit(
       filename,
@@ -252,10 +262,13 @@ const rule: Rule = {
               const roleName = attr["value"]["value"];
               const replacement = bannedRoles[roleName];
               if (replacement !== undefined) {
-                context.report({
-                  node: attr,
-                  message: `Avoid hand-rolling role="${roleName}" on <${node.name.name}>; use ${replacement} instead.`,
-                });
+                roleViolationCount += 1;
+                if (roleViolationCount > maxRoleViolations) {
+                  context.report({
+                    node: attr,
+                    message: `Avoid hand-rolling role="${roleName}" on <${node.name.name}>; use ${replacement} instead.`,
+                  });
+                }
               }
             }
           }
