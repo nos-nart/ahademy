@@ -1,13 +1,8 @@
-import { Context, Data, Effect } from "effect"
+import { Context, Effect } from "effect"
 import type {
 	ByokProviderKind,
 	PersistedTutorThreadStoreState
 } from "./byok-tutor"
-
-export class ProviderConfigError extends Data.TaggedError("ProviderConfigError")<{
-	readonly reason: string
-	readonly message: string
-}> {}
 
 export interface ProviderConfigService {
 	readonly getApiKey: (provider: ByokProviderKind) => Effect.Effect<string>

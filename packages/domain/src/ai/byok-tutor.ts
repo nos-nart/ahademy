@@ -701,19 +701,51 @@ const extractMappedOrDirectIpv4 = (
 	if (direct !== null) {
 		return direct
 	}
-	if (
-		ipv6 !== null &&
+	if (ipv6 === null) {
+		return null
+	}
+	const isIpv4Mapped =
 		ipv6[0] === 0 &&
 		ipv6[1] === 0 &&
 		ipv6[2] === 0 &&
 		ipv6[3] === 0 &&
 		ipv6[4] === 0 &&
 		ipv6[5] === 0xffff
-	) {
+	const isIpv4Translated =
+		ipv6[0] === 0 &&
+		ipv6[1] === 0 &&
+		ipv6[2] === 0 &&
+		ipv6[3] === 0 &&
+		ipv6[4] === 0xffff &&
+		ipv6[5] === 0
+	const isNat64 =
+		ipv6[0] === 0x0064 &&
+		ipv6[1] === 0xff9b &&
+		ipv6[2] === 0 &&
+		ipv6[3] === 0 &&
+		ipv6[4] === 0 &&
+		ipv6[5] === 0
+	const isDeprecatedIpv4Compatible =
+		ipv6[0] === 0 &&
+		ipv6[1] === 0 &&
+		ipv6[2] === 0 &&
+		ipv6[3] === 0 &&
+		ipv6[4] === 0 &&
+		ipv6[5] === 0 &&
+		!(ipv6[6] === 0 && (ipv6[7] === 0 || ipv6[7] === 1))
+	if (isIpv4Mapped || isIpv4Translated || isNat64 || isDeprecatedIpv4Compatible) {
 		return [(ipv6[6] >> 8) & 0xff, ipv6[6] & 0xff, (ipv6[7] >> 8) & 0xff, ipv6[7] & 0xff]
 	}
 	return null
 }
+
+const isPrivateNonLoopbackIpv4 = (
+	ipv4: readonly [number, number, number, number]
+): boolean =>
+	ipv4[0] === 10 ||
+	(ipv4[0] === 172 && ipv4[1] >= 16 && ipv4[1] <= 31) ||
+	(ipv4[0] === 192 && ipv4[1] === 168) ||
+	(ipv4[0] === 100 && ipv4[1] >= 64 && ipv4[1] <= 127)
 
 const normalizeEndpointHostname = (hostname: string): string =>
 	hostname
@@ -724,7 +756,7 @@ const normalizeEndpointHostname = (hostname: string): string =>
 
 export const isLoopbackHostname = (hostname: string): boolean => {
 	const clean = normalizeEndpointHostname(hostname)
-	if (clean === "localhost") {
+	if (clean === "localhost" || clean.endsWith(".localhost")) {
 		return true
 	}
 	const ipv6 = parseIpv6Hextets(clean)
@@ -751,7 +783,8 @@ const isBlockedEndpointHostname = (hostname: string): boolean => {
 		clean.length === 0 ||
 		clean === "metadata" ||
 		clean === "metadata.google.internal" ||
-		clean.endsWith(".internal")
+		clean.endsWith(".internal") ||
+		clean.endsWith(".local")
 	) {
 		return true
 	}
@@ -767,12 +800,25 @@ const isBlockedEndpointHostname = (hostname: string): boolean => {
 		const isUnspecified = ipv6.every((h) => h === 0)
 		const isUniqueLocal = (ipv6[0] & 0xfe00) === 0xfc00
 		const isLinkLocal = (ipv6[0] & 0xffc0) === 0xfe80
-		if (isUnspecified || isUniqueLocal || isLinkLocal) {
+		const isSiteLocal = (ipv6[0] & 0xffc0) === 0xfec0
+		if (isUnspecified || isUniqueLocal || isLinkLocal || isSiteLocal) {
 			return true
 		}
 	}
 	return false
 }
+
+const isPrivateEndpointHostname = (hostname: string): boolean => {
+	const clean = normalizeEndpointHostname(hostname)
+	const ipv6 = parseIpv6Hextets(clean)
+	const ipv4 = extractMappedOrDirectIpv4(clean, ipv6)
+	return ipv4 !== null && isPrivateNonLoopbackIpv4(ipv4)
+}
+
+export const isPrivateOrMetadataHostname = (hostname: string): boolean =>
+	isLoopbackHostname(hostname) ||
+	isBlockedEndpointHostname(hostname) ||
+	isPrivateEndpointHostname(hostname)
 
 export const validateByokProviderBaseUrl = (
 	provider: ByokProviderKind,
@@ -843,6 +889,13 @@ export const validateByokProviderBaseUrl = (
 		return {
 			ok: false,
 			reason: "insecure_remote_http",
+			fallbackBaseUrl
+		}
+	}
+	if (isPrivateEndpointHostname(parsed.hostname)) {
+		return {
+			ok: false,
+			reason: "blocked_host",
 			fallbackBaseUrl
 		}
 	}
@@ -2212,6 +2265,7 @@ const createProviderStreamParser = (
 						readonly content?: {
 							readonly parts?: ReadonlyArray<{
 								readonly text?: string
+								readonly thought?: boolean
 								readonly functionCall?: {
 									readonly name?: string
 									readonly args?: unknown
@@ -2222,7 +2276,11 @@ const createProviderStreamParser = (
 				| undefined
 			const parts = candidates?.[0]?.content?.parts ?? []
 			for (const part of parts) {
-				if (typeof part.text === "string" && part.text.length > 0) {
+				if (
+					part.thought !== true &&
+					typeof part.text === "string" &&
+					part.text.length > 0
+				) {
 					events.push({ kind: "text", delta: part.text })
 				}
 				if (
@@ -2752,8 +2810,25 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 			},
 			signal
 		)
-		const text = payload.candidates?.[0]?.content?.parts?.[0]?.text
-		if (typeof text !== "string" || text.trim().length === 0) {
+		const responseParts = (
+			payload.candidates?.[0]?.content?.parts ?? []
+		) as ReadonlyArray<{
+			readonly text?: string
+			readonly thought?: boolean
+		}>
+		const nonThoughtText = responseParts
+			.filter(
+				(part) => part.thought !== true && typeof part.text === "string"
+			)
+			.map((part) => part.text ?? "")
+			.join("")
+		const fallbackText = responseParts
+			.filter((part) => typeof part.text === "string")
+			.map((part) => part.text ?? "")
+			.join("")
+		const text =
+			nonThoughtText.trim().length > 0 ? nonThoughtText : fallbackText
+		if (text.trim().length === 0) {
 			throw new Error("Gemini API returned an empty candidate response.")
 		}
 		return text
@@ -4145,17 +4220,30 @@ export const buildTutorFollowUpHistoryMessages = (
 		input.breakdown === null &&
 		firstFollowUp?.role === "user" &&
 		firstFollowUp.content.trim() === trimmedStudentQuestion
+	const firstFollowUpMergesEmptyDraftContext =
+		input.breakdown === null &&
+		firstFollowUp?.role === "user" &&
+		trimmedStudentQuestion.length === 0 &&
+		hasRichContext
 
 	const skipAnchoredHead =
 		input.breakdown === null &&
-		(firstFollowUpDuplicatesQuestion || (trimmedStudentQuestion.length === 0 && !hasRichContext))
+		(firstFollowUpDuplicatesQuestion ||
+			firstFollowUpMergesEmptyDraftContext ||
+			(trimmedStudentQuestion.length === 0 && !hasRichContext))
 
 	const effectiveFollowUps: ReadonlyArray<TutorFollowUpTurn> =
-		firstFollowUpDuplicatesQuestion && hasRichContext && firstFollowUp !== undefined
+		(firstFollowUpDuplicatesQuestion || firstFollowUpMergesEmptyDraftContext) &&
+		hasRichContext &&
+		firstFollowUp !== undefined
 			? [
 					{
 						...firstFollowUp,
-						content: buildUserMessageText(input)
+						content: buildUserMessageText(
+							firstFollowUpMergesEmptyDraftContext
+								? { ...input, studentQuestion: firstFollowUp.content }
+								: input
+						)
 					},
 					...input.followUpMessages.slice(1)
 				]
@@ -4368,10 +4456,36 @@ export const streamByokFollowUpWithTanStackAi = (
 
 	const latestUserMessage: ModelMessage =
 		historyMessages.length > 0
-			? {
-					role: "user",
-					content: request.studentQuestion.trim()
-				}
+			? (() => {
+					const trimmedPrompt = request.studentQuestion.trim()
+					const attachments = request.attachments ?? []
+					if (attachments.length === 0) {
+						return {
+							role: "user" as const,
+							content: trimmedPrompt
+						}
+					}
+					const parts: Array<ContentPart> = [
+						{
+							type: "text",
+							content: trimmedPrompt
+						},
+						...attachments.map(
+							(attachment): ContentPart => ({
+								type: "image",
+								source: {
+									type: "data",
+									value: attachment.dataUrl,
+									mimeType: attachment.mimeType
+								}
+							})
+						)
+					]
+					return {
+						role: "user" as const,
+						content: parts
+					}
+				})()
 			: buildTanStackTutorUserMessage(request)
 
 	const systemPrompts = [

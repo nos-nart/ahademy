@@ -2160,6 +2160,46 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 				expect(totalCappedChars).toBeLessThanOrEqual(1_000)
 				expect(cappedHeadHistory[0]!.content.length).toBeLessThanOrEqual(600)
 				expect(cappedHeadHistory.at(-1)?.content).toBe("Câu hỏi tiếp theo 2")
+
+				// Private IPv4 / NAT64 / IPv4-translated / site-local IPv6 SSRF blocking over HTTPS
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://10.0.0.1/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://172.16.0.5/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://192.168.1.44/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://100.64.0.1/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://[::ffff:0:10.0.0.1]/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://[64:ff9b::10.0.0.1]/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://[fec0::1]/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+
+				// Blank draft with rich context must not emit consecutive user turns (HTTP 400 on Anthropic)
+				const mergedEmptyDraftHistory = buildTutorFollowUpHistoryMessages({
+					studentQuestion: "",
+					breakdown: null,
+					referenceSolutionMarkdown: "Nguyên lý Le Chatelier về cân bằng hóa học",
+					followUpMessages: [
+						{ id: "u-1", role: "user", content: "Giải thích nguyên lý Le Chatelier?" },
+						{ id: "a-1", role: "assistant", content: "Khi hệ chịu tác động..." }
+					]
+				})
+				expect(mergedEmptyDraftHistory.map((m) => m.role)).toEqual([
+					"user",
+					"assistant"
+				])
+				expect(mergedEmptyDraftHistory[0]?.content).toContain("cân bằng hóa học")
+				expect(mergedEmptyDraftHistory[0]?.content).toContain("Le Chatelier")
 			})
 	)
 })
