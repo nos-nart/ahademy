@@ -4410,4 +4410,52 @@ describe("StudentScheduleMachine", () => {
 		expect(outcome.state.value.showVietnamHolidays).toBe(true)
 		expect(outcome.state.value.showBirthdays).toBe(true)
 	})
+
+	it("wipes locally hydrated entries on DetachSignedInUser even when activeUserId is still null", async () => {
+		const cachedEntry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("user-a-cached-entry"),
+			title: "User A Private Entry",
+			category: "study_block",
+			date: "2026-11-24",
+			startMinute: 540,
+			endMinute: 600,
+			updatedAtEpochMs: 100
+		}
+		const harness = createMockSchedulePersistenceHarness({
+			initialLocalRaw: encodeStudentScheduleSnapshotJson({
+				entries: [cachedEntry],
+				overrides: []
+			})
+		})
+
+		const afterDetach = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					const hydrated = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 1
+					)
+					expect(hydrated.state.value.activeUserId).toBeNull()
+
+					yield* ref.send(StudentScheduleEvents.DetachSignedInUser())
+					return yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 0 &&
+							harness.getClearLocalCalls() >= 1
+					)
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+
+		expect(afterDetach.state.value.entries).toEqual([])
+		expect(harness.getLocalRaw()).toBeNull()
+	})
 })

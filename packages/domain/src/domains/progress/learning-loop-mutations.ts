@@ -1,6 +1,6 @@
 import type { ConceptPack } from "../../curriculum"
 import {
-	type ExamQuestionAnswer,
+	ExamQuestionAnswer,
 	scoreExamQuestion,
 	scoreMockExam
 } from "../../exam-scoring"
@@ -265,14 +265,18 @@ export function recordMockExamAttemptOutcome(
 		(totalScorePoints / nextExamCount).toFixed(2)
 	)
 
-	const answeredCount = answers.filter((ans) => {
-		if (ans._tag === "ShortResponseAnswer") {
-			return ans.rawText.trim().length > 0
+	const answersById = new Map(answers.map((a) => [a.questionId, a]))
+	const answeredCount = exam.questions.filter((question) => {
+		const ans = answersById.get(question.questionId)
+		if (ans === undefined) {
+			return false
 		}
-		if (ans._tag === "TrueFalseClusterAnswer") {
-			return ans.choices.some((choice) => choice !== null)
-		}
-		return true
+		return ExamQuestionAnswer.match(ans, {
+			MultipleChoiceAnswer: () => true,
+			ShortResponseAnswer: (sr) => sr.rawText.trim().length > 0,
+			TrueFalseClusterAnswer: (tf) =>
+				tf.choices.some((choice) => choice !== null)
+		})
 	}).length
 	const totalQuestions = Math.max(1, exam.questions.length)
 	const answeredRatio = answeredCount / totalQuestions
@@ -318,7 +322,6 @@ export function recordMockExamAttemptOutcome(
 	}
 
 	const catalogById = new Map(catalog.map((pack) => [pack.conceptId, pack]))
-	const answersById = new Map(answers.map((a) => [a.questionId, a]))
 
 	for (const question of exam.questions) {
 		const conceptId = question.conceptId
@@ -368,7 +371,7 @@ export function markMistakeRepaired(
 	)
 
 	const nextMastery =
-		target !== undefined
+		target !== undefined && wasPending
 			? state.mastery.map((m) =>
 					m.conceptId === target.conceptId
 						? {

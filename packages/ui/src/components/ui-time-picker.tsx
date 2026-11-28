@@ -104,6 +104,9 @@ export function snapTimeStringToStep(
 	}
 	const safeStep = normalizeStepMinutes(step)
 	const { lo, hi } = resolveClampedBounds(bounds)
+	if (hi === MAX_CLOCK_MINUTE && parsed >= MAX_CLOCK_MINUTE) {
+		return formatMinutesToTimeString(MAX_CLOCK_MINUTE)
+	}
 	const firstSteppedMinute = Math.ceil(lo / safeStep) * safeStep
 	const lastSteppedMinute = Math.floor(hi / safeStep) * safeStep
 	const snapped = Math.round(parsed / safeStep) * safeStep

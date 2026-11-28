@@ -617,17 +617,23 @@ export const makeDrizzleScheduleRepository = (
 		deleteScheduleOverride: Effect.fn(
 			"ScheduleRepository.deleteScheduleOverride"
 		)(function*(userId, overrideId) {
-			const deleted = yield* db
-				.delete(scheduleOverrides)
-				.where(
-					and(
-						eq(scheduleOverrides.overrideId, overrideId),
-						eq(scheduleOverrides.userId, userId)
-					)
+			return yield* db
+				.transaction((tx) =>
+					Effect.gen(function*() {
+						yield* acquireUserScheduleAdvisoryLock(tx, userId)
+						const deleted = yield* tx
+							.delete(scheduleOverrides)
+							.where(
+								and(
+									eq(scheduleOverrides.overrideId, overrideId),
+									eq(scheduleOverrides.userId, userId)
+								)
+							)
+							.returning({ overrideId: scheduleOverrides.overrideId })
+						return deleted.length > 0
+					})
 				)
-				.returning({ overrideId: scheduleOverrides.overrideId })
 				.pipe(Effect.orDie)
-			return deleted.length > 0
 		}),
 		syncGuestSchedule: Effect.fn("ScheduleRepository.syncGuestSchedule")(
 			function*(userId, payload) {

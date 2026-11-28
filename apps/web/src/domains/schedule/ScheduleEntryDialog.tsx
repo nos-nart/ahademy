@@ -691,11 +691,7 @@ function ScheduleEntryForm({
 											step={SCHEDULE_MINUTE_STEP}
 											snapToStep
 											min={endMinTime}
-											max={
-												field.state.value >= SCHEDULE_MAX_MINUTE
-													? "23:59"
-													: "23:45"
-											}
+											max="23:59"
 											required
 											hasError={hasTimeRangeError}
 											formatOptionMeta={formatEndOptionMeta}

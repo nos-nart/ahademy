@@ -42,10 +42,11 @@ export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
 				const needsReviewConceptIds: Array<ConceptId> = []
 
 				for (const record of masteryRecords) {
-					if (
-						record.correctCount > 0 &&
-						record.correctCount === record.attemptsCount
-					) {
+					const accuracy =
+						record.attemptsCount > 0
+							? record.correctCount / record.attemptsCount
+							: 0
+					if (record.correctCount > 0 && accuracy >= 0.7) {
 						masteredConceptCount += 1
 					} else {
 						needsReviewConceptIds.push(record.conceptId)
@@ -147,7 +148,10 @@ export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
 			"ProgressStore.recordStudioQuizAttempt"
 		)(function*(record) {
 			return yield* Effect.sync(() => {
-				state.studioQuizAttemptsById.set(record.attemptId, record)
+				state.studioQuizAttemptsById.set(
+					`${record.userId}::${record.attemptId}`,
+					record
+				)
 				const masteryKey = conceptMasteryKey(record.userId, record.conceptId)
 				const existingMastery = state.masteryByKey.get(masteryKey)
 				const isFullScore =

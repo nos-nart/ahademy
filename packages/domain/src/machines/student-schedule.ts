@@ -1991,7 +1991,11 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 			}
 		},
 		DetachSignedInUser: {
-			guard: ({ root }) => root.activeUserId !== null,
+			guard: ({ root }) =>
+				root.activeUserId !== null ||
+				root.entries.length > 0 ||
+				root.overrides.length > 0 ||
+				root.syncStatus !== "guest_local",
 			update: "root",
 			data: ({ root }) => ({
 				...root,
@@ -2118,7 +2122,11 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 					}
 				},
 				DetachSignedInUser: {
-					guard: ({ root }) => root.activeUserId !== null,
+					guard: ({ root }) =>
+						root.activeUserId !== null ||
+						root.entries.length > 0 ||
+						root.overrides.length > 0 ||
+						root.syncStatus !== "guest_local",
 					target: "Syncing",
 					update: "root",
 					data: ({ root }) => ({

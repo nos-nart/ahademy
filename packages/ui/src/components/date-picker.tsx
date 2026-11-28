@@ -251,7 +251,7 @@ export function DatePicker(props: DatePickerProps) {
 					collisionPadding={12}
 					className="z-[60]"
 				>
-					<Popover.Popup className="w-fit rounded border-2 border-border bg-popover p-0 elevate">
+					<Popover.Popup className="w-fit rounded border-2 border-border bg-popover p-0 text-popover-foreground elevate">
 						<Calendar
 							mode="single"
 							selected={selectedDate}
@@ -398,7 +398,7 @@ export function DateRangePicker({
 			</div>
 			<Popover.Portal>
 				<Popover.Positioner sideOffset={4} className="z-[60]">
-					<Popover.Popup className="w-fit rounded border-2 border-border bg-popover p-0 elevate">
+					<Popover.Popup className="w-fit rounded border-2 border-border bg-popover p-0 text-popover-foreground elevate">
 						<Calendar
 							mode="range"
 							selected={selectedRange}
