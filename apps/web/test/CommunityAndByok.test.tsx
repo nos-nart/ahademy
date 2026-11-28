@@ -942,6 +942,7 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		expect(standaloneSkillMenuHtml).toContain('data-slot="composer-skill-menu"')
 		expect(standaloneSkillMenuHtml).toContain('data-skill-id="eli5"')
 		expect(standaloneSkillMenuHtml).toContain('data-skill-id="step-hint"')
+		expect(standaloneSkillMenuHtml).toContain('data-skill-id="socratic-tutor"')
 		expect(standaloneSkillMenuHtml).toContain('data-skill-id="formula"')
 		expect(standaloneSkillMenuHtml).not.toContain('data-skill-id="flashcards"')
 		expect(standaloneSkillMenuHtml).not.toContain('data-skill-id="quiz"')
@@ -964,6 +965,7 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 			/>
 		)
 		expect(studioSkillMenuHtml).toContain('data-skill-id="eli5"')
+		expect(studioSkillMenuHtml).toContain('data-skill-id="socratic-tutor"')
 		expect(studioSkillMenuHtml).toContain('data-skill-id="mindmap"')
 		expect(studioSkillMenuHtml).toContain('data-skill-id="whiteboard"')
 		expect(studioSkillMenuHtml).not.toContain('data-skill-id="flashcards"')

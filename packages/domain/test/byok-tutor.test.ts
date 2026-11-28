@@ -51,10 +51,14 @@ import {
 	redactByokFailureText,
 	resolveByokProviderBaseUrl,
 	resolveSelectableByokModel,
+	resolveThreadTutorSkillSystemPrompts,
 	rewindTutorFollowUpToMessage,
 	scrubByokSecrets,
 	setTutorThreadModelSelection,
 	SOCRATIC_HINT_STAGES,
+	SOCRATIC_TUTOR_SKILL_PROMPT_EN,
+	SOCRATIC_TUTOR_SKILL_PROMPT_VI,
+	STEM_FENCE_LANGUAGES,
 	SUBJECT_TUTOR_PROMPT_OVERLAYS,
 	TUTOR_SUBJECT_SCOPES,
 	splitMultiQuestionExerciseText,
@@ -954,16 +958,23 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 					"http://localhost:11434/v1"
 				)
 
-				for (const fenceTag of [
-					"math-2d",
-					"math-3d",
-					"chem-2d",
-					"bio-diagram",
-					"cs-graph"
-				] as const) {
+				for (const fenceTag of STEM_FENCE_LANGUAGES) {
 					expect(STUDENT_TUTOR_BASE_SYSTEM_PROMPT).toContain(
 						`"${fenceTag}"`
 					)
+				}
+				for (const mdcToken of [
+					"::spoiler",
+					"::trap-alert",
+					"::::step-walkthrough",
+					"::::method-compare",
+					":::::problem-type-tabs",
+					"::casio-steps",
+					"\\ce{",
+					"> [!TIP]",
+					"@socratic-tutor"
+				] as const) {
+					expect(STUDENT_TUTOR_BASE_SYSTEM_PROMPT).toContain(mdcToken)
 				}
 
 				const reasoningOutput = [
@@ -1573,6 +1584,7 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 		expect(LOCAL_TUTOR_SKILLS.map((s) => s.id)).toEqual([
 			"eli5",
 			"step-hint",
+			"socratic-tutor",
 			"formula",
 			"flashcards",
 			"quiz",
@@ -1596,6 +1608,7 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 		).toEqual([
 			"eli5",
 			"step-hint",
+			"socratic-tutor",
 			"formula",
 			"mindmap",
 			"whiteboard"
@@ -1619,9 +1632,50 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 		)
 		expect(enriched.coachingStyleOverride).toBe("eli5")
 		expect(enriched.studioTabOverride).toBe("mindmap")
+		expect(enriched.systemPrompts).toEqual([])
 		expect(enriched.enrichedQuestion).toContain("Vì sao v = sqrt(2gh)?")
 		expect(enriched.enrichedQuestion).toContain("[Kỹ năng @eli5:")
 		expect(enriched.enrichedQuestion).toContain("[Kỹ năng @mindmap:")
+
+		expect(
+			filterLocalTutorSkills("socratic").map((s) => s.id)
+		).toEqual(["socratic-tutor"])
+		expect(
+			filterLocalTutorSkills("teach me").map((s) => s.id)
+		).toEqual(["socratic-tutor"])
+
+		const socraticEnrichedVi = enrichPromptWithLocalTutorSkills(
+			"@socratic-tutor Dạy mình đạo hàm hàm hợp",
+			"vi"
+		)
+		expect(socraticEnrichedVi.coachingStyleOverride).toBe("step_by_step_hint")
+		expect(socraticEnrichedVi.systemPrompts).toEqual([
+			SOCRATIC_TUTOR_SKILL_PROMPT_VI
+		])
+		expect(socraticEnrichedVi.enrichedQuestion).toContain(
+			"[Kỹ năng @socratic-tutor:"
+		)
+		expect(SOCRATIC_TUTOR_SKILL_PROMPT_VI).toContain("show progress")
+		expect(SOCRATIC_TUTOR_SKILL_PROMPT_VI).toContain("save state")
+		expect(SOCRATIC_TUTOR_SKILL_PROMPT_EN).toContain("resume from:")
+		expect(SOCRATIC_TUTOR_SKILL_PROMPT_EN).toContain("████")
+
+		const stickyPrompts = resolveThreadTutorSkillSystemPrompts(
+			[
+				{ role: "user", content: "@socratic-tutor Teach me Bayes theorem" },
+				{ role: "assistant", content: "Diagnostic Q1: what is P(A|B)?" }
+			],
+			"It is P(A and B) / P(B)",
+			"en"
+		)
+		expect(stickyPrompts).toEqual([SOCRATIC_TUTOR_SKILL_PROMPT_EN])
+		expect(
+			resolveThreadTutorSkillSystemPrompts(
+				[{ role: "user", content: "Explain derivatives quickly" }],
+				"Thanks",
+				"en"
+			)
+		).toEqual([])
 
 		const coachingOnly = filterLocalTutorSkills("", {
 			includeStudioSkills: false
@@ -1629,6 +1683,7 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 		expect(coachingOnly.map((s) => s.id)).toEqual([
 			"eli5",
 			"step-hint",
+			"socratic-tutor",
 			"formula"
 		])
 		expect(
@@ -1642,6 +1697,7 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 		expect(studioCanvasOnly.map((s) => s.id)).toEqual([
 			"eli5",
 			"step-hint",
+			"socratic-tutor",
 			"formula",
 			"mindmap",
 			"whiteboard"

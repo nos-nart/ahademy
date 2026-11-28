@@ -4,7 +4,6 @@ import {
 	applyStickyModelSelectionToTutorThread,
 	BYOK_PROVIDER_CATALOG,
 	BYOK_PROVIDER_IDS,
-	type ByokCoachingStyle,
 	type ByokHomeworkBreakdown,
 	type ByokModelSelection,
 	type ByokProviderKind,
@@ -56,6 +55,7 @@ import {
 	readCustomByokModelEntries,
 	resolveByokProviderBaseUrl,
 	resolveSelectableByokModel,
+	resolveThreadTutorSkillSystemPrompts,
 	rewindTutorFollowUpToMessage,
 	StemWhiteboardEvents,
 	type StudentTutorContext,
@@ -67,6 +67,7 @@ import {
 	TUTOR_SUBJECT_SCOPES,
 	toCompactMindMapOutline,
 	toFocusedWhiteboardShapes,
+	type TutorCoachingStyle,
 	type TutorFollowUpTurn,
 	type TutorPromptHistoryState,
 	type TutorSubjectScope,
@@ -234,7 +235,7 @@ export interface ByokHomeworkSolverDrawerProps {
 	readonly onSelectConceptId?: ((conceptId: string) => void) | undefined
 	readonly examQuestion?: ExamQuestion | undefined
 	readonly referenceSolutionMarkdown?: string | undefined
-	readonly coachingStyle?: ByokCoachingStyle | undefined
+	readonly coachingStyle?: TutorCoachingStyle | undefined
 	readonly initialQuestion?: string | undefined
 	readonly initialStudentAttempt?: string | undefined
 	readonly initialBreakdown?: ByokHomeworkBreakdown | undefined
@@ -508,7 +509,7 @@ const buildStudentTutorContextFromItem = (
 		readonly studentQuestion: string
 		readonly conceptId?: ConceptId | undefined
 		readonly conceptPack?: ConceptPack | undefined
-		readonly coachingStyle?: ByokCoachingStyle | undefined
+		readonly coachingStyle?: TutorCoachingStyle | undefined
 	}
 ): StudentTutorContext => ({
 	studentQuestion: overrides.studentQuestion,
@@ -2800,7 +2801,7 @@ interface ByokUiSessionState {
 		Readonly<Record<ByokProviderKind, ByokProviderProbeResult>>
 	>
 	readonly bannerErrorMessage: string | null
-	readonly coachingStyleOverride: ByokCoachingStyle | undefined
+	readonly coachingStyleOverride: TutorCoachingStyle | undefined
 	readonly isDrawingOnCanvas: boolean
 	readonly lastCanvasAction: ByokCanvasActionSummary | null
 	readonly draftThread: TutorQueueQuestionItem
@@ -5025,6 +5026,22 @@ export function ByokHomeworkSolverDrawer({
 			}))
 		}
 
+		const threadSkillSystemPrompts = resolveThreadTutorSkillSystemPrompts(
+			priorMessages,
+			trimmedQuestion,
+			locale
+		)
+		const combinedExtraSystemPrompts = [
+			...threadSkillSystemPrompts,
+			...(canvasTools !== undefined
+				? [
+						buildStudentCanvasAgentPrompt(locale, {
+							allowFencedFallback: isByokLocalProvider(targetProvider)
+						})
+					]
+				: [])
+		]
+
 		try {
 			const providerConfig = buildByokProviderConfigForRun(
 				targetProvider,
@@ -5042,15 +5059,9 @@ export function ByokHomeworkSolverDrawer({
 							studentQuestion: skillEnrichment.enrichedQuestion,
 							priorMessages,
 							signal: controller.signal,
-							...(canvasTools !== undefined
-								? {
-										tools: canvasTools,
-										extraSystemPrompts: [
-											buildStudentCanvasAgentPrompt(locale, {
-												allowFencedFallback: isByokLocalProvider(targetProvider)
-											})
-										]
-									}
+							...(canvasTools !== undefined ? { tools: canvasTools } : {}),
+							...(combinedExtraSystemPrompts.length > 0
+								? { extraSystemPrompts: combinedExtraSystemPrompts }
 								: {})
 						}),
 						(chunk) =>
