@@ -37,7 +37,16 @@ import {
 	set as idbSet,
 	type UseStore
 } from "idb-keyval"
-import { Search } from "lucide-react"
+import {
+	Heart,
+	LayoutGrid,
+	Lightbulb,
+	type LucideIcon,
+	Rows2,
+	Search,
+	Target,
+	ThumbsUp
+} from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { type AhademyLocale, useI18n } from "../../i18n"
 import { LazyStemMarkdownEditor } from "../../shared/LazyStemMarkdownEditor"
@@ -220,74 +229,18 @@ const REACTION_CATALOG = [
 	readonly enLabel: string
 }>
 
+const REACTION_ICON_BY_KIND: Readonly<
+	Record<ApplicationReactionKind, LucideIcon>
+> = {
+	like: ThumbsUp,
+	love: Heart,
+	insightful: Lightbulb,
+	helpful: Target
+}
+
 function ReactionIcon({ kind }: { readonly kind: ApplicationReactionKind }) {
-	switch (kind) {
-		case "like":
-			return (
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="2"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-					className="size-3.5"
-					aria-hidden="true"
-				>
-					<path d="M7 10v12" />
-					<path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
-				</svg>
-			)
-		case "love":
-			return (
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="2"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-					className="size-3.5"
-					aria-hidden="true"
-				>
-					<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-				</svg>
-			)
-		case "insightful":
-			return (
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="2"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-					className="size-3.5"
-					aria-hidden="true"
-				>
-					<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
-					<path d="M9 18h6" />
-					<path d="M10 22h4" />
-				</svg>
-			)
-		case "helpful":
-			return (
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="2"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-					className="size-3.5"
-					aria-hidden="true"
-				>
-					<circle cx="12" cy="12" r="10" />
-					<circle cx="12" cy="12" r="6" />
-					<circle cx="12" cy="12" r="2" />
-				</svg>
-			)
-	}
+	const Icon = REACTION_ICON_BY_KIND[kind]
+	return <Icon className="size-3.5" aria-hidden="true" />
 }
 
 interface ApplicationPostDraft {
@@ -896,22 +849,11 @@ export function RealWorldApplicationsView({
 									variant={viewMode === "grid" ? "default" : "secondary"}
 									onClick={() => handleSelectViewMode("grid")}
 								>
-									<svg
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										strokeWidth="2"
-										strokeLinecap="round"
-										strokeLinejoin="round"
+									<LayoutGrid
 										className="size-4"
 										data-slot="view-mode-grid-icon"
 										aria-hidden="true"
-									>
-										<rect width="7" height="7" x="3" y="3" rx="1" />
-										<rect width="7" height="7" x="14" y="3" rx="1" />
-										<rect width="7" height="7" x="14" y="14" rx="1" />
-										<rect width="7" height="7" x="3" y="14" rx="1" />
-									</svg>
+									/>
 								</Button>
 								<Button
 									type="button"
@@ -923,20 +865,11 @@ export function RealWorldApplicationsView({
 									variant={viewMode === "stack" ? "default" : "secondary"}
 									onClick={() => handleSelectViewMode("stack")}
 								>
-									<svg
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										strokeWidth="2"
-										strokeLinecap="round"
-										strokeLinejoin="round"
+									<Rows2
 										className="size-4"
 										data-slot="view-mode-stack-icon"
 										aria-hidden="true"
-									>
-										<rect width="18" height="6" x="3" y="4" rx="1" />
-										<rect width="18" height="6" x="3" y="14" rx="1" />
-									</svg>
+									/>
 								</Button>
 							</ButtonGroup>
 						</div>
