@@ -16,6 +16,8 @@ jobs:
           node-version: "26"
           cache: "pnpm"
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ahademy/web run i18n:compile
+      - run: pnpm --filter @ahademy/server run i18n:compile
       - run: pnpm lint
       - run: pnpm knip
       - run: pnpm typecheck

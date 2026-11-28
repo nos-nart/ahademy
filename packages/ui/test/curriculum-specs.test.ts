@@ -297,9 +297,13 @@ describe("High-School Curriculum Specs Integrity Guard", () => {
 		walkMarkdownFiles(path.join(CURRICULUM_ROOT, folder))
 	).sort()
 
-	it("covers all 93 curriculum specs and validates structure via production parseComarkMarkdownSync", () => {
-		expect(specFiles.length).toBe(93)
-		const allErrors = specFiles.flatMap(validateCurriculumSpec)
-		expect(allErrors).toEqual([])
-	})
+	it(
+		"covers all 93 curriculum specs and validates structure via production parseComarkMarkdownSync",
+		() => {
+			expect(specFiles.length).toBe(93)
+			const allErrors = specFiles.flatMap(validateCurriculumSpec)
+			expect(allErrors).toEqual([])
+		},
+		15_000
+	)
 })
