@@ -177,6 +177,17 @@ export interface I18nMessages {
 		readonly part3GridTooLong: string
 		readonly part3GridInvalid: string
 		readonly tfStatementExplainPrefix: string
+		readonly contribProblemTypeLabel: string
+		readonly contribProblemTypePlaceholder: string
+		readonly contribMethodLabel: string
+		readonly contribMethodPlaceholder: string
+		readonly contribWhenLabel: string
+		readonly contribWhenPlaceholder: string
+		readonly contribStepsLabel: string
+		readonly contribStepsPlaceholder: string
+		readonly contribPendingBannerFormat: (label: string) => string
+		readonly methodsWorkspaceAria: string
+		readonly practiceShortAriaPrefix: string
 	}
 	readonly stepper: {
 		readonly sectionAria: string
@@ -1262,6 +1273,31 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			part3GridTooLong: m.concept_reader_part3_grid_too_long({}, opt),
 			part3GridInvalid: m.concept_reader_part3_grid_invalid({}, opt),
 			tfStatementExplainPrefix: m.concept_reader_tf_statement_explain_prefix(
+				{},
+				opt
+			),
+			contribProblemTypeLabel: m.concept_reader_contrib_problem_type_label(
+				{},
+				opt
+			),
+			contribProblemTypePlaceholder:
+				m.concept_reader_contrib_problem_type_placeholder({}, opt),
+			contribMethodLabel: m.concept_reader_contrib_method_label({}, opt),
+			contribMethodPlaceholder: m.concept_reader_contrib_method_placeholder(
+				{},
+				opt
+			),
+			contribWhenLabel: m.concept_reader_contrib_when_label({}, opt),
+			contribWhenPlaceholder: m.concept_reader_contrib_when_placeholder({}, opt),
+			contribStepsLabel: m.concept_reader_contrib_steps_label({}, opt),
+			contribStepsPlaceholder: m.concept_reader_contrib_steps_placeholder(
+				{},
+				opt
+			),
+			contribPendingBannerFormat: (label) =>
+				m.concept_reader_contrib_pending_banner({ label }, opt),
+			methodsWorkspaceAria: m.concept_reader_methods_workspace_aria({}, opt),
+			practiceShortAriaPrefix: m.concept_reader_practice_short_aria_prefix(
 				{},
 				opt
 			)

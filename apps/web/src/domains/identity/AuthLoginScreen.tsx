@@ -24,7 +24,11 @@ import type { AhademyTheme } from "./UserSettingsScreen"
 
 export type AuthLoginMode = "signin" | "signup" | "magic_link"
 
-import { sanitizeInternalRedirectPath } from "./redirect"
+import {
+	buildOnboardingRedirectPath,
+	sanitizeInternalRedirectPath,
+	sanitizePostAuthRedirectPath
+} from "./redirect"
 
 export { sanitizeInternalRedirectPath }
 
@@ -315,12 +319,9 @@ export function AuthLoginScreen({
 			displayNameRaw.trim().length > 0 ? displayNameRaw.trim() : undefined
 		const webOrigin =
 			globalThis.window !== undefined ? globalThis.window.location.origin : ""
-		const callbackPath = sanitizeInternalRedirectPath(redirectTarget)
+		const callbackPath = sanitizePostAuthRedirectPath(redirectTarget)
 		const callbackURL = `${webOrigin}${callbackPath}`
-		const onboardingPath =
-			callbackPath !== "/"
-				? `/onboarding?redirect=${encodeURIComponent(callbackPath)}`
-				: "/onboarding"
+		const onboardingPath = buildOnboardingRedirectPath(redirectTarget)
 		const newUserCallbackURL = `${webOrigin}${onboardingPath}`
 		const sendExit = await Effect.runPromiseExit(
 			AuthApiClient.requestMagicLink(
@@ -495,11 +496,8 @@ export function AuthLoginScreen({
 			}))
 			return
 		}
-		const callbackURL = sanitizeInternalRedirectPath(redirectTarget)
-		const newUserCallbackURL =
-			callbackURL !== "/"
-				? `/onboarding?redirect=${encodeURIComponent(callbackURL)}`
-				: "/onboarding"
+		const callbackURL = sanitizePostAuthRedirectPath(redirectTarget)
+		const newUserCallbackURL = buildOnboardingRedirectPath(redirectTarget)
 		const exit = await Effect.runPromiseExit(
 			AuthApiClient.signInWithGoogle(
 				{

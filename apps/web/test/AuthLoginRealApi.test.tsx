@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
+import { evaluateAdminRouteGuard } from "@ahademy/domain"
 import { fireEvent, render, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vite-plus/test"
+import { mapAuthSessionUserToGuardActor } from "../src/domains/identity/atoms"
 import {
 	AuthLoginScreen,
 	sanitizeInternalRedirectPath
 } from "../src/domains/identity/AuthLoginScreen"
+import {
+	buildOnboardingRedirectPath,
+	sanitizePostAuthRedirectPath
+} from "../src/domains/identity/redirect"
 import { AhademyI18nProvider } from "../src/i18n"
 import { createAhademyMemoryRouter } from "../src/router"
 
@@ -370,5 +376,41 @@ describe("AuthLoginScreen real AuthApiClient wiring and fail-closed async admin 
 		})
 		expect(googleSocialBodies[1]?.["callbackURL"]).toBe("/")
 		renderedProtocolRelative.unmount()
+
+		expect(buildOnboardingRedirectPath("/onboarding")).toBe("/onboarding")
+		expect(buildOnboardingRedirectPath("/login")).toBe("/onboarding")
+		expect(buildOnboardingRedirectPath("/onboarding?redirect=%2Fexam")).toBe(
+			"/onboarding?redirect=%2Fexam"
+		)
+		expect(sanitizePostAuthRedirectPath("/onboarding?redirect=%2Fexam")).toBe(
+			"/exam"
+		)
+		expect(sanitizePostAuthRedirectPath("/onboarding")).toBe("/")
+
+		const expiredBanActor = mapAuthSessionUserToGuardActor({
+			id: "admin-1",
+			email: "admin@ahademy.vn",
+			role: "admin",
+			banned: true,
+			banExpires: "2020-01-01T00:00:00.000Z"
+		})
+		expect(evaluateAdminRouteGuard(expiredBanActor, "en")).toEqual({
+			allowed: true
+		})
+
+		const authedOnboardingRouter = createAhademyMemoryRouter(
+			"/onboarding?redirect=%2Fexam",
+			"en",
+			{
+				resolveAuth: async () =>
+					mapAuthSessionUserToGuardActor({
+						id: "student-1",
+						email: "student@ahademy.vn",
+						role: "student"
+					})
+			}
+		)
+		await authedOnboardingRouter.load()
+		expect(authedOnboardingRouter.state.location.pathname).toBe("/onboarding")
 	})
 })

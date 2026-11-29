@@ -22,7 +22,10 @@ import type {
 	AhademyNavTab
 } from "./AhademyAppShellCore"
 import type { StudyStudioTab } from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
-import { sanitizeInternalRedirectPath } from "./domains/identity/redirect"
+import {
+	buildOnboardingRedirectPath,
+	sanitizeInternalRedirectPath
+} from "./domains/identity/redirect"
 import {
 	AhademyI18nProvider,
 	type AhademyLocale,
@@ -227,7 +230,16 @@ function RoutedAhademyShell({
 		from: adminRoute.id,
 		shouldThrow: false
 	})
-	const effectiveAdminGuardActor = adminMatch?.context.resolvedAuth ?? auth
+	const onboardingMatch = useMatch({
+		from: onboardingRoute.id,
+		shouldThrow: false
+	})
+	const effectiveAdminGuardActor =
+		adminMatch?.context.resolvedAuth ??
+		onboardingMatch?.context.resolvedOnboardingAuth ??
+		auth
+	const verifiedOnboardingAuth =
+		onboardingMatch?.context.resolvedOnboardingAuth !== undefined
 
 	return (
 		<LazyAhademyAppShell
@@ -237,12 +249,13 @@ function RoutedAhademyShell({
 			initialSelectedConceptId={initialSelectedConceptId}
 			loginRedirectTarget={loginRedirectTarget}
 			adminGuardActor={effectiveAdminGuardActor}
+			verifiedOnboardingAuth={verifiedOnboardingAuth}
 			onNavigateTab={(tab) => {
 				void navigate({ to: TAB_TO_PATH[tab], viewTransition: true })
 			}}
 			onNavigateInternalPath={(targetPath) => {
 				const safePath = sanitizeInternalRedirectPath(targetPath)
-				void navigate({ to: safePath, viewTransition: true })
+				void navigate({ href: safePath, viewTransition: true })
 			}}
 			onNavigateStudioTool={(tool) => {
 				void navigate({
@@ -475,19 +488,22 @@ const onboardingRoute = createRoute({
 	path: "/onboarding",
 	validateSearch: validateLoginRouteSearch,
 	beforeLoad: async ({ context, search }) => {
-		if (context.auth === undefined && context.resolveAuth !== undefined) {
+		if (context.auth !== undefined) {
+			return { resolvedOnboardingAuth: context.auth }
+		}
+		if (context.resolveAuth !== undefined) {
 			const resolved = await context.resolveAuth()
 			if (resolved === undefined) {
-				const targetAfterLogin =
-					search.redirect !== undefined && search.redirect !== "/"
-						? `/onboarding?redirect=${encodeURIComponent(search.redirect)}`
-						: "/onboarding"
 				throw redirect({
 					to: "/login",
-					search: { redirect: targetAfterLogin }
+					search: {
+						redirect: buildOnboardingRedirectPath(search.redirect)
+					}
 				})
 			}
+			return { resolvedOnboardingAuth: resolved }
 		}
+		return { resolvedOnboardingAuth: undefined }
 	},
 	component: () => {
 		const { redirect: onboardingRedirect } = onboardingRoute.useSearch()

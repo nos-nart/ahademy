@@ -177,9 +177,37 @@ export function isGuestAcademicProfile(
 	)
 }
 
+export interface BannedActorLike {
+	readonly banned?: boolean | null | undefined
+	readonly banExpires?: Date | string | null | undefined
+}
+
+export function isActorCurrentlyBanned(
+	actor: BannedActorLike,
+	nowEpochMs: number = Date.now()
+): boolean {
+	if (actor.banned !== true) {
+		return false
+	}
+	const rawExpires = actor.banExpires
+	if (rawExpires instanceof Date) {
+		const expiresAtMs = rawExpires.getTime()
+		if (Number.isFinite(expiresAtMs) && expiresAtMs <= nowEpochMs) {
+			return false
+		}
+	} else if (typeof rawExpires === "string" && rawExpires.trim().length > 0) {
+		const expiresAtMs = Date.parse(rawExpires)
+		if (Number.isFinite(expiresAtMs) && expiresAtMs <= nowEpochMs) {
+			return false
+		}
+	}
+	return true
+}
+
 export interface AdminGuardActor {
 	readonly role: AccountRole | "guest"
 	readonly banned?: boolean | undefined
+	readonly banExpires?: Date | string | null | undefined
 	readonly banReason?: string | undefined
 }
 
@@ -218,7 +246,7 @@ export function evaluateAdminRouteGuard(
 					: "Vui lòng đăng nhập bằng tài khoản Quản trị viên để truy cập Ahademy Studio."
 		}
 	}
-	if (actor.banned === true) {
+	if (isActorCurrentlyBanned(actor)) {
 		return {
 			allowed: false,
 			reason: "banned",

@@ -19,7 +19,16 @@ import {
 	DatabaseClient,
 	DrizzleScheduleRepositoryLive
 } from "@ahademy/database"
-import { AhademyRpcs, type ExamId, type MockExam } from "@ahademy/domain"
+import {
+	AhademyRpcs,
+	type CommunityAnalogyId,
+	type CommunityAnalogyRecord,
+	type ExamId,
+	type ForumThread,
+	type MockExam,
+	type ThreadId,
+	type UserId
+} from "@ahademy/domain"
 import { ServerEnv, ServerEnvLive } from "@ahademy/env/server"
 import { Effect, Exit, Layer, Option, Result, Schema, Scope } from "effect"
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -84,6 +93,12 @@ export const makeDefaultRpcHandlersLayer = (
 	Layer.unwrap(
 		Effect.sync(() => {
 			const sharedExamsMap = new Map<ExamId, MockExam>()
+			const sharedUsersMap = new Map<UserId, AuthUserActor>()
+			const sharedThreadsMap = new Map<ThreadId, ForumThread>()
+			const sharedAnalogiesMap = new Map<
+				CommunityAnalogyId,
+				CommunityAnalogyRecord
+			>()
 			const databaseClientLayer =
 				persistence?.databaseClient !== undefined
 					? Layer.succeed(DatabaseClient, persistence.databaseClient)
@@ -91,10 +106,16 @@ export const makeDefaultRpcHandlersLayer = (
 			const sharedCurriculumAdminStoreLayer =
 				databaseClientLayer !== undefined && persistence?.r2Bucket !== undefined
 					? makeDrizzleAndR2CurriculumAdminLayers(persistence.r2Bucket, {
-							sharedExamsMap
+							sharedExamsMap,
+							sharedUsersMap,
+							sharedThreadsMap,
+							sharedAnalogiesMap
 						}).pipe(Layer.provide(databaseClientLayer))
 					: makeSharedCurriculumAndAdminStoreLayers({
-							sharedExamsMap
+							sharedExamsMap,
+							sharedUsersMap,
+							sharedThreadsMap,
+							sharedAnalogiesMap
 						})
 			const curriculumDepsLayer = Layer.merge(
 				sharedCurriculumAdminStoreLayer,
@@ -109,7 +130,14 @@ export const makeDefaultRpcHandlersLayer = (
 			const examAndProgressDepsLayer = Layer.merge(examAndProgressStoreLayer, sessionAuthLayer)
 			const examLayer = ExamRpcHandlersLive.pipe(Layer.provide(examAndProgressDepsLayer))
 			const progressLayer = ProgressRpcHandlersLive.pipe(Layer.provide(examAndProgressDepsLayer))
-			const communityDepsLayer = Layer.merge(makeInMemoryCommunityStoreLayer(), sessionAuthLayer)
+			const communityDepsLayer = Layer.merge(
+				makeInMemoryCommunityStoreLayer({
+					sharedUsersMap,
+					sharedThreadsMap,
+					sharedAnalogiesMap
+				}),
+				sessionAuthLayer
+			)
 			const communityLayer = CommunityRpcHandlersLive.pipe(Layer.provide(communityDepsLayer))
 			const adminDepsLayer = Layer.merge(sharedCurriculumAdminStoreLayer, sessionAuthLayer)
 			const adminLayer = AdminRpcHandlersLive.pipe(Layer.provide(adminDepsLayer))
@@ -254,16 +282,31 @@ const isApiAuthPath = (pathname: string): boolean =>
 	pathname === "/api/auth" || pathname.startsWith("/api/auth/")
 
 const parseServerRequestUrl = (rawUrl: string, publicOrigin: string): URL => {
+	const safeUrl = new URL(publicOrigin)
 	if (/^https?:\/\//i.test(rawUrl)) {
 		const parsed = new URL(rawUrl)
-		return new URL(`${parsed.pathname}${parsed.search}${parsed.hash}`, publicOrigin)
+		const collapsedPathname = parsed.pathname.startsWith("//")
+			? `/${parsed.pathname.replace(/^\/+/, "")}`
+			: parsed.pathname
+		safeUrl.pathname = collapsedPathname
+		safeUrl.search = parsed.search
+		safeUrl.hash = parsed.hash
+		return safeUrl
 	}
-	const normalizedPath = rawUrl.startsWith("/") ? rawUrl : `/${rawUrl}`
-	if (normalizedPath.startsWith("//")) {
-		const collapsed = `/${normalizedPath.replace(/^\/+/, "")}`
-		return new URL(collapsed, publicOrigin)
+	const normalizedInput = rawUrl.startsWith("/") ? rawUrl : `/${rawUrl}`
+	if (normalizedInput.startsWith("//") || normalizedInput.startsWith("/\\")) {
+		const collapsed = `/${normalizedInput.replace(/^[/\\]+/, "")}`
+		const parsed = new URL(collapsed, publicOrigin)
+		if (parsed.origin !== safeUrl.origin) {
+			return safeUrl
+		}
+		return parsed
 	}
-	return new URL(normalizedPath, publicOrigin)
+	const parsed = new URL(normalizedInput, publicOrigin)
+	if (parsed.origin !== safeUrl.origin) {
+		return safeUrl
+	}
+	return parsed
 }
 
 const buildCorsPreflightResponse = (matchedOrigin: string | undefined): Response => {
@@ -675,7 +718,15 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 				return HttpServerResponse.fromWeb(buildCorsPreflightResponse(matchedOrigin))
 			}
 
-			if (serverRequest.url.startsWith("//")) {
+			const hasHostSpoofPrefix =
+				serverRequest.url.startsWith("//") ||
+				serverRequest.url.startsWith("/\\") ||
+				(/^https?:\/\//i.test(serverRequest.url) &&
+					(() => {
+						const rawPathname = new URL(serverRequest.url).pathname
+						return rawPathname.startsWith("//") || rawPathname.startsWith("/\\")
+					})())
+			if (hasHostSpoofPrefix) {
 				return HttpServerResponse.fromWeb(
 					attachCorsHeaders(
 						jsonTextResponse(encodeAuthRouteErrorJson({ error: "Not found" }), 404),

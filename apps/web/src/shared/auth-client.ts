@@ -32,7 +32,10 @@ export const AuthSessionUserSchema = Schema.Struct({
 	onboardingCompleted: Schema.optional(Schema.NullOr(Schema.Boolean)),
 	teacherVerificationStatus: Schema.optional(Schema.NullOr(Schema.String)),
 	banned: Schema.optional(Schema.NullOr(Schema.Boolean)),
-	banReason: Schema.optional(Schema.NullOr(Schema.String))
+	banReason: Schema.optional(Schema.NullOr(Schema.String)),
+	banExpires: Schema.optional(
+		Schema.NullOr(Schema.Union([Schema.String, Schema.Date]))
+	)
 })
 export type AuthSessionUser = typeof AuthSessionUserSchema.Type
 

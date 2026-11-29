@@ -18,3 +18,38 @@ export function sanitizeInternalRedirectPath(raw: unknown): string {
 	}
 	return trimmed
 }
+
+const stripAuthShellPrefix = (path: string, depth = 0): string => {
+	if (depth > 5) {
+		return "/"
+	}
+	const pathnameOnly = path.split("?")[0]?.split("#")[0] ?? path
+	if (pathnameOnly === "/login" || pathnameOnly === "/onboarding") {
+		const queryStart = path.indexOf("?")
+		if (pathnameOnly === "/onboarding" && queryStart !== -1) {
+			const params = new URLSearchParams(path.slice(queryStart + 1))
+			const nested = params.get("redirect")
+			if (nested !== null) {
+				const cleanNested = sanitizeInternalRedirectPath(nested)
+				if (cleanNested !== path) {
+					return stripAuthShellPrefix(cleanNested, depth + 1)
+				}
+			}
+		}
+		return "/"
+	}
+	return path
+}
+
+export function sanitizePostAuthRedirectPath(raw: unknown): string {
+	return stripAuthShellPrefix(sanitizeInternalRedirectPath(raw))
+}
+
+export function buildOnboardingRedirectPath(
+	redirectTarget?: string | undefined
+): string {
+	const cleanTarget = sanitizePostAuthRedirectPath(redirectTarget)
+	return cleanTarget !== "/"
+		? `/onboarding?redirect=${encodeURIComponent(cleanTarget)}`
+		: "/onboarding"
+}

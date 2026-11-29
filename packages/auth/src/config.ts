@@ -1,6 +1,7 @@
 import { authTables } from "@ahademy/database"
 import {
 	ForbiddenAdminError,
+	isActorCurrentlyBanned,
 	UserBannedError,
 	UserId
 } from "@ahademy/domain"
@@ -413,21 +414,7 @@ export const createAhademyAuthPlugins = (
 	]
 }
 
-export const isActorCurrentlyBanned = (
-	actor: Pick<AuthUserActor, "banned" | "banExpires">,
-	nowEpochMs: number = Date.now()
-): boolean => {
-	if (actor.banned !== true) {
-		return false
-	}
-	if (actor.banExpires instanceof Date) {
-		const expiresAtMs = actor.banExpires.getTime()
-		if (Number.isFinite(expiresAtMs) && expiresAtMs <= nowEpochMs) {
-			return false
-		}
-	}
-	return true
-}
+export { isActorCurrentlyBanned }
 
 export const requireAdminActor = (
 	actor: AuthUserActor | undefined

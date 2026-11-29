@@ -7,6 +7,7 @@ import {
 	type CustomExamCountdown,
 	createDefaultUserAcademicProfile,
 	createEmptyLearningLoopState,
+	isActorCurrentlyBanned,
 	type IsoDateString,
 	normalizeOptionalSchoolName,
 	ProviderConfigEvents,
@@ -42,7 +43,8 @@ import {
 import {
 	COMMUNITY_STATE_STORAGE_KEY,
 	communityStateAtom,
-	EMPTY_COMMUNITY_VIEW_DATA
+	EMPTY_COMMUNITY_VIEW_DATA,
+	persistCommunityState
 } from "../community/atoms"
 import { APPLICATION_REACTIONS_STORAGE_KEY } from "../curriculum/application-storage"
 import { resetConceptCatalogInAtoms } from "../curriculum/atoms"
@@ -339,7 +341,11 @@ export function mapAuthSessionUserToGuardActor(
 	const role = resolveAccountRoleFromSessionUser(user)
 	return {
 		role,
-		banned: user.banned === true,
+		banned: isActorCurrentlyBanned({
+			banned: user.banned,
+			banExpires: user.banExpires
+		}),
+		banExpires: user.banExpires ?? null,
 		banReason: user.banReason ?? undefined
 	}
 }
@@ -802,13 +808,10 @@ export function requestTeacherVerificationInAtoms(
 		requestRecord,
 		...existingRequests.filter((item) => item.userId !== userId)
 	]
-	registry.set(
-		communityStateAtom,
-		AsyncResult.success({
-			...currentCommunity,
-			teacherVerificationRequests: nextRequests
-		})
-	)
+	persistCommunityState(registry, {
+		...currentCommunity,
+		teacherVerificationRequests: nextRequests
+	})
 
 	return requestRecord
 }

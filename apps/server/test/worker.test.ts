@@ -408,6 +408,11 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 						new Request("https://ahademy.example.workers.dev//evil.com/api/auth/providers")
 					)
 					expect(protocolRelativeAuthRes.status).toBe(404)
+
+					const backslashAuthRes = yield* runRequest(
+						new Request("https://ahademy.example.workers.dev/\\evil.com/api/auth/providers")
+					)
+					expect(backslashAuthRes.status).toBe(404)
 				})
 			)
 	)
