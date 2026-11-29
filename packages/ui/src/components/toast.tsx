@@ -49,23 +49,34 @@ export type ToastOptions<Data extends object = object> = ToastObject<Data> & Toa
 export type ToastManagerOptions<Data extends object = object> = ToastManagerAddOptions<Data> &
 	ToastCustomOptions;
 
-function wrapManagerMethods<T extends { add: Function; update: Function; promise: Function }>(
-	manager: T,
-) {
+function wrapManagerMethods<
+	T extends {
+		add: (options: ToastManagerOptions<object>) => string;
+		update: (id: string, options: Partial<ToastManagerOptions<object>>) => void;
+		promise: <TData>(
+			promise: Promise<TData>,
+			options: {
+				loading: ToastManagerOptions<object>;
+				success: ToastManagerOptions<object> | ((data: TData) => ToastManagerOptions<object>);
+				error: ToastManagerOptions<object> | ((error: Error) => ToastManagerOptions<object>);
+			},
+		) => Promise<TData>;
+	}
+>(manager: T) {
 	return {
 		...manager,
-		add: (options: ToastManagerOptions<any>) => {
+		add: (options: ToastManagerOptions<object>) => {
 			return manager.add(options);
 		},
-		update: (id: string, options: Partial<ToastManagerOptions<any>>) => {
+		update: (id: string, options: Partial<ToastManagerOptions<object>>) => {
 			return manager.update(id, options);
 		},
 		promise: <TData,>(
 			promise: Promise<TData>,
 			options: {
-				loading: ToastManagerOptions<any>;
-				success: ToastManagerOptions<any> | ((data: TData) => ToastManagerOptions<any>);
-				error: ToastManagerOptions<any> | ((error: Error) => ToastManagerOptions<any>);
+				loading: ToastManagerOptions<object>;
+				success: ToastManagerOptions<object> | ((data: TData) => ToastManagerOptions<object>);
+				error: ToastManagerOptions<object> | ((error: Error) => ToastManagerOptions<object>);
 			},
 		) => {
 			return manager.promise(promise, options);
@@ -77,7 +88,7 @@ export const useToastManager = () => {
 	const manager = ToastPrimitive.useToastManager();
 	return {
 		...wrapManagerMethods(manager),
-		toasts: manager.toasts as Array<ToastOptions<any>>,
+		toasts: manager.toasts as Array<ToastOptions<object>>,
 	};
 };
 
@@ -201,8 +212,15 @@ function ToastViewport(props: React.ComponentProps<typeof ToastPrimitive.Viewpor
 	return <ToastPrimitive.Viewport {...props} />;
 }
 
-function ToastPortal(props: React.ComponentProps<typeof ToastPrimitive.Portal>) {
-	return <ToastPrimitive.Portal {...props} />;
+function ToastPortal({
+	container: containerProp,
+	...props
+}: React.ComponentProps<typeof ToastPrimitive.Portal> & {
+	container?: PortalContainer;
+}) {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
+	return <ToastPrimitive.Portal container={container} {...props} />;
 }
 
 export const Toast = Object.assign(ToastRoot, {

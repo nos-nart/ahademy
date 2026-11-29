@@ -13,6 +13,7 @@ import {
 import { cn } from "../lib/utils"
 import { Kbd } from "./kbd"
 import {
+	mergeUiSdkPartProps,
 	type UiSdkPrimitiveHandle,
 	useMergedUiSdkRef,
 	useUiSdkPart,
@@ -139,24 +140,21 @@ function UiEditorCommandMenuItemRow({
 		partProps.group = groupId
 	}
 	const itemPart = useUiSdkPart(handle, "item", partProps)
-	if (!itemPart.present) {
-		return null
-	}
 
 	return (
 		<div
-			{...itemPart.props}
-			onMouseDown={(event) => {
-				event.preventDefault()
-			}}
-			onClick={(event) => {
-				if (itemPart.state.disabled) {
+			{...mergeUiSdkPartProps(itemPart.props, {
+				onMouseDown: (event: React.MouseEvent<HTMLDivElement>) => {
 					event.preventDefault()
-					return
-				}
-				itemPart.props.onClick?.(event)
-			}}
-			className="flex cursor-pointer select-none items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs text-popover-foreground transition-colors hover:bg-muted/70 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+				},
+				onClick: (event: React.MouseEvent<HTMLDivElement>) => {
+					if (itemPart.state.disabled) {
+						event.preventDefault()
+					}
+				},
+				className:
+					"flex cursor-pointer select-none items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs text-popover-foreground transition-colors hover:bg-muted/70 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+			})}
 		>
 			<div className="flex min-w-0 items-center gap-2">
 				{item.badge ? (
@@ -195,12 +193,8 @@ function UiEditorCommandMenuGroup({
 		group: groupId
 	})
 
-	if (!groupPart.present) {
-		return null
-	}
-
 	return (
-		<div {...groupPart.props} className="space-y-0.5 py-1">
+		<div {...mergeUiSdkPartProps(groupPart.props, { className: "space-y-0.5 py-1" })}>
 			{label ? (
 				<div
 					{...labelPart.props}
@@ -290,6 +284,13 @@ function UiEditorCommandMenuSurface({
 	const listPart = useUiSdkPart(handle, "list")
 	const emptyPart = useUiSdkPart(handle, "empty")
 
+	const { ref: _rootPartRef, ...rootRestProps } = rootPart.props
+	const {
+		ref: _inputPartRef,
+		onInput: inputPartOnInput,
+		onChange: inputPartOnChange,
+		...inputRestProps
+	} = inputPart.props
 	const mergedRootRef = useMergedUiSdkRef(rootPart.props.ref, containerRef)
 	const mergedInputRef = useMergedUiSdkRef(inputPart.props.ref, inputElementRef)
 
@@ -341,35 +342,33 @@ function UiEditorCommandMenuSurface({
 	const content = (
 		<UiEditorCommandContext.Provider value={handle}>
 			<div
-				{...rootPart.props}
+				{...mergeUiSdkPartProps(rootRestProps, {
+					"aria-label": ariaLabel,
+					"data-open": "true",
+					"data-testid": dataTestId,
+					style:
+						!inline && clamped
+							? {
+									position: "fixed",
+									top: clamped.top,
+									left: clamped.left,
+									width: widthPx,
+									zIndex: 80
+								}
+							: undefined,
+					onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+						if (event.key === "Escape") {
+							event.preventDefault()
+							event.stopPropagation()
+							onClose?.()
+						}
+					},
+					className: cn(
+						"flex flex-col overflow-hidden rounded border-2 border-border bg-popover text-popover-foreground elevate",
+						className
+					)
+				})}
 				ref={mergedRootRef}
-				aria-label={ariaLabel}
-				data-open="true"
-				data-testid={dataTestId}
-				style={
-					!inline && clamped
-						? {
-								position: "fixed",
-								top: clamped.top,
-								left: clamped.left,
-								width: widthPx,
-								zIndex: 80
-							}
-						: undefined
-				}
-				onKeyDown={(event) => {
-					if (event.key === "Escape") {
-						event.preventDefault()
-						event.stopPropagation()
-						onClose?.()
-						return
-					}
-					rootPart.props.onKeyDown?.(event)
-				}}
-				className={cn(
-					"flex flex-col overflow-hidden rounded border-2 border-border bg-popover text-popover-foreground elevate",
-					className
-				)}
 			>
 				<div className="flex items-center gap-2 border-b-2 border-border px-2.5 py-1.5">
 					<Search
@@ -377,26 +376,27 @@ function UiEditorCommandMenuSurface({
 						className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
 					/>
 					<input
-						{...inputPart.props}
+						{...mergeUiSdkPartProps(inputRestProps, {
+							type: "text",
+							value: query,
+							onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+								setQuery(event.target.value)
+								inputPartOnChange?.(event)
+								inputPartOnInput?.(event)
+							},
+							placeholder: searchPlaceholder,
+							"aria-label": searchPlaceholder,
+							onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+								if (event.key === "Escape") {
+									event.preventDefault()
+									event.stopPropagation()
+									onClose?.()
+								}
+							},
+							className:
+								"w-full bg-transparent text-xs text-popover-foreground placeholder:text-muted-foreground focus:outline-none"
+						})}
 						ref={mergedInputRef}
-						type="text"
-						value={query}
-						onChange={(event) => {
-							setQuery(event.target.value)
-							inputPart.props.onInput?.(event)
-						}}
-						placeholder={searchPlaceholder}
-						aria-label={searchPlaceholder}
-						onKeyDown={(event) => {
-							if (event.key === "Escape") {
-								event.preventDefault()
-								event.stopPropagation()
-								onClose?.()
-								return
-							}
-							inputPart.props.onKeyDown?.(event)
-						}}
-						className="w-full bg-transparent text-xs text-popover-foreground placeholder:text-muted-foreground focus:outline-none"
 					/>
 				</div>
 				<div

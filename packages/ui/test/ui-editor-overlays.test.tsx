@@ -308,4 +308,28 @@ describe("Editor overlay primitives (@ui-sdk/core/command + text-match)", () => 
 		fireEvent.keyDown(searchbox, { key: "Escape" })
 		expect(onClose).toHaveBeenCalledTimes(1)
 	})
+
+	it("keeps filtered-out grouped items mounted with hidden in UiEditorCommandMenu and dispatches input once", () => {
+		const onAction = vi.fn()
+		const { container } = render(
+			<UiEditorCommandMenu
+				open
+				inline
+				ariaLabel="Lệnh"
+				searchPlaceholder="Tìm..."
+				emptyLabel="Trống"
+				items={[
+					{ id: "frac", group: "Toán", label: "Phân số" },
+					{ id: "matrix", group: "Bảng", label: "Ma trận" }
+				]}
+				onAction={onAction}
+			/>
+		)
+		const input = screen.getByPlaceholderText("Tìm...") as HTMLInputElement
+		fireEvent.change(input, { target: { value: "phan" } })
+		expect(input.value).toBe("phan")
+		expect(container.querySelectorAll('[role="option"]')).toHaveLength(1)
+		expect(screen.getByText("Phân số")).toBeTruthy()
+		expect(screen.queryByText("Ma trận")).toBeNull()
+	})
 })

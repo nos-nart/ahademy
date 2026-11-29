@@ -2,6 +2,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
+import { SEED_THPT_MOCK_EXAMS } from "@ahademy/content-cli/exams"
 import {
 	BYOK_PROVIDER_CATALOG,
 	BYOK_PROVIDER_IDS,
@@ -34,14 +35,22 @@ import {
 	APPLICATION_REACTIONS_STORAGE_KEY,
 	RealWorldApplicationsView
 } from "../src/domains/curriculum/RealWorldApplicationsView"
-import { EXAM_ANSWER_PROPOSALS_STORAGE_KEY } from "../src/domains/exam/atoms"
+import {
+	draftAdminExamAtom,
+	EXAM_ANSWER_PROPOSALS_STORAGE_KEY,
+	publishedExamAtom,
+	removeExamFromAtoms,
+	selectActiveExamInAtoms
+} from "../src/domains/exam/atoms"
 import {
 	hydrateAuthenticatedSessionInAtoms,
 	hydrateAuthenticatedSessionOnceFromServer,
 	signInUserInAtoms,
+	signOutSessionWithServer,
 	signOutUserInAtoms
 } from "../src/domains/identity/atoms"
 import {
+	EMPTY_PROGRESS_VIEW_DATA,
 	recordLearningAttemptInAtoms,
 	STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY,
 	STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY,
@@ -880,14 +889,15 @@ describe("Web security, BYOK sign-out isolation, banned-admin UI, and studio nav
 		}
 	})
 
-	it("clears every user-scoped *_STORAGE_KEY declared in apps/web/src when signing out", () => {
+	it("clears every user-scoped *_STORAGE_KEY declared in apps/web/src and packages/domain/src when signing out", () => {
 		const NON_USER_DEVICE_OR_CATALOG_KEYS = new Set([
 			"AHADEMY_THEME_STORAGE_KEY",
-			"APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY",
-			"PUBLISHED_EXAM_STORAGE_KEY",
-			"PUBLISHED_EXAM_CATALOG_STORAGE_KEY"
+			"APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY"
 		])
-		const webSrcRoot = path.resolve(import.meta.dirname, "../src")
+		const scanRoots = [
+			path.resolve(import.meta.dirname, "../src"),
+			path.resolve(import.meta.dirname, "../../../packages/domain/src")
+		]
 		const walkTsFiles = (dir: string, acc: Array<string> = []): Array<string> => {
 			for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
 				const full = path.join(dir, entry.name)
@@ -901,14 +911,16 @@ describe("Web security, BYOK sign-out isolation, banned-admin UI, and studio nav
 		}
 		const declaredStorageKeys = new Map<string, string>()
 		const storageKeyRegex =
-			/const\s+([A-Z0-9_]+_STORAGE_KEY)\s*=\s*["']([^"']+)["']/g
-		for (const file of walkTsFiles(webSrcRoot)) {
-			const content = fs.readFileSync(file, "utf8")
-			for (const match of content.matchAll(storageKeyRegex)) {
-				const name = match[1]
-				const value = match[2]
-				if (name !== undefined && value !== undefined) {
-					declaredStorageKeys.set(name, value)
+			/(?:export\s+)?const\s+([A-Z0-9_]+_STORAGE_KEY)\s*=\s*["']([^"']+)["']/g
+		for (const scanRoot of scanRoots) {
+			for (const file of walkTsFiles(scanRoot)) {
+				const content = fs.readFileSync(file, "utf8")
+				for (const match of content.matchAll(storageKeyRegex)) {
+					const name = match[1]
+					const value = match[2]
+					if (name !== undefined && value !== undefined) {
+						declaredStorageKeys.set(name, value)
+					}
 				}
 			}
 		}
@@ -941,6 +953,179 @@ describe("Web security, BYOK sign-out isolation, banned-admin UI, and studio nav
 			expect(window.localStorage.getItem("ahademy:ui-theme:v1")).toBe("dark")
 		} finally {
 			window.localStorage.clear()
+			registry.dispose()
+		}
+	})
+
+	it("revokes admin UI for banned hydrated admins without static actor, deduplicates concurrent /onboarding hydration, and latches failed sign-out", async () => {
+		const registry = AtomRegistry.make()
+		try {
+			hydrateAuthenticatedSessionInAtoms(registry, {
+				id: "banned-admin-1",
+				email: "banned-admin@ahademy.vn",
+				name: "Banned Admin",
+				role: "admin",
+				banned: true,
+				banReason: "Suspended",
+				onboardingCompleted: true
+			})
+
+			const shellView = render(
+				<AhademyAppShell atomRegistry={registry} initialLocale="en" />
+			)
+			await waitFor(() => {
+				expect(
+					shellView.container.querySelector('[data-slot="nav-tab-admin"]')
+				).toBeNull()
+			})
+			shellView.unmount()
+
+			signOutUserInAtoms(registry)
+		} finally {
+			registry.dispose()
+		}
+
+		const concurrentRegistry = AtomRegistry.make()
+		let resolveSessionFetch!: (res: Response) => void
+		let sessionCallCount = 0
+		const fetchImpl: typeof fetch = () => {
+			sessionCallCount += 1
+			if (sessionCallCount === 1) {
+				return new Promise<Response>((resolve) => {
+					resolveSessionFetch = resolve
+				})
+			}
+			return Promise.resolve(
+				new Response(JSON.stringify({ ok: false }), { status: 500 })
+			)
+		}
+		try {
+			const firstCall = hydrateAuthenticatedSessionOnceFromServer(
+				concurrentRegistry,
+				{ fetchImpl }
+			)
+			const secondCall = hydrateAuthenticatedSessionOnceFromServer(
+				concurrentRegistry,
+				{ fetchImpl }
+			)
+			expect(secondCall).toBe(firstCall)
+			resolveSessionFetch(
+				new Response(
+					JSON.stringify({
+						session: {
+							id: "s-onboard",
+							userId: "student-onboard-1",
+							expiresAt: "2030-01-01T00:00:00.000Z"
+						},
+						user: {
+							id: "student-onboard-1",
+							email: "onboard@ahademy.vn",
+							role: "user",
+							onboardingCompleted: false
+						}
+					}),
+					{ status: 200, headers: { "content-type": "application/json" } }
+				)
+			)
+			await Promise.all([firstCall, secondCall])
+			expect(
+				AsyncResult.getOrElse(
+					concurrentRegistry.get(studentProgressAtom),
+					() => EMPTY_PROGRESS_VIEW_DATA
+				).profile?.authStatus
+			).toBe("authenticated")
+
+			await signOutSessionWithServer(concurrentRegistry, { fetchImpl })
+			await hydrateAuthenticatedSessionOnceFromServer(concurrentRegistry, {
+				fetchImpl
+			})
+			expect(sessionCallCount).toBe(2)
+		} finally {
+			concurrentRegistry.dispose()
+		}
+	})
+
+	it("validates short-response edits inline in AdminExamBuilder and isolates selectActiveExamInAtoms / removeExamFromAtoms", async () => {
+		const exam: typeof SEED_THPT_MOCK_EXAMS[number] = {
+			...SEED_THPT_MOCK_EXAMS[0]!,
+			examId: ExamId.makeUnsafe("exam-r5-3c-validation"),
+			questions: [
+				{
+					_tag: "ShortResponseQuestion",
+					questionId: QuestionId.makeUnsafe("sr-val-1"),
+					promptMarkdown: "Tính giá trị:",
+					expectedNumericAnswer: 12,
+					tolerance: 0.05,
+					explanationMarkdown: ""
+				}
+			]
+		}
+		const view = render(
+			<AdminExamBuilder exam={exam} defaultAnswerKeyDialogOpen />
+		)
+		const dialogInput = document.querySelector(
+			'[data-slot="answer-key-short-input"]'
+		) as HTMLInputElement | null
+		expect(dialogInput).not.toBeNull()
+		if (dialogInput !== null) {
+			fireEvent.change(dialogInput, { target: { value: "not-a-number" } })
+		}
+		const saveDialogBtn = document.querySelector(
+			'[data-slot="save-answer-key-dialog-button"]'
+		) as HTMLButtonElement | null
+		if (saveDialogBtn !== null) {
+			fireEvent.click(saveDialogBtn)
+		}
+		await waitFor(() => {
+			expect(
+				document.querySelector('[data-slot="answer-key-dialog-error"]')
+			).not.toBeNull()
+		})
+
+		const editBtn = view.container.querySelector(
+			'[data-slot="exam-edit-question-btn"]'
+		) as HTMLButtonElement | null
+		if (editBtn !== null) {
+			fireEvent.click(editBtn)
+		}
+		const inlineExpected = view.container.querySelector(
+			'[data-slot="exam-inline-short-expected"]'
+		) as HTMLInputElement | null
+		expect(inlineExpected).not.toBeNull()
+		if (inlineExpected !== null) {
+			fireEvent.change(inlineExpected, { target: { value: "abc" } })
+		}
+		const saveInlineBtn = view.container.querySelector(
+			'[data-slot="exam-save-question-btn"]'
+		) as HTMLButtonElement | null
+		if (saveInlineBtn !== null) {
+			fireEvent.click(saveInlineBtn)
+		}
+		await waitFor(() => {
+			expect(
+				view.container.querySelector('[data-slot="exam-inline-short-error"]')
+			).not.toBeNull()
+		})
+		view.unmount()
+
+		const registry = AtomRegistry.make()
+		try {
+			const otherExam = SEED_THPT_MOCK_EXAMS[0]!
+			registry.set(draftAdminExamAtom, AsyncResult.success(exam))
+			selectActiveExamInAtoms(registry, otherExam)
+			expect(
+				AsyncResult.getOrElse(registry.get(draftAdminExamAtom), () => null)
+					?.examId
+			).toBe(exam.examId)
+			expect(
+				AsyncResult.getOrElse(registry.get(publishedExamAtom), () => null)
+					?.examId
+			).toBe(otherExam.examId)
+			removeExamFromAtoms(registry, exam.examId)
+			expect(
+				AsyncResult.getOrElse(registry.get(draftAdminExamAtom), () => null)
+			).toBeNull()
+		} finally {
 			registry.dispose()
 		}
 	})

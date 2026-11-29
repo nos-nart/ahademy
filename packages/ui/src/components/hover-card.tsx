@@ -2,6 +2,7 @@
 
 import { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
 
+import { usePortalContainer, type PortalContainer } from "../lib/portal-provider";
 import { cn } from "../lib/utils";
 
 function HoverCard({ ...props }: PreviewCardPrimitive.Root.Props) {
@@ -18,11 +19,17 @@ function HoverCardContent({
 	sideOffset = 4,
 	align = "center",
 	alignOffset = 4,
+	container: containerProp,
 	...props
 }: PreviewCardPrimitive.Popup.Props &
-	Pick<PreviewCardPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
+	Pick<PreviewCardPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset"> & {
+		container?: PortalContainer;
+	}) {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
+
 	return (
-		<PreviewCardPrimitive.Portal data-slot="hover-card-portal">
+		<PreviewCardPrimitive.Portal container={container} data-slot="hover-card-portal">
 			<PreviewCardPrimitive.Positioner
 				align={align}
 				alignOffset={alignOffset}

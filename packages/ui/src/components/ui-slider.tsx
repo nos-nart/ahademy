@@ -3,7 +3,11 @@
 import { slider, type SliderOptions } from "@ui-sdk/core/slider"
 import * as React from "react"
 import { cn } from "../lib/utils"
-import { useUiSdkPart, useUiSdkPrimitive } from "./ui-sdk-primitive"
+import {
+	mergeUiSdkPartProps,
+	useUiSdkPart,
+	useUiSdkPrimitive
+} from "./ui-sdk-primitive"
 
 export interface UiSliderProps {
 	readonly id?: string | undefined
@@ -64,37 +68,44 @@ export function UiSlider({
 
 	return (
 		<div
-			{...rootPart.props}
-			data-testid={dataSlot}
-			className={cn(
-				"relative flex w-full touch-none items-center py-2 select-none",
-				className
-			)}
+			{...mergeUiSdkPartProps(rootPart.props, {
+				"data-testid": dataSlot,
+				className: cn(
+					"relative flex w-full touch-none items-center py-2 select-none",
+					className
+				)
+			})}
 		>
 			<div
-				{...controlPart.props}
-				className="relative flex h-6 w-full items-center"
+				{...mergeUiSdkPartProps(controlPart.props, {
+					className: "relative flex h-6 w-full items-center"
+				})}
 			>
 				<div
-					{...trackPart.props}
-					className="relative h-2 w-full overflow-hidden rounded-full border border-border bg-muted"
+					{...mergeUiSdkPartProps(trackPart.props, {
+						className:
+							"relative h-2 w-full overflow-hidden rounded-full border border-border bg-muted"
+					})}
 				>
 					<div
-						{...indicatorPart.props}
-						className="absolute inset-y-0 bg-primary"
+						{...mergeUiSdkPartProps(indicatorPart.props, {
+							className: "absolute inset-y-0 bg-primary"
+						})}
 					/>
 				</div>
 				<div
-					{...thumbPart.props}
-					className={cn(
-						"size-5 rounded-full border-2 border-primary-border bg-background elevate",
-						"focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background"
-					)}
+					{...mergeUiSdkPartProps(thumbPart.props, {
+						className: cn(
+							"size-5 rounded-full border-2 border-primary-border bg-background elevate",
+							"focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background"
+						)
+					})}
 				>
 					<input
-						{...thumbInputPart.props}
-						data-slot={dataSlot ?? "ui-slider-input"}
-						aria-label={ariaLabel}
+						{...mergeUiSdkPartProps(thumbInputPart.props, {
+							"data-slot": dataSlot ?? "ui-slider-input",
+							"aria-label": ariaLabel
+						})}
 					/>
 				</div>
 			</div>

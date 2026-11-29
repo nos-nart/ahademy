@@ -45,6 +45,7 @@ import { Button } from "./button"
 import { ButtonGroup } from "./button-group"
 import { Input } from "./input"
 import {
+	mergeUiSdkPartProps,
 	type UiSdkExportedPrimitive,
 	useMergedUiSdkRef,
 	useUiSdkPart,
@@ -597,40 +598,41 @@ function NodeFlowPort({
 	return (
 		<button
 			type="button"
-			{...portPart.props}
-			style={{ ...(portPart.props.style ?? {}), ...(style ?? {}) }}
-			data-flow-interactive="true"
-			data-port={side}
-			data-node-id={nodeId}
-			data-slot={`mind-map-port-${side}-${nodeId}`}
-			data-connect-role={role}
-			aria-label={ariaLabel}
-			title={ariaLabel}
-			onClick={(event) => {
-				event.stopPropagation()
-				if (side === "in" && handle.api.connect.active()) {
-					if (handle.api.connect.target(portKey)) {
-						handle.api.connect.commit({
-							reason: "connect-key",
-							event: event.nativeEvent
-						})
+			{...mergeUiSdkPartProps(portPart.props, {
+				style,
+				"data-flow-interactive": "true",
+				"data-port": side,
+				"data-node-id": nodeId,
+				"data-slot": `mind-map-port-${side}-${nodeId}`,
+				"data-connect-role": role,
+				"aria-label": ariaLabel,
+				title: ariaLabel,
+				onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+					event.stopPropagation()
+					if (side === "in" && handle.api.connect.active()) {
+						if (handle.api.connect.target(portKey)) {
+							handle.api.connect.commit({
+								reason: "connect-key",
+								event: event.nativeEvent
+							})
+						}
+						return
 					}
-					return
-				}
-				if (side === "out") {
-					handle.api.connect.start(portKey)
-				}
-			}}
-			className={cn(
-				"absolute top-1/2 z-20 size-3 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-border bg-background transition-[transform,background-color,border-color] duration-150 ease-out outline-none hover:scale-125 hover:border-primary-border focus-visible:ring-2 focus-visible:ring-ring",
-				role === "source" &&
-					"scale-125 border-primary-border bg-primary ring-2 ring-primary/40",
-				role === "candidate" &&
-					"scale-125 border-primary-border bg-primary/25 ring-2 ring-primary/35",
-				role === "target" &&
-					"scale-150 border-primary-border bg-primary ring-4 ring-primary/45",
-				className
-			)}
+					if (side === "out") {
+						handle.api.connect.start(portKey)
+					}
+				},
+				className: cn(
+					"absolute top-1/2 z-20 size-3 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-border bg-background transition-[transform,background-color,border-color] duration-150 ease-out outline-none hover:scale-125 hover:border-primary-border focus-visible:ring-2 focus-visible:ring-ring",
+					role === "source" &&
+						"scale-125 border-primary-border bg-primary ring-2 ring-primary/40",
+					role === "candidate" &&
+						"scale-125 border-primary-border bg-primary/25 ring-2 ring-primary/35",
+					role === "target" &&
+						"scale-150 border-primary-border bg-primary ring-4 ring-primary/45",
+					className
+				)
+			})}
 		/>
 	)
 }
@@ -748,51 +750,52 @@ function NodeFlowCardItem({
 				</div>
 			) : (
 				<div
-					{...nodePart.props}
-					aria-roledescription={copy.nodeRoleDescription}
-					aria-label={copy.nodeAriaLabel(readableLabel, connectionCount)}
-					aria-keyshortcuts="Alt+ArrowRight C F2"
-					aria-pressed={isSelected}
-					data-flow-interactive="true"
-					data-mind-map-node-card="true"
-					data-slot={`mind-map-node-${nodeId}`}
-					data-node-id={nodeId}
-					data-dragging={isDragging ? "" : undefined}
-					data-connect-source={outRole === "source" ? "" : undefined}
-					data-connect-target={inRole === "target" ? "" : undefined}
-					data-connect-candidate={inRole === "candidate" ? "" : undefined}
-					onClick={(event) => {
-						event.stopPropagation()
-						if (handle.api.connect.active()) {
-							if (handle.api.connect.target(inPortKey)) {
-								handle.api.connect.commit({
-									reason: "connect-key",
-									event: event.nativeEvent
-								})
+					{...mergeUiSdkPartProps(nodePart.props, {
+						"aria-roledescription": copy.nodeRoleDescription,
+						"aria-label": copy.nodeAriaLabel(readableLabel, connectionCount),
+						"aria-keyshortcuts": "Alt+ArrowRight C F2",
+						"aria-pressed": isSelected,
+						"data-flow-interactive": "true",
+						"data-mind-map-node-card": "true",
+						"data-slot": `mind-map-node-${nodeId}`,
+						"data-node-id": nodeId,
+						"data-dragging": isDragging ? "" : undefined,
+						"data-connect-source": outRole === "source" ? "" : undefined,
+						"data-connect-target": inRole === "target" ? "" : undefined,
+						"data-connect-candidate": inRole === "candidate" ? "" : undefined,
+						onClick: (event: React.MouseEvent<HTMLDivElement>) => {
+							event.stopPropagation()
+							if (handle.api.connect.active()) {
+								if (handle.api.connect.target(inPortKey)) {
+									handle.api.connect.commit({
+										reason: "connect-key",
+										event: event.nativeEvent
+									})
+								}
+								return
 							}
-							return
-						}
-						onSelectNode(nodeId)
-					}}
-					onDoubleClick={(event) => {
-						event.stopPropagation()
-						onStartEditNode(nodeId)
-					}}
-					style={{
-						width: placed.width,
-						height: MIND_MAP_NODE_HEIGHT
-					}}
-					className={cn(
-						"flex cursor-grab items-center truncate rounded-sm border-2 px-3.5 text-left text-xs select-none transition-[background-color,border-color,color,box-shadow] duration-150 ease-out outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring",
-						depthStyle,
-						isSelected && "border-primary-border elevate elevate-primary",
-						isDragging && "z-30 opacity-95 elevate elevate-primary",
-						outRole === "source" && "ring-2 ring-primary-border",
-						inRole === "candidate" && "border-dashed border-primary-border",
-						inRole === "target" &&
-							"border-primary-border ring-2 ring-primary-border"
-					)}
-					title={readableLabel}
+							onSelectNode(nodeId)
+						},
+						onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => {
+							event.stopPropagation()
+							onStartEditNode(nodeId)
+						},
+						style: {
+							width: placed.width,
+							height: MIND_MAP_NODE_HEIGHT
+						},
+						className: cn(
+							"flex cursor-grab items-center truncate rounded-sm border-2 px-3.5 text-left text-xs select-none transition-[background-color,border-color,color,box-shadow] duration-150 ease-out outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-ring",
+							depthStyle,
+							isSelected && "border-primary-border elevate elevate-primary",
+							isDragging && "z-30 opacity-95 elevate elevate-primary",
+							outRole === "source" && "ring-2 ring-primary-border",
+							inRole === "candidate" && "border-dashed border-primary-border",
+							inRole === "target" &&
+								"border-primary-border ring-2 ring-primary-border"
+						),
+						title: readableLabel
+					})}
 				>
 					<span className="truncate">{readableLabel}</span>
 				</div>
@@ -1176,51 +1179,50 @@ export function NodeFlowCanvas({
 
 	return (
 		<div
-			{...surfaceRestProps}
+			{...mergeUiSdkPartProps(surfaceRestProps, {
+				"data-slot": "mind-map-canvas-viewport",
+				"aria-label": formattedLabels.get(root.id) ?? root.label,
+				"data-connect-active":
+					handle.state.connectDraft !== null ? "true" : undefined,
+				onClick: (event: React.MouseEvent<HTMLDivElement>) => {
+					if (isInteractiveCanvasTarget(event.target)) {
+						return
+					}
+					if (handle.api.connect.active()) {
+						handle.api.connect.cancel()
+						return
+					}
+					if (selectedCrossLinkId !== null) {
+						onSelectCrossLink(null)
+					}
+				},
+				style: {
+					backgroundImage:
+						"radial-gradient(circle, color-mix(in oklab, var(--color-foreground) 14%, transparent) 1px, transparent 1px)",
+					backgroundSize: `${dotStep}px ${dotStep}px`,
+					backgroundPosition: `${viewport.x}px ${viewport.y}px`
+				},
+				className: cn(
+					"relative w-full touch-none cursor-grab overflow-hidden bg-background active:cursor-grabbing",
+					isCanvas
+						? "h-full"
+						: "min-h-[24rem] rounded-sm border border-border",
+					className
+				)
+			})}
 			ref={mergedSurfaceRef}
-			data-slot="mind-map-canvas-viewport"
-			aria-label={formattedLabels.get(root.id) ?? root.label}
-			data-connect-active={
-				handle.state.connectDraft !== null ? "true" : undefined
-			}
-			onClick={(event) => {
-				if (isInteractiveCanvasTarget(event.target)) {
-					return
-				}
-				if (handle.api.connect.active()) {
-					handle.api.connect.cancel()
-					return
-				}
-				if (selectedCrossLinkId !== null) {
-					onSelectCrossLink(null)
-				}
-			}}
-			style={{
-				...(surfacePart.props.style ?? {}),
-				backgroundImage:
-					"radial-gradient(circle, color-mix(in oklab, var(--color-foreground) 14%, transparent) 1px, transparent 1px)",
-				backgroundSize: `${dotStep}px ${dotStep}px`,
-				backgroundPosition: `${viewport.x}px ${viewport.y}px`
-			}}
-			className={cn(
-				"relative w-full touch-none cursor-grab overflow-hidden bg-background active:cursor-grabbing",
-				isCanvas
-					? "h-full"
-					: "min-h-[24rem] rounded-sm border border-border",
-				className
-			)}
 		>
 			{topOverlay}
 
 			<div
-				{...worldPart.props}
-				data-slot="mind-map-world"
-				className="relative top-0 left-0 origin-top-left"
-				style={{
-					...(worldPart.props.style ?? {}),
-					width: Math.max(layout.width, 360),
-					height: Math.max(layout.height, 200)
-				}}
+				{...mergeUiSdkPartProps(worldPart.props, {
+					"data-slot": "mind-map-world",
+					className: "relative top-0 left-0 origin-top-left",
+					style: {
+						width: Math.max(layout.width, 360),
+						height: Math.max(layout.height, 200)
+					}
+				})}
 			>
 				<svg
 					data-slot="mind-map-edges-svg"

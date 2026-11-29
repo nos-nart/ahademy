@@ -41,13 +41,13 @@ import {
 	MachineState,
 	useMachineResult
 } from "@typeonce/effect-machine-react"
-import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult, Atom } from "effect/reactivity"
 import { PenTool, Sparkles } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import { ExamWhiteboardScratchpad } from "./domains/curriculum/study-studio/ExamWhiteboardScratchpad"
 import { useI18n } from "./i18n"
+import { MachineAtoms } from "./shared/atom-runtime"
 import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
 import {
 	formatSubmittedAnswerLabel,
@@ -88,7 +88,7 @@ export type ExamQuestionAiRequest = QuestionAiCoachingRequest
 
 const ExamMachineContext = createMachineContext(
 	({ input }: { readonly input: MockExam }) =>
-		AtomMachine.make(ExamSimulatorMachine, input)
+		MachineAtoms.make(ExamSimulatorMachine, input)
 )
 
 function QuestionAiCoachingBar({

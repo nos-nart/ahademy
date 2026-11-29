@@ -10,8 +10,13 @@ function PopoverTrigger({ className, ...props }: BasePopover.Trigger.Props) {
 	return <BasePopover.Trigger data-slot="popover-trigger" className={cn(className)} {...props} />;
 }
 
-function PopoverPortal({ ...props }: BasePopover.Portal.Props) {
-	return <BasePopover.Portal data-slot="popover-portal" {...props} />;
+function PopoverPortal({
+	container: containerProp,
+	...props
+}: BasePopover.Portal.Props & { container?: PortalContainer }) {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
+	return <BasePopover.Portal container={container} data-slot="popover-portal" {...props} />;
 }
 
 function PopoverPositioner({ className, ...props }: BasePopover.Positioner.Props) {

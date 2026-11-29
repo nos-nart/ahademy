@@ -8,6 +8,7 @@ import {
 import * as React from "react"
 import { cn } from "../lib/utils"
 import {
+	mergeUiSdkPartProps,
 	type UiSdkPrimitiveHandle,
 	useMergedUiSdkRef,
 	useUiSdkPart,
@@ -39,18 +40,6 @@ export interface UiToolbarRootProps
 	readonly dataSlot?: string | undefined
 }
 
-const callPartAndUserHandler = <E,>(
-	partHandler: unknown,
-	userHandler: ((event: E) => void) | undefined
-) => {
-	return (event: E) => {
-		if (typeof partHandler === "function") {
-			;(partHandler as (ev: E) => void)(event)
-		}
-		userHandler?.(event)
-	}
-}
-
 const UiToolbarRoot = React.forwardRef<HTMLDivElement, UiToolbarRootProps>(
 	(
 		{
@@ -59,11 +48,6 @@ const UiToolbarRoot = React.forwardRef<HTMLDivElement, UiToolbarRootProps>(
 			disabled = false,
 			dataSlot,
 			className,
-			onClick,
-			onKeyDown,
-			onKeyUp,
-			onFocus,
-			onBlur,
 			children,
 			...props
 		},
@@ -76,24 +60,18 @@ const UiToolbarRoot = React.forwardRef<HTMLDivElement, UiToolbarRootProps>(
 		}
 		const handle = useUiSdkPrimitive(toolbar, options)
 		const rootPart = useUiSdkPart(handle, "root")
-		const mergedRef = useMergedUiSdkRef(rootPart.props.ref, ref)
+		const { ref: partRef, ...rootRestProps } = rootPart.props
+		const mergedRef = useMergedUiSdkRef(partRef, ref)
 
 		return (
 			<UiToolbarContext.Provider value={handle}>
 				<div
-					{...props}
-					{...rootPart.props}
+					{...mergeUiSdkPartProps(rootRestProps, {
+						...props,
+						...(dataSlot !== undefined ? { "data-toolbar-id": dataSlot } : {}),
+						className: cn("flex flex-wrap items-center gap-1.5", className)
+					})}
 					ref={mergedRef}
-					onClick={callPartAndUserHandler(rootPart.props.onClick, onClick)}
-					onKeyDown={callPartAndUserHandler(
-						rootPart.props.onKeyDown,
-						onKeyDown
-					)}
-					onKeyUp={callPartAndUserHandler(rootPart.props.onKeyUp, onKeyUp)}
-					onFocus={callPartAndUserHandler(rootPart.props.onFocus, onFocus)}
-					onBlur={callPartAndUserHandler(rootPart.props.onBlur, onBlur)}
-					data-toolbar-id={dataSlot}
-					className={cn("flex flex-wrap items-center gap-1.5", className)}
 				>
 					{children}
 				</div>
@@ -120,10 +98,6 @@ const UiToolbarButton = React.forwardRef<
 			dataSlot,
 			className,
 			onClick,
-			onKeyDown,
-			onKeyUp,
-			onFocus,
-			onBlur,
 			children,
 			...props
 		},
@@ -136,31 +110,25 @@ const UiToolbarButton = React.forwardRef<
 			disabled,
 			focusableWhenDisabled
 		})
-		const mergedRef = useMergedUiSdkRef(part.props.ref, ref)
+		const { ref: partRef, ...partRestProps } = part.props
+		const mergedRef = useMergedUiSdkRef(partRef, ref)
 
 		return (
 			<button
-				{...props}
-				{...part.props}
-				type="button"
+				{...mergeUiSdkPartProps(partRestProps, {
+					...props,
+					type: props.type ?? "button",
+					...(dataSlot !== undefined ? { "data-slot": dataSlot } : {}),
+					className,
+					onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+						if (part.state.disabled) {
+							event.preventDefault()
+							return
+						}
+						onClick?.(event)
+					}
+				})}
 				ref={mergedRef}
-				{...(dataSlot !== undefined ? { "data-slot": dataSlot } : {})}
-				onClick={(event) => {
-					if (part.state.disabled) {
-						event.preventDefault()
-						return
-					}
-					const partClick = part.props.onClick
-					if (typeof partClick === "function") {
-						partClick(event)
-					}
-					onClick?.(event)
-				}}
-				onKeyDown={callPartAndUserHandler(part.props.onKeyDown, onKeyDown)}
-				onKeyUp={callPartAndUserHandler(part.props.onKeyUp, onKeyUp)}
-				onFocus={callPartAndUserHandler(part.props.onFocus, onFocus)}
-				onBlur={callPartAndUserHandler(part.props.onBlur, onBlur)}
-				className={className}
 			>
 				{children}
 			</button>
@@ -174,25 +142,16 @@ export interface UiToolbarSeparatorProps
 
 function UiToolbarSeparator({
 	className,
-	onClick,
-	onKeyDown,
-	onKeyUp,
-	onFocus,
-	onBlur,
 	...props
 }: UiToolbarSeparatorProps) {
 	const handle = useUiToolbarContext()
 	const part = useUiSdkPart(handle, "separator")
 	return (
 		<div
-			{...part.props}
-			{...props}
-			onClick={callPartAndUserHandler(part.props.onClick, onClick)}
-			onKeyDown={callPartAndUserHandler(part.props.onKeyDown, onKeyDown)}
-			onKeyUp={callPartAndUserHandler(part.props.onKeyUp, onKeyUp)}
-			onFocus={callPartAndUserHandler(part.props.onFocus, onFocus)}
-			onBlur={callPartAndUserHandler(part.props.onBlur, onBlur)}
-			className={cn("mx-1 h-4 w-px bg-border", className)}
+			{...mergeUiSdkPartProps(part.props, {
+				...props,
+				className: cn("mx-1 h-4 w-px bg-border", className)
+			})}
 		/>
 	)
 }

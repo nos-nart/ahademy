@@ -3,7 +3,11 @@
 import { progress, type ProgressOptions } from "@ui-sdk/core/progress"
 import * as React from "react"
 import { cn } from "../lib/utils"
-import { useUiSdkPart, useUiSdkPrimitive } from "./ui-sdk-primitive"
+import {
+	mergeUiSdkPartProps,
+	useUiSdkPart,
+	useUiSdkPrimitive
+} from "./ui-sdk-primitive"
 
 export interface UiProgressProps {
 	readonly value: number | null
@@ -47,38 +51,41 @@ export function UiProgress({
 
 	return (
 		<div
-			{...rootPart.props}
-			aria-label={label === undefined ? ariaLabel : undefined}
-			className={cn("w-full space-y-1", className)}
+			{...mergeUiSdkPartProps(rootPart.props, {
+				"aria-label": label === undefined ? ariaLabel : undefined,
+				className: cn("w-full space-y-1", className)
+			})}
 		>
 			{label !== undefined ? (
 				<span
-					{...labelPart.props}
-					className="block text-xs font-medium text-foreground"
+					{...mergeUiSdkPartProps(labelPart.props, {
+						className: "block text-xs font-medium text-foreground"
+					})}
 				>
 					{label}
 				</span>
 			) : null}
 			<div
-				{...trackPart.props}
-				className={cn(
-					"relative h-2.5 w-full overflow-hidden rounded-full border border-border bg-muted",
-					trackClassName
-				)}
+				{...mergeUiSdkPartProps(trackPart.props, {
+					className: cn(
+						"relative h-2.5 w-full overflow-hidden rounded-full border border-border bg-muted",
+						trackClassName
+					)
+				})}
 			>
 				<div
-					{...indicatorPart.props}
-					data-slot={dataSlot ?? "progress-indicator"}
-					style={{
-						...(indicatorPart.props.style ?? {}),
-						width: "100%",
-						transform: `scaleX(${scaleRatio})`,
-						transformOrigin: "left center"
-					}}
-					className={cn(
-						"h-full bg-primary transition-transform duration-200 ease-out",
-						indicatorClassName
-					)}
+					{...mergeUiSdkPartProps(indicatorPart.props, {
+						"data-slot": dataSlot ?? "progress-indicator",
+						style: {
+							width: "100%",
+							transform: `scaleX(${scaleRatio})`,
+							transformOrigin: "left center"
+						},
+						className: cn(
+							"h-full bg-primary transition-transform duration-200 ease-out",
+							indicatorClassName
+						)
+					})}
 				/>
 			</div>
 		</div>

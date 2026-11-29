@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
+import { usePortalContainer, type PortalContainer } from "../lib/portal-provider";
 import { cn } from "../lib/utils";
 
 function Root<Value, Multiple extends boolean | undefined = false>(
@@ -77,8 +78,16 @@ function Icon({ className, children, ...props }: React.ComponentProps<typeof Sel
 	);
 }
 
-function Portal({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Portal>) {
-	return <SelectPrimitive.Portal className={cn(className)} {...props} />;
+function Portal({
+	className,
+	container: containerProp,
+	...props
+}: React.ComponentProps<typeof SelectPrimitive.Portal> & {
+	container?: PortalContainer;
+}) {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
+	return <SelectPrimitive.Portal container={container} className={cn(className)} {...props} />;
 }
 
 function Positioner({

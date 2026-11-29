@@ -5,6 +5,7 @@ import { NavigationMenu as NavigationMenuPrimitive } from "@base-ui/react/naviga
 import { ChevronDownIcon } from "lucide-react";
 import { tv } from "tailwind-variants";
 
+import { usePortalContainer, type PortalContainer } from "../lib/portal-provider";
 import { cn } from "../lib/utils";
 
 const navigationMenuTriggerStyle = tv({
@@ -114,10 +115,15 @@ function NavigationMenuPositioner({
 	sideOffset = 8,
 	align = "start",
 	alignOffset = 0,
+	container: containerProp,
 	...props
-}: NavigationMenuPrimitive.Positioner.Props) {
+}: NavigationMenuPrimitive.Positioner.Props & {
+	container?: PortalContainer;
+}) {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
 	return (
-		<NavigationMenuPrimitive.Portal data-slot="navigation-menu-portal">
+		<NavigationMenuPrimitive.Portal container={container} data-slot="navigation-menu-portal">
 			<NavigationMenuPrimitive.Positioner
 				data-slot="navigation-menu-positioner"
 				side={side}

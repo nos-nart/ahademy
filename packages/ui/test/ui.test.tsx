@@ -305,17 +305,40 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		).toThrow(/Failed to patch @tanstack\/redact server escape module/)
 	})
 
-	it("exports the 28-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
+	it("exports the 29-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
 		expect(ahademyOxlintPlugin.meta.name).toBe(AHADEMY_OXLINT_PLUGIN_NAME)
-		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(28)
-		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(28)
+		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(29)
+		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(29)
 		for (const entry of AHADEMY_OXLINT_RULE_CATALOG) {
 			expect(ahademyOxlintPlugin.rules[entry.name]).toBeDefined()
 			expect(ahademyOxlintPlugin.rules[entry.name].create).toBeInstanceOf(
 				Function
 			)
 		}
-		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(24)
+		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(25)
+
+		const boundAtomReports: Array<string> = []
+		const boundAtomVisitor = ahademyOxlintPlugin.rules[
+			"require-bound-atom-machine"
+		].create({
+			filename: "/repo/apps/web/src/UnboundExample.tsx",
+			options: [],
+			sourceCode: { getScope: () => ({ set: new Map(), upper: null }) },
+			report: ({ message }) => {
+				boundAtomReports.push(message)
+			}
+		})
+		boundAtomVisitor.CallExpression?.({
+			type: "CallExpression",
+			arguments: [],
+			callee: {
+				type: "MemberExpression",
+				computed: false,
+				object: { type: "Identifier", name: "AtomMachine" },
+				property: { type: "Identifier", name: "make" }
+			}
+		})
+		expect(boundAtomReports).toHaveLength(1)
 		expect(AHADEMY_OXLINT_OVERRIDES).toHaveLength(3)
 		expect(AHADEMY_OXLINT_OVERRIDES[0]?.files).toContain("apps/server/src/**/*.ts")
 		expect(AHADEMY_OXLINT_OVERRIDES[1]?.files).toContain("packages/database/src/**/*.ts")

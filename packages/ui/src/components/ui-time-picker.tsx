@@ -13,6 +13,7 @@ import { usePortalContainer } from "../lib/portal-provider"
 import { cn } from "../lib/utils"
 import { Popover } from "./popover"
 import {
+	mergeUiSdkPartProps,
 	type UiSdkPrimitiveHandle,
 	useMergedUiSdkRef,
 	useUiSdkPart,
@@ -454,7 +455,8 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 		handleRef.current = handle
 
 		const rootPart = useUiSdkPart(handle, "root")
-		const mergedRootRef = useMergedUiSdkRef(rootPart.props.ref, externalRef)
+		const { ref: rootPartRef, ...rootRestProps } = rootPart.props
+		const mergedRootRef = useMergedUiSdkRef(rootPartRef, externalRef)
 
 		const currentValue = rootPart.state.value
 		const isInvalid = hasError || rootPart.state.invalid
@@ -603,11 +605,12 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 					)}
 				>
 					<div
-						{...rootPart.props}
-						{...rootAriaProps}
+						{...mergeUiSdkPartProps(rootRestProps, {
+							...rootAriaProps,
+							"data-slot": rootSlot,
+							className: "flex h-full min-w-0 flex-1 items-center gap-0 pl-3 pr-1"
+						})}
 						ref={mergedRootRef}
-						data-slot={rootSlot}
-						className="flex h-full min-w-0 flex-1 items-center gap-0 pl-3 pr-1"
 					>
 						{rootPart.state.segments.map((segment) => (
 							<TimeInputSegmentItem

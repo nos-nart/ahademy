@@ -5,11 +5,19 @@ import { Menubar as MenubarPrimitive } from "@base-ui/react/menubar";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Check, ChevronRight, Circle } from "lucide-react";
 
+import { usePortalContainer, type PortalContainer } from "../lib/portal-provider";
 import { cn } from "../lib/utils";
 
 const MenubarMenu = MenuPrimitive.Root;
 const MenubarGroup = MenuPrimitive.Group;
-const MenubarPortal = MenuPrimitive.Portal;
+function MenubarPortal({
+	container: containerProp,
+	...props
+}: MenuPrimitive.Portal.Props & { container?: PortalContainer }) {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
+	return <MenuPrimitive.Portal container={container} {...props} />;
+}
 const MenubarSub = MenuPrimitive.SubmenuRoot;
 const MenubarRadioGroup = MenuPrimitive.RadioGroup;
 
@@ -66,9 +74,15 @@ function MenubarSubTrigger({
 	);
 }
 
-function MenubarSubContent({ className, ...props }: MenuPrimitive.Popup.Props) {
+function MenubarSubContent({
+	className,
+	container: containerProp,
+	...props
+}: MenuPrimitive.Popup.Props & { container?: PortalContainer }) {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
 	return (
-		<MenuPrimitive.Portal data-slot="menubar-sub-portal">
+		<MenuPrimitive.Portal container={container} data-slot="menubar-sub-portal">
 			<MenuPrimitive.Positioner sideOffset={2} alignOffset={-4}>
 				<MenuPrimitive.Popup
 					data-slot="menubar-sub-content"
@@ -90,13 +104,17 @@ function MenubarContent({
 	className,
 	sideOffset = 4,
 	alignOffset = -4,
+	container: containerProp,
 	...props
 }: MenuPrimitive.Popup.Props & {
 	sideOffset?: number;
 	alignOffset?: number;
+	container?: PortalContainer;
 }) {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
 	return (
-		<MenuPrimitive.Portal data-slot="menubar-portal">
+		<MenuPrimitive.Portal container={container} data-slot="menubar-portal">
 			<MenuPrimitive.Positioner sideOffset={sideOffset} alignOffset={alignOffset}>
 				<MenuPrimitive.Popup
 					data-slot="menubar-content"

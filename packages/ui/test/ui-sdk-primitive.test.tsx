@@ -13,10 +13,12 @@ import { checkDirection, checkPattern, mount } from "@ui-sdk/core/testing"
 import * as React from "react"
 import { describe, expect, it, vi } from "vite-plus/test"
 import {
+	mergeUiSdkPartProps,
 	mergeUiSdkRefs,
 	useUiSdkPart,
 	useUiSdkPrimitive
 } from "../src/components/ui-sdk-primitive"
+import { toSvgSafeId } from "../src/lib/utils"
 
 interface DemoToggleOptions {
 	open?: boolean
@@ -460,5 +462,43 @@ describe("ui-sdk-primitive React adapter in jsdom", () => {
 			{ defaultValue: "a" },
 			`<root><list><tab value="a">Tab A</tab><tab value="b">Tab B</tab></list><panel value="a">Panel A</panel><panel value="b">Panel B</panel></root>`
 		)
+	})
+
+	it("merges user props first in mergeUiSdkPartProps and sanitizes prefixes in toSvgSafeId", () => {
+		const callOrder: Array<string> = []
+		const partClick = vi.fn(() => callOrder.push("part"))
+		const userClick = vi.fn((event: { readonly isDefaultPrevented: () => boolean }) => {
+			void event
+			callOrder.push("user")
+		})
+		const merged = mergeUiSdkPartProps(
+			{
+				className: "part-cls",
+				style: { color: "red", width: "10px" },
+				role: "button",
+				onClick: partClick
+			},
+			{
+				className: "user-cls",
+				style: { width: "20px" },
+				role: "tab",
+				onClick: userClick
+			}
+		)
+		expect(merged.className).toContain("part-cls")
+		expect(merged.className).toContain("user-cls")
+		expect(merged.style).toEqual({ color: "red", width: "20px" })
+		expect(merged.role).toBe("tab")
+
+		merged.onClick?.({ isDefaultPrevented: () => false })
+		expect(callOrder).toEqual(["user", "part"])
+
+		callOrder.length = 0
+		merged.onClick?.({ isDefaultPrevented: () => true })
+		expect(callOrder).toEqual(["user"])
+		expect(partClick).toHaveBeenCalledTimes(1)
+
+		expect(toSvgSafeId("bad prefix/:", "a#b")).toBe("badprefix-ab")
+		expect(toSvgSafeId("!!!", "id-1")).toBe("svg-id-1")
 	})
 })

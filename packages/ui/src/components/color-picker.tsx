@@ -4,6 +4,7 @@ import * as React from "react";
 import { Pipette, Check } from "lucide-react";
 import { Popover } from "./popover";
 import { InputGroup } from "./input-group";
+import { usePortalContainer, type PortalContainer } from "../lib/portal-provider";
 import { cn } from "../lib/utils";
 
 export const DEFAULT_COLOR_PRESETS = [
@@ -71,6 +72,7 @@ export interface ColorPickerProps {
 	disabled?: boolean;
 	className?: string;
 	showEyeDropper?: boolean;
+	container?: PortalContainer;
 }
 
 export const ColorPicker = React.forwardRef<HTMLDivElement, ColorPickerProps>(
@@ -83,9 +85,12 @@ export const ColorPicker = React.forwardRef<HTMLDivElement, ColorPickerProps>(
 			disabled = false,
 			className,
 			showEyeDropper = true,
+			container: containerProp,
 		},
 		ref,
 	) => {
+		const contextContainer = usePortalContainer();
+		const portalContainer = containerProp ?? contextContainer ?? undefined;
 		const [uncontrolledValue, setUncontrolledValue] = React.useState(defaultValue);
 		const [isOpen, setIsOpen] = React.useState(false);
 
@@ -131,7 +136,7 @@ export const ColorPicker = React.forwardRef<HTMLDivElement, ColorPickerProps>(
 						<span className="font-mono text-xs uppercase">{currentColor}</span>
 					</Popover.Trigger>
 
-					<Popover.Portal>
+					<Popover.Portal container={portalContainer}>
 						<Popover.Positioner sideOffset={8} side="bottom" align="start">
 							<Popover.Popup className="z-50 w-72 rounded border-2 border-border bg-popover p-3 text-popover-foreground elevate focus:outline-none">
 								<div className="space-y-3">

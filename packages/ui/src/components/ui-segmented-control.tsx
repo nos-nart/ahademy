@@ -8,6 +8,7 @@ import {
 import * as React from "react"
 import { cn } from "../lib/utils"
 import {
+	mergeUiSdkPartProps,
 	type UiSdkPrimitiveHandle,
 	useMergedUiSdkRef,
 	useUiSdkPart,
@@ -90,22 +91,23 @@ export const UiSegmentedControlRoot = React.forwardRef<
 		}
 		const handle = useUiSdkPrimitive(segmentedControl, options)
 		const rootPart = useUiSdkPart(handle, "root")
-		const mergedRef = useMergedUiSdkRef(rootPart.props.ref, ref)
+		const { ref: rootPartRef, ...rootRestProps } = rootPart.props
+		const mergedRef = useMergedUiSdkRef(rootPartRef, ref)
 
 		return (
 			<UiSegmentedControlContext.Provider value={handle}>
 				<div
-					{...props}
-					{...rootPart.props}
+					{...mergeUiSdkPartProps(rootRestProps, {
+						...props,
+						...(dataControlId !== undefined
+							? { "data-control-id": dataControlId }
+							: {}),
+						className: cn(
+							"inline-flex items-center rounded border-2 border-border bg-secondary p-0.5 elevate data-[orientation=vertical]:flex-col",
+							className
+						)
+					})}
 					ref={mergedRef}
-					{...(dataControlId !== undefined
-						? { "data-control-id": dataControlId }
-						: {})}
-					className={cn(
-						"inline-flex items-center rounded border-2 border-border bg-secondary p-0.5 elevate data-[orientation=vertical]:flex-col",
-						rootPart.props.className,
-						className
-					)}
 				>
 					{children}
 				</div>
@@ -141,34 +143,29 @@ export const UiSegmentedControlItem = React.forwardRef<
 	) => {
 		const handle = useUiSegmentedControlContext()
 		const itemPart = useUiSdkPart(handle, "item", { value, disabled })
-		const mergedRef = useMergedUiSdkRef(itemPart.props.ref, ref)
+		const { ref: itemPartRef, ...itemRestProps } = itemPart.props
+		const mergedRef = useMergedUiSdkRef(itemPartRef, ref)
 
 		return (
 			<button
-				{...props}
-				{...itemPart.props}
-				type="button"
+				{...mergeUiSdkPartProps(itemRestProps, {
+					...props,
+					type: props.type ?? "button",
+					...(dataItemId !== undefined ? { "data-item-id": dataItemId } : {}),
+					onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+						if (itemPart.state.disabled) {
+							event.preventDefault()
+							return
+						}
+						onClick?.(event)
+					},
+					onKeyDown,
+					className: cn(
+						"inline-flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-[checked]:bg-primary data-[checked]:text-primary-foreground data-[checked]:hover:bg-primary data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+						className
+					)
+				})}
 				ref={mergedRef}
-				{...(dataItemId !== undefined ? { "data-item-id": dataItemId } : {})}
-				onClick={(event) => {
-					if (itemPart.state.disabled) {
-						event.preventDefault()
-						return
-					}
-					itemPart.props.onClick?.(event)
-					onClick?.(event)
-				}}
-				onKeyDown={(event) => {
-					onKeyDown?.(event)
-					if (!event.isDefaultPrevented()) {
-						itemPart.props.onKeyDown?.(event)
-					}
-				}}
-				className={cn(
-					"inline-flex items-center justify-center gap-1 rounded-sm px-2 py-1 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-[checked]:bg-primary data-[checked]:text-primary-foreground data-[checked]:hover:bg-primary data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-					itemPart.props.className,
-					className
-				)}
 			>
 				{children}
 			</button>

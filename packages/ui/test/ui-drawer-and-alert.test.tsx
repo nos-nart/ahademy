@@ -181,4 +181,19 @@ describe("UiAlertDialog and ConfirmAlertDialog on @ui-sdk/core/alert-dialog", ()
 		expect(onConfirm).toHaveBeenCalledTimes(1)
 		expect(screen.queryByRole("alertdialog")).toBeNull()
 	})
+
+	it("applies h-dvh and max-h-dvh when UiDrawer.Content has fullHeight without leaking a fullHeight DOM prop", () => {
+		const { container } = render(
+			<UiDrawer.Root defaultOpen side="bottom">
+				<UiDrawer.Content inline fullHeight aria-label="Full drawer">
+					<UiDrawer.Title>Full height</UiDrawer.Title>
+				</UiDrawer.Content>
+			</UiDrawer.Root>
+		)
+		const dialog = container.querySelector('[role="dialog"]')
+		expect(dialog).not.toBeNull()
+		expect(dialog?.className).toContain("h-dvh")
+		expect(dialog?.className).toContain("max-h-dvh")
+		expect(dialog?.hasAttribute("fullHeight")).toBe(false)
+	})
 })

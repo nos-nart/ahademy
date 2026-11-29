@@ -10,9 +10,14 @@ import {
 } from "@ui-sdk/core/drawer"
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { usePortalContainer, type PortalContainer } from "../lib/portal-provider"
+import {
+	resolvePortalContainer,
+	usePortalContainer,
+	type PortalContainer
+} from "../lib/portal-provider"
 import { cn } from "../lib/utils"
 import {
+	mergeUiSdkPartProps,
 	useMergedUiSdkRef,
 	useUiSdkPart,
 	useUiSdkPrimitive,
@@ -111,27 +116,18 @@ const UiDrawerTrigger = React.forwardRef<
 	const part = useUiSdkPart(handle, "trigger", {
 		...(disabled !== undefined ? { disabled } : {})
 	})
-	const {
-		ref: partRef,
-		className: partClassName,
-		onClick: partOnClick,
-		...partRest
-	} = part.props
+	const { ref: partRef, ...partRest } = part.props
 	const mergedRef = useMergedUiSdkRef(partRef, ref)
 
 	return (
 		<button
-			{...partRest}
-			{...props}
+			{...mergeUiSdkPartProps(partRest, {
+				...props,
+				type: props.type ?? "button",
+				className,
+				onClick
+			})}
 			ref={mergedRef}
-			type={props.type ?? "button"}
-			className={cn(partClassName, className)}
-			onClick={(event) => {
-				onClick?.(event)
-				if (typeof partOnClick === "function") {
-					partOnClick(event)
-				}
-			}}
 		/>
 	)
 })
@@ -160,6 +156,7 @@ const UiDrawerContent = React.forwardRef<HTMLDivElement, UiDrawerContentProps>(
 			className,
 			backdropClassName,
 			container: containerProp,
+			fullHeight = false,
 			inline = false,
 			children,
 			...props
@@ -176,27 +173,12 @@ const UiDrawerContent = React.forwardRef<HTMLDivElement, UiDrawerContentProps>(
 		const viewportPart = useUiSdkPart(handle, "viewport")
 		const contentPart = useUiSdkPart(handle, "content")
 
-		const {
-			ref: contentRef,
-			className: contentPartClassName,
-			...contentRest
-		} = contentPart.props
+		const { ref: contentRef, ...contentRest } = contentPart.props
 		const mergedContentRef = useMergedUiSdkRef(contentRef, ref)
 
 		if (!contentPart.present) {
 			return null
 		}
-
-		const {
-			ref: backdropRef,
-			className: backdropPartClassName,
-			...backdropRest
-		} = backdropPart.props
-		const {
-			ref: viewportRef,
-			className: viewportPartClassName,
-			...viewportRest
-		} = viewportPart.props
 
 		const sideClass = SIDE_LAYOUT_CLASSES[side] ?? SIDE_LAYOUT_CLASSES.right
 
@@ -204,34 +186,31 @@ const UiDrawerContent = React.forwardRef<HTMLDivElement, UiDrawerContentProps>(
 			<>
 				{backdropPart.present ? (
 					<div
-						{...backdropRest}
-						ref={backdropRef}
-						className={cn(
-							"fixed inset-0 z-50 bg-black/45 transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
-							backdropPartClassName,
-							backdropClassName
-						)}
+						{...mergeUiSdkPartProps(backdropPart.props, {
+							className: cn(
+								"fixed inset-0 z-50 bg-black/45 transition-opacity duration-200 ease-out data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
+								backdropClassName
+							)
+						})}
 					/>
 				) : null}
 				<div
-					{...viewportRest}
-					ref={viewportRef}
-					className={cn(
-						"pointer-events-none fixed inset-0 z-50",
-						viewportPartClassName
-					)}
+					{...mergeUiSdkPartProps(viewportPart.props, {
+						className: "pointer-events-none fixed inset-0 z-50"
+					})}
 				>
 					<div
-						{...contentRest}
-						{...props}
+						{...mergeUiSdkPartProps(contentRest, {
+							...props,
+							className: cn(
+								"pointer-events-auto fixed flex flex-col border-border bg-background text-foreground outline-none elevate",
+								"focus-visible:ring-2 focus-visible:ring-ring",
+								sideClass,
+								fullHeight && "h-dvh max-h-dvh",
+								className
+							)
+						})}
 						ref={mergedContentRef}
-						className={cn(
-							"pointer-events-auto fixed flex flex-col border-border bg-background text-foreground outline-none elevate",
-							"focus-visible:ring-2 focus-visible:ring-ring",
-							sideClass,
-							contentPartClassName,
-							className
-						)}
 					>
 						{children}
 					</div>
@@ -242,13 +221,7 @@ const UiDrawerContent = React.forwardRef<HTMLDivElement, UiDrawerContentProps>(
 		if (inline || typeof document === "undefined") {
 			return rendered
 		}
-		const portalHost =
-			resolvedContainer === undefined
-				? document.body
-				: "current" in resolvedContainer
-					? (resolvedContainer.current ?? document.body)
-					: resolvedContainer
-		return createPortal(rendered, portalHost)
+		return createPortal(rendered, resolvePortalContainer(resolvedContainer))
 	}
 )
 

@@ -23,13 +23,13 @@ import {
 	createMachineContext,
 	MachineState
 } from "@typeonce/effect-machine-react"
-import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { useState } from "react"
 import { type I18nMessages, useI18n } from "./i18n"
+import { MachineAtoms } from "./shared/atom-runtime"
 
 const LabContext = createMachineContext(
 	({ input }: { readonly input: InteractiveLabBlock }) =>
-		AtomMachine.make(InteractiveLabMachine, input)
+		MachineAtoms.make(InteractiveLabMachine, input)
 )
 
 const FLOAT_MATCH_EPSILON = 1e-6

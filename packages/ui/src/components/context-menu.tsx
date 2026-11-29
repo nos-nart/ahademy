@@ -4,6 +4,7 @@ import * as React from "react";
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
 import { Check, ChevronRight, Circle } from "lucide-react";
 
+import { usePortalContainer, type PortalContainer } from "../lib/portal-provider";
 import { cn } from "../lib/utils";
 
 function ContextMenu(props: ContextMenuPrimitive.Root.Props) {
@@ -18,8 +19,13 @@ function ContextMenuGroup(props: ContextMenuPrimitive.Group.Props) {
 	return <ContextMenuPrimitive.Group data-slot="context-menu-group" {...props} />;
 }
 
-function ContextMenuPortal(props: ContextMenuPrimitive.Portal.Props) {
-	return <ContextMenuPrimitive.Portal data-slot="context-menu-portal" {...props} />;
+function ContextMenuPortal({
+	container: containerProp,
+	...props
+}: ContextMenuPrimitive.Portal.Props & { container?: PortalContainer }) {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
+	return <ContextMenuPrimitive.Portal container={container} data-slot="context-menu-portal" {...props} />;
 }
 
 function ContextMenuSub(props: ContextMenuPrimitive.SubmenuRoot.Props) {
@@ -55,9 +61,15 @@ function ContextMenuSubTrigger({
 	);
 }
 
-function ContextMenuSubContent({ className, ...props }: ContextMenuPrimitive.Popup.Props) {
+function ContextMenuSubContent({
+	className,
+	container: containerProp,
+	...props
+}: ContextMenuPrimitive.Popup.Props & { container?: PortalContainer }) {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
 	return (
-		<ContextMenuPrimitive.Portal data-slot="context-menu-sub-portal">
+		<ContextMenuPrimitive.Portal container={container} data-slot="context-menu-sub-portal">
 			<ContextMenuPrimitive.Positioner sideOffset={2} alignOffset={-4}>
 				<ContextMenuPrimitive.Popup
 					data-slot="context-menu-sub-content"
@@ -75,9 +87,15 @@ function ContextMenuSubContent({ className, ...props }: ContextMenuPrimitive.Pop
 	);
 }
 
-function ContextMenuContent({ className, ...props }: ContextMenuPrimitive.Popup.Props) {
+function ContextMenuContent({
+	className,
+	container: containerProp,
+	...props
+}: ContextMenuPrimitive.Popup.Props & { container?: PortalContainer }) {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
 	return (
-		<ContextMenuPrimitive.Portal data-slot="context-menu-portal">
+		<ContextMenuPrimitive.Portal container={container} data-slot="context-menu-portal">
 			<ContextMenuPrimitive.Positioner>
 				<ContextMenuPrimitive.Popup
 					data-slot="context-menu-content"

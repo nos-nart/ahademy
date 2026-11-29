@@ -2907,5 +2907,25 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			readOnlyView.destroy()
 			readOnlyHost.remove()
 		}
+
+		const onChangeReadOnly = vi.fn()
+		const { container: readOnlyContainer } = render(
+			<StemMarkdownEditor
+				docId="readonly-filter-test"
+				readOnly
+				value="- [ ] unchecked task"
+				onChange={onChangeReadOnly}
+			/>
+		)
+		const taskCheckbox = readOnlyContainer.querySelector<HTMLInputElement>(
+			'input[type="checkbox"].cm-task'
+		)
+		if (taskCheckbox !== null) {
+			expect(taskCheckbox.disabled).toBe(true)
+			fireEvent.mouseDown(taskCheckbox)
+			fireEvent.click(taskCheckbox)
+		}
+		expect(onChangeReadOnly).not.toHaveBeenCalled()
+		cleanup()
 	})
 })

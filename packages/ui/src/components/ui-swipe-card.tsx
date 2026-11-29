@@ -48,10 +48,12 @@ export function UiSwipeDeckCard({
 	enableGlobalShortcuts = true
 }: UiSwipeDeckCardProps) {
 	const dragStartRef = React.useRef<{
+		readonly pointerId: number
 		readonly x: number
 		readonly y: number
 		readonly timeStamp: number
 	} | null>(null)
+	const suppressNextClickRef = React.useRef(false)
 	const [dragOffsetX, setDragOffsetX] = React.useState(0)
 
 	const handlersRef = React.useRef({
@@ -119,24 +121,44 @@ export function UiSwipeDeckCard({
 		<div
 			data-slot="ui-swipe-deck-card"
 			data-swiping={dragOffsetX !== 0 ? "true" : undefined}
+			onClickCapture={(event) => {
+				if (suppressNextClickRef.current) {
+					suppressNextClickRef.current = false
+					event.stopPropagation()
+					event.preventDefault()
+				}
+			}}
 			onPointerDown={(event) => {
 				if (event.pointerType === "mouse" && event.button !== 0) {
 					return
 				}
+				if (dragStartRef.current !== null) {
+					return
+				}
+				suppressNextClickRef.current = false
 				dragStartRef.current = {
+					pointerId: event.pointerId,
 					x: event.clientX,
 					y: event.clientY,
 					timeStamp: event.timeStamp
 				}
+				if (typeof event.currentTarget.setPointerCapture === "function") {
+					try {
+						event.currentTarget.setPointerCapture(event.pointerId)
+					} catch {
+						// Ignore synthetic test pointers
+					}
+				}
 			}}
 			onPointerMove={(event) => {
 				const start = dragStartRef.current
-				if (start === null) {
+				if (start === null || start.pointerId !== event.pointerId) {
 					return
 				}
 				const dx = event.clientX - start.x
 				const dy = event.clientY - start.y
 				if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+					suppressNextClickRef.current = true
 					const absDx = Math.abs(dx)
 					const damped =
 						absDx > swipeThresholdPx
@@ -148,23 +170,44 @@ export function UiSwipeDeckCard({
 			}}
 			onPointerUp={(event) => {
 				const start = dragStartRef.current
+				if (start === null || start.pointerId !== event.pointerId) {
+					return
+				}
+				if (
+					typeof event.currentTarget.hasPointerCapture === "function" &&
+					typeof event.currentTarget.releasePointerCapture === "function"
+				) {
+					try {
+						if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+							event.currentTarget.releasePointerCapture(event.pointerId)
+						}
+					} catch {
+						// Ignore already released pointer capture
+					}
+				}
 				const offset = dragOffsetX
 				dragStartRef.current = null
 				setDragOffsetX(0)
-				const elapsedMs =
-					start !== null ? Math.max(1, event.timeStamp - start.timeStamp) : 999
+				const elapsedMs = Math.max(1, event.timeStamp - start.timeStamp)
 				const velocity = Math.abs(offset) / elapsedMs
 				const isFlickRight = offset > 28 && velocity > 0.14
 				const isFlickLeft = offset < -28 && velocity > 0.14
 				if (offset >= swipeThresholdPx || isFlickRight) {
+					suppressNextClickRef.current = true
 					onSwipeRight?.()
 				} else if (offset <= -swipeThresholdPx || isFlickLeft) {
+					suppressNextClickRef.current = true
 					onSwipeLeft?.()
 				}
 			}}
-			onPointerCancel={() => {
-				dragStartRef.current = null
-				setDragOffsetX(0)
+			onPointerCancel={(event) => {
+				if (
+					dragStartRef.current !== null &&
+					dragStartRef.current.pointerId === event.pointerId
+				) {
+					dragStartRef.current = null
+					setDragOffsetX(0)
+				}
 			}}
 			style={
 				dragOffsetX !== 0

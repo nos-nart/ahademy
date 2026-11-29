@@ -939,6 +939,8 @@ export function StemMarkdownEditor({
 			setActiveFormula(null)
 			setActiveDiagnostic(null)
 			setAutocomplete(null)
+			setIsFormulaPaletteOpen(false)
+			setContextMenuPosition(null)
 			return
 		}
 		const cachedDoc = getCachedDocAnalysis(view.state.doc)
@@ -1365,6 +1367,9 @@ export function StemMarkdownEditor({
 				createCorcaMathInputHandler(),
 				EditorView.editable.of(!readOnly),
 				EditorState.readOnly.of(readOnly),
+				EditorState.changeFilter.of(
+					(tr) => !readOnly || !tr.docChanged || suppressChangeRef.current
+				),
 				EditorView.editorAttributes.of({
 					class:
 						variant === "inline"
@@ -1436,6 +1441,7 @@ export function StemMarkdownEditor({
 			setActiveFormula(null)
 			setActiveDiagnostic(null)
 			setAutocomplete(null)
+			setIsFormulaPaletteOpen(false)
 			setContextMenuPosition(null)
 		}
 	}, [docId, readOnly, resolvedPlaceholder, resolvedAriaLabel, variant])
@@ -1626,7 +1632,7 @@ export function StemMarkdownEditor({
 	)
 
 	const renderPalettePopover = () =>
-		isFormulaPaletteOpen ? (
+		!readOnly && isFormulaPaletteOpen ? (
 			<Popover
 				open={isFormulaPaletteOpen}
 				onOpenChange={(nextOpen) => {

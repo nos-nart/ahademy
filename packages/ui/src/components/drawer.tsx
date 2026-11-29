@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
+import { usePortalContainer, type PortalContainer } from "../lib/portal-provider";
 import { cn } from "../lib/utils";
 
 function Drawer({ ...props }: React.ComponentProps<typeof DrawerPrimitive.Root>) {
@@ -17,9 +18,14 @@ function DrawerTrigger({
 
 function DrawerPortal({
 	className,
+	container: containerProp,
 	...props
-}: React.ComponentProps<typeof DrawerPrimitive.Portal>) {
-	return <DrawerPrimitive.Portal className={cn(className)} {...props} />;
+}: React.ComponentProps<typeof DrawerPrimitive.Portal> & {
+	container?: PortalContainer;
+}) {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
+	return <DrawerPrimitive.Portal container={container} className={cn(className)} {...props} />;
 }
 
 function DrawerOverlay({
@@ -43,10 +49,13 @@ const DrawerContent = React.forwardRef<
 	React.ElementRef<typeof DrawerPrimitive.Popup>,
 	React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Popup> & {
 		side?: "top" | "bottom" | "left" | "right";
+		container?: PortalContainer;
 	}
->(({ className, side = "bottom", children, ...props }, ref) => {
+>(({ className, side = "bottom", container: containerProp, children, ...props }, ref) => {
+	const contextContainer = usePortalContainer();
+	const container = containerProp ?? contextContainer ?? undefined;
 	return (
-		<DrawerPrimitive.Portal>
+		<DrawerPrimitive.Portal container={container}>
 			<DrawerOverlay />
 			<DrawerPrimitive.Popup
 				ref={ref}

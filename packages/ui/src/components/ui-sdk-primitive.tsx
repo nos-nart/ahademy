@@ -18,6 +18,7 @@ import {
 	ref
 } from "@ui-sdk/core/renderer"
 import * as React from "react"
+import { cn } from "../lib/utils"
 
 const useIsomorphicLayoutEffect =
 	typeof window !== "undefined" && typeof document !== "undefined"
@@ -406,6 +407,9 @@ export function useUiSdkPrimitive<
 		fullOptions as Record<string, unknown>
 	)
 	useIsomorphicLayoutEffect(() => {
+		if (destroyedRef.current) {
+			return
+		}
 		const nextRecord = fullOptions as Record<string, unknown>
 		if (hasCommittedMountRef.current !== instance) {
 			hasCommittedMountRef.current = instance
@@ -548,6 +552,85 @@ export function useMergedUiSdkRef<T>(
 				: mergeUiSdkRefs(partRef, externalRef),
 		[partRef, externalRef]
 	)
+}
+
+const SYNTHETIC_EVENT_HANDLER_NAME = /^on[A-Z]/
+
+export function mergeUiSdkPartProps<
+	P extends Record<string, unknown>,
+	U extends Record<string, unknown>
+>(partProps: P, userProps: U): P & U {
+	const merged: Record<string, unknown> = { ...partProps }
+	for (const [key, userValue] of Object.entries(userProps)) {
+		if (userValue === undefined) {
+			continue
+		}
+		if (key === "className") {
+			const partClass =
+				typeof partProps.className === "string" ? partProps.className : undefined
+			const userClass = typeof userValue === "string" ? userValue : undefined
+			merged.className = cn(partClass, userClass)
+			continue
+		}
+		if (key === "style") {
+			const partStyle =
+				typeof partProps.style === "object" && partProps.style !== null
+					? (partProps.style as Record<string, unknown>)
+					: undefined
+			const userStyle =
+				typeof userValue === "object" && userValue !== null
+					? (userValue as Record<string, unknown>)
+					: undefined
+			merged.style =
+				partStyle !== undefined && userStyle !== undefined
+					? { ...partStyle, ...userStyle }
+					: (userStyle ?? partStyle)
+			continue
+		}
+		if (key === "ref") {
+			const partRef = partProps.ref as React.Ref<unknown> | undefined
+			const userRef = userValue as React.Ref<unknown> | undefined
+			merged.ref =
+				partRef !== undefined && userRef !== undefined && partRef !== userRef
+					? mergeUiSdkRefs(partRef, userRef)
+					: (userRef ?? partRef)
+			continue
+		}
+		const partValue = partProps[key]
+		if (
+			SYNTHETIC_EVENT_HANDLER_NAME.test(key) &&
+			typeof userValue === "function" &&
+			typeof partValue === "function"
+		) {
+			const userHandler = userValue as (
+				event: unknown,
+				...args: ReadonlyArray<unknown>
+			) => void
+			const partHandler = partValue as (
+				event: unknown,
+				...args: ReadonlyArray<unknown>
+			) => void
+			merged[key] = (event: unknown, ...args: ReadonlyArray<unknown>) => {
+				userHandler(event, ...args)
+				const defaultPrevented =
+					typeof event === "object" &&
+					event !== null &&
+					"isDefaultPrevented" in event &&
+					typeof (event as { readonly isDefaultPrevented?: () => boolean })
+						.isDefaultPrevented === "function"
+						? (
+								event as { readonly isDefaultPrevented: () => boolean }
+							).isDefaultPrevented()
+						: false
+				if (!defaultPrevented) {
+					partHandler(event, ...args)
+				}
+			}
+			continue
+		}
+		merged[key] = userValue
+	}
+	return merged as P & U
 }
 
 export function announceStatus(

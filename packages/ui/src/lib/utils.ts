@@ -6,5 +6,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function toSvgSafeId(prefix: string, rawId: string): string {
-	return `${prefix}-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+	const safePrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, "") || "svg";
+	const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, "");
+	return `${safePrefix}-${safeId}`;
 }

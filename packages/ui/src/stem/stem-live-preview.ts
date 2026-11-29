@@ -1155,13 +1155,18 @@ class StemMathWidget extends WidgetType {
 class CheckboxWidget extends WidgetType {
 	constructor(
 		readonly checked: boolean,
-		readonly at: number
+		readonly at: number,
+		readonly readOnly: boolean
 	) {
 		super()
 	}
 
 	override eq(other: CheckboxWidget): boolean {
-		return other.checked === this.checked && other.at === this.at
+		return (
+			other.checked === this.checked &&
+			other.at === this.at &&
+			other.readOnly === this.readOnly
+		)
 	}
 
 	override toDOM(view: EditorView): HTMLElement {
@@ -1169,10 +1174,14 @@ class CheckboxWidget extends WidgetType {
 		box.type = "checkbox"
 		box.className = "cm-task"
 		box.checked = this.checked
-		box.disabled = view.state.readOnly
+		const locked = this.readOnly || view.state.readOnly
+		box.disabled = locked
+		if (locked) {
+			box.setAttribute("aria-disabled", "true")
+		}
 		box.addEventListener("mousedown", (event) => {
 			event.preventDefault()
-			if (view.state.readOnly) {
+			if (this.readOnly || view.state.readOnly) {
 				return
 			}
 			view.dispatch({
@@ -1182,6 +1191,12 @@ class CheckboxWidget extends WidgetType {
 					insert: this.checked ? " " : "x"
 				}
 			})
+		})
+		box.addEventListener("click", (event) => {
+			if (this.readOnly || view.state.readOnly) {
+				event.preventDefault()
+				box.checked = this.checked
+			}
 		})
 		return box
 	}
@@ -1672,7 +1687,9 @@ function buildInlineLivePreviewDecorations(view: EditorView): DecorationSet {
 			pending.push({
 				from: markAt,
 				to: box + 3,
-				deco: Decoration.replace({ widget: new CheckboxWidget(checked, box + 1) }),
+				deco: Decoration.replace({
+					widget: new CheckboxWidget(checked, box + 1, state.readOnly)
+				}),
 				isReplace: true
 			})
 		}

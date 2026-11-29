@@ -24,6 +24,7 @@ import noTryCatch from "#oxlint-rules/no-try-catch";
 import pipeMaxArguments from "#oxlint-rules/pipe-max-arguments";
 import preferOptionFromNullable from "#oxlint-rules/prefer-option-from-nullable";
 import requireApprovedUiPrimitives from "#oxlint-rules/require-approved-ui-primitives";
+import requireBoundAtomMachine from "#oxlint-rules/require-bound-atom-machine";
 import requireTaggedUnionMatch from "#oxlint-rules/require-tagged-union-match";
 import requireTsxInUiFolders from "#oxlint-rules/require-tsx-in-ui-folders";
 import type { OxlintRule } from "./types";
@@ -58,7 +59,8 @@ export type AhademyOxlintRuleName =
   | "no-direct-ui-sdk-imports"
   | "no-static-editor-imports"
   | "no-ambient-nondeterminism"
-  | "require-tagged-union-match";
+  | "require-tagged-union-match"
+  | "require-bound-atom-machine";
 
 export type AhademyOxlintRuleProfile =
   | "effect"
@@ -321,6 +323,15 @@ export const AHADEMY_OXLINT_RULE_CATALOG: ReadonlyArray<AhademyOxlintRuleEntry> 
     description:
       "Require exhaustive Schema.toTaggedUnion('_tag') .match(...) branching over ExamQuestion, ExamQuestionAnswer, and InteractiveLabBlock.",
   },
+  {
+    name: "require-bound-atom-machine",
+    profile: "effect",
+    tier: 1,
+    scope: "repo-wide",
+    severity: "error",
+    description:
+      "Require Effect machines in apps/web/src to use MachineAtoms.make bound to AppLayer instead of unbound AtomMachine.make.",
+  },
 ] as const;
 
 export const ahademyOxlintPlugin = {
@@ -356,6 +367,7 @@ export const ahademyOxlintPlugin = {
     "no-static-editor-imports": noStaticEditorImports,
     "no-ambient-nondeterminism": noAmbientNondeterminism,
     "require-tagged-union-match": requireTaggedUnionMatch,
+    "require-bound-atom-machine": requireBoundAtomMachine,
   } satisfies Record<AhademyOxlintRuleName, OxlintRule>,
 };
 
@@ -448,7 +460,7 @@ export const AHADEMY_OXLINT_RULES = {
       },
       legacyMaxVietnameseLiteralViolations: {
         "apps/web/src/AdminExamBuilder.tsx": 61,
-        "apps/web/src/AdminLessonBuilder.tsx": 154,
+        "apps/web/src/AdminLessonBuilder.tsx": 147,
         "apps/web/src/AhademyAppShellCore.tsx": 5,
         "apps/web/src/BackwardStepperDrill.tsx": 3,
         "apps/web/src/CommunityForum.tsx": 6,
@@ -461,7 +473,6 @@ export const AHADEMY_OXLINT_RULES = {
         "apps/web/src/domains/admin/AdminStorageCatalogView.tsx": 24,
         "apps/web/src/domains/admin/atoms.ts": 2,
         "apps/web/src/domains/curriculum/RealWorldApplicationsView.tsx": 64,
-        "apps/web/src/domains/curriculum/study-studio/whiteboard-paths.ts": 43,
         "apps/web/src/domains/exam/atoms.ts": 2,
         "apps/web/src/domains/identity/AuthLoginScreen.tsx": 40,
         "apps/web/src/domains/identity/atoms.ts": 5,
@@ -512,6 +523,7 @@ export const AHADEMY_OXLINT_RULES = {
   "automation/no-static-editor-imports": "error",
   "automation/no-banned-type-assertions": "error",
   "automation/require-tagged-union-match": "error",
+  "automation/require-bound-atom-machine": "error",
 } as const;
 
 export const AHADEMY_OXLINT_OVERRIDES = [

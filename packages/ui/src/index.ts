@@ -1,4 +1,5 @@
 export { toSvgSafeId } from "./lib/utils";
+export { useMediaQuery } from "./lib/use-media-query";
 export { AhademyBrandMark } from "./components/ahademy-brand-mark";
 export type {
 	AhademyBrandMarkFrame,
