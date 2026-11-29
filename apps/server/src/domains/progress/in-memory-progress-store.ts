@@ -148,10 +148,12 @@ export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
 			"ProgressStore.recordStudioQuizAttempt"
 		)(function*(record) {
 			return yield* Effect.sync(() => {
-				state.studioQuizAttemptsById.set(
-					`${record.userId}::${record.attemptId}`,
-					record
-				)
+				const attemptKey = `${record.userId}::${record.attemptId}`
+				const existingAttempt = state.studioQuizAttemptsById.get(attemptKey)
+				if (existingAttempt !== undefined) {
+					return existingAttempt
+				}
+				state.studioQuizAttemptsById.set(attemptKey, record)
 				const masteryKey = conceptMasteryKey(record.userId, record.conceptId)
 				const existingMastery = state.masteryByKey.get(masteryKey)
 				const isFullScore =

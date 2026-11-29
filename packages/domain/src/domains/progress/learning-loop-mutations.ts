@@ -359,7 +359,9 @@ export function markMistakeRepaired(
 	repairedAtEpochMs = Date.now()
 ): StudentLearningLoopState {
 	const target = state.mistakeQueue.find((m) => m.mistakeId === mistakeId)
-	const wasPending = target?.status === "needs_repair"
+	if (target === undefined || target.status !== "needs_repair") {
+		return state
+	}
 	const nextMistakeQueue = state.mistakeQueue.map((item) =>
 		item.mistakeId === mistakeId
 			? {
@@ -370,31 +372,32 @@ export function markMistakeRepaired(
 			: item
 	)
 
-	const nextMastery =
-		target !== undefined && wasPending
-			? state.mastery.map((m) =>
-					m.conceptId === target.conceptId
-						? {
-								...m,
-								attemptsCount: m.attemptsCount + 1,
-								correctCount: m.correctCount + 1,
-								lastFailedNodeId: undefined,
-								updatedAtEpochMs: repairedAtEpochMs
-							}
-						: m
-				)
-			: state.mastery
+	const shouldAdjustMasteryCounts =
+		target.source === "practice_exercise" || target.source === "mock_exam"
+	const nextMastery = state.mastery.map((m) =>
+		m.conceptId === target.conceptId
+			? {
+					...m,
+					attemptsCount: shouldAdjustMasteryCounts
+						? m.attemptsCount + 1
+						: m.attemptsCount,
+					correctCount: shouldAdjustMasteryCounts
+						? m.correctCount + 1
+						: m.correctCount,
+					lastFailedNodeId: undefined,
+					updatedAtEpochMs: repairedAtEpochMs
+				}
+			: m
+	)
 
 	const prevCounters = ensureXpCounters(state)
-	const nextCounters = wasPending
-		? {
-				...prevCounters,
-				repairedMistakeIds: addUniqueString(
-					prevCounters.repairedMistakeIds,
-					mistakeId
-				)
-			}
-		: prevCounters
+	const nextCounters = {
+		...prevCounters,
+		repairedMistakeIds: addUniqueString(
+			prevCounters.repairedMistakeIds,
+			mistakeId
+		)
+	}
 
 	return {
 		...state,
@@ -423,15 +426,16 @@ export function reopenRepairedMistake(
 			status: "needs_repair" as const
 		}
 	})
-	const shouldDecrementPracticeMastery = target.source === "practice_exercise"
+	const shouldAdjustMasteryCounts =
+		target.source === "practice_exercise" || target.source === "mock_exam"
 	const nextMastery = state.mastery.map((m) =>
 		m.conceptId === target.conceptId
 			? {
 					...m,
-					attemptsCount: shouldDecrementPracticeMastery
+					attemptsCount: shouldAdjustMasteryCounts
 						? Math.max(1, m.attemptsCount - 1)
 						: m.attemptsCount,
-					correctCount: shouldDecrementPracticeMastery
+					correctCount: shouldAdjustMasteryCounts
 						? Math.max(0, m.correctCount - 1)
 						: m.correctCount,
 					lastFailedNodeId: target.failedNodeId ?? m.lastFailedNodeId

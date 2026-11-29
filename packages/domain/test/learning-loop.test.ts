@@ -1264,5 +1264,43 @@ describe("Learning Loop Domain Model", () => {
 		)
 		expect(afterEarlyReview?.repetitions).toBe(1)
 		expect(afterEarlyReview?.intervalDays).toBe(1)
+
+		// Explicit badge unpin sentinel ("none") leaves activePinnedBadgeId undefined
+		const unlockedState = {
+			...stepperState,
+			profile: {
+				...createDefaultUserAcademicProfile(stepperState.summary.userId),
+				pinnedBadgeId: "none"
+			}
+		}
+		const unpinnedGamification = computeStudentGamificationState(
+			unlockedState,
+			"en"
+		)
+		expect(unpinnedGamification.activePinnedBadgeId).toBeUndefined()
+
+		// Manual markMistakeRepaired + reopenRepairedMistake on backward_stepper is symmetric
+		const beforeManualRepair = stepperState.mastery[0]!
+		const manualRepaired = markMistakeRepaired(
+			stepperState,
+			stepperMistakeId,
+			1_700_000_060_000
+		)
+		expect(manualRepaired.mastery[0]?.attemptsCount).toBe(
+			beforeManualRepair.attemptsCount
+		)
+		expect(manualRepaired.mastery[0]?.correctCount).toBe(
+			beforeManualRepair.correctCount
+		)
+		const reopenedManual = reopenRepairedMistake(
+			manualRepaired,
+			stepperMistakeId
+		)
+		expect(reopenedManual.mastery[0]?.attemptsCount).toBe(
+			beforeManualRepair.attemptsCount
+		)
+		expect(reopenedManual.mastery[0]?.correctCount).toBe(
+			beforeManualRepair.correctCount
+		)
 	})
 })

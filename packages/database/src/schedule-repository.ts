@@ -344,6 +344,14 @@ const acquireUserScheduleAdvisoryLock = (
 		sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`
 	)
 
+const acquireUserScheduleAdvisoryReadLock = (
+	tx: PgDrizzle.EffectPgDatabase,
+	userId: UserId
+) =>
+	tx.execute(
+		sql`select pg_advisory_xact_lock_shared(hashtextextended(${userId}, 0))`
+	)
+
 const isDrizzlePgError = (
 	err: { readonly cause: unknown },
 	expectedCode: string,
@@ -490,7 +498,14 @@ export const makeDrizzleScheduleRepository = (
 	ScheduleRepository.of({
 		getStudentSchedule: Effect.fn("ScheduleRepository.getStudentSchedule")(
 			function*(userId) {
-				return yield* readStudentScheduleInDb(db, userId).pipe(Effect.orDie)
+				return yield* db
+					.transaction((tx) =>
+						Effect.gen(function*() {
+							yield* acquireUserScheduleAdvisoryReadLock(tx, userId)
+							return yield* readStudentScheduleInDb(tx, userId)
+						})
+					)
+					.pipe(Effect.orDie)
 			}
 		),
 		upsertScheduleEntry: Effect.fn("ScheduleRepository.upsertScheduleEntry")(

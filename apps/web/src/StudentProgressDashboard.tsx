@@ -42,7 +42,7 @@ import {
 import { useAtom } from "@effect/atom-react"
 import { Atom } from "effect/reactivity"
 import { Check, Lock, RotateCcw } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import {
 	AchievementBadgeEmblem,
 	AvatarAccessoryPreviewSwatch,
@@ -128,54 +128,65 @@ export function StudentProgressDashboard({
 	readonly onOpenExam?: (() => void) | undefined
 }) {
 	const { locale, t } = useI18n()
-	const lastRepairedMistakeAtom = useMemo(
-		() =>
-			Atom.make<{
-				readonly mistakeId: string
-				readonly title: string
-			} | null>(null),
-		[]
-	)
+	const lastRepairedMistakeAtom = useMemo(() => {
+		void summary.userId
+		return Atom.make<{
+			readonly mistakeId: string
+			readonly title: string
+		} | null>(null)
+	}, [summary.userId])
 	const [lastRepaired, setLastRepaired] = useAtom(lastRepairedMistakeAtom)
-	const previewDressingAtom = useMemo(
-		() =>
-			Atom.make<{
-				readonly frameId?: AvatarFrameId | undefined
-				readonly accessoryId?: AvatarAccessoryId | undefined
-			} | null>(null),
-		[]
-	)
+	const previewDressingAtom = useMemo(() => {
+		void summary.userId
+		return Atom.make<{
+			readonly frameId?: AvatarFrameId | undefined
+			readonly accessoryId?: AvatarAccessoryId | undefined
+		} | null>(null)
+	}, [summary.userId])
 	const [previewDressing, setPreviewDressing] = useAtom(previewDressingAtom)
+	const uncontrolledDressingAtom = useMemo(() => {
+		void summary.userId
+		return Atom.make<{
+			readonly avatarFrameId?: AvatarFrameId | undefined
+			readonly avatarAccessoryId?: AvatarAccessoryId | undefined
+			readonly pinnedBadgeId?: string | undefined
+			readonly hasFrameOverride?: boolean | undefined
+			readonly hasAccessoryOverride?: boolean | undefined
+			readonly hasPinnedOverride?: boolean | undefined
+		}>({})
+	}, [summary.userId])
+	const [uncontrolledDressing, setUncontrolledDressing] = useAtom(
+		uncontrolledDressingAtom
+	)
 	const baseProfile =
 		profile ?? createDefaultUserAcademicProfile(summary.userId)
-	const [localDressingOverride, setLocalDressingOverride] = useState<{
-		readonly avatarFrameId?: AvatarFrameId | undefined
-		readonly avatarAccessoryId?: AvatarAccessoryId | undefined
-		readonly pinnedBadgeId?: AchievementBadgeId | undefined
-		readonly hasFrameOverride?: boolean | undefined
-		readonly hasAccessoryOverride?: boolean | undefined
-		readonly hasPinnedOverride?: boolean | undefined
-	}>({})
+	const isControlledDressing = onUpdateAvatarDressing !== undefined
 
-	const resolvedProfile: UserAcademicProfile = {
-		...baseProfile,
-		avatarFrameId: localDressingOverride.hasFrameOverride
-			? localDressingOverride.avatarFrameId
-			: baseProfile.avatarFrameId,
-		avatarAccessoryId: localDressingOverride.hasAccessoryOverride
-			? localDressingOverride.avatarAccessoryId
-			: baseProfile.avatarAccessoryId,
-		pinnedBadgeId: localDressingOverride.hasPinnedOverride
-			? localDressingOverride.pinnedBadgeId
-			: baseProfile.pinnedBadgeId
-	}
+	const resolvedProfile: UserAcademicProfile = isControlledDressing
+		? baseProfile
+		: {
+				...baseProfile,
+				avatarFrameId: uncontrolledDressing.hasFrameOverride
+					? uncontrolledDressing.avatarFrameId
+					: baseProfile.avatarFrameId,
+				avatarAccessoryId: uncontrolledDressing.hasAccessoryOverride
+					? uncontrolledDressing.avatarAccessoryId
+					: baseProfile.avatarAccessoryId,
+				pinnedBadgeId: uncontrolledDressing.hasPinnedOverride
+					? uncontrolledDressing.pinnedBadgeId
+					: baseProfile.pinnedBadgeId
+			}
 
 	const applyAvatarDressingPatch = (patch: {
 		readonly avatarFrameId?: AvatarFrameId | undefined
 		readonly avatarAccessoryId?: AvatarAccessoryId | undefined
 		readonly pinnedBadgeId?: AchievementBadgeId | null | undefined
 	}) => {
-		setLocalDressingOverride((prev) => ({
+		if (isControlledDressing) {
+			onUpdateAvatarDressing(patch)
+			return
+		}
+		setUncontrolledDressing((prev) => ({
 			hasFrameOverride:
 				patch.avatarFrameId !== undefined ? true : prev.hasFrameOverride,
 			avatarFrameId:
@@ -195,11 +206,10 @@ export function StudentProgressDashboard({
 			pinnedBadgeId:
 				patch.pinnedBadgeId !== undefined
 					? patch.pinnedBadgeId === null
-						? undefined
+						? "none"
 						: patch.pinnedBadgeId
 					: prev.pinnedBadgeId
 		}))
-		onUpdateAvatarDressing?.(patch)
 	}
 
 	const loopState: StudentLearningLoopState = {
@@ -483,7 +493,7 @@ export function StudentProgressDashboard({
 						<div className="flex flex-wrap gap-2">
 							{dueSpacedReviews.slice(0, 5).map((card) => (
 								<Button
-									key={card.cardId}
+									key={`${card.conceptId}:${card.cardId}`}
 									type="button"
 									size="xs"
 									variant="secondary"

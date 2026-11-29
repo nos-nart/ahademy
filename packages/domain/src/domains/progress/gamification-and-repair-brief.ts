@@ -493,11 +493,16 @@ export function computeStudentGamificationState(
 			: defaultAccessoryId
 
 	const firstUnlockedBadge = badges.find((b) => b.unlocked)
+	const matchedPinnedBadge =
+		profile.pinnedBadgeId !== undefined && profile.pinnedBadgeId !== "none"
+			? badges.find(
+					(b) => b.badgeId === profile.pinnedBadgeId && b.unlocked
+				)
+			: undefined
 	const activePinnedBadgeId: AchievementBadgeId | undefined =
-		profile.pinnedBadgeId !== undefined &&
-		badges.some((b) => b.badgeId === profile.pinnedBadgeId && b.unlocked)
-			? (profile.pinnedBadgeId as AchievementBadgeId)
-			: firstUnlockedBadge?.badgeId
+		profile.pinnedBadgeId === "none"
+			? undefined
+			: (matchedPinnedBadge?.badgeId ?? firstUnlockedBadge?.badgeId)
 
 	return {
 		totalXp,

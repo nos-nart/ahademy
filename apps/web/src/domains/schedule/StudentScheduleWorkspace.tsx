@@ -211,7 +211,6 @@ export function StudentScheduleWorkspace({
 				})
 				const current = result.value.value
 				if (!initializedAnchorMachines.has(machineAtom)) {
-					initializedAnchorMachines.add(machineAtom)
 					const targetAnchor = initialAnchorDate ?? resolvedToday
 					const shouldShowSunday =
 						initialAnchorDate === undefined &&
@@ -220,6 +219,7 @@ export function StudentScheduleWorkspace({
 					if (current.anchorDate !== targetAnchor || shouldShowSunday) {
 						queueMicrotask(() => {
 							if (!disposed) {
+								initializedAnchorMachines.add(machineAtom)
 								if (current.anchorDate !== targetAnchor) {
 									get.set(
 										machineAtom.send,
@@ -238,6 +238,8 @@ export function StudentScheduleWorkspace({
 								}
 							}
 						})
+					} else {
+						initializedAnchorMachines.add(machineAtom)
 					}
 				}
 				if (signedInUserId !== null && signedInUserId.trim().length > 0) {
@@ -470,26 +472,29 @@ export function StudentScheduleWorkspace({
 	])
 
 	const scheduledMonthDates = useMemo(() => {
-		const parts = parseIsoDateParts(anchorDate)
-		if (parts === null) {
-			return []
-		}
-		const monthStart: IsoDateString = `${String(parts.year).padStart(4, "0")}-${String(parts.month).padStart(2, "0")}-01`
-		const calendarWindowStart = addDaysIsoDate(monthStart, -7)
-		const monthProjected = projectScheduleRange(
-			entries,
-			overrides,
-			calendarWindowStart,
-			46
-		)
+		const monthProjected =
+			viewMode === "month"
+				? monthOccurrences
+				: projectScheduleRange(
+						entries,
+						overrides,
+						monthGrid.startDate,
+						monthGrid.dayCount
+					).filter((item) => visibleCategorySet.has(item.category))
 		const uniqueDates = new Set<IsoDateString>()
 		for (const item of monthProjected) {
-			if (visibleCategorySet.has(item.category)) {
-				uniqueDates.add(item.date)
-			}
+			uniqueDates.add(item.date)
 		}
 		return [...uniqueDates].map((iso) => isoDateToLocalDate(iso))
-	}, [anchorDate, entries, overrides, visibleCategorySet])
+	}, [
+		entries,
+		monthGrid.dayCount,
+		monthGrid.startDate,
+		monthOccurrences,
+		overrides,
+		viewMode,
+		visibleCategorySet
+	])
 
 	const calendarConfig = useMemo(
 		() => createLocalizedCalendarConfig(locale, t.schedule),

@@ -4458,4 +4458,51 @@ describe("StudentScheduleMachine", () => {
 		expect(afterDetach.state.value.entries).toEqual([])
 		expect(harness.getLocalRaw()).toBeNull()
 	})
+
+	it("clears local storage even when DetachSignedInUser arrives mid-Hydrating before local snapshot loads", async () => {
+		const loadStarted = Deferred.makeUnsafe<void>()
+		const releaseLoad = Deferred.makeUnsafe<void>()
+		const cachedEntry: ScheduleEntry = {
+			_tag: "OneOffEntry",
+			entryId: ScheduleEntryId.makeUnsafe("hydrating-private-entry"),
+			title: "Hydrating Private Entry",
+			category: "study_block",
+			date: "2026-11-24",
+			startMinute: 540,
+			endMinute: 600,
+			updatedAtEpochMs: 100
+		}
+		const harness = createMockSchedulePersistenceHarness({
+			initialLocalRaw: encodeStudentScheduleSnapshotJson({
+				entries: [cachedEntry],
+				overrides: []
+			}),
+			onLoadStart: () =>
+				Effect.gen(function*() {
+					yield* Deferred.succeed(loadStarted, undefined)
+					yield* Deferred.await(releaseLoad)
+				})
+		})
+
+		const settled = await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* Deferred.await(loadStarted)
+					yield* ref.send(StudentScheduleEvents.DetachSignedInUser())
+					yield* Deferred.succeed(releaseLoad, undefined)
+					return yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							harness.getClearLocalCalls() >= 1
+					)
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+
+		expect(settled.state.value.entries).toEqual([])
+		expect(harness.getLocalRaw()).toBeNull()
+	})
 })

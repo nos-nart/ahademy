@@ -603,7 +603,10 @@ function ScheduleEntryForm({
 							: formatScheduleMinute(startMinute + SCHEDULE_MINUTE_STEP)
 
 					const formatEndOptionMeta = (time: string): string | undefined => {
-						const optionMinutes = parseTimeStringToMinutes(time)
+						const optionMinutes = resolveScheduleMinuteFromTimeString(
+							time,
+							"end"
+						)
 						if (optionMinutes === null || optionMinutes <= startMinute) {
 							return undefined
 						}
@@ -692,6 +695,7 @@ function ScheduleEntryForm({
 											snapToStep
 											min={endMinTime}
 											max="23:59"
+											includeMax
 											required
 											hasError={hasTimeRangeError}
 											formatOptionMeta={formatEndOptionMeta}

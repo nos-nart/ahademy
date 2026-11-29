@@ -34,6 +34,7 @@ export interface GenerateTimePickerOptionsInput {
 	readonly step?: number | undefined
 	readonly min?: string | undefined
 	readonly max?: string | undefined
+	readonly includeMax?: boolean | undefined
 	readonly includeValue?: string | null | undefined
 }
 
@@ -131,6 +132,13 @@ export function generateTimePickerOptions(
 	const firstMinute = Math.ceil(minMinutes / safeStep) * safeStep
 	for (let minute = firstMinute; minute <= maxMinutes; minute += safeStep) {
 		options.push(formatMinutesToTimeString(minute))
+	}
+
+	if (input.includeMax === true) {
+		const maxFormatted = formatMinutesToTimeString(maxMinutes)
+		if (!options.includes(maxFormatted)) {
+			options.push(maxFormatted)
+		}
 	}
 
 	const includeMinutes = parseTimeStringToMinutes(input.includeValue)
@@ -304,6 +312,7 @@ export interface TimePickerProps {
 	readonly onValueChange?: ((value: string | null) => void) | undefined
 	readonly min?: string | undefined
 	readonly max?: string | undefined
+	readonly includeMax?: boolean | undefined
 	readonly step?: number | undefined
 	readonly snapToStep?: boolean | undefined
 	readonly hourCycle?: 12 | 24 | undefined
@@ -334,6 +343,7 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 			onValueChange,
 			min,
 			max,
+			includeMax = false,
 			step = 15,
 			snapToStep = false,
 			hourCycle = 24,
@@ -436,9 +446,10 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 					step: safeStep,
 					min,
 					max,
+					includeMax,
 					includeValue: currentValue
 				}),
-			[safeStep, min, max, currentValue]
+			[safeStep, min, max, includeMax, currentValue]
 		)
 
 		const scrollTargetOption = React.useMemo(() => {

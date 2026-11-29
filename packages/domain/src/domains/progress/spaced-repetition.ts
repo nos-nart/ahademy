@@ -155,9 +155,16 @@ export function deriveMistakeTransferCheck(
 	const matchingType =
 		pack?.problemTypes?.find((pt) => pt.typeId === mistake.problemTypeId) ??
 		pack?.problemTypes?.[0]
-	const primaryRule = pack?.backwardTree.nodes.find(
-		(n) => n._tag === "FormulaOrRuleNode"
-	)
+	const goalNode = pack?.backwardTree.nodes.find((n) => n._tag === "GoalNode")
+	const primaryRule =
+		(goalNode?._tag === "GoalNode"
+			? pack?.backwardTree.nodes.find(
+					(n) =>
+						n._tag === "FormulaOrRuleNode" &&
+						n.nodeId === goalNode.correctRuleNodeId
+				)
+			: undefined) ??
+		pack?.backwardTree.nodes.find((n) => n._tag === "FormulaOrRuleNode")
 	const coreSignal =
 		matchingType?.recognitionSignals ??
 		(primaryRule?._tag === "FormulaOrRuleNode"

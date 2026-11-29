@@ -280,26 +280,32 @@ export interface DateRangePickerProps {
 	endMonth?: CalendarComponentProps["endMonth"] | undefined;
 }
 
-export function DateRangePicker({
-	value: controlledValue,
-	defaultValue,
-	onChange,
-	placeholder = "Pick a date range",
-	className,
-	disabled = false,
-	numberOfMonths = 2,
-	clearable = true,
-	captionLayout = "dropdown",
-	startMonth,
-	endMonth,
-}: DateRangePickerProps) {
+export function DateRangePicker(props: DateRangePickerProps) {
+	const {
+		value: controlledValue,
+		defaultValue,
+		onChange,
+		placeholder = "Pick a date range",
+		className,
+		disabled = false,
+		numberOfMonths = 2,
+		clearable = true,
+		captionLayout = "dropdown",
+		startMonth,
+		endMonth,
+	} = props;
 	const [uncontrolledValue, setUncontrolledValue] = React.useState<DateRange | undefined>(
 		defaultValue,
 	);
 	const [open, setOpen] = React.useState(false);
+	const portalContainer = usePortalContainer();
 
-	const isControlled = controlledValue !== undefined;
+	const isControlled = "value" in props;
 	const selectedRange = isControlled ? controlledValue : uncontrolledValue;
+	const portalProps: React.ComponentProps<typeof Popover.Portal> = {};
+	if (portalContainer !== undefined) {
+		portalProps.container = portalContainer;
+	}
 
 	const handleSelect = (range: DateRange | undefined) => {
 		if (!isControlled) {
@@ -396,7 +402,7 @@ export function DateRangePicker({
 					</button>
 				)}
 			</div>
-			<Popover.Portal>
+			<Popover.Portal {...portalProps}>
 				<Popover.Positioner sideOffset={4} className="z-[60]">
 					<Popover.Popup className="w-fit rounded border-2 border-border bg-popover p-0 text-popover-foreground elevate">
 						<Calendar

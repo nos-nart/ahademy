@@ -1777,6 +1777,39 @@ export type StudentScheduleMachineType = Machine.Machine<
 	SchedulePersistenceService | MachineRuntimeService
 >
 
+function resolveReadyMutationPlan<
+	TRoot extends { readonly pendingWriteOps: ReadonlyArray<SchedulePersistenceOp> },
+	TReadyResult,
+	TSyncResult
+>(
+	plan: {
+		readonly nextRoot: TRoot
+		readonly opsToQueue: ReadonlyArray<SchedulePersistenceOp>
+	},
+	select: {
+		readonly ready: (args: { readonly update: { readonly data: TRoot } }) => TReadyResult
+		readonly syncNext: (args: {
+			readonly data: { readonly currentOp: SchedulePersistenceOp }
+			readonly update: { readonly data: TRoot }
+		}) => TSyncResult
+	}
+): TReadyResult | TSyncResult {
+	const [firstOp, ...restOps] = plan.opsToQueue
+	return firstOp !== undefined
+		? select.syncNext({
+				data: { currentOp: firstOp },
+				update: {
+					data: {
+						...plan.nextRoot,
+						pendingWriteOps: restOps
+					}
+				}
+			})
+		: select.ready({
+				update: { data: plan.nextRoot }
+			})
+}
+
 export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 	root: StudentScheduleRoot,
 	events: StudentScheduleEvents,
@@ -1991,11 +2024,6 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 			}
 		},
 		DetachSignedInUser: {
-			guard: ({ root }) =>
-				root.activeUserId !== null ||
-				root.entries.length > 0 ||
-				root.overrides.length > 0 ||
-				root.syncStatus !== "guest_local",
 			update: "root",
 			data: ({ root }) => ({
 				...root,
@@ -2122,11 +2150,6 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 					}
 				},
 				DetachSignedInUser: {
-					guard: ({ root }) =>
-						root.activeUserId !== null ||
-						root.entries.length > 0 ||
-						root.overrides.length > 0 ||
-						root.syncStatus !== "guest_local",
 					target: "Syncing",
 					update: "root",
 					data: ({ root }) => ({
@@ -2174,23 +2197,8 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 				SubmitEditorDialog: {
 					guard: ({ event, root }) => isValidSubmitEditorDialog(root, event),
 					branches: "afterReadyMutation",
-					resolve: ({ event, root, select }) => {
-						const plan = planSubmitEditorDialog(root, event)
-						const [firstOp, ...restOps] = plan.opsToQueue
-						return firstOp !== undefined
-							? select.syncNext({
-									data: { currentOp: firstOp },
-									update: {
-										data: {
-											...plan.nextRoot,
-											pendingWriteOps: restOps
-										}
-									}
-								})
-							: select.ready({
-									update: { data: plan.nextRoot }
-								})
-					}
+					resolve: ({ event, root, select }) =>
+						resolveReadyMutationPlan(planSubmitEditorDialog(root, event), select)
 				},
 				MoveOccurrence: {
 					guard: ({ event, root }) =>
@@ -2201,23 +2209,8 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 						) === null &&
 						root.entries.some((item) => item.entryId === event.sourceEntryId),
 					branches: "afterReadyMutation",
-					resolve: ({ event, root, select }) => {
-						const plan = planMoveOccurrence(root, event)
-						const [firstOp, ...restOps] = plan.opsToQueue
-						return firstOp !== undefined
-							? select.syncNext({
-									data: { currentOp: firstOp },
-									update: {
-										data: {
-											...plan.nextRoot,
-											pendingWriteOps: restOps
-										}
-									}
-								})
-							: select.ready({
-									update: { data: plan.nextRoot }
-								})
-					}
+					resolve: ({ event, root, select }) =>
+						resolveReadyMutationPlan(planMoveOccurrence(root, event), select)
 				},
 				ResizeOccurrence: {
 					guard: ({ event, root }) =>
@@ -2228,111 +2221,39 @@ export const StudentScheduleMachine: StudentScheduleMachineType = Machine.make({
 						) === null &&
 						root.entries.some((item) => item.entryId === event.sourceEntryId),
 					branches: "afterReadyMutation",
-					resolve: ({ event, root, select }) => {
-						const plan = planResizeOccurrence(root, event)
-						const [firstOp, ...restOps] = plan.opsToQueue
-						return firstOp !== undefined
-							? select.syncNext({
-									data: { currentOp: firstOp },
-									update: {
-										data: {
-											...plan.nextRoot,
-											pendingWriteOps: restOps
-										}
-									}
-								})
-							: select.ready({
-									update: { data: plan.nextRoot }
-								})
-					}
+					resolve: ({ event, root, select }) =>
+						resolveReadyMutationPlan(planResizeOccurrence(root, event), select)
 				},
 				DeleteOccurrence: {
 					guard: ({ event, root }) =>
 						isNonEmptyTrimmedId(event.sourceOverrideId) &&
 						root.entries.some((item) => item.entryId === event.sourceEntryId),
 					branches: "afterReadyMutation",
-					resolve: ({ event, root, select }) => {
-						const plan = planDeleteOccurrence(root, event)
-						const [firstOp, ...restOps] = plan.opsToQueue
-						return firstOp !== undefined
-							? select.syncNext({
-									data: { currentOp: firstOp },
-									update: {
-										data: {
-											...plan.nextRoot,
-											pendingWriteOps: restOps
-										}
-									}
-								})
-							: select.ready({
-									update: { data: plan.nextRoot }
-								})
-					}
+					resolve: ({ event, root, select }) =>
+						resolveReadyMutationPlan(planDeleteOccurrence(root, event), select)
 				},
 				ResolveRecurringScope: {
 					guard: ({ event, root }) =>
 						root.pendingRecurringScope !== null &&
 						isNonEmptyTrimmedId(event.overrideId),
 					branches: "afterReadyMutation",
-					resolve: ({ event, root, select }) => {
-						const plan = planResolveRecurringScope(root, event)
-						const [firstOp, ...restOps] = plan.opsToQueue
-						return firstOp !== undefined
-							? select.syncNext({
-									data: { currentOp: firstOp },
-									update: {
-										data: {
-											...plan.nextRoot,
-											pendingWriteOps: restOps
-										}
-									}
-								})
-							: select.ready({
-									update: { data: plan.nextRoot }
-								})
-					}
+					resolve: ({ event, root, select }) =>
+						resolveReadyMutationPlan(
+							planResolveRecurringScope(root, event),
+							select
+						)
 				},
 				Undo: {
 					guard: ({ root }) => root.undoStack.length > 0,
 					branches: "afterReadyMutation",
-					resolve: ({ root, select }) => {
-						const plan = planUndo(root)
-						const [firstOp, ...restOps] = plan.opsToQueue
-						return firstOp !== undefined
-							? select.syncNext({
-									data: { currentOp: firstOp },
-									update: {
-										data: {
-											...plan.nextRoot,
-											pendingWriteOps: restOps
-										}
-									}
-								})
-							: select.ready({
-									update: { data: plan.nextRoot }
-								})
-					}
+					resolve: ({ root, select }) =>
+						resolveReadyMutationPlan(planUndo(root), select)
 				},
 				Redo: {
 					guard: ({ root }) => root.redoStack.length > 0,
 					branches: "afterReadyMutation",
-					resolve: ({ root, select }) => {
-						const plan = planRedo(root)
-						const [firstOp, ...restOps] = plan.opsToQueue
-						return firstOp !== undefined
-							? select.syncNext({
-									data: { currentOp: firstOp },
-									update: {
-										data: {
-											...plan.nextRoot,
-											pendingWriteOps: restOps
-										}
-									}
-								})
-							: select.ready({
-									update: { data: plan.nextRoot }
-								})
-					}
+					resolve: ({ root, select }) =>
+						resolveReadyMutationPlan(planRedo(root), select)
 				}
 			}
 		},
