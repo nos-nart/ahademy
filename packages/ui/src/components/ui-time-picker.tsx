@@ -80,6 +80,7 @@ function normalizeStepMinutes(step: number | undefined): number {
 export interface TimeBoundsInput {
 	readonly min?: string | undefined
 	readonly max?: string | undefined
+	readonly includeMax?: boolean | undefined
 }
 
 function resolveClampedBounds(bounds?: TimeBoundsInput | undefined): {
@@ -105,12 +106,27 @@ export function snapTimeStringToStep(
 	}
 	const safeStep = normalizeStepMinutes(step)
 	const { lo, hi } = resolveClampedBounds(bounds)
-	if (hi === MAX_CLOCK_MINUTE && parsed >= MAX_CLOCK_MINUTE) {
-		return formatMinutesToTimeString(MAX_CLOCK_MINUTE)
+	if (
+		(hi === MAX_CLOCK_MINUTE && parsed >= MAX_CLOCK_MINUTE) ||
+		(bounds?.includeMax === true && parsed >= hi)
+	) {
+		return formatMinutesToTimeString(hi)
 	}
 	const firstSteppedMinute = Math.ceil(lo / safeStep) * safeStep
 	const lastSteppedMinute = Math.floor(hi / safeStep) * safeStep
 	const snapped = Math.round(parsed / safeStep) * safeStep
+	if (
+		bounds?.includeMax === true &&
+		hi > lastSteppedMinute &&
+		parsed >= lastSteppedMinute
+	) {
+		const target =
+			firstSteppedMinute <= lastSteppedMinute &&
+			parsed - lastSteppedMinute < hi - parsed
+				? lastSteppedMinute
+				: hi
+		return formatMinutesToTimeString(target)
+	}
 	const clamped =
 		firstSteppedMinute <= lastSteppedMinute
 			? Math.max(firstSteppedMinute, Math.min(lastSteppedMinute, snapped))
@@ -174,6 +190,7 @@ export function stepTimeByMinutes(
 
 	const firstGrid = Math.ceil(lo / safeStep) * safeStep
 	const lastGrid = Math.floor(hi / safeStep) * safeStep
+	const effectiveMaxGrid = bounds?.includeMax === true ? hi : lastGrid
 
 	const remainder = ((baseTotal % safeStep) + safeStep) % safeStep
 	const nextTotal =
@@ -186,8 +203,8 @@ export function stepTimeByMinutes(
 				: baseTotal - remainder
 
 	const clamped =
-		firstGrid <= lastGrid
-			? Math.max(firstGrid, Math.min(lastGrid, nextTotal))
+		firstGrid <= effectiveMaxGrid
+			? Math.max(firstGrid, Math.min(effectiveMaxGrid, nextTotal))
 			: Math.max(lo, Math.min(hi, nextTotal))
 
 	return formatMinutesToTimeString(clamped)
@@ -202,6 +219,7 @@ interface TimeInputSegmentItemProps {
 	readonly snapToStep: boolean
 	readonly min?: string | undefined
 	readonly max?: string | undefined
+	readonly includeMax?: boolean | undefined
 	readonly onOpenQuickPick: () => void
 }
 
@@ -212,6 +230,7 @@ function TimeInputSegmentItem({
 	snapToStep,
 	min,
 	max,
+	includeMax,
 	onOpenQuickPick
 }: TimeInputSegmentItemProps) {
 	// Key each segment part by segment.key so hour, literal, and minute do not collide in @ui-sdk/core's part map.
@@ -264,7 +283,7 @@ function TimeInputSegmentItem({
 				handle.api.getValue(),
 				direction,
 				effectiveStep,
-				{ min, max }
+				{ min, max, includeMax }
 			)
 			handle.api.setValue(nextTime, {
 				reason: "step-key",
@@ -382,7 +401,8 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 				if (nextValue !== null && snapToStep) {
 					const snapped = snapTimeStringToStep(nextValue, safeStep, {
 						min,
-						max
+						max,
+						includeMax
 					})
 					if (snapped !== nextValue) {
 						handleRef.current?.api.setValue(snapped, { reason: "imperative" })
@@ -391,7 +411,7 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 				}
 				onValueChangeRef.current?.(nextValue)
 			},
-			[snapToStep, safeStep, min, max]
+			[snapToStep, safeStep, min, max, includeMax]
 		)
 
 		const options: TimeInputOptions & { id?: string | undefined } = {
@@ -598,6 +618,7 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 								snapToStep={snapToStep}
 								min={min}
 								max={max}
+								includeMax={includeMax}
 								onOpenQuickPick={() => {
 									if (showQuickPick && isInteractive) {
 										setOpen(true)

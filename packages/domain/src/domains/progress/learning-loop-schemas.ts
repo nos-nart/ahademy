@@ -186,6 +186,7 @@ export interface LearningAttemptEvent {
 	readonly exerciseId?: string | undefined
 	readonly exerciseDifficulty?: PracticeDifficulty | undefined
 	readonly isMethodRecognitionPass?: boolean | undefined
+	readonly isTreeComplete?: boolean | undefined
 	readonly failedNodeId?: BackwardNodeId | undefined
 	readonly source: StudentMistakeSource
 	readonly isCorrect: boolean

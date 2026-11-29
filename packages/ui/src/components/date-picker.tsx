@@ -23,6 +23,34 @@ type CalendarSingleOptionalProps = Pick<
 	| "classNames"
 >;
 
+type CalendarCaptionBounds = Pick<
+	CalendarComponentProps,
+	"captionLayout" | "startMonth" | "endMonth"
+>;
+
+function buildCalendarCaptionBounds(
+	captionLayout: CalendarComponentProps["captionLayout"] | undefined,
+	startMonth: CalendarComponentProps["startMonth"] | undefined,
+	endMonth: CalendarComponentProps["endMonth"] | undefined,
+): CalendarCaptionBounds {
+	const resolvedLayout = captionLayout ?? "dropdown";
+	const bounds: CalendarCaptionBounds = {
+		captionLayout: resolvedLayout,
+	};
+	if (resolvedLayout !== "label") {
+		bounds.startMonth = startMonth ?? new Date(1950, 0);
+		bounds.endMonth = endMonth ?? new Date(new Date().getFullYear() + 10, 11);
+		return bounds;
+	}
+	if (startMonth !== undefined) {
+		bounds.startMonth = startMonth;
+	}
+	if (endMonth !== undefined) {
+		bounds.endMonth = endMonth;
+	}
+	return bounds;
+}
+
 interface TriggerDataSlotProps {
 	"data-slot"?: string;
 }
@@ -120,22 +148,10 @@ export function DatePicker(props: DatePickerProps) {
 
 	const showClearButton = Boolean(clearable && selectedDate && !disabled);
 	const resolvedDefaultMonth = selectedDate ?? defaultMonth;
-	const currentYear = new Date().getFullYear();
 
 	const calendarOptionalProps: CalendarSingleOptionalProps = {
-		captionLayout,
+		...buildCalendarCaptionBounds(captionLayout, startMonth, endMonth),
 	};
-	if (captionLayout !== "label") {
-		calendarOptionalProps.startMonth = startMonth ?? new Date(1950, 0);
-		calendarOptionalProps.endMonth = endMonth ?? new Date(currentYear + 10, 11);
-	} else {
-		if (startMonth !== undefined) {
-			calendarOptionalProps.startMonth = startMonth;
-		}
-		if (endMonth !== undefined) {
-			calendarOptionalProps.endMonth = endMonth;
-		}
-	}
 	if (reverseYears !== undefined) {
 		calendarOptionalProps.reverseYears = reverseYears;
 	}
@@ -267,14 +283,14 @@ export function DatePicker(props: DatePickerProps) {
 }
 
 export interface DateRangePickerProps {
-	value?: DateRange;
-	defaultValue?: DateRange;
-	onChange?: (range: DateRange | undefined) => void;
-	placeholder?: string;
-	className?: string;
-	disabled?: boolean;
-	numberOfMonths?: number;
-	clearable?: boolean;
+	value?: DateRange | undefined;
+	defaultValue?: DateRange | undefined;
+	onChange?: ((range: DateRange | undefined) => void) | undefined;
+	placeholder?: string | undefined;
+	className?: string | undefined;
+	disabled?: boolean | undefined;
+	numberOfMonths?: number | undefined;
+	clearable?: boolean | undefined;
 	captionLayout?: CalendarComponentProps["captionLayout"] | undefined;
 	startMonth?: CalendarComponentProps["startMonth"] | undefined;
 	endMonth?: CalendarComponentProps["endMonth"] | undefined;
@@ -410,9 +426,7 @@ export function DateRangePicker(props: DateRangePickerProps) {
 							selected={selectedRange}
 							onSelect={handleSelect}
 							numberOfMonths={numberOfMonths}
-							captionLayout={captionLayout}
-							startMonth={startMonth ?? new Date(1950, 0)}
-							endMonth={endMonth ?? new Date(new Date().getFullYear() + 10, 11)}
+							{...buildCalendarCaptionBounds(captionLayout, startMonth, endMonth)}
 							autoFocus
 						/>
 					</Popover.Popup>

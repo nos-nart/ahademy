@@ -9,8 +9,7 @@ import {
 	SCHEDULE_MIN_MINUTE,
 	SCHEDULE_MINUTE_STEP,
 	type ScheduleMinute,
-	type ScheduleSpecialDay,
-	type ScheduleSpecialDayKind
+	type ScheduleSpecialDay
 } from "@ahademy/domain"
 import {
 	createChange,
@@ -22,6 +21,7 @@ import {
 } from "@ui-sdk/core"
 import * as React from "react"
 import { cn } from "../lib/utils"
+import { ScheduleSpecialDayPills } from "./schedule-special-day-pills"
 import {
 	type UiSdkExportedPrimitive,
 	useUiSdkPart,
@@ -115,17 +115,6 @@ export interface ScheduleGridPrimitiveState {
 }
 
 const DRAFT_CREATE_SPAN_PREFIX = "__schedule_draft__:"
-
-const SPECIAL_DAY_LABEL_FIELD = {
-	vi: "labelVi",
-	en: "labelEn"
-} as const satisfies Readonly<Record<"vi" | "en", "labelVi" | "labelEn">>
-
-const SPECIAL_DAY_PILL_CLASSES = {
-	vietnam_holiday: "bg-success text-success-foreground",
-	student_milestone: "bg-success text-success-foreground",
-	birthday: "bg-warning text-warning-foreground"
-} as const satisfies Readonly<Record<ScheduleSpecialDayKind, string>>
 
 export function computeScheduleGridWindow(
 	occurrences: ReadonlyArray<
@@ -819,7 +808,6 @@ export function ScheduleGrid({
 	)
 	const totalHeightPx = hourCount * SCHEDULE_HOUR_HEIGHT_PX
 	const trackHeightCss = `max(100%, ${totalHeightPx}px)`
-	const specialDayLabelField = SPECIAL_DAY_LABEL_FIELD[locale]
 	const hasVisibleSpecialDays = React.useMemo(() => {
 		if (specialDaysByDate === undefined || specialDaysByDate.size === 0) {
 			return false
@@ -903,23 +891,12 @@ export function ScheduleGrid({
 											day.isToday && "bg-primary/[0.04] dark:bg-primary/[0.08]"
 										)}
 									>
-										{daySpecials.map((specialDay) => {
-											const label = specialDay[specialDayLabelField]
-											return (
-												<span
-													key={specialDay.id}
-													data-slot="schedule-special-day-pill"
-													data-special-day-kind={specialDay.kind}
-													title={label}
-													className={cn(
-														"block truncate rounded-sm px-1.5 py-0.5 text-[11px] leading-tight font-medium",
-														SPECIAL_DAY_PILL_CLASSES[specialDay.kind]
-													)}
-												>
-													{label}
-												</span>
-											)
-										})}
+										{daySpecials.length > 0 ? (
+											<ScheduleSpecialDayPills
+												specialDays={daySpecials}
+												locale={locale}
+											/>
+										) : null}
 									</div>
 								)
 							})}

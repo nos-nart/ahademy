@@ -108,6 +108,18 @@ export function loadStudentProgressFromStorage(): StudentLearningLoopState {
 						: {}),
 					...(stored.profile.customExamCountdown !== undefined
 						? { customExamCountdown: stored.profile.customExamCountdown }
+						: {}),
+					...(stored.profile.birthDate !== undefined
+						? { birthDate: stored.profile.birthDate }
+						: {}),
+					...(stored.profile.avatarFrameId !== undefined
+						? { avatarFrameId: stored.profile.avatarFrameId }
+						: {}),
+					...(stored.profile.avatarAccessoryId !== undefined
+						? { avatarAccessoryId: stored.profile.avatarAccessoryId }
+						: {}),
+					...(stored.profile.pinnedBadgeId !== undefined
+						? { pinnedBadgeId: stored.profile.pinnedBadgeId }
 						: {})
 				}
 			}

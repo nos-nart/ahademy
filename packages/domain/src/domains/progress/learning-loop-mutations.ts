@@ -81,13 +81,17 @@ export function recordConceptAttemptOutcome(
 	const existingMastery = state.mastery.find(
 		(m) => m.conceptId === event.conceptId
 	)
-	const shouldUpdateMastery = isFullAssessmentAttempt || !event.isCorrect
+	const isCountedAttempt = isFullAssessmentAttempt || !event.isCorrect
+	const shouldClearFailedNode =
+		!isCountedAttempt && existingMastery?.lastFailedNodeId !== undefined
+	const shouldUpdateMastery = isCountedAttempt || shouldClearFailedNode
 	const updatedMasteryRecord: ConceptMasteryRecord | undefined =
 		shouldUpdateMastery
 			? {
 					userId: state.summary.userId,
 					conceptId: event.conceptId,
-					attemptsCount: (existingMastery?.attemptsCount ?? 0) + 1,
+					attemptsCount:
+						(existingMastery?.attemptsCount ?? 0) + (isCountedAttempt ? 1 : 0),
 					correctCount:
 						(existingMastery?.correctCount ?? 0) +
 						(isFullAssessmentAttempt && event.isCorrect ? 1 : 0),
@@ -183,7 +187,7 @@ export function recordConceptAttemptOutcome(
 	}
 
 	if (event.isCorrect) {
-		if (event.source === "backward_stepper") {
+		if (event.source === "backward_stepper" && event.isTreeComplete !== false) {
 			nextCounters = {
 				...nextCounters,
 				completedBackwardTreeConceptIds: addUniqueString(

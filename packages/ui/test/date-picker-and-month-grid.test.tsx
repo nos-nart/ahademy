@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import {
 	Calendar,
 	DatePicker,
+	DateRangePicker,
 	ScheduleMonthGrid,
 	type ScheduleMonthGridCopy
 } from "../src"
@@ -465,5 +466,23 @@ describe("ScheduleMonthGrid", () => {
 		expect(dec1DayBtn?.querySelector(".hidden.sm\\:inline")?.textContent).toBe(
 			"Dec 1"
 		)
+	})
+
+	it("matches DatePicker captionLayout label bounds inside DateRangePicker without injecting 1950 dropdowns", () => {
+		render(
+			<DateRangePicker
+				captionLayout="label"
+				placeholder="Chọn khoảng ngày"
+				value={{
+					from: new Date(2026, 10, 10),
+					to: new Date(2026, 10, 15)
+				}}
+			/>
+		)
+		const trigger = screen.getByRole("button", { name: /Nov 10, 2026/i })
+		fireEvent.click(trigger)
+		const popup = document.querySelector<HTMLElement>('[data-slot="popover-popup"]')
+		expect(popup).not.toBeNull()
+		expect(popup?.querySelector("select")).toBeNull()
 	})
 })

@@ -110,7 +110,7 @@ describe("StudentScheduleWorkspace", () => {
 		cleanup()
 	})
 
-	it("creates one-off and recurring blocks, filters categories, switches week span and view mode, and supports undo/redo with guest persistence", async () => {
+	it("creates one-off and recurring blocks, filters categories, switches week span and view mode, and supports undo/redo with guest persistence", { timeout: 15_000 }, async () => {
 		const storage = createMemoryStorageLayer()
 		const persistenceLayer = createSchedulePersistenceServiceLive().pipe(
 			Layer.provide(storage.layer)

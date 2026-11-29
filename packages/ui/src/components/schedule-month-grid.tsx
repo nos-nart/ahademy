@@ -6,12 +6,12 @@ import {
 	parseIsoDateParts,
 	type ProjectedScheduleOccurrence,
 	SCHEDULE_CATEGORY_STYLE_TABLE,
-	type ScheduleSpecialDay,
-	type ScheduleSpecialDayKind
+	type ScheduleSpecialDay
 } from "@ahademy/domain"
 import { Plus } from "lucide-react"
 import * as React from "react"
 import { cn } from "../lib/utils"
+import { ScheduleSpecialDayPills } from "./schedule-special-day-pills"
 
 export interface ScheduleMonthGridCopy {
 	readonly gridAriaLabel: string
@@ -43,17 +43,6 @@ const INTL_LOCALE_TAG = {
 	vi: "vi-VN",
 	en: "en-US"
 } as const satisfies Readonly<Record<"vi" | "en", string>>
-
-const SPECIAL_DAY_LABEL_FIELD = {
-	vi: "labelVi",
-	en: "labelEn"
-} as const satisfies Readonly<Record<"vi" | "en", "labelVi" | "labelEn">>
-
-const SPECIAL_DAY_PILL_CLASSES = {
-	vietnam_holiday: "bg-success text-success-foreground",
-	student_milestone: "bg-success text-success-foreground",
-	birthday: "bg-warning text-warning-foreground"
-} as const satisfies Readonly<Record<ScheduleSpecialDayKind, string>>
 
 function resolveGridRowsClass(dateCount: number): string {
 	if (dateCount > 35) {
@@ -128,7 +117,6 @@ export function ScheduleMonthGrid({
 	}, [dates])
 
 	const rowsClass = resolveGridRowsClass(dates.length)
-	const specialDayLabelField = SPECIAL_DAY_LABEL_FIELD[locale]
 	const rowCount = weekRows.length
 
 	return (
@@ -263,23 +251,10 @@ export function ScheduleMonthGrid({
 
 									{daySpecials.length > 0 ? (
 										<div className="flex shrink-0 flex-col gap-0.5">
-											{daySpecials.map((specialDay) => {
-												const label = specialDay[specialDayLabelField]
-												return (
-													<span
-														key={specialDay.id}
-														data-slot="schedule-special-day-pill"
-														data-special-day-kind={specialDay.kind}
-														title={label}
-														className={cn(
-															"block truncate rounded-sm px-1.5 py-0.5 text-[11px] leading-tight font-medium",
-															SPECIAL_DAY_PILL_CLASSES[specialDay.kind]
-														)}
-													>
-														{label}
-													</span>
-												)
-											})}
+											<ScheduleSpecialDayPills
+												specialDays={daySpecials}
+												locale={locale}
+											/>
 										</div>
 									) : null}
 

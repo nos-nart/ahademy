@@ -10,7 +10,8 @@ import {
 	UserId
 } from "@ahademy/domain"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
-import { beforeEach, describe, expect, it } from "vite-plus/test"
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import { storageServiceImplementation } from "../src/shared/storage-service-live"
 import {
 	castCommunityHelpfulVoteInAtoms,
 	communityStateAtom,
@@ -36,7 +37,9 @@ import {
 	STUDENT_PROGRESS_STORAGE_KEY,
 	studentProgressAtom,
 	submitCommunityAnalogyInAtoms,
-	updateUserAcademicProfileInAtoms
+	updateAvatarDressingInAtoms,
+	updateUserAcademicProfileInAtoms,
+	updateUserBirthDateInAtoms
 } from "../src/state/ahademy-atoms"
 
 type MutableGamificationTestInput = {
@@ -442,5 +445,41 @@ describe("Student Learning Loop Atoms & Persistence", () => {
 			focusSubjects: ["math"]
 		})
 		expect(afterOnboardBlank.profile?.targetSchoolName).toBeUndefined()
+	})
+
+	it("preserves guest birthDate, avatar customization, and pinnedBadgeId on localStorage reload", () => {
+		const memStorage = new Map<string, string>()
+		const getSpy = vi
+			.spyOn(storageServiceImplementation, "getItem")
+			.mockImplementation((key) => memStorage.get(key) ?? null)
+		const setSpy = vi
+			.spyOn(storageServiceImplementation, "setItem")
+			.mockImplementation((key, value) => {
+				memStorage.set(key, value)
+			})
+		try {
+			const registry = AtomRegistry.make()
+			registry.set(
+				studentProgressAtom,
+				AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA)
+			)
+
+			updateUserBirthDateInAtoms(registry, "2008-05-19")
+			updateAvatarDressingInAtoms(registry, {
+				avatarFrameId: "rank-gold",
+				avatarAccessoryId: "logic-goggles",
+				pinnedBadgeId: "badge-streak-7"
+			})
+
+			const reloaded = loadStudentProgressFromStorage()
+			expect(reloaded.profile?.authStatus).toBe("guest")
+			expect(reloaded.profile?.birthDate).toBe("2008-05-19")
+			expect(reloaded.profile?.avatarFrameId).toBe("rank-gold")
+			expect(reloaded.profile?.avatarAccessoryId).toBe("logic-goggles")
+			expect(reloaded.profile?.pinnedBadgeId).toBe("badge-streak-7")
+		} finally {
+			getSpy.mockRestore()
+			setSpy.mockRestore()
+		}
 	})
 })

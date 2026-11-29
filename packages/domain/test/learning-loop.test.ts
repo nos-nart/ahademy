@@ -1204,6 +1204,11 @@ describe("Learning Loop Domain Model", () => {
 			repairHintMarkdown: "Gợi ý bẫy",
 			timestampEpochMs: 1_700_000_010_000
 		})
+		expect(stepperState.mastery[0]?.lastFailedNodeId).toBe(
+			BackwardNodeId.makeUnsafe("rule-kc-trap")
+		)
+		expect(stepperState.mastery[0]?.attemptsCount).toBe(2)
+
 		stepperState = recordConceptAttemptOutcome(stepperState, {
 			conceptId: SAMPLE_PACK.conceptId,
 			conceptTitle: SAMPLE_PACK.title,
@@ -1214,7 +1219,9 @@ describe("Learning Loop Domain Model", () => {
 			repairHintMarkdown: "Gợi ý bẫy",
 			timestampEpochMs: 1_700_000_050_000
 		})
+		expect(stepperState.mastery[0]?.attemptsCount).toBe(2)
 		expect(stepperState.mastery[0]?.correctCount).toBe(1)
+		expect(stepperState.mastery[0]?.lastFailedNodeId).toBeUndefined()
 		const stepperMistakeId = stepperState.mistakeQueue[0]!.mistakeId
 		stepperState = reopenRepairedMistake(stepperState, stepperMistakeId)
 		expect(stepperState.mistakeQueue[0]?.status).toBe("needs_repair")

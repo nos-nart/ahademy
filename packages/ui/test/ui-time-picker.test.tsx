@@ -424,4 +424,71 @@ describe("TimePicker (@ui-sdk/core/time-input)", () => {
 		})
 		expect(onValueChange).toHaveBeenLastCalledWith("07:30")
 	})
+
+	it("threads includeMax through snapTimeStringToStep, stepTimeByMinutes, keyboard stepping, and quick-pick selection", () => {
+		expect(
+			snapTimeStringToStep("17:40", 15, {
+				min: "07:00",
+				max: "17:40",
+				includeMax: true
+			})
+		).toBe("17:40")
+		expect(
+			stepTimeByMinutes("17:30", 1, 15, {
+				min: "07:00",
+				max: "17:40",
+				includeMax: true
+			})
+		).toBe("17:40")
+		expect(
+			stepTimeByMinutes("23:45", 1, 15, {
+				min: "00:00",
+				max: "23:59",
+				includeMax: true
+			})
+		).toBe("23:59")
+
+		const onValueChange = vi.fn()
+		const renderIncludeMax = (val: string | null) => (
+			<TimePicker
+				ariaLabel="Late cutoff"
+				quickPickLabel="Choose cutoff presets"
+				locale="en-US"
+				step={15}
+				snapToStep
+				min="17:00"
+				max="17:40"
+				includeMax
+				value={val}
+				onValueChange={(next) => {
+					onValueChange(next)
+					view.rerender(renderIncludeMax(next))
+				}}
+			/>
+		)
+		const view = render(renderIncludeMax("17:30"))
+		const minuteInput = screen.getByRole<HTMLInputElement>("spinbutton", {
+			name: /minute/i
+		})
+		minuteInput.focus()
+		fireEvent.keyDown(minuteInput, { key: "ArrowUp" })
+		expect(minuteInput.value).toBe("40")
+		expect(onValueChange).toHaveBeenLastCalledWith("17:40")
+
+		fireEvent.keyDown(minuteInput, { key: "ArrowDown" })
+		expect(minuteInput.value).toBe("30")
+		expect(onValueChange).toHaveBeenLastCalledWith("17:30")
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Choose cutoff presets" })
+		)
+		const option1740 = document.body.querySelector<HTMLButtonElement>(
+			'[role="option"][data-value="17:40"]'
+		)
+		expect(option1740).not.toBeNull()
+		if (option1740 !== null) {
+			fireEvent.click(option1740)
+		}
+		expect(onValueChange).toHaveBeenLastCalledWith("17:40")
+	})
 })
