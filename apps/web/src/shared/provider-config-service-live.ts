@@ -6,7 +6,8 @@ import {
 	ProviderConfigService,
 	readCustomByokModelEntries,
 	StorageService,
-	TUTOR_THREADS_STORAGE_KEY
+	TUTOR_THREADS_STORAGE_KEY,
+	validateByokProviderBaseUrl
 } from "@ahademy/domain"
 import { Effect, Layer } from "effect"
 import {
@@ -146,8 +147,12 @@ export const ProviderConfigServiceLive: Layer.Layer<
 						(yield* storage.getItem(getProviderBaseUrlStorageKey(provider))) ??
 						""
 					).trim()
-					return stored.length > 0
-						? stored
+					if (stored.length === 0) {
+						return BYOK_PROVIDER_CATALOG[provider].defaultBaseUrl
+					}
+					const validation = validateByokProviderBaseUrl(provider, stored)
+					return validation.ok
+						? validation.baseUrl
 						: BYOK_PROVIDER_CATALOG[provider].defaultBaseUrl
 				}),
 
@@ -159,7 +164,11 @@ export const ProviderConfigServiceLive: Layer.Layer<
 						yield* storage.removeItem(storageKey)
 						return
 					}
-					yield* storage.setItem(storageKey, trimmed)
+					const validation = validateByokProviderBaseUrl(provider, trimmed)
+					if (!validation.ok) {
+						return
+					}
+					yield* storage.setItem(storageKey, validation.baseUrl)
 				}),
 
 			getTutorThreadStore: () =>

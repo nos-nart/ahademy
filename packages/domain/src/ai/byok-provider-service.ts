@@ -5,10 +5,6 @@ import * as Effect from "effect/Effect"
 import { HttpClient } from "effect/http"
 import * as Layer from "effect/Layer"
 import type * as Stream from "effect/Stream"
-import type {
-	InvalidBackwardGraphError,
-	InvalidStemBlockError
-} from "../errors"
 import {
 	type AhademyByokTextAdapter,
 	type ByokHomeworkBreakdown,
@@ -63,10 +59,7 @@ export class ByokProviderService extends Context.Service<
 		) => AhademyByokTextAdapter<TModel>
 		readonly generateBreakdown: (
 			input: ByokServiceBreakdownInput
-		) => Effect.Effect<
-			ByokHomeworkBreakdown,
-			AIError | InvalidBackwardGraphError | InvalidStemBlockError
-		>
+		) => Effect.Effect<ByokHomeworkBreakdown, AIError>
 		readonly streamFollowUp: (
 			input: ByokServiceFollowUpInput
 		) => Stream.Stream<StreamChunk, AIError>

@@ -5,6 +5,7 @@ import {
 	type ByokProviderProbeResult,
 	doesByokProviderRequireApiKey,
 	isByokLocalProvider,
+	matchesDiscoveredModel,
 	resolveByokProviderBaseUrl,
 	type TutorFollowUpTurn
 } from "@ahademy/domain"
@@ -102,7 +103,13 @@ export const reconcileProbeAfterModelSelection = (
 	selectedSlug: string
 ): ByokProviderProbeResult => {
 	if (existingProbe.status === "model_missing") {
-		if (existingProbe.discoveredModels.includes(selectedSlug)) {
+		if (
+			matchesDiscoveredModel(
+				existingProbe.provider,
+				selectedSlug,
+				existingProbe.discoveredModels
+			)
+		) {
 			return {
 				...existingProbe,
 				status: "ready",
@@ -119,7 +126,11 @@ export const reconcileProbeAfterModelSelection = (
 		if (existingProbe.discoveredModels.length === 0) {
 			return existingProbe
 		}
-		const isAvailable = existingProbe.discoveredModels.includes(selectedSlug)
+		const isAvailable = matchesDiscoveredModel(
+			existingProbe.provider,
+			selectedSlug,
+			existingProbe.discoveredModels
+		)
 		return isAvailable
 			? {
 					...existingProbe,

@@ -2183,6 +2183,12 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 				expect(
 					validateByokProviderBaseUrl("ollama", "https://[fec0::1]/v1")
 				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://[2002:7f00:0001::1]/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://[64:ff9b:1::10.0.0.1]/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
 
 				// Blank draft with rich context must not emit consecutive user turns (HTTP 400 on Anthropic)
 				const mergedEmptyDraftHistory = buildTutorFollowUpHistoryMessages({
@@ -2200,6 +2206,41 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 				])
 				expect(mergedEmptyDraftHistory[0]?.content).toContain("cân bằng hóa học")
 				expect(mergedEmptyDraftHistory[0]?.content).toContain("Le Chatelier")
+
+				// Anthropic adapter coalesces consecutive user messages and joins multiple text blocks
+				let capturedAnthropicBody: Record<string, unknown> | undefined
+				const anthropicAdapter = makeByokTanStackAdapter({
+					provider: "anthropic",
+					apiKey: "sk-ant-test-key-1234567890",
+					model: "claude-sonnet-4-5",
+					httpClient: makeFetchHttpClient(async (_url, init) => {
+						capturedAnthropicBody = JSON.parse(String(init?.body ?? "{}")) as Record<
+							string,
+							unknown
+						>
+						return new Response(
+							JSON.stringify({
+								content: [
+									{ type: "text", text: "Phần 1." },
+									{ type: "text", text: "Phần 2." }
+								]
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } }
+						)
+					})
+				})
+				const anthropicReply = yield* askByokFollowUpWithTanStackAi({
+					adapter: anthropicAdapter,
+					studentQuestion: "Gợi ý bước 1 giúp em",
+					priorMessages: [
+						{ role: "user", content: "Đề bài gốc: Tính số mol" }
+					]
+				})
+				expect(anthropicReply).toBe("Phần 1.Phần 2.")
+				const sentMessages = capturedAnthropicBody?.["messages"] as
+					| ReadonlyArray<{ readonly role: string }>
+					| undefined
+				expect(sentMessages?.map((m) => m.role)).toEqual(["user"])
 			})
 	)
 })

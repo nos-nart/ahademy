@@ -140,6 +140,7 @@ import {
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import {
 	readFileBytesEffect,
+	readFileDataUrlEffect,
 	readFileTextEffect,
 	runAbortableImportEffect
 } from "./shared/file-import"
@@ -403,6 +404,7 @@ const hydrateQueueFromPersistedStore = (input: {
 	readonly hasPersistedInitialContent: boolean
 	readonly hasExternalHandoff: boolean
 	readonly initialQuestion: string
+	readonly initialStudentAttempt?: string | undefined
 	readonly initialCoachingDraft: string
 	readonly examQuestion?: ExamQuestion | undefined
 	readonly referenceSolutionMarkdown?: string | undefined
@@ -473,6 +475,11 @@ const hydrateQueueFromPersistedStore = (input: {
 							input.initialQuestion.trim().length > 0
 								? input.initialQuestion
 								: item.studentQuestion,
+						studentAttemptMarkdown:
+							input.initialStudentAttempt !== undefined &&
+							input.initialStudentAttempt.trim().length > 0
+								? input.initialStudentAttempt
+								: item.studentAttemptMarkdown,
 						followUpDraft:
 							input.initialCoachingDraft.trim().length > 0
 								? input.initialCoachingDraft
@@ -2409,109 +2416,95 @@ function ByokFollowUpChatCardBody({
 																/>
 															</div>
 
-															<div
-																id={modelListId}
-																role="listbox"
-																aria-label={byokMessages.modelLabel}
-																data-slot="composer-model-picker-list"
-																className="flex-1 space-y-0.5 overflow-y-auto overscroll-y-contain p-1.5"
-															>
-																{filteredPickerModels.length === 0 ? (
+															{filteredPickerModels.length === 0 ? (
+																<div
+																	id={modelListId}
+																	data-slot="composer-model-picker-list"
+																	className="flex-1 overflow-y-auto overscroll-y-contain p-1.5"
+																>
 																	<p className="px-2.5 py-6 text-center text-xs text-muted-foreground">
 																		{workspaceCopy.modelSearchEmpty}
 																	</p>
-																) : (
-																	filteredPickerModels.map(
-																		(modelOption, modelIndex) => {
-																			const isCurrentModel =
-																				activePickerProvider === provider &&
-																				modelOption.slug === selectedModel
-																			const isHighlighted =
-																				modelIndex === clampedModelIndex
-																			return (
-																				<button
-																					key={modelOption.slug}
-																					id={`${composerUid}-model-opt-${activePickerProvider}-${modelOption.slug}`}
-																					type="button"
-																					role="option"
-																					tabIndex={-1}
-																					aria-selected={isCurrentModel}
-																					data-highlighted={
-																						isHighlighted ? "" : undefined
-																					}
-																					data-slot="composer-model-picker-option"
-																					data-provider={activePickerProvider}
-																					data-model={modelOption.slug}
-																					onMouseDown={(event) => {
-																						event.preventDefault()
-																					}}
-																					onMouseEnter={() =>
-																						setLocalState((prev) => ({
-																							...prev,
-																							highlightedModelIndex: modelIndex
-																						}))
-																					}
-																					onClick={() =>
-																						handleSelectPickerModelOption(
-																							modelOption.slug
-																						)
-																					}
-																					className={`flex w-full items-center justify-between gap-2 rounded-sm border px-2.5 py-1.5 text-left ${
-																						isCurrentModel
-																							? isHighlighted
-																								? "border-primary-border bg-primary/15 text-foreground"
-																								: "border-primary-border/70 bg-primary/10 text-foreground"
-																							: isHighlighted
-																								? "border-border bg-accent text-accent-foreground"
-																								: "border-transparent text-foreground hover:bg-accent hover:text-accent-foreground"
-																					}`}
-																				>
-																					<div className="min-w-0 flex-1">
-																						<div className="flex items-center gap-1.5">
-																							<p className="truncate text-xs font-semibold text-foreground">
-																								{modelOption.label}
-																							</p>
-																							{(modelOption.isFree === true ||
-																								modelOption.slug.endsWith(
-																									":free"
-																								)) && (
-																								<Badge
-																									variant="secondary"
-																									className="shrink-0 px-1.5 py-0 text-[10px]"
-																								>
-																									{
-																										workspaceCopy.providerFreeBadge
-																									}
-																								</Badge>
-																							)}
-																						</div>
-																						<p className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
-																							<AiProviderIcon
-																								provider={activePickerProvider}
-																								className="size-3 shrink-0"
-																							/>
-																							<span className="truncate">
-																								{
-																									BYOK_PROVIDER_CATALOG[
-																										activePickerProvider
-																									].label
-																								}{" "}
-																								· {modelOption.slug}
-																							</span>
+																</div>
+															) : (
+																<UiEditorTriggerListbox
+																	open={true}
+																	inline={true}
+																	id={modelListId}
+																	ariaLabel={byokMessages.modelLabel}
+																	dataSlot="composer-model-picker-list"
+																	itemDataSlot="composer-model-picker-option"
+																	optionIdPrefix={`${composerUid}-model-opt-${activePickerProvider}`}
+																	items={filteredPickerModels}
+																	activeIndex={clampedModelIndex}
+																	getItemKey={(modelOption) => modelOption.slug}
+																	getItemAttributes={(modelOption) => ({
+																		"data-provider": activePickerProvider,
+																		"data-model": modelOption.slug
+																	})}
+																	onActiveIndexChange={(nextIdx) =>
+																		setLocalState((prev) => ({
+																			...prev,
+																			highlightedModelIndex: nextIdx
+																		}))
+																	}
+																	onSelect={(modelOption) =>
+																		handleSelectPickerModelOption(
+																			modelOption.slug
+																		)
+																	}
+																	className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+																	renderItem={(modelOption) => {
+																		const isCurrentModel =
+																			activePickerProvider === provider &&
+																			modelOption.slug === selectedModel
+																		return (
+																			<>
+																				<div className="min-w-0 flex-1">
+																					<div className="flex items-center gap-1.5">
+																						<p className="truncate text-xs font-semibold text-foreground">
+																							{modelOption.label}
 																						</p>
+																						{(modelOption.isFree === true ||
+																							modelOption.slug.endsWith(
+																								":free"
+																							)) && (
+																							<Badge
+																								variant="secondary"
+																								className="shrink-0 px-1.5 py-0 text-[10px]"
+																							>
+																								{
+																									workspaceCopy.providerFreeBadge
+																								}
+																							</Badge>
+																						)}
 																					</div>
-																					{isCurrentModel && (
-																						<Check
-																							className="size-3.5 shrink-0 text-primary"
-																							aria-hidden="true"
+																					<p className="flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
+																						<AiProviderIcon
+																							provider={activePickerProvider}
+																							className="size-3 shrink-0"
 																						/>
-																					)}
-																				</button>
-																			)
-																		}
-																	)
-																)}
-															</div>
+																						<span className="truncate">
+																							{
+																								BYOK_PROVIDER_CATALOG[
+																									activePickerProvider
+																								].label
+																							}{" "}
+																							· {modelOption.slug}
+																						</span>
+																					</p>
+																				</div>
+																				{isCurrentModel && (
+																					<Check
+																						className="size-3.5 shrink-0 text-primary"
+																						aria-hidden="true"
+																					/>
+																				)}
+																			</>
+																		)
+																	}}
+																/>
+															)}
 
 															{onOpenProviderSettings !== undefined && (
 																<div className="border-t-2 border-border bg-muted/20 px-2 py-1.5">
@@ -3040,6 +3033,7 @@ export function ByokHomeworkSolverDrawer({
 		hasPersistedInitialContent,
 		hasExternalHandoff,
 		initialQuestion,
+		initialStudentAttempt,
 		initialCoachingDraft,
 		examQuestion,
 		referenceSolutionMarkdown,
@@ -3116,6 +3110,9 @@ export function ByokHomeworkSolverDrawer({
 		>
 	>(new Map())
 	const fileUploadAbortRef = useRef<AbortController | null>(null)
+	const probeAbortRef = useRef<AbortController | null>(null)
+	const attachmentReadAbortRef = useRef<AbortController | null>(null)
+	const attachmentSeqRef = useRef(0)
 	const runGenerationSeqRef = useRef(0)
 	const probeGenerationSeqRef = useRef(0)
 	const followUpTurnSeqRef = useRef(0)
@@ -3294,6 +3291,7 @@ export function ByokHomeworkSolverDrawer({
 				? t.byok.examSectionLabel
 				: t.byok.customSectionLabel,
 			studentQuestion: initialQuestion,
+			studentAttemptMarkdown: initialStudentAttempt,
 			followUpDraft: initialCoachingDraft,
 			...(examQuestion !== undefined ? { examQuestion } : {}),
 			...(referenceSolutionMarkdown !== undefined
@@ -3314,6 +3312,7 @@ export function ByokHomeworkSolverDrawer({
 			hasPersistedInitialContent,
 			hasExternalHandoff,
 			initialQuestion,
+			initialStudentAttempt,
 			initialCoachingDraft,
 			examQuestion,
 			referenceSolutionMarkdown,
@@ -3415,6 +3414,10 @@ export function ByokHomeworkSolverDrawer({
 			}
 			suppressNextPersistRef.current = true
 			hasPendingFlushRef.current = false
+			probeGenerationSeqRef.current += 1
+			probeAbortRef.current?.abort()
+			attachmentReadAbortRef.current?.abort()
+			customModelsMutatedRef.current = {}
 			for (const active of inFlightControllersRef.current.values()) {
 				active.controller.abort()
 			}
@@ -3422,15 +3425,30 @@ export function ByokHomeworkSolverDrawer({
 			fileUploadAbortRef.current?.abort()
 			sendConfig(ProviderConfigEvents.RefreshConfig())
 			setLocalBaseUrlDraftByProvider({})
+			setImportCandidates([])
+			setSelectedCandidateIds([])
+			setImportFilterQuery("")
+			setImportSourceStatus(null)
+			setManualDraft(INITIAL_MANUAL_DRAFT)
+			setCustomModelDraft("")
+			const resetStickyMap = {
+				[initialProvider]: createByokModelSelection(initialProvider)
+			}
+			const resetDefaultModel = resolveSelectableByokModel(
+				initialProvider,
+				undefined,
+				[]
+			)
+			setProvider(initialProvider)
+			setSelectedModel(resetDefaultModel)
+			setStickyModelSelectionByProvider(resetStickyMap)
 			draftSeqRef.current += 1
 			const resetDraft = createDefaultTutorQueueItem({
 				queueItemId: `q-item-${Date.now()}-${draftSeqRef.current}`,
 				subject: "general",
 				label: workspaceCopy.newChatAction,
 				sectionLabel: t.byok.customSectionLabel,
-				stickyModelSelectionByProvider: {
-					[initialProvider]: createByokModelSelection(initialProvider)
-				},
+				stickyModelSelectionByProvider: resetStickyMap,
 				stickyActiveProvider: initialProvider
 			})
 			setUiSessionState((prev) => ({
@@ -3440,6 +3458,9 @@ export function ByokHomeworkSolverDrawer({
 				bannerErrorMessage: null,
 				isRefreshingAllProviders: false,
 				hasCheckedAnyProvider: false,
+				isDrawingOnCanvas: false,
+				lastCanvasAction: null,
+				pendingDeleteQueueItemId: null,
 				draftThread: resetDraft,
 				expandedSubjectIds: [],
 				lessonPickerOpen: false
@@ -3461,6 +3482,8 @@ export function ByokHomeworkSolverDrawer({
 			}
 			inFlightControllersRef.current.clear()
 			fileUploadAbortRef.current?.abort()
+			probeAbortRef.current?.abort()
+			attachmentReadAbortRef.current?.abort()
 			if (hasPendingFlushRef.current) {
 				flushPersistStoreRef.current?.()
 			}
@@ -3682,7 +3705,24 @@ export function ByokHomeworkSolverDrawer({
 		)
 		setSelectedModel(resolvedModel)
 		applyNewStickySelection(nextProvider, resolvedModel)
-		setBannerError(null)
+		setUiSessionState((prev) => {
+			const existingProbe = prev.connectionProbeByProvider[nextProvider]
+			return {
+				...prev,
+				bannerErrorMessage: null,
+				...(existingProbe !== undefined
+					? {
+							connectionProbeByProvider: {
+								...prev.connectionProbeByProvider,
+								[nextProvider]: reconcileProbeAfterModelSelection(
+									existingProbe,
+									resolvedModel
+								)
+							}
+						}
+					: {})
+			}
+		})
 	}
 
 	const handleSelectModel = (
@@ -3696,6 +3736,19 @@ export function ByokHomeworkSolverDrawer({
 		)
 		setSelectedModel(resolved)
 		applyNewStickySelection(provider, resolved)
+		setUiSessionState((prev) => {
+			const existingProbe = prev.connectionProbeByProvider[provider]
+			if (existingProbe === undefined) {
+				return prev
+			}
+			return {
+				...prev,
+				connectionProbeByProvider: {
+					...prev.connectionProbeByProvider,
+					[provider]: reconcileProbeAfterModelSelection(existingProbe, resolved)
+				}
+			}
+		})
 	}
 
 	const handleApiKeyChange = (
@@ -3807,6 +3860,9 @@ export function ByokHomeworkSolverDrawer({
 			: undefined
 		probeGenerationSeqRef.current += 1
 		const currentProbeGeneration = probeGenerationSeqRef.current
+		probeAbortRef.current?.abort()
+		const probeController = new AbortController()
+		probeAbortRef.current = probeController
 		setUiSessionState((prev) => ({
 			...prev,
 			probingProvider: probeProvider,
@@ -3819,16 +3875,27 @@ export function ByokHomeworkSolverDrawer({
 			model: probeModel,
 			...(probeBaseUrl !== undefined ? { baseUrl: probeBaseUrl } : {})
 		}
-		const probeResult = await runByokProviderEffect(
-			Effect.gen(function* () {
-				const service = yield* ByokProviderService
-				return yield* service.probeProvider(probeInput)
+		const probeExit = await Effect.runPromiseExit(
+			Effect.tryPromise({
+				try: () =>
+					runByokProviderEffect(
+						Effect.gen(function* () {
+							const service = yield* ByokProviderService
+							return yield* service.probeProvider(probeInput)
+						}),
+						{ signal: probeController.signal }
+					),
+				catch: (cause) => cause
 			})
 		)
-
-		if (probeGenerationSeqRef.current !== currentProbeGeneration) {
+		if (
+			probeController.signal.aborted ||
+			probeGenerationSeqRef.current !== currentProbeGeneration ||
+			probeExit._tag === "Failure"
+		) {
 			return
 		}
+		const probeResult = probeExit.value
 		const failureText =
 			probeResult.failure !== null
 				? formatByokProviderFailureMessage(
@@ -3853,6 +3920,9 @@ export function ByokHomeworkSolverDrawer({
 	const handleRefreshAllProviders = async () => {
 		probeGenerationSeqRef.current += 1
 		const currentGeneration = probeGenerationSeqRef.current
+		probeAbortRef.current?.abort()
+		const refreshController = new AbortController()
+		probeAbortRef.current = refreshController
 		const providersToCheck = ALL_PROVIDERS.filter(
 			(provId) =>
 				enabledProviders[provId] &&
@@ -3887,16 +3957,28 @@ export function ByokHomeworkSolverDrawer({
 				}
 			})
 
-		const probeEntries = await runByokProviderEffect(
-			Effect.gen(function* () {
-				const service = yield* ByokProviderService
-				return yield* service.probeProviders(probeInputs)
+		const refreshExit = await Effect.runPromiseExit(
+			Effect.tryPromise({
+				try: () =>
+					runByokProviderEffect(
+						Effect.gen(function* () {
+							const service = yield* ByokProviderService
+							return yield* service.probeProviders(probeInputs)
+						}),
+						{ signal: refreshController.signal }
+					),
+				catch: (cause) => cause
 			})
 		)
 
-		if (probeGenerationSeqRef.current !== currentGeneration) {
+		if (
+			refreshController.signal.aborted ||
+			probeGenerationSeqRef.current !== currentGeneration ||
+			refreshExit._tag === "Failure"
+		) {
 			return
 		}
+		const probeEntries = refreshExit.value
 		setUiSessionState((prev) => {
 			const nextProbes: Partial<
 				Record<ByokProviderKind, ByokProviderProbeResult>
@@ -4106,7 +4188,7 @@ export function ByokHomeworkSolverDrawer({
 					: t.byok.defaultPromptPlaceholder,
 			conceptId: activeThreadConceptPack?.conceptId ?? activeItem.conceptId,
 			conceptPack: activeThreadConceptPack,
-			coachingStyle
+			coachingStyle: uiSessionState.coachingStyleOverride ?? coachingStyle
 		})
 	)
 
@@ -4297,69 +4379,82 @@ export function ByokHomeworkSolverDrawer({
 			return
 		}
 		setBannerError(null)
-		const reader = new FileReader()
-		reader.onload = () => {
-			const dataUrl = typeof reader.result === "string" ? reader.result : ""
-			if (dataUrl.length === 0) {
-				return
-			}
-			const existingInQueue = questionQueueRef.current.find(
-				(item) => item.queueItemId === targetQueueItemId
-			)
-			const baseItem = existingInQueue ?? targetSnapshot
-			const validation = validateByokAttachmentInput({
-				existingCount: baseItem.attachments.length,
-				mimeType: candidateMime,
-				dataUrl,
-				byteSize: file.size
-			})
-			if (!validation.ok) {
-				const errorText =
-					validation.reason === "too_many_attachments"
-						? t.byok.attachmentTooManyErrorFormat(
-								MAX_BYOK_ATTACHMENTS_PER_QUESTION
-							)
-						: validation.reason === "file_too_large"
-							? t.byok.attachmentTooLargeError
-							: t.byok.attachmentUnsupportedMimeError
-				setBannerError(errorText)
-				return
-			}
-			const attachment: ByokQuestionAttachment = {
-				attachmentId: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-				fileName: file.name,
-				mimeType: validation.mimeType,
-				dataUrl
-			}
-			setQuestionQueue((prev) => {
-				const exists = prev.some(
-					(item) => item.queueItemId === targetQueueItemId
-				)
-				if (exists) {
-					return prev.map((item) =>
-						item.queueItemId === targetQueueItemId
-							? { ...item, attachments: [...item.attachments, attachment] }
-							: item
+		attachmentReadAbortRef.current?.abort()
+		const readController = new AbortController()
+		attachmentReadAbortRef.current = readController
+		runAbortableImportEffect(
+			readFileDataUrlEffect(file),
+			readController.signal,
+			{
+				onSuccess: (dataUrl) => {
+					if (dataUrl.length === 0) {
+						return
+					}
+					const existingInQueue = questionQueueRef.current.find(
+						(item) => item.queueItemId === targetQueueItemId
 					)
+					const baseItem = existingInQueue ?? targetSnapshot
+					const validation = validateByokAttachmentInput({
+						existingCount: baseItem.attachments.length,
+						mimeType: candidateMime,
+						dataUrl,
+						byteSize: file.size
+					})
+					if (!validation.ok) {
+						const errorText =
+							validation.reason === "too_many_attachments"
+								? t.byok.attachmentTooManyErrorFormat(
+										MAX_BYOK_ATTACHMENTS_PER_QUESTION
+									)
+								: validation.reason === "file_too_large"
+									? t.byok.attachmentTooLargeError
+									: t.byok.attachmentUnsupportedMimeError
+						setBannerError(errorText)
+						return
+					}
+					attachmentSeqRef.current += 1
+					const attachment: ByokQuestionAttachment = {
+						attachmentId: `att-${Date.now()}-${attachmentSeqRef.current}`,
+						fileName: file.name,
+						mimeType: validation.mimeType,
+						dataUrl
+					}
+					setQuestionQueue((prev) => {
+						const exists = prev.some(
+							(item) => item.queueItemId === targetQueueItemId
+						)
+						if (exists) {
+							return prev.map((item) =>
+								item.queueItemId === targetQueueItemId
+									? { ...item, attachments: [...item.attachments, attachment] }
+									: item
+							)
+						}
+						const promoted: TutorQueueQuestionItem = {
+							...baseItem,
+							label:
+								baseItem.examQuestion !== undefined
+									? baseItem.label
+									: deriveThreadTitleFromPrompt(
+											baseItem.studentQuestion ||
+												baseItem.followUpDraft ||
+												file.name,
+											t.byok.defaultQuestionLabelFormat(prev.length + 1)
+										),
+							attachments: [...baseItem.attachments, attachment]
+						}
+						return [...prev, promoted]
+					})
+					setActiveQueueItemId(targetQueueItemId)
+				},
+				onFailure: () => {
+					setBannerError(t.examParse.readFailed)
+				},
+				onDefect: () => {
+					setBannerError(t.examParse.readFailed)
 				}
-				const promoted: TutorQueueQuestionItem = {
-					...targetSnapshot,
-					label:
-						targetSnapshot.examQuestion !== undefined
-							? targetSnapshot.label
-							: deriveThreadTitleFromPrompt(
-									targetSnapshot.studentQuestion ||
-										targetSnapshot.followUpDraft ||
-										file.name,
-									t.byok.defaultQuestionLabelFormat(prev.length + 1)
-								),
-					attachments: [...targetSnapshot.attachments, attachment]
-				}
-				return [...prev, promoted]
-			})
-			setActiveQueueItemId(targetQueueItemId)
-		}
-		reader.readAsDataURL(file)
+			}
+		)
 	}
 
 	const handleImportSingleCandidate = (candidate: ImportedExerciseCandidate) => {
@@ -4550,11 +4645,44 @@ export function ByokHomeworkSolverDrawer({
 			(item) => item.queueItemId !== targetQueueItemId
 		)
 		setQuestionQueue(nextQueue)
+		setUiSessionState((prev) =>
+			prev.isDrawingOnCanvas ? { ...prev, isDrawingOnCanvas: false } : prev
+		)
 		if (activeQueueItemId === targetQueueItemId) {
 			const fallback =
 				nextQueue[targetIndex] ?? nextQueue[targetIndex - 1] ?? null
 			if (fallback !== null) {
 				setActiveQueueItemId(fallback.queueItemId)
+				setUiSessionState((prev) =>
+					prev.expandedSubjectIds.includes(fallback.subject)
+						? prev
+						: {
+								...prev,
+								expandedSubjectIds: [
+									...prev.expandedSubjectIds,
+									fallback.subject
+								]
+							}
+				)
+				const nextProv =
+					fallback.modelSelectionExplicit === true
+						? (fallback.activeProvider ?? provider)
+						: provider
+				if (nextProv !== provider) {
+					setProvider(nextProv)
+				}
+				const nextPrefModel =
+					fallback.modelSelectionExplicit === true
+						? (fallback.modelSelectionByProvider?.[nextProv]?.model ??
+							stickyModelSelectionByProvider[nextProv]?.model)
+						: stickyModelSelectionByProvider[nextProv]?.model
+				setSelectedModel(
+					resolveSelectableByokModel(
+						nextProv,
+						nextPrefModel,
+						readCustomModelsFor(nextProv)
+					)
+				)
 			} else {
 				draftSeqRef.current += 1
 				const nextDraft = createDefaultTutorQueueItem({
@@ -4749,7 +4877,8 @@ export function ByokHomeworkSolverDrawer({
 							studentQuestion: effectiveStudentQuestion,
 							conceptId: targetConceptPack?.conceptId ?? targetItem.conceptId,
 							conceptPack: targetConceptPack,
-							coachingStyle
+							coachingStyle:
+								uiSessionState.coachingStyleOverride ?? coachingStyle
 						})
 					})
 				}),
@@ -4943,6 +5072,7 @@ export function ByokHomeworkSolverDrawer({
 		let accumulatedMarkdown = ""
 		let emittedChars = 0
 		let nativeCanvasToolExecuted = false
+		let lastCanvasToolSummary = ""
 
 		let activeStudioToolInTurn: StudyStudioTabSchema =
 			activeStudioTool ?? "whiteboard"
@@ -4992,6 +5122,8 @@ export function ByokHomeworkSolverDrawer({
 								activeConceptPack.conceptId,
 								ops
 							)
+							lastCanvasToolSummary =
+								t.byok.canvasActionWhiteboardDrawnFormat(applied.shapes.length)
 							setUiSessionState((prev) => ({
 								...prev,
 								lastCanvasAction: {
@@ -5019,6 +5151,7 @@ export function ByokHomeworkSolverDrawer({
 								ops,
 								fallbackMindMapRoot
 							)
+							lastCanvasToolSummary = t.byok.canvasActionMindmapUpdated
 							setUiSessionState((prev) => ({
 								...prev,
 								lastCanvasAction: {
@@ -5079,6 +5212,17 @@ export function ByokHomeworkSolverDrawer({
 				: [])
 		]
 
+		const trimmedBaseProblem = currentSnapshot.studentQuestion.trim()
+		const shouldPrependProblemContext =
+			priorMessages.length === 0 &&
+			currentSnapshot.breakdown === null &&
+			trimmedBaseProblem.length > 0 &&
+			trimmedBaseProblem !== trimmedQuestion &&
+			!skillEnrichment.enrichedQuestion.includes(trimmedBaseProblem)
+		const turnStudentQuestion = shouldPrependProblemContext
+			? `${trimmedBaseProblem}\n\n${skillEnrichment.enrichedQuestion}`
+			: skillEnrichment.enrichedQuestion
+
 		try {
 			const providerConfig = buildByokProviderConfigForRun(
 				targetProvider,
@@ -5093,7 +5237,7 @@ export function ByokHomeworkSolverDrawer({
 							providerConfig,
 							threadId: targetItem.threadId,
 							...baseContext,
-							studentQuestion: skillEnrichment.enrichedQuestion,
+							studentQuestion: turnStudentQuestion,
 							priorMessages,
 							signal: controller.signal,
 							...(canvasTools !== undefined ? { tools: canvasTools } : {}),
@@ -5179,7 +5323,16 @@ export function ByokHomeworkSolverDrawer({
 					}
 				}
 			}
-			if (emittedChars === 0 && !nativeCanvasToolExecuted) {
+			if (emittedChars === 0 && nativeCanvasToolExecuted) {
+				updateQueueItemById(targetQueueItemId, (curr) => ({
+					...curr,
+					followUpMessages: curr.followUpMessages.map((msg) =>
+						msg.id === assistantTurn.id
+							? { ...msg, content: lastCanvasToolSummary || t.byok.canvasActionMindmapUpdated }
+							: msg
+					)
+				}))
+			} else if (emittedChars === 0) {
 				rollbackEmptyFollowUpPair()
 			}
 			setThreadRunState(targetQueueItemId, {
@@ -5199,7 +5352,16 @@ export function ByokHomeworkSolverDrawer({
 			setUiSessionState((prev) =>
 				prev.isDrawingOnCanvas ? { ...prev, isDrawingOnCanvas: false } : prev
 			)
-			if (emittedChars === 0 && !nativeCanvasToolExecuted) {
+			if (emittedChars === 0 && nativeCanvasToolExecuted) {
+				updateQueueItemById(targetQueueItemId, (curr) => ({
+					...curr,
+					followUpMessages: curr.followUpMessages.map((msg) =>
+						msg.id === assistantTurn.id
+							? { ...msg, content: lastCanvasToolSummary || t.byok.canvasActionMindmapUpdated }
+							: msg
+					)
+				}))
+			} else if (emittedChars === 0) {
 				rollbackEmptyFollowUpPair()
 			}
 			const failure = classifyByokProviderError(err, {
@@ -5228,6 +5390,9 @@ export function ByokHomeworkSolverDrawer({
 			inFlight.controller.abort()
 			inFlightControllersRef.current.delete(targetQueueItemId)
 			runGenerationSeqRef.current += 1
+			setUiSessionState((prev) =>
+				prev.isDrawingOnCanvas ? { ...prev, isDrawingOnCanvas: false } : prev
+			)
 			setThreadRunState(targetQueueItemId, {
 				phase: "idle",
 				runGeneration: runGenerationSeqRef.current,
@@ -5496,6 +5661,7 @@ export function ByokHomeworkSolverDrawer({
 						aria-label={t.byok.fileInputAriaLabel}
 						onChange={(e) => {
 							const file = e.target.files?.[0]
+							e.currentTarget.value = ""
 							if (file) {
 								void handleFileUpload(file)
 							}
@@ -5543,6 +5709,7 @@ export function ByokHomeworkSolverDrawer({
 								className="hidden"
 								onChange={(e) => {
 									const imgFile = e.target.files?.[0]
+									e.currentTarget.value = ""
 									if (imgFile) {
 										handleImageAttachmentUpload(imgFile)
 									}
@@ -6135,6 +6302,13 @@ export function ByokHomeworkSolverDrawer({
 			activeProvider={provider}
 			activeModel={selectedModel}
 			selectedProvider={uiSessionState.providerSettingsSelected}
+			selectedProviderModel={resolveSelectableByokModel(
+				uiSessionState.providerSettingsSelected,
+				stickyModelSelectionByProvider[uiSessionState.providerSettingsSelected]
+					?.model,
+				readCustomModelsFor(uiSessionState.providerSettingsSelected)
+			)}
+			bannerErrorMessage={uiSessionState.bannerErrorMessage}
 			onSelectProviderTab={(nextProv) => {
 				setCustomModelDraft("")
 				setUiSessionState((prev) => ({
@@ -6527,9 +6701,6 @@ export function ByokHomeworkSolverDrawer({
 						</div>
 		)
 
-		const isCompactTutorViewport =
-			typeof window !== "undefined" && window.innerWidth < 768
-
 		const tutorCenterCanvas = (
 			<div
 				data-slot="tutor-center-chat-canvas"
@@ -6540,7 +6711,7 @@ export function ByokHomeworkSolverDrawer({
 					className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-border bg-background px-3 py-1.5 sm:px-5"
 				>
 					<div className="flex min-w-0 flex-wrap items-center gap-2">
-						{isCompactTutorViewport ? (
+						<div className="md:hidden">
 							<UiDrawer.Root side="left">
 								<UiDrawer.Trigger
 									data-slot="tutor-mobile-sidebar-trigger"
@@ -6559,7 +6730,7 @@ export function ByokHomeworkSolverDrawer({
 									{tutorSidebarContent}
 								</UiDrawer.Content>
 							</UiDrawer.Root>
-						) : null}
+						</div>
 									<Badge
 										variant="secondary"
 										data-slot="tutor-active-subject-badge"
@@ -6727,35 +6898,26 @@ export function ByokHomeworkSolverDrawer({
 				data-slot="byok-tutor-page"
 				className="flex h-full w-full flex-1 overflow-hidden bg-background"
 			>
-				{isCompactTutorViewport ? (
-					<div
-						data-slot="tutor-two-pane-layout"
-						className="flex h-full min-w-0 w-full flex-1 flex-col overflow-hidden bg-background"
+				<ResizablePanelGroup
+					orientation="horizontal"
+					data-slot="tutor-two-pane-layout"
+					className="h-full w-full bg-background"
+				>
+					<ResizablePanel
+						defaultSize="280px"
+						minSize="220px"
+						maxSize="420px"
+						className="hidden h-full md:block"
 					>
+						{tutorSidebarContent}
+					</ResizablePanel>
+
+					<ResizableHandle withHandle className="hidden md:flex" />
+
+					<ResizablePanel minSize="50%" className="h-full">
 						{tutorCenterCanvas}
-					</div>
-				) : (
-					<ResizablePanelGroup
-						orientation="horizontal"
-						data-slot="tutor-two-pane-layout"
-						className="h-full w-full bg-background"
-					>
-						<ResizablePanel
-							defaultSize="280px"
-							minSize="220px"
-							maxSize="420px"
-							className="h-full"
-						>
-							{tutorSidebarContent}
-						</ResizablePanel>
-
-						<ResizableHandle withHandle />
-
-						<ResizablePanel minSize="50%" className="h-full">
-							{tutorCenterCanvas}
-						</ResizablePanel>
-					</ResizablePanelGroup>
-				)}
+					</ResizablePanel>
+				</ResizablePanelGroup>
 
 				{providerSettingsDialogNode}
 				<ConfirmAlertDialog

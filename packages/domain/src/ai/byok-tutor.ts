@@ -725,6 +725,14 @@ const extractMappedOrDirectIpv4 = (
 		ipv6[3] === 0 &&
 		ipv6[4] === 0 &&
 		ipv6[5] === 0
+	const isLocalNat64 =
+		ipv6[0] === 0x0064 &&
+		ipv6[1] === 0xff9b &&
+		ipv6[2] === 0x0001
+	const is6to4 = ipv6[0] === 0x2002
+	if (is6to4) {
+		return [(ipv6[1] >> 8) & 0xff, ipv6[1] & 0xff, (ipv6[2] >> 8) & 0xff, ipv6[2] & 0xff]
+	}
 	const isDeprecatedIpv4Compatible =
 		ipv6[0] === 0 &&
 		ipv6[1] === 0 &&
@@ -733,7 +741,13 @@ const extractMappedOrDirectIpv4 = (
 		ipv6[4] === 0 &&
 		ipv6[5] === 0 &&
 		!(ipv6[6] === 0 && (ipv6[7] === 0 || ipv6[7] === 1))
-	if (isIpv4Mapped || isIpv4Translated || isNat64 || isDeprecatedIpv4Compatible) {
+	if (
+		isIpv4Mapped ||
+		isIpv4Translated ||
+		isNat64 ||
+		isLocalNat64 ||
+		isDeprecatedIpv4Compatible
+	) {
 		return [(ipv6[6] >> 8) & 0xff, ipv6[6] & 0xff, (ipv6[7] >> 8) & 0xff, ipv6[7] & 0xff]
 	}
 	return null
@@ -754,6 +768,28 @@ const normalizeEndpointHostname = (hostname: string): string =>
 		.replace(/^\[|\]$/g, "")
 		.replace(/\.+$/, "")
 
+const isDirectOrMappedLoopbackIpv4 = (
+	cleanHost: string,
+	ipv6: readonly [number, number, number, number, number, number, number, number] | null
+): boolean => {
+	const direct = parseIpv4Octets(cleanHost)
+	if (direct !== null) {
+		return direct[0] === 127
+	}
+	if (
+		ipv6 !== null &&
+		ipv6[0] === 0 &&
+		ipv6[1] === 0 &&
+		ipv6[2] === 0 &&
+		ipv6[3] === 0 &&
+		ipv6[4] === 0 &&
+		ipv6[5] === 0xffff
+	) {
+		return ((ipv6[6] >> 8) & 0xff) === 127
+	}
+	return false
+}
+
 export const isLoopbackHostname = (hostname: string): boolean => {
 	const clean = normalizeEndpointHostname(hostname)
 	if (clean === "localhost" || clean.endsWith(".localhost")) {
@@ -773,8 +809,7 @@ export const isLoopbackHostname = (hostname: string): boolean => {
 	) {
 		return true
 	}
-	const ipv4 = extractMappedOrDirectIpv4(clean, ipv6)
-	return ipv4 !== null && ipv4[0] === 127
+	return isDirectOrMappedLoopbackIpv4(clean, ipv6)
 }
 
 const isBlockedEndpointHostname = (hostname: string): boolean => {
@@ -791,7 +826,11 @@ const isBlockedEndpointHostname = (hostname: string): boolean => {
 	const ipv6 = parseIpv6Hextets(clean)
 	const ipv4 = extractMappedOrDirectIpv4(clean, ipv6)
 	if (ipv4 !== null) {
-		if (ipv4[0] === 0 || (ipv4[0] === 169 && ipv4[1] === 254)) {
+		if (
+			ipv4[0] === 0 ||
+			(ipv4[0] === 169 && ipv4[1] === 254) ||
+			(ipv4[0] === 127 && !isDirectOrMappedLoopbackIpv4(clean, ipv6))
+		) {
 			return true
 		}
 		return false
@@ -2842,33 +2881,72 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 		signal: AbortSignal | undefined
 	): Promise<string> {
 		const endpoint = `${this.baseUrl}/messages`
-		const anthropicMessages = options.messages.map((msg, idx) => {
-			const images = extractImagePartsFromModelMessage(msg)
-			const finalText = appendJsonInstructionIfNeeded(
-				extractTextFromModelMessage(msg),
-				expectJson && msg.role === "user" && idx === lastMessageIdx
-			)
-			if (images.length === 0) {
-				return {
-					role: msg.role === "assistant" ? "assistant" : "user",
-					content: finalText
+		type AnthropicWireMessage = {
+			readonly role: "user" | "assistant"
+			readonly content: string | Array<Record<string, unknown>>
+		}
+		const coalesceAnthropicMessages = (
+			rawList: ReadonlyArray<AnthropicWireMessage>
+		): Array<AnthropicWireMessage> => {
+			const merged: Array<AnthropicWireMessage> = []
+			for (const entry of rawList) {
+				const prev = merged[merged.length - 1]
+				if (prev === undefined || prev.role !== entry.role) {
+					merged.push(entry)
+					continue
+				}
+				const toBlocks = (
+					content: string | Array<Record<string, unknown>>
+				): Array<Record<string, unknown>> =>
+					typeof content === "string"
+						? content.length > 0
+							? [{ type: "text", text: content }]
+							: []
+						: content
+				if (typeof prev.content === "string" && typeof entry.content === "string") {
+					merged[merged.length - 1] = {
+						role: prev.role,
+						content:
+							prev.content.length > 0 && entry.content.length > 0
+								? `${prev.content}\n\n${entry.content}`
+								: `${prev.content}${entry.content}`
+					}
+				} else {
+					merged[merged.length - 1] = {
+						role: prev.role,
+						content: [...toBlocks(prev.content), ...toBlocks(entry.content)]
+					}
 				}
 			}
-			return {
-				role: msg.role === "assistant" ? "assistant" : "user",
-				content: [
-					...images.map((img) => ({
-						type: "image",
-						source: {
-							type: "base64",
-							media_type: img.mimeType,
-							data: img.base64Data
-						}
-					})),
-					{ type: "text", text: finalText }
-				]
+			return merged
+		}
+
+		const rawAnthropicMessages: Array<AnthropicWireMessage> = options.messages.map(
+			(msg, idx) => {
+				const images = extractImagePartsFromModelMessage(msg)
+				const finalText = appendJsonInstructionIfNeeded(
+					extractTextFromModelMessage(msg),
+					expectJson && msg.role === "user" && idx === lastMessageIdx
+				)
+				const role = msg.role === "assistant" ? "assistant" : "user"
+				if (images.length === 0) {
+					return { role, content: finalText }
+				}
+				const blocks: Array<Record<string, unknown>> = images.map((img) => ({
+					type: "image",
+					source: {
+						type: "base64",
+						media_type: img.mimeType,
+						data: img.base64Data
+					}
+				}))
+				if (finalText.trim().length > 0) {
+					blocks.push({ type: "text", text: finalText })
+				}
+				return { role, content: blocks }
 			}
-		})
+		)
+		const anthropicMessages = coalesceAnthropicMessages(rawAnthropicMessages)
 
 		const payload = await this.postJsonWithSecretScrubbing<{
 			readonly content?: ReadonlyArray<{
@@ -2892,8 +2970,12 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 			},
 			signal
 		)
-		const text = payload.content?.find((block) => typeof block.text === "string")?.text
-		if (typeof text !== "string" || text.trim().length === 0) {
+		const text =
+			payload.content
+				?.filter((block) => typeof block.text === "string")
+				.map((block) => block.text ?? "")
+				.join("") ?? ""
+		if (text.trim().length === 0) {
 			throw new Error("Anthropic API returned an empty content block.")
 		}
 		return text
@@ -3331,25 +3413,62 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 					continue
 				}
 				if (images.length === 0) {
-					anthropicMessages.push({
-						role: msg.role === "assistant" ? "assistant" : "user",
-						content: finalText
-					})
+					const role = msg.role === "assistant" ? "assistant" : "user"
+					const prev = anthropicMessages[anthropicMessages.length - 1]
+					if (prev !== undefined && prev.role === role) {
+						if (typeof prev.content === "string") {
+							anthropicMessages[anthropicMessages.length - 1] = {
+								role,
+								content:
+									prev.content.length > 0 && finalText.length > 0
+										? `${prev.content}\n\n${finalText}`
+										: `${prev.content}${finalText}`
+							}
+						} else if (Array.isArray(prev.content) && finalText.trim().length > 0) {
+							anthropicMessages[anthropicMessages.length - 1] = {
+								role,
+								content: [...prev.content, { type: "text", text: finalText }]
+							}
+						}
+					} else {
+						anthropicMessages.push({
+							role,
+							content: finalText
+						})
+					}
 				} else {
-					anthropicMessages.push({
-						role: msg.role === "assistant" ? "assistant" : "user",
-						content: [
-							...images.map((img) => ({
-								type: "image",
-								source: {
-									type: "base64",
-									media_type: img.mimeType,
-									data: img.base64Data
-								}
-							})),
-							{ type: "text", text: finalText }
-						]
-					})
+					const role = msg.role === "assistant" ? "assistant" : "user"
+					const nextBlocks: Array<Record<string, unknown>> = images.map((img) => ({
+						type: "image",
+						source: {
+							type: "base64",
+							media_type: img.mimeType,
+							data: img.base64Data
+						}
+					}))
+					if (finalText.trim().length > 0) {
+						nextBlocks.push({ type: "text", text: finalText })
+					}
+					const prev = anthropicMessages[anthropicMessages.length - 1]
+					if (prev !== undefined && prev.role === role) {
+						const prevBlocks =
+							typeof prev.content === "string"
+								? prev.content.length > 0
+									? [{ type: "text", text: prev.content }]
+									: []
+								: Array.isArray(prev.content)
+									? prev.content
+									: []
+						anthropicMessages[anthropicMessages.length - 1] = {
+							role,
+							content: [...prevBlocks, ...nextBlocks]
+						}
+					} else {
+						anthropicMessages.push({
+							role,
+							content: nextBlocks
+						})
+					}
 				}
 			}
 
@@ -3661,7 +3780,7 @@ const extractDiscoveredModelSlugs = (
 	return slugs
 }
 
-const matchesDiscoveredModel = (
+export const matchesDiscoveredModel = (
 	provider: ByokProviderKind,
 	selectedModel: string,
 	discoveredModels: ReadonlyArray<string>
@@ -4216,26 +4335,23 @@ export const buildTutorFollowUpHistoryMessages = (
 
 	const trimmedStudentQuestion = input.studentQuestion.trim()
 	const firstFollowUp = input.followUpMessages[0]
+	const canFoldContextIntoFirstFollowUp =
+		input.breakdown === null && firstFollowUp?.role === "user"
 	const firstFollowUpDuplicatesQuestion =
-		input.breakdown === null &&
-		firstFollowUp?.role === "user" &&
+		canFoldContextIntoFirstFollowUp &&
 		firstFollowUp.content.trim() === trimmedStudentQuestion
 	const firstFollowUpMergesEmptyDraftContext =
-		input.breakdown === null &&
-		firstFollowUp?.role === "user" &&
-		trimmedStudentQuestion.length === 0 &&
-		hasRichContext
+		canFoldContextIntoFirstFollowUp && trimmedStudentQuestion.length === 0
+	const shouldFoldFirstFollowUp =
+		firstFollowUpDuplicatesQuestion || firstFollowUpMergesEmptyDraftContext
 
 	const skipAnchoredHead =
 		input.breakdown === null &&
-		(firstFollowUpDuplicatesQuestion ||
-			firstFollowUpMergesEmptyDraftContext ||
+		(shouldFoldFirstFollowUp ||
 			(trimmedStudentQuestion.length === 0 && !hasRichContext))
 
 	const effectiveFollowUps: ReadonlyArray<TutorFollowUpTurn> =
-		(firstFollowUpDuplicatesQuestion || firstFollowUpMergesEmptyDraftContext) &&
-		hasRichContext &&
-		firstFollowUp !== undefined
+		shouldFoldFirstFollowUp && hasRichContext
 			? [
 					{
 						...firstFollowUp,

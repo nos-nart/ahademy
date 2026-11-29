@@ -107,6 +107,8 @@ export interface TutorProviderSettingsDialogProps {
 	readonly activeProvider: ByokProviderKind
 	readonly activeModel: string
 	readonly selectedProvider: ByokProviderKind
+	readonly selectedProviderModel?: string | undefined
+	readonly bannerErrorMessage?: string | null | undefined
 	readonly onSelectProviderTab: (provider: ByokProviderKind) => void
 	readonly enabledProviders: Readonly<Record<ByokProviderKind, boolean>>
 	readonly onToggleProviderEnabled: (
@@ -161,6 +163,8 @@ export function TutorProviderSettingsDialog({
 	activeProvider,
 	activeModel,
 	selectedProvider,
+	selectedProviderModel,
+	bannerErrorMessage,
 	onSelectProviderTab,
 	enabledProviders,
 	onToggleProviderEnabled,
@@ -252,7 +256,7 @@ export function TutorProviderSettingsDialog({
 	const modelForProbeDisplay =
 		selectedProvider === activeProvider
 			? activeModel
-			: selectedCatalog.defaultModel
+			: (selectedProviderModel ?? selectedCatalog.defaultModel)
 	const probeBadge =
 		selectedProbe !== undefined
 			? formatConnectionProbeBadge(
@@ -513,16 +517,26 @@ export function TutorProviderSettingsDialog({
 								</Button>
 							</div>
 
-							{probeFailureMessage.length > 0 && (
+							{(probeFailureMessage.length > 0 ||
+								(bannerErrorMessage !== undefined &&
+									bannerErrorMessage !== null &&
+									bannerErrorMessage.trim().length > 0)) && (
 								<div
 									role="alert"
+									data-slot="provider-dialog-error-alert"
 									className="mt-3 flex items-start gap-2 rounded-sm border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
 								>
 									<AlertCircle
 										className="mt-0.5 size-3.5 shrink-0"
 										aria-hidden="true"
 									/>
-									<span>{probeFailureMessage}</span>
+									<span>
+										{bannerErrorMessage !== undefined &&
+										bannerErrorMessage !== null &&
+										bannerErrorMessage.trim().length > 0
+											? bannerErrorMessage
+											: probeFailureMessage}
+									</span>
 								</div>
 							)}
 						</div>

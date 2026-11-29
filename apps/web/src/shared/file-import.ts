@@ -22,6 +22,39 @@ export const readFileTextEffect = (
 		catch: (cause) => new BrowserFileReadError({ cause })
 	})
 
+export const readFileDataUrlEffect = (
+	file: File
+): Effect.Effect<string, BrowserFileReadError> =>
+	Effect.tryPromise({
+		try: (signal) =>
+			new Promise<string>((resolve, reject) => {
+				if (signal.aborted) {
+					reject(new DOMException("Aborted", "AbortError"))
+					return
+				}
+				const reader = new FileReader()
+				const onAbort = () => {
+					reader.abort()
+					reject(new DOMException("Aborted", "AbortError"))
+				}
+				signal.addEventListener("abort", onAbort, { once: true })
+				reader.onload = () => {
+					signal.removeEventListener("abort", onAbort)
+					resolve(typeof reader.result === "string" ? reader.result : "")
+				}
+				reader.onerror = () => {
+					signal.removeEventListener("abort", onAbort)
+					reject(reader.error ?? new Error("Failed to read file as data URL."))
+				}
+				reader.onabort = () => {
+					signal.removeEventListener("abort", onAbort)
+					reject(new DOMException("Aborted", "AbortError"))
+				}
+				reader.readAsDataURL(file)
+			}),
+		catch: (cause) => new BrowserFileReadError({ cause })
+	})
+
 export const runAbortableImportEffect = <A, E>(
 	effect: Effect.Effect<A, E>,
 	signal: AbortSignal,

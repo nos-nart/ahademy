@@ -4,7 +4,8 @@ import {
 	BYOK_PROVIDER_CATALOG,
 	BYOK_PROVIDER_IDS,
 	ByokProviderKind,
-	encodePersistedTutorThreadStore
+	encodePersistedTutorThreadStore,
+	validateByokProviderBaseUrl
 } from "../ai/byok-tutor"
 import { ProviderConfigService } from "../ai/provider-config-service"
 
@@ -123,8 +124,12 @@ export type ProviderConfigWriteOp = typeof ProviderConfigWriteOpSchema.Type
 
 const normalizeBaseUrl = (provider: ByokProviderKind, url: string): string => {
 	const trimmed = url.trim()
-	return trimmed.length > 0
-		? trimmed
+	if (trimmed.length === 0) {
+		return BYOK_PROVIDER_CATALOG[provider].defaultBaseUrl
+	}
+	const validation = validateByokProviderBaseUrl(provider, trimmed)
+	return validation.ok
+		? validation.baseUrl
 		: BYOK_PROVIDER_CATALOG[provider].defaultBaseUrl
 }
 
@@ -308,19 +313,14 @@ const startWriteOp = (
 })
 
 const clearPendingOpsForRefresh = (
-	root: ProviderConfigRootData
+	_root: ProviderConfigRootData
 ): {
 	readonly target: undefined
 	readonly update: ProviderConfigRootData
 } => ({
 	target: undefined,
 	update: {
-		apiKeys: root.apiKeys,
-		rememberKeyOnDevice: root.rememberKeyOnDevice,
-		customModels: root.customModels,
-		baseUrls: root.baseUrls,
-		enabledProviders: root.enabledProviders,
-		tutorThreadStoreEncoded: root.tutorThreadStoreEncoded,
+		...DEFAULT_PROVIDER_CONFIG_SNAPSHOT,
 		pendingOps: []
 	}
 })
