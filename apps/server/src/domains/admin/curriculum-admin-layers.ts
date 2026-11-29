@@ -18,7 +18,10 @@ import {
 	R2PackStorage
 } from "../storage/r2-pack-reader"
 import { type AdminSeedState, type AdminStore, DEFAULT_SERVER_ADMIN_ACTOR } from "./admin-store"
-import { makeInMemoryAdminStoreLayer } from "./in-memory-admin-store"
+import {
+	makeInMemoryAdminStoreLayer,
+	toConceptIndexRowPayload
+} from "./in-memory-admin-store"
 
 const encodeSeedConceptPack = Schema.encodeSync(Schema.fromJsonString(ConceptPack))
 
@@ -45,19 +48,10 @@ export const makeSharedCurriculumAndAdminStoreLayers = (
 				seed.indexRepo ??
 				makeInMemoryCurriculumIndexRepository({
 					concepts: initialPacks.map((pack) => ({
-						conceptId: pack.conceptId,
-						stage: pack.stage,
-						gradeOrTrack: pack.gradeOrTrack,
-						subject: pack.subject,
-						topicSlug: pack.topicSlug,
-						title: pack.title,
-						phenomenonQuestion: pack.realWorldHook.phenomenonQuestion,
-						realWorldMarkdown: pack.realWorldHook.explanationMarkdown,
-						analogyTitle: pack.analogyBlock.title,
-						analogyMarkdown: pack.analogyBlock.bodyMarkdown,
-						articleMarkdown: pack.realWorldHook.articleMarkdown ?? "",
-						r2Key: r2KeyForConceptPack(pack.conceptId, pack.version),
-						version: pack.version,
+						...toConceptIndexRowPayload(
+							pack,
+							r2KeyForConceptPack(pack.conceptId, pack.version)
+						),
 						updatedAt: new Date("2026-11-05T00:00:00.000Z")
 					}))
 				})

@@ -214,4 +214,40 @@ describe("CommunityStore and CommunityRpcHandlersLive", () => {
 			expect(second.helpfulCount).toBe(1)
 		})
 	)
+
+	it.effect(
+		"avoids seeded thread ID collisions and clamps top explainers leaderboard limit",
+		() =>
+			Effect.gen(function*() {
+				const student = UserId.makeUnsafe("student-seed-collision")
+				const layer = makeInMemoryCommunityStoreLayer({
+					threads: [
+						{
+							threadId: ThreadId.makeUnsafe("thread-1"),
+							authorId: student,
+							category: "general",
+							title: "Seeded thread",
+							bodyMarkdown: "Original seeded body",
+							replyCount: 0,
+							isHidden: false,
+							createdAtEpochMs: 1_700_000_000_000
+						}
+					]
+				})
+				const store = yield* CommunityStore.pipe(Effect.provide(layer))
+				const created = yield* store.createThread({
+					authorId: student,
+					category: "general",
+					title: "Second thread",
+					bodyMarkdown: "New body",
+					createdAtEpochMs: 1_700_000_001_000
+				})
+				expect(created.threadId).not.toBe("thread-1")
+				const listed = yield* store.listThreads()
+				expect(listed).toHaveLength(2)
+
+				const negativeLimit = yield* store.getTopExplainersLeaderboard(-5)
+				expect(negativeLimit).toEqual([])
+			})
+	)
 })

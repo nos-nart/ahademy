@@ -39,7 +39,21 @@ export const makeInMemoryCommunityStoreLayer = (
 		const voteCompositeKeys = new Set<string>()
 		const lessonHelpfulCounts = new Map<string, number>()
 		const lessonFeedbackByConcept = new Map<ConceptId, Array<LessonFeedbackRecord>>()
-		let nextSeq = 1
+		let maxSeededSeq = 0
+		for (const rawId of [
+			...threadsById.keys(),
+			...repliesById.keys(),
+			...analogiesById.keys()
+		]) {
+			const match = /^(?:thread|reply|analogy|lf)-(\d+)$/.exec(rawId)
+			if (match !== null) {
+				const parsed = Number.parseInt(match[1] ?? "0", 10)
+				if (Number.isFinite(parsed) && parsed > maxSeededSeq) {
+					maxSeededSeq = parsed
+				}
+			}
+		}
+		let nextSeq = maxSeededSeq + 1
 
 		const ensureNotBanned = Effect.fnUntraced(function*(userId: UserId) {
 			const user = usersById.get(userId)
@@ -281,7 +295,11 @@ export const makeInMemoryCommunityStoreLayer = (
 						)
 					})
 
-					return sorted.slice(0, limit).map(([userId, stats], idx) => ({
+					const safeLimit = Number.isFinite(limit)
+						? Math.max(0, Math.min(100, Math.trunc(limit)))
+						: 20
+
+					return sorted.slice(0, safeLimit).map(([userId, stats], idx) => ({
 						rank: idx + 1,
 						userId,
 						totalHelpfulVotes: stats.totalHelpfulVotes,

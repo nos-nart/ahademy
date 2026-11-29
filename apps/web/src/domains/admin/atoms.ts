@@ -10,7 +10,7 @@ import {
 	communityStateAtom,
 	EMPTY_COMMUNITY_VIEW_DATA,
 	type ModerationUserAccountEntry,
-	saveCommunityStateToStorage
+	persistCommunityState
 } from "../community/atoms"
 import { updateStudentLearningLoopAtom } from "../progress/atoms"
 
@@ -33,17 +33,14 @@ export function toggleCommunityThreadHiddenInAtoms(
 		bodyMarkdown: existingThread?.bodyMarkdown ?? "Nội dung thảo luận.",
 		isHidden: nextHidden
 	})
-	registry.set(
-		communityStateAtom,
-		AsyncResult.success({
-			...current,
-			threads: current.threads.map((item) =>
-				item.thread.threadId === threadId
-					? { ...item, thread: { ...item.thread, isHidden: nextHidden } }
-					: item
-			)
-		})
-	)
+	persistCommunityState(registry, {
+		...current,
+		threads: current.threads.map((item) =>
+			item.thread.threadId === threadId
+				? { ...item, thread: { ...item.thread, isHidden: nextHidden } }
+				: item
+		)
+	})
 }
 
 export function banUserAccountInAtoms(
@@ -96,14 +93,11 @@ export function banUserAccountInAtoms(
 			)
 		: current.threads
 
-	registry.set(
-		communityStateAtom,
-		AsyncResult.success({
-			...current,
-			threads: nextThreads,
-			moderationUsers: nextUsers
-		})
-	)
+	persistCommunityState(registry, {
+		...current,
+		threads: nextThreads,
+		moderationUsers: nextUsers
+	})
 }
 
 export function unbanUserAccountInAtoms(
@@ -118,22 +112,19 @@ export function unbanUserAccountInAtoms(
 		registry.get(communityStateAtom),
 		() => EMPTY_COMMUNITY_VIEW_DATA
 	)
-	registry.set(
-		communityStateAtom,
-		AsyncResult.success({
-			...current,
-			moderationUsers: current.moderationUsers.map((u) =>
-				u.userId === userId
-					? {
-							userId: u.userId,
-							displayName: u.displayName,
-							email: u.email,
-							isBanned: false
-						}
-					: u
-			)
-		})
-	)
+	persistCommunityState(registry, {
+		...current,
+		moderationUsers: current.moderationUsers.map((u) =>
+			u.userId === userId
+				? {
+						userId: u.userId,
+						displayName: u.displayName,
+						email: u.email,
+						isBanned: false
+					}
+				: u
+		)
+	})
 }
 
 export function reviewTeacherVerificationInAtoms(
@@ -160,25 +151,25 @@ export function reviewTeacherVerificationInAtoms(
 		() => EMPTY_COMMUNITY_VIEW_DATA
 	)
 	const existingRequests = currentCommunity.teacherVerificationRequests ?? []
-	const nextRequests = existingRequests.map((item) =>
-		item.userId === input.targetUserId
-			? {
-					...item,
-					status: input.decision,
-					reviewedByAdminId: actorUserId,
-					reviewedAtEpochMs,
-					...(input.reviewNote !== undefined
-						? { reviewNote: input.reviewNote }
-						: {})
-				}
-			: item
-	)
-	const nextCommunity = {
+	const nextRequests = existingRequests.map((item) => {
+		if (item.userId !== input.targetUserId) {
+			return item
+		}
+		const { reviewNote: _prevReviewNote, ...restItem } = item
+		return {
+			...restItem,
+			status: input.decision,
+			reviewedByAdminId: actorUserId,
+			reviewedAtEpochMs,
+			...(input.reviewNote !== undefined
+				? { reviewNote: input.reviewNote }
+				: {})
+		}
+	})
+	persistCommunityState(registry, {
 		...currentCommunity,
 		teacherVerificationRequests: nextRequests
-	}
-	saveCommunityStateToStorage(nextCommunity)
-	registry.set(communityStateAtom, AsyncResult.success(nextCommunity))
+	})
 
 	updateStudentLearningLoopAtom(registry, (current) => {
 		const prevProfile =
@@ -186,7 +177,12 @@ export function reviewTeacherVerificationInAtoms(
 		if (prevProfile.userId !== input.targetUserId) {
 			return current
 		}
-		const { rejectionReason: _prevRejectionReason, ...restProfile } = prevProfile
+		const {
+			rejectionReason: _prevRejectionReason,
+			verifiedByAdminId: _prevVerifiedBy,
+			verifiedAtEpochMs: _prevVerifiedAt,
+			...restProfile
+		} = prevProfile
 		const nextAccountRole =
 			input.decision === "verified" && prevProfile.accountRole !== "admin"
 				? ("teacher" as const)
@@ -197,8 +193,12 @@ export function reviewTeacherVerificationInAtoms(
 				...restProfile,
 				accountRole: nextAccountRole,
 				teacherVerificationStatus: input.decision,
-				verifiedByAdminId: actorUserId,
-				verifiedAtEpochMs: reviewedAtEpochMs,
+				...(input.decision === "verified"
+					? {
+							verifiedByAdminId: actorUserId,
+							verifiedAtEpochMs: reviewedAtEpochMs
+						}
+					: {}),
 				...(input.decision === "rejected" && input.reviewNote !== undefined
 					? { rejectionReason: input.reviewNote }
 					: {})

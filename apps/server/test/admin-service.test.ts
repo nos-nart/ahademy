@@ -333,4 +333,53 @@ describe("AdminStore and moderation workflow", () => {
 				expect(approved.reviewNote).toContain(".edu.vn")
 			}).pipe(Effect.provide(makeTestLayer()))
 	)
+
+	it.effect(
+		"strips expired banExpires when re-banning a user so subsequent actions remain blocked",
+		() =>
+			Effect.gen(function*() {
+				const store = yield* AdminStore
+				const targetId = UserId.make("user-expired-ban")
+				yield* store.banUserAccount({
+					actorUserId: adminUserId,
+					targetUserId: targetId,
+					banReason: "Repeated policy violation",
+					hideUserContributions: false
+				})
+				const bannedErr = yield* store
+					.requestTeacherVerification({
+						userId: targetId,
+						displayName: "Test User",
+						email: "expired@ahademy.vn",
+						schoolName: "THPT Test",
+						focusSubjects: ["physics"],
+						credentialNote: "Verification credential",
+						submittedAtEpochMs: 1_700_000_200_000
+					})
+					.pipe(Effect.flip)
+				expect(bannedErr._tag).toBe("UserBannedError")
+			}).pipe(
+				Effect.provide(
+					makeInMemoryAdminStoreLayer({
+						users: [
+							{
+								id: adminUserId,
+								email: "admin@ahademy.vn",
+								name: "Ahademy Admin",
+								role: "admin",
+								banned: false
+							},
+							{
+								id: UserId.make("user-expired-ban"),
+								email: "expired@ahademy.vn",
+								name: "Expired Ban User",
+								role: "user",
+								banned: true,
+								banExpires: new Date("2020-01-01T00:00:00.000Z")
+							}
+						]
+					})
+				)
+			)
+	)
 })

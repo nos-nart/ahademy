@@ -130,17 +130,8 @@ export function CommunityForum({
 	}
 
 	const resolveAuthorIdentityLabel = (authorId: string): string => {
-		if (
-			authorId === activeProfile.userId ||
-			authorId === "guest" ||
-			authorId === "guest-student"
-		) {
+		if (!isGuest && authorId === activeProfile.userId) {
 			return activeIdentityLabel
-		}
-		if (authorId.includes("teacher")) {
-			return locale === "en"
-				? "✓ Verified STEM Teacher"
-				: "✓ Giáo viên STEM Xác thực"
 		}
 		return t.community.memberDefaultBadge
 	}
@@ -186,7 +177,7 @@ export function CommunityForum({
 						{t.community.subheading}
 					</p>
 				</div>
-				{isGuest && !defaultQuestionModalOpen && onRequireLogin !== undefined ? (
+				{isGuest && !defaultQuestionModalOpen ? (
 					<div
 						data-slot="community-guest-login-banner"
 						className="flex flex-wrap items-center gap-2"
@@ -196,16 +187,18 @@ export function CommunityForum({
 								? "Read-only Guest Mode"
 								: "Chế độ Khách (Chỉ đọc)"}
 						</Badge>
-						<Button
-							type="button"
-							size="sm"
-							data-slot="open-post-question-modal"
-							onClick={onRequireLogin}
-						>
-							{locale === "en"
-								? "Sign in to Ask Question"
-								: "Đăng nhập để đặt câu hỏi"}
-						</Button>
+						{onRequireLogin !== undefined ? (
+							<Button
+								type="button"
+								size="sm"
+								data-slot="open-post-question-modal"
+								onClick={onRequireLogin}
+							>
+								{locale === "en"
+									? "Sign in to Ask Question"
+									: "Đăng nhập để đặt câu hỏi"}
+							</Button>
+						) : null}
 					</div>
 				) : (
 					<Dialog

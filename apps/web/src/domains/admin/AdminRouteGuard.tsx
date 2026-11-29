@@ -12,7 +12,7 @@ import {
 	CardHeader,
 	CardTitle
 } from "@ahademy/ui"
-import { type AhademyLocale, useI18n } from "../../i18n"
+import { type AhademyLocale, MESSAGES } from "../../i18n"
 
 export {
 	type AdminGuardActor,
@@ -29,7 +29,7 @@ export function AdminAccessDeniedView({
 	readonly locale: AhademyLocale
 	readonly onBackToStudent: () => void
 }) {
-	const { t } = useI18n()
+	const t = MESSAGES[locale]
 	return (
 		<main
 			aria-label={

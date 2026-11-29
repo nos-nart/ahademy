@@ -85,7 +85,7 @@ export const parsePromoteAdminArgs = (
 }
 
 export const PROMOTE_USER_ROLE_SQL =
-	"UPDATE users SET role = $1, updated_at = NOW() WHERE LOWER(email) = LOWER($2) OR LOWER(COALESCE(normalized_email, '')) = LOWER($2) RETURNING id, email, name, role"
+	"UPDATE users SET role = $1, updated_at = NOW() WHERE LOWER(email) = LOWER($2) OR (normalized_email IS NOT NULL AND LOWER(normalized_email) = LOWER($2)) RETURNING id, email, name, role"
 
 export interface SqlRoleUpdateExecutor {
 	readonly query: (
@@ -102,6 +102,14 @@ export const setUserRoleByEmail = Effect.fn(
 	targetRole: UserRoleTarget,
 	executor?: SqlRoleUpdateExecutor | undefined
 ) {
+	const normalizedEmail = email.trim().toLowerCase()
+	if (normalizedEmail.length === 0 || !normalizedEmail.includes("@")) {
+		return yield* new PromoteAdminError({
+			reason: "MISSING_EMAIL",
+			message:
+				"Provide a valid user email, for example: pnpm db:promote-admin student@ahademy.vn"
+		})
+	}
 	return yield* Effect.scoped(
 		Effect.gen(function*() {
 			const activeExecutor: SqlRoleUpdateExecutor =
@@ -110,14 +118,17 @@ export const setUserRoleByEmail = Effect.fn(
 					: yield* Effect.acquireRelease(
 							Effect.sync(() => new Pool({ connectionString: databaseUrl })),
 							(activePool) =>
-								Effect.promise(() => activePool.end()).pipe(Effect.ignore)
+								Effect.tryPromise({
+									try: () => activePool.end(),
+									catch: () => undefined
+								}).pipe(Effect.ignore)
 						)
 
 			const queryResult = yield* Effect.tryPromise({
 				try: () =>
 					activeExecutor.query(PROMOTE_USER_ROLE_SQL, [
 						targetRole,
-						email.trim().toLowerCase()
+						normalizedEmail
 					]),
 				catch: (cause) =>
 					new PromoteAdminError({

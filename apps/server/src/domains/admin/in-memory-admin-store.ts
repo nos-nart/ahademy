@@ -24,6 +24,45 @@ import { toConceptSummary } from "../curriculum/curriculum-store"
 import { type AdminSeedState, AdminStore } from "./admin-store"
 import { CurrentAuthActor } from "./current-auth-actor"
 
+export function toConceptIndexRowPayload(
+	pack: ConceptPack,
+	r2Key: string
+) {
+	return {
+		conceptId: pack.conceptId,
+		stage: pack.stage,
+		gradeOrTrack: pack.gradeOrTrack,
+		subject: pack.subject,
+		topicSlug: pack.topicSlug,
+		title: pack.title,
+		phenomenonQuestion: pack.realWorldHook.phenomenonQuestion,
+		realWorldMarkdown: pack.realWorldHook.explanationMarkdown,
+		analogyTitle: pack.analogyBlock.title,
+		analogyMarkdown: pack.analogyBlock.bodyMarkdown,
+		articleMarkdown: pack.realWorldHook.articleMarkdown ?? "",
+		...(pack.status !== undefined ? { status: pack.status } : {}),
+		...(pack.locale !== undefined ? { locale: pack.locale } : {}),
+		...(pack.chapterSlug !== undefined
+			? { chapterSlug: pack.chapterSlug }
+			: {}),
+		...(pack.chapterOrder !== undefined
+			? { chapterOrder: pack.chapterOrder }
+			: {}),
+		...(pack.lessonOrder !== undefined
+			? { lessonOrder: pack.lessonOrder }
+			: {}),
+		...(pack.curriculumStream !== undefined
+			? { curriculumStream: pack.curriculumStream }
+			: {}),
+		...(pack.track !== undefined ? { track: pack.track } : {}),
+		...(pack.publishedAtMs !== undefined
+			? { publishedAt: new Date(pack.publishedAtMs) }
+			: {}),
+		r2Key,
+		version: pack.version
+	}
+}
+
 export const makeInMemoryAdminStoreLayer = (
 	seed: AdminSeedState = {}
 ): Layer.Layer<AdminStore> =>
@@ -73,49 +112,22 @@ export const makeInMemoryAdminStoreLayer = (
 			) {
 				yield* verifyAdmin(actorUserId)
 				yield* validateConceptPackDeep(pack)
-				packsById.set(pack.conceptId, pack)
-				const buildIndexPayload = (r2Key: string) => ({
-					conceptId: pack.conceptId,
-					stage: pack.stage,
-					gradeOrTrack: pack.gradeOrTrack,
-					subject: pack.subject,
-					topicSlug: pack.topicSlug,
-					title: pack.title,
-					phenomenonQuestion: pack.realWorldHook.phenomenonQuestion,
-					realWorldMarkdown: pack.realWorldHook.explanationMarkdown,
-					analogyTitle: pack.analogyBlock.title,
-					analogyMarkdown: pack.analogyBlock.bodyMarkdown,
-					articleMarkdown: pack.realWorldHook.articleMarkdown ?? "",
-					...(pack.status !== undefined ? { status: pack.status } : {}),
-					...(pack.locale !== undefined ? { locale: pack.locale } : {}),
-					...(pack.chapterSlug !== undefined
-						? { chapterSlug: pack.chapterSlug }
-						: {}),
-					...(pack.chapterOrder !== undefined
-						? { chapterOrder: pack.chapterOrder }
-						: {}),
-					...(pack.lessonOrder !== undefined
-						? { lessonOrder: pack.lessonOrder }
-						: {}),
-					...(pack.curriculumStream !== undefined
-						? { curriculumStream: pack.curriculumStream }
-						: {}),
-					...(pack.track !== undefined ? { track: pack.track } : {}),
-					r2Key,
-					version: pack.version
-				})
 				if (seed.r2Reader !== undefined) {
 					const r2Key = yield* seed.r2Reader.writeConceptPack(pack)
 					if (seed.indexRepo !== undefined) {
-						yield* seed.indexRepo.upsertConceptIndexRow(buildIndexPayload(r2Key))
+						yield* seed.indexRepo.upsertConceptIndexRow(
+							toConceptIndexRowPayload(pack, r2Key)
+						)
 					}
 				} else if (seed.indexRepo !== undefined) {
 					yield* seed.indexRepo.upsertConceptIndexRow(
-						buildIndexPayload(
+						toConceptIndexRowPayload(
+							pack,
 							r2KeyForConceptPack(pack.conceptId, pack.version)
 						)
 					)
 				}
+				packsById.set(pack.conceptId, pack)
 				return toConceptSummary(pack)
 			}),
 			deleteConceptPack: Effect.fn("AdminStore.deleteConceptPack")(function*(
@@ -127,47 +139,43 @@ export const makeInMemoryAdminStoreLayer = (
 					(item) => item.conceptId === conceptId
 				)
 				if (seedPack !== undefined) {
-					packsById.set(conceptId, seedPack)
 					if (seed.r2Reader !== undefined) {
 						const r2Key = yield* seed.r2Reader.writeConceptPack(seedPack)
 						if (seed.indexRepo !== undefined) {
-							yield* seed.indexRepo.upsertConceptIndexRow({
-								conceptId: seedPack.conceptId,
-								stage: seedPack.stage,
-								gradeOrTrack: seedPack.gradeOrTrack,
-								subject: seedPack.subject,
-								topicSlug: seedPack.topicSlug,
-								title: seedPack.title,
-								phenomenonQuestion: seedPack.realWorldHook.phenomenonQuestion,
-								realWorldMarkdown: seedPack.realWorldHook.explanationMarkdown,
-								analogyTitle: seedPack.analogyBlock.title,
-								analogyMarkdown: seedPack.analogyBlock.bodyMarkdown,
-								articleMarkdown: seedPack.realWorldHook.articleMarkdown ?? "",
-								r2Key,
-								version: seedPack.version
-							})
+							yield* seed.indexRepo.upsertConceptIndexRow(
+								toConceptIndexRowPayload(seedPack, r2Key)
+							)
 						}
+					} else if (seed.indexRepo !== undefined) {
+						yield* seed.indexRepo.upsertConceptIndexRow(
+							toConceptIndexRowPayload(
+								seedPack,
+								r2KeyForConceptPack(seedPack.conceptId, seedPack.version)
+							)
+						)
 					}
+					packsById.set(conceptId, seedPack)
 					return {
 						conceptId,
 						deleted: true
 					}
 				}
 
-				const existedInMap = packsById.delete(conceptId)
-				let existedInIndex = false
-				if (seed.indexRepo !== undefined) {
-					const existingRow =
-						yield* seed.indexRepo.getConceptIndexRow(conceptId)
-					if (existingRow !== undefined && seed.r2Reader !== undefined) {
-						yield* seed.r2Reader.deleteConceptPack(
-							conceptId,
-							existingRow.version
-						)
-					}
-					existedInIndex =
-						yield* seed.indexRepo.deleteConceptIndexRow(conceptId)
+				const existingPackInMap = packsById.get(conceptId)
+				const existingRow =
+					seed.indexRepo !== undefined
+						? yield* seed.indexRepo.getConceptIndexRow(conceptId)
+						: undefined
+				const versionToDelete =
+					existingRow?.version ?? existingPackInMap?.version
+				if (seed.r2Reader !== undefined && versionToDelete !== undefined) {
+					yield* seed.r2Reader.deleteConceptPack(conceptId, versionToDelete)
 				}
+				const existedInIndex =
+					seed.indexRepo !== undefined
+						? yield* seed.indexRepo.deleteConceptIndexRow(conceptId)
+						: false
+				const existedInMap = packsById.delete(conceptId)
 				return {
 					conceptId,
 					deleted: existedInMap || existedInIndex
@@ -292,8 +300,9 @@ export const makeInMemoryAdminStoreLayer = (
 			banUserAccount: Effect.fn("AdminStore.banUserAccount")(function*(input) {
 				yield* verifyAdmin(input.actorUserId)
 				const target = usersById.get(input.targetUserId)
+				const { banExpires: _omittedBanExpires, ...restTarget } = target ?? {}
 				usersById.set(input.targetUserId, {
-					...target,
+					...restTarget,
 					id: input.targetUserId,
 					email: target?.email ?? `${input.targetUserId}@ahademy.local`,
 					role: target?.role ?? "user",
@@ -321,7 +330,11 @@ export const makeInMemoryAdminStoreLayer = (
 			) {
 				yield* verifyAdmin(input.actorUserId)
 				const target = usersById.get(input.targetUserId)
-				const { banReason: _omittedBanReason, ...restTarget } = target ?? {}
+				const {
+					banReason: _omittedBanReason,
+					banExpires: _omittedBanExpires,
+					...restTarget
+				} = target ?? {}
 				usersById.set(input.targetUserId, {
 					...restTarget,
 					id: input.targetUserId,

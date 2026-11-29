@@ -56,8 +56,20 @@ describe("parsePromoteAdminArgs", () => {
 		() =>
 			Effect.gen(function*() {
 				expect(PROMOTE_USER_ROLE_SQL).toContain(
-					"WHERE LOWER(email) = LOWER($2) OR LOWER(COALESCE(normalized_email, '')) = LOWER($2)"
+					"WHERE LOWER(email) = LOWER($2) OR (normalized_email IS NOT NULL AND LOWER(normalized_email) = LOWER($2))"
 				)
+
+				let calledForBlankEmail = false
+				const blankEmailError = yield* Effect.flip(
+					setUserRoleByEmail("postgresql://unused/ahademy", "   ", "admin", {
+						query: async () => {
+							calledForBlankEmail = true
+							return { rows: [] }
+						}
+					})
+				)
+				expect(blankEmailError.reason).toBe("MISSING_EMAIL")
+				expect(calledForBlankEmail).toBe(false)
 
 				const capturedCalls: Array<{
 					readonly sql: string

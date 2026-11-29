@@ -17,7 +17,10 @@ import {
 import { useAtomValue } from "@effect/atom-react"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
-import { storageServiceImplementation } from "../../shared/storage-service-live"
+import {
+	registerUserSessionResetHook,
+	storageServiceImplementation
+} from "../../shared/storage-service-live"
 import {
 	loadStudentProgressFromStorage,
 	studentProgressAtom,
@@ -50,7 +53,11 @@ export interface CommunityViewData {
 		| Readonly<
 				Record<
 					string,
-					{ readonly helpfulCount: number; readonly unhelpfulCount: number }
+					{
+						readonly helpfulCount: number
+						readonly unhelpfulCount: number
+						readonly userVote?: "helpful" | "unhelpful" | undefined
+					}
 				>
 		  >
 		| undefined
@@ -422,9 +429,27 @@ export const EMPTY_LESSON_FOOTER_UI_STATE = {
 	submitted: false
 }
 
-export const lessonFooterUiAtomFamily = Atom.family((_resetKey: string) =>
-	Atom.make(EMPTY_LESSON_FOOTER_UI_STATE)
-)
+const trackedLessonFooterKeys = new Set<string>()
+
+export const lessonFooterUiAtomFamily = Atom.family((resetKey: string) => {
+	trackedLessonFooterKeys.add(resetKey)
+	return Atom.make(EMPTY_LESSON_FOOTER_UI_STATE)
+})
+
+registerUserSessionResetHook((registry) => {
+	for (const key of trackedLessonFooterKeys) {
+		registry.set(lessonFooterUiAtomFamily(key), EMPTY_LESSON_FOOTER_UI_STATE)
+	}
+	trackedLessonFooterKeys.clear()
+})
+
+export function persistCommunityState(
+	registry: AtomRegistry.AtomRegistry,
+	nextState: CommunityViewData
+): void {
+	saveCommunityStateToStorage(nextState)
+	registry.set(communityStateAtom, AsyncResult.success(nextState))
+}
 
 export function submitLessonFeedbackInAtoms(
 	registry: AtomRegistry.AtomRegistry,
@@ -441,42 +466,58 @@ export function submitLessonFeedbackInAtoms(
 	)
 	const existingVotes = current.votedHelpfulKeys ?? []
 	const helpfulVoteKey = `concept_lesson:${input.conceptId}`
-	if (input.isHelpful && existingVotes.includes(helpfulVoteKey)) {
+	const hadHelpfulVote = existingVotes.includes(helpfulVoteKey)
+	if (input.isHelpful && hadHelpfulVote) {
 		return
 	}
 	const prevFeedback = current.lessonFeedbackByConceptId?.[input.conceptId] ?? {
 		helpfulCount: current.lessonHelpfulCountsById?.[input.conceptId] ?? 0,
-		unhelpfulCount: 0
+		unhelpfulCount: 0,
+		userVote: undefined
 	}
+	const toggledFromHelpfulFeedback =
+		!input.isHelpful && prevFeedback.userVote === "helpful"
 	const prevHelpfulCounts = current.lessonHelpfulCountsById ?? {}
+	const prevHelpfulForConcept = prevHelpfulCounts[input.conceptId] ?? 0
 	const nextHelpfulCount = input.isHelpful
 		? prevFeedback.helpfulCount + 1
-		: prevFeedback.helpfulCount
+		: toggledFromHelpfulFeedback
+			? Math.max(0, prevFeedback.helpfulCount - 1)
+			: prevFeedback.helpfulCount
 	const nextUnhelpfulCount = input.isHelpful
 		? prevFeedback.unhelpfulCount
 		: prevFeedback.unhelpfulCount + 1
+	const nextVotedHelpfulKeys = input.isHelpful
+		? [...existingVotes, helpfulVoteKey]
+		: toggledFromHelpfulFeedback
+			? existingVotes.filter((k) => k !== helpfulVoteKey)
+			: existingVotes
+	const nextLessonHelpfulCountsById = input.isHelpful
+		? {
+				...prevHelpfulCounts,
+				[input.conceptId]: prevHelpfulForConcept + 1
+			}
+		: toggledFromHelpfulFeedback
+			? {
+					...prevHelpfulCounts,
+					[input.conceptId]: Math.max(0, prevHelpfulForConcept - 1)
+				}
+			: prevHelpfulCounts
 
 	const nextState: CommunityViewData = {
 		...current,
-		...(input.isHelpful
-			? {
-					votedHelpfulKeys: [...existingVotes, helpfulVoteKey],
-					lessonHelpfulCountsById: {
-						...prevHelpfulCounts,
-						[input.conceptId]: (prevHelpfulCounts[input.conceptId] ?? 0) + 1
-					}
-				}
-			: {}),
+		votedHelpfulKeys: nextVotedHelpfulKeys,
+		lessonHelpfulCountsById: nextLessonHelpfulCountsById,
 		lessonFeedbackByConceptId: {
 			...(current.lessonFeedbackByConceptId ?? {}),
 			[input.conceptId]: {
 				helpfulCount: nextHelpfulCount,
-				unhelpfulCount: nextUnhelpfulCount
+				unhelpfulCount: nextUnhelpfulCount,
+				userVote: input.isHelpful ? "helpful" : "unhelpful"
 			}
 		}
 	}
-	saveCommunityStateToStorage(nextState)
-	registry.set(communityStateAtom, AsyncResult.success(nextState))
+	persistCommunityState(registry, nextState)
 	dispatchAhademyRpc("SubmitLessonFeedback", {
 		conceptId: input.conceptId,
 		isHelpful: input.isHelpful,

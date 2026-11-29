@@ -236,6 +236,32 @@ function stripOuterMathDelimiters(raw: string): string {
 	return trimmed
 }
 
+function allocateNextNumericSuffix(
+	existingIds: ReadonlyArray<string>,
+	pattern: RegExp
+): number {
+	let maxNum = 0
+	for (const id of existingIds) {
+		const match = pattern.exec(id)
+		if (match !== null) {
+			const parsed = Number.parseInt(match[1] ?? "0", 10)
+			if (Number.isFinite(parsed) && parsed > maxNum) {
+				maxNum = parsed
+			}
+		}
+	}
+	return maxNum + 1
+}
+
+function sanitizeConceptSlugId(raw: string): ConceptId {
+	const cleaned = raw
+		.trim()
+		.replace(/[^A-Za-z0-9_-]/g, "-")
+		.replace(/^[^A-Za-z0-9]+/, "")
+		.slice(0, 128)
+	return ConceptId.makeUnsafe(cleaned.length > 0 ? cleaned : "custom-topic")
+}
+
 export interface AdminLessonBuilderProps {
 	readonly packs: ReadonlyArray<ConceptPack>
 	readonly isLoading?: boolean | undefined
@@ -288,8 +314,12 @@ export function AdminLessonBuilder({
 			: packs.filter((p) => p.subject === subjectFilter)
 
 	const problemTypes: ReadonlyArray<ProblemType> = draftPack.problemTypes ?? []
+	const safeSelectedTypeIdx =
+		problemTypes.length === 0
+			? 0
+			: Math.min(Math.max(0, selectedTypeIdx), problemTypes.length - 1)
 	const activeProblemType: ProblemType | undefined =
-		problemTypes[selectedTypeIdx] ?? problemTypes[0]
+		problemTypes[safeSelectedTypeIdx]
 
 	const selectPackToEdit = (pack: ConceptPack) => {
 		setDraftPack(pack)
@@ -335,11 +365,16 @@ export function AdminLessonBuilder({
 			message:
 				nextStatus === "draft"
 					? `Đã lưu bản nháp chuyên đề "${candidatePack.title}" (${candidatePack.conceptId}).`
-					: `Đã xuất bản chuyên đề "${candidatePack.title}" (${candidatePack.conceptId}) qua UpsertConceptPackRpc.`
+					: nextStatus === "archived"
+						? t.admin.lessonArchivedBannerFormat(
+								candidatePack.title,
+								candidatePack.conceptId
+							)
+						: `Đã xuất bản chuyên đề "${candidatePack.title}" (${candidatePack.conceptId}) qua UpsertConceptPackRpc.`
 		})
 	}
 
-	const handleSaveDraft = () => savePackWithStatus("published")
+	const handlePublishPack = () => savePackWithStatus("published")
 
 	const handleImportJson = () => {
 		const decoded = decodeConceptPackJson(jsonInputText)
@@ -362,6 +397,7 @@ export function AdminLessonBuilder({
 			return
 		}
 		setDraftPack(decoded.value)
+		setSelectedTypeIdx(0)
 		onSaveConceptPack(decoded.value)
 		setStatusBanner({
 			kind: "success",
@@ -370,7 +406,10 @@ export function AdminLessonBuilder({
 	}
 
 	const handleAddProblemType = () => {
-		const nextIdx = problemTypes.length + 1
+		const nextIdx = allocateNextNumericSuffix(
+			problemTypes.map((pt) => pt.typeId),
+			/-type-(\d+)$/
+		)
 		const newPt: ProblemType = {
 			typeId: `${draftPack.topicSlug}-type-${String(nextIdx)}`,
 			title: `Dạng ${String(nextIdx)}: Dạng bài toán mới`,
@@ -391,7 +430,10 @@ export function AdminLessonBuilder({
 		if (activeProblemType === undefined) {
 			return
 		}
-		const nextMethodNum = activeProblemType.methods.length + 1
+		const nextMethodNum = allocateNextNumericSuffix(
+			activeProblemType.methods.map((m) => m.methodId),
+			/-m(\d+)$/
+		)
 		const newMethod: SolutionMethod = {
 			methodId: `${activeProblemType.typeId}-m${String(nextMethodNum)}`,
 			label: `Cách ${String(nextMethodNum)}: Phương pháp giải thứ ${String(nextMethodNum)}`,
@@ -401,7 +443,7 @@ export function AdminLessonBuilder({
 			forwardExecution: draftPack.forwardExecution
 		}
 		const nextTypes = problemTypes.map((pt, idx) =>
-			idx === selectedTypeIdx
+			idx === safeSelectedTypeIdx
 				? { ...pt, methods: [...pt.methods, newMethod] }
 				: pt
 		)
@@ -541,7 +583,7 @@ export function AdminLessonBuilder({
 		}
 
 		const nextTypes = problemTypes.map((pt, idx) =>
-			idx === selectedTypeIdx
+			idx === safeSelectedTypeIdx
 				? {
 						...pt,
 						practiceExercises: [...existingExercises, newExercise]
@@ -579,7 +621,7 @@ export function AdminLessonBuilder({
 			return
 		}
 		const nextTypes = problemTypes.map((pt, idx) =>
-			idx === selectedTypeIdx
+			idx === safeSelectedTypeIdx
 				? {
 						...pt,
 						methods: pt.methods.filter((m) => m.methodId !== methodIdToRemove)
@@ -598,7 +640,7 @@ export function AdminLessonBuilder({
 		}
 		const existingExercises = activeProblemType.practiceExercises ?? []
 		const nextTypes = problemTypes.map((pt, idx) =>
-			idx === selectedTypeIdx
+			idx === safeSelectedTypeIdx
 				? {
 						...pt,
 						practiceExercises: existingExercises.filter(
@@ -776,6 +818,17 @@ export function AdminLessonBuilder({
 													data-slot="admin-delete-lesson-btn"
 													onClick={() => {
 														onDeleteConceptPack(pack.conceptId)
+														if (draftPack.conceptId === pack.conceptId) {
+															const fallbackPack =
+																packs.find(
+																	(item) => item.conceptId !== pack.conceptId
+																) ?? makeDefaultNewConceptPack()
+															setDraftPack(fallbackPack)
+															setSelectedTypeIdx(0)
+															setJsonInputText(
+																encodeConceptPackJson(fallbackPack)
+															)
+														}
 														setStatusBanner({
 															kind: "success",
 															message: `Đã xóa / khôi phục gốc cho chuyên đề "${pack.conceptId}".`
@@ -821,9 +874,7 @@ export function AdminLessonBuilder({
 									onChange={(e) =>
 										updateDraft({
 											...draftPack,
-											conceptId: ConceptId.makeUnsafe(
-												e.currentTarget.value.trim() || "custom-topic"
-											)
+											conceptId: sanitizeConceptSlugId(e.currentTarget.value)
 										})
 									}
 								/>
@@ -1236,12 +1287,23 @@ export function AdminLessonBuilder({
 							>
 								Lưu bản nháp
 							</Button>
+							{draftPack.status === "archived" ? (
+								<Button
+									type="button"
+									size="sm"
+									variant="secondary"
+									data-slot="admin-save-archived-lesson-btn"
+									onClick={() => savePackWithStatus("archived")}
+								>
+									{t.admin.lessonSaveArchivedBtn}
+								</Button>
+							) : null}
 							<Button
 								type="button"
 								size="sm"
 								variant="default"
 								data-slot="admin-save-lesson-btn"
-								onClick={handleSaveDraft}
+								onClick={handlePublishPack}
 							>
 								Lưu & Xuất bản Bài học
 							</Button>
@@ -1279,7 +1341,9 @@ export function AdminLessonBuilder({
 									key={pt.typeId}
 									type="button"
 									size="xs"
-									variant={idx === selectedTypeIdx ? "default" : "secondary"}
+									variant={
+										idx === safeSelectedTypeIdx ? "default" : "secondary"
+									}
 									onClick={() => setSelectedTypeIdx(idx)}
 								>
 									{pt.title}
@@ -1297,7 +1361,7 @@ export function AdminLessonBuilder({
 										updateDraft({
 											...draftPack,
 											problemTypes: problemTypes.map((pt, idx) =>
-												idx === selectedTypeIdx ? { ...pt, title: val } : pt
+												idx === safeSelectedTypeIdx ? { ...pt, title: val } : pt
 											)
 										})
 									}}
@@ -1310,7 +1374,7 @@ export function AdminLessonBuilder({
 										updateDraft({
 											...draftPack,
 											problemTypes: problemTypes.map((pt, idx) =>
-												idx === selectedTypeIdx
+												idx === safeSelectedTypeIdx
 													? { ...pt, recognitionSignals: val }
 													: pt
 											)
@@ -1327,7 +1391,7 @@ export function AdminLessonBuilder({
 										updateDraft({
 											...draftPack,
 											problemTypes: problemTypes.map((pt, idx) =>
-												idx === selectedTypeIdx
+												idx === safeSelectedTypeIdx
 													? { ...pt, problemStatementMarkdown: val }
 													: pt
 											)
@@ -1346,7 +1410,9 @@ export function AdminLessonBuilder({
 												size="xs"
 												variant="secondary"
 												data-slot="admin-delete-problem-type-btn"
-												onClick={() => handleRemoveProblemType(selectedTypeIdx)}
+												onClick={() =>
+													handleRemoveProblemType(safeSelectedTypeIdx)
+												}
 											>
 												Xóa Dạng bài này
 											</Button>

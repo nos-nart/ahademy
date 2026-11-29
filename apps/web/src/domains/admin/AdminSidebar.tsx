@@ -15,6 +15,7 @@ import {
 	SidebarMenuItem,
 	useSidebar
 } from "@ahademy/ui"
+import { Book, FileText, HardDrive, ShieldAlert } from "lucide-react"
 import { useI18n } from "../../i18n"
 
 export type AdminWorkspaceSection =
@@ -80,25 +81,14 @@ export function AdminSidebar({
 								<SidebarMenuButton
 									data-slot="admin-nav-lessons"
 									isActive={adminSection === "lessons"}
-									tooltip="Soạn & Quản lý Bài học"
+									tooltip={t.admin.sidebarNavLessons}
 									onClick={() => onSelectSection("lessons")}
 								>
-									<svg
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										strokeWidth="2"
-										strokeLinecap="round"
-										strokeLinejoin="round"
-										className="size-4 shrink-0"
-										aria-hidden="true"
-									>
-										<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
-									</svg>
+									<Book className="size-4 shrink-0" aria-hidden="true" />
 									{!isCollapsed ? (
 										<>
 											<span className="truncate">
-												Soạn & Quản lý Bài học
+												{t.admin.sidebarNavLessons}
 											</span>
 											<SidebarMenuBadge>{lessonCount}</SidebarMenuBadge>
 										</>
@@ -112,22 +102,7 @@ export function AdminSidebar({
 									tooltip={t.admin.sidebarNavExams}
 									onClick={() => onSelectSection("exams")}
 								>
-									<svg
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										strokeWidth="2"
-										strokeLinecap="round"
-										strokeLinejoin="round"
-										className="size-4 shrink-0"
-										aria-hidden="true"
-									>
-										<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-										<path d="M14 2v4a2 2 0 0 0 2 2h4" />
-										<path d="M10 9H8" />
-										<path d="M16 13H8" />
-										<path d="M16 17H8" />
-									</svg>
+									<FileText className="size-4 shrink-0" aria-hidden="true" />
 									{!isCollapsed ? (
 										<>
 											<span className="truncate">
@@ -145,21 +120,7 @@ export function AdminSidebar({
 									tooltip={t.admin.sidebarNavStorage}
 									onClick={() => onSelectSection("storage")}
 								>
-									<svg
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										strokeWidth="2"
-										strokeLinecap="round"
-										strokeLinejoin="round"
-										className="size-4 shrink-0"
-										aria-hidden="true"
-									>
-										<line x1="22" x2="2" y1="12" y2="12" />
-										<path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
-										<line x1="6" x2="6.01" y1="16" y2="16" />
-										<line x1="10" x2="10.01" y1="16" y2="16" />
-									</svg>
+									<HardDrive className="size-4 shrink-0" aria-hidden="true" />
 									{!isCollapsed ? (
 										<>
 											<span className="truncate">
@@ -177,20 +138,7 @@ export function AdminSidebar({
 									tooltip={t.admin.sidebarNavModeration}
 									onClick={() => onSelectSection("moderation")}
 								>
-									<svg
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										strokeWidth="2"
-										strokeLinecap="round"
-										strokeLinejoin="round"
-										className="size-4 shrink-0"
-										aria-hidden="true"
-									>
-										<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
-										<path d="M12 8v4" />
-										<path d="M12 16h.01" />
-									</svg>
+									<ShieldAlert className="size-4 shrink-0" aria-hidden="true" />
 									{!isCollapsed ? (
 										<span className="truncate">
 											{t.admin.sidebarNavModeration}
