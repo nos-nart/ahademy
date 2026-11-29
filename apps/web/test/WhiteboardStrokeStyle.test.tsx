@@ -399,4 +399,93 @@ describe("StemWhiteboard stroke styles (solid, dashed, dotted)", () => {
 			expect(path.getAttribute("stroke-dasharray")).toBeNull()
 		}
 	})
+
+	it("ignores secondary multi-touch pointers during drag, commits non-empty text drafts on tool switch, and emits post-send Undo/Redo scenes", () => {
+		const onSceneChange = vi.fn<(scene: WhiteboardScene) => void>()
+		const { container } = render(
+			<StemWhiteboard
+				resetKey="r5-5-interactions"
+				initialScene={emptyWhiteboardScene()}
+				surface="canvas"
+				onSceneChange={onSceneChange}
+			/>
+		)
+
+		const svg = getCanvasSvg(container)
+		fireEvent.click(
+			getRequiredElement(container, '[data-slot="whiteboard-tool-line"]')
+		)
+
+		// Pointer 1 starts drag, pointer 2 is ignored multi-touch
+		fireEvent(
+			svg,
+			makePointerEvent("pointerdown", {
+				pointerId: 1,
+				clientX: 20,
+				clientY: 20
+			})
+		)
+		fireEvent(
+			svg,
+			makePointerEvent("pointerdown", {
+				pointerId: 2,
+				clientX: 300,
+				clientY: 300
+			})
+		)
+		fireEvent(
+			svg,
+			makePointerEvent("pointermove", {
+				pointerId: 2,
+				clientX: 400,
+				clientY: 400
+			})
+		)
+		fireEvent(
+			svg,
+			makePointerEvent("pointermove", {
+				pointerId: 1,
+				clientX: 120,
+				clientY: 40
+			})
+		)
+		fireEvent(
+			svg,
+			makePointerEvent("pointerup", {
+				pointerId: 1,
+				clientX: 120,
+				clientY: 40,
+				buttons: 0
+			})
+		)
+		expect(container.querySelectorAll("[data-whiteboard-element]")).toHaveLength(1)
+
+		// Non-empty text draft commits when switching tools
+		fireEvent.click(
+			getRequiredElement(container, '[data-slot="whiteboard-tool-text"]')
+		)
+		fireEvent(
+			svg,
+			makePointerEvent("pointerdown", { pointerId: 1, clientX: 50, clientY: 60 })
+		)
+		const textInput = getRequiredElement<HTMLInputElement>(
+			container,
+			'[data-slot="whiteboard-text-input"]'
+		)
+		fireEvent.change(textInput, { target: { value: "E = mc^2" } })
+		fireEvent.click(
+			getRequiredElement(container, '[data-slot="whiteboard-tool-select"]')
+		)
+		expect(container.querySelectorAll("[data-whiteboard-element]")).toHaveLength(2)
+
+		// Undo & Redo emit exact post-send scene
+		onSceneChange.mockClear()
+		fireEvent.click(getRequiredElement(container, '[data-slot="whiteboard-undo"]'))
+		expect(onSceneChange).toHaveBeenCalledTimes(1)
+		expect(onSceneChange.mock.calls[0]?.[0].elements).toHaveLength(1)
+
+		fireEvent.click(getRequiredElement(container, '[data-slot="whiteboard-redo"]'))
+		expect(onSceneChange).toHaveBeenCalledTimes(2)
+		expect(onSceneChange.mock.calls[1]?.[0].elements).toHaveLength(2)
+	})
 })

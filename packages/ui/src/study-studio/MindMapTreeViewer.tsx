@@ -16,7 +16,7 @@ import {
 	type StudyStudioSurface,
 	validateMindMapCrossLink
 } from "@ahademy/domain"
-import { useAtomSet } from "@effect/atom-react"
+import { RegistryContext, useAtomSet } from "@effect/atom-react"
 import type { Machine } from "@typeonce/effect-machine"
 import {
 	createMachineContext,
@@ -37,7 +37,7 @@ import {
 	Undo2,
 	Upload
 } from "lucide-react"
-import { type ReactNode, useMemo, useRef } from "react"
+import { type ReactNode, useContext, useMemo, useRef } from "react"
 import { Button } from "../components/button"
 import { ButtonGroup } from "../components/button-group"
 import {
@@ -47,8 +47,9 @@ import {
 import {
 	ResizableHandle,
 	ResizablePanel,
-	ResizablePanelGroup
+	ResizablePanelGroup,
 } from "../components/resizable"
+import { useMediaQuery } from "../lib/use-media-query"
 import {
 	MIND_MAP_COPY,
 	type MindMapCopy,
@@ -536,6 +537,7 @@ function MindMapTreeViewerBody({
 }) {
 	const copy = MIND_MAP_COPY[locale]
 	const isCanvas = surface === "canvas"
+	const isNarrowViewport = useMediaQuery("(max-width: 767px)")
 	const importInputRef = useRef<HTMLInputElement | null>(null)
 	const importAbortRef = useRef<AbortController | null>(null)
 	const inspectorTitleInputRef = useRef<HTMLInputElement | null>(null)
@@ -543,6 +545,7 @@ function MindMapTreeViewerBody({
 	const pendingPatchRef = useRef<PendingNodePatch | null>(null)
 	const pendingCrossLinkPatchRef = useRef<PendingCrossLinkPatch | null>(null)
 	const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+	const registry = useContext(RegistryContext)
 	const send = useAtomSet(machine.send)
 	const machineResult = useMachineResult(machine.result)
 	const rootSnapshot = AsyncResult.isSuccess(machineResult)
@@ -1054,14 +1057,24 @@ function MindMapTreeViewerBody({
 	const handleUndo = () => {
 		const preFlushRoot = liveRootRef.current
 		const didFlush = flushPendingPatch()
-		const previous = didFlush ? preFlushRoot : past[past.length - 1]
+		const currentSnapshot = registry.get(machine.result)
+		const currentPast = AsyncResult.isSuccess(currentSnapshot)
+			? currentSnapshot.value.value.past
+			: past
+		const previous = didFlush
+			? preFlushRoot
+			: currentPast[currentPast.length - 1]
 		if (previous === undefined) {
 			return
 		}
 		send(MindMapViewerEvents.UndoTree())
-		liveRootRef.current = previous
-		syncInspectorTitleForTree(previous)
-		onRootChangeRef.current?.(previous)
+		const postResult = registry.get(machine.result)
+		const nextRoot = AsyncResult.isSuccess(postResult)
+			? postResult.value.value.rootNode
+			: previous
+		liveRootRef.current = nextRoot
+		syncInspectorTitleForTree(nextRoot)
+		onRootChangeRef.current?.(nextRoot)
 	}
 
 	const handleRedo = () => {
@@ -1069,14 +1082,22 @@ function MindMapTreeViewerBody({
 		if (didFlush) {
 			return
 		}
-		const next = future[0]
+		const currentSnapshot = registry.get(machine.result)
+		const currentFuture = AsyncResult.isSuccess(currentSnapshot)
+			? currentSnapshot.value.value.future
+			: future
+		const next = currentFuture[0]
 		if (next === undefined) {
 			return
 		}
 		send(MindMapViewerEvents.RedoTree())
-		liveRootRef.current = next
-		syncInspectorTitleForTree(next)
-		onRootChangeRef.current?.(next)
+		const postResult = registry.get(machine.result)
+		const nextRoot = AsyncResult.isSuccess(postResult)
+			? postResult.value.value.rootNode
+			: next
+		liveRootRef.current = nextRoot
+		syncInspectorTitleForTree(nextRoot)
+		onRootChangeRef.current?.(nextRoot)
 	}
 
 	const handleDefaultExport = () => {
@@ -1354,11 +1375,7 @@ function MindMapTreeViewerBody({
 
 			{isCanvas ? (
 				<ResizablePanelGroup
-					orientation={
-						typeof window !== "undefined" && window.innerWidth < 768
-							? "vertical"
-							: "horizontal"
-					}
+					orientation={isNarrowViewport ? "vertical" : "horizontal"}
 					data-slot="mind-map-resizable-layout"
 					className="h-full w-full flex-1 overflow-hidden"
 				>

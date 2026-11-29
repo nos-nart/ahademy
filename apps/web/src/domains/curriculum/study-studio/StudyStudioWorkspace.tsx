@@ -10,13 +10,19 @@ import {
 	StudyStudioChromeMachine,
 	UserId
 } from "@ahademy/domain"
-import { Badge, Button, ButtonGroup, Kbd, Select } from "@ahademy/ui"
+import {
+	Badge,
+	Button,
+	ButtonGroup,
+	Kbd,
+	Select,
+	useMediaQuery
+} from "@ahademy/ui"
 import { useAtomSet } from "@effect/atom-react"
 import {
 	createMachineContext,
 	useMachineResult
 } from "@typeonce/effect-machine-react"
-import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
 import {
 	ArrowLeft,
@@ -27,6 +33,7 @@ import {
 } from "lucide-react"
 import { useMemo } from "react"
 import { useI18n } from "../../../i18n"
+import { MachineAtoms } from "../../../shared/atom-runtime"
 import {
 	useStudioCustomFlashcards,
 	useStudioQuizAttempts
@@ -58,14 +65,7 @@ export interface StudyStudioWorkspaceProps {
 }
 
 const DEFAULT_STUDIO_USER_ID = UserId.make("student-local")
-const STUDIO_MOBILE_BREAKPOINT_PX = 1024
-
-function isStudioMobileViewport(): boolean {
-	return (
-		typeof window !== "undefined" &&
-		window.innerWidth < STUDIO_MOBILE_BREAKPOINT_PX
-	)
-}
+const STUDIO_MOBILE_MEDIA_QUERY = "(max-width: 1023px)"
 
 const CARD_CANVAS_DOT_BACKGROUND_STYLE = {
 	backgroundImage:
@@ -75,12 +75,12 @@ const CARD_CANVAS_DOT_BACKGROUND_STYLE = {
 
 const StudyStudioChromeContext = createMachineContext(
 	({ input }: { readonly input: StudyStudioChromeInput }) =>
-		AtomMachine.make(StudyStudioChromeMachine, input)
+		MachineAtoms.make(StudyStudioChromeMachine, input)
 )
 
 const ConceptDraftContext = createMachineContext(
 	({ input }: { readonly input: StudyStudioTab }) =>
-		AtomMachine.make(ConceptStudyStudioMachine, input)
+		MachineAtoms.make(ConceptStudyStudioMachine, input)
 )
 
 function StudyStudioWorkspaceBody({
@@ -113,6 +113,7 @@ function StudyStudioWorkspaceBody({
 		| undefined
 }) {
 	const { locale, t } = useI18n()
+	const isMobileViewport = useMediaQuery(STUDIO_MOBILE_MEDIA_QUERY)
 	const chromeMachine = StudyStudioChromeContext.useMachine()
 	const sendChrome = useAtomSet(chromeMachine.send)
 	const chromeResult = useMachineResult(chromeMachine.result)
@@ -183,7 +184,7 @@ function StudyStudioWorkspaceBody({
 
 	const handleSelectTool = (nextTool: StudyStudioTab) => {
 		sendChrome(StudyStudioChromeEvents.SelectTool({ tool: nextTool }))
-		if (isStudioMobileViewport() && !panelFolded) {
+		if (isMobileViewport && !panelFolded) {
 			sendChrome(StudyStudioChromeEvents.SetPanelFolded({ folded: true }))
 		}
 		onSelectTool?.(nextTool)
@@ -532,8 +533,8 @@ export function StudyStudioWorkspace({
 	onOpenTutorPage,
 	onAskAiAboutExercise
 }: StudyStudioWorkspaceProps) {
-	const resolvedInitialPanelFolded =
-		initialPanelFolded ?? isStudioMobileViewport()
+	const isMobileViewport = useMediaQuery(STUDIO_MOBILE_MEDIA_QUERY)
+	const resolvedInitialPanelFolded = initialPanelFolded ?? isMobileViewport
 	const startingTool = activeTool ?? initialTool
 	const chromeInput: StudyStudioChromeInput = {
 		initialTool: startingTool,

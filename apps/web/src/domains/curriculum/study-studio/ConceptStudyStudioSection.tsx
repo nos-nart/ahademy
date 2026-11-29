@@ -20,10 +20,10 @@ import {
 	createMachineContext,
 	useMachineResult
 } from "@typeonce/effect-machine-react"
-import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
 import { useMemo } from "react"
 import { useI18n } from "../../../i18n"
+import { MachineAtoms } from "../../../shared/atom-runtime"
 import {
 	useStudioCustomFlashcards,
 	useStudioQuizAttempts
@@ -53,7 +53,7 @@ export interface ConceptStudyStudioSectionProps {
 
 const StudyStudioTabContext = createMachineContext(
 	({ input }: { readonly input: StudyStudioTab }) =>
-		AtomMachine.make(ConceptStudyStudioMachine, input)
+		MachineAtoms.make(ConceptStudyStudioMachine, input)
 )
 
 function ConceptStudyStudioSectionBody({

@@ -1349,8 +1349,8 @@ export type WhiteboardArrowKind = typeof WhiteboardArrowKindSchema.Type
 export const WhiteboardArrowBindingSchema = Schema.Struct({
 	targetId: Schema.NonEmptyString,
 	normalizedAnchor: Schema.Struct({
-		x: Schema.Number,
-		y: Schema.Number
+		x: Schema.Finite,
+		y: Schema.Finite
 	}),
 	isPrecise: Schema.optional(Schema.Boolean),
 	isExact: Schema.optional(Schema.Boolean)
@@ -1359,30 +1359,30 @@ export type WhiteboardArrowBinding = typeof WhiteboardArrowBindingSchema.Type
 
 const WhiteboardElementBase = {
 	id: Schema.NonEmptyString,
-	x: Schema.Number,
-	y: Schema.Number,
-	width: Schema.Number,
-	height: Schema.Number,
-	angle: Schema.Number,
+	x: Schema.Finite,
+	y: Schema.Finite,
+	width: Schema.Finite,
+	height: Schema.Finite,
+	angle: Schema.Finite,
 	stroke: WhiteboardColor,
 	fill: Schema.Union([WhiteboardColor, Schema.Literal("none")]),
 	fillStyle: WhiteboardFillStyle,
-	strokeWidth: Schema.Number,
+	strokeWidth: Schema.Finite,
 	strokeStyle: WhiteboardStrokeStyle,
-	roughness: Schema.Number,
+	roughness: Schema.Finite,
 	edges: WhiteboardEdgeKind,
-	opacity: Schema.Number,
-	seed: Schema.Number,
+	opacity: Schema.Finite,
+	seed: Schema.Finite,
 	note: Schema.optional(Schema.String)
 }
 
-export const WhiteboardPoint2D = Schema.Tuple([Schema.Number, Schema.Number])
+export const WhiteboardPoint2D = Schema.Tuple([Schema.Finite, Schema.Finite])
 export type WhiteboardPoint2D = typeof WhiteboardPoint2D.Type
 
 export const WhiteboardPressurePoint = Schema.Tuple([
-	Schema.Number,
-	Schema.Number,
-	Schema.Number
+	Schema.Finite,
+	Schema.Finite,
+	Schema.Finite
 ])
 export type WhiteboardPressurePoint = typeof WhiteboardPressurePoint.Type
 
@@ -1390,21 +1390,21 @@ export const WhiteboardRectangleElement = Schema.Struct({
 	type: Schema.Literal("rectangle"),
 	...WhiteboardElementBase,
 	label: Schema.optional(Schema.String),
-	fontSize: Schema.optional(Schema.Number)
+	fontSize: Schema.optional(Schema.Finite)
 })
 
 export const WhiteboardDiamondElement = Schema.Struct({
 	type: Schema.Literal("diamond"),
 	...WhiteboardElementBase,
 	label: Schema.optional(Schema.String),
-	fontSize: Schema.optional(Schema.Number)
+	fontSize: Schema.optional(Schema.Finite)
 })
 
 export const WhiteboardEllipseElement = Schema.Struct({
 	type: Schema.Literal("ellipse"),
 	...WhiteboardElementBase,
 	label: Schema.optional(Schema.String),
-	fontSize: Schema.optional(Schema.Number)
+	fontSize: Schema.optional(Schema.Finite)
 })
 
 export const WhiteboardLineElement = Schema.Struct({
@@ -1424,9 +1424,9 @@ export const WhiteboardArrowElement = Schema.Struct({
 	startBinding: Schema.optional(Schema.NullOr(WhiteboardArrowBindingSchema)),
 	endBinding: Schema.optional(Schema.NullOr(WhiteboardArrowBindingSchema)),
 	kind: Schema.optional(WhiteboardArrowKindSchema),
-	bend: Schema.optional(Schema.Number),
+	bend: Schema.optional(Schema.Finite),
 	label: Schema.optional(Schema.String),
-	fontSize: Schema.optional(Schema.Number)
+	fontSize: Schema.optional(Schema.Finite)
 })
 
 export const WhiteboardFreedrawElement = Schema.Struct({
@@ -1440,7 +1440,7 @@ export const WhiteboardTextElement = Schema.Struct({
 	type: Schema.Literal("text"),
 	...WhiteboardElementBase,
 	text: Schema.String,
-	fontSize: Schema.Number
+	fontSize: Schema.Finite
 })
 
 export const WhiteboardElement = Schema.Union([
@@ -1456,9 +1456,9 @@ export type WhiteboardElement = typeof WhiteboardElement.Type
 export type WhiteboardElementType = WhiteboardElement["type"]
 
 export const WhiteboardView = Schema.Struct({
-	x: Schema.Number,
-	y: Schema.Number,
-	zoom: Schema.Number
+	x: Schema.Finite,
+	y: Schema.Finite,
+	zoom: Schema.Finite
 })
 export type WhiteboardView = typeof WhiteboardView.Type
 

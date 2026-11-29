@@ -892,16 +892,48 @@ export function getWhiteboardElementBounds(
 	element: WhiteboardElement,
 	elementsById?: ReadonlyMap<string, WhiteboardElement>
 ): WhiteboardBox {
+	const rotateBox = (box: WhiteboardBox, angleDeg: number): WhiteboardBox => {
+		if (angleDeg === 0) {
+			return box
+		}
+		const cx = box.x + box.width / 2
+		const cy = box.y + box.height / 2
+		const corners = [
+			rotatePoint(box.x, box.y, cx, cy, angleDeg),
+			rotatePoint(box.x + box.width, box.y, cx, cy, angleDeg),
+			rotatePoint(box.x + box.width, box.y + box.height, cx, cy, angleDeg),
+			rotatePoint(box.x, box.y + box.height, cx, cy, angleDeg)
+		]
+		let rMinX = Number.POSITIVE_INFINITY
+		let rMinY = Number.POSITIVE_INFINITY
+		let rMaxX = Number.NEGATIVE_INFINITY
+		let rMaxY = Number.NEGATIVE_INFINITY
+		for (const c of corners) {
+			if (c.x < rMinX) rMinX = c.x
+			if (c.y < rMinY) rMinY = c.y
+			if (c.x > rMaxX) rMaxX = c.x
+			if (c.y > rMaxY) rMaxY = c.y
+		}
+		return {
+			x: rMinX,
+			y: rMinY,
+			width: Math.max(1, rMaxX - rMinX),
+			height: Math.max(1, rMaxY - rMinY)
+		}
+	}
 	switch (element.type) {
 		case "freedraw":
 		case "line": {
 			if (element.points.length === 0) {
-				return {
-					x: element.x,
-					y: element.y,
-					width: Math.max(1, element.width),
-					height: Math.max(1, element.height)
-				}
+				return rotateBox(
+					{
+						x: element.x,
+						y: element.y,
+						width: Math.max(1, element.width),
+						height: Math.max(1, element.height)
+					},
+					element.angle
+				)
 			}
 			let minX = Number.POSITIVE_INFINITY
 			let minY = Number.POSITIVE_INFINITY
@@ -915,12 +947,15 @@ export function getWhiteboardElementBounds(
 				if (px > maxX) maxX = px
 				if (py > maxY) maxY = py
 			}
-			return {
-				x: minX,
-				y: minY,
-				width: Math.max(1, maxX - minX),
-				height: Math.max(1, maxY - minY)
-			}
+			return rotateBox(
+				{
+					x: minX,
+					y: minY,
+					width: Math.max(1, maxX - minX),
+					height: Math.max(1, maxY - minY)
+				},
+				element.angle
+			)
 		}
 		case "arrow": {
 			const geo = resolveWhiteboardArrowGeometry(element, elementsById)
@@ -953,12 +988,15 @@ export function getWhiteboardElementBounds(
 		case "diamond":
 		case "ellipse":
 		case "text":
-			return {
-				x: element.x,
-				y: element.y,
-				width: Math.max(1, element.width),
-				height: Math.max(1, element.height)
-			}
+			return rotateBox(
+				{
+					x: element.x,
+					y: element.y,
+					width: Math.max(1, element.width),
+					height: Math.max(1, element.height)
+				},
+				element.angle
+			)
 	}
 }
 

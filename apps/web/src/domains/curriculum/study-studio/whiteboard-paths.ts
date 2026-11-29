@@ -61,115 +61,34 @@ export const COLOR_SWATCH_CLASSES: Readonly<Record<WhiteboardColor, string>> = {
 	violet: "bg-violet-500"
 }
 
-export const WHITEBOARD_COPY = {
-	vi: {
-		tools: {
-			select: "Chọn",
-			hand: "Kéo bảng",
-			freedraw: "Bút vẽ tay",
-			line: "Đoạn thẳng",
-			arrow: "Mũi tên lực / véc-tơ",
-			rectangle: "Hình chữ nhật",
-			diamond: "Hình thoi",
-			ellipse: "Hình elip / tròn",
-			text: "Chữ / Công thức",
-			eraser: "Tẩy"
-		} satisfies Readonly<Record<WhiteboardToolKind, string>>,
-		undo: "Hoàn tác",
-		redo: "Làm lại",
-		clear: "Xóa bảng nháp",
-		exportJson: "Xuất (.json)",
-		exportSvg: "Xuất (.svg)",
-		importJson: "Nhập bản vẽ",
-		textPlaceholder: "Nhập công thức / ghi chú nháp (VD: n = m / M)...",
-		textCommit: "Chèn chữ",
-		textCancel: "Hủy",
-		insertMath: "Chèn công thức toán (fx)",
-		zoomIn: "Phóng to",
-		zoomOut: "Thu nhỏ",
-		resetView: "Đặt lại góc nhìn (100%)",
-		backgroundDots: "Nền chấm",
-		backgroundGrid: "Nền ô ly",
-		backgroundNone: "Nền trống",
-		cycleBackground: "Đổi kiểu nền",
-		toolbarAria: "Thanh công cụ Bảng nháp STEM",
-		strokeStyleGroupAria: "Kiểu nét vẽ",
-		strokeStyles: {
-			solid: "Nét liền",
-			dashed: "Nét đứt",
-			dotted: "Nét chấm"
-		} satisfies Readonly<Record<WhiteboardStrokeStyle, string>>,
-		clearConfirmTitle: "Xóa toàn bộ nét vẽ trên bảng?",
-		clearConfirmDescription:
-			"Hành động này sẽ làm trống toàn bộ bảng nháp hiện tại. Bạn có thể bấm Hoàn tác nếu muốn khôi phục.",
-		clearConfirmAction: "Xóa bảng nháp",
-		clearCancelAction: "Giữ lại",
-		colors: {
-			ink: "Mực đen",
-			grey: "Xám",
-			red: "Đỏ",
-			green: "Xanh lá",
-			blue: "Xanh dương",
-			amber: "Vàng cam",
-			violet: "Tím"
-		} satisfies Readonly<Record<WhiteboardColor, string>>
-	},
-	en: {
-		tools: {
-			select: "Select",
-			hand: "Pan",
-			freedraw: "Freehand pen",
-			line: "Line",
-			arrow: "Vector arrow",
-			rectangle: "Rectangle",
-			diamond: "Diamond",
-			ellipse: "Ellipse",
-			text: "Text label",
-			eraser: "Eraser"
-		} satisfies Readonly<Record<WhiteboardToolKind, string>>,
-		undo: "Undo",
-		redo: "Redo",
-		clear: "Clear board",
-		exportJson: "Export (.json)",
-		exportSvg: "Export (.svg)",
-		importJson: "Import drawing",
-		textPlaceholder: "Type formula or note (e.g. n = m / M)...",
-		textCommit: "Place text",
-		textCancel: "Cancel",
-		insertMath: "Insert math formula (fx)",
-		zoomIn: "Zoom in",
-		zoomOut: "Zoom out",
-		resetView: "Reset view (100%)",
-		backgroundDots: "Dot grid",
-		backgroundGrid: "Square grid",
-		backgroundNone: "Plain background",
-		cycleBackground: "Cycle canvas grid",
-		toolbarAria: "STEM Whiteboard tools",
-		strokeStyleGroupAria: "Stroke style",
-		strokeStyles: {
-			solid: "Solid",
-			dashed: "Dashed",
-			dotted: "Dotted"
-		} satisfies Readonly<Record<WhiteboardStrokeStyle, string>>,
-		clearConfirmTitle: "Clear all drawings on this board?",
-		clearConfirmDescription:
-			"This clears all shapes from the current board. You can still click Undo afterward.",
-		clearConfirmAction: "Clear board",
-		clearCancelAction: "Keep drawings",
-		colors: {
-			ink: "Ink",
-			grey: "Grey",
-			red: "Red",
-			green: "Green",
-			blue: "Blue",
-			amber: "Amber",
-			violet: "Violet"
-		} satisfies Readonly<Record<WhiteboardColor, string>>
-	}
-} as const
-
-export type WhiteboardCopy =
-	(typeof WHITEBOARD_COPY)[keyof typeof WHITEBOARD_COPY]
+export interface WhiteboardCopy {
+	readonly tools: Readonly<Record<WhiteboardToolKind, string>>
+	readonly undo: string
+	readonly redo: string
+	readonly clear: string
+	readonly exportJson: string
+	readonly exportSvg: string
+	readonly importJson: string
+	readonly textPlaceholder: string
+	readonly textCommit: string
+	readonly textCancel: string
+	readonly insertMath: string
+	readonly zoomIn: string
+	readonly zoomOut: string
+	readonly resetView: string
+	readonly backgroundDots: string
+	readonly backgroundGrid: string
+	readonly backgroundNone: string
+	readonly cycleBackground: string
+	readonly toolbarAria: string
+	readonly strokeStyleGroupAria: string
+	readonly strokeStyles: Readonly<Record<WhiteboardStrokeStyle, string>>
+	readonly clearConfirmTitle: string
+	readonly clearConfirmDescription: string
+	readonly clearConfirmAction: string
+	readonly clearCancelAction: string
+	readonly colors: Readonly<Record<WhiteboardColor, string>>
+}
 
 function buildRoughOptions(element: WhiteboardElement) {
 	const dashed = element.strokeStyle !== "solid"

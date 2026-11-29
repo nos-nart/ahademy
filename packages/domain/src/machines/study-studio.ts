@@ -162,11 +162,11 @@ const rotateDeckOrder = (
 export const FlashcardDeckRoot = Machine.state({
 	fields: {
 		deck: FlashcardDeck,
-		order: Schema.Array(Schema.Number),
-		position: Schema.Number,
+		order: Schema.Array(Schema.Finite),
+		position: Schema.Finite,
 		flipped: Schema.Boolean,
-		knownIndices: Schema.Array(Schema.Number),
-		missedIndices: Schema.Array(Schema.Number)
+		knownIndices: Schema.Array(Schema.Finite),
+		missedIndices: Schema.Array(Schema.Finite)
 	},
 	states: {
 		Active: {}
@@ -176,7 +176,7 @@ export const FlashcardDeckRoot = Machine.state({
 export const FlashcardDeckEvents = Machine.events({
 	ToggleFlip: {},
 	GoToPosition: {
-		position: Schema.Number
+		position: Schema.Finite
 	},
 	MarkCard: {
 		knewIt: Schema.Boolean
@@ -224,17 +224,24 @@ export const FlashcardDeckMachine = Machine.make({
 				GoToPosition: {
 					target: "Active",
 					update: "root",
-					data: ({ event, root }) => ({
-						target: undefined,
-						update: {
-							deck: root.deck,
-							order: root.order,
-							position: Math.max(0, Math.min(root.order.length, event.position)),
-							flipped: false,
-							knownIndices: root.knownIndices,
-							missedIndices: root.missedIndices
+					data: ({ event, root }) => {
+						const maxPosition = Math.max(0, root.order.length - 1)
+						const clampedPosition = Number.isFinite(event.position)
+							? Math.max(0, Math.min(maxPosition, Math.trunc(event.position)))
+							: root.position
+						return {
+							target: undefined,
+							update: {
+								deck: root.deck,
+								order: root.order,
+								position: clampedPosition,
+								flipped:
+									clampedPosition === root.position ? root.flipped : false,
+								knownIndices: root.knownIndices,
+								missedIndices: root.missedIndices
+							}
 						}
-					})
+					}
 				},
 				MarkCard: {
 					target: "Active",
@@ -335,8 +342,8 @@ export const FlashcardDeckMachine = Machine.make({
 export const RapidQuizRoot = Machine.state({
 	fields: {
 		quiz: RapidQuizDeck,
-		index: Schema.Number,
-		answers: Schema.Array(Schema.NullOr(Schema.Number)),
+		index: Schema.Finite,
+		answers: Schema.Array(Schema.NullOr(Schema.Finite)),
 		showHint: Schema.Boolean
 	},
 	states: {
@@ -346,11 +353,11 @@ export const RapidQuizRoot = Machine.state({
 
 export const RapidQuizEvents = Machine.events({
 	SelectOption: {
-		optionIndex: Schema.Number
+		optionIndex: Schema.Finite
 	},
 	ToggleHint: {},
 	GoToQuestion: {
-		index: Schema.Number
+		index: Schema.Finite
 	},
 	RestartQuiz: {}
 })
@@ -377,7 +384,13 @@ export const RapidQuizMachine = Machine.make({
 					target: "Active",
 					update: "root",
 					data: ({ event, root }) => {
-						if (root.index < 0 || root.index >= root.quiz.questions.length) {
+						const activeQuestion = root.quiz.questions[root.index]
+						if (
+							activeQuestion === undefined ||
+							!Number.isInteger(event.optionIndex) ||
+							event.optionIndex < 0 ||
+							event.optionIndex >= activeQuestion.options.length
+						) {
 							return {
 								target: undefined,
 								update: root
@@ -1396,7 +1409,7 @@ export const StemWhiteboardRoot = Machine.state({
 		future: Schema.Array(WhiteboardScene),
 		activeTool: WhiteboardToolKindSchema,
 		strokeColor: WhiteboardColor,
-		strokeWidth: Schema.Number,
+		strokeWidth: Schema.Finite,
 		strokeStyle: WhiteboardStrokeStyle,
 		draftElement: Schema.NullOr(WhiteboardElement),
 		selectedIds: Schema.Array(Schema.String)
@@ -1414,7 +1427,7 @@ export const StemWhiteboardEvents = Machine.events({
 		color: WhiteboardColor
 	},
 	SelectStrokeWidth: {
-		width: Schema.Number
+		width: Schema.Finite
 	},
 	SelectStrokeStyle: {
 		strokeStyle: WhiteboardStrokeStyle
@@ -1432,26 +1445,26 @@ export const StemWhiteboardEvents = Machine.events({
 		background: WhiteboardBackground
 	},
 	AdjustZoom: {
-		delta: Schema.Number,
-		factor: Schema.optional(Schema.Number),
-		anchorX: Schema.optional(Schema.Number),
-		anchorY: Schema.optional(Schema.Number)
+		delta: Schema.Finite,
+		factor: Schema.optional(Schema.Finite),
+		anchorX: Schema.optional(Schema.Finite),
+		anchorY: Schema.optional(Schema.Finite)
 	},
 	ResetView: {},
 	PanViewport: {
-		x: Schema.Number,
-		y: Schema.Number
+		x: Schema.Finite,
+		y: Schema.Finite
 	},
 	ApplyCanvasOps: {
 		ops: Schema.Array(WhiteboardCanvasOpSchema),
-		viewportWidth: Schema.optional(Schema.Number),
-		viewportHeight: Schema.optional(Schema.Number),
-		fitPadding: Schema.optional(Schema.Number)
+		viewportWidth: Schema.optional(Schema.Finite),
+		viewportHeight: Schema.optional(Schema.Finite),
+		fitPadding: Schema.optional(Schema.Finite)
 	},
 	FitView: {
-		viewportWidth: Schema.Number,
-		viewportHeight: Schema.Number,
-		padding: Schema.optional(Schema.Number)
+		viewportWidth: Schema.Finite,
+		viewportHeight: Schema.Finite,
+		padding: Schema.optional(Schema.Finite)
 	},
 	SelectElements: {
 		ids: Schema.Array(Schema.String)
@@ -1711,6 +1724,16 @@ export const StemWhiteboardMachine: StemWhiteboardMachineType = Machine.make({
 					target: "Active",
 					update: "root",
 					data: ({ root }) => {
+						if (root.present.elements.length === 0) {
+							return {
+								target: undefined,
+								update: {
+									...root,
+									draftElement: null,
+									selectedIds: []
+								}
+							}
+						}
 						const nextHistory = pushWhiteboardHistory(
 							{
 								past: root.past,

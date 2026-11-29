@@ -20,8 +20,8 @@ import {
 	type WhiteboardScene
 } from "@ahademy/domain"
 import type { MindMapViewerMachineAtom } from "@ahademy/ui"
-import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
+import { MachineAtoms } from "../../../shared/atom-runtime"
 import { registerUserSessionResetHook } from "../../../shared/storage-service-live"
 import {
 	loadStoredMindMapForConcept,
@@ -81,7 +81,7 @@ export function getConceptWhiteboardMachineAtom(
 		stored.view !== null ||
 		stored.background !== "dots"
 	const initialScene = hasStoredContent ? stored : (fallbackScene ?? stored)
-	const created = AtomMachine.make(StemWhiteboardMachine, initialScene)
+	const created = MachineAtoms.make(StemWhiteboardMachine, initialScene)
 	whiteboardMachineAtomsByConceptId.set(conceptId, created)
 	return created
 }
@@ -95,7 +95,7 @@ export function getConceptMindMapMachineAtom(
 		return existing
 	}
 	const initialRoot = loadStoredMindMapForConcept(conceptId) ?? fallbackRoot
-	const created = AtomMachine.make(MindMapViewerMachine, initialRoot)
+	const created = MachineAtoms.make(MindMapViewerMachine, initialRoot)
 	mindMapMachineAtomsByConceptId.set(conceptId, created)
 	return created
 }

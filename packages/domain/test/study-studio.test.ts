@@ -8,6 +8,8 @@ import {
 	BackwardNodeId,
 	clearAllMindMapPositions,
 	collectShiftDragSubtreeNodeIds,
+	compileMindMapOps,
+	compileWhiteboardOps,
 	ConceptId,
 	type ConceptPack,
 	createWhiteboardHistoryState,
@@ -25,6 +27,7 @@ import {
 	encodeQuizExportPayload,
 	encodeWhiteboardExportPayload,
 	encodeWhiteboardScene,
+	FlashcardDeckMachine,
 	hasAnyManualMindMapPosition,
 	layoutMindMapTree,
 	makeMindMapCrossLinkId,
@@ -56,6 +59,7 @@ import {
 	WHITEBOARD_ZOOM_MAX,
 	WHITEBOARD_ZOOM_MIN,
 	WHITEBOARD_ZOOM_STEP,
+	WhiteboardAddOpSchema,
 	type WhiteboardElement,
 	type WhiteboardScene
 } from "../src/index"
@@ -1568,6 +1572,74 @@ describe("Study Studio deterministic derivations and Whiteboard schemas", () => 
 				if (hugeZoomImport.ok) {
 					expect(hugeZoomImport.scene.view?.zoom).toBe(4)
 				}
+
+				// R5-5 compiler invariants & Schema.Finite / bounds guards
+				expect(
+					Schema.decodeUnknownOption(WhiteboardAddOpSchema)({
+						op: "add",
+						kind: "rectangle",
+						x: Number.NaN
+					})._tag
+				).toBe("None")
+
+				const opsCompiled = compileWhiteboardOps(emptyWhiteboardScene(), [
+					{ op: "add", id: "box-1", kind: "rectangle", x: 100, y: 100, w: 120, h: 60, fontSize: 500 },
+					{ op: "add", id: "box-2", kind: "rectangle", x: 350, y: 100, w: 120, h: 60 },
+					{ op: "connect", id: "self-conn", fromId: "box-1", toId: "box-1" },
+					{ op: "place", id: "box-1", target: "box-1", relation: "right_of" },
+					{ op: "add", id: "line-1", kind: "line", x: 10, y: 10, x2: 110, y2: 60 },
+					{ op: "update", id: "line-1", w: 200, h: 100 },
+					{ op: "connect", id: "arr-1", fromId: "box-1", toId: "box-2" },
+					{ op: "update", id: "arr-1", x: 40, y: 40 }
+				])
+				expect(opsCompiled.results.find((r) => r.elementId === "self-conn")?.ok).toBe(false)
+				expect(opsCompiled.results.find((r) => r.op === "place")?.ok).toBe(false)
+				const box1 = opsCompiled.nextScene.elements.find((e) => e.id === "box-1")
+				expect(box1 && "fontSize" in box1 ? box1.fontSize : undefined).toBe(96)
+				const line1 = opsCompiled.nextScene.elements.find((e) => e.id === "line-1")
+				if (line1?.type === "line") {
+					expect(line1.points[1]).toEqual([200, 100])
+				}
+				const arr1 = opsCompiled.nextScene.elements.find((e) => e.id === "arr-1")
+				if (arr1?.type === "arrow") {
+					expect(arr1.startBinding).toBeNull()
+					expect(arr1.endBinding).toBeNull()
+				}
+
+				// MindMap depth cap check
+				const baseTree = deriveMindMapFromConceptPack(SAMPLE_STUDIO_PACK, "vi")
+				let deepOps = compileMindMapOps(baseTree, [
+					{ op: "replace_tree", title: "Root", branches: [{ label: "L2", children: [{ label: "L3", children: [{ label: "L4" }] }] }] }
+				])
+				deepOps = compileMindMapOps(deepOps.nextRoot, [
+					{ op: "add_branch", parentId: "0.0.0.0", label: "L5" },
+					{ op: "add_branch", parentId: "0.0.0.0.0", label: "L6" },
+					{ op: "add_branch", parentId: "0.0.0.0.0.0", label: "TooDeep" }
+				])
+				expect(deepOps.results[0]?.ok).toBe(true)
+				expect(deepOps.results[1]?.ok).toBe(true)
+				expect(deepOps.results[2]?.ok).toBe(false)
+
+				// Flashcard GoToPosition bounds & RapidQuiz SelectOption out-of-range guard
+				const r5Deck = deriveFlashcardDeckFromConceptPack(SAMPLE_STUDIO_PACK, "vi")
+				const fcTrace = yield* MachineTest.run(FlashcardDeckMachine, {
+					input: r5Deck,
+					events: [
+						{ _tag: "GoToPosition", position: r5Deck.cards.length + 5 },
+						{ _tag: "GoToPosition", position: -3 }
+					]
+				})
+				expect(fcTrace.steps[0]?.after.value.position).toBe(
+					Math.max(0, r5Deck.cards.length - 1)
+				)
+				expect(fcTrace.steps[1]?.after.value.position).toBe(0)
+
+				const r5Quiz = deriveRapidQuizFromConceptPack(SAMPLE_STUDIO_PACK, "vi")
+				const r5QuizTrace = yield* MachineTest.run(RapidQuizMachine, {
+					input: r5Quiz,
+					events: [{ _tag: "SelectOption", optionIndex: 99 }]
+				})
+				expect(r5QuizTrace.steps[0]?.after.value.answers[0]).toBeNull()
 			})
 	)
 })

@@ -359,9 +359,11 @@ function FlashcardDeckViewerBody({
 						send(FlashcardDeckEvents.GoToPosition({ position: position - 1 }))
 					}
 				}}
-				onNext={() =>
-					send(FlashcardDeckEvents.GoToPosition({ position: position + 1 }))
-				}
+				onNext={() => {
+					if (position < order.length - 1) {
+						send(FlashcardDeckEvents.GoToPosition({ position: position + 1 }))
+					}
+				}}
 			>
 				<FlashcardFlipSurface
 					card={card}
@@ -424,6 +426,7 @@ function FlashcardDeckViewerBody({
 							variant="secondary"
 							size="md"
 							data-slot="flashcard-next-button"
+							disabled={position >= order.length - 1}
 							onClick={() =>
 								send(
 									FlashcardDeckEvents.GoToPosition({ position: position + 1 })
@@ -479,6 +482,7 @@ function FlashcardDeckViewerBody({
 							type="button"
 							variant="outline"
 							size="sm"
+							disabled={position >= order.length - 1}
 							onClick={() =>
 								send(
 									FlashcardDeckEvents.GoToPosition({ position: position + 1 })
@@ -540,6 +544,7 @@ function FlashcardDeckViewerBody({
 						variant="outline"
 						size="md"
 						data-slot="flashcard-next-button"
+						disabled={position >= order.length - 1}
 						onClick={() =>
 							send(FlashcardDeckEvents.GoToPosition({ position: position + 1 }))
 						}

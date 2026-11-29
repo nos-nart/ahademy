@@ -142,10 +142,10 @@ export type WhiteboardOptionalArrowhead =
 
 const StudioFocusedGeoBaseFields = {
 	id: Schema.String,
-	x: Schema.Number,
-	y: Schema.Number,
-	w: Schema.Number,
-	h: Schema.Number,
+	x: Schema.Finite,
+	y: Schema.Finite,
+	w: Schema.Finite,
+	h: Schema.Finite,
 	color: WhiteboardColor,
 	fill: WhiteboardFillColorSchema,
 	text: Schema.optional(Schema.String),
@@ -170,14 +170,14 @@ export const StudioFocusedEllipseShapeSchema = Schema.Struct({
 export const StudioFocusedArrowShapeSchema = Schema.Struct({
 	id: Schema.String,
 	type: Schema.Literal("arrow"),
-	x1: Schema.Number,
-	y1: Schema.Number,
-	x2: Schema.Number,
-	y2: Schema.Number,
+	x1: Schema.Finite,
+	y1: Schema.Finite,
+	x2: Schema.Finite,
+	y2: Schema.Finite,
 	fromId: Schema.NullOr(Schema.String),
 	toId: Schema.NullOr(Schema.String),
 	kind: WhiteboardArrowKindSchema,
-	bend: Schema.Number,
+	bend: Schema.Finite,
 	color: WhiteboardColor,
 	text: Schema.optional(Schema.String),
 	note: Schema.optional(Schema.String)
@@ -186,10 +186,10 @@ export const StudioFocusedArrowShapeSchema = Schema.Struct({
 export const StudioFocusedLineShapeSchema = Schema.Struct({
 	id: Schema.String,
 	type: Schema.Literal("line"),
-	x1: Schema.Number,
-	y1: Schema.Number,
-	x2: Schema.Number,
-	y2: Schema.Number,
+	x1: Schema.Finite,
+	y1: Schema.Finite,
+	x2: Schema.Finite,
+	y2: Schema.Finite,
 	color: WhiteboardColor,
 	note: Schema.optional(Schema.String)
 })
@@ -197,12 +197,12 @@ export const StudioFocusedLineShapeSchema = Schema.Struct({
 export const StudioFocusedTextShapeSchema = Schema.Struct({
 	id: Schema.String,
 	type: Schema.Literal("text"),
-	x: Schema.Number,
-	y: Schema.Number,
-	w: Schema.Number,
-	h: Schema.Number,
+	x: Schema.Finite,
+	y: Schema.Finite,
+	w: Schema.Finite,
+	h: Schema.Finite,
 	text: Schema.String,
-	fontSize: Schema.Number,
+	fontSize: Schema.Finite,
 	color: WhiteboardColor,
 	note: Schema.optional(Schema.String)
 })
@@ -210,12 +210,12 @@ export const StudioFocusedTextShapeSchema = Schema.Struct({
 export const StudioFocusedFreedrawShapeSchema = Schema.Struct({
 	id: Schema.String,
 	type: Schema.Literal("freedraw"),
-	x: Schema.Number,
-	y: Schema.Number,
-	w: Schema.Number,
-	h: Schema.Number,
+	x: Schema.Finite,
+	y: Schema.Finite,
+	w: Schema.Finite,
+	h: Schema.Finite,
 	color: WhiteboardColor,
-	pointCount: Schema.Number,
+	pointCount: Schema.Int,
 	note: Schema.optional(Schema.String)
 })
 
@@ -393,22 +393,22 @@ export const WhiteboardAddOpSchema = Schema.Struct({
 	id: Schema.optional(Schema.String),
 	kind: WhiteboardAddKindSchema,
 	text: Schema.optional(Schema.String),
-	x: Schema.optional(Schema.Number),
-	y: Schema.optional(Schema.Number),
-	w: Schema.optional(Schema.Number),
-	h: Schema.optional(Schema.Number),
-	x2: Schema.optional(Schema.Number),
-	y2: Schema.optional(Schema.Number),
+	x: Schema.optional(Schema.Finite),
+	y: Schema.optional(Schema.Finite),
+	w: Schema.optional(Schema.Finite),
+	h: Schema.optional(Schema.Finite),
+	x2: Schema.optional(Schema.Finite),
+	y2: Schema.optional(Schema.Finite),
 	target: Schema.optional(Schema.String),
 	relation: Schema.optional(WhiteboardPlacementRelationSchema),
-	gap: Schema.optional(Schema.Number),
+	gap: Schema.optional(Schema.Finite),
 	align: Schema.optional(WhiteboardPlacementAlignSchema),
 	color: Schema.optional(Schema.String),
 	fill: Schema.optional(Schema.String),
-	strokeWidth: Schema.optional(Schema.Number),
+	strokeWidth: Schema.optional(Schema.Finite),
 	strokeStyle: Schema.optional(WhiteboardStrokeStyle),
-	fontSize: Schema.optional(Schema.Number),
-	angle: Schema.optional(Schema.Number),
+	fontSize: Schema.optional(Schema.Finite),
+	angle: Schema.optional(Schema.Finite),
 	note: Schema.optional(Schema.String)
 })
 
@@ -417,15 +417,15 @@ export const WhiteboardConnectOpSchema = Schema.Struct({
 	id: Schema.optional(Schema.String),
 	fromId: Schema.optional(Schema.String),
 	toId: Schema.optional(Schema.String),
-	x1: Schema.optional(Schema.Number),
-	y1: Schema.optional(Schema.Number),
-	x2: Schema.optional(Schema.Number),
-	y2: Schema.optional(Schema.Number),
+	x1: Schema.optional(Schema.Finite),
+	y1: Schema.optional(Schema.Finite),
+	x2: Schema.optional(Schema.Finite),
+	y2: Schema.optional(Schema.Finite),
 	kind: Schema.optional(WhiteboardArrowKindSchema),
-	bend: Schema.optional(Schema.Number),
+	bend: Schema.optional(Schema.Finite),
 	text: Schema.optional(Schema.String),
 	color: Schema.optional(Schema.String),
-	strokeWidth: Schema.optional(Schema.Number),
+	strokeWidth: Schema.optional(Schema.Finite),
 	strokeStyle: Schema.optional(WhiteboardStrokeStyle),
 	startArrowhead: Schema.optional(WhiteboardOptionalArrowheadSchema),
 	endArrowhead: Schema.optional(WhiteboardOptionalArrowheadSchema),
@@ -435,11 +435,11 @@ export const WhiteboardConnectOpSchema = Schema.Struct({
 export const WhiteboardPlaceOpSchema = Schema.Struct({
 	op: Schema.Literal("place"),
 	id: Schema.String,
-	x: Schema.optional(Schema.Number),
-	y: Schema.optional(Schema.Number),
+	x: Schema.optional(Schema.Finite),
+	y: Schema.optional(Schema.Finite),
 	target: Schema.optional(Schema.String),
 	relation: Schema.optional(WhiteboardPlacementRelationSchema),
-	gap: Schema.optional(Schema.Number),
+	gap: Schema.optional(Schema.Finite),
 	align: Schema.optional(WhiteboardPlacementAlignSchema)
 })
 
@@ -447,17 +447,17 @@ export const WhiteboardUpdateOpSchema = Schema.Struct({
 	op: Schema.Literal("update"),
 	id: Schema.String,
 	text: Schema.optional(Schema.String),
-	x: Schema.optional(Schema.Number),
-	y: Schema.optional(Schema.Number),
-	w: Schema.optional(Schema.Number),
-	h: Schema.optional(Schema.Number),
+	x: Schema.optional(Schema.Finite),
+	y: Schema.optional(Schema.Finite),
+	w: Schema.optional(Schema.Finite),
+	h: Schema.optional(Schema.Finite),
 	color: Schema.optional(Schema.String),
 	fill: Schema.optional(Schema.String),
-	strokeWidth: Schema.optional(Schema.Number),
+	strokeWidth: Schema.optional(Schema.Finite),
 	strokeStyle: Schema.optional(WhiteboardStrokeStyle),
-	fontSize: Schema.optional(Schema.Number),
-	angle: Schema.optional(Schema.Number),
-	bend: Schema.optional(Schema.Number),
+	fontSize: Schema.optional(Schema.Finite),
+	angle: Schema.optional(Schema.Finite),
+	bend: Schema.optional(Schema.Finite),
 	kind: Schema.optional(WhiteboardArrowKindSchema),
 	note: Schema.optional(Schema.String)
 })
@@ -472,7 +472,7 @@ export const WhiteboardDistributeOpSchema = Schema.Struct({
 	op: Schema.Literal("distribute"),
 	ids: Schema.Array(Schema.String),
 	axis: WhiteboardDistributeAxisSchema,
-	gap: Schema.optional(Schema.Number)
+	gap: Schema.optional(Schema.Finite)
 })
 
 export const WhiteboardGroupBoxOpSchema = Schema.Struct({
@@ -482,14 +482,14 @@ export const WhiteboardGroupBoxOpSchema = Schema.Struct({
 	text: Schema.optional(Schema.String),
 	color: Schema.optional(Schema.String),
 	fill: Schema.optional(Schema.String),
-	padding: Schema.optional(Schema.Number),
+	padding: Schema.optional(Schema.Finite),
 	note: Schema.optional(Schema.String)
 })
 
 export const WhiteboardUntangleOpSchema = Schema.Struct({
 	op: Schema.Literal("untangle"),
 	ids: Schema.optional(Schema.Array(Schema.String)),
-	maxDistance: Schema.optional(Schema.Number)
+	maxDistance: Schema.optional(Schema.Finite)
 })
 
 export const WhiteboardRemoveOpSchema = Schema.Struct({
@@ -503,9 +503,9 @@ export const WhiteboardClearOpSchema = Schema.Struct({
 
 export const WhiteboardFitViewOpSchema = Schema.Struct({
 	op: Schema.Literal("fit_view"),
-	viewportWidth: Schema.optional(Schema.Number),
-	viewportHeight: Schema.optional(Schema.Number),
-	padding: Schema.optional(Schema.Number)
+	viewportWidth: Schema.optional(Schema.Finite),
+	viewportHeight: Schema.optional(Schema.Finite),
+	padding: Schema.optional(Schema.Finite)
 })
 
 export const WhiteboardCanvasOpSchema = Schema.Union([
@@ -537,13 +537,24 @@ export interface EstimatedWhiteboardTextDimensions {
 	readonly lineCount: number
 }
 
+function clampWhiteboardFontSize(
+	fontSize: number | undefined,
+	fallback: number
+): number {
+	const raw =
+		fontSize !== undefined && Number.isFinite(fontSize) ? fontSize : fallback
+	return Math.max(8, Math.min(96, Math.round(raw)))
+}
+
 export function estimateWhiteboardTextDimensions(
 	text: string,
 	fontSize: number,
 	kind: "rectangle" | "diamond" | "ellipse" | "text"
 ): EstimatedWhiteboardTextDimensions {
-	const safeFontSize =
-		Number.isFinite(fontSize) && fontSize > 0 ? fontSize : DEFAULT_SHAPE_FONT_SIZE
+	const safeFontSize = clampWhiteboardFontSize(
+		fontSize,
+		DEFAULT_SHAPE_FONT_SIZE
+	)
 	const charWidth = safeFontSize * 0.58
 	const lineHeight = safeFontSize * 1.35
 	const lines = text.split("\n")
@@ -1422,7 +1433,7 @@ export function compileWhiteboardOps(
 				const textContent = op.text ?? ""
 				const defaultFontSize =
 					op.kind === "text" ? DEFAULT_TEXT_FONT_SIZE : DEFAULT_SHAPE_FONT_SIZE
-				const fontSize = op.fontSize ?? defaultFontSize
+				const fontSize = clampWhiteboardFontSize(op.fontSize, defaultFontSize)
 				const estimated = estimateWhiteboardTextDimensions(
 					textContent,
 					fontSize,
@@ -1437,6 +1448,17 @@ export function compileWhiteboardOps(
 
 				let pos: { readonly x: number; readonly y: number }
 				if (op.target !== undefined && op.relation !== undefined) {
+					if (op.target === id) {
+						usedIds.delete(id)
+						results.push({
+							index,
+							op: "add",
+							ok: false,
+							elementId: id,
+							message: `Cannot place element "${id}" relative to itself.`
+						})
+						break
+					}
 					const targetEl = elementsById.get(op.target)
 					if (targetEl === undefined) {
 						usedIds.delete(id)
@@ -1569,6 +1591,22 @@ export function compileWhiteboardOps(
 					}
 				}
 
+				if (
+					fromEl !== undefined &&
+					toEl !== undefined &&
+					fromEl.id === toEl.id
+				) {
+					usedIds.delete(id)
+					results.push({
+						index,
+						op: "connect",
+						ok: false,
+						elementId: id,
+						message: `Cannot connect shape "${fromEl.id}" to itself.`
+					})
+					break
+				}
+
 				const fromBox =
 					fromEl !== undefined
 						? getWhiteboardElementBounds(fromEl, elementsById)
@@ -1682,6 +1720,16 @@ export function compileWhiteboardOps(
 				let nextY = currentBounds.y
 
 				if (op.target !== undefined && op.relation !== undefined) {
+					if (op.target === el.id) {
+						results.push({
+							index,
+							op: "place",
+							ok: false,
+							elementId: op.id,
+							message: `Cannot place element "${op.id}" relative to itself.`
+						})
+						break
+					}
 					const targetEl = elementsById.get(op.target)
 					if (targetEl === undefined) {
 						results.push({
@@ -1767,8 +1815,10 @@ export function compileWhiteboardOps(
 					case "rectangle":
 					case "diamond":
 					case "ellipse": {
-						const nextFontSize =
-							op.fontSize ?? el.fontSize ?? DEFAULT_SHAPE_FONT_SIZE
+						const nextFontSize = clampWhiteboardFontSize(
+							op.fontSize,
+							el.fontSize ?? DEFAULT_SHAPE_FONT_SIZE
+						)
 						const nextLabel = op.text !== undefined ? op.text : el.label
 						const est =
 							op.text !== undefined
@@ -1808,7 +1858,10 @@ export function compileWhiteboardOps(
 					}
 					case "text": {
 						const nextText = op.text ?? el.text
-						const nextFontSize = op.fontSize ?? el.fontSize
+						const nextFontSize = clampWhiteboardFontSize(
+							op.fontSize,
+							el.fontSize
+						)
 						const est = estimateWhiteboardTextDimensions(
 							nextText,
 							nextFontSize,
@@ -1831,22 +1884,61 @@ export function compileWhiteboardOps(
 					}
 					case "arrow": {
 						const nextLabel = op.text !== undefined ? op.text : el.label
-						const nextFontSize = op.fontSize ?? el.fontSize
+						const nextFontSize =
+							op.fontSize !== undefined || el.fontSize !== undefined
+								? clampWhiteboardFontSize(
+										op.fontSize ?? el.fontSize,
+										DEFAULT_ARROW_FONT_SIZE
+									)
+								: undefined
 						const nextKind = op.kind ?? el.kind
 						const nextBend = op.bend ?? el.bend
+						const nextWidth =
+							op.w !== undefined ? Math.max(1, round2(op.w)) : el.width
+						const nextHeight =
+							op.h !== undefined ? Math.max(1, round2(op.h)) : el.height
+						const shouldRescalePoints =
+							op.w !== undefined || op.h !== undefined
+						const scaleX =
+							shouldRescalePoints && el.width > 0 ? nextWidth / el.width : 1
+						const scaleY =
+							shouldRescalePoints && el.height > 0 ? nextHeight / el.height : 1
+						const nextPoints = shouldRescalePoints
+							? el.points.map(
+									([px, py]): readonly [number, number] => [
+										round2(px * scaleX),
+										round2(py * scaleY)
+									]
+								)
+							: el.points
+						const explicitMoveDetaches =
+							op.x !== undefined || op.y !== undefined
 						const {
 							label: _oldLabel,
 							fontSize: _oldFs,
 							kind: _oldKind,
 							bend: _oldBend,
 							note: _oldNote,
+							startBinding: _oldStartBinding,
+							endBinding: _oldEndBinding,
 							...rest
 						} = el
 						updated = {
 							...rest,
 							...nextBase,
-							width: op.w !== undefined ? Math.max(1, round2(op.w)) : el.width,
-							height: op.h !== undefined ? Math.max(1, round2(op.h)) : el.height,
+							points: nextPoints,
+							width: nextWidth,
+							height: nextHeight,
+							...(explicitMoveDetaches
+								? { startBinding: null, endBinding: null }
+								: {
+										...(el.startBinding !== undefined
+											? { startBinding: el.startBinding }
+											: {}),
+										...(el.endBinding !== undefined
+											? { endBinding: el.endBinding }
+											: {})
+									}),
 							...(nextKind !== undefined ? { kind: nextKind } : {}),
 							...(nextBend !== undefined ? { bend: nextBend } : {}),
 							...(nextLabel !== undefined && nextLabel.length > 0
@@ -1860,7 +1952,33 @@ export function compileWhiteboardOps(
 						}
 						break
 					}
-					case "line":
+					case "line": {
+						const nextWidth =
+							op.w !== undefined ? Math.max(1, round2(op.w)) : el.width
+						const nextHeight =
+							op.h !== undefined ? Math.max(1, round2(op.h)) : el.height
+						const shouldRescale = op.w !== undefined || op.h !== undefined
+						const scaleX =
+							shouldRescale && el.width > 0 ? nextWidth / el.width : 1
+						const scaleY =
+							shouldRescale && el.height > 0 ? nextHeight / el.height : 1
+						const { note: _oldNote, ...rest } = el
+						updated = {
+							...rest,
+							...nextBase,
+							width: nextWidth,
+							height: nextHeight,
+							points: shouldRescale
+								? el.points.map(
+										([px, py]): readonly [number, number] => [
+											round2(px * scaleX),
+											round2(py * scaleY)
+										]
+									)
+								: el.points
+						}
+						break
+					}
 					case "freedraw": {
 						const { note: _oldNote, ...rest } = el
 						updated = {
@@ -2474,6 +2592,28 @@ function buildMindMapFromBranches(
 	}
 }
 
+const MAX_MINDMAP_NODES = 120
+const MAX_MINDMAP_DEPTH = 6
+
+function measureMindMapStats(root: MindMapNode): {
+	readonly count: number
+	readonly maxDepth: number
+} {
+	let count = 0
+	let maxDepth = 0
+	const visit = (node: MindMapNode, depth: number): void => {
+		count += 1
+		if (depth > maxDepth) {
+			maxDepth = depth
+		}
+		for (const child of node.children) {
+			visit(child, depth + 1)
+		}
+	}
+	visit(root, 1)
+	return { count, maxDepth }
+}
+
 function collectMindMapNodeIds(root: MindMapNode): Set<string> {
 	const ids = new Set<string>()
 	const visit = (node: MindMapNode): void => {
@@ -2574,11 +2714,25 @@ export function compileMindMapOps(
 					})
 					break
 				}
-				currentRoot = buildMindMapFromBranches(
+				const candidateRoot = buildMindMapFromBranches(
 					op.title,
 					op.detailMarkdown,
 					op.branches
 				)
+				const stats = measureMindMapStats(candidateRoot)
+				if (
+					stats.count > MAX_MINDMAP_NODES ||
+					stats.maxDepth > MAX_MINDMAP_DEPTH
+				) {
+					results.push({
+						index,
+						op: "replace_tree",
+						ok: false,
+						message: `Mind map exceeds limits (nodes=${stats.count}/${MAX_MINDMAP_NODES}, depth=${stats.maxDepth}/${MAX_MINDMAP_DEPTH}).`
+					})
+					break
+				}
+				currentRoot = candidateRoot
 				changed = true
 				focusNodeId = "0"
 				expandedSet.add("0")
@@ -2618,10 +2772,28 @@ export function compileMindMapOps(
 				if (parentNode === undefined) {
 					break
 				}
-				const newId = allocateNextChildId(
-					parentNode,
-					collectMindMapNodeIds(currentRoot)
-				)
+				if (trail.length >= MAX_MINDMAP_DEPTH) {
+					results.push({
+						index,
+						op: "add_branch",
+						ok: false,
+						nodeId: op.parentId,
+						message: `Mind map depth limit (${MAX_MINDMAP_DEPTH}) reached under "${op.parentId}".`
+					})
+					break
+				}
+				const existingIds = collectMindMapNodeIds(currentRoot)
+				if (existingIds.size >= MAX_MINDMAP_NODES) {
+					results.push({
+						index,
+						op: "add_branch",
+						ok: false,
+						nodeId: op.parentId,
+						message: `Mind map node limit (${MAX_MINDMAP_NODES}) reached.`
+					})
+					break
+				}
+				const newId = allocateNextChildId(parentNode, existingIds)
 				const newNode: MindMapNode = {
 					id: newId,
 					label: trimmedLabel,

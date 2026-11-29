@@ -669,4 +669,31 @@ describe("Whiteboard geometry, bound arrows, hit-testing, camera decoupling, and
 		expect(buildWhiteboardArrowheadPath(100, 50, 0, "bar", 2)).toContain("M")
 		expect(buildWhiteboardArrowheadPath(100, 50, 0, "dot", 2)).toContain("a ")
 	})
+
+	it.effect(
+		"computes rotated AABB bounds accurately and keeps ClearScene on empty boards out of undo history",
+		() =>
+			Effect.gen(function* () {
+				const rect90 = makeRect("rot-90", 0, 0, 100, 40, { angle: 90 })
+				const b90 = getWhiteboardElementBounds(rect90)
+				expect(b90.x).toBeCloseTo(30, 5)
+				expect(b90.y).toBeCloseTo(-30, 5)
+				expect(b90.width).toBeCloseTo(40, 5)
+				expect(b90.height).toBeCloseTo(100, 5)
+
+				const rect45 = makeRect("rot-45", 0, 0, 100, 100, { angle: 45 })
+				const b45 = getWhiteboardElementBounds(rect45)
+				const expectedSpan = Math.SQRT2 * 100
+				expect(b45.width).toBeCloseTo(expectedSpan, 5)
+				expect(b45.height).toBeCloseTo(expectedSpan, 5)
+
+				const clearTrace = yield* MachineTest.run(StemWhiteboardMachine, {
+					input: emptyWhiteboardScene(),
+					events: [{ _tag: "ClearScene" }]
+				})
+				const finalSnapshot = clearTrace.steps[0]!.after.value
+				expect(finalSnapshot.past).toHaveLength(0)
+				expect(finalSnapshot.present.elements).toHaveLength(0)
+			})
+	)
 })

@@ -30,10 +30,13 @@ import {
 	createMachineContext,
 	useMachineResult
 } from "@typeonce/effect-machine-react"
-import { AtomMachine } from "@typeonce/effect-machine/reactivity"
+import type { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
 import { X } from "lucide-react"
 import { useCallback, useRef } from "react"
+import { MESSAGES } from "../../../i18n"
+import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
+import { MachineAtoms } from "../../../shared/atom-runtime"
 import {
 	readFileTextEffect,
 	runAbortableImportEffect
@@ -42,7 +45,6 @@ import { InlineMathQuickPicker } from "../../../shared/InlineMathQuickPicker"
 import { insertSnippetAtInputCursor } from "../../../shared/input-cursor"
 import { WhiteboardCanvas } from "./WhiteboardCanvas"
 import { WhiteboardToolbar } from "./WhiteboardToolbar"
-import { WHITEBOARD_COPY } from "./whiteboard-paths"
 
 export type StemWhiteboardMachineAtom = AtomMachine.MachineAtom<
 	Machine.Machine.Snapshot<
@@ -66,7 +68,7 @@ export type StemWhiteboardMachineAtom = AtomMachine.MachineAtom<
 
 const createStemWhiteboardMachineAtom = (
 	input: WhiteboardScene
-): StemWhiteboardMachineAtom => AtomMachine.make(StemWhiteboardMachine, input)
+): StemWhiteboardMachineAtom => MachineAtoms.make(StemWhiteboardMachine, input)
 
 export interface StemWhiteboardProps {
 	readonly resetKey: string
@@ -209,8 +211,9 @@ function StemWhiteboardBody({
 }: StemWhiteboardInnerProps & {
 	readonly machine: StemWhiteboardMachineAtom
 }) {
-	const copy = WHITEBOARD_COPY[locale]
+	const copy = MESSAGES[locale].whiteboard
 	const isCanvas = surface === "canvas"
+	const registry = useAhademyAtomRegistry()
 	const send = useAtomSet(machine.send)
 	const machineResult = useMachineResult(machine.result)
 	const rootSnapshot = AsyncResult.isSuccess(machineResult)
@@ -252,6 +255,7 @@ function StemWhiteboardBody({
 		null
 	)
 	const wheelPanRemainderRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
+	const activePointerIdRef = useRef<number | null>(null)
 	const isSpacePressedRef = useRef(false)
 	const dragOriginRef = useRef<{ readonly x: number; readonly y: number } | null>(
 		null
@@ -374,6 +378,11 @@ function StemWhiteboardBody({
 		onSceneChange?.(nextScene)
 	}
 
+	const readLiveSnapshot = () => {
+		const res = registry.get(machine.result)
+		return AsyncResult.isSuccess(res) ? res.value.value : rootSnapshot
+	}
+
 	const getViewportCenterAnchor = ():
 		| { readonly x: number; readonly y: number }
 		| undefined => {
@@ -392,14 +401,20 @@ function StemWhiteboardBody({
 		readonly factor?: number | undefined
 		readonly anchor?: { readonly x: number; readonly y: number } | undefined
 	}) => {
-		const nextScene = applyWhiteboardZoom(present, {
+		const livePresent = readLiveSnapshot()?.present ?? present
+		const liveView = livePresent.view ?? { x: 0, y: 0, zoom: 1 }
+		const nextScene = applyWhiteboardZoom(livePresent, {
 			delta: input.delta,
 			...(input.factor !== undefined ? { factor: input.factor } : {}),
 			...(input.anchor !== undefined
 				? { anchorX: input.anchor.x, anchorY: input.anchor.y }
 				: {})
 		})
-		if (nextScene === present) {
+		if (
+			nextScene.view?.zoom === liveView.zoom &&
+			nextScene.view?.x === liveView.x &&
+			nextScene.view?.y === liveView.y
+		) {
 			return
 		}
 		send(
@@ -411,13 +426,14 @@ function StemWhiteboardBody({
 					: {})
 			})
 		)
-		onSceneChange?.(nextScene)
+		const post = readLiveSnapshot()?.present ?? nextScene
+		onSceneChange?.(post)
 	}
 
 	const handleResetView = () => {
-		const nextScene = resetWhiteboardView(present)
 		send(StemWhiteboardEvents.ResetView())
-		onSceneChange?.(nextScene)
+		const post = readLiveSnapshot()?.present ?? resetWhiteboardView(present)
+		onSceneChange?.(post)
 	}
 
 	latestWheelHandlerRef.current = (event: WheelEvent) => {
@@ -431,6 +447,9 @@ function StemWhiteboardBody({
 				event.deltaY,
 				event.deltaMode
 			)
+			if (normalizedDeltaY === 0) {
+				return
+			}
 			const clampedDeltaY = Math.max(-100, Math.min(100, normalizedDeltaY))
 			const factor = Math.exp(-clampedDeltaY * 0.008)
 			const rect = container.getBoundingClientRect()
@@ -466,11 +485,15 @@ function StemWhiteboardBody({
 		if (stepX === 0 && stepY === 0) {
 			return
 		}
-		const nextViewX = activeView.x + stepX
-		const nextViewY = activeView.y + stepY
-		const nextScene = panWhiteboardView(present, nextViewX, nextViewY)
+		const livePresent = readLiveSnapshot()?.present ?? present
+		const liveView = livePresent.view ?? { x: 0, y: 0, zoom: 1 }
+		const nextViewX = liveView.x + stepX
+		const nextViewY = liveView.y + stepY
 		send(StemWhiteboardEvents.PanViewport({ x: nextViewX, y: nextViewY }))
-		onSceneChange?.(nextScene)
+		const post =
+			readLiveSnapshot()?.present ??
+			panWhiteboardView(livePresent, nextViewX, nextViewY)
+		onSceneChange?.(post)
 	}
 
 	const attachCanvasContainer = useCallback((node: HTMLDivElement | null) => {
@@ -533,6 +556,7 @@ function StemWhiteboardBody({
 	}
 
 	const clearActiveGestureState = () => {
+		activePointerIdRef.current = null
 		moveTargetRef.current = null
 		dragOriginRef.current = null
 		if (eraseGestureRef.current !== null) {
@@ -570,28 +594,42 @@ function StemWhiteboardBody({
 
 	const handleUndo = () => {
 		clearActiveGestureState()
-		const previous = past[past.length - 1]
+		const currentSnapshot = readLiveSnapshot()
+		const currentPast = currentSnapshot?.past ?? past
+		const previous = currentPast[currentPast.length - 1]
 		if (previous === undefined) {
 			return
 		}
 		send(StemWhiteboardEvents.UndoScene())
-		onSceneChange?.({
-			...previous,
-			view: present.view
-		})
+		const postSnapshot = readLiveSnapshot()
+		onSceneChange?.(
+			postSnapshot !== undefined
+				? postSnapshot.present
+				: {
+						...previous,
+						view: present.view
+					}
+		)
 	}
 
 	const handleRedo = () => {
 		clearActiveGestureState()
-		const next = future[0]
+		const currentSnapshot = readLiveSnapshot()
+		const currentFuture = currentSnapshot?.future ?? future
+		const next = currentFuture[0]
 		if (next === undefined) {
 			return
 		}
 		send(StemWhiteboardEvents.RedoScene())
-		onSceneChange?.({
-			...next,
-			view: present.view
-		})
+		const postSnapshot = readLiveSnapshot()
+		onSceneChange?.(
+			postSnapshot !== undefined
+				? postSnapshot.present
+				: {
+						...next,
+						view: present.view
+					}
+		)
 	}
 
 	const handleClear = () => {
@@ -742,9 +780,16 @@ function StemWhiteboardBody({
 	}
 
 	const handlePointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
+		if (
+			activePointerIdRef.current !== null &&
+			activePointerIdRef.current !== event.pointerId
+		) {
+			return
+		}
 		if (!isEditableEventTarget(event.target)) {
 			whiteboardRootRef.current?.focus({ preventScroll: true })
 		}
+		activePointerIdRef.current = event.pointerId
 		capturePointerSafely(event.currentTarget, event.pointerId)
 
 		if (
@@ -775,14 +820,38 @@ function StemWhiteboardBody({
 					hitTestWhiteboardElement(el, pt.x, pt.y, hitMargin, elementsById)
 				)
 			if (hit !== undefined) {
+				let initialDragElement = hit
+				if (
+					hit.type === "arrow" &&
+					(hit.startBinding != null || hit.endBinding != null)
+				) {
+					const geo = resolveWhiteboardArrowGeometry(hit, elementsById)
+					const bakedDx =
+						Math.round((geo.endPoint.x - geo.startPoint.x) * 100) / 100
+					const bakedDy =
+						Math.round((geo.endPoint.y - geo.startPoint.y) * 100) / 100
+					initialDragElement = {
+						...hit,
+						x: Math.round(geo.startPoint.x * 100) / 100,
+						y: Math.round(geo.startPoint.y * 100) / 100,
+						width: Math.max(1, Math.round(Math.abs(bakedDx) * 100) / 100),
+						height: Math.max(1, Math.round(Math.abs(bakedDy) * 100) / 100),
+						points: [
+							[0, 0],
+							[bakedDx, bakedDy]
+						],
+						startBinding: null,
+						endBinding: null
+					}
+				}
 				moveTargetRef.current = {
 					elementId: hit.id,
 					startSceneX: pt.x,
 					startSceneY: pt.y,
-					origX: hit.x,
-					origY: hit.y
+					origX: initialDragElement.x,
+					origY: initialDragElement.y
 				}
-				send(StemWhiteboardEvents.UpdateDraft({ draft: hit }))
+				send(StemWhiteboardEvents.UpdateDraft({ draft: initialDragElement }))
 			} else if (selectedIds.length > 0) {
 				send(StemWhiteboardEvents.SelectElements({ ids: [] }))
 			}
@@ -808,6 +877,10 @@ function StemWhiteboardBody({
 		}
 
 		if (activeTool === "text") {
+			if (draftElement !== null && draftElement.type === "text") {
+				commitTextDraft()
+			}
+			activePointerIdRef.current = null
 			dragOriginRef.current = null
 			moveTargetRef.current = null
 			send(
@@ -924,6 +997,12 @@ function StemWhiteboardBody({
 	}
 
 	const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+		if (
+			activePointerIdRef.current !== null &&
+			activePointerIdRef.current !== event.pointerId
+		) {
+			return
+		}
 		const panGesture = panGestureRef.current
 		if (panGesture !== null) {
 			const nextViewX = Math.round(
@@ -1076,6 +1155,13 @@ function StemWhiteboardBody({
 	}
 
 	const handlePointerUp = (event: React.PointerEvent<SVGSVGElement>) => {
+		if (
+			activePointerIdRef.current !== null &&
+			activePointerIdRef.current !== event.pointerId
+		) {
+			return
+		}
+		activePointerIdRef.current = null
 		releasePointerSafely(event.currentTarget, event.pointerId)
 
 		const panGesture = panGestureRef.current
@@ -1184,6 +1270,13 @@ function StemWhiteboardBody({
 	}
 
 	const handlePointerCancel = (event: React.PointerEvent<SVGSVGElement>) => {
+		if (
+			activePointerIdRef.current !== null &&
+			activePointerIdRef.current !== event.pointerId
+		) {
+			return
+		}
+		activePointerIdRef.current = null
 		releasePointerSafely(event.currentTarget, event.pointerId)
 
 		if (panGestureRef.current !== null) {
@@ -1391,7 +1484,12 @@ function StemWhiteboardBody({
 			canUndo={past.length > 0}
 			canRedo={future.length > 0}
 			onSelectTool={(tool) => {
-				moveTargetRef.current = null
+				if (draftElement !== null && draftElement.type === "text") {
+					commitTextDraft()
+				} else if (draftElement !== null) {
+					send(StemWhiteboardEvents.UpdateDraft({ draft: null }))
+				}
+				clearActiveGestureState()
 				send(StemWhiteboardEvents.SelectTool({ tool }))
 			}}
 			onInsertMath={handleInsertMathLabel}
