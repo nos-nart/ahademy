@@ -15,7 +15,7 @@ import {
 	type Subject,
 	type UserId
 } from "@ahademy/domain"
-import { Context, Effect } from "effect"
+import { Clock, Context, Effect } from "effect"
 import {
 	requireVerifiedRpcUserActor,
 	RpcSessionAuth
@@ -82,13 +82,14 @@ export const ExamRpcHandlersLive = ExamRpcs.toLayer(
 		const sessionAuth = yield* RpcSessionAuth
 		return {
 			ListMockExams: (filter) => store.listMockExams(filter),
-			StartExamAttempt: ({ examId, startedAtEpochMs }, { headers }) =>
+			StartExamAttempt: ({ examId }, { headers }) =>
 				Effect.gen(function*() {
 					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					const nowMs = yield* Clock.currentTimeMillis
 					return yield* store.startExamAttempt({
 						userId: actor.id,
 						examId,
-						startedAtEpochMs
+						startedAtEpochMs: nowMs
 					})
 				}),
 			SaveExamCheckpoint: (payload, { headers }) =>
@@ -102,8 +103,10 @@ export const ExamRpcHandlersLive = ExamRpcs.toLayer(
 			SubmitExamAttempt: (payload, { headers }) =>
 				Effect.gen(function*() {
 					const actor = yield* requireVerifiedRpcUserActor(sessionAuth, headers)
+					const nowMs = yield* Clock.currentTimeMillis
 					return yield* store.submitExamAttempt({
 						...payload,
+						submittedAtEpochMs: nowMs,
 						userId: actor.id
 					})
 				}),

@@ -92,7 +92,18 @@ const unzipArchive = Effect.fn("DocxExamParser.unzipArchive")(function* (
 		});
 	}
 
-	const totalEntries = readUint16LE(archiveBytes, eocdOffset + 10);
+	const MAX_DOCX_ZIP_ENTRIES = 2048;
+	const isRequiredDocxEntry = (entryName: string): boolean =>
+		entryName === "word/document.xml" ||
+		entryName === "word/_rels/document.xml.rels" ||
+		(entryName.startsWith("word/embeddings/") && entryName.endsWith(".bin")) ||
+		(entryName.startsWith("word/media/") &&
+			/\.(png|jpe?g|gif|webp)$/i.test(entryName));
+
+	const totalEntries = Math.min(
+		readUint16LE(archiveBytes, eocdOffset + 10),
+		MAX_DOCX_ZIP_ENTRIES,
+	);
 	const centralDirOffset = readUint32LE(archiveBytes, eocdOffset + 16);
 	let ptr = centralDirOffset;
 	const descriptors: Array<ZipEntryDescriptor> = [];
@@ -115,6 +126,9 @@ const unzipArchive = Effect.fn("DocxExamParser.unzipArchive")(function* (
 		const fileName = UTF8_DECODER.decode(fileNameBytes);
 		ptr += 46 + fileNameLength + extraLength + commentLength;
 
+		if (!isRequiredDocxEntry(fileName)) {
+			continue;
+		}
 		if (readUint32LE(archiveBytes, localHeaderOffset) !== 0x04034b50) {
 			continue;
 		}
@@ -1003,11 +1017,12 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 	const relsMap = new Map<string, string>();
 	if (relsXmlBytes !== undefined) {
 		const relsXml = UTF8_DECODER.decode(relsXmlBytes);
-		for (const match of relsXml.matchAll(
-			/<Relationship\b[^>]*\bId="([^"]+)"[^>]*\bTarget="([^"]+)"/g,
-		)) {
-			const id = match[1];
-			const target = match[2];
+		for (const match of relsXml.matchAll(/<Relationship\b([^>]*)\/?>/g)) {
+			const attrs = match[1] ?? "";
+			const idMatch = /\bId="([^"]+)"/.exec(attrs);
+			const targetMatch = /\bTarget="([^"]+)"/.exec(attrs);
+			const id = idMatch?.[1];
+			const target = targetMatch?.[1];
 			if (id !== undefined && target !== undefined) {
 				relsMap.set(id, target);
 			}
@@ -1132,16 +1147,26 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 					firstRow[0]?.toLowerCase().includes("câu") &&
 					secondRow[0]?.toLowerCase().includes("đáp án")
 				) {
-					const isPart1Table = firstRow.length > 10;
+					const answerCells = secondRow
+						.slice(1)
+						.map((cell) => cell.trim())
+						.filter((cell) => cell.length > 0);
+					const isPart1Table =
+						answerCells.length > 0 &&
+						answerCells.every((cell) => /^[ABCD]$/i.test(cell));
 					for (let c = 1; c < firstRow.length; c += 1) {
 						const qNum = Number.parseInt(firstRow[c] ?? "", 10);
 						const ans = (secondRow[c] ?? "").trim();
 						if (!Number.isNaN(qNum) && ans.length > 0) {
+							const upperAns = ans.toUpperCase();
 							if (
 								isPart1Table &&
-								(ans === "A" || ans === "B" || ans === "C" || ans === "D")
+								(upperAns === "A" ||
+									upperAns === "B" ||
+									upperAns === "C" ||
+									upperAns === "D")
 							) {
-								part1AnswerKey.set(qNum, ans);
+								part1AnswerKey.set(qNum, upperAns);
 							} else {
 								part3AnswerKey.set(qNum, ans);
 							}
@@ -1508,6 +1533,12 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 		questions,
 	});
 
+	const hasCompleteAnswerKey =
+		questions.length > 0 &&
+		(part1Blocks.length === 0 || part1AnswerKey.size >= part1Blocks.length) &&
+		(part2Blocks.length === 0 || part2AnswerKey.size >= part2Blocks.length) &&
+		(part3Blocks.length === 0 || part3AnswerKey.size >= part3Blocks.length);
+
 	const exam: MockExam = {
 		examId:
 			options?.examId !== undefined
@@ -1519,11 +1550,9 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 		subject: detectedSubject,
 		durationSeconds: durationMinutes * 60,
 		questions,
+		hasOfficialAnswerKey: hasCompleteAnswerKey,
 		version: 1,
 	};
-
-	const hasCompleteAnswerKey =
-		part1Blocks.length > 0 && part1AnswerKey.size >= part1Blocks.length;
 
 	return {
 		exam,

@@ -4,12 +4,12 @@ import { computeDeterministicExamId } from "./docx-exam-parser"
 import { ExamParseError } from "./errors"
 import { inflateCompressedBytes } from "./exam-decompression"
 import { ExamId, QuestionId } from "./ids"
-import type {
+import {
 	ExamQuestion,
-	MockExam,
-	MultipleChoiceQuestion,
-	ShortResponseQuestion,
-	TrueFalseClusterQuestion
+	type MockExam,
+	type MultipleChoiceQuestion,
+	type ShortResponseQuestion,
+	type TrueFalseClusterQuestion
 } from "./rpc/admin-rpcs"
 
 export interface PdfFigureCropBox {
@@ -352,7 +352,11 @@ export const extractPdfDecodedText = Effect.fn(
 				let chars = ""
 				for (let i = 0; i < dstHex.length; i += 4) {
 					const codePoint = Number.parseInt(dstHex.slice(i, i + 4), 16)
-					if (Number.isFinite(codePoint)) {
+					if (
+						Number.isFinite(codePoint) &&
+						codePoint >= 0 &&
+						codePoint <= 0x10ffff
+					) {
 						chars += String.fromCodePoint(codePoint)
 					}
 				}
@@ -370,17 +374,25 @@ export const extractPdfDecodedText = Effect.fn(
 				const width = startHex.length
 				const startCode = Number.parseInt(startHex, 16)
 				const endCode = Number.parseInt(endHex, 16)
-				let dstCode = Number.parseInt(dstHex, 16)
 				if (
-					Number.isFinite(startCode) &&
-					Number.isFinite(endCode) &&
-					Number.isFinite(dstCode)
+					!Number.isFinite(startCode) ||
+					!Number.isFinite(endCode) ||
+					endCode < startCode ||
+					endCode - startCode > 4096 ||
+					dstHex.length === 0 ||
+					dstHex.length > 8
 				) {
+					continue
+				}
+				let dstCode = Number.parseInt(dstHex, 16)
+				if (Number.isFinite(dstCode)) {
 					for (let code = startCode; code <= endCode; code += 1) {
-						map.set(
-							code.toString(16).toUpperCase().padStart(width, "0"),
-							String.fromCodePoint(dstCode)
-						)
+						if (dstCode >= 0 && dstCode <= 0x10ffff) {
+							map.set(
+								code.toString(16).toUpperCase().padStart(width, "0"),
+								String.fromCodePoint(dstCode)
+							)
+						}
 						dstCode += 1
 					}
 				}
@@ -559,7 +571,10 @@ function parsePdfSolutionKey(decodedText: string): ParsedSolutionKey {
 		const num = Number(item[1])
 		const body = (item[2] ?? "").trim()
 		const choiceMatch = /(?:Chọn|Đáp\s*án)\s*[:.]?\s*([ABCD])\b/iu.exec(body)
-		const letter = (choiceMatch?.[1] ?? "A").toUpperCase()
+		if (choiceMatch?.[1] === undefined) {
+			continue
+		}
+		const letter = choiceMatch[1].toUpperCase()
 		const idx: 0 | 1 | 2 | 3 =
 			letter === "B" ? 1 : letter === "C" ? 2 : letter === "D" ? 3 : 0
 		part1.push({
@@ -592,6 +607,7 @@ function parsePdfSolutionKey(decodedText: string): ParsedSolutionKey {
 			false,
 			false
 		]
+		let matchedVerdicts = 0
 		for (const sub of subMatches) {
 			const label = (sub[1] ?? "a").toLowerCase()
 			const subBody = sub[2] ?? ""
@@ -600,14 +616,19 @@ function parsePdfSolutionKey(decodedText: string): ParsedSolutionKey {
 			const verdictMatches = Array.from(
 				subBody.matchAll(/(Đúng|Sai)\s*\./gi)
 			)
-			const lastVerdict = verdictMatches[verdictMatches.length - 1]?.[1] ?? ""
-			flags[idx] = /^đúng$/i.test(lastVerdict)
+			const lastVerdict = verdictMatches[verdictMatches.length - 1]?.[1]
+			if (lastVerdict !== undefined) {
+				matchedVerdicts += 1
+				flags[idx] = /^đúng$/i.test(lastVerdict)
+			}
 		}
-		part2.push({
-			number: num,
-			statements: flags,
-			explanation: body
-		})
+		if (matchedVerdicts > 0) {
+			part2.push({
+				number: num,
+				statements: flags,
+				explanation: body
+			})
+		}
 	}
 
 	const part3: Array<{
@@ -628,15 +649,18 @@ function parsePdfSolutionKey(decodedText: string): ParsedSolutionKey {
 			/Đáp\s*(?:số|án)\s*:\s*([+-\u2212\u2013\u2014]?\d+(?:[.,]\d+)?)/iu.exec(
 				body
 			)
-		const numericVal =
-			ansMatch?.[1] !== undefined
-				? Number.parseFloat(
-						ansMatch[1].replace(/[\u2212\u2013\u2014]/g, "-").replace(",", ".")
-					)
-				: 0
+		if (ansMatch?.[1] === undefined) {
+			continue
+		}
+		const numericVal = Number.parseFloat(
+			ansMatch[1].replace(/[\u2212\u2013\u2014]/g, "-").replace(",", ".")
+		)
+		if (!Number.isFinite(numericVal)) {
+			continue
+		}
 		part3.push({
 			number: num,
-			expectedNumericAnswer: Number.isFinite(numericVal) ? numericVal : 0,
+			expectedNumericAnswer: numericVal,
 			explanation: body
 		})
 	}
@@ -653,10 +677,20 @@ function buildBacNinhMath1002Questions(
 	const crop = (box: PdfFigureCropBox): string =>
 		hasPageImages ? `\n\n${formatPdfCropPlaceholder(box)}` : ""
 
+	const part1ByNumber = new Map(
+		solutionKey.part1.map((entry) => [entry.number, entry] as const)
+	)
+	const part2ByNumber = new Map(
+		solutionKey.part2.map((entry) => [entry.number, entry] as const)
+	)
+	const part3ByNumber = new Map(
+		solutionKey.part3.map((entry) => [entry.number, entry] as const)
+	)
+
 	const p1Explain = (idx: number, fallback: string): string =>
-		solutionKey.part1[idx]?.explanation ?? fallback
+		part1ByNumber.get(idx + 1)?.explanation ?? fallback
 	const p1Ans = (idx: number, fallback: 0 | 1 | 2 | 3): 0 | 1 | 2 | 3 =>
-		solutionKey.part1[idx]?.correctOptionIndex ?? fallback
+		part1ByNumber.get(idx + 1)?.correctOptionIndex ?? fallback
 
 	const part1Questions: ReadonlyArray<MultipleChoiceQuestion> = [
 		{
@@ -823,7 +857,7 @@ function buildBacNinhMath1002Questions(
 		idx: number,
 		fallback: readonly [boolean, boolean, boolean, boolean]
 	): readonly [boolean, boolean, boolean, boolean] =>
-		solutionKey.part2[idx]?.statements ?? fallback
+		part2ByNumber.get(idx + 1)?.statements ?? fallback
 
 	const q1Flags = p2Statements(0, [false, true, false, true])
 	const q2Flags = p2Statements(1, [true, false, false, true])
@@ -953,7 +987,7 @@ function buildBacNinhMath1002Questions(
 	]
 
 	const p3Ans = (idx: number, fallback: number): number =>
-		solutionKey.part3[idx]?.expectedNumericAnswer ?? fallback
+		part3ByNumber.get(idx + 1)?.expectedNumericAnswer ?? fallback
 
 	const part3Questions: ReadonlyArray<ShortResponseQuestion> = [
 		{
@@ -1090,30 +1124,45 @@ export function buildQuestionsFromSectionCounts(
 	return questions
 }
 
+function partitionQuestionsByPart(questions: ReadonlyArray<ExamQuestion>): {
+	readonly part1: Array<MultipleChoiceQuestion>
+	readonly part2: Array<TrueFalseClusterQuestion>
+	readonly part3: Array<ShortResponseQuestion>
+} {
+	const part1: Array<MultipleChoiceQuestion> = []
+	const part2: Array<TrueFalseClusterQuestion> = []
+	const part3: Array<ShortResponseQuestion> = []
+	for (const q of questions) {
+		ExamQuestion.match(q, {
+			MultipleChoiceQuestion: (mc) => {
+				part1.push(mc)
+			},
+			TrueFalseClusterQuestion: (tf) => {
+				part2.push(tf)
+			},
+			ShortResponseQuestion: (sr) => {
+				part3.push(sr)
+			}
+		})
+	}
+	return { part1, part2, part3 }
+}
+
 export function resizeExamQuestionSections(
 	exam: MockExam,
 	counts: PdfSectionQuestionCounts
 ): MockExam {
-	const existingP1 = exam.questions.filter(
-		(q): q is MultipleChoiceQuestion => q._tag === "MultipleChoiceQuestion"
-	)
-	const existingP2 = exam.questions.filter(
-		(q): q is TrueFalseClusterQuestion => q._tag === "TrueFalseClusterQuestion"
-	)
-	const existingP3 = exam.questions.filter(
-		(q): q is ShortResponseQuestion => q._tag === "ShortResponseQuestion"
-	)
+	const {
+		part1: existingP1,
+		part2: existingP2,
+		part3: existingP3
+	} = partitionQuestionsByPart(exam.questions)
 
-	const fallbackQuestions = buildQuestionsFromSectionCounts(counts)
-	const fallbackP1 = fallbackQuestions.filter(
-		(q): q is MultipleChoiceQuestion => q._tag === "MultipleChoiceQuestion"
-	)
-	const fallbackP2 = fallbackQuestions.filter(
-		(q): q is TrueFalseClusterQuestion => q._tag === "TrueFalseClusterQuestion"
-	)
-	const fallbackP3 = fallbackQuestions.filter(
-		(q): q is ShortResponseQuestion => q._tag === "ShortResponseQuestion"
-	)
+	const {
+		part1: fallbackP1,
+		part2: fallbackP2,
+		part3: fallbackP3
+	} = partitionQuestionsByPart(buildQuestionsFromSectionCounts(counts))
 
 	const nextP1: Array<MultipleChoiceQuestion> = []
 	for (let i = 0; i < counts.part1Count; i += 1) {

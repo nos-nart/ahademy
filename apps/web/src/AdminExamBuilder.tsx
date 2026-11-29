@@ -1,15 +1,19 @@
 import {
-	computeDeterministicExamId,
 	type DocxParsedExamResult,
 	ExamQuestion,
 	formatSubjectPaperHeader,
+	getExamPaperSectionHeading,
+	getExamQuestionPartKind,
+	getExamQuestionSectionNumber,
 	type MockExam,
 	parseDocxMockExam,
 	parsePdfExamArchive,
+	partitionExamQuestionsByPart,
 	resizeExamQuestionSections,
 	SELECTABLE_STEM_SUBJECTS,
 	type Subject,
-	SUBJECT_VI_LABELS
+	SUBJECT_VI_LABELS,
+	syncPlaceholderAnswerExplanation
 } from "@ahademy/domain"
 import {
 	Badge,
@@ -36,13 +40,14 @@ import {
 import { useAtom } from "@effect/atom-react"
 import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
-import { useCallback, useId, useRef, useState } from "react"
+import { useCallback, useId, useMemo, useRef, useState } from "react"
 import { useI18n } from "./i18n"
 import {
 	readFileBytesEffect,
 	runAbortableImportEffect
 } from "./shared/file-import"
 import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
+import { registerUserSessionResetHook } from "./shared/storage-service-live"
 import {
 	deletePublishedExamFromCatalog,
 	loadPublishedExamCatalogFromStorage,
@@ -64,6 +69,10 @@ interface InlineQuestionEditState {
 const inlineExamQuestionEditAtom = Atom.make<InlineQuestionEditState | null>(
 	null
 )
+
+registerUserSessionResetHook((registry) => {
+	registry.set(inlineExamQuestionEditAtom, null)
+})
 
 function replaceTupleItem4<T>(
 	tuple: readonly [T, T, T, T],
@@ -419,15 +428,6 @@ export const compressDocxExamImages = Effect.fn(
 	} satisfies CompressedDocxImportResult
 })
 
-function getSectionHeading(question: ExamQuestion): string {
-	return ExamQuestion.match(question, {
-		MultipleChoiceQuestion: () =>
-			"PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn",
-		TrueFalseClusterQuestion: () => "PHẦN II. Câu trắc nghiệm đúng sai",
-		ShortResponseQuestion: () => "PHẦN III. Câu trắc nghiệm trả lời ngắn"
-	})
-}
-
 export function AdminExamPaperSkeleton() {
 	return (
 		<div
@@ -511,6 +511,31 @@ export function AdminExamBuilder({
 	const [uploadedFiles, setUploadedFiles] = useState<
 		ReadonlyArray<FileWithPreview>
 	>([])
+	const answerKeyDialogDraftAtom = useMemo(
+		() =>
+			Atom.make<{
+				readonly examId: string
+				readonly questions: ReadonlyArray<ExamQuestion>
+				readonly shortTextById: Record<string, string>
+			} | null>(null),
+		[]
+	)
+	const [answerKeyDialogDraft, setAnswerKeyDialogDraft] = useAtom(
+		answerKeyDialogDraftAtom
+	)
+	const sectionCountDraftsAtom = useMemo(
+		() =>
+			Atom.make<{
+				readonly examId: string
+				readonly p1: string
+				readonly p2: string
+				readonly p3: string
+			} | null>(null),
+		[]
+	)
+	const [sectionCountDrafts, setSectionCountDrafts] = useAtom(
+		sectionCountDraftsAtom
+	)
 
 	const mountId = useId()
 	const importAbortRef = useRef<AbortController | null>(null)
@@ -716,14 +741,8 @@ export function AdminExamBuilder({
 		if (activeExam === null) {
 			return
 		}
-		const nextExamId = computeDeterministicExamId({
-			subject: nextSubject,
-			title: nextTitle,
-			questions: activeExam.questions
-		})
 		const nextExam: MockExam = {
 			...activeExam,
-			examId: nextExamId,
 			title: nextTitle,
 			subject: nextSubject
 		}
@@ -755,18 +774,26 @@ export function AdminExamBuilder({
 		if (activeExam === null) {
 			return
 		}
+		const shortFields = ExamQuestion.match(question, {
+			ShortResponseQuestion: (sr) => ({
+				shortNumeric: String(sr.expectedNumericAnswer),
+				shortTolerance: String(sr.tolerance)
+			}),
+			MultipleChoiceQuestion: () => ({
+				shortNumeric: "",
+				shortTolerance: "0.05"
+			}),
+			TrueFalseClusterQuestion: () => ({
+				shortNumeric: "",
+				shortTolerance: "0.05"
+			})
+		})
 		setInlineEditState({
 			mountId,
 			examId: activeExam.examId,
 			question,
-			shortNumeric:
-				question._tag === "ShortResponseQuestion"
-					? String(question.expectedNumericAnswer)
-					: "",
-			shortTolerance:
-				question._tag === "ShortResponseQuestion"
-					? String(question.tolerance)
-					: "0.05"
+			shortNumeric: shortFields.shortNumeric,
+			shortTolerance: shortFields.shortTolerance
 		})
 	}
 
@@ -778,49 +805,129 @@ export function AdminExamBuilder({
 		if (questionDraft === null) {
 			return
 		}
-		const finalized: ExamQuestion = ExamQuestion.match(questionDraft, {
-			MultipleChoiceQuestion: (mc) => mc,
-			TrueFalseClusterQuestion: (tf) => tf,
-			ShortResponseQuestion: (sr) => {
-				const trimmedExpected = shortNumericDraft.trim()
-				const trimmedTol = shortToleranceDraft.trim()
-				const parsedExpected =
-					trimmedExpected.length > 0
-						? Number(trimmedExpected.replaceAll(",", "."))
-						: Number.NaN
-				const parsedTol =
-					trimmedTol.length > 0
-						? Number(trimmedTol.replaceAll(",", "."))
-						: Number.NaN
-				return {
-					...sr,
-					expectedNumericAnswer: Number.isFinite(parsedExpected)
-						? parsedExpected
-						: sr.expectedNumericAnswer,
-					tolerance:
-						Number.isFinite(parsedTol) && parsedTol >= 0
-							? parsedTol
-							: sr.tolerance
+		const finalized: ExamQuestion = syncPlaceholderAnswerExplanation(
+			ExamQuestion.match(questionDraft, {
+				MultipleChoiceQuestion: (mc): ExamQuestion => mc,
+				TrueFalseClusterQuestion: (tf): ExamQuestion => tf,
+				ShortResponseQuestion: (sr): ExamQuestion => {
+					const trimmedExpected = shortNumericDraft.trim()
+					const trimmedTol = shortToleranceDraft.trim()
+					const parsedExpected =
+						trimmedExpected.length > 0
+							? Number(trimmedExpected.replaceAll(",", "."))
+							: Number.NaN
+					const parsedTol =
+						trimmedTol.length > 0
+							? Number(trimmedTol.replaceAll(",", "."))
+							: Number.NaN
+					return {
+						...sr,
+						expectedNumericAnswer: Number.isFinite(parsedExpected)
+							? parsedExpected
+							: sr.expectedNumericAnswer,
+						tolerance:
+							Number.isFinite(parsedTol) && parsedTol >= 0
+								? parsedTol
+								: sr.tolerance
+					}
 				}
-			}
-		})
+			})
+		)
 		handleUpdateQuestionInExam(finalized.questionId, () => finalized)
 		setAnswerKeySavedMessage(t.editor.examQuestionSavedBanner)
 		setInlineEditState(null)
+	}
+
+	const buildInitialAnswerKeyDraft = (examToDraft: MockExam) => {
+		const shortTextById: Record<string, string> = {}
+		for (const q of examToDraft.questions) {
+			ExamQuestion.match(q, {
+				ShortResponseQuestion: (sr) => {
+					shortTextById[sr.questionId] = String(sr.expectedNumericAnswer)
+				},
+				MultipleChoiceQuestion: () => undefined,
+				TrueFalseClusterQuestion: () => undefined
+			})
+		}
+		return {
+			examId: examToDraft.examId,
+			questions: examToDraft.questions,
+			shortTextById
+		}
+	}
+
+	const handleAnswerKeyDialogOpenChange = (nextOpen: boolean) => {
+		setIsAnswerKeyDialogOpen(nextOpen)
+		if (nextOpen && activeExam !== null) {
+			setAnswerKeyDialogDraft(buildInitialAnswerKeyDraft(activeExam))
+		} else if (!nextOpen) {
+			setAnswerKeyDialogDraft(null)
+		}
+	}
+
+	const updateAnswerKeyDraftQuestion = (
+		questionId: string,
+		updater: (question: ExamQuestion) => ExamQuestion
+	) => {
+		if (activeExam === null) {
+			return
+		}
+		setAnswerKeyDialogDraft((prev) => {
+			const base =
+				prev !== null && prev.examId === activeExam.examId
+					? prev
+					: buildInitialAnswerKeyDraft(activeExam)
+			return {
+				...base,
+				questions: base.questions.map((q) =>
+					q.questionId === questionId ? updater(q) : q
+				)
+			}
+		})
 	}
 
 	const handleSaveAnswerKeyDialog = () => {
 		if (activeExam === null) {
 			return
 		}
+		const staged =
+			answerKeyDialogDraft !== null &&
+			answerKeyDialogDraft.examId === activeExam.examId
+				? answerKeyDialogDraft
+				: null
+		const committedQuestions = (staged?.questions ?? activeExam.questions).map(
+			(q) =>
+				syncPlaceholderAnswerExplanation(
+					ExamQuestion.match(q, {
+						MultipleChoiceQuestion: (mc): ExamQuestion => mc,
+						TrueFalseClusterQuestion: (tf): ExamQuestion => tf,
+						ShortResponseQuestion: (sr): ExamQuestion => {
+							const rawText = staged?.shortTextById[sr.questionId]
+							if (rawText === undefined) {
+								return sr
+							}
+							const trimmed = rawText.trim()
+							if (trimmed.length === 0) {
+								return sr
+							}
+							const parsed = Number(trimmed.replaceAll(",", "."))
+							return Number.isFinite(parsed)
+								? { ...sr, expectedNumericAnswer: parsed }
+								: sr
+						}
+					})
+				)
+		)
 		const updatedExam: MockExam = {
 			...activeExam,
+			questions: committedQuestions,
 			hasOfficialAnswerKey: true
 		}
 		setEditedExamOverride(updatedExam)
 		setAnswerKeySavedMessage(
 			"Đã cập nhật bảng đáp án chuẩn để chấm điểm khi học sinh nộp bài."
 		)
+		setAnswerKeyDialogDraft(null)
 		setIsAnswerKeyDialogOpen(false)
 		setIsPublished(false)
 		onImportDocxExam?.(updatedExam)
@@ -1073,7 +1180,7 @@ export function AdminExamBuilder({
 								</Button>
 								<Dialog
 									open={isAnswerKeyDialogOpen}
-									onOpenChange={setIsAnswerKeyDialogOpen}
+									onOpenChange={handleAnswerKeyDialogOpenChange}
 								>
 									<Dialog.Trigger
 										render={
@@ -1102,287 +1209,228 @@ export function AdminExamBuilder({
 											</Dialog.Description>
 										</Dialog.Header>
 
-										<div className="space-y-5">
-											{activeExam.questions.some(
-												(q) => q._tag === "MultipleChoiceQuestion"
-											) ? (
-												<div className="space-y-2.5">
-													<h4 className="text-xs font-bold uppercase tracking-wide text-foreground">
-														PHẦN I. Trắc nghiệm nhiều lựa chọn (A, B, C, D)
-													</h4>
-													<div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
-														{activeExam.questions
-															.filter(
-																(
-																	q
-																): q is Extract<
-																	ExamQuestion,
-																	{ _tag: "MultipleChoiceQuestion" }
-																> => q._tag === "MultipleChoiceQuestion"
-															)
-															.map((mc, mcIdx) => (
-																<div
-																	key={mc.questionId}
-																	data-slot="answer-key-mcq-row"
-																	className="flex items-center justify-between gap-2 rounded border border-border bg-muted/20 px-2.5 py-1.5 text-xs"
-																>
-																	<span className="font-semibold text-foreground">
-																		Câu {mcIdx + 1}
-																	</span>
-																	<ButtonGroup
-																		aria-label={`Đáp án Phần I Câu ${String(mcIdx + 1)}`}
+										{(() => {
+											const dialogDraft =
+												answerKeyDialogDraft !== null &&
+												answerKeyDialogDraft.examId === activeExam.examId
+													? answerKeyDialogDraft
+													: null
+											const dialogQuestions =
+												dialogDraft?.questions ?? activeExam.questions
+											const {
+												part1: dialogPart1,
+												part2: dialogPart2,
+												part3: dialogPart3
+											} = partitionExamQuestionsByPart(dialogQuestions)
+
+											return (
+												<div className="space-y-5">
+													{dialogPart1.length > 0 ? (
+														<div className="space-y-2.5">
+															<h4 className="text-xs font-bold uppercase tracking-wide text-foreground">
+																PHẦN I. Trắc nghiệm nhiều lựa chọn (A, B, C, D)
+															</h4>
+															<div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+																{dialogPart1.map((mc, mcIdx) => (
+																	<div
+																		key={mc.questionId}
+																		data-slot="answer-key-mcq-row"
+																		className="flex items-center justify-between gap-2 rounded border border-border bg-muted/20 px-2.5 py-1.5 text-xs"
 																	>
-																		{OPTION_LETTERS.map((letter, optIdx) => {
-																			const typedIdx = optIdx as 0 | 1 | 2 | 3
-																			const isSelected =
-																				mc.correctOptionIndex === typedIdx
-																			return (
-																				<Button
-																					key={letter}
-																					type="button"
-																					size="xs"
-																					variant={
-																						isSelected ? "default" : "secondary"
-																					}
-																					onClick={() =>
-																						handleUpdateQuestionInExam(
-																							mc.questionId,
-																							() => ({
-																								...mc,
-																								correctOptionIndex: typedIdx
-																							})
-																						)
-																					}
-																				>
-																					{letter}
-																				</Button>
-																			)
-																		})}
-																	</ButtonGroup>
-																</div>
-															))}
-													</div>
-												</div>
-											) : null}
-
-											{activeExam.questions.some(
-												(q) => q._tag === "TrueFalseClusterQuestion"
-											) ? (
-												<div className="space-y-2.5">
-													<h4 className="text-xs font-bold uppercase tracking-wide text-foreground">
-														PHẦN II. Trắc nghiệm Đúng (✓) / Sai (✕)
-													</h4>
-													<div className="space-y-2">
-														{activeExam.questions
-															.filter(
-																(
-																	q
-																): q is Extract<
-																	ExamQuestion,
-																	{ _tag: "TrueFalseClusterQuestion" }
-																> => q._tag === "TrueFalseClusterQuestion"
-															)
-															.map((tf, tfIdx) => (
-																<div
-																	key={tf.questionId}
-																	data-slot="answer-key-tf-row"
-																	className="flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-muted/20 px-3 py-2 text-xs"
-																>
-																	<span className="font-semibold text-foreground">
-																		Câu {tfIdx + 1}
-																	</span>
-																	<div className="flex flex-wrap items-center gap-3">
-																		{STATEMENT_KEYS.map((stmtKey, stmtIdx) => {
-																			const currentStmt =
-																				tf.statements[stmtIdx] ??
-																				tf.statements[0]
-																			const isTrue = currentStmt.isTrue
-																			return (
-																				<div
-																					key={`${tf.questionId}-${stmtKey}`}
-																					className="flex items-center gap-1"
-																				>
-																					<span className="font-semibold text-muted-foreground">
-																						{stmtKey})
-																					</span>
-																					<ButtonGroup
-																						aria-label={`Phần II Câu ${String(tfIdx + 1)} ý ${stmtKey}`}
+																		<span className="font-semibold text-foreground">
+																			Câu {mcIdx + 1}
+																		</span>
+																		<ButtonGroup
+																			aria-label={`Đáp án Phần I Câu ${String(mcIdx + 1)}`}
+																		>
+																			{OPTION_LETTERS.map((letter, optIdx) => {
+																				const typedIdx = optIdx as 0 | 1 | 2 | 3
+																				const isSelected =
+																					mc.correctOptionIndex === typedIdx
+																				return (
+																					<Button
+																						key={letter}
+																						type="button"
+																						size="xs"
+																						variant={
+																							isSelected
+																								? "default"
+																								: "secondary"
+																						}
+																						onClick={() =>
+																							updateAnswerKeyDraftQuestion(
+																								mc.questionId,
+																								() => ({
+																									...mc,
+																									correctOptionIndex: typedIdx
+																								})
+																							)
+																						}
 																					>
-																						<Button
-																							type="button"
-																							size="xs"
-																							variant={
-																								isTrue ? "default" : "secondary"
-																							}
-																							onClick={() =>
-																								handleUpdateQuestionInExam(
-																									tf.questionId,
-																									() => {
-																										const s0 =
-																											stmtIdx === 0
-																												? {
-																														...tf.statements[0],
-																														isTrue: true
-																													}
-																												: tf.statements[0]
-																										const s1 =
-																											stmtIdx === 1
-																												? {
-																														...tf.statements[1],
-																														isTrue: true
-																													}
-																												: tf.statements[1]
-																										const s2 =
-																											stmtIdx === 2
-																												? {
-																														...tf.statements[2],
-																														isTrue: true
-																													}
-																												: tf.statements[2]
-																										const s3 =
-																											stmtIdx === 3
-																												? {
-																														...tf.statements[3],
-																														isTrue: true
-																													}
-																												: tf.statements[3]
-																										return {
-																											...tf,
-																											statements: [
-																												s0,
-																												s1,
-																												s2,
-																												s3
-																											]
-																										}
-																									}
-																								)
-																							}
-																						>
-																							✓
-																						</Button>
-																						<Button
-																							type="button"
-																							size="xs"
-																							variant={
-																								!isTrue
-																									? "default"
-																									: "secondary"
-																							}
-																							onClick={() =>
-																								handleUpdateQuestionInExam(
-																									tf.questionId,
-																									() => {
-																										const s0 =
-																											stmtIdx === 0
-																												? {
-																														...tf.statements[0],
-																														isTrue: false
-																													}
-																												: tf.statements[0]
-																										const s1 =
-																											stmtIdx === 1
-																												? {
-																														...tf.statements[1],
-																														isTrue: false
-																													}
-																												: tf.statements[1]
-																										const s2 =
-																											stmtIdx === 2
-																												? {
-																														...tf.statements[2],
-																														isTrue: false
-																													}
-																												: tf.statements[2]
-																										const s3 =
-																											stmtIdx === 3
-																												? {
-																														...tf.statements[3],
-																														isTrue: false
-																													}
-																												: tf.statements[3]
-																										return {
-																											...tf,
-																											statements: [
-																												s0,
-																												s1,
-																												s2,
-																												s3
-																											]
-																										}
-																									}
-																								)
-																							}
-																						>
-																							✕
-																						</Button>
-																					</ButtonGroup>
-																				</div>
-																			)
-																		})}
+																						{letter}
+																					</Button>
+																				)
+																			})}
+																		</ButtonGroup>
 																	</div>
-																</div>
-															))}
-													</div>
-												</div>
-											) : null}
+																))}
+															</div>
+														</div>
+													) : null}
 
-											{activeExam.questions.some(
-												(q) => q._tag === "ShortResponseQuestion"
-											) ? (
-												<div className="space-y-2.5">
-													<h4 className="text-xs font-bold uppercase tracking-wide text-foreground">
-														PHẦN III. Trắc nghiệm trả lời ngắn
-													</h4>
-													<div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
-														{activeExam.questions
-															.filter(
-																(
-																	q
-																): q is Extract<
-																	ExamQuestion,
-																	{ _tag: "ShortResponseQuestion" }
-																> => q._tag === "ShortResponseQuestion"
-															)
-															.map((sr, srIdx) => (
-																<div
-																	key={sr.questionId}
-																	data-slot="answer-key-short-row"
-																	className="flex items-center justify-between gap-2 rounded border border-border bg-muted/20 px-2.5 py-1.5 text-xs"
-																>
-																	<span className="shrink-0 font-semibold text-foreground">
-																		Câu {srIdx + 1}
-																	</span>
-																	<Input
-																		type="number"
-																		step="any"
-																		data-slot="answer-key-short-input"
-																		aria-label={`Đáp số Phần III Câu ${String(srIdx + 1)}`}
-																		className="h-7 w-24 px-2 text-xs font-mono"
-																		value={sr.expectedNumericAnswer}
-																		onChange={(e) => {
-																			const parsedVal = Number(
-																				e.target.value.replace(",", ".")
-																			)
-																			handleUpdateQuestionInExam(
-																				sr.questionId,
-																				() => ({
-																					...sr,
-																					expectedNumericAnswer: Number.isFinite(
-																						parsedVal
-																					)
-																						? parsedVal
-																						: 0
+													{dialogPart2.length > 0 ? (
+														<div className="space-y-2.5">
+															<h4 className="text-xs font-bold uppercase tracking-wide text-foreground">
+																PHẦN II. Trắc nghiệm Đúng (✓) / Sai (✕)
+															</h4>
+															<div className="space-y-2">
+																{dialogPart2.map((tf, tfIdx) => (
+																	<div
+																		key={tf.questionId}
+																		data-slot="answer-key-tf-row"
+																		className="flex flex-wrap items-center justify-between gap-3 rounded border border-border bg-muted/20 px-3 py-2 text-xs"
+																	>
+																		<span className="font-semibold text-foreground">
+																			Câu {tfIdx + 1}
+																		</span>
+																		<div className="flex flex-wrap items-center gap-3">
+																			{STATEMENT_KEYS.map((stmtKey, stmtIdx) => {
+																				const currentStmt =
+																					tf.statements[stmtIdx] ??
+																					tf.statements[0]
+																				const isTrue = currentStmt.isTrue
+																				return (
+																					<div
+																						key={`${tf.questionId}-${stmtKey}`}
+																						className="flex items-center gap-1"
+																					>
+																						<span className="font-semibold text-muted-foreground">
+																							{stmtKey})
+																						</span>
+																						<ButtonGroup
+																							aria-label={`Phần II Câu ${String(tfIdx + 1)} ý ${stmtKey}`}
+																						>
+																							<Button
+																								type="button"
+																								size="xs"
+																								variant={
+																									isTrue
+																										? "default"
+																										: "secondary"
+																								}
+																								onClick={() =>
+																									updateAnswerKeyDraftQuestion(
+																										tf.questionId,
+																										() => ({
+																											...tf,
+																											statements:
+																												replaceTupleItem4(
+																													tf.statements,
+																													stmtIdx,
+																													(item) => ({
+																														...item,
+																														isTrue: true
+																													})
+																												)
+																										})
+																									)
+																								}
+																							>
+																								✓
+																							</Button>
+																							<Button
+																								type="button"
+																								size="xs"
+																								variant={
+																									!isTrue
+																										? "default"
+																										: "secondary"
+																								}
+																								onClick={() =>
+																									updateAnswerKeyDraftQuestion(
+																										tf.questionId,
+																										() => ({
+																											...tf,
+																											statements:
+																												replaceTupleItem4(
+																													tf.statements,
+																													stmtIdx,
+																													(item) => ({
+																														...item,
+																														isTrue: false
+																													})
+																												)
+																										})
+																									)
+																								}
+																							>
+																								✕
+																							</Button>
+																						</ButtonGroup>
+																					</div>
+																				)
+																			})}
+																		</div>
+																	</div>
+																))}
+															</div>
+														</div>
+													) : null}
+
+													{dialogPart3.length > 0 ? (
+														<div className="space-y-2.5">
+															<h4 className="text-xs font-bold uppercase tracking-wide text-foreground">
+																PHẦN III. Trắc nghiệm trả lời ngắn
+															</h4>
+															<div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+																{dialogPart3.map((sr, srIdx) => (
+																	<div
+																		key={sr.questionId}
+																		data-slot="answer-key-short-row"
+																		className="flex items-center justify-between gap-2 rounded border border-border bg-muted/20 px-2.5 py-1.5 text-xs"
+																	>
+																		<span className="shrink-0 font-semibold text-foreground">
+																			Câu {srIdx + 1}
+																		</span>
+																		<Input
+																			type="text"
+																			inputMode="decimal"
+																			data-slot="answer-key-short-input"
+																			aria-label={`Đáp số Phần III Câu ${String(srIdx + 1)}`}
+																			className="h-7 w-24 px-2 text-xs font-mono"
+																			value={
+																				dialogDraft?.shortTextById[
+																					sr.questionId
+																				] ?? String(sr.expectedNumericAnswer)
+																			}
+																			onChange={(e) => {
+																				const rawText = e.target.value
+																				setAnswerKeyDialogDraft((prev) => {
+																					const base =
+																						prev !== null &&
+																						prev.examId === activeExam.examId
+																							? prev
+																							: buildInitialAnswerKeyDraft(
+																									activeExam
+																								)
+																					return {
+																						...base,
+																						shortTextById: {
+																							...base.shortTextById,
+																							[sr.questionId]: rawText
+																						}
+																					}
 																				})
-																			)
-																		}}
-																	/>
-																</div>
-															))}
-													</div>
+																			}}
+																		/>
+																	</div>
+																))}
+															</div>
+														</div>
+													) : null}
 												</div>
-											) : null}
-										</div>
+											)
+										})()}
 
 										<Dialog.Footer>
 											<Dialog.Close
@@ -1484,87 +1532,137 @@ export function AdminExamBuilder({
 									Cấu trúc số câu hỏi theo phần (tổng{" "}
 									{activeExam.questions.length} câu):
 								</span>
-								<div className="flex flex-wrap items-center gap-3">
-									<label className="flex items-center gap-1.5">
-										<span className="text-muted-foreground">Phần I (ABCD):</span>
-										<Input
-											type="number"
-											min={0}
-											max={50}
-											className="h-7 w-16 px-2 text-xs"
-											value={
-												activeExam.questions.filter(
-													(q) => q._tag === "MultipleChoiceQuestion"
-												).length
+								{(() => {
+									const {
+										part1: activeP1,
+										part2: activeP2,
+										part3: activeP3
+									} = partitionExamQuestionsByPart(activeExam.questions)
+									const activeDraft =
+										sectionCountDrafts !== null &&
+										sectionCountDrafts.examId === activeExam.examId
+											? sectionCountDrafts
+											: null
+									const p1Value = activeDraft?.p1 ?? String(activeP1.length)
+									const p2Value = activeDraft?.p2 ?? String(activeP2.length)
+									const p3Value = activeDraft?.p3 ?? String(activeP3.length)
+									const commitSectionDrafts = (nextDraft?: {
+										readonly p1: string
+										readonly p2: string
+										readonly p3: string
+									}) => {
+										const src = nextDraft ?? {
+											p1: p1Value,
+											p2: p2Value,
+											p3: p3Value
+										}
+										const parseCount = (
+											raw: string,
+											fallback: number,
+											max: number
+										) => {
+											const trimmed = raw.trim()
+											if (trimmed.length === 0) {
+												return fallback
 											}
-											onChange={(e) =>
-												handleResizeSectionCounts(
-													Number(e.target.value) || 0,
-													activeExam.questions.filter(
-														(q) => q._tag === "TrueFalseClusterQuestion"
-													).length,
-													activeExam.questions.filter(
-														(q) => q._tag === "ShortResponseQuestion"
-													).length
-												)
-											}
-										/>
-									</label>
-									<label className="flex items-center gap-1.5">
-										<span className="text-muted-foreground">
-											Phần II (Đúng/Sai):
-										</span>
-										<Input
-											type="number"
-											min={0}
-											max={20}
-											className="h-7 w-16 px-2 text-xs"
-											value={
-												activeExam.questions.filter(
-													(q) => q._tag === "TrueFalseClusterQuestion"
-												).length
-											}
-											onChange={(e) =>
-												handleResizeSectionCounts(
-													activeExam.questions.filter(
-														(q) => q._tag === "MultipleChoiceQuestion"
-													).length,
-													Number(e.target.value) || 0,
-													activeExam.questions.filter(
-														(q) => q._tag === "ShortResponseQuestion"
-													).length
-												)
-											}
-										/>
-									</label>
-									<label className="flex items-center gap-1.5">
-										<span className="text-muted-foreground">
-											Phần III (Trả lời ngắn):
-										</span>
-										<Input
-											type="number"
-											min={0}
-											max={20}
-											className="h-7 w-16 px-2 text-xs"
-											value={
-												activeExam.questions.filter(
-													(q) => q._tag === "ShortResponseQuestion"
-												).length
-											}
-											onChange={(e) =>
-												handleResizeSectionCounts(
-													activeExam.questions.filter(
-														(q) => q._tag === "MultipleChoiceQuestion"
-													).length,
-													activeExam.questions.filter(
-														(q) => q._tag === "TrueFalseClusterQuestion"
-													).length,
-													Number(e.target.value) || 0
-												)
-											}
-										/>
-									</label>
-								</div>
+											const parsed = Number.parseInt(trimmed, 10)
+											return Number.isFinite(parsed)
+												? Math.max(0, Math.min(max, parsed))
+												: fallback
+										}
+										handleResizeSectionCounts(
+											parseCount(src.p1, activeP1.length, 50),
+											parseCount(src.p2, activeP2.length, 20),
+											parseCount(src.p3, activeP3.length, 20)
+										)
+										setSectionCountDrafts(null)
+									}
+									return (
+										<div className="flex flex-wrap items-center gap-3">
+											<label className="flex items-center gap-1.5">
+												<span className="text-muted-foreground">
+													Phần I (ABCD):
+												</span>
+												<Input
+													type="number"
+													min={0}
+													max={50}
+													className="h-7 w-16 px-2 text-xs"
+													value={p1Value}
+													onChange={(e) =>
+														setSectionCountDrafts({
+															examId: activeExam.examId,
+															p1: e.target.value,
+															p2: p2Value,
+															p3: p3Value
+														})
+													}
+													onBlur={() => commitSectionDrafts()}
+													onKeyDown={(e) => {
+														if (e.key === "Enter") {
+															e.preventDefault()
+															commitSectionDrafts()
+														}
+													}}
+												/>
+											</label>
+											<label className="flex items-center gap-1.5">
+												<span className="text-muted-foreground">
+													Phần II (Đúng/Sai):
+												</span>
+												<Input
+													type="number"
+													min={0}
+													max={20}
+													className="h-7 w-16 px-2 text-xs"
+													value={p2Value}
+													onChange={(e) =>
+														setSectionCountDrafts({
+															examId: activeExam.examId,
+															p1: p1Value,
+															p2: e.target.value,
+															p3: p3Value
+														})
+													}
+													onBlur={() => commitSectionDrafts()}
+													onKeyDown={(e) => {
+														if (e.key === "Enter") {
+															e.preventDefault()
+															commitSectionDrafts()
+														}
+													}}
+												/>
+											</label>
+											<label className="flex items-center gap-1.5">
+												<span className="text-muted-foreground">
+													Phần III (Trả lời ngắn):
+												</span>
+												<Input
+													type="number"
+													min={0}
+													max={20}
+													className="h-7 w-16 px-2 text-xs"
+													value={p3Value}
+													onChange={(e) =>
+														setSectionCountDrafts({
+															examId: activeExam.examId,
+															p1: p1Value,
+															p2: p2Value,
+															p3: e.target.value
+														})
+													}
+													onBlur={() => commitSectionDrafts()}
+													onKeyDown={(e) => {
+														if (e.key === "Enter") {
+															e.preventDefault()
+															commitSectionDrafts()
+														}
+													}}
+												/>
+											</label>
+										</div>
+									)
+								})()}
 							</div>
 
 							{answerKeySavedMessage !== null ? (
@@ -1648,19 +1746,12 @@ export function AdminExamBuilder({
 									index > 0 ? activeExam.questions[index - 1] : undefined
 								const showSectionHeader =
 									prevQuestion === undefined ||
-									prevQuestion._tag !== question._tag
-								const sectionNumber =
-									question._tag === "MultipleChoiceQuestion"
-										? index + 1
-										: question._tag === "TrueFalseClusterQuestion"
-											? activeExam.questions
-													.slice(0, index + 1)
-													.filter((q) => q._tag === "TrueFalseClusterQuestion")
-													.length
-											: activeExam.questions
-													.slice(0, index + 1)
-													.filter((q) => q._tag === "ShortResponseQuestion")
-													.length
+									getExamQuestionPartKind(prevQuestion) !==
+										getExamQuestionPartKind(question)
+								const sectionNumber = getExamQuestionSectionNumber(
+									activeExam.questions,
+									index
+								)
 
 								return (
 									<div
@@ -1673,7 +1764,7 @@ export function AdminExamBuilder({
 												data-slot="paper-section-header"
 												className="mb-4 rounded bg-muted/40 px-3 py-2 text-xs font-bold uppercase tracking-wide text-foreground"
 											>
-												{getSectionHeading(question)}
+												{getExamPaperSectionHeading(question)}
 											</div>
 										) : null}
 
@@ -1758,14 +1849,22 @@ export function AdminExamBuilder({
 																					}
 																					onClick={() =>
 																						setQuestionDraft((prev) =>
-																							prev !== null &&
-																							prev._tag ===
-																								"MultipleChoiceQuestion"
-																								? {
-																										...prev,
-																										correctOptionIndex:
-																											optIdx as 0 | 1 | 2 | 3
-																									}
+																							prev !== null
+																								? ExamQuestion.match(prev, {
+																										MultipleChoiceQuestion: (
+																											curMc
+																										): ExamQuestion => ({
+																											...curMc,
+																											correctOptionIndex:
+																												optIdx as 0 | 1 | 2 | 3
+																										}),
+																										TrueFalseClusterQuestion: (
+																											curTf
+																										): ExamQuestion => curTf,
+																										ShortResponseQuestion: (
+																											curSr
+																										): ExamQuestion => curSr
+																									})
 																								: prev
 																						)
 																					}
@@ -1784,17 +1883,25 @@ export function AdminExamBuilder({
 																				value={optText}
 																				onChange={(nextOpt) => {
 																					setQuestionDraft((prev) =>
-																						prev !== null &&
-																						prev._tag ===
-																							"MultipleChoiceQuestion"
-																							? {
-																									...prev,
-																									options: replaceTupleItem4(
-																										prev.options,
-																										optIdx,
-																										() => nextOpt
-																									)
-																								}
+																						prev !== null
+																							? ExamQuestion.match(prev, {
+																									MultipleChoiceQuestion: (
+																										curMc
+																									): ExamQuestion => ({
+																										...curMc,
+																										options: replaceTupleItem4(
+																											curMc.options,
+																											optIdx,
+																											() => nextOpt
+																										)
+																									}),
+																									TrueFalseClusterQuestion: (
+																										curTf
+																									): ExamQuestion => curTf,
+																									ShortResponseQuestion: (
+																										curSr
+																									): ExamQuestion => curSr
+																								})
 																							: prev
 																					)
 																				}}
@@ -1825,21 +1932,29 @@ export function AdminExamBuilder({
 																					}
 																					onClick={() => {
 																						setQuestionDraft((prev) =>
-																							prev !== null &&
-																							prev._tag ===
-																								"TrueFalseClusterQuestion"
-																								? {
-																										...prev,
-																										statements:
-																											replaceTupleItem4(
-																												prev.statements,
-																												stmtIdx,
-																												(item) => ({
-																													...item,
-																													isTrue: !item.isTrue
-																												})
-																											)
-																									}
+																							prev !== null
+																								? ExamQuestion.match(prev, {
+																										MultipleChoiceQuestion: (
+																											curMc
+																										): ExamQuestion => curMc,
+																										TrueFalseClusterQuestion: (
+																											curTf
+																										): ExamQuestion => ({
+																											...curTf,
+																											statements:
+																												replaceTupleItem4(
+																													curTf.statements,
+																													stmtIdx,
+																													(item) => ({
+																														...item,
+																														isTrue: !item.isTrue
+																													})
+																												)
+																										}),
+																										ShortResponseQuestion: (
+																											curSr
+																										): ExamQuestion => curSr
+																									})
 																								: prev
 																						)
 																					}}
@@ -1860,20 +1975,28 @@ export function AdminExamBuilder({
 																				value={stmt.textMarkdown}
 																				onChange={(nextText) => {
 																					setQuestionDraft((prev) =>
-																						prev !== null &&
-																						prev._tag ===
-																							"TrueFalseClusterQuestion"
-																							? {
-																									...prev,
-																									statements: replaceTupleItem4(
-																										prev.statements,
-																										stmtIdx,
-																										(item) => ({
-																											...item,
-																											textMarkdown: nextText
-																										})
-																									)
-																								}
+																						prev !== null
+																							? ExamQuestion.match(prev, {
+																									MultipleChoiceQuestion: (
+																										curMc
+																									): ExamQuestion => curMc,
+																									TrueFalseClusterQuestion: (
+																										curTf
+																									): ExamQuestion => ({
+																										...curTf,
+																										statements: replaceTupleItem4(
+																											curTf.statements,
+																											stmtIdx,
+																											(item) => ({
+																												...item,
+																												textMarkdown: nextText
+																											})
+																										)
+																									}),
+																									ShortResponseQuestion: (
+																										curSr
+																									): ExamQuestion => curSr
+																								})
 																							: prev
 																					)
 																				}}

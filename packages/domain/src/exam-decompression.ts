@@ -7,10 +7,50 @@ export type DeflateFormatFallbackChain = readonly [
 	...ReadonlyArray<DeflateStreamFormat>
 ]
 
+const DEFAULT_MAX_DECOMPRESSED_BYTES = 32 * 1024 * 1024
+
+const readStreamWithByteLimit = async (
+	readable: ReadableStream<Uint8Array>,
+	maxBytes: number
+): Promise<Uint8Array> => {
+	const reader = readable.getReader()
+	const chunks: Array<Uint8Array> = []
+	let totalBytes = 0
+	try {
+		while (true) {
+			const { done, value } = await reader.read()
+			if (done) {
+				break
+			}
+			if (value === undefined || value.byteLength === 0) {
+				continue
+			}
+			totalBytes += value.byteLength
+			if (totalBytes > maxBytes) {
+				await reader.cancel().catch(() => undefined)
+				throw new Error(
+					`Decompressed stream exceeded limit of ${String(maxBytes)} bytes.`
+				)
+			}
+			chunks.push(value)
+		}
+	} finally {
+		reader.releaseLock()
+	}
+	const result = new Uint8Array(totalBytes)
+	let offset = 0
+	for (const chunk of chunks) {
+		result.set(chunk, offset)
+		offset += chunk.byteLength
+	}
+	return result
+}
+
 const inflateWithSingleFormat = (
 	compressed: Uint8Array,
 	streamFormat: DeflateStreamFormat,
-	archiveFormat: ExamArchiveFormat
+	archiveFormat: ExamArchiveFormat,
+	maxBytes: number
 ): Effect.Effect<Uint8Array, ExamParseError> =>
 	Effect.tryPromise({
 		try: async (signal) => {
@@ -31,11 +71,26 @@ const inflateWithSingleFormat = (
 			try {
 				const copy = new Uint8Array(compressed.byteLength)
 				copy.set(compressed)
-				const [, buffer] = await Promise.all([
-					writer.write(copy).then(() => writer.close()),
-					new Response(stream.readable).arrayBuffer()
-				])
-				return new Uint8Array(buffer)
+				const writePromise = writer
+					.write(copy)
+					.then(() => writer.close())
+					.catch((err) => {
+						if (totalLimitAbort) {
+							return undefined
+						}
+						throw err
+					})
+				let totalLimitAbort = false
+				const readPromise = readStreamWithByteLimit(
+					stream.readable,
+					maxBytes
+				).catch((err) => {
+					totalLimitAbort = true
+					void writer.abort(err).catch(() => undefined)
+					throw err
+				})
+				const [, inflated] = await Promise.all([writePromise, readPromise])
+				return inflated
 			} finally {
 				signal.removeEventListener("abort", onAbort)
 			}
@@ -53,14 +108,20 @@ export const inflateCompressedBytes = Effect.fn(
 )(function* (
 	compressed: Uint8Array,
 	archiveFormat: ExamArchiveFormat,
-	formats: DeflateFormatFallbackChain
+	formats: DeflateFormatFallbackChain,
+	maxBytes: number = DEFAULT_MAX_DECOMPRESSED_BYTES
 ) {
 	const [firstFormat, ...fallbackFormats] = formats
-	let attempt = inflateWithSingleFormat(compressed, firstFormat, archiveFormat)
+	let attempt = inflateWithSingleFormat(
+		compressed,
+		firstFormat,
+		archiveFormat,
+		maxBytes
+	)
 	for (const nextFormat of fallbackFormats) {
 		attempt = attempt.pipe(
 			Effect.catch(() =>
-				inflateWithSingleFormat(compressed, nextFormat, archiveFormat)
+				inflateWithSingleFormat(compressed, nextFormat, archiveFormat, maxBytes)
 			)
 		)
 	}

@@ -1,11 +1,16 @@
 import {
 	type ExamId,
 	ExamQuestion,
+	ExamQuestionAnswer,
 	type ExamQuestionAnswerProposal,
 	ExamSimulatorEvents,
 	ExamSimulatorMachine,
 	formatSubjectPaperHeader,
+	getExamPaperSectionHeading,
+	getExamQuestionPartKind,
+	getExamQuestionSectionNumber,
 	type MockExam,
+	partitionExamQuestionsByPart,
 	type QuestionAiCoachingRequest,
 	QuestionId,
 	SUBJECT_VI_LABELS,
@@ -308,35 +313,40 @@ function QuestionCommunityAnswerVotingBox({
 				data-slot="submit-answer-proposal-form"
 				className="flex flex-wrap items-center gap-2 pt-1"
 			>
-				{question._tag === "MultipleChoiceQuestion" ? (
-					<div className="flex items-center gap-1" role="group">
-						{OPTION_LETTERS.map((letter) => (
-							<Button
-								key={letter}
-								type="button"
-								size="xs"
-								variant={answerInput === letter ? "default" : "outline"}
-								onClick={() => setAnswerInput(letter)}
-							>
-								{letter}
-							</Button>
-						))}
-					</div>
-				) : (
-					<Input
-						className="h-8 w-44 text-xs"
-						inputMode={
-							question._tag === "ShortResponseQuestion" ? "decimal" : undefined
-						}
-						placeholder={
-							question._tag === "TrueFalseClusterQuestion"
-								? "a:Đ, b:S, c:Đ, d:S"
-								: "Nhập đáp số (VD: 1943)"
-						}
-						value={answerInput}
-						onChange={(e) => setAnswerInput(e.target.value)}
-					/>
-				)}
+				{ExamQuestion.match(question, {
+					MultipleChoiceQuestion: () => (
+						<div className="flex items-center gap-1" role="group">
+							{OPTION_LETTERS.map((letter) => (
+								<Button
+									key={letter}
+									type="button"
+									size="xs"
+									variant={answerInput === letter ? "default" : "outline"}
+									onClick={() => setAnswerInput(letter)}
+								>
+									{letter}
+								</Button>
+							))}
+						</div>
+					),
+					TrueFalseClusterQuestion: () => (
+						<Input
+							className="h-8 w-44 text-xs"
+							placeholder="a:Đ, b:S, c:Đ, d:S"
+							value={answerInput}
+							onChange={(e) => setAnswerInput(e.target.value)}
+						/>
+					),
+					ShortResponseQuestion: () => (
+						<Input
+							className="h-8 w-44 text-xs"
+							inputMode="decimal"
+							placeholder="Nhập đáp số (VD: 1943)"
+							value={answerInput}
+							onChange={(e) => setAnswerInput(e.target.value)}
+						/>
+					)
+				})}
 				<div className="min-w-48 flex-1">
 					<LazyStemMarkdownEditor
 						docId={`exam-proposal-${question.questionId}`}
@@ -362,15 +372,6 @@ function QuestionCommunityAnswerVotingBox({
 			</div>
 		</div>
 	)
-}
-
-function getPaperSectionHeading(question: ExamQuestion): string {
-	return ExamQuestion.match(question, {
-		MultipleChoiceQuestion: () =>
-			"PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn",
-		TrueFalseClusterQuestion: () => "PHẦN II. Câu trắc nghiệm đúng sai",
-		ShortResponseQuestion: () => "PHẦN III. Câu trắc nghiệm trả lời ngắn"
-	})
 }
 
 function InProgressView({
@@ -420,14 +421,24 @@ function InProgressView({
 		[exam.pageImages]
 	)
 
-	if (remainingSeconds <= 300 && remainingSeconds > 60 && !announced5mRef.current) {
-		announced5mRef.current = true
-		announceStatus(t.exam.timeWarning5m, "polite")
-	}
-	if (remainingSeconds <= 60 && remainingSeconds > 0 && !announced1mRef.current) {
-		announced1mRef.current = true
-		announceStatus(t.exam.timeWarning1m, "assertive")
-	}
+	useEffect(() => {
+		if (
+			remainingSeconds <= 300 &&
+			remainingSeconds > 60 &&
+			!announced5mRef.current
+		) {
+			announced5mRef.current = true
+			announceStatus(t.exam.timeWarning5m, "polite")
+		}
+		if (
+			remainingSeconds <= 60 &&
+			remainingSeconds > 0 &&
+			!announced1mRef.current
+		) {
+			announced1mRef.current = true
+			announceStatus(t.exam.timeWarning1m, "assertive")
+		}
+	}, [remainingSeconds, t.exam.timeWarning1m, t.exam.timeWarning5m])
 
 	const activeQuestion =
 		exam.questions.find((q) => q.questionId === activeQuestionId) ??
@@ -620,24 +631,23 @@ function InProgressView({
 						const prevQuestion =
 							index > 0 ? exam.questions[index - 1] : undefined
 						const showSectionHeader =
-							prevQuestion === undefined || prevQuestion._tag !== question._tag
-						const sectionNumber =
-							question._tag === "MultipleChoiceQuestion"
-								? index + 1
-								: question._tag === "TrueFalseClusterQuestion"
-									? exam.questions
-											.slice(0, index + 1)
-											.filter((q) => q._tag === "TrueFalseClusterQuestion")
-											.length
-									: exam.questions
-											.slice(0, index + 1)
-											.filter((q) => q._tag === "ShortResponseQuestion").length
+							prevQuestion === undefined ||
+							getExamQuestionPartKind(prevQuestion) !==
+								getExamQuestionPartKind(question)
+						const sectionNumber = getExamQuestionSectionNumber(
+							exam.questions,
+							index
+						)
 
 						const isFlagged = flaggedQuestionIdSet.has(question.questionId)
 						const existingAnswer = answerByQuestionId.get(question.questionId)
 						const tfAnswer =
-							existingAnswer?._tag === "TrueFalseClusterAnswer"
-								? existingAnswer
+							existingAnswer !== undefined
+								? ExamQuestionAnswer.match(existingAnswer, {
+										TrueFalseClusterAnswer: (a) => a,
+										MultipleChoiceAnswer: () => undefined,
+										ShortResponseAnswer: () => undefined
+									})
 								: undefined
 						const tfChoices: readonly [
 							boolean | null,
@@ -647,8 +657,12 @@ function InProgressView({
 						] = tfAnswer?.choices ?? [null, null, null, null]
 
 						const shortAnswer =
-							existingAnswer?._tag === "ShortResponseAnswer"
-								? existingAnswer
+							existingAnswer !== undefined
+								? ExamQuestionAnswer.match(existingAnswer, {
+										ShortResponseAnswer: (a) => a,
+										MultipleChoiceAnswer: () => undefined,
+										TrueFalseClusterAnswer: () => undefined
+									})
 								: undefined
 
 						return (
@@ -663,7 +677,7 @@ function InProgressView({
 										data-slot="paper-section-header"
 										className="mb-4 rounded bg-muted/40 px-3 py-2 text-xs font-bold uppercase tracking-wide text-foreground"
 									>
-										{getPaperSectionHeading(question)}
+										{getExamPaperSectionHeading(question)}
 									</div>
 								) : null}
 
@@ -704,8 +718,13 @@ function InProgressView({
 												{mc.options.map((optionText, idx) => {
 													const mcAnswer = answerByQuestionId.get(mc.questionId)
 													const isSelected =
-														mcAnswer?._tag === "MultipleChoiceAnswer" &&
-														mcAnswer.selectedOptionIndex === idx
+														mcAnswer !== undefined &&
+														ExamQuestionAnswer.match(mcAnswer, {
+															MultipleChoiceAnswer: (a) =>
+																a.selectedOptionIndex === idx,
+															TrueFalseClusterAnswer: () => false,
+															ShortResponseAnswer: () => false
+														})
 													const letter = OPTION_LETTERS[idx] ?? "A"
 
 													return (
@@ -917,7 +936,11 @@ function ExamSimulatorInteractive({
 }) {
 	const { t } = useI18n()
 	const registry = useAhademyAtomRegistry()
-	const [mode, setMode] = useState<ExamAttemptMode>(initialMode)
+	const modeAtom = useMemo(
+		() => Atom.make<ExamAttemptMode>(initialMode),
+		[initialMode]
+	)
+	const [mode, setMode] = useAtom(modeAtom)
 	const hasRecordedSubmissionRef = useRef(false)
 	const machine = ExamMachineContext.useMachine()
 	const send = useAtomSet(machine.send)
@@ -954,6 +977,8 @@ function ExamSimulatorInteractive({
 	useEffect(() => {
 		if (rootSnapshot?.scoreSummary !== undefined) {
 			ensureSubmissionRecorded()
+		} else {
+			hasRecordedSubmissionRef.current = false
 		}
 	})
 
@@ -963,6 +988,7 @@ function ExamSimulatorInteractive({
 	const isTimerActive =
 		initialState === "InProgress" ||
 		activeMachinePath === "InProgress" ||
+		activeMachinePath === "SyncingCheckpoint" ||
 		activeMachinePath === "Submitting"
 	const segmentStartMsRef = useRef<number | null>(null)
 	const segmentStartRemainingRef = useRef<number>(remainingSeconds)
@@ -1333,16 +1359,13 @@ function ExamSimulatorInteractive({
 
 					<MachineState machine={machine} path="Completed" inactive={null}>
 						{({ value }) => {
+							const hasOfficialKey = exam.hasOfficialAnswerKey !== false
 							const missedSet = new Set(value.scoreSummary.missedQuestionIds)
-							const part1Questions = exam.questions.filter(
-								(q) => q._tag === "MultipleChoiceQuestion"
-							)
-							const part2Questions = exam.questions.filter(
-								(q) => q._tag === "TrueFalseClusterQuestion"
-							)
-							const part3Questions = exam.questions.filter(
-								(q) => q._tag === "ShortResponseQuestion"
-							)
+							const {
+								part1: part1Questions,
+								part2: part2Questions,
+								part3: part3Questions
+							} = partitionExamQuestionsByPart(exam.questions)
 							const partRows = [
 								{
 									label: t.exam.part1Label,
@@ -1371,8 +1394,16 @@ function ExamSimulatorInteractive({
 								<Card>
 									<CardHeader className="flex flex-wrap items-center justify-between gap-3">
 										<CardTitle className="tabular-nums">
-											{t.exam.scoreResultPrefix} {value.scoreSummary.totalScore}{" "}
-											/ {value.scoreSummary.maxScore} {t.exam.scorePointsSuffix}
+											{hasOfficialKey ? (
+												<>
+													{t.exam.scoreResultPrefix}{" "}
+													{value.scoreSummary.totalScore} /{" "}
+													{value.scoreSummary.maxScore}{" "}
+													{t.exam.scorePointsSuffix}
+												</>
+											) : (
+												t.exam.noOfficialAnswerKeyBadge
+											)}
 										</CardTitle>
 										<div className="flex flex-wrap items-center gap-2">
 											<Button
@@ -1381,7 +1412,6 @@ function ExamSimulatorInteractive({
 												variant="secondary"
 												data-slot="exam-retake-button"
 												onClick={() => {
-													hasRecordedSubmissionRef.current = false
 													send(ExamSimulatorEvents.RetakeExam())
 												}}
 											>
@@ -1390,38 +1420,55 @@ function ExamSimulatorInteractive({
 										</div>
 									</CardHeader>
 									<CardContent className="space-y-4">
-										<p className="tabular-nums">
-											{t.exam.fullyCorrectPrefix}{" "}
-											{value.scoreSummary.correctQuestionCount} /{" "}
-											{exam.questions.length}
-										</p>
-										{partRows.length > 0 ? (
-											<div
-												data-slot="exam-part-breakdown"
-												className="space-y-2 rounded border border-border bg-muted/20 p-3"
-											>
-												<p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-													{t.exam.partBreakdownHeading}
+										{hasOfficialKey ? (
+											<>
+												<p className="tabular-nums">
+													{t.exam.fullyCorrectPrefix}{" "}
+													{value.scoreSummary.correctQuestionCount} /{" "}
+													{exam.questions.length}
 												</p>
-												<div className="grid gap-2 sm:grid-cols-3">
-													{partRows.map((row) => (
-														<div
-															key={row.label}
-															className="flex items-center justify-between rounded border border-border bg-card px-3 py-2 text-xs"
-														>
-															<span className="font-medium text-foreground">
-																{row.label}
-															</span>
-															<Badge variant="secondary" className="tabular-nums">
-																{row.correct}/{row.total}
-															</Badge>
+												{partRows.length > 0 ? (
+													<div
+														data-slot="exam-part-breakdown"
+														className="space-y-2 rounded border border-border bg-muted/20 p-3"
+													>
+														<p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+															{t.exam.partBreakdownHeading}
+														</p>
+														<div className="grid gap-2 sm:grid-cols-3">
+															{partRows.map((row) => (
+																<div
+																	key={row.label}
+																	className="flex items-center justify-between rounded border border-border bg-card px-3 py-2 text-xs"
+																>
+																	<span className="font-medium text-foreground">
+																		{row.label}
+																	</span>
+																	<Badge
+																		variant="secondary"
+																		className="tabular-nums"
+																	>
+																		{row.correct}/{row.total}
+																	</Badge>
+																</div>
+															))}
 														</div>
-													))}
-												</div>
+													</div>
+												) : null}
+											</>
+										) : (
+											<div
+												data-slot="exam-ungraded-community-notice"
+												className="rounded border border-border bg-muted/20 p-3 text-xs text-muted-foreground"
+											>
+												{t.exam.noOfficialAnswerKeyBadge}
 											</div>
-										) : null}
+										)}
 										<div className="flex flex-wrap gap-2">
-											{value.scoreSummary.missedQuestionIds.map((questionId) => {
+											{(hasOfficialKey
+												? value.scoreSummary.missedQuestionIds
+												: exam.questions.map((q) => q.questionId)
+											).map((questionId) => {
 												const questionIndex = exam.questions.findIndex(
 													(q) => q.questionId === questionId
 												)
@@ -1571,40 +1618,46 @@ function ExamSimulatorInteractive({
 										<StemMarkdownRenderer
 											markdown={inspected.explanationMarkdown}
 										/>
-										{inspected._tag === "TrueFalseClusterQuestion" ? (
-											<div
-												data-slot="exam-tf-statement-explanations"
-												className="space-y-2 rounded border border-border bg-muted/15 p-3 text-xs"
-											>
-												{inspected.statements.map((stmt, stmtIdx) => {
-													const stmtKey = STATEMENT_KEYS[stmtIdx] ?? "a"
-													return (
-														<div
-															key={`${inspected.questionId}-review-stmt-${stmtIdx}`}
-															className="space-y-1 border-b border-border/50 pb-2 last:border-b-0 last:pb-0"
-														>
-															<div className="flex items-center gap-2 font-semibold text-foreground">
-																<span>{stmtKey})</span>
-																<Badge variant="outline">
-																	{stmt.isTrue
-																		? t.exam.trueButton
-																		: t.exam.falseButton}
-																</Badge>
-															</div>
-															<StemMarkdownRenderer markdown={stmt.textMarkdown} />
-															{stmt.explanationMarkdown !== undefined &&
-															stmt.explanationMarkdown.trim().length > 0 ? (
-																<div className="pl-3 text-muted-foreground">
-																	<StemMarkdownRenderer
-																		markdown={stmt.explanationMarkdown}
-																	/>
+										{ExamQuestion.match(inspected, {
+											MultipleChoiceQuestion: () => null,
+											ShortResponseQuestion: () => null,
+											TrueFalseClusterQuestion: (tfInspected) => (
+												<div
+													data-slot="exam-tf-statement-explanations"
+													className="space-y-2 rounded border border-border bg-muted/15 p-3 text-xs"
+												>
+													{tfInspected.statements.map((stmt, stmtIdx) => {
+														const stmtKey = STATEMENT_KEYS[stmtIdx] ?? "a"
+														return (
+															<div
+																key={`${tfInspected.questionId}-review-stmt-${stmtIdx}`}
+																className="space-y-1 border-b border-border/50 pb-2 last:border-b-0 last:pb-0"
+															>
+																<div className="flex items-center gap-2 font-semibold text-foreground">
+																	<span>{stmtKey})</span>
+																	<Badge variant="outline">
+																		{stmt.isTrue
+																			? t.exam.trueButton
+																			: t.exam.falseButton}
+																	</Badge>
 																</div>
-															) : null}
-														</div>
-													)
-												})}
-											</div>
-										) : null}
+																<StemMarkdownRenderer
+																	markdown={stmt.textMarkdown}
+																/>
+																{stmt.explanationMarkdown !== undefined &&
+																stmt.explanationMarkdown.trim().length > 0 ? (
+																	<div className="pl-3 text-muted-foreground">
+																		<StemMarkdownRenderer
+																			markdown={stmt.explanationMarkdown}
+																		/>
+																	</div>
+																) : null}
+															</div>
+														)
+													})}
+												</div>
+											)
+										})}
 										<QuestionAiCoachingBar
 											key={inspected.questionId}
 											question={inspected}
@@ -1778,7 +1831,10 @@ export function ExamSimulator({
 	}
 
 	return (
-		<ExamMachineContext.Provider key={exam.examId} input={exam}>
+		<ExamMachineContext.Provider
+			key={`${exam.examId}:v${String(exam.version)}`}
+			input={exam}
+		>
 			<ExamSimulatorInteractive
 				exam={exam}
 				starterExams={starterExams}

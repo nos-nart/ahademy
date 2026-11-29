@@ -230,6 +230,32 @@ describe("parsePdfExamArchive", () => {
 					(q) => q._tag === "MultipleChoiceQuestion"
 				)
 				expect(mcqs.map((q) => q.correctOptionIndex)).toEqual([3, 2])
+				expect(exam.hasOfficialAnswerKey).toBe(true)
+
+				const keylessContent = zlib.deflateSync(
+					Buffer.from(
+						"BT /F1 12 Tf (PHAN I. Cau 1. Tinh gia tri A + B.) Tj (Cau 2. Tinh gia tri C + D.) Tj ET",
+						"latin1"
+					)
+				)
+				const keylessHeader = Buffer.from(
+					[
+						"%PDF-1.4",
+						"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+						"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj",
+						"3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj",
+						`4 0 obj << /Filter /FlateDecode /Length ${keylessContent.length} >>\nstream\n`
+					].join("\n"),
+					"latin1"
+				)
+				const keylessFooter = Buffer.from("\nendstream\nendobj\n%%EOF", "latin1")
+				const keylessPdf = new Uint8Array(
+					Buffer.concat([keylessHeader, keylessContent, keylessFooter])
+				)
+				const keylessExam = yield* parsePdfExamArchive(keylessPdf, {
+					sectionCounts: { part1Count: 2, part2Count: 0, part3Count: 0 }
+				})
+				expect(keylessExam.hasOfficialAnswerKey).toBe(false)
 			})
 	)
 })

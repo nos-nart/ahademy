@@ -160,6 +160,111 @@ export const validateThptPart3GridInput = (
 	return { isValid: true, normalizedText: trimmed }
 }
 
+export function getExamPaperSectionHeading(question: ExamQuestion): string {
+	return ExamQuestion.match(question, {
+		MultipleChoiceQuestion: () =>
+			"PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn",
+		TrueFalseClusterQuestion: () => "PHẦN II. Câu trắc nghiệm đúng sai",
+		ShortResponseQuestion: () => "PHẦN III. Câu trắc nghiệm trả lời ngắn"
+	})
+}
+
+export function getExamQuestionPartKind(
+	question: ExamQuestion
+): "part1" | "part2" | "part3" {
+	return ExamQuestion.match(question, {
+		MultipleChoiceQuestion: () => "part1" as const,
+		TrueFalseClusterQuestion: () => "part2" as const,
+		ShortResponseQuestion: () => "part3" as const
+	})
+}
+
+export function partitionExamQuestionsByPart(
+	questions: ReadonlyArray<ExamQuestion>
+): {
+	readonly part1: ReadonlyArray<
+		Extract<ExamQuestion, { readonly _tag: "MultipleChoiceQuestion" }>
+	>
+	readonly part2: ReadonlyArray<
+		Extract<ExamQuestion, { readonly _tag: "TrueFalseClusterQuestion" }>
+	>
+	readonly part3: ReadonlyArray<
+		Extract<ExamQuestion, { readonly _tag: "ShortResponseQuestion" }>
+	>
+} {
+	const part1: Array<
+		Extract<ExamQuestion, { readonly _tag: "MultipleChoiceQuestion" }>
+	> = []
+	const part2: Array<
+		Extract<ExamQuestion, { readonly _tag: "TrueFalseClusterQuestion" }>
+	> = []
+	const part3: Array<
+		Extract<ExamQuestion, { readonly _tag: "ShortResponseQuestion" }>
+	> = []
+	for (const question of questions) {
+		ExamQuestion.match(question, {
+			MultipleChoiceQuestion: (mc) => {
+				part1.push(mc)
+			},
+			TrueFalseClusterQuestion: (tf) => {
+				part2.push(tf)
+			},
+			ShortResponseQuestion: (sr) => {
+				part3.push(sr)
+			}
+		})
+	}
+	return { part1, part2, part3 }
+}
+
+export function getExamQuestionSectionNumber(
+	questions: ReadonlyArray<ExamQuestion>,
+	index: number
+): number {
+	const current = questions[index]
+	if (current === undefined) {
+		return index + 1
+	}
+	const targetKind = getExamQuestionPartKind(current)
+	let count = 0
+	for (let i = 0; i <= index; i += 1) {
+		const item = questions[i]
+		if (item !== undefined && getExamQuestionPartKind(item) === targetKind) {
+			count += 1
+		}
+	}
+	return count
+}
+
+const PLACEHOLDER_EXPLANATION_PREFIX_REGEX = /^(?:Đáp án đúng:|Đáp số đúng:)/u
+
+export function syncPlaceholderAnswerExplanation(
+	question: ExamQuestion
+): ExamQuestion {
+	const trimmed = question.explanationMarkdown.trim()
+	if (!PLACEHOLDER_EXPLANATION_PREFIX_REGEX.test(trimmed)) {
+		return question
+	}
+	const letters = ["A", "B", "C", "D"] as const
+	const keys = ["a", "b", "c", "d"] as const
+	return ExamQuestion.match(question, {
+		MultipleChoiceQuestion: (mc): ExamQuestion => ({
+			...mc,
+			explanationMarkdown: `Đáp án đúng: ${letters[mc.correctOptionIndex] ?? "A"}.`
+		}),
+		TrueFalseClusterQuestion: (tf): ExamQuestion => ({
+			...tf,
+			explanationMarkdown: `Đáp án đúng: ${tf.statements
+				.map((s, idx) => `${keys[idx] ?? "a"}) ${s.isTrue ? "Đúng" : "Sai"}`)
+				.join(", ")}.`
+		}),
+		ShortResponseQuestion: (sr): ExamQuestion => ({
+			...sr,
+			explanationMarkdown: `Đáp án đúng: ${String(sr.expectedNumericAnswer)}.`
+		})
+	})
+}
+
 export const scoreExamQuestion = (
 	question: ExamQuestion,
 	answer: ExamQuestionAnswer | undefined,
@@ -172,8 +277,13 @@ export const scoreExamQuestion = (
 		MultipleChoiceQuestion: (mc) => {
 			const maxPoints = 0.25
 			const isCorrect =
-				answer?._tag === "MultipleChoiceAnswer" &&
-				answer.selectedOptionIndex === mc.correctOptionIndex
+				answer !== undefined &&
+				ExamQuestionAnswer.match(answer, {
+					MultipleChoiceAnswer: (a) =>
+						a.selectedOptionIndex === mc.correctOptionIndex,
+					TrueFalseClusterAnswer: () => false,
+					ShortResponseAnswer: () => false
+				})
 			return {
 				questionId: mc.questionId,
 				pointsEarned: isCorrect ? maxPoints : 0,
@@ -191,8 +301,13 @@ export const scoreExamQuestion = (
 				tf.statements[3].isTrue
 			]
 			const pointsEarned =
-				answer?._tag === "TrueFalseClusterAnswer"
-					? scoreTrueFalseCluster(expected, answer.choices)
+				answer !== undefined
+					? ExamQuestionAnswer.match(answer, {
+							TrueFalseClusterAnswer: (a) =>
+								scoreTrueFalseCluster(expected, a.choices),
+							MultipleChoiceAnswer: () => 0,
+							ShortResponseAnswer: () => 0
+						})
 					: 0
 			return {
 				questionId: tf.questionId,
@@ -205,12 +320,17 @@ export const scoreExamQuestion = (
 		ShortResponseQuestion: (sr) => {
 			const maxPoints = resolveShortResponseMaxPoints(options.subject, sr)
 			const parsed =
-				answer?._tag === "ShortResponseAnswer"
-					? normalizeShortResponseNumber(answer.rawText)
+				answer !== undefined
+					? ExamQuestionAnswer.match(answer, {
+							ShortResponseAnswer: (a) =>
+								normalizeShortResponseNumber(a.rawText),
+							MultipleChoiceAnswer: () => null,
+							TrueFalseClusterAnswer: () => null
+						})
 					: null
 			const isCorrect =
 				parsed !== null &&
-				Math.abs(parsed - sr.expectedNumericAnswer) <= sr.tolerance
+				Math.abs(parsed - sr.expectedNumericAnswer) <= sr.tolerance + 1e-9
 
 			return {
 				questionId: sr.questionId,

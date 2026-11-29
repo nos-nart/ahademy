@@ -10,8 +10,16 @@ import { useAtomValue } from "@effect/atom-react"
 import { Schema } from "effect"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
-import { storageServiceImplementation } from "../../shared/storage-service-live"
+import {
+	registerUserSessionResetHook,
+	storageServiceImplementation
+} from "../../shared/storage-service-live"
 import { updateStudentLearningLoopAtom } from "../progress/atoms"
+
+const awardedProposalVoteXpIds = new Set<string>()
+registerUserSessionResetHook(() => {
+	awardedProposalVoteXpIds.clear()
+})
 
 export const PUBLISHED_EXAM_STORAGE_KEY = "ahademy:published-exam:v1"
 export const PUBLISHED_EXAM_CATALOG_STORAGE_KEY =
@@ -104,9 +112,13 @@ export function savePublishedExamToStorage(
 	exam: MockExam,
 	compressedImageBytes = 0
 ): StoredExamCatalogEntry {
-	const r2Key = `packs/exams/${exam.examId}/v${exam.version}.json`
+	const safeExam: MockExam = {
+		...exam,
+		title: exam.title.trim().length > 0 ? exam.title : "THPT Mock Exam"
+	}
+	const r2Key = `packs/exams/${safeExam.examId}/v${safeExam.version}.json`
 	const entry: StoredExamCatalogEntry = {
-		exam,
+		exam: safeExam,
 		r2Key,
 		publishedAtIso: new Date().toISOString(),
 		compressedImageBytes
@@ -114,11 +126,11 @@ export function savePublishedExamToStorage(
 
 	storageServiceImplementation.setItem(
 		PUBLISHED_EXAM_STORAGE_KEY,
-		encodeMockExamJson(exam)
+		encodeMockExamJson(safeExam)
 	)
 	const currentCatalog = loadPublishedExamCatalogFromStorage()
 	const filtered = currentCatalog.filter(
-		(item) => item.exam.examId !== exam.examId
+		(item) => item.exam.examId !== safeExam.examId
 	)
 	const updated = [entry, ...filtered]
 	storageServiceImplementation.setItem(
@@ -128,7 +140,7 @@ export function savePublishedExamToStorage(
 
 	dispatchAhademyRpc("UpsertMockExam", {
 		actorUserId: "user-admin-1",
-		exam
+		exam: safeExam
 	})
 
 	return entry
@@ -350,7 +362,8 @@ export function upvoteCommunityAnswerProposalInAtoms(
 			return item
 		}
 		const nextVoted = !item.hasVoted
-		if (nextVoted) {
+		if (nextVoted && !awardedProposalVoteXpIds.has(proposalId)) {
+			awardedProposalVoteXpIds.add(proposalId)
 			awardedPeerVote = true
 		}
 		const nextCount = nextVoted

@@ -194,6 +194,35 @@ describe("THPT Quoc Gia three-part exam scoring engine", () => {
 			expect(validateThptPart3GridInput("-1234").reason).toBe("exceeds_4_chars")
 			expect(validateThptPart3GridInput("").reason).toBe("empty")
 			expect(validateThptPart3GridInput("1..2").reason).toBe("invalid_format")
+
+			const boundaryExam: MockExam = {
+				examId: ExamId.makeUnsafe("exam-float-boundary"),
+				title: "Float Boundary",
+				stage: "high_school",
+				gradeOrTrack: "12",
+				subject: "physics",
+				durationSeconds: 600,
+				version: 1,
+				questions: [
+					{
+						_tag: "ShortResponseQuestion",
+						questionId: QuestionId.makeUnsafe("q-boundary"),
+						promptMarkdown: "Calculate value",
+						expectedNumericAnswer: 9.8,
+						tolerance: 0.05,
+						explanationMarkdown: "9.8 ± 0.05 includes 9.75."
+					}
+				]
+			}
+			const boundarySummary = scoreMockExam(boundaryExam, [
+				{
+					_tag: "ShortResponseAnswer",
+					questionId: QuestionId.makeUnsafe("q-boundary"),
+					rawText: "9,75"
+				}
+			])
+			expect(boundarySummary.correctQuestionCount).toBe(1)
+			expect(boundarySummary.totalScore).toBeCloseTo(0.25, 5)
 		})
 	)
 })
