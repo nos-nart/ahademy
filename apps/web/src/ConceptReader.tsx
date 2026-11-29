@@ -151,8 +151,22 @@ function ConceptReaderBody({
 	const [selectedDifficultyFilter, setSelectedDifficultyFilter] = useState<
 		"all" | PracticeDifficulty
 	>("all")
-	const [selectedMethodRecognitionId, setSelectedMethodRecognitionId] =
-		useState<string | null>(null)
+	const [methodRecognitionState, setMethodRecognitionState] = useState<{
+		readonly selectedId: string | null
+		readonly hasLoggedWrong: boolean
+		readonly hasLoggedPass: boolean
+	}>({
+		selectedId: null,
+		hasLoggedWrong: false,
+		hasLoggedPass: false
+	})
+const resetMethodRecognitionState = () =>
+		setMethodRecognitionState({
+			selectedId: null,
+			hasLoggedWrong: false,
+			hasLoggedPass: false
+		})
+	const selectedMethodRecognitionId = methodRecognitionState.selectedId
 	const [selectedTrapRuleId, setSelectedTrapRuleId] = useState<string | null>(
 		null
 	)
@@ -1010,7 +1024,7 @@ function ConceptReaderBody({
 												setSelectedTypeIndex(idx)
 												setSelectedMethodIndex(0)
 												setSelectedDifficultyFilter("all")
-												setSelectedMethodRecognitionId(null)
+												resetMethodRecognitionState()
 												setSelectedTrapRuleId(null)
 											}}
 										>
@@ -1066,7 +1080,7 @@ function ConceptReaderBody({
 												}
 												onClick={() => {
 													setSelectedMethodIndex(mIdx)
-													setSelectedMethodRecognitionId(null)
+													resetMethodRecognitionState()
 													setSelectedTrapRuleId(null)
 												}}
 											>
@@ -1147,23 +1161,41 @@ function ConceptReaderBody({
 														}
 														data-slot="method-recognition-option-btn"
 														onClick={() => {
-															const isFirstAttempt =
-																selectedMethodRecognitionId === null
-															setSelectedMethodRecognitionId(opt.methodId)
 															const methodCheck =
 																intuitionCheck.methodRecognition
+															const isCorrectChoice =
+																methodCheck !== undefined &&
+																opt.methodId === methodCheck.correctMethodId
+															const shouldRecordWrong =
+																!isCorrectChoice &&
+																!methodRecognitionState.hasLoggedWrong &&
+																!methodRecognitionState.hasLoggedPass
+															const shouldRecordPass =
+																isCorrectChoice &&
+																!methodRecognitionState.hasLoggedPass
+															setMethodRecognitionState((prev) => ({
+																selectedId: opt.methodId,
+																hasLoggedWrong:
+																	prev.hasLoggedWrong || shouldRecordWrong,
+																hasLoggedPass:
+																	prev.hasLoggedPass || shouldRecordPass
+															}))
 															if (
-																isFirstAttempt &&
-																methodCheck !== undefined
+																methodCheck !== undefined &&
+																(shouldRecordWrong || shouldRecordPass)
 															) {
-																const isCorrectChoice =
-																	opt.methodId === methodCheck.correctMethodId
+																const correctOption = methodCheck.options.find(
+																	(candidate) =>
+																		candidate.methodId ===
+																		methodCheck.correctMethodId
+																)
 																recordTopicAttempt({
 																	source: "checkpoint_step",
 																	isCorrect: isCorrectChoice,
 																	isMethodRecognitionPass: isCorrectChoice,
 																	promptSummary: methodCheck.scenarioSignal,
-																	repairHintMarkdown: opt.whenToUse
+																	repairHintMarkdown:
+																		correctOption?.whenToUse ?? opt.whenToUse
 																})
 															}
 														}}
@@ -1538,8 +1570,13 @@ function ConceptReaderBody({
 										{ExamQuestion.match(exercise.question, {
 											MultipleChoiceQuestion: (mc) => {
 												const selectedIdx =
-													currentAnswer?._tag === "MultipleChoiceAnswer"
-														? currentAnswer.selectedOptionIndex
+													currentAnswer !== undefined
+														? ExamQuestionAnswer.match(currentAnswer, {
+																MultipleChoiceAnswer: (a) =>
+																	a.selectedOptionIndex,
+																TrueFalseClusterAnswer: () => undefined,
+																ShortResponseAnswer: () => undefined
+															})
 														: undefined
 												return (
 													<div
@@ -1588,8 +1625,14 @@ function ConceptReaderBody({
 													boolean | null,
 													boolean | null
 												] =
-													currentAnswer?._tag === "TrueFalseClusterAnswer"
-														? currentAnswer.choices
+													currentAnswer !== undefined
+														? ExamQuestionAnswer.match(currentAnswer, {
+																TrueFalseClusterAnswer: (a) => a.choices,
+																MultipleChoiceAnswer: () =>
+																	[null, null, null, null] as const,
+																ShortResponseAnswer: () =>
+																	[null, null, null, null] as const
+															})
 														: [null, null, null, null]
 												return (
 													<div
@@ -1779,6 +1822,7 @@ function ConceptReaderBody({
 												variant="secondary"
 												data-slot="reveal-practice-methods-btn"
 												disabled={
+													!isSolutionsRevealed &&
 													(checkResult === undefined ||
 														checkResult.isEmptyWarning === true) &&
 													!defaultRevealedSolutions
@@ -2304,9 +2348,11 @@ function ConceptReaderBody({
 															<Badge variant="outline">{question.examYear}</Badge>
 														) : null}
 													</div>
-													<p className="truncate text-muted-foreground">
-														{question.promptMarkdown}
-													</p>
+													<div className="line-clamp-2 text-muted-foreground">
+														<StemMarkdownRenderer
+															markdown={question.promptMarkdown}
+														/>
+													</div>
 												</div>
 												{onOpenExamForQuestion !== undefined ? (
 													<Button

@@ -262,6 +262,22 @@ const RAW_HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 							explanationMarkdown:
 								"$M_{\\text{Al}_2\\text{O}_3} = 102\\text{ g/mol} \\Rightarrow m = 0.2 \\times 102 = 20.4\\text{ g}$."
 						},
+						checkpointSteps: [
+							{
+								stepId: "mol-step-1",
+								promptMarkdown:
+									"What is the molar mass $M$ of $\\text{Al}_2\\text{O}_3$?",
+								options: [
+									"$102\\text{ g/mol}$",
+									"$43\\text{ g/mol}$",
+									"$86\\text{ g/mol}$",
+									"$150\\text{ g/mol}$"
+								],
+								correctOptionIndex: 0,
+								explanationMarkdown:
+									"$\\text{Al}_2\\text{O}_3$ has 2 Al atoms ($2 \\times 27 = 54$) and 3 O atoms ($3 \\times 16 = 48$), totaling $102\\text{ g/mol}$."
+							}
+						],
 						solutionMethods: [
 							{
 								methodId: "sol-mol-m1",
@@ -1666,6 +1682,22 @@ const RAW_HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 							correctOptionIndex: 0,
 							explanationMarkdown: "Lowering temperature favors the exothermic forward reaction."
 						},
+						checkpointSteps: [
+							{
+								stepId: "chk-le-chat-1",
+								promptMarkdown:
+									"Since $\\Delta_r H^\\circ_{298} = -198\\text{ kJ} < 0$, what type of reaction is the forward direction?",
+								options: [
+									"Exothermic reaction",
+									"Endothermic reaction",
+									"Athermic reaction",
+									"Decomposition reaction"
+								],
+								correctOptionIndex: 0,
+								explanationMarkdown:
+									"A negative enthalpy change ($\\Delta_r H^\\circ_{298} < 0$) means the forward reaction releases heat (exothermic)."
+							}
+						],
 						solutionMethods: [
 							{
 								methodId: "m1-thermo-rule",
@@ -1864,6 +1896,22 @@ const RAW_HIGH_SCHOOL_SEED_PACKS_EN: ReadonlyArray<ConceptPack> = [
 							tolerance: 0.01,
 							explanationMarkdown: "$K_c = \\frac{2.0^2}{0.5 \\times 1.0^3} = 8$."
 						},
+						checkpointSteps: [
+							{
+								stepId: "chk-kc-nh3",
+								promptMarkdown:
+									"What is the correct equilibrium constant expression $K_c$ for synthesizing $\\text{NH}_3$?",
+								options: [
+									"$K_c = \\frac{[\\text{NH}_3]^2}{[\\text{N}_2][\\text{H}_2]^3}$",
+									"$K_c = \\frac{[\\text{NH}_3]}{[\\text{N}_2][\\text{H}_2]}$",
+									"$K_c = \\frac{[\\text{N}_2][\\text{H}_2]^3}{[\\text{NH}_3]^2}$",
+									"$K_c = \\frac{2[\\text{NH}_3]}{[\\text{N}_2] + 3[\\text{H}_2]}$"
+								],
+								correctOptionIndex: 0,
+								explanationMarkdown:
+									"Place product $[\\text{NH}_3]^2$ in the numerator and reactants $[\\text{N}_2]^1[\\text{H}_2]^3$ in the denominator."
+							}
+						],
 						solutionMethods: [
 							{
 								methodId: "m1-direct-sub",

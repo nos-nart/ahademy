@@ -11,6 +11,7 @@ import {
 	formatStageLabel,
 	formatSubjectLabel,
 	isGuestAcademicProfile,
+	resolveEducationStageForGradeTrack,
 	SELECTABLE_STEM_SUBJECTS,
 	type StudentExamCountdown,
 	type StudentGradeTrack,
@@ -401,6 +402,20 @@ export function LearnHeroAndSearch({
 																const parsed = parseStageFilter(nextStage)
 																if (parsed !== undefined) {
 																	field.handleChange(parsed)
+																	const currentGrade =
+																		advancedForm.getFieldValue("gradeOrTrack")
+																	if (
+																		parsed !== "all" &&
+																		currentGrade !== "all" &&
+																		resolveEducationStageForGradeTrack(
+																			currentGrade
+																		) !== parsed
+																	) {
+																		advancedForm.setFieldValue(
+																			"gradeOrTrack",
+																			"all"
+																		)
+																	}
 																}
 															}
 														}}
@@ -468,6 +483,20 @@ export function LearnHeroAndSearch({
 																const parsed = parseGradeFilter(nextGrade)
 																if (parsed !== undefined) {
 																	field.handleChange(parsed)
+																	if (parsed !== "all") {
+																		const inferredStage =
+																			resolveEducationStageForGradeTrack(parsed)
+																		if (
+																			inferredStage === "primary" ||
+																			inferredStage === "middle" ||
+																			inferredStage === "high_school"
+																		) {
+																			advancedForm.setFieldValue(
+																				"stage",
+																				inferredStage
+																			)
+																		}
+																	}
 																}
 															}
 														}}

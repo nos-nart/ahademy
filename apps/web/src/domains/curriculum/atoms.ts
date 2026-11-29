@@ -30,7 +30,8 @@ const decodeSingleConceptPack = Schema.decodeUnknownOption(ConceptPack)
 export async function fetchConceptPackByIdFromRpc(
 	conceptId: string,
 	fallbackPack?: ConceptPack | undefined,
-	options?: AhademyRpcCallOptions | undefined
+	options?: AhademyRpcCallOptions | undefined,
+	includeUnpublishedFallback = false
 ): Promise<ConceptPack | undefined> {
 	const remoteRaw = await callAhademyRpc<unknown>(
 		"GetConceptPack",
@@ -46,7 +47,16 @@ export async function fetchConceptPackByIdFromRpc(
 	const storedCustom = loadStoredCustomConceptPacks().find(
 		(item) => item.conceptId === conceptId
 	)
-	return storedCustom ?? fallbackPack
+	const candidate = storedCustom ?? fallbackPack
+	if (
+		candidate !== undefined &&
+		!includeUnpublishedFallback &&
+		candidate.status !== undefined &&
+		candidate.status !== "published"
+	) {
+		return undefined
+	}
+	return candidate
 }
 
 export function loadStoredCustomConceptPacks(): ReadonlyArray<ConceptPack> {
@@ -64,14 +74,22 @@ export function loadStoredCustomConceptPacks(): ReadonlyArray<ConceptPack> {
 
 export function mergeConceptCatalogWithSeeds(
 	customPacks: ReadonlyArray<ConceptPack>,
-	seedPacks: ReadonlyArray<ConceptPack> = HIGH_SCHOOL_SEED_PACKS
+	seedPacks: ReadonlyArray<ConceptPack> = HIGH_SCHOOL_SEED_PACKS,
+	preferNewerVersion = false
 ): ReadonlyArray<ConceptPack> {
 	const customById = new Map<string, ConceptPack>(
 		customPacks.map((pack) => [pack.conceptId, pack])
 	)
-	const merged: Array<ConceptPack> = seedPacks.map(
-		(seed) => customById.get(seed.conceptId) ?? seed
-	)
+	const merged: Array<ConceptPack> = seedPacks.map((seed) => {
+		const custom = customById.get(seed.conceptId)
+		if (custom === undefined) {
+			return seed
+		}
+		if (preferNewerVersion && seed.version > custom.version) {
+			return seed
+		}
+		return custom
+	})
 	const seedIds = new Set<string>(seedPacks.map((s) => s.conceptId))
 	for (const custom of customPacks) {
 		if (!seedIds.has(custom.conceptId)) {
@@ -121,13 +139,28 @@ const conceptCatalogHydrationSeqByRegistry = new WeakMap<
 	number
 >()
 
+const bumpConceptCatalogHydrationSeq = (
+	registry: AtomRegistry.AtomRegistry
+): number => {
+	const nextSeq = (conceptCatalogHydrationSeqByRegistry.get(registry) ?? 0) + 1
+	conceptCatalogHydrationSeqByRegistry.set(registry, nextSeq)
+	return nextSeq
+}
+
+export function resetConceptCatalogInAtoms(
+	registry: AtomRegistry.AtomRegistry
+): void {
+	bumpConceptCatalogHydrationSeq(registry)
+	storageServiceImplementation.removeItem(PUBLISHED_CONCEPTS_STORAGE_KEY)
+	registry.set(conceptCatalogAtom, AsyncResult.success(HIGH_SCHOOL_SEED_PACKS))
+}
+
 export async function hydrateConceptCatalogFromRpc(
 	registry: AtomRegistry.AtomRegistry,
 	options?: AhademyRpcCallOptions | undefined,
 	filterPayload?: ConceptCatalogRpcFilterPayload | undefined
 ): Promise<ReadonlyArray<ConceptPack>> {
-	const requestSeq = (conceptCatalogHydrationSeqByRegistry.get(registry) ?? 0) + 1
-	conceptCatalogHydrationSeqByRegistry.set(registry, requestSeq)
+	const requestSeq = bumpConceptCatalogHydrationSeq(registry)
 	const trimmedQuery = filterPayload?.query?.trim()
 	const hasFilter =
 		filterPayload?.stage !== undefined ||
@@ -172,7 +205,8 @@ export async function hydrateConceptCatalogFromRpc(
 			)
 			const merged = mergeConceptCatalogWithSeeds(
 				loadStoredCustomConceptPacks(),
-				mergedWithSeeds
+				mergedWithSeeds,
+				true
 			)
 			registry.set(conceptCatalogAtom, AsyncResult.success(merged))
 			return merged
@@ -188,6 +222,7 @@ export function upsertConceptPackInAtoms(
 	pack: ConceptPack,
 	options?: AhademyRpcCallOptions | undefined
 ): void {
+	bumpConceptCatalogHydrationSeq(registry)
 	const currentStored = loadStoredCustomConceptPacks()
 	const nextStored = [
 		pack,
@@ -224,6 +259,7 @@ export function deleteConceptPackFromAtoms(
 	conceptId: string,
 	options?: AhademyRpcCallOptions | undefined
 ): void {
+	bumpConceptCatalogHydrationSeq(registry)
 	const currentStored = loadStoredCustomConceptPacks()
 	const nextStored = currentStored.filter(
 		(item) => item.conceptId !== conceptId

@@ -1,11 +1,37 @@
 import { Effect, Layer } from "effect";
 import type { AtomRegistry } from "effect/reactivity";
+import {
+    createStore,
+    get as idbGet,
+    set as idbSet,
+    type UseStore
+} from "idb-keyval";
 import { StorageService } from "@ahademy/domain";
+
+export type { UseStore };
 
 export const isBrowserIndexedDbAvailable = (): boolean =>
     typeof globalThis !== "undefined" &&
     "indexedDB" in globalThis &&
     globalThis.indexedDB !== undefined;
+
+export const createBrowserIdbStore = (
+    dbName: string,
+    storeName: string
+): UseStore => createStore(dbName, storeName);
+
+export const readBrowserIdbValue = (
+    key: IDBValidKey,
+    customStore?: UseStore | undefined
+): Promise<unknown> =>
+    customStore !== undefined ? idbGet<unknown>(key, customStore) : idbGet<unknown>(key);
+
+export const writeBrowserIdbValue = (
+    key: IDBValidKey,
+    value: string | number | boolean | null | Readonly<Record<string, unknown>>,
+    customStore?: UseStore | undefined
+): Promise<void> =>
+    customStore !== undefined ? idbSet(key, value, customStore) : idbSet(key, value);
 
 export const removeLocalStorageKeysByPrefix = (
     prefixes: ReadonlyArray<string>

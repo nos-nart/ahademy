@@ -12,7 +12,7 @@ import {
 	selectUpcomingOccurrences,
 	type UserAcademicProfile
 } from "@ahademy/domain"
-import { Button, SubjectIcon } from "@ahademy/ui"
+import { Button, StemMarkdownRenderer, SubjectIcon } from "@ahademy/ui"
 import { useMachineResult } from "@typeonce/effect-machine-react"
 import { AsyncResult } from "effect/reactivity"
 import {
@@ -133,9 +133,9 @@ export function HomePersonalizedFeed({
 									advice.conceptTitle
 								)}
 							</h2>
-							<p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-								{advice.reasonMarkdown}
-							</p>
+							<div className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+								<StemMarkdownRenderer markdown={advice.reasonMarkdown} />
+							</div>
 							<div className="pt-1">
 								<Button
 									type="button"

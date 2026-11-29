@@ -202,11 +202,10 @@ const makeBackedCurriculumStoreService = (options: {
 						if (titleMatch || dbPhenomenonMatch || dbArticleMatch) {
 							return Option.some(toConceptSummary(row))
 						}
-						const packOpt = yield* options.r2Reader
-							.readConceptPack(row.conceptId, row.version)
-							.pipe(Effect.option)
+						const packOpt = yield* readPackWithFallback(row).pipe(Effect.option)
 						if (
 							Option.isSome(packOpt) &&
+							isConceptPublished(packOpt.value.status) &&
 							normalizeConceptSearchToken(
 								packOpt.value.realWorldHook.phenomenonQuestion
 							).includes(normalized)

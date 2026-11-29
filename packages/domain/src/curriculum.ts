@@ -565,42 +565,20 @@ export function resolveRealWorldArticleMarkdown(
 			: undefined) ?? ruleNodes[0]
 	const steps = pack.forwardExecution.steps.slice(0, 3)
 
-	if (locale === "en") {
-		const mechanismParagraph =
-			primaryRule !== undefined
-				? `${primaryRule.explanation}\n\n$$\n${primaryRule.formulaLatex}\n$$`
-				: pack.realWorldHook.phenomenonQuestion
-		const factBullets = factNodes
-			.map((fact) => formatGivenFactArticleBullet(fact))
-			.join("\n")
-		const parametersBlock =
-			factBullets.length > 0
-				? `Typical measurements observed in practice:\n\n${factBullets}`
-				: ""
-		const stepBullets = steps
-			.map(
-				(step, idx) =>
-					`${idx + 1}. **${step.description.replace(/\.+$/, "")}** — $${step.latexExpression}$`
-			)
-			.join("\n")
-		const resultSummary = `Putting these values together gives a verified result of **${pack.forwardExecution.finalAnswerText}**.`
-		const takeaway =
-			pack.eli5Block !== undefined
-				? pack.eli5Block.bodyMarkdown
-				: pack.analogyBlock.bodyMarkdown
-
-		return [
-			"## Scientific Mechanism",
-			mechanismParagraph,
-			parametersBlock,
-			"## Quantitative Breakdown",
-			stepBullets,
-			resultSummary,
-			`> [!TIP]\n> ${takeaway}`
-		]
-			.filter((section) => section.length > 0)
-			.join("\n\n")
-	}
+	const copy =
+		locale === "en"
+			? {
+					mechanismHeading: "## Scientific Mechanism",
+					parametersIntro: "Typical measurements observed in practice:",
+					breakdownHeading: "## Quantitative Breakdown",
+					resultSummary: `Putting these values together gives a verified result of **${pack.forwardExecution.finalAnswerText}**.`
+				}
+			: {
+					mechanismHeading: "## Cơ chế khoa học",
+					parametersIntro: "Các đại lượng đo được trong tình huống thực tế:",
+					breakdownHeading: "## Phân tích định lượng trong thực tế",
+					resultSummary: `Từ mô hình trên, kết quả kiểm chứng thu được là **${pack.forwardExecution.finalAnswerText}**.`
+				}
 
 	const mechanismParagraph =
 		primaryRule !== undefined
@@ -610,29 +588,30 @@ export function resolveRealWorldArticleMarkdown(
 		.map((fact) => formatGivenFactArticleBullet(fact))
 		.join("\n")
 	const parametersBlock =
-		factBullets.length > 0
-			? `Các đại lượng đo được trong tình huống thực tế:\n\n${factBullets}`
-			: ""
+		factBullets.length > 0 ? `${copy.parametersIntro}\n\n${factBullets}` : ""
 	const stepBullets = steps
 		.map(
 			(step, idx) =>
 				`${idx + 1}. **${step.description.replace(/\.+$/, "")}** — $${step.latexExpression}$`
 		)
 		.join("\n")
-	const resultSummary = `Từ mô hình trên, kết quả kiểm chứng thu được là **${pack.forwardExecution.finalAnswerText}**.`
 	const takeaway =
 		pack.eli5Block !== undefined
 			? pack.eli5Block.bodyMarkdown
 			: pack.analogyBlock.bodyMarkdown
+	const quotedTakeaway = takeaway
+		.split(/\r?\n/)
+		.map((line) => (line.length > 0 ? `> ${line}` : ">"))
+		.join("\n")
 
 	return [
-		"## Cơ chế khoa học",
+		copy.mechanismHeading,
 		mechanismParagraph,
 		parametersBlock,
-		"## Phân tích định lượng trong thực tế",
+		copy.breakdownHeading,
 		stepBullets,
-		resultSummary,
-		`> [!TIP]\n> ${takeaway}`
+		copy.resultSummary,
+		`> [!TIP]\n${quotedTakeaway}`
 	]
 		.filter((section) => section.length > 0)
 		.join("\n\n")

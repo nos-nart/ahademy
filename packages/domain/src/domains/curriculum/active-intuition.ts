@@ -1,11 +1,12 @@
-import type {
-	BackwardTree,
-	ConceptPack,
-	CounterfactualTwist,
-	FormulaOrRuleNode,
-	GoalNode,
-	PracticeExercise,
-	ProblemType
+import {
+	type BackwardTree,
+	type ConceptPack,
+	type CounterfactualTwist,
+	ExamQuestion,
+	type FormulaOrRuleNode,
+	type GoalNode,
+	type PracticeExercise,
+	type ProblemType
 } from "../../curriculum"
 import type { BackwardNodeId } from "../../ids"
 
@@ -335,21 +336,22 @@ export function diversifyConceptPackOptions(pack: ConceptPack): ConceptPack {
 		...(pt.practiceExercises !== undefined
 			? {
 					practiceExercises: pt.practiceExercises.map((ex) => {
-						const nextQuestion =
-							ex.question._tag === "MultipleChoiceQuestion"
-								? (() => {
-										const perm = permuteFourOptions(
-											ex.question.options,
-											ex.question.correctOptionIndex,
-											`mcq:${pack.conceptId}:${pt.typeId}:${ex.exerciseId}`
-										)
-										return {
-											...ex.question,
-											options: perm.options,
-											correctOptionIndex: perm.correctOptionIndex
-										}
-									})()
-								: ex.question
+						const nextQuestion: ExamQuestion = ExamQuestion.match(ex.question, {
+							MultipleChoiceQuestion: (mc): ExamQuestion => {
+								const perm = permuteFourOptions(
+									mc.options,
+									mc.correctOptionIndex,
+									`mcq:${pack.conceptId}:${pt.typeId}:${ex.exerciseId}`
+								)
+								return {
+									...mc,
+									options: perm.options,
+									correctOptionIndex: perm.correctOptionIndex
+								}
+							},
+							TrueFalseClusterQuestion: (tf): ExamQuestion => tf,
+							ShortResponseQuestion: (sr): ExamQuestion => sr
+						})
 
 						const nextCheckpoints = ex.checkpointSteps?.map((step) => {
 							const perm = permuteFourOptions(

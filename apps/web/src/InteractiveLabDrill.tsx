@@ -32,23 +32,42 @@ const LabContext = createMachineContext(
 		AtomMachine.make(InteractiveLabMachine, input)
 )
 
+const FLOAT_MATCH_EPSILON = 1e-6
+
+const isNearlyEqual = (left: number, right: number): boolean =>
+	Math.abs(left - right) < FLOAT_MATCH_EPSILON
+
 function initialBarCounts(lab: InteractiveLabBlock): Record<string, number> {
-	if (lab._tag !== "BarModelManipulative") {
-		return {}
-	}
-	const counts: Record<string, number> = {}
-	for (const seg of lab.segments) {
-		counts[seg.segmentId] = seg.initialPartsCount
-	}
-	return counts
+	return InteractiveLabBlock.match(lab, {
+		BarModelManipulative: (barLab) => {
+			const counts: Record<string, number> = {}
+			for (const seg of barLab.segments) {
+				counts[seg.segmentId] = seg.initialPartsCount
+			}
+			return counts
+		},
+		BalanceScaleManipulative: () => ({}),
+		ParameterSandboxManipulative: () => ({}),
+		LogicTileSorterManipulative: () => ({})
+	})
 }
 
 function initialRightPanWeight(lab: InteractiveLabBlock): number {
-	return lab._tag === "BalanceScaleManipulative" ? lab.initialRightWeight : 0
+	return InteractiveLabBlock.match(lab, {
+		BalanceScaleManipulative: (scaleLab) => scaleLab.initialRightWeight,
+		BarModelManipulative: () => 0,
+		ParameterSandboxManipulative: () => 0,
+		LogicTileSorterManipulative: () => 0
+	})
 }
 
 function initialSandboxValue(lab: InteractiveLabBlock): number {
-	return lab._tag === "ParameterSandboxManipulative" ? lab.initialValue : 0
+	return InteractiveLabBlock.match(lab, {
+		ParameterSandboxManipulative: (sandboxLab) => sandboxLab.initialValue,
+		BarModelManipulative: () => 0,
+		BalanceScaleManipulative: () => 0,
+		LogicTileSorterManipulative: () => 0
+	})
 }
 
 function BarModelEditor({
@@ -123,7 +142,10 @@ function BarModelEditor({
 										data-slot="bar-segment-inc"
 										aria-label={`${locale === "en" ? "Increase parts for" : "Tăng số phần của"} ${seg.label}`}
 										onClick={() =>
-											onChangePartCount(seg.segmentId, Math.min(8, count + 1))
+											onChangePartCount(
+												seg.segmentId,
+												Math.min(Math.max(12, seg.targetPartsCount + 4), count + 1)
+											)
 										}
 									>
 										+1
@@ -164,14 +186,13 @@ function BalanceScaleEditor({
 }) {
 	const diff = rightWeight - lab.targetRightWeight
 	const tiltDeg = Math.max(-14, Math.min(14, (diff / Math.max(1, lab.stepWeight)) * 4))
-	const statusText =
-		diff === 0
-			? locale === "en"
-				? "Scale is balanced!"
-				: "Cân đã thăng bằng hoàn hảo!"
-			: diff > 0
-				? labCopy.balanceHintTooHeavy
-				: labCopy.balanceHintTooLight
+	const statusText = isNearlyEqual(rightWeight, lab.targetRightWeight)
+		? locale === "en"
+			? "Scale is balanced!"
+			: "Cân đã thăng bằng hoàn hảo!"
+		: diff > 0
+			? labCopy.balanceHintTooHeavy
+			: labCopy.balanceHintTooLight
 
 	return (
 		<div
@@ -414,7 +435,7 @@ function ParameterSandboxEditor({
 		0,
 		Math.min(1, (computedOutput - minOutput) / outputRange)
 	)
-	const isMatched = paramValue === lab.targetValue
+	const isMatched = isNearlyEqual(paramValue, lab.targetValue)
 
 	return (
 		<div
@@ -633,17 +654,14 @@ function LogicTileSorterEditor({
 }
 
 function InteractiveLabDrillBody({
-	resetKey,
 	lab
 }: {
-	readonly resetKey: string
 	readonly lab: InteractiveLabBlock
 }) {
 	const { locale, t } = useI18n()
 	const machine = LabContext.useMachine()
 	const send = useAtomSet(machine.send)
 
-	const [prevResetKey, setPrevResetKey] = useState(resetKey)
 	const [barCounts, setBarCounts] = useState<Record<string, number>>(() =>
 		initialBarCounts(lab)
 	)
@@ -654,14 +672,6 @@ function InteractiveLabDrillBody({
 		initialSandboxValue(lab)
 	)
 	const [tileBuckets, setTileBuckets] = useState<Record<string, string>>({})
-
-	if (prevResetKey !== resetKey) {
-		setPrevResetKey(resetKey)
-		setBarCounts(initialBarCounts(lab))
-		setRightWeight(initialRightPanWeight(lab))
-		setSandboxValue(initialSandboxValue(lab))
-		setTileBuckets({})
-	}
 
 	const checkIsGoalReached = (): {
 		readonly isGoalReached: boolean
@@ -680,14 +690,14 @@ function InteractiveLabDrillBody({
 				}
 			},
 			BalanceScaleManipulative: (scaleLab) => ({
-				isGoalReached: rightWeight === scaleLab.targetRightWeight,
+				isGoalReached: isNearlyEqual(rightWeight, scaleLab.targetRightWeight),
 				feedbackMessage:
 					rightWeight > scaleLab.targetRightWeight
 						? t.lab.balanceHintTooHeavy
 						: t.lab.balanceHintTooLight
 			}),
 			ParameterSandboxManipulative: (sandboxLab) => ({
-				isGoalReached: sandboxValue === sandboxLab.targetValue,
+				isGoalReached: isNearlyEqual(sandboxValue, sandboxLab.targetValue),
 				feedbackMessage:
 					sandboxValue < sandboxLab.targetValue
 						? t.lab.sandboxHintTooLow
@@ -963,7 +973,7 @@ export function InteractiveLabDrill({
 }: InteractiveLabDrillProps) {
 	return (
 		<LabContext.Provider key={resetKey} input={lab}>
-			<InteractiveLabDrillBody resetKey={resetKey} lab={lab} />
+			<InteractiveLabDrillBody lab={lab} />
 		</LabContext.Provider>
 	)
 }

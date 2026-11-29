@@ -35,13 +35,17 @@ if (!("makeUnsafe" in schemaProto)) {
 	})
 }
 
-export const ConceptId = Schema.String.pipe(Schema.brand("ConceptId"))
+const SafeSlugId = Schema.String.check(
+	Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)
+)
+
+export const ConceptId = SafeSlugId.pipe(Schema.brand("ConceptId"))
 export type ConceptId = typeof ConceptId.Type
 
 export const QuestionId = Schema.String.pipe(Schema.brand("QuestionId"))
 export type QuestionId = typeof QuestionId.Type
 
-export const ExamId = Schema.String.pipe(Schema.brand("ExamId"))
+export const ExamId = SafeSlugId.pipe(Schema.brand("ExamId"))
 export type ExamId = typeof ExamId.Type
 
 export const ExamAttemptId = Schema.String.pipe(Schema.brand("ExamAttemptId"))

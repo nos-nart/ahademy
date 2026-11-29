@@ -327,7 +327,7 @@ export const makeDrizzleCurriculumIndexRepository = (
 			if (row.publishedAt !== undefined) {
 				updateSet.publishedAt = row.publishedAt
 			}
-			yield* db
+			const savedRows = yield* db
 				.insert(conceptsIndex)
 				.values({
 					conceptId: row.conceptId,
@@ -358,24 +358,28 @@ export const makeDrizzleCurriculumIndexRepository = (
 					target: conceptsIndex.conceptId,
 					set: updateSet
 				})
+				.returning()
 				.pipe(Effect.orDie)
+			const saved = savedRows[0]
 			return {
 				...row,
-				phenomenonQuestion,
-				realWorldMarkdown,
-				analogyTitle,
-				analogyMarkdown,
-				articleMarkdown,
-				status,
-				locale,
-				chapterSlug,
-				chapterOrder,
-				lessonOrder,
-				curriculumStream,
-				track,
-				helpfulCount,
-				publishedAt,
-				updatedAt
+				phenomenonQuestion: saved?.phenomenonQuestion ?? phenomenonQuestion,
+				realWorldMarkdown: saved?.realWorldMarkdown ?? realWorldMarkdown,
+				analogyTitle: saved?.analogyTitle ?? analogyTitle,
+				analogyMarkdown: saved?.analogyMarkdown ?? analogyMarkdown,
+				articleMarkdown: saved?.articleMarkdown ?? articleMarkdown,
+				status: (saved?.status as ConceptPublicationStatus | undefined) ?? status,
+				locale: (saved?.locale as ConceptLocale | undefined) ?? locale,
+				chapterSlug: saved?.chapterSlug ?? chapterSlug,
+				chapterOrder: saved?.chapterOrder ?? chapterOrder,
+				lessonOrder: saved?.lessonOrder ?? lessonOrder,
+				curriculumStream:
+					(saved?.curriculumStream as CurriculumStream | undefined) ??
+					curriculumStream,
+				track: (saved?.track as InformaticsTrack | undefined) ?? track,
+				helpfulCount: saved?.helpfulCount ?? helpfulCount,
+				publishedAt: saved !== undefined ? saved.publishedAt : publishedAt,
+				updatedAt: saved?.updatedAt ?? updatedAt
 			}
 		}),
 		deleteConceptIndexRow: Effect.fn(
@@ -462,25 +466,27 @@ export const makeDrizzleCurriculumIndexRepository = (
 			"CurriculumIndexRepository.syncExamQuestionsForExam"
 		)(function*(examId, questions) {
 			yield* db
-				.delete(examQuestionsIndex)
-				.where(eq(examQuestionsIndex.examId, examId))
-				.pipe(Effect.orDie)
-			if (questions.length === 0) {
-				return
-			}
-			yield* db
-				.insert(examQuestionsIndex)
-				.values(
-					questions.map((q) => ({
-						questionId: q.questionId,
-						examId: q.examId,
-						conceptId: q.conceptId ?? null,
-						partKind: q.partKind,
-						examSource: q.examSource ?? "",
-						examYear: q.examYear ?? null,
-						difficultyTier: q.difficultyTier ?? null,
-						promptPreview: q.promptPreview
-					}))
+				.transaction((tx) =>
+					Effect.gen(function*() {
+						yield* tx
+							.delete(examQuestionsIndex)
+							.where(eq(examQuestionsIndex.examId, examId))
+						if (questions.length === 0) {
+							return
+						}
+						yield* tx.insert(examQuestionsIndex).values(
+							questions.map((q) => ({
+								questionId: q.questionId,
+								examId: q.examId,
+								conceptId: q.conceptId ?? null,
+								partKind: q.partKind,
+								examSource: q.examSource ?? "",
+								examYear: q.examYear ?? null,
+								difficultyTier: q.difficultyTier ?? null,
+								promptPreview: q.promptPreview
+							}))
+						)
+					})
 				)
 				.pipe(Effect.orDie)
 		}),
@@ -553,8 +559,19 @@ export const makeInMemoryCurriculumIndexRepository = (seed?: {
 			"CurriculumIndexRepository.upsertConceptIndexRow"
 		)(function*(row) {
 			return yield* Effect.sync(() => {
+				const existing = conceptsById.get(row.conceptId)
+				const helpfulCount =
+					row.helpfulCount !== undefined
+						? row.helpfulCount
+						: existing?.helpfulCount
+				const publishedAt =
+					row.publishedAt !== undefined
+						? row.publishedAt
+						: existing?.publishedAt
 				const record: ConceptIndexRow = {
 					...row,
+					...(helpfulCount !== undefined ? { helpfulCount } : {}),
+					...(publishedAt !== undefined ? { publishedAt } : {}),
 					updatedAt: row.updatedAt ?? new Date()
 				}
 				conceptsById.set(row.conceptId, record)

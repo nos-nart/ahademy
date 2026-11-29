@@ -432,7 +432,11 @@ export function buildPersonalizedHomeFeed(input: {
 		repairBrief.priorityMistakes.map((item) => item.conceptId)
 	)
 
-	const rankedFocusTopics = [...input.packs]
+	const publishedPacks = input.packs.filter(
+		(pack) => pack.status === undefined || pack.status === "published"
+	)
+
+	const rankedFocusTopics = [...publishedPacks]
 		.sort((a, b) => {
 			const diff =
 				scoreFocusPack(b, input.profile, masteryByConceptId, pendingRepairConceptIds) -
@@ -481,7 +485,7 @@ export function buildPersonalizedHomeFeed(input: {
 		studyAdvice = { kind: "start_first_lesson" }
 	}
 
-	const packById = new Map(input.packs.map((pack) => [pack.conceptId, pack]))
+	const packById = new Map(publishedPacks.map((pack) => [pack.conceptId, pack]))
 	const threadTrending: Array<HomeTrendingItem> = [...input.communityThreads]
 		.filter((entry) => !entry.thread.isHidden)
 		.map((entry) => {
@@ -511,7 +515,7 @@ export function buildPersonalizedHomeFeed(input: {
 		.map((entry) => entry.item)
 
 	const seenSubjects = new Set<Subject>()
-	const sortedConceptCandidates = [...input.packs].sort((a, b) => {
+	const sortedConceptCandidates = [...publishedPacks].sort((a, b) => {
 		const diff = scoreTrendingCandidate(b) - scoreTrendingCandidate(a)
 		if (diff !== 0) {
 			return diff
@@ -544,7 +548,7 @@ export function buildPersonalizedHomeFeed(input: {
 
 	const featuredStories: Array<ConceptPack> = []
 	const storySubjects = new Set<Subject>()
-	for (const pack of input.packs) {
+	for (const pack of publishedPacks) {
 		if (pack.realWorldHook.phenomenonQuestion.trim().length === 0) {
 			continue
 		}

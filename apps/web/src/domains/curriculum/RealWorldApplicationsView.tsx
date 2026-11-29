@@ -33,12 +33,6 @@ import { useAtom } from "@effect/atom-react"
 import { Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import {
-	createStore,
-	get as idbGet,
-	set as idbSet,
-	type UseStore
-} from "idb-keyval"
-import {
 	Heart,
 	LayoutGrid,
 	Lightbulb,
@@ -52,9 +46,13 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { type AhademyLocale, useI18n } from "../../i18n"
 import { LazyStemMarkdownEditor } from "../../shared/LazyStemMarkdownEditor"
 import {
+	createBrowserIdbStore,
 	isBrowserIndexedDbAvailable,
+	readBrowserIdbValue,
 	registerUserSessionResetHook,
-	storageServiceImplementation
+	storageServiceImplementation,
+	type UseStore,
+	writeBrowserIdbValue
 } from "../../shared/storage-service-live"
 import { fetchConceptPackByIdFromRpc } from "./atoms"
 
@@ -76,8 +74,40 @@ const APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY =
 let cachedApplicationsViewMode: ApplicationsViewMode | undefined
 let preferencesIdbStore: UseStore | undefined
 
-registerUserSessionResetHook(() => {
+const ApplicationArticleReactionStateSchema = Schema.Struct({
+	counts: Schema.Struct({
+		like: Schema.Number,
+		love: Schema.Number,
+		insightful: Schema.Number,
+		helpful: Schema.Number
+	}),
+	userReacted: Schema.Struct({
+		like: Schema.Boolean,
+		love: Schema.Boolean,
+		insightful: Schema.Boolean,
+		helpful: Schema.Boolean
+	})
+})
+
+const ApplicationReactionsMapSchema = Schema.Record(
+	Schema.String,
+	ApplicationArticleReactionStateSchema
+)
+
+const decodeStoredReactionsMapJson = Schema.decodeUnknownOption(
+	Schema.fromJsonString(ApplicationReactionsMapSchema)
+)
+
+const applicationReactionsAtom = Atom.make<
+	Record<string, ApplicationArticleReactionState> | null
+>(null).pipe(
+	Atom.keepAlive,
+	Atom.withLabel("ahademy:application-reactions")
+)
+
+registerUserSessionResetHook((registry) => {
 	cachedApplicationsViewMode = undefined
+	registry.set(applicationReactionsAtom, {})
 })
 
 function getPreferencesIdbStore(): UseStore | undefined {
@@ -85,7 +115,7 @@ function getPreferencesIdbStore(): UseStore | undefined {
 		return undefined
 	}
 	if (preferencesIdbStore === undefined) {
-		preferencesIdbStore = createStore(
+		preferencesIdbStore = createBrowserIdbStore(
 			APPLICATIONS_PREFERENCES_DB_NAME,
 			APPLICATIONS_PREFERENCES_STORE_NAME
 		)
@@ -118,7 +148,7 @@ export async function loadApplicationsViewModePreference(
 	const targetStore = customStore ?? getPreferencesIdbStore()
 	if (targetStore !== undefined) {
 		try {
-			const stored = await idbGet<unknown>(
+			const stored = await readBrowserIdbValue(
 				APPLICATIONS_VIEW_MODE_PREF_KEY,
 				targetStore
 			)
@@ -158,7 +188,11 @@ export async function saveApplicationsViewModePreference(
 	const targetStore = customStore ?? getPreferencesIdbStore()
 	if (targetStore !== undefined) {
 		try {
-			await idbSet(APPLICATIONS_VIEW_MODE_PREF_KEY, mode, targetStore)
+			await writeBrowserIdbValue(
+				APPLICATIONS_VIEW_MODE_PREF_KEY,
+				mode,
+				targetStore
+			)
 		} catch {
 			return
 		}
@@ -204,8 +238,8 @@ function loadStoredReactionsMap(): Record<
 		if (raw === null || raw.length === 0) {
 			return {}
 		}
-		// SAFETY: Reactions state is written exclusively by saveStoredReactionsMap as a map of ApplicationArticleReactionState.
-		return JSON.parse(raw) as Record<string, ApplicationArticleReactionState>
+		const decoded = decodeStoredReactionsMapJson(raw)
+		return decoded._tag === "Some" ? { ...decoded.value } : {}
 	} catch {
 		return {}
 	}
@@ -523,7 +557,10 @@ export function RealWorldApplicationsView({
 }: {
 	readonly packs: ReadonlyArray<ConceptPack>
 	readonly locale: AhademyLocale
-	readonly onOpenConceptLesson: (conceptIndex: number) => void
+	readonly onOpenConceptLesson: (
+		conceptIndex: number,
+		conceptId?: ConceptId
+	) => void
 	readonly initialViewMode?: ApplicationsViewMode | undefined
 	readonly initialSelectedConceptId?: string | undefined
 	readonly isAdmin?: boolean | undefined
@@ -551,12 +588,19 @@ export function RealWorldApplicationsView({
 		setSelectedArticleConceptIdState(nextArticleId)
 		onNavigateArticle?.(nextArticleId)
 	}
-	const [fetchedPacksById, setFetchedPacksById] = useState<
-		Record<string, ConceptPack>
-	>({})
-	const [reactionsByConceptId, setReactionsByConceptId] = useState<
-		Record<string, ApplicationArticleReactionState>
-	>(() => loadStoredReactionsMap())
+	const [fetchedPacksState, setFetchedPacksState] = useState<{
+		readonly locale: AhademyLocale
+		readonly byId: Record<string, ConceptPack>
+	}>(() => ({ locale, byId: {} }))
+	const fetchedPacksById =
+		fetchedPacksState.locale === locale ? fetchedPacksState.byId : {}
+	const [storedReactionsAtomValue, setStoredReactionsAtomValue] = useAtom(
+		applicationReactionsAtom
+	)
+	const reactionsByConceptId = useMemo(
+		() => storedReactionsAtomValue ?? loadStoredReactionsMap(),
+		[storedReactionsAtomValue]
+	)
 
 	const [editorDraft, setEditorDraft] = useState<
 		ApplicationPostDraft | undefined
@@ -618,17 +662,25 @@ export function RealWorldApplicationsView({
 		)
 		void fetchConceptPackByIdFromRpc(
 			selectedArticleConceptId,
-			fallbackPack
+			fallbackPack,
+			undefined,
+			isAdmin
 		).then((resolved) => {
 			if (!cancelled && resolved !== undefined) {
-				setFetchedPacksById((prev) => {
-					const existing = prev[resolved.conceptId]
+				setFetchedPacksState((prev) => {
+					const baseById = prev.locale === locale ? prev.byId : {}
+					const existing = baseById[resolved.conceptId]
 					if (existing !== undefined && existing.version > resolved.version) {
-						return prev
+						return prev.locale === locale
+							? prev
+							: { locale, byId: baseById }
 					}
 					return {
-						...prev,
-						[resolved.conceptId]: resolved
+						locale,
+						byId: {
+							...baseById,
+							[resolved.conceptId]: resolved
+						}
 					}
 				})
 			}
@@ -636,7 +688,7 @@ export function RealWorldApplicationsView({
 		return () => {
 			cancelled = true
 		}
-	}, [selectedArticleConceptId])
+	}, [selectedArticleConceptId, locale, isAdmin])
 
 	const getReactionStateForConcept = (
 		conceptId: string
@@ -648,7 +700,8 @@ export function RealWorldApplicationsView({
 		conceptId: string,
 		kind: ApplicationReactionKind
 	) => {
-		setReactionsByConceptId((prev) => {
+		setStoredReactionsAtomValue((prevAtomValue) => {
+			const prev = prevAtomValue ?? loadStoredReactionsMap()
 			const current = prev[conceptId] ?? getDefaultReactionState()
 			const wasReacted = current.userReacted[kind]
 			const nextCount = Math.max(
@@ -674,10 +727,16 @@ export function RealWorldApplicationsView({
 		})
 	}
 
-	const hydratedEntries = packs.map((pack, index) => ({
-		pack: fetchedPacksById[pack.conceptId] ?? pack,
-		index
-	}))
+	const hydratedEntries = packs.map((pack, index) => {
+		const fetched = fetchedPacksById[pack.conceptId]
+		return {
+			pack:
+				fetched !== undefined && fetched.version >= pack.version
+					? fetched
+					: pack,
+			index
+		}
+	})
 
 	const subjectCounts = new Map<Subject, number>()
 	for (const entry of hydratedEntries) {
@@ -715,13 +774,13 @@ export function RealWorldApplicationsView({
 					const fetchedPack = fetchedPacksById[selectedArticleConceptId]
 					if (idx < 0) {
 						return fetchedPack !== undefined
-							? { pack: fetchedPack, index: 0 }
+							? { pack: fetchedPack, index: -1 }
 							: undefined
 					}
 					const basePack = packs[idx]
 					if (basePack === undefined) {
 						return fetchedPack !== undefined
-							? { pack: fetchedPack, index: 0 }
+							? { pack: fetchedPack, index: -1 }
 							: undefined
 					}
 					return {
@@ -789,9 +848,12 @@ export function RealWorldApplicationsView({
 			}
 		}
 
-		setFetchedPacksById((prev) => ({
-			...prev,
-			[nextPack.conceptId]: nextPack
+		setFetchedPacksState((prev) => ({
+			locale,
+			byId: {
+				...(prev.locale === locale ? prev.byId : {}),
+				[nextPack.conceptId]: nextPack
+			}
 		}))
 		onSaveConceptPack?.(nextPack)
 		setSaveStatusBanner(
@@ -1054,7 +1116,7 @@ export function RealWorldApplicationsView({
 										className="w-full text-xs font-semibold"
 									>
 										<Select.Value>
-											{SUBJECT_VI_LABELS[editorDraft.subject]}
+											{formatSubjectLabel(editorDraft.subject, locale)}
 										</Select.Value>
 										<Select.Icon />
 									</Select.Trigger>
@@ -1065,7 +1127,7 @@ export function RealWorldApplicationsView({
 													{APPLICATION_FILTER_SUBJECTS.map((subj) => (
 														<Select.Item key={subj} value={subj}>
 															<Select.ItemText>
-																{SUBJECT_VI_LABELS[subj]}
+																{formatSubjectLabel(subj, locale)}
 															</Select.ItemText>
 															<Select.ItemIndicator>✓</Select.ItemIndicator>
 														</Select.Item>
@@ -1426,7 +1488,7 @@ export function RealWorldApplicationsView({
 											type="button"
 											size="sm"
 											data-slot="application-to-lesson-btn"
-											onClick={() => onOpenConceptLesson(index)}
+											onClick={() => onOpenConceptLesson(index, pack.conceptId)}
 											className="self-start sm:self-end"
 										>
 											{t.applications.practiceTopicFull}

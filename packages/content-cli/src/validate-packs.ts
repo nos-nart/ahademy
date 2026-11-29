@@ -1,5 +1,6 @@
 import {
 	ConceptPack,
+	ExamQuestion,
 	InvalidBackwardGraphError,
 	validateConceptPackDeep
 } from "@ahademy/domain"
@@ -172,6 +173,64 @@ export const validateBilingualSeedPacks = (
 					) {
 						return yield* new InvalidBackwardGraphError({
 							reason: `Seed pack ${viPack.conceptId} problemType ${viPt.typeId} practiceExercises[${k}] parity mismatch: VI (${viEx.exerciseId}, ${viEx.difficulty}, ${viEx.question._tag}, ${viEx.question.questionId}) vs EN (${enEx.exerciseId}, ${enEx.difficulty}, ${enEx.question._tag}, ${enEx.question.questionId}).`
+						})
+					}
+					const viCheckpoints = viEx.checkpointSteps ?? []
+					const enCheckpoints = enEx.checkpointSteps ?? []
+					if (viCheckpoints.length !== enCheckpoints.length) {
+						return yield* new InvalidBackwardGraphError({
+							reason: `Seed pack ${viPack.conceptId} problemType ${viPt.typeId} exercise ${viEx.exerciseId} checkpointSteps.length mismatch: VI (${viCheckpoints.length}) vs EN (${enCheckpoints.length}).`
+						})
+					}
+					for (let c = 0; c < viCheckpoints.length; c++) {
+						const viStep = viCheckpoints[c]
+						const enStep = enCheckpoints[c]
+						if (
+							viStep !== undefined &&
+							enStep !== undefined &&
+							(viStep.stepId !== enStep.stepId ||
+								viStep.correctOptionIndex !== enStep.correctOptionIndex)
+						) {
+							return yield* new InvalidBackwardGraphError({
+								reason: `Seed pack ${viPack.conceptId} exercise ${viEx.exerciseId} checkpointSteps[${c}] parity mismatch.`
+							})
+						}
+					}
+					const parityFailure = ExamQuestion.match(viEx.question, {
+						MultipleChoiceQuestion: (viMcq) =>
+							ExamQuestion.match(enEx.question, {
+								MultipleChoiceQuestion: (enMcq) =>
+									viMcq.correctOptionIndex !== enMcq.correctOptionIndex
+										? `Seed pack ${viPack.conceptId} exercise ${viEx.exerciseId} MCQ correctOptionIndex mismatch.`
+										: undefined,
+								TrueFalseClusterQuestion: () => undefined,
+								ShortResponseQuestion: () => undefined
+							}),
+						ShortResponseQuestion: (viShort) =>
+							ExamQuestion.match(enEx.question, {
+								ShortResponseQuestion: (enShort) =>
+									viShort.expectedNumericAnswer !==
+									enShort.expectedNumericAnswer
+										? `Seed pack ${viPack.conceptId} exercise ${viEx.exerciseId} ShortResponse expectedNumericAnswer mismatch.`
+										: undefined,
+								MultipleChoiceQuestion: () => undefined,
+								TrueFalseClusterQuestion: () => undefined
+							}),
+						TrueFalseClusterQuestion: (viTf) =>
+							ExamQuestion.match(enEx.question, {
+								TrueFalseClusterQuestion: (enTf) =>
+									viTf.statements.some(
+										(stmt, sIdx) => stmt.isTrue !== enTf.statements[sIdx]?.isTrue
+									)
+										? `Seed pack ${viPack.conceptId} exercise ${viEx.exerciseId} TrueFalseCluster answer parity mismatch.`
+										: undefined,
+								MultipleChoiceQuestion: () => undefined,
+								ShortResponseQuestion: () => undefined
+							})
+					})
+					if (parityFailure !== undefined) {
+						return yield* new InvalidBackwardGraphError({
+							reason: parityFailure
 						})
 					}
 				}
