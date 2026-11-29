@@ -370,7 +370,7 @@ describe("AhademyAppShell, i18n, Menubar navigation, dot-grid background, and Fo
 		)
 		expect(storageAdminHtml).toContain('data-slot="admin-storage-view"')
 		expect(storageAdminHtml).toContain('data-slot="storage-catalog-row"')
-		expect(storageAdminHtml).toContain("packs/exams/exam-math-9a4f12c0/v1.json")
+		expect(storageAdminHtml).toContain("exams/exam-math-9a4f12c0/v1.json")
 
 		const moderationAdminHtml = renderToStaticMarkup(
 			<AhademyAppShell

@@ -267,4 +267,64 @@ describe("parsePdfExamArchive", () => {
 				expect(keylessExam.hasOfficialAnswerKey).toBe(false)
 			})
 	)
+
+	it.effect(
+		"decodes uncompressed streams, /Contents arrays, indirect /Resources and /Font dicts, /Filter [/DCTDecode], and negative short-response answers",
+		() =>
+			Effect.gen(function* () {
+				const cmapText = [
+					"begincmap",
+					"7 beginbfchar",
+					"<0001> <0050>", // P
+					"<0002> <0048>", // H
+					"<0003> <1EA6>", // Ầ
+					"<0004> <0110>", // Đ
+					"<0005> <00E1>", // á
+					"<0006> <1ED1>", // ố
+					"<0007> <00E2>", // â
+					"endbfchar",
+					"endcmap"
+				].join("\n")
+				const stream1 =
+					"BT /F1 12 Tf <00010002> Tj (AN I. Cau 1. Chuyen dong. ) Tj ET"
+				const stream2 =
+					"BT /F1 12 Tf (PH) Tj <0003> Tj (N III. C) Tj <0007> Tj (u 1. ) Tj <00040005> Tj (p s) Tj <0006> Tj (: -12,5.) Tj ET"
+				const jpegStub = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
+				const rawPdf = Buffer.concat([
+					Buffer.from(
+						[
+							"%PDF-1.4",
+							"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+							"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj",
+							"3 0 obj << /Type /Page /Parent 2 0 R /Resources 4 0 R /Contents [7 0 R 8 0 R] >> endobj",
+							"4 0 obj << /Font 5 0 R >> endobj",
+							"5 0 obj << /F1 6 0 R >> endobj",
+							"6 0 obj << /Type /Font /Subtype /Type0 /ToUnicode 9 0 R >> endobj",
+							`7 0 obj << /Length ${stream1.length} >>\nstream\n${stream1}\nendstream\nendobj`,
+							`8 0 obj << /Length ${Buffer.byteLength(stream2, "latin1")} >>\nstream\n`,
+						].join("\n"),
+						"latin1"
+					),
+					Buffer.from(stream2, "latin1"),
+					Buffer.from(
+						`\nendstream\nendobj\n9 0 obj << /Length ${cmapText.length} >>\nstream\n${cmapText}\nendstream\nendobj\n10 0 obj << /Subtype /Image /Width 10 /Height 10 /Filter [/DCTDecode] /Length ${jpegStub.length} >>\nstream\n`,
+						"latin1"
+					),
+					jpegStub,
+					Buffer.from("\nendstream\nendobj\n%%EOF", "latin1")
+				])
+				const images = extractPdfEmbeddedImages(new Uint8Array(rawPdf))
+				expect(images).toHaveLength(1)
+				const text = yield* extractPdfDecodedText(new Uint8Array(rawPdf))
+				expect(text).toContain("PHAN I.")
+				const exam = yield* parsePdfExamArchive(new Uint8Array(rawPdf), {
+					sectionCounts: { part1Count: 0, part2Count: 0, part3Count: 1 }
+				})
+				const shortQ = exam.questions[0]
+				expect(shortQ?._tag).toBe("ShortResponseQuestion")
+				if (shortQ?._tag === "ShortResponseQuestion") {
+					expect(shortQ.expectedNumericAnswer).toBe(-12.5)
+				}
+			})
+	)
 })

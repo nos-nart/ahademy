@@ -4,6 +4,7 @@ import {
 	ExamQuestionAnswerProposal,
 	MockExam,
 	type QuestionId,
+	r2KeyForExamPack,
 	recordCommunityXpActivity
 } from "@ahademy/domain"
 import { useAtomValue } from "@effect/atom-react"
@@ -14,7 +15,12 @@ import {
 	registerUserSessionResetHook,
 	storageServiceImplementation
 } from "../../shared/storage-service-live"
-import { updateStudentLearningLoopAtom } from "../progress/atoms"
+import {
+	EMPTY_PROGRESS_VIEW_DATA,
+	loadStudentProgressFromStorage,
+	studentProgressAtom,
+	updateStudentLearningLoopAtom
+} from "../progress/atoms"
 
 const AWARDED_PROPOSAL_VOTE_XP_IDS_STORAGE_KEY =
 	"ahademy:awarded-proposal-vote-xp-ids:v1"
@@ -121,7 +127,7 @@ export function loadPublishedExamCatalogFromStorage(
 	) {
 		entries.unshift({
 			exam: activeStored,
-			r2Key: `packs/exams/${activeStored.examId}/v${activeStored.version}.json`,
+			r2Key: r2KeyForExamPack(activeStored.examId, activeStored.version),
 			publishedAtIso: "2026-10-27T08:00:00.000Z",
 			compressedImageBytes: 0
 		})
@@ -133,7 +139,7 @@ export function loadPublishedExamCatalogFromStorage(
 	) {
 		entries.push({
 			exam: seedExam,
-			r2Key: `packs/exams/${seedExam.examId}/v${seedExam.version}.json`,
+			r2Key: r2KeyForExamPack(seedExam.examId, seedExam.version),
 			publishedAtIso: "2026-10-26T00:00:00.000Z",
 			compressedImageBytes: 0
 		})
@@ -145,13 +151,16 @@ export function loadPublishedExamCatalogFromStorage(
 export function savePublishedExamToStorage(
 	exam: MockExam,
 	compressedImageBytes = 0,
-	options?: { readonly syncRemote?: boolean }
+	options?: {
+		readonly syncRemote?: boolean | undefined
+		readonly actorUserId?: string | undefined
+	}
 ): StoredExamCatalogEntry {
 	const safeExam: MockExam = {
 		...exam,
 		title: exam.title.trim().length > 0 ? exam.title : "THPT Mock Exam"
 	}
-	const r2Key = `packs/exams/${safeExam.examId}/v${safeExam.version}.json`
+	const r2Key = r2KeyForExamPack(safeExam.examId, safeExam.version)
 	const entry: StoredExamCatalogEntry = {
 		exam: safeExam,
 		r2Key,
@@ -174,8 +183,16 @@ export function savePublishedExamToStorage(
 	)
 
 	if (options?.syncRemote === true) {
+		const fallbackProfile = loadStudentProgressFromStorage().profile
+		const rawActorId = options.actorUserId ?? fallbackProfile?.userId
+		const actorUserId =
+			rawActorId !== undefined &&
+			String(rawActorId).trim().length > 0 &&
+			String(rawActorId) !== "guest"
+				? String(rawActorId)
+				: "user-admin-1"
 		dispatchAhademyRpc("UpsertMockExam", {
-			actorUserId: "user-admin-1",
+			actorUserId,
 			exam: safeExam
 		})
 	}
@@ -234,13 +251,36 @@ export function useExamCatalogResult(): AsyncResult.AsyncResult<
 	return useAtomValue(examCatalogAtom)
 }
 
+export function selectActiveExamInAtoms(
+	registry: AtomRegistry.AtomRegistry,
+	exam: MockExam
+): void {
+	const entry = savePublishedExamToStorage(exam, 0)
+	const currentCatalog = AsyncResult.getOrElse(
+		registry.get(examCatalogAtom),
+		() => loadPublishedExamCatalogFromStorage()
+	)
+	const nextCatalog = [
+		entry,
+		...currentCatalog.filter((item) => item.exam.examId !== entry.exam.examId)
+	]
+	registry.set(publishedExamAtom, AsyncResult.success(entry.exam))
+	registry.set(examCatalogAtom, AsyncResult.success(nextCatalog))
+}
+
 export function publishExamToAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	exam: MockExam,
 	compressedImageBytes = 0
 ): void {
+	const progressView = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => EMPTY_PROGRESS_VIEW_DATA
+	)
+	const actorUserId = progressView.profile?.userId
 	const entry = savePublishedExamToStorage(exam, compressedImageBytes, {
-		syncRemote: true
+		syncRemote: true,
+		...(actorUserId !== undefined ? { actorUserId: String(actorUserId) } : {})
 	})
 	const currentCatalog = AsyncResult.getOrElse(
 		registry.get(examCatalogAtom),
@@ -275,7 +315,24 @@ export function removeExamFromAtoms(
 	if (currentPublished?.examId === examId) {
 		registry.set(publishedExamAtom, AsyncResult.success(null))
 	}
+	const currentDraft = AsyncResult.getOrElse(
+		registry.get(draftAdminExamAtom),
+		() => null
+	)
+	if (currentDraft?.examId === examId) {
+		registry.set(draftAdminExamAtom, AsyncResult.success(null))
+	}
 }
+
+registerUserSessionResetHook((registry) => {
+	storageServiceImplementation.removeItem(PUBLISHED_EXAM_STORAGE_KEY)
+	storageServiceImplementation.removeItem(PUBLISHED_EXAM_CATALOG_STORAGE_KEY)
+	storageServiceImplementation.removeItem(EXAM_ANSWER_PROPOSALS_STORAGE_KEY)
+	registry.set(publishedExamAtom, AsyncResult.success(null))
+	registry.set(draftAdminExamAtom, AsyncResult.success(null))
+	registry.set(examCatalogAtom, AsyncResult.success([]))
+	registry.set(examAnswerProposalsAtom, AsyncResult.success([]))
+})
 
 const AnswerProposalListSchema = Schema.Array(ExamQuestionAnswerProposal)
 const decodeAnswerProposalsJson = Schema.decodeUnknownSync(

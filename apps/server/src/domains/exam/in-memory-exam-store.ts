@@ -3,18 +3,19 @@ import {
 	ExamAttemptId,
 	ExamAttemptNotFoundError,
 	type ExamAttemptRecord,
+	type ExamId,
 	ExamNotFoundError,
 	ExamTimeExpiredError,
 	type MockExam,
 	type MockExamSummary,
 	scoreMockExam
 } from "@ahademy/domain"
-import { Effect, Random } from "effect"
+import { Effect, Option, Random } from "effect"
 import {
 	conceptMasteryKey,
 	type ExamProgressMemoryState
 } from "./exam-attempt-state"
-import { ExamStore } from "./exam-store"
+import { type ExamFilter, ExamStore } from "./exam-store"
 
 const NETWORK_GRACE_SECONDS = 30
 
@@ -29,41 +30,113 @@ const toExamSummary = (exam: MockExam): MockExamSummary => ({
 	version: exam.version
 })
 
-export const makeExamStoreService = (state: ExamProgressMemoryState) =>
-	ExamStore.of({
+const matchesExamFilter = (
+	exam: Pick<MockExamSummary, "stage" | "gradeOrTrack" | "subject">,
+	filter: ExamFilter
+): boolean => {
+	if (filter.stage !== undefined && exam.stage !== filter.stage) {
+		return false
+	}
+	if (
+		filter.gradeOrTrack !== undefined &&
+		exam.gradeOrTrack !== filter.gradeOrTrack
+	) {
+		return false
+	}
+	if (filter.subject !== undefined && exam.subject !== filter.subject) {
+		return false
+	}
+	return true
+}
+
+export const makeExamStoreService = (state: ExamProgressMemoryState) => {
+	const resolveExamById = (
+		examId: ExamId
+	): Effect.Effect<MockExam, ExamNotFoundError> =>
+		Effect.gen(function*() {
+			const cached = state.examsById.get(examId)
+			if (cached !== undefined) {
+				return cached
+			}
+			if (state.indexRepo !== undefined && state.r2Reader !== undefined) {
+				const row = yield* state.indexRepo.getExamIndexRow(examId)
+				if (row !== undefined) {
+					const loadedOpt = yield* state.r2Reader
+						.readExamPack(row.examId, row.version)
+						.pipe(Effect.option)
+					if (Option.isSome(loadedOpt)) {
+						state.examsById.set(examId, loadedOpt.value)
+						return loadedOpt.value
+					}
+				}
+			}
+			return yield* new ExamNotFoundError({ examId })
+		})
+
+	return ExamStore.of({
 		listMockExams: Effect.fn("ExamStore.listMockExams")(function*(filter) {
-			return yield* Effect.sync(() =>
-				Array.from(state.examsById.values())
-					.filter((exam) => {
-						if (filter.stage !== undefined && exam.stage !== filter.stage) {
-							return false
-						}
-						if (
-							filter.gradeOrTrack !== undefined &&
-							exam.gradeOrTrack !== filter.gradeOrTrack
-						) {
-							return false
-						}
-						if (
-							filter.subject !== undefined &&
-							exam.subject !== filter.subject
-						) {
-							return false
-						}
-						return true
-					})
-					.map(toExamSummary)
-			)
+			const summariesById = new Map<ExamId, MockExamSummary>()
+			for (const exam of state.examsById.values()) {
+				if (matchesExamFilter(exam, filter)) {
+					summariesById.set(exam.examId, toExamSummary(exam))
+				}
+			}
+			if (state.indexRepo !== undefined) {
+				const rows = yield* state.indexRepo.listExamIndexRows(filter)
+				const missingRows = rows.filter(
+					(row) => !summariesById.has(row.examId) && matchesExamFilter(row, filter)
+				)
+				if (state.r2Reader !== undefined) {
+					const r2Reader = state.r2Reader
+					const hydrated = yield* Effect.forEach(
+						missingRows,
+						(row) =>
+							r2Reader.readExamPack(row.examId, row.version).pipe(
+								Effect.map((exam): MockExamSummary => {
+									state.examsById.set(exam.examId, exam)
+									return toExamSummary(exam)
+								}),
+								Effect.orElseSucceed(
+									(): MockExamSummary => ({
+										examId: row.examId,
+										title: row.title,
+										stage: row.stage,
+										gradeOrTrack: row.gradeOrTrack,
+										subject: row.subject,
+										durationSeconds: row.durationSeconds,
+										questionCount: 0,
+										version: row.version
+									})
+								)
+							),
+						{ concurrency: 8 }
+					)
+					for (const summary of hydrated) {
+						summariesById.set(summary.examId, summary)
+					}
+				} else {
+					for (const row of missingRows) {
+						summariesById.set(row.examId, {
+							examId: row.examId,
+							title: row.title,
+							stage: row.stage,
+							gradeOrTrack: row.gradeOrTrack,
+							subject: row.subject,
+							durationSeconds: row.durationSeconds,
+							questionCount: 0,
+							version: row.version
+						})
+					}
+				}
+			}
+			return Array.from(summariesById.values())
 		}),
 		startExamAttempt: Effect.fn("ExamStore.startExamAttempt")(function*({
 			examId,
 			startedAtEpochMs,
 			userId
 		}) {
-			const exam = state.examsById.get(examId)
-			if (!exam) {
-				return yield* new ExamNotFoundError({ examId })
-			}
+			const exam = yield* resolveExamById(examId)
 			const attemptNumber = state.nextAttemptNumber()
 			const randomSuffix = yield* Random.nextIntBetween(0x10000000, 0xffffffff)
 			const attemptId = ExamAttemptId.makeUnsafe(
@@ -113,10 +186,7 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) =>
 			if (existing.submittedAtEpochMs !== undefined) {
 				return yield* new ExamAlreadySubmittedError({ attemptId })
 			}
-			const exam = state.examsById.get(existing.examId)
-			if (!exam) {
-				return yield* new ExamNotFoundError({ examId: existing.examId })
-			}
+			const exam = yield* resolveExamById(existing.examId)
 
 			const rawElapsedSeconds =
 				(submittedAtEpochMs - existing.startedAtEpochMs) / 1000
@@ -182,10 +252,7 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) =>
 			if (!attempt || (userId !== undefined && attempt.userId !== userId)) {
 				return yield* new ExamAttemptNotFoundError({ attemptId })
 			}
-			const exam = state.examsById.get(attempt.examId)
-			if (!exam) {
-				return yield* new ExamNotFoundError({ examId: attempt.examId })
-			}
+			const exam = yield* resolveExamById(attempt.examId)
 			const scoreSummary =
 				attempt.scoreSummary ?? scoreMockExam(exam, attempt.answers)
 			return {
@@ -195,3 +262,4 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) =>
 			}
 		})
 	})
+}

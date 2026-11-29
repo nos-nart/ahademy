@@ -1,3 +1,4 @@
+import type { CurriculumIndexRepositoryService } from "@ahademy/database"
 import {
 	type EducationStage,
 	type ExamAlreadySubmittedError,
@@ -20,6 +21,7 @@ import {
 	requireVerifiedRpcUserActor,
 	RpcSessionAuth
 } from "../admin/current-auth-actor"
+import type { R2ContentPackReader } from "../storage/r2-pack-reader"
 
 export interface ExamFilter {
 	readonly stage?: EducationStage | undefined
@@ -74,6 +76,8 @@ export class ExamStore extends Context.Service<
 export interface ExamSeedState {
 	readonly exams?: ReadonlyArray<MockExam> | undefined
 	readonly sharedExamsMap?: Map<ExamId, MockExam> | undefined
+	readonly indexRepo?: CurriculumIndexRepositoryService | undefined
+	readonly r2Reader?: R2ContentPackReader | undefined
 }
 
 export const ExamRpcHandlersLive = ExamRpcs.toLayer(

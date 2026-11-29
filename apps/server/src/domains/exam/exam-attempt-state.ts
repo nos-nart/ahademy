@@ -1,3 +1,4 @@
+import type { CurriculumIndexRepositoryService } from "@ahademy/database"
 import type {
 	ConceptId,
 	ConceptMasteryRecord,
@@ -9,6 +10,7 @@ import type {
 	StudioQuizAttemptRecord,
 	UserId
 } from "@ahademy/domain"
+import type { R2ContentPackReader } from "../storage/r2-pack-reader"
 import type { ExamSeedState } from "./exam-store"
 
 export const conceptMasteryKey = (
@@ -18,6 +20,8 @@ export const conceptMasteryKey = (
 
 export interface ExamProgressMemoryState {
 	readonly examsById: Map<ExamId, MockExam>
+	readonly indexRepo?: CurriculumIndexRepositoryService | undefined
+	readonly r2Reader?: R2ContentPackReader | undefined
 	readonly attemptsById: Map<ExamAttemptId, ExamAttemptRecord>
 	readonly masteryByKey: Map<string, ConceptMasteryRecord>
 	readonly studioFlashcardsByKey: Map<string, StudioCustomFlashcard>
@@ -39,6 +43,8 @@ export const createExamProgressMemoryState = (
 	}
 	return {
 		examsById,
+		indexRepo: seed.indexRepo,
+		r2Reader: seed.r2Reader,
 		attemptsById: new Map<ExamAttemptId, ExamAttemptRecord>(),
 		masteryByKey: new Map<string, ConceptMasteryRecord>(),
 		studioFlashcardsByKey: new Map<string, StudioCustomFlashcard>(),

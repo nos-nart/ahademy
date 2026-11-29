@@ -141,7 +141,7 @@ export function extractPdfEmbeddedImages(
 		const width = widthMatch !== null ? Number(widthMatch[1]) : 0
 		const height = heightMatch !== null ? Number(heightMatch[1]) : 0
 
-		if (/\/Filter\s*\/DCTDecode\b/.test(obj.body)) {
+		if (/\/Filter\s*\[?\s*\/DCTDecode\b/.test(obj.body)) {
 			const imageBytes = bytes.subarray(obj.streamStart, obj.streamEnd)
 			objectMap.set(obj.id, {
 				objectId: obj.id,
@@ -190,6 +190,7 @@ interface RawPdfObjectDescriptor {
 	readonly id: number
 	readonly body: string
 	readonly flateSlice: Uint8Array | null
+	readonly rawStreamSlice: Uint8Array | null
 }
 
 export const extractPdfDecodedText = Effect.fn(
@@ -205,13 +206,24 @@ export const extractPdfDecodedText = Effect.fn(
 		) {
 			continue
 		}
+		const hasStream =
+			scanned.streamStart !== null && scanned.streamEnd !== null
 		const flateSlice =
-			scanned.streamStart !== null &&
-			scanned.streamEnd !== null &&
-			/\/Filter\s*\/FlateDecode\b/.test(scanned.body)
-				? bytes.subarray(scanned.streamStart, scanned.streamEnd)
+			hasStream && /\/Filter\s*\[?\s*\/FlateDecode\b/.test(scanned.body)
+				? bytes.subarray(scanned.streamStart!, scanned.streamEnd!)
 				: null
-		descriptors.push({ id: scanned.id, body: scanned.body, flateSlice })
+		const rawStreamSlice =
+			hasStream &&
+			flateSlice === null &&
+			!/\/Filter\b/.test(scanned.body)
+				? bytes.subarray(scanned.streamStart!, scanned.streamEnd!)
+				: null
+		descriptors.push({
+			id: scanned.id,
+			body: scanned.body,
+			flateSlice,
+			rawStreamSlice
+		})
 	}
 
 	let cumulativeBytes = 0
@@ -229,7 +241,7 @@ export const extractPdfDecodedText = Effect.fn(
 				return Effect.succeed<InflatedPdfObject>({
 					id: descriptor.id,
 					body: descriptor.body,
-					inflated: null,
+					inflated: descriptor.rawStreamSlice,
 					hadFlateStream: false,
 					decompressionError: undefined
 				})
@@ -467,28 +479,70 @@ export const extractPdfDecodedText = Effect.fn(
 		return streams
 	}
 
+	const getPageContentStreams = (pageBody: string): ReadonlyArray<Uint8Array> => {
+		const inlineArrayMatch = /\/Contents\s*\[([\s\S]*?)\]/.exec(pageBody)
+		if (inlineArrayMatch !== null) {
+			const refs = Array.from(
+				(inlineArrayMatch[1] ?? "").matchAll(/(\d+)\s+0\s+R/g)
+			).map((m) => Number(m[1]))
+			const streams: Array<Uint8Array> = []
+			for (const r of refs) {
+				const child = objects.get(r)
+				if (child?.inflated !== null && child?.inflated !== undefined) {
+					streams.push(child.inflated)
+				}
+			}
+			return streams
+		}
+		const singleMatch = /\/Contents\s+(\d+)\s+0\s+R/.exec(pageBody)
+		if (singleMatch === null) {
+			return []
+		}
+		return getContentStreams(Number(singleMatch[1]))
+	}
+
+	const collectPageFontMap = (pageBody: string): Map<string, Map<string, string>> => {
+		const fontMap = new Map<string, Map<string, string>>()
+		const bodiesToScan: Array<string> = [pageBody]
+		const resourcesRef = /\/Resources\s+(\d+)\s+0\s+R/.exec(pageBody)
+		if (resourcesRef !== null) {
+			const resObj = objects.get(Number(resourcesRef[1]))
+			if (resObj !== undefined) {
+				bodiesToScan.push(resObj.body)
+			}
+		}
+		for (const scanBody of [...bodiesToScan]) {
+			const fontDictRef = /\/Font\s+(\d+)\s+0\s+R/.exec(scanBody)
+			if (fontDictRef !== null) {
+				const fontDictObj = objects.get(Number(fontDictRef[1]))
+				if (fontDictObj !== undefined) {
+					bodiesToScan.push(fontDictObj.body)
+				}
+			}
+		}
+		for (const scanBody of bodiesToScan) {
+			for (const fm of scanBody.matchAll(/\/([A-Za-z0-9_]+)\s+(\d+)\s+0\s+R/g)) {
+				const fontName = fm[1] ?? ""
+				const fontObjId = Number(fm[2])
+				const cmap = fontCmap.get(fontObjId)
+				if (cmap !== undefined) {
+					fontMap.set(fontName, cmap)
+				}
+			}
+		}
+		return fontMap
+	}
+
 	const pageTexts: Array<string> = []
 	for (const [, obj] of objects) {
 		if (!/\/Type\s*\/Page\b/.test(obj.body)) {
 			continue
 		}
-		const contentMatch = /\/Contents\s+(\d+)\s+0\s+R/.exec(obj.body)
-		if (contentMatch === null) {
-			continue
-		}
-		const fontMap = new Map<string, Map<string, string>>()
-		for (const fm of obj.body.matchAll(/\/([A-Za-z0-9_]+)\s+(\d+)\s+0\s+R/g)) {
-			const fontName = fm[1] ?? ""
-			const fontObjId = Number(fm[2])
-			const cmap = fontCmap.get(fontObjId)
-			if (cmap !== undefined) {
-				fontMap.set(fontName, cmap)
-			}
-		}
-		const buffers = getContentStreams(Number(contentMatch[1]))
+		const buffers = getPageContentStreams(obj.body)
 		if (buffers.length === 0) {
 			continue
 		}
+		const fontMap = collectPageFontMap(obj.body)
 		const contentStream = buffers.map((b) => uint8ToLatin1(b)).join("\n")
 		let currentFont: Map<string, string> | null = null
 		const fontStack: Array<Map<string, string> | null> = []
@@ -679,7 +733,7 @@ function parsePdfSolutionKey(decodedText: string): ParsedSolutionKey {
 		const num = Number(item[1])
 		const body = (item[2] ?? "").trim()
 		const ansMatch =
-			/Đáp\s*(?:số|án)\s*:\s*([+-\u2212\u2013\u2014]?\d+(?:[.,]\d+)?)/iu.exec(
+			/Đáp\s*(?:số|án)\s*:\s*([+\-\u2212\u2013\u2014]?\d+(?:[.,]\d+)?)/iu.exec(
 				body
 			)
 		if (ansMatch?.[1] === undefined) {

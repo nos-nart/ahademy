@@ -1,8 +1,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { formatSubjectPaperHeader } from "../src/curriculum";
+import { MockExam } from "../src/rpc/admin-rpcs";
 import {
 	computeDeterministicExamId,
 	convertOmmlToLatex,
@@ -368,6 +369,103 @@ describe("parseDocxMockExam", () => {
 				expect(parsed.exam.hasOfficialAnswerKey).toBe(false);
 				expect(parsed.exam.questions).toHaveLength(1);
 				expect(parsed.exam.questions[0]?.explanationMarkdown).toBe("");
+				const roundTripped = Schema.decodeUnknownSync(MockExam)(parsed.exam);
+				expect(roundTripped.examId).toBe(parsed.exam.examId);
+			}),
+	);
+
+	it.effect(
+		"decodes XML numeric entities single-pass, strips w:rPr inside OMML, normalizes .rels targets, splits multi-space inline MCQs without C. Ronaldo false splits, and deduplicates duplicate questionIds",
+		() =>
+			Effect.gen(function* () {
+				const xml =
+					'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>' +
+					"<w:p><w:r><w:t>PHẦN I</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>Câu 1. Giá trị &amp;lt;x&amp;gt; ở 25&#176;C là 5&#x00B2; với </w:t></w:r>" +
+					"<m:oMath><m:f><m:num><w:rPr><w:b/></w:rPr><m:t>a</m:t></m:num><m:den><m:t>b</m:t></m:den></m:f></m:oMath></w:p>" +
+					"<w:p><w:r><w:t>A. Đúng  B. Sai C. Ronaldo nói sai  C. Hợp lý  D. Khác</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>Câu 1. Câu trùng số hiệu nhưng có hình:</w:t></w:r>" +
+					'<w:r><w:drawing><pic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:blip r:embed="rId1"/></pic></w:drawing></w:r></w:p>' +
+					"<w:p><w:r><w:t>A. 1\tB. 2\tC. 3\tD. 4</w:t></w:r></w:p>" +
+					"</w:body></w:document>";
+				const relsXml =
+					'<?xml version="1.0" encoding="UTF-8"?>' +
+					'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+					'<Relationship Id="rId1" Target="/word/media/fig1.png"/>' +
+					"</Relationships>";
+
+				const buildStoredZip = (
+					entries: ReadonlyArray<readonly [string, Uint8Array]>,
+				): Uint8Array => {
+					const localChunks: Array<Uint8Array> = [];
+					const cdChunks: Array<Uint8Array> = [];
+					let offset = 0;
+					for (const [name, data] of entries) {
+						const nameBytes = new TextEncoder().encode(name);
+						const local = new Uint8Array(30 + nameBytes.length + data.length);
+						const lv = new DataView(local.buffer);
+						lv.setUint32(0, 0x04034b50, true);
+						lv.setUint16(4, 20, true);
+						lv.setUint32(18, data.length, true);
+						lv.setUint32(22, data.length, true);
+						lv.setUint16(26, nameBytes.length, true);
+						local.set(nameBytes, 30);
+						local.set(data, 30 + nameBytes.length);
+						localChunks.push(local);
+
+						const cd = new Uint8Array(46 + nameBytes.length);
+						const cv = new DataView(cd.buffer);
+						cv.setUint32(0, 0x02014b50, true);
+						cv.setUint16(4, 20, true);
+						cv.setUint16(6, 20, true);
+						cv.setUint32(20, data.length, true);
+						cv.setUint32(24, data.length, true);
+						cv.setUint16(28, nameBytes.length, true);
+						cv.setUint32(42, offset, true);
+						cd.set(nameBytes, 46);
+						cdChunks.push(cd);
+						offset += local.length;
+					}
+					const cdSize = cdChunks.reduce((s, c) => s + c.length, 0);
+					const eocd = new Uint8Array(22);
+					const ev = new DataView(eocd.buffer);
+					ev.setUint32(0, 0x06054b50, true);
+					ev.setUint16(8, entries.length, true);
+					ev.setUint16(10, entries.length, true);
+					ev.setUint32(12, cdSize, true);
+					ev.setUint32(16, offset, true);
+
+					const out = new Uint8Array(offset + cdSize + eocd.length);
+					let cursor = 0;
+					for (const c of [...localChunks, ...cdChunks, eocd]) {
+						out.set(c, cursor);
+						cursor += c.length;
+					}
+					return out;
+				};
+
+				const zip = buildStoredZip([
+					["word/document.xml", new TextEncoder().encode(xml)],
+					["word/_rels/document.xml.rels", new TextEncoder().encode(relsXml)],
+					["word/media/fig1.png", new Uint8Array([137, 80, 78, 71])],
+				]);
+
+				const parsed = yield* parseDocxMockExam(zip, { subject: "math" });
+				expect(parsed.exam.questions).toHaveLength(2);
+				const q1 = parsed.exam.questions[0]!;
+				expect(q1.questionId).toBe("p1-cau-1");
+				expect(q1.promptMarkdown).toContain("&lt;x&gt;");
+				expect(q1.promptMarkdown).toContain("25°C");
+				expect(q1.promptMarkdown).toContain("5²");
+				expect(q1.promptMarkdown).toContain("$\\dfrac{a}{b}$");
+				expect(q1.promptMarkdown).not.toContain("<w:");
+				if (q1._tag === "MultipleChoiceQuestion") {
+					expect(q1.options[1]).toBe("Sai C. Ronaldo nói sai");
+					expect(q1.options[2]).toBe("Hợp lý");
+				}
+				const q1Dup = parsed.exam.questions[1]!;
+				expect(q1Dup.questionId).toBe("p1-cau-1-2");
+				expect(q1Dup.promptMarkdown).toContain("data:image/png;base64,");
 			}),
 	);
 

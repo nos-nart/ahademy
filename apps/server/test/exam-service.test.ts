@@ -1,17 +1,24 @@
 import {
+	makeInMemoryCurriculumIndexRepository,
+	r2KeyForExamPack
+} from "@ahademy/database"
+import {
 	ConceptId,
 	ExamAttemptId,
 	ExamId,
+	MockExam as MockExamSchema,
 	type MockExam,
 	QuestionId,
 	UserId
 } from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
-import { Effect, Layer, Option } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 import {
 	ExamRpcHandlersLive,
 	ExamStore,
 	makeInMemoryExamAndProgressLayer,
+	makeInMemoryR2Bucket,
+	makeR2ContentPackReader,
 	makeRpcSessionAuthLayer,
 	ProgressRpcHandlersLive,
 	ProgressStore
@@ -393,5 +400,136 @@ describe("ExamStore and ProgressStore", () => {
 			}).pipe(
 				Effect.provide(makeInMemoryExamAndProgressLayer({ exams: [seedExam] }))
 			)
+	)
+
+	it.effect(
+		"hydrates cold-start ExamStore reads, attempts, submissions, and reviews from DB index + R2 pack storage",
+		() => {
+			const encodedExam = Schema.encodeSync(Schema.fromJsonString(MockExamSchema))(
+				seedExam
+			)
+			const r2Reader = makeR2ContentPackReader(
+				makeInMemoryR2Bucket({
+					[r2KeyForExamPack(seedExam.examId, seedExam.version)]: encodedExam
+				})
+			)
+			const indexRepo = makeInMemoryCurriculumIndexRepository({
+				exams: [
+					{
+						examId: seedExam.examId,
+						stage: seedExam.stage,
+						gradeOrTrack: seedExam.gradeOrTrack,
+						subject: seedExam.subject,
+						examCategory: "mock_exam",
+						title: seedExam.title,
+						durationSeconds: seedExam.durationSeconds,
+						r2Key: r2KeyForExamPack(seedExam.examId, seedExam.version),
+						version: seedExam.version,
+						updatedAt: new Date("2026-11-29T00:00:00.000Z")
+					}
+				]
+			})
+			return Effect.gen(function*() {
+				const examStore = yield* ExamStore
+				const listed = yield* examStore.listMockExams({ subject: "chemistry" })
+				expect(listed).toHaveLength(1)
+				expect(listed[0]?.questionCount).toBe(seedExam.questions.length)
+
+				const started = yield* examStore.startExamAttempt({
+					userId: studentId,
+					examId: seedExam.examId,
+					startedAtEpochMs: 5_000_000
+				})
+				expect(started.exam.title).toBe(seedExam.title)
+
+				const submitted = yield* examStore.submitExamAttempt({
+					attemptId: started.attempt.attemptId,
+					submittedAtEpochMs: 5_060_000,
+					answers: [
+						{
+							_tag: "MultipleChoiceAnswer",
+							questionId: QuestionId.makeUnsafe("q-1"),
+							selectedOptionIndex: 0
+						}
+					],
+					userId: studentId
+				})
+				expect(submitted.scoreSummary.correctQuestionCount).toBe(1)
+
+				const review = yield* examStore.getExamAttemptReview(
+					started.attempt.attemptId,
+					studentId
+				)
+				expect(review.exam.examId).toBe(seedExam.examId)
+			}).pipe(
+				Effect.provide(
+					makeInMemoryExamAndProgressLayer({
+						indexRepo,
+						r2Reader
+					})
+				)
+			)
+		}
+	)
+
+	it.effect(
+		"normalizes getStudentProgressSummary averageScore out of 10 and excludes unkeyed exam attempts",
+		() => {
+			const unkeyedExam: MockExam = {
+				...seedExam,
+				examId: ExamId.makeUnsafe("exam-chem-unkeyed"),
+				hasOfficialAnswerKey: false
+			}
+			const normStudentId = UserId.makeUnsafe("student-normalized")
+			return Effect.gen(function*() {
+				const examStore = yield* ExamStore
+				const progressStore = yield* ProgressStore
+
+				const keyedStart = yield* examStore.startExamAttempt({
+					userId: normStudentId,
+					examId: seedExam.examId,
+					startedAtEpochMs: 1_000_000
+				})
+				const keyedSubmit = yield* examStore.submitExamAttempt({
+					attemptId: keyedStart.attempt.attemptId,
+					submittedAtEpochMs: 1_060_000,
+					userId: normStudentId,
+					answers: [
+						{
+							_tag: "MultipleChoiceAnswer",
+							questionId: QuestionId.makeUnsafe("q-1"),
+							selectedOptionIndex: 0
+						}
+					]
+				})
+
+				const unkeyedStart = yield* examStore.startExamAttempt({
+					userId: normStudentId,
+					examId: unkeyedExam.examId,
+					startedAtEpochMs: 1_100_000
+				})
+				yield* examStore.submitExamAttempt({
+					attemptId: unkeyedStart.attempt.attemptId,
+					submittedAtEpochMs: 1_160_000,
+					userId: normStudentId,
+					answers: []
+				})
+
+				const summary = yield* progressStore.getStudentProgressSummary(normStudentId)
+				const expectedOutOf10 = Number(
+					(
+						(keyedSubmit.scoreSummary.totalScore /
+							keyedSubmit.scoreSummary.maxScore) *
+						10
+					).toFixed(2)
+				)
+				expect(summary.completedExamCount).toBe(1)
+				expect(summary.averageScore).toBe(expectedOutOf10)
+			}).pipe(
+				Effect.provide(
+					makeInMemoryExamAndProgressLayer({ exams: [seedExam, unkeyedExam] })
+				)
+			)
+		}
 	)
 })

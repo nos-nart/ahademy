@@ -243,7 +243,7 @@ export function syncPlaceholderAnswerExplanation(
 	question: ExamQuestion
 ): ExamQuestion {
 	const trimmed = question.explanationMarkdown.trim()
-	if (!PLACEHOLDER_EXPLANATION_REGEX.test(trimmed)) {
+	if (trimmed.length > 0 && !PLACEHOLDER_EXPLANATION_REGEX.test(trimmed)) {
 		return question
 	}
 	const letters = ["A", "B", "C", "D"] as const

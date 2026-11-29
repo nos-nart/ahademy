@@ -65,6 +65,7 @@ interface InlineQuestionEditState {
 	readonly question: ExamQuestion
 	readonly shortNumeric: string
 	readonly shortTolerance: string
+	readonly validationError?: string | null | undefined
 }
 
 const inlineExamQuestionEditAtom = Atom.make<InlineQuestionEditState | null>(
@@ -518,6 +519,7 @@ export function AdminExamBuilder({
 				readonly examId: string
 				readonly questions: ReadonlyArray<ExamQuestion>
 				readonly shortTextById: Record<string, string>
+				readonly validationError?: string | null | undefined
 			} | null>(null),
 		[]
 	)
@@ -560,6 +562,7 @@ export function AdminExamBuilder({
 	const questionDraft = scopedInlineEdit?.question ?? null
 	const shortNumericDraft = scopedInlineEdit?.shortNumeric ?? ""
 	const shortToleranceDraft = scopedInlineEdit?.shortTolerance ?? "0.05"
+	const inlineShortValidationError = scopedInlineEdit?.validationError ?? null
 	const setQuestionDraft = (
 		nextOrUpdater:
 			| ExamQuestion
@@ -579,7 +582,8 @@ export function AdminExamBuilder({
 			}
 			return {
 				...prev,
-				question: nextQuestion
+				question: nextQuestion,
+				validationError: null
 			}
 		})
 	}
@@ -587,14 +591,14 @@ export function AdminExamBuilder({
 		setInlineEditState((prev) =>
 			prev === null || prev.mountId !== mountId
 				? null
-				: { ...prev, shortNumeric: nextValue }
+				: { ...prev, shortNumeric: nextValue, validationError: null }
 		)
 	}
 	const setShortToleranceDraft = (nextValue: string) => {
 		setInlineEditState((prev) =>
 			prev === null || prev.mountId !== mountId
 				? null
-				: { ...prev, shortTolerance: nextValue }
+				: { ...prev, shortTolerance: nextValue, validationError: null }
 		)
 	}
 	const knownCatalog = catalogEntries ?? loadPublishedExamCatalogFromStorage()
@@ -813,26 +817,48 @@ export function AdminExamBuilder({
 		if (questionDraft === null) {
 			return
 		}
+		const inlineError = ExamQuestion.match(questionDraft, {
+			MultipleChoiceQuestion: (): string | null => null,
+			TrueFalseClusterQuestion: (): string | null => null,
+			ShortResponseQuestion: (): string | null => {
+				const trimmedExpected = shortNumericDraft.trim()
+				const trimmedTol = shortToleranceDraft.trim()
+				if (normalizeShortResponseNumber(trimmedExpected) === null) {
+					return t.editor.examShortNumericInvalid
+				}
+				const parsedTol =
+					trimmedTol.length > 0
+						? Number(trimmedTol.replaceAll(",", "."))
+						: Number.NaN
+				if (!Number.isFinite(parsedTol) || parsedTol < 0) {
+					return t.editor.examShortToleranceInvalid
+				}
+				return null
+			}
+		})
+		if (inlineError !== null) {
+			setInlineEditState((prev) =>
+				prev === null || prev.mountId !== mountId
+					? prev
+					: { ...prev, validationError: inlineError }
+			)
+			return
+		}
 		const finalized: ExamQuestion = syncPlaceholderAnswerExplanation(
 			ExamQuestion.match(questionDraft, {
 				MultipleChoiceQuestion: (mc): ExamQuestion => mc,
 				TrueFalseClusterQuestion: (tf): ExamQuestion => tf,
 				ShortResponseQuestion: (sr): ExamQuestion => {
-					const trimmedExpected = shortNumericDraft.trim()
-					const trimmedTol = shortToleranceDraft.trim()
-					const parsedExpected = normalizeShortResponseNumber(trimmedExpected)
-					const parsedTol =
-						trimmedTol.length > 0
-							? Number(trimmedTol.replaceAll(",", "."))
-							: Number.NaN
+					const parsedExpected = normalizeShortResponseNumber(
+						shortNumericDraft.trim()
+					)!
+					const parsedTol = Number(
+						shortToleranceDraft.trim().replaceAll(",", ".")
+					)
 					return {
 						...sr,
-						expectedNumericAnswer:
-							parsedExpected !== null ? parsedExpected : sr.expectedNumericAnswer,
-						tolerance:
-							Number.isFinite(parsedTol) && parsedTol >= 0
-								? parsedTol
-								: sr.tolerance
+						expectedNumericAnswer: parsedExpected,
+						tolerance: parsedTol
 					}
 				}
 			})
@@ -899,7 +925,44 @@ export function AdminExamBuilder({
 			answerKeyDialogDraft.examId === activeExam.examId
 				? answerKeyDialogDraft
 				: null
-		const committedQuestions = (staged?.questions ?? activeExam.questions).map(
+		const draftQuestions = staged?.questions ?? activeExam.questions
+		let part3Index = 0
+		let dialogValidationError: string | null = null
+		for (const q of draftQuestions) {
+			const err = ExamQuestion.match(q, {
+				MultipleChoiceQuestion: (): string | null => null,
+				TrueFalseClusterQuestion: (): string | null => null,
+				ShortResponseQuestion: (sr): string | null => {
+					part3Index += 1
+					const rawText = staged?.shortTextById[sr.questionId]
+					if (
+						rawText !== undefined &&
+						normalizeShortResponseNumber(rawText) === null
+					) {
+						return t.editor.examAnswerKeyShortInvalidFormat(part3Index)
+					}
+					return null
+				}
+			})
+			if (err !== null) {
+				dialogValidationError = err
+				break
+			}
+		}
+		if (dialogValidationError !== null) {
+			setAnswerKeyDialogDraft((prev) => {
+				const base =
+					prev !== null && prev.examId === activeExam.examId
+						? prev
+						: buildInitialAnswerKeyDraft(activeExam)
+				return {
+					...base,
+					validationError: dialogValidationError
+				}
+			})
+			return
+		}
+		const committedQuestions = draftQuestions.map(
 			(q) =>
 				syncPlaceholderAnswerExplanation(
 					ExamQuestion.match(q, {
@@ -1444,6 +1507,7 @@ export function AdminExamBuilder({
 																								)
 																					return {
 																						...base,
+																						validationError: null,
 																						shortTextById: {
 																							...base.shortTextById,
 																							[sr.questionId]: rawText
@@ -1456,6 +1520,16 @@ export function AdminExamBuilder({
 																))}
 															</div>
 														</div>
+													) : null}
+													{dialogDraft?.validationError !== undefined &&
+													dialogDraft.validationError !== null ? (
+														<p
+															data-slot="answer-key-dialog-error"
+															role="alert"
+															className="text-xs font-medium text-destructive"
+														>
+															{dialogDraft.validationError}
+														</p>
 													) : null}
 												</div>
 											)
@@ -2180,6 +2254,16 @@ export function AdminExamBuilder({
 															</div>
 														) : null}
 													</div>
+
+													{inlineShortValidationError !== null ? (
+														<p
+															data-slot="exam-inline-short-error"
+															role="alert"
+															className="text-xs font-medium text-destructive"
+														>
+															{inlineShortValidationError}
+														</p>
+													) : null}
 
 													<div className="flex flex-wrap justify-end gap-2 pt-1">
 														<Button

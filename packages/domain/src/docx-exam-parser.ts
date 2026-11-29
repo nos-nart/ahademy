@@ -408,12 +408,38 @@ export function decodeMathTypeOleEquation(bytes: Uint8Array): string {
 
 function decodeXmlEntities(text: string): string {
 	return text
-		.replace(/&amp;/g, "&")
-		.replace(/&lt;/g, "<")
-		.replace(/&gt;/g, ">")
-		.replace(/&quot;/g, '"')
-		.replace(/&apos;/g, "'")
-		.replace(/<\/?u>/gi, "");
+		.replace(/<\/?u>/gi, "")
+		.replace(
+			/&(?:#x([0-9a-fA-F]+)|#(\d+)|([a-zA-Z]+));/g,
+			(match, hex: string | undefined, dec: string | undefined, named: string | undefined) => {
+				if (hex !== undefined) {
+					const cp = Number.parseInt(hex, 16);
+					return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff
+						? String.fromCodePoint(cp)
+						: match;
+				}
+				if (dec !== undefined) {
+					const cp = Number.parseInt(dec, 10);
+					return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff
+						? String.fromCodePoint(cp)
+						: match;
+				}
+				switch (named) {
+					case "amp":
+						return "&";
+					case "lt":
+						return "<";
+					case "gt":
+						return ">";
+					case "quot":
+						return '"';
+					case "apos":
+						return "'";
+					default:
+						return match;
+				}
+			},
+		);
 }
 
 const INNER_OMML_TAG_REGEX = /<m:(?:d|sSup|sSub|sSubSup|f|rad)\b/;
@@ -526,8 +552,9 @@ export function convertOmmlToLatex(ommlXml: string): string {
 				const degClean =
 					degRaw !== undefined
 						? degRaw
-								.replace(/<m:[^>]+>/g, "")
-								.replace(/<\/m:[^>]+>/g, "")
+								.replace(/<w:rPr\b[\s\S]*?<\/w:rPr>/g, "")
+								.replace(/<m:rPr\b[\s\S]*?<\/m:rPr>/g, "")
+								.replace(/<[^>]+>/g, "")
 								.trim()
 						: "";
 				if (degClean.length > 0) {
@@ -543,8 +570,9 @@ export function convertOmmlToLatex(ommlXml: string): string {
 	}
 
 	const stripped = xml
-		.replace(/<m:[^>]+>/g, "")
-		.replace(/<\/m:[^>]+>/g, "");
+		.replace(/<w:rPr\b[\s\S]*?<\/w:rPr>/g, "")
+		.replace(/<m:rPr\b[\s\S]*?<\/m:rPr>/g, "")
+		.replace(/<[^>]+>/g, "");
 	return decodeXmlEntities(stripped)
 		.replace(/[\u2212\u2013\u2014]/g, "-")
 		.trim();
@@ -608,6 +636,7 @@ function parseParagraphXml(
 	return {
 		text: parts
 			.join("")
+			.replace(/[ \u00a0]{2,}/g, "\t")
 			.replace(/[ \u00a0]+/g, " ")
 			.trim(),
 		imageMarkdowns: images,
@@ -646,11 +675,22 @@ function splitMcqOptionsFromLines(lines: ReadonlyArray<string>): {
 } {
 	const stemLines: Array<string> = [];
 	const options = new Map<"A" | "B" | "C" | "D", string>();
+	const orderedLetters = ["A", "B", "C", "D"] as const;
 
 	for (const line of lines) {
-		const optionMarkers = Array.from(
+		const rawMarkers = Array.from(
 			line.matchAll(/(?:^|\t|\s{2,})([ABCD])\.\s*/g),
 		);
+		const optionMarkers: Array<RegExpExecArray> = [];
+		let lastLetterIdx = -1;
+		for (const marker of rawMarkers) {
+			const letter = marker[1] as "A" | "B" | "C" | "D";
+			const letterIdx = orderedLetters.indexOf(letter);
+			if (letterIdx > lastLetterIdx) {
+				optionMarkers.push(marker);
+				lastLetterIdx = letterIdx;
+			}
+		}
 		if (optionMarkers.length > 0 && line.trimStart().match(/^[ABCD]\.\s*/)) {
 			for (let i = 0; i < optionMarkers.length; i += 1) {
 				const current = optionMarkers[i];
@@ -797,6 +837,28 @@ function letterToOptionIndex(letter: "A" | "B" | "C" | "D"): 0 | 1 | 2 | 3 {
 	}
 }
 
+function normalizeDocxRelTarget(target: string): string {
+	const forward = target.replace(/\\/g, "/").trim();
+	const strippedPrefix = forward
+		.replace(/^\/+word\//i, "")
+		.replace(/^\/+/, "");
+	const baseSegments = strippedPrefix.startsWith("word/") ? [] : ["word"];
+	for (const seg of strippedPrefix.split("/")) {
+		if (seg === "" || seg === ".") {
+			continue;
+		}
+		if (seg === "..") {
+			if (baseSegments.length > 0) {
+				baseSegments.pop();
+			}
+		} else {
+			baseSegments.push(seg);
+		}
+	}
+	const full = baseSegments.join("/");
+	return full.startsWith("word/") ? full.slice("word/".length) : full;
+}
+
 export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 	function* (
 		bytes: Uint8Array,
@@ -824,7 +886,7 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 			const id = idMatch?.[1];
 			const target = targetMatch?.[1];
 			if (id !== undefined && target !== undefined) {
-				relsMap.set(id, target);
+				relsMap.set(id, normalizeDocxRelTarget(target));
 			}
 		}
 	}
@@ -1170,6 +1232,20 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 	}
 
 	const questions: Array<ExamQuestion> = [];
+	const seenQuestionIds = new Set<string>();
+	const nextUniqueQuestionId = (baseId: string): QuestionId => {
+		if (!seenQuestionIds.has(baseId)) {
+			seenQuestionIds.add(baseId);
+			return QuestionId.makeUnsafe(baseId);
+		}
+		let suffix = 2;
+		while (seenQuestionIds.has(`${baseId}-${suffix}`)) {
+			suffix += 1;
+		}
+		const unique = `${baseId}-${suffix}`;
+		seenQuestionIds.add(unique);
+		return QuestionId.makeUnsafe(unique);
+	};
 
 	// Build PHẦN I MultipleChoiceQuestions
 	for (const block of part1Blocks) {
@@ -1184,7 +1260,7 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 		const correctLetter = matchedLetter ?? "A";
 		const mcQuestion: MultipleChoiceQuestion = {
 			_tag: "MultipleChoiceQuestion",
-			questionId: QuestionId.makeUnsafe(`p1-cau-${block.number}`),
+			questionId: nextUniqueQuestionId(`p1-cau-${block.number}`),
 			promptMarkdown: promptParts.join("\n\n") || `Câu ${block.number}`,
 			options: [
 				optionMap.get("A") || "Phương án A",
@@ -1242,7 +1318,7 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 
 		const tfQuestion: TrueFalseClusterQuestion = {
 			_tag: "TrueFalseClusterQuestion",
-			questionId: QuestionId.makeUnsafe(`p2-cau-${block.number}`),
+			questionId: nextUniqueQuestionId(`p2-cau-${block.number}`),
 			promptMarkdown: promptParts.join("\n\n") || `Câu ${block.number}`,
 			statements: [
 				{
@@ -1294,7 +1370,7 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 
 		const srQuestion: ShortResponseQuestion = {
 			_tag: "ShortResponseQuestion",
-			questionId: QuestionId.makeUnsafe(`p3-cau-${block.number}`),
+			questionId: nextUniqueQuestionId(`p3-cau-${block.number}`),
 			promptMarkdown: promptParts.join("\n\n") || `Câu ${block.number}`,
 			expectedNumericAnswer:
 				rawAnswer !== undefined
