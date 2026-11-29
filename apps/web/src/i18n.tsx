@@ -267,6 +267,7 @@ export interface I18nMessages {
 		readonly whiteboardToggleShow: string
 		readonly whiteboardToggleHide: string
 		readonly starterNoticeGuest: string
+		readonly noOfficialAnswerKeyBadge: string
 	}
 	readonly progress: {
 		readonly sectionAria: string
@@ -722,12 +723,15 @@ export interface I18nMessages {
 		readonly insertPedigreeButton: string
 		readonly markdownContentAriaPrefix: string
 		readonly sidebarGroupWorkspace: string
+		readonly sidebarNavLessons: string
 		readonly sidebarNavExams: string
 		readonly sidebarNavStorage: string
 		readonly sidebarNavModeration: string
 		readonly sidebarBackToStudent: string
 		readonly livePreviewLabel: string
 		readonly guardUnauthenticatedBadge: string
+		readonly lessonSaveArchivedBtn: string
+		readonly lessonArchivedBannerFormat: (title: string, conceptId: string) => string
 	}
 	readonly examParse: {
 		readonly unsupportedFormat: string
@@ -1350,7 +1354,8 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			askAiTrigger: m.exam_ask_ai_trigger({}, opt),
 			whiteboardToggleShow: m.exam_whiteboard_toggle_show({}, opt),
 			whiteboardToggleHide: m.exam_whiteboard_toggle_hide({}, opt),
-			starterNoticeGuest: m.exam_starter_notice_guest({}, opt)
+			starterNoticeGuest: m.exam_starter_notice_guest({}, opt),
+			noOfficialAnswerKeyBadge: m.exam_no_official_answer_key_badge({}, opt)
 		},
 		progress: {
 			sectionAria: m.progress_section_aria({}, opt),
@@ -1915,12 +1920,16 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			insertPedigreeButton: m.admin_insert_pedigree_button({}, opt),
 			markdownContentAriaPrefix: m.admin_markdown_content_aria_prefix({}, opt),
 			sidebarGroupWorkspace: m.admin_sidebar_group_workspace({}, opt),
+			sidebarNavLessons: m.admin_sidebar_nav_lessons({}, opt),
 			sidebarNavExams: m.admin_sidebar_nav_exams({}, opt),
 			sidebarNavStorage: m.admin_sidebar_nav_storage({}, opt),
 			sidebarNavModeration: m.admin_sidebar_nav_moderation({}, opt),
 			sidebarBackToStudent: m.admin_sidebar_back_to_student({}, opt),
 			livePreviewLabel: m.admin_live_preview_label({}, opt),
-			guardUnauthenticatedBadge: m.admin_guard_unauthenticated_badge({}, opt)
+			guardUnauthenticatedBadge: m.admin_guard_unauthenticated_badge({}, opt),
+			lessonSaveArchivedBtn: m.admin_lesson_save_archived_btn({}, opt),
+			lessonArchivedBannerFormat: (title, conceptId) =>
+				m.admin_lesson_archived_banner({ title, conceptId }, opt)
 		},
 		examParse: {
 			unsupportedFormat: m.exam_parse_unsupported_format({}, opt),
@@ -2400,6 +2409,8 @@ const AhademyI18nContext = createContext<AhademyI18nContextValue>({
 	t: MESSAGES[DEFAULT_LOCALE]
 })
 
+const AhademyI18nProvidedContext = createContext<boolean>(false)
+
 export function AhademyI18nProvider({
 	initialLocale,
 	onLocaleChange,
@@ -2409,9 +2420,18 @@ export function AhademyI18nProvider({
 	readonly onLocaleChange?: ((locale: AhademyLocale) => void) | undefined
 	readonly children: ReactNode
 }) {
+	const hasParentProvider = useContext(AhademyI18nProvidedContext)
 	const [locale, setLocaleState] = useState<AhademyLocale>(
 		() => initialLocale ?? getLocale()
 	)
+
+	if (
+		hasParentProvider &&
+		initialLocale === undefined &&
+		onLocaleChange === undefined
+	) {
+		return <>{children}</>
+	}
 
 	const setLocale = (next: AhademyLocale) => {
 		setLocaleState(next)
@@ -2420,17 +2440,22 @@ export function AhademyI18nProvider({
 	}
 
 	return (
-		<AhademyI18nContext.Provider
-			value={{
-				locale,
-				setLocale,
-				t: MESSAGES[locale]
-			}}
-		>
-			{children}
-		</AhademyI18nContext.Provider>
+		<AhademyI18nProvidedContext.Provider value={true}>
+			<AhademyI18nContext.Provider
+				value={{
+					locale,
+					setLocale,
+					t: MESSAGES[locale]
+				}}
+			>
+				{children}
+			</AhademyI18nContext.Provider>
+		</AhademyI18nProvidedContext.Provider>
 	)
 }
 
 export const useI18n = (): AhademyI18nContextValue =>
 	useContext(AhademyI18nContext)
+
+export const useHasAhademyI18nProvider = (): boolean =>
+	useContext(AhademyI18nProvidedContext)

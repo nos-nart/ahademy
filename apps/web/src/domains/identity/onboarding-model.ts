@@ -195,9 +195,16 @@ export function validateOnboardingStep(
 		return "teacher_school_required"
 	}
 	const cleanEmail = draft.teacherEmail.trim().toLowerCase()
+	const atIndex = cleanEmail.indexOf("@")
+	const emailDomain = atIndex > 0 ? cleanEmail.slice(atIndex + 1) : ""
+	const isValidInstitutionalEduEmail =
+		atIndex > 0 &&
+		!cleanEmail.includes(" ") &&
+		emailDomain.endsWith(".edu.vn") &&
+		emailDomain.length > ".edu.vn".length
 	if (
 		draft.verificationTrack === "institutional_email" &&
-		!cleanEmail.endsWith(".edu.vn")
+		!isValidInstitutionalEduEmail
 	) {
 		return "teacher_edu_email_required"
 	}

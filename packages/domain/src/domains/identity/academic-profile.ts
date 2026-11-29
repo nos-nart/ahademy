@@ -443,7 +443,13 @@ export function reconcileHomeSearchCriteriaWithProfile(
 			syncedProfile: nextProfile
 		}
 	}
-	if (nextProfile.preferProfileFilterOnHome === false) {
+	if (
+		nextProfile.preferProfileFilterOnHome === false ||
+		current.isUsingPreferences ||
+		nextProfile.userId !== current.syncedProfile.userId ||
+		isGuestAcademicProfile(nextProfile) !==
+			isGuestAcademicProfile(current.syncedProfile)
+	) {
 		return {
 			criteria: DEFAULT_CONCEPT_SEARCH_CRITERIA,
 			isUsingPreferences: false,

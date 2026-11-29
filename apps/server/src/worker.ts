@@ -21,7 +21,7 @@ import {
 } from "@ahademy/database"
 import { AhademyRpcs, type ExamId, type MockExam } from "@ahademy/domain"
 import { ServerEnv, ServerEnvLive } from "@ahademy/env/server"
-import { Effect, Exit, Layer, Option, Schema, Scope } from "effect"
+import { Effect, Exit, Layer, Option, Result, Schema, Scope } from "effect"
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { AdminRpcHandlersLive } from "./domains/admin/admin-store"
@@ -250,6 +250,106 @@ const attachCorsHeaders = (response: Response, matchedOrigin: string | undefined
 	})
 }
 
+const isApiAuthPath = (pathname: string): boolean =>
+	pathname === "/api/auth" || pathname.startsWith("/api/auth/")
+
+const parseServerRequestUrl = (rawUrl: string, publicOrigin: string): URL => {
+	if (/^https?:\/\//i.test(rawUrl)) {
+		const parsed = new URL(rawUrl)
+		return new URL(`${parsed.pathname}${parsed.search}${parsed.hash}`, publicOrigin)
+	}
+	const normalizedPath = rawUrl.startsWith("/") ? rawUrl : `/${rawUrl}`
+	if (normalizedPath.startsWith("//")) {
+		const collapsed = `/${normalizedPath.replace(/^\/+/, "")}`
+		return new URL(collapsed, publicOrigin)
+	}
+	return new URL(normalizedPath, publicOrigin)
+}
+
+const buildCorsPreflightResponse = (matchedOrigin: string | undefined): Response => {
+	const preflightHeaders = new Headers()
+	preflightHeaders.set("Vary", "Origin")
+	if (matchedOrigin !== undefined) {
+		applyCorsHeaders(preflightHeaders, matchedOrigin)
+	}
+	return new Response(null, {
+		status: 204,
+		headers: preflightHeaders
+	})
+}
+
+const buildAuthProvidersResponse = (
+	hasGoogle: boolean,
+	devMailPreview: boolean,
+	matchedOrigin: string | undefined
+): Response =>
+	attachCorsHeaders(
+		jsonTextResponse(
+			encodeAuthProvidersJson({
+				google: hasGoogle,
+				magicLink: true,
+				devMailPreview
+			})
+		),
+		matchedOrigin
+	)
+
+const handleDevMagicLinkPreviewRequest = async (
+	url: URL,
+	matchedOrigin: string | undefined,
+	isDevelopment: boolean,
+	getLatestDevPreview?: (
+		email: string
+	) => Effect.Effect<
+		Option.Option<{
+			readonly messageId: string
+			readonly previewUrl?: string | undefined
+			readonly sentAtIso: string
+		}>
+	>
+): Promise<Response> => {
+	if (!isDevelopment || getLatestDevPreview === undefined) {
+		return attachCorsHeaders(
+			jsonTextResponse(encodeAuthRouteErrorJson({ error: "Not found" }), 404),
+			matchedOrigin
+		)
+	}
+	const emailParam = url.searchParams.get("email")?.trim() ?? ""
+	if (emailParam.length === 0) {
+		return attachCorsHeaders(
+			jsonTextResponse(
+				encodeAuthRouteErrorJson({
+					error: "Missing email query parameter"
+				}),
+				400
+			),
+			matchedOrigin
+		)
+	}
+	const previewOpt = await Effect.runPromise(getLatestDevPreview(emailParam))
+	if (Option.isNone(previewOpt)) {
+		return attachCorsHeaders(
+			jsonTextResponse(
+				encodeAuthRouteErrorJson({
+					error: "No development email preview found for this address"
+				}),
+				404
+			),
+			matchedOrigin
+		)
+	}
+	return attachCorsHeaders(
+		jsonTextResponse(
+			encodeDevMagicLinkPreviewJson({
+				messageId: previewOpt.value.messageId,
+				previewUrl: previewOpt.value.previewUrl ?? null,
+				sentAtIso: previewOpt.value.sentAtIso
+			})
+		),
+		matchedOrigin
+	)
+}
+
 export const rewriteAuthRedirectResponseForOrigins = (
 	response: Response,
 	betterAuthOrigin: string,
@@ -377,76 +477,29 @@ export const makeAhademyWorkerHandler = (
 				rawOrigin !== undefined && trustedOrigins.has(rawOrigin) ? rawOrigin : undefined
 
 			if (request.method === "OPTIONS") {
-				const preflightHeaders = new Headers()
-				preflightHeaders.set("Vary", "Origin")
-				if (matchedOrigin !== undefined) {
-					applyCorsHeaders(preflightHeaders, matchedOrigin)
-				}
-				return new Response(null, {
-					status: 204,
-					headers: preflightHeaders
-				})
+				return buildCorsPreflightResponse(matchedOrigin)
 			}
 
 			const url = new URL(request.url)
 
 			if (request.method === "GET" && url.pathname === "/api/auth/providers") {
-				return attachCorsHeaders(
-					jsonTextResponse(
-						encodeAuthProvidersJson({
-							google: socialProviders?.google !== undefined,
-							magicLink: true,
-							devMailPreview: isDevelopment
-						})
-					),
+				return buildAuthProvidersResponse(
+					socialProviders?.google !== undefined,
+					isDevelopment,
 					matchedOrigin
 				)
 			}
 
 			if (request.method === "GET" && url.pathname === "/api/auth/dev/magic-link-preview") {
-				if (!isDevelopment) {
-					return attachCorsHeaders(
-						jsonTextResponse(encodeAuthRouteErrorJson({ error: "Not found" }), 404),
-						matchedOrigin
-					)
-				}
-				const emailParam = url.searchParams.get("email")?.trim() ?? ""
-				if (emailParam.length === 0) {
-					return attachCorsHeaders(
-						jsonTextResponse(
-							encodeAuthRouteErrorJson({
-								error: "Missing email query parameter"
-							}),
-							400
-						),
-						matchedOrigin
-					)
-				}
-				const previewOpt = await Effect.runPromise(mailer.getLatestDevPreview(emailParam))
-				if (Option.isNone(previewOpt)) {
-					return attachCorsHeaders(
-						jsonTextResponse(
-							encodeAuthRouteErrorJson({
-								error: "No development email preview found for this address"
-							}),
-							404
-						),
-						matchedOrigin
-					)
-				}
-				return attachCorsHeaders(
-					jsonTextResponse(
-						encodeDevMagicLinkPreviewJson({
-							messageId: previewOpt.value.messageId,
-							previewUrl: previewOpt.value.previewUrl ?? null,
-							sentAtIso: previewOpt.value.sentAtIso
-						})
-					),
-					matchedOrigin
+				return handleDevMagicLinkPreviewRequest(
+					url,
+					matchedOrigin,
+					isDevelopment,
+					(email) => mailer.getLatestDevPreview(email)
 				)
 			}
 
-			if (url.pathname.startsWith("/api/auth")) {
+			if (isApiAuthPath(url.pathname)) {
 				const authResponse = await auth.handler(request)
 				return attachCorsHeaders(rewriteAuthRedirectResponse(authResponse), matchedOrigin)
 			}
@@ -522,7 +575,7 @@ const toWebRequestFromServerRequest = (
 	publicOrigin: string
 ) =>
 	Effect.gen(function* () {
-		const targetUrl = new URL(serverRequest.url, publicOrigin).toString()
+		const targetUrl = parseServerRequestUrl(serverRequest.url, publicOrigin).toString()
 		const headers = new Headers()
 		for (const [key, value] of Object.entries(serverRequest.headers)) {
 			if (value !== undefined) {
@@ -619,30 +672,24 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 				rawOrigin !== undefined && trustedOrigins.has(rawOrigin) ? rawOrigin : undefined
 
 			if (serverRequest.method === "OPTIONS") {
-				const preflightHeaders = new Headers()
-				preflightHeaders.set("Vary", "Origin")
-				if (matchedOrigin !== undefined) {
-					applyCorsHeaders(preflightHeaders, matchedOrigin)
-				}
+				return HttpServerResponse.fromWeb(buildCorsPreflightResponse(matchedOrigin))
+			}
+
+			if (serverRequest.url.startsWith("//")) {
 				return HttpServerResponse.fromWeb(
-					new Response(null, {
-						status: 204,
-						headers: preflightHeaders
-					})
+					attachCorsHeaders(
+						jsonTextResponse(encodeAuthRouteErrorJson({ error: "Not found" }), 404),
+						matchedOrigin
+					)
 				)
 			}
 
-			const parsedUrl = new URL(serverRequest.url, publicOrigin)
+			const parsedUrl = parseServerRequestUrl(serverRequest.url, publicOrigin)
 			if (serverRequest.method === "GET" && parsedUrl.pathname === "/api/auth/providers") {
 				return HttpServerResponse.fromWeb(
-					attachCorsHeaders(
-						jsonTextResponse(
-							encodeAuthProvidersJson({
-								google: socialProviders?.google !== undefined,
-								magicLink: true,
-								devMailPreview: false
-							})
-						),
+					buildAuthProvidersResponse(
+						socialProviders?.google !== undefined,
+						false,
 						matchedOrigin
 					)
 				)
@@ -653,14 +700,13 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 				parsedUrl.pathname === "/api/auth/dev/magic-link-preview"
 			) {
 				return HttpServerResponse.fromWeb(
-					attachCorsHeaders(
-						jsonTextResponse(encodeAuthRouteErrorJson({ error: "Not found" }), 404),
-						matchedOrigin
+					yield* Effect.promise(() =>
+						handleDevMagicLinkPreviewRequest(parsedUrl, matchedOrigin, false)
 					)
 				)
 			}
 
-			if (parsedUrl.pathname.startsWith("/api/auth")) {
+			if (isApiAuthPath(parsedUrl.pathname)) {
 				const webRequest = yield* toWebRequestFromServerRequest(serverRequest, publicOrigin)
 				const databaseUrl = yield* options.getDatabaseUrl
 				const authResponse = yield* withEdgeRequestAuth(databaseUrl, authConfig, sendMail, (auth) =>
@@ -711,14 +757,27 @@ const readLocalVarlockServerEnv = () =>
 	Effect.runSync(
 		Effect.gen(function* () {
 			return yield* ServerEnv
-		}).pipe(Effect.provide(ServerEnvLive), Effect.option)
+		}).pipe(Effect.provide(ServerEnvLive), Effect.result)
 	)
 
 export const resolveWorkerOptionsFromEnv = (
 	env?: AhademyWorkerEnv | undefined
 ): ResolvedWorkerOptions => {
-	const varlockEnv =
-		env === undefined ? Option.getOrUndefined(readLocalVarlockServerEnv()) : undefined
+	let varlockEnv: AhademyWorkerEnv | undefined
+	if (env === undefined) {
+		const varlockResult = readLocalVarlockServerEnv()
+		if (Result.isFailure(varlockResult)) {
+			const runtimeProcess = globalThis.process?.env
+			const isProductionProcess =
+				runtimeProcess?.["NODE_ENV"] === "production" ||
+				runtimeProcess?.["APP_ENV"] === "production"
+			if (isProductionProcess) {
+				throw varlockResult.failure
+			}
+		} else {
+			varlockEnv = varlockResult.success
+		}
+	}
 	const source = env ?? varlockEnv
 
 	const nodeEnv =
@@ -780,7 +839,15 @@ export default {
 			resolved.authConfig.NODE_ENV,
 			resolved.authConfig.BETTER_AUTH_SECRET,
 			resolved.authConfig.GOOGLE_CLIENT_ID ?? "",
+			resolved.authConfig.GOOGLE_CLIENT_SECRET ?? "",
+			resolved.authConfig.FACEBOOK_CLIENT_ID ?? "",
+			resolved.authConfig.FACEBOOK_CLIENT_SECRET ?? "",
+			resolved.mailConfig.EMAIL_FROM ?? "",
 			resolved.mailConfig.SMTP_HOST ?? "",
+			resolved.mailConfig.SMTP_PORT !== undefined ? String(resolved.mailConfig.SMTP_PORT) : "",
+			resolved.mailConfig.SMTP_USER ?? "",
+			resolved.mailConfig.SMTP_PASS ?? "",
+			resolved.mailConfig.SMTP_SECURE !== undefined ? String(resolved.mailConfig.SMTP_SECURE) : "",
 			resolved.databaseUrl ?? ""
 		].join("|")
 		if (defaultWorkerHandler === undefined || defaultWorkerConfigKey !== configKey) {

@@ -12,7 +12,8 @@ import {
 	redirect,
 	useLocation,
 	useMatch,
-	useNavigate
+	useNavigate,
+	useRouter
 } from "@tanstack/react-router"
 import { Schema } from "effect"
 import type { ReactElement } from "react"
@@ -23,6 +24,7 @@ import type {
 import type { StudyStudioTab } from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
 import { sanitizeInternalRedirectPath } from "./domains/identity/redirect"
 import {
+	AhademyI18nProvider,
 	type AhademyLocale,
 	DEFAULT_LOCALE,
 	extractLocaleFromPathname
@@ -38,6 +40,7 @@ export interface AhademyRouterContext {
 		| (() => Promise<AdminGuardActor | undefined>)
 		| undefined
 	readonly locale: AhademyLocale
+	readonly onLocaleChange?: ((next: AhademyLocale) => void) | undefined
 }
 
 export interface AhademyRouterOptions {
@@ -175,8 +178,34 @@ export const ADMIN_SECTION_TO_PATH: Record<
 	moderation: "/admin/moderation"
 }
 
+function RootRouteComponent() {
+	const router = useRouter()
+	const location = useLocation()
+	const { locale: contextLocale, onLocaleChange } = rootRoute.useRouteContext()
+	const initialUrlLocale =
+		extractLocaleFromPathname(location.publicHref) ?? contextLocale
+
+	return (
+		<AhademyI18nProvider
+			initialLocale={initialUrlLocale}
+			onLocaleChange={(nextLocale) => {
+				onLocaleChange?.(nextLocale)
+				const localized = localizeUrl(
+					new URL(router.state.location.href, "http://localhost"),
+					{ locale: nextLocale }
+				)
+				router.history.replace(
+					`${localized.pathname}${localized.search}${localized.hash}`
+				)
+			}}
+		>
+			<Outlet />
+		</AhademyI18nProvider>
+	)
+}
+
 const rootRoute = createRootRouteWithContext<AhademyRouterContext>()({
-	component: () => <Outlet />
+	component: RootRouteComponent
 })
 
 function RoutedAhademyShell({
@@ -193,15 +222,12 @@ function RoutedAhademyShell({
 	readonly loginRedirectTarget?: string | undefined
 }) {
 	const navigate = useNavigate()
-	const location = useLocation()
-	const { auth, locale: contextLocale } = rootRoute.useRouteContext()
+	const { auth } = rootRoute.useRouteContext()
 	const adminMatch = useMatch({
 		from: adminRoute.id,
 		shouldThrow: false
 	})
 	const effectiveAdminGuardActor = adminMatch?.context.resolvedAuth ?? auth
-	const urlLocale =
-		extractLocaleFromPathname(location.publicHref) ?? contextLocale
 
 	return (
 		<LazyAhademyAppShell
@@ -209,7 +235,6 @@ function RoutedAhademyShell({
 			initialAdminSection={initialAdminSection}
 			initialStudioTool={initialStudioTool}
 			initialSelectedConceptId={initialSelectedConceptId}
-			initialLocale={urlLocale}
 			loginRedirectTarget={loginRedirectTarget}
 			adminGuardActor={effectiveAdminGuardActor}
 			onNavigateTab={(tab) => {
@@ -448,7 +473,31 @@ const loginRoute = createRoute({
 const onboardingRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/onboarding",
-	component: () => <RoutedAhademyShell initialTab="onboarding" />
+	validateSearch: validateLoginRouteSearch,
+	beforeLoad: async ({ context, search }) => {
+		if (context.auth === undefined && context.resolveAuth !== undefined) {
+			const resolved = await context.resolveAuth()
+			if (resolved === undefined) {
+				const targetAfterLogin =
+					search.redirect !== undefined && search.redirect !== "/"
+						? `/onboarding?redirect=${encodeURIComponent(search.redirect)}`
+						: "/onboarding"
+				throw redirect({
+					to: "/login",
+					search: { redirect: targetAfterLogin }
+				})
+			}
+		}
+	},
+	component: () => {
+		const { redirect: onboardingRedirect } = onboardingRoute.useSearch()
+		return (
+			<RoutedAhademyShell
+				initialTab="onboarding"
+				loginRedirectTarget={onboardingRedirect}
+			/>
+		)
+	}
 })
 
 export const ahademyRouteTree = rootRoute.addChildren([
@@ -476,13 +525,15 @@ export const ahademyRouteTree = rootRoute.addChildren([
 
 function resolveRouterContext(
 	locale: AhademyLocale,
-	options?: AhademyRouterOptions
+	options?: AhademyRouterOptions,
+	onLocaleChange?: (next: AhademyLocale) => void
 ): AhademyRouterContext {
 	const auth = options?.auth ?? options?.adminGuardActor
 	return {
 		locale,
 		auth,
-		resolveAuth: options?.resolveAuth
+		resolveAuth: options?.resolveAuth,
+		onLocaleChange
 	}
 }
 
@@ -537,11 +588,14 @@ function attachSafeViewTransition<TRouter extends SafeViewTransitionRouter>(
 			throw cause
 		}
 
-		const originalDocStart = doc.startViewTransition.bind(doc)
+		const originalDocStart = doc.startViewTransition
 		doc.startViewTransition = ((arg: unknown) => {
 			const transition = (
-				originalDocStart as (input: unknown) => DocumentViewTransitionHandle
-			)(arg)
+				originalDocStart as (
+					this: Document,
+					input: unknown
+				) => DocumentViewTransitionHandle
+			).call(doc, arg)
 			void transition.ready?.catch(ignoreAbortError)
 			void transition.finished?.catch(ignoreAbortError)
 			return transition
@@ -562,30 +616,46 @@ function attachSafeViewTransition<TRouter extends SafeViewTransitionRouter>(
 export const createAhademyBrowserRouter = (
 	locale?: AhademyLocale,
 	options?: AhademyRouterOptions
-) =>
-	attachSafeViewTransition(
+) => {
+	let activeRouterLocale: AhademyLocale | undefined = locale
+	return attachSafeViewTransition(
 		createRouter({
 			routeTree: ahademyRouteTree,
-			context: resolveRouterContext(locale ?? DEFAULT_LOCALE, options),
+			context: resolveRouterContext(
+				locale ?? DEFAULT_LOCALE,
+				options,
+				(nextLocale) => {
+					activeRouterLocale = nextLocale
+				}
+			),
 			defaultViewTransition: true,
 			rewrite: {
 				input: ({ url }) => deLocalizeUrl(url),
 				output: ({ url }) =>
-					localizeUrl(url, locale !== undefined ? { locale } : undefined)
+					localizeUrl(
+						url,
+						activeRouterLocale !== undefined
+							? { locale: activeRouterLocale }
+							: undefined
+					)
 			}
 		})
 	)
+}
 
 export const createAhademyMemoryRouter = (
 	initialPath = "/",
 	locale: AhademyLocale = extractLocaleFromPathname(initialPath) ??
 		DEFAULT_LOCALE,
 	options?: AhademyRouterOptions
-) =>
-	attachSafeViewTransition(
+) => {
+	let activeRouterLocale: AhademyLocale = locale
+	return attachSafeViewTransition(
 		createRouter({
 			routeTree: ahademyRouteTree,
-			context: resolveRouterContext(locale, options),
+			context: resolveRouterContext(locale, options, (nextLocale) => {
+				activeRouterLocale = nextLocale
+			}),
 			isServer: false,
 			origin: "http://localhost",
 			defaultViewTransition: true,
@@ -594,10 +664,11 @@ export const createAhademyMemoryRouter = (
 			}),
 			rewrite: {
 				input: ({ url }) => deLocalizeUrl(url),
-				output: ({ url }) => localizeUrl(url, { locale })
+				output: ({ url }) => localizeUrl(url, { locale: activeRouterLocale })
 			}
 		})
 	)
+}
 
 export type AhademyRouter = ReturnType<typeof createAhademyBrowserRouter>
 

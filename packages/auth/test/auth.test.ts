@@ -389,5 +389,33 @@ describe("@ahademy/auth", () => {
 			"https://app.ahademy.vn"
 		)
 		expect(rewrittenDirect).toBe(spoofedDirect)
+
+		const foreignOriginApiAuth =
+			"https://evil.com/api/auth/magic-link/verify?token=t1&callbackURL=%2Fsettings"
+		expect(
+			resolveAuthActionUrl(
+				foreignOriginApiAuth,
+				"https://api.ahademy.vn",
+				"https://app.ahademy.vn"
+			)
+		).toBe(foreignOriginApiAuth)
+
+		const backslashCallback =
+			"https://api.ahademy.vn/api/auth/magic-link/verify?token=t1&callbackURL=%2F%5Cevil.com&newUserCallbackURL=%2Fonboarding&errorCallbackURL=%2F%2Fevil.com"
+		const rewrittenAllCallbacks = resolveAuthActionUrl(
+			backslashCallback,
+			"https://api.ahademy.vn",
+			"https://app.ahademy.vn"
+		)
+		const parsedRewrittenAll = new URL(rewrittenAllCallbacks)
+		expect(parsedRewrittenAll.searchParams.get("callbackURL")).toBe(
+			"https://app.ahademy.vn/"
+		)
+		expect(parsedRewrittenAll.searchParams.get("newUserCallbackURL")).toBe(
+			"https://app.ahademy.vn/onboarding"
+		)
+		expect(parsedRewrittenAll.searchParams.get("errorCallbackURL")).toBe(
+			"https://app.ahademy.vn/"
+		)
 	})
 })

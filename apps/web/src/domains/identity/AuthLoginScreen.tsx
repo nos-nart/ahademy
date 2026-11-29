@@ -10,7 +10,7 @@ import { useAtom } from "@effect/atom-react"
 import { useForm } from "@tanstack/react-form"
 import { Effect, Option } from "effect"
 import { Atom } from "effect/reactivity"
-import { ExternalLink, Moon, Sun } from "lucide-react"
+import { ExternalLink, Mail, Moon, Sun } from "lucide-react"
 import { useEffect, useMemo } from "react"
 import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
 import {
@@ -193,21 +193,7 @@ function GoogleMarkIcon() {
 }
 
 function MagicWandLinkIcon() {
-	return (
-		<svg
-			aria-hidden="true"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth="2"
-			strokeLinecap="round"
-			strokeLinejoin="round"
-			className="size-4 shrink-0 text-current"
-		>
-			<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2Z" />
-			<polyline points="22,6 12,13 2,6" />
-		</svg>
-	)
+	return <Mail aria-hidden="true" className="size-4 shrink-0 text-current" />
 }
 
 function StemAtelierIllustration({ locale }: { readonly locale: AhademyLocale }) {
@@ -331,7 +317,11 @@ export function AuthLoginScreen({
 			globalThis.window !== undefined ? globalThis.window.location.origin : ""
 		const callbackPath = sanitizeInternalRedirectPath(redirectTarget)
 		const callbackURL = `${webOrigin}${callbackPath}`
-		const newUserCallbackURL = `${webOrigin}/onboarding`
+		const onboardingPath =
+			callbackPath !== "/"
+				? `/onboarding?redirect=${encodeURIComponent(callbackPath)}`
+				: "/onboarding"
+		const newUserCallbackURL = `${webOrigin}${onboardingPath}`
 		const sendExit = await Effect.runPromiseExit(
 			AuthApiClient.requestMagicLink(
 				{
@@ -506,24 +496,59 @@ export function AuthLoginScreen({
 			return
 		}
 		const callbackURL = sanitizeInternalRedirectPath(redirectTarget)
+		const newUserCallbackURL =
+			callbackURL !== "/"
+				? `/onboarding?redirect=${encodeURIComponent(callbackURL)}`
+				: "/onboarding"
 		const exit = await Effect.runPromiseExit(
 			AuthApiClient.signInWithGoogle(
 				{
 					callbackURL,
-					newUserCallbackURL: "/onboarding"
+					newUserCallbackURL
 				},
 				authClientOptions
 			)
 		)
 		if (exit._tag === "Failure") {
-			setAuthUiState((prev) => ({
-				...prev,
-				googleNotice: t.auth.googleUnconfiguredNotice
-			}))
+			const failureOpt = exit.cause.reasons.find(
+				(reason) => reason._tag === "Fail"
+			)
+			const authError =
+				failureOpt !== undefined && failureOpt._tag === "Fail"
+					? failureOpt.error
+					: undefined
+			const isUnconfigured =
+				authError !== undefined &&
+				((authError.status === 400 || authError.status === 404) &&
+					/provider|google|config|not found|not supported/i.test(
+						`${authError.code ?? ""} ${authError.message}`
+					))
+			if (isUnconfigured) {
+				setAuthUiState((prev) => ({
+					...prev,
+					googleNotice: t.auth.googleUnconfiguredNotice
+				}))
+			} else {
+				setFormErrorMessage(
+					authError !== undefined
+						? formatAuthApiErrorMessage(authError, t.auth)
+						: t.auth.errorGeneric
+				)
+			}
 			return
 		}
 		if (globalThis.window !== undefined) {
-			globalThis.window.location.assign(exit.value.url)
+			const targetUrl = exit.value.url.trim()
+			const isSafeRedirectScheme =
+				/^https?:\/\//i.test(targetUrl) ||
+				(targetUrl.startsWith("/") &&
+					!targetUrl.startsWith("//") &&
+					!targetUrl.includes("\\"))
+			if (isSafeRedirectScheme) {
+				globalThis.window.location.assign(targetUrl)
+			} else {
+				setFormErrorMessage(t.auth.errorGeneric)
+			}
 		}
 	}
 

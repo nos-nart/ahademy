@@ -1,7 +1,7 @@
 import type { ConceptPack } from "@ahademy/domain"
 import { useAtom } from "@effect/atom-react"
 import { Atom } from "effect/reactivity"
-import { lazy } from "react"
+import { lazy, useCallback } from "react"
 import {
 	AhademyAppShellCore,
 	type AhademyAppShellProps,
@@ -106,7 +106,7 @@ let enSeedPacksPromise: Promise<ReadonlyArray<ConceptPack>> | null = null
 export function LazyAhademyAppShell(props: AhademyAppShellProps) {
 	const [enSeedPacks, setEnSeedPacks] = useAtom(lazyEnSeedPacksAtom)
 
-	const handleRequestEnSeedPacks = () => {
+	const handleRequestEnSeedPacks = useCallback(() => {
 		if (enSeedPacks !== undefined) {
 			return
 		}
@@ -115,10 +115,15 @@ export function LazyAhademyAppShell(props: AhademyAppShellProps) {
 				(mod) => mod.HIGH_SCHOOL_SEED_PACKS_EN
 			)
 		}
-		void enSeedPacksPromise.then((packs) => {
-			setEnSeedPacks(packs)
-		})
-	}
+		void enSeedPacksPromise.then(
+			(packs) => {
+				setEnSeedPacks(packs)
+			},
+			() => {
+				enSeedPacksPromise = null
+			}
+		)
+	}, [enSeedPacks, setEnSeedPacks])
 
 	return (
 		<AhademyAppShellCore

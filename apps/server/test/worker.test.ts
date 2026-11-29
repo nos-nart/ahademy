@@ -403,6 +403,11 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 						)
 					)
 					expect(weakExit._tag).toBe("Failure")
+
+					const protocolRelativeAuthRes = yield* runRequest(
+						new Request("https://ahademy.example.workers.dev//evil.com/api/auth/providers")
+					)
+					expect(protocolRelativeAuthRes.status).toBe(404)
 				})
 			)
 	)

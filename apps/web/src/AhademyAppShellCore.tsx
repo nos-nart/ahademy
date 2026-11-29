@@ -42,9 +42,9 @@ import {
 	SubjectIcon,
 	UiDrawer
 } from "@ahademy/ui"
-import { useAtom, useAtomValue } from "@effect/atom-react"
+import { useAtom, useAtomMount, useAtomValue } from "@effect/atom-react"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
-import { Menu } from "lucide-react"
+import { Menu, User } from "lucide-react"
 import {
 	type ComponentProps,
 	type ComponentType,
@@ -88,6 +88,7 @@ import {
 	type AhademyLocale,
 	AhademyI18nProvider,
 	DEFAULT_LOCALE,
+	useHasAhademyI18nProvider,
 	useI18n
 } from "./i18n"
 import { getTodayLocalIsoDate } from "./shared/calendar-locale"
@@ -709,9 +710,15 @@ function AhademyAppShellBody({
 					enSeedPacks
 				)
 			: viCatalogPacks
+	const isGuestUser = isGuestAcademicProfile(activeProfile)
+	const isAdminActor =
+		adminGuardActor !== undefined
+			? adminGuardActor.role === "admin" && adminGuardActor.banned !== true
+			: !isGuestUser && activeProfile.accountRole === "admin"
 	const publishedSeedPacks = seedPacks.filter(
 		(pack) => pack.status === undefined || pack.status === "published"
 	)
+	const studentVisiblePacks = isAdminActor ? seedPacks : publishedSeedPacks
 	const searchResult = filterAndRankConceptPacks(
 		publishedSeedPacks,
 		searchCriteria
@@ -721,9 +728,13 @@ function AhademyAppShellBody({
 		(selectedConceptId !== undefined
 			? (filteredLearnPacks.find(
 					(pack) => pack.conceptId === selectedConceptId
-				) ?? seedPacks.find((pack) => pack.conceptId === selectedConceptId))
+				) ??
+				studentVisiblePacks.find(
+					(pack) => pack.conceptId === selectedConceptId
+				))
 			: undefined) ??
 		filteredLearnPacks[0] ??
+		studentVisiblePacks[0] ??
 		seedPacks[0]!
 	const adminPreviewExam = draftAdminExam ?? publishedExam
 
@@ -758,11 +769,6 @@ function AhademyAppShellBody({
 	const visibleCommunityThreads = communityState.threads.filter(
 		(item) => !item.thread.isHidden
 	)
-	const isGuestUser = isGuestAcademicProfile(activeProfile)
-	const isAdminActor =
-		adminGuardActor !== undefined
-			? adminGuardActor.role === "admin" && adminGuardActor.banned !== true
-			: !isGuestUser && activeProfile.accountRole === "admin"
 	const visibleNavTabs = NAV_TABS.filter(
 		(tab) => tab !== "admin" || isAdminActor
 	)
@@ -815,17 +821,41 @@ function AhademyAppShellBody({
 		selectedConceptId === undefined
 
 	const isOnboardingDialogOpen =
-		activeTab === "onboarding" ||
-		(activeTab === "learn" &&
-			!isGuestUser &&
-			activeProfile.onboardingCompleted !== true)
+		!isGuestUser &&
+		(activeTab === "onboarding" ||
+			(activeTab === "learn" && activeProfile.onboardingCompleted !== true))
+
+	const guestOnboardingRedirectAtom = useMemo(
+		() =>
+			Atom.make((get) => {
+				if (activeTab !== "onboarding" || !isGuestUser) {
+					return
+				}
+				let disposed = false
+				get.addFinalizer(() => {
+					disposed = true
+				})
+				queueMicrotask(() => {
+					if (disposed) {
+						return
+					}
+					if (onNavigateInternalPath !== undefined) {
+						onNavigateInternalPath("/login?redirect=%2Fonboarding")
+						return
+					}
+					setActiveTabState("login")
+				})
+			}),
+		[activeTab, isGuestUser, onNavigateInternalPath]
+	)
+	useAtomMount(guestOnboardingRedirectAtom)
 
 	const todayLocalIsoDate = getTodayLocalIsoDate()
 
 	const personalizedHomeFeed = useMemo(
 		() =>
 			buildPersonalizedHomeFeed({
-				packs: seedPacks,
+				packs: studentVisiblePacks,
 				profile: activeProfile,
 				progress: {
 					summary: studentProgress.summary,
@@ -843,7 +873,7 @@ function AhademyAppShellBody({
 		[
 			activeProfile,
 			locale,
-			seedPacks,
+			studentVisiblePacks,
 			studentProgress.leaderboard,
 			studentProgress.mastery,
 			studentProgress.mistakeQueue,
@@ -1106,6 +1136,16 @@ function AhademyAppShellBody({
 								selectTab("learn")
 								return
 							}
+							if (
+								loginRedirectTarget !== undefined &&
+								loginRedirectTarget !== "/" &&
+								onNavigateInternalPath !== undefined
+							) {
+								onNavigateInternalPath(
+									`/onboarding?redirect=${encodeURIComponent(sanitizeInternalRedirectPath(loginRedirectTarget))}`
+								)
+								return
+							}
 							selectTab("onboarding")
 						}}
 						onCancelToGuest={() => selectTab("learn")}
@@ -1164,12 +1204,12 @@ function AhademyAppShellBody({
 							key={
 								activeAiRequest
 									? `${activeAiRequest.question.questionId}:${activeAiRequest.coachingStyle}`
-									: activeConcept.conceptId
+									: "tutor-page"
 							}
 							mode="page"
 							conceptId={activeConcept.conceptId}
 							conceptPack={activeConcept}
-							availableConceptPacks={seedPacks}
+							availableConceptPacks={studentVisiblePacks}
 							onSelectConceptId={(nextId) => setSelectedConceptId(nextId)}
 							onBackToLearn={() => selectTab("learn")}
 							onShareAnalogy={(analogy) => {
@@ -1203,7 +1243,7 @@ function AhademyAppShellBody({
 					<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
 						<StudyStudioWorkspace
 							pack={activeConcept}
-							availableConceptPacks={seedPacks}
+							availableConceptPacks={studentVisiblePacks}
 							userId={activeProfile.userId}
 							{...(onNavigateStudioTool !== undefined
 								? { activeTool: initialStudioTool }
@@ -1349,7 +1389,7 @@ function AhademyAppShellBody({
 														className="grid w-[min(28rem,calc(100vw-2rem))] gap-3 p-3 sm:grid-cols-2"
 													>
 														{SELECTABLE_STEM_SUBJECTS.map((subj) => {
-															const subjectPacks = seedPacks.filter((p) => p.subject === subj)
+															const subjectPacks = studentVisiblePacks.filter((p) => p.subject === subj)
 															if (subjectPacks.length === 0) return null
 															const shown = subjectPacks.slice(0, 4)
 															const hasMore = subjectPacks.length > 4
@@ -1454,19 +1494,10 @@ function AhademyAppShellBody({
 										data-slot="guest-avatar-fallback"
 										className="text-xs font-bold text-foreground"
 									>
-										<svg
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											strokeWidth="2"
-											strokeLinecap="round"
-											strokeLinejoin="round"
+										<User
 											className="size-4 text-muted-foreground"
 											aria-hidden="true"
-										>
-											<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-											<circle cx="12" cy="7" r="4" />
-										</svg>
+										/>
 									</Avatar.Fallback>
 								</Avatar>
 							) : (
@@ -1508,7 +1539,7 @@ function AhademyAppShellBody({
 							<LearnHeroAndSearch
 								locale={locale}
 								containerClassName={SHELL_CONTAINER_CLASS}
-								allPacks={seedPacks}
+								allPacks={studentVisiblePacks}
 								criteria={searchCriteria}
 								activeFilterCount={countActiveConceptSearchFilters(
 									searchCriteria
@@ -1530,6 +1561,11 @@ function AhademyAppShellBody({
 										registry,
 										patch
 									)
+									if (!isGuestUser && patch.gradeOrTrack !== undefined) {
+										void syncOnboardingProfileToAuthServer({
+											gradeOrTrack: patch.gradeOrTrack
+										})
+									}
 									setHomeSearchState((prev) => ({
 										...prev,
 										isUsingPreferences: true,
@@ -1671,7 +1707,7 @@ function AhademyAppShellBody({
 					{activeTab === "applications" && (
 						<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
 							<RealWorldApplicationsView
-								packs={seedPacks}
+								packs={studentVisiblePacks}
 								locale={locale}
 								isAdmin={isAdminActor}
 								initialSelectedConceptId={
@@ -1686,8 +1722,12 @@ function AhademyAppShellBody({
 								onSaveConceptPack={(nextPack) => {
 									upsertConceptPackInAtoms(registry, nextPack)
 								}}
-								onOpenConceptLesson={(conceptIndex) => {
-									const chosen = seedPacks[conceptIndex]
+								onOpenConceptLesson={(conceptIndex, conceptId) => {
+									if (conceptId !== undefined) {
+										openConceptLesson(conceptId)
+										return
+									}
+									const chosen = studentVisiblePacks[conceptIndex]
 									if (chosen !== undefined) {
 										openConceptLesson(chosen.conceptId)
 									} else {
@@ -1712,7 +1752,13 @@ function AhademyAppShellBody({
 								onOpenAdmin={
 									isAdminActor ? () => selectTab("admin") : undefined
 								}
-								onRequireLogin={() => selectTab("login")}
+								onRequireLogin={() => {
+									if (onNavigateInternalPath !== undefined) {
+										onNavigateInternalPath("/login?redirect=%2Fexam")
+										return
+									}
+									selectTab("login")
+								}}
 								onAskAiAboutQuestion={(request) => {
 									setActiveAiRequest(request)
 									setIsByokDrawerOpen(true)
@@ -1724,12 +1770,13 @@ function AhademyAppShellBody({
 					{activeTab === "progress" && (
 						<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
 							<StudentProgressDashboard
+								key={studentProgress.summary.userId}
 								summary={studentProgress.summary}
 								mastery={studentProgress.mastery}
 								leaderboard={studentProgress.leaderboard}
 								mistakeQueue={studentProgress.mistakeQueue}
 								spacedReviews={studentProgress.spacedReviews}
-								conceptCatalog={seedPacks}
+								conceptCatalog={studentVisiblePacks}
 								profile={studentProgress.profile}
 								xpCounters={studentProgress.xpCounters}
 								isLoading={isAsyncResultLoading(studentProgressResult)}
@@ -1783,7 +1830,13 @@ function AhademyAppShellBody({
 								endorsedReplyIds={communityState.endorsedReplyIds}
 								isLoading={isAsyncResultLoading(communityStateResult)}
 								isGuest={isGuestUser}
-								onRequireLogin={() => selectTab("login")}
+								onRequireLogin={() => {
+									if (onNavigateInternalPath !== undefined) {
+										onNavigateInternalPath("/login?redirect=%2Fcommunity")
+										return
+									}
+									selectTab("login")
+								}}
 								onCreateThread={(input) =>
 									createCommunityThreadInAtoms(registry, input)
 								}
@@ -1812,7 +1865,7 @@ function AhademyAppShellBody({
 								theme={theme}
 								profile={activeProfile}
 								xpCounters={studentProgress.xpCounters}
-								availableCatalogPacks={seedPacks}
+								availableCatalogPacks={studentVisiblePacks}
 								onSaveAcademicProfile={(patch) => {
 									updateUserAcademicProfileInAtoms(registry, patch)
 									if (!isGuestUser) {
@@ -1829,9 +1882,14 @@ function AhademyAppShellBody({
 										void syncOnboardingProfileToAuthServer(syncPayload)
 									}
 								}}
-								onSaveLearningPreferences={(patch) =>
+								onSaveLearningPreferences={(patch) => {
 									saveLearningPreferencesInAtoms(registry, patch)
-								}
+									if (!isGuestUser && patch.gradeOrTrack !== undefined) {
+										void syncOnboardingProfileToAuthServer({
+											gradeOrTrack: patch.gradeOrTrack
+										})
+									}
+								}}
 								onSaveBirthDate={(birthDate) =>
 									updateUserBirthDateInAtoms(registry, birthDate)
 								}
@@ -1881,6 +1939,15 @@ function AhademyAppShellBody({
 								targetSchoolName: input.targetSchoolName,
 								onboardingCompleted: true
 							})
+							if (
+								loginRedirectTarget !== undefined &&
+								onNavigateInternalPath !== undefined
+							) {
+								onNavigateInternalPath(
+									sanitizeInternalRedirectPath(loginRedirectTarget)
+								)
+								return
+							}
 							selectTab("learn")
 						}}
 						onCompleteTeacherOnboarding={(input) => {
@@ -1893,6 +1960,15 @@ function AhademyAppShellBody({
 								schoolName: input.schoolName,
 								onboardingCompleted: true
 							})
+							if (
+								loginRedirectTarget !== undefined &&
+								onNavigateInternalPath !== undefined
+							) {
+								onNavigateInternalPath(
+									sanitizeInternalRedirectPath(loginRedirectTarget)
+								)
+								return
+							}
 							selectTab("learn")
 						}}
 						onSkipOnboarding={() => {
@@ -1903,6 +1979,15 @@ function AhademyAppShellBody({
 								})
 							}
 							if (activeTab === "onboarding") {
+								if (
+									loginRedirectTarget !== undefined &&
+									onNavigateInternalPath !== undefined
+								) {
+									onNavigateInternalPath(
+										sanitizeInternalRedirectPath(loginRedirectTarget)
+									)
+									return
+								}
 								selectTab("learn")
 							}
 						}}
@@ -1956,7 +2041,7 @@ export function AhademyAppShellCore({
 	initialSelectedSubject = "all",
 	initialSelectedConceptId,
 	initialAdvancedSearchOpen = false,
-	initialLocale = DEFAULT_LOCALE,
+	initialLocale,
 	initialTheme,
 	defaultSidebarOpen = true,
 	loginRedirectTarget,
@@ -1974,35 +2059,48 @@ export function AhademyAppShellCore({
 	readonly enSeedPacks?: ReadonlyArray<ConceptPack> | undefined
 	readonly onRequestEnSeedPacks?: (() => void) | undefined
 }) {
+	const hasParentI18nProvider = useHasAhademyI18nProvider()
+	const shellBody = (
+		<AhademyAppShellBody
+			views={views}
+			enSeedPacks={enSeedPacks}
+			onRequestEnSeedPacks={onRequestEnSeedPacks}
+			initialTab={initialTab}
+			initialAdminSection={initialAdminSection}
+			initialStudioTool={initialStudioTool}
+			initialSelectedStage={initialSelectedStage}
+			initialSelectedSubject={initialSelectedSubject}
+			initialSelectedConceptId={initialSelectedConceptId}
+			initialAdvancedSearchOpen={initialAdvancedSearchOpen}
+			initialTheme={initialTheme}
+			defaultSidebarOpen={defaultSidebarOpen}
+			loginRedirectTarget={loginRedirectTarget}
+			adminGuardActor={adminGuardActor}
+			onNavigateTab={onNavigateTab}
+			onNavigateInternalPath={onNavigateInternalPath}
+			onNavigateStudioTool={onNavigateStudioTool}
+			onNavigateConcept={onNavigateConcept}
+			onNavigateArticle={onNavigateArticle}
+			onNavigateAdminSection={onNavigateAdminSection}
+		/>
+	)
+	const shouldReuseParentI18n =
+		hasParentI18nProvider &&
+		initialLocale === undefined &&
+		onLocaleChange === undefined
+
 	return (
 		<AhademyAtomRegistryProvider registry={atomRegistry}>
-			<AhademyI18nProvider
-				initialLocale={initialLocale}
-				onLocaleChange={onLocaleChange}
-			>
-				<AhademyAppShellBody
-					views={views}
-					enSeedPacks={enSeedPacks}
-					onRequestEnSeedPacks={onRequestEnSeedPacks}
-					initialTab={initialTab}
-					initialAdminSection={initialAdminSection}
-					initialStudioTool={initialStudioTool}
-					initialSelectedStage={initialSelectedStage}
-					initialSelectedSubject={initialSelectedSubject}
-					initialSelectedConceptId={initialSelectedConceptId}
-					initialAdvancedSearchOpen={initialAdvancedSearchOpen}
-					initialTheme={initialTheme}
-					defaultSidebarOpen={defaultSidebarOpen}
-					loginRedirectTarget={loginRedirectTarget}
-					adminGuardActor={adminGuardActor}
-					onNavigateTab={onNavigateTab}
-					onNavigateInternalPath={onNavigateInternalPath}
-					onNavigateStudioTool={onNavigateStudioTool}
-					onNavigateConcept={onNavigateConcept}
-					onNavigateArticle={onNavigateArticle}
-					onNavigateAdminSection={onNavigateAdminSection}
-				/>
-			</AhademyI18nProvider>
+			{shouldReuseParentI18n ? (
+				shellBody
+			) : (
+				<AhademyI18nProvider
+					initialLocale={initialLocale ?? DEFAULT_LOCALE}
+					onLocaleChange={onLocaleChange}
+				>
+					{shellBody}
+				</AhademyI18nProvider>
+			)}
 		</AhademyAtomRegistryProvider>
 	)
 }

@@ -45,6 +45,7 @@ import {
 	EMPTY_COMMUNITY_VIEW_DATA
 } from "../community/atoms"
 import { APPLICATION_REACTIONS_STORAGE_KEY } from "../curriculum/application-storage"
+import { resetConceptCatalogInAtoms } from "../curriculum/atoms"
 import {
 	draftAdminExamAtom,
 	EXAM_ANSWER_PROPOSALS_STORAGE_KEY,
@@ -70,6 +71,7 @@ export function wipeUserScopedSessionState(
 	storageServiceImplementation.removeItem(COMMUNITY_STATE_STORAGE_KEY)
 	storageServiceImplementation.removeItem(EXAM_ANSWER_PROPOSALS_STORAGE_KEY)
 	storageServiceImplementation.removeItem(APPLICATION_REACTIONS_STORAGE_KEY)
+	resetConceptCatalogInAtoms(registry)
 	clearUserScopedConceptCanvasStorage()
 	resetRecentFormulaIds()
 	runUserSessionResetHooks(registry)
@@ -113,7 +115,7 @@ export function updateAvatarDressingInAtoms(
 		const { pinnedBadgeId: prevPinnedBadgeId, ...restProfile } = prevProfile
 		const nextPinnedBadgeId =
 			patch.pinnedBadgeId === null
-				? undefined
+				? "none"
 				: (patch.pinnedBadgeId ?? prevPinnedBadgeId)
 		const nextProfile: MutableAcademicProfile = {
 			...restProfile
@@ -342,6 +344,24 @@ export function mapAuthSessionUserToGuardActor(
 	}
 }
 
+const wipeIfSwitchingSignedInUser = (
+	registry: AtomRegistry.AtomRegistry,
+	nextUserId: UserId
+): void => {
+	const existingProgress = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => EMPTY_PROGRESS_VIEW_DATA
+	)
+	const prevActiveUserId = existingProgress.profile?.userId
+	if (
+		prevActiveUserId !== undefined &&
+		String(prevActiveUserId) !== "guest" &&
+		String(prevActiveUserId) !== String(nextUserId)
+	) {
+		wipeUserScopedSessionState(registry)
+	}
+}
+
 export function hydrateAuthenticatedSessionInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	user: AuthSessionUser
@@ -359,18 +379,7 @@ export function hydrateAuthenticatedSessionInAtoms(
 	const decodedTeacherStatus = decodeTeacherVerificationStatusOption(
 		user.teacherVerificationStatus
 	)
-	const existingProgress = AsyncResult.getOrElse(
-		registry.get(studentProgressAtom),
-		() => EMPTY_PROGRESS_VIEW_DATA
-	)
-	const prevActiveUserId = existingProgress.profile?.userId
-	if (
-		prevActiveUserId !== undefined &&
-		String(prevActiveUserId) !== "guest" &&
-		String(prevActiveUserId) !== String(userId)
-	) {
-		wipeUserScopedSessionState(registry)
-	}
+	wipeIfSwitchingSignedInUser(registry, userId)
 
 	return updateStudentLearningLoopAtom(registry, (current) => {
 		const prevUserId = current.profile?.userId
@@ -447,7 +456,12 @@ export function syncOnboardingProfileToAuthServer(
 	options?: AuthApiClientOptions | undefined
 ): Promise<void> {
 	return Effect.runPromise(
-		AuthApiClient.updateUserProfile(input, options).pipe(Effect.ignore)
+		AuthApiClient.updateUserProfile(input, options).pipe(
+			Effect.match({
+				onFailure: () => undefined,
+				onSuccess: () => undefined
+			})
+		)
 	)
 }
 
@@ -545,18 +559,7 @@ export function signInUserInAtoms(
 	const userId = UserId.makeUnsafe(
 		`user-${cleanEmail.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "student"}`
 	)
-	const existingProgress = AsyncResult.getOrElse(
-		registry.get(studentProgressAtom),
-		() => EMPTY_PROGRESS_VIEW_DATA
-	)
-	const prevActiveUserId = existingProgress.profile?.userId
-	if (
-		prevActiveUserId !== undefined &&
-		String(prevActiveUserId) !== "guest" &&
-		String(prevActiveUserId) !== String(userId)
-	) {
-		wipeUserScopedSessionState(registry)
-	}
+	wipeIfSwitchingSignedInUser(registry, userId)
 
 	return updateStudentLearningLoopAtom(registry, (current) => {
 		const prevUserId = current.profile?.userId
@@ -696,7 +699,7 @@ export function completeUserOnboardingInAtoms(
 			...restPrevProfile,
 			userId,
 			displayName: input.displayName.trim() || prevProfile.displayName,
-			accountRole: "student",
+			accountRole: prevProfile.accountRole === "admin" ? "admin" : "student",
 			gradeOrTrack: input.gradeOrTrack,
 			schoolName: input.schoolName.trim(),
 			focusSubjects: [...input.focusSubjects],
@@ -749,7 +752,7 @@ export function requestTeacherVerificationInAtoms(
 			email: input.email,
 			schoolName: input.schoolName,
 			focusSubjects: [...input.focusSubjects],
-			accountRole: "teacher",
+			accountRole: prevProfile.accountRole === "admin" ? "admin" : "teacher",
 			teacherVerificationStatus: "pending",
 			authStatus: "authenticated",
 			onboardingCompleted: true,

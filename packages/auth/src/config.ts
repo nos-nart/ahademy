@@ -225,6 +225,65 @@ export const assertProductionAuthSecret = (
 const parseUrlOption = (input: string): Option.Option<URL> =>
 	Effect.runSync(Effect.try(() => new URL(input)).pipe(Effect.option))
 
+const rewriteAuthCallbackParam = (
+	parsedRaw: URL,
+	paramName: "callbackURL" | "newUserCallbackURL" | "errorCallbackURL",
+	baseOrigin: string,
+	targetWebOrigin: string,
+	defaultCallbackPath: string,
+	fillWhenEmpty: boolean
+): void => {
+	const existingCallback = parsedRaw.searchParams.get(paramName)
+	if (existingCallback === null || existingCallback.trim().length === 0) {
+		if (fillWhenEmpty) {
+			parsedRaw.searchParams.set(
+				paramName,
+				`${targetWebOrigin}${defaultCallbackPath}`
+			)
+		}
+		return
+	}
+	const trimmedCallback = existingCallback.trim()
+	if (
+		trimmedCallback.startsWith("//") ||
+		trimmedCallback.startsWith("/\\") ||
+		trimmedCallback.includes("\\")
+	) {
+		parsedRaw.searchParams.set(
+			paramName,
+			`${targetWebOrigin}${defaultCallbackPath}`
+		)
+		return
+	}
+	if (trimmedCallback.startsWith("/")) {
+		parsedRaw.searchParams.set(
+			paramName,
+			`${targetWebOrigin}${trimmedCallback}`
+		)
+		return
+	}
+	const parsedCallbackOpt = parseUrlOption(trimmedCallback)
+	if (
+		Option.isSome(parsedCallbackOpt) &&
+		parsedCallbackOpt.value.origin === baseOrigin
+	) {
+		const cb = parsedCallbackOpt.value
+		const suffix = `${cb.pathname}${cb.search}${cb.hash}`
+		const normalizedSuffix =
+			suffix.length > 0 && suffix !== "/" ? suffix : defaultCallbackPath
+		if (
+			normalizedSuffix !== "/api/auth" &&
+			!normalizedSuffix.startsWith("/api/auth/") &&
+			!normalizedSuffix.startsWith("/api/auth?")
+		) {
+			parsedRaw.searchParams.set(
+				paramName,
+				`${targetWebOrigin}${normalizedSuffix}`
+			)
+		}
+	}
+}
+
 export const resolveAuthActionUrl = (
 	rawUrl: string,
 	baseUrl: string,
@@ -245,68 +304,53 @@ export const resolveAuthActionUrl = (
 	const baseOrigin = parsedBaseOpt.value.origin
 	const targetWebOrigin = parsedWebOpt.value.origin
 
-	if (baseOrigin === targetWebOrigin) {
+	if (baseOrigin === targetWebOrigin || parsedRaw.origin !== baseOrigin) {
 		return rawUrl
 	}
 
 	const isApiAuthEndpoint =
 		parsedRaw.pathname === "/api/auth" ||
-		parsedRaw.pathname.startsWith("/api/auth/") ||
-		rawUrl.includes("/api/auth/magic-link/verify")
+		parsedRaw.pathname.startsWith("/api/auth/")
 
 	if (isApiAuthEndpoint) {
-		const existingCallback = parsedRaw.searchParams.get("callbackURL")
-		if (existingCallback === null || existingCallback.trim().length === 0) {
-			parsedRaw.searchParams.set(
-				"callbackURL",
-				`${targetWebOrigin}${defaultCallbackPath}`
-			)
-		} else if (
-			existingCallback.startsWith("/") &&
-			!existingCallback.startsWith("//")
-		) {
-			parsedRaw.searchParams.set(
-				"callbackURL",
-				`${targetWebOrigin}${existingCallback}`
-			)
-		} else {
-			const parsedCallbackOpt = parseUrlOption(existingCallback)
-			if (
-				Option.isSome(parsedCallbackOpt) &&
-				parsedCallbackOpt.value.origin === baseOrigin
-			) {
-				const cb = parsedCallbackOpt.value
-				const suffix = `${cb.pathname}${cb.search}${cb.hash}`
-				const normalizedSuffix =
-					suffix.length > 0 && suffix !== "/" ? suffix : defaultCallbackPath
-				if (
-					normalizedSuffix !== "/api/auth" &&
-					!normalizedSuffix.startsWith("/api/auth/") &&
-					!normalizedSuffix.startsWith("/api/auth?")
-				) {
-					parsedRaw.searchParams.set(
-						"callbackURL",
-						`${targetWebOrigin}${normalizedSuffix}`
-					)
-				}
-			}
-		}
+		rewriteAuthCallbackParam(
+			parsedRaw,
+			"callbackURL",
+			baseOrigin,
+			targetWebOrigin,
+			defaultCallbackPath,
+			true
+		)
+		rewriteAuthCallbackParam(
+			parsedRaw,
+			"newUserCallbackURL",
+			baseOrigin,
+			targetWebOrigin,
+			defaultCallbackPath,
+			false
+		)
+		rewriteAuthCallbackParam(
+			parsedRaw,
+			"errorCallbackURL",
+			baseOrigin,
+			targetWebOrigin,
+			defaultCallbackPath,
+			false
+		)
 		return parsedRaw.toString()
 	}
 
-	if (parsedRaw.origin === baseOrigin) {
-		const basePath = parsedBaseOpt.value.pathname.replace(/\/+$/, "")
-		if (
-			basePath.length === 0 ||
-			parsedRaw.pathname === basePath ||
-			parsedRaw.pathname.startsWith(`${basePath}/`)
-		) {
-			const strippedPath =
-				basePath.length > 0
-					? parsedRaw.pathname.slice(basePath.length) || "/"
-					: parsedRaw.pathname
-			return `${targetWebOrigin}${strippedPath}${parsedRaw.search}${parsedRaw.hash}`
-		}
+	const basePath = parsedBaseOpt.value.pathname.replace(/\/+$/, "")
+	if (
+		basePath.length === 0 ||
+		parsedRaw.pathname === basePath ||
+		parsedRaw.pathname.startsWith(`${basePath}/`)
+	) {
+		const strippedPath =
+			basePath.length > 0
+				? parsedRaw.pathname.slice(basePath.length) || "/"
+				: parsedRaw.pathname
+		return `${targetWebOrigin}${strippedPath}${parsedRaw.search}${parsedRaw.hash}`
 	}
 	return rawUrl
 }
