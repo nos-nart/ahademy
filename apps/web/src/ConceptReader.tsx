@@ -167,9 +167,22 @@ const resetMethodRecognitionState = () =>
 			hasLoggedPass: false
 		})
 	const selectedMethodRecognitionId = methodRecognitionState.selectedId
-	const [selectedTrapRuleId, setSelectedTrapRuleId] = useState<string | null>(
-		null
-	)
+	const [trapAttemptState, setTrapAttemptState] = useState<{
+		readonly selectedId: string | null
+		readonly hasLoggedWrong: boolean
+		readonly hasLoggedPass: boolean
+	}>({
+		selectedId: null,
+		hasLoggedWrong: false,
+		hasLoggedPass: false
+	})
+	const selectedTrapRuleId = trapAttemptState.selectedId
+	const resetTrapAttemptState = () =>
+		setTrapAttemptState({
+			selectedId: null,
+			hasLoggedWrong: false,
+			hasLoggedPass: false
+		})
 	const [whatIfTwistSelections, setWhatIfTwistSelections] = useState<
 		Record<string, 0 | 1 | 2>
 	>({})
@@ -183,7 +196,14 @@ const resetMethodRecognitionState = () =>
 		Record<string, boolean>
 	>({})
 	const [checkpointSelections, setCheckpointSelections] = useState<
-		Record<string, 0 | 1 | 2 | 3>
+		Record<
+			string,
+			{
+				readonly chosenIdx: 0 | 1 | 2 | 3
+				readonly hasLoggedWrong: boolean
+				readonly hasLoggedPass: boolean
+			}
+		>
 	>({})
 	const [exerciseAnswers, setExerciseAnswers] = useState<
 		Record<string, ExamQuestionAnswer>
@@ -265,7 +285,8 @@ const resetMethodRecognitionState = () =>
 	const intuitionCheck = deriveMethodRecognitionAndTrapCheck(
 		pack,
 		activeProblemType,
-		selectedMethodIndex
+		selectedMethodIndex,
+		locale
 	)
 
 	const methodologyLabel =
@@ -296,6 +317,7 @@ const resetMethodRecognitionState = () =>
 		readonly exerciseId?: string | undefined
 		readonly exerciseDifficulty?: PracticeDifficulty | undefined
 		readonly isMethodRecognitionPass?: boolean | undefined
+		readonly isTreeComplete?: boolean | undefined
 		readonly failedNodeId?: BackwardNodeId | undefined
 	}) => {
 		recordLearningAttemptInAtoms(registry, {
@@ -316,6 +338,9 @@ const resetMethodRecognitionState = () =>
 				: {}),
 			...(input.isMethodRecognitionPass !== undefined
 				? { isMethodRecognitionPass: input.isMethodRecognitionPass }
+				: {}),
+			...(input.isTreeComplete !== undefined
+				? { isTreeComplete: input.isTreeComplete }
 				: {}),
 			...(input.failedNodeId !== undefined
 				? { failedNodeId: input.failedNodeId }
@@ -440,6 +465,19 @@ const resetMethodRecognitionState = () =>
 			delete next[exerciseId]
 			return next
 		})
+		setCheckpointSelections((prev) => {
+			const prefix = `${exerciseId}:`
+			let changed = false
+			const next: typeof prev = {}
+			for (const [key, entry] of Object.entries(prev)) {
+				if (key.startsWith(prefix)) {
+					changed = true
+					continue
+				}
+				next[key] = entry
+			}
+			return changed ? next : prev
+		})
 	}
 
 	const backwardStepperElement = (
@@ -452,6 +490,7 @@ const resetMethodRecognitionState = () =>
 					failedNodeId: outcome.ruleNodeId,
 					source: "backward_stepper",
 					isCorrect: outcome.isCorrect,
+					isTreeComplete: outcome.isTreeComplete,
 					promptSummary: outcome.promptSummary,
 					repairHintMarkdown: outcome.hintMessage
 				})
@@ -568,39 +607,39 @@ const resetMethodRecognitionState = () =>
 								</Dialog.Description>
 							</Dialog.Header>
 							<div className="space-y-3.5">
-								<Field label="Tên dạng bài tập" required>
+								<Field label={t.conceptReader.contribProblemTypeLabel} required>
 									<Input
-										aria-label="Tên dạng bài tập"
-										placeholder="Ví dụ: Dạng 2: Tìm tham số m để hàm số có 3 điểm cực trị"
+										aria-label={t.conceptReader.contribProblemTypeLabel}
+										placeholder={t.conceptReader.contribProblemTypePlaceholder}
 										value={draftProblemTypeTitle}
 										onChange={(e) =>
 											setDraftProblemTypeTitle(e.currentTarget.value)
 										}
 									/>
 								</Field>
-								<Field label="Tên cách giải" required>
+								<Field label={t.conceptReader.contribMethodLabel} required>
 									<Input
-										aria-label="Tên cách giải"
-										placeholder="Ví dụ: Cách 2: Cô lập tham số m và khảo sát bảng biến thiên"
+										aria-label={t.conceptReader.contribMethodLabel}
+										placeholder={t.conceptReader.contribMethodPlaceholder}
 										value={draftMethodLabel}
 										onChange={(e) => setDraftMethodLabel(e.currentTarget.value)}
 									/>
 								</Field>
-								<Field label="Dấu hiệu nhận biết khi nào nên dùng">
+								<Field label={t.conceptReader.contribWhenLabel}>
 									<Input
-										aria-label="Dấu hiệu nhận biết khi nào nên dùng"
-										placeholder="Khi nào nên dùng cách này?"
+										aria-label={t.conceptReader.contribWhenLabel}
+										placeholder={t.conceptReader.contribWhenPlaceholder}
 										value={draftWhenToUse}
 										onChange={(e) => setDraftWhenToUse(e.currentTarget.value)}
 									/>
 								</Field>
-								<Field label="Các bước tư duy ngược và lời giải" required>
+								<Field label={t.conceptReader.contribStepsLabel} required>
 									<LazyStemMarkdownEditor
 										docId={`contribute-method-${pack.conceptId}`}
 										variant="composer"
 										locale={locale}
-										ariaLabel="Các bước tư duy ngược và lời giải"
-										placeholder="Mô tả bước suy luận ngược và lời giải chi tiết (hỗ trợ $...$)..."
+										ariaLabel={t.conceptReader.contribStepsLabel}
+										placeholder={t.conceptReader.contribStepsPlaceholder}
 										value={draftSolutionSteps}
 										onChange={setDraftSolutionSteps}
 									/>
@@ -677,8 +716,7 @@ const resetMethodRecognitionState = () =>
 					data-slot="lesson-contribution-pending-banner"
 					className="rounded border-2 border-primary/40 bg-primary/10 px-4 py-3 text-xs font-semibold text-foreground"
 				>
-					Đã gửi đóng góp &ldquo;{submittedContributionLabel}&rdquo; vào hàng
-					đợi kiểm duyệt của Quản trị viên.
+					{t.conceptReader.contribPendingBannerFormat(submittedContributionLabel)}
 				</div>
 			) : null}
 
@@ -940,7 +978,7 @@ const resetMethodRecognitionState = () =>
 
 				{pack.interactiveLab !== undefined ? (
 					<InteractiveLabDrill
-						resetKey={`${resetKey}-${pack.conceptId}`}
+						resetKey={`${resetKey}-${pack.conceptId}-v${pack.version}`}
 						lab={pack.interactiveLab}
 					/>
 				) : null}
@@ -996,7 +1034,7 @@ const resetMethodRecognitionState = () =>
 			{focusSection === "all" || focusSection === "methods" ? (
 				activeProblemType !== undefined ? (
 					<section
-						aria-label="Phân dạng bài tập và đa phương pháp giải"
+						aria-label={t.conceptReader.methodsWorkspaceAria}
 						data-slot="problem-solving-workspace"
 						className="space-y-4"
 					>
@@ -1025,7 +1063,7 @@ const resetMethodRecognitionState = () =>
 												setSelectedMethodIndex(0)
 												setSelectedDifficultyFilter("all")
 												resetMethodRecognitionState()
-												setSelectedTrapRuleId(null)
+												resetTrapAttemptState()
 											}}
 										>
 											{pt.title}
@@ -1081,7 +1119,7 @@ const resetMethodRecognitionState = () =>
 												onClick={() => {
 													setSelectedMethodIndex(mIdx)
 													resetMethodRecognitionState()
-													setSelectedTrapRuleId(null)
+													resetTrapAttemptState()
 												}}
 											>
 												{method.label}
@@ -1247,23 +1285,38 @@ const resetMethodRecognitionState = () =>
 														}
 														data-slot="misconception-trap-option-btn"
 														onClick={() => {
-															setSelectedTrapRuleId(rule.nodeId)
 															const trap = intuitionCheck.misconceptionTrap
 															if (trap === undefined) {
 																return
 															}
 															const isCorrectRule =
 																rule.nodeId === trap.correctRule.nodeId
-															recordTopicAttempt({
-																failedNodeId: trap.trapRule.nodeId,
-																source: "misconception_trap",
-																isCorrect: isCorrectRule,
-																promptSummary:
-																	locale === "en"
-																		? `Formula Trap: ${trap.promptQuestion}`
-																		: `Bẫy công thức: ${trap.promptQuestion}`,
-																repairHintMarkdown: trap.trapRule.distractorHint
-															})
+															const shouldRecordWrong =
+																!isCorrectRule &&
+																!trapAttemptState.hasLoggedWrong &&
+																!trapAttemptState.hasLoggedPass
+															const shouldRecordPass =
+																isCorrectRule && !trapAttemptState.hasLoggedPass
+															setTrapAttemptState((prev) => ({
+																selectedId: rule.nodeId,
+																hasLoggedWrong:
+																	prev.hasLoggedWrong || shouldRecordWrong,
+																hasLoggedPass:
+																	prev.hasLoggedPass || shouldRecordPass
+															}))
+															if (shouldRecordWrong || shouldRecordPass) {
+																recordTopicAttempt({
+																	failedNodeId: trap.trapRule.nodeId,
+																	source: "misconception_trap",
+																	isCorrect: isCorrectRule,
+																	promptSummary:
+																		locale === "en"
+																			? `Formula Trap: ${trap.promptQuestion}`
+																			: `Bẫy công thức: ${trap.promptQuestion}`,
+																	repairHintMarkdown:
+																		trap.trapRule.distractorHint
+																})
+															}
 														}}
 													>
 														<StemMarkdownRenderer
@@ -1495,7 +1548,10 @@ const resetMethodRecognitionState = () =>
 														className="space-y-3 rounded border border-border bg-muted/20 p-3"
 													>
 														{exercise.checkpointSteps.map((chk) => {
-															const chosenIdx = checkpointSelections[chk.stepId]
+															const checkpointKey = `${exercise.exerciseId}:${chk.stepId}`
+															const checkpointEntry =
+																checkpointSelections[checkpointKey]
+															const chosenIdx = checkpointEntry?.chosenIdx
 															const isStepCorrect =
 																chosenIdx === chk.correctOptionIndex
 															return (
@@ -1519,20 +1575,53 @@ const resetMethodRecognitionState = () =>
 																							: "secondary"
 																					}
 																					onClick={() => {
+																						const isCorrectChoice =
+																							typedIdx ===
+																							chk.correctOptionIndex
+																						const shouldLogWrong =
+																							!isCorrectChoice &&
+																							!(
+																								checkpointEntry?.hasLoggedWrong ??
+																								false
+																							) &&
+																							!(
+																								checkpointEntry?.hasLoggedPass ??
+																								false
+																							)
+																						const shouldLogPass =
+																							isCorrectChoice &&
+																							!(
+																								checkpointEntry?.hasLoggedPass ??
+																								false
+																							)
 																						setCheckpointSelections((prev) => ({
 																							...prev,
-																							[chk.stepId]: typedIdx
+																							[checkpointKey]: {
+																								chosenIdx: typedIdx,
+																								hasLoggedWrong:
+																									(prev[checkpointKey]
+																										?.hasLoggedWrong ??
+																										false) ||
+																									shouldLogWrong,
+																								hasLoggedPass:
+																									(prev[checkpointKey]
+																										?.hasLoggedPass ?? false) ||
+																									shouldLogPass
+																							}
 																						}))
-																						recordTopicAttempt({
-																							exerciseId: `${exercise.exerciseId}:${chk.stepId}`,
-																							source: "checkpoint_step",
-																							isCorrect:
-																								typedIdx ===
-																								chk.correctOptionIndex,
-																							promptSummary: `${exercise.title} • ${chk.promptMarkdown}`,
-																							repairHintMarkdown:
-																								chk.explanationMarkdown
-																						})
+																						if (
+																							shouldLogWrong ||
+																							shouldLogPass
+																						) {
+																							recordTopicAttempt({
+																								exerciseId: checkpointKey,
+																								source: "checkpoint_step",
+																								isCorrect: isCorrectChoice,
+																								promptSummary: `${exercise.title} • ${chk.promptMarkdown}`,
+																								repairHintMarkdown:
+																									chk.explanationMarkdown
+																							})
+																						}
 																					}}
 																				>
 																					<StemMarkdownRenderer markdown={opt} />
@@ -1743,7 +1832,7 @@ const resetMethodRecognitionState = () =>
 														<Input
 															data-slot="practice-short-answer-input"
 															inputMode="decimal"
-															aria-label={`Nhập đáp số cho ${exercise.title}`}
+															aria-label={`${t.conceptReader.practiceShortAriaPrefix} ${exercise.title}`}
 															placeholder={t.exam.shortAnswerPlaceholder}
 															className="max-w-xs"
 															value={rawVal}

@@ -201,6 +201,34 @@ export const buildExamIndexWhereClause = (
 	return conditions.length > 0 ? and(...conditions) : undefined
 }
 
+const mapConceptIndexRow = (
+	r: typeof conceptsIndex.$inferSelect
+): ConceptIndexRow => ({
+	conceptId: ConceptId.makeUnsafe(r.conceptId),
+	stage: r.stage as EducationStage,
+	gradeOrTrack: r.gradeOrTrack,
+	subject: r.subject as Subject,
+	topicSlug: r.topicSlug,
+	title: r.title,
+	r2Key: r.r2Key,
+	version: r.version,
+	updatedAt: r.updatedAt,
+	phenomenonQuestion: r.phenomenonQuestion,
+	realWorldMarkdown: r.realWorldMarkdown,
+	analogyTitle: r.analogyTitle,
+	analogyMarkdown: r.analogyMarkdown,
+	articleMarkdown: r.articleMarkdown,
+	status: r.status as ConceptPublicationStatus,
+	locale: r.locale as ConceptLocale,
+	chapterSlug: r.chapterSlug,
+	chapterOrder: r.chapterOrder,
+	lessonOrder: r.lessonOrder,
+	curriculumStream: r.curriculumStream as CurriculumStream,
+	track: r.track as InformaticsTrack,
+	helpfulCount: r.helpfulCount,
+	publishedAt: r.publishedAt
+})
+
 export const makeDrizzleCurriculumIndexRepository = (
 	db: AhademyDrizzleDatabase
 ): CurriculumIndexRepositoryService =>
@@ -213,35 +241,7 @@ export const makeDrizzleCurriculumIndexRepository = (
 			const rows = yield* (
 				whereClause !== undefined ? baseQuery.where(whereClause) : baseQuery
 			).pipe(Effect.orDie)
-			return rows
-				.map(
-					(r): ConceptIndexRow => ({
-						conceptId: ConceptId.makeUnsafe(r.conceptId),
-						stage: r.stage as EducationStage,
-						gradeOrTrack: r.gradeOrTrack,
-						subject: r.subject as Subject,
-						topicSlug: r.topicSlug,
-						title: r.title,
-						r2Key: r.r2Key,
-						version: r.version,
-						updatedAt: r.updatedAt,
-						phenomenonQuestion: r.phenomenonQuestion,
-						realWorldMarkdown: r.realWorldMarkdown,
-						analogyTitle: r.analogyTitle,
-						analogyMarkdown: r.analogyMarkdown,
-						articleMarkdown: r.articleMarkdown,
-						status: r.status as ConceptPublicationStatus,
-						locale: r.locale as ConceptLocale,
-						chapterSlug: r.chapterSlug,
-						chapterOrder: r.chapterOrder,
-						lessonOrder: r.lessonOrder,
-						curriculumStream: r.curriculumStream as CurriculumStream,
-						track: r.track as InformaticsTrack,
-						helpfulCount: r.helpfulCount,
-						publishedAt: r.publishedAt
-					})
-				)
-				.filter((row) => matchesFilter(row, filter))
+			return rows.map(mapConceptIndexRow).filter((row) => matchesFilter(row, filter))
 		}),
 		getConceptIndexRow: Effect.fn(
 			"CurriculumIndexRepository.getConceptIndexRow"
@@ -252,34 +252,7 @@ export const makeDrizzleCurriculumIndexRepository = (
 				.where(eq(conceptsIndex.conceptId, conceptId))
 				.pipe(Effect.orDie)
 			const r = rows[0]
-			if (r === undefined) {
-				return undefined
-			}
-			return {
-				conceptId: ConceptId.makeUnsafe(r.conceptId),
-				stage: r.stage as EducationStage,
-				gradeOrTrack: r.gradeOrTrack,
-				subject: r.subject as Subject,
-				topicSlug: r.topicSlug,
-				title: r.title,
-				r2Key: r.r2Key,
-				version: r.version,
-				updatedAt: r.updatedAt,
-				phenomenonQuestion: r.phenomenonQuestion,
-				realWorldMarkdown: r.realWorldMarkdown,
-				analogyTitle: r.analogyTitle,
-				analogyMarkdown: r.analogyMarkdown,
-				articleMarkdown: r.articleMarkdown,
-				status: r.status as ConceptPublicationStatus,
-				locale: r.locale as ConceptLocale,
-				chapterSlug: r.chapterSlug,
-				chapterOrder: r.chapterOrder,
-				lessonOrder: r.lessonOrder,
-				curriculumStream: r.curriculumStream as CurriculumStream,
-				track: r.track as InformaticsTrack,
-				helpfulCount: r.helpfulCount,
-				publishedAt: r.publishedAt
-			} satisfies ConceptIndexRow
+			return r !== undefined ? mapConceptIndexRow(r) : undefined
 		}),
 		upsertConceptIndexRow: Effect.fn(
 			"CurriculumIndexRepository.upsertConceptIndexRow"
@@ -385,19 +358,12 @@ export const makeDrizzleCurriculumIndexRepository = (
 		deleteConceptIndexRow: Effect.fn(
 			"CurriculumIndexRepository.deleteConceptIndexRow"
 		)(function*(conceptId) {
-			const existing = yield* db
-				.select()
-				.from(conceptsIndex)
-				.where(eq(conceptsIndex.conceptId, conceptId))
-				.pipe(Effect.orDie)
-			if (existing.length === 0) {
-				return false
-			}
-			yield* db
+			const deleted = yield* db
 				.delete(conceptsIndex)
 				.where(eq(conceptsIndex.conceptId, conceptId))
+				.returning({ conceptId: conceptsIndex.conceptId })
 				.pipe(Effect.orDie)
-			return true
+			return deleted.length > 0
 		}),
 		listExamIndexRows: Effect.fn(
 			"CurriculumIndexRepository.listExamIndexRows"

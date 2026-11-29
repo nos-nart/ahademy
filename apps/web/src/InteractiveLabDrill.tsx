@@ -185,8 +185,11 @@ function BalanceScaleEditor({
 	readonly labCopy: I18nMessages["lab"]
 }) {
 	const diff = rightWeight - lab.targetRightWeight
-	const tiltDeg = Math.max(-14, Math.min(14, (diff / Math.max(1, lab.stepWeight)) * 4))
-	const statusText = isNearlyEqual(rightWeight, lab.targetRightWeight)
+	const isBalanced = isNearlyEqual(rightWeight, lab.targetRightWeight)
+	const tiltDeg = isBalanced
+		? 0
+		: Math.max(-14, Math.min(14, (diff / Math.max(1, lab.stepWeight)) * 4))
+	const statusText = isBalanced
 		? locale === "en"
 			? "Scale is balanced!"
 			: "Cân đã thăng bằng hoàn hảo!"
@@ -238,7 +241,7 @@ function BalanceScaleEditor({
 							y2="56"
 							style={{
 								stroke:
-									diff === 0
+									isBalanced
 										? "var(--color-success)"
 										: "var(--color-foreground)",
 								strokeWidth: 5,
@@ -281,7 +284,7 @@ function BalanceScaleEditor({
 								fontWeight: 700
 							}}
 						>
-							{diff === 0 ? `${lab.targetRightWeight}` : "?"}
+							{isBalanced ? `${lab.targetRightWeight}` : "?"}
 						</text>
 
 						<line
@@ -306,11 +309,11 @@ function BalanceScaleEditor({
 							rx="4"
 							style={{
 								fill:
-									diff === 0
+									isBalanced
 										? "var(--color-success)"
 										: "var(--color-secondary)",
 								stroke:
-									diff === 0
+									isBalanced
 										? "var(--color-success-border)"
 										: "var(--color-border)",
 								strokeWidth: 2
@@ -322,7 +325,7 @@ function BalanceScaleEditor({
 							textAnchor="middle"
 							style={{
 								fill:
-									diff === 0
+									isBalanced
 										? "var(--color-success-foreground)"
 										: "var(--color-foreground)",
 								fontSize: "10px",
@@ -338,7 +341,7 @@ function BalanceScaleEditor({
 						r="6"
 						style={{
 							fill:
-								diff === 0
+								isBalanced
 									? "var(--color-success)"
 									: "var(--color-primary)",
 							stroke: "var(--color-background)",
@@ -352,7 +355,7 @@ function BalanceScaleEditor({
 				<div className="rounded border-2 border-primary-border/50 bg-primary/10 p-3 text-xs">
 					<p className="font-bold text-foreground">{lab.leftPanLabel}</p>
 					<p className="mt-1 text-muted-foreground">
-						{diff === 0
+						{isBalanced
 							? locale === "en"
 								? `Equilibrium verified: ${lab.targetRightWeight} ${lab.unitLabel}`
 								: `Đã đạt mức cân bằng: ${lab.targetRightWeight} ${lab.unitLabel}`
@@ -396,7 +399,7 @@ function BalanceScaleEditor({
 			<p
 				data-slot="balance-scale-status"
 				className={`text-xs font-semibold ${
-					diff === 0 ? "text-success" : "text-foreground"
+					isBalanced ? "text-success" : "text-foreground"
 				}`}
 			>
 				{statusText}

@@ -132,6 +132,7 @@ export interface ConceptCatalogRpcFilterPayload {
 	readonly gradeOrTrack?: string | undefined
 	readonly subject?: Subject | undefined
 	readonly query?: string | undefined
+	readonly includeUnpublished?: boolean | undefined
 }
 
 const conceptCatalogHydrationSeqByRegistry = new WeakMap<
@@ -179,6 +180,9 @@ export async function hydrateConceptCatalogFromRpc(
 			: {}),
 		...(trimmedQuery !== undefined && trimmedQuery.length > 0
 			? { query: trimmedQuery }
+			: {}),
+		...(filterPayload?.includeUnpublished === true
+			? { includeUnpublished: true }
 			: {})
 	}
 	const remoteRaw = await callAhademyRpc<ReadonlyArray<unknown>>(

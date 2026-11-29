@@ -4,6 +4,9 @@ import {
 	BackwardNodeId,
 	ConceptId,
 	ConceptPack,
+	inferEducationStageFromGradeLabel,
+	QuestionId,
+	resolveExerciseCounterfactualTwist,
 	validateBackwardTree
 } from "../src/index"
 
@@ -225,4 +228,45 @@ describe("Curriculum domain schemas and BackwardTree validation", () => {
 			expect(Exit.isFailure(exit)).toBe(true)
 		})
 	)
+
+	it("infers education stage accurately from grade_6, grade_6_clc_prep, and Lop 8 labels, and keeps twist permutation locale-invariant", () => {
+		expect(inferEducationStageFromGradeLabel("grade_6")).toBe("middle")
+		expect(inferEducationStageFromGradeLabel("grade_6_clc_prep")).toBe("primary")
+		expect(inferEducationStageFromGradeLabel("Lớp 8")).toBe("middle")
+		expect(inferEducationStageFromGradeLabel("Grade 8")).toBe("middle")
+		expect(inferEducationStageFromGradeLabel("grade_11")).toBe("high_school")
+
+		const ex = {
+			exerciseId: "ex-twist-parity",
+			title: "Balance force",
+			difficulty: "basic" as const,
+			question: {
+				_tag: "MultipleChoiceQuestion" as const,
+				questionId: QuestionId.makeUnsafe("q-twist-parity"),
+				promptMarkdown: "Test question",
+				options: ["A", "B", "C", "D"] as const,
+				correctOptionIndex: 0 as const,
+				explanationMarkdown: "Explanation"
+			},
+			solutionMethods: [
+				{
+					methodId: "m1",
+					label: "Method 1",
+					whenToUse: "Direct",
+					comparisonNote: "Fast",
+					steps: []
+				},
+				{
+					methodId: "m2",
+					label: "Method 2",
+					whenToUse: "Shifted",
+					comparisonNote: "Alternative",
+					steps: []
+				}
+			]
+		}
+		const twistVi = resolveExerciseCounterfactualTwist(ex, undefined, "vi")
+		const twistEn = resolveExerciseCounterfactualTwist(ex, undefined, "en")
+		expect(twistVi.correctOptionIndex).toBe(twistEn.correctOptionIndex)
+	})
 })

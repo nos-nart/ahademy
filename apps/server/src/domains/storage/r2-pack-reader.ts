@@ -79,6 +79,27 @@ export const makeInMemoryR2Bucket = (
 	}
 }
 
+const readAndDecodePack = <A, E, NotFoundError>(
+	bucket: R2BucketLike,
+	key: string,
+	decode: (rawJson: string) => Effect.Effect<A, E>,
+	onMissing: () => NotFoundError
+): Effect.Effect<A, NotFoundError> =>
+	Effect.gen(function*() {
+		const obj = yield* Effect.tryPromise({
+			try: () => bucket.get(key),
+			catch: onMissing
+		})
+		if (obj === null) {
+			return yield* Effect.fail(onMissing())
+		}
+		const rawJson = yield* Effect.tryPromise({
+			try: () => obj.text(),
+			catch: onMissing
+		})
+		return yield* decode(rawJson).pipe(Effect.mapError(onMissing))
+	})
+
 export const makeR2ContentPackReader = (
 	bucket: R2BucketLike
 ): R2ContentPackReader =>
@@ -87,20 +108,11 @@ export const makeR2ContentPackReader = (
 			conceptId,
 			version
 		) {
-			const key = r2KeyForConceptPack(conceptId, version)
-			const obj = yield* Effect.tryPromise({
-				try: () => bucket.get(key),
-				catch: () => new ConceptNotFoundError({ conceptId })
-			})
-			if (obj === null) {
-				return yield* new ConceptNotFoundError({ conceptId })
-			}
-			const rawJson = yield* Effect.tryPromise({
-				try: () => obj.text(),
-				catch: () => new ConceptNotFoundError({ conceptId })
-			})
-			return yield* decodeConceptPackJson(rawJson).pipe(
-				Effect.mapError(() => new ConceptNotFoundError({ conceptId }))
+			return yield* readAndDecodePack(
+				bucket,
+				r2KeyForConceptPack(conceptId, version),
+				decodeConceptPackJson,
+				() => new ConceptNotFoundError({ conceptId })
 			)
 		}),
 		writeConceptPack: Effect.fn("R2PackStorage.writeConceptPack")(function*(
@@ -109,8 +121,7 @@ export const makeR2ContentPackReader = (
 			const key = r2KeyForConceptPack(pack.conceptId, pack.version)
 			const json = encodeConceptPackJson(pack)
 			if (bucket.put !== undefined) {
-				const putFn = bucket.put
-				yield* Effect.promise(() => putFn(key, json))
+				yield* Effect.promise(() => bucket.put!(key, json))
 			}
 			return key
 		}),
@@ -120,36 +131,25 @@ export const makeR2ContentPackReader = (
 		) {
 			const key = r2KeyForConceptPack(conceptId, version)
 			if (bucket.delete !== undefined) {
-				const deleteFn = bucket.delete
-				yield* Effect.promise(() => deleteFn(key))
+				yield* Effect.promise(() => bucket.delete!(key))
 			}
 		}),
 		readExamPack: Effect.fn("R2PackStorage.readExamPack")(function*(
 			examId,
 			version
 		) {
-			const key = r2KeyForExamPack(examId, version)
-			const obj = yield* Effect.tryPromise({
-				try: () => bucket.get(key),
-				catch: () => new ExamNotFoundError({ examId })
-			})
-			if (obj === null) {
-				return yield* new ExamNotFoundError({ examId })
-			}
-			const rawJson = yield* Effect.tryPromise({
-				try: () => obj.text(),
-				catch: () => new ExamNotFoundError({ examId })
-			})
-			return yield* decodeExamPackJson(rawJson).pipe(
-				Effect.mapError(() => new ExamNotFoundError({ examId }))
+			return yield* readAndDecodePack(
+				bucket,
+				r2KeyForExamPack(examId, version),
+				decodeExamPackJson,
+				() => new ExamNotFoundError({ examId })
 			)
 		}),
 		writeExamPack: Effect.fn("R2PackStorage.writeExamPack")(function*(exam) {
 			const key = r2KeyForExamPack(exam.examId, exam.version)
 			const json = encodeExamPackJson(exam)
 			if (bucket.put !== undefined) {
-				const putFn = bucket.put
-				yield* Effect.promise(() => putFn(key, json))
+				yield* Effect.promise(() => bucket.put!(key, json))
 			}
 			return key
 		})

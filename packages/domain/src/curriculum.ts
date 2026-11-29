@@ -869,12 +869,13 @@ function resolveFallbackStageFromGradeKey(
 	if (
 		key === "grade_4" ||
 		key === "grade_5" ||
-		key.includes("grade_6") ||
+		key === "grade_6_clc_prep" ||
 		key.includes("tieu hoc")
 	) {
 		return "primary"
 	}
 	if (
+		key === "grade_6" ||
 		key === "grade_7" ||
 		key === "grade_8" ||
 		key === "grade_9" ||
@@ -894,6 +895,13 @@ function resolveFallbackStageFromGradeKey(
 		return "high_school"
 	}
 	return undefined
+}
+
+export function inferEducationStageFromGradeLabel(
+	gradeOrTrack: string,
+	defaultStage: EducationStage = "high_school"
+): EducationStage {
+	return resolveFallbackStageFromGradeKey(gradeOrTrack) ?? defaultStage
 }
 
 export function countActiveConceptSearchFilters(

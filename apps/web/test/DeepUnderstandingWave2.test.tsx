@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
-import type { QuestionAiCoachingRequest } from "@ahademy/domain"
+import {
+	BackwardNodeId,
+	type BackwardTree,
+	type QuestionAiCoachingRequest
+} from "@ahademy/domain"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { BackwardStepperDrill } from "../src/BackwardStepperDrill"
@@ -222,5 +226,119 @@ describe("Wave 2 Deep Understanding Loop interactions", () => {
 			expect(aiCalls).toHaveLength(1)
 			expect(aiCalls[0]?.studentAttemptMarkdown?.length ?? 0).toBeGreaterThan(0)
 		}
+	})
+
+	it("renders balanced beam and target value cleanly on fractional BalanceScale stepWeight and only marks isTreeComplete on the final hop", () => {
+		const balanceView = render(
+			<InteractiveLabDrill
+				resetKey="fractional-balance-test"
+				lab={{
+					_tag: "BalanceScaleManipulative",
+					title: "Fractional Balance",
+					instructionMarkdown: "Add 0.1 kg weights to reach 0.3 kg.",
+					leftPanLabel: "Known",
+					rightPanLabel: "Test",
+					unitLabel: "kg",
+					initialRightWeight: 0,
+					targetRightWeight: 0.3,
+					stepWeight: 0.1,
+					deductionTakeawayMarkdown: "0.3 kg balances both pans.",
+					prediction: {
+						questionMarkdown: "How much?",
+						options: ["0.2", "0.3", "0.4"],
+						correctOptionIndex: 1,
+						explanationMarkdown: "0.3 kg balances"
+					}
+				}}
+			/>
+		)
+		const predictBtns = balanceView.container.querySelectorAll<HTMLButtonElement>(
+			'[data-slot="interactive-lab-predict-option"]'
+		)
+		fireEvent.click(predictBtns[1]!)
+		fireEvent.click(
+			balanceView.container.querySelector<HTMLButtonElement>(
+				'[data-slot="interactive-lab-start-manipulation-btn"]'
+			)!
+		)
+		const incBtn = balanceView.container.querySelector<HTMLButtonElement>(
+			'[data-slot="balance-weight-inc"]'
+		)!
+		fireEvent.click(incBtn)
+		fireEvent.click(incBtn)
+		fireEvent.click(incBtn)
+		const beam = balanceView.container.querySelector(
+			'[data-slot="balance-scale-beam"]'
+		) as SVGGElement
+		expect(beam.getAttribute("style")).toContain("rotate(0deg)")
+		expect(
+			balanceView.container.querySelector('[data-slot="balance-scale-status"]')
+				?.className
+		).toContain("text-success")
+		balanceView.unmount()
+
+		const multiHopTree: BackwardTree = {
+			goalNodeId: BackwardNodeId.makeUnsafe("g-top"),
+			nodes: [
+				{
+					_tag: "GoalNode",
+					nodeId: BackwardNodeId.makeUnsafe("g-top"),
+					targetSymbol: "E",
+					promptQuestion: "Find E",
+					correctRuleNodeId: BackwardNodeId.makeUnsafe("r-top"),
+					distractorRuleNodeIds: []
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("r-top"),
+					formulaLatex: "E = mc^2",
+					explanation: "Relativity",
+					requiredNodeIds: [BackwardNodeId.makeUnsafe("g-sub")]
+				},
+				{
+					_tag: "GoalNode",
+					nodeId: BackwardNodeId.makeUnsafe("g-sub"),
+					targetSymbol: "m",
+					promptQuestion: "Find m",
+					correctRuleNodeId: BackwardNodeId.makeUnsafe("r-sub"),
+					distractorRuleNodeIds: []
+				},
+				{
+					_tag: "FormulaOrRuleNode",
+					nodeId: BackwardNodeId.makeUnsafe("r-sub"),
+					formulaLatex: "m = \\rho V",
+					explanation: "Density",
+					requiredNodeIds: [BackwardNodeId.makeUnsafe("f-rho")]
+				},
+				{
+					_tag: "GivenFactNode",
+					nodeId: BackwardNodeId.makeUnsafe("f-rho"),
+					factLabel: "rho = 1",
+					valueText: "1"
+				}
+			]
+		}
+		const outcomes: Array<boolean> = []
+		const stepperView = render(
+			<BackwardStepperDrill
+				resetKey="multi-hop-credit"
+				tree={multiHopTree}
+				onSelectRuleOutcome={(o) => outcomes.push(o.isTreeComplete)}
+			/>
+		)
+		fireEvent.click(
+			screen.getByRole("button", { name: "Bắt đầu suy luận ngược" })
+		)
+		const hop1Btns = stepperView.container.querySelectorAll<HTMLButtonElement>(
+			'[data-slot="backward-candidate-rule-btn"]'
+		)
+		fireEvent.click(hop1Btns[0]!)
+		expect(outcomes).toEqual([false])
+
+		const hop2Btns = stepperView.container.querySelectorAll<HTMLButtonElement>(
+			'[data-slot="backward-candidate-rule-btn"]'
+		)
+		fireEvent.click(hop2Btns[1]!)
+		expect(outcomes).toEqual([false, true])
 	})
 })

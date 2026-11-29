@@ -6,7 +6,8 @@ import {
 	type BackwardTree,
 	type FormulaOrRuleNode,
 	type ForwardExecution,
-	type GoalNode
+	type GoalNode,
+	stepRuleSelection
 } from "@ahademy/domain"
 import {
 	Badge,
@@ -36,6 +37,7 @@ const StepperContext = createMachineContext(
 export interface BackwardRuleSelectionOutcome {
 	readonly ruleNodeId: BackwardNodeId
 	readonly isCorrect: boolean
+	readonly isTreeComplete: boolean
 	readonly promptSummary: string
 	readonly hintMessage: string
 }
@@ -351,14 +353,28 @@ function BackwardStepperDrillBody({
 													className="h-auto min-h-9 w-full justify-start py-2 text-left whitespace-normal"
 													onClick={() => {
 														if (activeGoal !== undefined) {
-															const isCorrect =
-																rule.nodeId === activeGoal.correctRuleNodeId
+															const outcome = stepRuleSelection(
+																tree,
+																rootSnapshot?.resolvedNodeIds ?? [],
+																rootSnapshot?.pendingTargetIds ?? [tree.goalNodeId],
+																activeGoal.nodeId,
+																rule.nodeId,
+																locale
+															)
+															const isCorrect = outcome.kind === "correct"
+															const isTreeComplete =
+																outcome.kind === "correct" &&
+																outcome.pendingTargetIds.length === 0
+															const hintMessage =
+																outcome.kind === "wrong"
+																	? outcome.hintMessage
+																	: (rule.distractorHint ?? rule.explanation)
 															onSelectRuleOutcome?.({
 																ruleNodeId: activeGoal.nodeId,
 																isCorrect,
+																isTreeComplete,
 																promptSummary: `${activeGoal.targetSymbol} — ${activeGoal.promptQuestion}`,
-																hintMessage:
-																	rule.distractorHint ?? rule.explanation
+																hintMessage
 															})
 														}
 														send(

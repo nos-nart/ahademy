@@ -37,12 +37,13 @@ export const BackwardStepperEvents = Machine.events({
 	ResetTree: {}
 })
 
-const stepRuleSelection = (
+export const stepRuleSelection = (
 	tree: BackwardTree,
 	resolvedNodeIds: ReadonlyArray<BackwardNodeId>,
 	pendingTargetIds: ReadonlyArray<BackwardNodeId>,
 	activeTargetId: BackwardNodeId,
-	ruleNodeId: BackwardNodeId
+	ruleNodeId: BackwardNodeId,
+	locale: "vi" | "en" = "vi"
 ) => {
 	const byId = new Map(tree.nodes.map((node) => [node.nodeId, node]))
 	const targetNode = byId.get(activeTargetId)
@@ -58,7 +59,9 @@ const stepRuleSelection = (
 		const hintMessage =
 			selectedRule && selectedRule._tag === "FormulaOrRuleNode" && selectedRule.distractorHint
 				? selectedRule.distractorHint
-				: "Công thức này không dẫn trực tiếp tới đại lượng cần tìm."
+				: locale === "en"
+					? "This formula does not directly solve the active target quantity."
+					: "Công thức này không dẫn trực tiếp tới đại lượng cần tìm."
 		return {
 			kind: "wrong" as const,
 			hintMessage

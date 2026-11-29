@@ -129,7 +129,8 @@ export function permuteFourOptions(
 }
 
 function extractTrapFromTree(
-	tree: BackwardTree
+	tree: BackwardTree,
+	locale: "vi" | "en" = "vi"
 ): MisconceptionTrapCheck | undefined {
 	const goal = tree.nodes.find(
 		(node): node is GoalNode =>
@@ -168,7 +169,9 @@ function extractTrapFromTree(
 		explanation: trapRule.explanation,
 		distractorHint:
 			trapRule.distractorHint ??
-			"Công thức nhiễu không thỏa mãn điều kiện bảo toàn hoặc trạng thái cân bằng của bài toán."
+			(locale === "en"
+				? "This distractor formula violates the conservation or equilibrium condition for the problem."
+				: "Công thức nhiễu không thỏa mãn điều kiện bảo toàn hoặc trạng thái cân bằng của bài toán.")
 	}
 	const swapTrapFirst =
 		hashStringDeterministic(
@@ -192,7 +195,8 @@ function extractTrapFromTree(
 export function deriveMethodRecognitionAndTrapCheck(
 	pack: ConceptPack,
 	problemType?: ProblemType | undefined,
-	methodIndex = 0
+	methodIndex = 0,
+	locale: "vi" | "en" = "vi"
 ): ActiveIntuitionCheckBundle {
 	const activeProblemType = problemType ?? pack.problemTypes?.[0]
 	const methods = activeProblemType?.methods ?? []
@@ -217,7 +221,8 @@ export function deriveMethodRecognitionAndTrapCheck(
 
 	const activeTree = targetMethod?.backwardTree ?? pack.backwardTree
 	const misconceptionTrap =
-		extractTrapFromTree(activeTree) ?? extractTrapFromTree(pack.backwardTree)
+		extractTrapFromTree(activeTree, locale) ??
+		extractTrapFromTree(pack.backwardTree, locale)
 
 	return {
 		...(methodRecognition !== undefined ? { methodRecognition } : {}),
@@ -247,7 +252,7 @@ export function resolveExerciseCounterfactualTwist(
 					"Skip setting up the conservation/equilibrium relation and guess from the units"
 				],
 				0,
-				`twist:${exercise.exerciseId}:en`
+				`twist:${exercise.exerciseId}`
 			)
 			return {
 				promptMarkdown: `**What-If Twist:** Suppose the problem setup shifts so that: *"${alternativeMethod.whenToUse}"* — how should you adapt your strategy?`,
@@ -264,7 +269,7 @@ export function resolveExerciseCounterfactualTwist(
 				"Thay trực tiếp số liệu ban đầu vào biểu thức cuối mà không xét bản chất"
 			],
 			0,
-			`twist:${exercise.exerciseId}:vi`
+			`twist:${exercise.exerciseId}`
 		)
 		return {
 			promptMarkdown: `**Thử thách Đổi giả thiết (What-If):** Nếu đề bài đổi dữ kiện sang tình huống: *"${alternativeMethod.whenToUse}"* thì hướng xử lý tối ưu nhất là gì?`,
@@ -282,7 +287,7 @@ export function resolveExerciseCounterfactualTwist(
 				"Because units do not affect the numerical result"
 			],
 			0,
-			`twist-fallback:${exercise.exerciseId}:en`
+			`twist-fallback:${exercise.exerciseId}`
 		)
 		return {
 			promptMarkdown:
@@ -300,7 +305,7 @@ export function resolveExerciseCounterfactualTwist(
 			"Vì hệ số tỉ lượng không ảnh hưởng đến đáp số"
 		],
 		0,
-		`twist-fallback:${exercise.exerciseId}:vi`
+		`twist-fallback:${exercise.exerciseId}`
 	)
 	return {
 		promptMarkdown:

@@ -98,4 +98,53 @@ describe("R2ContentPackReader", () => {
 			expect(error).toBeInstanceOf(ExamNotFoundError)
 		})
 	)
+
+	it.effect(
+		"preserves receiver binding when calling put and delete on class-based R2Bucket instances",
+		() =>
+			Effect.gen(function*() {
+				class BoundR2Bucket {
+					private readonly store = new Map<string, string>()
+
+					async get(key: string) {
+						const raw = this.store.get(key)
+						return raw === undefined ? null : { text: async () => raw }
+					}
+
+					async put(key: string, value: string) {
+						this.store.set(key, value)
+					}
+
+					async delete(key: string) {
+						this.store.delete(key)
+					}
+				}
+
+				const bucket = new BoundR2Bucket()
+				const reader = makeR2ContentPackReader(bucket)
+				const pack = HIGH_SCHOOL_SEED_PACKS[0]!
+
+				const conceptKey = yield* reader.writeConceptPack(pack)
+				expect(conceptKey).toContain(pack.conceptId)
+				const roundTrip = yield* reader.readConceptPack(
+					pack.conceptId,
+					pack.version
+				)
+				expect(roundTrip.conceptId).toBe(pack.conceptId)
+
+				yield* reader.deleteConceptPack(pack.conceptId, pack.version)
+				const deletedErr = yield* Effect.flip(
+					reader.readConceptPack(pack.conceptId, pack.version)
+				)
+				expect(deletedErr).toBeInstanceOf(ConceptNotFoundError)
+
+				const examKey = yield* reader.writeExamPack(sampleExam)
+				expect(examKey).toContain(sampleExam.examId)
+				const roundTripExam = yield* reader.readExamPack(
+					sampleExam.examId,
+					sampleExam.version
+				)
+				expect(roundTripExam.examId).toBe(sampleExam.examId)
+			})
+	)
 })

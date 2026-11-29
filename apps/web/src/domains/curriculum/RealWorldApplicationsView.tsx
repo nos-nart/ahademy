@@ -2,9 +2,9 @@ import {
 	BackwardNodeId,
 	ConceptId,
 	ConceptPack,
-	type EducationStage,
 	formatGradeOrTrackLabel,
 	formatSubjectLabel,
+	inferEducationStageFromGradeLabel,
 	normalizeConceptSearchToken,
 	QuestionId,
 	resolveRealWorldArticleMarkdown,
@@ -296,25 +296,27 @@ interface ApplicationPostDraft {
 	readonly analogyMarkdown: string
 }
 
-function inferStageFromGradeTrack(gradeOrTrack: string): EducationStage {
-	if (
-		gradeOrTrack.startsWith("grade_4") ||
-		gradeOrTrack.startsWith("grade_5") ||
-		gradeOrTrack === "grade_6_clc_prep"
-	) {
-		return "primary"
+const shouldUseFetchedConceptPack = (
+	fetched: ConceptPack | undefined,
+	basePack: ConceptPack,
+	locale: AhademyLocale,
+	isAdmin: boolean
+): fetched is ConceptPack => {
+	if (fetched === undefined) {
+		return false
+	}
+	if (!isAdmin && fetched.status !== undefined && fetched.status !== "published") {
+		return false
 	}
 	if (
-		gradeOrTrack.startsWith("grade_6") ||
-		gradeOrTrack.startsWith("grade_7") ||
-		gradeOrTrack.startsWith("grade_8") ||
-		gradeOrTrack.startsWith("grade_9") ||
-		gradeOrTrack === "grade_10_entrance_prep" ||
-		gradeOrTrack === "grade_10_chuyen_prep"
+		locale === "en" &&
+		(basePack.locale ?? "vi") === "en" &&
+		(fetched.locale ?? "vi") !== "en" &&
+		fetched.version <= basePack.version
 	) {
-		return "middle"
+		return false
 	}
-	return "high_school"
+	return fetched.version >= basePack.version
 }
 
 function makeBlankApplicationBasePack(subject: Subject = "physics"): ConceptPack {
@@ -590,10 +592,14 @@ export function RealWorldApplicationsView({
 	}
 	const [fetchedPacksState, setFetchedPacksState] = useState<{
 		readonly locale: AhademyLocale
+		readonly isAdmin: boolean
 		readonly byId: Record<string, ConceptPack>
-	}>(() => ({ locale, byId: {} }))
+	}>(() => ({ locale, isAdmin, byId: {} }))
 	const fetchedPacksById =
-		fetchedPacksState.locale === locale ? fetchedPacksState.byId : {}
+		fetchedPacksState.locale === locale &&
+		fetchedPacksState.isAdmin === isAdmin
+			? fetchedPacksState.byId
+			: {}
 	const [storedReactionsAtomValue, setStoredReactionsAtomValue] = useAtom(
 		applicationReactionsAtom
 	)
@@ -666,24 +672,41 @@ export function RealWorldApplicationsView({
 			undefined,
 			isAdmin
 		).then((resolved) => {
-			if (!cancelled && resolved !== undefined) {
-				setFetchedPacksState((prev) => {
-					const baseById = prev.locale === locale ? prev.byId : {}
-					const existing = baseById[resolved.conceptId]
-					if (existing !== undefined && existing.version > resolved.version) {
-						return prev.locale === locale
-							? prev
-							: { locale, byId: baseById }
-					}
-					return {
-						locale,
-						byId: {
-							...baseById,
-							[resolved.conceptId]: resolved
-						}
-					}
-				})
+			if (cancelled) {
+				return
 			}
+			setFetchedPacksState((prev) => {
+				const sameScope =
+					prev.locale === locale && prev.isAdmin === isAdmin
+				const baseById = sameScope ? prev.byId : {}
+				if (
+					resolved === undefined ||
+					(!isAdmin &&
+						resolved.status !== undefined &&
+						resolved.status !== "published") ||
+					(fallbackPack !== undefined &&
+						!shouldUseFetchedConceptPack(resolved, fallbackPack, locale, isAdmin))
+				) {
+					if (baseById[selectedArticleConceptId] === undefined && sameScope) {
+						return prev
+					}
+					const nextById = { ...baseById }
+					delete nextById[selectedArticleConceptId]
+					return { locale, isAdmin, byId: nextById }
+				}
+				const existing = baseById[resolved.conceptId]
+				if (existing !== undefined && existing.version > resolved.version) {
+					return sameScope ? prev : { locale, isAdmin, byId: baseById }
+				}
+				return {
+					locale,
+					isAdmin,
+					byId: {
+						...baseById,
+						[resolved.conceptId]: resolved
+					}
+				}
+			})
 		})
 		return () => {
 			cancelled = true
@@ -730,10 +753,9 @@ export function RealWorldApplicationsView({
 	const hydratedEntries = packs.map((pack, index) => {
 		const fetched = fetchedPacksById[pack.conceptId]
 		return {
-			pack:
-				fetched !== undefined && fetched.version >= pack.version
-					? fetched
-					: pack,
+			pack: shouldUseFetchedConceptPack(fetched, pack, locale, isAdmin)
+				? fetched
+				: pack,
 			index
 		}
 	})
@@ -772,22 +794,33 @@ export function RealWorldApplicationsView({
 						(item) => item.conceptId === selectedArticleConceptId
 					)
 					const fetchedPack = fetchedPacksById[selectedArticleConceptId]
+					const safeStandaloneFetched =
+						fetchedPack !== undefined &&
+						(isAdmin ||
+							fetchedPack.status === undefined ||
+							fetchedPack.status === "published")
+							? fetchedPack
+							: undefined
 					if (idx < 0) {
-						return fetchedPack !== undefined
-							? { pack: fetchedPack, index: -1 }
+						return safeStandaloneFetched !== undefined
+							? { pack: safeStandaloneFetched, index: -1 }
 							: undefined
 					}
 					const basePack = packs[idx]
 					if (basePack === undefined) {
-						return fetchedPack !== undefined
-							? { pack: fetchedPack, index: -1 }
+						return safeStandaloneFetched !== undefined
+							? { pack: safeStandaloneFetched, index: -1 }
 							: undefined
 					}
 					return {
-						pack:
-							fetchedPack !== undefined && fetchedPack.version >= basePack.version
-								? fetchedPack
-								: basePack,
+						pack: shouldUseFetchedConceptPack(
+							safeStandaloneFetched,
+							basePack,
+							locale,
+							isAdmin
+						)
+							? safeStandaloneFetched
+							: basePack,
 						index: idx
 					}
 				})()
@@ -828,7 +861,7 @@ export function RealWorldApplicationsView({
 			title: trimmedTitle,
 			subject: editorDraft.subject,
 			gradeOrTrack: trimmedGrade,
-			stage: inferStageFromGradeTrack(trimmedGrade),
+			stage: inferEducationStageFromGradeLabel(trimmedGrade),
 			realWorldHook: {
 				phenomenonQuestion:
 					editorDraft.phenomenonQuestion.trim() ||
@@ -850,8 +883,11 @@ export function RealWorldApplicationsView({
 
 		setFetchedPacksState((prev) => ({
 			locale,
+			isAdmin,
 			byId: {
-				...(prev.locale === locale ? prev.byId : {}),
+				...(prev.locale === locale && prev.isAdmin === isAdmin
+					? prev.byId
+					: {}),
 				[nextPack.conceptId]: nextPack
 			}
 		}))
