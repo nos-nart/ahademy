@@ -159,8 +159,36 @@ function resolveLanguageFamily(language: string): string {
 	return "pseudocode"
 }
 
-const TOKEN_PATTERN =
-	/(\/\/[^\n]*|--[^\n]*|#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+(?:\.\d+)?\b|\b[\p{L}_][\p{L}\p{N}_]*\b|[=<>!+\-*/%&|^~]+|\s+)/gu
+const COMMON_TOKEN_BODY =
+	'"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|\\b\\d+(?:\\.\\d+)?\\b|\\b[\\p{L}_][\\p{L}\\p{N}_]*\\b|[=<>!+\\-*/%&|^~]+|\\s+'
+
+const TOKEN_PATTERN_BY_FAMILY: Readonly<Record<string, RegExp>> = {
+	python: new RegExp(`(#[^\\n]*|${COMMON_TOKEN_BODY})`, "gu"),
+	sql: new RegExp(`(--[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/|${COMMON_TOKEN_BODY})`, "gu"),
+	c: new RegExp(`(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/|${COMMON_TOKEN_BODY})`, "gu"),
+	js: new RegExp(`(\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/|${COMMON_TOKEN_BODY})`, "gu"),
+	css: new RegExp(`(\\/\\*[\\s\\S]*?\\*\\/|${COMMON_TOKEN_BODY})`, "gu"),
+	html: new RegExp(`(<!--[\\s\\S]*?-->|${COMMON_TOKEN_BODY})`, "gu"),
+	pseudocode: new RegExp(`(\\/\\/[^\\n]*|#[^\\n]*|${COMMON_TOKEN_BODY})`, "gu")
+}
+
+function isCommentTokenForFamily(family: string, chunk: string): boolean {
+	switch (family) {
+		case "python":
+			return chunk.startsWith("#")
+		case "c":
+		case "js":
+			return chunk.startsWith("//") || chunk.startsWith("/*")
+		case "sql":
+			return chunk.startsWith("--") || chunk.startsWith("/*")
+		case "css":
+			return chunk.startsWith("/*")
+		case "html":
+			return chunk.startsWith("<!--")
+		default:
+			return chunk.startsWith("//") || chunk.startsWith("#")
+	}
+}
 
 export function highlightCodeTokens(
 	language: string,
@@ -171,21 +199,19 @@ export function highlightCodeTokens(
 	}
 	const family = resolveLanguageFamily(language)
 	const keywords = KEYWORD_SETS[family] ?? KEYWORD_SETS["python"]!
+	const tokenPattern =
+		TOKEN_PATTERN_BY_FAMILY[family] ?? TOKEN_PATTERN_BY_FAMILY["pseudocode"]!
 	const tokens: Array<CodeHighlightToken> = []
 	let lastIndex = 0
 
-	for (const match of code.matchAll(TOKEN_PATTERN)) {
+	for (const match of code.matchAll(tokenPattern)) {
 		const idx = match.index ?? 0
 		if (idx > lastIndex) {
 			tokens.push({ text: code.slice(lastIndex, idx), kind: "plain" })
 		}
 		const chunk = match[0] ?? ""
 		let kind: CodeHighlightTokenKind = "plain"
-		if (
-			chunk.startsWith("//") ||
-			(family === "sql" && chunk.startsWith("--")) ||
-			((family === "python" || family === "pseudocode") && chunk.startsWith("#"))
-		) {
+		if (isCommentTokenForFamily(family, chunk)) {
 			kind = "cmt"
 		} else if (chunk.startsWith('"') || chunk.startsWith("'")) {
 			kind = "str"

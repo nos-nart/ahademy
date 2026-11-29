@@ -474,6 +474,7 @@ function UiTriggerListboxOptionRow<T>({
 	extraAttrs,
 	activeOptionRef,
 	selectedOnMouseDownRef,
+	selectedInClickRef,
 	onActiveIndexChange,
 	onSelect,
 	renderItem
@@ -488,6 +489,7 @@ function UiTriggerListboxOptionRow<T>({
 	readonly extraAttrs?: Record<string, string | undefined> | undefined
 	readonly activeOptionRef: React.RefObject<HTMLDivElement | null>
 	readonly selectedOnMouseDownRef: React.RefObject<boolean>
+	readonly selectedInClickRef: React.RefObject<boolean>
 	readonly onActiveIndexChange: (index: number) => void
 	readonly onSelect: (item: T) => void
 	readonly renderItem: (item: T, isActive: boolean) => React.ReactNode
@@ -524,7 +526,12 @@ function UiTriggerListboxOptionRow<T>({
 					selectedOnMouseDownRef.current = false
 					return
 				}
+				selectedInClickRef.current = false
 				itemPart.props.onClick?.(event)
+				if (selectedInClickRef.current) {
+					selectedInClickRef.current = false
+					return
+				}
 				onSelect(item)
 			}}
 			onMouseEnter={() => onActiveIndexChange(index)}
@@ -589,6 +596,7 @@ function UiEditorTriggerListboxSurface<T>({
 	const portalContainer = usePortalContainer()
 	const activeOptionRef = React.useRef<HTMLDivElement | null>(null)
 	const selectedOnMouseDownRef = React.useRef(false)
+	const selectedInClickRef = React.useRef(false)
 	const itemsByKeyRef = React.useRef<Map<string, T>>(new Map())
 	const onSelectRef = React.useRef(onSelect)
 	onSelectRef.current = onSelect
@@ -617,6 +625,7 @@ function UiEditorTriggerListboxSurface<T>({
 			}
 			const matched = itemsByKeyRef.current.get(nextVal)
 			if (matched !== undefined) {
+				selectedInClickRef.current = true
 				onSelectRef.current(matched)
 			}
 		}
@@ -694,6 +703,7 @@ function UiEditorTriggerListboxSurface<T>({
 							extraAttrs={getItemAttributes?.(item)}
 							activeOptionRef={activeOptionRef}
 							selectedOnMouseDownRef={selectedOnMouseDownRef}
+							selectedInClickRef={selectedInClickRef}
 							onActiveIndexChange={onActiveIndexChange}
 							onSelect={onSelect}
 							renderItem={renderItem}

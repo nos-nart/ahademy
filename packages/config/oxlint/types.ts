@@ -262,7 +262,9 @@ export type OxlintAstNode =
   | OxlintJSXTextNode
   | OxlintJSXOpeningElementNode
   | OxlintTemplateElementNode
-  | OxlintTryStatementNode;
+  | OxlintTryStatementNode
+  | OxlintSwitchStatementNode
+  | OxlintSwitchCaseNode;
 
 export interface OxlintScopeDefinition {
   readonly type: string;
@@ -296,7 +298,18 @@ export interface OxlintRuleContext {
   readonly report: (descriptor: OxlintReportDescriptor) => void;
 }
 
+export interface OxlintSwitchStatementNode extends OxlintBaseNode {
+  readonly type: "SwitchStatement";
+  readonly discriminant: OxlintExpressionNode;
+}
+
+export interface OxlintSwitchCaseNode extends OxlintBaseNode {
+  readonly type: "SwitchCase";
+  readonly test: OxlintExpressionNode | null;
+}
+
 export interface OxlintVisitorObject {
+  readonly BinaryExpression?: ((node: OxlintBinaryExpressionNode) => void) | undefined;
   readonly CallExpression?: ((node: OxlintCallExpressionNode) => void) | undefined;
   readonly ConditionalExpression?: ((node: OxlintConditionalExpressionNode) => void) | undefined;
   readonly ExportAllDeclaration?: ((node: OxlintExportAllDeclarationNode) => void) | undefined;
@@ -311,6 +324,7 @@ export interface OxlintVisitorObject {
   readonly NewExpression?: ((node: OxlintNewExpressionNode) => void) | undefined;
   readonly Program?: ((node: OxlintProgramNode) => void) | undefined;
   readonly Property?: ((node: OxlintPropertyNode) => void) | undefined;
+  readonly SwitchCase?: ((node: OxlintSwitchCaseNode) => void) | undefined;
   readonly TaggedTemplateExpression?:
     | ((node: OxlintTaggedTemplateExpressionNode) => void)
     | undefined;

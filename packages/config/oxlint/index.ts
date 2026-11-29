@@ -24,6 +24,7 @@ import noTryCatch from "#oxlint-rules/no-try-catch";
 import pipeMaxArguments from "#oxlint-rules/pipe-max-arguments";
 import preferOptionFromNullable from "#oxlint-rules/prefer-option-from-nullable";
 import requireApprovedUiPrimitives from "#oxlint-rules/require-approved-ui-primitives";
+import requireTaggedUnionMatch from "#oxlint-rules/require-tagged-union-match";
 import requireTsxInUiFolders from "#oxlint-rules/require-tsx-in-ui-folders";
 import type { OxlintRule } from "./types";
 
@@ -56,7 +57,8 @@ export type AhademyOxlintRuleName =
   | "no-direct-browser-storage"
   | "no-direct-ui-sdk-imports"
   | "no-static-editor-imports"
-  | "no-ambient-nondeterminism";
+  | "no-ambient-nondeterminism"
+  | "require-tagged-union-match";
 
 export type AhademyOxlintRuleProfile =
   | "effect"
@@ -310,6 +312,15 @@ export const AHADEMY_OXLINT_RULE_CATALOG: ReadonlyArray<AhademyOxlintRuleEntry> 
     severity: "error",
     description: "Disallow ambient randomness and time in favor of Effect capabilities.",
   },
+  {
+    name: "require-tagged-union-match",
+    profile: "effect",
+    tier: 1,
+    scope: "repo-wide",
+    severity: "error",
+    description:
+      "Require exhaustive Schema.toTaggedUnion('_tag') .match(...) branching over ExamQuestion, ExamQuestionAnswer, and InteractiveLabBlock.",
+  },
 ] as const;
 
 export const ahademyOxlintPlugin = {
@@ -344,6 +355,7 @@ export const ahademyOxlintPlugin = {
     "no-direct-ui-sdk-imports": noDirectUiSdkImports,
     "no-static-editor-imports": noStaticEditorImports,
     "no-ambient-nondeterminism": noAmbientNondeterminism,
+    "require-tagged-union-match": requireTaggedUnionMatch,
   } satisfies Record<AhademyOxlintRuleName, OxlintRule>,
 };
 
@@ -392,7 +404,6 @@ export const AHADEMY_OXLINT_RULES = {
         menu: "DropdownMenu or UiEditorCommandMenu from @ahademy/ui",
       },
       legacyMaxRoleViolations: {
-        "apps/web/src/ByokHomeworkSolverDrawer.tsx": 1,
         "packages/ui/src/components/ui-time-picker.tsx": 1,
         "packages/ui/src/components/school-combobox.tsx": 1,
       },
@@ -447,7 +458,6 @@ export const AHADEMY_OXLINT_RULES = {
         "apps/web/src/StudentProgressDashboard.tsx": 19,
         "apps/web/src/domains/admin/AdminModerationView.tsx": 69,
         "apps/web/src/domains/admin/AdminRouteGuard.tsx": 5,
-        "apps/web/src/domains/admin/AdminSidebar.tsx": 2,
         "apps/web/src/domains/admin/AdminStorageCatalogView.tsx": 24,
         "apps/web/src/domains/admin/atoms.ts": 2,
         "apps/web/src/domains/curriculum/RealWorldApplicationsView.tsx": 64,
@@ -479,12 +489,11 @@ export const AHADEMY_OXLINT_RULES = {
         "apps/web/src/CommunityForum.tsx": 5,
         "apps/web/src/ConceptReader.tsx": 21,
         "apps/web/src/ExamSimulator.tsx": 7,
-        "apps/web/src/InteractiveLabDrill.tsx": 5,
-        "apps/web/src/StudentProgressDashboard.tsx": 1,
+        "apps/web/src/InteractiveLabDrill.tsx": 4,
         "apps/web/src/i18n.tsx": 1,
         "apps/web/src/domains/admin/AdminModerationView.tsx": 4,
         "apps/web/src/domains/curriculum/LearnHeroAndSearch.tsx": 1,
-        "apps/web/src/domains/curriculum/RealWorldApplicationsView.tsx": 9,
+        "apps/web/src/domains/curriculum/RealWorldApplicationsView.tsx": 8,
         "apps/web/src/domains/identity/AuthLoginScreen.tsx": 1,
         "apps/web/src/domains/identity/UserSettingsScreen.tsx": 6,
       },
@@ -502,6 +511,7 @@ export const AHADEMY_OXLINT_RULES = {
   ],
   "automation/no-static-editor-imports": "error",
   "automation/no-banned-type-assertions": "error",
+  "automation/require-tagged-union-match": "error",
 } as const;
 
 export const AHADEMY_OXLINT_OVERRIDES = [

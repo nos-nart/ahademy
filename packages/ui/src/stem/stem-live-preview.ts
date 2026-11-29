@@ -10,6 +10,7 @@ import {
 	StateField
 } from "@codemirror/state"
 import {
+	type Command,
 	Decoration,
 	type DecorationSet,
 	EditorView,
@@ -1168,8 +1169,12 @@ class CheckboxWidget extends WidgetType {
 		box.type = "checkbox"
 		box.className = "cm-task"
 		box.checked = this.checked
+		box.disabled = view.state.readOnly
 		box.addEventListener("mousedown", (event) => {
 			event.preventDefault()
+			if (view.state.readOnly) {
+				return
+			}
 			view.dispatch({
 				changes: {
 					from: this.at,
@@ -1735,6 +1740,9 @@ export function stemLivePreview(): Extension {
 
 function toggleWrap(mark: string): StateCommand {
 	return ({ state, dispatch }) => {
+		if (state.readOnly) {
+			return false
+		}
 		const change = state.changeByRange((range) => {
 			const before = state.sliceDoc(range.from - mark.length, range.from)
 			const after = state.sliceDoc(range.to, range.to + mark.length)
@@ -1767,6 +1775,9 @@ function toggleWrap(mark: string): StateCommand {
 }
 
 const toggleTask: StateCommand = ({ state, dispatch }) => {
+	if (state.readOnly) {
+		return false
+	}
 	const lines = new Set<number>()
 	for (const range of state.selection.ranges) {
 		const first = state.doc.lineAt(range.from).number
@@ -2546,6 +2557,9 @@ export function applyStemContextTransform(
 }
 
 export const handleMatrixAddCol: StateCommand = ({ state, dispatch }) => {
+	if (state.readOnly) {
+		return false
+	}
 	const ctx = parseMatrixAtCursor(
 		state.doc.toString(),
 		state.selection.main.head
@@ -2569,29 +2583,39 @@ export const handleMatrixAddCol: StateCommand = ({ state, dispatch }) => {
 	return true
 }
 
+const guardEditableCommand = (command: Command): Command => (view) =>
+	view.state.readOnly ? false : command(view)
+
 export function stemMarkdownKeymap(): ReadonlyArray<KeyBinding> {
 	return [
 		{ key: "Tab", run: jumpNextMathTabstop },
 		{ key: "Shift-Tab", run: jumpPrevMathTabstop },
-		{ key: "Shift-Enter", run: handleMatrixAddRow },
-		{ key: "Shift-Space", run: handleMatrixAddCol },
-		{ key: "Mod-Backspace", run: handleSmartMathBackspace },
-		{ key: "Alt-v", run: wrapMathSelectionOrInsert("\\sqrt{", "}", "x") },
+		{ key: "Shift-Enter", run: guardEditableCommand(handleMatrixAddRow) },
+		{ key: "Shift-Space", run: guardEditableCommand(handleMatrixAddCol) },
+		{ key: "Mod-Backspace", run: guardEditableCommand(handleSmartMathBackspace) },
+		{
+			key: "Alt-v",
+			run: guardEditableCommand(wrapMathSelectionOrInsert("\\sqrt{", "}", "x"))
+		},
 		{
 			key: "Alt-w",
-			run: wrapMathSelectionOrInsert("\\sum_{i=1}^{n} ", "", "a_i")
+			run: guardEditableCommand(
+				wrapMathSelectionOrInsert("\\sum_{i=1}^{n} ", "", "a_i")
+			)
 		},
 		{
 			key: "Alt-b",
-			run: wrapMathSelectionOrInsert("\\int_{a}^{b} ", "\\,dx", "f(x)")
+			run: guardEditableCommand(
+				wrapMathSelectionOrInsert("\\int_{a}^{b} ", "\\,dx", "f(x)")
+			)
 		},
-		{ key: "Mod-b", run: toggleWrap("**") },
-		{ key: "Mod-i", run: toggleWrap("*") },
-		{ key: "Mod-m", run: toggleWrap("$") },
-		{ key: "Mod-Shift-m", run: toggleWrap("$$") },
-		{ key: "Mod-l", run: toggleTask },
-		{ key: "Mod-]", run: indentMore },
-		{ key: "Mod-[", run: indentLess }
+		{ key: "Mod-b", run: guardEditableCommand(toggleWrap("**")) },
+		{ key: "Mod-i", run: guardEditableCommand(toggleWrap("*")) },
+		{ key: "Mod-m", run: guardEditableCommand(toggleWrap("$")) },
+		{ key: "Mod-Shift-m", run: guardEditableCommand(toggleWrap("$$")) },
+		{ key: "Mod-l", run: guardEditableCommand(toggleTask) },
+		{ key: "Mod-]", run: guardEditableCommand(indentMore) },
+		{ key: "Mod-[", run: guardEditableCommand(indentLess) }
 	]
 }
 

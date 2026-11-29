@@ -1228,11 +1228,13 @@ export function StemMarkdownEditor({
 		const extraBindings: Array<KeyBinding> = [
 			{
 				key: "Ctrl-Space",
-				run: (target) => openContextMenuRef.current(target)
+				run: (target) =>
+					target.state.readOnly ? false : openContextMenuRef.current(target)
 			},
 			{
 				key: "Alt-Space",
-				run: (target) => openContextMenuRef.current(target)
+				run: (target) =>
+					target.state.readOnly ? false : openContextMenuRef.current(target)
 			},
 			{
 				key: "Mod-Enter",
@@ -1247,6 +1249,9 @@ export function StemMarkdownEditor({
 			{
 				key: "Enter",
 				run: (target) => {
+					if (target.state.readOnly) {
+						return false
+					}
 					if (autocompleteKeyControllerRef.current.isOpen()) {
 						return false
 					}

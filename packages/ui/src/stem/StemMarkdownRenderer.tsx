@@ -2711,6 +2711,223 @@ function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
 	)
 }
 
+function Math3DBlockCard({
+	spec,
+	code,
+	cache
+}: {
+	readonly spec: Extract<StemBlockSpec, { readonly _tag: "math-3d" }>
+	readonly code: string
+	readonly cache: StemRenderCache
+}) {
+	const [interactive3D, setInteractive3D] = useState(false)
+	const [cameraOffset, setCameraOffset] = useState<{
+		readonly dAz: number
+		readonly dEl: number
+	}>({ dAz: 0, dEl: 0 })
+	const drag3DRef = useRef<{
+		readonly clientX: number
+		readonly clientY: number
+		readonly dAz: number
+		readonly dEl: number
+	} | null>(null)
+
+	const effectiveAz = spec.cameraAzimuthDeg + cameraOffset.dAz
+	const effectiveEl = Math.max(
+		-85,
+		Math.min(85, spec.cameraElevationDeg + cameraOffset.dEl)
+	)
+	const effectiveSpec =
+		cameraOffset.dAz === 0 && cameraOffset.dEl === 0
+			? spec
+			: {
+					...spec,
+					cameraAzimuthDeg: effectiveAz,
+					cameraElevationDeg: effectiveEl
+				}
+	const projection: Math3DProjectionResult =
+		cameraOffset.dAz === 0 && cameraOffset.dEl === 0
+			? cache.getOrCompute(`proj-3d:${code}`, () => projectMath3DToSvg(spec))
+			: projectMath3DToSvg(effectiveSpec)
+	const projectedVertexById = new Map(
+		projection.vertices2D.map((v) => [v.id, v])
+	)
+	const surfaceWires =
+		spec.surfaceExpression !== undefined
+			? sampleMath3DSurfaceWireframes({
+					surfaceExpression: spec.surfaceExpression,
+					cameraAzimuthDeg: effectiveAz,
+					cameraElevationDeg: effectiveEl
+				})
+			: []
+
+	const crossSectionPoints =
+		spec.crossSection !== undefined
+			? spec.crossSection
+					.map((vid) => projectedVertexById.get(vid))
+					.filter((v): v is NonNullable<typeof v> => v !== undefined)
+					.map((v) => `${v.x},${v.y}`)
+					.join(" ")
+			: ""
+
+	return (
+		<figure
+			data-stem-block="math-3d"
+			data-mode={interactive3D ? "interactive-3d" : "axonometric-svg"}
+			className="my-3 rounded border bg-card p-3"
+		>
+			<div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+				<div className="flex flex-wrap items-center gap-2">
+					<Badge variant="outline">Hình không gian 3D ({spec.preset})</Badge>
+					{spec.surfaceExpression !== undefined && (
+						<span
+							data-math3d-surface-legend={spec.surfaceExpression}
+							className="rounded border border-border bg-muted/40 px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
+						>
+							z = {spec.surfaceExpression}
+						</span>
+					)}
+				</div>
+				<div className="flex items-center gap-1.5">
+					{(cameraOffset.dAz !== 0 || cameraOffset.dEl !== 0) && (
+						<Button
+							type="button"
+							size="xs"
+							variant="outline"
+							onClick={() => setCameraOffset({ dAz: 0, dEl: 0 })}
+						>
+							Đặt lại góc
+						</Button>
+					)}
+					<Button
+						type="button"
+						size="xs"
+						variant="secondary"
+						onClick={() => setInteractive3D((prev) => !prev)}
+					>
+						{interactive3D ? "Hình biểu diễn 2D" : "Xoay 3D"}
+					</Button>
+				</div>
+			</div>
+			<svg
+				viewBox={projection.viewBox}
+				className={`h-56 w-full select-none ${interactive3D ? "cursor-grab touch-none" : ""}`}
+				aria-label={`Hình không gian ${spec.preset}`}
+				onPointerDown={(event) => {
+					if (!interactive3D || event.button !== 0) {
+						return
+					}
+					drag3DRef.current = {
+						clientX: event.clientX,
+						clientY: event.clientY,
+						dAz: cameraOffset.dAz,
+						dEl: cameraOffset.dEl
+					}
+					event.currentTarget.setPointerCapture?.(event.pointerId)
+				}}
+				onPointerMove={(event) => {
+					const origin = drag3DRef.current
+					if (!interactive3D || origin === null) {
+						return
+					}
+					const dx = event.clientX - origin.clientX
+					const dy = event.clientY - origin.clientY
+					setCameraOffset({
+						dAz: origin.dAz + dx * 0.65,
+						dEl: origin.dEl - dy * 0.45
+					})
+				}}
+				onPointerUp={(event) => {
+					drag3DRef.current = null
+					if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+						event.currentTarget.releasePointerCapture(event.pointerId)
+					}
+				}}
+				onPointerCancel={() => {
+					drag3DRef.current = null
+				}}
+			>
+				{crossSectionPoints.length > 0 && (
+					<polygon
+						data-math3d-cross-section="true"
+						points={crossSectionPoints}
+						fill="var(--color-math-command)"
+						fillOpacity={0.14}
+						stroke="var(--color-math-command)"
+						strokeWidth={1.2}
+					/>
+				)}
+				{surfaceWires.map((pointsStr, wireIdx) => (
+					<polyline
+						key={`surf-${wireIdx}`}
+						data-math3d-surface-wire={String(wireIdx)}
+						fill="none"
+						stroke="currentColor"
+						strokeOpacity={0.7}
+						strokeWidth={1.25}
+						points={pointsStr}
+					/>
+				))}
+				{spec.heights?.map((h, hIdx) => {
+					const apex = projectedVertexById.get(h.apexId)
+					const foot = projectedVertexById.get(h.footId)
+					if (!apex || !foot) {
+						return null
+					}
+					return (
+						<g key={`height-${hIdx}`}>
+							<line
+								x1={apex.x}
+								y1={apex.y}
+								x2={foot.x}
+								y2={foot.y}
+								stroke="var(--color-destructive)"
+								strokeWidth={1.4}
+								strokeDasharray="3,3"
+							/>
+							{h.label !== undefined && (
+								<text
+									x={(apex.x + foot.x) / 2 + 4}
+									y={(apex.y + foot.y) / 2}
+									fontSize={10}
+									fill="var(--color-destructive)"
+								>
+									{formatSvgLatexText(h.label)}
+								</text>
+							)}
+						</g>
+					)
+				})}
+				{projection.edges2D.map((edge) => (
+					<line
+						key={edge.id}
+						x1={edge.x1}
+						y1={edge.y1}
+						x2={edge.x2}
+						y2={edge.y2}
+						stroke="currentColor"
+						strokeWidth={1.75}
+						strokeDasharray={edge.strokeDasharray}
+					/>
+				))}
+				{projection.vertices2D.map((vertex) => (
+					<g key={vertex.id}>
+						<circle cx={vertex.x} cy={vertex.y} r={3} fill="currentColor" />
+						<text
+							x={vertex.x + 6}
+							y={vertex.y - 6}
+							fontSize={12}
+							fill="currentColor"
+						>
+							{formatSvgLatexText(vertex.labelLatex)}
+						</text>
+					</g>
+				))}
+			</svg>
+		</figure>
+	)
+}
+
 export const MemoizedStemFenceBlock = memo(
 	function StemFenceBlock({
 		language,
@@ -2723,18 +2940,7 @@ export const MemoizedStemFenceBlock = memo(
 		readonly cache: StemRenderCache
 		readonly locale?: "vi" | "en" | undefined
 	}) {
-		const [interactive3D, setInteractive3D] = useState(false)
-		const [cameraOffset, setCameraOffset] = useState<{
-			readonly dAz: number
-			readonly dEl: number
-		}>({ dAz: 0, dEl: 0 })
-		const drag3DRef = useRef<{
-			readonly clientX: number
-			readonly clientY: number
-			readonly dAz: number
-			readonly dEl: number
-		} | null>(null)
-		const cacheKey = `${language}:${code}`
+		const cacheKey = `decode:${language}:${code}`
 
 		const decodedOrError = cache.getOrCompute(cacheKey, () =>
 			Effect.runSync(
@@ -2779,209 +2985,19 @@ export const MemoizedStemFenceBlock = memo(
 			"chem-diagram": (cdSpec) => (
 				<ChemDiagramCard spec={cdSpec} locale={locale} />
 			),
-			"math-3d": (spec) => {
-			const effectiveAz = spec.cameraAzimuthDeg + cameraOffset.dAz
-			const effectiveEl = Math.max(
-				-85,
-				Math.min(85, spec.cameraElevationDeg + cameraOffset.dEl)
-			)
-			const effectiveSpec =
-				cameraOffset.dAz === 0 && cameraOffset.dEl === 0
-					? spec
-					: {
-							...spec,
-							cameraAzimuthDeg: effectiveAz,
-							cameraElevationDeg: effectiveEl
-						}
-			const projection: Math3DProjectionResult =
-				cameraOffset.dAz === 0 && cameraOffset.dEl === 0
-					? cache.getOrCompute(`proj-3d:${code}`, () =>
-							projectMath3DToSvg(spec)
-						)
-					: projectMath3DToSvg(effectiveSpec)
-			const projectedVertexById = new Map(
-				projection.vertices2D.map((v) => [v.id, v])
-			)
-			const surfaceWires =
-				spec.surfaceExpression !== undefined
-					? sampleMath3DSurfaceWireframes({
-							surfaceExpression: spec.surfaceExpression,
-							cameraAzimuthDeg: effectiveAz,
-							cameraElevationDeg: effectiveEl
-						})
-					: []
-
-			const crossSectionPoints =
-				spec.crossSection !== undefined
-					? spec.crossSection
-							.map((vid) => projectedVertexById.get(vid))
-							.filter((v): v is NonNullable<typeof v> => v !== undefined)
-							.map((v) => `${v.x},${v.y}`)
-							.join(" ")
-					: ""
-
-			return (
-				<figure
-					data-stem-block="math-3d"
-					data-mode={interactive3D ? "interactive-3d" : "axonometric-svg"}
-					className="my-3 rounded border bg-card p-3"
-				>
-					<div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-						<div className="flex flex-wrap items-center gap-2">
-							<Badge variant="outline">Hình không gian 3D ({spec.preset})</Badge>
-							{spec.surfaceExpression !== undefined && (
-								<span
-									data-math3d-surface-legend={spec.surfaceExpression}
-									className="rounded border border-border bg-muted/40 px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
-								>
-									z = {spec.surfaceExpression}
-								</span>
-							)}
-						</div>
-						<div className="flex items-center gap-1.5">
-							{(cameraOffset.dAz !== 0 || cameraOffset.dEl !== 0) && (
-								<Button
-									type="button"
-									size="xs"
-									variant="outline"
-									onClick={() => setCameraOffset({ dAz: 0, dEl: 0 })}
-								>
-									Đặt lại góc
-								</Button>
-							)}
-							<Button
-								type="button"
-								size="xs"
-								variant="secondary"
-								onClick={() => setInteractive3D((prev) => !prev)}
-							>
-								{interactive3D ? "Hình biểu diễn 2D" : "Xoay 3D"}
-							</Button>
-						</div>
-					</div>
-					<svg
-						viewBox={projection.viewBox}
-						className={`h-56 w-full select-none ${interactive3D ? "cursor-grab touch-none" : ""}`}
-						aria-label={`Hình không gian ${spec.preset}`}
-						onPointerDown={(event) => {
-							if (!interactive3D || event.button !== 0) {
-								return
-							}
-							drag3DRef.current = {
-								clientX: event.clientX,
-								clientY: event.clientY,
-								dAz: cameraOffset.dAz,
-								dEl: cameraOffset.dEl
-							}
-							event.currentTarget.setPointerCapture?.(event.pointerId)
-						}}
-						onPointerMove={(event) => {
-							const origin = drag3DRef.current
-							if (!interactive3D || origin === null) {
-								return
-							}
-							const dx = event.clientX - origin.clientX
-							const dy = event.clientY - origin.clientY
-							setCameraOffset({
-								dAz: origin.dAz + dx * 0.65,
-								dEl: origin.dEl - dy * 0.45
-							})
-						}}
-						onPointerUp={(event) => {
-							drag3DRef.current = null
-							if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-								event.currentTarget.releasePointerCapture(event.pointerId)
-							}
-						}}
-						onPointerCancel={() => {
-							drag3DRef.current = null
-						}}
-					>
-						{crossSectionPoints.length > 0 && (
-							<polygon
-								data-math3d-cross-section="true"
-								points={crossSectionPoints}
-								fill="var(--color-math-command)"
-								fillOpacity={0.14}
-								stroke="var(--color-math-command)"
-								strokeWidth={1.2}
-							/>
-						)}
-						{surfaceWires.map((pointsStr, wireIdx) => (
-							<polyline
-								key={`surf-${wireIdx}`}
-								data-math3d-surface-wire={String(wireIdx)}
-								fill="none"
-								stroke="currentColor"
-								strokeOpacity={0.7}
-								strokeWidth={1.25}
-								points={pointsStr}
-							/>
-						))}
-						{spec.heights?.map((h, hIdx) => {
-							const apex = projectedVertexById.get(h.apexId)
-							const foot = projectedVertexById.get(h.footId)
-							if (!apex || !foot) {
-								return null
-							}
-							return (
-								<g key={`height-${hIdx}`}>
-									<line
-										x1={apex.x}
-										y1={apex.y}
-										x2={foot.x}
-										y2={foot.y}
-										stroke="var(--color-destructive)"
-										strokeWidth={1.4}
-										strokeDasharray="3,3"
-									/>
-									{h.label !== undefined && (
-										<text
-											x={(apex.x + foot.x) / 2 + 4}
-											y={(apex.y + foot.y) / 2}
-											fontSize={10}
-											fill="var(--color-destructive)"
-										>
-											{formatSvgLatexText(h.label)}
-										</text>
-									)}
-								</g>
-							)
-						})}
-						{projection.edges2D.map((edge) => (
-							<line
-								key={edge.id}
-								x1={edge.x1}
-								y1={edge.y1}
-								x2={edge.x2}
-								y2={edge.y2}
-								stroke="currentColor"
-								strokeWidth={1.75}
-								strokeDasharray={edge.strokeDasharray}
-							/>
-						))}
-						{projection.vertices2D.map((vertex) => (
-							<g key={vertex.id}>
-								<circle cx={vertex.x} cy={vertex.y} r={3} fill="currentColor" />
-								<text
-									x={vertex.x + 6}
-									y={vertex.y - 6}
-									fontSize={12}
-									fill="currentColor"
-								>
-									{formatSvgLatexText(vertex.labelLatex)}
-								</text>
-							</g>
-						))}
-					</svg>
-				</figure>
-			)
-		},
-		"math-2d": (spec) => <Math2DChartCard key={code} spec={spec} />,
-		"chem-2d": (spec) => {
-			const chemLayout = cache.getOrCompute(`chem-2d:${spec.smiles}`, () =>
-				layoutChem2D(spec.smiles)
-			)
+			"math-3d": (math3dSpec) => (
+				<Math3DBlockCard
+					key={code}
+					spec={math3dSpec}
+					code={code}
+					cache={cache}
+				/>
+			),
+			"math-2d": (spec) => <Math2DChartCard key={code} spec={spec} />,
+			"chem-2d": (spec) => {
+				const chemLayout = cache.getOrCompute(`chem-layout:${spec.smiles}`, () =>
+					layoutChem2D(spec.smiles)
+				)
 			const captionText = spec.caption ?? chemLayout.resolved.inferredName
 			return (
 				<figure
@@ -3637,22 +3653,12 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 		<div className="min-w-0 max-w-full space-y-2 break-words" data-slot="stem-markdown">
 			{segments.map((segment, idx) =>
 				segment.kind === "prose" ? (
-					!isStreaming && BLOCK_MARKDOWN_SYNTAX_REGEX.test(segment.text) ? (
-						<ComarkMarkdownRenderer
-							key={`prose-${idx}`}
-							markdown={segment.text}
-							cache={cache}
-							locale={locale}
-							variant="compact"
-						/>
-					) : (
-						<div
-							key={`prose-${idx}`}
-							className="min-w-0 max-w-full space-y-2 leading-relaxed break-words whitespace-pre-wrap"
-						>
-							{renderProseWithMathAndImages(segment.text, `prose-${idx}`)}
-						</div>
-					)
+					<div
+						key={`prose-${idx}`}
+						className="min-w-0 max-w-full space-y-2 leading-relaxed break-words whitespace-pre-wrap"
+					>
+						{renderProseWithMathAndImages(segment.text, `prose-${idx}`)}
+					</div>
 				) : (
 					<MemoizedStemFenceBlock
 						key={`fence-${idx}-${segment.language}`}

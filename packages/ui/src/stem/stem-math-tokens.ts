@@ -232,10 +232,9 @@ export function readBracedGroup(
 	let depth = 0
 	for (let i = openBraceIdx; i < input.length; i += 1) {
 		const ch = input[i]
-		const prev = i > openBraceIdx ? input[i - 1] : ""
-		if (ch === "{" && prev !== "\\") {
+		if (ch === "{" && !isEscapedAt(input, i)) {
 			depth += 1
-		} else if (ch === "}" && prev !== "\\") {
+		} else if (ch === "}" && !isEscapedAt(input, i)) {
 			depth -= 1
 			if (depth === 0) {
 				return [input.slice(openBraceIdx + 1, i), i + 1]
@@ -294,12 +293,16 @@ function splitMatrixBodyToCells(
 	let i = 0
 	while (i < body.length) {
 		const ch = body[i]
-		const prev = i > 0 ? body[i - 1] : ""
-		if (ch === "{" && prev !== "\\") {
+		if (ch === "{" && !isEscapedAt(body, i)) {
 			depth += 1
-		} else if (ch === "}" && prev !== "\\") {
+		} else if (ch === "}" && !isEscapedAt(body, i)) {
 			depth = Math.max(0, depth - 1)
-		} else if (depth === 0 && ch === "\\" && body[i + 1] === "\\") {
+		} else if (
+			depth === 0 &&
+			ch === "\\" &&
+			body[i + 1] === "\\" &&
+			!isEscapedAt(body, i)
+		) {
 			rawRows.push(body.slice(start, i))
 			i += 2
 			start = i
@@ -315,12 +318,11 @@ function splitMatrixBodyToCells(
 		let cellDepth = 0
 		for (let j = 0; j < row.length; j += 1) {
 			const ch = row[j]
-			const prev = j > 0 ? row[j - 1] : ""
-			if (ch === "{" && prev !== "\\") {
+			if (ch === "{" && !isEscapedAt(row, j)) {
 				cellDepth += 1
-			} else if (ch === "}" && prev !== "\\") {
+			} else if (ch === "}" && !isEscapedAt(row, j)) {
 				cellDepth = Math.max(0, cellDepth - 1)
-			} else if (cellDepth === 0 && ch === "&" && prev !== "\\") {
+			} else if (cellDepth === 0 && ch === "&" && !isEscapedAt(row, j)) {
 				cells.push(row.slice(cellStart, j).trim())
 				cellStart = j + 1
 			}

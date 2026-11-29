@@ -1,5 +1,18 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
+
+function listTsxFilesRecursive(dir: string): Array<string> {
+	const results: Array<string> = []
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const fullPath = resolve(dir, entry.name)
+		if (entry.isDirectory()) {
+			results.push(...listTsxFilesRecursive(fullPath))
+		} else if (entry.isFile() && entry.name.endsWith(".tsx")) {
+			results.push(fullPath)
+		}
+	}
+	return results
+}
 import {
 	AHADEMY_OXLINT_OVERRIDES,
 	AHADEMY_OXLINT_PLUGIN_NAME,
@@ -198,25 +211,22 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(alertDialogHtml).toContain("elevate")
 		expect(alertDialogHtml).not.toContain("elevate-muted")
 
-		const overlayComponentFiles = [
-			"select.tsx",
-			"combobox.tsx",
-			"date-picker.tsx",
-			"dropdown-menu.tsx",
-			"context-menu.tsx",
-			"hover-card.tsx",
-			"navigation-menu.tsx",
-			"menubar.tsx",
-			"color-picker.tsx",
-			"popover.tsx",
-			"sheet.tsx",
-			"ui-alert-dialog.tsx"
-		] as const
-		for (const file of overlayComponentFiles) {
-			const source = readFileSync(
-				resolve(import.meta.dirname, "../src/components", file),
-				"utf8"
-			)
+		const componentsDir = resolve(import.meta.dirname, "../src/components")
+		const discoveredOverlayFiles: Array<string> = []
+		for (const fullPath of listTsxFilesRecursive(componentsDir)) {
+			const file = fullPath.slice(componentsDir.length + 1)
+			if (file === "calendar.tsx") {
+				continue
+			}
+			const source = readFileSync(fullPath, "utf8")
+			const isOverlayComponent =
+				/(?:\.Popup\b|bg-popover|DrawerPrimitive\.Popup|DialogPrimitive\.Popup|AlertDialogPrimitive\.Popup|createPortal)/.test(
+					source
+				)
+			if (!isOverlayComponent) {
+				continue
+			}
+			discoveredOverlayFiles.push(file)
 			expect(source, `${file} must use canonical elevate`).toContain("elevate")
 			expect(
 				source,
@@ -225,6 +235,27 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			expect(source, `${file} must not use blurred shadow-lg`).not.toContain(
 				"shadow-lg"
 			)
+		}
+		for (const requiredOverlay of [
+			"select.tsx",
+			"combobox.tsx",
+			"date-picker.tsx",
+			"drawer.tsx",
+			"dropdown-menu.tsx",
+			"context-menu.tsx",
+			"hover-card.tsx",
+			"navigation-menu.tsx",
+			"menubar.tsx",
+			"color-picker.tsx",
+			"popover.tsx",
+			"sheet.tsx",
+			"tooltip.tsx",
+			"ui-alert-dialog.tsx",
+			"ui-editor-overlays.tsx",
+			"ui-time-picker.tsx",
+			"school-combobox.tsx"
+		] as const) {
+			expect(discoveredOverlayFiles).toContain(requiredOverlay)
 		}
 	})
 
@@ -274,17 +305,17 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		).toThrow(/Failed to patch @tanstack\/redact server escape module/)
 	})
 
-	it("exports the 27-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
+	it("exports the 28-rule @ahademy/config/oxlint automation plugin, repo-wide rules, and boundary overrides", () => {
 		expect(ahademyOxlintPlugin.meta.name).toBe(AHADEMY_OXLINT_PLUGIN_NAME)
-		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(27)
-		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(27)
+		expect(AHADEMY_OXLINT_RULE_CATALOG).toHaveLength(28)
+		expect(Object.keys(ahademyOxlintPlugin.rules)).toHaveLength(28)
 		for (const entry of AHADEMY_OXLINT_RULE_CATALOG) {
 			expect(ahademyOxlintPlugin.rules[entry.name]).toBeDefined()
 			expect(ahademyOxlintPlugin.rules[entry.name].create).toBeInstanceOf(
 				Function
 			)
 		}
-		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(23)
+		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(24)
 		expect(AHADEMY_OXLINT_OVERRIDES).toHaveLength(2)
 		expect(AHADEMY_OXLINT_OVERRIDES[0]?.files).toContain("apps/server/src/**/*.ts")
 		expect(AHADEMY_OXLINT_OVERRIDES[1]?.files).toContain("packages/*/src/**/*.ts")
@@ -1215,26 +1246,29 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(renderedSvgs.size).toBe(8)
 	})
 
-	it("sanitizes React 19 / Redact guillemet useId values via toSvgSafeId and prevents colon-only useId stripping in SVG callers", () => {
+	it("sanitizes React 19 / Redact guillemet useId values via toSvgSafeId across all UI and web SVG url(#...) callers", () => {
 		expect(toSvgSafeId("gemini", "«r1»")).toBe("gemini-r1")
 		expect(toSvgSafeId("wb", ":r2:")).toBe("wb-r2")
-		const whiteboardSource = readFileSync(
-			resolve(
-				import.meta.dirname,
-				"../../../apps/web/src/domains/curriculum/study-studio/WhiteboardCanvas.tsx"
-			),
-			"utf8"
-		)
-		const aiIconSource = readFileSync(
-			resolve(
-				import.meta.dirname,
-				"../src/components/ai-provider-icon.tsx"
-			),
-			"utf8"
-		)
-		expect(whiteboardSource).not.toMatch(/useId\(\)\.replace\(\/:\/g/)
-		expect(whiteboardSource).toContain("toSvgSafeId(")
-		expect(aiIconSource).toContain("toSvgSafeId(")
+		const scanRoots = [
+			resolve(import.meta.dirname, "../src"),
+			resolve(import.meta.dirname, "../../../apps/web/src")
+		]
+		const urlRefFiles: Array<string> = []
+		for (const rootDir of scanRoots) {
+			for (const fullPath of listTsxFilesRecursive(rootDir)) {
+				const source = readFileSync(fullPath, "utf8")
+				expect(source, `${fullPath} must not strip colons only`).not.toMatch(
+					/useId\(\)\.replace\(\/:\/g/
+				)
+				if (source.includes("url(#")) {
+					urlRefFiles.push(fullPath)
+					expect(source, `${fullPath} must sanitize url(#...) via toSvgSafeId`).toContain(
+						"toSvgSafeId("
+					)
+				}
+			}
+		}
+		expect(urlRefFiles.length).toBeGreaterThanOrEqual(6)
 	})
 
 	it("renders AhademyBrandMark across all 4 tones, both frames, size presets, and decorative vs labeled accessibility modes", () => {
@@ -1286,5 +1320,129 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			expect(sizeHtml).toContain(`data-size="${size}"`)
 			expect(sizeHtml).toContain(expectedClass)
 		}
+	})
+
+	it("enforces Round 2 Oxlint structural guards for idb-keyval, tagged union match, FileReader/Effect.ignore, Tailwind v4 ! modifiers, raw 24x24 SVGs, and @lezer imports", () => {
+		const dummyScope = { getScope: () => ({ set: new Map(), upper: null }) }
+
+		const storageReports: Array<string> = []
+		const storageVisitor = ahademyOxlintPlugin.rules[
+			"no-direct-browser-storage"
+		].create({
+			filename: "/repo/apps/web/src/domains/curriculum/SomeView.tsx",
+			options: [{ allowedFiles: ["apps/web/src/shared/storage-service-live.ts"] }],
+			sourceCode: dummyScope,
+			report: ({ message }) => storageReports.push(message)
+		})
+		storageVisitor.ImportDeclaration?.({
+			type: "ImportDeclaration",
+			source: { type: "Literal", value: "idb-keyval" },
+			specifiers: []
+		})
+		expect(storageReports).toHaveLength(1)
+
+		const unionReports: Array<string> = []
+		const unionVisitor = ahademyOxlintPlugin.rules[
+			"require-tagged-union-match"
+		].create({
+			filename: "/repo/apps/web/src/ExamSimulator.tsx",
+			options: [],
+			sourceCode: dummyScope,
+			report: ({ message }) => unionReports.push(message)
+		})
+		unionVisitor.BinaryExpression?.({
+			type: "BinaryExpression",
+			operator: "===",
+			left: {
+				type: "MemberExpression",
+				object: { type: "Identifier", name: "question" },
+				property: { type: "Identifier", name: "_tag" },
+				computed: false
+			},
+			right: { type: "Literal", value: "MultipleChoiceQuestion" }
+		})
+		expect(unionReports).toHaveLength(1)
+
+		const swallowReports: Array<string> = []
+		const swallowVisitor = ahademyOxlintPlugin.rules[
+			"no-silent-error-swallow"
+		].create({
+			filename: "/repo/apps/web/src/ByokHomeworkSolverDrawer.tsx",
+			options: [],
+			sourceCode: dummyScope,
+			report: ({ message }) => swallowReports.push(message)
+		})
+		swallowVisitor.NewExpression?.({
+			type: "NewExpression",
+			callee: { type: "Identifier", name: "FileReader" },
+			arguments: []
+		})
+		swallowVisitor.MemberExpression?.({
+			type: "MemberExpression",
+			object: { type: "Identifier", name: "Effect" },
+			property: { type: "Identifier", name: "ignore" },
+			computed: false
+		})
+		expect(swallowReports).toHaveLength(2)
+
+		const primitiveReports: Array<string> = []
+		const primitiveVisitor = ahademyOxlintPlugin.rules[
+			"require-approved-ui-primitives"
+		].create({
+			filename: "/repo/apps/web/src/Sample.tsx",
+			options: [
+				{
+					applicationPathMarkers: ["/apps/web/src/"],
+					bannedClassTokens: ["rounded-lg"],
+					bannedElements: ["select"]
+				}
+			],
+			sourceCode: dummyScope,
+			report: ({ message }) => primitiveReports.push(message)
+		})
+		primitiveVisitor.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "div" },
+			attributes: [
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "className" },
+					value: { type: "Literal", value: "rounded-lg!" }
+				}
+			]
+		})
+		primitiveVisitor.JSXOpeningElement?.({
+			type: "JSXOpeningElement",
+			name: { type: "JSXIdentifier", name: "svg" },
+			attributes: [
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "viewBox" },
+					value: { type: "Literal", value: "0 0 24 24" }
+				},
+				{
+					type: "JSXAttribute",
+					name: { type: "JSXIdentifier", name: "stroke" },
+					value: { type: "Literal", value: "currentColor" }
+				}
+			]
+		})
+		expect(primitiveReports).toHaveLength(2)
+
+		const editorReports: Array<string> = []
+		const editorVisitor = ahademyOxlintPlugin.rules[
+			"no-static-editor-imports"
+		].create({
+			filename: "/repo/apps/web/src/Sample.tsx",
+			options: [],
+			sourceCode: dummyScope,
+			report: ({ message }) => editorReports.push(message)
+		})
+		editorVisitor.ImportDeclaration?.({
+			type: "ImportDeclaration",
+			source: { type: "Literal", value: "@lezer/markdown" },
+			specifiers: []
+		})
+		expect(editorReports).toHaveLength(1)
 	})
 })

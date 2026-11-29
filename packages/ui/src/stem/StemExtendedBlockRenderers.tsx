@@ -432,7 +432,9 @@ export function DataChartCard({
 	const plotLeft = 42
 	const plotRight = 340
 	const plotTop = 20
-	const plotBottom = 158
+	const hasNegativeValues = minVal < 0
+	const plotBottom = hasNegativeValues ? 148 : 158
+	const categoryLabelY = hasNegativeValues ? 176 : plotBottom + 13
 	const plotW = plotRight - plotLeft
 	const plotH = plotBottom - plotTop
 	const zeroY = plotBottom - ((0 - minVal) / span) * plotH
@@ -485,7 +487,8 @@ export function DataChartCard({
 						const barW = Math.min(34, slotW * 0.68)
 						const x = plotLeft + slotW * (idx + 0.5) - barW / 2
 						const y = Math.min(valY, zeroY)
-						const labelY = val >= 0 ? y - 4 : y + barH + 10
+						const labelY =
+							val >= 0 ? y - 4 : Math.min(plotBottom + 12, y + barH + 10)
 						return (
 							<g key={`bar-${idx}`}>
 								<rect
@@ -501,7 +504,7 @@ export function DataChartCard({
 								<text x={x + barW / 2} y={labelY} textAnchor="middle" fontSize={9.5} fill="currentColor">
 									{val}
 								</text>
-								<text x={x + barW / 2} y={plotBottom + 13} textAnchor="middle" fontSize={9} fill="currentColor">
+								<text x={x + barW / 2} y={categoryLabelY} textAnchor="middle" fontSize={9} fill="currentColor">
 									{cat}
 								</text>
 							</g>

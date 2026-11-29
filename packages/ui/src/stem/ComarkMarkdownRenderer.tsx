@@ -1,8 +1,5 @@
 import { STEM_FENCE_LANGUAGES as DOMAIN_STEM_FENCE_LANGUAGES } from "@ahademy/domain"
-import {
-	defineMarkdownDocumentComponent,
-	MarkdownDocument
-} from "@comark/react"
+import { MarkdownDocument } from "@comark/react"
 import {
 	createMarkdownParser,
 	defineComarkPlugin,
@@ -267,7 +264,13 @@ const BLOCKED_COMARK_PROP_NAMES = new Set([
 	"name",
 	"is",
 	"children",
-	"ping"
+	"ping",
+	"referrerpolicy",
+	"crossorigin",
+	"download",
+	"rel",
+	"target",
+	"srcset"
 ])
 
 const VIEWPORT_HIJACK_CLASS_TOKEN_REGEX = /^(?:.*:)?!?(?:fixed|sticky)$/i
@@ -340,7 +343,18 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 			!Array.isArray(node[1])
 				? (node[1] as Record<string, unknown>)
 				: null
-		if (candidateProps?.["type"] !== "checkbox") {
+		if (candidateProps === null) {
+			return null
+		}
+		const typeEntries = Object.entries(candidateProps).filter(
+			([k]) => normalizeComarkAttributeName(k) === "type"
+		)
+		if (
+			typeEntries.length === 0 ||
+			typeEntries.some(
+				([, v]) => typeof v !== "string" || v.trim().toLowerCase() !== "checkbox"
+			)
+		) {
 			return null
 		}
 	}
@@ -430,7 +444,7 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 			}
 			continue
 		}
-		if (normalized === "srcset") {
+		if (normalized === "type" && lowerTag === "input") {
 			continue
 		}
 		safeProps[propKey] = propValue
@@ -449,6 +463,7 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 		}
 	}
 	if (lowerTag === "input") {
+		safeProps["type"] = "checkbox"
 		safeProps["disabled"] = true
 	}
 
@@ -489,10 +504,24 @@ export function parseComarkMarkdownSync(markdown: string): ComarkDocument {
 		return cached
 	}
 
-	const { content, data } = parseFrontmatter(markdown)
+	let content = markdown
+	let data: Record<string, unknown> = {}
+	try {
+		const parsed = parseFrontmatter(markdown)
+		content = typeof parsed.content === "string" ? parsed.content : markdown
+		data =
+			parsed.data !== null &&
+			typeof parsed.data === "object" &&
+			!Array.isArray(parsed.data)
+				? (parsed.data as Record<string, unknown>)
+				: {}
+	} catch {
+		content = markdown
+		data = {}
+	}
 	let captured: ComarkDocument = {
 		nodes: [],
-		frontmatter: data ?? {},
+		frontmatter: data,
 		meta: {}
 	}
 
@@ -976,12 +1005,12 @@ const SHARED_COMARK_BASE_COMPONENTS = {
 	),
 	img: (props: ComponentPropsWithoutRef<"img">) => (
 		<img
+			{...props}
 			loading="lazy"
 			decoding="async"
 			referrerPolicy="no-referrer"
 			alt={props.alt ?? ""}
 			className="my-4 max-h-[420px] max-w-full rounded border border-border object-contain"
-			{...props}
 		/>
 	)
 } as const
@@ -1436,12 +1465,6 @@ const COMARK_MDC_COMPONENTS_BY_LOCALE = {
 	en: makeComarkMdcComponents("en")
 } as const
 
-const SHARED_COMARK_COMPONENTS = {
-	...SHARED_COMARK_BASE_COMPONENTS,
-	...COMARK_MDC_COMPONENTS_BY_LOCALE.vi,
-	...COMARK_ALERT_COMPONENTS_BY_LOCALE.vi
-} as const
-
 const COMARK_ROOT_CLASS_BY_VARIANT: Readonly<
 	Record<"article" | "compact", string>
 > = {
@@ -1450,11 +1473,6 @@ const COMARK_ROOT_CLASS_BY_VARIANT: Readonly<
 	compact:
 		"min-w-0 max-w-full space-y-2 break-words text-sm leading-relaxed text-foreground/90"
 }
-
-export const BaseComarkDocumentRenderer = defineMarkdownDocumentComponent({
-	name: "AhademyComarkDocument",
-	components: SHARED_COMARK_COMPONENTS
-})
 
 export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
 	markdown,

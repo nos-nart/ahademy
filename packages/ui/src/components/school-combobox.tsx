@@ -394,6 +394,7 @@ export function VirtualizedSchoolCombobox({
 							}}
 							onClick={() => {
 								setShowAllStagesOverride((prev) => !prev)
+								setHighlightedIndex(0)
 							}}
 							className="inline-flex items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:bg-accent"
 						>
@@ -446,7 +447,11 @@ export function VirtualizedSchoolCombobox({
 								return null
 							}
 							const isSelected = school.name === value
-							const isHighlighted = virtualRow.index === highlightedIndex
+							const clampedHighlight = Math.min(
+								Math.max(0, highlightedIndex),
+								Math.max(0, filteredSchools.length - 1)
+							)
+							const isHighlighted = virtualRow.index === clampedHighlight
 							return (
 								<button
 									key={school.id}
@@ -557,11 +562,16 @@ export function VirtualizedSchoolCombobox({
 						aria-expanded={isOpen}
 						aria-autocomplete="list"
 						aria-controls={isOpen ? listboxId : undefined}
-						aria-activedescendant={
-							isOpen && filteredSchools[highlightedIndex] !== undefined
-								? `${listboxId}-opt-${highlightedIndex}`
-								: undefined
-						}
+						aria-activedescendant={(() => {
+							if (!isOpen || filteredSchools.length === 0) {
+								return undefined
+							}
+							const safeIdx = Math.min(
+								Math.max(0, highlightedIndex),
+								filteredSchools.length - 1
+							)
+							return `${listboxId}-opt-${safeIdx}`
+						})()}
 						data-slot={inputDataSlot}
 						value={value}
 						placeholder={placeholder}
@@ -574,6 +584,13 @@ export function VirtualizedSchoolCombobox({
 							setIsOpen(true)
 						}}
 						onKeyDown={(e) => {
+							const safeHighlightedIndex =
+								filteredSchools.length === 0
+									? 0
+									: Math.min(
+											Math.max(0, highlightedIndex),
+											filteredSchools.length - 1
+										)
 							if (e.key === "ArrowDown") {
 								e.preventDefault()
 								if (!isOpen) {
@@ -585,7 +602,7 @@ export function VirtualizedSchoolCombobox({
 								}
 								const nextIdx = Math.min(
 									filteredSchools.length - 1,
-									highlightedIndex + 1
+									safeHighlightedIndex + 1
 								)
 								setHighlightedIndex(nextIdx)
 								rowVirtualizer.scrollToIndex(nextIdx, { align: "auto" })
@@ -594,11 +611,11 @@ export function VirtualizedSchoolCombobox({
 								if (filteredSchools.length === 0) {
 									return
 								}
-								const prevIdx = Math.max(0, highlightedIndex - 1)
+								const prevIdx = Math.max(0, safeHighlightedIndex - 1)
 								setHighlightedIndex(prevIdx)
 								rowVirtualizer.scrollToIndex(prevIdx, { align: "auto" })
 							} else if (e.key === "Enter" && isOpen) {
-								const candidate = filteredSchools[highlightedIndex]
+								const candidate = filteredSchools[safeHighlightedIndex]
 								if (candidate !== undefined) {
 									e.preventDefault()
 									handleSelectSchool(candidate)
@@ -615,7 +632,10 @@ export function VirtualizedSchoolCombobox({
 						type="button"
 						data-slot="school-combobox-trigger"
 						aria-label="Toggle school list"
-						onClick={() => setIsOpen((prev) => !prev)}
+						onClick={() => {
+							setHighlightedIndex(0)
+							setIsOpen((prev) => !prev)
+						}}
 						className="px-2.5 text-muted-foreground hover:text-foreground"
 					>
 						<svg

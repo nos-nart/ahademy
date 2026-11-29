@@ -20,11 +20,16 @@ const DEFAULT_ALLOWED_PATH_MARKERS: ReadonlyArray<string> = [
 const MESSAGE =
   "Do not statically import @ahademy/ui/editor or @codemirror/* outside packages/ui/src/stem/; load the STEM editor lazily via LazyStemMarkdownEditor or dynamic import('@ahademy/ui/editor') so CodeMirror stays off the initial bundle.";
 
+const RELATIVE_EDITOR_MODULE_PATTERN =
+  /^\.{1,2}\/.*(?:\/|^)(?:StemMarkdownEditor|stem-live-preview|editor)(?:\.(?:ts|tsx|js|jsx))?$/;
+
 const isEditorModuleSource = (source: unknown): boolean =>
   typeof source === "string" &&
   (source === "@ahademy/ui/editor" ||
     source === "@codemirror/state" ||
-    source.startsWith("@codemirror/"));
+    source.startsWith("@codemirror/") ||
+    source.startsWith("@lezer/") ||
+    RELATIVE_EDITOR_MODULE_PATTERN.test(source));
 
 const isTypeOnlyImport = (node: ImportDeclarationNode): boolean =>
   (node as { readonly importKind?: string }).importKind === "type";

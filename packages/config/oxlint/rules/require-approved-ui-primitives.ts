@@ -22,7 +22,7 @@ const findBannedClassTokens = (
     if (token.length === 0) {
       continue;
     }
-    const baseToken = (token.split(":").pop() ?? "").replace(/^!/, "");
+    const baseToken = (token.split(":").pop() ?? "").replace(/^!|!$/g, "");
     if (bannedClassTokens.has(baseToken)) {
       hits.push(token);
     }
@@ -243,6 +243,46 @@ const rule: Rule = {
 
         const isIntrinsicElement =
           node.name.name.length > 0 && node.name.name[0] === node.name.name[0]?.toLowerCase();
+        if (
+          node.name.name === "svg" &&
+          filename.includes("/apps/web/src/") &&
+          Array.isArray(node.attributes)
+        ) {
+          let has24x24ViewBox = false;
+          let hasCurrentColorStroke = false;
+          for (const attr of node.attributes) {
+            if (
+              attr.type === "JSXAttribute" &&
+              "name" in attr &&
+              typeof attr.name === "object" &&
+              attr.name !== null &&
+              "type" in attr.name &&
+              attr.name.type === "JSXIdentifier" &&
+              "name" in attr.name &&
+              "value" in attr &&
+              isNode(attr["value"]) &&
+              attr["value"].type === "Literal" &&
+              typeof attr["value"]["value"] === "string"
+            ) {
+              if (attr.name.name === "viewBox" && attr["value"]["value"].trim() === "0 0 24 24") {
+                has24x24ViewBox = true;
+              }
+              if (
+                attr.name.name === "stroke" &&
+                attr["value"]["value"].trim() === "currentColor"
+              ) {
+                hasCurrentColorStroke = true;
+              }
+            }
+          }
+          if (has24x24ViewBox && hasCurrentColorStroke) {
+            context.report({
+              node: node.name,
+              message:
+                "Use an icon from lucide-react instead of pasting raw 24x24 currentColor <svg> markup in apps/web/src/.",
+            });
+          }
+        }
         if (isIntrinsicElement && Array.isArray(node.attributes)) {
           for (const attr of node.attributes) {
             if (

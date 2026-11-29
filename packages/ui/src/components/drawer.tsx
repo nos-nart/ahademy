@@ -51,7 +51,7 @@ const DrawerContent = React.forwardRef<
 			<DrawerPrimitive.Popup
 				ref={ref}
 				className={cn(
-					"fixed z-50 flex flex-col bg-background outline-none border-2 border-border",
+					"fixed z-50 flex flex-col bg-background outline-none border-2 border-border elevate",
 					"transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
 					side === "bottom" &&
 						"inset-x-0 bottom-0 mt-24 h-auto max-h-[96%] rounded-t data-ending-style:translate-y-full data-starting-style:translate-y-full border-b-0",

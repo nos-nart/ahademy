@@ -52,6 +52,7 @@ import {
 	filterStemMathCommands,
 	getStemMathCommandById,
 	hasRenderableMath,
+	highlightCodeTokens,
 	isLikelyCurrencyDollar,
 	layoutChem2D,
 	parseStemMathTemplate,
@@ -2832,5 +2833,67 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 			<StemMarkdownRenderer markdown={rootLeafTreeMd} locale="en" />
 		)
 		expect(treeHtml).toContain("P(A)=0.6")
+	})
+
+	it("isolates raw chem-2d SMILES cache keys, survives malformed frontmatter, strips mixed-case MDC security attrs, highlights Python // as operator, and guards readOnly keymap commands", () => {
+		const malformedRawChemMd = "```chem-2d\nC=O\n```"
+		const validChemMd = '```chem-2d\n{"smiles":"C=O","title":"Formaldehyde"}\n```'
+		const malformedHtml = renderToStaticMarkup(
+			<StemMarkdownRenderer markdown={malformedRawChemMd} locale="en" />
+		)
+		const validChemHtml = renderToStaticMarkup(
+			<StemMarkdownRenderer markdown={validChemMd} locale="en" />
+		)
+		expect(malformedHtml).toContain('data-stem-block="invalid"')
+		expect(validChemHtml).toContain('data-stem-block="chem-2d"')
+		expect(validChemHtml).toContain("Formaldehyde")
+
+		const brokenFrontmatterMd = "---\n: invalid: [\n---\n\nSafe body paragraph"
+		const frontmatterHtml = renderToStaticMarkup(
+			<ComarkMarkdownRenderer markdown={brokenFrontmatterMd} locale="en" />
+		)
+		expect(frontmatterHtml).toContain("Safe body paragraph")
+
+		const unsafeAttrsMd =
+			'![diagram](https://cdn.ahademy.vn/img.png){ReferrerPolicy="unsafe-url" Download="x.exe"}\n\n[link](https://example.com){Target="_top" Rel="opener"}'
+		const sanitizedHtml = renderToStaticMarkup(
+			<ComarkMarkdownRenderer markdown={unsafeAttrsMd} locale="en" />
+		)
+		expect(sanitizedHtml).toContain('referrerpolicy="no-referrer"')
+		expect(sanitizedHtml).not.toContain("unsafe-url")
+		expect(sanitizedHtml).not.toContain("download=")
+		expect(sanitizedHtml).not.toContain('target="_top"')
+		expect(sanitizedHtml).toContain('rel="noopener noreferrer"')
+		expect(sanitizedHtml).not.toContain('rel="opener"')
+
+		const pyTokens = highlightCodeTokens("python", "q = 7 // 2 # floor")
+		expect(pyTokens.some((tok) => tok.text === "//" && tok.kind === "op")).toBe(
+			true
+		)
+		expect(
+			pyTokens.some((tok) => tok.text === "# floor" && tok.kind === "cmt")
+		).toBe(true)
+
+		const readOnlyHost = document.createElement("div")
+		document.body.appendChild(readOnlyHost)
+		const readOnlyView = new EditorView({
+			state: EditorState.create({
+				doc: "hello",
+				selection: EditorSelection.range(0, 5),
+				extensions: [
+					EditorState.readOnly.of(true),
+					keymap.of([...stemMarkdownKeymap()])
+				]
+			}),
+			parent: readOnlyHost
+		})
+		try {
+			const boldBinding = stemMarkdownKeymap().find((b) => b.key === "Mod-b")
+			expect(boldBinding?.run?.(readOnlyView)).toBe(false)
+			expect(readOnlyView.state.doc.toString()).toBe("hello")
+		} finally {
+			readOnlyView.destroy()
+			readOnlyHost.remove()
+		}
 	})
 })

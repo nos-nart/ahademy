@@ -5,6 +5,52 @@ const catchMethods = new Set(["catch", "catchTag", "catchTags", "catchReason", "
 const message =
   "Do not silently swallow Effect errors with Effect.void or Effect.unit. Recover meaningfully, transform the error, or let it propagate.";
 
+const ignoreMessage =
+  "Do not use Effect.ignore outside acquireRelease, ensuring, or addFinalizer cleanup hooks. Handle or propagate errors explicitly with Effect.result or Effect.match.";
+
+const fileReaderMessage =
+  "Do not construct new FileReader() directly. Use readFileDataUrlEffect / readFileTextEffect / readFileBytesEffect from apps/web/src/shared/file-import.ts.";
+
+const ALLOWED_IGNORE_FINALIZER_CALLS = new Set([
+  "acquireRelease",
+  "ensuring",
+  "addFinalizer",
+]);
+
+const isInsideAllowedFinalizer = (node: unknown): boolean => {
+  let cursor = isNode(node) ? node.parent : undefined;
+  while (isNode(cursor)) {
+    if (cursor.type === "CallExpression") {
+      const callee = cursor["callee"];
+      if (isNode(callee)) {
+        if (
+          callee.type === "Identifier" &&
+          typeof callee["name"] === "string" &&
+          ALLOWED_IGNORE_FINALIZER_CALLS.has(callee["name"])
+        ) {
+          return true;
+        }
+        if (
+          callee.type === "MemberExpression" &&
+          isNode(callee["property"]) &&
+          callee["property"].type === "Identifier" &&
+          typeof callee["property"]["name"] === "string" &&
+          ALLOWED_IGNORE_FINALIZER_CALLS.has(callee["property"]["name"])
+        ) {
+          return true;
+        }
+      }
+    }
+    cursor = cursor.parent;
+  }
+  return false;
+};
+
+const isTestFilename = (filename: string): boolean =>
+  filename.includes("/test/") ||
+  filename.endsWith(".test.ts") ||
+  filename.endsWith(".test.tsx");
+
 const nodeArray = ({ value }: { value: unknown }) =>
   Array.isArray(value) ? value.filter(isNode) : [];
 
@@ -61,7 +107,40 @@ const rule: Rule = {
     },
   },
   create(context) {
+    const filename = (context.filename ?? "").replaceAll("\\", "/");
+    const isTestFile = isTestFilename(filename);
+    const isFileImportHelper = filename.endsWith("/apps/web/src/shared/file-import.ts");
+
     return {
+      NewExpression(node) {
+        if (isTestFile || isFileImportHelper) {
+          return;
+        }
+        if (node.callee.type === "Identifier" && node.callee.name === "FileReader") {
+          context.report({
+            node,
+            message: fileReaderMessage,
+          });
+        }
+      },
+      MemberExpression(node) {
+        if (isTestFile) {
+          return;
+        }
+        if (
+          node.computed !== true &&
+          node.object.type === "Identifier" &&
+          node.object.name === "Effect" &&
+          node.property.type === "Identifier" &&
+          node.property.name === "ignore" &&
+          !isInsideAllowedFinalizer(node)
+        ) {
+          context.report({
+            node,
+            message: ignoreMessage,
+          });
+        }
+      },
       CallExpression(node) {
         if (
           !isEffectMember({

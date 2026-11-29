@@ -14,6 +14,9 @@ const getStorageIdentifierName = (node: unknown) =>
     ? node.name
     : undefined;
 
+const isIdbKeyvalSource = (source: unknown): boolean =>
+  typeof source === "string" && (source === "idb-keyval" || source.startsWith("idb-keyval/"));
+
 const messageFor = ({ name }: { name: string }) =>
   `Do not use ${name} directly. Route app storage through StorageService (apps/web/src/shared/storage-service-live.ts) or BYOK storage through apps/web/src/shared/byok-storage.ts instead.`;
 
@@ -48,6 +51,30 @@ const rule: Rule = {
     }
 
     return {
+      ImportDeclaration(node) {
+        if (isIdbKeyvalSource(node.source.value)) {
+          context.report({
+            node,
+            message: messageFor({ name: "idb-keyval" }),
+          });
+        }
+      },
+      ExportNamedDeclaration(node) {
+        if (isIdbKeyvalSource(node.source?.value)) {
+          context.report({
+            node,
+            message: messageFor({ name: "idb-keyval" }),
+          });
+        }
+      },
+      ExportAllDeclaration(node) {
+        if (isIdbKeyvalSource(node.source.value)) {
+          context.report({
+            node,
+            message: messageFor({ name: "idb-keyval" }),
+          });
+        }
+      },
       Identifier(node) {
         const storageName = getStorageIdentifierName(node);
 
