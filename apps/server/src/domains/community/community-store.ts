@@ -1,5 +1,6 @@
 import type { AuthUserActor } from "@ahademy/auth"
 import {
+	type CommunityAnalogyId,
 	type CommunityAnalogyNotFoundError,
 	type CommunityAnalogyRecord,
 	CommunityRpcs,
@@ -29,9 +30,14 @@ import {
 
 export interface CommunitySeedState {
 	readonly users?: ReadonlyArray<AuthUserActor> | undefined
+	readonly sharedUsersMap?: Map<UserId, AuthUserActor> | undefined
 	readonly threads?: ReadonlyArray<ForumThread> | undefined
+	readonly sharedThreadsMap?: Map<ThreadId, ForumThread> | undefined
 	readonly replies?: ReadonlyArray<ThreadReply> | undefined
 	readonly analogies?: ReadonlyArray<CommunityAnalogyRecord> | undefined
+	readonly sharedAnalogiesMap?:
+		| Map<CommunityAnalogyId, CommunityAnalogyRecord>
+		| undefined
 }
 
 export class CommunityStore extends Context.Service<

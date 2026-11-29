@@ -1,4 +1,3 @@
-export * from "./auth-config"
 export * from "./domains/admin/admin-store"
 export * from "./domains/admin/current-auth-actor"
 export * from "./domains/admin/curriculum-admin-layers"

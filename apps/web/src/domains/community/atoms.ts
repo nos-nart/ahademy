@@ -145,13 +145,6 @@ export const communityStateAtom = Atom.make<
 	Atom.withLabel("ahademy:community-state")
 )
 
-export const visibleCommunityThreadsAtom = Atom.make(
-	(get): AsyncResult.AsyncResult<ReadonlyArray<ThreadWithReplies>> =>
-		AsyncResult.map(get(communityStateAtom), (state) =>
-			state.threads.filter((item) => !item.thread.isHidden)
-		)
-).pipe(Atom.keepAlive, Atom.withLabel("ahademy:visible-community-threads"))
-
 export function useCommunityStateResult(): AsyncResult.AsyncResult<CommunityViewData> {
 	return useAtomValue(communityStateAtom)
 }
@@ -203,8 +196,7 @@ export function createCommunityThreadInAtoms(
 		...current,
 		threads: [newThread, ...current.threads]
 	}
-	saveCommunityStateToStorage(nextState)
-	registry.set(communityStateAtom, AsyncResult.success(nextState))
+	persistCommunityState(registry, nextState)
 	updateStudentLearningLoopAtom(registry, (loopState) =>
 		recordCommunityXpActivity(loopState, {
 			kind: "question_posted",
@@ -265,8 +257,7 @@ export function replyToCommunityThreadInAtoms(
 				: item
 		)
 	}
-	saveCommunityStateToStorage(nextState)
-	registry.set(communityStateAtom, AsyncResult.success(nextState))
+	persistCommunityState(registry, nextState)
 
 	updateStudentLearningLoopAtom(registry, (loopState) =>
 		recordCommunityXpActivity(loopState, {
@@ -322,8 +313,7 @@ export function submitCommunityAnalogyInAtoms(
 		...current,
 		communityAnalogies: [record, ...current.communityAnalogies]
 	}
-	saveCommunityStateToStorage(nextState)
-	registry.set(communityStateAtom, AsyncResult.success(nextState))
+	persistCommunityState(registry, nextState)
 	return record
 }
 
@@ -366,8 +356,7 @@ export function castCommunityHelpfulVoteInAtoms(
 				)
 			}))
 		}
-		saveCommunityStateToStorage(nextState)
-		registry.set(communityStateAtom, AsyncResult.success(nextState))
+		persistCommunityState(registry, nextState)
 		updateStudentLearningLoopAtom(registry, (loopState) =>
 			recordCommunityXpActivity(loopState, {
 				kind: "helpful_vote_received",
@@ -387,8 +376,7 @@ export function castCommunityHelpfulVoteInAtoms(
 				[targetId]: (prevCounts[targetId] ?? 0) + 1
 			}
 		}
-		saveCommunityStateToStorage(nextState)
-		registry.set(communityStateAtom, AsyncResult.success(nextState))
+		persistCommunityState(registry, nextState)
 		return
 	}
 
@@ -401,8 +389,7 @@ export function castCommunityHelpfulVoteInAtoms(
 				: analogy
 		)
 	}
-	saveCommunityStateToStorage(nextState)
-	registry.set(communityStateAtom, AsyncResult.success(nextState))
+	persistCommunityState(registry, nextState)
 	updateStudentLearningLoopAtom(registry, (loopState) =>
 		recordCommunityXpActivity(loopState, {
 			kind: "analogy_upvote_received",
@@ -477,6 +464,10 @@ export function submitLessonFeedbackInAtoms(
 	}
 	const toggledFromHelpfulFeedback =
 		!input.isHelpful && prevFeedback.userVote === "helpful"
+	const toggledFromUnhelpfulFeedback =
+		input.isHelpful && prevFeedback.userVote === "unhelpful"
+	const repeatedUnhelpfulFeedback =
+		!input.isHelpful && prevFeedback.userVote === "unhelpful"
 	const prevHelpfulCounts = current.lessonHelpfulCountsById ?? {}
 	const prevHelpfulForConcept = prevHelpfulCounts[input.conceptId] ?? 0
 	const nextHelpfulCount = input.isHelpful
@@ -485,8 +476,12 @@ export function submitLessonFeedbackInAtoms(
 			? Math.max(0, prevFeedback.helpfulCount - 1)
 			: prevFeedback.helpfulCount
 	const nextUnhelpfulCount = input.isHelpful
-		? prevFeedback.unhelpfulCount
-		: prevFeedback.unhelpfulCount + 1
+		? toggledFromUnhelpfulFeedback
+			? Math.max(0, prevFeedback.unhelpfulCount - 1)
+			: prevFeedback.unhelpfulCount
+		: repeatedUnhelpfulFeedback
+			? prevFeedback.unhelpfulCount
+			: prevFeedback.unhelpfulCount + 1
 	const nextVotedHelpfulKeys = input.isHelpful
 		? [...existingVotes, helpfulVoteKey]
 		: toggledFromHelpfulFeedback
@@ -544,8 +539,7 @@ export function endorseCommunityReplyAsTeacherInAtoms(
 		...current,
 		endorsedReplyIds: [...existingEndorsed, replyId]
 	}
-	saveCommunityStateToStorage(nextState)
-	registry.set(communityStateAtom, AsyncResult.success(nextState))
+	persistCommunityState(registry, nextState)
 	updateStudentLearningLoopAtom(registry, (loopState) =>
 		recordCommunityXpActivity(loopState, {
 			kind: "teacher_endorsement_received",

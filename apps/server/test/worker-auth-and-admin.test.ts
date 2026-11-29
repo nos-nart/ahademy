@@ -4,7 +4,7 @@ import {
 	makeTestMailServiceLayer
 } from "@ahademy/auth"
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
-import { ExamId, QuestionId, UserId } from "@ahademy/domain"
+import { type AhademyRpcTag, ExamId, QuestionId, UserId } from "@ahademy/domain"
 import { describe, expect, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import {
@@ -539,6 +539,496 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 					"s1=a; Path=/; HttpOnly",
 					"s2=b; Path=/; HttpOnly"
 				])
+			})
+	)
+
+	it.effect(
+		"enforces exhaustive auth policy across all 42 RPCs and shares ban/hide moderation between AdminStore and CommunityStore",
+		() =>
+			Effect.gen(function*() {
+				const samplePack = HIGH_SCHOOL_SEED_PACKS[0]!
+				const sampleExamId = ExamId.makeUnsafe("policy-exam-1")
+				const sampleExam = {
+					examId: sampleExamId,
+					title: "Đề kiểm tra 42 RPC",
+					stage: "high_school" as const,
+					gradeOrTrack: "12",
+					subject: "math" as const,
+					durationSeconds: 900,
+					version: 1,
+					questions: [
+						{
+							_tag: "MultipleChoiceQuestion" as const,
+							questionId: QuestionId.makeUnsafe("q-policy-1"),
+							promptMarkdown: "Câu 1: $1+1=$ ?",
+							options: ["$2$", "$3$", "$4$", "$5$"],
+							correctOptionIndex: 0,
+							explanationMarkdown: "$1+1=2$."
+						}
+					]
+				}
+				const sampleUserId = "student-matrix-1"
+				const sampleAdminId = "admin-matrix-1"
+				const sampleScheduleEntry = {
+					_tag: "OneOffEntry" as const,
+					entryId: "entry-policy-1",
+					title: "Tự học Toán",
+					category: "study_block" as const,
+					startMinute: 480,
+					endMinute: 540,
+					date: "2026-11-23",
+					updatedAtEpochMs: 1_700_000_000_000
+				}
+				const sampleScheduleOverride = {
+					_tag: "CancelledOccurrence" as const,
+					overrideId: "ovr-policy-1",
+					entryId: "entry-policy-1",
+					occurrenceDate: "2026-11-23",
+					updatedAtEpochMs: 1_700_000_000_000
+				}
+
+				const RPC_AUTH_POLICY: Record<
+					AhademyRpcTag,
+					{
+						readonly access: "public" | "user" | "admin"
+						readonly payload: Record<string, unknown>
+					}
+				> = {
+					ListConcepts: { access: "public", payload: {} },
+					ListConceptPacks: { access: "public", payload: {} },
+					GetConceptPack: {
+						access: "public",
+						payload: { conceptId: samplePack.conceptId }
+					},
+					SearchConcepts: { access: "public", payload: { query: "toan" } },
+					ListMockExams: { access: "public", payload: {} },
+					StartExamAttempt: {
+						access: "user",
+						payload: {
+							userId: sampleUserId,
+							examId: sampleExamId,
+							startedAtEpochMs: 1_700_000_000_000
+						}
+					},
+					SaveExamCheckpoint: {
+						access: "user",
+						payload: { attemptId: "att-1", answers: [] }
+					},
+					SubmitExamAttempt: {
+						access: "user",
+						payload: {
+							attemptId: "att-1",
+							submittedAtEpochMs: 1_700_000_000_000,
+							answers: []
+						}
+					},
+					GetExamAttemptReview: {
+						access: "user",
+						payload: { attemptId: "att-1" }
+					},
+					GetStudentProgressSummary: {
+						access: "user",
+						payload: { userId: sampleUserId }
+					},
+					ListConceptMastery: {
+						access: "user",
+						payload: { userId: sampleUserId }
+					},
+					GetLeaderboard: {
+						access: "public",
+						payload: { examId: sampleExamId }
+					},
+					ListStudioCustomFlashcards: {
+						access: "user",
+						payload: { userId: sampleUserId }
+					},
+					UpsertStudioCustomFlashcard: {
+						access: "user",
+						payload: {
+							cardId: "card-1",
+							userId: sampleUserId,
+							conceptId: samplePack.conceptId,
+							category: "concept",
+							frontMarkdown: "Mặt trước",
+							backMarkdown: "Mặt sau",
+							createdAtEpochMs: 1_700_000_000_000
+						}
+					},
+					DeleteStudioCustomFlashcard: {
+						access: "user",
+						payload: { userId: sampleUserId, cardId: "card-1" }
+					},
+					RecordStudioQuizAttempt: {
+						access: "user",
+						payload: {
+							attemptId: "quiz-att-1",
+							userId: sampleUserId,
+							conceptId: samplePack.conceptId,
+							score: 1,
+							totalQuestions: 1,
+							completedAtEpochMs: 1_700_000_000_000
+						}
+					},
+					ListStudioQuizAttempts: {
+						access: "user",
+						payload: { userId: sampleUserId }
+					},
+					ListThreads: { access: "public", payload: {} },
+					CreateThread: {
+						access: "user",
+						payload: {
+							authorId: sampleUserId,
+							category: "general",
+							title: "Tiêu đề kiểm tra",
+							bodyMarkdown: "Nội dung kiểm tra.",
+							createdAtEpochMs: 1_700_000_000_000
+						}
+					},
+					ReplyToThread: {
+						access: "user",
+						payload: {
+							threadId: "thread-missing",
+							authorId: sampleUserId,
+							analogyMarkdown: "Ví dụ",
+							backwardHintMarkdown: "Gợi ý",
+							createdAtEpochMs: 1_700_000_000_000
+						}
+					},
+					ListCommunityAnalogies: {
+						access: "public",
+						payload: { conceptId: samplePack.conceptId }
+					},
+					SubmitCommunityAnalogy: {
+						access: "user",
+						payload: {
+							conceptId: samplePack.conceptId,
+							authorId: sampleUserId,
+							title: "Ví dụ",
+							bodyMarkdown: "Giải thích",
+							createdAtEpochMs: 1_700_000_000_000
+						}
+					},
+					CastHelpfulVote: {
+						access: "user",
+						payload: {
+							voterId: sampleUserId,
+							targetType: "thread_reply",
+							targetId: "reply-missing"
+						}
+					},
+					GetTopExplainersLeaderboard: { access: "public", payload: {} },
+					SubmitLessonFeedback: {
+						access: "user",
+						payload: { conceptId: samplePack.conceptId, isHelpful: true }
+					},
+					GetLessonFeedbackSummary: {
+						access: "public",
+						payload: { conceptId: samplePack.conceptId }
+					},
+					UpsertConceptPack: {
+						access: "admin",
+						payload: { actorUserId: sampleAdminId, pack: samplePack }
+					},
+					DeleteConceptPack: {
+						access: "admin",
+						payload: {
+							actorUserId: sampleAdminId,
+							conceptId: samplePack.conceptId
+						}
+					},
+					UpsertMockExam: {
+						access: "admin",
+						payload: { actorUserId: sampleAdminId, exam: sampleExam }
+					},
+					UpdateCommunityPost: {
+						access: "admin",
+						payload: {
+							actorUserId: sampleAdminId,
+							threadId: "thread-1",
+							title: "T",
+							bodyMarkdown: "B",
+							isHidden: false
+						}
+					},
+					BanUserAccount: {
+						access: "admin",
+						payload: {
+							actorUserId: sampleAdminId,
+							targetUserId: sampleUserId,
+							banReason: "Vi phạm",
+							hideUserContributions: false
+						}
+					},
+					UnbanUserAccount: {
+						access: "admin",
+						payload: { actorUserId: sampleAdminId, targetUserId: sampleUserId }
+					},
+					RequestTeacherVerification: {
+						access: "user",
+						payload: {
+							userId: sampleUserId,
+							displayName: "Thầy A",
+							email: "a@edu.vn",
+							schoolName: "THPT A",
+							focusSubjects: ["math"],
+							credentialNote: "GV-1",
+							submittedAtEpochMs: 1_700_000_000_000
+						}
+					},
+					ReviewTeacherVerification: {
+						access: "admin",
+						payload: {
+							actorUserId: sampleAdminId,
+							targetUserId: sampleUserId,
+							decision: "verified",
+							reviewedAtEpochMs: 1_700_000_000_000
+						}
+					},
+					ListTeacherVerificationRequests: {
+						access: "admin",
+						payload: { actorUserId: sampleAdminId }
+					},
+					GetStudentSchedule: {
+						access: "user",
+						payload: { userId: sampleUserId }
+					},
+					UpsertScheduleEntry: {
+						access: "user",
+						payload: { userId: sampleUserId, entry: sampleScheduleEntry }
+					},
+					DeleteScheduleEntry: {
+						access: "user",
+						payload: { userId: sampleUserId, entryId: "entry-policy-1" }
+					},
+					UpsertScheduleOverride: {
+						access: "user",
+						payload: { userId: sampleUserId, override: sampleScheduleOverride }
+					},
+					DeleteScheduleOverride: {
+						access: "user",
+						payload: { userId: sampleUserId, overrideId: "ovr-policy-1" }
+					},
+					SyncGuestSchedule: {
+						access: "user",
+						payload: { userId: sampleUserId, entries: [], overrides: [] }
+					},
+					ReplaceStudentSchedule: {
+						access: "user",
+						payload: { userId: sampleUserId, entries: [], overrides: [] }
+					}
+				}
+
+				const policyEntries = Object.entries(RPC_AUTH_POLICY) as ReadonlyArray<
+					readonly [
+						AhademyRpcTag,
+						{
+							readonly access: "public" | "user" | "admin"
+							readonly payload: Record<string, unknown>
+						}
+					]
+				>
+				expect(policyEntries).toHaveLength(42)
+
+				const studentActor: AuthUserActor = {
+					id: UserId.make(sampleUserId),
+					email: "student@ahademy.vn",
+					role: "user",
+					banned: false
+				}
+				const peerActor: AuthUserActor = {
+					id: UserId.make("student-peer-1"),
+					email: "peer@ahademy.vn",
+					role: "user",
+					banned: false
+				}
+				const bannedActor: AuthUserActor = {
+					id: UserId.make("banned-user-1"),
+					email: "banned@ahademy.vn",
+					role: "user",
+					banned: true,
+					banReason: "Tài khoản vi phạm quy định"
+				}
+				const adminActor: AuthUserActor = {
+					id: UserId.make(sampleAdminId),
+					email: "admin@ahademy.vn",
+					role: "admin",
+					banned: false
+				}
+
+				const worker = makeAhademyWorkerHandler({
+					resolveSessionActor: (headers) => {
+						const cookie = headers.get("cookie") ?? ""
+						if (cookie.includes("session=admin")) {
+							return Effect.succeed(Option.some(adminActor))
+						}
+						if (cookie.includes("session=student")) {
+							return Effect.succeed(Option.some(studentActor))
+						}
+						if (cookie.includes("session=peer")) {
+							return Effect.succeed(Option.some(peerActor))
+						}
+						if (cookie.includes("session=banned")) {
+							return Effect.succeed(Option.some(bannedActor))
+						}
+						return Effect.succeed(Option.none())
+					}
+				})
+
+				yield* Effect.gen(function*() {
+					for (const [tag, entry] of policyEntries) {
+						const guestRes = yield* Effect.promise(() =>
+							worker.fetch(
+								makeRpcRequest(`guest-${tag}`, tag, entry.payload)
+							)
+						)
+						const guestText = yield* Effect.promise(() => guestRes.text())
+						if (entry.access === "admin") {
+							expect(guestText).toContain("ForbiddenAdminError")
+							const studentRes = yield* Effect.promise(() =>
+								worker.fetch(
+									makeRpcRequest(
+										`student-${tag}`,
+										tag,
+										entry.payload,
+										"session=student"
+									)
+								)
+							)
+							expect(yield* Effect.promise(() => studentRes.text())).toContain(
+								"ForbiddenAdminError"
+							)
+						} else if (entry.access === "user") {
+							expect(guestText).toContain("UnauthorizedError")
+							const bannedRes = yield* Effect.promise(() =>
+								worker.fetch(
+									makeRpcRequest(
+										`banned-${tag}`,
+										tag,
+										entry.payload,
+										"session=banned"
+									)
+								)
+							)
+							expect(yield* Effect.promise(() => bannedRes.text())).toContain(
+								"UserBannedError"
+							)
+						} else {
+							expect(guestText).not.toContain("UnauthorizedError")
+							expect(guestText).not.toContain("ForbiddenAdminError")
+							expect(guestText).not.toContain("UserBannedError")
+						}
+					}
+
+					// Shared AdminStore <-> CommunityStore ban & hide propagation
+					const createStudentThread = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"ban-thread-1",
+								"CreateThread",
+								{
+									authorId: sampleUserId,
+									category: "general",
+									title: "Bài viết trước khi bị khóa",
+									bodyMarkdown: "Nội dung bình thường.",
+									createdAtEpochMs: 1_700_000_000_000
+								},
+								"session=student"
+							)
+						)
+					)
+					expect(
+						yield* Effect.promise(() => createStudentThread.text())
+					).toContain("Bài viết trước khi bị khóa")
+
+					const peerThreadRes = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"peer-thread-1",
+								"CreateThread",
+								{
+									authorId: "student-peer-1",
+									category: "general",
+									title: "Chủ đề của bạn cùng lớp",
+									bodyMarkdown: "Câu hỏi chung.",
+									createdAtEpochMs: 1_700_000_000_100
+								},
+								"session=peer"
+							)
+						)
+					)
+					const peerThreadMatch = /"threadId":"([^"]+)"/.exec(
+						yield* Effect.promise(() => peerThreadRes.text())
+					)
+					const peerThreadId = peerThreadMatch?.[1] ?? ""
+					expect(peerThreadId.length).toBeGreaterThan(0)
+
+					const replyByTarget = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"ban-reply-1",
+								"ReplyToThread",
+								{
+									threadId: peerThreadId,
+									authorId: sampleUserId,
+									analogyMarkdown: "Phản hồi của người sắp bị khóa.",
+									backwardHintMarkdown: "Gợi ý bước 1.",
+									createdAtEpochMs: 1_700_000_000_200
+								},
+								"session=student"
+							)
+						)
+					)
+					expect(yield* Effect.promise(() => replyByTarget.text())).toContain(
+						"Phản hồi của người sắp bị khóa."
+					)
+
+					const banRes = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"admin-ban-target",
+								"BanUserAccount",
+								{
+									actorUserId: sampleAdminId,
+									targetUserId: sampleUserId,
+									banReason: "Đăng spam nhiều lần",
+									hideUserContributions: true
+								},
+								"session=admin"
+							)
+						)
+					)
+					const banText = yield* Effect.promise(() => banRes.text())
+					expect(banText).toContain('"banned":true')
+					expect(banText).toContain('"hiddenPostCount":1')
+
+					const postBanCreate = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"post-ban-thread",
+								"CreateThread",
+								{
+									authorId: sampleUserId,
+									category: "general",
+									title: "Thử đăng sau khi bị khóa",
+									bodyMarkdown: "Phải bị chặn.",
+									createdAtEpochMs: 1_700_000_000_300
+								},
+								"session=student"
+							)
+						)
+					)
+					expect(yield* Effect.promise(() => postBanCreate.text())).toContain(
+						"UserBannedError"
+					)
+
+					const threadsAfterBan = yield* Effect.promise(() =>
+						worker.fetch(makeRpcRequest("threads-after-ban", "ListThreads", {}))
+					)
+					const listText = yield* Effect.promise(() => threadsAfterBan.text())
+					expect(listText).not.toContain("Bài viết trước khi bị khóa")
+					expect(listText).toContain("Chủ đề của bạn cùng lớp")
+					expect(listText).not.toContain("Phản hồi của người sắp bị khóa.")
+				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
 			})
 	)
 })

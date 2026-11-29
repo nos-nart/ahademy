@@ -85,6 +85,10 @@ export function CommunityForum({
 	onReplyToThread
 }: CommunityForumProps) {
 	const { locale, t } = useI18n()
+	const approvedAnalogies = useMemo(
+		() => communityAnalogies.filter((analogy) => analogy.status === "approved"),
+		[communityAnalogies]
+	)
 	const mentionItems = useMemo(
 		() => [
 			...topExplainers.map((entry) => ({
@@ -94,7 +98,7 @@ export function CommunityForum({
 				badge: `#${entry.rank}`,
 				keywords: [entry.userId, `rank ${entry.rank}`]
 			})),
-			...communityAnalogies.slice(0, 8).map((analogy) => ({
+			...approvedAnalogies.slice(0, 8).map((analogy) => ({
 				id: `analogy-${analogy.analogyId}`,
 				label: analogy.title,
 				insertText: `**${analogy.title}**`,
@@ -102,7 +106,7 @@ export function CommunityForum({
 				keywords: [analogy.conceptId, analogy.title]
 			}))
 		],
-		[topExplainers, communityAnalogies]
+		[topExplainers, approvedAnalogies]
 	)
 	const activeProfile =
 		currentUserProfile ??
@@ -302,7 +306,7 @@ export function CommunityForum({
 				<h2 className="font-serif text-xl font-bold tracking-tight text-foreground">
 					{t.community.analogiesHeading}
 				</h2>
-				{communityAnalogies.length === 0 ? (
+				{approvedAnalogies.length === 0 ? (
 					<Empty
 						data-slot="community-analogies-empty"
 						title={t.community.analogiesEmptyTitle}
@@ -310,7 +314,7 @@ export function CommunityForum({
 					/>
 				) : (
 					<div className="grid gap-3 md:grid-cols-2">
-						{communityAnalogies.map((analogy) => (
+						{approvedAnalogies.map((analogy) => (
 							<Card key={analogy.analogyId} size="sm">
 								<CardHeader className="flex flex-row items-center justify-between gap-2">
 									<div>

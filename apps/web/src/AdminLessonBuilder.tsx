@@ -410,12 +410,16 @@ export function AdminLessonBuilder({
 			problemTypes.map((pt) => pt.typeId),
 			/-type-(\d+)$/
 		)
+		const nextTypeId = `${draftPack.topicSlug}-type-${String(nextIdx)}`
 		const newPt: ProblemType = {
-			typeId: `${draftPack.topicSlug}-type-${String(nextIdx)}`,
+			typeId: nextTypeId,
 			title: `Dạng ${String(nextIdx)}: Dạng bài toán mới`,
 			recognitionSignals: "Dấu hiệu nhận biết dạng bài trong đề thi...",
 			problemStatementMarkdown: "Đề bài ví dụ mẫu cho dạng bài này...",
-			methods: activeProblemType?.methods ?? [],
+			methods: (activeProblemType?.methods ?? []).map((method, idx) => ({
+				...method,
+				methodId: `${nextTypeId}-m${String(idx + 1)}`
+			})),
 			practiceExercises: []
 		}
 		const nextTypes = [...problemTypes, newPt]

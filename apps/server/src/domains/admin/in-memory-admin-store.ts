@@ -67,9 +67,10 @@ export const makeInMemoryAdminStoreLayer = (
 	seed: AdminSeedState = {}
 ): Layer.Layer<AdminStore> =>
 	Layer.sync(AdminStore, () => {
-		const usersById = new Map<UserId, AuthUserActor>(
-			(seed.users ?? []).map((user) => [user.id, user])
-		)
+		const usersById = seed.sharedUsersMap ?? new Map<UserId, AuthUserActor>()
+		for (const user of seed.users ?? []) {
+			usersById.set(user.id, user)
+		}
 		const packsById =
 			seed.sharedPacksMap ??
 			new Map<ConceptId, ConceptPack>(
@@ -94,6 +95,26 @@ export const makeInMemoryAdminStoreLayer = (
 			TeacherVerificationRequestRecord
 		>()
 
+		const persistConceptPack = (pack: ConceptPack) =>
+			Effect.gen(function*() {
+				if (seed.r2Reader !== undefined) {
+					const r2Key = yield* seed.r2Reader.writeConceptPack(pack)
+					if (seed.indexRepo !== undefined) {
+						yield* seed.indexRepo.upsertConceptIndexRow(
+							toConceptIndexRowPayload(pack, r2Key)
+						)
+					}
+				} else if (seed.indexRepo !== undefined) {
+					yield* seed.indexRepo.upsertConceptIndexRow(
+						toConceptIndexRowPayload(
+							pack,
+							r2KeyForConceptPack(pack.conceptId, pack.version)
+						)
+					)
+				}
+				packsById.set(pack.conceptId, pack)
+			})
+
 		const verifyAdmin = (actorUserId: UserId) =>
 			Effect.gen(function*() {
 				const currentActor = yield* CurrentAuthActor
@@ -112,22 +133,7 @@ export const makeInMemoryAdminStoreLayer = (
 			) {
 				yield* verifyAdmin(actorUserId)
 				yield* validateConceptPackDeep(pack)
-				if (seed.r2Reader !== undefined) {
-					const r2Key = yield* seed.r2Reader.writeConceptPack(pack)
-					if (seed.indexRepo !== undefined) {
-						yield* seed.indexRepo.upsertConceptIndexRow(
-							toConceptIndexRowPayload(pack, r2Key)
-						)
-					}
-				} else if (seed.indexRepo !== undefined) {
-					yield* seed.indexRepo.upsertConceptIndexRow(
-						toConceptIndexRowPayload(
-							pack,
-							r2KeyForConceptPack(pack.conceptId, pack.version)
-						)
-					)
-				}
-				packsById.set(pack.conceptId, pack)
+				yield* persistConceptPack(pack)
 				return toConceptSummary(pack)
 			}),
 			deleteConceptPack: Effect.fn("AdminStore.deleteConceptPack")(function*(
@@ -139,22 +145,7 @@ export const makeInMemoryAdminStoreLayer = (
 					(item) => item.conceptId === conceptId
 				)
 				if (seedPack !== undefined) {
-					if (seed.r2Reader !== undefined) {
-						const r2Key = yield* seed.r2Reader.writeConceptPack(seedPack)
-						if (seed.indexRepo !== undefined) {
-							yield* seed.indexRepo.upsertConceptIndexRow(
-								toConceptIndexRowPayload(seedPack, r2Key)
-							)
-						}
-					} else if (seed.indexRepo !== undefined) {
-						yield* seed.indexRepo.upsertConceptIndexRow(
-							toConceptIndexRowPayload(
-								seedPack,
-								r2KeyForConceptPack(seedPack.conceptId, seedPack.version)
-							)
-						)
-					}
-					packsById.set(conceptId, seedPack)
+					yield* persistConceptPack(seedPack)
 					return {
 						conceptId,
 						deleted: true
@@ -233,26 +224,11 @@ export const makeInMemoryAdminStoreLayer = (
 						: {}),
 					promptPreview: question.promptMarkdown.slice(0, 180)
 				}))
-				if (seed.r2Reader !== undefined) {
-					const r2Key = yield* seed.r2Reader.writeExamPack(exam)
-					if (seed.indexRepo !== undefined) {
-						yield* seed.indexRepo.upsertExamIndexRow({
-							examId: exam.examId,
-							stage: exam.stage,
-							gradeOrTrack: exam.gradeOrTrack,
-							subject: exam.subject,
-							examCategory: "mock_exam",
-							title: exam.title,
-							durationSeconds: exam.durationSeconds,
-							r2Key,
-							version: exam.version
-						})
-						yield* seed.indexRepo.syncExamQuestionsForExam(
-							exam.examId,
-							questionIndexRows
-						)
-					}
-				} else if (seed.indexRepo !== undefined) {
+				const r2Key =
+					seed.r2Reader !== undefined
+						? yield* seed.r2Reader.writeExamPack(exam)
+						: r2KeyForExamPack(exam.examId, exam.version)
+				if (seed.indexRepo !== undefined) {
 					yield* seed.indexRepo.upsertExamIndexRow({
 						examId: exam.examId,
 						stage: exam.stage,
@@ -261,7 +237,7 @@ export const makeInMemoryAdminStoreLayer = (
 						examCategory: "mock_exam",
 						title: exam.title,
 						durationSeconds: exam.durationSeconds,
-						r2Key: r2KeyForExamPack(exam.examId, exam.version),
+						r2Key,
 						version: exam.version
 					})
 					yield* seed.indexRepo.syncExamQuestionsForExam(
@@ -286,14 +262,26 @@ export const makeInMemoryAdminStoreLayer = (
 					yield* verifyAdmin(input.actorUserId)
 					yield* validateMarkdownStemBlocks(input.bodyMarkdown)
 					const existing = postsById.get(input.threadId)
+					const existingShared = seed.sharedThreadsMap?.get(input.threadId)
 					const updated: CommunityPostRecord = {
 						threadId: input.threadId,
-						authorId: existing?.authorId ?? input.actorUserId,
+						authorId:
+							existing?.authorId ??
+							existingShared?.authorId ??
+							input.actorUserId,
 						title: input.title,
 						bodyMarkdown: input.bodyMarkdown,
 						isHidden: input.isHidden
 					}
 					postsById.set(input.threadId, updated)
+					if (existingShared !== undefined && seed.sharedThreadsMap !== undefined) {
+						seed.sharedThreadsMap.set(input.threadId, {
+							...existingShared,
+							title: input.title,
+							bodyMarkdown: input.bodyMarkdown,
+							isHidden: input.isHidden
+						})
+					}
 					return updated
 				}
 			),
@@ -309,12 +297,33 @@ export const makeInMemoryAdminStoreLayer = (
 					banned: true,
 					banReason: input.banReason
 				})
-				let hiddenPostCount = 0
+				const hiddenThreadIds = new Set<ThreadId>()
 				if (input.hideUserContributions) {
 					for (const [id, post] of postsById.entries()) {
 						if (post.authorId === input.targetUserId && !post.isHidden) {
 							postsById.set(id, { ...post, isHidden: true })
-							hiddenPostCount += 1
+							hiddenThreadIds.add(id)
+						}
+					}
+					if (seed.sharedThreadsMap !== undefined) {
+						for (const [id, thread] of seed.sharedThreadsMap.entries()) {
+							if (thread.authorId === input.targetUserId && !thread.isHidden) {
+								seed.sharedThreadsMap.set(id, { ...thread, isHidden: true })
+								hiddenThreadIds.add(id)
+							}
+						}
+					}
+					if (seed.sharedAnalogiesMap !== undefined) {
+						for (const [id, analogy] of seed.sharedAnalogiesMap.entries()) {
+							if (
+								analogy.authorId === input.targetUserId &&
+								analogy.status !== "hidden"
+							) {
+								seed.sharedAnalogiesMap.set(id, {
+									...analogy,
+									status: "hidden"
+								})
+							}
 						}
 					}
 				}
@@ -322,7 +331,7 @@ export const makeInMemoryAdminStoreLayer = (
 					userId: input.targetUserId,
 					banned: true,
 					banReason: input.banReason,
-					hiddenPostCount
+					hiddenPostCount: hiddenThreadIds.size
 				}
 			}),
 			unbanUserAccount: Effect.fn("AdminStore.unbanUserAccount")(function*(

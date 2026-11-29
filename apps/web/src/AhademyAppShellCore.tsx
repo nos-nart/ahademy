@@ -75,7 +75,10 @@ import type {
 import { savePublishedExamToStorage } from "./domains/exam/atoms"
 import type { AuthLoginScreen as AuthLoginScreenComponent } from "./domains/identity/AuthLoginScreen"
 import type { OnboardingStepperDialog as OnboardingStepperDialogComponent } from "./domains/identity/OnboardingWizardScreen"
-import { sanitizeInternalRedirectPath } from "./domains/identity/redirect"
+import {
+	buildOnboardingRedirectPath,
+	sanitizePostAuthRedirectPath
+} from "./domains/identity/redirect"
 import type {
 	AhademyTheme,
 	UserSettingsScreen as UserSettingsScreenComponent
@@ -92,7 +95,10 @@ import {
 	useI18n
 } from "./i18n"
 import { getTodayLocalIsoDate } from "./shared/calendar-locale"
-import { storageServiceImplementation } from "./shared/storage-service-live"
+import {
+	registerUserSessionResetHook,
+	storageServiceImplementation
+} from "./shared/storage-service-live"
 import type { StudentProgressDashboard as StudentProgressDashboardComponent } from "./StudentProgressDashboard"
 import {
 	AhademyAtomRegistryProvider,
@@ -122,6 +128,7 @@ import {
 	saveLearningPreferencesInAtoms,
 	signInUserInAtoms,
 	signOutSessionWithServer,
+	studentProgressAtom,
 	submitCommunityAnalogyInAtoms,
 	syncOnboardingProfileToAuthServer,
 	toggleCommunityThreadHiddenInAtoms,
@@ -236,6 +243,7 @@ export interface AhademyAppShellProps {
 	readonly defaultSidebarOpen?: boolean | undefined
 	readonly loginRedirectTarget?: string | undefined
 	readonly adminGuardActor?: AdminGuardActor | undefined
+	readonly verifiedOnboardingAuth?: boolean | undefined
 	readonly atomRegistry?: AtomRegistry.AtomRegistry | undefined
 	readonly onNavigateTab?: ((tab: AhademyNavTab) => void) | undefined
 	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
@@ -286,6 +294,7 @@ interface ConceptCatalogHydrationQuery {
 	gradeOrTrack?: StudentGradeTrack
 	subject?: Subject
 	query?: string
+	includeUnpublished?: boolean
 }
 
 interface MutableAuthProfileSyncPayload {
@@ -359,6 +368,24 @@ const TAB_HREFS = {
 export { AhademyFooter }
 
 const activeStudioToolOverrideAtom = Atom.make<StudyStudioTab | null>(null)
+registerUserSessionResetHook((registry) => {
+	registry.set(activeStudioToolOverrideAtom, null)
+})
+
+const navigateAfterPostAuthRedirect = (
+	loginRedirectTarget: string | undefined,
+	selectTab: (tab: AhademyNavTab) => void,
+	onNavigateInternalPath?: ((path: string) => void) | undefined
+): void => {
+	if (
+		loginRedirectTarget !== undefined &&
+		onNavigateInternalPath !== undefined
+	) {
+		onNavigateInternalPath(sanitizePostAuthRedirectPath(loginRedirectTarget))
+		return
+	}
+	selectTab("learn")
+}
 
 const AHADEMY_THEME_STORAGE_KEY = "ahademy:ui-theme:v1"
 
@@ -472,6 +499,7 @@ function AhademyAppShellBody({
 	defaultSidebarOpen = true,
 	loginRedirectTarget,
 	adminGuardActor,
+	verifiedOnboardingAuth = false,
 	onNavigateTab,
 	onNavigateInternalPath,
 	onNavigateStudioTool,
@@ -493,6 +521,7 @@ function AhademyAppShellBody({
 	readonly defaultSidebarOpen?: boolean | undefined
 	readonly loginRedirectTarget?: string | undefined
 	readonly adminGuardActor?: AdminGuardActor | undefined
+	readonly verifiedOnboardingAuth?: boolean | undefined
 	readonly onNavigateTab?: ((tab: AhademyNavTab) => void) | undefined
 	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
 	readonly onNavigateStudioTool?: ((tool: StudyStudioTab) => void) | undefined
@@ -653,6 +682,11 @@ function AhademyAppShellBody({
 		return undefined
 	}, [theme])
 
+	const isGuestUser = isGuestAcademicProfile(activeProfile)
+	const isAdminActor =
+		adminGuardActor !== undefined
+			? evaluateAdminRouteGuard(adminGuardActor, locale).allowed
+			: !isGuestUser && activeProfile.accountRole === "admin"
 	const primarySearchSubject = searchCriteria.subjects[0]
 	const searchStage = searchCriteria.stage
 	const searchGradeOrTrack = searchCriteria.gradeOrTrack
@@ -679,6 +713,9 @@ function AhademyAppShellBody({
 		if (trimmedQuery.length > 0) {
 			catalogQuery.query = trimmedQuery
 		}
+		if (isAdminActor) {
+			catalogQuery.includeUnpublished = true
+		}
 		void hydrateConceptCatalogFromRpc(registry, undefined, catalogQuery)
 	}, [
 		registry,
@@ -688,7 +725,8 @@ function AhademyAppShellBody({
 		searchStage,
 		searchGradeOrTrack,
 		primarySearchSubject,
-		searchQuery
+		searchQuery,
+		isAdminActor
 	])
 
 	const viCatalogPacks = AsyncResult.getOrElse(
@@ -710,11 +748,6 @@ function AhademyAppShellBody({
 					enSeedPacks
 				)
 			: viCatalogPacks
-	const isGuestUser = isGuestAcademicProfile(activeProfile)
-	const isAdminActor =
-		adminGuardActor !== undefined
-			? adminGuardActor.role === "admin" && adminGuardActor.banned !== true
-			: !isGuestUser && activeProfile.accountRole === "admin"
 	const publishedSeedPacks = seedPacks.filter(
 		(pack) => pack.status === undefined || pack.status === "published"
 	)
@@ -766,8 +799,33 @@ function AhademyAppShellBody({
 		selectTab("admin")
 	}
 
-	const visibleCommunityThreads = communityState.threads.filter(
-		(item) => !item.thread.isHidden
+	const bannedUserIds = new Set(
+		communityState.moderationUsers
+			.filter((u) => u.isBanned)
+			.map((u) => u.userId)
+	)
+	const visibleCommunityThreads = communityState.threads
+		.filter(
+			(item) =>
+				!item.thread.isHidden && !bannedUserIds.has(item.thread.authorId)
+		)
+		.map((item) => {
+			const visibleReplies = item.replies.filter(
+				(reply) => !bannedUserIds.has(reply.authorId)
+			)
+			return visibleReplies.length === item.replies.length
+				? item
+				: {
+						thread: {
+							...item.thread,
+							replyCount: visibleReplies.length
+						},
+						replies: visibleReplies
+					}
+		})
+	const visibleCommunityAnalogies = communityState.communityAnalogies.filter(
+		(analogy) =>
+			analogy.status === "approved" && !bannedUserIds.has(analogy.authorId)
 	)
 	const visibleNavTabs = NAV_TABS.filter(
 		(tab) => tab !== "admin" || isAdminActor
@@ -775,7 +833,7 @@ function AhademyAppShellBody({
 
 	const adminSectionTitle =
 		adminSection === "lessons"
-			? "Soạn & Quản lý Bài học"
+			? t.admin.sidebarNavLessons
 			: adminSection === "exams"
 				? t.admin.sidebarNavExams
 				: adminSection === "storage"
@@ -828,25 +886,44 @@ function AhademyAppShellBody({
 	const guestOnboardingRedirectAtom = useMemo(
 		() =>
 			Atom.make((get) => {
-				if (activeTab !== "onboarding" || !isGuestUser) {
+				if (activeTab !== "onboarding" || !isGuestUser || verifiedOnboardingAuth) {
 					return
 				}
 				let disposed = false
 				get.addFinalizer(() => {
 					disposed = true
 				})
-				queueMicrotask(() => {
+				void hydrateAuthenticatedSessionOnceFromServer(registry).then(() => {
 					if (disposed) {
 						return
 					}
+					const latestProgress = AsyncResult.getOrElse(
+						registry.get(studentProgressAtom),
+						() => EMPTY_PROGRESS_VIEW_DATA
+					)
+					if (
+						latestProgress.profile !== undefined &&
+						!isGuestAcademicProfile(latestProgress.profile)
+					) {
+						return
+					}
+					const onboardingRedirect = buildOnboardingRedirectPath(loginRedirectTarget)
+					const loginPath = `/login?redirect=${encodeURIComponent(onboardingRedirect)}`
 					if (onNavigateInternalPath !== undefined) {
-						onNavigateInternalPath("/login?redirect=%2Fonboarding")
+						onNavigateInternalPath(loginPath)
 						return
 					}
 					setActiveTabState("login")
 				})
 			}),
-		[activeTab, isGuestUser, onNavigateInternalPath]
+		[
+			activeTab,
+			isGuestUser,
+			loginRedirectTarget,
+			onNavigateInternalPath,
+			registry,
+			verifiedOnboardingAuth
+		]
 	)
 	useAtomMount(guestOnboardingRedirectAtom)
 
@@ -1124,25 +1201,16 @@ function AhademyAppShellBody({
 										)
 									: signInUserInAtoms(registry, input)
 							if (nextLoop.profile?.onboardingCompleted === true) {
-								if (
-									loginRedirectTarget !== undefined &&
-									onNavigateInternalPath !== undefined
-								) {
-									onNavigateInternalPath(
-										sanitizeInternalRedirectPath(loginRedirectTarget)
-									)
-									return
-								}
-								selectTab("learn")
+								navigateAfterPostAuthRedirect(
+									loginRedirectTarget,
+									selectTab,
+									onNavigateInternalPath
+								)
 								return
 							}
-							if (
-								loginRedirectTarget !== undefined &&
-								loginRedirectTarget !== "/" &&
-								onNavigateInternalPath !== undefined
-							) {
+							if (onNavigateInternalPath !== undefined) {
 								onNavigateInternalPath(
-									`/onboarding?redirect=${encodeURIComponent(sanitizeInternalRedirectPath(loginRedirectTarget))}`
+									buildOnboardingRedirectPath(loginRedirectTarget)
 								)
 								return
 							}
@@ -1808,7 +1876,7 @@ function AhademyAppShellBody({
 						<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
 							<CommunityForum
 								threads={visibleCommunityThreads}
-								communityAnalogies={communityState.communityAnalogies}
+								communityAnalogies={visibleCommunityAnalogies}
 								topExplainers={communityState.topExplainers}
 								currentUserProfile={studentProgress.profile}
 								currentUserLevel={(() => {
@@ -1939,16 +2007,11 @@ function AhademyAppShellBody({
 								targetSchoolName: input.targetSchoolName,
 								onboardingCompleted: true
 							})
-							if (
-								loginRedirectTarget !== undefined &&
-								onNavigateInternalPath !== undefined
-							) {
-								onNavigateInternalPath(
-									sanitizeInternalRedirectPath(loginRedirectTarget)
-								)
-								return
-							}
-							selectTab("learn")
+							navigateAfterPostAuthRedirect(
+								loginRedirectTarget,
+								selectTab,
+								onNavigateInternalPath
+							)
 						}}
 						onCompleteTeacherOnboarding={(input) => {
 							completeUserOnboardingInAtoms(registry, {
@@ -1960,16 +2023,11 @@ function AhademyAppShellBody({
 								schoolName: input.schoolName,
 								onboardingCompleted: true
 							})
-							if (
-								loginRedirectTarget !== undefined &&
-								onNavigateInternalPath !== undefined
-							) {
-								onNavigateInternalPath(
-									sanitizeInternalRedirectPath(loginRedirectTarget)
-								)
-								return
-							}
-							selectTab("learn")
+							navigateAfterPostAuthRedirect(
+								loginRedirectTarget,
+								selectTab,
+								onNavigateInternalPath
+							)
 						}}
 						onSkipOnboarding={() => {
 							dismissUserOnboardingInAtoms(registry)
@@ -1979,16 +2037,11 @@ function AhademyAppShellBody({
 								})
 							}
 							if (activeTab === "onboarding") {
-								if (
-									loginRedirectTarget !== undefined &&
-									onNavigateInternalPath !== undefined
-								) {
-									onNavigateInternalPath(
-										sanitizeInternalRedirectPath(loginRedirectTarget)
-									)
-									return
-								}
-								selectTab("learn")
+								navigateAfterPostAuthRedirect(
+									loginRedirectTarget,
+									selectTab,
+									onNavigateInternalPath
+								)
 							}
 						}}
 					/>
@@ -2046,6 +2099,7 @@ export function AhademyAppShellCore({
 	defaultSidebarOpen = true,
 	loginRedirectTarget,
 	adminGuardActor,
+	verifiedOnboardingAuth,
 	atomRegistry,
 	onNavigateTab,
 	onNavigateInternalPath,
@@ -2076,6 +2130,7 @@ export function AhademyAppShellCore({
 			defaultSidebarOpen={defaultSidebarOpen}
 			loginRedirectTarget={loginRedirectTarget}
 			adminGuardActor={adminGuardActor}
+			verifiedOnboardingAuth={verifiedOnboardingAuth}
 			onNavigateTab={onNavigateTab}
 			onNavigateInternalPath={onNavigateInternalPath}
 			onNavigateStudioTool={onNavigateStudioTool}

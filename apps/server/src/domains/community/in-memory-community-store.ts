@@ -24,18 +24,23 @@ export const makeInMemoryCommunityStoreLayer = (
 	seed: CommunitySeedState = {}
 ): Layer.Layer<CommunityStore> =>
 	Layer.sync(CommunityStore, () => {
-		const usersById = new Map<UserId, AuthUserActor>(
-			(seed.users ?? []).map((u) => [u.id, u])
-		)
-		const threadsById = new Map<ThreadId, ForumThread>(
-			(seed.threads ?? []).map((t) => [t.threadId, t])
-		)
+		const usersById = seed.sharedUsersMap ?? new Map<UserId, AuthUserActor>()
+		for (const user of seed.users ?? []) {
+			usersById.set(user.id, user)
+		}
+		const threadsById = seed.sharedThreadsMap ?? new Map<ThreadId, ForumThread>()
+		for (const thread of seed.threads ?? []) {
+			threadsById.set(thread.threadId, thread)
+		}
 		const repliesById = new Map<ReplyId, ThreadReply>(
 			(seed.replies ?? []).map((r) => [r.replyId, r])
 		)
-		const analogiesById = new Map<CommunityAnalogyId, CommunityAnalogyRecord>(
-			(seed.analogies ?? []).map((a) => [a.analogyId, a])
-		)
+		const analogiesById =
+			seed.sharedAnalogiesMap ??
+			new Map<CommunityAnalogyId, CommunityAnalogyRecord>()
+		for (const analogy of seed.analogies ?? []) {
+			analogiesById.set(analogy.analogyId, analogy)
+		}
 		const voteCompositeKeys = new Set<string>()
 		const lessonHelpfulCounts = new Map<string, number>()
 		const lessonFeedbackByConcept = new Map<ConceptId, Array<LessonFeedbackRecord>>()
@@ -54,6 +59,11 @@ export const makeInMemoryCommunityStoreLayer = (
 			}
 		}
 		let nextSeq = maxSeededSeq + 1
+
+		const isAuthorBanned = (userId: UserId): boolean => {
+			const user = usersById.get(userId)
+			return user !== undefined && isActorCurrentlyBanned(user)
+		}
 
 		const ensureNotBanned = Effect.fnUntraced(function*(userId: UserId) {
 			const user = usersById.get(userId)
@@ -94,10 +104,18 @@ export const makeInMemoryCommunityStoreLayer = (
 					)
 
 					const allReplies = Array.from(repliesById.values())
-					return visibleThreads.map((thread) => ({
-						thread,
-						replies: allReplies.filter((r) => r.threadId === thread.threadId)
-					}))
+					return visibleThreads.map((thread) => {
+						const visibleReplies = allReplies.filter(
+							(r) => r.threadId === thread.threadId && !isAuthorBanned(r.authorId)
+						)
+						return {
+							thread:
+								visibleReplies.length === thread.replyCount
+									? thread
+									: { ...thread, replyCount: visibleReplies.length },
+							replies: visibleReplies
+						}
+					})
 				})
 			}),
 			createThread: Effect.fn("CommunityStore.createThread")(function*(input) {
@@ -155,7 +173,10 @@ export const makeInMemoryCommunityStoreLayer = (
 			)(function*(conceptId) {
 				return yield* Effect.sync(() =>
 					Array.from(analogiesById.values()).filter(
-						(a) => a.conceptId === conceptId && a.status === "approved"
+						(a) =>
+							a.conceptId === conceptId &&
+							a.status === "approved" &&
+							!isAuthorBanned(a.authorId)
 					)
 				)
 			}),

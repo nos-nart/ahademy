@@ -92,10 +92,18 @@ export function banUserAccountInAtoms(
 					: item
 			)
 		: current.threads
+	const nextAnalogies = input.hideUserContributions
+		? current.communityAnalogies.map((analogy) =>
+				analogy.authorId === input.userId
+					? { ...analogy, status: "hidden" as const }
+					: analogy
+			)
+		: current.communityAnalogies
 
 	persistCommunityState(registry, {
 		...current,
 		threads: nextThreads,
+		communityAnalogies: nextAnalogies,
 		moderationUsers: nextUsers
 	})
 }

@@ -1,14 +1,11 @@
 import {
-	type AhademyRpcs,
+	type AhademyRpcTag,
 	isBrowserFetchAvailable,
 	isLoopbackHostname,
 	makeFetchHttpClient
 } from "@ahademy/domain"
 import { Duration, Effect, Option, Schema } from "effect"
 import { FetchHttpClient, HttpBody, HttpClientRequest } from "effect/http"
-import type { Rpc, RpcGroup } from "effect/rpc"
-
-export type AhademyRpcTag = Rpc.Tag<RpcGroup.Rpcs<typeof AhademyRpcs>>
 
 export interface AhademyRpcCallOptions {
 	readonly endpoint?: string | undefined

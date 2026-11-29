@@ -59,14 +59,10 @@ export const toWebHeadersFromRpcHeaders = (
 }
 
 export const requireVerifiedRpcAdminActor = (
+	sessionAuth: RpcSessionAuthenticator,
 	rpcHeaders: Readonly<Record<string, string>>
-): Effect.Effect<
-	AuthUserActor,
-	ForbiddenAdminError | UserBannedError,
-	RpcSessionAuth
-> =>
+): Effect.Effect<AuthUserActor, ForbiddenAdminError | UserBannedError> =>
 	Effect.gen(function*() {
-		const sessionAuth = yield* RpcSessionAuth
 		const actorOpt = yield* sessionAuth.resolveSessionActor(
 			toWebHeadersFromRpcHeaders(rpcHeaders)
 		)

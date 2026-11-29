@@ -1,8 +1,10 @@
-import { type AuthUserActor, requireAdminActor } from "@ahademy/auth"
+import { type AuthUserActor } from "@ahademy/auth"
 import type { CurriculumIndexRepositoryService } from "@ahademy/database"
 import {
 	AdminRpcs,
 	type BanUserResult,
+	type CommunityAnalogyId,
+	type CommunityAnalogyRecord,
 	type CommunityPostRecord,
 	type ConceptId,
 	type ConceptPack,
@@ -10,6 +12,7 @@ import {
 	type DeleteConceptPackResult,
 	type ExamId,
 	type ForbiddenAdminError,
+	type ForumThread,
 	type InvalidBackwardGraphError,
 	type InvalidStemBlockError,
 	type MockExam,
@@ -25,9 +28,9 @@ import { Context, Effect, Option } from "effect"
 import type { R2ContentPackReader } from "../storage/r2-pack-reader"
 import {
 	CurrentAuthActor,
+	requireVerifiedRpcAdminActor,
 	requireVerifiedRpcUserActor,
-	RpcSessionAuth,
-	toWebHeadersFromRpcHeaders
+	RpcSessionAuth
 } from "./current-auth-actor"
 
 export const DEFAULT_SERVER_ADMIN_ACTOR: AuthUserActor = {
@@ -39,11 +42,16 @@ export const DEFAULT_SERVER_ADMIN_ACTOR: AuthUserActor = {
 
 export interface AdminSeedState {
 	readonly users?: ReadonlyArray<AuthUserActor> | undefined
+	readonly sharedUsersMap?: Map<UserId, AuthUserActor> | undefined
 	readonly packs?: ReadonlyArray<ConceptPack> | undefined
 	readonly sharedPacksMap?: Map<ConceptId, ConceptPack> | undefined
 	readonly exams?: ReadonlyArray<MockExam> | undefined
 	readonly sharedExamsMap?: Map<ExamId, MockExam> | undefined
 	readonly posts?: ReadonlyArray<CommunityPostRecord> | undefined
+	readonly sharedThreadsMap?: Map<ThreadId, ForumThread> | undefined
+	readonly sharedAnalogiesMap?:
+		| Map<CommunityAnalogyId, CommunityAnalogyRecord>
+		| undefined
 	readonly indexRepo?: CurriculumIndexRepositoryService | undefined
 	readonly r2Reader?: R2ContentPackReader | undefined
 }
@@ -139,11 +147,9 @@ export const AdminRpcHandlersLive = AdminRpcs.toLayer(
 			run: (verifiedAdmin: AuthUserActor) => Effect.Effect<A, E>
 		): Effect.Effect<A, E | ForbiddenAdminError | UserBannedError> =>
 			Effect.gen(function*() {
-				const actorOpt = yield* sessionAuth.resolveSessionActor(
-					toWebHeadersFromRpcHeaders(rpcHeaders)
-				)
-				const verifiedAdmin = yield* requireAdminActor(
-					Option.getOrUndefined(actorOpt)
+				const verifiedAdmin = yield* requireVerifiedRpcAdminActor(
+					sessionAuth,
+					rpcHeaders
 				)
 				return yield* run(verifiedAdmin).pipe(
 					Effect.provideService(CurrentAuthActor, {
