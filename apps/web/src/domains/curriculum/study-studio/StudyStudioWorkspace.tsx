@@ -2,7 +2,6 @@ import {
 	type ConceptPack,
 	ConceptStudyStudioEvents,
 	ConceptStudyStudioMachine,
-	decodeMindMapImportPayload,
 	decodeQuizImportPayload,
 	deriveStudyStudioFromConceptPack,
 	type QuestionAiCoachingRequest,
@@ -136,15 +135,6 @@ function StudyStudioWorkspaceBody({
 		() => deriveStudyStudioFromConceptPack(pack, locale),
 		[pack, locale]
 	)
-
-	const decodedCustomMindMapRoot = useMemo(() => {
-		const raw = draftSnapshot?.customMindMapJson ?? null
-		if (raw === null) {
-			return null
-		}
-		const decoded = decodeMindMapImportPayload(raw)
-		return decoded.ok ? decoded.root : null
-	}, [draftSnapshot?.customMindMapJson])
 
 	const decodedImportedQuizDeck = useMemo(() => {
 		const raw = draftSnapshot?.importedQuizJson ?? null
@@ -376,7 +366,6 @@ function StudyStudioWorkspaceBody({
 			customCardBack={draftSnapshot?.customCardBack ?? ""}
 			customCardCategory={draftSnapshot?.customCardCategory ?? "concept"}
 			customBranchLabel={draftSnapshot?.customBranchLabel ?? ""}
-			customMindMapRoot={decodedCustomMindMapRoot}
 			importedQuizDeck={decodedImportedQuizDeck}
 			mindMapCanvasHeaderSlot={
 				activeTool === "mindmap" ? floatingChromeElement : undefined
@@ -397,9 +386,6 @@ function StudyStudioWorkspaceBody({
 			}
 			onUpdateCustomBranchLabel={(value) =>
 				sendDraft(ConceptStudyStudioEvents.UpdateCustomBranchLabel({ value }))
-			}
-			onSetCustomMindMapJson={(json) =>
-				sendDraft(ConceptStudyStudioEvents.SetCustomMindMapJson({ json }))
 			}
 			onSetImportedQuizJson={(json) =>
 				sendDraft(ConceptStudyStudioEvents.SetImportedQuizJson({ json }))

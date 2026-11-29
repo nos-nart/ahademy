@@ -2,7 +2,6 @@ import {
 	type ConceptPack,
 	ConceptStudyStudioEvents,
 	ConceptStudyStudioMachine,
-	decodeMindMapImportPayload,
 	decodeQuizImportPayload,
 	deriveStudyStudioFromConceptPack,
 	type QuestionAiCoachingRequest,
@@ -92,14 +91,6 @@ function ConceptStudyStudioSectionBody({
 		() => deriveStudyStudioFromConceptPack(pack, locale),
 		[pack, locale]
 	)
-	const decodedCustomMindMapRoot = useMemo(() => {
-		const raw = rootSnapshot?.customMindMapJson ?? null
-		if (raw === null) {
-			return null
-		}
-		const decoded = decodeMindMapImportPayload(raw)
-		return decoded.ok ? decoded.root : null
-	}, [rootSnapshot?.customMindMapJson])
 	const decodedImportedQuizDeck = useMemo(() => {
 		const raw = rootSnapshot?.importedQuizJson ?? null
 		if (raw === null) {
@@ -215,7 +206,6 @@ function ConceptStudyStudioSectionBody({
 							customCardBack={rootSnapshot?.customCardBack ?? ""}
 							customCardCategory={rootSnapshot?.customCardCategory ?? "concept"}
 							customBranchLabel={rootSnapshot?.customBranchLabel ?? ""}
-							customMindMapRoot={decodedCustomMindMapRoot}
 							importedQuizDeck={decodedImportedQuizDeck}
 							onUpdateCustomCardFront={(value) =>
 								send(ConceptStudyStudioEvents.UpdateCustomCardFront({ value }))
@@ -237,9 +227,6 @@ function ConceptStudyStudioSectionBody({
 								send(
 									ConceptStudyStudioEvents.UpdateCustomBranchLabel({ value })
 								)
-							}
-							onSetCustomMindMapJson={(json) =>
-								send(ConceptStudyStudioEvents.SetCustomMindMapJson({ json }))
 							}
 							onSetImportedQuizJson={(json) =>
 								send(ConceptStudyStudioEvents.SetImportedQuizJson({ json }))

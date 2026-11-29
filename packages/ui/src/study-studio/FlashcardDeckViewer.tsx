@@ -268,15 +268,6 @@ function FlashcardDeckViewerBody({
 			data-slot="flashcard-deck-viewer"
 			data-state={flipped ? "flipped" : "front"}
 			data-surface={surface}
-			onKeyDown={(event) => {
-				if (event.key === "ArrowRight") {
-					event.preventDefault()
-					send(FlashcardDeckEvents.GoToPosition({ position: position + 1 }))
-				} else if (event.key === "ArrowLeft") {
-					event.preventDefault()
-					send(FlashcardDeckEvents.GoToPosition({ position: position - 1 }))
-				}
-			}}
 			className={
 				isCanvas
 					? "mx-auto flex w-full max-w-2xl flex-col items-center gap-5"

@@ -2680,36 +2680,48 @@ export function compileMindMapOps(
 					break
 				}
 				const rootId = currentRoot.id
-				const patchNode = (node: MindMapNode): MindMapNode => {
-					if (node.id === op.nodeId) {
-						const { detailMarkdown: prevDetail, ...rest } = node
-						const nextDetail =
-							op.detailMarkdown !== undefined
-								? op.detailMarkdown.trim()
-								: prevDetail
-						const nextCategory =
-							node.id === rootId || node.category === "root"
-								? "root"
-								: sanitizeNonRootMindMapCategory(op.category, node.category)
+				const existing = trail[trail.length - 1]
+				if (existing === undefined) {
+					break
+				}
+				const trimmedNextLabel =
+					op.label !== undefined ? op.label.trim() : existing.label
+				const trimmedNextDetail =
+					op.detailMarkdown !== undefined
+						? op.detailMarkdown.trim()
+						: (existing.detailMarkdown ?? "")
+				const resolvedNextCategory =
+					existing.id === rootId || existing.category === "root"
+						? "root"
+						: sanitizeNonRootMindMapCategory(op.category, existing.category)
+				const isNoOp =
+					existing.label === trimmedNextLabel &&
+					(existing.detailMarkdown ?? "") === trimmedNextDetail &&
+					existing.category === resolvedNextCategory
+				if (!isNoOp) {
+					const patchNode = (node: MindMapNode): MindMapNode => {
+						if (node.id === op.nodeId) {
+							const { detailMarkdown: _prevDetail, ...rest } = node
+							return {
+								...rest,
+								label: trimmedNextLabel,
+								category: resolvedNextCategory,
+								...(trimmedNextDetail.length > 0
+									? { detailMarkdown: trimmedNextDetail }
+									: {})
+							}
+						}
+						if (node.children.length === 0) {
+							return node
+						}
 						return {
-							...rest,
-							label: op.label !== undefined ? op.label.trim() : node.label,
-							category: nextCategory,
-							...(nextDetail !== undefined && nextDetail.length > 0
-								? { detailMarkdown: nextDetail }
-								: {})
+							...node,
+							children: node.children.map(patchNode)
 						}
 					}
-					if (node.children.length === 0) {
-						return node
-					}
-					return {
-						...node,
-						children: node.children.map(patchNode)
-					}
+					currentRoot = patchNode(currentRoot)
+					changed = true
 				}
-				currentRoot = patchNode(currentRoot)
-				changed = true
 				focusNodeId = op.nodeId
 				for (let i = 0; i < trail.length - 1; i++) {
 					const anc = trail[i]
@@ -2894,24 +2906,30 @@ export function compileMindMapOps(
 					})
 					break
 				}
+				const existingMoveNode = trail[trail.length - 1]
 				const snapped = snapMindMapPosition(op.x, op.y)
-				const updatePos = (node: MindMapNode): MindMapNode => {
-					if (node.id === op.nodeId) {
+				if (
+					existingMoveNode?.position?.x !== snapped.x ||
+					existingMoveNode?.position?.y !== snapped.y
+				) {
+					const updatePos = (node: MindMapNode): MindMapNode => {
+						if (node.id === op.nodeId) {
+							return {
+								...node,
+								position: snapped
+							}
+						}
+						if (node.children.length === 0) {
+							return node
+						}
 						return {
 							...node,
-							position: snapped
+							children: node.children.map(updatePos)
 						}
 					}
-					if (node.children.length === 0) {
-						return node
-					}
-					return {
-						...node,
-						children: node.children.map(updatePos)
-					}
+					currentRoot = updatePos(currentRoot)
+					changed = true
 				}
-				currentRoot = updatePos(currentRoot)
-				changed = true
 				focusNodeId = op.nodeId
 				results.push({ index, op: "move_node", ok: true, nodeId: op.nodeId })
 				break

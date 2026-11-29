@@ -12,6 +12,7 @@ import {
 	removeWhiteboardElementsWithBindingBake,
 	renderWhiteboardSceneToSvgMarkup,
 	resetWhiteboardView,
+	resolveWhiteboardArrowGeometry,
 	resolveWhiteboardTextOverlayPosition,
 	segmentIntersectsWhiteboardElement,
 	setWhiteboardBackground,
@@ -1122,15 +1123,41 @@ function StemWhiteboardBody({
 				draftElement.x !== moveTarget.origX ||
 				draftElement.y !== moveTarget.origY
 			) {
-				const committedElement =
+				let committedElement = draftElement
+				if (
 					draftElement.type === "arrow" &&
 					(draftElement.startBinding != null || draftElement.endBinding != null)
-						? {
-								...draftElement,
-								startBinding: null,
-								endBinding: null
-							}
-						: draftElement
+				) {
+					const dragDx = draftElement.x - moveTarget.origX
+					const dragDy = draftElement.y - moveTarget.origY
+					const geo = resolveWhiteboardArrowGeometry(
+						{
+							...draftElement,
+							x: moveTarget.origX,
+							y: moveTarget.origY
+						},
+						createWhiteboardElementsMap(present.elements)
+					)
+					const bakedX = Math.round((geo.startPoint.x + dragDx) * 100) / 100
+					const bakedY = Math.round((geo.startPoint.y + dragDy) * 100) / 100
+					const bakedDx =
+						Math.round((geo.endPoint.x - geo.startPoint.x) * 100) / 100
+					const bakedDy =
+						Math.round((geo.endPoint.y - geo.startPoint.y) * 100) / 100
+					committedElement = {
+						...draftElement,
+						x: bakedX,
+						y: bakedY,
+						width: Math.max(1, Math.round(Math.abs(bakedDx) * 100) / 100),
+						height: Math.max(1, Math.round(Math.abs(bakedDy) * 100) / 100),
+						points: [
+							[0, 0],
+							[bakedDx, bakedDy]
+						],
+						startBinding: null,
+						endBinding: null
+					}
+				}
 				commitScene({
 					...present,
 					elements: present.elements.map((el) =>

@@ -552,6 +552,7 @@ describe("NodeFlowCanvas spatial interactions on @ui-sdk/core", () => {
 			(m: { readonly nodeId: string }) => m.nodeId === "0"
 		)
 		expect(movedRoot?.x).toBe(24)
+		expect(movedRoot?.y).toBe(32)
 
 		const primOptions = {
 			defaultPositions: { "0": { x: 24, y: 24 }, "0.0": { x: 240, y: 24 } },

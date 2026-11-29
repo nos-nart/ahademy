@@ -537,6 +537,7 @@ function MindMapTreeViewerBody({
 	const copy = MIND_MAP_COPY[locale]
 	const isCanvas = surface === "canvas"
 	const importInputRef = useRef<HTMLInputElement | null>(null)
+	const importAbortRef = useRef<AbortController | null>(null)
 	const inspectorTitleInputRef = useRef<HTMLInputElement | null>(null)
 	const crossLinkLabelInputRef = useRef<HTMLInputElement | null>(null)
 	const pendingPatchRef = useRef<PendingNodePatch | null>(null)
@@ -610,7 +611,9 @@ function MindMapTreeViewerBody({
 		)
 	}, [liveRoot.crossLinks, selectedCrossLinkId])
 
-	const allOpen = expandedIds.size >= allBranchIds.length
+	const allOpen =
+		allBranchIds.length > 0 &&
+		allBranchIds.every((id) => expandedIds.has(id))
 	const selectedTrail = useMemo(
 		() => resolveMindMapNodePath(liveRoot, selectedNodeId),
 		[liveRoot, selectedNodeId]
@@ -1218,6 +1221,7 @@ function MindMapTreeViewerBody({
 			surface={surface}
 			docScopeKey={docScopeKey}
 			activeNode={activeNode}
+			rootNodeId={liveRoot.id}
 			selectedCrossLink={selectedCrossLink}
 			formattedLabels={formattedNodeLabels}
 			breadcrumb={breadcrumb}
@@ -1249,6 +1253,8 @@ function MindMapTreeViewerBody({
 		() => (el: HTMLDivElement | null) => {
 			if (el === null) {
 				flushPendingPatchRef.current()
+				importAbortRef.current?.abort()
+				importAbortRef.current = null
 				if (autosaveTimerRef.current !== null) {
 					clearTimeout(autosaveTimerRef.current)
 					autosaveTimerRef.current = null
@@ -1328,9 +1334,15 @@ function MindMapTreeViewerBody({
 					if (file === undefined || onImportJsonText === undefined) {
 						return
 					}
+					importAbortRef.current?.abort()
+					const controller = new AbortController()
+					importAbortRef.current = controller
 					void Effect.runPromiseExit(
 						Effect.tryPromise(() => file.text())
 					).then((exit) => {
+						if (controller.signal.aborted) {
+							return
+						}
 						if (exit._tag === "Success") {
 							onImportJsonText(exit.value)
 						}

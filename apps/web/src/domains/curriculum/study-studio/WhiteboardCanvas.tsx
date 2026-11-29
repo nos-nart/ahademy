@@ -112,20 +112,6 @@ function positiveModulo(value: number, modulus: number): number {
 	return ((value % modulus) + modulus) % modulus
 }
 
-function buildTrailPathD(
-	points: ReadonlyArray<readonly [number, number]> | undefined
-): string {
-	if (points === undefined || points.length < 2) {
-		return ""
-	}
-	return points
-		.map(
-			(pt, idx) =>
-				`${idx === 0 ? "M" : "L"} ${Math.round(pt[0] * 100) / 100} ${Math.round(pt[1] * 100) / 100}`
-		)
-		.join(" ")
-}
-
 function renderEmbeddedShapeLabel(
 	label: string,
 	centerX: number,
@@ -227,10 +213,6 @@ export interface WhiteboardCanvasProps {
 	readonly surface?: StudyStudioSurface | undefined
 	readonly draftElementId?: string | null | undefined
 	readonly selectedIds?: ReadonlyArray<string> | undefined
-	readonly erasingIds?: ReadonlySet<string> | undefined
-	readonly eraserTrailPoints?:
-		| ReadonlyArray<readonly [number, number]>
-		| undefined
 	readonly eraserTrailPathRef?:
 		| React.RefObject<SVGPathElement | null>
 		| undefined
@@ -242,19 +224,12 @@ export interface WhiteboardCanvasProps {
 		| React.RefCallback<HTMLDivElement>
 		| React.RefObject<HTMLDivElement | null>
 		| undefined
-	readonly canvasContainerRef?:
-		| React.RefCallback<HTMLDivElement>
-		| React.RefObject<HTMLDivElement | null>
-		| undefined
 	readonly textComposerOverlay?: ReactNode | undefined
 	readonly onPointerDown: (event: React.PointerEvent<SVGSVGElement>) => void
 	readonly onPointerMove: (event: React.PointerEvent<SVGSVGElement>) => void
 	readonly onPointerUp: (event: React.PointerEvent<SVGSVGElement>) => void
 	readonly onPointerCancel?:
 		| ((event: React.PointerEvent<SVGSVGElement>) => void)
-		| undefined
-	readonly onWheel?:
-		| ((event: React.WheelEvent<HTMLDivElement>) => void)
 		| undefined
 }
 
@@ -265,19 +240,15 @@ export function WhiteboardCanvas({
 	surface = "embedded",
 	draftElementId,
 	selectedIds,
-	erasingIds,
-	eraserTrailPoints,
 	eraserTrailPathRef,
 	viewportGroupRef,
 	mathOverlayLayerRef,
 	containerRef,
-	canvasContainerRef,
 	textComposerOverlay,
 	onPointerDown,
 	onPointerMove,
 	onPointerUp,
-	onPointerCancel,
-	onWheel
+	onPointerCancel
 }: WhiteboardCanvasProps) {
 	const patternPrefix = toSvgSafeId("wb", useId())
 	const isCanvas = surface === "canvas"
@@ -289,12 +260,10 @@ export function WhiteboardCanvas({
 		selectedIds !== undefined && selectedIds.length > 0
 			? new Set(selectedIds)
 			: null
-	const resolvedContainerRef = containerRef ?? canvasContainerRef
-	const trailD = buildTrailPathD(eraserTrailPoints)
 
 	return (
 		<div
-			ref={resolvedContainerRef}
+			ref={containerRef}
 			data-slot="whiteboard-canvas-container"
 			data-surface={surface}
 			className={
@@ -302,7 +271,6 @@ export function WhiteboardCanvas({
 					? "relative h-full w-full overflow-hidden bg-background data-[space-pan=true]:cursor-grab"
 					: "relative h-80 w-full overflow-hidden rounded border-2 border-border bg-background data-[space-pan=true]:cursor-grab"
 			}
-			onWheel={onWheel}
 		>
 			<svg
 				data-slot="whiteboard-svg-canvas"
@@ -420,9 +388,7 @@ export function WhiteboardCanvas({
 						const fill =
 							element.fill === "none" ? "none" : COLOR_STROKE_CSS[element.fill]
 						const baseOpacity = element.opacity / 100
-						const effectiveOpacity = erasingIds?.has(element.id)
-							? baseOpacity * 0.32
-							: baseOpacity
+						const effectiveOpacity = baseOpacity
 
 						if (element.type === "text") {
 							const w = Math.max(1, element.width)
@@ -586,7 +552,7 @@ export function WhiteboardCanvas({
 
 					{selectedIdSet !== null
 						? elements.map((el) => {
-								if (!selectedIdSet.has(el.id) || erasingIds?.has(el.id)) {
+								if (!selectedIdSet.has(el.id)) {
 									return null
 								}
 								const bounds = getWhiteboardElementBounds(el, elementsById)
@@ -615,7 +581,7 @@ export function WhiteboardCanvas({
 					<path
 						ref={eraserTrailPathRef}
 						data-slot="whiteboard-eraser-trail"
-						d={trailD}
+						d=""
 						fill="none"
 						stroke="var(--color-muted-foreground)"
 						strokeOpacity={0.4}
@@ -648,9 +614,7 @@ export function WhiteboardCanvas({
 					}
 					const stroke = COLOR_STROKE_CSS[element.stroke]
 					const baseOpacity = element.opacity / 100
-					const effectiveOpacity = erasingIds?.has(element.id)
-						? baseOpacity * 0.32
-						: baseOpacity
+					const effectiveOpacity = baseOpacity
 					return (
 						<WhiteboardMathLabel
 							key={element.id}

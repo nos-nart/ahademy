@@ -481,9 +481,6 @@ export const MindMapViewerRoot = Machine.state({
 		expandedIds: Schema.Array(Schema.String),
 		selectedNodeId: Schema.String,
 		selectedCrossLinkId: Schema.NullOr(Schema.String),
-		zoom: Schema.Number,
-		panX: Schema.Number,
-		panY: Schema.Number,
 		past: Schema.Array(MindMapNodeSchema),
 		future: Schema.Array(MindMapNodeSchema),
 		editingDraft: Schema.NullOr(MindMapNodeEditDraftSchema),
@@ -515,14 +512,6 @@ export const MindMapViewerEvents = Machine.events({
 		allBranchIds: Schema.Array(Schema.String)
 	},
 	CollapseAll: {},
-	AdjustZoom: {
-		delta: Schema.Number
-	},
-	ResetView: {},
-	PanBy: {
-		dx: Schema.Number,
-		dy: Schema.Number
-	},
 	MoveNodes: {
 		moves: Schema.Array(MindMapNodeMoveSchema)
 	},
@@ -612,9 +601,6 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 			expandedIds: initialExpanded,
 			selectedNodeId: pruned.id,
 			selectedCrossLinkId: null,
-			zoom: 1,
-			panX: 0,
-			panY: 0,
 			past: [],
 			future: [],
 			editingDraft: null,
@@ -697,7 +683,9 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						target: undefined,
 						update: {
 							...root,
-							expandedIds: [...event.allBranchIds]
+							expandedIds: event.allBranchIds.filter((id) =>
+								mindMapContainsNode(root.rootNode, id)
+							)
 						}
 					})
 				},
@@ -709,42 +697,6 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						update: {
 							...root,
 							expandedIds: [root.rootNode.id]
-						}
-					})
-				},
-				AdjustZoom: {
-					target: "Active",
-					update: "root",
-					data: ({ event, root }) => ({
-						target: undefined,
-						update: {
-							...root,
-							zoom: Math.max(0.4, Math.min(2.2, root.zoom + event.delta))
-						}
-					})
-				},
-				ResetView: {
-					target: "Active",
-					update: "root",
-					data: ({ root }) => ({
-						target: undefined,
-						update: {
-							...root,
-							zoom: 1,
-							panX: 0,
-							panY: 0
-						}
-					})
-				},
-				PanBy: {
-					target: "Active",
-					update: "root",
-					data: ({ event, root }) => ({
-						target: undefined,
-						update: {
-							...root,
-							panX: root.panX + event.dx,
-							panY: root.panY + event.dy
 						}
 					})
 				},
@@ -902,9 +854,15 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					update: "root",
 					data: ({ event, root }) => {
 						const compiled = compileMindMapOps(root.rootNode, event.ops)
-						const nextExpanded = new Set(root.expandedIds)
+						const nextExpanded = new Set(
+							root.expandedIds.filter((id) =>
+								mindMapContainsNode(compiled.nextRoot, id)
+							)
+						)
 						for (const id of compiled.expandedIdsToInclude) {
-							nextExpanded.add(id)
+							if (mindMapContainsNode(compiled.nextRoot, id)) {
+								nextExpanded.add(id)
+							}
 						}
 						const nextSelectedNodeId =
 							compiled.focusNodeId !== null &&
@@ -938,7 +896,11 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 					update: "root",
 					data: ({ event, root }) => {
 						const sanitizedRoot = pruneOrphanMindMapCrossLinks(event.rootNode)
-						const nextExpanded = new Set(root.expandedIds)
+						const nextExpanded = new Set(
+							root.expandedIds.filter((id) =>
+								mindMapContainsNode(sanitizedRoot, id)
+							)
+						)
 						nextExpanded.add(sanitizedRoot.id)
 						const nextSelectedNodeId = mindMapContainsNode(
 							sanitizedRoot,
@@ -989,6 +951,9 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							update: {
 								...root,
 								rootNode: previous,
+								expandedIds: root.expandedIds.filter((id) =>
+									mindMapContainsNode(previous, id)
+								),
 								selectedNodeId: nextSelectedNodeId,
 								selectedCrossLinkId: resolveSurvivingCrossLinkId(
 									previous,
@@ -1029,6 +994,9 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 							update: {
 								...root,
 								rootNode: next,
+								expandedIds: root.expandedIds.filter((id) =>
+									mindMapContainsNode(next, id)
+								),
 								selectedNodeId: nextSelectedNodeId,
 								selectedCrossLinkId: resolveSurvivingCrossLinkId(
 									next,
@@ -1066,7 +1034,8 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 									nodeId: target.id,
 									label: target.label,
 									detailMarkdown: target.detailMarkdown ?? "",
-									category: target.category
+									category:
+										target.id === root.rootNode.id ? "root" : target.category
 								},
 								inspectorViewMode: "write"
 							}
@@ -1368,7 +1337,7 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 								? event.detailMarkdown.trim()
 								: (existing.detailMarkdown ?? "")
 						const nextCategory =
-							existing.category === "root"
+							existing.id === root.rootNode.id || existing.category === "root"
 								? "root"
 								: (event.category ?? existing.category)
 						const unchanged =
@@ -1982,7 +1951,6 @@ export const ConceptStudyStudioRoot = Machine.state({
 		customCardBack: Schema.String,
 		customCardCategory: FlashcardCategory,
 		customBranchLabel: Schema.String,
-		customMindMapJson: Schema.NullOr(Schema.String),
 		importedQuizJson: Schema.NullOr(Schema.String)
 	},
 	states: {
@@ -2007,9 +1975,6 @@ export const ConceptStudyStudioEvents = Machine.events({
 	UpdateCustomBranchLabel: {
 		value: Schema.String
 	},
-	SetCustomMindMapJson: {
-		json: Schema.NullOr(Schema.String)
-	},
 	SetImportedQuizJson: {
 		json: Schema.NullOr(Schema.String)
 	}
@@ -2026,7 +1991,6 @@ export const ConceptStudyStudioMachine = Machine.make({
 		customCardBack: "",
 		customCardCategory: "concept",
 		customBranchLabel: "",
-		customMindMapJson: null,
 		importedQuizJson: null
 	}),
 	initial: {
@@ -2047,7 +2011,6 @@ export const ConceptStudyStudioMachine = Machine.make({
 							customCardBack: root.customCardBack,
 							customCardCategory: root.customCardCategory,
 							customBranchLabel: root.customBranchLabel,
-							customMindMapJson: root.customMindMapJson,
 							importedQuizJson: root.importedQuizJson
 						}
 					})
@@ -2063,7 +2026,6 @@ export const ConceptStudyStudioMachine = Machine.make({
 							customCardBack: root.customCardBack,
 							customCardCategory: root.customCardCategory,
 							customBranchLabel: root.customBranchLabel,
-							customMindMapJson: root.customMindMapJson,
 							importedQuizJson: root.importedQuizJson
 						}
 					})
@@ -2079,7 +2041,6 @@ export const ConceptStudyStudioMachine = Machine.make({
 							customCardBack: event.value,
 							customCardCategory: root.customCardCategory,
 							customBranchLabel: root.customBranchLabel,
-							customMindMapJson: root.customMindMapJson,
 							importedQuizJson: root.importedQuizJson
 						}
 					})
@@ -2095,7 +2056,6 @@ export const ConceptStudyStudioMachine = Machine.make({
 							customCardBack: root.customCardBack,
 							customCardCategory: event.category,
 							customBranchLabel: root.customBranchLabel,
-							customMindMapJson: root.customMindMapJson,
 							importedQuizJson: root.importedQuizJson
 						}
 					})
@@ -2111,7 +2071,6 @@ export const ConceptStudyStudioMachine = Machine.make({
 							customCardBack: "",
 							customCardCategory: root.customCardCategory,
 							customBranchLabel: root.customBranchLabel,
-							customMindMapJson: root.customMindMapJson,
 							importedQuizJson: root.importedQuizJson
 						}
 					})
@@ -2127,23 +2086,6 @@ export const ConceptStudyStudioMachine = Machine.make({
 							customCardBack: root.customCardBack,
 							customCardCategory: root.customCardCategory,
 							customBranchLabel: event.value,
-							customMindMapJson: root.customMindMapJson,
-							importedQuizJson: root.importedQuizJson
-						}
-					})
-				},
-				SetCustomMindMapJson: {
-					target: "Active",
-					update: "root",
-					data: ({ event, root }) => ({
-						target: undefined,
-						update: {
-							activeTab: root.activeTab,
-							customCardFront: root.customCardFront,
-							customCardBack: root.customCardBack,
-							customCardCategory: root.customCardCategory,
-							customBranchLabel: "",
-							customMindMapJson: event.json,
 							importedQuizJson: root.importedQuizJson
 						}
 					})
@@ -2159,7 +2101,6 @@ export const ConceptStudyStudioMachine = Machine.make({
 							customCardBack: root.customCardBack,
 							customCardCategory: root.customCardCategory,
 							customBranchLabel: root.customBranchLabel,
-							customMindMapJson: root.customMindMapJson,
 							importedQuizJson: event.json
 						}
 					})

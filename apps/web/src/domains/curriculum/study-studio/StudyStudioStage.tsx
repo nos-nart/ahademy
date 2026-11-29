@@ -143,14 +143,12 @@ export interface StudyStudioStageProps {
 	readonly customCardBack: string
 	readonly customCardCategory: FlashcardCategory
 	readonly customBranchLabel: string
-	readonly customMindMapRoot: MindMapNode | null
 	readonly importedQuizDeck: RapidQuizDeck | null
 	readonly onUpdateCustomCardFront: (value: string) => void
 	readonly onUpdateCustomCardBack: (value: string) => void
 	readonly onUpdateCustomCardCategory: (category: FlashcardCategory) => void
 	readonly onClearCustomCardDraft: () => void
 	readonly onUpdateCustomBranchLabel: (value: string) => void
-	readonly onSetCustomMindMapJson: (json: string | null) => void
 	readonly onSetImportedQuizJson: (json: string | null) => void
 	readonly mindMapCanvasHeaderSlot?: ReactNode | undefined
 	readonly onAskAiAboutExercise?:
@@ -169,14 +167,12 @@ export function StudyStudioStage({
 	customCardBack,
 	customCardCategory,
 	customBranchLabel,
-	customMindMapRoot,
 	importedQuizDeck,
 	onUpdateCustomCardFront,
 	onUpdateCustomCardBack,
 	onUpdateCustomCardCategory,
 	onClearCustomCardDraft,
 	onUpdateCustomBranchLabel,
-	onSetCustomMindMapJson,
 	onSetImportedQuizJson,
 	mindMapCanvasHeaderSlot,
 	onAskAiAboutExercise
@@ -215,7 +211,7 @@ export function StudyStudioStage({
 	)
 
 	const effectiveQuizDeck = importedQuizDeck ?? studyStudio.quiz
-	const fallbackMindMapRoot = customMindMapRoot ?? studyStudio.mindMap
+	const fallbackMindMapRoot = studyStudio.mindMap
 	const mindMapMachineAtom = useMemo(() => {
 		void studioSessionGeneration
 		return getConceptMindMapMachineAtom(pack.conceptId, fallbackMindMapRoot)
@@ -628,7 +624,6 @@ export function StudyStudioStage({
 						rootNode: studyStudio.mindMap
 					})
 				)
-				onSetCustomMindMapJson(null)
 			}
 
 			const mindMapViewerProps = {
@@ -662,10 +657,25 @@ export function StudyStudioStage({
 								rootNode: decoded.root
 							})
 						)
-						saveStoredMindMapForConcept(pack.conceptId, decoded.root, pack.title)
+						if (
+							registry.get(studioSessionGenerationAtom) ===
+							studioSessionGeneration
+						) {
+							saveStoredMindMapForConcept(
+								pack.conceptId,
+								decoded.root,
+								pack.title
+							)
+						}
 					}
 				},
 				onRootChange: (nextRoot: MindMapNode) => {
+					if (
+						registry.get(studioSessionGenerationAtom) !==
+						studioSessionGeneration
+					) {
+						return
+					}
 					saveStoredMindMapForConcept(pack.conceptId, nextRoot, pack.title)
 				},
 				...(onAskAiAboutExercise !== undefined
@@ -800,6 +810,12 @@ export function StudyStudioStage({
 					locale={locale}
 					surface={surface}
 					onSceneChange={(nextScene) => {
+						if (
+							registry.get(studioSessionGenerationAtom) !==
+							studioSessionGeneration
+						) {
+							return
+						}
 						saveStoredWhiteboardForConcept(pack.conceptId, nextScene)
 					}}
 				/>

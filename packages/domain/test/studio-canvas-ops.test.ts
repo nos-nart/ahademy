@@ -1042,6 +1042,58 @@ describe("Studio Canvas Ops compiler, focused serializer, linter, and upgraded m
 				expect(afterCollapseBranch?.expandedIds).not.toContain("branch-alpha")
 				expect(afterCollapseBranch?.expandedIds).not.toContain("leaf-beta")
 				expect(afterCollapseBranch?.expandedIds).toContain("root-custom")
+
+				const noopCompiled = compileMindMapOps(customIdTree, [
+					{
+						op: "update_node",
+						nodeId: "branch-alpha",
+						label: "Branch Alpha",
+						category: "eli5"
+					},
+					{
+						op: "move_node",
+						nodeId: "branch-alpha",
+						x: 16,
+						y: 16
+					}
+				])
+				expect(noopCompiled.changed).toBe(true)
+				const repeatedNoop = compileMindMapOps(noopCompiled.nextRoot, [
+					{
+						op: "update_node",
+						nodeId: "branch-alpha",
+						label: "Branch Alpha",
+						category: "eli5"
+					},
+					{
+						op: "move_node",
+						nodeId: "branch-alpha",
+						x: 16,
+						y: 16
+					}
+				])
+				expect(repeatedNoop.changed).toBe(false)
+
+				const prunedTrace = yield* MachineTest.run(MindMapViewerMachine, {
+					input: customIdTree,
+					events: [
+						{
+							_tag: "ExpandAll",
+							allBranchIds: ["root-custom", "branch-alpha", "deleted-ghost-id"]
+						},
+						{
+							_tag: "ApplyTreeOps",
+							ops: [{ op: "delete_node", nodeId: "branch-alpha" }]
+						},
+						{ _tag: "UndoTree" }
+					]
+				})
+				expect(prunedTrace.steps[0]?.after.value.expandedIds).not.toContain(
+					"deleted-ghost-id"
+				)
+				expect(prunedTrace.steps[1]?.after.value.expandedIds).not.toContain(
+					"branch-alpha"
+				)
 			})
 	)
 })

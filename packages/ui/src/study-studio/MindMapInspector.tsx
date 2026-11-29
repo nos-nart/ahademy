@@ -235,6 +235,7 @@ export interface MindMapInspectorProps {
 	readonly surface: StudyStudioSurface
 	readonly docScopeKey: string
 	readonly activeNode: MindMapNode
+	readonly rootNodeId?: string | undefined
 	readonly selectedCrossLink: MindMapCrossLink | null
 	readonly formattedLabels: ReadonlyMap<string, string>
 	readonly breadcrumb: string
@@ -288,6 +289,7 @@ export function MindMapInspector({
 	surface,
 	docScopeKey,
 	activeNode,
+	rootNodeId,
 	selectedCrossLink,
 	formattedLabels,
 	breadcrumb,
@@ -306,7 +308,9 @@ export function MindMapInspector({
 	onSelectNodeForAi
 }: MindMapInspectorProps) {
 	const isHydratedClient = useIsHydratedClient()
-	const isRootNode = activeNode.category === "root"
+	const isRootNode =
+		(rootNodeId !== undefined && activeNode.id === rootNodeId) ||
+		activeNode.category === "root"
 	const titleInputRefCallback = useSyncedInputRef(
 		titleInputRef,
 		activeNode.label

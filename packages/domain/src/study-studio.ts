@@ -1781,7 +1781,7 @@ const sanitizeWhiteboardView = (
 	return {
 		x,
 		y,
-		zoom: Math.max(0.25, Math.min(4, zoom))
+		zoom: Math.max(WHITEBOARD_ZOOM_MIN, Math.min(WHITEBOARD_ZOOM_MAX, zoom))
 	}
 }
 

@@ -259,16 +259,7 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 			if (nextCoord === prevCoord) {
 				return 0
 			}
-			const gridDiff = targetCoord - snappedPrevCoord
-			if (gridDiff !== 0) {
-				return gridDiff
-			}
-			const rawDiff = nextCoord - prevCoord
-			return (
-				Math.sign(rawDiff) *
-				Math.max(1, Math.round(Math.abs(rawDiff) / MIND_MAP_GRID_STEP)) *
-				MIND_MAP_GRID_STEP
-			)
+			return targetCoord - snappedPrevCoord
 		}
 
 		const viewport = createViewport<NodeFlowPrimitiveState>(context, {
