@@ -517,28 +517,32 @@ export function TutorProviderSettingsDialog({
 								</Button>
 							</div>
 
-							{(probeFailureMessage.length > 0 ||
-								(bannerErrorMessage !== undefined &&
+							{(() => {
+								const scopedBannerError =
+									selectedProvider === activeProvider &&
+									bannerErrorMessage !== undefined &&
 									bannerErrorMessage !== null &&
-									bannerErrorMessage.trim().length > 0)) && (
-								<div
-									role="alert"
-									data-slot="provider-dialog-error-alert"
-									className="mt-3 flex items-start gap-2 rounded-sm border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
-								>
-									<AlertCircle
-										className="mt-0.5 size-3.5 shrink-0"
-										aria-hidden="true"
-									/>
-									<span>
-										{bannerErrorMessage !== undefined &&
-										bannerErrorMessage !== null &&
-										bannerErrorMessage.trim().length > 0
-											? bannerErrorMessage
-											: probeFailureMessage}
-									</span>
-								</div>
-							)}
+									bannerErrorMessage.trim().length > 0
+										? bannerErrorMessage
+										: ""
+								const displayedDialogError =
+									probeFailureMessage.length > 0
+										? probeFailureMessage
+										: scopedBannerError
+								return displayedDialogError.length > 0 ? (
+									<div
+										role="alert"
+										data-slot="provider-dialog-error-alert"
+										className="mt-3 flex items-start gap-2 rounded-sm border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+									>
+										<AlertCircle
+											className="mt-0.5 size-3.5 shrink-0"
+											aria-hidden="true"
+										/>
+										<span>{displayedDialogError}</span>
+									</div>
+								) : null
+							})()}
 						</div>
 
 						<div

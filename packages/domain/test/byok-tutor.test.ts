@@ -72,7 +72,6 @@ import {
 	TutorSubjectScope,
 	TutorThreadId,
 	tutorThreadHasUserContent,
-	validateByokApiKey,
 	validateByokAttachmentInput,
 	validateByokProviderBaseUrl,
 	validateCustomByokModelSlug
@@ -168,16 +167,6 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 		expect(groundedEli5).toContain("30,2\\text{ V}")
 		expect(groundedEli5).toContain("Giải thích dễ hiểu (ELI5)")
 	})
-
-	it.effect("validates non-blank BYOK API keys", () =>
-		Effect.gen(function* () {
-			const blankKeyResult = yield* Effect.exit(validateByokApiKey("   "))
-			expect(blankKeyResult._tag).toBe("Failure")
-
-			const validKeyResult = yield* validateByokApiKey("  my-key  ")
-			expect(validKeyResult).toBe("my-key")
-		})
-	)
 
 	it.effect("executes @tanstack/ai-effect chat + toolSchema with fakeText and multi-provider BYOK adapters", () =>
 		Effect.gen(function*() {
@@ -2233,14 +2222,18 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 					adapter: anthropicAdapter,
 					studentQuestion: "Gợi ý bước 1 giúp em",
 					priorMessages: [
-						{ role: "user", content: "Đề bài gốc: Tính số mol" }
+						{ role: "user", content: "   " },
+						{ role: "user", content: "Đề bài gốc: Tính số mol" },
+						{ role: "assistant", content: "   " }
 					]
 				})
 				expect(anthropicReply).toBe("Phần 1.Phần 2.")
 				const sentMessages = capturedAnthropicBody?.["messages"] as
-					| ReadonlyArray<{ readonly role: string }>
+					| ReadonlyArray<{ readonly role: string; readonly content: string }>
 					| undefined
 				expect(sentMessages?.map((m) => m.role)).toEqual(["user"])
+				expect(sentMessages?.[0]?.content).toContain("Đề bài gốc: Tính số mol")
+				expect(sentMessages?.[0]?.content).not.toMatch(/^\s+$/)
 			})
 	)
 })

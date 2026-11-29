@@ -6,9 +6,11 @@ import {
 	ConceptId,
 	deriveTutorSuggestedFollowUps,
 	deriveTutorTimelineMinimapItems,
+	ProviderConfigService,
 	ReplyId,
 	rewindTutorFollowUpToMessage,
 	stepTutorPromptHistory,
+	StorageService,
 	TUTOR_THREADS_STORAGE_KEY,
 	ThreadId,
 	type ThreadWithReplies,
@@ -16,28 +18,25 @@ import {
 	type TutorFollowUpTurn,
 	UserId
 } from "@ahademy/domain"
+import { Effect, Layer } from "effect"
 import { AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vite-plus/test"
 import { reconcileProbeAfterModelSelection } from "../src/domains/curriculum/byok-provider-status"
 import {
-	BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
-	BYOK_GEMINI_KEY_STORAGE_KEY,
-	BYOK_REMEMBER_KEY_STORAGE_KEY,
 	ByokFollowUpChatCard,
 	ByokHomeworkSolverDrawer,
 	CommunityForum,
-	clearByokProviderApiKey,
 	MESSAGES,
-	readByokProviderApiKey,
-	readEnabledByokProviders,
-	readRememberKeyOnDevicePreference,
-	signOutUserInAtoms,
-	subscribeByokStorageCleared,
-	writeByokProviderApiKey,
-	writeEnabledByokProviders,
-	writeRememberKeyOnDevicePreference
+	signOutUserInAtoms
 } from "../src/index"
+import {
+	BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
+	BYOK_GEMINI_KEY_STORAGE_KEY,
+	BYOK_REMEMBER_KEY_STORAGE_KEY,
+	subscribeByokStorageCleared
+} from "../src/shared/byok-storage"
+import { ProviderConfigServiceLive } from "../src/shared/provider-config-service-live"
 
 const sampleThreads: ReadonlyArray<ThreadWithReplies> = [
 	{
@@ -707,7 +706,7 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 		expect(streamingCardHtml).not.toContain('data-slot="stem-block-error"')
 	})
 
-	it("stores BYOK API keys in sessionStorage by default, opts into localStorage only when requested, and wipes secrets and threads on sign-out", () => {
+	it("stores BYOK API keys in sessionStorage by default, opts into localStorage only when requested, and wipes secrets and threads on sign-out", async () => {
 		const makeMemoryStorage = (): Storage => {
 			const map = new Map<string, string>()
 			return {
@@ -747,46 +746,83 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 			}
 		})
 
-		try {
-			expect(readRememberKeyOnDevicePreference("gemini")).toBe(false)
+		const testStorageLayer = Layer.succeed(
+			StorageService,
+			StorageService.of({
+				getItem: (key) => Effect.sync(() => localStore.getItem(key)),
+				setItem: (key, value) => Effect.sync(() => localStore.setItem(key, value)),
+				removeItem: (key) => Effect.sync(() => localStore.removeItem(key))
+			})
+		)
+		const configLayer = ProviderConfigServiceLive.pipe(
+			Layer.provide(testStorageLayer)
+		)
+		function runConfig<A>(
+			fn: (
+				service: typeof ProviderConfigService.Service
+			) => Effect.Effect<A>
+		): Promise<A> {
+			return Effect.runPromise(
+				Effect.gen(function* () {
+					const service = yield* ProviderConfigService
+					return yield* fn(service)
+				}).pipe(Effect.provide(configLayer))
+			)
+		}
 
-			writeByokProviderApiKey("gemini", "AIzaSySessionOnlySecret123", false)
+		try {
+			expect(
+				await runConfig((s) => s.getRememberKeyOnDevice("gemini"))
+			).toBe(false)
+
+			await runConfig((s) =>
+				s.setApiKey("gemini", "AIzaSySessionOnlySecret123", false)
+			)
 			expect(sessionStore.getItem(BYOK_GEMINI_KEY_STORAGE_KEY)).toBe(
 				"AIzaSySessionOnlySecret123"
 			)
 			expect(localStore.getItem(BYOK_GEMINI_KEY_STORAGE_KEY)).toBeNull()
-			expect(readByokProviderApiKey("gemini")).toBe(
+			expect(await runConfig((s) => s.getApiKey("gemini"))).toBe(
 				"AIzaSySessionOnlySecret123"
 			)
 
-			writeRememberKeyOnDevicePreference(true)
+			await runConfig((s) => s.setRememberKeyOnDevice(true))
 			expect(localStore.getItem(BYOK_REMEMBER_KEY_STORAGE_KEY)).toBe("1")
 			expect(localStore.getItem(BYOK_GEMINI_KEY_STORAGE_KEY)).toBe(
 				"AIzaSySessionOnlySecret123"
 			)
-			expect(readRememberKeyOnDevicePreference("gemini")).toBe(true)
+			expect(
+				await runConfig((s) => s.getRememberKeyOnDevice("gemini"))
+			).toBe(true)
 
-			writeRememberKeyOnDevicePreference(false)
+			await runConfig((s) => s.setRememberKeyOnDevice(false))
 			expect(localStore.getItem(BYOK_GEMINI_KEY_STORAGE_KEY)).toBeNull()
 			expect(sessionStore.getItem(BYOK_GEMINI_KEY_STORAGE_KEY)).toBe(
 				"AIzaSySessionOnlySecret123"
 			)
 
-			clearByokProviderApiKey("gemini")
-			expect(readByokProviderApiKey("gemini")).toBe("")
+			await runConfig((s) => s.clearApiKey("gemini"))
+			expect(await runConfig((s) => s.getApiKey("gemini"))).toBe("")
 
-			writeByokProviderApiKey("openai", "sk-proj-persisted-secret-999", true)
-			writeEnabledByokProviders({
-				gemini: true,
-				openai: true,
-				anthropic: false,
-				openrouter: true,
-				ollama: true,
-				lmstudio: false
-			})
-			expect(readEnabledByokProviders().anthropic).toBe(false)
-			expect(readEnabledByokProviders().lmstudio).toBe(false)
-			expect(readEnabledByokProviders().openrouter).toBe(true)
+			await runConfig((s) =>
+				s.setApiKey("openai", "sk-proj-persisted-secret-999", true)
+			)
+			await runConfig((s) =>
+				s.setEnabledProviders({
+					gemini: true,
+					openai: true,
+					anthropic: false,
+					openrouter: true,
+					ollama: true,
+					lmstudio: false
+				})
+			)
+			const enabledAfterWrite = await runConfig((s) =>
+				s.getEnabledProviders()
+			)
+			expect(enabledAfterWrite.anthropic).toBe(false)
+			expect(enabledAfterWrite.lmstudio).toBe(false)
+			expect(enabledAfterWrite.openrouter).toBe(true)
 			localStore.setItem(TUTOR_THREADS_STORAGE_KEY, '{"version":1,"threads":[]}')
 			let clearNotificationCount = 0
 			const unsubscribe = subscribeByokStorageCleared(() => {
@@ -797,11 +833,13 @@ describe("CommunityForum and ByokHomeworkSolverDrawer SSR", () => {
 			unsubscribe()
 
 			expect(clearNotificationCount).toBe(1)
-			expect(readByokProviderApiKey("openai")).toBe("")
+			expect(await runConfig((s) => s.getApiKey("openai"))).toBe("")
 			expect(localStore.getItem(TUTOR_THREADS_STORAGE_KEY)).toBeNull()
 			expect(localStore.getItem(BYOK_REMEMBER_KEY_STORAGE_KEY)).toBeNull()
 			expect(localStore.getItem(BYOK_ENABLED_PROVIDERS_STORAGE_KEY)).toBeNull()
-			expect(readEnabledByokProviders().anthropic).toBe(true)
+			expect(
+				(await runConfig((s) => s.getEnabledProviders())).anthropic
+			).toBe(true)
 
 			const streamingCardHtml = renderToStaticMarkup(
 				<ByokFollowUpChatCard

@@ -133,6 +133,19 @@ const normalizeBaseUrl = (provider: ByokProviderKind, url: string): string => {
 		: BYOK_PROVIDER_CATALOG[provider].defaultBaseUrl
 }
 
+const resolveNextBaseUrl = (
+	provider: ByokProviderKind,
+	url: string,
+	previousUrl: string
+): string => {
+	const trimmed = url.trim()
+	if (trimmed.length === 0) {
+		return BYOK_PROVIDER_CATALOG[provider].defaultBaseUrl
+	}
+	const validation = validateByokProviderBaseUrl(provider, trimmed)
+	return validation.ok ? validation.baseUrl : previousUrl
+}
+
 const normalizeEnabledProviders = (
 	candidate: ProviderBooleanMap,
 	fallback: ProviderBooleanMap
@@ -196,7 +209,11 @@ export const applyProviderConfigWriteOp = (
 				customModels: snapshot.customModels,
 				baseUrls: {
 					...snapshot.baseUrls,
-					[op.provider]: normalizeBaseUrl(op.provider, op.url)
+					[op.provider]: resolveNextBaseUrl(
+						op.provider,
+						op.url,
+						snapshot.baseUrls[op.provider]
+					)
 				},
 				enabledProviders: snapshot.enabledProviders,
 				tutorThreadStoreEncoded: snapshot.tutorThreadStoreEncoded

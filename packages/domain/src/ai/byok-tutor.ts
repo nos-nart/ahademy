@@ -2873,6 +2873,144 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 		return text
 	}
 
+	private buildAnthropicWireMessages(
+		rawMessages: TextOptions<Record<string, unknown>>["messages"],
+		optionsConfig?: {
+			readonly expectJson?: boolean
+			readonly lastMessageIdx?: number
+		}
+	): Array<{
+		readonly role: "user" | "assistant"
+		readonly content: string | Array<Record<string, unknown>>
+	}> {
+		type AnthropicWireMessage = {
+			readonly role: "user" | "assistant"
+			readonly content: string | Array<Record<string, unknown>>
+		}
+		const toBlocks = (
+			content: string | Array<Record<string, unknown>>
+		): Array<Record<string, unknown>> =>
+			typeof content === "string"
+				? content.trim().length > 0
+					? [{ type: "text", text: content }]
+					: []
+				: content.filter(
+						(block) =>
+							block.type !== "text" ||
+							(typeof block.text === "string" && block.text.trim().length > 0)
+					)
+
+		const appendOrMergeTurn = (
+			merged: Array<AnthropicWireMessage>,
+			entry: AnthropicWireMessage
+		) => {
+			const filteredContent =
+				typeof entry.content === "string"
+					? entry.content
+					: entry.content.filter(
+							(block) =>
+								block.type !== "text" ||
+								(typeof block.text === "string" && block.text.trim().length > 0)
+						)
+			if (
+				(typeof filteredContent === "string" &&
+					filteredContent.trim().length === 0) ||
+				(Array.isArray(filteredContent) && filteredContent.length === 0)
+			) {
+				return
+			}
+			const prev = merged[merged.length - 1]
+			if (prev === undefined || prev.role !== entry.role) {
+				merged.push({ role: entry.role, content: filteredContent })
+				return
+			}
+			if (
+				typeof prev.content === "string" &&
+				typeof filteredContent === "string"
+			) {
+				merged[merged.length - 1] = {
+					role: prev.role,
+					content: `${prev.content}\n\n${filteredContent}`
+				}
+			} else {
+				merged[merged.length - 1] = {
+					role: prev.role,
+					content: [...toBlocks(prev.content), ...toBlocks(filteredContent)]
+				}
+			}
+		}
+
+		const merged: Array<AnthropicWireMessage> = []
+		for (let idx = 0; idx < rawMessages.length; idx += 1) {
+			const msg = rawMessages[idx]
+			if (msg === undefined) {
+				continue
+			}
+			if (msg.role === "tool") {
+				appendOrMergeTurn(merged, {
+					role: "user",
+					content: [
+						{
+							type: "tool_result",
+							tool_use_id: msg.toolCallId ?? "",
+							content: stringifyModelMessageContent(msg)
+						}
+					]
+				})
+				continue
+			}
+			const images = extractImagePartsFromModelMessage(msg)
+			const rawText = extractTextFromModelMessage(msg)
+			const finalText =
+				optionsConfig?.expectJson === true &&
+				msg.role === "user" &&
+				idx === optionsConfig.lastMessageIdx
+					? appendJsonInstructionIfNeeded(rawText, true)
+					: rawText
+
+			if (
+				msg.role === "assistant" &&
+				Array.isArray(msg.toolCalls) &&
+				msg.toolCalls.length > 0
+			) {
+				const blocks: Array<Record<string, unknown>> = []
+				if (finalText.trim().length > 0) {
+					blocks.push({ type: "text", text: finalText })
+				}
+				for (const tc of msg.toolCalls) {
+					blocks.push({
+						type: "tool_use",
+						id: tc.id,
+						name: tc.function.name,
+						input: parseJsonObjectOrEmpty(tc.function.arguments)
+					})
+				}
+				appendOrMergeTurn(merged, { role: "assistant", content: blocks })
+				continue
+			}
+
+			const role: "user" | "assistant" =
+				msg.role === "assistant" ? "assistant" : "user"
+			if (images.length === 0) {
+				appendOrMergeTurn(merged, { role, content: finalText })
+				continue
+			}
+			const blocks: Array<Record<string, unknown>> = images.map((img) => ({
+				type: "image",
+				source: {
+					type: "base64",
+					media_type: img.mimeType,
+					data: img.base64Data
+				}
+			}))
+			if (finalText.trim().length > 0) {
+				blocks.push({ type: "text", text: finalText })
+			}
+			appendOrMergeTurn(merged, { role, content: blocks })
+		}
+		return merged
+	}
+
 	private async executeAnthropicRequest(
 		options: TextOptions<Record<string, unknown>>,
 		systemText: string,
@@ -2881,72 +3019,10 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 		signal: AbortSignal | undefined
 	): Promise<string> {
 		const endpoint = `${this.baseUrl}/messages`
-		type AnthropicWireMessage = {
-			readonly role: "user" | "assistant"
-			readonly content: string | Array<Record<string, unknown>>
-		}
-		const coalesceAnthropicMessages = (
-			rawList: ReadonlyArray<AnthropicWireMessage>
-		): Array<AnthropicWireMessage> => {
-			const merged: Array<AnthropicWireMessage> = []
-			for (const entry of rawList) {
-				const prev = merged[merged.length - 1]
-				if (prev === undefined || prev.role !== entry.role) {
-					merged.push(entry)
-					continue
-				}
-				const toBlocks = (
-					content: string | Array<Record<string, unknown>>
-				): Array<Record<string, unknown>> =>
-					typeof content === "string"
-						? content.length > 0
-							? [{ type: "text", text: content }]
-							: []
-						: content
-				if (typeof prev.content === "string" && typeof entry.content === "string") {
-					merged[merged.length - 1] = {
-						role: prev.role,
-						content:
-							prev.content.length > 0 && entry.content.length > 0
-								? `${prev.content}\n\n${entry.content}`
-								: `${prev.content}${entry.content}`
-					}
-				} else {
-					merged[merged.length - 1] = {
-						role: prev.role,
-						content: [...toBlocks(prev.content), ...toBlocks(entry.content)]
-					}
-				}
-			}
-			return merged
-		}
-
-		const rawAnthropicMessages: Array<AnthropicWireMessage> = options.messages.map(
-			(msg, idx) => {
-				const images = extractImagePartsFromModelMessage(msg)
-				const finalText = appendJsonInstructionIfNeeded(
-					extractTextFromModelMessage(msg),
-					expectJson && msg.role === "user" && idx === lastMessageIdx
-				)
-				const role = msg.role === "assistant" ? "assistant" : "user"
-				if (images.length === 0) {
-					return { role, content: finalText }
-				}
-				const blocks: Array<Record<string, unknown>> = images.map((img) => ({
-					type: "image",
-					source: {
-						type: "base64",
-						media_type: img.mimeType,
-						data: img.base64Data
-					}
-				}))
-				if (finalText.trim().length > 0) {
-					blocks.push({ type: "text", text: finalText })
-				}
-				return { role, content: blocks }
-			}
-		)
-		const anthropicMessages = coalesceAnthropicMessages(rawAnthropicMessages)
+		const anthropicMessages = this.buildAnthropicWireMessages(options.messages, {
+			expectJson,
+			lastMessageIdx
+		})
 
 		const payload = await this.postJsonWithSecretScrubbing<{
 			readonly content?: ReadonlyArray<{
@@ -3146,6 +3222,20 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 				const decoder = new TextDecoder()
 				let buffer = ""
 				let emittedAny = false
+				const drainSseBuffer = (chunkText: string): Array<ProviderStreamEvent> => {
+					buffer += chunkText
+					const lines = buffer.split(/\r?\n/)
+					buffer = lines.pop() ?? ""
+					const collected: Array<ProviderStreamEvent> = []
+					for (const line of lines) {
+						const trimmed = line.trim()
+						if (!trimmed.startsWith("data:")) {
+							continue
+						}
+						collected.push(...parser.consume(trimmed.slice(5).trim()))
+					}
+					return collected
+				}
 
 				if (Option.isSome(webResponse) && webResponse.value.body !== null) {
 					const reader = webResponse.value.body.getReader()
@@ -3166,19 +3256,11 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 							if (done) {
 								break
 							}
-							buffer += decoder.decode(value, { stream: true })
-							const lines = buffer.split(/\r?\n/)
-							buffer = lines.pop() ?? ""
-							for (const line of lines) {
-								const trimmed = line.trim()
-								if (!trimmed.startsWith("data:")) {
-									continue
-								}
-								const events = parser.consume(trimmed.slice(5).trim())
-								for (const event of events) {
-									emittedAny = true
-									yield event
-								}
+							for (const event of drainSseBuffer(
+								decoder.decode(value, { stream: true })
+							)) {
+								emittedAny = true
+								yield event
 							}
 						}
 					} finally {
@@ -3190,19 +3272,11 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 						if (isSignalAborted(signal)) {
 							throw new DOMException("The operation was aborted.", "AbortError")
 						}
-						buffer += decoder.decode(chunk, { stream: true })
-						const lines = buffer.split(/\r?\n/)
-						buffer = lines.pop() ?? ""
-						for (const line of lines) {
-							const trimmed = line.trim()
-							if (!trimmed.startsWith("data:")) {
-								continue
-							}
-							const events = parser.consume(trimmed.slice(5).trim())
-							for (const event of events) {
-								emittedAny = true
-								yield event
-							}
+						for (const event of drainSseBuffer(
+							decoder.decode(chunk, { stream: true })
+						)) {
+							emittedAny = true
+							yield event
 						}
 					}
 				}
@@ -3359,118 +3433,7 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 
 		if (this.provider === "anthropic") {
 			const endpoint = `${this.baseUrl}/messages`
-			const anthropicMessages: Array<{
-				readonly role: "user" | "assistant"
-				readonly content: string | Array<Record<string, unknown>>
-			}> = []
-			let lastWasToolResultTurn = false
-
-			for (const msg of options.messages) {
-				if (msg.role === "tool") {
-					const toolResultBlock: Record<string, unknown> = {
-						type: "tool_result",
-						tool_use_id: msg.toolCallId ?? "",
-						content: stringifyModelMessageContent(msg)
-					}
-					const prevTurn = anthropicMessages[anthropicMessages.length - 1]
-					if (
-						lastWasToolResultTurn &&
-						prevTurn !== undefined &&
-						prevTurn.role === "user" &&
-						Array.isArray(prevTurn.content)
-					) {
-						prevTurn.content.push(toolResultBlock)
-					} else {
-						anthropicMessages.push({
-							role: "user",
-							content: [toolResultBlock]
-						})
-					}
-					lastWasToolResultTurn = true
-					continue
-				}
-
-				lastWasToolResultTurn = false
-				const images = extractImagePartsFromModelMessage(msg)
-				const finalText = extractTextFromModelMessage(msg)
-				if (msg.role === "assistant" && Array.isArray(msg.toolCalls) && msg.toolCalls.length > 0) {
-					const blocks: Array<Record<string, unknown>> = []
-					if (finalText.length > 0) {
-						blocks.push({ type: "text", text: finalText })
-					}
-					for (const tc of msg.toolCalls) {
-						blocks.push({
-							type: "tool_use",
-							id: tc.id,
-							name: tc.function.name,
-							input: parseJsonObjectOrEmpty(tc.function.arguments)
-						})
-					}
-					anthropicMessages.push({
-						role: "assistant",
-						content: blocks
-					})
-					continue
-				}
-				if (images.length === 0) {
-					const role = msg.role === "assistant" ? "assistant" : "user"
-					const prev = anthropicMessages[anthropicMessages.length - 1]
-					if (prev !== undefined && prev.role === role) {
-						if (typeof prev.content === "string") {
-							anthropicMessages[anthropicMessages.length - 1] = {
-								role,
-								content:
-									prev.content.length > 0 && finalText.length > 0
-										? `${prev.content}\n\n${finalText}`
-										: `${prev.content}${finalText}`
-							}
-						} else if (Array.isArray(prev.content) && finalText.trim().length > 0) {
-							anthropicMessages[anthropicMessages.length - 1] = {
-								role,
-								content: [...prev.content, { type: "text", text: finalText }]
-							}
-						}
-					} else {
-						anthropicMessages.push({
-							role,
-							content: finalText
-						})
-					}
-				} else {
-					const role = msg.role === "assistant" ? "assistant" : "user"
-					const nextBlocks: Array<Record<string, unknown>> = images.map((img) => ({
-						type: "image",
-						source: {
-							type: "base64",
-							media_type: img.mimeType,
-							data: img.base64Data
-						}
-					}))
-					if (finalText.trim().length > 0) {
-						nextBlocks.push({ type: "text", text: finalText })
-					}
-					const prev = anthropicMessages[anthropicMessages.length - 1]
-					if (prev !== undefined && prev.role === role) {
-						const prevBlocks =
-							typeof prev.content === "string"
-								? prev.content.length > 0
-									? [{ type: "text", text: prev.content }]
-									: []
-								: Array.isArray(prev.content)
-									? prev.content
-									: []
-						anthropicMessages[anthropicMessages.length - 1] = {
-							role,
-							content: [...prevBlocks, ...nextBlocks]
-						}
-					} else {
-						anthropicMessages.push({
-							role,
-							content: nextBlocks
-						})
-					}
-				}
-			}
+			const anthropicMessages = this.buildAnthropicWireMessages(options.messages)
 
 			yield* this.streamSseOrJsonEvents(
 				"Anthropic",
@@ -3872,23 +3835,7 @@ export const probeByokProviderConnection = Effect.fn("ByokTutor.probeByokProvide
 		const timeoutMs = Math.max(250, request.timeoutMs ?? DEFAULT_BYOK_PROBE_TIMEOUT_MS)
 
 		const executeProbeGet = (url: string) =>
-			request.signal !== undefined
-				? Effect.tryPromise({
-						try: () => {
-							if (request.signal?.aborted) {
-								return Promise.reject(new DOMException("The operation was aborted.", "AbortError"))
-							}
-							return Effect.runPromise(
-								httpClient.execute(HttpClientRequest.get(url, { headers })),
-								{ signal: request.signal }
-							)
-						},
-						catch: (cause) =>
-							request.signal?.aborted
-								? new DOMException("The operation was aborted.", "AbortError")
-								: cause
-					})
-				: httpClient.execute(HttpClientRequest.get(url, { headers }))
+			httpClient.execute(HttpClientRequest.get(url, { headers }))
 
 		const probeProgram = Effect.gen(function* () {
 			let response = yield* executeProbeGet(endpoint)
@@ -5341,17 +5288,3 @@ export const encodePersistedTutorThreadStore = (state: PersistedTutorThreadStore
 		version: TUTOR_THREADS_STORAGE_VERSION,
 		state
 	})
-
-export const validateByokApiKey = (
-	apiKey: string
-): Effect.Effect<string, MissingByokApiKeyError> => {
-	const trimmed = apiKey.trim()
-	if (trimmed.length === 0) {
-		return Effect.fail(
-			new MissingByokApiKeyError({
-				message: "Vui lòng dán Google AI Studio Gemini API key của bạn trước khi giải bài."
-			})
-		)
-	}
-	return Effect.succeed(trimmed)
-}

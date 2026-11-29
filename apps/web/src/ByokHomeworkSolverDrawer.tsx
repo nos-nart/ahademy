@@ -135,7 +135,8 @@ import {
 	useId,
 	useMemo,
 	useRef,
-	useState
+	useState,
+	useSyncExternalStore
 } from "react"
 import { BackwardStepperDrill } from "./BackwardStepperDrill"
 import {
@@ -189,6 +190,32 @@ const IDLE_THREAD_RUN_STATE: TutorThreadRunState = {
 	runGeneration: 0,
 	streamingTurnId: null,
 	errorMessage: null
+}
+
+let draftQueueSeq = 0
+function nextUniqueDraftQueueItemId(): string {
+	draftQueueSeq += 1
+	return `q-item-${Date.now()}-${draftQueueSeq}`
+}
+
+const DESKTOP_TUTOR_MEDIA_QUERY = "(min-width: 768px)"
+
+function subscribeDesktopViewport(callback: () => void): () => void {
+	if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+		return () => {}
+	}
+	const media = window.matchMedia(DESKTOP_TUTOR_MEDIA_QUERY)
+	media.addEventListener("change", callback)
+	return () => {
+		media.removeEventListener("change", callback)
+	}
+}
+
+function getDesktopViewportSnapshot(): boolean {
+	if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+		return true
+	}
+	return window.matchMedia(DESKTOP_TUTOR_MEDIA_QUERY).matches
 }
 
 export type ByokExerciseIntakeMode =
@@ -2982,7 +3009,7 @@ export function ByokHomeworkSolverDrawer({
 
 	const initialQueueItemId = examQuestion
 		? `q-item-${examQuestion.questionId}`
-		: "q-item-1"
+		: nextUniqueDraftQueueItemId()
 
 	const initialCoachingDraft =
 		examQuestion !== undefined && !hasPersistedInitialContent
@@ -3119,6 +3146,13 @@ export function ByokHomeworkSolverDrawer({
 	const draftSeqRef = useRef(1)
 	const questionQueueRef = useRef(questionQueue)
 	questionQueueRef.current = questionQueue
+	const activeQueueItemIdRef = useRef(activeQueueItemId)
+	activeQueueItemIdRef.current = activeQueueItemId
+	const isDesktopViewport = useSyncExternalStore(
+		subscribeDesktopViewport,
+		getDesktopViewportSnapshot,
+		() => true
+	)
 	const currentHandoffKey = `${examQuestion?.questionId ?? ""}:${initialQuestion}:${initialStudentAttempt}`
 	const prevHandoffKeyRef = useRef(currentHandoffKey)
 
@@ -3586,7 +3620,7 @@ export function ByokHomeworkSolverDrawer({
 		}
 		const handoffId = examQuestion
 			? `q-item-${examQuestion.questionId}`
-			: "q-item-1"
+			: nextUniqueDraftQueueItemId()
 		const existing = questionQueueRef.current.find(
 			(item) => item.queueItemId === handoffId
 		)
@@ -3893,18 +3927,15 @@ export function ByokHomeworkSolverDrawer({
 			probeGenerationSeqRef.current !== currentProbeGeneration ||
 			probeExit._tag === "Failure"
 		) {
+			if (probeGenerationSeqRef.current === currentProbeGeneration) {
+				setUiSessionState((prev) => ({
+					...prev,
+					probingProvider: null
+				}))
+			}
 			return
 		}
 		const probeResult = probeExit.value
-		const failureText =
-			probeResult.failure !== null
-				? formatByokProviderFailureMessage(
-						probeResult.failure,
-						probeProvider,
-						probeModel,
-						t.byok
-					)
-				: ""
 		setUiSessionState((prev) => ({
 			...prev,
 			probingProvider: null,
@@ -3913,7 +3944,7 @@ export function ByokHomeworkSolverDrawer({
 				...prev.connectionProbeByProvider,
 				[probeProvider]: probeResult
 			},
-			bannerErrorMessage: failureText.length > 0 ? failureText : null
+			bannerErrorMessage: null
 		}))
 	}
 
@@ -3976,6 +4007,12 @@ export function ByokHomeworkSolverDrawer({
 			probeGenerationSeqRef.current !== currentGeneration ||
 			refreshExit._tag === "Failure"
 		) {
+			if (probeGenerationSeqRef.current === currentGeneration) {
+				setUiSessionState((prev) => ({
+					...prev,
+					isRefreshingAllProviders: false
+				}))
+			}
 			return
 		}
 		const probeEntries = refreshExit.value
@@ -4358,6 +4395,7 @@ export function ByokHomeworkSolverDrawer({
 	}
 
 	const handleImageAttachmentUpload = (file: File) => {
+		const startedWithActiveId = activeQueueItemId !== null
 		const targetSnapshot = activeItem
 		const targetQueueItemId = targetSnapshot.queueItemId
 		const candidateMime = (file.type || "image/png").trim().toLowerCase()
@@ -4393,6 +4431,9 @@ export function ByokHomeworkSolverDrawer({
 					const existingInQueue = questionQueueRef.current.find(
 						(item) => item.queueItemId === targetQueueItemId
 					)
+					if (startedWithActiveId && existingInQueue === undefined) {
+						return
+					}
 					const baseItem = existingInQueue ?? targetSnapshot
 					const validation = validateByokAttachmentInput({
 						existingCount: baseItem.attachments.length,
@@ -4419,17 +4460,26 @@ export function ByokHomeworkSolverDrawer({
 						mimeType: validation.mimeType,
 						dataUrl
 					}
+					let committed = false
 					setQuestionQueue((prev) => {
 						const exists = prev.some(
 							(item) => item.queueItemId === targetQueueItemId
 						)
 						if (exists) {
+							committed = true
 							return prev.map((item) =>
 								item.queueItemId === targetQueueItemId
 									? { ...item, attachments: [...item.attachments, attachment] }
 									: item
 							)
 						}
+						if (
+							startedWithActiveId ||
+							activeQueueItemIdRef.current !== null
+						) {
+							return prev
+						}
+						committed = true
 						const promoted: TutorQueueQuestionItem = {
 							...baseItem,
 							label:
@@ -4445,7 +4495,9 @@ export function ByokHomeworkSolverDrawer({
 						}
 						return [...prev, promoted]
 					})
-					setActiveQueueItemId(targetQueueItemId)
+					if (committed && !startedWithActiveId && activeQueueItemIdRef.current === null) {
+						setActiveQueueItemId(targetQueueItemId)
+					}
 				},
 				onFailure: () => {
 					setBannerError(t.examParse.readFailed)
@@ -4561,14 +4613,13 @@ export function ByokHomeworkSolverDrawer({
 		if (!target) {
 			return
 		}
-		setUiSessionState((prev) =>
-			prev.expandedSubjectIds.includes(target.subject)
-				? prev
-				: {
-						...prev,
-						expandedSubjectIds: [...prev.expandedSubjectIds, target.subject]
-					}
-		)
+		setUiSessionState((prev) => ({
+			...prev,
+			bannerErrorMessage: null,
+			expandedSubjectIds: prev.expandedSubjectIds.includes(target.subject)
+				? prev.expandedSubjectIds
+				: [...prev.expandedSubjectIds, target.subject]
+		}))
 		const targetProvider =
 			target.modelSelectionExplicit === true
 				? (target.activeProvider ?? provider)
@@ -6293,12 +6344,23 @@ export function ByokHomeworkSolverDrawer({
 	const providerSettingsDialogNode = (
 		<TutorProviderSettingsDialog
 			open={uiSessionState.providerSettingsDialogOpen}
-			onOpenChange={(nextOpen) =>
+			onOpenChange={(nextOpen) => {
+				if (!nextOpen) {
+					probeGenerationSeqRef.current += 1
+					probeAbortRef.current?.abort()
+				}
 				setUiSessionState((prev) => ({
 					...prev,
-					providerSettingsDialogOpen: nextOpen
+					providerSettingsDialogOpen: nextOpen,
+					...(nextOpen
+						? {}
+						: {
+								probingProvider: null,
+								isRefreshingAllProviders: false,
+								bannerErrorMessage: null
+							})
 				}))
-			}
+			}}
 			activeProvider={provider}
 			activeModel={selectedModel}
 			selectedProvider={uiSessionState.providerSettingsSelected}
@@ -6314,7 +6376,8 @@ export function ByokHomeworkSolverDrawer({
 				setUiSessionState((prev) => ({
 					...prev,
 					providerSettingsSelected: nextProv,
-					providerDialogModelSearch: ""
+					providerDialogModelSearch: "",
+					bannerErrorMessage: null
 				}))
 			}}
 			enabledProviders={enabledProviders}
@@ -6711,7 +6774,7 @@ export function ByokHomeworkSolverDrawer({
 					className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-border bg-background px-3 py-1.5 sm:px-5"
 				>
 					<div className="flex min-w-0 flex-wrap items-center gap-2">
-						<div className="md:hidden">
+						{!isDesktopViewport && (
 							<UiDrawer.Root side="left">
 								<UiDrawer.Trigger
 									data-slot="tutor-mobile-sidebar-trigger"
@@ -6730,7 +6793,7 @@ export function ByokHomeworkSolverDrawer({
 									{tutorSidebarContent}
 								</UiDrawer.Content>
 							</UiDrawer.Root>
-						</div>
+						)}
 									<Badge
 										variant="secondary"
 										data-slot="tutor-active-subject-badge"
@@ -6903,16 +6966,20 @@ export function ByokHomeworkSolverDrawer({
 					data-slot="tutor-two-pane-layout"
 					className="h-full w-full bg-background"
 				>
-					<ResizablePanel
-						defaultSize="280px"
-						minSize="220px"
-						maxSize="420px"
-						className="hidden h-full md:block"
-					>
-						{tutorSidebarContent}
-					</ResizablePanel>
+					{isDesktopViewport && (
+						<>
+							<ResizablePanel
+								defaultSize="280px"
+								minSize="220px"
+								maxSize="420px"
+								className="h-full"
+							>
+								{tutorSidebarContent}
+							</ResizablePanel>
 
-					<ResizableHandle withHandle className="hidden md:flex" />
+							<ResizableHandle withHandle />
+						</>
+					)}
 
 					<ResizablePanel minSize="50%" className="h-full">
 						{tutorCenterCanvas}

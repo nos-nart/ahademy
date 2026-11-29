@@ -222,6 +222,22 @@ describe("ProviderConfigMachine", () => {
 			BYOK_PROVIDER_CATALOG.ollama.defaultBaseUrl
 		)
 
+		const withCustomOllama = applyProviderConfigWriteOp(
+			DEFAULT_PROVIDER_CONFIG_SNAPSHOT,
+			{
+				_tag: "SetBaseUrl",
+				provider: "ollama",
+				url: "http://127.0.0.1:11435/v1"
+			}
+		)
+		expect(withCustomOllama.baseUrls.ollama).toBe("http://127.0.0.1:11435/v1")
+		const afterInvalidOllama = applyProviderConfigWriteOp(withCustomOllama, {
+			_tag: "SetBaseUrl",
+			provider: "ollama",
+			url: "http://169.254.169.254/latest"
+		})
+		expect(afterInvalidOllama.baseUrls.ollama).toBe("http://127.0.0.1:11435/v1")
+
 		const reduced = applyProviderConfigWriteOps(
 			DEFAULT_PROVIDER_CONFIG_SNAPSHOT,
 			[
