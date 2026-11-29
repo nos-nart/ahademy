@@ -369,11 +369,27 @@ describe("Learning Loop Domain Model", () => {
 
 		expect(state.mistakeQueue[0]?.status).toBe("repaired")
 		expect(state.summary.needsReviewConceptIds).toHaveLength(0)
-		expect(state.summary.masteredConceptCount).toBe(1)
+		expect(state.summary.masteredConceptCount).toBe(0)
 
 		const briefAfter = buildWeaknessRepairBrief(state)
 		expect(briefAfter.pendingRepairCount).toBe(0)
 		expect(briefAfter.repairedCount).toBe(1)
+
+		// Reach >= 70% accuracy (3 correct out of 4 attempts) -> concept counts as mastered
+		for (let i = 0; i < 2; i++) {
+			state = recordConceptAttemptOutcome(state, {
+				conceptId: SAMPLE_PACK.conceptId,
+				conceptTitle: SAMPLE_PACK.title,
+				subject: SAMPLE_PACK.subject,
+				exerciseId: `ex-chem-master-${i + 2}`,
+				source: "practice_exercise",
+				isCorrect: true,
+				promptSummary: "Luyện tập củng cố",
+				repairHintMarkdown: "Gợi ý",
+				timestampEpochMs: 1_700_000_120_000 + i * 20_000
+			})
+		}
+		expect(state.summary.masteredConceptCount).toBe(1)
 	})
 
 	it("records mock exam wrong answers into mistakeQueue and allows explicit repair", () => {
@@ -1039,7 +1055,7 @@ describe("Learning Loop Domain Model", () => {
 		const masteryRec = multiFailState.mastery[0]!
 		expect(masteryRec.correctCount).toBe(1)
 		expect(masteryRec.attemptsCount).toBe(4)
-		expect(multiFailState.summary.masteredConceptCount).toBe(1)
+		expect(multiFailState.summary.masteredConceptCount).toBe(0)
 	})
 
 	it("resolves target school picker modes across K-12 tracks, normalizes optional school names, and decodes UserAcademicProfile with or without targetSchoolName", () => {
@@ -1309,5 +1325,76 @@ describe("Learning Loop Domain Model", () => {
 		expect(reopenedManual.mastery[0]?.correctCount).toBe(
 			beforeManualRepair.correctCount
 		)
+	})
+
+	it("skips unkeyed exams in recordMockExamAttemptOutcome and enforces practice repair cooldown in markMistakeRepaired", () => {
+		const initial = createEmptyLearningLoopState(UserId.makeUnsafe("student-r5-6"))
+		const unkeyedExam: MockExam = {
+			examId: ExamId.makeUnsafe("exam-unkeyed-1"),
+			version: 1,
+			title: "Đề tự luyện chưa có đáp án",
+			stage: "high_school",
+			gradeOrTrack: "Lớp 11",
+			subject: "chemistry",
+			durationSeconds: 900,
+			hasOfficialAnswerKey: false,
+			questions: [
+				{
+					_tag: "MultipleChoiceQuestion",
+					questionId: QuestionId.makeUnsafe("q-u-1"),
+					promptMarkdown: "Câu hỏi chưa chốt đáp án",
+					options: ["A", "B", "C", "D"],
+					correctOptionIndex: 0,
+					explanationMarkdown: "Chưa có đáp án",
+					conceptId: SAMPLE_PACK.conceptId
+				}
+			]
+		}
+		const afterUnkeyed = recordMockExamAttemptOutcome(
+			initial,
+			unkeyedExam,
+			[
+				MultipleChoiceAnswer.makeUnsafe({
+					_tag: "MultipleChoiceAnswer",
+					questionId: QuestionId.makeUnsafe("q-u-1"),
+					selectedOptionIndex: 2
+				})
+			],
+			[SAMPLE_PACK],
+			1_700_000_000_000
+		)
+		expect(afterUnkeyed).toBe(initial)
+
+		const failedAt = 1_700_000_000_000
+		const withMistake = recordConceptAttemptOutcome(initial, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			exerciseId: "ex-cool-1",
+			source: "practice_exercise",
+			isCorrect: false,
+			promptSummary: "Bài cần cooldown",
+			repairHintMarkdown: "Gợi ý",
+			timestampEpochMs: failedAt
+		})
+		const mistakeId = withMistake.mistakeQueue[0]!.mistakeId
+
+		const repairedTooFast = markMistakeRepaired(
+			withMistake,
+			mistakeId,
+			failedAt + 3_000
+		)
+		expect(repairedTooFast.mistakeQueue[0]?.status).toBe("repaired")
+		expect(repairedTooFast.xpCounters?.repairedMistakeIds).toHaveLength(0)
+
+		const repairedAfterCooldown = markMistakeRepaired(
+			withMistake,
+			mistakeId,
+			failedAt + 20_000
+		)
+		expect(repairedAfterCooldown.mistakeQueue[0]?.status).toBe("repaired")
+		expect(repairedAfterCooldown.xpCounters?.repairedMistakeIds).toEqual([
+			mistakeId
+		])
 	})
 })

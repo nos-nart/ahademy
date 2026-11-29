@@ -1001,10 +1001,25 @@ const planResolveRecurringScope = (
 			}
 		}
 
+		const hasEntryOnlyFieldEdit =
+			pending._tag === "EditOccurrence" &&
+			parent._tag === "RecurringWeeklyEntry" &&
+			(pending.category !== parent.category ||
+				pending.subject !== parent.subject ||
+				compactOptionalScheduleString(pending.teacherOrHost) !==
+					compactOptionalScheduleString(parent.teacherOrHost) ||
+				(pending.linkedConceptId ?? parent.linkedConceptId) !==
+					parent.linkedConceptId ||
+				(pending.linkedExamId ?? parent.linkedExamId) !== parent.linkedExamId)
+
 		if (
 			pending._tag === "EditOccurrence" &&
-			pending.recurrenceKind === "OneOffEntry"
+			(pending.recurrenceKind === "OneOffEntry" || hasEntryOnlyFieldEdit)
 		) {
+			const oneOffDate =
+				pending.recurrenceKind === "OneOffEntry"
+					? pending.date
+					: pending.occurrenceDate
 			const cancelled: CancelledOccurrence = {
 				_tag: "CancelledOccurrence",
 				overrideId: resolvedOverrideId,
@@ -1027,7 +1042,7 @@ const planResolveRecurringScope = (
 				teacherOrHost: pending.teacherOrHost,
 				locationOrLink: pending.locationOrLink,
 				notes: pending.notes,
-				date: pending.date,
+				date: pending.date ?? oneOffDate,
 				daysOfWeek: pending.daysOfWeek,
 				effectiveFrom: pending.effectiveFrom,
 				effectiveUntil: pending.effectiveUntil,
@@ -1276,15 +1291,47 @@ const planResolveRecurringScope = (
 	const nextEntries = root.entries.map((item) =>
 		item.entryId === parent.entryId ? nextEntry : item
 	)
-	const removedOverrides =
-		nextEntry._tag === "OneOffEntry"
-			? root.overrides.filter((item) => item.entryId === parent.entryId)
-			: existingOverride !== undefined
-				? [existingOverride]
-				: []
-	const removedOverrideIds = new Set(
-		removedOverrides.map((item) => item.overrideId)
-	)
+	const isOverrideOrphaned = (item: ScheduleOverride): boolean => {
+		if (item.entryId !== parent.entryId) {
+			return false
+		}
+		if (nextEntry._tag === "OneOffEntry") {
+			return true
+		}
+		if (
+			existingOverride !== undefined &&
+			item.overrideId === existingOverride.overrideId
+		) {
+			return true
+		}
+		if (
+			!nextEntry.daysOfWeek.includes(getIsoWeekdayForDate(item.occurrenceDate))
+		) {
+			return true
+		}
+		if (
+			nextEntry.effectiveFrom !== undefined &&
+			compareIsoDateStrings(item.occurrenceDate, nextEntry.effectiveFrom) < 0
+		) {
+			return true
+		}
+		if (
+			nextEntry.effectiveUntil !== undefined &&
+			compareIsoDateStrings(item.occurrenceDate, nextEntry.effectiveUntil) > 0
+		) {
+			return true
+		}
+		return false
+	}
+	const seenRemovedIds = new Set<ScheduleOverrideId>()
+	const removedOverrides: Array<ScheduleOverride> = []
+	for (const item of root.overrides) {
+		if (isOverrideOrphaned(item) && !seenRemovedIds.has(item.overrideId)) {
+			seenRemovedIds.add(item.overrideId)
+			removedOverrides.push(item)
+		}
+	}
+	const removedOverrideIds = seenRemovedIds
 	const nextOverrides =
 		removedOverrideIds.size > 0
 			? root.overrides.filter(

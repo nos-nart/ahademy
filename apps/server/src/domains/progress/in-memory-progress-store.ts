@@ -22,14 +22,26 @@ export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
 		)(function*(userId) {
 			return yield* Effect.sync(() => {
 				const userAttempts = Array.from(state.attemptsById.values()).filter(
-					(attempt) =>
-						attempt.userId === userId && attempt.scoreSummary !== undefined
+					(attempt) => {
+						if (attempt.userId !== userId || attempt.scoreSummary === undefined) {
+							return false
+						}
+						const exam = state.examsById.get(attempt.examId)
+						return exam?.hasOfficialAnswerKey !== false
+					}
 				)
 				const completedExamCount = userAttempts.length
-				const totalScoreSum = userAttempts.reduce(
-					(acc, item) => acc + (item.scoreSummary?.totalScore ?? 0),
-					0
-				)
+				const totalScoreSum = userAttempts.reduce((acc, item) => {
+					const summary = item.scoreSummary
+					if (summary === undefined) {
+						return acc
+					}
+					const scoreOutOf10 =
+						summary.maxScore > 0
+							? Number(((summary.totalScore / summary.maxScore) * 10).toFixed(2))
+							: summary.totalScore
+					return acc + scoreOutOf10
+				}, 0)
 				const averageScore =
 					completedExamCount > 0
 						? Number((totalScoreSum / completedExamCount).toFixed(2))

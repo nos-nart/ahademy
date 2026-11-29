@@ -57,9 +57,14 @@ function recomputeSummary(
 	let masteredConceptCount = 0
 	for (const record of mastery) {
 		const hasPendingMistake = pendingConceptIds.has(record.conceptId)
-		if (!hasPendingMistake && record.correctCount > 0) {
+		const accuracy =
+			record.attemptsCount > 0 ? record.correctCount / record.attemptsCount : 0
+		if (!hasPendingMistake && record.correctCount > 0 && accuracy >= 0.7) {
 			masteredConceptCount += 1
-		} else if (record.attemptsCount > record.correctCount) {
+		} else if (
+			hasPendingMistake ||
+			(record.correctCount === 0 && record.attemptsCount > 0)
+		) {
 			pendingConceptIds.add(record.conceptId)
 		}
 	}
@@ -254,6 +259,9 @@ export function recordMockExamAttemptOutcome(
 	catalog: ReadonlyArray<ConceptPack> = [],
 	submittedAtEpochMs = Date.now()
 ): StudentLearningLoopState {
+	if (exam.hasOfficialAnswerKey === false) {
+		return state
+	}
 	const scoreSummary = scoreMockExam(exam, answers)
 	const normalizedScoreOutOf10 =
 		scoreSummary.maxScore > 0
@@ -395,12 +403,15 @@ export function markMistakeRepaired(
 	)
 
 	const prevCounters = ensureXpCounters(state)
+	const eligibleForRepairXp =
+		target.source !== "practice_exercise" ||
+		repairedAtEpochMs - target.lastFailedAtEpochMs >=
+			MIN_PRACTICE_REPAIR_XP_COOLDOWN_MS
 	const nextCounters = {
 		...prevCounters,
-		repairedMistakeIds: addUniqueString(
-			prevCounters.repairedMistakeIds,
-			mistakeId
-		)
+		repairedMistakeIds: eligibleForRepairXp
+			? addUniqueString(prevCounters.repairedMistakeIds, mistakeId)
+			: prevCounters.repairedMistakeIds
 	}
 
 	return {

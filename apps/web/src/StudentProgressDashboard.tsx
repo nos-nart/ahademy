@@ -608,23 +608,23 @@ export function StudentProgressDashboard({
 									>
 										{t.progress.repairStartButton}
 									</Button>
-									<Button
-										type="button"
-										size="xs"
-										variant="secondary"
-										data-slot="mark-mistake-repaired-btn"
-										onClick={() => {
-											if (onMarkMistakeRepaired !== undefined) {
+									{onMarkMistakeRepaired !== undefined ? (
+										<Button
+											type="button"
+											size="xs"
+											variant="secondary"
+											data-slot="mark-mistake-repaired-btn"
+											onClick={() => {
 												setLastRepaired({
 													mistakeId: mistake.mistakeId,
 													title: mistake.conceptTitle
 												})
 												onMarkMistakeRepaired(mistake.mistakeId)
-											}
-										}}
-									>
-										{t.progress.repairMarkDoneButton}
-									</Button>
+											}}
+										>
+											{t.progress.repairMarkDoneButton}
+										</Button>
+									) : null}
 								</div>
 							</div>
 						))}

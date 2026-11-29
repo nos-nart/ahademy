@@ -309,6 +309,25 @@ export function useStudioCustomFlashcards(): ReadonlyArray<StudioCustomFlashcard
 	return useAtomValue(studioCustomFlashcardsAtom)
 }
 
+function isSignedInProgressUserId(
+	registry: AtomRegistry.AtomRegistry,
+	userId: UserId
+): boolean {
+	const rawId = String(userId).trim()
+	if (rawId.length === 0 || rawId === "guest") {
+		return false
+	}
+	const currentView = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => EMPTY_PROGRESS_VIEW_DATA
+	)
+	const activeUserId = currentView.profile?.userId
+	if (activeUserId !== undefined && String(activeUserId) === "guest") {
+		return false
+	}
+	return true
+}
+
 export function upsertStudioCustomFlashcardInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	card: StudioCustomFlashcard
@@ -317,16 +336,18 @@ export function upsertStudioCustomFlashcardInAtoms(
 	const next = [card, ...current.filter((item) => item.cardId !== card.cardId)]
 	saveStudioCustomFlashcardsToStorage(next)
 	registry.set(studioCustomFlashcardsAtom, next)
-	dispatchAhademyRpc("UpsertStudioCustomFlashcard", {
-		cardId: card.cardId,
-		userId: card.userId,
-		conceptId: card.conceptId,
-		category: card.category,
-		frontMarkdown: card.frontMarkdown,
-		backMarkdown: card.backMarkdown,
-		...(card.hintText !== undefined ? { hintText: card.hintText } : {}),
-		createdAtEpochMs: card.createdAtEpochMs
-	})
+	if (isSignedInProgressUserId(registry, card.userId)) {
+		dispatchAhademyRpc("UpsertStudioCustomFlashcard", {
+			cardId: card.cardId,
+			userId: card.userId,
+			conceptId: card.conceptId,
+			category: card.category,
+			frontMarkdown: card.frontMarkdown,
+			backMarkdown: card.backMarkdown,
+			...(card.hintText !== undefined ? { hintText: card.hintText } : {}),
+			createdAtEpochMs: card.createdAtEpochMs
+		})
+	}
 	return next
 }
 
@@ -339,10 +360,12 @@ export function deleteStudioCustomFlashcardInAtoms(
 	const next = current.filter((item) => item.cardId !== cardId)
 	saveStudioCustomFlashcardsToStorage(next)
 	registry.set(studioCustomFlashcardsAtom, next)
-	dispatchAhademyRpc("DeleteStudioCustomFlashcard", {
-		userId,
-		cardId
-	})
+	if (isSignedInProgressUserId(registry, userId)) {
+		dispatchAhademyRpc("DeleteStudioCustomFlashcard", {
+			userId,
+			cardId
+		})
+	}
 	return next
 }
 
@@ -394,14 +417,16 @@ export function recordStudioQuizAttemptInAtoms(
 	].slice(0, 50)
 	saveStudioQuizAttemptsToStorage(next)
 	registry.set(studioQuizAttemptsAtom, next)
-	dispatchAhademyRpc("RecordStudioQuizAttempt", {
-		attemptId: record.attemptId,
-		userId: record.userId,
-		conceptId: record.conceptId,
-		score: record.score,
-		totalQuestions: record.totalQuestions,
-		completedAtEpochMs: record.completedAtEpochMs
-	})
+	if (isSignedInProgressUserId(registry, record.userId)) {
+		dispatchAhademyRpc("RecordStudioQuizAttempt", {
+			attemptId: record.attemptId,
+			userId: record.userId,
+			conceptId: record.conceptId,
+			score: record.score,
+			totalQuestions: record.totalQuestions,
+			completedAtEpochMs: record.completedAtEpochMs
+		})
+	}
 	return next
 }
 

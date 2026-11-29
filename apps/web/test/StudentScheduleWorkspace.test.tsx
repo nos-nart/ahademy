@@ -1087,4 +1087,141 @@ describe("StudentScheduleWorkspace", () => {
 			expect(storage.getSnapshot().entries[0]?.endMinute).toBe(930)
 		})
 	})
+
+	it("expands weekSpan on Today click when today is Sunday and defers weekSpan expansion during RecurringScopeDialog", async () => {
+		const storage = createMemoryStorageLayer(
+			encodeStudentScheduleSnapshotJson({
+				entries: [
+					{
+						_tag: "RecurringWeeklyEntry",
+						entryId: ScheduleEntryId.makeUnsafe("rec-mon"),
+						title: "Toán Thứ 2",
+						category: "study_block",
+						daysOfWeek: [1],
+						startMinute: 480,
+						endMinute: 540,
+						updatedAtEpochMs: 100
+					}
+				],
+				overrides: []
+			})
+		)
+		const persistenceLayer = createSchedulePersistenceServiceLive().pipe(
+			Layer.provide(storage.layer)
+		)
+		const machineAtom = createStudentScheduleMachineAtom(persistenceLayer)
+		const registry = AtomRegistry.make()
+
+		const view = render(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<AhademyI18nProvider initialLocale="en">
+					<StudentScheduleWorkspace
+						signedInUserId={null}
+						onBackToLearn={() => {}}
+						machineAtom={machineAtom}
+						todayIsoDate="2026-11-29"
+						currentMinute={420}
+						initialAnchorDate="2026-11-23"
+					/>
+				</AhademyI18nProvider>
+			</AhademyAtomRegistryProvider>
+		)
+
+		await waitFor(() => {
+			expect(
+				view.container.querySelectorAll('[data-slot="schedule-day-header"]').length
+			).toBe(6)
+		})
+
+		// 1. Open edit on the Monday recurring entry, add Sunday (weekday 7), save -> RecurringScopeDialog opens while weekSpan stays 6
+		const blockEl = view.container.querySelector<HTMLElement>(
+			'[data-slot="schedule-span"]'
+		)!
+		fireEvent.click(blockEl)
+		await waitFor(() => {
+			expect(
+				document.body.querySelector('[data-slot="schedule-entry-dialog"]')
+			).not.toBeNull()
+		})
+		const sundayChip = document.body.querySelector<HTMLButtonElement>(
+			'[data-slot="schedule-weekday-chip-7"]'
+		)!
+		fireEvent.click(sundayChip)
+		fireEvent.click(
+			document.body.querySelector('[data-slot="schedule-form-save-btn"]')!
+		)
+
+		await waitFor(() => {
+			expect(
+				document.body.querySelector('[data-slot="schedule-recurring-scope-dialog"]')
+			).not.toBeNull()
+		})
+		expect(
+			view.container.querySelectorAll('[data-slot="schedule-day-header"]').length
+		).toBe(6)
+
+		// Cancelling keeps weekSpan at 6
+		fireEvent.click(
+			document.body.querySelector('[data-slot="schedule-scope-cancel"]')!
+		)
+		await waitFor(() => {
+			expect(
+				document.body.querySelector('[data-slot="schedule-recurring-scope-dialog"]')
+			).toBeNull()
+		})
+		expect(
+			view.container.querySelectorAll('[data-slot="schedule-day-header"]').length
+		).toBe(6)
+
+		// Open again, add Sunday, and confirm "every_week" -> now weekSpan expands to 7
+		fireEvent.click(
+			view.container.querySelector<HTMLElement>('[data-slot="schedule-span"]')!
+		)
+		await waitFor(() => {
+			expect(
+				document.body.querySelector('[data-slot="schedule-weekday-chip-7"]')
+			).not.toBeNull()
+		})
+		fireEvent.click(
+			document.body.querySelector<HTMLButtonElement>(
+				'[data-slot="schedule-weekday-chip-7"]'
+			)!
+		)
+		fireEvent.click(
+			document.body.querySelector('[data-slot="schedule-form-save-btn"]')!
+		)
+		await waitFor(() => {
+			expect(
+				document.body.querySelector('[data-slot="schedule-scope-every-week"]')
+			).not.toBeNull()
+		})
+		fireEvent.click(
+			document.body.querySelector('[data-slot="schedule-scope-every-week"]')!
+		)
+		await waitFor(() => {
+			expect(
+				view.container.querySelectorAll('[data-slot="schedule-day-header"]').length
+			).toBe(7)
+		})
+
+		// 2. Switch back to 6-day view, click Today (2026-11-29 Sunday) -> expands back to 7
+		fireEvent.click(
+			view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="schedule-span-6-btn"]'
+			)!
+		)
+		await waitFor(() => {
+			expect(
+				view.container.querySelectorAll('[data-slot="schedule-day-header"]').length
+			).toBe(6)
+		})
+		fireEvent.click(
+			view.container.querySelector('[data-slot="schedule-today-btn"]')!
+		)
+		await waitFor(() => {
+			expect(
+				view.container.querySelectorAll('[data-slot="schedule-day-header"]').length
+			).toBe(7)
+		})
+	})
 })

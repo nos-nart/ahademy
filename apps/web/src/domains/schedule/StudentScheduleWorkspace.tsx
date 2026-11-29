@@ -327,6 +327,12 @@ export function StudentScheduleWorkspace({
 	const canRedo = (root?.redoStack.length ?? 0) > 0
 	const syncStatus = root?.syncStatus ?? "guest_local"
 
+	const maybeExpandWeekSpanForDate = (date: IsoDateString): void => {
+		if (weekSpan === 6 && getIsoWeekdayForDate(date) === 7) {
+			send(StudentScheduleEvents.SetWeekSpan({ weekSpan: 7 }))
+		}
+	}
+
 	const weekMonday = useMemo(
 		() => getMondayOfWeekIsoDate(anchorDate),
 		[anchorDate]
@@ -600,11 +606,13 @@ export function StudentScheduleWorkspace({
 						}}
 						onSelect={(selectedDate) => {
 							if (selectedDate !== undefined) {
+								const nextDate = localDateToIsoDate(selectedDate)
 								send(
 									StudentScheduleEvents.SetAnchorDate({
-										anchorDate: localDateToIsoDate(selectedDate)
+										anchorDate: nextDate
 									})
 								)
+								maybeExpandWeekSpanForDate(nextDate)
 							}
 						}}
 						modifiers={{ scheduled: scheduledMonthDates }}
@@ -913,13 +921,14 @@ export function StudentScheduleWorkspace({
 									size="xs"
 									variant="secondary"
 									data-slot="schedule-today-btn"
-									onClick={() =>
+									onClick={() => {
 										send(
 											StudentScheduleEvents.SetAnchorDate({
 												anchorDate: resolvedToday
 											})
 										)
-									}
+										maybeExpandWeekSpanForDate(resolvedToday)
+									}}
 								>
 									{t.schedule.todayButton}
 								</Button>
@@ -1077,6 +1086,7 @@ export function StudentScheduleWorkspace({
 								onSelectDate={(date) => {
 									send(StudentScheduleEvents.SetAnchorDate({ anchorDate: date }))
 									send(StudentScheduleEvents.SetViewMode({ viewMode: "day" }))
+									maybeExpandWeekSpanForDate(date)
 								}}
 								onCreateOnDate={(date) =>
 									send(
@@ -1198,13 +1208,17 @@ export function StudentScheduleWorkspace({
 							? getIsoWeekdayForDate(submission.date) === 7
 							: submission.daysOfWeek !== undefined &&
 								submission.daysOfWeek.includes(7)
+					const opensRecurringPrompt =
+						submission.mode === "edit" &&
+						editorDialog._tag === "EditingOccurrence" &&
+						editorDialog.isRecurring
 					send(
 						StudentScheduleEvents.SubmitEditorDialog({
 							...submission,
 							updatedAtEpochMs: Date.now()
 						})
 					)
-					if (includesSunday && weekSpan === 6) {
+					if (!opensRecurringPrompt && includesSunday && weekSpan === 6) {
 						send(StudentScheduleEvents.SetWeekSpan({ weekSpan: 7 }))
 					}
 				}}
@@ -1223,14 +1237,44 @@ export function StudentScheduleWorkspace({
 
 			<RecurringScopeDialog
 				pendingAction={pendingRecurringScope}
-				onResolve={(choice) =>
+				onResolve={(choice) => {
+					const shouldExpandForSunday = (() => {
+						if (
+							choice === "cancel" ||
+							weekSpan !== 6 ||
+							pendingRecurringScope === null
+						) {
+							return false
+						}
+						switch (pendingRecurringScope._tag) {
+							case "DeleteOccurrence":
+							case "ResizeOccurrence":
+								return false
+							case "MoveOccurrence":
+								return getIsoWeekdayForDate(pendingRecurringScope.targetDate) === 7
+							case "EditOccurrence":
+								if (
+									choice === "only_this_date" ||
+									pendingRecurringScope.recurrenceKind === "OneOffEntry"
+								) {
+									return getIsoWeekdayForDate(pendingRecurringScope.date) === 7
+								}
+								return (
+									pendingRecurringScope.daysOfWeek !== undefined &&
+									pendingRecurringScope.daysOfWeek.includes(7)
+								)
+						}
+					})()
 					send(
 						StudentScheduleEvents.ResolveRecurringScope({
 							choice,
 							updatedAtEpochMs: Date.now()
 						})
 					)
-				}
+					if (shouldExpandForSunday) {
+						send(StudentScheduleEvents.SetWeekSpan({ weekSpan: 7 }))
+					}
+				}}
 			/>
 		</section>
 	)

@@ -284,4 +284,55 @@ describe("Wave 3 Connected Student Momentum, Plain Copy, and Friendly Tutor", ()
 		expect(xpTrigger?.getAttribute("aria-expanded")).toBe("true")
 		expect(dressingTrigger?.getAttribute("aria-expanded")).toBe("true")
 	})
+
+	it("renders mark-mistake-repaired-btn only when onMarkMistakeRepaired callback is provided", () => {
+		const pack = HIGH_SCHOOL_SEED_PACKS[0]!
+		const commonProps = {
+			summary: {
+				userId: UserId.makeUnsafe("user-repair-vis"),
+				completedExamCount: 0,
+				averageScore: 0,
+				masteredConceptCount: 0,
+				needsReviewConceptIds: [pack.conceptId]
+			},
+			mastery: [],
+			leaderboard: [],
+			mistakeQueue: [
+				{
+					mistakeId: "m-vis-1",
+					conceptId: pack.conceptId,
+					conceptTitle: pack.title,
+					subject: pack.subject,
+					source: "practice_exercise" as const,
+					promptSummary: "Cân bằng",
+					repairHintMarkdown: "Gợi ý",
+					failureCount: 1,
+					status: "needs_repair" as const,
+					lastFailedAtEpochMs: 1_700_000_000_000
+				}
+			],
+			spacedReviews: [],
+			conceptCatalog: HIGH_SCHOOL_SEED_PACKS
+		}
+
+		const withoutCallback = render(<StudentProgressDashboard {...commonProps} />)
+		expect(
+			withoutCallback.container.querySelector('[data-slot="mark-mistake-repaired-btn"]')
+		).toBeNull()
+		cleanup()
+
+		const onMark = vi.fn()
+		const withCallback = render(
+			<StudentProgressDashboard
+				{...commonProps}
+				onMarkMistakeRepaired={onMark}
+			/>
+		)
+		const btn = withCallback.container.querySelector<HTMLButtonElement>(
+			'[data-slot="mark-mistake-repaired-btn"]'
+		)
+		expect(btn).not.toBeNull()
+		fireEvent.click(btn!)
+		expect(onMark).toHaveBeenCalledWith("m-vis-1")
+	})
 })

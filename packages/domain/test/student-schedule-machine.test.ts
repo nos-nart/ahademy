@@ -4505,4 +4505,167 @@ describe("StudentScheduleMachine", () => {
 		expect(settled.state.value.entries).toEqual([])
 		expect(harness.getLocalRaw()).toBeNull()
 	})
+
+	it("detaches RecurringWeeklyEntry when only_this_date edits category/subject/teacherOrHost and purges orphaned overrides on every_week", async () => {
+		const userId = UserId.makeUnsafe("user-r5-sched")
+		const entryId = ScheduleEntryId.makeUnsafe("rec-r5-detach")
+		const harness = createMockSchedulePersistenceHarness()
+
+		await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(StudentScheduleEvents.AttachSignedInUser({ userId }))
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced"
+					)
+
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId,
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Lịch Lý Thứ 2 & Thứ 4",
+							category: "school_class",
+							subject: "physics",
+							teacherOrHost: "Cô Mai",
+							daysOfWeek: [1, 3],
+							date: "2026-11-23",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 1
+					)
+
+					// 1. Add a CancelledOccurrence override on Wednesday 2026-11-25
+					yield* ref.send(
+						StudentScheduleEvents.DeleteOccurrence({
+							sourceEntryId: entryId,
+							occurrenceDate: "2026-11-25"
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "only_this_date"
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.overrides.length === 1
+					)
+
+					// 2. only_this_date edit changing category/subject/teacherOrHost while recurrenceKind remains RecurringWeeklyEntry -> must detach as OneOffEntry
+					yield* ref.send(
+						StudentScheduleEvents.OpenEditOccurrenceDialog({
+							sourceEntryId: entryId,
+							occurrenceDate: "2026-11-23"
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "edit",
+							entryId,
+							occurrenceDate: "2026-11-23",
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Buổi ôn Hóa riêng",
+							category: "study_block",
+							subject: "chemistry",
+							teacherOrHost: "Thầy Nam",
+							daysOfWeek: [1, 3],
+							date: "2026-11-23",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "only_this_date"
+						})
+					)
+					const afterDetach = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 2
+					)
+					const detachedOneOff = afterDetach.state.value.entries.find(
+						(e) => e.entryId !== entryId
+					)
+					expect(detachedOneOff?._tag).toBe("OneOffEntry")
+					expect(detachedOneOff?.category).toBe("study_block")
+					expect(detachedOneOff?.subject).toBe("chemistry")
+					expect(detachedOneOff?.teacherOrHost).toBe("Thầy Nam")
+
+					// Undo + Redo preserves detached split & overrides
+					yield* ref.send(StudentScheduleEvents.Undo())
+					const afterUndo = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.entries.length === 1
+					)
+					expect(afterUndo.state.value.entries).toHaveLength(1)
+
+					// 3. every_week edit removing Wednesday [1] -> Wednesday override on 2026-11-25 is orphaned and purged
+					yield* ref.send(
+						StudentScheduleEvents.OpenEditOccurrenceDialog({
+							sourceEntryId: entryId,
+							occurrenceDate: "2026-11-30"
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "edit",
+							entryId,
+							occurrenceDate: "2026-11-30",
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Lịch Lý chỉ Thứ 2",
+							category: "school_class",
+							subject: "physics",
+							teacherOrHost: "Cô Mai",
+							daysOfWeek: [1],
+							date: "2026-11-30",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* ref.send(
+						StudentScheduleEvents.ResolveRecurringScope({
+							choice: "every_week"
+						})
+					)
+					const afterPurge = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.syncStatus === "synced" &&
+							snap.state.value.overrides.length === 0
+					)
+					expect(afterPurge.state.value.overrides).toEqual([])
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+	})
 })
