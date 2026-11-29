@@ -13,6 +13,19 @@ export function usePortalContainer(): PortalContainer {
 }
 
 /**
+ * Resolves a PortalContainer (HTMLElement, RefObject, or nullish) into a concrete mount element.
+ */
+export function resolvePortalContainer(container: PortalContainer): HTMLElement {
+	if (typeof HTMLElement !== "undefined" && container instanceof HTMLElement) {
+		return container;
+	}
+	if (container !== null && container !== undefined && "current" in container) {
+		return container.current ?? document.body;
+	}
+	return document.body;
+}
+
+/**
  * Provides a default mounting container for all portaled floating components
  * (Dialog, Select, Popover, Tooltip, DropdownMenu, etc.) within this subtree.
  *

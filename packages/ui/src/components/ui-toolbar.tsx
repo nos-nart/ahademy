@@ -39,6 +39,18 @@ export interface UiToolbarRootProps
 	readonly dataSlot?: string | undefined
 }
 
+const callPartAndUserHandler = <E,>(
+	partHandler: unknown,
+	userHandler: ((event: E) => void) | undefined
+) => {
+	return (event: E) => {
+		if (typeof partHandler === "function") {
+			;(partHandler as (ev: E) => void)(event)
+		}
+		userHandler?.(event)
+	}
+}
+
 const UiToolbarRoot = React.forwardRef<HTMLDivElement, UiToolbarRootProps>(
 	(
 		{
@@ -47,6 +59,11 @@ const UiToolbarRoot = React.forwardRef<HTMLDivElement, UiToolbarRootProps>(
 			disabled = false,
 			dataSlot,
 			className,
+			onClick,
+			onKeyDown,
+			onKeyUp,
+			onFocus,
+			onBlur,
 			children,
 			...props
 		},
@@ -67,6 +84,14 @@ const UiToolbarRoot = React.forwardRef<HTMLDivElement, UiToolbarRootProps>(
 					{...props}
 					{...rootPart.props}
 					ref={mergedRef}
+					onClick={callPartAndUserHandler(rootPart.props.onClick, onClick)}
+					onKeyDown={callPartAndUserHandler(
+						rootPart.props.onKeyDown,
+						onKeyDown
+					)}
+					onKeyUp={callPartAndUserHandler(rootPart.props.onKeyUp, onKeyUp)}
+					onFocus={callPartAndUserHandler(rootPart.props.onFocus, onFocus)}
+					onBlur={callPartAndUserHandler(rootPart.props.onBlur, onBlur)}
 					data-toolbar-id={dataSlot}
 					className={cn("flex flex-wrap items-center gap-1.5", className)}
 				>
@@ -95,6 +120,10 @@ const UiToolbarButton = React.forwardRef<
 			dataSlot,
 			className,
 			onClick,
+			onKeyDown,
+			onKeyUp,
+			onFocus,
+			onBlur,
 			children,
 			...props
 		},
@@ -127,6 +156,10 @@ const UiToolbarButton = React.forwardRef<
 					}
 					onClick?.(event)
 				}}
+				onKeyDown={callPartAndUserHandler(part.props.onKeyDown, onKeyDown)}
+				onKeyUp={callPartAndUserHandler(part.props.onKeyUp, onKeyUp)}
+				onFocus={callPartAndUserHandler(part.props.onFocus, onFocus)}
+				onBlur={callPartAndUserHandler(part.props.onBlur, onBlur)}
 				className={className}
 			>
 				{children}
@@ -139,13 +172,26 @@ UiToolbarButton.displayName = "UiToolbar.Button"
 export interface UiToolbarSeparatorProps
 	extends React.HTMLAttributes<HTMLDivElement> {}
 
-function UiToolbarSeparator({ className, ...props }: UiToolbarSeparatorProps) {
+function UiToolbarSeparator({
+	className,
+	onClick,
+	onKeyDown,
+	onKeyUp,
+	onFocus,
+	onBlur,
+	...props
+}: UiToolbarSeparatorProps) {
 	const handle = useUiToolbarContext()
 	const part = useUiSdkPart(handle, "separator")
 	return (
 		<div
 			{...part.props}
 			{...props}
+			onClick={callPartAndUserHandler(part.props.onClick, onClick)}
+			onKeyDown={callPartAndUserHandler(part.props.onKeyDown, onKeyDown)}
+			onKeyUp={callPartAndUserHandler(part.props.onKeyUp, onKeyUp)}
+			onFocus={callPartAndUserHandler(part.props.onFocus, onFocus)}
+			onBlur={callPartAndUserHandler(part.props.onBlur, onBlur)}
 			className={cn("mx-1 h-4 w-px bg-border", className)}
 		/>
 	)

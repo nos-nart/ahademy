@@ -323,6 +323,7 @@ export interface OxlintVisitorObject {
   readonly MemberExpression?: ((node: OxlintMemberExpressionNode) => void) | undefined;
   readonly NewExpression?: ((node: OxlintNewExpressionNode) => void) | undefined;
   readonly Program?: ((node: OxlintProgramNode) => void) | undefined;
+  readonly "Program:exit"?: ((node: OxlintProgramNode) => void) | undefined;
   readonly Property?: ((node: OxlintPropertyNode) => void) | undefined;
   readonly SwitchCase?: ((node: OxlintSwitchCaseNode) => void) | undefined;
   readonly TaggedTemplateExpression?:

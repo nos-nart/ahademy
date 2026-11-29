@@ -39,6 +39,18 @@ export interface UiRadioGroupRootProps
 	readonly onValueChange?: ((value: string | null) => void) | undefined
 }
 
+const callPartAndUserHandler = <E,>(
+	partHandler: unknown,
+	userHandler: ((event: E) => void) | undefined
+) => {
+	return (event: E) => {
+		if (typeof partHandler === "function") {
+			;(partHandler as (ev: E) => void)(event)
+		}
+		userHandler?.(event)
+	}
+}
+
 const UiRadioGroupRoot = React.forwardRef<
 	HTMLDivElement,
 	UiRadioGroupRootProps
@@ -52,6 +64,11 @@ const UiRadioGroupRoot = React.forwardRef<
 			loop = true,
 			onValueChange,
 			className,
+			onClick,
+			onKeyDown,
+			onKeyUp,
+			onFocus,
+			onBlur,
 			children,
 			...props
 		},
@@ -81,6 +98,14 @@ const UiRadioGroupRoot = React.forwardRef<
 					{...groupPart.props}
 					{...props}
 					ref={mergedRef}
+					onClick={callPartAndUserHandler(groupPart.props.onClick, onClick)}
+					onKeyDown={callPartAndUserHandler(
+						groupPart.props.onKeyDown,
+						onKeyDown
+					)}
+					onKeyUp={callPartAndUserHandler(groupPart.props.onKeyUp, onKeyUp)}
+					onFocus={callPartAndUserHandler(groupPart.props.onFocus, onFocus)}
+					onBlur={callPartAndUserHandler(groupPart.props.onBlur, onBlur)}
 					className={cn("flex flex-col gap-2", className)}
 				>
 					{children}
@@ -101,24 +126,46 @@ export interface UiRadioGroupItemProps
 const UiRadioGroupItem = React.forwardRef<
 	HTMLButtonElement,
 	UiRadioGroupItemProps
->(({ value, disabled = false, dataSlot, className, children, ...props }, ref) => {
-	const handle = useUiRadioGroupContext()
-	const rootPart = useUiSdkPart(handle, "root", { value, disabled })
-	const mergedRef = useMergedUiSdkRef(rootPart.props.ref, ref)
+>(
+	(
+		{
+			value,
+			disabled = false,
+			dataSlot,
+			className,
+			onClick,
+			onKeyDown,
+			onKeyUp,
+			onFocus,
+			onBlur,
+			children,
+			...props
+		},
+		ref
+	) => {
+		const handle = useUiRadioGroupContext()
+		const rootPart = useUiSdkPart(handle, "root", { value, disabled })
+		const mergedRef = useMergedUiSdkRef(rootPart.props.ref, ref)
 
-	return (
-		<button
-			{...rootPart.props}
-			{...props}
-			type="button"
-			ref={mergedRef}
-			data-slot={dataSlot ?? "radio-item"}
-			className={className}
-		>
-			{children}
-		</button>
-	)
-})
+		return (
+			<button
+				{...rootPart.props}
+				{...props}
+				type="button"
+				ref={mergedRef}
+				onClick={callPartAndUserHandler(rootPart.props.onClick, onClick)}
+				onKeyDown={callPartAndUserHandler(rootPart.props.onKeyDown, onKeyDown)}
+				onKeyUp={callPartAndUserHandler(rootPart.props.onKeyUp, onKeyUp)}
+				onFocus={callPartAndUserHandler(rootPart.props.onFocus, onFocus)}
+				onBlur={callPartAndUserHandler(rootPart.props.onBlur, onBlur)}
+				data-slot={dataSlot ?? "radio-item"}
+				className={className}
+			>
+				{children}
+			</button>
+		)
+	}
+)
 UiRadioGroupItem.displayName = "UiRadioGroup.Item"
 
 export const UiRadioGroup = {

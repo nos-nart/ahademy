@@ -18,7 +18,7 @@ import {
 } from "@tanstack/react-virtual"
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { type PortalContainer, usePortalContainer } from "../lib/portal-provider"
+import { resolvePortalContainer, usePortalContainer } from "../lib/portal-provider"
 import { cn } from "../lib/utils"
 import { Badge } from "./badge"
 import { InputGroup } from "./input-group"
@@ -86,16 +86,6 @@ function computeComboboxPopupPosition(
 		width: rect.width,
 		placement: "bottom"
 	}
-}
-
-function resolvePortalHost(portalContainer: PortalContainer): HTMLElement {
-	if (portalContainer === undefined || portalContainer === null) {
-		return document.body
-	}
-	if ("current" in portalContainer) {
-		return portalContainer.current ?? document.body
-	}
-	return portalContainer
 }
 
 // Fall back to viewport height when a newly portaled scroll host has not been laid out yet.
@@ -361,6 +351,11 @@ export function VirtualizedSchoolCombobox({
 		</Select.Positioner>
 	)
 
+	const safeHighlightedIndex =
+		filteredSchools.length === 0
+			? 0
+			: Math.min(Math.max(0, highlightedIndex), filteredSchools.length - 1)
+
 	const popupNode = isOpen ? (
 		<div
 			ref={popupRef}
@@ -447,11 +442,7 @@ export function VirtualizedSchoolCombobox({
 								return null
 							}
 							const isSelected = school.name === value
-							const clampedHighlight = Math.min(
-								Math.max(0, highlightedIndex),
-								Math.max(0, filteredSchools.length - 1)
-							)
-							const isHighlighted = virtualRow.index === clampedHighlight
+							const isHighlighted = virtualRow.index === safeHighlightedIndex
 							return (
 								<button
 									key={school.id}
@@ -561,17 +552,14 @@ export function VirtualizedSchoolCombobox({
 						role="combobox"
 						aria-expanded={isOpen}
 						aria-autocomplete="list"
-						aria-controls={isOpen ? listboxId : undefined}
-						aria-activedescendant={(() => {
-							if (!isOpen || filteredSchools.length === 0) {
-								return undefined
-							}
-							const safeIdx = Math.min(
-								Math.max(0, highlightedIndex),
-								filteredSchools.length - 1
-							)
-							return `${listboxId}-opt-${safeIdx}`
-						})()}
+						aria-controls={
+							isOpen && filteredSchools.length > 0 ? listboxId : undefined
+						}
+						aria-activedescendant={
+							isOpen && filteredSchools.length > 0
+								? `${listboxId}-opt-${safeHighlightedIndex}`
+								: undefined
+						}
 						data-slot={inputDataSlot}
 						value={value}
 						placeholder={placeholder}
@@ -584,13 +572,6 @@ export function VirtualizedSchoolCombobox({
 							setIsOpen(true)
 						}}
 						onKeyDown={(e) => {
-							const safeHighlightedIndex =
-								filteredSchools.length === 0
-									? 0
-									: Math.min(
-											Math.max(0, highlightedIndex),
-											filteredSchools.length - 1
-										)
 							if (e.key === "ArrowDown") {
 								e.preventDefault()
 								if (!isOpen) {
@@ -655,7 +636,7 @@ export function VirtualizedSchoolCombobox({
 
 			{popupNode !== null
 				? canPortal
-					? createPortal(popupNode, resolvePortalHost(portalContainer))
+					? createPortal(popupNode, resolvePortalContainer(portalContainer))
 					: popupNode
 				: null}
 		</div>

@@ -707,8 +707,12 @@ const normalizeStemBlockPayload = (
 	if (record._tag === undefined) {
 		record._tag = language
 	}
+	if (record._tag !== language) {
+		return record
+	}
 
-	if (language === "math-2d" && record._tag === "math-2d") {
+	switch (language) {
+		case "math-2d": {
 		const rawRange =
 			typeof record.range === "number" &&
 			Number.isFinite(record.range) &&
@@ -795,7 +799,9 @@ const normalizeStemBlockPayload = (
 				}
 			})
 		}
-	} else if (language === "chem-2d" && record._tag === "chem-2d") {
+			break
+		}
+		case "chem-2d": {
 		if (
 			(typeof record.smiles !== "string" || record.smiles.trim().length === 0) &&
 			typeof record.formula === "string" &&
@@ -819,7 +825,9 @@ const normalizeStemBlockPayload = (
 				record.caption = fallbackCaption
 			}
 		}
-	} else if (language === "math-3d" && record._tag === "math-3d") {
+			break
+		}
+		case "math-3d": {
 		const rawSurface =
 			typeof record.surfaceExpression === "string"
 				? record.surfaceExpression.trim()
@@ -866,7 +874,9 @@ const normalizeStemBlockPayload = (
 				record.cameraElevationDeg = 25
 			}
 		}
-	} else if (language === "bio-diagram" && record._tag === "bio-diagram") {
+			break
+		}
+		case "bio-diagram": {
 		const hasStepsArray = Array.isArray(record.steps) && record.steps.length > 0
 		if (
 			record.diagramKind !== "pedigree" &&
@@ -924,7 +934,9 @@ const normalizeStemBlockPayload = (
 				label
 			}
 		})
-	} else if (language === "cs-graph" && record._tag === "cs-graph") {
+			break
+		}
+		case "cs-graph": {
 		if (record.directed === undefined) {
 			record.directed = false
 		}
@@ -1018,7 +1030,9 @@ const normalizeStemBlockPayload = (
 				y: typeof node.y === "number" ? node.y : defaultY
 			}
 		})
-	} else if (language === "variation-table" && record._tag === "variation-table") {
+			break
+		}
+		case "variation-table": {
 		if (typeof record.variableName !== "string" || record.variableName.trim().length === 0) {
 			record.variableName = "x"
 		}
@@ -1064,7 +1078,9 @@ const normalizeStemBlockPayload = (
 						: "none"
 			}
 		})
-	} else if (language === "logic-tree" && record._tag === "logic-tree") {
+			break
+		}
+		case "logic-tree": {
 		if (
 			record.treeKind !== "counting" &&
 			record.treeKind !== "probability" &&
@@ -1097,7 +1113,9 @@ const normalizeStemBlockPayload = (
 				return { ...branch, id, label }
 			})
 		}
-	} else if (language === "data-chart" && record._tag === "data-chart") {
+			break
+		}
+		case "data-chart": {
 		if (
 			record.chartKind !== "bar" &&
 			record.chartKind !== "grouped_bar" &&
@@ -1117,7 +1135,9 @@ const normalizeStemBlockPayload = (
 		if (!Array.isArray(record.series)) {
 			record.series = []
 		}
-	} else if (language === "physics-diagram" && record._tag === "physics-diagram") {
+			break
+		}
+		case "physics-diagram": {
 		if (
 			record.diagramKind !== "free_body" &&
 			record.diagramKind !== "circuit" &&
@@ -1152,7 +1172,9 @@ const normalizeStemBlockPayload = (
 				}
 			})
 		}
-	} else if (language === "chem-diagram" && record._tag === "chem-diagram") {
+			break
+		}
+		case "chem-diagram": {
 		if (
 			record.diagramKind !== "galvanic_cell" &&
 			record.diagramKind !== "titration_curve" &&
@@ -1182,6 +1204,8 @@ const normalizeStemBlockPayload = (
 					label: typeof sp.label === "string" ? sp.label : id
 				}
 			})
+		}
+			break
 		}
 	}
 

@@ -141,6 +141,14 @@ interface MarkdownItInlineState {
 	}
 }
 
+function isEscapedAt(text: string, index: number): boolean {
+	let backslashes = 0
+	for (let i = index - 1; i >= 0 && text.charCodeAt(i) === 0x5c; i -= 1) {
+		backslashes += 1
+	}
+	return backslashes % 2 === 1
+}
+
 function stemDigitMathInlineRule(
 	state: MarkdownItInlineState,
 	silent: boolean
@@ -162,8 +170,7 @@ function stemDigitMathInlineRule(
 		}
 		if (char === 0x24) {
 			const hasContent = pos > start + 1
-			const notEscaped =
-				pos === start + 1 || state.src.charCodeAt(pos - 1) !== 0x5c
+			const notEscaped = pos === start + 1 || !isEscapedAt(state.src, pos)
 			const notPrecededByDollar =
 				pos === start + 1 || state.src.charCodeAt(pos - 1) !== 0x24
 			const notFollowedByDollar =
@@ -222,58 +229,123 @@ export const stemDigitMathPlugin = defineComarkPlugin(() => ({
 	]
 }))
 
-const BLOCKED_COMARK_HTML_TAGS = new Set([
-	"script",
-	"iframe",
-	"object",
-	"embed",
-	"applet",
-	"form",
-	"button",
-	"select",
-	"textarea",
-	"style",
-	"link",
-	"meta",
-	"base",
-	"frame",
-	"frameset",
-	"svg",
-	"foreignobject",
-	"mathml",
-	"template",
-	"noscript",
-	"audio",
-	"video",
-	"source",
-	"dialog",
-	"portal",
-	"fencedframe",
-	"area"
+const ALLOWED_COMARK_TAGS: ReadonlySet<string> = new Set([
+	"h1",
+	"h2",
+	"h3",
+	"h4",
+	"h5",
+	"h6",
+	"p",
+	"div",
+	"span",
+	"br",
+	"hr",
+	"strong",
+	"b",
+	"em",
+	"i",
+	"u",
+	"s",
+	"del",
+	"ins",
+	"mark",
+	"small",
+	"sub",
+	"sup",
+	"abbr",
+	"kbd",
+	"q",
+	"cite",
+	"code",
+	"pre",
+	"blockquote",
+	"ul",
+	"ol",
+	"li",
+	"dl",
+	"dt",
+	"dd",
+	"table",
+	"thead",
+	"tbody",
+	"tfoot",
+	"tr",
+	"th",
+	"td",
+	"caption",
+	"colgroup",
+	"col",
+	"a",
+	"img",
+	"figure",
+	"figcaption",
+	"details",
+	"summary",
+	"section",
+	"article",
+	"aside",
+	"header",
+	"footer",
+	"nav",
+	"input",
+	"math",
+	"tip",
+	"note",
+	"important",
+	"warning",
+	"caution",
+	"problem-type-tabs",
+	"problem-type-tab",
+	"spoiler",
+	"method-compare",
+	"method-tab",
+	"step-walkthrough",
+	"step",
+	"trap-alert",
+	"casio-steps",
+	"prerequisite-chip",
+	"exam-question-ref"
 ])
 
-const BLOCKED_COMARK_PROP_NAMES = new Set([
-	"srcdoc",
-	"formaction",
-	"action",
-	"xlinkhref",
-	"innerhtml",
-	"dangerouslysetinnerhtml",
-	"textcontent",
-	"style",
-	"name",
-	"is",
-	"children",
-	"ping",
-	"referrerpolicy",
-	"crossorigin",
-	"download",
-	"rel",
-	"target",
-	"srcset"
+const ALLOWED_COMARK_GLOBAL_PROPS: ReadonlySet<string> = new Set([
+	"id",
+	"class",
+	"classname",
+	"title",
+	"dir",
+	"lang"
 ])
 
-const VIEWPORT_HIJACK_CLASS_TOKEN_REGEX = /^(?:.*:)?!?(?:fixed|sticky)$/i
+const ALLOWED_COMARK_PROPS_BY_TAG: Readonly<
+	Record<string, ReadonlySet<string>>
+> = {
+	a: new Set(["href"]),
+	img: new Set(["src", "alt", "width", "height"]),
+	blockquote: new Set(["as", "cite"]),
+	q: new Set(["cite"]),
+	input: new Set(["type", "checked", "disabled"]),
+	ol: new Set(["start", "reversed"]),
+	li: new Set(["value"]),
+	td: new Set(["colspan", "rowspan", "align", "scope"]),
+	th: new Set(["colspan", "rowspan", "align", "scope"]),
+	col: new Set(["span"]),
+	colgroup: new Set(["span"]),
+	details: new Set(["open"]),
+	pre: new Set(["language", "filename", "highlights", "meta", "code"]),
+	code: new Set(["language", "filename", "highlights", "meta", "code"]),
+	math: new Set(["content", "display", "inline"]),
+	"problem-type-tab": new Set(["title", "label", "badge"]),
+	"method-tab": new Set(["title", "label", "badge"]),
+	spoiler: new Set(["title", "label", "summary"]),
+	step: new Set(["number", "n", "title", "label"]),
+	"trap-alert": new Set(["title", "when", "label"]),
+	"casio-steps": new Set(["model", "title", "label"]),
+	"prerequisite-chip": new Set(["title", "label", "grade", "conceptid"]),
+	"exam-question-ref": new Set(["source", "label", "year", "question"])
+}
+
+const VIEWPORT_HIJACK_CLASS_TOKEN_REGEX = /^(?:.*:)?!?(?:fixed|sticky)!?$/i
 
 function sanitizeComarkClassValue(rawValue: unknown): string | null {
 	const rawTokens =
@@ -332,7 +404,7 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 		return null
 	}
 	const lowerTag = rawTag.trim().toLowerCase()
-	if (lowerTag.length === 0 || BLOCKED_COMARK_HTML_TAGS.has(lowerTag)) {
+	if (lowerTag.length === 0 || !ALLOWED_COMARK_TAGS.has(lowerTag)) {
 		return null
 	}
 	if (lowerTag === "input") {
@@ -368,6 +440,7 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 		? (node[1] as Record<string, unknown>)
 		: {}
 	const rawChildren = hasPropsObject ? node.slice(2) : node.slice(1)
+	const allowedTagProps = ALLOWED_COMARK_PROPS_BY_TAG[lowerTag]
 
 	const safeProps: Record<string, unknown> = {}
 	for (const [propKey, propValue] of Object.entries(rawProps)) {
@@ -385,7 +458,8 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 			normalized === "ping" ||
 			normalized.startsWith("on") ||
 			normalized.endsWith("html") ||
-			BLOCKED_COMARK_PROP_NAMES.has(normalized)
+			(!ALLOWED_COMARK_GLOBAL_PROPS.has(normalized) &&
+				!allowedTagProps?.has(normalized))
 		) {
 			continue
 		}
@@ -416,11 +490,7 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 			}
 			continue
 		}
-		if (
-			normalized === "href" ||
-			normalized === "to" ||
-			normalized === "cite"
-		) {
+		if (normalized === "href" || normalized === "cite") {
 			if (typeof propValue !== "string") {
 				continue
 			}
@@ -430,11 +500,7 @@ function sanitizeComarkAstNode(node: unknown): unknown | null {
 			}
 			continue
 		}
-		if (
-			normalized === "src" ||
-			normalized === "poster" ||
-			normalized === "background"
-		) {
+		if (normalized === "src") {
 			if (typeof propValue !== "string") {
 				continue
 			}

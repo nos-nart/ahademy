@@ -102,6 +102,14 @@ const rule: Rule = {
           reportHookIfExceeded(callee, callee.property.name);
         }
       },
+      "Program:exit"(node) {
+        if (legacyCeiling !== undefined && hookViolationCount < legacyCeiling) {
+          context.report({
+            node,
+            message: `${matchedCeilingEntry?.[0] ?? filename} has ${hookViolationCount} hook violations, below legacy ceiling ${legacyCeiling}; tighten legacyMaxViolations.`,
+          });
+        }
+      },
     };
   },
 };

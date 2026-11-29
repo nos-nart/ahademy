@@ -7,7 +7,7 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { scoreEditorSearchCandidate } from "../lib/editor-search"
 import {
-	type PortalContainer,
+	resolvePortalContainer,
 	usePortalContainer
 } from "../lib/portal-provider"
 import { cn } from "../lib/utils"
@@ -19,15 +19,6 @@ import {
 	useUiSdkPrimitive
 } from "./ui-sdk-primitive"
 import { UiSegmentedControl } from "./ui-segmented-control"
-
-function resolveOverlayPortalTarget(
-	container: PortalContainer | null | undefined
-): HTMLElement {
-	if (container instanceof HTMLElement) {
-		return container
-	}
-	return container?.current ?? document.body
-}
 
 function toStableGroupId(label: string): string {
 	const slug = label
@@ -444,7 +435,7 @@ function UiEditorCommandMenuSurface({
 	if (inline || typeof document === "undefined") {
 		return content
 	}
-	return createPortal(content, resolveOverlayPortalTarget(portalContainer))
+	return createPortal(content, resolvePortalContainer(portalContainer))
 }
 
 export function UiEditorCommandMenu(props: UiEditorCommandMenuProps) {
@@ -722,7 +713,7 @@ function UiEditorTriggerListboxSurface<T>({
 	if (inline || typeof document === "undefined") {
 		return surface
 	}
-	return createPortal(surface, resolveOverlayPortalTarget(portalContainer))
+	return createPortal(surface, resolvePortalContainer(portalContainer))
 }
 
 export function UiEditorTriggerListbox<T>(

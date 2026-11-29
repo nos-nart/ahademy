@@ -1963,12 +1963,16 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 
 	it("hardens ComarkMarkdownRenderer against :prop dynamic bindings, blocked tags, ping/children, and fixed/sticky viewport hijacking while keeping <pre> mounted across re-renders", () => {
 		const hostileMarkdown = [
-			'<div class="fixed inset-0 z-50 sm:sticky !fixed table-fixed text-foreground" :href="javascript:alert(1)" :is="script" ping="https://evil.example/ping" children="injected">Nội dung an toàn</div>',
-			'<a href="https://example.com/safe" ping="https://tracker.example/ping" :to="javascript:alert(1)">Liên kết</a>',
+			'<div class="fixed fixed! inset-0 z-50 sm:sticky sm:sticky! !fixed table-fixed text-foreground" :href="javascript:alert(1)" :is="script" ping="https://evil.example/ping" children="injected" data-evil="nope">Nội dung an toàn</div>',
+			'<a href="https://example.com/safe" ping="https://tracker.example/ping" :to="javascript:alert(1)" background="javascript:alert(2)">Liên kết</a>',
 			"<dialog open>Giả mạo hộp thoại</dialog>",
 			"<portal src=\"https://evil.example\"></portal>",
 			"<fencedframe src=\"https://evil.example\"></fencedframe>",
 			"<area href=\"javascript:alert(1)\" />",
+			"<marquee>Cuộn chữ lạ</marquee>",
+			"<canvas>Khung vẽ lạ</canvas>",
+			"<custom-widget>Khối chưa khai báo</custom-widget>",
+			"Giá đúng $2\\\\$ và $5\\\\$ trong công thức.",
 			"```ts",
 			"const answer = 42",
 			"```"
@@ -1979,17 +1983,23 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		)
 		expect(html).toContain("Nội dung an toàn")
 		expect(html).toContain("table-fixed")
-		expect(html).not.toMatch(/(?<![\w-])fixed(?![\w-])/)
+		expect(html).not.toMatch(/(?<![\w-])fixed!?(?![\w-])/)
 		expect(html).not.toContain("sticky")
 		expect(html).not.toContain("ping=")
 		expect(html).not.toContain(":href")
 		expect(html).not.toContain(":is")
 		expect(html).not.toContain(":to")
+		expect(html).not.toContain("data-evil")
+		expect(html).not.toContain("background=")
 		expect(html).not.toContain("injected")
 		expect(html).not.toContain("<dialog")
 		expect(html).not.toContain("<portal")
 		expect(html).not.toContain("<fencedframe")
 		expect(html).not.toContain("<area")
+		expect(html).not.toContain("<marquee")
+		expect(html).not.toContain("<canvas")
+		expect(html).not.toContain("<custom-widget")
+		expect(html).toContain("data-comark-math=\"inline\"")
 
 		const sharedCache = new StemRenderCache(16)
 		const codeDoc = "```ts\nconst stable = true\n```"
@@ -2890,6 +2900,8 @@ describe("STEM Math Authoring: catalog, context, tabstops, matrices, rich render
 		try {
 			const boldBinding = stemMarkdownKeymap().find((b) => b.key === "Mod-b")
 			expect(boldBinding?.run?.(readOnlyView)).toBe(false)
+			expect(handleMatrixAddRow(readOnlyView)).toBe(false)
+			expect(handleSmartMathBackspace(readOnlyView)).toBe(false)
 			expect(readOnlyView.state.doc.toString()).toBe("hello")
 		} finally {
 			readOnlyView.destroy()

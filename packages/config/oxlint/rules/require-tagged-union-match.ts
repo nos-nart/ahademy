@@ -11,6 +11,16 @@ const TRACKED_UNION_TAGS = new Set([
   "BalanceScaleManipulative",
   "ParameterSandboxManipulative",
   "LogicTileSorterManipulative",
+  "math-2d",
+  "math-3d",
+  "chem-2d",
+  "bio-diagram",
+  "cs-graph",
+  "variation-table",
+  "logic-tree",
+  "data-chart",
+  "physics-diagram",
+  "chem-diagram",
 ]);
 
 const EQUALITY_OPERATORS = new Set(["===", "!==", "==", "!="]);

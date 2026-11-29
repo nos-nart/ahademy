@@ -1238,7 +1238,10 @@ export function StemMarkdownEditor({
 			},
 			{
 				key: "Mod-Enter",
-				run: () => {
+				run: (target) => {
+					if (target.state.readOnly) {
+						return false
+					}
 					if (onSubmitRef.current !== undefined) {
 						onSubmitRef.current()
 						return true

@@ -316,9 +316,10 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			)
 		}
 		expect(Object.keys(AHADEMY_OXLINT_RULES)).toHaveLength(24)
-		expect(AHADEMY_OXLINT_OVERRIDES).toHaveLength(2)
+		expect(AHADEMY_OXLINT_OVERRIDES).toHaveLength(3)
 		expect(AHADEMY_OXLINT_OVERRIDES[0]?.files).toContain("apps/server/src/**/*.ts")
-		expect(AHADEMY_OXLINT_OVERRIDES[1]?.files).toContain("packages/*/src/**/*.ts")
+		expect(AHADEMY_OXLINT_OVERRIDES[1]?.files).toContain("packages/database/src/**/*.ts")
+		expect(AHADEMY_OXLINT_OVERRIDES[2]?.files).toContain("packages/*/src/**/*.ts")
 
 		const uiSdkReports: Array<string> = []
 		const disallowedUiSdkVisitor = ahademyOxlintPlugin.rules[
@@ -806,7 +807,7 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			"Do not use localStorage directly. Route app storage through StorageService (apps/web/src/shared/storage-service-live.ts) or BYOK storage through apps/web/src/shared/byok-storage.ts instead."
 		])
 		const storageOverrideRule =
-			AHADEMY_OXLINT_OVERRIDES[1]?.rules["automation/no-direct-browser-storage"]
+			AHADEMY_OXLINT_OVERRIDES[2]?.rules["automation/no-direct-browser-storage"]
 		expect(Array.isArray(storageOverrideRule)).toBe(true)
 		const storageAllowedFiles = Array.isArray(storageOverrideRule)
 			? (storageOverrideRule[1]?.allowedFiles ?? [])
@@ -1045,6 +1046,17 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		)
 		expect(filteredHtml).toContain("THPT Chuyên Bắc Ninh")
 		expect(filteredHtml).toContain("Bắc Ninh")
+
+		const emptyFilteredHtml = renderToStaticMarkup(
+			<VirtualizedSchoolCombobox
+				id="test-school-combobox-empty"
+				value="KhongTonTaiTruongNao999"
+				defaultOpen={true}
+				onValueChange={() => {}}
+			/>
+		)
+		expect(emptyFilteredHtml).toContain('data-slot="school-combobox-empty"')
+		expect(emptyFilteredHtml).not.toContain("aria-controls=")
 	})
 
 	it("renders ResizablePanelGroup, ResizablePanel, and ResizableHandle with data-slot attributes", () => {
@@ -1443,6 +1455,55 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 			source: { type: "Literal", value: "@lezer/markdown" },
 			specifiers: []
 		})
-		expect(editorReports).toHaveLength(1)
+		editorVisitor.ImportDeclaration?.({
+			type: "ImportDeclaration",
+			source: { type: "Literal", value: "./editor" },
+			specifiers: []
+		})
+		expect(editorReports).toHaveLength(2)
+
+		unionVisitor.BinaryExpression?.({
+			type: "BinaryExpression",
+			operator: "===",
+			left: {
+				type: "MemberExpression",
+				object: { type: "Identifier", name: "block" },
+				property: { type: "Identifier", name: "_tag" },
+				computed: false
+			},
+			right: { type: "Literal", value: "math-2d" }
+		})
+		expect(unionReports).toHaveLength(2)
+
+		swallowVisitor.NewExpression?.({
+			type: "NewExpression",
+			callee: {
+				type: "MemberExpression",
+				object: { type: "Identifier", name: "globalThis" },
+				property: { type: "Identifier", name: "FileReader" },
+				computed: false
+			},
+			arguments: []
+		})
+		expect(swallowReports).toHaveLength(3)
+
+		const ceilingReports: Array<string> = []
+		const ceilingVisitor = ahademyOxlintPlugin.rules[
+			"no-react-state-hooks"
+		].create({
+			filename: "/repo/apps/web/src/Sample.tsx",
+			options: [
+				{
+					legacyMaxViolations: {
+						"apps/web/src/Sample.tsx": 2
+					}
+				}
+			],
+			sourceCode: dummyScope,
+			report: ({ message }) => ceilingReports.push(message)
+		})
+		ceilingVisitor["Program:exit"]?.({ type: "Program", body: [] })
+		expect(ceilingReports).toHaveLength(1)
+		expect(ceilingReports[0]).toContain("tighten legacyMaxViolations")
 	})
 })

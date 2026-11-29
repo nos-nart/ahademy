@@ -18,29 +18,41 @@ const ALLOWED_IGNORE_FINALIZER_CALLS = new Set([
 ]);
 
 const isInsideAllowedFinalizer = (node: unknown): boolean => {
-  let cursor = isNode(node) ? node.parent : undefined;
+  let prev = isNode(node) ? node : undefined;
+  let cursor = prev?.parent;
   while (isNode(cursor)) {
     if (cursor.type === "CallExpression") {
       const callee = cursor["callee"];
+      let calleeName: string | undefined;
       if (isNode(callee)) {
-        if (
-          callee.type === "Identifier" &&
-          typeof callee["name"] === "string" &&
-          ALLOWED_IGNORE_FINALIZER_CALLS.has(callee["name"])
-        ) {
-          return true;
-        }
-        if (
+        if (callee.type === "Identifier" && typeof callee["name"] === "string") {
+          calleeName = callee["name"];
+        } else if (
           callee.type === "MemberExpression" &&
           isNode(callee["property"]) &&
           callee["property"].type === "Identifier" &&
-          typeof callee["property"]["name"] === "string" &&
-          ALLOWED_IGNORE_FINALIZER_CALLS.has(callee["property"]["name"])
+          typeof callee["property"]["name"] === "string"
+        ) {
+          calleeName = callee["property"]["name"];
+        }
+      }
+      if (calleeName !== undefined && ALLOWED_IGNORE_FINALIZER_CALLS.has(calleeName)) {
+        const args = Array.isArray(cursor["arguments"]) ? cursor["arguments"] : [];
+        if (calleeName === "addFinalizer" && args[0] === prev) {
+          return true;
+        }
+        if (calleeName === "acquireRelease" && args[1] === prev) {
+          return true;
+        }
+        if (
+          calleeName === "ensuring" &&
+          (args.length <= 1 ? args[0] === prev : args[1] === prev)
         ) {
           return true;
         }
       }
     }
+    prev = cursor;
     cursor = cursor.parent;
   }
   return false;
@@ -116,7 +128,18 @@ const rule: Rule = {
         if (isTestFile || isFileImportHelper) {
           return;
         }
-        if (node.callee.type === "Identifier" && node.callee.name === "FileReader") {
+        const isGlobalFileReaderMember =
+          node.callee.type === "MemberExpression" &&
+          node.callee.object.type === "Identifier" &&
+          (node.callee.object.name === "window" || node.callee.object.name === "globalThis") &&
+          ((node.callee.property.type === "Identifier" &&
+            node.callee.property.name === "FileReader") ||
+            (node.callee.property.type === "Literal" &&
+              node.callee.property.value === "FileReader"));
+        if (
+          (node.callee.type === "Identifier" && node.callee.name === "FileReader") ||
+          isGlobalFileReaderMember
+        ) {
           context.report({
             node,
             message: fileReaderMessage,

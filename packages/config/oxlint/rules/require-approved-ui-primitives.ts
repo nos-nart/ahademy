@@ -30,18 +30,6 @@ const findBannedClassTokens = (
   return hits;
 };
 
-const resolveLegacyClassTokenLimit = (
-  filename: string,
-  legacyMaxClassTokenViolations: Readonly<Record<string, number>>,
-): number => {
-  for (const [suffix, maxCount] of Object.entries(legacyMaxClassTokenViolations)) {
-    if (filename.endsWith(suffix)) {
-      return maxCount;
-    }
-  }
-  return 0;
-};
-
 const collectStringNodes = (
   node: unknown,
   visit: (text: string, targetNode: unknown) => void,
@@ -164,16 +152,16 @@ const rule: Rule = {
     const applicationPathMarkers = options.applicationPathMarkers ?? ["/applications/"];
     const bannedIntrinsicElements = new Set(options.bannedElements ?? ["button", "form"]);
     const bannedRoles = options.bannedRoles ?? {};
-    const maxRoleViolations = resolveLegacyClassTokenLimit(
-      filename,
-      options.legacyMaxRoleViolations ?? {},
+    const matchedRoleEntry = Object.entries(options.legacyMaxRoleViolations ?? {}).find(
+      ([suffix]) => filename.endsWith(suffix),
     );
+    const maxRoleViolations = matchedRoleEntry?.[1] ?? 0;
     let roleViolationCount = 0;
     const bannedClassTokens = new Set(options.bannedClassTokens ?? []);
-    const maxClassTokenViolations = resolveLegacyClassTokenLimit(
-      filename,
+    const matchedClassTokenEntry = Object.entries(
       options.legacyMaxClassTokenViolations ?? {},
-    );
+    ).find(([suffix]) => filename.endsWith(suffix));
+    const maxClassTokenViolations = matchedClassTokenEntry?.[1] ?? 0;
     let classTokenViolationCount = 0;
     const linkModule = options.linkModule ?? "next/link";
 
@@ -344,6 +332,23 @@ const rule: Rule = {
           node: node.name,
           message: `Use an approved design-system component instead of <${node.name.name}>.`,
         });
+      },
+      "Program:exit"(node) {
+        if (matchedRoleEntry !== undefined && roleViolationCount < matchedRoleEntry[1]) {
+          context.report({
+            node,
+            message: `${matchedRoleEntry[0]} has ${roleViolationCount} role violations, below legacy ceiling ${matchedRoleEntry[1]}; tighten legacyMaxRoleViolations.`,
+          });
+        }
+        if (
+          matchedClassTokenEntry !== undefined &&
+          classTokenViolationCount < matchedClassTokenEntry[1]
+        ) {
+          context.report({
+            node,
+            message: `${matchedClassTokenEntry[0]} has ${classTokenViolationCount} banned class token violations, below legacy ceiling ${matchedClassTokenEntry[1]}; tighten legacyMaxClassTokenViolations.`,
+          });
+        }
       },
     };
   },

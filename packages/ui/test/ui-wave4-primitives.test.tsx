@@ -33,10 +33,14 @@ describe("Wave 4 @ui-sdk/core primitives and craft fixes", () => {
 		expect(serverHtml).toContain('role="toolbar"')
 
 		const onPen = vi.fn()
+		const onBarKeyDown = vi.fn()
+		const onPenKeyDown = vi.fn()
 		const view = render(
-			<UiToolbar.Root aria-label="Whiteboard tools">
+			<UiToolbar.Root aria-label="Whiteboard tools" onKeyDown={onBarKeyDown}>
 				<UiToolbar.Button>Select</UiToolbar.Button>
-				<UiToolbar.Button onClick={onPen}>Pen</UiToolbar.Button>
+				<UiToolbar.Button onClick={onPen} onKeyDown={onPenKeyDown}>
+					Pen
+				</UiToolbar.Button>
 				<UiToolbar.Button>Eraser</UiToolbar.Button>
 			</UiToolbar.Root>
 		)
@@ -48,6 +52,10 @@ describe("Wave 4 @ui-sdk/core primitives and craft fixes", () => {
 		selectBtn.focus()
 		fireEvent.keyDown(selectBtn, { key: "ArrowRight" })
 		expect(document.activeElement).toBe(penBtn)
+		expect(onBarKeyDown).toHaveBeenCalledTimes(1)
+
+		fireEvent.keyDown(penBtn, { key: "ArrowRight" })
+		expect(onPenKeyDown).toHaveBeenCalledTimes(1)
 
 		fireEvent.click(penBtn)
 		expect(onPen).toHaveBeenCalledTimes(1)
@@ -63,16 +71,21 @@ describe("Wave 4 @ui-sdk/core primitives and craft fixes", () => {
 		expect(serverHtml).toContain('role="radiogroup"')
 
 		const onValueChange = vi.fn()
+		const onRootKeyDown = vi.fn()
+		const onItemClick = vi.fn()
 		const renderGroup = (val: string | null) => (
 			<UiRadioGroup.Root
 				aria-label="Quiz options"
 				value={val}
+				onKeyDown={onRootKeyDown}
 				onValueChange={(next) => {
 					onValueChange(next)
 					view.rerender(renderGroup(next))
 				}}
 			>
-				<UiRadioGroup.Item value="0">Option A</UiRadioGroup.Item>
+				<UiRadioGroup.Item value="0" onClick={onItemClick}>
+					Option A
+				</UiRadioGroup.Item>
 				<UiRadioGroup.Item value="1">Option B</UiRadioGroup.Item>
 			</UiRadioGroup.Root>
 		)
@@ -81,6 +94,11 @@ describe("Wave 4 @ui-sdk/core primitives and craft fixes", () => {
 		const optionA = screen.getByRole("radio", { name: "Option A" })
 		fireEvent.click(optionA)
 		expect(onValueChange).toHaveBeenCalledWith("0")
+		expect(onItemClick).toHaveBeenCalledTimes(1)
+
+		fireEvent.keyDown(optionA, { key: "ArrowDown" })
+		expect(onRootKeyDown).toHaveBeenCalledTimes(1)
+		expect(onValueChange).toHaveBeenLastCalledWith("1")
 
 		const agent = createAgent()
 		const radioEntry = agent

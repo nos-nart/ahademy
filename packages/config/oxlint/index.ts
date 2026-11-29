@@ -438,7 +438,7 @@ export const AHADEMY_OXLINT_RULES = {
       legacyMaxViolations: {
         "apps/web/src/AhademyAppShellCore.tsx": 3,
         "apps/web/src/BackwardStepperDrill.tsx": 3,
-        "apps/web/src/CommunityForum.tsx": 7,
+        "apps/web/src/CommunityForum.tsx": 6,
         "apps/web/src/ConceptReader.tsx": 53,
         "apps/web/src/InteractiveLabDrill.tsx": 20,
         "apps/web/src/StudentProgressDashboard.tsx": 12,
@@ -447,13 +447,13 @@ export const AHADEMY_OXLINT_RULES = {
         "apps/web/src/domains/identity/AuthLoginScreen.tsx": 39,
       },
       legacyMaxVietnameseLiteralViolations: {
-        "apps/web/src/AdminExamBuilder.tsx": 64,
+        "apps/web/src/AdminExamBuilder.tsx": 61,
         "apps/web/src/AdminLessonBuilder.tsx": 154,
-        "apps/web/src/AhademyAppShellCore.tsx": 6,
+        "apps/web/src/AhademyAppShellCore.tsx": 5,
         "apps/web/src/BackwardStepperDrill.tsx": 3,
-        "apps/web/src/CommunityForum.tsx": 7,
-        "apps/web/src/ConceptReader.tsx": 74,
-        "apps/web/src/ExamSimulator.tsx": 42,
+        "apps/web/src/CommunityForum.tsx": 6,
+        "apps/web/src/ConceptReader.tsx": 58,
+        "apps/web/src/ExamSimulator.tsx": 39,
         "apps/web/src/InteractiveLabDrill.tsx": 22,
         "apps/web/src/StudentProgressDashboard.tsx": 19,
         "apps/web/src/domains/admin/AdminModerationView.tsx": 69,
@@ -522,6 +522,18 @@ export const AHADEMY_OXLINT_OVERRIDES = [
       "automation/no-global-json": "error",
       "automation/no-direct-browser-storage": "error",
       "automation/no-ambient-nondeterminism": "error",
+    },
+  },
+  {
+    files: [
+      "packages/database/src/**/*.ts",
+      "packages/auth/src/**/*.ts",
+      "packages/content-cli/src/**/*.ts",
+      "infra/ahademy/src/**/*.ts",
+    ],
+    rules: {
+      "automation/no-try-catch": "error",
+      "automation/no-global-json": "error",
     },
   },
   {

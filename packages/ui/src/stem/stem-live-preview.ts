@@ -1888,6 +1888,9 @@ export function applyMatrixTransform(
 }
 
 export const handleMatrixAddRow: StateCommand = ({ state, dispatch }) => {
+	if (state.readOnly) {
+		return false
+	}
 	const docText = state.doc.toString()
 	const head = state.selection.main.head
 	const ctx = parseMatrixAtCursor(docText, head)
@@ -2103,6 +2106,9 @@ function findMatchingGroupStartBackward(
 }
 
 export const handleSmartMathBackspace: StateCommand = ({ state, dispatch }) => {
+	if (state.readOnly) {
+		return false
+	}
 	const main = state.selection.main
 	if (!main.empty || main.head === 0) {
 		return false

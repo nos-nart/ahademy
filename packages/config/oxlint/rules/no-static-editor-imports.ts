@@ -21,7 +21,7 @@ const MESSAGE =
   "Do not statically import @ahademy/ui/editor or @codemirror/* outside packages/ui/src/stem/; load the STEM editor lazily via LazyStemMarkdownEditor or dynamic import('@ahademy/ui/editor') so CodeMirror stays off the initial bundle.";
 
 const RELATIVE_EDITOR_MODULE_PATTERN =
-  /^\.{1,2}\/.*(?:\/|^)(?:StemMarkdownEditor|stem-live-preview|editor)(?:\.(?:ts|tsx|js|jsx))?$/;
+  /^\.{1,2}\/(?:.*\/)?(?:StemMarkdownEditor|stem-live-preview|editor)(?:\.(?:ts|tsx|js|jsx))?$/;
 
 const isEditorModuleSource = (source: unknown): boolean =>
   typeof source === "string" &&

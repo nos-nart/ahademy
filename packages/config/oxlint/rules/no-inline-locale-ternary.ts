@@ -217,6 +217,24 @@ const rule: Rule = {
             },
           }
         : {}),
+      "Program:exit"(node) {
+        if (legacyCeiling !== undefined && ternaryViolationCount < legacyCeiling) {
+          context.report({
+            node,
+            message: `${matchedCeilingEntry?.[0] ?? filename} has ${ternaryViolationCount} locale ternary violations, below legacy ceiling ${legacyCeiling}; tighten legacyMaxViolations.`,
+          });
+        }
+        if (
+          forbidsVietnameseLiterals &&
+          legacyViLiteralCeiling !== undefined &&
+          viLiteralViolationCount < legacyViLiteralCeiling
+        ) {
+          context.report({
+            node,
+            message: `${matchedViLiteralCeilingEntry?.[0] ?? filename} has ${viLiteralViolationCount} Vietnamese literal violations, below legacy ceiling ${legacyViLiteralCeiling}; tighten legacyMaxVietnameseLiteralViolations.`,
+          });
+        }
+      },
     };
   },
 };

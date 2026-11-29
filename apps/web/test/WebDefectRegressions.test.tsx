@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
+import fs from "node:fs"
+import path from "node:path"
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import {
 	BYOK_PROVIDER_CATALOG,
 	BYOK_PROVIDER_IDS,
 	ConceptId,
 	encodePersistedTutorThreadStore,
+	ExamId,
 	makeFetchHttpClient,
 	ProviderConfigEvents,
 	ProviderConfigRoot,
+	QuestionId,
 	STUDENT_SCHEDULE_STORAGE_KEY,
 	TUTOR_THREADS_STORAGE_KEY
 } from "@ahademy/domain"
@@ -15,8 +19,10 @@ import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react
 import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
+import { AdminExamBuilder } from "../src/AdminExamBuilder"
 import { AhademyAppShell } from "../src/AhademyAppShell"
 import { ByokHomeworkSolverDrawer } from "../src/ByokHomeworkSolverDrawer"
+import { TutorProviderSettingsDialog } from "../src/domains/curriculum/TutorProviderSettingsDialog"
 import {
 	COMMUNITY_STATE_STORAGE_KEY,
 	communityStateAtom,
@@ -41,7 +47,7 @@ import {
 	STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY,
 	studentProgressAtom
 } from "../src/domains/progress/atoms"
-import { AhademyI18nProvider } from "../src/i18n"
+import { AhademyI18nProvider, MESSAGES } from "../src/i18n"
 import { AhademyAtomRegistryProvider } from "../src/shared/atom-registry"
 import { ProviderConfigMachineAtom } from "../src/shared/atom-runtime"
 import {
@@ -667,6 +673,274 @@ describe("Web security, BYOK sign-out isolation, banned-admin UI, and studio nav
 			)
 			expect(bobCommunity.votedHelpfulKeys).toEqual([])
 		} finally {
+			registry.dispose()
+		}
+	})
+
+	it("AdminExamBuilder preserves rapid TF answer-key toggles, normalizes Vietnamese short answers with units, and ignores no-op section blur", () => {
+		const onImportDocxExam = vi.fn()
+		const tfAndShortExam = {
+			examId: ExamId.make("exam-tf-short-builder-2026"),
+			title: "Đề kiểm tra TF & Short",
+			stage: "high_school" as const,
+			gradeOrTrack: "12",
+			subject: "physics" as const,
+			durationSeconds: 3000,
+			version: 1,
+			questions: [
+				{
+					_tag: "TrueFalseClusterQuestion" as const,
+					questionId: QuestionId.make("q-tf-1"),
+					promptMarkdown: "Chọn Đ/S cho từng ý:",
+					statements: [
+						{ textMarkdown: "Ý a", isTrue: false },
+						{ textMarkdown: "Ý b", isTrue: false },
+						{ textMarkdown: "Ý c", isTrue: false },
+						{ textMarkdown: "Ý d", isTrue: false }
+					] as const,
+					explanationMarkdown: "Đáp án: a) S, b) S, c) S, d) S."
+				},
+				{
+					_tag: "ShortResponseQuestion" as const,
+					questionId: QuestionId.make("q-sr-1"),
+					promptMarkdown: "Tính hiệu điện thế:",
+					expectedNumericAnswer: 0,
+					tolerance: 0.05,
+					explanationMarkdown: "Đáp án: 0."
+				}
+			]
+		}
+
+		const view = render(
+			<AdminExamBuilder
+				exam={tfAndShortExam}
+				isPublished
+				defaultAnswerKeyDialogOpen
+				onImportDocxExam={onImportDocxExam}
+			/>
+		)
+
+		const aGroup = document.querySelector('[aria-label="Phần II Câu 1 ý a"]')
+		const bGroup = document.querySelector('[aria-label="Phần II Câu 1 ý b"]')
+		const aTrueBtn = aGroup?.querySelectorAll("button")[0]
+		const bTrueBtn = bGroup?.querySelectorAll("button")[0]
+		expect(aTrueBtn).toBeDefined()
+		expect(bTrueBtn).toBeDefined()
+
+		fireEvent.click(aTrueBtn!)
+		fireEvent.click(bTrueBtn!)
+
+		const shortInput = document.querySelector<HTMLInputElement>(
+			'input[data-slot="answer-key-short-input"]'
+		)
+		expect(shortInput).not.toBeNull()
+		fireEvent.change(shortInput!, { target: { value: "30,2 V" } })
+
+		const saveBtn = document.querySelector<HTMLButtonElement>(
+			'[data-slot="save-answer-key-dialog-button"]'
+		)
+		expect(saveBtn).not.toBeNull()
+		fireEvent.click(saveBtn!)
+
+		expect(onImportDocxExam).toHaveBeenCalled()
+		const updatedExam = onImportDocxExam.mock.calls.at(-1)?.[0]
+		const updatedTf = updatedExam?.questions[0]
+		const updatedSr = updatedExam?.questions[1]
+		expect(
+			updatedTf?._tag === "TrueFalseClusterQuestion"
+				? updatedTf.statements.map((s: { readonly isTrue: boolean }) => s.isTrue)
+				: []
+		).toEqual([true, true, false, false])
+		expect(
+			updatedSr?._tag === "ShortResponseQuestion"
+				? updatedSr.expectedNumericAnswer
+				: -1
+		).toBe(30.2)
+
+		onImportDocxExam.mockClear()
+		const sectionContainer = view.container.querySelector(
+			'[data-slot="admin-section-counts"]'
+		)
+		const p1Input = sectionContainer?.querySelector("input")
+		expect(p1Input).not.toBeNull()
+		fireEvent.blur(p1Input!)
+		expect(onImportDocxExam).not.toHaveBeenCalled()
+
+		view.unmount()
+	})
+
+	it("scopes TutorProviderSettingsDialog bannerErrorMessage to activeProvider and single-mounts ByokHomeworkSolverDrawer sidebar via matchMedia", () => {
+		const emptyProviderStrings = {
+			gemini: "",
+			openai: "",
+			anthropic: "",
+			openrouter: "",
+			ollama: "",
+			lmstudio: ""
+		}
+		const emptyProviderModels = {
+			gemini: [],
+			openai: [],
+			anthropic: [],
+			openrouter: [],
+			ollama: [],
+			lmstudio: []
+		}
+		const enabledAll = {
+			gemini: true,
+			openai: true,
+			anthropic: true,
+			openrouter: true,
+			ollama: true,
+			lmstudio: true
+		}
+
+		const otherTabView = render(
+			<TutorProviderSettingsDialog
+				open
+				onOpenChange={() => {}}
+				activeProvider="gemini"
+				activeModel="gemini-2.5-flash"
+				selectedProvider="openai"
+				selectedProviderModel="gpt-5-mini"
+				bannerErrorMessage="Gemini key missing error"
+				onSelectProviderTab={() => {}}
+				enabledProviders={enabledAll}
+				onToggleProviderEnabled={() => {}}
+				apiKeyByProvider={emptyProviderStrings}
+				apiKeyLabelByProvider={emptyProviderStrings}
+				localBaseUrlByProvider={emptyProviderStrings}
+				customModelsByProvider={emptyProviderModels}
+				modelsByProvider={emptyProviderModels}
+				rememberKeyOnDevice={false}
+				connectionProbeByProvider={{}}
+				probingProvider={null}
+				isRefreshingAll={false}
+				hasCheckedAny={false}
+				modelSearchQuery=""
+				customModelDraft=""
+				byokMessages={MESSAGES.vi.byok}
+				workspaceCopy={MESSAGES.vi.tutorWorkspace}
+				onModelSearchChange={() => {}}
+				onCustomModelDraftChange={() => {}}
+				onAddCustomModel={() => {}}
+				onRemoveCustomModel={() => {}}
+				onApiKeyChange={() => {}}
+				onClearApiKey={() => {}}
+				onLocalBaseUrlChange={() => {}}
+				onToggleRememberKeyOnDevice={() => {}}
+				onSelectActiveModel={() => {}}
+				onTestConnection={() => {}}
+				onRefreshAll={() => {}}
+			/>
+		)
+		expect(
+			document.querySelector('[data-slot="provider-dialog-error-alert"]')
+		).toBeNull()
+		otherTabView.unmount()
+
+		const origMatchMedia = window.matchMedia
+		const registry = AtomRegistry.make()
+		try {
+			const mockMatchMedia: typeof window.matchMedia = vi.fn((query: string) => ({
+				matches: false,
+				media: query,
+				onchange: null,
+				addEventListener: () => {},
+				removeEventListener: () => {},
+				addListener: () => {},
+				removeListener: () => {},
+				dispatchEvent: () => false
+			}))
+			Object.defineProperty(window, "matchMedia", {
+				configurable: true,
+				writable: true,
+				value: mockMatchMedia
+			})
+
+			const mobileView = render(
+				<AhademyI18nProvider>
+					<AhademyAtomRegistryProvider registry={registry}>
+						<ByokHomeworkSolverDrawer mode="page" />
+					</AhademyAtomRegistryProvider>
+				</AhademyI18nProvider>
+			)
+			expect(
+				mobileView.container.querySelectorAll(
+					'[data-slot="tutor-mobile-sidebar-trigger"]'
+				)
+			).toHaveLength(1)
+			expect(
+				mobileView.container.querySelectorAll('[data-slot="tutor-sidebar"]')
+			).toHaveLength(0)
+			mobileView.unmount()
+		} finally {
+			window.matchMedia = origMatchMedia
+			registry.dispose()
+		}
+	})
+
+	it("clears every user-scoped *_STORAGE_KEY declared in apps/web/src when signing out", () => {
+		const NON_USER_DEVICE_OR_CATALOG_KEYS = new Set([
+			"AHADEMY_THEME_STORAGE_KEY",
+			"APPLICATIONS_VIEW_MODE_LOCAL_STORAGE_KEY",
+			"PUBLISHED_EXAM_STORAGE_KEY",
+			"PUBLISHED_EXAM_CATALOG_STORAGE_KEY"
+		])
+		const webSrcRoot = path.resolve(import.meta.dirname, "../src")
+		const walkTsFiles = (dir: string, acc: Array<string> = []): Array<string> => {
+			for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+				const full = path.join(dir, entry.name)
+				if (entry.isDirectory()) {
+					walkTsFiles(full, acc)
+				} else if (entry.isFile() && /\.(ts|tsx)$/.test(entry.name)) {
+					acc.push(full)
+				}
+			}
+			return acc
+		}
+		const declaredStorageKeys = new Map<string, string>()
+		const storageKeyRegex =
+			/const\s+([A-Z0-9_]+_STORAGE_KEY)\s*=\s*["']([^"']+)["']/g
+		for (const file of walkTsFiles(webSrcRoot)) {
+			const content = fs.readFileSync(file, "utf8")
+			for (const match of content.matchAll(storageKeyRegex)) {
+				const name = match[1]
+				const value = match[2]
+				if (name !== undefined && value !== undefined) {
+					declaredStorageKeys.set(name, value)
+				}
+			}
+		}
+		expect(declaredStorageKeys.size).toBeGreaterThan(5)
+
+		const userScopedKeys = [
+			...Array.from(declaredStorageKeys.entries())
+				.filter(([name]) => !NON_USER_DEVICE_OR_CATALOG_KEYS.has(name))
+				.map(([, value]) => value),
+			STUDENT_SCHEDULE_STORAGE_KEY,
+			TUTOR_THREADS_STORAGE_KEY,
+			"ahademy:mindmap:concept:chem-11-can-bang-hoa-hoc",
+			"ahademy:whiteboard:concept:chem-11-can-bang-hoa-hoc",
+			"ahademy:whiteboard:exam:exam-1"
+		]
+
+		window.localStorage.clear()
+		for (const storageKey of userScopedKeys) {
+			window.localStorage.setItem(storageKey, `stale-user-data:${storageKey}`)
+		}
+		window.localStorage.setItem("ahademy:ui-theme:v1", "dark")
+
+		const registry = AtomRegistry.make()
+		try {
+			signOutUserInAtoms(registry)
+			for (const storageKey of userScopedKeys) {
+				const remaining = window.localStorage.getItem(storageKey)
+				expect(remaining ?? "").not.toContain("stale-user-data:")
+			}
+			expect(window.localStorage.getItem("ahademy:ui-theme:v1")).toBe("dark")
+		} finally {
+			window.localStorage.clear()
 			registry.dispose()
 		}
 	})
