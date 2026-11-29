@@ -2827,7 +2827,7 @@ interface ByokUiSessionState {
 	>
 	readonly bannerErrorMessage: string | null
 	readonly coachingStyleOverride: TutorCoachingStyle | undefined
-	readonly isDrawingOnCanvas: boolean
+	readonly drawingCanvasThreadIds: ReadonlySet<string>
 	readonly lastCanvasAction: ByokCanvasActionSummary | null
 	readonly draftThread: TutorQueueQuestionItem
 	readonly providerSettingsDialogOpen: boolean
@@ -3113,7 +3113,7 @@ export function ByokHomeworkSolverDrawer({
 			connectionProbeByProvider: {},
 			bannerErrorMessage: null,
 			coachingStyleOverride: coachingStyle,
-			isDrawingOnCanvas: false,
+			drawingCanvasThreadIds: new Set<string>(),
 			lastCanvasAction: null,
 			draftThread: initialQueueItem,
 			providerSettingsDialogOpen: defaultProviderSettingsOpen,
@@ -3492,7 +3492,7 @@ export function ByokHomeworkSolverDrawer({
 				bannerErrorMessage: null,
 				isRefreshingAllProviders: false,
 				hasCheckedAnyProvider: false,
-				isDrawingOnCanvas: false,
+				drawingCanvasThreadIds: new Set<string>(),
 				lastCanvasAction: null,
 				pendingDeleteQueueItemId: null,
 				draftThread: resetDraft,
@@ -4460,26 +4460,28 @@ export function ByokHomeworkSolverDrawer({
 						mimeType: validation.mimeType,
 						dataUrl
 					}
-					let committed = false
+					const currentQueue = questionQueueRef.current
+					const existsInCurrent = currentQueue.some(
+						(item) => item.queueItemId === targetQueueItemId
+					)
+					const shouldPromoteDraft =
+						!existsInCurrent &&
+						!startedWithActiveId &&
+						activeQueueItemIdRef.current === null
+					if (!existsInCurrent && !shouldPromoteDraft) {
+						return
+					}
 					setQuestionQueue((prev) => {
 						const exists = prev.some(
 							(item) => item.queueItemId === targetQueueItemId
 						)
 						if (exists) {
-							committed = true
 							return prev.map((item) =>
 								item.queueItemId === targetQueueItemId
 									? { ...item, attachments: [...item.attachments, attachment] }
 									: item
 							)
 						}
-						if (
-							startedWithActiveId ||
-							activeQueueItemIdRef.current !== null
-						) {
-							return prev
-						}
-						committed = true
 						const promoted: TutorQueueQuestionItem = {
 							...baseItem,
 							label:
@@ -4495,7 +4497,7 @@ export function ByokHomeworkSolverDrawer({
 						}
 						return [...prev, promoted]
 					})
-					if (committed && !startedWithActiveId && activeQueueItemIdRef.current === null) {
+					if (shouldPromoteDraft) {
 						setActiveQueueItemId(targetQueueItemId)
 					}
 				},
@@ -4673,6 +4675,25 @@ export function ByokHomeworkSolverDrawer({
 		setActiveQueueItemId(null)
 	}
 
+	const setThreadDrawingOnCanvas = (threadQueueId: string, drawing: boolean) => {
+		setUiSessionState((prev) => {
+			const hasThread = prev.drawingCanvasThreadIds.has(threadQueueId)
+			if (hasThread === drawing) {
+				return prev
+			}
+			const next = new Set(prev.drawingCanvasThreadIds)
+			if (drawing) {
+				next.add(threadQueueId)
+			} else {
+				next.delete(threadQueueId)
+			}
+			return {
+				...prev,
+				drawingCanvasThreadIds: next
+			}
+		})
+	}
+
 	const handleDeleteQueueItem = (targetQueueItemId: string) => {
 		const inFlight = inFlightControllersRef.current.get(targetQueueItemId)
 		if (inFlight !== undefined) {
@@ -4696,9 +4717,7 @@ export function ByokHomeworkSolverDrawer({
 			(item) => item.queueItemId !== targetQueueItemId
 		)
 		setQuestionQueue(nextQueue)
-		setUiSessionState((prev) =>
-			prev.isDrawingOnCanvas ? { ...prev, isDrawingOnCanvas: false } : prev
-		)
+		setThreadDrawingOnCanvas(targetQueueItemId, false)
 		if (activeQueueItemId === targetQueueItemId) {
 			const fallback =
 				nextQueue[targetIndex] ?? nextQueue[targetIndex - 1] ?? null
@@ -4810,9 +4829,7 @@ export function ByokHomeworkSolverDrawer({
 				}
 			})
 		}
-		setUiSessionState((prev) =>
-			prev.isDrawingOnCanvas ? { ...prev, isDrawingOnCanvas: false } : prev
-		)
+		setThreadDrawingOnCanvas(targetQueueItemId, false)
 		setThreadRunState(targetQueueItemId, {
 			phase: "idle",
 			runGeneration: stoppedGeneration,
@@ -5133,6 +5150,11 @@ export function ByokHomeworkSolverDrawer({
 				? deriveStudyStudioFromConceptPack(activeConceptPack, locale).mindMap
 				: undefined
 
+		const isTurnCanvasActive = (): boolean =>
+			!controller.signal.aborted &&
+			inFlightControllersRef.current.get(targetQueueItemId)?.generation ===
+				generation
+
 		const studioController: StudioCanvasAgentController | undefined =
 			onFocusStudioTool !== undefined &&
 			activeConceptPack !== undefined &&
@@ -5167,6 +5189,18 @@ export function ByokHomeworkSolverDrawer({
 							}
 						},
 						applyWhiteboardOps: ({ ops }) => {
+							if (!isTurnCanvasActive()) {
+								return {
+									ok: false,
+									appliedCount: 0,
+									createdIds: [],
+									removedIds: [],
+									shapes: [],
+									adjusted: [],
+									lints: [],
+									didFitView: false
+								}
+							}
 							nativeCanvasToolExecuted = true
 							const applied = applyConceptWhiteboardOps(
 								atomRegistry,
@@ -5195,6 +5229,14 @@ export function ByokHomeworkSolverDrawer({
 							}
 						},
 						applyMindMapOps: ({ ops }) => {
+							if (!isTurnCanvasActive()) {
+								return {
+									ok: false,
+									changed: false,
+									focusNodeId: fallbackMindMapRoot.id,
+									outline: toCompactMindMapOutline(fallbackMindMapRoot)
+								}
+							}
 							nativeCanvasToolExecuted = true
 							const applied = applyConceptMindMapOps(
 								atomRegistry,
@@ -5218,6 +5260,16 @@ export function ByokHomeworkSolverDrawer({
 							}
 						},
 						focusTool: (tool) => {
+							if (!isTurnCanvasActive()) {
+								return {
+									ok: true as const,
+									activeTool:
+										activeStudioToolInTurn === "mindmap" ||
+										activeStudioToolInTurn === "whiteboard"
+											? activeStudioToolInTurn
+											: tool
+								}
+							}
 							activeStudioToolInTurn = tool
 							onFocusStudioTool?.(tool)
 							return {
@@ -5308,22 +5360,14 @@ export function ByokHomeworkSolverDrawer({
 									chunk.type === "TOOL_CALL_START" &&
 									isStudioCanvasToolName(chunk.toolCallName)
 								) {
-									setUiSessionState((prev) =>
-										prev.isDrawingOnCanvas
-											? prev
-											: { ...prev, isDrawingOnCanvas: true }
-									)
+									setThreadDrawingOnCanvas(targetQueueItemId, true)
 									return
 								}
 								if (
 									chunk.type === "TOOL_CALL_END" ||
 									chunk.type === "TOOL_CALL_RESULT"
 								) {
-									setUiSessionState((prev) =>
-										prev.isDrawingOnCanvas
-											? { ...prev, isDrawingOnCanvas: false }
-											: prev
-									)
+									setThreadDrawingOnCanvas(targetQueueItemId, false)
 									return
 								}
 								if (
@@ -5349,16 +5393,17 @@ export function ByokHomeworkSolverDrawer({
 				{ signal: controller.signal }
 			)
 			if (
+				controller.signal.aborted ||
 				inFlightControllersRef.current.get(targetQueueItemId)?.generation !==
-				generation
+					generation
 			) {
+				setThreadDrawingOnCanvas(targetQueueItemId, false)
 				return
 			}
 			inFlightControllersRef.current.delete(targetQueueItemId)
-			setUiSessionState((prev) =>
-				prev.isDrawingOnCanvas ? { ...prev, isDrawingOnCanvas: false } : prev
-			)
+			setThreadDrawingOnCanvas(targetQueueItemId, false)
 			if (
+				!controller.signal.aborted &&
 				studioController !== undefined &&
 				!nativeCanvasToolExecuted &&
 				accumulatedMarkdown.length > 0
@@ -5397,12 +5442,11 @@ export function ByokHomeworkSolverDrawer({
 				inFlightControllersRef.current.get(targetQueueItemId)?.generation !==
 				generation
 			) {
+				setThreadDrawingOnCanvas(targetQueueItemId, false)
 				return
 			}
 			inFlightControllersRef.current.delete(targetQueueItemId)
-			setUiSessionState((prev) =>
-				prev.isDrawingOnCanvas ? { ...prev, isDrawingOnCanvas: false } : prev
-			)
+			setThreadDrawingOnCanvas(targetQueueItemId, false)
 			if (emittedChars === 0 && nativeCanvasToolExecuted) {
 				updateQueueItemById(targetQueueItemId, (curr) => ({
 					...curr,
@@ -5441,9 +5485,7 @@ export function ByokHomeworkSolverDrawer({
 			inFlight.controller.abort()
 			inFlightControllersRef.current.delete(targetQueueItemId)
 			runGenerationSeqRef.current += 1
-			setUiSessionState((prev) =>
-				prev.isDrawingOnCanvas ? { ...prev, isDrawingOnCanvas: false } : prev
-			)
+			setThreadDrawingOnCanvas(targetQueueItemId, false)
 			setThreadRunState(targetQueueItemId, {
 				phase: "idle",
 				runGeneration: runGenerationSeqRef.current,
@@ -6092,7 +6134,9 @@ export function ByokHomeworkSolverDrawer({
 			suggestedFollowUps={suggestedFollowUps}
 			isSendingFollowUp={isSendingFollowUp}
 			streamingTurnId={activeRunState.streamingTurnId}
-			isDrawingOnCanvas={uiSessionState.isDrawingOnCanvas}
+			isDrawingOnCanvas={uiSessionState.drawingCanvasThreadIds.has(
+				activeItem.queueItemId
+			)}
 			lastCanvasAction={visibleCanvasAction}
 			onUndoCanvasAction={
 				visibleCanvasAction !== null ? handleUndoCanvasAction : undefined

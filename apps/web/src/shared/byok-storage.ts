@@ -101,6 +101,10 @@ export const removeBrowserSessionKey = (key: string): void => {
 }
 
 const byokStorageClearedListeners = new Set<() => void>()
+let byokStorageResetGeneration = 0
+
+export const getByokStorageResetGeneration = (): number =>
+	byokStorageResetGeneration
 
 export const subscribeByokStorageCleared = (
 	listener: () => void
@@ -150,6 +154,7 @@ export const encodeEnabledByokProviders = (
 }
 
 export const clearByokBrowserStorage = (): void => {
+	byokStorageResetGeneration += 1
 	const local = getSafeLocalStorage()
 	const session = getSafeSessionStorage()
 	const keysToClear = [

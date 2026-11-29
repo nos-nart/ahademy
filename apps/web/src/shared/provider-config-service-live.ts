@@ -15,6 +15,7 @@ import {
 	BYOK_REMEMBER_KEY_STORAGE_KEY,
 	decodeEnabledByokProviders,
 	encodeEnabledByokProviders,
+	getByokStorageResetGeneration,
 	getProviderBaseUrlStorageKey,
 	getProviderCustomModelsStorageKey,
 	getProviderKeyStorageKey,
@@ -22,6 +23,9 @@ import {
 	removeBrowserSessionKey,
 	writeBrowserSessionString
 } from "./byok-storage"
+
+const isSameResetGeneration = (expectedGeneration: number): boolean =>
+	getByokStorageResetGeneration() === expectedGeneration
 
 export const ProviderConfigServiceLive: Layer.Layer<
 	ProviderConfigService,
@@ -49,8 +53,12 @@ export const ProviderConfigServiceLive: Layer.Layer<
 				remember: boolean
 			) =>
 				Effect.gen(function*() {
+					const gen = getByokStorageResetGeneration()
 					const trimmed = rawKey.trim()
 					const storageKey = getProviderKeyStorageKey(provider)
+					if (!isSameResetGeneration(gen)) {
+						return
+					}
 					if (trimmed.length === 0) {
 						removeBrowserSessionKey(storageKey)
 						yield* storage.removeItem(storageKey)
@@ -58,11 +66,15 @@ export const ProviderConfigServiceLive: Layer.Layer<
 					}
 					if (remember) {
 						writeBrowserSessionString(storageKey, trimmed)
-						yield* storage.setItem(storageKey, trimmed)
+						if (isSameResetGeneration(gen)) {
+							yield* storage.setItem(storageKey, trimmed)
+						}
 						return
 					}
 					writeBrowserSessionString(storageKey, trimmed)
-					yield* storage.removeItem(storageKey)
+					if (isSameResetGeneration(gen)) {
+						yield* storage.removeItem(storageKey)
+					}
 				}),
 
 			clearApiKey: (provider: ByokProviderKind) =>
@@ -89,16 +101,26 @@ export const ProviderConfigServiceLive: Layer.Layer<
 
 			setRememberKeyOnDevice: (remember: boolean) =>
 				Effect.gen(function*() {
+					const gen = getByokStorageResetGeneration()
+					if (!isSameResetGeneration(gen)) {
+						return
+					}
 					yield* storage.setItem(
 						BYOK_REMEMBER_KEY_STORAGE_KEY,
 						remember ? "1" : "0"
 					)
 					for (const provider of BYOK_PROVIDER_IDS) {
+						if (!isSameResetGeneration(gen)) {
+							return
+						}
 						const storageKey = getProviderKeyStorageKey(provider)
 						if (!remember) {
 							const existingLocal = (
 								(yield* storage.getItem(storageKey)) ?? ""
 							).trim()
+							if (!isSameResetGeneration(gen)) {
+								return
+							}
 							if (existingLocal.length > 0) {
 								writeBrowserSessionString(storageKey, existingLocal)
 							}
@@ -106,7 +128,7 @@ export const ProviderConfigServiceLive: Layer.Layer<
 						} else {
 							const existingSession =
 								readBrowserSessionString(storageKey).trim()
-							if (existingSession.length > 0) {
+							if (existingSession.length > 0 && isSameResetGeneration(gen)) {
 								yield* storage.setItem(storageKey, existingSession)
 							}
 						}
@@ -136,10 +158,16 @@ export const ProviderConfigServiceLive: Layer.Layer<
 				provider: ByokProviderKind,
 				models: ReadonlyArray<string>
 			) =>
-				storage.setItem(
-					getProviderCustomModelsStorageKey(provider),
-					JSON.stringify(models)
-				),
+				Effect.gen(function*() {
+					const gen = getByokStorageResetGeneration()
+					if (!isSameResetGeneration(gen)) {
+						return
+					}
+					yield* storage.setItem(
+						getProviderCustomModelsStorageKey(provider),
+						JSON.stringify(models)
+					)
+				}),
 
 			getBaseUrl: (provider: ByokProviderKind) =>
 				Effect.gen(function*() {
@@ -158,6 +186,10 @@ export const ProviderConfigServiceLive: Layer.Layer<
 
 			setBaseUrl: (provider: ByokProviderKind, url: string) =>
 				Effect.gen(function*() {
+					const gen = getByokStorageResetGeneration()
+					if (!isSameResetGeneration(gen)) {
+						return
+					}
 					const storageKey = getProviderBaseUrlStorageKey(provider)
 					const trimmed = url.trim()
 					if (trimmed.length === 0) {
@@ -182,6 +214,10 @@ export const ProviderConfigServiceLive: Layer.Layer<
 
 			setTutorThreadStore: (encoded: string) =>
 				Effect.gen(function*() {
+					const gen = getByokStorageResetGeneration()
+					if (!isSameResetGeneration(gen)) {
+						return
+					}
 					if (encoded.trim().length === 0) {
 						yield* storage.removeItem(TUTOR_THREADS_STORAGE_KEY)
 						return
@@ -199,6 +235,10 @@ export const ProviderConfigServiceLive: Layer.Layer<
 				enabled: Readonly<Record<ByokProviderKind, boolean>>
 			) =>
 				Effect.gen(function*() {
+					const gen = getByokStorageResetGeneration()
+					if (!isSameResetGeneration(gen)) {
+						return
+					}
 					const encoded = encodeEnabledByokProviders(enabled)
 					if (encoded.length === 0) {
 						yield* storage.removeItem(BYOK_ENABLED_PROVIDERS_STORAGE_KEY)

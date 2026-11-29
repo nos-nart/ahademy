@@ -10,6 +10,7 @@ import {
 	applyStickyModelSelectionToTutorThread,
 	askByokFollowUpWithTanStackAi,
 	BrowserHttpClientLive,
+	buildGeminiWireContents,
 	buildStructuredManualExamQuestion,
 	buildStudentTutorSystemPrompt,
 	buildTutorFollowUpHistoryMessages,
@@ -2234,6 +2235,40 @@ describe("@tanstack/ai-effect Student Base Prompt and BYOK Homework Tutor", () =
 				expect(sentMessages?.map((m) => m.role)).toEqual(["user"])
 				expect(sentMessages?.[0]?.content).toContain("Đề bài gốc: Tính số mol")
 				expect(sentMessages?.[0]?.content).not.toMatch(/^\s+$/)
+
+				// R5-4 SSRF multicast / reserved / Teredo guards
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://224.0.0.1/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://240.0.0.1/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://255.255.255.255/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://[ff02::1]/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+				expect(
+					validateByokProviderBaseUrl("ollama", "https://[2001:0000:4136:e378::1]/v1")
+				).toMatchObject({ ok: false, reason: "blocked_host" })
+
+				// R5-4 Gemini wire contents coalesces adjacent same-role turns
+				const coalesced = buildGeminiWireContents(
+					[
+						{ role: "user", content: "Turn 1" },
+						{ role: "user", content: "Turn 2" },
+						{ role: "assistant", content: "Model 1" },
+						{ role: "assistant", content: "Model 2" },
+						{ role: "tool", content: "{\"ok\":true}", toolCallId: "c1", name: "read_studio_canvas" },
+						{ role: "user", content: "Follow-up" }
+					],
+					{ includeToolParts: true }
+				)
+				expect(coalesced.map((c) => c.role)).toEqual(["user", "model", "user"])
+				expect(coalesced[0]?.parts).toHaveLength(2)
+				expect(coalesced[1]?.parts).toHaveLength(2)
+				expect(coalesced[2]?.parts).toHaveLength(2)
 			})
 	)
 })

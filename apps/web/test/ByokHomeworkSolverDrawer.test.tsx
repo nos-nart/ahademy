@@ -4,6 +4,7 @@ import {
 	encodePersistedTutorThreadStore,
 	ProviderConfigEvents,
 	ProviderConfigRoot,
+	ProviderConfigService,
 	StorageService,
 	TUTOR_THREADS_STORAGE_KEY,
 	TutorThreadId
@@ -30,6 +31,7 @@ import {
 	BYOK_ENABLED_PROVIDERS_STORAGE_KEY,
 	BYOK_GEMINI_KEY_STORAGE_KEY,
 	BYOK_REMEMBER_KEY_STORAGE_KEY,
+	clearByokBrowserStorage,
 	getProviderBaseUrlStorageKey,
 	getProviderCustomModelsStorageKey,
 	getProviderKeyStorageKey
@@ -617,5 +619,52 @@ describe("ByokHomeworkSolverDrawer behavior", () => {
 			unmountMachine()
 			registry.dispose()
 		}
+	})
+
+	it("aborts in-flight BYOK storage writes when clearByokBrowserStorage advances the reset generation", async () => {
+		const backing = new Map<string, string>([
+			[BYOK_GEMINI_KEY_STORAGE_KEY, "AIza-old-secret"],
+			[BYOK_REMEMBER_KEY_STORAGE_KEY, "1"]
+		])
+		let resumeGetItem!: (value: string | null) => void
+		const deferredStorageLayer = Layer.succeed(StorageService, {
+			getItem: (key) =>
+				Effect.promise(
+					() =>
+						new Promise<string | null>((resolve) => {
+							if (key === BYOK_GEMINI_KEY_STORAGE_KEY) {
+								resumeGetItem = resolve
+							} else {
+								resolve(backing.get(key) ?? null)
+							}
+						})
+				),
+			setItem: (key, value) =>
+				Effect.sync(() => {
+					backing.set(key, value)
+				}),
+			removeItem: (key) =>
+				Effect.sync(() => {
+					backing.delete(key)
+				})
+		})
+
+		const serviceLayer = ProviderConfigServiceLive.pipe(
+			Layer.provide(deferredStorageLayer)
+		)
+		const inFlight = Effect.runPromise(
+			Effect.gen(function* () {
+				const svc = yield* ProviderConfigService
+				yield* svc.setRememberKeyOnDevice(false)
+			}).pipe(Effect.provide(serviceLayer))
+		)
+
+		// Sign out while setRememberKeyOnDevice is suspended waiting on getItem
+		backing.clear()
+		clearByokBrowserStorage()
+		resumeGetItem("AIza-old-secret")
+		await inFlight
+		expect(backing.get(BYOK_REMEMBER_KEY_STORAGE_KEY)).toBeUndefined()
+		expect(backing.get(BYOK_GEMINI_KEY_STORAGE_KEY)).toBeUndefined()
 	})
 })

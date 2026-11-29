@@ -828,6 +828,7 @@ const isBlockedEndpointHostname = (hostname: string): boolean => {
 	if (ipv4 !== null) {
 		if (
 			ipv4[0] === 0 ||
+			ipv4[0] >= 224 ||
 			(ipv4[0] === 169 && ipv4[1] === 254) ||
 			(ipv4[0] === 127 && !isDirectOrMappedLoopbackIpv4(clean, ipv6))
 		) {
@@ -840,7 +841,16 @@ const isBlockedEndpointHostname = (hostname: string): boolean => {
 		const isUniqueLocal = (ipv6[0] & 0xfe00) === 0xfc00
 		const isLinkLocal = (ipv6[0] & 0xffc0) === 0xfe80
 		const isSiteLocal = (ipv6[0] & 0xffc0) === 0xfec0
-		if (isUnspecified || isUniqueLocal || isLinkLocal || isSiteLocal) {
+		const isMulticast = (ipv6[0] & 0xff00) === 0xff00
+		const isTeredo = ipv6[0] === 0x2001 && ipv6[1] === 0x0000
+		if (
+			isUnspecified ||
+			isUniqueLocal ||
+			isLinkLocal ||
+			isSiteLocal ||
+			isMulticast ||
+			isTeredo
+		) {
 			return true
 		}
 	}
@@ -2123,6 +2133,109 @@ const buildToolNameByCallIdMap = (
 	return map
 }
 
+export interface GeminiWireContent {
+	readonly role: "user" | "model"
+	readonly parts: Array<Record<string, unknown>>
+}
+
+const pushGeminiTurn = (
+	contents: Array<GeminiWireContent>,
+	role: "user" | "model",
+	parts: ReadonlyArray<Record<string, unknown>>
+): void => {
+	const normalizedParts = parts.length > 0 ? [...parts] : [{ text: "" }]
+	const prev = contents[contents.length - 1]
+	if (prev !== undefined && prev.role === role) {
+		prev.parts.push(...normalizedParts)
+		return
+	}
+	contents.push({
+		role,
+		parts: normalizedParts
+	})
+}
+
+export const buildGeminiWireContents = (
+	messages: ReadonlyArray<ModelMessage>,
+	options?: {
+		readonly expectJson?: boolean | undefined
+		readonly lastMessageIdx?: number | undefined
+		readonly includeToolParts?: boolean | undefined
+	}
+): ReadonlyArray<GeminiWireContent> => {
+	const contents: Array<GeminiWireContent> = []
+	const includeToolParts = options?.includeToolParts === true
+	const toolNameByCallId = includeToolParts
+		? buildToolNameByCallIdMap(messages)
+		: new Map<string, string>()
+
+	for (let idx = 0; idx < messages.length; idx += 1) {
+		const msg = messages[idx]
+		if (msg === undefined) {
+			continue
+		}
+		if (includeToolParts && msg.role === "tool") {
+			const toolName =
+				(msg.toolCallId !== undefined ? toolNameByCallId.get(msg.toolCallId) : undefined) ??
+				msg.name ??
+				"tool"
+			pushGeminiTurn(contents, "user", [
+				{
+					functionResponse: {
+						name: toolName,
+						response: {
+							result: parseJsonValueOrText(stringifyModelMessageContent(msg))
+						}
+					}
+				}
+			])
+			continue
+		}
+
+		const parts: Array<Record<string, unknown>> = []
+		const rawText = extractTextFromModelMessage(msg)
+		const text =
+			options?.expectJson === true &&
+			msg.role === "user" &&
+			idx === options.lastMessageIdx
+				? appendJsonInstructionIfNeeded(rawText, true)
+				: rawText
+		if (text.length > 0) {
+			parts.push({ text })
+		}
+		for (const img of extractImagePartsFromModelMessage(msg)) {
+			parts.push({
+				inlineData: {
+					mimeType: img.mimeType,
+					data: img.base64Data
+				}
+			})
+		}
+		if (
+			includeToolParts &&
+			msg.role === "assistant" &&
+			Array.isArray(msg.toolCalls) &&
+			msg.toolCalls.length > 0
+		) {
+			for (const tc of msg.toolCalls) {
+				parts.push({
+					functionCall: {
+						name: tc.function.name,
+						args: parseJsonObjectOrEmpty(tc.function.arguments)
+					}
+				})
+			}
+		}
+		pushGeminiTurn(
+			contents,
+			msg.role === "assistant" ? "model" : "user",
+			parts
+		)
+	}
+
+	return contents
+}
+
 const serializeToolParameters = (tool: AnyTool): Record<string, unknown> => {
 	const converted = convertSchemaToJsonSchema(tool.inputSchema)
 	if (
@@ -2794,27 +2907,9 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 		signal: AbortSignal | undefined
 	): Promise<string> {
 		const endpoint = `${this.baseUrl}/${encodeURIComponent(this.model)}:generateContent`
-		const geminiContents = options.messages.map((msg, idx) => {
-			const parts: Array<Record<string, unknown>> = []
-			const text = appendJsonInstructionIfNeeded(
-				extractTextFromModelMessage(msg),
-				expectJson && msg.role === "user" && idx === lastMessageIdx
-			)
-			if (text.length > 0) {
-				parts.push({ text })
-			}
-			for (const img of extractImagePartsFromModelMessage(msg)) {
-				parts.push({
-					inlineData: {
-						mimeType: img.mimeType,
-						data: img.base64Data
-					}
-				})
-			}
-			return {
-				role: msg.role === "assistant" ? "model" : "user",
-				parts: parts.length > 0 ? parts : [{ text: "" }]
-			}
+		const geminiContents = buildGeminiWireContents(options.messages, {
+			expectJson,
+			lastMessageIdx
 		})
 
 		const payload = await this.postJsonWithSecretScrubbing<{
@@ -3332,69 +3427,9 @@ export class AhademyByokTextAdapter<TModel extends string = string> extends Base
 
 		if (this.provider === "gemini") {
 			const endpoint = `${this.baseUrl}/${encodeURIComponent(this.model)}:streamGenerateContent?alt=sse`
-			const toolNameByCallId = buildToolNameByCallIdMap(options.messages)
-			const geminiContents: Array<{
-				readonly role: "user" | "model"
-				readonly parts: Array<Record<string, unknown>>
-			}> = []
-			let lastWasToolResponseTurn = false
-
-			for (const msg of options.messages) {
-				if (msg.role === "tool") {
-					const toolName =
-						(msg.toolCallId !== undefined ? toolNameByCallId.get(msg.toolCallId) : undefined) ??
-						msg.name ??
-						"tool"
-					const responsePart: Record<string, unknown> = {
-						functionResponse: {
-							name: toolName,
-							response: {
-								result: parseJsonValueOrText(stringifyModelMessageContent(msg))
-							}
-						}
-					}
-					const prevTurn = geminiContents[geminiContents.length - 1]
-					if (lastWasToolResponseTurn && prevTurn !== undefined && prevTurn.role === "user") {
-						prevTurn.parts.push(responsePart)
-					} else {
-						geminiContents.push({
-							role: "user",
-							parts: [responsePart]
-						})
-					}
-					lastWasToolResponseTurn = true
-					continue
-				}
-
-				lastWasToolResponseTurn = false
-				const parts: Array<Record<string, unknown>> = []
-				const text = extractTextFromModelMessage(msg)
-				if (text.length > 0) {
-					parts.push({ text })
-				}
-				for (const img of extractImagePartsFromModelMessage(msg)) {
-					parts.push({
-						inlineData: {
-							mimeType: img.mimeType,
-							data: img.base64Data
-						}
-					})
-				}
-				if (msg.role === "assistant" && Array.isArray(msg.toolCalls) && msg.toolCalls.length > 0) {
-					for (const tc of msg.toolCalls) {
-						parts.push({
-							functionCall: {
-								name: tc.function.name,
-								args: parseJsonObjectOrEmpty(tc.function.arguments)
-							}
-						})
-					}
-				}
-				geminiContents.push({
-					role: msg.role === "assistant" ? "model" : "user",
-					parts: parts.length > 0 ? parts : [{ text: "" }]
-				})
-			}
+			const geminiContents = buildGeminiWireContents(options.messages, {
+				includeToolParts: true
+			})
 
 			yield* this.streamSseOrJsonEvents(
 				"Gemini",
