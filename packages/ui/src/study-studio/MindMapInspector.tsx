@@ -306,7 +306,7 @@ export function MindMapInspector({
 	onSelectNodeForAi
 }: MindMapInspectorProps) {
 	const isHydratedClient = useIsHydratedClient()
-	const isRootNode = activeNode.id === "0"
+	const isRootNode = activeNode.category === "root"
 	const titleInputRefCallback = useSyncedInputRef(
 		titleInputRef,
 		activeNode.label
@@ -374,6 +374,7 @@ export function MindMapInspector({
 							onChange={(event) =>
 								onUpdateCrossLinkLabel(selectedCrossLink.id, event.target.value)
 							}
+							onBlur={onFlushEdits}
 						/>
 					</div>
 				</div>

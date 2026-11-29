@@ -33,6 +33,10 @@ import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
 import { X } from "lucide-react"
 import { useCallback, useRef } from "react"
+import {
+	readFileTextEffect,
+	runAbortableImportEffect
+} from "../../../shared/file-import"
 import { InlineMathQuickPicker } from "../../../shared/InlineMathQuickPicker"
 import { insertSnippetAtInputCursor } from "../../../shared/input-cursor"
 import { WhiteboardCanvas } from "./WhiteboardCanvas"
@@ -233,6 +237,7 @@ function StemWhiteboardBody({
 			: strokeStyle
 
 	const nextSeqRef = useRef(1)
+	const importAbortRef = useRef<AbortController | null>(null)
 	const whiteboardRootRef = useRef<HTMLDivElement | null>(null)
 	const importFileInputRef = useRef<HTMLInputElement | null>(null)
 	const textInputRef = useRef<HTMLInputElement | null>(null)
@@ -476,6 +481,8 @@ function StemWhiteboardBody({
 		}
 		canvasContainerRef.current = node
 		if (node === null) {
+			importAbortRef.current?.abort()
+			importAbortRef.current = null
 			return
 		}
 		const updateSize = () => {
@@ -524,7 +531,44 @@ function StemWhiteboardBody({
 		}
 	}
 
+	const clearActiveGestureState = () => {
+		moveTargetRef.current = null
+		dragOriginRef.current = null
+		if (eraseGestureRef.current !== null) {
+			clearEraseVisuals(eraseGestureRef.current.hitIds)
+			eraseGestureRef.current = null
+		}
+	}
+
+	const allocateWhiteboardElementId = (): {
+		readonly id: string
+		readonly seq: number
+	} => {
+		const idPrefix = `wb-${resetKey}-`
+		let maxExistingSeq = 0
+		for (const el of present.elements) {
+			if (el.id.startsWith(idPrefix)) {
+				const parsedSeq = Number.parseInt(el.id.slice(idPrefix.length), 10)
+				if (Number.isFinite(parsedSeq) && parsedSeq > maxExistingSeq) {
+					maxExistingSeq = parsedSeq
+				}
+			} else {
+				const legacyMatch = el.id.match(/^wb-(\d+)$/)
+				if (legacyMatch !== null) {
+					const parsedSeq = Number.parseInt(legacyMatch[1] ?? "0", 10)
+					if (Number.isFinite(parsedSeq) && parsedSeq > maxExistingSeq) {
+						maxExistingSeq = parsedSeq
+					}
+				}
+			}
+		}
+		const seq = Math.max(nextSeqRef.current, maxExistingSeq + 1)
+		nextSeqRef.current = seq + 1
+		return { id: `${idPrefix}${seq}`, seq }
+	}
+
 	const handleUndo = () => {
+		clearActiveGestureState()
 		const previous = past[past.length - 1]
 		if (previous === undefined) {
 			return
@@ -537,6 +581,7 @@ function StemWhiteboardBody({
 	}
 
 	const handleRedo = () => {
+		clearActiveGestureState()
 		const next = future[0]
 		if (next === undefined) {
 			return
@@ -549,6 +594,7 @@ function StemWhiteboardBody({
 	}
 
 	const handleClear = () => {
+		clearActiveGestureState()
 		const cleared: WhiteboardScene = {
 			...emptyWhiteboardScene(),
 			background: present.background,
@@ -597,11 +643,18 @@ function StemWhiteboardBody({
 		if (file === undefined) {
 			return
 		}
-		void file.text().then((rawText) => {
-			const decoded = decodeWhiteboardImportPayload(rawText)
-			if (decoded.ok) {
-				commitScene(decoded.scene)
-			}
+		importAbortRef.current?.abort()
+		const controller = new AbortController()
+		importAbortRef.current = controller
+		runAbortableImportEffect(readFileTextEffect(file), controller.signal, {
+			onSuccess: (rawText) => {
+				const decoded = decodeWhiteboardImportPayload(rawText)
+				if (decoded.ok) {
+					commitScene(decoded.scene)
+				}
+			},
+			onFailure: () => undefined,
+			onDefect: () => undefined
 		})
 	}
 
@@ -710,19 +763,7 @@ function StemWhiteboardBody({
 		}
 
 		const pt = toScenePoint(event)
-		const idPrefix = `wb-${resetKey}-`
-		let maxExistingSeq = 0
-		for (const el of present.elements) {
-			if (el.id.startsWith(idPrefix)) {
-				const parsedSeq = Number.parseInt(el.id.slice(idPrefix.length), 10)
-				if (Number.isFinite(parsedSeq) && parsedSeq > maxExistingSeq) {
-					maxExistingSeq = parsedSeq
-				}
-			}
-		}
-		const seq = Math.max(nextSeqRef.current, maxExistingSeq + 1)
-		nextSeqRef.current = seq + 1
-		const id = `${idPrefix}${seq}`
+		const { id, seq } = allocateWhiteboardElementId()
 		const elementsById = createWhiteboardElementsMap(present.elements)
 		const hitMargin = 12 / (activeView.zoom || 1)
 
@@ -1081,10 +1122,19 @@ function StemWhiteboardBody({
 				draftElement.x !== moveTarget.origX ||
 				draftElement.y !== moveTarget.origY
 			) {
+				const committedElement =
+					draftElement.type === "arrow" &&
+					(draftElement.startBinding != null || draftElement.endBinding != null)
+						? {
+								...draftElement,
+								startBinding: null,
+								endBinding: null
+							}
+						: draftElement
 				commitScene({
 					...present,
 					elements: present.elements.map((el) =>
-						el.id === moveTarget.elementId ? draftElement : el
+						el.id === moveTarget.elementId ? committedElement : el
 					)
 				})
 			} else {
@@ -1248,7 +1298,7 @@ function StemWhiteboardBody({
 						<div
 							data-slot="whiteboard-text-composer"
 							style={{ left: `${pos.left}px`, top: `${pos.top}px` }}
-							className="absolute z-30 flex w-[19rem] items-center gap-1.5 rounded border-2 border-border bg-background p-1.5 elevate elevate-muted"
+							className="absolute z-30 flex w-[19rem] items-center gap-1.5 rounded border-2 border-border bg-popover p-1.5 text-popover-foreground elevate"
 						>
 							{textComposerControls}
 						</div>
@@ -1262,23 +1312,12 @@ function StemWhiteboardBody({
 		const sceneX = Math.round(((center.x - activeView.x) / zoom) * 100) / 100
 		const sceneY = Math.round(((center.y - activeView.y) / zoom) * 100) / 100
 		moveTargetRef.current = null
-		let maxExistingSeq = nextSeqRef.current
-		for (const el of present.elements) {
-			const match = el.id.match(/^wb-(\d+)$/)
-			if (match !== null) {
-				const parsed = Number.parseInt(match[1] ?? "0", 10)
-				if (Number.isFinite(parsed) && parsed >= maxExistingSeq) {
-					maxExistingSeq = parsed + 1
-				}
-			}
-		}
-		const allocatedSeq = maxExistingSeq
-		nextSeqRef.current = allocatedSeq + 1
+		const { id: allocatedId, seq: allocatedSeq } = allocateWhiteboardElementId()
 		send(StemWhiteboardEvents.SelectTool({ tool: "text" }))
 		send(
 			StemWhiteboardEvents.UpdateDraft({
 				draft: {
-					id: `wb-${allocatedSeq}`,
+					id: allocatedId,
 					type: "text",
 					x: sceneX,
 					y: sceneY,
@@ -1470,6 +1509,7 @@ export function StemWhiteboard({
 	if (machineAtom !== undefined) {
 		return (
 			<StemWhiteboardBody
+				key={resetKey}
 				machine={machineAtom}
 				resetKey={resetKey}
 				initialScene={resolvedInitial}

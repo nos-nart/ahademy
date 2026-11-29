@@ -28,10 +28,15 @@ import {
 	RapidQuizViewer,
 	StemMarkdownRenderer
 } from "@ahademy/ui"
+import { useAtomValue } from "@effect/atom-react"
 import { AsyncResult } from "effect/reactivity"
 import { type ReactNode, useMemo, useRef } from "react"
 import { useI18n } from "../../../i18n"
 import { useAhademyAtomRegistry } from "../../../shared/atom-registry"
+import {
+	readFileTextEffect,
+	runAbortableImportEffect
+} from "../../../shared/file-import"
 import { LazyStemMarkdownEditor } from "../../../shared/LazyStemMarkdownEditor"
 import {
 	clearStoredMindMapForConcept,
@@ -50,7 +55,8 @@ import {
 	applyConceptMindMapOps,
 	getConceptMindMapMachineAtom,
 	getConceptWhiteboardMachineAtom,
-	readConceptMindMapRoot
+	readConceptMindMapRoot,
+	studioSessionGenerationAtom
 } from "./studio-machines"
 import type { StudyStudioTab } from "./studio-tool-catalog"
 
@@ -179,7 +185,10 @@ export function StudyStudioStage({
 	const registry = useAhademyAtomRegistry()
 	const allCustomFlashcards = useStudioCustomFlashcards()
 	const allQuizAttempts = useStudioQuizAttempts()
+	const studioSessionGeneration = useAtomValue(studioSessionGenerationAtom)
 	const quizImportInputRef = useRef<HTMLInputElement | null>(null)
+	const quizImportAbortRef = useRef<AbortController | null>(null)
+	const nextCustomFlashcardSeqRef = useRef(0)
 	const isCanvas = surface === "canvas"
 
 	const conceptCustomFlashcards = useMemo(
@@ -207,14 +216,14 @@ export function StudyStudioStage({
 
 	const effectiveQuizDeck = importedQuizDeck ?? studyStudio.quiz
 	const fallbackMindMapRoot = customMindMapRoot ?? studyStudio.mindMap
-	const mindMapMachineAtom = useMemo(
-		() => getConceptMindMapMachineAtom(pack.conceptId, fallbackMindMapRoot),
-		[pack.conceptId, fallbackMindMapRoot]
-	)
-	const whiteboardMachineAtom = useMemo(
-		() => getConceptWhiteboardMachineAtom(pack.conceptId),
-		[pack.conceptId]
-	)
+	const mindMapMachineAtom = useMemo(() => {
+		void studioSessionGeneration
+		return getConceptMindMapMachineAtom(pack.conceptId, fallbackMindMapRoot)
+	}, [pack.conceptId, fallbackMindMapRoot, studioSessionGeneration])
+	const whiteboardMachineAtom = useMemo(() => {
+		void studioSessionGeneration
+		return getConceptWhiteboardMachineAtom(pack.conceptId)
+	}, [pack.conceptId, studioSessionGeneration])
 
 	switch (activeStudioTab) {
 		case "flashcards":
@@ -354,15 +363,18 @@ export function StudyStudioStage({
 									if (front.length === 0 || back.length === 0) {
 										return
 									}
-									const nextIndex = conceptCustomFlashcards.length + 1
+									const createdAtEpochMs = Date.now()
+									nextCustomFlashcardSeqRef.current += 1
+									const seq = nextCustomFlashcardSeqRef.current
+									const slug = front.slice(0, 12).replace(/[^a-zA-Z0-9_-]/g, "")
 									const card = StudioCustomFlashcard.make({
-										cardId: `custom-${pack.conceptId}-${nextIndex}-${front.slice(0, 12).replace(/[^a-zA-Z0-9_-]/g, "")}`,
+										cardId: `custom-${pack.conceptId}-${createdAtEpochMs}-${seq}${slug.length > 0 ? `-${slug}` : ""}`,
 										userId,
 										conceptId: pack.conceptId,
 										category: customCardCategory,
 										frontMarkdown: front,
 										backMarkdown: back,
-										createdAtEpochMs: 1_710_000_000_000 + nextIndex
+										createdAtEpochMs
 									})
 									upsertStudioCustomFlashcardInAtoms(registry, card)
 									onClearCustomCardDraft()
@@ -492,25 +504,42 @@ export function StudyStudioStage({
 								</Button>
 							) : null}
 							<input
-								ref={quizImportInputRef}
+								ref={(node) => {
+									quizImportInputRef.current = node
+									if (node === null) {
+										quizImportAbortRef.current?.abort()
+										quizImportAbortRef.current = null
+									}
+								}}
 								type="file"
 								accept=".json,application/json"
 								data-slot="quiz-import-file-input"
 								className="hidden"
 								onChange={(e) => {
 									const file = e.target.files?.[0]
+									e.target.value = ""
 									if (file === undefined) {
 										return
 									}
-									void file.text().then((rawJson) => {
-										const decoded = decodeQuizImportPayload(rawJson)
-										if (decoded.ok) {
-											onSetImportedQuizJson(
-												encodeQuizExportPayload(decoded.deck)
-											)
+									quizImportAbortRef.current?.abort()
+									const controller = new AbortController()
+									quizImportAbortRef.current = controller
+									runAbortableImportEffect(
+										readFileTextEffect(file),
+										controller.signal,
+										{
+											onSuccess: (rawJson) => {
+												const decoded = decodeQuizImportPayload(rawJson)
+												if (decoded.ok) {
+													onSetImportedQuizJson(
+														encodeQuizExportPayload(decoded.deck)
+													)
+												}
+											},
+											onFailure: () => undefined,
+											onDefect: () => undefined
 										}
-									})
-									e.target.value = ""
+									)
 								}}
 							/>
 						</div>

@@ -252,17 +252,18 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 
 		const resolveGridDelta = (
 			prevCoord: number,
+			nextCoord: number,
 			snappedPrevCoord: number,
 			targetCoord: number
 		): number => {
+			if (nextCoord === prevCoord) {
+				return 0
+			}
 			const gridDiff = targetCoord - snappedPrevCoord
 			if (gridDiff !== 0) {
 				return gridDiff
 			}
-			const rawDiff = targetCoord - prevCoord
-			if (rawDiff === 0) {
-				return 0
-			}
+			const rawDiff = nextCoord - prevCoord
 			return (
 				Math.sign(rawDiff) *
 				Math.max(1, Math.round(Math.abs(rawDiff) / MIND_MAP_GRID_STEP)) *
@@ -353,11 +354,13 @@ const internalNodeFlowCanvasPrimitive = definePrimitive({
 				)
 				const deltaX = resolveGridDelta(
 					primaryPrev.x,
+					primaryNext.x,
 					snappedPrimaryPrev.x,
 					primaryTarget.x
 				)
 				const deltaY = resolveGridDelta(
 					primaryPrev.y,
+					primaryNext.y,
 					snappedPrimaryPrev.y,
 					primaryTarget.y
 				)
@@ -683,7 +686,7 @@ function NodeFlowCardItem({
 	const nodeId = placed.node.id
 	const nodePart = useUiSdkPart(handle, "node", { value: nodeId })
 	const hasChildren = placed.node.children.length > 0
-	const isRootNode = nodeId === "0"
+	const isRootNode = placed.depth === 0
 	const isEditingThis =
 		editingDraft !== null && editingDraft.nodeId === nodeId
 	const isDragging = handle.api.move.dragging(handle.state, nodeId)
@@ -735,6 +738,7 @@ function NodeFlowCardItem({
 						placeholder={copy.labelPlaceholder}
 						className="h-10 border-2 border-primary-border bg-background text-xs font-medium elevate elevate-primary"
 						onFocus={(event) => event.currentTarget.select()}
+						onBlur={() => onCommitEditingDraft()}
 						onChange={(event) => onUpdateEditingDraftLabel(event.target.value)}
 						onKeyDown={(event) => {
 							event.stopPropagation()

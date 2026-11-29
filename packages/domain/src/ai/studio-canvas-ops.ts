@@ -2122,7 +2122,7 @@ export function compileWhiteboardOps(
 			}
 
 			case "untangle": {
-				const maxDistance = Math.max(40, op.maxDistance ?? 320)
+				const maxDistance = Math.min(2000, Math.max(40, op.maxDistance ?? 320))
 				const explicitFilter =
 					op.ids !== undefined && op.ids.length > 0 ? new Set(op.ids) : null
 				const initialMap = createWhiteboardElementsMap(elements)
@@ -2407,6 +2407,18 @@ export interface CompiledMindMapOpsResult {
 	readonly outline: string
 }
 
+const MAX_MINDMAP_OPS_PER_BATCH = 64
+
+function sanitizeNonRootMindMapCategory(
+	category: MindMapNodeCategory | undefined,
+	fallback: MindMapNodeCategory
+): MindMapNodeCategory {
+	if (category === undefined || category === "root") {
+		return fallback
+	}
+	return category
+}
+
 function buildMindMapFromBranches(
 	title: string,
 	detailMarkdown: string | undefined,
@@ -2431,7 +2443,10 @@ function buildMindMapFromBranches(
 				branch.detailMarkdown.trim().length > 0
 					? { detailMarkdown: branch.detailMarkdown.trim() }
 					: {}),
-				category: branch.category ?? "problem_type",
+				category: sanitizeNonRootMindMapCategory(
+					branch.category,
+					"problem_type"
+				),
 				children: (branch.children ?? []).map((child, cIdx): MindMapNode => {
 					const childId = `${branchId}.${cIdx}`
 					return {
@@ -2441,7 +2456,7 @@ function buildMindMapFromBranches(
 						child.detailMarkdown.trim().length > 0
 							? { detailMarkdown: child.detailMarkdown.trim() }
 							: {}),
-						category: child.category ?? "method",
+						category: sanitizeNonRootMindMapCategory(child.category, "method"),
 						children: (child.children ?? []).map((leaf, lIdx): MindMapNode => ({
 							id: `${childId}.${lIdx}`,
 							label: leaf.label.trim(),
@@ -2449,7 +2464,7 @@ function buildMindMapFromBranches(
 							leaf.detailMarkdown.trim().length > 0
 								? { detailMarkdown: leaf.detailMarkdown.trim() }
 								: {}),
-							category: leaf.category ?? "step",
+							category: sanitizeNonRootMindMapCategory(leaf.category, "step"),
 							children: []
 						}))
 					}
@@ -2457,6 +2472,18 @@ function buildMindMapFromBranches(
 			}
 		})
 	}
+}
+
+function collectMindMapNodeIds(root: MindMapNode): Set<string> {
+	const ids = new Set<string>()
+	const visit = (node: MindMapNode): void => {
+		ids.add(node.id)
+		for (const child of node.children) {
+			visit(child)
+		}
+	}
+	visit(root)
+	return ids
 }
 
 function findMindMapNodeTrail(
@@ -2482,10 +2509,12 @@ function findMindMapNodeTrail(
 	return search(root, [])
 }
 
-function allocateNextChildId(parent: MindMapNode): string {
-	const existing = new Set(parent.children.map((c) => c.id))
+function allocateNextChildId(
+	parent: MindMapNode,
+	existingTreeIds: ReadonlySet<string>
+): string {
 	let idx = parent.children.length
-	while (existing.has(`${parent.id}.${idx}`)) {
+	while (existingTreeIds.has(`${parent.id}.${idx}`)) {
 		idx += 1
 	}
 	return `${parent.id}.${idx}`
@@ -2506,9 +2535,45 @@ export function compileMindMapOps(
 		if (op === undefined) {
 			continue
 		}
+		if (index >= MAX_MINDMAP_OPS_PER_BATCH) {
+			results.push({
+				index,
+				op: op.op,
+				ok: false,
+				message: `Mind map batch limit (${MAX_MINDMAP_OPS_PER_BATCH} ops) exceeded.`
+			})
+			continue
+		}
 
 		switch (op.op) {
 			case "replace_tree": {
+				if (op.title.trim().length === 0) {
+					results.push({
+						index,
+						op: "replace_tree",
+						ok: false,
+						message: "Mind map root title cannot be empty."
+					})
+					break
+				}
+				const hasBlankBranchLabel = op.branches.some(
+					(b) =>
+						b.label.trim().length === 0 ||
+						(b.children ?? []).some(
+							(c) =>
+								c.label.trim().length === 0 ||
+								(c.children ?? []).some((l) => l.label.trim().length === 0)
+						)
+				)
+				if (hasBlankBranchLabel) {
+					results.push({
+						index,
+						op: "replace_tree",
+						ok: false,
+						message: "Mind map branch labels cannot be empty."
+					})
+					break
+				}
 				currentRoot = buildMindMapFromBranches(
 					op.title,
 					op.detailMarkdown,
@@ -2527,6 +2592,17 @@ export function compileMindMapOps(
 			}
 
 			case "add_branch": {
+				const trimmedLabel = op.label.trim()
+				if (trimmedLabel.length === 0) {
+					results.push({
+						index,
+						op: "add_branch",
+						ok: false,
+						nodeId: op.parentId,
+						message: "Branch label cannot be empty."
+					})
+					break
+				}
 				const trail = findMindMapNodeTrail(currentRoot, op.parentId)
 				if (trail === null) {
 					results.push({
@@ -2542,15 +2618,18 @@ export function compileMindMapOps(
 				if (parentNode === undefined) {
 					break
 				}
-				const newId = allocateNextChildId(parentNode)
+				const newId = allocateNextChildId(
+					parentNode,
+					collectMindMapNodeIds(currentRoot)
+				)
 				const newNode: MindMapNode = {
 					id: newId,
-					label: op.label.trim(),
+					label: trimmedLabel,
 					...(op.detailMarkdown !== undefined &&
 					op.detailMarkdown.trim().length > 0
 						? { detailMarkdown: op.detailMarkdown.trim() }
 						: {}),
-					category: op.category ?? "step",
+					category: sanitizeNonRootMindMapCategory(op.category, "step"),
 					children: []
 				}
 				const insertChild = (node: MindMapNode): MindMapNode => {
@@ -2579,6 +2658,16 @@ export function compileMindMapOps(
 			}
 
 			case "update_node": {
+				if (op.label !== undefined && op.label.trim().length === 0) {
+					results.push({
+						index,
+						op: "update_node",
+						ok: false,
+						nodeId: op.nodeId,
+						message: "Node label cannot be empty."
+					})
+					break
+				}
 				const trail = findMindMapNodeTrail(currentRoot, op.nodeId)
 				if (trail === null) {
 					results.push({
@@ -2601,7 +2690,7 @@ export function compileMindMapOps(
 						const nextCategory =
 							node.id === rootId || node.category === "root"
 								? "root"
-								: (op.category ?? node.category)
+								: sanitizeNonRootMindMapCategory(op.category, node.category)
 						return {
 							...rest,
 							label: op.label !== undefined ? op.label.trim() : node.label,
@@ -2633,7 +2722,7 @@ export function compileMindMapOps(
 			}
 
 			case "delete_node": {
-				if (op.nodeId === currentRoot.id || op.nodeId === "0") {
+				if (op.nodeId === currentRoot.id) {
 					results.push({
 						index,
 						op: "delete_node",

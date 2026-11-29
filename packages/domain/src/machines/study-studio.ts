@@ -92,7 +92,7 @@ const resolveSurvivingCrossLinkId = (
 		? selectedCrossLinkId
 		: null
 
-const applyMindMapNodeMoves = (
+export const applyMindMapNodeMoves = (
 	root: MindMapNode,
 	moves: ReadonlyArray<{
 		readonly nodeId: string
@@ -601,19 +601,26 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 	input: MindMapNodeSchema,
 	events: MindMapViewerEvents
 }).handle({
-	root: ({ input }) => ({
-		rootNode: pruneOrphanMindMapCrossLinks(input),
-		expandedIds: ["0", "0.0", "0.1"],
-		selectedNodeId: "0",
-		selectedCrossLinkId: null,
-		zoom: 1,
-		panX: 0,
-		panY: 0,
-		past: [],
-		future: [],
-		editingDraft: null,
-		inspectorViewMode: "write"
-	}),
+	root: ({ input }) => {
+		const pruned = pruneOrphanMindMapCrossLinks(input)
+		const initialExpanded = [
+			pruned.id,
+			...pruned.children.slice(0, 2).map((child) => child.id)
+		]
+		return {
+			rootNode: pruned,
+			expandedIds: initialExpanded,
+			selectedNodeId: pruned.id,
+			selectedCrossLinkId: null,
+			zoom: 1,
+			panX: 0,
+			panY: 0,
+			past: [],
+			future: [],
+			editingDraft: null,
+			inspectorViewMode: "write"
+		}
+	},
 	initial: {
 		target: "Active"
 	},
@@ -701,7 +708,7 @@ export const MindMapViewerMachine: MindMapViewerMachineType = Machine.make({
 						target: undefined,
 						update: {
 							...root,
-							expandedIds: ["0"]
+							expandedIds: [root.rootNode.id]
 						}
 					})
 				},

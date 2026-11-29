@@ -1504,6 +1504,70 @@ describe("Study Studio deterministic derivations and Whiteboard schemas", () => 
 				)
 				expect(quizTrace.steps[2]?.after.value.index).toBe(0)
 				expect(quizTrace.steps[3]?.after.value.index).toBe(1)
+
+				// Huge scientific numbers (Avogadro's constant) terminate with 4 distinct options
+				const avogadroPack: ConceptPack = {
+					...multiHopAndNumericPack,
+					problemTypes: [
+						{
+							...multiHopAndNumericPack.problemTypes![0]!,
+							practiceExercises: [
+								{
+									exerciseId: "ex-avogadro",
+									difficulty: "basic",
+									title: "Avogadro",
+									question: {
+										_tag: "ShortResponseQuestion",
+										questionId: QuestionId.makeUnsafe("q-avogadro"),
+										promptMarkdown: "Số phân tử trong 1 mol",
+										expectedNumericAnswer: 6.022e23,
+										tolerance: 0,
+										explanationMarkdown: "6.022e23"
+									},
+									solutionMethods: []
+								}
+							]
+						}
+					]
+				}
+				const avogadroQuiz = deriveRapidQuizFromConceptPack(avogadroPack, "vi")
+				const avogadroItem = avogadroQuiz.questions.find((q) =>
+					q.id.includes("ex-avogadro")
+				)
+				expect(avogadroItem?.options).toHaveLength(4)
+				expect(new Set(avogadroItem?.options).size).toBe(4)
+
+				// Whiteboard import rejects zoom <= 0 and clamps huge zoom to [0.25, 4]
+				const zeroZoomImport = decodeWhiteboardImportPayload(
+					JSON.stringify({
+						format: "ahademy.whiteboard.v1",
+						scene: {
+							version: 1,
+							background: "dots",
+							elements: [],
+							view: { x: 10, y: 20, zoom: 0 }
+						}
+					})
+				)
+				expect(zeroZoomImport.ok).toBe(true)
+				if (zeroZoomImport.ok) {
+					expect(zeroZoomImport.scene.view).toBeNull()
+				}
+				const hugeZoomImport = decodeWhiteboardImportPayload(
+					JSON.stringify({
+						format: "ahademy.whiteboard.v1",
+						scene: {
+							version: 1,
+							background: "dots",
+							elements: [],
+							view: { x: 10, y: 20, zoom: 99 }
+						}
+					})
+				)
+				expect(hugeZoomImport.ok).toBe(true)
+				if (hugeZoomImport.ok) {
+					expect(hugeZoomImport.scene.view?.zoom).toBe(4)
+				}
 			})
 	)
 })

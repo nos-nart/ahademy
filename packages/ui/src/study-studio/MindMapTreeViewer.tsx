@@ -1,4 +1,5 @@
 import {
+	applyMindMapNodeMoves,
 	clearAllMindMapPositions,
 	collectAllMindMapBranchIds,
 	compileMindMapOps,
@@ -12,7 +13,6 @@ import {
 	MindMapViewerEvents,
 	MindMapViewerMachine,
 	resolveMindMapNodePath,
-	snapMindMapPosition,
 	type StudyStudioSurface,
 	validateMindMapCrossLink
 } from "@ahademy/domain"
@@ -23,6 +23,7 @@ import {
 	useMachineResult
 } from "@typeonce/effect-machine-react"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
+import { Effect } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import {
 	CornerDownRight,
@@ -222,35 +223,9 @@ export function shouldSkipMindMapShortcut(
 	return false
 }
 
-function applyNodeMovesPreview(
-	root: MindMapNode,
-	moves: ReadonlyArray<{
-		readonly nodeId: string
-		readonly x: number
-		readonly y: number
-	}>
-): MindMapNode {
-	const moveById = new Map<string, { readonly x: number; readonly y: number }>()
-	for (const move of moves) {
-		moveById.set(move.nodeId, snapMindMapPosition(move.x, move.y))
-	}
-	const visit = (node: MindMapNode): MindMapNode => {
-		const nextPos = moveById.get(node.id)
-		const nextChildren =
-			node.children.length > 0 ? node.children.map(visit) : node.children
-		const childrenChanged = nextChildren.some(
-			(child, idx) => child !== node.children[idx]
-		)
-		if (nextPos === undefined && !childrenChanged) {
-			return node
-		}
-		return {
-			...node,
-			...(nextPos !== undefined ? { position: nextPos } : {}),
-			children: childrenChanged ? nextChildren : node.children
-		}
-	}
-	return visit(root)
+interface PendingCrossLinkPatch {
+	readonly linkId: string
+	readonly label: string
 }
 
 function MindMapControlsBar({
@@ -565,6 +540,7 @@ function MindMapTreeViewerBody({
 	const inspectorTitleInputRef = useRef<HTMLInputElement | null>(null)
 	const crossLinkLabelInputRef = useRef<HTMLInputElement | null>(null)
 	const pendingPatchRef = useRef<PendingNodePatch | null>(null)
+	const pendingCrossLinkPatchRef = useRef<PendingCrossLinkPatch | null>(null)
 	const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 	const send = useAtomSet(machine.send)
 	const machineResult = useMachineResult(machine.result)
@@ -577,12 +553,19 @@ function MindMapTreeViewerBody({
 		() => collectAllMindMapBranchIds(liveRoot),
 		[liveRoot]
 	)
-	const expandedIdsList = rootSnapshot?.expandedIds ?? DEFAULT_EXPANDED_IDS
+	const defaultExpandedIds = useMemo(
+		() =>
+			liveRoot.id === "0"
+				? DEFAULT_EXPANDED_IDS
+				: [liveRoot.id, ...liveRoot.children.slice(0, 2).map((c) => c.id)],
+		[liveRoot]
+	)
+	const expandedIdsList = rootSnapshot?.expandedIds ?? defaultExpandedIds
 	const expandedIds = useMemo(
 		() => new Set(expandedIdsList),
 		[expandedIdsList]
 	)
-	const selectedNodeId = rootSnapshot?.selectedNodeId ?? "0"
+	const selectedNodeId = rootSnapshot?.selectedNodeId ?? liveRoot.id
 	const selectedCrossLinkId = rootSnapshot?.selectedCrossLinkId ?? null
 	const past = rootSnapshot?.past ?? []
 	const future = rootSnapshot?.future ?? []
@@ -634,7 +617,7 @@ function MindMapTreeViewerBody({
 	)
 	const activeNode = selectedTrail[selectedTrail.length - 1] ?? liveRoot
 	const canDeleteSelected =
-		selectedCrossLink !== null || activeNode.id !== "0"
+		selectedCrossLink !== null || activeNode.id !== liveRoot.id
 	const canUndo = past.length > 0
 	const canRedo = future.length > 0
 	const breadcrumb = useMemo(
@@ -706,17 +689,61 @@ function MindMapTreeViewerBody({
 		return preview.changed
 	}
 
+	const applyCrossLinkPatch = (patch: PendingCrossLinkPatch): boolean => {
+		const existingLinks = liveRootRef.current.crossLinks ?? []
+		const currentLink = existingLinks.find((link) => link.id === patch.linkId)
+		if (currentLink === undefined) {
+			return false
+		}
+		const trimmed = patch.label.trim()
+		if ((currentLink.label ?? "") === trimmed) {
+			return false
+		}
+		const nextLinks = existingLinks.map((link) =>
+			link.id === patch.linkId
+				? {
+						id: link.id,
+						fromNodeId: link.fromNodeId,
+						toNodeId: link.toNodeId,
+						...(trimmed.length > 0 ? { label: trimmed } : {})
+					}
+				: link
+		)
+		const nextRoot: MindMapNode = {
+			...liveRootRef.current,
+			crossLinks: nextLinks
+		}
+		send(
+			MindMapViewerEvents.UpdateCrossLinkLabel({
+				linkId: patch.linkId,
+				label: patch.label
+			})
+		)
+		liveRootRef.current = nextRoot
+		onRootChangeRef.current?.(nextRoot)
+		return true
+	}
+
 	const flushPendingPatch = (): boolean => {
 		cancelAutosaveTimer()
-		const pending = pendingPatchRef.current
+		const pendingNode = pendingPatchRef.current
 		pendingPatchRef.current = null
-		if (pending !== null) {
-			return applyNodePatch(pending)
+		const pendingCrossLink = pendingCrossLinkPatchRef.current
+		pendingCrossLinkPatchRef.current = null
+		let didChange = false
+		if (pendingNode !== null) {
+			didChange = applyNodePatch(pendingNode) || didChange
 		}
-		return false
+		if (pendingCrossLink !== null) {
+			didChange = applyCrossLinkPatch(pendingCrossLink) || didChange
+		}
+		return didChange
 	}
 
 	const scheduleNodePatch = (patch: PendingNodePatch) => {
+		if (pendingCrossLinkPatchRef.current !== null) {
+			flushPendingPatch()
+		}
 		const current = pendingPatchRef.current
 		if (current !== null && current.nodeId !== patch.nodeId) {
 			flushPendingPatch()
@@ -898,7 +925,7 @@ function MindMapTreeViewerBody({
 
 	const handleDeleteBlock = (nodeId = activeNode.id) => {
 		flushPendingPatch()
-		if (nodeId === "0") {
+		if (nodeId === liveRootRef.current.id) {
 			return
 		}
 		const preview = compileMindMapOps(liveRootRef.current, [
@@ -922,9 +949,12 @@ function MindMapTreeViewerBody({
 		if (moves.length === 0) {
 			return
 		}
-		const nextRoot = applyNodeMovesPreview(liveRootRef.current, moves)
+		const { nextRoot, changed } = applyMindMapNodeMoves(
+			liveRootRef.current,
+			moves
+		)
 		send(MindMapViewerEvents.MoveNodes({ moves: [...moves] }))
-		if (nextRoot !== liveRootRef.current) {
+		if (changed) {
 			liveRootRef.current = nextRoot
 			onRootChangeRef.current?.(nextRoot)
 		}
@@ -967,26 +997,19 @@ function MindMapTreeViewerBody({
 	}
 
 	const handleUpdateCrossLinkLabel = (linkId: string, label: string) => {
-		flushPendingPatch()
-		const existingLinks = liveRootRef.current.crossLinks ?? []
-		const trimmed = label.trim()
-		const nextLinks = existingLinks.map((link) =>
-			link.id === linkId
-				? {
-						id: link.id,
-						fromNodeId: link.fromNodeId,
-						toNodeId: link.toNodeId,
-						...(trimmed.length > 0 ? { label: trimmed } : {})
-					}
-				: link
-		)
-		const nextRoot: MindMapNode = {
-			...liveRootRef.current,
-			crossLinks: nextLinks
+		if (
+			pendingPatchRef.current !== null ||
+			(pendingCrossLinkPatchRef.current !== null &&
+				pendingCrossLinkPatchRef.current.linkId !== linkId)
+		) {
+			flushPendingPatch()
 		}
-		send(MindMapViewerEvents.UpdateCrossLinkLabel({ linkId, label }))
-		liveRootRef.current = nextRoot
-		onRootChangeRef.current?.(nextRoot)
+		pendingCrossLinkPatchRef.current = { linkId, label }
+		cancelAutosaveTimer()
+		autosaveTimerRef.current = setTimeout(() => {
+			autosaveTimerRef.current = null
+			flushPendingPatch()
+		}, 350)
 	}
 
 	const handleDeleteCrossLink = (linkId: string) => {
@@ -1211,9 +1234,10 @@ function MindMapTreeViewerBody({
 			onSetViewMode={handleSetViewMode}
 			onUpdateCrossLinkLabel={handleUpdateCrossLinkLabel}
 			onDeleteCrossLink={handleDeleteCrossLink}
-			onClearSelectedCrossLink={() =>
+			onClearSelectedCrossLink={() => {
+				flushPendingPatch()
 				send(MindMapViewerEvents.SelectCrossLink({ linkId: null }))
-			}
+			}}
 			onSelectNodeForAi={onSelectNodeForAi}
 		/>
 	)
@@ -1304,8 +1328,12 @@ function MindMapTreeViewerBody({
 					if (file === undefined || onImportJsonText === undefined) {
 						return
 					}
-					void file.text().then((rawText) => {
-						onImportJsonText(rawText)
+					void Effect.runPromiseExit(
+						Effect.tryPromise(() => file.text())
+					).then((exit) => {
+						if (exit._tag === "Success") {
+							onImportJsonText(exit.value)
+						}
 					})
 				}}
 			/>

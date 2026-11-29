@@ -366,7 +366,7 @@ function StudyStudioWorkspaceBody({
 
 	const activeStageElement = (
 		<StudyStudioStage
-			resetKey={`studio-canvas:${pack.conceptId}`}
+			resetKey={`studio-canvas:${userId}:${pack.conceptId}`}
 			pack={pack}
 			surface="canvas"
 			userId={userId}
@@ -555,8 +555,11 @@ export function StudyStudioWorkspace({
 	}
 	return (
 		<StudyStudioChromeContext.Provider key="studio-chrome" input={chromeInput}>
-			{/* Key drafts only by conceptId so switching tools keeps unsaved card and branch drafts intact. */}
-			<ConceptDraftContext.Provider key={pack.conceptId} input={startingTool}>
+			{/* Key drafts by userId and conceptId so switching tools keeps drafts intact while account switches start clean. */}
+			<ConceptDraftContext.Provider
+				key={`${userId}:${pack.conceptId}`}
+				input={startingTool}
+			>
 				<StudyStudioWorkspaceBody
 					pack={pack}
 					availableConceptPacks={availableConceptPacks}

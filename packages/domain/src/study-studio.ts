@@ -239,25 +239,48 @@ function buildFormulaDistractors(
 function buildDistinctNumericQuizOptions(
 	ans: number
 ): readonly [string, string, string, string] {
-	const normalizeKey = (val: number): string =>
-		String(Object.is(val, -0) ? 0 : Number(val.toFixed(4)))
+	if (!Number.isFinite(ans)) {
+		return ["0", "1", "2", "3"]
+	}
+	const isHuge = Math.abs(ans) >= 1e12
+	const formatCandidate = (val: number): number =>
+		isHuge ? Number(val.toPrecision(4)) : Number(val.toFixed(2))
+	const normalizeKey = (val: number): string => {
+		const clean = Object.is(val, -0) ? 0 : val
+		return isHuge ? clean.toPrecision(6) : String(Number(clean.toFixed(4)))
+	}
 	const chosen: Array<string> = [String(ans)]
 	const seenStrings = new Set<string>(chosen)
 	const seenNumeric = new Set<string>([normalizeKey(ans)])
 
-	const candidates: ReadonlyArray<number> = [
-		Number((ans * 2 + 1).toFixed(2)),
-		Number((ans / 2 - 0.5).toFixed(2)),
-		Number((ans + 5).toFixed(2)),
-		Number((ans - 2).toFixed(2)),
-		Number((ans + 2).toFixed(2)),
-		Number((ans - 4).toFixed(2)),
-		Number((ans + 7).toFixed(2)),
-		Number((ans + 10).toFixed(2))
-	]
+	const unitScale = Math.max(1, Math.abs(ans) * 0.1)
+	const candidates: ReadonlyArray<number> = isHuge
+		? [
+				formatCandidate(ans * 2),
+				formatCandidate(ans * 0.5),
+				formatCandidate(ans * 1.25),
+				formatCandidate(ans * 0.75),
+				formatCandidate(ans * 10),
+				formatCandidate(ans * 0.1),
+				formatCandidate(ans + unitScale),
+				formatCandidate(ans - unitScale)
+			]
+		: [
+				Number((ans * 2 + 1).toFixed(2)),
+				Number((ans / 2 - 0.5).toFixed(2)),
+				Number((ans + 5).toFixed(2)),
+				Number((ans - 2).toFixed(2)),
+				Number((ans + 2).toFixed(2)),
+				Number((ans - 4).toFixed(2)),
+				Number((ans + 7).toFixed(2)),
+				Number((ans + 10).toFixed(2))
+			]
 	for (const candidate of candidates) {
 		if (chosen.length >= 4) {
 			break
+		}
+		if (!Number.isFinite(candidate)) {
+			continue
 		}
 		const text = String(candidate)
 		const numKey = normalizeKey(candidate)
@@ -268,8 +291,12 @@ function buildDistinctNumericQuizOptions(
 		}
 	}
 	let step = 1
-	while (chosen.length < 4) {
-		const fallback = Number((ans + step * 3).toFixed(2))
+	const baseStep = Math.max(3, unitScale)
+	while (chosen.length < 4 && step <= 64) {
+		const rawFallback = ans + step * baseStep
+		const fallback = Number.isFinite(rawFallback)
+			? formatCandidate(rawFallback)
+			: step
 		const text = String(fallback)
 		const numKey = normalizeKey(fallback)
 		if (!seenStrings.has(text) && !seenNumeric.has(numKey)) {
@@ -281,9 +308,9 @@ function buildDistinctNumericQuizOptions(
 	}
 	return [
 		chosen[0] ?? String(ans),
-		chosen[1] ?? String(ans + 1),
-		chosen[2] ?? String(ans + 2),
-		chosen[3] ?? String(ans + 3)
+		chosen[1] ?? `${String(ans)} (alt 1)`,
+		chosen[2] ?? `${String(ans)} (alt 2)`,
+		chosen[3] ?? `${String(ans)} (alt 3)`
 	]
 }
 
@@ -1738,6 +1765,25 @@ export function emptyWhiteboardScene(): WhiteboardScene {
 const decodeSingleElement = Schema.decodeUnknownOption(WhiteboardElement)
 const decodeViewOption = Schema.decodeUnknownOption(WhiteboardView)
 const decodeBackgroundOption = Schema.decodeUnknownOption(WhiteboardBackground)
+const decodeConceptIdOption = Schema.decodeUnknownOption(ConceptId)
+
+const sanitizeWhiteboardView = (
+	raw: unknown
+): WhiteboardView | null => {
+	const viewOpt = decodeViewOption(raw)
+	if (viewOpt._tag !== "Some") {
+		return null
+	}
+	const { x, y, zoom } = viewOpt.value
+	if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(zoom) || zoom <= 0) {
+		return null
+	}
+	return {
+		x,
+		y,
+		zoom: Math.max(0.25, Math.min(4, zoom))
+	}
+}
 
 export function decodeWhiteboardScene(rawJson: string | null | undefined): WhiteboardScene {
 	if (typeof rawJson !== "string" || rawJson.trim().length === 0) {
@@ -1758,12 +1804,11 @@ export function decodeWhiteboardScene(rawJson: string | null | undefined): White
 			}
 		}
 		const bgOpt = decodeBackgroundOption(record["background"])
-		const viewOpt = decodeViewOption(record["view"])
 		return {
 			version: 1,
 			elements: validElements,
 			background: bgOpt._tag === "Some" ? bgOpt.value : "dots",
-			view: viewOpt._tag === "Some" ? viewOpt.value : null
+			view: sanitizeWhiteboardView(record["view"])
 		}
 	} catch {
 		return emptyWhiteboardScene()
@@ -1990,12 +2035,12 @@ export function decodeWhiteboardImportPayload(
 			return { ok: false, reason: "invalid_scene" }
 		}
 		const bgOpt = decodeBackgroundOption(candidateSceneRecord["background"])
-		const viewOpt = decodeViewOption(candidateSceneRecord["view"])
+		const decodedConceptId =
+			typeof record["conceptId"] === "string"
+				? decodeConceptIdOption(record["conceptId"].trim())
+				: { _tag: "None" as const }
 		const conceptIdOpt =
-			typeof record["conceptId"] === "string" &&
-			record["conceptId"].trim().length > 0
-				? ConceptId.makeUnsafe(record["conceptId"].trim())
-				: undefined
+			decodedConceptId._tag === "Some" ? decodedConceptId.value : undefined
 		const titleOpt =
 			typeof record["title"] === "string" && record["title"].trim().length > 0
 				? record["title"].trim()
@@ -2007,7 +2052,7 @@ export function decodeWhiteboardImportPayload(
 				version: 1,
 				elements: validElements,
 				background: bgOpt._tag === "Some" ? bgOpt.value : "dots",
-				view: viewOpt._tag === "Some" ? viewOpt.value : null
+				view: sanitizeWhiteboardView(candidateSceneRecord["view"])
 			},
 			...(conceptIdOpt !== undefined ? { conceptId: conceptIdOpt } : {}),
 			...(titleOpt !== undefined ? { title: titleOpt } : {})
@@ -2432,11 +2477,12 @@ export function decodeMindMapImportPayload(
 		if (decodedRoot._tag === "None") {
 			return { ok: false, reason: "invalid_mindmap" }
 		}
+		const decodedConceptId =
+			typeof record["conceptId"] === "string"
+				? decodeConceptIdOption(record["conceptId"].trim())
+				: { _tag: "None" as const }
 		const conceptIdOpt =
-			typeof record["conceptId"] === "string" &&
-			record["conceptId"].trim().length > 0
-				? ConceptId.makeUnsafe(record["conceptId"].trim())
-				: undefined
+			decodedConceptId._tag === "Some" ? decodedConceptId.value : undefined
 		const titleOpt =
 			typeof record["title"] === "string" && record["title"].trim().length > 0
 				? record["title"].trim()

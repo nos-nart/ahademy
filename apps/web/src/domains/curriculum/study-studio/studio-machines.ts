@@ -21,7 +21,7 @@ import {
 } from "@ahademy/domain"
 import type { MindMapViewerMachineAtom } from "@ahademy/ui"
 import { AtomMachine } from "@typeonce/effect-machine/reactivity"
-import { AsyncResult, type Atom, type AtomRegistry } from "effect/reactivity"
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { registerUserSessionResetHook } from "../../../shared/storage-service-live"
 import {
 	loadStoredMindMapForConcept,
@@ -100,13 +100,23 @@ export function getConceptMindMapMachineAtom(
 	return created
 }
 
-export function resetConceptStudioMachineCache(): void {
+export const studioSessionGenerationAtom = Atom.make(0)
+
+export function resetConceptStudioMachineCache(
+	registry?: AtomRegistry.AtomRegistry
+): void {
 	while (trackedCleanups.length > 0) {
 		const cleanup = trackedCleanups.pop()
 		cleanup?.()
 	}
 	whiteboardMachineAtomsByConceptId.clear()
 	mindMapMachineAtomsByConceptId.clear()
+	if (registry !== undefined) {
+		registry.set(
+			studioSessionGenerationAtom,
+			registry.get(studioSessionGenerationAtom) + 1
+		)
+	}
 }
 
 registerUserSessionResetHook(resetConceptStudioMachineCache)
