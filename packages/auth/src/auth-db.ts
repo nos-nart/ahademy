@@ -23,13 +23,14 @@ export const makeAuthPgDatabaseLayer = (
 		AuthPgDatabase,
 		Effect.gen(function* () {
 			const pool = yield* Effect.acquireRelease(
-				Effect.sync(
-					() =>
-						new Pool({
-							connectionString: databaseUrl,
-							...(options?.max !== undefined ? { max: options.max } : {})
-						})
-				),
+				Effect.sync(() => {
+					const nextPool = new Pool({
+						connectionString: databaseUrl,
+						...(options?.max !== undefined ? { max: options.max } : {})
+					})
+					nextPool.on("error", () => undefined)
+					return nextPool
+				}),
 				(activePool) =>
 					Effect.tryPromise(() => activePool.end()).pipe(Effect.ignore)
 			)

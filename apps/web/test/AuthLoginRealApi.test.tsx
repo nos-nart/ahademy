@@ -412,5 +412,69 @@ describe("AuthLoginScreen real AuthApiClient wiring and fail-closed async admin 
 		)
 		await authedOnboardingRouter.load()
 		expect(authedOnboardingRouter.state.location.pathname).toBe("/onboarding")
+
+		expect(sanitizePostAuthRedirectPath("/en/login")).toBe("/")
+		expect(sanitizePostAuthRedirectPath("/en/login/")).toBe("/")
+		expect(sanitizePostAuthRedirectPath("/en/onboarding?redirect=%2Fen%2Fexam")).toBe(
+			"/en/exam"
+		)
+		expect(sanitizePostAuthRedirectPath("/api/auth/callback/google")).toBe("/")
+		expect(buildOnboardingRedirectPath("/en/onboarding/")).toBe("/onboarding")
+
+		const deniedAdminEnRouter = createAhademyMemoryRouter("/en/admin", "en", {
+			resolveAuth: async () => undefined
+		})
+		await deniedAdminEnRouter.load()
+		expect(deniedAdminEnRouter.state.location.pathname).toBe("/")
+		expect(
+			(deniedAdminEnRouter.state.location.search as { readonly adminDenied?: string })
+				.adminDenied
+		).toBe("unauthenticated")
+	})
+
+	it("preserves AuthLoginScreen magic-link state across locale toggles and maps non-token ?error codes cleanly", async () => {
+		const originalHref = window.location.href
+		window.history.replaceState({}, "", "/login?error=access_denied")
+		const fakeFetch: typeof fetch = async () =>
+			jsonResp(
+				JSON.stringify({
+					google: true,
+					magicLink: true,
+					devMailPreview: false
+				})
+			)
+		try {
+			const rendered = render(
+				<AhademyI18nProvider initialLocale="en">
+					<AuthLoginScreen
+						locale="en"
+						initialMode="magic_link"
+						authClientOptions={{ fetchImpl: fakeFetch }}
+						onSignInSuccess={() => {}}
+					/>
+				</AhademyI18nProvider>
+			)
+			const alertBefore = rendered.container.querySelector(
+				'[data-slot="auth-error-alert"]'
+			)
+			expect(alertBefore?.textContent ?? "").not.toMatch(/expired|hết hạn/i)
+
+			rendered.rerender(
+				<AhademyI18nProvider initialLocale="vi">
+					<AuthLoginScreen
+						locale="vi"
+						initialMode="magic_link"
+						authClientOptions={{ fetchImpl: fakeFetch }}
+						onSignInSuccess={() => {}}
+					/>
+				</AhademyI18nProvider>
+			)
+			expect(
+				rendered.container.querySelector('[data-slot="auth-magic-link-hint"]')
+			).not.toBeNull()
+			rendered.unmount()
+		} finally {
+			window.history.replaceState({}, "", originalHref)
+		}
 	})
 })

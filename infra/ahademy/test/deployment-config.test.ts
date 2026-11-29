@@ -61,10 +61,12 @@ describe("Ahademy Alchemy deployment config", () => {
 				EMPTY_INT: "",
 				WHITESPACE_INT: "   ",
 				VALID_INT: "587",
+				PADDED_INT: " 587 ",
 				BAD_INT: "not-a-number",
 				EMPTY_BOOL: "",
 				WHITESPACE_BOOL: "  ",
 				VALID_BOOL: "true",
+				PADDED_UPPER_BOOL: " TRUE ",
 				BAD_BOOL: "sometimes"
 			}
 		})
@@ -84,6 +86,7 @@ describe("Ahademy Alchemy deployment config", () => {
 			Exit.succeed(undefined)
 		)
 		expect(await runWithProvider(readOptionalIntConfig("VALID_INT"))).toEqual(Exit.succeed(587))
+		expect(await runWithProvider(readOptionalIntConfig("PADDED_INT"))).toEqual(Exit.succeed(587))
 		expect(Exit.isFailure(await runWithProvider(readOptionalIntConfig("BAD_INT")))).toBe(true)
 
 		expect(await runWithProvider(readOptionalBooleanConfig("MISSING_BOOL"))).toEqual(
@@ -96,6 +99,9 @@ describe("Ahademy Alchemy deployment config", () => {
 			Exit.succeed(undefined)
 		)
 		expect(await runWithProvider(readOptionalBooleanConfig("VALID_BOOL"))).toEqual(
+			Exit.succeed(true)
+		)
+		expect(await runWithProvider(readOptionalBooleanConfig("PADDED_UPPER_BOOL"))).toEqual(
 			Exit.succeed(true)
 		)
 		expect(Exit.isFailure(await runWithProvider(readOptionalBooleanConfig("BAD_BOOL")))).toBe(true)

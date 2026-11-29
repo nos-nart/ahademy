@@ -127,21 +127,49 @@ export const AHADEMY_USER_ADDITIONAL_FIELDS = {
 	}
 } as const
 
+const escapeHtml = (raw: string): string =>
+	raw
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&#39;")
+
+export const normalizeOrigin = (raw: string | undefined): string | undefined => {
+	if (raw === undefined) {
+		return undefined
+	}
+	const trimmed = raw.trim()
+	if (trimmed.length === 0) {
+		return undefined
+	}
+	const parsed = URL.parse(trimmed)
+	if (parsed !== null && parsed.origin !== "null") {
+		return parsed.origin
+	}
+	const stripped = trimmed.replace(/\/+$/, "")
+	return stripped.length > 0 ? stripped : undefined
+}
+
 const splitOrigins = (rawOrigins: string): ReadonlyArray<string> =>
 	rawOrigins
 		.split(",")
-		.map((origin) => origin.trim())
-		.filter((origin) => origin.length > 0)
+		.map((origin) => normalizeOrigin(origin))
+		.filter((origin): origin is string => origin !== undefined)
 
 export const resolveWebOrigin = (
 	config: Pick<AuthConfig, "BETTER_AUTH_URL" | "CORS_ORIGIN" | "WEB_ORIGIN">
 ): string => {
-	const explicitWebOrigin = config.WEB_ORIGIN?.trim()
-	if (explicitWebOrigin !== undefined && explicitWebOrigin.length > 0) {
+	const explicitWebOrigin = normalizeOrigin(config.WEB_ORIGIN)
+	if (explicitWebOrigin !== undefined) {
 		return explicitWebOrigin
 	}
 	const firstCorsOrigin = splitOrigins(config.CORS_ORIGIN)[0]
-	return firstCorsOrigin ?? config.BETTER_AUTH_URL
+	return (
+		firstCorsOrigin ??
+		normalizeOrigin(config.BETTER_AUTH_URL) ??
+		config.BETTER_AUTH_URL
+	)
 }
 
 export const parseTrustedOrigins = (
@@ -400,13 +428,14 @@ export const createAhademyAuthPlugins = (
 		magicLink({
 			sendMagicLink: async ({ email, url }) => {
 				const magicLinkUrl = resolveAuthActionUrl(url, baseUrl, webOrigin, "/")
+				const safeMagicLinkUrl = escapeHtml(magicLinkUrl)
 				if (config?.sendMail !== undefined) {
 					await dispatchConfiguredEmail(
 						config.sendMail,
 						config.EMAIL_FROM,
 						email,
 						"Sign in to Ahademy",
-						`<p>Click the link to sign in: <a href="${magicLinkUrl}">${magicLinkUrl}</a></p>`
+						`<p>Click the link to sign in: <a href="${safeMagicLinkUrl}">${safeMagicLinkUrl}</a></p>`
 					)
 				}
 			}
@@ -526,12 +555,13 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 					webOrigin,
 					"/login"
 				)
+				const safeResetUrl = escapeHtml(resetUrl)
 				await dispatchConfiguredEmail(
 					sendMail,
 					config.EMAIL_FROM,
 					user.email,
 					"Reset your Ahademy password",
-					`<p>Click the link to reset your password: <a href="${resetUrl}">${resetUrl}</a></p>`
+					`<p>Click the link to reset your password: <a href="${safeResetUrl}">${safeResetUrl}</a></p>`
 				)
 			}
 		}
@@ -543,12 +573,13 @@ export const makeAuthOptions = (config: AuthConfig): BetterAuthOptions => {
 					webOrigin,
 					"/"
 				)
+				const safeVerifyUrl = escapeHtml(verifyUrl)
 				await dispatchConfiguredEmail(
 					sendMail,
 					config.EMAIL_FROM,
 					user.email,
 					"Verify your Ahademy email",
-					`<p>Click the link to verify your email address: <a href="${verifyUrl}">${verifyUrl}</a></p>`
+					`<p>Click the link to verify your email address: <a href="${safeVerifyUrl}">${safeVerifyUrl}</a></p>`
 				)
 			}
 		}
@@ -620,7 +651,10 @@ export const resolveAuthSessionFromHeaders = (
 			forwardHeaders.set("authorization", authHeader)
 		}
 
-		const sessionUrl = new URL("/api/auth/get-session", baseUrl).toString()
+		const sessionUrl = new URL(
+			"/api/auth/get-session?disableCookieCache=true",
+			baseUrl
+		).toString()
 		const response = yield* Effect.tryPromise(() =>
 			auth.handler(
 				new Request(sessionUrl, {

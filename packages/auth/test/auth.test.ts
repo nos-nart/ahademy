@@ -12,6 +12,7 @@ import {
 	parseTrustedOrigins,
 	requireAdminActor,
 	resolveAuthActionUrl,
+	resolveAuthSessionFromHeaders,
 	resolveSocialProviders,
 	resolveWebOrigin,
 	type SendMailOptions
@@ -75,9 +76,9 @@ describe("@ahademy/auth", () => {
 		})
 
 		const expectedDefaultUrl =
-			"https://api.ahademy.vn/api/auth/magic-link/verify?token=tok_123&callbackURL=https%3A%2F%2Fapp.ahademy.vn%2F"
+			"https://api.ahademy.vn/api/auth/magic-link/verify?token=tok_123&amp;callbackURL=https%3A%2F%2Fapp.ahademy.vn%2F"
 		const expectedRelativeUrl =
-			"https://api.ahademy.vn/api/auth/magic-link/verify?token=tok_456&callbackURL=https%3A%2F%2Fapp.ahademy.vn%2Fonboarding"
+			"https://api.ahademy.vn/api/auth/magic-link/verify?token=tok_456&amp;callbackURL=https%3A%2F%2Fapp.ahademy.vn%2Fonboarding"
 
 		expect(sentEmails).toEqual([
 			{
@@ -250,7 +251,7 @@ describe("@ahademy/auth", () => {
 
 		expect(sentEmails).toHaveLength(2)
 		expect(sentEmails[0]?.html).toContain(
-			"https://api.ahademy.vn/api/auth/verify-email?token=ver_1&callbackURL=https%3A%2F%2Fapp.ahademy.vn%2Fsettings"
+			"https://api.ahademy.vn/api/auth/verify-email?token=ver_1&amp;callbackURL=https%3A%2F%2Fapp.ahademy.vn%2Fsettings"
 		)
 		expect(sentEmails[1]?.html).toContain(
 			"https://api.ahademy.vn/api/auth/reset-password/rst_1?callbackURL=https%3A%2F%2Fapp.ahademy.vn%2Flogin"
@@ -416,6 +417,81 @@ describe("@ahademy/auth", () => {
 		)
 		expect(parsedRewrittenAll.searchParams.get("errorCallbackURL")).toBe(
 			"https://app.ahademy.vn/"
+		)
+	})
+
+	it("canonicalizes trailing-slash origins, HTML-escapes email action links, and disables cookieCache on RPC session verification", async () => {
+		expect(
+			resolveWebOrigin({
+				BETTER_AUTH_URL: "https://api.ahademy.vn/",
+				CORS_ORIGIN: "https://ahademy.vn/",
+				WEB_ORIGIN: "https://app.ahademy.vn///"
+			})
+		).toBe("https://app.ahademy.vn")
+		expect(
+			parseTrustedOrigins("https://ahademy.vn/,", "http://localhost:5173/")
+		).toEqual([
+			"http://localhost:5173",
+			"http://127.0.0.1:5173",
+			"https://ahademy.vn"
+		])
+
+		const sentEmails: Array<SendMailOptions> = []
+		const plugins = createAhademyAuthPlugins({
+			BETTER_AUTH_URL: "https://api.ahademy.vn/",
+			CORS_ORIGIN: "https://ahademy.vn/",
+			sendMail: async (mail) => {
+				sentEmails.push(mail)
+			}
+		})
+		const magicPlugin = plugins.find((plugin) => plugin.id === "magic-link")
+		if (magicPlugin?.id === "magic-link" && magicPlugin.options !== undefined) {
+			await magicPlugin.options.sendMagicLink({
+				email: "student@ahademy.vn",
+				url: 'https://api.ahademy.vn/api/auth/magic-link/verify?token=t1&a="<b>',
+				token: "t1"
+			})
+		}
+		expect(sentEmails).toHaveLength(1)
+		expect(sentEmails[0]?.html).toContain("&amp;a=%22%3Cb%3E&amp;callbackURL=")
+		expect(sentEmails[0]?.html).not.toContain("<b>")
+
+		const requestedUrls: Array<string> = []
+		const fakeAuth = {
+			handler: async (request: Request) => {
+				requestedUrls.push(request.url)
+				return new Response(
+					JSON.stringify({
+						session: {
+							id: "sess-1",
+							userId: "user-1",
+							expiresAt: "2030-01-01T00:00:00.000Z"
+						},
+						user: {
+							id: "user-1",
+							email: "student@ahademy.vn",
+							role: "user"
+						}
+					}),
+					{
+						status: 200,
+						headers: { "content-type": "application/json" }
+					}
+				)
+			},
+			options: makeAuthOptions({
+				BETTER_AUTH_URL: "https://api.ahademy.vn",
+				BETTER_AUTH_SECRET: "production-secret-at-least-32-characters-long",
+				CORS_ORIGIN: "https://ahademy.vn",
+				NODE_ENV: "production"
+			})
+		}
+		const headers = new Headers({ cookie: "better-auth.session_token=abc" })
+		await Effect.runPromise(
+			resolveAuthSessionFromHeaders(fakeAuth, headers, "https://api.ahademy.vn")
+		)
+		expect(requestedUrls[0]).toBe(
+			"https://api.ahademy.vn/api/auth/get-session?disableCookieCache=true"
 		)
 	})
 })

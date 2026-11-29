@@ -19,12 +19,24 @@ export function sanitizeInternalRedirectPath(raw: unknown): string {
 	return trimmed
 }
 
+const stripLocaleAndTrailingSlash = (pathname: string): string => {
+	const withoutLocale = pathname.replace(/^\/(?:en|vi)(?=\/|$)/, "")
+	const normalized = withoutLocale.length === 0 ? "/" : withoutLocale
+	return normalized.length > 1 ? normalized.replace(/\/+$/, "") : normalized
+}
+
 const stripAuthShellPrefix = (path: string, depth = 0): string => {
 	if (depth > 5) {
 		return "/"
 	}
-	const pathnameOnly = path.split("?")[0]?.split("#")[0] ?? path
-	if (pathnameOnly === "/login" || pathnameOnly === "/onboarding") {
+	const rawPathname = path.split("?")[0]?.split("#")[0] ?? path
+	const pathnameOnly = stripLocaleAndTrailingSlash(rawPathname)
+	if (
+		pathnameOnly === "/login" ||
+		pathnameOnly === "/onboarding" ||
+		pathnameOnly === "/api/auth" ||
+		pathnameOnly.startsWith("/api/auth/")
+	) {
 		const queryStart = path.indexOf("?")
 		if (pathnameOnly === "/onboarding" && queryStart !== -1) {
 			const params = new URLSearchParams(path.slice(queryStart + 1))

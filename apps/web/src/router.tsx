@@ -16,7 +16,7 @@ import {
 	useRouter
 } from "@tanstack/react-router"
 import { Schema } from "effect"
-import type { ReactElement } from "react"
+import { type ReactElement, useRef } from "react"
 import type {
 	AdminWorkspaceSection,
 	AhademyNavTab
@@ -43,6 +43,7 @@ export interface AhademyRouterContext {
 		| (() => Promise<AdminGuardActor | undefined>)
 		| undefined
 	readonly locale: AhademyLocale
+	readonly getActiveLocale?: (() => AhademyLocale) | undefined
 	readonly onLocaleChange?: ((next: AhademyLocale) => void) | undefined
 }
 
@@ -117,7 +118,10 @@ export async function enforceAdminRouteBeforeLoad({
 			: context.resolveAuth !== undefined
 				? await context.resolveAuth()
 				: undefined
-	const decision = evaluateAdminRouteGuard(effectiveActor, context.locale)
+	const urlLocale = extractLocaleFromPathname(location.href)
+	const effectiveLocale =
+		urlLocale ?? context.getActiveLocale?.() ?? context.locale
+	const decision = evaluateAdminRouteGuard(effectiveActor, effectiveLocale)
 	if (!decision.allowed) {
 		throw redirect({
 			to: "/",
@@ -185,13 +189,29 @@ function RootRouteComponent() {
 	const router = useRouter()
 	const location = useLocation()
 	const { locale: contextLocale, onLocaleChange } = rootRoute.useRouteContext()
-	const initialUrlLocale =
-		extractLocaleFromPathname(location.publicHref) ?? contextLocale
+	const initialPublicHrefRef = useRef<string>(location.publicHref)
+	const hasUrlOrLocaleChangedRef = useRef<boolean>(false)
+	const prevPublicHrefRef = useRef<string>(location.publicHref)
+
+	if (location.publicHref !== initialPublicHrefRef.current) {
+		hasUrlOrLocaleChangedRef.current = true
+	}
+
+	const explicitUrlLocale = extractLocaleFromPathname(location.publicHref)
+	const resolvedUrlLocale = hasUrlOrLocaleChangedRef.current
+		? (explicitUrlLocale ?? DEFAULT_LOCALE)
+		: (explicitUrlLocale ?? contextLocale)
+
+	if (prevPublicHrefRef.current !== location.publicHref) {
+		prevPublicHrefRef.current = location.publicHref
+		onLocaleChange?.(resolvedUrlLocale)
+	}
 
 	return (
 		<AhademyI18nProvider
-			initialLocale={initialUrlLocale}
+			initialLocale={resolvedUrlLocale}
 			onLocaleChange={(nextLocale) => {
+				hasUrlOrLocaleChangedRef.current = true
 				onLocaleChange?.(nextLocale)
 				const localized = localizeUrl(
 					new URL(router.state.location.href, "http://localhost"),
@@ -216,13 +236,19 @@ function RoutedAhademyShell({
 	initialAdminSection = "exams",
 	initialStudioTool = "flashcards",
 	initialSelectedConceptId,
-	loginRedirectTarget
+	loginRedirectTarget,
+	adminDeniedReason
 }: {
 	readonly initialTab: AhademyNavTab
 	readonly initialAdminSection?: AdminWorkspaceSection | undefined
 	readonly initialStudioTool?: StudyStudioTab | undefined
 	readonly initialSelectedConceptId?: string | undefined
 	readonly loginRedirectTarget?: string | undefined
+	readonly adminDeniedReason?:
+		| "unauthenticated"
+		| "forbidden_role"
+		| "banned"
+		| undefined
 }) {
 	const navigate = useNavigate()
 	const { auth } = rootRoute.useRouteContext()
@@ -248,6 +274,7 @@ function RoutedAhademyShell({
 			initialStudioTool={initialStudioTool}
 			initialSelectedConceptId={initialSelectedConceptId}
 			loginRedirectTarget={loginRedirectTarget}
+			adminDeniedReason={adminDeniedReason}
 			adminGuardActor={effectiveAdminGuardActor}
 			verifiedOnboardingAuth={verifiedOnboardingAuth}
 			onNavigateTab={(tab) => {
@@ -299,7 +326,15 @@ const learnRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/",
 	validateSearch: validateLearnRouteSearch,
-	component: () => <RoutedAhademyShell initialTab="learn" />
+	component: () => {
+		const { adminDenied } = learnRoute.useSearch()
+		return (
+			<RoutedAhademyShell
+				initialTab="learn"
+				adminDeniedReason={adminDenied}
+			/>
+		)
+	}
 })
 
 const learnConceptRoute = createRoute({
@@ -542,6 +577,7 @@ export const ahademyRouteTree = rootRoute.addChildren([
 function resolveRouterContext(
 	locale: AhademyLocale,
 	options?: AhademyRouterOptions,
+	getActiveLocale?: () => AhademyLocale,
 	onLocaleChange?: (next: AhademyLocale) => void
 ): AhademyRouterContext {
 	const auth = options?.auth ?? options?.adminGuardActor
@@ -549,6 +585,7 @@ function resolveRouterContext(
 		locale,
 		auth,
 		resolveAuth: options?.resolveAuth,
+		getActiveLocale,
 		onLocaleChange
 	}
 }
@@ -640,6 +677,7 @@ export const createAhademyBrowserRouter = (
 			context: resolveRouterContext(
 				locale ?? DEFAULT_LOCALE,
 				options,
+				() => activeRouterLocale ?? DEFAULT_LOCALE,
 				(nextLocale) => {
 					activeRouterLocale = nextLocale
 				}
@@ -669,9 +707,14 @@ export const createAhademyMemoryRouter = (
 	return attachSafeViewTransition(
 		createRouter({
 			routeTree: ahademyRouteTree,
-			context: resolveRouterContext(locale, options, (nextLocale) => {
-				activeRouterLocale = nextLocale
-			}),
+			context: resolveRouterContext(
+				locale,
+				options,
+				() => activeRouterLocale,
+				(nextLocale) => {
+					activeRouterLocale = nextLocale
+				}
+			),
 			isServer: false,
 			origin: "http://localhost",
 			defaultViewTransition: true,

@@ -274,7 +274,11 @@ export const makeMailServiceLayer = (
 				})
 			)
 
-			const defaultFrom = config.EMAIL_FROM ?? DEFAULT_EMAIL_FROM
+			const rawEmailFrom = config.EMAIL_FROM?.trim()
+			const defaultFrom =
+				rawEmailFrom !== undefined && rawEmailFrom.length > 0
+					? rawEmailFrom
+					: DEFAULT_EMAIL_FROM
 
 			return MailService.of({
 				sendMail: Effect.fn("MailService.sendMail")(function*(message) {

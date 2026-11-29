@@ -1,5 +1,7 @@
+import { normalizeOrigin } from "@ahademy/auth"
 import * as Alchemy from "alchemy"
 import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -51,8 +53,8 @@ export const parseCommaSeparatedOrigins = (raw: string | undefined): ReadonlyArr
 	}
 	return raw
 		.split(",")
-		.map((entry) => entry.trim().replace(/\/+$/, ""))
-		.filter((entry) => entry.length > 0)
+		.map((entry) => normalizeOrigin(entry))
+		.filter((entry): entry is string => entry !== undefined)
 }
 
 export const readOptionalTrimmedConfig = (name: string) =>
@@ -78,12 +80,30 @@ export const readOptionalRedactedConfig = (name: string) =>
 // Config.Boolean to fail decoding unless blank strings are filtered first.
 export const readOptionalIntConfig = (name: string) =>
 	readOptionalTrimmedConfig(name).pipe(
-		Effect.flatMap((raw) => (raw === undefined ? Effect.succeed(undefined) : Config.Int(name)))
+		Effect.flatMap((raw) =>
+			raw === undefined
+				? Effect.succeed(undefined)
+				: Config.Int(name).pipe(
+						Effect.provideService(
+							ConfigProvider.ConfigProvider,
+							ConfigProvider.fromEnv({ env: { [name]: raw } })
+						)
+					)
+		)
 	)
 
 export const readOptionalBooleanConfig = (name: string) =>
 	readOptionalTrimmedConfig(name).pipe(
-		Effect.flatMap((raw) => (raw === undefined ? Effect.succeed(undefined) : Config.Boolean(name)))
+		Effect.flatMap((raw) =>
+			raw === undefined
+				? Effect.succeed(undefined)
+				: Config.Boolean(name).pipe(
+						Effect.provideService(
+							ConfigProvider.ConfigProvider,
+							ConfigProvider.fromEnv({ env: { [name]: raw.toLowerCase() } })
+						)
+					)
+		)
 	)
 
 export const AhademyDeploymentConfig = Effect.gen(function* () {

@@ -22,8 +22,8 @@ import {
 	UserId
 } from "@ahademy/domain"
 import { resetRecentFormulaIds } from "@ahademy/ui"
-import { Effect, Option, Schema } from "effect"
-import { AsyncResult, type AtomRegistry } from "effect/reactivity"
+import { Effect, Option, Result, Schema } from "effect"
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import {
 	ProviderConfigMachineAtom,
 	StudentScheduleMachineAtom
@@ -63,6 +63,10 @@ import {
 	updateStudentLearningLoopAtom
 } from "../progress/atoms"
 
+export const hydratedAdminGuardActorAtom = Atom.make<
+	AdminGuardActor | undefined
+>(undefined)
+
 export function wipeUserScopedSessionState(
 	registry: AtomRegistry.AtomRegistry
 ): void {
@@ -77,6 +81,7 @@ export function wipeUserScopedSessionState(
 	clearUserScopedConceptCanvasStorage()
 	resetRecentFormulaIds()
 	runUserSessionResetHooks(registry)
+	registry.set(hydratedAdminGuardActorAtom, undefined)
 	registry.set(studioCustomFlashcardsAtom, [])
 	registry.set(studioQuizAttemptsAtom, [])
 	registry.set(
@@ -386,6 +391,10 @@ export function hydrateAuthenticatedSessionInAtoms(
 		user.teacherVerificationStatus
 	)
 	wipeIfSwitchingSignedInUser(registry, userId)
+	registry.set(
+		hydratedAdminGuardActorAtom,
+		mapAuthSessionUserToGuardActor(user)
+	)
 
 	return updateStudentLearningLoopAtom(registry, (current) => {
 		const prevUserId = current.profile?.userId
@@ -471,7 +480,11 @@ export function syncOnboardingProfileToAuthServer(
 	)
 }
 
-const hydratedSessionRegistries = new WeakSet<AtomRegistry.AtomRegistry>()
+const hydratedSessionCompletedRegistries = new WeakSet<AtomRegistry.AtomRegistry>()
+const hydratedSessionInFlightByRegistry = new WeakMap<
+	AtomRegistry.AtomRegistry,
+	Promise<void>
+>()
 const sessionGenerationByRegistry = new WeakMap<
 	AtomRegistry.AtomRegistry,
 	number
@@ -489,16 +502,22 @@ export function hydrateAuthenticatedSessionOnceFromServer(
 ): Promise<void> {
 	if (
 		globalThis.window === undefined ||
-		hydratedSessionRegistries.has(registry)
+		hydratedSessionCompletedRegistries.has(registry)
 	) {
 		return Promise.resolve()
 	}
-	hydratedSessionRegistries.add(registry)
+	const existingInFlight = hydratedSessionInFlightByRegistry.get(registry)
+	if (existingInFlight !== undefined) {
+		return existingInFlight
+	}
 	const generationAtStart = sessionGenerationByRegistry.get(registry) ?? 0
-	return Effect.runPromise(
+	const hydrationPromise = Effect.runPromise(
 		AuthApiClient.getSession(options).pipe(
 			Effect.option,
 			Effect.map((outerOpt) => {
+				if (hydratedSessionInFlightByRegistry.get(registry) === hydrationPromise) {
+					hydratedSessionInFlightByRegistry.delete(registry)
+				}
 				if (
 					(sessionGenerationByRegistry.get(registry) ?? 0) !== generationAtStart
 				) {
@@ -507,6 +526,7 @@ export function hydrateAuthenticatedSessionOnceFromServer(
 				if (Option.isNone(outerOpt)) {
 					return
 				}
+				hydratedSessionCompletedRegistries.add(registry)
 				const sessionOpt = outerOpt.value
 				if (Option.isSome(sessionOpt)) {
 					hydrateAuthenticatedSessionInAtoms(registry, sessionOpt.value.user)
@@ -522,6 +542,8 @@ export function hydrateAuthenticatedSessionOnceFromServer(
 			})
 		)
 	)
+	hydratedSessionInFlightByRegistry.set(registry, hydrationPromise)
+	return hydrationPromise
 }
 
 export function signOutSessionWithServer(
@@ -529,17 +551,20 @@ export function signOutSessionWithServer(
 	options?: AuthApiClientOptions | undefined
 ): Promise<StudentLearningLoopState> {
 	const signOutGeneration = bumpSessionGeneration(registry)
-	// Keep registry marked hydrated until the server sign-out finishes so an immediate re-render cannot re-fetch the stale cookie.
-	hydratedSessionRegistries.add(registry)
+	hydratedSessionInFlightByRegistry.delete(registry)
+	// Keep registry marked hydrated until the server sign-out succeeds so an immediate re-render or failed sign-out cannot re-fetch the stale session cookie.
+	hydratedSessionCompletedRegistries.add(registry)
 	const nextGuestState = signOutUserInAtoms(registry)
 	return Effect.runPromise(
 		AuthApiClient.signOut(options).pipe(
 			Effect.result,
-			Effect.map(() => {
+			Effect.map((signOutResult) => {
 				if (
-					(sessionGenerationByRegistry.get(registry) ?? 0) === signOutGeneration
+					(sessionGenerationByRegistry.get(registry) ?? 0) ===
+						signOutGeneration &&
+					Result.isSuccess(signOutResult)
 				) {
-					hydratedSessionRegistries.delete(registry)
+					hydratedSessionCompletedRegistries.delete(registry)
 				}
 				return nextGuestState
 			})
@@ -566,6 +591,10 @@ export function signInUserInAtoms(
 		`user-${cleanEmail.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "student"}`
 	)
 	wipeIfSwitchingSignedInUser(registry, userId)
+	registry.set(
+		hydratedAdminGuardActorAtom,
+		input.accountRole === "admin" ? { role: "admin" } : { role: "student" }
+	)
 
 	return updateStudentLearningLoopAtom(registry, (current) => {
 		const prevUserId = current.profile?.userId

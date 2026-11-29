@@ -1,5 +1,6 @@
 import type { ExamParseError } from "@ahademy/domain"
-import { createContext, type ReactNode, useContext, useState } from "react"
+import { createContext, type ReactNode, useContext, useRef, useState } from "react"
+import type { WhiteboardCopy } from "./domains/curriculum/study-studio/whiteboard-paths"
 import { m } from "./paraglide/messages"
 import {
 	baseLocale,
@@ -21,8 +22,19 @@ export const isAhademyLocale = isLocale
 
 export const extractLocaleFromPathname = (
 	pathname: string
-): AhademyLocale | undefined =>
-	extractLocaleFromUrl(new URL(pathname, "http://localhost"))
+): AhademyLocale | undefined => {
+	const normalized = pathname.trim()
+	const parsed = URL.parse(normalized, "http://localhost")
+	const cleanPath =
+		parsed?.pathname ?? normalized.split("?")[0]?.split("#")[0] ?? "/"
+	if (cleanPath === "/en" || cleanPath.startsWith("/en/")) {
+		return "en"
+	}
+	if (cleanPath === "/vi" || cleanPath.startsWith("/vi/")) {
+		return "vi"
+	}
+	return undefined
+}
 
 export const deLocalizeUrl = (inputUrl: URL): URL =>
 	paraglideDeLocalizeUrl(inputUrl)
@@ -783,6 +795,7 @@ export interface I18nMessages {
 		readonly heading: string
 		readonly subheading: string
 		readonly guestCardTitle: string
+		readonly guestAvatarInitials: string
 		readonly guestNoProfileBadge: string
 		readonly guestCardDescription: string
 		readonly guestLoginButton: string
@@ -1102,6 +1115,9 @@ export interface I18nMessages {
 		readonly examStatementLabelFormat: (letter: string) => string
 		readonly examExpectedNumericLabel: string
 		readonly examToleranceLabel: string
+		readonly examShortNumericInvalid: string
+		readonly examShortToleranceInvalid: string
+		readonly examAnswerKeyShortInvalidFormat: (questionNumber: number) => string
 		readonly examQuestionSavedBanner: string
 		readonly examProposalExplanationAria: string
 		readonly examProposalExplanationPlaceholder: string
@@ -1113,6 +1129,7 @@ export interface I18nMessages {
 		readonly paletteRecentLabel: string
 		readonly paletteEmptyLabel: string
 	}
+	readonly whiteboard: WhiteboardCopy
 }
 
 export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => {
@@ -2024,6 +2041,7 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			heading: m.settings_heading({}, opt),
 			subheading: m.settings_subheading({}, opt),
 			guestCardTitle: m.settings_guest_card_title({}, opt),
+			guestAvatarInitials: m.settings_guest_avatar_initials({}, opt),
 			guestNoProfileBadge: m.settings_guest_no_profile_badge({}, opt),
 			guestCardDescription: m.settings_guest_card_description({}, opt),
 			guestLoginButton: m.settings_guest_login_button({}, opt),
@@ -2410,6 +2428,13 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 				m.editor_exam_statement_label({ letter }, opt),
 			examExpectedNumericLabel: m.editor_exam_expected_numeric_label({}, opt),
 			examToleranceLabel: m.editor_exam_tolerance_label({}, opt),
+			examShortNumericInvalid: m.editor_exam_short_numeric_invalid({}, opt),
+			examShortToleranceInvalid: m.editor_exam_short_tolerance_invalid({}, opt),
+			examAnswerKeyShortInvalidFormat: (questionNumber) =>
+				m.editor_exam_answer_key_short_invalid(
+					{ number: String(questionNumber) },
+					opt
+				),
 			examQuestionSavedBanner: m.editor_exam_question_saved_banner({}, opt),
 			examProposalExplanationAria: m.editor_exam_proposal_explanation_aria(
 				{},
@@ -2424,6 +2449,57 @@ export const createMessagesForLocale = (locale: AhademyLocale): I18nMessages => 
 			paletteCategoryAria: m.editor_palette_category_aria({}, opt),
 			paletteRecentLabel: m.editor_palette_recent_label({}, opt),
 			paletteEmptyLabel: m.editor_palette_empty_label({}, opt)
+		},
+		whiteboard: {
+			tools: {
+				select: m.whiteboard_tool_select({}, opt),
+				hand: m.whiteboard_tool_hand({}, opt),
+				freedraw: m.whiteboard_tool_freedraw({}, opt),
+				line: m.whiteboard_tool_line({}, opt),
+				arrow: m.whiteboard_tool_arrow({}, opt),
+				rectangle: m.whiteboard_tool_rectangle({}, opt),
+				diamond: m.whiteboard_tool_diamond({}, opt),
+				ellipse: m.whiteboard_tool_ellipse({}, opt),
+				text: m.whiteboard_tool_text({}, opt),
+				eraser: m.whiteboard_tool_eraser({}, opt)
+			},
+			undo: m.whiteboard_undo({}, opt),
+			redo: m.whiteboard_redo({}, opt),
+			clear: m.whiteboard_clear({}, opt),
+			exportJson: m.whiteboard_export_json({}, opt),
+			exportSvg: m.whiteboard_export_svg({}, opt),
+			importJson: m.whiteboard_import_json({}, opt),
+			textPlaceholder: m.whiteboard_text_placeholder({}, opt),
+			textCommit: m.whiteboard_text_commit({}, opt),
+			textCancel: m.whiteboard_text_cancel({}, opt),
+			insertMath: m.whiteboard_insert_math({}, opt),
+			zoomIn: m.whiteboard_zoom_in({}, opt),
+			zoomOut: m.whiteboard_zoom_out({}, opt),
+			resetView: m.whiteboard_reset_view({}, opt),
+			backgroundDots: m.whiteboard_background_dots({}, opt),
+			backgroundGrid: m.whiteboard_background_grid({}, opt),
+			backgroundNone: m.whiteboard_background_none({}, opt),
+			cycleBackground: m.whiteboard_cycle_background({}, opt),
+			toolbarAria: m.whiteboard_toolbar_aria({}, opt),
+			strokeStyleGroupAria: m.whiteboard_stroke_style_group_aria({}, opt),
+			strokeStyles: {
+				solid: m.whiteboard_stroke_solid({}, opt),
+				dashed: m.whiteboard_stroke_dashed({}, opt),
+				dotted: m.whiteboard_stroke_dotted({}, opt)
+			},
+			clearConfirmTitle: m.whiteboard_clear_confirm_title({}, opt),
+			clearConfirmDescription: m.whiteboard_clear_confirm_description({}, opt),
+			clearConfirmAction: m.whiteboard_clear_confirm_action({}, opt),
+			clearCancelAction: m.whiteboard_clear_cancel_action({}, opt),
+			colors: {
+				ink: m.whiteboard_color_ink({}, opt),
+				grey: m.whiteboard_color_grey({}, opt),
+				red: m.whiteboard_color_red({}, opt),
+				green: m.whiteboard_color_green({}, opt),
+				blue: m.whiteboard_color_blue({}, opt),
+				amber: m.whiteboard_color_amber({}, opt),
+				violet: m.whiteboard_color_violet({}, opt)
+			}
 		}
 	}
 }
@@ -2460,6 +2536,14 @@ export function AhademyI18nProvider({
 	const [locale, setLocaleState] = useState<AhademyLocale>(
 		() => initialLocale ?? getLocale()
 	)
+	const prevInitialLocaleRef = useRef<AhademyLocale | undefined>(initialLocale)
+	if (
+		initialLocale !== undefined &&
+		initialLocale !== prevInitialLocaleRef.current
+	) {
+		prevInitialLocaleRef.current = initialLocale
+		setLocaleState(initialLocale)
+	}
 
 	if (
 		hasParentProvider &&

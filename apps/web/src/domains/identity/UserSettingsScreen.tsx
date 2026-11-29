@@ -291,7 +291,7 @@ export function UserSettingsScreen({
 						<div className="flex items-center gap-4">
 							<Avatar className="size-12">
 								<Avatar.Fallback className="text-sm font-bold">
-									KH
+									{t.settings.guestAvatarInitials}
 								</Avatar.Fallback>
 							</Avatar>
 							<div className="space-y-1.5">

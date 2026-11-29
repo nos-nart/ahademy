@@ -16,7 +16,7 @@ import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
 import {
 	AuthApiClient,
 	type AuthApiClientOptions,
-	type AuthApiError,
+	AuthApiError,
 	type AuthCapabilities,
 	type AuthSessionUser
 } from "../../shared/auth-client"
@@ -34,6 +34,7 @@ export { sanitizeInternalRedirectPath }
 
 interface AuthUiState {
 	readonly mode: AuthLoginMode
+	readonly urlErrorCode: string | null
 	readonly formErrorMessage: string | null
 	readonly magicLinkSentMessage: string | null
 	readonly capabilities: AuthCapabilities | null
@@ -44,20 +45,20 @@ interface AuthUiState {
 }
 
 const createInitialAuthUiState = (
-	initialMode: AuthLoginMode,
-	invalidTokenMessage: string
+	initialMode: AuthLoginMode
 ): AuthUiState => {
-	let initialError: string | null = null
+	let initialErrorCode: string | null = null
 	if (globalThis.window !== undefined) {
 		const searchParams = new URLSearchParams(globalThis.window.location.search)
 		const urlError = searchParams.get("error")
 		if (urlError !== null && urlError.trim().length > 0) {
-			initialError = invalidTokenMessage
+			initialErrorCode = urlError.trim()
 		}
 	}
 	return {
 		mode: initialMode,
-		formErrorMessage: initialError,
+		urlErrorCode: initialErrorCode,
+		formErrorMessage: null,
 		magicLinkSentMessage: null,
 		capabilities: null,
 		sentMagicLinkEmail: null,
@@ -265,15 +266,13 @@ export function AuthLoginScreen({
 }) {
 	const { t } = useI18n()
 	const authUiStateAtom = useMemo(
-		() =>
-			Atom.make<AuthUiState>(
-				createInitialAuthUiState(initialMode, t.auth.errorInvalidToken)
-			),
-		[initialMode, t.auth.errorInvalidToken]
+		() => Atom.make<AuthUiState>(createInitialAuthUiState(initialMode)),
+		[initialMode]
 	)
 	const [authUiState, setAuthUiState] = useAtom(authUiStateAtom)
 	const {
 		mode,
+		urlErrorCode,
 		formErrorMessage,
 		magicLinkSentMessage,
 		capabilities,
@@ -282,11 +281,27 @@ export function AuthLoginScreen({
 		googleNotice,
 		isMagicLinkSending
 	} = authUiState
+	const resolvedFormErrorMessage =
+		formErrorMessage ??
+		(urlErrorCode !== null
+			? formatAuthApiErrorMessage(
+					new AuthApiError({ code: urlErrorCode, message: "", status: 400 }),
+					t.auth
+				)
+			: null)
 
 	const setMode = (nextMode: AuthLoginMode) =>
-		setAuthUiState((prev) => ({ ...prev, mode: nextMode }))
+		setAuthUiState((prev) => ({
+			...prev,
+			mode: nextMode,
+			urlErrorCode: null
+		}))
 	const setFormErrorMessage = (nextError: string | null) =>
-		setAuthUiState((prev) => ({ ...prev, formErrorMessage: nextError }))
+		setAuthUiState((prev) => ({
+			...prev,
+			urlErrorCode: null,
+			formErrorMessage: nextError
+		}))
 
 	useEffect(() => {
 		let cancelled = false
@@ -926,14 +941,14 @@ export function AuthLoginScreen({
 							</div>
 						)}
 
-						{formErrorMessage !== null ? (
+						{resolvedFormErrorMessage !== null ? (
 							<div
 								role="alert"
 								aria-live="polite"
 								data-slot="auth-error-alert"
 								className="rounded border border-destructive-border/60 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive"
 							>
-								{formErrorMessage}
+								{resolvedFormErrorMessage}
 							</div>
 						) : null}
 
