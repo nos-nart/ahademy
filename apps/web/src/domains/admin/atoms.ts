@@ -12,13 +12,34 @@ import {
 	type ModerationUserAccountEntry,
 	persistCommunityState
 } from "../community/atoms"
-import { updateStudentLearningLoopAtom } from "../progress/atoms"
+import {
+	EMPTY_PROGRESS_VIEW_DATA,
+	studentProgressAtom,
+	updateStudentLearningLoopAtom
+} from "../progress/atoms"
+
+function resolveActiveAdminActorId(registry: AtomRegistry.AtomRegistry): UserId {
+	const currentProgress = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => EMPTY_PROGRESS_VIEW_DATA
+	)
+	const userId = currentProgress.profile?.userId
+	if (
+		userId !== undefined &&
+		String(userId).trim().length > 0 &&
+		String(userId) !== "guest"
+	) {
+		return userId
+	}
+	return UserId.makeUnsafe("user-admin-1")
+}
 
 export function toggleCommunityThreadHiddenInAtoms(
 	registry: AtomRegistry.AtomRegistry,
 	threadId: ThreadId,
 	nextHidden: boolean
 ): void {
+	const actorUserId = resolveActiveAdminActorId(registry)
 	const current = AsyncResult.getOrElse(
 		registry.get(communityStateAtom),
 		() => EMPTY_COMMUNITY_VIEW_DATA
@@ -27,7 +48,7 @@ export function toggleCommunityThreadHiddenInAtoms(
 		(item) => item.thread.threadId === threadId
 	)?.thread
 	dispatchAhademyRpc("UpdateCommunityPost", {
-		actorUserId: "user-admin-1",
+		actorUserId,
 		threadId,
 		title: existingThread?.title ?? "Chủ đề thảo luận",
 		bodyMarkdown: existingThread?.bodyMarkdown ?? "Nội dung thảo luận.",
@@ -52,7 +73,7 @@ export function banUserAccountInAtoms(
 	}
 ): void {
 	dispatchAhademyRpc("BanUserAccount", {
-		actorUserId: "user-admin-1",
+		actorUserId: resolveActiveAdminActorId(registry),
 		targetUserId: input.userId,
 		banReason: input.banReason,
 		hideUserContributions: input.hideUserContributions
@@ -113,7 +134,7 @@ export function unbanUserAccountInAtoms(
 	userId: string
 ): void {
 	dispatchAhademyRpc("UnbanUserAccount", {
-		actorUserId: "user-admin-1",
+		actorUserId: resolveActiveAdminActorId(registry),
 		targetUserId: userId
 	})
 	const current = AsyncResult.getOrElse(
@@ -144,7 +165,7 @@ export function reviewTeacherVerificationInAtoms(
 	}
 ): void {
 	const reviewedAtEpochMs = Date.now()
-	const actorUserId = UserId.makeUnsafe("user-admin-1")
+	const actorUserId = resolveActiveAdminActorId(registry)
 
 	dispatchAhademyRpc("ReviewTeacherVerification", {
 		actorUserId,

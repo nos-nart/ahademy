@@ -34,7 +34,7 @@ import { Effect, Exit, Layer, Option, Result, Schema, Scope } from "effect"
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { AdminRpcHandlersLive } from "./domains/admin/admin-store"
-import { makeRpcSessionAuthLayer, type RpcSessionAuth } from "./domains/admin/current-auth-actor"
+import { makeRpcSessionAuthLayer, RpcSessionAuth } from "./domains/admin/current-auth-actor"
 import {
 	makeDrizzleAndR2CurriculumAdminLayers,
 	makeSharedCurriculumAndAdminStoreLayers
@@ -43,7 +43,10 @@ import { CommunityRpcHandlersLive } from "./domains/community/community-store"
 import { makeInMemoryCommunityStoreLayer } from "./domains/community/in-memory-community-store"
 import { CurriculumRpcHandlersLive } from "./domains/curriculum/curriculum-store"
 import { ExamRpcHandlersLive } from "./domains/exam/exam-store"
-import { makeInMemoryExamAndProgressLayer } from "./domains/exam/in-memory-exam-progress-layer"
+import {
+	makeDrizzleAndR2ExamAndProgressLayer,
+	makeInMemoryExamAndProgressLayer
+} from "./domains/exam/in-memory-exam-progress-layer"
 import { ProgressRpcHandlersLive } from "./domains/progress/progress-store"
 import { BackedScheduleStoreLive } from "./domains/schedule/backed-schedule-store"
 import { makeInMemoryScheduleStoreLayer } from "./domains/schedule/in-memory-schedule-store"
@@ -117,17 +120,59 @@ export const makeDefaultRpcHandlersLayer = (
 							sharedThreadsMap,
 							sharedAnalogiesMap
 						})
+			const effectiveSessionAuthLayer = Layer.effect(
+				RpcSessionAuth,
+				Effect.gen(function*() {
+					const upstream = yield* RpcSessionAuth
+					return RpcSessionAuth.of({
+						resolveSessionActor: (headers) =>
+							upstream.resolveSessionActor(headers).pipe(
+								Effect.map(
+									Option.map((actor) => {
+										const tracked = sharedUsersMap.get(actor.id)
+										if (tracked === undefined) {
+											return actor
+										}
+										if (tracked.banned === true) {
+											return {
+												...actor,
+												banned: true,
+												banReason: tracked.banReason ?? actor.banReason,
+												banExpires: tracked.banExpires ?? actor.banExpires
+											}
+										}
+										if (tracked.banned === false) {
+											return {
+												...actor,
+												banned: false
+											}
+										}
+										return actor
+									})
+								)
+							)
+					})
+				})
+			).pipe(Layer.provide(sessionAuthLayer))
 			const curriculumDepsLayer = Layer.merge(
 				sharedCurriculumAdminStoreLayer,
-				sessionAuthLayer
+				effectiveSessionAuthLayer
 			)
 			const curriculumLayer = CurriculumRpcHandlersLive.pipe(
 				Layer.provide(curriculumDepsLayer)
 			)
-			const examAndProgressStoreLayer = makeInMemoryExamAndProgressLayer({
-				sharedExamsMap
-			})
-			const examAndProgressDepsLayer = Layer.merge(examAndProgressStoreLayer, sessionAuthLayer)
+			const examAndProgressStoreLayer =
+				databaseClientLayer !== undefined && persistence?.r2Bucket !== undefined
+					? makeDrizzleAndR2ExamAndProgressLayer(persistence.r2Bucket, {
+							sharedExamsMap
+						}).pipe(Layer.provide(databaseClientLayer))
+					: makeInMemoryExamAndProgressLayer({
+							sharedExamsMap
+						})
+			const examAndProgressDepsLayer = Layer.merge(
+				examAndProgressStoreLayer,
+				effectiveSessionAuthLayer
+			)
 			const examLayer = ExamRpcHandlersLive.pipe(Layer.provide(examAndProgressDepsLayer))
 			const progressLayer = ProgressRpcHandlersLive.pipe(Layer.provide(examAndProgressDepsLayer))
 			const communityDepsLayer = Layer.merge(
@@ -136,10 +181,13 @@ export const makeDefaultRpcHandlersLayer = (
 					sharedThreadsMap,
 					sharedAnalogiesMap
 				}),
-				sessionAuthLayer
+				effectiveSessionAuthLayer
 			)
 			const communityLayer = CommunityRpcHandlersLive.pipe(Layer.provide(communityDepsLayer))
-			const adminDepsLayer = Layer.merge(sharedCurriculumAdminStoreLayer, sessionAuthLayer)
+			const adminDepsLayer = Layer.merge(
+				sharedCurriculumAdminStoreLayer,
+				effectiveSessionAuthLayer
+			)
 			const adminLayer = AdminRpcHandlersLive.pipe(Layer.provide(adminDepsLayer))
 			const scheduleStoreLayer =
 				databaseClientLayer !== undefined
@@ -150,7 +198,10 @@ export const makeDefaultRpcHandlersLayer = (
 							return BackedScheduleStoreLive.pipe(Layer.provide(configuredScheduleRepoLayer))
 						})()
 					: makeInMemoryScheduleStoreLayer()
-			const scheduleDepsLayer = Layer.merge(scheduleStoreLayer, sessionAuthLayer)
+			const scheduleDepsLayer = Layer.merge(
+				scheduleStoreLayer,
+				effectiveSessionAuthLayer
+			)
 			const scheduleLayer = ScheduleRpcHandlersLive.pipe(Layer.provide(scheduleDepsLayer))
 
 			return Layer.mergeAll(
@@ -773,7 +824,17 @@ export const createAhademyEdgeFetchEffect = (options: AhademyEdgeRuntimeOptions)
 				)
 			}
 
-			const rpcResponse = yield* rpcRouterHttpEffect
+			const rpcResponse = yield* rpcRouterHttpEffect.pipe(
+				Effect.catchIf(
+					(error) => error.reason._tag === "RouteNotFound",
+					() =>
+						Effect.succeed(
+							HttpServerResponse.fromWeb(
+								jsonTextResponse(encodeAuthRouteErrorJson({ error: "Not found" }), 404)
+							)
+						)
+				)
+			)
 			return applyCorsToServerResponse(rpcResponse, matchedOrigin)
 		})
 	})
@@ -791,10 +852,10 @@ export interface AhademyWorkerEnv {
 	readonly FACEBOOK_CLIENT_SECRET?: string | undefined
 	readonly EMAIL_FROM?: string | undefined
 	readonly SMTP_HOST?: string | undefined
-	readonly SMTP_PORT?: number | undefined
+	readonly SMTP_PORT?: number | string | undefined
 	readonly SMTP_USER?: string | undefined
 	readonly SMTP_PASS?: string | undefined
-	readonly SMTP_SECURE?: boolean | undefined
+	readonly SMTP_SECURE?: boolean | string | undefined
 	readonly NODE_ENV?: "development" | "production" | "test" | undefined
 }
 
@@ -836,6 +897,37 @@ export const resolveWorkerOptionsFromEnv = (
 			? (source?.NODE_ENV ?? "production")
 			: (source?.NODE_ENV ?? DEFAULT_WORKER_AUTH_CONFIG.NODE_ENV)
 	assertProductionAuthSecret(nodeEnv, source?.BETTER_AUTH_SECRET)
+const parseOptionalWorkerPort = (raw: number | string | undefined): number | undefined => {
+	if (raw === undefined || String(raw).trim().length === 0) {
+		return undefined
+	}
+	const parsed = Number(raw)
+	return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined
+}
+
+const parseOptionalWorkerBoolean = (raw: boolean | string | undefined): boolean | undefined => {
+	if (raw === undefined) {
+		return undefined
+	}
+	const normalized = String(raw).trim().toLowerCase()
+	if (normalized === "true" || normalized === "1") {
+		return true
+	}
+	if (normalized === "false" || normalized === "0") {
+		return false
+	}
+	return undefined
+}
+
+const normalizeOptionalNonEmpty = (raw: string | undefined): string | undefined => {
+	if (raw === undefined) {
+		return undefined
+	}
+	const trimmed = raw.trim()
+	return trimmed.length > 0 ? trimmed : undefined
+}
+
+	const normalizedEmailFrom = normalizeOptionalNonEmpty(source?.EMAIL_FROM)
 	const authConfig: AuthConfig = {
 		BETTER_AUTH_URL: isNonEmptyString(source?.BETTER_AUTH_URL)
 			? source.BETTER_AUTH_URL
@@ -848,22 +940,22 @@ export const resolveWorkerOptionsFromEnv = (
 			? source.CORS_ORIGIN
 			: DEFAULT_WORKER_AUTH_CONFIG.CORS_ORIGIN,
 		NODE_ENV: nodeEnv,
-		WEB_ORIGIN: source?.WEB_ORIGIN,
-		GOOGLE_CLIENT_ID: source?.GOOGLE_CLIENT_ID,
-		GOOGLE_CLIENT_SECRET: source?.GOOGLE_CLIENT_SECRET,
-		FACEBOOK_CLIENT_ID: source?.FACEBOOK_CLIENT_ID,
-		FACEBOOK_CLIENT_SECRET: source?.FACEBOOK_CLIENT_SECRET,
-		EMAIL_FROM: source?.EMAIL_FROM
+		WEB_ORIGIN: normalizeOptionalNonEmpty(source?.WEB_ORIGIN),
+		GOOGLE_CLIENT_ID: normalizeOptionalNonEmpty(source?.GOOGLE_CLIENT_ID),
+		GOOGLE_CLIENT_SECRET: normalizeOptionalNonEmpty(source?.GOOGLE_CLIENT_SECRET),
+		FACEBOOK_CLIENT_ID: normalizeOptionalNonEmpty(source?.FACEBOOK_CLIENT_ID),
+		FACEBOOK_CLIENT_SECRET: normalizeOptionalNonEmpty(source?.FACEBOOK_CLIENT_SECRET),
+		EMAIL_FROM: normalizedEmailFrom
 	}
 
 	const mailConfig: MailTransportConfig = {
 		NODE_ENV: nodeEnv,
-		EMAIL_FROM: source?.EMAIL_FROM,
-		SMTP_HOST: source?.SMTP_HOST,
-		SMTP_PORT: source?.SMTP_PORT,
-		SMTP_USER: source?.SMTP_USER,
-		SMTP_PASS: source?.SMTP_PASS,
-		SMTP_SECURE: source?.SMTP_SECURE
+		EMAIL_FROM: normalizedEmailFrom,
+		SMTP_HOST: normalizeOptionalNonEmpty(source?.SMTP_HOST),
+		SMTP_PORT: parseOptionalWorkerPort(source?.SMTP_PORT),
+		SMTP_USER: normalizeOptionalNonEmpty(source?.SMTP_USER),
+		SMTP_PASS: normalizeOptionalNonEmpty(source?.SMTP_PASS),
+		SMTP_SECURE: parseOptionalWorkerBoolean(source?.SMTP_SECURE)
 	}
 
 	const rawDatabaseUrl = source?.DATABASE_URL

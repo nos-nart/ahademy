@@ -854,10 +854,20 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 					role: "admin",
 					banned: false
 				}
+				const bannedAdminActor: AuthUserActor = {
+					id: UserId.make("banned-admin-1"),
+					email: "banned-admin@ahademy.vn",
+					role: "admin",
+					banned: true,
+					banReason: "Quản trị viên tạm khóa"
+				}
 
 				const worker = makeAhademyWorkerHandler({
 					resolveSessionActor: (headers) => {
 						const cookie = headers.get("cookie") ?? ""
+						if (cookie.includes("session=banned-admin")) {
+							return Effect.succeed(Option.some(bannedAdminActor))
+						}
 						if (cookie.includes("session=admin")) {
 							return Effect.succeed(Option.some(adminActor))
 						}
@@ -897,6 +907,19 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 							expect(yield* Effect.promise(() => studentRes.text())).toContain(
 								"ForbiddenAdminError"
 							)
+							const bannedAdminRes = yield* Effect.promise(() =>
+								worker.fetch(
+									makeRpcRequest(
+										`banned-admin-${tag}`,
+										tag,
+										entry.payload,
+										"session=banned-admin"
+									)
+								)
+							)
+							expect(
+								yield* Effect.promise(() => bannedAdminRes.text())
+							).toContain("UserBannedError")
 						} else if (entry.access === "user") {
 							expect(guestText).toContain("UnauthorizedError")
 							const bannedRes = yield* Effect.promise(() =>
@@ -1028,6 +1051,25 @@ describe("Worker auth capability routes, dev mail preview, and fail-closed RPC a
 					expect(listText).not.toContain("Bài viết trước khi bị khóa")
 					expect(listText).toContain("Chủ đề của bạn cùng lớp")
 					expect(listText).not.toContain("Phản hồi của người sắp bị khóa.")
+
+					// Effective session ban propagation across non-Community RPCs immediately after BanUserAccount
+					const postBanExamRes = yield* Effect.promise(() =>
+						worker.fetch(
+							makeRpcRequest(
+								"post-ban-exam",
+								"StartExamAttempt",
+								{
+									userId: sampleUserId,
+									examId: sampleExamId,
+									startedAtEpochMs: 1_700_000_000_400
+								},
+								"session=student"
+							)
+						)
+					)
+					expect(yield* Effect.promise(() => postBanExamRes.text())).toContain(
+						"UserBannedError"
+					)
 				}).pipe(Effect.ensuring(Effect.promise(() => worker.dispose())))
 			})
 	)

@@ -178,7 +178,7 @@ describe("CommunityStore and CommunityRpcHandlersLive", () => {
 
 			const summaryAfterNeg = yield* store.submitLessonFeedback({
 				conceptId,
-				userId: student,
+				userId: UserId.makeUnsafe("student-feedback-2"),
 				isHelpful: false,
 				reason: "missing_example",
 				commentMarkdown: "Cần thêm ví dụ tìm m có tham số."
@@ -248,6 +248,131 @@ describe("CommunityStore and CommunityRpcHandlersLive", () => {
 
 				const negativeLimit = yield* store.getTopExplainersLeaderboard(-5)
 				expect(negativeLimit).toEqual([])
+			})
+	)
+
+	it.effect(
+		"excludes banned authors and hidden threads from leaderboard and castHelpfulVote, and reconciles concept_lesson votes with unhelpful feedback",
+		() =>
+			Effect.gen(function*() {
+				const bannedUser = UserId.makeUnsafe("user-banned-author")
+				const activeUser = UserId.makeUnsafe("user-active-author")
+				const voterUser = UserId.makeUnsafe("user-voter-2")
+				const visibleThreadId = ThreadId.makeUnsafe("thread-vis")
+				const hiddenThreadId = ThreadId.makeUnsafe("thread-hid")
+				const conceptId = ConceptId.makeUnsafe("chem-11-can-bang-hoa-hoc")
+
+				const layer = makeInMemoryCommunityStoreLayer({
+					users: [
+						{
+							id: bannedUser,
+							email: "banned@ahademy.vn",
+							role: "user",
+							banned: true,
+							banReason: "Spam"
+						}
+					],
+					threads: [
+						{
+							threadId: visibleThreadId,
+							authorId: activeUser,
+							category: "general",
+							title: "Chủ đề hiển thị",
+							bodyMarkdown: "Nội dung",
+							replyCount: 2,
+							isHidden: false,
+							createdAtEpochMs: 1_700_000_000_000
+						},
+						{
+							threadId: hiddenThreadId,
+							authorId: activeUser,
+							category: "general",
+							title: "Chủ đề đã ẩn",
+							bodyMarkdown: "Nội dung ẩn",
+							replyCount: 1,
+							isHidden: true,
+							createdAtEpochMs: 1_700_000_000_100
+						}
+					],
+					replies: [
+						{
+							replyId: ReplyId.makeUnsafe("reply-banned"),
+							threadId: visibleThreadId,
+							authorId: bannedUser,
+							analogyMarkdown: "Spam",
+							backwardHintMarkdown: "Spam",
+							helpfulCount: 10,
+							createdAtEpochMs: 1_700_000_000_200
+						},
+						{
+							replyId: ReplyId.makeUnsafe("reply-on-hidden"),
+							threadId: hiddenThreadId,
+							authorId: activeUser,
+							analogyMarkdown: "Trên bài ẩn",
+							backwardHintMarkdown: "Gợi ý",
+							helpfulCount: 5,
+							createdAtEpochMs: 1_700_000_000_300
+						}
+					],
+					analogies: [
+						{
+							analogyId: CommunityAnalogyId.makeUnsafe("analogy-banned"),
+							conceptId,
+							authorId: bannedUser,
+							title: "Ẩn dụ bị cấm",
+							bodyMarkdown: "Nội dung",
+							helpfulCount: 8,
+							status: "approved",
+							createdAtEpochMs: 1_700_000_000_400
+						}
+					]
+				})
+
+				const store = yield* CommunityStore.pipe(Effect.provide(layer))
+				const leaderboard = yield* store.getTopExplainersLeaderboard()
+				expect(leaderboard).toEqual([])
+
+				const voteBannedExit = yield* Effect.exit(
+					store.castHelpfulVote({
+						voterId: voterUser,
+						targetType: "thread_reply",
+						targetId: "reply-banned"
+					})
+				)
+				expect(voteBannedExit._tag).toBe("Failure")
+
+				const voteHiddenExit = yield* Effect.exit(
+					store.castHelpfulVote({
+						voterId: voterUser,
+						targetType: "thread_reply",
+						targetId: "reply-on-hidden"
+					})
+				)
+				expect(voteHiddenExit._tag).toBe("Failure")
+
+				const voteBannedAnalogyExit = yield* Effect.exit(
+					store.castHelpfulVote({
+						voterId: voterUser,
+						targetType: "community_analogy",
+						targetId: "analogy-banned"
+					})
+				)
+				expect(voteBannedAnalogyExit._tag).toBe("Failure")
+
+				// Cast helpful vote on concept_lesson, then toggle to unhelpful via submitLessonFeedback
+				yield* store.castHelpfulVote({
+					voterId: voterUser,
+					targetType: "concept_lesson",
+					targetId: conceptId
+				})
+				const afterUnhelpful = yield* store.submitLessonFeedback({
+					conceptId,
+					userId: voterUser,
+					isHelpful: false,
+					reason: "missing_example"
+				})
+				expect(afterUnhelpful.helpfulCount).toBe(0)
+				expect(afterUnhelpful.unhelpfulCount).toBe(1)
 			})
 	)
 })

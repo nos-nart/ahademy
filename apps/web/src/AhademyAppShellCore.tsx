@@ -72,7 +72,6 @@ import type {
 	StudyStudioTab,
 	StudyStudioWorkspace as StudyStudioWorkspaceComponent
 } from "./domains/curriculum/study-studio"
-import { savePublishedExamToStorage } from "./domains/exam/atoms"
 import type { AuthLoginScreen as AuthLoginScreenComponent } from "./domains/identity/AuthLoginScreen"
 import type { OnboardingStepperDialog as OnboardingStepperDialogComponent } from "./domains/identity/OnboardingWizardScreen"
 import {
@@ -115,6 +114,7 @@ import {
 	hydrateAuthenticatedSessionInAtoms,
 	hydrateAuthenticatedSessionOnceFromServer,
 	hydrateConceptCatalogFromRpc,
+	hydratedAdminGuardActorAtom,
 	isAsyncResultLoading,
 	loadStoredCustomConceptPacks,
 	markMistakeRepairedInAtoms,
@@ -126,6 +126,7 @@ import {
 	requestTeacherVerificationInAtoms,
 	reviewTeacherVerificationInAtoms,
 	saveLearningPreferencesInAtoms,
+	selectActiveExamInAtoms,
 	signInUserInAtoms,
 	signOutSessionWithServer,
 	studentProgressAtom,
@@ -242,6 +243,11 @@ export interface AhademyAppShellProps {
 	readonly initialTheme?: AhademyTheme | undefined
 	readonly defaultSidebarOpen?: boolean | undefined
 	readonly loginRedirectTarget?: string | undefined
+	readonly adminDeniedReason?:
+		| "unauthenticated"
+		| "forbidden_role"
+		| "banned"
+		| undefined
 	readonly adminGuardActor?: AdminGuardActor | undefined
 	readonly verifiedOnboardingAuth?: boolean | undefined
 	readonly atomRegistry?: AtomRegistry.AtomRegistry | undefined
@@ -498,6 +504,7 @@ function AhademyAppShellBody({
 	initialTheme,
 	defaultSidebarOpen = true,
 	loginRedirectTarget,
+	adminDeniedReason,
 	adminGuardActor,
 	verifiedOnboardingAuth = false,
 	onNavigateTab,
@@ -520,6 +527,11 @@ function AhademyAppShellBody({
 	readonly initialTheme?: AhademyTheme | undefined
 	readonly defaultSidebarOpen?: boolean | undefined
 	readonly loginRedirectTarget?: string | undefined
+	readonly adminDeniedReason?:
+		| "unauthenticated"
+		| "forbidden_role"
+		| "banned"
+		| undefined
 	readonly adminGuardActor?: AdminGuardActor | undefined
 	readonly verifiedOnboardingAuth?: boolean | undefined
 	readonly onNavigateTab?: ((tab: AhademyNavTab) => void) | undefined
@@ -682,10 +694,12 @@ function AhademyAppShellBody({
 		return undefined
 	}, [theme])
 
+	const hydratedAdminGuardActor = useAtomValue(hydratedAdminGuardActorAtom)
+	const resolvedAdminGuardActor = adminGuardActor ?? hydratedAdminGuardActor
 	const isGuestUser = isGuestAcademicProfile(activeProfile)
 	const isAdminActor =
-		adminGuardActor !== undefined
-			? evaluateAdminRouteGuard(adminGuardActor, locale).allowed
+		resolvedAdminGuardActor !== undefined
+			? evaluateAdminRouteGuard(resolvedAdminGuardActor, locale).allowed
 			: !isGuestUser && activeProfile.accountRole === "admin"
 	const primarySearchSubject = searchCriteria.subjects[0]
 	const searchStage = searchCriteria.stage
@@ -984,7 +998,7 @@ function AhademyAppShellBody({
 
 	if (activeTab === "admin") {
 		const effectiveAdminActor: AdminGuardActor | undefined =
-			adminGuardActor ??
+			resolvedAdminGuardActor ??
 			(!isGuestUser ? { role: activeProfile.accountRole } : undefined)
 		const guardDecision = evaluateAdminRouteGuard(effectiveAdminActor, locale)
 		if (!guardDecision.allowed) {
@@ -1130,8 +1144,7 @@ function AhademyAppShellBody({
 										isLoading={isAsyncResultLoading(examCatalogResult)}
 										onGoToExamBuilder={() => selectAdminSection("exams")}
 										onActivateExam={(chosenExam) => {
-											savePublishedExamToStorage(chosenExam)
-											publishExamToAtoms(registry, chosenExam)
+											selectActiveExamInAtoms(registry, chosenExam)
 											selectTab("exam")
 										}}
 										onEditExamInBuilder={(chosenExam) => {
@@ -1601,6 +1614,27 @@ function AhademyAppShellBody({
 					data-route-tab={activeTab}
 					className="w-full"
 				>
+					{adminDeniedReason !== undefined ? (
+						<div
+							role="alert"
+							data-slot="admin-denied-redirect-banner"
+							className={`${SHELL_CONTAINER_CLASS} pt-4`}
+						>
+							<div className="rounded border border-destructive-border/60 bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive">
+								{(() => {
+									const guardDecision = evaluateAdminRouteGuard(
+										adminDeniedReason === "unauthenticated"
+											? undefined
+											: adminDeniedReason === "banned"
+												? { role: "admin", banned: true }
+												: { role: "student" },
+										locale
+									)
+									return guardDecision.allowed ? null : guardDecision.message
+								})()}
+							</div>
+						</div>
+					) : null}
 					{(activeTab === "learn" || activeTab === "onboarding") &&
 						isHomeFeedView && (
 						<div>
@@ -1736,7 +1770,7 @@ function AhademyAppShellBody({
 
 							<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
 								<ConceptReader
-									resetKey={activeConcept.conceptId}
+									resetKey={`${activeConcept.conceptId}:${locale}:v${activeConcept.version}`}
 									pack={activeConcept}
 									relatedExams={[
 										...(publishedExam !== null ? [publishedExam] : []),
@@ -1748,8 +1782,7 @@ function AhademyAppShellBody({
 									)}
 									onOpenApplications={() => selectTab("applications")}
 									onOpenExamForQuestion={(chosenExam) => {
-										savePublishedExamToStorage(chosenExam)
-										publishExamToAtoms(registry, chosenExam)
+										selectActiveExamInAtoms(registry, chosenExam)
 										selectTab("exam")
 									}}
 									onOpenCommunityForConcept={() => {
@@ -1814,8 +1847,7 @@ function AhademyAppShellBody({
 								isLoading={isAsyncResultLoading(publishedExamResult)}
 								isGuest={isGuestUser}
 								onSelectStarterExam={(chosenExam) => {
-									savePublishedExamToStorage(chosenExam)
-									publishExamToAtoms(registry, chosenExam)
+									selectActiveExamInAtoms(registry, chosenExam)
 								}}
 								onOpenAdmin={
 									isAdminActor ? () => selectTab("admin") : undefined
@@ -2098,6 +2130,7 @@ export function AhademyAppShellCore({
 	initialTheme,
 	defaultSidebarOpen = true,
 	loginRedirectTarget,
+	adminDeniedReason,
 	adminGuardActor,
 	verifiedOnboardingAuth,
 	atomRegistry,
@@ -2129,6 +2162,7 @@ export function AhademyAppShellCore({
 			initialTheme={initialTheme}
 			defaultSidebarOpen={defaultSidebarOpen}
 			loginRedirectTarget={loginRedirectTarget}
+			adminDeniedReason={adminDeniedReason}
 			adminGuardActor={adminGuardActor}
 			verifiedOnboardingAuth={verifiedOnboardingAuth}
 			onNavigateTab={onNavigateTab}

@@ -253,6 +253,20 @@ function allocateNextNumericSuffix(
 	return maxNum + 1
 }
 
+function sanitizeTopicSlug(raw: string): string {
+	const cleaned = raw
+		.normalize("NFKD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/đ/g, "d")
+		.replace(/Đ/g, "d")
+		.toLowerCase()
+		.trim()
+		.replace(/[^a-z0-9-]+/g, "-")
+		.replace(/^-+|-+$/g, "")
+		.slice(0, 96)
+	return cleaned.length > 0 ? cleaned : "chuyen-de"
+}
+
 function sanitizeConceptSlugId(raw: string): ConceptId {
 	const cleaned = raw
 		.trim()
@@ -334,8 +348,18 @@ export function AdminLessonBuilder({
 	}
 
 	const savePackWithStatus = (nextStatus: ConceptPublicationStatus) => {
+		const sanitizedSlug = sanitizeTopicSlug(draftPack.topicSlug)
+		const existingPack = packs.find(
+			(item) => item.conceptId === draftPack.conceptId
+		)
+		const nextVersion =
+			existingPack !== undefined
+				? Math.max(existingPack.version, draftPack.version) + 1
+				: draftPack.version
 		const candidatePack: ConceptPack = {
 			...draftPack,
+			version: nextVersion,
+			topicSlug: sanitizedSlug,
 			status: nextStatus,
 			...(nextStatus === "published" ? { publishedAtMs: Date.now() } : {}),
 			updatedAtMs: Date.now()
@@ -468,8 +492,24 @@ export function AdminLessonBuilder({
 		const existingExercises = activeProblemType.practiceExercises ?? []
 		const exNum = existingExercises.length + 1
 		const exId = `${activeProblemType.typeId}-ex-${String(exNum)}-${String(Date.now()).slice(-3)}`
-		const numericAns = Number(draftExercise.answer.replaceAll(",", "."))
-		const validNumeric = Number.isFinite(numericAns) ? numericAns : 0
+		const trimmedAnswer = draftExercise.answer.trim()
+		const numericAns = Number(trimmedAnswer.replaceAll(",", "."))
+		if (
+			draftExercise.questionType === "short_response" &&
+			(trimmedAnswer.length === 0 || !Number.isFinite(numericAns))
+		) {
+			setStatusBanner({
+				kind: "error",
+				message: t.editor.examShortNumericInvalid
+			})
+			return
+		}
+		const safeCorrectIndex: 0 | 1 | 2 | 3 =
+			draftExercise.mcqCorrectIndex === 1 ||
+			draftExercise.mcqCorrectIndex === 2 ||
+			draftExercise.mcqCorrectIndex === 3
+				? draftExercise.mcqCorrectIndex
+				: 0
 		const cleanedMethod1Latex = stripOuterMathDelimiters(
 			draftExercise.method1Latex
 		)
@@ -486,10 +526,12 @@ export function AdminLessonBuilder({
 				steps: [
 					{
 						stepNumber: 1,
-						description: "Thực hiện phép tính theo Cách 1.",
+						description: "Step 1",
 						latexExpression:
 							cleanedMethod1Latex ||
-							`\\text{Đáp số} = ${String(validNumeric)}`
+							(draftExercise.questionType === "short_response"
+								? `x = ${String(numericAns)}`
+								: "x")
 					}
 				]
 			}
@@ -515,7 +557,13 @@ export function AdminLessonBuilder({
 			"Tính giá trị đại lượng cần tìm trong bài toán."
 		const explanationText =
 			draftExercise.explanation.trim() ||
-			`Đáp số đúng là $${String(validNumeric)}$.`
+			(draftExercise.questionType === "short_response"
+				? `$${String(numericAns)}$`
+				: draftExercise.questionType === "multiple_choice"
+					? t.editor.examOptionLabelFormat(
+							EXERCISE_OPTION_LETTERS[safeCorrectIndex] ?? "A"
+						)
+					: t.editor.lessonTfStatementsLabel)
 		const questionId = QuestionId.makeUnsafe(`q-${exId}`)
 
 		const question: PracticeExercise["question"] =
@@ -525,15 +573,16 @@ export function AdminLessonBuilder({
 						questionId,
 						promptMarkdown: promptText,
 						options: [
-							draftExercise.mcqOptions[0].trim() || `$${String(validNumeric)}$`,
+							draftExercise.mcqOptions[0].trim() ||
+								t.editor.examOptionLabelFormat("A"),
 							draftExercise.mcqOptions[1].trim() ||
-								`$${String(validNumeric + 1)}$`,
+								t.editor.examOptionLabelFormat("B"),
 							draftExercise.mcqOptions[2].trim() ||
-								`$${String(validNumeric + 2)}$`,
+								t.editor.examOptionLabelFormat("C"),
 							draftExercise.mcqOptions[3].trim() ||
-								`$${String(validNumeric + 3)}$`
+								t.editor.examOptionLabelFormat("D")
 						],
-						correctOptionIndex: draftExercise.mcqCorrectIndex,
+						correctOptionIndex: safeCorrectIndex,
 						explanationMarkdown: explanationText
 					}
 				: draftExercise.questionType === "true_false_cluster"
@@ -545,25 +594,25 @@ export function AdminLessonBuilder({
 								{
 									textMarkdown:
 										draftExercise.tfStatements[0].trim() ||
-										`a) Giá trị cần tìm bằng $${String(validNumeric)}$.`,
+										t.editor.examStatementLabelFormat("a"),
 									isTrue: draftExercise.tfTruthValues[0]
 								},
 								{
 									textMarkdown:
 										draftExercise.tfStatements[1].trim() ||
-										"b) Công thức áp dụng bảo toàn đại lượng cơ bản.",
+										t.editor.examStatementLabelFormat("b"),
 									isTrue: draftExercise.tfTruthValues[1]
 								},
 								{
 									textMarkdown:
 										draftExercise.tfStatements[2].trim() ||
-										`c) Giá trị gấp đôi kết quả là $${String(validNumeric * 3)}$.`,
+										t.editor.examStatementLabelFormat("c"),
 									isTrue: draftExercise.tfTruthValues[2]
 								},
 								{
 									textMarkdown:
 										draftExercise.tfStatements[3].trim() ||
-										"d) Kết quả không phụ thuộc vào đơn vị đo.",
+										t.editor.examStatementLabelFormat("d"),
 									isTrue: draftExercise.tfTruthValues[3]
 								}
 							],
@@ -573,7 +622,7 @@ export function AdminLessonBuilder({
 							_tag: "ShortResponseQuestion",
 							questionId,
 							promptMarkdown: promptText,
-							expectedNumericAnswer: validNumeric,
+							expectedNumericAnswer: numericAns,
 							tolerance: 0.05,
 							explanationMarkdown: explanationText
 						}
@@ -969,6 +1018,15 @@ export function AdminLessonBuilder({
 											topicSlug: e.currentTarget.value
 										})
 									}
+									onBlur={(e) => {
+										const cleanedSlug = sanitizeTopicSlug(e.currentTarget.value)
+										if (cleanedSlug !== draftPack.topicSlug) {
+											updateDraft({
+												...draftPack,
+												topicSlug: cleanedSlug
+											})
+										}
+									}}
 								/>
 							</div>
 						</div>
@@ -1736,18 +1794,20 @@ export function AdminLessonBuilder({
 									) : null}
 
 									<div className="grid gap-2 sm:grid-cols-2">
-										<Input
-											aria-label="Đáp số chuẩn (số)"
-											inputMode="decimal"
-											placeholder="Đáp số chuẩn (ví dụ: 64)"
-											value={draftExercise.answer}
-											onChange={(e) =>
-												setDraftExercise((prev) => ({
-													...prev,
-													answer: e.currentTarget.value
-												}))
-											}
-										/>
+										{draftExercise.questionType === "short_response" ? (
+											<Input
+												aria-label="Đáp số chuẩn (số)"
+												inputMode="decimal"
+												placeholder="Đáp số chuẩn (ví dụ: 64)"
+												value={draftExercise.answer}
+												onChange={(e) =>
+													setDraftExercise((prev) => ({
+														...prev,
+														answer: e.currentTarget.value
+													}))
+												}
+											/>
+										) : null}
 										<LazyStemMarkdownEditor
 											docId={`admin-exercise-expl-${draftPack.conceptId}`}
 											variant="inline"

@@ -159,13 +159,13 @@ export const makeInMemoryAdminStoreLayer = (
 						: undefined
 				const versionToDelete =
 					existingRow?.version ?? existingPackInMap?.version
-				if (seed.r2Reader !== undefined && versionToDelete !== undefined) {
-					yield* seed.r2Reader.deleteConceptPack(conceptId, versionToDelete)
-				}
 				const existedInIndex =
 					seed.indexRepo !== undefined
 						? yield* seed.indexRepo.deleteConceptIndexRow(conceptId)
 						: false
+				if (seed.r2Reader !== undefined && versionToDelete !== undefined) {
+					yield* seed.r2Reader.deleteConceptPack(conceptId, versionToDelete)
+				}
 				const existedInMap = packsById.delete(conceptId)
 				return {
 					conceptId,

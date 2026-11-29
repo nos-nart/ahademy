@@ -285,9 +285,16 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 		const validProd = resolveWorkerOptionsFromEnv({
 			BETTER_AUTH_URL: "https://api.ahademy.vn",
 			BETTER_AUTH_SECRET: "real-production-secret-at-least-32-characters",
-			CORS_ORIGIN: "https://ahademy.vn"
+			CORS_ORIGIN: "https://ahademy.vn",
+			EMAIL_FROM: "   ",
+			SMTP_PORT: "587",
+			SMTP_SECURE: "true"
 		})
 		expect(validProd.authConfig.NODE_ENV).toBe("production")
+		expect(validProd.authConfig.EMAIL_FROM).toBeUndefined()
+		expect(validProd.mailConfig.EMAIL_FROM).toBeUndefined()
+		expect(validProd.mailConfig.SMTP_PORT).toBe(587)
+		expect(validProd.mailConfig.SMTP_SECURE).toBe(true)
 	})
 
 	it.effect(
@@ -413,6 +420,18 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 						new Request("https://ahademy.example.workers.dev/\\evil.com/api/auth/providers")
 					)
 					expect(backslashAuthRes.status).toBe(404)
+
+					const unknownRouteRes = yield* runRequest(
+						new Request("https://ahademy.example.workers.dev/api/unknown", {
+							headers: {
+								Origin: "https://ahademy.example.workers.dev"
+							}
+						})
+					)
+					expect(unknownRouteRes.status).toBe(404)
+					expect(unknownRouteRes.headers.get("access-control-allow-origin")).toBe(
+						"https://ahademy.example.workers.dev"
+					)
 				})
 			)
 	)

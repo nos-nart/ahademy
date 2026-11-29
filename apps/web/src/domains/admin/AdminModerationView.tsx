@@ -14,6 +14,7 @@ import {
 	CardDescription,
 	CardHeader,
 	CardTitle,
+	Checkbox,
 	Empty,
 	Input,
 	Skeleton,
@@ -279,10 +280,11 @@ export function AdminModerationView({
 								</Button>
 							</div>
 							<label className="mt-1 inline-flex items-center gap-2 text-xs text-muted-foreground">
-								<input
-									type="checkbox"
+								<Checkbox
 									checked={hideContributions}
-									onChange={(e) => setHideContributions(e.target.checked)}
+									onCheckedChange={(checked) =>
+										setHideContributions(checked === true)
+									}
 								/>
 								<span>
 									Đồng thời ẩn toàn bộ câu hỏi và bình luận của tài khoản này

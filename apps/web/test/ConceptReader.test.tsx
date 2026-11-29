@@ -243,6 +243,14 @@ describe("ConceptReader SSR and multi-method problem-solving rendering", () => {
 		const pack = HIGH_SCHOOL_SEED_PACKS[0]!
 		const registry = AtomRegistry.make()
 		castCommunityHelpfulVoteInAtoms(registry, "concept_lesson", pack.conceptId)
+		const helpfulSnapshot = AsyncResult.getOrElse(
+			registry.get(communityStateAtom),
+			() => EMPTY_COMMUNITY_VIEW_DATA
+		)
+		expect(
+			getLessonHelpfulCountFromCommunity(helpfulSnapshot, pack.conceptId)
+		).toBe(1)
+
 		submitLessonFeedbackInAtoms(registry, {
 			conceptId: pack.conceptId,
 			isHelpful: false,
@@ -255,7 +263,7 @@ describe("ConceptReader SSR and multi-method problem-solving rendering", () => {
 		)
 		expect(
 			getLessonHelpfulCountFromCommunity(communitySnapshot, pack.conceptId)
-		).toBe(1)
+		).toBe(0)
 
 		const relatedExam: MockExam = {
 			examId: ExamId.makeUnsafe("exam-thpt-2025-ref"),

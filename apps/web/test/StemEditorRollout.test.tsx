@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import {
@@ -14,6 +15,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { AdminExamBuilder } from "../src/AdminExamBuilder"
+import { AdminLessonBuilder } from "../src/AdminLessonBuilder"
 import { AdminModerationView } from "../src/domains/admin/AdminModerationView"
 import { StemWhiteboard } from "../src/domains/curriculum/study-studio/StemWhiteboard"
 import { AhademyI18nProvider } from "../src/i18n"
@@ -127,6 +129,9 @@ describe("Unified STEM editor rollout across admin & student surfaces", () => {
 		expect(preview).not.toBeNull()
 		expect(preview?.querySelector("[data-math-inline]")).not.toBeNull()
 		expect(preview?.textContent).not.toContain("\\frac")
+		expect(
+			document.querySelector('[data-slot="checkbox"][role="checkbox"]')
+		).not.toBeNull()
 	})
 
 	it("supports math formula preview and foreignObject rendering in StemWhiteboard text labels", () => {
@@ -216,5 +221,52 @@ describe("Unified STEM editor rollout across admin & student surfaces", () => {
 		)
 		expect(ssrHtml.startsWith("<div ")).toBe(true)
 		expect(ssrHtml.match(/data-slot="ssr-editor-slot"/g)).toHaveLength(1)
+	})
+
+	it("sanitizes AdminLessonBuilder topicSlug on blur, bumps version on save, and validates short_response numeric answers", () => {
+		const seedPack = HIGH_SCHOOL_SEED_PACKS[0]!
+		const onSaveConceptPack = vi.fn()
+		const { container } = render(
+			<AhademyI18nProvider initialLocale="vi">
+				<AdminLessonBuilder
+					packs={[seedPack]}
+					onSaveConceptPack={onSaveConceptPack}
+					onDeleteConceptPack={() => {}}
+				/>
+			</AhademyI18nProvider>
+		)
+
+		const slugInput = container.querySelector<HTMLInputElement>("#admin-lesson-slug")!
+		fireEvent.change(slugInput, { target: { value: "Cân Bằng Hóa Học 11!!" } })
+		fireEvent.blur(slugInput)
+		expect(slugInput.value).toBe("can-bang-hoa-hoc-11")
+
+		const addExerciseBtn = container.querySelector<HTMLButtonElement>(
+			'[data-slot="admin-add-exercise-btn"]'
+		)
+		const exerciseTitleInput = container.querySelector<HTMLInputElement>(
+			'[aria-label="Tên bài tập tự luyện"]'
+		)
+		const numericAnswerInput = container.querySelector<HTMLInputElement>(
+			'[aria-label="Đáp số chuẩn (số)"]'
+		)
+		expect(numericAnswerInput).not.toBeNull()
+		if (exerciseTitleInput !== null && addExerciseBtn !== null && numericAnswerInput !== null) {
+			fireEvent.change(exerciseTitleInput, { target: { value: "Bài kiểm tra số" } })
+			fireEvent.change(numericAnswerInput, { target: { value: "abc" } })
+			fireEvent.click(addExerciseBtn)
+			expect(
+				container.querySelector('[data-slot="admin-lesson-status-banner"]')?.textContent ??
+					container.textContent
+			).toContain("số")
+		}
+
+		fireEvent.click(
+			container.querySelector<HTMLButtonElement>('[data-slot="admin-save-lesson-btn"]')!
+		)
+		expect(onSaveConceptPack).toHaveBeenCalledTimes(1)
+		const savedPack = onSaveConceptPack.mock.calls[0]?.[0]
+		expect(savedPack?.topicSlug).toBe("can-bang-hoa-hoc-11")
+		expect(savedPack?.version).toBe(seedPack.version + 1)
 	})
 })

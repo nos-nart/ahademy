@@ -1,22 +1,23 @@
 import {
 	CommunityAnalogyId,
-	type CommunityAnalogyRecord,
+	CommunityAnalogyRecord,
 	type ConceptId,
 	type HelpfulVoteTargetType,
 	type LessonFeedbackReason,
 	ReplyId,
 	recordCommunityXpActivity,
-	type TeacherVerificationRequestRecord,
+	TeacherVerificationRequestRecord,
 	type ThreadCategory,
 	ThreadId,
 	type ThreadReply,
-	type ThreadWithReplies,
-	type TopExplainerEntry,
+	ThreadWithReplies,
+	TopExplainerEntry,
 	UserId
 } from "@ahademy/domain"
 import { useAtomValue } from "@effect/atom-react"
+import { Schema } from "effect"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
-import { dispatchAhademyRpc } from "../../shared/rpc-client"
+import { callAhademyRpc, dispatchAhademyRpc } from "../../shared/rpc-client"
 import {
 	registerUserSessionResetHook,
 	storageServiceImplementation
@@ -77,54 +78,67 @@ export const EMPTY_COMMUNITY_VIEW_DATA: CommunityViewData = {
 	lessonFeedbackByConceptId: {}
 }
 
+const ModerationUserAccountEntrySchema = Schema.Struct({
+	userId: Schema.String,
+	displayName: Schema.String,
+	email: Schema.String,
+	isBanned: Schema.Boolean,
+	banReason: Schema.optional(Schema.String),
+	bannedAtIso: Schema.optional(Schema.String)
+})
+
+const LessonFeedbackEntrySchema = Schema.Struct({
+	helpfulCount: Schema.Number,
+	unhelpfulCount: Schema.Number,
+	userVote: Schema.optional(Schema.Literals(["helpful", "unhelpful"]))
+})
+
+const CommunityViewDataSchema = Schema.Struct({
+	threads: Schema.Array(ThreadWithReplies),
+	communityAnalogies: Schema.Array(CommunityAnalogyRecord),
+	topExplainers: Schema.Array(TopExplainerEntry),
+	moderationUsers: Schema.Array(ModerationUserAccountEntrySchema),
+	teacherVerificationRequests: Schema.optional(
+		Schema.Array(TeacherVerificationRequestRecord)
+	),
+	endorsedReplyIds: Schema.optional(Schema.Array(Schema.String)),
+	votedHelpfulKeys: Schema.optional(Schema.Array(Schema.String)),
+	lessonHelpfulCountsById: Schema.optional(
+		Schema.Record(Schema.String, Schema.Number)
+	),
+	lessonFeedbackByConceptId: Schema.optional(
+		Schema.Record(Schema.String, LessonFeedbackEntrySchema)
+	)
+})
+
+const decodeCommunityStateJson = Schema.decodeUnknownOption(
+	Schema.fromJsonString(CommunityViewDataSchema)
+)
+const encodeCommunityStateJson = Schema.encodeSync(
+	Schema.fromJsonString(CommunityViewDataSchema)
+)
+
 export function loadCommunityStateFromStorage(): CommunityViewData {
-	const raw = storageServiceImplementation.getItem(COMMUNITY_STATE_STORAGE_KEY)
-	if (raw === null || raw.trim() === "") {
-		return EMPTY_COMMUNITY_VIEW_DATA
-	}
 	try {
-		const parsed = JSON.parse(raw) as Partial<CommunityViewData>
-		if (
-			typeof parsed !== "object" ||
-			parsed === null ||
-			!Array.isArray(parsed.threads)
-		) {
+		const raw = storageServiceImplementation.getItem(COMMUNITY_STATE_STORAGE_KEY)
+		if (raw === null || raw.trim() === "") {
 			return EMPTY_COMMUNITY_VIEW_DATA
 		}
+		const decoded = decodeCommunityStateJson(raw)
+		if (decoded._tag === "None") {
+			return EMPTY_COMMUNITY_VIEW_DATA
+		}
+		const parsed = decoded.value
 		return {
 			threads: parsed.threads,
-			communityAnalogies: Array.isArray(parsed.communityAnalogies)
-				? parsed.communityAnalogies
-				: [],
-			topExplainers: Array.isArray(parsed.topExplainers)
-				? parsed.topExplainers
-				: [],
-			moderationUsers: Array.isArray(parsed.moderationUsers)
-				? parsed.moderationUsers
-				: [],
-			teacherVerificationRequests: Array.isArray(
-				parsed.teacherVerificationRequests
-			)
-				? parsed.teacherVerificationRequests
-				: [],
-			endorsedReplyIds: Array.isArray(parsed.endorsedReplyIds)
-				? parsed.endorsedReplyIds
-				: [],
-			votedHelpfulKeys: Array.isArray(parsed.votedHelpfulKeys)
-				? parsed.votedHelpfulKeys
-				: [],
-			lessonHelpfulCountsById:
-				parsed.lessonHelpfulCountsById !== undefined &&
-				typeof parsed.lessonHelpfulCountsById === "object" &&
-				parsed.lessonHelpfulCountsById !== null
-					? parsed.lessonHelpfulCountsById
-					: {},
-			lessonFeedbackByConceptId:
-				parsed.lessonFeedbackByConceptId !== undefined &&
-				typeof parsed.lessonFeedbackByConceptId === "object" &&
-				parsed.lessonFeedbackByConceptId !== null
-					? parsed.lessonFeedbackByConceptId
-					: {}
+			communityAnalogies: parsed.communityAnalogies,
+			topExplainers: parsed.topExplainers,
+			moderationUsers: parsed.moderationUsers,
+			teacherVerificationRequests: parsed.teacherVerificationRequests ?? [],
+			endorsedReplyIds: parsed.endorsedReplyIds ?? [],
+			votedHelpfulKeys: parsed.votedHelpfulKeys ?? [],
+			lessonHelpfulCountsById: parsed.lessonHelpfulCountsById ?? {},
+			lessonFeedbackByConceptId: parsed.lessonFeedbackByConceptId ?? {}
 		}
 	} catch {
 		return EMPTY_COMMUNITY_VIEW_DATA
@@ -134,7 +148,7 @@ export function loadCommunityStateFromStorage(): CommunityViewData {
 export function saveCommunityStateToStorage(state: CommunityViewData): void {
 	storageServiceImplementation.setItem(
 		COMMUNITY_STATE_STORAGE_KEY,
-		JSON.stringify(state)
+		encodeCommunityStateJson(state)
 	)
 }
 
@@ -170,9 +184,10 @@ export function createCommunityThreadInAtoms(
 	const authorId =
 		progressView.profile?.userId ?? UserId.makeUnsafe("guest-student")
 	const createdAtEpochMs = Date.now()
+	const tempThreadId = ThreadId.makeUnsafe(`thread-${createdAtEpochMs}`)
 	const newThread: ThreadWithReplies = {
 		thread: {
-			threadId: ThreadId.makeUnsafe(`thread-${createdAtEpochMs}`),
+			threadId: tempThreadId,
 			authorId,
 			category: input.category,
 			...(input.conceptId !== undefined ? { conceptId: input.conceptId } : {}),
@@ -184,13 +199,35 @@ export function createCommunityThreadInAtoms(
 		},
 		replies: []
 	}
-	dispatchAhademyRpc("CreateThread", {
+	void callAhademyRpc<ThreadWithReplies["thread"]>("CreateThread", {
 		authorId,
 		category: input.category,
 		...(input.conceptId !== undefined ? { conceptId: input.conceptId } : {}),
 		title: input.title,
 		bodyMarkdown: input.bodyMarkdown,
 		createdAtEpochMs
+	}).then((created) => {
+		if (created === null || created.threadId === tempThreadId) {
+			return
+		}
+		const latest = AsyncResult.getOrElse(
+			registry.get(communityStateAtom),
+			() => EMPTY_COMMUNITY_VIEW_DATA
+		)
+		persistCommunityState(registry, {
+			...latest,
+			threads: latest.threads.map((item) =>
+				item.thread.threadId === tempThreadId
+					? {
+							thread: { ...item.thread, threadId: created.threadId },
+							replies: item.replies.map((reply) => ({
+								...reply,
+								threadId: created.threadId
+							}))
+						}
+					: item
+			)
+		})
 	})
 	const nextState: CommunityViewData = {
 		...current,
@@ -235,12 +272,31 @@ export function replyToCommunityThreadInAtoms(
 		createdAtEpochMs
 	}
 
-	dispatchAhademyRpc("ReplyToThread", {
+	void callAhademyRpc<ThreadReply>("ReplyToThread", {
 		threadId: input.threadId,
 		authorId,
 		analogyMarkdown: input.analogyMarkdown,
 		backwardHintMarkdown: input.backwardHintMarkdown,
 		createdAtEpochMs
+	}).then((created) => {
+		if (created === null || created.replyId === replyId) {
+			return
+		}
+		const latest = AsyncResult.getOrElse(
+			registry.get(communityStateAtom),
+			() => EMPTY_COMMUNITY_VIEW_DATA
+		)
+		persistCommunityState(registry, {
+			...latest,
+			threads: latest.threads.map((item) => ({
+				...item,
+				replies: item.replies.map((reply) =>
+					reply.replyId === replyId
+						? { ...reply, replyId: created.replyId }
+						: reply
+				)
+			}))
+		})
 	})
 
 	const nextState: CommunityViewData = {
@@ -302,12 +358,28 @@ export function submitCommunityAnalogyInAtoms(
 		status: "approved",
 		createdAtEpochMs
 	}
-	dispatchAhademyRpc("SubmitCommunityAnalogy", {
+	void callAhademyRpc<CommunityAnalogyRecord>("SubmitCommunityAnalogy", {
 		conceptId: input.conceptId,
 		authorId,
 		title: cleanTitle,
 		bodyMarkdown: cleanBody,
 		createdAtEpochMs
+	}).then((created) => {
+		if (created === null || created.analogyId === record.analogyId) {
+			return
+		}
+		const latest = AsyncResult.getOrElse(
+			registry.get(communityStateAtom),
+			() => EMPTY_COMMUNITY_VIEW_DATA
+		)
+		persistCommunityState(registry, {
+			...latest,
+			communityAnalogies: latest.communityAnalogies.map((analogy) =>
+				analogy.analogyId === record.analogyId
+					? { ...analogy, analogyId: created.analogyId }
+					: analogy
+			)
+		})
 	})
 	const nextState: CommunityViewData = {
 		...current,
@@ -344,25 +416,33 @@ export function castCommunityHelpfulVoteInAtoms(
 	})
 
 	if (targetType === "thread_reply") {
+		let targetReplyAuthorId: UserId | undefined
 		const nextState: CommunityViewData = {
 			...current,
 			votedHelpfulKeys: [...existingVotes, voteKey],
 			threads: current.threads.map((item) => ({
 				...item,
-				replies: item.replies.map((reply) =>
-					reply.replyId === targetId
-						? { ...reply, helpfulCount: reply.helpfulCount + 1 }
-						: reply
-				)
+				replies: item.replies.map((reply) => {
+					if (reply.replyId === targetId) {
+						targetReplyAuthorId = reply.authorId
+						return { ...reply, helpfulCount: reply.helpfulCount + 1 }
+					}
+					return reply
+				})
 			}))
 		}
 		persistCommunityState(registry, nextState)
-		updateStudentLearningLoopAtom(registry, (loopState) =>
-			recordCommunityXpActivity(loopState, {
-				kind: "helpful_vote_received",
-				count: 1
-			})
-		)
+		if (
+			targetReplyAuthorId !== undefined &&
+			String(targetReplyAuthorId) === String(voterId)
+		) {
+			updateStudentLearningLoopAtom(registry, (loopState) =>
+				recordCommunityXpActivity(loopState, {
+					kind: "helpful_vote_received",
+					count: 1
+				})
+			)
+		}
 		return
 	}
 
@@ -380,22 +460,30 @@ export function castCommunityHelpfulVoteInAtoms(
 		return
 	}
 
+	let targetAnalogyAuthorId: UserId | undefined
 	const nextState: CommunityViewData = {
 		...current,
 		votedHelpfulKeys: [...existingVotes, voteKey],
-		communityAnalogies: current.communityAnalogies.map((analogy) =>
-			analogy.analogyId === targetId
-				? { ...analogy, helpfulCount: analogy.helpfulCount + 1 }
-				: analogy
-		)
+		communityAnalogies: current.communityAnalogies.map((analogy) => {
+			if (analogy.analogyId === targetId) {
+				targetAnalogyAuthorId = analogy.authorId
+				return { ...analogy, helpfulCount: analogy.helpfulCount + 1 }
+			}
+			return analogy
+		})
 	}
 	persistCommunityState(registry, nextState)
-	updateStudentLearningLoopAtom(registry, (loopState) =>
-		recordCommunityXpActivity(loopState, {
-			kind: "analogy_upvote_received",
-			count: 1
-		})
-	)
+	if (
+		targetAnalogyAuthorId !== undefined &&
+		String(targetAnalogyAuthorId) === String(voterId)
+	) {
+		updateStudentLearningLoopAtom(registry, (loopState) =>
+			recordCommunityXpActivity(loopState, {
+				kind: "analogy_upvote_received",
+				count: 1
+			})
+		)
+	}
 }
 
 export function getLessonHelpfulCountFromCommunity(
@@ -463,7 +551,8 @@ export function submitLessonFeedbackInAtoms(
 		userVote: undefined
 	}
 	const toggledFromHelpfulFeedback =
-		!input.isHelpful && prevFeedback.userVote === "helpful"
+		!input.isHelpful &&
+		(prevFeedback.userVote === "helpful" || hadHelpfulVote)
 	const toggledFromUnhelpfulFeedback =
 		input.isHelpful && prevFeedback.userVote === "unhelpful"
 	const repeatedUnhelpfulFeedback =
@@ -540,10 +629,24 @@ export function endorseCommunityReplyAsTeacherInAtoms(
 		endorsedReplyIds: [...existingEndorsed, replyId]
 	}
 	persistCommunityState(registry, nextState)
-	updateStudentLearningLoopAtom(registry, (loopState) =>
-		recordCommunityXpActivity(loopState, {
-			kind: "teacher_endorsement_received",
-			count: 1
-		})
+	const progressView = AsyncResult.getOrElse(
+		registry.get(studentProgressAtom),
+		() => loadStudentProgressFromStorage()
 	)
+	const activeUserId = progressView.profile?.userId
+	const targetReply = current.threads
+		.flatMap((item) => item.replies)
+		.find((reply) => reply.replyId === replyId)
+	if (
+		targetReply !== undefined &&
+		activeUserId !== undefined &&
+		String(targetReply.authorId) === String(activeUserId)
+	) {
+		updateStudentLearningLoopAtom(registry, (loopState) =>
+			recordCommunityXpActivity(loopState, {
+				kind: "teacher_endorsement_received",
+				count: 1
+			})
+		)
+	}
 }

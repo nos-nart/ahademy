@@ -6,12 +6,29 @@ import {
 	type MockExam,
 	MultipleChoiceAnswer,
 	QuestionId,
+	ReplyId,
+	StudioCustomFlashcard,
+	StudioQuizAttemptRecord,
 	ThreadId,
 	UserId
 } from "@ahademy/domain"
 import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import {
+	deleteStudioCustomFlashcardInAtoms,
+	recordStudioQuizAttemptInAtoms,
+	upsertStudioCustomFlashcardInAtoms
+} from "../src/domains/progress/atoms"
+import { banUserAccountInAtoms } from "../src/domains/admin/atoms"
+import {
+	COMMUNITY_STATE_STORAGE_KEY,
+	loadCommunityStateFromStorage,
+	submitLessonFeedbackInAtoms
+} from "../src/domains/community/atoms"
+import * as rpcClient from "../src/shared/rpc-client"
 import { storageServiceImplementation } from "../src/shared/storage-service-live"
+
+vi.mock("../src/shared/rpc-client", { spy: true })
 import {
 	castCommunityHelpfulVoteInAtoms,
 	communityStateAtom,
@@ -478,6 +495,174 @@ describe("Student Learning Loop Atoms & Persistence", () => {
 			expect(reloaded.profile?.avatarAccessoryId).toBe("logic-goggles")
 			expect(reloaded.profile?.pinnedBadgeId).toBe("badge-streak-7")
 		} finally {
+			getSpy.mockRestore()
+			setSpy.mockRestore()
+		}
+	})
+
+	it("skips studio flashcard and quiz RPC dispatch for guest profiles while syncing signed-in users", () => {
+		const dispatchSpy = vi
+			.spyOn(rpcClient, "dispatchAhademyRpc")
+			.mockImplementation(() => {})
+		try {
+			const registry = AtomRegistry.make()
+			registry.set(
+				studentProgressAtom,
+				AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA)
+			)
+			const guestId = UserId.makeUnsafe("guest")
+			const conceptId = ConceptId.makeUnsafe("chem-11-can-bang-hoa-hoc")
+
+			const guestCard = StudioCustomFlashcard.make({
+				cardId: "card-guest-1",
+				userId: guestId,
+				conceptId,
+				category: "formula",
+				frontMarkdown: "$K_c$",
+				backMarkdown: "Hằng số cân bằng",
+				createdAtEpochMs: 1_700_000_000_000
+			})
+			upsertStudioCustomFlashcardInAtoms(registry, guestCard)
+			deleteStudioCustomFlashcardInAtoms(registry, guestId, "card-guest-1")
+			recordStudioQuizAttemptInAtoms(
+				registry,
+				StudioQuizAttemptRecord.make({
+					attemptId: "quiz-guest-1",
+					userId: guestId,
+					conceptId,
+					score: 3,
+					totalQuestions: 4,
+					completedAtEpochMs: 1_700_000_010_000
+				})
+			)
+			expect(dispatchSpy).not.toHaveBeenCalled()
+
+			const signedProfile = signInUserInAtoms(registry, {
+				email: "signed@ahademy.vn",
+				displayName: "Signed Student"
+			})
+			const signedId = signedProfile.profile?.userId ?? guestId
+			upsertStudioCustomFlashcardInAtoms(
+				registry,
+				StudioCustomFlashcard.make({
+					...guestCard,
+					cardId: "card-signed-1",
+					userId: signedId
+				})
+			)
+			expect(dispatchSpy).toHaveBeenCalledTimes(1)
+			expect(dispatchSpy).toHaveBeenCalledWith(
+				"UpsertStudioCustomFlashcard",
+				expect.objectContaining({ userId: signedId, cardId: "card-signed-1" })
+			)
+		} finally {
+			dispatchSpy.mockRestore()
+		}
+	})
+
+	it("validates community storage with Schema, blocks peer vote self-XP inflation, syncs unhelpful feedback, and uses signed-in admin actor", () => {
+		const memStorage = new Map<string, string>([
+			[COMMUNITY_STATE_STORAGE_KEY, '{"threads":"corrupt"}']
+		])
+		const getSpy = vi
+			.spyOn(storageServiceImplementation, "getItem")
+			.mockImplementation((key) => memStorage.get(key) ?? null)
+		const setSpy = vi
+			.spyOn(storageServiceImplementation, "setItem")
+			.mockImplementation((key, value) => {
+				memStorage.set(key, value)
+			})
+		const dispatchSpy = vi
+			.spyOn(rpcClient, "dispatchAhademyRpc")
+			.mockImplementation(() => {})
+		try {
+			expect(loadCommunityStateFromStorage()).toEqual(EMPTY_COMMUNITY_VIEW_DATA)
+
+			const registry = AtomRegistry.make()
+			registry.set(
+				studentProgressAtom,
+				AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA)
+			)
+			signInUserInAtoms(registry, {
+				email: "admin-real@ahademy.vn",
+				displayName: "Admin Real"
+			})
+			registry.set(
+				communityStateAtom,
+				AsyncResult.success({
+					...EMPTY_COMMUNITY_VIEW_DATA,
+					threads: [
+						{
+							thread: {
+								threadId: ThreadId.makeUnsafe("t-peer-1"),
+								authorId: UserId.makeUnsafe("peer-author-1"),
+								category: "general",
+								title: "Peer Question",
+								bodyMarkdown: "Body",
+								replyCount: 1,
+								isHidden: false,
+								createdAtEpochMs: 1_700_000_000_000
+							},
+							replies: [
+								{
+									replyId: ReplyId.makeUnsafe("r-peer-1"),
+									threadId: ThreadId.makeUnsafe("t-peer-1"),
+									authorId: UserId.makeUnsafe("peer-author-2"),
+									analogyMarkdown: "Peer reply",
+									backwardHintMarkdown: "Hint",
+									helpfulCount: 0,
+									createdAtEpochMs: 1_700_000_000_100
+								}
+							]
+						}
+					]
+				})
+			)
+
+			// Voting and endorsing a peer's reply must not inflate active voter's XP
+			castCommunityHelpfulVoteInAtoms(registry, "thread_reply", "r-peer-1")
+			endorseCommunityReplyAsTeacherInAtoms(registry, "r-peer-1")
+			const progressAfterPeerVote = AsyncResult.getOrElse(
+				registry.get(studentProgressAtom),
+				() => EMPTY_PROGRESS_VIEW_DATA
+			)
+			expect(progressAfterPeerVote.xpCounters?.helpfulVotesReceived ?? 0).toBe(0)
+			expect(
+				progressAfterPeerVote.xpCounters?.teacherEndorsementsReceived ?? 0
+			).toBe(0)
+
+			// Cast helpful vote on concept_lesson, then toggle to unhelpful
+			const conceptId = ConceptId.makeUnsafe("chem-11-can-bang-hoa-hoc")
+			castCommunityHelpfulVoteInAtoms(registry, "concept_lesson", conceptId)
+			submitLessonFeedbackInAtoms(registry, {
+				conceptId,
+				isHelpful: false,
+				reason: "unclear_explanation"
+			})
+			const afterToggle = AsyncResult.getOrElse(
+				registry.get(communityStateAtom),
+				() => EMPTY_COMMUNITY_VIEW_DATA
+			)
+			expect(afterToggle.lessonHelpfulCountsById?.[conceptId]).toBe(0)
+			expect(
+				afterToggle.lessonFeedbackByConceptId?.[conceptId]?.unhelpfulCount
+			).toBe(1)
+
+			// Admin moderation action passes active signed-in admin actorUserId
+			banUserAccountInAtoms(registry, {
+				userId: "peer-author-2",
+				banReason: "Spam",
+				hideUserContributions: true
+			})
+			expect(dispatchSpy).toHaveBeenCalledWith(
+				"BanUserAccount",
+				expect.objectContaining({
+					actorUserId: UserId.makeUnsafe("user-admin-real-ahademy-vn"),
+					targetUserId: "peer-author-2"
+				})
+			)
+		} finally {
+			dispatchSpy.mockRestore()
 			getSpy.mockRestore()
 			setSpy.mockRestore()
 		}

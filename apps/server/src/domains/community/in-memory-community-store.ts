@@ -215,7 +215,16 @@ export const makeInMemoryCommunityStoreLayer = (
 				if (input.targetType === "thread_reply") {
 					const replyId = ReplyId.makeUnsafe(input.targetId)
 					const existingReply = repliesById.get(replyId)
-					if (!existingReply) {
+					const parentThread =
+						existingReply !== undefined
+							? threadsById.get(existingReply.threadId)
+							: undefined
+					if (
+						!existingReply ||
+						isAuthorBanned(existingReply.authorId) ||
+						parentThread === undefined ||
+						parentThread.isHidden
+					) {
 						return yield* new ThreadNotFoundError({
 							threadId: ThreadId.makeUnsafe(input.targetId)
 						})
@@ -248,7 +257,11 @@ export const makeInMemoryCommunityStoreLayer = (
 
 				const analogyId = CommunityAnalogyId.makeUnsafe(input.targetId)
 				const existingAnalogy = analogiesById.get(analogyId)
-				if (!existingAnalogy || existingAnalogy.status !== "approved") {
+				if (
+					!existingAnalogy ||
+					existingAnalogy.status !== "approved" ||
+					isAuthorBanned(existingAnalogy.authorId)
+				) {
 					return yield* new CommunityAnalogyNotFoundError({ analogyId })
 				}
 				const updatedCount = existingAnalogy.helpfulCount + 1
@@ -292,13 +305,23 @@ export const makeInMemoryCommunityStoreLayer = (
 					}
 
 					for (const reply of repliesById.values()) {
+						if (isAuthorBanned(reply.authorId)) {
+							continue
+						}
+						const parentThread = threadsById.get(reply.threadId)
+						if (parentThread === undefined || parentThread.isHidden) {
+							continue
+						}
 						const stats = ensureStats(reply.authorId)
 						stats.replyCount += 1
 						stats.totalHelpfulVotes += reply.helpfulCount
 					}
 
 					for (const analogy of analogiesById.values()) {
-						if (analogy.status === "approved") {
+						if (
+							analogy.status === "approved" &&
+							!isAuthorBanned(analogy.authorId)
+						) {
 							const stats = ensureStats(analogy.authorId)
 							stats.approvedAnalogyCount += 1
 							stats.totalHelpfulVotes += analogy.helpfulCount
@@ -355,7 +378,11 @@ export const makeInMemoryCommunityStoreLayer = (
 					if (input.isHelpful && !voteCompositeKeys.has(lessonVoteKey)) {
 						lessonHelpfulCounts.set(input.conceptId, prevHelpfulCount + 1)
 						voteCompositeKeys.add(lessonVoteKey)
-					} else if (!input.isHelpful && priorForUser?.isHelpful === true) {
+					} else if (
+						!input.isHelpful &&
+						(priorForUser?.isHelpful === true ||
+							voteCompositeKeys.has(lessonVoteKey))
+					) {
 						lessonHelpfulCounts.set(
 							input.conceptId,
 							Math.max(0, prevHelpfulCount - 1)
