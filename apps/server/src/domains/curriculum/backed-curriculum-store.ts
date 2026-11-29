@@ -186,21 +186,27 @@ const makeBackedCurriculumStoreService = (options: {
 				rows,
 				(row) =>
 					Effect.gen(function*() {
-						const titleMatch = normalizeConceptSearchToken(row.title).includes(
-							normalized
+						const indexedHaystack = normalizeConceptSearchToken(
+							[
+								row.title,
+								row.topicSlug,
+								row.subject,
+								row.gradeOrTrack,
+								row.phenomenonQuestion ?? "",
+								row.realWorldMarkdown ?? "",
+								row.analogyTitle ?? "",
+								row.analogyMarkdown ?? "",
+								row.articleMarkdown ?? ""
+							].join(" ")
 						)
-						const dbPhenomenonMatch =
-							row.phenomenonQuestion !== undefined &&
-							normalizeConceptSearchToken(row.phenomenonQuestion).includes(
-								normalized
-							)
-						const dbArticleMatch =
-							row.articleMarkdown !== undefined &&
-							normalizeConceptSearchToken(row.articleMarkdown).includes(
-								normalized
-							)
-						if (titleMatch || dbPhenomenonMatch || dbArticleMatch) {
+						if (indexedHaystack.includes(normalized)) {
 							return Option.some(toConceptSummary(row))
+						}
+						if (
+							row.phenomenonQuestion !== undefined &&
+							row.phenomenonQuestion.trim().length > 0
+						) {
+							return Option.none()
 						}
 						const packOpt = yield* readPackWithFallback(row).pipe(Effect.option)
 						if (

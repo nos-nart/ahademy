@@ -2,12 +2,14 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect, Exit } from "effect"
 import {
 	BackwardNodeId,
+	collectConceptPackMarkdownFields,
 	ConceptId,
 	ConceptPack,
 	inferEducationStageFromGradeLabel,
 	QuestionId,
 	resolveExerciseCounterfactualTwist,
-	validateBackwardTree
+	validateBackwardTree,
+	validateConceptPackDeep
 } from "../src/index"
 
 describe("Curriculum domain schemas and BackwardTree validation", () => {
@@ -269,4 +271,109 @@ describe("Curriculum domain schemas and BackwardTree validation", () => {
 		const twistEn = resolveExerciseCounterfactualTwist(ex, undefined, "en")
 		expect(twistVi.correctOptionIndex).toBe(twistEn.correctOptionIndex)
 	})
+
+	it.effect("collects recognitionSignals markdown and validates InteractiveLabBlock invariants in validateConceptPackDeep", () =>
+		Effect.gen(function*() {
+			const basePack = ConceptPack.makeUnsafe({
+				conceptId: ConceptId.makeUnsafe("phys-10-lab-check"),
+				version: 1,
+				stage: "high_school",
+				gradeOrTrack: "grade_10",
+				subject: "physics",
+				topicSlug: "dong-luc-hoc",
+				title: "Kiểm tra lab tương tác",
+				realWorldHook: {
+					phenomenonQuestion: "Vì sao?",
+					explanationMarkdown: "Giải thích."
+				},
+				analogyBlock: {
+					title: "Ví dụ",
+					bodyMarkdown: "Nội dung."
+				},
+				backwardTree: {
+					goalNodeId: BackwardNodeId.makeUnsafe("goal-1"),
+					nodes: [
+						{
+							_tag: "GoalNode",
+							nodeId: BackwardNodeId.makeUnsafe("goal-1"),
+							targetSymbol: "F",
+							promptQuestion: "Find F?",
+							correctRuleNodeId: BackwardNodeId.makeUnsafe("rule-1"),
+							distractorRuleNodeIds: []
+						},
+						{
+							_tag: "FormulaOrRuleNode",
+							nodeId: BackwardNodeId.makeUnsafe("rule-1"),
+							formulaLatex: "F = m a",
+							explanation: "Newton 2",
+							requiredNodeIds: [BackwardNodeId.makeUnsafe("given-1")],
+							distractorHint: undefined
+						},
+						{
+							_tag: "GivenFactNode",
+							nodeId: BackwardNodeId.makeUnsafe("given-1"),
+							factLabel: "m = 2 kg",
+							valueText: "2 kg"
+						}
+					]
+				},
+				forwardExecution: {
+					steps: [{ stepNumber: 1, description: "Step 1", latexExpression: "F=2a" }],
+					finalAnswerText: "2a"
+				},
+				problemTypes: [
+					{
+						typeId: "pt-1",
+						title: "Dạng 1",
+						recognitionSignals: "SIGNAL_TOKEN_CHECK",
+						problemStatementMarkdown: "Tính F.",
+						methods: []
+					}
+				],
+				interactiveLab: {
+					_tag: "BalanceScaleManipulative",
+					title: "Broken step",
+					instructionMarkdown: "Add",
+					prediction: {
+						questionMarkdown: "How much?",
+						options: ["1", "2", "3"],
+						correctOptionIndex: 0,
+						explanationMarkdown: "1"
+					},
+					leftPanLabel: "Left",
+					rightPanLabel: "Right",
+					initialRightWeight: 0,
+					targetRightWeight: 1,
+					stepWeight: 0,
+					unitLabel: "kg",
+					deductionTakeawayMarkdown: "Done"
+				}
+			})
+
+			expect(collectConceptPackMarkdownFields(basePack)).toContain("SIGNAL_TOKEN_CHECK")
+			const brokenExit = yield* Effect.exit(validateConceptPackDeep(basePack))
+			expect(Exit.isFailure(brokenExit)).toBe(true)
+
+			const validExit = yield* Effect.exit(
+				validateConceptPackDeep({
+					...basePack,
+					interactiveLab: {
+						_tag: "LogicTileSorterManipulative",
+						title: "Valid Sorter",
+						instructionMarkdown: "Sort",
+						prediction: {
+							questionMarkdown: "Where?",
+							options: ["A", "B", "C"],
+							correctOptionIndex: 0,
+							explanationMarkdown: "A"
+						},
+						buckets: [{ bucketId: "b1", label: "Bucket 1" }],
+						tiles: [{ tileId: "t1", label: "Tile 1", correctBucketId: "b1" }],
+						deductionTakeawayMarkdown: "Sorted"
+					}
+				})
+			)
+			expect(Exit.isSuccess(validExit)).toBe(true)
+		})
+	)
 })

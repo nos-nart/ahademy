@@ -97,6 +97,9 @@ const ApplicationReactionsMapSchema = Schema.Record(
 const decodeStoredReactionsMapJson = Schema.decodeUnknownOption(
 	Schema.fromJsonString(ApplicationReactionsMapSchema)
 )
+const encodeStoredReactionsMapJson = Schema.encodeSync(
+	Schema.fromJsonString(ApplicationReactionsMapSchema)
+)
 
 const applicationReactionsAtom = Atom.make<
 	Record<string, ApplicationArticleReactionState> | null
@@ -251,7 +254,7 @@ function saveStoredReactionsMap(
 	try {
 		storageServiceImplementation.setItem(
 			APPLICATION_REACTIONS_STORAGE_KEY,
-			JSON.stringify(map)
+			encodeStoredReactionsMapJson(map)
 		)
 	} catch {
 		return

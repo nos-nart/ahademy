@@ -189,6 +189,24 @@ describe("BackwardStepperMachine", () => {
 			expect(resetStep?.after.value.pendingTargetIds).toEqual([
 				BackwardNodeId.makeUnsafe("goal-root")
 			])
+
+			const enHintTrace = yield* MachineTest.run(BackwardStepperMachine, {
+				input: multiHopTree,
+				events: [
+					{ _tag: "StartStepping" },
+					{
+						_tag: "SelectCandidateRule",
+						ruleNodeId: BackwardNodeId.makeUnsafe("rule-sub-a"),
+						locale: "en"
+					}
+				]
+			})
+			expect(enHintTrace.steps[1]?.after.value).toBeDefined()
+			const hintStepState = enHintTrace.steps[1]?.after.state
+			expect(hintStepState?.path).toBe("RevealingHint")
+			if (hintStepState?.path === "RevealingHint") {
+				expect(hintStepState.value.hintMessage).toContain("does not directly solve")
+			}
 		})
 	)
 })

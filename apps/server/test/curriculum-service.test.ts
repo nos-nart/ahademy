@@ -1,11 +1,19 @@
 import { describe, expect, it } from "@effect/vitest"
 import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
-import { ConceptId } from "@ahademy/domain"
-import { Effect, Exit } from "effect"
+import {
+	CurriculumIndexRepository,
+	makeInMemoryCurriculumIndexRepository,
+	r2KeyForConceptPack
+} from "@ahademy/database"
+import { ConceptId, ConceptNotFoundError, ExamNotFoundError } from "@ahademy/domain"
+import { Effect, Exit, Layer } from "effect"
 import {
 	CurriculumStore,
+	makeBackedCurriculumStoreLiveLayer,
 	makeInMemoryCurriculumStoreLayer,
-	makeSeedCurriculumStoreLayer
+	makeSeedCurriculumStoreLayer,
+	type R2ContentPackReader,
+	R2PackStorage
 } from "../src/index"
 
 describe("CurriculumStore service and RPC backing store", () => {
@@ -90,6 +98,53 @@ describe("CurriculumStore service and RPC backing store", () => {
 				includeUnpublished: true
 			})
 			expect(adminDraft.conceptId).toBe(draftId)
+		})
+	)
+
+	it.effect("searches indexed metadata columns without triggering N+1 R2 reads on non-matching concepts", () =>
+		Effect.gen(function*() {
+			const basePack = HIGH_SCHOOL_SEED_PACKS[0]!
+			const indexRepo = makeInMemoryCurriculumIndexRepository()
+			yield* indexRepo.upsertConceptIndexRow({
+				conceptId: basePack.conceptId,
+				stage: basePack.stage,
+				gradeOrTrack: basePack.gradeOrTrack,
+				subject: basePack.subject,
+				topicSlug: "can-bang-nhiet",
+				title: "Bài học thử",
+				phenomenonQuestion: "Câu hỏi thực tế đã lập chỉ mục",
+				analogyTitle: "Hình ảnh ẩn dụ độc đáo",
+				status: "published",
+				r2Key: r2KeyForConceptPack(basePack.conceptId, basePack.version),
+				version: basePack.version
+			})
+			let r2ReadCalls = 0
+			const r2Reader: R2ContentPackReader = {
+				readConceptPack: () => {
+					r2ReadCalls += 1
+					return Effect.fail(new ConceptNotFoundError({ conceptId: basePack.conceptId }))
+				},
+				writeConceptPack: () => Effect.succeed(""),
+				deleteConceptPack: () => Effect.void,
+				readExamPack: (examId) => Effect.fail(new ExamNotFoundError({ examId })),
+				writeExamPack: () => Effect.succeed(""),
+				deleteExamPack: () => Effect.void
+			}
+			const backedLayer = makeBackedCurriculumStoreLiveLayer().pipe(
+				Layer.provide(
+					Layer.merge(
+						Layer.succeed(CurriculumIndexRepository, indexRepo),
+						Layer.succeed(R2PackStorage, r2Reader)
+					)
+				)
+			)
+			const backed = yield* CurriculumStore.pipe(Effect.provide(backedLayer))
+
+			const analogyMatches = yield* backed.searchConcepts("ẩn dụ độc đáo")
+			expect(analogyMatches).toHaveLength(1)
+			const noMatches = yield* backed.searchConcepts("truy vấn không khớp gì")
+			expect(noMatches).toHaveLength(0)
+			expect(r2ReadCalls).toBe(0)
 		})
 	)
 })

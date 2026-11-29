@@ -351,7 +351,7 @@ export const MultipleChoiceQuestion = Schema.Struct({
 		Schema.NonEmptyString
 	]),
 	correctOptionIndex: Schema.Literals([0, 1, 2, 3]),
-	explanationMarkdown: Schema.NonEmptyString,
+	explanationMarkdown: Schema.String,
 	...QuestionProvenanceFields
 })
 export type MultipleChoiceQuestion = typeof MultipleChoiceQuestion.Type
@@ -366,7 +366,7 @@ export const TrueFalseClusterQuestion = Schema.Struct({
 		TrueFalseStatement,
 		TrueFalseStatement
 	]),
-	explanationMarkdown: Schema.NonEmptyString,
+	explanationMarkdown: Schema.String,
 	...QuestionProvenanceFields
 })
 export type TrueFalseClusterQuestion = typeof TrueFalseClusterQuestion.Type
@@ -379,7 +379,7 @@ export const ShortResponseQuestion = Schema.Struct({
 	tolerance: Schema.Number,
 	unitLabel: Schema.optional(Schema.String),
 	maxPoints: Schema.optional(Schema.Number),
-	explanationMarkdown: Schema.NonEmptyString,
+	explanationMarkdown: Schema.String,
 	...QuestionProvenanceFields
 })
 export type ShortResponseQuestion = typeof ShortResponseQuestion.Type
@@ -736,6 +736,9 @@ export function collectConceptPackMarkdownFields(
 	}
 	for (const pt of pack.problemTypes ?? []) {
 		fields.push(pt.problemStatementMarkdown)
+		if (pt.recognitionSignals.length > 0) {
+			fields.push(pt.recognitionSignals)
+		}
 		if (pt.casioGuideMarkdown !== undefined) {
 			fields.push(pt.casioGuideMarkdown)
 		}
@@ -776,11 +779,112 @@ export function collectConceptPackMarkdownFields(
 	return fields
 }
 
+const validateInteractiveLab = (
+	lab: InteractiveLabBlock
+): Effect.Effect<void, InvalidBackwardGraphError> =>
+	InteractiveLabBlock.match(lab, {
+		BarModelManipulative: (bar) => {
+			if (bar.segments.length === 0) {
+				return Effect.fail(
+					new InvalidBackwardGraphError({
+						reason: "BarModelManipulative must define at least one segment"
+					})
+				)
+			}
+			if (!Number.isFinite(bar.totalValue) || bar.totalValue <= 0) {
+				return Effect.fail(
+					new InvalidBackwardGraphError({
+						reason: "BarModelManipulative totalValue must be greater than 0"
+					})
+				)
+			}
+			for (const seg of bar.segments) {
+				if (seg.targetPartsCount < 1 || seg.initialPartsCount < 0) {
+					return Effect.fail(
+						new InvalidBackwardGraphError({
+							reason: `BarModelSegment ${seg.segmentId} must have targetPartsCount >= 1 and initialPartsCount >= 0`
+						})
+					)
+				}
+			}
+			return Effect.void
+		},
+		BalanceScaleManipulative: (scale) => {
+			if (!Number.isFinite(scale.stepWeight) || scale.stepWeight <= 0) {
+				return Effect.fail(
+					new InvalidBackwardGraphError({
+						reason: "BalanceScaleManipulative stepWeight must be positive"
+					})
+				)
+			}
+			if (!Number.isFinite(scale.targetRightWeight) || scale.targetRightWeight < 0) {
+				return Effect.fail(
+					new InvalidBackwardGraphError({
+						reason: "BalanceScaleManipulative targetRightWeight must be non-negative"
+					})
+				)
+			}
+			return Effect.void
+		},
+		ParameterSandboxManipulative: (sandbox) => {
+			if (!Number.isFinite(sandbox.stepValue) || sandbox.stepValue <= 0) {
+				return Effect.fail(
+					new InvalidBackwardGraphError({
+						reason: "ParameterSandboxManipulative stepValue must be positive"
+					})
+				)
+			}
+			if (sandbox.minValue >= sandbox.maxValue) {
+				return Effect.fail(
+					new InvalidBackwardGraphError({
+						reason: "ParameterSandboxManipulative minValue must be less than maxValue"
+					})
+				)
+			}
+			if (
+				sandbox.targetValue < sandbox.minValue ||
+				sandbox.targetValue > sandbox.maxValue ||
+				sandbox.initialValue < sandbox.minValue ||
+				sandbox.initialValue > sandbox.maxValue
+			) {
+				return Effect.fail(
+					new InvalidBackwardGraphError({
+						reason: "ParameterSandboxManipulative targetValue and initialValue must fall within [minValue, maxValue]"
+					})
+				)
+			}
+			return Effect.void
+		},
+		LogicTileSorterManipulative: (sorter) => {
+			if (sorter.buckets.length === 0 || sorter.tiles.length === 0) {
+				return Effect.fail(
+					new InvalidBackwardGraphError({
+						reason: "LogicTileSorterManipulative must define non-empty buckets and tiles"
+					})
+				)
+			}
+			const bucketIds = new Set(sorter.buckets.map((bucket) => bucket.bucketId))
+			for (const tile of sorter.tiles) {
+				if (!bucketIds.has(tile.correctBucketId)) {
+					return Effect.fail(
+						new InvalidBackwardGraphError({
+							reason: `LogicTileItem ${tile.tileId} references unknown correctBucketId ${tile.correctBucketId}`
+						})
+					)
+				}
+			}
+			return Effect.void
+		}
+	})
+
 export const validateConceptPackDeep = (
 	pack: ConceptPack
 ): Effect.Effect<ConceptPack, InvalidBackwardGraphError | InvalidStemBlockError> =>
 	Effect.gen(function*() {
 		yield* validateBackwardTree(pack.backwardTree)
+		if (pack.interactiveLab !== undefined) {
+			yield* validateInteractiveLab(pack.interactiveLab)
+		}
 		for (const pt of pack.problemTypes ?? []) {
 			for (const method of pt.methods) {
 				yield* validateBackwardTree(method.backwardTree)

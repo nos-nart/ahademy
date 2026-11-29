@@ -147,4 +147,22 @@ describe("R2ContentPackReader", () => {
 				expect(roundTripExam.examId).toBe(sampleExam.examId)
 			})
 	)
+
+	it.effect(
+		"dies explicitly if writeConceptPack or deleteConceptPack is called on a read-only bucket",
+		() =>
+			Effect.gen(function*() {
+				const readOnlyBucket = {
+					get: async () => null
+				}
+				const reader = makeR2ContentPackReader(readOnlyBucket)
+				const pack = HIGH_SCHOOL_SEED_PACKS[0]!
+				const writeExit = yield* Effect.exit(reader.writeConceptPack(pack))
+				expect(writeExit._tag).toBe("Failure")
+				const delExit = yield* Effect.exit(
+					reader.deleteConceptPack(pack.conceptId, pack.version)
+				)
+				expect(delExit._tag).toBe("Failure")
+			})
+	)
 })

@@ -30,7 +30,8 @@ export const BackwardStepperRoot = Machine.state({
 export const BackwardStepperEvents = Machine.events({
 	StartStepping: {},
 	SelectCandidateRule: {
-		ruleNodeId: BackwardNodeId
+		ruleNodeId: BackwardNodeId,
+		locale: Schema.optional(Schema.Literals(["vi", "en"]))
 	},
 	DismissHint: {},
 	FlipToForward: {},
@@ -150,7 +151,8 @@ export const BackwardStepperMachine = Machine.make({
 							root.resolvedNodeIds,
 							root.pendingTargetIds,
 							state.activeTargetId,
-							event.ruleNodeId
+							event.ruleNodeId,
+							event.locale
 						)
 						if (outcome.kind === "wrong") {
 							return select.wrong({

@@ -185,7 +185,7 @@ export const examsIndex = pgTable(
 export const examQuestionsIndex = pgTable(
 	"exam_questions_index",
 	{
-		questionId: text("question_id").primaryKey(),
+		questionId: text("question_id").notNull(),
 		examId: text("exam_id")
 			.notNull()
 			.references(() => examsIndex.examId, { onDelete: "cascade" }),
@@ -198,6 +198,7 @@ export const examQuestionsIndex = pgTable(
 		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 	},
 	(table) => [
+		primaryKey({ columns: [table.examId, table.questionId] }),
 		index("exam_questions_index_concept_idx").on(table.conceptId),
 		index("exam_questions_index_exam_idx").on(table.examId)
 	]

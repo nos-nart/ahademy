@@ -93,11 +93,17 @@ export interface CurriculumIndexRepositoryService {
 	readonly listExamIndexRows: (
 		filter?: CurriculumIndexFilter | undefined
 	) => Effect.Effect<ReadonlyArray<ExamIndexRow>>
+	readonly getExamIndexRow: (
+		examId: ExamId
+	) => Effect.Effect<ExamIndexRow | undefined>
 	readonly upsertExamIndexRow: (
 		row: Omit<ExamIndexRow, "updatedAt"> & {
 			readonly updatedAt?: Date | undefined
 		}
 	) => Effect.Effect<ExamIndexRow>
+	readonly deleteExamIndexRow: (
+		examId: ExamId
+	) => Effect.Effect<boolean>
 	readonly syncExamQuestionsForExam: (
 		examId: ExamId,
 		questions: ReadonlyArray<Omit<ExamQuestionIndexRow, "createdAt">>
@@ -173,6 +179,9 @@ export const buildConceptIndexWhereClause = (
 	filter?: CurriculumIndexFilter | undefined
 ): SQL | undefined => {
 	const conditions: Array<SQL> = []
+	if (filter?.includeUnpublished !== true) {
+		conditions.push(eq(conceptsIndex.status, "published"))
+	}
 	if (filter?.stage !== undefined) {
 		conditions.push(eq(conceptsIndex.stage, filter.stage))
 	}
@@ -390,6 +399,31 @@ export const makeDrizzleCurriculumIndexRepository = (
 				)
 				.filter((row) => matchesFilter(row, filter))
 		}),
+		getExamIndexRow: Effect.fn("CurriculumIndexRepository.getExamIndexRow")(
+			function*(examId) {
+				const rows = yield* db
+					.select()
+					.from(examsIndex)
+					.where(eq(examsIndex.examId, examId))
+					.pipe(Effect.orDie)
+				const r = rows[0]
+				if (r === undefined) {
+					return undefined
+				}
+				return {
+					examId: ExamId.makeUnsafe(r.examId),
+					stage: r.stage as EducationStage,
+					gradeOrTrack: r.gradeOrTrack,
+					subject: r.subject as Subject,
+					examCategory: r.examCategory,
+					title: r.title,
+					durationSeconds: r.durationSeconds,
+					r2Key: r.r2Key,
+					version: r.version,
+					updatedAt: r.updatedAt
+				} satisfies ExamIndexRow
+			}
+		),
 		upsertExamIndexRow: Effect.fn(
 			"CurriculumIndexRepository.upsertExamIndexRow"
 		)(function*(row) {
@@ -427,6 +461,16 @@ export const makeDrizzleCurriculumIndexRepository = (
 				...row,
 				updatedAt
 			}
+		}),
+		deleteExamIndexRow: Effect.fn(
+			"CurriculumIndexRepository.deleteExamIndexRow"
+		)(function*(examId) {
+			const deleted = yield* db
+				.delete(examsIndex)
+				.where(eq(examsIndex.examId, examId))
+				.returning({ examId: examsIndex.examId })
+				.pipe(Effect.orDie)
+			return deleted.length > 0
 		}),
 		syncExamQuestionsForExam: Effect.fn(
 			"CurriculumIndexRepository.syncExamQuestionsForExam"
@@ -504,7 +548,7 @@ export const makeInMemoryCurriculumIndexRepository = (seed?: {
 	const examsById = new Map<ExamId, ExamIndexRow>(
 		(seed?.exams ?? []).map((row) => [row.examId, row])
 	)
-	const examQuestionsById = new Map<QuestionId, ExamQuestionIndexRow>()
+	const examQuestionsById = new Map<string, ExamQuestionIndexRow>()
 
 	return CurriculumIndexRepository.of({
 		listConceptIndexRows: Effect.fn(
@@ -558,6 +602,11 @@ export const makeInMemoryCurriculumIndexRepository = (seed?: {
 				)
 			)
 		}),
+		getExamIndexRow: Effect.fn("CurriculumIndexRepository.getExamIndexRow")(
+			function*(examId) {
+				return yield* Effect.sync(() => examsById.get(examId))
+			}
+		),
 		upsertExamIndexRow: Effect.fn(
 			"CurriculumIndexRepository.upsertExamIndexRow"
 		)(function*(row) {
@@ -568,6 +617,18 @@ export const makeInMemoryCurriculumIndexRepository = (seed?: {
 				}
 				examsById.set(row.examId, record)
 				return record
+			})
+		}),
+		deleteExamIndexRow: Effect.fn(
+			"CurriculumIndexRepository.deleteExamIndexRow"
+		)(function*(examId) {
+			return yield* Effect.sync(() => {
+				for (const [qid, existing] of examQuestionsById.entries()) {
+					if (existing.examId === examId) {
+						examQuestionsById.delete(qid)
+					}
+				}
+				return examsById.delete(examId)
 			})
 		}),
 		syncExamQuestionsForExam: Effect.fn(
@@ -581,7 +642,10 @@ export const makeInMemoryCurriculumIndexRepository = (seed?: {
 				}
 				const now = new Date()
 				for (const q of questions) {
-					examQuestionsById.set(q.questionId, { ...q, createdAt: now })
+					examQuestionsById.set(`${q.examId}::${q.questionId}`, {
+						...q,
+						createdAt: now
+					})
 				}
 			})
 		}),

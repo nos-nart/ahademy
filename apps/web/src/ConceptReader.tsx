@@ -281,7 +281,7 @@ const resetMethodRecognitionState = () =>
 	const activeTree = activeMethod?.backwardTree ?? pack.backwardTree
 	const activeForwardExecution =
 		activeMethod?.forwardExecution ?? pack.forwardExecution
-	const activeResetKey = `${pack.conceptId}:${pack.version}:${activeProblemType?.typeId ?? "default"}:${activeMethod?.methodId ?? "default"}`
+	const activeResetKey = `${locale}:${pack.conceptId}:${pack.version}:${activeProblemType?.typeId ?? "default"}:${activeMethod?.methodId ?? "default"}`
 	const intuitionCheck = deriveMethodRecognitionAndTrapCheck(
 		pack,
 		activeProblemType,
@@ -978,7 +978,7 @@ const resetMethodRecognitionState = () =>
 
 				{pack.interactiveLab !== undefined ? (
 					<InteractiveLabDrill
-						resetKey={`${resetKey}-${pack.conceptId}-v${pack.version}`}
+						resetKey={`${resetKey}-${locale}-${pack.conceptId}-v${pack.version}`}
 						lab={pack.interactiveLab}
 					/>
 				) : null}
@@ -2425,7 +2425,7 @@ const resetMethodRecognitionState = () =>
 									<ul className="space-y-2">
 										{matchedEntries.slice(0, 4).map(({ exam, question }) => (
 											<li
-												key={question.questionId}
+												key={`${exam.examId}:${question.questionId}`}
 												className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-muted/15 px-3 py-2 text-xs"
 											>
 												<div className="min-w-0 flex-1 space-y-1">

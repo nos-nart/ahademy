@@ -210,12 +210,14 @@ describe("@ahademy/database schema and R2 key builders", () => {
 		expect(conceptWhere).toBeDefined()
 		if (conceptWhere !== undefined) {
 			const compiledConcept = dialect.sqlToQuery(conceptWhere)
-			expect(compiledConcept.sql).toContain('"concepts_index"."stage" = $1')
+			expect(compiledConcept.sql).toContain('"concepts_index"."status" = $1')
+			expect(compiledConcept.sql).toContain('"concepts_index"."stage" = $2')
 			expect(compiledConcept.sql).toContain(
-				'"concepts_index"."grade_or_track" = $2'
+				'"concepts_index"."grade_or_track" = $3'
 			)
-			expect(compiledConcept.sql).toContain('"concepts_index"."subject" = $3')
+			expect(compiledConcept.sql).toContain('"concepts_index"."subject" = $4')
 			expect(compiledConcept.params).toEqual([
+				"published",
 				"high_school",
 				"grade_11",
 				"chemistry"
@@ -234,15 +236,28 @@ describe("@ahademy/database schema and R2 key builders", () => {
 			expect(compiledExam.params).toEqual(["high_school", "math"])
 		}
 
-		expect(buildConceptIndexWhereClause({ query: "mol" })).toBeUndefined()
+		const defaultQueryWhere = buildConceptIndexWhereClause({ query: "mol" })
+		expect(defaultQueryWhere).toBeDefined()
+		if (defaultQueryWhere !== undefined) {
+			const compiledDefault = dialect.sqlToQuery(defaultQueryWhere)
+			expect(compiledDefault.params).toEqual(["published"])
+		}
+		expect(
+			buildConceptIndexWhereClause({ includeUnpublished: true, query: "mol" })
+		).toBeUndefined()
+
+		const examQuestionsConfig = getTableConfig(examQuestionsIndex)
+		expect(
+			examQuestionsConfig.primaryKeys[0]?.columns.map((col) => col.name)
+		).toEqual(["exam_id", "question_id"])
 	})
 
-	it.effect("syncs and queries exam_questions_index by conceptId in memory repository", () =>
+	it.effect("syncs and queries exam_questions_index by conceptId across multiple exams with colliding question IDs", () =>
 		Effect.gen(function*() {
 			const repo = makeInMemoryCurriculumIndexRepository()
 			yield* repo.syncExamQuestionsForExam(ExamId.makeUnsafe("exam-1"), [
 				{
-					questionId: QuestionId.makeUnsafe("q-1"),
+					questionId: QuestionId.makeUnsafe("p1-cau-1"),
 					examId: ExamId.makeUnsafe("exam-1"),
 					conceptId: ConceptId.makeUnsafe("math-12-extrema"),
 					partKind: "mcq",
@@ -252,12 +267,27 @@ describe("@ahademy/database schema and R2 key builders", () => {
 					promptPreview: "Cho hàm số y = x^3 - 3x"
 				}
 			])
+			yield* repo.syncExamQuestionsForExam(ExamId.makeUnsafe("exam-2"), [
+				{
+					questionId: QuestionId.makeUnsafe("p1-cau-1"),
+					examId: ExamId.makeUnsafe("exam-2"),
+					conceptId: ConceptId.makeUnsafe("math-12-extrema"),
+					partKind: "mcq",
+					examSource: "Đề Sở Hà Nội",
+					examYear: 2026,
+					difficultyTier: "vdc",
+					promptPreview: "Tìm cực trị hàm bậc 4"
+				}
+			])
 			const matches =
 				yield* repo.listExamQuestionsByConcept(
 					ConceptId.makeUnsafe("math-12-extrema")
 				)
-			expect(matches).toHaveLength(1)
-			expect(matches[0]?.examSource).toBe("Đề Minh họa Bộ GDĐT")
+			expect(matches).toHaveLength(2)
+			expect(matches.map((m) => m.examId)).toEqual([
+				ExamId.makeUnsafe("exam-1"),
+				ExamId.makeUnsafe("exam-2")
+			])
 		})
 	)
 })

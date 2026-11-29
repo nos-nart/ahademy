@@ -24,14 +24,14 @@ import {
 	MachineState,
 	useMachineResult
 } from "@typeonce/effect-machine-react"
-import { AtomMachine } from "@typeonce/effect-machine/reactivity"
 import { AsyncResult } from "effect/reactivity"
 import { ArrowDown, RotateCcw, Sparkles } from "lucide-react"
 import { type I18nMessages, useI18n } from "./i18n"
+import { MachineAtoms } from "./shared/atom-runtime"
 
 const StepperContext = createMachineContext(
 	({ input }: { readonly input: BackwardTree }) =>
-		AtomMachine.make(BackwardStepperMachine, input)
+		MachineAtoms.make(BackwardStepperMachine, input)
 )
 
 export interface BackwardRuleSelectionOutcome {
@@ -379,7 +379,8 @@ function BackwardStepperDrillBody({
 														}
 														send(
 															BackwardStepperEvents.SelectCandidateRule({
-																ruleNodeId: rule.nodeId
+																ruleNodeId: rule.nodeId,
+																locale
 															})
 														)
 													}}

@@ -36,6 +36,10 @@ export interface R2ContentPackReader {
 		version: number
 	) => Effect.Effect<ExamUpsertInput, ExamNotFoundError>
 	readonly writeExamPack: (exam: ExamUpsertInput) => Effect.Effect<string>
+	readonly deleteExamPack: (
+		examId: ExamId,
+		version: number
+	) => Effect.Effect<void>
 }
 
 export class R2PackStorage extends Context.Service<
@@ -88,16 +92,31 @@ const readAndDecodePack = <A, E, NotFoundError>(
 	Effect.gen(function*() {
 		const obj = yield* Effect.tryPromise({
 			try: () => bucket.get(key),
-			catch: onMissing
-		})
+			catch: (cause) => cause
+		}).pipe(
+			Effect.tapError((cause) =>
+				Effect.logWarning(`R2 bucket.get failed for key ${key}: ${String(cause)}`)
+			),
+			Effect.mapError(onMissing)
+		)
 		if (obj === null) {
 			return yield* Effect.fail(onMissing())
 		}
 		const rawJson = yield* Effect.tryPromise({
 			try: () => obj.text(),
-			catch: onMissing
-		})
-		return yield* decode(rawJson).pipe(Effect.mapError(onMissing))
+			catch: (cause) => cause
+		}).pipe(
+			Effect.tapError((cause) =>
+				Effect.logWarning(`R2 obj.text() failed for key ${key}: ${String(cause)}`)
+			),
+			Effect.mapError(onMissing)
+		)
+		return yield* decode(rawJson).pipe(
+			Effect.tapError((cause) =>
+				Effect.logWarning(`R2 JSON decode failed for key ${key}: ${String(cause)}`)
+			),
+			Effect.mapError(onMissing)
+		)
 	})
 
 export const makeR2ContentPackReader = (
@@ -120,9 +139,13 @@ export const makeR2ContentPackReader = (
 		) {
 			const key = r2KeyForConceptPack(pack.conceptId, pack.version)
 			const json = encodeConceptPackJson(pack)
-			if (bucket.put !== undefined) {
-				yield* Effect.promise(() => bucket.put!(key, json))
+			const put = bucket.put
+			if (put === undefined) {
+				return yield* Effect.die(
+					new Error(`R2 bucket does not support put() for key ${key}`)
+				)
 			}
+			yield* Effect.promise(() => put.call(bucket, key, json))
 			return key
 		}),
 		deleteConceptPack: Effect.fn("R2PackStorage.deleteConceptPack")(function*(
@@ -130,9 +153,13 @@ export const makeR2ContentPackReader = (
 			version
 		) {
 			const key = r2KeyForConceptPack(conceptId, version)
-			if (bucket.delete !== undefined) {
-				yield* Effect.promise(() => bucket.delete!(key))
+			const del = bucket.delete
+			if (del === undefined) {
+				return yield* Effect.die(
+					new Error(`R2 bucket does not support delete() for key ${key}`)
+				)
 			}
+			yield* Effect.promise(() => del.call(bucket, key))
 		}),
 		readExamPack: Effect.fn("R2PackStorage.readExamPack")(function*(
 			examId,
@@ -148,10 +175,27 @@ export const makeR2ContentPackReader = (
 		writeExamPack: Effect.fn("R2PackStorage.writeExamPack")(function*(exam) {
 			const key = r2KeyForExamPack(exam.examId, exam.version)
 			const json = encodeExamPackJson(exam)
-			if (bucket.put !== undefined) {
-				yield* Effect.promise(() => bucket.put!(key, json))
+			const put = bucket.put
+			if (put === undefined) {
+				return yield* Effect.die(
+					new Error(`R2 bucket does not support put() for key ${key}`)
+				)
 			}
+			yield* Effect.promise(() => put.call(bucket, key, json))
 			return key
+		}),
+		deleteExamPack: Effect.fn("R2PackStorage.deleteExamPack")(function*(
+			examId,
+			version
+		) {
+			const key = r2KeyForExamPack(examId, version)
+			const del = bucket.delete
+			if (del === undefined) {
+				return yield* Effect.die(
+					new Error(`R2 bucket does not support delete() for key ${key}`)
+				)
+			}
+			yield* Effect.promise(() => del.call(bucket, key))
 		})
 	})
 

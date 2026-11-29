@@ -1,4 +1,8 @@
-import type { ConceptId, ExamId } from "@ahademy/domain"
+import {
+	r2KeyForAsset,
+	r2KeyForConceptPack,
+	r2KeyForExamPack
+} from "@ahademy/domain"
 import { ServerEnv } from "@ahademy/env/server"
 import * as PgClient from "@effect/sql-pg/PgClient"
 import * as PgDrizzle from "drizzle-orm/effect-postgres"
@@ -47,13 +51,4 @@ export const DatabaseClientLive: Layer.Layer<
 	})
 )
 
-export const r2KeyForConceptPack = (
-	conceptId: ConceptId,
-	version: number
-): string => `concepts/${conceptId}/v${version}.json`
-
-export const r2KeyForExamPack = (examId: ExamId, version: number): string =>
-	`exams/${examId}/v${version}.json`
-
-export const r2KeyForAsset = (hash: string, extension: string): string =>
-	`assets/${hash}.${extension.replace(/^\./, "")}`
+export { r2KeyForAsset, r2KeyForConceptPack, r2KeyForExamPack }
