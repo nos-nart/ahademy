@@ -1,7 +1,12 @@
 import { Effect } from "effect";
 import { type EducationStage, ExamQuestion, type Subject } from "./curriculum";
 import { ExamParseError } from "./errors";
-import { inflateCompressedBytes } from "./exam-decompression";
+import {
+	DEFAULT_MAX_CUMULATIVE_DECOMPRESSED_BYTES,
+	DEFAULT_MAX_DECOMPRESSED_BYTES,
+	inflateCompressedBytes,
+	uint8ArrayToBase64,
+} from "./exam-decompression";
 import { normalizeShortResponseNumber } from "./exam-scoring";
 import { ExamId, QuestionId } from "./ids";
 import type {
@@ -26,15 +31,6 @@ export interface DocxParsedExamResult {
 	readonly hasCompleteAnswerKey: boolean;
 }
 
-export interface ParsedAnswerKey {
-	readonly part1: ReadonlyMap<number, "A" | "B" | "C" | "D">;
-	readonly part2: ReadonlyMap<
-		number,
-		Readonly<Record<"a" | "b" | "c" | "d", boolean>>
-	>;
-	readonly part3: ReadonlyMap<number, number>;
-}
-
 export interface ParseDocxMockExamOptions {
 	readonly examId?: string;
 	readonly stage?: EducationStage;
@@ -57,14 +53,6 @@ function readUint32LE(bytes: Uint8Array, offset: number): number {
 			((bytes[offset + 3] ?? 0) << 24)) >>>
 		0
 	);
-}
-
-function uint8ArrayToBase64(bytes: Uint8Array): string {
-	let binary = "";
-	for (let i = 0; i < bytes.length; i += 1) {
-		binary += String.fromCharCode(bytes[i] ?? 0);
-	}
-	return btoa(binary);
 }
 
 interface ZipEntryDescriptor {
@@ -145,14 +133,42 @@ const unzipArchive = Effect.fn("DocxExamParser.unzipArchive")(function* (
 		}
 	}
 
+	let cumulativeBytes = 0;
 	const inflatedEntries = yield* Effect.forEach(
 		descriptors,
 		(descriptor) =>
-			descriptor.compressionMethod === 8
-				? inflateCompressedBytes(descriptor.rawSlice, "docx", [
-						"deflate-raw",
-					]).pipe(Effect.map((bytes) => [descriptor.fileName, bytes] as const))
-				: Effect.succeed([descriptor.fileName, descriptor.rawSlice] as const),
+			Effect.gen(function* () {
+				const remainingBudget =
+					DEFAULT_MAX_CUMULATIVE_DECOMPRESSED_BYTES - cumulativeBytes;
+				if (remainingBudget <= 0) {
+					return yield* new ExamParseError({
+						format: "docx",
+						reason: "DECOMPRESSION_FAILED",
+						message: `Tổng dung lượng giải nén .docx vượt quá giới hạn ${String(DEFAULT_MAX_CUMULATIVE_DECOMPRESSED_BYTES)} bytes.`,
+					});
+				}
+				const entryBytes =
+					descriptor.compressionMethod === 8
+						? yield* inflateCompressedBytes(
+								descriptor.rawSlice,
+								"docx",
+								["deflate-raw"],
+								Math.min(DEFAULT_MAX_DECOMPRESSED_BYTES, remainingBudget),
+							)
+						: descriptor.rawSlice;
+				if (
+					cumulativeBytes + entryBytes.byteLength >
+					DEFAULT_MAX_CUMULATIVE_DECOMPRESSED_BYTES
+				) {
+					return yield* new ExamParseError({
+						format: "docx",
+						reason: "DECOMPRESSION_FAILED",
+						message: `Tổng dung lượng giải nén .docx vượt quá giới hạn ${String(DEFAULT_MAX_CUMULATIVE_DECOMPRESSED_BYTES)} bytes.`,
+					});
+				}
+				cumulativeBytes += entryBytes.byteLength;
+				return [descriptor.fileName, entryBytes] as const;
+			}),
 		{ concurrency: 4 },
 	);
 
@@ -768,222 +784,6 @@ export function computeDeterministicExamId(input: {
 	return ExamId.makeUnsafe(`exam-${input.subject}-${hexDigest}`);
 }
 
-function optionIndexToLetter(index: number): "A" | "B" | "C" | "D" {
-	switch (index) {
-		case 1:
-			return "B";
-		case 2:
-			return "C";
-		case 3:
-			return "D";
-		default:
-			return "A";
-	}
-}
-
-export function formatExamAnswerKeyText(exam: MockExam): string {
-	const part1Entries: Array<string> = [];
-	const part2Entries: Array<string> = [];
-	const part3Entries: Array<string> = [];
-
-	let p1Index = 0;
-	let p2Index = 0;
-	let p3Index = 0;
-
-	for (const question of exam.questions) {
-		ExamQuestion.match(question, {
-			MultipleChoiceQuestion: (mcq) => {
-				p1Index += 1;
-				part1Entries.push(
-					`${p1Index}.${optionIndexToLetter(mcq.correctOptionIndex)}`,
-				);
-			},
-			TrueFalseClusterQuestion: (tf) => {
-				p2Index += 1;
-				const flags = tf.statements.map((s) => (s.isTrue ? "Đ" : "S")).join(" ");
-				part2Entries.push(`Câu ${p2Index}: ${flags}`);
-			},
-			ShortResponseQuestion: (sr) => {
-				p3Index += 1;
-				part3Entries.push(`Câu ${p3Index}: ${sr.expectedNumericAnswer}`);
-			},
-		});
-	}
-
-	const sections: Array<string> = [];
-	if (part1Entries.length > 0) {
-		sections.push(`PHẦN I\n${part1Entries.join(" ")}`);
-	}
-	if (part2Entries.length > 0) {
-		sections.push(`PHẦN II\n${part2Entries.join("\n")}`);
-	}
-	if (part3Entries.length > 0) {
-		sections.push(`PHẦN III\n${part3Entries.join("\n")}`);
-	}
-	return sections.join("\n\n");
-}
-
-export function parseAnswerKeyText(rawText: string): ParsedAnswerKey {
-	const part1 = new Map<number, "A" | "B" | "C" | "D">();
-	const part2 = new Map<
-		number,
-		Readonly<Record<"a" | "b" | "c" | "d", boolean>>
-	>();
-	const part3 = new Map<number, number>();
-
-	let currentSection: 1 | 2 | 3 = 1;
-	const lines = rawText.split(/\r?\n/);
-
-	for (const rawLine of lines) {
-		const line = rawLine.trim();
-		if (line.length === 0) {
-			continue;
-		}
-		if (/^PHẦN\s+I\b/i.test(line)) {
-			currentSection = 1;
-			continue;
-		}
-		if (/^PHẦN\s+II\b/i.test(line)) {
-			currentSection = 2;
-			continue;
-		}
-		if (/^PHẦN\s+III\b/i.test(line)) {
-			currentSection = 3;
-			continue;
-		}
-
-		// Check if line is a True/False cluster line (e.g. "Câu 1: Đ Đ Đ S" or "1: Đ S Đ S" or "1. ĐĐĐS")
-		const tfLineMatch = line.match(
-			/^(?:Câu\s*)?(\d+)\s*[.:=-]?\s*([ĐDSđds])[\s,;-]*([ĐDSđds])[\s,;-]*([ĐDSđds])[\s,;-]*([ĐDSđds])$/i,
-		);
-		if (tfLineMatch !== null) {
-			const qNum = Number.parseInt(tfLineMatch[1] ?? "1", 10);
-			const toBool = (ch: string | undefined): boolean =>
-				(ch ?? "").toUpperCase() === "Đ" || (ch ?? "").toUpperCase() === "D";
-			part2.set(qNum, {
-				a: toBool(tfLineMatch[2]),
-				b: toBool(tfLineMatch[3]),
-				c: toBool(tfLineMatch[4]),
-				d: toBool(tfLineMatch[5]),
-			});
-			continue;
-		}
-
-		if (currentSection === 3) {
-			for (const numPair of line.matchAll(
-				/(?:^|[\s;|]+)(?:Câu\s*)?(\d+)\s*[.:=-]\s*([^;|]+?)(?=(?:[\s;|]+(?:Câu\s*)?\d+\s*[.:=-])|$)/giu,
-			)) {
-				const qNum = Number.parseInt(numPair[1] ?? "1", 10);
-				const val = parseExpectedNumericAnswer(numPair[2] ?? "");
-				if (val !== null) {
-					part3.set(qNum, val);
-				}
-			}
-			continue;
-		}
-
-		// Parse numbered MCQ pairs like "1.D", "2: A", "Câu 3. B", "4-C"
-		const mcqPairs = Array.from(
-			line.matchAll(/(?:Câu\s*)?(\d+)\s*[.:=-]?\s*([ABCD])\b/gi),
-		);
-		if (mcqPairs.length > 0 && currentSection === 1) {
-			for (const pair of mcqPairs) {
-				const qNum = Number.parseInt(pair[1] ?? "1", 10);
-				const letter = (pair[2] ?? "A").toUpperCase() as "A" | "B" | "C" | "D";
-				part1.set(qNum, letter);
-			}
-			continue;
-		}
-
-		// Fallback: sequence of standalone letters "D A B C ..." on a Phần I line
-		if (currentSection === 1 && /^[ABCD](?:[\s,;]+[ABCD])*$/i.test(line)) {
-			const letters = line.toUpperCase().split(/[\s,;]+/);
-			letters.forEach((letter, idx) => {
-				if (
-					letter === "A" ||
-					letter === "B" ||
-					letter === "C" ||
-					letter === "D"
-				) {
-					part1.set(idx + 1, letter);
-				}
-			});
-		}
-	}
-
-	return { part1, part2, part3 };
-}
-
-export function applyAnswerKeyToExam(
-	exam: MockExam,
-	rawAnswerKeyText: string,
-): MockExam {
-	const parsed = parseAnswerKeyText(rawAnswerKeyText);
-	let p1Index = 0;
-	let p2Index = 0;
-	let p3Index = 0;
-
-	const updatedQuestions: Array<ExamQuestion> = exam.questions.map((question) =>
-		ExamQuestion.match(question, {
-			MultipleChoiceQuestion: (mcq): ExamQuestion => {
-				p1Index += 1;
-				const letter = parsed.part1.get(p1Index);
-				if (letter === undefined) {
-					return mcq;
-				}
-				return {
-					...mcq,
-					correctOptionIndex: letterToOptionIndex(letter),
-					explanationMarkdown: mcq.explanationMarkdown.startsWith(
-						"Đáp án đúng:",
-					)
-						? `Đáp án đúng: ${letter}.`
-						: mcq.explanationMarkdown,
-				};
-			},
-			TrueFalseClusterQuestion: (tf): ExamQuestion => {
-				p2Index += 1;
-				const flags = parsed.part2.get(p2Index);
-				if (flags === undefined) {
-					return tf;
-				}
-				const updatedStatements: TrueFalseClusterQuestion["statements"] = [
-					{ ...tf.statements[0], isTrue: flags.a },
-					{ ...tf.statements[1], isTrue: flags.b },
-					{ ...tf.statements[2], isTrue: flags.c },
-					{ ...tf.statements[3], isTrue: flags.d },
-				];
-				return {
-					...tf,
-					statements: updatedStatements,
-					explanationMarkdown: tf.explanationMarkdown.startsWith("Đáp án:")
-						? `Đáp án: a) ${flags.a ? "Đ" : "S"}, b) ${flags.b ? "Đ" : "S"}, c) ${flags.c ? "Đ" : "S"}, d) ${flags.d ? "Đ" : "S"}.`
-						: tf.explanationMarkdown,
-				};
-			},
-			ShortResponseQuestion: (sr): ExamQuestion => {
-				p3Index += 1;
-				const numericAnswer = parsed.part3.get(p3Index);
-				if (numericAnswer === undefined) {
-					return sr;
-				}
-				return {
-					...sr,
-					expectedNumericAnswer: numericAnswer,
-					explanationMarkdown: sr.explanationMarkdown.startsWith("Đáp án:")
-						? `Đáp án: ${numericAnswer}.`
-						: sr.explanationMarkdown,
-				};
-			},
-		}),
-	);
-
-	return {
-		...exam,
-		questions: updatedQuestions,
-	};
-}
-
 function letterToOptionIndex(letter: "A" | "B" | "C" | "D"): 0 | 1 | 2 | 3 {
 	switch (letter) {
 		case "A":
@@ -1380,7 +1180,8 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 			(s) => s.length > 0,
 		);
 		const explanationLines = part1Solutions.get(block.number) ?? [];
-		const correctLetter = part1AnswerKey.get(block.number) ?? "A";
+		const matchedLetter = part1AnswerKey.get(block.number);
+		const correctLetter = matchedLetter ?? "A";
 		const mcQuestion: MultipleChoiceQuestion = {
 			_tag: "MultipleChoiceQuestion",
 			questionId: QuestionId.makeUnsafe(`p1-cau-${block.number}`),
@@ -1395,7 +1196,9 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 			explanationMarkdown:
 				explanationLines.length > 0
 					? explanationLines.join("\n\n")
-					: `Đáp án đúng: ${correctLetter}.`,
+					: matchedLetter !== undefined
+						? `Đáp án đúng: ${correctLetter}.`
+						: "",
 		};
 		questions.push(mcQuestion);
 	}
@@ -1428,7 +1231,8 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 		const promptParts = [...stemLines, ...block.images].filter(
 			(s) => s.length > 0,
 		);
-		const answerFlags = part2AnswerKey.get(block.number) ?? {
+		const matchedFlags = part2AnswerKey.get(block.number);
+		const answerFlags = matchedFlags ?? {
 			a: true,
 			b: false,
 			c: true,
@@ -1461,7 +1265,9 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 			explanationMarkdown:
 				explanationLines.length > 0
 					? explanationLines.join("\n\n")
-					: `Đáp án: a) ${answerFlags.a ? "Đ" : "S"}, b) ${answerFlags.b ? "Đ" : "S"}, c) ${answerFlags.c ? "Đ" : "S"}, d) ${answerFlags.d ? "Đ" : "S"}.`,
+					: matchedFlags !== undefined
+						? `Đáp án: a) ${answerFlags.a ? "Đ" : "S"}, b) ${answerFlags.b ? "Đ" : "S"}, c) ${answerFlags.c ? "Đ" : "S"}, d) ${answerFlags.d ? "Đ" : "S"}.`
+						: "",
 		};
 		questions.push(tfQuestion);
 	}
@@ -1483,19 +1289,24 @@ export const parseDocxMockExam = Effect.fn("DocxExamParser.parseDocxMockExam")(
 			...block.lines,
 			...block.images,
 		].filter((s) => s.length > 0);
-		const rawAnswer = part3AnswerKey.get(block.number) ?? "0";
+		const rawAnswer = part3AnswerKey.get(block.number);
 		const explanationLines = part3Solutions.get(block.number) ?? [];
 
 		const srQuestion: ShortResponseQuestion = {
 			_tag: "ShortResponseQuestion",
 			questionId: QuestionId.makeUnsafe(`p3-cau-${block.number}`),
 			promptMarkdown: promptParts.join("\n\n") || `Câu ${block.number}`,
-			expectedNumericAnswer: parseExpectedNumericAnswer(rawAnswer) ?? 0,
+			expectedNumericAnswer:
+				rawAnswer !== undefined
+					? (parseExpectedNumericAnswer(rawAnswer) ?? 0)
+					: 0,
 			tolerance: 0.05,
 			explanationMarkdown:
 				explanationLines.length > 0
 					? explanationLines.join("\n\n")
-					: `Đáp án: ${rawAnswer}.`,
+					: rawAnswer !== undefined
+						? `Đáp án: ${rawAnswer}.`
+						: "",
 		};
 		questions.push(srQuestion);
 	}

@@ -7,7 +7,19 @@ export type DeflateFormatFallbackChain = readonly [
 	...ReadonlyArray<DeflateStreamFormat>
 ]
 
-const DEFAULT_MAX_DECOMPRESSED_BYTES = 32 * 1024 * 1024
+export const DEFAULT_MAX_DECOMPRESSED_BYTES = 32 * 1024 * 1024
+export const DEFAULT_MAX_CUMULATIVE_DECOMPRESSED_BYTES = 64 * 1024 * 1024
+
+export function uint8ArrayToBase64(bytes: Uint8Array): string {
+	if (typeof Buffer !== "undefined") {
+		return Buffer.from(bytes).toString("base64")
+	}
+	let binary = ""
+	for (let i = 0; i < bytes.length; i += 1) {
+		binary += String.fromCharCode(bytes[i] ?? 0)
+	}
+	return btoa(binary)
+}
 
 const readStreamWithByteLimit = async (
 	readable: ReadableStream<Uint8Array>,

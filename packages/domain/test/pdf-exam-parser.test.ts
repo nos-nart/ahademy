@@ -106,7 +106,16 @@ describe("parsePdfExamArchive", () => {
 					part2Count: 4,
 					part3Count: 6
 				})
+				expect(resized.examId).toBe(exam.examId)
 				expect(resized.questions).toHaveLength(22)
+
+				const clampedMin = resizeExamQuestionSections(resized, {
+					part1Count: 0,
+					part2Count: 0,
+					part3Count: 0
+				})
+				expect(clampedMin.examId).toBe(exam.examId)
+				expect(clampedMin.questions.length).toBeGreaterThanOrEqual(1)
 			})
 	)
 

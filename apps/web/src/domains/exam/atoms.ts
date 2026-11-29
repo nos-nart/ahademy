@@ -16,9 +16,43 @@ import {
 } from "../../shared/storage-service-live"
 import { updateStudentLearningLoopAtom } from "../progress/atoms"
 
-const awardedProposalVoteXpIds = new Set<string>()
+const AWARDED_PROPOSAL_VOTE_XP_IDS_STORAGE_KEY =
+	"ahademy:awarded-proposal-vote-xp-ids:v1"
+
+const AwardedProposalVoteXpIdsSchema = Schema.fromJsonString(
+	Schema.Array(Schema.String)
+)
+const decodeAwardedProposalVoteXpIds = Schema.decodeUnknownOption(
+	AwardedProposalVoteXpIdsSchema
+)
+const encodeAwardedProposalVoteXpIds = Schema.encodeSync(
+	AwardedProposalVoteXpIdsSchema
+)
+
+function loadAwardedProposalVoteXpIds(): Set<string> {
+	const raw = storageServiceImplementation.getItem(
+		AWARDED_PROPOSAL_VOTE_XP_IDS_STORAGE_KEY
+	)
+	if (raw === null || raw.trim().length === 0) {
+		return new Set()
+	}
+	const decoded = decodeAwardedProposalVoteXpIds(raw)
+	return decoded._tag === "Some" ? new Set(decoded.value) : new Set()
+}
+
+function saveAwardedProposalVoteXpIds(ids: ReadonlySet<string>): void {
+	storageServiceImplementation.setItem(
+		AWARDED_PROPOSAL_VOTE_XP_IDS_STORAGE_KEY,
+		encodeAwardedProposalVoteXpIds(Array.from(ids))
+	)
+}
+
+const awardedProposalVoteXpIds = loadAwardedProposalVoteXpIds()
 registerUserSessionResetHook(() => {
 	awardedProposalVoteXpIds.clear()
+	storageServiceImplementation.removeItem(
+		AWARDED_PROPOSAL_VOTE_XP_IDS_STORAGE_KEY
+	)
 })
 
 export const PUBLISHED_EXAM_STORAGE_KEY = "ahademy:published-exam:v1"
@@ -110,7 +144,8 @@ export function loadPublishedExamCatalogFromStorage(
 
 export function savePublishedExamToStorage(
 	exam: MockExam,
-	compressedImageBytes = 0
+	compressedImageBytes = 0,
+	options?: { readonly syncRemote?: boolean }
 ): StoredExamCatalogEntry {
 	const safeExam: MockExam = {
 		...exam,
@@ -138,10 +173,12 @@ export function savePublishedExamToStorage(
 		encodeCatalogJson(updated)
 	)
 
-	dispatchAhademyRpc("UpsertMockExam", {
-		actorUserId: "user-admin-1",
-		exam: safeExam
-	})
+	if (options?.syncRemote === true) {
+		dispatchAhademyRpc("UpsertMockExam", {
+			actorUserId: "user-admin-1",
+			exam: safeExam
+		})
+	}
 
 	return entry
 }
@@ -202,17 +239,19 @@ export function publishExamToAtoms(
 	exam: MockExam,
 	compressedImageBytes = 0
 ): void {
-	const entry = savePublishedExamToStorage(exam, compressedImageBytes)
+	const entry = savePublishedExamToStorage(exam, compressedImageBytes, {
+		syncRemote: true
+	})
 	const currentCatalog = AsyncResult.getOrElse(
 		registry.get(examCatalogAtom),
 		() => loadPublishedExamCatalogFromStorage()
 	)
 	const nextCatalog = [
 		entry,
-		...currentCatalog.filter((item) => item.exam.examId !== exam.examId)
+		...currentCatalog.filter((item) => item.exam.examId !== entry.exam.examId)
 	]
-	registry.set(publishedExamAtom, AsyncResult.success(exam))
-	registry.set(draftAdminExamAtom, AsyncResult.success(exam))
+	registry.set(publishedExamAtom, AsyncResult.success(entry.exam))
+	registry.set(draftAdminExamAtom, AsyncResult.success(entry.exam))
 	registry.set(examCatalogAtom, AsyncResult.success(nextCatalog))
 }
 
@@ -307,6 +346,10 @@ export function submitCommunityAnswerProposalInAtoms(
 
 	let next: ReadonlyArray<ExamQuestionAnswerProposal>
 	if (existing !== undefined) {
+		if (!awardedProposalVoteXpIds.has(existing.proposalId)) {
+			awardedProposalVoteXpIds.add(existing.proposalId)
+			saveAwardedProposalVoteXpIds(awardedProposalVoteXpIds)
+		}
 		next = current.map((item) =>
 			item.proposalId === existing.proposalId
 				? {
@@ -331,6 +374,10 @@ export function submitCommunityAnswerProposalInAtoms(
 			voteCount: 1,
 			hasVoted: true,
 			createdAtEpochMs: Date.now()
+		}
+		if (!awardedProposalVoteXpIds.has(newProposal.proposalId)) {
+			awardedProposalVoteXpIds.add(newProposal.proposalId)
+			saveAwardedProposalVoteXpIds(awardedProposalVoteXpIds)
 		}
 		next = [newProposal, ...current]
 	}
@@ -364,6 +411,7 @@ export function upvoteCommunityAnswerProposalInAtoms(
 		const nextVoted = !item.hasVoted
 		if (nextVoted && !awardedProposalVoteXpIds.has(proposalId)) {
 			awardedProposalVoteXpIds.add(proposalId)
+			saveAwardedProposalVoteXpIds(awardedProposalVoteXpIds)
 			awardedPeerVote = true
 		}
 		const nextCount = nextVoted

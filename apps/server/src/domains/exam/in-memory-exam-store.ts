@@ -7,7 +7,6 @@ import {
 	ExamTimeExpiredError,
 	type MockExam,
 	type MockExamSummary,
-	scoreExamQuestion,
 	scoreMockExam
 } from "@ahademy/domain"
 import { Effect, Random } from "effect"
@@ -143,30 +142,30 @@ export const makeExamStoreService = (state: ExamProgressMemoryState) =>
 			}
 			state.attemptsById.set(attemptId, updatedAttempt)
 
-			const answersById = new Map(answers.map((a) => [a.questionId, a]))
-			for (const question of exam.questions) {
-				if (question.conceptId === undefined) {
-					continue
-				}
-				const detail = scoreExamQuestion(
-					question,
-					answersById.get(question.questionId),
-					{ subject: exam.subject }
+			if (exam.hasOfficialAnswerKey !== false) {
+				const questionsById = new Map(
+					exam.questions.map((question) => [question.questionId, question])
 				)
-				const key = conceptMasteryKey(existing.userId, question.conceptId)
-				const prev = state.masteryByKey.get(key)
-				const failedNodeId = !detail.isFullyCorrect
-					? question.backwardTree?.goalNodeId
-					: prev?.lastFailedNodeId
-				state.masteryByKey.set(key, {
-					userId: existing.userId,
-					conceptId: question.conceptId,
-					attemptsCount: (prev?.attemptsCount ?? 0) + 1,
-					correctCount:
-						(prev?.correctCount ?? 0) + (detail.isFullyCorrect ? 1 : 0),
-					lastFailedNodeId: failedNodeId,
-					updatedAtEpochMs: submittedAtEpochMs
-				})
+				for (const detail of scoreSummary.details) {
+					const question = questionsById.get(detail.questionId)
+					if (question?.conceptId === undefined) {
+						continue
+					}
+					const key = conceptMasteryKey(existing.userId, question.conceptId)
+					const prev = state.masteryByKey.get(key)
+					const failedNodeId = !detail.isFullyCorrect
+						? question.backwardTree?.goalNodeId
+						: prev?.lastFailedNodeId
+					state.masteryByKey.set(key, {
+						userId: existing.userId,
+						conceptId: question.conceptId,
+						attemptsCount: (prev?.attemptsCount ?? 0) + 1,
+						correctCount:
+							(prev?.correctCount ?? 0) + (detail.isFullyCorrect ? 1 : 0),
+						lastFailedNodeId: failedNodeId,
+						updatedAtEpochMs: submittedAtEpochMs
+					})
+				}
 			}
 
 			return {

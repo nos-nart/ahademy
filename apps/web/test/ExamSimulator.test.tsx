@@ -412,4 +412,76 @@ describe("ExamSimulator and StudentProgressDashboard SSR", () => {
 		registry.dispose()
 		cleanup()
 	})
+
+	it("hides official answer keys and TF answer badges when reviewing a keyless exam", async () => {
+		const keylessExam: MockExam = {
+			...multiQuestionExam,
+			hasOfficialAnswerKey: false
+		}
+		const registry = AtomRegistry.make()
+		const view = render(
+			<AhademyAtomRegistryProvider registry={registry}>
+				<ExamSimulator exam={keylessExam} isGuest={false} />
+			</AhademyAtomRegistryProvider>
+		)
+
+		const startBtn = await waitFor(() => {
+			const btn = view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="start-exam-button"]'
+			)
+			expect(btn).not.toBeNull()
+			return btn!
+		})
+		await act(async () => {
+			fireEvent.click(startBtn)
+		})
+
+		const submitTrigger = await waitFor(() => {
+			const btn = view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="exam-submit-trigger"]'
+			)
+			expect(btn).not.toBeNull()
+			return btn!
+		})
+		await act(async () => {
+			fireEvent.click(submitTrigger)
+		})
+		const confirmBtn = await waitFor(() => {
+			const btns = Array.from(
+				document.querySelectorAll<HTMLButtonElement>(
+					'[data-confirm-slot="exam-submit-confirm-dialog"] button'
+				)
+			)
+			const confirm = btns.at(-1)
+			expect(confirm).toBeDefined()
+			return confirm!
+		})
+		await act(async () => {
+			fireEvent.click(confirmBtn)
+		})
+
+		const inspectButtons = await waitFor(() => {
+			const btns = Array.from(
+				view.container.querySelectorAll<HTMLButtonElement>("button")
+			).filter((btn) => btn.textContent?.includes("Câu 2"))
+			expect(btns.length).toBeGreaterThan(0)
+			return btns
+		})
+		await act(async () => {
+			fireEvent.click(inspectButtons[0]!)
+		})
+
+		await waitFor(() => {
+			const reviewCard = view.container.querySelector('[data-slot="exam-answer-comparison"]')
+			expect(reviewCard).not.toBeNull()
+			expect(view.container.textContent).not.toContain("Đáp án đúng:")
+			expect(
+				view.container.querySelector('[data-slot="exam-tf-statement-explanations"]')
+			).toBeNull()
+		})
+
+		view.unmount()
+		registry.dispose()
+		cleanup()
+	})
 })

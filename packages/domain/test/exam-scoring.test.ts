@@ -9,6 +9,7 @@ import {
 	resolveShortResponseMaxPoints,
 	scoreMockExam,
 	scoreTrueFalseCluster,
+	syncPlaceholderAnswerExplanation,
 	validateThptPart3GridInput
 } from "../src/index"
 
@@ -225,4 +226,28 @@ describe("THPT Quoc Gia three-part exam scoring engine", () => {
 			expect(boundarySummary.totalScore).toBeCloseTo(0.25, 5)
 		})
 	)
+
+	it("updates exact placeholder explanations without clobbering real multi-sentence explanations", () => {
+		const updatedPlaceholder = syncPlaceholderAnswerExplanation({
+			_tag: "ShortResponseQuestion",
+			questionId: QuestionId.makeUnsafe("q-sr-placeholder"),
+			promptMarkdown: "Tính giá trị biểu thức:",
+			expectedNumericAnswer: 42,
+			tolerance: 0.05,
+			explanationMarkdown: "Đáp án: 0."
+		})
+		expect(updatedPlaceholder.explanationMarkdown).toBe("Đáp án đúng: 42.")
+
+		const preservedReal = syncPlaceholderAnswerExplanation({
+			_tag: "MultipleChoiceQuestion",
+			questionId: QuestionId.makeUnsafe("q-mc-real"),
+			promptMarkdown: "Chọn phát biểu đúng:",
+			options: ["A", "B", "C", "D"],
+			correctOptionIndex: 1,
+			explanationMarkdown: "Đáp án đúng: Vì f'(x) > 0 trên R nên hàm đồng biến."
+		})
+		expect(preservedReal.explanationMarkdown).toBe(
+			"Đáp án đúng: Vì f'(x) > 0 trên R nên hàm đồng biến."
+		)
+	})
 })

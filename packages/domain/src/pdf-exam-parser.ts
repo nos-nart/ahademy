@@ -2,7 +2,13 @@ import { Effect } from "effect"
 import type { EducationStage, Subject } from "./curriculum"
 import { computeDeterministicExamId } from "./docx-exam-parser"
 import { ExamParseError } from "./errors"
-import { inflateCompressedBytes } from "./exam-decompression"
+import {
+	DEFAULT_MAX_CUMULATIVE_DECOMPRESSED_BYTES,
+	DEFAULT_MAX_DECOMPRESSED_BYTES,
+	inflateCompressedBytes,
+	uint8ArrayToBase64
+} from "./exam-decompression"
+import { partitionExamQuestionsByPart } from "./exam-scoring"
 import { ExamId, QuestionId } from "./ids"
 import {
 	ExamQuestion,
@@ -46,17 +52,6 @@ export interface ParsePdfExamOptions {
 	readonly sectionCounts?: PdfSectionQuestionCounts | undefined
 }
 
-function uint8ToBase64(bytes: Uint8Array): string {
-	if (typeof Buffer !== "undefined") {
-		return Buffer.from(bytes).toString("base64")
-	}
-	let binary = ""
-	for (let i = 0; i < bytes.length; i += 1) {
-		binary += String.fromCharCode(bytes[i] ?? 0)
-	}
-	return btoa(binary)
-}
-
 function uint8ToLatin1(bytes: Uint8Array): string {
 	if (typeof Buffer !== "undefined") {
 		return Buffer.from(bytes).toString("latin1")
@@ -70,6 +65,57 @@ function uint8ToLatin1(bytes: Uint8Array): string {
 	return out
 }
 
+interface ScannedPdfObject {
+	readonly id: number
+	readonly body: string
+	readonly streamStart: number | null
+	readonly streamEnd: number | null
+}
+
+function scanPdfObjects(
+	raw: string,
+	bytes: Uint8Array
+): ReadonlyArray<ScannedPdfObject> {
+	const results: Array<ScannedPdfObject> = []
+	for (const match of raw.matchAll(/(\d+)\s+(\d+)\s+obj\b/g)) {
+		const id = Number(match[1])
+		const start = match.index
+		const end = raw.indexOf("endobj", start)
+		if (end === -1) {
+			continue
+		}
+		const body = raw.slice(start, end)
+		const streamMarker = body.indexOf("stream")
+		let streamStart: number | null = null
+		let streamEnd: number | null = null
+		if (streamMarker !== -1) {
+			const afterStream = start + streamMarker + 6
+			const candidateStart =
+				raw[afterStream] === "\r" && raw[afterStream + 1] === "\n"
+					? afterStream + 2
+					: raw[afterStream] === "\n"
+						? afterStream + 1
+						: afterStream
+			const endOffset = raw.indexOf("endstream", candidateStart)
+			if (endOffset > candidateStart) {
+				let actualEnd = endOffset
+				while (
+					actualEnd > candidateStart &&
+					(bytes[actualEnd - 1] === 0x0a || bytes[actualEnd - 1] === 0x0d)
+				) {
+					actualEnd -= 1
+				}
+				if (actualEnd > candidateStart) {
+					streamStart = candidateStart
+					streamEnd = actualEnd
+				}
+			}
+		}
+		results.push({ id, body, streamStart, streamEnd })
+	}
+	return results
+}
+
 export function formatPdfCropPlaceholder(crop: PdfFigureCropBox): string {
 	return `{{PDF_CROP:${String(crop.pageIndex)}:${String(crop.x)}:${String(crop.y)}:${String(crop.width)}:${String(crop.height)}}}`
 }
@@ -79,66 +125,43 @@ export function extractPdfEmbeddedImages(
 ): ReadonlyArray<PdfEmbeddedImage> {
 	const raw = uint8ToLatin1(bytes)
 	const objectMap = new Map<number, PdfEmbeddedImage>()
+	const scannedObjects = scanPdfObjects(raw, bytes)
 
-	for (const match of raw.matchAll(/(\d+)\s+\d+\s+obj\b/g)) {
-		const objId = Number(match[1])
-		const start = match.index
-		const end = raw.indexOf("endobj", start)
-		if (end === -1) {
-			continue
-		}
-		const body = raw.slice(start, end)
-		if (!/\/Subtype\s*\/Image\b/.test(body)) {
-			continue
-		}
-		const streamMarker = body.indexOf("stream")
-		if (streamMarker === -1) {
-			continue
-		}
-		const afterStream = start + streamMarker + 6
-		const streamStart =
-			raw[afterStream] === "\r" && raw[afterStream + 1] === "\n"
-				? afterStream + 2
-				: raw[afterStream] === "\n"
-					? afterStream + 1
-					: afterStream
-		const streamEnd = raw.indexOf("endstream", streamStart)
-		if (streamEnd === -1 || streamEnd <= streamStart) {
+	for (const obj of scannedObjects) {
+		if (
+			!/\/Subtype\s*\/Image\b/.test(obj.body) ||
+			obj.streamStart === null ||
+			obj.streamEnd === null
+		) {
 			continue
 		}
 
-		const widthMatch = /\/Width\s+(\d+)/.exec(body)
-		const heightMatch = /\/Height\s+(\d+)/.exec(body)
+		const widthMatch = /\/Width\s+(\d+)/.exec(obj.body)
+		const heightMatch = /\/Height\s+(\d+)/.exec(obj.body)
 		const width = widthMatch !== null ? Number(widthMatch[1]) : 0
 		const height = heightMatch !== null ? Number(heightMatch[1]) : 0
 
-		if (/\/Filter\s*\/DCTDecode\b/.test(body)) {
-			let actualEnd = streamEnd
-			while (
-				actualEnd > streamStart &&
-				(bytes[actualEnd - 1] === 0x0a || bytes[actualEnd - 1] === 0x0d)
-			) {
-				actualEnd -= 1
-			}
-			const imageBytes = bytes.subarray(streamStart, actualEnd)
-			objectMap.set(objId, {
-				objectId: objId,
+		if (/\/Filter\s*\/DCTDecode\b/.test(obj.body)) {
+			const imageBytes = bytes.subarray(obj.streamStart, obj.streamEnd)
+			objectMap.set(obj.id, {
+				objectId: obj.id,
 				width,
 				height,
 				mimeType: "image/jpeg",
-				dataUrl: `data:image/jpeg;base64,${uint8ToBase64(imageBytes)}`
+				dataUrl: `data:image/jpeg;base64,${uint8ArrayToBase64(imageBytes)}`
 			})
 		}
 	}
 
 	const orderedImages: Array<PdfEmbeddedImage> = []
 	const seenIds = new Set<number>()
-	for (const pageMatch of raw.matchAll(/(\d+)\s+\d+\s+obj\b[\s\S]*?endobj/g)) {
-		const body = pageMatch[0]
-		if (!/\/Type\s*\/Page\b/.test(body)) {
+	for (const obj of scannedObjects) {
+		if (!/\/Type\s*\/Page\b/.test(obj.body)) {
 			continue
 		}
-		for (const xobjRef of body.matchAll(/\/(?:Im|Image)\d+\s+(\d+)\s+0\s+R/g)) {
+		for (const xobjRef of obj.body.matchAll(
+			/\/(?:Im|Image)\d+\s+(\d+)\s+0\s+R/g
+		)) {
 			const refId = Number(xobjRef[1])
 			const img = objectMap.get(refId)
 			if (img !== undefined && !seenIds.has(refId)) {
@@ -175,52 +198,35 @@ export const extractPdfDecodedText = Effect.fn(
 	const raw = uint8ToLatin1(bytes)
 	const descriptors: Array<RawPdfObjectDescriptor> = []
 
-	for (const match of raw.matchAll(/(\d+)\s+0\s+obj\b/g)) {
-		const id = Number(match[1])
-		const start = match.index
-		const end = raw.indexOf("endobj", start)
-		if (end === -1) {
+	for (const scanned of scanPdfObjects(raw, bytes)) {
+		if (
+			/\/Subtype\s*\/Image\b/.test(scanned.body) ||
+			/\/FontFile\d*\b/.test(scanned.body)
+		) {
 			continue
 		}
-		const body = raw.slice(start, end)
-		const streamIdx = body.indexOf("stream")
-		let flateSlice: Uint8Array | null = null
-		if (streamIdx !== -1 && /\/Filter\s*\/FlateDecode\b/.test(body)) {
-			const afterStream = start + streamIdx + 6
-			const startOffset =
-				raw[afterStream] === "\r" && raw[afterStream + 1] === "\n"
-					? afterStream + 2
-					: raw[afterStream] === "\n"
-						? afterStream + 1
-						: afterStream
-			const endOffset = raw.indexOf("endstream", startOffset)
-			if (endOffset > startOffset) {
-				let actualEnd = endOffset
-				while (
-					actualEnd > startOffset &&
-					(bytes[actualEnd - 1] === 0x0a || bytes[actualEnd - 1] === 0x0d)
-				) {
-					actualEnd -= 1
-				}
-				flateSlice = bytes.subarray(startOffset, actualEnd)
-			}
-		}
-		descriptors.push({ id, body, flateSlice })
+		const flateSlice =
+			scanned.streamStart !== null &&
+			scanned.streamEnd !== null &&
+			/\/Filter\s*\/FlateDecode\b/.test(scanned.body)
+				? bytes.subarray(scanned.streamStart, scanned.streamEnd)
+				: null
+		descriptors.push({ id: scanned.id, body: scanned.body, flateSlice })
 	}
 
+	let cumulativeBytes = 0
+	type InflatedPdfObject = {
+		readonly id: number
+		readonly body: string
+		readonly inflated: Uint8Array | null
+		readonly hadFlateStream: boolean
+		readonly decompressionError: ExamParseError | undefined
+	}
 	const resolvedObjects = yield* Effect.forEach(
 		descriptors,
-		(
-			descriptor
-		): Effect.Effect<{
-			readonly id: number
-			readonly body: string
-			readonly inflated: Uint8Array | null
-			readonly hadFlateStream: boolean
-			readonly decompressionError: ExamParseError | undefined
-		}> => {
+		(descriptor): Effect.Effect<InflatedPdfObject, ExamParseError> => {
 			if (descriptor.flateSlice === null) {
-				return Effect.succeed({
+				return Effect.succeed<InflatedPdfObject>({
 					id: descriptor.id,
 					body: descriptor.body,
 					inflated: null,
@@ -228,29 +234,56 @@ export const extractPdfDecodedText = Effect.fn(
 					decompressionError: undefined
 				})
 			}
-			return Effect.result(
-				inflateCompressedBytes(descriptor.flateSlice, "pdf", [
-					"deflate",
-					"deflate-raw"
-				])
-			).pipe(
-				Effect.map((res) =>
-					res._tag === "Success"
-						? {
-								id: descriptor.id,
-								body: descriptor.body,
-								inflated: res.success,
-								hadFlateStream: true,
-								decompressionError: undefined
-							}
-						: {
-								id: descriptor.id,
-								body: descriptor.body,
-								inflated: null,
-								hadFlateStream: true,
-								decompressionError: res.failure
-							}
+			const remainingBudget =
+				DEFAULT_MAX_CUMULATIVE_DECOMPRESSED_BYTES - cumulativeBytes
+			if (remainingBudget <= 0) {
+				return Effect.fail(
+					new ExamParseError({
+						format: "pdf",
+						reason: "DECOMPRESSION_FAILED",
+						message: `Tổng dung lượng giải nén PDF vượt quá giới hạn ${String(DEFAULT_MAX_CUMULATIVE_DECOMPRESSED_BYTES)} bytes.`
+					})
 				)
+			}
+			return Effect.result(
+				inflateCompressedBytes(
+					descriptor.flateSlice,
+					"pdf",
+					["deflate", "deflate-raw"],
+					Math.min(DEFAULT_MAX_DECOMPRESSED_BYTES, remainingBudget)
+				)
+			).pipe(
+				Effect.flatMap((res): Effect.Effect<InflatedPdfObject, ExamParseError> => {
+					if (res._tag === "Success") {
+						if (
+							cumulativeBytes + res.success.byteLength >
+							DEFAULT_MAX_CUMULATIVE_DECOMPRESSED_BYTES
+						) {
+							return Effect.fail(
+								new ExamParseError({
+									format: "pdf",
+									reason: "DECOMPRESSION_FAILED",
+									message: `Tổng dung lượng giải nén PDF vượt quá giới hạn ${String(DEFAULT_MAX_CUMULATIVE_DECOMPRESSED_BYTES)} bytes.`
+								})
+							)
+						}
+						cumulativeBytes += res.success.byteLength
+						return Effect.succeed({
+							id: descriptor.id,
+							body: descriptor.body,
+							inflated: res.success,
+							hadFlateStream: true,
+							decompressionError: undefined
+						})
+					}
+					return Effect.succeed({
+						id: descriptor.id,
+						body: descriptor.body,
+						inflated: null,
+						hadFlateStream: true,
+						decompressionError: res.failure
+					})
+				})
 			)
 		},
 		{ concurrency: 4 }
@@ -1124,48 +1157,32 @@ export function buildQuestionsFromSectionCounts(
 	return questions
 }
 
-function partitionQuestionsByPart(questions: ReadonlyArray<ExamQuestion>): {
-	readonly part1: Array<MultipleChoiceQuestion>
-	readonly part2: Array<TrueFalseClusterQuestion>
-	readonly part3: Array<ShortResponseQuestion>
-} {
-	const part1: Array<MultipleChoiceQuestion> = []
-	const part2: Array<TrueFalseClusterQuestion> = []
-	const part3: Array<ShortResponseQuestion> = []
-	for (const q of questions) {
-		ExamQuestion.match(q, {
-			MultipleChoiceQuestion: (mc) => {
-				part1.push(mc)
-			},
-			TrueFalseClusterQuestion: (tf) => {
-				part2.push(tf)
-			},
-			ShortResponseQuestion: (sr) => {
-				part3.push(sr)
-			}
-		})
-	}
-	return { part1, part2, part3 }
-}
-
 export function resizeExamQuestionSections(
 	exam: MockExam,
 	counts: PdfSectionQuestionCounts
 ): MockExam {
+	const rawP1 = Math.max(0, Math.floor(counts.part1Count))
+	const rawP2 = Math.max(0, Math.floor(counts.part2Count))
+	const rawP3 = Math.max(0, Math.floor(counts.part3Count))
+	const clampedCounts: PdfSectionQuestionCounts =
+		rawP1 + rawP2 + rawP3 < 1
+			? { part1Count: 1, part2Count: 0, part3Count: 0 }
+			: { part1Count: rawP1, part2Count: rawP2, part3Count: rawP3 }
+
 	const {
 		part1: existingP1,
 		part2: existingP2,
 		part3: existingP3
-	} = partitionQuestionsByPart(exam.questions)
+	} = partitionExamQuestionsByPart(exam.questions)
 
 	const {
 		part1: fallbackP1,
 		part2: fallbackP2,
 		part3: fallbackP3
-	} = partitionQuestionsByPart(buildQuestionsFromSectionCounts(counts))
+	} = partitionExamQuestionsByPart(buildQuestionsFromSectionCounts(clampedCounts))
 
 	const nextP1: Array<MultipleChoiceQuestion> = []
-	for (let i = 0; i < counts.part1Count; i += 1) {
+	for (let i = 0; i < clampedCounts.part1Count; i += 1) {
 		const item = existingP1[i] ?? fallbackP1[i]
 		if (item !== undefined) {
 			nextP1.push(item)
@@ -1173,7 +1190,7 @@ export function resizeExamQuestionSections(
 	}
 
 	const nextP2: Array<TrueFalseClusterQuestion> = []
-	for (let i = 0; i < counts.part2Count; i += 1) {
+	for (let i = 0; i < clampedCounts.part2Count; i += 1) {
 		const item = existingP2[i] ?? fallbackP2[i]
 		if (item !== undefined) {
 			nextP2.push(item)
@@ -1181,7 +1198,7 @@ export function resizeExamQuestionSections(
 	}
 
 	const nextP3: Array<ShortResponseQuestion> = []
-	for (let i = 0; i < counts.part3Count; i += 1) {
+	for (let i = 0; i < clampedCounts.part3Count; i += 1) {
 		const item = existingP3[i] ?? fallbackP3[i]
 		if (item !== undefined) {
 			nextP3.push(item)
@@ -1193,15 +1210,9 @@ export function resizeExamQuestionSections(
 		...nextP2,
 		...nextP3
 	]
-	const nextExamId = computeDeterministicExamId({
-		subject: exam.subject,
-		title: exam.title,
-		questions: nextQuestions
-	})
 
 	return {
 		...exam,
-		examId: nextExamId,
 		questions: nextQuestions
 	}
 }

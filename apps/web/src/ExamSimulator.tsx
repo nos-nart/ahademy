@@ -969,10 +969,10 @@ function ExamSimulatorInteractive({
 		}
 		hasRecordedSubmissionRef.current = true
 		recordSubmittedExamAsCommunityVotesInAtoms(registry, exam, answers)
-		recordSubmittedExamInProgressAtoms(registry, exam, answers)
+		if (exam.hasOfficialAnswerKey !== false) {
+			recordSubmittedExamInProgressAtoms(registry, exam, answers)
+		}
 	}
-	const ensureSubmissionRecordedRef = useRef(ensureSubmissionRecorded)
-	ensureSubmissionRecordedRef.current = ensureSubmissionRecorded
 
 	useEffect(() => {
 		if (rootSnapshot?.scoreSummary !== undefined) {
@@ -1036,7 +1036,10 @@ function ExamSimulatorInteractive({
 				}
 				return
 			}
-			if (currentPath === "Submitting") {
+			if (
+				currentPath === "Submitting" ||
+				currentPath === "SyncingCheckpoint"
+			) {
 				const delta = lastSentTargetRemainingRef.current - targetRemaining
 				if (delta > 0) {
 					lastSentTargetRemainingRef.current = targetRemaining
@@ -1044,14 +1047,14 @@ function ExamSimulatorInteractive({
 				}
 				setWallRemainingOverride(targetRemaining)
 				if (targetRemaining === 0) {
-					ensureSubmissionRecordedRef.current()
 					send(ExamSimulatorEvents.FinalizeSubmission())
 				}
 			}
 		}
 
 		if (
-			prevPathRef.current === "Submitting" &&
+			(prevPathRef.current === "Submitting" ||
+				prevPathRef.current === "SyncingCheckpoint") &&
 			activeMachinePath === "InProgress"
 		) {
 			lastSentTargetRemainingRef.current = latestMachineRemainingRef.current
@@ -1348,7 +1351,6 @@ function ExamSimulatorInteractive({
 										agentConfirm="Submits and grades the active mock exam"
 										testSlot="exam-submit-confirm-dialog"
 										onConfirm={() => {
-											ensureSubmissionRecorded()
 											send(ExamSimulatorEvents.FinalizeSubmission())
 										}}
 									/>
@@ -1507,6 +1509,7 @@ function ExamSimulatorInteractive({
 						inactive={null}
 					>
 						{({ value }) => {
+							const hasOfficialKey = exam.hasOfficialAnswerKey !== false
 							const inspectedIndex = exam.questions.findIndex(
 								(q) => q.questionId === value.inspectedQuestionId
 							)
@@ -1515,8 +1518,9 @@ function ExamSimulatorInteractive({
 							if (!inspected) {
 								return null
 							}
-							const missedIds =
-								rootSnapshot?.scoreSummary?.missedQuestionIds ?? []
+							const missedIds = hasOfficialKey
+								? (rootSnapshot?.scoreSummary?.missedQuestionIds ?? [])
+								: exam.questions.map((q) => q.questionId)
 							const missedPosition = missedIds.indexOf(inspected.questionId)
 							const prevMissedId =
 								missedPosition > 0 ? missedIds[missedPosition - 1] : undefined
@@ -1531,11 +1535,13 @@ function ExamSimulatorInteractive({
 								submittedAnswer !== undefined
 									? formatSubmittedAnswerLabel(submittedAnswer)
 									: t.exam.unansweredLabel
-							const officialAnswerText = formatOfficialAnswerKey(
-								inspected,
-								t.exam.trueButton,
-								t.exam.falseButton
-							)
+							const officialAnswerText = hasOfficialKey
+								? formatOfficialAnswerKey(
+										inspected,
+										t.exam.trueButton,
+										t.exam.falseButton
+									)
+								: t.exam.noOfficialAnswerKeyBadge
 							return (
 								<Card>
 									<CardHeader className="flex flex-wrap items-center justify-between gap-2">
@@ -1606,58 +1612,70 @@ function ExamSimulatorInteractive({
 													{studentAnswerText}
 												</span>
 											</div>
-											<div>
-												<span className="font-semibold text-muted-foreground">
-													{t.exam.officialAnswerLabel}:{" "}
-												</span>
-												<span className="font-bold text-primary-border">
-													{officialAnswerText}
-												</span>
-											</div>
-										</div>
-										<StemMarkdownRenderer
-											markdown={inspected.explanationMarkdown}
-										/>
-										{ExamQuestion.match(inspected, {
-											MultipleChoiceQuestion: () => null,
-											ShortResponseQuestion: () => null,
-											TrueFalseClusterQuestion: (tfInspected) => (
-												<div
-													data-slot="exam-tf-statement-explanations"
-													className="space-y-2 rounded border border-border bg-muted/15 p-3 text-xs"
-												>
-													{tfInspected.statements.map((stmt, stmtIdx) => {
-														const stmtKey = STATEMENT_KEYS[stmtIdx] ?? "a"
-														return (
-															<div
-																key={`${tfInspected.questionId}-review-stmt-${stmtIdx}`}
-																className="space-y-1 border-b border-border/50 pb-2 last:border-b-0 last:pb-0"
-															>
-																<div className="flex items-center gap-2 font-semibold text-foreground">
-																	<span>{stmtKey})</span>
-																	<Badge variant="outline">
-																		{stmt.isTrue
-																			? t.exam.trueButton
-																			: t.exam.falseButton}
-																	</Badge>
-																</div>
-																<StemMarkdownRenderer
-																	markdown={stmt.textMarkdown}
-																/>
-																{stmt.explanationMarkdown !== undefined &&
-																stmt.explanationMarkdown.trim().length > 0 ? (
-																	<div className="pl-3 text-muted-foreground">
-																		<StemMarkdownRenderer
-																			markdown={stmt.explanationMarkdown}
-																		/>
-																	</div>
-																) : null}
-															</div>
-														)
-													})}
+											{hasOfficialKey ? (
+												<div>
+													<span className="font-semibold text-muted-foreground">
+														{t.exam.officialAnswerLabel}:{" "}
+													</span>
+													<span className="font-bold text-primary-border">
+														{officialAnswerText}
+													</span>
 												</div>
-											)
-										})}
+											) : (
+												<Badge variant="outline">
+													{t.exam.noOfficialAnswerKeyBadge}
+												</Badge>
+											)}
+										</div>
+										{hasOfficialKey &&
+										inspected.explanationMarkdown.trim().length > 0 ? (
+											<StemMarkdownRenderer
+												markdown={inspected.explanationMarkdown}
+											/>
+										) : null}
+										{hasOfficialKey
+											? ExamQuestion.match(inspected, {
+													MultipleChoiceQuestion: () => null,
+													ShortResponseQuestion: () => null,
+													TrueFalseClusterQuestion: (tfInspected) => (
+														<div
+															data-slot="exam-tf-statement-explanations"
+															className="space-y-2 rounded border border-border bg-muted/15 p-3 text-xs"
+														>
+															{tfInspected.statements.map((stmt, stmtIdx) => {
+																const stmtKey = STATEMENT_KEYS[stmtIdx] ?? "a"
+																return (
+																	<div
+																		key={`${tfInspected.questionId}-review-stmt-${stmtIdx}`}
+																		className="space-y-1 border-b border-border/50 pb-2 last:border-b-0 last:pb-0"
+																	>
+																		<div className="flex items-center gap-2 font-semibold text-foreground">
+																			<span>{stmtKey})</span>
+																			<Badge variant="outline">
+																				{stmt.isTrue
+																					? t.exam.trueButton
+																					: t.exam.falseButton}
+																			</Badge>
+																		</div>
+																		<StemMarkdownRenderer
+																			markdown={stmt.textMarkdown}
+																		/>
+																		{stmt.explanationMarkdown !== undefined &&
+																		stmt.explanationMarkdown.trim().length >
+																			0 ? (
+																			<div className="pl-3 text-muted-foreground">
+																				<StemMarkdownRenderer
+																					markdown={stmt.explanationMarkdown}
+																				/>
+																			</div>
+																		) : null}
+																	</div>
+																)
+															})}
+														</div>
+													)
+												})
+											: null}
 										<QuestionAiCoachingBar
 											key={inspected.questionId}
 											question={inspected}

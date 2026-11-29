@@ -236,13 +236,14 @@ export function getExamQuestionSectionNumber(
 	return count
 }
 
-const PLACEHOLDER_EXPLANATION_PREFIX_REGEX = /^(?:Đáp án đúng:|Đáp số đúng:)/u
+const PLACEHOLDER_EXPLANATION_REGEX =
+	/^(?:Đáp án đúng:\s*(?:[ABCD]|a\)\s*(?:Đúng|Sai),\s*b\)\s*(?:Đúng|Sai),\s*c\)\s*(?:Đúng|Sai),\s*d\)\s*(?:Đúng|Sai)|[+-]?\d+(?:[.,]\d+)?)\.?|Đáp số đúng:\s*[+-]?\d+(?:[.,]\d+)?\.?|Đáp án:\s*(?:a\)\s*[ĐS],\s*b\)\s*[ĐS],\s*c\)\s*[ĐS],\s*d\)\s*[ĐS]|[+-]?\d+(?:[.,]\d+)?)\.?)$/u
 
 export function syncPlaceholderAnswerExplanation(
 	question: ExamQuestion
 ): ExamQuestion {
 	const trimmed = question.explanationMarkdown.trim()
-	if (!PLACEHOLDER_EXPLANATION_PREFIX_REGEX.test(trimmed)) {
+	if (!PLACEHOLDER_EXPLANATION_REGEX.test(trimmed)) {
 		return question
 	}
 	const letters = ["A", "B", "C", "D"] as const

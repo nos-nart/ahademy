@@ -4,16 +4,12 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { formatSubjectPaperHeader } from "../src/curriculum";
 import {
-	applyAnswerKeyToExam,
 	computeDeterministicExamId,
 	convertOmmlToLatex,
 	decodeMathTypeOleEquation,
-	formatExamAnswerKeyText,
-	parseAnswerKeyText,
 	parseDocxMockExam,
 	parseExpectedNumericAnswer,
 } from "../src/docx-exam-parser";
-import { QuestionId } from "../src/ids";
 import { scoreMockExam } from "../src/exam-scoring";
 
 const FIXTURE_PATH = path.resolve(
@@ -147,49 +143,22 @@ describe("parseDocxMockExam", () => {
 			}),
 		).toBe(firstParse.exam.examId);
 
-		// Format, edit, and re-apply official answer key
-		const exportedKey = formatExamAnswerKeyText(firstParse.exam);
-		expect(exportedKey).toContain("1.D 2.A");
-		expect(exportedKey).toContain("Câu 1: Đ Đ Đ S");
-		expect(exportedKey).toContain("Câu 1: 242");
-
-		const customKeyText = [
-			"PHẦN I",
-			"1.B 2.C",
-			"PHẦN II",
-			"Câu 1: S Đ S Đ",
-			"PHẦN III",
-			"Câu 1: 314",
-		].join("\n");
-		const parsedKey = parseAnswerKeyText(customKeyText);
-		expect(parsedKey.part1.get(1)).toBe("B");
-		expect(parsedKey.part2.get(1)).toEqual({
-			a: false,
-			b: true,
-			c: false,
-			d: true,
-		});
-		expect(parsedKey.part3.get(1)).toBe(314);
-
-		const updatedExam = applyAnswerKeyToExam(firstParse.exam, customKeyText);
-		const updatedQ1 = updatedExam.questions[0];
-		expect(
-			updatedQ1?._tag === "MultipleChoiceQuestion"
-				? updatedQ1.correctOptionIndex
-				: -1,
-		).toBe(1);
-
-		const scoreSummary = scoreMockExam(updatedExam, [
-			{
-				_tag: "MultipleChoiceAnswer",
-				questionId:
-					updatedExam.questions[0]?.questionId ??
-					QuestionId.makeUnsafe("p1-cau-1"),
-				selectedOptionIndex: 1,
-			},
-		]);
-		expect(scoreSummary.correctQuestionCount).toBe(1);
-		expect(scoreSummary.totalScore).toBe(0.25);
+		// Verify deterministic scoring on parsed questions
+		const firstMcq = firstParse.exam.questions.find(
+			(q) => q._tag === "MultipleChoiceQuestion",
+		);
+		expect(firstMcq?._tag).toBe("MultipleChoiceQuestion");
+		if (firstMcq?._tag === "MultipleChoiceQuestion") {
+			const scoreSummary = scoreMockExam(firstParse.exam, [
+				{
+					_tag: "MultipleChoiceAnswer",
+					questionId: firstMcq.questionId,
+					selectedOptionIndex: firstMcq.correctOptionIndex,
+				},
+			]);
+			expect(scoreSummary.correctQuestionCount).toBe(1);
+			expect(scoreSummary.totalScore).toBe(0.25);
+		}
 			}),
 	);
 
@@ -350,17 +319,57 @@ describe("parseDocxMockExam", () => {
 		expect(parseExpectedNumericAnswer("\u22122,5")).toBe(-2.5);
 		expect(parseExpectedNumericAnswer("30,2 V")).toBe(30.2);
 		expect(parseExpectedNumericAnswer("0x10")).toBeNull();
-
-		const keyWithUnitsAndHex = parseAnswerKeyText(
-			[
-				"PHẦN III",
-				"Câu 1: \u22122,5; Câu 2: 30,2 V; Câu 3: 0x10",
-			].join("\n"),
-		);
-		expect(keyWithUnitsAndHex.part3.get(1)).toBe(-2.5);
-		expect(keyWithUnitsAndHex.part3.get(2)).toBe(30.2);
-		expect(keyWithUnitsAndHex.part3.has(3)).toBe(false);
 	});
+
+	it.effect(
+		"omits fake answer explanations on keyless DOCX archives",
+		() =>
+			Effect.gen(function* () {
+				const xml =
+					'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+					'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+					"<w:p><w:r><w:t>PHẦN I</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>Câu 1. Một vật dao động điều hòa.</w:t></w:r></w:p>" +
+					"<w:p><w:r><w:t>A. Đáp án A. B. Đáp án B. C. Đáp án C. D. Đáp án D.</w:t></w:r></w:p>" +
+					"</w:body></w:document>";
+				const nameBytes = new TextEncoder().encode("word/document.xml");
+				const dataBytes = new TextEncoder().encode(xml);
+				const localLen = 30 + nameBytes.length + dataBytes.length;
+				const cdLen = 46 + nameBytes.length;
+				const zip = new Uint8Array(localLen + cdLen + 22);
+				const view = new DataView(zip.buffer);
+				// Local file header
+				view.setUint32(0, 0x04034b50, true);
+				view.setUint16(4, 20, true);
+				view.setUint32(18, dataBytes.length, true);
+				view.setUint32(22, dataBytes.length, true);
+				view.setUint16(26, nameBytes.length, true);
+				zip.set(nameBytes, 30);
+				zip.set(dataBytes, 30 + nameBytes.length);
+				// Central directory header
+				const cdOff = localLen;
+				view.setUint32(cdOff, 0x02014b50, true);
+				view.setUint16(cdOff + 4, 20, true);
+				view.setUint16(cdOff + 6, 20, true);
+				view.setUint32(cdOff + 20, dataBytes.length, true);
+				view.setUint32(cdOff + 24, dataBytes.length, true);
+				view.setUint16(cdOff + 28, nameBytes.length, true);
+				zip.set(nameBytes, cdOff + 46);
+				// EOCD
+				const eocdOff = cdOff + cdLen;
+				view.setUint32(eocdOff, 0x06054b50, true);
+				view.setUint16(eocdOff + 8, 1, true);
+				view.setUint16(eocdOff + 10, 1, true);
+				view.setUint32(eocdOff + 12, cdLen, true);
+				view.setUint32(eocdOff + 16, cdOff, true);
+
+				const parsed = yield* parseDocxMockExam(zip, { subject: "physics" });
+				expect(parsed.hasCompleteAnswerKey).toBe(false);
+				expect(parsed.exam.hasOfficialAnswerKey).toBe(false);
+				expect(parsed.exam.questions).toHaveLength(1);
+				expect(parsed.exam.questions[0]?.explanationMarkdown).toBe("");
+			}),
+	);
 
 	it.effect(
 		"fails with typed ExamParseError for non-ZIP bytes and ZIP archives missing word/document.xml",

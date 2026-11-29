@@ -6,6 +6,7 @@ import {
 	getExamQuestionPartKind,
 	getExamQuestionSectionNumber,
 	type MockExam,
+	normalizeShortResponseNumber,
 	parseDocxMockExam,
 	parsePdfExamArchive,
 	partitionExamQuestionsByPart,
@@ -723,11 +724,18 @@ export function AdminExamBuilder({
 		if (activeExam === null) {
 			return
 		}
-		const resized = resizeExamQuestionSections(activeExam, {
-			part1Count: Math.max(0, Math.min(50, part1Count)),
-			part2Count: Math.max(0, Math.min(20, part2Count)),
-			part3Count: Math.max(0, Math.min(20, part3Count))
-		})
+		const boundedP1 = Math.max(0, Math.min(50, part1Count))
+		const boundedP2 = Math.max(0, Math.min(20, part2Count))
+		const boundedP3 = Math.max(0, Math.min(20, part3Count))
+		const clampedCounts =
+			boundedP1 + boundedP2 + boundedP3 < 1
+				? { part1Count: 1, part2Count: 0, part3Count: 0 }
+				: {
+						part1Count: boundedP1,
+						part2Count: boundedP2,
+						part3Count: boundedP3
+					}
+		const resized = resizeExamQuestionSections(activeExam, clampedCounts)
 		setEditedExamOverride(resized)
 		setInlineEditState(null)
 		setIsPublished(false)
@@ -812,19 +820,15 @@ export function AdminExamBuilder({
 				ShortResponseQuestion: (sr): ExamQuestion => {
 					const trimmedExpected = shortNumericDraft.trim()
 					const trimmedTol = shortToleranceDraft.trim()
-					const parsedExpected =
-						trimmedExpected.length > 0
-							? Number(trimmedExpected.replaceAll(",", "."))
-							: Number.NaN
+					const parsedExpected = normalizeShortResponseNumber(trimmedExpected)
 					const parsedTol =
 						trimmedTol.length > 0
 							? Number(trimmedTol.replaceAll(",", "."))
 							: Number.NaN
 					return {
 						...sr,
-						expectedNumericAnswer: Number.isFinite(parsedExpected)
-							? parsedExpected
-							: sr.expectedNumericAnswer,
+						expectedNumericAnswer:
+							parsedExpected !== null ? parsedExpected : sr.expectedNumericAnswer,
 						tolerance:
 							Number.isFinite(parsedTol) && parsedTol >= 0
 								? parsedTol
@@ -906,12 +910,8 @@ export function AdminExamBuilder({
 							if (rawText === undefined) {
 								return sr
 							}
-							const trimmed = rawText.trim()
-							if (trimmed.length === 0) {
-								return sr
-							}
-							const parsed = Number(trimmed.replaceAll(",", "."))
-							return Number.isFinite(parsed)
+							const parsed = normalizeShortResponseNumber(rawText)
+							return parsed !== null
 								? { ...sr, expectedNumericAnswer: parsed }
 								: sr
 						}
@@ -949,7 +949,9 @@ export function AdminExamBuilder({
 		if (onPublishExam !== undefined) {
 			onPublishExam(publishedExam, imageBytes)
 		} else {
-			savePublishedExamToStorage(publishedExam, imageBytes)
+			savePublishedExamToStorage(publishedExam, imageBytes, {
+				syncRemote: true
+			})
 		}
 		setEditedExamOverride(publishedExam)
 		setIsPublished(true)
@@ -1260,10 +1262,17 @@ export function AdminExamBuilder({
 																						onClick={() =>
 																							updateAnswerKeyDraftQuestion(
 																								mc.questionId,
-																								() => ({
-																									...mc,
-																									correctOptionIndex: typedIdx
-																								})
+																								(q) =>
+																									ExamQuestion.match(q, {
+																										MultipleChoiceQuestion: (currentMc) => ({
+																											...currentMc,
+																											correctOptionIndex: typedIdx
+																										}),
+																										TrueFalseClusterQuestion: (currentTf) =>
+																											currentTf,
+																										ShortResponseQuestion: (currentSr) =>
+																											currentSr
+																									})
 																							)
 																						}
 																					>
@@ -1321,18 +1330,28 @@ export function AdminExamBuilder({
 																								onClick={() =>
 																									updateAnswerKeyDraftQuestion(
 																										tf.questionId,
-																										() => ({
-																											...tf,
-																											statements:
-																												replaceTupleItem4(
-																													tf.statements,
-																													stmtIdx,
-																													(item) => ({
-																														...item,
-																														isTrue: true
-																													})
-																												)
-																										})
+																										(q) =>
+																											ExamQuestion.match(q, {
+																												TrueFalseClusterQuestion:
+																													(currentTf) => ({
+																														...currentTf,
+																														statements:
+																															replaceTupleItem4(
+																																currentTf.statements,
+																																stmtIdx,
+																																(item) => ({
+																																	...item,
+																																	isTrue: true
+																																})
+																															)
+																													}),
+																												MultipleChoiceQuestion: (
+																													currentMc
+																												) => currentMc,
+																												ShortResponseQuestion: (
+																													currentSr
+																												) => currentSr
+																											})
 																									)
 																								}
 																							>
@@ -1349,18 +1368,28 @@ export function AdminExamBuilder({
 																								onClick={() =>
 																									updateAnswerKeyDraftQuestion(
 																										tf.questionId,
-																										() => ({
-																											...tf,
-																											statements:
-																												replaceTupleItem4(
-																													tf.statements,
-																													stmtIdx,
-																													(item) => ({
-																														...item,
-																														isTrue: false
-																													})
-																												)
-																										})
+																										(q) =>
+																											ExamQuestion.match(q, {
+																												TrueFalseClusterQuestion:
+																													(currentTf) => ({
+																														...currentTf,
+																														statements:
+																															replaceTupleItem4(
+																																currentTf.statements,
+																																stmtIdx,
+																																(item) => ({
+																																	...item,
+																																	isTrue: false
+																																})
+																															)
+																													}),
+																												MultipleChoiceQuestion: (
+																													currentMc
+																												) => currentMc,
+																												ShortResponseQuestion: (
+																													currentSr
+																												) => currentSr
+																											})
 																									)
 																								}
 																							>
@@ -1570,11 +1599,18 @@ export function AdminExamBuilder({
 												? Math.max(0, Math.min(max, parsed))
 												: fallback
 										}
-										handleResizeSectionCounts(
-											parseCount(src.p1, activeP1.length, 50),
-											parseCount(src.p2, activeP2.length, 20),
-											parseCount(src.p3, activeP3.length, 20)
-										)
+										const nextP1 = parseCount(src.p1, activeP1.length, 50)
+										const nextP2 = parseCount(src.p2, activeP2.length, 20)
+										const nextP3 = parseCount(src.p3, activeP3.length, 20)
+										if (
+											nextP1 === activeP1.length &&
+											nextP2 === activeP2.length &&
+											nextP3 === activeP3.length
+										) {
+											setSectionCountDrafts(null)
+											return
+										}
+										handleResizeSectionCounts(nextP1, nextP2, nextP3)
 										setSectionCountDrafts(null)
 									}
 									return (
