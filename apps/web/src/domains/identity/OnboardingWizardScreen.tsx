@@ -32,6 +32,8 @@ import {
 	goBackOnboardingStep,
 	navigateOnboardingStep,
 	ONBOARDING_STEM_SUBJECTS,
+	type OnboardingDraftState,
+	type OnboardingRole,
 	type OnboardingValidationIssue,
 	type StudentOnboardingPayload,
 	selectOnboardingGradeTrack,
@@ -39,6 +41,10 @@ import {
 	type TeacherOnboardingPayload,
 	toggleOnboardingSubject
 } from "./onboarding-model"
+
+type SetOnboardingDraft = (
+	updater: (prev: OnboardingDraftState) => OnboardingDraftState
+) => void
 
 export interface OnboardingStepperDialogProps {
 	readonly open: boolean
@@ -70,6 +76,695 @@ function resolveValidationMessage(
 	}
 }
 
+function parseStableFocusSubjects(
+	focusSubjectsKey: string
+): ReadonlyArray<SelectableStemSubject> {
+	const byName = new Map<string, SelectableStemSubject>(
+		SELECTABLE_STEM_SUBJECTS.map((subject) => [subject, subject])
+	)
+	return focusSubjectsKey.split(",").flatMap((token) => {
+		const matched = byName.get(token)
+		return matched !== undefined ? [matched] : []
+	})
+}
+
+function resolveOnboardingSummaryText(
+	draft: OnboardingDraftState,
+	locale: AhademyLocale,
+	copy: I18nMessages["onboarding"]
+): string {
+	if (draft.role === "teacher") {
+		return copy.summaryTeacherFormat(
+			draft.schoolName.trim() || copy.roleTeacherTitle,
+			draft.focusSubjects.length
+		)
+	}
+	const gradeLabel = formatGradeOrTrackLabel(draft.gradeOrTrack, locale)
+	const trimmedTarget = draft.targetSchoolName.trim()
+	if (trimmedTarget.length > 0) {
+		return copy.summaryStudentWithTargetFormat(
+			gradeLabel,
+			draft.focusSubjects.length,
+			trimmedTarget
+		)
+	}
+	return copy.summaryStudentFormat(gradeLabel, draft.focusSubjects.length)
+}
+
+function OnboardingStepperHeader({
+	copy,
+	role
+}: {
+	readonly copy: I18nMessages["onboarding"]
+	readonly role: OnboardingRole
+}) {
+	return (
+		<div className="shrink-0 space-y-4 border-b border-border/70 px-6 pt-6 pb-4">
+			<Dialog.Header>
+				<Dialog.Title>{copy.dialogTitle}</Dialog.Title>
+				<Dialog.Description>{copy.dialogDescription}</Dialog.Description>
+			</Dialog.Header>
+
+			<Stepper.Nav aria-label={copy.dialogAria}>
+				<Stepper.Item step={1}>
+					<Stepper.Trigger className="gap-2 px-1 py-0.5">
+						<Stepper.Indicator className="size-7 text-xs">1</Stepper.Indicator>
+						<Stepper.Title className="text-xs sm:text-sm">
+							{copy.stepRole}
+						</Stepper.Title>
+					</Stepper.Trigger>
+					<Stepper.Separator className="min-w-3 sm:min-w-6" />
+				</Stepper.Item>
+
+				<Stepper.Item step={2}>
+					<Stepper.Trigger className="gap-2 px-1 py-0.5">
+						<Stepper.Indicator className="size-7 text-xs">2</Stepper.Indicator>
+						<Stepper.Title className="text-xs sm:text-sm">
+							{role === "teacher"
+								? copy.stepTeacherVerify
+								: copy.stepStudentSchool}
+						</Stepper.Title>
+					</Stepper.Trigger>
+					<Stepper.Separator className="min-w-3 sm:min-w-6" />
+				</Stepper.Item>
+
+				<Stepper.Item step={3}>
+					<Stepper.Trigger className="gap-2 px-1 py-0.5">
+						<Stepper.Indicator className="size-7 text-xs">3</Stepper.Indicator>
+						<Stepper.Title className="text-xs sm:text-sm">
+							{copy.stepSubjects}
+						</Stepper.Title>
+					</Stepper.Trigger>
+				</Stepper.Item>
+			</Stepper.Nav>
+		</div>
+	)
+}
+
+function OnboardingRoleOptionCard({
+	dataSlot,
+	selected,
+	title,
+	description,
+	icon,
+	onSelect
+}: {
+	readonly dataSlot: string
+	readonly selected: boolean
+	readonly title: string
+	readonly description: string
+	readonly icon: "student" | "teacher"
+	readonly onSelect: () => void
+}) {
+	return (
+		<button
+			type="button"
+			data-slot={dataSlot}
+			aria-pressed={selected}
+			onClick={onSelect}
+			className={`rounded border-2 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+				selected
+					? "border-primary-border bg-primary/10 elevate-primary"
+					: "border-border bg-background hover:bg-muted/30"
+			}`}
+		>
+			<div className="flex items-start justify-between gap-2">
+				<span className="inline-flex items-center gap-2 text-sm font-bold text-foreground">
+					{icon === "student" ? (
+						<GraduationCap
+							className="size-4 shrink-0 text-accent-ink"
+							aria-hidden="true"
+						/>
+					) : (
+						<School
+							className="size-4 shrink-0 text-accent-ink"
+							aria-hidden="true"
+						/>
+					)}
+					<span>{title}</span>
+				</span>
+				{selected ? (
+					<span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+						<Check className="size-3 stroke-[3]" aria-hidden="true" />
+					</span>
+				) : null}
+			</div>
+			<p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+				{description}
+			</p>
+		</button>
+	)
+}
+
+function OnboardingRoleStep({
+	draft,
+	copy,
+	setDraft
+}: {
+	readonly draft: OnboardingDraftState
+	readonly copy: I18nMessages["onboarding"]
+	readonly setDraft: SetOnboardingDraft
+}) {
+	return (
+		<Stepper.Content value={1} className="space-y-5">
+			<div
+				data-slot="onboarding-role-step"
+				className="grid gap-3 sm:grid-cols-2"
+			>
+				<OnboardingRoleOptionCard
+					dataSlot="onboarding-role-student-btn"
+					selected={draft.role === "student"}
+					title={copy.roleStudentTitle}
+					description={copy.roleStudentDesc}
+					icon="student"
+					onSelect={() => {
+						setDraft((prev) => selectOnboardingRole(prev, "student"))
+					}}
+				/>
+				<OnboardingRoleOptionCard
+					dataSlot="onboarding-role-teacher-btn"
+					selected={draft.role === "teacher"}
+					title={copy.roleTeacherTitle}
+					description={copy.roleTeacherDesc}
+					icon="teacher"
+					onSelect={() => {
+						setDraft((prev) => selectOnboardingRole(prev, "teacher"))
+					}}
+				/>
+			</div>
+
+			<div className="space-y-1.5">
+				<label
+					htmlFor="onboarding-display-name"
+					className="text-xs font-semibold text-foreground"
+				>
+					{copy.displayNameLabel}
+				</label>
+				<Input
+					id="onboarding-display-name"
+					data-slot="onboarding-name-input"
+					value={draft.displayName}
+					onChange={(e) => {
+						const nextValue = e.currentTarget.value
+						setDraft((prev) => ({
+							...prev,
+							displayName: nextValue,
+							validationIssue: null
+						}))
+					}}
+					placeholder={
+						draft.role === "teacher"
+							? copy.displayNamePlaceholderTeacher
+							: copy.displayNamePlaceholderStudent
+					}
+				/>
+			</div>
+		</Stepper.Content>
+	)
+}
+
+function OnboardingStudentStep({
+	draft,
+	locale,
+	copy,
+	setDraft
+}: {
+	readonly draft: OnboardingDraftState
+	readonly locale: AhademyLocale
+	readonly copy: I18nMessages["onboarding"]
+	readonly setDraft: SetOnboardingDraft
+}) {
+	const activeStage = resolveEducationStageForGradeTrack(draft.gradeOrTrack)
+	const targetPickerMode = resolveTargetSchoolPickerMode(draft.gradeOrTrack)
+	const stageLabel = formatStageLabel(activeStage, locale)
+	const stageDefaultSubjectList = DEFAULT_ONBOARDING_SUBJECTS_BY_STAGE[
+		activeStage
+	]
+		.map((subject) => formatSubjectLabel(subject, locale))
+		.join(", ")
+
+	return (
+		<div data-slot="onboarding-student-step" className="space-y-4">
+			<div className="space-y-1.5">
+				<label
+					htmlFor="onboarding-grade-select"
+					className="text-xs font-semibold text-foreground"
+				>
+					{copy.gradeLabel}
+				</label>
+				<Select.Root
+					value={draft.gradeOrTrack}
+					onValueChange={(nextGrade) => {
+						if (nextGrade !== null) {
+							setDraft((prev) => selectOnboardingGradeTrack(prev, nextGrade))
+						}
+					}}
+				>
+					<Select.Trigger
+						id="onboarding-grade-select"
+						data-slot="onboarding-grade-select"
+						aria-label={copy.gradeLabel}
+						className="w-full"
+					>
+						<Select.Value>
+							{formatGradeOrTrackLabel(draft.gradeOrTrack, locale)}
+						</Select.Value>
+						<Select.Icon />
+					</Select.Trigger>
+					<Select.Portal>
+						<Select.Positioner className="z-[100]">
+							<Select.Popup>
+								<Select.List>
+									{ALL_STUDENT_GRADE_TRACKS.map((grade) => (
+										<Select.Item key={grade} value={grade}>
+											<Select.ItemText>
+												{formatGradeOrTrackLabel(grade, locale)}
+											</Select.ItemText>
+											<Select.ItemIndicator>✓</Select.ItemIndicator>
+										</Select.Item>
+									))}
+								</Select.List>
+							</Select.Popup>
+						</Select.Positioner>
+					</Select.Portal>
+				</Select.Root>
+				<p
+					data-slot="onboarding-stage-preview"
+					className="rounded border border-border/70 bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
+				>
+					{copy.stagePreviewHintFormat(stageLabel, stageDefaultSubjectList)}
+				</p>
+			</div>
+
+			<div className="min-w-0 space-y-1.5">
+				<label
+					htmlFor="onboarding-school-name"
+					className="text-xs font-semibold text-foreground"
+				>
+					{copy.studentSchoolLabel}
+				</label>
+				<VirtualizedSchoolCombobox
+					id="onboarding-school-name"
+					inputDataSlot="onboarding-school-input"
+					value={draft.schoolName}
+					onValueChange={(nextSchool) => {
+						setDraft((prev) => ({
+							...prev,
+							schoolName: nextSchool,
+							validationIssue: null
+						}))
+					}}
+					gradeOrTrack={draft.gradeOrTrack}
+					locale={locale}
+					placeholder={copy.schoolPlaceholder}
+				/>
+			</div>
+
+			<div className="min-w-0 space-y-1.5">
+				<label
+					htmlFor="onboarding-target-school-name"
+					className="text-xs font-semibold text-foreground"
+				>
+					{copy.studentTargetSchoolLabel}
+				</label>
+				{targetPickerMode.kind === "k12_catalog" ? (
+					<VirtualizedSchoolCombobox
+						id="onboarding-target-school-name"
+						inputDataSlot="onboarding-target-school-input"
+						value={draft.targetSchoolName}
+						onValueChange={(nextTargetSchool) => {
+							setDraft((prev) => ({
+								...prev,
+								targetSchoolName: nextTargetSchool,
+								validationIssue: null
+							}))
+						}}
+						stageFilter={targetPickerMode.targetStage}
+						locale={locale}
+						placeholder={
+							targetPickerMode.targetStage === "middle"
+								? copy.targetSchoolPlaceholderMiddle
+								: copy.targetSchoolPlaceholderHigh
+						}
+					/>
+				) : (
+					<Input
+						id="onboarding-target-school-name"
+						data-slot="onboarding-target-school-input"
+						value={draft.targetSchoolName}
+						onChange={(e) => {
+							const nextTargetSchool = e.currentTarget.value
+							setDraft((prev) => ({
+								...prev,
+								targetSchoolName: nextTargetSchool,
+								validationIssue: null
+							}))
+						}}
+						placeholder={copy.targetSchoolPlaceholderUniversity}
+					/>
+				)}
+				<p className="text-[11px] text-muted-foreground">
+					{copy.studentTargetSchoolHint}
+				</p>
+			</div>
+		</div>
+	)
+}
+
+function OnboardingTeacherStep({
+	draft,
+	locale,
+	copy,
+	setDraft
+}: {
+	readonly draft: OnboardingDraftState
+	readonly locale: AhademyLocale
+	readonly copy: I18nMessages["onboarding"]
+	readonly setDraft: SetOnboardingDraft
+}) {
+	const isInstitutionalEmail =
+		draft.verificationTrack === "institutional_email"
+	return (
+		<div data-slot="onboarding-teacher-step" className="space-y-4">
+			<div
+				data-slot="teacher-zero-id-notice"
+				className="flex items-start gap-2.5 rounded border border-primary-border/40 bg-primary/10 px-3.5 py-2.5 text-xs text-foreground"
+			>
+				<ShieldCheck
+					className="mt-0.5 size-4 shrink-0 text-accent-ink"
+					aria-hidden="true"
+				/>
+				<div className="space-y-0.5">
+					<p className="font-bold">{copy.teacherPrivacyTitle}</p>
+					<p className="text-muted-foreground">{copy.teacherPrivacyBody}</p>
+				</div>
+			</div>
+
+			<div className="min-w-0 space-y-1.5">
+				<label
+					htmlFor="onboarding-school-name"
+					className="text-xs font-semibold text-foreground"
+				>
+					{copy.teacherSchoolLabel}
+				</label>
+				<VirtualizedSchoolCombobox
+					id="onboarding-school-name"
+					inputDataSlot="onboarding-school-input"
+					value={draft.schoolName}
+					onValueChange={(nextSchool) => {
+						setDraft((prev) => ({
+							...prev,
+							schoolName: nextSchool,
+							validationIssue: null
+						}))
+					}}
+					locale={locale}
+					placeholder={copy.schoolPlaceholder}
+				/>
+			</div>
+
+			<div className="space-y-1.5">
+				<span className="text-xs font-semibold text-foreground">
+					{copy.teacherTrackLabel}
+				</span>
+				<ButtonGroup aria-label={copy.teacherTrackAria}>
+					<Button
+						type="button"
+						size="xs"
+						data-slot="teacher-track-edu-btn"
+						variant={isInstitutionalEmail ? "default" : "secondary"}
+						onClick={() => {
+							setDraft((prev) => ({
+								...prev,
+								verificationTrack: "institutional_email",
+								validationIssue: null
+							}))
+						}}
+					>
+						{copy.teacherTrackEdu}
+					</Button>
+					<Button
+						type="button"
+						size="xs"
+						data-slot="teacher-track-portfolio-btn"
+						variant={!isInstitutionalEmail ? "default" : "secondary"}
+						onClick={() => {
+							setDraft((prev) => ({
+								...prev,
+								verificationTrack: "portfolio_proof",
+								validationIssue: null
+							}))
+						}}
+					>
+						{copy.teacherTrackPortfolio}
+					</Button>
+				</ButtonGroup>
+			</div>
+
+			<div className="grid gap-3 sm:grid-cols-2">
+				<div className="space-y-1.5">
+					<label
+						htmlFor="onboarding-teacher-dept"
+						className="text-xs font-semibold text-foreground"
+					>
+						{copy.teacherDeptLabel}
+					</label>
+					<Input
+						id="onboarding-teacher-dept"
+						data-slot="onboarding-teacher-dept-input"
+						value={draft.teacherDepartment}
+						onChange={(e) => {
+							const nextDept = e.currentTarget.value
+							setDraft((prev) => ({
+								...prev,
+								teacherDepartment: nextDept,
+								validationIssue: null
+							}))
+						}}
+						placeholder={copy.teacherDeptPlaceholder}
+					/>
+				</div>
+
+				<div className="space-y-1.5">
+					<label
+						htmlFor="onboarding-teacher-email"
+						className="text-xs font-semibold text-foreground"
+					>
+						{isInstitutionalEmail
+							? copy.teacherEmailEduLabel
+							: copy.teacherEmailContactLabel}
+					</label>
+					<Input
+						id="onboarding-teacher-email"
+						data-slot="onboarding-teacher-email-input"
+						value={draft.teacherEmail}
+						onChange={(e) => {
+							const nextEmail = e.currentTarget.value
+							setDraft((prev) => ({
+								...prev,
+								teacherEmail: nextEmail,
+								validationIssue: null
+							}))
+						}}
+						placeholder={
+							isInstitutionalEmail
+								? copy.teacherEmailEduPlaceholder
+								: copy.teacherEmailContactPlaceholder
+						}
+					/>
+				</div>
+			</div>
+
+			{!isInstitutionalEmail ? (
+				<div className="space-y-1.5">
+					<label
+						htmlFor="onboarding-teacher-portfolio"
+						className="text-xs font-semibold text-foreground"
+					>
+						{copy.teacherPortfolioLabel}
+					</label>
+					<Input
+						id="onboarding-teacher-portfolio"
+						data-slot="onboarding-teacher-portfolio-input"
+						value={draft.teacherPortfolioUrl}
+						onChange={(e) => {
+							const nextUrl = e.currentTarget.value
+							setDraft((prev) => ({
+								...prev,
+								teacherPortfolioUrl: nextUrl,
+								validationIssue: null
+							}))
+						}}
+						placeholder={copy.teacherPortfolioPlaceholder}
+					/>
+				</div>
+			) : null}
+
+			<div className="space-y-1.5">
+				<label
+					htmlFor="onboarding-teacher-note"
+					className="text-xs font-semibold text-foreground"
+				>
+					{copy.teacherNoteLabel}
+				</label>
+				<Input
+					id="onboarding-teacher-note"
+					data-slot="onboarding-teacher-note-input"
+					value={draft.credentialNote}
+					onChange={(e) => {
+						const nextNote = e.currentTarget.value
+						setDraft((prev) => ({
+							...prev,
+							credentialNote: nextNote,
+							validationIssue: null
+						}))
+					}}
+					placeholder={copy.teacherNotePlaceholder}
+				/>
+			</div>
+		</div>
+	)
+}
+
+function OnboardingSubjectsStep({
+	draft,
+	locale,
+	copy,
+	setDraft
+}: {
+	readonly draft: OnboardingDraftState
+	readonly locale: AhademyLocale
+	readonly copy: I18nMessages["onboarding"]
+	readonly setDraft: SetOnboardingDraft
+}) {
+	return (
+		<Stepper.Content value={3} className="space-y-4">
+			<div data-slot="onboarding-subjects-step" className="space-y-4">
+				<div className="space-y-1">
+					<p className="text-sm font-semibold text-foreground">
+						{draft.role === "teacher"
+							? copy.subjectsHeadingTeacher
+							: copy.subjectsHeadingStudent}
+					</p>
+					<p className="text-xs text-muted-foreground">{copy.subjectsHelper}</p>
+				</div>
+
+				<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+					{ONBOARDING_STEM_SUBJECTS.map((subject) => {
+						const isSelected = draft.focusSubjects.includes(subject)
+						return (
+							<button
+								key={subject}
+								type="button"
+								data-slot="onboarding-subject-pill"
+								data-subject={subject}
+								aria-pressed={isSelected}
+								onClick={() => {
+									setDraft((prev) => toggleOnboardingSubject(prev, subject))
+								}}
+								className={`flex items-center justify-between gap-2 rounded border-2 px-3 py-2.5 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+									isSelected
+										? "border-primary-border bg-primary/10 text-foreground elevate-primary"
+										: "border-border bg-background text-foreground hover:bg-muted/30"
+								}`}
+							>
+								<span className="flex min-w-0 items-center gap-2">
+									<SubjectIcon subject={subject} size="sm" />
+									<span className="truncate">
+										{formatSubjectLabel(subject, locale)}
+									</span>
+								</span>
+								{isSelected ? (
+									<Check
+										className="size-3.5 shrink-0 text-accent-ink stroke-[2.5]"
+										aria-hidden="true"
+									/>
+								) : null}
+							</button>
+						)
+					})}
+				</div>
+
+				<p
+					data-slot="onboarding-setup-summary"
+					className="rounded border border-border/70 bg-muted/30 px-3 py-2 text-xs font-medium text-muted-foreground"
+				>
+					{resolveOnboardingSummaryText(draft, locale, copy)}
+				</p>
+			</div>
+		</Stepper.Content>
+	)
+}
+
+function OnboardingDialogFooter({
+	draft,
+	copy,
+	onBack,
+	onSkipOnboarding,
+	onNext,
+	onSubmit
+}: {
+	readonly draft: OnboardingDraftState
+	readonly copy: I18nMessages["onboarding"]
+	readonly onBack: () => void
+	readonly onSkipOnboarding: (() => void) | undefined
+	readonly onNext: () => void
+	readonly onSubmit: () => void
+}) {
+	return (
+		<Dialog.Footer className="mt-0 flex shrink-0 flex-row items-center justify-between gap-2 border-t border-border/70 bg-muted/20 px-6 py-3.5 sm:flex-row sm:justify-between">
+			<div className="flex items-center gap-2">
+				{draft.step > 1 ? (
+					<Button
+						type="button"
+						size="sm"
+						variant="secondary"
+						data-slot="onboarding-back-btn"
+						onClick={onBack}
+					>
+						{copy.backButton}
+					</Button>
+				) : null}
+				{onSkipOnboarding !== undefined ? (
+					<Button
+						type="button"
+						size="sm"
+						variant="ghost"
+						data-slot="onboarding-skip-btn"
+						onClick={onSkipOnboarding}
+					>
+						{copy.skipButton}
+					</Button>
+				) : null}
+			</div>
+
+			{draft.step < 3 ? (
+				<Button
+					type="button"
+					size="sm"
+					variant="default"
+					data-slot="onboarding-next-btn"
+					onClick={onNext}
+				>
+					{copy.nextButton}
+				</Button>
+			) : (
+				<Button
+					type="button"
+					size="sm"
+					variant="default"
+					data-slot="onboarding-submit-btn"
+					onClick={onSubmit}
+				>
+					{draft.role === "teacher"
+						? copy.submitTeacherButton
+						: copy.submitStudentButton}
+				</Button>
+			)}
+		</Dialog.Footer>
+	)
+}
+
 export function OnboardingStepperDialog({
 	open,
 	locale,
@@ -94,15 +789,10 @@ export function OnboardingStepperDialog({
 		teacherPortfolioUrl
 	} = profile
 	const focusSubjectsKey = focusSubjects.join(",")
-	const stableFocusSubjects = useMemo(() => {
-		const byName = new Map<string, SelectableStemSubject>(
-			SELECTABLE_STEM_SUBJECTS.map((subject) => [subject, subject])
-		)
-		return focusSubjectsKey.split(",").flatMap((token) => {
-			const matched = byName.get(token)
-			return matched !== undefined ? [matched] : []
-		})
-	}, [focusSubjectsKey])
+	const stableFocusSubjects = useMemo(
+		() => parseStableFocusSubjects(focusSubjectsKey),
+		[focusSubjectsKey]
+	)
 	const draftAtom = useMemo(
 		() =>
 			Atom.make(
@@ -137,15 +827,6 @@ export function OnboardingStepperDialog({
 	)
 	const draft = useAtomValue(draftAtom)
 	const setDraft = useAtomSet(draftAtom)
-
-	const activeStage = resolveEducationStageForGradeTrack(draft.gradeOrTrack)
-	const targetPickerMode = resolveTargetSchoolPickerMode(draft.gradeOrTrack)
-	const stageLabel = formatStageLabel(activeStage, locale)
-	const stageDefaultSubjectList = DEFAULT_ONBOARDING_SUBJECTS_BY_STAGE[
-		activeStage
-	]
-		.map((subject) => formatSubjectLabel(subject, locale))
-		.join(", ")
 	const validationMessage = resolveValidationMessage(
 		draft.validationIssue,
 		copy
@@ -155,14 +836,6 @@ export function OnboardingStepperDialog({
 		if (nextStep === 1 || nextStep === 2 || nextStep === 3) {
 			setDraft((prev) => navigateOnboardingStep(prev, nextStep))
 		}
-	}
-
-	const handleNext = () => {
-		setDraft((prev) => advanceOnboardingStep(prev))
-	}
-
-	const handleBack = () => {
-		setDraft((prev) => goBackOnboardingStep(prev))
 	}
 
 	const handleSubmit = () => {
@@ -175,10 +848,7 @@ export function OnboardingStepperDialog({
 			}))
 			return
 		}
-		setDraft((prev) => ({
-			...prev,
-			validationIssue: null
-		}))
+		setDraft((prev) => ({ ...prev, validationIssue: null }))
 		if (result.role === "student") {
 			onCompleteStudentOnboarding(result.payload)
 			return
@@ -205,568 +875,40 @@ export function OnboardingStepperDialog({
 					onValueChange={handleStepperChange}
 					className="flex min-h-0 flex-1 flex-col"
 				>
-					<div className="shrink-0 space-y-4 border-b border-border/70 px-6 pt-6 pb-4">
-						<Dialog.Header>
-							<Dialog.Title>{copy.dialogTitle}</Dialog.Title>
-							<Dialog.Description>{copy.dialogDescription}</Dialog.Description>
-						</Dialog.Header>
-
-						<Stepper.Nav aria-label={copy.dialogAria}>
-							<Stepper.Item step={1}>
-								<Stepper.Trigger className="gap-2 px-1 py-0.5">
-									<Stepper.Indicator className="size-7 text-xs">
-										1
-									</Stepper.Indicator>
-									<Stepper.Title className="text-xs sm:text-sm">
-										{copy.stepRole}
-									</Stepper.Title>
-								</Stepper.Trigger>
-								<Stepper.Separator className="min-w-3 sm:min-w-6" />
-							</Stepper.Item>
-
-							<Stepper.Item step={2}>
-								<Stepper.Trigger className="gap-2 px-1 py-0.5">
-									<Stepper.Indicator className="size-7 text-xs">
-										2
-									</Stepper.Indicator>
-									<Stepper.Title className="text-xs sm:text-sm">
-										{draft.role === "teacher"
-											? copy.stepTeacherVerify
-											: copy.stepStudentSchool}
-									</Stepper.Title>
-								</Stepper.Trigger>
-								<Stepper.Separator className="min-w-3 sm:min-w-6" />
-							</Stepper.Item>
-
-							<Stepper.Item step={3}>
-								<Stepper.Trigger className="gap-2 px-1 py-0.5">
-									<Stepper.Indicator className="size-7 text-xs">
-										3
-									</Stepper.Indicator>
-									<Stepper.Title className="text-xs sm:text-sm">
-										{copy.stepSubjects}
-									</Stepper.Title>
-								</Stepper.Trigger>
-							</Stepper.Item>
-						</Stepper.Nav>
-					</div>
+					<OnboardingStepperHeader copy={copy} role={draft.role} />
 
 					<div className="h-[390px] max-h-[58dvh] overflow-y-auto px-6 py-5">
 						<Stepper.Panel className="pt-0">
-							<Stepper.Content value={1} className="space-y-5">
-								<div
-									data-slot="onboarding-role-step"
-									className="grid gap-3 sm:grid-cols-2"
-								>
-									<button
-										type="button"
-										data-slot="onboarding-role-student-btn"
-										aria-pressed={draft.role === "student"}
-										onClick={() => {
-											setDraft((prev) => selectOnboardingRole(prev, "student"))
-										}}
-										className={`rounded border-2 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-											draft.role === "student"
-												? "border-primary-border bg-primary/10 elevate-primary"
-												: "border-border bg-background hover:bg-muted/30"
-										}`}
-									>
-										<div className="flex items-start justify-between gap-2">
-											<span className="inline-flex items-center gap-2 text-sm font-bold text-foreground">
-												<GraduationCap
-													className="size-4 shrink-0 text-accent-ink"
-													aria-hidden="true"
-												/>
-												<span>{copy.roleStudentTitle}</span>
-											</span>
-											{draft.role === "student" ? (
-												<span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-													<Check
-														className="size-3 stroke-[3]"
-														aria-hidden="true"
-													/>
-												</span>
-											) : null}
-										</div>
-										<p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-											{copy.roleStudentDesc}
-										</p>
-									</button>
-
-									<button
-										type="button"
-										data-slot="onboarding-role-teacher-btn"
-										aria-pressed={draft.role === "teacher"}
-										onClick={() => {
-											setDraft((prev) => selectOnboardingRole(prev, "teacher"))
-										}}
-										className={`rounded border-2 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-											draft.role === "teacher"
-												? "border-primary-border bg-primary/10 elevate-primary"
-												: "border-border bg-background hover:bg-muted/30"
-										}`}
-									>
-										<div className="flex items-start justify-between gap-2">
-											<span className="inline-flex items-center gap-2 text-sm font-bold text-foreground">
-												<School
-													className="size-4 shrink-0 text-accent-ink"
-													aria-hidden="true"
-												/>
-												<span>{copy.roleTeacherTitle}</span>
-											</span>
-											{draft.role === "teacher" ? (
-												<span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-													<Check
-														className="size-3 stroke-[3]"
-														aria-hidden="true"
-													/>
-												</span>
-											) : null}
-										</div>
-										<p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-											{copy.roleTeacherDesc}
-										</p>
-									</button>
-								</div>
-
-								<div className="space-y-1.5">
-									<label
-										htmlFor="onboarding-display-name"
-										className="text-xs font-semibold text-foreground"
-									>
-										{copy.displayNameLabel}
-									</label>
-									<Input
-										id="onboarding-display-name"
-										data-slot="onboarding-name-input"
-										value={draft.displayName}
-										onChange={(e) => {
-											const nextValue = e.currentTarget.value
-											setDraft((prev) => ({
-												...prev,
-												displayName: nextValue,
-												validationIssue: null
-											}))
-										}}
-										placeholder={
-											draft.role === "teacher"
-												? copy.displayNamePlaceholderTeacher
-												: copy.displayNamePlaceholderStudent
-										}
-									/>
-								</div>
-							</Stepper.Content>
+							<OnboardingRoleStep
+								draft={draft}
+								copy={copy}
+								setDraft={setDraft}
+							/>
 
 							<Stepper.Content value={2} className="space-y-4">
 								{draft.role === "student" ? (
-									<div
-										data-slot="onboarding-student-step"
-										className="space-y-4"
-									>
-										<div className="space-y-1.5">
-											<label
-												htmlFor="onboarding-grade-select"
-												className="text-xs font-semibold text-foreground"
-											>
-												{copy.gradeLabel}
-											</label>
-											<Select.Root
-												value={draft.gradeOrTrack}
-												onValueChange={(nextGrade) => {
-													if (nextGrade !== null) {
-														setDraft((prev) =>
-															selectOnboardingGradeTrack(prev, nextGrade)
-														)
-													}
-												}}
-											>
-												<Select.Trigger
-													id="onboarding-grade-select"
-													data-slot="onboarding-grade-select"
-													aria-label={copy.gradeLabel}
-													className="w-full"
-												>
-													<Select.Value>
-														{formatGradeOrTrackLabel(
-															draft.gradeOrTrack,
-															locale
-														)}
-													</Select.Value>
-													<Select.Icon />
-												</Select.Trigger>
-												<Select.Portal>
-													<Select.Positioner className="z-[100]">
-														<Select.Popup>
-															<Select.List>
-																{ALL_STUDENT_GRADE_TRACKS.map((grade) => (
-																	<Select.Item key={grade} value={grade}>
-																		<Select.ItemText>
-																			{formatGradeOrTrackLabel(grade, locale)}
-																		</Select.ItemText>
-																		<Select.ItemIndicator>
-																			✓
-																		</Select.ItemIndicator>
-																	</Select.Item>
-																))}
-															</Select.List>
-														</Select.Popup>
-													</Select.Positioner>
-												</Select.Portal>
-											</Select.Root>
-											<p
-												data-slot="onboarding-stage-preview"
-												className="rounded border border-border/70 bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
-											>
-												{copy.stagePreviewHintFormat(
-													stageLabel,
-													stageDefaultSubjectList
-												)}
-											</p>
-										</div>
-
-										<div className="min-w-0 space-y-1.5">
-											<label
-												htmlFor="onboarding-school-name"
-												className="text-xs font-semibold text-foreground"
-											>
-												{copy.studentSchoolLabel}
-											</label>
-											<VirtualizedSchoolCombobox
-												id="onboarding-school-name"
-												inputDataSlot="onboarding-school-input"
-												value={draft.schoolName}
-												onValueChange={(nextSchool) => {
-													setDraft((prev) => ({
-														...prev,
-														schoolName: nextSchool,
-														validationIssue: null
-													}))
-												}}
-												gradeOrTrack={draft.gradeOrTrack}
-												locale={locale}
-												placeholder={copy.schoolPlaceholder}
-											/>
-										</div>
-
-										<div className="min-w-0 space-y-1.5">
-											<label
-												htmlFor="onboarding-target-school-name"
-												className="text-xs font-semibold text-foreground"
-											>
-												{copy.studentTargetSchoolLabel}
-											</label>
-											{targetPickerMode.kind === "k12_catalog" ? (
-												<VirtualizedSchoolCombobox
-													id="onboarding-target-school-name"
-													inputDataSlot="onboarding-target-school-input"
-													value={draft.targetSchoolName}
-													onValueChange={(nextTargetSchool) => {
-														setDraft((prev) => ({
-															...prev,
-															targetSchoolName: nextTargetSchool,
-															validationIssue: null
-														}))
-													}}
-													stageFilter={targetPickerMode.targetStage}
-													locale={locale}
-													placeholder={
-														targetPickerMode.targetStage === "middle"
-															? copy.targetSchoolPlaceholderMiddle
-															: copy.targetSchoolPlaceholderHigh
-													}
-												/>
-											) : (
-												<Input
-													id="onboarding-target-school-name"
-													data-slot="onboarding-target-school-input"
-													value={draft.targetSchoolName}
-													onChange={(e) => {
-														const nextTargetSchool = e.currentTarget.value
-														setDraft((prev) => ({
-															...prev,
-															targetSchoolName: nextTargetSchool,
-															validationIssue: null
-														}))
-													}}
-													placeholder={copy.targetSchoolPlaceholderUniversity}
-												/>
-											)}
-											<p className="text-[11px] text-muted-foreground">
-												{copy.studentTargetSchoolHint}
-											</p>
-										</div>
-									</div>
+									<OnboardingStudentStep
+										draft={draft}
+										locale={locale}
+										copy={copy}
+										setDraft={setDraft}
+									/>
 								) : (
-									<div
-										data-slot="onboarding-teacher-step"
-										className="space-y-4"
-									>
-										<div
-											data-slot="teacher-zero-id-notice"
-											className="flex items-start gap-2.5 rounded border border-primary-border/40 bg-primary/10 px-3.5 py-2.5 text-xs text-foreground"
-										>
-											<ShieldCheck
-												className="mt-0.5 size-4 shrink-0 text-accent-ink"
-												aria-hidden="true"
-											/>
-											<div className="space-y-0.5">
-												<p className="font-bold">{copy.teacherPrivacyTitle}</p>
-												<p className="text-muted-foreground">
-													{copy.teacherPrivacyBody}
-												</p>
-											</div>
-										</div>
-
-										<div className="min-w-0 space-y-1.5">
-											<label
-												htmlFor="onboarding-school-name"
-												className="text-xs font-semibold text-foreground"
-											>
-												{copy.teacherSchoolLabel}
-											</label>
-											<VirtualizedSchoolCombobox
-												id="onboarding-school-name"
-												inputDataSlot="onboarding-school-input"
-												value={draft.schoolName}
-												onValueChange={(nextSchool) => {
-													setDraft((prev) => ({
-														...prev,
-														schoolName: nextSchool,
-														validationIssue: null
-													}))
-												}}
-												locale={locale}
-												placeholder={copy.schoolPlaceholder}
-											/>
-										</div>
-
-										<div className="space-y-1.5">
-											<span className="text-xs font-semibold text-foreground">
-												{copy.teacherTrackLabel}
-											</span>
-											<ButtonGroup aria-label={copy.teacherTrackAria}>
-												<Button
-													type="button"
-													size="xs"
-													data-slot="teacher-track-edu-btn"
-													variant={
-														draft.verificationTrack === "institutional_email"
-															? "default"
-															: "secondary"
-													}
-													onClick={() => {
-														setDraft((prev) => ({
-															...prev,
-															verificationTrack: "institutional_email",
-															validationIssue: null
-														}))
-													}}
-												>
-													{copy.teacherTrackEdu}
-												</Button>
-												<Button
-													type="button"
-													size="xs"
-													data-slot="teacher-track-portfolio-btn"
-													variant={
-														draft.verificationTrack === "portfolio_proof"
-															? "default"
-															: "secondary"
-													}
-													onClick={() => {
-														setDraft((prev) => ({
-															...prev,
-															verificationTrack: "portfolio_proof",
-															validationIssue: null
-														}))
-													}}
-												>
-													{copy.teacherTrackPortfolio}
-												</Button>
-											</ButtonGroup>
-										</div>
-
-										<div className="grid gap-3 sm:grid-cols-2">
-											<div className="space-y-1.5">
-												<label
-													htmlFor="onboarding-teacher-dept"
-													className="text-xs font-semibold text-foreground"
-												>
-													{copy.teacherDeptLabel}
-												</label>
-												<Input
-													id="onboarding-teacher-dept"
-													data-slot="onboarding-teacher-dept-input"
-													value={draft.teacherDepartment}
-													onChange={(e) => {
-														const nextDept = e.currentTarget.value
-														setDraft((prev) => ({
-															...prev,
-															teacherDepartment: nextDept,
-															validationIssue: null
-														}))
-													}}
-													placeholder={copy.teacherDeptPlaceholder}
-												/>
-											</div>
-
-											<div className="space-y-1.5">
-												<label
-													htmlFor="onboarding-teacher-email"
-													className="text-xs font-semibold text-foreground"
-												>
-													{draft.verificationTrack === "institutional_email"
-														? copy.teacherEmailEduLabel
-														: copy.teacherEmailContactLabel}
-												</label>
-												<Input
-													id="onboarding-teacher-email"
-													data-slot="onboarding-teacher-email-input"
-													value={draft.teacherEmail}
-													onChange={(e) => {
-														const nextEmail = e.currentTarget.value
-														setDraft((prev) => ({
-															...prev,
-															teacherEmail: nextEmail,
-															validationIssue: null
-														}))
-													}}
-													placeholder={
-														draft.verificationTrack === "institutional_email"
-															? copy.teacherEmailEduPlaceholder
-															: copy.teacherEmailContactPlaceholder
-													}
-												/>
-											</div>
-										</div>
-
-										{draft.verificationTrack === "portfolio_proof" ? (
-											<div className="space-y-1.5">
-												<label
-													htmlFor="onboarding-teacher-portfolio"
-													className="text-xs font-semibold text-foreground"
-												>
-													{copy.teacherPortfolioLabel}
-												</label>
-												<Input
-													id="onboarding-teacher-portfolio"
-													data-slot="onboarding-teacher-portfolio-input"
-													value={draft.teacherPortfolioUrl}
-													onChange={(e) => {
-														const nextUrl = e.currentTarget.value
-														setDraft((prev) => ({
-															...prev,
-															teacherPortfolioUrl: nextUrl,
-															validationIssue: null
-														}))
-													}}
-													placeholder={copy.teacherPortfolioPlaceholder}
-												/>
-											</div>
-										) : null}
-
-										<div className="space-y-1.5">
-											<label
-												htmlFor="onboarding-teacher-note"
-												className="text-xs font-semibold text-foreground"
-											>
-												{copy.teacherNoteLabel}
-											</label>
-											<Input
-												id="onboarding-teacher-note"
-												data-slot="onboarding-teacher-note-input"
-												value={draft.credentialNote}
-												onChange={(e) => {
-													const nextNote = e.currentTarget.value
-													setDraft((prev) => ({
-														...prev,
-														credentialNote: nextNote,
-														validationIssue: null
-													}))
-												}}
-												placeholder={copy.teacherNotePlaceholder}
-											/>
-										</div>
-									</div>
+									<OnboardingTeacherStep
+										draft={draft}
+										locale={locale}
+										copy={copy}
+										setDraft={setDraft}
+									/>
 								)}
 							</Stepper.Content>
 
-							<Stepper.Content value={3} className="space-y-4">
-								<div
-									data-slot="onboarding-subjects-step"
-									className="space-y-4"
-								>
-									<div className="space-y-1">
-										<p className="text-sm font-semibold text-foreground">
-											{draft.role === "teacher"
-												? copy.subjectsHeadingTeacher
-												: copy.subjectsHeadingStudent}
-										</p>
-										<p className="text-xs text-muted-foreground">
-											{copy.subjectsHelper}
-										</p>
-									</div>
-
-									<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-										{ONBOARDING_STEM_SUBJECTS.map((subject) => {
-											const isSelected = draft.focusSubjects.includes(subject)
-											return (
-												<button
-													key={subject}
-													type="button"
-													data-slot="onboarding-subject-pill"
-													data-subject={subject}
-													aria-pressed={isSelected}
-													onClick={() => {
-														setDraft((prev) =>
-															toggleOnboardingSubject(prev, subject)
-														)
-													}}
-													className={`flex items-center justify-between gap-2 rounded border-2 px-3 py-2.5 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-														isSelected
-															? "border-primary-border bg-primary/10 text-foreground elevate-primary"
-															: "border-border bg-background text-foreground hover:bg-muted/30"
-													}`}
-												>
-													<span className="flex min-w-0 items-center gap-2">
-														<SubjectIcon subject={subject} size="sm" />
-														<span className="truncate">
-															{formatSubjectLabel(subject, locale)}
-														</span>
-													</span>
-													{isSelected ? (
-														<Check
-															className="size-3.5 shrink-0 text-accent-ink stroke-[2.5]"
-															aria-hidden="true"
-														/>
-													) : null}
-												</button>
-											)
-										})}
-									</div>
-
-									<p
-										data-slot="onboarding-setup-summary"
-										className="rounded border border-border/70 bg-muted/30 px-3 py-2 text-xs font-medium text-muted-foreground"
-									>
-										{draft.role === "teacher"
-											? copy.summaryTeacherFormat(
-													draft.schoolName.trim() || copy.roleTeacherTitle,
-													draft.focusSubjects.length
-												)
-											: draft.targetSchoolName.trim().length > 0
-												? copy.summaryStudentWithTargetFormat(
-														formatGradeOrTrackLabel(draft.gradeOrTrack, locale),
-														draft.focusSubjects.length,
-														draft.targetSchoolName.trim()
-													)
-												: copy.summaryStudentFormat(
-														formatGradeOrTrackLabel(draft.gradeOrTrack, locale),
-														draft.focusSubjects.length
-													)}
-									</p>
-								</div>
-							</Stepper.Content>
+							<OnboardingSubjectsStep
+								draft={draft}
+								locale={locale}
+								copy={copy}
+								setDraft={setDraft}
+							/>
 						</Stepper.Panel>
 
 						{validationMessage !== null ? (
@@ -780,56 +922,14 @@ export function OnboardingStepperDialog({
 						) : null}
 					</div>
 
-					<Dialog.Footer className="mt-0 flex shrink-0 flex-row items-center justify-between gap-2 border-t border-border/70 bg-muted/20 px-6 py-3.5 sm:flex-row sm:justify-between">
-						<div className="flex items-center gap-2">
-							{draft.step > 1 ? (
-								<Button
-									type="button"
-									size="sm"
-									variant="secondary"
-									data-slot="onboarding-back-btn"
-									onClick={handleBack}
-								>
-									{copy.backButton}
-								</Button>
-							) : null}
-							{onSkipOnboarding !== undefined ? (
-								<Button
-									type="button"
-									size="sm"
-									variant="ghost"
-									data-slot="onboarding-skip-btn"
-									onClick={onSkipOnboarding}
-								>
-									{copy.skipButton}
-								</Button>
-							) : null}
-						</div>
-
-						{draft.step < 3 ? (
-							<Button
-								type="button"
-								size="sm"
-								variant="default"
-								data-slot="onboarding-next-btn"
-								onClick={handleNext}
-							>
-								{copy.nextButton}
-							</Button>
-						) : (
-							<Button
-								type="button"
-								size="sm"
-								variant="default"
-								data-slot="onboarding-submit-btn"
-								onClick={handleSubmit}
-							>
-								{draft.role === "teacher"
-									? copy.submitTeacherButton
-									: copy.submitStudentButton}
-							</Button>
-						)}
-					</Dialog.Footer>
+					<OnboardingDialogFooter
+						draft={draft}
+						copy={copy}
+						onBack={() => setDraft((prev) => goBackOnboardingStep(prev))}
+						onSkipOnboarding={onSkipOnboarding}
+						onNext={() => setDraft((prev) => advanceOnboardingStep(prev))}
+						onSubmit={handleSubmit}
+					/>
 				</Stepper>
 			</Dialog.Content>
 		</Dialog.Root>

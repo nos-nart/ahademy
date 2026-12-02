@@ -11,11 +11,15 @@ import {
 	groupSpecialDaysByDate,
 	type IsoDateString,
 	parseIsoDateParts,
+	type PendingRecurringScopeAction,
 	projectScheduleRange,
 	resolveSpecialDaysInRange,
 	SCHEDULE_CATEGORY_STYLE_TABLE,
+	type ScheduleBlockCategory,
+	type ScheduleEditorDialogState,
 	type ScheduleEntry,
 	type ScheduleOverride,
+	type ScheduleRecurringScopeChoice,
 	type ScheduleSyncStatus,
 	type ScheduleViewMode,
 	selectUpcomingOccurrences,
@@ -50,7 +54,7 @@ import {
 	Undo2
 } from "lucide-react"
 import { useMemo } from "react"
-import { type AhademyLocale, useI18n } from "../../i18n"
+import { type AhademyLocale, type I18nMessages, useI18n } from "../../i18n"
 import {
 	StudentScheduleMachineAtom,
 	type StudentScheduleMachineBridge
@@ -63,7 +67,10 @@ import {
 	resolveCalendarYearRangeBounds
 } from "../../shared/calendar-locale"
 import { RecurringScopeDialog } from "./RecurringScopeDialog"
-import { ScheduleEntryDialog } from "./ScheduleEntryDialog"
+import {
+	ScheduleEntryDialog,
+	type ScheduleEntryFormSubmission
+} from "./ScheduleEntryDialog"
 
 export interface StudentScheduleWorkspaceProps {
 	readonly signedInUserId?: UserId | null | undefined
@@ -195,28 +202,301 @@ function isEditableElementFocused(target: EventTarget | null): boolean {
 	)
 }
 
-export function StudentScheduleWorkspace({
-	signedInUserId = null,
-	userBirthDate,
-	userDisplayName,
-	onUpdateBirthDate,
-	onBackToLearn,
-	machineAtom = StudentScheduleMachineAtom,
-	todayIsoDate,
-	currentMinute,
-	initialAnchorDate
-}: StudentScheduleWorkspaceProps) {
-	const { locale, t } = useI18n()
-	const send = useAtomSet(machineAtom.send)
-	const machineResult = useMachineResult(machineAtom.result)
+type ScheduleCopy = I18nMessages["schedule"]
+type ProjectedOccurrence = ReturnType<typeof projectScheduleRange>[number]
+type SpecialDaysMap = ReturnType<typeof groupSpecialDaysByDate>
+type ScheduleEventPayload =
+	StudentScheduleMachineBridge["send"] extends Atom.Writable<infer _R, infer W>
+		? W
+		: never
+type ScheduleMachineResult =
+	StudentScheduleMachineBridge["result"] extends Atom.Atom<infer A> ? A : never
+type ScheduleMachineRootValue =
+	ScheduleMachineResult extends AsyncResult.AsyncResult<infer S, infer _E>
+		? S extends { readonly value: infer V }
+			? V
+			: never
+		: never
+type SendScheduleEvent = (event: ScheduleEventPayload) => void
 
-	const resolvedToday = todayIsoDate ?? getLocalTodayIsoDate()
-	const resolvedCurrentMinute = currentMinute ?? getLocalCurrentMinute()
-
-	const root = AsyncResult.isSuccess(machineResult)
+function resolveWorkspaceRootState(
+	machineResult: ScheduleMachineResult,
+	initialAnchorDate: IsoDateString | undefined
+) {
+	const root: ScheduleMachineRootValue | undefined = AsyncResult.isSuccess(
+		machineResult
+	)
 		? machineResult.value.value
 		: undefined
+	return {
+		entries: root?.entries ?? EMPTY_SCHEDULE_ENTRIES,
+		overrides: root?.overrides ?? EMPTY_SCHEDULE_OVERRIDES,
+		viewMode: root?.viewMode ?? "week",
+		weekSpan: root?.weekSpan ?? 6,
+		anchorDate:
+			root?.anchorDate ?? initialAnchorDate ?? DEFAULT_SCHEDULE_ANCHOR_DATE,
+		visibleCategories:
+			root?.visibleCategories ?? ALL_SCHEDULE_BLOCK_CATEGORIES,
+		showVietnamHolidays: root?.showVietnamHolidays ?? true,
+		showBirthdays: root?.showBirthdays ?? true,
+		editorDialog: root?.editorDialog ?? { _tag: "Closed" as const },
+		pendingRecurringScope: root?.pendingRecurringScope ?? null,
+		canUndo: (root?.undoStack.length ?? 0) > 0,
+		canRedo: (root?.redoStack.length ?? 0) > 0,
+		syncStatus: root?.syncStatus ?? "guest_local"
+	}
+}
 
+function buildVisibleScheduleDays(input: {
+	readonly viewMode: ScheduleViewMode
+	readonly weekMonday: IsoDateString
+	readonly anchorDate: IsoDateString
+	readonly weekSpan: 6 | 7
+	readonly resolvedToday: IsoDateString
+	readonly scheduleCopy: ScheduleCopy
+}): ReadonlyArray<ScheduleGridDayColumn> {
+	if (input.viewMode === "month") {
+		return []
+	}
+	const startDate =
+		input.viewMode === "week" ? input.weekMonday : input.anchorDate
+	const count = input.viewMode === "week" ? input.weekSpan : 1
+	const columns: Array<ScheduleGridDayColumn> = []
+	for (let offset = 0; offset < count; offset += 1) {
+		const date = addDaysIsoDate(startDate, offset)
+		const weekday = getIsoWeekdayForDate(date)
+		const parts = parseIsoDateParts(date)
+		columns.push({
+			date,
+			weekdayShort: input.scheduleCopy.weekdaysShort[weekday],
+			dayNumber: String(parts?.day ?? ""),
+			accessibleLabel: `${input.scheduleCopy.weekdaysFull[weekday]} ${date}`,
+			isToday: date === input.resolvedToday
+		})
+	}
+	return columns
+}
+
+function resolveSpecialDaysRange(
+	viewMode: ScheduleViewMode,
+	monthGrid: { readonly startDate: IsoDateString; readonly dayCount: number },
+	weekMonday: IsoDateString,
+	weekSpan: 6 | 7,
+	anchorDate: IsoDateString
+): { readonly startDate: IsoDateString; readonly dayCount: number } {
+	if (viewMode === "month") {
+		return { startDate: monthGrid.startDate, dayCount: monthGrid.dayCount }
+	}
+	if (viewMode === "week") {
+		return { startDate: weekMonday, dayCount: weekSpan }
+	}
+	return { startDate: anchorDate, dayCount: 1 }
+}
+
+function resolveSyncBadgeVariant(
+	syncStatus: ScheduleSyncStatus
+): "destructive" | "default" | "secondary" {
+	if (syncStatus === "sync_error") {
+		return "destructive"
+	}
+	return syncStatus === "synced" ? "default" : "secondary"
+}
+
+function buildScheduleGridCopy(scheduleCopy: ScheduleCopy): ScheduleGridCopy {
+	return {
+		gridAriaLabel: scheduleCopy.gridAria,
+		eventRoleDescription: scheduleCopy.gridEventRoleDescription,
+		resizeStartLabel: scheduleCopy.gridResizeStartLabel,
+		resizeEndLabel: scheduleCopy.gridResizeEndLabel,
+		draftBlockLabel: scheduleCopy.gridDraftBlockLabel,
+		recurringBadge: scheduleCopy.gridRecurringBadge,
+		overrideBadge: scheduleCopy.gridOverrideBadge
+	}
+}
+
+function buildScheduleMonthGridCopy(
+	scheduleCopy: ScheduleCopy
+): ScheduleMonthGridCopy {
+	return {
+		gridAriaLabel: scheduleCopy.monthGridAria,
+		moreEventsFormat: scheduleCopy.monthMoreEventsFormat,
+		createOnDateAria: scheduleCopy.monthCreateOnDateAriaFormat,
+		openDayAria: scheduleCopy.monthOpenDayAriaFormat
+	}
+}
+
+function resolveEditOccurrencePayload(occurrence: ProjectedOccurrence) {
+	return {
+		sourceEntryId: occurrence.sourceEntryId,
+		occurrenceDate: occurrence.occurrenceDate,
+		...(occurrence.sourceOverrideId !== undefined
+			? { sourceOverrideId: occurrence.sourceOverrideId }
+			: {})
+	}
+}
+
+function shouldExpandWeekSpanForSubmission(
+	submission: ScheduleEntryFormSubmission,
+	editorDialog: ScheduleEditorDialogState,
+	weekSpan: 6 | 7
+): boolean {
+	if (weekSpan !== 6) {
+		return false
+	}
+	const opensRecurringPrompt =
+		submission.mode === "edit" &&
+		editorDialog._tag === "EditingOccurrence" &&
+		editorDialog.isRecurring
+	if (opensRecurringPrompt) {
+		return false
+	}
+	if (submission.recurrenceKind === "OneOffEntry") {
+		return getIsoWeekdayForDate(submission.date) === 7
+	}
+	return submission.daysOfWeek !== undefined && submission.daysOfWeek.includes(7)
+}
+
+function shouldExpandWeekSpanForRecurringChoice(
+	choice: ScheduleRecurringScopeChoice,
+	weekSpan: 6 | 7,
+	pendingRecurringScope: PendingRecurringScopeAction | null
+): boolean {
+	if (
+		choice === "cancel" ||
+		weekSpan !== 6 ||
+		pendingRecurringScope === null
+	) {
+		return false
+	}
+	switch (pendingRecurringScope._tag) {
+		case "DeleteOccurrence":
+		case "ResizeOccurrence":
+			return false
+		case "MoveOccurrence":
+			return getIsoWeekdayForDate(pendingRecurringScope.targetDate) === 7
+		case "EditOccurrence":
+			if (
+				choice === "only_this_date" ||
+				pendingRecurringScope.recurrenceKind === "OneOffEntry"
+			) {
+				return getIsoWeekdayForDate(pendingRecurringScope.date) === 7
+			}
+			return (
+				pendingRecurringScope.daysOfWeek !== undefined &&
+				pendingRecurringScope.daysOfWeek.includes(7)
+			)
+	}
+}
+
+function scheduleAnchorInitMicrotask(input: {
+	readonly isDisposed: () => boolean
+	readonly sendEvent: SendScheduleEvent
+	readonly machineAtom: StudentScheduleMachineBridge
+	readonly currentAnchorDate: IsoDateString
+	readonly currentWeekSpan: 6 | 7
+	readonly initialAnchorDate: IsoDateString | undefined
+	readonly resolvedToday: IsoDateString
+}): void {
+	if (initializedAnchorMachines.has(input.machineAtom)) {
+		return
+	}
+	const targetAnchor = input.initialAnchorDate ?? input.resolvedToday
+	const shouldShowSunday =
+		input.initialAnchorDate === undefined &&
+		getIsoWeekdayForDate(targetAnchor) === 7 &&
+		input.currentWeekSpan === 6
+	if (input.currentAnchorDate === targetAnchor && !shouldShowSunday) {
+		initializedAnchorMachines.add(input.machineAtom)
+		return
+	}
+	queueMicrotask(() => {
+		if (input.isDisposed()) {
+			return
+		}
+		initializedAnchorMachines.add(input.machineAtom)
+		if (input.currentAnchorDate !== targetAnchor) {
+			input.sendEvent(
+				StudentScheduleEvents.SetAnchorDate({ anchorDate: targetAnchor })
+			)
+		}
+		if (shouldShowSunday) {
+			input.sendEvent(StudentScheduleEvents.SetWeekSpan({ weekSpan: 7 }))
+		}
+	})
+}
+
+function scheduleUserAttachmentMicrotask(input: {
+	readonly isDisposed: () => boolean
+	readonly sendEvent: SendScheduleEvent
+	readonly signedInUserId: UserId | null
+	readonly activeUserId: UserId | null
+}): void {
+	const normalized =
+		input.signedInUserId !== null ? input.signedInUserId.trim() : ""
+	if (normalized.length > 0 && normalized !== "guest") {
+		const resolvedId = UserId.makeUnsafe(normalized)
+		if (input.activeUserId !== resolvedId) {
+			queueMicrotask(() => {
+				if (!input.isDisposed()) {
+					input.sendEvent(
+						StudentScheduleEvents.AttachSignedInUser({ userId: resolvedId })
+					)
+				}
+			})
+		}
+		return
+	}
+	if (input.activeUserId !== null) {
+		queueMicrotask(() => {
+			if (!input.isDisposed()) {
+				input.sendEvent(StudentScheduleEvents.DetachSignedInUser())
+			}
+		})
+	}
+}
+
+function handleScheduleUndoRedoKeyDown(
+	event: KeyboardEvent,
+	readResult: () => ScheduleMachineResult,
+	sendEvent: SendScheduleEvent
+): void {
+	if (
+		!(event.metaKey || event.ctrlKey) ||
+		event.key.toLowerCase() !== "z" ||
+		isEditableElementFocused(event.target)
+	) {
+		return
+	}
+	const latest = readResult()
+	if (!AsyncResult.isSuccess(latest)) {
+		return
+	}
+	const state = latest.value.value
+	if (
+		state.editorDialog._tag !== "Closed" ||
+		state.pendingRecurringScope !== null
+	) {
+		return
+	}
+	event.preventDefault()
+	sendEvent(
+		event.shiftKey
+			? StudentScheduleEvents.Redo()
+			: StudentScheduleEvents.Undo()
+	)
+}
+
+function useScheduleWorkspaceMounts({
+	machineAtom,
+	initialAnchorDate,
+	resolvedToday,
+	signedInUserId
+}: {
+	readonly machineAtom: StudentScheduleMachineBridge
+	readonly initialAnchorDate: IsoDateString | undefined
+	readonly resolvedToday: IsoDateString
+	readonly signedInUserId: UserId | null
+}): void {
 	const workspaceSyncAtom = useMemo(
 		() =>
 			Atom.make((get) => {
@@ -229,69 +509,25 @@ export function StudentScheduleWorkspace({
 					disposed = true
 				})
 				const current = result.value.value
-				if (!initializedAnchorMachines.has(machineAtom)) {
-					const targetAnchor = initialAnchorDate ?? resolvedToday
-					const shouldShowSunday =
-						initialAnchorDate === undefined &&
-						getIsoWeekdayForDate(targetAnchor) === 7 &&
-						current.weekSpan === 6
-					if (current.anchorDate !== targetAnchor || shouldShowSunday) {
-						queueMicrotask(() => {
-							if (!disposed) {
-								initializedAnchorMachines.add(machineAtom)
-								if (current.anchorDate !== targetAnchor) {
-									get.set(
-										machineAtom.send,
-										StudentScheduleEvents.SetAnchorDate({
-											anchorDate: targetAnchor
-										})
-									)
-								}
-								if (shouldShowSunday) {
-									get.set(
-										machineAtom.send,
-										StudentScheduleEvents.SetWeekSpan({
-											weekSpan: 7
-										})
-									)
-								}
-							}
-						})
-					} else {
-						initializedAnchorMachines.add(machineAtom)
-					}
+				const isDisposed = () => disposed
+				const sendEvent: SendScheduleEvent = (event) => {
+					get.set(machineAtom.send, event)
 				}
-				const normalizedSignedInUserId =
-					signedInUserId !== null ? signedInUserId.trim() : ""
-				if (
-					normalizedSignedInUserId.length > 0 &&
-					normalizedSignedInUserId !== "guest"
-				) {
-					const resolvedSignedInUserId = UserId.makeUnsafe(
-						normalizedSignedInUserId
-					)
-					if (current.activeUserId !== resolvedSignedInUserId) {
-						queueMicrotask(() => {
-							if (!disposed) {
-								get.set(
-									machineAtom.send,
-									StudentScheduleEvents.AttachSignedInUser({
-										userId: resolvedSignedInUserId
-									})
-								)
-							}
-						})
-					}
-				} else if (current.activeUserId !== null) {
-					queueMicrotask(() => {
-						if (!disposed) {
-							get.set(
-								machineAtom.send,
-								StudentScheduleEvents.DetachSignedInUser()
-							)
-						}
-					})
-				}
+				scheduleAnchorInitMicrotask({
+					isDisposed,
+					sendEvent,
+					machineAtom,
+					currentAnchorDate: current.anchorDate,
+					currentWeekSpan: current.weekSpan,
+					initialAnchorDate,
+					resolvedToday
+				})
+				scheduleUserAttachmentMicrotask({
+					isDisposed,
+					sendEvent,
+					signedInUserId,
+					activeUserId: current.activeUserId
+				})
 			}),
 		[initialAnchorDate, machineAtom, resolvedToday, signedInUserId]
 	)
@@ -303,30 +539,11 @@ export function StudentScheduleWorkspace({
 					return
 				}
 				const handleKeyDown = (event: KeyboardEvent) => {
-					if (
-						!(event.metaKey || event.ctrlKey) ||
-						event.key.toLowerCase() !== "z" ||
-						isEditableElementFocused(event.target)
-					) {
-						return
-					}
-					const latest = get.once(machineAtom.result)
-					if (!AsyncResult.isSuccess(latest)) {
-						return
-					}
-					const state = latest.value.value
-					if (
-						state.editorDialog._tag !== "Closed" ||
-						state.pendingRecurringScope !== null
-					) {
-						return
-					}
-					event.preventDefault()
-					if (event.shiftKey) {
-						get.set(machineAtom.send, StudentScheduleEvents.Redo())
-					} else {
-						get.set(machineAtom.send, StudentScheduleEvents.Undo())
-					}
+					handleScheduleUndoRedoKeyDown(
+						event,
+						() => get.once(machineAtom.result),
+						(action) => get.set(machineAtom.send, action)
+					)
 				}
 				window.addEventListener("keydown", handleKeyDown)
 				get.addFinalizer(() => {
@@ -338,83 +555,69 @@ export function StudentScheduleWorkspace({
 
 	useAtomMount(workspaceSyncAtom)
 	useAtomMount(keyboardShortcutAtom)
+}
 
-	const entries = root?.entries ?? EMPTY_SCHEDULE_ENTRIES
-	const overrides = root?.overrides ?? EMPTY_SCHEDULE_OVERRIDES
-	const viewMode = root?.viewMode ?? "week"
-	const weekSpan = root?.weekSpan ?? 6
-	const anchorDate = root?.anchorDate ?? initialAnchorDate ?? DEFAULT_SCHEDULE_ANCHOR_DATE
-	const visibleCategories =
-		root?.visibleCategories ?? ALL_SCHEDULE_BLOCK_CATEGORIES
-	const showVietnamHolidays = root?.showVietnamHolidays ?? true
-	const showBirthdays = root?.showBirthdays ?? true
-	const editorDialog = root?.editorDialog ?? { _tag: "Closed" as const }
-	const pendingRecurringScope = root?.pendingRecurringScope ?? null
-	const canUndo = (root?.undoStack.length ?? 0) > 0
-	const canRedo = (root?.redoStack.length ?? 0) > 0
-	const syncStatus = root?.syncStatus ?? "guest_local"
-
-	const maybeExpandWeekSpanForDate = (date: IsoDateString): void => {
-		if (weekSpan === 6 && getIsoWeekdayForDate(date) === 7) {
-			send(StudentScheduleEvents.SetWeekSpan({ weekSpan: 7 }))
-		}
-	}
-
+function useScheduleProjections({
+	entries,
+	overrides,
+	viewMode,
+	weekSpan,
+	anchorDate,
+	visibleCategories,
+	showVietnamHolidays,
+	showBirthdays,
+	userBirthDate,
+	userDisplayName,
+	resolvedToday,
+	resolvedCurrentMinute,
+	scheduleCopy
+}: {
+	readonly entries: ReadonlyArray<ScheduleEntry>
+	readonly overrides: ReadonlyArray<ScheduleOverride>
+	readonly viewMode: ScheduleViewMode
+	readonly weekSpan: 6 | 7
+	readonly anchorDate: IsoDateString
+	readonly visibleCategories: ReadonlyArray<ScheduleBlockCategory>
+	readonly showVietnamHolidays: boolean
+	readonly showBirthdays: boolean
+	readonly userBirthDate: IsoDateString | undefined
+	readonly userDisplayName: string | undefined
+	readonly resolvedToday: IsoDateString
+	readonly resolvedCurrentMinute: number
+	readonly scheduleCopy: ScheduleCopy
+}) {
 	const weekMonday = useMemo(
 		() => getMondayOfWeekIsoDate(anchorDate),
 		[anchorDate]
 	)
-
 	const monthGrid = useMemo(
 		() => getMonthGridRange(anchorDate, true),
 		[anchorDate]
 	)
-
-	const visibleDays = useMemo<ReadonlyArray<ScheduleGridDayColumn>>(() => {
-		if (viewMode === "month") {
-			return []
-		}
-		const startDate = viewMode === "week" ? weekMonday : anchorDate
-		const count = viewMode === "week" ? weekSpan : 1
-		const columns: Array<ScheduleGridDayColumn> = []
-		for (let offset = 0; offset < count; offset += 1) {
-			const date = addDaysIsoDate(startDate, offset)
-			const weekday = getIsoWeekdayForDate(date)
-			const parts = parseIsoDateParts(date)
-			columns.push({
-				date,
-				weekdayShort: t.schedule.weekdaysShort[weekday],
-				dayNumber: String(parts?.day ?? ""),
-				accessibleLabel: `${t.schedule.weekdaysFull[weekday]} ${date}`,
-				isToday: date === resolvedToday
-			})
-		}
-		return columns
-	}, [
-		anchorDate,
-		resolvedToday,
-		t.schedule.weekdaysFull,
-		t.schedule.weekdaysShort,
-		viewMode,
-		weekMonday,
-		weekSpan
-	])
-
+	const visibleDays = useMemo(
+		() =>
+			buildVisibleScheduleDays({
+				viewMode,
+				weekMonday,
+				anchorDate,
+				weekSpan,
+				resolvedToday,
+				scheduleCopy
+			}),
+		[anchorDate, resolvedToday, scheduleCopy, viewMode, weekMonday, weekSpan]
+	)
 	const projectedWeekAll = useMemo(
 		() => projectScheduleRange(entries, overrides, weekMonday, weekSpan),
 		[entries, overrides, weekMonday, weekSpan]
 	)
-
 	const weeklyMinutesByCategory = useMemo(
 		() => computeCategoryWeeklyMinutes(projectedWeekAll),
 		[projectedWeekAll]
 	)
-
 	const visibleCategorySet = useMemo(
 		() => new Set(visibleCategories),
 		[visibleCategories]
 	)
-
 	const projectedGridOccurrences = useMemo(() => {
 		if (viewMode === "month") {
 			return []
@@ -432,7 +635,6 @@ export function StudentScheduleWorkspace({
 		viewMode,
 		visibleCategorySet
 	])
-
 	const monthOccurrences = useMemo(() => {
 		if (viewMode !== "month") {
 			return []
@@ -451,14 +653,14 @@ export function StudentScheduleWorkspace({
 		viewMode,
 		visibleCategorySet
 	])
-
 	const specialDaysByDate = useMemo(() => {
-		const range =
-			viewMode === "month"
-				? { startDate: monthGrid.startDate, dayCount: monthGrid.dayCount }
-				: viewMode === "week"
-					? { startDate: weekMonday, dayCount: weekSpan }
-					: { startDate: anchorDate, dayCount: 1 }
+		const range = resolveSpecialDaysRange(
+			viewMode,
+			monthGrid,
+			weekMonday,
+			weekSpan,
+			anchorDate
+		)
 		return groupSpecialDaysByDate(
 			resolveSpecialDaysInRange({
 				startDate: range.startDate,
@@ -471,8 +673,7 @@ export function StudentScheduleWorkspace({
 		)
 	}, [
 		anchorDate,
-		monthGrid.dayCount,
-		monthGrid.startDate,
+		monthGrid,
 		showBirthdays,
 		showVietnamHolidays,
 		userBirthDate,
@@ -481,7 +682,6 @@ export function StudentScheduleWorkspace({
 		weekMonday,
 		weekSpan
 	])
-
 	const upcomingOccurrences = useMemo(() => {
 		const upcomingWindow = projectScheduleRange(
 			entries,
@@ -502,7 +702,6 @@ export function StudentScheduleWorkspace({
 		resolvedToday,
 		visibleCategorySet
 	])
-
 	const scheduledMonthDates = useMemo(() => {
 		const monthProjected =
 			viewMode === "month"
@@ -528,68 +727,354 @@ export function StudentScheduleWorkspace({
 		visibleCategorySet
 	])
 
-	const calendarConfig = useMemo(
-		() => createLocalizedCalendarConfig(locale, t.schedule),
-		[locale, t.schedule]
+	return {
+		monthGrid,
+		visibleDays,
+		weeklyMinutesByCategory,
+		visibleCategorySet,
+		projectedGridOccurrences,
+		monthOccurrences,
+		specialDaysByDate,
+		upcomingOccurrences,
+		scheduledMonthDates
+	}
+}
+
+function ScheduleMiniCalendar({
+	anchorDateObject,
+	scheduledMonthDates,
+	calendarConfig,
+	scheduleCopy,
+	send,
+	onMaybeExpandWeekSpan
+}: {
+	readonly anchorDateObject: Date
+	readonly scheduledMonthDates: ReadonlyArray<Date>
+	readonly calendarConfig: ReturnType<typeof createLocalizedCalendarConfig>
+	readonly scheduleCopy: ScheduleCopy
+	readonly send: SendScheduleEvent
+	readonly onMaybeExpandWeekSpan: (date: IsoDateString) => void
+}) {
+	const planningBounds = resolveCalendarYearRangeBounds("planning")
+	return (
+		<div
+			data-slot="schedule-mini-calendar"
+			aria-label={scheduleCopy.miniCalendarAria}
+			className="w-full"
+		>
+			<Calendar
+				mode="single"
+				weekStartsOn={1}
+				fixedWeeks
+				captionLayout="dropdown"
+				startMonth={planningBounds.startMonth}
+				endMonth={planningBounds.endMonth}
+				selected={anchorDateObject}
+				month={anchorDateObject}
+				formatters={calendarConfig.compactFormatters}
+				labels={calendarConfig.labels}
+				onMonthChange={(nextMonth) => {
+					send(
+						StudentScheduleEvents.SetAnchorDate({
+							anchorDate: localDateToIsoDate(nextMonth)
+						})
+					)
+				}}
+				onSelect={(selectedDate) => {
+					if (selectedDate !== undefined) {
+						const nextDate = localDateToIsoDate(selectedDate)
+						send(StudentScheduleEvents.SetAnchorDate({ anchorDate: nextDate }))
+						onMaybeExpandWeekSpan(nextDate)
+					}
+				}}
+				modifiers={{ scheduled: [...scheduledMonthDates] }}
+				modifiersClassNames={{
+					scheduled:
+						"font-bold underline decoration-primary-border decoration-2 underline-offset-4"
+				}}
+				className="w-full bg-transparent p-0 [--cell-size:--spacing(7)]"
+				classNames={{
+					root: "w-full",
+					months: "w-full",
+					month: "w-full gap-2",
+					weekdays: "flex w-full",
+					week: "flex w-full mt-1"
+				}}
+			/>
+		</div>
 	)
+}
 
-	const monthWeekdayHeaders = useMemo(
-		() => ALL_ISO_WEEKDAYS.map((day) => t.schedule.weekdaysShort[day]),
-		[t.schedule.weekdaysShort]
+function ScheduleCategoryFilters({
+	visibleCategorySet,
+	weeklyMinutesByCategory,
+	scheduleCopy,
+	send
+}: {
+	readonly visibleCategorySet: ReadonlySet<ScheduleBlockCategory>
+	readonly weeklyMinutesByCategory: Readonly<Record<ScheduleBlockCategory, number>>
+	readonly scheduleCopy: ScheduleCopy
+	readonly send: SendScheduleEvent
+}) {
+	return (
+		<div data-slot="schedule-category-filters" className="space-y-2">
+			<h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+				{scheduleCopy.categoriesHeading}
+			</h2>
+			<ul className="space-y-1.5">
+				{ALL_SCHEDULE_BLOCK_CATEGORIES.map((category) => {
+					const isChecked = visibleCategorySet.has(category)
+					const styleSpec = SCHEDULE_CATEGORY_STYLE_TABLE[category]
+					const minutes = weeklyMinutesByCategory[category]
+					return (
+						<li
+							key={category}
+							data-slot={`schedule-category-row-${category}`}
+							className="flex items-center justify-between gap-2 rounded-sm px-1.5 py-1 hover:bg-muted/50"
+						>
+							<label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+								<Checkbox
+									checked={isChecked}
+									aria-label={scheduleCopy.categoryLabels[category]}
+									data-slot={`schedule-category-checkbox-${category}`}
+									onCheckedChange={() =>
+										send(
+											StudentScheduleEvents.ToggleCategoryVisibility({
+												category
+											})
+										)
+									}
+								/>
+								<span
+									aria-hidden="true"
+									className={`size-2 shrink-0 rounded-full ${styleSpec.dotClass}`}
+								/>
+								<span className="truncate">
+									{scheduleCopy.categoryLabels[category]}
+								</span>
+							</label>
+							<span
+								data-slot={`schedule-category-hours-${category}`}
+								className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground"
+							>
+								{formatCategoryHours(minutes, scheduleCopy.hoursFormat)}
+							</span>
+						</li>
+					)
+				})}
+			</ul>
+		</div>
 	)
+}
 
-	const monthGridCopy = useMemo<ScheduleMonthGridCopy>(
-		() => ({
-			gridAriaLabel: t.schedule.monthGridAria,
-			moreEventsFormat: t.schedule.monthMoreEventsFormat,
-			createOnDateAria: t.schedule.monthCreateOnDateAriaFormat,
-			openDayAria: t.schedule.monthOpenDayAriaFormat
-		}),
-		[t.schedule]
+function ScheduleOtherCalendars({
+	showVietnamHolidays,
+	showBirthdays,
+	userBirthDate,
+	calendarConfig,
+	scheduleCopy,
+	send,
+	onUpdateBirthDate
+}: {
+	readonly showVietnamHolidays: boolean
+	readonly showBirthdays: boolean
+	readonly userBirthDate: IsoDateString | undefined
+	readonly calendarConfig: ReturnType<typeof createLocalizedCalendarConfig>
+	readonly scheduleCopy: ScheduleCopy
+	readonly send: SendScheduleEvent
+	readonly onUpdateBirthDate:
+		| ((birthDate: IsoDateString | undefined) => void)
+		| undefined
+}) {
+	const birthDateBounds = resolveCalendarYearRangeBounds("birth_date")
+	return (
+		<div data-slot="schedule-other-calendars" className="space-y-2">
+			<h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+				{scheduleCopy.otherCalendarsHeading}
+			</h2>
+			<ul className="space-y-1.5">
+				<li className="flex items-center justify-between gap-2 rounded-sm px-1.5 py-1 hover:bg-muted/50">
+					<label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+						<Checkbox
+							checked={showVietnamHolidays}
+							aria-label={scheduleCopy.vietnamHolidaysLabel}
+							data-slot="schedule-toggle-holidays-checkbox"
+							onCheckedChange={() =>
+								send(StudentScheduleEvents.ToggleVietnamHolidays())
+							}
+						/>
+						<span
+							aria-hidden="true"
+							className="size-2 shrink-0 rounded-full bg-success"
+						/>
+						<span className="truncate">
+							{scheduleCopy.vietnamHolidaysLabel}
+						</span>
+					</label>
+				</li>
+				<li className="space-y-1.5 rounded-sm px-1.5 py-1 hover:bg-muted/50">
+					<label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+						<Checkbox
+							checked={showBirthdays}
+							aria-label={scheduleCopy.birthdaysCalendarLabel}
+							data-slot="schedule-toggle-birthdays-checkbox"
+							onCheckedChange={() =>
+								send(StudentScheduleEvents.ToggleBirthdays())
+							}
+						/>
+						<span
+							aria-hidden="true"
+							className="size-2 shrink-0 rounded-full bg-warning"
+						/>
+						<span className="truncate">
+							{scheduleCopy.birthdaysCalendarLabel}
+						</span>
+					</label>
+					{onUpdateBirthDate !== undefined ? (
+						<div className="pl-6">
+							<DatePicker
+								dataSlot="schedule-sidebar-birthday-picker"
+								ariaLabel={scheduleCopy.birthdaysCalendarLabel}
+								placeholder={scheduleCopy.birthdayFieldPlaceholder}
+								clearLabel={scheduleCopy.birthdayClearAria}
+								locale={calendarConfig.intlLocale}
+								formatDisplayDate={calendarConfig.formatDisplayDate}
+								weekStartsOn={1}
+								fixedWeeks
+								captionLayout="dropdown"
+								startMonth={birthDateBounds.startMonth}
+								endMonth={birthDateBounds.endMonth}
+								reverseYears={birthDateBounds.reverseYears}
+								formatters={calendarConfig.formatters}
+								labels={calendarConfig.labels}
+								className="h-8 text-xs"
+								value={
+									userBirthDate !== undefined
+										? isoDateToLocalDate(userBirthDate)
+										: undefined
+								}
+								onChange={(nextDate) =>
+									onUpdateBirthDate(
+										nextDate !== undefined
+											? localDateToIsoDate(nextDate)
+											: undefined
+									)
+								}
+							/>
+						</div>
+					) : null}
+				</li>
+			</ul>
+		</div>
 	)
+}
 
-	const anchorDateObject = useMemo(
-		() => isoDateToLocalDate(anchorDate),
-		[anchorDate]
+function ScheduleNextUpList({
+	upcomingOccurrences,
+	scheduleCopy,
+	send
+}: {
+	readonly upcomingOccurrences: ReadonlyArray<ProjectedOccurrence>
+	readonly scheduleCopy: ScheduleCopy
+	readonly send: SendScheduleEvent
+}) {
+	return (
+		<div data-slot="schedule-next-up" className="space-y-2">
+			<h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+				{scheduleCopy.nextUpHeading}
+			</h2>
+			{upcomingOccurrences.length === 0 ? (
+				<p className="rounded-sm border border-dashed border-border px-2.5 py-3 text-xs text-muted-foreground">
+					{scheduleCopy.nextUpEmpty}
+				</p>
+			) : (
+				<ul className="space-y-1.5">
+					{upcomingOccurrences.map((occurrence) => {
+						const styleSpec =
+							SCHEDULE_CATEGORY_STYLE_TABLE[occurrence.category]
+						const weekday = getIsoWeekdayForDate(occurrence.date)
+						return (
+							<li key={occurrence.occurrenceKey}>
+								<button
+									type="button"
+									data-slot="schedule-next-up-item"
+									onClick={() =>
+										send(
+											StudentScheduleEvents.OpenEditOccurrenceDialog(
+												resolveEditOccurrencePayload(occurrence)
+											)
+										)
+									}
+									className={`flex w-full flex-col gap-0.5 rounded-sm border border-l-4 px-2.5 py-1.5 text-left transition-colors hover:bg-muted/50 ${styleSpec.tintSurfaceClass} ${styleSpec.accentBorderClass}`}
+								>
+									<span className="truncate text-xs font-semibold text-foreground">
+										{occurrence.title}
+									</span>
+									<span className="font-mono text-[11px] tabular-nums text-foreground/75">
+										{scheduleCopy.weekdaysShort[weekday]}{" "}
+										{formatScheduleMinute(occurrence.startMinute)}–
+										{formatScheduleMinute(occurrence.endMinute)}
+									</span>
+								</button>
+							</li>
+						)
+					})}
+				</ul>
+			)}
+		</div>
 	)
+}
 
-	const gridCopy = useMemo<ScheduleGridCopy>(
-		() => ({
-			gridAriaLabel: t.schedule.gridAria,
-			eventRoleDescription: t.schedule.gridEventRoleDescription,
-			resizeStartLabel: t.schedule.gridResizeStartLabel,
-			resizeEndLabel: t.schedule.gridResizeEndLabel,
-			draftBlockLabel: t.schedule.gridDraftBlockLabel,
-			recurringBadge: t.schedule.gridRecurringBadge,
-			overrideBadge: t.schedule.gridOverrideBadge
-		}),
-		[t.schedule]
-	)
-
-	const activePeriodHeading = useMemo(
-		() => formatPeriodHeading(viewMode, anchorDate, weekSpan, locale),
-		[anchorDate, locale, viewMode, weekSpan]
-	)
-
-	const syncBadgeVariant =
-		syncStatus === "sync_error"
-			? "destructive"
-			: syncStatus === "synced"
-				? "default"
-				: "secondary"
-
-	const renderSidebarInner = () => (
+function ScheduleSidebarContent({
+	anchorDate,
+	anchorDateObject,
+	scheduledMonthDates,
+	calendarConfig,
+	visibleCategorySet,
+	weeklyMinutesByCategory,
+	showVietnamHolidays,
+	showBirthdays,
+	userBirthDate,
+	upcomingOccurrences,
+	syncStatus,
+	scheduleCopy,
+	send,
+	onBackToLearn,
+	onUpdateBirthDate,
+	onMaybeExpandWeekSpan
+}: {
+	readonly anchorDate: IsoDateString
+	readonly anchorDateObject: Date
+	readonly scheduledMonthDates: ReadonlyArray<Date>
+	readonly calendarConfig: ReturnType<typeof createLocalizedCalendarConfig>
+	readonly visibleCategorySet: ReadonlySet<ScheduleBlockCategory>
+	readonly weeklyMinutesByCategory: Readonly<Record<ScheduleBlockCategory, number>>
+	readonly showVietnamHolidays: boolean
+	readonly showBirthdays: boolean
+	readonly userBirthDate: IsoDateString | undefined
+	readonly upcomingOccurrences: ReadonlyArray<ProjectedOccurrence>
+	readonly syncStatus: ScheduleSyncStatus
+	readonly scheduleCopy: ScheduleCopy
+	readonly send: SendScheduleEvent
+	readonly onBackToLearn: () => void
+	readonly onUpdateBirthDate:
+		| ((birthDate: IsoDateString | undefined) => void)
+		| undefined
+	readonly onMaybeExpandWeekSpan: (date: IsoDateString) => void
+}) {
+	const syncBadgeVariant = resolveSyncBadgeVariant(syncStatus)
+	return (
 		<>
 			<div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b-2 border-border px-3">
 				<h1 className="truncate font-serif text-base font-bold tracking-tight text-foreground">
-					{t.schedule.workspaceTitle}
+					{scheduleCopy.workspaceTitle}
 				</h1>
 				<Button
 					type="button"
 					size="icon"
 					variant="default"
 					data-slot="schedule-new-block-btn"
-					aria-label={t.schedule.newBlockAria}
+					aria-label={scheduleCopy.newBlockAria}
 					className="size-8"
 					onClick={() =>
 						send(
@@ -607,233 +1092,34 @@ export function StudentScheduleWorkspace({
 			</div>
 
 			<div className="flex-1 space-y-5 overflow-y-auto p-3">
-				<div
-					data-slot="schedule-mini-calendar"
-					aria-label={t.schedule.miniCalendarAria}
-					className="w-full"
-				>
-					<Calendar
-						mode="single"
-						weekStartsOn={1}
-						fixedWeeks
-						captionLayout="dropdown"
-						startMonth={resolveCalendarYearRangeBounds("planning").startMonth}
-						endMonth={resolveCalendarYearRangeBounds("planning").endMonth}
-						selected={anchorDateObject}
-						month={anchorDateObject}
-						formatters={calendarConfig.compactFormatters}
-						labels={calendarConfig.labels}
-						onMonthChange={(nextMonth) => {
-							send(
-								StudentScheduleEvents.SetAnchorDate({
-									anchorDate: localDateToIsoDate(nextMonth)
-								})
-							)
-						}}
-						onSelect={(selectedDate) => {
-							if (selectedDate !== undefined) {
-								const nextDate = localDateToIsoDate(selectedDate)
-								send(
-									StudentScheduleEvents.SetAnchorDate({
-										anchorDate: nextDate
-									})
-								)
-								maybeExpandWeekSpanForDate(nextDate)
-							}
-						}}
-						modifiers={{ scheduled: scheduledMonthDates }}
-						modifiersClassNames={{
-							scheduled:
-								"font-bold underline decoration-primary-border decoration-2 underline-offset-4"
-						}}
-						className="w-full bg-transparent p-0 [--cell-size:--spacing(7)]"
-						classNames={{
-							root: "w-full",
-							months: "w-full",
-							month: "w-full gap-2",
-							weekdays: "flex w-full",
-							week: "flex w-full mt-1"
-						}}
-					/>
-				</div>
-
-				<div data-slot="schedule-category-filters" className="space-y-2">
-					<h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-						{t.schedule.categoriesHeading}
-					</h2>
-					<ul className="space-y-1.5">
-						{ALL_SCHEDULE_BLOCK_CATEGORIES.map((category) => {
-							const isChecked = visibleCategorySet.has(category)
-							const styleSpec = SCHEDULE_CATEGORY_STYLE_TABLE[category]
-							const minutes = weeklyMinutesByCategory[category]
-							return (
-								<li
-									key={category}
-									data-slot={`schedule-category-row-${category}`}
-									className="flex items-center justify-between gap-2 rounded-sm px-1.5 py-1 hover:bg-muted/50"
-								>
-									<label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
-										<Checkbox
-											checked={isChecked}
-											aria-label={t.schedule.categoryLabels[category]}
-											data-slot={`schedule-category-checkbox-${category}`}
-											onCheckedChange={() =>
-												send(
-													StudentScheduleEvents.ToggleCategoryVisibility({
-														category
-													})
-												)
-											}
-										/>
-										<span
-											aria-hidden="true"
-											className={`size-2 shrink-0 rounded-full ${styleSpec.dotClass}`}
-										/>
-										<span className="truncate">
-											{t.schedule.categoryLabels[category]}
-										</span>
-									</label>
-									<span
-										data-slot={`schedule-category-hours-${category}`}
-										className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground"
-									>
-										{formatCategoryHours(minutes, t.schedule.hoursFormat)}
-									</span>
-								</li>
-							)
-						})}
-					</ul>
-				</div>
-
-				<div data-slot="schedule-other-calendars" className="space-y-2">
-					<h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-						{t.schedule.otherCalendarsHeading}
-					</h2>
-					<ul className="space-y-1.5">
-						<li className="flex items-center justify-between gap-2 rounded-sm px-1.5 py-1 hover:bg-muted/50">
-							<label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
-								<Checkbox
-									checked={showVietnamHolidays}
-									aria-label={t.schedule.vietnamHolidaysLabel}
-									data-slot="schedule-toggle-holidays-checkbox"
-									onCheckedChange={() =>
-										send(StudentScheduleEvents.ToggleVietnamHolidays())
-									}
-								/>
-								<span
-									aria-hidden="true"
-									className="size-2 shrink-0 rounded-full bg-success"
-								/>
-								<span className="truncate">
-									{t.schedule.vietnamHolidaysLabel}
-								</span>
-							</label>
-						</li>
-						<li className="space-y-1.5 rounded-sm px-1.5 py-1 hover:bg-muted/50">
-							<label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
-								<Checkbox
-									checked={showBirthdays}
-									aria-label={t.schedule.birthdaysCalendarLabel}
-									data-slot="schedule-toggle-birthdays-checkbox"
-									onCheckedChange={() =>
-										send(StudentScheduleEvents.ToggleBirthdays())
-									}
-								/>
-								<span
-									aria-hidden="true"
-									className="size-2 shrink-0 rounded-full bg-warning"
-								/>
-								<span className="truncate">
-									{t.schedule.birthdaysCalendarLabel}
-								</span>
-							</label>
-							{onUpdateBirthDate !== undefined ? (
-								<div className="pl-6">
-									<DatePicker
-										dataSlot="schedule-sidebar-birthday-picker"
-										ariaLabel={t.schedule.birthdaysCalendarLabel}
-										placeholder={t.schedule.birthdayFieldPlaceholder}
-										clearLabel={t.schedule.birthdayClearAria}
-										locale={calendarConfig.intlLocale}
-										formatDisplayDate={calendarConfig.formatDisplayDate}
-										weekStartsOn={1}
-										fixedWeeks
-										captionLayout="dropdown"
-										startMonth={resolveCalendarYearRangeBounds("birth_date").startMonth}
-										endMonth={resolveCalendarYearRangeBounds("birth_date").endMonth}
-										reverseYears={resolveCalendarYearRangeBounds("birth_date").reverseYears}
-										formatters={calendarConfig.formatters}
-										labels={calendarConfig.labels}
-										className="h-8 text-xs"
-										value={
-											userBirthDate !== undefined
-												? isoDateToLocalDate(userBirthDate)
-												: undefined
-										}
-										onChange={(nextDate) =>
-											onUpdateBirthDate(
-												nextDate !== undefined
-													? localDateToIsoDate(nextDate)
-													: undefined
-											)
-										}
-									/>
-								</div>
-							) : null}
-						</li>
-					</ul>
-				</div>
-
-				<div data-slot="schedule-next-up" className="space-y-2">
-					<h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-						{t.schedule.nextUpHeading}
-					</h2>
-					{upcomingOccurrences.length === 0 ? (
-						<p className="rounded-sm border border-dashed border-border px-2.5 py-3 text-xs text-muted-foreground">
-							{t.schedule.nextUpEmpty}
-						</p>
-					) : (
-						<ul className="space-y-1.5">
-							{upcomingOccurrences.map((occurrence) => {
-								const styleSpec =
-									SCHEDULE_CATEGORY_STYLE_TABLE[occurrence.category]
-								const weekday = getIsoWeekdayForDate(occurrence.date)
-								return (
-									<li key={occurrence.occurrenceKey}>
-										<button
-											type="button"
-											data-slot="schedule-next-up-item"
-											onClick={() =>
-												send(
-													StudentScheduleEvents.OpenEditOccurrenceDialog({
-														sourceEntryId: occurrence.sourceEntryId,
-														occurrenceDate: occurrence.occurrenceDate,
-														...(occurrence.sourceOverrideId !== undefined
-															? {
-																	sourceOverrideId:
-																		occurrence.sourceOverrideId
-																}
-															: {})
-													})
-												)
-											}
-											className={`flex w-full flex-col gap-0.5 rounded-sm border border-l-4 px-2.5 py-1.5 text-left transition-colors hover:bg-muted/50 ${styleSpec.tintSurfaceClass} ${styleSpec.accentBorderClass}`}
-										>
-											<span className="truncate text-xs font-semibold text-foreground">
-												{occurrence.title}
-											</span>
-											<span className="font-mono text-[11px] tabular-nums text-foreground/75">
-												{t.schedule.weekdaysShort[weekday]}{" "}
-												{formatScheduleMinute(occurrence.startMinute)}–
-												{formatScheduleMinute(occurrence.endMinute)}
-											</span>
-										</button>
-									</li>
-								)
-							})}
-						</ul>
-					)}
-				</div>
+				<ScheduleMiniCalendar
+					anchorDateObject={anchorDateObject}
+					scheduledMonthDates={scheduledMonthDates}
+					calendarConfig={calendarConfig}
+					scheduleCopy={scheduleCopy}
+					send={send}
+					onMaybeExpandWeekSpan={onMaybeExpandWeekSpan}
+				/>
+				<ScheduleCategoryFilters
+					visibleCategorySet={visibleCategorySet}
+					weeklyMinutesByCategory={weeklyMinutesByCategory}
+					scheduleCopy={scheduleCopy}
+					send={send}
+				/>
+				<ScheduleOtherCalendars
+					showVietnamHolidays={showVietnamHolidays}
+					showBirthdays={showBirthdays}
+					userBirthDate={userBirthDate}
+					calendarConfig={calendarConfig}
+					scheduleCopy={scheduleCopy}
+					send={send}
+					onUpdateBirthDate={onUpdateBirthDate}
+				/>
+				<ScheduleNextUpList
+					upcomingOccurrences={upcomingOccurrences}
+					scheduleCopy={scheduleCopy}
+					send={send}
+				/>
 			</div>
 
 			<div
@@ -845,7 +1131,7 @@ export function StudentScheduleWorkspace({
 					size="icon"
 					variant="secondary"
 					data-slot="schedule-back-home-button"
-					aria-label={t.schedule.homeAria}
+					aria-label={scheduleCopy.homeAria}
 					className="size-8 shrink-0"
 					onClick={onBackToLearn}
 				>
@@ -859,7 +1145,7 @@ export function StudentScheduleWorkspace({
 						data-sync-status={syncStatus}
 						className="max-w-full truncate text-[11px]"
 					>
-						{formatSyncStatusLabel(syncStatus, t.schedule)}
+						{formatSyncStatusLabel(syncStatus, scheduleCopy)}
 					</Badge>
 					{syncStatus === "sync_error" ? (
 						<Button
@@ -870,12 +1156,478 @@ export function StudentScheduleWorkspace({
 							onClick={() => send(StudentScheduleEvents.RetrySync())}
 						>
 							<RefreshCw className="size-3" aria-hidden="true" />
-							<span>{t.schedule.syncRetryButton}</span>
+							<span>{scheduleCopy.syncRetryButton}</span>
 						</Button>
 					) : null}
 				</div>
 			</div>
 		</>
+	)
+}
+
+function ScheduleWorkspaceToolbar({
+	anchorDate,
+	resolvedToday,
+	activePeriodHeading,
+	viewMode,
+	weekSpan,
+	canUndo,
+	canRedo,
+	scheduleCopy,
+	send,
+	onMaybeExpandWeekSpan,
+	mobileSidebarContent
+}: {
+	readonly anchorDate: IsoDateString
+	readonly resolvedToday: IsoDateString
+	readonly activePeriodHeading: string
+	readonly viewMode: ScheduleViewMode
+	readonly weekSpan: 6 | 7
+	readonly canUndo: boolean
+	readonly canRedo: boolean
+	readonly scheduleCopy: ScheduleCopy
+	readonly send: SendScheduleEvent
+	readonly onMaybeExpandWeekSpan: (date: IsoDateString) => void
+	readonly mobileSidebarContent: React.ReactNode
+}) {
+	return (
+		<header
+			data-slot="schedule-toolbar"
+			className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-border bg-card px-3 py-1.5 sm:px-4"
+		>
+			<div className="flex min-w-0 items-center gap-2">
+				<UiDrawer.Root side="left">
+					<UiDrawer.Trigger
+						data-slot="schedule-mobile-sidebar-trigger"
+						aria-label={scheduleCopy.openSidebarAria}
+						className="inline-flex size-8 shrink-0 items-center justify-center rounded border-2 border-border bg-secondary text-secondary-foreground transition-colors hover:border-primary-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+					>
+						<PanelLeftOpen className="size-4" aria-hidden="true" />
+					</UiDrawer.Trigger>
+					<UiDrawer.Content className="w-[min(20rem,90vw)] bg-card">
+						<UiDrawer.Title className="sr-only">
+							{scheduleCopy.workspaceTitle}
+						</UiDrawer.Title>
+						<UiDrawer.Description className="sr-only">
+							{scheduleCopy.miniCalendarAria}
+						</UiDrawer.Description>
+						{mobileSidebarContent}
+					</UiDrawer.Content>
+				</UiDrawer.Root>
+				<Button
+					type="button"
+					size="icon"
+					variant="default"
+					aria-label={scheduleCopy.newBlockAria}
+					className="size-8 shrink-0 md:hidden"
+					onClick={() =>
+						send(
+							StudentScheduleEvents.OpenCreateDialog({
+								date: anchorDate,
+								startMinute: 480,
+								endMinute: 540,
+								defaultCategory: "study_block"
+							})
+						)
+					}
+				>
+					<Plus className="size-4" aria-hidden="true" />
+				</Button>
+				<Button
+					type="button"
+					size="xs"
+					variant="secondary"
+					data-slot="schedule-today-btn"
+					onClick={() => {
+						send(
+							StudentScheduleEvents.SetAnchorDate({
+								anchorDate: resolvedToday
+							})
+						)
+						onMaybeExpandWeekSpan(resolvedToday)
+					}}
+				>
+					{scheduleCopy.todayButton}
+				</Button>
+				<ButtonGroup>
+					<Button
+						type="button"
+						size="icon"
+						variant="secondary"
+						data-slot="schedule-prev-btn"
+						aria-label={scheduleCopy.prevPeriodAria}
+						className="size-7"
+						onClick={() =>
+							send(StudentScheduleEvents.StepAnchorDate({ direction: -1 }))
+						}
+					>
+						<ChevronLeft className="size-4" aria-hidden="true" />
+					</Button>
+					<Button
+						type="button"
+						size="icon"
+						variant="secondary"
+						data-slot="schedule-next-btn"
+						aria-label={scheduleCopy.nextPeriodAria}
+						className="size-7"
+						onClick={() =>
+							send(StudentScheduleEvents.StepAnchorDate({ direction: 1 }))
+						}
+					>
+						<ChevronRight className="size-4" aria-hidden="true" />
+					</Button>
+				</ButtonGroup>
+				<h2
+					data-slot="schedule-active-range-heading"
+					className="truncate font-serif text-sm font-bold tracking-tight text-foreground sm:text-base"
+				>
+					{activePeriodHeading}
+				</h2>
+			</div>
+
+			<div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2">
+				<ButtonGroup aria-label={scheduleCopy.viewModeAria}>
+					<Button
+						type="button"
+						size="xs"
+						variant={viewMode === "day" ? "default" : "secondary"}
+						data-slot="schedule-view-day-btn"
+						onClick={() =>
+							send(StudentScheduleEvents.SetViewMode({ viewMode: "day" }))
+						}
+					>
+						{scheduleCopy.viewDay}
+					</Button>
+					<Button
+						type="button"
+						size="xs"
+						variant={viewMode === "week" ? "default" : "secondary"}
+						data-slot="schedule-view-week-btn"
+						onClick={() =>
+							send(StudentScheduleEvents.SetViewMode({ viewMode: "week" }))
+						}
+					>
+						{scheduleCopy.viewWeek}
+					</Button>
+					<Button
+						type="button"
+						size="xs"
+						variant={viewMode === "month" ? "default" : "secondary"}
+						data-slot="schedule-view-month-btn"
+						onClick={() =>
+							send(StudentScheduleEvents.SetViewMode({ viewMode: "month" }))
+						}
+					>
+						{scheduleCopy.viewMonth}
+					</Button>
+				</ButtonGroup>
+
+				{viewMode === "week" ? (
+					<ButtonGroup aria-label={scheduleCopy.weekSpanAria}>
+						<Button
+							type="button"
+							size="xs"
+							variant={weekSpan === 6 ? "default" : "secondary"}
+							data-slot="schedule-span-6-btn"
+							onClick={() =>
+								send(StudentScheduleEvents.SetWeekSpan({ weekSpan: 6 }))
+							}
+						>
+							{scheduleCopy.span6Days}
+						</Button>
+						<Button
+							type="button"
+							size="xs"
+							variant={weekSpan === 7 ? "default" : "secondary"}
+							data-slot="schedule-span-7-btn"
+							onClick={() =>
+								send(StudentScheduleEvents.SetWeekSpan({ weekSpan: 7 }))
+							}
+						>
+							{scheduleCopy.span7Days}
+						</Button>
+					</ButtonGroup>
+				) : null}
+
+				<ButtonGroup>
+					<Button
+						type="button"
+						size="icon"
+						variant="secondary"
+						data-slot="schedule-undo-btn"
+						aria-label={scheduleCopy.undoAria}
+						disabled={!canUndo}
+						className="size-7"
+						onClick={() => send(StudentScheduleEvents.Undo())}
+					>
+						<Undo2 className="size-3.5" aria-hidden="true" />
+					</Button>
+					<Button
+						type="button"
+						size="icon"
+						variant="secondary"
+						data-slot="schedule-redo-btn"
+						aria-label={scheduleCopy.redoAria}
+						disabled={!canRedo}
+						className="size-7"
+						onClick={() => send(StudentScheduleEvents.Redo())}
+					>
+						<Redo2 className="size-3.5" aria-hidden="true" />
+					</Button>
+				</ButtonGroup>
+			</div>
+		</header>
+	)
+}
+
+function ScheduleMainCalendarView({
+	viewMode,
+	monthGrid,
+	monthWeekdayHeaders,
+	monthOccurrences,
+	specialDaysByDate,
+	resolvedToday,
+	resolvedCurrentMinute,
+	anchorDate,
+	locale,
+	monthGridCopy,
+	visibleDays,
+	projectedGridOccurrences,
+	gridCopy,
+	send,
+	onMaybeExpandWeekSpan
+}: {
+	readonly viewMode: ScheduleViewMode
+	readonly monthGrid: ReturnType<typeof getMonthGridRange>
+	readonly monthWeekdayHeaders: ReadonlyArray<string>
+	readonly monthOccurrences: ReadonlyArray<ProjectedOccurrence>
+	readonly specialDaysByDate: SpecialDaysMap
+	readonly resolvedToday: IsoDateString
+	readonly resolvedCurrentMinute: number
+	readonly anchorDate: IsoDateString
+	readonly locale: AhademyLocale
+	readonly monthGridCopy: ScheduleMonthGridCopy
+	readonly visibleDays: ReadonlyArray<ScheduleGridDayColumn>
+	readonly projectedGridOccurrences: ReadonlyArray<ProjectedOccurrence>
+	readonly gridCopy: ScheduleGridCopy
+	readonly send: SendScheduleEvent
+	readonly onMaybeExpandWeekSpan: (date: IsoDateString) => void
+}) {
+	if (viewMode === "month") {
+		return (
+			<ScheduleMonthGrid
+				monthYear={monthGrid.monthYear}
+				monthIndex={monthGrid.monthIndex}
+				dates={monthGrid.dates}
+				weekdayHeaders={monthWeekdayHeaders}
+				occurrences={monthOccurrences}
+				specialDaysByDate={specialDaysByDate}
+				todayIsoDate={resolvedToday}
+				selectedDate={anchorDate}
+				locale={locale}
+				copy={monthGridCopy}
+				onSelectDate={(date) => {
+					send(StudentScheduleEvents.SetAnchorDate({ anchorDate: date }))
+					send(StudentScheduleEvents.SetViewMode({ viewMode: "day" }))
+					onMaybeExpandWeekSpan(date)
+				}}
+				onCreateOnDate={(date) =>
+					send(
+						StudentScheduleEvents.OpenCreateDialog({
+							date,
+							startMinute: 480,
+							endMinute: 540,
+							defaultCategory: "study_block"
+						})
+					)
+				}
+				onSelectOccurrence={(occurrence) =>
+					send(
+						StudentScheduleEvents.OpenEditOccurrenceDialog(
+							resolveEditOccurrencePayload(occurrence)
+						)
+					)
+				}
+			/>
+		)
+	}
+
+	return (
+		<ScheduleGrid
+			days={visibleDays}
+			occurrences={projectedGridOccurrences}
+			specialDaysByDate={specialDaysByDate}
+			locale={locale}
+			viewMode={viewMode}
+			currentDate={resolvedToday}
+			currentMinute={resolvedCurrentMinute}
+			copy={gridCopy}
+			onCreateRange={({ date, startMinute, endMinute }) =>
+				send(
+					StudentScheduleEvents.OpenCreateDialog({
+						date,
+						startMinute,
+						endMinute,
+						defaultCategory: "study_block"
+					})
+				)
+			}
+			onMoveOccurrence={({
+				occurrence,
+				targetDate,
+				targetStartMinute,
+				targetEndMinute
+			}) =>
+				send(
+					StudentScheduleEvents.MoveOccurrence({
+						...resolveEditOccurrencePayload(occurrence),
+						targetDate,
+						targetStartMinute,
+						targetEndMinute,
+						updatedAtEpochMs: Date.now()
+					})
+				)
+			}
+			onResizeOccurrence={({
+				occurrence,
+				targetStartMinute,
+				targetEndMinute
+			}) =>
+				send(
+					StudentScheduleEvents.ResizeOccurrence({
+						...resolveEditOccurrencePayload(occurrence),
+						targetStartMinute,
+						targetEndMinute,
+						updatedAtEpochMs: Date.now()
+					})
+				)
+			}
+			onDeleteOccurrence={(occurrence) =>
+				send(
+					StudentScheduleEvents.DeleteOccurrence({
+						...resolveEditOccurrencePayload(occurrence),
+						updatedAtEpochMs: Date.now()
+					})
+				)
+			}
+			onSelectOccurrence={(occurrence) =>
+				send(
+					StudentScheduleEvents.OpenEditOccurrenceDialog(
+						resolveEditOccurrencePayload(occurrence)
+					)
+				)
+			}
+		/>
+	)
+}
+
+export function StudentScheduleWorkspace({
+	signedInUserId = null,
+	userBirthDate,
+	userDisplayName,
+	onUpdateBirthDate,
+	onBackToLearn,
+	machineAtom = StudentScheduleMachineAtom,
+	todayIsoDate,
+	currentMinute,
+	initialAnchorDate
+}: StudentScheduleWorkspaceProps) {
+	const { locale, t } = useI18n()
+	const send = useAtomSet(machineAtom.send)
+	const machineResult = useMachineResult(machineAtom.result)
+
+	const resolvedToday = todayIsoDate ?? getLocalTodayIsoDate()
+	const resolvedCurrentMinute = currentMinute ?? getLocalCurrentMinute()
+
+	useScheduleWorkspaceMounts({
+		machineAtom,
+		initialAnchorDate,
+		resolvedToday,
+		signedInUserId
+	})
+
+	const {
+		entries,
+		overrides,
+		viewMode,
+		weekSpan,
+		anchorDate,
+		visibleCategories,
+		showVietnamHolidays,
+		showBirthdays,
+		editorDialog,
+		pendingRecurringScope,
+		canUndo,
+		canRedo,
+		syncStatus
+	} = resolveWorkspaceRootState(machineResult, initialAnchorDate)
+
+	const maybeExpandWeekSpanForDate = (date: IsoDateString): void => {
+		if (weekSpan === 6 && getIsoWeekdayForDate(date) === 7) {
+			send(StudentScheduleEvents.SetWeekSpan({ weekSpan: 7 }))
+		}
+	}
+
+	const projections = useScheduleProjections({
+		entries,
+		overrides,
+		viewMode,
+		weekSpan,
+		anchorDate,
+		visibleCategories,
+		showVietnamHolidays,
+		showBirthdays,
+		userBirthDate,
+		userDisplayName,
+		resolvedToday,
+		resolvedCurrentMinute,
+		scheduleCopy: t.schedule
+	})
+
+	const calendarConfig = useMemo(
+		() => createLocalizedCalendarConfig(locale, t.schedule),
+		[locale, t.schedule]
+	)
+	const monthWeekdayHeaders = useMemo(
+		() => ALL_ISO_WEEKDAYS.map((day) => t.schedule.weekdaysShort[day]),
+		[t.schedule.weekdaysShort]
+	)
+	const monthGridCopy = useMemo(
+		() => buildScheduleMonthGridCopy(t.schedule),
+		[t.schedule]
+	)
+	const anchorDateObject = useMemo(
+		() => isoDateToLocalDate(anchorDate),
+		[anchorDate]
+	)
+	const gridCopy = useMemo(
+		() => buildScheduleGridCopy(t.schedule),
+		[t.schedule]
+	)
+	const activePeriodHeading = useMemo(
+		() => formatPeriodHeading(viewMode, anchorDate, weekSpan, locale),
+		[anchorDate, locale, viewMode, weekSpan]
+	)
+
+	const sidebarElement = (
+		<ScheduleSidebarContent
+			anchorDate={anchorDate}
+			anchorDateObject={anchorDateObject}
+			scheduledMonthDates={projections.scheduledMonthDates}
+			calendarConfig={calendarConfig}
+			visibleCategorySet={projections.visibleCategorySet}
+			weeklyMinutesByCategory={projections.weeklyMinutesByCategory}
+			showVietnamHolidays={showVietnamHolidays}
+			showBirthdays={showBirthdays}
+			userBirthDate={userBirthDate}
+			upcomingOccurrences={projections.upcomingOccurrences}
+			syncStatus={syncStatus}
+			scheduleCopy={t.schedule}
+			send={send}
+			onBackToLearn={onBackToLearn}
+			onUpdateBirthDate={onUpdateBirthDate}
+			onMaybeExpandWeekSpan={maybeExpandWeekSpanForDate}
+		/>
 	)
 
 	return (
@@ -892,7 +1644,7 @@ export function StudentScheduleWorkspace({
 					data-slot="schedule-left-sidebar"
 					className="hidden h-full min-h-0 w-[280px] shrink-0 flex-col border-r-2 border-border bg-card md:flex"
 				>
-					{renderSidebarInner()}
+					{sidebarElement}
 				</aside>
 
 				<div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
@@ -900,325 +1652,37 @@ export function StudentScheduleWorkspace({
 						data-slot="schedule-main-canvas"
 						className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
 					>
-						<header
-							data-slot="schedule-toolbar"
-							className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-border bg-card px-3 py-1.5 sm:px-4"
-						>
-							<div className="flex min-w-0 items-center gap-2">
-								<UiDrawer.Root side="left">
-									<UiDrawer.Trigger
-										data-slot="schedule-mobile-sidebar-trigger"
-										aria-label={t.schedule.openSidebarAria}
-										className="inline-flex size-8 shrink-0 items-center justify-center rounded border-2 border-border bg-secondary text-secondary-foreground transition-colors hover:border-primary-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
-									>
-										<PanelLeftOpen className="size-4" aria-hidden="true" />
-									</UiDrawer.Trigger>
-									<UiDrawer.Content className="w-[min(20rem,90vw)] bg-card">
-										<UiDrawer.Title className="sr-only">
-											{t.schedule.workspaceTitle}
-										</UiDrawer.Title>
-										<UiDrawer.Description className="sr-only">
-											{t.schedule.miniCalendarAria}
-										</UiDrawer.Description>
-										{renderSidebarInner()}
-									</UiDrawer.Content>
-								</UiDrawer.Root>
-								<Button
-									type="button"
-									size="icon"
-									variant="default"
-									aria-label={t.schedule.newBlockAria}
-									className="size-8 shrink-0 md:hidden"
-									onClick={() =>
-										send(
-											StudentScheduleEvents.OpenCreateDialog({
-												date: anchorDate,
-												startMinute: 480,
-												endMinute: 540,
-												defaultCategory: "study_block"
-											})
-										)
-									}
-								>
-									<Plus className="size-4" aria-hidden="true" />
-								</Button>
-								<Button
-									type="button"
-									size="xs"
-									variant="secondary"
-									data-slot="schedule-today-btn"
-									onClick={() => {
-										send(
-											StudentScheduleEvents.SetAnchorDate({
-												anchorDate: resolvedToday
-											})
-										)
-										maybeExpandWeekSpanForDate(resolvedToday)
-									}}
-								>
-									{t.schedule.todayButton}
-								</Button>
-								<ButtonGroup>
-									<Button
-										type="button"
-										size="icon"
-										variant="secondary"
-										data-slot="schedule-prev-btn"
-										aria-label={t.schedule.prevPeriodAria}
-										className="size-7"
-										onClick={() =>
-											send(
-												StudentScheduleEvents.StepAnchorDate({ direction: -1 })
-											)
-										}
-									>
-										<ChevronLeft className="size-4" aria-hidden="true" />
-									</Button>
-									<Button
-										type="button"
-										size="icon"
-										variant="secondary"
-										data-slot="schedule-next-btn"
-										aria-label={t.schedule.nextPeriodAria}
-										className="size-7"
-										onClick={() =>
-											send(
-												StudentScheduleEvents.StepAnchorDate({ direction: 1 })
-											)
-										}
-									>
-										<ChevronRight className="size-4" aria-hidden="true" />
-									</Button>
-								</ButtonGroup>
-								<h2
-									data-slot="schedule-active-range-heading"
-									className="truncate font-serif text-sm font-bold tracking-tight text-foreground sm:text-base"
-								>
-									{activePeriodHeading}
-								</h2>
-							</div>
+						<ScheduleWorkspaceToolbar
+							anchorDate={anchorDate}
+							resolvedToday={resolvedToday}
+							activePeriodHeading={activePeriodHeading}
+							viewMode={viewMode}
+							weekSpan={weekSpan}
+							canUndo={canUndo}
+							canRedo={canRedo}
+							scheduleCopy={t.schedule}
+							send={send}
+							onMaybeExpandWeekSpan={maybeExpandWeekSpanForDate}
+							mobileSidebarContent={sidebarElement}
+						/>
 
-							<div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2">
-								<ButtonGroup aria-label={t.schedule.viewModeAria}>
-									<Button
-										type="button"
-										size="xs"
-										variant={viewMode === "day" ? "default" : "secondary"}
-										data-slot="schedule-view-day-btn"
-										onClick={() =>
-											send(
-												StudentScheduleEvents.SetViewMode({ viewMode: "day" })
-											)
-										}
-									>
-										{t.schedule.viewDay}
-									</Button>
-									<Button
-										type="button"
-										size="xs"
-										variant={viewMode === "week" ? "default" : "secondary"}
-										data-slot="schedule-view-week-btn"
-										onClick={() =>
-											send(
-												StudentScheduleEvents.SetViewMode({ viewMode: "week" })
-											)
-										}
-									>
-										{t.schedule.viewWeek}
-									</Button>
-									<Button
-										type="button"
-										size="xs"
-										variant={viewMode === "month" ? "default" : "secondary"}
-										data-slot="schedule-view-month-btn"
-										onClick={() =>
-											send(
-												StudentScheduleEvents.SetViewMode({ viewMode: "month" })
-											)
-										}
-									>
-										{t.schedule.viewMonth}
-									</Button>
-								</ButtonGroup>
-
-								{viewMode === "week" ? (
-									<ButtonGroup aria-label={t.schedule.weekSpanAria}>
-										<Button
-											type="button"
-											size="xs"
-											variant={weekSpan === 6 ? "default" : "secondary"}
-											data-slot="schedule-span-6-btn"
-											onClick={() =>
-												send(StudentScheduleEvents.SetWeekSpan({ weekSpan: 6 }))
-											}
-										>
-											{t.schedule.span6Days}
-										</Button>
-										<Button
-											type="button"
-											size="xs"
-											variant={weekSpan === 7 ? "default" : "secondary"}
-											data-slot="schedule-span-7-btn"
-											onClick={() =>
-												send(StudentScheduleEvents.SetWeekSpan({ weekSpan: 7 }))
-											}
-										>
-											{t.schedule.span7Days}
-										</Button>
-									</ButtonGroup>
-								) : null}
-
-								<ButtonGroup>
-									<Button
-										type="button"
-										size="icon"
-										variant="secondary"
-										data-slot="schedule-undo-btn"
-										aria-label={t.schedule.undoAria}
-										disabled={!canUndo}
-										className="size-7"
-										onClick={() => send(StudentScheduleEvents.Undo())}
-									>
-										<Undo2 className="size-3.5" aria-hidden="true" />
-									</Button>
-									<Button
-										type="button"
-										size="icon"
-										variant="secondary"
-										data-slot="schedule-redo-btn"
-										aria-label={t.schedule.redoAria}
-										disabled={!canRedo}
-										className="size-7"
-										onClick={() => send(StudentScheduleEvents.Redo())}
-									>
-										<Redo2 className="size-3.5" aria-hidden="true" />
-									</Button>
-								</ButtonGroup>
-							</div>
-						</header>
-
-						{viewMode === "month" ? (
-							<ScheduleMonthGrid
-								monthYear={monthGrid.monthYear}
-								monthIndex={monthGrid.monthIndex}
-								dates={monthGrid.dates}
-								weekdayHeaders={monthWeekdayHeaders}
-								occurrences={monthOccurrences}
-								specialDaysByDate={specialDaysByDate}
-								todayIsoDate={resolvedToday}
-								selectedDate={anchorDate}
-								locale={locale}
-								copy={monthGridCopy}
-								onSelectDate={(date) => {
-									send(StudentScheduleEvents.SetAnchorDate({ anchorDate: date }))
-									send(StudentScheduleEvents.SetViewMode({ viewMode: "day" }))
-									maybeExpandWeekSpanForDate(date)
-								}}
-								onCreateOnDate={(date) =>
-									send(
-										StudentScheduleEvents.OpenCreateDialog({
-											date,
-											startMinute: 480,
-											endMinute: 540,
-											defaultCategory: "study_block"
-										})
-									)
-								}
-								onSelectOccurrence={(occurrence) =>
-									send(
-										StudentScheduleEvents.OpenEditOccurrenceDialog({
-											sourceEntryId: occurrence.sourceEntryId,
-											occurrenceDate: occurrence.occurrenceDate,
-											...(occurrence.sourceOverrideId !== undefined
-												? { sourceOverrideId: occurrence.sourceOverrideId }
-												: {})
-										})
-									)
-								}
-							/>
-						) : (
-							<ScheduleGrid
-								days={visibleDays}
-								occurrences={projectedGridOccurrences}
-								specialDaysByDate={specialDaysByDate}
-								locale={locale}
-								viewMode={viewMode}
-								currentDate={resolvedToday}
-								currentMinute={resolvedCurrentMinute}
-								copy={gridCopy}
-								onCreateRange={({ date, startMinute, endMinute }) =>
-									send(
-										StudentScheduleEvents.OpenCreateDialog({
-											date,
-											startMinute,
-											endMinute,
-											defaultCategory: "study_block"
-										})
-									)
-								}
-								onMoveOccurrence={({
-									occurrence,
-									targetDate,
-									targetStartMinute,
-									targetEndMinute
-								}) =>
-									send(
-										StudentScheduleEvents.MoveOccurrence({
-											sourceEntryId: occurrence.sourceEntryId,
-											occurrenceDate: occurrence.occurrenceDate,
-											...(occurrence.sourceOverrideId !== undefined
-												? { sourceOverrideId: occurrence.sourceOverrideId }
-												: {}),
-											targetDate,
-											targetStartMinute,
-											targetEndMinute,
-											updatedAtEpochMs: Date.now()
-										})
-									)
-								}
-								onResizeOccurrence={({
-									occurrence,
-									targetStartMinute,
-									targetEndMinute
-								}) =>
-									send(
-										StudentScheduleEvents.ResizeOccurrence({
-											sourceEntryId: occurrence.sourceEntryId,
-											occurrenceDate: occurrence.occurrenceDate,
-											...(occurrence.sourceOverrideId !== undefined
-												? { sourceOverrideId: occurrence.sourceOverrideId }
-												: {}),
-											targetStartMinute,
-											targetEndMinute,
-											updatedAtEpochMs: Date.now()
-										})
-									)
-								}
-								onDeleteOccurrence={(occurrence) =>
-									send(
-										StudentScheduleEvents.DeleteOccurrence({
-											sourceEntryId: occurrence.sourceEntryId,
-											occurrenceDate: occurrence.occurrenceDate,
-											...(occurrence.sourceOverrideId !== undefined
-												? { sourceOverrideId: occurrence.sourceOverrideId }
-												: {}),
-											updatedAtEpochMs: Date.now()
-										})
-									)
-								}
-								onSelectOccurrence={(occurrence) =>
-									send(
-										StudentScheduleEvents.OpenEditOccurrenceDialog({
-											sourceEntryId: occurrence.sourceEntryId,
-											occurrenceDate: occurrence.occurrenceDate,
-											...(occurrence.sourceOverrideId !== undefined
-												? { sourceOverrideId: occurrence.sourceOverrideId }
-												: {})
-										})
-									)
-								}
-							/>
-						)}
+						<ScheduleMainCalendarView
+							viewMode={viewMode}
+							monthGrid={projections.monthGrid}
+							monthWeekdayHeaders={monthWeekdayHeaders}
+							monthOccurrences={projections.monthOccurrences}
+							specialDaysByDate={projections.specialDaysByDate}
+							resolvedToday={resolvedToday}
+							resolvedCurrentMinute={resolvedCurrentMinute}
+							anchorDate={anchorDate}
+							locale={locale}
+							monthGridCopy={monthGridCopy}
+							visibleDays={projections.visibleDays}
+							projectedGridOccurrences={projections.projectedGridOccurrences}
+							gridCopy={gridCopy}
+							send={send}
+							onMaybeExpandWeekSpan={maybeExpandWeekSpanForDate}
+						/>
 					</div>
 				</div>
 			</div>
@@ -1229,22 +1693,18 @@ export function StudentScheduleWorkspace({
 				overrides={overrides}
 				onClose={() => send(StudentScheduleEvents.CloseEditorDialog())}
 				onSubmit={(submission) => {
-					const includesSunday =
-						submission.recurrenceKind === "OneOffEntry"
-							? getIsoWeekdayForDate(submission.date) === 7
-							: submission.daysOfWeek !== undefined &&
-								submission.daysOfWeek.includes(7)
-					const opensRecurringPrompt =
-						submission.mode === "edit" &&
-						editorDialog._tag === "EditingOccurrence" &&
-						editorDialog.isRecurring
+					const shouldExpand = shouldExpandWeekSpanForSubmission(
+						submission,
+						editorDialog,
+						weekSpan
+					)
 					send(
 						StudentScheduleEvents.SubmitEditorDialog({
 							...submission,
 							updatedAtEpochMs: Date.now()
 						})
 					)
-					if (!opensRecurringPrompt && includesSunday && weekSpan === 6) {
+					if (shouldExpand) {
 						send(StudentScheduleEvents.SetWeekSpan({ weekSpan: 7 }))
 					}
 				}}
@@ -1264,33 +1724,11 @@ export function StudentScheduleWorkspace({
 			<RecurringScopeDialog
 				pendingAction={pendingRecurringScope}
 				onResolve={(choice) => {
-					const shouldExpandForSunday = (() => {
-						if (
-							choice === "cancel" ||
-							weekSpan !== 6 ||
-							pendingRecurringScope === null
-						) {
-							return false
-						}
-						switch (pendingRecurringScope._tag) {
-							case "DeleteOccurrence":
-							case "ResizeOccurrence":
-								return false
-							case "MoveOccurrence":
-								return getIsoWeekdayForDate(pendingRecurringScope.targetDate) === 7
-							case "EditOccurrence":
-								if (
-									choice === "only_this_date" ||
-									pendingRecurringScope.recurrenceKind === "OneOffEntry"
-								) {
-									return getIsoWeekdayForDate(pendingRecurringScope.date) === 7
-								}
-								return (
-									pendingRecurringScope.daysOfWeek !== undefined &&
-									pendingRecurringScope.daysOfWeek.includes(7)
-								)
-						}
-					})()
+					const shouldExpandForSunday = shouldExpandWeekSpanForRecurringChoice(
+						choice,
+						weekSpan,
+						pendingRecurringScope
+					)
 					send(
 						StudentScheduleEvents.ResolveRecurringScope({
 							choice,
