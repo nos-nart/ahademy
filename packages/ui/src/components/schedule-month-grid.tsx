@@ -118,6 +118,7 @@ export function ScheduleMonthGrid({
 
 	const rowsClass = resolveGridRowsClass(dates.length)
 	const rowCount = weekRows.length
+	const hasSelectedInGrid = dates.includes(selectedDate)
 
 	return (
 		<div
@@ -187,6 +188,12 @@ export function ScheduleMonthGrid({
 								<div
 									key={date}
 									role="gridcell"
+									tabIndex={
+										isSelected ||
+										(!hasSelectedInGrid && rowIndex === 0 && colIndex === 0)
+											? 0
+											: -1
+									}
 									aria-selected={isSelected ? true : undefined}
 									data-slot="schedule-month-cell"
 									data-date={date}
@@ -194,8 +201,17 @@ export function ScheduleMonthGrid({
 									data-today={isToday ? "true" : undefined}
 									data-selected={isSelected ? "true" : undefined}
 									onClick={() => onCreateOnDate(date)}
+									onKeyDown={(event) => {
+										if (event.target !== event.currentTarget) {
+											return
+										}
+										if (event.key === "Enter" || event.key === " ") {
+											event.preventDefault()
+											onCreateOnDate(date)
+										}
+									}}
 									className={cn(
-										"group/cell relative flex min-h-0 min-w-0 cursor-pointer flex-col gap-1 overflow-hidden p-1.5 text-left transition-colors hover:bg-accent/40",
+										"group/cell relative flex min-h-0 min-w-0 cursor-pointer flex-col gap-1 overflow-hidden p-1.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
 										colIndex > 0 && "border-l border-border",
 										rowIndex < rowCount - 1 && "border-b border-border",
 										isOutside

@@ -20,7 +20,7 @@ import {
 import * as React from "react"
 import { cn } from "../lib/utils"
 
-const useIsomorphicLayoutEffect =
+export const useIsomorphicLayoutEffect =
 	typeof window !== "undefined" && typeof document !== "undefined"
 		? React.useLayoutEffect
 		: React.useEffect
@@ -381,7 +381,10 @@ export function useUiSdkPrimitive<
 	const destroyedRef = React.useRef(false)
 	const initializedInstanceRef = React.useRef(instance)
 	const fullOptionsRef = React.useRef(fullOptions)
-	fullOptionsRef.current = fullOptions
+
+	useIsomorphicLayoutEffect(() => {
+		fullOptionsRef.current = fullOptions
+	})
 
 	useIsomorphicLayoutEffect(() => {
 		if (destroyedRef.current || initializedInstanceRef.current !== instance) {

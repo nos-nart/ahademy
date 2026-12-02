@@ -47,6 +47,7 @@ import { Input } from "./input"
 import {
 	mergeUiSdkPartProps,
 	type UiSdkExportedPrimitive,
+	useIsomorphicLayoutEffect,
 	useMergedUiSdkRef,
 	useUiSdkPart,
 	useUiSdkPrimitive
@@ -952,16 +953,18 @@ export function NodeFlowCanvas({
 		onAddCrossLink,
 		onSelectNode
 	})
-	callbacksRef.current = {
-		root,
-		expandedIds,
-		editingDraft,
-		formattedLabels,
-		copy,
-		onMoveNodes,
-		onAddCrossLink,
-		onSelectNode
-	}
+	useIsomorphicLayoutEffect(() => {
+		callbacksRef.current = {
+			root,
+			expandedIds,
+			editingDraft,
+			formattedLabels,
+			copy,
+			onMoveNodes,
+			onAddCrossLink,
+			onSelectNode
+		}
+	})
 
 	const canConnectPort = React.useCallback(
 		(fromPortKey: string, toPortKey: string): boolean => {

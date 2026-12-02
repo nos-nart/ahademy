@@ -15,6 +15,7 @@ import { Kbd } from "./kbd"
 import {
 	mergeUiSdkPartProps,
 	type UiSdkPrimitiveHandle,
+	useIsomorphicLayoutEffect,
 	useMergedUiSdkRef,
 	useUiSdkPart,
 	useUiSdkPrimitive
@@ -601,13 +602,14 @@ function UiEditorTriggerListboxSurface<T>({
 	const selectedInClickRef = React.useRef(false)
 	const itemsByKeyRef = React.useRef<Map<string, T>>(new Map())
 	const onSelectRef = React.useRef(onSelect)
-	onSelectRef.current = onSelect
-
-	const nextMap = new Map<string, T>()
-	for (const item of items) {
-		nextMap.set(getItemKey(item), item)
-	}
-	itemsByKeyRef.current = nextMap
+	useIsomorphicLayoutEffect(() => {
+		onSelectRef.current = onSelect
+		const nextMap = new Map<string, T>()
+		for (const item of items) {
+			nextMap.set(getItemKey(item), item)
+		}
+		itemsByKeyRef.current = nextMap
+	})
 
 	const activeItem = items[activeIndex]
 	const activeKey = activeItem !== undefined ? getItemKey(activeItem) : null
@@ -873,10 +875,12 @@ function UiMathPaletteTile({
 	)
 }
 
+const EMPTY_RECENT_IDS: ReadonlyArray<string> = []
+
 export function UiMathPalette({
 	categories,
 	items,
-	recentIds = [],
+	recentIds = EMPTY_RECENT_IDS,
 	activeCategory,
 	onCategoryChange,
 	onSelect,
@@ -902,7 +906,9 @@ export function UiMathPalette({
 	const searchInputRef = React.useRef<HTMLInputElement | null>(null)
 	const tileRefs = React.useRef<Array<HTMLButtonElement | null>>([])
 	const onSelectRef = React.useRef(onSelect)
-	onSelectRef.current = onSelect
+	const visibleItemsByIdRef = React.useRef<Map<string, UiMathPaletteItem>>(
+		new Map()
+	)
 
 	React.useEffect(() => {
 		if (!autoFocusSearch) {
@@ -955,16 +961,15 @@ export function UiMathPalette({
 		return scored.map((entry) => entry.item)
 	}, [items, activeCategory, query])
 
-	tileRefs.current.length = visibleItems.length
-
-	const visibleItemsByIdRef = React.useRef<Map<string, UiMathPaletteItem>>(
-		new Map()
-	)
-	const nextVisibleMap = new Map<string, UiMathPaletteItem>()
-	for (const item of visibleItems) {
-		nextVisibleMap.set(item.id, item)
-	}
-	visibleItemsByIdRef.current = nextVisibleMap
+	useIsomorphicLayoutEffect(() => {
+		onSelectRef.current = onSelect
+		tileRefs.current.length = visibleItems.length
+		const nextVisibleMap = new Map<string, UiMathPaletteItem>()
+		for (const item of visibleItems) {
+			nextVisibleMap.set(item.id, item)
+		}
+		visibleItemsByIdRef.current = nextVisibleMap
+	})
 
 	const listboxOptions: SingleListboxOptions = {
 		multiple: false,

@@ -25,6 +25,7 @@ import { ScheduleSpecialDayPills } from "./schedule-special-day-pills"
 import {
 	mergeUiSdkPartProps,
 	type UiSdkExportedPrimitive,
+	useIsomorphicLayoutEffect,
 	useUiSdkPart,
 	useUiSdkPrimitive
 } from "./ui-sdk-primitive"
@@ -697,16 +698,18 @@ export function ScheduleGrid({
 		dayByDate,
 		copy
 	})
-	callbacksRef.current = {
-		onCreateRange,
-		onMoveOccurrence,
-		onResizeOccurrence,
-		onDeleteOccurrence,
-		onSelectOccurrence,
-		occurrencesByKey,
-		dayByDate,
-		copy
-	}
+	useIsomorphicLayoutEffect(() => {
+		callbacksRef.current = {
+			onCreateRange,
+			onMoveOccurrence,
+			onResizeOccurrence,
+			onDeleteOccurrence,
+			onSelectOccurrence,
+			occurrencesByKey,
+			dayByDate,
+			copy
+		}
+	})
 
 	const labelForSpan = React.useCallback((span: InternalScheduleSpan): string => {
 		const current = callbacksRef.current

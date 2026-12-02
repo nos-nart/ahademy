@@ -82,7 +82,7 @@ interface TreeRootContextValue {
 	readonly selectedId: string | null;
 	readonly focusedId: string | null;
 	readonly activeTabStopId: string | null;
-	readonly firstRenderedIdRef: React.MutableRefObject<string | null>;
+	readonly firstVisibleId: string | null;
 	readonly setExpanded: (itemId: string, open: boolean) => void;
 	readonly toggleExpanded: (itemId: string) => void;
 	readonly selectItem: (itemId: string) => void;
@@ -169,8 +169,6 @@ function TreeRoot({
 	...props
 }: TreeRootProps) {
 	const rootRef = React.useRef<HTMLDivElement | null>(null);
-	const firstRenderedIdRef = React.useRef<string | null>(null);
-	firstRenderedIdRef.current = null;
 
 	const [uncontrolledExpanded, setUncontrolledExpanded] = React.useState<
 		ReadonlySet<string>
@@ -181,6 +179,7 @@ function TreeRoot({
 
 	const visibleIds: Array<string> = [];
 	collectVisibleTreeItemIds(children, expandedIds, visibleIds);
+	const firstVisibleId = visibleIds[0] ?? null;
 	const visibleIdSet = new Set(visibleIds);
 	const activeTabStopId =
 		visibleIds.length > 0
@@ -188,7 +187,7 @@ function TreeRoot({
 				? focusedId
 				: selectedId !== null && visibleIdSet.has(selectedId)
 					? selectedId
-					: (visibleIds[0] ?? null)
+					: firstVisibleId
 			: null;
 
 	React.useEffect(() => {
@@ -243,7 +242,7 @@ function TreeRoot({
 			selectedId,
 			focusedId,
 			activeTabStopId,
-			firstRenderedIdRef,
+			firstVisibleId,
 			setExpanded,
 			toggleExpanded,
 			selectItem,
@@ -254,6 +253,7 @@ function TreeRoot({
 			selectedId,
 			focusedId,
 			activeTabStopId,
+			firstVisibleId,
 			setExpanded,
 			toggleExpanded,
 			selectItem,
@@ -299,10 +299,6 @@ function TreeItem({
 		parentItem === null
 			? true
 			: parentItem.isVisibleInTree && parentItem.isExpanded;
-
-	if (isVisibleInTree && root.firstRenderedIdRef.current === null) {
-		root.firstRenderedIdRef.current = itemId;
-	}
 
 	const itemContext = React.useMemo<TreeItemContextValue>(
 		() => ({
@@ -424,7 +420,7 @@ function TreeItemTrigger({
 				? root.focusedId === item.itemId
 				: root.selectedId !== null
 					? root.selectedId === item.itemId
-					: root.firstRenderedIdRef.current === item.itemId);
+					: root.firstVisibleId === item.itemId);
 
 	const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
 		onKeyDown?.(event);

@@ -143,8 +143,10 @@ export const ColorPicker = React.forwardRef<HTMLDivElement, ColorPickerProps>(
 									{/* Unified InputGroup for Swatch, Hex text, and Eyedropper */}
 									<InputGroup disabled={disabled} className="h-9">
 										<label className="relative flex w-9 shrink-0 cursor-pointer items-center justify-center border-r border-border overflow-hidden select-none hover:bg-muted transition-colors duration-150 ease-out">
+											<span className="sr-only">Choose color</span>
 											<input
 												type="color"
+												aria-label="Choose color"
 												value={currentColor}
 												disabled={disabled}
 												onChange={(e) => handleColorChange(e.target.value)}

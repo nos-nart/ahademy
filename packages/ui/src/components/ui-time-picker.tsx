@@ -15,6 +15,7 @@ import { Popover } from "./popover"
 import {
 	mergeUiSdkPartProps,
 	type UiSdkPrimitiveHandle,
+	useIsomorphicLayoutEffect,
 	useMergedUiSdkRef,
 	useUiSdkPart,
 	useUiSdkPrimitive
@@ -391,8 +392,10 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 			new Map()
 		)
 		const onValueChangeRef = React.useRef(onValueChange)
-		onValueChangeRef.current = onValueChange
 		const handleRef = React.useRef<TimeInputHandle | null>(null)
+		useIsomorphicLayoutEffect(() => {
+			onValueChangeRef.current = onValueChange
+		})
 
 		const handleCoreValueChange = React.useCallback(
 			(nextValue: string | null) => {
@@ -449,7 +452,9 @@ export const TimePicker = React.forwardRef<HTMLDivElement, TimePickerProps>(
 		}
 
 		const handle = useUiSdkPrimitive(timeInput, options)
-		handleRef.current = handle
+		useIsomorphicLayoutEffect(() => {
+			handleRef.current = handle
+		})
 
 		const rootPart = useUiSdkPart(handle, "root")
 		const { ref: rootPartRef, ...rootRestProps } = rootPart.props

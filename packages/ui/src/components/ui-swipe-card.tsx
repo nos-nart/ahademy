@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "../lib/utils"
+import { useIsomorphicLayoutEffect } from "./ui-sdk-primitive"
 
 export interface UiSwipeDeckCardProps {
 	readonly children: React.ReactNode
@@ -63,13 +64,15 @@ export function UiSwipeDeckCard({
 		onPrev,
 		onNext
 	})
-	handlersRef.current = {
-		onFlip,
-		onSwipeLeft,
-		onSwipeRight,
-		onPrev,
-		onNext
-	}
+	useIsomorphicLayoutEffect(() => {
+		handlersRef.current = {
+			onFlip,
+			onSwipeLeft,
+			onSwipeRight,
+			onPrev,
+			onNext
+		}
+	})
 
 	React.useEffect(() => {
 		if (!enableGlobalShortcuts || typeof window === "undefined") {

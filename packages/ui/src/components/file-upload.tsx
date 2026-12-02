@@ -154,7 +154,6 @@ export function useFileUpload(
 
 	const inputRef = React.useRef<HTMLInputElement | null>(null);
 	const filesRef = React.useRef<FileWithPreview[]>(state.files);
-	filesRef.current = state.files;
 
 	// Store consumer callbacks in refs for stable references (advanced-event-handler-refs)
 	const onFilesChangeRef = React.useRef(onFilesChange);
@@ -454,8 +453,13 @@ export function FileUpload({
 		onError,
 	});
 
+	const contextValue = React.useMemo<FileUploadContextValue>(
+		() => ({ state, actions, disabled }),
+		[state, actions, disabled],
+	);
+
 	return (
-		<FileUploadContext.Provider value={{ state, actions, disabled }}>
+		<FileUploadContext.Provider value={contextValue}>
 			<div
 				data-slot="file-upload"
 				className={cn("flex flex-col gap-4 w-full", className)}

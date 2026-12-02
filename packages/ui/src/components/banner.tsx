@@ -75,8 +75,10 @@ const BannerRoot = React.forwardRef<HTMLDivElement, BannerProps>(
 			}
 		}, [icon, variant]);
 
+		const contextValue = React.useMemo(() => ({ variant }), [variant]);
+
 		return (
-			<BannerContext.Provider value={{ variant }}>
+			<BannerContext.Provider value={contextValue}>
 				<div
 					ref={ref}
 					data-slot="banner"

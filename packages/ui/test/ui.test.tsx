@@ -27,10 +27,14 @@ import {
 	resolveAhademyRedactOptions,
 	transformRedactServerEscapeSource
 } from "@ahademy/config/redact"
+import { getMonthGridRange } from "@ahademy/domain"
+// @ts-expect-error -- @types/jsdom is not installed in workspace devDependencies
+import { JSDOM } from "jsdom"
 import * as React from "react"
 import * as ReactDOM from "react-dom"
+import { createRoot } from "react-dom/client"
 import { renderToStaticMarkup } from "react-dom/server"
-import { describe, expect, it } from "vite-plus/test"
+import { describe, expect, it, vi } from "vite-plus/test"
 import {
 	AhademyBrandMark,
 	type AhademyBrandMarkFrame,
@@ -40,6 +44,11 @@ import {
 	AiProviderIcon,
 	type AiProviderIconKind,
 	Badge,
+	Breadcrumb,
+	BreadcrumbItem,
+	BreadcrumbLink,
+	BreadcrumbList,
+	BreadcrumbPage,
 	Button,
 	ButtonGroup,
 	Card,
@@ -47,15 +56,24 @@ import {
 	CardDescription,
 	CardHeader,
 	CardTitle,
+	Carousel,
+	type CarouselApi,
+	CarouselContent,
+	CarouselItem,
 	Dialog,
 	Empty,
 	Field,
 	Input,
+	Pagination,
+	PaginationContent,
+	PaginationItem,
+	PaginationLink,
 	PasswordInput,
 	ResizableHandle,
 	ResizablePanel,
 	ResizablePanelGroup,
 	resolveTreeKeyCommand,
+	ScheduleMonthGrid,
 	Select,
 	Stack,
 	SubjectIcon,
@@ -67,6 +85,83 @@ import {
 	VirtualizedSchoolCombobox
 } from "../src/index"
 import * as Primitives from "../src/primitives/index"
+
+interface ScopedJsdomInstance {
+	readonly window: Window & typeof globalThis
+}
+
+const ScopedJsdom: new (
+	html: string,
+	options: { readonly url: string }
+) => ScopedJsdomInstance = JSDOM
+
+async function withJsdom(
+	run: (dom: ScopedJsdomInstance) => Promise<void> | void
+): Promise<void> {
+	const dom = new ScopedJsdom("<!doctype html><html><body></body></html>", {
+		url: "http://localhost/"
+	})
+	dom.window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+		matches: false,
+		media: query,
+		onchange: null,
+		addListener: vi.fn(),
+		removeListener: vi.fn(),
+		addEventListener: vi.fn(),
+		removeEventListener: vi.fn(),
+		dispatchEvent: vi.fn()
+	}))
+	const raf = (cb: FrameRequestCallback): number =>
+		Number(setTimeout(() => cb(Date.now()), 0))
+	const caf = (id: number): void => {
+		clearTimeout(id)
+	}
+	class StubIntersectionObserver {
+		observe() {}
+		unobserve() {}
+		disconnect() {}
+		takeRecords() {
+			return []
+		}
+		readonly root = null
+		readonly rootMargin = ""
+		readonly thresholds = []
+	}
+	class StubResizeObserver {
+		observe() {}
+		unobserve() {}
+		disconnect() {}
+	}
+	dom.window.requestAnimationFrame = raf
+	dom.window.cancelAnimationFrame = caf
+	Object.assign(dom.window, {
+		IntersectionObserver: StubIntersectionObserver,
+		ResizeObserver: StubResizeObserver
+	})
+	vi.stubGlobal("window", dom.window)
+	vi.stubGlobal("document", dom.window.document)
+	vi.stubGlobal("navigator", dom.window.navigator)
+	vi.stubGlobal("HTMLElement", dom.window.HTMLElement)
+	vi.stubGlobal("Element", dom.window.Element)
+	vi.stubGlobal("Node", dom.window.Node)
+	vi.stubGlobal("Event", dom.window.Event)
+	vi.stubGlobal("CustomEvent", dom.window.CustomEvent)
+	vi.stubGlobal("MouseEvent", dom.window.MouseEvent)
+	vi.stubGlobal("KeyboardEvent", dom.window.KeyboardEvent)
+	vi.stubGlobal("MutationObserver", dom.window.MutationObserver)
+	vi.stubGlobal("getComputedStyle", dom.window.getComputedStyle.bind(dom.window))
+	vi.stubGlobal("requestAnimationFrame", raf)
+	vi.stubGlobal("cancelAnimationFrame", caf)
+	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
+	vi.stubGlobal("IntersectionObserver", StubIntersectionObserver)
+	vi.stubGlobal("ResizeObserver", StubResizeObserver)
+	try {
+		await run(dom)
+	} finally {
+		vi.unstubAllGlobals()
+		dom.window.close()
+	}
+}
 
 describe("@ahademy/ui nos-ui components and primitives", () => {
 	it("renders Card, Badge, Button, ButtonGroup, Input, Textarea, Stack, and Text with nos-ui elevate and 2px border classes", () => {
@@ -1636,5 +1731,208 @@ describe("@ahademy/ui nos-ui components and primitives", () => {
 		expect(mergePartReports).toHaveLength(2)
 		expect(mergePartReports[0]).toContain("mergeUiSdkPartProps")
 		expect(mergePartReports[1]).toContain("sibling JSX attributes")
+	})
+
+	it("unregisters both select and reInit listeners on Carousel unmount", async () => {
+		await withJsdom(async (dom) => {
+			let onSpy: ReturnType<typeof vi.spyOn> | undefined
+			let offSpy: ReturnType<typeof vi.spyOn> | undefined
+			const setApi = (api: CarouselApi) => {
+				if (!api) {
+					return
+				}
+				onSpy = vi.spyOn(api, "on")
+				offSpy = vi.spyOn(api, "off")
+			}
+
+			const container = dom.window.document.createElement("div")
+			dom.window.document.body.appendChild(container)
+			const root = createRoot(container)
+
+			await React.act(async () => {
+				root.render(
+					<Carousel setApi={setApi}>
+						<CarouselContent>
+							<CarouselItem>Slide 1</CarouselItem>
+							<CarouselItem>Slide 2</CarouselItem>
+						</CarouselContent>
+					</Carousel>
+				)
+			})
+
+			expect(onSpy).toBeDefined()
+			expect(onSpy).toHaveBeenCalledWith("reInit", expect.any(Function))
+			expect(onSpy).toHaveBeenCalledWith("select", expect.any(Function))
+
+			await React.act(async () => {
+				root.unmount()
+			})
+
+			expect(offSpy).toBeDefined()
+			expect(offSpy).toHaveBeenCalledWith("select", expect.any(Function))
+			expect(offSpy).toHaveBeenCalledWith("reInit", expect.any(Function))
+		})
+	})
+
+	it("gives ColorPicker input[type=color] an accessible name and keeps BreadcrumbPage and Pagination ARIA semantics clean", async () => {
+		await withJsdom(async (dom) => {
+			vi.resetModules()
+			const FreshReact = await import("react")
+			const { createRoot: createFreshRoot } = await import("react-dom/client")
+			const { ColorPicker: FreshColorPicker } = await import(
+				"../src/components/color-picker"
+			)
+
+			const container = dom.window.document.createElement("div")
+			dom.window.document.body.appendChild(container)
+			const root = createFreshRoot(container)
+
+			await FreshReact.act(async () => {
+				root.render(
+					FreshReact.createElement(FreshColorPicker, {
+						defaultValue: "#3b82f6",
+						container
+					})
+				)
+			})
+
+			const trigger = container.querySelector("button")
+			expect(trigger).not.toBeNull()
+			if (trigger !== null) {
+				await FreshReact.act(async () => {
+					trigger.click()
+					await new Promise((resolve) => setTimeout(resolve, 20))
+				})
+			}
+
+			const colorInput = dom.window.document.body.querySelector<HTMLInputElement>(
+				'input[type="color"]'
+			)
+			expect(colorInput).not.toBeNull()
+			expect(colorInput?.getAttribute("aria-label")).toBe("Choose color")
+			expect(colorInput?.closest("label")?.textContent).toContain("Choose color")
+
+			await FreshReact.act(async () => {
+				root.unmount()
+			})
+		})
+
+		const navHtml = renderToStaticMarkup(
+			<div>
+				<Breadcrumb>
+					<BreadcrumbList>
+						<BreadcrumbItem>
+							<BreadcrumbLink href="/">Home</BreadcrumbLink>
+						</BreadcrumbItem>
+						<BreadcrumbItem>
+							<BreadcrumbPage>Lesson</BreadcrumbPage>
+						</BreadcrumbItem>
+					</BreadcrumbList>
+				</Breadcrumb>
+				<Pagination>
+					<PaginationContent>
+						<PaginationItem>
+							<PaginationLink href="#1" isActive>
+								1
+							</PaginationLink>
+						</PaginationItem>
+					</PaginationContent>
+				</Pagination>
+			</div>
+		)
+		expect(navHtml).toContain('aria-current="page"')
+		expect(navHtml).not.toContain('role="link"')
+		expect(navHtml).not.toContain('aria-disabled="true"')
+		expect(navHtml).not.toContain('role="navigation"')
+	})
+
+	it("supports focus and Enter/Space keyboard activation on ScheduleMonthGrid gridcells", async () => {
+		await withJsdom(async (dom) => {
+			const monthRange = getMonthGridRange("2026-11-18", false)
+			const onCreateOnDate = vi.fn()
+			const onSelectDate = vi.fn()
+
+			const container = dom.window.document.createElement("div")
+			dom.window.document.body.appendChild(container)
+			const root = createRoot(container)
+
+			await React.act(async () => {
+				root.render(
+					<ScheduleMonthGrid
+						monthYear={monthRange.monthYear}
+						monthIndex={monthRange.monthIndex}
+						dates={monthRange.dates}
+						weekdayHeaders={["T2", "T3", "T4", "T5", "T6", "T7", "CN"]}
+						occurrences={[]}
+						todayIsoDate="2026-11-20"
+						selectedDate="2026-11-18"
+						locale="vi"
+						copy={{
+							gridAriaLabel: "Monthly timetable",
+							moreEventsFormat: (count) => `+${count} more`,
+							createOnDateAria: (dateLabel) => `Add on ${dateLabel}`,
+							openDayAria: (dateLabel) => `Open ${dateLabel}`
+						}}
+						onSelectDate={onSelectDate}
+						onCreateOnDate={onCreateOnDate}
+						onSelectOccurrence={vi.fn()}
+					/>
+				)
+			})
+
+			const selectedCell = container.querySelector<HTMLElement>(
+				'[data-slot="schedule-month-cell"][data-date="2026-11-18"]'
+			)
+			const unselectedCell = container.querySelector<HTMLElement>(
+				'[data-slot="schedule-month-cell"][data-date="2026-11-20"]'
+			)
+			expect(selectedCell?.getAttribute("tabindex")).toBe("0")
+			expect(unselectedCell?.getAttribute("tabindex")).toBe("-1")
+
+			if (selectedCell !== null) {
+				selectedCell.focus()
+				expect(dom.window.document.activeElement).toBe(selectedCell)
+				await React.act(async () => {
+					selectedCell.dispatchEvent(
+						new dom.window.KeyboardEvent("keydown", {
+							key: "Enter",
+							bubbles: true,
+							cancelable: true
+						})
+					)
+					selectedCell.dispatchEvent(
+						new dom.window.KeyboardEvent("keydown", {
+							key: " ",
+							bubbles: true,
+							cancelable: true
+						})
+					)
+				})
+			}
+			expect(onCreateOnDate).toHaveBeenCalledTimes(2)
+			expect(onCreateOnDate).toHaveBeenNthCalledWith(1, "2026-11-18")
+			expect(onCreateOnDate).toHaveBeenNthCalledWith(2, "2026-11-18")
+
+			const dayBtn = selectedCell?.querySelector<HTMLButtonElement>(
+				'[data-slot="schedule-month-day-btn"]'
+			)
+			expect(dayBtn).not.toBeNull()
+			if (dayBtn !== null && dayBtn !== undefined) {
+				await React.act(async () => {
+					dayBtn.dispatchEvent(
+						new dom.window.KeyboardEvent("keydown", {
+							key: "Enter",
+							bubbles: true,
+							cancelable: true
+						})
+					)
+				})
+			}
+			expect(onCreateOnDate).toHaveBeenCalledTimes(2)
+
+			await React.act(async () => {
+				root.unmount()
+			})
+		})
 	})
 })

@@ -24,6 +24,8 @@ function ToggleGroup({
 	children,
 	...props
 }: React.ComponentProps<typeof ToggleGroupPrimitive> & VariantProps<typeof toggleButtonVariants>) {
+	const contextValue = React.useMemo(() => ({ variant, size }), [variant, size]);
+
 	return (
 		<ToggleGroupPrimitive
 			data-slot="toggle-group"
@@ -34,7 +36,7 @@ function ToggleGroup({
 			)}
 			{...props}
 		>
-			<ToggleGroupContext.Provider value={{ variant, size }}>
+			<ToggleGroupContext.Provider value={contextValue}>
 				{children}
 			</ToggleGroupContext.Provider>
 		</ToggleGroupPrimitive>

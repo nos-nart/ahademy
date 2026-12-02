@@ -98,53 +98,40 @@ const StepperRoot = React.forwardRef<HTMLDivElement, StepperProps>(
 
 		const currentStep = value ?? activeStep;
 
-		const focusTrigger = (idx: number) => {
-			if (triggerNodes[idx]) triggerNodes[idx].focus();
-		};
+		const contextValue = React.useMemo<StepperContextValue>(() => {
+			const focusTrigger = (idx: number) => {
+				if (triggerNodes[idx]) triggerNodes[idx].focus();
+			};
 
-		const focusNext = (currentIdx: number) => {
-			if (triggerNodes.length > 0) focusTrigger((currentIdx + 1) % triggerNodes.length);
-		};
-
-		const focusPrev = (currentIdx: number) => {
-			if (triggerNodes.length > 0)
-				focusTrigger((currentIdx - 1 + triggerNodes.length) % triggerNodes.length);
-		};
-
-		const focusFirst = () => {
-			if (triggerNodes.length > 0) focusTrigger(0);
-		};
-
-		const focusLast = () => {
-			if (triggerNodes.length > 0) focusTrigger(triggerNodes.length - 1);
-		};
-
-		const contextValue = React.useMemo<StepperContextValue>(
-			() => ({
+			return {
 				activeStep: currentStep,
 				setActiveStep: handleSetActiveStep,
 				orientation,
 				registerTrigger,
 				triggerNodes,
-				focusNext,
-				focusPrev,
-				focusFirst,
-				focusLast,
+				focusNext: (currentIdx: number) => {
+					if (triggerNodes.length > 0) focusTrigger((currentIdx + 1) % triggerNodes.length);
+				},
+				focusPrev: (currentIdx: number) => {
+					if (triggerNodes.length > 0)
+						focusTrigger((currentIdx - 1 + triggerNodes.length) % triggerNodes.length);
+				},
+				focusFirst: () => {
+					if (triggerNodes.length > 0) focusTrigger(0);
+				},
+				focusLast: () => {
+					if (triggerNodes.length > 0) focusTrigger(triggerNodes.length - 1);
+				},
 				indicators,
-			}),
-			[
-				currentStep,
-				handleSetActiveStep,
-				orientation,
-				registerTrigger,
-				triggerNodes,
-				focusNext,
-				focusPrev,
-				focusFirst,
-				focusLast,
-				indicators,
-			],
-		);
+			};
+		}, [
+			currentStep,
+			handleSetActiveStep,
+			orientation,
+			registerTrigger,
+			triggerNodes,
+			indicators,
+		]);
 
 		return (
 			<StepperContext.Provider value={contextValue}>
@@ -217,8 +204,13 @@ const StepperItem = React.forwardRef<HTMLDivElement, StepperItemProps>(
 
 		const isLoading = loading && step === activeStep;
 
+		const itemContextValue = React.useMemo<StepItemContextValue>(
+			() => ({ step, state, isDisabled: disabled, isLoading }),
+			[step, state, disabled, isLoading],
+		);
+
 		return (
-			<StepItemContext.Provider value={{ step, state, isDisabled: disabled, isLoading }}>
+			<StepItemContext.Provider value={itemContextValue}>
 				<div
 					ref={ref}
 					data-slot="stepper-item"
