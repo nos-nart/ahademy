@@ -551,7 +551,7 @@ function AhademyAppShellBody({
 	const activeStudioToolOverride = useAtomValue(activeStudioToolOverrideAtom)
 	const standaloneArticleIdAtom = useMemo(
 		() => Atom.make<string | undefined>(initialSelectedConceptId),
-		[]
+		[initialSelectedConceptId]
 	)
 	const [standaloneArticleId, setStandaloneArticleId] = useAtom(
 		standaloneArticleIdAtom

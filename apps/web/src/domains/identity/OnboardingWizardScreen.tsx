@@ -5,6 +5,8 @@ import {
 	formatSubjectLabel,
 	resolveEducationStageForGradeTrack,
 	resolveTargetSchoolPickerMode,
+	SELECTABLE_STEM_SUBJECTS,
+	type SelectableStemSubject,
 	type UserAcademicProfile
 } from "@ahademy/domain"
 import {
@@ -78,9 +80,60 @@ export function OnboardingStepperDialog({
 }: OnboardingStepperDialogProps) {
 	const { t } = useI18n()
 	const copy = t.onboarding
+	const {
+		userId,
+		accountRole,
+		displayName,
+		email,
+		gradeOrTrack,
+		schoolName,
+		targetSchoolName,
+		focusSubjects,
+		teacherVerificationStatus,
+		teacherDepartment,
+		teacherPortfolioUrl
+	} = profile
+	const focusSubjectsKey = focusSubjects.join(",")
+	const stableFocusSubjects = useMemo(() => {
+		const byName = new Map<string, SelectableStemSubject>(
+			SELECTABLE_STEM_SUBJECTS.map((subject) => [subject, subject])
+		)
+		return focusSubjectsKey.split(",").flatMap((token) => {
+			const matched = byName.get(token)
+			return matched !== undefined ? [matched] : []
+		})
+	}, [focusSubjectsKey])
 	const draftAtom = useMemo(
-		() => Atom.make(createInitialOnboardingDraft(profile)),
-		[open, profile.userId]
+		() =>
+			Atom.make(
+				createInitialOnboardingDraft({
+					userId,
+					accountRole,
+					displayName,
+					email,
+					gradeOrTrack,
+					schoolName,
+					targetSchoolName,
+					focusSubjects: stableFocusSubjects,
+					teacherVerificationStatus,
+					teacherDepartment,
+					teacherPortfolioUrl
+				})
+			),
+		[
+			open,
+			userId,
+			accountRole,
+			displayName,
+			email,
+			gradeOrTrack,
+			schoolName,
+			targetSchoolName,
+			stableFocusSubjects,
+			teacherVerificationStatus,
+			teacherDepartment,
+			teacherPortfolioUrl
+		]
 	)
 	const draft = useAtomValue(draftAtom)
 	const setDraft = useAtomSet(draftAtom)

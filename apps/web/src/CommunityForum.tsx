@@ -35,6 +35,8 @@ import { useMemo, useState } from "react"
 import { useI18n } from "./i18n"
 import { LazyStemMarkdownEditor } from "./shared/LazyStemMarkdownEditor"
 
+const EMPTY_ENDORSED_REPLY_IDS: ReadonlyArray<string> = []
+
 export interface CommunityForumProps {
 	readonly threads: ReadonlyArray<ThreadWithReplies>
 	readonly communityAnalogies: ReadonlyArray<CommunityAnalogyRecord>
@@ -74,7 +76,7 @@ export function CommunityForum({
 	topExplainers,
 	currentUserProfile,
 	currentUserLevel = 1,
-	endorsedReplyIds = [],
+	endorsedReplyIds = EMPTY_ENDORSED_REPLY_IDS,
 	isLoading = false,
 	isGuest = false,
 	defaultQuestionModalOpen = false,

@@ -198,29 +198,36 @@ function RootRouteComponent() {
 	const router = useRouter()
 	const location = useLocation()
 	const { locale: contextLocale, onLocaleChange } = rootRoute.useRouteContext()
-	const initialPublicHrefAtom = useMemo(
-		() => Atom.make(location.publicHref),
-		[]
-	)
 	const localeManuallyChangedAtom = useMemo(() => Atom.make(false), [])
-	const initialPublicHref = useAtomValue(initialPublicHrefAtom)
 	const localeManuallyChanged = useAtomValue(localeManuallyChangedAtom)
 	const setLocaleManuallyChanged = useAtomSet(localeManuallyChangedAtom)
+	const initialPublicHrefRef = useRef<string>(location.publicHref)
 	const prevPublicHrefRef = useRef<string>(location.publicHref)
 
-	const hasUrlOrLocaleChanged =
-		localeManuallyChanged || location.publicHref !== initialPublicHref
+	const hasUrlOrLocaleChanged = localeManuallyChanged
 	const explicitUrlLocale = extractLocaleFromPathname(location.publicHref)
 	const resolvedUrlLocale = hasUrlOrLocaleChanged
 		? (explicitUrlLocale ?? DEFAULT_LOCALE)
 		: (explicitUrlLocale ?? contextLocale)
 
 	useLayoutEffect(() => {
+		const urlChangedFromInitial =
+			location.publicHref !== initialPublicHrefRef.current
+		if (urlChangedFromInitial && !localeManuallyChanged) {
+			setLocaleManuallyChanged(true)
+			return
+		}
 		if (prevPublicHrefRef.current !== location.publicHref) {
 			prevPublicHrefRef.current = location.publicHref
 			onLocaleChange?.(resolvedUrlLocale)
 		}
-	}, [location.publicHref, onLocaleChange, resolvedUrlLocale])
+	}, [
+		localeManuallyChanged,
+		location.publicHref,
+		onLocaleChange,
+		resolvedUrlLocale,
+		setLocaleManuallyChanged
+	])
 
 	const handleLocaleChange = useCallback(
 		(nextLocale: AhademyLocale) => {

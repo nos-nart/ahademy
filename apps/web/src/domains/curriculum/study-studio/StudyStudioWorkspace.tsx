@@ -397,6 +397,8 @@ function StudyStudioWorkspaceBody({
 
 	return (
 		<div
+			role="region"
+			aria-label={t.studio.sectionTitle}
 			data-slot="dedicated-studio-screen"
 			data-studio-surface="canvas"
 			data-panel-state={panelFolded ? "folded" : "expanded"}

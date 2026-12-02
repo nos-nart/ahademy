@@ -78,33 +78,55 @@ export function getTodayLocalIsoDate(now: Date = new Date()): IsoDateString {
 	return localDateToIsoDate(now)
 }
 
-const createCalendarFormatters = (locale: AhademyLocale) => {
-	const intlLocale = INTL_LOCALE_BY_LOCALE[locale]
-	return {
-		captionFormatter: new Intl.DateTimeFormat(intlLocale, {
+interface CalendarLocaleFormatters {
+	readonly captionFormatter: Intl.DateTimeFormat
+	readonly monthDropdownFormatter: Intl.DateTimeFormat
+	readonly compactMonthDropdownFormatter: Intl.DateTimeFormat
+	readonly displayDateFormatter: Intl.DateTimeFormat
+}
+
+const CALENDAR_FORMATTERS_BY_LOCALE = {
+	vi: {
+		captionFormatter: new Intl.DateTimeFormat(INTL_LOCALE_BY_LOCALE.vi, {
 			month: "long",
 			year: "numeric"
 		}),
-		monthDropdownFormatter: new Intl.DateTimeFormat(intlLocale, {
-			month: MONTH_DROPDOWN_STYLE_BY_LOCALE[locale]
+		monthDropdownFormatter: new Intl.DateTimeFormat(INTL_LOCALE_BY_LOCALE.vi, {
+			month: MONTH_DROPDOWN_STYLE_BY_LOCALE.vi
 		}),
-		compactMonthDropdownFormatter: new Intl.DateTimeFormat(intlLocale, {
-			month: "short"
+		compactMonthDropdownFormatter: new Intl.DateTimeFormat(
+			INTL_LOCALE_BY_LOCALE.vi,
+			{
+				month: "short"
+			}
+		),
+		displayDateFormatter: new Intl.DateTimeFormat(INTL_LOCALE_BY_LOCALE.vi, {
+			day: "2-digit",
+			month: "2-digit",
+			year: "numeric"
+		})
+	},
+	en: {
+		captionFormatter: new Intl.DateTimeFormat(INTL_LOCALE_BY_LOCALE.en, {
+			month: "long",
+			year: "numeric"
 		}),
-		displayDateFormatter: new Intl.DateTimeFormat(intlLocale, {
+		monthDropdownFormatter: new Intl.DateTimeFormat(INTL_LOCALE_BY_LOCALE.en, {
+			month: MONTH_DROPDOWN_STYLE_BY_LOCALE.en
+		}),
+		compactMonthDropdownFormatter: new Intl.DateTimeFormat(
+			INTL_LOCALE_BY_LOCALE.en,
+			{
+				month: "short"
+			}
+		),
+		displayDateFormatter: new Intl.DateTimeFormat(INTL_LOCALE_BY_LOCALE.en, {
 			day: "2-digit",
 			month: "2-digit",
 			year: "numeric"
 		})
 	}
-}
-
-const CALENDAR_FORMATTERS_BY_LOCALE = {
-	vi: createCalendarFormatters("vi"),
-	en: createCalendarFormatters("en")
-} as const satisfies Readonly<
-	Record<AhademyLocale, ReturnType<typeof createCalendarFormatters>>
->
+} as const satisfies Readonly<Record<AhademyLocale, CalendarLocaleFormatters>>
 
 export function createLocalizedCalendarConfig(
 	locale: AhademyLocale,

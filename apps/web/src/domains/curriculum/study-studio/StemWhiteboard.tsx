@@ -213,6 +213,7 @@ function StemWhiteboardBody({
 	readonly machine: StemWhiteboardMachineAtom
 }) {
 	const copy = MESSAGES[locale].whiteboard
+	const studioCopy = MESSAGES[locale].studio
 	const isCanvas = surface === "canvas"
 	const registry = useAhademyAtomRegistry()
 	const send = useAtomSet(machine.send)
@@ -1530,6 +1531,8 @@ function StemWhiteboardBody({
 		return (
 			<div
 				ref={whiteboardRootRef}
+				role="region"
+				aria-label={studioCopy.tabWhiteboard}
 				tabIndex={-1}
 				data-slot="stem-whiteboard"
 				data-surface="canvas"
@@ -1571,6 +1574,8 @@ function StemWhiteboardBody({
 	return (
 		<div
 			ref={whiteboardRootRef}
+			role="region"
+			aria-label={studioCopy.tabWhiteboard}
 			tabIndex={-1}
 			data-slot="stem-whiteboard"
 			data-surface="embedded"
