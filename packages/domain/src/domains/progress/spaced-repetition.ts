@@ -30,7 +30,9 @@ export function scheduleSpacedReviewCard(
 		readonly reviewedAtEpochMs: number
 	}
 ): SpacedReviewCardState {
-	const now = Math.trunc(input.reviewedAtEpochMs)
+	const now = Number.isFinite(input.reviewedAtEpochMs)
+		? Math.trunc(input.reviewedAtEpochMs)
+		: Date.now()
 	const prevEase = prev?.easeFactor ?? 2.3
 	const prevReps = prev?.repetitions ?? 0
 	const prevLapses = prev?.lapses ?? 0
@@ -134,8 +136,9 @@ export function listDueSpacedReviewCards(
 	state: StudentLearningLoopState,
 	nowEpochMs = Date.now()
 ): ReadonlyArray<SpacedReviewCardState> {
+	const safeNow = Number.isFinite(nowEpochMs) ? nowEpochMs : Date.now()
 	return [...(state.spacedReviews ?? [])]
-		.filter((card) => card.dueAtEpochMs <= nowEpochMs)
+		.filter((card) => card.dueAtEpochMs <= safeNow)
 		.sort((a, b) => a.dueAtEpochMs - b.dueAtEpochMs)
 }
 

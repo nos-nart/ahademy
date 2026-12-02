@@ -28,6 +28,11 @@ export const StudentMistakeStatus = Schema.Literals([
 ])
 export type StudentMistakeStatus = typeof StudentMistakeStatus.Type
 
+export const NonNegativeInt = Schema.Int.check(
+	Schema.isGreaterThanOrEqualTo(0)
+)
+export type NonNegativeInt = typeof NonNegativeInt.Type
+
 export const StudentMistakeItem = Schema.Struct({
 	mistakeId: Schema.String,
 	conceptId: ConceptId,
@@ -40,7 +45,7 @@ export const StudentMistakeItem = Schema.Struct({
 	source: StudentMistakeSource,
 	promptSummary: Schema.String,
 	repairHintMarkdown: Schema.String,
-	failureCount: Schema.Int,
+	failureCount: NonNegativeInt,
 	status: StudentMistakeStatus,
 	lastFailedAtEpochMs: Schema.Int,
 	repairedAtEpochMs: Schema.optional(Schema.Int)
@@ -49,7 +54,9 @@ export type StudentMistakeItem = typeof StudentMistakeItem.Type
 
 export const MockExamXpScoreRecord = Schema.Struct({
 	examId: Schema.String,
-	scoreOutOf10: Schema.Number
+	scoreOutOf10: Schema.Finite.check(
+		Schema.isBetween({ minimum: 0, maximum: 10 })
+	)
 })
 export type MockExamXpScoreRecord = typeof MockExamXpScoreRecord.Type
 
@@ -63,16 +70,16 @@ export const XpActivityCounterState = Schema.Struct({
 	repairedMistakeIds: Schema.Array(Schema.String),
 	completedMockExamScores: Schema.Array(MockExamXpScoreRecord),
 	submittedExamProposalIds: Schema.Array(Schema.String),
-	examProposalPeerVotes: Schema.Int,
+	examProposalPeerVotes: NonNegativeInt,
 	askedQuestionConceptIds: Schema.Array(Schema.String),
 	repliedThreadIds: Schema.Array(Schema.String),
-	backwardHintReplyCount: Schema.Int,
-	helpfulVotesReceived: Schema.Int,
-	teacherEndorsementsReceived: Schema.Int,
-	submittedAnalogyCount: Schema.Int,
-	analogyUpvotesReceived: Schema.Int,
-	approvedAnalogyCount: Schema.Int,
-	approvedContentContributionCount: Schema.Int
+	backwardHintReplyCount: NonNegativeInt,
+	helpfulVotesReceived: NonNegativeInt,
+	teacherEndorsementsReceived: NonNegativeInt,
+	submittedAnalogyCount: NonNegativeInt,
+	analogyUpvotesReceived: NonNegativeInt,
+	approvedAnalogyCount: NonNegativeInt,
+	approvedContentContributionCount: NonNegativeInt
 })
 export type XpActivityCounterState = typeof XpActivityCounterState.Type
 
@@ -157,10 +164,10 @@ export const SpacedReviewCardState = Schema.Struct({
 	conceptId: ConceptId,
 	conceptTitle: Schema.String,
 	subject: Subject,
-	intervalDays: Schema.Number,
-	easeFactor: Schema.Number,
-	repetitions: Schema.Int,
-	lapses: Schema.Int,
+	intervalDays: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
+	easeFactor: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(1.3)),
+	repetitions: NonNegativeInt,
+	lapses: NonNegativeInt,
 	lastReviewedAtEpochMs: Schema.Int,
 	dueAtEpochMs: Schema.Int
 })

@@ -21,6 +21,24 @@ import {
 
 export const MIN_PRACTICE_REPAIR_XP_COOLDOWN_MS = 15_000
 
+function sanitizeEpochMs(
+	timestampEpochMs: number | undefined,
+	fallbackMs: number = Date.now()
+): number {
+	const candidate = timestampEpochMs ?? fallbackMs
+	return Number.isFinite(candidate) ? Math.trunc(candidate) : Math.trunc(fallbackMs)
+}
+
+function sanitizeNonNegativeIntCount(count: number | undefined): number {
+	if (count === undefined) {
+		return 1
+	}
+	if (!Number.isFinite(count)) {
+		return 0
+	}
+	return Math.max(0, Math.trunc(count))
+}
+
 function addUniqueString(
 	list: ReadonlyArray<string>,
 	value: string
@@ -80,7 +98,7 @@ export function recordConceptAttemptOutcome(
 	state: StudentLearningLoopState,
 	event: LearningAttemptEvent
 ): StudentLearningLoopState {
-	const now = event.timestampEpochMs ?? Date.now()
+	const now = sanitizeEpochMs(event.timestampEpochMs)
 	const isFullAssessmentAttempt =
 		event.source === "practice_exercise" || event.source === "mock_exam"
 	const existingMastery = state.mastery.find(
@@ -262,17 +280,24 @@ export function recordMockExamAttemptOutcome(
 	if (exam.hasOfficialAnswerKey === false) {
 		return state
 	}
+	const safeSubmittedAtMs = sanitizeEpochMs(submittedAtEpochMs)
 	const scoreSummary = scoreMockExam(exam, answers)
-	const normalizedScoreOutOf10 =
+	const rawScoreOutOf10 =
 		scoreSummary.maxScore > 0
 			? Number(
 					((scoreSummary.totalScore / scoreSummary.maxScore) * 10).toFixed(2)
 				)
 			: scoreSummary.totalScore
-	const prevExamCount = state.summary.completedExamCount
+	const normalizedScoreOutOf10 = Number.isFinite(rawScoreOutOf10)
+		? Math.min(10, Math.max(0, rawScoreOutOf10))
+		: 0
+	const prevExamCount = Math.max(0, state.summary.completedExamCount)
 	const nextExamCount = prevExamCount + 1
+	const prevAverageScore = Number.isFinite(state.summary.averageScore)
+		? Math.max(0, state.summary.averageScore)
+		: 0
 	const totalScorePoints =
-		state.summary.averageScore * prevExamCount + normalizedScoreOutOf10
+		prevAverageScore * prevExamCount + normalizedScoreOutOf10
 	const nextAverageScore = Number(
 		(totalScorePoints / nextExamCount).toFixed(2)
 	)
@@ -358,7 +383,7 @@ export function recordMockExamAttemptOutcome(
 			isCorrect: detail.isFullyCorrect,
 			promptSummary: `${exam.title} • ${question.questionId}`,
 			repairHintMarkdown: question.explanationMarkdown,
-			timestampEpochMs: submittedAtEpochMs
+			timestampEpochMs: safeSubmittedAtMs
 		})
 	}
 
@@ -370,6 +395,7 @@ export function markMistakeRepaired(
 	mistakeId: string,
 	repairedAtEpochMs = Date.now()
 ): StudentLearningLoopState {
+	const safeRepairedAtMs = sanitizeEpochMs(repairedAtEpochMs)
 	const target = state.mistakeQueue.find((m) => m.mistakeId === mistakeId)
 	if (target === undefined || target.status !== "needs_repair") {
 		return state
@@ -379,7 +405,7 @@ export function markMistakeRepaired(
 			? {
 					...item,
 					status: "repaired" as const,
-					repairedAtEpochMs
+					repairedAtEpochMs: safeRepairedAtMs
 				}
 			: item
 	)
@@ -397,7 +423,7 @@ export function markMistakeRepaired(
 						? m.correctCount + 1
 						: m.correctCount,
 					lastFailedNodeId: undefined,
-					updatedAtEpochMs: repairedAtEpochMs
+					updatedAtEpochMs: safeRepairedAtMs
 				}
 			: m
 	)
@@ -405,7 +431,7 @@ export function markMistakeRepaired(
 	const prevCounters = ensureXpCounters(state)
 	const eligibleForRepairXp =
 		target.source !== "practice_exercise" ||
-		repairedAtEpochMs - target.lastFailedAtEpochMs >=
+		safeRepairedAtMs - target.lastFailedAtEpochMs >=
 			MIN_PRACTICE_REPAIR_XP_COOLDOWN_MS
 	const nextCounters = {
 		...prevCounters,
@@ -448,7 +474,7 @@ export function reopenRepairedMistake(
 			? {
 					...m,
 					attemptsCount: shouldAdjustMasteryCounts
-						? Math.max(1, m.attemptsCount - 1)
+						? Math.max(0, m.attemptsCount - 1)
 						: m.attemptsCount,
 					correctCount: shouldAdjustMasteryCounts
 						? Math.max(0, m.correctCount - 1)
@@ -572,7 +598,8 @@ export function recordCommunityXpActivity(
 				...state,
 				xpCounters: {
 					...prev,
-					helpfulVotesReceived: prev.helpfulVotesReceived + (event.count ?? 1)
+					helpfulVotesReceived:
+						prev.helpfulVotesReceived + sanitizeNonNegativeIntCount(event.count)
 				}
 			}
 		case "teacher_endorsement_received":
@@ -581,7 +608,8 @@ export function recordCommunityXpActivity(
 				xpCounters: {
 					...prev,
 					teacherEndorsementsReceived:
-						prev.teacherEndorsementsReceived + (event.count ?? 1)
+						prev.teacherEndorsementsReceived +
+						sanitizeNonNegativeIntCount(event.count)
 				}
 			}
 		case "analogy_submitted":
@@ -598,7 +626,8 @@ export function recordCommunityXpActivity(
 				xpCounters: {
 					...prev,
 					analogyUpvotesReceived:
-						prev.analogyUpvotesReceived + (event.count ?? 1)
+						prev.analogyUpvotesReceived +
+						sanitizeNonNegativeIntCount(event.count)
 				}
 			}
 		case "analogy_approved":
@@ -606,7 +635,8 @@ export function recordCommunityXpActivity(
 				...state,
 				xpCounters: {
 					...prev,
-					approvedAnalogyCount: prev.approvedAnalogyCount + (event.count ?? 1)
+					approvedAnalogyCount:
+						prev.approvedAnalogyCount + sanitizeNonNegativeIntCount(event.count)
 				}
 			}
 		case "content_contribution_approved":
@@ -615,7 +645,8 @@ export function recordCommunityXpActivity(
 				xpCounters: {
 					...prev,
 					approvedContentContributionCount:
-						prev.approvedContentContributionCount + (event.count ?? 1)
+						prev.approvedContentContributionCount +
+						sanitizeNonNegativeIntCount(event.count)
 				}
 			}
 		case "exam_proposal_submitted":
@@ -637,7 +668,9 @@ export function recordCommunityXpActivity(
 				...state,
 				xpCounters: {
 					...prev,
-					examProposalPeerVotes: prev.examProposalPeerVotes + (event.count ?? 1)
+					examProposalPeerVotes:
+						prev.examProposalPeerVotes +
+						sanitizeNonNegativeIntCount(event.count)
 				}
 			}
 	}

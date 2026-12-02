@@ -485,20 +485,42 @@ const isValidSubmitEditorDialog = (
 		readonly startMinute: ScheduleMinute
 		readonly endMinute: ScheduleMinute
 	}
-): boolean =>
-	event.title.trim().length > 0 &&
-	isNonEmptyTrimmedId(event.entryId) &&
-	isNonEmptyTrimmedId(event.sourceOverrideId) &&
-	getScheduleTimeRangeError(event.startMinute, event.endMinute) === null &&
-	(event.recurrenceKind !== "RecurringWeeklyEntry" ||
-		(event.daysOfWeek !== undefined &&
-			event.daysOfWeek.length > 0 &&
-			(event.effectiveFrom === undefined ||
-				event.effectiveUntil === undefined ||
-				compareIsoDateStrings(event.effectiveFrom, event.effectiveUntil) <=
-					0))) &&
-	(event.mode === "create" ||
-		resolveEditTargetEntry(root, event.entryId) !== undefined)
+): boolean => {
+	if (
+		event.title.trim().length === 0 ||
+		!isNonEmptyTrimmedId(event.entryId) ||
+		!isNonEmptyTrimmedId(event.sourceOverrideId) ||
+		getScheduleTimeRangeError(event.startMinute, event.endMinute) !== null
+	) {
+		return false
+	}
+	const existing =
+		event.mode === "edit" ? resolveEditTargetEntry(root, event.entryId) : undefined
+	if (event.mode === "edit" && existing === undefined) {
+		return false
+	}
+	if (event.recurrenceKind !== "RecurringWeeklyEntry") {
+		return true
+	}
+	if (event.daysOfWeek === undefined || event.daysOfWeek.length === 0) {
+		return false
+	}
+	const resolvedEffectiveFrom =
+		event.effectiveFrom ??
+		(existing?._tag === "RecurringWeeklyEntry"
+			? existing.effectiveFrom
+			: undefined)
+	const resolvedEffectiveUntil =
+		event.effectiveUntil ??
+		(existing?._tag === "RecurringWeeklyEntry"
+			? existing.effectiveUntil
+			: undefined)
+	return (
+		resolvedEffectiveFrom === undefined ||
+		resolvedEffectiveUntil === undefined ||
+		compareIsoDateStrings(resolvedEffectiveFrom, resolvedEffectiveUntil) <= 0
+	)
+}
 
 const resolveMonotonicTimestamp = (
 	root: StudentScheduleRootData,
@@ -1016,10 +1038,6 @@ const planResolveRecurringScope = (
 			pending._tag === "EditOccurrence" &&
 			(pending.recurrenceKind === "OneOffEntry" || hasEntryOnlyFieldEdit)
 		) {
-			const oneOffDate =
-				pending.recurrenceKind === "OneOffEntry"
-					? pending.date
-					: pending.occurrenceDate
 			const cancelled: CancelledOccurrence = {
 				_tag: "CancelledOccurrence",
 				overrideId: resolvedOverrideId,
@@ -1042,7 +1060,7 @@ const planResolveRecurringScope = (
 				teacherOrHost: pending.teacherOrHost,
 				locationOrLink: pending.locationOrLink,
 				notes: pending.notes,
-				date: pending.date ?? oneOffDate,
+				date: pending.date,
 				daysOfWeek: pending.daysOfWeek,
 				effectiveFrom: pending.effectiveFrom,
 				effectiveUntil: pending.effectiveUntil,

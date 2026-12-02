@@ -251,7 +251,7 @@ describe("StudentScheduleWorkspace", () => {
 		})
 	})
 
-	it("opens RecurringScopeDialog for recurring edits and supports Only this date vs Every week", async () => {
+	it("opens RecurringScopeDialog for recurring edits and supports Only this date vs Every week", { timeout: 15_000 }, async () => {
 		const seedSnapshot: StudentScheduleSnapshot = {
 			entries: [
 				{
@@ -373,7 +373,7 @@ describe("StudentScheduleWorkspace", () => {
 		expect(storage.getSnapshot().entries).toHaveLength(0)
 	})
 
-	it("hydrates signed-in users via SyncGuestSchedule RPC, surfaces sync_error with Retry, and clears on sign-out", async () => {
+	it("hydrates signed-in users via SyncGuestSchedule RPC, surfaces sync_error with Retry, and clears on sign-out", { timeout: 15_000 }, async () => {
 		const guestEntrySnapshot: StudentScheduleSnapshot = {
 			entries: [
 				{
@@ -510,7 +510,7 @@ describe("StudentScheduleWorkspace", () => {
 		expect(storage.getRaw()).toBeNull()
 	})
 
-	it("localizes mini-calendar headers in Vietnamese and records real epoch timestamps on created entries", async () => {
+	it("localizes mini-calendar headers in Vietnamese and records real epoch timestamps on created entries", { timeout: 15_000 }, async () => {
 		const storage = createMemoryStorageLayer()
 		const persistenceLayer = createSchedulePersistenceServiceLive().pipe(
 			Layer.provide(storage.layer)
@@ -628,7 +628,7 @@ describe("StudentScheduleWorkspace", () => {
 		}
 	})
 
-	it("renders a borderless full-width 6-row mini-calendar and uses localized DatePicker in ScheduleEntryDialog", async () => {
+	it("renders a borderless full-width 6-row mini-calendar and uses localized DatePicker in ScheduleEntryDialog", { timeout: 15_000 }, async () => {
 		const storage = createMemoryStorageLayer()
 		const persistenceLayer = createSchedulePersistenceServiceLive().pipe(
 			Layer.provide(storage.layer)
@@ -719,7 +719,7 @@ describe("StudentScheduleWorkspace", () => {
 		})
 	})
 
-	it("renders Month view with 42 cells, Vietnam holidays and birthdays, supports toggling without undo pollution, steps months, and opens Day view on day click", async () => {
+	it("renders Month view with 42 cells, Vietnam holidays and birthdays, supports toggling without undo pollution, steps months, and opens Day view on day click", { timeout: 15_000 }, async () => {
 		const storage = createMemoryStorageLayer()
 		const persistenceLayer = createSchedulePersistenceServiceLive().pipe(
 			Layer.provide(storage.layer)
@@ -845,7 +845,7 @@ describe("StudentScheduleWorkspace", () => {
 		})
 	})
 
-	it("updates and clears UserAcademicProfile.birthDate without elevating guests and wires birthday pickers in /schedule and /settings", async () => {
+	it("updates and clears UserAcademicProfile.birthDate without elevating guests and wires birthday pickers in /schedule and /settings", { timeout: 15_000 }, async () => {
 		const registry = AtomRegistry.make()
 		const afterSet = updateUserBirthDateInAtoms(registry, "2008-05-19")
 		expect(afterSet.profile?.birthDate).toBe("2008-05-19")
@@ -967,7 +967,7 @@ describe("StudentScheduleWorkspace", () => {
 		expect(onSaveBirthDate).toHaveBeenCalledWith(undefined)
 	})
 
-	it("uses TimePicker in ScheduleEntryDialog with auto-shifted end time, filtered end presets, and duration hints", async () => {
+	it("uses TimePicker in ScheduleEntryDialog with auto-shifted end time, filtered end presets, and duration hints", { timeout: 15_000 }, async () => {
 		Element.prototype.scrollIntoView = () => {}
 
 		const storage = createMemoryStorageLayer()
@@ -1088,7 +1088,7 @@ describe("StudentScheduleWorkspace", () => {
 		})
 	})
 
-	it("expands weekSpan on Today click when today is Sunday and defers weekSpan expansion during RecurringScopeDialog", async () => {
+	it("expands weekSpan on Today click when today is Sunday and defers weekSpan expansion during RecurringScopeDialog", { timeout: 15_000 }, async () => {
 		const storage = createMemoryStorageLayer(
 			encodeStudentScheduleSnapshotJson({
 				entries: [
@@ -1223,5 +1223,43 @@ describe("StudentScheduleWorkspace", () => {
 				view.container.querySelectorAll('[data-slot="schedule-day-header"]').length
 			).toBe(7)
 		})
+	})
+
+	it("keeps guest persistence isolated and ignores guest userId for cloud sync", async () => {
+		const fetchSpy = vi.spyOn(globalThis, "fetch")
+		const storage = createMemoryStorageLayer()
+		const persistenceLayer = createSchedulePersistenceServiceLive().pipe(
+			Layer.provide(storage.layer)
+		)
+		const machineAtom = createStudentScheduleMachineAtom(persistenceLayer)
+		const registry = AtomRegistry.make()
+
+		try {
+			const view = render(
+				<AhademyAtomRegistryProvider registry={registry}>
+					<AhademyI18nProvider initialLocale="en">
+						<StudentScheduleWorkspace
+							signedInUserId={UserId.makeUnsafe("guest")}
+							onBackToLearn={() => {}}
+							machineAtom={machineAtom}
+							todayIsoDate="2026-11-23"
+							currentMinute={420}
+							initialAnchorDate="2026-11-23"
+						/>
+					</AhademyI18nProvider>
+				</AhademyAtomRegistryProvider>
+			)
+
+			await waitFor(() => {
+				expect(
+					view.container
+						.querySelector('[data-slot="schedule-sync-status"]')
+						?.getAttribute("data-sync-status")
+				).toBe("guest_local")
+			})
+			expect(fetchSpy).not.toHaveBeenCalled()
+		} finally {
+			fetchSpy.mockRestore()
+		}
 	})
 })

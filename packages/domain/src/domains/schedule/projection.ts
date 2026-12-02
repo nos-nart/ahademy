@@ -76,6 +76,9 @@ export function projectScheduleRange(
 	startDate: IsoDateString,
 	dayCount: number
 ): ReadonlyArray<ProjectedScheduleOccurrence> {
+	if (!Number.isFinite(dayCount)) {
+		return []
+	}
 	const clampedDays = Math.max(0, Math.floor(dayCount))
 	if (clampedDays === 0) {
 		return []
@@ -277,6 +280,9 @@ export function selectUpcomingOccurrences(
 	currentMinute: number,
 	limit: number
 ): ReadonlyArray<ProjectedScheduleOccurrence> {
+	if (!Number.isFinite(limit)) {
+		return []
+	}
 	const clampedLimit = Math.max(0, Math.floor(limit))
 	if (clampedLimit === 0) {
 		return []

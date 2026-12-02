@@ -4668,4 +4668,69 @@ describe("StudentScheduleMachine", () => {
 			).pipe(Effect.provide(harness.layer))
 		)
 	})
+
+	it("rejects recurring SubmitEditorDialog edits when omitted effectiveFrom conflicts with new effectiveUntil without crashing", async () => {
+		const harness = createMockSchedulePersistenceHarness()
+		const entryId = ScheduleEntryId.makeUnsafe("bounded-rec-entry")
+
+		await Effect.runPromise(
+			Effect.scoped(
+				Effect.gen(function*() {
+					const ref = yield* Machine.start(StudentScheduleMachine)
+					yield* waitForReady(ref)
+
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "create",
+							entryId,
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Lịch có hạn",
+							category: "school_class",
+							date: "2026-11-23",
+							daysOfWeek: [1, 3],
+							effectiveFrom: "2026-11-10",
+							effectiveUntil: "2026-12-20",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.entries.length === 1
+					)
+
+					// Omit effectiveFrom (preserving 2026-11-10) while passing effectiveUntil earlier (2026-11-01)
+					yield* ref.send(
+						StudentScheduleEvents.SubmitEditorDialog({
+							mode: "edit",
+							entryId,
+							recurrenceKind: "RecurringWeeklyEntry",
+							title: "Lịch sai hạn",
+							category: "school_class",
+							date: "2026-11-23",
+							daysOfWeek: [1, 3],
+							effectiveUntil: "2026-11-01",
+							startMinute: 480,
+							endMinute: 540
+						})
+					)
+					// Machine must remain active & Ready with no pendingRecurringScope
+					yield* ref.send(
+						StudentScheduleEvents.SetViewMode({ viewMode: "day" })
+					)
+					const afterInvalidEdit = yield* Machine.waitFor(
+						ref,
+						(snap) =>
+							snap.status === "active" &&
+							snap.state.state.path === "Ready" &&
+							snap.state.value.viewMode === "day"
+					)
+					expect(afterInvalidEdit.state.value.pendingRecurringScope).toBeNull()
+				})
+			).pipe(Effect.provide(harness.layer))
+		)
+	})
 })

@@ -67,6 +67,20 @@ const LEVEL_THRESHOLDS = [
 	}
 ] as const
 
+function safeNonNegativeCount(value: number): number {
+	if (!Number.isFinite(value)) {
+		return 0
+	}
+	return Math.max(0, Math.trunc(value))
+}
+
+function safeScoreOutOf10(value: number): number {
+	if (!Number.isFinite(value)) {
+		return 0
+	}
+	return Math.min(10, Math.max(0, value))
+}
+
 export function computeStudentGamificationState(
 	state: StudentLearningLoopState,
 	locale: "vi" | "en" = "vi"
@@ -74,6 +88,31 @@ export function computeStudentGamificationState(
 	const counters = ensureXpCounters(state)
 	const profile =
 		state.profile ?? createDefaultUserAcademicProfile(state.summary.userId)
+
+	const examProposalPeerVotes = safeNonNegativeCount(
+		counters.examProposalPeerVotes
+	)
+	const backwardHintReplyCount = safeNonNegativeCount(
+		counters.backwardHintReplyCount
+	)
+	const helpfulVotesReceived = safeNonNegativeCount(
+		counters.helpfulVotesReceived
+	)
+	const teacherEndorsementsReceived = safeNonNegativeCount(
+		counters.teacherEndorsementsReceived
+	)
+	const submittedAnalogyCount = safeNonNegativeCount(
+		counters.submittedAnalogyCount
+	)
+	const analogyUpvotesReceived = safeNonNegativeCount(
+		counters.analogyUpvotesReceived
+	)
+	const approvedAnalogyCount = safeNonNegativeCount(
+		counters.approvedAnalogyCount
+	)
+	const approvedContentContributionCount = safeNonNegativeCount(
+		counters.approvedContentContributionCount
+	)
 
 	const selfStudyXp =
 		counters.completedBackwardTreeConceptIds.length * 15 +
@@ -88,24 +127,27 @@ export function computeStudentGamificationState(
 		(sum, entry) =>
 			sum +
 			40 +
-			Math.min(60, Math.max(0, Math.round(entry.scoreOutOf10 * 6))),
+			Math.min(
+				60,
+				Math.max(0, Math.round(safeScoreOutOf10(entry.scoreOutOf10) * 6))
+			),
 		0
 	)
 	const examXp =
 		examCompletionXp +
 		counters.submittedExamProposalIds.length * 15 +
-		counters.examProposalPeerVotes * 10
+		examProposalPeerVotes * 10
 
 	const communityXp =
 		counters.askedQuestionConceptIds.length * 5 +
 		counters.repliedThreadIds.length * 5 +
-		counters.backwardHintReplyCount * 15 +
-		counters.helpfulVotesReceived * 20 +
-		counters.teacherEndorsementsReceived * 50 +
-		counters.submittedAnalogyCount * 15 +
-		counters.analogyUpvotesReceived * 15 +
-		counters.approvedAnalogyCount * 75 +
-		counters.approvedContentContributionCount * 100
+		backwardHintReplyCount * 15 +
+		helpfulVotesReceived * 20 +
+		teacherEndorsementsReceived * 50 +
+		submittedAnalogyCount * 15 +
+		analogyUpvotesReceived * 15 +
+		approvedAnalogyCount * 75 +
+		approvedContentContributionCount * 100
 
 	const totalXp = selfStudyXp + examXp + communityXp
 
@@ -118,10 +160,13 @@ export function computeStudentGamificationState(
 			? 100
 			: Math.min(
 					100,
-					Math.round(
-						((totalXp - activeLevel.minXp) /
-							(activeLevel.nextXp - activeLevel.minXp)) *
-							100
+					Math.max(
+						0,
+						Math.round(
+							((totalXp - activeLevel.minXp) /
+								(activeLevel.nextXp - activeLevel.minXp)) *
+								100
+						)
 					)
 				)
 
@@ -130,7 +175,7 @@ export function computeStudentGamificationState(
 		counters.solvedIntermediateExerciseIds.length +
 		counters.solvedAdvancedExerciseIds.length
 	const bestMockExamScore = counters.completedMockExamScores.reduce(
-		(best, item) => Math.max(best, item.scoreOutOf10),
+		(best, item) => Math.max(best, safeScoreOutOf10(item.scoreOutOf10)),
 		0
 	)
 	const isVerifiedTeacher =
@@ -147,11 +192,10 @@ export function computeStudentGamificationState(
 	const mistakeRepairCurrent = Math.min(1, counters.repairedMistakeIds.length)
 	const mockExamCurrent = Math.min(7, Number(bestMockExamScore.toFixed(1)))
 	const hintMentorCurrent =
-		Math.min(1, counters.backwardHintReplyCount) +
-		Math.min(1, counters.helpfulVotesReceived)
+		Math.min(1, backwardHintReplyCount) + Math.min(1, helpfulVotesReceived)
 	const analogyAuthorCurrent = Math.min(
 		1,
-		counters.approvedAnalogyCount + counters.teacherEndorsementsReceived
+		approvedAnalogyCount + teacherEndorsementsReceived
 	)
 
 	const badges: ReadonlyArray<AchievementBadgeProgress> = [
@@ -249,9 +293,7 @@ export function computeStudentGamificationState(
 				locale === "en"
 					? "Share a helpful hint in the community that gets upvoted."
 					: "Chia sẻ gợi ý giải bài trên Cộng đồng và nhận bình chọn Hữu ích.",
-			unlocked:
-				counters.backwardHintReplyCount >= 1 &&
-				counters.helpfulVotesReceived >= 1,
+			unlocked: backwardHintReplyCount >= 1 && helpfulVotesReceived >= 1,
 			progressLabel:
 				locale === "en"
 					? `${hintMentorCurrent}/2 actions`
@@ -272,9 +314,7 @@ export function computeStudentGamificationState(
 				locale === "en"
 					? "Contribute an everyday analogy or get endorsed by a verified teacher."
 					: "Có ví dụ dễ hiểu được duyệt vào bài học hoặc được Giáo viên Xác thực khen ngợi.",
-			unlocked:
-				counters.approvedAnalogyCount >= 1 ||
-				counters.teacherEndorsementsReceived >= 1,
+			unlocked: approvedAnalogyCount >= 1 || teacherEndorsementsReceived >= 1,
 			progressLabel:
 				locale === "en"
 					? `${analogyAuthorCurrent}/1 approved`

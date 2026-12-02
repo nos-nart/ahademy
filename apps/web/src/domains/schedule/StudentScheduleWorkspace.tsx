@@ -18,7 +18,7 @@ import {
 	type ScheduleViewMode,
 	selectUpcomingOccurrences,
 	StudentScheduleEvents,
-	type UserId
+	UserId
 } from "@ahademy/domain"
 import {
 	Badge,
@@ -242,14 +242,22 @@ export function StudentScheduleWorkspace({
 						initializedAnchorMachines.add(machineAtom)
 					}
 				}
-				if (signedInUserId !== null && signedInUserId.trim().length > 0) {
-					if (current.activeUserId !== signedInUserId) {
+				const normalizedSignedInUserId =
+					signedInUserId !== null ? signedInUserId.trim() : ""
+				if (
+					normalizedSignedInUserId.length > 0 &&
+					normalizedSignedInUserId !== "guest"
+				) {
+					const resolvedSignedInUserId = UserId.makeUnsafe(
+						normalizedSignedInUserId
+					)
+					if (current.activeUserId !== resolvedSignedInUserId) {
 						queueMicrotask(() => {
 							if (!disposed) {
 								get.set(
 									machineAtom.send,
 									StudentScheduleEvents.AttachSignedInUser({
-										userId: signedInUserId
+										userId: resolvedSignedInUserId
 									})
 								)
 							}
@@ -392,19 +400,18 @@ export function StudentScheduleWorkspace({
 		if (viewMode === "month") {
 			return []
 		}
-		const startDate = viewMode === "week" ? weekMonday : anchorDate
-		const count = viewMode === "week" ? weekSpan : 1
-		return projectScheduleRange(entries, overrides, startDate, count).filter(
-			(item) => visibleCategorySet.has(item.category)
-		)
+		const source =
+			viewMode === "week"
+				? projectedWeekAll
+				: projectScheduleRange(entries, overrides, anchorDate, 1)
+		return source.filter((item) => visibleCategorySet.has(item.category))
 	}, [
 		anchorDate,
 		entries,
 		overrides,
+		projectedWeekAll,
 		viewMode,
-		visibleCategorySet,
-		weekMonday,
-		weekSpan
+		visibleCategorySet
 	])
 
 	const monthOccurrences = useMemo(() => {

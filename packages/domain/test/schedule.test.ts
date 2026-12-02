@@ -18,6 +18,7 @@ import {
 	getScheduleTimeRangeError,
 	groupSpecialDaysByDate,
 	IsoDateString,
+	PendingRecurringScopeAction,
 	projectScheduleRange,
 	RecurringWeeklyEntry,
 	resolveSpecialDaysInRange,
@@ -970,5 +971,58 @@ describe("Month grid helpers, UserAcademicProfile.birthDate, and Vietnamese spec
 			userDisplayName: "An"
 		})
 		expect(holidaysOnly.map((item) => item.kind)).toEqual(["student_milestone"])
+	})
+
+	it("guards non-finite date arithmetic, range limits, and PendingRecurringScopeAction time ranges", () => {
+		expect(addDaysIsoDate("2026-11-23", Number.NaN)).toBe("2026-11-23")
+		expect(addDaysIsoDate("2026-11-23", Number.POSITIVE_INFINITY)).toBe(
+			"2026-11-23"
+		)
+		expect(formatScheduleMinute(Number.NaN)).toBe("00:00")
+
+		expect(projectScheduleRange([], [], "2026-11-23", Number.POSITIVE_INFINITY)).toEqual([])
+		expect(selectUpcomingOccurrences([], "2026-11-23", 480, Number.POSITIVE_INFINITY)).toEqual([])
+		expect(
+			resolveSpecialDaysInRange({
+				startDate: "2026-11-23",
+				dayCount: Number.POSITIVE_INFINITY,
+				showVietnamHolidays: true,
+				showBirthdays: false
+			})
+		).toEqual([])
+
+		const decodePending = Schema.decodeUnknownSync(PendingRecurringScopeAction)
+		expect(() =>
+			decodePending({
+				_tag: "MoveOccurrence",
+				entryId: "e-1",
+				occurrenceDate: "2026-11-23",
+				targetDate: "2026-11-24",
+				targetStartMinute: 600,
+				targetEndMinute: 540
+			})
+		).toThrow()
+		expect(() =>
+			decodePending({
+				_tag: "ResizeOccurrence",
+				entryId: "e-1",
+				occurrenceDate: "2026-11-23",
+				targetStartMinute: 600,
+				targetEndMinute: 600
+			})
+		).toThrow()
+		expect(() =>
+			decodePending({
+				_tag: "EditOccurrence",
+				entryId: "e-1",
+				occurrenceDate: "2026-11-23",
+				recurrenceKind: "OneOffEntry",
+				title: "Bad Edit",
+				category: "study_block",
+				date: "2026-11-23",
+				startMinute: 720,
+				endMinute: 600
+			})
+		).toThrow()
 	})
 })

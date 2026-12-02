@@ -1619,6 +1619,87 @@ describe("ScheduleStore and ScheduleRpcs", () => {
 	)
 
 	it.effect(
+		"19. enforces direct-TS boundary validation for invalid ISO dates and empty/invalid daysOfWeek",
+		() =>
+			Effect.gen(function*() {
+				const runDateChecks = Effect.gen(function*() {
+					const store = yield* ScheduleStore
+					const parent = makeRecurringEntry({
+						entryId: ScheduleEntryId.makeUnsafe("direct-date-parent")
+					})
+					yield* store.upsertScheduleEntry({ userId: userA, entry: parent })
+
+					const emptyDaysSource: object = { daysOfWeek: [] }
+					const invalidWeekdaySource: object = { daysOfWeek: [9] }
+					const badCalls: ReadonlyArray<Effect.Effect<unknown, unknown>> = [
+						store.upsertScheduleEntry({
+							userId: userA,
+							entry: makeOneOffEntry({
+								entryId: ScheduleEntryId.makeUnsafe("bad-oneoff-date"),
+								date: "2026-02-30"
+							})
+						}),
+						store.upsertScheduleEntry({
+							userId: userA,
+							entry: makeRecurringEntry({
+								entryId: ScheduleEntryId.makeUnsafe("bad-rec-from"),
+								effectiveFrom: "2026-13-01"
+							})
+						}),
+						store.upsertScheduleEntry({
+							userId: userA,
+							entry: Object.assign(
+								makeRecurringEntry({
+									entryId: ScheduleEntryId.makeUnsafe("bad-rec-empty-days")
+								}),
+								emptyDaysSource
+							)
+						}),
+						store.upsertScheduleEntry({
+							userId: userA,
+							entry: Object.assign(
+								makeRecurringEntry({
+									entryId: ScheduleEntryId.makeUnsafe("bad-rec-invalid-weekday")
+								}),
+								invalidWeekdaySource
+							)
+						}),
+						store.upsertScheduleOverride({
+							userId: userA,
+							override: makeCancelledOverride({
+								overrideId: ScheduleOverrideId.makeUnsafe("bad-ovr-occ-date"),
+								entryId: parent.entryId,
+								occurrenceDate: "2026-02-29"
+							})
+						}),
+						store.upsertScheduleOverride({
+							userId: userA,
+							override: makeRescheduledOverride({
+								overrideId: ScheduleOverrideId.makeUnsafe("bad-ovr-rep-date"),
+								entryId: parent.entryId,
+								replacementDate: "not-a-date"
+							})
+						})
+					]
+
+					for (const eff of badCalls) {
+						const exit = yield* Effect.exit(eff)
+						expect(exit._tag).toBe("Failure")
+					}
+				})
+
+				yield* runDateChecks.pipe(Effect.provide(makeInMemoryScheduleStoreLayer()))
+				yield* runDateChecks.pipe(
+					Effect.provide(
+						BackedScheduleStoreLive.pipe(
+							Layer.provide(makeInMemoryScheduleRepositoryLayer())
+						)
+					)
+				)
+			})
+	)
+
+	it.effect(
 		"18. rejects unauthenticated ScheduleRpcs with UnauthorizedError and overrides spoofed payload.userId with verified actor.id",
 		() =>
 			Effect.gen(function*() {

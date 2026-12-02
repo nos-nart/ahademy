@@ -97,7 +97,7 @@ export function addDaysIsoDate(
 	days: number
 ): IsoDateString {
 	const parts = parseIsoDateParts(date)
-	if (parts === null) {
+	if (parts === null || !Number.isFinite(days)) {
 		return date
 	}
 	const dt = new Date(0)
@@ -233,6 +233,9 @@ export const ScheduleMinute = Schema.Int.check(
 export type ScheduleMinute = typeof ScheduleMinute.Type
 
 export function formatScheduleMinute(minute: number): string {
+	if (!Number.isFinite(minute)) {
+		return "00:00"
+	}
 	const clamped = Math.max(
 		SCHEDULE_MIN_MINUTE,
 		Math.min(SCHEDULE_MAX_MINUTE, Math.floor(minute))
@@ -611,7 +614,13 @@ export const PendingRecurringScopeAction = Schema.Union([
 		targetDate: IsoDateString,
 		targetStartMinute: ScheduleMinute,
 		targetEndMinute: ScheduleMinute
-	}),
+	}).check(
+		Schema.makeFilter(
+			(action) =>
+				action.targetStartMinute < action.targetEndMinute ||
+				"targetStartMinute must be strictly before targetEndMinute"
+		)
+	),
 	Schema.Struct({
 		_tag: Schema.Literal("ResizeOccurrence"),
 		entryId: ScheduleNonEmptyEntryId,
@@ -619,7 +628,13 @@ export const PendingRecurringScopeAction = Schema.Union([
 		sourceOverrideId: Schema.optional(ScheduleNonEmptyOverrideId),
 		targetStartMinute: ScheduleMinute,
 		targetEndMinute: ScheduleMinute
-	}),
+	}).check(
+		Schema.makeFilter(
+			(action) =>
+				action.targetStartMinute < action.targetEndMinute ||
+				"targetStartMinute must be strictly before targetEndMinute"
+		)
+	),
 	Schema.Struct({
 		_tag: Schema.Literal("DeleteOccurrence"),
 		entryId: ScheduleNonEmptyEntryId,
@@ -647,6 +662,11 @@ export const PendingRecurringScopeAction = Schema.Union([
 		linkedConceptId: Schema.optional(ConceptId),
 		linkedExamId: Schema.optional(ExamId)
 	}).check(
+		Schema.makeFilter(
+			(action) =>
+				action.startMinute < action.endMinute ||
+				"startMinute must be strictly before endMinute"
+		),
 		Schema.makeFilter(
 			(action) =>
 				action.recurrenceKind !== "RecurringWeeklyEntry" ||

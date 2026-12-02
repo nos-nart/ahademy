@@ -3,7 +3,9 @@ import {
 	type ScheduleRepositoryService
 } from "@ahademy/database"
 import {
+	ALL_ISO_WEEKDAYS,
 	compareIsoDateStrings,
+	isValidIsoDateString,
 	SCHEDULE_MAX_UPDATED_AT_EPOCH_MS,
 	SCHEDULE_MIN_UPDATED_AT_EPOCH_MS,
 	type ScheduleEntry,
@@ -41,6 +43,17 @@ const assertScheduleTimestampEpochMs = Effect.fnUntraced(function*(
 	}
 })
 
+const assertIsoDateString = Effect.fnUntraced(function*(
+	value: string,
+	label: string
+) {
+	if (!isValidIsoDateString(value)) {
+		return yield* Effect.die(
+			new RangeError(`${label} (${value}) must be a valid YYYY-MM-DD calendar date.`)
+		)
+	}
+})
+
 const assertScheduleEntryDirectBoundary = Effect.fnUntraced(function*(
 	entry: ScheduleEntry
 ) {
@@ -50,17 +63,42 @@ const assertScheduleEntryDirectBoundary = Effect.fnUntraced(function*(
 		entry.title,
 		`ScheduleEntry(${entry.entryId}).title`
 	)
-	if (
-		entry._tag === "RecurringWeeklyEntry" &&
-		entry.effectiveFrom !== undefined &&
-		entry.effectiveUntil !== undefined &&
-		compareIsoDateStrings(entry.effectiveFrom, entry.effectiveUntil) > 0
-	) {
-		return yield* Effect.die(
-			new RangeError(
-				`ScheduleEntry(${entry.entryId}) effectiveFrom (${entry.effectiveFrom}) must be on or before effectiveUntil (${entry.effectiveUntil}).`
+	if (entry._tag === "OneOffEntry") {
+		yield* assertIsoDateString(entry.date, `ScheduleEntry(${entry.entryId}).date`)
+	} else {
+		if (
+			entry.daysOfWeek.length === 0 ||
+			entry.daysOfWeek.some((day) => !ALL_ISO_WEEKDAYS.includes(day))
+		) {
+			return yield* Effect.die(
+				new RangeError(
+					`ScheduleEntry(${entry.entryId}).daysOfWeek must contain at least one valid ISO weekday (1..7).`
+				)
 			)
-		)
+		}
+		if (entry.effectiveFrom !== undefined) {
+			yield* assertIsoDateString(
+				entry.effectiveFrom,
+				`ScheduleEntry(${entry.entryId}).effectiveFrom`
+			)
+		}
+		if (entry.effectiveUntil !== undefined) {
+			yield* assertIsoDateString(
+				entry.effectiveUntil,
+				`ScheduleEntry(${entry.entryId}).effectiveUntil`
+			)
+		}
+		if (
+			entry.effectiveFrom !== undefined &&
+			entry.effectiveUntil !== undefined &&
+			compareIsoDateStrings(entry.effectiveFrom, entry.effectiveUntil) > 0
+		) {
+			return yield* Effect.die(
+				new RangeError(
+					`ScheduleEntry(${entry.entryId}) effectiveFrom (${entry.effectiveFrom}) must be on or before effectiveUntil (${entry.effectiveUntil}).`
+				)
+			)
+		}
 	}
 	yield* assertScheduleTimestampEpochMs(
 		entry.updatedAtEpochMs,
@@ -85,14 +123,21 @@ const assertScheduleOverrideDirectBoundary = Effect.fnUntraced(function*(
 		override.entryId,
 		`ScheduleOverride(${override.overrideId}).entryId`
 	)
-	if (
-		override._tag === "RescheduledOccurrence" &&
-		override.patchedTitle !== undefined
-	) {
-		yield* assertNonEmptyTrimmedString(
-			override.patchedTitle,
-			`ScheduleOverride(${override.overrideId}).patchedTitle`
+	yield* assertIsoDateString(
+		override.occurrenceDate,
+		`ScheduleOverride(${override.overrideId}).occurrenceDate`
+	)
+	if (override._tag === "RescheduledOccurrence") {
+		yield* assertIsoDateString(
+			override.replacementDate,
+			`ScheduleOverride(${override.overrideId}).replacementDate`
 		)
+		if (override.patchedTitle !== undefined) {
+			yield* assertNonEmptyTrimmedString(
+				override.patchedTitle,
+				`ScheduleOverride(${override.overrideId}).patchedTitle`
+			)
+		}
 	}
 	yield* assertScheduleTimestampEpochMs(
 		override.updatedAtEpochMs,

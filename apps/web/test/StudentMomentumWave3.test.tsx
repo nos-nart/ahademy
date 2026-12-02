@@ -3,15 +3,32 @@ import { HIGH_SCHOOL_SEED_PACKS } from "@ahademy/content-cli"
 import {
 	ConceptId,
 	createDefaultUserAcademicProfile,
+	createEmptyLearningLoopState,
 	ExamId,
+	isGuestAcademicProfile,
+	StudioCustomFlashcard,
 	ThreadId,
 	UserId
 } from "@ahademy/domain"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { AsyncResult, AtomRegistry } from "effect/reactivity"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { ByokHomeworkSolverDrawer } from "../src/ByokHomeworkSolverDrawer"
 import { CommunityForum } from "../src/CommunityForum"
 import { UserSettingsScreen } from "../src/domains/identity/UserSettingsScreen"
+import {
+	EMPTY_PROGRESS_VIEW_DATA,
+	loadStudentProgressFromStorage,
+	STUDENT_PROGRESS_STORAGE_KEY,
+	studentProgressAtom,
+	studioCustomFlashcardsAtom,
+	upsertStudioCustomFlashcardInAtoms
+} from "../src/domains/progress/atoms"
+import * as rpcClient from "../src/shared/rpc-client"
+import {
+	runUserSessionResetHooks,
+	storageServiceImplementation
+} from "../src/shared/storage-service-live"
 import { StudentProgressDashboard } from "../src/StudentProgressDashboard"
 
 afterEach(() => {
@@ -334,5 +351,85 @@ describe("Wave 3 Connected Student Momentum, Plain Copy, and Friendly Tutor", ()
 		expect(btn).not.toBeNull()
 		fireEvent.click(btn!)
 		expect(onMark).toHaveBeenCalledWith("m-vis-1")
+	})
+
+	it("isolates guest progress storage from tampered elevation, blocks mismatched Studio RPC dispatch, and resets progress atoms on session reset hook", () => {
+		const tamperedGuest = {
+			...createEmptyLearningLoopState(UserId.makeUnsafe("guest")),
+			profile: {
+				...createDefaultUserAcademicProfile(UserId.makeUnsafe("guest")),
+				authStatus: "authenticated" as const,
+				accountRole: "admin" as const,
+				teacherVerificationStatus: "verified" as const
+			}
+		}
+		const getItemSpy = vi
+			.spyOn(storageServiceImplementation, "getItem")
+			.mockImplementation((key) =>
+				key === STUDENT_PROGRESS_STORAGE_KEY ? JSON.stringify(tamperedGuest) : null
+			)
+		const removeItemSpy = vi
+			.spyOn(storageServiceImplementation, "removeItem")
+			.mockImplementation(() => {})
+		const dispatchSpy = vi
+			.spyOn(rpcClient, "dispatchAhademyRpc")
+			.mockImplementation(() => {})
+		try {
+			const loaded = loadStudentProgressFromStorage()
+			expect(isGuestAcademicProfile(loaded.profile)).toBe(true)
+			expect(loaded.profile?.accountRole).toBe("student")
+			expect(loaded.profile?.teacherVerificationStatus).toBe("none")
+			expect(loaded.profile?.authStatus).toBe("guest")
+
+			const registry = AtomRegistry.make()
+			registry.set(studentProgressAtom, AsyncResult.success({
+				...EMPTY_PROGRESS_VIEW_DATA,
+				profile: undefined
+			}))
+			upsertStudioCustomFlashcardInAtoms(
+				registry,
+				StudioCustomFlashcard.make({
+					cardId: "card-spoof-1",
+					userId: UserId.makeUnsafe("spoofed-signed-user"),
+					conceptId: ConceptId.makeUnsafe("chem-10-mol-mass"),
+					category: "formula",
+					frontMarkdown: "$n = m/M$",
+					backMarkdown: "Mol mass",
+					createdAtEpochMs: 1_700_000_000_000
+				})
+			)
+			expect(dispatchSpy).not.toHaveBeenCalled()
+			expect(registry.get(studioCustomFlashcardsAtom)).toHaveLength(1)
+
+			// Mismatched userId must also block RPC dispatch
+			registry.set(studentProgressAtom, AsyncResult.success({
+				...EMPTY_PROGRESS_VIEW_DATA,
+				profile: {
+					...createDefaultUserAcademicProfile(UserId.makeUnsafe("user-alice")),
+					authStatus: "authenticated"
+				}
+			}))
+			upsertStudioCustomFlashcardInAtoms(
+				registry,
+				StudioCustomFlashcard.make({
+					cardId: "card-spoof-2",
+					userId: UserId.makeUnsafe("user-bob"),
+					conceptId: ConceptId.makeUnsafe("chem-10-mol-mass"),
+					category: "formula",
+					frontMarkdown: "$PV = nRT$",
+					backMarkdown: "Ideal gas",
+					createdAtEpochMs: 1_700_000_000_001
+				})
+			)
+			expect(dispatchSpy).not.toHaveBeenCalled()
+
+			runUserSessionResetHooks(registry)
+			expect(registry.get(studioCustomFlashcardsAtom)).toEqual([])
+			expect(removeItemSpy).toHaveBeenCalledWith(STUDENT_PROGRESS_STORAGE_KEY)
+		} finally {
+			getItemSpy.mockRestore()
+			removeItemSpy.mockRestore()
+			dispatchSpy.mockRestore()
+		}
 	})
 })

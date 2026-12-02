@@ -36,7 +36,10 @@ import { useAtomValue } from "@effect/atom-react"
 import { Schema } from "effect"
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity"
 import { dispatchAhademyRpc } from "../../shared/rpc-client"
-import { storageServiceImplementation } from "../../shared/storage-service-live"
+import {
+	registerUserSessionResetHook,
+	storageServiceImplementation
+} from "../../shared/storage-service-live"
 import {
 	conceptCatalogAtom,
 	loadConceptCatalogFromStorage
@@ -81,15 +84,16 @@ export function loadStudentProgressFromStorage(): StudentLearningLoopState {
 				profile: createDefaultUserAcademicProfile(UserId.makeUnsafe("guest"))
 			}
 		}
-		if (
-			String(stored.profile.userId) === "guest" &&
-			isGuestAcademicProfile(stored.profile)
-		) {
+		if (String(stored.profile.userId) === "guest") {
 			const cleanGuestBase = createDefaultUserAcademicProfile(
 				UserId.makeUnsafe("guest")
 			)
 			return {
 				...stored,
+				summary: {
+					...stored.summary,
+					userId: UserId.makeUnsafe("guest")
+				},
 				profile: {
 					...cleanGuestBase,
 					gradeOrTrack: stored.profile.gradeOrTrack,
@@ -321,11 +325,13 @@ function isSignedInProgressUserId(
 		registry.get(studentProgressAtom),
 		() => EMPTY_PROGRESS_VIEW_DATA
 	)
-	const activeUserId = currentView.profile?.userId
-	if (activeUserId !== undefined && String(activeUserId) === "guest") {
+	if (
+		currentView.profile === undefined ||
+		isGuestAcademicProfile(currentView.profile)
+	) {
 		return false
 	}
-	return true
+	return String(currentView.profile.userId) === rawId
 }
 
 export function upsertStudioCustomFlashcardInAtoms(
@@ -502,3 +508,15 @@ export function saveStoredWhiteboardForConcept(
 		return
 	}
 }
+
+registerUserSessionResetHook((registry) => {
+	storageServiceImplementation.removeItem(STUDENT_PROGRESS_STORAGE_KEY)
+	storageServiceImplementation.removeItem(STUDIO_CUSTOM_FLASHCARDS_STORAGE_KEY)
+	storageServiceImplementation.removeItem(STUDIO_QUIZ_ATTEMPTS_STORAGE_KEY)
+	registry.set(
+		studentProgressAtom,
+		AsyncResult.success(EMPTY_PROGRESS_VIEW_DATA)
+	)
+	registry.set(studioCustomFlashcardsAtom, [])
+	registry.set(studioQuizAttemptsAtom, [])
+})

@@ -41,6 +41,7 @@ import {
 	resolveExerciseCounterfactualTwist,
 	resolveTargetSchoolPickerMode,
 	SELECTABLE_STEM_SUBJECTS,
+	StudentLearningLoopState,
 	UserAcademicProfile,
 	UserId
 } from "../src/index"
@@ -1396,5 +1397,71 @@ describe("Learning Loop Domain Model", () => {
 		expect(repairedAfterCooldown.xpCounters?.repairedMistakeIds).toEqual([
 			mistakeId
 		])
+	})
+
+	it("sanitizes negative/NaN/float XP counts and non-integer timestamps and bounds gamification progress", () => {
+		const initial = createEmptyLearningLoopState(UserId.makeUnsafe("student-xp-bounds"))
+
+		// 1. Negative, NaN, and fractional counts in recordCommunityXpActivity must clamp to non-negative integers
+		let state = recordCommunityXpActivity(initial, {
+			kind: "helpful_vote_received",
+			count: -5
+		})
+		state = recordCommunityXpActivity(state, {
+			kind: "teacher_endorsement_received",
+			count: Number.NaN
+		})
+		state = recordCommunityXpActivity(state, {
+			kind: "analogy_approved",
+			count: 2.9
+		})
+		expect(state.xpCounters?.helpfulVotesReceived).toBe(0)
+		expect(state.xpCounters?.teacherEndorsementsReceived).toBe(0)
+		expect(state.xpCounters?.approvedAnalogyCount).toBe(2)
+
+		// 2. Float / NaN timestamps must be truncated/sanitized so StudentLearningLoopState passes Schema.Int
+		state = recordConceptAttemptOutcome(state, {
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			exerciseId: "ex-float-ts",
+			source: "practice_exercise",
+			isCorrect: false,
+			promptSummary: "Float timestamp check",
+			repairHintMarkdown: "Hint",
+			timestampEpochMs: 1_700_000_000_000.75
+		})
+		state = markMistakeRepaired(
+			state,
+			state.mistakeQueue[0]!.mistakeId,
+			1_700_000_030_000.5
+		)
+		state = recordFlashcardReviewOutcome(state, {
+			cardId: "card-float-ts",
+			conceptId: SAMPLE_PACK.conceptId,
+			conceptTitle: SAMPLE_PACK.title,
+			subject: SAMPLE_PACK.subject,
+			knewIt: true,
+			reviewedAtEpochMs: 1_700_000_040_000.9
+		})
+		expect(() =>
+			Schema.encodeUnknownSync(StudentLearningLoopState)(state)
+		).not.toThrow()
+
+		// 3. computeStudentGamificationState protects against negative counters and NaN exam scores
+		const corruptedCountersState: StudentLearningLoopState = {
+			...initial,
+			xpCounters: {
+				...initial.xpCounters!,
+				helpfulVotesReceived: -10,
+				completedMockExamScores: [
+					{ examId: ExamId.makeUnsafe("exam-nan"), scoreOutOf10: Number.NaN }
+				]
+			}
+		}
+		const gamification = computeStudentGamificationState(corruptedCountersState, "vi")
+		expect(gamification.totalXp).toBe(40)
+		expect(gamification.xpProgressPercent).toBeGreaterThanOrEqual(0)
+		expect(gamification.xpProgressPercent).toBeLessThanOrEqual(100)
 	})
 })

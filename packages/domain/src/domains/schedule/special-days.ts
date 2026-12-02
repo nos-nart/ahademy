@@ -264,6 +264,9 @@ export interface ResolveSpecialDaysInRangeInput {
 export function resolveSpecialDaysInRange(
 	input: ResolveSpecialDaysInRangeInput
 ): ReadonlyArray<ScheduleSpecialDay> {
+	if (!Number.isFinite(input.dayCount)) {
+		return []
+	}
 	const clampedDays = Math.max(0, Math.floor(input.dayCount))
 	if (clampedDays === 0) {
 		return []
