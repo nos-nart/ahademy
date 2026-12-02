@@ -554,6 +554,1549 @@ function makeDraftFromPack(
 	}
 }
 
+interface ApplicationEntry {
+	readonly pack: ConceptPack
+	readonly index: number
+}
+
+interface FetchedPacksState {
+	readonly locale: AhademyLocale
+	readonly isAdmin: boolean
+	readonly byId: Record<string, ConceptPack>
+}
+
+function resolveInitialEditorDraft(input: {
+	readonly isAdmin: boolean
+	readonly defaultCreatePostOpen: boolean
+	readonly initialEditingConceptId: string | undefined
+	readonly packs: ReadonlyArray<ConceptPack>
+	readonly locale: AhademyLocale
+}): ApplicationPostDraft | undefined {
+	if (!input.isAdmin) {
+		return undefined
+	}
+	if (input.defaultCreatePostOpen) {
+		return makeDraftFromPack(
+			makeBlankApplicationBasePack("physics"),
+			"create",
+			input.locale
+		)
+	}
+	if (input.initialEditingConceptId === undefined) {
+		return undefined
+	}
+	const found = input.packs.find(
+		(item) => item.conceptId === input.initialEditingConceptId
+	)
+	return found !== undefined
+		? makeDraftFromPack(found, "edit", input.locale)
+		: undefined
+}
+
+function mergeFetchedConceptPackState(input: {
+	readonly prev: FetchedPacksState
+	readonly resolved: ConceptPack | undefined
+	readonly fallbackPack: ConceptPack | undefined
+	readonly selectedArticleConceptId: string
+	readonly locale: AhademyLocale
+	readonly isAdmin: boolean
+}): FetchedPacksState {
+	const sameScope =
+		input.prev.locale === input.locale && input.prev.isAdmin === input.isAdmin
+	const baseById = sameScope ? input.prev.byId : {}
+	const invalidResolved =
+		input.resolved === undefined ||
+		(!input.isAdmin &&
+			input.resolved.status !== undefined &&
+			input.resolved.status !== "published") ||
+		(input.fallbackPack !== undefined &&
+			!shouldUseFetchedConceptPack(
+				input.resolved,
+				input.fallbackPack,
+				input.locale,
+				input.isAdmin
+			))
+
+	if (invalidResolved) {
+		if (baseById[input.selectedArticleConceptId] === undefined && sameScope) {
+			return input.prev
+		}
+		const nextById = { ...baseById }
+		delete nextById[input.selectedArticleConceptId]
+		return { locale: input.locale, isAdmin: input.isAdmin, byId: nextById }
+	}
+
+	const existing = baseById[input.resolved.conceptId]
+	if (existing !== undefined && existing.version > input.resolved.version) {
+		return sameScope
+			? input.prev
+			: { locale: input.locale, isAdmin: input.isAdmin, byId: baseById }
+	}
+	return {
+		locale: input.locale,
+		isAdmin: input.isAdmin,
+		byId: {
+			...baseById,
+			[input.resolved.conceptId]: input.resolved
+		}
+	}
+}
+
+function computeToggledReactionsMap(
+	prev: Record<string, ApplicationArticleReactionState>,
+	conceptId: string,
+	kind: ApplicationReactionKind
+): Record<string, ApplicationArticleReactionState> {
+	const current = prev[conceptId] ?? getDefaultReactionState()
+	const wasReacted = current.userReacted[kind]
+	const nextCount = Math.max(0, current.counts[kind] + (wasReacted ? -1 : 1))
+	return {
+		...prev,
+		[conceptId]: {
+			counts: {
+				...current.counts,
+				[kind]: nextCount
+			},
+			userReacted: {
+				...current.userReacted,
+				[kind]: !wasReacted
+			}
+		}
+	}
+}
+
+function resolveHydratedApplicationEntries(
+	packs: ReadonlyArray<ConceptPack>,
+	fetchedPacksById: Record<string, ConceptPack>,
+	locale: AhademyLocale,
+	isAdmin: boolean
+): ReadonlyArray<ApplicationEntry> {
+	return packs
+		.map((pack, index) => {
+			const fetched = fetchedPacksById[pack.conceptId]
+			return {
+				pack: shouldUseFetchedConceptPack(fetched, pack, locale, isAdmin)
+					? fetched
+					: pack,
+				index
+			}
+		})
+		.filter((entry) => isConceptPackVisible(entry.pack, isAdmin))
+}
+
+function countApplicationSubjects(
+	entries: ReadonlyArray<ApplicationEntry>
+): Map<Subject, number> {
+	const subjectCounts = new Map<Subject, number>()
+	for (const entry of entries) {
+		subjectCounts.set(
+			entry.pack.subject,
+			(subjectCounts.get(entry.pack.subject) ?? 0) + 1
+		)
+	}
+	return subjectCounts
+}
+
+function filterApplicationEntries(
+	entries: ReadonlyArray<ApplicationEntry>,
+	selectedSubject: Subject | "all",
+	normalizedSearch: string
+): ReadonlyArray<ApplicationEntry> {
+	return entries.filter((item) => {
+		if (selectedSubject !== "all" && item.pack.subject !== selectedSubject) {
+			return false
+		}
+		if (normalizedSearch.length === 0) {
+			return true
+		}
+		return (
+			normalizeConceptSearchToken(item.pack.title).includes(normalizedSearch) ||
+			normalizeConceptSearchToken(
+				item.pack.realWorldHook.phenomenonQuestion
+			).includes(normalizedSearch) ||
+			normalizeConceptSearchToken(
+				item.pack.realWorldHook.explanationMarkdown
+			).includes(normalizedSearch)
+		)
+	})
+}
+
+function resolveActiveApplicationArticleEntry(input: {
+	readonly selectedArticleConceptId: string | undefined
+	readonly packs: ReadonlyArray<ConceptPack>
+	readonly fetchedPacksById: Record<string, ConceptPack>
+	readonly locale: AhademyLocale
+	readonly isAdmin: boolean
+}): ApplicationEntry | undefined {
+	if (input.selectedArticleConceptId === undefined) {
+		return undefined
+	}
+	const idx = input.packs.findIndex(
+		(item) => item.conceptId === input.selectedArticleConceptId
+	)
+	const fetchedPack = input.fetchedPacksById[input.selectedArticleConceptId]
+	const safeStandaloneFetched =
+		fetchedPack !== undefined && isConceptPackVisible(fetchedPack, input.isAdmin)
+			? fetchedPack
+			: undefined
+	const basePack = idx >= 0 ? input.packs[idx] : undefined
+	if (basePack === undefined) {
+		return safeStandaloneFetched !== undefined
+			? { pack: safeStandaloneFetched, index: -1 }
+			: undefined
+	}
+	const resolvedPack = shouldUseFetchedConceptPack(
+		safeStandaloneFetched,
+		basePack,
+		input.locale,
+		input.isAdmin
+	)
+		? safeStandaloneFetched
+		: basePack
+	return isConceptPackVisible(resolvedPack, input.isAdmin)
+		? { pack: resolvedPack, index: idx }
+		: undefined
+}
+
+function buildUpdatedConceptPackFromDraft(
+	editorDraft: ApplicationPostDraft
+): ConceptPack {
+	const trimmedTitle =
+		editorDraft.title.trim() || editorDraft.basePack.title
+	const trimmedGrade =
+		editorDraft.gradeOrTrack.trim() || editorDraft.basePack.gradeOrTrack
+	return {
+		...editorDraft.basePack,
+		version:
+			editorDraft.mode === "edit"
+				? editorDraft.basePack.version + 1
+				: editorDraft.basePack.version,
+		title: trimmedTitle,
+		subject: editorDraft.subject,
+		gradeOrTrack: trimmedGrade,
+		stage: inferEducationStageFromGradeLabel(trimmedGrade),
+		realWorldHook: {
+			phenomenonQuestion:
+				editorDraft.phenomenonQuestion.trim() ||
+				editorDraft.basePack.realWorldHook.phenomenonQuestion,
+			explanationMarkdown:
+				editorDraft.explanationMarkdown.trim() ||
+				editorDraft.basePack.realWorldHook.explanationMarkdown,
+			articleMarkdown: editorDraft.articleMarkdown.trim()
+		},
+		analogyBlock: {
+			title:
+				editorDraft.analogyTitle.trim() ||
+				editorDraft.basePack.analogyBlock.title,
+			bodyMarkdown:
+				editorDraft.analogyMarkdown.trim() ||
+				editorDraft.basePack.analogyBlock.bodyMarkdown
+		}
+	}
+}
+
+function formatSavedArticleBanner(locale: AhademyLocale, title: string): string {
+	return locale === "en"
+		? `Saved article "${title}".`
+		: `Đã lưu bài viết "${title}".`
+}
+
+function buildRelatedApplicationEntries(
+	hydratedEntries: ReadonlyArray<ApplicationEntry>,
+	pack: ConceptPack
+): ReadonlyArray<ApplicationEntry> {
+	return hydratedEntries
+		.filter((item) => item.pack.conceptId !== pack.conceptId)
+		.sort((a, b) => {
+			const sameA = a.pack.subject === pack.subject ? 1 : 0
+			const sameB = b.pack.subject === pack.subject ? 1 : 0
+			return sameB - sameA
+		})
+		.slice(0, 2)
+}
+
+function ApplicationsIndexHeader({
+	locale,
+	selectedSubject,
+	hydratedEntriesCount,
+	subjectCounts,
+	searchQuery,
+	viewMode,
+	isAdmin,
+	saveStatusBanner,
+	onSelectSubject,
+	onSearchChange,
+	onSelectViewMode,
+	onStartCreatePost
+}: {
+	readonly locale: AhademyLocale
+	readonly selectedSubject: Subject | "all"
+	readonly hydratedEntriesCount: number
+	readonly subjectCounts: Map<Subject, number>
+	readonly searchQuery: string
+	readonly viewMode: ApplicationsViewMode
+	readonly isAdmin: boolean
+	readonly saveStatusBanner: string | undefined
+	readonly onSelectSubject: (subject: Subject | "all") => void
+	readonly onSearchChange: (query: string) => void
+	readonly onSelectViewMode: (mode: ApplicationsViewMode) => void
+	readonly onStartCreatePost: () => void
+}) {
+	const { t } = useI18n()
+
+	return (
+		<header data-slot="applications-index-header" className="space-y-5">
+			<div className="flex flex-wrap items-end justify-between gap-4">
+				<div className="max-w-2xl space-y-1.5">
+					<h1 className="font-serif text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+						{t.applications.pageTitle}
+					</h1>
+					<p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+						{t.applications.pageSubtitle}
+					</p>
+				</div>
+
+				<div className="ml-auto flex flex-wrap items-center gap-2">
+					{isAdmin && (
+						<Button
+							type="button"
+							size="xs"
+							variant="default"
+							data-slot="admin-add-application-post-btn"
+							onClick={onStartCreatePost}
+						>
+							{t.applications.newArticleButton}
+						</Button>
+					)}
+
+					<ButtonGroup
+						aria-label={t.applications.viewModeAria}
+						data-slot="applications-view-mode-switcher"
+					>
+						<Button
+							type="button"
+							size="icon"
+							data-slot="view-mode-grid-btn"
+							aria-label={t.applications.viewGridLabel}
+							title={t.applications.viewGridLabel}
+							aria-pressed={viewMode === "grid"}
+							variant={viewMode === "grid" ? "default" : "secondary"}
+							onClick={() => onSelectViewMode("grid")}
+						>
+							<LayoutGrid
+								className="size-4"
+								data-slot="view-mode-grid-icon"
+								aria-hidden="true"
+							/>
+						</Button>
+						<Button
+							type="button"
+							size="icon"
+							data-slot="view-mode-stack-btn"
+							aria-label={t.applications.viewStackLabel}
+							title={t.applications.viewStackLabel}
+							aria-pressed={viewMode === "stack"}
+							variant={viewMode === "stack" ? "default" : "secondary"}
+							onClick={() => onSelectViewMode("stack")}
+						>
+							<Rows2
+								className="size-4"
+								data-slot="view-mode-stack-icon"
+								aria-hidden="true"
+							/>
+						</Button>
+					</ButtonGroup>
+				</div>
+			</div>
+
+			<div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:border-b sm:border-border/80">
+				<div className="relative min-w-0 flex-1">
+					<nav
+						aria-label={t.applications.breadcrumbRoot}
+						data-slot="applications-subject-filter"
+						className="flex flex-nowrap items-center gap-x-3.5 overflow-x-auto border-b border-border/80 pr-8 text-sm sm:border-b-0 xl:gap-x-4 xl:pr-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+					>
+						<button
+							type="button"
+							data-slot="applications-subject-tab"
+							data-active={selectedSubject === "all" ? "true" : "false"}
+							aria-current={selectedSubject === "all" ? "true" : undefined}
+							onClick={() => onSelectSubject("all")}
+							className={`relative -mb-px inline-flex shrink-0 items-baseline gap-1.5 whitespace-nowrap border-b-2 pt-1 pb-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+								selectedSubject === "all"
+									? "border-accent-ink text-accent-ink"
+									: "border-transparent text-muted-foreground hover:text-foreground"
+							}`}
+						>
+							<span>{t.applications.allSubjects}</span>
+							<span className="text-xs tabular-nums opacity-75">
+								{hydratedEntriesCount}
+							</span>
+						</button>
+						{APPLICATION_FILTER_SUBJECTS.map((subj) => {
+							const count = subjectCounts.get(subj) ?? 0
+							const isActive = selectedSubject === subj
+							return (
+								<button
+									key={subj}
+									type="button"
+									data-slot="applications-subject-tab"
+									data-subject={subj}
+									data-active={isActive ? "true" : "false"}
+									aria-current={isActive ? "true" : undefined}
+									onClick={() => onSelectSubject(subj)}
+									className={`relative -mb-px inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 pt-1 pb-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+										isActive
+											? "border-accent-ink text-accent-ink"
+											: "border-transparent text-muted-foreground hover:text-foreground"
+									}`}
+								>
+									<SubjectIcon subject={subj} size="xs" />
+									<span>{formatSubjectLabel(subj, locale)}</span>
+									<span className="text-xs tabular-nums opacity-70">{count}</span>
+								</button>
+							)
+						})}
+					</nav>
+					<div
+						aria-hidden="true"
+						data-slot="applications-subject-scroll-fade"
+						className="pointer-events-none absolute inset-y-0 right-0 bottom-px w-10 bg-gradient-to-l from-background via-background/85 to-transparent xl:hidden"
+					/>
+				</div>
+
+				<div className="relative w-full shrink-0 sm:w-52 md:w-56 sm:pb-2">
+					<Search
+						className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground sm:top-[calc(50%-0.25rem)]"
+						aria-hidden="true"
+					/>
+					<Input
+						type="search"
+						data-slot="applications-search-input"
+						value={searchQuery}
+						onChange={(e) => onSearchChange(e.currentTarget.value)}
+						placeholder={t.applications.searchPlaceholder}
+						className="h-8 pl-8 text-xs"
+					/>
+				</div>
+			</div>
+
+			{saveStatusBanner !== undefined && (
+				<div
+					data-slot="app-post-save-banner"
+					className="border-l-2 border-accent-ink pl-3.5 py-1 text-xs font-medium text-foreground"
+				>
+					{saveStatusBanner}
+				</div>
+			)}
+		</header>
+	)
+}
+
+function AdminApplicationPostHeader({
+	locale,
+	mode,
+	onClose
+}: {
+	readonly locale: AhademyLocale
+	readonly mode: ApplicationPostDraft["mode"]
+	readonly onClose: () => void
+}) {
+	const { t } = useI18n()
+
+	return (
+		<CardHeader className="space-y-1">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<Badge variant="default">
+					{mode === "create"
+						? t.applications.newArticleButton
+						: t.applications.editArticleButton}
+				</Badge>
+				<Button
+					type="button"
+					size="xs"
+					variant="ghost"
+					data-slot="app-post-cancel-btn"
+					onClick={onClose}
+				>
+					{locale === "en" ? "Close" : "Đóng"}
+				</Button>
+			</div>
+			<CardTitle className="text-base">
+				{locale === "en"
+					? "Write Real-World Science Article"
+					: "Soạn bài viết Ứng dụng thực tế"}
+			</CardTitle>
+			<CardDescription className="text-xs">
+				{locale === "en"
+					? "Supports headings (###), bullet lists, math formulas ($...$), and callout notes (> [!TIP])."
+					: "Hỗ trợ tiêu đề (###), danh sách, công thức toán ($...$) và hộp ghi chú (> [!TIP])."}
+			</CardDescription>
+		</CardHeader>
+	)
+}
+
+function AdminApplicationPostMetadataFields({
+	locale,
+	editorDraft,
+	onChangeDraft
+}: {
+	readonly locale: AhademyLocale
+	readonly editorDraft: ApplicationPostDraft
+	readonly onChangeDraft: (nextDraft: ApplicationPostDraft) => void
+}) {
+	const { t } = useI18n()
+
+	return (
+		<>
+			<div className="grid gap-3 md:grid-cols-3">
+				<div className="space-y-1">
+					<label
+						htmlFor="app-post-title-input"
+						className="text-xs font-semibold text-foreground"
+					>
+						{locale === "en" ? "Article Title" : "Tiêu đề bài viết"}
+					</label>
+					<Input
+						id="app-post-title-input"
+						data-slot="app-post-title-input"
+						value={editorDraft.title}
+						onChange={(e) =>
+							onChangeDraft({
+								...editorDraft,
+								title: e.currentTarget.value
+							})
+						}
+					/>
+				</div>
+
+				<div className="space-y-1">
+					<label
+						htmlFor="app-post-subject-select"
+						className="text-xs font-semibold text-foreground"
+					>
+						{locale === "en" ? "Subject" : "Môn học"}
+					</label>
+					<Select.Root
+						value={editorDraft.subject}
+						onValueChange={(nextSubject) => {
+							if (nextSubject !== null) {
+								onChangeDraft({
+									...editorDraft,
+									subject: nextSubject
+								})
+							}
+						}}
+					>
+						<Select.Trigger
+							id="app-post-subject-select"
+							data-slot="app-post-subject-select"
+							aria-label={locale === "en" ? "Subject" : "Môn học"}
+							className="w-full text-xs font-semibold"
+						>
+							<Select.Value>
+								{formatSubjectLabel(editorDraft.subject, locale)}
+							</Select.Value>
+							<Select.Icon />
+						</Select.Trigger>
+						<SelectOptionsPortal
+							options={APPLICATION_FILTER_SUBJECTS.map((subj) => ({
+								value: subj,
+								label: formatSubjectLabel(subj, locale)
+							}))}
+						/>
+					</Select.Root>
+				</div>
+
+				<div className="space-y-1">
+					<label
+						htmlFor="app-post-grade-input"
+						className="text-xs font-semibold text-foreground"
+					>
+						{locale === "en" ? "Grade" : "Khối lớp"}
+					</label>
+					<Input
+						id="app-post-grade-input"
+						data-slot="app-post-grade-input"
+						value={editorDraft.gradeOrTrack}
+						onChange={(e) =>
+							onChangeDraft({
+								...editorDraft,
+								gradeOrTrack: e.currentTarget.value
+							})
+						}
+					/>
+				</div>
+			</div>
+
+			<div className="space-y-2 rounded bg-muted/35 p-3">
+				<label
+					htmlFor="app-post-phenomenon-input"
+					className="text-xs font-semibold text-foreground"
+				>
+					{locale === "en" ? "1. Opening Question" : "1. Câu hỏi mở đầu"}
+				</label>
+				<Input
+					id="app-post-phenomenon-input"
+					data-slot="app-post-phenomenon-input"
+					value={editorDraft.phenomenonQuestion}
+					onChange={(e) =>
+						onChangeDraft({
+							...editorDraft,
+							phenomenonQuestion: e.currentTarget.value
+						})
+					}
+				/>
+
+				<p className="block pt-1 text-xs font-semibold text-foreground">
+					{locale === "en" ? "Short Summary" : "Tóm tắt ngắn"}
+				</p>
+				<LazyStemMarkdownEditor
+					docId={`app-post-explanation-${editorDraft.basePack.conceptId}`}
+					dataSlot="app-post-explanation-textarea"
+					variant="composer"
+					deferUntilFocus
+					locale={locale}
+					ariaLabel={t.applications.newArticleButton}
+					value={editorDraft.explanationMarkdown}
+					onChange={(nextExplanation) =>
+						onChangeDraft({
+							...editorDraft,
+							explanationMarkdown: nextExplanation
+						})
+					}
+					fallbackRows={2}
+				/>
+			</div>
+		</>
+	)
+}
+
+function AdminApplicationPostArticleFields({
+	locale,
+	editorDraft,
+	onChangeDraft,
+	onClose,
+	onSave
+}: {
+	readonly locale: AhademyLocale
+	readonly editorDraft: ApplicationPostDraft
+	readonly onChangeDraft: (nextDraft: ApplicationPostDraft) => void
+	readonly onClose: () => void
+	readonly onSave: () => void
+}) {
+	const { t } = useI18n()
+
+	return (
+		<>
+			<div className="grid gap-4 lg:grid-cols-2">
+				<div className="space-y-1.5">
+					<p className="text-xs font-semibold text-foreground">
+						{locale === "en" ? "2. Full Article" : "2. Nội dung chi tiết"}
+					</p>
+					<LazyStemMarkdownEditor
+						docId={`app-post-article-${editorDraft.basePack.conceptId}`}
+						dataSlot="app-post-article-markdown-textarea"
+						variant="document"
+						previewMode="comark"
+						locale={locale}
+						ariaLabel={t.applications.newArticleButton}
+						value={editorDraft.articleMarkdown}
+						onChange={(nextMarkdown) =>
+							onChangeDraft({
+								...editorDraft,
+								articleMarkdown: nextMarkdown
+							})
+						}
+						fallbackRows={8}
+						className="min-h-[14rem]"
+					/>
+				</div>
+
+				<div className="space-y-1.5">
+					<p className="text-xs font-semibold text-foreground">
+						{locale === "en" ? "Live Preview" : "Xem trước bài viết"}
+					</p>
+					<div
+						data-slot="app-post-comark-preview"
+						className="min-h-[11rem] rounded bg-muted/35 p-3 text-xs text-muted-foreground"
+					>
+						<ComarkMarkdownRenderer
+							markdown={editorDraft.articleMarkdown}
+							showReadingTime={true}
+							showToc={true}
+							locale={locale}
+						/>
+					</div>
+				</div>
+			</div>
+
+			<div className="space-y-2 rounded bg-muted/35 p-3">
+				<label
+					htmlFor="app-post-analogy-title-input"
+					className="text-xs font-semibold text-foreground"
+				>
+					{locale === "en"
+						? "3. Everyday Analogy"
+						: "3. Ví dụ liên tưởng gần gũi"}
+				</label>
+				<Input
+					id="app-post-analogy-title-input"
+					data-slot="app-post-analogy-title-input"
+					value={editorDraft.analogyTitle}
+					onChange={(e) =>
+						onChangeDraft({
+							...editorDraft,
+							analogyTitle: e.currentTarget.value
+						})
+					}
+				/>
+
+				<p className="block pt-1 text-xs font-semibold text-foreground">
+					{locale === "en" ? "Analogy Explanation" : "Giải thích ví dụ"}
+				</p>
+				<LazyStemMarkdownEditor
+					docId={`app-post-analogy-${editorDraft.basePack.conceptId}`}
+					dataSlot="app-post-analogy-markdown-textarea"
+					variant="composer"
+					deferUntilFocus
+					locale={locale}
+					ariaLabel={t.community.everydayAnalogyLabel}
+					value={editorDraft.analogyMarkdown}
+					onChange={(nextAnalogy) =>
+						onChangeDraft({
+							...editorDraft,
+							analogyMarkdown: nextAnalogy
+						})
+					}
+					fallbackRows={2}
+				/>
+			</div>
+
+			<div className="flex flex-wrap items-center justify-end gap-2">
+				<Button
+					type="button"
+					size="xs"
+					variant="secondary"
+					onClick={onClose}
+				>
+					{locale === "en" ? "Cancel" : "Hủy"}
+				</Button>
+				<Button
+					type="button"
+					size="xs"
+					variant="default"
+					data-slot="app-post-save-btn"
+					onClick={onSave}
+				>
+					{locale === "en" ? "Save Article" : "Lưu bài viết"}
+				</Button>
+			</div>
+		</>
+	)
+}
+
+function AdminApplicationPostEditor({
+	locale,
+	editorDraft,
+	onChangeDraft,
+	onClose,
+	onSave
+}: {
+	readonly locale: AhademyLocale
+	readonly editorDraft: ApplicationPostDraft
+	readonly onChangeDraft: (nextDraft: ApplicationPostDraft) => void
+	readonly onClose: () => void
+	readonly onSave: () => void
+}) {
+	return (
+		<Card data-slot="admin-application-post-editor">
+			<AdminApplicationPostHeader
+				locale={locale}
+				mode={editorDraft.mode}
+				onClose={onClose}
+			/>
+			<CardContent className="space-y-4">
+				<AdminApplicationPostMetadataFields
+					locale={locale}
+					editorDraft={editorDraft}
+					onChangeDraft={onChangeDraft}
+				/>
+				<AdminApplicationPostArticleFields
+					locale={locale}
+					editorDraft={editorDraft}
+					onChangeDraft={onChangeDraft}
+					onClose={onClose}
+					onSave={onSave}
+				/>
+			</CardContent>
+		</Card>
+	)
+}
+
+function ApplicationArticleReactionsBar({
+	locale,
+	conceptId,
+	index,
+	reactionState,
+	onToggleReaction,
+	onOpenConceptLesson
+}: {
+	readonly locale: AhademyLocale
+	readonly conceptId: ConceptId
+	readonly index: number
+	readonly reactionState: ApplicationArticleReactionState
+	readonly onToggleReaction: (
+		conceptId: string,
+		kind: ApplicationReactionKind
+	) => void
+	readonly onOpenConceptLesson: (
+		conceptIndex: number,
+		conceptId?: ConceptId
+	) => void
+}) {
+	const { t } = useI18n()
+
+	return (
+		<div
+			data-slot="application-reactions-bar"
+			className="flex min-w-0 flex-col gap-4 border-t border-border/70 pt-6 sm:flex-row sm:items-end sm:justify-between"
+		>
+			<div className="min-w-0 space-y-2.5">
+				<p className="text-xs font-medium text-muted-foreground">
+					{t.applications.reactionPrompt}
+				</p>
+				<div
+					role="group"
+					aria-label={t.applications.reactionPrompt}
+					className="flex flex-wrap items-center gap-2"
+				>
+					{REACTION_CATALOG.map((reaction) => {
+						const isActive = reactionState.userReacted[reaction.kind]
+						const count = reactionState.counts[reaction.kind]
+						return (
+							<Button
+								key={reaction.kind}
+								type="button"
+								size="sm"
+								data-slot="application-reaction-btn"
+								data-reaction={reaction.kind}
+								aria-pressed={isActive}
+								variant={isActive ? "default" : "secondary"}
+								onClick={() => onToggleReaction(conceptId, reaction.kind)}
+								className="gap-1.5 text-xs tabular-nums"
+							>
+								<ReactionIcon kind={reaction.kind} />
+								<span>
+									{locale === "en" ? reaction.enLabel : reaction.viLabel}
+								</span>
+								{count > 0 ? (
+									<span
+										data-slot="application-reaction-count"
+										className="font-semibold tabular-nums"
+									>
+										{count}
+									</span>
+								) : null}
+							</Button>
+						)
+					})}
+				</div>
+			</div>
+
+			<Button
+				type="button"
+				size="sm"
+				data-slot="application-to-lesson-btn"
+				onClick={() => onOpenConceptLesson(index, conceptId)}
+				className="self-start sm:self-end"
+			>
+				{t.applications.practiceTopicFull}
+			</Button>
+		</div>
+	)
+}
+
+function ApplicationRelatedStoriesSection({
+	locale,
+	relatedEntries,
+	onSelectArticle
+}: {
+	readonly locale: AhademyLocale
+	readonly relatedEntries: ReadonlyArray<ApplicationEntry>
+	readonly onSelectArticle: (conceptId: ConceptId) => void
+}) {
+	const { t } = useI18n()
+
+	return (
+		<section
+			aria-label={t.applications.nextStoryHeading}
+			data-slot="application-next-stories"
+			className="space-y-4 border-t border-border/70 pt-7"
+		>
+			<h2 className="font-serif text-xl font-bold text-foreground">
+				{t.applications.nextStoryHeading}
+			</h2>
+			<div className="grid gap-4 sm:grid-cols-2">
+				{relatedEntries.map(({ pack: relatedPack }) => (
+					<button
+						key={relatedPack.conceptId}
+						type="button"
+						onClick={() => onSelectArticle(relatedPack.conceptId)}
+						className="group space-y-2 rounded border border-border/75 bg-card p-5 text-left transition-colors hover:border-accent-ink/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					>
+						<div className="flex items-center gap-1.5 text-xs font-semibold text-accent-ink">
+							<SubjectIcon subject={relatedPack.subject} size="xs" />
+							<span>{formatSubjectLabel(relatedPack.subject, locale)}</span>
+						</div>
+						<p className="text-sm font-semibold leading-snug text-foreground group-hover:text-accent-ink">
+							{relatedPack.title}
+						</p>
+						<p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+							{relatedPack.realWorldHook.phenomenonQuestion}
+						</p>
+					</button>
+				))}
+			</div>
+		</section>
+	)
+}
+
+function ApplicationFullArticleView({
+	entry,
+	locale,
+	isAdmin,
+	saveStatusBanner,
+	reactionState,
+	relatedEntries,
+	onBackToList,
+	onStartEditPost,
+	onToggleReaction,
+	onOpenConceptLesson,
+	onSelectArticle
+}: {
+	readonly entry: ApplicationEntry
+	readonly locale: AhademyLocale
+	readonly isAdmin: boolean
+	readonly saveStatusBanner: string | undefined
+	readonly reactionState: ApplicationArticleReactionState
+	readonly relatedEntries: ReadonlyArray<ApplicationEntry>
+	readonly onBackToList: () => void
+	readonly onStartEditPost: (pack: ConceptPack) => void
+	readonly onToggleReaction: (
+		conceptId: string,
+		kind: ApplicationReactionKind
+	) => void
+	readonly onOpenConceptLesson: (
+		conceptIndex: number,
+		conceptId?: ConceptId
+	) => void
+	readonly onSelectArticle: (conceptId: ConceptId) => void
+}) {
+	const { t } = useI18n()
+	const { pack, index } = entry
+	const enrichedArticleMarkdown = resolveRealWorldArticleMarkdown(pack, locale)
+	const articleMeta = extractComarkArticleMeta(enrichedArticleMarkdown)
+
+	return (
+		<article
+			data-slot="application-full-page-article"
+			data-concept-id={pack.conceptId}
+			className="min-w-0 space-y-8"
+		>
+			<div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4 text-xs">
+				<div className="flex min-w-0 flex-wrap items-center gap-2">
+					<button
+						type="button"
+						data-slot="back-to-applications-list-btn"
+						onClick={onBackToList}
+						className="font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					>
+						{t.applications.backToList}
+					</button>
+					<span className="text-muted-foreground/70" aria-hidden="true">
+						/
+					</span>
+					<span className="inline-flex items-center gap-1.5 font-medium text-foreground/85">
+						<SubjectIcon subject={pack.subject} size="xs" />
+						<span>{formatSubjectLabel(pack.subject, locale)}</span>
+					</span>
+					<span className="text-muted-foreground/70" aria-hidden="true">
+						·
+					</span>
+					<span className="font-medium text-muted-foreground">
+						{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
+					</span>
+				</div>
+
+				<div className="flex flex-wrap items-center gap-3">
+					<ComarkReadingTimeBadge
+						readingTime={articleMeta.readingTime}
+						locale={locale}
+					/>
+					{isAdmin && (
+						<Button
+							type="button"
+							size="xs"
+							variant="secondary"
+							data-slot="admin-edit-application-post-btn"
+							onClick={() => onStartEditPost(pack)}
+						>
+							{t.applications.editArticleButton}
+						</Button>
+					)}
+				</div>
+			</div>
+
+			{saveStatusBanner !== undefined && (
+				<div
+					data-slot="app-post-save-banner"
+					className="border-l-2 border-accent-ink pl-3.5 py-1 text-xs font-medium text-foreground"
+				>
+					{saveStatusBanner}
+				</div>
+			)}
+
+			<div className="grid min-w-0 gap-12 lg:grid-cols-[minmax(0,42rem)_15rem] lg:justify-between">
+				<div className="min-w-0 max-w-[65ch] space-y-8">
+					<header className="space-y-5 border-b border-border/70 pb-7">
+						<h1 className="font-serif text-3xl font-bold leading-[1.24] tracking-[-0.015em] text-foreground sm:text-[2.4rem] sm:leading-[1.18]">
+							{pack.title}
+						</h1>
+
+						<div className="space-y-3">
+							<p className="text-lg font-medium leading-[1.58] text-foreground/95 [text-wrap:pretty] sm:text-[1.22rem]">
+								{pack.realWorldHook.phenomenonQuestion}
+							</p>
+							<ComarkMarkdownRenderer
+								markdown={pack.realWorldHook.explanationMarkdown}
+								locale={locale}
+								className="min-w-0 max-w-full space-y-3 break-words text-[1.03125rem] leading-[1.82] text-muted-foreground"
+							/>
+						</div>
+					</header>
+
+					<div data-slot="real-world-enriched-article" className="min-w-0">
+						<ComarkMarkdownRenderer
+							markdown={enrichedArticleMarkdown}
+							locale={locale}
+						/>
+					</div>
+
+					<section
+						aria-label={t.applications.everydayAnalogy}
+						className="space-y-2.5 rounded border border-border/70 bg-paper-warm px-6 py-5"
+					>
+						<p className="text-xs font-semibold text-accent-ink">
+							{t.applications.everydayAnalogy}
+						</p>
+						<h3 className="font-serif text-lg font-bold leading-snug text-foreground">
+							{pack.analogyBlock.title}
+						</h3>
+						<ComarkMarkdownRenderer
+							markdown={pack.analogyBlock.bodyMarkdown}
+							locale={locale}
+							className="min-w-0 max-w-full space-y-2.5 break-words text-[0.985rem] leading-[1.78] text-foreground/85"
+						/>
+					</section>
+
+					<ApplicationArticleReactionsBar
+						locale={locale}
+						conceptId={pack.conceptId}
+						index={index}
+						reactionState={reactionState}
+						onToggleReaction={onToggleReaction}
+						onOpenConceptLesson={onOpenConceptLesson}
+					/>
+
+					{relatedEntries.length > 0 ? (
+						<ApplicationRelatedStoriesSection
+							locale={locale}
+							relatedEntries={relatedEntries}
+							onSelectArticle={onSelectArticle}
+						/>
+					) : null}
+				</div>
+
+				<aside className="hidden lg:block">
+					<div className="sticky top-24">
+						<ComarkTableOfContents toc={articleMeta.toc} locale={locale} />
+					</div>
+				</aside>
+			</div>
+		</article>
+	)
+}
+
+function ApplicationsEmptyState({
+	onReset
+}: {
+	readonly onReset: () => void
+}) {
+	const { t } = useI18n()
+
+	return (
+		<div
+			data-slot="applications-empty-state"
+			className="flex flex-col items-start gap-3 rounded bg-paper-warm px-6 py-10 sm:flex-row sm:items-center sm:justify-between"
+		>
+			<div className="max-w-lg space-y-1">
+				<h2 className="font-serif text-xl font-bold text-foreground">
+					{t.applications.emptyTitle}
+				</h2>
+				<p className="text-sm text-muted-foreground">
+					{t.applications.emptyDescription}
+				</p>
+			</div>
+			<Button
+				type="button"
+				size="sm"
+				variant="secondary"
+				data-slot="applications-empty-reset-btn"
+				onClick={onReset}
+			>
+				{t.applications.emptyReset}
+			</Button>
+		</div>
+	)
+}
+
+function FeaturedApplicationCard({
+	entry,
+	locale,
+	isAdmin,
+	onStartEditPost,
+	onSelectArticle,
+	onOpenConceptLesson
+}: {
+	readonly entry: ApplicationEntry
+	readonly locale: AhademyLocale
+	readonly isAdmin: boolean
+	readonly onStartEditPost: (pack: ConceptPack) => void
+	readonly onSelectArticle: (conceptId: ConceptId) => void
+	readonly onOpenConceptLesson: (
+		conceptIndex: number,
+		conceptId?: ConceptId
+	) => void
+}) {
+	const { t } = useI18n()
+	const { pack, index } = entry
+	const enrichedArticleMarkdown = resolveRealWorldArticleMarkdown(pack, locale)
+	const articleMeta = extractComarkArticleMeta(enrichedArticleMarkdown)
+
+	return (
+		<article
+			data-slot="real-world-application-card"
+			data-featured="true"
+			data-concept-id={pack.conceptId}
+			className="space-y-4 rounded border border-border/80 bg-paper-warm p-6 sm:p-8"
+		>
+			<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+				<div className="flex flex-wrap items-center gap-2.5">
+					<span className="font-semibold uppercase tracking-wider text-accent-ink">
+						{t.applications.featuredLabel}
+					</span>
+					<span className="text-muted-foreground" aria-hidden="true">
+						•
+					</span>
+					<span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+						<SubjectIcon subject={pack.subject} size="sm" />
+						<span>{formatSubjectLabel(pack.subject, locale)}</span>
+					</span>
+					<span className="text-muted-foreground" aria-hidden="true">
+						•
+					</span>
+					<span className="text-muted-foreground">
+						{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
+					</span>
+					<ComarkReadingTimeBadge
+						readingTime={articleMeta.readingTime}
+						locale={locale}
+					/>
+				</div>
+
+				{isAdmin && (
+					<Button
+						type="button"
+						size="xs"
+						variant="secondary"
+						data-slot="admin-edit-application-post-btn"
+						onClick={() => onStartEditPost(pack)}
+					>
+						{t.applications.editArticleButton}
+					</Button>
+				)}
+			</div>
+
+			<h2 className="max-w-3xl font-serif text-2xl font-bold leading-snug tracking-tight text-foreground sm:text-3xl">
+				<button
+					type="button"
+					data-slot="application-card-title-btn"
+					onClick={() => onSelectArticle(pack.conceptId)}
+					className="block text-left transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+				>
+					{pack.title}
+				</button>
+			</h2>
+
+			<div
+				role="button"
+				tabIndex={0}
+				data-slot="application-card-summary"
+				onClick={() => onSelectArticle(pack.conceptId)}
+				onKeyDown={(e) => {
+					if (e.key === "Enter" || e.key === " ") {
+						e.preventDefault()
+						onSelectArticle(pack.conceptId)
+					}
+				}}
+				className="max-w-3xl cursor-pointer space-y-2 text-sm leading-relaxed text-foreground/85 sm:text-base"
+			>
+				<p className="font-semibold text-foreground">
+					{pack.realWorldHook.phenomenonQuestion}
+				</p>
+				<div className="line-clamp-2 text-muted-foreground">
+					<ComarkMarkdownRenderer
+						markdown={pack.realWorldHook.explanationMarkdown}
+						locale={locale}
+					/>
+				</div>
+			</div>
+
+			<div className="flex flex-wrap items-center gap-4 pt-2">
+				<Button
+					type="button"
+					size="sm"
+					variant="default"
+					data-slot="open-application-article-btn"
+					onClick={() => onSelectArticle(pack.conceptId)}
+				>
+					{t.applications.readStory}
+				</Button>
+				<button
+					type="button"
+					data-slot="application-to-lesson-btn"
+					onClick={() => onOpenConceptLesson(index, pack.conceptId)}
+					className="inline-flex items-center gap-1 text-xs font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+				>
+					<span>{t.applications.practiceTopic}</span>
+				</button>
+			</div>
+		</article>
+	)
+}
+
+function ApplicationSummaryCard({
+	entry,
+	locale,
+	isAdmin,
+	onStartEditPost,
+	onSelectArticle,
+	onOpenConceptLesson
+}: {
+	readonly entry: ApplicationEntry
+	readonly locale: AhademyLocale
+	readonly isAdmin: boolean
+	readonly onStartEditPost: (pack: ConceptPack) => void
+	readonly onSelectArticle: (conceptId: ConceptId) => void
+	readonly onOpenConceptLesson: (
+		conceptIndex: number,
+		conceptId?: ConceptId
+	) => void
+}) {
+	const { t } = useI18n()
+	const { pack, index } = entry
+	const enrichedArticleMarkdown = resolveRealWorldArticleMarkdown(pack, locale)
+	const articleMeta = extractComarkArticleMeta(enrichedArticleMarkdown)
+
+	return (
+		<article
+			data-slot="real-world-application-card"
+			data-concept-id={pack.conceptId}
+			className="group flex flex-col justify-between gap-4 rounded border border-border/80 bg-card p-6 transition-colors hover:border-accent-ink/70"
+		>
+			<div className="space-y-3">
+				<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+					<div className="flex flex-wrap items-center gap-2">
+						<span className="inline-flex items-center gap-1.5 font-semibold text-accent-ink">
+							<SubjectIcon subject={pack.subject} size="sm" />
+							<span>{formatSubjectLabel(pack.subject, locale)}</span>
+						</span>
+						<span className="text-muted-foreground" aria-hidden="true">
+							·
+						</span>
+						<span className="text-muted-foreground">
+							{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
+						</span>
+						<ComarkReadingTimeBadge
+							readingTime={articleMeta.readingTime}
+							locale={locale}
+						/>
+					</div>
+
+					{isAdmin && (
+						<Button
+							type="button"
+							size="xs"
+							variant="secondary"
+							data-slot="admin-edit-application-post-btn"
+							onClick={() => onStartEditPost(pack)}
+						>
+							{t.applications.editArticleButton}
+						</Button>
+					)}
+				</div>
+
+				<h2 className="font-serif text-xl font-bold leading-snug tracking-tight text-foreground">
+					<button
+						type="button"
+						data-slot="application-card-title-btn"
+						onClick={() => onSelectArticle(pack.conceptId)}
+						className="block text-left transition-colors group-hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					>
+						{pack.title}
+					</button>
+				</h2>
+
+				<div
+					role="button"
+					tabIndex={0}
+					data-slot="application-card-summary"
+					onClick={() => onSelectArticle(pack.conceptId)}
+					onKeyDown={(e) => {
+						if (e.key === "Enter" || e.key === " ") {
+							e.preventDefault()
+							onSelectArticle(pack.conceptId)
+						}
+					}}
+					className="cursor-pointer space-y-1.5 text-sm leading-relaxed text-muted-foreground"
+				>
+					<p className="font-medium text-foreground/90">
+						{pack.realWorldHook.phenomenonQuestion}
+					</p>
+					<p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+						{pack.analogyBlock.title}
+					</p>
+				</div>
+			</div>
+
+			<div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3.5 text-xs">
+				<button
+					type="button"
+					data-slot="open-application-article-btn"
+					onClick={() => onSelectArticle(pack.conceptId)}
+					className="inline-flex items-center gap-1 font-semibold text-foreground transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+				>
+					<span>{t.applications.readStory}</span>
+				</button>
+				<button
+					type="button"
+					data-slot="application-to-lesson-btn"
+					onClick={() => onOpenConceptLesson(index, pack.conceptId)}
+					className="font-medium text-muted-foreground transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+				>
+					{t.applications.practiceTopic}
+				</button>
+			</div>
+		</article>
+	)
+}
+
+function ApplicationsCatalogSection({
+	viewMode,
+	featuredEntry,
+	gridEntries,
+	locale,
+	isAdmin,
+	onStartEditPost,
+	onSelectArticle,
+	onOpenConceptLesson
+}: {
+	readonly viewMode: ApplicationsViewMode
+	readonly featuredEntry: ApplicationEntry | undefined
+	readonly gridEntries: ReadonlyArray<ApplicationEntry>
+	readonly locale: AhademyLocale
+	readonly isAdmin: boolean
+	readonly onStartEditPost: (pack: ConceptPack) => void
+	readonly onSelectArticle: (conceptId: ConceptId) => void
+	readonly onOpenConceptLesson: (
+		conceptIndex: number,
+		conceptId?: ConceptId
+	) => void
+}) {
+	return (
+		<div className="space-y-6">
+			{featuredEntry !== undefined ? (
+				<FeaturedApplicationCard
+					entry={featuredEntry}
+					locale={locale}
+					isAdmin={isAdmin}
+					onStartEditPost={onStartEditPost}
+					onSelectArticle={onSelectArticle}
+					onOpenConceptLesson={onOpenConceptLesson}
+				/>
+			) : null}
+
+			<div
+				data-slot="applications-posts-container"
+				data-view-mode={viewMode}
+				className={
+					viewMode === "grid"
+						? "grid gap-6 md:grid-cols-2"
+						: "flex flex-col gap-4"
+				}
+			>
+				{gridEntries.map((entry) => (
+					<ApplicationSummaryCard
+						key={entry.pack.conceptId}
+						entry={entry}
+						locale={locale}
+						isAdmin={isAdmin}
+						onStartEditPost={onStartEditPost}
+						onSelectArticle={onSelectArticle}
+						onOpenConceptLesson={onOpenConceptLesson}
+					/>
+				))}
+			</div>
+		</div>
+	)
+}
+
+function resolveScopedFetchedPacksById(
+	state: FetchedPacksState,
+	locale: AhademyLocale,
+	isAdmin: boolean
+): Record<string, ConceptPack> {
+	return state.locale === locale && state.isAdmin === isAdmin ? state.byId : {}
+}
+
+function mergeSavedConceptPackState(input: {
+	readonly prev: FetchedPacksState
+	readonly nextPack: ConceptPack
+	readonly locale: AhademyLocale
+	readonly isAdmin: boolean
+}): FetchedPacksState {
+	const baseById = resolveScopedFetchedPacksById(
+		input.prev,
+		input.locale,
+		input.isAdmin
+	)
+	return {
+		locale: input.locale,
+		isAdmin: input.isAdmin,
+		byId: {
+			...baseById,
+			[input.nextPack.conceptId]: input.nextPack
+		}
+	}
+}
+
+function partitionCatalogEntries(input: {
+	readonly activeArticleEntry: ApplicationEntry | undefined
+	readonly viewMode: ApplicationsViewMode
+	readonly selectedSubject: Subject | "all"
+	readonly normalizedSearch: string
+	readonly filteredPacks: ReadonlyArray<ApplicationEntry>
+}): {
+	readonly featuredEntry: ApplicationEntry | undefined
+	readonly gridEntries: ReadonlyArray<ApplicationEntry>
+} {
+	const showFeaturedHero =
+		input.activeArticleEntry === undefined &&
+		input.viewMode === "grid" &&
+		input.selectedSubject === "all" &&
+		input.normalizedSearch.length === 0 &&
+		input.filteredPacks.length >= 2
+
+	return {
+		featuredEntry: showFeaturedHero ? input.filteredPacks[0] : undefined,
+		gridEntries: showFeaturedHero
+			? input.filteredPacks.slice(1)
+			: input.filteredPacks
+	}
+}
+
+function ApplicationsMainBody({
+	activeArticleEntry,
+	filteredPacks,
+	hydratedEntries,
+	viewMode,
+	featuredEntry,
+	gridEntries,
+	locale,
+	isAdmin,
+	saveStatusBanner,
+	reactionsByConceptId,
+	onBackToList,
+	onStartEditPost,
+	onToggleReaction,
+	onOpenConceptLesson,
+	onSelectArticle,
+	onResetFilters
+}: {
+	readonly activeArticleEntry: ApplicationEntry | undefined
+	readonly filteredPacks: ReadonlyArray<ApplicationEntry>
+	readonly hydratedEntries: ReadonlyArray<ApplicationEntry>
+	readonly viewMode: ApplicationsViewMode
+	readonly featuredEntry: ApplicationEntry | undefined
+	readonly gridEntries: ReadonlyArray<ApplicationEntry>
+	readonly locale: AhademyLocale
+	readonly isAdmin: boolean
+	readonly saveStatusBanner: string | undefined
+	readonly reactionsByConceptId: Record<string, ApplicationArticleReactionState>
+	readonly onBackToList: () => void
+	readonly onStartEditPost: (pack: ConceptPack) => void
+	readonly onToggleReaction: (
+		conceptId: string,
+		kind: ApplicationReactionKind
+	) => void
+	readonly onOpenConceptLesson: (
+		conceptIndex: number,
+		conceptId?: ConceptId
+	) => void
+	readonly onSelectArticle: (conceptId: ConceptId) => void
+	readonly onResetFilters: () => void
+}) {
+	if (activeArticleEntry !== undefined) {
+		return (
+			<ApplicationFullArticleView
+				entry={activeArticleEntry}
+				locale={locale}
+				isAdmin={isAdmin}
+				saveStatusBanner={saveStatusBanner}
+				reactionState={
+					reactionsByConceptId[activeArticleEntry.pack.conceptId] ??
+					getDefaultReactionState()
+				}
+				relatedEntries={buildRelatedApplicationEntries(
+					hydratedEntries,
+					activeArticleEntry.pack
+				)}
+				onBackToList={onBackToList}
+				onStartEditPost={onStartEditPost}
+				onToggleReaction={onToggleReaction}
+				onOpenConceptLesson={onOpenConceptLesson}
+				onSelectArticle={onSelectArticle}
+			/>
+		)
+	}
+	if (filteredPacks.length === 0) {
+		return <ApplicationsEmptyState onReset={onResetFilters} />
+	}
+	return (
+		<ApplicationsCatalogSection
+			viewMode={viewMode}
+			featuredEntry={featuredEntry}
+			gridEntries={gridEntries}
+			locale={locale}
+			isAdmin={isAdmin}
+			onStartEditPost={onStartEditPost}
+			onSelectArticle={onSelectArticle}
+			onOpenConceptLesson={onOpenConceptLesson}
+		/>
+	)
+}
+
 export function RealWorldApplicationsView({
 	packs,
 	locale,
@@ -599,16 +2142,14 @@ export function RealWorldApplicationsView({
 		setSelectedArticleConceptIdState(nextArticleId)
 		onNavigateArticle?.(nextArticleId)
 	}
-	const [fetchedPacksState, setFetchedPacksState] = useState<{
-		readonly locale: AhademyLocale
-		readonly isAdmin: boolean
-		readonly byId: Record<string, ConceptPack>
-	}>(() => ({ locale, isAdmin, byId: {} }))
-	const fetchedPacksById =
-		fetchedPacksState.locale === locale &&
-		fetchedPacksState.isAdmin === isAdmin
-			? fetchedPacksState.byId
-			: {}
+	const [fetchedPacksState, setFetchedPacksState] = useState<FetchedPacksState>(
+		() => ({ locale, isAdmin, byId: {} })
+	)
+	const fetchedPacksById = resolveScopedFetchedPacksById(
+		fetchedPacksState,
+		locale,
+		isAdmin
+	)
 	const [storedReactionsAtomValue, setStoredReactionsAtomValue] = useAtom(
 		applicationReactionsAtom
 	)
@@ -619,27 +2160,15 @@ export function RealWorldApplicationsView({
 
 	const [editorDraft, setEditorDraft] = useState<
 		ApplicationPostDraft | undefined
-	>(() => {
-		if (!isAdmin) {
-			return undefined
-		}
-		if (defaultCreatePostOpen) {
-			return makeDraftFromPack(
-				makeBlankApplicationBasePack("physics"),
-				"create",
-				locale
-			)
-		}
-		if (initialEditingConceptId !== undefined) {
-			const found = packs.find(
-				(item) => item.conceptId === initialEditingConceptId
-			)
-			if (found !== undefined) {
-				return makeDraftFromPack(found, "edit", locale)
-			}
-		}
-		return undefined
-	})
+	>(() =>
+		resolveInitialEditorDraft({
+			isAdmin,
+			defaultCreatePostOpen,
+			initialEditingConceptId,
+			packs,
+			locale
+		})
+	)
 	const [saveStatusBanner, setSaveStatusBanner] = useState<string | undefined>(
 		undefined
 	)
@@ -683,158 +2212,59 @@ export function RealWorldApplicationsView({
 			undefined,
 			isAdmin
 		).then((resolved) => {
-			if (cancelled) {
-				return
+			if (!cancelled) {
+				setFetchedPacksState((prev) =>
+					mergeFetchedConceptPackState({
+						prev,
+						resolved,
+						fallbackPack,
+						selectedArticleConceptId,
+						locale,
+						isAdmin
+					})
+				)
 			}
-			setFetchedPacksState((prev) => {
-				const sameScope =
-					prev.locale === locale && prev.isAdmin === isAdmin
-				const baseById = sameScope ? prev.byId : {}
-				if (
-					resolved === undefined ||
-					(!isAdmin &&
-						resolved.status !== undefined &&
-						resolved.status !== "published") ||
-					(fallbackPack !== undefined &&
-						!shouldUseFetchedConceptPack(resolved, fallbackPack, locale, isAdmin))
-				) {
-					if (baseById[selectedArticleConceptId] === undefined && sameScope) {
-						return prev
-					}
-					const nextById = { ...baseById }
-					delete nextById[selectedArticleConceptId]
-					return { locale, isAdmin, byId: nextById }
-				}
-				const existing = baseById[resolved.conceptId]
-				if (existing !== undefined && existing.version > resolved.version) {
-					return sameScope ? prev : { locale, isAdmin, byId: baseById }
-				}
-				return {
-					locale,
-					isAdmin,
-					byId: {
-						...baseById,
-						[resolved.conceptId]: resolved
-					}
-				}
-			})
 		})
 		return () => {
 			cancelled = true
 		}
 	}, [selectedArticleConceptId, locale, isAdmin])
 
-	const getReactionStateForConcept = (
-		conceptId: string
-	): ApplicationArticleReactionState => {
-		return reactionsByConceptId[conceptId] ?? getDefaultReactionState()
-	}
-
 	const handleToggleReaction = (
 		conceptId: string,
 		kind: ApplicationReactionKind
 	) => {
 		setStoredReactionsAtomValue((prevAtomValue) => {
-			const prev = prevAtomValue ?? loadStoredReactionsMap()
-			const current = prev[conceptId] ?? getDefaultReactionState()
-			const wasReacted = current.userReacted[kind]
-			const nextCount = Math.max(
-				0,
-				current.counts[kind] + (wasReacted ? -1 : 1)
+			const nextMap = computeToggledReactionsMap(
+				prevAtomValue ?? loadStoredReactionsMap(),
+				conceptId,
+				kind
 			)
-			const nextEntry: ApplicationArticleReactionState = {
-				counts: {
-					...current.counts,
-					[kind]: nextCount
-				},
-				userReacted: {
-					...current.userReacted,
-					[kind]: !wasReacted
-				}
-			}
-			const nextMap = {
-				...prev,
-				[conceptId]: nextEntry
-			}
 			saveStoredReactionsMap(nextMap)
 			return nextMap
 		})
 	}
 
-	const hydratedEntries = packs
-		.map((pack, index) => {
-			const fetched = fetchedPacksById[pack.conceptId]
-			return {
-				pack: shouldUseFetchedConceptPack(fetched, pack, locale, isAdmin)
-					? fetched
-					: pack,
-				index
-			}
-		})
-		.filter((entry) => isConceptPackVisible(entry.pack, isAdmin))
-
-	const subjectCounts = new Map<Subject, number>()
-	for (const entry of hydratedEntries) {
-		subjectCounts.set(
-			entry.pack.subject,
-			(subjectCounts.get(entry.pack.subject) ?? 0) + 1
-		)
-	}
-
+	const hydratedEntries = resolveHydratedApplicationEntries(
+		packs,
+		fetchedPacksById,
+		locale,
+		isAdmin
+	)
+	const subjectCounts = countApplicationSubjects(hydratedEntries)
 	const normalizedSearch = normalizeConceptSearchToken(searchQuery)
-	const filteredPacks = hydratedEntries.filter((item) => {
-		if (selectedSubject !== "all" && item.pack.subject !== selectedSubject) {
-			return false
-		}
-		if (normalizedSearch.length === 0) {
-			return true
-		}
-		return (
-			normalizeConceptSearchToken(item.pack.title).includes(normalizedSearch) ||
-			normalizeConceptSearchToken(
-				item.pack.realWorldHook.phenomenonQuestion
-			).includes(normalizedSearch) ||
-			normalizeConceptSearchToken(
-				item.pack.realWorldHook.explanationMarkdown
-			).includes(normalizedSearch)
-		)
+	const filteredPacks = filterApplicationEntries(
+		hydratedEntries,
+		selectedSubject,
+		normalizedSearch
+	)
+	const activeArticleEntry = resolveActiveApplicationArticleEntry({
+		selectedArticleConceptId,
+		packs,
+		fetchedPacksById,
+		locale,
+		isAdmin
 	})
-
-	const activeArticleEntry =
-		selectedArticleConceptId !== undefined
-			? (() => {
-					const idx = packs.findIndex(
-						(item) => item.conceptId === selectedArticleConceptId
-					)
-					const fetchedPack = fetchedPacksById[selectedArticleConceptId]
-					const safeStandaloneFetched =
-						fetchedPack !== undefined && isConceptPackVisible(fetchedPack, isAdmin)
-							? fetchedPack
-							: undefined
-					if (idx < 0) {
-						return safeStandaloneFetched !== undefined
-							? { pack: safeStandaloneFetched, index: -1 }
-							: undefined
-					}
-					const basePack = packs[idx]
-					if (basePack === undefined) {
-						return safeStandaloneFetched !== undefined
-							? { pack: safeStandaloneFetched, index: -1 }
-							: undefined
-					}
-					const resolvedPack = shouldUseFetchedConceptPack(
-						safeStandaloneFetched,
-						basePack,
-						locale,
-						isAdmin
-					)
-						? safeStandaloneFetched
-						: basePack
-					return isConceptPackVisible(resolvedPack, isAdmin)
-						? { pack: resolvedPack, index: idx }
-						: undefined
-				})()
-			: undefined
 
 	const handleStartCreatePost = () => {
 		const initialSubject =
@@ -858,67 +2288,22 @@ export function RealWorldApplicationsView({
 		if (!isAdmin || editorDraft === undefined) {
 			return
 		}
-		const trimmedTitle =
-			editorDraft.title.trim() || editorDraft.basePack.title
-		const trimmedGrade =
-			editorDraft.gradeOrTrack.trim() || editorDraft.basePack.gradeOrTrack
-		const nextPack: ConceptPack = {
-			...editorDraft.basePack,
-			version:
-				editorDraft.mode === "edit"
-					? editorDraft.basePack.version + 1
-					: editorDraft.basePack.version,
-			title: trimmedTitle,
-			subject: editorDraft.subject,
-			gradeOrTrack: trimmedGrade,
-			stage: inferEducationStageFromGradeLabel(trimmedGrade),
-			realWorldHook: {
-				phenomenonQuestion:
-					editorDraft.phenomenonQuestion.trim() ||
-					editorDraft.basePack.realWorldHook.phenomenonQuestion,
-				explanationMarkdown:
-					editorDraft.explanationMarkdown.trim() ||
-					editorDraft.basePack.realWorldHook.explanationMarkdown,
-				articleMarkdown: editorDraft.articleMarkdown.trim()
-			},
-			analogyBlock: {
-				title:
-					editorDraft.analogyTitle.trim() ||
-					editorDraft.basePack.analogyBlock.title,
-				bodyMarkdown:
-					editorDraft.analogyMarkdown.trim() ||
-					editorDraft.basePack.analogyBlock.bodyMarkdown
-			}
-		}
-
-		setFetchedPacksState((prev) => ({
-			locale,
-			isAdmin,
-			byId: {
-				...(prev.locale === locale && prev.isAdmin === isAdmin
-					? prev.byId
-					: {}),
-				[nextPack.conceptId]: nextPack
-			}
-		}))
-		onSaveConceptPack?.(nextPack)
-		setSaveStatusBanner(
-			locale === "en"
-				? `Saved article "${nextPack.title}".`
-				: `Đã lưu bài viết "${nextPack.title}".`
+		const nextPack = buildUpdatedConceptPackFromDraft(editorDraft)
+		setFetchedPacksState((prev) =>
+			mergeSavedConceptPackState({ prev, nextPack, locale, isAdmin })
 		)
+		onSaveConceptPack?.(nextPack)
+		setSaveStatusBanner(formatSavedArticleBanner(locale, nextPack.title))
 		setEditorDraft(undefined)
 	}
 
-	const showFeaturedHero =
-		activeArticleEntry === undefined &&
-		viewMode === "grid" &&
-		selectedSubject === "all" &&
-		normalizedSearch.length === 0 &&
-		filteredPacks.length >= 2
-
-	const featuredEntry = showFeaturedHero ? filteredPacks[0] : undefined
-	const gridEntries = showFeaturedHero ? filteredPacks.slice(1) : filteredPacks
+	const { featuredEntry, gridEntries } = partitionCatalogEntries({
+		activeArticleEntry,
+		viewMode,
+		selectedSubject,
+		normalizedSearch,
+		filteredPacks
+	})
 
 	return (
 		<section
@@ -927,924 +2312,56 @@ export function RealWorldApplicationsView({
 			className="min-w-0 w-full space-y-8"
 		>
 			{activeArticleEntry === undefined ? (
-				<header
-					data-slot="applications-index-header"
-					className="space-y-5"
-				>
-					<div className="flex flex-wrap items-end justify-between gap-4">
-						<div className="max-w-2xl space-y-1.5">
-							<h1 className="font-serif text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-								{t.applications.pageTitle}
-							</h1>
-							<p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-								{t.applications.pageSubtitle}
-							</p>
-						</div>
-
-						<div className="ml-auto flex flex-wrap items-center gap-2">
-							{isAdmin && (
-								<Button
-									type="button"
-									size="xs"
-									variant="default"
-									data-slot="admin-add-application-post-btn"
-									onClick={handleStartCreatePost}
-								>
-									{t.applications.newArticleButton}
-								</Button>
-							)}
-
-							<ButtonGroup
-								aria-label={t.applications.viewModeAria}
-								data-slot="applications-view-mode-switcher"
-							>
-								<Button
-									type="button"
-									size="icon"
-									data-slot="view-mode-grid-btn"
-									aria-label={t.applications.viewGridLabel}
-									title={t.applications.viewGridLabel}
-									aria-pressed={viewMode === "grid"}
-									variant={viewMode === "grid" ? "default" : "secondary"}
-									onClick={() => handleSelectViewMode("grid")}
-								>
-									<LayoutGrid
-										className="size-4"
-										data-slot="view-mode-grid-icon"
-										aria-hidden="true"
-									/>
-								</Button>
-								<Button
-									type="button"
-									size="icon"
-									data-slot="view-mode-stack-btn"
-									aria-label={t.applications.viewStackLabel}
-									title={t.applications.viewStackLabel}
-									aria-pressed={viewMode === "stack"}
-									variant={viewMode === "stack" ? "default" : "secondary"}
-									onClick={() => handleSelectViewMode("stack")}
-								>
-									<Rows2
-										className="size-4"
-										data-slot="view-mode-stack-icon"
-										aria-hidden="true"
-									/>
-								</Button>
-							</ButtonGroup>
-						</div>
-					</div>
-
-					<div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:border-b sm:border-border/80">
-						<div className="relative min-w-0 flex-1">
-							<nav
-								aria-label={t.applications.breadcrumbRoot}
-								data-slot="applications-subject-filter"
-								className="flex flex-nowrap items-center gap-x-3.5 overflow-x-auto border-b border-border/80 pr-8 text-sm sm:border-b-0 xl:gap-x-4 xl:pr-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-							>
-								<button
-									type="button"
-									data-slot="applications-subject-tab"
-									data-active={selectedSubject === "all" ? "true" : "false"}
-									aria-current={selectedSubject === "all" ? "true" : undefined}
-									onClick={() => {
-										setSelectedSubject("all")
-										selectArticleConceptId(undefined)
-									}}
-									className={`relative -mb-px inline-flex shrink-0 items-baseline gap-1.5 whitespace-nowrap border-b-2 pt-1 pb-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-										selectedSubject === "all"
-											? "border-accent-ink text-accent-ink"
-											: "border-transparent text-muted-foreground hover:text-foreground"
-									}`}
-								>
-									<span>{t.applications.allSubjects}</span>
-									<span className="text-xs tabular-nums opacity-75">
-										{hydratedEntries.length}
-									</span>
-								</button>
-								{APPLICATION_FILTER_SUBJECTS.map((subj) => {
-									const count = subjectCounts.get(subj) ?? 0
-									const isActive = selectedSubject === subj
-									return (
-										<button
-											key={subj}
-											type="button"
-											data-slot="applications-subject-tab"
-											data-subject={subj}
-											data-active={isActive ? "true" : "false"}
-											aria-current={isActive ? "true" : undefined}
-											onClick={() => {
-												setSelectedSubject(subj)
-												selectArticleConceptId(undefined)
-											}}
-											className={`relative -mb-px inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 pt-1 pb-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-												isActive
-													? "border-accent-ink text-accent-ink"
-													: "border-transparent text-muted-foreground hover:text-foreground"
-											}`}
-										>
-											<SubjectIcon subject={subj} size="xs" />
-											<span>{formatSubjectLabel(subj, locale)}</span>
-											<span className="text-xs tabular-nums opacity-70">
-												{count}
-											</span>
-										</button>
-									)
-								})}
-							</nav>
-							<div
-								aria-hidden="true"
-								data-slot="applications-subject-scroll-fade"
-								className="pointer-events-none absolute inset-y-0 right-0 bottom-px w-10 bg-gradient-to-l from-background via-background/85 to-transparent xl:hidden"
-							/>
-						</div>
-
-						<div className="relative w-full shrink-0 sm:w-52 md:w-56 sm:pb-2">
-							<Search
-								className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground sm:top-[calc(50%-0.25rem)]"
-								aria-hidden="true"
-							/>
-							<Input
-								type="search"
-								data-slot="applications-search-input"
-								value={searchQuery}
-								onChange={(e) => setSearchQuery(e.currentTarget.value)}
-								placeholder={t.applications.searchPlaceholder}
-								className="h-8 pl-8 text-xs"
-							/>
-						</div>
-					</div>
-
-					{saveStatusBanner !== undefined && (
-						<div
-							data-slot="app-post-save-banner"
-							className="border-l-2 border-accent-ink pl-3.5 py-1 text-xs font-medium text-foreground"
-						>
-							{saveStatusBanner}
-						</div>
-					)}
-				</header>
+				<ApplicationsIndexHeader
+					locale={locale}
+					selectedSubject={selectedSubject}
+					hydratedEntriesCount={hydratedEntries.length}
+					subjectCounts={subjectCounts}
+					searchQuery={searchQuery}
+					viewMode={viewMode}
+					isAdmin={isAdmin}
+					saveStatusBanner={saveStatusBanner}
+					onSelectSubject={(subject) => {
+						setSelectedSubject(subject)
+						selectArticleConceptId(undefined)
+					}}
+					onSearchChange={setSearchQuery}
+					onSelectViewMode={handleSelectViewMode}
+					onStartCreatePost={handleStartCreatePost}
+				/>
 			) : null}
 
 			{isAdmin && editorDraft !== undefined && (
-				<Card data-slot="admin-application-post-editor">
-					<CardHeader className="space-y-1">
-						<div className="flex flex-wrap items-center justify-between gap-2">
-							<Badge variant="default">
-								{editorDraft.mode === "create"
-									? t.applications.newArticleButton
-									: t.applications.editArticleButton}
-							</Badge>
-							<Button
-								type="button"
-								size="xs"
-								variant="ghost"
-								data-slot="app-post-cancel-btn"
-								onClick={() => setEditorDraft(undefined)}
-							>
-								{locale === "en" ? "Close" : "Đóng"}
-							</Button>
-						</div>
-						<CardTitle className="text-base">
-							{locale === "en"
-								? "Write Real-World Science Article"
-								: "Soạn bài viết Ứng dụng thực tế"}
-						</CardTitle>
-						<CardDescription className="text-xs">
-							{locale === "en"
-								? "Supports headings (###), bullet lists, math formulas ($...$), and callout notes (> [!TIP])."
-								: "Hỗ trợ tiêu đề (###), danh sách, công thức toán ($...$) và hộp ghi chú (> [!TIP])."}
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="space-y-4">
-						<div className="grid gap-3 md:grid-cols-3">
-							<div className="space-y-1">
-								<label
-									htmlFor="app-post-title-input"
-									className="text-xs font-semibold text-foreground"
-								>
-									{locale === "en" ? "Article Title" : "Tiêu đề bài viết"}
-								</label>
-								<Input
-									id="app-post-title-input"
-									data-slot="app-post-title-input"
-									value={editorDraft.title}
-									onChange={(e) =>
-										setEditorDraft({
-											...editorDraft,
-											title: e.currentTarget.value
-										})
-									}
-								/>
-							</div>
-
-							<div className="space-y-1">
-								<label
-									htmlFor="app-post-subject-select"
-									className="text-xs font-semibold text-foreground"
-								>
-									{locale === "en" ? "Subject" : "Môn học"}
-								</label>
-								<Select.Root
-									value={editorDraft.subject}
-									onValueChange={(nextSubject) => {
-										if (nextSubject !== null) {
-											setEditorDraft({
-												...editorDraft,
-												subject: nextSubject
-											})
-										}
-									}}
-								>
-									<Select.Trigger
-										id="app-post-subject-select"
-										data-slot="app-post-subject-select"
-										aria-label={locale === "en" ? "Subject" : "Môn học"}
-										className="w-full text-xs font-semibold"
-									>
-										<Select.Value>
-											{formatSubjectLabel(editorDraft.subject, locale)}
-										</Select.Value>
-										<Select.Icon />
-									</Select.Trigger>
-									<SelectOptionsPortal
-										options={APPLICATION_FILTER_SUBJECTS.map((subj) => ({
-											value: subj,
-											label: formatSubjectLabel(subj, locale)
-										}))}
-									/>
-								</Select.Root>
-							</div>
-
-							<div className="space-y-1">
-								<label
-									htmlFor="app-post-grade-input"
-									className="text-xs font-semibold text-foreground"
-								>
-									{locale === "en" ? "Grade" : "Khối lớp"}
-								</label>
-								<Input
-									id="app-post-grade-input"
-									data-slot="app-post-grade-input"
-									value={editorDraft.gradeOrTrack}
-									onChange={(e) =>
-										setEditorDraft({
-											...editorDraft,
-											gradeOrTrack: e.currentTarget.value
-										})
-									}
-								/>
-							</div>
-						</div>
-
-						<div className="space-y-2 rounded bg-muted/35 p-3">
-							<label
-								htmlFor="app-post-phenomenon-input"
-								className="text-xs font-semibold text-foreground"
-							>
-								{locale === "en" ? "1. Opening Question" : "1. Câu hỏi mở đầu"}
-							</label>
-							<Input
-								id="app-post-phenomenon-input"
-								data-slot="app-post-phenomenon-input"
-								value={editorDraft.phenomenonQuestion}
-								onChange={(e) =>
-									setEditorDraft({
-										...editorDraft,
-										phenomenonQuestion: e.currentTarget.value
-									})
-								}
-							/>
-
-							<p className="block pt-1 text-xs font-semibold text-foreground">
-								{locale === "en" ? "Short Summary" : "Tóm tắt ngắn"}
-							</p>
-							<LazyStemMarkdownEditor
-								docId={`app-post-explanation-${editorDraft.basePack.conceptId}`}
-								dataSlot="app-post-explanation-textarea"
-								variant="composer"
-								deferUntilFocus
-								locale={locale}
-								ariaLabel={t.applications.newArticleButton}
-								value={editorDraft.explanationMarkdown}
-								onChange={(nextExplanation) =>
-									setEditorDraft({
-										...editorDraft,
-										explanationMarkdown: nextExplanation
-									})
-								}
-								fallbackRows={2}
-							/>
-						</div>
-
-						<div className="grid gap-4 lg:grid-cols-2">
-							<div className="space-y-1.5">
-								<p className="text-xs font-semibold text-foreground">
-									{locale === "en" ? "2. Full Article" : "2. Nội dung chi tiết"}
-								</p>
-								<LazyStemMarkdownEditor
-									docId={`app-post-article-${editorDraft.basePack.conceptId}`}
-									dataSlot="app-post-article-markdown-textarea"
-									variant="document"
-									previewMode="comark"
-									locale={locale}
-									ariaLabel={t.applications.newArticleButton}
-									value={editorDraft.articleMarkdown}
-									onChange={(nextMarkdown) =>
-										setEditorDraft({
-											...editorDraft,
-											articleMarkdown: nextMarkdown
-										})
-									}
-									fallbackRows={8}
-									className="min-h-[14rem]"
-								/>
-							</div>
-
-							<div className="space-y-1.5">
-								<p className="text-xs font-semibold text-foreground">
-									{locale === "en" ? "Live Preview" : "Xem trước bài viết"}
-								</p>
-								<div
-									data-slot="app-post-comark-preview"
-									className="min-h-[11rem] rounded bg-muted/35 p-3 text-xs text-muted-foreground"
-								>
-									<ComarkMarkdownRenderer
-										markdown={editorDraft.articleMarkdown}
-										showReadingTime={true}
-										showToc={true}
-										locale={locale}
-									/>
-								</div>
-							</div>
-						</div>
-
-						<div className="space-y-2 rounded bg-muted/35 p-3">
-							<label
-								htmlFor="app-post-analogy-title-input"
-								className="text-xs font-semibold text-foreground"
-							>
-								{locale === "en"
-									? "3. Everyday Analogy"
-									: "3. Ví dụ liên tưởng gần gũi"}
-							</label>
-							<Input
-								id="app-post-analogy-title-input"
-								data-slot="app-post-analogy-title-input"
-								value={editorDraft.analogyTitle}
-								onChange={(e) =>
-									setEditorDraft({
-										...editorDraft,
-										analogyTitle: e.currentTarget.value
-									})
-								}
-							/>
-
-							<p className="block pt-1 text-xs font-semibold text-foreground">
-								{locale === "en" ? "Analogy Explanation" : "Giải thích ví dụ"}
-							</p>
-							<LazyStemMarkdownEditor
-								docId={`app-post-analogy-${editorDraft.basePack.conceptId}`}
-								dataSlot="app-post-analogy-markdown-textarea"
-								variant="composer"
-								deferUntilFocus
-								locale={locale}
-								ariaLabel={t.community.everydayAnalogyLabel}
-								value={editorDraft.analogyMarkdown}
-								onChange={(nextAnalogy) =>
-									setEditorDraft({
-										...editorDraft,
-										analogyMarkdown: nextAnalogy
-									})
-								}
-								fallbackRows={2}
-							/>
-						</div>
-
-						<div className="flex flex-wrap items-center justify-end gap-2">
-							<Button
-								type="button"
-								size="xs"
-								variant="secondary"
-								onClick={() => setEditorDraft(undefined)}
-							>
-								{locale === "en" ? "Cancel" : "Hủy"}
-							</Button>
-							<Button
-								type="button"
-								size="xs"
-								variant="default"
-								data-slot="app-post-save-btn"
-								onClick={handleSavePostDraft}
-							>
-								{locale === "en" ? "Save Article" : "Lưu bài viết"}
-							</Button>
-						</div>
-					</CardContent>
-				</Card>
+				<AdminApplicationPostEditor
+					locale={locale}
+					editorDraft={editorDraft}
+					onChangeDraft={setEditorDraft}
+					onClose={() => setEditorDraft(undefined)}
+					onSave={handleSavePostDraft}
+				/>
 			)}
 
-			{activeArticleEntry !== undefined ? (
-				(() => {
-					const { pack, index } = activeArticleEntry
-					const enrichedArticleMarkdown = resolveRealWorldArticleMarkdown(
-						pack,
-						locale
-					)
-					const articleMeta = extractComarkArticleMeta(enrichedArticleMarkdown)
-					const reactionState = getReactionStateForConcept(pack.conceptId)
-					const relatedEntries = hydratedEntries
-						.filter((item) => item.pack.conceptId !== pack.conceptId)
-						.sort((a, b) => {
-							const sameA = a.pack.subject === pack.subject ? 1 : 0
-							const sameB = b.pack.subject === pack.subject ? 1 : 0
-							return sameB - sameA
-						})
-						.slice(0, 2)
-
-					return (
-						<article
-							data-slot="application-full-page-article"
-							data-concept-id={pack.conceptId}
-							className="min-w-0 space-y-8"
-						>
-							<div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4 text-xs">
-								<div className="flex min-w-0 flex-wrap items-center gap-2">
-									<button
-										type="button"
-										data-slot="back-to-applications-list-btn"
-										onClick={() => selectArticleConceptId(undefined)}
-										className="font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-									>
-										{t.applications.backToList}
-									</button>
-									<span className="text-muted-foreground/70" aria-hidden="true">
-										/
-									</span>
-									<span className="inline-flex items-center gap-1.5 font-medium text-foreground/85">
-										<SubjectIcon subject={pack.subject} size="xs" />
-										<span>{formatSubjectLabel(pack.subject, locale)}</span>
-									</span>
-									<span className="text-muted-foreground/70" aria-hidden="true">
-										·
-									</span>
-									<span className="font-medium text-muted-foreground">
-										{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
-									</span>
-								</div>
-
-								<div className="flex flex-wrap items-center gap-3">
-									<ComarkReadingTimeBadge
-										readingTime={articleMeta.readingTime}
-										locale={locale}
-									/>
-									{isAdmin && (
-										<Button
-											type="button"
-											size="xs"
-											variant="secondary"
-											data-slot="admin-edit-application-post-btn"
-											onClick={() => handleStartEditPost(pack)}
-										>
-											{t.applications.editArticleButton}
-										</Button>
-									)}
-								</div>
-							</div>
-
-							{saveStatusBanner !== undefined && (
-								<div
-									data-slot="app-post-save-banner"
-									className="border-l-2 border-accent-ink pl-3.5 py-1 text-xs font-medium text-foreground"
-								>
-									{saveStatusBanner}
-								</div>
-							)}
-
-							<div className="grid min-w-0 gap-12 lg:grid-cols-[minmax(0,42rem)_15rem] lg:justify-between">
-								<div className="min-w-0 max-w-[65ch] space-y-8">
-									<header className="space-y-5 border-b border-border/70 pb-7">
-										<h1 className="font-serif text-3xl font-bold leading-[1.24] tracking-[-0.015em] text-foreground sm:text-[2.4rem] sm:leading-[1.18]">
-											{pack.title}
-										</h1>
-
-										<div className="space-y-3">
-											<p className="text-lg font-medium leading-[1.58] text-foreground/95 [text-wrap:pretty] sm:text-[1.22rem]">
-												{pack.realWorldHook.phenomenonQuestion}
-											</p>
-											<ComarkMarkdownRenderer
-												markdown={pack.realWorldHook.explanationMarkdown}
-												locale={locale}
-												className="min-w-0 max-w-full space-y-3 break-words text-[1.03125rem] leading-[1.82] text-muted-foreground"
-											/>
-										</div>
-									</header>
-
-									<div
-										data-slot="real-world-enriched-article"
-										className="min-w-0"
-									>
-										<ComarkMarkdownRenderer
-											markdown={enrichedArticleMarkdown}
-											locale={locale}
-										/>
-									</div>
-
-									<section
-										aria-label={t.applications.everydayAnalogy}
-										className="space-y-2.5 rounded border border-border/70 bg-paper-warm px-6 py-5"
-									>
-										<p className="text-xs font-semibold text-accent-ink">
-											{t.applications.everydayAnalogy}
-										</p>
-										<h3 className="font-serif text-lg font-bold leading-snug text-foreground">
-											{pack.analogyBlock.title}
-										</h3>
-										<ComarkMarkdownRenderer
-											markdown={pack.analogyBlock.bodyMarkdown}
-											locale={locale}
-											className="min-w-0 max-w-full space-y-2.5 break-words text-[0.985rem] leading-[1.78] text-foreground/85"
-										/>
-									</section>
-
-									<div
-										data-slot="application-reactions-bar"
-										className="flex min-w-0 flex-col gap-4 border-t border-border/70 pt-6 sm:flex-row sm:items-end sm:justify-between"
-									>
-										<div className="min-w-0 space-y-2.5">
-											<p className="text-xs font-medium text-muted-foreground">
-												{t.applications.reactionPrompt}
-											</p>
-											<div
-												role="group"
-												aria-label={t.applications.reactionPrompt}
-												className="flex flex-wrap items-center gap-2"
-											>
-												{REACTION_CATALOG.map((reaction) => {
-													const isActive =
-														reactionState.userReacted[reaction.kind]
-													const count = reactionState.counts[reaction.kind]
-													return (
-														<Button
-															key={reaction.kind}
-															type="button"
-															size="sm"
-															data-slot="application-reaction-btn"
-															data-reaction={reaction.kind}
-															aria-pressed={isActive}
-															variant={isActive ? "default" : "secondary"}
-															onClick={() =>
-																handleToggleReaction(
-																	pack.conceptId,
-																	reaction.kind
-																)
-															}
-															className="gap-1.5 text-xs tabular-nums"
-														>
-															<ReactionIcon kind={reaction.kind} />
-															<span>
-																{locale === "en"
-																	? reaction.enLabel
-																	: reaction.viLabel}
-															</span>
-															{count > 0 ? (
-																<span
-																	data-slot="application-reaction-count"
-																	className="font-semibold tabular-nums"
-																>
-																	{count}
-																</span>
-															) : null}
-														</Button>
-													)
-												})}
-											</div>
-										</div>
-
-										<Button
-											type="button"
-											size="sm"
-											data-slot="application-to-lesson-btn"
-											onClick={() => onOpenConceptLesson(index, pack.conceptId)}
-											className="self-start sm:self-end"
-										>
-											{t.applications.practiceTopicFull}
-										</Button>
-									</div>
-
-									{relatedEntries.length > 0 ? (
-										<section
-											aria-label={t.applications.nextStoryHeading}
-											data-slot="application-next-stories"
-											className="space-y-4 border-t border-border/70 pt-7"
-										>
-											<h2 className="font-serif text-xl font-bold text-foreground">
-												{t.applications.nextStoryHeading}
-											</h2>
-											<div className="grid gap-4 sm:grid-cols-2">
-												{relatedEntries.map(({ pack: relatedPack }) => (
-													<button
-														key={relatedPack.conceptId}
-														type="button"
-														onClick={() =>
-															selectArticleConceptId(relatedPack.conceptId)
-														}
-														className="group space-y-2 rounded border border-border/75 bg-card p-5 text-left transition-colors hover:border-accent-ink/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-													>
-														<div className="flex items-center gap-1.5 text-xs font-semibold text-accent-ink">
-															<SubjectIcon subject={relatedPack.subject} size="xs" />
-															<span>
-																{formatSubjectLabel(relatedPack.subject, locale)}
-															</span>
-														</div>
-														<p className="text-sm font-semibold leading-snug text-foreground group-hover:text-accent-ink">
-															{relatedPack.title}
-														</p>
-														<p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-															{relatedPack.realWorldHook.phenomenonQuestion}
-														</p>
-													</button>
-												))}
-											</div>
-										</section>
-									) : null}
-								</div>
-
-								<aside className="hidden lg:block">
-									<div className="sticky top-24">
-										<ComarkTableOfContents
-											toc={articleMeta.toc}
-											locale={locale}
-										/>
-									</div>
-								</aside>
-							</div>
-						</article>
-					)
-				})()
-			) : filteredPacks.length === 0 ? (
-				<div
-					data-slot="applications-empty-state"
-					className="flex flex-col items-start gap-3 rounded bg-paper-warm px-6 py-10 sm:flex-row sm:items-center sm:justify-between"
-				>
-					<div className="max-w-lg space-y-1">
-						<h2 className="font-serif text-xl font-bold text-foreground">
-							{t.applications.emptyTitle}
-						</h2>
-						<p className="text-sm text-muted-foreground">
-							{t.applications.emptyDescription}
-						</p>
-					</div>
-					<Button
-						type="button"
-						size="sm"
-						variant="secondary"
-						data-slot="applications-empty-reset-btn"
-						onClick={() => {
-							setSelectedSubject("all")
-							setSearchQuery("")
-						}}
-					>
-						{t.applications.emptyReset}
-					</Button>
-				</div>
-			) : (
-				<div className="space-y-6">
-					{featuredEntry !== undefined
-						? (() => {
-								const { pack, index } = featuredEntry
-								const enrichedArticleMarkdown = resolveRealWorldArticleMarkdown(
-									pack,
-									locale
-								)
-								const articleMeta = extractComarkArticleMeta(
-									enrichedArticleMarkdown
-								)
-								return (
-									<article
-										data-slot="real-world-application-card"
-										data-featured="true"
-										data-concept-id={pack.conceptId}
-										className="space-y-4 rounded border border-border/80 bg-paper-warm p-6 sm:p-8"
-									>
-										<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-											<div className="flex flex-wrap items-center gap-2.5">
-												<span className="font-semibold uppercase tracking-wider text-accent-ink">
-													{t.applications.featuredLabel}
-												</span>
-												<span
-													className="text-muted-foreground"
-													aria-hidden="true"
-												>
-													•
-												</span>
-												<span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-													<SubjectIcon subject={pack.subject} size="sm" />
-													<span>{formatSubjectLabel(pack.subject, locale)}</span>
-												</span>
-												<span
-													className="text-muted-foreground"
-													aria-hidden="true"
-												>
-													•
-												</span>
-												<span className="text-muted-foreground">
-													{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
-												</span>
-												<ComarkReadingTimeBadge
-													readingTime={articleMeta.readingTime}
-													locale={locale}
-												/>
-											</div>
-
-											{isAdmin && (
-												<Button
-													type="button"
-													size="xs"
-													variant="secondary"
-													data-slot="admin-edit-application-post-btn"
-													onClick={() => handleStartEditPost(pack)}
-												>
-													{t.applications.editArticleButton}
-												</Button>
-											)}
-										</div>
-
-										<h2 className="max-w-3xl font-serif text-2xl font-bold leading-snug tracking-tight text-foreground sm:text-3xl">
-											<button
-												type="button"
-												data-slot="application-card-title-btn"
-												onClick={() => selectArticleConceptId(pack.conceptId)}
-												className="block text-left transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-											>
-												{pack.title}
-											</button>
-										</h2>
-
-										<div
-											role="button"
-											tabIndex={0}
-											data-slot="application-card-summary"
-											onClick={() => selectArticleConceptId(pack.conceptId)}
-											onKeyDown={(e) => {
-												if (e.key === "Enter" || e.key === " ") {
-													e.preventDefault()
-													selectArticleConceptId(pack.conceptId)
-												}
-											}}
-											className="max-w-3xl cursor-pointer space-y-2 text-sm leading-relaxed text-foreground/85 sm:text-base"
-										>
-											<p className="font-semibold text-foreground">
-												{pack.realWorldHook.phenomenonQuestion}
-											</p>
-											<div className="line-clamp-2 text-muted-foreground">
-												<ComarkMarkdownRenderer
-													markdown={pack.realWorldHook.explanationMarkdown}
-													locale={locale}
-												/>
-											</div>
-										</div>
-
-										<div className="flex flex-wrap items-center gap-4 pt-2">
-											<Button
-												type="button"
-												size="sm"
-												variant="default"
-												data-slot="open-application-article-btn"
-												onClick={() => selectArticleConceptId(pack.conceptId)}
-											>
-												{t.applications.readStory}
-											</Button>
-											<button
-												type="button"
-												data-slot="application-to-lesson-btn"
-												onClick={() => onOpenConceptLesson(index, pack.conceptId)}
-												className="inline-flex items-center gap-1 text-xs font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-											>
-												<span>{t.applications.practiceTopic}</span>
-											</button>
-										</div>
-									</article>
-								)
-							})()
-						: null}
-
-					<div
-						data-slot="applications-posts-container"
-						data-view-mode={viewMode}
-						className={
-							viewMode === "grid"
-								? "grid gap-6 md:grid-cols-2"
-								: "flex flex-col gap-4"
-						}
-					>
-						{gridEntries.map(({ pack, index }) => {
-							const enrichedArticleMarkdown = resolveRealWorldArticleMarkdown(
-								pack,
-								locale
-							)
-							const articleMeta = extractComarkArticleMeta(
-								enrichedArticleMarkdown
-							)
-
-							return (
-								<article
-									key={pack.conceptId}
-									data-slot="real-world-application-card"
-									data-concept-id={pack.conceptId}
-									className="group flex flex-col justify-between gap-4 rounded border border-border/80 bg-card p-6 transition-colors hover:border-accent-ink/70"
-								>
-									<div className="space-y-3">
-										<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-											<div className="flex flex-wrap items-center gap-2">
-												<span className="inline-flex items-center gap-1.5 font-semibold text-accent-ink">
-													<SubjectIcon subject={pack.subject} size="sm" />
-													<span>{formatSubjectLabel(pack.subject, locale)}</span>
-												</span>
-												<span
-													className="text-muted-foreground"
-													aria-hidden="true"
-												>
-													·
-												</span>
-												<span className="text-muted-foreground">
-													{formatGradeOrTrackLabel(pack.gradeOrTrack, locale)}
-												</span>
-												<ComarkReadingTimeBadge
-													readingTime={articleMeta.readingTime}
-													locale={locale}
-												/>
-											</div>
-
-											{isAdmin && (
-												<Button
-													type="button"
-													size="xs"
-													variant="secondary"
-													data-slot="admin-edit-application-post-btn"
-													onClick={() => handleStartEditPost(pack)}
-												>
-													{t.applications.editArticleButton}
-												</Button>
-											)}
-										</div>
-
-										<h2 className="font-serif text-xl font-bold leading-snug tracking-tight text-foreground">
-											<button
-												type="button"
-												data-slot="application-card-title-btn"
-												onClick={() => selectArticleConceptId(pack.conceptId)}
-												className="block text-left transition-colors group-hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-											>
-												{pack.title}
-											</button>
-										</h2>
-
-										<div
-											role="button"
-											tabIndex={0}
-											data-slot="application-card-summary"
-											onClick={() => selectArticleConceptId(pack.conceptId)}
-											onKeyDown={(e) => {
-												if (e.key === "Enter" || e.key === " ") {
-													e.preventDefault()
-													selectArticleConceptId(pack.conceptId)
-												}
-											}}
-											className="cursor-pointer space-y-1.5 text-sm leading-relaxed text-muted-foreground"
-										>
-											<p className="font-medium text-foreground/90">
-												{pack.realWorldHook.phenomenonQuestion}
-											</p>
-											<p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-												{pack.analogyBlock.title}
-											</p>
-										</div>
-									</div>
-
-									<div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3.5 text-xs">
-										<button
-											type="button"
-											data-slot="open-application-article-btn"
-											onClick={() => selectArticleConceptId(pack.conceptId)}
-											className="inline-flex items-center gap-1 font-semibold text-foreground transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-										>
-											<span>{t.applications.readStory}</span>
-										</button>
-										<button
-											type="button"
-											data-slot="application-to-lesson-btn"
-											onClick={() => onOpenConceptLesson(index, pack.conceptId)}
-											className="font-medium text-muted-foreground transition-colors hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-										>
-											{t.applications.practiceTopic}
-										</button>
-									</div>
-								</article>
-							)
-						})}
-					</div>
-				</div>
-			)}
+			<ApplicationsMainBody
+				activeArticleEntry={activeArticleEntry}
+				filteredPacks={filteredPacks}
+				hydratedEntries={hydratedEntries}
+				viewMode={viewMode}
+				featuredEntry={featuredEntry}
+				gridEntries={gridEntries}
+				locale={locale}
+				isAdmin={isAdmin}
+				saveStatusBanner={saveStatusBanner}
+				reactionsByConceptId={reactionsByConceptId}
+				onBackToList={() => selectArticleConceptId(undefined)}
+				onStartEditPost={handleStartEditPost}
+				onToggleReaction={handleToggleReaction}
+				onOpenConceptLesson={onOpenConceptLesson}
+				onSelectArticle={selectArticleConceptId}
+				onResetFilters={() => {
+					setSelectedSubject("all")
+					setSearchQuery("")
+				}}
+			/>
 		</section>
 	)
 }
