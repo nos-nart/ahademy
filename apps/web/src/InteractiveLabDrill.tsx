@@ -797,7 +797,7 @@ function InteractiveLabDrillBody({
 										const optionIdx = idx as 0 | 1 | 2
 										return (
 											<Button
-												key={`${idx}-${optText}`}
+												key={optText}
 												type="button"
 												size="xs"
 												variant="secondary"

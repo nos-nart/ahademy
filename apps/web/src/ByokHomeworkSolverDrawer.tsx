@@ -134,6 +134,7 @@ import {
 	useCallback,
 	useEffect,
 	useId,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -634,6 +635,11 @@ function ByokImportPickerModal({
 	onImportBatch,
 	onCancel
 }: ByokImportPickerModalProps) {
+	const selectedCandidateIdSet = useMemo(
+		() => new Set(selectedCandidateIds),
+		[selectedCandidateIds]
+	)
+
 	return (
 		<div
 			data-slot="byok-import-picker"
@@ -657,7 +663,7 @@ function ByokImportPickerModal({
 						onClick={() =>
 							onImportBatch(
 								importCandidates.filter((cand) =>
-									selectedCandidateIds.includes(cand.candidateId)
+									selectedCandidateIdSet.has(cand.candidateId)
 								)
 							)
 						}
@@ -690,7 +696,7 @@ function ByokImportPickerModal({
 
 			<div className="max-h-56 space-y-2 overflow-y-auto pr-1">
 				{filteredCandidates.map((cand) => {
-					const isChecked = selectedCandidateIds.includes(cand.candidateId)
+					const isChecked = selectedCandidateIdSet.has(cand.candidateId)
 					return (
 						<div
 							key={cand.candidateId}
@@ -3153,9 +3159,11 @@ export function ByokHomeworkSolverDrawer({
 	const followUpTurnSeqRef = useRef(0)
 	const draftSeqRef = useRef(1)
 	const questionQueueRef = useRef(questionQueue)
-	questionQueueRef.current = questionQueue
 	const activeQueueItemIdRef = useRef(activeQueueItemId)
-	activeQueueItemIdRef.current = activeQueueItemId
+	useLayoutEffect(() => {
+		questionQueueRef.current = questionQueue
+		activeQueueItemIdRef.current = activeQueueItemId
+	}, [activeQueueItemId, questionQueue])
 	const isDesktopViewport = useSyncExternalStore(
 		subscribeDesktopViewport,
 		getDesktopViewportSnapshot,
@@ -3216,78 +3224,88 @@ export function ByokHomeworkSolverDrawer({
 	const prevIsConfigReadyRef = useRef(isConfigReady)
 	const hydrationPendingRenderRef = useRef(false)
 
-	flushPersistStoreRef.current = () => {
-		if (!hasPendingFlushRef.current) {
-			return
-		}
-		hasPendingFlushRef.current = false
-		const stickyRecord: Record<string, ByokModelSelection> = {}
-		for (const [k, v] of Object.entries(stickyModelSelectionByProvider)) {
-			if (v !== undefined) {
-				stickyRecord[k] = v
+	useLayoutEffect(() => {
+		flushPersistStoreRef.current = () => {
+			if (!hasPendingFlushRef.current) {
+				return
 			}
-		}
-		const persistedThreads = questionQueue
-			.map((qItem) => ({
-				...qItem,
-				followUpMessages: sanitizePersistedFollowUpMessages(
-					qItem.followUpMessages
-				)
-			}))
-			.filter((qItem) => isPersistedTutorThread(qItem))
-		const persistedActiveId =
-			activeQueueItemId !== null &&
-			persistedThreads.some((qItem) => qItem.queueItemId === activeQueueItemId)
-				? activeQueueItemId
-				: ""
-		const encoded = encodePersistedTutorThreadStore({
-			threads: persistedThreads.map((qItem) => {
-				const modelMap: Record<string, ByokModelSelection> = {}
-				if (qItem.modelSelectionByProvider !== undefined) {
-					for (const [k, v] of Object.entries(qItem.modelSelectionByProvider)) {
-						if (v !== undefined) {
-							modelMap[k] = v
+			hasPendingFlushRef.current = false
+			const stickyRecord: Record<string, ByokModelSelection> = {}
+			for (const [k, v] of Object.entries(stickyModelSelectionByProvider)) {
+				if (v !== undefined) {
+					stickyRecord[k] = v
+				}
+			}
+			const persistedThreads = questionQueue
+				.map((qItem) => ({
+					...qItem,
+					followUpMessages: sanitizePersistedFollowUpMessages(
+						qItem.followUpMessages
+					)
+				}))
+				.filter((qItem) => isPersistedTutorThread(qItem))
+			const persistedActiveId =
+				activeQueueItemId !== null &&
+				persistedThreads.some((qItem) => qItem.queueItemId === activeQueueItemId)
+					? activeQueueItemId
+					: ""
+			const encoded = encodePersistedTutorThreadStore({
+				threads: persistedThreads.map((qItem) => {
+					const modelMap: Record<string, ByokModelSelection> = {}
+					if (qItem.modelSelectionByProvider !== undefined) {
+						for (const [k, v] of Object.entries(
+							qItem.modelSelectionByProvider
+						)) {
+							if (v !== undefined) {
+								modelMap[k] = v
+							}
 						}
 					}
-				}
-				return {
-					queueItemId: qItem.queueItemId,
-					threadId: qItem.threadId,
-					subject: qItem.subject,
-					...(qItem.conceptId !== undefined
-						? { conceptId: qItem.conceptId }
-						: {}),
-					label: qItem.label,
-					sectionLabel: qItem.sectionLabel,
-					studentQuestion: qItem.studentQuestion,
-					studentAttemptMarkdown: qItem.studentAttemptMarkdown,
-					followUpDraft: qItem.followUpDraft,
-					...(qItem.examQuestion !== undefined
-						? { examQuestion: qItem.examQuestion }
-						: {}),
-					...(qItem.referenceSolutionMarkdown !== undefined
-						? { referenceSolutionMarkdown: qItem.referenceSolutionMarkdown }
-						: {}),
-					attachments: [...qItem.attachments],
-					breakdown: qItem.breakdown,
-					unlockedHintCount: qItem.unlockedHintCount,
-					isSolutionRevealed: qItem.isSolutionRevealed,
-					followUpMessages: [...qItem.followUpMessages],
-					modelSelectionByProvider: modelMap,
-					...(qItem.activeProvider !== undefined
-						? { activeProvider: qItem.activeProvider }
-						: {}),
-					...(qItem.modelSelectionExplicit !== undefined
-						? { modelSelectionExplicit: qItem.modelSelectionExplicit }
-						: {})
-				}
-			}),
-			activeQueueItemId: persistedActiveId,
-			stickyModelSelectionByProvider: stickyRecord,
-			stickyActiveProvider: provider
-		})
-		sendConfig(ProviderConfigEvents.SetTutorThreadStore({ encoded }))
-	}
+					return {
+						queueItemId: qItem.queueItemId,
+						threadId: qItem.threadId,
+						subject: qItem.subject,
+						...(qItem.conceptId !== undefined
+							? { conceptId: qItem.conceptId }
+							: {}),
+						label: qItem.label,
+						sectionLabel: qItem.sectionLabel,
+						studentQuestion: qItem.studentQuestion,
+						studentAttemptMarkdown: qItem.studentAttemptMarkdown,
+						followUpDraft: qItem.followUpDraft,
+						...(qItem.examQuestion !== undefined
+							? { examQuestion: qItem.examQuestion }
+							: {}),
+						...(qItem.referenceSolutionMarkdown !== undefined
+							? { referenceSolutionMarkdown: qItem.referenceSolutionMarkdown }
+							: {}),
+						attachments: [...qItem.attachments],
+						breakdown: qItem.breakdown,
+						unlockedHintCount: qItem.unlockedHintCount,
+						isSolutionRevealed: qItem.isSolutionRevealed,
+						followUpMessages: [...qItem.followUpMessages],
+						modelSelectionByProvider: modelMap,
+						...(qItem.activeProvider !== undefined
+							? { activeProvider: qItem.activeProvider }
+							: {}),
+						...(qItem.modelSelectionExplicit !== undefined
+							? { modelSelectionExplicit: qItem.modelSelectionExplicit }
+							: {})
+					}
+				}),
+				activeQueueItemId: persistedActiveId,
+				stickyModelSelectionByProvider: stickyRecord,
+				stickyActiveProvider: provider
+			})
+			sendConfig(ProviderConfigEvents.SetTutorThreadStore({ encoded }))
+		}
+	}, [
+		activeQueueItemId,
+		provider,
+		questionQueue,
+		sendConfig,
+		stickyModelSelectionByProvider
+	])
 
 	useEffect(() => {
 		if (!isConfigReady || hasHydratedStoreRef.current) {
@@ -3395,6 +3413,7 @@ export function ByokHomeworkSolverDrawer({
 		initialProvider,
 		initialQueueItemId,
 		initialQuestion,
+		initialStudentAttempt,
 		initialThreadConceptId,
 		initialThreadSubject,
 		isConfigReady,
@@ -5830,9 +5849,9 @@ export function ByokHomeworkSolverDrawer({
 
 			<div className="space-y-1.5">
 				<div className="flex flex-wrap items-center justify-between gap-2">
-					<label className="text-xs font-medium">
+					<span className="text-xs font-medium">
 						{t.byok.questionLabel} ({activeItem.label})
-					</label>
+					</span>
 					<div className="flex flex-wrap items-center gap-1.5">
 						<Button
 							type="button"
@@ -5878,9 +5897,9 @@ export function ByokHomeworkSolverDrawer({
 			</div>
 
 			<div className="space-y-1">
-				<label className="text-xs font-medium text-muted-foreground">
+				<span className="text-xs font-medium text-muted-foreground">
 					{t.byok.attemptLabel}
-				</label>
+				</span>
 				<LazyStemMarkdownEditor
 					docId={`byok-attempt-${activeItem.queueItemId}`}
 					dataSlot="byok-student-attempt-input"
@@ -6090,9 +6109,9 @@ export function ByokHomeworkSolverDrawer({
 								)}
 							</div>
 							<div className="space-y-2">
-								{visibleSocraticHints.map((hint, idx) => (
+								{visibleSocraticHints.map((hint) => (
 									<div
-										key={`${hint.stage}-${idx}`}
+										key={`${hint.stage}-${hint.title}`}
 										className="space-y-1 rounded bg-background/90 p-3 text-xs"
 									>
 										<div className="flex items-center justify-between gap-2">
