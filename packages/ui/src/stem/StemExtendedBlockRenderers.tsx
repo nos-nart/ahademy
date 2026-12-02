@@ -122,7 +122,7 @@ export function VariationTableCard({
 								<td
 									key={`vt-x-${idx}`}
 									colSpan={xSpan > 1 ? xSpan : undefined}
-									className="px-2 py-2 font-medium"
+									className="p-2 font-medium"
 								>
 									{renderLatex(xVal, `vt-xv-${idx}`)}
 								</td>

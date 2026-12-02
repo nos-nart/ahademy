@@ -1,0 +1,25 @@
+{
+	"ignore": {
+		"files": [
+			"test/**",
+			"**/test/**",
+			"**/*.test.ts",
+			"**/*.test.tsx"
+		],
+		"overrides": [
+			{
+				"files": [
+					"src/stem/StemMarkdownEditor.tsx",
+					"src/stem/stem-editor-theme.ts",
+					"src/stem/stem-live-preview.ts",
+					"packages/ui/src/stem/StemMarkdownEditor.tsx",
+					"packages/ui/src/stem/stem-editor-theme.ts",
+					"packages/ui/src/stem/stem-live-preview.ts"
+				],
+				"rules": [
+					"react-doctor/prefer-dynamic-import"
+				]
+			}
+		]
+	}
+}

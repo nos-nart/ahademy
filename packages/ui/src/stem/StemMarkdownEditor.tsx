@@ -893,16 +893,6 @@ export function StemMarkdownEditor({
 	const autocompleteStateRef = useRef<AutocompletePopupState | null>(null)
 	const pendingInputGuardRef = useRef<PendingInputGuard | null>(null)
 
-	onChangeRef.current = onChange
-	onBlurRef.current = onBlur
-	onSubmitRef.current = onSubmit
-	onMentionSelectRef.current = onMentionSelect
-	mentionItemsRef.current = mentionItems
-	enableSlashBlocksRef.current = resolvedEnableSlashBlocks
-	submitOnEnterRef.current = resolvedSubmitOnEnter
-	variantRef.current = variant
-	autocompleteStateRef.current = autocomplete
-
 	const openContextMenuAtCursor = (
 		view: EditorView,
 		explicitPosition?: EditorOverlayPosition
@@ -924,7 +914,6 @@ export function StemMarkdownEditor({
 	}
 
 	const openContextMenuRef = useRef(openContextMenuAtCursor)
-	openContextMenuRef.current = openContextMenuAtCursor
 
 	const armInputGuard = (kind: PendingInputGuardKind) => {
 		pendingInputGuardRef.current = {
@@ -1157,74 +1146,86 @@ export function StemMarkdownEditor({
 		dismiss: () => {}
 	})
 
-	autocompleteKeyControllerRef.current = {
-		isOpen: () => autocompleteStateRef.current !== null,
-		isMentionOpen: () =>
-			autocompleteStateRef.current?.match.kind === "mention",
-		move: (delta) => {
-			setAutocomplete((prev) => {
-				if (prev === null) {
-					return prev
-				}
-				const count =
-					prev.match.kind === "mention"
-						? prev.mentionItems.length
-						: prev.items.length
-				if (count === 0) {
-					return prev
-				}
-				const nextIndex = (((prev.activeIndex + delta) % count) + count) % count
-				return { ...prev, activeIndex: nextIndex }
-			})
-		},
-		acceptActive: (guardKind) => {
-			const current = autocompleteStateRef.current
-			if (current === null) {
-				return false
-			}
-			if (current.match.kind === "mention") {
-				const pickedMention = current.mentionItems[current.activeIndex]
-				if (pickedMention === undefined) {
+	useLayoutEffect(() => {
+		onChangeRef.current = onChange
+		onBlurRef.current = onBlur
+		onSubmitRef.current = onSubmit
+		onMentionSelectRef.current = onMentionSelect
+		mentionItemsRef.current = mentionItems
+		enableSlashBlocksRef.current = resolvedEnableSlashBlocks
+		submitOnEnterRef.current = resolvedSubmitOnEnter
+		variantRef.current = variant
+		autocompleteStateRef.current = autocomplete
+		openContextMenuRef.current = openContextMenuAtCursor
+		autocompleteKeyControllerRef.current = {
+			isOpen: () => autocompleteStateRef.current !== null,
+			isMentionOpen: () =>
+				autocompleteStateRef.current?.match.kind === "mention",
+			move: (delta) => {
+				setAutocomplete((prev) => {
+					if (prev === null) {
+						return prev
+					}
+					const count =
+						prev.match.kind === "mention"
+							? prev.mentionItems.length
+							: prev.items.length
+					if (count === 0) {
+						return prev
+					}
+					const nextIndex = (((prev.activeIndex + delta) % count) + count) % count
+					return { ...prev, activeIndex: nextIndex }
+				})
+			},
+			acceptActive: (guardKind) => {
+				const current = autocompleteStateRef.current
+				if (current === null) {
 					return false
 				}
-				acceptAutocompleteMention(pickedMention, current.match, guardKind)
-				return true
-			}
-			const picked = current.items[current.activeIndex]
-			if (picked === undefined) {
-				return false
-			}
-			acceptAutocompleteCommand(picked, current.match, guardKind)
-			return true
-		},
-		acceptAt: (index, guardKind) => {
-			const current = autocompleteStateRef.current
-			if (current === null) {
-				return false
-			}
-			if (current.match.kind === "mention") {
-				const pickedMention = current.mentionItems[index]
-				if (pickedMention === undefined) {
+				if (current.match.kind === "mention") {
+					const pickedMention = current.mentionItems[current.activeIndex]
+					if (pickedMention === undefined) {
+						return false
+					}
+					acceptAutocompleteMention(pickedMention, current.match, guardKind)
+					return true
+				}
+				const picked = current.items[current.activeIndex]
+				if (picked === undefined) {
 					return false
 				}
-				acceptAutocompleteMention(pickedMention, current.match, guardKind)
+				acceptAutocompleteCommand(picked, current.match, guardKind)
 				return true
+			},
+			acceptAt: (index, guardKind) => {
+				const current = autocompleteStateRef.current
+				if (current === null) {
+					return false
+				}
+				if (current.match.kind === "mention") {
+					const pickedMention = current.mentionItems[index]
+					if (pickedMention === undefined) {
+						return false
+					}
+					acceptAutocompleteMention(pickedMention, current.match, guardKind)
+					return true
+				}
+				const picked = current.items[index]
+				if (picked === undefined) {
+					return false
+				}
+				acceptAutocompleteCommand(picked, current.match, guardKind)
+				return true
+			},
+			dismiss: () => {
+				const current = autocompleteStateRef.current
+				if (current !== null) {
+					dismissedTriggerKeyRef.current = current.triggerKey
+				}
+				setAutocomplete(null)
 			}
-			const picked = current.items[index]
-			if (picked === undefined) {
-				return false
-			}
-			acceptAutocompleteCommand(picked, current.match, guardKind)
-			return true
-		},
-		dismiss: () => {
-			const current = autocompleteStateRef.current
-			if (current !== null) {
-				dismissedTriggerKeyRef.current = current.triggerKey
-			}
-			setAutocomplete(null)
 		}
-	}
+	})
 
 	const buildGuardedStemKeymap = (): ReadonlyArray<KeyBinding> => {
 		const extraBindings: Array<KeyBinding> = [

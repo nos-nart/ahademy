@@ -20,6 +20,7 @@ import {
 	isValidElement,
 	memo,
 	type ReactNode,
+	useLayoutEffect,
 	useMemo,
 	useRef
 } from "react"
@@ -1566,7 +1567,9 @@ export const ComarkMarkdownRenderer = memo(function ComarkMarkdownRenderer({
 }) {
 	const { doc, toc: tocData, readingTime } = extractComarkArticleMeta(markdown)
 	const localeRef = useRef<"vi" | "en">(locale)
-	localeRef.current = locale
+	useLayoutEffect(() => {
+		localeRef.current = locale
+	}, [locale])
 	const PreComponent = useMemo(
 		() => makeComarkPreComponent(cache, localeRef),
 		[cache]

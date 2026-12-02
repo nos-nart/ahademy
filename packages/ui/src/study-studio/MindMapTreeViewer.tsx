@@ -37,7 +37,13 @@ import {
 	Undo2,
 	Upload
 } from "lucide-react"
-import { type ReactNode, useContext, useMemo, useRef } from "react"
+import {
+	type ReactNode,
+	useContext,
+	useLayoutEffect,
+	useMemo,
+	useRef
+} from "react"
 import { Button } from "../components/button"
 import { ButtonGroup } from "../components/button-group"
 import {
@@ -578,9 +584,11 @@ function MindMapTreeViewerBody({
 		rootSnapshot?.inspectorViewMode ?? "write"
 
 	const liveRootRef = useRef(liveRoot)
-	liveRootRef.current = liveRoot
 	const onRootChangeRef = useRef(onRootChange)
-	onRootChangeRef.current = onRootChange
+	useLayoutEffect(() => {
+		liveRootRef.current = liveRoot
+		onRootChangeRef.current = onRootChange
+	}, [liveRoot, onRootChange])
 
 	const layout = useMemo(
 		() => layoutMindMapTree(liveRoot, expandedIds),
@@ -1268,7 +1276,9 @@ function MindMapTreeViewerBody({
 	)
 
 	const flushPendingPatchRef = useRef(flushPendingPatch)
-	flushPendingPatchRef.current = flushPendingPatch
+	useLayoutEffect(() => {
+		flushPendingPatchRef.current = flushPendingPatch
+	})
 
 	const rootRefCallback = useMemo(
 		() => (el: HTMLDivElement | null) => {
