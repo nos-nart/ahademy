@@ -235,6 +235,466 @@ export interface WhiteboardCanvasProps {
 		| undefined
 }
 
+function computeGridPatternMetrics(
+	baseStep: number,
+	multiplier: number,
+	viewZoom: number,
+	maxOpacity: number,
+	viewX: number,
+	viewY: number,
+	pad: number
+) {
+	const step = baseStep * multiplier * viewZoom
+	const fade = Math.max(0, Math.min(1, (step - 8) / 14))
+	return {
+		step,
+		opacity: Math.round(maxOpacity * fade * 1000) / 1000,
+		offsetX: positiveModulo(viewX - pad, step),
+		offsetY: positiveModulo(viewY - pad, step)
+	}
+}
+
+function WhiteboardDotsGrid({
+	patternPrefix,
+	viewX,
+	viewY,
+	viewZoom
+}: {
+	readonly patternPrefix: string
+	readonly viewX: number
+	readonly viewY: number
+	readonly viewZoom: number
+}) {
+	return (
+		<g data-slot="whiteboard-grid-layer" className="pointer-events-none">
+			<defs>
+				{DOT_GRID_TIERS.map((tier, idx) => {
+					const m = computeGridPatternMetrics(
+						DOT_BASE_STEP,
+						tier.multiplier,
+						viewZoom,
+						tier.maxOpacity,
+						viewX,
+						viewY,
+						tier.radius
+					)
+					return (
+						<pattern
+							key={tier.multiplier}
+							id={`${patternPrefix}-dot-${idx}`}
+							data-whiteboard-grid-step={m.step}
+							data-whiteboard-grid-pad={tier.radius}
+							x={m.offsetX}
+							y={m.offsetY}
+							width={m.step}
+							height={m.step}
+							patternUnits="userSpaceOnUse"
+						>
+							<circle
+								cx={tier.radius}
+								cy={tier.radius}
+								r={tier.radius}
+								fill="currentColor"
+								fillOpacity={m.opacity}
+							/>
+						</pattern>
+					)
+				})}
+			</defs>
+			{DOT_GRID_TIERS.map((tier, idx) => {
+				const step = DOT_BASE_STEP * tier.multiplier * viewZoom
+				if (step <= 8) {
+					return null
+				}
+				return (
+					<rect
+						key={tier.multiplier}
+						width="100%"
+						height="100%"
+						fill={`url(#${patternPrefix}-dot-${idx})`}
+					/>
+				)
+			})}
+		</g>
+	)
+}
+
+function WhiteboardSquareGrid({
+	patternPrefix,
+	viewX,
+	viewY,
+	viewZoom
+}: {
+	readonly patternPrefix: string
+	readonly viewX: number
+	readonly viewY: number
+	readonly viewZoom: number
+}) {
+	return (
+		<g data-slot="whiteboard-grid-layer" className="pointer-events-none">
+			<defs>
+				{SQUARE_GRID_TIERS.map((tier, idx) => {
+					const m = computeGridPatternMetrics(
+						GRID_BASE_STEP,
+						tier.multiplier,
+						viewZoom,
+						tier.maxOpacity,
+						viewX,
+						viewY,
+						0
+					)
+					return (
+						<pattern
+							key={tier.multiplier}
+							id={`${patternPrefix}-grid-${idx}`}
+							data-whiteboard-grid-step={m.step}
+							data-whiteboard-grid-pad={0}
+							x={m.offsetX}
+							y={m.offsetY}
+							width={m.step}
+							height={m.step}
+							patternUnits="userSpaceOnUse"
+						>
+							<path
+								d={`M ${m.step} 0 L 0 0 0 ${m.step}`}
+								fill="none"
+								stroke="currentColor"
+								strokeWidth={1}
+								strokeOpacity={m.opacity}
+							/>
+						</pattern>
+					)
+				})}
+			</defs>
+			{SQUARE_GRID_TIERS.map((tier, idx) => {
+				const step = GRID_BASE_STEP * tier.multiplier * viewZoom
+				if (step <= 8) {
+					return null
+				}
+				return (
+					<rect
+						key={tier.multiplier}
+						width="100%"
+						height="100%"
+						fill={`url(#${patternPrefix}-grid-${idx})`}
+					/>
+				)
+			})}
+		</g>
+	)
+}
+
+function WhiteboardGridLayer({
+	background,
+	patternPrefix,
+	viewX,
+	viewY,
+	viewZoom
+}: {
+	readonly background: WhiteboardBackground
+	readonly patternPrefix: string
+	readonly viewX: number
+	readonly viewY: number
+	readonly viewZoom: number
+}) {
+	if (background === "dots") {
+		return (
+			<WhiteboardDotsGrid
+				patternPrefix={patternPrefix}
+				viewX={viewX}
+				viewY={viewY}
+				viewZoom={viewZoom}
+			/>
+		)
+	}
+	if (background === "grid") {
+		return (
+			<WhiteboardSquareGrid
+				patternPrefix={patternPrefix}
+				viewX={viewX}
+				viewY={viewY}
+				viewZoom={viewZoom}
+			/>
+		)
+	}
+	return null
+}
+
+function resolveShapeGroupTransform(
+	element: Exclude<WhiteboardElement, { readonly type: "text" }>,
+	desc: WhiteboardShapeDescription,
+	elementsById: ReadonlyMap<string, WhiteboardElement>
+): string | undefined {
+	if (desc.usePageSpace) {
+		return undefined
+	}
+	if (element.angle === 0) {
+		return `translate(${element.x} ${element.y})`
+	}
+	const bounds =
+		element.type === "rectangle" ||
+		element.type === "diamond" ||
+		element.type === "ellipse"
+			? {
+					x: element.x,
+					y: element.y,
+					width: Math.max(1, element.width),
+					height: Math.max(1, element.height)
+				}
+			: getWhiteboardElementBounds(element, elementsById)
+	const cx = bounds.x + bounds.width / 2
+	const cy = bounds.y + bounds.height / 2
+	return `rotate(${element.angle} ${cx} ${cy}) translate(${element.x} ${element.y})`
+}
+
+function WhiteboardTextElement({
+	element,
+	isDraftText,
+	stroke,
+	opacity
+}: {
+	readonly element: Extract<WhiteboardElement, { readonly type: "text" }>
+	readonly isDraftText: boolean
+	readonly stroke: string
+	readonly opacity: number
+}) {
+	const w = Math.max(1, element.width)
+	const h = Math.max(1, element.height)
+	const cx = element.x + w / 2
+	const cy = element.y + h / 2
+	const textTransform =
+		element.angle !== 0
+			? `rotate(${element.angle} ${cx} ${cy}) translate(${element.x} ${element.y})`
+			: `translate(${element.x} ${element.y})`
+	const lines = element.text.split("\n")
+	const showMathLabel = !isDraftText && hasRenderableMath(element.text)
+
+	return (
+		<g
+			data-whiteboard-element={element.id}
+			transform={textTransform}
+			opacity={opacity}
+		>
+			{showMathLabel ? null : (
+				<text
+					x={0}
+					y={element.fontSize}
+					fontSize={element.fontSize}
+					fill={stroke}
+					className="font-mono font-semibold"
+				>
+					{lines.length === 1
+						? element.text
+						: lines.map((line, idx) => (
+								<tspan
+									key={`${idx}-${line}`}
+									x={0}
+									y={element.fontSize + idx * element.fontSize * 1.25}
+								>
+									{line}
+								</tspan>
+							))}
+				</text>
+			)}
+		</g>
+	)
+}
+
+function WhiteboardShapeElement({
+	element,
+	elementsById,
+	isDraft,
+	stroke,
+	fill,
+	opacity
+}: {
+	readonly element: Exclude<WhiteboardElement, { readonly type: "text" }>
+	readonly elementsById: ReadonlyMap<string, WhiteboardElement>
+	readonly isDraft: boolean
+	readonly stroke: string
+	readonly fill: string
+	readonly opacity: number
+}) {
+	const desc = getCachedWhiteboardElementPaths(element, elementsById, isDraft)
+	const groupTransform = resolveShapeGroupTransform(element, desc, elementsById)
+	const labelColor = COLOR_LABEL_CSS[element.stroke]
+	const shapeW = Math.max(1, element.width)
+	const shapeH = Math.max(1, element.height)
+	const hasHatchedFill =
+		element.fill !== "none" && element.fillStyle !== "solid"
+	const isLabeledShape =
+		element.type === "rectangle" ||
+		element.type === "diamond" ||
+		element.type === "ellipse"
+	const shapeLabel =
+		isLabeledShape &&
+		element.label !== undefined &&
+		element.label.trim().length > 0
+			? renderEmbeddedShapeLabel(
+					element.label,
+					shapeW / 2,
+					shapeH / 2,
+					element.fontSize ?? 14,
+					labelColor,
+					hasHatchedFill
+				)
+			: null
+	const arrowLabel =
+		element.type === "arrow" &&
+		element.label !== undefined &&
+		element.label.trim().length > 0 &&
+		desc.labelPoint !== undefined
+			? renderArrowLabelPill(
+					element.label,
+					desc.labelPoint.x,
+					desc.labelPoint.y,
+					element.fontSize ?? 13,
+					labelColor,
+					stroke
+				)
+			: null
+
+	return (
+		<g
+			data-whiteboard-element={element.id}
+			transform={groupTransform}
+			opacity={opacity}
+		>
+			{desc.paths.map((p, idx) => {
+				const pathFill =
+					p.role === "fill" ? fill : p.role === "ink" ? stroke : "none"
+				const pathStroke =
+					p.role === "fill" || p.role === "ink"
+						? "none"
+						: p.role === "hachure"
+							? fill
+							: stroke
+				return (
+					<path
+						key={`${p.role}-${idx}`}
+						d={p.d}
+						strokeLinecap="round"
+						strokeLinejoin="round"
+						fill={pathFill}
+						fillOpacity={p.role === "fill" ? 0.14 : undefined}
+						stroke={pathStroke}
+						strokeOpacity={p.role === "hachure" ? 0.24 : undefined}
+						strokeWidth={
+							p.width ?? resolveFiniteStrokeWidth(element.strokeWidth)
+						}
+						strokeDasharray={p.ignoreDash ? undefined : desc.dash}
+					/>
+				)
+			})}
+			{shapeLabel}
+			{arrowLabel}
+		</g>
+	)
+}
+
+function WhiteboardSelectionBoxes({
+	elements,
+	elementsById,
+	selectedIdSet,
+	viewZoom
+}: {
+	readonly elements: ReadonlyArray<WhiteboardElement>
+	readonly elementsById: ReadonlyMap<string, WhiteboardElement>
+	readonly selectedIdSet: ReadonlySet<string> | null
+	readonly viewZoom: number
+}) {
+	if (selectedIdSet === null) {
+		return null
+	}
+	const zoom = viewZoom || 1
+	const pad = 6 / zoom
+	return (
+		<>
+			{elements.map((el) => {
+				if (!selectedIdSet.has(el.id)) {
+					return null
+				}
+				const bounds = getWhiteboardElementBounds(el, elementsById)
+				return (
+					<rect
+						key={`selection-${el.id}`}
+						data-slot="whiteboard-selection-box"
+						data-selected-element={el.id}
+						x={bounds.x - pad}
+						y={bounds.y - pad}
+						width={bounds.width + pad * 2}
+						height={bounds.height + pad * 2}
+						rx={2 / zoom}
+						fill="none"
+						stroke="var(--color-primary-border)"
+						strokeWidth={1.5 / zoom}
+						strokeDasharray={`${5 / zoom} ${3 / zoom}`}
+						className="pointer-events-none"
+					/>
+				)
+			})}
+		</>
+	)
+}
+
+function WhiteboardMathOverlayLayer({
+	elements,
+	draftElementId,
+	viewX,
+	viewY,
+	viewZoom,
+	mathOverlayLayerRef
+}: {
+	readonly elements: ReadonlyArray<WhiteboardElement>
+	readonly draftElementId?: string | null | undefined
+	readonly viewX: number
+	readonly viewY: number
+	readonly viewZoom: number
+	readonly mathOverlayLayerRef?:
+		| React.RefObject<HTMLDivElement | null>
+		| undefined
+}) {
+	return (
+		<div
+			ref={mathOverlayLayerRef}
+			data-slot="whiteboard-math-overlay-layer"
+			style={{
+				transform: `translate(${viewX}px, ${viewY}px) scale(${viewZoom})`,
+				transformOrigin: "0 0"
+			}}
+			className="pointer-events-none absolute inset-0 overflow-visible"
+		>
+			{elements.map((element) => {
+				if (element.type !== "text") {
+					return null
+				}
+				const isDraftText =
+					draftElementId !== undefined &&
+					draftElementId !== null &&
+					element.id === draftElementId
+				if (isDraftText || !hasRenderableMath(element.text)) {
+					return null
+				}
+				return (
+					<WhiteboardMathLabel
+						key={element.id}
+						elementId={element.id}
+						text={element.text}
+						x={element.x}
+						y={element.y}
+						width={Math.max(1, element.width)}
+						height={Math.max(1, element.height)}
+						angle={element.angle}
+						fontSize={element.fontSize}
+						stroke={COLOR_STROKE_CSS[element.stroke]}
+						opacity={element.opacity / 100}
+					/>
+				)
+			})}
+		</div>
+	)
+}
+
 export function WhiteboardCanvas({
 	background,
 	elements,
@@ -283,103 +743,13 @@ export function WhiteboardCanvas({
 				onPointerUp={onPointerUp}
 				onPointerCancel={onPointerCancel}
 			>
-				{background === "dots" ? (
-					<g data-slot="whiteboard-grid-layer" className="pointer-events-none">
-						<defs>
-							{DOT_GRID_TIERS.map((tier, idx) => {
-								const step = DOT_BASE_STEP * tier.multiplier * viewZoom
-								const fade = Math.max(0, Math.min(1, (step - 8) / 14))
-								const opacity =
-									Math.round(tier.maxOpacity * fade * 1000) / 1000
-								const offsetX = positiveModulo(viewX - tier.radius, step)
-								const offsetY = positiveModulo(viewY - tier.radius, step)
-								return (
-									<pattern
-										key={tier.multiplier}
-										id={`${patternPrefix}-dot-${idx}`}
-										data-whiteboard-grid-step={step}
-										data-whiteboard-grid-pad={tier.radius}
-										x={offsetX}
-										y={offsetY}
-										width={step}
-										height={step}
-										patternUnits="userSpaceOnUse"
-									>
-										<circle
-											cx={tier.radius}
-											cy={tier.radius}
-											r={tier.radius}
-											fill="currentColor"
-											fillOpacity={opacity}
-										/>
-									</pattern>
-								)
-							})}
-						</defs>
-						{DOT_GRID_TIERS.map((tier, idx) => {
-							const step = DOT_BASE_STEP * tier.multiplier * viewZoom
-							if (step <= 8) {
-								return null
-							}
-							return (
-								<rect
-									key={tier.multiplier}
-									width="100%"
-									height="100%"
-									fill={`url(#${patternPrefix}-dot-${idx})`}
-								/>
-							)
-						})}
-					</g>
-				) : background === "grid" ? (
-					<g data-slot="whiteboard-grid-layer" className="pointer-events-none">
-						<defs>
-							{SQUARE_GRID_TIERS.map((tier, idx) => {
-								const step = GRID_BASE_STEP * tier.multiplier * viewZoom
-								const fade = Math.max(0, Math.min(1, (step - 8) / 14))
-								const opacity =
-									Math.round(tier.maxOpacity * fade * 1000) / 1000
-								const offsetX = positiveModulo(viewX, step)
-								const offsetY = positiveModulo(viewY, step)
-								return (
-									<pattern
-										key={tier.multiplier}
-										id={`${patternPrefix}-grid-${idx}`}
-										data-whiteboard-grid-step={step}
-										data-whiteboard-grid-pad={0}
-										x={offsetX}
-										y={offsetY}
-										width={step}
-										height={step}
-										patternUnits="userSpaceOnUse"
-									>
-										<path
-											d={`M ${step} 0 L 0 0 0 ${step}`}
-											fill="none"
-											stroke="currentColor"
-											strokeWidth={1}
-											strokeOpacity={opacity}
-										/>
-									</pattern>
-								)
-							})}
-						</defs>
-						{SQUARE_GRID_TIERS.map((tier, idx) => {
-							const step = GRID_BASE_STEP * tier.multiplier * viewZoom
-							if (step <= 8) {
-								return null
-							}
-							return (
-								<rect
-									key={tier.multiplier}
-									width="100%"
-									height="100%"
-									fill={`url(#${patternPrefix}-grid-${idx})`}
-								/>
-							)
-						})}
-					</g>
-				) : null}
+				<WhiteboardGridLayer
+					background={background}
+					patternPrefix={patternPrefix}
+					viewX={viewX}
+					viewY={viewY}
+					viewZoom={viewZoom}
+				/>
 
 				<g
 					ref={viewportGroupRef}
@@ -390,199 +760,43 @@ export function WhiteboardCanvas({
 						const stroke = COLOR_STROKE_CSS[element.stroke]
 						const fill =
 							element.fill === "none" ? "none" : COLOR_STROKE_CSS[element.fill]
-						const baseOpacity = element.opacity / 100
-						const effectiveOpacity = baseOpacity
-
-						if (element.type === "text") {
-							const w = Math.max(1, element.width)
-							const h = Math.max(1, element.height)
-							const cx = element.x + w / 2
-							const cy = element.y + h / 2
-							const textTransform =
-								element.angle !== 0
-									? `rotate(${element.angle} ${cx} ${cy}) translate(${element.x} ${element.y})`
-									: `translate(${element.x} ${element.y})`
-							const lines = element.text.split("\n")
-							const isDraftText =
-								draftElementId !== undefined &&
-								draftElementId !== null &&
-								element.id === draftElementId
-							const showMathLabel =
-								!isDraftText && hasRenderableMath(element.text)
-							return (
-								<g
-									key={element.id}
-									data-whiteboard-element={element.id}
-									transform={textTransform}
-									opacity={effectiveOpacity}
-								>
-									{showMathLabel ? null : (
-										<text
-											x={0}
-											y={element.fontSize}
-											fontSize={element.fontSize}
-											fill={stroke}
-											className="font-mono font-semibold"
-										>
-											{lines.length === 1
-												? element.text
-												: lines.map((line, idx) => (
-														<tspan
-															key={`${idx}-${line}`}
-															x={0}
-															y={
-																element.fontSize +
-																idx * element.fontSize * 1.25
-															}
-														>
-															{line}
-														</tspan>
-													))}
-										</text>
-									)}
-								</g>
-							)
-						}
-
+						const opacity = element.opacity / 100
 						const isDraft =
 							draftElementId !== undefined &&
 							draftElementId !== null &&
 							element.id === draftElementId
-						const desc = getCachedWhiteboardElementPaths(
-							element,
-							elementsById,
-							isDraft
-						)
 
-						let groupTransform: string | undefined
-						if (desc.usePageSpace) {
-							groupTransform = undefined
-						} else if (element.angle !== 0) {
-							const bounds =
-								element.type === "rectangle" ||
-								element.type === "diamond" ||
-								element.type === "ellipse"
-									? {
-											x: element.x,
-											y: element.y,
-											width: Math.max(1, element.width),
-											height: Math.max(1, element.height)
-										}
-									: getWhiteboardElementBounds(element, elementsById)
-							const cx = bounds.x + bounds.width / 2
-							const cy = bounds.y + bounds.height / 2
-							groupTransform = `rotate(${element.angle} ${cx} ${cy}) translate(${element.x} ${element.y})`
-						} else {
-							groupTransform = `translate(${element.x} ${element.y})`
+						if (element.type === "text") {
+							return (
+								<WhiteboardTextElement
+									key={element.id}
+									element={element}
+									isDraftText={isDraft}
+									stroke={stroke}
+									opacity={opacity}
+								/>
+							)
 						}
 
-						const labelColor = COLOR_LABEL_CSS[element.stroke]
-						const shapeW = Math.max(1, element.width)
-						const shapeH = Math.max(1, element.height)
-						const hasHatchedFill =
-							element.fill !== "none" && element.fillStyle !== "solid"
-						const shapeLabel =
-							(element.type === "rectangle" ||
-								element.type === "diamond" ||
-								element.type === "ellipse") &&
-							element.label !== undefined &&
-							element.label.trim().length > 0
-								? renderEmbeddedShapeLabel(
-										element.label,
-										shapeW / 2,
-										shapeH / 2,
-										element.fontSize ?? 14,
-										labelColor,
-										hasHatchedFill
-									)
-								: null
-
-						const arrowLabel =
-							element.type === "arrow" &&
-							element.label !== undefined &&
-							element.label.trim().length > 0 &&
-							desc.labelPoint !== undefined
-								? renderArrowLabelPill(
-										element.label,
-										desc.labelPoint.x,
-										desc.labelPoint.y,
-										element.fontSize ?? 13,
-										labelColor,
-										stroke
-									)
-								: null
-
 						return (
-							<g
+							<WhiteboardShapeElement
 								key={element.id}
-								data-whiteboard-element={element.id}
-								transform={groupTransform}
-								opacity={effectiveOpacity}
-							>
-								{desc.paths.map((p, idx) => {
-									const pathFill =
-										p.role === "fill"
-											? fill
-											: p.role === "ink"
-												? stroke
-												: "none"
-									const pathStroke =
-										p.role === "fill" || p.role === "ink"
-											? "none"
-											: p.role === "hachure"
-												? fill
-												: stroke
-									return (
-										<path
-											key={`${p.role}-${idx}`}
-											d={p.d}
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											fill={pathFill}
-											fillOpacity={p.role === "fill" ? 0.14 : undefined}
-											stroke={pathStroke}
-											strokeOpacity={p.role === "hachure" ? 0.24 : undefined}
-											strokeWidth={
-												p.width ??
-												resolveFiniteStrokeWidth(element.strokeWidth)
-											}
-											strokeDasharray={p.ignoreDash ? undefined : desc.dash}
-										/>
-									)
-								})}
-								{shapeLabel}
-								{arrowLabel}
-							</g>
+								element={element}
+								elementsById={elementsById}
+								isDraft={isDraft}
+								stroke={stroke}
+								fill={fill}
+								opacity={opacity}
+							/>
 						)
 					})}
 
-					{selectedIdSet !== null
-						? elements.map((el) => {
-								if (!selectedIdSet.has(el.id)) {
-									return null
-								}
-								const bounds = getWhiteboardElementBounds(el, elementsById)
-								const zoom = viewZoom || 1
-								const pad = 6 / zoom
-								return (
-									<rect
-										key={`selection-${el.id}`}
-										data-slot="whiteboard-selection-box"
-										data-selected-element={el.id}
-										x={bounds.x - pad}
-										y={bounds.y - pad}
-										width={bounds.width + pad * 2}
-										height={bounds.height + pad * 2}
-										rx={2 / zoom}
-										fill="none"
-										stroke="var(--color-primary-border)"
-										strokeWidth={1.5 / zoom}
-										strokeDasharray={`${5 / zoom} ${3 / zoom}`}
-										className="pointer-events-none"
-									/>
-								)
-							})
-						: null}
+					<WhiteboardSelectionBoxes
+						elements={elements}
+						elementsById={elementsById}
+						selectedIdSet={selectedIdSet}
+						viewZoom={viewZoom}
+					/>
 
 					<path
 						ref={eraserTrailPathRef}
@@ -598,46 +812,14 @@ export function WhiteboardCanvas({
 					/>
 				</g>
 			</svg>
-			<div
-				ref={mathOverlayLayerRef}
-				data-slot="whiteboard-math-overlay-layer"
-				style={{
-					transform: `translate(${viewX}px, ${viewY}px) scale(${viewZoom})`,
-					transformOrigin: "0 0"
-				}}
-				className="pointer-events-none absolute inset-0 overflow-visible"
-			>
-				{elements.map((element) => {
-					if (element.type !== "text") {
-						return null
-					}
-					const isDraftText =
-						draftElementId !== undefined &&
-						draftElementId !== null &&
-						element.id === draftElementId
-					if (isDraftText || !hasRenderableMath(element.text)) {
-						return null
-					}
-					const stroke = COLOR_STROKE_CSS[element.stroke]
-					const baseOpacity = element.opacity / 100
-					const effectiveOpacity = baseOpacity
-					return (
-						<WhiteboardMathLabel
-							key={element.id}
-							elementId={element.id}
-							text={element.text}
-							x={element.x}
-							y={element.y}
-							width={Math.max(1, element.width)}
-							height={Math.max(1, element.height)}
-							angle={element.angle}
-							fontSize={element.fontSize}
-							stroke={stroke}
-							opacity={effectiveOpacity}
-						/>
-					)
-				})}
-			</div>
+			<WhiteboardMathOverlayLayer
+				elements={elements}
+				draftElementId={draftElementId}
+				viewX={viewX}
+				viewY={viewY}
+				viewZoom={viewZoom}
+				mathOverlayLayerRef={mathOverlayLayerRef}
+			/>
 			{textComposerOverlay}
 		</div>
 	)
