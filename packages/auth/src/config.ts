@@ -144,11 +144,14 @@ export const normalizeOrigin = (raw: string | undefined): string | undefined => 
 		return undefined
 	}
 	const parsed = URL.parse(trimmed)
-	if (parsed !== null && parsed.origin !== "null") {
+	if (
+		parsed !== null &&
+		(parsed.protocol === "http:" || parsed.protocol === "https:") &&
+		parsed.origin !== "null"
+	) {
 		return parsed.origin
 	}
-	const stripped = trimmed.replace(/\/+$/, "")
-	return stripped.length > 0 ? stripped : undefined
+	return undefined
 }
 
 const splitOrigins = (rawOrigins: string): ReadonlyArray<string> =>
@@ -184,8 +187,10 @@ export const parseTrustedOrigins = (
 	const deduplicated = new Set<string>()
 	for (const origin of rawList) {
 		deduplicated.add(origin)
-		if (origin.includes("localhost")) {
-			deduplicated.add(origin.replace("localhost", "127.0.0.1"))
+		const parsed = URL.parse(origin)
+		if (parsed !== null && parsed.hostname === "localhost") {
+			parsed.hostname = "127.0.0.1"
+			deduplicated.add(parsed.origin)
 		}
 	}
 	return [...deduplicated]
@@ -254,6 +259,21 @@ export const assertProductionAuthSecret = (
 const parseUrlOption = (input: string): Option.Option<URL> =>
 	Effect.runSync(Effect.try(() => new URL(input)).pipe(Effect.option))
 
+const hasAsciiControlChars = (value: string): boolean => {
+	for (let idx = 0; idx < value.length; idx += 1) {
+		const code = value.charCodeAt(idx)
+		if (code <= 31 || code === 127) {
+			return true
+		}
+	}
+	return false
+}
+
+const isApiAuthPathOrQuery = (path: string): boolean =>
+	path === "/api/auth" ||
+	path.startsWith("/api/auth/") ||
+	path.startsWith("/api/auth?")
+
 const rewriteAuthCallbackParam = (
 	parsedRaw: URL,
 	paramName: "callbackURL" | "newUserCallbackURL" | "errorCallbackURL",
@@ -276,7 +296,8 @@ const rewriteAuthCallbackParam = (
 	if (
 		trimmedCallback.startsWith("//") ||
 		trimmedCallback.startsWith("/\\") ||
-		trimmedCallback.includes("\\")
+		trimmedCallback.includes("\\") ||
+		hasAsciiControlChars(trimmedCallback)
 	) {
 		parsedRaw.searchParams.set(
 			paramName,
@@ -285,30 +306,35 @@ const rewriteAuthCallbackParam = (
 		return
 	}
 	if (trimmedCallback.startsWith("/")) {
-		parsedRaw.searchParams.set(
-			paramName,
-			`${targetWebOrigin}${trimmedCallback}`
-		)
+		const nextPath = isApiAuthPathOrQuery(trimmedCallback)
+			? defaultCallbackPath
+			: trimmedCallback
+		parsedRaw.searchParams.set(paramName, `${targetWebOrigin}${nextPath}`)
 		return
 	}
 	const parsedCallbackOpt = parseUrlOption(trimmedCallback)
-	if (
-		Option.isSome(parsedCallbackOpt) &&
-		parsedCallbackOpt.value.origin === baseOrigin
-	) {
+	if (Option.isSome(parsedCallbackOpt)) {
 		const cb = parsedCallbackOpt.value
-		const suffix = `${cb.pathname}${cb.search}${cb.hash}`
-		const normalizedSuffix =
-			suffix.length > 0 && suffix !== "/" ? suffix : defaultCallbackPath
 		if (
-			normalizedSuffix !== "/api/auth" &&
-			!normalizedSuffix.startsWith("/api/auth/") &&
-			!normalizedSuffix.startsWith("/api/auth?")
+			(cb.protocol !== "http:" && cb.protocol !== "https:") ||
+			cb.origin === "null"
 		) {
 			parsedRaw.searchParams.set(
 				paramName,
-				`${targetWebOrigin}${normalizedSuffix}`
+				`${targetWebOrigin}${defaultCallbackPath}`
 			)
+			return
+		}
+		if (cb.origin === baseOrigin) {
+			const suffix = `${cb.pathname}${cb.search}${cb.hash}`
+			const normalizedSuffix =
+				suffix.length > 0 && suffix !== "/" ? suffix : defaultCallbackPath
+			if (!isApiAuthPathOrQuery(normalizedSuffix)) {
+				parsedRaw.searchParams.set(
+					paramName,
+					`${targetWebOrigin}${normalizedSuffix}`
+				)
+			}
 		}
 	}
 }
@@ -396,8 +422,11 @@ const dispatchConfiguredEmail = async (
 		subject,
 		html
 	}
+	const trimmedFrom = emailFrom?.trim()
 	const mailPayload: SendMailOptions =
-		emailFrom !== undefined ? { ...baseMail, from: emailFrom } : baseMail
+		trimmedFrom !== undefined && trimmedFrom.length > 0
+			? { ...baseMail, from: trimmedFrom }
+			: baseMail
 	await sendMail(mailPayload)
 }
 
@@ -651,10 +680,13 @@ export const resolveAuthSessionFromHeaders = (
 			forwardHeaders.set("authorization", authHeader)
 		}
 
-		const sessionUrl = new URL(
+		const sessionUrl = URL.parse(
 			"/api/auth/get-session?disableCookieCache=true",
 			baseUrl
-		).toString()
+		)?.toString()
+		if (sessionUrl === undefined) {
+			return Option.none()
+		}
 		const response = yield* Effect.tryPromise(() =>
 			auth.handler(
 				new Request(sessionUrl, {

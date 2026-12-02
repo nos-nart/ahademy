@@ -250,4 +250,48 @@ describe("@ahademy/auth MailService", () => {
 				expect(sendCalls).toBe(2)
 			})
 	)
+
+	it.effect("falls back to defaultFrom when message.from is empty or whitespace-only", () =>
+		Effect.gen(function*() {
+			let capturedFrom = ""
+			const fakeAdapter: NodemailerAdapter = {
+				createTestAccount: async () => {
+					throw new Error("should not call createTestAccount")
+				},
+				createTransport: () => ({
+					sendMail: async (options) => {
+						capturedFrom = options.from
+						return { messageId: "smtp-msg-blank-from" }
+					},
+					close: () => {}
+				})
+			}
+
+			yield* Effect.gen(function*() {
+				const mailer = yield* MailService
+				return yield* mailer.sendMail({
+					from: "   ",
+					to: "learner@ahademy.vn",
+					subject: "Sign in",
+					html: "<p>Link</p>"
+				})
+			}).pipe(
+				Effect.provide(
+					makeMailServiceLayer(
+						{
+							NODE_ENV: "production",
+							EMAIL_FROM: "Ahademy <auth@ahademy.vn>",
+							SMTP_HOST: "smtp.example.com",
+							SMTP_PORT: 587,
+							SMTP_USER: "postmaster",
+							SMTP_PASS: "secret-pass"
+						},
+						fakeAdapter
+					)
+				)
+			)
+
+			expect(capturedFrom).toBe("Ahademy <auth@ahademy.vn>")
+		})
+	)
 })

@@ -24,6 +24,7 @@ import type {
 import type { StudyStudioTab } from "./domains/curriculum/study-studio/ConceptStudyStudioSection"
 import {
 	buildOnboardingRedirectPath,
+	type InternalRedirectPath,
 	sanitizeInternalRedirectPath
 } from "./domains/identity/redirect"
 import {
@@ -61,11 +62,11 @@ export interface LearnRouteSearch {
 		| "forbidden_role"
 		| "banned"
 		| undefined
-	readonly redirect?: string | undefined
+	readonly redirect?: InternalRedirectPath | undefined
 }
 
 export interface LoginRouteSearch {
-	readonly redirect?: string | undefined
+	readonly redirect?: InternalRedirectPath | undefined
 }
 
 export function validateLoginRouteSearch(
@@ -127,7 +128,7 @@ export async function enforceAdminRouteBeforeLoad({
 			to: "/",
 			search: {
 				adminDenied: decision.reason,
-				redirect: location.href
+				redirect: sanitizeInternalRedirectPath(location.href)
 			}
 		})
 	}
@@ -243,7 +244,7 @@ function RoutedAhademyShell({
 	readonly initialAdminSection?: AdminWorkspaceSection | undefined
 	readonly initialStudioTool?: StudyStudioTab | undefined
 	readonly initialSelectedConceptId?: string | undefined
-	readonly loginRedirectTarget?: string | undefined
+	readonly loginRedirectTarget?: InternalRedirectPath | undefined
 	readonly adminDeniedReason?:
 		| "unauthenticated"
 		| "forbidden_role"
@@ -502,7 +503,7 @@ const loginRoute = createRoute({
 		) {
 			throw redirect({
 				to: "/login",
-				search: { redirect: search.redirect ?? "/" },
+				search: { redirect: search.redirect ?? sanitizeInternalRedirectPath("/") },
 				replace: true
 			})
 		}

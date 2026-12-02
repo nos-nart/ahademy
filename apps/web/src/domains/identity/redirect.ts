@@ -1,22 +1,43 @@
-export function sanitizeInternalRedirectPath(raw: unknown): string {
-	if (typeof raw !== "string") {
-		return "/"
-	}
-	const trimmed = raw.trim()
+import { Schema } from "effect"
+
+const isValidInternalRedirectString = (value: string): boolean => {
 	if (
-		trimmed.length === 0 ||
-		!/^\/(?!\/)/.test(trimmed) ||
-		trimmed.includes("\\")
+		value.length === 0 ||
+		!/^\/(?!\/)/.test(value) ||
+		value.includes("\\")
 	) {
-		return "/"
+		return false
 	}
-	for (let idx = 0; idx < trimmed.length; idx += 1) {
-		const code = trimmed.charCodeAt(idx)
+	for (let idx = 0; idx < value.length; idx += 1) {
+		const code = value.charCodeAt(idx)
 		if (code <= 31 || code === 127) {
-			return "/"
+			return false
 		}
 	}
-	return trimmed
+	return true
+}
+
+export const InternalRedirectPath = Schema.String.check(
+	Schema.makeFilter(
+		(value) =>
+			isValidInternalRedirectString(value) ||
+			"InternalRedirectPath must be a single-slash internal path without backslashes or control characters."
+	)
+).pipe(Schema.brand("InternalRedirectPath"))
+export type InternalRedirectPath = typeof InternalRedirectPath.Type
+
+const ROOT_INTERNAL_REDIRECT_PATH: InternalRedirectPath =
+	InternalRedirectPath.make("/")
+
+export function sanitizeInternalRedirectPath(raw: unknown): InternalRedirectPath {
+	if (typeof raw !== "string") {
+		return ROOT_INTERNAL_REDIRECT_PATH
+	}
+	const trimmed = raw.trim()
+	if (!isValidInternalRedirectString(trimmed)) {
+		return ROOT_INTERNAL_REDIRECT_PATH
+	}
+	return InternalRedirectPath.make(trimmed)
 }
 
 const stripLocaleAndTrailingSlash = (pathname: string): string => {
@@ -25,9 +46,12 @@ const stripLocaleAndTrailingSlash = (pathname: string): string => {
 	return normalized.length > 1 ? normalized.replace(/\/+$/, "") : normalized
 }
 
-const stripAuthShellPrefix = (path: string, depth = 0): string => {
+const stripAuthShellPrefix = (
+	path: InternalRedirectPath,
+	depth = 0
+): InternalRedirectPath => {
 	if (depth > 5) {
-		return "/"
+		return ROOT_INTERNAL_REDIRECT_PATH
 	}
 	const rawPathname = path.split("?")[0]?.split("#")[0] ?? path
 	const pathnameOnly = stripLocaleAndTrailingSlash(rawPathname)
@@ -48,20 +72,22 @@ const stripAuthShellPrefix = (path: string, depth = 0): string => {
 				}
 			}
 		}
-		return "/"
+		return ROOT_INTERNAL_REDIRECT_PATH
 	}
 	return path
 }
 
-export function sanitizePostAuthRedirectPath(raw: unknown): string {
+export function sanitizePostAuthRedirectPath(raw: unknown): InternalRedirectPath {
 	return stripAuthShellPrefix(sanitizeInternalRedirectPath(raw))
 }
 
 export function buildOnboardingRedirectPath(
 	redirectTarget?: string | undefined
-): string {
+): InternalRedirectPath {
 	const cleanTarget = sanitizePostAuthRedirectPath(redirectTarget)
-	return cleanTarget !== "/"
-		? `/onboarding?redirect=${encodeURIComponent(cleanTarget)}`
-		: "/onboarding"
+	return cleanTarget !== ROOT_INTERNAL_REDIRECT_PATH
+		? InternalRedirectPath.make(
+				`/onboarding?redirect=${encodeURIComponent(cleanTarget)}`
+			)
+		: InternalRedirectPath.make("/onboarding")
 }

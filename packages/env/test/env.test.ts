@@ -153,4 +153,85 @@ describe("@ahademy/env with Varlock", () => {
 				expect(decoded.SMTP_SECURE).toBe(true)
 			})
 	)
+
+	it.effect(
+		"fails closed in production on whitespace-only or dev-fallback BETTER_AUTH_SECRET, invalid port ranges, and blank required strings",
+		() =>
+			Effect.gen(function*() {
+				const validProdBase = {
+					APP_ENV: "production",
+					NODE_ENV: "production",
+					PORT: 3000,
+					HOST: "0.0.0.0",
+					DATABASE_URL: "postgresql://localhost:5432/ahademy",
+					BETTER_AUTH_SECRET: "production-secret-at-least-32-characters-long",
+					BETTER_AUTH_URL: "https://api.ahademy.vn",
+					CORS_ORIGIN: "https://ahademy.vn",
+					R2_BUCKET_NAME: "ahademy-packs",
+					R2_PUBLIC_URL: "https://packs.ahademy.vn"
+				}
+
+				const whitespaceSecretErr = yield* Effect.flip(
+					decodeServerEnv({
+						...validProdBase,
+						BETTER_AUTH_SECRET: " ".repeat(40)
+					})
+				)
+				expect(whitespaceSecretErr._tag).toBe("InvalidEnvConfigError")
+
+				const prodDevSecretErr = yield* Effect.flip(
+					decodeServerEnv({
+						...validProdBase,
+						BETTER_AUTH_SECRET:
+							"ahademy-development-secret-at-least-32-characters"
+					})
+				)
+				expect(prodDevSecretErr._tag).toBe("InvalidEnvConfigError")
+
+				const appProdDevSecretErr = yield* Effect.flip(
+					decodeServerEnv({
+						...validProdBase,
+						NODE_ENV: "development",
+						APP_ENV: "production",
+						BETTER_AUTH_SECRET:
+							"ahademy-development-secret-at-least-32-characters"
+					})
+				)
+				expect(appProdDevSecretErr._tag).toBe("InvalidEnvConfigError")
+
+				const badPortErr = yield* Effect.flip(
+					decodeServerEnv({
+						...validProdBase,
+						PORT: "3000.5"
+					})
+				)
+				expect(badPortErr._tag).toBe("InvalidEnvConfigError")
+
+				const badSmtpPortErr = yield* Effect.flip(
+					decodeServerEnv({
+						...validProdBase,
+						SMTP_PORT: "0"
+					})
+				)
+				expect(badSmtpPortErr._tag).toBe("InvalidEnvConfigError")
+
+				const blankHostErr = yield* Effect.flip(
+					decodeServerEnv({
+						...validProdBase,
+						HOST: "   "
+					})
+				)
+				expect(blankHostErr._tag).toBe("InvalidEnvConfigError")
+
+				const blankWebUrlErr = yield* Effect.flip(
+					decodeWebEnv({
+						APP_ENV: "production",
+						NODE_ENV: "production",
+						VITE_SERVER_URL: "   ",
+						VITE_WEB_URL: "https://ahademy.vn"
+					})
+				)
+				expect(blankWebUrlErr._tag).toBe("InvalidEnvConfigError")
+			})
+	)
 })

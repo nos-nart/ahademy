@@ -2,13 +2,14 @@ import { authTables } from "@ahademy/database"
 import { UserId } from "@ahademy/domain"
 import { makeServerEnvLayer } from "@ahademy/env/server"
 import { describe, expect, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 import {
 	AHADEMY_USER_ADDITIONAL_FIELDS,
 	AuthService,
 	AuthServiceLive,
 	createAhademyAuthPlugins,
 	makeAuthOptions,
+	normalizeOrigin,
 	parseTrustedOrigins,
 	requireAdminActor,
 	resolveAuthActionUrl,
@@ -493,5 +494,81 @@ describe("@ahademy/auth", () => {
 		expect(requestedUrls[0]).toBe(
 			"https://api.ahademy.vn/api/auth/get-session?disableCookieCache=true"
 		)
+	})
+
+	it("rejects non-HTTP(S) origins, lookalike localhost hosts, unsafe callback schemes/control chars, blank EMAIL_FROM, and invalid session baseUrl", async () => {
+		expect(normalizeOrigin("javascript:alert(1)")).toBeUndefined()
+		expect(normalizeOrigin("file:///etc/passwd")).toBeUndefined()
+		expect(normalizeOrigin("not-a-valid-origin")).toBeUndefined()
+		expect(normalizeOrigin("https://ahademy.vn/path")).toBe(
+			"https://ahademy.vn"
+		)
+
+		expect(
+			parseTrustedOrigins(
+				"https://localhost.evil.com, http://localhost:3001, javascript:alert(1)"
+			)
+		).toEqual([
+			"https://localhost.evil.com",
+			"http://localhost:3001",
+			"http://127.0.0.1:3001"
+		])
+
+		const unsafeCallbacksUrl =
+			"https://api.ahademy.vn/api/auth/magic-link/verify?token=t1&callbackURL=javascript%3Aalert(1)&newUserCallbackURL=%2F%09%2Fevil.com&errorCallbackURL=%2Fapi%2Fauth%2Fsign-out"
+		const sanitizedUrl = new URL(
+			resolveAuthActionUrl(
+				unsafeCallbacksUrl,
+				"https://api.ahademy.vn",
+				"https://app.ahademy.vn"
+			)
+		)
+		expect(sanitizedUrl.searchParams.get("callbackURL")).toBe(
+			"https://app.ahademy.vn/"
+		)
+		expect(sanitizedUrl.searchParams.get("newUserCallbackURL")).toBe(
+			"https://app.ahademy.vn/"
+		)
+		expect(sanitizedUrl.searchParams.get("errorCallbackURL")).toBe(
+			"https://app.ahademy.vn/"
+		)
+
+		const sentEmails: Array<SendMailOptions> = []
+		const plugins = createAhademyAuthPlugins({
+			BETTER_AUTH_URL: "https://api.ahademy.vn",
+			CORS_ORIGIN: "https://ahademy.vn",
+			EMAIL_FROM: "   ",
+			sendMail: async (mail) => {
+				sentEmails.push(mail)
+			}
+		})
+		const magicPlugin = plugins.find((plugin) => plugin.id === "magic-link")
+		if (magicPlugin?.id === "magic-link" && magicPlugin.options !== undefined) {
+			await magicPlugin.options.sendMagicLink({
+				email: "student@ahademy.vn",
+				url: "https://api.ahademy.vn/api/auth/magic-link/verify?token=t1",
+				token: "t1"
+			})
+		}
+		expect(sentEmails).toHaveLength(1)
+		expect("from" in (sentEmails[0] ?? {})).toBe(false)
+
+		const fakeAuth = {
+			handler: async () => new Response("null", { status: 200 }),
+			options: makeAuthOptions({
+				BETTER_AUTH_URL: "https://api.ahademy.vn",
+				BETTER_AUTH_SECRET: "production-secret-at-least-32-characters-long",
+				CORS_ORIGIN: "https://ahademy.vn",
+				NODE_ENV: "production"
+			})
+		}
+		const invalidBaseSession = await Effect.runPromise(
+			resolveAuthSessionFromHeaders(
+				fakeAuth,
+				new Headers({ cookie: "better-auth.session_token=abc" }),
+				"not-a-valid-base-url"
+			)
+		)
+		expect(Option.isNone(invalidBaseSession)).toBe(true)
 	})
 })

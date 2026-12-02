@@ -283,8 +283,12 @@ export const makeMailServiceLayer = (
 			return MailService.of({
 				sendMail: Effect.fn("MailService.sendMail")(function*(message) {
 					const transporter = yield* resolveTransporter
+					const explicitFrom = message.from?.trim()
 					const dispatchOptions: MailDispatchOptions = {
-						from: message.from ?? defaultFrom,
+						from:
+							explicitFrom !== undefined && explicitFrom.length > 0
+								? explicitFrom
+								: defaultFrom,
 						to: message.to,
 						subject: message.subject,
 						html: message.html,

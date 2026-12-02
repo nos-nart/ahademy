@@ -17,29 +17,60 @@ export const NodeEnvSchema = Schema.Literals([
 ])
 export type NodeEnv = typeof NodeEnvSchema.Type
 
+const DEVELOPMENT_FALLBACK_AUTH_SECRET_VALUE =
+	"ahademy-development-secret-at-least-32-characters"
+
+export const NonEmptyTrimmedEnvString = Schema.String.check(
+	Schema.makeFilter(
+		(value) =>
+			value.trim().length > 0 || "Expected a non-empty environment string"
+	)
+)
+
+const PortSchema = Schema.Int.check(
+	Schema.isBetween({ minimum: 0, maximum: 65535 })
+)
+
+const SmtpPortSchema = Schema.Int.check(
+	Schema.isBetween({ minimum: 1, maximum: 65535 })
+)
+
 export const ServerEnvSchema = Schema.Struct({
 	APP_ENV: AppEnvSchema,
 	NODE_ENV: NodeEnvSchema,
-	PORT: Schema.Number,
-	HOST: Schema.NonEmptyString,
-	DATABASE_URL: Schema.NonEmptyString,
-	BETTER_AUTH_SECRET: Schema.String.check(Schema.isMinLength(32)),
-	BETTER_AUTH_URL: Schema.NonEmptyString,
-	CORS_ORIGIN: Schema.NonEmptyString,
-	R2_BUCKET_NAME: Schema.NonEmptyString,
-	R2_PUBLIC_URL: Schema.NonEmptyString,
-	WEB_ORIGIN: Schema.optional(Schema.NonEmptyString),
-	GOOGLE_CLIENT_ID: Schema.optional(Schema.NonEmptyString),
-	GOOGLE_CLIENT_SECRET: Schema.optional(Schema.NonEmptyString),
-	FACEBOOK_CLIENT_ID: Schema.optional(Schema.NonEmptyString),
-	FACEBOOK_CLIENT_SECRET: Schema.optional(Schema.NonEmptyString),
-	EMAIL_FROM: Schema.optional(Schema.NonEmptyString),
-	SMTP_HOST: Schema.optional(Schema.NonEmptyString),
-	SMTP_PORT: Schema.optional(Schema.Number),
-	SMTP_USER: Schema.optional(Schema.NonEmptyString),
-	SMTP_PASS: Schema.optional(Schema.NonEmptyString),
+	PORT: PortSchema,
+	HOST: NonEmptyTrimmedEnvString,
+	DATABASE_URL: NonEmptyTrimmedEnvString,
+	BETTER_AUTH_SECRET: Schema.String.check(
+		Schema.makeFilter(
+			(value) =>
+				value.trim().length >= 32 ||
+				"BETTER_AUTH_SECRET must contain at least 32 non-whitespace characters"
+		)
+	),
+	BETTER_AUTH_URL: NonEmptyTrimmedEnvString,
+	CORS_ORIGIN: NonEmptyTrimmedEnvString,
+	R2_BUCKET_NAME: NonEmptyTrimmedEnvString,
+	R2_PUBLIC_URL: NonEmptyTrimmedEnvString,
+	WEB_ORIGIN: Schema.optional(NonEmptyTrimmedEnvString),
+	GOOGLE_CLIENT_ID: Schema.optional(NonEmptyTrimmedEnvString),
+	GOOGLE_CLIENT_SECRET: Schema.optional(NonEmptyTrimmedEnvString),
+	FACEBOOK_CLIENT_ID: Schema.optional(NonEmptyTrimmedEnvString),
+	FACEBOOK_CLIENT_SECRET: Schema.optional(NonEmptyTrimmedEnvString),
+	EMAIL_FROM: Schema.optional(NonEmptyTrimmedEnvString),
+	SMTP_HOST: Schema.optional(NonEmptyTrimmedEnvString),
+	SMTP_PORT: Schema.optional(SmtpPortSchema),
+	SMTP_USER: Schema.optional(NonEmptyTrimmedEnvString),
+	SMTP_PASS: Schema.optional(NonEmptyTrimmedEnvString),
 	SMTP_SECURE: Schema.optional(Schema.Boolean)
-})
+}).check(
+	Schema.makeFilter(
+		(env) =>
+			(env.NODE_ENV !== "production" && env.APP_ENV !== "production") ||
+			env.BETTER_AUTH_SECRET.trim() !== DEVELOPMENT_FALLBACK_AUTH_SECRET_VALUE ||
+			"BETTER_AUTH_SECRET must not use the development fallback secret in production"
+	)
+)
 export type ServerEnvShape = typeof ServerEnvSchema.Type
 
 export class InvalidEnvConfigError extends Schema.TaggedError<InvalidEnvConfigError>()(

@@ -3,14 +3,15 @@ import { ENV } from "varlock/env"
 import {
 	AppEnvSchema,
 	InvalidEnvConfigError,
-	NodeEnvSchema
+	NodeEnvSchema,
+	NonEmptyTrimmedEnvString
 } from "./server"
 
 export const WebEnvSchema = Schema.Struct({
 	APP_ENV: AppEnvSchema,
 	NODE_ENV: NodeEnvSchema,
-	VITE_SERVER_URL: Schema.NonEmptyString,
-	VITE_WEB_URL: Schema.NonEmptyString
+	VITE_SERVER_URL: NonEmptyTrimmedEnvString,
+	VITE_WEB_URL: NonEmptyTrimmedEnvString
 })
 export type WebEnvShape = typeof WebEnvSchema.Type
 

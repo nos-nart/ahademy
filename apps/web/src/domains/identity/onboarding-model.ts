@@ -196,10 +196,12 @@ export function validateOnboardingStep(
 	}
 	const cleanEmail = draft.teacherEmail.trim().toLowerCase()
 	const atIndex = cleanEmail.indexOf("@")
-	const emailDomain = atIndex > 0 ? cleanEmail.slice(atIndex + 1) : ""
+	const hasSingleAt =
+		atIndex > 0 && cleanEmail.indexOf("@", atIndex + 1) === -1
+	const emailDomain = hasSingleAt ? cleanEmail.slice(atIndex + 1) : ""
 	const isValidInstitutionalEduEmail =
-		atIndex > 0 &&
-		!cleanEmail.includes(" ") &&
+		hasSingleAt &&
+		!/\s/.test(cleanEmail) &&
 		emailDomain.endsWith(".edu.vn") &&
 		emailDomain.length > ".edu.vn".length
 	if (

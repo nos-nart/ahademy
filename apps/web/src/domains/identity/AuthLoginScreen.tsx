@@ -68,6 +68,15 @@ const createInitialAuthUiState = (
 	}
 }
 
+const isSafeHttpUrl = (rawUrl: string): boolean => {
+	const parsed = URL.parse(rawUrl)
+	return (
+		parsed !== null &&
+		(parsed.protocol === "http:" || parsed.protocol === "https:") &&
+		parsed.origin !== "null"
+	)
+}
+
 function formatAuthApiErrorMessage(
 	error: AuthApiError,
 	messages: I18nMessages["auth"]
@@ -373,7 +382,10 @@ export function AuthLoginScreen({
 				)
 			)
 			if (Option.isSome(previewOpt) && Option.isSome(previewOpt.value)) {
-				nextDevPreviewUrl = previewOpt.value.value.previewUrl
+				const candidateUrl = previewOpt.value.value.previewUrl
+				if (candidateUrl !== null && isSafeHttpUrl(candidateUrl.trim())) {
+					nextDevPreviewUrl = candidateUrl.trim()
+				}
 			}
 		}
 
@@ -552,11 +564,11 @@ export function AuthLoginScreen({
 		}
 		if (globalThis.window !== undefined) {
 			const targetUrl = exit.value.url.trim()
+			const isSafeRelativeRedirect =
+				targetUrl.startsWith("/") &&
+				sanitizeInternalRedirectPath(targetUrl) === targetUrl
 			const isSafeRedirectScheme =
-				/^https?:\/\//i.test(targetUrl) ||
-				(targetUrl.startsWith("/") &&
-					!targetUrl.startsWith("//") &&
-					!targetUrl.includes("\\"))
+				isSafeHttpUrl(targetUrl) || isSafeRelativeRedirect
 			if (isSafeRedirectScheme) {
 				globalThis.window.location.assign(targetUrl)
 			} else {

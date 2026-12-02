@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { evaluateAdminRouteGuard } from "@ahademy/domain"
+import { evaluateAdminRouteGuard, UserId } from "@ahademy/domain"
 import { fireEvent, render, waitFor } from "@testing-library/react"
+import { Schema } from "effect"
 import { describe, expect, it, vi } from "vite-plus/test"
 import { mapAuthSessionUserToGuardActor } from "../src/domains/identity/atoms"
 import {
@@ -8,11 +9,19 @@ import {
 	sanitizeInternalRedirectPath
 } from "../src/domains/identity/AuthLoginScreen"
 import {
+	createInitialOnboardingDraft,
+	validateOnboardingStep
+} from "../src/domains/identity/onboarding-model"
+import {
 	buildOnboardingRedirectPath,
+	InternalRedirectPath,
 	sanitizePostAuthRedirectPath
 } from "../src/domains/identity/redirect"
 import { AhademyI18nProvider } from "../src/i18n"
-import { createAhademyMemoryRouter } from "../src/router"
+import {
+	createAhademyMemoryRouter,
+	enforceAdminRouteBeforeLoad
+} from "../src/router"
 
 const jsonResp = (jsonText: string, status = 200): Response =>
 	new Response(jsonText, {
@@ -476,5 +485,103 @@ describe("AuthLoginScreen real AuthApiClient wiring and fail-closed async admin 
 		} finally {
 			window.history.replaceState({}, "", originalHref)
 		}
+	})
+
+	it("enforces branded InternalRedirectPath, sanitizes enforceAdminRouteBeforeLoad redirects, blocks javascript: devPreviewUrl, and rejects double-@ edu emails", async () => {
+		const decodeInternalRedirect = Schema.decodeUnknownSync(InternalRedirectPath)
+		expect(decodeInternalRedirect("/exam?tab=1")).toBe("/exam?tab=1")
+		expect(() => decodeInternalRedirect("//evil.example")).toThrow()
+		expect(() => decodeInternalRedirect("/\\evil.example")).toThrow()
+		expect(() => decodeInternalRedirect("/exam\r\n")).toThrow()
+
+		await expect(
+			enforceAdminRouteBeforeLoad({
+				context: { locale: "en", auth: undefined },
+				location: { href: "https://evil.example/admin" }
+			})
+		).rejects.toMatchObject({
+			options: {
+				to: "/",
+				search: {
+					adminDenied: "unauthenticated",
+					redirect: "/"
+				}
+			}
+		})
+
+		const doubleAtDraft = {
+			...createInitialOnboardingDraft({
+				userId: UserId.makeUnsafe("teacher-1"),
+				displayName: "Teacher",
+				email: "a@@school.edu.vn",
+				accountRole: "teacher",
+				gradeOrTrack: "grade_12",
+				schoolName: "THPT Chu Văn An",
+				focusSubjects: ["math"],
+				teacherVerificationStatus: "none",
+				authStatus: "authenticated",
+				onboardingCompleted: false
+			}),
+			verificationTrack: "institutional_email" as const
+		}
+		expect(validateOnboardingStep(doubleAtDraft, 2)).toBe(
+			"teacher_edu_email_required"
+		)
+
+		const fakeFetch: typeof fetch = async (input) => {
+			const url = String(input)
+			if (url.endsWith("/api/auth/providers")) {
+				return jsonResp(
+					JSON.stringify({
+						google: false,
+						magicLink: true,
+						devMailPreview: true
+					})
+				)
+			}
+			if (url.endsWith("/api/auth/sign-in/magic-link")) {
+				return jsonResp(JSON.stringify({ status: true }))
+			}
+			if (url.includes("/api/auth/dev/magic-link-preview")) {
+				return jsonResp(
+					JSON.stringify({
+						messageId: "unsafe-msg",
+						previewUrl: "javascript:alert(1)",
+						sentAtIso: "2026-11-23T12:00:00.000Z"
+					})
+				)
+			}
+			return jsonResp(JSON.stringify({ error: "Not found" }), 404)
+		}
+
+		const rendered = render(
+			<AhademyI18nProvider initialLocale="en">
+				<AuthLoginScreen
+					locale="en"
+					initialMode="magic_link"
+					authClientOptions={{ fetchImpl: fakeFetch }}
+					onSignInSuccess={() => {}}
+				/>
+			</AhademyI18nProvider>
+		)
+
+		const emailInput = rendered.container.querySelector(
+			'[data-slot="auth-email-input"]'
+		)
+		const form = rendered.container.querySelector(
+			'[data-slot="auth-tanstack-form"]'
+		)
+		fireEvent.change(emailInput!, { target: { value: "learner@ahademy.vn" } })
+		fireEvent.submit(form!)
+
+		await waitFor(() => {
+			expect(
+				rendered.container.querySelector('[data-slot="auth-magic-link-status"]')
+			).not.toBeNull()
+		})
+		expect(
+			rendered.container.querySelector('[data-slot="auth-ethereal-preview-link"]')
+		).toBeNull()
+		rendered.unmount()
 	})
 })
