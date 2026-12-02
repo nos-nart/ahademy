@@ -90,18 +90,14 @@ export function wipeUserScopedSessionState(
 	)
 	registry.set(examAnswerProposalsAtom, AsyncResult.success([]))
 	registry.set(draftAdminExamAtom, AsyncResult.success(null))
-	if (AsyncResult.isSuccess(registry.get(ProviderConfigMachineAtom.ref))) {
-		registry.set(
-			ProviderConfigMachineAtom.send,
-			ProviderConfigEvents.RefreshConfig()
-		)
-	}
-	if (AsyncResult.isSuccess(registry.get(StudentScheduleMachineAtom.ref))) {
-		registry.set(
-			StudentScheduleMachineAtom.send,
-			StudentScheduleEvents.DetachSignedInUser()
-		)
-	}
+	registry.set(
+		ProviderConfigMachineAtom.send,
+		ProviderConfigEvents.RefreshConfig()
+	)
+	registry.set(
+		StudentScheduleMachineAtom.send,
+		StudentScheduleEvents.DetachSignedInUser()
+	)
 }
 
 type MutableAcademicProfile = {

@@ -76,6 +76,7 @@ import type { AuthLoginScreen as AuthLoginScreenComponent } from "./domains/iden
 import type { OnboardingStepperDialog as OnboardingStepperDialogComponent } from "./domains/identity/OnboardingWizardScreen"
 import {
 	buildOnboardingRedirectPath,
+	type InternalRedirectPath,
 	sanitizePostAuthRedirectPath
 } from "./domains/identity/redirect"
 import type {
@@ -242,7 +243,7 @@ export interface AhademyAppShellProps {
 	readonly initialLocale?: AhademyLocale | undefined
 	readonly initialTheme?: AhademyTheme | undefined
 	readonly defaultSidebarOpen?: boolean | undefined
-	readonly loginRedirectTarget?: string | undefined
+	readonly loginRedirectTarget?: InternalRedirectPath | undefined
 	readonly adminDeniedReason?:
 		| "unauthenticated"
 		| "forbidden_role"
@@ -379,7 +380,7 @@ registerUserSessionResetHook((registry) => {
 })
 
 const navigateAfterPostAuthRedirect = (
-	loginRedirectTarget: string | undefined,
+	loginRedirectTarget: InternalRedirectPath | undefined,
 	selectTab: (tab: AhademyNavTab) => void,
 	onNavigateInternalPath?: ((path: string) => void) | undefined
 ): void => {
@@ -526,7 +527,7 @@ function AhademyAppShellBody({
 	readonly initialAdvancedSearchOpen?: boolean | undefined
 	readonly initialTheme?: AhademyTheme | undefined
 	readonly defaultSidebarOpen?: boolean | undefined
-	readonly loginRedirectTarget?: string | undefined
+	readonly loginRedirectTarget?: InternalRedirectPath | undefined
 	readonly adminDeniedReason?:
 		| "unauthenticated"
 		| "forbidden_role"

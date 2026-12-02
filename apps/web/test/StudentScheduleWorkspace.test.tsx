@@ -14,7 +14,7 @@ import {
 } from "@ahademy/domain"
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { Effect, Layer } from "effect"
-import { AsyncResult, AtomRegistry } from "effect/reactivity"
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
 	signOutUserInAtoms,
@@ -29,7 +29,10 @@ import {
 import { AhademyI18nProvider } from "../src/i18n"
 import { AhademyAtomRegistryProvider } from "../src/shared/atom-registry"
 import {
+	appAtomRuntime,
+	AppLayer,
 	createStudentScheduleMachineAtom,
+	ProviderConfigMachineAtom,
 	StudentScheduleMachineAtom
 } from "../src/shared/atom-runtime"
 
@@ -624,6 +627,127 @@ describe("StudentScheduleWorkspace", () => {
 			})
 		} finally {
 			unmountResult()
+			fetchSpy.mockRestore()
+		}
+	})
+
+	it("queues DetachSignedInUser when signOutUserInAtoms runs while StudentScheduleMachineAtom.ref is still Initial", async () => {
+		const staleSnapshot: StudentScheduleSnapshot = {
+			entries: [
+				{
+					_tag: "OneOffEntry",
+					entryId: ScheduleEntryId.makeUnsafe("stale-local-initial-1"),
+					title: "Stale Local Class",
+					category: "study_block",
+					date: "2026-11-23",
+					startMinute: 420,
+					endMinute: 480,
+					updatedAtEpochMs: 100
+				}
+			],
+			overrides: []
+		}
+		window.localStorage.setItem(
+			STUDENT_SCHEDULE_STORAGE_KEY,
+			encodeStudentScheduleSnapshotJson(staleSnapshot)
+		)
+
+		const removeItemSpy = vi.spyOn(Storage.prototype, "removeItem")
+		const fetchSpy = vi
+			.spyOn(globalThis, "fetch")
+			.mockImplementation(async () =>
+				makeNdjsonSuccessResponse({
+					entries: [
+						{
+							_tag: "OneOffEntry",
+							entryId: ScheduleEntryId.makeUnsafe("initial-race-cloud-1"),
+							title: "Private Cloud Initial Race Class",
+							category: "school_class",
+							date: "2026-11-23",
+							startMinute: 480,
+							endMinute: 540,
+							updatedAtEpochMs: Date.now()
+						}
+					],
+					overrides: []
+				})
+			)
+		let resolveStartupGate!: () => void
+		const startupGate = new Promise<void>((resolve) => {
+			resolveStartupGate = resolve
+		})
+		const delayedAppLayer = Layer.merge(
+			AppLayer,
+			Layer.effectDiscard(Effect.promise(() => startupGate))
+		)
+		const registry = AtomRegistry.make({
+			initialValues: [Atom.initialValue(appAtomRuntime.layer, delayedAppLayer)]
+		})
+		const unmountRef = registry.mount(StudentScheduleMachineAtom.ref)
+		const unmountResult = registry.mount(StudentScheduleMachineAtom.result)
+		try {
+			expect(
+				AsyncResult.isInitial(registry.get(StudentScheduleMachineAtom.ref))
+			).toBe(true)
+
+			registry.set(
+				StudentScheduleMachineAtom.send,
+				StudentScheduleEvents.AttachSignedInUser({
+					userId: UserId.makeUnsafe("student-initial-signout-race")
+				})
+			)
+			expect(
+				AsyncResult.isInitial(registry.get(StudentScheduleMachineAtom.ref))
+			).toBe(true)
+
+			signOutUserInAtoms(registry)
+			expect(
+				AsyncResult.isInitial(registry.get(StudentScheduleMachineAtom.ref))
+			).toBe(true)
+			const removeCallsBeforeSettle = removeItemSpy.mock.calls.filter(
+				([key]) => key === STUDENT_SCHEDULE_STORAGE_KEY
+			).length
+
+			resolveStartupGate()
+
+			await waitFor(() => {
+				expect(
+					AsyncResult.isSuccess(registry.get(StudentScheduleMachineAtom.ref))
+				).toBe(true)
+				const sendResult = registry.get(StudentScheduleMachineAtom.send)
+				expect(
+					AsyncResult.isSuccess(sendResult) && !AsyncResult.isWaiting(sendResult)
+				).toBe(true)
+				const stateResult = registry.get(StudentScheduleMachineAtom.result)
+				expect(AsyncResult.isSuccess(stateResult)).toBe(true)
+				if (AsyncResult.isSuccess(stateResult)) {
+					expect(stateResult.value.state.path).toBe("Ready")
+					expect(stateResult.value.value.activeUserId).toBeNull()
+					expect(stateResult.value.value.syncStatus).toBe("guest_local")
+					expect(stateResult.value.value.entries).toHaveLength(0)
+					expect(stateResult.value.value.overrides).toHaveLength(0)
+				}
+				const removeCallsAfterSettle = removeItemSpy.mock.calls.filter(
+					([key]) => key === STUDENT_SCHEDULE_STORAGE_KEY
+				).length
+				expect(removeCallsAfterSettle).toBeGreaterThan(removeCallsBeforeSettle)
+				const providerSend = registry.get(ProviderConfigMachineAtom.send)
+				expect(
+					AsyncResult.isSuccess(providerSend) &&
+						!AsyncResult.isWaiting(providerSend)
+				).toBe(true)
+			})
+
+			expect(
+				window.localStorage.getItem(STUDENT_SCHEDULE_STORAGE_KEY)
+			).toBeNull()
+		} finally {
+			resolveStartupGate()
+			unmountResult()
+			unmountRef()
+			registry.dispose()
+			window.localStorage.clear()
+			removeItemSpy.mockRestore()
 			fetchSpy.mockRestore()
 		}
 	})
