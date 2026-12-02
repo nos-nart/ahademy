@@ -283,145 +283,167 @@ function useSyncedInputRef(
 	)
 }
 
-export function MindMapInspector({
-	copy,
-	locale,
+function MindMapInspectorShell({
 	surface,
-	docScopeKey,
-	activeNode,
-	rootNodeId,
+	ariaLabel,
+	children
+}: {
+	readonly surface: StudyStudioSurface
+	readonly ariaLabel: string
+	readonly children: ReactNode
+}) {
+	if (surface === "canvas") {
+		return (
+			<aside
+				data-slot="mind-map-selected-inspector"
+				aria-label={ariaLabel}
+				className="flex h-full w-full flex-col overflow-hidden bg-background"
+			>
+				{children}
+			</aside>
+		)
+	}
+
+	return (
+		<div
+			data-slot="mind-map-selected-inspector"
+			className="flex flex-col overflow-hidden rounded border border-border bg-card"
+		>
+			{children}
+		</div>
+	)
+}
+
+function MindMapCrossLinkInspector({
+	copy,
 	selectedCrossLink,
 	formattedLabels,
-	breadcrumb,
-	inspectorViewMode,
-	titleInputRef,
 	crossLinkLabelInputRef,
-	inspectorFooter,
-	onPatchTitle,
-	onPatchDetail,
-	onSelectCategory,
-	onFlushEdits,
-	onSetViewMode,
 	onUpdateCrossLinkLabel,
+	onFlushEdits,
 	onDeleteCrossLink,
-	onClearSelectedCrossLink,
-	onSelectNodeForAi
-}: MindMapInspectorProps) {
-	const isHydratedClient = useIsHydratedClient()
-	const isRootNode =
-		(rootNodeId !== undefined && activeNode.id === rootNodeId) ||
-		activeNode.category === "root"
+	onClearSelectedCrossLink
+}: {
+	readonly copy: MindMapCopy
+	readonly selectedCrossLink: MindMapCrossLink
+	readonly formattedLabels: ReadonlyMap<string, string>
+	readonly crossLinkLabelInputRef: RefObject<HTMLInputElement | null>
+	readonly onUpdateCrossLinkLabel: (linkId: string, label: string) => void
+	readonly onFlushEdits: () => void
+	readonly onDeleteCrossLink: (linkId: string) => void
+	readonly onClearSelectedCrossLink: () => void
+}) {
+	const crossLinkInputRefCallback = useSyncedInputRef(
+		crossLinkLabelInputRef,
+		selectedCrossLink.label ?? ""
+	)
+	const fromTitle =
+		formattedLabels.get(selectedCrossLink.fromNodeId) ??
+		selectedCrossLink.fromNodeId
+	const toTitle =
+		formattedLabels.get(selectedCrossLink.toNodeId) ??
+		selectedCrossLink.toNodeId
+
+	return (
+		<div
+			data-slot="mind-map-cross-link-inspector"
+			className="flex h-full flex-col justify-between gap-4 bg-background px-5 py-4"
+		>
+			<div className="space-y-4">
+				<div className="flex items-center justify-between gap-2">
+					<span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary-border">
+						<Link2 className="size-3.5" aria-hidden="true" />
+						{copy.crossLinkInspectorHeading}
+					</span>
+					<Button
+						type="button"
+						variant="ghost"
+						size="xs"
+						onClick={onClearSelectedCrossLink}
+					>
+						{copy.crossLinkBackToNode}
+					</Button>
+				</div>
+
+				<div
+					data-slot="mind-map-cross-link-endpoints"
+					className="flex flex-wrap items-center gap-2 rounded-sm border border-border bg-muted/25 px-3 py-2.5 text-xs font-semibold text-foreground"
+				>
+					<span className="truncate">{fromTitle}</span>
+					<ArrowRight
+						className="size-3.5 shrink-0 text-primary-border"
+						aria-hidden="true"
+					/>
+					<span className="truncate">{toTitle}</span>
+				</div>
+
+				<div className="space-y-1.5">
+					<label
+						htmlFor={`cross-link-label-${selectedCrossLink.id}`}
+						className="block text-xs font-semibold text-muted-foreground"
+					>
+						{copy.crossLinkLabelHeading}
+					</label>
+					<Input
+						ref={crossLinkInputRefCallback}
+						id={`cross-link-label-${selectedCrossLink.id}`}
+						key={selectedCrossLink.id}
+						data-slot="mind-map-cross-link-label-input"
+						defaultValue={selectedCrossLink.label ?? ""}
+						placeholder={copy.crossLinkLabelPlaceholder}
+						onChange={(event) =>
+							onUpdateCrossLinkLabel(selectedCrossLink.id, event.target.value)
+						}
+						onBlur={onFlushEdits}
+					/>
+				</div>
+			</div>
+
+			<div className="border-t-2 border-border pt-3">
+				<Button
+					type="button"
+					variant="destructive"
+					size="sm"
+					data-slot="mind-map-delete-cross-link-btn"
+					className="w-full justify-center"
+					onClick={() => onDeleteCrossLink(selectedCrossLink.id)}
+				>
+					<Trash2 className="size-3.5" aria-hidden="true" />
+					<span>{copy.crossLinkDeleteButton}</span>
+				</Button>
+			</div>
+		</div>
+	)
+}
+
+function MindMapNodeHeader({
+	copy,
+	activeNode,
+	isRootNode,
+	breadcrumb,
+	titleInputRef,
+	onPatchTitle,
+	onFlushEdits,
+	onSelectCategory
+}: {
+	readonly copy: MindMapCopy
+	readonly activeNode: MindMapNode
+	readonly isRootNode: boolean
+	readonly breadcrumb: string
+	readonly titleInputRef: RefObject<HTMLInputElement | null>
+	readonly onPatchTitle: (nodeId: string, label: string) => void
+	readonly onFlushEdits: () => void
+	readonly onSelectCategory: (
+		nodeId: string,
+		category: MindMapNodeCategory
+	) => void
+}) {
 	const titleInputRefCallback = useSyncedInputRef(
 		titleInputRef,
 		activeNode.label
 	)
-	const crossLinkInputRefCallback = useSyncedInputRef(
-		crossLinkLabelInputRef,
-		selectedCrossLink?.label ?? ""
-	)
 
-	if (selectedCrossLink !== null) {
-		const fromTitle =
-			formattedLabels.get(selectedCrossLink.fromNodeId) ??
-			selectedCrossLink.fromNodeId
-		const toTitle =
-			formattedLabels.get(selectedCrossLink.toNodeId) ??
-			selectedCrossLink.toNodeId
-
-		const crossLinkContent = (
-			<div
-				data-slot="mind-map-cross-link-inspector"
-				className="flex h-full flex-col justify-between gap-4 bg-background px-5 py-4"
-			>
-				<div className="space-y-4">
-					<div className="flex items-center justify-between gap-2">
-						<span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary-border">
-							<Link2 className="size-3.5" aria-hidden="true" />
-							{copy.crossLinkInspectorHeading}
-						</span>
-						<Button
-							type="button"
-							variant="ghost"
-							size="xs"
-							onClick={onClearSelectedCrossLink}
-						>
-							{copy.crossLinkBackToNode}
-						</Button>
-					</div>
-
-					<div
-						data-slot="mind-map-cross-link-endpoints"
-						className="flex flex-wrap items-center gap-2 rounded-sm border border-border bg-muted/25 px-3 py-2.5 text-xs font-semibold text-foreground"
-					>
-						<span className="truncate">{fromTitle}</span>
-						<ArrowRight
-							className="size-3.5 shrink-0 text-primary-border"
-							aria-hidden="true"
-						/>
-						<span className="truncate">{toTitle}</span>
-					</div>
-
-					<div className="space-y-1.5">
-						<label
-							htmlFor={`cross-link-label-${selectedCrossLink.id}`}
-							className="block text-xs font-semibold text-muted-foreground"
-						>
-							{copy.crossLinkLabelHeading}
-						</label>
-						<Input
-							ref={crossLinkInputRefCallback}
-							id={`cross-link-label-${selectedCrossLink.id}`}
-							key={selectedCrossLink.id}
-							data-slot="mind-map-cross-link-label-input"
-							defaultValue={selectedCrossLink.label ?? ""}
-							placeholder={copy.crossLinkLabelPlaceholder}
-							onChange={(event) =>
-								onUpdateCrossLinkLabel(selectedCrossLink.id, event.target.value)
-							}
-							onBlur={onFlushEdits}
-						/>
-					</div>
-				</div>
-
-				<div className="border-t-2 border-border pt-3">
-					<Button
-						type="button"
-						variant="destructive"
-						size="sm"
-						data-slot="mind-map-delete-cross-link-btn"
-						className="w-full justify-center"
-						onClick={() => onDeleteCrossLink(selectedCrossLink.id)}
-					>
-						<Trash2 className="size-3.5" aria-hidden="true" />
-						<span>{copy.crossLinkDeleteButton}</span>
-					</Button>
-				</div>
-			</div>
-		)
-
-		if (surface === "canvas") {
-			return (
-				<aside
-					data-slot="mind-map-selected-inspector"
-					aria-label={copy.inspectorAriaLabel}
-					className="flex h-full w-full flex-col overflow-hidden bg-background"
-				>
-					{crossLinkContent}
-				</aside>
-			)
-		}
-
-		return (
-			<div
-				data-slot="mind-map-selected-inspector"
-				className="flex flex-col overflow-hidden rounded border border-border bg-card"
-			>
-				{crossLinkContent}
-			</div>
-		)
-	}
-
-	const headerContent = (
+	return (
 		<div className="shrink-0 space-y-3 bg-background px-5 pt-4 pb-3.5">
 			<div className="flex items-center justify-between gap-3">
 				<p
@@ -495,8 +517,92 @@ export function MindMapInspector({
 			) : null}
 		</div>
 	)
+}
 
-	const editorBody = (
+function MindMapNodeEditorField({
+	docScopeKey,
+	activeNode,
+	locale,
+	surface,
+	copy,
+	isHydratedClient,
+	onPatchDetail,
+	onFlushEdits
+}: {
+	readonly docScopeKey: string
+	readonly activeNode: MindMapNode
+	readonly locale: "vi" | "en"
+	readonly surface: StudyStudioSurface
+	readonly copy: MindMapCopy
+	readonly isHydratedClient: boolean
+	readonly onPatchDetail: (nodeId: string, detailMarkdown: string) => void
+	readonly onFlushEdits: () => void
+}) {
+	const editorDocId = `${docScopeKey}:${activeNode.id}`
+	const editorValue = activeNode.detailMarkdown ?? ""
+	const editorClassName =
+		surface === "canvas" ? "min-h-0 flex-1" : "h-56"
+	const handleDetailChange = (nextMarkdown: string) =>
+		onPatchDetail(activeNode.id, nextMarkdown)
+
+	const fallbackEditor = (
+		<MindMapEditorFallback
+			docId={editorDocId}
+			value={editorValue}
+			placeholder={copy.detailPlaceholder}
+			onChange={handleDetailChange}
+			onBlur={onFlushEdits}
+			className={editorClassName}
+		/>
+	)
+
+	if (!isHydratedClient) {
+		return fallbackEditor
+	}
+
+	return (
+		<Suspense fallback={fallbackEditor}>
+			<AsyncStemMarkdownEditor
+				docId={editorDocId}
+				value={editorValue}
+				locale={locale}
+				placeholder={copy.detailPlaceholder}
+				onChange={handleDetailChange}
+				onBlur={onFlushEdits}
+				className={editorClassName}
+			/>
+		</Suspense>
+	)
+}
+
+function MindMapNodeNotesBody({
+	copy,
+	locale,
+	surface,
+	docScopeKey,
+	activeNode,
+	inspectorViewMode,
+	isHydratedClient,
+	onPatchDetail,
+	onFlushEdits,
+	onSetViewMode
+}: {
+	readonly copy: MindMapCopy
+	readonly locale: "vi" | "en"
+	readonly surface: StudyStudioSurface
+	readonly docScopeKey: string
+	readonly activeNode: MindMapNode
+	readonly inspectorViewMode: MindMapInspectorViewMode
+	readonly isHydratedClient: boolean
+	readonly onPatchDetail: (nodeId: string, detailMarkdown: string) => void
+	readonly onFlushEdits: () => void
+	readonly onSetViewMode: (mode: MindMapInspectorViewMode) => void
+}) {
+	const hasDetailMarkdown =
+		activeNode.detailMarkdown !== undefined &&
+		activeNode.detailMarkdown.trim().length > 0
+
+	return (
 		<div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
 			<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border/80 bg-background px-4 pt-3 pb-2">
 				<span className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
@@ -560,45 +666,16 @@ export function MindMapInspector({
 			</div>
 
 			{inspectorViewMode === "write" ? (
-				isHydratedClient ? (
-					<Suspense
-						fallback={
-							<MindMapEditorFallback
-								docId={`${docScopeKey}:${activeNode.id}`}
-								value={activeNode.detailMarkdown ?? ""}
-								placeholder={copy.detailPlaceholder}
-								onChange={(nextMarkdown) =>
-									onPatchDetail(activeNode.id, nextMarkdown)
-								}
-								onBlur={onFlushEdits}
-								className={surface === "canvas" ? "min-h-0 flex-1" : "h-56"}
-							/>
-						}
-					>
-						<AsyncStemMarkdownEditor
-							docId={`${docScopeKey}:${activeNode.id}`}
-							value={activeNode.detailMarkdown ?? ""}
-							locale={locale}
-							placeholder={copy.detailPlaceholder}
-							onChange={(nextMarkdown) =>
-								onPatchDetail(activeNode.id, nextMarkdown)
-							}
-							onBlur={onFlushEdits}
-							className={surface === "canvas" ? "min-h-0 flex-1" : "h-56"}
-						/>
-					</Suspense>
-				) : (
-					<MindMapEditorFallback
-						docId={`${docScopeKey}:${activeNode.id}`}
-						value={activeNode.detailMarkdown ?? ""}
-						placeholder={copy.detailPlaceholder}
-						onChange={(nextMarkdown) =>
-							onPatchDetail(activeNode.id, nextMarkdown)
-						}
-						onBlur={onFlushEdits}
-						className={surface === "canvas" ? "min-h-0 flex-1" : "h-56"}
-					/>
-				)
+				<MindMapNodeEditorField
+					docScopeKey={docScopeKey}
+					activeNode={activeNode}
+					locale={locale}
+					surface={surface}
+					copy={copy}
+					isHydratedClient={isHydratedClient}
+					onPatchDetail={onPatchDetail}
+					onFlushEdits={onFlushEdits}
+				/>
 			) : (
 				<div
 					data-slot="mind-map-inspector-preview"
@@ -608,8 +685,7 @@ export function MindMapInspector({
 							: "max-h-64 overflow-y-auto border-t border-border/80 bg-background px-5 py-4 text-sm leading-relaxed text-foreground"
 					}
 				>
-					{activeNode.detailMarkdown !== undefined &&
-					activeNode.detailMarkdown.trim().length > 0 ? (
+					{hasDetailMarkdown && activeNode.detailMarkdown !== undefined ? (
 						<StemMarkdownRenderer markdown={activeNode.detailMarkdown} />
 					) : (
 						<p className="text-xs leading-relaxed text-muted-foreground">
@@ -620,11 +696,33 @@ export function MindMapInspector({
 			)}
 		</div>
 	)
+}
 
-	const hasFooterSection =
-		onSelectNodeForAi !== undefined || inspectorFooter !== undefined
+function MindMapInspectorFooterSection({
+	copy,
+	activeNode,
+	breadcrumb,
+	inspectorFooter,
+	onFlushEdits,
+	onSelectNodeForAi
+}: {
+	readonly copy: MindMapCopy
+	readonly activeNode: MindMapNode
+	readonly breadcrumb: string
+	readonly inspectorFooter?: ReactNode | undefined
+	readonly onFlushEdits: () => void
+	readonly onSelectNodeForAi?:
+		| ((payload: {
+				readonly node: MindMapNode
+				readonly breadcrumb: string
+		  }) => void)
+		| undefined
+}) {
+	if (onSelectNodeForAi === undefined && inspectorFooter === undefined) {
+		return null
+	}
 
-	const footerContent = hasFooterSection ? (
+	return (
 		<div className="shrink-0 space-y-3 border-t-2 border-border bg-muted/15 px-5 py-3.5">
 			{onSelectNodeForAi !== undefined ? (
 				<Button
@@ -659,30 +757,93 @@ export function MindMapInspector({
 				</div>
 			) : null}
 		</div>
-	) : null
+	)
+}
 
-	if (surface === "canvas") {
+export function MindMapInspector({
+	copy,
+	locale,
+	surface,
+	docScopeKey,
+	activeNode,
+	rootNodeId,
+	selectedCrossLink,
+	formattedLabels,
+	breadcrumb,
+	inspectorViewMode,
+	titleInputRef,
+	crossLinkLabelInputRef,
+	inspectorFooter,
+	onPatchTitle,
+	onPatchDetail,
+	onSelectCategory,
+	onFlushEdits,
+	onSetViewMode,
+	onUpdateCrossLinkLabel,
+	onDeleteCrossLink,
+	onClearSelectedCrossLink,
+	onSelectNodeForAi
+}: MindMapInspectorProps) {
+	const isHydratedClient = useIsHydratedClient()
+	const isRootNode =
+		(rootNodeId !== undefined && activeNode.id === rootNodeId) ||
+		activeNode.category === "root"
+
+	if (selectedCrossLink !== null) {
 		return (
-			<aside
-				data-slot="mind-map-selected-inspector"
-				aria-label={copy.inspectorAriaLabel}
-				className="flex h-full w-full flex-col overflow-hidden bg-background"
+			<MindMapInspectorShell
+				surface={surface}
+				ariaLabel={copy.inspectorAriaLabel}
 			>
-				{headerContent}
-				{editorBody}
-				{footerContent}
-			</aside>
+				<MindMapCrossLinkInspector
+					copy={copy}
+					selectedCrossLink={selectedCrossLink}
+					formattedLabels={formattedLabels}
+					crossLinkLabelInputRef={crossLinkLabelInputRef}
+					onUpdateCrossLinkLabel={onUpdateCrossLinkLabel}
+					onFlushEdits={onFlushEdits}
+					onDeleteCrossLink={onDeleteCrossLink}
+					onClearSelectedCrossLink={onClearSelectedCrossLink}
+				/>
+			</MindMapInspectorShell>
 		)
 	}
 
 	return (
-		<div
-			data-slot="mind-map-selected-inspector"
-			className="flex flex-col overflow-hidden rounded border border-border bg-card"
+		<MindMapInspectorShell
+			surface={surface}
+			ariaLabel={copy.inspectorAriaLabel}
 		>
-			{headerContent}
-			{editorBody}
-			{footerContent}
-		</div>
+			<MindMapNodeHeader
+				copy={copy}
+				activeNode={activeNode}
+				isRootNode={isRootNode}
+				breadcrumb={breadcrumb}
+				titleInputRef={titleInputRef}
+				onPatchTitle={onPatchTitle}
+				onFlushEdits={onFlushEdits}
+				onSelectCategory={onSelectCategory}
+			/>
+			<MindMapNodeNotesBody
+				copy={copy}
+				locale={locale}
+				surface={surface}
+				docScopeKey={docScopeKey}
+				activeNode={activeNode}
+				inspectorViewMode={inspectorViewMode}
+				isHydratedClient={isHydratedClient}
+				onPatchDetail={onPatchDetail}
+				onFlushEdits={onFlushEdits}
+				onSetViewMode={onSetViewMode}
+			/>
+			<MindMapInspectorFooterSection
+				copy={copy}
+				activeNode={activeNode}
+				breadcrumb={breadcrumb}
+				inspectorFooter={inspectorFooter}
+				onFlushEdits={onFlushEdits}
+				onSelectNodeForAi={onSelectNodeForAi}
+			/>
+		</MindMapInspectorShell>
 	)
 }

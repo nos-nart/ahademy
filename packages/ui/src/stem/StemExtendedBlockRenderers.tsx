@@ -214,111 +214,123 @@ export function VariationTableCard({
 	)
 }
 
-export function LogicTreeCard({
+type ExtendedStemCopy = (typeof EXTENDED_STEM_COPY)["vi" | "en"]
+
+type LogicTreeBranch = NonNullable<LogicTreeBlockSpec["branches"]>[number]
+
+function LogicTreeCardHeader({
+	badgeText,
+	title
+}: {
+	readonly badgeText: string
+	readonly title?: string | undefined
+}) {
+	return (
+		<div className="mb-2 flex items-center justify-between gap-2">
+			<Badge variant="outline">{badgeText}</Badge>
+			{title !== undefined && (
+				<span className="text-xs font-medium text-muted-foreground">
+					{title}
+				</span>
+			)}
+		</div>
+	)
+}
+
+function LogicTreeTruthTableCard({
 	spec,
-	locale = "vi"
+	copy
 }: {
 	readonly spec: LogicTreeBlockSpec
-	readonly locale?: "vi" | "en" | undefined
+	readonly copy: ExtendedStemCopy
 }) {
-	const copy = EXTENDED_STEM_COPY[locale]
-	const rawSvgId = useId()
-	const arrowId = toSvgSafeId("logic-arrow", rawSvgId)
-
-	if (spec.treeKind === "truth_table" && spec.columns && spec.rows) {
-		const nextColKey = makeKeyTracker()
-		return (
-			<figure
-				data-stem-block="logic-tree"
-				data-logic-kind={spec.treeKind}
-				className="my-3 rounded border bg-card p-3"
-			>
-				<div className="mb-2 flex items-center justify-between gap-2">
-					<Badge variant="outline">{copy.truthTableBadge}</Badge>
-					{spec.title !== undefined && (
-						<span className="text-xs font-medium text-muted-foreground">
-							{spec.title}
-						</span>
-					)}
-				</div>
-				<div className="overflow-x-auto">
-					<table className="w-full border-collapse border border-border text-center text-xs">
-						<thead>
-							<tr className="border-b border-border bg-muted/30">
-								{spec.columns.map((col) => (
-									<th key={nextColKey(`col-${col}`)} className="border-r border-border px-2.5 py-1.5 font-semibold">
-										{col}
-									</th>
+	const columns = spec.columns ?? []
+	const rows = spec.rows ?? []
+	const nextColKey = makeKeyTracker()
+	return (
+		<figure
+			data-stem-block="logic-tree"
+			data-logic-kind={spec.treeKind}
+			className="my-3 rounded border bg-card p-3"
+		>
+			<LogicTreeCardHeader badgeText={copy.truthTableBadge} title={spec.title} />
+			<div className="overflow-x-auto">
+				<table className="w-full border-collapse border border-border text-center text-xs">
+					<thead>
+						<tr className="border-b border-border bg-muted/30">
+							{columns.map((col) => (
+								<th key={nextColKey(`col-${col}`)} className="border-r border-border px-2.5 py-1.5 font-semibold">
+									{col}
+								</th>
+							))}
+						</tr>
+					</thead>
+					<tbody>
+						{rows.map((row, rIdx) => (
+							<tr key={`row-${rIdx}`} className="border-b border-border">
+								{row.map((val, cIdx) => (
+									<td key={`cell-${rIdx}-${cIdx}`} className="border-r border-border px-2.5 py-1.5">
+										{val}
+									</td>
 								))}
 							</tr>
-						</thead>
-						<tbody>
-							{spec.rows.map((row, rIdx) => (
-								<tr key={`row-${rIdx}`} className="border-b border-border">
-									{row.map((val, cIdx) => (
-										<td key={`cell-${rIdx}-${cIdx}`} className="border-r border-border px-2.5 py-1.5">
-											{val}
-										</td>
-									))}
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-			</figure>
-		)
-	}
+						))}
+					</tbody>
+				</table>
+			</div>
+		</figure>
+	)
+}
 
-	if (spec.treeKind === "venn" && spec.sets && spec.sets.length > 0) {
-		const sets = spec.sets.slice(0, 3)
-		return (
-			<figure
-				data-stem-block="logic-tree"
-				data-logic-kind="venn"
-				className="my-3 rounded border bg-card p-3"
-			>
-				<div className="mb-2 flex items-center justify-between gap-2">
-					<Badge variant="outline">{copy.vennBadge}</Badge>
-					{spec.title !== undefined && (
-						<span className="text-xs font-medium text-muted-foreground">
-							{spec.title}
-						</span>
-					)}
-				</div>
-				<svg viewBox="0 0 320 170" className="h-44 w-full" role="img" aria-label={spec.title ?? copy.vennAriaFallback}>
-					{sets.map((s, idx) => {
-						const cx = sets.length === 1 ? 160 : idx === 0 ? 115 : idx === 1 ? 205 : 160
-						const cy = idx === 2 ? 105 : 75
-						return (
-							<g key={`venn-${idx}`}>
-								<circle
-									cx={cx}
-									cy={cy}
-									r={48}
-									fill="currentColor"
-									fillOpacity={0.07}
-									stroke="currentColor"
-									strokeWidth={1.6}
-								/>
-								<text x={cx} y={cy - 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="currentColor">
-									{s.label}
+function LogicTreeVennCard({
+	spec,
+	copy
+}: {
+	readonly spec: LogicTreeBlockSpec
+	readonly copy: ExtendedStemCopy
+}) {
+	const sets = (spec.sets ?? []).slice(0, 3)
+	return (
+		<figure
+			data-stem-block="logic-tree"
+			data-logic-kind="venn"
+			className="my-3 rounded border bg-card p-3"
+		>
+			<LogicTreeCardHeader badgeText={copy.vennBadge} title={spec.title} />
+			<svg viewBox="0 0 320 170" className="h-44 w-full" role="img" aria-label={spec.title ?? copy.vennAriaFallback}>
+				{sets.map((s, idx) => {
+					const cx = sets.length === 1 ? 160 : idx === 0 ? 115 : idx === 1 ? 205 : 160
+					const cy = idx === 2 ? 105 : 75
+					return (
+						<g key={`venn-${idx}`}>
+							<circle
+								cx={cx}
+								cy={cy}
+								r={48}
+								fill="currentColor"
+								fillOpacity={0.07}
+								stroke="currentColor"
+								strokeWidth={1.6}
+							/>
+							<text x={cx} y={cy - 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="currentColor">
+								{s.label}
+							</text>
+							{s.count !== undefined && (
+								<text x={cx} y={cy + 14} textAnchor="middle" fontSize={10} fill="currentColor">
+									n = {s.count}
 								</text>
-								{s.count !== undefined && (
-									<text x={cx} y={cy + 14} textAnchor="middle" fontSize={10} fill="currentColor">
-										n = {s.count}
-									</text>
-								)}
-							</g>
-						)
-					})}
-				</svg>
-			</figure>
-		)
-	}
+							)}
+						</g>
+					)
+				})}
+			</svg>
+		</figure>
+	)
+}
 
-	const branches = spec.branches ?? []
+function groupLogicTreeBranches(branches: ReadonlyArray<LogicTreeBranch>) {
 	const roots = branches.filter((b) => !b.parentId)
-	const childrenByParent = new Map<string, typeof branches>()
+	const childrenByParent = new Map<string, Array<LogicTreeBranch>>()
 	for (const b of branches) {
 		if (b.parentId) {
 			const list = childrenByParent.get(b.parentId) ?? []
@@ -326,8 +338,140 @@ export function LogicTreeCard({
 		}
 	}
 	const svgHeight = Math.max(150, branches.length * 38 + 40)
-	const rootX = 36
-	const rootY = svgHeight / 2
+	return {
+		roots,
+		childrenByParent,
+		svgHeight,
+		rootX: 36,
+		rootY: svgHeight / 2
+	}
+}
+
+function LogicTreeChildBranch({
+	kid,
+	kIdx,
+	kidCount,
+	bx,
+	by,
+	arrowId
+}: {
+	readonly kid: LogicTreeBranch
+	readonly kIdx: number
+	readonly kidCount: number
+	readonly bx: number
+	readonly by: number
+	readonly arrowId: string
+}) {
+	const ky = by + (kIdx - (kidCount - 1) / 2) * 32
+	const kx = 264
+	return (
+		<g>
+			<line
+				x1={bx + 22}
+				y1={by}
+				x2={kx - 16}
+				y2={ky}
+				stroke="currentColor"
+				strokeWidth={1.2}
+				markerEnd={`url(#${arrowId})`}
+			/>
+			{kid.weight !== undefined && (
+				<text x={(bx + 22 + kx - 16) / 2} y={(by + ky) / 2 - 5} textAnchor="middle" fontSize={9} fill="currentColor">
+					{kid.weight}
+				</text>
+			)}
+			<rect x={kx - 16} y={ky - 11} width={44} height={22} rx={4} fill="none" stroke="currentColor" />
+			<text x={kx + 6} y={ky + 3} textAnchor="middle" fontSize={9.5} fill="currentColor">
+				{kid.label}
+			</text>
+			{kid.leafOutcome !== undefined && (
+				<text x={kx + 34} y={ky + 3} fontSize={9.5} fontWeight={600} fill="currentColor">
+					→ {kid.leafOutcome}
+				</text>
+			)}
+		</g>
+	)
+}
+
+function LogicTreeBranchGroup({
+	branch,
+	idx,
+	rootCount,
+	svgHeight,
+	rootX,
+	rootY,
+	kids,
+	arrowId
+}: {
+	readonly branch: LogicTreeBranch
+	readonly idx: number
+	readonly rootCount: number
+	readonly svgHeight: number
+	readonly rootX: number
+	readonly rootY: number
+	readonly kids: ReadonlyArray<LogicTreeBranch>
+	readonly arrowId: string
+}) {
+	const stepY = svgHeight / Math.max(1, rootCount + 1)
+	const bx = 148
+	const by = stepY * (idx + 1)
+	return (
+		<g>
+			<line
+				x1={rootX + 14}
+				y1={rootY}
+				x2={bx - 16}
+				y2={by}
+				stroke="currentColor"
+				strokeWidth={1.3}
+				markerEnd={`url(#${arrowId})`}
+			/>
+			{branch.weight !== undefined && (
+				<text
+					x={(rootX + bx) / 2 - 4}
+					y={(rootY + by) / 2 - 6}
+					textAnchor="middle"
+					fontSize={9}
+					fill="currentColor"
+				>
+					{branch.weight}
+				</text>
+			)}
+			<rect x={bx - 16} y={by - 12} width={38} height={24} rx={4} fill="none" stroke="currentColor" />
+			<text x={bx + 3} y={by + 3} textAnchor="middle" fontSize={10} fill="currentColor">
+				{branch.label}
+			</text>
+			{kids.length === 0 && branch.leafOutcome !== undefined && (
+				<text x={bx + 28} y={by + 3} fontSize={9.5} fontWeight={600} fill="currentColor">
+					→ {branch.leafOutcome}
+				</text>
+			)}
+			{kids.map((kid, kIdx) => (
+				<LogicTreeChildBranch
+					key={kid.id}
+					kid={kid}
+					kIdx={kIdx}
+					kidCount={kids.length}
+					bx={bx}
+					by={by}
+					arrowId={arrowId}
+				/>
+			))}
+		</g>
+	)
+}
+
+function LogicTreeProbabilityCard({
+	spec,
+	copy
+}: {
+	readonly spec: LogicTreeBlockSpec
+	readonly copy: ExtendedStemCopy
+}) {
+	const rawSvgId = useId()
+	const arrowId = toSvgSafeId("logic-arrow", rawSvgId)
+	const { roots, childrenByParent, svgHeight, rootX, rootY } =
+		groupLogicTreeBranches(spec.branches ?? [])
 
 	return (
 		<figure
@@ -335,14 +479,10 @@ export function LogicTreeCard({
 			data-logic-kind={spec.treeKind}
 			className="my-3 rounded border bg-card p-3"
 		>
-			<div className="mb-2 flex items-center justify-between gap-2">
-				<Badge variant="outline">{copy.logicTreePrefix} ({spec.treeKind})</Badge>
-				{spec.title !== undefined && (
-					<span className="text-xs font-medium text-muted-foreground">
-						{spec.title}
-					</span>
-				)}
-			</div>
+			<LogicTreeCardHeader
+				badgeText={`${copy.logicTreePrefix} (${spec.treeKind})`}
+				title={spec.title}
+			/>
 			<svg
 				viewBox={`0 0 360 ${svgHeight}`}
 				className="h-44 w-full"
@@ -358,79 +498,42 @@ export function LogicTreeCard({
 				<text x={rootX} y={rootY + 4} textAnchor="middle" fontSize={10} fontWeight={600} fill="currentColor">
 					{spec.rootLabel ?? "Ω"}
 				</text>
-				{roots.map((branch, idx) => {
-					const stepY = svgHeight / Math.max(1, roots.length + 1)
-					const bx = 148
-					const by = stepY * (idx + 1)
-					const kids = childrenByParent.get(branch.id) ?? []
-					return (
-						<g key={branch.id}>
-							<line
-								x1={rootX + 14}
-								y1={rootY}
-								x2={bx - 16}
-								y2={by}
-								stroke="currentColor"
-								strokeWidth={1.3}
-								markerEnd={`url(#${arrowId})`}
-							/>
-							{branch.weight !== undefined && (
-								<text
-									x={(rootX + bx) / 2 - 4}
-									y={(rootY + by) / 2 - 6}
-									textAnchor="middle"
-									fontSize={9}
-									fill="currentColor"
-								>
-									{branch.weight}
-								</text>
-							)}
-							<rect x={bx - 16} y={by - 12} width={38} height={24} rx={4} fill="none" stroke="currentColor" />
-							<text x={bx + 3} y={by + 3} textAnchor="middle" fontSize={10} fill="currentColor">
-								{branch.label}
-							</text>
-							{kids.length === 0 && branch.leafOutcome !== undefined && (
-								<text x={bx + 28} y={by + 3} fontSize={9.5} fontWeight={600} fill="currentColor">
-									→ {branch.leafOutcome}
-								</text>
-							)}
-							{kids.map((kid, kIdx) => {
-								const ky = by + (kIdx - (kids.length - 1) / 2) * 32
-								const kx = 264
-								return (
-									<g key={kid.id}>
-										<line
-											x1={bx + 22}
-											y1={by}
-											x2={kx - 16}
-											y2={ky}
-											stroke="currentColor"
-											strokeWidth={1.2}
-											markerEnd={`url(#${arrowId})`}
-										/>
-										{kid.weight !== undefined && (
-											<text x={(bx + 22 + kx - 16) / 2} y={(by + ky) / 2 - 5} textAnchor="middle" fontSize={9} fill="currentColor">
-												{kid.weight}
-											</text>
-										)}
-										<rect x={kx - 16} y={ky - 11} width={44} height={22} rx={4} fill="none" stroke="currentColor" />
-										<text x={kx + 6} y={ky + 3} textAnchor="middle" fontSize={9.5} fill="currentColor">
-											{kid.label}
-										</text>
-										{kid.leafOutcome !== undefined && (
-											<text x={kx + 34} y={ky + 3} fontSize={9.5} fontWeight={600} fill="currentColor">
-												→ {kid.leafOutcome}
-											</text>
-										)}
-									</g>
-								)
-							})}
-						</g>
-					)
-				})}
+				{roots.map((branch, idx) => (
+					<LogicTreeBranchGroup
+						key={branch.id}
+						branch={branch}
+						idx={idx}
+						rootCount={roots.length}
+						svgHeight={svgHeight}
+						rootX={rootX}
+						rootY={rootY}
+						kids={childrenByParent.get(branch.id) ?? []}
+						arrowId={arrowId}
+					/>
+				))}
 			</svg>
 		</figure>
 	)
+}
+
+export function LogicTreeCard({
+	spec,
+	locale = "vi"
+}: {
+	readonly spec: LogicTreeBlockSpec
+	readonly locale?: "vi" | "en" | undefined
+}) {
+	const copy = EXTENDED_STEM_COPY[locale]
+
+	if (spec.treeKind === "truth_table" && spec.columns && spec.rows) {
+		return <LogicTreeTruthTableCard spec={spec} copy={copy} />
+	}
+
+	if (spec.treeKind === "venn" && spec.sets && spec.sets.length > 0) {
+		return <LogicTreeVennCard spec={spec} copy={copy} />
+	}
+
+	return <LogicTreeProbabilityCard spec={spec} copy={copy} />
 }
 
 export function DataChartCard({

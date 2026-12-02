@@ -183,6 +183,321 @@ function FlashcardFlipSurface({
 	)
 }
 
+function FlashcardFinishedView({
+	knownCount,
+	totalCount,
+	missedCount,
+	surface,
+	copy,
+	onPracticeMissed,
+	onRestart
+}: {
+	readonly knownCount: number
+	readonly totalCount: number
+	readonly missedCount: number
+	readonly surface: StudyStudioSurface
+	readonly copy: FlashcardCopy
+	readonly onPracticeMissed: () => void
+	readonly onRestart: () => void
+}) {
+	const isCanvas = surface === "canvas"
+	return (
+		<div
+			data-slot="flashcard-deck-viewer"
+			data-state="finished"
+			data-surface={surface}
+			className={
+				isCanvas
+					? "mx-auto flex w-full max-w-lg flex-col items-center gap-5 rounded border-2 border-border bg-background p-8 text-center elevate elevate-muted"
+					: "mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded border-2 border-border bg-card p-8 text-center"
+			}
+		>
+			<p
+				data-slot="flashcard-finished-summary"
+				className="text-lg font-bold text-foreground"
+			>
+				{copy.finishedTitle(knownCount, totalCount)}
+			</p>
+			<div className="flex flex-wrap justify-center gap-2">
+				{missedCount > 0 ? (
+					<Button
+						type="button"
+						variant="default"
+						size="sm"
+						data-slot="flashcard-practice-missed"
+						onClick={onPracticeMissed}
+					>
+						{copy.practiceMissed(missedCount)}
+					</Button>
+				) : null}
+				<Button
+					type="button"
+					variant="secondary"
+					size="sm"
+					data-slot="flashcard-restart-button"
+					onClick={onRestart}
+				>
+					<RotateCcw className="mr-1.5 size-4" />
+					{copy.restart}
+				</Button>
+			</div>
+		</div>
+	)
+}
+
+function FlashcardTopBar({
+	position,
+	totalCount,
+	category,
+	isCanvas,
+	copy,
+	onShuffle,
+	onRestart
+}: {
+	readonly position: number
+	readonly totalCount: number
+	readonly category: FlashcardCategory
+	readonly isCanvas: boolean
+	readonly copy: FlashcardCopy
+	readonly onShuffle: () => void
+	readonly onRestart: () => void
+}) {
+	const buttonVariant = isCanvas ? "secondary" : "ghost"
+	const buttonClassName = isCanvas ? "h-7" : undefined
+	const actions = (
+		<>
+			<Button
+				type="button"
+				variant={buttonVariant}
+				size="xs"
+				className={buttonClassName}
+				data-slot="flashcard-shuffle-button"
+				onClick={onShuffle}
+			>
+				<Shuffle className="mr-1 size-3.5" />
+				{copy.shuffle}
+			</Button>
+			<Button
+				type="button"
+				variant={buttonVariant}
+				size="xs"
+				className={buttonClassName}
+				data-slot="flashcard-restart-button"
+				onClick={onRestart}
+			>
+				<RotateCcw className="mr-1 size-3.5" />
+				{copy.restart}
+			</Button>
+		</>
+	)
+
+	return (
+		<div
+			className={cn(
+				"flex w-full flex-wrap items-center justify-between gap-2 text-xs font-medium text-muted-foreground",
+				isCanvas &&
+					"rounded border-2 border-border bg-background px-3.5 py-2 elevate"
+			)}
+		>
+			<div className="flex items-center gap-2">
+				<span className="tabular-nums font-semibold text-foreground">
+					{copy.progress(position + 1, totalCount)}
+				</span>
+				<Badge variant="outline">{copy.categories[category]}</Badge>
+			</div>
+			{isCanvas ? (
+				<ButtonGroup>{actions}</ButtonGroup>
+			) : (
+				<div className="flex items-center gap-1.5">{actions}</div>
+			)}
+		</div>
+	)
+}
+
+function FlashcardCanvasControls({
+	position,
+	totalCount,
+	copy,
+	onPrev,
+	onMissed,
+	onKnew,
+	onNext
+}: {
+	readonly position: number
+	readonly totalCount: number
+	readonly copy: FlashcardCopy
+	readonly onPrev: () => void
+	readonly onMissed: () => void
+	readonly onKnew: () => void
+	readonly onNext: () => void
+}) {
+	const isFirst = position === 0
+	const isLast = position >= totalCount - 1
+
+	return (
+		<div
+			data-slot="flashcard-canvas-controls"
+			className="flex w-full justify-center"
+		>
+			<ButtonGroup className="hidden sm:inline-flex">
+				<Button
+					type="button"
+					variant="secondary"
+					size="md"
+					data-slot="flashcard-prev-button"
+					disabled={isFirst}
+					onClick={onPrev}
+				>
+					<ArrowLeft className="mr-1 size-4" />
+					{copy.previous}
+				</Button>
+				<Button
+					type="button"
+					variant="secondary"
+					size="md"
+					data-slot="flashcard-missed-button"
+					onClick={onMissed}
+				>
+					<XCircle className="mr-1.5 size-4 text-destructive" />
+					{copy.missed}
+				</Button>
+				<Button
+					type="button"
+					variant="default"
+					size="md"
+					data-slot="flashcard-knew-button"
+					onClick={onKnew}
+				>
+					<CheckCircle2 className="mr-1.5 size-4" />
+					{copy.knew}
+				</Button>
+				<Button
+					type="button"
+					variant="secondary"
+					size="md"
+					data-slot="flashcard-next-button"
+					disabled={isLast}
+					onClick={onNext}
+				>
+					{copy.next}
+					<ArrowRight className="ml-1 size-4" />
+				</Button>
+			</ButtonGroup>
+			<div className="grid w-full grid-cols-2 gap-2 sm:hidden">
+				<Button
+					type="button"
+					variant="secondary"
+					size="md"
+					data-slot="flashcard-missed-button-mobile"
+					onClick={onMissed}
+				>
+					<XCircle className="mr-1.5 size-4 text-destructive" />
+					{copy.missed}
+				</Button>
+				<Button
+					type="button"
+					variant="default"
+					size="md"
+					data-slot="flashcard-knew-button-mobile"
+					onClick={onKnew}
+				>
+					<CheckCircle2 className="mr-1.5 size-4" />
+					{copy.knew}
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					disabled={isFirst}
+					onClick={onPrev}
+				>
+					<ArrowLeft className="mr-1 size-4" />
+					{copy.previous}
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					disabled={isLast}
+					onClick={onNext}
+				>
+					{copy.next}
+					<ArrowRight className="ml-1 size-4" />
+				</Button>
+			</div>
+		</div>
+	)
+}
+
+function FlashcardEmbeddedControls({
+	position,
+	totalCount,
+	copy,
+	onPrev,
+	onMissed,
+	onKnew,
+	onNext
+}: {
+	readonly position: number
+	readonly totalCount: number
+	readonly copy: FlashcardCopy
+	readonly onPrev: () => void
+	readonly onMissed: () => void
+	readonly onKnew: () => void
+	readonly onNext: () => void
+}) {
+	return (
+		<div className="flex w-full flex-wrap items-center justify-between gap-2">
+			<Button
+				type="button"
+				variant="outline"
+				size="md"
+				data-slot="flashcard-prev-button"
+				disabled={position === 0}
+				onClick={onPrev}
+			>
+				<ArrowLeft className="mr-1 size-4" />
+				{copy.previous}
+			</Button>
+
+			<div className="flex items-center gap-2">
+				<Button
+					type="button"
+					variant="outline"
+					size="md"
+					data-slot="flashcard-missed-button"
+					onClick={onMissed}
+				>
+					<XCircle className="mr-1.5 size-4 text-destructive" />
+					{copy.missed}
+				</Button>
+				<Button
+					type="button"
+					variant="default"
+					size="md"
+					data-slot="flashcard-knew-button"
+					onClick={onKnew}
+				>
+					<CheckCircle2 className="mr-1.5 size-4" />
+					{copy.knew}
+				</Button>
+			</div>
+
+			<Button
+				type="button"
+				variant="outline"
+				size="md"
+				data-slot="flashcard-next-button"
+				disabled={position >= totalCount - 1}
+				onClick={onNext}
+			>
+				{copy.next}
+				<ArrowRight className="ml-1 size-4" />
+			</Button>
+		</div>
+	)
+}
+
 function FlashcardDeckViewerBody({
 	deck,
 	locale,
@@ -220,47 +535,31 @@ function FlashcardDeckViewerBody({
 
 	if (finished || card === undefined) {
 		return (
-			<div
-				data-slot="flashcard-deck-viewer"
-				data-state="finished"
-				data-surface={surface}
-				className={
-					isCanvas
-						? "mx-auto flex w-full max-w-lg flex-col items-center gap-5 rounded border-2 border-border bg-background p-8 text-center elevate elevate-muted"
-						: "mx-auto flex w-full max-w-lg flex-col items-center gap-4 rounded border-2 border-border bg-card p-8 text-center"
-				}
-			>
-				<p
-					data-slot="flashcard-finished-summary"
-					className="text-lg font-bold text-foreground"
-				>
-					{copy.finishedTitle(knownIndices.length, order.length)}
-				</p>
-				<div className="flex flex-wrap justify-center gap-2">
-					{missedIndices.length > 0 ? (
-						<Button
-							type="button"
-							variant="default"
-							size="sm"
-							data-slot="flashcard-practice-missed"
-							onClick={() => send(FlashcardDeckEvents.PracticeMissed())}
-						>
-							{copy.practiceMissed(missedIndices.length)}
-						</Button>
-					) : null}
-					<Button
-						type="button"
-						variant="secondary"
-						size="sm"
-						data-slot="flashcard-restart-button"
-						onClick={() => send(FlashcardDeckEvents.RestartAll())}
-					>
-						<RotateCcw className="mr-1.5 size-4" />
-						{copy.restart}
-					</Button>
-				</div>
-			</div>
+			<FlashcardFinishedView
+				knownCount={knownIndices.length}
+				totalCount={order.length}
+				missedCount={missedIndices.length}
+				surface={surface}
+				copy={copy}
+				onPracticeMissed={() => send(FlashcardDeckEvents.PracticeMissed())}
+				onRestart={() => send(FlashcardDeckEvents.RestartAll())}
+			/>
 		)
+	}
+
+	const markCurrentCard = (knewIt: boolean) => {
+		onReviewCard?.({ card, knewIt })
+		send(FlashcardDeckEvents.MarkCard({ knewIt }))
+	}
+	const goPrev = () => {
+		if (position > 0) {
+			send(FlashcardDeckEvents.GoToPosition({ position: position - 1 }))
+		}
+	}
+	const goNext = () => {
+		if (position < order.length - 1) {
+			send(FlashcardDeckEvents.GoToPosition({ position: position + 1 }))
+		}
 	}
 
 	return (
@@ -274,69 +573,15 @@ function FlashcardDeckViewerBody({
 					: "mx-auto flex w-full max-w-2xl flex-col items-center gap-4"
 			}
 		>
-			<div
-				className={cn(
-					"flex w-full flex-wrap items-center justify-between gap-2 text-xs font-medium text-muted-foreground",
-					isCanvas &&
-						"rounded border-2 border-border bg-background px-3.5 py-2 elevate"
-				)}
-			>
-				<div className="flex items-center gap-2">
-					<span className="tabular-nums font-semibold text-foreground">
-						{copy.progress(position + 1, order.length)}
-					</span>
-					<Badge variant="outline">{copy.categories[card.category]}</Badge>
-				</div>
-				{isCanvas ? (
-					<ButtonGroup>
-						<Button
-							type="button"
-							variant="secondary"
-							size="xs"
-							className="h-7"
-							data-slot="flashcard-shuffle-button"
-							onClick={() => send(FlashcardDeckEvents.ShuffleDeck())}
-						>
-							<Shuffle className="mr-1 size-3.5" />
-							{copy.shuffle}
-						</Button>
-						<Button
-							type="button"
-							variant="secondary"
-							size="xs"
-							className="h-7"
-							data-slot="flashcard-restart-button"
-							onClick={() => send(FlashcardDeckEvents.RestartAll())}
-						>
-							<RotateCcw className="mr-1 size-3.5" />
-							{copy.restart}
-						</Button>
-					</ButtonGroup>
-				) : (
-					<div className="flex items-center gap-1.5">
-						<Button
-							type="button"
-							variant="ghost"
-							size="xs"
-							data-slot="flashcard-shuffle-button"
-							onClick={() => send(FlashcardDeckEvents.ShuffleDeck())}
-						>
-							<Shuffle className="mr-1 size-3.5" />
-							{copy.shuffle}
-						</Button>
-						<Button
-							type="button"
-							variant="ghost"
-							size="xs"
-							data-slot="flashcard-restart-button"
-							onClick={() => send(FlashcardDeckEvents.RestartAll())}
-						>
-							<RotateCcw className="mr-1 size-3.5" />
-							{copy.restart}
-						</Button>
-					</div>
-				)}
-			</div>
+			<FlashcardTopBar
+				position={position}
+				totalCount={order.length}
+				category={card.category}
+				isCanvas={isCanvas}
+				copy={copy}
+				onShuffle={() => send(FlashcardDeckEvents.ShuffleDeck())}
+				onRestart={() => send(FlashcardDeckEvents.RestartAll())}
+			/>
 
 			<UiProgress
 				value={Math.round(((position + 1) / Math.max(1, order.length)) * 100)}
@@ -346,24 +591,10 @@ function FlashcardDeckViewerBody({
 
 			<UiSwipeDeckCard
 				onFlip={() => send(FlashcardDeckEvents.ToggleFlip())}
-				onSwipeLeft={() => {
-					onReviewCard?.({ card, knewIt: false })
-					send(FlashcardDeckEvents.MarkCard({ knewIt: false }))
-				}}
-				onSwipeRight={() => {
-					onReviewCard?.({ card, knewIt: true })
-					send(FlashcardDeckEvents.MarkCard({ knewIt: true }))
-				}}
-				onPrev={() => {
-					if (position > 0) {
-						send(FlashcardDeckEvents.GoToPosition({ position: position - 1 }))
-					}
-				}}
-				onNext={() => {
-					if (position < order.length - 1) {
-						send(FlashcardDeckEvents.GoToPosition({ position: position + 1 }))
-					}
-				}}
+				onSwipeLeft={() => markCurrentCard(false)}
+				onSwipeRight={() => markCurrentCard(true)}
+				onPrev={goPrev}
+				onNext={goNext}
 			>
 				<FlashcardFlipSurface
 					card={card}
@@ -375,184 +606,25 @@ function FlashcardDeckViewerBody({
 			</UiSwipeDeckCard>
 
 			{isCanvas ? (
-				<div
-					data-slot="flashcard-canvas-controls"
-					className="flex w-full justify-center"
-				>
-					<ButtonGroup className="hidden sm:inline-flex">
-						<Button
-							type="button"
-							variant="secondary"
-							size="md"
-							data-slot="flashcard-prev-button"
-							disabled={position === 0}
-							onClick={() =>
-								send(
-									FlashcardDeckEvents.GoToPosition({ position: position - 1 })
-								)
-							}
-						>
-							<ArrowLeft className="mr-1 size-4" />
-							{copy.previous}
-						</Button>
-						<Button
-							type="button"
-							variant="secondary"
-							size="md"
-							data-slot="flashcard-missed-button"
-							onClick={() => {
-								onReviewCard?.({ card, knewIt: false })
-								send(FlashcardDeckEvents.MarkCard({ knewIt: false }))
-							}}
-						>
-							<XCircle className="mr-1.5 size-4 text-destructive" />
-							{copy.missed}
-						</Button>
-						<Button
-							type="button"
-							variant="default"
-							size="md"
-							data-slot="flashcard-knew-button"
-							onClick={() => {
-								onReviewCard?.({ card, knewIt: true })
-								send(FlashcardDeckEvents.MarkCard({ knewIt: true }))
-							}}
-						>
-							<CheckCircle2 className="mr-1.5 size-4" />
-							{copy.knew}
-						</Button>
-						<Button
-							type="button"
-							variant="secondary"
-							size="md"
-							data-slot="flashcard-next-button"
-							disabled={position >= order.length - 1}
-							onClick={() =>
-								send(
-									FlashcardDeckEvents.GoToPosition({ position: position + 1 })
-								)
-							}
-						>
-							{copy.next}
-							<ArrowRight className="ml-1 size-4" />
-						</Button>
-					</ButtonGroup>
-					<div className="grid w-full grid-cols-2 gap-2 sm:hidden">
-						<Button
-							type="button"
-							variant="secondary"
-							size="md"
-							data-slot="flashcard-missed-button-mobile"
-							onClick={() => {
-								onReviewCard?.({ card, knewIt: false })
-								send(FlashcardDeckEvents.MarkCard({ knewIt: false }))
-							}}
-						>
-							<XCircle className="mr-1.5 size-4 text-destructive" />
-							{copy.missed}
-						</Button>
-						<Button
-							type="button"
-							variant="default"
-							size="md"
-							data-slot="flashcard-knew-button-mobile"
-							onClick={() => {
-								onReviewCard?.({ card, knewIt: true })
-								send(FlashcardDeckEvents.MarkCard({ knewIt: true }))
-							}}
-						>
-							<CheckCircle2 className="mr-1.5 size-4" />
-							{copy.knew}
-						</Button>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							disabled={position === 0}
-							onClick={() =>
-								send(
-									FlashcardDeckEvents.GoToPosition({ position: position - 1 })
-								)
-							}
-						>
-							<ArrowLeft className="mr-1 size-4" />
-							{copy.previous}
-						</Button>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							disabled={position >= order.length - 1}
-							onClick={() =>
-								send(
-									FlashcardDeckEvents.GoToPosition({ position: position + 1 })
-								)
-							}
-						>
-							{copy.next}
-							<ArrowRight className="ml-1 size-4" />
-						</Button>
-					</div>
-				</div>
+				<FlashcardCanvasControls
+					position={position}
+					totalCount={order.length}
+					copy={copy}
+					onPrev={goPrev}
+					onMissed={() => markCurrentCard(false)}
+					onKnew={() => markCurrentCard(true)}
+					onNext={goNext}
+				/>
 			) : (
-				<div className="flex w-full flex-wrap items-center justify-between gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						size="md"
-						data-slot="flashcard-prev-button"
-						disabled={position === 0}
-						onClick={() =>
-							send(FlashcardDeckEvents.GoToPosition({ position: position - 1 }))
-						}
-					>
-						<ArrowLeft className="mr-1 size-4" />
-						{copy.previous}
-					</Button>
-
-					<div className="flex items-center gap-2">
-						<Button
-							type="button"
-							variant="outline"
-							size="md"
-							data-slot="flashcard-missed-button"
-							onClick={() => {
-								onReviewCard?.({ card, knewIt: false })
-								send(FlashcardDeckEvents.MarkCard({ knewIt: false }))
-							}}
-						>
-							<XCircle className="mr-1.5 size-4 text-destructive" />
-							{copy.missed}
-						</Button>
-						<Button
-							type="button"
-							variant="default"
-							size="md"
-							data-slot="flashcard-knew-button"
-							onClick={() => {
-								onReviewCard?.({ card, knewIt: true })
-								send(FlashcardDeckEvents.MarkCard({ knewIt: true }))
-							}}
-						>
-							<CheckCircle2 className="mr-1.5 size-4" />
-							{copy.knew}
-						</Button>
-					</div>
-
-					<Button
-						type="button"
-						variant="outline"
-						size="md"
-						data-slot="flashcard-next-button"
-						disabled={position >= order.length - 1}
-						onClick={() =>
-							send(FlashcardDeckEvents.GoToPosition({ position: position + 1 }))
-						}
-					>
-						{copy.next}
-						<ArrowRight className="ml-1 size-4" />
-					</Button>
-				</div>
+				<FlashcardEmbeddedControls
+					position={position}
+					totalCount={order.length}
+					copy={copy}
+					onPrev={goPrev}
+					onMissed={() => markCurrentCard(false)}
+					onKnew={() => markCurrentCard(true)}
+					onNext={goNext}
+				/>
 			)}
 		</div>
 	)

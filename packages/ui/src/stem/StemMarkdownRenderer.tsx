@@ -2107,37 +2107,44 @@ function getChemElementColorVar(symbol: string): string {
 	return "var(--color-foreground)"
 }
 
-function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
-	const rawSvgId = useId()
-	const plotClipId = toSvgSafeId("math2d-plot", rawSvgId)
-	const initialViewport = computeInitialMath2DViewport({
-		functions: spec.functions,
-		vectors: spec.vectors,
-		baseXDomain: spec.xDomain,
-		baseYDomain: spec.yDomain
-	})
-	const [viewport, setViewport] = useState<Math2DViewport>(initialViewport)
-	const [isDragging, setIsDragging] = useState(false)
-	const [touchPanActive, setTouchPanActive] = useState(false)
-	const dragOriginRef = useRef<{
-		readonly pointerId: number
-		readonly clientX: number
-		readonly clientY: number
-		readonly viewport: Math2DViewport
-	} | null>(null)
-	const svgRef = useRef<SVGSVGElement | null>(null)
+const MATH2D_PAD = {
+	left: 36,
+	right: 344,
+	top: 18,
+	bottom: 216
+} as const
 
+interface Math2DChartGeometry {
+	readonly xMin: number
+	readonly xMax: number
+	readonly yMin: number
+	readonly yMax: number
+	readonly padLeft: number
+	readonly padRight: number
+	readonly padTop: number
+	readonly padBottom: number
+	readonly plotWidth: number
+	readonly plotHeight: number
+	readonly projectX: (xVal: number) => number
+	readonly projectY: (yVal: number) => number
+	readonly hasZeroX: boolean
+	readonly hasZeroY: boolean
+	readonly axisY: number
+	readonly axisX: number
+	readonly xTicks: ReadonlyArray<number>
+	readonly yTicks: ReadonlyArray<number>
+	readonly xLabelsAboveAxis: boolean
+	readonly yLabelsRightOfAxis: boolean
+}
+
+function computeMath2DChartGeometry(
+	viewport: Math2DViewport
+): Math2DChartGeometry {
 	const { xMin, xMax, yMin, yMax } = viewport
-	const isAtInitial =
-		Math.abs(xMin - initialViewport.xMin) < 1e-3 &&
-		Math.abs(xMax - initialViewport.xMax) < 1e-3 &&
-		Math.abs(yMin - initialViewport.yMin) < 1e-3 &&
-		Math.abs(yMax - initialViewport.yMax) < 1e-3
-
-	const padLeft = 36
-	const padRight = 344
-	const padTop = 18
-	const padBottom = 216
+	const padLeft = MATH2D_PAD.left
+	const padRight = MATH2D_PAD.right
+	const padTop = MATH2D_PAD.top
+	const padBottom = MATH2D_PAD.bottom
 	const plotWidth = padRight - padLeft
 	const plotHeight = padBottom - padTop
 
@@ -2161,8 +2168,686 @@ function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
 	const xLabelsAboveAxis = axisY > padBottom - 16
 	const yLabelsRightOfAxis = axisX < padLeft + 28
 
+	return {
+		xMin,
+		xMax,
+		yMin,
+		yMax,
+		padLeft,
+		padRight,
+		padTop,
+		padBottom,
+		plotWidth,
+		plotHeight,
+		projectX,
+		projectY,
+		hasZeroX,
+		hasZeroY,
+		axisY,
+		axisX,
+		xTicks,
+		yTicks,
+		xLabelsAboveAxis,
+		yLabelsRightOfAxis
+	}
+}
+
+function computeMath2DShadedPolygonPoints(
+	region: NonNullable<Math2DBlockSpec["shadedRegions"]>[number],
+	functions: Math2DBlockSpec["functions"],
+	projectX: (xVal: number) => number,
+	projectY: (yVal: number) => number
+): string | null {
+	const upperFn =
+		functions.find((f) => f.id === region.upperFnId) ?? functions[0]
+	if (upperFn === undefined) {
+		return null
+	}
+	const lowerFn = region.lowerFnId
+		? functions.find((f) => f.id === region.lowerFnId)
+		: undefined
+	const steps = 28
+	const topPts: Array<string> = []
+	const botPts: Array<string> = []
+	for (let s = 0; s <= steps; s += 1) {
+		const rx = region.fromX + ((region.toX - region.fromX) * s) / steps
+		const uy = evaluateMath2DExpression(upperFn.expression, rx) ?? 0
+		const ly =
+			lowerFn !== undefined
+				? (evaluateMath2DExpression(lowerFn.expression, rx) ?? 0)
+				: 0
+		topPts.push(`${projectX(rx)},${projectY(uy)}`)
+		botPts.unshift(`${projectX(rx)},${projectY(ly)}`)
+	}
+	return [...topPts, ...botPts].join(" ")
+}
+
+function Math2DChartHeader({
+	spec,
+	isAtInitial,
+	touchPanActive,
+	onZoomOut,
+	onZoomIn,
+	onAutoFit,
+	onReset,
+	onToggleTouchPan
+}: {
+	readonly spec: Math2DBlockSpec
+	readonly isAtInitial: boolean
+	readonly touchPanActive: boolean
+	readonly onZoomOut: () => void
+	readonly onZoomIn: () => void
+	readonly onAutoFit: () => void
+	readonly onReset: () => void
+	readonly onToggleTouchPan: () => void
+}) {
+	return (
+		<div className="flex flex-wrap items-center justify-between gap-2">
+			<div className="flex flex-wrap items-center gap-1.5">
+				<Badge variant="outline">Đồ thị và véc-tơ 2D</Badge>
+				{spec.functions.map((fn, fnIndex) => {
+					const seriesColor =
+						MATH2D_SERIES_STROKE_VARS[
+							fnIndex % MATH2D_SERIES_STROKE_VARS.length
+						] ?? "var(--color-math-command)"
+					return (
+						<span
+							key={fn.id}
+							data-math2d-legend={fn.id}
+							className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-muted/40 px-2 py-0.5 font-mono text-[11px] text-foreground"
+						>
+							<span
+								aria-hidden="true"
+								className="inline-block size-2 shrink-0 rounded-full"
+								style={{ backgroundColor: seriesColor }}
+							/>
+							<span>
+								{renderFormattedLatexNodes(
+									fn.labelLatex ?? fn.expression,
+									`m2d-leg-${fn.id}`
+								)}
+							</span>
+						</span>
+					)
+				})}
+			</div>
+			<UiToolbar.Root
+				orientation="horizontal"
+				aria-label="Điều khiển vùng nhìn đồ thị 2D"
+				dataSlot="math2d-viewport-toolbar"
+				className="inline-flex items-center gap-0.5 rounded-sm border border-border/80 bg-muted/25 p-0.5"
+			>
+				<UiToolbar.Button
+					dataSlot="math2d-zoom-out"
+					title="Thu nhỏ vùng nhìn (mở rộng trục)"
+					aria-label="Thu nhỏ vùng nhìn đồ thị"
+					onClick={onZoomOut}
+					className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+				>
+					<ZoomOut className="size-3.5" aria-hidden="true" />
+				</UiToolbar.Button>
+				<UiToolbar.Button
+					dataSlot="math2d-zoom-in"
+					title="Phóng to vùng nhìn"
+					aria-label="Phóng to vùng nhìn đồ thị"
+					onClick={onZoomIn}
+					className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+				>
+					<ZoomIn className="size-3.5" aria-hidden="true" />
+				</UiToolbar.Button>
+				<UiToolbar.Button
+					dataSlot="math2d-fit"
+					title="Tự căn vừa đồ thị"
+					aria-label="Tự căn vừa đồ thị"
+					onClick={onAutoFit}
+					className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
+				>
+					<Maximize2 className="size-3" aria-hidden="true" />
+				</UiToolbar.Button>
+				<UiToolbar.Button
+					dataSlot="math2d-reset"
+					title="Đặt lại vùng nhìn ban đầu"
+					aria-label="Đặt lại vùng nhìn ban đầu"
+					disabled={isAtInitial}
+					onClick={onReset}
+					className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border aria-disabled:opacity-40 data-[disabled]:opacity-40"
+				>
+					<RotateCcw className="size-3" aria-hidden="true" />
+				</UiToolbar.Button>
+				<UiToolbar.Button
+					dataSlot="math2d-pan-toggle"
+					aria-pressed={touchPanActive}
+					title="Bật/tắt kéo chạm trên thiết bị di động"
+					aria-label="Bật/tắt kéo chạm đồ thị"
+					onClick={onToggleTouchPan}
+					className={`inline-flex size-6 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border ${touchPanActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-background hover:text-foreground"}`}
+				>
+					<Hand className="size-3" aria-hidden="true" />
+				</UiToolbar.Button>
+			</UiToolbar.Root>
+		</div>
+	)
+}
+
+function Math2DGridAndAxesLayer({
+	geometry,
+	plotClipId
+}: {
+	readonly geometry: Math2DChartGeometry
+	readonly plotClipId: string
+}) {
+	const {
+		padLeft,
+		padRight,
+		padTop,
+		padBottom,
+		plotWidth,
+		plotHeight,
+		axisX,
+		axisY,
+		xTicks,
+		yTicks,
+		projectX,
+		projectY,
+		xLabelsAboveAxis,
+		yLabelsRightOfAxis
+	} = geometry
+
+	return (
+		<>
+			<rect
+				x={padLeft}
+				y={padTop}
+				width={plotWidth}
+				height={plotHeight}
+				rx={3}
+				fill="var(--color-background)"
+				stroke="var(--color-border)"
+				strokeOpacity={0.65}
+				strokeWidth={0.9}
+			/>
+
+			<g data-math2d-grid="true" clipPath={`url(#${plotClipId})`}>
+				{xTicks.map((tick) => {
+					if (Math.abs(tick) < 1e-9) {
+						return null
+					}
+					const sx = projectX(tick)
+					return (
+						<line
+							key={`gx-${tick}`}
+							x1={sx}
+							y1={padTop}
+							x2={sx}
+							y2={padBottom}
+							stroke="var(--color-border)"
+							strokeOpacity={0.5}
+							strokeWidth={0.75}
+						/>
+					)
+				})}
+				{yTicks.map((tick) => {
+					if (Math.abs(tick) < 1e-9) {
+						return null
+					}
+					const sy = projectY(tick)
+					return (
+						<line
+							key={`gy-${tick}`}
+							x1={padLeft}
+							y1={sy}
+							x2={padRight}
+							y2={sy}
+							stroke="var(--color-border)"
+							strokeOpacity={0.5}
+							strokeWidth={0.75}
+						/>
+					)
+				})}
+			</g>
+
+			<g data-math2d-axes="true">
+				<line
+					x1={padLeft}
+					y1={axisY}
+					x2={padRight}
+					y2={axisY}
+					stroke="currentColor"
+					strokeOpacity={0.72}
+					strokeWidth={1.2}
+				/>
+				<polygon
+					points={`${padRight},${axisY} ${padRight - 6},${axisY - 3} ${padRight - 6},${axisY + 3}`}
+					fill="currentColor"
+					fillOpacity={0.75}
+				/>
+				<line
+					x1={axisX}
+					y1={padTop}
+					x2={axisX}
+					y2={padBottom}
+					stroke="currentColor"
+					strokeOpacity={0.72}
+					strokeWidth={1.2}
+				/>
+				<polygon
+					points={`${axisX},${padTop} ${axisX - 3},${padTop + 6} ${axisX + 3},${padTop + 6}`}
+					fill="currentColor"
+					fillOpacity={0.75}
+				/>
+				<text
+					x={padRight - 3}
+					y={xLabelsAboveAxis ? axisY + 14 : axisY - 7}
+					fill="currentColor"
+					style={{
+						textAnchor: "end",
+						fontSize: "12px",
+						fontStyle: "italic",
+						fontWeight: 600
+					}}
+				>
+					x
+				</text>
+				<text
+					x={yLabelsRightOfAxis ? axisX - 7 : axisX + 8}
+					y={padTop + 11}
+					fill="currentColor"
+					style={{
+						textAnchor: yLabelsRightOfAxis ? "end" : "start",
+						fontSize: "12px",
+						fontStyle: "italic",
+						fontWeight: 600
+					}}
+				>
+					y
+				</text>
+			</g>
+		</>
+	)
+}
+
+function Math2DTicksLayer({
+	geometry
+}: {
+	readonly geometry: Math2DChartGeometry
+}) {
+	const {
+		padLeft,
+		padRight,
+		padTop,
+		padBottom,
+		hasZeroX,
+		hasZeroY,
+		axisX,
+		axisY,
+		xTicks,
+		yTicks,
+		projectX,
+		projectY,
+		xLabelsAboveAxis,
+		yLabelsRightOfAxis
+	} = geometry
+
+	return (
+		<g data-math2d-ticks="true">
+			{xTicks.map((tick) => {
+				if (Math.abs(tick) < 1e-9 && hasZeroX && hasZeroY) {
+					return null
+				}
+				const sx = projectX(tick)
+				if (sx < padLeft + 10 || sx > padRight - 16) {
+					return null
+				}
+				const label = formatAxisTickNumber(tick)
+				return (
+					<g key={`xt-${tick}`}>
+						<line
+							x1={sx}
+							y1={axisY - 3}
+							x2={sx}
+							y2={axisY + 3}
+							stroke="currentColor"
+							style={{ strokeOpacity: 0.7, strokeWidth: 1.1 }}
+						/>
+						<text
+							data-math2d-x-tick={label}
+							x={sx}
+							y={xLabelsAboveAxis ? axisY - 7 : axisY + 13}
+							fill="var(--color-muted-foreground)"
+							stroke="var(--color-background)"
+							style={MATH2D_X_TICK_STYLE}
+						>
+							{label}
+						</text>
+					</g>
+				)
+			})}
+			{yTicks.map((tick) => {
+				if (Math.abs(tick) < 1e-9 && hasZeroX && hasZeroY) {
+					return null
+				}
+				const sy = projectY(tick)
+				if (sy < padTop + 12 || sy > padBottom - 8) {
+					return null
+				}
+				const label = formatAxisTickNumber(tick)
+				return (
+					<g key={`yt-${tick}`}>
+						<line
+							x1={axisX - 3}
+							y1={sy}
+							x2={axisX + 3}
+							y2={sy}
+							stroke="currentColor"
+							style={{ strokeOpacity: 0.7, strokeWidth: 1.1 }}
+						/>
+						<text
+							data-math2d-y-tick={label}
+							x={yLabelsRightOfAxis ? axisX + 6 : axisX - 6}
+							y={sy + 3.5}
+							fill="var(--color-muted-foreground)"
+							stroke="var(--color-background)"
+							style={
+								yLabelsRightOfAxis
+									? MATH2D_Y_TICK_STYLE_START
+									: MATH2D_Y_TICK_STYLE_END
+							}
+						>
+							{label}
+						</text>
+					</g>
+				)
+			})}
+			{hasZeroX && hasZeroY ? (
+				<text
+					data-math2d-origin="0"
+					x={yLabelsRightOfAxis ? axisX + 6 : axisX - 6}
+					y={xLabelsAboveAxis ? axisY - 7 : axisY + 12}
+					fill="var(--color-foreground)"
+					stroke="var(--color-background)"
+					style={
+						yLabelsRightOfAxis
+							? MATH2D_ORIGIN_STYLE_START
+							: MATH2D_ORIGIN_STYLE_END
+					}
+				>
+					0
+				</text>
+			) : null}
+		</g>
+	)
+}
+
+function Math2DAsymptoteItem({
+	asym,
+	geometry
+}: {
+	readonly asym: NonNullable<Math2DBlockSpec["asymptotes"]>[number]
+	readonly geometry: Math2DChartGeometry
+}) {
+	const {
+		xMin,
+		xMax,
+		padLeft,
+		padRight,
+		padTop,
+		padBottom,
+		projectX,
+		projectY
+	} = geometry
+
+	if (asym.axis === "x" && asym.value !== undefined) {
+		const sx = projectX(asym.value)
+		return (
+			<g data-math2d-asymptote="x">
+				<line
+					x1={sx}
+					y1={padTop}
+					x2={sx}
+					y2={padBottom}
+					stroke="var(--color-destructive)"
+					strokeWidth={1.2}
+					strokeDasharray="4,4"
+				/>
+				{asym.label !== undefined && (
+					<text
+						x={sx + 4}
+						y={padTop + 12}
+						fontSize={9.5}
+						fill="var(--color-destructive)"
+					>
+						{formatSvgLatexText(asym.label)}
+					</text>
+				)}
+			</g>
+		)
+	}
+	if (asym.axis === "y" && asym.value !== undefined) {
+		const sy = projectY(asym.value)
+		return (
+			<g data-math2d-asymptote="y">
+				<line
+					x1={padLeft}
+					y1={sy}
+					x2={padRight}
+					y2={sy}
+					stroke="var(--color-destructive)"
+					strokeWidth={1.2}
+					strokeDasharray="4,4"
+				/>
+				{asym.label !== undefined && (
+					<text
+						x={padLeft + 6}
+						y={sy - 4}
+						fontSize={9.5}
+						fill="var(--color-destructive)"
+					>
+						{formatSvgLatexText(asym.label)}
+					</text>
+				)}
+			</g>
+		)
+	}
+	if (asym.axis === "oblique" && asym.slope !== undefined) {
+		const b = asym.intercept ?? 0
+		return (
+			<line
+				data-math2d-asymptote="oblique"
+				x1={projectX(xMin)}
+				y1={projectY(asym.slope * xMin + b)}
+				x2={projectX(xMax)}
+				y2={projectY(asym.slope * xMax + b)}
+				stroke="var(--color-destructive)"
+				strokeWidth={1.2}
+				strokeDasharray="4,4"
+			/>
+		)
+	}
+	return null
+}
+
+function Math2DPlotContent({
+	spec,
+	geometry,
+	plotClipId
+}: {
+	readonly spec: Math2DBlockSpec
+	readonly geometry: Math2DChartGeometry
+	readonly plotClipId: string
+}) {
+	const { xMin, xMax, yMin, yMax, projectX, projectY } = geometry
+	const nextAsymKey = makeKeyTracker()
+	const nextShadeKey = makeKeyTracker()
+
+	return (
+		<g clipPath={`url(#${plotClipId})`}>
+			{spec.functions.map((fn, fnIndex) => {
+				const segments = sampleMath2DCurvePolylines({
+					expression: fn.expression,
+					xMin,
+					xMax,
+					yMin,
+					yMax,
+					projectX,
+					projectY
+				})
+				const strokeColor =
+					MATH2D_SERIES_STROKE_VARS[
+						fnIndex % MATH2D_SERIES_STROKE_VARS.length
+					] ?? "var(--color-math-command)"
+				return (
+					<g key={fn.id} data-math2d-function={fn.id}>
+						{segments.map((pointsStr, segIdx) => (
+							<polyline
+								key={`${fn.id}-seg-${segIdx}`}
+								data-math2d-curve={fn.id}
+								fill="none"
+								stroke={strokeColor}
+								strokeWidth={2.2}
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								points={pointsStr}
+							/>
+						))}
+					</g>
+				)
+			})}
+			{spec.vectors.map((vec) => {
+				const x1 = projectX(vec.tail[0])
+				const y1 = projectY(vec.tail[1])
+				const x2 = projectX(vec.tip[0])
+				const y2 = projectY(vec.tip[1])
+				const arrowPts = computeArrowheadPoints(x1, y1, x2, y2, 7)
+				return (
+					<g key={vec.id} data-math2d-vector={vec.id}>
+						<line
+							x1={x1}
+							y1={y1}
+							x2={x2}
+							y2={y2}
+							stroke="var(--color-math-var)"
+							strokeWidth={2}
+						/>
+						{arrowPts !== null && (
+							<polygon points={arrowPts} fill="var(--color-math-var)" />
+						)}
+						{vec.labelLatex !== undefined && (
+							<text
+								x={x2 + 6}
+								y={y2 - 6}
+								fill="var(--color-math-var)"
+								style={{ fontSize: "11px", fontWeight: 600 }}
+							>
+								{formatSvgLatexText(vec.labelLatex)}
+							</text>
+						)}
+					</g>
+				)
+			})}
+			{spec.asymptotes?.map((asym) => {
+				const keyBase =
+					asym.axis === "oblique"
+						? `asym-oblique-${asym.slope ?? 0}-${asym.intercept ?? 0}`
+						: `asym-${asym.axis}-${asym.value ?? 0}`
+				return (
+					<Math2DAsymptoteItem
+						key={nextAsymKey(keyBase)}
+						asym={asym}
+						geometry={geometry}
+					/>
+				)
+			})}
+			{spec.shadedRegions?.map((region, idx) => {
+				const pts = computeMath2DShadedPolygonPoints(
+					region,
+					spec.functions,
+					projectX,
+					projectY
+				)
+				if (pts === null) {
+					return null
+				}
+				return (
+					<polygon
+						key={nextShadeKey(
+							`shade-${region.upperFnId}-${region.lowerFnId ?? "axis"}-${region.fromX}-${region.toX}`
+						)}
+						data-math2d-shaded={String(idx)}
+						points={pts}
+						fill="var(--color-math-command)"
+						fillOpacity={0.16}
+					/>
+				)
+			})}
+			{spec.points?.map((pt, idx) => {
+				const px = projectX(pt.x)
+				const py = projectY(pt.y)
+				const isOpen = pt.kind === "open"
+				return (
+					<g key={`pt-${idx}`} data-math2d-point={String(idx)}>
+						<circle
+							cx={px}
+							cy={py}
+							r={3.5}
+							fill={
+								isOpen
+									? "var(--color-background)"
+									: "var(--color-math-command)"
+							}
+							stroke="var(--color-math-command)"
+							strokeWidth={1.6}
+						/>
+						{pt.label !== undefined && (
+							<text
+								x={px + 5}
+								y={py - 5}
+								fontSize={10}
+								fontWeight={600}
+								fill="currentColor"
+							>
+								{formatSvgLatexText(pt.label)}
+							</text>
+						)}
+					</g>
+				)
+			})}
+		</g>
+	)
+}
+
+function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
+	const rawSvgId = useId()
+	const plotClipId = toSvgSafeId("math2d-plot", rawSvgId)
+	const initialViewport = computeInitialMath2DViewport({
+		functions: spec.functions,
+		vectors: spec.vectors,
+		baseXDomain: spec.xDomain,
+		baseYDomain: spec.yDomain
+	})
+	const [viewport, setViewport] = useState<Math2DViewport>(initialViewport)
+	const [isDragging, setIsDragging] = useState(false)
+	const [touchPanActive, setTouchPanActive] = useState(false)
+	const dragOriginRef = useRef<{
+		readonly pointerId: number
+		readonly clientX: number
+		readonly clientY: number
+		readonly viewport: Math2DViewport
+	} | null>(null)
+	const svgRef = useRef<SVGSVGElement | null>(null)
+
+	const geometry = computeMath2DChartGeometry(viewport)
+	const { xMin, xMax, yMin, yMax } = geometry
+	const isAtInitial =
+		Math.abs(xMin - initialViewport.xMin) < 1e-3 &&
+		Math.abs(xMax - initialViewport.xMax) < 1e-3 &&
+		Math.abs(yMin - initialViewport.yMin) < 1e-3 &&
+		Math.abs(yMax - initialViewport.yMax) < 1e-3
+
 	const handlePointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
-		if (event.button !== 0 || (event.pointerType === "touch" && !touchPanActive)) {
+		if (
+			event.button !== 0 ||
+			(event.pointerType === "touch" && !touchPanActive)
+		) {
 			return
 		}
 		dragOriginRef.current = {
@@ -2178,21 +2863,23 @@ function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
 	const handlePointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
 		const origin = dragOriginRef.current
 		const svgEl = svgRef.current
-		if (origin === null || svgEl === null || origin.pointerId !== event.pointerId) {
+		if (
+			origin === null ||
+			svgEl === null ||
+			origin.pointerId !== event.pointerId
+		) {
 			return
 		}
 		const rect = svgEl.getBoundingClientRect()
 		if (rect.width <= 0 || rect.height <= 0) {
 			return
 		}
-		const svgUnitsPerPxX = 360 / rect.width
-		const svgUnitsPerPxY = 240 / rect.height
-		const dxPlot = (event.clientX - origin.clientX) * svgUnitsPerPxX
-		const dyPlot = (event.clientY - origin.clientY) * svgUnitsPerPxY
+		const dxPlot = (event.clientX - origin.clientX) * (360 / rect.width)
+		const dyPlot = (event.clientY - origin.clientY) * (240 / rect.height)
 		const xSpan = origin.viewport.xMax - origin.viewport.xMin
 		const ySpan = origin.viewport.yMax - origin.viewport.yMin
-		const dxWorld = -(dxPlot / plotWidth) * xSpan
-		const dyWorld = (dyPlot / plotHeight) * ySpan
+		const dxWorld = -(dxPlot / geometry.plotWidth) * xSpan
+		const dyWorld = (dyPlot / geometry.plotHeight) * ySpan
 		setViewport(panMath2DViewport(origin.viewport, dxWorld, dyWorld))
 	}
 
@@ -2214,94 +2901,25 @@ function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
 			data-math2d-y-domain={`${formatAxisTickNumber(yMin)},${formatAxisTickNumber(yMax)}`}
 			className="my-3 rounded border border-border bg-card p-3"
 		>
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<div className="flex flex-wrap items-center gap-1.5">
-					<Badge variant="outline">Đồ thị và véc-tơ 2D</Badge>
-					{spec.functions.map((fn, fnIndex) => {
-						const seriesColor =
-							MATH2D_SERIES_STROKE_VARS[
-								fnIndex % MATH2D_SERIES_STROKE_VARS.length
-							] ?? "var(--color-math-command)"
-						return (
-							<span
-								key={fn.id}
-								data-math2d-legend={fn.id}
-								className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-muted/40 px-2 py-0.5 font-mono text-[11px] text-foreground"
-							>
-								<span
-									aria-hidden="true"
-									className="inline-block size-2 shrink-0 rounded-full"
-									style={{ backgroundColor: seriesColor }}
-								/>
-								<span>{renderFormattedLatexNodes(fn.labelLatex ?? fn.expression, `m2d-leg-${fn.id}`)}</span>
-							</span>
-						)
-					})}
-				</div>
-				<UiToolbar.Root
-					orientation="horizontal"
-					aria-label="Điều khiển vùng nhìn đồ thị 2D"
-					dataSlot="math2d-viewport-toolbar"
-					className="inline-flex items-center gap-0.5 rounded-sm border border-border/80 bg-muted/25 p-0.5"
-				>
-					<UiToolbar.Button
-						dataSlot="math2d-zoom-out"
-						title="Thu nhỏ vùng nhìn (mở rộng trục)"
-						aria-label="Thu nhỏ vùng nhìn đồ thị"
-						onClick={() => setViewport((vp) => zoomMath2DViewport(vp, 2))}
-						className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
-					>
-						<ZoomOut className="size-3.5" aria-hidden="true" />
-					</UiToolbar.Button>
-					<UiToolbar.Button
-						dataSlot="math2d-zoom-in"
-						title="Phóng to vùng nhìn"
-						aria-label="Phóng to vùng nhìn đồ thị"
-						onClick={() => setViewport((vp) => zoomMath2DViewport(vp, 0.5))}
-						className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
-					>
-						<ZoomIn className="size-3.5" aria-hidden="true" />
-					</UiToolbar.Button>
-					<UiToolbar.Button
-						dataSlot="math2d-fit"
-						title="Tự căn vừa đồ thị"
-						aria-label="Tự căn vừa đồ thị"
-						onClick={() =>
-							setViewport(
-								computeAutoFitMath2DViewport({
-									functions: spec.functions,
-									vectors: spec.vectors,
-									baseXDomain: spec.xDomain,
-									baseYDomain: spec.yDomain
-								})
-							)
-						}
-						className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border"
-					>
-						<Maximize2 className="size-3" aria-hidden="true" />
-					</UiToolbar.Button>
-					<UiToolbar.Button
-						dataSlot="math2d-reset"
-						title="Đặt lại vùng nhìn ban đầu"
-						aria-label="Đặt lại vùng nhìn ban đầu"
-						disabled={isAtInitial}
-						onClick={() => setViewport(initialViewport)}
-						className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border aria-disabled:opacity-40 data-[disabled]:opacity-40"
-					>
-						<RotateCcw className="size-3" aria-hidden="true" />
-					</UiToolbar.Button>
-					<UiToolbar.Button
-						dataSlot="math2d-pan-toggle"
-						aria-pressed={touchPanActive}
-						title="Bật/tắt kéo chạm trên thiết bị di động"
-						aria-label="Bật/tắt kéo chạm đồ thị"
-						onClick={() => setTouchPanActive((prev) => !prev)}
-						className={`inline-flex size-6 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-border ${touchPanActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-background hover:text-foreground"}`}
-					>
-						<Hand className="size-3" aria-hidden="true" />
-					</UiToolbar.Button>
-				</UiToolbar.Root>
-			</div>
+			<Math2DChartHeader
+				spec={spec}
+				isAtInitial={isAtInitial}
+				touchPanActive={touchPanActive}
+				onZoomOut={() => setViewport((vp) => zoomMath2DViewport(vp, 2))}
+				onZoomIn={() => setViewport((vp) => zoomMath2DViewport(vp, 0.5))}
+				onAutoFit={() =>
+					setViewport(
+						computeAutoFitMath2DViewport({
+							functions: spec.functions,
+							vectors: spec.vectors,
+							baseXDomain: spec.xDomain,
+							baseYDomain: spec.yDomain
+						})
+					)
+				}
+				onReset={() => setViewport(initialViewport)}
+				onToggleTouchPan={() => setTouchPanActive((prev) => !prev)}
+			/>
 			<svg
 				ref={svgRef}
 				data-slot="math2d-svg"
@@ -2317,407 +2935,20 @@ function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
 				<defs>
 					<clipPath id={plotClipId}>
 						<rect
-							x={padLeft}
-							y={padTop}
-							width={plotWidth}
-							height={plotHeight}
+							x={geometry.padLeft}
+							y={geometry.padTop}
+							width={geometry.plotWidth}
+							height={geometry.plotHeight}
 						/>
 					</clipPath>
 				</defs>
-
-				<rect
-					x={padLeft}
-					y={padTop}
-					width={plotWidth}
-					height={plotHeight}
-					rx={3}
-					fill="var(--color-background)"
-					stroke="var(--color-border)"
-					strokeOpacity={0.65}
-					strokeWidth={0.9}
+				<Math2DGridAndAxesLayer geometry={geometry} plotClipId={plotClipId} />
+				<Math2DTicksLayer geometry={geometry} />
+				<Math2DPlotContent
+					spec={spec}
+					geometry={geometry}
+					plotClipId={plotClipId}
 				/>
-
-				<g data-math2d-grid="true" clipPath={`url(#${plotClipId})`}>
-					{xTicks.map((tick) => {
-						if (Math.abs(tick) < 1e-9) {
-							return null
-						}
-						const sx = projectX(tick)
-						return (
-							<line
-								key={`gx-${tick}`}
-								x1={sx}
-								y1={padTop}
-								x2={sx}
-								y2={padBottom}
-								stroke="var(--color-border)"
-								strokeOpacity={0.5}
-								strokeWidth={0.75}
-							/>
-						)
-					})}
-					{yTicks.map((tick) => {
-						if (Math.abs(tick) < 1e-9) {
-							return null
-						}
-						const sy = projectY(tick)
-						return (
-							<line
-								key={`gy-${tick}`}
-								x1={padLeft}
-								y1={sy}
-								x2={padRight}
-								y2={sy}
-								stroke="var(--color-border)"
-								strokeOpacity={0.5}
-								strokeWidth={0.75}
-							/>
-						)
-					})}
-				</g>
-
-				<g data-math2d-axes="true">
-					<line
-						x1={padLeft}
-						y1={axisY}
-						x2={padRight}
-						y2={axisY}
-						stroke="currentColor"
-						strokeOpacity={0.72}
-						strokeWidth={1.2}
-					/>
-					<polygon
-						points={`${padRight},${axisY} ${padRight - 6},${axisY - 3} ${padRight - 6},${axisY + 3}`}
-						fill="currentColor"
-						fillOpacity={0.75}
-					/>
-					<line
-						x1={axisX}
-						y1={padTop}
-						x2={axisX}
-						y2={padBottom}
-						stroke="currentColor"
-						strokeOpacity={0.72}
-						strokeWidth={1.2}
-					/>
-					<polygon
-						points={`${axisX},${padTop} ${axisX - 3},${padTop + 6} ${axisX + 3},${padTop + 6}`}
-						fill="currentColor"
-						fillOpacity={0.75}
-					/>
-					<text
-						x={padRight - 3}
-						y={xLabelsAboveAxis ? axisY + 14 : axisY - 7}
-						fill="currentColor"
-						style={{
-							textAnchor: "end",
-							fontSize: "12px",
-							fontStyle: "italic",
-							fontWeight: 600
-						}}
-					>
-						x
-					</text>
-					<text
-						x={yLabelsRightOfAxis ? axisX - 7 : axisX + 8}
-						y={padTop + 11}
-						fill="currentColor"
-						style={{
-							textAnchor: yLabelsRightOfAxis ? "end" : "start",
-							fontSize: "12px",
-							fontStyle: "italic",
-							fontWeight: 600
-						}}
-					>
-						y
-					</text>
-				</g>
-
-				<g data-math2d-ticks="true">
-					{xTicks.map((tick) => {
-						const isZero = Math.abs(tick) < 1e-9
-						if (isZero && hasZeroX && hasZeroY) {
-							return null
-						}
-						const sx = projectX(tick)
-						if (sx < padLeft + 10 || sx > padRight - 16) {
-							return null
-						}
-						const label = formatAxisTickNumber(tick)
-						return (
-							<g key={`xt-${tick}`}>
-								<line
-									x1={sx}
-									y1={axisY - 3}
-									x2={sx}
-									y2={axisY + 3}
-									stroke="currentColor"
-									style={{ strokeOpacity: 0.7, strokeWidth: 1.1 }}
-								/>
-								<text
-									data-math2d-x-tick={label}
-									x={sx}
-									y={xLabelsAboveAxis ? axisY - 7 : axisY + 13}
-									fill="var(--color-muted-foreground)"
-									stroke="var(--color-background)"
-									style={MATH2D_X_TICK_STYLE}
-								>
-									{label}
-								</text>
-							</g>
-						)
-					})}
-					{yTicks.map((tick) => {
-						const isZero = Math.abs(tick) < 1e-9
-						if (isZero && hasZeroX && hasZeroY) {
-							return null
-						}
-						const sy = projectY(tick)
-						if (sy < padTop + 12 || sy > padBottom - 8) {
-							return null
-						}
-						const label = formatAxisTickNumber(tick)
-						return (
-							<g key={`yt-${tick}`}>
-								<line
-									x1={axisX - 3}
-									y1={sy}
-									x2={axisX + 3}
-									y2={sy}
-									stroke="currentColor"
-									style={{ strokeOpacity: 0.7, strokeWidth: 1.1 }}
-								/>
-								<text
-									data-math2d-y-tick={label}
-									x={yLabelsRightOfAxis ? axisX + 6 : axisX - 6}
-									y={sy + 3.5}
-									fill="var(--color-muted-foreground)"
-									stroke="var(--color-background)"
-									style={
-										yLabelsRightOfAxis
-											? MATH2D_Y_TICK_STYLE_START
-											: MATH2D_Y_TICK_STYLE_END
-									}
-								>
-									{label}
-								</text>
-							</g>
-						)
-					})}
-					{hasZeroX && hasZeroY ? (
-						<text
-							data-math2d-origin="0"
-							x={yLabelsRightOfAxis ? axisX + 6 : axisX - 6}
-							y={xLabelsAboveAxis ? axisY - 7 : axisY + 12}
-							fill="var(--color-foreground)"
-							stroke="var(--color-background)"
-							style={
-								yLabelsRightOfAxis
-									? MATH2D_ORIGIN_STYLE_START
-									: MATH2D_ORIGIN_STYLE_END
-							}
-						>
-							0
-						</text>
-					) : null}
-				</g>
-
-				<g clipPath={`url(#${plotClipId})`}>
-					{spec.functions.map((fn, fnIndex) => {
-						const segments = sampleMath2DCurvePolylines({
-							expression: fn.expression,
-							xMin,
-							xMax,
-							yMin,
-							yMax,
-							projectX,
-							projectY
-						})
-						const strokeColor =
-							MATH2D_SERIES_STROKE_VARS[
-								fnIndex % MATH2D_SERIES_STROKE_VARS.length
-							] ?? "var(--color-math-command)"
-						return (
-							<g key={fn.id} data-math2d-function={fn.id}>
-								{segments.map((pointsStr, segIdx) => (
-									<polyline
-										key={`${fn.id}-seg-${segIdx}`}
-										data-math2d-curve={fn.id}
-										fill="none"
-										stroke={strokeColor}
-										strokeWidth={2.2}
-										strokeLinecap="round"
-										strokeLinejoin="round"
-										points={pointsStr}
-									/>
-								))}
-							</g>
-						)
-					})}
-					{spec.vectors.map((vec) => {
-						const x1 = projectX(vec.tail[0])
-						const y1 = projectY(vec.tail[1])
-						const x2 = projectX(vec.tip[0])
-						const y2 = projectY(vec.tip[1])
-						const arrowPts = computeArrowheadPoints(x1, y1, x2, y2, 7)
-						return (
-							<g key={vec.id} data-math2d-vector={vec.id}>
-								<line
-									x1={x1}
-									y1={y1}
-									x2={x2}
-									y2={y2}
-									stroke="var(--color-math-var)"
-									strokeWidth={2}
-								/>
-								{arrowPts !== null && (
-									<polygon points={arrowPts} fill="var(--color-math-var)" />
-								)}
-								{vec.labelLatex !== undefined && (
-									<text
-										x={x2 + 6}
-										y={y2 - 6}
-										fill="var(--color-math-var)"
-										style={{ fontSize: "11px", fontWeight: 600 }}
-									>
-										{formatSvgLatexText(vec.labelLatex)}
-									</text>
-								)}
-							</g>
-						)
-					})}
-					{(() => {
-						const nextAsymKey = makeKeyTracker()
-						return spec.asymptotes?.map((asym) => {
-							if (asym.axis === "x" && asym.value !== undefined) {
-								const sx = projectX(asym.value)
-								return (
-									<g
-										key={nextAsymKey(`asym-x-${asym.value}`)}
-										data-math2d-asymptote="x"
-									>
-										<line
-											x1={sx}
-											y1={padTop}
-											x2={sx}
-											y2={padBottom}
-											stroke="var(--color-destructive)"
-											strokeWidth={1.2}
-											strokeDasharray="4,4"
-										/>
-										{asym.label !== undefined && (
-											<text x={sx + 4} y={padTop + 12} fontSize={9.5} fill="var(--color-destructive)">
-												{formatSvgLatexText(asym.label)}
-											</text>
-										)}
-									</g>
-								)
-							}
-							if (asym.axis === "y" && asym.value !== undefined) {
-								const sy = projectY(asym.value)
-								return (
-									<g
-										key={nextAsymKey(`asym-y-${asym.value}`)}
-										data-math2d-asymptote="y"
-									>
-										<line
-											x1={padLeft}
-											y1={sy}
-											x2={padRight}
-											y2={sy}
-											stroke="var(--color-destructive)"
-											strokeWidth={1.2}
-											strokeDasharray="4,4"
-										/>
-										{asym.label !== undefined && (
-											<text x={padLeft + 6} y={sy - 4} fontSize={9.5} fill="var(--color-destructive)">
-												{formatSvgLatexText(asym.label)}
-											</text>
-										)}
-									</g>
-								)
-							}
-							if (asym.axis === "oblique" && asym.slope !== undefined) {
-								const b = asym.intercept ?? 0
-								return (
-									<line
-										key={nextAsymKey(`asym-oblique-${asym.slope}-${b}`)}
-										data-math2d-asymptote="oblique"
-										x1={projectX(xMin)}
-										y1={projectY(asym.slope * xMin + b)}
-										x2={projectX(xMax)}
-										y2={projectY(asym.slope * xMax + b)}
-										stroke="var(--color-destructive)"
-										strokeWidth={1.2}
-										strokeDasharray="4,4"
-									/>
-								)
-							}
-							return null
-						})
-					})()}
-					{(() => {
-						const nextShadeKey = makeKeyTracker()
-						return spec.shadedRegions?.map((region, idx) => {
-							const upperFn =
-								spec.functions.find((f) => f.id === region.upperFnId) ??
-								spec.functions[0]
-							if (upperFn === undefined) {
-								return null
-							}
-							const lowerFn = region.lowerFnId
-								? spec.functions.find((f) => f.id === region.lowerFnId)
-								: undefined
-							const steps = 28
-							const topPts: Array<string> = []
-							const botPts: Array<string> = []
-							for (let s = 0; s <= steps; s += 1) {
-								const rx =
-									region.fromX + ((region.toX - region.fromX) * s) / steps
-								const uy = evaluateMath2DExpression(upperFn.expression, rx) ?? 0
-								const ly =
-									lowerFn !== undefined
-										? (evaluateMath2DExpression(lowerFn.expression, rx) ?? 0)
-										: 0
-								topPts.push(`${projectX(rx)},${projectY(uy)}`)
-								botPts.unshift(`${projectX(rx)},${projectY(ly)}`)
-							}
-							return (
-								<polygon
-									key={nextShadeKey(
-										`shade-${region.upperFnId}-${region.lowerFnId ?? "axis"}-${region.fromX}-${region.toX}`
-									)}
-									data-math2d-shaded={String(idx)}
-									points={[...topPts, ...botPts].join(" ")}
-									fill="var(--color-math-command)"
-									fillOpacity={0.16}
-								/>
-							)
-						})
-					})()}
-					{spec.points?.map((pt, idx) => {
-						const px = projectX(pt.x)
-						const py = projectY(pt.y)
-						const isOpen = pt.kind === "open"
-						return (
-							<g key={`pt-${idx}`} data-math2d-point={String(idx)}>
-								<circle
-									cx={px}
-									cy={py}
-									r={3.5}
-									fill={isOpen ? "var(--color-background)" : "var(--color-math-command)"}
-									stroke="var(--color-math-command)"
-									strokeWidth={1.6}
-								/>
-								{pt.label !== undefined && (
-									<text x={px + 5} y={py - 5} fontSize={10} fontWeight={600} fill="currentColor">
-										{formatSvgLatexText(pt.label)}
-									</text>
-								)}
-							</g>
-						)
-					})}
-				</g>
 			</svg>
 			<figcaption
 				data-slot="math2d-range-caption"
@@ -2950,6 +3181,701 @@ function Math3DBlockCard({
 	)
 }
 
+type Chem2DSpec = Extract<StemBlockSpec, { readonly _tag: "chem-2d" }>
+type BioDiagramSpec = Extract<StemBlockSpec, { readonly _tag: "bio-diagram" }>
+type CsGraphSpec = Extract<StemBlockSpec, { readonly _tag: "cs-graph" }>
+type ChemLayoutResult = ReturnType<typeof layoutChem2D>
+
+const DNA_COMPLEMENT_MAP: Readonly<Record<string, string>> = {
+	A: "T",
+	T: "A",
+	U: "A",
+	C: "G",
+	G: "C"
+}
+
+function Chem2DBondElement({
+	bond
+}: {
+	readonly bond: ChemLayoutResult["bonds"][number]
+}) {
+	if (bond.order === 2) {
+		const offset = 2.4
+		return (
+			<g data-chem-bond="2">
+				<line
+					x1={bond.x1 + bond.nx * offset}
+					y1={bond.y1 + bond.ny * offset}
+					x2={bond.x2 + bond.nx * offset}
+					y2={bond.y2 + bond.ny * offset}
+					stroke="currentColor"
+					strokeWidth={1.75}
+					strokeLinecap="round"
+				/>
+				<line
+					x1={bond.x1 - bond.nx * offset}
+					y1={bond.y1 - bond.ny * offset}
+					x2={bond.x2 - bond.nx * offset}
+					y2={bond.y2 - bond.ny * offset}
+					stroke="currentColor"
+					strokeWidth={1.75}
+					strokeLinecap="round"
+				/>
+			</g>
+		)
+	}
+	if (bond.order === 3) {
+		const offset = 3.2
+		return (
+			<g data-chem-bond="3">
+				<line
+					x1={bond.x1}
+					y1={bond.y1}
+					x2={bond.x2}
+					y2={bond.y2}
+					stroke="currentColor"
+					strokeWidth={1.6}
+					strokeLinecap="round"
+				/>
+				<line
+					x1={bond.x1 + bond.nx * offset}
+					y1={bond.y1 + bond.ny * offset}
+					x2={bond.x2 + bond.nx * offset}
+					y2={bond.y2 + bond.ny * offset}
+					stroke="currentColor"
+					strokeWidth={1.5}
+					strokeLinecap="round"
+				/>
+				<line
+					x1={bond.x1 - bond.nx * offset}
+					y1={bond.y1 - bond.ny * offset}
+					x2={bond.x2 - bond.nx * offset}
+					y2={bond.y2 - bond.ny * offset}
+					stroke="currentColor"
+					strokeWidth={1.5}
+					strokeLinecap="round"
+				/>
+			</g>
+		)
+	}
+	return (
+		<g data-chem-bond="1">
+			<line
+				x1={bond.x1}
+				y1={bond.y1}
+				x2={bond.x2}
+				y2={bond.y2}
+				stroke="currentColor"
+				strokeWidth={1.85}
+				strokeLinecap="round"
+			/>
+		</g>
+	)
+}
+
+function Chem2DAtomElement({
+	atom
+}: {
+	readonly atom: ChemLayoutResult["atoms"][number]
+}) {
+	if (!atom.showLabel) {
+		return (
+			<g data-chem-atom={atom.symbol}>
+				<circle
+					cx={atom.x}
+					cy={atom.y}
+					r={2}
+					fill="currentColor"
+					fillOpacity={0.75}
+				/>
+			</g>
+		)
+	}
+	const boxWidth = Math.max(18, atom.displayLabel.length * 7.8 + 8)
+	const boxHeight = 18
+	return (
+		<g data-chem-atom={atom.symbol} data-chem-label={atom.displayLabel}>
+			<rect
+				x={atom.x - boxWidth / 2}
+				y={atom.y - boxHeight / 2}
+				width={boxWidth}
+				height={boxHeight}
+				rx={4}
+				fill="var(--color-card)"
+			/>
+			<text
+				x={atom.x}
+				y={atom.y}
+				fill={getChemElementColorVar(atom.symbol)}
+				style={{
+					textAnchor: "middle",
+					dominantBaseline: "central",
+					fontSize: "12.5px",
+					fontWeight: 700,
+					fontFamily: "ui-sans-serif, system-ui, sans-serif"
+				}}
+			>
+				{atom.displayLabel}
+			</text>
+		</g>
+	)
+}
+
+function Chem2DBlockCard({
+	spec,
+	cache
+}: {
+	readonly spec: Chem2DSpec
+	readonly cache: StemRenderCache
+}) {
+	const chemLayout = cache.getOrCompute(`chem-layout:${spec.smiles}`, () =>
+		layoutChem2D(spec.smiles)
+	)
+	const captionText = spec.caption ?? chemLayout.resolved.inferredName
+	const nextBondKey = makeKeyTracker()
+	const nextAtomKey = makeKeyTracker()
+
+	return (
+		<figure
+			data-stem-block="chem-2d"
+			data-chem-resolved-smiles={chemLayout.resolved.resolvedSmiles}
+			className="my-3 rounded border border-border bg-card p-3"
+		>
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<Badge variant="outline">Cấu trúc phân tử Hóa học</Badge>
+				<span
+					data-slot="chem-2d-formula"
+					className="rounded-sm border border-border bg-muted/40 px-2 py-0.5 font-sans text-xs font-semibold text-foreground"
+				>
+					{chemLayout.resolved.displayFormula}
+				</span>
+			</div>
+			{chemLayout.atoms.length > 0 && (
+				<svg
+					data-slot="chem-2d-svg"
+					viewBox={chemLayout.viewBox}
+					role="img"
+					aria-label={`Cấu trúc phân tử ${captionText ?? chemLayout.resolved.displayFormula}`}
+					className="mt-2.5 h-36 w-full select-none"
+				>
+					{chemLayout.bonds.map((bond) => (
+						<Chem2DBondElement
+							key={nextBondKey(
+								`bond-${bond.order}-${bond.x1}-${bond.y1}-${bond.x2}-${bond.y2}`
+							)}
+							bond={bond}
+						/>
+					))}
+					{chemLayout.atoms.map((atom) => (
+						<Chem2DAtomElement
+							key={nextAtomKey(`atom-${atom.symbol}-${atom.x}-${atom.y}`)}
+							atom={atom}
+						/>
+					))}
+				</svg>
+			)}
+			{captionText !== undefined && captionText.length > 0 ? (
+				<figcaption
+					data-slot="chem-2d-caption"
+					className="mt-1.5 text-center text-xs font-medium text-muted-foreground"
+				>
+					{captionText}
+				</figcaption>
+			) : null}
+		</figure>
+	)
+}
+
+function expandPunnettGametes(raw: string): ReadonlyArray<string> {
+	const cleaned = raw.trim()
+	if (
+		/^[A-Za-z]{4}$/.test(cleaned) &&
+		cleaned[0]!.toLowerCase() === cleaned[1]!.toLowerCase() &&
+		cleaned[2]!.toLowerCase() === cleaned[3]!.toLowerCase()
+	) {
+		return [cleaned[0]!, cleaned[1]!].flatMap((a1) =>
+			[cleaned[2]!, cleaned[3]!].map((a2) => `${a1}${a2}`)
+		)
+	}
+	if (/^[A-Za-z]{2}$/.test(cleaned)) {
+		return [cleaned[0]!, cleaned[1]!]
+	}
+	const tokens = cleaned.split(/\s+/).filter(Boolean)
+	if (tokens.length >= 2) {
+		return tokens.slice(0, 8)
+	}
+	return cleaned.split("").slice(0, 4)
+}
+
+function combinePunnettOffspring(a: string, b: string): string {
+	if (a.length === 2 && b.length === 2) {
+		return (
+			[a[0]!, b[0]!].sort().join("") + [a[1]!, b[1]!].sort().join("")
+		)
+	}
+	return [a, b].sort().join("")
+}
+
+function BioDnaStrandSvg({
+	dnaBases
+}: {
+	readonly dnaBases: ReadonlyArray<string>
+}) {
+	return (
+		<svg
+			viewBox={`0 0 ${Math.max(320, dnaBases.length * 22 + 60)} 110`}
+			className="mt-2 h-28 w-full"
+		>
+			<text x={8} y={32} fontSize={10} fontWeight={700} fill="currentColor">
+				5'
+			</text>
+			<text x={8} y={84} fontSize={10} fontWeight={700} fill="currentColor">
+				3'
+			</text>
+			<line
+				x1={24}
+				y1={28}
+				x2={dnaBases.length * 22 + 34}
+				y2={28}
+				stroke="currentColor"
+				strokeWidth={1.6}
+			/>
+			<line
+				x1={24}
+				y1={80}
+				x2={dnaBases.length * 22 + 34}
+				y2={80}
+				stroke="currentColor"
+				strokeWidth={1.6}
+			/>
+			{dnaBases.map((base, idx) => {
+				const x = 36 + idx * 22
+				const comp = DNA_COMPLEMENT_MAP[base] ?? "?"
+				return (
+					<g key={`dna-${idx}`} data-dna-pair={`${base}-${comp}`}>
+						<line
+							x1={x}
+							y1={36}
+							x2={x}
+							y2={72}
+							stroke="var(--color-math-command)"
+							strokeWidth={1.2}
+							strokeDasharray="2,2"
+						/>
+						<text
+							x={x}
+							y={22}
+							textAnchor="middle"
+							fontSize={10}
+							fontWeight={700}
+							fill="currentColor"
+						>
+							{base}
+						</text>
+						<text
+							x={x}
+							y={96}
+							textAnchor="middle"
+							fontSize={10}
+							fontWeight={700}
+							fill="var(--color-math-var)"
+						>
+							{comp}
+						</text>
+					</g>
+				)
+			})}
+		</svg>
+	)
+}
+
+function BioPunnettSquareTable({
+	parentA,
+	parentB
+}: {
+	readonly parentA: string
+	readonly parentB: string
+}) {
+	const gA = expandPunnettGametes(parentA)
+	const gB = expandPunnettGametes(parentB)
+	const nextPbKey = makeKeyTracker()
+
+	return (
+		<div className="mt-2 overflow-x-auto" data-bio-punnett="true">
+			<table
+				className={`w-full ${gB.length > 2 ? "max-w-md" : "max-w-xs"} border-collapse border border-border text-center text-xs`}
+			>
+				<thead>
+					<tr className="bg-muted/30">
+						<th className="border border-border px-2 py-1">♂ \ ♀</th>
+						{gB.map((b) => (
+							<th
+								key={nextPbKey(`pb-${b}`)}
+								className="border border-border px-2 py-1 font-mono"
+							>
+								{b}
+							</th>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					{gA.map((a, rIdx) => (
+						<tr key={`pa-${rIdx}`}>
+							<th className="border border-border bg-muted/30 px-2 py-1 font-mono">
+								{a}
+							</th>
+							{gB.map((b, cIdx) => (
+								<td
+									key={`cell-${rIdx}-${cIdx}`}
+									className="border border-border px-2 py-1.5 font-mono font-semibold"
+								>
+									{combinePunnettOffspring(a, b)}
+								</td>
+							))}
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	)
+}
+
+function BioPathwaySvg({ spec }: { readonly spec: BioDiagramSpec }) {
+	const totalPathwaySteps = Math.max(1, spec.nodes.length)
+	const pathwayWidth = Math.max(320, totalPathwaySteps * 92 + 20)
+	const pathwaySlotWidth = (pathwayWidth - 20) / totalPathwaySteps
+
+	return (
+		<svg viewBox={`0 0 ${pathwayWidth} 120`} className="mt-2 h-28 w-full">
+			{spec.nodes.map((node, index) => {
+				const boxW = Math.min(84, Math.max(46, pathwaySlotWidth - 18))
+				const cx = 10 + pathwaySlotWidth * (index + 0.5)
+				const cy = 56
+				const nextCx =
+					index + 1 < spec.nodes.length
+						? 10 + pathwaySlotWidth * (index + 1.5)
+						: null
+				const arrowX1 = cx + boxW / 2 + 2
+				const arrowX2 =
+					nextCx !== null ? nextCx - boxW / 2 - 2 : arrowX1
+				const arrowPts =
+					nextCx !== null && arrowX2 > arrowX1 + 2
+						? computeArrowheadPoints(arrowX1, cy, arrowX2, cy, 6)
+						: null
+				return (
+					<g
+						key={node.id}
+						data-bio-node={node.id}
+						data-bio-step={node.id}
+					>
+						<rect
+							x={Number((cx - boxW / 2).toFixed(2))}
+							y={cy - 16}
+							width={Number(boxW.toFixed(2))}
+							height={32}
+							rx={6}
+							stroke="currentColor"
+							fill="none"
+						/>
+						<text
+							x={Number(cx.toFixed(2))}
+							y={cy + 4}
+							textAnchor="middle"
+							fontSize={10}
+							fill="currentColor"
+						>
+							{node.label}
+						</text>
+						{nextCx !== null && arrowX2 > arrowX1 + 2 && (
+							<>
+								<line
+									x1={Number(arrowX1.toFixed(2))}
+									y1={cy}
+									x2={Number(arrowX2.toFixed(2))}
+									y2={cy}
+									stroke="currentColor"
+									strokeWidth={1.5}
+								/>
+								{arrowPts !== null && (
+									<polygon points={arrowPts} fill="currentColor" />
+								)}
+							</>
+						)}
+					</g>
+				)
+			})}
+		</svg>
+	)
+}
+
+function BioPedigreeSvg({ spec }: { readonly spec: BioDiagramSpec }) {
+	const maxGeneration = Math.max(1, ...spec.nodes.map((n) => n.generation))
+	const pedigreeWidth = Math.max(320, spec.nodes.length * 75 + 40)
+	const pedigreeHeight = Math.max(120, maxGeneration * 55 + 30)
+	const pedigreeNodePos = new Map(
+		spec.nodes.map((node, index) => [
+			node.id,
+			{
+				cx: 50 + index * 70,
+				cy: 30 + (node.generation - 1) * 45
+			}
+		])
+	)
+	const nextPedEdgeKey = makeKeyTracker()
+
+	return (
+		<svg
+			viewBox={`0 0 ${pedigreeWidth} ${pedigreeHeight}`}
+			className="mt-2 h-28 w-full"
+		>
+			{spec.diagramKind === "pedigree" &&
+				spec.edges?.map((edge) => {
+					const from = pedigreeNodePos.get(edge.from)
+					const to = pedigreeNodePos.get(edge.to)
+					if (!from || !to) {
+						return null
+					}
+					return (
+						<line
+							key={nextPedEdgeKey(
+								`ped-edge-${edge.from}-${edge.to}-${edge.kind}`
+							)}
+							data-pedigree-edge={edge.kind}
+							x1={from.cx}
+							y1={from.cy}
+							x2={to.cx}
+							y2={to.cy}
+							stroke="currentColor"
+							strokeWidth={edge.kind === "marriage" ? 2 : 1.3}
+						/>
+					)
+				})}
+			{spec.nodes.map((node, index) => {
+				const cx = 50 + index * 70
+				const cy = 30 + (node.generation - 1) * 45
+				const fill =
+					node.phenotype === "affected" ? "currentColor" : "none"
+				return (
+					<g key={node.id} data-bio-node={node.id}>
+						{node.sex === "male" ? (
+							<rect
+								x={cx - 12}
+								y={cy - 12}
+								width={24}
+								height={24}
+								stroke="currentColor"
+								fill={fill}
+							/>
+						) : (
+							<circle
+								cx={cx}
+								cy={cy}
+								r={12}
+								stroke="currentColor"
+								fill={fill}
+							/>
+						)}
+						{node.phenotype === "carrier" && (
+							<circle cx={cx} cy={cy} r={4} fill="currentColor" />
+						)}
+						<text
+							x={cx - 10}
+							y={cy + 26}
+							fontSize={11}
+							fill="currentColor"
+						>
+							{node.label}
+						</text>
+					</g>
+				)
+			})}
+		</svg>
+	)
+}
+
+function BioDiagramBlockCard({ spec }: { readonly spec: BioDiagramSpec }) {
+	const dnaBases =
+		spec.diagramKind === "dna_strand" && spec.sequenceTemplate
+			? spec.sequenceTemplate
+					.toUpperCase()
+					.replace(/[^ATCGU]/g, "")
+					.split("")
+					.slice(0, 18)
+			: []
+
+	return (
+		<figure
+			data-stem-block="bio-diagram"
+			className="my-3 rounded border bg-card p-3"
+		>
+			<Badge variant="outline">Sinh học ({spec.diagramKind})</Badge>
+			{spec.diagramKind === "dna_strand" && dnaBases.length > 0 ? (
+				<BioDnaStrandSvg dnaBases={dnaBases} />
+			) : spec.diagramKind === "punnett_square" && spec.punnett ? (
+				<BioPunnettSquareTable
+					parentA={spec.punnett.parentA}
+					parentB={spec.punnett.parentB}
+				/>
+			) : spec.diagramKind === "pathway" ? (
+				<BioPathwaySvg spec={spec} />
+			) : (
+				<BioPedigreeSvg spec={spec} />
+			)}
+			{spec.sequenceTemplate !== undefined &&
+				spec.sequenceTemplate.trim().length > 0 && (
+					<p
+						data-slot="bio-sequence-template"
+						className="mt-1 font-mono text-xs text-muted-foreground"
+					>
+						{spec.sequenceTemplate}
+					</p>
+				)}
+			{spec.mrnaSequence !== undefined &&
+				spec.mrnaSequence.trim().length > 0 && (
+					<p className="mt-0.5 font-mono text-xs text-primary">
+						mRNA: {spec.mrnaSequence}
+					</p>
+				)}
+		</figure>
+	)
+}
+
+function computeCsGraphEdgeGeometry(
+	fromNode: CsGraphSpec["nodes"][number],
+	toNode: CsGraphSpec["nodes"][number],
+	directed: boolean
+) {
+	const dx = toNode.x - fromNode.x
+	const dy = toNode.y - fromNode.y
+	const dist = Math.hypot(dx, dy)
+	const radius = 14
+	const ux = dist > 0.001 ? dx / dist : 1
+	const uy = dist > 0.001 ? dy / dist : 0
+	const offset = dist > radius * 2 ? radius : 0
+	const x1 = Number((fromNode.x + ux * offset).toFixed(2))
+	const y1 = Number((fromNode.y + uy * offset).toFixed(2))
+	const x2 = Number((toNode.x - ux * offset).toFixed(2))
+	const y2 = Number((toNode.y - uy * offset).toFixed(2))
+	const arrowPts = directed ? computeArrowheadPoints(x1, y1, x2, y2, 7) : null
+	const midX = Number(((x1 + x2) / 2 - uy * 8).toFixed(2))
+	const midY = Number(((y1 + y2) / 2 + ux * 8).toFixed(2))
+	return { x1, y1, x2, y2, arrowPts, midX, midY }
+}
+
+function CsGraphBlockCard({ spec }: { readonly spec: CsGraphSpec }) {
+	const csNodeMap = new Map(spec.nodes.map((node) => [node.id, node]))
+	const highlightedSet = new Set(spec.highlightedPath ?? [])
+	const edgeLabelLookup = new Map(
+		(spec.edgeLabels ?? []).map((el) => [`${el.from}->${el.to}`, el.label])
+	)
+	const nextCsEdgeKey = makeKeyTracker()
+
+	return (
+		<figure
+			data-stem-block="cs-graph"
+			className="my-3 rounded border bg-card p-3"
+		>
+			<Badge variant="outline">Tin học (Đồ thị và Cây)</Badge>
+			<svg viewBox="0 0 320 160" className="mt-2 h-36 w-full">
+				{spec.edges.map((edge) => {
+					const fromNode = csNodeMap.get(edge.from)
+					const toNode = csNodeMap.get(edge.to)
+					if (!fromNode || !toNode) {
+						return null
+					}
+					const geom = computeCsGraphEdgeGeometry(
+						fromNode,
+						toNode,
+						Boolean(spec.directed)
+					)
+					const isEdgeHighlighted =
+						highlightedSet.has(edge.from) && highlightedSet.has(edge.to)
+					const extraEdgeLabel = edgeLabelLookup.get(
+						`${edge.from}->${edge.to}`
+					)
+					const strokeColor = isEdgeHighlighted
+						? "var(--color-math-command)"
+						: "currentColor"
+
+					return (
+						<g
+							key={nextCsEdgeKey(`${edge.from}->${edge.to}`)}
+							data-cs-edge={`${edge.from}->${edge.to}`}
+						>
+							<line
+								x1={geom.x1}
+								y1={geom.y1}
+								x2={geom.x2}
+								y2={geom.y2}
+								stroke={strokeColor}
+								strokeWidth={isEdgeHighlighted ? 2.4 : 1.5}
+							/>
+							{geom.arrowPts !== null && (
+								<polygon
+									data-cs-arrow={`${edge.from}->${edge.to}`}
+									points={geom.arrowPts}
+									fill={strokeColor}
+								/>
+							)}
+							{(edge.weight !== undefined || extraEdgeLabel !== undefined) && (
+								<text
+									data-cs-edge-weight={
+										edge.weight !== undefined
+											? String(edge.weight)
+											: undefined
+									}
+									x={geom.midX}
+									y={geom.midY}
+									textAnchor="middle"
+									fontSize={10}
+									fill="currentColor"
+								>
+									{extraEdgeLabel ?? edge.weight}
+								</text>
+							)}
+						</g>
+					)
+				})}
+				{spec.nodes.map((node) => {
+					const isNodeHighlighted = highlightedSet.has(node.id)
+					return (
+						<g key={node.id} data-cs-node={node.id}>
+							<circle
+								cx={node.x}
+								cy={node.y}
+								r={14}
+								stroke={
+									isNodeHighlighted
+										? "var(--color-math-command)"
+										: "currentColor"
+								}
+								strokeWidth={isNodeHighlighted ? 2.2 : 1.2}
+								fill={
+									isNodeHighlighted ? "var(--color-math-command)" : "none"
+								}
+								fillOpacity={isNodeHighlighted ? 0.14 : 0}
+							/>
+							<text
+								x={node.x - 5}
+								y={node.y + 4}
+								fontSize={11}
+								fill="currentColor"
+							>
+								{node.label}
+							</text>
+						</g>
+					)
+				})}
+			</svg>
+			{spec.visitedOrder !== undefined && spec.visitedOrder.length > 0 && (
+				<p className="mt-1 font-mono text-[11px] text-muted-foreground">
+					Thứ tự duyệt: {spec.visitedOrder.join(" → ")}
+				</p>
+			)}
+		</figure>
+	)
+}
+
 export const MemoizedStemFenceBlock = memo(
 	function StemFenceBlock({
 		language,
@@ -3015,589 +3941,12 @@ export const MemoizedStemFenceBlock = memo(
 					cache={cache}
 				/>
 			),
-			"math-2d": (spec) => <Math2DChartCard key={code} spec={spec} />,
-			"chem-2d": (spec) => {
-				const chemLayout = cache.getOrCompute(`chem-layout:${spec.smiles}`, () =>
-					layoutChem2D(spec.smiles)
-				)
-			const captionText = spec.caption ?? chemLayout.resolved.inferredName
-			return (
-				<figure
-					data-stem-block="chem-2d"
-					data-chem-resolved-smiles={chemLayout.resolved.resolvedSmiles}
-					className="my-3 rounded border border-border bg-card p-3"
-				>
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<Badge variant="outline">Cấu trúc phân tử Hóa học</Badge>
-						<span
-							data-slot="chem-2d-formula"
-							className="rounded-sm border border-border bg-muted/40 px-2 py-0.5 font-sans text-xs font-semibold text-foreground"
-						>
-							{chemLayout.resolved.displayFormula}
-						</span>
-					</div>
-					{chemLayout.atoms.length > 0 && (
-						<svg
-							data-slot="chem-2d-svg"
-							viewBox={chemLayout.viewBox}
-							role="img"
-							aria-label={`Cấu trúc phân tử ${captionText ?? chemLayout.resolved.displayFormula}`}
-							className="mt-2.5 h-36 w-full select-none"
-						>
-							{chemLayout.bonds.map((bond, idx) => {
-								if (bond.order === 2) {
-									const offset = 2.4
-									return (
-										<g key={`bond-${idx}`} data-chem-bond="2">
-											<line
-												x1={bond.x1 + bond.nx * offset}
-												y1={bond.y1 + bond.ny * offset}
-												x2={bond.x2 + bond.nx * offset}
-												y2={bond.y2 + bond.ny * offset}
-												stroke="currentColor"
-												strokeWidth={1.75}
-												strokeLinecap="round"
-											/>
-											<line
-												x1={bond.x1 - bond.nx * offset}
-												y1={bond.y1 - bond.ny * offset}
-												x2={bond.x2 - bond.nx * offset}
-												y2={bond.y2 - bond.ny * offset}
-												stroke="currentColor"
-												strokeWidth={1.75}
-												strokeLinecap="round"
-											/>
-										</g>
-									)
-								}
-								if (bond.order === 3) {
-									const offset = 3.2
-									return (
-										<g key={`bond-${idx}`} data-chem-bond="3">
-											<line
-												x1={bond.x1}
-												y1={bond.y1}
-												x2={bond.x2}
-												y2={bond.y2}
-												stroke="currentColor"
-												strokeWidth={1.6}
-												strokeLinecap="round"
-											/>
-											<line
-												x1={bond.x1 + bond.nx * offset}
-												y1={bond.y1 + bond.ny * offset}
-												x2={bond.x2 + bond.nx * offset}
-												y2={bond.y2 + bond.ny * offset}
-												stroke="currentColor"
-												strokeWidth={1.5}
-												strokeLinecap="round"
-											/>
-											<line
-												x1={bond.x1 - bond.nx * offset}
-												y1={bond.y1 - bond.ny * offset}
-												x2={bond.x2 - bond.nx * offset}
-												y2={bond.y2 - bond.ny * offset}
-												stroke="currentColor"
-												strokeWidth={1.5}
-												strokeLinecap="round"
-											/>
-										</g>
-									)
-								}
-								return (
-									<g key={`bond-${idx}`} data-chem-bond="1">
-										<line
-											x1={bond.x1}
-											y1={bond.y1}
-											x2={bond.x2}
-											y2={bond.y2}
-											stroke="currentColor"
-											strokeWidth={1.85}
-											strokeLinecap="round"
-										/>
-									</g>
-								)
-							})}
-							{chemLayout.atoms.map((atom, idx) => {
-								if (!atom.showLabel) {
-									return (
-										<g key={`atom-${idx}`} data-chem-atom={atom.symbol}>
-											<circle
-												cx={atom.x}
-												cy={atom.y}
-												r={2}
-												fill="currentColor"
-												fillOpacity={0.75}
-											/>
-										</g>
-									)
-								}
-								const boxWidth = Math.max(18, atom.displayLabel.length * 7.8 + 8)
-								const boxHeight = 18
-								return (
-									<g
-										key={`atom-${idx}`}
-										data-chem-atom={atom.symbol}
-										data-chem-label={atom.displayLabel}
-									>
-										<rect
-											x={atom.x - boxWidth / 2}
-											y={atom.y - boxHeight / 2}
-											width={boxWidth}
-											height={boxHeight}
-											rx={4}
-											fill="var(--color-card)"
-										/>
-										<text
-											x={atom.x}
-											y={atom.y}
-											fill={getChemElementColorVar(atom.symbol)}
-											style={{
-												textAnchor: "middle",
-												dominantBaseline: "central",
-												fontSize: "12.5px",
-												fontWeight: 700,
-												fontFamily: "ui-sans-serif, system-ui, sans-serif"
-											}}
-										>
-											{atom.displayLabel}
-										</text>
-									</g>
-								)
-							})}
-						</svg>
-					)}
-					{captionText !== undefined && captionText.length > 0 ? (
-						<figcaption
-							data-slot="chem-2d-caption"
-							className="mt-1.5 text-center text-xs font-medium text-muted-foreground"
-						>
-							{captionText}
-						</figcaption>
-					) : null}
-				</figure>
-			)
-		},
-		"bio-diagram": (spec) => {
-			const totalPathwaySteps = Math.max(1, spec.nodes.length)
-			const pathwayWidth = Math.max(320, totalPathwaySteps * 92 + 20)
-			const pathwaySlotWidth = (pathwayWidth - 20) / totalPathwaySteps
-			const maxGeneration = Math.max(1, ...spec.nodes.map((n) => n.generation))
-			const pedigreeWidth = Math.max(320, spec.nodes.length * 75 + 40)
-			const pedigreeHeight = Math.max(120, maxGeneration * 55 + 30)
-			const pedigreeNodePos = new Map(
-				spec.nodes.map((node, index) => [
-					node.id,
-					{
-						cx: 50 + index * 70,
-						cy: 30 + (node.generation - 1) * 45
-					}
-				])
-			)
-
-			const dnaBases =
-				spec.diagramKind === "dna_strand" && spec.sequenceTemplate
-					? spec.sequenceTemplate
-							.toUpperCase()
-							.replace(/[^ATCGU]/g, "")
-							.split("")
-							.slice(0, 18)
-					: []
-			const complementMap: Readonly<Record<string, string>> = {
-				A: "T",
-				T: "A",
-				U: "A",
-				C: "G",
-				G: "C"
-			}
-
-			return (
-				<figure
-					data-stem-block="bio-diagram"
-					className="my-3 rounded border bg-card p-3"
-				>
-					<Badge variant="outline">Sinh học ({spec.diagramKind})</Badge>
-					{spec.diagramKind === "dna_strand" && dnaBases.length > 0 ? (
-						<svg
-							viewBox={`0 0 ${Math.max(320, dnaBases.length * 22 + 60)} 110`}
-							className="mt-2 h-28 w-full"
-						>
-							<text x={8} y={32} fontSize={10} fontWeight={700} fill="currentColor">5'</text>
-							<text x={8} y={84} fontSize={10} fontWeight={700} fill="currentColor">3'</text>
-							<line
-								x1={24}
-								y1={28}
-								x2={dnaBases.length * 22 + 34}
-								y2={28}
-								stroke="currentColor"
-								strokeWidth={1.6}
-							/>
-							<line
-								x1={24}
-								y1={80}
-								x2={dnaBases.length * 22 + 34}
-								y2={80}
-								stroke="currentColor"
-								strokeWidth={1.6}
-							/>
-							{dnaBases.map((base, idx) => {
-								const x = 36 + idx * 22
-								const comp = complementMap[base] ?? "?"
-								return (
-									<g key={`dna-${idx}`} data-dna-pair={`${base}-${comp}`}>
-										<line
-											x1={x}
-											y1={36}
-											x2={x}
-											y2={72}
-											stroke="var(--color-math-command)"
-											strokeWidth={1.2}
-											strokeDasharray="2,2"
-										/>
-										<text x={x} y={22} textAnchor="middle" fontSize={10} fontWeight={700} fill="currentColor">
-											{base}
-										</text>
-										<text x={x} y={96} textAnchor="middle" fontSize={10} fontWeight={700} fill="var(--color-math-var)">
-											{comp}
-										</text>
-									</g>
-								)
-							})}
-						</svg>
-					) : spec.diagramKind === "punnett_square" && spec.punnett ? (
-						<div className="mt-2 overflow-x-auto" data-bio-punnett="true">
-							{(() => {
-								const expandGametes = (raw: string): ReadonlyArray<string> => {
-									const cleaned = raw.trim()
-									if (
-										/^[A-Za-z]{4}$/.test(cleaned) &&
-										cleaned[0]!.toLowerCase() === cleaned[1]!.toLowerCase() &&
-										cleaned[2]!.toLowerCase() === cleaned[3]!.toLowerCase()
-									) {
-										return [cleaned[0]!, cleaned[1]!].flatMap((a1) =>
-											[cleaned[2]!, cleaned[3]!].map((a2) => `${a1}${a2}`)
-										)
-									}
-									if (/^[A-Za-z]{2}$/.test(cleaned)) {
-										return [cleaned[0]!, cleaned[1]!]
-									}
-									const tokens = cleaned.split(/\s+/).filter(Boolean)
-									if (tokens.length >= 2) {
-										return tokens.slice(0, 8)
-									}
-									return cleaned.split("").slice(0, 4)
-								}
-								const combineOffspring = (a: string, b: string): string => {
-									if (a.length === 2 && b.length === 2) {
-										return (
-											[a[0]!, b[0]!].sort().join("") +
-											[a[1]!, b[1]!].sort().join("")
-										)
-									}
-									return [a, b].sort().join("")
-								}
-								const gA = expandGametes(spec.punnett.parentA)
-								const gB = expandGametes(spec.punnett.parentB)
-								const nextPbKey = makeKeyTracker()
-								return (
-									<table
-										className={`w-full ${gB.length > 2 ? "max-w-md" : "max-w-xs"} border-collapse border border-border text-center text-xs`}
-									>
-										<thead>
-											<tr className="bg-muted/30">
-												<th className="border border-border px-2 py-1">♂ \ ♀</th>
-												{gB.map((b) => (
-													<th key={nextPbKey(`pb-${b}`)} className="border border-border px-2 py-1 font-mono">{b}</th>
-												))}
-											</tr>
-										</thead>
-										<tbody>
-											{gA.map((a, rIdx) => (
-												<tr key={`pa-${rIdx}`}>
-													<th className="border border-border bg-muted/30 px-2 py-1 font-mono">{a}</th>
-													{gB.map((b, cIdx) => {
-														const pair = combineOffspring(a, b)
-														return (
-															<td key={`cell-${rIdx}-${cIdx}`} className="border border-border px-2 py-1.5 font-mono font-semibold">
-																{pair}
-															</td>
-														)
-													})}
-												</tr>
-											))}
-										</tbody>
-									</table>
-								)
-							})()}
-						</div>
-					) : (
-						<svg
-							viewBox={
-								spec.diagramKind === "pathway"
-									? `0 0 ${pathwayWidth} 120`
-									: `0 0 ${pedigreeWidth} ${pedigreeHeight}`
-							}
-							className="mt-2 h-28 w-full"
-						>
-							{spec.diagramKind === "pedigree" &&
-								(() => {
-									const nextPedEdgeKey = makeKeyTracker()
-									return spec.edges?.map((edge) => {
-										const from = pedigreeNodePos.get(edge.from)
-										const to = pedigreeNodePos.get(edge.to)
-										if (!from || !to) {
-											return null
-										}
-										return (
-											<line
-												key={nextPedEdgeKey(
-													`ped-edge-${edge.from}-${edge.to}-${edge.kind}`
-												)}
-												data-pedigree-edge={edge.kind}
-												x1={from.cx}
-												y1={from.cy}
-												x2={to.cx}
-												y2={to.cy}
-												stroke="currentColor"
-												strokeWidth={edge.kind === "marriage" ? 2 : 1.3}
-											/>
-										)
-									})
-								})()}
-							{spec.diagramKind === "pathway"
-								? spec.nodes.map((node, index) => {
-										const boxW = Math.min(84, Math.max(46, pathwaySlotWidth - 18))
-										const cx = 10 + pathwaySlotWidth * (index + 0.5)
-										const cy = 56
-										const nextCx =
-											index + 1 < spec.nodes.length
-												? 10 + pathwaySlotWidth * (index + 1.5)
-												: null
-										const arrowX1 = cx + boxW / 2 + 2
-										const arrowX2 =
-											nextCx !== null ? nextCx - boxW / 2 - 2 : arrowX1
-										const arrowPts =
-											nextCx !== null && arrowX2 > arrowX1 + 2
-												? computeArrowheadPoints(arrowX1, cy, arrowX2, cy, 6)
-												: null
-										return (
-											<g
-												key={node.id}
-												data-bio-node={node.id}
-												data-bio-step={node.id}
-											>
-												<rect
-													x={Number((cx - boxW / 2).toFixed(2))}
-													y={cy - 16}
-													width={Number(boxW.toFixed(2))}
-													height={32}
-													rx={6}
-													stroke="currentColor"
-													fill="none"
-												/>
-												<text
-													x={Number(cx.toFixed(2))}
-													y={cy + 4}
-													textAnchor="middle"
-													fontSize={10}
-													fill="currentColor"
-												>
-													{node.label}
-												</text>
-												{nextCx !== null && arrowX2 > arrowX1 + 2 && (
-													<>
-														<line
-															x1={Number(arrowX1.toFixed(2))}
-															y1={cy}
-															x2={Number(arrowX2.toFixed(2))}
-															y2={cy}
-															stroke="currentColor"
-															strokeWidth={1.5}
-														/>
-														{arrowPts !== null && (
-															<polygon points={arrowPts} fill="currentColor" />
-														)}
-													</>
-												)}
-											</g>
-										)
-									})
-								: spec.nodes.map((node, index) => {
-										const cx = 50 + index * 70
-										const cy = 30 + (node.generation - 1) * 45
-										const fill =
-											node.phenotype === "affected" ? "currentColor" : "none"
-										return (
-											<g key={node.id} data-bio-node={node.id}>
-												{node.sex === "male" ? (
-													<rect
-														x={cx - 12}
-														y={cy - 12}
-														width={24}
-														height={24}
-														stroke="currentColor"
-														fill={fill}
-													/>
-												) : (
-													<circle
-														cx={cx}
-														cy={cy}
-														r={12}
-														stroke="currentColor"
-														fill={fill}
-													/>
-												)}
-												{node.phenotype === "carrier" && (
-													<circle cx={cx} cy={cy} r={4} fill="currentColor" />
-												)}
-												<text
-													x={cx - 10}
-													y={cy + 26}
-													fontSize={11}
-													fill="currentColor"
-												>
-													{node.label}
-												</text>
-											</g>
-										)
-									})}
-						</svg>
-					)}
-					{spec.sequenceTemplate !== undefined &&
-						spec.sequenceTemplate.trim().length > 0 && (
-							<p
-								data-slot="bio-sequence-template"
-								className="mt-1 font-mono text-xs text-muted-foreground"
-							>
-								{spec.sequenceTemplate}
-							</p>
-						)}
-					{spec.mrnaSequence !== undefined &&
-						spec.mrnaSequence.trim().length > 0 && (
-							<p className="mt-0.5 font-mono text-xs text-primary">
-								mRNA: {spec.mrnaSequence}
-							</p>
-						)}
-				</figure>
-			)
-		},
-		"cs-graph": (spec) => {
-		const csNodeMap = new Map(spec.nodes.map((node) => [node.id, node]))
-		const highlightedSet = new Set(spec.highlightedPath ?? [])
-		const edgeLabelLookup = new Map(
-			(spec.edgeLabels ?? []).map((el) => [`${el.from}->${el.to}`, el.label])
-		)
-		const nextCsEdgeKey = makeKeyTracker()
-
-		return (
-			<figure
-				data-stem-block="cs-graph"
-				className="my-3 rounded border bg-card p-3"
-			>
-				<Badge variant="outline">Tin học (Đồ thị và Cây)</Badge>
-				<svg viewBox="0 0 320 160" className="mt-2 h-36 w-full">
-					{spec.edges.map((edge) => {
-						const fromNode = csNodeMap.get(edge.from)
-						const toNode = csNodeMap.get(edge.to)
-						if (!fromNode || !toNode) {
-							return null
-						}
-						const dx = toNode.x - fromNode.x
-						const dy = toNode.y - fromNode.y
-						const dist = Math.hypot(dx, dy)
-						const radius = 14
-						const ux = dist > 0.001 ? dx / dist : 1
-						const uy = dist > 0.001 ? dy / dist : 0
-						const x1 = Number(
-							(fromNode.x + (dist > radius * 2 ? ux * radius : 0)).toFixed(2)
-						)
-						const y1 = Number(
-							(fromNode.y + (dist > radius * 2 ? uy * radius : 0)).toFixed(2)
-						)
-						const x2 = Number(
-							(toNode.x - (dist > radius * 2 ? ux * radius : 0)).toFixed(2)
-						)
-						const y2 = Number(
-							(toNode.y - (dist > radius * 2 ? uy * radius : 0)).toFixed(2)
-						)
-						const arrowPts = spec.directed
-							? computeArrowheadPoints(x1, y1, x2, y2, 7)
-							: null
-						const midX = Number(((x1 + x2) / 2 - uy * 8).toFixed(2))
-						const midY = Number(((y1 + y2) / 2 + ux * 8).toFixed(2))
-						const isEdgeHighlighted =
-							highlightedSet.has(edge.from) && highlightedSet.has(edge.to)
-						const extraEdgeLabel = edgeLabelLookup.get(`${edge.from}->${edge.to}`)
-						return (
-							<g
-								key={nextCsEdgeKey(`${edge.from}->${edge.to}`)}
-								data-cs-edge={`${edge.from}->${edge.to}`}
-							>
-								<line
-									x1={x1}
-									y1={y1}
-									x2={x2}
-									y2={y2}
-									stroke={isEdgeHighlighted ? "var(--color-math-command)" : "currentColor"}
-									strokeWidth={isEdgeHighlighted ? 2.4 : 1.5}
-								/>
-								{arrowPts !== null && (
-									<polygon
-										data-cs-arrow={`${edge.from}->${edge.to}`}
-										points={arrowPts}
-										fill={isEdgeHighlighted ? "var(--color-math-command)" : "currentColor"}
-									/>
-								)}
-								{(edge.weight !== undefined || extraEdgeLabel !== undefined) && (
-									<text
-										data-cs-edge-weight={
-											edge.weight !== undefined ? String(edge.weight) : undefined
-										}
-										x={midX}
-										y={midY}
-										textAnchor="middle"
-										fontSize={10}
-										fill="currentColor"
-									>
-										{extraEdgeLabel ?? edge.weight}
-									</text>
-								)}
-							</g>
-						)
-					})}
-					{spec.nodes.map((node) => {
-						const isNodeHighlighted = highlightedSet.has(node.id)
-						return (
-							<g key={node.id} data-cs-node={node.id}>
-								<circle
-									cx={node.x}
-									cy={node.y}
-									r={14}
-									stroke={isNodeHighlighted ? "var(--color-math-command)" : "currentColor"}
-									strokeWidth={isNodeHighlighted ? 2.2 : 1.2}
-									fill={isNodeHighlighted ? "var(--color-math-command)" : "none"}
-									fillOpacity={isNodeHighlighted ? 0.14 : 0}
-								/>
-								<text
-									x={node.x - 5}
-									y={node.y + 4}
-									fontSize={11}
-									fill="currentColor"
-								>
-									{node.label}
-								</text>
-							</g>
-						)
-					})}
-				</svg>
-				{spec.visitedOrder !== undefined && spec.visitedOrder.length > 0 && (
-					<p className="mt-1 font-mono text-[11px] text-muted-foreground">
-						Thứ tự duyệt: {spec.visitedOrder.join(" → ")}
-					</p>
-				)}
-			</figure>
-		)
-	}
+			"math-2d": (math2dSpec) => <Math2DChartCard key={code} spec={math2dSpec} />,
+			"chem-2d": (chem2dSpec) => (
+				<Chem2DBlockCard spec={chem2dSpec} cache={cache} />
+			),
+			"bio-diagram": (bioSpec) => <BioDiagramBlockCard spec={bioSpec} />,
+			"cs-graph": (csSpec) => <CsGraphBlockCard spec={csSpec} />
 		})
 	},
 	(prev, next) =>
