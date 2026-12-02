@@ -14,6 +14,15 @@ export type LatexInlineRenderer = (
 	keyPrefix: string
 ) => Array<ReactNode>
 
+export const makeKeyTracker = (): ((base: string) => string) => {
+	const counts = new Map<string, number>()
+	return (base: string): string => {
+		const n = counts.get(base) ?? 0
+		counts.set(base, n + 1)
+		return n === 0 ? base : `${base}#${n}`
+	}
+}
+
 const gcdInt = (a: number, b: number): number => {
 	let x = Math.abs(a)
 	let y = Math.abs(b)
@@ -97,6 +106,8 @@ export function VariationTableCard({
 	const xSpan = Math.max(1, Math.floor(totalGridCols / xLen))
 	const dSpan = Math.max(1, Math.floor(totalGridCols / dLen))
 	const fSpan = Math.max(1, Math.floor(totalGridCols / fLen))
+	const nextVtXKey = makeKeyTracker()
+	const nextVtYKey = makeKeyTracker()
 
 	return (
 		<figure
@@ -118,15 +129,18 @@ export function VariationTableCard({
 							<th className="w-12 border-r border-border px-2.5 py-2 font-mono text-xs font-semibold">
 								{renderLatex(spec.variableName, "vt-var")}
 							</th>
-							{spec.xValues.map((xVal, idx) => (
-								<td
-									key={`vt-x-${idx}`}
-									colSpan={xSpan > 1 ? xSpan : undefined}
-									className="p-2 font-medium"
-								>
-									{renderLatex(xVal, `vt-xv-${idx}`)}
-								</td>
-							))}
+							{spec.xValues.map((xVal) => {
+								const cellKey = nextVtXKey(`vt-x-${xVal}`)
+								return (
+									<td
+										key={cellKey}
+										colSpan={xSpan > 1 ? xSpan : undefined}
+										className="p-2 font-medium"
+									>
+										{renderLatex(xVal, cellKey)}
+									</td>
+								)
+							})}
 						</tr>
 						<tr className="border-b border-border">
 							<th className="border-r border-border bg-muted/20 px-2.5 py-2 font-mono text-xs font-semibold">
@@ -151,7 +165,10 @@ export function VariationTableCard({
 							<th className="border-r border-border bg-muted/20 px-2.5 py-4 font-mono text-xs font-semibold">
 								{renderLatex(spec.functionLabel ?? "y", "vt-fl")}
 							</th>
-							{spec.functionRow.map((cell, idx) => {
+							{spec.functionRow.map((cell) => {
+								const cellKey = nextVtYKey(
+									`vt-y-${cell.text}-${cell.trend ?? "none"}`
+								)
 								const arrow =
 									cell.trend === "up"
 										? "↗"
@@ -162,13 +179,13 @@ export function VariationTableCard({
 												: ""
 								return (
 									<td
-										key={`vt-y-${idx}`}
+										key={cellKey}
 										colSpan={fSpan > 1 ? fSpan : undefined}
 										data-vt-trend={cell.trend ?? "none"}
 										className="px-2 py-3 align-middle"
 									>
 										<div className="inline-flex items-center gap-1.5">
-											<span>{renderLatex(cell.text, `vt-yt-${idx}`)}</span>
+											<span>{renderLatex(cell.text, cellKey)}</span>
 											{arrow.length > 0 && (
 												<span
 													aria-hidden="true"
@@ -209,6 +226,7 @@ export function LogicTreeCard({
 	const arrowId = toSvgSafeId("logic-arrow", rawSvgId)
 
 	if (spec.treeKind === "truth_table" && spec.columns && spec.rows) {
+		const nextColKey = makeKeyTracker()
 		return (
 			<figure
 				data-stem-block="logic-tree"
@@ -227,8 +245,8 @@ export function LogicTreeCard({
 					<table className="w-full border-collapse border border-border text-center text-xs">
 						<thead>
 							<tr className="border-b border-border bg-muted/30">
-								{spec.columns.map((col, idx) => (
-									<th key={`col-${idx}`} className="border-r border-border px-2.5 py-1.5 font-semibold">
+								{spec.columns.map((col) => (
+									<th key={nextColKey(`col-${col}`)} className="border-r border-border px-2.5 py-1.5 font-semibold">
 										{col}
 									</th>
 								))}
@@ -554,23 +572,26 @@ export function PhysicsDiagramCard({
 						<path d="M0,0 L7,3.5 L0,7 Z" fill="currentColor" />
 					</marker>
 				</defs>
-				{spec.connections?.map((conn, idx) => {
-					const a = byId.get(conn.from)
-					const b = byId.get(conn.to)
-					if (!a || !b) {
-						return null
-					}
-					return (
-						<g key={`phys-conn-${idx}`}>
-							<line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" strokeWidth={1.5} />
-							{conn.label !== undefined && (
-								<text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 5} textAnchor="middle" fontSize={9.5} fill="currentColor">
-									{conn.label}
-								</text>
-							)}
-						</g>
-					)
-				})}
+				{(() => {
+					const nextConnKey = makeKeyTracker()
+					return spec.connections?.map((conn) => {
+						const a = byId.get(conn.from)
+						const b = byId.get(conn.to)
+						if (!a || !b) {
+							return null
+						}
+						return (
+							<g key={nextConnKey(`phys-conn-${conn.from}-${conn.to}`)}>
+								<line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" strokeWidth={1.5} />
+								{conn.label !== undefined && (
+									<text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 5} textAnchor="middle" fontSize={9.5} fill="currentColor">
+										{conn.label}
+									</text>
+								)}
+							</g>
+						)
+					})
+				})()}
 				{spec.elements.map((el) => {
 					if (el.kind === "force" && (el.dx !== undefined || el.dy !== undefined)) {
 						const x2 = el.x + (el.dx ?? 0)

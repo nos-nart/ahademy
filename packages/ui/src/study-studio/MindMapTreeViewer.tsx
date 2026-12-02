@@ -147,6 +147,11 @@ const MindMapMachineContext = createMachineContext(
 
 const DEFAULT_EXPANDED_IDS: ReadonlyArray<string> = ["0", "0.0", "0.1"]
 
+const MIND_MAP_VIEWER_ARIA_LABEL = {
+	vi: "Trình xem sơ đồ tư duy",
+	en: "Mind map tree viewer"
+} as const
+
 interface MindMapTreeViewerInnerProps {
 	readonly docScopeKey: string
 	readonly root: MindMapNode
@@ -1298,6 +1303,8 @@ function MindMapTreeViewerBody({
 	return (
 		<div
 			ref={rootRefCallback}
+			role="region"
+			aria-label={MIND_MAP_VIEWER_ARIA_LABEL[locale]}
 			data-slot="mind-map-tree-viewer"
 			data-surface={surface}
 			tabIndex={0}
@@ -1371,17 +1378,19 @@ function MindMapTreeViewerBody({
 					void Effect.runPromiseExit(
 						Effect.tryPromise(() => file.text()),
 						{ signal: controller.signal }
-					).then((exit) => {
-						if (controller.signal.aborted) {
-							return
-						}
-						if (exit._tag === "Success") {
-							cancelAutosaveTimer()
-							pendingPatchRef.current = null
-							pendingCrossLinkPatchRef.current = null
-							onImportJsonText(exit.value)
-						}
-					})
+					)
+						.then((exit) => {
+							if (controller.signal.aborted) {
+								return
+							}
+							if (exit._tag === "Success") {
+								cancelAutosaveTimer()
+								pendingPatchRef.current = null
+								pendingCrossLinkPatchRef.current = null
+								onImportJsonText(exit.value)
+							}
+						})
+						.catch(() => undefined)
 				}}
 			/>
 

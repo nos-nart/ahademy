@@ -885,6 +885,8 @@ export function StemMarkdownEditor({
 	const enableSlashBlocksRef = useRef(resolvedEnableSlashBlocks)
 	const submitOnEnterRef = useRef(resolvedSubmitOnEnter)
 	const variantRef = useRef(variant)
+	const initialValueRef = useRef(value)
+	const autoFocusRef = useRef(autoFocus)
 	const lastEmittedRef = useRef(value)
 	const suppressChangeRef = useRef(false)
 	const mountedDocIdRef = useRef<string | null>(null)
@@ -1146,6 +1148,8 @@ export function StemMarkdownEditor({
 		dismiss: () => {}
 	})
 
+	const syncEditorContextRef = useRef(syncEditorContext)
+
 	useLayoutEffect(() => {
 		onChangeRef.current = onChange
 		onBlurRef.current = onBlur
@@ -1155,8 +1159,11 @@ export function StemMarkdownEditor({
 		enableSlashBlocksRef.current = resolvedEnableSlashBlocks
 		submitOnEnterRef.current = resolvedSubmitOnEnter
 		variantRef.current = variant
+		initialValueRef.current = value
+		autoFocusRef.current = autoFocus
 		autocompleteStateRef.current = autocomplete
 		openContextMenuRef.current = openContextMenuAtCursor
+		syncEditorContextRef.current = syncEditorContext
 		autocompleteKeyControllerRef.current = {
 			isOpen: () => autocompleteStateRef.current !== null,
 			isMentionOpen: () =>
@@ -1414,22 +1421,28 @@ export function StemMarkdownEditor({
 			]
 		})
 
+	const buildStateRef = useRef(buildState)
+	useLayoutEffect(() => {
+		buildStateRef.current = buildState
+	})
+
 	useEffect(() => {
 		const container = mountRef.current
 		if (container === null) {
 			return
 		}
-		lastEmittedRef.current = value
+		const initialValue = initialValueRef.current
+		lastEmittedRef.current = initialValue
 		mountedDocIdRef.current = docId
 		dismissedTriggerKeyRef.current = null
 		const view = new EditorView({
-			state: buildState(value),
+			state: buildStateRef.current(initialValue),
 			parent: container
 		})
 		viewRef.current = view
 		setIsEditorMounted(true)
-		syncEditorContext(view)
-		if (autoFocus && !readOnly) {
+		syncEditorContextRef.current(view)
+		if (autoFocusRef.current && !readOnly) {
 			view.focus()
 		}
 
@@ -1445,7 +1458,7 @@ export function StemMarkdownEditor({
 			setIsFormulaPaletteOpen(false)
 			setContextMenuPosition(null)
 		}
-	}, [docId, readOnly, resolvedPlaceholder, resolvedAriaLabel, variant])
+	}, [docId, readOnly])
 
 	useLayoutEffect(() => {
 		const view = viewRef.current
@@ -1485,7 +1498,7 @@ export function StemMarkdownEditor({
 		}
 	}, [docId, value])
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const contentDom = viewRef.current?.contentDOM
 		if (contentDom === undefined) {
 			return

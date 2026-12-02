@@ -30,6 +30,7 @@ import {
 	ChemDiagramCard,
 	DataChartCard,
 	LogicTreeCard,
+	makeKeyTracker,
 	PhysicsDiagramCard,
 	VariationTableCard
 } from "./StemExtendedBlockRenderers"
@@ -62,6 +63,32 @@ const PROSE_IMAGE_OR_DISPLAY_REGEX =
 	/(!\[([^\]]*)\]\(([^)\s]+)\)|\$\$[\s\S]+?\$\$)/g
 
 const LATIN_VAR_REGEX = /^[A-Za-z]+$/
+const MATH2D_X_TICK_STYLE = {
+	textAnchor: "middle",
+	fontSize: "10.5px",
+	fontFamily: "ui-sans-serif, system-ui, sans-serif",
+	fontVariantNumeric: "tabular-nums",
+	fontWeight: 500,
+	paintOrder: "stroke fill",
+	strokeWidth: "3px",
+	strokeLinejoin: "round"
+} as const
+const MATH2D_Y_TICK_STYLE_START = {
+	...MATH2D_X_TICK_STYLE,
+	textAnchor: "start"
+} as const
+const MATH2D_Y_TICK_STYLE_END = {
+	...MATH2D_X_TICK_STYLE,
+	textAnchor: "end"
+} as const
+const MATH2D_ORIGIN_STYLE_START = {
+	...MATH2D_Y_TICK_STYLE_START,
+	fontWeight: 600
+} as const
+const MATH2D_ORIGIN_STYLE_END = {
+	...MATH2D_Y_TICK_STYLE_END,
+	fontWeight: 600
+} as const
 
 function renderMatrixBracketSvg(
 	env: StemMatrixEnv,
@@ -2433,16 +2460,7 @@ function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
 									y={xLabelsAboveAxis ? axisY - 7 : axisY + 13}
 									fill="var(--color-muted-foreground)"
 									stroke="var(--color-background)"
-									style={{
-										textAnchor: "middle",
-										fontSize: "10.5px",
-										fontFamily: "ui-sans-serif, system-ui, sans-serif",
-										fontVariantNumeric: "tabular-nums",
-										fontWeight: 500,
-										paintOrder: "stroke fill",
-										strokeWidth: "3px",
-										strokeLinejoin: "round"
-									}}
+									style={MATH2D_X_TICK_STYLE}
 								>
 									{label}
 								</text>
@@ -2475,16 +2493,11 @@ function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
 									y={sy + 3.5}
 									fill="var(--color-muted-foreground)"
 									stroke="var(--color-background)"
-									style={{
-										textAnchor: yLabelsRightOfAxis ? "start" : "end",
-										fontSize: "10.5px",
-										fontFamily: "ui-sans-serif, system-ui, sans-serif",
-										fontVariantNumeric: "tabular-nums",
-										fontWeight: 500,
-										paintOrder: "stroke fill",
-										strokeWidth: "3px",
-										strokeLinejoin: "round"
-									}}
+									style={
+										yLabelsRightOfAxis
+											? MATH2D_Y_TICK_STYLE_START
+											: MATH2D_Y_TICK_STYLE_END
+									}
 								>
 									{label}
 								</text>
@@ -2498,16 +2511,11 @@ function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
 							y={xLabelsAboveAxis ? axisY - 7 : axisY + 12}
 							fill="var(--color-foreground)"
 							stroke="var(--color-background)"
-							style={{
-								textAnchor: yLabelsRightOfAxis ? "start" : "end",
-								fontSize: "10.5px",
-								fontFamily: "ui-sans-serif, system-ui, sans-serif",
-								fontVariantNumeric: "tabular-nums",
-								fontWeight: 600,
-								paintOrder: "stroke fill",
-								strokeWidth: "3px",
-								strokeLinejoin: "round"
-							}}
+							style={
+								yLabelsRightOfAxis
+									? MATH2D_ORIGIN_STYLE_START
+									: MATH2D_ORIGIN_STYLE_END
+							}
 						>
 							0
 						</text>
@@ -2578,101 +2586,115 @@ function Math2DChartCard({ spec }: { readonly spec: Math2DBlockSpec }) {
 							</g>
 						)
 					})}
-					{spec.asymptotes?.map((asym, idx) => {
-						if (asym.axis === "x" && asym.value !== undefined) {
-							const sx = projectX(asym.value)
-							return (
-								<g key={`asym-${idx}`} data-math2d-asymptote="x">
+					{(() => {
+						const nextAsymKey = makeKeyTracker()
+						return spec.asymptotes?.map((asym) => {
+							if (asym.axis === "x" && asym.value !== undefined) {
+								const sx = projectX(asym.value)
+								return (
+									<g
+										key={nextAsymKey(`asym-x-${asym.value}`)}
+										data-math2d-asymptote="x"
+									>
+										<line
+											x1={sx}
+											y1={padTop}
+											x2={sx}
+											y2={padBottom}
+											stroke="var(--color-destructive)"
+											strokeWidth={1.2}
+											strokeDasharray="4,4"
+										/>
+										{asym.label !== undefined && (
+											<text x={sx + 4} y={padTop + 12} fontSize={9.5} fill="var(--color-destructive)">
+												{formatSvgLatexText(asym.label)}
+											</text>
+										)}
+									</g>
+								)
+							}
+							if (asym.axis === "y" && asym.value !== undefined) {
+								const sy = projectY(asym.value)
+								return (
+									<g
+										key={nextAsymKey(`asym-y-${asym.value}`)}
+										data-math2d-asymptote="y"
+									>
+										<line
+											x1={padLeft}
+											y1={sy}
+											x2={padRight}
+											y2={sy}
+											stroke="var(--color-destructive)"
+											strokeWidth={1.2}
+											strokeDasharray="4,4"
+										/>
+										{asym.label !== undefined && (
+											<text x={padLeft + 6} y={sy - 4} fontSize={9.5} fill="var(--color-destructive)">
+												{formatSvgLatexText(asym.label)}
+											</text>
+										)}
+									</g>
+								)
+							}
+							if (asym.axis === "oblique" && asym.slope !== undefined) {
+								const b = asym.intercept ?? 0
+								return (
 									<line
-										x1={sx}
-										y1={padTop}
-										x2={sx}
-										y2={padBottom}
+										key={nextAsymKey(`asym-oblique-${asym.slope}-${b}`)}
+										data-math2d-asymptote="oblique"
+										x1={projectX(xMin)}
+										y1={projectY(asym.slope * xMin + b)}
+										x2={projectX(xMax)}
+										y2={projectY(asym.slope * xMax + b)}
 										stroke="var(--color-destructive)"
 										strokeWidth={1.2}
 										strokeDasharray="4,4"
 									/>
-									{asym.label !== undefined && (
-										<text x={sx + 4} y={padTop + 12} fontSize={9.5} fill="var(--color-destructive)">
-											{formatSvgLatexText(asym.label)}
-										</text>
-									)}
-								</g>
-							)
-						}
-						if (asym.axis === "y" && asym.value !== undefined) {
-							const sy = projectY(asym.value)
+								)
+							}
+							return null
+						})
+					})()}
+					{(() => {
+						const nextShadeKey = makeKeyTracker()
+						return spec.shadedRegions?.map((region, idx) => {
+							const upperFn =
+								spec.functions.find((f) => f.id === region.upperFnId) ??
+								spec.functions[0]
+							if (upperFn === undefined) {
+								return null
+							}
+							const lowerFn = region.lowerFnId
+								? spec.functions.find((f) => f.id === region.lowerFnId)
+								: undefined
+							const steps = 28
+							const topPts: Array<string> = []
+							const botPts: Array<string> = []
+							for (let s = 0; s <= steps; s += 1) {
+								const rx =
+									region.fromX + ((region.toX - region.fromX) * s) / steps
+								const uy = evaluateMath2DExpression(upperFn.expression, rx) ?? 0
+								const ly =
+									lowerFn !== undefined
+										? (evaluateMath2DExpression(lowerFn.expression, rx) ?? 0)
+										: 0
+								topPts.push(`${projectX(rx)},${projectY(uy)}`)
+								botPts.unshift(`${projectX(rx)},${projectY(ly)}`)
+							}
 							return (
-								<g key={`asym-${idx}`} data-math2d-asymptote="y">
-									<line
-										x1={padLeft}
-										y1={sy}
-										x2={padRight}
-										y2={sy}
-										stroke="var(--color-destructive)"
-										strokeWidth={1.2}
-										strokeDasharray="4,4"
-									/>
-									{asym.label !== undefined && (
-										<text x={padLeft + 6} y={sy - 4} fontSize={9.5} fill="var(--color-destructive)">
-											{formatSvgLatexText(asym.label)}
-										</text>
+								<polygon
+									key={nextShadeKey(
+										`shade-${region.upperFnId}-${region.lowerFnId ?? "axis"}-${region.fromX}-${region.toX}`
 									)}
-								</g>
-							)
-						}
-						if (asym.axis === "oblique" && asym.slope !== undefined) {
-							const b = asym.intercept ?? 0
-							return (
-								<line
-									key={`asym-${idx}`}
-									data-math2d-asymptote="oblique"
-									x1={projectX(xMin)}
-									y1={projectY(asym.slope * xMin + b)}
-									x2={projectX(xMax)}
-									y2={projectY(asym.slope * xMax + b)}
-									stroke="var(--color-destructive)"
-									strokeWidth={1.2}
-									strokeDasharray="4,4"
+									data-math2d-shaded={String(idx)}
+									points={[...topPts, ...botPts].join(" ")}
+									fill="var(--color-math-command)"
+									fillOpacity={0.16}
 								/>
 							)
-						}
-						return null
-					})}
-					{spec.shadedRegions?.map((region, idx) => {
-						const upperFn =
-							spec.functions.find((f) => f.id === region.upperFnId) ??
-							spec.functions[0]
-						if (upperFn === undefined) {
-							return null
-						}
-						const lowerFn = region.lowerFnId
-							? spec.functions.find((f) => f.id === region.lowerFnId)
-							: undefined
-						const steps = 28
-						const topPts: Array<string> = []
-						const botPts: Array<string> = []
-						for (let s = 0; s <= steps; s += 1) {
-							const rx =
-								region.fromX + ((region.toX - region.fromX) * s) / steps
-							const uy = evaluateMath2DExpression(upperFn.expression, rx) ?? 0
-							const ly =
-								lowerFn !== undefined
-									? (evaluateMath2DExpression(lowerFn.expression, rx) ?? 0)
-									: 0
-							topPts.push(`${projectX(rx)},${projectY(uy)}`)
-							botPts.unshift(`${projectX(rx)},${projectY(ly)}`)
-						}
-						return (
-							<polygon
-								key={`shade-${idx}`}
-								data-math2d-shaded={String(idx)}
-								points={[...topPts, ...botPts].join(" ")}
-								fill="var(--color-math-command)"
-								fillOpacity={0.16}
-							/>
-						)
-					})}
+						})
+					})()}
 					{spec.points?.map((pt, idx) => {
 						const px = projectX(pt.x)
 						const py = projectY(pt.y)
@@ -3276,6 +3298,7 @@ export const MemoizedStemFenceBlock = memo(
 								}
 								const gA = expandGametes(spec.punnett.parentA)
 								const gB = expandGametes(spec.punnett.parentB)
+								const nextPbKey = makeKeyTracker()
 								return (
 									<table
 										className={`w-full ${gB.length > 2 ? "max-w-md" : "max-w-xs"} border-collapse border border-border text-center text-xs`}
@@ -3283,8 +3306,8 @@ export const MemoizedStemFenceBlock = memo(
 										<thead>
 											<tr className="bg-muted/30">
 												<th className="border border-border px-2 py-1">♂ \ ♀</th>
-												{gB.map((b, i) => (
-													<th key={`pb-${i}`} className="border border-border px-2 py-1 font-mono">{b}</th>
+												{gB.map((b) => (
+													<th key={nextPbKey(`pb-${b}`)} className="border border-border px-2 py-1 font-mono">{b}</th>
 												))}
 											</tr>
 										</thead>
@@ -3317,25 +3340,30 @@ export const MemoizedStemFenceBlock = memo(
 							className="mt-2 h-28 w-full"
 						>
 							{spec.diagramKind === "pedigree" &&
-								spec.edges?.map((edge, idx) => {
-									const from = pedigreeNodePos.get(edge.from)
-									const to = pedigreeNodePos.get(edge.to)
-									if (!from || !to) {
-										return null
-									}
-									return (
-										<line
-											key={`ped-edge-${idx}`}
-											data-pedigree-edge={edge.kind}
-											x1={from.cx}
-											y1={from.cy}
-											x2={to.cx}
-											y2={to.cy}
-											stroke="currentColor"
-											strokeWidth={edge.kind === "marriage" ? 2 : 1.3}
-										/>
-									)
-								})}
+								(() => {
+									const nextPedEdgeKey = makeKeyTracker()
+									return spec.edges?.map((edge) => {
+										const from = pedigreeNodePos.get(edge.from)
+										const to = pedigreeNodePos.get(edge.to)
+										if (!from || !to) {
+											return null
+										}
+										return (
+											<line
+												key={nextPedEdgeKey(
+													`ped-edge-${edge.from}-${edge.to}-${edge.kind}`
+												)}
+												data-pedigree-edge={edge.kind}
+												x1={from.cx}
+												y1={from.cy}
+												x2={to.cx}
+												y2={to.cy}
+												stroke="currentColor"
+												strokeWidth={edge.kind === "marriage" ? 2 : 1.3}
+											/>
+										)
+									})
+								})()}
 							{spec.diagramKind === "pathway"
 								? spec.nodes.map((node, index) => {
 										const boxW = Math.min(84, Math.max(46, pathwaySlotWidth - 18))
@@ -3459,6 +3487,7 @@ export const MemoizedStemFenceBlock = memo(
 		const edgeLabelLookup = new Map(
 			(spec.edgeLabels ?? []).map((el) => [`${el.from}->${el.to}`, el.label])
 		)
+		const nextCsEdgeKey = makeKeyTracker()
 
 		return (
 			<figure
@@ -3467,7 +3496,7 @@ export const MemoizedStemFenceBlock = memo(
 			>
 				<Badge variant="outline">Tin học (Đồ thị và Cây)</Badge>
 				<svg viewBox="0 0 320 160" className="mt-2 h-36 w-full">
-					{spec.edges.map((edge, idx) => {
+					{spec.edges.map((edge) => {
 						const fromNode = csNodeMap.get(edge.from)
 						const toNode = csNodeMap.get(edge.to)
 						if (!fromNode || !toNode) {
@@ -3501,7 +3530,7 @@ export const MemoizedStemFenceBlock = memo(
 						const extraEdgeLabel = edgeLabelLookup.get(`${edge.from}->${edge.to}`)
 						return (
 							<g
-								key={`${edge.from}->${edge.to}-${idx}`}
+								key={nextCsEdgeKey(`${edge.from}->${edge.to}`)}
 								data-cs-edge={`${edge.from}->${edge.to}`}
 							>
 								<line
@@ -3649,26 +3678,35 @@ export const StemMarkdownRenderer = memo(function StemMarkdownRenderer({
 		}
 	}
 
+	const nextSegmentKey = makeKeyTracker()
+
 	return (
 		<div className="min-w-0 max-w-full space-y-2 break-words" data-slot="stem-markdown">
-			{segments.map((segment, idx) =>
-				segment.kind === "prose" ? (
-					<div
-						key={`prose-${idx}`}
-						className="min-w-0 max-w-full space-y-2 leading-relaxed break-words whitespace-pre-wrap"
-					>
-						{renderProseWithMathAndImages(segment.text, `prose-${idx}`)}
-					</div>
-				) : (
+			{segments.map((segment) => {
+				if (segment.kind === "prose") {
+					const segKey = nextSegmentKey(`prose-${segment.text.slice(0, 24)}`)
+					return (
+						<div
+							key={segKey}
+							className="min-w-0 max-w-full space-y-2 leading-relaxed break-words whitespace-pre-wrap"
+						>
+							{renderProseWithMathAndImages(segment.text, segKey)}
+						</div>
+					)
+				}
+				const segKey = nextSegmentKey(
+					`fence-${segment.language}-${segment.code.slice(0, 24)}`
+				)
+				return (
 					<MemoizedStemFenceBlock
-						key={`fence-${idx}-${segment.language}`}
+						key={segKey}
 						language={segment.language}
 						code={segment.code}
 						cache={cache}
 						locale={locale}
 					/>
 				)
-			)}
+			})}
 			{streamingSplit.pendingFenceLanguage !== null && (
 				<div
 					data-slot="stem-streaming-fence-preview"

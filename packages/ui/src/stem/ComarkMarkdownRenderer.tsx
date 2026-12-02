@@ -31,6 +31,7 @@ import {
 	TabsTrigger
 } from "../components/tabs"
 import { highlightCodeTokens } from "./code-highlight"
+import { makeKeyTracker } from "./StemExtendedBlockRenderers"
 import {
 	MemoizedStemFenceBlock,
 	renderFormattedLatexNodes,
@@ -872,10 +873,11 @@ function renderTocLinksList(links: ReadonlyArray<TocLink>): ReactNode {
 	if (links.length === 0) {
 		return null
 	}
+	const nextKey = makeKeyTracker()
 	return (
 		<ol className="space-y-2.5 text-[0.84rem]">
-			{links.map((link, index) => (
-				<li key={`${link.id || "sec"}-${index}`} className="leading-snug">
+			{links.map((link) => (
+				<li key={nextKey(link.id || link.text || "sec")} className="leading-snug">
 					<a
 						href={link.id.length > 0 ? `#${link.id}` : "#"}
 						data-slot="comark-toc-link"
