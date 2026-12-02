@@ -491,30 +491,2512 @@ function AhademyByokDrawerOverlay({
 	)
 }
 
-function AhademyAppShellBody({
-	views,
-	enSeedPacks,
-	onRequestEnSeedPacks,
-	initialTab = "learn",
-	initialAdminSection = "exams",
-	initialStudioTool = "flashcards",
-	initialSelectedStage = "all",
-	initialSelectedSubject = "all",
-	initialSelectedConceptId,
-	initialAdvancedSearchOpen = false,
-	initialTheme,
-	defaultSidebarOpen = true,
-	loginRedirectTarget,
-	adminDeniedReason,
-	adminGuardActor,
-	verifiedOnboardingAuth = false,
-	onNavigateTab,
-	onNavigateInternalPath,
-	onNavigateStudioTool,
-	onNavigateConcept,
-	onNavigateArticle,
-	onNavigateAdminSection
+function buildCatalogHydrationQuery(input: {
+	readonly searchStage: "all" | EducationStage
+	readonly searchGradeOrTrack: "all" | StudentGradeTrack
+	readonly primarySearchSubject: Subject | undefined
+	readonly searchQuery: string
+	readonly isAdminActor: boolean
+}): ConceptCatalogHydrationQuery {
+	const catalogQuery: ConceptCatalogHydrationQuery = {}
+	if (input.searchStage !== "all") {
+		catalogQuery.stage = input.searchStage
+	}
+	if (input.searchGradeOrTrack !== "all") {
+		catalogQuery.gradeOrTrack = input.searchGradeOrTrack
+	}
+	if (input.primarySearchSubject !== undefined) {
+		catalogQuery.subject = input.primarySearchSubject
+	}
+	const trimmedQuery = input.searchQuery.trim()
+	if (trimmedQuery.length > 0) {
+		catalogQuery.query = trimmedQuery
+	}
+	if (input.isAdminActor) {
+		catalogQuery.includeUnpublished = true
+	}
+	return catalogQuery
+}
+
+function resolveSeedPacksForLocale(
+	locale: AhademyLocale,
+	enSeedPacks: ReadonlyArray<ConceptPack> | undefined,
+	viCatalogPacks: ReadonlyArray<ConceptPack>
+): ReadonlyArray<ConceptPack> {
+	if (locale !== "en" || enSeedPacks === undefined) {
+		return viCatalogPacks
+	}
+	return mergeConceptCatalogWithSeeds(
+		[
+			...loadStoredCustomConceptPacks(),
+			...viCatalogPacks.filter(
+				(pack) =>
+					!HIGH_SCHOOL_SEED_PACKS.some(
+						(seed) => seed.conceptId === pack.conceptId
+					)
+			)
+		],
+		enSeedPacks
+	)
+}
+
+function resolveActiveConceptPack(input: {
+	readonly selectedConceptId: string | undefined
+	readonly filteredLearnPacks: ReadonlyArray<ConceptPack>
+	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
+	readonly seedPacks: ReadonlyArray<ConceptPack>
+}): ConceptPack {
+	if (input.selectedConceptId !== undefined) {
+		const matched =
+			input.filteredLearnPacks.find(
+				(pack) => pack.conceptId === input.selectedConceptId
+			) ??
+			input.studentVisiblePacks.find(
+				(pack) => pack.conceptId === input.selectedConceptId
+			)
+		if (matched !== undefined) {
+			return matched
+		}
+	}
+	return (
+		input.filteredLearnPacks[0] ??
+		input.studentVisiblePacks[0] ??
+		input.seedPacks[0]!
+	)
+}
+
+function filterCommunityStateForDisplay(
+	communityState: ReturnType<typeof useCommunityStateResult> extends AsyncResult.AsyncResult<
+		infer A,
+		infer _E
+	>
+		? A
+		: never
+) {
+	const bannedUserIds = new Set(
+		communityState.moderationUsers
+			.filter((u) => u.isBanned)
+			.map((u) => u.userId)
+	)
+	const visibleCommunityThreads = communityState.threads
+		.filter(
+			(item) =>
+				!item.thread.isHidden && !bannedUserIds.has(item.thread.authorId)
+		)
+		.map((item) => {
+			const visibleReplies = item.replies.filter(
+				(reply) => !bannedUserIds.has(reply.authorId)
+			)
+			return visibleReplies.length === item.replies.length
+				? item
+				: {
+						thread: {
+							...item.thread,
+							replyCount: visibleReplies.length
+						},
+						replies: visibleReplies
+					}
+		})
+	const visibleCommunityAnalogies = communityState.communityAnalogies.filter(
+		(analogy) =>
+			analogy.status === "approved" && !bannedUserIds.has(analogy.authorId)
+	)
+	return { visibleCommunityThreads, visibleCommunityAnalogies }
+}
+
+function resolveAdminSectionTitle(
+	adminSection: AdminWorkspaceSection,
+	adminMessages: ReturnType<typeof useI18n>["t"]["admin"]
+): string {
+	switch (adminSection) {
+		case "lessons":
+			return adminMessages.sidebarNavLessons
+		case "exams":
+			return adminMessages.sidebarNavExams
+		case "storage":
+			return adminMessages.sidebarNavStorage
+		case "moderation":
+			return adminMessages.sidebarNavModeration
+	}
+}
+
+function resolveAdminDeniedBannerMessage(
+	adminDeniedReason: "unauthenticated" | "forbidden_role" | "banned",
+	locale: AhademyLocale
+): string | null {
+	const actor: AdminGuardActor | undefined =
+		adminDeniedReason === "unauthenticated"
+			? undefined
+			: adminDeniedReason === "banned"
+				? { role: "admin", banned: true }
+				: { role: "student" }
+	const guardDecision = evaluateAdminRouteGuard(actor, locale)
+	return guardDecision.allowed ? null : guardDecision.message
+}
+
+function computeCommunityUserLevel(
+	studentProgress: ShellStudentProgressData,
+	locale: AhademyLocale
+): number {
+	const baseInput: MutableGamificationStateInput = {
+		summary: studentProgress.summary,
+		mastery: studentProgress.mastery,
+		leaderboard: studentProgress.leaderboard,
+		mistakeQueue: studentProgress.mistakeQueue ?? []
+	}
+	if (studentProgress.profile !== undefined) {
+		baseInput.profile = studentProgress.profile
+	}
+	if (studentProgress.xpCounters !== undefined) {
+		baseInput.xpCounters = studentProgress.xpCounters
+	}
+	return computeStudentGamificationState(baseInput, locale).level
+}
+
+function buildRelatedExamsForConcept(
+	publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+) {
+	return [
+		...(publishedExam !== null ? [publishedExam] : []),
+		...SEED_THPT_MOCK_EXAMS
+	].filter(
+		(exam, idx, list) =>
+			list.findIndex((item) => item.examId === exam.examId) === idx
+	)
+}
+
+function isStandaloneShellTab(tab: AhademyNavTab): boolean {
+	return (
+		tab === "admin" ||
+		tab === "login" ||
+		tab === "schedule" ||
+		tab === "tutor" ||
+		tab === "studio"
+	)
+}
+
+function ShellAdminInsetHeader({
+	adminSectionTitle,
+	locale,
+	theme,
+	onSetLocale,
+	onSetTheme
 }: {
+	readonly adminSectionTitle: string
+	readonly locale: AhademyLocale
+	readonly theme: AhademyTheme
+	readonly onSetLocale: (next: AhademyLocale) => void
+	readonly onSetTheme: (next: AhademyTheme) => void
+}) {
+	const { t } = useI18n()
+	const themeOptions: ReadonlyArray<{
+		readonly value: AhademyTheme
+		readonly label: string
+	}> = [
+		{ value: "light", label: t.nav.lightLabel },
+		{ value: "dark", label: t.nav.darkLabel },
+		{ value: "system", label: t.nav.systemLabel }
+	]
+
+	return (
+		<header
+			data-slot="admin-inset-header"
+			className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/90 px-6 backdrop-blur-xs"
+		>
+			<div className="flex items-center gap-3">
+				<SidebarTrigger />
+				<span className="h-4 w-px bg-border" aria-hidden="true" />
+				<span className="text-sm font-semibold text-foreground">
+					{adminSectionTitle}
+				</span>
+				<Badge variant="outline" className="hidden sm:inline-flex">
+					{t.admin.routeBadge}
+				</Badge>
+			</div>
+
+			<div className="flex items-center gap-2">
+				<ButtonGroup aria-label={t.nav.languageLabel}>
+					<Button
+						type="button"
+						size="xs"
+						variant={locale === "vi" ? "default" : "secondary"}
+						onClick={() => onSetLocale("vi")}
+					>
+						VI
+					</Button>
+					<Button
+						type="button"
+						size="xs"
+						variant={locale === "en" ? "default" : "secondary"}
+						onClick={() => onSetLocale("en")}
+					>
+						EN
+					</Button>
+				</ButtonGroup>
+
+				<ButtonGroup aria-label={t.nav.themeLabel}>
+					{themeOptions.map((option) => (
+						<Button
+							key={option.value}
+							type="button"
+							size="xs"
+							variant={theme === option.value ? "default" : "secondary"}
+							onClick={() => onSetTheme(option.value)}
+						>
+							{option.label}
+						</Button>
+					))}
+				</ButtonGroup>
+			</div>
+		</header>
+	)
+}
+
+function ShellAdminSectionContent({
+	views,
+	registry,
+	adminSection,
+	seedPacks,
+	adminPreviewExam,
+	publishedExam,
+	catalogEntries,
+	communityState,
+	conceptCatalogResult,
+	draftAdminExamResult,
+	examCatalogResult,
+	communityStateResult,
+	onOpenConceptLesson,
+	onSelectAdminSection,
+	onSelectTab
+}: {
+	readonly views: AhademyShellViews
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly adminSection: AdminWorkspaceSection
+	readonly seedPacks: ReadonlyArray<ConceptPack>
+	readonly adminPreviewExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly catalogEntries: NonNullable<
+		ComponentProps<typeof AdminExamBuilderComponent>["catalogEntries"]
+	>
+	readonly communityState: typeof EMPTY_COMMUNITY_VIEW_DATA
+	readonly conceptCatalogResult: ReturnType<typeof useConceptCatalogResult>
+	readonly draftAdminExamResult: ReturnType<typeof useDraftAdminExamResult>
+	readonly examCatalogResult: ReturnType<typeof useExamCatalogResult>
+	readonly communityStateResult: ReturnType<typeof useCommunityStateResult>
+	readonly onOpenConceptLesson: (conceptId: string) => void
+	readonly onSelectAdminSection: (section: AdminWorkspaceSection) => void
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+}) {
+	const {
+		AdminExamBuilder,
+		AdminLessonBuilder,
+		AdminModerationView,
+		AdminStorageCatalogView
+	} = views
+
+	switch (adminSection) {
+		case "lessons":
+			return (
+				<AdminLessonBuilder
+					packs={seedPacks}
+					isLoading={isAsyncResultLoading(conceptCatalogResult)}
+					onSaveConceptPack={(nextPack) =>
+						upsertConceptPackInAtoms(registry, nextPack)
+					}
+					onDeleteConceptPack={(conceptIdToRemove) =>
+						deleteConceptPackFromAtoms(registry, conceptIdToRemove)
+					}
+					onOpenStudentLesson={(conceptIdToOpen) => {
+						onOpenConceptLesson(conceptIdToOpen)
+					}}
+				/>
+			)
+		case "exams":
+			return (
+				<AdminExamBuilder
+					exam={adminPreviewExam}
+					catalogEntries={catalogEntries}
+					isLoading={isAsyncResultLoading(draftAdminExamResult)}
+					isPublished={publishedExam !== null}
+					onImportDocxExam={(nextExam) =>
+						registry.set(draftAdminExamAtom, AsyncResult.success(nextExam))
+					}
+					onPublishExam={(nextExam, imageBytes) =>
+						publishExamToAtoms(registry, nextExam, imageBytes)
+					}
+					onOpenPublicExam={() => onSelectTab("exam")}
+				/>
+			)
+		case "storage":
+			return (
+				<AdminStorageCatalogView
+					catalogEntries={catalogEntries}
+					activeExamId={publishedExam?.examId ?? null}
+					isLoading={isAsyncResultLoading(examCatalogResult)}
+					onGoToExamBuilder={() => onSelectAdminSection("exams")}
+					onActivateExam={(chosenExam) => {
+						selectActiveExamInAtoms(registry, chosenExam)
+						onSelectTab("exam")
+					}}
+					onEditExamInBuilder={(chosenExam) => {
+						registry.set(draftAdminExamAtom, AsyncResult.success(chosenExam))
+						onSelectAdminSection("exams")
+					}}
+					onDeleteExam={(examIdToDelete) =>
+						removeExamFromAtoms(registry, examIdToDelete)
+					}
+				/>
+			)
+		case "moderation":
+			return (
+				<AdminModerationView
+					threads={communityState.threads}
+					users={communityState.moderationUsers}
+					teacherVerificationRequests={
+						communityState.teacherVerificationRequests
+					}
+					isLoading={isAsyncResultLoading(communityStateResult)}
+					onToggleThreadHidden={(threadId, nextHidden) =>
+						toggleCommunityThreadHiddenInAtoms(registry, threadId, nextHidden)
+					}
+					onBanUser={(input) => banUserAccountInAtoms(registry, input)}
+					onUnbanUser={(userId) => unbanUserAccountInAtoms(registry, userId)}
+					onReviewTeacherVerification={(input) =>
+						reviewTeacherVerificationInAtoms(registry, input)
+					}
+				/>
+			)
+	}
+}
+
+function ShellAdminLayoutView({
+	views,
+	registry,
+	locale,
+	theme,
+	resolvedDark,
+	defaultSidebarOpen,
+	adminSection,
+	resolvedAdminGuardActor,
+	isGuestUser,
+	activeProfileRole,
+	seedPacks,
+	adminPreviewExam,
+	publishedExam,
+	catalogEntries,
+	communityState,
+	conceptCatalogResult,
+	draftAdminExamResult,
+	examCatalogResult,
+	communityStateResult,
+	onSetLocale,
+	onSetTheme,
+	onSelectAdminSection,
+	onOpenConceptLesson,
+	onSelectTab
+}: {
+	readonly views: AhademyShellViews
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly locale: AhademyLocale
+	readonly theme: AhademyTheme
+	readonly resolvedDark: boolean
+	readonly defaultSidebarOpen: boolean
+	readonly adminSection: AdminWorkspaceSection
+	readonly resolvedAdminGuardActor: AdminGuardActor | undefined
+	readonly isGuestUser: boolean
+	readonly activeProfileRole: AdminGuardActor["role"]
+	readonly seedPacks: ReadonlyArray<ConceptPack>
+	readonly adminPreviewExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly catalogEntries: NonNullable<
+		ComponentProps<typeof AdminExamBuilderComponent>["catalogEntries"]
+	>
+	readonly communityState: typeof EMPTY_COMMUNITY_VIEW_DATA
+	readonly conceptCatalogResult: ReturnType<typeof useConceptCatalogResult>
+	readonly draftAdminExamResult: ReturnType<typeof useDraftAdminExamResult>
+	readonly examCatalogResult: ReturnType<typeof useExamCatalogResult>
+	readonly communityStateResult: ReturnType<typeof useCommunityStateResult>
+	readonly onSetLocale: (next: AhademyLocale) => void
+	readonly onSetTheme: (next: AhademyTheme) => void
+	readonly onSelectAdminSection: (section: AdminWorkspaceSection) => void
+	readonly onOpenConceptLesson: (conceptId: string) => void
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+}) {
+	const { t } = useI18n()
+	const { AdminAccessDeniedView, AdminSidebar } = views
+	const effectiveAdminActor: AdminGuardActor | undefined =
+		resolvedAdminGuardActor ??
+		(!isGuestUser ? { role: activeProfileRole } : undefined)
+	const guardDecision = evaluateAdminRouteGuard(effectiveAdminActor, locale)
+	if (!guardDecision.allowed) {
+		return (
+			<div data-theme={theme} className={resolvedDark ? "dark" : undefined}>
+				<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+					<AdminAccessDeniedView
+						decision={guardDecision}
+						locale={locale}
+						onBackToStudent={() => onSelectTab("learn")}
+					/>
+				</Suspense>
+			</div>
+		)
+	}
+
+	return (
+		<div
+			data-slot="admin-layout"
+			data-theme={theme}
+			className={`min-h-screen bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
+		>
+			<SidebarProvider defaultOpen={defaultSidebarOpen}>
+				<Suspense fallback={null}>
+					<AdminSidebar
+						adminSection={adminSection}
+						lessonCount={seedPacks.length}
+						questionCount={adminPreviewExam?.questions.length ?? 0}
+						onSelectSection={onSelectAdminSection}
+						onBackToStudent={() => onSelectTab("learn")}
+					/>
+				</Suspense>
+
+				<SidebarInset className="bg-background">
+					<ShellAdminInsetHeader
+						adminSectionTitle={resolveAdminSectionTitle(adminSection, t.admin)}
+						locale={locale}
+						theme={theme}
+						onSetLocale={onSetLocale}
+						onSetTheme={onSetTheme}
+					/>
+
+					<div
+						key={adminSection}
+						data-slot="admin-content"
+						className="w-full flex-1 p-6"
+					>
+						<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+							<ShellAdminSectionContent
+								views={views}
+								registry={registry}
+								adminSection={adminSection}
+								seedPacks={seedPacks}
+								adminPreviewExam={adminPreviewExam}
+								publishedExam={publishedExam}
+								catalogEntries={catalogEntries}
+								communityState={communityState}
+								conceptCatalogResult={conceptCatalogResult}
+								draftAdminExamResult={draftAdminExamResult}
+								examCatalogResult={examCatalogResult}
+								communityStateResult={communityStateResult}
+								onOpenConceptLesson={onOpenConceptLesson}
+								onSelectAdminSection={onSelectAdminSection}
+								onSelectTab={onSelectTab}
+							/>
+						</Suspense>
+					</div>
+				</SidebarInset>
+			</SidebarProvider>
+		</div>
+	)
+}
+
+function ShellFullscreenStage({
+	layout,
+	routeTab,
+	heightClass,
+	theme,
+	resolvedDark,
+	children,
+	overlay
+}: {
+	readonly layout: string
+	readonly routeTab: AhademyNavTab
+	readonly heightClass: string
+	readonly theme: AhademyTheme
+	readonly resolvedDark: boolean
+	readonly children: React.ReactNode
+	readonly overlay?: React.ReactNode
+}) {
+	return (
+		<div
+			data-slot="app-shell"
+			data-layout={layout}
+			data-theme={theme}
+			className={`flex ${heightClass} w-screen flex-col overflow-hidden bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
+		>
+			<div
+				data-slot="route-transition-stage"
+				data-route-tab={routeTab}
+				className="flex h-full w-full flex-1 overflow-hidden"
+			>
+				<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>{children}</Suspense>
+			</div>
+			{overlay}
+		</div>
+	)
+}
+
+function ShellLoginFullscreenView({
+	views,
+	registry,
+	locale,
+	theme,
+	resolvedDark,
+	loginRedirectTarget,
+	onSelectTheme,
+	onSelectTab,
+	onNavigateInternalPath
+}: {
+	readonly views: AhademyShellViews
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly locale: AhademyLocale
+	readonly theme: AhademyTheme
+	readonly resolvedDark: boolean
+	readonly loginRedirectTarget: InternalRedirectPath | undefined
+	readonly onSelectTheme: (next: AhademyTheme) => void
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
+}) {
+	const { AuthLoginScreen } = views
+	return (
+		<div
+			data-slot="app-shell"
+			data-layout="auth-fullscreen"
+			data-theme={theme}
+			className={`flex min-h-screen w-full flex-col bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
+		>
+			<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+				<AuthLoginScreen
+					locale={locale}
+					redirectTarget={loginRedirectTarget}
+					theme={theme}
+					isDark={resolvedDark}
+					onSelectTheme={onSelectTheme}
+					onSignInSuccess={(input) => {
+						const nextLoop =
+							input.sessionUser !== undefined
+								? hydrateAuthenticatedSessionInAtoms(registry, input.sessionUser)
+								: signInUserInAtoms(registry, input)
+						if (nextLoop.profile?.onboardingCompleted === true) {
+							navigateAfterPostAuthRedirect(
+								loginRedirectTarget,
+								onSelectTab,
+								onNavigateInternalPath
+							)
+							return
+						}
+						if (onNavigateInternalPath !== undefined) {
+							onNavigateInternalPath(
+								buildOnboardingRedirectPath(loginRedirectTarget)
+							)
+							return
+						}
+						onSelectTab("onboarding")
+					}}
+					onCancelToGuest={() => onSelectTab("learn")}
+				/>
+			</Suspense>
+		</div>
+	)
+}
+
+function ShellStudioFullscreenView({
+	views,
+	registry,
+	theme,
+	resolvedDark,
+	activeConcept,
+	studentVisiblePacks,
+	activeProfileUserId,
+	initialStudioTool,
+	activeStudioToolOverride,
+	isByokDrawerOpen,
+	activeAiRequest,
+	onNavigateStudioTool,
+	onSetActiveStudioTool,
+	onSetSelectedConceptId,
+	onSelectTab,
+	onSetActiveAiRequest,
+	onSetIsByokDrawerOpen
+}: {
+	readonly views: AhademyShellViews
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly theme: AhademyTheme
+	readonly resolvedDark: boolean
+	readonly activeConcept: ConceptPack
+	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
+	readonly activeProfileUserId: ReturnType<
+		typeof createDefaultUserAcademicProfile
+	>["userId"]
+	readonly initialStudioTool: StudyStudioTab
+	readonly activeStudioToolOverride: StudyStudioTab | null
+	readonly isByokDrawerOpen: boolean
+	readonly activeAiRequest: QuestionAiCoachingRequest | null
+	readonly onNavigateStudioTool?: ((tool: StudyStudioTab) => void) | undefined
+	readonly onSetActiveStudioTool: (tool: StudyStudioTab) => void
+	readonly onSetSelectedConceptId: (conceptId: string | undefined) => void
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onSetActiveAiRequest: (req: QuestionAiCoachingRequest | null) => void
+	readonly onSetIsByokDrawerOpen: (open: boolean) => void
+}) {
+	const { StudyStudioWorkspace } = views
+	const toolProp =
+		onNavigateStudioTool !== undefined
+			? { activeTool: initialStudioTool }
+			: activeStudioToolOverride !== null
+				? { activeTool: activeStudioToolOverride }
+				: { initialTool: initialStudioTool }
+
+	return (
+		<ShellFullscreenStage
+			layout="studio-fullscreen"
+			routeTab="studio"
+			heightClass="h-[100dvh]"
+			theme={theme}
+			resolvedDark={resolvedDark}
+			overlay={
+				<AhademyByokDrawerOverlay
+					views={views}
+					isOpen={isByokDrawerOpen}
+					activeConcept={activeConcept}
+					activeAiRequest={activeAiRequest}
+					registry={registry}
+					onClose={() => {
+						onSetIsByokDrawerOpen(false)
+						onSetActiveAiRequest(null)
+					}}
+					activeStudioTool={activeStudioToolOverride ?? initialStudioTool}
+					onFocusStudioTool={(tool) => {
+						onSetActiveStudioTool(tool)
+						onNavigateStudioTool?.(tool)
+					}}
+					onOpenFullPageTutor={() => {
+						onSetIsByokDrawerOpen(false)
+						onSelectTab("tutor")
+					}}
+				/>
+			}
+		>
+			<StudyStudioWorkspace
+				pack={activeConcept}
+				availableConceptPacks={studentVisiblePacks}
+				userId={activeProfileUserId}
+				{...toolProp}
+				onSelectTool={(nextTool) => {
+					onSetActiveStudioTool(nextTool)
+					onNavigateStudioTool?.(nextTool)
+				}}
+				onSelectConceptId={(nextId) => onSetSelectedConceptId(nextId)}
+				onBackToLearn={() => onSelectTab("learn")}
+				onOpenTutorDrawer={() => {
+					onSetActiveAiRequest(null)
+					onSetIsByokDrawerOpen(true)
+				}}
+				onOpenTutorPage={() => onSelectTab("tutor")}
+				onAskAiAboutExercise={(request) => {
+					onSetActiveAiRequest(request)
+					onSetIsByokDrawerOpen(true)
+				}}
+			/>
+		</ShellFullscreenStage>
+	)
+}
+
+function ShellLearnNavDropdown({
+	locale,
+	isCurrent,
+	activeConceptId,
+	studentVisiblePacks,
+	onSelectTab,
+	onOpenConceptLesson
+}: {
+	readonly locale: AhademyLocale
+	readonly isCurrent: boolean
+	readonly activeConceptId: string
+	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onOpenConceptLesson: (conceptId: string) => void
+}) {
+	const { t } = useI18n()
+	return (
+		<NavigationMenuItem>
+			<NavigationMenuTrigger
+				data-active={isCurrent ? "" : undefined}
+				onClick={() => onSelectTab("learn")}
+			>
+				{t.nav.learn}
+			</NavigationMenuTrigger>
+			<NavigationMenuContent>
+				<div
+					data-slot="nav-lessons-grouped"
+					className="grid w-[min(28rem,calc(100vw-2rem))] gap-3 p-3 sm:grid-cols-2"
+				>
+					{SELECTABLE_STEM_SUBJECTS.map((subj) => {
+						const subjectPacks = studentVisiblePacks.filter(
+							(p) => p.subject === subj
+						)
+						if (subjectPacks.length === 0) return null
+						const shown = subjectPacks.slice(0, 4)
+						const hasMore = subjectPacks.length > 4
+						return (
+							<div key={subj} className="space-y-1">
+								<div className="flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+									<SubjectIcon subject={subj} size="xs" />
+									<span>{formatSubjectLabel(subj, locale)}</span>
+								</div>
+								<ul className="space-y-0.5">
+									{shown.map((pack) => (
+										<li key={pack.conceptId}>
+											<NavigationMenuLink
+												href={`/learn/${pack.conceptId}`}
+												active={isCurrent && pack.conceptId === activeConceptId}
+												onClick={(event) => {
+													event.preventDefault()
+													onOpenConceptLesson(pack.conceptId)
+												}}
+											>
+												<div className="text-xs font-medium leading-snug text-foreground">
+													{pack.title}
+												</div>
+											</NavigationMenuLink>
+										</li>
+									))}
+								</ul>
+								{hasMore ? (
+									<button
+										type="button"
+										className="px-1 text-[11px] font-medium text-accent-ink hover:underline"
+										onClick={() => onSelectTab("learn")}
+									>
+										{t.nav.moreLessons}
+									</button>
+								) : null}
+							</div>
+						)
+					}).filter(Boolean)}
+				</div>
+			</NavigationMenuContent>
+		</NavigationMenuItem>
+	)
+}
+
+function ShellMobileNavDrawer({
+	activeTab,
+	visibleNavTabs,
+	onSelectTab
+}: {
+	readonly activeTab: AhademyNavTab
+	readonly visibleNavTabs: ReadonlyArray<PrimaryNavTab>
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+}) {
+	const { t } = useI18n()
+	return (
+		<UiDrawer.Root side="left">
+			<UiDrawer.Trigger
+				data-slot="mobile-nav-drawer-trigger"
+				aria-label={t.nav.menuOpenAria}
+				className="inline-flex size-9 items-center justify-center rounded border-2 border-border bg-secondary text-secondary-foreground transition-colors hover:border-primary-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+			>
+				<Menu className="size-4" aria-hidden="true" />
+			</UiDrawer.Trigger>
+			<UiDrawer.Content className="w-[min(20rem,88vw)]">
+				<UiDrawer.Header>
+					<div className="min-w-0">
+						<UiDrawer.Title>{t.nav.menuTitle}</UiDrawer.Title>
+						<UiDrawer.Description>{t.nav.menuDescription}</UiDrawer.Description>
+					</div>
+					<UiDrawer.Close className="inline-flex min-h-8 shrink-0 whitespace-nowrap items-center rounded border-2 border-border bg-secondary px-2.5 text-xs font-medium text-secondary-foreground hover:border-primary-border">
+						{t.nav.menuClose}
+					</UiDrawer.Close>
+				</UiDrawer.Header>
+				<nav
+					aria-label={t.nav.ariaLabel}
+					className="flex flex-1 flex-col gap-1 overflow-y-auto p-3"
+				>
+					{visibleNavTabs.map((tab) => {
+						const isCurrent = activeTab === tab
+						return (
+							<UiDrawer.Close
+								key={tab}
+								onClick={() => onSelectTab(tab)}
+								className={`flex min-h-10 w-full items-center justify-between rounded border-2 px-3 py-2 text-left text-sm font-medium transition-colors ${
+									isCurrent
+										? "border-primary-border bg-primary text-primary-foreground"
+										: "border-transparent text-foreground hover:border-border hover:bg-muted/60"
+								}`}
+							>
+								<span>{t.nav[tab]}</span>
+							</UiDrawer.Close>
+						)
+					})}
+				</nav>
+			</UiDrawer.Content>
+		</UiDrawer.Root>
+	)
+}
+
+function ShellAppHeader({
+	activeTab,
+	locale,
+	visibleNavTabs,
+	studentVisiblePacks,
+	activeConceptId,
+	isGuestUser,
+	displayName,
+	headerGamification,
+	onSelectTab,
+	onOpenConceptLesson
+}: {
+	readonly activeTab: AhademyNavTab
+	readonly locale: AhademyLocale
+	readonly visibleNavTabs: ReadonlyArray<PrimaryNavTab>
+	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
+	readonly activeConceptId: string
+	readonly isGuestUser: boolean
+	readonly displayName: string
+	readonly headerGamification: ReturnType<
+		typeof computeStudentGamificationState
+	> | null
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onOpenConceptLesson: (conceptId: string) => void
+}) {
+	const { t } = useI18n()
+
+	return (
+		<header
+			data-slot="app-header"
+			className="sticky top-0 z-40 border-b border-border/80 bg-card/90 backdrop-blur-md"
+		>
+			<div
+				data-slot="app-container"
+				className={`${SHELL_CONTAINER_CLASS} flex h-14 min-w-0 items-center justify-between gap-2 sm:gap-3`}
+			>
+				<div className="flex shrink-0 items-center gap-2">
+					<ShellMobileNavDrawer
+						activeTab={activeTab}
+						visibleNavTabs={visibleNavTabs}
+						onSelectTab={onSelectTab}
+					/>
+
+					<button
+						type="button"
+						onClick={() => onSelectTab("learn")}
+						className="flex items-center gap-2 font-serif text-xl font-bold tracking-tight text-foreground transition-opacity duration-150 ease-out hover:opacity-80"
+					>
+						<AhademyBrandMark size="md" />
+						<span>{t.brand.name}</span>
+					</button>
+				</div>
+
+				<div className="flex min-w-0 shrink-0 items-center gap-2">
+					<div className="hidden lg:flex">
+						<NavigationMenu aria-label={t.nav.ariaLabel}>
+							<NavigationMenuList className="flex-nowrap">
+								{visibleNavTabs.map((tab) => {
+									const isCurrent = activeTab === tab
+									if (tab === "learn") {
+										return (
+											<ShellLearnNavDropdown
+												key={tab}
+												locale={locale}
+												isCurrent={isCurrent}
+												activeConceptId={activeConceptId}
+												studentVisiblePacks={studentVisiblePacks}
+												onSelectTab={onSelectTab}
+												onOpenConceptLesson={onOpenConceptLesson}
+											/>
+										)
+									}
+									return (
+										<NavigationMenuItem key={tab}>
+											<NavigationMenuLink
+												href={TAB_HREFS[tab]}
+												active={isCurrent}
+												className={navigationMenuTriggerStyle()}
+												onClick={(event) => {
+													event.preventDefault()
+													onSelectTab(tab)
+												}}
+											>
+												{t.nav[tab]}
+											</NavigationMenuLink>
+										</NavigationMenuItem>
+									)
+								})}
+							</NavigationMenuList>
+						</NavigationMenu>
+					</div>
+
+					{isGuestUser ? (
+						<Button
+							type="button"
+							size="xs"
+							data-slot="header-login-button"
+							onClick={() => onSelectTab("login")}
+						>
+							{locale === "en" ? "Sign In" : "Đăng nhập"}
+						</Button>
+					) : null}
+
+					<button
+						type="button"
+						data-slot="user-avatar-trigger"
+						aria-label={
+							isGuestUser
+								? locale === "en"
+									? "Account & Settings (Guest)"
+									: "Tài khoản & Cài đặt (Khách)"
+								: displayName
+						}
+						title={
+							isGuestUser
+								? locale === "en"
+									? "Account & Settings (Guest)"
+									: "Tài khoản & Cài đặt (Khách)"
+								: displayName
+						}
+						onClick={() => onSelectTab("settings")}
+						className={`flex shrink-0 items-center rounded-full p-0.5 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeTab === "settings" ? "ring-2 ring-ring" : ""}`}
+					>
+						{isGuestUser || headerGamification === null ? (
+							<Avatar className="size-8">
+								<Avatar.Fallback
+									data-slot="guest-avatar-fallback"
+									className="text-xs font-bold text-foreground"
+								>
+									<User
+										className="size-4 text-muted-foreground"
+										aria-hidden="true"
+									/>
+								</Avatar.Fallback>
+							</Avatar>
+						) : (
+							<DressedAvatar
+								displayName={displayName}
+								frameId={headerGamification.activeFrameId}
+								accessoryId={headerGamification.activeAccessoryId}
+								pinnedBadgeId={headerGamification.activePinnedBadgeId}
+								size="sm"
+							/>
+						)}
+					</button>
+				</div>
+			</div>
+		</header>
+	)
+}
+
+function ShellLearnHomeView({
+	locale,
+	registry,
+	studentVisiblePacks,
+	searchCriteria,
+	searchResult,
+	activeProfile,
+	isGuestUser,
+	isUsingPreferences,
+	isAdminActor,
+	personalizedHomeFeed,
+	initialAdvancedSearchOpen,
+	onSetHomeSearchState,
+	onSetSelectedConceptId,
+	onOpenConceptLesson,
+	onNavigateArticle,
+	onSetStandaloneArticleId,
+	onSetActiveTabState,
+	onSelectTab,
+	onOpenStudioFlashcards,
+	onOpenAdminSection
+}: {
+	readonly locale: AhademyLocale
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
+	readonly searchCriteria: HomeSearchProfileSyncState["criteria"]
+	readonly searchResult: ReturnType<typeof filterAndRankConceptPacks>
+	readonly activeProfile: ReturnType<typeof createDefaultUserAcademicProfile>
+	readonly isGuestUser: boolean
+	readonly isUsingPreferences: boolean
+	readonly isAdminActor: boolean
+	readonly personalizedHomeFeed: ReturnType<typeof buildPersonalizedHomeFeed>
+	readonly initialAdvancedSearchOpen: boolean
+	readonly onSetHomeSearchState: React.Dispatch<
+		React.SetStateAction<HomeSearchProfileSyncState>
+	>
+	readonly onSetSelectedConceptId: (conceptId: string | undefined) => void
+	readonly onOpenConceptLesson: (conceptId: string) => void
+	readonly onNavigateArticle?:
+		| ((articleId: string | undefined) => void)
+		| undefined
+	readonly onSetStandaloneArticleId: (articleId: string | undefined) => void
+	readonly onSetActiveTabState: (tab: AhademyNavTab) => void
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onOpenStudioFlashcards: (targetConceptId?: string) => void
+	readonly onOpenAdminSection: (section: AdminWorkspaceSection) => void
+}) {
+	const activeFilterCount = countActiveConceptSearchFilters(searchCriteria)
+	const hasExplicitSearch =
+		searchCriteria.query.trim().length > 0 ||
+		(!isUsingPreferences && activeFilterCount > 0)
+
+	return (
+		<div>
+			<LearnHeroAndSearch
+				locale={locale}
+				containerClassName={SHELL_CONTAINER_CLASS}
+				allPacks={studentVisiblePacks}
+				criteria={searchCriteria}
+				activeFilterCount={activeFilterCount}
+				profile={activeProfile}
+				isUsingPreferences={isUsingPreferences}
+				countdown={personalizedHomeFeed.countdown}
+				initialAdvancedSearchOpen={initialAdvancedSearchOpen}
+				onUpdateCriteria={(nextCriteria, fromPreferences = false) => {
+					onSetHomeSearchState((prev) => ({
+						...prev,
+						criteria: nextCriteria,
+						isUsingPreferences: fromPreferences
+					}))
+					onSetSelectedConceptId(undefined)
+				}}
+				onSaveDefaultPreferences={(patch) => {
+					const nextLoop = saveLearningPreferencesInAtoms(registry, patch)
+					if (!isGuestUser && patch.gradeOrTrack !== undefined) {
+						void syncOnboardingProfileToAuthServer({
+							gradeOrTrack: patch.gradeOrTrack
+						})
+					}
+					onSetHomeSearchState((prev) => ({
+						...prev,
+						isUsingPreferences: true,
+						syncedProfile: nextLoop.profile ?? prev.syncedProfile
+					}))
+				}}
+				onSaveCustomExam={(customExam) => {
+					updateUserCustomExamCountdownInAtoms(registry, customExam)
+				}}
+			/>
+
+			<div
+				data-slot="app-container"
+				className={`${SHELL_CONTAINER_CLASS} py-10 sm:py-12`}
+			>
+				<HomePersonalizedFeed
+					locale={locale}
+					feed={personalizedHomeFeed}
+					profile={activeProfile}
+					criteria={searchCriteria}
+					filteredPacks={searchResult.packs}
+					matchTier={searchResult.matchTier}
+					hasExplicitSearch={hasExplicitSearch}
+					hasActiveFilters={activeFilterCount > 0}
+					isUsingPreferences={isUsingPreferences}
+					isAdminActor={isAdminActor}
+					onResetSearch={() => {
+						onSetHomeSearchState((prev) => ({
+							...prev,
+							criteria: DEFAULT_CONCEPT_SEARCH_CRITERIA,
+							isUsingPreferences: false
+						}))
+					}}
+					onApplyProfilePreferences={() => {
+						const profileCriteria =
+							deriveConceptSearchCriteriaFromProfile(activeProfile)
+						onSetHomeSearchState((prev) => ({
+							...prev,
+							criteria: profileCriteria,
+							isUsingPreferences: true
+						}))
+					}}
+					onOpenConcept={(conceptId) => {
+						onOpenConceptLesson(conceptId)
+					}}
+					onOpenApplicationArticle={(conceptId) => {
+						if (onNavigateArticle !== undefined) {
+							onNavigateArticle(conceptId)
+						} else {
+							onSetStandaloneArticleId(conceptId)
+							onSetActiveTabState("applications")
+						}
+					}}
+					onOpenApplications={() => onSelectTab("applications")}
+					onOpenProgress={() => onSelectTab("progress")}
+					onOpenFlashcards={(targetConceptId) => {
+						onOpenStudioFlashcards(targetConceptId)
+					}}
+					onOpenSchedule={() => onSelectTab("schedule")}
+					onOpenCommunity={() => onSelectTab("community")}
+					onOpenSettingsPreferences={() => onSelectTab("settings")}
+					onOpenAdminLessonBuilder={() => onOpenAdminSection("lessons")}
+				/>
+			</div>
+		</div>
+	)
+}
+
+function ShellLearnLessonView({
+	ConceptReader,
+	registry,
+	locale,
+	activeConcept,
+	publishedExam,
+	isAdminActor,
+	onSetSelectedConceptId,
+	onSelectTab,
+	onOpenAdminSection,
+	onAskAiAboutExercise
+}: {
+	readonly ConceptReader: AhademyShellViews["ConceptReader"]
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly locale: AhademyLocale
+	readonly activeConcept: ConceptPack
+	readonly publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly isAdminActor: boolean
+	readonly onSetSelectedConceptId: (conceptId: string | undefined) => void
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onOpenAdminSection: (section: AdminWorkspaceSection) => void
+	readonly onAskAiAboutExercise: (request: QuestionAiCoachingRequest) => void
+}) {
+	const { t } = useI18n()
+	return (
+		<div id="ahademy-lesson-reader" className="space-y-4">
+			<div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
+				<button
+					type="button"
+					data-slot="lesson-back-to-home-btn"
+					onClick={() => {
+						onSetSelectedConceptId(undefined)
+						onSelectTab("learn")
+					}}
+					className="text-xs font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+				>
+					{t.homeFeed.lessonBackToHome}
+				</button>
+				{isAdminActor ? (
+					<Button
+						type="button"
+						size="xs"
+						variant="secondary"
+						data-slot="open-admin-lesson-builder-btn"
+						onClick={() => onOpenAdminSection("lessons")}
+					>
+						{t.learnHero.adminTopicsButton}
+					</Button>
+				) : null}
+			</div>
+
+			<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+				<ConceptReader
+					resetKey={`${activeConcept.conceptId}:${locale}:v${activeConcept.version}`}
+					pack={activeConcept}
+					relatedExams={buildRelatedExamsForConcept(publishedExam)}
+					onOpenApplications={() => onSelectTab("applications")}
+					onOpenExamForQuestion={(chosenExam) => {
+						selectActiveExamInAtoms(registry, chosenExam)
+						onSelectTab("exam")
+					}}
+					onOpenCommunityForConcept={() => {
+						onSelectTab("community")
+					}}
+					onAskAiAboutExercise={onAskAiAboutExercise}
+					onContributeLessonMethod={(contribution) =>
+						createCommunityThreadInAtoms(registry, {
+							category: "concept_question",
+							conceptId: ConceptId.makeUnsafe(contribution.conceptId),
+							title: `[Đóng góp Bài học • ${contribution.conceptId}] ${contribution.problemTypeTitle} — ${contribution.methodLabel}`,
+							bodyMarkdown: `**Khi nào nên dùng:** ${contribution.whenToUse}\n\n${contribution.solutionStepsMarkdown}`
+						})
+					}
+				/>
+			</Suspense>
+		</div>
+	)
+}
+
+type ShellStudentProgressData =
+	ReturnType<typeof useStudentProgressResult> extends AsyncResult.AsyncResult<
+		infer A,
+		infer _E
+	>
+		? A
+		: never
+
+function ShellApplicationsTabView({
+	RealWorldApplicationsView,
+	registry,
+	locale,
+	studentVisiblePacks,
+	isAdminActor,
+	initialSelectedConceptId,
+	standaloneArticleId,
+	onNavigateArticle,
+	onSetStandaloneArticleId,
+	onOpenConceptLesson,
+	onSelectTab
+}: {
+	readonly RealWorldApplicationsView: AhademyShellViews["RealWorldApplicationsView"]
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly locale: AhademyLocale
+	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
+	readonly isAdminActor: boolean
+	readonly initialSelectedConceptId: string | undefined
+	readonly standaloneArticleId: string | undefined
+	readonly onNavigateArticle?:
+		| ((articleId: string | undefined) => void)
+		| undefined
+	readonly onSetStandaloneArticleId: (articleId: string | undefined) => void
+	readonly onOpenConceptLesson: (conceptId: string) => void
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+}) {
+	return (
+		<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+			<RealWorldApplicationsView
+				packs={studentVisiblePacks}
+				locale={locale}
+				isAdmin={isAdminActor}
+				initialSelectedConceptId={
+					onNavigateArticle !== undefined
+						? initialSelectedConceptId
+						: standaloneArticleId
+				}
+				onNavigateArticle={
+					onNavigateArticle ??
+					((nextArticleId) => onSetStandaloneArticleId(nextArticleId))
+				}
+				onSaveConceptPack={(nextPack) => {
+					upsertConceptPackInAtoms(registry, nextPack)
+				}}
+				onOpenConceptLesson={(conceptIndex, conceptId) => {
+					if (conceptId !== undefined) {
+						onOpenConceptLesson(conceptId)
+						return
+					}
+					const chosen = studentVisiblePacks[conceptIndex]
+					if (chosen !== undefined) {
+						onOpenConceptLesson(chosen.conceptId)
+					} else {
+						onSelectTab("learn")
+					}
+				}}
+			/>
+		</Suspense>
+	)
+}
+
+function ShellExamTabView({
+	ExamSimulator,
+	registry,
+	publishedExam,
+	publishedExamResult,
+	isGuestUser,
+	isAdminActor,
+	onSelectTab,
+	onNavigateInternalPath,
+	onSetActiveAiRequest,
+	onSetByokDrawerMode
+}: {
+	readonly ExamSimulator: AhademyShellViews["ExamSimulator"]
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly publishedExamResult: ReturnType<typeof usePublishedExamResult>
+	readonly isGuestUser: boolean
+	readonly isAdminActor: boolean
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
+	readonly onSetActiveAiRequest: (req: QuestionAiCoachingRequest | null) => void
+	readonly onSetByokDrawerMode: (mode: "closed" | "chat" | "settings") => void
+}) {
+	return (
+		<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+			<ExamSimulator
+				exam={publishedExam}
+				starterExams={SEED_THPT_MOCK_EXAMS}
+				isLoading={isAsyncResultLoading(publishedExamResult)}
+				isGuest={isGuestUser}
+				onSelectStarterExam={(chosenExam) => {
+					selectActiveExamInAtoms(registry, chosenExam)
+				}}
+				onOpenAdmin={isAdminActor ? () => onSelectTab("admin") : undefined}
+				onRequireLogin={() => {
+					if (onNavigateInternalPath !== undefined) {
+						onNavigateInternalPath("/login?redirect=%2Fexam")
+						return
+					}
+					onSelectTab("login")
+				}}
+				onAskAiAboutQuestion={(request) => {
+					onSetActiveAiRequest(request)
+					onSetByokDrawerMode("chat")
+				}}
+			/>
+		</Suspense>
+	)
+}
+
+function ShellProgressTabView({
+	StudentProgressDashboard,
+	registry,
+	studentProgress,
+	studentProgressResult,
+	studentVisiblePacks,
+	onOpenConceptLesson,
+	onOpenStudioFlashcards,
+	onSetSelectedConceptId,
+	onSelectTab
+}: {
+	readonly StudentProgressDashboard: AhademyShellViews["StudentProgressDashboard"]
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly studentProgress: ShellStudentProgressData
+	readonly studentProgressResult: ReturnType<typeof useStudentProgressResult>
+	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
+	readonly onOpenConceptLesson: (conceptId: string) => void
+	readonly onOpenStudioFlashcards: (targetConceptId?: string) => void
+	readonly onSetSelectedConceptId: (conceptId: string | undefined) => void
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+}) {
+	return (
+		<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+			<StudentProgressDashboard
+				key={studentProgress.summary.userId}
+				summary={studentProgress.summary}
+				mastery={studentProgress.mastery}
+				leaderboard={studentProgress.leaderboard}
+				mistakeQueue={studentProgress.mistakeQueue}
+				spacedReviews={studentProgress.spacedReviews}
+				conceptCatalog={studentVisiblePacks}
+				profile={studentProgress.profile}
+				xpCounters={studentProgress.xpCounters}
+				isLoading={isAsyncResultLoading(studentProgressResult)}
+				onOpenConceptRepair={(conceptId) => {
+					onOpenConceptLesson(conceptId)
+				}}
+				onOpenSpacedReviewStudio={(conceptId) => {
+					onOpenStudioFlashcards(conceptId)
+				}}
+				onMarkMistakeRepaired={(mistakeId) => {
+					markMistakeRepairedInAtoms(registry, mistakeId)
+				}}
+				onReopenMistake={(mistakeId) => {
+					reopenMistakeInAtoms(registry, mistakeId)
+				}}
+				onUpdateAvatarDressing={(patch) => {
+					updateAvatarDressingInAtoms(registry, patch)
+				}}
+				onExploreLessons={() => {
+					onSetSelectedConceptId(undefined)
+					onSelectTab("learn")
+				}}
+				onOpenExam={() => onSelectTab("exam")}
+			/>
+		</Suspense>
+	)
+}
+
+function ShellCommunityTabView({
+	CommunityForum,
+	registry,
+	locale,
+	studentProgress,
+	communityState,
+	communityStateResult,
+	visibleCommunityThreads,
+	visibleCommunityAnalogies,
+	isGuestUser,
+	onNavigateInternalPath,
+	onSelectTab
+}: {
+	readonly CommunityForum: AhademyShellViews["CommunityForum"]
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly locale: AhademyLocale
+	readonly studentProgress: ShellStudentProgressData
+	readonly communityState: typeof EMPTY_COMMUNITY_VIEW_DATA
+	readonly communityStateResult: ReturnType<typeof useCommunityStateResult>
+	readonly visibleCommunityThreads: ReturnType<
+		typeof filterCommunityStateForDisplay
+	>["visibleCommunityThreads"]
+	readonly visibleCommunityAnalogies: ReturnType<
+		typeof filterCommunityStateForDisplay
+	>["visibleCommunityAnalogies"]
+	readonly isGuestUser: boolean
+	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+}) {
+	return (
+		<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+			<CommunityForum
+				threads={visibleCommunityThreads}
+				communityAnalogies={visibleCommunityAnalogies}
+				topExplainers={communityState.topExplainers}
+				currentUserProfile={studentProgress.profile}
+				currentUserLevel={computeCommunityUserLevel(studentProgress, locale)}
+				endorsedReplyIds={communityState.endorsedReplyIds}
+				isLoading={isAsyncResultLoading(communityStateResult)}
+				isGuest={isGuestUser}
+				onRequireLogin={() => {
+					if (onNavigateInternalPath !== undefined) {
+						onNavigateInternalPath("/login?redirect=%2Fcommunity")
+						return
+					}
+					onSelectTab("login")
+				}}
+				onCreateThread={(input) => createCommunityThreadInAtoms(registry, input)}
+				onReplyToThread={(input) => replyToCommunityThreadInAtoms(registry, input)}
+				onCastHelpfulVote={(targetType, targetId) =>
+					castCommunityHelpfulVoteInAtoms(registry, targetType, targetId)
+				}
+				onEndorseReplyAsTeacher={(replyId) =>
+					endorseCommunityReplyAsTeacherInAtoms(registry, replyId)
+				}
+			/>
+		</Suspense>
+	)
+}
+
+function ShellSettingsTabView({
+	UserSettingsScreen,
+	registry,
+	locale,
+	theme,
+	activeProfile,
+	studentProgress,
+	studentVisiblePacks,
+	isGuestUser,
+	onSelectTab,
+	onSetLocale,
+	onSetTheme,
+	onSetActiveAiRequest,
+	onSetByokDrawerMode
+}: {
+	readonly UserSettingsScreen: AhademyShellViews["UserSettingsScreen"]
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly locale: AhademyLocale
+	readonly theme: AhademyTheme
+	readonly activeProfile: ReturnType<typeof createDefaultUserAcademicProfile>
+	readonly studentProgress: ShellStudentProgressData
+	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
+	readonly isGuestUser: boolean
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onSetLocale: (next: AhademyLocale) => void
+	readonly onSetTheme: (next: AhademyTheme) => void
+	readonly onSetActiveAiRequest: (req: QuestionAiCoachingRequest | null) => void
+	readonly onSetByokDrawerMode: (mode: "closed" | "chat" | "settings") => void
+}) {
+	return (
+		<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
+			<UserSettingsScreen
+				key={activeProfile.userId}
+				locale={locale}
+				theme={theme}
+				profile={activeProfile}
+				xpCounters={studentProgress.xpCounters}
+				availableCatalogPacks={studentVisiblePacks}
+				onSaveAcademicProfile={(patch) => {
+					updateUserAcademicProfileInAtoms(registry, patch)
+					if (!isGuestUser) {
+						const syncPayload: MutableAuthProfileSyncPayload = {
+							name: patch.displayName,
+							gradeOrTrack: patch.gradeOrTrack,
+							schoolName: patch.schoolName,
+							onboardingCompleted: true
+						}
+						if (patch.targetSchoolName !== undefined) {
+							syncPayload.targetSchoolName = patch.targetSchoolName ?? ""
+						}
+						void syncOnboardingProfileToAuthServer(syncPayload)
+					}
+				}}
+				onSaveLearningPreferences={(patch) => {
+					saveLearningPreferencesInAtoms(registry, patch)
+					if (!isGuestUser && patch.gradeOrTrack !== undefined) {
+						void syncOnboardingProfileToAuthServer({
+							gradeOrTrack: patch.gradeOrTrack
+						})
+					}
+				}}
+				onSaveBirthDate={(birthDate) =>
+					updateUserBirthDateInAtoms(registry, birthDate)
+				}
+				onSubmitTeacherVerification={(input) =>
+					requestTeacherVerificationInAtoms(registry, input)
+				}
+				onOpenLogin={() => onSelectTab("login")}
+				onOpenOnboarding={() => onSelectTab("onboarding")}
+				onSignOut={() => {
+					void signOutSessionWithServer(registry)
+				}}
+				onSelectLocale={onSetLocale}
+				onSelectTheme={onSetTheme}
+				onOpenByokDrawer={() => {
+					onSetActiveAiRequest(null)
+					onSetByokDrawerMode("settings")
+				}}
+			/>
+		</Suspense>
+	)
+}
+
+function ShellMainTabContent({
+	views,
+	registry,
+	activeTab,
+	locale,
+	theme,
+	isHomeFeedView,
+	activeConcept,
+	studentVisiblePacks,
+	activeProfile,
+	isGuestUser,
+	isAdminActor,
+	publishedExam,
+	publishedExamResult,
+	studentProgress,
+	studentProgressResult,
+	communityState,
+	communityStateResult,
+	visibleCommunityThreads,
+	visibleCommunityAnalogies,
+	initialSelectedConceptId,
+	standaloneArticleId,
+	onNavigateArticle,
+	onSetStandaloneArticleId,
+	onOpenConceptLesson,
+	onOpenStudioFlashcards,
+	onSelectTab,
+	onNavigateInternalPath,
+	onSetSelectedConceptId,
+	onOpenAdminSection,
+	onSetLocale,
+	onSetTheme,
+	onSetActiveAiRequest,
+	onSetByokDrawerMode
+}: {
+	readonly views: AhademyShellViews
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly activeTab: AhademyNavTab
+	readonly locale: AhademyLocale
+	readonly theme: AhademyTheme
+	readonly isHomeFeedView: boolean
+	readonly activeConcept: ConceptPack
+	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
+	readonly activeProfile: ReturnType<typeof createDefaultUserAcademicProfile>
+	readonly isGuestUser: boolean
+	readonly isAdminActor: boolean
+	readonly publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly publishedExamResult: ReturnType<typeof usePublishedExamResult>
+	readonly studentProgress: ShellStudentProgressData
+	readonly studentProgressResult: ReturnType<typeof useStudentProgressResult>
+	readonly communityState: typeof EMPTY_COMMUNITY_VIEW_DATA
+	readonly communityStateResult: ReturnType<typeof useCommunityStateResult>
+	readonly visibleCommunityThreads: ReturnType<
+		typeof filterCommunityStateForDisplay
+	>["visibleCommunityThreads"]
+	readonly visibleCommunityAnalogies: ReturnType<
+		typeof filterCommunityStateForDisplay
+	>["visibleCommunityAnalogies"]
+	readonly initialSelectedConceptId: string | undefined
+	readonly standaloneArticleId: string | undefined
+	readonly onNavigateArticle?:
+		| ((articleId: string | undefined) => void)
+		| undefined
+	readonly onSetStandaloneArticleId: (articleId: string | undefined) => void
+	readonly onOpenConceptLesson: (conceptId: string) => void
+	readonly onOpenStudioFlashcards: (targetConceptId?: string) => void
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
+	readonly onSetSelectedConceptId: (conceptId: string | undefined) => void
+	readonly onOpenAdminSection: (section: AdminWorkspaceSection) => void
+	readonly onSetLocale: (next: AhademyLocale) => void
+	readonly onSetTheme: (next: AhademyTheme) => void
+	readonly onSetActiveAiRequest: (req: QuestionAiCoachingRequest | null) => void
+	readonly onSetByokDrawerMode: (mode: "closed" | "chat" | "settings") => void
+}) {
+	if (activeTab === "learn" && !isHomeFeedView) {
+		return (
+			<ShellLearnLessonView
+				ConceptReader={views.ConceptReader}
+				registry={registry}
+				locale={locale}
+				activeConcept={activeConcept}
+				publishedExam={publishedExam}
+				isAdminActor={isAdminActor}
+				onSetSelectedConceptId={onSetSelectedConceptId}
+				onSelectTab={onSelectTab}
+				onOpenAdminSection={onOpenAdminSection}
+				onAskAiAboutExercise={(request) => {
+					onSetActiveAiRequest(request)
+					onSetByokDrawerMode("chat")
+				}}
+			/>
+		)
+	}
+
+	switch (activeTab) {
+		case "applications":
+			return (
+				<ShellApplicationsTabView
+					RealWorldApplicationsView={views.RealWorldApplicationsView}
+					registry={registry}
+					locale={locale}
+					studentVisiblePacks={studentVisiblePacks}
+					isAdminActor={isAdminActor}
+					initialSelectedConceptId={initialSelectedConceptId}
+					standaloneArticleId={standaloneArticleId}
+					onNavigateArticle={onNavigateArticle}
+					onSetStandaloneArticleId={onSetStandaloneArticleId}
+					onOpenConceptLesson={onOpenConceptLesson}
+					onSelectTab={onSelectTab}
+				/>
+			)
+		case "exam":
+			return (
+				<ShellExamTabView
+					ExamSimulator={views.ExamSimulator}
+					registry={registry}
+					publishedExam={publishedExam}
+					publishedExamResult={publishedExamResult}
+					isGuestUser={isGuestUser}
+					isAdminActor={isAdminActor}
+					onSelectTab={onSelectTab}
+					onNavigateInternalPath={onNavigateInternalPath}
+					onSetActiveAiRequest={onSetActiveAiRequest}
+					onSetByokDrawerMode={onSetByokDrawerMode}
+				/>
+			)
+		case "progress":
+			return (
+				<ShellProgressTabView
+					StudentProgressDashboard={views.StudentProgressDashboard}
+					registry={registry}
+					studentProgress={studentProgress}
+					studentProgressResult={studentProgressResult}
+					studentVisiblePacks={studentVisiblePacks}
+					onOpenConceptLesson={onOpenConceptLesson}
+					onOpenStudioFlashcards={onOpenStudioFlashcards}
+					onSetSelectedConceptId={onSetSelectedConceptId}
+					onSelectTab={onSelectTab}
+				/>
+			)
+		case "community":
+			return (
+				<ShellCommunityTabView
+					CommunityForum={views.CommunityForum}
+					registry={registry}
+					locale={locale}
+					studentProgress={studentProgress}
+					communityState={communityState}
+					communityStateResult={communityStateResult}
+					visibleCommunityThreads={visibleCommunityThreads}
+					visibleCommunityAnalogies={visibleCommunityAnalogies}
+					isGuestUser={isGuestUser}
+					onNavigateInternalPath={onNavigateInternalPath}
+					onSelectTab={onSelectTab}
+				/>
+			)
+		case "settings":
+			return (
+				<ShellSettingsTabView
+					UserSettingsScreen={views.UserSettingsScreen}
+					registry={registry}
+					locale={locale}
+					theme={theme}
+					activeProfile={activeProfile}
+					studentProgress={studentProgress}
+					studentVisiblePacks={studentVisiblePacks}
+					isGuestUser={isGuestUser}
+					onSelectTab={onSelectTab}
+					onSetLocale={onSetLocale}
+					onSetTheme={onSetTheme}
+					onSetActiveAiRequest={onSetActiveAiRequest}
+					onSetByokDrawerMode={onSetByokDrawerMode}
+				/>
+			)
+		default:
+			return null
+	}
+}
+
+function ShellOnboardingModal({
+	OnboardingStepperDialog,
+	registry,
+	locale,
+	activeProfile,
+	isGuestUser,
+	activeTab,
+	loginRedirectTarget,
+	onSelectTab,
+	onNavigateInternalPath
+}: {
+	readonly OnboardingStepperDialog: AhademyShellViews["OnboardingStepperDialog"]
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly locale: AhademyLocale
+	readonly activeProfile: ReturnType<typeof createDefaultUserAcademicProfile>
+	readonly isGuestUser: boolean
+	readonly activeTab: AhademyNavTab
+	readonly loginRedirectTarget: InternalRedirectPath | undefined
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
+}) {
+	return (
+		<Suspense fallback={null}>
+			<OnboardingStepperDialog
+				open
+				locale={locale}
+				profile={activeProfile}
+				onCompleteStudentOnboarding={(input) => {
+					completeUserOnboardingInAtoms(registry, {
+						role: "student",
+						...input
+					})
+					void syncOnboardingProfileToAuthServer({
+						name: input.displayName,
+						gradeOrTrack: input.gradeOrTrack,
+						schoolName: input.schoolName,
+						targetSchoolName: input.targetSchoolName,
+						onboardingCompleted: true
+					})
+					navigateAfterPostAuthRedirect(
+						loginRedirectTarget,
+						onSelectTab,
+						onNavigateInternalPath
+					)
+				}}
+				onCompleteTeacherOnboarding={(input) => {
+					completeUserOnboardingInAtoms(registry, {
+						role: "teacher",
+						...input
+					})
+					void syncOnboardingProfileToAuthServer({
+						name: input.displayName,
+						schoolName: input.schoolName,
+						onboardingCompleted: true
+					})
+					navigateAfterPostAuthRedirect(
+						loginRedirectTarget,
+						onSelectTab,
+						onNavigateInternalPath
+					)
+				}}
+				onSkipOnboarding={() => {
+					dismissUserOnboardingInAtoms(registry)
+					if (!isGuestUser) {
+						void syncOnboardingProfileToAuthServer({
+							onboardingCompleted: true
+						})
+					}
+					if (activeTab === "onboarding") {
+						navigateAfterPostAuthRedirect(
+							loginRedirectTarget,
+							onSelectTab,
+							onNavigateInternalPath
+						)
+					}
+				}}
+			/>
+		</Suspense>
+	)
+}
+
+function useAhademyShellNavigation(input: {
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly initialTab: AhademyNavTab
+	readonly initialAdminSection: AdminWorkspaceSection
+	readonly initialSelectedConceptId: string | undefined
+	readonly initialTheme: AhademyTheme | undefined
+	readonly onNavigateTab?: ((tab: AhademyNavTab) => void) | undefined
+	readonly onNavigateStudioTool?: ((tool: StudyStudioTab) => void) | undefined
+	readonly onNavigateConcept?: ((conceptId: string) => void) | undefined
+	readonly onNavigateAdminSection?:
+		| ((section: AdminWorkspaceSection) => void)
+		| undefined
+}) {
+	const standaloneArticleIdAtom = useMemo(
+		() => Atom.make<string | undefined>(input.initialSelectedConceptId),
+		[input.initialSelectedConceptId]
+	)
+	const [standaloneArticleId, setStandaloneArticleId] = useAtom(
+		standaloneArticleIdAtom
+	)
+	const setActiveStudioTool = (nextTool: StudyStudioTab) => {
+		input.registry.set(activeStudioToolOverrideAtom, nextTool)
+	}
+	const [activeTabState, setActiveTabState] = useState<AhademyNavTab>(
+		input.initialTab
+	)
+	const [prevInitialTab, setPrevInitialTab] = useState<AhademyNavTab>(
+		input.initialTab
+	)
+	if (input.initialTab !== prevInitialTab) {
+		setPrevInitialTab(input.initialTab)
+		setActiveTabState(input.initialTab)
+	}
+	const activeTab =
+		input.onNavigateTab !== undefined ? input.initialTab : activeTabState
+	const resolvedInitialTheme: AhademyTheme =
+		input.initialTheme ?? readStoredThemePreference() ?? "light"
+	const [theme, setThemeState] = useState<AhademyTheme>(resolvedInitialTheme)
+	const setTheme = (nextTheme: AhademyTheme) => {
+		setThemeState(nextTheme)
+		persistThemePreference(nextTheme)
+	}
+	const [resolvedDark, setResolvedDark] = useState<boolean>(
+		resolvedInitialTheme === "dark"
+	)
+	const [adminSection, setAdminSection] = useState<AdminWorkspaceSection>(
+		input.initialAdminSection
+	)
+	const [prevInitialAdminSection, setPrevInitialAdminSection] =
+		useState<AdminWorkspaceSection>(input.initialAdminSection)
+	if (input.initialAdminSection !== prevInitialAdminSection) {
+		setPrevInitialAdminSection(input.initialAdminSection)
+		setAdminSection(input.initialAdminSection)
+	}
+	const [selectedConceptId, setSelectedConceptId] = useState<
+		string | undefined
+	>(input.initialSelectedConceptId)
+	const [prevInitialSelectedConceptId, setPrevInitialSelectedConceptId] =
+		useState<string | undefined>(input.initialSelectedConceptId)
+	if (input.initialSelectedConceptId !== prevInitialSelectedConceptId) {
+		setPrevInitialSelectedConceptId(input.initialSelectedConceptId)
+		setSelectedConceptId(input.initialSelectedConceptId)
+	}
+
+	useEffect(() => {
+		if (
+			globalThis.document === undefined ||
+			globalThis.window === undefined
+		) {
+			return
+		}
+		const mediaQuery =
+			globalThis.window.matchMedia !== undefined
+				? globalThis.window.matchMedia("(prefers-color-scheme: dark)")
+				: undefined
+		const applyTheme = () => {
+			const isDark =
+				theme === "dark" ||
+				(theme === "system" && Boolean(mediaQuery?.matches))
+			setResolvedDark(isDark)
+			globalThis.document.documentElement.classList.toggle("dark", isDark)
+		}
+		applyTheme()
+		if (theme === "system" && mediaQuery) {
+			mediaQuery.addEventListener("change", applyTheme)
+			return () => mediaQuery.removeEventListener("change", applyTheme)
+		}
+		return undefined
+	}, [theme])
+
+	const selectTab = (tab: AhademyNavTab) => {
+		if (input.onNavigateTab !== undefined) {
+			input.onNavigateTab(tab)
+			return
+		}
+		if (tab === "learn" || tab === "onboarding") {
+			setSelectedConceptId(undefined)
+		}
+		if (tab === "applications") {
+			setStandaloneArticleId(undefined)
+		}
+		setActiveTabState(tab)
+	}
+
+	const openConceptLesson = (conceptId: string) => {
+		setSelectedConceptId(conceptId)
+		if (input.onNavigateConcept !== undefined) {
+			input.onNavigateConcept(conceptId)
+			return
+		}
+		setActiveTabState("learn")
+	}
+
+	const openStudioFlashcards = (targetConceptId?: string) => {
+		if (targetConceptId !== undefined) {
+			setSelectedConceptId(targetConceptId)
+		}
+		setActiveStudioTool("flashcards")
+		if (input.onNavigateStudioTool !== undefined) {
+			input.onNavigateStudioTool("flashcards")
+			return
+		}
+		setActiveTabState("studio")
+	}
+
+	const selectAdminSection = (section: AdminWorkspaceSection) => {
+		setAdminSection(section)
+		input.onNavigateAdminSection?.(section)
+	}
+
+	const openAdminSection = (section: AdminWorkspaceSection) => {
+		setAdminSection(section)
+		if (input.onNavigateAdminSection !== undefined) {
+			input.onNavigateAdminSection(section)
+			return
+		}
+		selectTab("admin")
+	}
+
+	return {
+		activeTab,
+		setActiveTabState,
+		theme,
+		setTheme,
+		resolvedDark,
+		adminSection,
+		selectedConceptId,
+		setSelectedConceptId,
+		standaloneArticleId,
+		setStandaloneArticleId,
+		setActiveStudioTool,
+		selectTab,
+		openConceptLesson,
+		openStudioFlashcards,
+		selectAdminSection,
+		openAdminSection
+	}
+}
+
+function useAhademyShellCatalogAndFeed(input: {
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly locale: AhademyLocale
+	readonly activeTab: AhademyNavTab
+	readonly selectedConceptId: string | undefined
+	readonly activeProfile: ReturnType<typeof createDefaultUserAcademicProfile>
+	readonly studentProgress: ShellStudentProgressData
+	readonly visibleCommunityThreads: ReturnType<
+		typeof filterCommunityStateForDisplay
+	>["visibleCommunityThreads"]
+	readonly isGuestUser: boolean
+	readonly isAdminActor: boolean
+	readonly enSeedPacks: ReadonlyArray<ConceptPack> | undefined
+	readonly onRequestEnSeedPacks?: (() => void) | undefined
+	readonly initialSelectedStage: "all" | EducationStage
+	readonly initialSelectedSubject: "all" | Subject
+	readonly loginRedirectTarget: InternalRedirectPath | undefined
+	readonly verifiedOnboardingAuth: boolean
+	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
+	readonly onFallbackLogin: () => void
+}) {
+	const conceptCatalogResult = useConceptCatalogResult()
+	const hasExplicitInitialFilterProps =
+		input.initialSelectedStage !== "all" ||
+		input.initialSelectedSubject !== "all"
+	const [homeSearchState, setHomeSearchState] =
+		useState<HomeSearchProfileSyncState>(() =>
+			createInitialHomeSearchProfileSyncState(
+				input.activeProfile,
+				input.initialSelectedStage,
+				input.initialSelectedSubject
+			)
+		)
+	const reconciledHomeSearchState = reconcileHomeSearchCriteriaWithProfile(
+		homeSearchState,
+		input.activeProfile,
+		hasExplicitInitialFilterProps
+	)
+	if (reconciledHomeSearchState !== homeSearchState) {
+		setHomeSearchState(reconciledHomeSearchState)
+	}
+	const searchCriteria = reconciledHomeSearchState.criteria
+	const isUsingPreferences = reconciledHomeSearchState.isUsingPreferences
+	const primarySearchSubject = searchCriteria.subjects[0]
+	const searchStage = searchCriteria.stage
+	const searchGradeOrTrack = searchCriteria.gradeOrTrack
+	const searchQuery = searchCriteria.query
+
+	useEffect(() => {
+		if (globalThis.window === undefined) {
+			return
+		}
+		if (input.locale === "en" && input.enSeedPacks === undefined) {
+			input.onRequestEnSeedPacks?.()
+		}
+		void hydrateAuthenticatedSessionOnceFromServer(input.registry)
+		const catalogQuery = buildCatalogHydrationQuery({
+			searchStage,
+			searchGradeOrTrack,
+			primarySearchSubject,
+			searchQuery,
+			isAdminActor: input.isAdminActor
+		})
+		void hydrateConceptCatalogFromRpc(input.registry, undefined, catalogQuery)
+	}, [
+		input.registry,
+		input.locale,
+		input.enSeedPacks,
+		input.onRequestEnSeedPacks,
+		searchStage,
+		searchGradeOrTrack,
+		primarySearchSubject,
+		searchQuery,
+		input.isAdminActor
+	])
+
+	const viCatalogPacks = AsyncResult.getOrElse(
+		conceptCatalogResult,
+		() => HIGH_SCHOOL_SEED_PACKS
+	)
+	const seedPacks = resolveSeedPacksForLocale(
+		input.locale,
+		input.enSeedPacks,
+		viCatalogPacks
+	)
+	const publishedSeedPacks = seedPacks.filter(
+		(pack) => pack.status === undefined || pack.status === "published"
+	)
+	const studentVisiblePacks = input.isAdminActor
+		? seedPacks
+		: publishedSeedPacks
+	const searchResult = filterAndRankConceptPacks(
+		publishedSeedPacks,
+		searchCriteria
+	)
+	const activeConcept = resolveActiveConceptPack({
+		selectedConceptId: input.selectedConceptId,
+		filteredLearnPacks: searchResult.packs,
+		studentVisiblePacks,
+		seedPacks
+	})
+
+	const guestOnboardingRedirectAtom = useMemo(
+		() =>
+			Atom.make((get) => {
+				if (
+					input.activeTab !== "onboarding" ||
+					!input.isGuestUser ||
+					input.verifiedOnboardingAuth
+				) {
+					return
+				}
+				let disposed = false
+				get.addFinalizer(() => {
+					disposed = true
+				})
+				void hydrateAuthenticatedSessionOnceFromServer(input.registry).then(
+					() => {
+						if (disposed) {
+							return
+						}
+						const latestProgress = AsyncResult.getOrElse(
+							input.registry.get(studentProgressAtom),
+							() => EMPTY_PROGRESS_VIEW_DATA
+						)
+						if (
+							latestProgress.profile !== undefined &&
+							!isGuestAcademicProfile(latestProgress.profile)
+						) {
+							return
+						}
+						const onboardingRedirect = buildOnboardingRedirectPath(
+							input.loginRedirectTarget
+						)
+						const loginPath = `/login?redirect=${encodeURIComponent(onboardingRedirect)}`
+						if (input.onNavigateInternalPath !== undefined) {
+							input.onNavigateInternalPath(loginPath)
+							return
+						}
+						input.onFallbackLogin()
+					}
+				)
+			}),
+		[
+			input.activeTab,
+			input.isGuestUser,
+			input.loginRedirectTarget,
+			input.onFallbackLogin,
+			input.onNavigateInternalPath,
+			input.registry,
+			input.verifiedOnboardingAuth
+		]
+	)
+	useAtomMount(guestOnboardingRedirectAtom)
+
+	const todayLocalIsoDate = getTodayLocalIsoDate()
+	const personalizedHomeFeed = useMemo(
+		() =>
+			buildPersonalizedHomeFeed({
+				packs: studentVisiblePacks,
+				profile: input.activeProfile,
+				progress: {
+					summary: input.studentProgress.summary,
+					mastery: input.studentProgress.mastery,
+					leaderboard: input.studentProgress.leaderboard,
+					mistakeQueue: input.studentProgress.mistakeQueue ?? [],
+					spacedReviews: input.studentProgress.spacedReviews ?? [],
+					profile: input.activeProfile,
+					xpCounters: input.studentProgress.xpCounters
+				},
+				communityThreads: input.visibleCommunityThreads,
+				todayIsoDate: todayLocalIsoDate,
+				locale: input.locale
+			}),
+		[
+			input.activeProfile,
+			input.locale,
+			studentVisiblePacks,
+			input.studentProgress.leaderboard,
+			input.studentProgress.mastery,
+			input.studentProgress.mistakeQueue,
+			input.studentProgress.spacedReviews,
+			input.studentProgress.summary,
+			input.studentProgress.xpCounters,
+			todayLocalIsoDate,
+			input.visibleCommunityThreads
+		]
+	)
+
+	return {
+		conceptCatalogResult,
+		homeSearchState,
+		setHomeSearchState,
+		searchCriteria,
+		isUsingPreferences,
+		seedPacks,
+		studentVisiblePacks,
+		searchResult,
+		activeConcept,
+		personalizedHomeFeed
+	}
+}
+
+interface ShellFullChromeLayoutProps {
+	readonly views: AhademyShellViews
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly activeTab: AhademyNavTab
+	readonly locale: AhademyLocale
+	readonly theme: AhademyTheme
+	readonly resolvedDark: boolean
+	readonly visibleNavTabs: ReadonlyArray<PrimaryNavTab>
+	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
+	readonly activeConcept: ConceptPack
+	readonly isGuestUser: boolean
+	readonly isAdminActor: boolean
+	readonly activeProfile: ReturnType<typeof createDefaultUserAcademicProfile>
+	readonly headerGamification: ReturnType<
+		typeof computeStudentGamificationState
+	> | null
+	readonly isHomeFeedView: boolean
+	readonly selectedConceptId: string | undefined
+	readonly adminDeniedReason:
+		| "unauthenticated"
+		| "forbidden_role"
+		| "banned"
+		| undefined
+	readonly searchCriteria: HomeSearchProfileSyncState["criteria"]
+	readonly searchResult: ReturnType<typeof filterAndRankConceptPacks>
+	readonly isUsingPreferences: boolean
+	readonly personalizedHomeFeed: ReturnType<typeof buildPersonalizedHomeFeed>
+	readonly initialAdvancedSearchOpen: boolean
+	readonly publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly publishedExamResult: ReturnType<typeof usePublishedExamResult>
+	readonly studentProgress: ShellStudentProgressData
+	readonly studentProgressResult: ReturnType<typeof useStudentProgressResult>
+	readonly communityState: typeof EMPTY_COMMUNITY_VIEW_DATA
+	readonly communityStateResult: ReturnType<typeof useCommunityStateResult>
+	readonly visibleCommunityThreads: ReturnType<
+		typeof filterCommunityStateForDisplay
+	>["visibleCommunityThreads"]
+	readonly visibleCommunityAnalogies: ReturnType<
+		typeof filterCommunityStateForDisplay
+	>["visibleCommunityAnalogies"]
+	readonly initialSelectedConceptId: string | undefined
+	readonly standaloneArticleId: string | undefined
+	readonly isOnboardingDialogOpen: boolean
+	readonly loginRedirectTarget: InternalRedirectPath | undefined
+	readonly isByokDrawerOpen: boolean
+	readonly byokDrawerMode: "closed" | "chat" | "settings"
+	readonly activeAiRequest: QuestionAiCoachingRequest | null
+	readonly activeStudioToolOverride: StudyStudioTab | null
+	readonly initialStudioTool: StudyStudioTab
+	readonly onSetHomeSearchState: React.Dispatch<
+		React.SetStateAction<HomeSearchProfileSyncState>
+	>
+	readonly onSetSelectedConceptId: (conceptId: string | undefined) => void
+	readonly onOpenConceptLesson: (conceptId: string) => void
+	readonly onNavigateArticle?:
+		| ((articleId: string | undefined) => void)
+		| undefined
+	readonly onSetStandaloneArticleId: (articleId: string | undefined) => void
+	readonly onSetActiveTabState: (tab: AhademyNavTab) => void
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
+	readonly onOpenStudioFlashcards: (targetConceptId?: string) => void
+	readonly onOpenAdminSection: (section: AdminWorkspaceSection) => void
+	readonly onSetLocale: (next: AhademyLocale) => void
+	readonly onSetTheme: (next: AhademyTheme) => void
+	readonly onSetActiveAiRequest: (req: QuestionAiCoachingRequest | null) => void
+	readonly onSetByokDrawerMode: (mode: "closed" | "chat" | "settings") => void
+	readonly onSetIsByokDrawerOpen: (open: boolean) => void
+	readonly onSetActiveStudioTool: (tool: StudyStudioTab) => void
+	readonly onNavigateStudioTool?: ((tool: StudyStudioTab) => void) | undefined
+}
+
+function ShellFullChromeLayout(props: ShellFullChromeLayoutProps) {
+	const {
+		views,
+		registry,
+		activeTab,
+		locale,
+		theme,
+		resolvedDark,
+		visibleNavTabs,
+		studentVisiblePacks,
+		activeConcept,
+		isGuestUser,
+		isAdminActor,
+		activeProfile,
+		headerGamification,
+		isHomeFeedView,
+		selectedConceptId,
+		adminDeniedReason,
+		searchCriteria,
+		searchResult,
+		isUsingPreferences,
+		personalizedHomeFeed,
+		initialAdvancedSearchOpen,
+		publishedExam,
+		publishedExamResult,
+		studentProgress,
+		studentProgressResult,
+		communityState,
+		communityStateResult,
+		visibleCommunityThreads,
+		visibleCommunityAnalogies,
+		initialSelectedConceptId,
+		standaloneArticleId,
+		isOnboardingDialogOpen,
+		loginRedirectTarget,
+		isByokDrawerOpen,
+		byokDrawerMode,
+		activeAiRequest,
+		activeStudioToolOverride,
+		initialStudioTool,
+		onSetHomeSearchState,
+		onSetSelectedConceptId,
+		onOpenConceptLesson,
+		onNavigateArticle,
+		onSetStandaloneArticleId,
+		onSetActiveTabState,
+		onSelectTab,
+		onNavigateInternalPath,
+		onOpenStudioFlashcards,
+		onOpenAdminSection,
+		onSetLocale,
+		onSetTheme,
+		onSetActiveAiRequest,
+		onSetByokDrawerMode,
+		onSetIsByokDrawerOpen,
+		onSetActiveStudioTool,
+		onNavigateStudioTool
+	} = props
+	const { t } = useI18n()
+	const routeStageKey =
+		activeTab === "learn" && selectedConceptId !== undefined
+			? `learn-${selectedConceptId}`
+			: activeTab
+
+	return (
+		<div
+			data-slot="app-shell"
+			data-theme={theme}
+			className={`flex min-h-dvh flex-col bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
+		>
+			<a
+				href="#ahademy-main-content"
+				data-slot="skip-to-content-link"
+				className="sr-only px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:border-2 focus:border-primary-border focus:bg-primary focus:text-xs focus:font-semibold focus:text-primary-foreground"
+			>
+				{t.nav.skipToContent}
+			</a>
+
+			<ShellAppHeader
+				activeTab={activeTab}
+				locale={locale}
+				visibleNavTabs={visibleNavTabs}
+				studentVisiblePacks={studentVisiblePacks}
+				activeConceptId={activeConcept.conceptId}
+				isGuestUser={isGuestUser}
+				displayName={activeProfile.displayName}
+				headerGamification={headerGamification}
+				onSelectTab={onSelectTab}
+				onOpenConceptLesson={onOpenConceptLesson}
+			/>
+
+			<main
+				id="ahademy-main-content"
+				data-slot={isHomeFeedView ? undefined : "app-container"}
+				className={
+					isHomeFeedView
+						? "w-full flex-1"
+						: `${SHELL_CONTAINER_CLASS} flex-1 space-y-8 py-6 sm:py-8`
+				}
+			>
+				<div
+					key={routeStageKey}
+					data-slot="route-transition-stage"
+					data-route-tab={activeTab}
+					className="w-full"
+				>
+					{adminDeniedReason !== undefined ? (
+						<div
+							role="alert"
+							data-slot="admin-denied-redirect-banner"
+							className={`${SHELL_CONTAINER_CLASS} pt-4`}
+						>
+							<div className="rounded border border-destructive-border/60 bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive">
+								{resolveAdminDeniedBannerMessage(adminDeniedReason, locale)}
+							</div>
+						</div>
+					) : null}
+
+					{isHomeFeedView ? (
+						<ShellLearnHomeView
+							locale={locale}
+							registry={registry}
+							studentVisiblePacks={studentVisiblePacks}
+							searchCriteria={searchCriteria}
+							searchResult={searchResult}
+							activeProfile={activeProfile}
+							isGuestUser={isGuestUser}
+							isUsingPreferences={isUsingPreferences}
+							isAdminActor={isAdminActor}
+							personalizedHomeFeed={personalizedHomeFeed}
+							initialAdvancedSearchOpen={initialAdvancedSearchOpen}
+							onSetHomeSearchState={onSetHomeSearchState}
+							onSetSelectedConceptId={onSetSelectedConceptId}
+							onOpenConceptLesson={onOpenConceptLesson}
+							onNavigateArticle={onNavigateArticle}
+							onSetStandaloneArticleId={onSetStandaloneArticleId}
+							onSetActiveTabState={onSetActiveTabState}
+							onSelectTab={onSelectTab}
+							onOpenStudioFlashcards={onOpenStudioFlashcards}
+							onOpenAdminSection={onOpenAdminSection}
+						/>
+					) : (
+						<ShellMainTabContent
+							views={views}
+							registry={registry}
+							activeTab={activeTab}
+							locale={locale}
+							theme={theme}
+							isHomeFeedView={isHomeFeedView}
+							activeConcept={activeConcept}
+							studentVisiblePacks={studentVisiblePacks}
+							activeProfile={activeProfile}
+							isGuestUser={isGuestUser}
+							isAdminActor={isAdminActor}
+							publishedExam={publishedExam}
+							publishedExamResult={publishedExamResult}
+							studentProgress={studentProgress}
+							studentProgressResult={studentProgressResult}
+							communityState={communityState}
+							communityStateResult={communityStateResult}
+							visibleCommunityThreads={visibleCommunityThreads}
+							visibleCommunityAnalogies={visibleCommunityAnalogies}
+							initialSelectedConceptId={initialSelectedConceptId}
+							standaloneArticleId={standaloneArticleId}
+							onNavigateArticle={onNavigateArticle}
+							onSetStandaloneArticleId={onSetStandaloneArticleId}
+							onOpenConceptLesson={onOpenConceptLesson}
+							onOpenStudioFlashcards={onOpenStudioFlashcards}
+							onSelectTab={onSelectTab}
+							onNavigateInternalPath={onNavigateInternalPath}
+							onSetSelectedConceptId={onSetSelectedConceptId}
+							onOpenAdminSection={onOpenAdminSection}
+							onSetLocale={onSetLocale}
+							onSetTheme={onSetTheme}
+							onSetActiveAiRequest={onSetActiveAiRequest}
+							onSetByokDrawerMode={onSetByokDrawerMode}
+						/>
+					)}
+				</div>
+			</main>
+
+			<AhademyFooter
+				activeTab={activeTab}
+				theme={theme}
+				showAdminNav={isAdminActor}
+				onSelectTab={onSelectTab}
+				onSelectTheme={onSetTheme}
+			/>
+
+			{isOnboardingDialogOpen ? (
+				<ShellOnboardingModal
+					OnboardingStepperDialog={views.OnboardingStepperDialog}
+					registry={registry}
+					locale={locale}
+					activeProfile={activeProfile}
+					isGuestUser={isGuestUser}
+					activeTab={activeTab}
+					loginRedirectTarget={loginRedirectTarget}
+					onSelectTab={onSelectTab}
+					onNavigateInternalPath={onNavigateInternalPath}
+				/>
+			) : null}
+
+			<AhademyByokDrawerOverlay
+				views={views}
+				isOpen={isByokDrawerOpen}
+				defaultProviderSettingsOpen={byokDrawerMode === "settings"}
+				activeConcept={activeConcept}
+				activeAiRequest={activeAiRequest}
+				registry={registry}
+				onClose={() => {
+					onSetIsByokDrawerOpen(false)
+					onSetActiveAiRequest(null)
+				}}
+				activeStudioTool={activeStudioToolOverride ?? initialStudioTool}
+				onFocusStudioTool={(tool) => {
+					onSetActiveStudioTool(tool)
+					onSetIsByokDrawerOpen(false)
+					if (onNavigateStudioTool !== undefined) {
+						onSetActiveTabState("studio")
+						onNavigateStudioTool(tool)
+						return
+					}
+					onSelectTab("studio")
+				}}
+				onOpenStudioPage={() => {
+					onSetIsByokDrawerOpen(false)
+					onSelectTab("studio")
+				}}
+				onOpenFullPageTutor={() => {
+					onSetIsByokDrawerOpen(false)
+					onSelectTab("tutor")
+				}}
+			/>
+		</div>
+	)
+}
+
+function computeHeaderGamification(
+	isGuestUser: boolean,
+	studentProgress: ShellStudentProgressData,
+	activeProfile: ReturnType<typeof createDefaultUserAcademicProfile>,
+	locale: AhademyLocale
+) {
+	if (isGuestUser) {
+		return null
+	}
+	const gamificationInput: Parameters<
+		typeof computeStudentGamificationState
+	>[0] = {
+		summary: studentProgress.summary,
+		mastery: studentProgress.mastery,
+		leaderboard: studentProgress.leaderboard,
+		mistakeQueue: studentProgress.mistakeQueue ?? [],
+		profile: activeProfile
+	}
+	if (studentProgress.xpCounters !== undefined) {
+		return computeStudentGamificationState(
+			{
+				...gamificationInput,
+				xpCounters: studentProgress.xpCounters
+			},
+			locale
+		)
+	}
+	return computeStudentGamificationState(gamificationInput, locale)
+}
+
+interface AhademyAppShellBodyProps {
 	readonly views: AhademyShellViews
 	readonly enSeedPacks?: ReadonlyArray<ConceptPack> | undefined
 	readonly onRequestEnSeedPacks?: (() => void) | undefined
@@ -545,75 +3027,47 @@ function AhademyAppShellBody({
 	readonly onNavigateAdminSection?:
 		| ((section: AdminWorkspaceSection) => void)
 		| undefined
-}) {
-	const { locale, setLocale, t } = useI18n()
+}
+
+function AhademyAppShellBody({
+	views,
+	enSeedPacks,
+	onRequestEnSeedPacks,
+	initialTab = "learn",
+	initialAdminSection = "exams",
+	initialStudioTool = "flashcards",
+	initialSelectedStage = "all",
+	initialSelectedSubject = "all",
+	initialSelectedConceptId,
+	initialAdvancedSearchOpen = false,
+	initialTheme,
+	defaultSidebarOpen = true,
+	loginRedirectTarget,
+	adminDeniedReason,
+	adminGuardActor,
+	verifiedOnboardingAuth = false,
+	onNavigateTab,
+	onNavigateInternalPath,
+	onNavigateStudioTool,
+	onNavigateConcept,
+	onNavigateArticle,
+	onNavigateAdminSection
+}: AhademyAppShellBodyProps) {
+	const { locale, setLocale } = useI18n()
 	const registry = useAhademyAtomRegistry()
 	const activeStudioToolOverride = useAtomValue(activeStudioToolOverrideAtom)
-	const standaloneArticleIdAtom = useMemo(
-		() => Atom.make<string | undefined>(initialSelectedConceptId),
-		[initialSelectedConceptId]
-	)
-	const [standaloneArticleId, setStandaloneArticleId] = useAtom(
-		standaloneArticleIdAtom
-	)
-	const setActiveStudioTool = (nextTool: StudyStudioTab) => {
-		registry.set(activeStudioToolOverrideAtom, nextTool)
-	}
-	const [activeTabState, setActiveTabState] =
-		useState<AhademyNavTab>(initialTab)
-	const [prevInitialTab, setPrevInitialTab] =
-		useState<AhademyNavTab>(initialTab)
-	if (initialTab !== prevInitialTab) {
-		setPrevInitialTab(initialTab)
-		setActiveTabState(initialTab)
-	}
-	const activeTab = onNavigateTab !== undefined ? initialTab : activeTabState
-	const resolvedInitialTheme: AhademyTheme =
-		initialTheme ?? readStoredThemePreference() ?? "light"
-	const [theme, setThemeState] = useState<AhademyTheme>(resolvedInitialTheme)
-	const setTheme = (nextTheme: AhademyTheme) => {
-		setThemeState(nextTheme)
-		persistThemePreference(nextTheme)
-	}
-	const [resolvedDark, setResolvedDark] = useState<boolean>(
-		resolvedInitialTheme === "dark"
-	)
-	const [adminSection, setAdminSection] =
-		useState<AdminWorkspaceSection>(initialAdminSection)
-	const [prevInitialAdminSection, setPrevInitialAdminSection] =
-		useState<AdminWorkspaceSection>(initialAdminSection)
-	if (initialAdminSection !== prevInitialAdminSection) {
-		setPrevInitialAdminSection(initialAdminSection)
-		setAdminSection(initialAdminSection)
-	}
-	const [selectedConceptId, setSelectedConceptId] = useState<
-		string | undefined
-	>(initialSelectedConceptId)
-	const [prevInitialSelectedConceptId, setPrevInitialSelectedConceptId] =
-		useState<string | undefined>(initialSelectedConceptId)
-	if (initialSelectedConceptId !== prevInitialSelectedConceptId) {
-		setPrevInitialSelectedConceptId(initialSelectedConceptId)
-		setSelectedConceptId(initialSelectedConceptId)
-	}
-	const openConceptLesson = (conceptId: string) => {
-		setSelectedConceptId(conceptId)
-		if (onNavigateConcept !== undefined) {
-			onNavigateConcept(conceptId)
-			return
-		}
-		setActiveTabState("learn")
-	}
-	const openStudioFlashcards = (targetConceptId?: string) => {
-		if (targetConceptId !== undefined) {
-			setSelectedConceptId(targetConceptId)
-		}
-		setActiveStudioTool("flashcards")
-		if (onNavigateStudioTool !== undefined) {
-			onNavigateStudioTool("flashcards")
-			return
-		}
-		setActiveTabState("studio")
-	}
+	const nav = useAhademyShellNavigation({
+		registry,
+		initialTab,
+		initialAdminSection,
+		initialSelectedConceptId,
+		initialTheme,
+		onNavigateTab,
+		onNavigateStudioTool,
+		onNavigateConcept,
+		onNavigateAdminSection
+	})
+
 	const [byokDrawerMode, setByokDrawerMode] = useState<
 		"closed" | "chat" | "settings"
 	>("closed")
@@ -623,7 +3077,6 @@ function AhademyAppShellBody({
 	const [activeAiRequest, setActiveAiRequest] =
 		useState<QuestionAiCoachingRequest | null>(null)
 
-	const conceptCatalogResult = useConceptCatalogResult()
 	const publishedExamResult = usePublishedExamResult()
 	const draftAdminExamResult = useDraftAdminExamResult()
 	const examCatalogResult = useExamCatalogResult()
@@ -647,53 +3100,6 @@ function AhademyAppShellBody({
 	const activeProfile =
 		studentProgress.profile ??
 		createDefaultUserAcademicProfile(studentProgress.summary.userId)
-	const hasExplicitInitialFilterProps =
-		initialSelectedStage !== "all" || initialSelectedSubject !== "all"
-
-	const [homeSearchState, setHomeSearchState] =
-		useState<HomeSearchProfileSyncState>(() =>
-			createInitialHomeSearchProfileSyncState(
-				activeProfile,
-				initialSelectedStage,
-				initialSelectedSubject
-			)
-		)
-	const reconciledHomeSearchState = reconcileHomeSearchCriteriaWithProfile(
-		homeSearchState,
-		activeProfile,
-		hasExplicitInitialFilterProps
-	)
-	if (reconciledHomeSearchState !== homeSearchState) {
-		setHomeSearchState(reconciledHomeSearchState)
-	}
-	const searchCriteria = reconciledHomeSearchState.criteria
-	const isUsingPreferences = reconciledHomeSearchState.isUsingPreferences
-
-	useEffect(() => {
-		if (
-			globalThis.document === undefined ||
-			globalThis.window === undefined
-		) {
-			return
-		}
-		const mediaQuery =
-			globalThis.window.matchMedia !== undefined
-				? globalThis.window.matchMedia("(prefers-color-scheme: dark)")
-				: undefined
-		const applyTheme = () => {
-			const isDark =
-				theme === "dark" ||
-				(theme === "system" && Boolean(mediaQuery?.matches))
-			setResolvedDark(isDark)
-			globalThis.document.documentElement.classList.toggle("dark", isDark)
-		}
-		applyTheme()
-		if (theme === "system" && mediaQuery) {
-			mediaQuery.addEventListener("change", applyTheme)
-			return () => mediaQuery.removeEventListener("change", applyTheme)
-		}
-		return undefined
-	}, [theme])
 
 	const hydratedAdminGuardActor = useAtomValue(hydratedAdminGuardActorAtom)
 	const resolvedAdminGuardActor = adminGuardActor ?? hydratedAdminGuardActor
@@ -702,1418 +3108,376 @@ function AhademyAppShellBody({
 		resolvedAdminGuardActor !== undefined
 			? evaluateAdminRouteGuard(resolvedAdminGuardActor, locale).allowed
 			: !isGuestUser && activeProfile.accountRole === "admin"
-	const primarySearchSubject = searchCriteria.subjects[0]
-	const searchStage = searchCriteria.stage
-	const searchGradeOrTrack = searchCriteria.gradeOrTrack
-	const searchQuery = searchCriteria.query
-	useEffect(() => {
-		if (globalThis.window === undefined) {
-			return
-		}
-		if (locale === "en" && enSeedPacks === undefined) {
-			onRequestEnSeedPacks?.()
-		}
-		void hydrateAuthenticatedSessionOnceFromServer(registry)
-		const trimmedQuery = searchQuery.trim()
-		const catalogQuery: ConceptCatalogHydrationQuery = {}
-		if (searchStage !== "all") {
-			catalogQuery.stage = searchStage
-		}
-		if (searchGradeOrTrack !== "all") {
-			catalogQuery.gradeOrTrack = searchGradeOrTrack
-		}
-		if (primarySearchSubject !== undefined) {
-			catalogQuery.subject = primarySearchSubject
-		}
-		if (trimmedQuery.length > 0) {
-			catalogQuery.query = trimmedQuery
-		}
-		if (isAdminActor) {
-			catalogQuery.includeUnpublished = true
-		}
-		void hydrateConceptCatalogFromRpc(registry, undefined, catalogQuery)
-	}, [
-		registry,
-		locale,
-		enSeedPacks,
-		onRequestEnSeedPacks,
-		searchStage,
-		searchGradeOrTrack,
-		primarySearchSubject,
-		searchQuery,
-		isAdminActor
-	])
 
-	const viCatalogPacks = AsyncResult.getOrElse(
-		conceptCatalogResult,
-		() => HIGH_SCHOOL_SEED_PACKS
-	)
-	const seedPacks =
-		locale === "en" && enSeedPacks !== undefined
-			? mergeConceptCatalogWithSeeds(
-					[
-						...loadStoredCustomConceptPacks(),
-						...viCatalogPacks.filter(
-							(pack) =>
-								!HIGH_SCHOOL_SEED_PACKS.some(
-									(seed) => seed.conceptId === pack.conceptId
-								)
-						)
-					],
-					enSeedPacks
-				)
-			: viCatalogPacks
-	const publishedSeedPacks = seedPacks.filter(
-		(pack) => pack.status === undefined || pack.status === "published"
-	)
-	const studentVisiblePacks = isAdminActor ? seedPacks : publishedSeedPacks
-	const searchResult = filterAndRankConceptPacks(
-		publishedSeedPacks,
-		searchCriteria
-	)
-	const filteredLearnPacks = searchResult.packs
-	const activeConcept =
-		(selectedConceptId !== undefined
-			? (filteredLearnPacks.find(
-					(pack) => pack.conceptId === selectedConceptId
-				) ??
-				studentVisiblePacks.find(
-					(pack) => pack.conceptId === selectedConceptId
-				))
-			: undefined) ??
-		filteredLearnPacks[0] ??
-		studentVisiblePacks[0] ??
-		seedPacks[0]!
-	const adminPreviewExam = draftAdminExam ?? publishedExam
-
-	const selectTab = (tab: AhademyNavTab) => {
-		if (onNavigateTab !== undefined) {
-			onNavigateTab(tab)
-			return
-		}
-		if (tab === "learn" || tab === "onboarding") {
-			setSelectedConceptId(undefined)
-		}
-		if (tab === "applications") {
-			setStandaloneArticleId(undefined)
-		}
-		setActiveTabState(tab)
-	}
-
-	const selectAdminSection = (section: AdminWorkspaceSection) => {
-		setAdminSection(section)
-		onNavigateAdminSection?.(section)
-	}
-
-	const openAdminSection = (section: AdminWorkspaceSection) => {
-		setAdminSection(section)
-		if (onNavigateAdminSection !== undefined) {
-			onNavigateAdminSection(section)
-			return
-		}
-		selectTab("admin")
-	}
-
-	const bannedUserIds = new Set(
-		communityState.moderationUsers
-			.filter((u) => u.isBanned)
-			.map((u) => u.userId)
-	)
-	const visibleCommunityThreads = communityState.threads
-		.filter(
-			(item) =>
-				!item.thread.isHidden && !bannedUserIds.has(item.thread.authorId)
-		)
-		.map((item) => {
-			const visibleReplies = item.replies.filter(
-				(reply) => !bannedUserIds.has(reply.authorId)
-			)
-			return visibleReplies.length === item.replies.length
-				? item
-				: {
-						thread: {
-							...item.thread,
-							replyCount: visibleReplies.length
-						},
-						replies: visibleReplies
-					}
-		})
-	const visibleCommunityAnalogies = communityState.communityAnalogies.filter(
-		(analogy) =>
-			analogy.status === "approved" && !bannedUserIds.has(analogy.authorId)
-	)
+	const { visibleCommunityThreads, visibleCommunityAnalogies } =
+		filterCommunityStateForDisplay(communityState)
 	const visibleNavTabs = NAV_TABS.filter(
 		(tab) => tab !== "admin" || isAdminActor
 	)
 
-	const adminSectionTitle =
-		adminSection === "lessons"
-			? t.admin.sidebarNavLessons
-			: adminSection === "exams"
-				? t.admin.sidebarNavExams
-				: adminSection === "storage"
-					? t.admin.sidebarNavStorage
-					: t.admin.sidebarNavModeration
-
-	const headerGamification = useMemo(() => {
-		if (isGuestUser) {
-			return null
-		}
-		const gamificationInput: Parameters<
-			typeof computeStudentGamificationState
-		>[0] = {
-			summary: studentProgress.summary,
-			mastery: studentProgress.mastery,
-			leaderboard: studentProgress.leaderboard,
-			mistakeQueue: studentProgress.mistakeQueue ?? [],
-			profile: activeProfile
-		}
-		if (studentProgress.xpCounters !== undefined) {
-			return computeStudentGamificationState(
-				{
-					...gamificationInput,
-					xpCounters: studentProgress.xpCounters
-				},
-				locale
-			)
-		}
-		return computeStudentGamificationState(gamificationInput, locale)
-	}, [
-		activeProfile,
-		isGuestUser,
+	const {
+		conceptCatalogResult,
+		setHomeSearchState,
+		searchCriteria,
+		isUsingPreferences,
+		seedPacks,
+		studentVisiblePacks,
+		searchResult,
+		activeConcept,
+		personalizedHomeFeed
+	} = useAhademyShellCatalogAndFeed({
+		registry,
 		locale,
-		studentProgress.leaderboard,
-		studentProgress.mastery,
-		studentProgress.mistakeQueue,
-		studentProgress.summary,
-		studentProgress.xpCounters
-	])
+		activeTab: nav.activeTab,
+		selectedConceptId: nav.selectedConceptId,
+		activeProfile,
+		studentProgress,
+		visibleCommunityThreads,
+		isGuestUser,
+		isAdminActor,
+		enSeedPacks,
+		onRequestEnSeedPacks,
+		initialSelectedStage,
+		initialSelectedSubject,
+		loginRedirectTarget,
+		verifiedOnboardingAuth,
+		onNavigateInternalPath,
+		onFallbackLogin: () => nav.setActiveTabState("login")
+	})
+	const adminPreviewExam = draftAdminExam ?? publishedExam
+
+	const headerGamification = useMemo(
+		() =>
+			computeHeaderGamification(
+				isGuestUser,
+				studentProgress,
+				activeProfile,
+				locale
+			),
+		[activeProfile, isGuestUser, locale, studentProgress]
+	)
 
 	const isHomeFeedView =
-		(activeTab === "learn" || activeTab === "onboarding") &&
-		selectedConceptId === undefined
-
+		(nav.activeTab === "learn" || nav.activeTab === "onboarding") &&
+		nav.selectedConceptId === undefined
 	const isOnboardingDialogOpen =
 		!isGuestUser &&
-		(activeTab === "onboarding" ||
-			(activeTab === "learn" && activeProfile.onboardingCompleted !== true))
+		(nav.activeTab === "onboarding" ||
+			(nav.activeTab === "learn" && activeProfile.onboardingCompleted !== true))
 
-	const guestOnboardingRedirectAtom = useMemo(
-		() =>
-			Atom.make((get) => {
-				if (activeTab !== "onboarding" || !isGuestUser || verifiedOnboardingAuth) {
-					return
-				}
-				let disposed = false
-				get.addFinalizer(() => {
-					disposed = true
-				})
-				void hydrateAuthenticatedSessionOnceFromServer(registry).then(() => {
-					if (disposed) {
-						return
-					}
-					const latestProgress = AsyncResult.getOrElse(
-						registry.get(studentProgressAtom),
-						() => EMPTY_PROGRESS_VIEW_DATA
-					)
-					if (
-						latestProgress.profile !== undefined &&
-						!isGuestAcademicProfile(latestProgress.profile)
-					) {
-						return
-					}
-					const onboardingRedirect = buildOnboardingRedirectPath(loginRedirectTarget)
-					const loginPath = `/login?redirect=${encodeURIComponent(onboardingRedirect)}`
-					if (onNavigateInternalPath !== undefined) {
-						onNavigateInternalPath(loginPath)
-						return
-					}
-					setActiveTabState("login")
-				})
-			}),
-		[
-			activeTab,
-			isGuestUser,
-			loginRedirectTarget,
-			onNavigateInternalPath,
-			registry,
-			verifiedOnboardingAuth
-		]
-	)
-	useAtomMount(guestOnboardingRedirectAtom)
-
-	const todayLocalIsoDate = getTodayLocalIsoDate()
-
-	const personalizedHomeFeed = useMemo(
-		() =>
-			buildPersonalizedHomeFeed({
-				packs: studentVisiblePacks,
-				profile: activeProfile,
-				progress: {
-					summary: studentProgress.summary,
-					mastery: studentProgress.mastery,
-					leaderboard: studentProgress.leaderboard,
-					mistakeQueue: studentProgress.mistakeQueue ?? [],
-					spacedReviews: studentProgress.spacedReviews ?? [],
-					profile: activeProfile,
-					xpCounters: studentProgress.xpCounters
-				},
-				communityThreads: visibleCommunityThreads,
-				todayIsoDate: todayLocalIsoDate,
-				locale
-			}),
-		[
-			activeProfile,
-			locale,
-			studentVisiblePacks,
-			studentProgress.leaderboard,
-			studentProgress.mastery,
-			studentProgress.mistakeQueue,
-			studentProgress.spacedReviews,
-			studentProgress.summary,
-			studentProgress.xpCounters,
-			todayLocalIsoDate,
-			visibleCommunityThreads
-		]
-	)
-
-	const {
-		AdminAccessDeniedView,
-		AdminExamBuilder,
-		AdminLessonBuilder,
-		AdminModerationView,
-		AdminSidebar,
-		AdminStorageCatalogView,
-		AuthLoginScreen,
-		ByokHomeworkSolverDrawer,
-		CommunityForum,
-		ConceptReader,
-		ExamSimulator,
-		OnboardingStepperDialog,
-		RealWorldApplicationsView,
-		StudentProgressDashboard,
-		StudentScheduleWorkspace,
-		StudyStudioWorkspace,
-		UserSettingsScreen
-	} = views
-
-	if (activeTab === "admin") {
-		const effectiveAdminActor: AdminGuardActor | undefined =
-			resolvedAdminGuardActor ??
-			(!isGuestUser ? { role: activeProfile.accountRole } : undefined)
-		const guardDecision = evaluateAdminRouteGuard(effectiveAdminActor, locale)
-		if (!guardDecision.allowed) {
-			return (
-				<div
-					data-theme={theme}
-					className={resolvedDark ? "dark" : undefined}
-				>
-					<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
-						<AdminAccessDeniedView
-							decision={guardDecision}
-							locale={locale}
-							onBackToStudent={() => selectTab("learn")}
-						/>
-					</Suspense>
-				</div>
-			)
-		}
-
+	if (isStandaloneShellTab(nav.activeTab)) {
 		return (
-			<div
-				data-slot="admin-layout"
-				data-theme={theme}
-				className={`min-h-screen bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
-			>
-				<SidebarProvider defaultOpen={defaultSidebarOpen}>
-					<Suspense fallback={null}>
-						<AdminSidebar
-							adminSection={adminSection}
-							lessonCount={seedPacks.length}
-							questionCount={adminPreviewExam?.questions.length ?? 0}
-							onSelectSection={selectAdminSection}
-							onBackToStudent={() => selectTab("learn")}
-						/>
-					</Suspense>
-
-					<SidebarInset className="bg-background">
-						<header
-							data-slot="admin-inset-header"
-							className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card/90 px-6 backdrop-blur-xs"
-						>
-							<div className="flex items-center gap-3">
-								<SidebarTrigger />
-								<span className="h-4 w-px bg-border" aria-hidden="true" />
-								<span className="text-sm font-semibold text-foreground">
-									{adminSectionTitle}
-								</span>
-								<Badge variant="outline" className="hidden sm:inline-flex">
-									{t.admin.routeBadge}
-								</Badge>
-							</div>
-
-							<div className="flex items-center gap-2">
-								<ButtonGroup aria-label={t.nav.languageLabel}>
-									<Button
-										type="button"
-										size="xs"
-										variant={locale === "vi" ? "default" : "secondary"}
-										onClick={() => setLocale("vi")}
-									>
-										VI
-									</Button>
-									<Button
-										type="button"
-										size="xs"
-										variant={locale === "en" ? "default" : "secondary"}
-										onClick={() => setLocale("en")}
-									>
-										EN
-									</Button>
-								</ButtonGroup>
-
-								<ButtonGroup aria-label={t.nav.themeLabel}>
-									<Button
-										type="button"
-										size="xs"
-										variant={theme === "light" ? "default" : "secondary"}
-										onClick={() => setTheme("light")}
-									>
-										{t.nav.lightLabel}
-									</Button>
-									<Button
-										type="button"
-										size="xs"
-										variant={theme === "dark" ? "default" : "secondary"}
-										onClick={() => setTheme("dark")}
-									>
-										{t.nav.darkLabel}
-									</Button>
-									<Button
-										type="button"
-										size="xs"
-										variant={theme === "system" ? "default" : "secondary"}
-										onClick={() => setTheme("system")}
-									>
-										{t.nav.systemLabel}
-									</Button>
-								</ButtonGroup>
-							</div>
-						</header>
-
-						<div
-							key={adminSection}
-							data-slot="admin-content"
-							className="w-full flex-1 p-6"
-						>
-							<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
-								{adminSection === "lessons" ? (
-									<AdminLessonBuilder
-										packs={seedPacks}
-										isLoading={isAsyncResultLoading(conceptCatalogResult)}
-										onSaveConceptPack={(nextPack) =>
-											upsertConceptPackInAtoms(registry, nextPack)
-										}
-										onDeleteConceptPack={(conceptIdToRemove) =>
-											deleteConceptPackFromAtoms(registry, conceptIdToRemove)
-										}
-										onOpenStudentLesson={(conceptIdToOpen) => {
-											openConceptLesson(conceptIdToOpen)
-										}}
-									/>
-								) : adminSection === "exams" ? (
-									<AdminExamBuilder
-										exam={adminPreviewExam}
-										catalogEntries={catalogEntries}
-										isLoading={isAsyncResultLoading(draftAdminExamResult)}
-										isPublished={publishedExam !== null}
-										onImportDocxExam={(nextExam) =>
-											registry.set(
-												draftAdminExamAtom,
-												AsyncResult.success(nextExam)
-											)
-										}
-										onPublishExam={(nextExam, imageBytes) =>
-											publishExamToAtoms(registry, nextExam, imageBytes)
-										}
-										onOpenPublicExam={() => selectTab("exam")}
-									/>
-								) : adminSection === "storage" ? (
-									<AdminStorageCatalogView
-										catalogEntries={catalogEntries}
-										activeExamId={publishedExam?.examId ?? null}
-										isLoading={isAsyncResultLoading(examCatalogResult)}
-										onGoToExamBuilder={() => selectAdminSection("exams")}
-										onActivateExam={(chosenExam) => {
-											selectActiveExamInAtoms(registry, chosenExam)
-											selectTab("exam")
-										}}
-										onEditExamInBuilder={(chosenExam) => {
-											registry.set(
-												draftAdminExamAtom,
-												AsyncResult.success(chosenExam)
-											)
-											selectAdminSection("exams")
-										}}
-										onDeleteExam={(examIdToDelete) =>
-											removeExamFromAtoms(registry, examIdToDelete)
-										}
-									/>
-								) : (
-									<AdminModerationView
-										threads={communityState.threads}
-										users={communityState.moderationUsers}
-										teacherVerificationRequests={
-											communityState.teacherVerificationRequests
-										}
-										isLoading={isAsyncResultLoading(communityStateResult)}
-										onToggleThreadHidden={(threadId, nextHidden) =>
-											toggleCommunityThreadHiddenInAtoms(
-												registry,
-												threadId,
-												nextHidden
-											)
-										}
-										onBanUser={(input) => banUserAccountInAtoms(registry, input)}
-										onUnbanUser={(userId) =>
-											unbanUserAccountInAtoms(registry, userId)
-										}
-										onReviewTeacherVerification={(input) =>
-											reviewTeacherVerificationInAtoms(registry, input)
-										}
-									/>
-								)}
-							</Suspense>
-						</div>
-					</SidebarInset>
-				</SidebarProvider>
-			</div>
-		)
-	}
-
-	if (activeTab === "login") {
-		return (
-			<div
-				data-slot="app-shell"
-				data-layout="auth-fullscreen"
-				data-theme={theme}
-				className={`flex min-h-screen w-full flex-col bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
-			>
-				<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
-					<AuthLoginScreen
-						locale={locale}
-						redirectTarget={loginRedirectTarget}
-						theme={theme}
-						isDark={resolvedDark}
-						onSelectTheme={setTheme}
-						onSignInSuccess={(input) => {
-							const nextLoop =
-								input.sessionUser !== undefined
-									? hydrateAuthenticatedSessionInAtoms(
-											registry,
-											input.sessionUser
-										)
-									: signInUserInAtoms(registry, input)
-							if (nextLoop.profile?.onboardingCompleted === true) {
-								navigateAfterPostAuthRedirect(
-									loginRedirectTarget,
-									selectTab,
-									onNavigateInternalPath
-								)
-								return
-							}
-							if (onNavigateInternalPath !== undefined) {
-								onNavigateInternalPath(
-									buildOnboardingRedirectPath(loginRedirectTarget)
-								)
-								return
-							}
-							selectTab("onboarding")
-						}}
-						onCancelToGuest={() => selectTab("learn")}
-					/>
-				</Suspense>
-			</div>
-		)
-	}
-
-	if (activeTab === "schedule") {
-		return (
-			<div
-				data-slot="app-shell"
-				data-layout="schedule-fullscreen"
-				data-theme={theme}
-				className={`flex h-[100dvh] w-screen flex-col overflow-hidden bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
-			>
-				<div
-					data-slot="route-transition-stage"
-					data-route-tab="schedule"
-					className="flex h-full w-full flex-1 overflow-hidden"
-				>
-					<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
-						<StudentScheduleWorkspace
-							signedInUserId={isGuestUser ? null : activeProfile.userId}
-							userBirthDate={activeProfile.birthDate}
-							userDisplayName={
-								isGuestUser ? undefined : activeProfile.displayName
-							}
-							onUpdateBirthDate={(birthDate) =>
-								updateUserBirthDateInAtoms(registry, birthDate)
-							}
-							onBackToLearn={() => selectTab("learn")}
-						/>
-					</Suspense>
-				</div>
-			</div>
-		)
-	}
-
-	if (activeTab === "tutor") {
-		return (
-			<div
-				data-slot="app-shell"
-				data-layout="tutor-fullscreen"
-				data-theme={theme}
-				className={`flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
-			>
-				<div
-					data-slot="route-transition-stage"
-					data-route-tab="tutor"
-					className="flex h-full w-full flex-1 overflow-hidden"
-				>
-					<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
-						<ByokHomeworkSolverDrawer
-							key={
-								activeAiRequest
-									? `${activeAiRequest.question.questionId}:${activeAiRequest.coachingStyle}`
-									: "tutor-page"
-							}
-							mode="page"
-							conceptId={activeConcept.conceptId}
-							conceptPack={activeConcept}
-							availableConceptPacks={studentVisiblePacks}
-							onSelectConceptId={(nextId) => setSelectedConceptId(nextId)}
-							onBackToLearn={() => selectTab("learn")}
-							onShareAnalogy={(analogy) => {
-								submitCommunityAnalogyInAtoms(registry, {
-									conceptId: activeConcept.conceptId,
-									title: analogy.title,
-									bodyMarkdown: analogy.bodyMarkdown
-								})
-							}}
-							{...buildByokCoachingProps(activeAiRequest, t.byok)}
-						/>
-					</Suspense>
-				</div>
-			</div>
-		)
-	}
-
-	if (activeTab === "studio") {
-		return (
-			<div
-				data-slot="app-shell"
-				data-layout="studio-fullscreen"
-				data-theme={theme}
-				className={`flex h-[100dvh] w-screen flex-col overflow-hidden bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
-			>
-				<div
-					data-slot="route-transition-stage"
-					data-route-tab="studio"
-					className="flex h-full w-full flex-1 overflow-hidden"
-				>
-					<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
-						<StudyStudioWorkspace
-							pack={activeConcept}
-							availableConceptPacks={studentVisiblePacks}
-							userId={activeProfile.userId}
-							{...(onNavigateStudioTool !== undefined
-								? { activeTool: initialStudioTool }
-								: activeStudioToolOverride !== null
-									? { activeTool: activeStudioToolOverride }
-									: { initialTool: initialStudioTool })}
-							onSelectTool={(nextTool) => {
-								setActiveStudioTool(nextTool)
-								onNavigateStudioTool?.(nextTool)
-							}}
-							onSelectConceptId={(nextId) => setSelectedConceptId(nextId)}
-							onBackToLearn={() => selectTab("learn")}
-							onOpenTutorDrawer={() => {
-								setActiveAiRequest(null)
-								setIsByokDrawerOpen(true)
-							}}
-							onOpenTutorPage={() => selectTab("tutor")}
-							onAskAiAboutExercise={(request) => {
-								setActiveAiRequest(request)
-								setIsByokDrawerOpen(true)
-							}}
-						/>
-					</Suspense>
-				</div>
-				<AhademyByokDrawerOverlay
-					views={views}
-					isOpen={isByokDrawerOpen}
-					activeConcept={activeConcept}
-					activeAiRequest={activeAiRequest}
-					registry={registry}
-					onClose={() => {
-						setIsByokDrawerOpen(false)
-						setActiveAiRequest(null)
-					}}
-					activeStudioTool={activeStudioToolOverride ?? initialStudioTool}
-					onFocusStudioTool={(tool) => {
-						setActiveStudioTool(tool)
-						onNavigateStudioTool?.(tool)
-					}}
-					onOpenFullPageTutor={() => {
-						setIsByokDrawerOpen(false)
-						selectTab("tutor")
-					}}
-				/>
-			</div>
+			<ShellStandaloneRouteView
+				views={views}
+				registry={registry}
+				activeTab={nav.activeTab}
+				locale={locale}
+				theme={nav.theme}
+				resolvedDark={nav.resolvedDark}
+				defaultSidebarOpen={defaultSidebarOpen}
+				adminSection={nav.adminSection}
+				resolvedAdminGuardActor={resolvedAdminGuardActor}
+				isGuestUser={isGuestUser}
+				activeProfile={activeProfile}
+				seedPacks={seedPacks}
+				studentVisiblePacks={studentVisiblePacks}
+				activeConcept={activeConcept}
+				adminPreviewExam={adminPreviewExam}
+				publishedExam={publishedExam}
+				catalogEntries={catalogEntries}
+				communityState={communityState}
+				conceptCatalogResult={conceptCatalogResult}
+				draftAdminExamResult={draftAdminExamResult}
+				examCatalogResult={examCatalogResult}
+				communityStateResult={communityStateResult}
+				loginRedirectTarget={loginRedirectTarget}
+				initialStudioTool={initialStudioTool}
+				activeStudioToolOverride={activeStudioToolOverride}
+				isByokDrawerOpen={isByokDrawerOpen}
+				activeAiRequest={activeAiRequest}
+				onSetLocale={setLocale}
+				onSetTheme={nav.setTheme}
+				onSelectAdminSection={nav.selectAdminSection}
+				onOpenConceptLesson={nav.openConceptLesson}
+				onSelectTab={nav.selectTab}
+				onNavigateInternalPath={onNavigateInternalPath}
+				onNavigateStudioTool={onNavigateStudioTool}
+				onSetActiveStudioTool={nav.setActiveStudioTool}
+				onSetSelectedConceptId={nav.setSelectedConceptId}
+				onSetActiveAiRequest={setActiveAiRequest}
+				onSetIsByokDrawerOpen={setIsByokDrawerOpen}
+			/>
 		)
 	}
 
 	return (
-		<div
-			data-slot="app-shell"
-			data-theme={theme}
-			className={`flex min-h-dvh flex-col bg-background text-foreground ${resolvedDark ? "dark" : ""}`}
-		>
-			<a
-				href="#ahademy-main-content"
-				data-slot="skip-to-content-link"
-				className="sr-only px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:border-2 focus:border-primary-border focus:bg-primary focus:text-xs focus:font-semibold focus:text-primary-foreground"
-			>
-				{t.nav.skipToContent}
-			</a>
-			<header
-				data-slot="app-header"
-				className="sticky top-0 z-40 border-b border-border/80 bg-card/90 backdrop-blur-md"
-			>
-				<div
-					data-slot="app-container"
-					className={`${SHELL_CONTAINER_CLASS} flex h-14 min-w-0 items-center justify-between gap-2 sm:gap-3`}
-				>
-					<div className="flex shrink-0 items-center gap-2">
-						<UiDrawer.Root side="left">
-							<UiDrawer.Trigger
-								data-slot="mobile-nav-drawer-trigger"
-								aria-label={t.nav.menuOpenAria}
-								className="inline-flex size-9 items-center justify-center rounded border-2 border-border bg-secondary text-secondary-foreground transition-colors hover:border-primary-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-							>
-								<Menu className="size-4" aria-hidden="true" />
-							</UiDrawer.Trigger>
-							<UiDrawer.Content className="w-[min(20rem,88vw)]">
-								<UiDrawer.Header>
-									<div className="min-w-0">
-										<UiDrawer.Title>{t.nav.menuTitle}</UiDrawer.Title>
-										<UiDrawer.Description>
-											{t.nav.menuDescription}
-										</UiDrawer.Description>
-									</div>
-									<UiDrawer.Close className="inline-flex min-h-8 shrink-0 whitespace-nowrap items-center rounded border-2 border-border bg-secondary px-2.5 text-xs font-medium text-secondary-foreground hover:border-primary-border">
-										{t.nav.menuClose}
-									</UiDrawer.Close>
-								</UiDrawer.Header>
-								<nav
-									aria-label={t.nav.ariaLabel}
-									className="flex flex-1 flex-col gap-1 overflow-y-auto p-3"
-								>
-									{visibleNavTabs.map((tab) => {
-										const isCurrent = activeTab === tab
-										return (
-											<UiDrawer.Close
-												key={tab}
-												onClick={() => selectTab(tab)}
-												className={`flex min-h-10 w-full items-center justify-between rounded border-2 px-3 py-2 text-left text-sm font-medium transition-colors ${
-													isCurrent
-														? "border-primary-border bg-primary text-primary-foreground"
-														: "border-transparent text-foreground hover:border-border hover:bg-muted/60"
-												}`}
-											>
-												<span>{t.nav[tab]}</span>
-											</UiDrawer.Close>
-										)
-									})}
-								</nav>
-							</UiDrawer.Content>
-						</UiDrawer.Root>
-
-						<button
-							type="button"
-							onClick={() => selectTab("learn")}
-							className="flex items-center gap-2 font-serif text-xl font-bold tracking-tight text-foreground transition-opacity duration-150 ease-out hover:opacity-80"
-						>
-							<AhademyBrandMark size="md" />
-							<span>{t.brand.name}</span>
-						</button>
-					</div>
-
-					<div className="flex min-w-0 shrink-0 items-center gap-2">
-						<div className="hidden lg:flex">
-						<NavigationMenu aria-label={t.nav.ariaLabel}>
-							<NavigationMenuList className="flex-nowrap">
-								{visibleNavTabs.map((tab) => {
-									const isCurrent = activeTab === tab
-									if (tab === "learn") {
-										return (
-											<NavigationMenuItem key={tab}>
-												<NavigationMenuTrigger
-													data-active={isCurrent ? "" : undefined}
-													onClick={() => selectTab("learn")}
-												>
-													{t.nav.learn}
-												</NavigationMenuTrigger>
-												<NavigationMenuContent>
-													<div
-														data-slot="nav-lessons-grouped"
-														className="grid w-[min(28rem,calc(100vw-2rem))] gap-3 p-3 sm:grid-cols-2"
-													>
-														{SELECTABLE_STEM_SUBJECTS.map((subj) => {
-															const subjectPacks = studentVisiblePacks.filter((p) => p.subject === subj)
-															if (subjectPacks.length === 0) return null
-															const shown = subjectPacks.slice(0, 4)
-															const hasMore = subjectPacks.length > 4
-															return (
-																<div key={subj} className="space-y-1">
-																	<div className="flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-																		<SubjectIcon subject={subj} size="xs" />
-																		<span>{formatSubjectLabel(subj, locale)}</span>
-																	</div>
-																	<ul className="space-y-0.5">
-																		{shown.map((pack) => (
-																			<li key={pack.conceptId}>
-																				<NavigationMenuLink
-																					href={`/learn/${pack.conceptId}`}
-																					active={
-																						isCurrent &&
-																						pack.conceptId === activeConcept.conceptId
-																					}
-																					onClick={(event) => {
-																						event.preventDefault()
-																						openConceptLesson(pack.conceptId)
-																					}}
-																				>
-																					<div className="text-xs font-medium leading-snug text-foreground">
-																						{pack.title}
-																					</div>
-																				</NavigationMenuLink>
-																			</li>
-																		))}
-																	</ul>
-																	{hasMore ? (
-																		<button
-																			type="button"
-																			className="px-1 text-[11px] font-medium text-accent-ink hover:underline"
-																			onClick={() => selectTab("learn")}
-																		>
-																			{t.nav.moreLessons}
-																		</button>
-																	) : null}
-																</div>
-															)
-														}).filter(Boolean)}
-													</div>
-												</NavigationMenuContent>
-											</NavigationMenuItem>
-										)
-									}
-									return (
-										<NavigationMenuItem key={tab}>
-											<NavigationMenuLink
-												href={TAB_HREFS[tab]}
-												active={isCurrent}
-												className={navigationMenuTriggerStyle()}
-												onClick={(event) => {
-													event.preventDefault()
-													selectTab(tab)
-												}}
-											>
-												{t.nav[tab]}
-											</NavigationMenuLink>
-										</NavigationMenuItem>
-									)
-								})}
-							</NavigationMenuList>
-						</NavigationMenu>
-						</div>
-
-						{isGuestUser ? (
-							<Button
-								type="button"
-								size="xs"
-								data-slot="header-login-button"
-								onClick={() => selectTab("login")}
-							>
-								{locale === "en" ? "Sign In" : "Đăng nhập"}
-							</Button>
-						) : null}
-
-						<button
-							type="button"
-							data-slot="user-avatar-trigger"
-							aria-label={
-								isGuestUser
-									? locale === "en"
-										? "Account & Settings (Guest)"
-										: "Tài khoản & Cài đặt (Khách)"
-									: activeProfile.displayName
-							}
-							title={
-								isGuestUser
-									? locale === "en"
-										? "Account & Settings (Guest)"
-										: "Tài khoản & Cài đặt (Khách)"
-									: activeProfile.displayName
-							}
-							onClick={() => selectTab("settings")}
-							className={`flex shrink-0 items-center rounded-full p-0.5 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeTab === "settings" ? "ring-2 ring-ring" : ""}`}
-						>
-							{isGuestUser || headerGamification === null ? (
-								<Avatar className="size-8">
-									<Avatar.Fallback
-										data-slot="guest-avatar-fallback"
-										className="text-xs font-bold text-foreground"
-									>
-										<User
-											className="size-4 text-muted-foreground"
-											aria-hidden="true"
-										/>
-									</Avatar.Fallback>
-								</Avatar>
-							) : (
-								<DressedAvatar
-									displayName={activeProfile.displayName}
-									frameId={headerGamification.activeFrameId}
-									accessoryId={headerGamification.activeAccessoryId}
-									pinnedBadgeId={headerGamification.activePinnedBadgeId}
-									size="sm"
-								/>
-							)}
-						</button>
-					</div>
-				</div>
-			</header>
-
-			<main
-				id="ahademy-main-content"
-				data-slot={isHomeFeedView ? undefined : "app-container"}
-				className={
-					isHomeFeedView
-						? "w-full flex-1"
-						: `${SHELL_CONTAINER_CLASS} flex-1 space-y-8 py-6 sm:py-8`
-				}
-			>
-				<div
-					key={
-						activeTab === "learn" && selectedConceptId !== undefined
-							? `learn-${selectedConceptId}`
-							: activeTab
-					}
-					data-slot="route-transition-stage"
-					data-route-tab={activeTab}
-					className="w-full"
-				>
-					{adminDeniedReason !== undefined ? (
-						<div
-							role="alert"
-							data-slot="admin-denied-redirect-banner"
-							className={`${SHELL_CONTAINER_CLASS} pt-4`}
-						>
-							<div className="rounded border border-destructive-border/60 bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive">
-								{(() => {
-									const guardDecision = evaluateAdminRouteGuard(
-										adminDeniedReason === "unauthenticated"
-											? undefined
-											: adminDeniedReason === "banned"
-												? { role: "admin", banned: true }
-												: { role: "student" },
-										locale
-									)
-									return guardDecision.allowed ? null : guardDecision.message
-								})()}
-							</div>
-						</div>
-					) : null}
-					{(activeTab === "learn" || activeTab === "onboarding") &&
-						isHomeFeedView && (
-						<div>
-							<LearnHeroAndSearch
-								locale={locale}
-								containerClassName={SHELL_CONTAINER_CLASS}
-								allPacks={studentVisiblePacks}
-								criteria={searchCriteria}
-								activeFilterCount={countActiveConceptSearchFilters(
-									searchCriteria
-								)}
-								profile={activeProfile}
-								isUsingPreferences={isUsingPreferences}
-								countdown={personalizedHomeFeed.countdown}
-								initialAdvancedSearchOpen={initialAdvancedSearchOpen}
-								onUpdateCriteria={(nextCriteria, fromPreferences = false) => {
-									setHomeSearchState((prev) => ({
-										...prev,
-										criteria: nextCriteria,
-										isUsingPreferences: fromPreferences
-									}))
-									setSelectedConceptId(undefined)
-								}}
-								onSaveDefaultPreferences={(patch) => {
-									const nextLoop = saveLearningPreferencesInAtoms(
-										registry,
-										patch
-									)
-									if (!isGuestUser && patch.gradeOrTrack !== undefined) {
-										void syncOnboardingProfileToAuthServer({
-											gradeOrTrack: patch.gradeOrTrack
-										})
-									}
-									setHomeSearchState((prev) => ({
-										...prev,
-										isUsingPreferences: true,
-										syncedProfile: nextLoop.profile ?? prev.syncedProfile
-									}))
-								}}
-								onSaveCustomExam={(customExam) => {
-									updateUserCustomExamCountdownInAtoms(registry, customExam)
-								}}
-							/>
-
-							<div
-								data-slot="app-container"
-								className={`${SHELL_CONTAINER_CLASS} py-10 sm:py-12`}
-							>
-								<HomePersonalizedFeed
-									locale={locale}
-									feed={personalizedHomeFeed}
-									profile={activeProfile}
-									criteria={searchCriteria}
-									filteredPacks={filteredLearnPacks}
-									matchTier={searchResult.matchTier}
-									hasExplicitSearch={
-										searchCriteria.query.trim().length > 0 ||
-										(!isUsingPreferences &&
-											countActiveConceptSearchFilters(searchCriteria) > 0)
-									}
-									hasActiveFilters={
-										countActiveConceptSearchFilters(searchCriteria) > 0
-									}
-									isUsingPreferences={isUsingPreferences}
-									isAdminActor={isAdminActor}
-									onResetSearch={() => {
-										setHomeSearchState((prev) => ({
-											...prev,
-											criteria: DEFAULT_CONCEPT_SEARCH_CRITERIA,
-											isUsingPreferences: false
-										}))
-									}}
-									onApplyProfilePreferences={() => {
-										const profileCriteria =
-											deriveConceptSearchCriteriaFromProfile(activeProfile)
-										setHomeSearchState((prev) => ({
-											...prev,
-											criteria: profileCriteria,
-											isUsingPreferences: true
-										}))
-									}}
-									onOpenConcept={(conceptId) => {
-										openConceptLesson(conceptId)
-									}}
-									onOpenApplicationArticle={(conceptId) => {
-										if (onNavigateArticle !== undefined) {
-											onNavigateArticle(conceptId)
-										} else {
-											setStandaloneArticleId(conceptId)
-											setActiveTabState("applications")
-										}
-									}}
-									onOpenApplications={() => selectTab("applications")}
-									onOpenProgress={() => selectTab("progress")}
-									onOpenFlashcards={(targetConceptId) => {
-										openStudioFlashcards(targetConceptId)
-									}}
-									onOpenSchedule={() => selectTab("schedule")}
-									onOpenCommunity={() => selectTab("community")}
-									onOpenSettingsPreferences={() => selectTab("settings")}
-									onOpenAdminLessonBuilder={() => openAdminSection("lessons")}
-								/>
-							</div>
-						</div>
-					)}
-
-					{activeTab === "learn" && !isHomeFeedView && (
-						<div id="ahademy-lesson-reader" className="space-y-4">
-							<div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
-								<button
-									type="button"
-									data-slot="lesson-back-to-home-btn"
-									onClick={() => {
-										setSelectedConceptId(undefined)
-										selectTab("learn")
-									}}
-									className="text-xs font-semibold text-accent-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-								>
-									{t.homeFeed.lessonBackToHome}
-								</button>
-								{isAdminActor ? (
-									<Button
-										type="button"
-										size="xs"
-										variant="secondary"
-										data-slot="open-admin-lesson-builder-btn"
-										onClick={() => openAdminSection("lessons")}
-									>
-										{t.learnHero.adminTopicsButton}
-									</Button>
-								) : null}
-							</div>
-
-							<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
-								<ConceptReader
-									resetKey={`${activeConcept.conceptId}:${locale}:v${activeConcept.version}`}
-									pack={activeConcept}
-									relatedExams={[
-										...(publishedExam !== null ? [publishedExam] : []),
-										...SEED_THPT_MOCK_EXAMS
-									].filter(
-										(exam, idx, list) =>
-											list.findIndex((item) => item.examId === exam.examId) ===
-											idx
-									)}
-									onOpenApplications={() => selectTab("applications")}
-									onOpenExamForQuestion={(chosenExam) => {
-										selectActiveExamInAtoms(registry, chosenExam)
-										selectTab("exam")
-									}}
-									onOpenCommunityForConcept={() => {
-										selectTab("community")
-									}}
-									onAskAiAboutExercise={(request) => {
-										setActiveAiRequest(request)
-										setIsByokDrawerOpen(true)
-									}}
-									onContributeLessonMethod={(contribution) =>
-										createCommunityThreadInAtoms(registry, {
-											category: "concept_question",
-											conceptId: ConceptId.makeUnsafe(contribution.conceptId),
-											title: `[Đóng góp Bài học • ${contribution.conceptId}] ${contribution.problemTypeTitle} — ${contribution.methodLabel}`,
-											bodyMarkdown: `**Khi nào nên dùng:** ${contribution.whenToUse}\n\n${contribution.solutionStepsMarkdown}`
-										})
-									}
-								/>
-							</Suspense>
-						</div>
-					)}
-
-					{activeTab === "applications" && (
-						<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
-							<RealWorldApplicationsView
-								packs={studentVisiblePacks}
-								locale={locale}
-								isAdmin={isAdminActor}
-								initialSelectedConceptId={
-									onNavigateArticle !== undefined
-										? initialSelectedConceptId
-										: standaloneArticleId
-								}
-								onNavigateArticle={
-									onNavigateArticle ??
-									((nextArticleId) => setStandaloneArticleId(nextArticleId))
-								}
-								onSaveConceptPack={(nextPack) => {
-									upsertConceptPackInAtoms(registry, nextPack)
-								}}
-								onOpenConceptLesson={(conceptIndex, conceptId) => {
-									if (conceptId !== undefined) {
-										openConceptLesson(conceptId)
-										return
-									}
-									const chosen = studentVisiblePacks[conceptIndex]
-									if (chosen !== undefined) {
-										openConceptLesson(chosen.conceptId)
-									} else {
-										selectTab("learn")
-									}
-								}}
-							/>
-						</Suspense>
-					)}
-
-					{activeTab === "exam" && (
-						<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
-							<ExamSimulator
-								exam={publishedExam}
-								starterExams={SEED_THPT_MOCK_EXAMS}
-								isLoading={isAsyncResultLoading(publishedExamResult)}
-								isGuest={isGuestUser}
-								onSelectStarterExam={(chosenExam) => {
-									selectActiveExamInAtoms(registry, chosenExam)
-								}}
-								onOpenAdmin={
-									isAdminActor ? () => selectTab("admin") : undefined
-								}
-								onRequireLogin={() => {
-									if (onNavigateInternalPath !== undefined) {
-										onNavigateInternalPath("/login?redirect=%2Fexam")
-										return
-									}
-									selectTab("login")
-								}}
-								onAskAiAboutQuestion={(request) => {
-									setActiveAiRequest(request)
-									setIsByokDrawerOpen(true)
-								}}
-							/>
-						</Suspense>
-					)}
-
-					{activeTab === "progress" && (
-						<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
-							<StudentProgressDashboard
-								key={studentProgress.summary.userId}
-								summary={studentProgress.summary}
-								mastery={studentProgress.mastery}
-								leaderboard={studentProgress.leaderboard}
-								mistakeQueue={studentProgress.mistakeQueue}
-								spacedReviews={studentProgress.spacedReviews}
-								conceptCatalog={studentVisiblePacks}
-								profile={studentProgress.profile}
-								xpCounters={studentProgress.xpCounters}
-								isLoading={isAsyncResultLoading(studentProgressResult)}
-								onOpenConceptRepair={(conceptId) => {
-									openConceptLesson(conceptId)
-								}}
-								onOpenSpacedReviewStudio={(conceptId) => {
-									openStudioFlashcards(conceptId)
-								}}
-								onMarkMistakeRepaired={(mistakeId) => {
-									markMistakeRepairedInAtoms(registry, mistakeId)
-								}}
-								onReopenMistake={(mistakeId) => {
-									reopenMistakeInAtoms(registry, mistakeId)
-								}}
-								onUpdateAvatarDressing={(patch) => {
-									updateAvatarDressingInAtoms(registry, patch)
-								}}
-								onExploreLessons={() => {
-									setSelectedConceptId(undefined)
-									selectTab("learn")
-								}}
-								onOpenExam={() => selectTab("exam")}
-							/>
-						</Suspense>
-					)}
-
-					{activeTab === "community" && (
-						<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
-							<CommunityForum
-								threads={visibleCommunityThreads}
-								communityAnalogies={visibleCommunityAnalogies}
-								topExplainers={communityState.topExplainers}
-								currentUserProfile={studentProgress.profile}
-								currentUserLevel={(() => {
-									const baseInput: MutableGamificationStateInput = {
-										summary: studentProgress.summary,
-										mastery: studentProgress.mastery,
-										leaderboard: studentProgress.leaderboard,
-										mistakeQueue: studentProgress.mistakeQueue ?? []
-									}
-									if (studentProgress.profile !== undefined) {
-										baseInput.profile = studentProgress.profile
-									}
-									if (studentProgress.xpCounters !== undefined) {
-										baseInput.xpCounters = studentProgress.xpCounters
-									}
-									return computeStudentGamificationState(baseInput, locale)
-										.level
-								})()}
-								endorsedReplyIds={communityState.endorsedReplyIds}
-								isLoading={isAsyncResultLoading(communityStateResult)}
-								isGuest={isGuestUser}
-								onRequireLogin={() => {
-									if (onNavigateInternalPath !== undefined) {
-										onNavigateInternalPath("/login?redirect=%2Fcommunity")
-										return
-									}
-									selectTab("login")
-								}}
-								onCreateThread={(input) =>
-									createCommunityThreadInAtoms(registry, input)
-								}
-								onReplyToThread={(input) =>
-									replyToCommunityThreadInAtoms(registry, input)
-								}
-								onCastHelpfulVote={(targetType, targetId) =>
-									castCommunityHelpfulVoteInAtoms(
-										registry,
-										targetType,
-										targetId
-									)
-								}
-								onEndorseReplyAsTeacher={(replyId) =>
-									endorseCommunityReplyAsTeacherInAtoms(registry, replyId)
-								}
-							/>
-						</Suspense>
-					)}
-
-					{activeTab === "settings" && (
-						<Suspense fallback={ROUTE_SUSPENSE_FALLBACK}>
-							<UserSettingsScreen
-								key={activeProfile.userId}
-								locale={locale}
-								theme={theme}
-								profile={activeProfile}
-								xpCounters={studentProgress.xpCounters}
-								availableCatalogPacks={studentVisiblePacks}
-								onSaveAcademicProfile={(patch) => {
-									updateUserAcademicProfileInAtoms(registry, patch)
-									if (!isGuestUser) {
-										const syncPayload: MutableAuthProfileSyncPayload = {
-											name: patch.displayName,
-											gradeOrTrack: patch.gradeOrTrack,
-											schoolName: patch.schoolName,
-											onboardingCompleted: true
-										}
-										if (patch.targetSchoolName !== undefined) {
-											syncPayload.targetSchoolName =
-												patch.targetSchoolName ?? ""
-										}
-										void syncOnboardingProfileToAuthServer(syncPayload)
-									}
-								}}
-								onSaveLearningPreferences={(patch) => {
-									saveLearningPreferencesInAtoms(registry, patch)
-									if (!isGuestUser && patch.gradeOrTrack !== undefined) {
-										void syncOnboardingProfileToAuthServer({
-											gradeOrTrack: patch.gradeOrTrack
-										})
-									}
-								}}
-								onSaveBirthDate={(birthDate) =>
-									updateUserBirthDateInAtoms(registry, birthDate)
-								}
-								onSubmitTeacherVerification={(input) =>
-									requestTeacherVerificationInAtoms(registry, input)
-								}
-								onOpenLogin={() => selectTab("login")}
-								onOpenOnboarding={() => selectTab("onboarding")}
-								onSignOut={() => {
-									void signOutSessionWithServer(registry)
-								}}
-								onSelectLocale={setLocale}
-								onSelectTheme={setTheme}
-								onOpenByokDrawer={() => {
-									setActiveAiRequest(null)
-									setByokDrawerMode("settings")
-								}}
-							/>
-						</Suspense>
-					)}
-				</div>
-			</main>
-
-			<AhademyFooter
-				activeTab={activeTab}
-				theme={theme}
-				showAdminNav={isAdminActor}
-				onSelectTab={selectTab}
-				onSelectTheme={setTheme}
-			/>
-
-			{isOnboardingDialogOpen ? (
-				<Suspense fallback={null}>
-					<OnboardingStepperDialog
-						open={isOnboardingDialogOpen}
-						locale={locale}
-						profile={activeProfile}
-						onCompleteStudentOnboarding={(input) => {
-							completeUserOnboardingInAtoms(registry, {
-								role: "student",
-								...input
-							})
-							void syncOnboardingProfileToAuthServer({
-								name: input.displayName,
-								gradeOrTrack: input.gradeOrTrack,
-								schoolName: input.schoolName,
-								targetSchoolName: input.targetSchoolName,
-								onboardingCompleted: true
-							})
-							navigateAfterPostAuthRedirect(
-								loginRedirectTarget,
-								selectTab,
-								onNavigateInternalPath
-							)
-						}}
-						onCompleteTeacherOnboarding={(input) => {
-							completeUserOnboardingInAtoms(registry, {
-								role: "teacher",
-								...input
-							})
-							void syncOnboardingProfileToAuthServer({
-								name: input.displayName,
-								schoolName: input.schoolName,
-								onboardingCompleted: true
-							})
-							navigateAfterPostAuthRedirect(
-								loginRedirectTarget,
-								selectTab,
-								onNavigateInternalPath
-							)
-						}}
-						onSkipOnboarding={() => {
-							dismissUserOnboardingInAtoms(registry)
-							if (!isGuestUser) {
-								void syncOnboardingProfileToAuthServer({
-									onboardingCompleted: true
-								})
-							}
-							if (activeTab === "onboarding") {
-								navigateAfterPostAuthRedirect(
-									loginRedirectTarget,
-									selectTab,
-									onNavigateInternalPath
-								)
-							}
-						}}
-					/>
-				</Suspense>
-			) : null}
-
-			<AhademyByokDrawerOverlay
-				views={views}
-				isOpen={isByokDrawerOpen}
-				defaultProviderSettingsOpen={byokDrawerMode === "settings"}
-				activeConcept={activeConcept}
-				activeAiRequest={activeAiRequest}
-				registry={registry}
-				onClose={() => {
-					setIsByokDrawerOpen(false)
-					setActiveAiRequest(null)
-				}}
-				activeStudioTool={activeStudioToolOverride ?? initialStudioTool}
-				onFocusStudioTool={(tool) => {
-					setActiveStudioTool(tool)
-					setIsByokDrawerOpen(false)
-					if (onNavigateStudioTool !== undefined) {
-						setActiveTabState("studio")
-						onNavigateStudioTool(tool)
-						return
-					}
-					selectTab("studio")
-				}}
-				onOpenStudioPage={() => {
-					setIsByokDrawerOpen(false)
-					selectTab("studio")
-				}}
-				onOpenFullPageTutor={() => {
-					setIsByokDrawerOpen(false)
-					selectTab("tutor")
-				}}
-			/>
-		</div>
+		<ShellFullChromeLayout
+			views={views}
+			registry={registry}
+			activeTab={nav.activeTab}
+			locale={locale}
+			theme={nav.theme}
+			resolvedDark={nav.resolvedDark}
+			visibleNavTabs={visibleNavTabs}
+			studentVisiblePacks={studentVisiblePacks}
+			activeConcept={activeConcept}
+			isGuestUser={isGuestUser}
+			isAdminActor={isAdminActor}
+			activeProfile={activeProfile}
+			headerGamification={headerGamification}
+			isHomeFeedView={isHomeFeedView}
+			selectedConceptId={nav.selectedConceptId}
+			adminDeniedReason={adminDeniedReason}
+			searchCriteria={searchCriteria}
+			searchResult={searchResult}
+			isUsingPreferences={isUsingPreferences}
+			personalizedHomeFeed={personalizedHomeFeed}
+			initialAdvancedSearchOpen={initialAdvancedSearchOpen}
+			publishedExam={publishedExam}
+			publishedExamResult={publishedExamResult}
+			studentProgress={studentProgress}
+			studentProgressResult={studentProgressResult}
+			communityState={communityState}
+			communityStateResult={communityStateResult}
+			visibleCommunityThreads={visibleCommunityThreads}
+			visibleCommunityAnalogies={visibleCommunityAnalogies}
+			initialSelectedConceptId={initialSelectedConceptId}
+			standaloneArticleId={nav.standaloneArticleId}
+			isOnboardingDialogOpen={isOnboardingDialogOpen}
+			loginRedirectTarget={loginRedirectTarget}
+			isByokDrawerOpen={isByokDrawerOpen}
+			byokDrawerMode={byokDrawerMode}
+			activeAiRequest={activeAiRequest}
+			activeStudioToolOverride={activeStudioToolOverride}
+			initialStudioTool={initialStudioTool}
+			onSetHomeSearchState={setHomeSearchState}
+			onSetSelectedConceptId={nav.setSelectedConceptId}
+			onOpenConceptLesson={nav.openConceptLesson}
+			onNavigateArticle={onNavigateArticle}
+			onSetStandaloneArticleId={nav.setStandaloneArticleId}
+			onSetActiveTabState={nav.setActiveTabState}
+			onSelectTab={nav.selectTab}
+			onNavigateInternalPath={onNavigateInternalPath}
+			onOpenStudioFlashcards={nav.openStudioFlashcards}
+			onOpenAdminSection={nav.openAdminSection}
+			onSetLocale={setLocale}
+			onSetTheme={nav.setTheme}
+			onSetActiveAiRequest={setActiveAiRequest}
+			onSetByokDrawerMode={setByokDrawerMode}
+			onSetIsByokDrawerOpen={setIsByokDrawerOpen}
+			onSetActiveStudioTool={nav.setActiveStudioTool}
+			onNavigateStudioTool={onNavigateStudioTool}
+		/>
 	)
+}
+
+interface ShellStandaloneRouteViewProps {
+	readonly views: AhademyShellViews
+	readonly registry: AtomRegistry.AtomRegistry
+	readonly activeTab: AhademyNavTab
+	readonly locale: AhademyLocale
+	readonly theme: AhademyTheme
+	readonly resolvedDark: boolean
+	readonly defaultSidebarOpen: boolean
+	readonly adminSection: AdminWorkspaceSection
+	readonly resolvedAdminGuardActor: AdminGuardActor | undefined
+	readonly isGuestUser: boolean
+	readonly activeProfile: ReturnType<typeof createDefaultUserAcademicProfile>
+	readonly seedPacks: ReadonlyArray<ConceptPack>
+	readonly studentVisiblePacks: ReadonlyArray<ConceptPack>
+	readonly activeConcept: ConceptPack
+	readonly adminPreviewExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly publishedExam: Parameters<typeof selectActiveExamInAtoms>[1] | null
+	readonly catalogEntries: NonNullable<
+		ComponentProps<typeof AdminExamBuilderComponent>["catalogEntries"]
+	>
+	readonly communityState: typeof EMPTY_COMMUNITY_VIEW_DATA
+	readonly conceptCatalogResult: ReturnType<typeof useConceptCatalogResult>
+	readonly draftAdminExamResult: ReturnType<typeof useDraftAdminExamResult>
+	readonly examCatalogResult: ReturnType<typeof useExamCatalogResult>
+	readonly communityStateResult: ReturnType<typeof useCommunityStateResult>
+	readonly loginRedirectTarget: InternalRedirectPath | undefined
+	readonly initialStudioTool: StudyStudioTab
+	readonly activeStudioToolOverride: StudyStudioTab | null
+	readonly isByokDrawerOpen: boolean
+	readonly activeAiRequest: QuestionAiCoachingRequest | null
+	readonly onSetLocale: (next: AhademyLocale) => void
+	readonly onSetTheme: (next: AhademyTheme) => void
+	readonly onSelectAdminSection: (section: AdminWorkspaceSection) => void
+	readonly onOpenConceptLesson: (conceptId: string) => void
+	readonly onSelectTab: (tab: AhademyNavTab) => void
+	readonly onNavigateInternalPath?: ((path: string) => void) | undefined
+	readonly onNavigateStudioTool?: ((tool: StudyStudioTab) => void) | undefined
+	readonly onSetActiveStudioTool: (tool: StudyStudioTab) => void
+	readonly onSetSelectedConceptId: (conceptId: string | undefined) => void
+	readonly onSetActiveAiRequest: (req: QuestionAiCoachingRequest | null) => void
+	readonly onSetIsByokDrawerOpen: (open: boolean) => void
+}
+
+function ShellStandaloneRouteView(props: ShellStandaloneRouteViewProps) {
+	const { t } = useI18n()
+	const {
+		views,
+		registry,
+		activeTab,
+		locale,
+		theme,
+		resolvedDark,
+		defaultSidebarOpen,
+		adminSection,
+		resolvedAdminGuardActor,
+		isGuestUser,
+		activeProfile,
+		seedPacks,
+		studentVisiblePacks,
+		activeConcept,
+		adminPreviewExam,
+		publishedExam,
+		catalogEntries,
+		communityState,
+		conceptCatalogResult,
+		draftAdminExamResult,
+		examCatalogResult,
+		communityStateResult,
+		loginRedirectTarget,
+		initialStudioTool,
+		activeStudioToolOverride,
+		isByokDrawerOpen,
+		activeAiRequest,
+		onSetLocale,
+		onSetTheme,
+		onSelectAdminSection,
+		onOpenConceptLesson,
+		onSelectTab,
+		onNavigateInternalPath,
+		onNavigateStudioTool,
+		onSetActiveStudioTool,
+		onSetSelectedConceptId,
+		onSetActiveAiRequest,
+		onSetIsByokDrawerOpen
+	} = props
+
+	switch (activeTab) {
+		case "admin":
+			return (
+				<ShellAdminLayoutView
+					views={views}
+					registry={registry}
+					locale={locale}
+					theme={theme}
+					resolvedDark={resolvedDark}
+					defaultSidebarOpen={defaultSidebarOpen}
+					adminSection={adminSection}
+					resolvedAdminGuardActor={resolvedAdminGuardActor}
+					isGuestUser={isGuestUser}
+					activeProfileRole={activeProfile.accountRole}
+					seedPacks={seedPacks}
+					adminPreviewExam={adminPreviewExam}
+					publishedExam={publishedExam}
+					catalogEntries={catalogEntries}
+					communityState={communityState}
+					conceptCatalogResult={conceptCatalogResult}
+					draftAdminExamResult={draftAdminExamResult}
+					examCatalogResult={examCatalogResult}
+					communityStateResult={communityStateResult}
+					onSetLocale={onSetLocale}
+					onSetTheme={onSetTheme}
+					onSelectAdminSection={onSelectAdminSection}
+					onOpenConceptLesson={onOpenConceptLesson}
+					onSelectTab={onSelectTab}
+				/>
+			)
+		case "login":
+			return (
+				<ShellLoginFullscreenView
+					views={views}
+					registry={registry}
+					locale={locale}
+					theme={theme}
+					resolvedDark={resolvedDark}
+					loginRedirectTarget={loginRedirectTarget}
+					onSelectTheme={onSetTheme}
+					onSelectTab={onSelectTab}
+					onNavigateInternalPath={onNavigateInternalPath}
+				/>
+			)
+		case "schedule":
+			return (
+				<ShellFullscreenStage
+					layout="schedule-fullscreen"
+					routeTab="schedule"
+					heightClass="h-[100dvh]"
+					theme={theme}
+					resolvedDark={resolvedDark}
+				>
+					<views.StudentScheduleWorkspace
+						signedInUserId={isGuestUser ? null : activeProfile.userId}
+						userBirthDate={activeProfile.birthDate}
+						userDisplayName={isGuestUser ? undefined : activeProfile.displayName}
+						onUpdateBirthDate={(birthDate) =>
+							updateUserBirthDateInAtoms(registry, birthDate)
+						}
+						onBackToLearn={() => onSelectTab("learn")}
+					/>
+				</ShellFullscreenStage>
+			)
+		case "tutor":
+			return (
+				<ShellFullscreenStage
+					layout="tutor-fullscreen"
+					routeTab="tutor"
+					heightClass="h-screen"
+					theme={theme}
+					resolvedDark={resolvedDark}
+				>
+					<views.ByokHomeworkSolverDrawer
+						key={
+							activeAiRequest
+								? `${activeAiRequest.question.questionId}:${activeAiRequest.coachingStyle}`
+								: "tutor-page"
+						}
+						mode="page"
+						conceptId={activeConcept.conceptId}
+						conceptPack={activeConcept}
+						availableConceptPacks={studentVisiblePacks}
+						onSelectConceptId={(nextId) => onSetSelectedConceptId(nextId)}
+						onBackToLearn={() => onSelectTab("learn")}
+						onShareAnalogy={(analogy) => {
+							submitCommunityAnalogyInAtoms(registry, {
+								conceptId: activeConcept.conceptId,
+								title: analogy.title,
+								bodyMarkdown: analogy.bodyMarkdown
+							})
+						}}
+						{...buildByokCoachingProps(activeAiRequest, t.byok)}
+					/>
+				</ShellFullscreenStage>
+			)
+		case "studio":
+			return (
+				<ShellStudioFullscreenView
+					views={views}
+					registry={registry}
+					theme={theme}
+					resolvedDark={resolvedDark}
+					activeConcept={activeConcept}
+					studentVisiblePacks={studentVisiblePacks}
+					activeProfileUserId={activeProfile.userId}
+					initialStudioTool={initialStudioTool}
+					activeStudioToolOverride={activeStudioToolOverride}
+					isByokDrawerOpen={isByokDrawerOpen}
+					activeAiRequest={activeAiRequest}
+					onNavigateStudioTool={onNavigateStudioTool}
+					onSetActiveStudioTool={onSetActiveStudioTool}
+					onSetSelectedConceptId={onSetSelectedConceptId}
+					onSelectTab={onSelectTab}
+					onSetActiveAiRequest={onSetActiveAiRequest}
+					onSetIsByokDrawerOpen={onSetIsByokDrawerOpen}
+				/>
+			)
+		default:
+			return null
+	}
 }
 
 export function AhademyAppShellCore({
