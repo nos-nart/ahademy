@@ -78,6 +78,10 @@ export const makeProgressStoreService = (state: ExamProgressMemoryState) =>
 			examId
 		) {
 			return yield* Effect.sync(() => {
+				const exam = state.examsById.get(examId)
+				if (exam?.hasOfficialAnswerKey === false) {
+					return []
+				}
 				const bestByUser = new Map<
 					UserId,
 					{ readonly bestScore: number; readonly durationSecondsUsed: number }

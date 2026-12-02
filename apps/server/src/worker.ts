@@ -459,6 +459,19 @@ const handleDevMagicLinkPreviewRequest = async (
 	)
 }
 
+const isSafeRelativeRedirectLocation = (value: string): boolean => {
+	if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
+		return false
+	}
+	for (let index = 0; index < value.length; index += 1) {
+		const code = value.charCodeAt(index)
+		if (code <= 31 || code === 127) {
+			return false
+		}
+	}
+	return true
+}
+
 export const rewriteAuthRedirectResponseForOrigins = (
 	response: Response,
 	betterAuthOrigin: string,
@@ -472,7 +485,7 @@ export const rewriteAuthRedirectResponseForOrigins = (
 		return response
 	}
 	let relativeTarget: string | undefined
-	if (location.startsWith("/") && !location.startsWith("//")) {
+	if (isSafeRelativeRedirectLocation(location)) {
 		relativeTarget = location
 	} else {
 		const parsedLocationOpt = Effect.runSync(
@@ -483,7 +496,10 @@ export const rewriteAuthRedirectResponseForOrigins = (
 			parsedLocationOpt.value.origin === betterAuthOrigin
 		) {
 			const parsed = parsedLocationOpt.value
-			relativeTarget = `${parsed.pathname}${parsed.search}${parsed.hash}` || "/"
+			const candidateRelativeTarget = `${parsed.pathname}${parsed.search}${parsed.hash}` || "/"
+			if (isSafeRelativeRedirectLocation(candidateRelativeTarget)) {
+				relativeTarget = candidateRelativeTarget
+			}
 		}
 	}
 	if (

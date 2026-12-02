@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { vi } from "vite-plus/test"
 import { UserId } from "@ahademy/domain"
 import { Effect, Layer, Option } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -7,7 +8,8 @@ import { makeInMemoryCommunityStoreLayer } from "../src/domains/community/in-mem
 import workerDefault, {
 	createAhademyEdgeFetchEffect,
 	makeAhademyWorkerHandler,
-	resolveWorkerOptionsFromEnv
+	resolveWorkerOptionsFromEnv,
+	rewriteAuthRedirectResponseForOrigins
 } from "../src/worker"
 
 describe("Cloudflare Worker HTTP entrypoint", () => {
@@ -435,4 +437,70 @@ describe("Cloudflare Worker HTTP entrypoint", () => {
 				})
 			)
 	)
+
+	it("does not rewrite backslash, protocol-relative, or control-character auth redirect paths onto webOrigin", () => {
+		const betterAuthOrigin = "https://api.ahademy.vn"
+		const webOrigin = "https://app.ahademy.vn"
+
+		for (const unsafeLocation of [
+			"/\\evil.example",
+			"/dashboard\\evil",
+			"/dashboard\tfoo",
+			"/dashboard\x1ffoo",
+			"/dashboard\x7ffoo",
+			"https://api.ahademy.vn//evil.example"
+		]) {
+			const response = new Response(null, {
+				status: 302,
+				headers: { location: unsafeLocation }
+			})
+			const rewritten = rewriteAuthRedirectResponseForOrigins(
+				response,
+				betterAuthOrigin,
+				webOrigin
+			)
+			expect(rewritten).toBe(response)
+			expect(rewritten.headers.get("location")).toBe(unsafeLocation)
+		}
+
+		for (const headerRejectedControlLocation of ["/dashboard\x00", "/dashboard\r\nfoo"]) {
+			const response = new Response(null, { status: 302 })
+			vi.spyOn(response.headers, "get").mockImplementation((name) =>
+				name.toLowerCase() === "location" ? headerRejectedControlLocation : null
+			)
+			const rewritten = rewriteAuthRedirectResponseForOrigins(
+				response,
+				betterAuthOrigin,
+				webOrigin
+			)
+			expect(rewritten).toBe(response)
+			expect(rewritten.headers.get("location")).toBe(headerRejectedControlLocation)
+		}
+
+		const safeRelative = new Response(null, {
+			status: 302,
+			headers: { location: "/dashboard?tab=stats#top" }
+		})
+		const rewrittenRelative = rewriteAuthRedirectResponseForOrigins(
+			safeRelative,
+			betterAuthOrigin,
+			webOrigin
+		)
+		expect(rewrittenRelative.headers.get("location")).toBe(
+			"https://app.ahademy.vn/dashboard?tab=stats#top"
+		)
+
+		const safeAbsolute = new Response(null, {
+			status: 302,
+			headers: { location: "https://api.ahademy.vn/dashboard?tab=stats#top" }
+		})
+		const rewrittenAbsolute = rewriteAuthRedirectResponseForOrigins(
+			safeAbsolute,
+			betterAuthOrigin,
+			webOrigin
+		)
+		expect(rewrittenAbsolute.headers.get("location")).toBe(
+			"https://app.ahademy.vn/dashboard?tab=stats#top"
+		)
+	})
 })

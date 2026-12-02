@@ -651,4 +651,98 @@ describe("ExamStore and ProgressStore", () => {
 				}).pipe(Effect.provide(layer))
 			})
 	)
+
+	it.effect(
+		"returns empty leaderboard for exams with hasOfficialAnswerKey: false while ranking hasOfficialAnswerKey: true exams",
+		() => {
+			const keyedExam: MockExam = {
+				...seedExam,
+				examId: ExamId.makeUnsafe("exam-chem-keyed-leaderboard"),
+				hasOfficialAnswerKey: true
+			}
+			const unkeyedExam: MockExam = {
+				...seedExam,
+				examId: ExamId.makeUnsafe("exam-chem-unkeyed-leaderboard"),
+				hasOfficialAnswerKey: false
+			}
+			const secondStudentId = UserId.makeUnsafe("student-2")
+			return Effect.gen(function* () {
+				const examStore = yield* ExamStore
+				const progressStore = yield* ProgressStore
+
+				const keyedStart1 = yield* examStore.startExamAttempt({
+					userId: studentId,
+					examId: keyedExam.examId,
+					startedAtEpochMs: 1_000_000
+				})
+				yield* examStore.submitExamAttempt({
+					attemptId: keyedStart1.attempt.attemptId,
+					submittedAtEpochMs: 1_060_000,
+					userId: studentId,
+					answers: [
+						{
+							_tag: "MultipleChoiceAnswer",
+							questionId: QuestionId.makeUnsafe("q-1"),
+							selectedOptionIndex: 0
+						}
+					]
+				})
+
+				const keyedStart2 = yield* examStore.startExamAttempt({
+					userId: secondStudentId,
+					examId: keyedExam.examId,
+					startedAtEpochMs: 1_000_000
+				})
+				yield* examStore.submitExamAttempt({
+					attemptId: keyedStart2.attempt.attemptId,
+					submittedAtEpochMs: 1_030_000,
+					userId: secondStudentId,
+					answers: [
+						{
+							_tag: "MultipleChoiceAnswer",
+							questionId: QuestionId.makeUnsafe("q-1"),
+							selectedOptionIndex: 0
+						},
+						{
+							_tag: "ShortResponseAnswer",
+							questionId: QuestionId.makeUnsafe("q-2"),
+							rawText: "0.2"
+						}
+					]
+				})
+
+				const unkeyedStart1 = yield* examStore.startExamAttempt({
+					userId: studentId,
+					examId: unkeyedExam.examId,
+					startedAtEpochMs: 2_000_000
+				})
+				yield* examStore.submitExamAttempt({
+					attemptId: unkeyedStart1.attempt.attemptId,
+					submittedAtEpochMs: 2_030_000,
+					userId: studentId,
+					answers: [
+						{
+							_tag: "MultipleChoiceAnswer",
+							questionId: QuestionId.makeUnsafe("q-1"),
+							selectedOptionIndex: 0
+						}
+					]
+				})
+
+				const unkeyedLeaderboard = yield* progressStore.getLeaderboard(unkeyedExam.examId)
+				expect(unkeyedLeaderboard).toEqual([])
+
+				const keyedLeaderboard = yield* progressStore.getLeaderboard(keyedExam.examId)
+				expect(keyedLeaderboard).toHaveLength(2)
+				expect(keyedLeaderboard[0]?.userId).toBe(secondStudentId)
+				expect(keyedLeaderboard[0]?.rank).toBe(1)
+				expect(keyedLeaderboard[1]?.userId).toBe(studentId)
+				expect(keyedLeaderboard[1]?.rank).toBe(2)
+			}).pipe(
+				Effect.provide(
+					makeInMemoryExamAndProgressLayer({ exams: [keyedExam, unkeyedExam] })
+				)
+			)
+		}
+	)
 })
